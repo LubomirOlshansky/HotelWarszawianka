@@ -17,7 +17,7 @@ extends Node
 ##
 ## F 2026-11-19, the game clock (`start_clock`): one clock for the whole game, no Live and no
 ## fixed looks in a normal launch. It runs at pacing.json time.speed (30x: a game day in 48 real
-## minutes) from 14:00 on this week's Friday; the sun stands where it would over Warsaw on that
+## minutes) from 11:00 on this week's Friday; the sun stands where it would over Warsaw on that
 ## date (Live's machinery, so winter days are short and summer ones long), and the hour and a half
 ## round sunrise and sunset lasts time.golden times longer (2.5x, like GTA's golden hour), taken
 ## from midday and midnight (`solar_shift`). Between the full day and the blue hour a golden look
@@ -37,7 +37,7 @@ const Pacer := preload("res://scripts/pacer.gd")
 
 ## Loop MW-3: DAWN (Świt) after LIVE, so the saved and the existing indices keep their meaning.
 enum { DAY, DUSK, NIGHT, LIVE, DAWN }
-## The Day look's hour, where a new game's clock starts.
+## The hour a new game's clock starts.
 const DAY_START_HOUR := 11.0
 const NAMES := ["Day", "Dusk", "Night", "Live", "Dawn"]
 const BLEND := 1.5
@@ -64,9 +64,10 @@ const SUNRISE := {
 	"shadows": 1.0, "lights_on": 0.15, "daylight": 0.72, "sun": Color("#ffbc7a"), "sun_energy": 1.85,
 	"sun_pitch": -16.0, "sun_yaw": 60.0, "ambient_energy": 0.62, "glow": 0.15, "stars": 0.0,
 }
-## A tap that skips the flight: the Day look comes in over this many seconds (the camera takes
-## camera_shots.gd SKIP_TIME to the car).
-const WAKE_SKIP := 1.0
+## A tap that skips the flight: the clock's look comes in over this many seconds, no longer than
+## the camera takes to the car (camera_shots.gd SKIP_TIME), so the sun has stopped turning when the
+## player gets the car (F, build 21: the shadows finished turning after the hand-over).
+const WAKE_SKIP := 0.3
 
 ## Each look. Colours are sRGB except the post-pass values (linear multipliers).
 ## saturation_share (the look loop, 2026-10-28): how much of the visual style's saturation
@@ -141,15 +142,11 @@ var _looks: Array = []
 ## blend takes (BLEND, or WAKE_SKIP after a skip).
 var _wake_t := -1.0
 var _wake_len := 0.0
+## The morning's looks: `_looks` with its last (Day) one replaced by the look it hands over to.
+var _wake_looks: Array = []
 var _blend_len := BLEND
 var _lit := false
 var _rain := 0.0
-## --overcast=K (boar reel snow test, promo only, F 11 Dec): a grey snow sky, 0..1. Flattens the low
-## December sun's pink: sun greyed and weak, soft shadows, cool ambient, grey sky, the warm tone off.
-static var overcast := 0.0
-## --season=winter (boar reel snow test, promo only): summer café gardens, hedges' rows and the tree crowd
-## stay away. A static, so the landmark build (a worker thread) reads it safely.
-static var winter := false
 var _live_wait := 0.0
 var _started_ms := Time.get_ticks_msec()
 ## Loop MW-5: when the current look was set (the fixed looks' clock runs on from there).
@@ -354,7 +351,7 @@ static func look_at(hour: float) -> String:
 ## is short). Without the game clock, the fixed looks' hours.
 func look_hour(m: int) -> float:
 	if not game_clock:
-		return float([11.0, 19.5, 1.5, 14.0, 5.75][m % NAMES.size()])
+		return float(look_clock(NAMES[m % NAMES.size()], 0.0)["hour"])
 	var st := sun_times()
 	var g := _band().y
 	match m:
@@ -473,10 +470,11 @@ func _frame(dt: float) -> void:
 		_wake_t += dt
 		if _wake_t >= _wake_len:
 			_wake_t = -1.0
-			# the game clock's look comes in from the morning's last (the Day look) over BLEND s
-			_from = _looks[DAY]
-			_t = 0.0 if game_clock else 1.0
-			_apply(_current())
+			# The morning's last frame already is the clock's look (`_wake_look`): nothing blends after
+			# the landing. It blended from the fixed Day look over BLEND s, so the shadows swung to
+			# the clock's sun after the player got the car (F, build 21).
+			_t = 1.0
+			_apply(_to)
 		else:
 			_apply(_wake_look())
 		return
@@ -527,12 +525,14 @@ func wake(seconds: float) -> bool:
 	_wake_t = 0.0
 	_from = _looks[DAY]
 	_to = _live_look() if game_clock else _looks[DAY]
+	_wake_looks = _looks.duplicate()
+	_wake_looks[DAY] = _to
 	_t = 1.0
 	_apply(_wake_look())
 	return true
 
 
-## The flight ended: a skip brings the Day look in over WAKE_SKIP s from wherever the morning is; a
+## The flight ended: a skip brings the clock's look in over WAKE_SKIP s from wherever the morning is; a
 ## flight that ran its length has already ended the morning.
 func end_wake() -> void:
 	if not waking():
@@ -548,8 +548,10 @@ func waking() -> bool:
 	return _wake_t >= 0.0
 
 
+## The morning ends on the look it hands over to (`_to`: the game clock's at the landing hour, the
+## clock stands still while it plays), not on the fixed Day look: the sun is in its place at landing.
 func _wake_look() -> Dictionary:
-	return morning(_looks, _wake_t / maxf(_wake_len, 0.001))
+	return morning(_wake_looks, _wake_t / maxf(_wake_len, 0.001))
 
 
 ## The morning's look at `e` (0..1 of the flight) from `looks` (build_looks): the two WAKE_KEYS
@@ -748,17 +750,6 @@ func _apply(look: Dictionary) -> void:
 	post.set_shader_parameter("g_rod_lift", look["g_rod_lift"])
 	for key: String in ["g_sat", "g_mist", "g_halation", "g_grain", "g_vignette"]:
 		post.set_shader_parameter(key, look[key])
-	if overcast > 0.0:
-		var k := overcast
-		sun.light_color = sun.light_color.lerp(Color("#dfe2e6"), k)
-		sun.light_energy *= 1.0 - 0.6 * k
-		sun.shadow_opacity *= 1.0 - 0.75 * k
-		env.ambient_light_color = env.ambient_light_color.lerp(Color("#b9c0ca"), k)
-		env.ambient_light_energy *= 1.0 + 0.5 * k
-		env.background_color = env.background_color.lerp(Color("#9aa1aa"), k)
-		post.set_shader_parameter("tone_amount", float(look["tone_amount"]) * (1.0 - 0.85 * k))
-		post.set_shader_parameter("sky_top", _linear3((look["sky_top"] as Color).lerp(Color("#8f969f"), k)))
-		post.set_shader_parameter("sky_bottom", _linear3((look["sky_bottom"] as Color).lerp(Color("#b3b8be"), k)))
 	var glow: float = look["glow"]
 	env.glow_enabled = glow > 0.01 and glow_allowed
 	if env.glow_enabled:

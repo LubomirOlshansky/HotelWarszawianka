@@ -32,6 +32,13 @@ const RAISED := Color(0.118, 0.102, 0.157, 1.0)
 ## Only for controls over the road (pedals, the steering strip, map zoom): the city shows through.
 const GLASS := Color(0.07, 0.06, 0.1, 0.34)
 const GLASS_EDGE := Color(1, 1, 1, 0.42)
+## Screens v3 (14 Dec): the pedals: darker than GLASS with a bright rim and a dark ring outside it,
+## so they read on white roofs too (Astra: GLASS pedals were ~2:1 there).
+const PEDAL := Color(0.08, 0.06, 0.13, 0.62)
+const PEDAL_EDGE := Color(1, 1, 1, 0.78)
+const PEDAL_RING := Color(0.08, 0.06, 0.13, 0.55)
+## A key inside a raised plate (the radio's next key, a stepper's face).
+const RAISED_HI := Color(0.184, 0.145, 0.278, 1.0)
 ## A card's and a button's thin border; STRONG on hover and for a raised button.
 const EDGE := Color(1, 1, 1, 0.16)
 const EDGE_STRONG := Color(1, 1, 1, 0.30)
@@ -64,13 +71,20 @@ const HEAT := Color("#ffb020")    # timers and hot food
 ## The brand neon (the title's sunset, KEBAB FM, stars, portrait rings, photo mode's frame).
 const NEON_PINK := Color("#ff4fd8")
 const NEON_CYAN := Color("#5fd4ff")
+## Navigation (nav rethink 2026-12-13, Balanced look; nav-only tokens agreed with the design-system
+## thread): the route line and turn tip amber, its dark outline, the warm white of turn text.
+const NAV_AMBER := Color("#FFB83E")
+const NAV_OUTLINE := Color("#211B29")
+const NAV_WHITE := Color("#FBF7EE")
 
 # --- type, corners, spacing (points) ---
 
 const T_BANNER := 44.0
 const T_CLOCK := 22.0
+const T_HINT := 18.0
 const T_TITLE := 17.0
 const T_BODY := 15.0
+const T_META := 14.0
 const T_SUB := 13.0
 const T_LABEL := 11.0
 
@@ -82,8 +96,218 @@ const R_PILL := 999.0
 const PAD := 12.0
 const GAP := 8.0
 const TOUCH := 44.0
+const HIT_MIN := TOUCH
+const BUTTON_H := 48.0
 ## The border's width (points); never under one pixel.
 const EDGE_W := 0.5
+
+# --- design system v2 "Night ticket" (docs/design/ui-kit.md section 6, F 2026-12-13) ---
+# Phase 1 foundation: the tokens and the font are here before any screen moves onto them, so each
+# screen's own PR only swaps its literals. Nothing below changes a screen until that screen's PR.
+
+## Words in the meaning colours: the saturated ALERT and POLICE stay for fills and icons, these
+## lighter ones read as text on CARD (4.5:1 and up).
+const ALERT_TEXT := Color("#ff8094")
+const POLICE_TEXT := Color("#8fb0ff")
+## Text and marks on an ALERT fill: dark ink (5.9:1), never white (3.0:1, Astra round 2).
+const ON_ALERT := Color("#1a1622")
+## The ticket's signature: a RAIL pt rail from NEON_PINK to NEON_CYAN on top of a mission, call,
+## offer or reward card, and one corner clipped by CUT pt. Never on a plain card or a button.
+const RAIL := 2.0
+const CUT := 9.0
+## Navigation only: the turn tip and the car's arrow. The route's NAV_AMBER, NAV_OUTLINE and NAV_WHITE
+## come with the navigation thread's PR (#1566), which owns them. Its outlined street names are the
+## one exception to "no words over the city without a band".
+const NAV_TIP := Color("#ffbf47")
+const NAV_CAR := Color("#ff4f6d")
+
+## v2 type sizes (points). T_META (14, the floor for any reading text) and T_HINT (18, anything read
+## while driving) are declared once, above; T_LABEL (11) stays only for caps labels of one to three words.
+const T_NAME := 17.0
+const T_SCREEN := 20.0
+const T_SPEED := 26.0
+
+## v2 geometry (points): HIT_MIN (the smallest hit area) and BUTTON_H are declared once, above; the one main action:
+const PRIMARY_H := 52.0
+
+## The UI font (IBM Plex Sans, OFL, game/fonts/ui with its licence; it has every Polish and
+## Ukrainian letter). Game-owned: addons/autopilot is left out of every export, so a UI font
+## there would vanish on the phone (Astra round 2). Weights: 400 Regular, 500 Medium, 600 SemiBold.
+const FONT_DIR := "res://fonts/ui/"
+const FONT_FILES := {400: "IBMPlexSans-Regular.ttf", 500: "IBMPlexSans-Medium.ttf", 600: "IBMPlexSans-SemiBold.ttf"}
+
+
+## The UI font at `weight` (400, 500 or 600; others take the nearest). The engine caches the load,
+## so every caller shares one FontFile. The engine's own font backs it for glyphs Plex lacks (★ ☀).
+static func font_for(weight := 500) -> Font:
+	var best := 500
+	for w: int in FONT_FILES:
+		if absi(w - weight) < absi(best - weight):
+			best = w
+	var f := load(FONT_DIR + str(FONT_FILES[best])) as FontFile
+	if f == null:
+		return ThemeDB.fallback_font
+	if f.fallbacks.is_empty() and ThemeDB.fallback_font != null and ThemeDB.fallback_font != f:
+		f.fallbacks = [ThemeDB.fallback_font]
+	return f
+
+
+## The title font (Pixelify Sans, OFL, game/fonts/title with its licence; Polish and Ukrainian
+## letters): capital titles and the big speed only (screens v3, 14 Dec), never a price or a sum
+## (its 5 reads as S). Draw it through a Label: an imported font drawn with draw_string before a
+## Label used it shows as solid blocks (check_ui_kit IMMEDIATE_FONT).
+const TITLE_FONT := "res://fonts/title/PixelifySans.ttf"
+
+
+static func title_font() -> Font:
+	var f := load(TITLE_FONT) as FontFile
+	if f == null:
+		return ThemeDB.fallback_font
+	if f.fallbacks.is_empty() and ThemeDB.fallback_font != null and ThemeDB.fallback_font != f:
+		f.fallbacks = [ThemeDB.fallback_font]
+	return f
+
+
+## The ticket card (v2's signature) drawn on `ci` over `size` pixels: CARD with one clipped corner
+## (CUT), a thin EDGE, and the RAIL from NEON_PINK to NEON_CYAN along the top when `rail` (story,
+## offer, call and reward cards only). Call it from the card's own draw callback.
+static func draw_ticket(ci: CanvasItem, size: Vector2, pt: float, rail := true, fill := CARD) -> void:
+	var cut := CUT * pt
+	var poly := PackedVector2Array([Vector2(cut, 0), Vector2(size.x, 0), size, Vector2(0, size.y), Vector2(0, cut)])
+	ci.draw_colored_polygon(poly, fill)
+	poly.append(poly[0])
+	ci.draw_polyline(poly, EDGE, maxf(pt * 0.75, 1.0), true)
+	if rail:
+		var r := RAIL * pt
+		ci.draw_polygon(PackedVector2Array([Vector2(cut, 0), Vector2(size.x - 14.0 * pt, 0),
+				Vector2(size.x - 14.0 * pt, r), Vector2(cut, r)]),
+				PackedColorArray([NEON_PINK, NEON_CYAN, NEON_CYAN, NEON_PINK]))
+
+
+## Screens v3: small capitals with air between the letters (kickers, the radio's name, button
+## words): the UI font at `weight` with `spacing_pt` points added after every glyph. One variation
+## per weight and spacing, shared.
+static var _caps := {}
+
+
+static func caps_font(weight: int, spacing_pt: float, pt: float) -> Font:
+	var key := "%d:%d" % [weight, roundi(spacing_pt * pt * 4.0)]
+	if not _caps.has(key):
+		var v := FontVariation.new()
+		v.base_font = font_for(weight)
+		v.spacing_glyph = roundi(spacing_pt * pt)
+		_caps[key] = v
+	return _caps[key]
+
+
+## Screens v3's segmented pill (mocks 8 and 9): a dark rounded bar the options sit in.
+static func pill_bar(pt: float) -> PanelContainer:
+	var p := PanelContainer.new()
+	var b := box(CARD_SOLID, EDGE_STRONG, pt, TOUCH * 0.5, 1.0, 0.0)
+	b.content_margin_left = 3.0 * pt
+	b.content_margin_right = 3.0 * pt
+	b.content_margin_top = 0.0
+	b.content_margin_bottom = 0.0
+	p.add_theme_stylebox_override("panel", b)
+	return p
+
+
+## One option in a `pill`: its word in capitals (a Label child, upper-cased, so the source keeps the
+## word's own case); chosen (button_pressed), a gold pill inset by a 4 pt ring of the bar's colour, so
+## the touch target stays TOUCH tall. `pad_pt` is the room on each side of the word.
+static func pill_button(word: String, pt: float, size_pt: float, spacing: float, pad_pt: float) -> Button:
+	var b := Button.new()
+	b.toggle_mode = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.set_meta("pill", true)
+	var r := TOUCH * 0.5
+	var off := box(Color(CARD_SOLID, 0.0), Color(CARD_SOLID, 0.0), pt, r, 0.0, 0.0)
+	var on := box(GOLD, CARD_SOLID, pt, r, 4.0, 0.0)
+	for st in ["normal", "hover"]:
+		b.add_theme_stylebox_override(st, off)
+	for st in ["pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(st, on)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var l := Label.new()
+	l.text = word
+	l.uppercase = true
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var f := caps_font(700, spacing, pt)
+	l.add_theme_font_override("font", f)
+	l.add_theme_font_size_override("font_size", px(size_pt, pt))
+	l.add_theme_color_override("font_color", INK)
+	b.add_child(l)
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var w := f.get_string_size(word.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, px(size_pt, pt)).x
+	b.custom_minimum_size = Vector2(maxf(TOUCH * pt, w + pad_pt * 2.0 * pt), TOUCH * pt)
+	b.toggled.connect(func(_on: bool) -> void: pill_ink(b))
+	return b
+
+
+## A `pill_button`'s words as shown (capitals); any other button's own text.
+static func pill_text(b: Button) -> String:
+	if b.has_meta("pill") and b.get_child_count() > 0:
+		return (b.get_child(0) as Label).text.to_upper()
+	return b.text
+
+
+## A `pill_button`'s words: dark on the chosen gold, `ink` on the others.
+static func pill_ink(b: Button, ink := INK) -> void:
+	if b.has_meta("pill") and b.get_child_count() > 0:
+		(b.get_child(0) as Label).add_theme_color_override("font_color", ON_GOLD if b.button_pressed else ink)
+
+
+## Screens v3's ticket (mock 4-6, F 14 Dec): CARD_SOLID with 14 pt corners, the top-right corner cut
+## off (16 pt) with a hairline across the cut, an EDGE_STRONG border and the RAIL along the top.
+static func draw_ticket_v3(ci: CanvasItem, size: Vector2, pt: float, rail := true, fill := CARD_SOLID) -> void:
+	var r := 14.0 * pt
+	var cut := 16.0 * pt
+	var poly := PackedVector2Array()
+	for k in 7:  # top-left corner
+		var a := PI + PI * 0.5 * k / 6.0
+		poly.append(Vector2(r, r) + Vector2(cos(a), sin(a)) * r)
+	poly.append(Vector2(size.x - cut, 0))
+	poly.append(Vector2(size.x, cut))
+	for k in 7:  # bottom-right
+		var a := PI * 0.5 * k / 6.0
+		poly.append(Vector2(size.x - r, size.y - r) + Vector2(cos(a), sin(a)) * r)
+	for k in 7:  # bottom-left
+		var a := PI * 0.5 + PI * 0.5 * k / 6.0
+		poly.append(Vector2(r, size.y - r) + Vector2(cos(a), sin(a)) * r)
+	ci.draw_colored_polygon(poly, fill)
+	if rail:
+		var h := 3.0 * pt  # the mock's 3 px rail
+		var x0 := r * 0.35
+		ci.draw_polygon(PackedVector2Array([Vector2(x0, 0), Vector2(size.x - cut, 0), Vector2(size.x - cut + h, h), Vector2(x0, h)]),
+				PackedColorArray([NEON_PINK, NEON_CYAN, NEON_CYAN, NEON_PINK]))
+	poly.append(poly[0])
+	ci.draw_polyline(poly, EDGE_STRONG, maxf(pt * 0.75, 1.0), true)
+
+
+## Map hub v3 (14 Dec): the side sheet's corner radius, the rail along its top.
+const R_SHEET := 16.0
+
+
+## The side sheet (map hub v3): a solid card with R_SHEET corners, the thin EDGE, and the RAIL from
+## NEON_PINK to NEON_CYAN across its top when `rail` (a place, a quest, an offer).
+static func draw_sheet(ci: CanvasItem, size: Vector2, pt: float, rail := true, fill := CARD_SOLID) -> void:
+	var b := box(fill, EDGE, pt, R_SHEET)
+	ci.draw_style_box(b, Rect2(Vector2.ZERO, size))
+	if rail:
+		var r := (RAIL + 1.0) * pt
+		var x0 := R_SHEET * pt * 0.7
+		ci.draw_polygon(PackedVector2Array([Vector2(x0, 0), Vector2(size.x - x0, 0), Vector2(size.x - x0, r), Vector2(x0, r)]),
+				PackedColorArray([NEON_PINK, NEON_CYAN, NEON_CYAN, NEON_PINK]))
+
+
+## The one text-measuring path: the size `text` takes in `font` at `size_pt` points (pt = points
+## to pixels), as drawn, so a layout never measures one string or font and draws another (UI-F19).
+static func measure_text(text: String, size_pt: float, pt: float, font: Font = null) -> Vector2:
+	var f := font if font != null else font_for()
+	return f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px(size_pt, pt))
+
 
 ## Button kinds.
 enum Kind { SECONDARY, PRIMARY, SELECTED, DANGER }

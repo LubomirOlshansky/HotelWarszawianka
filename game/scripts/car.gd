@@ -41,6 +41,7 @@ const StopAssist := preload("res://scripts/stop_assist.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneAssist := preload("res://scripts/lane_assist.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
+const PullCurve := preload("res://scripts/pull_curve.gd")
 
 ## Hit something hard enough to notice, at `speed` m/s closing speed (traffic stops
 ## the car it was hit by; the słoiki run breaks jars).
@@ -197,7 +198,7 @@ var _high_tune := 1.0
 ## page tries the new speed curve, steering and nitro on the phone before they become the game's.
 ## feel_tune.gd writes it (session only, never saved); {} is today's car exactly. Keys:
 ## `a0`, `p` the pull curve a = a0 × (1 - (v / top)^p) (m/s², the car's pull_mult on top), `top`
-## a multiplier on the top speed, `turn` the new steering (sideways grip TUNE_LAT, a quicker wheel
+## a multiplier on the top speed, `curve` false the old pull (`new_curve`), `turn` the new steering (sideways grip TUNE_LAT, a quicker wheel
 ## that unwinds faster on a reversal), `nitro` the new bottle (TUNE_NITRO_*).
 var tune := {}
 ## `tune.turn`: the most sideways pull (m/s²) per unit of today's turn_pull (the default slider's
@@ -206,6 +207,13 @@ var tune := {}
 const TUNE_LAT := 1.174
 const TUNE_STEER := 0.6
 const TUNE_UNWIND := 0.5
+## DEV „Czucie jazdy" release (feel_tune.gd TRIAL, F 2026-12-13; Classic only, drive_controls.gd sets
+## `quick_release`): the thumb's wheel lets go to the centre in TRIAL_LET of its turn-in time and eases a
+## same-side lock in TRIAL_EASE of it (stock 60 -> 40 / 45 ms; the reversal keeps TUNE_UNWIND). Shares,
+## so each car's own wheel time stays its own.
+const TRIAL_LET := 2.0 / 3.0
+const TRIAL_EASE := 0.75
+var quick_release := false
 ## `tune.nitro`: a 2.0 s burn, +2.8 m/s² of extra pull (the design said 2.4; that gave only +10 km/h) that fades to the boosted top, +8 % top.
 const TUNE_NITRO_BURN := 2.0
 const TUNE_NITRO_KICK := 2.8
@@ -431,8 +439,9 @@ var water_at: Callable = func(_x: float, _z: float, _y: float) -> bool: return f
 var kerb_feel: Callable = func(_from: Vector2, _to: Vector2, _y: float) -> Vector2: return Vector2.ZERO
 var _last_xz := Vector2.INF
 var _bounce := 0.0
-## Loop 10a: in the water, waiting for the tow; how long it has been in.
+## Loop 10a: in the water, the seconds until the tow, and the time since the splash.
 var in_water := false
+var water_tow_wait := -1.0  # negative when no tow is pending
 var _sink := 0.0
 
 ## Height of the road surface under a point for a car at height y; set by the game
@@ -511,6 +520,8 @@ var _beams: Node3D
 var _flame: Node3D
 var _night_beams: MeshInstance3D
 var _spot: SpotLight3D
+## Last applied headlight level, so small clock steps accumulate before changing the lights.
+var _headlight_level := 0.0
 var _flash := 0.0
 ## The garage loop: the body's paint and stripes and their night glow (garage.gd PAINTS; the
 ## factory red by default), and the body's MeshInstance3D, whose mesh `set_paint` makes again.
@@ -522,10 +533,16 @@ var _body_mesh: MeshInstance3D
 ## 0..1, how far the city's lights are on (time_of_day.gd); the game sets it every frame.
 var lights := 0.0:
 	set(value):
-		var changed := (value > 0.001) != (lights > 0.001)
+		var night_changed := (value > 0.001) != (lights > 0.001)
 		lights = value
-		if changed and is_node_ready():
+		if not is_node_ready():
+			return
+		if night_changed:
 			_apply_lights()
+		# Apply the exact day and night energies even if the last clock step was smaller.
+		if absf(lights - _headlight_level) > 0.01 or (lights != _headlight_level
+				and (lights == 0.0 or lights == 1.0)):
+			_apply_headlight_level()
 
 
 func _ready() -> void:
@@ -552,7 +569,6 @@ func _ready() -> void:
 	# One real light, the player's own: it catches walls, cars and trees ahead.
 	_spot = SpotLight3D.new()
 	_spot.light_color = Color("#ffe6b8")
-	_spot.light_energy = 3.0
 	_spot.spot_range = 34.0
 	_spot.spot_angle = 34.0
 	_spot.spot_attenuation = 0.8
@@ -561,18 +577,29 @@ func _ready() -> void:
 	_spot.rotation.x = deg_to_rad(-14.0)
 	_body.add_child(_spot)
 	_apply_lights()
+	_apply_headlight_level()
 
 
-## Lamps, cones and the spotlight follow the city's lights.
+## The tails and road-light mesh keep their existing night visibility.
 func _apply_lights() -> void:
-	var night := lights > 0.001
-	# Emission stays enabled and only its energy changes, so no shader variant has
-	# to compile when the lamps come on.
-	for m in _headlights:
-		m.emission_energy_multiplier = 4.0 if night or _beams.visible else 0.0
 	_apply_brake_lights()
-	_night_beams.visible = night and model != "bike"
-	_spot.visible = night
+	_night_beams.visible = lights > 0.001 and model != "bike"
+
+
+## Fade with the clock and hide the spotlight at zero to avoid a daytime light.
+func _apply_headlight_level() -> void:
+	_headlight_level = lights
+	_spot.light_energy = 3.0 * _headlight_level
+	_spot.visible = _headlight_level > 0.0
+	if not _beams.visible:
+		_apply_headlight_emission()
+
+
+## Keep the lamp shader variant warm and let a manual flash override the ordinary glow.
+func _apply_headlight_emission() -> void:
+	var energy := 4.0 if _beams.visible else 4.0 * _headlight_level
+	for m: StandardMaterial3D in _headlights:
+		m.emission_energy_multiplier = energy
 
 
 ## Tail emission and streak length follow the player's brakes on the existing meshes.
@@ -612,9 +639,9 @@ func _process(dt: float) -> void:
 		return
 	_flash -= dt
 	var on := _flash > 0.0 and (_flash > 0.38 or _flash < 0.2)
-	_beams.visible = on
-	for m in _headlights:
-		m.emission_energy_multiplier = 4.0 if on or lights > 0.001 else 0.0
+	if on != _beams.visible:
+		_beams.visible = on
+		_apply_headlight_emission()
 
 
 func _physics_process(dt: float) -> void:
@@ -798,7 +825,10 @@ func _step(dt: float) -> void:
 	if new_steer() and target_dir == Vector3.ZERO:
 		# The quicker wheel is the thumb's (strip, arrows); Point's aim keeps its own wheel time, which
 		# its gain and damping were tuned on (quicker, it overshoots a tight yard by 2.5 m).
-		st *= TUNE_STEER * (TUNE_UNWIND if steer_now * s < 0.0 else 1.0)
+		var k := TUNE_UNWIND if steer_now * s < 0.0 else 1.0
+		if quick_release and steer_now * s >= 0.0 and absf(s) < absf(steer_now):
+			k = TRIAL_LET if absf(s) < 0.01 else TRIAL_EASE
+		st *= TUNE_STEER * k
 	steer_now = lerpf(steer_now, clampf(s, -1.0, 1.0), 1.0 - exp(-dt / st))
 	var yaw := steer_now * max_turn(absf(speed), maxf(gas, throttle)) * backwards
 	if tipsy_pull != 0.0:
@@ -838,7 +868,7 @@ func _step(dt: float) -> void:
 			speed = move_toward(speed, top, 4.0 * dt)
 	else:
 		speed = move_toward(speed, 0.0, 5.0 * dt)
-	speed = minf(speed, BIKE_TOP if model == "bike" else max_speed * top_mult * _tune_top() * maxf(NITRO_TOP, nitro_top_scale))
+	speed = minf(speed, BIKE_TOP if model == "bike" else max_speed * top_mult * maxf(_tune_top() * TUNE_NITRO_TOP, maxf(NITRO_TOP, nitro_top_scale)))
 	speed = _reverse_gate(speed, speed_in, brake_now, dt)
 	var cap := _assist_cap(speed, fwd, dt)
 	if speed > cap:
@@ -1246,9 +1276,11 @@ func _pull_dry(speed: float, top: float, gas: float, dt: float) -> float:
 	if drag_fade >= 0.0:
 		return minf(top, speed + accel * accel_mult * (nitro_accel_scale if nitro_on else 1.0) * (onset + (1.0 - onset) * gas) * dt \
 				* (1.0 - drag_fade * clampf(speed / maxf(top_speed(), 0.1), 0.0, 1.0)))
-	if tune.has("a0") and model != "bike" and _drag_free():
-		var reach := clampf(speed / maxf(top_speed(), 0.1), 0.0, 1.0)
-		var a := float(tune["a0"]) * accel_mult * (1.0 - pow(reach, float(tune.get("p", 1.2)))) * (onset + (1.0 - onset) * gas)
+	if (tune.has("a0") or new_curve()) and model != "bike" and _drag_free():
+		# The car's own top end on the curve (its feel.high and the engine's stages, the garage's
+		# numbers: 1 on the stock hatch) over the knee, as the old pull had it.
+		var a := PullCurve.pull(float(tune.get("a0", PullCurve.A0)) * accel_mult, float(tune.get("p", PullCurve.P)), speed, top_speed()) \
+				* (onset + (1.0 - onset) * gas) * _high_rel(speed)
 		if nitro_on:
 			a = a * (1.0 if tune.get("nitro", false) and _drag_free() else nitro_accel_scale) + _nitro_kick(speed)
 		return minf(top, speed + maxf(a, 0.0) * dt)
@@ -1270,12 +1302,21 @@ func _nitro_kick(speed: float) -> float:
 ## `tune.top` on the top speed: never in the drag, whose top street_meet.gd writes into top_mult
 ## itself (the audit, 2026-12-10: `tune` never touches top_mult, so it can't overwrite or restore it).
 func _tune_top() -> float:
-	return float(tune.get("top", 1.0)) if _drag_free() else 1.0
+	if not _drag_free() or model == "bike":
+		return 1.0
+	return float(tune.get("top", PullCurve.TOP if new_curve() else 1.0))
 
 
 ## The drag (street_meet.gd) has its own bottle: `tune.nitro` stays out while it is set.
 func _drag_free() -> bool:
 	return drag_fade < 0.0
+
+
+## On the speed curve: the car's top-end pull over the knee against the stock hatch's (`high_mult`
+## over FEEL_PLAIN.high), 1 under it (see KNEE_SHARE).
+func _high_rel(speed: float) -> float:
+	var knee := KNEE_SHARE * max_speed * top_mult
+	return lerpf(1.0, high_mult / float(FEEL_PLAIN["high"]), smoothstep(knee - KNEE_BLEND, knee + KNEE_BLEND, speed))
 
 
 ## The share of the pull at `speed` (m/s): 1 under the knee, `high_mult` over it, blended (see KNEE_SHARE).
@@ -1407,11 +1448,28 @@ func drowned() -> float:
 	return clampf((_sink - FLOAT_S) / DROWN_S, 0.0, 1.0)
 
 
-## Loop 10a: the tow has put the car back on dry land (the game moves it first).
+## Clears the splash and stops the car on returning to dry land.
 func leave_water() -> void:
 	in_water = false
+	water_tow_wait = -1.0
 	_sink = 0.0
 	reset_motion()
+
+
+## An instant move to a new spot replaces any pending water tow.
+func relocate(to: Transform3D) -> void:
+	if in_water:
+		leave_water()
+	else:
+		water_tow_wait = -1.0
+		vel = Vector3.ZERO
+		velocity = Vector3.ZERO
+		forward_speed = 0.0
+		_nitro_burn = 0.0  # a jump across the map ends the burn (the charge stays)
+		nitro_queued = 0.0
+		nitro_on = false
+	global_transform = to
+	reset_physics_interpolation()
 
 
 ## The stuck offer starts again from here (a tow has just moved the car, maybe only a few metres).
@@ -1431,8 +1489,7 @@ func apply_soft_cost(share: float, nudge: Vector3) -> void:
 	vel += nudge
 
 
-## Stopped, with nothing of the last contact kept (no pin, no wall, no bounce): a car the game
-## has just moved (the water's tow, the pause card's unstuck button, 2026-11-01).
+## Stop a car the game has just moved, clearing contact and pending boost while keeping its charge.
 func reset_motion() -> void:
 	_body.position.y = 0.0
 	_bounce = 0.0
@@ -1441,6 +1498,10 @@ func reset_motion() -> void:
 	vel = Vector3.ZERO
 	velocity = Vector3.ZERO
 	forward_speed = 0.0
+	_nitro_burn = 0.0
+	nitro_queued = 0.0
+	nitro_on = false
+	_nitro_was = nitro_hold
 	steer_now = 0.0
 	yaw_rate = 0.0
 	swing = 0.0
@@ -1561,11 +1622,22 @@ func _apply_handling() -> void:
 	engine_note = float(feel.get("note", 1.0))
 
 
+## The car's top speed without nitro (m/s): the model's, the engine's and the speed curve's
+## (pull_curve.gd TOP). What the police and the racers measure the player's car by.
+func cruise_top() -> float:
+	return max_speed * top_mult * _tune_top()
+
+
 ## G13: the car's top speed now (m/s): the model's and the engine's, with nitro on top.
 func top_speed() -> float:
 	if model == "bike":
 		return BIKE_TOP
-	return max_speed * top_mult * _tune_top() * ((TUNE_NITRO_TOP if tune.get("nitro", false) and _drag_free() else nitro_top_scale) if nitro_on else 1.0)
+	if nitro_on and not (tune.get("nitro", false) and _drag_free()):
+		# The bottle's top is the car's own × nitro_top_scale (F 2026-12-05: ×1.15), as before the
+		# speed curve: the curve's TOP is not stacked on it (the stop sight at the fastest car's
+		# stage-3 nitro, check_car_balance), so on the curve the nitro adds about the design's +8 %.
+		return max_speed * top_mult * maxf(_tune_top(), nitro_top_scale)
+	return max_speed * top_mult * _tune_top() * (TUNE_NITRO_TOP if nitro_on else 1.0)
 
 
 ## Snow (see `snow`): the share of the sideways grip lost on full snow (rain loses 0.22), of the
@@ -1822,6 +1894,16 @@ func new_steer() -> bool:
 	return bool(tune.get("turn", NEW_STEER))
 
 
+## The speed curve F chose 2026-12-13 ("Steering + 6 s speed + rivals": pull_curve.gd, the same one
+## the racers drive): the default; the DEV row „Strojenie: 0-100" Stary (`tune.curve` false) drives
+## the old pull (knee, fade, the engine's high share) for comparison.
+const NEW_CURVE := true
+
+
+func new_curve() -> bool:
+	return bool(tune.get("curve", NEW_CURVE))
+
+
 func max_turn(v: float, gas := 0.0) -> float:
 	var w := minf(turn_cap, turn_pull / maxf(v, 0.1) + turn_floor)
 	if new_steer():
@@ -1949,14 +2031,25 @@ func _corner_slip(speed: float, dt: float) -> bool:
 	var side := 0.0
 	var reach := SLIP_REACH
 	var wide := false
+	var rub := 0.0
 	for k in get_slide_collision_count():
 		var hit := get_slide_collision(k)
 		var rel := hit.get_position() - global_position
 		var lat := rel.dot(right)
 		var n := hit.get_normal()
-		# Met nose on (within ~37°): a wall met at an angle is the glancing hit's to turn along.
-		if rel.dot(f) < half.y - 0.8 or Vector2(n.x, n.z).normalized().dot(Vector2(f.x, f.z)) > -0.8:
+		if rel.dot(f) < half.y - 0.8:
 			return false
+		# Met nose on (within ~37°): a wall met at an angle is the glancing hit's to turn along.
+		if Vector2(n.x, n.z).normalized().dot(Vector2(f.x, f.z)) > -0.8:
+			# PT-18 (2026-12-13): the same front corner rubbing along a rail while it meets the
+			# next piece's end, a step inward, nose on: the rub alone must not stop the slip off
+			# that end, or the car stops dead on it (12 to 1 m/s in a frame on Solec's ramp at
+			# 12 m/s, the 6 s curve's speed there). Only a corner's rub; the slip is still away
+			# from it and needs a nose-on touch on the same side.
+			if absf(lat) < half.x - SLIP_REACH or (rub != 0.0 and rub != -signf(lat)):
+				return false
+			rub = -signf(lat)
+			continue
 		if absf(lat) < half.x - SLIP_REACH:
 			# PT-44: further in than a corner: only a fixed thing's end, by up to SLIP_WIDE.
 			var other := hit.get_collider()
@@ -1970,10 +2063,15 @@ func _corner_slip(speed: float, dt: float) -> bool:
 		if side != 0.0 and s != side:
 			return false
 		side = s
+	if rub != 0.0:
+		if side == 0.0 and not wide:
+			return false
+		if side != 0.0 and side != rub:
+			return false
 	if wide:
 		reach = SLIP_WIDE
 		if side == 0.0:
-			side = 1.0
+			side = 1.0 if rub == 0.0 else rub
 	if side == 0.0:
 		return false
 	var need := 0.15

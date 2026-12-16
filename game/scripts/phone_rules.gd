@@ -9,15 +9,16 @@ extends RefCounted
 ## is a text change.
 ##
 ## Facts: {"can_ride": bool (rides.gd can_request), "busy": bool (something is on: a job, a call),
-## "jobs_done": int, "story": {} or {"id", "title": [pl, en], "friend": [pl, en], "n", "of"} (the story's
+## "pin" and "trip": a chosen map entry and an available pickup, "jobs_done": int,
+## "story": {} or {"id", "title": [pl, en], "friend": [pl, en], "n", "of"} (the story's
 ## next chapter), "garage_buy": [] or [pl, en] (a thing at Mirek's the wallet can pay for now),
 ## "missed": [{"tag", "who"}] (the director's inbox, oldest first)}.
-## Model: {"title": [pl, en], "next": {} or {"kind": "story"|"garage", "id", "title", "sub", "colour"},
+## Model: {"title": [pl, en], "next": {} or {"kind": "pin"|"pickup"|"story"|"garage"|"trip", "id", "title", "sub", "colour"},
 ## "missed": [{"tag", "who", "title", "sub"}] (newest first, at most MISSED_ROWS), "apps": [app]}, an app
 ## {"key", "title": [pl, en], "sub": [pl, en], "colour", "enabled": bool}.
-## CO TERAZ? (the one offer model, F 2026-12-10): one suggested next thing on top (the story's next
-## chapter, else an upgrade Mirek can sell now), then the calls missed, then the apps.
+## One destination above the missed calls and apps. The inbox never competes for this row.
 
+const RideRules := preload("res://scripts/ride_rules.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Garage := preload("res://scripts/garage.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
@@ -30,7 +31,7 @@ const GROUP := "phone_hub"
 ## (feedback.gd), "soon" does nothing yet (no app is "soon" now; the kind stays for the next one).
 const APPS := [["luber", Color("#5fd4ff"), "offer"], ["glodno", Color("#ff4fd8"), "offer"],
 		["quests", Color("#ff7a2a"), "screen"], ["cotam", Color("#2fd36b"), "form"]]
-## The food-delivery app's places: the side-job groups (jobs.gd `offer_places`) it offers.
+## The food-delivery app's places: the side-job groups (jobs.gd `stand_trips`) it offers.
 const FOOD_GROUPS := ["kebab"]
 ## The missed calls the home lists (the newest), above the apps: one row, its title counts the rest.
 const MISSED_ROWS := 1
@@ -58,7 +59,11 @@ static func words(key: String) -> Array:
 static func keys() -> Array:
 	var k: Array = ["title", "b_close", "b_back", "b_take", "b_skip", "soon", "busy", "no_ride", "searching",
 			"none_luber", "none_glodno", "offer_glodno", "offer_glodno_sub",
-			"next_story", "next_story_sub", "next_garage", "next_garage_sub", "missed", "missed_sub"]
+			"pickup_title", "pickup_now", "pickup_metres", "pickup_drive", "pickup_stop", "pickup_air", "pickup_cancel", "pickup_expire",
+			"chapter_pending", "chapter_callback", "chapter_call", "chapter_later", "chapter_blocked",
+			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
+			"next_story", "next_story_sub", "next_tow", "next_garage", "next_garage_sub", "missed", "missed_sub",
+			"k_story", "k_pin", "k_garage", "k_trip", "b_guide", "b_callback"]
 	for a: Array in APPS:
 		k.append("app_" + str(a[0]))
 		k.append("app_%s_sub" % a[0])
@@ -83,31 +88,97 @@ static func model(facts: Dictionary) -> Dictionary:
 		if key == "luber":
 			enabled = bool(facts.get("can_ride", false))
 		elif key == "glodno":
-			enabled = not busy
+			enabled = not busy and not bool(facts.get("pin", {}).get("order", false))
 		apps.append({"key": key, "title": words("app_" + key), "sub": _sub(key, facts, enabled),
 				"colour": a[1], "enabled": enabled})
 	return {"title": words("title"), "next": {} if busy else next_of(facts), "missed": [] if busy else missed_of(facts),
 			"apps": apps}
 
 
-## The one suggestion: the story's next chapter first, else an upgrade at Mirek's the wallet can pay
-## for ({} none).
+## A chosen destination wins. Only suggest a pickup when the chapter and shop have nothing.
 static func next_of(facts: Dictionary) -> Dictionary:
+	var pin: Dictionary = facts.get("pin", {})
+	if not pin.is_empty():
+		var far: Array = pin.get("far", words("b_route"))
+		if pin.get("order", false):
+			return {"kind": "pickup", "id": pin.id, "colour": pin.colour, "title": words("pickup_title"),
+					"sub": [pin.pl + " · " + far[0], pin.en + " · " + far[1]]}
+		var w := words("next_pin")
+		return {"kind": "pin", "id": pin["id"], "colour": pin["colour"], "title": [pin["pl"], pin["en"]],
+				"sub": [w[0] % far[0], w[1] % far[1]]}
 	var st: Dictionary = facts.get("story", {})
 	if not st.is_empty():
-		var t: Array = st["title"]
+		var t: Array = words("next_tow") if st.id == "tesla" else st.title
+		var action := str(st.get("action", "play"))
+		if action != "play":
+			return {"kind": "story", "id": st.id, "colour": STORY_COLOUR,
+					"title": ["%s · %d/%d" % [t[0], st.n, st.of], "%s · %d/%d" % [t[1], st.n, st.of]],
+					"sub": words("chapter_" + action)}
 		var f: Array = st["friend"]
 		var w := words("next_story")
 		var sw := words("next_story_sub")
-		return {"kind": "story", "id": str(st["id"]), "colour": STORY_COLOUR,
+		return {"kind": "story", "id": str(st["id"]), "colour": STORY_COLOUR, "face": str(f[1]),
 				"title": [str(w[0]) % t[0], str(w[1]) % t[1]],
-				"sub": [str(sw[0]) % [f[0], int(st["n"]), int(st["of"])], str(sw[1]) % [f[1], int(st["n"]), int(st["of"])]]}
+				"sub": [str(sw[0]) % [st.n, st.of, f[0]], str(sw[1]) % [st.n, st.of, f[1]]]}
 	var g: Array = facts.get("garage_buy", [])
 	if not g.is_empty():
 		var w := words("next_garage")
-		return {"kind": "garage", "id": "garage", "colour": GARAGE_COLOUR,
+		return {"kind": "garage", "id": "garage", "colour": GARAGE_COLOUR, "face": "mirek",
 				"title": [str(w[0]) % g[0], str(w[1]) % g[1]], "sub": words("next_garage_sub")}
+	var trip: Dictionary = facts.get("trip", {})
+	if not trip.is_empty() and is_finite(trip.get("road", INF)):
+		# Keep metres on the second line when the handset shortens a long street name.
+		var w := words("next_route")
+		return {"kind": "trip", "id": trip["id"], "colour": trip["colour"], "title": [trip.pl, trip.en],
+				"sub": [w[0] % roundi(trip.road), w[1] % roundi(trip.road)]}
 	return {}
+
+
+## NOW is a view of the exact reservation, never another search for the closest stand.
+static func pickup_entry(pin: Dictionary, flying: bool) -> Dictionary:
+	var label := words("pickup_now")
+	var e := Lines.entry("now", "now", Lines.Line.HELI if flying else Lines.Line.CAR,
+			label[0] % pin.pl, label[1] % pin.en, pin.at, pin.colour, Lines.NOW)
+	e["order"] = true
+	return e
+
+
+## Shared by the receipt and the route toast. Distances here are road metres.
+static func trip_line(entry: Dictionary) -> Array:
+	var w := words("next_trip")
+	var metres := roundi(entry["road"])
+	return [w[0] % [entry["pl"], metres], w[1] % [entry["en"], metres]]
+
+
+static func ride_line(ride: Dictionary) -> Array:
+	var w := words("next_ride")
+	var dest: Array = ride["story"]["to"]["name"] if not ride["story"].is_empty() else [ride["dest"], ride["dest"]]
+	return [w[0] % [dest[0], roundi(ride["road"])], w[1] % [dest[1], roundi(ride["road"])]]
+
+
+## Leave room for the buttons above the pedals in the narrow side column.
+## Keep the passenger’s last words and the total, tip and rating on the short receipt.
+static func ride_body(text: Array, line: Array, receipt: Dictionary, width: float) -> Array:
+	var body := [text[1], text[3]]
+	if width < 320.0:
+		var w := words("ride_short")
+		var comment: Array = receipt.comment
+		for lang in 2:
+			var quote := str(comment[lang]) + "\n" if not comment.is_empty() else ""
+			body[lang] = quote + w[lang] % [receipt.pay.total, receipt.pay.tip, RideRules.num(receipt.rating, 2, lang == 0)]
+	for lang in 2:
+		body[lang] += "\n" + line[lang]
+	return body
+
+
+## A chosen route resumes when the card closes. No second offer competes with it.
+static func pin_line(pin: Dictionary) -> Array:
+	var w := words("next_pin")
+	return [w[0] % pin.pl, w[1] % pin.en]
+
+
+static func button(key: String) -> String:
+	return "%s|%s" % words(key)
 
 
 ## The missed calls' rows, the newest first (a caller's name "pl|en" splits into both languages).
@@ -150,9 +221,9 @@ static func food_offer(entries: Array, from: Vector2) -> Dictionary:
 		if not FOOD_GROUPS.has(str(e.get("group", ""))):
 			continue
 		var at: Vector2 = e["at"]
-		if at == Vector2.INF:
+		if not at.is_finite() or not e.get("open", true) or e.get("cool", false):
 			continue
-		var d := from.distance_to(at)
+		var d: float = e.get("road", from.distance_to(at))
 		if d < best_d:
 			best_d = d
 			best = e
@@ -163,6 +234,9 @@ static func food_offer(entries: Array, from: Vector2) -> Dictionary:
 	var at: Vector2 = best["at"]
 	var far_pl := Lines.far_text(from, at, true)
 	var far_en := Lines.far_text(from, at, false)
+	if best.has("road"):
+		far_pl = "%d m" % roundi(best_d)
+		far_en = far_pl
 	var t := words("offer_glodno")
 	var sub := words("offer_glodno_sub")
 	return {"entry": best, "who": "", "colour": best["colour"], "title": t,

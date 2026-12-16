@@ -112,7 +112,7 @@ var e_portals: Array[PackedInt32Array] = []
 var e_shut := PackedFloat32Array()
 var e_open := PackedFloat32Array()
 ## Per node: flat [other node, cost, ...] links in and out, for the shortest paths.
-var _portal_in: Array[PackedFloat32Array] = []
+var _portal_in: Array[PackedInt32Array] = []
 var _portal_out: Array[PackedFloat32Array] = []
 
 ## Cell key -> edges passing through it.
@@ -220,7 +220,7 @@ func _init(graph: Dictionary, map: Node3D) -> void:
 	for e in e_a.size():
 		e_portals.append(PackedInt32Array())
 	for n in node_pos.size():
-		_portal_in.append(PackedFloat32Array())
+		_portal_in.append(PackedInt32Array())
 		_portal_out.append(PackedFloat32Array())
 	_find_closures()
 	for link in graph.get("portals", []):
@@ -232,7 +232,7 @@ func _init(graph: Dictionary, map: Node3D) -> void:
 		portal_cost.append(float(link[2]))
 		e_portals[from].append(i)
 		_portal_out[e_b[from]].append_array(PackedFloat32Array([e_a[to], float(link[2])]))
-		_portal_in[e_a[to]].append_array(PackedFloat32Array([e_b[from], float(link[2])]))
+		_portal_in[e_a[to]].append(portal_from.size() - 1)
 
 
 ## Where the edge roadworks close each edge (`e_shut`, `e_open`). First every edge whose centreline
@@ -626,6 +626,27 @@ func snap(p: Vector2, reach: float, heading := Vector2.ZERO, scc_only := false, 
 	return best
 
 
+## A clear start (F 2026-12-14, build 21: "a car was already stuck right behind me, waiting"):
+## the lane point by the kerb (the right-hand lane) of the road nearest to p going `heading`'s way,
+## within `reach` m: [point, edge, s] or []. A start put down between two lanes blocks both, and
+## the cars behind it can't go round; in the kerb lane they change lane and pass.
+func kerb_spot(p: Vector2, reach: float, heading: Vector2, no_tunnel := true) -> Array:
+	var hit := snap(p, reach, heading, true, false, no_tunnel)
+	if hit.is_empty():
+		return []
+	var e: int = hit[0]
+	var s: float = hit[2]
+	var d := direction(e, s)
+	var right := Vector2(-d.y, d.x)  # the right hand of a car going d (x east, y = z south)
+	var mid := point_at(e, s)
+	var best := Vector2.INF
+	for lane in e_lanes[e]:
+		var q := point_at(e, s, lane_offset(e, lane))
+		if best == Vector2.INF or (q - mid).dot(right) > (best - mid).dot(right):
+			best = q
+	return [best, e, s]
+
+
 ## The curve across a junction from lane (e, k) to lane (f, j): cubic Bezier
 ## control points, flat [p0, p1, p2, p3].
 func connector(e: int, k: int, f: int, j: int) -> PackedVector2Array:
@@ -721,6 +742,17 @@ func light(c: int, group: int) -> int:
 
 # --- routing ----------------------------------------------------------------------
 
+## The frontier for a reverse distance search that can span several frames.
+class DistanceSearch:
+	var dist := PackedFloat32Array()
+	var heap_d := PackedFloat32Array([0.0])
+	var heap_n := PackedInt32Array()
+	var max_cost: float
+	var portals: bool
+	var extra_in: Dictionary
+	var shut: Dictionary
+
+
 ## Shortest driving distance from every node to `target` (INF where it can't be
 ## reached): Dijkstra over the reversed edges with a small binary heap. Loop 3g-1: with
 ## `max_cost` the search stops there (a police chaser's 800 m: a few hundred nodes, not the
@@ -730,23 +762,54 @@ func light(c: int, group: int) -> int:
 ## drive them (the edge roadworks close every road out), so the player's own routes skip them.
 ## Street races R3 (2026-11-05): `extra_in` adds links into a node, {node: [from, cost, from, cost...]}
 ## (a racer's shortcuts, race_cuts.gd), searched like the portals.
-## The racer AI rebuild, step 3 (2026-11-10): `shut` ({edge: anything}) leaves those edges out: the
-## streets a racer found blocked (race_planner.gd Plan.shut), for the metres it has left.
+## The racer AI rebuild, step 3 (2026-11-10): `shut` ({edge: anything}) leaves blocked roads and
+## any portal using them out of this driver's metres.
 func distances_to(target: int, max_cost := INF, portals := true, extra_in := {}, shut := {}) -> PackedFloat32Array:
-	var dist := PackedFloat32Array()
-	dist.resize(node_pos.size())
-	dist.fill(INF)
-	dist[target] = 0.0
-	var heap_d := PackedFloat32Array([0.0])
-	var heap_n := PackedInt32Array([target])
+	var search := distance_search(target, max_cost, portals, extra_in, shut)
+	distance_step(search, -1)
+	return search.dist
+
+
+## Start a search without settling any nodes. Its exclusions are a snapshot for this search.
+func distance_search(target: int, max_cost: float, portals: bool, extra_in: Dictionary, shut: Dictionary) -> DistanceSearch:
+	var search := DistanceSearch.new()
+	search.dist.resize(node_pos.size())
+	search.dist.fill(INF)
+	search.dist[target] = 0.0
+	search.heap_n.append(target)
+	search.max_cost = max_cost
+	search.portals = portals
+	search.extra_in = extra_in
+	search.shut = shut.duplicate()
+	return search
+
+
+## Pop at most `budget` entries, including stale heap entries. A negative budget runs to completion.
+func distance_step(search: DistanceSearch, budget: int) -> bool:
+	# Take the arrays out of the search while this slice works on them: a packed array shared
+	# by two references is copied whole on its first write (~80 KB of dist every slice).
+	var dist := search.dist
+	var heap_d := search.heap_d
+	var heap_n := search.heap_n
+	search.dist = PackedFloat32Array()
+	search.heap_d = PackedFloat32Array()
+	search.heap_n = PackedInt32Array()
+	var shut := search.shut
+	var extra_in := search.extra_in
 	var closed := not shut.is_empty()
 	while not heap_n.is_empty():
+		if budget == 0:
+			search.dist = dist
+			search.heap_d = heap_d
+			search.heap_n = heap_n
+			return false
+		budget -= 1
 		var d := heap_d[0]
 		var n := heap_n[0]
 		_heap_pop(heap_d, heap_n)
 		if d > dist[n]:
 			continue
-		if d > max_cost:
+		if d > search.max_cost:
 			break
 		for e in node_in[n]:
 			if closed and shut.has(e):
@@ -764,16 +827,21 @@ func distances_to(target: int, max_cost := INF, portals := true, extra_in := {},
 				if nd < dist[m]:
 					dist[m] = nd
 					_heap_push(heap_d, heap_n, nd, m)
-		if not portals:
+		if not search.portals:
 			continue
-		var links := _portal_in[n]
-		for k in range(0, links.size(), 2):
-			var m := int(links[k])
-			var nd := d + links[k + 1]
+		for i in _portal_in[n]:
+			var from := portal_from[i]
+			if closed and (shut.has(from) or shut.has(portal_to[i])):
+				continue
+			var m := e_b[from]
+			var nd := d + portal_cost[i]
 			if nd < dist[m]:
 				dist[m] = nd
 				_heap_push(heap_d, heap_n, nd, m)
-	return dist
+	search.dist = dist
+	search.heap_d = heap_d
+	search.heap_n = heap_n
+	return true
 
 
 ## Shortest driving distance from `source` to every node (INF where it can't be

@@ -25,6 +25,7 @@ extends RefCounted
 
 enum { POINT, CLASSIC, FIXED }
 const NAMES := ["Point", "Classic", "Fixed"]
+const FeelTune := preload("res://scripts/feel_tune.gd")
 const KEYS := ["point", "classic", "fixed"]
 
 ## The stick, as a share of its radius: the dead zone, and where the gas is full (POINT).
@@ -59,6 +60,32 @@ const ARROW_RAMP := 0.3
 var arrows := 0
 var _arrow_dir := 0
 var _arrow_t := 0.0
+## DEV „Czucie jazdy" arrows (feel_tune.gd TRIAL, F 2026-12-13): the share of lock over the hold,
+## [s held, share] corners, straight between (a 100 ms tap ~2-3° at 50 km/h with the quick release);
+## a reversal within ARROW_FLIP_GAP s of a hold longer than ARROW_FLIP_HOLD s runs it in ARROW_FLIP s.
+const ARROW_TRIAL := [[0.0, 0.26], [0.08, 0.35], [0.16, 0.7], [0.25, 1.0]]
+const ARROW_FLIP_HOLD := 0.15
+const ARROW_FLIP_GAP := 0.2
+const ARROW_FLIP := 0.17
+var _arrow_flip := false
+var _held_dir := 0
+var _held_t := 0.0
+var _off_t := 99.0
+
+
+## The share of lock an arrow (or A / D) held `t` s gives: today's smooth ramp, or the DEV trial's
+## (`trial`; `flip`: a quick reversal after a hold runs ARROW_TRIAL in ARROW_FLIP s).
+static func arrow_share(t: float, trial := false, flip := false) -> float:
+	if not trial:
+		var u := clampf(t / ARROW_RAMP, 0.0, 1.0)
+		return ARROW_START + (1.0 - ARROW_START) * u * u * (3.0 - 2.0 * u)
+	var at := t * (float(ARROW_TRIAL[-1][0]) / ARROW_FLIP if flip else 1.0)
+	for i in range(1, ARROW_TRIAL.size()):
+		var a: Array = ARROW_TRIAL[i - 1]
+		var b: Array = ARROW_TRIAL[i]
+		if at < float(b[0]):
+			return lerpf(float(a[1]), float(b[1]), (at - float(a[0])) / (float(b[0]) - float(a[0])))
+	return 1.0
 
 
 ## Sets the car's controls from the stick (screen space, -1..1, y down; `stick_on` while its
@@ -79,12 +106,21 @@ func drive(car: Node, stick: Vector2, stick_on: bool, keys: Dictionary, gas: boo
 		var s := 0.0
 		if digital != 0:
 			if digital != _arrow_dir:
+				if _arrow_dir != 0:
+					_held_dir = _arrow_dir
+					_held_t = _arrow_t
+					_off_t = 0.0
+				_arrow_flip = digital == -_held_dir and _held_t > ARROW_FLIP_HOLD and _off_t < ARROW_FLIP_GAP
 				_arrow_dir = digital
 				_arrow_t = 0.0
 			_arrow_t += dt
-			var u := clampf(_arrow_t / ARROW_RAMP, 0.0, 1.0)
-			s = float(digital) * (ARROW_START + (1.0 - ARROW_START) * u * u * (3.0 - 2.0 * u))
+			s = float(digital) * arrow_share(_arrow_t, FeelTune.trial.has("arrows"), _arrow_flip)
 		else:
+			if _arrow_dir != 0:
+				_held_dir = _arrow_dir
+				_held_t = _arrow_t
+				_off_t = 0.0
+			_off_t += dt
 			_arrow_dir = 0
 			_arrow_t = 0.0
 		if stick_on and absf(stick.x) > STEER_DEAD:
@@ -95,6 +131,8 @@ func drive(car: Node, stick: Vector2, stick_on: bool, keys: Dictionary, gas: boo
 			s = -signf(stick.x) * u * (STRIP_CURVE + (1.0 - STRIP_CURVE) * u)
 		car.target_dir = Vector3.ZERO
 		car.steer = s
+		if "quick_release" in car:
+			car.quick_release = FeelTune.trial.has("release")  # DEV „Czucie jazdy" (car.gd TRIAL_LET), Classic only
 		car.throttle = 1.0 if gas or up else 0.0
 		car.braking = brake or down or brake_key
 		held = false
@@ -122,6 +160,8 @@ func drive(car: Node, stick: Vector2, stick_on: bool, keys: Dictionary, gas: boo
 		car.target_dir = screen_to_world(aim, yaw) if aim != Vector2.ZERO else Vector3.ZERO
 		car.throttle = amount
 		car.steer = 0.0
+		if "quick_release" in car:
+			car.quick_release = false
 		car.braking = brake or brake_key
 		held = stick_on or aim != Vector2.ZERO
 	since_release = 0.0 if held else since_release + dt

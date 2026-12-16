@@ -107,7 +107,7 @@ func _classes() -> void:
 		last = Ladder.race_class(i)
 	_expect(Ladder.race_class(Ladder.FINAL) >= last and Ladder.race_class(-1) == -1, "the final's class or the no-class race")
 	# The starter car meets the race's class; a car above it meets one class up, never more; below, as is.
-	_expect(is_equal_approx(Ladder.class_top(0, 0), 30.0), "a D race against the hatch is not today's 30 m/s")
+	_expect(is_equal_approx(Ladder.class_top(0, 0), 30.0 * Ladder.PullCurve.TOP), "a D race against the hatch is not today's 30 m/s")
 	_expect(Ladder.rival_class(0, 3) == 1 and Ladder.rival_class(2, 0) == 2 and Ladder.rival_class(-1, 2) == 2 and Ladder.rival_class(3, 4) == 4,
 			"the rivals' class against a faster or slower car")
 	_expect(is_equal_approx(Ladder.over_pay(1, 1), 1.0) and is_equal_approx(Ladder.over_pay(1, 0), 1.0) and is_equal_approx(Ladder.over_pay(0, 1), 2.0 / 3.0)
@@ -226,7 +226,9 @@ func _data() -> void:
 ## Skill ladder mark holds the order of the times.
 func _skill(who: String, s: Dictionary) -> void:
 	_expect(float(s["share"]) >= Ladder.SHARE_MIN and float(s["share"]) <= 1.0, "%s: share %.2f" % [who, s["share"]])
-	_expect(float(s["race_accel"]) > 0.0 and float(s["race_accel"]) <= RaceBench.PLAYER_ACCEL, "%s: pull %.1f m/s²" % [who, s["race_accel"]])
+	# `race_accel` is on the old car's scale (pull_curve.gd OLD_A0); RaceSession.arm_racer turns it
+	# into the shared curve's a0, never past the player's hatch (check_car_balance holds that).
+	_expect(float(s["race_accel"]) > 0.0 and float(s["race_accel"]) <= RaceBench.PullCurve.OLD_A0, "%s: pull %.1f m/s²" % [who, s["race_accel"]])
 	_expect(float(s["brake"]) > 0.0 and float(s["brake"]) <= RaceBench.PLAYER_BRAKE, "%s: brake %.1f m/s²" % [who, s["brake"]])
 	_expect(float(s["lat"]) > 0.0 and float(s["lat"]) <= RaceBench.PLAYER_GRIP, "%s: grip %.1f m/s²" % [who, s["lat"]])
 	_expect(not s.has("band") and not s.has("aim"), "%s still has a rubber band" % who)

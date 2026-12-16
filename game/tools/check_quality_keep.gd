@@ -21,7 +21,9 @@ extends SceneTree
 ## - heat (thermal.gd, forced): hot = no step up, and a struggling session is not held against the
 ##   next launch; severe = the floor is LIVE_HOT_FPS (24 fps steps down, at no heat it doesn't);
 ##   headroom maps onto Android's levels;
-## - a manual level and a held governor never step.
+## - a manual level and a held governor never step;
+## - the session verdict remembers a live drop to Low and uses only cool city frames;
+## - switching between Auto and manual starts fresh, and New Game preserves Experimental.
 ## Prints `check_quality_keep: OK` and exits 0, else the problems and exits 1. No map, ~1 s.
 
 const QualityKeep := preload("res://scripts/quality_keep.gd")
@@ -58,6 +60,13 @@ class FakeMain:
 		quality_choice = choice
 		quality = auto_quality if choice == Tiers.AUTO else choice
 		applied += 1
+
+
+## Main's real viewport and New Game handlers, with no city to load.
+class TestGame extends Main:
+	func _ready() -> void:
+		set_process(false)
+		_pause = PauseReasons.new(get_tree())
 
 
 func _expect(ok: bool, what: String) -> void:
@@ -116,7 +125,9 @@ func _experimental_guard() -> void:
 	_play(m, keep, QualityKeep.PENDING_CLEAR_S + 1.0, 0.0)
 	_expect(not m.settings.quality_pending, "D06 sustained play clears the Experimental guard")
 
-	var main := Main.new()
+	await process_frame
+	var main := TestGame.new()
+	root.add_child(main)
 	main.settings = _settings()
 	main.settings.quality = Tiers.EXPERIMENTAL
 	main.quality_choice = Tiers.EXPERIMENTAL
@@ -126,6 +137,56 @@ func _experimental_guard() -> void:
 	_expect(_settings().quality == Tiers.EXPERIMENTAL, "D06 an orderly background before 10 seconds made the next launch drop to Ultra")
 	main._keep.resumed(main)
 	_expect(bool(_settings().quality_guarded), "D06 resuming an unfinished Experimental trial re-arms the guard")
+
+	# Reload an empty scene through the real SceneTree call, without loading the city.
+	var blank := Node.new()
+	var scene := PackedScene.new()
+	scene.pack(blank)
+	blank.free()
+	scene.take_over_path("res://tools/check_quality_keep_reload.tscn")
+	main.scene_file_path = scene.resource_path
+	current_scene = main
+	main.wallet = Main.Wallet.new()
+	main.wallet.persistent = false
+	main.add_child(main.wallet)
+	main._on_new_game()
+	_expect(main._new_game_pending and _settings().quality == Tiers.EXPERIMENTAL and not _settings().quality_guarded,
+			"S3-17 New Game disarms Experimental before the reload")
+	await scene_changed
+	current_scene.free()
+
+
+func _city_sampling() -> void:
+	var main := TestGame.new()
+	main.settings = Settings.new()
+	main.settings.persistent = false
+	main.view = SubViewportContainer.new()
+	main.sv = SubViewport.new()
+	main.sv.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	main.cam = Camera3D.new()
+	main.cam.size = 20.0
+	main._stats = Main.BenchStats.new()
+	main.flags.m = main
+	main.flags.parse_with(PackedStringArray(["--governor=on"]))
+	main.quality_choice = Tiers.AUTO
+	main.quality = main._keep.auto_level(main, Tiers.MEDIUM)
+	main.add_child(main.view)
+	main.view.add_child(main.sv)
+	main.sv.add_child(main.cam)
+	root.add_child(main)
+	await process_frame
+	main._govern()
+	var sampled: float = main._keep._auto_s
+	var live_sampled: float = main._keep._sec_t
+	var refreshes: int = main.governor._n
+	_expect(sampled > 0.0 and live_sampled > 0.0, "S3-61 a drawn city supplies Auto's samples")
+	main.set_city_drawn(false)
+	main._govern()
+	_expect(main.governor.held and main.governor._n == refreshes and main._keep._auto_s == sampled
+			and main._keep._sec_t == live_sampled, "S3-61 an undrawn city supplies no governor or Auto samples")
+	main.set_city_drawn(true)
+	main._govern()
+	_expect(not main.governor.held and main._keep._auto_s > sampled, "S3-61 drawing the city resumes sampling")
 	main.free()
 
 
@@ -214,12 +275,17 @@ func _initialize() -> void:
 	_expect(src.contains("QualityKeep.holds_governor(quality_choice, quality)") and not src.contains("or quality_choice != Tiers.AUTO) and flags._flag_governor"),
 			"main.gd _govern holds the governor by holds_governor, not by any manual level")
 
-	_experimental_guard()
+	await _experimental_guard()
 	_live_steps()
+	_verdict_samples()
+	_choice_changes()
+	_live_steps_kept()
+	_auto_edges()
+	await _city_sampling()
 	Thermal.forced = -2
 	_fresh()
 	if problems.is_empty():
-		print("check_quality_keep: OK (step down saved, taken on resume and at a cold launch, manual kept)")
+		print("check_quality_keep: OK (live and saved Auto steps, cool city samples, fresh choices, Experimental guard)")
 		quit(0)
 	else:
 		for line in problems:
@@ -318,6 +384,125 @@ func _live_steps() -> void:
 	(r[0] as FakeMain).governor["held"] = true
 	_live(r[0], r[1], 120.0, 12.0)
 	_expect((r[0] as FakeMain).quality == Tiers.MEDIUM, "a held governor (bench, probe) holds the live steps")
+
+
+func _verdict_samples() -> void:
+	_fresh()
+	var r := _launch(Tiers.MEDIUM)
+	var m: FakeMain = r[0]
+	var keep: QualityKeep = r[1]
+	_live(m, keep, 60.0, 12.0, 0.83)
+	_expect(m.quality == Tiers.LOW and int(m.settings.auto_drop) == 0, "S2-11 Auto steps to Low before the session verdict")
+	_play(m, keep, QualityKeep.AUTO_TALLY, 0.83)
+	_expect(int(m.settings.auto_drop) > 0 and (_launch(Tiers.MEDIUM)[0] as FakeMain).quality == Tiers.LOW,
+			"S2-11 a struggle after a live step to Low starts the next launch at Low")
+
+	_fresh()
+	r = _launch(Tiers.MEDIUM)
+	m = r[0]
+	keep = r[1]
+	Thermal.forced = Thermal.MODERATE
+	_play(m, keep, 100.0, 0.83)
+	Thermal.forced = Thermal.NONE
+	_play(m, keep, 100.0, 0.0)
+	Thermal.forced = Thermal.MODERATE
+	_play(m, keep, 100.0, 0.0)
+	_expect(not keep._auto_done and m.settings.auto_drop == 0 and m.settings.auto_calm == 0,
+			"S3-60 hot seconds do not fill the verdict's time window")
+	Thermal.forced = Thermal.NONE
+	_play(m, keep, 100.0, 0.0)
+	_expect(keep._auto_done and m.settings.auto_drop == 0 and m.settings.auto_calm > 0,
+			"S3-60 hot struggles do not spoil a cool, calm verdict")
+
+
+## Code review 13 Dec: two live steps (High, Medium, Low) are remembered whole, and a mode switch starts a clean stretch.
+func _live_steps_kept() -> void:
+	_fresh()
+	var r := _launch(Tiers.HIGH)
+	var m: FakeMain = r[0]
+	var keep: QualityKeep = r[1]
+	_live(m, keep, 120.0, 12.0, 0.83)
+	_play(m, keep, QualityKeep.AUTO_TALLY, 0.83)
+	_expect(m.quality == Tiers.LOW and int(m.settings.auto_drop) >= 2 and (_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.LOW,
+			"review 13 Dec: High to Low live, a struggle, and the next launch starts at Low (drop %d)" % int(m.settings.auto_drop))
+	_fresh()
+	r = _launch(Tiers.MEDIUM)
+	m = r[0]
+	keep = r[1]
+	_live(m, keep, 60.0, 12.0, 0.83)
+	_expect(keep.live_steps > 0, "review 13 Dec: the live step is counted before the switch")
+	m._set_quality(Tiers.MEDIUM)
+	keep.chosen(m, false)
+	m._set_quality(Tiers.AUTO)
+	keep.chosen(m, false)
+	_expect(keep.live_steps == 0 and not keep._up_locked and not keep._stepped_up,
+			"review 13 Dec: a switch to manual and back clears the steps and the step-up lock")
+
+
+## Code review 13 Dec (final range): back to Auto starts from the saved level; a cool drop after the verdict is saved;
+## a drop taken while hot earns no saved step.
+func _auto_edges() -> void:
+	_fresh()
+	var r := _launch(Tiers.MEDIUM)
+	var m: FakeMain = r[0]
+	var keep: QualityKeep = r[1]
+	_live(m, keep, 60.0, 12.0, 0.83)
+	_expect(m.quality == Tiers.LOW, "edges: the live drop reached Low")
+	m._set_quality(Tiers.MEDIUM)
+	keep.chosen(m)
+	keep.rejoin(m)
+	m._set_quality(Tiers.AUTO)
+	keep.chosen(m)
+	_expect(m.quality == Tiers.MEDIUM, "edges: choosing Auto again applies the saved level (Medium), not the old live Low (%s)" % Tiers.NAMES[m.quality])
+	# A drop after the verdict.
+	_fresh()
+	r = _launch(Tiers.HIGH)
+	m = r[0]
+	keep = r[1]
+	_live(m, keep, 35.0, 12.0, 0.83)
+	var first := m.quality
+	_play(m, keep, QualityKeep.AUTO_TALLY, 0.83)
+	var after_verdict := int(m.settings.auto_drop)
+	_live(m, keep, 60.0, 12.0, 0.83)
+	_expect(int(m.settings.auto_drop) > after_verdict,
+			"edges: a cool drop after the verdict is saved (first %s, drop %d then %d)" % [Tiers.NAMES[first], after_verdict, int(m.settings.auto_drop)])
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.LOW, "edges: the next launch starts at Low")
+	# Drops taken while hot earn no saved step.
+	_fresh()
+	r = _launch(Tiers.HIGH)
+	m = r[0]
+	keep = r[1]
+	Thermal.forced = Thermal.SEVERE
+	_live(m, keep, 120.0, 12.0, 0.83)
+	Thermal.forced = Thermal.NONE
+	_play(m, keep, QualityKeep.AUTO_TALLY, 0.83)
+	_expect(int(m.settings.auto_drop) <= 1, "edges: hot drops are not credited to the saved depth (drop %d)" % int(m.settings.auto_drop))
+	# Steps counted before the background are not credited after it.
+	_fresh()
+	r = _launch(Tiers.HIGH)
+	m = r[0]
+	keep = r[1]
+	_live(m, keep, 60.0, 12.0, 0.83)
+	_expect(keep._cool_steps > 0, "edges: the live drop counted a cool step")
+	keep.resumed(m)
+	_expect(keep._cool_steps == 0 and not keep._struggled, "edges: resumed clears the counted cool steps")
+
+
+func _choice_changes() -> void:
+	_fresh()
+	var r := _launch(Tiers.MEDIUM)
+	var m: FakeMain = r[0]
+	var keep: QualityKeep = r[1]
+	_live(m, keep, 45.0, 12.0, 0.83)
+	_expect(not keep._live_fps.is_empty() and keep._auto_s > 0.0, "S4-18 Auto has a partial window before the switch")
+	m._set_quality(Tiers.MEDIUM)
+	keep.chosen(m, false)
+	_expect(keep._live_fps.is_empty() and is_zero_approx(keep._auto_s), "S4-18 choosing manual clears both Auto histories")
+	m._set_quality(Tiers.AUTO)
+	keep.chosen(m, false)
+	_live(m, keep, 20.0, 12.0, 0.83)
+	_expect(m.quality == Tiers.MEDIUM and keep._live_fps.is_empty() and keep._auto_s < QualityKeep.LIVE_SETTLE,
+			"S4-18 choosing Auto again gets a fresh settle period and tally")
 
 
 func LIVE_SETTLE() -> float:

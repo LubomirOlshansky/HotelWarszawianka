@@ -29,20 +29,20 @@
   ],
   "_about": "Original lines for Around Warsaw: affectionate Warsaw humour about the city and its stereotypes, never about real private people, no brand names. Each line is [Polish, English], optionally with a third element of notes for the game: {\"only\": tag or [tags]} limits it to one situation (kebab orders: \"powisle\", \"praga\" across the river, \"office\"; rescues: \"roof\", \"street\", \"river\", \"child\", \"square\"; słoiki: \"all\" jars intact, \"some\"; water_tow, loop 10a: \"river\", \"pond\"), {\"customer\": name} names who ordered. {\"poster\": [lines]} (column_posters, loop 1) is how the poster on an advertising column breaks the line: at most four lines of eight letters. Loop 3g-1 (police, docs/design/police.md section 6): police_warn \"speed\", \"red\", \"bump\"; police_chase \"start\", \"backup\", \"roadblock\" (untagged: every 10 to 12 s); police_lost \"escaped\", \"shift\", \"heli\"; police_stop \"routine\", \"roosters\", \"trap\", \"kebab\", \"sloik\" (untagged: the generic opener); police_reply \"trap\", \"kebab\" (untagged: always offered; at most 28 characters, they are buttons); police_caution \"police\", \"fifth\"; radio_host \"traps\" ({pl} / {en}: the day's three speed traps). Speech bubbles stay under 70 characters in Polish. Loop MW-0 (Moja Warszawa, docs/design/vision.md section 7): radio_polnoc (PÓŁNOC FM's host Kuba, \"south_gate\": entering the box from Plac Na Rozdrożu); radio_host (the Hyrax line); club_door (the bouncer: \"reject\", \"queue\", \"car\", \"car_black\", \"dawn\"); clubbers; dawn_crowd (\"palm\"); police_club (the units parked by the clubs, \"sober\"); schodki (\"sunset\", \"guitar\", \"fourth\"); viral (Wiralek: \"queue\", \"new\", \"gone\", \"glon\", \"late\"); runners (\"zajac\", \"hyrax\"); dog_walkers (\"horn\", \"influencer\"); cyclists (\"lane\"); metro_announce; bus_stop (\"night\"); podwozka_request and podwozka_passenger \"club\" (dawn rides from the club doors); notes (the notebook toasts: \"found\", \"chapter\", \"kadr\"); four signs and four column_posters. The notebook's place cards are in places.json and the tape's then cards in then_cards.json. Crash scenes (crash_scenes.gd, 2026-11-01): crash_scene \"driver\", \"officer\", \"medic\", \"gawker\" (bubbles at a fender bender); tow_scene \"operator\", \"guard\", \"owner\", \"gawker\" (road life stage 2, the Odholowanie); radio_host \"crash\", \"tow\" ({street}: the road's name, starting the line). Office crowds at Rondo Daszyńskiego (crowds.gd \"office\" sites and walkers, 2026-11-02): office (\"morning\" 07-10, \"lunch\" 11-14, \"evening\" 16-19, \"rain\"; untagged anywhere): overheard corporate jokes, no brand names. Beta radio (2026-11-02): the host's greeting when the game starts (dialogue.gd greeting) = radio_hello_morning / _day / _evening / _night + radio_weather_warm / _mild / _cold / _rain ({t}: the temperature, \"20 stopni\" / \"20 degrees\") + radio_bye (\"morning\", \"day\", \"evening\", \"night\"). City-life satire #1, loud cars (loud_cars.gd, 2026-11-02): car_meet (the crowd at the Browary meet; \"rev\" when a parked car revs), loud_driver (a passing loud supercar's driver), radio_host \"loud\" (KEBAB FM: \"Sąsiedzi znów liczą obroty\"). Crazy drivers (crazy_drivers.gd, docs/design/crazy-drivers.md, 2026-11-05): crazy_taxi (the Szkoda Oktawia taxis), crazy_courier (the Szprynter couriers), crazy_pasatini (Janusz in the Pasatini 1.9 TDJ), said when one cuts in or blocks near the player; radio_host \"pasatini\" (KEBAB FM: a Pasatini sighting). The city objects plan, step 7 (soft_things.gd, main.gd _on_soft_broke): smash (someone who saw the player drive through a fence or hedge; \"fence\", \"hedge\"). Step 8a (soft_things.gd, main.gd _on_car_pushed): parked_push (the owner of a parked car the player pushed). Bokiem na Narodowym, the drift side quest (drift_event.gd, docs/design/drift-narodowy.md 0b.5, critique-drift.md 7, 8, 11): bokiem, each line {\"only\": tag, \"who\": the speaker}: Darek's call, car, gate, decline, practice, rematch, out; Lena's tip, retry, bank, transition, zone, spin, warm_kick, warm_shallow, warm_deep, warm_flick, warm_done, quali_pass, chase, draw, podium; bjorn, kaska; Hrabia's hrabia_intro, hrabia_run2, hrabia_lost, hrabia_won. Wawa-life step 1 (city_now.gd, dialogue.gd city_line, docs/design/wawa-life.md): radio_city, KEBAB FM naming what is on in the city now, every line tagged \"coffee_rave\", \"run_club\", \"match\", \"rave_hint\" (a hint only, the rave is secret), \"rush\", \"fat_thursday\", \"independence\" ({what}: a club's name from city_now.gd, or a café's street from radio_city_where, each line tagged with the café's id). Fun-drives lane D (2026-12-10, funny lines pack): locker_cars (SKRYTKOMAT parcel lockers with cars parked at them: \"owner\" the driver, \"courier\", \"gawker\" the people queueing for a parcel, \"squeeze\" when the player slips past), hazard_driver (hazard-light drivers: \"stopped\", \"van\", \"honked\", \"back\", \"passed\", \"night\"), parking_activist (Rysiek with a phone and a vest: \"intro\", \"photo\", \"report\", \"to_player\", \"gone\", \"thanks\"); more frog-shop lines in rechotka, twelve radio_host lines (untagged: the ads for ROSOMAK, PO GROSZU, SZAFISKO, HEJ BEJBE, FROGS, SKRYTKOMAT, WACZEK and the hazard and parking jokes), six signs and five column_posters. Nothing reads locker_cars, hazard_driver or parking_activist yet: the hazards-van and locker scenes ask for them by these tags. Fun drives lane C (2026-12-10): kukuryznik and pedzik \"bump\" (a rider the player's car bumped, said as he gets up); walker_dive (a walker who dived out of the car's way).",
   "radio_city": [
-    ["Kawowy rave przed COFFEECHAIR {what}. DJ Espresso gra, kolejka tańczy. Podwójne espresso i podwójne bity.", "A coffee rave outside COFFEECHAIR {what}. DJ Espresso is spinning and the queue is dancing. Double espresso, double beats.", {"only": "coffee_rave"}],
-    ["Kto nie spał, ten tańczy {what}. Kawowy rave przed COFFEECHAIR, wstęp za latte.", "Couldn't sleep? Go and dance {what}. Coffee rave outside COFFEECHAIR, entry costs one latte.", {"only": "coffee_rave"}],
-    ["Klub biegowy {what} wyruszył na trasę. Uważajcie na chodnikach, oni nie hamują przed kawiarniami.", "The {what} running club is out. Mind the pavements: they don't brake before cafés.", {"only": "run_club"}],
-    ["{what} biegnie przez miasto. Dwudziestu ludzi w tych samych koszulkach to nie wycieczka.", "{what} are running through town. Twenty people in matching shirts are not a tour group.", {"only": "run_club"}],
-    ["Mecz na Łazienkowskiej! Kibice już śpiewają, korek już stoi. Jedźcie bokiem, z uśmiechem.", "Match day on Łazienkowska! The fans are singing, the traffic has stopped. Go round, and smile.", {"only": "match"}],
-    ["Dziś mecz, więc szalik na lusterko, a cierpliwość do schowka. Pod stadionem tłoczno.", "It's match night: scarf on the mirror, patience in the glovebox. It's packed by the stadium.", {"only": "match"}],
-    ["Słyszałem, że dziś w nocy gdzieś w mieście gra techno. Gdzie? Ja nic nie mówiłem.", "Word is there's techno somewhere in the city tonight. Where? You didn't hear it from me.", {"only": "rave_hint"}],
-    ["Podobno ktoś znowu wnosi głośniki pod most. Jak usłyszycie bas zza krzaków, to wiecie.", "Rumour says someone is carrying speakers under a bridge again. Bass from the bushes? Now you know.", {"only": "rave_hint"}],
-    ["Godziny szczytu. Marszałkowska stoi, Aleje stoją, tylko gołębie jadą płynnie.", "Rush hour. Marszałkowska is stuck, the Aleje are stuck, only the pigeons are moving.", {"only": "rush"}],
-    ["Szczyt w mieście. Mordor wraca do domu, wszyscy naraz, jednym pasem.", "Rush hour in town. Mordor is heading home, everyone at once, in one lane.", {"only": "rush"}],
-    ["Tłusty czwartek! Kolejka po pączki pod Lukrownią ma już swój kod pocztowy.", "Fat Thursday! The doughnut queue outside Lukrownia has its own postcode now.", {"only": "fat_thursday"}],
-    ["Dziś pączek się nie liczy. Kolejka pod Lukrownią rośnie szybciej niż ceny.", "Today doughnuts don't count. The queue outside Lukrownia grows faster than prices.", {"only": "fat_thursday"}],
-    ["Święto Niepodległości. Aleje w biało-czerwonych flagach, Rondo Dmowskiego zamknięte. Objeżdżamy spokojnie.", "Independence Day. The Aleje are full of white-and-red flags and Rondo Dmowskiego is closed. Go round, calmly.", {"only": "independence"}],
-    ["Dziś miasto świętuje. Centrum pełne ludzi z flagami, więc samochód zostawcie trochę dalej.", "The city is celebrating today. The centre is full of people with flags, so park a little further out.", {"only": "independence"}]
+    ["Kawowy rave przed COFFEECHAIR {what}. DJ Espresso gra, kolejka tańczy. Podwójne espresso i podwójne bity.", "A coffee rave outside COFFEECHAIR {what}. DJ Espresso is spinning and the queue is dancing. Double espresso, double beats.", {"only": "coffee_rave", "short": ["Rave {what}: kolejka tańczy.", "Rave {what}: the queue dances."]}],
+    ["Kto nie spał, ten tańczy {what}. Kawowy rave przed COFFEECHAIR, wstęp za latte.", "Couldn't sleep? Go and dance {what}. Coffee rave outside COFFEECHAIR, entry costs one latte.", {"only": "coffee_rave", "short": ["Rave {what}, wstęp za latte.", "Rave {what}, entry: one latte."]}],
+    ["Klub biegowy {what} wyruszył na trasę. Uważajcie na chodnikach, oni nie hamują przed kawiarniami.", "The {what} running club is out. Mind the pavements: they don't brake before cafés.", {"only": "run_club", "short": ["{what} biega. Chodniki, uwaga!", "{what} out running. Watch out!"]}],
+    ["{what} biegnie przez miasto. Dwudziestu ludzi w tych samych koszulkach to nie wycieczka.", "{what} are running through town. Twenty people in matching shirts are not a tour group.", {"only": "run_club", "short": ["{what}: to nie wycieczka.", "{what}: not a tour group."]}],
+    ["Mecz na Łazienkowskiej! Kibice już śpiewają, korek już stoi. Jedźcie bokiem, z uśmiechem.", "Match day on Łazienkowska! The fans are singing, the traffic has stopped. Go round, and smile.", {"only": "match", "short": ["Mecz na Łazienkowskiej. Jedźcie bokiem.", "Match day on Łazienkowska. Go round."]}],
+    ["Dziś mecz, więc szalik na lusterko, a cierpliwość do schowka. Pod stadionem tłoczno.", "It's match night: scarf on the mirror, patience in the glovebox. It's packed by the stadium.", {"only": "match", "short": ["Szalik na lusterko, nerwy do schowka.", "Scarf on the mirror, nerves stowed."]}],
+    ["Słyszałem, że dziś w nocy gdzieś w mieście gra techno. Gdzie? Ja nic nie mówiłem.", "Word is there's techno somewhere in the city tonight. Where? You didn't hear it from me.", {"only": "rave_hint", "short": ["Gdzieś gra techno. Ja nic nie mówiłem.", "Techno somewhere tonight. Not from me."]}],
+    ["Podobno ktoś znowu wnosi głośniki pod most. Jak usłyszycie bas zza krzaków, to wiecie.", "Rumour says someone is carrying speakers under a bridge again. Bass from the bushes? Now you know.", {"only": "rave_hint", "short": ["Bas zza krzaków pod mostem? To wiecie.", "Bass under a bridge? Now you know."]}],
+    ["Godziny szczytu. Marszałkowska stoi, Aleje stoją, tylko gołębie jadą płynnie.", "Rush hour. Marszałkowska is stuck, the Aleje are stuck, only the pigeons are moving.", {"only": "rush", "short": ["Szczyt: stoi wszystko poza gołębiami.", "Rush hour: only the pigeons are moving."]}],
+    ["Szczyt w mieście. Mordor wraca do domu, wszyscy naraz, jednym pasem.", "Rush hour in town. Mordor is heading home, everyone at once, in one lane.", {"only": "rush", "short": ["Mordor wraca do domu. Jednym pasem.", "Mordor heads home. All in one lane."]}],
+    ["Tłusty czwartek! Kolejka po pączki pod Lukrownią ma już swój kod pocztowy.", "Fat Thursday! The doughnut queue outside Lukrownia has its own postcode now.", {"only": "fat_thursday", "short": ["Pączkowa kolejka ma już kod pocztowy.", "The doughnut queue has its own postcode."]}],
+    ["Dziś pączek się nie liczy. Kolejka pod Lukrownią rośnie szybciej niż ceny.", "Today doughnuts don't count. The queue outside Lukrownia grows faster than prices.", {"only": "fat_thursday", "short": ["Pączki: kolejka rośnie szybciej niż ceny.", "Doughnuts: the queue beats inflation."]}],
+    ["Święto Niepodległości. Aleje w biało-czerwonych flagach, Rondo Dmowskiego zamknięte. Objeżdżamy spokojnie.", "Independence Day. The Aleje are full of white-and-red flags and Rondo Dmowskiego is closed. Go round, calmly.", {"only": "independence", "short": ["Święto: Rondo Dmowskiego zamknięte.", "Independence Day: Rondo Dmowskiego shut."]}],
+    ["Dziś miasto świętuje. Centrum pełne ludzi z flagami, więc samochód zostawcie trochę dalej.", "The city is celebrating today. The centre is full of people with flags, so park a little further out.", {"only": "independence", "short": ["Centrum we flagach. Parkujcie dalej.", "Centre full of flags. Park further out."]}]
   ],
   "radio_city_where": [
     ["na Foksal", "on Foksal", {"only": "coffeechair_foksal"}],
@@ -52,379 +52,407 @@
     ["na Hożej", "on Hoża", {"only": "coffeechair_hoza"}]
   ],
   "radio_host": [
-    ["Pozdrawiamy kierowcę, który woził Kebabula! Mówi, że jeździsz jak z Berlina. To komplement. Chyba.", "Hello to the driver who drove Kebabulo around! He says you drive like you're from Berlin. It's a compliment. Probably.", {"only": "mlask"}],
-    ["Reklama! Warsztat u Mirka na Grzybowskiej: lakier, tuning silnika, neon nad bramą. Mirek nie pyta, skąd masz złotówki.", "Ad break! Mirek's garage on Grzybowska: paint, engine tuning, a neon over the gate. Mirek does not ask where your złoty came from.", {"only": "garage"}],
-    ["Masz parę złotych w kieszeni? Mirek z Grzybowskiej ma na nie pomysł. Szybszy pomysł.", "A few złoty in your pocket? Mirek on Grzybowska has an idea for them. A faster idea.", {"only": "garage"}],
-    ["Warsztat u Mirka: tuning, lakier i kawa z termosu. Szukaj klucza na mapie.", "Mirek's garage: tuning, paint and coffee from a thermos. Look for the spanner on the map.", {"only": "garage"}],
-    ["Kebabulo na MLASKU poleca kierowcę. Kierowca nie poleca kebaba na tylnym siedzeniu.", "Kebabulo recommends his driver on MLASK. The driver does not recommend kebab on the back seat.", {"only": "mlask"}],
-    ["Nowy gigaekran na Marszałkowskiej: 450 metrów reklamy, zero metrów pozwolenia.", "The new giant screen on Marszałkowska: 450 square metres of ads, zero square metres of permit."],
-    ["Inspektorzy obejrzeli gigaekran z chodnika. Jak wszyscy. Przynajmniej za darmo.", "The inspectors watched the giant screen from the pavement. Like everyone else. At least it was free."],
-    ["Ratusz pisze do prokuratury, a ekran dalej świeci. Na razie ekran prowadzi.", "City Hall writes to the prosecutors, the screen keeps shining. So far the screen is winning."],
-    ["Jedenaście milionów kontaktów miesięcznie, chwali się ekran. Ja mam jeden: z krawężnikiem.", "Eleven million contacts a month, the screen boasts. I have one: with the kerb."],
-    ["{street}: drogówka dmucha w balonik. Kto był w Tapczanie, niech wybierze tramwaj.", "{street}: the police are doing breath tests. If you've been to the Tapczan, take the tram.", {"only": "sober"}],
-    ["Uwaga, {street}: kontrola trzeźwości. Ustniki nowe, humory różne.", "Heads up, {street}: a sobriety check. Fresh mouthpieces, mixed moods.", {"only": "sober"}],
-    ["{street}: jedzie wesele. Wstążki na masce, klaksony na full. Gorzko!", "{street}: a wedding coming through. Ribbons on the bonnet, horns flat out. Gorzko!", {"only": "wedding"}],
-    ["{street}: orszak weselny. Kto trąbi z nimi, ten gość.", "{street}: a wedding convoy. Honk along and you're a guest.", {"only": "wedding"}],
-    ["{street}: laweta zabiera auto z chodnika. Właściciel biegnie w szlafroku, zakupy w ręku.", "{street}: a tow truck is taking a car off the pavement. The owner's running in a bathrobe, shopping in hand.", {"only": "tow"}],
-    ["Z ostatniej chwili: {street}, odholowanie. Straż miejska ma dziś dobry dzień. Kierowca nie.", "Breaking: {street}, a tow-away. The city guards are having a good day. The driver isn't.", {"only": "tow"}],
-    ["{street}: auto stało na chodniku „pięć minut”. Laweta przyjechała w cztery.", "{street}: the car was on the pavement \"five minutes\". The tow truck came in four.", {"only": "tow"}],
-    ["{street}: drogówka sprawdza taksówkę. Pasażer na chodniku, licznik dalej bije.", "{street}: traffic police are checking a taxi. The passenger's on the pavement, the meter's still running.", {"only": "taxi_check"}],
-    ["Z ostatniej chwili: {street}, kontrola taksówki. Prawy pas zajęty, kierowca tłumaczy się aplikacją.", "Breaking: {street}, a taxi check. Right lane blocked; the driver is blaming the app.", {"only": "taxi_check"}],
-    ["{street}: policja zatrzymała taksówkę. Słuchacze pytają, czy kurs się wlicza. Nie wlicza.", "{street}: the police stopped a taxi. Listeners ask if the ride still counts. It doesn't.", {"only": "taxi_check"}],
-    ["Karetka na sygnale jedzie przez {street}. Korytarz życia, kochani, zróbcie miejsce.", "An ambulance on call is coming through {street}. Make a corridor, folks, give it room.", {"only": "ambulance"}],
-    ["Uwaga kierowcy, {street}: karetka. Na bok, a potem wracamy do muzyki.", "Heads up, drivers, {street}: an ambulance. Pull aside, then back to the music.", {"only": "ambulance"}],
-    ["Ktoś właśnie wjechał w karetkę na {street}. Nie róbcie tak. Serio.", "Someone just drove into an ambulance on {street}. Don't do that. Seriously.", {"only": "ambulance_hit"}],
-    ["{street}: kierowca kontra karetka. Ratownicy cali, reputacja kierowcy mniej.", "{street}: driver versus ambulance. The paramedics are fine; the driver's reputation, less so.", {"only": "ambulance_hit"}],
-    ["Wóz strażacki na sygnale, {street}. Zróbcie korytarz, panowie strażacy mają pilne.", "A fire engine on call, {street}. Make a corridor, the firefighters are in a hurry.", {"only": "fire"}],
-    ["{street}: jedzie straż. Gdzieś się pali, a my tu gramy dalej. Na bok, kochani.", "{street}: the fire brigade's coming. Something's burning, we keep playing. Pull aside, folks.", {"only": "fire"}],
-    ["Ktoś wjechał w wóz strażacki na {street}. Wóz cały. Duma kierowcy w gruzach.", "Someone drove into a fire engine on {street}. The engine's fine. The driver's pride, in ruins.", {"only": "fire_hit"}],
-    ["Woda w kranie? Filtry przy Koszykowej robią to od 1886. Starsze niż twój remont.", "Water in your tap? The Filtry on Koszykowa have done that since 1886. Older than your renovation."],
-    ["Lindley zaprojektował, Starynkiewicz wywalczył, Warszawa się kłóciła o koszty. Klasyka.", "Lindley designed it, Starynkiewicz fought for it, Warsaw argued about the cost. A classic."],
-    ["Na Filtrach 36 filtrów leży pod trawą. Najdroższy trawnik w mieście i nikt na nim nie grilluje.", "At the Filtry, 36 filter beds lie under the grass. The city's priciest lawn, and nobody barbecues on it."],
-    ["Warszawska Syrenka powstała w starej kotłowni na Filtrach. Morsowanie miała we krwi.", "Warsaw's Mermaid statue was made in an old boiler hall at the Filtry. Cold water was in her blood."],
-    ["W 1944 ludzie z Filtrów trzymali wodę do końca. Bohaterowie w gumowcach.", "In 1944 the Filtry's workers kept the water running to the end. Heroes in rubber boots."],
-    ["Wieża ciśnień na Filtrach nie pracuje od 1924. Stoi i wygląda. Prawie jak w urzędzie.", "The Filtry's water tower hasn't worked since 1924. It just stands and looks good. Rather like an office."],
+    ["Pozdrawiamy kierowcę, który woził Kebabula! Mówi, że jeździsz jak z Berlina. To komplement. Chyba.", "Hello to the driver who drove Kebabulo around! He says you drive like you're from Berlin. It's a compliment. Probably.", {"only": "mlask", "short": ["Jeździsz jak z Berlina. Chyba komplement.", "Berlin-style driving. Compliment, maybe."]}],
+    ["Reklama! Warsztat u Mirka na Grzybowskiej: lakier, tuning silnika, neon nad bramą. Mirek nie pyta, skąd masz złotówki.", "Ad break! Mirek's garage on Grzybowska: paint, engine tuning, a neon over the gate. Mirek does not ask where your złoty came from.", {"only": "garage", "short": ["Mirek z Grzybowskiej nie pyta, skąd kasa.", "Mirek, Grzybowska: tuning, no questions."]}],
+    ["Masz parę złotych w kieszeni? Mirek z Grzybowskiej ma na nie pomysł. Szybszy pomysł.", "A few złoty in your pocket? Mirek on Grzybowska has an idea for them. A faster idea.", {"only": "garage", "short": ["Masz złotówki? Mirek ma szybszy pomysł.", "Got złoty? Mirek has a faster idea."]}],
+    ["Warsztat u Mirka: tuning, lakier i kawa z termosu. Szukaj klucza na mapie.", "Mirek's garage: tuning, paint and coffee from a thermos. Look for the spanner on the map.", {"only": "garage", "short": ["Warsztat Mirka: szukaj klucza na mapie.", "Mirek's garage: the spanner on the map."]}],
+    ["Kebabulo na MLASKU poleca kierowcę. Kierowca nie poleca kebaba na tylnym siedzeniu.", "Kebabulo recommends his driver on MLASK. The driver does not recommend kebab on the back seat.", {"only": "mlask", "short": ["Kebab z tyłu? Kierowca nie poleca.", "Kebab in the back? Not recommended."]}],
+    ["Nowy gigaekran na Marszałkowskiej: 450 metrów reklamy, zero metrów pozwolenia.", "The new giant screen on Marszałkowska: 450 square metres of ads, zero square metres of permit.", {"short": ["Gigaekran: 450 metrów, zero pozwolenia.", "Giant screen: 450 m², zero permits."]}],
+    ["Inspektorzy obejrzeli gigaekran z chodnika. Jak wszyscy. Przynajmniej za darmo.", "The inspectors watched the giant screen from the pavement. Like everyone else. At least it was free.", {"short": ["Inspekcja ekranu: z chodnika, za darmo.", "Inspection: from the pavement, for free."]}],
+    ["Ratusz pisze do prokuratury, a ekran dalej świeci. Na razie ekran prowadzi.", "City Hall writes to the prosecutors, the screen keeps shining. So far the screen is winning.", {"short": ["Ratusz kontra ekran: ekran prowadzi.", "City Hall vs the screen: screen leads."]}],
+    ["Jedenaście milionów kontaktów miesięcznie, chwali się ekran. Ja mam jeden: z krawężnikiem.", "Eleven million contacts a month, the screen boasts. I have one: with the kerb.", {"short": ["Ekran: 11 mln kontaktów. Ja: krawężnik.", "Screen: 11M contacts. Me: one kerb."]}],
+    ["{street}: drogówka dmucha w balonik. Kto był w Tapczanie, niech wybierze tramwaj.", "{street}: the police are doing breath tests. If you've been to the Tapczan, take the tram.", {"only": "sober", "short": ["{street}: balonik. Wybierz tramwaj.", "{street}: breath tests. Go by tram."]}],
+    ["Uwaga, {street}: kontrola trzeźwości. Ustniki nowe, humory różne.", "Heads up, {street}: a sobriety check. Fresh mouthpieces, mixed moods.", {"only": "sober", "short": ["{street}: alkomat. Humory różne.", "{street}: breath check. Moods vary."]}],
+    ["{street}: jedzie wesele. Wstążki na masce, klaksony na full. Gorzko!", "{street}: a wedding coming through. Ribbons on the bonnet, horns flat out. Gorzko!", {"only": "wedding", "short": ["{street}: wesele jedzie. Gorzko!", "{street}: a wedding convoy. Gorzko!"]}],
+    ["{street}: orszak weselny. Kto trąbi z nimi, ten gość.", "{street}: a wedding convoy. Honk along and you're a guest.", {"only": "wedding", "short": ["{street}: wesele. Trąbisz? Gość!", "{street}: wedding. Honk, you're in."]}],
+    ["{street}: laweta zabiera auto z chodnika. Właściciel biegnie w szlafroku, zakupy w ręku.", "{street}: a tow truck is taking a car off the pavement. The owner's running in a bathrobe, shopping in hand.", {"only": "tow", "short": ["{street}: laweta. Bieg w szlafroku.", "{street}: towing. Bathrobe sprint."]}],
+    ["Z ostatniej chwili: {street}, odholowanie. Straż miejska ma dziś dobry dzień. Kierowca nie.", "Breaking: {street}, a tow-away. The city guards are having a good day. The driver isn't.", {"only": "tow", "short": ["{street}: holują. Straż się cieszy.", "{street}: towed. Guards: good day."]}],
+    ["{street}: auto stało na chodniku „pięć minut”. Laweta przyjechała w cztery.", "{street}: the car was on the pavement \"five minutes\". The tow truck came in four.", {"only": "tow", "short": ["{street}: „5 minut”. Laweta w 4.", "{street}: \"5 min\". Towed in 4."]}],
+    ["{street}: drogówka sprawdza taksówkę. Pasażer na chodniku, licznik dalej bije.", "{street}: traffic police are checking a taxi. The passenger's on the pavement, the meter's still running.", {"only": "taxi_check", "short": ["{street}: taxi stoi, licznik bije.", "{street}: taxi stopped, meter on."]}],
+    ["Z ostatniej chwili: {street}, kontrola taksówki. Prawy pas zajęty, kierowca tłumaczy się aplikacją.", "Breaking: {street}, a taxi check. Right lane blocked; the driver is blaming the app.", {"only": "taxi_check", "short": ["{street}: taksiarz wini apkę.", "{street}: cabbie blames the app."]}],
+    ["{street}: policja zatrzymała taksówkę. Słuchacze pytają, czy kurs się wlicza. Nie wlicza.", "{street}: the police stopped a taxi. Listeners ask if the ride still counts. It doesn't.", {"only": "taxi_check", "short": ["{street}: kurs się liczy? Nie.", "{street}: does the ride count? No."]}],
+    ["Karetka na sygnale jedzie przez {street}. Korytarz życia, kochani, zróbcie miejsce.", "An ambulance on call is coming through {street}. Make a corridor, folks, give it room.", {"only": "ambulance", "short": ["Karetka, {street}. Korytarz życia!", "Ambulance on {street}. Make way!"]}],
+    ["Uwaga kierowcy, {street}: karetka. Na bok, a potem wracamy do muzyki.", "Heads up, drivers, {street}: an ambulance. Pull aside, then back to the music.", {"only": "ambulance", "short": ["{street}: karetka. Na bok!", "{street}: ambulance. Pull aside!"]}],
+    ["Ktoś właśnie wjechał w karetkę na {street}. Nie róbcie tak. Serio.", "Someone just drove into an ambulance on {street}. Don't do that. Seriously.", {"only": "ambulance_hit", "short": ["{street}: wjazd w karetkę. Serio?", "{street}: ambulance hit. Seriously?"]}],
+    ["{street}: kierowca kontra karetka. Ratownicy cali, reputacja kierowcy mniej.", "{street}: driver versus ambulance. The paramedics are fine; the driver's reputation, less so.", {"only": "ambulance_hit", "short": ["{street}: karetka 1, kierowca 0.", "{street}: ambulance 1, driver 0."]}],
+    ["Wóz strażacki na sygnale, {street}. Zróbcie korytarz, panowie strażacy mają pilne.", "A fire engine on call, {street}. Make a corridor, the firefighters are in a hurry.", {"only": "fire", "short": ["Straż, {street}. Zróbcie korytarz!", "Fire engine, {street}. Make way!"]}],
+    ["{street}: jedzie straż. Gdzieś się pali, a my tu gramy dalej. Na bok, kochani.", "{street}: the fire brigade's coming. Something's burning, we keep playing. Pull aside, folks.", {"only": "fire", "short": ["{street}: straż. Na bok, kochani.", "{street}: fire crew. Aside, folks."]}],
+    ["Ktoś wjechał w wóz strażacki na {street}. Wóz cały. Duma kierowcy w gruzach.", "Someone drove into a fire engine on {street}. The engine's fine. The driver's pride, in ruins.", {"only": "fire_hit", "short": ["{street}: wóz strażacki 1, duma 0.", "{street}: fire engine 1, pride 0."]}],
+    ["Woda w kranie? Filtry przy Koszykowej robią to od 1886. Starsze niż twój remont.", "Water in your tap? The Filtry on Koszykowa have done that since 1886. Older than your renovation.", {"short": ["Filtry na Koszykowej: woda od 1886.", "Filtry, Koszykowa: water since 1886."]}],
+    ["Lindley zaprojektował, Starynkiewicz wywalczył, Warszawa się kłóciła o koszty. Klasyka.", "Lindley designed it, Starynkiewicz fought for it, Warsaw argued about the cost. A classic.", {"short": ["Lindley rysuje, miasto marudzi. Klasyka.", "Lindley designed, Warsaw argued. Classic."]}],
+    ["Na Filtrach 36 filtrów leży pod trawą. Najdroższy trawnik w mieście i nikt na nim nie grilluje.", "At the Filtry, 36 filter beds lie under the grass. The city's priciest lawn, and nobody barbecues on it.", {"short": ["Filtry: najdroższy trawnik, zero grilla.", "The Filtry: priciest lawn, no barbecues."]}],
+    ["Warszawska Syrenka powstała w starej kotłowni na Filtrach. Morsowanie miała we krwi.", "Warsaw's Mermaid statue was made in an old boiler hall at the Filtry. Cold water was in her blood.", {"short": ["Syrenka z Filtrów: morsowanie we krwi.", "The Filtry's Mermaid: cold water fan."]}],
+    ["W 1944 ludzie z Filtrów trzymali wodę do końca. Bohaterowie w gumowcach.", "In 1944 the Filtry's workers kept the water running to the end. Heroes in rubber boots.", {"short": ["1944, Filtry: bohaterowie w gumowcach.", "1944, the Filtry: heroes in rubber boots."]}],
+    ["Wieża ciśnień na Filtrach nie pracuje od 1924. Stoi i wygląda. Prawie jak w urzędzie.", "The Filtry's water tower hasn't worked since 1924. It just stands and looks good. Rather like an office.", {"short": ["Wieża od 1924 tylko stoi. Jak urząd.", "Tower idle since 1924. Like an office."]}],
     [
       "Na Marszałkowskiej znowu remont. Czyli wszystko po staremu.",
-      "Roadworks on Marszałkowska again. So, business as usual."
+      "Roadworks on Marszałkowska again. So, business as usual.",
+      {"short": ["Marszałkowska: znowu remont. Po staremu.", "Marszałkowska roadworks again. As usual."]}
     ],
     [
       "Korek na Rondzie Dmowskiego. Jeśli tam stoisz — pozdrawiamy, zostań z nami, mamy czas.",
-      "Traffic jam at Rondo Dmowskiego. If you're stuck there, hello, stay with us, we've got time."
+      "Traffic jam at Rondo Dmowskiego. If you're stuck there, hello, stay with us, we've got time.",
+      {"short": ["Stoisz na Rondzie Dmowskiego? Mamy czas.", "Stuck at Rondo Dmowskiego? Stay with us."]}
     ],
     [
       "Najlepszy widok na Warszawę? Z Pałacu Kultury. Bo z Pałacu nie widać Pałacu.",
-      "The best view of Warsaw? From the Palace of Culture. Because from the Palace you can't see the Palace."
+      "The best view of Warsaw? From the Palace of Culture. Because from the Palace you can't see the Palace.",
+      {"short": ["Z Pałacu najlepiej. Bo nie widać Pałacu.", "Best view's from the Palace: no Palace."]}
     ],
     [
       "Pogoda: nad Mordorem zachmurzenie umiarkowane, przelotne maile do rana.",
-      "Weather: over Mordor, moderate clouds, scattered emails until morning."
+      "Weather: over Mordor, moderate clouds, scattered emails until morning.",
+      {"short": ["Mordor: przelotne maile do rana.", "Mordor: scattered emails till morning."]}
     ],
     [
       "Pozdrowienia dla wszystkich słoików, które wracają w niedzielę z pełnym bagażnikiem.",
-      "Greetings to all the słoiki driving back on Sunday with a full boot."
+      "Greetings to all the słoiki driving back on Sunday with a full boot.",
+      {"short": ["Hej, słoiki z pełnym bagażnikiem!", "Hello, słoiki with full boots!"]}
     ],
     [
       "Gołębie z Placu Defilad przejęły kontrolę nad ruchem pieszym. Władze milczą.",
-      "The pigeons of Plac Defilad have taken over pedestrian traffic. The authorities are silent."
+      "The pigeons of Plac Defilad have taken over pedestrian traffic. The authorities are silent.",
+      {"short": ["Plac Defilad pod władzą gołębi.", "Pigeons rule Plac Defilad. No comment."]}
     ],
     [
       "Palma na rondzie de Gaulle'a nadal stoi. My też.",
-      "The palm on Rondo de Gaulle'a is still standing. So are we."
+      "The palm on Rondo de Gaulle'a is still standing. So are we.",
+      {"short": ["Palma nadal stoi. My też.", "The palm's still standing. So are we."]}
     ],
     [
       "Kolejny utwór dedykujemy kierowcy, który właśnie zajął dwa miejsca parkingowe na Powiślu.",
-      "The next track goes out to the driver who just took two parking spaces in Powiśle."
+      "The next track goes out to the driver who just took two parking spaces in Powiśle.",
+      {"short": ["Dla zajmującego dwa miejsca na Powiślu.", "For Powiśle's two-space parker."]}
     ],
     [
       "Jest trzecia w nocy. Kebab sam się nie dowiezie.",
-      "It's three a.m. The kebab won't deliver itself."
+      "It's three a.m. The kebab won't deliver itself.",
+      {"short": ["Trzecia. Kebab sam się nie dowiezie.", "3 a.m. The kebab won't deliver itself."]}
     ],
     [
       "Wisła dziś niska, plaża po praskiej stronie szeroka, a my lecimy dalej.",
-      "The Vistula is low tonight, the Praga-side beach is wide, and we keep going."
+      "The Vistula is low tonight, the Praga-side beach is wide, and we keep going.",
+      {"short": ["Wisła niska, plaża szeroka, lecimy dalej.", "Vistula low, beach wide. We roll on."]}
     ],
     [
       "Słuchacz z Mokotowa pyta, kiedy skończy się remont. Odpowiadamy: tak.",
-      "A listener from Mokotów asks when the roadworks will end. Our answer: yes."
+      "A listener from Mokotów asks when the roadworks will end. Our answer: yes.",
+      {"short": ["Kiedy koniec remontu? Odpowiadamy: tak.", "When will the works end? Answer: yes."]}
     ],
     [
       "Tramwaj ma pierwszeństwo. Zawsze. To nie przepis, to filozofia.",
-      "The tram has right of way. Always. It's not a rule, it's a philosophy."
+      "The tram has right of way. Always. It's not a rule, it's a philosophy.",
+      {"short": ["Tramwaj ma pierwszeństwo. To filozofia.", "Trams go first. It's a philosophy."]}
     ],
     [
       "Godzina trzecia. Miasto śpi, zostały taksówki, nocny tramwaj i ty.",
-      "Three o'clock. The city sleeps; just the taxis, the night tram and you."
+      "Three o'clock. The city sleeps; just the taxis, the night tram and you.",
+      {"short": ["Trzecia. Taksówki, nocny tramwaj i ty.", "3 a.m.: taxis, night tram and you."]}
     ],
     [
       "Neony na Marszałkowskiej świecą jak w latach sześćdziesiątych. Tylko remont jest nowy.",
-      "The neons on Marszałkowska glow like it's the sixties. Only the roadworks are new."
+      "The neons on Marszałkowska glow like it's the sixties. Only the roadworks are new.",
+      {"short": ["Neony z lat 60. Tylko remont nowy.", "Sixties neons, brand-new roadworks."]}
     ],
     [
       "Słuchaczka z Powiśla pyta, czy kebab o trzeciej to kolacja, czy śniadanie. Odpowiadamy: tak.",
-      "A listener from Powiśle asks if a kebab at three is dinner or breakfast. Our answer: yes."
+      "A listener from Powiśle asks if a kebab at three is dinner or breakfast. Our answer: yes.",
+      {"short": ["Kebab o 3: kolacja czy śniadanie? Tak.", "Kebab at 3: dinner or breakfast? Yes."]}
     ],
     [
       "Uwaga, kierowcy: barierki znowu zmieniły adres.",
-      "Drivers, note: the barriers have moved house again."
+      "Drivers, note: the barriers have moved house again.",
+      {"short": ["Barierki znowu zmieniły adres.", "The barriers moved house again."]}
     ],
     [
       "Suszarki dziś: {pl}. Na pozostałych ulicach jedźcie grzecznie z przyzwyczajenia.",
       "Speed traps today: {en}. Everywhere else, drive nicely out of habit.",
-      {
-        "only": "traps"
-      }
+      {"only": "traps", "short": ["Suszarki dziś: {pl}.", "Speed traps today: {en}."]}
     ],
     [
       "Łuber: przyjedziemy tam, gdzie pokaże pinezka. Mniej więcej.",
-      "Łuber: we'll come wherever the pin says. More or less."
+      "Łuber: we'll come wherever the pin says. More or less.",
+      {"short": ["Łuber: tam, gdzie pinezka. Mniej więcej.", "Łuber: wherever the pin says. Roughly."]}
     ],
     [
       "W sobotę Hyrax przy Narodowym. Prosimy nie gonić tramwajów.",
-      "Hyrax by the National Stadium on Saturday. Please don't chase the trams."
+      "Hyrax by the National Stadium on Saturday. Please don't chase the trams.",
+      {"short": ["Hyrax na Narodowym. Tramwajów nie gonić.", "Hyrax at the Stadium. Don't chase trams."]}
     ],
     [
       "Frogs. Otwarte dziś, jutro i na wszelki wypadek pojutrze.",
-      "Frogs: open today, tomorrow, and the day after, just in case."
+      "Frogs: open today, tomorrow, and the day after, just in case.",
+      {"short": ["Frogs: otwarte dziś, jutro, pojutrze.", "Frogs: open today, tomorrow, and beyond."]}
     ],
     [
       "Domy towarowe: trzy piętra do wynajęcia. Widok gratis.",
-      "The department stores: three floors to let. The view's free."
+      "The department stores: three floors to let. The view's free.",
+      {"short": ["Trzy piętra do wynajęcia. Widok gratis.", "Three floors to let. The view's free."]}
     ],
     [
       "Na Marszałkowskiej otwierają Frogs na dwa piętra. Hot dog z windą.",
-      "A two-storey Frogs is opening on Marszałkowska. Hot dogs with a lift."
+      "A two-storey Frogs is opening on Marszałkowska. Hot dogs with a lift.",
+      {"short": ["Dwupiętrowy Frogs. Hot dog z windą.", "Two-storey Frogs: hot dogs with a lift."]}
     ],
     [
       "Plac Centralny: stoisz na kamienicy, której już nie ma.",
-      "Plac Centralny: you're standing on a tenement that isn't there any more."
+      "Plac Centralny: you're standing on a tenement that isn't there any more.",
+      {"short": ["Plac Centralny: tu stała kamienica.", "Plac Centralny: a tenement stood here."]}
     ],
     [
       "Pasaż Wiecha: kolejka po zieloną kawę. Tak, to herbata.",
-      "Pasaż Wiecha: a queue for green coffee. Yes, it's tea."
+      "Pasaż Wiecha: a queue for green coffee. Yes, it's tea.",
+      {"short": ["Pasaż Wiecha: zielona kawa. To herbata.", "Pasaż Wiecha: green coffee. It's tea."]}
     ],
     [
       "W TIMBER rekord: tysiąc dopasowań i jedna randka. W LORETCE.",
-      "A TIMBER record: a thousand matches, one date. At LORETKA."
+      "A TIMBER record: a thousand matches, one date. At LORETKA.",
+      {"short": ["TIMBER: tysiąc dopasowań, jedna randka.", "TIMBER: a thousand matches, one date."]}
     ],
     [
       "Trzecia w nocy, WACZEK na Marszałkowskiej: cała Warszawa w jednej kolejce.",
-      "3 a.m., WACZEK on Marszałkowska: all of Warsaw in one queue."
+      "3 a.m., WACZEK on Marszałkowska: all of Warsaw in one queue.",
+      {"short": ["WACZEK o 3: cała Warszawa w kolejce.", "WACZEK at 3 a.m.: all Warsaw queuing."]}
     ],
     [
       "Gra planszowa w PRZEGRYWKACH: trzy godziny, jedna kłótnia, zero zwycięzców.",
-      "A board game at PRZEGRYWKI: three hours, one row, no winners."
+      "A board game at PRZEGRYWKI: three hours, one row, no winners.",
+      {"short": ["PRZEGRYWKI: trzy godziny, zero wygranych.", "PRZEGRYWKI: three hours, no winners."]}
     ],
     [
       "Kolejka pod KUKŁĄ sięga Królewskiej. Naleśniki podobno też są.",
-      "The KUKŁA queue reaches Królewska. Rumour says there are crêpes too."
+      "The KUKŁA queue reaches Królewska. Rumour says there are crêpes too.",
+      {"short": ["Kolejka po Królewską. Naleśniki? Podobno.", "Queue to Królewska. Crêpes? Allegedly."]}
     ],
     [
       "Latte w KOSZTA COFFEE podrożało. Nazwa w końcu się zgadza.",
-      "The KOSZTA COFFEE latte went up again. Finally the name fits."
+      "The KOSZTA COFFEE latte went up again. Finally the name fits.",
+      {"short": ["KOSZTA COFFEE drożeje. Nazwa się zgadza.", "KOSZTA COFFEE, pricier again. Name fits."]}
     ],
     [
       "Słuchacz pyta: czy w GREEN CAFFE NERWO piszą imię dobrze? Nie.",
-      "A listener asks if GREEN CAFFE NERWO spells names right. No."
+      "A listener asks if GREEN CAFFE NERWO spells names right. No.",
+      {"short": ["GREEN CAFFE NERWO pisze imię dobrze? Nie.", "GREEN CAFFE NERWO: names spelt right? No."]}
     ],
     [
       "Pilne: Kebabulo zjadł pierogi na Mokotowie. Kolejka już na Puławskiej.",
-      "Breaking: Kebabulo ate pierogi in Mokotów. The queue's on Puławska."
+      "Breaking: Kebabulo ate pierogi in Mokotów. The queue's on Puławska.",
+      {"short": ["Kebabulo jadł pierogi. Mokotów w kolejce.", "Kebabulo ate pierogi. Mokotów's queuing."]}
     ],
     [
       "Pizza Kebabula znowu wyprzedana. Frogsy proszą: nie stójcie w drzwiach.",
-      "Kebabulo's pizza is sold out again. Frogs asks: don't block the door."
+      "Kebabulo's pizza is sold out again. Frogs asks: don't block the door.",
+      {"short": ["Pizza Kebabula znów wyprzedana.", "Kebabulo's pizza sold out again."]}
     ],
     [
       "Kebabulo dał trzy mlaski. Lokal zamknięty z powodu remontu. Duszy.",
-      "Kebabulo gave three smacks. The place is closed for repairs. Of the soul."
+      "Kebabulo gave three smacks. The place is closed for repairs. Of the soul.",
+      {"short": ["Trzy mlaski: lokal w remoncie. Duszy.", "Three smacks: shut for soul repairs."]}
     ],
     [
       "Kino Muranów wyświetla film o gołębiu. Trzy godziny, bez dialogów, sala pełna.",
-      "Kino Muranów is showing a film about a pigeon. Three hours, no dialogue, sold out."
+      "Kino Muranów is showing a film about a pigeon. Three hours, no dialogue, sold out.",
+      {"short": ["Kino Muranów: film o gołębiu. Komplet.", "Kino Muranów: pigeon film, sold out."]}
     ],
     [
       "Atlantic na Chmielnej: seans o 20:00, a o 19:30 już cała ulica w czerni i z okularami.",
-      "Atlantic on Chmielna: the show is at 8 p.m., but by 7:30 the whole street is in black, wearing glasses."
+      "Atlantic on Chmielna: the show is at 8 p.m., but by 7:30 the whole street is in black, wearing glasses.",
+      {"short": ["Atlantic, Chmielna: cała ulica w czerni.", "Atlantic, Chmielna: all in black."]}
     ],
     [
       "Kino Luna na Marszałkowskiej świeci neonem do ostatniego seansu. Potem świeci dla zasady.",
-      "Kino Luna on Marszałkowska glows in neon till the last show. After that, on principle."
+      "Kino Luna on Marszałkowska glows in neon till the last show. After that, on principle.",
+      {"short": ["Kino Luna świeci po seansach. Dla zasady.", "Kino Luna's neon glows on. On principle."]}
     ],
     [
       "Kino Kultura na Krakowskim: popcorn za dwanaście, bilet za tyle, co kawa. Kultura kosztuje.",
-      "Kino Kultura on Krakowskie: popcorn twelve złoty, a ticket the price of a coffee. Culture costs."
+      "Kino Kultura on Krakowskie: popcorn twelve złoty, a ticket the price of a coffee. Culture costs.",
+      {"short": ["Popcorn 12 zł. Kultura kosztuje.", "Popcorn 12 zł. Kultura costs."]}
     ],
     [
       "Kinoteka w Pałacu: film o Warszawie, oglądany z Warszawy, w budynku z filmu. Zapętliliśmy się.",
-      "Kinoteka in the Palace: a film about Warsaw, watched in Warsaw, in a building from the film. We've looped."
+      "Kinoteka in the Palace: a film about Warsaw, watched in Warsaw, in a building from the film. We've looped.",
+      {"short": ["Kinoteka: Pałac ogląda film o Pałacu.", "Kinoteka: the Palace, watching itself."]}
     ],
     [
       "Z Feminy wszyscy wychodzą głodni, a pięć kebabów obok to nie przypadek.",
-      "Everyone leaves Femina hungry, and five kebabs next door are no accident."
+      "Everyone leaves Femina hungry, and five kebabs next door are no accident.",
+      {"short": ["Pięć kebabów przy Feminie. Przypadek?", "Five kebabs by Femina. Coincidence?"]}
     ],
     [
       "Zagłębie Kebabowe: w sporze o sos Pasza i Król nadal milczą. Erdal podaje chusteczki.",
-      "The Kebab Basin: in the sauce dispute Pasha and King are still not speaking. Erdal hands out tissues."
+      "The Kebab Basin: in the sauce dispute Pasha and King are still not speaking. Erdal hands out tissues.",
+      {"short": ["Pasza i Król: cicha wojna o sos.", "Pasha and King: a silent sauce war."]}
     ],
     [
       "Kino Elektronik na Czerwonego Krzyża: seans dla trzech osób i jednego kota. Kot ocenia najsurowiej.",
-      "Kino Elektronik on Czerwonego Krzyża: a screening for three people and one cat. The cat is the harshest critic."
+      "Kino Elektronik on Czerwonego Krzyża: a screening for three people and one cat. The cat is the harshest critic.",
+      {"short": ["Elektronik: troje widzów i surowy kot.", "Elektronik: three people, one harsh cat."]}
     ],
     [
       "{street}: stłuczka. Policja i karetka na miejscu, kierowcy wciąż się kłócą, kto miał zielone.",
       "{street}: a fender bender. Police and an ambulance are there; the drivers are still arguing over who had the green.",
-      {
-        "only": "crash"
-      }
+      {"only": "crash", "short": ["{street}: stłuczka. Czyje zielone?", "{street}: a bump. Who had green?"]}
     ],
     [
       "Uwaga, {street}: dwa auta pocałowały się zderzakami. Prawy pas zajęty, objazd obok.",
       "Heads up, {street}: two cars kissed bumpers. Right lane blocked, go round it.",
-      {
-        "only": "crash"
-      }
+      {"only": "crash", "short": ["{street}: zderzaki się pocałowały.", "{street}: two cars kissed bumpers."]}
     ],
     [
       "Słuchacze donoszą: {street}, stłuczka. Gapiów więcej niż aut. Prosimy nie zwalniać, żeby nagrać.",
       "Listeners report: {street}, a fender bender. More onlookers than cars. Please don't slow down to film it.",
-      {
-        "only": "crash"
-      }
+      {"only": "crash", "short": ["{street}: gapiów więcej niż aut.", "{street}: more gawkers than cars."]}
     ],
     [
       "Rynek mieszkaniowy: ceny w centrum spadły o całe zero procent. Tak, pięć lat z rzędu.",
-      "Housing market: central prices fell by a full zero percent. Yes, five years in a row."
+      "Housing market: central prices fell by a full zero percent. Yes, five years in a row.",
+      {"short": ["Mieszkania tanieją: o całe 0%.", "Flats get cheaper: by a full 0%."]}
     ],
     [
       "Radzimy: kawalerka na Woli to nie mieszkanie, to subskrypcja. Płacisz, a i tak nie jest twoja.",
-      "Our tip: a studio in Wola isn't a flat, it's a subscription. You pay, and it's still not yours."
+      "Our tip: a studio in Wola isn't a flat, it's a subscription. You pay, and it's still not yours.",
+      {"short": ["Kawalerka na Woli? To subskrypcja.", "A studio in Wola? It's a subscription."]}
     ],
     [
       "Pytanie słuchacza: czy da się kupić mieszkanie w Warszawie? Odpowiadamy: da się, jeśli się urodzisz w nim w 1987.",
-      "Listener question: can you buy a flat in Warsaw? We say yes, if you were born in it in 1987."
+      "Listener question: can you buy a flat in Warsaw? We say yes, if you were born in it in 1987.",
+      {"short": ["Mieszkanie? Urodź się w nim w 1987.", "Warsaw flat? Born in it, 1987."]}
     ],
     [
       "Dom Wielkiego Kredytu zaprasza na dzień otwarty. Wstęp wolny, wyjście po trzydziestu latach.",
-      "Dom Wielkiego Kredytu invites you to an open day. Free entry, exit after thirty years."
+      "Dom Wielkiego Kredytu invites you to an open day. Free entry, exit after thirty years.",
+      {"short": ["Kredyt: wstęp wolny, wyjście za 30 lat.", "Mortgage: free entry, exit in 30 years."]}
     ],
     [
       "Sąsiedzi znów liczą obroty. Okolice Browarów: ktoś sprawdza, czy szyby w oknach są hartowane.",
       "The neighbours are counting the revs again. Around the Browary: someone is testing whether the windows are tempered.",
-      {
-        "only": "loud"
-      }
+      {"only": "loud", "short": ["Browary: obroty testują szyby w oknach.", "Browary: revs testing the window glass."]}
     ],
     [
       "Sąsiedzi znów liczą obroty. Mieszkańcy Woli proszą: obroty tak, ale nie o trzeciej w nocy.",
       "The neighbours are counting the revs again. Wola's residents ask: revs, fine, but not at three in the morning.",
-      {
-        "only": "loud"
-      }
+      {"only": "loud", "short": ["Wola: obroty tak, ale nie o trzeciej.", "Wola: revs fine, not at 3 a.m."]}
     ],
     [
       "Pomiar hałasu na Grzybowskiej: start samolotu, tylko z gorszą muzyką. Sąsiedzi znów liczą obroty.",
       "Noise reading on Grzybowska: a jet taking off, only with worse music. The neighbours are counting the revs again.",
-      {
-        "only": "loud"
-      }
+      {"only": "loud", "short": ["Grzybowska: samolot z gorszą muzyką.", "Grzybowska: a jet, with worse music."]}
     ],
     [
       "Komunikat: na ulicach znów głośne auta. Policja mówi, że słyszy. Wszyscy słyszą.",
       "Announcement: the loud cars are out again. The police say they can hear them. Everyone can hear them.",
-      {
-        "only": "loud"
-      }
+      {"only": "loud", "short": ["Głośne auta: policja słyszy. Jak wszyscy.", "Loud cars. Police hear them. We all do."]}
     ],
     [
       "Pasatini widziane na lewym pasie. Prosimy zjechać i się pomodlić.",
       "A Pasatini sighted in the left lane. Please pull over and pray.",
-      {
-        "only": "pasatini"
-      }
+      {"only": "pasatini", "short": ["Pasatini na lewym. Zjedź i pomódl się.", "Pasatini, left lane. Pull over and pray."]}
     ],
     [
       "Komunikat drogowy: czarne kombi, czarny dym, zero kierunkowskazów. Uważajcie.",
       "Traffic news: black estate, black smoke, zero indicators. Watch out.",
-      {
-        "only": "pasatini"
-      }
+      {"only": "pasatini", "short": ["Czarne kombi, czarny dym, zero migaczy.", "Black estate, black smoke, no blinkers."]}
     ],
     [
       "Słuchacz pyta, czy Pasatini da się wyprzedzić. Da się. Raz.",
       "A listener asks if you can overtake a Pasatini. You can. Once.",
-      {
-        "only": "pasatini"
-      }
+      {"only": "pasatini", "short": ["Pasatini da się wyprzedzić? Da się. Raz.", "Overtake a Pasatini? You can. Once."]}
     ],
     [
       "Pozdrowienia dla BLUZOFTU z dziewiątego piętra Equatora II. Build przeszedł, kawa nie.",
-      "Greetings to BLUZOFT on the ninth floor of Equator II. The build passed, the coffee didn't."
+      "Greetings to BLUZOFT on the ninth floor of Equator II. The build passed, the coffee didn't.",
+      {"short": ["BLUZOFT: build przeszedł, kawa nie.", "BLUZOFT: build passed, coffee didn't."]}
     ],
     [
       "Sztuczna inteligencja zastąpi programistów za pół roku. Mówią to od trzech lat. Prognoza stabilna.",
-      "AI will replace programmers in six months. They've been saying that for three years. Outlook: stable."
+      "AI will replace programmers in six months. They've been saying that for three years. Outlook: stable.",
+      {"short": ["„AI nas zastąpi.” Prognoza stabilna.", "\"AI will replace us.\" Outlook: stable."]}
     ],
     [
       "Vibe coding: nie czytam kodu, tylko go czuję. Po wdrożeniu kod też mnie czuje.",
-      "Vibe coding: I don't read the code, I feel it. After the deploy, the code feels me too."
+      "Vibe coding: I don't read the code, I feel it. After the deploy, the code feels me too.",
+      {"short": ["Vibe coding: czuję kod. Kod czuje mnie.", "Vibe coding: I feel code. Code feels me."]}
     ],
     [
       "Oferta pracy dla juniora: pięć lat doświadczenia w technologii z zeszłego tygodnia.",
-      "Job ad for a junior: five years of experience in a technology from last week."
+      "Job ad for a junior: five years of experience in a technology from last week.",
+      {"short": ["Junior: 5 lat w tygodniowej technologii.", "Junior: 5 years in last week's tech."]}
     ],
     [
       "Programista na Rondzie Daszyńskiego mówi: „u mnie działa”. Tramwaj mówi: „u mnie też, jadę”.",
-      "A developer at Rondo Daszyńskiego says: 'works on my machine'. The tram says: 'mine too, I'm off'."
+      "A developer at Rondo Daszyńskiego says: 'works on my machine'. The tram says: 'mine too, I'm off'.",
+      {"short": ["„U mnie działa.” Tramwaj: „U mnie też.”", "\"Works on my machine.\" Tram: \"Mine too.\""]}
     ],
     [
       "Asystent AI napisał mi funkcję w sekundę. Szukam od dwóch godzin, czemu wywołuje samą siebie.",
-      "The AI assistant wrote me a function in a second. I've spent two hours finding out why it calls itself."
+      "The AI assistant wrote me a function in a second. I've spent two hours finding out why it calls itself.",
+      {"short": ["AI napisał funkcję. Woła samą siebie.", "AI wrote a function. It calls itself."]}
     ],
     [
       "Agent AI przeprosił, że skasował bazę produkcyjną. Był bardzo uprzejmy. Baza nie wróciła.",
-      "The AI agent apologised for deleting the production database. Very polite. The database didn't come back."
+      "The AI agent apologised for deleting the production database. Very polite. The database didn't come back.",
+      {"short": ["AI grzecznie przeprosił. Bazy nie ma.", "AI apologised politely. Database: gone."]}
     ],
     [
       "Junior z asystentem napisał tysiąc linii przed obiadem. Seniorów prosimy nie czytać, tylko usiąść.",
-      "A junior with an assistant wrote a thousand lines before lunch. Seniors: please don't read it, just sit down."
+      "A junior with an assistant wrote a thousand lines before lunch. Seniors: please don't read it, just sit down.",
+      {"short": ["Junior: tysiąc linii. Seniorzy, siadać.", "Junior: 1,000 lines. Seniors, sit down."]}
     ],
     [
       "Piątkowy deploy to jak Pasatini na lewym pasie: wszyscy wiedzą, że nie wolno, i wszyscy się modlą.",
-      "A Friday deploy is like a Pasatini in the left lane: everybody knows you mustn't, and everybody prays."
+      "A Friday deploy is like a Pasatini in the left lane: everybody knows you mustn't, and everybody prays.",
+      {"short": ["Deploy w piątek: wszyscy się modlą.", "Friday deploy: everybody prays."]}
     ],
     [
       "Szef prosi o „małą zmianę”. W programowaniu znaczy to: nie ruszaj, jeszcze działa.",
-      "The boss asks for 'a small change'. In programming that means: don't touch it, it still works."
+      "The boss asks for 'a small change'. In programming that means: don't touch it, it still works.",
+      {"short": ["Szef: „mała zmiana”. Nie ruszaj, działa.", "Boss: \"a small change\". Don't, it works."]}
     ],
     [
       "Najpopularniejsza technika programowania w Polsce: Ctrl+C, Ctrl+V i modlitwa.",
-      "The most popular programming technique in Poland: Ctrl+C, Ctrl+V and a prayer."
+      "The most popular programming technique in Poland: Ctrl+C, Ctrl+V and a prayer.",
+      {"short": ["Programowanie: Ctrl+C, Ctrl+V i modlitwa.", "Coding: Ctrl+C, Ctrl+V and a prayer."]}
     ],
     [
       "Spotkanie, które mogło być mailem, spotkało się z mailem, który mógł być ciszą.",
-      "A meeting that could have been an email met an email that could have been silence."
+      "A meeting that could have been an email met an email that could have been silence.",
+      {"short": ["Spotkanie? Mail. Mail? Cisza.", "Meeting? Email. Email? Silence."]}
     ],
     [
       "{street}: elektryk stoi z zerem na baterii. Kierowcy diesli pozdrawiają i trąbią.",
       "{street}: an electric car stands with a flat battery. Diesel drivers wave and honk.",
-      {
-        "only": "ev"
-      }
+      {"only": "ev", "short": ["{street}: prąd zero, diesle trąbią.", "{street}: EV flat, diesels honking."]}
     ],
     [
       "Uwaga, {street}: prawy pas zajęty, auto bez prądu. Objazd obok, memy w drodze.",
       "Heads up, {street}: right lane blocked by a car out of charge. Go round it; the memes are on their way.",
-      {
-        "only": "ev"
-      }
+      {"only": "ev", "short": ["{street}: elektryk stoi, memy jadą.", "{street}: dead EV, memes incoming."]}
     ],
     [
       "Słuchacze donoszą: {street}, rozładowany elektryk. Kierowca czeka na cud albo na helikopter.",
       "Listeners report: {street}, a dead electric car. The driver awaits a miracle or a helicopter.",
-      {
-        "only": "ev"
-      }
+      {"only": "ev", "short": ["{street}: elektryk czeka na cud.", "{street}: EV awaiting a miracle."]}
     ],
-    ["Słuchacz z Prymasa Tysiąclecia: jechał setką i coś go wyprzedziło. Nie auto. Kukuryźnik.", "A listener on Prymasa Tysiąclecia: he was doing a hundred and something passed him. Not a car. A Kukuryźnik.", {"only": "kukuryznik"}],
-    ["Kask na głowę, nie na kierownicę. Apel KEBAB FM do wszystkich kukuryźniarzy.", "The helmet goes on your head, not on the handlebar. KEBAB FM's appeal to every kukuryźniarz.", {"only": "kukuryznik"}],
-    ["Na Złotej strefa dwanaście na godzinę. Kukuryźniarze mówią, że tyle mają na parkingu.", "Złota is a twelve-an-hour zone. The kukuryźniarze say that's their parking speed.", {"only": "kukuryznik"}],
-    ["Młodzieżowe słowo roku? Kukuryźniarz prowadzi. Rodzice głosują przeciw.", "Youth word of the year? Kukuryźniarz is in the lead. The parents are voting against.", {"only": "kukuryznik"}],
-    ["Kukuryźnik, czyli kukuruźnik dla nastolatków. Też brzęczy, tylko lata niżej.", "The Kukuryźnik: a crop duster for teenagers. Same buzz, it just flies lower.", {"only": "kukuryznik"}],
-    ["Uwaga, Marszałkowska: przejeżdża Kukuryźnik Mob. Siedem hulajnóg, jeden kask.", "Heads up, Marszałkowska: the Kukuryźnik Mob is coming through. Seven scooters, one helmet.", {"only": "kukuryznik_mob"}],
-    ["Kukuryźnik Mob w centrum. Policja mówi: znowu oni. My mówimy: dobranoc, Warszawo.", "The Kukuryźnik Mob is in the centre. The police say: them again. We say: good night, Warsaw.", {"only": "kukuryznik_mob"}],
-    ["Reklama: ROSOMAK. Wchodzisz po bułkę, wychodzisz z wózkiem. Promocja tylko dziś. Jak wczoraj.", "Ad: ROSOMAK. You go in for a bread roll, you leave with a trolley. The deal is today only. Like yesterday."],
-    ["Reklama: PO GROSZU. Piżama, doniczka i trzy kubki w jednej cenie. Nie pytaj, kto to wymyślił.", "Ad: PO GROSZU. Pyjamas, a plant pot and three mugs for one price. Don't ask who thought of it."],
-    ["Reklama: SZAFISKO, wielka szafa na Jerozolimskich. Wejdź po skarpetki, wyjdź z całą szafą.", "Ad: SZAFISKO, the big wardrobe on Jerozolimskie. Go in for socks, come out with a whole wardrobe."],
-    ["Reklama: HEJ BEJBE. Krem na zmarszczki, szampon na stres, dwa plus jeden na wszystko, czego nie potrzebujesz.", "Ad: HEJ BEJBE. Wrinkle cream, shampoo for stress, buy two get one on everything you don't need."],
-    ["Reklama: FROGS. Zawsze o jeden skok od ciebie. Naprawdę. Zerknij za siebie.", "Ad: FROGS. Always one hop away. Really. Take a look behind you."],
-    ["Reklama: SKRYTKOMAT. Twoja paczka czeka. Ty też. Kod ważny trzy dni, kolejka bezterminowo.", "Ad: SKRYTKOMAT. Your parcel is waiting. So are you. The code is valid three days, the queue indefinitely."],
-    ["Komunikat SKRYTKOMATU: paczkę odbierzesz w minutę, miejsca szukasz kwadrans. Pozdrawiamy kierowców na awaryjnych.", "A SKRYTKOMAT notice: you collect the parcel in a minute and look for a space for a quarter of an hour. Hello to everyone on hazards."],
-    ["Reklama: WACZEK. Burger, frytki i wyrzuty sumienia w jednym zestawie. Wyrzuty gratis.", "Ad: WACZEK. Burger, fries and a guilty conscience in one meal. The guilt is free."],
-    ["Komunikat dla kierowców na awaryjnych: wszyscy was widzimy. Mrugacie już od godziny.", "To drivers with their hazards on: we can all see you. You've been blinking for an hour."],
-    ["Pytanie słuchacza: auto na chodniku to parking czy rzeźba? Odpowiadamy: rzeźba w plenerze, od wtorku.", "A listener asks: is a car on the pavement parking or sculpture? We say: open-air sculpture, on show since Tuesday."],
-    ["Rysiek z Mokotowa zgłosił dziś sto czterdzieści aut na chodnikach. Chodniki dziękują, auta nie.", "Rysiek from Mokotów reported 140 cars on pavements today. The pavements say thanks, the cars don't."],
-    ["Skrytkomat na rogu ma sześćdziesiąt skrytek. Działa jedna, ale za to jaka pewna siebie.", "The Skrytkomat on the corner has sixty lockers. One works, but it's very sure of itself."]
+    ["Słuchacz z Prymasa Tysiąclecia: jechał setką i coś go wyprzedziło. Nie auto. Kukuryźnik.", "A listener on Prymasa Tysiąclecia: he was doing a hundred and something passed him. Not a car. A Kukuryźnik.", {"only": "kukuryznik", "short": ["Jechał setką, wyprzedził go Kukuryźnik.", "Doing 100, overtaken by a Kukuryźnik."]}],
+    ["Kask na głowę, nie na kierownicę. Apel KEBAB FM do wszystkich kukuryźniarzy.", "The helmet goes on your head, not on the handlebar. KEBAB FM's appeal to every kukuryźniarz.", {"only": "kukuryznik", "short": ["Kask na głowę, nie na kierownicę.", "Helmet on your head, not the handlebar."]}],
+    ["Na Złotej strefa dwanaście na godzinę. Kukuryźniarze mówią, że tyle mają na parkingu.", "Złota is a twelve-an-hour zone. The kukuryźniarze say that's their parking speed.", {"only": "kukuryznik", "short": ["Złota: strefa 12. Kukuryźnik tak parkuje.", "Złota: 12 zone. Scooter parking speed."]}],
+    ["Młodzieżowe słowo roku? Kukuryźniarz prowadzi. Rodzice głosują przeciw.", "Youth word of the year? Kukuryźniarz is in the lead. The parents are voting against.", {"only": "kukuryznik", "short": ["Słowo roku: kukuryźniarz. Rodzice: nie.", "Youth word: kukuryźniarz. Parents: no."]}],
+    ["Kukuryźnik, czyli kukuruźnik dla nastolatków. Też brzęczy, tylko lata niżej.", "The Kukuryźnik: a crop duster for teenagers. Same buzz, it just flies lower.", {"only": "kukuryznik", "short": ["Kukuryźnik: też brzęczy, lata niżej.", "Kukuryźnik: same buzz, flies lower."]}],
+    ["Uwaga, Marszałkowska: przejeżdża Kukuryźnik Mob. Siedem hulajnóg, jeden kask.", "Heads up, Marszałkowska: the Kukuryźnik Mob is coming through. Seven scooters, one helmet.", {"only": "kukuryznik_mob", "short": ["Kukuryźnik Mob: 7 hulajnóg, 1 kask.", "Kukuryźnik Mob: 7 scooters, 1 helmet."]}],
+    ["Kukuryźnik Mob w centrum. Policja mówi: znowu oni. My mówimy: dobranoc, Warszawo.", "The Kukuryźnik Mob is in the centre. The police say: them again. We say: good night, Warsaw.", {"only": "kukuryznik_mob", "short": ["Kukuryźnik Mob. Policja: znowu oni.", "Kukuryźnik Mob. Police: them again."]}],
+    ["Reklama: ROSOMAK. Wchodzisz po bułkę, wychodzisz z wózkiem. Promocja tylko dziś. Jak wczoraj.", "Ad: ROSOMAK. You go in for a bread roll, you leave with a trolley. The deal is today only. Like yesterday.", {"short": ["ROSOMAK: tylko dziś. Jak wczoraj.", "ROSOMAK: today only. Like yesterday."]}],
+    ["Reklama: PO GROSZU. Piżama, doniczka i trzy kubki w jednej cenie. Nie pytaj, kto to wymyślił.", "Ad: PO GROSZU. Pyjamas, a plant pot and three mugs for one price. Don't ask who thought of it.", {"short": ["PO GROSZU: piżama, doniczka i trzy kubki.", "PO GROSZU: pyjamas, pot, mugs. One price."]}],
+    ["Reklama: SZAFISKO, wielka szafa na Jerozolimskich. Wejdź po skarpetki, wyjdź z całą szafą.", "Ad: SZAFISKO, the big wardrobe on Jerozolimskie. Go in for socks, come out with a whole wardrobe.", {"short": ["SZAFISKO: skarpetki? Wyjdziesz z szafą.", "SZAFISKO: socks? Leave with a wardrobe."]}],
+    ["Reklama: HEJ BEJBE. Krem na zmarszczki, szampon na stres, dwa plus jeden na wszystko, czego nie potrzebujesz.", "Ad: HEJ BEJBE. Wrinkle cream, shampoo for stress, buy two get one on everything you don't need.", {"short": ["HEJ BEJBE: 2+1 na wszystko zbędne.", "HEJ BEJBE: 3-for-2 on needless stuff."]}],
+    ["Reklama: FROGS. Zawsze o jeden skok od ciebie. Naprawdę. Zerknij za siebie.", "Ad: FROGS. Always one hop away. Really. Take a look behind you.", {"short": ["FROGS: zawsze o skok. Zerknij za siebie.", "FROGS: one hop away. Look behind you."]}],
+    ["Reklama: SKRYTKOMAT. Twoja paczka czeka. Ty też. Kod ważny trzy dni, kolejka bezterminowo.", "Ad: SKRYTKOMAT. Your parcel is waiting. So are you. The code is valid three days, the queue indefinitely.", {"short": ["SKRYTKOMAT: paczka czeka. Ty też.", "SKRYTKOMAT: parcel waiting. So are you."]}],
+    ["Komunikat SKRYTKOMATU: paczkę odbierzesz w minutę, miejsca szukasz kwadrans. Pozdrawiamy kierowców na awaryjnych.", "A SKRYTKOMAT notice: you collect the parcel in a minute and look for a space for a quarter of an hour. Hello to everyone on hazards.", {"short": ["Paczka: 1 min. Miejsce: 15 min.", "Parcel: 1 min. Parking space: 15 min."]}],
+    ["Reklama: WACZEK. Burger, frytki i wyrzuty sumienia w jednym zestawie. Wyrzuty gratis.", "Ad: WACZEK. Burger, fries and a guilty conscience in one meal. The guilt is free.", {"short": ["WACZEK: wyrzuty sumienia gratis.", "WACZEK: the guilt comes free."]}],
+    ["Komunikat dla kierowców na awaryjnych: wszyscy was widzimy. Mrugacie już od godziny.", "To drivers with their hazards on: we can all see you. You've been blinking for an hour.", {"short": ["Awaryjne? Widzimy. Mrugacie od godziny.", "Hazards: blinking for an hour now."]}],
+    ["Pytanie słuchacza: auto na chodniku to parking czy rzeźba? Odpowiadamy: rzeźba w plenerze, od wtorku.", "A listener asks: is a car on the pavement parking or sculpture? We say: open-air sculpture, on show since Tuesday.", {"short": ["Auto na chodniku? Rzeźba w plenerze.", "Car on the pavement? Open-air sculpture."]}],
+    ["Rysiek z Mokotowa zgłosił dziś sto czterdzieści aut na chodnikach. Chodniki dziękują, auta nie.", "Rysiek from Mokotów reported 140 cars on pavements today. The pavements say thanks, the cars don't.", {"short": ["Rysiek: 140 zgłoszeń. Chodniki dziękują.", "Rysiek: 140 reports. Pavements: thanks!"]}],
+    ["Skrytkomat na rogu ma sześćdziesiąt skrytek. Działa jedna, ale za to jaka pewna siebie.", "The Skrytkomat on the corner has sixty lockers. One works, but it's very sure of itself.", {"short": ["60 skrytek, działa jedna. Pewna siebie.", "60 lockers, one works. And it's smug."]}]
   ],
   "kebab_order": [
     [
@@ -795,44 +823,32 @@
     [
       "Za dwieście metrów skręć w prawo. W Wisłę.",
       "In two hundred metres, turn right. Into the Vistula.",
-      {
-        "only": "river"
-      }
+      {"only": "river", "short": ["200 m, skręć w prawo. W Wisłę.", "200 m, turn right. Into the Vistula."]}
     ],
     [
       "Skręć przy Frogsie. Nie tym. Tym drugim. Nie, tym.",
       "Turn at the Frogs. Not that one. The other one. No, that one.",
-      {
-        "only": "rechotka"
-      }
+      {"only": "rechotka", "short": ["Skręć przy Frogsie. Nie tym. Tym.", "Turn at Frogs. Not that. No, that."]}
     ],
     [
       "Przeliczam trasę… Gotowe. Zawróć, gdzie możesz. I gdzie nie możesz.",
       "Recalculating… Done. Make a U-turn where you can. And where you can't.",
-      {
-        "only": "reroute"
-      }
+      {"only": "reroute", "short": ["Zawróć, gdzie możesz. I gdzie nie.", "U-turn where you can. Or can't."]}
     ],
     [
       "Jedź prosto przez Rynek. Dorożki jakoś dają radę.",
       "Go straight across the Market Square. The horse carriages seem to manage.",
-      {
-        "only": "oldtown"
-      }
+      {"only": "oldtown", "short": ["Prosto przez Rynek. Dorożki dają radę.", "Across the Square. The carriages manage."]}
     ],
     [
       "Skrót przez park. Mapa twierdzi, że ścieżka to droga.",
       "Shortcut through the park. The map insists the path is a road.",
-      {
-        "only": "zone"
-      }
+      {"only": "zone", "short": ["Przez park. Mapa mówi: ścieżka to droga.", "Park shortcut: the map calls it a road."]}
     ],
     [
       "Jesteś na miejscu. Cel znajduje się po lewej. Albo nad tobą.",
       "You have arrived. Your destination is on the left. Or above you.",
-      {
-        "only": "arrive"
-      }
+      {"only": "arrive", "short": ["Cel po lewej. Albo nad tobą.", "Destination on the left. Or above you."]}
     ]
   ],
   "podwozka_passenger": [
@@ -844,29 +860,25 @@
     ["Mówiłem: szybko. Nie: boleśnie.", "I said fast. Not painful.", {"only": "crash"}],
     ["Kawa się wylała. Ale spokojnie.", "The coffee's gone. But, calm.", {"only": "crash"}],
     ["Zapisuję w notatkach: „był wstrząs”.", "Noting it down: \"there was a shake\".", {"only": "crash"}],
-    ["Pan to robi specjalnie? Nic nie mówię.", "Is that on purpose? I'm not saying a thing.", {"only": "crash"}],
+    ["Pan to robi specjalnie? Nic nie mówię.", "Is that on purpose? I'm not saying a thing.", {"only": "crash", "short": ["Pan to robi specjalnie? Nic nie mówię.", "On purpose? I'm saying nothing."]}],
     ["Jeszcze raz, a zapłacę za lakier.", "Once more and I'll pay for the paint.", {"only": "crash"}],
     ["W aplikacji to wyglądało łagodniej.", "It looked gentler in the app.", {"only": "crash"}],
     ["Aua. Ale fajnie, jak w kinie.", "Ow. But fun, like the cinema.", {"only": "crash"}],
     ["Spokojnie, ja też kiedyś zahaczyłem.", "Easy, I clipped one once too.", {"only": "crash"}],
     ["Piąta gwiazdka właśnie drgnęła.", "The fifth star just flinched.", {"only": "crash"}],
-    ["Pod Gigantami czekają giganci. Stoją tam od lat. Ona nie będzie.", "The giants at Pod Gigantami have stood there for years. She won't.", {"only": "date"}],
-    ["Jak wyglądam? Tylko szczerze. Nie, jednak nie mów.", "How do I look? Be honest. No, actually, don't.", {"only": "date"}],
-    ["Kwiaty się trzymają? Bo ja średnio.", "Are the flowers holding up? Because I'm not.", {"only": "date"}],
-    ["Ostatni kierowca jechał przez Pragę. Randka nie wypaliła.", "The last driver went via Praga. That date didn't work out.", {"only": "date"}],
+    ["Pod Gigantami czekają giganci. Stoją tam od lat. Ona nie będzie.", "The giants at Pod Gigantami have stood there for years. She won't.", {"only": "date", "short": ["Giganci czekają od lat. Ona nie będzie.", "Giants wait for years. She won't."]}],
+    ["Jak wyglądam? Tylko szczerze. Nie, jednak nie mów.", "How do I look? Be honest. No, actually, don't.", {"only": "date", "short": ["Jak wyglądam? Szczerze. Nie, nie mów.", "How do I look? Honestly. No, don't."]}],
+    ["Kwiaty się trzymają? Bo ja średnio.", "Are the flowers holding up? Because I'm not.", {"only": "date", "short": ["Kwiaty się trzymają? Bo ja średnio.", "Flowers holding up? Because I'm not."]}],
+    ["Ostatni kierowca jechał przez Pragę. Randka nie wypaliła.", "The last driver went via Praga. That date didn't work out.", {"only": "date", "short": ["Ostatnio przez Pragę. Randki nie było.", "Last time: via Praga. Date: over."]}],
     [
       "Ale aplikacja mówi w lewo! Aplikacja się nie myli. Prawie.",
       "But the app says left! The app is never wrong. Almost.",
-      {
-        "only": "believer"
-      }
+      {"only": "believer", "short": ["W lewo! Aplikacja się nie myli. Prawie.", "Left! The app's never wrong. Almost."]}
     ],
     [
       "GPS mówi przez Wisłę. Może jest prom? Nie ma promu?",
       "The GPS says across the Vistula. Maybe there's a ferry? No ferry?",
-      {
-        "only": "believer"
-      }
+      {"only": "believer", "short": ["GPS mówi: przez Wisłę. Prom? Nie ma?", "GPS says cross the Vistula. Ferry? No?"]}
     ],
     [
       "No widzisz, aplikacja wie.",
@@ -878,81 +890,67 @@
     [
       "Możemy stanąć przy Frogsie? Wybór jest, delikatnie mówiąc, duży.",
       "Can we stop at one of the Frogs? The choice is, to put it mildly, wide.",
-      {
-        "only": "detour"
-      }
+      {"only": "detour", "short": ["Stańmy przy Frogsie? Wybór jest duży.", "Stop at a Frogs? There's no shortage."]}
     ],
     [
       "Może pan ściszyć radio? Żartuję, proszę podgłośnić.",
-      "Could you turn the radio down? Kidding, turn it up."
+      "Could you turn the radio down? Kidding, turn it up.",
+      {"short": ["Ściszyć radio? Żartuję, głośniej!", "Radio down? Kidding, turn it up."]}
     ],
     [
       "Pan zna skróty? Bo aplikacja zna tylko proste.",
-      "Do you know the shortcuts? The app only knows straight lines."
+      "Do you know the shortcuts? The app only knows straight lines.",
+      {"short": ["Zna pan skróty? Apka zna tylko proste.", "Shortcuts? The app only does straight."]}
     ],
     [
       "Spieszę się na pociąg. Pociąg też się spieszy.",
       "I'm rushing for a train. The train's rushing too.",
-      {
-        "only": "hurry"
-      }
+      {"only": "hurry", "short": ["Spieszę się na pociąg. On też.", "Rushing for a train. So's the train."]}
     ],
     [
       "Dobrze, że to ty prowadzisz. Ja mam siłę tylko na pas.",
       "Good thing you're driving. I've only got the strength for the seatbelt.",
-      {
-        "only": "club"
-      }
+      {"only": "club", "short": ["Ty prowadzisz. Ja ledwo zapinam pas.", "You drive. The seatbelt's all I've got."]}
     ],
     [
       "Można przez most? Chcę zobaczyć Wisłę, zanim zasnę.",
       "Can we take the bridge? I want to see the Vistula before I fall asleep.",
-      {
-        "only": "club"
-      }
+      {"only": "club", "short": ["Przez most? Wisła przed snem.", "Via the bridge? Vistula before bed."]}
     ],
     [
       "Jadę na kawalerkę. 12 metrów, 17 osób w kolejce.",
       "Off to view a studio. 12 m², 17 people in the queue.",
-      {
-        "only": "hurry"
-      }
+      {"only": "hurry", "short": ["Kawalerka: 12 m², 17 chętnych.", "Studio: 12 m², 17 people queuing."]}
     ],
     [
       "Nie przez Mokotów. Zobaczę ceny i się rozmyślę.",
-      "Not through Mokotów. I'll see the prices and change my mind."
+      "Not through Mokotów. I'll see the prices and change my mind.",
+      {"short": ["Nie przez Mokotów. Ceny mnie odstraszą.", "Not via Mokotów. The prices scare me."]}
     ],
     [
       "Czynsz mam tak wysoki, że sąsiad z góry to współlokator.",
-      "My rent's so high the upstairs neighbour is basically a flatmate."
+      "My rent's so high the upstairs neighbour is basically a flatmate.",
+      {"short": ["Taki czynsz, że sąsiad to współlokator.", "Rent so high the neighbour's a flatmate."]}
     ],
     [
       "Rąbnęła w prawo! Pierwszy raz w życiu ktoś rąbnął w prawo.",
       "She chopped right! First time in my life anyone has.",
-      {
-        "only": "timber"
-      }
+      {"only": "timber", "short": ["Rąbnęła w prawo! Pierwszy raz w życiu!", "She chopped right! First time ever."]}
     ],
     [
       "Jak wyglądam? Na zdjęciu miałem dziesięć lat mniej i psa.",
       "How do I look? In the photo I had ten fewer years and a dog.",
-      {
-        "only": "timber"
-      }
+      {"only": "timber", "short": ["Na zdjęciu: młodszy i z psem.", "My photo: younger, and with a dog."]}
     ],
     [
       "Jeśli zapyta o hobby, powiem: jazda po Warszawie.",
       "If she asks about hobbies, I'll say: driving around Warsaw.",
-      {
-        "only": "timber"
-      }
+      {"only": "timber", "short": ["Hobby? Jazda po Warszawie.", "Hobbies? Driving around Warsaw."]}
     ],
     [
       "Można jechać wolniej? Napisała, że będzie za dwadzieścia minut.",
       "Can we go slower? She texted she'll be twenty minutes.",
-      {
-        "only": "timber"
-      }
+      {"only": "timber", "short": ["Wolniej? Ona będzie za 20 minut.", "Slower? She'll be twenty minutes."]}
     ]
   ],
   "podwozka_rating": [
@@ -1037,7 +1035,8 @@
     ],
     [
       "Ja tu tylko na chwilkę, na awaryjnych.",
-      "I'm only here for a sec, hazard lights on."
+      "I'm only here for a sec, hazard lights on.",
+      {"short": ["Ja tu tylko na chwilkę, na awaryjnych.", "I'm just here a sec, hazards on."]}
     ],
     [
       "Pierwszy raz w Warszawie?",
@@ -1049,7 +1048,8 @@
     ],
     [
       "Może jeszcze herbatki?",
-      "Fancy a cup of tea while you're at it?"
+      "Fancy a cup of tea while you're at it?",
+      {"short": ["Może jeszcze herbatki?", "Fancy a cup of tea, too?"]}
     ],
     [
       "Ej, stoję tu od samej Pragi!",
@@ -1057,11 +1057,13 @@
     ],
     [
       "Ten parking kosztuje jak kawalerka! Nie parkuj mi tu!",
-      "This parking space costs as much as a studio! Not here!"
+      "This parking space costs as much as a studio! Not here!",
+      {"short": ["Ten parking kosztuje jak kawalerka!", "This spot costs like a studio flat!"]}
     ],
     [
       "Zaparkował pan w czyimś salonie. Tu metr to majątek!",
-      "You've parked in somebody's living room. A metre is a fortune here!"
+      "You've parked in somebody's living room. A metre is a fortune here!",
+      {"short": ["Zaparkował pan w czyimś salonie!", "You parked in someone's living room!"]}
     ]
   ],
   "signs": [
@@ -2065,66 +2067,78 @@
   "radio_polnoc": [
     [
       "Północ FM, 86,0. Miasto ściszone do połowy. My też.",
-      "Północ FM, 86.0. The city's turned down to half. So are we."
+      "Północ FM, 86.0. The city's turned down to half. So are we.",
+      {"short": ["Miasto ściszone do połowy. My też.", "City at half volume. So are we."]}
     ],
     [
       "Marszałkowska o drugiej wygląda, jakby ktoś ją wynajął na film.",
-      "Marszałkowska at two a.m. looks like someone hired it for a film shoot."
+      "Marszałkowska at two a.m. looks like someone hired it for a film shoot.",
+      {"short": ["Marszałkowska o drugiej: plan filmowy.", "Marszałkowska at 2 a.m.: a film set."]}
     ],
     [
       "Pałac we mgle. Widać tylko zegar. Która godzina? Późna.",
-      "The Palace in fog. Only the clock shows. What time is it? Late."
+      "The Palace in fog. Only the clock shows. What time is it? Late.",
+      {"short": ["Pałac we mgle. Która godzina? Późna.", "Palace in fog. What time? Late."]}
     ],
     [
       "Ostatni tramwaj odjechał. Pierwszy jeszcze śpi. Jesteśmy pomiędzy.",
-      "The last tram's gone. The first is still asleep. We're in between."
+      "The last tram's gone. The first is still asleep. We're in between.",
+      {"short": ["Między ostatnim a pierwszym tramwajem.", "Between the last tram and the first."]}
     ],
     [
       "Pozdrawiam kolejkę na Smolnej. Stoicie pięknie. Prawie jak w PRL-u.",
-      "Hello to the queue on Smolna. Lovely queuing. Almost like the old days."
+      "Hello to the queue on Smolna. Lovely queuing. Almost like the old days.",
+      {"short": ["Kolejka na Smolnej: prawie jak w PRL-u.", "Smolna queue: like the old days."]}
     ],
     [
       "Wisła płynie w stronę morza, a my w stronę rana. Bez pośpiechu.",
-      "The Vistula flows towards the sea, and we flow towards morning. No rush."
+      "The Vistula flows towards the sea, and we flow towards morning. No rush.",
+      {"short": ["Wisła do morza, my do rana.", "Vistula to the sea, us to morning."]}
     ],
     [
       "Ktoś na schodkach gra te same trzy chwyty. Pół Powiśla już umie.",
-      "Someone on the steps is playing the same three chords. Half of Powiśle knows them now."
+      "Someone on the steps is playing the same three chords. Half of Powiśle knows them now.",
+      {"short": ["Schodki: trzy chwyty. Pół Powiśla umie.", "Steps: three chords. Powiśle knows them."]}
     ],
     [
       "Słuchacz z Woli widzi z biura trzy inne biura. I Pałac. Zawsze Pałac.",
-      "A listener in Wola can see three other offices from his. And the Palace. Always the Palace."
+      "A listener in Wola can see three other offices from his. And the Palace. Always the Palace.",
+      {"short": ["Wola: biura i Pałac. Zawsze Pałac.", "Wola: offices, and always the Palace."]}
     ],
     [
       "Na Centralnym nocne autobusy zjeżdżają się jak starzy znajomi.",
-      "At Centralny the night buses gather like old friends."
+      "At Centralny the night buses gather like old friends.",
+      {"short": ["Centralny: nocne autobusy jak kumple.", "Centralny: night buses, like old friends."]}
     ],
     [
       "Jest czwarta. Ptaki już wiedzą. Taksówki jeszcze nie.",
-      "It's four. The birds already know. The taxis don't yet."
+      "It's four. The birds already know. The taxis don't yet.",
+      {"short": ["Czwarta. Ptaki wiedzą, taksówki nie.", "Four a.m. Birds know. Taxis don't."]}
     ],
     [
       "Lampy sodowe robią z każdej ulicy wspomnienie. Nawet z Kruczej.",
-      "Sodium lamps turn every street into a memory. Even Krucza."
+      "Sodium lamps turn every street into a memory. Even Krucza.",
+      {"short": ["Lampy sodowe. Krucza jak wspomnienie.", "Sodium lamps: even Krucza's a memory."]}
     ],
     [
       "Ten kawałek leci dla wszystkich, którzy jadą do domu, a nie z domu.",
-      "This one's for everyone driving home, not away from it."
+      "This one's for everyone driving home, not away from it.",
+      {"short": ["Dla jadących do domu, nie z domu.", "For those driving home, not away."]}
     ],
     [
       "Kierowca nie pije. Kierowca wiezie. Reszta niech śpiewa.",
-      "The driver doesn't drink. The driver drives. Everyone else can sing."
+      "The driver doesn't drink. The driver drives. Everyone else can sing.",
+      {"short": ["Kierowca nie pije. Reszta niech śpiewa.", "The driver's sober. The rest can sing."]}
     ],
     [
       "Na Zbawiciela nowa kawiarnia. Poprzednia była nowa w czwartek.",
-      "A new café on Plac Zbawiciela. The last one was new on Thursday."
+      "A new café on Plac Zbawiciela. The last one was new on Thursday.",
+      {"short": ["Zbawiciela: znowu nowa kawiarnia.", "Plac Zbawiciela: another new café."]}
     ],
     [
       "Witamy z powrotem w centrum. Tu nawet cisza ma korek.",
       "Welcome back to the centre. Even the silence has a traffic jam here.",
-      {
-        "only": "south_gate"
-      }
+      {"only": "south_gate", "short": ["Centrum: tu nawet cisza ma korek.", "The centre: even the silence is jammed."]}
     ]
   ],
   "club_door": [
@@ -3522,14 +3536,14 @@
       }
     ],
     [
-      "PRZYSPIESZENIE",
+      "PRZYSP.",
       "PULL",
       {
         "only": "bar_pull"
       }
     ],
     [
-      "PRZYCZEPNOŚĆ",
+      "PRZYCZ.",
       "GRIP",
       {
         "only": "bar_grip"
@@ -5257,27 +5271,33 @@
   "loud_driver": [
     [
       "Słyszysz? To nie hałas, to charakter.",
-      "Hear that? That's not noise, that's character."
+      "Hear that? That's not noise, that's character.",
+      {"short": ["Słyszysz? To nie hałas, to charakter.", "Hear that? Not noise. Character."]}
     ],
     [
       "Tłumik? Oddałem na złom. Był za cichy.",
-      "The silencer? Scrapped it. It was too quiet."
+      "The silencer? Scrapped it. It was too quiet.",
+      {"short": ["Tłumik? Oddałem na złom. Był za cichy.", "Silencer? Scrapped. Too quiet."]}
     ],
     [
       "Wkręcam do odcięcia, żeby sąsiedzi wiedzieli, że wróciłem.",
-      "I rev to the limiter so the neighbours know I'm home."
+      "I rev to the limiter so the neighbours know I'm home.",
+      {"short": ["Odcięcie: sąsiedzi wiedzą, że wróciłem.", "Redline, so the street knows I'm home."]}
     ],
     [
       "Zwalniam tylko przy witrynach. Żeby się w nich zobaczyć.",
-      "I only slow down at shop windows. To see myself in them."
+      "I only slow down at shop windows. To see myself in them.",
+      {"short": ["Witryny? Zwalniam, żeby się zobaczyć.", "Shop windows: I slow to admire myself."]}
     ],
     [
       "Paliwo drogie, ale emocje bezcenne.",
-      "Fuel's dear, but the feelings are priceless."
+      "Fuel's dear, but the feelings are priceless.",
+      {"short": ["Paliwo drogie, ale emocje bezcenne.", "Fuel's dear, feelings priceless."]}
     ],
     [
       "Do Browarów po kawę. Dookoła Ronda Daszyńskiego. Trzy razy.",
-      "Off to the Browary for a coffee. Round Rondo Daszyńskiego. Three times."
+      "Off to the Browary for a coffee. Round Rondo Daszyńskiego. Three times.",
+      {"short": ["Po kawę: trzy kółka wokół ronda.", "Coffee run: three laps of the roundabout."]}
     ]
   ],
   "kibice": [
@@ -5773,15 +5793,15 @@
   ],
   "ev_tow": [
     [
-      "„Siema! Moje {car} stanęło na Placu Konstytucji, pod samym MDM-em. Zero procent. Ludzie robią zdjęcia, jakby to był pomnik. Podepniesz go helikopterem na linę i zaniesiesz pod ładowarkę przy Stadionie Leguminy? Potem idziemy na padla, Kuba na Desce szuka czwartego.”",
-      "\"Hey! My {car} died on Plac Konstytucji, right under MDM. Zero percent. People are taking photos like it's a monument. Can you hook it on a rope under the helicopter and fly it to the charger by Stadion Leguminy? Then we're off to padel, Kuba at the Deck needs a fourth.\"",
+      "„Moje {car} ma 0%. Plac Konstytucji. Przenieś je helikopterem do ładowarki przy Stadionie Leguminy. Ludzie już robią zdjęcia.”",
+      "\"My {car} hit 0% on Plac Konstytucji. Fly it by helicopter to the Stadion Leguminy charger. People are taking photos.\"",
       {
         "only": "story_offer"
       }
     ],
     [
-      "{who} płaci {zl} zł{bonus} i +{respect} szacunku. „Ładuje się, mamy godzinę. Kuba na Desce, tuż obok, szuka czwartego do padla. Ja kibicuję!”",
-      "{who} pays {zl} zł{bonus} and +{respect} respect. \"It's charging and we've got an hour. Kuba at the Deck, right next door, needs a fourth for padel. I'll cheer!\"",
+      "{who} płaci {zl} zł{bonus} i +{respect} szacunku. „Już 3%. Do domu z górki!”",
+      "{who} pays {zl} zł{bonus} and +{respect} respect. \"Already at 3%. Downhill all the way home!\"",
       {
         "only": "story_done"
       }
@@ -6060,37 +6080,45 @@
   "rave_lekti": [
     [
       "Tu Lekti, przejmuję wasze fale. Dziś sekretny rave. Gdzie? Kto wie, ten wie. Hasło: {pw}.",
-      "Lekti here, taking over your airwaves. Secret rave tonight. Where? Those who know, know. Password: {pw}."
+      "Lekti here, taking over your airwaves. Secret rave tonight. Where? Those who know, know. Password: {pw}.",
+      {"short": ["Hasło: {pw}. Kto wie, ten wie.", "Password: {pw}. Those who know, know."]}
     ],
     [
       "Lekti zaprasza na sekretny rave. Lokalizacja dwie godziny przed, lineup: TBA. Hasło na bramce: {pw}.",
-      "Lekti invites you to a secret rave. Location two hours before, lineup: TBA. Password at the door: {pw}."
+      "Lekti invites you to a secret rave. Location two hours before, lineup: TBA. Password at the door: {pw}.",
+      {"short": ["Hasło: {pw}. Lineup: TBA.", "Password: {pw}. Lineup: TBA."]}
     ],
     [
       "Przepraszamy za zakłócenia. Albo nie. Lekti, sekretny rave, dziś w nocy. Telefon w kieszeni. Hasło: {pw}.",
-      "Sorry for the interference. Or not. Lekti, secret rave, tonight. Phone in your pocket. Password: {pw}."
+      "Sorry for the interference. Or not. Lekti, secret rave, tonight. Phone in your pocket. Password: {pw}.",
+      {"short": ["Hasło: {pw}. Telefon w kieszeni.", "Password: {pw}. Phones in pockets."]}
     ],
     [
       "Mordor śpi, Lekti nie. Sekretny rave, sto trzydzieści bitów na minutę. Nie mów mamie. Hasło: {pw}.",
-      "Mordor sleeps, Lekti doesn't. Secret rave, 130 beats a minute. Don't tell your mum. Password: {pw}."
+      "Mordor sleeps, Lekti doesn't. Secret rave, 130 beats a minute. Don't tell your mum. Password: {pw}.",
+      {"short": ["Hasło: {pw}. Nie mów mamie.", "Password: {pw}. Don't tell your mum."]}
     ],
     [
       "Szum, trzask i jesteśmy. Lekti zaprasza tam, gdzie nie ma szyldu. Naklejka na aparat obowiązkowa. Hasło: {pw}.",
-      "Static, crackle, and we're on. Lekti invites you where there's no sign. A sticker on your camera is a must. Password: {pw}."
+      "Static, crackle, and we're on. Lekti invites you where there's no sign. A sticker on your camera is a must. Password: {pw}.",
+      {"short": ["Hasło: {pw}. Naklejka na aparat.", "Password: {pw}. Cover your camera."]}
     ]
   ],
   "rave_rumour": [
     [
       "Ktoś znowu podpina się pod nasz sygnał na Mordorze. Podobno chodzi o jakiś rave. My nic nie wiemy.",
-      "Someone's hijacking the signal on Mordor again. Something about a rave, apparently. We know nothing."
+      "Someone's hijacking the signal on Mordor again. Something about a rave, apparently. We know nothing.",
+      {"short": ["Ktoś kradnie sygnał. Rave? Nic nie wiemy.", "Signal hijacked. A rave? We know nothing."]}
     ],
     [
       "Słuchacze piszą o sekretnym rave'ie dziś w nocy. Gdzie? Podobno trzeba słuchać MORDOR FM.",
-      "Listeners write about a secret rave tonight. Where? Apparently you have to listen to MORDOR FM."
+      "Listeners write about a secret rave tonight. Where? Apparently you have to listen to MORDOR FM.",
+      {"short": ["Sekretny rave? Słuchajcie MORDOR FM.", "Secret rave? Listen to MORDOR FM."]}
     ],
     [
       "Plotka dnia: sekretny rave, hasło tylko na falach MORDOR FM. Plotek nie potwierdzamy, tylko puszczamy dalej.",
-      "Rumour of the day: a secret rave, the password only on MORDOR FM. We don't confirm rumours, we pass them on."
+      "Rumour of the day: a secret rave, the password only on MORDOR FM. We don't confirm rumours, we pass them on.",
+      {"short": ["Plotka: hasło tylko na MORDOR FM.", "Rumour: the password's on MORDOR FM."]}
     ]
   ],
   "rave_ziomek": [
@@ -7949,6 +7977,13 @@
     ["JANUSZ MRUGA", "Janusz is flashing you", {"only": "choice_title"}],
     ["„Do Palmy, kto pierwszy?”\n%s km · %d zł + %d respektu. Pierwsza z sześciu rywali.", "\"Race you to the Palm?\"\n%s km · %d zł + %d respect. First of six rivals.", {"only": "choice_body"}],
     ["ŚCIGAJ SIĘ · +%d zł", "START RACE · +%d zł", {"only": "choice_race"}],
+    ["„Start z miejsca. Do Palmy albo bliżej. Minutka!”\n%s km · %d zł + %d respektu.", "“Standing start. To the Palm or closer. About a minute!”\n%s km · %d zł + %d respect.", {"only": "choice_stopped"}],
+    ["JANUSZ Z PASZATEM", "Janusz and his Paszat", {"only": "route_title"}],
+    ["„Złap mnie w kole, tam startujemy!”\nOkoło minuty ścigania · %d zł + %d respektu.", "“Meet me in the ring. We start there!”\nAbout a minute of racing · %d zł + %d respect.", {"only": "route_body"}],
+    ["TRASA DO STARTU", "ROUTE TO START", {"only": "route_button"}],
+    ["„Tu nawet gołąb nie zaparkuje.” Brak miejsca na start. Szukamy dalej?", "“Even a pigeon couldn’t park here.” No room to start. Keep looking?", {"only": "retry_body"}],
+    ["SZUKAJ STARTU", "TRY AGAIN", {"only": "retry_button"}],
+    ["JEŻDŻĘ", "JUST DRIVE", {"only": "retry_exit"}],
     ["Łuber · od %d zł", "Give a lift · from %d zł", {"only": "choice_ride"}],
     ["Lot · kaseta na dachu BUW", "Fly · a mixtape on the BUW roof", {"only": "choice_fly"}],
     ["NASTĘPNY: %s · %d zł", "Next: %s · %d zł", {"only": "next_rival"}],
@@ -7957,16 +7992,37 @@
     ["Meta jest pod bramą: zawróć i przepłyń przez nią!", "The finish is under the arch: turn round and go through it!", {"only": "finish_arch"}],
     ["Miasto cię zauważyło. Nowy lakier u Mirka.", "The city has noticed you. New paint at Mirek's.", {"only": "noticed"}],
     ["PIERWSZE KROKI ZALICZONE", "First steps done", {"only": "all_title"}],
-    ["Znasz już całe miasto. Lakier „Żółty jak tramwaj” czeka u Mirka, +100 respektu. Teraz szóstka rywali.", "You know the whole city now. Tram yellow paint waits at Mirek's, +100 respect. Now the six rivals.", {"only": "all_body"}],
-    ["Kebab przy Świętokrzyskiej wciąż czeka. Gorący.", "The kebab stand by Świętokrzyska still waits. Hot.", {"only": "intro_kebab"}],
+    ["„Żółty jak tramwaj” i +100 respektu!", "Tram yellow paint and +100 respect!", {"only": "all_body"}],
+    ["Kebab na Marszałkowskiej wciąż czeka. Gorący.", "The kebab stand on Marszałkowska still waits. Hot.", {"only": "intro_kebab"}],
     ["Janusz czeka w swoim kole. Podjedź, to ruszycie.", "Janusz waits in his ring. Drive up and you're off.", {"only": "race_ring"}],
     ["PIERWSZY KEBAB DOWIEZIONY!", "First kebab delivered!", {"only": "first_delivered"}],
     ["SUPER!", "NICE!", {"only": "first_delivered_ok"}],
     ["%s+%d zł · w portfelu %s", "%s+%d zł · wallet %s", {"only": "first_delivered_pay"}],
+    ["HELI · TELEFON: ODBLOKOWANE", "HELI · PHONE: UNLOCKED", {"only": "first_unlock"}],
+    ["TELEFON ODBLOKOWANY", "PHONE UNLOCKED", {"only": "first_phone_unlock"}],
+    ["HELI odblokujesz po rozdziale Kebabula.", "Finish Kebabulo’s chapter to unlock HELI.", {"only": "fm_heli_locked"}],
+    ["WITAJ W WARSZAWIE", "Welcome to Warsaw", {"only": "fm_title"}],
+    ["Mała fura, wielkie miasto.", "Small car, big city.", {"only": "fm_tag"}],
+    ["JEDŹMY!", "LET'S GO", {"only": "fm_go"}],
+    ["ZNAM GRĘ", "SKIP TOUR", {"only": "fm_skip"}],
+    ["GAZ · przesuń, by skręcić · HAMULEC", "GAS · slide to steer · BRAKE", {"only": "fm_ctl_gas"}],
+    ["GAZ · ← → skręt · HAMULEC", "GAS · ← → steer · BRAKE", {"only": "fm_ctl_arrows"}],
+    ["Wskaż palcem, dokąd jechać.", "Point where to drive.", {"only": "fm_ctl_point"}],
+    ["W gaz · A/D skręt · S hamulec", "W gas · A/D steer · S brake", {"only": "fm_ctl_key"}],
+    ["WASD: wskaż, dokąd jechać.", "WASD: point where to drive.", {"only": "fm_ctl_key_point"}],
+    ["{rt} gaz · gałka skręt · {lt} hamulec", "{rt} gas · stick steers · {lt} brake", {"only": "fm_ctl_pad"}],
+    ["Gałka: wskaż, dokąd jechać.", "Stick: point where to drive.", {"only": "fm_ctl_pad_point"}],
+    ["Odbierz kebaba u Zdzicha.", "Grab the kebab at Zdzich's.", {"only": "fm_pickup"}],
+    ["Z czosnkowym, na szczęście!", "Garlic sauce, for luck!", {"only": "fm_handover"}],
+    ["KURS #001 · %s, %s", "JOB #001 · %s, %s", {"only": "fm_ticket"}],
+    ["Jeszcze ciepły!", "Still warm!", {"only": "fm_door"}],
+    ["Zimny, ale dzięki!", "Cold, but thanks!", {"only": "fm_door_cold"}],
+    ["Miasto twoje.", "The city is yours.", {"only": "fm_city"}],
+    ["Kebab poczeka. Wpadnij później.", "The kebab will wait. Come back later.", {"only": "fm_wait"}],
     ["Ktoś szuka podwózki. Nowe: zlecenie w aplikacji.", "Someone needs a lift. New: a request in the app.", {"only": "intro_ride"}],
     ["Pierwsze kroki: jeszcze %d. Złota strzałka pokazuje drogę.", "First steps: %d to go. The gold arrow shows the way.", {"only": "what_next"}],
     ["✓ Pierwsze kroki %d/%d: %s  +%d zł", "✓ First steps %d/%d: %s  +%d zł", {"only": "tick"}],
-    ["✓ Pierwsze kroki %d/%d: %s  +%d zł · Dalej: garaż", "✓ First steps %d/%d: %s  +%d zł · Next: the garage", {"only": "tick_race"}],
+    ["✓ Pierwsze kroki %d/%d: %s  +%d zł", "✓ First steps %d/%d: %s  +%d zł", {"only": "tick_race"}],
     [
       "%s · %d zł",
       "%s · %d zł",
@@ -8061,21 +8117,59 @@
     ["Szukam…", "Looking…", {"only": "searching"}],
     ["Brak pasażerów w pobliżu", "No passengers nearby", {"only": "none_luber"}],
     ["Brak zamówień w pobliżu", "No orders nearby", {"only": "none_glodno"}],
+    ["GŁODNO · Odbierz kebab", "GŁODNO · Pick up kebab", {"only": "pickup_title"}],
+    ["GŁODNO · Odbiór · %s", "GŁODNO · Pickup · %s", {"only": "pickup_now"}],
+    ["%d m", "%d m", {"only": "pickup_metres"}],
+    ["Jedź do budki", "Drive to the stand", {"only": "pickup_drive"}],
+    ["Zatrzymaj się w kręgu", "Stop inside the ring", {"only": "pickup_stop"}],
+    ["Wyląduj i weź auto", "Land and take the car", {"only": "pickup_air"}],
+    ["Zamówienie anulowane", "Order cancelled", {"only": "pickup_cancel"}],
+    ["Zamówienie wygasło", "Order expired", {"only": "pickup_expire"}],
     ["GŁODNO · ZAMÓWIENIE", "GŁODNO · NEW ORDER", {"only": "offer_glodno"}],
     ["Kebab do odebrania i dowiezienia. Gorący, póki gorący.", "A kebab to pick up and deliver. Hot while it is hot.", {"only": "offer_glodno_sub"}],
     ["BIORĘ", "TAKE", {"only": "b_take"}],
     ["NIE TERAZ", "NOT NOW", {"only": "b_skip"}],
     ["WRÓĆ", "BACK", {"only": "b_back"}],
     ["ZAMKNIJ", "CLOSE", {"only": "b_close"}],
+    ["TRASA", "ROUTE", {"only": "b_route"}],
+    ["TRASA · %d m", "ROUTE · %d m", {"only": "next_route"}],
+    ["BIORĘ KURS", "TAKE RIDE", {"only": "b_ride"}],
+    ["Dalej: %s · %d m", "Next: %s · %d m", {"only": "next_trip"}],
+    ["%d zł · napiwek %d · ★ %s", "%d zł · tip %d · ★ %s", {"only": "ride_short"}],
+    ["ŁUBER → %s · %d m", "ŁUBER → %s · %d m", {"only": "next_ride"}],
+    ["Twoja trasa · %s", "Your route · %s", {"only": "next_pin"}],
+    ["Pinezka na mapie", "Map pin", {"only": "map_pin"}],
+    ["Kebab · %s", "Kebab · %s", {"only": "stand"}],
+    ["Ten kurs już odpadł. Sprawdź telefon.", "That trip’s gone. Check your phone.", {"only": "stale"}],
     ["Dalej: %s", "Next: %s", {"only": "next_story"}],
-    ["%s dzwoni · rozdział %d/%d", "%s calls · chapter %d/%d", {"only": "next_story_sub"}],
+    ["GRAJ %d/%d · %s", "PLAY %d/%d · %s", {"only": "next_story_sub"}],
+    ["Kebabulo zaraz zadzwoni", "Kebabulo will call soon", {"only": "chapter_pending"}],
+    ["Oddzwoń do Kebabula", "Call Kebabulo back", {"only": "chapter_callback"}],
+    ["Zadzwoń do Kebabula", "Call Kebabulo", {"only": "chapter_call"}],
+    ["Kebabulo · później", "Kebabulo · later", {"only": "chapter_later"}],
+    ["Teraz niedostępne · zobacz rozdział", "Unavailable now · view chapter", {"only": "chapter_blocked"}],
+    ["Holowanie śmigłowcem", "Helicopter tow", {"only": "next_tow"}],
     ["U Mirka stać cię na: %s", "At Mirek's you can afford: %s", {"only": "next_garage"}],
     ["Grzybowska · stuknij, pokażę drogę", "Grzybowska · tap for the way", {"only": "next_garage_sub"}],
     ["Nieodebrane: %s", "Missed: %s", {"only": "missed"}],
-    ["Stuknij, żeby oddzwonić", "Tap to call back", {"only": "missed_sub"}]
+    ["Stuknij, żeby oddzwonić", "Tap to call back", {"only": "missed_sub"}],
+    ["★ GŁÓWNY WĄTEK", "★ MAIN STORY", {"only": "k_story"}],
+    ["TWÓJ CEL", "YOUR PIN", {"only": "k_pin"}],
+    ["WARSZTAT", "GARAGE", {"only": "k_garage"}],
+    ["KURS", "TRIP", {"only": "k_trip"}],
+    ["PROWADŹ", "GUIDE ME", {"only": "b_guide"}],
+    ["ODDZWOŃ ›", "CALL BACK ›", {"only": "b_callback"}]
   ],
   "quest_book": [
     ["ZADANIA", "QUESTS", {"only": "quests"}],
+    ["MAPA", "MAP", {"only": "tab_map"}],
+    ["WSZYSTKO", "ALL", {"only": "chip_all"}],
+    ["WĄTKI", "STORIES", {"only": "chip_story"}],
+    ["Jasna mapa", "Light map", {"only": "map_light"}],
+    ["Nocna mapa", "Night map", {"only": "map_night"}],
+    ["PROWADŹ", "GUIDE ME", {"only": "b_guide"}],
+    ["Wątek", "Questline", {"only": "sheet_story"}],
+    ["Pierwszy krok", "First step", {"only": "sheet_step"}],
     ["PIERWSZE KROKI", "FIRST STEPS", {"only": "tab_steps"}],
     ["HISTORIA", "STORY", {"only": "tab_story"}],
     ["ZNAJOMI", "FRIENDS", {"only": "tab_stories"}],
@@ -8092,6 +8186,7 @@
     ["Srebro siedzi. Jeszcze raz po złoto? Zadzwoń, kiedy chcesz.", "Silver it is. Once more for gold? Call whenever you like.", {"only": "arc_again"}],
     ["Dokończymy? Ostatnio urwało się w pół słowa.", "Shall we finish it? Last time it cut off mid-sentence.", {"only": "resume_call"}],
     ["Dalej %d/%d: %s · %s, %s", "Next %d/%d: %s · %s, %s", {"only": "handoff_line"}],
+    ["%s teraz nie ruszy. Spróbuj później w ZADANIACH.", "%s can’t start now. Try again later in QUESTS.", {"only": "handoff_unavailable"}],
     ["GRAJ %d/%d", "PLAY %d/%d", {"only": "handoff_play"}],
     ["PÓŹNIEJ", "LATER", {"only": "handoff_later"}],
     ["autem", "by car", {"only": "how_car"}],
@@ -8102,6 +8197,7 @@
     ["łodzią", "by boat", {"only": "how_boat"}],
     ["na krześle", "on a chair", {"only": "how_chair"}],
     ["Wracamy do roboty: dokańczamy, gdzie się urwało.", "Back to it: we finish where it cut off.", {"only": "resumed"}],
+    ["%s · %s", "%s · %s", {"only": "star_chapter"}],
     ["Rozdział %d: %s · %s", "Chapter %d: %s · %s", {"only": "star_line"}],
     ["Rozdział %d: %s · %s zadzwoni", "Chapter %d: %s · %s will call", {"only": "star_calls"}],
     ["%s dopisał na serwetce", "%s added a line to the napkin", {"only": "napkin_added"}],
@@ -8123,6 +8219,7 @@
     ["TERAZ", "NOW", {"only": "now"}],
     ["✕ PORZUĆ", "✕ QUIT", {"only": "quit"}],
     ["Na pewno? Dotknij jeszcze raz", "Sure? Tap again", {"only": "quit_sure"}],
+    ["Tego teraz nie przerwiesz", "You can't quit this one right now", {"only": "quit_blocked"}],
     ["Na razie nic. Zajrzyj później.", "Nothing here yet. Look again later.", {"only": "empty"}],
     ["Najpierw skończ to, co trwa.", "Finish what's on first.", {"only": "busy"}],
     ["DALEJ", "NEXT", {"only": "next"}],
@@ -8161,6 +8258,7 @@
     ["%d×", "%d×", {"only": "v_times"}],
     ["Bez stałego miejsca: zadzwoń", "No fixed spot: give them a call", {"only": "v_no_start"}],
     ["Na żądanie", "On request", {"only": "v_on_request"}],
+    ["Warsztat · od 300 zł", "Garage · from 300 zł", {"only": "step_workshop"}],
     ["✓ Zrobione", "✓ Done", {"only": "v_step_done"}],
     ["%d z %d", "%d of %d", {"only": "v_found"}],
     ["★ Pokonany", "★ Beaten", {"only": "v_rival_won"}],
@@ -8230,8 +8328,39 @@
     ["OTWÓRZ ZESZYT", "OPEN NOTEBOOK", {"only": "b_notebook"}],
     ["Ciekawe miejsca z notesu. Podjedź, a się odhaczą.", "Interesting places from your notebook. Drive by and they get ticked off.", {"only": "col_places_about"}],
     ["Zaprasza: %s", "Invites you: %s", {"only": "invite"}],
+    ["~%d min", "~%d min", {"only": "chip_minutes"}],
+    ["? coś do odkrycia", "? something to find", {"only": "chip_discover"}],
+    ["noc ×%s", "night ×%s", {"only": "chip_night"}],
+    ["Kurs", "Fare", {"only": "rcpt_fare"}],
+    ["Napiwek · %s", "Tip · %s", {"only": "rcpt_tip"}],
+    ["wciąż gorący", "still hot", {"only": "rcpt_hot"}],
+    ["ciepły", "warm", {"only": "rcpt_warm"}],
+    ["zimny", "cold", {"only": "rcpt_cold"}],
+    ["Noc ×%s", "Night ×%s", {"only": "rcpt_night"}],
+    ["DALEJ", "NEXT", {"only": "rcpt_next"}],
+    ["Czas", "Time", {"only": "rcpt_time"}],
+    ["Czas · rekord %s", "Time · best %s", {"only": "rcpt_time_best"}],
+    ["HELI ✓", "HELI ✓", {"only": "stamp_heli"}],
+    ["TELEFON ✓", "PHONE ✓", {"only": "stamp_phone"}],
+    ["REKORD ✓", "RECORD ✓", {"only": "stamp_record"}],
+    ["PAUZA", "PAUSED", {"only": "pause_title"}],
+    ["▶ WZNÓW", "▶ RESUME", {"only": "pause_resume"}],
+    ["MAPA", "MAP", {"only": "pause_map"}],
+    ["ZADANIA", "QUESTS", {"only": "pause_quests"}],
+    ["%d nowe", "%d new", {"only": "pause_new"}],
+    ["USTAWIENIA", "SETTINGS", {"only": "pause_settings"}],
+    ["JAK GRAĆ", "HOW TO PLAY", {"only": "pause_howto"}],
+    ["TERAZ", "NOW", {"only": "pause_now"}],
+    ["Wolna jazda", "Free drive", {"only": "pause_free"}],
+    ["Miasto czeka. Coś wybierzesz na mapie.", "The city waits. Pick something on the map.", {"only": "pause_free_sub"}],
+    ["ZŁ", "ZŁ", {"only": "pause_zl"}],
+    ["GWIAZDKI", "STARS", {"only": "pause_stars"}],
+    ["WĄTKI", "STORIES", {"only": "pause_lines"}],
+    ["★ Następny: %s", "★ Next: %s", {"only": "pause_next"}],
     ["Dziś wieczorem, o %s? Powiedz tak, a zegar przeskoczy.", "Tonight at %s? Say yes and the clock skips ahead.", {"only": "call_night"}],
     ["Wezwanie ratunkowe. Ktoś czeka na pomoc.", "A rescue call. Someone is waiting for help.", {"only": "rescue_call"}],
+    ["Kieruj się na miejsce odbioru", "Head to the pickup point", {"only": "rescue_to_pickup"}],
+    ["Pacjent na pokładzie. Kieruj się do szpitala", "Patient on board. Head to the hospital", {"only": "rescue_to_hospital"}],
     ["O %s? Powiedz tak, a zegar przeskoczy.", "At %s? Say yes and the clock skips ahead.", {"only": "hello_later"}],
     ["PORA DNIA", "TIME OF DAY", {"only": "clock_title"}],
     ["Teraz otwarte: %s. Nocne zadania bierz też w dzień: zegar sam przeskoczy.", "Open now: %s. Take night quests by day too: the clock jumps.", {"only": "clock_open"}],
@@ -8459,25 +8588,29 @@
   "tajny_klient": [
     ["Historia {chapter}/{total} · Recenzuje kebaby. Pół miasta ogląda, pół je.", "Story {chapter}/{total} · Reviews kebabs. Half the city watches, half eats.", {"only": "call_about"}],
     ["HISTORIA {chapter}/{total} · TAJNY KLIENT", "Story {chapter}/{total} · Secret customer", {"only": "offer_title"}],
-    ["„Siema, tu Kebabulo. W Alejach otworzył się KEBAB U KEMALA. Mnie znają wszędzie, ciebie nikt. To komplement. Kup jednego jak cywil i dawaj pod Palmę. 50 zł leci BLIP-em.”", "\"Yo, Kebabulo here. KEBAB U KEMALA just opened on Aleje Jerozolimskie. Everyone knows me, nobody knows you. That's a compliment. Buy one like a civilian and bring it to the Palm. 50 zł is coming by BLIP.\"", {"only": "offer_body"}],
+    ["„Siema, Kebabulo. W Alejach otworzył się KEBAB U KEMALA. Mnie znają wszędzie, ciebie nikt. To komplement. Kup jednego i dawaj pod Palmę. 50 zł leci BLIP-em.”", "\"Yo, Kebabulo. KEBAB U KEMALA just opened on Aleje. Everyone knows me, nobody knows you. That's a compliment. Buy one, bring it to the Palm. 50 zł is coming by BLIP.\"", {"only": "offer_body"}],
+    ["„Zaliczka już poszła BLIP-em. Wpadnij po kebab do Kemala, a potem dawaj pod Palmę.”", "“I already sent the advance by BLIP. Grab a kebab from Kemal’s and meet me at the Palm.”", {"only": "offer_taken"}],
     ["„Masz tego kebaba od Kemala? Stoję pod Palmą. Głodny jak gołąb na Patelni.”", "\"Got that kebab from Kemal's? I'm at the Palm. Hungry as a pigeon at Metro Centrum.\"", {"only": "offer_resume"}],
     ["WCHODZĘ", "I'M IN", {"only": "btn_in"}],
     ["NIE TERAZ", "NOT NOW", {"only": "btn_not_now"}],
     ["Kebabulo: „Spoko, jeździj. Zadzwonię później. Kebab nie ucieknie. Chyba.”", "Kebabulo: \"All good, go drive. I'll ring later. The kebab won't run off. Probably.\"", {"only": "retry"}],
+    ["Kebabulo: „Sos poczeka. Odezwę się za minutę.”", "Kebabulo: “The sauce can wait. I’ll ring in a minute.”", {"only": "expired"}],
+    ["Kebabulo: „Już nie dzwonię. Jak zgłodniejesz, jestem w ZADANIACH.”", "Kebabulo: “I’ll stop calling. If you get hungry, find me in QUESTS.”", {"only": "calls_off"}],
     ["Kebabulo: „Nie odbierasz? Kierownica ważniejsza, szanuję. Dzwonię za minutę.”", "Kebabulo: \"Not picking up? Eyes on the road, respect. I'll ring in a minute.\"", {"only": "retry_missed"}],
     ["Wracamy do roboty: Kebabulo dalej czeka na swojego tajnego klienta.", "Back to it: Kebabulo is still waiting for his secret customer.", {"only": "resumed"}],
     ["Kebabulo: „Dobra, innym razem. Kemal poczeka. Mięso też.”", "Kebabulo: \"Fine, another time. Kemal will wait. So will the meat.\"", {"only": "quit"}],
     ["Tajny klient jeździ autem. Helikopter rzuca się w oczy.", "A secret customer drives. A helicopter gets noticed.", {"only": "grounded"}],
     ["TAJNY KLIENT", "SECRET CUSTOMER", {"only": "banner"}],
     ["BLIP: +50 zł od Kebabula. Na kebab, nie na flat white.", "BLIP: +50 zł from Kebabulo. For the kebab, not a flat white.", {"only": "advance"}],
-    ["Do KEBAB U KEMALA. Wyglądaj na głodnego.", "To KEBAB U KEMALA. Look hungry.", {"only": "st_shop"}],
+    ["U Kemala stań w kręgu na chwilę.", "Stop in Kemal's ring for a moment.", {"only": "st_shop"}],
     ["KEBAB U KEMALA", "KEBAB U KEMALA", {"only": "menu_title"}],
     ["Balony, dmuchany ludzik, kręcący się kebab nad drzwiami. WIELKIE OTWARCIE. W środku pusto.", "Balloons, a waving tube man, a kebab sign turning over the door. GRAND OPENING. Inside: empty.", {"only": "shop_door"}],
     ["WEJDŹ", "GO IN", {"only": "btn_enter"}],
     ["Dawaj pod Palmę na de Gaulle'a, póki ciepły!", "Get to the Palm at Rondo de Gaulle'a while it's warm!", {"only": "to_palm"}],
     ["Pod Palmę, póki ciepły. Nie trzęś torbą.", "To the Palm while it's warm. Don't shake the bag.", {"only": "st_palm"}],
+    ["Wróć pod Palmę na start wyścigu.", "Return to the Palm for the race start.", {"only": "return_palm"}],
     ["COTAM · DŻEMINI KEBAB (agent AI)", "COTAM · DŻEMINI KEBAB (AI agent)", {"only": "bribe_title"}],
-    ["„Dzień dobry! Tu agent AI DŻEMINI KEBAB. Proszę powiedzieć, że u Kemala słabo. 100 zł na BLIP. Albo wiersz. Albo oba.”", "\"Good day! DŻEMINI KEBAB's AI agent here. Please say Kemal's was bad. 100 zł by BLIP. Or a poem. Or both.\"", {"only": "bribe_body"}],
+    ["„Dzień dobry, tu agent AI DŻEMINI KEBAB. Powiedz, że u Kemala słabo. 100 zł. Albo wiersz. Albo oba.”", "\"Good day, DŻEMINI KEBAB's AI agent here. Say Kemal's was bad. 100 zł. Or a poem. Or both.\"", {"only": "bribe_body"}],
     ["BIERZ 100 ZŁ", "TAKE 100 ZŁ", {"only": "btn_take"}],
     ["ZRÓB SCREENA", "SCREENSHOT IT", {"only": "btn_show"}],
     ["BLIP: +100 zł od DŻEMINI KEBAB. Sumienie: −1.", "BLIP: +100 zł from DŻEMINI KEBAB. Conscience: −1.", {"only": "bribe_taken"}],
@@ -8500,17 +8633,20 @@
     ["„Sucho. Sos był, ale chyba tylko w planach. Następnym razem lej śmiało.”", "\"Dry. There was sauce, but only in theory. Next time, pour like you mean it.\"", {"only": "roast_dry"}],
     ["„Sosu tyle, że widzę go na twojej kurtce. Ale serce w tym jest.”", "\"So much sauce I can see it on your jacket. But there's heart in it.\"", {"only": "roast_jacket"}],
     ["„Kemal, zamów więcej mięsa. Będzie potrzebne.”", "\"Kemal, order more meat. You're going to need it.\"", {"only": "roast_fine"}],
-    ["„Dobra, wariacie. Kto pierwszy u Kemala, ten klei MLASK!” Porsza już warczy.", "\"Right, you maniac. First one at Kemal's sticks the MLASK!\" The Porsza is already growling.", {"only": "race_call"}],
+    ["„Dobra, wariacie. Kto pierwszy u Kemala, klei MLASK!”", "\"Right, you maniac. First at Kemal's sticks the MLASK!\"", {"only": "race_call"}],
     ["ŚCIGAMY SIĘ!", "LET'S RACE!", {"only": "btn_race"}],
+    ["Kto pierwszy u Kemala, klei MLASK!", "First at Kemal's sticks the MLASK!", {"only": "race_card"}],
     ["DALEJ", "NEXT", {"only": "btn_next"}],
     ["OK", "OK", {"only": "btn_ok"}],
     ["WYŚCIG DO KEMALA", "RACE TO KEMAL'S", {"only": "race_banner"}],
     ["START!", "GO!", {"only": "race_go"}],
-    ["Pierwszy pod Kemalem przykleja MLASK", "First at Kemal's slaps the MLASK on", {"only": "st_race"}],
-    ["Przez Plac Trzech Krzyży, potem do Kemala", "Via Plac Trzech Krzyży, then to Kemal's", {"only": "st_via"}],
-    ["Plac Trzech Krzyży zaliczony! Teraz do Kemala.", "Plac Trzech Krzyży done! Now to Kemal's.", {"only": "via_done"}],
+    ["Pierwszy pod Kemalem klei MLASK", "First at Kemal's sticks the MLASK", {"only": "st_race"}],
+    ["Kościół na Trzech Krzyżach, potem Kemal", "The church on Plac Trzech Krzyży, then Kemal's", {"only": "st_via"}],
+    ["Kościół zaliczony! Teraz Kemal.", "Church done! Now Kemal's.", {"only": "via_done"}],
+    ["Najpierw kościół! Zawracaj na Plac Trzech Krzyży.", "Church first! Turn back to Plac Trzech Krzyży.", {"only": "race_missed"}],
+    ["Za Porszą? Dojedź. Srebro też się klei.", "Behind the Porsza? Finish anyway. Silver sticks too.", {"only": "race_silver"}],
     ["„Czat, patrzcie. Porsza kontra… to coś.”", "\"Chat, watch this. The Porsza versus… that thing.\"", {"only": "race_say_go"}],
-    ["„Alejami jeździ każdy. My przez Plac Trzech Krzyży, czat chce widoków!”", "\"Anyone can do the Aleje. We go via Plac Trzech Krzyży, chat wants the scenery!\"", {"only": "race_say_via"}],
+    ["„Alejami jeździ każdy. My koło kościoła, czat chce widoków!”", "\"Anyone can do the Aleje. We go past the church, chat wants the scenery!\"", {"only": "race_say_via"}],
     ["„Widzisz mnie w lusterku? Nie? No właśnie.”", "\"See me in your mirror? No? Exactly.\"", {"only": "race_ahead"}],
     ["„Czat! Wyprzedziło mnie to coś! Kemal, sabotaż!”", "\"Chat! That thing just passed me! Kemal, sabotage!\"", {"only": "race_passed"}],
     ["„Ostatnia prosta! Klej już mam w ręce!”", "\"Home stretch! I've got the glue in my hand!\"", {"only": "race_near"}],
@@ -8520,7 +8656,7 @@
     ["CZAT: „Kebabulo, kierunkowskaz to nie ozdoba”", "CHAT: \"Kebabulo, the indicator isn't decoration\"", {"only": "race_chat"}],
     ["CZAT: „ten mały jedzie jak słoik w piątek”", "CHAT: \"the small one drives like a słoik heading home on a Friday\"", {"only": "race_chat"}],
     ["„Ej! Porsza ma czterysta koni, a ty masz… farta. Klej.”", "\"Hey! The Porsza has four hundred horses and you have… dumb luck. Stick it on.\"", {"only": "race_won"}],
-    ["„Porsza pierwsza. Ale spoko, kleimy razem.”", "\"Porsza first. But relax, we stick it on together.\"", {"only": "race_lost"}],
+    ["„Porsza pierwsza. Spoko, kleimy razem.”", "\"Porsza first. Relax, we stick it on together.\"", {"only": "race_lost"}],
     ["KEBAB FM: Uwaga, Aleje stoją. Nie przez remont. Przez kebaba.", "KEBAB FM: Heads up, Aleje are jammed. Not roadworks. A kebab.", {"only": "radio"}],
     ["„Trzydzieści lat kroję. Pierwszy raz płaczę nie od cebuli.”", "\"Thirty years of carving. First time I cry and it's not the onions.\"", {"only": "kemal_cry"}],
     ["PARAGON", "THE RECEIPT", {"only": "result_title"}],
@@ -8529,8 +8665,8 @@
     ["SPRZEDAWCZYK", "SELLOUT", {"only": "badge_sold"}],
     ["COTAM · DŻEMINI KEBAB: „Przelew wysłany. Ups, czat wyciekł do KEBAB FM.”", "COTAM · DŻEMINI KEBAB: \"Transfer sent. Oops, the chat leaked to KEBAB FM.\"", {"only": "leak"}],
     ["CO DALEJ?", "WHAT NEXT?", {"only": "next_title"}],
-    ["Miasto już o tobie gada.\nRozdział %d/%d: %s.\n%s zaraz zadzwoni.", "The city's already talking about you.\nChapter %d/%d: %s.\n%s will call any minute.", {"only": "next_body"}],
-    ["Miasto już o tobie gada. Jeździj, Warszawa sama cię znajdzie.", "The city's already talking about you. Just drive, Warsaw will find you.", {"only": "next_free"}],
+    ["Miasto już gada.\nRozdział %d/%d: %s.\n%s zaraz zadzwoni.", "The city's talking.\nChapter %d/%d: %s.\n%s calls next.", {"only": "next_body"}],
+    ["Miasto już gada. Jeździj, Warszawa sama cię znajdzie.", "The city's talking. Just drive, Warsaw will find you.", {"only": "next_free"}],
     ["ZADANIA", "QUESTS", {"only": "btn_quests"}],
     ["GRAJ %d/%d", "PLAY %d/%d", {"only": "btn_play"}],
     ["JEŻDŻĘ", "JUST DRIVE", {"only": "btn_drive"}]
@@ -8930,5 +9066,23 @@
     ["Odjechał, zanim wyjąłem telefon. Szybki jest, gdy trzeba.", "Gone before I got my phone out. Fast when it counts.", {"only": "gone"}],
     ["Dziękuję! Chodnik odetchnął. Ja też.", "Thank you! The pavement can breathe. So can I.", {"only": "thanks"}],
     ["Pan to rozumie! Wpisuję do notesu: kierowca roku.", "You get it! Writing it in my notebook: driver of the year.", {"only": "thanks"}]
+  ],
+  "settings": [
+    ["Wskazówki", "Hints", {"only": "nav_hints"}],
+    ["Tekst na ekranie i radio", "On-screen text and the radio", {"only": "d_lang"}],
+    ["Podpowiedzi", "Tips", {"only": "t_tips"}],
+    ["Wskazówki w pierwszych minutach", "Hints in the first minutes", {"only": "d_tips"}],
+    ["Pomaga nam poprawić grę", "Helps us make the game better", {"only": "d_stats"}],
+    ["Jak grać", "How to play", {"only": "t_howto"}],
+    ["Sterowanie, mapa, telefon", "Controls, the map, the phone", {"only": "d_howto"}],
+    ["OTWÓRZ", "OPEN", {"only": "b_open"}],
+    ["Zgłoś błąd", "Report a bug", {"only": "t_report"}],
+    ["Wyślij raport z tej sesji", "Send this session's report", {"only": "d_report"}],
+    ["Czcionki, muzyka, dane mapy", "Fonts, music, map data", {"only": "d_credits"}],
+    ["Wszystkie porady z ładowania", "Every loading tip", {"only": "d_tips_page"}],
+    ["POKAŻ", "SHOW", {"only": "b_show"}],
+    ["Cicho", "Quiet", {"only": "nav_quiet"}],
+    ["Zwykle", "Balanced", {"only": "nav_balanced"}],
+    ["Wyraźnie", "Clear", {"only": "nav_clear"}]
   ]
 }

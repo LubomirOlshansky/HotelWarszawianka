@@ -44,6 +44,8 @@ const MIN_OPEN := 20
 ## KIOSK_CLEAR m.
 const KIOSK_LANE := 3.0
 const KIOSK_CLEAR := 1.6
+## A stand's kiosk keeps this far off the asphalt's edge (its body is ~1.2 m deep, F 2026-12-14).
+const STAND_ROAD_CLEAR := 0.6
 const ORDERS_PER_STAND := 10
 const RIDES := 60
 const MIN_BUILT := 0.7
@@ -59,6 +61,7 @@ class FakeNotes extends Node:
 
 class SeenWallet extends Node:
 	var cells := {}
+	var best := {}
 	var notes := {}
 	var blind := false
 	func seen(c: int) -> bool:
@@ -138,9 +141,15 @@ func _run() -> void:
 	summary["next"] = _check_next(jobs, graph, stands)
 	summary["stands"] = _check_stands_file(jobs, rules, map_stands, placed_map)
 	summary["new_clear"] = _check_new_clear(jobs, graph, data, placed_map)
+	summary["off_road"] = _check_off_road(jobs, data)
 	summary["built"] = _check_built(jobs, graph, data)
+	_check_preview(jobs)
 	summary["fresh"] = _check_fresh(jobs, graph)
+	jobs.car.free()
+	jobs.hud.free()
 	jobs.free()
+	world.free()
+	map.free()
 	if problems.is_empty():
 		print("check_delivery: OK (%s)" % ", ".join(summary.keys().map(func(k: String) -> String: return "%s %s" % [k, summary[k]])))
 		quit(0)
@@ -171,11 +180,11 @@ func _check_routes(jobs: Jobs, graph: LaneGraph, stands: Array) -> String:
 		var ring: Vector3 = pick["ring"]
 		var line := RouteLine.new(graph)
 		line.to_lane(int(pick["edge"]), float(pick["s"]), Vector2(ring.x, ring.z))
-		var out := PackedVector2Array()
 		var t0 := Time.get_ticks_usec()
-		line.walk(int(s["edge"]), float(s["s"]), out)
+		var out := line.from_lane(int(s["edge"]), float(s["s"]))
 		times.append(float(Time.get_ticks_usec() - t0) / 1000.0)
-		out.append(Vector2(ring.x, ring.z))
+		_expect(not out.is_empty() and out[-1].distance_to(Vector2(ring.x, ring.z)) < 0.5,
+				"order %d: a connected route reaches the ring" % n)
 		var length := 0.0
 		var step := 0.0
 		for k in out.size() - 1:
@@ -235,22 +244,41 @@ func _check_next(jobs: Jobs, graph: LaneGraph, stands: Array) -> String:
 	jobs.hud = hud
 	jobs.car = car
 	jobs.set("_route", RouteLine.new(graph))
-	# A delivery's door: the first address 300-700 m from the first stand (Marszałkowska ×
-	# Świętokrzyska) with a lane by it.
+	# Check disconnected doors too. Pick a connected door with a choice for the ranking test.
 	var hit := []
 	for a: Dictionary in jobs.get("_addresses"):
 		var d: float = (a["door"] as Vector2).distance_to(Jobs.FIRST_STAND)
-		if d > 300.0 and d < 700.0:
-			hit = graph.snap(a["door"], 30.0, Vector2.ZERO, true)
-			if not hit.is_empty():
-				break
-	_expect(not hit.is_empty(), "no lane by the test door")
+		if d < 300.0 or d > 700.0:
+			continue
+		var lane := graph.snap(a["door"], 30.0, Vector2.ZERO, true)
+		if lane.is_empty():
+			continue
+		var at := graph.point_at(lane[0], lane[2])
+		car.global_position = Vector3(at.x, 0.0, at.y)
+		var dir := graph.direction(lane[0], lane[2])
+		car.rotation.y = atan2(-dir.x, -dir.y)
+		lane = graph.snap(at, 40.0, dir, true)
+		if lane.is_empty():
+			continue
+		var roads := graph.distances_from(graph.e_b[lane[0]], false)
+		var reachable := 0
+		var short := 0
+		for st: Dictionary in stands:
+			if not st.open:
+				continue
+			var m := graph.trip(roads, lane[0], lane[2], st.edge, st.s)
+			if is_finite(m):
+				reachable += 1
+				if m <= Jobs.ORDER_MAX and at.distance_to(Vector2(st.ring.x, st.ring.z)) >= Jobs.COOL_NEAR:
+					short += 1
+		if reachable == 0:
+			_expect(jobs.preview_stand().is_empty() and jobs.point_next_stand() < 0, "unreachable stands hidden")
+		if short >= 2:
+			hit = lane
+			break
+	_expect(not hit.is_empty(), "no connected test door")
 	if hit.is_empty():
 		return "-"
-	var at := graph.point_at(int(hit[0]), float(hit[2]))
-	car.global_position = Vector3(at.x, 0.0, at.y)
-	var dir := graph.point_at(int(hit[0]), minf(float(hit[2]) + 1.0, graph.e_len[int(hit[0])])) - at
-	car.rotation.y = atan2(-dir.x, -dir.y)
 	var i := jobs.point_next_stand()
 	_expect(i >= 0, "NASTĘPNE picked no stand")
 	if i < 0:
@@ -268,14 +296,50 @@ func _check_next(jobs: Jobs, graph: LaneGraph, stands: Array) -> String:
 	_expect(jobs.pointing() and jobs.target_position() == stands[i]["ring"] and jobs.stop_spot() == stands[i]["ring"],
 			"the pointer: pointing %s, target %s, stand ring %s" % [jobs.pointing(), jobs.target_position(), stands[i]["ring"]])
 	_expect(hud.route.size() >= 2 and hud.route_owner == "jobs", "NASTĘPNE drew no route (%d points, owner '%s')" % [hud.route.size(), hud.route_owner])
+	_expect(hud.route_ids.size() == hud.route.size() and not hud.route_ids.is_empty() and hud.route_ids[0] >= 0,
+			"NASTĘPNE publishes the lane ids with the delivery route")
 	var ring: Vector3 = stands[i]["ring"]
-	_expect(hud.route.size() >= 2 and hud.route[hud.route.size() - 1].distance_to(Vector2(ring.x, ring.z)) < 0.5, "the route doesn't end at the stand's ring")
-	_expect(hud.toasts.size() == 1 and String(hud.toasts[0]).begins_with("Następne zamówienie"), "the toast: %s" % [hud.toasts])
+	if mine < INF:
+		_expect(hud.route.size() >= 2 and hud.route[-1].distance_to(Vector2(ring.x, ring.z)) < 0.5, "the route ends at the reachable stand's ring")
+	elif hud.route.size() >= 2:
+		var edge := hud.route_ids[-1] if hud.route_ids.size() == hud.route.size() else -1
+		_expect(edge >= 0 and hud.route[-1] == graph.point_at(edge, graph.e_len[edge]),
+				"the disconnected route ends at the last lane point instead of appending the stand's ring")
+	_expect(hud.toasts.size() == 1 and (mine >= INF or String(hud.toasts[0]).contains("%d m" % roundi(mine))), "the toast: %s" % [hud.toasts])
 	# Another activity drew its own route since: the pointer's end leaves it alone.
 	hud.set_minimap_route(PackedVector2Array([Vector2.ZERO, Vector2.ONE]), Color.WHITE, "rides")
 	jobs.call("_route_off", true)
 	_expect(hud.route.size() == 2 and hud.route_owner == "rides", "the jobs route's end wiped the ride's route")
-	return "stand %d at %.0f m by road" % [i, mine]
+	return "stand %d at %.0f m by road" % [i, mine] if mine < INF else "stand %d with a partial road route" % i
+
+
+## Check the real road graph with the discovery grid loaded. A route can be ranked
+## only after the graph supplies a finite way there.
+func _check_preview(jobs: Jobs) -> void:
+	jobs.clear_next_stand()
+	var car := jobs.car
+	var from := car.global_position
+	var w := SeenWallet.new()
+	jobs.wallet = w
+	var options := jobs.stand_trips(Vector2(from.x, from.z), false, -1, true)
+	_expect(options.size() > 1, "need two reachable stands at the test door")
+	if options.size() > 1:
+		var first := jobs.preview_stand()
+		for trip in options:
+			w.cells[JobPlaces.seen_cell(trip.at)] = true
+		var last := options.back() as Dictionary
+		if last.stand == first.stand:
+			last = options.front()
+		w.best["kebab:%d:door" % last.stand] = 20.0
+		_expect(jobs.preview_stand().stand == last.stand, "a previous best beats other familiar stands")
+		w.cells.erase(JobPlaces.seen_cell(first.at))
+		_expect(jobs.preview_stand().stand == first.stand, "an unseen stand wins over a previous best")
+		car.global_position = Vector3(20000, 0, 20000)
+		_expect(jobs.preview_stand().is_empty() and jobs.point_next_stand() < 0 and not jobs.pointing(),
+				"no lane at the door must not yield a straight-line pickup")
+		car.global_position = from
+	jobs.wallet = null
+	w.free()
 
 
 ## 5. The stands file against the map.
@@ -299,6 +363,17 @@ func _check_stands_file(jobs: Jobs, rules: Dictionary, map_stands: PackedVector2
 		_expect(jobs.stand_open(i), "new stand %d is closed" % i)
 	_expect(jobs.open_count() >= MIN_OPEN, "only %d stands open (want %d)" % [jobs.open_count(), MIN_OPEN])
 	_expect(jobs.first_stand() >= 0, "the guided first order's stand (by %s) is closed" % [Jobs.FIRST_STAND])
+	# F 2026-12-14: the first stand comes to the new game's start (first10.gd START), not the start to
+	# the stand: on the real map its ring is on the road just ahead of the start, in the first view.
+	if jobs.first_stand() >= 0:
+		var ring := jobs.stand_ring(jobs.first_stand())
+		var f10 := load("res://scripts/first10.gd")
+		var h: float = deg_to_rad(f10.START_HEADING)
+		var to: Vector2 = Vector2(ring.x, ring.z) - (f10.START as Vector2)
+		var ahead := to.dot(Vector2(sin(h), -cos(h)))
+		var aside := absf(to.cross(Vector2(sin(h), -cos(h))))
+		_expect(ahead > 15.0 and ahead < 60.0 and aside < 8.0,
+				"the first stand's ring is %.0f m ahead and %.0f m aside of the start (want 15-60 m ahead, on the start's road)" % [ahead, aside])
 	return "%d open of %d, %d closed lines, %d new" % [jobs.open_count(), stands.size(), closed.size(), added.size()]
 
 
@@ -332,6 +407,70 @@ func _check_new_clear(jobs: Jobs, graph: LaneGraph, data: Dictionary, placed_map
 				solids += 1
 				_expect(false, "a new stand's kiosk at %.0f, %.0f stands inside a building" % [k.x, k.y])
 	return "%d new kiosks clear" % kiosks.size() if solids == 0 else "%d solids hit" % solids
+
+
+## F 2026-12-14 ("the kebab stands on the street"): every stand's kiosk, old and new, off the asphalt: not
+## inside a carriageway polygon (`carriage`), not on a street-parking strip, not within a road's half width.
+## The lane graph alone (KIOSK_LANE) misses parking lanes and the outer half of a wide street.
+func _check_off_road(jobs: Jobs, data: Dictionary) -> String:
+	var polys: Array = []
+	for c: Dictionary in data.get("carriage", []):
+		var flat: Array = c["p"]
+		var poly := PackedVector2Array()
+		for j in range(0, flat.size() - 1, 2):
+			poly.append(Vector2(float(flat[j]), float(flat[j + 1])))
+		polys.append([poly, Rect2(poly[0], Vector2.ZERO).expand(poly[0])])
+		for q in poly:
+			polys[-1][1] = (polys[-1][1] as Rect2).expand(q)
+	var lines: Array = []  # [points, half width, what]
+	for sp: Dictionary in data.get("street_parking", []):
+		lines.append([sp["p"], float(sp.get("w", 2.0)) * 0.5, "parking"])
+	for r: Dictionary in data.get("roads", []):
+		if str(r.get("k", "")) != "service" and not bool(r.get("bridge", false)):
+			lines.append([r["p"], float(r.get("w", 6.0)) * 0.5, "road " + str(r.get("name", ""))])
+	var bad: Array[String] = []
+	var n := 0
+	for s: Dictionary in jobs.get("_stands"):
+		if bool(s.get("pav", false)):
+			continue
+		n += 1
+		var at := Vector2(s["at"].x, s["at"].z)
+		var why := ""
+		for pr: Array in polys:
+			if not (pr[1] as Rect2).grow(STAND_ROAD_CLEAR).has_point(at):
+				continue
+			if Geometry2D.is_point_in_polygon(at, pr[0]):
+				why = "inside the carriageway"
+				break
+			var poly: PackedVector2Array = pr[0]
+			for j in poly.size():
+				var e := at.distance_to(Geometry2D.get_closest_point_to_segment(at, poly[j], poly[(j + 1) % poly.size()]))
+				if e < STAND_ROAD_CLEAR:
+					why = "%.2f m off the carriageway's edge" % e
+					break
+			if why != "":
+				break
+		if why == "":
+			for ln: Array in lines:
+				var flat: Array = ln[0]
+				if absf(float(flat[0]) - at.x) > 600.0 or absf(float(flat[1]) - at.y) > 600.0:
+					continue
+				for j in range(0, flat.size() - 3, 2):
+					var a := Vector2(float(flat[j]), float(flat[j + 1]))
+					var b := Vector2(float(flat[j + 2]), float(flat[j + 3]))
+					var d := at.distance_to(Geometry2D.get_closest_point_to_segment(at, a, b))
+					if d < float(ln[1]) + STAND_ROAD_CLEAR:
+						why = "%.1f m from the %s's middle (half width %.1f)" % [d, ln[2], float(ln[1])]
+						break
+				if why != "":
+					break
+		if why != "":
+			bad.append("%.1f, %.1f %s" % [at.x, at.y, why])
+	if verbose or not bad.is_empty():
+		for line in bad:
+			print("check_delivery: stand on the road: " + line)
+	_expect(bad.is_empty(), "%d kebab stands stand on the road (see above)" % bad.size())
+	return "%d stands off the asphalt" % n if bad.is_empty() else "%d on the road" % bad.size()
 
 
 ## 6. The picks through the modelled city (job_places.gd), against the same picks unscored.
@@ -454,7 +593,9 @@ func _check_fresh(jobs: Jobs, graph: LaneGraph) -> String:
 		for i in stands.size():
 			if jobs.stand_open(i):
 				open.append(i)
-		for start in [0, open.size() / 3, 2 * open.size() / 3]:
+		# Chains from every few open stands (14 Dec: three starts were a sample one added stand could
+		# swing by 10 points; the measure is the visited map's gain over the whole stand set).
+		for start in range(0, open.size(), maxi(1, open.size() / 8)):
 			w.cells.clear()
 			var i: int = open[start]
 			for n in CHAIN:

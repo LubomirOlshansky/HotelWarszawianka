@@ -26,6 +26,8 @@ extends SceneTree
 ##      tower (every ray on the facade or at most a cell outside it, one height).
 ##  11. Kładka Abakanowicz (2026-11-20): its two crowd sites from the map's stamp, every sitter on a seat
 ##      row over the walk and every stander on it, inside the deck's widest strip.
+##  12. Rain: all three walking crowds hide their umbrellas when they end, and pedestrian
+##      umbrellas receive the current people buffer only while it rains.
 ## Prints "check_crowds: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_crowds.gd [-- --verbose]
 
@@ -36,6 +38,9 @@ const EggBook := preload("res://scripts/egg_book.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Pedestrians := preload("res://scripts/pedestrians.gd")
+const Traffic := preload("res://scripts/traffic.gd")
+const Weather := preload("res://scripts/weather.gd")
 
 
 var problems: Array[String] = []
@@ -87,9 +92,15 @@ func _run() -> void:
 	_check_bars(c, data)
 	_check_kladka(c, data)
 	_check_door(c, dlg)
+	var weather := Weather.new()
+	weather.state = Weather.RAIN
+	c.weather = weather
 	var cost := _check_dawn(c, data)
 	_check_office(c, data, dlg)
 	_check_campus(c, dlg)
+	c.weather = null
+	weather.free()
+	await _check_pedestrian_umbrellas()
 	_check_grid_routes()
 	_check_eggs(c, book)
 	var n_sites := c.sites.size()
@@ -98,7 +109,7 @@ func _run() -> void:
 	dlg.queue_free()
 	await process_frame
 	if problems.is_empty():
-		print("check_crowds: OK (clock and Dawn, queues on synthetic clocks, steps, Plan C, police, dawn window; %d sites; door %d rejections in 300 s; dawn routes %d; office routes %d; walkers 30; eggs E03 E04 E10 E14 E15; tick %.1f µs)" % [
+		print("check_crowds: OK (clock and Dawn, queues on synthetic clocks, steps, Plan C, police, dawn window; %d sites; door %d rejections in 300 s; dawn routes %d; office routes %d; walkers 30; umbrellas; eggs E03 E04 E10 E14 E15; tick %.1f µs)" % [
 				n_sites, _rejections, _routes, _office_routes, cost])
 		quit(0)
 	else:
@@ -368,8 +379,15 @@ func _check_sites(c: Crowds) -> void:
 	_expect(Crowds.BULWARY.size() >= 8 and Crowds.BULWARY.values().all(func(v: Array) -> bool: return int(v[1]) > 0 and float(v[2]) > 0.0),
 			"Bulwary: %d chill spots with people and a radius" % Crowds.BULWARY.size())
 	_expect(Crowds.stop_level(8.0, 2, false) == 1.0 and Crowds.stop_level(8.0, 7, false) < 0.5
-			and Crowds.stop_level(3.0, 2, false) == 0.0 and Crowds.stop_level(11.0, 2, true) > Crowds.stop_level(11.0, 2, false),
-			"Marszałkowska platforms: rush hour full, Sunday thin, night empty, rain fuller")
+			and Crowds.stop_level(3.0, 2, false) == 0.0, "Marszałkowska platforms: rush hour full, Sunday thin, night empty")
+	_expect(Crowds.stop_level(10.99, 5, false, true) == 0.4 and Crowds.stop_level(11.0, 5, false, true) == 0.5
+			and Crowds.stop_level(11.99, 5, false, true) == 0.5 and Crowds.stop_level(12.0, 5, false, true) == 0.4
+			and Crowds.stop_level(11.0, 5, false) == Crowds.curve_at("commute", 11.0),
+			"Marszałkowska platforms: half full on weekdays from 11:00 to noon")
+	_expect(is_equal_approx(Crowds.stop_level(11.0, 5, true, true), 0.5 * 1.2)
+			and is_equal_approx(Crowds.stop_level(11.0, 6, false, true), 0.35 * 0.6)
+			and is_equal_approx(Crowds.stop_level(11.0, 7, false, true), 0.35 * 0.4),
+			"Marszałkowska platforms at 11:00: rain fills the platform and weekend levels stay low")
 	var stops := 0
 	for ss: Dictionary in c.sites:
 		if ss["kind"] == "stop":
@@ -807,9 +825,11 @@ func _check_dawn(c: Crowds, _data: Dictionary) -> float:
 	for i in mini(before.size(), c.walkers.size()):
 		moved += int((before[i] as Vector3).distance_to(c.walker_pos(i)) > 3.0)
 	_expect(moved >= 20, "the dawn crowd walks: %d of %d moved 3+ m in 10 s" % [moved, c.walkers.size()])
+	_show_walk_umbrellas(c, "dawn")
 	now = {"hour": 9.0, "weekday": 6}
 	_run_ticks(c, 1.0)
 	_expect(not c.dawn_on and c.walkers.is_empty(), "the dawn crowd at 09:00: %d" % c.walkers.size())
+	_check_walk_hidden(c, "dawn")
 	cal = {"live": true, "month": 7, "date": 20270630, "look": "Live", "rain": false, "sunset": 21.0}
 	now = {"hour": 6.0, "weekday": 3}
 	_run_ticks(c, 1.0)
@@ -825,8 +845,15 @@ func _check_dawn(c: Crowds, _data: Dictionary) -> float:
 ## zebra crossings among them), its walkers on a Wednesday morning (the dawn crowd's MultiMesh,
 ## none at night, on a Sunday, or far from the rondo), and its lines.
 func _check_office(c: Crowds, data: Dictionary, dlg: Fakes.Dialogue) -> void:
-	_expect(Crowds.office_level(8.5, 3, false) == 1.0 and Crowds.office_level(12.5, 3, false) > 0.5
+	_expect(Crowds.office_level(8.5, 3, false) == 1.0 and Crowds.office_level(12.5, 3, false) == 0.8
 			and Crowds.office_level(17.0, 5, false) == 1.0, "office level at rush hours on a working day")
+	for row: Array in [[10.99, 0.0], [11.0, 0.25], [11.25, 0.25], [11.49, 0.25], [11.5, 0.4],
+			[11.99, 0.4], [12.0, 0.8], [13.49, 0.8], [13.5, 0.4], [13.99, 0.4], [14.0, 0.0]]:
+		_expect(Crowds.office_level(row[0], 5, false) == float(row[1]), "Friday office crowd at %.2f: want %.2f" % row)
+	_expect(Crowds.office_level(11.25, 6, false) == 0.0 and Crowds.office_level(11.25, 7, false) == 0.0,
+			"the office coffee break is weekdays only")
+	_expect(is_equal_approx(Crowds.office_level(11.25, 5, true), Crowds.office_level(11.25, 5, false) * 0.7),
+			"rain keeps 70%% of the office coffee break crowd")
 	_expect(Crowds.office_level(8.5, 6, false) == 0.0 and Crowds.office_level(8.5, 7, false) == 0.0, "no office crowd on a weekend")
 	_expect(Crowds.office_level(3.0, 3, false) == 0.0 and Crowds.office_level(22.0, 3, false) == 0.0, "no office crowd at night")
 	_expect(Crowds.office_level(8.5, 3, true) < Crowds.office_level(8.5, 3, false), "rain thins the office crowd")
@@ -918,9 +945,11 @@ func _check_office(c: Crowds, data: Dictionary, dlg: Fakes.Dialogue) -> void:
 		if near > 1.5:
 			problems.append("office walker %d is %.1f m off its route" % [i, near])
 	# None far away, on a Sunday, at night, or when the dawn crowd is out.
+	_show_walk_umbrellas(c, "office")
 	eye = Vector3(0.0, 0.0, 0.0)
 	_run_ticks(c, 1.0)
 	_expect(not c.office_on and c.walkers.is_empty(), "no office walkers away from the rondo: %d" % c.walkers.size())
+	_check_walk_hidden(c, "office")
 	eye = Vector3(Crowds.OFFICE_AT.x, 0.0, Crowds.OFFICE_AT.y)
 	now = {"hour": 8.5, "weekday": 7}
 	_run_ticks(c, 1.0)
@@ -991,13 +1020,61 @@ func _check_campus(c: Crowds, dlg: Fakes.Dialogue) -> void:
 	for i in dlg.said.size():
 		said += int(dlg.groups[i] == "students")
 	_expect(said >= 2, "students' lines in 90 s: %d (want 2 or more)" % said)
+	_show_walk_umbrellas(c, "campus")
 	now = {"hour": 2.0, "weekday": 7}
 	_run_ticks(c, 1.0)
 	_expect(not c.campus_on and c.walkers.is_empty(), "no students walking at 02:00 on a Sunday: %d" % c.walkers.size())
+	_check_walk_hidden(c, "campus")
 	eye = Vector3.ZERO
 	now = {"hour": 11.0, "weekday": 3}
 	_run_ticks(c, 1.0)
 	_expect(not c.campus_on, "no students walking with the view far from the campus")
+
+
+func _show_walk_umbrellas(c: Crowds, mode: String) -> void:
+	c._move_walkers()
+	_expect(c._walk_umb.visible and c._walk_umb.multimesh.visible_instance_count > 0,
+			"S3-62 umbrellas are visible during the rainy %s walk" % mode)
+
+
+func _check_walk_hidden(c: Crowds, mode: String) -> void:
+	_expect(not c._walk_mmi.visible and not c._walk_umb.visible and c._walk_umb.multimesh.visible_instance_count == 0,
+			"S3-62 no visible people or umbrellas after the rainy %s walk" % mode)
+
+
+## Follow a fixed pedestrian as rain starts and stops. The dry twin buffer stays untouched.
+func _check_pedestrian_umbrellas() -> void:
+	var people := Pedestrians.new()
+	var cam := Camera3D.new()
+	var traffic := Traffic.new()
+	var weather := Weather.new()
+	root.add_child(people)
+	people.set_process(false)
+	people.limit = 0
+	people.weather = weather
+	await people.setup(null, cam, traffic, {"paths": [{"k": "foot", "p": [0, 0, 10, 0], "w": 2.0}]})
+	var twin: MultiMesh = people._umb.multimesh
+	var initial := twin.buffer
+	people.set_fixed(0, Vector3(1.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
+	people._process(1.0 / 60.0)
+	_expect(twin.buffer == initial and not people._umb.visible, "S4-25 dry pedestrians leave their hidden twin buffer untouched")
+	weather.state = Weather.RAIN
+	people._process(1.0 / 60.0)
+	_expect(twin.buffer == people._mm.buffer and twin.buffer != initial and people._umb.visible,
+			"S4-25 the first rainy frame uploads and shows the current umbrella transforms")
+	people.set_fixed(0, Vector3(2.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
+	people._process(1.0 / 60.0)
+	var last_wet := twin.buffer
+	_expect(last_wet == people._mm.buffer, "S4-25 umbrellas follow the pedestrians during rain")
+	weather.state = Weather.CLEAR
+	people.set_fixed(0, Vector3(3.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
+	people._process(1.0 / 60.0)
+	_expect(twin.buffer == last_wet and twin.buffer != people._mm.buffer and not people._umb.visible,
+			"S4-25 rain ending hides the umbrellas without uploading the dry frame")
+	people.free()
+	cam.free()
+	traffic.free()
+	weather.free()
 
 
 func _check_grid_routes() -> void:

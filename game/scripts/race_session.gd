@@ -32,6 +32,7 @@ const Ladder := preload("res://scripts/ladder.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const RaceSignals := preload("res://scripts/race_signals.gd")
+const PullCurve := preload("res://scripts/pull_curve.gd")
 
 ## The finish's circle (m on the ground), the same line for both cars.
 const FINISH_RADIUS := 16.0
@@ -129,6 +130,9 @@ class Racer:
 	## left after each leg (`prepare`).
 	var dists: Array = []
 	var plans: Array = []
+	## A police chaser's observations outlive any single plan in this session.
+	var road_memory: RacePlanner.RoadMemory
+	var distance_search: LaneGraph.DistanceSearch
 	var after := PackedFloat32Array()
 	## The leg it drives now, its effort and its lights.
 	var leg := 0
@@ -169,6 +173,8 @@ var _turn := 0
 ## than this many metres from its junction (INF: the whole map, the owner's cache `roads_to`; the
 ## chase's goal moves every few seconds, and the whole map costs about 8 ms a search).
 var max_cost := INF
+## Moving police objectives preserve what each chaser learned and its recovery in progress.
+var chase_memory := false
 ## The shortcut tables made for a cuts profile that every name knows alike (`_learn_cuts`).
 var _links := {}
 var racers: Array[Racer] = []
@@ -214,6 +220,8 @@ func add(d, name: String, profile: Dictionary, pace: Vector2, opts := {}) -> Rac
 	r.dice = int(opts.get("dice", 0))
 	r.knows_cuts = bool(opts.get("cuts", true))
 	r.planned = bool(opts.get("plan", true))
+	if chase_memory:
+		r.road_memory = RacePlanner.RoadMemory.new()
 	r.from_e = int(opts.get("from", -1))
 	if r.knows_cuts:
 		_learn_cuts(r)
@@ -278,7 +286,7 @@ func plan(r: Racer, leg: int) -> RacePlanner.Plan:
 	if r.plans[leg] == null:
 		var last := leg == legs.size() - 1 and radius > 0.0 and at != Vector2.INF
 		r.plans[leg] = planner.plan(legs[leg], r.stats, r.top, r.table, traffic.race_density(), PackedInt32Array(),
-				at if last else Vector2.INF, radius if last else 0.0)
+				at if last else Vector2.INF, radius if last else 0.0, r.road_memory)
 	return r.plans[leg]
 
 
@@ -339,6 +347,8 @@ func plan_tick(may_remake: bool) -> void:
 		return
 	if round_robin:
 		_plan_round()
+		if chase_memory:
+			_chase_distances_step()
 		return
 	for r in racers:
 		if not r.planned:
@@ -381,13 +391,13 @@ func _stale(p: RacePlanner.Plan) -> bool:
 func start(r: Racer) -> void:
 	r.stats = arm_racer(r.d, r.stats, r.pace, r.top, r.table, r.dice)
 	r.started = true
-	traffic.race_to(r.d, legs[r.leg], distances(r, r.leg), plan(r, r.leg))
+	_send(r)
 
 
 ## Racer `r` on to its next leg (`advance` when it arrives; the bench's forced route by its own rule).
 func next_leg(r: Racer) -> void:
 	r.leg += 1
-	traffic.race_to(r.d, legs[r.leg], distances(r, r.leg), plan(r, r.leg))
+	_send(r)
 
 
 ## Racer `r` has reached the end of its leg: its Driver arrived, or on the last leg with
@@ -455,6 +465,7 @@ func place_of(metres: float) -> int:
 func remove(r: Racer) -> void:
 	racers.erase(r)
 	r.plans.fill(null)
+	r.distance_search = null
 
 
 ## Step 6b part 2: a new goal for every racer (the police chase: the end of the player's street
@@ -474,6 +485,7 @@ func retarget(junction: int, most := INF, send := true) -> void:
 		r.dists = [null]
 		r.plans = [null]
 		r.after = PackedFloat32Array()
+		r.distance_search = null
 	if not send:
 		return
 	for r in racers:
@@ -484,7 +496,27 @@ func retarget(junction: int, most := INF, send := true) -> void:
 ## Step 6b part 2: racer `r` sent again to its leg's junction by its leg's distances and plan as
 ## they are now (`retarget`).
 func resend(r: Racer) -> void:
-	traffic.race_to(r.d, legs[r.leg], distances(r, r.leg), plan(r, r.leg))
+	_send(r, chase_memory and r.started)
+
+
+## Give the driver the session's finish checks so boundary recovery cannot affect an arrival.
+func _send(r: Racer, same_chase := false) -> void:
+	var dist := distances(r, r.leg)
+	var next_plan := plan(r, r.leg)
+	if traffic is Traffic:
+		if chase_memory and next_plan != null:
+			if not next_plan.roads_reopened.is_connected(_roads_reopened):
+				next_plan.roads_reopened.connect(_roads_reopened)
+			_expire_exits(r, next_plan)
+			_queue_chase_distances(r, next_plan)
+		var zone := Vector4.ZERO
+		if r.leg == legs.size() - 1:
+			zone.w = home_within
+			if home_circle and radius > 0.0 and at != Vector2.INF:
+				zone = Vector4(at.x, at.y, radius, home_within)
+		traffic.race_to(r.d, legs[r.leg], dist, next_plan, same_chase, zone)
+	else:
+		traffic.race_to(r.d, legs[r.leg], dist, next_plan)
 
 
 ## The racer on Driver `d` (null: none).
@@ -522,7 +554,62 @@ func hop_refused(d) -> Racer:
 
 func _reroute(r: Racer) -> void:
 	var d = r.d
-	traffic.reroute(d, graph.distances_to(d.finish, max_cost, true, planner.links(d.finish, d.plan.ends, r.cut_in, d.plan.shut), d.plan.shut))
+	if chase_memory and traffic is Traffic:
+		if d.plan == r.plans[r.leg]:
+			_queue_chase_distances(r, d.plan)
+			if r.distance_search == null:
+				traffic.reroute(d, distances(r, r.leg), d.edge_wait >= 0.0)
+		return
+	var exits: Dictionary = d.edge_exits if traffic is Traffic else {}
+	traffic.reroute(d, _private_distances(r, d.plan, exits))
+
+
+## The exclusions belong to one driver's live route, outside the shared per-leg cache.
+func _private_distances(r: Racer, p: RacePlanner.Plan, exits: Dictionary) -> PackedFloat32Array:
+	var shut := p.shut
+	if not exits.is_empty():
+		shut = shut.merged(exits)
+	return graph.distances_to(p.finish, max_cost, exits.is_empty() or not r.d.ghost, planner.links(p.finish, p.ends, r.cut_in, shut), shut)
+
+
+## Boundary departures use the same blocked-road expiry as the plan.
+func _expire_exits(r: Racer, p: RacePlanner.Plan) -> void:
+	for e: int in r.d.edge_exits.keys():
+		if not p.shut.has(e):
+			r.d.edge_exits.erase(e)
+
+
+## Reuse the shared baseline when the last exclusion expires. Until the private search
+## completes, the driver can use the time plan or keep its way through the junction.
+func _queue_chase_distances(r: Racer, p: RacePlanner.Plan) -> void:
+	r.distance_search = null
+	if not p.shut.is_empty() or (r.knows_cuts and not p.no_hop.is_empty()):
+		r.distance_search = graph.distance_search(p.finish, max_cost, true, planner.links(p.finish, p.ends, r.cut_in, p.shut), p.shut)
+	p.private_distances_pending = r.distance_search != null
+
+
+## Spend a single distance-search slice across the chase each frame.
+func _chase_distances_step() -> void:
+	for r in racers:
+		var search := r.distance_search
+		if search == null:
+			continue
+		if graph.distance_step(search, Traffic.PLAN_SLICE):
+			r.distance_search = null
+			r.d.plan.private_distances_pending = false
+			traffic.reroute(r.d, search.dist, true)
+		return
+
+
+## A live plan can reopen a road without a resend or a change of objective.
+func _roads_reopened(p: RacePlanner.Plan) -> void:
+	for r in racers:
+		if r.d != null and r.d.plan == p:
+			_expire_exits(r, p)
+			if r.knows_cuts:
+				_learn_cuts(r, p.no_hop, p.shut)
+			_reroute(r)
+			return
 
 
 ## Every frame: the lights of each racer that races (race_signals.gd; the owner shows them); with
@@ -591,7 +678,19 @@ static func arm_racer(d, stats: Dictionary, pace: Vector2, top: float, cuts: Dic
 	# Racer mode: the player's own car, and the skill that says how much of it this rival uses.
 	d.race_top = top
 	d.race_share = float(stats["share"])
-	d.race_accel = float(stats["race_accel"])
+	# One system (F 2026-12-13): the racer pulls on the player's own curve (pull_curve.gd), its
+	# ladder `race_accel` turned into the a0 that keeps its place against the player's car.
+	# Never a harder launch than the player's own car (the race bench's honest car: Mike's 13.5 was
+	# under the old car's 15; on the curve the top rungs would pass the hatch's A0 off the line).
+	# Crazy drivers (`own_pull`) are town cars and keep the old pull.
+	if bool(stats.get("own_pull", false)):
+		d.race_accel = float(stats["race_accel"])
+		if "race_p" in d:
+			d.race_p = 0.0
+	else:
+		d.race_accel = PullCurve.racer_pull(float(stats["race_accel"]), float(stats["share"]), top)
+		if "race_p" in d:
+			d.race_p = PullCurve.P
 	d.race_brake = float(stats["brake"])
 	d.race_lat = float(stats["lat"])
 	d.race_effort = 1.0

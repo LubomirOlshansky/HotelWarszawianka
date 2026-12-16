@@ -81,7 +81,8 @@ Rivals are traffic Drivers with a personality. The race AI rebuild is four layer
 and a race object: RaceNav (where a car can go, with race links), RacePlanner (seconds to the
 finish per racer), RacePath (racing line and speed per metre), RaceDriver (overtakes, collisions,
 recovery), RacerProfile and RaceSession. Difficulty comes from each rival's skill plus a gap
-catch-up in `race_session.gd` (F 2026-11-19: up to x1.6 at 2.5 s behind); ADR-0039 and
+catch-up in `race_session.gd` (F 2026-11-19: up to x1.6 at 2.5 s behind; since 2026-12-13 every racer pulls on the
+player's own speed curve, `pull_curve.gd`); ADR-0039 and
 docs/design/chases-and-living-street.md move all chase and race help to bounded profiles in
 `game/data/chase_profiles.json`. All eight steps are built (race-ai.md section 8, 2026-11-14):
 
@@ -160,6 +161,11 @@ left open is in docs/design/tech-plans-review.md section 4 (two drivers in `traf
 by `lined(d)`; the police's search, escort and roadblocks on the old one; the marks that run only
 locally). Every race change reports `tools/race_bench.sh` before and after (`check_race_bench`,
 `check_race_planner`, `check_race_line`).
+
+| Tool | Responsibility |
+| --- | --- |
+| `lane_driver.gd` | Shares sampled lane and connector routes and Point steering between `check_lane_drive.gd` and the real-car bench. The faster bots use `race_line.gd` for curvature and braking speeds based on the player car's limits. |
+| `real_car_bench.gd` | Graph-only race scenarios for `check_race_bench.gd`. Each process runs one fixed 60 Hz draw with a real `Car`, collision-enabled `Traffic` and the production race sessions. |
 
 ## 4. Police (`police.gd`, `police/`)
 

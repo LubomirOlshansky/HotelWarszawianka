@@ -52,6 +52,8 @@
 # ground, the catenary feet, real trains for 20 minutes; per 50 m cell against its baseline (~1 min).
 # `cityzfight` runs game/tools/check_city_zfight.gd (PT-82, 2026-12-03): no two OpenStreetMap building
 # walls or roofs drawn in one plane (the flicker on the block by Kemal's), eight sectors (~1 min).
+# `frontbodies` runs game/tools/check_front_bodies.gd (F 2026-12-14, Emilii Plater 18): every photo-front
+# house keeps its LoD2 walls when a modelled block replaces the LoD2 run it shares; skips without lod2.bin.
 # `colliders` runs game/tools/check_colliders.gd (the city objects plan, step 4, 2026-11-14): rule R2,
 # solid looks solid. In ten sectors every collider is held against what is drawn there (a drawing at
 # least 0.3 m tall within 0.5 m in plan), the sites' own drawn heights, and the pocket-wall audit (both
@@ -715,6 +717,7 @@ check() {
 			row PASS $name $secs "$last"
 		fi
 	else
+		grep '^FAIL: ' "$logf" >&2 || true
 		local first=$(problems $logf | head -1)
 		[[ -z $first ]] && first=${last:-"no result line"}
 		row FAIL $name $secs "exit $code, $np error/warning lines: ${first[1,140]} ($logf)"
@@ -1219,12 +1222,12 @@ for s in $want; do
 		# tools/safe_rm.py's refusals on a throwaway tree (tools/check_safe_delete.py; no map; CI too).
 		safedelete)
 			t0=$EPOCHREALTIME
-			python3 -I $ROOT/tools/check_safe_delete.py > $logs/safedelete.log 2>&1
+			{ python3 -I $ROOT/tools/check_safe_delete.py && python3 -I $ROOT/tools/hooks/guard_godot.py --selftest; } > $logs/safedelete.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
 				0) row PASS "safedelete" $secs "check_safe_delete: OK" ;;
-				*) row FAIL "safedelete" $secs "$(grep -m1 '^check_safe_delete:' $logs/safedelete.log) ($logs/safedelete.log)" ;;
+				*) row FAIL "safedelete" $secs "$(grep -m1 -E '^(check_safe_delete|guard_godot selftest):' $logs/safedelete.log) ($logs/safedelete.log)" ;;
 			esac ;;
 		# Decision records (F, 2026-12-06, ADR-0001): every record in docs/architecture/decisions/ is well
 		# formed and has its row in decisions.md's index (no map; CI also runs --changed on every PR).
@@ -1794,6 +1797,39 @@ for s in $want; do
 		drape) check drape '^check_drape:' --script res://tools/check_drape.gd ;;
 		# Loop 3d-2a: the ground left out under the layers that cover it, no holes, on the heights.
 		ground) STEP_LIMIT=$(( STEP_LIMIT > 1500 ? STEP_LIMIT : 1500 )) check ground '^check_ground:' --script res://tools/check_ground.gd ;;
+		# Empty ground PR 2: the baked grid, bare-ground coverage and large surface parking lots.
+		groundmix)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_ground_mix.py > $logs/groundmix.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			counts=$(grep -m1 '^check_ground_mix counts:' $logs/groundmix.log)
+			case $code in
+				0) row PASS groundmix $secs "${counts#check_ground_mix counts: }" ;;
+				*) row FAIL groundmix $secs "$(grep -m1 '^check_ground_mix: FAIL' $logs/groundmix.log) ($logs/groundmix.log)" ;;
+			esac ;;
+		groundmix-slice) check groundmix-slice '^check_ground_mix:' --script res://tools/check_ground_mix.gd ;;
+		# Empty ground PR 3: the OSM lots left after overlap checks, and the cars in their bays.
+		lots)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_lots.py > $logs/lots.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			counts=$(grep -m1 '^check_lots counts:' $logs/lots.log)
+			case $code in
+				0) row PASS lots $secs "${counts#check_lots counts: }" ;;
+				*) row FAIL lots $secs "$(grep -m1 '^check_lots: FAIL' $logs/lots.log) ($logs/lots.log)" ;;
+			esac ;;
+		treepaths)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_tree_paths.py > $logs/treepaths.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			counts=$(grep -m1 '^check_tree_paths counts:' $logs/treepaths.log)
+			case $code in
+				0) row PASS treepaths $secs "${counts#check_tree_paths counts: }" ;;
+				*) row FAIL treepaths $secs "$(grep -m1 '^check_tree_paths: FAIL' $logs/treepaths.log) ($logs/treepaths.log)" ;;
+			esac ;;
 		# Loop 3b: every lane for a car and a bus against the colliders; the autopilot over the
 		# bridges and tunnels (height jumps). The runtime city (the prebuilt one: --prebuilt).
 		drive) check drive '^check_drive:' --script res://tools/check_drive.gd ;;
@@ -1844,7 +1880,7 @@ for s in $want; do
 		# F (2026-12-11, the Bella Wiślana deck "hangs straight down into the water"): the waterfront
 		# railings stand on a quay's flat top, not half way down the grid's slope (SUNKEN `raise`).
 		quaywalls) check quaywalls '^check_quay_walls:' --script res://tools/check_quay_walls.gd ;;
-		lanedrive) check lanedrive '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd ;;
+		lanedrive) check lanedrive '^check_lane_drive:' --fixed-fps 60 --quit-after 200000 --script res://tools/check_lane_drive.gd -- --nosave ;;
 		lanedrive-grounded) check lanedrive-grounded '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd -- --handling=grounded ;;
 		stuckspots) check stuckspots '^check_stuck_spots:' --fixed-fps 60 --script res://tools/check_stuck_spots.gd ;;
 		stuckspots-prebuilt) skip_prebuilt stuckspots-prebuilt || check stuckspots-prebuilt '^check_stuck_spots:' --fixed-fps 60 --script res://tools/check_stuck_spots.gd -- --prebuilt ;;
@@ -2085,12 +2121,13 @@ for s in $want; do
 		racelinks) check racelinks '^race_links:' --script res://tools/check_race_links.gd ;;
 		racelinks-drive) skip_prebuilt racelinks-drive || check racelinks-drive '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd -- --links --prebuilt ;;
 		raceline) check raceline '^race_line:' --script res://tools/check_race_line.gd ;;
-		racebench) check racebench '^check_race_bench:' --script res://tools/check_race_bench.gd ;;
+		racebench) check racebench '^check_race_bench:' --quit-after 200000 --script res://tools/check_race_bench.gd -- --nosave ;;
+		realcarbench) check realcarbench '^check_race_bench:' --fixed-fps 60 --quit-after 140000 --script res://tools/check_race_bench.gd -- --nosave --real-car --guard ;;
 		# Kebabulo's race back to Kemal's (F 2026-12-03): a racer's profile, home from either carriageway, no U-turn, no long stand.
 		kebabulorace) check kebabulorace '^check_kebabulo_race:' --script res://tools/check_kebabulo_race.gd ;;
 		raceplanner) check raceplanner '^check_race_planner:' --script res://tools/check_race_planner.gd ;;
 		# The street races on the activity kit (2026-11-14): the real rivals.gd played headless on the real lane graph.
-		rivals) check rivals '^check_rivals:' --script res://tools/check_rivals.gd ;;
+		rivals) check rivals '^check_rivals:' --quit-after 200000 --script res://tools/check_rivals.gd -- --nosave ;;
 		# Racer AI step 6a: a rival's lights and its own numbers; the result card's report and picture.
 		racesignals) check racesignals '^race_signals:' --script res://tools/check_race_signals.gd ;;
 		racereport) check racereport '^race_report:' --script res://tools/check_race_report.gd ;;
@@ -2158,6 +2195,7 @@ for s in $want; do
 		# (no gap at the eaves or in a wall, seen level, from above and from below), its roof shut, nothing
 		# sticking out, no z-fight or floating part, inside its budget; a selftest proves each probe sees.
 		fronts) check fronts '^fronts:' --script res://tools/check_fronts.gd ;;
+		frontbodies) check frontbodies '^check_front_bodies:' --script res://tools/check_front_bodies.gd ;;
 		sfx) check sfx '^sfx:' --script res://tools/check_sfx.gd ;;
 		# TD-5: the sound mixer (sfx.gd DUCKS): ducks stack, fade, end on time; nobody else sets a level.
 		mixer) check mixer '^mixer:' --script res://tools/check_mixer.gd ;;

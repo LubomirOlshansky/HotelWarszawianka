@@ -61,6 +61,7 @@ the spec.
 | `kit_cornice(u0, u1, y, col, h := 0.5, proud := 1.0)` | the main cornice: a frieze band 0.14 m proud under y, the slab `proud` out and h tall on it, running 0.5 m past each end | 20 |
 | `kit_ledge_ring(ring, y, h, col, proud := 0.08)` / `kit_cornice_ring(ring, y, col, h, proud)` | the same round a whole plan ring (free-standing blocks) | by edges |
 | `kit_attic(u0, u1, y, col, h := 1.0, kind := Attic.BALUSTRADE)` | what stands on the cornice: `WALL` a plain parapet with a coping; `BALUSTRADE` plinth, shaded baluster field, rail, a pier every 3 m or so | 30 + 10 a pier |
+| `kit_roof_parapet(rect, base_y, deck_y, top_y, stone, coping, thickness := 0.55)` | rectangular upstand with a shaded inner face and a horizontal coping above the caller's recessed deck | 24 |
 
 ### Verticals
 
@@ -69,6 +70,7 @@ the spec.
 | `kit_pilaster(u, y0, y1, col, w := 0.6, proud := 0.12)` | a flat pilaster on the face: shaft, a base and a capital block each a little wider and prouder | 30 |
 | `kit_column(u, v, y0, y1, col, r := 0.4, order := Order.TUSCAN)` | a free column: `TUSCAN` square plinth, 8-sided shaft, square capital (`_column`); `CORINTHIAN` 6-sided shaft with a flared capital | 34 to 60 |
 | `kit_colonnade(u0, u1, n, v, y0, y1, col, r, order)` | n columns evenly from u0 to u1; returns their u | n columns |
+| `kit_pier_slots(axes, y0, y1, width, depth, stone, capped := true)` | square gallery piers standing in front of a backing wall, with room for recessed glass between them, under a roof or lintel | 6 per pier, +2 with a cap |
 
 ### Openings
 
@@ -80,6 +82,7 @@ the spec.
 | `kit_panes(cols, rows, w, h, glass, proud := 0.05, lights := true)` | flat panes with no surround, one quad each (`cols` u centres, `rows` sill heights). Set `lights` false for glazing that stays dark at night | 2 each |
 | `kit_shop_bay(u, y0, y1, hw, trim, glass)` | a ground-floor opening: dark glass from y0 to y1 and a lintel band over it | 20 |
 | `kit_door(u, y, h, hw, trim, leaf, arched := false)` | a door leaf in a surround, a round head when `arched` | 20 to 30 |
+| `kit_open_portal(u, y, spring, top, half_open, half_wall, depth, wall, trim := transparent, iron_fan := false)` | Two piers, two six-segment spandrels and an open barrel soffit. Opaque trim adds the archivolt, jambs and imposts. The iron fan fills just the curved head. Supply pier collision at the site. | 58, +36 with trim, +22 with fan |
 
 Window styles (`Win`):
 
@@ -114,21 +117,22 @@ hood, an arched head).
 
 | Part | What it builds | Triangles |
 | --- | --- | --- |
-| `kit_casement(u, y, h, hw, frame, glass, bars := Bars.CROSS, sill := true, trim := none)` | one dressed window, sill at y, glass h tall and 2·hw wide: a frame 7 cm round the glass in `frame` (white PVC, dark aluminium, brown wood: the building's own), a shaded lip under the head and down the left jamb (it reads as the reveal), the pane (`M_PANE`, lit by chance at night), glazing `bars`, a pale sill line, a flat surround band 0.16 m wide in `trim` when opaque | 6 bare, +2 sill, +2 surround, +2 to +6 bars (a `CROSS` window with its sill: 12; `kit_window FRAMED` with a sash: 54) |
+| `kit_casement(u, y, h, hw, frame, glass, bars := Bars.CROSS, sill := true, trim := none, lights := true)` | one dressed window, sill at y, glass h tall and 2·hw wide: a frame 7 cm round the glass in `frame` (white PVC, dark aluminium, brown wood: the building's own), a shaded lip under the head and down the left jamb (it reads as the reveal), the pane (`M_PANE`, with `lights = false` for permanently dark panes), glazing `bars`, a pale sill line, a flat surround band 0.16 m wide in `trim` when opaque | 6 bare, +2 sill, +2 surround, +2 to +6 bars (a `CROSS` window with its sill: 12; `kit_window FRAMED` with a sash: 54) |
 | `kit_casements(cols, rows, h, hw, frame, glass, bars, sill, trim, skip := [])` | a `kit_casement` at every u in `cols` on every sill height in `rows`; `skip` holds `Vector2i(col, row)` | cols × rows windows |
 | `kit_rhythm(u0, u1, widths)` | bay centres from a rhythm of relative widths (`[2, 1, 1, 2]`: the wide bays twice the narrow); a negative width is a blind gap (a stairwell, a pier) that takes room and gives no centre. The real front's grouping instead of an even grid | 0 |
-| `kit_flat(width)` | says how wide one flat is on the current front: the windows of one flat on one floor share their night light (on or off together, one room colour). 0, the default after `kit_front`, lights each window by itself | 0 |
+| `kit_flat(width, warm_only := false)` | says how wide one flat is on the current front: the windows of one flat on one floor share their night light (on or off together, one room colour). 0, the default after `kit_front`, lights each window by itself. `warm_only` keeps the shared pale amber tone for a residential front | 0 |
 | `kit_night(profile, top := 0.0)` | says how the panes placed until the next `kit_front` light up by the hour (night build plan B1): `flats_warm` (default: homes, random), `panel_estate` (homes; the top two floors go to bed later; `top` = the front's top over the ground), `office_rows` (work: whole floors share a rank, runs of three bays break out, one low floor of cleaners), `hotel_grid` (homes, an even spread, pale warm only), `public_dark` (work: only the ground floor), `retail_podium` (work: the two lowest floors, all evening), `glass_lantern` (lit all night), `palace_warm` (a floodlit museum or palace front: nearly every window lit, one warm pale tone), `industrial` (work: a few low windows). Work panes follow the office hours and empty at the weekend; homes follow the flats' hours. The spec's "Profile:" line names it | 0 |
-| `kit_flood(preset := FLOOD_CREAM)` | washes the current site's stone and monument walls with floodlight at night, brightest low with the cornice caught (night build plan B2): `FLOOD_SOFT` (subdued wash), `FLOOD_CREAM` (Krakowskie's palaces), `FLOOD_WARM` (amber), `FLOOD_COOL` (LED white). Panes, skins and ordinary houses' walls don't take it | 0 |
+| `kit_flood(preset := FLOOD_CREAM)` | washes the current site's stone and monument walls with floodlight at night, brightest low with the cornice caught (night build plan B2): `FLOOD_SOFT` (subdued wash), `FLOOD_RED` (nightclub stone), `FLOOD_CREAM` (Krakowskie's palaces), `FLOOD_WARM` (amber), `FLOOD_COOL` (LED white). Panes, skins and ordinary houses' walls don't take it | 0 |
 | `kit_edge_line(a, b, colour, w := 0.25)` | an LED line on the current front from a to b (each `Vector2(u, y)`), proud of the panes; glows its colour at night (`M_LAMP`) | 2 tris |
 | `kit_crown_band(y0, y1, colour, u0 := 0, u1 := -1, lamp := false)` | a lit band across the current front (lit glass, on all night; `lamp`: an LED band in its colour) | 2 tris |
 | `kit_lobby(u0, u1, h, colour, closes := false)` | tall lit glass at the foot of the current front. A closing lobby is lit at dusk and in the evening, and dark by the dead-of-night phase | 2 tris |
 | `kit_aviation(points, size := 0.5)` | steady red aviation lamps (world points); a tower's own, the city's tops come from the lamp halos | 12 tris a lamp |
-| `kit_shade(u0, u1, y, h, wall)` | a band of shade on the face, top at y: what a cornice, a slab or an overhang throws on the wall under it | 2 |
-| `kit_balcony_run(u0, u1, y, kind, rail, slab, depth := 1.2, wall := none)` | a balcony from u0 to u1, floor at y: one slab with its soffit, the shade under it when `wall` is given, one balustrade 1.05 high on the front and both ends (`Rail.GLASS` pale panels under a thin rail, `Rail.SOLID` a parapet with a coping line, `Rail.SCREEN` a veil of dark bars). One flat's balcony or a whole floor's band | 20 (`kit_balcony IRON`, 2.4 m wide: about 110) |
+| `kit_shade(u0, u1, y, h, wall, proud := 0.03)` | A band of shade with its top at y, as cast by a cornice, slab or overhang. Open picket runs use a shallower band set 5.5 cm proud so it clears the panel joints. | 2 |
+| `kit_balcony_run(u0, u1, y, kind, rail, slab, depth := 1.2, wall := none)` | A balcony from u0 to u1 with a slab at y, an optional shade strip, and a 1.05 m rail with returns. `Rail.GLASS` has pale panels, `Rail.SOLID` has a top coping, `Rail.SCREEN` is a dark veil, and `Rail.PICKET` has open metal uprights at roughly 22 cm centres. | 20, plus up to 6 and 2 per picket for `Rail.PICKET` |
 | `kit_shop_band(u0, u1, y0, y1, step, glass)` | a shop floor's glazing: a pane in every bay of about `step` m (lit by chance at night), 0.5 m of wall between panes as piers, a shade line under the lintel | 2 a bay + 2 |
 | `kit_pier_windows(width, rows, h, glass, wide, narrow)` | tall windows between stone piers across a whole front: at each row a pane `h` tall, in the turn wide, narrow, narrow with 0.6 m piers (a stone-clad office whose windows run two floors high) | 2 a pane |
-| `kit_loggia(u, y, h, hw, kind, rail, wall, glass)` | a loggia painted on the face: a shaded opening in the wall's colour, a glazed door deep in it (lit by chance), a parapet 1.0 high across the front (`Rail` kinds as above). Nothing is cut into the wall | 10 |
+| `kit_loggia(u, y, h, hw, kind, rail, wall, glass, recess_shade := 0.42)` | a shaded opening with a glazed door lit by chance and a 1 m parapet across the front. Set `recess_shade` to deepen the shadow behind the parapet | 10 |
+| `kit_curtain_grid(u0, u1, cuts, bays, glass, frame, lit_cells, lit_mode, mullion := 0.084, transom := 0.11, closed_mode := M_PAVILION + 0.96875)` | Full-height curtain panes separated by mullions and transoms of the specified widths. The list of absolute Y cuts fixes each transom height. Use `closed_mode` to choose the existing material code for cells outside the lit selection | 2 for the backing, 2 per pane |
 
 Glazing bars (`Bars`): `NONE`; `MULLION` (two leaves); `CROSS` (a mullion and a transom two
 thirds up: the pre-war and post-war casement); `TEE` (a transom with a mullion under it); `THIRDS`
@@ -149,18 +153,20 @@ layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
 
 | call | what | triangles |
 | --- | --- | --- |
-| `kit_tenement_window(u, y, h, hw, frame, trim, head := Head.HOOD, glass, bars := Bars.TEE)` | the tenement's window: a `kit_casement` in a surround band under a head: `Head.NONE`, `LINTEL` (a block), `HOOD` (a block under a cornice line with its shade), `GABLE` (the same under a triangular pediment), `ARCH` (a round head of glass in a round surround), `ARCH_HOOD` (a deeply recessed round arch with dark reveal, continuous arched glass, glazing bars into the arch and shadowed sill) | 14 to 30 (the box `kit_window` HOODED: 54) |
+| `kit_tenement_window(u, y, h, hw, frame, trim, head := Head.HOOD, glass, bars := Bars.TEE)` | the tenement's window: a `kit_casement` in a surround band under a head: `Head.NONE`, `LINTEL` (a block), `HOOD` (a block under a cornice line with its shade), `GABLE` (the same under a triangular pediment), `ARCH` (a round head of glass in a round surround), `ARCH_HOOD` (a deeply recessed round arch with dark reveal, continuous arched glass, glazing bars into the arch and shadowed sill), `BRACKET_HOOD` (a projecting square hood on a pair of stone brackets, as at Al. Jerozolimskie 28) | 14 to 30, 40 with `BRACKET_HOOD` and `Bars.NONE` (the box `kit_window` HOODED: 54) |
 | `kit_french_balcony(u, y, h, hw, frame, rail, glass, trim := none)` | a glazed door from the floor with a flat iron rail across it: two rails, three uprights | 18 (20 with the surround) |
 | `kit_oriel(u, y0, y1, hw, wall, frame, glass, floor := 3.0, depth := 0.9)` | an oriel (wykusz): one box out of the face with a window on its front on every floor | 12 + 8 a floor |
 | `kit_gateway(u, y, h, hw, trim, arched := true)` | a gateway (brama): the dark passage in a surround band, round-headed when `arched` | 4 square, 12 arched |
 | `kit_arcade(u0, u1, y0, y1, n, pier, wall, glass, arched := false, lights := true)` | `n` openings with a shaded back, panes, piers and a lintel. `arched` draws curved heads. Set `lights` false to keep the panes dark at night | 4 + 4 an opening (6 arched) |
+| `kit_open_arcade(u0, u1, y0, y1, n, depth, pier_w, pier, back, trim := none, rusticated := false, warm_night := true)` | a deep 3D open round-arched arcade: real 3D piers, spandrel fascia, curved arch corners, recessed back wall with dark door niches, optional ashlar rustication and warm night vault glow (`M_PAVILION`) | 14 + 26 an opening |
 | `kit_lesenes(u0, u1, y0, y1, n, col, w := 0.5)` | `n` flat vertical strips, one at each end: the order of a socialist-realist front, the piers of a 1960s office | 2 each (the box `kit_pilaster`: 10) |
 | `kit_joints(u0, u1, y0, y1, du, dy, wall)` | the joints of a panel block: a dark line every `du` across and `dy` up | 2 a line |
-| `kit_stair_strip(u, y0, y1, hw, frame, glass, floor := 2.8)` | a staircase's glazing: a frame strip and a pane a floor, each lit by its own chance | 2 + 2 a floor |
+| `kit_stair_strip(u, y0, y1, hw, frame, glass, floor := 2.8, cool := false)` | a staircase's glazing: a frame strip and a pane a floor, each lit by its own chance. `cool` uses the steady blue-white pavilion tone | 2 + 2 a floor |
 | `kit_ribbon(u0, u1, y, h, step, frame, glass)` | a ribbon window: a frame band, a pane a bay with the frame showing between as mullions, a shaded lip | 4 + 2 a bay |
 | `kit_curtain(u0, u1, y0, y1, bay, floor, glass, spandrel, mullion)` | a curtain wall: the spandrel field, a vision pane per bay and floor (lit pane by pane), a mullion line at every bay edge | 2 + 2 a pane + 2 a mullion |
+| `kit_display_window(u, y0, y1, hw, frame, glass, display, door)` | Tall framed shop pane with a high transom and optional door mullion. Selected lower displays take the shared golden pavilion tone from dusk to dawn. | 6–8 |
 | `kit_shopfront(u, y0, y1, hw, frame, glass, fascia, awning := none)` | one shop: frame, window and door leaf lit together, a fascia band for the sign, a sloped awning when `awning` is opaque | 8 (10 with the awning) |
-| `kit_letters(text, u, y, h, colour, mode := M_STONE)` | Centred sign lettering in the shared pixel font. The M_LAMP mode glows at night. | 2 per merged pixel rectangle |
+| `kit_letters(text, u, y, h, colour, mode := M_STONE, heavy := false)` | Centred sign lettering in the shared pixel font. Heavy strokes are 50% wider. The M_LAMP mode glows at night. | 2 per merged pixel rectangle |
 | `kit_canopy(u, y, hw, depth, col, wall)` | an entrance canopy: one slab and its shade on the wall | 14 |
 | `kit_balcony_cells(u0, u1, y, n, kind, rail, slab, depth, wall)` | a `kit_balcony_run` split into `n` flats' balconies by partition screens (the panel block's gallery) | 20 + 4 a partition |
 | `kit_chimney(u, v, y, h, col, w := 0.9)` | a chimney stack on the roof, `v` behind the front's line | 12 |
@@ -170,6 +176,18 @@ loggia recesses, shades, shop panes, ribbon and stair frames, lesenes, joints, t
 wall's field). Two first layers must not overlap: run `kit_joints` and `kit_lesenes` between
 the stacks of loggias and stair strips, not across them, and give a balcony over joints no
 `wall` (its shade is a first layer). `check_mesh_quality --site=KEY` says so as z-fights.
+
+In `kit_balcony_run`, `Rail.IRON` adds open pickets (2 triangles each) and a returning
+handrail. `Rail.RAKED_WIRE` uses the short pickets with an upper wire and angled supports
+(8 triangles per support) for a tall safety screen. The slab and shade use the standard run.
+
+A casement or casement grid can set `lights = false` to use dark night glass with its usual daylight frame and bars. Use this where a quiet building's dedicated stair lights provide the night read.
+
+### Stone and curved rails
+
+`kit_balcony_run` with `Rail.STONE_BALUSTERS` makes an open stone balustrade with a continuous coping, a low rail base and shaped supports on the front and both returns. Budget the supports with `balcony_balusters` in addition to the slab.
+
+`kit_curved_balcony_run` makes a shallow half-elliptic slab and an open iron rail in five facets. Use it for a single shallow curved balcony, such as the upper outside bays on Smolna 32–34.
 
 ### Balconies
 
@@ -184,11 +202,21 @@ the stacks of loggias and stair strips, not across them, and give a balcony over
 
 ### Entrances and crowns
 
+- `kit_raked_lattice_canopy` frames an open entrance canopy with five steel longitudinals and
+  six arched, blue-white luminous ribs. Its outer edge rises by half the projection.
+- `kit_scalloped_line` draws a row of shallow neon loops under an eave.
+- `kit_paving_spill` follows the terrain with a feathered, night-only pool on paving beneath an entrance.
+- `kit_paving_trace` lays night-only projected strokes over terrain with mitred joins between segments.
+- `kit_bent_duct` draws a round silver wall duct with a quarter bend from upright to horizontal.
+
 | Part | What it builds | Triangles |
 | --- | --- | --- |
 | `kit_pediment(u, hw, y, h, col, roof, depth := 0.45, relief := none)` | a triangular gable standing `depth` out of the face over u ± hw, its two roof slopes running back into the wall; a darker relief triangle inside when `relief` is opaque | 6 to 7 |
 | `kit_portico(u, hw, y0, y1, n, col, roof, depth := 3.0, steps := 3, order := Order.TUSCAN)` | steps, n columns `depth` out, an entablature on them back to the wall, a pediment a quarter of the width tall | about 60 a column + 60 |
 | `kit_lantern(u, v, y, h, r, wall, roof, glass := PAL_GLASS_DARK, sides := 8)` | a roof lantern: a `sides`-sided drum with a pane in each face, a ledge, a pointed cap and a finial | about 12 a side |
+| `kit_rooflight(path, y, half_width, rise, rib_pitch, glass, metal)` | a glazed ridge over a straight or bent plan path, with hip ends, mitred bends, and metal ribs on both slopes. The glass takes the dark gallery roof mode | 28 per run + 4 per rib pair + 50 for the two hips |
+| `kit_seamed_pitch(eave_a, eave_b, ridge_a, ridge_b, copper, spacing)` | Local roof plane with folded seams running up the pitch. Repeat the ridge point for a hip. | 1–2 per plane and 4 per seam |
+| `kit_pitch_rooflight(centre, size, gradient, frame, glass)` | Framed rectangular skylight raised off a slope, matching its rise in u and v | 4 |
 | `kit_dormer(at, out, y, body, trim, glass := PAL_GLASS_DARK)` | a dormer on a roof slope: a box 1.3 m wide, 1.5 m over the slope at its front `at` (`out` the plan step down the slope, `y` the slope's height there), base 0.8 m under it, 1.8 m deep, a small hip cap, a framed 0.8 x 1.0 m window lit by chance; takes its own frame and gives the caller's back (the Royal Castle, 2026-11-26) | about 60 |
 
 ## 4. The palette

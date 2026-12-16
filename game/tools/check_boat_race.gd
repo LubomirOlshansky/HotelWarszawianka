@@ -796,7 +796,7 @@ func _p_chain() -> void:
 	_ok(_r.target_position().is_equal_approx(Vector3(float(nr["x"]), -2.0, float(nr["z"]))), "the target is the next ring at the water's -2.0 m")
 	_ok(_r.target_colour() == BoatRace.RING_NEXT and not _r.target_arrow(), "the race target is RING_NEXT, no arrow")
 	_ok(_h.status_title == BoatRace.NAME and _h.tint == BoatRace.COLOUR, "the status line: NAME in COLOUR")
-	_ok(_h.badge == ["1ST", "2ND", "3RD", "4TH"][_r.place_now() - 1], "the badge is the place_now() (%s)" % _h.badge)
+	_ok(_h.badge.begins_with("%d/" % _r.place_now()), "the badge is the place_now() (%s)" % _h.badge)
 	_ok(_h.mini_dots == 3, "three rivals on the minimap")
 	# 6. Out.
 	var ok_out := _to_out()
@@ -1513,6 +1513,7 @@ func _p_breaks() -> void:
 	var body: Array = offer["body"]
 	_ok(body.size() == 2 and BoatRace.NAME in str(body[0]) and BoatRace.NAME in str(body[1]), "the offer names the race in both languages")
 	_ok("Trzy pudła i odpadasz" in str(body[0]) and "Three misses and you're out" in str(body[1]), "the offer says the rule (three misses) in both languages")
+	_ok("Złote dają dopalacz" in str(body[0]) and "Gold rings give a boost" in str(body[1]), "the offer says gold rings boost (13 Dec), in both languages")
 	_ok(not offer.has("buttons") and offer["face"] == "Szymek", "the offer takes the one answer (the kit's BIORĘ / NIE TERAZ), with Szymek's face")
 	# The person in the pontoon's ring wears the marina's navy (beacon.gd: the third box of the person).
 	_start_way()

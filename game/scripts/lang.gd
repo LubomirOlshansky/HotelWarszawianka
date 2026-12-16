@@ -173,3 +173,15 @@ static func title(s: String) -> String:
 		s = s.replace(k, TITLE_WORDS[k])
 	return uk(s) if code == UK else s
 
+
+## A race position badge, the same in Polish and English ("1/2"): the place, then the field.
+## UI-F20 (13 Dec): races showed "1ST"/"2ND" in Polish too, and the HUD coloured the win by that
+## English word; every race now names its place here (tools/check_ui_kit.py bans the ordinals).
+static func place_badge(place: int, field: int) -> String:
+	return "%d/%d" % [place, maxi(field, place)]
+
+
+## The place a `place_badge` names, or 0 for any other badge.
+static func badge_place(badge: String) -> int:
+	var head := badge.get_slice("/", 0)
+	return head.to_int() if badge.contains("/") and head.is_valid_int() else 0

@@ -36,6 +36,9 @@ extends SceneTree
 
 const GameTime := preload("res://scripts/game_time.gd")
 const Rave := preload("res://scripts/rave.gd")
+const Hud := preload("res://scripts/hud.gd")
+const Radio := preload("res://scripts/radio.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Club := preload("res://scripts/club.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Activity := preload("res://scripts/activity.gd")
@@ -109,6 +112,57 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_rave: %d problems" % problems.size())
 		quit(1)
+
+
+## A lost teaser still needs a boarding caption. Drive the real radio and HUD through placement.
+func _check_muted_password() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(2532, 1170)
+	root.add_child(vp)
+	var screen := Hud.new()
+	var station := Radio.new()
+	vp.add_child(screen)
+	vp.add_child(station)
+	station.connect_hud(screen)
+	_rv.radio = station
+	_rv._mordor = station.station_index("mordor_fm")
+	station.tune(_rv._mordor, true)
+	var muted := AudioServer.is_bus_mute(0)
+	AudioServer.set_bus_mute(0, true)
+	screen.set_hush(true)
+	_ok(_rv.tease() and not _rv.heard, "a suppressed teaser was counted as heard")
+	station.tune(-1, true)  # boarding has to switch stations as well
+	screen.set_hush(false)
+	screen.show_status("MATI", "", "100 m", "", 0.0, Rave.COLOUR)
+	_ok(screen.context_now() == Messages.QUEST and _rv.meet_in_person("rave"), "muted boarding in a quest")
+	_ok(not _rv.heard, "password marked heard before its first visible frame")
+	screen._layout()
+	paused = true
+	screen._frame(DT)
+	_ok(not _rv.heard, "a covered password counted as heard")
+	paused = false
+	screen._frame(0.5)
+	_ok(screen._ticker_label.is_visible_in_tree() and screen._ticker.modulate.a > 0.0
+			and _rv.password.to_lower() in screen._ticker_label.text.to_lower() and _rv.heard,
+			"muted boarding did not display and confirm this night's password")
+	var item := screen._ticker_item
+	_ok(item.moving and item.text_pl == item.short[0] and item.text_en == item.short[1]
+			and not item.text_pl.begins_with("108,8") and item.full_pl.begins_with("108,8 MORDOR FM")
+			and _rv.password in item.full_pl and _rv.password in item.full_en
+			and _rv.password in item.text_en and not "{pw}" in str(item.short),
+			"boarding lost LEKTI's short, the full invite or the password")
+	_hud.abort_pressed.emit()
+	screen.set_hush(true)
+	_ok(_rv.meet_in_person("rave") and not _rv.heard, "a blocked boarding line marked a fresh word heard")
+	_rv._door()
+	for question: Array in _rv.quiz:
+		_ok(not "Password?" in question[0], "the door asked for a word never shown")
+	_answer_all(true)
+	_hud.press(1)
+	AudioServer.set_bus_mute(0, muted)
+	_rv.radio = _radio
+	_rv._mordor = _radio.station_index("mordor_fm")
+	vp.free()
 
 
 func _check_meshes(digest: PackedStringArray) -> void:
@@ -662,6 +716,12 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_frames(1.6)
 	_ok(_is(Rave.Stage.PICKUP), "stopped a metre outside the ring is not at Mati's")
 	_park()
+	_frames(Rave.TICK)
+	_ok(c._hold_t > 0.0, "stopping in the ring starts the hold before take-off")
+	c.vehicle = func() -> Array: return [_pos + Vector3(0.0, 4.0, 0.0), 0.0, true]
+	_frames(Rave.HOLD * 2.0)
+	_ok(_is(Rave.Stage.PICKUP) and is_zero_approx(c._hold_t), "hovering over Mati resets the stop hold and leaves him at the kerb")
+	c.vehicle = func() -> Array: return [_pos, _kmh, false]
 	_frames(1.2)
 	_ok(_is(Rave.Stage.MEET) and _radio.station == 3 and _calls._held(), "stopped in the ring: Mati is in, the radio on MORDOR FM, the calls still held")
 
@@ -911,6 +971,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_reach(Rave.Stage.PICKUP)
 	_ok(not _director.may_start(_other) and not _other.free_now.call(), "under way: no other activity may start")
 	_hud.abort_pressed.emit()
+	_check_muted_password()
 	_other.free()
 	digest.append("the play: %d nights, %d checks" % [_nights, _plays])
 

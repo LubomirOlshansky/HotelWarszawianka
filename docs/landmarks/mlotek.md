@@ -11,3 +11,9 @@ Spec: [specs/mlotek.md](specs/mlotek.md). Site key `mlotek` (`landmarks.gd` `_fi
 - A third-party model from tinywarsaw.app was tried as a test on 2026-11-05 and dropped at F's word (no licence). Nothing of it remains in this build.
 - `check_mesh_quality`: 1998 tris, budget 2400, 0 defects.
 - Differs from the photos: the north face is mirrored from the south; the fence and low wall at the foot are missing.
+
+## 2026-12-14 · Aleje reel lighting
+
+Adjacent strip windows now share warm glazing in pairs, with separate occupancy patterns on the two
+long faces. The existing city aviation markers cover the tower's 66 m mapped height. The roof is
+62.8 m above the foot. The light cue follows the curator's row O for the Powiśle opening.

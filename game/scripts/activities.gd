@@ -48,11 +48,16 @@ const OfferSlot := preload("res://scripts/offer_slot.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Pacer := preload("res://scripts/pacer.gd")
+
+const FOREGROUND_KEY := "opening_foreground_s"
+static var RESCUE_FOREGROUND: float = Pacer.num("rescue", "opening_foreground")
 ## The napkin's paper (napkin.gd COLOUR): a friend's line looks like the list it joins.
 const NAPKIN_PAPER := Color("#f3e2b8")
 
 ## A run of the kit started (play_stats.gd counts it).
 signal run_started(a: Activity)
+signal attempt(step: String, facts: Dictionary, a: Activity)
 ## A run of the kit ended: `how` is the activity's `end_how`, `seconds` its time in the run.
 signal run_ended(a: Activity, how: String, seconds: float)
 ## A ringing call was answered: `choice` "taken", "declined" or "rang_out" (play_stats.gd `call`).
@@ -64,7 +69,9 @@ signal inbox_changed(count: int)
 var world_free: Callable = func() -> bool: return true
 ## A hold shared by automatic offers, including activities with their own world tests.
 var _automatic_hold: Callable
-## main.gd's blocker for a player request, which skips automatic-offer pacing (PT-72).
+## A reservation can own the status only when no activity owns the run.
+var abort_fallback: Callable
+## (closing: Activity, air_ok: bool) -> String. Skips automatic-offer pacing for a player request.
 var player_world_block: Callable
 ## main.gd's: a run of an activity has ended (the message director's `finished`: the quiet time after a
 ## finish, TD-3).
@@ -75,6 +82,9 @@ var rang: Callable
 ## () -> bool, story_quests.gd `owes`: a story chapter just ended and its next chapter's friend has
 ## not called yet, so no activity rings by its own clock (`my_turn`; F 2026-12-03).
 var story_owed: Callable
+## The opening receives the first automatic invitation. Manual side work still uses the start gate.
+var opening_caller: Activity
+var _foreground := -1.0
 var list: Array[Activity] = []
 ## The save (wallet.gd), for the chapters' run marks ("Dokończymy?"); null in checks without one.
 var wallet: Node
@@ -96,8 +106,9 @@ var _last: Activity = null
 var _holds := {}
 
 
-func _init(automatic_hold := Callable()) -> void:
+func _init(automatic_hold := Callable(), fallback := Callable()) -> void:
 	_automatic_hold = automatic_hold
+	abort_fallback = fallback
 
 
 ## A taken food order holds offers until its tracked route is reached or expires.
@@ -119,13 +130,19 @@ func add(a: Activity, world := Callable()) -> void:
 	a.call_waiting = call_on_pill.bind(a)
 	a.rescue_busy = rescue_busy.bind(a)
 	a.my_turn = my_turn.bind(a)
+	a.auto_admitted = automatic_admitted.bind(a)
+	a.opening_settled = opening_settled
 	a.outranked = _outranked_as.bind(a)
 	a.on_start = _started.bind(a)
+	a.attempt.connect(attempt.emit.bind(a))
 	a.on_end = _ended.bind(a)
 	a.on_ring = _rang.bind(a)
+	if a.has_signal(&"direct_offer"):
+		a.connect(&"direct_offer", _take_offer_slot.bind(a))
 	a.on_call = func(choice: String) -> void:
 		_answered(a, choice)
 		call_answered.emit(a, choice)
+	a.missed_call_cleared.connect(func() -> void: _inbox = OfferSlot.inbox_drop(_inbox, a.tag, a.invite_id()))
 	a.story_mark = _story_mark
 	a.story_cut = func(id: String) -> bool: return wallet != null and QuestBook.cut_short(wallet.intro, id)
 	_hear_abort(a)
@@ -137,6 +154,8 @@ func add(a: Activity, world := Callable()) -> void:
 ## A chapter's run starts (`on`) or ends: its mark in the save (quest_book.gd RUN_KEY), so a run
 ## cut short by a closed app is called back next session ("Dokończymy?", fix-plan v2).
 func _story_mark(id: String, on: bool) -> void:
+	if not on and wallet != null and wallet.has_method("clear_run_origin"):
+		wallet.clear_run_origin(id)
 	if wallet != null and QuestBook.mark_run(wallet.intro, id, on):
 		wallet.save()
 
@@ -215,13 +234,16 @@ func may_start(a: Activity) -> bool:
 
 ## PT-72: the player-start gate returns the blocker for queue feedback, or "" when free.
 ## It shares the kit gate with `may_start` and uses the player world gate for manual starts.
-func start_blocker(a: Activity) -> String:
-	var blocker := slot_blocker(a)
+## A chapter preview ignores only the activity whose result is closing. A chapter the player
+## chose uses the player gate even for the tow (its automatic clock also waits for quiet).
+## Airborne PLAY passes the chapter's permission through to the world gate.
+func start_blocker(a: Activity, closing: Activity = null, chapter := false, air_ok := false) -> String:
+	var blocker := slot_blocker(closing if chapter else a)
 	if blocker != null:
 		return blocker.tag
 	if player_world_block.is_valid():
-		var reason := str(player_world_block.call())
-		if reason != "" or not _own_world.has(a):
+		var reason := str(player_world_block.call(closing, air_ok))
+		if chapter or reason != "" or not _own_world.has(a):
 			return reason
 	var world: Callable = _own_world.get(a, world_free)
 	return "" if world.call() else "world gate"
@@ -229,11 +251,8 @@ func start_blocker(a: Activity) -> String:
 
 ## The run or offer that holds other starts. A manual QUESTS call may set an unanswered ring aside.
 func slot_blocker(a: Activity = null, ringing_ok := false) -> Activity:
-	var on := current()
-	if on != null and on != a:
-		return on
 	for o in list:
-		if o != a and (o.holds_road() or (not ringing_ok and _rings_in_slot(o))):
+		if o != a and (o.busy() or o.holds_road() or (not ringing_ok and _rings_in_slot(o))):
 			return o
 	return null
 
@@ -259,6 +278,8 @@ func _rings_in_slot(o: Activity) -> bool:
 ## friend has called (`story_owed`: story_quests.gd `owes`, whose call is the list's, asked for);
 ## a mission's own "Dokończymy?" call back still rings.
 func my_turn(a: Activity) -> bool:
+	if not automatic_admitted(a):
+		return false
 	for o in list:  # the opening first: nobody else rings before Kebabulo is answered once
 		if o != a and o.holds_opening():
 			return false
@@ -270,7 +291,7 @@ func my_turn(a: Activity) -> bool:
 	if not mine_cut and story_owed.is_valid() and bool(story_owed.call()):  # the next chapter's friend rings first (F 2026-12-03)
 		return false
 	for o in list:
-		if o == a or not o.call_waits():
+		if o == a or not o.call_waits() or not automatic_admitted(o):
 			continue
 		var o_cut := o.cut_short()
 		if o_cut and not mine_cut:
@@ -280,7 +301,7 @@ func my_turn(a: Activity) -> bool:
 	if a != _last:
 		return true
 	for o in list:
-		if o != a and o.call_waits() and (o.cut_short() or not mine_cut) and not _chapter_before(a, o) \
+		if o != a and o.call_waits() and automatic_admitted(o) and (o.cut_short() or not mine_cut) and not _chapter_before(a, o) \
 				and not OfferSlot.before(a.offer_kind(), o.offer_kind()):
 			return false
 	return true
@@ -292,11 +313,61 @@ func my_turn(a: Activity) -> bool:
 ## `kind` (an OfferSlot.Kind; -1: `a`'s own) names the offer asked about when one activity makes offers
 ## of two kinds (the trend job: Kuba's chapter call and the roadside fares).
 func outranked(a: Activity, kind := -1) -> bool:
+	if not automatic_admitted(a):
+		return true
 	var mine: int = int(a.offer_kind()) if kind < 0 else kind
 	for o in list:
-		if o != a and o.call_waits() and OfferSlot.before(o.offer_kind(), mine):
+		if o != a and o.call_waits() and automatic_admitted(o) and OfferSlot.before(o.offer_kind(), mine):
 			return true
 	return false
+
+
+## Time under player control is capped and travels with regular Wallet writes.
+func foreground_tick(dt: float) -> void:
+	if not _opening_career():
+		return
+	var elapsed := _foreground_seconds()
+	if elapsed >= RESCUE_FOREGROUND:
+		return
+	_foreground = minf(elapsed + dt, RESCUE_FOREGROUND)
+	if int(_foreground) != int(elapsed):
+		wallet.keep_progress(FOREGROUND_KEY, int(_foreground))
+
+
+## The saved clock also seeds the remaining radio grace on launch.
+static func saved_foreground(w: Node) -> float:
+	var value: Variant = w.keep.get(FOREGROUND_KEY, 0)
+	if not (value is int or value is float) or not is_finite(float(value)):
+		return 0.0
+	return clampf(float(value), 0.0, RESCUE_FOREGROUND)
+
+
+func _foreground_seconds() -> float:
+	if _foreground < 0.0:
+		_foreground = saved_foreground(wallet)
+		var stored: Variant = wallet.keep.get(FOREGROUND_KEY, 0)
+		if not (stored is int) or stored != int(_foreground):
+			wallet.keep_progress(FOREGROUND_KEY, int(_foreground))
+	return _foreground
+
+
+func _opening_career() -> bool:
+	return wallet != null and "intro" in wallet and wallet.intro.has(StoryArc.OPENING_RULES)
+
+
+## Dispatch 112 and Bartek become eligible at the story milestone.
+func opening_settled() -> bool:
+	return not _opening_career() or StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs)
+
+
+## This applies to timed calls, owed-story dispatch and unsolicited roadside invitations.
+func automatic_admitted(a: Activity) -> bool:
+	if not _opening_career() or (a != null and a == opening_caller):
+		return true
+	var settled := opening_settled()
+	if a != null and a.pill_call:
+		return settled and _foreground_seconds() >= RESCUE_FOREGROUND
+	return settled or (opening_caller != null and not opening_caller.holds_opening())
 
 
 ## The kit's `outranked` callable: the offer's kind first (a bound call puts `a` last).
@@ -335,10 +406,19 @@ func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(focus.x, focus.y, focus.z, 1.0)
 
 
-## Why the helicopter is refused now: [Polish, English] from the activity that is on, or [].
+## Why the helicopter is refused now: [Polish, English] from the activity that is on or ringing.
 func grounded() -> Array:
 	var a := current()
-	return [] if a == null else a.grounded()
+	if a != null:
+		var words := a.grounded()
+		if not words.is_empty():
+			return words
+	for caller in list:
+		if caller.phase == Activity.Phase.RING:
+			var words := caller.grounded()
+			if not words.is_empty():
+				return words
+	return []
 
 
 ## One of the side jobs is on (an activity with `is_job`: from its order or request taken to the
@@ -386,7 +466,7 @@ func abort() -> bool:
 		if a.takes_abort():
 			a.abort()
 			return true
-	return false
+	return abort_fallback.is_valid() and not busy() and bool(abort_fallback.call())
 
 
 ## `a` hears the ✕ through the director from now on: its own line to the signal (activity.gd `setup`,
@@ -466,20 +546,31 @@ func rescue_busy(a: Activity = null) -> bool:
 ## `a`'s phone rang (a call that came by itself or one the player asked for): it rang last.
 func _rang(a: Activity) -> void:
 	_last = a
-	for o in list:  # one offer slot: a call still ringing goes to the inbox (QUESTS' CALL rang another)
-		if o != a and o.phase == Activity.Phase.RING:
-			o.set_aside()
+	_take_offer_slot(a)
 	if not a.pill_call:
 		print("friend call: %s rings" % a.tag)  # the hands-off soak counts them (tools/verify.sh `calls-soak`)
 	if rang.is_valid():
 		rang.call(a)
 
 
+## Before a ring or a direct offer takes the slot, save missed calls and withdraw displaced offers.
+## A ring is already in Phase.RING when it calls this, so keep that one.
+func _take_offer_slot(keep: Activity) -> void:
+	for o in list:
+		if o == keep:
+			continue
+		match o.phase:
+			Activity.Phase.RING:
+				o.set_aside()
+			Activity.Phase.OFFER:
+				o.withdraw()
+
+
 ## `a`'s run has started: every other activity hears it, and a run that restarts the rescue calls puts
 ## them off.
 func _started(a: Activity) -> void:
 	run_started.emit(a)
-	_inbox = OfferSlot.inbox_drop(_inbox, a.tag)
+	_inbox = OfferSlot.inbox_drop(_inbox, a.tag, a.run_story)
 	for o in list:
 		if o != a:
 			o.other_started(a)
@@ -510,12 +601,13 @@ func _put_off() -> void:
 ## A call was answered (`choice`: "taken", "declined", "rang_out"): one that rang out goes to the phone's
 ## inbox (offer_slot.gd), one taken leaves it.
 func _answered(a: Activity, choice: String, missed_age := 0.0) -> void:
+	var story := a.invite_id()
 	if choice == "rang_out":
 		var c := a._call_card()
 		_inbox = OfferSlot.inbox_add(_inbox, {"tag": a.tag, "who": str(c.get("who", "")), "about": c.get("about", ["", ""]),
-				"kind": int(a.offer_kind()), "story": a.invite_id()}, float(now.call()), missed_age)
+				"kind": int(a.offer_kind()), "story": story}, float(now.call()), missed_age)
 	else:
-		_inbox = OfferSlot.inbox_drop(_inbox, a.tag)
+		_inbox = OfferSlot.inbox_drop(_inbox, a.tag, story)
 
 
 ## The phone's inbox now: the offers that rang out in the last INBOX_LIFE s, oldest first.
@@ -526,10 +618,9 @@ func inbox() -> Array:
 
 ## The inbox's offer of `tag` was taken: its activity's phone rings at once, asked for (no wait for its
 ## turn), and the entry goes. False when it is gone, or the activity can't ring now: the player's start
-## gate (`start_blocker`, the same as QUESTS' CALL) or it would now invite to another chapter than the
-## call that rang out (Codex review 2026-12-10: Mati's Smoła call must not come back as the secret rave;
-## that entry is dropped). An activity that names no chapter now (its ring ended and cleared it) rings
-## the stored one again (`ring_again`).
+## gate (`start_blocker`, the same as QUESTS' CALL) or it no longer rings for that chapter
+## (`rings_for`, which drops stale entries). A caller that can rebuild the stored invitation uses
+## `ring_again`, even if a different chapter is due from that caller now.
 func take_from_inbox(tag: String) -> bool:
 	for e: Dictionary in inbox():
 		if str(e.get("tag", "")) != tag:
@@ -538,10 +629,14 @@ func take_from_inbox(tag: String) -> bool:
 			if a.tag != tag:
 				continue
 			var story := str(e.get("story", ""))
-			if a.invite_id() != "" and a.invite_id() != story:
-				_inbox = OfferSlot.inbox_drop(_inbox, tag)
+			if not a.rings_for(story):
+				_inbox = OfferSlot.inbox_drop(_inbox, tag, story)
 				return false
-			if start_blocker(a) == "" and a.ring_again(story):
-				_inbox = OfferSlot.inbox_drop(_inbox, tag)
-				return true
+			if start_blocker(a) == "":
+				a.intent = "inbox"
+				if a.ring_again(story):
+					_inbox = OfferSlot.inbox_drop(_inbox, tag, story)
+					return true
+				a.intent = ""
+			a.offer_step("inbox", "blocked", "inbox")
 	return false

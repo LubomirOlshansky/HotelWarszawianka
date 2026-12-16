@@ -312,7 +312,7 @@ func _find_jarmark() -> void:
 	for h: Array in _jm_huts():
 		var big := 2.8 if h[3] == Hut.BIG else 1.9
 		zones.append(_rect(h[0], h[1], big, big))
-	for c: Vector2 in [JM_TREE, JM_CAROUSEL, JM_TOWER, JM_TEACUPS, JM_SANTA, JM_KURANT, JM_STAGE, JM_FOODZONE]:
+	for c: Vector2 in [JM_TREE, JM_CAROUSEL, JM_TOWER, JM_TEACUPS, JM_SANTA, JM_KURANT, JM_STAGE, JM_FOODZONE, JM_ENTRY_TREE]:
 		zones.append(_rect(c.x, c.y, 4.0, 4.0))
 	_add_site("jarmark", zones)
 	# The cars that park on Plac Defilad the rest of the year, and the trees in the rides' way.
@@ -325,7 +325,7 @@ func _find_jarmark() -> void:
 	for p: Array in JM_PARK_FREE:
 		var ring := _urect(p[0], p[1], p[2], p[3])
 		parked_free.append([ring, _box_of([ring])])
-	for c: Array in [[JM_TOWER, 12.5], [JM_TEACUPS, 7.0], [JM_CAROUSEL, 7.5], [JM_SANTA, 5.0]]:
+	for c: Array in [[JM_TOWER, 12.5], [JM_TEACUPS, 7.0], [JM_CAROUSEL, 7.5], [JM_SANTA, 5.0], [JM_ENTRY_TREE, 7.0]]:
 		tree_free.append([_w(c[0].x, c[0].y), c[1]])
 	# The chalets on Plac Centralny stand on its paving, among its planted trees.
 	for h: Array in _jm_huts():
@@ -392,6 +392,8 @@ func _build_jarmark(_site: Dictionary) -> void:
 			_jm_bench(JM_TREE + Vector2(cos(t), sin(t)) * 9.6, t)
 	if _jm_here(JM_TREE.x, JM_TREE.y):
 		_jm_snowman(JM_TREE.x + cos(2.4) * 9.9, JM_TREE.y + sin(2.4) * 9.9, 1.5)
+	if _jm_here(JM_ENTRY_TREE.x, JM_ENTRY_TREE.y):
+		_jm_entry_tree(JM_ENTRY_TREE)
 	if _jm_here(169.0, 6.0):
 		_jm_hat(169.0, 6.0)
 	if _jm_here(JM_FAN.x, JM_FAN.y):
@@ -803,6 +805,114 @@ func _jm_tree(at: Vector2) -> void:
 	_jm_star(Vector3(c.x, apex + 0.9, c.y), 1.1, Vector3(_a.x, 0.0, _a.y), JM_GOLD)
 	_jm_star(Vector3(c.x, apex + 0.9, c.y), 1.1, Vector3(_b.x, 0.0, _b.y), JM_GOLD)
 	_collide(_circle(c, 7.5, 12))
+
+
+## The crystal tree at the Plac Centralny entrance (F's photos and video, 2026-12-14): on the Palace's
+## axis, about 21 m, an eight-sided lattice in five tapering tiers netted with small warm lights,
+## iridescent diamonds (gold over green) standing off its faces and a six-pointed star.
+const JM_ENTRY_TREE := Vector2(71.3, 18.0)
+## [foot height, top height, foot radius, top radius] of each tier, read off the frontal photo.
+const JM_ENTRY_TIERS := [[0.0, 8.7, 5.5, 3.6], [8.7, 13.7, 3.65, 2.15], [13.7, 16.8, 2.2, 1.3],
+		[16.8, 18.9, 1.25, 0.65], [18.9, 20.3, 0.6, 0.06]]
+## Diamonds by tier: [height of the middle, half height up, half height down, half width]; one list
+## for the faces that carry the big ones and one for the faces between.
+const JM_ENTRY_GEMS := [[[3.1, 3.0, 2.4, 1.55]], [[10.4, 1.75, 1.35, 1.05]], [[14.6, 1.2, 0.75, 0.62]],
+		[[17.4, 0.65, 0.45, 0.36]]]
+const JM_ENTRY_GEMS_BETWEEN := [[[5.2, 2.1, 1.3, 0.85], [1.7, 1.0, 1.1, 0.7]], [[11.6, 1.3, 0.8, 0.62]],
+		[[15.6, 0.8, 0.5, 0.42]], [[18.2, 0.4, 0.3, 0.24]]]
+
+
+func _jm_entry_tree(at: Vector2) -> void:
+	_jm_frame()
+	var c := _w(at.x, at.y)
+	var g: float = map.terrain_height(c.x, c.y)
+	_g = g
+	var keep := _mode
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1214
+	_no_roof = true
+	for k in JM_ENTRY_TIERS.size():
+		var t: Array = JM_ENTRY_TIERS[k]
+		var y0: float = g + t[0]
+		var y1: float = g + t[1]
+		var foot := _circle(c, t[2], 8)
+		var head := _circle(c, t[3], 8)
+		_mode = M_LAMP
+		_frustum(foot, y0, head, y1, Color(0.30, 0.20, 0.27), Color(0.30, 0.20, 0.27))
+		for j in 8:
+			var a := Vector3(foot[j].x, y0, foot[j].y)
+			var b := Vector3(foot[(j + 1) % 8].x, y0, foot[(j + 1) % 8].y)
+			var hb := Vector3(head[(j + 1) % 8].x, y1, head[(j + 1) % 8].y)
+			var ha := Vector3(head[j].x, y1, head[j].y)
+			var mid := (a + b + ha + hb) * 0.25
+			var out := Vector3(mid.x - c.x, 0.0, mid.z - c.y).normalized()
+			_jm_sliver(a, ha, out, 0.1, Color(0.55, 0.42, 0.55))
+			_jm_sliver(a, b, out, 0.22, Color(0.85, 0.6, 0.72))
+			# The light net: small warm and pink points over the face.
+			var points := int((a.distance_to(b) + ha.distance_to(hb)) * 0.5 * (y1 - y0) * 0.7)
+			for i in points:
+				var f := rng.randf()
+				var h := rng.randf()
+				var p := a.lerp(b, f).lerp(ha.lerp(hb, f), h) + out * 0.04
+				var side := (b - a).normalized() * 0.09
+				var dot: Color = [Color(1.0, 0.92, 0.82), Color(1.0, 0.74, 0.82), Color(1.0, 0.86, 0.6)][i % 3]
+				_jm_lit_tri(p - side, p + side, p + Vector3.UP * 0.18, out, dot)
+			var front := j % 2 == 0
+			if k < JM_ENTRY_GEMS.size():
+				for gem: Array in (JM_ENTRY_GEMS[k] if front else JM_ENTRY_GEMS_BETWEEN[k]):
+					var up: float = (g + gem[0] - y0) / (y1 - y0)
+					var face := a.lerp(b, 0.5).lerp(ha.lerp(hb, 0.5), up)
+					_jm_gem(face, out, (b - a).normalized(), gem[1], gem[2], gem[3])
+	var star := Vector3(c.x, g + 21.3, c.y)
+	for side: Vector3 in [Vector3(_a.x, 0.0, _a.y), Vector3(_b.x, 0.0, _b.y)]:
+		var n := side.cross(Vector3.UP).normalized()
+		var ring: Array[Vector3] = []
+		for i in 12:
+			var t2 := PI * 0.5 + TAU * float(i) / 12.0
+			var r := 1.45 if i % 2 == 0 else 0.5
+			ring.append(star + (side * cos(t2) + Vector3.UP * sin(t2)) * r)
+		for i in 12:
+			_jm_lit_tri(star + n * 0.07, ring[i] + n * 0.07, ring[(i + 1) % 12] + n * 0.07, n, Color(1.0, 0.96, 0.7))
+			_jm_lit_tri(star - n * 0.07, ring[(i + 1) % 12] - n * 0.07, ring[i] - n * 0.07, -n, Color(1.0, 0.96, 0.7))
+	_beam(Vector3(c.x, g + 20.2, c.y), Vector3(c.x, g + 20.6, c.y), 0.1, JM_LED, false, M_LAMP)
+	_no_roof = false
+	_mode = keep
+	_collide(_circle(c, 5.6, 8))
+
+
+## One lit triangle with its own normal (the net's points, the diamonds, the star).
+func _jm_lit_tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color) -> void:
+	var keep := _mode
+	_mode = M_LAMP
+	_tri(a, b, c, n, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0, false)
+	_mode = keep
+
+
+## A lit line as a flat sliver facing `out`: 2 triangles where a box beam takes 12, which keeps the
+## market inside its triangle budget.
+func _jm_sliver(a: Vector3, b: Vector3, out: Vector3, width: float, col: Color) -> void:
+	var w: Vector3 = (b - a).cross(out).normalized() * width * 0.5
+	var lift := out * 0.05
+	_jm_lit_tri(a + w + lift, a - w + lift, b - w + lift, out, col)
+	_jm_lit_tri(a + w + lift, b - w + lift, b + w + lift, out, col)
+
+
+## A diamond standing off a face: a gold and rose upper half, a green and teal lower half, white edges.
+func _jm_gem(at: Vector3, out: Vector3, side: Vector3, up: float, down: float, half: float) -> void:
+	var top := at + Vector3.UP * up
+	var low := at - Vector3.UP * down
+	var left := at - side * half + out * 0.1
+	var right := at + side * half + out * 0.1
+	var tip := at + out * half * 0.75
+	var faces := [[top, left, tip, Color(1.0, 0.55, 0.22)], [top, tip, right, Color(1.0, 0.36, 0.5)],
+			[low, tip, left, Color(0.1, 0.9, 0.3)], [low, right, tip, Color(0.05, 0.75, 0.6)]]
+	for f: Array in faces:
+		var n: Vector3 = (f[1] - f[0]).cross(f[2] - f[0]).normalized()
+		if n.dot(out) < 0.0:
+			n = -n
+		_jm_lit_tri(f[0], f[1], f[2], n, f[3])
+	for e: Array in [[top, left], [top, right], [low, left], [low, right], [left, tip], [right, tip]]:
+		_jm_sliver(e[0], e[1], out, 0.1, JM_LED)
 
 
 ## A five-pointed star of radius r in the upright plane along `side`, lit, seen from both faces.

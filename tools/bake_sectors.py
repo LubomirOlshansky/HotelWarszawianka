@@ -4,7 +4,7 @@
 
 Run it after the bake chain (bake_osm.py, bake_gugik.py, bake_ao.py, bake_lights.py,
 bake_water.py) and before the prebuilt city (tools/bake_city.gd), as docs/DEVELOPMENT.md "Map data"
-says. It reads centrum.json, lod2.bin and lod2.json and writes:
+says. It reads centrum.json, lots.json, lod2.bin and lod2.json and writes:
 
   index.json             the global index (docs/DEMO.md 2.4): what the whole map needs at
                          once: the lane graph, decks, approaches and tunnels, the points of
@@ -53,7 +53,7 @@ SECTOR = 512.0
 BUILDING_SLACK = 6.0   # bake_osm.py keeps buildings hanging this far over the map's edge
 # Loop 3d-1: what the split is made from (map-dir files, and this script), hashed into
 # sectors/split.stamp; tools/check_map_data.py SPLIT_INPUTS reads the same names.
-SPLIT_INPUTS = ["centrum.json", "lod2.bin", "lod2.json"]
+SPLIT_INPUTS = ["centrum.json", "lots.json", "lod2.bin", "lod2.json"]
 # Features (ways, areas, buildings) go to every sector within this many metres of their box:
 # their own triangles reach a road's width beyond its line (27.5 m wide, 10 m off its line at
 # most), and the builder looks round them (a shop sign looks up to ~33 m ahead for a street).
@@ -78,11 +78,11 @@ SECTOR_LISTS = {
     "carriage": "p", "kerbs": "p", "medians": "s", "guards": "p", "symbols": "xz", "sand": "p",
     "sandbars": "p", "rails": "p", "platforms": "p", "islands": "p", "lines": "p", "surfaces": "p",
     "steps": "p", "walls": "p", "garage_doors": "c", "tram_xings": "p", "asphalt_fills": "p", "tram_noses": "p",
-    "citywalls": "p",
+    "citywalls": "p", "lots": "p",
 }
 # Flat point lists: values per thing.
 SECTOR_POINTS = {"trees": 4, "lamps": 2, "signals": 3, "parked": 4, "benches": 3, "bins": 3,
-                 "bikes": 3, "columns": 3, "shelters": 3, "lamp_fixtures": 4, "parked_authored": 2}
+                 "bikes": 3, "columns": 3, "shelters": 3, "tree_pits": 3, "lamp_fixtures": 4, "parked_authored": 2}
 # Small whole-map lists every sector's builder reads as they are.
 SECTOR_WHOLE = ["lod2_cuts", "lod2_open"]
 # Keys only the sectors need (the rest of centrum.json goes to the index). The rails stay in the
@@ -90,7 +90,7 @@ SECTOR_WHOLE = ["lod2_cuts", "lod2_open"]
 SECTOR_ONLY = {"buildings", "markings", "carriage", "symbols", "sand", "sandbars", "surfaces",
                "steps", "lines", "walls", "garage_doors", "lamps", "lamp_fixtures", "benches", "bins",
                "bikes", "shelters", "trees", "trees3d_crown", "tram_xings", "asphalt_fills", "tram_noses",
-               "citywalls", "parked_authored"}
+               "citywalls", "lots", "tree_pits", "parked_authored"}
 
 # Where landmarks.gd looks for the building parts its sites are made of (it reads every
 # building whose centre lies inside one of these): the outlines it finds by name and the
@@ -153,6 +153,7 @@ SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote T
               "Fort Legionów",  # Row 220: the two unnamed radial projections reach beyond the redoubt.
               "Salzburg Center",  # Row 230: the named courtyard return and upper overhang at Grójecka 5.
               "Biblioteka Publiczna m.st. Warszawy",  # Koszykowa library's unnamed rear halls
+              "XVIII Liceum Ogólnokształcące im. Jana Zamoyskiego",
               'Trybuna "Kamienna"']
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
@@ -161,8 +162,20 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła",)
 SITE_AREAS = [
+    (-277.0, 225.0, -275.0, 227.0),  # Nowy Świat 15/17, unnamed retail outline.
+    (-310.0, 245.0, -308.0, 247.0),  # Al. Jerozolimskie 28, unnamed commercial outline.
+    (-253.0, 148.0, -218.0, 189.0),  # Pałac Branickich at Nowy Świat and its unnamed pavilions.
+    (35.0, 107.0, 38.0, 110.0),  # Aleje 2 apartment slab.
+    (55.0, 105.0, 58.0, 107.0),  # Aleje 2 culture-centre podium.
+    (-25.0, 125.0, -22.0, 128.0),  # Grey house, Smolna return.
+    (-19.0, 135.0, -17.0, 137.0),  # Grey house, avenue range.
+    (-3.0, 119.0, 0.0, 121.0),  # White house, Smolna returns.
+    (2.0, 128.0, 5.0, 130.0),  # White house, avenue range.
+    (-56.0, 145.0, -54.0, 147.0),  # SOWA and Aleje 6 share this commercial outline.
+    (-78.0, 161.0, -77.0, 162.0),  # SOWA west annex.
     (77.0, 689.0, 243.0, 900.0),  # Frascati, Wiejska and Nullo rings (landmarks/frascati.gd)
     (253.0, 538.0, 270.0, 567.0),  # Willa Pniewskiego
+    (1696.0, -2142.0, 1709.0, -2132.0),  # Jamnik, Kijowska 11
     # Row 230: the vertex means of the unnamed outlines used by row230.gd.
     (524.0, -2663.0, 526.0, -2661.0),      # Ratuszowa 11
     (-2462.0, 1169.0, -2460.0, 1171.0),   # Grójecka 1/3
@@ -328,6 +341,7 @@ SITE_AREAS = [
     (-270.0, -1510.0, -20.0, -1260.0),      # the boulevards' bar pavilions (landmarks.gd BULWAR_PAW_BOX)
     (1015.0, -1845.0, 1152.0, -1714.0),     # Pasaż Targowa 33A's podium and the flats it keeps (unnamed in OSM; praga.gd TG_PODIUM_AT)
     (300.0, 995.0, 335.0, 1025.0),          # Stary Dom Poselski's east drum (unnamed in OSM; ujazdow.gd _find_stary_dom_poselski reads it by height)
+    (-1448.0, -1082.0, -1348.0, -956.0),    # Plac Bankowy 4 east block (bankowy_east: unnamed slab, stair towers, south wing)
     (25.0, -1110.0, 65.0, -1065.0),         # and their containers and kiosks (BULWAR_BAR_BOXES)
     (195.0, -1068.0, 245.0, -1025.0),
     (670.0, -575.0, 712.0, -525.0),
@@ -362,7 +376,22 @@ SITE_AREAS = [
     (-815.0, -115.0, -770.0, -78.0),        # the blue glass office north of Hotel Warszawa (unnamed in OSM; landmarks.gd TOWERS powstancow_blue)
     (-690.0, 525.0, -628.0, 635.0),         # Cyfrowy Parking Novotel, Nowogrodzka 27 (landmarks.gd CP_AT)
     (-475.0, -960.0, -450.0, -940.0),       # Karowa 18a (unnamed in OSM; landmarks.gd KR_AT)
+    (-137.0, 126.0, -135.0, 128.0),         # Smolna 36
+    (-113.0, 119.0, -111.0, 121.0),         # Smolna 34
+    (-90.0, 108.0, -88.0, 110.0),           # Smolna 32
+    (-101.0, 85.0, -99.0, 87.0),            # Smolna 30, north hall
+    (-120.0, 83.0, -118.0, 85.0),           # Smolna 30, low connecting range
+    (-13.0, 33.0, -11.0, 35.0),           # Smolna 20, Kopernika frontage
+    (-6.0, 51.0, -3.0, 54.0),             # Smolna 18, Kopernika frontage
+    (-0.5, 69.0, 1.0, 71.0),               # Smolna 16
+    (9.0, 82.0, 11.0, 84.0),               # Smolna 14, former Chopin skin
+    (34.0, 78.0, 37.0, 81.0),              # Smolna 12
+    (20.0, 56.0, 23.0, 58.0),              # Smolna 12, court links
+    (15.0, 26.0, 17.0, 28.0),              # Smolna 12, rear service room
+    (41.0, 71.0, 44.0, 73.0),              # Smolna 10
+    (53.0, 73.0, 56.0, 76.0),              # Smolna 10, low wing
     (-175.0, 125.0, -145.0, 150.0),         # Smolna 38 (building=office, no name; landmarks.gd S38_AT)
+    (-128.0, 169.0, -124.0, 173.0),         # Smolna 23 (OSM apartment outline by the Aleje stop)
     (-1062.0, -918.0, -1015.0, -868.0),     # Niecała 7, Rezydencja Opera (unnamed in OSM; landmarks/niecala.gd N7_AT)
     (-3105.0, -2455.0, -2920.0, -2335.0),   # map north: the Forest tower's office block (unnamed in OSM; docs/DEMO.md 2.2)
     (440.0, -580.0, 465.0, -555.0),         # Flisac, Tamka 2: the 14 m wings and the 7.6 m garden block in the elbow (unnamed in OSM; landmarks.gd FLISAC_AT, FLISAC_PODIUM_AT)
@@ -687,6 +716,34 @@ def reach(bounds, map_dir):
     return [x0, z0, x1, z1]
 
 
+def lot_records(document):
+    """Read the geometry from a current lot bake or an older bare array of lots."""
+    return document["lots"] if isinstance(document, dict) else document
+
+
+def apply_lot_edits(data, document):
+    """Apply the lot bake's source-row edits before filing point things or baking their AO."""
+    lots = lot_records(document)
+    car_drops = {i for lot in lots for i in lot.get("c", [])}
+    car_moves = {i: [x, z, yaw] for lot in lots for i, x, z, yaw in lot.get("cm", [])}
+    edits = document.get("tree_edits", []) if isinstance(document, dict) else (
+        edit for lot in lots for edit in lot.get("t", []))
+    tree_edits = {edit[0]: edit[1:] for edit in edits}
+    if car_drops or car_moves:
+        cars = data["parked"]
+        data["parked"] = [v for i in range(0, len(cars), 4) if i // 4 not in car_drops
+                          for v in [*car_moves.get(i // 4, cars[i:i + 3]), cars[i + 3]]]
+    if tree_edits:
+        trees = data["trees3d"]
+        kept = [i for i in range(len(trees) // 6) if tree_edits.get(i, True)]
+        data["trees3d"] = [v for i in kept for v in [*tree_edits.get(i, trees[i*6:i*6 + 2]),
+                                                     *trees[i*6 + 2:i*6 + 6]]]
+        for key in ("trees3d_crown", "trees3d_kind"):
+            values = data.get(key, [])
+            if values:
+                data[key] = [values[i] for i in kept if i < len(values)]
+
+
 # rail_cut.gd BOXES (x, z, w, h), grown by its SCAN: where the cutting's banks can meet a mapped wall.
 CUT_BOXES = [(-3140.0, 740.0, 1250.0, 460.0), (-1790.0, 685.0, 190.0, 85.0)]
 CUT_SCAN = 28.0
@@ -705,6 +762,13 @@ def _near_cut(flat):
 def main(map_dir):
     with open(os.path.join(map_dir, "centrum.json"), encoding="utf-8") as fh:
         data = json.load(fh)
+    with open(os.path.join(map_dir, "lots.json"), encoding="utf-8") as fh:
+        lot_bake = json.load(fh)
+    data["lots"] = lot_records(lot_bake)
+    data["tree_pits"] = [value for pit in lot_bake.get("tree_pits", []) for value in pit] if isinstance(lot_bake, dict) else []
+    # centrum.json is the unchanged source. File the corrected trunks and cars in
+    # the sector at their final position, keeping each crown beside its trunk.
+    apply_lot_edits(data, lot_bake)
     shape = map_shape.of(data)
     grid = Grid(reach(data["bounds"], map_dir), shape.grow(GROUND_CELL) if shape.outside else None)
     keys = grid.keys()
@@ -759,15 +823,19 @@ def main(map_dir):
     # The scanned trees and their crown scales, one scale per tree, kept in step.
     real = data.get("trees3d", [])
     crowns = data.get("trees3d_crown", [])
+    kinds = data.get("trees3d_kind", [])
     for s in sectors.values():
         s["trees3d"] = []
         s["trees3d_crown"] = []
+        s["trees3d_kind"] = []
     for i in range(0, len(real) - 5, 6):
         x, z = real[i], real[i + 1]
         for k in grid.touching((x, z, x, z), POINT_MARGIN):
             sectors[k]["trees3d"].extend(real[i:i + 6])
             if i // 6 < len(crowns):
                 sectors[k]["trees3d_crown"].append(crowns[i // 6])
+            if i // 6 < len(kinds):
+                sectors[k]["trees3d_kind"].append(kinds[i // 6])
             counts[k] += 1
 
     # Structures: the deck piers, the tunnels' portal frames and roads (their heights stay global).

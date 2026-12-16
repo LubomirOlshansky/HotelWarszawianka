@@ -298,7 +298,7 @@ func _check_race() -> void:
 	var want_s := 310.0 / CourierRace.pace(310.0, 320.0)
 	_expect(absf(cr.speed - CourierRace.pace(310.0, 320.0)) < 0.01, "the rider's speed %.2f m/s (want the pace %.2f)" % [cr.speed, CourierRace.pace(310.0, 320.0)])
 	_expect(cr.rider_first and absf(secs - want_s) < 1.0, "the rider took %.1f s for 310 m (want %.1f)" % [secs, want_s])
-	_expect(cr.badge() == "2ND" and dlg.count("pedzik", "win") == 1, "the rider first: badge %s, %d win lines" % [cr.badge(), dlg.count("pedzik", "win")])
+	_expect(cr.badge() == "2/2" and dlg.count("pedzik", "win") == 1, "the rider first: badge %s, %d win lines" % [cr.badge(), dlg.count("pedzik", "win")])
 	var zl := wallet.zl
 	var rs := wallet.respect
 	var res := cr.finish()
@@ -313,7 +313,7 @@ func _check_race() -> void:
 	car.global_position = Vector3(300, 0, 0)
 	for k in 12:
 		cr.step(DT)
-	_expect(cr.badge() == "1ST", "the car at the door, the rider 10 s in: badge %s" % cr.badge())
+	_expect(cr.badge() == "1/2", "the car at the door, the rider 10 s in: badge %s" % cr.badge())
 	res = cr.finish()
 	_expect(bool(res.get("won", false)) and wallet.zl - zl == 30 and wallet.respect - rs == 30, "a won race paid %d zł, %d respect (want 30, 30)" % [
 			wallet.zl - zl, wallet.respect - rs])

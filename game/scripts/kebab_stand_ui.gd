@@ -147,6 +147,8 @@ static func hold_world(held: bool, car: Node, hud: Node, city_drawn: Callable, h
 		hud_was = hud == null or hud.get("visible") != false
 	if hud != null:
 		hud.set("visible", hud_was if not held else false)
+		if held and hud.has_method("release_all"):
+			hud.release_all()  # the opening finger lift goes to the counter, so GAS would stay on after it (hunt 14 Dec B01)
 	if city_drawn.is_valid():
 		city_drawn.call(not held)
 	if car != null:
@@ -458,6 +460,8 @@ func _down(c: Vector2) -> void:
 		return
 	for h: Array in _hits:
 		if (h[0] as Rect2).has_point(c):
+			if str(h[2]) == "tip" and not stand.can_tip():
+				continue  # the last draw may have registered the jar before payment finished
 			_press = int(h[1])
 			_press_t = 0.15
 			_tap(str(h[2]), int(h[1]))
@@ -487,7 +491,7 @@ func _tap(what: String, i: int) -> void:
 		"leave":
 			_leave()
 		"tip":
-			if not stand.tipped and (not pay_tip.is_valid() or bool(pay_tip.call())):
+			if stand.can_tip() and (not pay_tip.is_valid() or bool(pay_tip.call())):
 				if stand.tip():
 					_cue("tick")
 					_set_face("proud")
@@ -923,7 +927,6 @@ func _tip_jar() -> void:
 		p.rect(x + 2 + (i * 4) % 10, 143 - int(i / 3.0) * 2, 3, 2, Kit.GOLD)
 	p.rect(x + 2, 136, 10, 5, Kit.FOAM)
 	p.text(_w("tip_jar"), x + 7, 133, Kit.INK, 1, true)
-	_hit(Rect2(x, 128, 14, 18), -1, "tip")
 
 
 ## The till and the BLIP terminal; the terminal's screen lights up on PAY.
@@ -1108,7 +1111,9 @@ func _jacket(sc: Color) -> void:
 
 func _draw_ui() -> void:
 	var p := _ui_pen
-	_hits = _hits.filter(func(h: Array) -> bool: return str(h[2]) == "tip" or str(h[2]) == "flyer")
+	_hits = _hits.filter(func(h: Array) -> bool: return str(h[2]) == "flyer")
+	if stand.can_tip():
+		_hit(Rect2(_glass().x - 22, 128, 14, 18), -1, "tip")
 	var safe := _safe_canvas()
 	var left := maxf(6.0, safe.x + 4.0)
 	var right := W - maxf(6.0, safe.y + 4.0)

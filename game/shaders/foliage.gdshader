@@ -15,6 +15,7 @@ shader_type spatial;
 #include "res://shaders/night.gdshaderinc"
 #include "res://shaders/tunnel_cut.gdshaderinc"
 
+global uniform float rain;
 uniform float clouds = 0.18;
 // Crowns lean a little in the wind; parked cars use the same shader with sway = 0.
 uniform float sway = 1.0;
@@ -129,7 +130,7 @@ vec3 conifer_shape(vec3 v, int kind) {
 float leaves_left(int kind, float fall, float seed) {
 	vec4 f = texelFetch(tree_look, ivec2(kind, 2), 0);
 	float gone = clamp((fall + (seed - 0.5) * 0.2 - f.x) / max(f.y, 0.05), 0.0, 1.0);
-	// Boar-reel snow test (promo only): in the snow (tree_season.w) no kind keeps its brown leaves.
+	// Winter: in the snow (tree_season.w) no kind keeps its brown leaves.
 	return 1.0 - gone * (1.0 - f.z * (1.0 - step(0.001, tree_season.w)));
 }
 
@@ -254,7 +255,7 @@ void fragment() {
 		// Volume without noise: the underside darker, the top lighter.
 		col *= mix(0.88, 1.06, smoothstep(2.0, 6.5, lift_h));
 	}
-	// Boar-reel snow test (promo only, tree_season.w): white on the upper side of each facet,
+	// Winter (tree_season.w): white on the upper side of each facet,
 	// limb and conifer tier; a bare crown's twig haze greys towards the snow.
 	if (tree_season.w > 0.001) {
 		// Powiśle snow reel (F 12 Dec): no crown stays summer green under the snow; evergreen
@@ -268,7 +269,7 @@ void fragment() {
 		float f_on = tree_season.w * f_up * step(0.35 - tree_season.w * 0.3, f_cell);
 		col = mix(col, vec3(0.78, 0.82, 0.88), clamp(f_on + holes * tree_season.w * 0.22, 0.0, 1.0));
 	}
-	ALBEDO = col * (1.0 - clouds * daylight * cloud_shadow(world_pos.xz, TIME));
+	ALBEDO = col * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.15;
 	if (lights_on > 0.001) {

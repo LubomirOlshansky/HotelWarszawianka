@@ -625,6 +625,8 @@ func _check_startup(map: Node3D) -> void:
 	game.wallet = Main.Wallet.new()
 	game.wallet.persistent = false
 	game.add_child(game.wallet)
+	# The isolated context must pass the wallet to First10 just as Main's scene does.
+	ctx.wallet = game.wallet
 	game.flags.parse_with(PackedStringArray(["--first10", "--tajny=0", "--crash=now"]))
 	game._build_first10()
 	game._build_crash_scenes()
@@ -846,8 +848,10 @@ func _check_van_countdown(cs: CrashScenes, pos: Array, digest: PackedStringArray
 	var short_leg := guide.leg()
 	if not cs.scene.is_empty() or float(short_leg["left"]) >= CrashScenes.LONG_LEG:
 		problems.append("R06: the short first measurement should leave the scene empty")
-	guide._publish(PackedVector2Array([start, Vector2(320.0, 1.6), Vector2(500.0, 250.0),
-			Vector2(700.0, 1.6), short_goal]), PackedInt32Array(), Color.WHITE)
+	# The accepted route is corrected to a longer one (target_route.gd's one shared track).
+	var longer := PackedVector2Array([start, Vector2(320.0, 1.6), Vector2(500.0, 250.0), Vector2(700.0, 1.6), short_goal])
+	guide._main.set_route(longer, PackedInt32Array())
+	hud.set_minimap_route(longer, Color.WHITE, TargetRoute.OWNER)
 	_van_steps(cs, guide, hud, pos, delay_ticks + 1)
 	if guide.leg().get("id") != short_leg.get("id") or float(guide.leg()["left"]) < CrashScenes.LONG_LEG:
 		problems.append("R06: the route correction should measure longer on the same leg")

@@ -145,8 +145,8 @@ class RescueHud extends Fakes.Hud:
 		super.hide_status()
 		record.append("status down | " + snap())
 
-	func toast(a: String, b := "", _priority := 2) -> void:
-		super.toast(a, b, _priority)
+	func toast(a: String, b := "", _priority := 2, objective_id := "") -> void:
+		super.toast(a, b, _priority, objective_id)
 		record.append("toast %s | %s | %s" % [a, b, snap()])
 
 	func show_call(who: String, about: String, a: Color, be := "", f := "", btn := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"])) -> void:
@@ -387,6 +387,7 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("--trace"):
 		for line in trace:
 			print("  trace: " + line)
+	await _onboarding_dispatch()
 	await _kit()
 	await _map_requests_and_rescue_keys()
 	if problems.is_empty():
@@ -397,6 +398,34 @@ func _run() -> void:
 		for p in problems:
 			print("  problem: " + p)
 		quit(1)
+
+
+## The automatic countdown and the manual request use different opening milestones.
+func _onboarding_dispatch() -> void:
+	await _fresh()
+	var d := Activities.new()
+	var w := Wallet.new()
+	w.persistent = false
+	w.intro[Activities.StoryArc.OPENING_RULES] = 1
+	d.wallet = w
+	d.add(m)
+	m.quiet_start(1.0)
+	_ticks(2.0)
+	m.call_now()
+	_expect(m.state == Missions.State.CLOSED and not m.can_request() and is_equal_approx(m.call_in(), 1.0),
+			"dispatch countdown holds while chapter one is owed")
+	w.intro[Activities.StoryArc.TAJNY_KEY] = Activities.StoryArc.TAJNY_DONE
+	_ticks(2.0)
+	_expect(m.state == Missions.State.CLOSED and m.can_request() and is_equal_approx(m.call_in(), 1.0),
+			"settlement opens voluntary calls while the automatic countdown still holds")
+	d.foreground_tick(Activities.RESCUE_FOREGROUND)
+	_ticks(0.5)
+	_expect(m.state == Missions.State.CLOSED and is_equal_approx(m.call_in(), 0.5), "release spends just the elapsed part of the countdown")
+	_ticks(0.6)
+	_expect(m.state == Missions.State.RINGING, "automatic dispatch can ring after both gates release")
+	m.close()
+	d.wallet = null
+	w.free()
 
 
 ## The full map can request a rescue. After answering Dispatch, the offer holds the slot
@@ -417,6 +446,7 @@ func _map_requests_and_rescue_keys() -> void:
 	game._ctx.world = world
 	game.kino_tour = game._join(Tour.new("kino"), game) as Tour
 	game._build_stories(world)
+	game.stories.vehicle = func() -> Array: return [PLAYER, 0.0, false, 0.0]  # no car in this fixture: the story resolver asks where the player is
 	game._add(m, func() -> bool: return true)
 	var full := FullMap.new()
 	full.bounds = Rect2(-1000, -1000, 2000, 2000)
@@ -432,6 +462,8 @@ func _map_requests_and_rescue_keys() -> void:
 		met[0] = true
 		return true
 	game.stories.clock = func() -> Array: return [21.0, 5]
+	var friend_at: Vector2 = game.stories.defs[friend]["at"]
+	game.stories.vehicle = func() -> Array: return [Vector3(friend_at.x, 0.0, friend_at.y), 0.0, false, 0.0]  # at the friend's door
 	game.stories._greet(friend)
 	game._primary()
 	_expect(met[0] and m.state == Missions.State.CLOSED, "M should answer the greeting without opening Dispatch")
@@ -550,6 +582,11 @@ func _one_at_a_time() -> void:
 	m.request_peacock()
 	_expect(int(m.state) == Missions.State.CLOSED and hud.card == "", "Q 2 the HELI list's call and peacock rows start nothing while another runs: %d \"%s\"" % [int(m.state), hud.card])
 	other.finish()
+	m.heli_open = func() -> bool: return false
+	_expect(not m.can_request(), "Q 2b HELI still locked: the list offers no heli-only rescue call (review 13 Dec S1)")
+	m.request_call(true)
+	_expect(int(m.state) == Missions.State.CLOSED, "Q 2b a locked HELI: request_call does nothing")
+	m.heli_open = func() -> bool: return true
 	_expect(m.can_request() and bool(m.free_now.call()), "Q 1-2 the other's run over: the line may start, the list offers its call again")
 	if not d.primary():
 		m.call_now()
@@ -564,10 +601,14 @@ func _one_at_a_time() -> void:
 	_expect(ended == 1, "Q 3 one ✕ ends one thing, not %d (the other's phase %d, the line %d)" % [ended, int(other.phase), int(m.state)])
 	_expect(other.phase != Activity.Phase.RUN and int(m.state) == Missions.State.PICKUP, "Q 3 the ✕ went to the first in the director's order (the other)")
 	hud.abort_pressed.emit()
-	_expect(int(m.state) == Missions.State.RESULT and hud.card == "ZA PÓŹNO", "Q 3 the next ✕ ends the rescue: %d %s" % [int(m.state), hud.card])
+	_expect(int(m.state) == Missions.State.RESULT and hud.card == "AKCJA ODWOŁANA", "Q 3 the next ✕ ends the rescue: %d %s" % [int(m.state), hud.card])
 	hud.press(2)
 	_expect(int(m.state) == Missions.State.CLOSED, "Q 3 the ✕ with one thing up is as before: FREE ROAM closes")
 	# 4. A failed rescue and TRY AGAIN: the director hears the first run end before the second starts.
+	var stats := preload("res://scripts/play_stats.gd").new()
+	stats.state_path = ""
+	stats.mode = stats.Mode.LOG
+	stats.watch({"activities": d, "wallet": wallet})
 	counter.starts = 0
 	counter.ends = 0
 	var flow: Array[String] = []
@@ -608,6 +649,13 @@ func _one_at_a_time() -> void:
 			"Q 4 FREE ROAM from the success card: as many ends as starts: %d, %d" % [counter.starts, counter.ends])
 	_expect(flow == ["start", "timeout", "start", "quit", "start", "done"] and wallet.kinds == ["rescue"]
 			and wallet.money > 0, "Q 4 paid rescue ends once as done: %s, %s" % [flow, wallet.payments])
+	var starts := stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == "run_commit")
+	var banks := stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == "run_bank")
+	_expect(starts.size() == 3 and starts[0].props.source == "tap" and starts[1].props.source == "retry"
+			and starts[1].props.deliberate and starts[1].props.run != starts[0].props.run
+			and banks.size() == 1 and banks[0].props.run == starts[2].props.run and banks[0].props.zl == wallet.money,
+			"Q 4 timeout, deliberate retry, quit and one paid rescue join the right attempts")
+	stats.free()
 	_expect(cooldowns == [0.0, 0.0, 0.0], "Q 4 closing a result keeps the kit cooldown at zero: %s" % [cooldowns])
 	# 5. The call card's life is the kit's (activity.gd `card_life`); the pill still waits.
 	m.offer(m.number + 1)
@@ -793,7 +841,7 @@ func _car_run() -> void:
 	_expect(hud.status_title == "ODBIÓR · " + street, "E the status line: ODBIÓR · the street: %s" % hud.status_title)
 	_expect(hud.count == _clock(limit - DT), "E the clock: the fair time %s less a tick: %s" % [_clock(limit), hud.count])
 	_expect(hud.distance == "%d m" % roundi(_flat(PLAYER, at)), "E the metres to the person: %s" % hud.distance)
-	_expect(hud.status == "Jedź do żółtego światła" and hud.hint_en == "Head for the yellow beacon", "E far off: head for the yellow beacon: %s" % hud.status)
+	_expect(hud.status == "Kieruj się na miejsce odbioru" and hud.hint_en == "Head to the pickup point", "E far off: head to the pickup point: %s" % hud.status)
 	_expect(hud.tint == AMBER, "E the line in amber")
 	var near := at + Vector3(20, 0, 0)
 	m.tick(DT, near, 0.0, false)
@@ -814,7 +862,7 @@ func _car_run() -> void:
 	_expect(dialogue.speakers[-1] in NAMES and dialogue.anchors[-1] is Callable, "E said by a grown-up's name at the vehicle: %s" % dialogue.speakers[-1])
 	_expect(m.target_position() == hosp and m.stop_spot() == hosp and m.target_colour() == GREEN, "E the target is the hospital now, in green")
 	m.tick(DT, at, 0.0, false)
-	_expect(hud.status_title == "DO SZPITALA · Szpital Testowy" and hud.status == "Pacjent na pokładzie: do zielonego światła",
+	_expect(hud.status_title == "DO SZPITALA · Szpital Testowy" and hud.status == "Pacjent na pokładzie. Kieruj się do szpitala",
 			"E the status line to the hospital: %s / %s" % [hud.status_title, hud.status])
 	_expect(hud.tint == GREEN, "E the line in green")
 	m.tick(DT, hosp + Vector3(3, 0, 0), 8.0, false)
@@ -861,11 +909,14 @@ func _heli_run() -> void:
 	_expect(Rect2(450.0, 1600.0, 40.0, 40.0).has_point(Vector2(at.x, at.z)) and is_equal_approx(at.y, 25.0), "F the peacock on Zamek Ujazdowski's roof, 25 m up: %s" % at)
 	_expect(m.needs_heli() and m.stop_spot() == Vector3.INF and m.target_colour() == VIOLET, "F needs the helicopter, no stop spot, the HELI violet")
 	m.tick(DT, PLAYER, 0.0, false)
-	_expect(hud.status == "Tam dotrze tylko helikopter: HELI (H)" and hud.hint_en == "Only the helicopter gets there: press HELI (H)",
+	_expect(hud.status == "Wybierz HELI" and hud.hint_en == "Select HELI",
 			"F by car: only the helicopter gets there: %s" % hud.status)
 	_expect(hud.status_title == "ODBIÓR · paw na dachu: Zamek Ujazdowski", "F the status line: %s" % hud.status_title)
+	m.tick(DT, at + Vector3(60, 10, 0), 0.0, true)
+	_expect(hud.status == "Kieruj się na miejsce odbioru" and hud.hint_en == "Head to the pickup point",
+			"AS08: the violet pickup is described by destination in both languages")
 	m.tick(DT, at + Vector3(0, 10, 0), 0.0, true)
-	_expect(hud.status == "Niżej: do 4 m nad nimi (▼ / F)", "F 10 m over them: go down: %s" % hud.status)
+	_expect(hud.status == "▼ Zejdź poniżej 4 m", "F 10 m over them: go down: %s" % hud.status)
 	m.tick(DT, at + Vector3(12, 2, 0), 0.0, true)
 	_expect(hud.status == "Leć nad krąg" and hud.hint_en == "Move over the ring", "F low, 12 m off: move over the ring: %s" % hud.status)
 	m.tick(DT, at + Vector3(3, -2, 0), 0.0, true)
@@ -908,7 +959,7 @@ func _ends() -> void:
 	m.tick(DT, PLAYER, 0.0, false)
 	_expect(hud.count == _clock(limit - DT), "G timed from here: the full time again: %s" % hud.count)
 	hud.abort_pressed.emit()
-	_expect(int(m.state) == Missions.State.RESULT and hud.card == "ZA PÓŹNO" and hud.body.begins_with("Akcja odwołana.") and hud.body_en.begins_with("You called the rescue off."),
+	_expect(int(m.state) == Missions.State.RESULT and hud.card == "AKCJA ODWOŁANA" and hud.card_en == "Called off" and hud.body.begins_with("Akcja odwołana.") and hud.body_en.begins_with("You called the rescue off."),
 			"G the ✕: called off: %s" % hud.body)
 	hud.press(1)
 	_expect(int(m.state) == Missions.State.OFFER and m.number == 2, "G NEXT CALL: call 2 on the card")
@@ -1179,7 +1230,7 @@ func _edges() -> void:
 	_edge(DOOR + Vector3(13, 0, 0), 0.0, false, HOLD_DROP, true, "car 13 m off, stopped, holds")
 	_edge(DOOR + Vector3(13.5, 0, 0), 0.0, false, "Stań w kręgu", false, "car 13.5 m off: stop inside the ring")
 	_edge(DOOR + Vector3(40, 0, 0), 0.0, false, "Stań w kręgu", false, "car 40 m off: stop inside the ring")
-	_edge(DOOR + Vector3(40.5, 0, 0), 0.0, false, "Pacjent na pokładzie: do zielonego światła", false, "car 40.5 m off: head for the green beacon")
+	_edge(DOOR + Vector3(40.5, 0, 0), 0.0, false, "Pacjent na pokładzie. Kieruj się do szpitala", false, "car 40.5 m off: head to the hospital")
 	_edge(DOOR, 5.9, false, HOLD_DROP, true, "car at 5.9 m/s holds")
 	_edge(DOOR, 6.0, false, "Stań, żeby ich przekazać", false, "car at 6.0 m/s: stop to hand them over")
 	_edge(DOOR + Vector3(0, 2.4, 0), 0.0, false, HOLD_DROP, true, "car 2.4 m above holds")
@@ -1188,7 +1239,7 @@ func _edges() -> void:
 	_edge(DOOR + Vector3(13, 2.5, 0), 0.0, false, "", false, "car at 13 m and 2.5 m above: no hold, no hint")
 	_edge(DOOR + Vector3(8, 3.9, 0), 0.0, true, HOLD_DROP, true, "helicopter 8 m off, 3.9 m up, holds")
 	_edge(DOOR + Vector3(8.5, 3.9, 0), 0.0, true, "Leć nad krąg", false, "helicopter 8.5 m off: move over the ring")
-	_edge(DOOR + Vector3(8, 4.0, 0), 0.0, true, "Niżej: do 4 m nad nimi (▼ / F)", false, "helicopter 4.0 m up: go down")
+	_edge(DOOR + Vector3(8, 4.0, 0), 0.0, true, "▼ Zejdź poniżej 4 m", false, "helicopter 4.0 m up: go down")
 	_edge(DOOR + Vector3(0, -1.0, 0), 0.0, true, "", false, "helicopter 1.0 m below: no hold, no hint")
 	_edge(DOOR + Vector3(0, -0.9, 0), 0.0, true, HOLD_DROP, true, "helicopter 0.9 m below holds")
 	_edge(DOOR + Vector3(8, -1.0, 0), 0.0, true, "", false, "helicopter 8 m off and 1.0 m below: no hold, no hint")
@@ -1256,7 +1307,7 @@ func _word_lab(city: Dictionary, roofs: Array, n: int, pl: String, gloss: String
 	var kid := tag == "child"
 	_expect((dialogue.speakers[-1] in KIDS) == kid and (dialogue.speakers[-1] in NAMES) != kid, "L %s: said by a %s's name: %s" % [tag, "child" if kid else "grown-up", dialogue.speakers[-1]])
 	hud.abort_pressed.emit()
-	_expect(int(m.state) == Missions.State.RESULT and hud.card == "ZA PÓŹNO" and hud.body.begins_with("Akcja odwołana."), "L %s: called off on the way to the hospital: the failure card: %s" % [tag, hud.card])
+	_expect(int(m.state) == Missions.State.RESULT and hud.card == "AKCJA ODWOŁANA" and hud.body.begins_with("Akcja odwołana."), "L %s: called off on the way to the hospital: the failure card: %s" % [tag, hud.card])
 
 
 func _words() -> void:
@@ -1595,7 +1646,7 @@ func _rest() -> void:
 	hud.press(0)
 	m.board()
 	hud.abort_pressed.emit()
-	_expect(not _pickup().visible and not _dropoff().visible and hud.card == "ZA PÓŹNO", "N called off while aboard: both beacons go, the failure card")
+	_expect(not _pickup().visible and not _dropoff().visible and hud.card == "AKCJA ODWOŁANA", "N called off while aboard: both beacons go, the failure card")
 	hud.press(0)
 	m.board()
 	m.accept()
@@ -1631,7 +1682,8 @@ func _rest() -> void:
 	# `ring_in` takes a line that has not started (IDLE) and closes it.
 	await _fresh()
 	_expect(m.ring_in(30.0) and int(m.state) == Missions.State.CLOSED and is_equal_approx(m.call_in(), 30.0), "N ring_in(30) on a line that has not started: closed, 30 s: %d %.1f" % [int(m.state), m.call_in()])
-	# K after a rescue: NEXT CALL.
+	# K (pad X) after a rescue: the success card's second button, FREE ROAM (Astra 6.3 hunt S3-49; it
+	# was NEXT CALL on both buttons).
 	await _fresh()
 	m.quiet_start(1.0)
 	m.offer(1)
@@ -1640,7 +1692,7 @@ func _rest() -> void:
 	_hold_at(DOOR)
 	_expect(int(m.state) == Missions.State.RESULT and hud.card == "URATOWANI", "N a rescue done: %d" % int(m.state))
 	m.secondary()
-	_expect(int(m.state) == Missions.State.OFFER and m.number == 2, "N K on the success card: NEXT CALL: %d %d" % [int(m.state), m.number])
+	_expect(int(m.state) == Missions.State.CLOSED and hud.card == "", "N K on the success card: FREE ROAM, closed: %d %s" % [int(m.state), hud.card])
 	# Spacer: no clock; the result card counts the time as 0:00 of the fair time.
 	await _fresh()
 	m.quiet_start(1.0)
@@ -1675,6 +1727,9 @@ func _rest() -> void:
 	_expect(m.target_colour() == AMBER, "N colour-safe: the pickup stays amber")
 	m.board()
 	_expect(m.target_colour() == BLUE, "N colour-safe: the drop-off is blue: %s" % m.target_colour().to_html())
+	m.tick(DT, DOOR + Vector3(60, 0, 0), 0.0, false)
+	_expect(hud.status == "Pacjent na pokładzie. Kieruj się do szpitala" and hud.hint_en == "Patient on board. Head to the hospital",
+			"AS08: the blue drop-off is described by destination in both languages")
 	m.tick(DT, DOOR, 0.0, false)
 	_expect(hud.tint == BLUE, "N colour-safe: the status line blue: %s" % hud.tint.to_html())
 	_hold_at(DOOR)

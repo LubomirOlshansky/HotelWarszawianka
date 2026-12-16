@@ -12,6 +12,15 @@
 		"postwar": "9",
 		"office": "11"
 	},
+	"keep_look": [
+		{
+			"at": [
+				-126.0,
+				171.0
+			],
+			"about": "Smolna 23 (OSM apartments, 24 m, the new house by the Aleje tram stop before Rondo de Gaulle'a): its cool grey look from before the house types, F 2026-12-13"
+		}
+	],
 	"types": {
 		"1": {
 			"name": "kamienica",

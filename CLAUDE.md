@@ -38,22 +38,28 @@ delegate file dumps, logs and shot sets and keep the summary. Say which model ea
 
 ## Work and merging
 
+- **Plan with research** (F, 2026-12-13): a gameplay, design or UX change of a day or more, or a
+  new system, starts with skill `design-research` (how other games do it, what fits ours), then
+  the plan, then the critique (docs/WORKFLOW.md "The loop").
 - One item per thread. A question for F that has a safe default is parked as one file
   `docs/questions/YYYY-MM-DD-name.md` (never an edit of `docs/QUESTIONS.md`) and the work goes on
   with the default. Irreversible things, paid tools, device runs and store submissions wait for F's yes.
 - Finished work always gets a PR (unmerged branches get lost). Run `tools/verify.sh --quick` (or
   the steps you touched) before the first push, and push once per fix: every push restarts CI.
+  Wait on CI with one foreground wait of up to ~9.5 min and post only on a change.
 - **Merge your own PR** once `gate` is green on the PR's head sha (the run for that exact commit,
   not an older one). Merge main into the PR only for a real conflict.
 - **Audit GO** (the audit thread) is needed only when the PR touches map data or bakes, shaders,
   per-frame or performance code, save data, platform/export or CI and gates. The audit posts its
-  verdict and the reviewed sha on the PR itself. A GO carries over later commits that only merge
+  verdict and the reviewed sha on the PR itself; ask for its checklist when the PR opens and bring
+  that evidence in one go. A GO carries over later commits that only merge
   main, add docs or sort `tools/ci_steps.txt`; new code gets a re-read.
 - **Code review** (F, 2026-12-11): no Codex review per PR. A daily run at 07:00 Warsaw reviews
-  main's merges since the last reviewed sha in one batch (skill `codex-review`,
+  main's merges since the last reviewed sha in one batch (skill `codex`,
   `tools/codex_review.py --checkpoint`), verifies each finding, fixes S1 at once and S2 that day
   (root cause + guard, usual gate and audit rules) and logs the rest. A store build waits until
-  the review covers its sha. A thread runs the skill on its own PR (`--pr=N`) only when F asks.
+  the accepted review covers its sha. Every Codex run goes through skill `codex`
+  (`tools/codex_run.py`, sign-in by `tools/codex_auth.py`). A thread runs the skill on its own PR (`--pr=N`) only when F asks.
 - **Checks.** Every bug fix removes the root cause and is guarded: extend an existing check
   first; add a new `check_*.gd` only for a failure class nothing covers. A guard asserts an
   invariant, not a hash, an order or an exact count, unless that is the thing protected.
@@ -75,8 +81,8 @@ delegate file dumps, logs and shot sets and keep the summary. Say which model ea
   "Performance budgets").
 - **Downloads are pre-approved** (free dev tools, data, Godot add-ons from official sources): name
   each in the PR with source, size and licence. Add-on rules and the installed list: docs/ADDONS.md.
-  A paid tool or service needs the user's yes. Never write the PixelLab key (or any key) into a
-  file; no project `.mcp.json`; up to 50 PixelLab generations per loop.
+  A paid tool or service needs the user's yes. Never write any key into a
+  file; no project `.mcp.json`. 2D images, icons and portraits are made with Codex image generation.
 - **Content.** Original art, music and writing. Real place names are fine; brands only as
   parodies; affectionate humour, never about real private people; on-screen text in Polish with
   English (warsaw-tone skill).

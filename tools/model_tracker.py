@@ -59,7 +59,7 @@ PACK_BYTES = 1 << 20
 # The whole site's GLB packs (audit, 7 Dec: 123 MB once the walls carried the game's UVs): a ceiling the
 # build fails over, so a later change cannot double the site's size unnoticed.
 MAX_GLB_BYTES = 140_000_000
-REPO_URL = 'https://github.com/LubomirOlshansky/AroundWarsaw/blob/main/'
+REPO_URL = 'https://github.com/LubomirOlshansky/HotelWarszawianka/blob/main/'
 
 STATUS = [  # key, label, colour (the map dots and chips)
     ('done', 'Done', '#2e9e5b'),

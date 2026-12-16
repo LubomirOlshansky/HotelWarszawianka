@@ -464,11 +464,10 @@ const MAZOWIECKA := {
 	"club_maz_bank": [Vector2(-751.0, -460.0), 12, 12.0],
 	"club_maz_lombard": [Vector2(-760.0, -497.0), 10, 10.0],
 }
-## SOWA CLUB and CITY 25 (F's photos, 2026-11-06; landmarks.gd `_build_sowa`): night owls on the
-## pavement in front of the neon pavilion's terrace on Al. Jerozolimskie, on the `club` curve like
-## MAZOWIECKA, with their own lines (`sowa_club`, `talk`). id -> [spot, most people, radius].
+## Night owls on the lawn-side pavement at SOWA CLUB's west door, on the `club` curve
+## like MAZOWIECKA, with their own lines (`sowa_club`, `talk`). id -> [spot, most people, radius].
 const SOWA := {
-	"club_sowa": [Vector2(56.6, 134.2), 10, 4.5],
+	"club_sowa": [Vector2(-83.7, 160.4), 10, 4.5],
 }
 ## The pub crowd's weekday factor *guess*, Monday first, by the night's day (01:00 Saturday is
 ## Friday's night): milder than the clubs', the strip is never empty after work.
@@ -607,8 +606,7 @@ const WEEKDAY := [0.2, 0.2, 0.2, 0.6, 1.0, 1.0, 0.3]
 const STEPS_HOURS := [[10.0, 0.1], [14.0, 0.3], [18.0, 0.6], [23.0, 0.7], [25.0, 0.3], [27.0, 0.05]]
 ## The queue's and the dawn crowd's blacks; the steps' and the square's colours (pedestrians').
 const DARK := ["#1f1f22", "#2b2c2f", "#33302e", "#25272d", "#3a3b3f", "#1c2230", "#2a2433"]
-## Static so a winter take (dev_flags.gd winter_clothes) can swap the summer shirts for coats.
-static var BRIGHT: Array = ["#d8432f", "#2f6fb5", "#e0b23a", "#3b8f5a", "#f2efe8", "#7a4fa8", "#e57aa0", "#c96b2c", "#5aa9c9", "#e8e4d8"]
+const BRIGHT := ["#d8432f", "#2f6fb5", "#e0b23a", "#3b8f5a", "#f2efe8", "#7a4fa8", "#e57aa0", "#c96b2c", "#5aa9c9", "#e8e4d8"]
 const OFFICER_SHIRT := Color("#e8f23a")
 const OFFICER_TROUSERS := 0.1
 const BOUNCER_SHIRT := Color("#141416")
@@ -954,7 +952,7 @@ static func deck_level(hour: float, weekday: int, month: int, rain: bool, open: 
 static func deck_count(max_n: int, hour: float, weekday: int, month: int, rain: bool, open: float, close: float, k := 1.0) -> int:
 	return roundi(max_n * k * deck_level(hour, weekday, month, rain, open, close))
 ## The office crowd's level 0..1: working days only, three waves (the morning rush 7-10, lunch
-## 11:30-14, the evening rush 16-19, all *guesses*); weekends are empty; rain thins it to 0.7
+## 11-14 starting with coffee breaks, the evening rush 16-19, all *guesses*); rain thins it to 0.7
 ## (umbrellas, taxis).
 static func office_level(hour: float, weekday: int, rain: bool) -> float:
 	if weekday > 5:
@@ -963,6 +961,8 @@ static func office_level(hour: float, weekday: int, rain: bool) -> float:
 	var v := 0.0
 	if h >= 7.0 and h < 10.0:
 		v = 1.0 if h >= 8.0 and h < 9.5 else 0.6
+	elif h >= 11.0 and h < 11.5:
+		v = 0.25
 	elif h >= 11.5 and h < 14.0:
 		v = 0.8 if h >= 12.0 and h < 13.5 else 0.4
 	elif h >= 16.0 and h < 19.0:
@@ -986,11 +986,14 @@ static func office_tag(hour: float, rain: bool) -> String:
 	return "evening"
 
 
-## Marszałkowska's tram platforms: the commute curve, a weekend (Sat 0.6, Sun 0.4) and rain
-## (people wait, so the platforms fill: x1.2, capped at 1).
-static func stop_level(hour: float, weekday: int, rain: bool) -> float:
+## Tram platforms: the commute curve, a weekend (Sat 0.6, Sun 0.4) and rain (people wait, so the
+## platforms fill: x1.2, capped at 1). `marsz`: Marszałkowska's own platforms also keep a busier
+## weekday 11:00 hour (S3, the game's opening hour); every other platform keeps the plain curve.
+static func stop_level(hour: float, weekday: int, rain: bool, marsz := false) -> float:
 	var w := 1.0 if weekday <= 5 else (0.6 if weekday == 6 else 0.4)
-	return minf(curve_at("commute", hour) * w * (1.2 if rain else 1.0), 1.0)
+	var late := marsz and weekday <= 5 and floori(fposmod(hour, 24.0)) == 11
+	var level := 0.5 if late else curve_at("commute", hour)
+	return minf(level * w * (1.2 if rain else 1.0), 1.0)
 
 
 ## A polygon's area (m², flat x, z pairs).
@@ -2977,7 +2980,7 @@ func tick(step: float) -> void:
 					lvl = campus_level(hour, weekday, month if live else 0, rain)
 				want = roundi(int(s["max"]) * k * lvl)
 			"stop":
-				want = roundi(int(s["max"]) * k * maxf(stop_level(hour, weekday, rain), float(s.get("floor", 0.0))))
+				want = roundi(int(s["max"]) * k * maxf(stop_level(hour, weekday, rain, String(s["id"]).begins_with("stop_marsz")), float(s.get("floor", 0.0))))
 			"office":
 				want = office_count(int(s["max"]), hour, weekday, rain, k)
 			"meet":
@@ -3323,23 +3326,27 @@ func _police_site(s: Dictionary, eye2: Vector2) -> void:
 
 # --- the dawn crowd ------------------------------------------------------------------------
 
+## Release the shared walk figures and their umbrellas when a walk ends or hands over.
+func _end_walk() -> void:
+	walk_mode = ""
+	walkers.clear()
+	_walk_mm.visible_instance_count = 0
+	_walk_mmi.visible = false
+	Models.rain_sync(_walk_umb, _walk_mmi, false)
+
+
 func _dawn(hour: float, weekday: int, live: bool, look: String, step: float, eye2: Vector2) -> void:
 	var on: bool = dawn_time(hour, weekday, live, look) and not (_route_in.get("to", []) as Array).is_empty()
 	if on != dawn_on:
 		dawn_on = on
+		if on or walk_mode == "dawn":
+			_end_walk()
 		if on:
-			walkers.clear()  # the office crowd or the students, if they were out
 			walk_mode = "dawn"
 			office_on = false
 			campus_on = false
-		elif walk_mode == "dawn":
-			walk_mode = ""
 		if log_on:
 			print("night: the dawn crowd %s" % ("comes out" if on else "goes home"))
-		if not on:
-			walkers.clear()
-			_walk_mm.visible_instance_count = 0
-			_walk_mmi.visible = false
 	if not on:
 		return
 	if routes.is_empty():
@@ -3382,14 +3389,10 @@ func _office(hour: float, weekday: int, rain: bool, step: float, eye2: Vector2) 
 	var on := has_ends and not dawn_on and count > 0 and _office_box.grow(OFFICE_NEAR).has_point(eye2)
 	if on != office_on:
 		office_on = on
+		if on or walk_mode == "office":
+			_end_walk()
 		if on:
-			walkers.clear()
 			walk_mode = "office"
-		elif walk_mode == "office":
-			walk_mode = ""
-			walkers.clear()
-			_walk_mm.visible_instance_count = 0
-			_walk_mmi.visible = false
 		if log_on:
 			print("night: the office crowd %s" % ("comes out" if on else "goes home"))
 	if not on:
@@ -3429,14 +3432,10 @@ func _campus(hour: float, weekday: int, month: int, rain: bool, step: float, eye
 	var on := has_ends and not dawn_on and not office_on and count > 0 and _campus_box.grow(CAMPUS_NEAR).has_point(eye2)
 	if on != campus_on:
 		campus_on = on
+		if on or walk_mode == "campus":
+			_end_walk()
 		if on:
-			walkers.clear()
 			walk_mode = "campus"
-		elif walk_mode == "campus":
-			walk_mode = ""
-			walkers.clear()
-			_walk_mm.visible_instance_count = 0
-			_walk_mmi.visible = false
 		if log_on:
 			print("night: the students %s" % ("come out" if on else "go in"))
 	if not on:

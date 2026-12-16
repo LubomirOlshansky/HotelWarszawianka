@@ -46,6 +46,8 @@ const Fakes := preload("res://tools/fakes.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const Car := preload("res://scripts/car.gd")
 
 const DT := 1.0 / 60.0
 const MAP_FILE := "res://map/centrum.json"
@@ -68,7 +70,7 @@ const WIN_GREEN := Color("#56d68a")
 const LOSE_RED := Color("#e2574c")
 const LOCKED_GREY := Color("#9a93ab")
 const GOLD := Color("#ffcf3a")
-const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q"]
+const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R"]
 const GROUNDED := ["Najpierw dokończ wyścig", "Finish the race first"]
 const HALINA_APPROACH := "Panie, mrugnij pan, to się ścigamy do bazaru!"
 const HALINA_CHALLENGE := ["Mój Paszat nie kopci, on się rozgrzewa. Jedziemy %s!", "Z Niemiec, od jednego pana, nieklepany. Jedziemy %s!"]
@@ -128,14 +130,17 @@ class PlayBubbles extends Fakes.Bubbles:
 		tagged.erase(anchor)
 
 
-## wallet.gd's ladder (the rungs beaten, by id) and its `changed` signal, which rivals.gd listens to.
-class PlayWallet extends Fakes.Wallet:
-	signal changed(zl: int, respect: int, gained: int)
-	var ladder := {}
+## The real settlement and write counting, with the payments kept for the card checks.
+class PlayWallet extends Wallet:
+	var payments: Array = []
+
+	func _init() -> void:
+		persistent = false
+		zl = 0
 
 	func pay(amount: int, gain := 0, kind := "") -> void:
+		payments.append([amount, gain, kind])
 		super(amount, gain, kind)
-		changed.emit(money, respect, amount)
 
 
 ## car.gd as rivals.gd drives and asks it: the lights, the autopilot's fields, the top speed.
@@ -152,6 +157,12 @@ class PlayCar extends Fakes.Car:
 
 	func flash_lights() -> void:
 		flashes += 1
+
+	func relocate(to: Transform3D) -> void:
+		global_transform = to
+		vel = Vector3.ZERO
+		forward_speed = 0.0
+		reset_physics_interpolation()
 
 
 ## time_of_day.gd's `mode` and `lights_on`, and its predicates (night audit PR 3) by the game's rule.
@@ -238,11 +249,12 @@ func _run() -> void:
 	_part_run("O", _o_six)
 	_part_run("P", _route_records)
 	_part_run("Q", _q_first_v2)
+	_part_run("R", _polna_boundary)
 	for part: String in PARTS:
 		if (_only.is_empty() or part in _only) and not _marks.has(part):
 			problems.append("part %s did not run to its end (a script error?)" % part)
 	if problems.is_empty():
-		print("check_rivals: OK (%d checks; A-P, %.1f s)" % [_n, (Time.get_ticks_msec() - t0) / 1000.0])
+		print("check_rivals: OK (%d checks; %.1f s)" % [_n, (Time.get_ticks_msec() - t0) / 1000.0])
 		quit(0)
 	else:
 		print("check_rivals: PROBLEMS")
@@ -579,7 +591,7 @@ func _a_win() -> void:
 	_ok(_dir.targeted() == _rv, "the race: the director's target is rivals")
 	_ok(_rv._beacon.visible, "the race: the beacon is up")
 	_ok(_hud.status != "" and _hud.status_title.begins_with("WYŚCIG · "), "the race: the status line is up")
-	_ok(_hud.badge == "1ST" or _hud.badge == "2ND", "the race: the status line carries the place (%s)" % _hud.badge)
+	_ok(_hud.badge == "1/2" or _hud.badge == "2/2", "the race: the status line carries the place (%s)" % _hud.badge)
 	_ok(_hud.count.contains(":") and _hud.count.contains("."), "the race: the status line carries the clock (%s)" % _hud.count)
 	_eq(_rv.grounded(), GROUNDED, "the race: grounded()")
 	_eq(_dir.grounded(), GROUNDED, "the race: the director refuses the helicopter the same")
@@ -614,7 +626,7 @@ func _a_win() -> void:
 	_ok(HALINA_LOSE.any(func(l: String) -> bool: return _hud.body.contains("„%s”" % l)), "the win card quotes Janusz's grudging line")
 	_ok(HALINA_LOSE.has(_bub.said.back()), "the rival talks back with a grudging line (%s)" % str(_bub.said.back()))
 	_eq(_wallet.payments, [[60, 20, "race"]], "the win pays Janusz's stake and a rematch's respect, once")
-	_eq(_wallet.money, 60, "the wallet has the stake")
+	_eq(_wallet.zl, 60, "the wallet has the stake")
 	_ok(_wallet.best.size() == 1, "the win records one course time")
 	_eq(_hud.arts, 1, "the win card has the picture of both ways")
 	_eq(_hud.status, "", "the result: the status line is down")
@@ -752,7 +764,7 @@ func _c_lose() -> void:
 	_ok(_hud.body_en.contains(" m short"), "the lose card's English says how far short")
 	_ok(HALINA_WIN.has(_bub.said.back()), "Janusz gloats in a bubble")
 	_eq(_wallet.payments.size(), 0, "no stake is paid for a loss")
-	_eq(_wallet.money, 0, "the wallet is empty")
+	_eq(_wallet.zl, 0, "the wallet is empty")
 	_ok(_wallet.ladder.is_empty(), "no rung is beaten")
 	_eq(_rv.ladder.lost_streak(0), 1, "the loss counts toward the easier rematch")
 	# The player's rivals level (docs/design/race-difficulty.md), read by the next race's `_tuning`:
@@ -765,7 +777,7 @@ func _c_lose() -> void:
 	_ok(hard[3] == Ladder.HARDER and is_equal_approx(float(hard[2]), Ladder.ease_of(1)), "HARDER keeps the rematch's ease: %s" % [hard])
 	_rv.settings = null
 	_ok(_rv._tuning()[3] == Ladder.NORMAL, "no settings: NORMAL")
-	_ok(_wallet.saves > 0, "the loss was saved")
+	_ok(_wallet.write_count() > 0, "the loss was saved")
 	_eq(_hud.arts, 1, "the lose card has the picture of both ways")
 	_eq(_hud.status, "", "the status line is down")
 	_ok(not _rv._beacon.visible, "the beacon is down")
@@ -856,6 +868,53 @@ func _d_give_up() -> void:
 	_eq(_hud.cards.size(), 2, "two cards in the two races")
 	_run_frames(1)
 	_eq(_seq.back(), 0, "back to CRUISE")
+
+
+## Polna's first junction behind the barrier only leads back to the closed road.
+## The rival can back on to node 186, or remain boxed in while the player races on.
+func _polna_boundary() -> void:
+	const OUT := 100
+	const REAR := 4807
+	const DEAD_END := 138
+	const JUNCTION := 186
+	if _graph.e_name[OUT] != "Polna" or _graph.e_b[REAR] != DEAD_END or _graph.e_a[REAR] != JUNCTION \
+			or _graph.node_out[DEAD_END] != PackedInt32Array([OUT]):
+		_ok(false, "the Polna fixture is missing")
+		return
+	for boxed in [false, true]:
+		_race_on(JANUSZ, 0, LOSE_PACE)
+		_auto = false
+		var racer := _rv._racer
+		var d: Traffic.Driver = racer.d
+		var shut := _graph.e_shut[OUT]
+		_graph.e_shut[OUT] = _graph.e_s1[OUT] - 2.0
+		_traffic._enter_edge(d, OUT, 0, _graph.e_shut[OUT] - 1.0 - d.length * 0.5)
+		_traffic._place(d)
+		_car.global_position = d.pos + Vector3(-15.0, 0.0, 15.0)
+		var found_rear := _until(func() -> bool: return d.edge == REAR, 950, "the rival physically backs onto Polna 4807")
+		_ok(found_rear >= 0 and _traffic.remaining(d) == INF and not d.edge_failed,
+				"Polna's first dead end continues recovery without an immediate failure")
+		if boxed:
+			var blocker := _traffic.add_police(REAR, 0, d.s - 7.0)
+			blocker.held = true
+			_until(func() -> bool: return d.edge_failed, 2400, "the boxed-in rival reports a debug stall")
+			_ok(d.edge == REAR and d.edge_failed and d.edge_visits.is_empty(),
+					"the rival remains stranded without a jump")
+		else:
+			_until(func() -> bool: return d.edge != REAR and _graph.e_b[d.edge] == JUNCTION and d.next_edge >= 0,
+					1000, "the rival backs to node 186 and finds a way on")
+			_ok(_traffic.remaining(d) < INF and not d.edge_failed and d.edge_visits.is_empty(),
+					"Polna recovery reaches a usable route by driving")
+		_ok(_rv.state == Rivals.State.RACE and not racer.home and _wallet.payments.is_empty()
+				and _wallet.ladder.is_empty() and _rv.ladder.lost_streak(0) == 0 and _rv.first_result == "",
+				"boundary recovery leaves the running result and progress alone")
+		_finish_now()
+		_ok(_reach(5, 60), "the player can win after the Polna recovery hold")
+		_ok(_hud.card.begins_with("WYGRANA") and _hud.card_en == "Win · 1st",
+				"the Polna result uses the normal win card")
+		_ok(_wallet.payments.size() == 1 and _rv.ladder.lost_streak(0) == 0 and _rv.first_result == "",
+				"the Polna win pays the ordinary reward and leaves first-race progress alone")
+		_graph.e_shut[OUT] = shut
 
 
 # --- E. what holds a challenge back ------------------------------------------------------------------
@@ -1229,29 +1288,48 @@ func _h_final() -> void:
 	_eq(_rv._beacon._ring_radius, 14.0, "a bridge's ring is 14 m")
 	_eq(_rv._beacon._colour, GOLD, "the final's flag is gold")
 	_ok(_hud.routes_set > 0, "the final's way is on the minimap in the countdown")
+	_ok(_hud.route_ids.size() == _hud.route.size() and not _hud.route_ids.is_empty() and _hud.route_ids[0] >= 0,
+			"the final publishes the lane ids with the race route")
 	_eq(_rv.target_colour(), GOLD, "the target is gold")
 	_ok(_rv.main_target(false), "the final is the main line's")
 	_eq(_rv.stop_spot(), INF3, "no stop ring")
 	_ok(_reach(4, 400), "the final's race")
 	_run_frames(30)
-	_ok(_hud.status_title == "MOST 1/3 · TRZY MOSTY" and (_hud.badge == "1ST" or _hud.badge == "2ND"), "the race's status line has the place (%s)" % _hud.badge)
+	_rv._racer.d.edge_failed = true
+	_rv._run_tick(DT)
+	_ok(_rv.state == Rivals.State.RACE and _rv._cp == 0 and not _rv.ladder.final_won()
+			and _wallet.payments.is_empty(), "a rival stall leaves the final's story and checkpoints open")
+	_ok(_hud.status_title == "MOST 1/3 · TRZY MOSTY" and (_hud.badge == "1/2" or _hud.badge == "2/2"), "the race's status line has the place (%s)" % _hud.badge)
 	# The three bridges and the finish, by putting the car on each (Seba cannot be there in the time).
 	for k in cps.size():
 		var routes0 := _hud.routes_set
 		_car.global_position = cps[k]["pos"]
-		_run_frames(20)
+		_rv._rank_timer = 0.2
+		_frame()
+		_eq(_rv._cp, k + 1, "bridge %d counts between ranking ticks" % (k + 1))
+		_run_frames(19)
 		_ok(_hud.routes_set > routes0, "a new way is drawn on the minimap after bridge %d" % (k + 1))
 		_ok(_hud.toasts.has("MOST %d/3 · %s" % [k + 1, cps[k]["pl"]]), "bridge %d is counted and toasted" % (k + 1))
 		_ok(_rv.target_position() == (cps[k + 1]["pos"] if k + 1 < cps.size() else _rv.final_route.finish["pos"]), "the target moves on after bridge %d" % (k + 1))
 		_eq(int(_rv.state), 4, "still racing after bridge %d" % (k + 1))
 	_eq(_rv.target_colour(), GOLD, "the finish is gold")
+	# Both cars arrive during the same frame, between HUD ranking ticks.
+	_rv._racer.leg = _rv.final_route.legs.size() - 1
+	_rv._drivers[SEBA].arrived = true
 	_car.global_position = _rv.final_route.finish["pos"]
-	_run_frames(20)
-	_eq(int(_rv.state), 5, "the finish wins the final")
+	_rv._rank_timer = 0.2
+	_rv._rival_left = 90.0
+	_rv._v_rival = 20.0
+	var writes := _wallet.write_count()
+	_rv._track_final(DT)
+	_eq(int(_rv.state), 5, "the finish is checked between ranking ticks")
+	_eq(_wallet.write_count() - writes, 1, "the final's record, ladder win and pay write together")
 	_card_is_result("TRZY MOSTY · WYGRANA", "Three bridges · Win", GOLD)
 	_ok(_hud.body.begins_with("KORONA NOCNEJ WARSZAWY TWOJA!"), "the first win is crowned (%s)" % _hud.body)
 	_ok(_hud.body.contains("+500 zł"), "the final's stake is on the card")
 	_ok(_hud.body_en.begins_with("The crown of Warsaw by night is yours!"), "the English crown")
+	_ok(_hud.body.contains(", o 0,0 s przed Sebą.") and _hud.body_en.contains(", 0.0 s ahead of Seba."),
+			"the tied final displays a zero margin in both languages (%s)" % _hud.body_en)
 	_eq(_wallet.payments, [[500, 250, "race"]], "the final pays 500 zł and 250 respect once")
 	_ok(_rv.ladder.final_won(), "the final is on the ladder as won")
 	_ok(not _rv.final_on, "final_on is cleared")
@@ -1266,6 +1344,12 @@ func _h_final() -> void:
 	_ended("OK after the final")
 	_ok(_rv.raced(), "the final counts as raced")
 	_eq(_wallet.payments.size(), 1, "one payment in all")
+	_ok(_rv.start_final_now(3) and _reach(4, 600), "the final can be raced again")
+	_car.global_position = cps.back()["pos"]
+	_frame()
+	_finish_now()
+	_eq(_wallet.payments, [[500, 250, "race"], [500, Ladder.REMATCH_GAIN, "race"]], "winning the final again pays only the rematch respect")
+	_press_ok()
 	# Given up.
 	_new_world(true, WIN_PACE, true)
 	_rv.preset_ladder(6)
@@ -1417,11 +1501,11 @@ func _j_stages() -> void:
 	_car.global_position = fin + Vector3(50.0, 0.0, 0.0)
 	_run_frames(30)
 	_eq(int(_rv.state), 4, "50 m from the finish is not home")
-	_eq(_hud.badge, "1ST", "nearer the finish than the rival: first")
+	_eq(_hud.badge, "1/2", "nearer the finish than the rival: first")
 	_ok(_hud.status.contains("Janusz z Paszatem") and _hud.status.contains(" za tobą"), "first: the hint says how far behind she is (%s)" % _hud.status)
 	_car.global_position = fin + Vector3(6000.0, 0.0, 0.0)
 	_run_frames(30)
-	_eq(_hud.badge, "2ND", "farther than the rival: second")
+	_eq(_hud.badge, "2/2", "farther than the rival: second")
 	_ok(_hud.status.contains("Janusz z Paszatem") and _hud.status.contains(" przed tobą"), "second: the hint says she is ahead (%s)" % _hud.status)
 	# In the air the finish does not count; landed, it does.
 	_car.global_position = fin
@@ -1673,6 +1757,10 @@ func _m_rollup() -> void:
 	_run_frames(10)
 	_rv.flash()
 	_ok(_reach(4, 800), "the first race")
+	_rv._racer.d.edge_failed = true
+	_rv._run_tick(DT)
+	_ok(_rv.state == Rivals.State.RACE and _rv.first_race and _rv.first_result == ""
+			and _wallet.ladder.is_empty(), "a rival stall does not resolve the guided story race")
 	_finish_now()
 	_ok(_reach(5, 60), "the first race is won")
 	_eq(_rv.first_result, "won", "the guided first race's result is kept")
@@ -1757,16 +1845,54 @@ func _o_six() -> void:
 	_eq(over, [["Mordor Mike", false]], "race_over: Mike, lost (a race given up counts as raced)")
 	_press_ok()
 	_ended("OK after Mike")
-	# REWANŻ: the same start, the same finish.
-	_race_on(SLOIK, 0, LOSE_PACE)
+	# REWANŻ: use a course in the range where the guided finish's fallback used to pick again.
+	_new_world(true, LOSE_PACE)
+	_rv.rival = SLOIK
+	var driver: Traffic.Driver = _rv._drivers[SLOIK]
+	var home := _car.global_position
+	var far_finish := false
+	for offset: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		_car.global_position = home + offset * 100.0
+		if not _rv.put_ahead(SLOIK):
+			continue
+		for k in _rv._finishes.size():
+			_rv._races = k
+			var candidate := _rv._pick_finish(driver)
+			var metres := _graph.remaining(_rv._distances(candidate["node"]), driver.edge, driver.s)
+			if metres <= Rivals.FIRST_FAR or metres > 1800.0:
+				continue
+			_rv._races += 1
+			far_finish = candidate != _rv._pick_finish(driver)
+			_rv._races = k
+			if far_finish:
+				break
+		if far_finish:
+			break
+	_ok(far_finish, "a 1600–1800 m course would change if picked again")
+	_rv.start_race(SLOIK)
 	var start: Transform3D = _rv._rematch["car"]
-	var fin := str(_rv._finish["name"])
+	var fin: Dictionary = _rv._finish.duplicate()
 	_ok(_reach(5, 16000), "the slow ghost loses to Słoik")
+	var submerged := Car.new()
+	_world.add_child(submerged)
+	submerged.global_position = start.origin + Vector3(70.0, -2.0, 0.0)
+	submerged.in_water = true
+	submerged.water_tow_wait = 0.01
+	submerged.vel = Vector3(2.0, 0.0, 1.0)
+	submerged.velocity = submerged.vel
+	submerged.forward_speed = 2.0
+	_rv.car = submerged
 	_hud.press(0)
 	_eq(int(_rv.state), 2, "REWANŻ: the challenge again")
 	_eq(_rv.rival, SLOIK, "REWANŻ: against Słoik")
-	_eq(str(_rv._finish["name"]), fin, "REWANŻ: to the same finish")
-	_ok(_car.global_position.distance_to(start.origin) < 0.5, "REWANŻ: the car is back at the start")
+	_eq(_rv._finish, fin, "REWANŻ: the exact stored finish")
+	_ok(submerged.global_transform.is_equal_approx(start), "REWANŻ: the car is back at the start")
+	_ok(not submerged.in_water and submerged.water_tow_wait < 0.0, "REWANŻ: the car is dry and the tow is cancelled")
+	_ok(submerged.vel == Vector3.ZERO and submerged.velocity == Vector3.ZERO and submerged.forward_speed == 0.0,
+			"REWANŻ: the car's motion is reset")
+	_car.relocate(submerged.global_transform)
+	_rv.car = _car
+	submerged.free()
 	_ok(_reach(3, 400), "REWANŻ: the countdown")
 	_cross()
 	_press_ok()
@@ -1824,8 +1950,13 @@ func _o_six() -> void:
 	_ended("NOC on the sixth win")
 	# Janusz's first win: the card's NEXT button calls out the next rival (the ladder's name and stake).
 	_race_on(JANUSZ, 0)
+	_rv.ladder.note_result(0, false)
+	var writes := _wallet.write_count()
 	_finish_now()
 	_ok(_reach(5, 60), "Janusz beaten for the first time")
+	_eq(_wallet.write_count() - writes, 1, "a street win saves the record, streak, ladder and pay together")
+	_ok(_rv.ladder.beaten(0) and _rv.ladder.lost_streak(0) == 0, "the first win is banked and clears the losing streak")
+	_eq(_wallet.payments, [[60, Ladder.WIN_GAIN, "race"]], "the first win pays the full respect")
 	var sloik := Ladder.RUNGS[1]
 	_eq(Array(_hud.button_words), ["NASTĘPNY: SŁOIK · %d zł|Next: Słoik · %d zł" % [sloik["stake"], sloik["stake"]], "OK"], "Janusz's win offers the next rival")
 	_ok(_hud.stacked, "the NEXT card's buttons are one under the other")

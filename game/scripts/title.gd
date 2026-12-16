@@ -1,6 +1,6 @@
 extends CanvasLayer
-## The title screen on a normal launch: a chrome "AROUND WARSAW" wordmark (WORDMARK) and the
-## tagline under it, over a striped setting sun, the Warsaw skyline (the Palace of Culture against the
+## The title screen on a normal launch: the reel logo (LOGO, "Around" in neon script over a chrome
+## WARSAW, the one on the Reels; F 2026-12-13) and the tagline under it, over a striped setting sun, the Warsaw skyline (the Palace of Culture against the
 ## sun), a neon perspective grid, and a palm in silhouette (the artificial palm on
 ## Rondo de Gaulle'a). The city builds behind it; once it is ready, a tap or any
 ## key fades the title out ("TAP TO DRIVE / DOTKNIJ, BY JECHAĆ").
@@ -39,7 +39,34 @@ const TAGLINE_EN := "Drive, fly and discover the real Warsaw"
 ## read here with FileAccess (no script preloaded: the boot scene waits for this one); main.gd
 ## hands `set_done` the tags this save has done, and those tips go last.
 const TIPS_FILE := "res://data/tips.json"
-const TIP_EVERY := 4.0
+const TIP_EVERY := 5.0
+## The tip's fade in and out (s).
+## The night ink of the poster: the neon words' rim, the haze under the tip, the ready ticket's glass.
+const NIGHT := Color("#14053a")
+const TIP_FADE_IN := 0.45
+const TIP_FADE_OUT := 0.3
+## The reel logo (tools/reel/render.mjs, the stacked wordmark), a texture: no script for the boot scene.
+const LOGO := "res://art/ui/logo_stacked.png"
+
+## Design system v2 (F 2026-12-13: "make it like the screens in great games, more hints"): the tip
+## is a ticket card with the topic's picture (tips.json `icon`, `kind`), a tap on it shows the next;
+## the load is one bar at the bottom that turns into the gold KONTYNUUJ / DOTKNIJ, BY JECHAĆ; a tap
+## while it loads is kept (`queued`) and the game goes by itself once the city is in (a second tap
+## on the bar takes it back). Sizes in points (`_pt`, a point = the screen's height / 390).
+var _pt := 1.0
+var _card: Control
+var _tip_kind: Label
+var _go: Control
+var _aside: Label
+## A tap during the load: go as soon as the city is ready.
+var queued := false
+## The word over every tip card (tips.json `kicker`, [pl, en]).
+var _kicker: Array = ["", ""]
+## The bar's words (tips.json "bar": loading, a tap kept while loading, ready), [pl, en] each.
+var _bar_words: Dictionary = {}
+## The bar is the gold button now (ready, or the question's answer to come).
+var _gold := false
+var _logo: TextureRect
 
 ## The player picked a language here (POLSKI / ENGLISH, top right): main.gd keeps it (settings.gd `lang`).
 signal language_chosen(code: String)
@@ -51,8 +78,6 @@ var touch_off := false
 var _root: Control
 var _backdrop: ColorRect
 var _palm: Control
-var _mark: Label
-var _shadow: Label
 ## The tagline's two lines (the rename, 2026-10-30): Polish, and English under it.
 var _tag_pl: Label
 var _tag_en: Label
@@ -119,10 +144,8 @@ var _ph_ms := 1.0
 var _ph_t0 := 0
 ## This launch's phase times (ms).
 var took: Dictionary = {}
-## F 2026-11-23: a plain loader, no Syrenka and nothing moving but the fill: a thin pale track
-## with a cyan fill.
-var _bar_plate: Panel
-var _bar_fill: ColorRect
+## The bar under everything (the `_go` plate, named "loading_bar").
+var _bar_plate: Control
 ## The loading tips (tips.json `tips`), in the order they show; the one up now, and for how long.
 var tips: Array = []
 var _tip: Label
@@ -154,39 +177,46 @@ func _ready() -> void:
 	_palm.draw.connect(_draw_palm)
 	_root.add_child(_palm)
 
-	var font := FontVariation.new()
-	font.base_font = ThemeDB.fallback_font
-	font.variation_embolden = 1.1
-	font.variation_transform = Transform2D(Vector2(1.0, 0.0), Vector2(-0.2, 1.0), Vector2.ZERO)
-	font.spacing_glyph = 2
-	_shadow = _make_label(font)
-	_mark = _make_label(font)
-	var chrome := ShaderMaterial.new()
-	chrome.shader = load("res://shaders/chrome.gdshader")
-	_mark.material = chrome
+	_logo = TextureRect.new()
+	_logo.name = "logo"
+	_logo.texture = load(LOGO) as Texture2D
+	_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_logo)
 
-	_tag_pl = _make_label(ThemeDB.fallback_font)
-	_tag_en = _make_label(ThemeDB.fallback_font)
-	_prompt = _make_label(ThemeDB.fallback_font)
-	_prompt_pl = _make_label(ThemeDB.fallback_font)
-	_line = _make_label(ThemeDB.fallback_font)
-	_tip = _make_label(ThemeDB.fallback_font)
+	var ui := UiKit.font_for(500)
+	var ui_bold := UiKit.font_for(600)
+	_tag_pl = _make_label(ui)
+	_tag_en = _make_label(ui)
+	_go = Control.new()
+	_go.name = "loading_bar"
+	_go.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_go.draw.connect(_draw_go)
+	_root.add_child(_go)
+	_bar_plate = _go
+	_prompt = _make_label(ui_bold)
+	_prompt_pl = _make_label(ui)
+	_line = _make_label(ui)
+	_aside = _make_label(ui)
+	_aside.name = "aside"
+	_card = Control.new()
+	_card.name = "tip_card"
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.draw.connect(_draw_card)
+	_root.add_child(_card)
+	_tip_kind = _make_label(ui_bold)
+	_tip = _make_label(ui)
 	_tip.name = "tip"
+	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for l: Label in [_tip_kind, _tip]:
+		_root.remove_child(l)
+		_card.add_child(l)
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(TIPS_FILE))
 	if d is Dictionary:
 		tips = (d as Dictionary).get("tips", [])
-	_bar_plate = Panel.new()
-	_bar_plate.name = "loading_bar"
-	_bar_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = UiKit.EDGE  # a thin pale track
-	plate.set_corner_radius_all(4)
-	_bar_plate.add_theme_stylebox_override("panel", plate)
-	_root.add_child(_bar_plate)
-	_bar_fill = ColorRect.new()
-	_bar_fill.color = UiKit.NEON_CYAN
-	_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bar_plate.add_child(_bar_fill)
+		_kicker = (d as Dictionary).get("kicker", ["", ""])
+		_bar_words = (d as Dictionary).get("bar", {})
 	_new_btn = _make_button()
 	_yes_btn = _make_button()
 	_no_btn = _make_button()
@@ -212,7 +242,7 @@ func _make_label(font: Font) -> Label:
 ## Save and resume: a label dressed as a kit button (docs/design/ui-kit.md: the title's buttons
 ## are the game's buttons); its kind is set in `_dress`. Hidden until used.
 func _make_button() -> Label:
-	var l := _make_label(ThemeDB.fallback_font)
+	var l := _make_label(UiKit.font_for(600))
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.visible = false
 	return l
@@ -225,7 +255,9 @@ func _dress(b: Label, kind: int, k: float) -> void:
 	b.add_theme_constant_override("outline_size", 0)
 
 
-## Everything is placed from the screen size, inside the safe area (notch, home bar).
+## Everything is placed from the screen size, inside the safe area (notch, home bar), in points
+## (`_pt`): the logo and tagline on top, the language buttons top right, the tip card over the bar,
+## the bar (later KONTYNUUJ) bottom centre and NOWA GRA beside it. Every button is 44 pt or more.
 func _layout() -> void:
 	var size := get_viewport().get_visible_rect().size
 	_safe = Rect2(Vector2.ZERO, size)
@@ -236,116 +268,155 @@ func _layout() -> void:
 		_safe = Rect2(Vector2(area.position) * k, Vector2(area.size) * k)
 	(_backdrop.material as ShaderMaterial).set_shader_parameter("aspect", size.x / maxf(size.y, 1.0))
 	var h := size.y
-	var fs := int(minf(h * 0.12, _safe.size.x * 0.072))
-	for l in [_mark, _shadow]:
-		l.text = WORDMARK
-		l.add_theme_font_size_override("font_size", fs)
-		l.add_theme_constant_override("outline_size", maxi(4, int(fs * 0.1)))
-		l.position = Vector2(_safe.position.x, h * 0.05)  # 0.07 before the tagline (2026-10-30)
-		l.size = Vector2(_safe.size.x, fs * 1.6)
-	_mark.add_theme_color_override("font_color", Color.WHITE)
-	_mark.add_theme_color_override("font_outline_color", Color("#2a0838"))
-	_shadow.add_theme_color_override("font_color", Color("#ff2fa0"))
-	_shadow.add_theme_color_override("font_outline_color", Color("#ff2fa0"))
-	_shadow.position += Vector2(fs * 0.06, fs * 0.08)
-	# The chrome gradient spans the capitals: from the cap top to the baseline.
-	var font: Font = _mark.get_theme_font("font")
-	var ascent := font.get_ascent(fs)
-	var chrome := _mark.material as ShaderMaterial
-	chrome.set_shader_parameter("top", ascent - fs * 0.74)
-	chrome.set_shader_parameter("bottom", ascent)
+	var pt := maxf(h / 390.0, 0.5)
+	_pt = pt
+	_kpt = pt
+	var outline := NIGHT
 
-	# The tagline under the wordmark, in the prompt's colours: Polish ~14 pt, English ~12 pt
-	# (h / 420 is about a point on the phones), each with a dark outline over the sun.
-	var ts := int(maxf(h * 0.034, 13.0))
-	var tag_top := h * 0.05 + fs * 1.22  # under the caps' pink shadow; both lines clear the Palace's spire
+	# The logo: 262 pt wide on the iPhone, never over a third of the height.
+	var lw := minf(262.0 * pt, minf(_safe.size.x * 0.5, h * 0.3 * 2.285))
+	_logo.size = Vector2(lw, lw / 2.285)
+	_logo.position = Vector2(size.x * 0.5 - lw * 0.5, _safe.position.y + 6.0 * pt)
+	var ts := UiKit.px(UiKit.T_META, pt)
 	_tag_pl.text = Lang.pick(TAGLINE_PL, TAGLINE_EN)
 	_tag_pl.add_theme_font_size_override("font_size", ts)
 	_tag_pl.add_theme_color_override("font_color", Color("#7ff6ff"))
-	_tag_pl.add_theme_color_override("font_outline_color", Color("#14053a"))
-	_tag_pl.add_theme_constant_override("outline_size", maxi(3, int(ts * 0.24)))
-	_tag_pl.position = Vector2(_safe.position.x, tag_top)
+	_tag_pl.add_theme_color_override("font_outline_color", outline)
+	_tag_pl.add_theme_constant_override("outline_size", maxi(3, int(ts * 0.28)))
+	_tag_pl.position = Vector2(_safe.position.x, _logo.position.y + _logo.size.y + 2.0 * pt)
 	_tag_pl.size = Vector2(_safe.size.x, ts * 1.4)
 	_tag_en.text = ""  # one language (lang.gd)
-	_tag_en.add_theme_font_size_override("font_size", int(ts * 0.84))
-	_tag_en.add_theme_color_override("font_color", Color("#ffb3e6"))
-	_tag_en.add_theme_color_override("font_outline_color", Color("#14053a"))
-	_tag_en.add_theme_constant_override("outline_size", maxi(3, int(ts * 0.2)))
-	_tag_en.position = Vector2(_safe.position.x, tag_top + ts * 1.18)
-	_tag_en.size = Vector2(_safe.size.x, ts * 1.3)
+	_tag_en.size = Vector2.ZERO
 
-	var ps := int(maxf(h * 0.04, 14.0))
-	_prompt.add_theme_font_size_override("font_size", ps)
-	_prompt.add_theme_color_override("font_color", Color("#7ff6ff"))
-	_prompt.add_theme_color_override("font_outline_color", Color("#14053a"))
-	_prompt.add_theme_constant_override("outline_size", maxi(3, int(ps * 0.22)))
-	_prompt_pl.add_theme_font_size_override("font_size", int(ps * 0.72))
-	_prompt_pl.add_theme_color_override("font_color", Color("#ffb3e6"))
-	_prompt_pl.add_theme_color_override("font_outline_color", Color("#14053a"))
-	_prompt_pl.add_theme_constant_override("outline_size", maxi(3, int(ps * 0.18)))
-	var bottom := _safe.end.y - h * 0.06
-	_prompt_pl.size = Vector2(_safe.size.x, ps * 1.3)
-	_prompt_pl.position = Vector2(_safe.position.x, bottom - ps * 1.0)
-	_prompt.size = Vector2(_safe.size.x, ps * 1.5)
-	_prompt.position = Vector2(_safe.position.x, bottom - ps * 2.4)
-	# The loading bar just over the prompt: a third of the safe width, ~1.5 % of the height.
-	var bar_h := maxf(h * 0.015, 6.0)
-	_bar_plate.size = Vector2(_safe.size.x * 0.34, bar_h)
-	_bar_plate.position = Vector2(size.x * 0.5 - _bar_plate.size.x * 0.5, bottom - ps * 2.4 - bar_h - ps * 0.35)
+	# The bar and NOWA GRA beside it: the bar 470 pt, narrower when NOWA GRA would not fit at its side.
+	var bh := UiKit.PRIMARY_H * pt
+	var nw := 136.0 * pt
+	var gap := 12.0 * pt
+	var go_w := minf(470.0 * pt, _safe.size.x - 2.0 * (nw + gap))
+	_go.size = Vector2(go_w, bh)
+	_go.position = Vector2(size.x * 0.5 - go_w * 0.5, _safe.end.y - bh - 10.0 * pt)
+	_new_btn.size = Vector2(nw, UiKit.BUTTON_H * pt)
+	_new_btn.position = Vector2(_safe.end.x - nw, _go.position.y + (bh - _new_btn.size.y) * 0.5)
+	for l: Label in [_prompt, _line, _aside]:
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_glow(l, UiKit.NEON_PINK, pt, 0.0)  # no box behind them now: the dark rim keeps them readable
+	_prompt.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_NAME, pt))
+	_line.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_META, pt))
+	_aside.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_META, pt))
+	_prompt_pl.size = Vector2.ZERO
 	_set_bar()
-	# Save and resume: the save's line just under the prompt's English, the NOWA GRA button in
-	# the bottom-right corner, TAK and NIE side by side above the prompt (each at least ~11 mm high).
-	_line.add_theme_font_size_override("font_size", int(ps * 0.62))
-	_line.add_theme_color_override("font_color", Color("#fff3b0"))
-	_line.add_theme_color_override("font_outline_color", Color("#14053a"))
-	_line.add_theme_constant_override("outline_size", maxi(3, int(ps * 0.16)))
-	_line.size = Vector2(_safe.size.x, ps * 1.1)
-	_line.position = Vector2(_safe.position.x, bottom + ps * 0.3)
-	# The loading tip under the prompt (where the old English line stood), clear of NOWA GRA in the
-	# corner on both sides so the centred words never run under it.
-	var clear := maxf(int(maxf(h * 0.03, 12.0)) * 9.0, 140.0) + h * 0.05  # NOWA GRA's width (below)
-	_tip_w = maxf(_safe.size.x - 2.0 * clear, _safe.size.x * 0.5)
-	_tip.add_theme_color_override("font_color", Color("#ffb3e6"))
-	_tip.add_theme_color_override("font_outline_color", Color("#14053a"))
-	_tip.add_theme_constant_override("outline_size", maxi(3, int(ps * 0.16)))
-	_tip.size = Vector2(_tip_w, ps * 1.1)
-	_tip.position = Vector2(size.x * 0.5 - _tip_w * 0.5, bottom - ps * 0.95)
-	_tip.set_meta("ps", ps)
-	var bh := maxf(h * 0.1, 44.0)
-	var bs := int(maxf(h * 0.03, 12.0))
-	_kpt = bh / 44.0  # a title button is 44 pt tall: pixels a point for the kit's corners
+
+	# The tip over the bar (F 13 Dec: no box, no picture): the topic in small neon caps, the tip in
+	# two lines at most, white with a dark rim and a pink glow, on a soft dark haze for contrast.
+	var ch := 66.0 * pt
+	_card.size = Vector2(go_w, ch)
+	_card.position = Vector2(_go.position.x, _go.position.y - 10.0 * pt - ch)
+	_card.set_meta("y0", _card.position.y)
+	_tip_w = go_w - 24.0 * pt
+	var ks := UiKit.px(12.0, pt)
+	_tip_kind.add_theme_font_size_override("font_size", ks)
+	_tip_kind.add_theme_color_override("font_color", UiKit.NEON_CYAN)
+	_glow(_tip_kind, UiKit.NEON_CYAN, pt, 0.28)
+	_tip_kind.position = Vector2(12.0 * pt, 2.0 * pt)
+	_tip_kind.size = Vector2(_tip_w, 16.0 * pt)
+	_tip.add_theme_color_override("font_color", UiKit.INK)
+	_glow(_tip, UiKit.NEON_PINK, pt, 0.6)
+	_tip.position = Vector2(12.0 * pt, 20.0 * pt)
+	_tip.size = Vector2(_tip_w, ch - 20.0 * pt)
+	_tip.set_meta("ps", UiKit.px(16.0, pt))
+
+	# The question's TAK / NIE over the bar (in the card's place, the card hides while it is asked).
+	var bs := UiKit.px(UiKit.T_BODY, pt)
 	for b: Label in [_new_btn, _yes_btn, _no_btn]:
 		b.add_theme_font_size_override("font_size", bs)
-	_dress(_new_btn, UiKit.Kind.SECONDARY, _kpt)
-	_dress(_yes_btn, UiKit.Kind.DANGER, _kpt)  # it wipes the save
-	_dress(_no_btn, UiKit.Kind.SECONDARY, _kpt)
-	_new_btn.size = Vector2(maxf(bs * 9.0, 140.0), bh)
-	_new_btn.position = Vector2(_safe.end.x - _new_btn.size.x - h * 0.03, _safe.end.y - bh - h * 0.04)
-	var bw := maxf(bs * 13.0, 200.0)
-	var gap := h * 0.04
-	var by := bottom - ps * 2.4 - bh - gap
-	_yes_btn.size = Vector2(bw, bh)
-	_no_btn.size = Vector2(bw * 0.6, bh)
-	var row := _yes_btn.size.x + gap + _no_btn.size.x
-	_yes_btn.position = Vector2(size.x * 0.5 - row * 0.5, by)
-	_no_btn.position = Vector2(_yes_btn.position.x + bw + gap, by)
-	# The language buttons, top right, inside the safe area: each at least 44 px tall.
-	var lw := maxf(bs * 7.0, 96.0)
+	_dress(_new_btn, UiKit.Kind.SECONDARY, pt)
+	_dress(_yes_btn, UiKit.Kind.DANGER, pt)  # it wipes the save
+	_dress(_no_btn, UiKit.Kind.SECONDARY, pt)
+	var bw := minf(220.0 * pt, go_w * 0.6)
+	_yes_btn.size = Vector2(bw, UiKit.BUTTON_H * pt)
+	_no_btn.size = Vector2(go_w - bw - gap, UiKit.BUTTON_H * pt)
+	_yes_btn.position = Vector2(_go.position.x, _card.position.y + ch - _yes_btn.size.y)
+	_no_btn.position = Vector2(_go.position.x + bw + gap, _yes_btn.position.y)
+	# The question's words over TAK / NIE.
+	_line.set_meta("ask_y", _yes_btn.position.y - 8.0 * pt)
+	# The language buttons, top right, inside the safe area, 44 pt tall.
+	var lbw := 104.0 * pt
 	for k in _lang_btns.size():
 		var lb := _lang_btns[k]
-		lb.add_theme_font_size_override("font_size", bs)
-		lb.size = Vector2(lw, bh)
-		lb.position = Vector2(_safe.end.x - (lw + h * 0.02) * float(_lang_btns.size() - k) - h * 0.02, _safe.position.y + h * 0.03)
+		lb.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_META, pt))
+		lb.size = Vector2(lbw, UiKit.HIT_MIN * pt)
+		lb.position = Vector2(_safe.end.x - (lbw + 6.0 * pt) * float(_lang_btns.size() - k) + 6.0 * pt, _safe.position.y + 10.0 * pt)
 	_set_prompt()
 	_palm.queue_redraw()
 
 
-## Loop 2e: Polish above English (the big upper line is Polish, the small one under it English).
+## Neon text (F 13 Dec "the tips should glow"): a thin dark rim keeps the words readable on the
+## sky, the shadow without offset is the glow around it in `glow`'s colour.
+func _glow(l: Label, glow: Color, pt: float, alpha: float) -> void:
+	l.add_theme_color_override("font_outline_color", NIGHT)
+	l.add_theme_constant_override("outline_size", maxi(2, int(3.0 * pt)))
+	l.add_theme_color_override("font_shadow_color", Color(glow, alpha))
+	l.add_theme_constant_override("shadow_outline_size", maxi(4, int(11.0 * pt)))
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", 0)
+
+
+## Under the tip: a soft dark haze, densest in the middle and gone at the edges (no box).
+func _draw_card() -> void:
+	var r := Rect2(Vector2.ZERO, _card.size).grow_individual(0.0, 4.0 * _pt, 0.0, 4.0 * _pt)
+	var dark := Color(NIGHT, 0.5)
+	var clear := Color(dark, 0.0)
+	var xs := [r.position.x, r.position.x + r.size.x * 0.22, r.position.x + r.size.x * 0.78, r.end.x]
+	var cs := [clear, dark, dark, clear]
+	for i in 3:
+		_card.draw_polygon(PackedVector2Array([Vector2(xs[i], r.position.y), Vector2(xs[i + 1], r.position.y),
+				Vector2(xs[i + 1], r.end.y), Vector2(xs[i], r.end.y)]), PackedColorArray([cs[i], cs[i + 1], cs[i + 1], cs[i]]))
+
+
+## The bar (F 13 Dec: no yellow block). Loading: a thin neon line under the words, pink to cyan,
+## with a glow and a bright head. Ready: an outlined neon ticket (dark glass, pink to cyan rim whose
+## glow breathes slowly), the words in white.
+func _draw_go() -> void:
+	var r := Rect2(Vector2.ZERO, _go.size)
+	if _gold:
+		var cut := 12.0 * _pt
+		var poly := PackedVector2Array([Vector2(cut, 0), Vector2(r.size.x, 0), r.size, Vector2(0, r.size.y), Vector2(0, cut), Vector2(cut, 0)])
+		_go.draw_colored_polygon(poly.slice(0, 5), Color(NIGHT, 0.62))
+		var cols := PackedColorArray()
+		for v in poly:
+			cols.append(UiKit.NEON_PINK.lerp(UiKit.NEON_CYAN, v.x / maxf(r.size.x, 1.0)))
+		var breath := 0.5 + 0.5 * sin(_t * TAU / 2.6)
+		for pass_w: Array in [[9.0, 0.10 + 0.08 * breath], [5.0, 0.22 + 0.12 * breath]]:
+			var faint := PackedColorArray()
+			for c in cols:
+				faint.append(Color(c, float(pass_w[1])))
+			_go.draw_polyline_colors(poly, faint, float(pass_w[0]) * _pt, true)
+		_go.draw_polyline_colors(poly, cols, maxf(2.0 * _pt, 1.0), true)
+		return
+	var y := r.size.y - 9.0 * _pt
+	var a := Vector2(0, y)
+	var e := Vector2(r.size.x, y)
+	_go.draw_line(a, e, Color(UiKit.INK, 0.16), maxf(2.0 * _pt, 1.0), true)
+	var f := clampf(_shown, 0.0, 1.0)
+	if f <= 0.0:
+		return
+	var head := Vector2(r.size.x * f, y)
+	var tip_c := UiKit.NEON_PINK.lerp(UiKit.NEON_CYAN, f)
+	for pass_w: Array in [[10.0, 0.12], [6.0, 0.25], [3.0, 1.0]]:
+		_go.draw_polyline_colors(PackedVector2Array([a, head]),
+				PackedColorArray([Color(UiKit.NEON_PINK, float(pass_w[1])), Color(tip_c, float(pass_w[1]))]), float(pass_w[0]) * _pt, true)
+	_go.draw_circle(head, 4.5 * _pt, Color(tip_c, 0.35))
+	_go.draw_circle(head, 2.2 * _pt, Color(UiKit.INK, 0.95))
+
+
+## The words of the screen as it is now: the bar's (loading, the gold button, the question), the
+## save's line inside the gold button, the tip card, the language buttons.
 func _set_prompt() -> void:
 	var choosing := ready_to_drive and can_resume and not auto_go
+	var asking := choosing and screen == CONFIRM
 	_new_btn.visible = choosing and screen == CHOICE
-	_yes_btn.visible = choosing and screen == CONFIRM
-	_no_btn.visible = choosing and screen == CONFIRM
+	_yes_btn.visible = asking
+	_no_btn.visible = asking
 	_line.visible = choosing and screen == CHOICE and (resume_line != "" or _new_game_failed)
 	_new_btn.text = Lang.pick("NOWA GRA", "NEW GAME")
 	_yes_btn.text = Lang.pick("TAK, OD NOWA", "YES, START OVER")
@@ -358,21 +429,93 @@ func _set_prompt() -> void:
 		var on: bool = code == Lang.code
 		_dress(_lang_btns[k], UiKit.Kind.SELECTED if on else UiKit.Kind.SECONDARY, _kpt)
 	_prompt_pl.text = ""  # one language at a time (lang.gd): the small second line is gone
+	_card.visible = not asking and problem == ""
 	_set_tip()
+	_aside.text = ""
+	var gold := false
 	if problem != "":
 		_prompt.text = problem
-	elif choosing and screen == CONFIRM:
+	elif asking:
 		_prompt.text = Lang.pick("ZACZĄĆ OD NOWA? Pieniądze, zlecenia i znaleziska znikną", "START OVER? The money, jobs and finds are wiped")
 	elif choosing:
 		_prompt.text = Lang.pick("KONTYNUUJ", "CONTINUE")
+		gold = true
 	elif ready_to_drive and auto_go:
 		_prompt.text = Lang.pick("NOWA GRA", "NEW GAME")
+		gold = true
 	elif ready_to_drive and touch_off:
 		_prompt.text = ""  # desktop: --no-touch
 	elif ready_to_drive:
-		_prompt.text = Lang.pick("DOTKNIJ, BY JECHAĆ", "TAP TO DRIVE")
+		_prompt.text = _word("tap")
+		gold = true
+	elif queued:
+		_prompt.text = "✓ " + _word("queued")
+		_aside.text = "%d%%" % roundi(_shown * 100.0)
 	else:
-		_prompt.text = Lang.pick("budujemy miasto… %d %%", "building the city… %d %%") % roundi(_shown * 100.0)
+		_prompt.text = _word("building") % roundi(_shown * 100.0)
+		_aside.text = Lang.pick("dotknij, ruszysz od razu", "tap to go at once") if not touch_off else ""
+	_go.visible = not (ready_to_drive and touch_off and not choosing and not auto_go)
+	_gold = gold
+	_place_bar_words(gold)
+	_go.queue_redraw()
+
+
+## The words inside the bar: loading, the bar's line on the left and the aside on the right; the
+## gold button, its word (and the save's line after it) in the middle, in dark ink. Each label is
+## measured with the font it draws with (UiKit.measure_text) and steps down to T_META, then wraps.
+func _place_bar_words(gold: bool) -> void:
+	var r := Rect2(_go.position, _go.size)
+	var pad := 18.0 * _pt
+	var ink := UiKit.INK
+	if not gold:
+		r.size.y -= 14.0 * _pt  # the words sit over the neon line
+	_prompt.add_theme_color_override("font_color", ink)
+	_prompt.add_theme_color_override("font_shadow_color", Color(UiKit.NEON_PINK, 0.45 if gold else 0.0))
+	_line.add_theme_color_override("font_color", Color(ink, 0.85))
+	_aside.add_theme_color_override("font_color", UiKit.SUB)
+	var aside_w := 0.0
+	if _aside.text != "":
+		aside_w = UiKit.measure_text(_aside.text, UiKit.T_META, _pt, _aside.get_theme_font("font")).x + 2.0
+	var room := r.size.x - 2.0 * pad - (aside_w + 12.0 * _pt if aside_w > 0.0 else 0.0)
+	var line_w := 0.0
+	if _line.visible and gold:
+		line_w = UiKit.measure_text(_line.text, UiKit.T_META, _pt, _line.get_theme_font("font")).x + 2.0
+		room -= line_w + 12.0 * _pt
+	var size_pt := UiKit.T_NAME
+	var font := _prompt.get_theme_font("font")
+	while size_pt > UiKit.T_META and UiKit.measure_text(_prompt.text, size_pt, _pt, font).x > room:
+		size_pt -= 1.0
+	_prompt.add_theme_font_size_override("font_size", UiKit.px(size_pt, _pt))
+	var pw := minf(UiKit.measure_text(_prompt.text, size_pt, _pt, font).x + 2.0, maxf(room, 0.0))
+	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if pw >= room else TextServer.AUTOWRAP_OFF
+	if gold or _aside.text == "":
+		# Centred: the word, then the save's line after it.
+		var whole := pw + (line_w + 12.0 * _pt if line_w > 0.0 else 0.0)
+		var x := r.position.x + (r.size.x - whole) * 0.5
+		_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_prompt.position = Vector2(x, r.position.y)
+		_prompt.size = Vector2(pw, r.size.y)
+		_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_line.position = Vector2(x + pw + 12.0 * _pt, r.position.y)
+		_line.size = Vector2(line_w, r.size.y)
+	else:
+		_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_prompt.position = Vector2(r.position.x + pad, r.position.y)
+		_prompt.size = Vector2(room, r.size.y)
+		_aside.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_aside.position = Vector2(r.end.x - pad - aside_w, r.position.y)
+		_aside.size = Vector2(aside_w, r.size.y)
+	if not gold and _line.visible:
+		# The new game failed: its line over the bar.
+		_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_line.position = Vector2(r.position.x, r.position.y - 26.0 * _pt)
+		_line.size = Vector2(r.size.x, 22.0 * _pt)
+
+
+## One of the bar's words in the game's language ("" when tips.json lacks it).
+func _word(key: String) -> String:
+	var w: Array = _bar_words.get(key, ["", ""])
+	return Lang.pick(str(w[0]), str(w[1]))
 
 
 ## The tip up now, in the game's language ("" when there are none or the question is asked).
@@ -409,20 +552,23 @@ func _set_tip() -> void:
 	if _tip == null:
 		return
 	_tip.text = tip_text()
-	# A long tip on a narrow screen: a smaller font rather than words under NOWA GRA.
-	var ps := int(_tip.get_meta("ps", 14))
-	var fs := int(ps * 0.8)
-	var font := ThemeDB.fallback_font
-	while fs > 10 and font.get_string_size(_tip.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > _tip_w:
+	var t: Dictionary = tips[_tip_i % tips.size()] if not tips.is_empty() else {}
+	var kind: Array = t.get("kind", _kicker)
+	_tip_kind.text = (Lang.pick(str(_kicker[0]), str(_kicker[1])) + " · " + Lang.pick(str(kind[0]), str(kind[1]))).to_upper()
+	# A long tip on a narrow screen: two lines at 16 pt, else one size down, never under T_META.
+	var fs := int(_tip.get_meta("ps", 16))
+	var floor_px := UiKit.px(UiKit.T_META, _pt)
+	var font := _tip.get_theme_font("font")
+	while fs > floor_px and font.get_multiline_string_size(_tip.text, HORIZONTAL_ALIGNMENT_CENTER, _tip_w, fs).y > _tip.size.y:
 		fs -= 1
 	_tip.add_theme_font_size_override("font_size", fs)
+	_card.queue_redraw()
 
 
-## The loading bar's fill at the share shown now (1 px inside the track's edge).
+## The bar shows the share now (`_draw_go`).
 func _set_bar() -> void:
-	var inner := _bar_plate.size - Vector2(2.0, 2.0)
-	_bar_fill.position = Vector2(1.0, 1.0)
-	_bar_fill.size = Vector2(maxf(inner.x * clampf(_shown, 0.0, 1.0), 0.0), maxf(inner.y, 0.0))
+	if _go != null:
+		_go.queue_redraw()
 
 
 ## Lays the title out again with its words as they are now (main.gd, when it takes over the
@@ -547,18 +693,15 @@ func set_ready(cap_hit := false) -> void:
 	_shown = 1.0
 	_set_bar()
 	_set_prompt()
-	var fade := create_tween()
-	fade.tween_property(_bar_plate, "modulate:a", 0.0, 0.35).set_delay(0.15)
-	if auto_go:
-		dismiss()
+	if auto_go or queued:
+		dismiss()  # a tap while it loaded: go now (KONTYNUUJ with a save)
 
 
 func _process(dt: float) -> void:
 	_t += dt
-	if not ready_to_drive and not _gone:
-		_tip_t += dt
-		if _tip_t >= TIP_EVERY:
-			next_tip()
+	_tip_t += dt
+	if not ready_to_drive and not _gone and _tip_t >= TIP_EVERY:
+		next_tip()
 	if not ready_to_drive:
 		# The bar eases towards the load's share (quick to catch up, never back): the reports'
 		# and the clock's (`_timed`), whichever is further.
@@ -570,11 +713,21 @@ func _process(dt: float) -> void:
 			_set_bar()
 			if roundi(_shown * 100.0) != pct:
 				_set_prompt()
-	if ready_to_drive and not _gone and screen == CHOICE:
-		# The prompt pulses like a VCR's menu (still while the question is asked).
-		var a := 0.45 + 0.55 * (0.5 + 0.5 * cos(_t * 4.2))
-		_prompt.modulate.a = a
-		_prompt_pl.modulate.a = a
+	# The tip fades in (rising a little) after each change and out just before the next.
+	var a := 1.0
+	if _tip_t < TIP_FADE_IN:
+		a = _tip_t / TIP_FADE_IN
+	elif not ready_to_drive and _tip_t > TIP_EVERY - TIP_FADE_OUT:
+		a = (TIP_EVERY - _tip_t) / TIP_FADE_OUT
+	elif ready_to_drive and _card != null and _card.modulate.a < 1.0:
+		a = minf(_card.modulate.a + dt / TIP_FADE_IN, 1.0)  # ready mid fade-out: back up, no jump (review 27)
+	a = clampf(a, 0.0, 1.0)
+	if _card != null and _card.has_meta("y0"):
+		_card.modulate.a = a
+		_card.position.y = float(_card.get_meta("y0")) + (1.0 - minf(_tip_t / TIP_FADE_IN, 1.0)) * 6.0 * _pt
+	# Ready: the rim's glow breathes slowly (2.6 s; the words themselves stand still).
+	if _gold:
+		_go.queue_redraw()
 
 
 func _input(event: InputEvent) -> void:
@@ -583,6 +736,11 @@ func _input(event: InputEvent) -> void:
 	var go := false
 	var key := KEY_NONE
 	var at := Vector2.INF
+	# One press, one pick (Astra UI review 13 Dec, 02): the engine copies a touch into a mouse click
+	# on phones and a click into a touch on computers; the copy (DEVICE_ID_EMULATION) is dropped, or
+	# a tap on the bar queued and took the queue back at once and a tap on a tip skipped two.
+	if (event is InputEventScreenTouch or event is InputEventMouseButton) and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
 	if event is InputEventKey:
 		go = (event as InputEventKey).pressed and not (event as InputEventKey).echo
 		key = (event as InputEventKey).keycode
@@ -590,7 +748,8 @@ func _input(event: InputEvent) -> void:
 		go = (event as InputEventScreenTouch).pressed
 		at = (event as InputEventScreenTouch).position
 	elif event is InputEventMouseButton:
-		go = (event as InputEventMouseButton).pressed
+		# Only the main button (review 01: a wheel step over TAK, OD NOWA wiped the career).
+		go = (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
 		at = (event as InputEventMouseButton).position
 	elif event is InputEventJoypadButton:
 		# The gamepad loop: A or Start is Enter, Y is NOWA GRA (N), B is NIE (Esc).
@@ -609,7 +768,21 @@ func _input(event: InputEvent) -> void:
 			choose_language(picked)
 			return
 	get_viewport().set_input_as_handled()
+	# A tap on the tip card shows the next tip; it never starts the game.
+	if at != Vector2.INF and _card.visible and _card.get_global_rect().has_point(at):
+		next_tip()
+		return
 	if not ready_to_drive:
+		if problem == "":
+			# Kept: the game goes once the city is in. A second tap on the bar, or Esc / B, takes it
+			# back; N / Y (NOWA GRA) waits for the choice and never queues KONTYNUUJ (review 03).
+			if key == KEY_ESCAPE:
+				queued = false
+			elif key == KEY_N:
+				return
+			else:
+				queued = not queued if (queued and at != Vector2.INF and _go.get_global_rect().has_point(at)) else true
+			_set_prompt()
 		return
 	if not can_resume or auto_go:
 		dismiss()

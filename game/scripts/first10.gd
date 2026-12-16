@@ -20,7 +20,7 @@ extends Node
 ## | beat | when | what the director does |
 ## | --- | --- | --- |
 ## | finger | 0:05 | the ghost finger (hud.gd) after FINGER_IDLE s with no touch or key; it goes at the first one |
-## | stand | 0:10 | the edge arrow to the kebab stand by Świętokrzyska (jobs.gd FIRST_STAND), straight ahead of the start (START), until an order starts or LURE_LATEST (then one toast: the kebab will wait, step 1) |
+## | stand | 0:10 | the edge arrow to the first kebab stand on Marszałkowska (jobs.gd FIRST_STAND), straight ahead of the start (START), until an order starts or LURE_LATEST (then one toast: the kebab will wait, step 1) |
 ## | order | 0:15 | --first10 only: that stand's guided order (~250 m straight on up Marszałkowska, jobs.gd `pin_first`) |
 ## | choice | ~1:30 | CHOICE_AFTER s after the first delivery (or the kebab let go), CHOICE_LATEST at the latest, when calls may ring (hud.gd `call_ok`): Janusz z Paszatem rolls up and stops behind the car (rivals.gd `call_first`, no prompt), then the choice card (her face, the route and the reward; START RACE gold, RIDES, FLY, ✕). START RACE starts the race at once; any other answer sends her off (no cooldown) and its pick is introduced; JUST DRIVE (or no answer in CHOICE_LIFE s) is never asked again |
 ## | race | intro | Janusz z Paszatem rolls up behind and flashes (rivals.gd `call_first`), once: refused, she joins the others on the map; START RACE on the choice card has made it already |
@@ -65,9 +65,17 @@ extends Node
 const Ladder := preload("res://scripts/ladder.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Pacer := preload("res://scripts/pacer.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const Access := preload("res://scripts/access.gd")
 const Wallet := preload("res://scripts/wallet.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
+const Activities := preload("res://scripts/activities.gd")
+const GameCtx := preload("res://scripts/game_ctx.gd")
+const Hints := preload("res://scripts/hints.gd")
+const Jobs := preload("res://scripts/jobs.gd")
+const Gamepad := preload("res://scripts/gamepad.gd")
+const DriveControls := preload("res://scripts/drive_controls.gd")
 
 ## Five looks a second.
 const TICK := 0.2
@@ -90,15 +98,47 @@ const WINDOWS := {
 	"ride": Vector2(100.0, 740.0), "powisle": Vector2(100.0, 740.0), "garage": Vector2(100.0, 760.0),
 }
 ## Where a guided run starts (main.gd `_guide_start`): the northbound carriageway of Marszałkowska
-## just past the Świętokrzyska crossing, facing north up the street to the first stand ~40 m ahead
-## (jobs.gd FIRST_STAND). Build 20 plan v3 T1 (B20-4, F 2026-12-08: "the first kebab stand ~20 m in
-## front of the player as soon as they drive off"): it was ~350 m back, level with the Museum of Modern
-## Art, and most new players never reached the stand (A3). The map's spawn (centrum.json) faces south
-## with the stand behind it; the bench and the other test runs keep that one.
-const START := Vector2(-1068.2, -195.4)
+## between Złota and Sienkiewicza, facing north up the street, the first stand (jobs.gd FIRST_STAND)
+## ~35 m ahead on the right-hand pavement. Build 20 T1 (B20-4, F 2026-12-08: "the first kebab stand
+## ~20 m in front of the player") moved the START to (-1068.2, -195.4) beside the Świętokrzyska stand;
+## F 2026-12-14 (build 21 test): the start stays where it was, the STAND moves to it (kebab_stands.json
+## "marszalkowska_start"; check_first10 holds this spot). The map's spawn (centrum.json) faces south;
+## the bench and the other test runs keep that one.
+const START := Vector2(-961.6, 95.0)
 ## Compass degrees (main.gd `start_heading`): along the carriageway, north-north-west.
 const START_HEADING := 339.8
 const FINGER_IDLE := 4.0
+## Onboarding phase 2 (13 Dec): on the first-win path the finger comes sooner (the car already faces
+## the stand; a new player who does nothing for 2 s needs the controls, not the skyline).
+const FIRST_FINGER_IDLE := 3.0
+## First minute v3 (F 2026-12-14: "one thing at a time"; doc "First minute v3"): the first-win path
+## runs in phases. "controls": the car stands under one card (the controls in a line, JEDŹMY! or ZNAM
+## GRĘ); "drive": free driving with nothing new on screen and no stand live (jobs.gd `first_hold`) until
+## DRIVE_FREE_S s of real driving (over MOVING m/s, free); "pickup": the arrow and one line to the stand,
+## its ring live, the stop assist on it; "deliver": the guided order, no ticket (jobs.gd
+## `_first_handover`); "" once the first win ended. A restart on a fresh save starts again at "controls".
+const DRIVE_FREE_S := 8.0
+const MOVING := 2.0
+## In "pickup", the player left: this far from the stand's ring, or LURE_LATEST s driven since the arrow
+## without reaching it: one line and the first win ends skipped (driving PAST the stand no longer does).
+const LURE_AWAY := 400.0
+## Astra review 14 Dec (F01): the stand is ~36 m ahead of the start, so DRIVE_FREE_S s of driving would
+## take most cars past it. The arrow comes early once the car closes within STAND_SOON m of the ring:
+## the first destination then shows right ahead, with room to lift off and brake.
+const STAND_SOON := 26.0
+## The brake cue: this near the stand's ring and still over the catch speed, lifting off is too late.
+const BRAKE_NEAR := 22.0
+## The door (jobs.gd ARRIVE_SPEED 6 m/s in a 13 m ring): lifting off from over DOOR_LIFT_OVER coasts
+## in; over DOOR_BRAKE_OVER inside BRAKE_NEAR it takes the brake.
+const DOOR_LIFT_OVER := 9.0
+const DOOR_BRAKE_OVER := 8.0
+## Onboarding phase 2 (13 Dec, plan P4): back after WELCOME_AWAY_S (wallet.gd `away_seconds`), a car
+## left standing WELCOME_IDLE s with no drive input gets one cue on the throttle and a toast that
+## says where help is; a player who drives off at once sees nothing. Once a launch.
+const WELCOME_AWAY_S := 72 * 3600
+const WELCOME_IDLE := 4.0
+## [intro] key: the player tapped SKIP TIPS on a cue (hud.gd `skip_tips`): no cue, hint or finger since.
+const TIPS_OFF_KEY := "tips_off"
 const STAND_AT := 10.0
 ## First hour, step 1: the kebab is a lure, not a duty. With no order started by LURE_LATEST s the
 ## stand's arrow goes with one toast ("lure", not a beat of 6.2: no window), and the free minute
@@ -113,16 +153,19 @@ const PASS_NEAR := 30.0
 const PASS_FAR := 70.0
 ## Engagement plan item 1 (2026-12-12): the guided stand takes the car only under jobs.gd
 ## FIRST_PULL_IN_SPEED (12 m/s), so a new driver who arrives fast just drives through it. Within
-## SLOW_NEAR m of the ring and over SLOW_SPEED m/s, one line says to lift off (`stand_slow`), at most
-## SLOW_TELLS times a launch and again only after the car has been PASS_FAR m away.
+## SLOW_NEAR m of the ring, closing on it, and over SLOW_SPEED m/s, one line says to lift off
+## (`stand_slow`), at most SLOW_TELLS times a launch and again only after the car has been PASS_FAR m
+## away. SLOW_SPEED sits under the catch speed (onboarding plan 13 Dec: at 13 m/s a car at 12-13 m/s was
+## refused with no word, and the line also spoke while driving away).
 const SLOW_NEAR := 45.0
-const SLOW_SPEED := 13.0
+const SLOW_SPEED := 11.5
 const SLOW_TELLS := 2
 ## After Kebabulo's first NOT NOW (`later_choice`), Janusz z Paszatem's race offer starts rolling up this
 ## many seconds later, once no card is up. It used to wait for the call gate (hud.gd `call_ok`), whose
 ## gap after a turned-down call is 300 s (pacing.json calls.decline_gap): the offer made to keep a
 ## player who said no came after most of them had quit (A3; bug hunt 10 Dec A07).
-const LATER_DELAY := 3.0
+static var LATER_DELAY: float = Pacer.num("first_steps", "later_delay")
+const RETRY_KEY := "janusz_retry"
 ## [intro] keys: the guide began on this save (it then carries on in later sessions until `done`),
 ## and the opening (the flyover, the Palace start) was seen.
 const GUIDE_KEY := "guide"
@@ -131,7 +174,7 @@ const OPENED_KEY := "opened"
 ## comes before Kebabulo's call. Saved in [intro] as "paid" (a delivery paid: HELI and the phone
 ## open) or "skipped" (the stand let go at LURE_LATEST: the call comes anyway, HELI waits for the
 ## first success). Once saved, a later session never holds the call again.
-const FIRST_WIN_KEY := "first_win"
+const FIRST_WIN_KEY := Wallet.FIRST_WIN_KEY
 ## On the first-win path the stand's arrow shows this many seconds into the drive (the car already
 ## faces the stand: STAND_AT's ten seconds were for the guide's finger first).
 const FIRST_WIN_STAND_AT := 2.0
@@ -222,16 +265,24 @@ const END_BUTTON := "JEDŹ DALEJ|FREE ROAM"
 const END_COLOUR := Color("#ffd23f")
 ## The director's words, [Polish, English] (each at most 70 characters).
 const LINES := {
-	"stand": ["Kebab przy Świętokrzyskiej: zwolnij w kółku i weź pierwsze zamówienie.", "Kebab stand ahead: slow down in the ring to take your first order."],
+	"stand": ["Kebab przed tobą: zwolnij w kółku.", "Kebab stand ahead: slow down in the ring."],
 	"lure": ["Kebab poczeka na stoisku. Wpadnij, kiedy chcesz.", "The kebab will wait at the stand. Come by anytime."],
 	"heli": ["Pogotowie lotnicze pożycza ci stary śmigłowiec: HELI", "The air ambulance lends you its old helicopter: HELI"],
-	"heli_locked": ["Helikopter? Najpierw jedno wezwanie ratunkowe.", "The helicopter comes after your first rescue call."],
 	"tape": ["Na dachu BUW leży kaseta z muzyką. Leć po nią helikopterem.", "A mixtape lies on the BUW roof: fly the helicopter to it."],
 	"tape_ground": ["Na bulwarach czeka KASETA. Zwolnij przy niej.", "A KASETA waits on the boulevards: slow down by it."],
 	"powisle": ["Pod skarpą jest Powiśle. Zjedź w dół, do Wisły.", "Powiśle is below the escarpment: head down to the river."],
 }
 
 signal beat(id: String, how: String, at: float)
+signal stand_approach(facts: Dictionary)
+signal race_choice(owner: Object, decision: String, source: String)
+
+var _approach_from := Vector2.ZERO
+var _closest := INF
+var _closest_speed := 0.0
+var _cue_seen := false
+var _entered := false
+var _choice_source := "guide"
 ## A First steps tick (first_steps.gd): the step, how many are done now, and whether it was quiet
 ## (an old save's progress at the start: no reward).
 signal step_ticked(id: String, n: int, quiet: bool)
@@ -265,11 +316,23 @@ var opening := false
 ## The first-win path is on (Tajny klient's save, F 2026-12-07): the finger, the stand's arrow and
 ## its pinned short order, the lure; nothing else of the guide. `first_win_waits` holds the call.
 var first_win := false
+## First minute v3: the phase (see DRIVE_FREE_S), its start, the seconds driven in "drive" and since the
+## arrow, the seconds standing still, the controls card up.
+var phase := ""
+var _phase_t := 0.0
+var _driven := 0.0
+var _arrow_driven := 0.0
+var _idle := 0.0
+var _controls_up := false
+var _controls_line := ""
+var _stand_last := INF
 ## The "what next?" card is owed (`later_choice`): Janusz's choice card once, when calls may ring.
 var _later_due := false
 var _later_at := 0.0
 ## The choice card is the racer's offer alone (after Kebabulo's "not now", B20-7): START RACE or ✕.
 var _race_only := false
+var _retry_due := false
+var _routed := false
 ## Chapter 1's opening (tajny_klient.gd, `link_tajny`): while Kebabulo is not answered yet the
 ## roadside offers wait too (`_hold_offers`).
 var _tajny: Node
@@ -278,6 +341,12 @@ var _stand_near := false
 ## The lift-off line (SLOW_NEAR): told this launch, and armed again once the car is PASS_FAR m away.
 var _slow_told := 0
 var _slow_armed := true
+var _slow_last_d := INF  # the last tick's distance to the stand's ring: closing or leaving
+## The guided door's cue: the last tick's distance, and told once this delivery.
+var _door_last_d := INF
+var _door_told := false
+## Back after a long gap (`welcome_due`): armed at `begin`, spent on the cue or on the first drive.
+var _welcome := false
 ## --first-race: Janusz rolls up this many seconds into the run, whatever the guide (screenshots,
 ## the race's feel); -1: off.
 var race_at := -1.0
@@ -345,9 +414,10 @@ var _friend_t := -1.0
 var _intro_next := false
 ## "What next?": free seconds counted, and the arrow is the one it showed.
 var _next_free := 0.0
-var _what_next := false
 ## The step the "what next?" arrow is up for ("" for none).
 var _what_next_id := ""
+var _what_next_seen := false
+var _hint_orders := 0
 
 
 # --- the rules (static: check_first10.gd tests them without the map) ---------------------------
@@ -365,7 +435,7 @@ static func guide_due(w: Node) -> bool:
 ## The first launch of the guide: the opening flyover, the song from its first bar and the start at
 ## the Palace (main.gd). Once seen (OPENED_KEY), a later session starts where the last one left off.
 static func first_launch(w: Node) -> bool:
-	return guide_due(w) and not w.intro.has(OPENED_KEY)
+	return guide_due(w) and not w.intro.has(OPENED_KEY) and (not governed(w) or first_win_due(w))
 
 
 ## The beats an earlier session made, from the save's [intro] (beat id -> RESTORED_AT): the guide
@@ -502,7 +572,7 @@ static func _intro_ready(id: String, f: Dictionary, done: Dictionary) -> bool:
 		"tape":
 			return done.has("heli")
 		"garage":
-			return f.get("earned", false)
+			return bool(f.get("garage_ready", false)) and not "garage" in f.get("steps", [])
 	return true
 
 
@@ -569,7 +639,7 @@ static func end_words() -> PackedStringArray:
 	return PackedStringArray([END_TITLE[0],
 			"%s %s\n%s · %s" % [END_BODY[0], END_FREE[0], END_CREDITS, REPO],
 			END_TITLE[1],
-			"%s %s" % [END_BODY[1], END_FREE[1]]])
+			"%s %s\n%s · %s" % [END_BODY[1], END_FREE[1], END_CREDITS, REPO]])  # UI-F12: the credits in both
 
 
 static func _today() -> int:
@@ -583,6 +653,43 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 
 
+## Install the guide after its activities are joined, with the same world services they use.
+func install(ctx: GameCtx, director: Activities, opening_story: Node) -> void:
+	wallet = ctx.wallet
+	hud = ctx.hud
+	map = ctx.map
+	car = ctx.car
+	jobs = ctx.jobs
+	rivals = ctx.rivals
+	missions = ctx.missions
+	police = ctx.police
+	radio = ctx.radio
+	job_on = director.job_on
+	automatic_offers_held = director.automatic_offers_held
+	_foreground_tick = director.foreground_tick
+	scripted = ctx.flags.first10_flag and ctx.flags.autopilot
+	var story_on: bool = (opening_story != null and opening_story.active) or governed(wallet)
+	var want_start: bool = ctx.flags.first10_flag or ctx.flags.show_title
+	setup(want_start and not story_on, ctx.flags.show_title, want_start and story_on)
+	if opening_story != null:
+		link_tajny(opening_story)
+	if ctx.flags.end_card_flag:
+		end_at = 1.0
+	if ctx.flags.first_race_flag:
+		race_at = 1.0
+
+
+var _foreground_tick: Callable
+var _foreground := true
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		_foreground = false
+	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
+		_foreground = true
+
+
 ## Hooks up the cards, the tape and the First steps' signals, and holds what the guide holds (on a
 ## fresh save). Called once the city is built (before the title is dismissed). `want_opening`: the
 ## opening flyover on a first launch even when the guide is not run (PT-80, F 2026-12-03: Tajny
@@ -594,10 +701,25 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 	guide = want_guide and guide_due(wallet)
 	opening = (guide or want_opening) and first_launch(wallet)
 	first_win = not guide and want_first_win and first_win_due(wallet)
+	if hud != null and hud.get("messages") is Messages:
+		var messages := hud.get("messages") as Messages
+		var opening_career := governed(wallet)
+		messages.opening_active = opening_career and not StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs)
+		if opening_career:
+			var seconds := Activities.saved_foreground(wallet)
+			if seconds < Messages.OPENING_CONTROL_S:
+				messages.arm_opening(seconds)
+		elif first_win:
+			messages.arm_opening()
+	if wallet != null and int(wallet.intro.get(RETRY_KEY, 0)) > 0 and not wallet.intro.has("choice_pick"):
+		_retry_due = true
+		_later_at = LATER_DELAY
 	if first_win:
-		fired = restored(wallet.intro)
-		for id: String in fired:
-			how[id] = "saved"
+		# First minute v3: a fresh save starts at the controls card again; beats an earlier launch
+		# saved are not restored (a saved "stand" restored a lure, so a restart ended the first win).
+		_to_phase("controls")
+		if jobs != null and "first_guided" in jobs:
+			jobs.first_guided = true
 		if jobs != null:
 			_stand = jobs.first_stand()
 			if _stand >= 0:
@@ -614,6 +736,12 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 			wallet.save()
 	if hud != null:
 		hud.card_pressed.connect(_on_card)
+		if "tips_off" in hud:  # a check's toy HUD has no cues
+			hud.tips_off = wallet != null and int(wallet.intro.get(TIPS_OFF_KEY, 0)) == 1
+			hud.tips_skipped.connect(_on_tips_skipped)
+			if hud.get("settings_panel") != null:  # Pause → JAK GRAĆ?: tips on/off and replay
+				hud.settings_panel.tips_on = func() -> bool: return not hud.tips_off
+				hud.settings_panel.changed.connect(_on_panel)
 	if tape != null and tape.has_signal("played"):
 		tape.played.connect(_on_tape)
 	if missions != null and missions.has_signal("accepted"):
@@ -641,6 +769,8 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 			_stand = jobs.first_stand()
 			if _stand >= 0:
 				jobs.pin_first(_stand)
+	if _stand >= 0 and jobs.has_signal("first_entered") and not jobs.first_entered.is_connected(sample_stand):
+		jobs.first_entered.connect(sample_stand)
 	# First steps: what an existing save already shows ticks quietly, with no reward.
 	if wallet != null:
 		var bought: bool = not wallet.cars.is_empty() or not wallet.tune.is_empty() or bool(wallet.nitro)
@@ -648,6 +778,13 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 			_tick_step(id, true)
 		if wallet.has_signal("job_paid"):
 			wallet.job_paid.connect(_on_job_paid)
+	if jobs != null and jobs.has_signal("first_dropped") and not jobs.first_dropped.is_connected(_on_first_dropped):
+		jobs.first_dropped.connect(_on_first_dropped, CONNECT_DEFERRED)
+	if jobs != null and jobs.has_signal("first_delivery_started"):
+		jobs.first_delivery_started.connect(_on_first_delivery_started)
+	if jobs != null and jobs.has_signal("first_receipt_changed"):
+		jobs.first_receipt_changed.connect(_on_first_receipt)
+	_refresh_access()
 	print("first10: guide %s%s%s%s; first steps %d/%d" % ["on" if guide else ("first win" if first_win else "off"), " (scripted)" if scripted else "",
 			", first stand %d" % _stand if guide else "",
 			", resumed: %s" % ", ".join(PackedStringArray(fired.keys())) if guide and not fired.is_empty() else "",
@@ -657,33 +794,35 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 ## The clock starts (the title is gone, or there was none).
 func begin() -> void:
 	_running = true
+	if hud != null and hud.get("messages") is Messages:
+		hud.messages.start_control()
 	# The tap that closed the title is not "the first touch" of the drive.
 	_input_base = int(hud.input_ms) if hud != null else 0
 	if opening and wallet != null and not wallet.intro.has(OPENED_KEY):
 		_keep(OPENED_KEY, _today())
+	_welcome = wallet != null and wallet.has_method("away_seconds") and int(wallet.away_seconds()) >= WELCOME_AWAY_S \
+			and not first_win and not guide
+	if _welcome:
+		beat.emit("welcome_back", "armed", float(wallet.away_seconds()) / 86400.0)  # at: days away
+	if wallet != null and wallet.has_method("played"):
+		wallet.played()  # from now on saves stamp seen_at (a title-only launch keeps the old one)
+	if phase == "controls":
+		_show_controls()
 
 
 func _process(dt: float) -> void:
 	if not _running:
 		return
+	if _foreground and _foreground_tick.is_valid() and (first_win or governed(wallet)) and not holds_car():
+		_foreground_tick.call(dt)
+		hud.messages.control_tick(dt)
 	var t0 := Time.get_ticks_usec()
 	t += dt
 	_tick_t += dt
 	if _tick_t >= TICK:
-		_tick_t = 0.0
+		_tick_t = minf(_tick_t - TICK, TICK)  # keep the remainder: the driving clocks count in TICK steps (Astra review v3 F22)
 		tick()
 	spent_usec += Time.get_ticks_usec() - t0
-
-
-## The helicopter is still locked (the guide's heli beat hasn't come).
-func heli_locked() -> bool:
-	return false  # 2026-11-01 (F, beta): open from the start; the beat only toasts
-
-
-## The H key or HELI while locked: the toast that says why.
-func heli_refused() -> void:
-	if hud != null:
-		hud.toast(LINES["heli_locked"][0], LINES["heli_locked"][1])
 
 
 # --- the first win (F 2026-12-07, the "First 10 minutes" plan) -------------------------------------
@@ -691,7 +830,45 @@ func heli_refused() -> void:
 ## A save that gets the first win: no delivery paid yet and none of it saved (the plan: control, a first
 ## win by ~90 s, then the story's call). An older save, or one with a job done, goes straight on.
 static func first_win_due(w: Node) -> bool:
-	return w != null and not w.intro.has(FIRST_WIN_KEY) and w.jobs_done() == 0
+	return w != null and not w.intro.has(FIRST_WIN_KEY) and w.jobs_done() == 0 \
+			and int(w.intro.get(StoryArc.TAJNY_KEY, 0)) == 0 and not w.intro.has(StoryArc.TAJNY_NO) \
+			and not StoryArc.is_done(StoryArc.TAJNY_KEY, w.intro, w.jobs)
+
+
+## Establish the production opening before any worker can credit its first payment.
+static func prepare_career(w: Node) -> void:
+	if w == null or governed(w) or StoryArc.is_done(StoryArc.TAJNY_KEY, w.intro, w.jobs):
+		return
+	w.intro[StoryArc.OPENING_RULES] = 1
+	w.intro[StoryArc.TAJNY_OWED] = 1
+	w.save()
+
+
+static func governed(w: Node) -> bool:
+	return w != null and w.intro.has(StoryArc.OPENING_RULES)
+
+
+## An opening result ends the guided hold. A checkpoint or historic access can also open the phone.
+static func phone_available(w: Node) -> bool:
+	return not governed(w) or int(w.intro.get(FIRST_WIN_KEY, 0)) in [Wallet.FIRST_WIN_PAID, Wallet.FIRST_WIN_SKIPPED] \
+			or int(w.intro.get(StoryArc.TAJNY_KEY, 0)) > 0 or heli_available(w)
+
+
+## Migration preserves flight that was earned under the former first-payment rule.
+static func heli_available(w: Node, fixture_access := true) -> bool:
+	if not governed(w):
+		return fixture_access
+	return w.intro.has(Wallet.LEGACY_FLIGHT) or StoryArc.is_done(StoryArc.TAJNY_KEY, w.intro, w.jobs)
+
+
+static func flight_locked_words() -> Array:
+	return FirstSteps.words("fm_heli_locked")
+
+
+## The shared HUD flag currently opens the phone. Start paths use the independent flight fact.
+func _refresh_access() -> void:
+	if governed(wallet) and hud != null:
+		hud.set_vehicle_shown(phone_available(wallet))
 
 
 ## Kebabulo's call waits (tajny_klient.gd `wait_first`): the first-win path runs and has not ended.
@@ -711,13 +888,32 @@ static func first_win_decide(now: float, f: Dictionary, done: Dictionary) -> Arr
 	var out: Array[String] = []
 	var free: bool = f.get("free", false)
 	var open: bool = not f.get("ordered", false) and float(f.get("delivered_t", -1.0)) < 0.0
-	if not done.has("finger") and not f.get("input", false) and now >= FINGER_IDLE:
+	var ph := str(f.get("phase", "pickup"))
+	# First minute v3: the finger once, for a car that has not moved FIRST_FINGER_IDLE s after the card.
+	if not done.has("finger") and ph in ["drive", "pickup"] and not f.get("moved", false) and float(f.get("idle", now)) >= FIRST_FINGER_IDLE:
 		out.append("finger")
-	if not done.has("stand") and open and now >= FIRST_WIN_STAND_AT and free:
+	if not done.has("stand") and open and ph == "pickup" and free:
 		out.append("stand")
-	if not done.has("lure") and done.has("stand") and open and (now >= LURE_LATEST or f.get("passed", false)) and free:
+	var gone_off: bool = float(f.get("arrow_driven", 0.0)) >= LURE_LATEST or float(f.get("stand_d", 0.0)) >= LURE_AWAY
+	if not done.has("lure") and done.has("stand") and open and ph == "pickup" and gone_off and free:
 		out.append("lure")
 	return out
+
+
+## First minute v3: the phase after `phase` from the facts (pure, for check_first10.gd). "controls"
+## ends only on the card (`card_pressed`); "drive" goes to "pickup" after DRIVE_FREE_S s driven, or
+## sooner once the car closes on the stand within STAND_SOON m (`stand_soon`);
+## a guided order on is "deliver" from "drive" or "pickup"; an ended delivery or a let-go order ends it.
+static func phase_next(ph: String, f: Dictionary) -> String:
+	if ph in ["", "controls"]:
+		return ph
+	if float(f.get("delivered_t", -1.0)) >= 0.0:
+		return ""
+	if f.get("ordered", false):
+		return "deliver"
+	if ph == "drive" and (float(f.get("driven", 0.0)) >= DRIVE_FREE_S or f.get("stand_soon", false)):
+		return "pickup"
+	return ph
 
 
 ## How the first win ended ("" while it runs): a paid delivery wins over a lure made the same tick.
@@ -730,10 +926,48 @@ static func first_win_result(f: Dictionary, done: Dictionary) -> String:
 
 
 func _first_win_tick(f: Dictionary) -> void:
-	_slow_tick(f)
-	for id in met(f):
-		if id in ["finger", "stand", "order"] and not fired.has(id):
-			_trigger(id, "met")
+	if _tajny != null and _tajny.has_method("idle") and not bool(_tajny.idle()):
+		_first_win_end("skipped")  # Astra round 2 R02: the player called Kebabulo from QUESTS: the lesson gives way
+		return
+	if phase == "controls":
+		if hud != null and not _controls_up:
+			_show_controls()
+		elif hud != null and not hud.card_is(self):
+			_controls_up = false  # taken down by something else: shown again next look
+		elif hud != null and controls_line() != _controls_line:
+			_controls_up = false  # the scheme, the keys or the pad changed under it (Astra review F17)
+			hud.hide_card()
+			_show_controls()
+		return
+	var speed := _speed()
+	var moving: bool = speed > MOVING and bool(f.get("free", false)) and not bool(f.get("flying", false))
+	_idle = 0.0 if moving else _idle + TICK
+	if moving:
+		_driven += TICK
+		if phase == "pickup":
+			_arrow_driven += TICK
+		if not fired.has("finger"):
+			_trigger("finger", "met")  # driving: the finger is not needed
+	f["phase"] = phase
+	f["moved"] = _driven > 0.0
+	f["idle"] = _idle
+	f["driven"] = _driven
+	f["arrow_driven"] = _arrow_driven
+	var sd := _stand_d()
+	f["stand_d"] = sd
+	f["stand_soon"] = sd > 0.0 and sd < STAND_SOON and sd < _stand_last
+	_stand_last = sd
+	_to_phase(phase_next(phase, f))
+	f["phase"] = phase
+	if phase in ["pickup", "deliver"]:
+		_slow_tick(f)
+		_door_tick()
+	# Only the guided order itself counts as met (Astra review F03: an order offered at another stand made
+	# `engaged` true and the arrow never came).
+	if f.get("ordered", false) and not fired.has("order"):
+		_trigger("order", "met")
+	if phase == "pickup" and hint_word == "KEBAB" and hint_shown():
+		hint_until = t + HINT_S  # the arrow lives as long as the step (Astra review F02), not 150 s
 	for id in first_win_decide(t, f, fired):
 		_fire(id)
 	if hint_shown() and hint_word == "KEBAB" and f.get("ordered", false):
@@ -743,9 +977,172 @@ func _first_win_tick(f: Dictionary) -> void:
 		_first_win_end(result)
 
 
-## The lift-off line on a fast approach to the guided stand (SLOW_NEAR). Pure rule in `slow_due`.
+## The car's speed now (0 with no car).
+func _speed() -> float:
+	if car == null:
+		return 0.0
+	return (car.vel as Vector3).length() if "vel" in car else car.velocity.length()
+
+
+## Metres from the car to the first stand's ring (0 when either is unknown).
+func _stand_d() -> float:
+	if car == null or jobs == null or _stand < 0:
+		return 0.0
+	var ring: Vector3 = jobs.stand_ring(_stand)
+	if ring == Vector3.INF:
+		return 0.0
+	var at := _car_at()
+	return Vector2(at.x - ring.x, at.z - ring.z).length()
+
+
+## Where the car is (its own position when a check's stand-in car is not in a tree).
+func _car_at() -> Vector3:
+	return car.global_position if car.is_inside_tree() else car.position
+
+
+## First minute v3: into phase `p`. Steps 1-2 hold the stands (jobs.gd `first_hold`); the whole first
+## minute keeps the optional voices quiet (messages.gd `guided`: the host, the city's chatter,
+## flavour toasts) and main.gd's hints wait (`guided`).
+func _to_phase(p: String) -> void:
+	if p == phase:
+		return
+	phase = p
+	_phase_t = t
+	_idle = 0.0
+	if jobs != null and "first_hold" in jobs:
+		jobs.first_hold = p in ["controls", "drive"]
+		jobs.first_only = p == "pickup"
+	var m: Variant = hud.get("messages") if hud != null else null
+	if m is Messages:
+		m.set_opening_phase(p)
+	if missions != null and "lesson_hold" in missions:
+		missions.lesson_hold = p != ""
+	if m is Object and m.has_method("withdraw") and p != "pickup":
+		for id: String in ["fm_pickup", "fm_wait"]:  # Astra round 2 R13: no pickup line after the pickup
+			var w: Array = FirstSteps.words(id)
+			m.withdraw("toast:%s\n%s" % [w[0], w[1]])
+	print("first10: first minute %s at %.1f s" % [p if p != "" else "over", t])
+	beat.emit("fm_" + (p if p != "" else "over"), "met", t)
+
+
+## The first minute runs a guided step: main.gd holds the optional hints (hints.gd) meanwhile.
+func guided() -> bool:
+	return first_win and phase != "" and first_win_waits()
+
+
+## Step 1: the car stands still under the controls card (main.gd `_read_input`, as under the title).
+func holds_car() -> bool:
+	return _running and phase == "controls" and first_win_waits()
+
+
+## Step 3: the stop assist brakes into the first stand's ring (main.gd `_stop_assist`); INF otherwise.
+func assist_at() -> Vector3:
+	if phase != "pickup" or jobs == null or _stand < 0:
+		return Vector3.INF
+	return jobs.stand_ring(_stand)
+
+
+## Step 1, the controls card (F 2026-12-14: minimal text): the welcome, one tag line, the controls in
+## one short line for the scheme and input now (`controls_line`), JEDŹMY! and ZNAM GRĘ (skip the tour).
+func _show_controls() -> void:
+	if hud == null or hud.cards_up():
+		return
+	var title: Array = FirstSteps.words("fm_title")
+	var tag: Array = FirstSteps.words("fm_tag")
+	var lines := controls_words()
+	var go: Array = FirstSteps.words("fm_go")
+	var skip: Array = FirstSteps.words("fm_skip")
+	hud.show_card(str(title[0]), "%s\n%s" % [tag[0], lines[0]],
+			PackedStringArray(["%s|%s" % [go[0], go[1]], "%s|%s" % [skip[0], skip[1]]]), CHOICE_COLOUR, false,
+			str(title[1]), "%s\n%s" % [tag[1], lines[1]])
+	hud.own_card(self, true)
+	_controls_up = true
+	_controls_line = controls_line()
+	beat.emit("fm_card", "fired", t)
+
+
+## The controls card's line id for the scheme and input now (dialogue.json fm_ctl_*): Classic touch with
+## the strip or the arrows, Point/Fixed touch, keys, pad.
+func controls_line() -> String:
+	if hud == null or not ("scheme" in hud):
+		return "fm_ctl_gas"
+	var id := input_id("fm_ctl", int(hud.scheme), hud.get("pad_mode") == true, hud.get("touch_off") == true)
+	if id == "fm_ctl_gas" and hud.has_method("_arrows_on") and bool(hud.call("_arrows_on")):
+		id = "fm_ctl_arrows"
+	return id
+
+
+## The controls line [pl, en], the pad's trigger names filled in.
+func controls_words() -> Array:
+	var w: Array = FirstSteps.words(controls_line())
+	return [Gamepad.fmt(str(w[0])), Gamepad.fmt(str(w[1]))]
+
+
+## The controls card answered: JEDŹMY! (0) starts the free drive; ZNAM GRĘ (1) skips the tour (the first
+## win ends skipped: the phone opens and Kebabulo calls; the first stand keeps its easy order).
+func _controls_pick(index: int) -> void:
+	_controls_up = false
+	if hud != null and hud.card_is(self):
+		hud.hide_card()
+	_input_base = int(hud.input_ms) if hud != null and "input_ms" in hud else 0
+	_driven = 0.0
+	if index == 0:
+		_to_phase("drive")
+		return
+	_to_phase("")
+	_first_win_end("skipped")
+
+
+## Called only from the guide branch that actually presents the arrow.
+func hint_presented() -> void:
+	if hint_word == "KEBAB":
+		_cue_seen = true
+	if _what_next_id.is_empty() or _what_next_seen:
+		return
+	_what_next_seen = true
+	if _what_next_id == "kebab":
+		_hint_orders = jobs.orders_started()
+	var key := WHAT_NEXT_KEY + _what_next_id
+	_keep(key, int(wallet.intro.get(key, 0)) + 1)
+	if hud != null:
+		var words := FirstSteps.words("what_next")
+		var left := FirstSteps.left(wallet.intro).size()
+		hud.toast(words[0] % left, words[1] % left)
+
+
+## Sample on the guide clock. Leaving on the approach side is a turn back.
+## The car has to leave the outer radius before another entry can count.
+func sample_stand(offset: Vector2, speed: float, entered: bool) -> void:
+	var d := offset.length()
+	if _entered:
+		if not entered and d > PASS_FAR:
+			_entered = false
+			_cue_seen = false
+		return
+	if d < PASS_NEAR or entered:
+		if _closest == INF:
+			_approach_from = offset
+		if d < _closest:
+			_closest = d
+			_closest_speed = speed
+	if _closest == INF or (not entered and d <= PASS_FAR):
+		return
+	var outcome := "turned" if _approach_from.dot(offset) > 0.0 else "passed"
+	stand_approach.emit({
+		"distance_band": "under_7" if _closest < 7 else ("7_11" if _closest < 11 else "11_30"),
+		"speed_band": "under_8" if _closest_speed < 8 else ("8_12" if _closest_speed < 12 else "12_plus"),
+		"seen": _cue_seen, "outcome": "entered" if entered else outcome})
+	_entered = entered
+	_closest = INF
+	_cue_seen = false
+
+
+## The lift-off cue on a fast approach to the guided stand (SLOW_NEAR). Pure rules in `slow_due` and
+## `stand_cue`. Onboarding phase 2 (13 Dec): no toast; a teaching cue on the REAL control (hud.gd
+## `coach`): "let go" on GAS (or over the car where the throttle is a finger, a key or a trigger), then
+## BRAKE once lifting is too late, gone the moment the car is slow enough, takes the order or leaves.
 func _slow_tick(f: Dictionary) -> void:
-	if _stand < 0 or jobs == null or car == null or hud == null or not ("vel" in car):
+	if _stand < 0 or jobs == null or car == null or hud == null or not ("vel" in car) or not hud.has_method("coach"):
 		return
 	var ring: Vector3 = jobs.stand_ring(_stand)
 	if ring == Vector3.INF:
@@ -754,12 +1151,147 @@ func _slow_tick(f: Dictionary) -> void:
 	if d > PASS_FAR:
 		_slow_armed = true
 	var speed: float = (car.vel as Vector3).length()
-	if slow_due(d, speed, _slow_armed, _slow_told, bool(f.get("ordered", false)), float(f.get("delivered_t", -1.0)) >= 0.0):
+	var closing := d < _slow_last_d
+	_slow_last_d = d
+	var ordered := bool(f.get("ordered", false))
+	var delivered := float(f.get("delivered_t", -1.0)) >= 0.0
+	var up: String = hud.coach_up()
+	var cue := stand_cue(d, speed, closing, ordered, delivered, up in ["lift", "brake_stand"])
+	if cue == "":
+		if up in ["lift", "brake_stand"]:
+			hud.coach_off(up)
+		return
+	if up == "" and not slow_due(d, speed, _slow_armed, _slow_told, ordered, delivered):
+		return  # a new approach: only SLOW_TELLS times a launch, re-armed past PASS_FAR
+	var shown: bool = hud.coach(cue, lift_words(cue), "brake" if cue == "brake_stand" else hud.gas_target(), 4.0)
+	if shown and up == "":
 		_slow_told += 1
 		_slow_armed = false
-		var l := FirstSteps.words("stand_slow")
-		hud.toast(str(l[0]), str(l[1]))
 		beat.emit("stand_slow", "fired", t)
+
+
+## The cue the stand's approach wants now (pure, for check_first10.gd): "brake_stand" within BRAKE_NEAR
+## m still over the catch speed, "lift" closing over SLOW_SPEED inside SLOW_NEAR, "" otherwise (slow
+## enough, leaving, the order on or a delivery ended). `up`: a stand cue is already showing, which
+## keeps it while the car is still too fast even if this tick's distance did not shrink.
+static func stand_cue(d: float, speed: float, closing: bool, ordered: bool, delivered: bool, up: bool) -> String:
+	if ordered or delivered or d >= SLOW_NEAR or speed <= SLOW_SPEED or not (closing or up):
+		return ""
+	return "brake_stand" if d < BRAKE_NEAR and speed > Jobs.FIRST_PULL_IN_SPEED else "lift"
+
+
+## The words of a stand cue for the input in use now (tips.json `hints`): the throttle is GAS on
+## Classic touch, the finger on Point, W on keys, the trigger on a pad.
+func lift_words(cue: String) -> String:
+	if cue == "brake_stand":
+		return Hints.words_of("brake_stand")
+	return Gamepad.fmt(Hints.words_of(input_id("lift", int(hud.scheme), bool(hud.pad_mode), bool(hud.touch_off))))
+
+
+## The cue's words id for the controls in use (pure): `prefix` + _gas (Classic touch), _point (Point or
+## Fixed touch), _key / _pad (Classic), _key_point / _pad_point (Point or Fixed: the keys and the stick aim).
+static func input_id(prefix: String, scheme: int, pad: bool, keys: bool) -> String:
+	var point := scheme != DriveControls.CLASSIC
+	if pad:
+		return prefix + ("_pad_point" if point else "_pad")
+	if keys:
+		return prefix + ("_key_point" if point else "_key")
+	return prefix + ("_point" if point else "_gas")
+
+
+## The guided order's door (onboarding phase 2): the same cue as the stand's, with the door's own
+## numbers (jobs.gd ARRIVE m ring, ARRIVE_SPEED): "slow down" on the throttle while closing fast,
+## BRAKE inside BRAKE_NEAR still over DOOR_BRAKE_OVER. Once per delivery; gone once slow or arrived.
+func _door_tick() -> void:
+	if jobs == null or car == null or hud == null or not ("vel" in car) or not hud.has_method("coach"):
+		return
+	var up: String = hud.coach_up()
+	var on: bool = jobs.first_on() and int(jobs.stage) == Jobs.Stage.DELIVER
+	var at: Vector3 = jobs.target_position() if on else Vector3.INF
+	if at == Vector3.INF:
+		if up in ["door_lift", "door_brake"]:
+			hud.coach_off(up)
+		_door_last_d = INF
+		_door_told = false  # told once per delivery, as the comment says (14 Dec review)
+		return
+	var d := Vector2(car.global_position.x - at.x, car.global_position.z - at.z).length()
+	var closing := d < _door_last_d
+	_door_last_d = d
+	var cue := door_cue(d, (car.vel as Vector3).length(), closing, up in ["door_lift", "door_brake"])
+	if cue == "":
+		if up in ["door_lift", "door_brake"]:
+			hud.coach_off(up)
+		return
+	if up == "" and _door_told:
+		return
+	if hud.coach(cue, Hints.words_of(cue), "brake" if cue == "door_brake" else hud.gas_target(), 4.0) and up == "":
+		_door_told = true
+		beat.emit("door_slow", "fired", t)
+
+
+## The door's cue (pure, for check_first10.gd): "door_brake" within BRAKE_NEAR m over DOOR_BRAKE_OVER,
+## "door_lift" closing inside SLOW_NEAR over DOOR_LIFT_OVER, "" otherwise. `up` keeps a cue while still fast.
+static func door_cue(d: float, speed: float, closing: bool, up: bool) -> String:
+	if d >= SLOW_NEAR or not (closing or up):
+		return ""
+	if d < BRAKE_NEAR and speed > DOOR_BRAKE_OVER:
+		return "door_brake"
+	return "door_lift" if speed > DOOR_LIFT_OVER else ""
+
+
+## Pause → JAK GRAĆ? (settings_panel.gd): "tips" 0 off / 1 on (as SKIP TIPS, or back on), "tips_replay"
+## (on, and hints.gd shows its hints again at their next fitting moment: hud.tips_replay).
+func _on_panel(key: String, value: Variant) -> void:
+	if key not in ["tips", "tips_replay"] or wallet == null:
+		return
+	var on := key == "tips_replay" or int(value) == 1
+	hud.tips_off = not on
+	if not on:
+		hud.spotlight_off()  # as SKIP TIPS: what teaches now goes at once
+		hud.ghost_finger(false)
+	_keep(TIPS_OFF_KEY, 0 if on else 1)
+	if key == "tips_replay":
+		hud.tips_replay = true
+	beat.emit("tips_" + ("replay" if key == "tips_replay" else ("on" if on else "off")), "met", t)
+
+
+## Back after a long gap: the cue once the car has stood WELCOME_IDLE s untouched, or nothing once it drives.
+func _welcome_tick(f: Dictionary) -> void:
+	if hud == null or car == null or not hud.has_method("coach"):
+		return
+	var moved := bool(f.get("input", false)) or (car.vel as Vector3).length() > 1.0
+	match welcome_step(t, moved, bool(f.get("free", false)) and not bool(f.get("flying", false)), bool(hud.tips_off)):
+		"drop":
+			_welcome = false
+		"show":
+			var id := input_id("welcome", int(hud.scheme), bool(hud.pad_mode), bool(hud.touch_off))
+			if hud.coach("welcome", Gamepad.fmt(Hints.words_of(id)), hud.gas_target(), 6.0):
+				_welcome = false
+				var help := _hint_pair("welcome_help")
+				hud.toast(str(help[0]), str(help[1]))
+				beat.emit("welcome_back", "fired", t)
+
+
+## What the welcome does this look (pure, for check_first10.gd): "drop" once the player drives or tips
+## are off, "show" after WELCOME_IDLE s standing free, "" while it waits.
+static func welcome_step(now: float, moved: bool, free: bool, tips_off: bool) -> String:
+	if moved or tips_off:
+		return "drop"
+	return "show" if now >= WELCOME_IDLE and free else ""
+
+
+## A tips.json hint as [pl, en] (a toast shows one language itself).
+static func _hint_pair(id: String) -> Array:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(Hints.FILE))
+	var w: Dictionary = ((d as Dictionary).get("hints", {}) as Dictionary).get(id, {}) if d is Dictionary else {}
+	return [str(w.get("pl", "")), str(w.get("en", ""))]
+
+
+## SKIP TIPS was tapped (hud.gd): kept in the save, said to the stats.
+func _on_tips_skipped() -> void:
+	if wallet != null and int(wallet.intro.get(TIPS_OFF_KEY, 0)) != 1:
+		_keep(TIPS_OFF_KEY, 1)
+	beat.emit("tips_off", "met", t)
 
 
 ## True when the lift-off line is due: near the guided stand, too fast to be taken, armed, not told
@@ -783,37 +1315,65 @@ func _keep(key: String, value: Variant) -> void:
 	wallet.save()
 
 
-## Chapter 1's opening (tajny_klient.gd) asks the guide: its call waits for the first win, its first
-## "not now" brings the what-next card, CO DALEJ's QUESTS opens the map's list, and its GRAJ 2/6 has
-## the next chapter's friend phone now (story_quests.gd `start`; QUESTS when it can't start).
-## `stories` returns main's StoryQuests at the tap (it is built after this link).
-func link_tajny(tajny: Node, stories: Callable) -> void:
+## Chapter starts belong to StoryQuests. The guide owns the opening's timing and race choice.
+func link_tajny(tajny: Node) -> void:
 	tajny.open_quests = open_quests
-	tajny.play_next = func(sid: String) -> void:
-		var s: Node = stories.call()
-		if (s == null or not bool(s.play(sid))) and open_quests.is_valid():  # one tap, no ring (Astra hunt A13)
-			open_quests.call()
 	tajny.wait_first = first_win_waits
 	tajny.on_later = later_choice
+	tajny.automatic_offers_held = automatic_offers_held
 	_tajny = tajny
+	# A close during the short delay leaves a saved NO but no choice beat yet.
+	if tajny.active and tajny.declines == 1 and tajny.saved == 0 and not _retry_due and wallet != null and not wallet.intro.has("choice"):
+		later_choice()
 
 
-## The first win is over: saved, and on a paid one the helicopter and the phone open (F 2026-12-07:
-## "the unveil of the heli not initial, but for the first success") with the air ambulance's line.
+## Pay and skip both release the phone. The chapter's settlement releases flight.
 func _first_win_end(result: String) -> void:
-	_keep(FIRST_WIN_KEY, result)
+	_to_phase("")
+	if jobs != null and "first_hold" in jobs:
+		jobs.first_hold = false
+		jobs.first_only = false
+		if result != "paid" and not bool(jobs.first_on()):
+			jobs.first_guided = false  # a skip: the short order asks again (Astra review F05)
+		elif result == "paid" and jobs.has_method("retire_first"):
+			jobs.retire_first()  # another success won first: the guided stand's order is an ordinary one now (round 2 R03)
+	wallet.hold_save()
+	_keep(FIRST_WIN_KEY, Wallet.FIRST_WIN_PAID if result == "paid" else Wallet.FIRST_WIN_SKIPPED)
+	if _tajny != null:
+		_tajny.queue_win_call(_first_receipt)
+	wallet.release_save()
+	_refresh_access()
 	if hud != null:
 		hud.ghost_finger(false)
-		if result == "paid":
+		if result == "paid" and not governed(wallet):
 			hud.set_vehicle_shown(true)
-			hud.toast(LINES["heli"][0], LINES["heli"][1])
+			# The guided receipt says it (jobs.gd `_unlock_line`), also when this runs inside its payment (round 2 R16).
+			if jobs == null or not (bool(jobs.get("unlock_told")) or (jobs.has_method("first_on") and bool(jobs.first_on()))):
+				hud.toast(LINES["heli"][0], LINES["heli"][1])
 	print("first10: first win %s at %.1f s" % [result, t])
 	beat.emit("first_win", result, t)
 
 
+var _first_receipt := false
+
+
+## Retire the pickup directions before Jobs publishes the delivery destination.
+func _on_first_delivery_started() -> void:
+	if first_win_waits():
+		_to_phase("deliver")
+
+
+## The job owns receipt lifetime, including automatic dismissal and cancellation.
+func _on_first_receipt(open: bool) -> void:
+	_first_receipt = open
+	if hud != null and hud.get("messages") is Messages:
+		hud.messages.set_opening_receipt(open)
+	if not open and _tajny != null:
+		_tajny.first_receipt_closed()
+
+
 ## Kebabulo heard "not now" for the first time (tajny_klient.gd `on_later`, F 2026-12-07): the
-## "what next?" card instead, once per save: Janusz z Paszatem rolls up with RACE, RIDES, FLY or ✕
-## (`_pick`). Without the guide each pick is made at once (`_pick`), not queued as an intro.
+## race alone, once per save. A failed placement is restored independently of the choice beat.
 func later_choice() -> void:
 	if guide or fired.has("choice") or (wallet != null and wallet.intro.has("choice_pick")):
 		return
@@ -842,6 +1402,8 @@ func steps_done() -> int:
 ## NEW_FRIEND_GAP s after each new friend's first call.
 ## Before step 3 the whole guide held them (it ran about ten minutes).
 func friends_wait() -> bool:
+	if first_win_waits():
+		return true  # Astra round 2 R12: no friend or rescue call into the unfinished first minute, however long
 	return guide_on() and friends_held(steps_done(), t, _friend_t, _intro_next, _friends_saved())
 
 
@@ -899,11 +1461,25 @@ func tick() -> void:
 		_follow_up(f)
 	if first_win_waits():
 		_first_win_tick(f)
-	if _later_due and not guide and f["free"] and t >= _later_at:
-		if fired.has("choice") or (wallet != null and wallet.intro.has("choice_pick")):
+	elif jobs != null and jobs.has_method("first_on") and bool(jobs.first_on()):
+		_door_tick()  # a guided order re-offered after its ticket ran out (the first win ended skipped)
+	if _welcome:
+		_welcome_tick(f)
+	if _routed and rivals != null and rivals.called_out != rivals.index_of(CHOICE_WHO):
+		_routed = false
+		if rivals.racing() and rivals.rival == rivals.index_of(CHOICE_WHO):
+			beat.emit("janusz", "reached", t)
+		if hint_word == "JANUSZ":
+			hint_at = Vector3.INF
+	var order_held := (_retry_due or _later_due or _choice_pending) and bool(automatic_offers_held.call())
+	if _retry_due and not order_held and f["free"] and not f["flying"] and t >= _later_at and hud != null and not hud.cards_up():
+		_show_retry()
+	if _later_due and not order_held and not guide and f["free"] and not f["flying"] and t >= _later_at:
+		if fired.has("choice") or (wallet != null and wallet.intro.has("choice_pick")) or (_tajny != null and _tajny.declines > 1):
 			_later_due = false
 		else:
-			_fire("choice")  # waits while calls may not ring (hud.gd `call_ok`): tried again next tick
+			_fire("choice")
+			_later_due = not fired.has("choice")
 	# Janusz's offer after his "not now" holds them too, until it is answered (a rival's RACE prompt in
 	# its LATER_DELAY s took her slot: call_first and call_out refuse a PROMPT, so START RACE did nothing).
 	_hold_offers((guide and not due(t, f, fired).is_empty()) or first_win_waits() or opening_unanswered()
@@ -913,17 +1489,19 @@ func tick() -> void:
 	if _choice_pending and (t - _choice_wait_t > CHOICE_HALINA_WAIT or rivals == null or rivals.first_stopped() or not rivals.first_waiting()):
 		# Bug hunt 10 Dec (B): the card checked at the roll-up's start may have company 12 s on (a
 		# result, a call): the card waits for it (her hold keeps her behind the car meanwhile).
-		if hud == null or not hud.cards_up():
+		if not order_held and (hud == null or not hud.cards_up()):
 			_choice_pending = false
 			_show_choice()
 	if _choice_up and t - _choice_t > CHOICE_LIFE:
 		_pick(CHOICE_PICKS.size() - 1, "unanswered")
-	if hint_shown() and (t > hint_until or _hint_met(f)):
-		if _what_next and _hint_met(f) and wallet != null:
-			# Reached the place it pointed at: that step's "what next?" arrow is spent.
-			_keep(WHAT_NEXT_KEY + _what_next_id, WHAT_NEXT_MAX)
-		hint_at = Vector3.INF
-		_what_next = false
+	if hint_shown():
+		var met_hint := _hint_met(f)
+		if t > hint_until or met_hint:
+			if met_hint and _what_next_seen:
+				_keep(WHAT_NEXT_KEY + _what_next_id, WHAT_NEXT_MAX)
+			hint_at = Vector3.INF
+		elif _what_next_id == "race":
+			hint_at = _step_at("race")
 	_what_next_tick(f)
 	if _all_due and not _all_up and f["free"] and not f["rang"]:
 		_show_all_card()
@@ -939,8 +1517,7 @@ func tick() -> void:
 		_script(f)
 
 
-## Kebabulo's call is due and not answered yet (tajny_klient.gd `holds_opening`: the opening's own
-## hold of every other caller, at most HOLD_MAX s a session): the roadside offers wait for him too.
+## Kebabulo's call holds the automatic roadside offers while his opening invitation has priority.
 ## B20-8 (F 2026-12-08): right after the first delivery Janusz z Paszatem's RACE prompt came up by itself,
 ## before his call; the first win's hold had let go of the offers at the payout.
 func opening_unanswered() -> bool:
@@ -969,6 +1546,7 @@ func _hold_offers(on: bool) -> void:
 ## ride, not on the way to the pontoon; Autopilot 2026-11-09: the
 ## guide's kebab-stand note came up mid-race on a fresh save).
 var side_busy: Callable = func() -> bool: return false
+var automatic_offers_held: Callable = func() -> bool: return false
 
 
 ## What the director knows now (see `decide`).
@@ -984,17 +1562,22 @@ func facts() -> Dictionary:
 	var orders: int = jobs.orders_started() if jobs != null else 0
 	var first_on: bool = jobs != null and jobs.has_method("first_on") and bool(jobs.first_on())
 	var gone: bool = jobs != null and jobs.get("first_gone") == true
-	if _delivered_t < 0.0 and ((wallet != null and wallet.jobs_done() > 0) or gone) and not busy:
+	if _delivered_t < 0.0 and (Wallet.first_success(wallet) or gone) and not busy:
 		_delivered_t = t
 	if air:
 		_flown = true
 	var passed := false
-	if first_win and _stand >= 0 and jobs != null and car != null and not first_on:
+	if _stand >= 0 and jobs != null and car != null and (first_win or guide or _closest != INF):
 		var ring: Vector3 = jobs.stand_ring(_stand)
 		if ring != Vector3.INF:
-			var d := Vector2(car.global_position.x - ring.x, car.global_position.z - ring.z).length()
-			_stand_near = _stand_near or d < PASS_NEAR
-			passed = _stand_near and d > PASS_FAR
+			var at := _car_at()
+			var offset := Vector2(at.x - ring.x, at.z - ring.z)
+			if not air and not first_on and (_delivered_t < 0.0 or _closest != INF):
+				sample_stand(offset, (car.vel as Vector3).length() if "vel" in car else car.velocity.length(), false)
+			if first_win and not first_on:
+				var d := offset.length()
+				_stand_near = _stand_near or d < PASS_NEAR
+				passed = _stand_near and d > PASS_FAR
 	if rivals != null and (str(rivals.first_result) in ["won", "lost"] or rivals.raced()):
 		_raced = true
 	return {
@@ -1014,7 +1597,7 @@ func facts() -> Dictionary:
 		"powisle": districts != null and districts.is_discovered("powisle"),
 		"garage": garage != null and garage.is_shown(),
 		"earned": wallet != null and (wallet.jobs_done() > 0 or int(wallet.zl) > 0),
-		"paid": wallet != null and wallet.jobs_done() > 0,
+		"paid": Wallet.first_success(wallet),
 		"scripted": scripted,
 		"flying": air,
 		"want": _want,
@@ -1056,14 +1639,30 @@ func _steps_tick(f: Dictionary) -> void:
 ## Fix 2 (2026-12-10): a paid job (any kind wallet.gd `jobs_done` counts) opens HELI and the phone,
 ## which Tajny klient hides on a save with none (tajny_klient.gd `setup`); after a skipped first win
 ## nothing else opened them for the rest of the session.
+## Astra review v3 F06: a paid first win ends here, inside the payment's own write (wallet.gd `pay` saves
+## after this signal), so the job, `first_win` and Kebabulo's pending call are saved together; a quit
+## on the receipt no longer restarts the lesson on a save that has a job and no call.
 func _on_job_paid(kind: String) -> void:
-	if hud != null and Wallet.is_success_kind(kind):
+	if hud != null and not governed(wallet) and Wallet.is_success_kind(kind):
 		hud.set_vehicle_shown(true)
+	if kind == StoryArc.TAJNY_KEY:
+		_refresh_access()
+		if hud != null and hud.get("messages") is Messages:
+			hud.messages.opening_active = false
 	match kind:
 		"kebab", "race":
 			_tick_step(kind, false, true)
 		"podwozka":
 			_tick_step("ride", false, true)
+	if first_win_waits() and Wallet.is_success_kind(kind):
+		_first_win_end("paid")
+
+
+## Astra round 2 R06: a dropped guided order ends the first win at once and saves it (a quit during a
+## chase used to restart the lesson); deferred, so the job has finished first.
+func _on_first_dropped(_why: String) -> void:
+	if first_win_waits():
+		_first_win_end("skipped")
 
 
 ## Ticks step `id` in the save; `quiet` (an old save's progress at the start) brings no reward.
@@ -1088,8 +1687,8 @@ func _tick_step(id: String, quiet: bool, with_job := false) -> void:
 		wallet.add_job_bonus(int(r["zl"]), int(r["respect"]))
 	else:
 		wallet.pay(int(r["zl"]), int(r["respect"]), "")
-	if hud != null:
-		var w := FirstSteps.tick_words(id, n, id == "race" and not _garage_opened and not wallet.intro.has(FirstSteps.KEY + "garage"))
+	if hud != null and not first_win_waits():  # first minute v3: the first receipt alone (Astra review F11)
+		var w := FirstSteps.tick_words(id, n)
 		hud.toast(w[0], w[1])
 		if bool(r["noticed"]):
 			var noticed: Array = FirstSteps.words("noticed")
@@ -1106,6 +1705,12 @@ func _on_police_end(how_: String) -> void:
 		_police_met = true
 
 
+func _save_beat(id: String) -> void:
+	if wallet != null:
+		wallet.intro[id] = _today()
+		wallet.save()
+
+
 func _trigger(id: String, way: String) -> void:
 	if fired.has(id):
 		return
@@ -1114,9 +1719,10 @@ func _trigger(id: String, way: String) -> void:
 	_want.erase(id)
 	if way == "fired" and (id in INTROS or id == "choice") and wallet != null:
 		_jobs_at_intro = wallet.jobs_done()
-	if wallet != null and id in BEATS + ["done", "lure", "kebab"]:
-		wallet.intro[id] = _today()
-		wallet.save()
+	# Code review 13 Dec: while Janusz is still rolling up the offer has not been shown; `_show_choice` saves the
+	# beat when the card is up, so a restart in between brings the offer back (link_tajny).
+	if id in BEATS + ["done", "lure", "kebab"] and not (id == "choice" and _choice_pending):
+		_save_beat(id)
 	var w: Vector2 = WINDOWS.get(id, Vector2(-1, -1))
 	print("first10: %s %s at %.1f s%s" % [id, way, t, " (window %.0f-%.0f s)" % [w.x, w.y] if w.x >= 0.0 else ""])
 	beat.emit(id, way, t)
@@ -1128,17 +1734,19 @@ func _fire(id: String) -> void:
 	var ok := true
 	match id:
 		"finger":
-			if hud != null:
+			if hud != null and hud.get("tips_off") != true:
 				hud.ghost_finger(true)
 		"stand":
 			if jobs != null and _stand >= 0:
 				_hint(jobs.stand_ring(_stand), "KEBAB", HINT_S)
-				hud.toast(LINES["stand"][0], LINES["stand"][1])
+				var sw: Array = FirstSteps.words("fm_pickup") if first_win else LINES["stand"]
+				hud.toast(str(sw[0]), str(sw[1]), Messages.QUEST_LINE if first_win else Messages.INFO)
 		"lure":
 			if hint_word == "KEBAB":
 				hint_at = Vector3.INF
 			if hud != null:
-				hud.toast(LINES["lure"][0], LINES["lure"][1])
+				var lw: Array = FirstSteps.words("fm_wait") if first_win else LINES["lure"]
+				hud.toast(str(lw[0]), str(lw[1]), Messages.QUEST_LINE if first_win else Messages.INFO)
 		"order":
 			# --first10 only: the car at the stand, the guided order.
 			if jobs == null or _stand < 0 or not jobs.start_first(_stand):
@@ -1212,7 +1820,11 @@ func _fire(id: String) -> void:
 			return
 		print("first10: %s could not be made in %d tries: given up" % [id, FIRE_TRIES])
 		if id == "race":
-			_race_ring()
+			var routed := _race_ring()
+			if not routed and wallet != null and not wallet.intro.has("choice_pick"):
+				_retry_later()
+			_trigger(id, "routed" if routed else "failed")
+			return
 	_trigger(id, "fired")
 
 
@@ -1243,43 +1855,80 @@ func _end_guide() -> void:
 
 func _show_choice() -> void:
 	_choice_up = true
+	if wallet != null and not wallet.intro.has("choice"):
+		_save_beat("choice")  # the offer is on screen now: the save keeps it as seen
 	_choice_t = t
 	var km := -1.0
-	if rivals != null and rivals.has_method("first_route_m"):
+	if _choice_halina and rivals != null and rivals.has_method("first_route_m"):
 		var m := float(rivals.first_route_m())
 		km = snappedf(m / 1000.0, 0.1) if m >= 0.0 else -1.0
-	var w := choice_words(km, _race_only)
+	# A timed-out roll-up is not a standing start. Release it before requesting a ring.
+	if _choice_halina and (rivals == null or not rivals.first_stopped()):
+		if rivals != null and rivals.first_waiting():
+			rivals.first_decline()
+		_choice_halina = false
+	var w := choice_words(km, _race_only, _choice_halina)
 	hud.show_card(w["title"][0], w["body"][0], w["buttons"], CHOICE_COLOUR, false, w["title"][1], w["body"][1], true)
-	hud.own_card(self)
+	hud.own_card(self, true)
 	var face := Portraits.badge(CHOICE_FACE_PT * hud.pt)
 	Portraits.set_badge(face, CHOICE_WHO, Access.tint(CHOICE_FACE))
 	hud.set_card_art(face, true)
 	hud.set_card_lead(0)
 	hud.set_card_close(choice_close(_race_only))
+	_choice_source = "guide"
+	if hud.card_is(self):
+		race_choice.emit(rivals, "shown", _choice_source)
 
 
 ## The choice card's words with the game's own numbers in them: {"title": [pl, en], "body": [pl, en],
 ## "buttons": PackedStringArray ("POLISH|ENGLISH" each)}. `km` is the road to the finish in km (rivals.gd
 ## `first_route_m`, rounded to 0.1; below 0: unknown, "?"); the reward is the ladder's first stake and
 ## WIN_GAIN, the ride chip's "from" Łuber's base fare (ride_rules.gd BASE). A pure function: check_first10.gd.
-static func choice_words(km: float, race_only := false) -> Dictionary:
+static func choice_words(km: float, race_only := false, staged := true) -> Dictionary:
 	var stake: int = int(Ladder.RUNGS[0]["stake"])
 	var title: Array = FirstSteps.words("choice_title")
-	var body: Array = FirstSteps.words("choice_body")
+	var body: Array = FirstSteps.words("choice_stopped" if race_only else "choice_body")
 	var race: Array = FirstSteps.words("choice_race")
 	var ride: Array = FirstSteps.words("choice_ride")
 	var fly: Array = FirstSteps.words("choice_fly")
 	var km_en := "%.1f" % km if km >= 0.0 else "?"
 	var km_pl := km_en.replace(".", ",")
 	var from := int(Rules.BASE)
-	return {
-		"title": title,
-		"body": [str(body[0]) % [km_pl, stake, Ladder.WIN_GAIN], str(body[1]) % [km_en, stake, Ladder.WIN_GAIN]],
-		"buttons": PackedStringArray(["%s|%s" % [str(race[0]) % stake, str(race[1]) % stake]]) if race_only else
-				PackedStringArray(["%s|%s" % [str(race[0]) % stake, str(race[1]) % stake],
-				"%s|%s" % [str(ride[0]) % from, str(ride[1]) % from],
-				"%s|%s" % [fly[0], fly[1]]]),
-	}
+	var buttons := PackedStringArray()
+	if staged:
+		body = [str(body[0]) % [km_pl, stake, Ladder.WIN_GAIN], str(body[1]) % [km_en, stake, Ladder.WIN_GAIN]]
+		buttons.append("%s|%s" % [str(race[0]) % stake, str(race[1]) % stake])
+	else:
+		title = FirstSteps.words("route_title")
+		body = FirstSteps.words("route_body")
+		body = [str(body[0]) % [stake, Ladder.WIN_GAIN], str(body[1]) % [stake, Ladder.WIN_GAIN]]
+		buttons.append("%s|%s" % FirstSteps.words("route_button"))
+	if not race_only:
+		buttons.append("%s|%s" % [str(ride[0]) % from, str(ride[1]) % from])
+		buttons.append("%s|%s" % fly)
+	return {"title": title, "body": body, "buttons": buttons}
+
+
+## The failed placement survives even though the guide already saved its choice beat.
+func _retry_later() -> void:
+	_retry_due = true
+	_keep(RETRY_KEY, 1)
+
+
+func _show_retry() -> void:
+	_retry_due = false
+	_race_only = true
+	_choice_up = true
+	_choice_t = t
+	var title := FirstSteps.words("route_title")
+	var body := FirstSteps.words("retry_body")
+	var buttons := PackedStringArray(["%s|%s" % FirstSteps.words("retry_button"), "%s|%s" % FirstSteps.words("retry_exit")])
+	hud.show_card(title[0], body[0], buttons, CHOICE_COLOUR, false, title[1], body[1], true)
+	hud.own_card(self)
+	hud.set_card_close(choice_close(true))
+	_choice_source = "retry"
+	if hud.card_is(self):
+		race_choice.emit(rivals, "shown", _choice_source)
 
 
 ## The choice card's ✕ (its index after the buttons): CHOICE_CLOSE, or 1 on the racer's offer alone
@@ -1309,29 +1958,40 @@ func _pick(index: int, why := "pressed") -> void:
 	if _choice_halina and rivals != null:
 		# START RACE goes straight to the race (no flash back, no second prompt); every other answer, and
 		# the card's end, sends her off without the cooldown, so the race intro can still come later.
-		if index == 0 and rivals.first_waiting():
+		if index == 0 and rivals.first_stopped():
 			raced = bool(rivals.first_start())
-		elif rivals.first_waiting():
+		if not raced and rivals.first_waiting():
 			rivals.first_decline()
-	# START RACE with no Janusz behind the car (no lane to roll up on, or her roll-up given up before
-	# the press): the arrow to her ring at once, so the button does something; the race intro still
-	# comes when she can roll up.
-	if index == 0 and not raced:
-		_race_ring()
 	_choice_halina = false
+	if index == 0 and not raced and not _race_ring():
+		race_choice.emit(rivals, "blocked", "tap")
+		if wallet != null:
+			_retry_later()
+		if hud != null and not hud.cards_up():
+			_show_retry()
+		return
+	var decision := "expired" if why == "unanswered" else ("accepted" if index == 0 else "refused")
+	var source := "retry" if _choice_source == "retry" else "tap"
+	race_choice.emit(rivals, decision, "timer" if why == "unanswered" else ("auto" if scripted else source))
+	if raced:
+		beat.emit("janusz", "started", t)
+	elif index == CHOICE_CLOSE:
+		beat.emit("janusz", "expired" if why == "unanswered" else "exit", t)
+		if why == "unanswered":
+			return
 	for id: String in picks:
-		if raced and id == "race":
-			continue  # the race is on: its beat is made below
-		if not guide and id != "race":
+		if id == "race":
+			continue  # started or routed below, never queue a second roll-up
+		if not guide:
 			_fire(id)  # no guide to queue it (the "what next?" card after Kebabulo's "not now")
 		elif not fired.has(id) and not id in _want:
 			_want.append(id)
-	if raced:
-		_trigger("race", "fired")
+	if index == 0:
+		_trigger("race", "fired" if raced else "routed")
 	var word: String = CHOICE_LOG[index] if index >= 0 and index < CHOICE_LOG.size() else "JUST DRIVE (✕)"
 	print("first10: the choice card: %s (%s) at %.1f s%s" % [word, why, t, ", the race started" if raced else ""])
 	if wallet != null:
-		wallet.intro["choice_pick"] = clampi(index, 0, CHOICE_PICKS.size() - 1) + 1
+		wallet.intro.merge({RETRY_KEY: 0, "choice_pick": clampi(index, 0, CHOICE_PICKS.size() - 1) + 1}, true)
 		wallet.save()
 
 
@@ -1340,20 +2000,23 @@ func _pick(index: int, why := "pressed") -> void:
 ## she was driving at the press, with no ring there; now she is called out (rivals.gd `call_out`: held on
 ## a lane 120-280 m away, the race beacon's ring on her, the car in it starts the race) and the arrow
 ## points at that ring. When she cannot be called out (no lane, a race on) there is no arrow.
-func _race_ring() -> void:
+func _race_ring() -> bool:
 	var at := Vector3.INF
 	if rivals != null and rivals.has_method("call_out"):
 		var q: Vector2 = rivals.call_out(rivals.index_of(CHOICE_WHO))
 		if q != Vector2.INF:
 			at = Vector3(q.x, map.ground_height(q.x, q.y) if map != null else 0.0, q.y)
 	if at == Vector3.INF:
-		print("first10: Janusz could not be called out: no arrow")
-		return
+		beat.emit("janusz", "failed", t)
+		return false
+	_routed = true
+	beat.emit("janusz", "routed", t)
 	_hint(at, "JANUSZ", HINT_S)
 	if hud != null:
 		var w: Array = FirstSteps.words("race_ring")
 		hud.toast(w[0], w[1])
 	print("first10: the arrow to Janusz's ring")
+	return true
 
 
 ## Kuba's padel call held (`on`) or let go for the guide (trend_job.gd `hold_padel`).
@@ -1366,7 +2029,9 @@ func _hold_padel(on: bool) -> void:
 ## A button of a card the guide owns (hud.gd `own_card`): the choice card's, or the First steps
 ## card's.
 func card_pressed(index: int) -> void:
-	if _choice_up:
+	if _controls_up:
+		_controls_pick(index)
+	elif _choice_up:
 		_pick(index)
 	elif _all_up:
 		_all_up = false
@@ -1392,7 +2057,15 @@ func _show_all_card() -> void:
 ## to the nearest step left that has a place (a kebab stand, Janusz z Paszatem, Mirek's garage), for
 ## WHAT_NEXT_SHOW s. Not while the guide still has intros to make (they come sooner).
 func _what_next_tick(f: Dictionary) -> void:
-	_next_free = _next_free + TICK if f["free"] and not hint_shown() else 0.0
+	if garage != null and garage.has_method("story_due") and garage.story_due():
+		_next_free = 0.0
+		return
+	# Only this optional hint pass can inspect the live shop. Keep the guide's pacing gates.
+	if guide_on() and fired.has("choice") and not fired.has("garage") and garage != null:
+		f["garage_ready"] = not garage.recommendation().is_empty()
+		if next_intro(t, f, fired) == "garage":
+			_fire("garage")
+	_next_free = _next_free + TICK if f["free"] and not hint_shown() and not guided() else 0.0  # Astra review F04
 	if _next_free < WHAT_NEXT or wallet == null or car == null:
 		return
 	_next_free = 0.0
@@ -1404,7 +2077,7 @@ func _what_next_tick(f: Dictionary) -> void:
 	var best := Vector3.INF
 	var best_id := ""
 	var here := car.global_position
-	for id in what_next_ids(left, wallet.intro):
+	for id in what_next_ids(left, wallet.intro, garage != null and not garage.recommendation().is_empty()):
 		var at := _step_at(id)
 		if at != Vector3.INF and (best == Vector3.INF or here.distance_to(at) < here.distance_to(best)):
 			best = at
@@ -1413,22 +2086,17 @@ func _what_next_tick(f: Dictionary) -> void:
 		return
 	var word: String = {"kebab": "KEBAB", "race": "JANUSZ", "garage": "MIREK"}[best_id]
 	_hint(best, word, WHAT_NEXT_SHOW)
-	_what_next = true
 	_what_next_id = best_id
-	_keep(WHAT_NEXT_KEY + best_id, int(wallet.intro.get(WHAT_NEXT_KEY + best_id, 0)) + 1)
-	if hud != null:
-		var next_words: Array = FirstSteps.words("what_next")
-		hud.toast(next_words[0] % left.size(), next_words[1] % left.size())
-	print("first10: what next: %s, %d steps left, shown %d/%d" % [word, left.size(),
-			int(wallet.intro[WHAT_NEXT_KEY + best_id]), WHAT_NEXT_MAX])
 
 
 ## The steps of `left` the "what next?" arrow may still point at: it has a place (kebab, race,
 ## garage) and was shown fewer than WHAT_NEXT_MAX times in the save (`intro`, wallet.gd). Pure:
 ## check_first10.gd tests it.
-static func what_next_ids(left: Array[String], intro: Dictionary) -> Array[String]:
+static func what_next_ids(left: Array[String], intro: Dictionary, garage_ready := false) -> Array[String]:
 	var out: Array[String] = []
 	for id in left:
+		if id == "garage" and not garage_ready:
+			continue
 		if id in ["kebab", "race", "garage"] and int(intro.get(WHAT_NEXT_KEY + id, 0)) < WHAT_NEXT_MAX:
 			out.append(id)
 	return out
@@ -1444,7 +2112,7 @@ func _step_at(id: String) -> Vector3:
 					return jobs.stand_ring(i)
 		"race":
 			if rivals != null:
-				var p: Vector2 = rivals.rival_at("Janusz z Paszatem")
+				var p: Vector2 = rivals.rival_at(CHOICE_WHO)
 				if p != Vector2.INF:
 					return Vector3(p.x, map.ground_height(p.x, p.y) if map != null else 0.0, p.y)
 		"garage":
@@ -1459,6 +2127,8 @@ func _hint(at: Vector3, word: String, seconds: float) -> void:
 	hint_at = at
 	hint_word = word
 	hint_until = t + seconds
+	_what_next_id = ""
+	_what_next_seen = false
 
 
 ## Where the Powiśle arrow points: the district's label (districts.gd), or INF with no districts.
@@ -1475,13 +2145,16 @@ func powisle_at() -> Vector3:
 func _hint_met(f: Dictionary) -> bool:
 	match hint_word:
 		"KEBAB":
+			if _what_next_id == "kebab":
+				return _what_next_seen and jobs.orders_started() > _hint_orders \
+						and jobs.order_stand() == Vector2(hint_at.x, hint_at.z)
 			return engaged(f)
 		"KASETA":
 			return f["tape"]
 		"POWIŚLE":
 			return f["powisle"]
 		"JANUSZ":
-			return f["raced"]
+			return not _routed and f["raced"]
 		"MIREK":
 			return garage != null and car != null and Vector2(car.global_position.x - garage.at.x, car.global_position.z - garage.at.z).length() < 30.0
 	return false
@@ -1604,6 +2277,8 @@ func _script(f: Dictionary) -> void:
 			rivals.card_pressed(1 if offered else 0)
 	# First hour, step 3: RACE on the choice card after a moment (the race, then the police's first
 	# contact, as before the card); the First steps card's button the same way.
+	if _controls_up:
+		card_pressed(0)  # first minute v3: JEDŹMY!
 	if _choice_up and t - _choice_t > 2.0:
 		card_pressed(0)
 	if _all_up:

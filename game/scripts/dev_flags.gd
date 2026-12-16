@@ -79,6 +79,8 @@ var scoot_gang_dir := 1.0
 var people := -1
 ## --season=summer|autumn (videos, F 2026-11-20 "trees can be green like summer not yellow"): the
 ## trees' shader global `tree_season` until the season module (trees plan S1) sets it from the date.
+## --season=winter: the Settings season Zima for this run, unsaved (weather.gd set_season: snow on
+## the city and the road, bare trees, light snowfall).
 var season := ""
 ## --train=X,Z,K: that train of kind K (trains.gd KINDS: 0 Koleje Mazowe, 1 SKiM, 2 the
 ## long-distance one).
@@ -462,12 +464,6 @@ var snow_road := -1.0
 var showers_flag := ""
 var showers_log := false
 var showers_auto := false
-## --snow=COVER[,FALL] (0..1 each; one number sets both): promo snow on roofs, crowns and lawns,
-## and falling flakes (weather.gd set_snow). For the Christmas market Reel; off by default.
-var start_snow := Vector2.ZERO
-## --palm-winter (reel-only, never merged): the winter palm reel's extras at Rondo de Gaulle'a
-## (promo_palm_winter.gd: frosted palm, festive tram, snowmen, the skidding car).
-var palm_winter := false
 var live_clock := ""
 var live_date := 0
 ## F 2026-11-19: the game clock (time_of_day.gd `start_clock`, 30x, the sun by the date): on in a
@@ -991,10 +987,6 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--tap="):
 			var xy := arg.trim_prefix("--tap=").split(",")
 			tap_at = Vector2(float(xy[0]), float(xy[1]))
-		elif arg == "--palm-winter":
-			palm_winter = true
-		elif arg.begins_with("--snow="):
-			start_snow = Weather.parse_snow(arg.trim_prefix("--snow="))
 		elif arg.begins_with("--weather="):
 			start_weather = Weather.parse(arg.trim_prefix("--weather="))
 			weather_forced = true
@@ -1247,17 +1239,10 @@ func parse_with(args: PackedStringArray) -> void:
 				promo_at = Vector2(float(pa[0]), float(pa[1]))
 			if pa.size() >= 3:
 				promo_t = float(pa[2])
-		elif arg.begins_with("--overcast="):
-			TimeOfDay.overcast = clampf(float(arg.trim_prefix("--overcast=")), 0.0, 1.0)
 		elif arg.begins_with("--season="):
 			season = arg.trim_prefix("--season=")
 			# x the summer-to-autumn turn, y the fall of leaves (project.godot holds mid-November).
-			# winter: bare branches, w = snow caught on what's left (promo snow test, 11 Dec).
 			var look := Vector4(0, 0, 0, 0) if season == "summer" else Vector4(1, 0.5, 0, 0)
-			if season == "winter":
-				look = Vector4(1, 1, 0, 0.6)
-				TimeOfDay.winter = true
-				winter_clothes()
 			RenderingServer.global_shader_parameter_set("tree_season", look)
 		elif arg.begins_with("--people="):
 			people = int(arg.trim_prefix("--people="))
@@ -1459,8 +1444,7 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--no-police" or arg.begins_with("--police") or arg.begins_with("--trap=") or arg.begins_with("--pullover") \
 				or arg in ["--escort", "--guards", "--guards=talk", "--first-contact", "--clamp"] or arg.begins_with("--clamp="):
 			_police_flag(arg)
-	preload("res://scripts/landmarks.gd").powisle_reel_terrace = is_powisle_reel() and not is_powisle_snow()
-	preload("res://scripts/landmarks.gd").powisle_winter = is_powisle_snow()
+	preload("res://scripts/landmarks.gd").powisle_reel_terrace = is_powisle_reel()
 	if is_powisle_reel():
 		_powisle_shot(m, args)
 		# The reel's terrace (orange chairs, its tables, the guests on them) is drawn only when the
@@ -1533,12 +1517,6 @@ func is_powisle_reel() -> bool:
 	return not reel.is_empty() and reel[0] == "powisle"
 
 
-## The snowy take (--reel=powisle,START,snow; F 2026-12-12: it snowed in Warsaw): winter trees,
-## snow on everything, no concert or summer terrace, midday light.
-func is_powisle_snow() -> bool:
-	return is_powisle_reel() and reel.size() >= 3 and reel[2] == "snow"
-
-
 ## F's chosen frame (PROMO readout, 2026-12-10): X 421.8 Y -14.1 Z 2.6, yaw 46.3, tilt 32.2,
 ## view 107.8 m, Fri 13:25 4 Dec 2026. Defaults only, so the crew can still reframe or relight.
 func _powisle_shot(m: Node, args: PackedStringArray) -> void:
@@ -1558,17 +1536,10 @@ func _powisle_shot(m: Node, args: PackedStringArray) -> void:
 	if not _flag_yaw:
 		m.cam_yaw = 46.3
 		_flag_yaw = true
-	var snowy := is_powisle_snow()
 	if live_clock == "":
-		live_clock = "12:00" if snowy else "13:25"
+		live_clock = "13:25"
 	if live_date == 0:
-		live_date = 20261212 if snowy else 20261204
-	if snowy:
-		if start_snow == Vector2.ZERO:
-			start_snow = Vector2(0.9, 0.45)
-		season = "winter"
-		TimeOfDay.winter = true
-		RenderingServer.global_shader_parameter_set("tree_season", Vector4(1, 1, 0, 0.6))
+		live_date = 20261204
 	for arg: String in args:
 		if arg.begins_with("--time="):
 			return
@@ -1579,17 +1550,8 @@ func _powisle_shot(m: Node, args: PackedStringArray) -> void:
 	game_clock = true
 	# Summer-green trees in the reel (F 2026-12-11 on take 4: "the trees for the reel green"); only
 	# the leaves: the clock, sun and date stay F's.
-	if not snowy:
-		season = "summer"
-		RenderingServer.global_shader_parameter_set("tree_season", Vector4.ZERO)
-
-
-## Winter take (palm winter reel, F 2026-12-13): the walkers' shirts become dark coats, a mustard one,
-## a cream one, a red one (crowds.gd COATS), so nobody strolls through the snow in summer colours.
-func winter_clothes() -> void:
-	var coats: Array = preload("res://scripts/crowds.gd").COATS.duplicate()
-	preload("res://scripts/crowds.gd").BRIGHT = coats
-	preload("res://scripts/city_life.gd").SHIRTS = coats
+	season = "summer"
+	RenderingServer.global_shader_parameter_set("tree_season", Vector4.ZERO)
 
 
 func parse_stream() -> void:

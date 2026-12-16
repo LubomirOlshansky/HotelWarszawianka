@@ -335,11 +335,15 @@ func _drive_at(life: Node3D, dlg: Fakes.Dialogue, graph: LaneGraph) -> void:
 	var max_off := 0.0
 	var t0 := Time.get_ticks_usec()
 	var steps := 0
+	# The target's own first dodge (other riders on the same road may dodge the car too).
+	var kind := CityLife.DODGE_NONE
 	for k in 75:
 		veh = [Vector3(car2.x, 0.0, car2.y), 36.0, false, yaw, 0.0, Vector3(vel.x, 0.0, vel.y)]
 		life.t += CityLife.MOVE_TICK
 		life.call("_move", CityLife.MOVE_TICK)
 		steps += 1
+		if kind == CityLife.DODGE_NONE:
+			kind = int(target.dodge)
 		for m in life.get("_kerbers"):
 			over += int(CityLife.overlaps_car(m.p2, car2, yaw))
 		for m in life.get("_pedziks"):
@@ -349,8 +353,10 @@ func _drive_at(life: Node3D, dlg: Fakes.Dialogue, graph: LaneGraph) -> void:
 		car2 += vel * CityLife.MOVE_TICK
 	var per_step := float(Time.get_ticks_usec() - t0) / maxf(steps, 1.0)
 	var dodged: int = life.pedzik_swerves - sw0 + life.pedzik_hops - hop0
-	_expect(life.pedzik_swerves - sw0 == int(room) and life.pedzik_hops - hop0 == int(not room),
-			"room %s: %d swerves, %d hops (want a %s)" % [room, life.pedzik_swerves - sw0, life.pedzik_hops - hop0, "swerve" if room else "hop"])
+	var want := CityLife.DODGE_SWERVE if room else CityLife.DODGE_HOP
+	_expect(kind == want and (life.pedzik_swerves - sw0 if room else life.pedzik_hops - hop0) >= 1,
+			"room %s: the target's dodge %d (want a %s); %d swerves, %d hops in all" % [room, kind, "swerve" if room else "hop",
+			life.pedzik_swerves - sw0, life.pedzik_hops - hop0])
 	if room:
 		_expect(max_off > CityLife.KERB_IN + 0.5, "the swerve didn't take him onto the footway (%.2f m out)" % max_off)
 		_expect(float(target.off) < 0.01, "he didn't come back to his line after the car (%.2f m out)" % float(target.off))

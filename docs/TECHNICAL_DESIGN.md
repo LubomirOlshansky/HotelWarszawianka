@@ -73,7 +73,7 @@ Mac. Landscape only.
 | Testers' builds | the release engine | speed for testers (F, 2026-11-12); it hides script mistakes, so the checks, the nightly smoke and the crash context cover them |
 | Map tools | Python 3, standard library only (`tools/*.py`) | repeatable bakes, no dependencies |
 | Models | built in code on `facade_kit.gd`; one Blender trial (the Palace) | no draw call per model, no art pipeline to keep |
-| 2D art | PixelLab (portraits, icons, signs) | one pixel style |
+| 2D art | Codex image generation (portraits, icons, signs; PixelLab retired 2026-12-10) | one pixel style |
 | Reference | 3D Tiles through Cesium ion, Street View, Mapillary | shape and facade checks; never shipped or committed |
 
 Add-ons in `game/addons/` (rules in `docs/ADDONS.md`): `phantom_camera` (camera, the only

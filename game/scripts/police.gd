@@ -45,9 +45,11 @@ var trap_flashes := 0
 
 const Exposure := preload("res://scripts/street_exposure.gd")
 const Access := preload("res://scripts/access.gd")
+const Gamepad := preload("res://scripts/gamepad.gd")
 const Districts := preload("res://scripts/districts.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Chatter := preload("res://scripts/chatter.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Unit := preload("res://scripts/police/police_unit.gd")
 const Talk := preload("res://scripts/police/police_talk.gd")
 const Balloon := preload("res://scripts/police/police_balloon.gd")
@@ -144,6 +146,7 @@ const LIZAK_SLOW := 8.0 / 3.6
 const LIZAK_PAST := 30.0
 const LIZAK_GIVE_UP := 6.0
 const LIZAK_LONGEST := 15.0
+const LIZAK_RELOCATION := 3.0
 const TRAP_REARM := 60.0
 const TRAPS_A_DAY := 3
 const TRAP_BAND := 320.0
@@ -253,6 +256,8 @@ var flying := false
 ## Loop MW-6: Spacer (spacer.gd, vision.md 4.3): the speed traps give the warning only, nothing
 ## chases (the gentle joke stays: the megaphone line).
 var gentle := false
+## StreetMeet owns the pedals from staging until its drag ends.
+var drag_active := false
 ## Flags (main.gd parses them; README's flags table).
 var opts := {}
 var now := false
@@ -272,6 +277,9 @@ var phase := Phase.CALM:
 	set(next):
 		if phase != next:
 			_still = 0.0
+			# Searching and reacquiring continue the same escape objective.
+			if next != Phase.SEARCH and (next != Phase.CHASE or phase != Phase.SEARCH):
+				_auto_edge_failed = false
 		phase = next
 var level := 0
 var top_level := 0
@@ -302,10 +310,12 @@ var _chase_line := 0.0
 var _rise_wait := 0.0
 var _level_at := 0.0
 var _unseen := 0.0
-## The raid's hold left (s; RAID_HOLD from police.raid), 0 outside a raid's chase.
+## The raid's hold left (s; RAID_HOLD from police.raid).
 var _raid_t := 0.0
-## The chase came from a raid (RAID_ESCAPE counts), until it ends.
+## A raid contributed pursuers to this chase (RAID_ESCAPE counts), until it ends.
 var raid_chase := false
+## The raid started the chase and can call it off when the meet is given up.
+var _raid_owns_chase := false
 var _search_t := 0.0
 ## The search's length this frame (SEARCH, or SEARCH_HIDDEN in a hiding spot).
 var _search_need := SEARCH
@@ -335,6 +345,8 @@ var traps: Array = []
 var _lizak_trap: Dictionary = {}
 var _lizak_t := 0.0
 var _lizak_still := 0.0
+var _lizak_car_at := Vector3.ZERO
+var _car_relocation: CarRelocation
 var _today := 0
 var _trap_exposure_serial := 0
 var _traps_announced := -1.0e9
@@ -394,6 +406,16 @@ var _clubs := {}
 var _waypoints: Array[Vector2] = []
 var _waypoints_done := false
 var _follow_last := false
+var _auto_edge_failed := false
+
+
+## The car resets interpolation after instant moves such as a map jump or a tow.
+class CarRelocation extends Node:
+	signal relocated
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_RESET_PHYSICS_INTERPOLATION:
+			relocated.emit()
 
 
 func setup(nodes: Dictionary, data: Dictionary, world: Node3D) -> void:
@@ -438,13 +460,16 @@ func setup(nodes: Dictionary, data: Dictionary, world: Node3D) -> void:
 	_balloon = Balloon.new()
 	_balloon.pt = hud.pt
 	hud.add_panel(_balloon, "bottom")
-	_balloon.advanced.connect(_on_tap)
+	_balloon.advanced.connect(primary)
 	_balloon.replied.connect(_on_reply)
 	# Loop 3g-2: the city guards; accepting a rescue ends a chase.
 	guards = Guards.new()
 	guards.name = "Guards"
 	add_child(guards)
 	guards.setup(self)
+	_car_relocation = CarRelocation.new()
+	_car_relocation.relocated.connect(teleported)
+	car.add_child(_car_relocation)
 	if missions != null and missions.has_signal("accepted"):
 		missions.accepted.connect(_on_rescue_accepted)
 	if radio != null:
@@ -458,6 +483,8 @@ func setup(nodes: Dictionary, data: Dictionary, world: Node3D) -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(_car_relocation):
+		_car_relocation.queue_free()
 	if wallet != null:
 		_log("wallet %d zł → %d zł (end; chases %d started, %d ended%s; b4 closest to an edge %.2f; lanes worst %.2f m)" % [
 				_zl0, wallet.zl, chases_started, chases_ended, ", 1 running" if _in_chase else "", _b4_worst, _lane_worst])
@@ -630,7 +657,7 @@ func chase_top() -> float:
 	var share := Unit.TIRED_SHARE if chasing() and chase_t >= TIRE_AT else Unit.CHASE_SHARE
 	if car == null or not ("top_mult" in car and "max_speed" in car):
 		return Unit.CHASE_TOP * share / Unit.CHASE_SHARE
-	return float(car.max_speed) * float(car.top_mult) * share
+	return (float(car.cruise_top()) if car.has_method("cruise_top") else float(car.max_speed) * float(car.top_mult)) * share
 
 
 func chasing() -> bool:
@@ -781,6 +808,11 @@ func _rescue_on() -> bool:
 ## Nothing police-side is going on (guards.gd: talks and the clamp wait for it).
 func calm() -> bool:
 	return phase == Phase.CALM
+
+
+## A drag may stage once any existing stop has released the car.
+func can_stage_drag() -> bool:
+	return phase != Phase.PULLOVER and not guards.holds()
 
 
 ## Loop 3g-2 (police.md 3, 8.2): a street race within 60 m of a patrol car or a trap's car, in
@@ -1036,7 +1068,7 @@ func _chase_frame(dt: float) -> void:
 		var speed: float = car.vel.length()
 		var gap: float = near - (nearest.driver.length * 0.5 + 2.0 if nearest != null else 0.0)
 		# (--police-auto=still, for the probes: the car stands and the chase goes on.)
-		if nearest != null and speed < PULL_SPEED and gap < PULL_DIST and auto != "still":
+		if not drag_active and nearest != null and speed < PULL_SPEED and gap < PULL_DIST and auto != "still":
 			if _still <= 0.0:
 				_log("stopping by unit %d (%.1f m between the bumpers; pulled over after %.1f s still)" % [nearest.number, gap, PULL_HOLD])
 			_still += dt
@@ -1139,7 +1171,7 @@ func _hides_near(p: Vector2) -> PackedVector2Array:
 ## The raid's chase ends with its quest (PT-52: the night meet given up from the map mid-raid):
 ## the police came for the meet, not for the player. A chase the player started stays on.
 func stand_down() -> void:
-	if raid_chase and chasing():
+	if _raid_owns_chase and chasing():
 		_end("quit")
 
 
@@ -1150,6 +1182,7 @@ func _end(how: String) -> void:
 		Exposure.report(&"police", &"police", id, Exposure.Stage.CLEARED)
 	var t := chase_t
 	raid_chase = false
+	_raid_owns_chase = false
 	_raid_t = 0.0
 	var lost = _chaser()
 	match how:
@@ -1450,6 +1483,7 @@ func raid(at: Vector3, n: int, lvl := 2, hold := RAID_HOLD) -> int:
 	_track_player()
 	if phase == Phase.CALM:
 		_start_chase(clampi(lvl, 1, 3), placed[0], "raid")
+		_raid_owns_chase = chasing()
 	elif phase == Phase.SEARCH:
 		_resume_chase(car.global_position)
 		level = clampi(lvl, 1, 3)
@@ -1461,8 +1495,8 @@ func raid(at: Vector3, n: int, lvl := 2, hold := RAID_HOLD) -> int:
 		return 0
 	for u in placed:
 		_engage(u, "chaser")
-	_raid_t = hold
 	raid_chase = true
+	_raid_t = hold
 	_log("raid at %.0f, %.0f: %d cars" % [at.x, at.z, placed.size()])
 	return placed.size()
 
@@ -1846,6 +1880,7 @@ func _lizak(t: Dictionary, speed: float, before: float) -> void:
 	_lizak_trap = t
 	_lizak_t = 0.0
 	_lizak_still = 0.0
+	_lizak_car_at = car.global_position
 	t["waving"] = true
 	t["known"] = true
 	grace_over = true
@@ -1857,6 +1892,9 @@ func _lizak(t: Dictionary, speed: float, before: float) -> void:
 
 
 func _lizak_frame(dt: float) -> void:
+	if drag_active:
+		_lizak_done("drag staged")
+		return
 	var t := _lizak_trap
 	_lizak_t += dt
 	if t.is_empty() or t["unit"] == null:
@@ -1864,6 +1902,7 @@ func _lizak_frame(dt: float) -> void:
 		return
 	_officer(t, true)
 	var p := car.global_position
+	_lizak_car_at = p
 	var at: Vector2 = t["officer"]
 	var rel := _xz(p) - at
 	var along: float = rel.dot(t["dir"])
@@ -1903,6 +1942,12 @@ func _lizak_done(why: String) -> void:
 		_log("lizak dropped (%s)" % why)
 
 
+## A roadside wave belongs to the road before a jump. Fotka also resets interpolation on close.
+func teleported() -> void:
+	if phase == Phase.LIZAK and car.global_position.distance_squared_to(_lizak_car_at) > LIZAK_RELOCATION * LIZAK_RELOCATION:
+		_lizak_done("car relocated")
+
+
 ## The radio host reads the day's traps once per station change after 120 s, at most once an
 ## hour; the minimap shows them from then on.
 func _on_station(_index: int, _station: Dictionary) -> void:
@@ -1911,14 +1956,22 @@ func _on_station(_index: int, _station: Dictionary) -> void:
 	var l: Array = dialogue.line("radio_host", "traps", true)
 	if l.is_empty():
 		return
-	_traps_announced = clock
 	var pl := PackedStringArray()
 	var en := PackedStringArray()
 	for t in traps:
-		t["known"] = true
 		pl.append(t["radio"][0])
 		en.append(t["radio"][1])
-	radio.announce(String(l[0]).replace("{pl}", _list(pl, " i ")), String(l[1]).replace("{en}", _list(en, " and ")))
+	dialogue.broadcast(radio, l, {"{pl}": [_list(pl, " i "), ""], "{en}": ["", _list(en, " and ")]},
+			Messages.RADIO, _report_shown.bind(traps))
+
+
+## A rejected or still hidden broadcast has taught the player nothing about today's traps.
+func _report_shown(reported: Array) -> void:
+	if not is_same(traps, reported):
+		return
+	_traps_announced = clock
+	for t in reported:
+		t["known"] = true
 
 
 static func _list(items: PackedStringArray, last: String) -> String:
@@ -2066,17 +2119,28 @@ func _talk_frame(dt: float) -> void:
 		_on_reply(0)
 
 
-func _on_tap() -> void:
+## The balloon tap, M and pad A advance the stop or choose its first reply.
+func primary() -> bool:
 	# Loop 3g-2: the clamp's card: a tap is the "Przepraszam".
 	if guards.clamp == "on":
 		guards.sorry()
-		return
-	if phase != Phase.PULLOVER or _line == null:
-		return
-	if _line.responses.is_empty():
-		_show_next(_line.next_id)
-	else:
+		return true
+	if phase != Phase.PULLOVER:
+		return false
+	if _line != null:
 		_on_reply(0)
+	return true
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if Gamepad.command(event) == "primary" and primary():
+		get_viewport().set_input_as_handled()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_M and primary():
+		get_viewport().set_input_as_handled()
 
 
 ## Astra bug hunt 2026-12-07 B-13: the pad's secondary button picks the second visible reply.
@@ -2424,6 +2488,7 @@ func _escort_tick() -> void:
 		_log("escort: none this time")
 		return
 	_escort = u
+	_auto_edge_failed = false
 	_escort_for = key
 	_escort_state = "lead"
 	_escort_said = false
@@ -2657,6 +2722,8 @@ func _first_done(why: String) -> void:
 ## Every frame: armed after the first race (or --first-contact), set up a patrol car parked by the
 ## kerb ahead with an officer; the officer waves the lizak at the player whatever the speed.
 func _first_frame(dt: float) -> void:
+	if drag_active:
+		return
 	if _first_seen():
 		if not _first.is_empty() and phase != Phase.LIZAK and phase != Phase.PULLOVER:
 			_first_clear()
@@ -2860,6 +2927,9 @@ func _car_behind(back: float):
 ## (--police-auto, --trap with --pedal=gas, the soak's roaming autopilot) drive it. True if
 ## the police took the car's controls this frame.
 func control_car(c: CharacterBody3D, _dt: float) -> bool:
+	if drag_active:
+		_drop_ghost(c)
+		return false
 	# Loop 3g-2: the clamp holds the car too.
 	if phase == Phase.PULLOVER or guards.holds():
 		_drop_ghost(c)
@@ -2867,6 +2937,12 @@ func control_car(c: CharacterBody3D, _dt: float) -> bool:
 		return true
 	if flying:
 		_drop_ghost(c)
+		return false
+	if _ghost != null and _ghost.edge_failed:
+		_drop_ghost(c)
+		_auto_edge_failed = true
+		print("police: test autopilot stopped at a blocked map edge")
+	if _auto_edge_failed:
 		return false
 	var mode := ""
 	if auto == "follow" and _escort != null and _escort.driver != null:

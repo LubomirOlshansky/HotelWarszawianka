@@ -267,9 +267,14 @@ func pick(i: int) -> bool:
 	return true
 
 
+## Whether the jar can take 2 zł, before the view asks the wallet to spend it.
+func can_tip() -> bool:
+	return not tipped and phase != Phase.DONE
+
+
 ## The tip jar: 2 zł once, the owner's blessing (the view asks the wallet first).
 func tip() -> bool:
-	if tipped or phase == Phase.DONE:
+	if not can_tip():
 		return false
 	tipped = true
 	_say("tip")

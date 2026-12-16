@@ -69,6 +69,7 @@ func _initialize() -> void:
 	var off_grade := PackedVector3Array()  # diagnostics: cover-layer triangles off the ground's height (y: dy, layer)
 	var worst_h := 0.0
 	var worst_at := Vector2.ZERO
+	var green_in_box := PackedVector2Array()  # green-layer triangle centres inside the traced box
 	for c in map.get_children():
 		var mi := c as MeshInstance3D
 		if mi == null or mi.material_override != flat or mi.mesh == null:
@@ -87,6 +88,10 @@ func _initialize() -> void:
 				var id := int(round(uv[i0].y))
 				var bias := uv[i0].x
 				layer_verts[id] = int(layer_verts.get(id, 0)) + 3
+				if id == int(MapBuilder.L_GREEN) and map.ground_detail_box.has_area():
+					var gm := Vector2(a.x + b.x + cc.x, a.z + b.z + cc.z) / 3.0
+					if map.ground_detail_box.has_point(gm):
+						green_in_box.append(gm)
 				if id < 0:
 					var up := absf((b - a).cross(cc - a).normalized().y)
 					if up < 0.3:
@@ -255,7 +260,27 @@ func _initialize() -> void:
 	cb.sort()
 	print("check_ground: covering layers' depth biases %s%s" % [", ".join(cb),
 			(" · ALSO used by layers that don't cover: %s" % ", ".join(shared)) if not shared.is_empty() else ""])
-	var ok: bool = holes == 0 and worst_h <= HEIGHT_TOL and hidden <= HIDDEN_MAX and shared.is_empty() and not map.cover_biases.is_empty()
+	# A mapped pitch inside the traced box keeps its green fill (map_builder.traced_box_drops;
+	# Astra review 2026-12-13: the Konopnickiej pitch at (44, 565) was paved over).
+	var pitches_lost := 0
+	for area in map.data["areas"]:
+		if area["k"] != "pitch" or not map.ground_detail_box.has_area():
+			continue
+		var poly: PackedVector2Array = map._pts(area["p"])
+		var inside_box := false
+		for q: Vector2 in poly:
+			inside_box = inside_box or map.ground_detail_box.has_point(q)
+		if not inside_box:
+			continue
+		var kept := false
+		for gm: Vector2 in green_in_box:
+			if Geometry2D.is_point_in_polygon(gm, poly):
+				kept = true
+				break
+		if not kept:
+			pitches_lost += 1
+			print("check_ground: FAIL a pitch inside the traced box lost its fill at --at=%.0f,%.0f" % [poly[0].x, poly[0].y])
+	var ok: bool = pitches_lost == 0 and holes == 0 and worst_h <= HEIGHT_TOL and hidden <= HIDDEN_MAX and shared.is_empty() and not map.cover_biases.is_empty()
 	print("check_ground: %s · ground %d triangles (%d 10 m halves left out), hidden %d (max %d), holes %d, heights off by %.3f m · %d ms (build %d)" % [
 			"OK" if ok else "FAIL", n_ground, dropped, hidden, HIDDEN_MAX, holes, worst_h, Time.get_ticks_msec() - t0, t_build])
 	map.free()

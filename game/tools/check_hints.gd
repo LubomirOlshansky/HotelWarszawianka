@@ -21,7 +21,9 @@ const Messages := preload("res://scripts/messages.gd")
 const EvTow := preload("res://scripts/ev_tow.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Title := preload("res://scripts/title.gd")
+const UiKit := preload("res://scripts/ui_kit.gd")
 const Hud := preload("res://scripts/hud.gd")
+const Main := preload("res://scripts/main.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const SettingsPanel := preload("res://scripts/settings_panel.gd")
 ## The A/B switches that live on the DEV page only (the Fable critique's list).
@@ -45,6 +47,7 @@ func _initialize() -> void:
 	_map_coach()
 	_save()
 	await _title()
+	_offer_refusal()
 	await _spotlight()
 	await _dev()
 	if _problems == 0:
@@ -54,6 +57,40 @@ func _initialize() -> void:
 	else:
 		print("check_hints: FAILED (%d of %d facts)" % [_problems, _facts])
 		quit(1)
+
+
+## Answering the ring leaves the call gap alone, and refusing the offer still teaches the phone.
+func _offer_refusal() -> void:
+	var game := Main.new()
+	var hud := Hud.new()
+	root.add_child(hud)
+	hud.set_vehicle_shown(true)
+	game.hud = hud
+	game.hints = Hints.new()
+	game.wallet = Wallet.new()
+	game.wallet.persistent = false
+	game.car = Main.Car.new()
+	game.missions = Main.Missions.new()
+	var t := Main.TajnyKlient.new()
+	game.tajny = t
+	t.wallet = game.wallet
+	t.hud = hud
+	t.dialogue_node = Main.Dialogue.new()
+	root.add_child(t.dialogue_node)
+	t._beacon = Node3D.new()
+	t.add_child(t._beacon)
+	_expect(t.ring() and hud.press_card(0) and t.phase == Main.Activity.Phase.OFFER, "AS05: answering shows Kebabulo's offer")
+	_expect(hud.press_card(1) and t.declines == 1 and hud.messages.declines == 0,
+			"AS05: NOT NOW saves an explicit refusal without extending the call gap")
+	game._hints_frame(Hints.GAP + 0.2)
+	_expect(game.hints.current == "phone", "AS05: the phone tutorial follows the refused offer in free driving")
+	t.dialogue_node.free()
+	t.free()
+	game.car.free()
+	game.missions.free()
+	game.wallet.free()
+	game.free()
+	hud.free()
 
 
 func _tip_count() -> int:
@@ -98,7 +135,39 @@ func _free(more := {}) -> Dictionary:
 	return f
 
 
+## A HUD that shows its coach only when `shown` is set (the messages director may drop a request).
+class StubHud extends RefCounted:
+	var shown := false
+	func spotlight(_t: String, _w: String, _life := 7.0) -> void:
+		pass
+	func spotlight_target() -> String:
+		return "car" if shown else ""
+	func spotlight_off() -> void:
+		shown = false
+
+
+## Hunt 14 Dec C15/D05: a coach the director drops (a moving gap) must not use up the hint's TIMES.
+func _dropped_coach() -> void:
+	var h := Hints.new()
+	var hud := StubHud.new()
+	var f := _free({"context": Messages.QUEST, "in_ring": true, "speed": 12.0})
+	h.tick(0.2, _free({"context": Messages.QUEST}), hud)
+	var id := h.tick(0.2, f, hud)
+	_expect(id != "" and int(h.seen.get(id, 0)) == 0, "a requested coach is not counted before it is on screen")
+	for i in 30:
+		h.tick(0.2, f, hud)
+	_expect(int(h.seen.get(id, 0)) == 0 and h.current != id, "a coach dropped before it showed is taken back, still unseen")
+	var h2 := Hints.new()
+	var hud2 := StubHud.new()
+	h2.tick(0.2, _free({"context": Messages.QUEST}), hud2)
+	var id2 := h2.tick(0.2, f, hud2)
+	hud2.shown = true
+	h2.tick(0.2, f, hud2)
+	_expect(id2 != "" and int(h2.seen.get(id2, 0)) == 1, "a coach that shows is counted once")
+
+
 func _decide() -> void:
+	_dropped_coach()
 	var h := Hints.new()
 	# Nothing in a chase or a scripted moment, nor under a card.
 	for ctx in [Messages.CHASE, Messages.FOCUS]:
@@ -116,6 +185,48 @@ func _decide() -> void:
 	h.tick(0.2, _free({"context": Messages.QUEST}), null)
 	_expect(h.tick(0.2, _free({"context": Messages.QUEST, "in_ring": true, "speed": 8.0}), null) == "", "no stop hint the third time")
 	_expect(h.tick(0.2, _free({"context": Messages.QUEST, "in_ring": true, "speed": 3.0}), null) == "", "no stop hint for a slow car")
+	# SKIP TIPS (onboarding phase 2, 13 Dec): a save that skipped them gets no hint and no map coach mark.
+	h = Hints.new()
+	h.load_from({"tips_off": 1})
+	_expect(h.tick(0.2, _free({"stalled": 5.0}), null) == "" and h.decide_map({"has_book": true, "has_story": true}) == "",
+			"no hint and no map coach mark after SKIP TIPS")
+	# Pause → JAK GRAĆ? (13 Dec): tips back on lets hints come again; POWTÓRZ WSKAZÓWKI shows a seen one once more.
+	var th := TipsHud.new()
+	th.tips_off = false
+	_expect(h.tick(0.2, _free({"stalled": 5.0}), th) == "reverse" and not h.skipped, "tips back on: hints come again")
+	h.tick(0.2, _free(), th)
+	h.tick(0.2, _free({"stalled": 5.0}), th)
+	_expect(h.current == "", "a seen hint does not come twice")
+	h.tick(0.2, _free(), th)
+	th.tips_replay = true
+	_expect(h.tick(0.2, _free({"stalled": 5.0}), th) == "reverse" and not th.tips_replay, "POWTÓRZ WSKAZÓWKI: the seen hint once more, the ask cleared")
+	# Codex review 13 Dec #7: a replay holds after a relaunch, though the hint has not come again yet.
+	var kept := {"hint_reverse": 1, "hint_map": 1}
+	var hr := Hints.new()
+	hr.load_from(kept)
+	th.tips_replay = true
+	hr.tick(0.2, _free(), th)
+	hr.save_to(kept)
+	hr = Hints.new()
+	hr.load_from(kept)
+	_expect(int(hr.seen.get("reverse", 0)) == 0 and not hr.did.has("map") and not Hints.done_tags(FakeIntro.new(kept)).has("map"),
+			"a replay is saved: its counters back to 0 after a relaunch (%s)" % [kept])
+	th.free()
+	# P5 (13 Dec): after a call turned down, the phone once, in a free moment; gone when it opens.
+	h = Hints.new()
+	_expect(h.tick(0.2, _free({"declined": true, "phone_shown": false}), null) == "", "no phone hint while the phone is not on screen")
+	_expect(h.tick(0.2, _free({"declined": true, "phone_shown": true}), null) == "phone", "a call turned down: point at the phone")
+	h.tick(0.2, _free({"declined": true, "phone_shown": true, "phone_open": true}), null)
+	_expect(h.current == "" and h.did.has("phoned"), "the phone hint goes when the phone opens, and is done for good")
+	var ph := {}
+	var hp := Hints.new()
+	hp.tick(0.2, _free({"declined": true, "phone_shown": true}), null)
+	hp.save_to(ph)
+	hp = Hints.new()
+	hp.load_from(ph)
+	_expect(not hp.did.has("phoned") and int(hp.seen.get("phone", 0)) == 1, "the phone hint seen is not the phone opened (%s)" % [ph])
+	h._since = Hints.GAP
+	_expect(h.tick(0.2, _free({"declined": true, "phone_shown": true}), null) == "", "never again once the phone was opened")
 	# Stuck: hold BRAKE to reverse, once, after STALL_HINT s.
 	h = Hints.new()
 	_expect(h.tick(0.2, _free({"stalled": Hints.STALL_HINT - 0.5}), null) == "", "no reverse hint before %.0f s" % Hints.STALL_HINT)
@@ -319,6 +430,44 @@ func _title() -> void:
 			var corner := Rect2(nb.position, nb.size)
 			_expect(not words.intersects(corner), "%s: the tip \"%s\" runs under NOWA GRA" % [tag, l.text])
 			_expect(l.get_theme_font_size("font_size") >= 10, "%s: the tip \"%s\" at %d px" % [tag, l.text, l.get_theme_font_size("font_size")])
+		# Design system v2 (13 Dec): every tip has its topic (F 13 Dec: no picture), its words at
+		# T_META or more inside the card; the card, the bar and NOWA GRA keep apart and on screen; the
+		# bar is a 44 pt target or more; a tap on the card shows the next tip and never starts the game.
+		var pt: float = t.get("_pt")
+		for i in t.tips.size():
+			var tip: Dictionary = t.tips[i]
+			_expect((tip.get("kind", []) as Array).size() == 2, "%s: tip %d has a topic" % [tag, i])
+			t.next_tip()
+			var lt := t.get("_tip") as Label
+			_expect(lt.get_theme_font_size("font_size") >= UiKit.px(UiKit.T_META, pt), "%s: the tip \"%s\" under 14 pt" % [tag, lt.text])
+		var card := (t.get("_card") as Control).get_global_rect()
+		var bar := (t.get("_go") as Control).get_global_rect()
+		var view := Rect2(Vector2.ZERO, Vector2(screen))
+		_expect(view.encloses(card) and view.encloses(bar) and not card.intersects(bar), "%s: card %s and bar %s apart, on screen" % [tag, card, bar])
+		_expect(bar.size.y >= UiKit.HIT_MIN * pt - 0.5, "%s: the bar is %.0f pt tall" % [tag, bar.size.y / pt])
+		var before: String = t.tip_text()
+		t._input(_tap(card.get_center()))
+		_expect(t.tip_text() != before and not t.queued, "%s: a tap on the card shows the next tip and keeps no start" % tag)
+		t._input(_tap(bar.get_center()))
+		_expect(t.queued, "%s: a tap while it loads is kept" % tag)
+		t._input(_tap(bar.get_center()))
+		_expect(not t.queued, "%s: a second tap on the bar takes it back" % tag)
+		# UI review 13 Dec (02): the engine's copy of a touch (emulated mouse/touch) is not a second tap.
+		var copy := _tap(bar.get_center())
+		copy.device = InputEvent.DEVICE_ID_EMULATION
+		t._input(copy)
+		_expect(not t.queued, "%s: an emulated copy of a tap queued a start" % tag)
+		# (01) a wheel turn is not a click; (03) N while loading queues nothing.
+		var wheel := InputEventMouseButton.new()
+		wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		wheel.pressed = true
+		wheel.position = bar.get_center()
+		t._input(wheel)
+		var n := InputEventKey.new()
+		n.keycode = KEY_N
+		n.pressed = true
+		t._input(n)
+		_expect(not t.queued, "%s: a wheel turn or N while loading queued a start" % tag)
 		# Done tags last.
 		t.set_done(PackedStringArray(["flown", "raced"]))
 		var order: Array = t.tips
@@ -449,3 +598,31 @@ func _dev() -> void:
 			_expect(p2.dev_on and p2._groups["quality"][SettingsPanel.QUALITY.size() - 1].visible, "DEV: asked for before the build, DEV is on")
 		early.queue_free()
 		await process_frame
+
+
+## A finger down at `at`.
+static func _tap(at: Vector2) -> InputEventScreenTouch:
+	var e := InputEventScreenTouch.new()
+	e.pressed = true
+	e.position = at
+	return e
+
+
+## The two fields hints.gd reads from hud.gd's tips (13 Dec), and the spotlight calls it makes.
+class TipsHud extends Object:
+	var tips_off := false
+	var tips_replay := false
+	var _on := ""
+	func spotlight(t: String, _w: String, _l := 7.0) -> void:
+		_on = t  # shown at once (hints.gd counts a hint once it is on screen, hunt 14 Dec)
+	func spotlight_off() -> void:
+		_on = ""
+	func spotlight_target() -> String:
+		return _on
+
+
+## A wallet's intro alone, for `Hints.done_tags`.
+class FakeIntro extends RefCounted:
+	var intro: Dictionary
+	func _init(d: Dictionary) -> void:
+		intro = d

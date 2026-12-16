@@ -56,6 +56,8 @@ const Rivals := preload("res://scripts/rivals.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
+const RaceCuts := preload("res://scripts/race_cuts.gd")
+const ChaseRoute := preload("res://scripts/police/chase_route.gd")
 
 const JANUSZ := "Janusz z Paszatem"
 const SLOIK := "Słoik z Radomia"
@@ -111,6 +113,7 @@ func _run() -> void:
 	_delay()
 	_plans()
 	_wrong_and_tight()
+	_retarget_memory()
 	_races()
 	_circle()
 	_care()
@@ -438,6 +441,197 @@ func _drive(fin: Dictionary, plan: RacePlanner.Plan, dist: PackedFloat32Array, e
 	traffic.free()
 	cam.free()
 	return out
+
+
+## A staggered police resend carries each driver's recent observations and its turn in progress.
+func _retarget_memory() -> void:
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	var traffic := Traffic.new()
+	root.add_child(traffic)
+	traffic.setup(_graph, _bench._map, cam, {})
+	traffic.set_process(false)
+	traffic.set_physics_process(false)
+	var chase := ChaseRoute.new()
+	chase.setup(_graph, traffic, _bench.planner)
+	traffic.turned_back.connect(chase.turned_back)
+	var start := _start(JANUSZ)
+	var e: int = start[0]
+	var first := traffic.add_police(e, start[1], start[2])
+	var other := traffic.add_police(e, start[1], start[2])
+	for d: Traffic.Driver in [first, other]:
+		d.chase = true
+		chase.join(d, 30.0, Vector2.ONE)
+	var blocked := {e: true}
+	var goal: int = _graph.e_b[e]
+	var previous := -1
+	for f in _graph.node_out[goal]:
+		if _graph.e_b[f] != _graph.e_a[e]:
+			previous = _graph.e_b[f]
+			break
+	_expect(previous >= 0, "chase memory fixture has no initial goal beyond the blocked road")
+	if previous < 0:
+		traffic.free()
+		cam.free()
+		return
+	chase.send(first, previous)
+	var initial := _graph.distances_to(previous, ChaseRoute.MAX_COST)
+	_expect(traffic._turn_back(first, false, true) and first.edge_exits.has(e),
+			"chase fixture failed to record a boundary exclusion")
+	for i in 60:
+		chase.frame()
+	_expect(first.route != initial and first.route == _graph.distances_to(previous, ChaseRoute.MAX_COST, true, {}, blocked)
+			and other.route == initial, "turned_back did not install private metres or changed the other chaser's route")
+	first.away_debt = 3.0
+	first.away_pace = 0.8
+	var back: int = first.back
+	var turns: int = first.turns_back
+	var hop := -1
+	var cuts := _bench.cuts
+	for i in range(cuts.first_link, cuts.a.size()):
+		if cuts.kind[i] == "wrong" and not cuts.exits_ab[i].is_empty() and not _graph.node_in[cuts.a[i]].is_empty():
+			hop = RaceCuts.hop(cuts.a[i], cuts.b[i])
+			first.plan.refuse(_graph.node_in[cuts.a[i]][0], cuts.exits_ab[i][0])
+			break
+	_expect(hop >= 0 and first.plan.no_hop.has(hop), "chase fixture failed to record a refused hop")
+	var old_plan: RacePlanner.Plan = first.plan
+	var other_plan: RacePlanner.Plan = other.plan
+	var clock := _graph.clock
+	_graph.clock += 5.0
+	chase.send(first, goal)
+	var baseline := _graph.distances_to(goal, ChaseRoute.MAX_COST)
+	var private_dist := _graph.distances_to(goal, ChaseRoute.MAX_COST, true, {}, blocked)
+	_expect(first.plan != old_plan and first.plan.shut.has(e) and first.edge_exits.has(e) and first.plan.no_hop.has(hop)
+			and not first.plan.shut.has(hop) and not first.plan.ends_on(e, _graph.e_s0[e]),
+			"retarget lost or mixed the chaser's road exclusions")
+	_expect(first.back == back and first.turns_back == turns and first.away_debt == 3.0 and first.away_pace == 0.8,
+			"same-chase resend reset the driver's recovery or pace")
+	_expect(other.plan == other_plan, "police resent both chasers in the same frame")
+	chase.frame()
+	chase.frame()
+	_expect(other.plan != other_plan and not other.plan.shut.has(e) and not other.plan.no_hop.has(hop),
+			"one chaser's observations affected another")
+	_expect(first.route == baseline and other.route == baseline and private_dist != baseline,
+			"retarget did not send the shared baseline before the private search")
+	for i in 60:
+		chase.frame()
+	_expect(first.route == private_dist and other.route == baseline,
+			"the sliced search did not install private metres after the retarget")
+	# Restart the time plans so both chasers use the metres fallback at the blocked junction.
+	first.plan.restart()
+	other.plan.restart()
+	var approach := -1
+	for f in _graph.node_in[_graph.e_a[e]]:
+		if f != _graph.e_reverse[e] and _graph.e_shut[f] == INF and not first.plan.step(f, 0):
+			approach = f
+			break
+	_expect(approach >= 0, "chase memory fixture has no approach to the blocked road")
+	if approach >= 0:
+		var outs: PackedInt32Array = _graph.node_out[_graph.e_b[approach]]
+		traffic.reroute(first, baseline)
+		for d: Traffic.Driver in [first, other]:
+			traffic._enter_edge(d, approach, 0, _graph.e_s0[approach])
+		_expect(other.next_edge == e and first.next_edge in outs and first.next_edge != e,
+				"the metres fallback chose the blocked road or failed to find an alternative")
+		var alternate: int = first.next_edge
+		if alternate >= 0 and _graph.e_b[alternate] != goal:
+			# Force the optional wrong turn. The closed road is second behind the open road.
+			var second := PackedFloat32Array()
+			second.resize(baseline.size())
+			second.fill(INF)
+			second[_graph.e_b[alternate]] = 0.0
+			second[goal] = _graph.e_len[alternate] + 100.0
+			var seed_value := 0
+			first.race_rng.seed = seed_value
+			while first.race_rng.randf() >= Traffic.WRONG_CHANCE:
+				seed_value += 1
+				first.race_rng.seed = seed_value
+			for d: Traffic.Driver in [first, other]:
+				d.race_rng.seed = seed_value
+				d.race_wrong = 1
+				traffic.reroute(d, second)
+				traffic._choose_next(d)
+				d.race_wrong = 0
+			_expect(other.next_edge == e and first.next_edge == alternate,
+					"the second-choice fallback could still take a blocked road")
+		else:
+			_expect(false, "chase memory fixture has no distinct second-choice road")
+		var too_far := PackedFloat32Array()
+		too_far.resize(baseline.size())
+		too_far.fill(INF)
+		for d: Traffic.Driver in [first, other]:
+			traffic.reroute(d, too_far)
+			traffic._choose_next(d)
+		_expect(other.next_edge == e and first.next_edge in outs and first.next_edge != e,
+				"the nearest-goal fallback chose the blocked road or failed to find an alternative")
+		traffic.reroute(first, private_dist)
+		traffic.reroute(other, baseline)
+	if approach >= 0:
+		traffic._avoid_edge_exit(first)
+		for i in 60:
+			chase.frame()
+	_graph.clock = clock + RacePlanner.RoadMemory.SECONDS + 0.1
+	chase.frame()
+	_expect(not first.edge_exits.has(e) and not first.plan.shut.has(e)
+			and not first.plan.no_hop.has(hop) and first.plan.ends_on(e, _graph.e_s0[e]),
+			"the observations outlived their game-time expiry")
+	if approach >= 0:
+		_expect(first.edge_exits.has(approach) and first.plan.shut.has(approach),
+				"expiry removed a later observation too soon")
+		for i in 60:
+			chase.frame()
+		_expect(first.route == _graph.distances_to(goal, ChaseRoute.MAX_COST, true, {}, {approach: true}),
+				"partial expiry did not rebuild private metres with the remaining exclusion")
+		_graph.clock += 5.0
+		chase.frame()
+		traffic._choose_next(first)
+		_expect(first.next_edge == e, "the chaser still avoided a road after its exclusion expired")
+	_expect(first.finish == goal and first.edge_exits.is_empty() and first.route == baseline and other.route == baseline
+			and chase.session.racer_of(first).distance_search == null,
+			"the final expiry did not restore the baseline without starting another private search")
+	chase.send(first, start[3])
+	_expect(not first.plan.shut.has(e) and not first.plan.no_hop.has(hop), "retarget resurrected expired observations")
+	first.plan.block(PackedInt32Array([e]))
+	chase.leave(first)
+	chase.join(first, 30.0, Vector2.ONE)
+	_expect(not first.plan.shut.has(e) and first.turns_back == 0 and first.away_debt == 0.0,
+			"a new chase on the same driver carried over road memory or recovery")
+	_graph.clock = clock
+	_retarget_before_junction(traffic)
+	traffic.free()
+	cam.free()
+	_notes.append("chase exclusions, fallback choices, moving retarget, sliced private metres and baseline restored on expiry")
+
+
+## Lewartowskiego: the baseline sends the chaser down 778, which can only come back via 777.
+func _retarget_before_junction(traffic: Traffic) -> void:
+	const APPROACH := 780
+	const DETOUR := 2593
+	var chase := ChaseRoute.new()
+	chase.setup(_graph, traffic, _bench.planner)
+	_expect(_graph.e_b[APPROACH] == 900, "Lewartowskiego approach no longer leads to junction 900")
+	var d := traffic.add_police(APPROACH, 0, _graph.e_s1[APPROACH] - 0.1)
+	d.chase = true
+	chase.join(d, 30.0, Vector2.ONE)
+	chase.send(d, _graph.e_b[DETOUR])
+	d.plan.block(PackedInt32Array([779, APPROACH]))
+	chase.turned_back(d)
+	for i in 60:
+		chase.frame()
+	_expect(d.next_edge == DETOUR, "Lewartowskiego chaser did not have its previous way on")
+	d.v = 12.0
+	chase.send(d, 901)
+	var racer := chase.session.racer_of(d)
+	_expect(racer.distance_search != null and not d.plan.step(APPROACH, 0),
+			"Lewartowskiego retarget did not leave both searches pending")
+	traffic._drive(d, 1.0 / 60.0)
+	_expect(d.v > 0.0 and d.in_conn and d.next_edge == DETOUR,
+			"moving chaser did not keep its way into junction 900 while private metres were pending (edge %d)" % d.next_edge)
+	for i in 60:
+		chase.frame()
+	_expect(racer.distance_search == null and d.route == _graph.distances_to(901, ChaseRoute.MAX_COST, true, {}, {779: true, APPROACH: true}),
+			"Lewartowskiego retarget did not install the completed private metres")
+	traffic.remove(d)
 
 
 ## Step 6a, a racer's `dare` (ladder.gd; Traffic `_oncoming_clear`): with a car coming the other

@@ -1,6 +1,6 @@
 ---
 name: bake-map
-description: Runs or changes Around Warsaw's map-data bake chain (OpenStreetMap and GUGiK raw data in data/raw, the Python bakes in tools/ into game/map/centrum.json, ao.bin, lights.bin, water.bin, then the prebuilt city.scn) and checks its invariants. Use before editing any tools/bake_*.py, map_builder.gd, lane_graph.gd or anything under game/map/; for roads, bridge decks, ramps, the lane graph, trees, POIs; and before any download of map data.
+description: Runs or changes Around Warsaw's map-data bake chain (OpenStreetMap and GUGiK raw data in data/raw, the Python bakes in tools/ into game/map/centrum.json, ao.bin, lights.bin, water.bin, then the prebuilt sectors) and checks its invariants. Use before editing any tools/bake_*.py, map_builder.gd, lane_graph.gd or anything under game/map/; for roads, bridge decks, ramps, the lane graph, trees, POIs; and before any download of map data.
 ---
 
 # The map-data bake chain
@@ -72,8 +72,7 @@ read the box's LoD2), and the inputs below are `data/work/demo/*` (trees, OSM, o
    each sector's pieces `sectors/s_<i>_<j>/<n>.res`, loaded one a frame, and its slices of the
    AO, lamp-light and surface maps inside its scene)
    (also needed after any change to `map_builder.gd`, `chunked_surface.gd`, `landmarks.gd`,
-   `neon_signs.gd`, `sector_proxies.gd`; `tools/export_ios.sh` runs 7 and 8). `city.scn` is
-   gone (loop 3c).
+   `neon_signs.gd`, `sector_proxies.gd`; `tools/export_ios.sh` runs 7 and 8).
 9. `tools/verify.sh --only=streaming` (a window opens): the sectors built from their files are
    the whole city (`--monolithic`) vertex for vertex, and the streamed city's pixels match it at
    10 spots.
@@ -81,7 +80,7 @@ read the box's LoD2), and the inputs below are `data/work/demo/*` (trees, OSM, o
 ## Invariants after a re-bake
 
 ```zsh
-python3 -I tools/check_map_data.py      # trees3d 255468 values, trees3d_crown 42578, pois 3548, graph ≥ 95 % connected, palm (in centrum.json and over the sectors), sector files and prebuilt sectors fresh
+python3 -I tools/check_map_data.py      # counts (trees, crowns, pois) are EXPECTED in the script; graph ≥ 95 % connected, palm (in centrum.json and over the sectors), sector files and prebuilt sectors fresh
 godot --path game --resolution 320x180 --script res://tools/count_vertices.gd   # vertex budget
 ```
 

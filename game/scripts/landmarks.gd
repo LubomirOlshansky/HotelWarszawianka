@@ -733,6 +733,9 @@ const INFO := {
 	"gielda": ["Giełda i Bank Polski",
 			"Klasycystyczny gmach Corazziego z rotundą, kiedyś giełda, dziś siedziba spółek.",
 			"Corazzi's classical bourse and bank with its rotunda, now offices."],
+	"bankowy_east": ["Plac Bankowy 4",
+			"Długi modernistyczny galeriowiec wzdłuż torów tramwajowych z pasażem sklepów i Kerfik Express w parterze.",
+			"Long 1960s modernist gallery slab along the tram tracks with ground-floor shops and Kerfik Express."],
 	"filharmonia": ["Filharmonia Narodowa",
 			"Sala koncertowa przy Jasnej, otwarta w 1901 roku, odbudowana w 1955. Tu odbywa się Konkurs Chopinowski.",
 			"The concert hall on Jasna, opened in 1901, rebuilt in 1955. The Chopin Competition is played here."],
@@ -1144,6 +1147,9 @@ const INFO := {
 	"indigo": ["Hotel przy Smolnej 40",
 			"Biała kamienica z mansardą i szklanym atrium.",
 			"A white tenement with a mansard roof and a glazed atrium."],
+	"branicki_ns": ["Pałac Branickich · Nowy Świat",
+			"Dwie bramy prowadzą na otwarty dziedziniec pałacu przy Smolnej.",
+			"Two gates lead into the open courtyard of the palace on Smolna."],
 	"brzozowski": ["Pałac Brzozowskich",
 			"Pałac z kolumnowym gankiem ukryty w podwórzu przy Brackiej.",
 			"A columned palace hidden in a courtyard off Bracka."],
@@ -1414,6 +1420,12 @@ const INFO := {
 	"swieto": ["Most Świętokrzyski",
 			"Most wantowy z 2000 roku: jeden pylon, wanty w jednej płaszczyźnie.",
 			"A cable-stayed bridge of 2000: one pylon, its stays in one plane."],
+	"nowy_swiat15": ["Nowy Świat 15/17",
+			"Kamienica przy rondzie de Gaulle’a. Zielony dach z miedzi i szerokie schody od Alej.",
+			"A corner house by the de Gaulle roundabout, with a green copper roof and wide steps on Aleje Jerozolimskie."],
+	"aleje28": ["Al. Jerozolimskie 28",
+			"Brązowa kamienica przy rondzie de Gaulle’a. Jasne pasy nad witrynami i przejście pod łącznikiem na Nowy Świat.",
+			"The brown block by the de Gaulle roundabout, with pale stone bands above the shops and a passage under the link to Nowy Świat."],
 	"ns4a": ["Nowy Świat 4A",
 			"Szklany róg przy Dom Partii: cztery piętra świecących żeber, biało-czerwony pas, flaga na maszcie. Na górze PGR, na dole PRZEGRYWKI, gdzie gra się do rana.",
 			"The glass corner by the Party House: four floors of glowing fins, a white-and-red band, a flag on the mast. PGR upstairs, PRZEGRYWKI downstairs, where the games run till morning."],
@@ -1732,6 +1744,9 @@ const INFO := {
 	"muzeum_zoologii": ["Dawne Muzeum Zoologii PAN",
 			"Dawna siedziba muzeum z dziedzińcem przy Wilczej 64.",
 			"The former zoology museum and its courtyard at Wilcza 64."],
+	"jamnik": ["Jamnik, Kijowska 11",
+			"Lata 70.: ponad pół kilometra bloku w jednej prostej linii, naprzeciw Dworca Wschodniego.",
+			"The 1970s: more than half a kilometre of flats in one straight line, facing Wschodnia station."],
 	"mlotek": ["Młotek",
 			"Smolna 8, 1976: blok Bogusławskiego i Gniewiewskiego, głowa młotka nad skarpą.",
 			"Smolna 8, 1976: Bogusławski and Gniewiewski's block, a hammer's head over the escarpment."],
@@ -1741,6 +1756,39 @@ const INFO := {
 	"jerozolimskie57": ["Aleje Jerozolimskie 57-63",
 			"Rząd kamienic naprzeciw Pałacu: odnowiona czerwona z pomarańczowym dachem (dawna Nowa Jerozolima), biała pod białą płachtą, dwie ozdobne z mansardą i zielone arkady z gablotami.",
 			"The tenement row across from the Palace: the restored red one with the orange roof (where Nowa Jerozolima was), the white one under its white wrap, two ornate ones with zinc mansards, and the green arcades with their showcases."],
+	"smolna_36": ["Smolna 36",
+			"Niższa kamienica z kamiennymi balkonami i dawną pracownią w podwórzu.",
+			"A low tenement with stone balconies and a former courtyard studio."],
+	"smolna_34": ["Smolna 34",
+			"Kamienica z trójkątnym zwieńczeniem i balkonem nad Smolną.",
+			"A tenement with a triangular pediment and balconies over Smolna."],
+	"smolna_32": ["Smolna 32",
+			"Jasna kamienica z żelaznymi balkonami tuż przy liceum.",
+			"The pale tenement with iron balconies beside the high school."],
+	"smolna_30": ["Smolna 30",
+			"XVIII LO im. Jana Zamoyskiego. Wysokie okna wokół dziedzińca.",
+			"Jan Zamoyski High School. Tall windows frame the courtyard."],
+	"smolna_20": ["Smolna 20",
+			"Piaskowa fasada kamienicy przy Kopernika.",
+			"The sand-coloured tenement on Kopernika."],
+	"smolna_18": ["Smolna 18",
+			"Kamienica z szerokimi balkonami przy Kopernika.",
+			"The tenement with broad balconies on Kopernika."],
+	"smolna_16": ["Smolna 16",
+			"Kamienica na rogu Kopernika i Smolnej.",
+			"The corner tenement on Kopernika."],
+	"smolna_14": ["Smolna 14",
+			"Kamienica z wysokimi oknami i żelaznymi balkonami.",
+			"A tenement with tall windows and iron balconies."],
+	"smolna_12": ["Smolna 12",
+			"Wstęgi okien nad wejściem z ulicy Smolnej.",
+			"Ribbon windows above the Smolna entrance."],
+	"smolna_10": ["Smolna 10",
+			"Wysokie skrzydło mieszkalne nad niskim pawilonem.",
+			"A tall residential wing above a low pavilion."],
+	"smolna23": ["Smolna 23",
+			"Dom z czarnymi balkonami i tarasem nad przystankiem w Alejach.",
+			"A pale apartment house with black balconies by the bus stop and lawn."],
 	"smolna38": ["Smolna 38",
 			"Przedwojenna kamienica z bramą pod kamienną konsolą i erkerem; wieczorem czerwone światło i kolejka do klubu.",
 			"A pre-war tenement: a gate under a stone console and an oriel; at night red light and the club queue."],
@@ -1789,9 +1837,21 @@ const INFO := {
 	"zodiak": ["Zodiak",
 			"Pawilon w Pasażu Wiecha: dawny bar, dziś Warszawski Pawilon Architektury z kawiarnią.",
 			"A pavilion in Pasaż Wiecha: once a bar, now the Warsaw Architecture Pavilion and its café."],
-	"sowa": ["Sowa Club · City 25",
-			"Szklany pawilon w Alejach, różowy neon od zmierzchu do świtu. CITY 25 grilluje 25 godzin na dobę, a SOWA CLUB jest dla nocnych sów.",
-			"A glass pavilion on the Aleje, pink neon from dusk to dawn. CITY 25 grills 25 hours a day, and SOWA CLUB is for night owls."],
+	"aleje2": ["Aleje Jerozolimskie 2",
+			"Dom Kultury Śródmieście. Tęczowy pas nad czarną witryną.",
+			"Śródmieście Cultural Centre. Black glass and a rainbow stripe."],
+	"aleje4": ["Aleje Jerozolimskie 4",
+			"Biały dom przy Smolnej 11. Schodki prowadzą do pubu Szmaragd.",
+			"The white house at Smolna 11. Steps lead down to Szmaragd Pub."],
+	"aleje4a": ["Szary dom przy Alejach",
+			"Małe balkony nad witrynami. Od Smolnej świeci klatka schodowa.",
+			"Small balconies over shopfronts. The stairwell glows on Smolna."],
+	"sowa": ["Sowa Club",
+			"Szklany pawilon przy skwerze na Smolnej. Różowy neon wita nocne sowy.",
+			"A glass pavilion by Smolna lawn. Pink neon greets the night owls."],
+	"jerozolimskie6": ["Aleje Jerozolimskie 6",
+			"Jasny blok nad pawilonem. JETLAG na dachu, w biurach jeszcze ruch.",
+			"The pale block above the pavilion. JETLAG tops the rows of windows."],
 	"wiecha": ["Pasaż Wiecha",
 			"Deptak za Domami Towarowymi Centrum, nazwany na cześć Stefana Wiecheckiego „Wiecha”. Pawilony z witrynami pod blokami.",
 			"The walkway behind the Eastern Wall's stores, named after the writer Stefan Wiechecki, \"Wiech\". Shop pavilions under the slabs."],
@@ -1985,7 +2045,7 @@ const INFO := {
 ## sites whose model lifts a mapped outline that OpenStreetMap draws round real courts (bake_osm
 ## keeps only a multipolygon's outer ring), so their roofs came out solid. The courts are the
 ## LoD2 roofs' (tools/bake_courts.py, game/data/courts.json).
-const COURT_SITES := ["mf", "muzeum", "bristol"]  # the Palace has its own (P_COURTS)
+const COURT_SITES := ["mf", "bristol"]  # the Palace has its own (P_COURTS)
 const COURTS_PATH := "res://data/courts.json"
 
 ## What the game shows when a landmark is tapped: [{key, name, pl, en, centre}], in id order.
@@ -2031,6 +2091,7 @@ const PARTS: Array[String] = [
 	"row_237",
 	"frascati",
 	"skyline",
+	"smolna_north",
 	"srodmiescie",
 	"ujazdow",
 	"wiecha_swieta",
@@ -2123,6 +2184,9 @@ func _init(builder, map_data: Dictionary) -> void:
 				"centre": (s["box"] as Rect2).get_center(), "box": s["box"]}
 		if s.has("gone"):
 			entry["gone"] = true  # nothing stands there: check_landmarks flies to none of it
+		if s["key"] == "smolna23" or s.has("pick_rings"):
+			# Earlier quiet sites count in sites but have no info card.
+			s["pick_id"] = info.size() + 1
 		info.append(entry)
 
 
@@ -2183,6 +2247,27 @@ func skin_of(key: String) -> Dictionary:
 	for s in sites:
 		if s["key"] == key and s.has("skin"):
 			return s["skin"]
+	return {}
+
+
+## The skin sites (a photo front's house, a kept building in a landmark's stone) whose box meets
+## `box`, with their zones: [[zone polygons, skin], ...]. map_builder.gd `_build_lod2` asks it
+## once per LoD2 run a modelled block replaces, then `skin_in` per triangle (F 2026-12-14,
+## Emilii Plater 18: the run reached past the block into a photo-front house next door).
+func skins_near(box: Rect2) -> Array:
+	var out: Array = []
+	for s in sites:
+		if s.has("skin") and (s["box"] as Rect2).intersects(box, true):
+			out.append([s["zone"], s["skin"]])
+	return out
+
+
+## The skin of the first of `near` (skins_near's list) whose zone holds `p`, or empty.
+static func skin_in(near: Array, p: Vector2) -> Dictionary:
+	for e: Array in near:
+		for z: PackedVector2Array in e[0]:
+			if Geometry2D.is_point_in_polygon(p, z):
+				return e[1]
 	return {}
 
 
@@ -2414,6 +2499,8 @@ func _find_sites() -> void:
 	_run(&"_find_plaza_przystan", [])
 	_run(&"_find_dom_partii", [])
 	_run(&"_find_ns4a", [])
+	_run(&"_find_nowy_swiat15", [])
+	_run(&"_find_aleje28", [])
 	_run(&"_find_eon41", [])
 	_run(&"_find_asp37", [])
 	_run(&"_find_rynek", [])
@@ -2512,8 +2599,9 @@ func _find_sites() -> void:
 	_run(&"_find_wiecha", [])
 	# F's photos and the opening night's Instagram (2026-11-22): the pasaż's Christmas lights.
 	_run(&"_find_wiecha_swieta", [])
-	# F's photos (2026-11-06): SOWA CLUB and CITY 25, the neon glass pavilion on Al. Jerozolimskie.
+	# The pavilion and the white end block share one mapped outline on Aleje.
 	_run(&"_find_sowa", [])
+	_run(&"_find_aleje2", [])
 	# Skwer Linearny na Złotej (F's photo, 2026-11-02): Dom pod Orłami over the new square.
 	_run(&"_find_orly", [])
 	# City inventory item 4 (2026-11-02, Mac photos refs/hotel_warszawa, refs/cedet): Hotel Warszawa
@@ -2625,6 +2713,7 @@ func _find_sites() -> void:
 	for key: String in ["lilpopow_warecka", "rezydencja_warecka", "arkada"]:
 		_add_site(key, [_landmark(INFO[key][0])])
 	# Warsaw modernism (F, 2026-11-03), from the Mac photo gathers.
+	_run(&"_find_jamnik", [])
 	_run(&"_find_mlotek", [])
 	_run(&"_find_kozia9", [])
 	_run(&"_find_karowa18a", [])
@@ -2947,6 +3036,8 @@ func _find_sites() -> void:
 	_run(&"_find_frascati", [])
 	_run(&"_find_padel_blonia", [])
 	_run(&"_find_zoo_brama", [])
+	_run(&"_find_smolna_north", [])
+	_run(&"_find_smolna23", [])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_run(&"_find_uw_kampus_quiet", [])
 	_run(&"_find_polonia_trybuna", [])
@@ -3008,6 +3099,8 @@ func _find_sites() -> void:
 	_run(&"_find_konwiktorska_association", [])
 	_run(&"_find_konwiktorska_4", [])
 	_run(&"_find_ratuszowa_targowa_west", [])
+	_run(&"_find_bankowy_east", [])
+	_run(&"_find_branicki_ns", [])
 
 
 # --- building -------------------------------------------------------------------------
@@ -3049,7 +3142,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			continue
 		if era_hides(key):
 			continue  # the reel's 1930: today's monuments keep their zones (no lumps) but stand unbuilt
-		_id = k + 1
+		# Narrow adjoining parcels use the footprint at each pick cell centre.
+		# Marking a whole triangle's bounds there could give the next house's card.
+		_id = 0 if s.has("pick_rings") else k + 1
 		_r2 = {"site": key}
 		_walls.clear()
 		_caps.clear()
@@ -3109,6 +3204,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_plaza_przystan", [s])
 			"dom_partii":
 				_run(&"_build_dom_partii", [s])
+			"nowy_swiat15":
+				_run(&"_build_nowy_swiat15", [s])
+			"aleje28":
+				_run(&"_build_aleje28", [s])
 			"ns4a":
 				_run(&"_build_ns4a", [s])
 			"eon41":
@@ -3721,11 +3820,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"biblioteka_krolewska":
 				_run(&"_build_biblioteka_krolewska", [s])
 			"ratusz":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the colonnades and portico are ours
+				_mark_zone(s)
 				_run(&"_build_ratusz", [s])
+			"wojewodzki":
+				_mark_zone(s)
+				_run(&"_build_wojewodzki", [s])
 			"gielda":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the corner's arches and dome are ours
+				_mark_zone(s)
 				_run(&"_build_gielda", [s])
+			"bankowy_east":
+				_run(&"_build_bankowy_east", [s])
 			"filharmonia":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the Jasna front is ours
 				_run(&"_build_filharmonia", [s])
@@ -3735,8 +3839,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"arkady":
 				_run(&"_build_arkady", [s])
 			"sw_krzyz":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the facade and towers are ours
-				_run(&"_build_krzyz", [s])
+				_run(&"_build_krzyz", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"wszystkich":
 				_run(&"_build_wszystkich", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"archikatedra":
@@ -3967,8 +4070,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_pawilony", [s])
 			"cepelia":
 				_run(&"_build_cepelia", [s])
+			"aleje2", "aleje4", "aleje4a":
+				# Triangle bounds from the angled party walls cross the neighbouring roofs.
+				_id = 0
+				var footprint: PackedVector2Array = _run(StringName("_build_" + key), [s])
+				_id = k + 1
+				_mark_zone({"box": s["box"], "zone": [footprint]})
 			"sowa":
 				_run(&"_build_sowa", [s])
+			"jerozolimskie6":
+				_run(&"_build_jerozolimskie6", [s])
 			"rondo":
 				_id = 0
 				_run(&"_build_rondo", [s])
@@ -4265,6 +4376,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_arkada", [s])
 			"mlotek":
 				_run(&"_build_mlotek", [s])
+			"jamnik":
+				_run(&"_build_jamnik", [s])
 			"kozia9":
 				_run(&"_build_kozia9", [s])
 			"cparking":
@@ -4273,12 +4386,37 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_karowa18a", [s])
 			"pth_higieniczne":
 				_run(&"_build_pth_higieniczne", [s])
+			"smolna_36":
+				_run(&"_build_smolna_36", [s])
+			"smolna_34":
+				_run(&"_build_smolna_34", [s])
+			"smolna_32":
+				_run(&"_build_smolna_32", [s])
+			"smolna_30":
+				_run(&"_build_smolna_30", [s])
+			"smolna_20":
+				_run(&"_build_smolna_20", [s])
+			"smolna_18":
+				_run(&"_build_smolna_18", [s])
+			"smolna_16":
+				_run(&"_build_smolna_16", [s])
+			"smolna_14":
+				_run(&"_build_smolna_14", [s])
+			"smolna_12":
+				_run(&"_build_smolna_12", [s])
+			"smolna_10":
+				_run(&"_build_smolna_10", [s])
 			"smolna38":
 				_run(&"_build_smolna38", [s])
+			"smolna23":
+				_id = s["pick_id"]
+				_run(&"_build_smolna23", [s])
 			"pod_gryfami":
 				_run(&"_build_pod_gryfami", [s])
 			"indigo":
 				_run(&"_build_indigo", [s])
+			"branicki_ns":
+				_run(&"_build_branicki_ns", [s])
 			"brzozowski":
 				_run(&"_build_brzozowski", [s])
 			"jerozolimskie57":
@@ -4376,6 +4514,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 						_mark_zone(s)  # no body of its own to tap: the block's outline
 				elif s.has("skin"):
 					_mark_zone(s)
+		if s.has("pick_rings"):
+			_id = s["pick_id"]
+			_mark_zone({"box": s["box"], "zone": s["pick_rings"]})
 		if not _holes.is_empty():
 			_court_walls(_court_wall_colour(key))
 			_holes = []
@@ -4467,7 +4608,7 @@ func _mark_zone(site: Dictionary) -> void:
 
 ## The far skyline's colour of each (sector_proxies.gd, through `tower_colour`).
 const PLAC_WALLS := {"metropolitan": "#8a979c", "wiktoria": "#d9d7d0", "europejski": "#e7ddc5",
-		"grob": "#ddd3bf", "bez_kantow": "#dccdac", "departament": "#dccfb2"}
+		"grob": "#ddd3bf", "bez_kantow": "#cfcbbf", "departament": "#dccfb2"}
 
 
 # --- Filharmonia Narodowa and Teatr Polski ----------------------------------------------------

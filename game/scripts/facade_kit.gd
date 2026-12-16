@@ -20,8 +20,12 @@ const M_DIAL := 5.0       # clock dials: lit at night
 const M_WEAVE := 6.0      # Stadion Narodowy's red-and-white skin
 const M_GLASS_ROOF := 7.0 # Złote Tarasy's wave
 const M_PAVILION := 8.0   # glass lit from inside: + 0 warm (the Rotunda), + 0.5 cool (Varso's crown)
+const M_CLUB_GLASS := M_PAVILION + 0.40625
 const M_ATTIC := 9.0      # a parapet cut into merlons; fraction = its height / 10 m
 const M_LAMP := 10.0      # glows at night
+const M_NIGHT_LAMP := M_LAMP + 0.125
+const M_PAVING_TRACE := M_LAMP + 0.140625
+const M_PAVING_SPILL := M_LAMP + 0.1875
 const M_MEMBRANE := 11.0  # the stadium's roof membrane
 const M_GLASS := 12.0     # curtain wall with mullions (Varso)
 const M_SKIN := 13.0      # a tower's own skin; fraction = style / 16 (S_*, building.gdshader skin())
@@ -74,7 +78,8 @@ const FLOODLIT_SITES := ["bristol", "europejski", "prezydencki", "potocki", "kor
 		# C5 second part: Corazzi's Plac Bankowy (the Ratusz, the Voivode's office and the Bank and Exchange), Zachęta, and the
 		# churches of the Saviour and St Alexander. MDM on Plac Konstytucji is lit by its candelabra
 		# lamps, not floodlit, and stays as it is.
-		"ratusz", "wojewodzki", "gielda", "zacheta", "zbawiciela", "aleksander", "plac3krzyzy_crosses", "nepomuk"]
+		"ratusz", "wojewodzki", "gielda", "zacheta", "zbawiciela", "aleksander", "plac3krzyzy_crosses", "nepomuk",
+		"branicki_ns"]
 
 
 # --- state ---
@@ -616,6 +621,79 @@ func _disc(c: Vector3, n: Vector3, r: float, sides: int, col: Color) -> void:
 				Vector2(r + cos(a1) * r, p1.y - _g), top)
 
 
+## A standing-seam roof pitch in the local plan, with absolute heights. Endpoints run in
+## the same order along the eave and ridge; for a triangular hip, repeat its ridge point.
+## The narrow folded seam has two faces, so it still casts a line against snow on the pan.
+func kit_seamed_pitch(eave_a: Vector3, eave_b: Vector3, ridge_a: Vector3, ridge_b: Vector3,
+		copper: Color, spacing := 0.85) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var a2 := _w(eave_a.x, eave_a.z)
+	var b2 := _w(eave_b.x, eave_b.z)
+	var c2 := _w(ridge_b.x, ridge_b.z)
+	var d2 := _w(ridge_a.x, ridge_a.z)
+	var a := Vector3(a2.x, eave_a.y, a2.y)
+	var b := Vector3(b2.x, eave_b.y, b2.y)
+	var c := Vector3(c2.x, ridge_b.y, c2.y)
+	var d := Vector3(d2.x, ridge_a.y, d2.y)
+	var n := (b - a).cross(d - a).normalized()
+	if n.y < 0.0:
+		n = -n
+	if c.is_equal_approx(d):
+		var uv := Vector2(-1.0, -1.0)
+		_tri(a, b, c, n, copper, uv, uv, uv, -1.0)
+	else:
+		_quad(a, b, c, d, n, copper)
+	var count := maxi(1, roundi(a.distance_to(b) / spacing))
+	var axis := (b - a).normalized()
+	var upslope_edges: Array[Vector3] = [a, d, c, b]
+	for i in range(1, count):
+		var toe := a.lerp(b, float(i) / count)
+		var head := toe
+		for j in 3:
+			var left := upslope_edges[j]
+			var right := upslope_edges[j + 1]
+			var span := (right - left).dot(axis)
+			if absf(span) < 0.001:
+				continue
+			var t := (toe - left).dot(axis) / span
+			if t >= 0.0 and t <= 1.0:
+				head = left.lerp(right, t)
+				break
+		if toe.distance_to(head) < 0.32:
+			continue
+		var fall := (head - toe).normalized()
+		var side := fall.cross(n).normalized() * 0.040
+		var p := toe + fall * 0.06
+		var q := head - fall * 0.13
+		var lift := n * 0.045
+		var fold := (side + lift).cross(q - p).normalized()
+		var opposite := (side - lift).cross(q - p).normalized()
+		_quad(p - side, q - side, q + lift, p + lift, fold, copper.darkened(0.2))
+		_quad(p + lift, q + lift, q + side, p + side, opposite, copper.darkened(0.08))
+	_mode = keep
+
+
+## A low framed skylight follows a roof pitch in local plan. The centre stores the roof
+## height at its centre, and the gradient gives the vertical rise per metre in u and v.
+func kit_pitch_rooflight(centre: Vector3, size: Vector2, gradient: Vector2,
+		frame: Color, glass: Color) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var n2 := _a * -gradient.x + _b * -gradient.y
+	var up := Vector3(n2.x, 1.0, n2.y).normalized()
+	for layer in 2:
+		var inset := Vector2.ONE * (minf(0.12, minf(size.x, size.y) * 0.25) * layer)
+		var half := size * 0.5 - inset
+		var lift := 0.10 + 0.03 * layer
+		var points := PackedVector3Array()
+		for p: Vector2 in [-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]:
+			var at := _w(centre.x + p.x, centre.z + p.y)
+			points.append(Vector3(at.x, centre.y + p.dot(gradient) + lift, at.y))
+		_quad(points[0], points[1], points[2], points[3], up, frame if layer == 0 else glass)
+	_mode = keep
+
+
 ## A hipped roof over a local rectangle: from the eaves at y up `rise` to a ridge along the
 ## longer side.
 func _hip(cu: float, cv: float, hu: float, hv: float, y: float, rise: float, col: Color) -> void:
@@ -728,6 +806,7 @@ func kit_night(profile: String, top := 0.0) -> void:
 ## `kit_flood` presets: the M_STONE fraction a floodlit site's stone walls take (building.gdshader's
 ## M_STONE branch). CREAM is Krakowskie Przedmieście's palaces (F's night photos, 2026-11-26).
 const FLOOD_SOFT := 0.65  # a low wash on the rotunda and small outdoor monuments
+const FLOOD_RED := 0.625  # nightclub uplights
 const FLOOD_CREAM := 0.75
 const FLOOD_WARM := 0.85
 const FLOOD_COOL := 0.95
@@ -744,14 +823,14 @@ func kit_flood(preset := FLOOD_CREAM) -> void:
 ## An LED line on the current front from a to b (each Vector2(u, y): along the front, absolute
 ## height), `w` metres wide, just proud of the wall: a lit edge or a tower's corner line. Glows its
 ## own colour at night (M_LAMP); by day it reads as a thin trim in that colour.
-func kit_edge_line(a: Vector2, b: Vector2, colour: Color, w := 0.25) -> void:
+func kit_edge_line(a: Vector2, b: Vector2, colour: Color, w := 0.25, mode := M_LAMP) -> void:
 	var d := b - a
 	if d.length() < 0.05:
 		return
 	var side := Vector2(-d.y, d.x).normalized() * w * 0.5
 	var v := _face + 0.13  # proud of the panes (up to _face + 0.105) and their frames
 	var keep := _mode
-	_mode = M_LAMP
+	_mode = mode
 	var p := []
 	for q in [a - side, b - side, b + side, a + side]:
 		var xz := _w(q.x, v)
@@ -760,6 +839,66 @@ func kit_edge_line(a: Vector2, b: Vector2, colour: Color, w := 0.25) -> void:
 	_quad(p[0], p[1], p[2], p[3], Vector3(_b.x, 0.0, _b.y), colour,
 			Vector2(a.x, p[0].y - _g), Vector2(b.x, p[1].y - _g), Vector2(b.x, p[2].y - _g), Vector2(a.x, p[3].y - _g), top)
 	_mode = keep
+
+
+## A row of shallow neon scallops below an eave.
+func kit_scalloped_line(u0: float, u1: float, y: float, count: int, colour: Color) -> void:
+	var span := (u1 - u0) / count
+	for i in count:
+		var start := u0 + i * span
+		var a := Vector2(start, y)
+		for j in range(1, 4):
+			var t := j / 3.0
+			var b := Vector2(start + span * t, y - span * 0.24 * sin(PI * t))
+			kit_edge_line(a, b, colour, 0.078, M_NIGHT_LAMP)
+			a = b
+
+
+## A feathered night wash on existing paving. Each section follows the terrain at its corners.
+func kit_paving_spill(u0: float, u1: float, v0: float, v1: float, colour: Color) -> void:
+	var keep := _mode
+	var keep_roof := _no_roof
+	_mode = M_PAVING_SPILL
+	_no_roof = true
+	var sections := ceili((u1 - u0) / 1.5)
+	for i in sections:
+		var s0 := float(i) / sections
+		var s1 := float(i + 1) / sections
+		var x0 := lerpf(u0, u1, s0)
+		var x1 := lerpf(u0, u1, s1)
+		var points: Array[Vector3] = []
+		for q: Vector2 in [_w(x0, v0), _w(x1, v0), _w(x1, v1), _w(x0, v1)]:
+			points.append(Vector3(q.x, map.terrain_height(q.x, q.y) + 0.055, q.y))
+		_quad(points[0], points[1], points[2], points[3], Vector3.UP, colour,
+				Vector2(s0, 0), Vector2(s1, 0), Vector2(s1, 1), Vector2(s0, 1))
+	_mode = keep
+	_no_roof = keep_roof
+
+
+## A projected stroke made from ground-following quads. The offsets at bends are mitred so
+## adjoining strips share an edge. Points are in the current front's (u, v) plan.
+func kit_paving_trace(points: PackedVector2Array, width: float, colour: Color) -> void:
+	var keep := _mode
+	var keep_roof := _no_roof
+	_mode = M_PAVING_TRACE
+	_no_roof = true
+	var left: Array[Vector3] = []
+	var right: Array[Vector3] = []
+	for i in points.size():
+		var before := points[i] - points[maxi(0, i - 1)]
+		var after := points[mini(i + 1, points.size() - 1)] - points[i]
+		var n0 := before.orthogonal().normalized()
+		var n1 := after.orthogonal().normalized()
+		var miter := (n0 + n1).normalized()
+		var side := miter * (width * 0.5 / maxf(0.4, miter.dot(n0 if i > 0 else n1)))
+		var a := _wl(points[i] + side)
+		var b := _wl(points[i] - side)
+		left.append(Vector3(a.x, map.terrain_height(a.x, a.y) + 0.085, a.y))
+		right.append(Vector3(b.x, map.terrain_height(b.x, b.y) + 0.085, b.y))
+	for i in points.size() - 1:
+		_quad(left[i], right[i], right[i + 1], left[i + 1], Vector3.UP, colour)
+	_mode = keep
+	_no_roof = keep_roof
 
 
 ## A lit band round the top of the current front from y0 to y1 (absolute), u0 to u1 (u1 < 0: the
@@ -848,6 +987,23 @@ func _parapet(ring: PackedVector2Array, y: float, height: float, col: Color) -> 
 		var b := ring[(i + 1) % ring.size()]
 		_wall(a, b, y, y + height, _out(ring, a, b), col, run)
 		run += a.distance_to(b)
+	_mode = keep
+
+
+## Solid parapet and flat coping around a recessed rectangular deck. The outer face starts
+## at the cornice (base_y), the shaded inner face at the deck. 24 triangles.
+func kit_roof_parapet(rect: Rect2, base_y: float, deck_y: float, top_y: float,
+		stone: Color, coping: Color, thickness := 0.55) -> void:
+	var outer := _lrect(rect)
+	var inner := _lrect(rect, -thickness)
+	var keep := _mode
+	_mode = M_STONE
+	_prism(outer, base_y, top_y, stone, Color.TRANSPARENT)
+	for i in inner.size():
+		var a := inner[i]
+		var b := inner[(i + 1) % inner.size()]
+		_wall(a, b, deck_y, top_y, -_out(inner, a, b), stone.darkened(0.28))
+	_strip(inner, outer, top_y, coping)
 	_mode = keep
 
 
@@ -1043,6 +1199,7 @@ func kit_front(from: Vector2, to: Vector2) -> float:
 	_b = Vector2(-_a.y, _a.x)
 	_face = 0.0
 	_flat = 0.0
+	_flat_warm = false
 	_night = ""
 	_night_top = 0.0
 	_front_w = from.distance_to(to)
@@ -1168,6 +1325,87 @@ func kit_pilaster(u: float, y0: float, y1: float, col: Color, w := 0.6, proud :=
 	_kbox(u - hw, u + hw, _face - 0.04, _face + proud, y0, y1 - 0.3, col)
 	_kbox(u - hw - 0.06, u + hw + 0.06, _face - 0.04, _face + proud + 0.04, y0, y0 + 0.3, col)
 	_kbox(u - hw - 0.06, u + hw + 0.06, _face - 0.04, _face + proud + 0.04, y1 - 0.3, y1, col.lightened(0.05))
+
+
+## Plain square gallery piers. The wall between them is the back of the slots, with room for
+## recessed casements or lobby glazing. `axes` are the pier centres along the current front.
+func kit_pier_slots(axes: Array, y0: float, y1: float, width: float, depth: float, stone: Color,
+		capped := true) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	for u: float in axes:
+		var lo := u - width * 0.5
+		var hi := u + width * 0.5
+		var proud := _face + depth
+		_kquad(lo, hi, y0, y1, proud, stone)
+		_wall(_w(lo, _face - 0.04), _w(lo, proud), y0, y1, -_a, stone)
+		_wall(_w(hi, _face - 0.04), _w(hi, proud), y0, y1, _a, stone)
+		if capped:
+			var top := _rect(u, (_face + proud) * 0.5, width * 0.5, depth * 0.5)
+			_quad(Vector3(top[0].x, y1, top[0].y), Vector3(top[1].x, y1, top[1].y),
+					Vector3(top[2].x, y1, top[2].y), Vector3(top[3].x, y1, top[3].y), Vector3.UP, stone)
+	_mode = keep
+
+
+## A ribbed glass rooflight over a straight or bent ridge in world plan. The eaves follow the
+## path at `y`, with mitred bends and glazed hips at the two ends. Returns meet on the ridge.
+func kit_rooflight(path: PackedVector2Array, y: float, half_width: float, rise: float,
+		rib_pitch: float, glass: Color, metal: Color) -> void:
+	var last := path.size() - 1
+	var edges: Array[Vector2] = []
+	var ridges: Array[Vector3] = []
+	for i in path.size():
+		var before := (path[i] - path[maxi(i - 1, 0)]).normalized() if i > 0 else (path[1] - path[0]).normalized()
+		var after := (path[mini(i + 1, last)] - path[i]).normalized() if i < last else before
+		var miter := (before + after).orthogonal() * (half_width / maxf(1.0 + before.dot(after), 0.25))
+		edges.append(miter)
+		var crest := path[i]
+		if i == 0:
+			crest += after * minf(half_width, path[0].distance_to(path[1]) * 0.45)
+		elif i == last:
+			crest -= before * minf(half_width, path[last].distance_to(path[last - 1]) * 0.45)
+		ridges.append(Vector3(crest.x, y + rise, crest.y))
+	var keep := _mode
+	for i in last:
+		var r0 := ridges[i]
+		var r1 := ridges[i + 1]
+		for side: float in [-1.0, 1.0]:
+			var p0 := path[i] + edges[i] * side
+			var p1 := path[i + 1] + edges[i + 1] * side
+			var e0 := Vector3(p0.x, y, p0.y)
+			var e1 := Vector3(p1.x, y, p1.y)
+			var n := (r0 - e0).cross(e1 - e0).normalized()
+			if n.y < 0.0:
+				n = -n
+			_mode = M_GLASS_ROOF + 0.75
+			_quad(e0, e1, r1, r0, n, glass)
+			var count := maxi(1, roundi(e0.distance_to(e1) / rib_pitch))
+			var along := (e1 - e0).normalized() * 0.048
+			var lift := n * 0.038
+			_mode = M_STONE
+			for j in range(1, count):
+				var fraction := float(j) / count
+				var low := e0.lerp(e1, fraction) + lift
+				var high := r0.lerp(r1, fraction) + lift
+				_quad(low - along, low + along, high + along, high - along, n, metal)
+			_beam(e0, e1, 0.14, metal, false)
+		_beam(r0, r1, 0.14, metal, false)
+	for i: int in [0, last]:
+		var a := path[i] - edges[i]
+		var b := path[i] + edges[i]
+		var p0 := Vector3(a.x, y, a.y)
+		var p1 := Vector3(b.x, y, b.y)
+		var crest := ridges[i]
+		var n := (p1 - p0).cross(crest - p0).normalized()
+		if n.y < 0.0:
+			n = -n
+		_mode = M_GLASS_ROOF + 0.75
+		var uv := Vector2(-1.0, -1.0)
+		_tri(p0, p1, crest, n, glass, uv, uv, uv, -1.0)
+		_beam(p0, p1, 0.14, metal, false)
+		_beam(p0, crest, 0.14, metal, false)
+		_beam(p1, crest, 0.14, metal, false)
+	_mode = keep
 
 
 ## A free column at u, v (local metres), from y0 to y1 (absolute), shaft radius `r`: `TUSCAN` a
@@ -1501,27 +1739,32 @@ func kit_dormer(at: Vector2, out: Vector2, y: float, body: Color, trim: Color, g
 ## diagonal leaded lozenges (diamond lattice).
 enum Bars { NONE, MULLION, CROSS, TEE, THIRDS, GRID, DIAMOND }
 ## Lean balcony kinds of `kit_balcony_run`: a pale glass balustrade; a solid plaster or panel
-## parapet; a dark metal screen (bars read as one veil).
-enum Rail { GLASS, SOLID, SCREEN }
+## parapet; a dark metal screen (bars read as one veil); open iron pickets; a raked wire screen;
+## open metal pickets; stone balusters; `PICKETS` a light screen of bars on a shallow balcony.
+enum Rail { GLASS, SOLID, SCREEN, IRON, RAKED_WIRE, PICKET, STONE_BALUSTERS, PICKETS }
 
 ## The reveal's shade: the darkness under a window's head and beside its jamb.
 const KIT_SHADE := Color("#1d2126")
 ## How wide a flat is for the night lights (`kit_flat`): 0 lights every window by itself.
 var _flat := 0.0
+var _flat_warm := false
 
 
 ## Says how wide one flat is along the current front (metres; 0 = every window by itself): the
 ## windows of one flat on one floor then share their night light, on or off together in one room
-## colour, as lived-in blocks really light up. Costs nothing. `kit_front` resets it to 0.
-func kit_flat(width: float) -> void:
+## colour, as lived-in blocks really light up. Warm flats can use the pale amber tone throughout.
+## Costs nothing. `kit_front` resets it.
+func kit_flat(width: float, warm_only := false) -> void:
 	_flat = maxf(width, 0.0)
+	_flat_warm = warm_only
 
 
 ## A pane's material at u, y on the current front, by flat when `kit_flat` is set.
 func _lit_flat(u: float, y: float) -> float:
 	if _flat <= 0.0:
 		return _lit(u, y)
-	return _lit(floorf(u / _flat) * _flat + 0.37, floorf((y - _g) / 2.6) * 2.6)
+	var mode := _lit(floorf(u / _flat) * _flat + 0.37, floorf((y - _g) / 2.6) * 2.6)
+	return pack_pane(0, unpack_pane(mode).y, 0.70) if _flat_warm else mode
 
 
 ## One flat quad on the current front from u0 to u1 and y0 to y1 (absolute), `v` metres out of
@@ -1563,10 +1806,11 @@ func kit_rhythm(u0: float, u1: float, widths: Array) -> Array[float]:
 ## wide: the frame in `frame` (7 cm round the glass: white PVC, dark aluminium, brown wood), a
 ## shaded lip under the head and down the left jamb (reads as the reveal), the pane lit by chance
 ## at night (by flat after `kit_flat`), glazing `bars` in the frame's colour, a pale sill line when
-## `sill`, and a flat surround band 0.16 m wide in `trim` when it is opaque. 6 triangles bare,
+## `sill`, and a flat surround band 0.16 m wide in `trim` when it is opaque. Set `lights` false
+## for unoccupied panes that keep their daytime glass. 6 triangles bare,
 ## +2 the sill, +2 the surround, +2 to +6 the bars.
 func kit_casement(u: float, y: float, h: float, hw: float, frame: Color, glass := PAL_GLASS_DARK,
-		bars := Bars.CROSS, sill := true, trim := Color(0, 0, 0, 0)) -> void:
+		bars := Bars.CROSS, sill := true, trim := Color(0, 0, 0, 0), lights := true) -> void:
 	var f := _face
 	var top := y + h
 	if trim.a > 0.0:
@@ -1575,7 +1819,8 @@ func kit_casement(u: float, y: float, h: float, hw: float, frame: Color, glass :
 	_kquad(u - hw, u + hw, y, top, f + 0.08, KIT_SHADE)
 	var lip := minf(0.14, h * 0.12)
 	var jamb := minf(0.07, hw * 0.2)
-	_kquad(u - hw + jamb, u + hw, y, top - lip, f + 0.105, glass, _lit_flat(u, y))
+	var pane := _lit_flat(u, y) if lights else pack_pane(1, 0.99, 0.5)
+	_kquad(u - hw + jamb, u + hw, y, top - lip, f + 0.105, glass, pane)
 	var v := f + 0.13
 	var t := 0.03  # half a bar
 	match bars:
@@ -1607,34 +1852,54 @@ func kit_casement(u: float, y: float, h: float, hw: float, frame: Color, glass :
 ## A `kit_casement` at every u in `cols` (centres, e.g. from `kit_rhythm`) on every sill height in
 ## `rows` (absolute); `skip` holds `Vector2i(col, row)` to leave out (a door, a sign, a stair).
 func kit_casements(cols: Array, rows: Array, h: float, hw: float, frame: Color, glass := PAL_GLASS_DARK,
-		bars := Bars.CROSS, sill := true, trim := Color(0, 0, 0, 0), skip: Array = []) -> void:
+		bars := Bars.CROSS, sill := true, trim := Color(0, 0, 0, 0), skip: Array = [], lights := true) -> void:
 	for r in rows.size():
 		for c in cols.size():
 			if skip.has(Vector2i(c, r)):
 				continue
-			kit_casement(float(cols[c]), float(rows[r]), h, hw, frame, glass, bars, sill, trim)
+			kit_casement(float(cols[c]), float(rows[r]), h, hw, frame, glass, bars, sill, trim, lights)
 
 
 ## A band of shade on the face from u0 to u1, `h` tall with its top at y (absolute): what a
 ## cornice, a balcony slab or an overhang throws on the wall under it. `wall` is the wall's colour.
-func kit_shade(u0: float, u1: float, y: float, h: float, wall: Color) -> void:
-	_kquad(u0, u1, y - h, y, _face + 0.03, wall.darkened(0.3))
+func kit_shade(u0: float, u1: float, y: float, h: float, wall: Color, proud := 0.03) -> void:
+	_kquad(u0, u1, y - h, y, _face + proud, wall.darkened(0.3))
 
 
 ## A balcony run from u0 to u1 on the storey whose floor is at y (absolute), `depth` out of the
 ## face: one slab 0.18 thick with its soffit, the shade it throws on the wall under it, and one
 ## balustrade 1.05 high on the front and both ends: `GLASS` pale panels under a thin top rail,
-## `SOLID` a plaster or panel parapet with a coping line, `SCREEN` a veil of dark bars. `rail` is
-## the balustrade's colour (the glass tint, the parapet, the metal), `slab` the slab's edge. One
-## long run or one flat's own balcony, 20 triangles either way.
+## `SOLID` a plaster or panel parapet with a coping line, `SCREEN` a veil of dark bars, or `PICKET`
+## open metalwork with individual uprights, or `STONE_BALUSTERS` with shaped stone supports.
+## `rail` is the balustrade's colour, `slab` the slab's
+## edge. 20 triangles, plus up to six and two per upright for `PICKET`. `PICKETS` is open bars
+## at 0.25 m intervals with a thin handrail.
 func kit_balcony_run(u0: float, u1: float, y: float, kind: Rail, rail: Color, slab: Color,
 		depth := 1.2, wall := Color(0, 0, 0, 0)) -> void:
 	var v0 := _face + 0.01
 	var vf := v0 + depth
 	_kbox(u0, u1, v0, vf, y - 0.18, y, slab)
 	if wall.a > 0.0:
-		kit_shade(u0, u1, y - 0.18, 0.45, wall)
+		var pickets := kind == Rail.PICKET
+		kit_shade(u0, u1, y - 0.18, 0.29 if pickets else 0.45, wall, 0.055 if pickets else 0.03)
+	if kind == Rail.IRON or kind == Rail.RAKED_WIRE:
+		_kit_open_rail(u0, u1, y, vf, rail, kind == Rail.RAKED_WIRE)
+		return
 	var top := y + 1.05
+	if kind == Rail.PICKETS:
+		var n := maxi(2, roundi((u1 - u0) / 0.25))
+		for k in n + 1:
+			var u := lerpf(u0, u1, float(k) / n)
+			_kquad(u - 0.024, u + 0.024, y, top, vf, rail)
+		_kquad(u0 - 0.025, u1 + 0.025, top - 0.048, top + 0.016, vf + 0.03, rail)
+		for end: float in [u0, u1]:
+			var normal := -_a if end == u0 else _a
+			_wall(_w(end, v0), _w(end, vf), top - 0.048, top + 0.016, normal, rail)
+			var count := maxi(1, roundi(depth / 0.25))
+			for k in range(1, count):
+				var v := lerpf(v0, vf, float(k) / count)
+				_wall(_w(end, v - 0.024), _w(end, v + 0.024), y, top - 0.048, normal, rail)
+		return
 	var body := rail
 	if kind == Rail.GLASS:
 		body = rail.lerp(Color.WHITE, 0.25)
@@ -1646,6 +1911,18 @@ func kit_balcony_run(u0: float, u1: float, y: float, kind: Rail, rail: Color, sl
 	var b := _w(u1, vf)
 	var a0 := _w(u0, v0)
 	var b0 := _w(u1, v0)
+	if kind == Rail.STONE_BALUSTERS:
+		_stone_baluster_panel(a, b, _b, y, rail)
+		_stone_baluster_panel(a0, a, -_a, y, rail)
+		_stone_baluster_panel(b, b0, _a, y, rail)
+		_mode = keep
+		return
+	if kind == Rail.PICKET:
+		_picket_panel(a, b, _b, y, top, rail)
+		_picket_panel(a0, a, -_a, y, top, rail)
+		_picket_panel(b, b0, _a, y, top, rail)
+		_mode = keep
+		return
 	_wall(a, b, y, top, _b, body)
 	_wall(a0, a, y, top, -_a, body.darkened(0.08))
 	_wall(b, b0, y, top, _a, body.darkened(0.08))
@@ -1653,6 +1930,80 @@ func kit_balcony_run(u0: float, u1: float, y: float, kind: Rail, rail: Color, sl
 	# the top rail or coping: one bright or dark line that draws the balcony's edge
 	var line := PAL_ALUMINIUM if kind == Rail.GLASS else (rail.lightened(0.18) if kind == Rail.SOLID else rail.darkened(0.3))
 	_kquad(u0, u1, top - 0.07, top, vf + 0.03, line)
+
+
+## Thin pickets and two rails keep the wall and glass visible behind an iron balcony.
+## Raked braces and a fine upper wire make the taller black safety screen.
+func _kit_open_rail(u0: float, u1: float, y: float, front: float, rail: Color, raked: bool) -> void:
+	var height := 0.77 if raked else 0.94
+	_kquad(u0, u1, y + height - 0.055, y + height, front, rail)
+	_kquad(u0, u1, y + 0.10, y + 0.145, front, rail)
+	var bars := maxi(1, roundi((u1 - u0) / 0.29))
+	for i in bars + 1:
+		var u := lerpf(u0, u1, float(i) / bars)
+		_kquad(u - 0.019, u + 0.019, y + 0.145, y + height - 0.055, front, rail)
+	if raked:
+		_kquad(u0, u1, y + 2.48, y + 2.52, front + 0.43, rail)
+		var spans := maxi(1, roundi((u1 - u0) / 3.48))
+		for i in spans + 1:
+			var u := lerpf(u0 + 0.025, u1 - 0.025, float(i) / spans)
+			var foot := _w(u, front - 0.025)
+			var top := _w(u, front + 0.43)
+			_beam(Vector3(foot.x, y - 0.05, foot.y), Vector3(top.x, y + 2.5, top.y), 0.043, rail, false)
+	else:
+		for u in [u0, u1]:
+			var foot := _w(u, _face + 0.01)
+			var end := _w(u, front)
+			_beam(Vector3(foot.x, y + height, foot.y), Vector3(end.x, y + height, end.y),
+					0.055, rail, false)
+
+
+## One edge of the open balcony rail, with a continuous handrail and a row of thin uprights.
+func _picket_panel(a: Vector2, b: Vector2, out: Vector2, y: float, top: float, colour: Color) -> void:
+	_wall(a, b, top - 0.07, top, out, colour)
+	_wall(a, b, y + 0.10, y + 0.145, out, colour)
+	var count := maxi(1, roundi(a.distance_to(b) / 0.22))
+	var edge := (b - a).normalized() * 0.026
+	for i in count:
+		var at := a.lerp(b, (float(i) + 0.5) / float(count))
+		_wall(at - edge, at + edge, y + 0.145, top - 0.07, out, colour)
+
+
+## Short stone rails carry a solid coping and turned balusters with daylight between them.
+func _stone_baluster_panel(a: Vector2, b: Vector2, out: Vector2, y: float, colour: Color) -> void:
+	_wall(a, b, y + 0.04, y + 0.22, out, colour.darkened(0.07))
+	_wall(a, b, y + 0.82, y + 1.03, out, colour)
+	var count := maxi(1, roundi(a.distance_to(b) / 0.40))
+	var axis := (b - a).normalized()
+	var normal := Vector3(out.x, 0.0, out.y)
+	for i in count:
+		var p := a.lerp(b, (float(i) + 0.5) / float(count))
+		var left := p - axis * 0.10
+		var right := p + axis * 0.10
+		var waist_l := p - axis * 0.055
+		var waist_r := p + axis * 0.055
+		_quad(Vector3(left.x, y + 0.22, left.y), Vector3(right.x, y + 0.22, right.y),
+				Vector3(waist_r.x, y + 0.58, waist_r.y), Vector3(waist_l.x, y + 0.58, waist_l.y), normal, colour)
+		_quad(Vector3(waist_l.x, y + 0.58, waist_l.y), Vector3(waist_r.x, y + 0.58, waist_r.y),
+				Vector3(right.x, y + 0.82, right.y), Vector3(left.x, y + 0.82, left.y), normal, colour)
+
+
+## A shallow half-elliptic stone slab with an open iron rail, for a single curved balcony.
+## Five facets share one slab. Cost follows the pickets along the curve.
+func kit_curved_balcony_run(u: float, y: float, hw: float, depth: float, rail: Color, slab: Color) -> void:
+	var arc := PackedVector2Array()
+	for index in 6:
+		var angle := PI * float(index) / 5.0
+		arc.append(_w(u - cos(angle) * hw, _face + 0.02 + sin(angle) * depth))
+	_prism(arc, y - 0.22, y, slab, slab, M_STONE, M_STONE)
+	var middle := _w(u, _face)
+	var keep := _mode
+	_mode = M_STONE
+	for index in 5:
+		var a := arc[index]
+		var b := arc[index + 1]
+		_picket_panel(a, b, ((a + b) * 0.5 - middle).normalized(), y, y + 0.94, rail)
+	_mode = keep
 
 
 ## A shop floor's glazing from u0 to u1, y0 to y1 (absolute): a pane of glass in every bay of
@@ -1692,10 +2043,11 @@ func _retail_glass(u: float, y: float) -> float:
 ## by chance at night, by flat after `kit_flat`), and a parapet 1.0 high across its front (`GLASS`,
 ## `SOLID` or `SCREEN` as `kit_balcony_run`). 10 triangles; nothing is cut into the wall.
 func kit_loggia(u: float, y: float, h: float, hw: float, kind: Rail, rail: Color, wall: Color,
-		glass := PAL_GLASS_DARK) -> void:
+		glass := PAL_GLASS_DARK, recess_shade := 0.42, lights := true) -> void:
 	var f := _face
-	_kquad(u - hw, u + hw, y, y + h, f + 0.03, wall.darkened(0.42))
-	_kquad(u - hw * 0.62, u + hw * 0.62, y + 0.05, y + h - 0.35, f + 0.055, glass, _lit_flat(u, y))
+	_kquad(u - hw, u + hw, y, y + h, f + 0.03, wall.darkened(recess_shade))
+	var pane := _lit_flat(u, y) if lights else pack_pane(1, 0.99, 0.5)
+	_kquad(u - hw * 0.62, u + hw * 0.62, y + 0.05, y + h - 0.35, f + 0.055, glass, pane)
 	_kquad(u - 0.03, u + 0.03, y + 0.05, y + h - 0.35, f + 0.08, wall.darkened(0.55))
 	var body := rail.lerp(Color.WHITE, 0.25) if kind == Rail.GLASS else (rail.lerp(wall, 0.35) if kind == Rail.SCREEN else rail)
 	_kquad(u - hw, u + hw, y, y + 1.0, f + 0.105, body)
@@ -1711,8 +2063,9 @@ func kit_loggia(u: float, y: float, h: float, hw: float, kind: Rail, rail: Color
 
 ## Heads of `kit_tenement_window`: none; a flat lintel block; a lintel under a cornice line; a
 ## lintel, cornice and a triangular pediment; a round arch of glass in a round surround; a deep
-## recessed round arch with continuous glass, shaded reveal and shadowed sill.
-enum Head { NONE, LINTEL, HOOD, GABLE, ARCH, ARCH_HOOD }
+## recessed round arch with continuous glass, shaded reveal and shadowed sill; a projecting
+## square hood on two stone brackets.
+enum Head { NONE, LINTEL, HOOD, GABLE, ARCH, ARCH_HOOD, BRACKET_HOOD }
 
 
 ## One diagonal bar quad on the current front from (u0, y0) to (u1, y1), half-width `hw`, at `v`.
@@ -1731,13 +2084,14 @@ func _kdiag(u0: float, y0: float, u1: float, y1: float, hw: float, v: float, col
 ## One flat triangle on the current front through three (u, y) points, `v` out of the frame's
 ## line, facing out, in material `mode`. The lean parts' pediments and arches.
 func _ktri(u0: float, y0: float, u1: float, y1: float, u2: float, y2: float, v: float, col: Color,
-		mode := M_STONE) -> void:
+		mode := M_STONE, front := true) -> void:
 	var keep := _mode
 	_mode = mode
 	var a := _w(u0, v)
 	var b := _w(u1, v)
 	var c := _w(u2, v)
-	_tri(Vector3(a.x, y0, a.y), Vector3(b.x, y1, b.y), Vector3(c.x, y2, c.y), Vector3(_b.x, 0.0, _b.y), col,
+	var normal := _b if front else -_b
+	_tri(Vector3(a.x, y0, a.y), Vector3(b.x, y1, b.y), Vector3(c.x, y2, c.y), Vector3(normal.x, 0.0, normal.y), col,
 			Vector2(u0, y0 - _g), Vector2(u1, y1 - _g), Vector2(u2, y2 - _g), maxf(y0, maxf(y1, y2)) - _g)
 	_mode = keep
 
@@ -1812,6 +2166,14 @@ func kit_tenement_window(u: float, y: float, h: float, hw: float, frame: Color, 
 	kit_casement(u, y, h, hw, frame, glass, bars, true, trim)
 	if head == Head.NONE:
 		return
+	if head == Head.BRACKET_HOOD:
+		_kbox(u - w - 0.14, u + w + 0.14, f - 0.04, f + 0.34, top + 0.25, top + 0.43,
+				trim.lightened(0.12))
+		for side: float in [-1.0, 1.0]:
+			var bracket := u + side * (hw + 0.19)
+			_kbox(bracket - 0.095, bracket + 0.095, f - 0.04, f + 0.22, top - 0.10, top + 0.25,
+					trim.darkened(0.14))
+		return
 	var pale := trim.lightened(0.1)
 	_kquad(u - w - 0.06, u + w + 0.06, top + 0.23, top + 0.47, f + 0.055, pale)
 	if head == Head.LINTEL:
@@ -1869,6 +2231,56 @@ func kit_gateway(u: float, y: float, h: float, hw: float, trim: Color, arched :=
 		_ktri(u, y + h, u + cos(a0) * hw, y + h + sin(a0) * hw, u + cos(a1) * hw, y + h + sin(a1) * hw, f + 0.055, dark)
 
 
+## A six-segment round arch through a wall. The spring and lintel heights are absolute. The
+## piers run full height, and the two faces share a real barrel soffit. The caller collides the
+## piers. Opaque trim adds an archivolt and imposts. An iron fan can fill the curved head above
+## the springing while the lower passage stays open.
+func kit_open_portal(u: float, y: float, spring: float, top: float, half_open: float,
+		half_wall: float, depth: float, wall: Color, trim := Color.TRANSPARENT, iron_fan := false) -> void:
+	var front := _face
+	var back := front - depth
+	var left := u - half_open
+	var right := u + half_open
+	_kbox(u - half_wall, left, back, front, y, top, wall)
+	_kbox(right, u + half_wall, back, front, y, top, wall)
+	_cap(_lrect(Rect2(left, back, 2.0 * half_open, depth)), top, wall)
+	for i in 6:
+		var angle0 := PI - PI * i / 6.0
+		var angle1 := PI - PI * (i + 1) / 6.0
+		var a := Vector2(u + cos(angle0) * half_open, spring + sin(angle0) * half_open)
+		var b := Vector2(u + cos(angle1) * half_open, spring + sin(angle1) * half_open)
+		for face: float in [front, back]:
+			_ktri(a.x, a.y, b.x, b.y, a.x, top, face, wall, M_STONE, face == front)
+			_ktri(a.x, top, b.x, b.y, b.x, top, face, wall, M_STONE, face == front)
+		var af := _w(a.x, front)
+		var bf := _w(b.x, front)
+		var ab := _w(a.x, back)
+		var bb := _w(b.x, back)
+		var normal := (b - a).orthogonal().normalized()
+		var n := Vector3(_a.x * normal.x, normal.y, _a.y * normal.x)
+		_quad(Vector3(af.x, a.y, af.y), Vector3(bf.x, b.y, bf.y),
+				Vector3(bb.x, b.y, bb.y), Vector3(ab.x, a.y, ab.y), n, wall.darkened(0.21),
+				Vector2(0.0, a.y - _g), Vector2(0.0, b.y - _g),
+				Vector2(depth, b.y - _g), Vector2(depth, a.y - _g), top - _g)
+		if trim.a > 0.0:
+			var r := half_open + 0.24
+			var outer_a := Vector2(u + cos(angle0) * r, spring + sin(angle0) * r)
+			var outer_b := Vector2(u + cos(angle1) * r, spring + sin(angle1) * r)
+			_ktri(a.x, a.y, b.x, b.y, outer_a.x, outer_a.y, front + 0.055, trim)
+			_ktri(outer_a.x, outer_a.y, b.x, b.y, outer_b.x, outer_b.y, front + 0.055, trim)
+	if trim.a > 0.0:
+		_kquad(left - 0.24, left, y, spring, front + 0.055, trim)
+		_kquad(right, right + 0.24, y, spring, front + 0.055, trim)
+		kit_ledge(left - 0.38, left + 0.04, spring - 0.14, 0.14, trim, 0.11)
+		kit_ledge(right - 0.04, right + 0.38, spring - 0.14, 0.14, trim, 0.11)
+	if iron_fan:
+		var inset := front - depth * 0.28
+		_kquad(left, right, spring - 0.055, spring + 0.025, inset, PAL_IRON)
+		for spoke in range(1, 6):
+			var angle := PI * spoke / 6.0
+			_kdiag(u, spring, u + cos(angle) * half_open, spring + sin(angle) * half_open, 0.026, inset, PAL_IRON)
+
+
 ## An arcade from u0 to u1, y0 to y1 (absolute), of `n` openings (the ground floor of MDM and of
 ## Muranów's socialist-realist blocks): the recess as one band of shade, a shop pane deep in every
 ## opening (lit when `lights`), `n` + 1 piers 0.8 wide and a lintel 0.6 tall in `pier`, and when `arched` two
@@ -1898,6 +2310,68 @@ func kit_arcade(u0: float, u1: float, y0: float, y1: float, n: int, pier: Color,
 			_ktri(b, head, b - r, head, b, head - r, f + 0.055, pier)
 
 
+## A deep 3D open round-arched arcade along the current front from u0 to u1, y0 to y1 (absolute),
+## of `n` bays and `depth` m deep behind the face: real 3D piers, a continuous spandrel fascia,
+## curved arch corners in every bay, a shaded back wall with dark door recesses, end walls,
+## ceiling soffit, optional horizontal ashlar rustication (`rusticated`) and warm night interior
+## vault glow (`warm_night`, M_PAVILION). About 14 + 26 * n triangles.
+func kit_open_arcade(u0: float, u1: float, y0: float, y1: float, n: int, depth: float,
+		pier_w: float, pier: Color, back: Color, trim := Color(0, 0, 0, 0),
+		rusticated := false, warm_night := true) -> void:
+	if n < 1 or u1 - u0 < 1.5 or y1 - y0 < 2.2:
+		return
+	var f := _face
+	var bay := (u1 - u0 - pier_w) / float(n)
+	var clear := maxf(bay - pier_w, 0.8)
+	var hw := clear * 0.5
+	var pier_d := clampf(depth * 0.38, 0.75, 1.5)
+	var r := minf(hw, (y1 - y0) * 0.34)
+	var arch_top := y1 - maxf(0.55, (y1 - y0) * 0.14)
+	var arch_spring := arch_top - r
+	var groove_col := pier.darkened(0.24)
+	# Continuous spandrel fascia over the arches and ceiling slab behind it (non-overlapping in v).
+	_kbox(u0, u1, f - pier_d, f, arch_top, y1, pier)
+	if depth > pier_d + 0.12:
+		_kbox(u0, u1, f - depth + 0.04, f - pier_d - 0.03, y1 - 0.35, y1, pier.darkened(0.18))
+		# Close both ends of the recessed gallery so side angles stay solid.
+		_kbox(u0, u0 + minf(pier_w * 0.4, 0.35), f - depth + 0.04, f - pier_d - 0.03, y0, y1 - 0.35, pier.darkened(0.12))
+		_kbox(u1 - minf(pier_w * 0.4, 0.35), u1, f - depth + 0.04, f - pier_d - 0.03, y0, y1 - 0.35, pier.darkened(0.12))
+	# Recessed back wall of the vaulted passage (3 cm off the host wall at f - depth).
+	_kquad(u0, u1, y0, y1 - 0.35, f - depth + 0.03, back.darkened(0.32))
+	# 3D square piers up to arch_top, with optional ashlar rustication and impost bands.
+	for k in n + 1:
+		var px0 := u0 + bay * k
+		var px1 := px0 + pier_w
+		_kbox(px0, px1, f - pier_d, f, y0, arch_top, pier)
+		if rusticated:
+			var ry := y0 + 0.85
+			while ry < arch_spring - 0.25:
+				_kquad(px0 + 0.02, px1 - 0.02, ry, ry + 0.06, f + 0.03, groove_col)
+				ry += 0.78
+		if trim.a > 0.0:
+			_kquad(px0 - 0.04, px1 + 0.04, arch_spring - 0.14, arch_spring + 0.02, f + 0.055, trim)
+	# Per-bay curved arch spandrels, dark inner door niche and optional warm night vault glow.
+	var door_col := PAL_DARK_DOOR
+	var warm_col := Color("#e4c48a")
+	for k in n:
+		var a := u0 + bay * k + pier_w
+		var b := u0 + bay * (k + 1)
+		var cm := (a + b) * 0.5
+		for s in 4:
+			var t0 := PI * float(s) / 4.0
+			var t1 := PI * float(s + 1) / 4.0
+			var p0u := cm + cos(t0) * hw
+			var p0y := arch_spring + sin(t0) * r
+			var p1u := cm + cos(t1) * hw
+			var p1y := arch_spring + sin(t1) * r
+			var cu := b if s < 2 else a
+			_ktri(cu, arch_top, p1u, p1y, p0u, p0y, f, pier)
+		_kquad(cm - hw * 0.58, cm + hw * 0.58, y0, minf(arch_spring + 0.2, y1 - 0.6), f - depth + 0.06, door_col)
+		if warm_night:
+			_kquad(cm - hw * 0.46, cm + hw * 0.46, maxf(y0 + 1.4, arch_spring - 0.45),
+					minf(arch_top - 0.25, y1 - 0.55), f - depth + 0.09, warm_col, M_PAVILION)
+
+
 ## Lesenes: `n` flat strips `w` wide in `col` from y0 to y1 (absolute), spread from u0 to u1 with
 ## one at each end: the vertical order of a socialist-realist front, or the piers of a 1960s
 ## office. 2 triangles each (the box `kit_pilaster` spends 10).
@@ -1925,16 +2399,18 @@ func kit_joints(u0: float, u1: float, y0: float, y1: float, du: float, dy: float
 
 ## A staircase's glazing at u from y0 to y1 (absolute), 2 * `hw` wide: one frame strip in
 ## `frame` and a pane on every `floor` metres, each lit by its own chance (stairs stay lit when
-## the flats sleep). 2 triangles + 2 a floor: the mark of a block's entrance bay.
+## the flats sleep). The cool option uses the existing steady blue-white pavilion tone.
+## 2 triangles + 2 a floor: the mark of a block's entrance bay.
 func kit_stair_strip(u: float, y0: float, y1: float, hw: float, frame: Color, glass := PAL_GLASS_DARK,
-		floor := 2.8) -> void:
+		floor := 2.8, cool := false) -> void:
 	var f := _face
 	_kquad(u - hw - 0.08, u + hw + 0.08, y0, y1, f + 0.03, frame)
 	var n := maxi(1, roundi((y1 - y0) / floor))
 	var step := (y1 - y0) / float(n)
 	for k in n:
 		var y := y0 + step * k
-		_kquad(u - hw, u + hw, y + 0.08, y + step - 0.08, f + 0.055, glass, _lit(u + 3.1, y))
+		var mode := M_PAVILION + 0.5 if cool else _lit(u + 3.1, y)
+		_kquad(u - hw, u + hw, y + 0.08, y + step - 0.08, f + 0.055, glass, mode)
 
 
 ## A ribbon window from u0 to u1, sill at y (absolute), `h` tall: a frame band in `frame`, a
@@ -1982,6 +2458,36 @@ func kit_curtain(u0: float, u1: float, y0: float, y1: float, bay: float, floor: 
 		_kquad(c - 0.03, c + 0.03, y0, y1, f + 0.08, mullion)
 
 
+## Glazing divided by straight mullions and transoms. Each pair of successive y cuts
+## bounds a row, with panes indexed (column, row) from the bottom left. The frame is
+## one backing plane, revealed between the panes. Selected cells can take lit glass.
+func kit_curtain_grid(u0: float, u1: float, cuts: Array, bays: int, glass: Color, frame: Color,
+		lit_cells: Array[Vector2i] = [], lit_mode := M_PAVILION, mullion := 0.084, transom := 0.11,
+		all_lit := false, closed_mode := M_PAVILION + 0.96875) -> void:
+	_kquad(u0, u1, cuts.front(), cuts.back(), _face + 0.03, frame)
+	var bay := (u1 - u0) / bays
+	var half_mullion := clampf(mullion * 0.5, 0.0, bay * 0.45)
+	var previous_mode := _mode
+	var normal := Vector3(_b.x, 0.0, _b.y)
+	# Sample within the vision glass of both pavilion modes. The backing plane
+	# already draws the frame, so no shader mullion should divide a real pane.
+	for row in cuts.size() - 1:
+		var bottom := float(cuts[row])
+		var top := float(cuts[row + 1])
+		var half_transom := clampf(transom * 0.5, 0.0, (top - bottom) * 0.45)
+		var y0 := bottom + half_transom
+		var y1 := top - half_transom
+		for column in bays:
+			var x := u0 + bay * column
+			var a := _w(x + half_mullion, _face + 0.055)
+			var b := _w(x + bay - half_mullion, _face + 0.055)
+			_mode = lit_mode if all_lit or Vector2i(column, row) in lit_cells else closed_mode
+			_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y),
+					normal, glass, Vector2(0.24, 0.47), Vector2(0.84, 0.47),
+					Vector2(0.84, 3.7), Vector2(0.24, 3.7), 3.8)
+	_mode = previous_mode
+
+
 ## A shop front at u from y0 to y1 (absolute), 2 * `hw` wide: a frame in `frame`, a shop window
 ## and a door leaf (lit together by chance), a fascia band 0.7 tall over it in `fascia` (where
 ## the sign goes), and when `awning` is opaque a sloped awning 1.1 m out under the fascia.
@@ -2007,14 +2513,43 @@ func kit_shopfront(u: float, y0: float, y1: float, hw: float, frame: Color, glas
 		_mode = keep
 
 
+## A tall display window behind a stone pier line, with a deep frame and a high transom.
+## The lower display can take the golden pavilion tone from dusk to dawn; the transom stays dark.
+## Six triangles, two more for the door's mullion.
+func kit_display_window(u: float, y0: float, y1: float, hw: float, frame: Color, glass: Color,
+		display := false, door := false) -> void:
+	var v := _face
+	var dark := M_PAVILION + 0.96875
+	var pane := M_PAVILION + 0.75 if display else dark
+	var transom := lerpf(y0, y1, 0.69)
+	_kquad(u - hw, u + hw, y0, y1, v + 0.03, frame)
+	_kquad(u - hw + 0.11, u + hw - 0.11, y0 + 0.11, transom - 0.043, v + 0.055, glass, pane)
+	_kquad(u - hw + 0.11, u + hw - 0.11, transom + 0.043, y1 - 0.11, v + 0.055, glass, dark)
+	if door:
+		_kquad(u - 0.04, u + 0.04, y0 + 0.11, transom - 0.043, v + 0.08, frame)
+
+
 ## One line of the shared sign font, centred at u. Each rectangle merges adjacent
-## pixels into the facade mesh. The seven-row letter body is h metres tall.
-func kit_letters(text: String, u: float, y: float, h: float, colour: Color, mode := M_STONE) -> void:
+## pixels into the facade mesh. Heavy lettering adds half a pixel to each stroke. A nonzero
+## slope raises the baseline by that many metres for each metre to the right of the centre.
+func kit_letters(text: String, u: float, y: float, h: float, colour: Color, mode := M_STONE,
+		heavy := false, slope := 0.0) -> void:
 	var pixel := h / 7.0
 	var left := u - float(PixelFont.width(text)) * pixel * 0.5
 	var top := y + h
+	var scale := 4 if heavy else 1
+	var cell := pixel / scale
 	for ch: String in text:
 		var pixels := PixelFont.pixels(ch)
+		if heavy:
+			# Union the expanded cells before making quads so touching strokes share a seam.
+			var expanded: Dictionary[Vector2i, bool] = {}
+			for p: Vector2i in pixels:
+				for dy in range(-1, scale + 1):
+					for dx in range(-1, scale + 1):
+						expanded[p * scale + Vector2i(dx, dy)] = true
+			pixels.assign(expanded.keys())
+			pixels.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
 		while not pixels.is_empty():
 			var p := pixels[0]
 			var w := 1
@@ -2026,9 +2561,22 @@ func kit_letters(text: String, u: float, y: float, h: float, colour: Color, mode
 			for dy in rows:
 				for dx in w:
 					pixels.erase(p + Vector2i(dx, dy))
-			var y1 := top - float(p.y - PixelFont.BODY) * pixel
-			_kquad(left + p.x * pixel, left + (p.x + w) * pixel,
-					y1 - rows * pixel, y1, _face + 0.04, colour, mode)
+			var y1 := top - float(p.y - PixelFont.BODY * scale) * cell
+			var u0 := left + p.x * cell
+			var u1 := left + (p.x + w) * cell
+			if is_zero_approx(slope):
+				_kquad(u0, u1, y1 - rows * cell, y1, _face + 0.04, colour, mode)
+			else:
+				var a := _w(u0, _face + 0.04)
+				var b := _w(u1, _face + 0.04)
+				var a_top := Vector3(a.x, y1 + slope * (u0 - u), a.y)
+				var b_top := Vector3(b.x, y1 + slope * (u1 - u), b.y)
+				var drop := Vector3.UP * rows * cell
+				var keep := _mode
+				_mode = mode
+				_quad(a_top - drop, b_top - drop, b_top, a_top,
+						Vector3(_b.x, 0.0, _b.y), colour)
+				_mode = keep
 		left += (PixelFont.char_width(ch) + PixelFont.GAP) * pixel
 
 
@@ -2037,6 +2585,76 @@ func kit_letters(text: String, u: float, y: float, h: float, colour: Color, mode
 func kit_canopy(u: float, y: float, hw: float, depth: float, col: Color, wall: Color) -> void:
 	_kbox(u - hw, u + hw, _face + 0.01, _face + depth, y, y + 0.18, col)
 	kit_shade(u - hw, u + hw, y, 0.5, wall)
+
+
+## The raked nightclub canopy: open steel longitudinals with arched luminous cross ribs.
+## The outer edge rises by half its projection. The tube strips share the building mesh.
+func kit_raked_lattice_canopy(u: float, y: float, hw: float, depth: float, steel: Color, tube: Color) -> void:
+	var root := _face + 0.06
+	var rise := depth * 0.5
+	for i in 5:
+		var across := -1.0 + i * 0.5
+		var x := u + hw * across
+		var h := y + hw * 0.22 * (1.0 - across * across) - 0.055
+		var a := _w(x, root)
+		var b := _w(x, root + depth)
+		var w := Vector3(_a.x, 0.0, _a.y) * 0.043
+		var p := Vector3(a.x, h, a.y)
+		var q := Vector3(b.x, h + rise, b.y)
+		for n: Vector3 in [Vector3.UP, Vector3.DOWN]:
+			_quad(p - w, p + w, q + w, q - w, n, steel)
+	var keep := _mode
+	_mode = M_LAMP
+	for i in 6:
+		var v := depth * (0.18 + i * 0.164)
+		var offset := Vector3(_b.x, 0.5, _b.y) * 0.045
+		for j in 4:
+			var s0 := -1.0 + j * 0.5
+			var s1 := s0 + 0.5
+			var a := _w(u + hw * s0, root + v)
+			var b := _w(u + hw * s1, root + v)
+			var p := Vector3(a.x, y + v * 0.5 + hw * 0.22 * (1.0 - s0 * s0), a.y)
+			var q := Vector3(b.x, y + v * 0.5 + hw * 0.22 * (1.0 - s1 * s1), b.y)
+			_quad(p - offset, q - offset, q + offset, p + offset, Vector3.UP, tube)
+			_quad(p - offset - Vector3.UP * 0.02, q - offset - Vector3.UP * 0.02,
+					q + offset - Vector3.UP * 0.02, p + offset - Vector3.UP * 0.02, Vector3.DOWN, tube)
+	_mode = keep
+
+
+## A round silver duct fixed to a wall, with a quarter bend from the upright to its horizontal run.
+## A negative run puts the horizontal section to the left.
+func kit_bent_duct(u: float, y: float, run: float, height: float, radius: float, colour: Color) -> void:
+	var side := signf(run)
+	var bend := radius * 2.0
+	var path: Array[Vector2] = [Vector2(u, y)]
+	var axis: Array[Vector2] = [Vector2(side, 0)]
+	for i in 4:
+		var angle := PI * i / 6.0
+		var n := Vector2(side * cos(angle), -sin(angle))
+		path.append(Vector2(u + side * bend, y + height - bend) - n * bend)
+		axis.append(n)
+	path.append(Vector2(u + run, y + height))
+	axis.append(Vector2(0, -1))
+	var rings: Array[PackedVector3Array] = []
+	for i in path.size():
+		var ring := PackedVector3Array()
+		for j in 6:
+			var angle := TAU * j / 6.0
+			var section := path[i] + axis[i] * (radius * cos(angle))
+			var q := _w(section.x, _face + radius + 0.025 + radius * sin(angle))
+			ring.append(Vector3(q.x, section.y, q.y))
+		rings.append(ring)
+	var keep := _mode
+	_mode = M_STEEL
+	for i in rings.size() - 1:
+		var a := rings[i]
+		var b := rings[i + 1]
+		var centre := (a[0] + a[3] + b[0] + b[3]) * 0.25
+		for j in 6:
+			var k := (j + 1) % 6
+			var normal := ((a[j] + a[k] + b[j] + b[k]) * 0.25 - centre).normalized()
+			_quad(a[j], a[k], b[k], b[j], normal, colour)
+	_mode = keep
 
 
 ## A balcony run split into `n` flats' balconies (the PRL block's long gallery of balconies): a
@@ -2141,6 +2759,9 @@ func kit_sampler() -> void:
 	# The lantern on a roof slab.
 	_lbox(pw * 0.5, -4.0, 2.4, 2.4, wall_top, wall_top + 0.4, PAL_ROOF_PALE)
 	kit_lantern(pw * 0.5, -4.0, wall_top + 0.4, 2.4, 1.3, PAL_WHITE_STONE, PAL_PATINA_COPPER, glass, 8)
+	kit_rooflight(PackedVector2Array([_w(1.0, -6.3), _w(2.1, -6.3), _w(2.1, -4.1)]),
+			wall_top, 0.45, 0.38, 0.45, PAL_GLASS_PALE, PAL_ALUMINIUM)
+	kit_pier_slots([2.0, 8.0], g + 0.02, g + 3.6, 0.55, 0.3, PAL_WHITE_STONE)
 	# The west side: flat lit panes.
 	kit_front(Vector2(x0 + 38.0, z0 - 8.0), Vector2(x0 + 38.0, z0))
 	kit_panes([1.5, 3.2, 4.8, 6.5], [g + 1.2, g + 5.1], 1.0, 1.6, glass)
@@ -2170,7 +2791,11 @@ func kit_sampler() -> void:
 	kit_balcony_run(cols[3] - 1.4, cols[4] + 1.4, g + 12.3, Rail.GLASS, PAL_GLASS_PALE, PAL_PALE_CONCRETE, 1.2, plaster)
 	kit_balcony_run(cols[1] - 1.0, cols[2] + 1.0, g + 9.4, Rail.SCREEN, PAL_IRON, PAL_PALE_CONCRETE, 1.0, plaster)
 	kit_balcony_run(cols[5] - 1.0, cols[6] + 1.0, g + 6.5, Rail.SOLID, PAL_CREAM_STONE, PAL_PALE_CONCRETE, 1.0, plaster)
+	kit_balcony_run(0.5, 4.5, g + 15.25, Rail.PICKET, PAL_IRON, PAL_PALE_CONCRETE, 1.5, plaster)
+	kit_balcony_run(cols[0] - 0.75, cols[0] + 0.75, g + 12.6, Rail.PICKETS, PAL_IRON, PAL_PALE_CONCRETE, 0.65)
 	kit_shade(0.0, mw, mtop, 0.5, plaster)
+	kit_balcony_run(8.6, 12.0, g + 3.5, Rail.RAKED_WIRE, PAL_IRON, PAL_PALE_CONCRETE, 0.45)
+	kit_balcony_run(16.0, 19.4, g + 3.5, Rail.IRON, PAL_IRON, PAL_PALE_CONCRETE, 0.65)
 	# the block's east side: a shop floor's glazing band between piers
 	kit_front(Vector2(x0 + 80.0, z0), Vector2(x0 + 80.0, z0 - 10.0))
 	kit_shop_band(0.5, 9.5, g + 0.7, g + 3.6, 3.0, glass)
@@ -2186,6 +2811,10 @@ func kit_sampler() -> void:
 	kit_gateway(7.0, g, 2.9, 1.3, PAL_WHITE_STONE, true)
 	kit_shopfront(2.7, g + 0.3, g + 3.3, 1.9, PAL_DARK_STEEL, glass, PAL_OCHRE, PAL_SIGNAL_RED)
 	kit_shopfront(11.3, g + 0.3, g + 3.3, 1.9, PAL_OAK, glass, PAL_DARK_GRANITE)
+	kit_seamed_pitch(Vector3(2.0, wtop, -0.7), Vector3(8.0, wtop, -0.7),
+			Vector3(3.0, wtop + 1.2, -3.7), Vector3(7.0, wtop + 1.2, -3.7), PAL_ROOF_GREY)
+	kit_pitch_rooflight(Vector3(5.0, wtop + 0.62, -2.25), Vector2(1.1, 1.0),
+			Vector2(0.0, -0.4), PAL_GREY_STONE, glass)
 	var heads: Array = [Head.GABLE, Head.HOOD, Head.LINTEL, Head.ARCH]
 	var tcols: Array = [2.0, 5.3, 8.7, 12.0]
 	for r in 4:
@@ -2212,6 +2841,12 @@ func kit_sampler() -> void:
 	# joints, balconies in cells
 	kit_ribbon(28.6, 31.4, g + 1.0, 1.5, 0.95, PAL_WHITE_STONE, glass)
 	kit_canopy(33.25, g + 2.5, 1.2, 1.4, PAL_GREY_STONE, PAL_PALE_CONCRETE)
+	kit_raked_lattice_canopy(35.7, g + 4.9, 1.0, 1.4, PAL_IRON, Color("#9ccaff"))
+	kit_scalloped_line(34.5, 37.0, g + 7.7, 2, Color("#e23cf5"))
+	kit_paving_spill(34.65, 36.8, 0.22, 1.65, Color("#aa37b1"))
+	kit_bent_duct(37.2, g + 0.12, 0.92, 2.66, 0.115, PAL_ALUMINIUM)
+	kit_paving_trace(PackedVector2Array([Vector2(37.2, 0.45), Vector2(38.5, 0.45),
+			Vector2(38.7, 1.33)]), 0.10, Color("#b9cdc5"))
 	kit_stair_strip(33.25, g + 3.1, wtop - 0.4, 0.7, PAL_WHITE_STONE, glass, 2.8)
 	kit_joints(28.0, 32.3, g + 3.0, wtop, 2.15, 2.8, PAL_PALE_CONCRETE)
 	kit_joints(34.2, 42.0, g + 3.0, wtop, 2.6, 2.8, PAL_PALE_CONCRETE)
@@ -2225,3 +2860,14 @@ func kit_sampler() -> void:
 	# the block's east side: a curtain wall
 	kit_front(Vector2(x0 + 132.0, z0), Vector2(x0 + 132.0, z0 - 10.0))
 	kit_curtain(0.5, 9.5, g + 0.5, wtop - 0.5, 1.5, 3.3, PAL_GLASS_STEEL, PAL_DARK_STEEL, PAL_ALUMINIUM)
+	# the block's north side: a deep 3D open round-arched arcade
+	kit_front(Vector2(x0 + 132.0, z0 - 10.0), Vector2(x0 + 118.0, z0 - 10.0))
+	kit_face(1.8)
+	kit_open_arcade(0.5, 13.5, g, g + 5.2, 3, 1.8, 1.0, PAL_CREAM_STONE, PAL_SANDSTONE, PAL_WHITE_STONE, true, true)
+	kit_face(0.0)
+	# The tenement's west return: a tall lit display with a door leaf.
+	kit_front(Vector2(x0 + 90.0, z0 - 10.0), Vector2(x0 + 90.0, z0))
+	kit_display_window(5.0, g + 0.22, g + 3.7, 1.22, PAL_IRON, glass, true, true)
+	kit_front(Vector2(x0 + 133.0, z0), Vector2(x0 + 139.0, z0))
+	kit_open_portal(3.0, g, g + 2.81, g + 4.76, 1.45, 2.66, 1.16,
+			PAL_SANDSTONE, PAL_CREAM_STONE, true)

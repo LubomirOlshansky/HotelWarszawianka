@@ -1,6 +1,6 @@
 ---
 name: road-design
-description: Rebuilds a stretch of Around Warsaw's streets from zero with the road design system (docs/design/road-design-system.md, tools/road_design.py): measure the real street on the orthophoto and OSM lane tags, write its cross-sections and junctions as a spec in docs/roads/AREA.json, generate kerbs, carriageway, medians, lane lines, arrows, zebras and cycle crossings, and check with flat plots and before/after game shots. Use when a street or junction looks broken (jagged asphalt, lines that stop and restart, kerb jumps, wedges at joins) and patching the OSM ribbons has not fixed it, or when asked to redesign, rebuild or re-lay roads, lanes or crossings.
+description: "Rebuilds a stretch of Around Warsaw's streets from zero with the road design system (docs/design/road-design-system.md, tools/road_design.py): measure the real street on the orthophoto and OSM lane tags, write its cross-sections and junctions as a spec in docs/roads/AREA.json, generate kerbs, carriageway, medians, lane lines, arrows, zebras and cycle crossings, and check with flat plots and before/after game shots. Use when a street or junction looks broken (jagged asphalt, lines that stop and restart, kerb jumps, wedges at joins) and patching the OSM ribbons has not fixed it, or when asked to redesign, rebuild or re-lay roads, lanes or crossings."
 ---
 
 # Road design: a street from its cross-section, not from its OSM ways
@@ -70,10 +70,10 @@ spec that already has its pattern (another mid-block stretch, another opening).
 - Kerbs run continuous past zebras (the renderer lowers them and lays tactile pads there); they break
   only at openings and junction mouths.
 - Every side road the old map had needs an opening or a gap, or it ends at a kerb.
-- A roundabout is a junction with `ring` (docs/roads/rondo.json): its arms end at the centre, the
+- A roundabout is a junction with `ring` (a `rondo.json` spec, when written; see `docs/roads/palace.json` for the format): its arms end at the centre, the
   island and the outer circle come from the ring, `mouth` puts the arm medians' noses on the ring.
   Measure it on a polar unroll of the ortho round the centre (lane lines become straight rows).
-  Arms that leave the ring sideways (docs/roads/degaulle.json) end on the ring instead: use
+  Arms that leave the ring sideways (a `degaulle.json` spec, when written) end on the ring instead: use
   `halves`, a larger `corners` circle where an arm's outer kerb never comes inside `ro`, and tight
   `radii` at the noses between two such arms.
 - Every zebra and cycle crossing meets its footway / cycle track at the kerb: apply_design moves

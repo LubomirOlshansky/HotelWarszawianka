@@ -164,7 +164,10 @@ func _check_dialogue(digest: PackedStringArray) -> void:
 		f["where"] = "coffeechair_hoza"
 		facts.append(f)
 	var l := dlg.city_line(facts, 0.0)
-	_expect(l.size() == 2 and String(l[0]).contains("na Hożej") and String(l[1]).contains("on Hoża") and not String(l[0]).contains("{what}"), "city_line did not fill {what}: %s" % str(l))
+	_expect(l.size() >= 2 and String(l[0]).contains("na Hożej") and String(l[1]).contains("on Hoża") and not String(l[0]).contains("{what}"), "city_line did not fill {what}: %s" % str(l))
+	var short := Dialogue.caption(l, true)
+	_expect(short[0] != l[0] and "na Hożej" in short[0] and "on Hoża" in short[1] and not "{what}" in str(short),
+			"the short city caption did not name the same café in both languages")
 	for k in 10:
 		dlg.city_line(facts, 0.0)
 	_expect(dlg.city_said.size() <= Dialogue.CITY_MEMORY, "the host's memory grew to %d" % dlg.city_said.size())

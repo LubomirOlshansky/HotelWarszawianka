@@ -29,9 +29,19 @@ extends SceneTree
 ##     payoff's pay and DONE are one save before CO DALEJ waits (a close there neither replays nor pays
 ##     twice); a tasted or raced run resumes at its checkpoint, not at the Palm; the bribe's choice is
 ##     saved with its money.
+##   - P08 (2026-12-12, shorter stops): the stop at Kemal's opens the stand once with no card first;
+##     the tasting's RECENZJA card carries the race call and TASTED is saved before the grid (a skipped
+##     tasting gets Kebabulo's briefing card); a restore from BOUGHT, TASTED or RACED never spends or
+##     pays the advance again; the bribe changes the verdict and the receipt; the race names the church
+##     then Kemal, a missed church points back, behind says silver still sticks, only the player's own
+##     finish gives the result; CO DALEJ names Bartek only when his chapter is next; the words a player
+##     reads from yes to PARAGON stay under the count before P08 (READ_BEFORE, both languages).
 ##   godot --headless --path game --script res://tools/check_tajny.gd -- --nosave
 
+const Activity := preload("res://scripts/activity.gd")
 const Tajny := preload("res://scripts/tajny_klient.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const First10 := preload("res://scripts/first10.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 const StandUi := preload("res://scripts/kebab_stand_ui.gd")
@@ -42,9 +52,38 @@ const Main := preload("res://scripts/main.gd")
 const FullMap := preload("res://scripts/full_map.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Activities := preload("res://scripts/activities.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 const PlayStats := preload("res://scripts/play_stats.gd")
-const Wallet := preload("res://scripts/wallet.gd")
 const Fakes := preload("res://tools/fakes.gd")
+
+## The words on the opening's plain path before P08 (2026-12-12, counted by `_reading`'s rule over its
+## list then: the WEJDŹ card, the race-call card after the livestream, the longer greeting and race
+## lines). The path now must read fewer in each language.
+const READ_BEFORE := {"pl": 400, "en": 497}
+## The lines a player reads from I'M IN to PARAGON on the plain run (for himself, the bribe
+## screenshotted, through the church, won): [dialogue.json group, tag].
+const READ_PATH := [
+	["tajny_klient", "offer_title"], ["tajny_klient", "offer_body"], ["tajny_klient", "btn_in"], ["tajny_klient", "advance"],
+	["tajny_klient", "st_shop"],
+	["kebab_stand", "kemal_hello"], ["kebab_stand", "hello_note"], ["kebab_stand", "kemal_menu"], ["kebab_stand", "dish_0"],
+	["kebab_stand", "dish_1"], ["kebab_stand", "dish_2"], ["kebab_stand", "dish_3"], ["kebab_stand", "dish_3_note"],
+	["kebab_stand", "kemal_sauce"], ["kebab_stand", "sauce_0"], ["kebab_stand", "sauce_1"], ["kebab_stand", "sauce_2"],
+	["kebab_stand", "kemal_who"], ["kebab_stand", "who_0"], ["kebab_stand", "who_1"], ["kebab_stand", "kemal_build"],
+	["kebab_stand", "build_shave"], ["kebab_stand", "build_fill"], ["kebab_stand", "build_roll"], ["kebab_stand", "kemal_pour"],
+	["kebab_stand", "pour_hint"], ["kebab_stand", "kemal_pour_good"], ["kebab_stand", "kemal_pay"], ["kebab_stand", "kemal_paid"],
+	["kebab_stand", "btn_leave"],
+	["tajny_klient", "to_palm"], ["tajny_klient", "st_palm"], ["tajny_klient", "bribe_title"], ["tajny_klient", "bribe_body"],
+	["tajny_klient", "btn_take"], ["tajny_klient", "btn_show"], ["tajny_klient", "bribe_shown"],
+	["tajny_klient", "palm_hello"], ["tajny_klient", "mlask_caption"], ["tajny_klient", "bun"], ["tajny_klient", "berlin"],
+	["tajny_klient", "dzemini_roast"], ["palm_tasting", "drumroll"], ["tajny_klient", "roast_fine"], ["palm_tasting", "fan_ask"],
+	["palm_tasting", "fan_sub"], ["palm_tasting", "fan_reply"], ["palm_tasting", "card_title"], ["palm_tasting", "place"],
+	["palm_tasting", "card_order"], ["palm_tasting", "card_grade"], ["tajny_klient", "race_card"], ["tajny_klient", "btn_race"],
+	["tajny_klient", "race_banner"], ["tajny_klient", "race_go"], ["tajny_klient", "st_via"], ["tajny_klient", "race_say_via"],
+	["tajny_klient", "via_done"], ["tajny_klient", "st_race"], ["tajny_klient", "race_passed"], ["tajny_klient", "race_near"],
+	["tajny_klient", "race_won"], ["tajny_klient", "kemal_cry"], ["tajny_klient", "result_title"], ["tajny_klient", "badge_gold"],
+	["tajny_klient", "radio"], ["tajny_klient", "next_title"], ["tajny_klient", "next_body"], ["tajny_klient", "btn_play"],
+	["tajny_klient", "btn_drive"],
+]
 
 var problems: Array[String] = []
 var checks := 0
@@ -59,6 +98,39 @@ class ResumeProbe extends "res://scripts/tajny_klient.gd":
 		phase = Phase.RUN
 
 
+## P08: the stand's opening, the run's legs and the race start counted instead of played.
+class StopProbe extends "res://scripts/tajny_klient.gd":
+	var stands := 0
+	var legs: Array[String] = []
+	var cp_at_grid := -1
+	var palm_kerb := {}
+
+	func _open_stand() -> void:
+		stands += 1
+		step = "stand"
+
+	func _to_shop() -> void:
+		legs.append("shop")
+
+	func _to_palm(resumed: bool) -> void:
+		legs.append("palm_resumed" if resumed else "palm")
+		if not palm_kerb.is_empty():
+			super._to_palm(resumed)
+
+	func _find_palm_kerb() -> Dictionary:
+		return palm_kerb
+
+	func _taste() -> void:
+		legs.append("taste")
+
+	func _payoff(player_first: bool) -> void:
+		legs.append("payoff_%s" % player_first)
+
+	func _start_race() -> void:
+		cp_at_grid = int(wallet.intro.get(CP_KEY, -1)) if wallet != null else -1
+		legs.append("grid")
+
+
 class FakeWallet extends Node:
 	var intro := {}
 	var zl := 0
@@ -69,30 +141,14 @@ class FakeWallet extends Node:
 		return jobs.size()
 
 
-## wallet.gd's saving: `pay` and `spend` save at once; each save keeps a copy of `intro` (what a
-## closed app would find next launch) and the money then.
-class SaveWallet extends FakeWallet:
-	signal job_paid(kind: String)
-
-	var keep := {}
-	var respect := 0
+## Capture each write at the real wallet's save boundary.
+class SaveWallet extends Wallet:
 	var saved: Array = []
+	var written_config := ""
 
-	func save() -> void:
-		saved.append({"intro": intro.duplicate(), "zl": zl})
-
-	func pay(amount: int, gain := 0, kind := "") -> void:
-		zl += amount
-		respect += gain
-		if kind != "":
-			jobs[kind] = int(jobs.get(kind, 0)) + 1
-			job_paid.emit(kind)
-		save()
-
-	func spend(amount: int) -> bool:
-		zl -= amount
-		save()
-		return true
+	func _write_config(cfg: ConfigFile) -> void:
+		written_config = cfg.encode_to_text()
+		saved.append({"intro": intro.duplicate(), "zl": zl, "keep": keep.duplicate()})
 
 
 func _initialize() -> void:
@@ -108,11 +164,18 @@ func _initialize() -> void:
 	_stand_exits()
 	_palm_exits()
 	_window_exits()
-	await process_frame  # the race start's Porsza joins the tree
+	await process_frame  # Dialogue and world nodes added below need their normal scene-tree setup.
+	_checkpoint_callback()
+	_invitation_restart()
+	_manual_invitation_restart()
+	_malformed_invitation()
 	_race_start()
 	_quest_text()
-	for p in problems:
-		print("  PROBLEM " + p)
+	_stops()
+	_race_words()
+	_reading()
+	for problem: String in problems:
+		print("FAIL: " + problem)
 	print("check_tajny: %s" % ("OK (%d checks)" % checks if problems.is_empty() else "%d problems" % problems.size()))
 	quit(0 if problems.is_empty() else 1)
 
@@ -238,12 +301,6 @@ func _resume() -> void:
 		t._idle_tick(0.5)
 	_expect(t.started == 1 and not t.resume_due and t.phase == Tajny.Phase.RUN, "then it resumes by itself, parked, with no call (started %d)" % t.started)
 	_expect(not t.holds_opening(), "resumed: the hold lets go")
-	# F's second case: no second advance. `_begin` pays only behind `pays_advance` of the stage before.
-	var src := FileAccess.get_file_as_string("res://scripts/tajny_klient.gd")
-	var re := RegEx.new()
-	re.compile("var first := pays_advance\\(saved\\)[\\s\\S]*?if first and wallet != null:\\s*wallet\\.pay\\(ADVANCE, 0\\)")
-	_expect(re.search(src) != null, "_begin pays the advance only at the first yes: keep `var first := pays_advance(saved)` before `_save` and `if first and wallet != null: wallet.pay(ADVANCE, 0)` in tajny_klient.gd `_begin`, or move this guard with them")
-	_expect(src.count("wallet.pay(ADVANCE") == 1, "the advance is paid in one place only")
 	t.free()
 	w.free()
 
@@ -280,6 +337,10 @@ func _words() -> void:
 	for t: String in ["roast_perfect", "roast_bumps", "roast_cold", "roast_dry", "roast_jacket", "roast_cam", "roast_fine"]:
 		_expect(tags.has(t), "dialogue.json \"%s\" has no line \"%s\" (built by name)" % [Tajny.WORDS, t])
 	_expect(asked >= 25, "the script's lines were found (%d)" % asked)
+	# 13 Dec: the way-to-Kemal objective says the action the ring wants (stop in it), not banter
+	for l: Array in group:
+		if l.size() >= 3 and str((l[2] as Dictionary).get("only", "")) == "st_shop":
+			_expect(str(l[0]).contains("kręgu") and str(l[1]).contains("ring"), "st_shop says to stop in Kemal's ring: %s" % str(l))
 	for phrase: String in ["Ale dobry", "nie za sucha", "z Berlina"]:
 		_expect(all.contains(phrase), "F's phrase \"%s\" is in the mission" % phrase)
 	_expect(not all.to_upper().contains("MUALA"), "never the trademark word")
@@ -480,6 +541,27 @@ func _race_start() -> void:
 	_expect(c.parked and c.braking and c.throttle == 0.0 and c.target_dir == Vector3.ZERO and not c.nitro_on,
 			"the grid holds the car parked, no gas, no nitro")
 	_expect(t.drive_player(), "a test run's autopilot leaves the car on the grid in the countdown")
+	var hud := Fakes.Hud.new()
+	var dlg := Fakes.Dialogue.new()
+	t.hud = hud
+	t.dialogue_node = dlg
+	t._beacon = Node3D.new()
+	t.add_child(t._beacon)
+	var traffic := Traffic.new()
+	t.traffic = traffic
+	var driver := Traffic.Driver.new()
+	driver.active = true
+	driver.persistent = true
+	driver.kind = Traffic.Kind.NODE
+	driver.node = porsza
+	traffic._active.append(driver)
+	t._porsza_d = driver
+	t._count = 0.0
+	t.abort()
+	_expect(t.idle() and not driver.active and not porsza.visible, "AS07: quitting after GO removes the driver and hides the Porsza")
+	traffic.free()
+	dlg.free()
+	hud.free()
 	c.free()
 	porsza.free()
 	t.free()
@@ -491,10 +573,19 @@ func _quest_text() -> void:
 	var tajny := Tajny.new()
 	var dlg := Dialogue.new()
 	var fm := FullMap.new()
+	var hud := Fakes.Hud.new()
 	root.add_child(dlg)
 	tajny.dialogue_node = dlg
+	tajny.hud = hud
+	tajny._beacon = Node3D.new()
+	tajny.add_child(tajny._beacon)
 	m.tajny = tajny
+	m.hud = hud
+	m.activities.add(tajny)
+	hud.abort_pressed.connect(tajny.abort)
 	var facts := {"steps": [{"id": "kebab", "pl": "Dowieź kebab", "en": "Deliver a kebab", "done": false}]}
+	facts["arc"] = Main.QuestBook.StoryArc.rows({"tajny_owed": 1}, {"kebab": 1})
+	fm.set_next(Main.QuestBook.fmt("star_chapter", [facts.arc[0].title, facts.arc[0].friend]), Vector2.INF, "tajny")
 	tajny.phase = Tajny.Phase.RUN
 	for sample: Array in [[Tajny.Stage.TO_PALM, Vector2(120.0, 300.0), "To the Palm while it's warm. Don't shake the bag."],
 			[Tajny.Stage.RACE, Vector2(200.0, 400.0), "RACE TO KEMAL'S"]]:
@@ -506,20 +597,26 @@ func _quest_text() -> void:
 		facts["now"] = row
 		fm.set_book(facts)
 		_expect(row.get("en", "") == "Now · " + objective, "QUESTS shows the current Tajny step")
+		_expect(m._quest_quit_name() == [tajny.quest_objective()[0], objective], "QUIT is available on the Tajny driving leg")
 		var words: Array = fm.next_info["words"]
 		_expect(str(words[1]).ends_with(objective) and fm.next_info["at"] == at, "NEXT points at the current Tajny step")
 	var tracked := Vector2(500.0, 500.0)
 	fm.set_book(facts, {"id": "place", "pl": "Park", "en": "Park", "at": tracked})
-	_expect(fm.next_info.get("tracked", false) and fm.next_info["at"] == tracked, "NEXT keeps the tracked place ahead of live Tajny")
-	tajny.phase = Tajny.Phase.IDLE
+	_expect(fm.next_info["at"] != tracked, "live Tajny wins over the saved track")
+	m._quit_quest()
+	_expect(tajny.idle() and not tajny.has_target() and m._quest_quit_name().is_empty(),
+			"the map's QUIT aborts the chapter and clears the objective")
 	facts["now"] = m._quest_now()
+	fm.set_book(facts, {"id": "place", "pl": "Park", "en": "Park", "at": tracked})
+	_expect(fm.next_info.get("tracked", false), "chosen route wins while free")
 	fm.set_book(facts)
-	_expect(facts["now"].is_empty() and fm.next_info["id"] == "step_kebab", "NEXT returns to First Steps after Tajny")
+	_expect(facts["now"].is_empty() and fm.next_info["id"] == "arc_tajny", "chapter still owed after quit")
 	_palm_toast(tajny.w("to_palm"))
 	fm.free()
 	dlg.free()
 	tajny.free()
 	m.free()
+	hud.free()
 
 
 ## A retired toast can neither stay up nor come back from the queue during the race.
@@ -533,9 +630,9 @@ func _palm_toast(words: Array) -> void:
 	hud._messages_tick(0.0)
 	var next := hud._toast.text
 	hud.toast(words[0], words[1])
-	_expect(hud._toast_wait.size() == 1, "the Palm toast can queue behind another message")
+	_expect(hud.messages.queued("toast") == 1, "the Palm toast can queue behind another message")
 	hud.dismiss_toast(words[0], words[1])
-	_expect(next != "" and hud._toast.text == next and hud._toast_left > 0.0 and hud._toast_wait.is_empty(),
+	_expect(next != "" and hud._toast.text == next and hud._toast_left > 0.0 and hud.messages.queued("toast") == 0,
 			"retiring the queued Palm toast keeps the unrelated message up")
 	hud.free()
 
@@ -605,9 +702,6 @@ func _owed() -> void:
 	w.free()
 	rang.free()
 	old.free()
-	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
-	_expect(main_src.contains("tajny.call_now()"), "main.gd's QUESTS story button rings Kebabulo for chapter 1")
-	_expect(main_src.contains("(_teleport_refusal(true).is_empty() and tajny.call_now())"), "chapter 1's button waits while something is on (S2-6), as stories.start does")
 
 
 ## Build 20 plan v3 T1, Kebabulo's first call against the real opening (`_idle_tick`, `_refused`) on a
@@ -625,6 +719,9 @@ func _first_call() -> void:
 	var hud := Fakes.Hud.new()
 	root.add_child(hud)
 	var w := SaveWallet.new()
+	var guide := First10.new()
+	guide.wallet = w
+	guide.first_win = true
 	var t := Tajny.new()
 	root.add_child(t)
 	t.set_process(false)
@@ -632,66 +729,424 @@ func _first_call() -> void:
 	t.hud = hud
 	t.dialogue_node = dlg
 	t.active = true
-	t.phase = Tajny.Phase.IDLE
+	t._beacon = Node3D.new()
+	t.add_child(t._beacon)
+	var order_held := [false]
+	var director := Activities.new(func() -> bool: return order_held[0])
+	guide.automatic_offers_held = director.automatic_offers_held
+	director.add(t)
+	var stats := PlayStats.new()
+	var state_path := stats.state_path
+	var had_state := FileAccess.file_exists(state_path)
+	var before := FileAccess.get_file_as_bytes(state_path) if had_state else PackedByteArray()
+	stats.state_path = ""
+	stats.mode = PlayStats.Mode.LOG
+	stats.watch({"tajny": t})
+	_expect(stats._launch.ordinal == 1 and stats._memory_state.get("launch") == 1
+			and FileAccess.file_exists(state_path) == had_state
+			and (not had_state or FileAccess.get_file_as_bytes(state_path) == before),
+			"the synthetic first-call launch advances only the in-memory analytics counter")
 	var fraction := "%d/%d" % [StoryArc.number(StoryArc.TAJNY_KEY), StoryArc.ids().size()]
 	for pair: Array in [t._call_card()["about"], t._offer_card()["title"]]:
 		_expect(str(pair[0]).contains(fraction) and str(pair[1]).contains(fraction),
 				"opening card counts the chapters in both languages: %s" % [pair])
-	var first := [true]
 	var pacing_free := [false]  # the 45 s quiet after the delivery's run is on
 	var own_free := [true]  # nothing really in the way (no card, chase, run)
-	t.wait_first = func() -> bool: return first[0]
+	guide.link_tajny(t)
 	t.free_now = func() -> bool: return pacing_free[0]
-	t.first_call_ok = func() -> bool: return own_free[0]
+	director.player_world_block = func(_closing: Activity, _air_ok: bool) -> String: return "" if own_free[0] else "card"
 	t.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]  # parked
 	var later := [0]
 	t.on_later = func() -> void: later[0] += 1
 	_tick_tajny(t, 30.0)
 	_expect(t.phase == Tajny.Phase.IDLE, "no call while the first win runs")
-	first[0] = false  # the first delivery paid (first10.gd writes the first win)
+	guide._first_win_end("paid")
+	_expect(w.saved.size() == 1 and w.saved[0]["intro"].has(First10.FIRST_WIN_KEY)
+			and w.saved[0]["keep"].has(Tajny.WIN_CALL_KEY), "first win and pending call land in the same save")
+	var pending: Dictionary = w.saved.back()
 	_tick_tajny(t, Tajny.AFTER_WIN - 1.0)
 	_expect(t.phase == Tajny.Phase.IDLE, "not before AFTER_WIN s")
 	own_free[0] = false  # the result card still up
 	_tick_tajny(t, 3.0)
-	_expect(t.phase == Tajny.Phase.IDLE, "not over a card or a chase (first_call_ok)")
+	_expect(t.phase == Tajny.Phase.IDLE, "the first-win call waits for the start gate")
 	own_free[0] = true
+	order_held[0] = true
+	_tick_tajny(t, 1.0)
+	_expect(t.idle() and w.keep.has(Tajny.WIN_CALL_KEY), "a food order holds the due call")
+	order_held[0] = false
 	_tick_tajny(t, 1.0)
 	_expect(t.phase == Tajny.Phase.RING, "he rings ~%.0f s after the first win, parked, inside the quiet after the delivery (A06)" % Tajny.AFTER_WIN)
+	_expect(not director.grounded().is_empty(), "AS02: the incoming ring blocks takeoff")
+	_expect(not w.keep.has(Tajny.WIN_CALL_KEY), "ringing consumes the saved follow-up")
 	_expect(Tajny.AFTER_WIN >= 9.5 and Tajny.AFTER_WIN <= 12.0, "AFTER_WIN about 10 s (F's call 1): %.0f" % Tajny.AFTER_WIN)
-	# The ring runs out: not an answer.
-	t.phase = Tajny.Phase.IDLE
-	t._refused(true)
-	_expect(int(w.intro.get(Tajny.NO_KEY, 0)) == 0 and t.declines == 0 and later[0] == 0 and not Tajny.answered_once(w),
-			"a call left to ring out is no answer: nothing saved, no racer, the others still wait (A08)")
-	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY_MISSED), "he tries again RETRY_MISSED s later: %.0f" % (t._due - t._drove))
-	# The player's own NOT NOW: an answer, the racer comes, a soft retry.
-	t._refused(false)
-	_expect(int(w.intro.get(Tajny.NO_KEY, 0)) == 1 and Tajny.answered_once(w), "one NOT NOW is the answer: the other friends may call")
-	_expect(later[0] == 1, "the player's first NOT NOW brings Janusz's race, even after a missed ring (A08): %d" % later[0])
-	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY) and Tajny.RETRY >= 150.0, "the retry is ~3 min, not 1: %.0f s" % Tajny.RETRY)
-	t._refused(false)
-	_expect(later[0] == 1, "the racer's offer comes once")
-	# His retry rings when due, driving, though the friends' call gap (300 s after a no) is shut.
-	t.phase = Tajny.Phase.IDLE
+	# Let the actual ring time out, then let its single automatic retry time out too.
+	t._process(t.card_life + 0.1)
+	_expect(t.idle() and director.inbox().size() == 1 and t.declines == 0 and later[0] == 0 and t.holds_opening(),
+			"a missed ring only enters the inbox")
+	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY_MISSED), "retry the miss after the scripted delay")
 	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
 	pacing_free[0] = true
 	hud.calls_ok = false
-	_tick_tajny(t, Tajny.RETRY + 2.0)
-	_expect(t.phase == Tajny.Phase.RING, "his \"I'll ring later\" rings at RETRY s of driving, not behind the 300 s call gap (review)")
-	# QUESTS rings him during the first win's wait: the armed call goes with it.
-	t.phase = Tajny.Phase.IDLE
+	_tick_tajny(t, Tajny.RETRY_MISSED + 1.0)
+	_expect(t.phase == Tajny.Phase.RING, "the retry ignores the regular decline gap")
+	t._process(t.card_life + 0.1)
+	_expect(t.idle() and t._due == INF and not t.holds_opening() and director.inbox().size() == 1,
+			"after two misses free the other callers and leave one callback")
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, true]
+	_expect(not director.take_from_inbox(t.tag) and t.idle() and director.inbox().size() == 1,
+			"AS02: a callback in flight stays in the inbox")
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+	_expect(director.take_from_inbox(t.tag), "one callback from the inbox")
+	hud.press(0)
+	_expect(t.phase == Tajny.Phase.OFFER, "a picked-up call shows the offer")
+	_expect(not director.grounded().is_empty(), "AS02: the offer still blocks takeoff after answering")
+	t._process(t.card_life + 0.1)
+	_expect(t.idle() and director.inbox().is_empty() and t.declines == 0 and later[0] == 0,
+			"an expired offer neither counts nor enters the inbox")
+	_expect(director.grounded().is_empty(), "AS02: the takeoff block ends when the offer closes")
+	w.keep_set(Tajny.WIN_CALL_KEY, true)
 	t._win_ring_at = t._played + 5.0
-	_expect(t.call_now() and t._win_ring_at == INF, "a call from QUESTS takes the first win's call with it")
-	t.phase = Tajny.Phase.IDLE
-	t._due = INF
-	_tick_tajny(t, 8.0)
-	_expect(t.phase == Tajny.Phase.IDLE, "and it does not ring again over the answer")
+	_expect(t.call_now() and t._win_ring_at == INF and not w.keep.has(Tajny.WIN_CALL_KEY),
+			"calling from QUESTS consumes any pending first-win call")
+	hud.press(1)
+	_expect(t.declines == 1 and Tajny.answered_once(w) and later[0] == 1, "only the first explicit NO brings Janusz")
+	_expect(is_equal_approx(t._due - t._drove, Tajny.RETRY) and Tajny.RETRY >= 150.0, "he promises the three-minute retry")
+	var refused: Dictionary = w.saved.back()
+	_tick_tajny(t, Tajny.RETRY - 1.0)
+	_expect(t.idle(), "no second ring from the first-win clock")
+	_tick_tajny(t, 2.0)
+	_expect(t.phase == Tajny.Phase.RING, "his scripted retry rings during the general decline gap")
+	var outcomes: Array = []
+	for e: Dictionary in stats.tracked:
+		if e.event == "guide_beat" and e.props.beat == "tk_declined":
+			outcomes.append(e.props.how)
+	_expect(outcomes == ["missed", "missed", "expired", "button"], "distinct refusal outcomes in guide_beat: %s" % [outcomes])
+	stats.free()
+	hud.hide_card()
+	t.free()
+	guide.free()
+	_win_call_restore(hud, dlg, pending)
+	_early_no(hud, dlg)
+	# Reopen the write made by each NO, before the later unanswered ring replaces it.
+	var world := Node3D.new()
+	root.add_child(world)
+	for count: int in [1, 2]:
+		w.intro = refused["intro"].duplicate()
+		w.keep = refused["keep"].duplicate()
+		t = Tajny.new()
+		world.add_child(t)
+		t.set_process(false)
+		t.wallet = w
+		t.dialogue_node = dlg
+		t.hud = hud
+		t.on = true
+		t.on_later = func() -> void: later[0] += 1
+		t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+		t.setup(world)
+		var launch_director := Activities.new()
+		launch_director.wallet = w
+		launch_director.opening_caller = t
+		launch_director.add(t)
+		_expect(t.declines == count and t.active and not t.holds_opening(), "reload keeps the opening and releases the hold")
+		if count == 1:
+			_tick_tajny(t, Tajny.RETRY - 0.5)
+			_expect(t.idle(), "reopening after one NO waits the full driving retry delay")
+			_tick_tajny(t, 0.5)
+			_expect(t.phase == Tajny.Phase.RING and hud.card_is(t), "one saved NO still shows the retry")
+			hud.press(0)
+			hud.press(1)
+			_expect(t.declines == 2 and later[0] == 1 and t._due == INF, "NO on the offer stops the clock across reload")
+			_expect("QUESTS" in hud.toasts_en.back(), "he explains where to call him back")
+			refused = w.saved.back()
+		else:
+			_tick_tajny(t, Tajny.RETRY * 3.0)
+			_expect(t.idle() and t.call_now() and not t.call_now(), "no auto call after two NOs, QUESTS rings once")
+			hud.press(1)
 	var soft := t.w("retry")
 	_expect(not str(soft[1]).contains("minute") and t.w("retry_missed")[1] != "", "the NOT NOW line says later, the missed one a minute: %s" % soft[1])
-	t.free()
+	world.free()
 	w.free()
 	hud.free()
 	dlg.free()
+
+
+## Resume a ringing call and the remaining driving time after a miss from actual write boundaries.
+func _invitation_restart() -> void:
+	var hud := Fakes.Hud.new()
+	var dlg := Dialogue.new()
+	root.add_child(hud)
+	root.add_child(dlg)
+	var w := SaveWallet.new()
+	var clock := [1000.0]
+	First10.prepare_career(w)
+	var t := _opening_install(w, hud, dlg, clock)
+	var director := Activities.new()
+	director.add(t)
+	var guide := First10.new()
+	guide.wallet = w
+	guide.setup(false, true, true)
+	guide.link_tajny(t)
+	w.pay(20, 0, "kebab")
+	_expect(w.saved.back()["keep"].has(Tajny.WIN_CALL_KEY) and not First10.heli_available(w),
+			"payment and the pending invitation are saved together with flight locked")
+	_tick_tajny(t, Tajny.AFTER_WIN - 0.5)
+	_expect(t.idle(), "the invitation waits for the full delay")
+	_tick_tajny(t, 0.5)
+	_expect(t.phase == Tajny.Phase.RING, "the first ring may come while parked")
+	guide.free()
+	hud.hide_card()
+	t.free()
+	var reopened := _opening_reload(w)
+	w.free()
+	w = reopened
+	t = _opening_install(w, hud, dlg, clock)
+	director = Activities.new()
+	director.add(t)
+	_tick_tajny(t, Tajny.AFTER_WIN)
+	_expect(t.phase == Tajny.Phase.RING and t.declines == 0 and director.inbox().is_empty(),
+			"a restarted ring is presented again with no refusal or fabricated miss")
+	t._process(t.card_life + 0.1)
+	var missed := _opening_reload(w)
+	var missed_state: Dictionary = missed.keep.get(Tajny.INVITATION_KEY, {})
+	_expect(missed_state.get("missed_at") == clock[0] and missed_state.get("remaining") == Tajny.RETRY_MISSED,
+			"missing a ring writes its timestamp and retry immediately")
+	missed.free()
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+	_tick_tajny(t, 20.0)
+	_expect(director.inbox().size() == 1, "a real unanswered ring creates one missed entry")
+	w.flush()
+	t.free()
+	clock[0] += 50.0
+	reopened = _opening_reload(w)
+	w.free()
+	w = reopened
+	t = _opening_install(w, hud, dlg, clock)
+	director = Activities.new()
+	director.now = func() -> float: return clock[0]
+	director.add(t)
+	var box := director.inbox()
+	_expect(box.size() == 1 and float(box[0].at) == 1000.0, "the restored inbox keeps the original wall-time expiry")
+	clock[0] += Activities.OfferSlot.INBOX_LIFE - 50.0
+	_expect(director.inbox().is_empty(), "restarting cannot extend a missed call's five-minute life")
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+	_tick_tajny(t, Tajny.RETRY_MISSED - 20.5)
+	_expect(t.idle(), "retry does not arrive before the remaining driving time")
+	_tick_tajny(t, 0.5)
+	_expect(t.phase == Tajny.Phase.RING, "the unspent automatic retry survives restart")
+	hud.press(0)
+	t._process(t.card_life + 0.1)
+	t.free()
+	reopened = _opening_reload(w)
+	w.free()
+	t = _opening_install(reopened, hud, dlg, clock)
+	director = Activities.new()
+	director.add(t)
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+	_tick_tajny(t, Tajny.RETRY_MISSED * 2.0)
+	_expect(t.idle() and t.declines == 0 and director.inbox().is_empty() and t.call_now(),
+			"an expired offer restores neither a badge nor a spent retry and remains callable")
+	hud.hide_card()
+	t.free()
+	reopened.free()
+	dlg.free()
+	hud.free()
+
+
+## Use the real acceptance, quit and callback paths with a stand in reach.
+class CallbackProbe extends StopProbe:
+	func _to_shop() -> void:
+		super._to_shop()
+		stage = Stage.TO_SHOP
+
+
+func _checkpoint_callback() -> void:
+	var hud := Fakes.Hud.new()
+	var dlg := Dialogue.new()
+	root.add_child(hud)
+	root.add_child(dlg)
+	var w := SaveWallet.new()
+	First10.prepare_career(w)
+	var t := _opening_install(w, hud, dlg, [1000.0], CallbackProbe.new())
+	var director := Activities.new()
+	director.add(t)
+	_expect(t.call_now(), "Kebabulo can offer his chapter")
+	var chapter := "%d/%d" % [StoryArc.number(StoryArc.TAJNY_KEY), StoryArc.ids().size()]
+	_expect(hud.body.begins_with("Historia " + chapter) and hud.body_en.begins_with("Story " + chapter),
+			"the call shows the authored chapter caption in both languages")
+	hud.press(0)
+	hud.press(0)
+	_expect(t.phase == Tajny.Phase.RUN and t.saved == Tajny.Saved.TAKEN and w.zl == Tajny.ADVANCE,
+			"accepting the chapter saves its checkpoint and pays the advance")
+	_expect(director.abort(), "the player can quit at the checkpoint")
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+	_tick_tajny(t, Tajny.RETRY + 0.5)
+	_expect(t.phase == Tajny.Phase.RING, "Kebabulo calls again after quitting the chapter")
+	t._process(t.card_life + 0.1)
+	_expect(director.inbox().size() == 1 and director.take_from_inbox(t.tag), "the missed retry can be called back at an unfinished checkpoint")
+	hud.press(0)
+	hud.press(0)
+	_expect(t.phase == Tajny.Phase.RUN and t.saved == Tajny.Saved.TAKEN and w.zl == Tajny.ADVANCE,
+			"accepting the callback resumes the chapter without another advance")
+	t.free()
+	w.free()
+	dlg.free()
+	hud.free()
+
+
+## The refusal limit still permits a manual ring or offer to resume once across restart.
+func _manual_invitation_restart() -> void:
+	var hud := Fakes.Hud.new()
+	var dlg := Dialogue.new()
+	root.add_child(hud)
+	root.add_child(dlg)
+	var clock := [1000.0]
+	for answered: bool in [false, true]:
+		var w := SaveWallet.new()
+		First10.prepare_career(w)
+		var t := _opening_install(w, hud, dlg, clock)
+		var director := Activities.new()
+		director.add(t)
+		for _refusal in 2:
+			_expect(t.call_now(), "a manual ring allows an explicit refusal")
+			hud.press(1)
+		_expect(t.call_now(), "manual call still works after two refusals")
+		if answered:
+			hud.press(0)
+		var back := _opening_reload(w)
+		hud.hide_card()
+		t.free()
+		w.free()
+		t = _opening_install(back, hud, dlg, clock)
+		director = Activities.new()
+		director.add(t)
+		_tick_tajny(t, Tajny.AFTER_WIN)
+		_expect(t.phase == Tajny.Phase.RING and t.declines == 2 and director.inbox().is_empty(),
+				"unresolved manual %s resumes after two refusals" % ("offer" if answered else "ring"))
+		t._process(t.card_life + 0.1)
+		t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+		_tick_tajny(t, Tajny.RETRY * 2.0)
+		_expect(t.idle() and t.declines == 2, "a restored invitation does not reopen automatic retries")
+		t.free()
+		back.free()
+	dlg.free()
+	hud.free()
+
+
+## Corrupt invitation data falls back to the ordinary eligible driving timer.
+func _malformed_invitation() -> void:
+	var hud := Fakes.Hud.new()
+	var dlg := Dialogue.new()
+	root.add_child(hud)
+	root.add_child(dlg)
+	var fractional_negative := {"remaining": -0.5, "spent": false, "released": false, "unresolved": false, "missed_at": 0.0}
+	for invalid: Variant in [12, {"remaining": []}, {"spent": true}, fractional_negative]:
+		var w := SaveWallet.new()
+		First10.prepare_career(w)
+		w.keep_set(Tajny.INVITATION_KEY, invalid)
+		var back := _opening_reload(w)
+		w.free()
+		var t := _opening_install(back, hud, dlg, [1000.0])
+		var director := Activities.new()
+		director.add(t)
+		_expect(not back.keep.has(Tajny.INVITATION_KEY) and is_finite(t._due), "a malformed invitation is discarded on load")
+		t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+		_tick_tajny(t, Tajny.CALL_AT.y + 1.0)
+		_expect(t.phase == Tajny.Phase.RING and t.declines == 0, "eligible driving still reaches Kebabulo's automatic call")
+		hud.hide_card()
+		t.free()
+		back.free()
+	dlg.free()
+	hud.free()
+
+
+func _opening_install(w: Wallet, hud: CanvasLayer, dlg: Node, clock: Array, activity: Tajny = null) -> Tajny:
+	var t: Tajny = activity if activity != null else Tajny.new()
+	var ctx := Main.GameCtx.new()
+	var world := Node3D.new()
+	ctx.world = world
+	ctx.flags = {"tajny_flag": "", "autopilot": false}
+	ctx.settings = Main.Settings.new()
+	ctx.settings.tajny = false
+	ctx.wallet = w
+	ctx.hud = hud
+	ctx.dialogue = dlg
+	ctx.graph = Main.LaneGraph.new({"nodes": [], "scc": [], "edges": [], "ctrl": []}, null)
+	ctx.traffic = Node3D.new()
+	ctx.crowds = Node.new()
+	ctx.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]
+	root.add_child(t)
+	_expect(t.install(ctx) and t.on, "a retained DEV preference cannot disable the production opening")
+	t.add_child(world)
+	t.add_child(ctx.traffic)
+	t.add_child(ctx.crowds)
+	t.wall_now = func() -> float: return clock[0]
+	t.setup(world)
+	_expect(is_instance_valid(ctx.settings) and t.active, "opening fixture reaches setup with its reference-counted settings")
+	t.set_process(false)
+	return t
+
+
+func _opening_reload(w: SaveWallet) -> SaveWallet:
+	var data := ConfigFile.new()
+	_expect(data.parse(w.written_config) == OK, "the last committed invitation snapshot round-trips")
+	var back := SaveWallet.new()
+	back.written_config = w.written_config
+	back.zl = int(data.get_value("wallet", "zl"))
+	for key: String in data.get_section_keys("intro"):
+		back.intro[key] = data.get_value("intro", key)
+	for key: String in data.get_section_keys("keep"):
+		back.keep[key] = data.get_value("keep", key)
+	for key: String in (data.get_section_keys("jobs") if data.has_section("jobs") else PackedStringArray()):
+		back.jobs[key] = data.get_value("jobs", key)
+	return back
+
+
+func _win_call_restore(hud: CanvasLayer, dlg: Node, pending: Dictionary) -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	var w := SaveWallet.new()
+	w.intro = pending["intro"].duplicate()
+	w.keep = pending["keep"].duplicate()
+	var t := Tajny.new()
+	world.add_child(t)
+	t.wallet = w
+	t.hud = hud
+	t.dialogue_node = dlg
+	t.on = true
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]
+	t.setup(world)
+	t.set_process(false)
+	var director := Activities.new()
+	director.add(t)
+	_tick_tajny(t, Tajny.AFTER_WIN - 0.5)
+	_expect(t.idle(), "after reopening, the follow-up still gives the player time")
+	_tick_tajny(t, 1.0)
+	_expect(t.phase == Tajny.Phase.RING and t._drove == 0.0 and not w.saved.back()["keep"].has(Tajny.WIN_CALL_KEY),
+			"the saved follow-up rings while parked after reopening and clears its mark")
+	hud.hide_card()
+	world.free()
+	w.free()
+
+
+func _early_no(hud: CanvasLayer, dlg: Node) -> void:
+	var w := SaveWallet.new()
+	var t := _tajny(w, hud, dlg)
+	t.phase = Tajny.Phase.IDLE
+	var guide := First10.new()
+	guide.wallet = w
+	guide.first_win = true
+	guide.link_tajny(t)
+	_expect(t.call_now(), "a manual call is available before the first win")
+	hud.press(1)
+	var retry := t._due
+	guide._first_win_end("paid")
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+	_tick_tajny(t, Tajny.AFTER_WIN + 1.0)
+	_expect(t.idle() and t.declines == 1 and t._due == retry and not w.keep.has(Tajny.WIN_CALL_KEY),
+			"a first win after an early NO keeps the original retry")
+	guide.free()
+	t.free()
+	w.free()
 
 
 ## The opening's idle clock for `seconds`, half a second a look (`_idle_tick` counts its own halves).
@@ -711,8 +1166,12 @@ func _settlement() -> void:
 	var hud := Fakes.Hud.new()
 	root.add_child(hud)
 	# Resume from the race, take the receipt and dismiss CO DALEJ through the real Activity kit.
+	var receipt_paths: Array[String] = []
 	for race_won: bool in [false, true]:
-		var w := SaveWallet.new()
+		var w := Wallet.new()
+		w.path = "user://check_tajny_receipt_%d_%d.cfg" % [OS.get_process_id(), int(race_won)]
+		receipt_paths.append(w.path)
+		w.set_run_origin("tajny", 3, 5)
 		w.intro[Tajny.STAGE_KEY] = Tajny.Saved.BOUGHT
 		w.intro[Tajny.CP_KEY] = Tajny.Cp.RACED
 		w.intro[Tajny.WON_KEY] = int(race_won)
@@ -722,6 +1181,8 @@ func _settlement() -> void:
 		director.wallet = w
 		director.add(t)
 		var stats := PlayStats.new()
+		stats.state_path = ""
+		stats._launch.ordinal = 4
 		stats.mode = PlayStats.Mode.LOG
 		stats.watch({"activities": director, "wallet": w})
 		var payouts: Array[String] = []
@@ -729,28 +1190,37 @@ func _settlement() -> void:
 		t._load_run()
 		_expect(t.cp == Tajny.Cp.RACED and t.won == race_won and is_equal_approx(t.grade, 9.4),
 				"the race checkpoint restores the winner and grade")
-		t.start()
+		t.phase = Tajny.Phase.IDLE
+		t._free_t = Tajny.RESUME_SETTLE
+		t._opening_resume()
+		var commits := stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == "run_commit")
+		_expect(commits.size() == 1 and commits[0].props.source == "restore" and commits[0].props.origin_run == 5
+				and commits[0].props.origin_launch == 3 and not commits[0].props.deliberate, "one restored opening")
 		_expect(t.stage == Tajny.Stage.PAYOFF and t.step == "slap", "raced, then closed: resume at SZYBA")
 		_expect(not StoryArc.is_gold(StoryArc.TAJNY_KEY, w.intro) and w.zl == 0, "the receipt has yet to settle the race")
-		var prior_writes := w.saved.size()
+		var prior_writes := w.write_count()
 		t._window_ui._close()
-		var paid: Dictionary = w.saved.back() if not w.saved.is_empty() else {}
-		var saved_intro: Dictionary = paid.get("intro", {})
+		var reloaded := preload("res://scripts/wallet.gd").new()
+		reloaded.path = w.path
+		reloaded.load_save()
+		var saved_intro := reloaded.intro
 		var medal := "gold" if race_won else "silver"
-		_expect(w.saved.size() == prior_writes + 1 and int(paid.get("zl", 0)) == Tajny.PAY
+		_expect(w.write_count() == prior_writes + 1 and reloaded.zl == Tajny.PAY
 				and int(saved_intro.get(Tajny.STAGE_KEY, 0)) == Tajny.Saved.DONE
 				and StoryArc.is_gold(StoryArc.TAJNY_KEY, saved_intro) == race_won,
-				"one receipt write carries pay, DONE and %s: %s" % [medal, paid])
+				"one receipt write carries pay, DONE and %s: %s" % [medal, saved_intro])
+		var banks := stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == "run_bank")
+		_expect(banks.size() == 1 and banks[0].props.medal == medal and banks[0].props.zl == Tajny.PAY
+				and banks[0].props.origin_run == 5 and not reloaded.keep.has("run_origin"), "opening bank on receipt")
 		_expect(t.step == "next" and hud.card_showing(), "CO DALEJ waits for a tap")
-		var reloaded := SaveWallet.new()
-		reloaded.intro = saved_intro.duplicate()
 		_expect(not Tajny.is_due(reloaded) and not Tajny.resumes(int(saved_intro.get(Tajny.STAGE_KEY, 0)))
 				and not saved_intro.has(Tajny.CP_KEY), "closing at the receipt keeps the result settled")
 		reloaded.free()
 		t._window_done({})
 		hud.press(1)
 		hud.press(1)
-		_expect(w.zl == Tajny.PAY and payouts == ["tajny"] and w.saved.size() == prior_writes + 1,
+		_expect(w.zl == Tajny.PAY and payouts == ["tajny"] and w.write_count() == prior_writes + 1
+				and stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == "run_bank") == banks,
 				"one payout and progression signal even if the receipt or dismissal repeats")
 		var chapters := stats.tracked.filter(func(e: Dictionary) -> bool: return str(e["event"]).begins_with("chapter_"))
 		_expect(chapters.size() == 2 and chapters[0]["event"] == "chapter_start"
@@ -761,29 +1231,34 @@ func _settlement() -> void:
 		t.queue_free()
 		stats.free()
 		w.free()
+	# Both fixtures have written. A second receipt must leave the first readable.
+	for i: int in receipt_paths.size():
+		var receipt := Wallet.new()
+		receipt.path = receipt_paths[i]
+		receipt.load_save()
+		_expect(receipt.zl == Tajny.PAY and StoryArc.is_gold(StoryArc.TAJNY_KEY, receipt.intro) == (i == 1),
+				"receipt fixture %d keeps its own medal after both writes" % i)
+		for scratch: String in [receipt.path, receipt.path + ".tmp"]:
+			if FileAccess.file_exists(scratch):
+				_expect(DirAccess.remove_absolute(ProjectSettings.globalize_path(scratch)) == OK,
+						"remove receipt fixture %d at teardown" % i)
+		receipt.free()
 	# SaveWallet.pay saves at once; the real wallet.gd `pay` must too, or the one-save settle above
 	# proves nothing for the game.
 	var wsrc := FileAccess.get_file_as_string("res://scripts/wallet.gd")
 	var at := wsrc.find("\nfunc pay(")
 	var body := wsrc.substr(at, wsrc.find("\nfunc ", at + 1) - at) if at >= 0 else ""
 	_expect(body.contains("\tsave()"), "wallet.gd pay() saves in the same call (the settle-then-pay write relies on it)")
-	# Tasted last session: at the Palm again the race call comes, not a second tasting.
+	# A skipped tasting records the checkpoint and grade before Kebabulo's briefing.
 	var g := SaveWallet.new()
 	var t3 := _tajny(g, hud, dlg)
 	t3.stage = Tajny.Stage.TASTE
 	t3.grade = 8.7
-	t3._palm_done({})
+	t3._palm_done({"skipped": true})
 	_expect(int(g.intro.get(Tajny.CP_KEY, -1)) == Tajny.Cp.TASTED and int(g.intro.get(Tajny.GRADE_KEY, 0)) == 87,
 			"the tasting's end saves its checkpoint and grade: %s" % [g.intro])
+	_expect(t3.step == "race_call" and hud.card_showing(), "P08: a skipped tasting gets Kebabulo's race briefing card (step %s)" % t3.step)
 	t3._hide_own_card()
-	t3.cp = Tajny.Cp.TASTED
-	t3.stage = Tajny.Stage.TO_PALM
-	t3.step = ""
-	t3._palm_kerb = {"ring": Vector3.ZERO}
-	t3.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]
-	for i in 4:
-		t3._run_tick(0.3)
-	_expect(t3.step == "race_call" and t3._palm_ui == null, "tasted before: at the Palm the race is called, no second tasting (step %s)" % t3.step)
 	t3.queue_free()
 	# The bribe: the choice in the save that carries the money.
 	var b := SaveWallet.new()
@@ -818,3 +1293,199 @@ func _tajny(w: Node, hud: CanvasLayer, dlg: Node) -> Tajny:
 	t.add_child(t._beacon)
 	t._beacon.setup(Tajny.COLOUR, Tajny.DARK)
 	return t
+
+
+## P08 (2026-12-12): one entry per stop, the race call on the tasting's card, restores that never spend
+## again, the bribe's mark on the payoff.
+func _stops() -> void:
+	var dlg := Dialogue.new()
+	root.add_child(dlg)
+	if dlg.lines.is_empty():
+		dlg._ready()
+	var hud := Fakes.Hud.new()
+	root.add_child(hud)
+	# Ground-only stops, including the Palm's landmark radius. Kemal opens directly at the stop.
+	var w0 := SaveWallet.new()
+	var t := _probe(w0, hud, dlg)
+	var vehicle := [Vector3(0, 30, 0), 0.0, true]
+	t.vehicle = func() -> Array: return vehicle
+	t.phase = Tajny.Phase.IDLE
+	_expect(not t.call_now() and t.idle() and not hud.card_showing(), "QUESTS can't call Kebabulo from a helicopter")
+	t.phase = Tajny.Phase.RUN
+	var first_offer: Array = t._offer_card()["body"]
+	t._begin()
+	_expect(w0.saved.size() == 1 and w0.saved[0]["zl"] == Tajny.ADVANCE
+			and w0.saved[0]["intro"].get(Tajny.STAGE_KEY) == Tajny.Saved.TAKEN,
+			"accepting the chapter saves TAKEN with the advance in one write")
+	var repeat_offer: Array = t._offer_card()["body"]
+	_expect(repeat_offer != first_offer and str(repeat_offer[0]).contains("już") and str(repeat_offer[1]).contains("already sent"),
+			"AS06: TAKEN acknowledges the previous BLIP advance in both languages")
+	_expect(str(first_offer[0]).contains("50 zł") and str(first_offer[1]).contains("50 zł"),
+			"AS06: a fresh offer still promises the advance")
+	t._begin()
+	_expect(w0.saved.size() == 1 and w0.zl == Tajny.ADVANCE, "resuming TAKEN does not pay the advance again")
+	t.stage = Tajny.Stage.TO_SHOP
+	t._shop_kerb = {"ring": Vector3.ZERO}
+	t._run_tick(Tajny.HOLD)
+	_expect(t.stands == 0 and t.stage == Tajny.Stage.TO_SHOP, "hovering over Kemal does not count as a stop")
+	vehicle.assign([Vector3.ZERO, 0.0, false])
+	t._run_tick(Tajny.HOLD)
+	t._counter()
+	_expect(t.stands == 1 and t.stage == Tajny.Stage.COUNTER and not hud.card_showing(),
+			"the stop at Kemal's opens the stand once with no card first (stands %d, card %s)" % [t.stands, hud.card_showing()])
+	t._stand_done({"dish": 2, "price": 20})
+	_expect(w0.saved.size() == 2 and w0.saved.back()["zl"] == Tajny.ADVANCE - 20
+			and w0.saved.back()["intro"].get(Tajny.STAGE_KEY) == Tajny.Saved.BOUGHT
+			and w0.saved.back()["intro"].get(Tajny.DISH_KEY) == 2,
+			"buying at Kemal's saves the debit, checkpoint and order in one write")
+	t.stage = Tajny.Stage.TO_PALM
+	t._palm_kerb = {"ring": Vector3.ZERO}
+	vehicle.assign([Vector3(Tajny.PALM.x, 30, Tajny.PALM.y), 0.0, true])
+	t._run_tick(Tajny.HOLD)
+	_expect(not "taste" in t.legs, "hovering above the Palm does not start the tasting")
+	vehicle[2] = false
+	t._run_tick(Tajny.HOLD)
+	_expect(t.legs.back() == "taste", "a ground stop near the Palm counts as arrival")
+	t.queue_free()
+	# The livestream's card carries the race call; its button goes to the grid with TASTED saved first.
+	var t1 := Tajny.new()
+	t1.dialogue_node = dlg
+	var spec := t1.tasting_spec()
+	_expect((spec.get("go", []) as Array).size() == 2 and str(spec["go"][0]).contains("Kemal") and (spec.get("go_btn", []) as Array).size() == 2,
+			"the RECENZJA card is handed the race call and its button: %s" % [spec.get("go")])
+	t1.free()
+	var w1 := SaveWallet.new()
+	var t2 := _probe(w1, hud, dlg)
+	t2.stage = Tajny.Stage.TASTE
+	t2._palm_done({})
+	_expect(t2.legs == ["grid"] and t2.cp_at_grid == Tajny.Cp.TASTED and not hud.card_showing(),
+			"after the card the grid, TASTED saved before the countdown, no second card (legs %s, cp %d)" % [t2.legs, t2.cp_at_grid])
+	t2.queue_free()
+	# A restore from each checkpoint goes on from there and never spends or pays the advance again.
+	for at: int in [Tajny.Cp.BOUGHT, Tajny.Cp.TASTED, Tajny.Cp.RACED]:
+		var w := SaveWallet.new()
+		w.zl = 70
+		w.intro = {Tajny.STAGE_KEY: Tajny.Saved.BOUGHT, Tajny.CP_KEY: at, Tajny.DISH_KEY: 1, Tajny.GRADE_KEY: 88}
+		var r := _probe(w, hud, dlg)
+		r.palm_kerb = {"ring": Vector3.ZERO, "heading": Vector2.UP}
+		r._porsza = Node3D.new()
+		r.add_child(r._porsza)
+		r._beacon = Tajny.Beacon.new()
+		r.add_child(r._beacon)
+		r._beacon.setup(Tajny.COLOUR, Tajny.DARK)
+		r._load_run()
+		r._begin()
+		var want := "payoff_false" if at == Tajny.Cp.RACED else "palm_resumed"
+		_expect(w.zl == 70 and r.stands == 0 and r.legs == [want],
+				"a restore at checkpoint %d spends nothing and goes on (zl %d, legs %s)" % [at, w.zl, r.legs])
+		if at != Tajny.Cp.RACED:
+			r.vehicle = func() -> Array: return [Vector3(200, 0, 200), 0.0, false]
+			r._run_tick(0.1)
+		if at == Tajny.Cp.BOUGHT:
+			_expect(hud.icons.has("heat") and hud.hint_en.contains("warm"), "AS09: an untasted order still has a heat gauge")
+		elif at == Tajny.Cp.TASTED:
+			var objective: Array = r.quest_objective()
+			_expect(objective == ["Wróć pod Palmę na start wyścigu.", "Return to the Palm for the race start."]
+					and hud.status == objective[0] and hud.hint_en == objective[1] and hud.toasts_en.back() == objective[1]
+					and hud.icons.is_empty() and is_zero_approx(hud.progress) and is_zero_approx(r._bag_t),
+					"AS09: the saved tasting leads to the race with a matching HUD and map objective and no heat")
+			r.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]
+			r._run_tick(Tajny.HOLD)
+			_expect(r.step == "race_call" and r._palm_ui == null and is_equal_approx(r.grade, 8.8) and w.saved.is_empty(),
+					"AS09: arriving at the Palm briefs the race and keeps the saved grade")
+			r._hide_own_card()
+		r.queue_free()
+		w.free()
+	# The bribe changes the payoff: the verdict's last line and the receipt's leak.
+	var t5 := Tajny.new()
+	t5.dialogue_node = dlg
+	var ends := {}
+	for b in [1, 2, 3]:
+		t5.bribe = b
+		var v := t5._verdict()
+		ends[str(v.back()[0])] = true
+		_expect((t5.window_spec()["leak"] as Array).is_empty() == (b != 1), "the receipt's leak line only for a taken bribe (%d)" % b)
+	_expect(ends.size() == 3, "taken, shown and ignored bribes end the verdict three ways (%d)" % ends.size())
+	t5.free()
+	# CO DALEJ previews Bartek only while his chapter is the next one.
+	var body := ["%d/%d %s %s", "%d/%d %s %s"]
+	_expect(Tajny.next_body(body, ["F", "F"], {"tajny": 3}, {})[0].contains("Bartek"), "Bartek is named when TESŁO is next")
+	_expect(not Tajny.next_body(body, ["F", "F"], {"tajny": 3, "qdone_tesla": 1}, {})[0].contains("Bartek"), "Bartek is not named once TESŁO is done")
+	for sw: Node in [w0, w1]:
+		sw.free()
+	hud.queue_free()
+	dlg.queue_free()
+
+
+func _probe(w: Node, hud: CanvasLayer, dlg: Node) -> StopProbe:
+	var t := StopProbe.new()
+	root.add_child(t)
+	t.set_process(false)
+	t.wallet = w
+	t.hud = hud
+	t.dialogue_node = dlg
+	t.saved = int(w.intro.get(Tajny.STAGE_KEY, 0)) as Tajny.Saved
+	t.phase = Tajny.Phase.RUN
+	t.active = true
+	return t
+
+
+## P08: the race's hints name the church then Kemal, a missed church points back, behind says silver
+## still sticks, and only the player's own finish after the church gives the result.
+func _race_words() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+	var lines := {}
+	for l: Array in data.get(Tajny.WORDS, []):
+		if l.size() >= 3:
+			lines[str((l[2] as Dictionary).get("only", ""))] = l
+	var via := Tajny.race_hint(false, false, 1, 20.0)
+	var en_via := str(lines[via][1]) if lines.has(via) else ""
+	_expect(via == "st_via" and en_via.find("church") >= 0 and en_via.find("church") < en_via.find("Kemal"),
+			"the race names the church, then Kemal: %s" % str(lines.get(via)))
+	var missed := Tajny.race_hint(false, true, 1, 20.0)
+	_expect(missed == "race_missed" and lines.has(missed) and str(lines[missed][1]).to_lower().contains("church"), "at Kemal's without the church the hint points back to it")
+	var behind := Tajny.race_hint(true, false, 2, Tajny.AHEAD_AT + 1.0)
+	_expect(behind == "race_silver" and lines.has(behind) and str(lines[behind][1]).to_lower().contains("silver"), "behind the Porsza the hint says silver still sticks")
+	_expect(Tajny.race_hint(true, false, 1, Tajny.RACE_CHAT_AT + 1.0) == "race_chat" and Tajny.race_hint(true, false, 1, 1.0) == "st_race",
+			"ahead: the chat, or the race's line at the start")
+	_expect(lines.has("race_chat") and lines.has("st_race"), "the race's hint lines are in dialogue.json")
+	_expect(Tajny.result_due(true, true) and not Tajny.result_due(false, true) and not Tajny.result_due(true, false),
+			"only the player's own arrival after the church gives the result")
+	_expect(lines.has("race_card") and lines.has("race_call"), "the race call: on the RECENZJA card and Kebabulo's briefing")
+
+
+## P08: the words between I'M IN and PARAGON on the plain path, both languages, below the count
+## before the cut (READ_BEFORE). A word is a whitespace-split token with a letter or a digit in it.
+func _reading() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+	var groups := {}
+	for g: String in ["tajny_klient", "kebab_stand", "palm_tasting"]:
+		var by := {}
+		for l: Variant in data.get(g, []):
+			if l is Array and (l as Array).size() >= 3 and l[2] is Dictionary:
+				var k := str((l[2] as Dictionary).get("only", ""))
+				if not by.has(k):
+					by[k] = l
+		groups[g] = by
+	var pl := 0
+	var en := 0
+	for pair: Array in READ_PATH:
+		var by: Dictionary = groups[pair[0]]
+		_expect(by.has(pair[1]), "the reading path's line %s/%s is in dialogue.json" % pair)
+		if by.has(pair[1]):
+			pl += words_in(str(by[pair[1]][0]))
+			en += words_in(str(by[pair[1]][1]))
+	print("  reading path: %d words Polish, %d English (before P08: %d, %d)" % [pl, en, READ_BEFORE["pl"], READ_BEFORE["en"]])
+	_expect(pl < int(READ_BEFORE["pl"]) and en < int(READ_BEFORE["en"]),
+			"the plain path reads fewer words than before P08: PL %d of %d, EN %d of %d" % [pl, READ_BEFORE["pl"], en, READ_BEFORE["en"]])
+
+
+static func words_in(text: String) -> int:
+	var n := 0
+	for tok in text.split(" ", false):
+		for part in tok.split("\n", false):
+			for c in part:
+				if c.to_lower() != c.to_upper() or (c >= "0" and c <= "9") or c == "_":
+					n += 1
+					break
+	return n

@@ -4,9 +4,11 @@ extends SceneTree
 ## top ~3 s and ~50 m after any corner, so the cars differed by a 0.2 s launch and the rising chase
 ## (follow_camera.gd) never caught up. Measured on the real car.gd `_pull`, full gas, flat road, for
 ## every garage car at engine stage 0 and 3 (upgrades.gd), it asserts:
-##  - the launch stays: 0-50 km/h in at most LAUNCH_MAX s, every car, stage 0;
-##  - the hatch is at its top within HATCH_TOP_MAX s (the first minutes stay punchy), and every car
-##    at 90 % of its top within REACH_MAX m (a long block);
+##  - since F 2026-12-13 every car drives the shared speed curve (pull_curve.gd, the racers' too):
+##    the hatch 0-50 km/h in HATCH_50 s and 0-100 in HATCH_100 s (± TUNE_TOL), every car's 0-50 in at
+##    most LAUNCH_MAX s at stage 0, and every car at 90 % of its top within REACH_MAX m (a long
+##    block); the old pull (the DEV Stary row) is PullCurve.SLOWER times quicker to 100 (the
+##    racers' conversion leans on that ratio);
 ##  - the pull just over the knee is at least KNEE_FLOOR of the pull under it (no limiter feel);
 ##  - each engine stage cuts the 60-km/h-to-top time by at least STAGE_GAIN;
 ##  - the classes (ladder.gd car_class) of every car and stage are the pinned ones (nothing moved);
@@ -30,9 +32,13 @@ const Upgrades := preload("res://scripts/upgrades.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const FeelTune := preload("res://scripts/feel_tune.gd")
+const PullCurve := preload("res://scripts/pull_curve.gd")
+const RaceSession := preload("res://scripts/race_session.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 
-const LAUNCH_MAX := 1.3
-const HATCH_TOP_MAX := 3.8
+const LAUNCH_MAX := 2.2
+const HATCH_50 := 1.8
+const HATCH_100 := 6.0
 const REACH_MAX := 250.0
 const KNEE_FLOOR := 0.45
 const STAGE_GAIN := 0.15
@@ -107,7 +113,8 @@ func _init() -> void:
 				_expect(r[50][0] <= LAUNCH_MAX, "%s: 0-50 km/h in %.2f s (at most %.1f)" % [id, r[50][0], LAUNCH_MAX])
 				_expect(r["p90"][1] <= REACH_MAX, "%s: 90 %% of its top within %.0f m (at most %.0f)" % [id, r["p90"][1], REACH_MAX])
 				if id == "hatch":
-					_expect(r["p98"][0] <= HATCH_TOP_MAX, "hatch: at its top in %.2f s (at most %.1f)" % [r["p98"][0], HATCH_TOP_MAX])
+					_expect(absf(r[50][0] - HATCH_50) <= TUNE_TOL * HATCH_50, "hatch: 0-50 km/h in %.2f s (%.1f)" % [r[50][0], HATCH_50])
+					_expect(absf(r[100][0] - HATCH_100) <= TUNE_TOL * HATCH_100, "hatch: 0-100 km/h in %.2f s (%.1f)" % [r[100][0], HATCH_100])
 			# The knee: the pull just over it against just under it.
 			var knee := Car.KNEE_SHARE * car.max_speed * car.top_mult
 			var under := car._pull(knee - Car.KNEE_BLEND - 0.1, car.top_speed(), 1.0, 0.01) - (knee - Car.KNEE_BLEND - 0.1)
@@ -121,7 +128,9 @@ func _init() -> void:
 					"%s s%d: the garage's top-end pull is the car's" % [id, stage])
 			if stage == 3:
 				for nitro: bool in [false, true]:
-					var v: float = r["top"] * (Car.NITRO_TOP if nitro else 1.0)
+					car.nitro_on = nitro
+					var v: float = car.top_speed()
+					car.nitro_on = false
 					var stop: float = v * v / (2.0 * car.brake_decel) + REACTION * v
 					var size := START_VIEW + clampf(FollowCamera.sight_size(v * 3.6, FollowCamera.RISE_HIGH) - START_VIEW, 0.0, FollowCamera.sight_cap(START_VIEW, v * 3.6))
 					var ahead := size * FollowCamera.SIGHT_SHARE / sin(deg_to_rad(FollowCamera.RISE_HIGH))
@@ -131,6 +140,7 @@ func _init() -> void:
 		var t3: float = runs[1]["p98"][0] - runs[1][60][0]
 		_expect(t3 <= t0 * (1.0 - STAGE_GAIN), "%s: engine stage 3 cuts 60-to-top from %.2f to %.2f s (at least %d %%)" % [id, t0, t3, roundi(STAGE_GAIN * 100.0)])
 	_expect(is_equal_approx(Car.NITRO_TOP, 1.15), "the nitro's top is ×1.15 (F 2026-12-05)")
+	_racers()
 	_tune_presets()
 	_snow()
 	if _problems == 0:
@@ -177,14 +187,38 @@ func _tune_presets() -> void:
 	_expect(player.tune.is_empty(), "tuning: a run that starts puts today's car back")
 	kit.on = true
 	_expect(not FeelTune.pick(player, "feel_speed", 2, kit) and player.tune.is_empty(), "tuning: a row does nothing while an activity runs")
+	# DEV „Czucie jazdy" (F 2026-12-13): every step round trips, Together is all four parts, the speed
+	# rows keep the trial and the trial keeps the speed rows; refused while busy, cleared by a run.
+	kit.on = false
+	for i in FeelTune.TRIAL.size():
+		_expect(FeelTune.pick(player, "feel_trial", i, kit) and int(FeelTune.state(player)["feel_trial"]) == i
+				and FeelTune.trial.size() == (FeelTune.TRIAL[i][2] as Array).size(), "driving feel: step %d round trips" % i)
+	_expect(FeelTune.trial.has_all(["centre", "release", "arrows", "ahead"]), "driving feel: Together is all four changes")
+	_expect(FeelTune.pick(player, "feel_speed", 2, kit) and FeelTune.trial_step == FeelTune.TRIAL.size() - 1
+			and int(FeelTune.state(player)["feel_speed"]) == 2, "driving feel: the 0-100 row and the trial keep each other")
+	_expect(FeelTune.trial_of(0).is_empty(), "driving feel: step 0 is the game exactly")
+	kit.run_started.emit(null)
+	_expect(FeelTune.trial.is_empty() and FeelTune.trial_step == 0 and player.tune.is_empty(), "driving feel: a run that starts puts the game back")
+	kit.on = true
+	_expect(not FeelTune.pick(player, "feel_trial", 2, kit) and FeelTune.trial.is_empty(), "driving feel: refused while an activity runs")
 	player.free()
 	print("tuning    0-50  0-100   top   98 %% in")
-	for i in range(1, FeelTune.SPEED.size()):
+	var game_100 := 0.0
+	for i in FeelTune.SPEED.size():
 		var row: Array = FeelTune.SPEED[i]
 		var car := _car("hatch", 0)
 		car.set_tune(FeelTune.tune_of(i, 0, 0))
 		var r := _run(car)
 		print("%-8s  %4.2f  %5.2f  %4.0f  %5.2f s" % [row[1], r[50][0], r[100][0], r["top"] * 3.6, r["p98"][0]])
+		if i == 0:
+			game_100 = r[100][0]
+		if float(row[2]) < 0.0:
+			# The Stary step: the old pull, and the stretch the racers are converted by.
+			var slower: float = game_100 / r[100][0]
+			_expect(not car.new_curve() and absf(slower - PullCurve.SLOWER) <= 0.03 * PullCurve.SLOWER,
+					"tuning Stary: the old pull's 0-100 %.2f s, the curve %.2f s slower ×%.2f (PullCurve.SLOWER %.2f)" % [r[100][0], game_100, slower, PullCurve.SLOWER])
+			car.free()
+			continue
 		_expect(absf(r[50][0] - float(row[5])) <= TUNE_TOL * float(row[5]), "tuning %s: 0-50 in %.2f s (target %.1f)" % [row[1], r[50][0], row[5]])
 		_expect(absf(r[100][0] - float(row[6])) <= TUNE_TOL * float(row[6]), "tuning %s: 0-100 in %.2f s (target %.1f)" % [row[1], r[100][0], row[6]])
 		car.free()
@@ -209,7 +243,7 @@ func _tune_presets() -> void:
 	var gains: Array[float] = []
 	for nitro: bool in [false, true]:
 		var car := _car("hatch", 0)
-		car.set_tune(FeelTune.tune_of(2, 0, 1))
+		car.set_tune(FeelTune.tune_of(0, 0, 1))
 		car.nitro_on = nitro
 		var v := 60.0 / 3.6
 		var t := 0.0
@@ -221,6 +255,40 @@ func _tune_presets() -> void:
 	var gain: float = gains[1] - gains[0]
 	print("tuning nitro: +%.1f km/h over %.1f s from 60 km/h" % [gain, Car.TUNE_NITRO_BURN])
 	_expect(gain >= NITRO_GAIN.x and gain <= NITRO_GAIN.y, "tuning nitro: +%.1f km/h in its burn (%.0f-%.0f)" % [gain, NITRO_GAIN.x, NITRO_GAIN.y])
+
+
+## One system (F 2026-12-13): every racer and police chaser armed by the race session drives the
+## player's curve (race_p = PullCurve.P, its top × TOP through Ladder.class_top), and gets to 90 % of
+## its straight's speed PullCurve.SLOWER times later than its old pull (± 3 %: its place against the
+## player's car kept), never with a harder launch than the hatch; crazy drivers keep the old pull.
+func _racers() -> void:
+	var profiles: Array = [Ladder.DEFAULT_RACER, Ladder.FIRST_RACER, Ladder.FINAL_RACER, Ladder.KEBABULO_RACER, Ladder.POLICE]
+	for i in Ladder.RUNGS.size():
+		profiles.append(Ladder.racer(i))
+	profiles.append_array(Ladder.CLUB)
+	_expect(is_equal_approx(Ladder.class_top(0, 0), 30.0 * PullCurve.TOP), "racers: a D race's top is the hatch's on the curve")
+	var worst := 0.0
+	for prof: Dictionary in profiles:
+		var d := Traffic.Driver.new()
+		var top := Ladder.class_top(0, 0)
+		RaceSession.arm_racer(d, prof.duplicate(), Vector2(1.0, 1.0), top, {}, 1)
+		var share := float(prof["share"])
+		var v0 := share * 30.0
+		var old_t := PullCurve._time_to(float(prof["race_accel"]), PullCurve.OLD_P, v0, 0.9 * v0)
+		var new_t := PullCurve._time_to(d.race_accel, d.race_p, d.race_top, 0.9 * v0)
+		var stretch := new_t / old_t
+		var capped := is_equal_approx(d.race_accel, PullCurve.A0)
+		if not capped:
+			worst = maxf(worst, absf(stretch / PullCurve.SLOWER - 1.0))
+		# A top rung capped at the hatch's A0 (never a harder launch than the player's car) is slower.
+		_expect(is_equal_approx(d.race_p, PullCurve.P) and d.race_top == top and d.race_accel <= PullCurve.A0 + 0.0001 \
+				and (absf(stretch - PullCurve.SLOWER) <= 0.03 * PullCurve.SLOWER or (capped and stretch > PullCurve.SLOWER)),
+				"racers: race_accel %.1f share %.2f on the curve: a0 %.2f, ×%.2f slower to 90 %% (want ×%.2f)" % [prof["race_accel"], share, d.race_accel, stretch, PullCurve.SLOWER])
+	for prof: Dictionary in Ladder.CRAZY:
+		var d := Traffic.Driver.new()
+		RaceSession.arm_racer(d, prof.duplicate(), Vector2(1.0, 1.0), 30.0, {}, 1)
+		_expect(d.race_p == 0.0 and d.race_accel == float(prof["race_accel"]), "racers: a crazy driver keeps the old pull (a town car)")
+	print("racers: %d profiles on the shared curve, stretch within %.1f %% of ×%.2f" % [profiles.size(), worst * 100.0, PullCurve.SLOWER])
 
 
 ## The activity kit's two parts feel_tune.gd uses (activities.gd `busy`, `run_started`).
