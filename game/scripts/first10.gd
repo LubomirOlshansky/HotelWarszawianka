@@ -865,9 +865,11 @@ static func flight_locked_words() -> Array:
 	return FirstSteps.words("fm_heli_locked")
 
 
-## The shared HUD flag currently opens the phone. Start paths use the independent flight fact.
+## Keep flight tied to the same save decision as take-off, including historic access.
 func _refresh_access() -> void:
 	if governed(wallet) and hud != null:
+		if "flight_access" in hud:
+			hud.flight_access = heli_available.bind(wallet)
 		hud.set_vehicle_shown(phone_available(wallet))
 
 
@@ -1047,14 +1049,15 @@ func assist_at() -> Vector3:
 func _show_controls() -> void:
 	if hud == null or hud.cards_up():
 		return
-	var title: Array = FirstSteps.words("fm_title")
 	var tag: Array = FirstSteps.words("fm_tag")
 	var lines := controls_words()
 	var go: Array = FirstSteps.words("fm_go")
 	var skip: Array = FirstSteps.words("fm_skip")
-	hud.show_card(str(title[0]), "%s\n%s" % [tag[0], lines[0]],
+	hud.show_card(str(tag[0]), str(lines[0]),
 			PackedStringArray(["%s|%s" % [go[0], go[1]], "%s|%s" % [skip[0], skip[1]]]), CHOICE_COLOUR, false,
-			str(title[1]), "%s\n%s" % [tag[1], lines[1]])
+			str(tag[1]), str(lines[1]))
+	if hud.has_method("compact_welcome"):
+		hud.compact_welcome()
 	hud.own_card(self, true)
 	_controls_up = true
 	_controls_line = controls_line()
@@ -1360,6 +1363,8 @@ var _first_receipt := false
 ## Retire the pickup directions before Jobs publishes the delivery destination.
 func _on_first_delivery_started() -> void:
 	if first_win_waits():
+		if hint_word == "KEBAB":
+			hint_at = Vector3.INF
 		_to_phase("deliver")
 
 

@@ -26,6 +26,9 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_pause.gd
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/check_pause.gd -- --nosave --notitle --prebuilt --garage
 
+const SettingsPanel := preload("res://scripts/settings_panel.gd")
+const Lang := preload("res://scripts/lang.gd")
+const Gamepad := preload("res://scripts/gamepad.gd")
 const Main := preload("res://scripts/main.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const PauseMenu := preload("res://scripts/pause_menu.gd")
@@ -48,8 +51,9 @@ func _initialize() -> void:
 	_reasons()
 	_scripts()
 	await process_frame
+	await _direct_help()
 	_map_hint()
-	_finish("the reasons on a real tree, the scripts' pause writers and the map hint")
+	_finish("pause owners, direct help, the scripts' pause writers and the map hint")
 
 
 func _ok(fact: bool, what: String) -> void:
@@ -173,6 +177,72 @@ func _scripts() -> void:
 			and _body(main, "func _close_full_map() -> void:").contains("_pause.release(PauseReasons.MAP)"), "the full map's hold and release are not in _open_full_map and _close_full_map")
 
 
+## Use Main's guarded Settings entry without loading city data or sound.
+class HelpHost extends Main:
+	func _settings_state() -> Dictionary:
+		return {"controls": 1, "pads": 1, "follow": true}
+
+	func _blip_sound() -> void:
+		pass
+
+
+func _direct_help() -> void:
+	var host := HelpHost.new()
+	host._started = true
+	host._pause = PauseReasons.new(self)
+	var view := SubViewport.new()
+	view.size = Vector2i(2868, 1320)
+	view.disable_3d = true
+	root.add_child(view)
+	host.hud = Main.Hud.new()
+	host.hud.process_mode = Node.PROCESS_MODE_ALWAYS  # as Main installs the HUD
+	view.add_child(host.hud)
+	host.hud.settings_panel.closed.connect(host._pause.release.bind(PauseReasons.SETTINGS))
+	host.hud.pause_menu.bind(host, host._pause.release.bind(PauseReasons.MENU))
+	host._pause.hold(PauseReasons.MENU)
+	host.hud.open_pause({})
+	await _frames(4)
+	await _help_page(host.hud, host._pause)
+	host._pause.release_all()
+	view.free()
+	host.free()
+
+
+## Direct entry from a fresh Pause must build a usable guide and return to play.
+func _help_page(hud: CanvasLayer, p: PauseReasons) -> void:
+	var help := hud.pause_menu.find_child("howto", true, false) as Button
+	_ok(help != null and help.is_visible_in_tree(), "B7 missing How to Play action")
+	if help != null:
+		await _click(help.get_global_rect().get_center(), hud.get_viewport())
+	var panel := hud.settings_panel as SettingsPanel
+	_ok(hud.settings_open() and not hud.pause_open() and paused and p.held(PauseReasons.SETTINGS) and p._held.size() == 1,
+			"B7 help should hold only SETTINGS%s" % p.still())
+	if panel != null and panel.page() == "howto":
+		var scroll := panel._howto.get_parent() as ScrollContainer
+		var section: Array = SettingsPanel.howto_sections(int(panel._state.get("controls", 1)), true, true,
+				Gamepad.in_use(), not DisplayServer.is_touchscreen_available())[0]
+		var words: Array[String] = []
+		for l: Label in panel._howto.find_children("*", "Label", true, false):
+			if l.is_visible_in_tree():
+				words.append(l.text)
+		for pair: Array in [section[0], section[1]]:
+			_ok(Lang.pick(pair[0], pair[1]) in words, "B7 missing driving heading or scheme instructions")
+		_ok(scroll.scroll_vertical == 0 and scroll.get_v_scroll_bar().max_value > scroll.get_v_scroll_bar().page, "B7 help scroll")
+		for action: String in ["tips_toggle", "tips_replay"]:
+			_ok(panel._howto.find_child(action, true, false) != null, "B7 missing " + action)
+		panel.pad_focus()
+		_ok(panel.focus_target().has_focus(), "B7 help focus")
+	else:
+		_ok(false, "B7 direct help failed to select the page")
+	for down: bool in [true, false]:
+		var back := InputEventJoypadButton.new()
+		back.button_index = JOY_BUTTON_B
+		back.pressed = down
+		hud.get_viewport().push_input(back, true)
+		await _frames(2)
+	_ok(not hud.settings_open() and not paused and p.still() == "", "B7 Back from help failed to resume play")
+
+
 ## The map pauses Main, so opening it must count before any normal hint tick.
 func _map_hint() -> void:
 	var main := Main.new()
@@ -277,6 +347,9 @@ func _play() -> void:
 	var model: Variant = PauseMenu.model_of(_game)
 	_ok(model is Dictionary and (model as Dictionary).has("chapter") and int((model as Dictionary)["lines"][1]) > 0,
 			"B7c the pause screen's model is empty or lacks the chapter: %s" % [model])
+	# B7: direct help must work before Settings has ever been opened.
+	await _key(KEY_ESCAPE)
+	await _help_page(hud, p)
 	# B7a: the settings route: pause, USTAWIENIA (the settings card alone, paused for it), Esc closes it.
 	await _key(KEY_ESCAPE)
 	hud.pause_menu.settings_pressed.emit()
@@ -324,7 +397,7 @@ func _tap_minimap() -> void:
 
 
 ## A click as a real one comes (the project turns it into a touch too): down, two frames, up.
-func _click(at: Vector2) -> void:
+func _click(at: Vector2, view: Viewport = null) -> void:
 	for down: bool in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = MOUSE_BUTTON_LEFT
@@ -332,7 +405,10 @@ func _click(at: Vector2) -> void:
 		e.global_position = at
 		e.pressed = down
 		e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
-		Input.parse_input_event(e)
+		if view != null:
+			view.push_input(e, true)
+		else:
+			Input.parse_input_event(e)
 		await _frames(2)
 	await _frames(4)
 

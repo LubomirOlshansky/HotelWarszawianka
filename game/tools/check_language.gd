@@ -382,7 +382,8 @@ func _check_panel(code: String) -> void:
 			"fps": 0, "weather": 0, "time": 0, "lang": Lang.CODES.find(code)})
 	var pairs: Array = []
 	for group in [SettingsPanel.CAMERA, SettingsPanel.TIME, SettingsPanel.WEATHER, SettingsPanel.TRAFFIC,
-			SettingsPanel.ON_OFF, SettingsPanel.FPS, SettingsPanel.CONTROLS_SAY, SettingsPanel.TABS]:
+			SettingsPanel.ON_OFF, SettingsPanel.FPS, SettingsPanel.TABS,
+			[panel._say_words("drive_slider"), panel._say_words("drive_arrows"), panel._say_words("drive_point"), panel._say_words("feedback_action")]]:
 		pairs.append_array(group)
 	for t: Array in SettingsPanel.TABS:
 		var tab := str(t[1])

@@ -122,9 +122,9 @@ func bind(host: Node, release: Callable) -> void:
 	howto_pressed.connect(func() -> void:
 		leave.call()
 		var hud: Variant = host.get("hud")
-		if hud != null:
-			hud.settings_panel.set_page("howto")
-		host.call("_open_settings"))
+		host.call("_open_settings")
+		if hud != null and hud.settings_open() and hud.settings_panel.page() != "howto":
+			hud.settings_panel.show_howto())
 
 
 func close() -> void:

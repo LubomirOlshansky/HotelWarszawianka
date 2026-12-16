@@ -811,6 +811,100 @@ func _check_minimap_route() -> void:
 	vp.queue_free()
 
 
+## Compare the final transforms, including a frame of deferred container sorting.
+func _round_hit(b: Button, pt: float) -> void:
+	var rect := b.get_global_rect()
+	var art := b.get_node("art") as Control
+	if not rect.size.is_equal_approx(Vector2.ONE * roundi(UiKit.TOUCH * pt)) or rect.get_center().distance_to(art.get_global_rect().get_center()) > 1.0:
+		problems.append("%s: round hit %s and art %s" % [b.name, rect, art.get_global_rect()])
+
+
+func _gap(a: Control, b: Control, pt: float) -> void:
+	var first := a.get_global_rect()
+	var second := b.get_global_rect()
+	if maxf(second.position.x - first.end.x, second.position.y - first.end.y) + 0.01 < UiKit.GAP * pt:
+		problems.append("%s and %s gap: %s / %s at %.2f" % [a.name, b.name, first, second, pt])
+
+
+## One geometry per preset. Exercise both a new owner and updates to a running order.
+func _fixed_geometry(hud: Hud, screen: Vector2i) -> void:
+	var pt := hud.pt
+	var lang := Lang.code
+	hud._layout()
+	for b: Button in [hud._gear, hud._phone_button, hud._zoom_in_button, hud._zoom_out_button, hud._vehicle_button, hud._status_abort]:
+		_round_hit(b, pt)
+	_gap(hud._gear, hud._phone_button, pt)
+	_gap(hud._minimap, hud._zoom_in_button, pt)
+	_gap(hud._zoom_in_button, hud._zoom_out_button, pt)
+	_gap(hud._skip_button, hud._vehicle_button, pt)
+	if screen != SCREENS[0]:
+		return
+	for k in 2:
+		Access.text_scale = Access.LARGE_TEXT if k else 1.0
+		hud.apply_text_scale()
+		var radio := Rect2(652 if k else 676, 8, 180 if k else 156, 44)
+		var status := Rect2(596 if k else 644, 60, 288 if k else 240, 72 if k else 60)
+		var expected := Rect2(status.position * pt, status.size * pt)
+		for code: String in [Lang.PL, Lang.EN]:
+			Lang.set_code(code)
+			for station: String in ["KEBAB FM", "RONDO FM", "MORDOR FM", "PÓŁNOC FM", "OFF"]:
+				for skip: bool in [true, false]:
+					hud.set_radio_name(station)
+					hud.set_radio_skip(skip)
+					await process_frame
+					var plate := hud._radio_button.get_global_rect().merge(hud._skip_button.get_global_rect())
+					if plate != Rect2(radio.position * pt, radio.size * pt) or hud._skip_button.disabled != (station == "OFF" or not skip):
+						problems.append("radio %s %s %s moved or wrong skip: %s" % [code, station, skip, plate])
+			var long_name := "Aleja Niepodległości i Marszałkowska 47/49"
+			for percent: int in [100, 70, 69, 53, 40, 39, 0]:
+				hud.set_speed(0 if percent <= 40 else 47)
+				hud.show_status("KEBAB → " + long_name, "%d%%" % percent, "265 m", "", 0.0, Color.WHITE,
+						"", {"heat": percent * 0.01}, "", false, {"owner": 1, "address": long_name})
+				hud.status_metres(1, 343, Vector2(10, 20))
+				hud._layout()
+				if hud.status_rect() != expected or hud._status.get_global_rect() != expected:
+					problems.append("mission anchor at %d%%: %s" % [percent, hud.status_rect()])
+				await process_frame
+				if hud.status_rect() != expected or not hud._status_title.text.ends_with("47/49") or hud.status_now().address != long_name:
+					problems.append("mission moved or dropped the house at %d%%" % percent)
+				if not is_equal_approx(hud._status_bar.size.x, hud._status_track.size.x * percent * 0.01) or hud.status_now().distance != "343 m":
+					problems.append("heat or distance mismatch at %d%%" % percent)
+				var slots := [UiKit.STATUS_TITLE[k], UiKit.STATUS_DISTANCE[k], UiKit.STATUS_STATE[k], UiKit.STATUS_TRACK[k]]
+				var labels := [hud._status_title, hud._status_distance, hud._status_clock, hud._status_track]
+				for i in slots.size():
+					var slot: Rect2 = slots[i]
+					var rect: Rect2 = labels[i].get_global_rect()
+					if rect != Rect2(expected.position + slot.position * pt, slot.size * pt):
+						problems.append("mission slot %d changed: %s" % [i, rect])
+			hud.status_metres(1, 343, Vector2(10, 20))
+			hud.show_status("Door", "", "265 m", "", 0.0, Color.WHITE, "", {}, "", false, {"owner": 1, "goal": Vector2(10, 20)})
+			if hud.status_now().metres != 343 or hud._status_distance.text != "343 m":
+				problems.append("late status replaced the measured road distance")
+			hud.show_status("Door", "", "265 m", "", 0.0, Color.WHITE, "", {}, "", false, {"owner": 1, "goal": Vector2(12, 20)})
+			if hud.status_now().metres != 265:
+				problems.append("new door inherited the previous road distance")
+			hud.press_abort()
+			hud.show_status("Jars", "", "40 m", "", 0.6, Color.WHITE, "", {"jars": [3, 5]})
+			if hud.abort_armed() or hud._status_clock.text != "3/5":
+				problems.append("new cargo kept the armed cancel or lost the intact count")
+			hud.show_status("Race", "0:12", "40 m", "", 0.0, Color.WHITE, "1/2", {}, "", true)
+			if not hud._status_title.text.begins_with("1/2") or not hud._status_chase:
+				problems.append("race dropped position or chase")
+			hud.show_status("Rescue", "0:25", "8 m", "Stop", 0.4, Color.WHITE, "", {}, "Stop", false, {"urgent": true})
+			hud._layout()
+			if hud._status_title.text != "Stop" or hud.status_rect() != expected:
+				problems.append("rescue lost stop cue or moved")
+			hud._status.hide()
+			if hud.status_now().is_empty():
+				problems.append("covered mission lost its Pause data")
+			hud.clear_all()
+	Access.text_scale = 1.0
+	Lang.set_code(lang)
+	hud.apply_text_scale()
+	hud.set_radio_name("KEBAB FM")
+	hud.set_radio_skip(true)
+
+
 func _check_screen(screen: Vector2i) -> int:
 	var vp := SubViewport.new()
 	vp.size = screen
@@ -836,6 +930,7 @@ func _check_screen(screen: Vector2i) -> int:
 			safe.position.y / pt, safe.end.y / pt])
 	var count := 0
 	var at := func(fx: float, fy: float) -> Vector2: return Vector2(screen.x * fx, screen.y * fy)
+	await _fixed_geometry(hud, screen)
 	_check_bubble_sweep(hud, bubbles, screen, tag)
 	_check_road_clear(hud, bubbles, screen, tag)
 	_check_ticker_slide(hud, tag)
@@ -1156,6 +1251,16 @@ func _check_screen(screen: Vector2i) -> int:
 		await process_frame
 		await process_frame
 		var where := "%s settings tab %s" % [tag, t]
+		if t == "page:game":
+			_round_hit(panel.find_child("close", true, false), pt)
+			var feedback := panel.find_child("feedback", true, false) as Button
+			var tow := panel.find_child("unstuck", true, false) as Button
+			_gap(feedback, tow, pt)
+			_gap(tow, panel._new_game_button, pt)
+			_gap(panel._new_game_button, panel._groups.pads[0], pt)
+			_gap(panel._stepbars.traffic, panel._stepbars.rivals, pt)
+			if screen == SCREENS[0] and (feedback.get_global_rect() != Rect2(258, 300, 1152, 132) or tow.get_global_rect() != Rect2(258, 456, 564, 132)):
+				problems.append("GAME actions: %s / %s" % [feedback.get_global_rect(), tow.get_global_rect()])
 		if t == "page:notebook":
 			# Story leftovers: the napkin is the notebook's first page (its chip leftmost, the page open on it).
 			var np: Control = panel.get("notebook_page")
@@ -1392,14 +1497,19 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 			_check_touch(where + " " + k, rs[k], pt, safe)
 	if rs.has("quests") and rs.has("tabs") and not (rs["tabs"] as Rect2).grow(0.5).encloses(rs["quests"]):
 		problems.append("%s: ZADANIA is not in the tab bar" % where)
-	# The sun / moon switch flips the look and back (the saved setting is check_map_markers').
-	var look := fm.get("_look_btn") as Button
-	look.pressed.emit()
-	if not bool(fm.get("night_look")):
-		problems.append("%s: the sun / moon switch did not turn the night map on" % where)
-	look.pressed.emit()
-	if bool(fm.get("night_look")):
-		problems.append("%s: the sun / moon switch did not turn the night map off" % where)
+	_round_hit(fm._close, pt)
+	_gap(fm._look_btn, fm._clock_btn, pt)
+	_gap(fm._clock_btn, fm._close, pt)
+	if tag.begins_with("2868") and (rs.tabs != Rect2(1005, 30, 858, 132) or rs.look != Rect2(1902, 30, 264, 132)):
+		problems.append("map header: %s / %s" % [rs.tabs, rs.look])
+	# Explicit palette choices never flip on a repeated tap.
+	for night: bool in [false, false, true, true, false]:
+		var look: Button = fm._looks[int(night)]
+		_round_hit(look, pt)
+		_history_tap(fm.get_viewport(), look.get_global_rect())
+		await process_frame
+		if fm.night_look != night:
+			problems.append("%s: wrong map palette after %s" % [where, look.name])
 	# A11 phone check 14 Dec (A56 1170x540): a chosen chip may not overlap its neighbour, lose its
 	# words ("WĄTK") or reach out of the chip bar.
 	for kind in ["story", "job", ""]:
@@ -1502,8 +1612,7 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 			problems.append("%s: a pan past the city shows off-map ground (view %s, city %s)" % [where, view_m, bnd])
 	# The clock pill's words keep air from its right edge.
 	var ck := fm.get("_clock_btn") as Button
-	var box := ck.get_theme_stylebox("normal")
-	if box == null or box.content_margin_right < 12.0 * pt - 0.5:
+	if ck.get_global_rect().end.x - fm._clock_label.get_global_rect().end.x < 12.0 * pt - 1.0:
 		problems.append("%s: the clock's words touch its pill's edge" % where)
 	fm.ppm = ppm0
 	fm.centre = c0
@@ -2106,6 +2215,14 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 		await process_frame
 		await process_frame
 		var where := "%s garage card (%s)" % [tag, pick]
+		_round_hit(g.card._back, pt)
+		var tiles: Array = g.card._grid.get_children().filter(func(tile: Button) -> bool: return tile.is_visible_in_tree())
+		for i in tiles.size():
+			var cols: int = g.card._grid.columns
+			if i % cols:
+				_gap(tiles[i - 1], tiles[i], pt)
+			if i >= cols:
+				_gap(tiles[i - cols], tiles[i], pt)
 		var rects: Dictionary = g.card.ui_rects()
 		var card: Rect2 = rects["card"]
 		if not safe.grow(0.5).encloses(card):
@@ -2207,7 +2324,17 @@ func _check_radio_hold(hud: CanvasLayer) -> void:
 	hud.radio_pressed.connect(func(): got.append("station"))
 	hud.radio_skip_pressed.connect(func(): got.append("skip"))
 	var b: Button = hud.get("_radio_button")
+	hud.set_radio_name("KEBAB FM")
+	hud.set_radio_skip(true)
 	var hold_ms := int(hud.RADIO_HOLD * 1000.0)
+	hud.set_radio_skip(false)
+	b.button_down.emit()
+	hud.radio_hold_tick(int(hud.get("_radio_down_ms")) + hold_ms + 1)
+	b.pressed.emit()
+	b.button_up.emit()
+	if got != ["station"]:
+		problems.append("disabled skip must still allow tuning")
+	hud.set_radio_skip(true)
 	for held: int in [100, hold_ms + 50]:
 		got.clear()
 		b.button_down.emit()
@@ -3128,8 +3255,8 @@ func _check_state(hud: CanvasLayer, bubbles: Control, where: String) -> void:
 	if bubbles.overlaps > 0:
 		_waits.append("%d speech bubble(s) in %s" % [bubbles.overlaps, where])
 	_check_fonts(hud, where, pt)
-	for body in ["_card_body", "_card_body_en", "_ticker_label", "_ticker_sub", "_toast", "_toast_gloss", "_status_hint",
-			"_status_hint_en", "_info_pl", "_info_en", "_note_body", "_police_pl", "_police_en"]:
+	for body in ["_card_body", "_card_body_en", "_ticker_label", "_ticker_sub", "_toast", "_toast_gloss", "_status_title", "_status_distance", "_status_clock",
+			 "_info_pl", "_info_en", "_note_body", "_police_pl", "_police_en"]:
 		var l: Label = hud.get(body)
 		if l.is_visible_in_tree() and l.get_theme_font_size("font_size") < MIN_BODY * pt - 0.5:
 			problems.append("%s: %s is %.1f pt (body text needs %.0f)" % [where, body, l.get_theme_font_size("font_size") / pt, MIN_BODY])
@@ -3417,6 +3544,11 @@ func _check_map_coach(fm: Control, where: String, pt: float, safe: Rect2) -> voi
 	fm.call("_process", 0.016)
 	if fm.hints.coach != "map_hold":
 		problems.append("%s: a tapped dot did not bring the hold mark (%s)" % [where, fm.hints.coach])
+	var place: Array = [fm._story_sel, fm.centre, fm.ppm, fm.filter, fm.quest_pick.duplicate(true)]
+	for night: bool in [true, false]:
+		_history_tap(fm.get_viewport(), fm._looks[int(night)].get_global_rect())
+		if not fm.sheet_on() or fm.night_look != night or place != [fm._story_sel, fm.centre, fm.ppm, fm.filter, fm.quest_pick]:
+			problems.append("%s: changing look lost the selected place or moved the map" % where)
 	clear_of.call("hold", ["quests", "my_car", "clock", "next", "close", "note", "offer", "details"])
 	fm.call("_start_hold", 7, fm.get_viewport().get_visible_rect().size * 0.5)
 	fm.call("_cancel_hold")

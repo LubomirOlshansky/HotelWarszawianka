@@ -8121,6 +8121,8 @@
     ["GŁODNO · Odbiór · %s", "GŁODNO · Pickup · %s", {"only": "pickup_now"}],
     ["%d m", "%d m", {"only": "pickup_metres"}],
     ["Jedź do budki", "Drive to the stand", {"only": "pickup_drive"}],
+    ["Stań w kręgu", "Stop in the ring", {"only": "pickup_stop_short"}],
+    ["Wyląduj", "Land first", {"only": "pickup_land_short"}],
     ["Zatrzymaj się w kręgu", "Stop inside the ring", {"only": "pickup_stop"}],
     ["Wyląduj i weź auto", "Land and take the car", {"only": "pickup_air"}],
     ["Zamówienie anulowane", "Order cancelled", {"only": "pickup_cancel"}],
@@ -9068,6 +9070,10 @@
     ["Pan to rozumie! Wpisuję do notesu: kierowca roku.", "You get it! Writing it in my notebook: driver of the year.", {"only": "thanks"}]
   ],
   "settings": [
+    ["NAPISZ DO AUTORA · OPINIA", "WRITE TO THE AUTHOR · FEEDBACK", {"only": "feedback_action"}],
+    ["Skręcaj strzałkami. GAZ i HAMULEC są po prawej.", "Steer with arrows. Use GAS and BRAKE on the right.", {"only": "drive_arrows"}],
+    ["Przesuń, by skręcić. GAZ i HAMULEC są po prawej.", "Slide to steer. Use the GAS and BRAKE pedals on the right.", {"only": "drive_slider"}],
+    ["Wskaż palcem, dokąd jechać.", "Point where to drive.", {"only": "drive_point"}],
     ["Wskazówki", "Hints", {"only": "nav_hints"}],
     ["Tekst na ekranie i radio", "On-screen text and the radio", {"only": "d_lang"}],
     ["Podpowiedzi", "Tips", {"only": "t_tips"}],
