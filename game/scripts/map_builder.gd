@@ -48,6 +48,10 @@ const FINE_VIEW := 170.0
 const STREET_GROUPS: Array[StringName] = [&"ordinary_benches", &"bike_racks", &"bins"]
 var _fine_shown := true
 var _street_detail := STREET_GROUPS.size()
+var _hide_trees := false
+var _hide_props := false
+var _no_small_casters := false
+var _no_casters := false
 ## Loop 2b: lamps, signals, parked cars, advertising columns and shelters: they cast sun shadows
 ## on High only (main.gd QUALITY); the group "small_casters".
 const SMALL_CASTERS := "small_casters"
@@ -168,6 +172,8 @@ const BROADLEAF_RES := "res://map/shared/broadleaf.res"
 ## v0.9: the surface map's rectangle (tools/bake_water.py: distance to the shore, the river's
 ## flow, what reflects, bridge-deck heights; the ground shader and the post pass read it).
 @export_storage var water_rect := Vector4(0, 0, 1, 1)
+var _water_triangles := PackedVector3Array()
+var _water_indexed := false
 ## Loop 3d-2b: the AO, lamp-light and surface maps reach the GPU per sector (city_maps.gd): their
 ## grids, "fine" (the AO and lamp-light maps) and "surface", each x0, z0, metres a texel, 0. The
 ## whole images stay on the CPU only while sectors are built (map_slices), never in index.res.
@@ -1351,6 +1357,8 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 	building_material = building_mat
 	flat_material = flat_mat
 	data = d
+	_water_triangles.clear()
+	_water_indexed = false
 	trim_powisle_platforms(data.get("platforms", []))
 	var b: Array = data["bounds"]
 	bounds = Rect2(b[0], b[1], b[2] - b[0], b[3] - b[1])
@@ -2294,6 +2302,47 @@ func deck_hides(at: Vector3, to_cam: Vector3) -> bool:
 				return true
 		h += UNDER_DECK_SLAB * 0.75
 	return false
+
+
+## A dry post pass can still march rays over water. Use the mapped polygons so
+## an inland view does not match the bounding rectangle of a bend in the river.
+func water_in_view(camera: Camera3D) -> bool:
+	if camera == null:
+		return false
+	if not _water_indexed:
+		_water_indexed = true
+		var whole := index_data if not index_data.is_empty() else data
+		for area: Dictionary in whole.get("areas", []):
+			if area["k"] == "water":
+				_index_reflective_water(area["p"])
+		for ring: Array in whole.get("reflection_fountains", []):
+			_index_reflective_water(ring)
+		for surface: Dictionary in whole.get("surfaces", []):
+			if surface["k"] == "fountain":
+				_index_reflective_water(surface["p"])
+	var planes := camera.get_frustum()
+	for i in range(0, _water_triangles.size(), 3):
+		var inside := true
+		for plane in planes:
+			# The shader reads a filtered surface map, and the water mesh follows the terrain grid.
+			if minf(plane.distance_to(_water_triangles[i]), minf(plane.distance_to(_water_triangles[i + 1]),
+					plane.distance_to(_water_triangles[i + 2]))) > 2.0:
+				inside = false
+				break
+		if inside:
+			return true
+	return false
+
+
+func _index_reflective_water(flat: Array) -> void:
+	var ring := _pts(flat)
+	if ring.size() > 1 and ring[0] == ring[-1]:
+		ring.resize(ring.size() - 1)
+	var vertices := PackedVector3Array()
+	for p in ring:
+		vertices.append(Vector3(p.x, terrain_height(p.x, p.y), p.y))
+	for i in Geometry2D.triangulate_polygon(ring):
+		_water_triangles.append(vertices[i])
 
 
 ## Loop 10a: how far into the water (river, pond or fountain) a point lies, in metres from
@@ -15862,6 +15911,45 @@ func is_fine_shown() -> bool:
 	return _fine_shown
 
 
+func set_city_experiments(experiments: PackedStringArray) -> void:
+	_hide_trees = "notrees" in experiments
+	_hide_props = "noprops" in experiments
+	_no_small_casters = "nosmallcasters" in experiments
+	_no_casters = "nocasters" in experiments
+
+
+## The monolithic batches are already in the tree when Main applies --exp.
+func apply_city_experiments(experiments: PackedStringArray) -> void:
+	set_city_experiments(experiments)
+	if _hide_trees or _hide_props or _no_small_casters or _no_casters:
+		for node in get_children():
+			if node is GeometryInstance3D:
+				_apply_geometry_experiments(node)
+
+
+func _batch_hidden(batch: MultiMeshInstance3D) -> bool:
+	if not (_hide_trees or _hide_props) or batch == null:
+		return false
+	var leaf := leaf_material != null and batch.material_override == leaf_material
+	return _hide_trees if leaf else _hide_props
+
+
+func _apply_geometry_experiments(node: GeometryInstance3D) -> void:
+	var batch := node as MultiMeshInstance3D
+	if _batch_hidden(batch):
+		node.hide()
+	if _no_casters or (_no_small_casters and batch != null):
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Apply the current view and budget after all of the sector's batches have arrived.
+func apply_sector_detail(root: Node3D) -> void:
+	for node: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		if node.is_in_group(FINE_GROUP):
+			apply_fine(node)
+		_apply_geometry_experiments(node)
+
+
 ## Apply once on a change of zoom or budget. Keep the old 10% hysteresis on the way back.
 func update_fine(width: float, detail := -1) -> void:
 	if detail < 0:
@@ -15877,8 +15965,8 @@ func update_fine(width: float, detail := -1) -> void:
 
 ## A newly streamed tile must start with the same visibility as its neighbours.
 func apply_fine(node: Node3D) -> void:
-	node.visible = _fine_shown
-	if _fine_shown:
+	node.visible = _fine_shown and not _batch_hidden(node as MultiMeshInstance3D)
+	if node.visible:
 		for i in range(_street_detail, STREET_GROUPS.size()):
 			if node.is_in_group(STREET_GROUPS[i]):
 				node.visible = false
@@ -15887,6 +15975,8 @@ func apply_fine(node: Node3D) -> void:
 
 ## On a tier change an existing cut has already hidden these groups.
 func has_loaded_street_props(before: int, after: int) -> bool:
+	if _hide_props:
+		return false
 	for i in range(after, before):
 		if get_tree().has_group(STREET_GROUPS[i]):
 			return true

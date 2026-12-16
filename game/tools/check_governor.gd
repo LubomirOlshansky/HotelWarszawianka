@@ -25,6 +25,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_governor.gd
 
 const Governor := preload("res://scripts/governor.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const CALM := 16.67
 const MISS := 33.33
@@ -66,6 +67,12 @@ func _expect(ok: bool, what: String) -> void:
 		problems.append(what)
 
 
+func _wet_governor() -> Governor:
+	var governor := Governor.new()
+	governor.wetness = 1.0
+	return governor
+
+
 func _initialize() -> void:
 	var calm := func(_t: float, _i: int) -> Array: return [CALM, 4.0]
 	var jitter := func(_t: float, i: int) -> Array: return [20.0 if i % 2 == 0 else 13.33, 4.0]
@@ -73,7 +80,7 @@ func _initialize() -> void:
 	var cpu_over := func(_t: float, i: int) -> Array: return [MISS if i % 2 == 0 else CALM, 14.0]
 
 	print("calm and jitter:")
-	var g := Governor.new()
+	var g := _wet_governor()
 	g.restart(0.0)
 	var r := _run(g, 0.0, 600.0, calm)
 	_expect(r[1].is_empty(), "10 min of calm 60 fps frames: no change (%d)" % r[1].size())
@@ -87,7 +94,7 @@ func _initialize() -> void:
 			"refreshes missed: a 61 ms frame 3, 24 ms none, 26 ms one, 30 frames of 20 ms 6, the jitter none")
 
 	print("GPU-bound overload:")
-	g = Governor.new()
+	g = _wet_governor()
 	g.restart(0.0)
 	r = _run(g, 0.0, 20.0, calm)
 	var onset: float = r[0]
@@ -120,21 +127,21 @@ func _initialize() -> void:
 	_expect(g.gpu == Governor.TOP and g.cpu == Governor.TOP, "back at the top (%s)" % g.state())
 
 	print("CPU-bound overload:")
-	g = Governor.new()
+	g = _wet_governor()
 	g.restart(0.0)
 	r = _run(g, 0.0, 10.0, calm)
 	r = _run(g, r[0], 5.0, cpu_over)
 	_expect(r[1].size() == 1 and String(r[1][0][1]).contains("drop CPU"), "the CPU's level first: %s" % [r[1]])
 
 	print("steady 50 fps:")
-	g = Governor.new()
+	g = _wet_governor()
 	g.restart(0.0)
 	r = _run(g, 0.0, 10.0, calm)
 	r = _run(g, r[0], 5.0, func(_t: float, _i: int) -> Array: return [20.0, 4.0])
 	_expect(r[1].size() == 1 and String(r[1][0][1]).contains("drop GPU"), "5 s of 20 ms frames: the GPU's level drops (%s)" % [r[1]])
 
 	print("a load that ends:")
-	g = Governor.new()
+	g = _wet_governor()
 	g.restart(0.0)
 	r = _run(g, 0.0, 20.0, calm)
 	r = _run(g, r[0], 9.8, gpu_over)
@@ -142,7 +149,7 @@ func _initialize() -> void:
 	_expect(r[1].size() == 1 and ended[1].is_empty(), "9.8 s of load: one drop, none once it is over (%d, %d)" % [r[1].size(), ended[1].size()])
 
 	print("held, gaps:")
-	g = Governor.new()
+	g = _wet_governor()
 	g.restart(0.0)
 	g.held = true
 	r = _run(g, 0.0, 120.0, gpu_over)
@@ -157,7 +164,7 @@ func _initialize() -> void:
 	_expect(r[1].size() == 1, "then it drops (%d)" % r[1].size())
 
 	print("a load every minute, 15 min:")
-	g = Governor.new()
+	g = _wet_governor()
 	g.restart(0.0)
 	var pulse := func(t: float, i: int) -> Array:
 		return [MISS if i % 2 == 0 else CALM, 4.0] if fmod(t, 60.0) >= 10.0 and fmod(t, 60.0) < 30.0 else [CALM, 4.0]
@@ -177,6 +184,8 @@ func _initialize() -> void:
 
 	_check_scene(calm, gpu_over)
 	_check_tally(calm, gpu_over, cpu_over)
+	await process_frame
+	_check_reflective_views(gpu_over)
 
 	if problems.is_empty():
 		print("check_governor: OK")
@@ -192,7 +201,7 @@ func _initialize() -> void:
 ## a gap of `gap` seconds before part `gap_at` (-1: none); returns [the governor, when it first
 ## said struggled (-1: never), when it first said calm (-1: never)].
 func _session(parts: Array, gap_at := -1, gap := 0.0) -> Array:
-	var g := Governor.new()
+	var g := _wet_governor()
 	g.track = true
 	g.restart(0.0)
 	var t := 0.0
@@ -266,11 +275,11 @@ func _check_tally(calm: Callable, gpu_over: Callable, cpu_over: Callable) -> voi
 	r = _session([[100.0, calm, false], [100.0, calm, false]], 1, 20.0)
 	g = r[0]
 	_expect(absf(g.played_s - (200.0 - 2.0 * Governor.SETTLE)) < 1.0, "a 20 s gap: not counted, settled again (%.1f s)" % g.played_s)
-	g = Governor.new()
+	g = _wet_governor()
 	g.restart(0.0)
 	_run(g, 0.0, 300.0, gpu_over)
 	_expect(g.played_s == 0.0 and g.refreshes == 0, "not tracked: nothing counted (%s)" % g.tally())
-	g = Governor.new()
+	g = _wet_governor()
 	g.track = true
 	g.held = true
 	g.restart(0.0)
@@ -285,9 +294,9 @@ func _check_tally(calm: Callable, gpu_over: Callable, cpu_over: Callable) -> voi
 
 ## A skipped step must cost no hold, and must not reappear as a separate raise.
 func _check_scene(calm: Callable, over: Callable) -> void:
-	var g := Governor.new()
+	var g := _wet_governor()
 	g.apply_level(Tiers.HIGH, 0.0, false)
-	_expect(g.next_gpu(false) == 1, "water can reflect without rain or sun shadows")
+	_expect(g.next_gpu(false) == 1, "standing water can reflect without sun shadows")
 	g.post_active = false
 	_expect(g.next_gpu(false) == g.gpu, "disabled post has no reflection cut")
 	g.post_active = true
@@ -299,7 +308,7 @@ func _check_scene(calm: Callable, over: Callable) -> void:
 	_expect(g.gpu == Governor.TOP and g.changes == 2, "one raise undoes the skipped level")
 	Tiers.overrides = {}
 	g.apply_level(Tiers.MEDIUM, 0.0, false)
-	_expect(g.next_gpu(false) == 1, "Medium keeps the river reflection cut")
+	_expect(g.next_gpu(false) == 1, "Medium keeps the puddle reflection cut")
 	r = _run(g, 0.0, 18.0, over)
 	_expect(g.gpu == 1 and g.cpu == 1, "Medium skips the duplicate reflection step")
 	g.apply_level(Tiers.LOW, 0.0, false)
@@ -335,8 +344,41 @@ func _check_scene(calm: Callable, over: Callable) -> void:
 	_check_flight(calm, over)
 
 
-func _check_inheritance(calm: Callable, over: Callable) -> void:
+func _check_reflective_views(over: Callable) -> void:
+	var map := MapBuilder.new()
+	map.index_data = {"areas": [{"k": "water", "p": [200, -40, 250, -40, 250, 40, 200, 40]}]}
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(640, 360)
+	root.add_child(viewport)
+	viewport.add_child(map)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 40.0
+	camera.rotation.x = -PI * 0.5
+	camera.position = Vector3(0, 100, 0)
+	map.add_child(camera)
 	var g := Governor.new()
+	g.water_visible = map.water_in_view.bind(camera)
+	g.apply_level(Tiers.MEDIUM, 0.0, false)
+	_expect(g.next_gpu(false) == Governor.TOP, "dry inland Medium has no effective GPU cut")
+	_run(g, 0.0, 8.0, over, Callable(), false)
+	_expect(g.gpu == Governor.TOP and g.cpu == 1, "dry inland Medium spends its first hold on CPU")
+	g.wetness = 0.255
+	_expect(g.next_gpu(false) == Governor.TOP, "puddles below ray-march strength do not count")
+	g.wetness = 0.4
+	_expect(g.next_gpu(false) == 1, "wet inland Medium can cut a puddle reflection")
+	g.wetness = 0.0
+	camera.position.x = 225.0
+	camera.reset_physics_interpolation()
+	g.apply_level(Tiers.MEDIUM, 0.0, false)
+	_run(g, 0.0, 8.0, over, Callable(), false)
+	_expect(g.gpu == 1 and g.cpu == Governor.TOP and g.reflection_steps(g.gpu) == 4,
+			"dry Medium over visible river water spends its first hold reducing reflections")
+	viewport.free()
+
+
+func _check_inheritance(calm: Callable, over: Callable) -> void:
+	var g := _wet_governor()
 	g.track = true
 	g.apply_level(Tiers.HIGH, 0.0, false)
 	var r := _run(g, 0.0, 28.0, over)
@@ -360,7 +402,7 @@ func _check_inheritance(calm: Callable, over: Callable) -> void:
 
 
 func _check_flight(calm: Callable, over: Callable) -> void:
-	var g := Governor.new()
+	var g := _wet_governor()
 	g.restart(0.0)
 	var airborne := func(_t: float) -> bool: return true
 	var r := _run(g, 0.0, 8.0, over)

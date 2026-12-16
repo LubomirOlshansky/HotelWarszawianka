@@ -1,6 +1,7 @@
 extends SceneTree
 ## Trees thread (F, 2026-11-15, Fable's review F13): the trees' kinds, their table and the season
-## rule, without building the city (the quick group: only the committed centrum.json).
+## rule, using the committed centrum.json. When sector assets are available, also checks the
+## Royal Route's street props through the runtime and prebuilt streamer paths.
 ##
 ## 1. Every TreeKind has a TREE_LOOK row (two colours, fall start and length in 0-1, the share
 ##    kept in 0-1), there are at most 16 (the shader's table is 16 wide), and foliage.gdshader's
@@ -14,13 +15,18 @@ extends SceneTree
 ##    same tree gets the same kind twice (the runtime and prebuilt paths build from one function).
 ##
 ## Prints the kinds' shares and `check_trees: OK`; else the problems and exit 1.
-##   godot --headless --path game --script res://tools/check_trees.gd
+##   godot --headless --path game --quit-after 120 --script res://tools/check_trees.gd -- --nosave
+## Add --street-props after --nosave to require both the sector split and a fresh prebuilt bake.
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const MAP_PATH := "res://map/centrum.json"
 const POPLAR_MAX := 0.04
 const BIRCH_MAX := 0.08
+const PROP_SECTOR := Vector2i(-1, 0)
+const PROP_MESHES := ["bench_chopin", "bench", "rack", "bin"]
+const PROP_GROUPS := [&"ordinary_benches", &"bike_racks", &"bins"]
 
 
 func _initialize() -> void:
@@ -103,10 +109,18 @@ func _initialize() -> void:
 		var faces := 20 if q == Tiers.LOW else (116 if q == Tiers.EXPERIMENTAL else 56)
 		if map.broadleaf_mesh != shared or shared.get_surface_count() != 1 or shared.surface_get_array_len(0) != faces * 3:
 			problems.append("%s: shared broadleaf no longer submits %d faces" % [Tiers.NAMES[q], faces])
-	await process_frame
-	root.add_child(map)
-	_check_props(map, problems)
 	map.free()
+	await process_frame
+	var require_props := "--street-props" in OS.get_cmdline_user_args()
+	for prebuilt in [false, true]:
+		var path := SectorStreamer.INDEX_SCENE if prebuilt else SectorStreamer.INDEX_JSON
+		var available := ResourceLoader.exists(path) if prebuilt else FileAccess.file_exists(path)
+		if available:
+			_check_props(prebuilt, problems)
+		elif require_props:
+			problems.append("street prop check needs " + path)
+		else:
+			print("check_trees: missing %s, skipping its street prop check" % path)
 	for p in problems:
 		print("check_trees: PROBLEM " + p)
 	if problems.is_empty():
@@ -114,31 +128,93 @@ func _initialize() -> void:
 	quit(0 if problems.is_empty() else 1)
 
 
-## Exercise the real batch writer with one transform per kind, including a protected fine
-## prop like the Chopin bench. A late tile follows both zoom and budget, in either order.
-func _check_props(map: MapBuilder, problems: Array[String]) -> void:
-	map._out = map
-	var mesh := BoxMesh.new()
-	var spots: Array[Transform3D] = [Transform3D.IDENTITY]
-	var batches: Array[Node3D] = []
-	for detail in range(MapBuilder.STREET_GROUPS.size() + 1):
-		map._props(mesh, null, [], 0.0, [], true, [], spots, &"prop", detail)
-		batches.append(map.get_child(-1) as Node3D)
-	for detail: int in [2, 1, 0, 3]:
+## Build or deserialize the real sector through the streamer, after the view and budget
+## have already been set. Identify each batch by its mesh, independently of its groups.
+func _check_props(prebuilt: bool, problems: Array[String]) -> void:
+	var label := "prebuilt" if prebuilt else "runtime"
+	var streamer := SectorStreamer.new()
+	streamer.prebuilt = prebuilt
+	var map: MapBuilder
+	if prebuilt:
+		map = (load(SectorStreamer.INDEX_SCENE) as PackedScene).instantiate() as MapBuilder
+	else:
+		map = MapBuilder.new()
+		var building := ShaderMaterial.new()
+		building.shader = preload("res://shaders/building.gdshader")
+		var ground := ShaderMaterial.new()
+		ground.shader = preload("res://shaders/ground.gdshader")
+		var index: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SectorStreamer.INDEX_JSON))
+		map.setup_streamed(index, building, ground)
+	streamer.map = map
+	streamer.add_child(map)
+	root.add_child(streamer)
+	if prebuilt:
+		SectorStreamer.ready_prebuilt(map)
+	streamer.keys.append(PROP_SECTOR)
+	streamer._sectors = Node3D.new()
+	map.add_child(streamer._sectors)
+	map.open_maps(streamer.keys, 1)
+	map.set_city_experiments(PackedStringArray(["localminimap"]))
+	map.update_fine(80.0, 1)
+	var batches := _load_prop_batches(streamer)
+	for i in PROP_MESHES.size():
+		var kind: String = PROP_MESHES[i]
+		var batch := batches.get(kind) as MultiMeshInstance3D
+		if batch == null or batch.multimesh.instance_count == 0:
+			problems.append("%s sector is missing the %s batch" % [label, kind])
+			continue
+		if not batch.is_in_group(&"fine_detail"):
+			problems.append("%s %s is missing fine_detail" % [label, kind])
+		for g in PROP_GROUPS.size():
+			if batch.is_in_group(PROP_GROUPS[g]) != (i == g + 1):
+				problems.append("%s %s has wrong membership of %s" % [label, kind, PROP_GROUPS[g]])
+	_expect_visibility(batches, 1, label + " on arrival", problems)
+	for detail: int in [2, 0, 3]:
 		map.update_fine(80.0, detail)
-		for i in batches.size():
-			var batch := batches[i]
-			if batch.visible != (i <= detail):
-				problems.append("street batch %d at detail %d" % [i, detail])
-			batch.visible = true
-			map.apply_fine(batch)
-			if batch.visible != (i <= detail):
-				problems.append("new sector batch %d at detail %d" % [i, detail])
+		_expect_visibility(batches, detail, label, problems)
 	map.update_fine(MapBuilder.FINE_VIEW + 1.0)
-	if map.has_street_props(3, 0) or batches[0].visible:
-		problems.append("wide view still spends a governor step on hidden batches")
+	_expect_visibility(batches, -1, label + " wide", problems)
+	if map.has_street_props(3, 0):
+		problems.append(label + " wide view still spends a governor step on hidden batches")
 	if not map.has_loaded_street_props(2, 1):
-		problems.append("a hidden rack batch vanished from the inherited detail budget")
+		problems.append(label + " hidden rack vanished from the inherited detail budget")
 	map.update_fine(80.0, 2)
-	if not batches[0].visible or batches[3].visible or not map.has_street_props(2, 1):
-		problems.append("narrow Low lost a protected prop or restored the bins")
+	_expect_visibility(batches, 2, label + " narrow again", problems)
+	if not map.has_street_props(2, 1):
+		problems.append(label + " visible racks do not count for the governor")
+	map.update_fine(80.0, 3)
+	for batch: MultiMeshInstance3D in batches.values():
+		batch.reparent(map)
+	map.apply_city_experiments(PackedStringArray(["noprops"]))
+	map.update_fine(80.0, 2)
+	_expect_visibility(batches, -1, label + " noprops after Medium to Low", problems)
+	if prebuilt:
+		streamer._unload(PROP_SECTOR)
+		_expect_visibility(_load_prop_batches(streamer), -1, label + " noprops on arrival", problems)
+	streamer.free()
+
+
+func _load_prop_batches(streamer: SectorStreamer) -> Dictionary:
+	streamer._state[PROP_SECTOR] = {"s": SectorStreamer.QUEUED}
+	streamer._load_now(PROP_SECTOR)
+	var sector := streamer._state[PROP_SECTOR].get("root") as Node3D
+	var batches := {}
+	if sector == null:
+		return batches
+	for batch: MultiMeshInstance3D in sector.find_children("*", "MultiMeshInstance3D", true, false):
+		if batch.multimesh == null or batch.multimesh.mesh == null:
+			continue
+		var mesh := batch.multimesh.mesh
+		for kind: String in PROP_MESHES:
+			if (streamer.prebuilt and mesh.resource_path == "res://map/shared/%s.res" % kind) \
+					or (not streamer.prebuilt and mesh == streamer.map._shared.get(kind)):
+				batches[kind] = batch
+	return batches
+
+
+func _expect_visibility(batches: Dictionary, detail: int, label: String, problems: Array[String]) -> void:
+	for i in PROP_MESHES.size():
+		var kind: String = PROP_MESHES[i]
+		var batch := batches.get(kind) as MultiMeshInstance3D
+		if batch == null or batch.is_visible_in_tree() != (i <= detail):
+			problems.append("%s %s at detail %d" % [label, kind, detail])

@@ -73,6 +73,7 @@ var wet := 0.0
 var snow := 0.0
 ## The wetness last sent to the shaders, for effects that skip their draw until it fades in.
 var shader_wetness := 0.0
+var _set_shader_global := Callable(RenderingServer, &"global_shader_parameter_set")
 ## Quality: how many streaks (1 = all).
 var density := 1.0
 var tod: Node
@@ -402,7 +403,7 @@ func _apply(force := false) -> void:
 ## Only the rendering budget changes. The same cover, road grip and season survive a tier switch.
 func apply_level(quality: int) -> void:
 	density = float(Tiers.value(quality, "rain"))
-	RenderingServer.global_shader_parameter_set(&"simple_snow", 1.0 if Tiers.value(quality, "simple_snow", false) else 0.0)
+	_set_shader_global.call(&"simple_snow", 1.0 if Tiers.value(quality, "simple_snow", false) else 0.0)
 	refresh()
 
 

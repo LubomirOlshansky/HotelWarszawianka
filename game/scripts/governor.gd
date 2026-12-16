@@ -95,6 +95,8 @@ var props_loaded: Callable
 var cars_active := true
 var walker_share := 0.0
 var post_active := true
+var wetness := 0.0
+var water_visible: Callable
 ## An inactive intermediate step must never need a separate raise.
 var _gpu_from: Array[int] = []
 var gpu := TOP
@@ -218,9 +220,12 @@ func _cpu_cut() -> bool:
 	return walker_limit(cpu - 1) < walker_limit(cpu)
 
 
-## The river can reflect even when pavement is dry (post.gdshader).
-func _gpu_cut(before: int, after: int, shadows: bool, batches: Callable) -> bool:
-	if post_active and reflection_steps(after) < reflection_steps(before):
+## The deepest possible puddle still needs strength over 0.01 (post.gdshader
+## and city_maps.gdshaderinc). Inheritance keeps cuts for other views.
+func _gpu_cut(before: int, after: int, shadows: bool, batches: Callable, check_view: bool) -> bool:
+	if post_active and reflection_steps(after) < reflection_steps(before) \
+			and (not check_view or smoothstep(0.25, 0.4, wetness) * 0.5 > 0.01 \
+				or (water_visible.is_valid() and water_visible.call())):
 		return true
 	if shadows and SMALL_SHADOWS[before] and not SMALL_SHADOWS[after] and bool(Tiers.value(quality, "small_shadows")):
 		return true
@@ -231,7 +236,7 @@ func _gpu_cut(before: int, after: int, shadows: bool, batches: Callable) -> bool
 
 func next_gpu(shadows: bool) -> int:
 	for step in range(gpu - 1, -1, -1):
-		if _gpu_cut(gpu, step, shadows, props_present):
+		if _gpu_cut(gpu, step, shadows, props_present, true):
 			return step
 	return gpu
 
@@ -257,7 +262,7 @@ func _inherit() -> void:
 		else:
 			index += 1
 			var target: int = targets[index]
-			if not _gpu_cut(gpu, target, bool(Tiers.value(quality, "shadows")), batches):
+			if not _gpu_cut(gpu, target, bool(Tiers.value(quality, "shadows")), batches, false):
 				continue
 			_gpu_from.append(gpu)
 			gpu = target

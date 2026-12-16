@@ -2199,6 +2199,7 @@ func _set_quality(choice: int, save_now := true) -> void:
 		map.set_tree_detail(bool(Tiers.value(quality, "fine_trees", false)), bool(Tiers.value(quality, "tree_limbs", true)))
 		governor.props_present = map.has_street_props
 		governor.props_loaded = map.has_loaded_street_props
+		governor.water_visible = map.water_in_view.bind(cam)
 	if building_mat != null: building_mat.set_shader_parameter("clutter", 1.0 if Tiers.value(quality, "house_clutter", true) else 0.0)  # house types 2b
 	if map != null and map.panel_material != null: map.panel_material.set_shader_parameter("holes", 1.0 if Tiers.value(quality, "panel_holes", true) else 0.0)
 	if crowds != null:
@@ -2218,7 +2219,7 @@ func _set_quality(choice: int, save_now := true) -> void:
 		tapczan.tipsy.set_level(quality)  # the tipsy drive's screen pass is off at Low (tiers.gd screen_fx)
 	RenderingServer.directional_shadow_atlas_set_size(int(Tiers.value(quality, "shadow_size")), true)
 	_apply_experimental()
-	_keep.applied()
+	_keep.applied(quality)
 	tod.refresh()
 	weather.apply_level(quality)
 	governor.apply_level(quality, _clock_s(), continuing)
@@ -2283,6 +2284,7 @@ func _govern() -> void:
 	_wide = flying or cam.size > (WIDE_VIEW * 0.9 if _wide else WIDE_VIEW)
 	governor.held = not flags._governor_on or title != null or _opening_on or _phone_bench or ((flags.bench or flags.probe) or QualityKeep.holds_governor(quality_choice, quality)) and flags._flag_governor != 1
 	var now := _clock_s()
+	governor.wetness = weather.shader_wetness if weather != null else 0.0
 	governor.frame(_stats.take_frame_ms(), _stats.last_cpu)
 	var line := governor.tick(now, _wide, sun != null and sun.visible and sun.shadow_enabled)
 	if was_wide != _wide:
@@ -6149,6 +6151,7 @@ var _sky_usec: int:
 
 ## Loop 2b, --exp=a,b: switch one cost off to see what it costs (ranking the frame).
 func _apply_experiments() -> void:
+	map.apply_city_experiments(flags._exp)
 	for e in flags._exp:
 		match e:
 			"nohud":
@@ -6163,22 +6166,6 @@ func _apply_experiments() -> void:
 			"nopost":
 				governor.post_active = false
 				cam.get_child(0).visible = false
-			"notrees", "noprops", "nosmallcasters":
-				for c in map.get_children():
-					var mmi := c as MultiMeshInstance3D
-					if mmi == null:
-						continue
-					var leaf: bool = mmi.material_override == map.leaf_material
-					if e == "notrees" and leaf:
-						mmi.visible = false
-					elif e == "noprops" and not leaf:
-						mmi.visible = false
-					elif e == "nosmallcasters":
-						mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			"nocasters":
-				for c in map.get_children():
-					if c is GeometryInstance3D:
-						(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_:
 				if e.begins_with("shadowdist="):
 					sun.directional_shadow_max_distance = float(e.trim_prefix("shadowdist="))
@@ -7270,6 +7257,7 @@ func _open_streamed_city(world: Node3D, flat_mat: ShaderMaterial) -> Dictionary:
 	streamer.look_ahead = flags._stream_ahead
 	streamer.slow_ms = flags._stream_slow
 	streamer.gate_pieces = flags._stream_gate
+	streamer.city_experiments = flags._exp
 	add_child(streamer)
 	streamer.sector_ready.connect(_on_sector_ready)
 	var use_prebuilt := (flags.prebuilt or not OS.has_feature("editor")) and flags.solo_site == ""
@@ -7315,7 +7303,7 @@ func _add_sector_lists(root: Node3D) -> void:
 
 ## A sector's nodes take what the rest of the city has: the night-only ones shown with the
 ## lights, small casters' shadows as _apply_extras last set them (the quality, the governor's
-## GPU level, the wide view; loop G1), fine detail by the view's width, --exp.
+## GPU level, the wide view; loop G1).
 func _on_sector_ready(root: Node3D) -> void:
 	_add_sector_lists(root)
 	# Loop MW-2: the storefronts first (the neon atlas, a Neon holder of their own goes in below).
@@ -7340,31 +7328,13 @@ func _on_sector_ready(root: Node3D) -> void:
 			(n as Node3D).visible = lit
 		if n.is_in_group(MapBuilder.SMALL_CASTERS):
 			(n as GeometryInstance3D).cast_shadow = cast
-		if n.is_in_group(MapBuilder.FINE_GROUP):
-			if map != null: map.apply_fine(n as Node3D)
-		var g := n as GeometryInstance3D
-		if g == null:
-			continue
-		for e in flags._exp:
-			var mmi := n as MultiMeshInstance3D
-			var leaf: bool = mmi != null and mmi.material_override == map.leaf_material
-			if (e == "notrees" and leaf) or (e == "noprops" and mmi != null and not leaf):
-				g.visible = false
-			elif (e == "nosmallcasters" and mmi != null) or e == "nocasters":
-				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _stream_frame(dt: float) -> void:
 	if streamer != null:
 		if _soak_minutes > 0.0:
 			if harness != null: harness._soak_frame(dt)
-		var forced := streamer.forced
 		streamer.update(cam_focus, _vehicle_position(), cam)
-		# A sector loaded at once (a jump: a tow, a race start) stalls this frame: the governor
-		# (loop G1) counts afresh rather than read it as the frames running late. Streamed loads
-		# stay inside the frame's budget and count as any other work.
-		if streamer.forced > forced:
-			governor.interrupted = true
 	if flags._spots.is_empty() or shots.is_empty():
 		return
 	var sorted := shots.duplicate()

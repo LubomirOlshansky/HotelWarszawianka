@@ -75,6 +75,7 @@ var live_steps := 0
 var _live_fps: Array[float] = []
 var _sec_t := 0.0
 var _sec_frames := 0
+var _live_level := -1
 var _live_settle := LIVE_SETTLE
 var _calm_up := 0.0
 var _up_locked := false
@@ -188,8 +189,12 @@ static func holds_governor(choice: int, level: int) -> bool:
 	return choice != Tiers.AUTO and level != Tiers.LOW
 
 
-## Once a quality is applied: the overrides line, once.
-func applied() -> void:
+## Only a new tier restarts the settle. Play boundaries clear the samples below.
+func applied(level: int) -> void:
+	if level != _live_level:
+		_live_level = level
+		_live_settle = LIVE_SETTLE
+		_live_reset()
 	if not Tiers.overrides.is_empty() and not _gfx_said:
 		_gfx_said = true
 		print("quality: per-option overrides %s" % Tiers.overrides)
@@ -243,6 +248,9 @@ func frame(m: Object, dt: float) -> void:
 
 ## One frame of Auto's live steps: the second's fps is taken when a second has passed.
 func _live_frame(m: Object, dt: float) -> void:
+	if _live_settle > 0.0:
+		_live_settle = maxf(0.0, _live_settle - dt)
+		return
 	_sec_t += dt
 	_sec_frames += 1
 	if _sec_t < 1.0:
@@ -251,9 +259,6 @@ func _live_frame(m: Object, dt: float) -> void:
 	var span := _sec_t
 	_sec_t = 0.0
 	_sec_frames = 0
-	if _live_settle > 0.0:
-		_live_settle -= span
-		return
 	_live_fps.append(fps)
 	if _live_fps.size() > LIVE_WINDOW:
 		_live_fps.pop_front()
@@ -311,15 +316,13 @@ func _live_step(m: Object, by: int, why: String) -> void:
 		stats.change_why = "live_down" if by < 0 else "live_up"
 	m.auto_quality = level
 	m._set_quality(Tiers.AUTO)
-	_live_reset()
 
 
-## A new start for the window (a level change, a held governor): the new level is judged on its own.
+## FPS buckets and a calm streak need continuous play. Settling accrues across play segments.
 func _live_reset() -> void:
 	_live_fps.clear()
 	_sec_t = 0.0
 	_sec_frames = 0
-	_live_settle = LIVE_SETTLE
 	_calm_up = 0.0
 
 

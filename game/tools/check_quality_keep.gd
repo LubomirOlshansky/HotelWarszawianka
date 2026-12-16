@@ -30,6 +30,7 @@ const QualityKeep := preload("res://scripts/quality_keep.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Main := preload("res://scripts/main.gd")
+const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const Thermal := preload("res://scripts/thermal.gd")
 
 const PATH := "user://check_quality_keep.cfg"
@@ -40,6 +41,7 @@ var problems: PackedStringArray = []
 ## The parts of main.gd that quality_keep.gd reads and calls.
 class FakeMain:
 	extends RefCounted
+	var keep: QualityKeep
 	var settings: Object
 	var quality := Tiers.MEDIUM
 	var quality_choice := Tiers.AUTO
@@ -59,6 +61,7 @@ class FakeMain:
 	func _set_quality(choice: int) -> void:
 		quality_choice = choice
 		quality = auto_quality if choice == Tiers.AUTO else choice
+		keep.applied(quality)
 		applied += 1
 
 
@@ -68,6 +71,11 @@ class TestGame extends Main:
 		set_process(false)
 		_pause = PauseReasons.new(get_tree())
 		_pause.city_drawn_changed.connect(_draw_city)
+
+
+class LoadFixture extends SectorStreamer:
+	func _make(_key: Vector2i) -> void:
+		_task_root = Node3D.new()
 
 
 func _expect(ok: bool, what: String) -> void:
@@ -89,10 +97,12 @@ func _launch(base: int, choice := Tiers.AUTO) -> Array:
 	var m := FakeMain.new()
 	m.settings = _settings()
 	m.settings.quality = choice
-	var keep: RefCounted = QualityKeep.new()
+	var keep := QualityKeep.new()
+	m.keep = keep
 	m.auto_quality = keep.auto_level(m, base)
 	m.quality_choice = choice
 	m.quality = m.auto_quality if choice == Tiers.AUTO else choice
+	keep.applied(m.quality)
 	return [m, keep]
 
 
@@ -181,8 +191,10 @@ func _city_sampling() -> void:
 	main._govern()
 	var sampled: float = main._keep._auto_s
 	var live_sampled: float = main._keep._sec_t
+	var settle: float = main._keep._live_settle
 	var refreshes: int = main.governor._n
-	_expect(is_equal_approx(sampled, 0.08) and is_equal_approx(live_sampled, 0.08),
+	_expect(is_equal_approx(sampled, 0.08) and live_sampled == 0.0
+			and is_equal_approx(settle, QualityKeep.LIVE_SETTLE - 0.08),
 			"a drawn city supplies the measured wall interval to both Auto windows")
 	var old_mode := main.sv.render_target_update_mode
 	main.set_city_drawn(false)
@@ -192,7 +204,7 @@ func _city_sampling() -> void:
 			"the map still covers the city after a pixel game closes")
 	main._govern()
 	_expect(main.governor.held and main.governor._n == refreshes and main._keep._auto_s == sampled
-			and main._keep._sec_t == live_sampled, "S3-61 an undrawn city supplies no governor or Auto samples")
+			and main._keep._live_settle == settle, "S3-61 an undrawn city supplies no governor or Auto samples")
 	main._pause.hold(Main.PauseReasons.SETTINGS)
 	main._pause.release(Main.PauseReasons.MAP)
 	_expect(main.view.visible and main.sv.render_target_update_mode == old_mode and paused,
@@ -211,8 +223,54 @@ func _city_sampling() -> void:
 	main._govern()
 	_expect(is_equal_approx(main._keep._auto_s, sampled + 0.05) and main._keep._sec_t == 0.0,
 			"a short stale sample across a long tick gap earns no verdict time")
+	_blocking_load(main)
 	_population_drop(main)
 	main.free()
+
+
+func _blocking_load(main: TestGame) -> void:
+	var streamer := LoadFixture.new()
+	var key := Vector2i.ZERO
+	streamer.keys.append(key)
+	streamer._state[key] = {"s": SectorStreamer.QUEUED}
+	streamer.map = Main.MapBuilder.new()
+	streamer._sectors = Node3D.new()
+	streamer.map.add_child(streamer._sectors)
+	streamer.add_child(streamer.map)
+	root.add_child(streamer)
+	streamer.map.open_maps(streamer.keys, 1)
+	main.streamer = streamer
+	main._stats = main._make_stats()
+	var stats := main._stats
+	main.governor.reset(main._clock_s())
+	var played: float = main._keep._auto_s
+	var settle: float = main._keep._live_settle
+	stats._last_post = 1000000
+	stats._proc0 = 1012000
+	stats._pre = 1014000
+	stats._record_post_draw(1016000)
+	_expect(stats.last_ms == 16.0, "a previous draw is waiting when the forced sector load starts")
+	streamer._load_now(key)
+	main._govern()
+	_expect(streamer.loads == 1 and main.governor.sample_ms == 0.0 and main._keep._auto_s == played
+			and main._keep._sec_t == 0.0, "the load tick breaks continuity before that frame draws")
+	stats._proc0 = 1028000
+	stats._pre = 1412000
+	stats._record_post_draw(1416000)
+	_expect(stats.take_live()["worst"] == 400.0, "the overlay still measures the 400 ms blocking load")
+	main._govern()
+	_expect(main.governor.sample_ms == 0.0 and main.governor._n == 0 and main._keep._auto_s == played
+			and main._keep._live_settle == settle,
+			"the next tick discards the stalled draw interval from the governor and saved Auto verdict")
+	stats._proc0 = 1428000
+	stats._pre = 1430000
+	stats._record_post_draw(1432000)
+	main._govern()
+	_expect(main.governor.sample_ms == 16.0 and is_equal_approx(main._keep._auto_s, played + 0.016)
+			and is_equal_approx(main._keep._live_settle, settle - 0.016),
+			"the next clean draw resumes Auto sampling")
+	main.streamer = null
+	streamer.free()
 
 
 ## Exercise the real quality wiring on both sides of a live step. Resetting the governor
@@ -335,6 +393,7 @@ func _initialize() -> void:
 
 	await _experimental_guard()
 	_wall_windows()
+	_live_boundaries()
 	_live_steps()
 	_verdict_samples()
 	_choice_changes()
@@ -448,6 +507,37 @@ func _live_steps() -> void:
 	(r[0] as FakeMain).governor["held"] = false
 	_play(r[0], r[1], 100.0, 0.0)
 	_expect(not r[1]._auto_done, "released Auto needs its own full sample")
+
+
+func _live_boundaries() -> void:
+	Thermal.forced = Thermal.NONE
+	_fresh()
+	var run := _launch(Tiers.MEDIUM)
+	var m: FakeMain = run[0]
+	var keep: QualityKeep = run[1]
+	_live(m, keep, 45.0, 12.0)
+	_expect(m.quality == Tiers.MEDIUM and not keep._live_fps.is_empty(), "the first 45 s includes too few slow buckets to drop")
+	keep.frame(m, 0.0)
+	_expect(keep._live_fps.is_empty() and keep._sec_t == 0.0 and keep._live_settle == 0.0,
+			"opening the map clears the partial FPS window and preserves completed settle")
+	for i in 45:
+		_live(m, keep, 1.0, 12.0)
+		if m.quality == Tiers.LOW:
+			break
+	var initial_settle := keep._live_settle
+	_expect(m.quality == Tiers.LOW and initial_settle > 29.0, "the next 45 s at 12 fps drops to Low and starts its settle")
+	_live(m, keep, 10.5, 60.0)
+	var remaining := keep._live_settle
+	m.governor["held"] = true
+	_live(m, keep, 5.0, 60.0)
+	m.governor["held"] = false
+	_expect(is_equal_approx(remaining, initial_settle - 10.5) and remaining == keep._live_settle,
+			"a held governor freezes the partial settle at the new tier")
+	_live(m, keep, remaining + 75.0, 60.0)
+	_expect(keep._calm_up > 70.0, "calm play after settling starts a recovery streak")
+	keep.frame(m, 0.0)
+	_live(m, keep, 50.0, 60.0)
+	_expect(m.quality == Tiers.LOW, "calm segments separated by the map cannot combine into a raise")
 
 
 func _verdict_samples() -> void:
@@ -564,9 +654,10 @@ func _choice_changes() -> void:
 	_expect(keep._live_fps.is_empty() and is_zero_approx(keep._auto_s), "S4-18 choosing manual clears both Auto histories")
 	m._set_quality(Tiers.AUTO)
 	keep.chosen(m, false)
-	_live(m, keep, 20.0, 12.0, 0.83)
-	_expect(m.quality == Tiers.MEDIUM and keep._live_fps.is_empty() and keep._auto_s < QualityKeep.LIVE_SETTLE,
-			"S4-18 choosing Auto again gets a fresh settle period and tally")
+	_live(m, keep, 10.0, 12.0, 0.83)
+	_expect(m.quality == Tiers.MEDIUM and not keep._live_fps.is_empty() and keep._live_settle == 0.0
+			and is_equal_approx(keep._auto_s, 10.0),
+			"S4-18 rejoining Auto at the same tier starts a fresh window and tally without settling again")
 
 
 func LIVE_SETTLE() -> float:
