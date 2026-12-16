@@ -470,7 +470,6 @@ func leg() -> Dictionary:
 	return {"id": id, "goal": markers.destination, "left": left, "complete": complete}
 
 
-## Display distance only. A pending route or a previous goal cannot override current proximity.
 ## The distance text for one goal, shared by the arrow and the mission strip (A23, PT-88):
 ## the validated road metres of the live leg, else the straight line; the HUD keeps one
 ## figure per owner so the strip and the arrow never disagree.
@@ -480,6 +479,7 @@ static func display_text(main: Node, goal: Vector2, straight: int, owner := 0) -
 	return main.hud.status_metres(owner, display_metres(leg, goal, straight), goal)
 
 
+## Display distance only. A pending route or a previous goal cannot override current proximity.
 static func display_metres(snapshot: Dictionary, goal: Vector2, straight: int) -> int:
 	var left := float(snapshot.get("left", -1.0))
 	if int(snapshot.get("id", 0)) <= 0 or not goal.is_finite() or snapshot.get("goal", Vector2.INF) != goal or not is_finite(left) or left < 0.0:

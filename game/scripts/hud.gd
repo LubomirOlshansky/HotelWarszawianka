@@ -3396,10 +3396,12 @@ func _objective(text: String, badge: String) -> String:
 	var fs := _status_title.get_theme_font_size("font_size")
 	var prefix := badge + "  " if badge != "" else ""
 	var full := prefix + text
-	if full == _last_objective:
-		return _status_title.text
-	_last_objective = full
 	var w := _status_title.size.x
+	# Keyed on the width and size too: a text-size or layout change must re-fit the same words.
+	var key := "%s|%d|%d" % [full, roundi(w), fs]
+	if key == _last_objective:
+		return _status_title.text
+	_last_objective = key
 	if font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= w:
 		return full
 	var number := _house.search(text)
