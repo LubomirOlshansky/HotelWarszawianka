@@ -368,8 +368,12 @@ func _check_reflective_views(over: Callable) -> void:
 	g.wetness = 0.4
 	_expect(g.next_gpu(false) == 1, "wet inland Medium can cut a puddle reflection")
 	g.wetness = 0.0
-	camera.position.x = 225.0
-	camera.reset_physics_interpolation()
+	# No frame runs in a --script check, so a moved camera keeps its old frustum:
+	# look at the river with a second camera placed before it enters the tree.
+	var river_cam := camera.duplicate() as Camera3D
+	river_cam.position.x = 225.0
+	map.add_child(river_cam)
+	g.water_visible = map.water_in_view.bind(river_cam)
 	g.apply_level(Tiers.MEDIUM, 0.0, false)
 	_run(g, 0.0, 8.0, over, Callable(), false)
 	_expect(g.gpu == 1 and g.cpu == Governor.TOP and g.reflection_steps(g.gpu) == 4,
