@@ -6269,14 +6269,6 @@ func _drop_food_pickup(expired := false) -> bool:
 	return true
 
 
-## Resolve after registering the goal, so a handover cannot reuse yesterday's measurement.
-func _display_distance(goal: Vector2, straight: int, owner := 0) -> String:
-	var route := get_node_or_null("target_route")
-	var leg: Dictionary = route.leg() if route != null else {}
-	var metres := preload("res://scripts/target_route.gd").display_metres(leg, goal, straight)
-	return hud.status_metres(owner, metres, goal)
-
-
 ## The arrow and minimap dot for the mission target.
 func _show_target() -> void:
 	_free_now = false
@@ -6297,7 +6289,7 @@ func _show_target() -> void:
 		# is too, and for the ladder's next rung (`main_target`), and a race's gets no camera look
 		# (`target_source`).
 		_put_target(Vector2(ap.x, ap.z), act.target_colour(), act.main_target(_guide_on()), str(act.get_instance_id()), false, ap.y)
-		var display := _display_distance(Vector2(ap.x, ap.z), ma, act.get_instance_id())
+		var display := preload("res://scripts/target_route.gd").display_text(self, Vector2(ap.x, ap.z), ma, act.get_instance_id())
 		var label := act.target_label(ma)
 		hud.set_target(on_a, display if label == "%d m" % ma else label, act.target_colour(), ma > 12 and act.target_arrow())
 		_new_target(act.target_source(), ap)
@@ -6315,7 +6307,7 @@ func _show_target() -> void:
 		var mj := roundi(Vector2(j.x - at_j.x, j.z - at_j.z).length())
 		var on_j := cam.unproject_position(j + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
 		_put_target(Vector2(j.x, j.z), jobs.target_colour(), _guide_on(), "next job", false, j.y)
-		hud.set_target(on_j, _display_distance(Vector2(j.x, j.z), mj), jobs.target_colour(), mj > 12)
+		hud.set_target(on_j, preload("res://scripts/target_route.gd").display_text(self, Vector2(j.x, j.z), mj), jobs.target_colour(), mj > 12)
 		_new_target("job", j)
 		return
 	# G12 part 2: the quest pin picked on the full map, while nothing else is on; reached, it goes.
@@ -6346,7 +6338,7 @@ func _show_target() -> void:
 			var cq: Color = quest_pin["colour"]
 			var level: float = yq - 3.5 if cassette else map.terrain_height(qp.x, qp.y)
 			_put_target(qp, cq, false, "track:%d" % tracking.generation, str(quest_pin["group"]) in Lines.MOVING, level)
-			hud.set_target(on_q, _display_distance(qp, mq, jobs.get_instance_id() if jobs != null and quest_pin.get("order", false) else 0), cq, mq > 12)
+			hud.set_target(on_q, preload("res://scripts/target_route.gd").display_text(self, qp, mq, jobs.get_instance_id() if jobs != null and quest_pin.get("order", false) else 0), cq, mq > 12)
 			return
 	# Loop 3h slice 4: the guide's arrow (the first stand, the boulevard tape, Powiśle, the garage).
 	if first10 != null and first10.hint_shown():
@@ -6356,7 +6348,7 @@ func _show_target() -> void:
 		var on_f := cam.unproject_position(fp + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
 		if mf > 12: first10.hint_presented()
 		_put_target(Vector2(fp.x, fp.z), First10.HINT_COLOUR, true, "guide", false, fp.y)
-		hud.set_target(on_f, "%s %s" % [first10.hint_word, _display_distance(Vector2(fp.x, fp.z), mf)], First10.HINT_COLOUR, mf > 12)
+		hud.set_target(on_f, "%s %s" % [first10.hint_word, preload("res://scripts/target_route.gd").display_text(self, Vector2(fp.x, fp.z), mf)], First10.HINT_COLOUR, mf > 12)
 		return
 	# The main line's nudge (main_nudge.gd): now and then, while nothing else is on, the gold edge
 	# arrow to the next rival or the final's start; the minimap keeps its star (no side pin).

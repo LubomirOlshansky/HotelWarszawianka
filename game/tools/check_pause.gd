@@ -32,7 +32,6 @@ const Gamepad := preload("res://scripts/gamepad.gd")
 const Main := preload("res://scripts/main.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const PauseMenu := preload("res://scripts/pause_menu.gd")
-const Lang := preload("res://scripts/lang.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
 const OWNER := "res://scripts/pause_reasons.gd"
 const MAIN := "res://scripts/main.gd"
@@ -311,6 +310,7 @@ func _menu_snapshot() -> void:
 	main.hud.markers.destination = Vector2(265, 0)
 	main.hud.markers.target_generation = 1
 	route._measured_leg = 1
+	route._measured_goal = main.hud.markers.destination
 	route.road_m = 343.0
 	main.jobs = Main.Jobs.new()
 	main.jobs.is_job = true
