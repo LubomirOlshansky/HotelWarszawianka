@@ -480,7 +480,20 @@ func _next_ticket(nx: Dictionary, short := false) -> void:
 	var bt := HBoxContainer.new()
 	bt.add_theme_constant_override("separation", UiKit.px(6.0, pt))
 	col.add_child(bt)
-	var go := _button("next", Rules.words("b_guide"), UiKit.Kind.PRIMARY, 0.0)
+	var go := _button("next", ["", ""], UiKit.Kind.PRIMARY, 0.0)
+	var verb := _label(Rules.words(nx["verb"]), "label")
+	verb.name = "verb"
+	var verb_font := UiKit.caps_font(600, 0.8, pt)
+	var verb_size := UiKit.px(12.5, pt)
+	verb.add_theme_font_override("font", verb_font)
+	verb.add_theme_font_size_override("font_size", verb_size)
+	verb.add_theme_color_override("font_color", UiKit.ON_GOLD)
+	verb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	verb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	go.accessibility_name = verb.text
+	go.custom_minimum_size.x = verb_font.get_string_size(verb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, verb_size).x + 8.0 * pt
+	go.add_child(verb)
+	verb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	go.size_flags_stretch_ratio = 1.3
 	go.pressed.connect(func() -> void: next_pressed.emit(str(nx["kind"]), str(nx["id"])))
@@ -491,8 +504,8 @@ func _next_ticket(nx: Dictionary, short := false) -> void:
 	bt.add_child(qs)
 	for b: Button in [go, qs]:
 		b.custom_minimum_size.y = (40.0 if short else 44.0) * pt
-		b.add_theme_font_override("font", UiKit.caps_font(600, 0.8, pt))
-		b.add_theme_font_size_override("font_size", UiKit.px(12.5, pt))
+	qs.add_theme_font_override("font", verb_font)
+	qs.add_theme_font_size_override("font_size", verb_size)
 	_body.add_child(t)
 
 

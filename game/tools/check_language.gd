@@ -28,6 +28,8 @@ const SettingsPanel := preload("res://scripts/settings_panel.gd")
 const Title := preload("res://scripts/title.gd")
 const Credits := preload("res://scripts/credits.gd")
 const Ladder := preload("res://scripts/ladder.gd")
+const PhoneRules := preload("res://scripts/phone_rules.gd")
+const PhoneHub := preload("res://scripts/phone_hub.gd")
 const SCRATCH := "user://language_check.cfg"
 
 ## A sample for each surface: the Polish text, the English text. Unique words, so a leak is found
@@ -65,6 +67,7 @@ func _run() -> void:
 		await _check_hud(code)
 		await _check_panel(code)
 		await _check_title(code)
+		await _check_phone_pickup(code)
 		_check_stock(code)
 	await _check_open_card()
 	Lang.set_code(Lang.PL)
@@ -79,6 +82,22 @@ func _run() -> void:
 
 
 ## A story decision stays owned and actionable when its words change under Settings.
+## The accepted pickup carries a localized heading and its View pickup action.
+func _check_phone_pickup(code: String) -> void:
+	var hub := PhoneHub.new()
+	hub.safe = Rect2(0, 0, 956, 419)
+	root.add_child(hub)
+	var pin := {"id": "stand", "pl": "Budka", "en": "Stand", "colour": Color.RED, "order": true}
+	hub.open(PhoneRules.model({"pin": pin}))
+	await process_frame
+	var content := _joined(hub)
+	var heading := "ODBIÓR" if code == Lang.PL else "PICKUP"
+	var action := "ZOBACZ ODBIÓR" if code == Lang.PL else "VIEW PICKUP"
+	if not _texts(hub).has(heading) or not _texts(hub).has(action) or content.contains("k_pickup"):
+		_fail("[%s] Phone pickup should show %s and %s (%s)" % [code, heading, action, content])
+	hub.free()
+
+
 func _check_open_card() -> void:
 	Lang.set_code(Lang.PL)
 	var hud := Hud.new()
