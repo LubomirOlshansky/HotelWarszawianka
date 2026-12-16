@@ -119,12 +119,12 @@ def build_features():
     nb = [-0.64, -0.77] # northbound Plac Bankowy direction (towards Solidarności)
     el = [0.87, -0.50]  # eastbound Elektoralna approaching Plac Bankowy
     symbols = [
-        {"k": "arrow", "t": "R", "x": -1431.8, "z": -945.2, "d": sb, "src": TAG},
-        {"k": "arrow", "t": "T", "x": -1429.0, "z": -947.4, "d": sb, "src": TAG},
+        {"k": "arrow", "t": "R", "x": -1432.31, "z": -944.74, "d": sb, "src": TAG},
+        {"k": "arrow", "t": "T", "x": -1429.74, "z": -946.74, "d": sb, "src": TAG},
         {"k": "arrow", "t": "LT", "x": -1426.2, "z": -949.6, "d": sb, "src": TAG},
-        {"k": "arrow", "t": "T", "x": -1445.2, "z": -968.2, "d": sb, "src": TAG},
+        {"k": "arrow", "t": "T", "x": -1444.0, "z": -969.21, "d": sb, "src": TAG},
         {"k": "arrow", "t": "T", "x": -1442.4, "z": -970.4, "d": sb, "src": TAG},
-        {"k": "arrow", "t": "L", "x": -1416.2, "z": -955.0, "d": nb, "src": TAG},
+        {"k": "arrow", "t": "L", "x": -1415.87, "z": -955.25, "d": nb, "src": TAG},
         {"k": "arrow", "t": "T", "x": -1413.4, "z": -957.2, "d": nb, "src": TAG},
         {"k": "arrow", "t": "T", "x": -1410.6, "z": -959.4, "d": nb, "src": TAG},
         {"k": "arrow", "t": "T", "x": -1432.0, "z": -976.5, "d": nb, "src": TAG},
@@ -176,13 +176,68 @@ def build_parked_cars():
     return cars
 
 
+def _cross(a, b, c, e):
+    def o(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    return o(a, b, c) * o(a, b, e) < 0 and o(c, e, a) * o(c, e, b) < 0
+
+
+def trim_to_kerbs(marks, kerbs, gap=0.4):
+    """Edge lines never run over a kerb (road_smooth's edge-lines-across-kerbs ratchet): a segment
+    that crosses a kerb is cut there and each half stops `gap` m short of it."""
+    ks = []
+    for k in kerbs:
+        q = k["p"]
+        pts = [(q[i], q[i + 1]) for i in range(0, len(q) - 1, 2)]
+        ks += list(zip(pts, pts[1:]))
+    out = []
+    for m in marks:
+        if m["k"] != "edge":
+            out.append(m)
+            continue
+        q = m["p"]
+        pts = [(q[i], q[i + 1]) for i in range(0, len(q) - 1, 2)]
+        cur = [pts[0]]
+        for a, b in zip(pts, pts[1:]):
+            hit = None
+            for c, e in ks:
+                if _cross(a, b, c, e):
+                    ux, uz = e[0] - c[0], e[1] - c[1]
+                    dx, dz = b[0] - a[0], b[1] - a[1]
+                    den = dx * uz - dz * ux
+                    if abs(den) < 1e-9:
+                        continue
+                    t = ((c[0] - a[0]) * uz - (c[1] - a[1]) * ux) / den
+                    hit = t if hit is None else min(hit, t)
+            if hit is None:
+                cur.append(b)
+                continue
+            L = math.hypot(b[0] - a[0], b[1] - a[1])
+            t0, t1 = max(0.0, hit - gap / L), min(1.0, hit + gap / L)
+            cur.append((round(a[0] + (b[0] - a[0]) * t0, 2), round(a[1] + (b[1] - a[1]) * t0, 2)))
+            if len(cur) > 1:
+                out.append({"k": "edge", "p": flat(cur), "src": TAG})
+            cur = [(round(a[0] + (b[0] - a[0]) * t1, 2), round(a[1] + (b[1] - a[1]) * t1, 2)), b]
+        if len(cur) > 1:
+            out.append({"k": "edge", "p": flat(cur), "src": TAG})
+    return out
+
+
+def _replace_tagged(items, new):
+    """`items` without this script's rows, `new` put where the old rows began (the end on a first
+    run), so a later pass that appends rows never makes this one reorder the list."""
+    at = next((i for i, x in enumerate(items) if x.get("src") == TAG), len(items))
+    before = [x for x in items[:at] if x.get("src") != TAG]
+    after = [x for x in items[at:] if x.get("src") != TAG]
+    return before + new + after
+
+
 def apply(data):
     """Idempotently replace this script's markings and symbols on `data`."""
     marks, syms = build_features()
-    old_m = [m for m in data.get("markings", []) if m.get("src") != TAG]
-    old_s = [s for s in data.get("symbols", []) if s.get("src") != TAG]
-    data["markings"] = old_m + marks
-    data["symbols"] = old_s + syms
+    marks = trim_to_kerbs(marks, data.get("kerbs", []))
+    data["markings"] = _replace_tagged(data.get("markings", []), marks)
+    data["symbols"] = _replace_tagged(data.get("symbols", []), syms)
     data[STAMP] = VERSION
     return f"{len(marks)} markings, {len(syms)} symbols"
 
@@ -195,6 +250,7 @@ def main(argv):
     data = json.loads(path.read_text(encoding="utf-8"))
     if check:
         marks, syms = build_features()
+        marks = trim_to_kerbs(marks, data.get("kerbs", []))
         got_m = [m for m in data.get("markings", []) if m.get("src") == TAG]
         got_s = [s for s in data.get("symbols", []) if s.get("src") == TAG]
         ok = data.get(STAMP) == VERSION and got_m == marks and got_s == syms

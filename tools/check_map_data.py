@@ -128,10 +128,10 @@ from bake_sectors import apply_lot_edits
 # kerbs 9500 are recorded. Before: 129 / 46 / 9512.
 # Plac Bankowy car park (2026-12-15, tools/bankowy_ground.py + road_objects.json bankowy_carpark):
 # 43 authored parking bays replace 8 old west-row cars (+35 cars = +140 values: parked 21560 -> 21700),
-# 113 markings (bay lines, hatched borders/islands, edge lines: 13110 -> 13223) and 11 turn arrows
+# 117 markings (bay lines, hatched borders/islands, edge lines: 13110 -> 13227) and 11 turn arrows
 # (symbols 3827 -> 3838).
 EXPECTED = {"trees3d": 308982, "pois": 7527, "trees3d_crown": 51497, "parked": 21700,
-            "surfaces": 1618, "markings": 13223, "symbols": 3838, "lamps": 11572,
+            "surfaces": 1618, "markings": 13227, "symbols": 3838, "lamps": 11572,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # City objects plan step 5 (2026-11-14, tools/object_types.py): the share of fence metres whose type
 # is only the default (`tc: default`) may only go down. The pass run on this map without OSM context
