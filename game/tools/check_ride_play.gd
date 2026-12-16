@@ -989,12 +989,15 @@ func _check_food_order_hold() -> void:
 	if _on_offer():
 		hud.press(1)
 		q._offer_in = 0.1
-	game.quest_pin = {}
+	game._quit_quest()
+	_ok(game.quest_pin.is_empty() and not game.activities.automatic_offers_held(), "confirmed pickup quit releases the director")
 	_secs(0.5)
 	_ok(_on_offer(), "Łuber offers a ride after the food order hold ends")
 	hud.press(1)
 	game.quest_pin = {"id": "food", "at": HOME, "order": true}
 	_ok(not q.take_peeked(offer) and _is_idle(), "Łuber revalidates a peeked ride on TAKE during a food order")
+	game.tracking._order_ms -= int((Main.Lines.ORDER_HOLD + 1.0) * 1000.0)
+	_ok(q.can_request() and not game.activities.automatic_offers_held(), "expiry restores ride requests")
 	game.free()
 
 
@@ -1640,6 +1643,7 @@ func _through_to_card(n: int) -> Dictionary:
 ## A receipt previews once without requesting a second passenger under the first.
 func _next_trip(n: int) -> void:
 	_rig()
+	q.story_line = func() -> Array: return []
 	var count: int = q._offers
 	var old := _through_to_card(n)
 	var trip: Dictionary = q._next_ride.duplicate(true)
@@ -1673,6 +1677,12 @@ func _next_trip(n: int) -> void:
 	_ok(q._next_ride.is_empty() and hud.buttons == 0, "no new area, no repeat ride advertised")
 	q.primary()
 	_rig()
+	q.story_line = func() -> Array: return ["Kebabulo", "Kebabulo"]
+	_through_to_card(n)
+	_ok(q._next_ride.is_empty() and hud.body.contains("Kebabulo") and hud.buttons == 0, "pending story before repeat ride")
+	q.primary()
+	_rig()
+	q.story_line = func() -> Array: return ["Kebabulo", "Kebabulo"]
 	q.chosen_pin = func() -> Dictionary: return {"pl": "TEST", "en": "TEST"}
 	_through_to_card(n)
 	_ok(q._next_ride.is_empty() and hud.body.contains("TEST") and hud.buttons == 0, "chosen pin ahead of another fare")

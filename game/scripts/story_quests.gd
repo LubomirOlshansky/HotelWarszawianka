@@ -31,6 +31,7 @@ extends Node
 ##   past midnight; Vector2(-1, -1): any time), days: Array of weekdays (1 Monday .. 7 Sunday;
 ##   [] any day; a night past midnight counts as the day before, as rave.gd's night_day),
 ##   call: Callable() -> bool (phone now), meet: Callable() -> bool (start in person, here),
+##   play: optional Callable() -> bool (put through a PLAY call with its own start requirements),
 ##   ready: optional Callable() -> bool (check required places and equipment before calling),
 ##   busy: Callable() -> bool (under way), idle: Callable() -> bool (can start now: not ringing,
 ##   not cooling down after a card), jump: bool (default true: outside its hours the friend still
@@ -49,6 +50,7 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const Lang := preload("res://scripts/lang.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const Tajny := preload("res://scripts/tajny_klient.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 
 ## Within this many metres of a start (and slower than GREET_KMH) the friend walks up.
@@ -82,13 +84,13 @@ const OWED_MAX := 300.0
 ## The handoff's PÓŹNIEJ (activity.gd `hand_off`): the owed friend phones after this many free seconds
 ## instead of OWED_CALL, so "later" is not six seconds.
 const OWED_LATER := 60.0
-## Chapters that may start from the helicopter (DESKA: it lands by the court; the Bartek tow card hands off to it).
+## Chapters whose PLAY can start from the helicopter (DESKA: the tow card hands off to it in flight).
 const AIR_OK := ["padel"]
 
 var hud: CanvasLayer
 ## () -> [position: Vector3, km/h, flying: bool]
 var vehicle: Callable
-## () -> bool: nothing else on and no card up (main.gd `_story_free`).
+## () -> bool: nothing else on and no card up (wired in main.gd).
 var free_now: Callable = func() -> bool: return true
 ## Why the friend may not walk up now ("" when free): logged with --stories-log, once per reason.
 var why_blocked: Callable
@@ -98,6 +100,7 @@ var why_blocked: Callable
 var start_block: Callable = func() -> String: return ""
 ## Director's player gate for PLAY, including a preview while the previous result is closing.
 var play_block: Callable
+var automatic_call: Callable
 ## The opening owns its checkpoint and call clock. Keep it out of defs and the owed-call queue.
 var _opening: Callable
 var _last_why := ""
@@ -499,6 +502,8 @@ func step() -> void:
 		return
 	if not greet_ready(at, defs[near]["at"], float(v[1]), flying):
 		return
+	if automatic_call.is_valid() and not bool(automatic_call.call(_meet_owner(defs[near]))):
+		return
 	if not bool(free_now.call()):
 		if log_on and why_blocked.is_valid():
 			var why := str(why_blocked.call())
@@ -679,8 +684,11 @@ func _resolve(id: String, playing: bool, closing: Activity = null) -> Callable:
 		var i := find(id)
 		if i < 0 or not shown(defs[i]):
 			return Callable()
-		call = defs[i].get("call", Callable())
-		air_ok = bool(defs[i].get("air_ok", false))
+		var def := defs[i]
+		call = def.get("call", Callable())
+		if playing:
+			call = def.get("play", call)
+			air_ok = bool(def.get("air_ok", false))
 		var idle: Callable = defs[i].get("idle", Callable())
 		if idle.is_valid() and not bool(idle.call()):
 			return Callable()
@@ -694,7 +702,7 @@ func _resolve(id: String, playing: bool, closing: Activity = null) -> Callable:
 		return Callable()
 	if (closing == null or not play_block.is_valid()) and str(start_block.call()) != "":
 		return Callable()
-	if playing and play_block.is_valid() and str(play_block.call(act, closing, true)) != "":
+	if playing and play_block.is_valid() and str(play_block.call(act, closing, true, air_ok)) != "":
 		return Callable()
 	return call
 
@@ -721,6 +729,8 @@ func _dispatch(id: String, playing: bool, source := "quests") -> bool:
 	if not call.is_valid():
 		return false
 	var act := call.get_object() as Activity
+	if source == "call" and automatic_call.is_valid() and not bool(automatic_call.call(act)):
+		return false
 	var h := StoryArc.hour(id)
 	if playing and h >= 0.0 and StoryArc.number(id) > 1 and skip_to.is_valid():
 		skip_to.call(h)
@@ -753,26 +763,75 @@ func later(id: String) -> void:
 	_log("%s: later, its friend phones in %.0f s of free play" % [id, _owed_in])
 
 
-## The story star's facts (main_line.gd `story`): the next chapter (story_arc.gd, from the save's
-## `intro` and `jobs`), its words, and its start here (INF for a chapter with no place or not shown).
-## The star's goal line for the last (chapter, has-a-place) pair: main.gd asks 4 times a second
-## (MainLine.STEP_EVERY), the words change only when the chapter or its place does.
-var _star_key := ""
-var _star_line: Array = ["", ""]
-
-
-func star_facts(intro: Dictionary, jobs: Dictionary, busy: bool) -> Dictionary:
-	var id := StoryArc.next_id(intro, jobs)
+## Cheap visibility gate for optional prompts. Start restrictions never hide a chapter.
+func has_guidance() -> bool:
+	if wallet == null:
+		return false
+	var id := StoryArc.next_id(wallet.intro, wallet.jobs)
+	if id == StoryArc.TAJNY_KEY:
+		return _opening.is_valid() and bool(_opening.get_object().active)
 	var i := find(id)
-	var at: Vector2 = defs[i].get("at", Vector2.INF) if i >= 0 and shown(defs[i]) else Vector2.INF
-	var key := "%s|%s" % [id, at != Vector2.INF]
-	if key != _star_key:
-		_star_key = key
-		var c := StoryArc.chapter(id)
-		var qb: GDScript = load("res://scripts/quest_book.gd")  # not preloaded: quest_book preloads this script
-		_star_line = qb.fmt("star_line" if at != Vector2.INF else "star_calls",
-				[StoryArc.number(id), c.get("title", ["", ""]), c.get("friend", ["", ""])]) if id != "" else ["", ""]
-	return {"story_next": id, "story_n": StoryArc.number(id), "story_line": _star_line, "story_at": at, "busy": busy}
+	return i >= 0 and shown(defs[i])
+
+
+## One preview for the map, phone and receipts. An absent chapter has no recommendation.
+## A temporary start gate changes the action while keeping the chapter on screen.
+func next_guidance(closing: Activity = null, held := false, missed := false) -> Dictionary:
+	if wallet == null:
+		return {}
+	var id := StoryArc.next_id(wallet.intro, wallet.jobs)
+	var i := find(id)
+	var at := Vector2.INF
+	if id == StoryArc.TAJNY_KEY:
+		if not _opening.is_valid() or not _opening.get_object().active:
+			return {}
+	elif i < 0 or not shown(defs[i]):
+		return {}
+	else:
+		at = defs[i].get("at", Vector2.INF)
+	var action := "play"
+	if held or not playable(id, closing):
+		action = "blocked"
+	elif id == StoryArc.TAJNY_KEY and int(wallet.intro.get(id, 0)) == 0:
+		action = "call"
+		if missed:
+			action = "callback"
+		elif not wallet.intro.has(StoryArc.OPENING_RULES) and _opening.get_object().waiting_after_refusal():
+			action = "later"
+		elif not wallet.intro.has(StoryArc.OPENING_RULES) and wallet.keep.has(Tajny.WIN_CALL_KEY) and not Tajny.calls_stopped(wallet.intro):
+			action = "pending"
+	var c := StoryArc.chapter(id)
+	return {"id": id, "n": StoryArc.number(id), "of": StoryArc.ids().size(), "title": c.title,
+			"friend": c.friend, "at": at, "action": action}
+
+
+## Redraws query the same chapter four times a second. Only its action may have changed.
+var _line_id := ""
+var _chapter_line: Array = []
+
+
+func _line_for(g: Dictionary) -> Array:
+	if g.id != _line_id:
+		var qb: GDScript = load("res://scripts/quest_book.gd")  # quest_book preloads this script
+		_line_id = g.id
+		_chapter_line = qb.fmt("star_chapter", [g.title, g.friend])
+	return _chapter_line
+
+
+## An ordinary receipt names the next chapter without accepting a new job.
+func receipt_line(closing: Activity) -> Array:
+	var g := next_guidance(closing)
+	if g.is_empty():
+		return []
+	return _line_for(g)
+
+
+## The map can show a chapter without inventing a destination or promising a call.
+func star_facts(busy: bool, held := false) -> Dictionary:
+	var g := next_guidance(null, held)
+	if g.is_empty():
+		return {}
+	return {"story_next": g.id, "story_n": g.n, "story_line": _line_for(g), "story_at": g.at, "busy": busy}
 
 
 ## True while the friend talks in person (the card is ours).

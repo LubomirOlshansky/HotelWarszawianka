@@ -37,6 +37,8 @@ const TAJNY_WON := "tajny_won"
 ## means the save saw it, so money or a job earned since never counts chapter 1 as done (Astra #2).
 const TAJNY_OWED := "tajny_owed"
 const TAJNY_NO := "tajny_no"
+## Careers governed by the opening contract keep their chapter obligation even after other work pays.
+const OPENING_RULES := "opening_rules"
 
 static var _data: Dictionary = {}
 
@@ -90,7 +92,7 @@ static func is_done(id: String, intro: Dictionary, jobs: Dictionary) -> bool:
 		var stage := int(intro.get(TAJNY_KEY, 0))
 		if stage >= TAJNY_DONE:
 			return true
-		if stage > 0 or intro.has(TAJNY_OWED) or intro.has(TAJNY_NO):
+		if stage > 0 or intro.has(OPENING_RULES) or intro.has(TAJNY_OWED) or intro.has(TAJNY_NO):
 			return false
 		return intro.has("done") or _jobs_total(jobs) > 0
 	return false

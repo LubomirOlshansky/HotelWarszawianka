@@ -23,6 +23,7 @@ const StoryArc := preload("res://scripts/story_arc.gd")
 const Title := preload("res://scripts/title.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Hud := preload("res://scripts/hud.gd")
+const Main := preload("res://scripts/main.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const SettingsPanel := preload("res://scripts/settings_panel.gd")
 ## The A/B switches that live on the DEV page only (the Fable critique's list).
@@ -46,6 +47,7 @@ func _initialize() -> void:
 	_map_coach()
 	_save()
 	await _title()
+	_offer_refusal()
 	await _spotlight()
 	await _dev()
 	if _problems == 0:
@@ -55,6 +57,40 @@ func _initialize() -> void:
 	else:
 		print("check_hints: FAILED (%d of %d facts)" % [_problems, _facts])
 		quit(1)
+
+
+## Answering the ring leaves the call gap alone, and refusing the offer still teaches the phone.
+func _offer_refusal() -> void:
+	var game := Main.new()
+	var hud := Hud.new()
+	root.add_child(hud)
+	hud.set_vehicle_shown(true)
+	game.hud = hud
+	game.hints = Hints.new()
+	game.wallet = Wallet.new()
+	game.wallet.persistent = false
+	game.car = Main.Car.new()
+	game.missions = Main.Missions.new()
+	var t := Main.TajnyKlient.new()
+	game.tajny = t
+	t.wallet = game.wallet
+	t.hud = hud
+	t.dialogue_node = Main.Dialogue.new()
+	root.add_child(t.dialogue_node)
+	t._beacon = Node3D.new()
+	t.add_child(t._beacon)
+	_expect(t.ring() and hud.press_card(0) and t.phase == Main.Activity.Phase.OFFER, "AS05: answering shows Kebabulo's offer")
+	_expect(hud.press_card(1) and t.declines == 1 and hud.messages.declines == 0,
+			"AS05: NOT NOW saves an explicit refusal without extending the call gap")
+	game._hints_frame(Hints.GAP + 0.2)
+	_expect(game.hints.current == "phone", "AS05: the phone tutorial follows the refused offer in free driving")
+	t.dialogue_node.free()
+	t.free()
+	game.car.free()
+	game.missions.free()
+	game.wallet.free()
+	game.free()
+	hud.free()
 
 
 func _tip_count() -> int:

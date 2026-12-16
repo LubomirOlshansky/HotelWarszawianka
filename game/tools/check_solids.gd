@@ -267,7 +267,13 @@ const TOTAL := 43589
 ## half): 43279 → 43191, `--record` on a fresh bake of the head merged with main (the same).
 ## 2026-12-11 take 5 (Gemini's rebuild of the four houses: deck loggias and the café arch as their own
 ## pieces): 43191 → 43199, measured on a fresh bake of the head merged with main (#1530).
-const TOTAL_TYPED := 43199
+## 2026-12-14 Aleje + Smolna reel models (#1594: SOWA moved, Aleje 2/4/4a/6, museum courts, Nowy Świat
+## 15/17, Aleje 28, Pałac Branickich, Smolna 10-36 each its own site instead of generic blocks):
+## 43199 → 42957, `--record` on a fresh bake of the head merged with main; then 42957 → 42971 with
+## Smolna 23 back as its own site and the SOWA, Aleje 6 and Smolna 11 ground floors (same way).
+## 2026-12-15 the Jarmark's crystal entrance tree (#1623): its eight-sided car ring, 8 edges of two
+## faces each: 42971 → 42987 (the CI's fresh bake confirms it on the PR).
+const TOTAL_TYPED := 42987
 
 var problems: Array[String] = []
 var verbose := false

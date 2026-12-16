@@ -762,7 +762,7 @@ const SKINS := [
 	# OSM blocks (the square and the octagon on it, both centred there).
 	{"key": "sw_anna", "osm": "Kościół pw. Świętej Anny", "model": true, "runs": [[-689.2, -1379.6]], "mode": M_MONUMENT,
 			"wall": "#e6dcc4", "roof": "#6f9f8a"},
-	{"key": "sw_krzyz", "osm": "Kościół pw. Świętego Krzyża", "mode": M_MONUMENT, "wall": "#e3d9c0", "roof": "#5d6e64"},
+	{"key": "sw_krzyz", "osm": "Kościół pw. Świętego Krzyża", "model": true, "mode": M_MONUMENT, "wall": "#ebe4d2", "roof": "#6fa892"},
 	{"key": "staszic", "osm": "Pałac Staszica", "mode": M_MONUMENT, "wall": "#e6dcc4", "roof": "#6a8f80"},
 	{"key": "wszystkich", "osm": "Kościół Wszystkich Świętych", "model": true, "mode": M_MONUMENT, "wall": "#c6b186", "roof": "#96b8a4"},
 	{"key": "wizytki", "osm": "Kościół Wizytek", "model": true, "mode": M_MONUMENT, "wall": "#ecdfc0", "roof": "#6d8f7f"},
@@ -1656,7 +1656,7 @@ const KRAS_AXIS := Vector2(0.5592, 0.8290)
 
 # --- from landmarks/plac.gd -------------------------------------------------------------------------
 
-const MUZEUM_STONE := Color("#cdbfa1")  # photos 1-4: warm sandstone, a little yellower than before
+const MUZEUM_STONE := Color("#dbd0b2")  # F's day photo (2026-12-14): pale cream sandstone
 
 
 ## The reel's era (1930, 2026 or 2030), set by dev_flags.gd's --era=YEAR on the runtime
@@ -1783,6 +1783,7 @@ var embankment: Array[PackedVector2Array] = []
 
 # --- from landmarks/railway.gd ----------------------------------------------------------------------
 
+const POW_CUT_LIGHT := Color("#ddeeff")   # the stair soffit and platform lip at the upper pavilion
 const POW_LOW_C := Vector2(401.3, -8.8)   # the round pavilion's true circle centre (OSM fit r=8.56 m, RMSE 0.08 m, confirmed on 3D Tiles top)
 
 ## Selects the filmed terrace layout before the runtime landmark meshes are built.

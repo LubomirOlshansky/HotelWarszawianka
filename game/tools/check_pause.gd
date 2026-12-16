@@ -20,7 +20,7 @@ extends SceneTree
 ##   B4 the same with Esc closing the map;
 ##   B5 Esc closes the garage card: the game runs;
 ##   B6 the map alone: paused while it is up, running after Esc;
-##   B7 the settings card alone (Esc opens it, Esc closes it): paused while it is up, running after;
+##   B7 the pause screen (Esc opens it, Esc or Android Back resumes) and its USTAWIENIA route to the settings card: paused while up, running after;
 ##   B8 the HUD hidden (Kemal's counter, padel): Esc and Android Back open nothing, the game runs.
 ##
 ##   godot --headless --path game --script res://tools/check_pause.gd
@@ -28,6 +28,7 @@ extends SceneTree
 
 const Main := preload("res://scripts/main.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
+const PauseMenu := preload("res://scripts/pause_menu.gd")
 const OWNER := "res://scripts/pause_reasons.gd"
 const MAIN := "res://scripts/main.gd"
 ## Frames the game gets to build the prebuilt city and open the garage card.
@@ -157,9 +158,17 @@ func _scripts() -> void:
 	var reload_at := again.find("reload_current_scene")
 	_ok(all_at >= 0 and reload_at > all_at and main.count("_pause.release_all()") == 1, "_on_new_game does not let go of every reason before the scene reloads")
 	# The cards' own functions.
-	_ok(_body(main, "func _open_settings() -> void:").contains("_pause.hold(PauseReasons.SETTINGS)") \
+	var open_settings := _body(main, "func _open_settings(menu := false) -> void:")
+	_ok(open_settings.contains("_pause.hold(PauseReasons.SETTINGS)") \
 			and _body(main, "func _close_settings() -> void:").contains("_pause.release(PauseReasons.SETTINGS)"), "the settings card's hold and release are not in _open_settings and _close_settings")
-	_ok(_body(main, "func _open_settings() -> void:").contains("if not hud.visible:"), "_open_settings opens the card behind a hidden HUD (S1-2)")
+	_ok(open_settings.contains("if not hud.visible:"), "_open_settings opens the card behind a hidden HUD (S1-2)")
+	# Screens v3: the pause screen holds its own reason, behind the same guards, and every row of it
+	# lets go of that reason before it opens the next card (pause_menu.gd `bind`).
+	_ok(open_settings.contains("_pause.hold(PauseReasons.MENU)") and open_settings.contains("hud.pause_open()")
+			and main.contains("_pause.release(PauseReasons.MENU)"), "the pause screen's hold and release are not in main.gd")
+	var pm := FileAccess.get_file_as_string("res://scripts/pause_menu.gd")
+	var bind := _body(pm, "func bind(host: Node, release: Callable) -> void:")
+	_ok(bind.contains("release.call()") and bind.contains("resumed.connect(leave)") and bind.count("leave.call()") == 4, "a pause screen row opens a card without letting go of the pause screen's reason")
 	_ok(_body(main, "func _open_full_map() -> void:").contains("_pause.hold(PauseReasons.MAP)") \
 			and _body(main, "func _close_full_map() -> void:").contains("_pause.release(PauseReasons.MAP)"), "the full map's hold and release are not in _open_full_map and _close_full_map")
 
@@ -224,9 +233,13 @@ func _play() -> void:
 	var p: PauseReasons = _game._pause
 	var hud: CanvasLayer = _game.hud
 	_ok(paused and p.held(PauseReasons.GARAGE) and not p.held(PauseReasons.MAP), "B1 the garage card is open and the game is not paused for it")
-	# B2, B3: the map over the card, closed by its ✕.
+	# B2, B3: the map over the card (screens v3: the card stands alone, no minimap under it, so the
+	# map comes by M or the pad's map button: main._open_full_map), closed by its ✕.
 	await _tap_minimap()
-	_ok(hud.full_map_open() and _garage_open(), "B2 a tap on the minimap under the garage card did not open the full map over it")
+	_ok(not hud.full_map_open() and _garage_open(), "B2 a tap where the hidden minimap sits opened the map under the garage card")
+	_game.call("_open_full_map")
+	await _frames(3)
+	_ok(hud.full_map_open() and _garage_open(), "B2 the map button under the garage card did not open the full map over it")
 	_ok(paused and p.held(PauseReasons.GARAGE) and p.held(PauseReasons.MAP), "B2 the map over the garage card: not paused for both")
 	if hud.full_map_open():
 		var cross: Rect2 = hud.full_map.rects()["close"]
@@ -237,8 +250,9 @@ func _play() -> void:
 	await _frames(30)
 	_ok(paused and _garage_open(), "B3 half a second later the game runs under the open garage card")
 	# B4: the same, the map closed with Esc.
-	await _tap_minimap()
-	_ok(hud.full_map_open() and paused, "B4 the second tap on the minimap did not open the map")
+	_game.call("_open_full_map")
+	await _frames(3)
+	_ok(hud.full_map_open() and paused, "B4 the map button did not open the map a second time")
 	await _key(KEY_ESCAPE)
 	_ok(not hud.full_map_open() and _garage_open(), "B4 Esc did not close the map alone (the map takes it first)")
 	_ok(paused and p.held(PauseReasons.GARAGE) and not p.held(PauseReasons.MAP), "B4 the map closed with Esc and the game runs on under the open garage card")
@@ -253,11 +267,30 @@ func _play() -> void:
 	_ok(hud.full_map_open() and paused and p.held(PauseReasons.MAP) and not p.held(PauseReasons.GARAGE), "B6 the map alone: not open, or not paused for it")
 	await _key(KEY_ESCAPE)
 	_ok(not hud.full_map_open() and not paused and p.still() == "", "B6 the map closed and the game does not run%s" % p.still())
-	# B7: the settings card alone.
+	# B7: screens v3: Esc opens the pause screen (paused for the menu); Esc again resumes.
 	await _key(KEY_ESCAPE)
-	_ok(hud.settings_open() and paused and p.held(PauseReasons.SETTINGS), "B7 Esc did not open the settings card, or the game is not paused for it")
+	_ok(hud.pause_open() and paused and p.held(PauseReasons.MENU), "B7 Esc did not open the pause screen, or the game is not paused for it")
 	await _key(KEY_ESCAPE)
-	_ok(not hud.settings_open() and not paused and p.still() == "", "B7 the settings card closed and the game does not run%s" % p.still())
+	_ok(not hud.pause_open() and not paused and p.still() == "", "B7 the pause screen closed and the game does not run%s" % p.still())
+	# B7c (Autopilot 14 Dec, #1617 + #1620): the pause screen's model reads the real systems; a
+	# changed signature (stories.star_facts) left it empty ("Free drive", 0/0) with no merge conflict.
+	var model: Variant = PauseMenu.model_of(_game)
+	_ok(model is Dictionary and (model as Dictionary).has("chapter") and int((model as Dictionary)["lines"][1]) > 0,
+			"B7c the pause screen's model is empty or lacks the chapter: %s" % [model])
+	# B7a: the settings route: pause, USTAWIENIA (the settings card alone, paused for it), Esc closes it.
+	await _key(KEY_ESCAPE)
+	hud.pause_menu.settings_pressed.emit()
+	await _frames(3)
+	_ok(not hud.pause_open() and hud.settings_open() and paused and p.held(PauseReasons.SETTINGS) and not p.held(PauseReasons.MENU),
+			"B7a the pause screen's USTAWIENIA did not hand over to the settings card%s" % p.still())
+	await _key(KEY_ESCAPE)
+	_ok(not hud.settings_open() and not paused and p.still() == "", "B7a the settings card closed and the game does not run%s" % p.still())
+	# B7b (audit #1620): Android Back on the pause screen resumes, as Escape and the pad's B do.
+	await _key(KEY_ESCAPE)
+	var pause_up: bool = hud.pause_open() and paused
+	_game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _frames(5)
+	_ok(pause_up and not hud.pause_open() and not paused and p.still() == "", "B7b Back on the pause screen did not resume (opened %s)%s" % [pause_up, p.still()])
 	# B8: a screen that hides the HUD (Kemal's counter, padel): Esc and Android Back open nothing and
 	# the game runs on (Astra bug hunt 2026-12-07, S1-2: before, an invisible settings card paused it).
 	hud.visible = false

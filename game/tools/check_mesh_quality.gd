@@ -106,6 +106,17 @@ const BUDGET := {
 	"wilenska_north_targowa": 3650, "wilenska_north_inzynierska": 3275, "wilenska_north_zaokopowa": 3350, "wilenska_north_konopacka": 5050, "wilenska_north_srodkowa": 3275, "wilenska_south_west": 2450, "wilenska_south_east": 5000, "inzynierska_west_wilenska": 4125, "inzynierska_west_listopada": 2850, "inzynierska_east_wilenska": 725, "inzynierska_east_listopada": 3050,  # N15 street frontages
 	"nik": 5000,
 	"scena_relax": 600,
+	"smolna_36": 1250,
+	"smolna_34": 1740,
+	"smolna_32": 1880,
+	"smolna_30": 3000,
+	"smolna_20": 1300,
+	"smolna_18": 1700,
+	"smolna_16": 2250,
+	"smolna_14": 2420,
+	"smolna_12": 1250,
+	"smolna_10": 1850,
+	"smolna23": 4250,
 	"smolna38": 2700,
 	"jerozolimskie57": 10000,  # 2026-11-15: the Jerozolimskie row from F's photos: four fronts, canopies, showcases, the building site (measured 9179)
 	"tides": 8000,
@@ -189,7 +200,7 @@ const BUDGET := {
 	"uw_skarpa": 7000,  # 2026-11-15: the escarpment's brick wall, piers, graffiti, railing
 	"uw_straz": 900,  # 2026-11-15: the guards' kiosk
 	"uw_kampus": 1500,  # 2026-11-15: bollards and chains, flagpoles
-	"bristol": 7500,
+	"bristol": 8500,  # 2026-12-14 v3 rebuild from 3D Tiles and Street View (L3 hero, spec docs/landmarks/specs/bristol.md)
 	"polonia": 1450,
 	"ujazdowski": 1650,
 	"polskie_radio": 3000,
@@ -218,6 +229,7 @@ const BUDGET := {
 	"ufficio_primo": 4400,  # 2026-11-26: the whole stone cube, doors, bronze guardians; L2 exception: the roof (dome, 71 bubbles, roof lights) is its identity from the camera
 	"foksal": 3000,
 	"mlotek": 2400,
+	"jamnik": 10500,   # 2026-12-14: one slab 506 m long, two-layer windows to hold its sector weight; docs/landmarks/specs/jamnik.md
 	"kozia9": 7000,
 	"karowa18a": 1500,
 	"nowogrodzka31": 3200,
@@ -246,6 +258,8 @@ const BUDGET := {
 	"cosmopolitan": 420,  # 2026-11-08 photo rebuild (F)
 	"plac_grzybowski": 1500,  # 2026-11-08 photo build (F): 1429 tris, the cascade field is 48 blocks
 	"prozna": 5100,  # 2026-11-08 photo build (F): 5014 tris, 1,300 of them the 90 bollards
+	"nowy_swiat15": 2500,  # L3 roof, two street fronts and the open west passage, spec budget.
+	"aleje28": 3000,  # L2 footprint, stepped roof and two dressed public fronts, spec budget.
 	"ns4a": 1200,  # 2026-11-26 Nowy Świat 4A from F's night photo: lobby, copper fascia, glass with lit fins, flag band, top storey, roof box, flag: 1097 tris, +0 draw calls
 	"dom_partii": 14300,  # 2026-11-21 teaser 4 (F): café guests and dogs at the tables, then the courtyard by the bar (deckchairs, a stage, crowds): 13593 tris; earlier: 2026-11-12 rebuilt whole from F's photos: 5202 tris; 2026-11-19 the arcade, terrace, cafés and tables: 7225 tris, +0 draw calls
 	"eon41": 1300,  # 2026-11-13 photo rebuild (F): the power company's L-block, curve, medallions, glass tower, lantern
@@ -376,6 +390,7 @@ const BUDGET := {
 	"pod_gryfami": 1900,
 	"indigo": 1950,
 	"brzozowski": 1450,
+	"branicki_ns": 2930,
 	"metropoint": 2200,
 	"pauza_ochota": 2450,
 	"polityka_bldg": 1600,
@@ -480,7 +495,7 @@ const BUDGET := {
 	"mpw": 3200,
 	"metropolitan": 3100,
 	"metropolsign": 320,  # 2026-11-10: Hotel Metropol rebuilt whole from F's photos (255 measured)
-	"muzeum": 4600,  # 2026-11-26 the lit roof sign (wave + MUZEUM NARODOWE in built serif letters, F's night photo): 4478 tris; 2026-11-06 photo pass: a stone pier on every bay boundary, fence, flagpoles
+	"muzeum": 7600,  # L3 roof and court refit, including the lit roof letters.
 	"palace": 28500,   # 2026-11-26 the Blender Palace is the default (F, reel close-ups): 27,708 tris with the crown frieze, the glb's 23,084 plus the venues, one mesh, +0 draw calls (probe below). Before, 2026-11-07: 3696 -> 7288, Bar Studio's 34 deck chairs, tables, festoons and frame signs (same mesh, no new draw call)
 	"pawilony": 2100,
 	"plater49": 140,
@@ -495,7 +510,7 @@ const BUDGET := {
 	"skysawa": 170,
 	"powstancow_blue": 100,
 	"slabs": 1100,   # 2026-11-03: balcony bands, a ledge every storey on the long faces (look check)
-	"zelazna": 1030,
+	"zelazna": 18000,  # 2026-12-14 photo rebuild of 11 slabs (spec zelazna.md exception: ~1,500 tris/block, +0 draw calls)
 	"pokorna2": 5000,
 	"slominskiego7": 6000,  # two 18-storey towers and their wings (spec section 7)
 	"slominskiego5": 6000,  # the banded block, its gate and the tower (spec section 7)
@@ -519,7 +534,11 @@ const BUDGET := {
 	"pijana": 2200,  # 2026-11-08 PIJANA CZEREŚNIA kiosk (F): 1806 tris (octagon, drum, painted windows, deck rail, string lights)
 	"zodiak": 1500,  # 2026-11-19 neon star, string lights on three poles
 	"cmarsz": 2200,
-	"sowa": 1500,  # SOWA CLUB and CITY 25 (F's photos, 2026-11-06): 1298 tris
+	"aleje2": 3350,
+	"aleje4": 2150,  # L2 pre-build allowance for the documented Smolna 11 ground-floor refit.
+	"aleje4a": 1600,
+	"sowa": 2300,  # L3 glass pavilion, west annex and link
+	"jerozolimskie6": 1700,  # L2 white end block
 	"brama": 100,  # equator, equator2 and pepeo_tower build only their signs on their street blocks (TOWERS on_block, 2026-11-26): no budget
 	"wiecha": 3700,  # 2026-11-19 night life (lit displays, awnings, kebab hatch, bulbs); 2026-11-22 the cafés' own lit bays, words and bulb strings (3,042)
 	"niecala7": 13000,  # 2026-11-26 Rezydencja Opera, Niecała 7 (F): the whole block on its mapped outline, stacked round balconies, pergola; +0 draw calls. 8000 → 11500 the same day: F asked for the balconies of the photos F sent (dish bowls, posts, hoops, a stack on every arc edge), 10930 tris; 13000 for the ivy and the geranium boxes (F, 12478 tris)
@@ -619,7 +638,7 @@ const BUDGET := {
 	"port_praski": 25000,  # 2026-11-20: the whole Port Praski district from photos: 13 tenement blocks in sections (glass balconies from kit_balcony), Krowia 6 works, the Minter hotel (measured 24161)
 	"pp_basin": 8800,  # 2026-11-20: Port Praski basin: lock, tower, pump houses, sheds, boulevard, hoardings (measured 7776)
 	"kosciuszkowcy": 400,  # 2026-11-20: Pomnik Kościuszkowców from the bridge-ramp photos: the 12 m soldier with the cape, the plinth, the skaters' ledges (measured 245)
-	"sw_krzyz": 1250,  # 2026-11-06 photo pass: the real flat front, balustrade and statue
+	"sw_krzyz": 5600,  # 2026-12-14 v2: whole L3 cruciform church replacing LoD2 (towers, fat helms, copper roof, facade, terrace)
 	"sejm": 1400,
 	"staszic": 360,
 	"palac_pod_blacha": 3650,
@@ -688,7 +707,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 5600,  # the facade kit's test building, not a city site: 4585 measured with the 14 lean parts II of 2026-11-28 (was 4400 for the first lean block, 2985 before it)
+	"kit_sampler": 5840,  # 5081 measured after the stone and picket rails and the open portal; the b1 picket sample is added below
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,

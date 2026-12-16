@@ -153,6 +153,7 @@ SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote T
               "Fort Legionów",  # Row 220: the two unnamed radial projections reach beyond the redoubt.
               "Salzburg Center",  # Row 230: the named courtyard return and upper overhang at Grójecka 5.
               "Biblioteka Publiczna m.st. Warszawy",  # Koszykowa library's unnamed rear halls
+              "XVIII Liceum Ogólnokształcące im. Jana Zamoyskiego",
               'Trybuna "Kamienna"']
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
@@ -161,8 +162,20 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła",)
 SITE_AREAS = [
+    (-277.0, 225.0, -275.0, 227.0),  # Nowy Świat 15/17, unnamed retail outline.
+    (-310.0, 245.0, -308.0, 247.0),  # Al. Jerozolimskie 28, unnamed commercial outline.
+    (-253.0, 148.0, -218.0, 189.0),  # Pałac Branickich at Nowy Świat and its unnamed pavilions.
+    (35.0, 107.0, 38.0, 110.0),  # Aleje 2 apartment slab.
+    (55.0, 105.0, 58.0, 107.0),  # Aleje 2 culture-centre podium.
+    (-25.0, 125.0, -22.0, 128.0),  # Grey house, Smolna return.
+    (-19.0, 135.0, -17.0, 137.0),  # Grey house, avenue range.
+    (-3.0, 119.0, 0.0, 121.0),  # White house, Smolna returns.
+    (2.0, 128.0, 5.0, 130.0),  # White house, avenue range.
+    (-56.0, 145.0, -54.0, 147.0),  # SOWA and Aleje 6 share this commercial outline.
+    (-78.0, 161.0, -77.0, 162.0),  # SOWA west annex.
     (77.0, 689.0, 243.0, 900.0),  # Frascati, Wiejska and Nullo rings (landmarks/frascati.gd)
     (253.0, 538.0, 270.0, 567.0),  # Willa Pniewskiego
+    (1696.0, -2142.0, 1709.0, -2132.0),  # Jamnik, Kijowska 11
     # Row 230: the vertex means of the unnamed outlines used by row230.gd.
     (524.0, -2663.0, 526.0, -2661.0),      # Ratuszowa 11
     (-2462.0, 1169.0, -2460.0, 1171.0),   # Grójecka 1/3
@@ -363,7 +376,22 @@ SITE_AREAS = [
     (-815.0, -115.0, -770.0, -78.0),        # the blue glass office north of Hotel Warszawa (unnamed in OSM; landmarks.gd TOWERS powstancow_blue)
     (-690.0, 525.0, -628.0, 635.0),         # Cyfrowy Parking Novotel, Nowogrodzka 27 (landmarks.gd CP_AT)
     (-475.0, -960.0, -450.0, -940.0),       # Karowa 18a (unnamed in OSM; landmarks.gd KR_AT)
+    (-137.0, 126.0, -135.0, 128.0),         # Smolna 36
+    (-113.0, 119.0, -111.0, 121.0),         # Smolna 34
+    (-90.0, 108.0, -88.0, 110.0),           # Smolna 32
+    (-101.0, 85.0, -99.0, 87.0),            # Smolna 30, north hall
+    (-120.0, 83.0, -118.0, 85.0),           # Smolna 30, low connecting range
+    (-13.0, 33.0, -11.0, 35.0),           # Smolna 20, Kopernika frontage
+    (-6.0, 51.0, -3.0, 54.0),             # Smolna 18, Kopernika frontage
+    (-0.5, 69.0, 1.0, 71.0),               # Smolna 16
+    (9.0, 82.0, 11.0, 84.0),               # Smolna 14, former Chopin skin
+    (34.0, 78.0, 37.0, 81.0),              # Smolna 12
+    (20.0, 56.0, 23.0, 58.0),              # Smolna 12, court links
+    (15.0, 26.0, 17.0, 28.0),              # Smolna 12, rear service room
+    (41.0, 71.0, 44.0, 73.0),              # Smolna 10
+    (53.0, 73.0, 56.0, 76.0),              # Smolna 10, low wing
     (-175.0, 125.0, -145.0, 150.0),         # Smolna 38 (building=office, no name; landmarks.gd S38_AT)
+    (-128.0, 169.0, -124.0, 173.0),         # Smolna 23 (OSM apartment outline by the Aleje stop)
     (-1062.0, -918.0, -1015.0, -868.0),     # Niecała 7, Rezydencja Opera (unnamed in OSM; landmarks/niecala.gd N7_AT)
     (-3105.0, -2455.0, -2920.0, -2335.0),   # map north: the Forest tower's office block (unnamed in OSM; docs/DEMO.md 2.2)
     (440.0, -580.0, 465.0, -555.0),         # Flisac, Tamka 2: the 14 m wings and the 7.6 m garden block in the elbow (unnamed in OSM; landmarks.gd FLISAC_AT, FLISAC_PODIUM_AT)

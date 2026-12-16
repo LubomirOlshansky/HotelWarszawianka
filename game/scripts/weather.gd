@@ -98,6 +98,28 @@ var _streak_phase := 0.0
 var _away_at := -1
 ## Reel takes hold both values even if the player changes the weather.
 var _wet_held := false
+## The season (Settings → GRA „Pora roku", F 2026-12-14, for testing; the seasons plan,
+## docs/design/seasons-switch-plan.md, makes it follow the date later): Lato is today's city; Zima
+## puts snow on roofs, pavements, parks and trees (shader global `snow_cover`), bares the trees
+## (`tree_season`), lets light snow fall (post.gdshader `snowfall`; a shower falls as snow, never
+## as rain streaks over snow) and makes the road snowy for driving (`snow`). Kept in settings.season;
+## --season=winter pins it for a run (shots), unsaved.
+const SEASON_SUMMER := 0
+const SEASON_WINTER := 1
+## Winter's cover (0..1) and its dry snowfall; a shower's amount raises the snowfall to 1.
+const WINTER_COVER := 0.8
+const WINTER_FALL := 0.25
+## tree_season in winter: autumn colour, all fallen, no blossom, snow caught on the twigs (w).
+const WINTER_TREES := Vector4(1.0, 1.0, 0.0, 0.6)
+var season := SEASON_SUMMER
+## 0..1 written to the shader global of the same name (and 0 in summer).
+var snow_cover := 0.0
+## project.godot's tree_season: today's golden trees (the look outside winter, unless --season=summer).
+const AUTUMN_TREES := Vector4(1.0, 0.5, 0.0, 0.0)
+## The trees' look outside winter: what the run started with (project.godot or --season=summer).
+var _trees := AUTUMN_TREES
+## The tree_season last written (checks read it: headless runs cannot read a shader global back).
+var trees_now := Vector4(1.0, 0.5, 0.0, 0.0)
 
 
 ## The road's snow to those that drive on it (main.gd every frame: the car, traffic.gd, crash_scenes.gd;
@@ -121,7 +143,15 @@ func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 	hold = busy
 	RenderingServer.global_shader_parameter_set(&"wet_streak_phase", _streak_phase)
 	var road_snow: Variant = flags.get("snow_road")  # optional (check fakes leave it out)
-	snow = clampf(float(road_snow), 0.0, 1.0) if road_snow != null else 0.0
+	# the look dev_flags gave the trees (--season=summer: summer green), never read back from the
+	# renderer (reading a shader global back is editor-only: an error and null in a game)
+	_trees = Vector4.ZERO if str(flags.get("season")) == "summer" else AUTUMN_TREES
+	var s: int = clampi(int(settings.get("season")), 0, 1) if settings != null and settings.get("season") != null else SEASON_SUMMER
+	if str(flags.get("season")) == "winter":
+		s = SEASON_WINTER
+	_set_season(s)
+	if road_snow != null and float(road_snow) >= 0.0:
+		snow = clampf(float(road_snow), 0.0, 1.0)  # --snow-road= wins over the season (driving tests)
 	var pinned: Vector2 = flags.get("wet_hold")
 	_wet_held = pinned != Vector2.INF
 	if _wet_held:
@@ -162,6 +192,23 @@ func set_mode(m: int) -> void:
 	_set_mode(clampi(m, 0, 2), false)
 	if _settings != null:
 		_settings.set("weather", mode)
+
+
+## The settings row (main.gd `_on_setting`): 0 Lato, 1 Zima; kept in the settings.
+func set_season(v: int) -> void:
+	_set_season(clampi(v, 0, 1))
+	if _settings != null:
+		_settings.set("season", season)
+
+
+func _set_season(v: int) -> void:
+	season = v
+	var winter := season == SEASON_WINTER
+	snow_cover = WINTER_COVER if winter else 0.0
+	snow = 1.0 if winter else 0.0
+	trees_now = WINTER_TREES if winter else _trees
+	RenderingServer.global_shader_parameter_set(&"tree_season", trees_now)
+	_apply(true)
 
 
 func _set_mode(m: int, instant: bool) -> void:
@@ -337,11 +384,15 @@ func _apply(force := false) -> void:
 	shader_wetness = wet
 	RenderingServer.global_shader_parameter_set("wetness", shader_wetness)
 	RenderingServer.global_shader_parameter_set("rain", amount)
+	RenderingServer.global_shader_parameter_set("snow_cover", snow_cover)
 	if post != null:
 		# a light shower still shows its streaks (their density is a threshold, Low thins it further);
-		# the tier's density thins only the streaks, the daylight veil follows the rain alone
-		post.set_shader_parameter("rain", pow(amount, 0.6))
+		# the tier's density thins only the streaks, the daylight veil follows the rain alone.
+		# In winter a shower falls as snow: no streaks, the flakes thicken with it.
+		var winter := season == SEASON_WINTER
+		post.set_shader_parameter("rain", 0.0 if winter else pow(amount, 0.6))
 		post.set_shader_parameter("rain_density", density)
+		post.set_shader_parameter("snowfall", maxf(WINTER_FALL, amount) * density if winter else 0.0)
 	if rain_changed and tod != null:
 		tod.set_weather(amount)
 

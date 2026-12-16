@@ -22,7 +22,6 @@ bez_kantow.md
 bgk.md
 brama_uw.md
 bridge.md
-bristol.md
 browary.md
 bulwary.md
 bulwary_basen.md
@@ -40,7 +39,6 @@ dekalog_estate.md
 dobra_tamka.md
 dom_chlopa.md
 dom_parafialny_barbara.md
-dom_partii.md
 dom_poselski.md
 dominikanie.md
 duch.md
@@ -87,7 +85,6 @@ kosciuszkowcy.md
 koszyki.md
 kozia9.md
 krasinski.md
-krzyz.md
 lawrynowicz.md
 level26.md
 lim-podium.md
@@ -110,7 +107,6 @@ mlotek.md
 moderna.md
 mpw.md
 msn.md
-muzeum.md
 narodzenia.md
 nbp.md
 niecala7.md
@@ -226,7 +222,6 @@ wtt.md
 zacheta.md
 zachodni_brzezek.md
 zbawiciela.md
-zelazna.md
 zielonoswiatkowy.md
 zwycieska.md
 zwycieska_klasztor.md

@@ -17,6 +17,7 @@ const MapTrack := preload("res://scripts/map_track.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
+const Fakes := preload("res://tools/fakes.gd")
 
 var _problems := 0
 
@@ -31,6 +32,7 @@ func _initialize() -> void:
 	_track()
 	_food_order()
 	_latest_pin()
+	_quit_track()
 	_unknown()
 	if _problems == 0:
 		print("check_map_track: OK")
@@ -103,6 +105,18 @@ func _food_order() -> void:
 	if track.pin(order):
 		track.save_to(intro)
 	_expect(track.order_on(order), "a session-only food order still holds offers")
+	var main := Main.new()
+	main.quest_pin = order
+	main.tracking._order_ms = maxi(0, main.tracking._order_ms - 1000)
+	var since := main.tracking._order_ms
+	_expect(main._quest_entries()[0].at == order.at and not main._quest_quit_name().is_empty()
+			and main.tracking._order_ms == since, "reading NOW does not renew a pickup")
+	main._quit_quest()
+	_expect(main.quest_pin.is_empty() and not main.tracking.order_on(order), "QUIT clears the pickup and its offer hold")
+	main.quest_pin = order
+	main.tracking._order_ms -= int(Lines.ORDER_HOLD * 1000)
+	_expect(main._quest_now().is_empty() and main._quest_quit_name().is_empty(), "expired orders have no QUIT")
+	main.free()
 	reopened.load_from(intro)
 	_expect(reopened.resolve([[stand]]).is_empty(), "a taken food order leaves no arrow on restart")
 	reopened.load_from({"track_kebab_573_-284": 1})
@@ -125,8 +139,42 @@ func _latest_pin() -> void:
 	jobs.next_stand = 1
 	main.quest_pin = {}
 	_expect(jobs.next_stand == 1, "automatic pin cleanup leaves the new pointer alone")
+	jobs._route.to_node(0, Vector2.ONE, PackedFloat32Array([0.0]))
+	main._on_quest_picked({})
+	_expect(jobs.next_stand == -1 and not jobs._route.active(), "STOP TRACKING clears NEXT and its route")
 	jobs.free()
 	main.free()
+
+
+## A manually tracked destination survives both a blocked QUIT and an accepted QUIT.
+func _quit_track() -> void:
+	var main := Main.new()
+	var hud := Fakes.Hud.new()
+	var wallet := Main.Wallet.new()
+	wallet.persistent = false
+	main.hud = hud
+	main.wallet = wallet
+	var garage := MapTrack.entry_of("garage", Vector2(100, 200))
+	main.quest_pin = garage
+	var run := Main.Activity.new()
+	run.hud = hud
+	run._beacon = Node3D.new()
+	run.add_child(run._beacon)
+	run.phase = Main.Activity.Phase.RUN
+	run._card_up = true
+	main.activities.add(run)
+	main._quit_quest()
+	_expect(run.busy() and main.quest_pin == garage and wallet.intro.has("track_unknown_garage"),
+			"AS03: a blocked QUIT leaves the saved garage route alone")
+	run._card_up = false
+	run._target = Vector3(20, 0, 30)
+	main._quit_quest()
+	_expect(run.idle() and not run.has_target() and main.quest_pin == garage and wallet.intro.has("track_unknown_garage"),
+			"AS03: QUIT clears the activity's target and keeps the saved garage route")
+	run.free()
+	main.free()
+	wallet.free()
+	hud.free()
 
 
 func _unknown() -> void:

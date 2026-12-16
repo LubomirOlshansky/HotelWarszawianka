@@ -112,6 +112,8 @@ var force := false
 ## Loop 3h slice 4: the guided first 10 minutes (first10.gd) keep the "it's open" toast back until
 ## their garage beat, earnings or not. The place itself is on the map and open the whole time.
 var held := false
+## Automatic workshop invitations yield to the story, even during a temporary start block.
+var story_pending: Callable
 ## --garage=parts: the card opens on the parts tab (G13).
 var start_tab := "paint"
 ## --garage-log: the card, the buys and the paints.
@@ -305,7 +307,22 @@ func shop_state() -> Dictionary:
 
 ## Something at Mirek's the wallet pays for now (KEBAB FM's ad, dialogue.gd `garage_ad`).
 func can_buy() -> bool:
-	return not best_buy().is_empty()
+	return not story_due() and not recommendation().is_empty()
+
+
+func story_due() -> bool:
+	return story_pending.is_valid() and bool(story_pending.call())
+
+
+## The first replacement car sets the threshold. Never advertise cosmetics or a locked item.
+## The guide can hold the introduction while the forecourt itself is already usable.
+func recommendation() -> Array:
+	if at == Vector3.INF or wallet == null or wallet.zl < Upgrades.price("bolonez", wallet.tune):
+		return []
+	for id: String in Upgrades.ORDER:
+		if Upgrades.kind(id) in ["car", "part", "nitro"] and item_rule_now(id) == "buy":
+			return Upgrades.find(id)["name"]
+	return []
 
 
 ## The garage's row in QUESTS and the pin CO TERAZ?'s garage suggestion puts (main.gd `_quest_entries`,
@@ -433,7 +450,7 @@ func _refresh(quiet := false) -> void:
 	if on == _shown:
 		return
 	_shown = on
-	if on and not quiet and not force and not call_tells and hud != null and wallet != null and not bool(wallet.keep.get("garage_told", false)):
+	if on and not quiet and not force and not call_tells and hud != null and can_buy() and not bool(wallet.keep.get("garage_told", false)):
 		wallet.keep["garage_told"] = true
 		wallet.save()
 		hud.toast("Warsztat u Mirka otwarty: Grzybowska, ten z neonem. Lakier i tuning za złotówki.",
@@ -550,12 +567,17 @@ func open_card(start_tab := "paint", how := "garage") -> void:
 		card.safe = hud.safe_rect()
 		hud.add_child(card)
 		card.closed.connect(close_card)
+		# PT-91: money that lands while the card is open (First Steps pays on `opened`) shows at once.
+		if wallet != null and wallet.has_signal("changed"):
+			wallet.changed.connect(card.wallet_changed)
 	hud.release_all()
 	hud.move_child(card, -1)
 	card.pt = hud.pt
 	card.safe = hud.safe_rect()
 	mode = how
 	card.open(start_tab, how)
+	if hud.has_method("stand_alone"):
+		hud.stand_alone(card)  # screens v3 (mock 9): the card and its stage alone, no HUD over the box
 	if log_on:
 		print("garage: the card open (%d zł, paint %s, owned %s, eggs %d)" % [wallet.zl, current(), owned().keys(), eggs_now()])
 	opened.emit()
@@ -565,7 +587,8 @@ func close_card() -> void:
 	if not _open:
 		return
 	_open = false
-	_cool = true
+	if mode == "garage":
+		_cool = true
 	if card != null and card.is_open():
 		card.close()
 	if log_on:

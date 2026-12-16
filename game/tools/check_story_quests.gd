@@ -133,14 +133,14 @@ func _initialize() -> void:
 				called[0] += 1
 				return true})
 	_expect("a def gets defaults", i == 0 and s.defs[0]["days"] == [] and s.defs[0]["colour"] == Story.COLOUR)
-	# Code review 13 Dec: a chapter that may start from the air (air_ok) resolves while flying; the others do not.
+	# A chapter's air permission applies to PLAY; the ordinary CALL still waits for the ground.
 	car[2] = true
-	var flies := s._resolve("boat", false).is_valid()
+	var flies := s.playable("boat")
 	s.defs[0]["air_ok"] = true
-	var flies_ok := s._resolve("boat", false).is_valid()
+	var flies_ok := s.playable("boat") and not s.start("boat")
 	s.defs[0].erase("air_ok")
 	car[2] = false
-	_expect("airborne: only an air_ok chapter resolves (%s, %s)" % [flies, flies_ok], not flies and flies_ok)
+	_expect("airborne: only PLAY for an air_ok chapter resolves (%s, %s)" % [flies, flies_ok], not flies and flies_ok)
 	s.step()
 	_expect("no greeting far away", not s.talking())
 	car[0] = Vector3(12, 0, 0)
@@ -282,12 +282,16 @@ func _initialize() -> void:
 	# The story star's facts (main_line.gd `story`): the next chapter after the opening, its start.
 	s.add({"id": "padel", "pl": "Padel", "en": "Padel", "who": ["Kuba", "Kuba"], "hello": ["Siema", "Hi"],
 			"closed": ["Zamknięte", "Closed"], "at": Vector2(40, 60), "hours": Vector2(8, 22)})
-	var intro := {"tajny": 3}
-	var f: Dictionary = s.star_facts(intro, {}, true)
+	s.wallet = Wallet.new()
+	s.wallet.persistent = false
+	root.add_child(s.wallet)
+	s.add({"id": "tesla"})
+	s.wallet.intro = {"tajny": 3}
+	var f: Dictionary = s.star_facts(true)
 	_expect("star: the TESŁO next (chapter 2) has no start here, and busy passes: %s" % [f], f["story_next"] == "tesla" and f["story_at"] == Vector2.INF \
-			and f["story_n"] == 2 and bool(f["busy"]) and str(f["story_line"][1]).contains("will call"))
-	intro["qdone_tesla"] = 1
-	f = s.star_facts(intro, {}, false)
+			and f["story_n"] == 2 and bool(f["busy"]) and str(f["story_line"][1]).contains("Bartek"))
+	s.wallet.intro["qdone_tesla"] = 1
+	f = s.star_facts(false)
 	_expect("star: then padel (chapter 3) at its start: %s" % [f], f["story_next"] == "padel" and f["story_at"] == Vector2(40, 60) \
 			and f["story_n"] == 3 and str(f["story_line"][0]).contains("Kuba") and str(f["story_line"][1]).contains("Kuba"))
 	await _rearm_after_run(world, hud)
@@ -402,6 +406,46 @@ func _owed() -> void:
 					if ok[0]:
 						rang.append(id)
 					return ok[0]})
+	var opening := Opening.new()
+	opening.wallet = w
+	opening.hud = hud
+	opening.dialogue_node = Dialogue.new()
+	world.add_child(opening.dialogue_node)
+	opening._beacon = Node3D.new()
+	world.add_child(opening._beacon)
+	opening.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
+	opening.active = true
+	s.bind_opening(opening.call_now)
+	w.intro = {Story.StoryArc.OPENING_RULES: 1, "tajny_owed": 1}
+	s.owed_tick(0.0, false, false)
+	w.pay(20, 0, "kebab")
+	s.owed_tick(Story.OWED_CALL + 1.0, false, false)
+	_expect("ordinary payment cannot queue Bartek", not s.owes() and rang.is_empty())
+	w.keep[Opening.WIN_CALL_KEY] = true
+	_expect("call available while the automatic invite is pending", s.next_guidance().action == "call" and s.star_facts(false).story_next == "tajny")
+	w.keep.clear()
+	_expect("missed vs expired", s.next_guidance(null, false, true).action == "callback" and s.next_guidance().action == "call")
+	opening.call_now()
+	hud.press(1)
+	_expect("first refusal keeps a manual call available", s.next_guidance().action == "call")
+	for delay: float in [Opening.RETRY, Opening.RETRY_MISSED]:
+		for tick in roundi(delay * 2.0):
+			opening._process(0.5)
+		_expect("retry rings after %.0f s" % delay, opening.phase == Activity.Phase.RING)
+		hud.press(0)
+		opening._process(opening.card_life + 0.1)
+		_expect("expired offer allows manual CALL", opening.idle() and opening.declines == 1 and s.next_guidance().action == "call")
+	_expect("manual CALL still works after both offers expire", s.start("tajny") and opening.phase == Activity.Phase.RING)
+	hud.press(1)
+	_expect("second refusal still recommends Kebabulo", s.next_guidance().id == "tajny" and s.next_guidance().action == "call")
+	w.intro["qdone_tesla"] = 1
+	_expect("manual opening after tow", s.next_guidance().action == "call")
+	for id in Story.StoryArc.ids():
+		w.intro["qdone_" + id] = 1
+	_expect("finished day", s.next_guidance().is_empty() and rang.is_empty())
+	w.intro.clear()
+	w.jobs.clear()
+	opening.free()
 	s.owed_tick(0.25, false, false)
 	_expect("owed: nothing owed at a session's start", not s.owes())
 	w.intro["tajny"] = 3  # chapter 1 just finished
@@ -556,6 +600,9 @@ func _play_now() -> void:
 			"at": Vector2.INF, "call": act.ring, "busy": act.busy, "idle": act.idle})
 	w.intro["tajny"] = 3
 	s.chapter_finished()
+	s.vehicle = func() -> Array: return [Vector3.ZERO, 0, true]
+	_expect("flying blocks play, keeps chapter", s.next_guidance().id == "tesla" and s.next_guidance().action == "blocked")
+	s.vehicle = Callable()
 	_expect("play: Bartek is owed right after Tajny klient", s.owed == "tesla")
 	hud.card = ""
 	_expect("play: GRAJ starts the chapter", s.play("tesla"))

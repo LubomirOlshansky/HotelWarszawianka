@@ -3943,18 +3943,19 @@ const POTOCKI_GATES := [[Vector2(-636.6, -974.4), Vector2(-631.6, -963.6)],
 		[Vector2(-626.9, -946.6), Vector2(-625.4, -935.2)]]
 const KORDEGARDA := Vector2(-626.3, -947.5)
 const KORDEGARDA_NORTH := Vector2(-630.1, -962.9)
-const BRISTOL_TOWER := Vector2(-557.8, -894.0)  # the rounded south-west corner at Karowa
+const BRISTOL_TOWER := Vector2(-557.3, -894.3)  # true circle centre of the rounded SW corner at Karowa
 const BRISTOL_KAROWA_END := Vector2(-504.6, -918.8)  # where the main block turns away from Karowa
 const BRISTOL_KRAK_NORTH := Vector2(-583.0, -933.2)
 const BRISTOL_KRAK_SOUTH := Vector2(-562.4, -893.6)
-const BRISTOL_BAY := 4.4
-const BRISTOL_MEZZ := 6.6  # 5.2 m ground floor and 1.4 m mezzanine
-const BRISTOL_SILL := 7.28
+const BRISTOL_MEZZ := 6.85  # 4.6 m ground floor and 2.25 m mezzanine band
+const BRISTOL_BELT := 10.85  # main belt cornice separating rusticated base from giant order
 const BRISTOL_ANNEX_TOP := 18.4
 const BRISTOL_CORNICE := 25.2
-const BRISTOL_MANSARD_INSET := 1.95
-const BRISTOL_ROOF := 30.05
-const BRISTOL_DRUM_TOP := 32.4
+const BRISTOL_MANSARD_CURB := 28.5
+const BRISTOL_MANSARD_INSET := 1.35
+const BRISTOL_ROOF := 30.3
+const BRISTOL_BELV_ENTAB := 31.5
+const BRISTOL_BELV_TOP := 33.55
 # K6 (2026-11-01): the two statues of Krakowskie Przedmieście's north end, spots projected from
 # their published coordinates (Prus 52.24173 N 21.01636 E, Twardowski Square; Wyszyński
 # 52.24112 N 21.01661 E, in front of the Visitationists' church); the facings are estimates.
@@ -4001,11 +4002,16 @@ const KORD_SCULPT := Color("#c9c7c0")
 const KORD_ROOF := Color("#8d8b86")
 const KORD_GLASS := Color("#3a3d40")
 const KORD_DOOR := Color("#4a3328")
-const BRISTOL_WALL := Color("#e9e1c8")
-const BRISTOL_SHADE := Color("#cfc6ac")
-const BRISTOL_SLATE := Color("#5d6266")
-const BRISTOL_ZINC := Color("#a9adb0")
-const BRISTOL_GLASS := Color("#33383e")
+const BRISTOL_WALL := Color("#ebe4d2")      # warm cream plaster (zk44meif_h030.jpg)
+const BRISTOL_BASE := Color("#d8d0bc")      # slightly darker rusticated ground + 1st storey stone
+const BRISTOL_TRIM := Color("#f7f3e8")      # pale stone pilasters, cornices, surrounds, belvedere
+const BRISTOL_FRAME := Color("#3a2b22")     # dark brown wooden window frames (Up4M1ec_h300.jpg)
+const BRISTOL_DOOR := Color("#521f18")      # mahogany arched doors on Karowa (Up4M1ec_h345.jpg)
+const BRISTOL_AWNING := Color("#d6cab0")    # cream canvas cafe awnings on Krakowskie (bristol13_h060.png)
+const BRISTOL_SLATE := Color("#4c535a")     # dark slate-grey steep lower mansard and dormers
+const BRISTOL_ZINC := Color("#b6bcc0")      # silver-grey upper zinc mansard (bristol13_top.png)
+const BRISTOL_ROOF_FLAT := Color("#9ea4a9") # mid-silver flat zinc roof around the court
+const BRISTOL_GLASS := Color("#2a3238")     # dark window glass
 
 
 func _find_krakowskie() -> void:
@@ -5857,9 +5863,10 @@ func _kordegarda_figure(u: float, v: float, y: float, h: float, lean: float) -> 
 				h * 0.118, KORD_SCULPT)
 
 
-## Hotel Bristol (1901), spec v2, 2026-11-27. Models the entire block around its open court,
-## with pilastered street fronts, a zinc mansard and the corner drum's floodlit belvedere.
-## Each street frame follows its mapped edge, with u along the wall and positive v out over the street.
+## Hotel Bristol (1901, Władysław Marconi), spec v3, 2026-12-14. Rebuilt from 3D Tiles and Street View:
+## closed courtyard block, steep dark-slate mansard under silver-grey upper zinc roof with dormers and
+## rooftop boxes, wide squat circular corner belvedere directly on the main cornice, projecting central
+## risalits with triangular pediments on Krakowskie and Karowa, and dressed lean-kit neo-Renaissance fronts.
 func _build_bristol(site: Dictionary) -> void:
 	var outline: PackedVector2Array = site["zone"][0]
 	var ring := _simplify(outline, 1.3)
@@ -5867,7 +5874,7 @@ func _build_bristol(site: Dictionary) -> void:
 	var karowa := ring.find(BRISTOL_KAROWA_END)
 	var corner_at := ring.find(Vector2(-559.9, -890.5))
 	if karowa < 0 or corner_at < 0:
-		# A map re-bake moved the vertices the split and the drum hang on: say so, do not slice blind.
+		# A map re-bake moved the vertices the split and the corner hang on: say so, do not slice blind.
 		push_error("bristol: outline vertex not found after _simplify (karowa %d, corner %d); the hotel is not built" % [karowa, corner_at])
 		return
 	var garden := ring[-1].lerp(ring[0], 0.8)
@@ -5875,10 +5882,10 @@ func _build_bristol(site: Dictionary) -> void:
 	annex.insert(0, garden)
 	ring = ring.slice(karowa)
 	ring.append(garden)
-	# Keep the two extra faces on the mapped corner's curve, under the drum.
+	# Keep the three curved facets on the mapped SW corner under the belvedere.
 	var corner := ring.find(Vector2(-559.9, -890.5))
 	if corner < 0:
-		push_error("bristol: the drum's corner vertex is not on the street ring; the hotel is not built")
+		push_error("bristol: the corner vertex is not on the street ring; the hotel is not built")
 		return
 	ring.insert(corner, Vector2(-557.3, -889.7))
 	ring.insert(corner + 2, BRISTOL_KRAK_SOUTH)
@@ -5892,24 +5899,24 @@ func _build_bristol(site: Dictionary) -> void:
 		for i in court.size():
 			court[i] += along * (court[i] - c).dot(along) * 0.26
 		courts.append(court)
-	_holes = []  # Bristol walls its own open court to the new mansard roof.
+	_holes = []  # Bristol walls its own open court to the mansard flat roof.
 	_bristol_mass(ring, courts)
 	_bristol_mansard(ring, courts)
 	_bristol_annex(annex)
-	_bristol_front(BRISTOL_KRAK_NORTH, BRISTOL_KRAK_SOUTH, true)
-	_bristol_front(Vector2(-553.6, -891.0), BRISTOL_KAROWA_END, false)
-	_bristol_drum(ring)
+	_bristol_krakowskie()
+	_bristol_karowa()
+	_bristol_corner(ring)
 	_bristol_belvedere()
 	_collide(outline)
 
 
-## The exterior shell, with untrimmed garden windows and a continuous cornice. The court's
-## cream walls use the monument material's window grid and stop flush with the roof opening.
+## Exterior shell of the main courtyard block: darker rusticated base up to the belt cornice,
+## warm cream plaster above, continuous plinth/belt/main-cornice rings, plain north/east secondary
+## faces, and unfloodlit open court walls with a roof coping rim.
 func _bristol_mass(ring: PackedVector2Array, courts: Array[PackedVector2Array]) -> void:
-	var y0 := _g + BRISTOL_MEZZ
-	var y1 := _g + BRISTOL_CORNICE
-	# Sample the plaster between the monument shader's window strips. The kit places the actual bays.
-	var foot_uv := Vector2(2.48, BRISTOL_MEZZ)
+	var y_belt := _g + BRISTOL_BELT
+	var y_top := _g + BRISTOL_CORNICE
+	var foot_uv := Vector2(2.48, BRISTOL_BELT)
 	var eave_uv := Vector2(2.48, BRISTOL_CORNICE)
 	var street_run := 0.0
 	for i in ring.size():
@@ -5917,270 +5924,524 @@ func _bristol_mass(ring: PackedVector2Array, courts: Array[PackedVector2Array]) 
 		var b := ring[(i + 1) % ring.size()]
 		var out := _out(ring, a, b)
 		_mode = M_STONE
-		# The last two edges face the garden and overlook the lower annex, respectively.
 		if i == ring.size() - 2:
-			_wall(a, b, _g - 0.6, y1, out, BRISTOL_WALL)
-			var length := kit_front(b, a)
-			var rows: Array[float] = [_g + 1.92]
-			for storey in 4:
-				rows.append(_g + BRISTOL_SILL + 3.6 * storey)
-			kit_panes(_spread(0.0, length, 10), rows, 1.44, 2.35, BRISTOL_GLASS)
+			_wall(a, b, _g - 0.6, y_top, out, BRISTOL_WALL)
+			_bristol_north(b, a)
 			continue
 		if i == ring.size() - 1:
 			var annex_top := _g + BRISTOL_ANNEX_TOP
-			_wall(a, b, annex_top, y1, out, BRISTOL_WALL)
+			var flood := _flood
+			_flood = false
+			_wall(a, b, _g - 0.6, y_top, out, BRISTOL_WALL)
 			var length := kit_front(b, a)
-			kit_panes(_spread(0.0, length, 7), [annex_top + 0.6], 1.44, 2.35, BRISTOL_GLASS)
+			kit_night("hotel_grid")
+			kit_casements(_spread(2.0, length - 2.0, 8), [annex_top + 0.85, annex_top + 3.85], 1.75, 0.62,
+					BRISTOL_FRAME, BRISTOL_GLASS, Bars.NONE, false)
+			_flood = flood
 			continue
-		_wall(a, b, _g - 0.6, y0, out, BRISTOL_SHADE, street_run)
+		_wall(a, b, _g - 0.6, y_belt, out, BRISTOL_BASE, street_run)
 		street_run += a.distance_to(b)
 		_mode = M_MONUMENT
-		_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y),
+		_quad(Vector3(a.x, y_belt, a.y), Vector3(b.x, y_belt, b.y), Vector3(b.x, y_top, b.y), Vector3(a.x, y_top, a.y),
 				Vector3(out.x, 0.0, out.y), BRISTOL_WALL, foot_uv, foot_uv, eave_uv, eave_uv, BRISTOL_CORNICE)
 	_mode = M_STONE
-	kit_ledge_ring(ring, _g + 0.28, 0.32, BRISTOL_SHADE.darkened(0.12), 0.12)
-	kit_ledge_ring(ring, _g + 5.0, 0.2, KP_TRIM, 0.17)
-	kit_cornice_ring(ring, _g + BRISTOL_CORNICE - 0.42, KP_TRIM, 0.42, 0.66)
-	_mode = M_MONUMENT
+	kit_ledge_ring(ring, _g + 0.0, 0.52, BRISTOL_BASE.darkened(0.14), 0.12)
+	kit_ledge_ring(ring, _g + BRISTOL_MEZZ - 0.22, 0.26, BRISTOL_TRIM, 0.18)
+	kit_ledge_ring(ring, _g + BRISTOL_BELT - 0.28, 0.34, BRISTOL_TRIM, 0.26)
+	kit_ledge_ring(ring, _g + 22.15, 0.22, BRISTOL_TRIM, 0.16)
+	kit_cornice_ring(ring, _g + BRISTOL_CORNICE - 0.48, BRISTOL_TRIM, 0.48, 0.72)
+	# The open rectangular court stays unfloodlit at night with plain cream walls and a coping rim.
+	var flood := _flood
+	_flood = false
 	for court in courts:
+		_mode = M_MONUMENT
 		for i in court.size():
 			var a := court[i]
 			var b := court[(i + 1) % court.size()]
 			_wall(a, b, _g - 0.6, _g + BRISTOL_ROOF, -_out(court, a, b), BRISTOL_WALL)
+		_mode = M_STONE
+		var rim_out := _ring_out(court, 0.26)
+		_prism(rim_out, _g + BRISTOL_ROOF, _g + BRISTOL_ROOF + 0.32, BRISTOL_ROOF_FLAT, Color(0, 0, 0, 0), M_STONE)
+		_strip(court, rim_out, _g + BRISTOL_ROOF + 0.32, BRISTOL_ZINC)
+		for i in court.size():
+			var a := court[i]
+			var b := court[(i + 1) % court.size()]
+			_wall(a, b, _g + BRISTOL_ROOF, _g + BRISTOL_ROOF + 0.32, -_out(court, a, b), BRISTOL_ROOF_FLAT)
+	_flood = flood
 	_mode = M_STONE
 
 
-## The lower service wing steps away from Karowa behind the ornate court block.
+## Secondary north face overlooking the Presidential Palace's low south wing (bristol13_h120/h180.png):
+## two end bays framed by giant pilasters and low pediments, plain 8-bay window grid between, and
+## six slate dormers on the mansard slope.
+func _bristol_north(from: Vector2, to: Vector2) -> void:
+	var length := kit_front(from, to)
+	kit_night("hotel_grid")
+	var cols := _spread(10.5, length - 10.5, 8)
+	var rows: Array[float] = [_g + 7.55, _g + 11.55, _g + 15.25, _g + 18.85]
+	kit_casements(cols, rows, 2.2, 0.62, BRISTOL_FRAME, BRISTOL_GLASS, Bars.NONE, true, BRISTOL_TRIM)
+	kit_casements(cols, [_g + 22.95], 1.0, 0.55, BRISTOL_FRAME, BRISTOL_GLASS, Bars.NONE, false)
+	for end_u: float in [5.0, length - 5.0]:
+		kit_pilaster(end_u - 3.6, _g + BRISTOL_BELT + 0.12, _g + 22.10, BRISTOL_TRIM, 0.55, 0.22)
+		kit_pilaster(end_u + 3.6, _g + BRISTOL_BELT + 0.12, _g + 22.10, BRISTOL_TRIM, 0.55, 0.22)
+		kit_pediment(end_u, 4.1, _g + BRISTOL_CORNICE + 0.04, 2.0, BRISTOL_TRIM, BRISTOL_SLATE, 0.35, BRISTOL_WALL.darkened(0.08))
+		_bristol_gable_back(end_u, 4.1, _g + BRISTOL_CORNICE + 0.04, 2.0, -1.2, BRISTOL_SLATE)
+	var dormers: Array[float] = []
+	for u: float in _spread(11.0, length - 11.0, 6):
+		dormers.append(u)
+	_bristol_dormers(dormers)
+
+
+## Two-tone zinc mansard roof (bristol13_top.png, h000, h060): steep dark slate-grey lower slope
+## (reads dark from the street), mid-grey curb, broad silver-grey upper zinc slope, flat zinc deck
+## around the open court, and three rooftop skylight/mechanical boxes.
+func _bristol_mansard(ring: PackedVector2Array, courts: Array[PackedVector2Array]) -> void:
+	var curb := _inset_ring(ring, BRISTOL_MANSARD_INSET)
+	var top := _inset_ring(ring, 3.85)
+	var flood := _flood
+	_flood = false
+	_slope(ring, ring, _g + BRISTOL_CORNICE, curb, _g + BRISTOL_MANSARD_CURB, BRISTOL_SLATE)
+	_prism(curb, _g + BRISTOL_MANSARD_CURB, _g + BRISTOL_MANSARD_CURB + 0.25,
+			BRISTOL_SLATE.lightened(0.24), Color(0, 0, 0, 0), M_STONE)
+	_slope(ring, curb, _g + BRISTOL_MANSARD_CURB + 0.25, top, _g + BRISTOL_ROOF, BRISTOL_ZINC)
+	_cap_holes(top, courts, _g + BRISTOL_ROOF, BRISTOL_ROOF_FLAT)
+	# Rooftop skylight and mechanical boxes on the flat zinc deck (bristol13_top.png).
+	kit_front(BRISTOL_KRAK_NORTH, BRISTOL_KRAK_SOUTH)
+	var r0 := _g + BRISTOL_ROOF - 0.1
+	# SW skylight/lift penthouse between court SW corner and Krakowskie/Karowa corner.
+	_lbox(37.5, -15.0, 2.4, 3.6, r0, r0 + 1.9, BRISTOL_WALL.darkened(0.06), M_STONE, BRISTOL_ZINC)
+	_lbox(37.5, -15.0, 1.5, 2.5, r0 + 1.9, r0 + 2.5, BRISTOL_SLATE, M_STONE, BRISTOL_ZINC.lightened(0.06))
+	# NW stair/vent box between court NW corner and Krakowskie.
+	_lbox(14.5, -14.5, 2.2, 2.6, r0, r0 + 1.9, BRISTOL_WALL.darkened(0.06), M_STONE, BRISTOL_ZINC)
+	# NE mechanical penthouse east of the court.
+	_lbox(15.0, -49.5, 3.1, 3.4, r0, r0 + 2.4, BRISTOL_WALL.darkened(0.06), M_STONE, BRISTOL_ROOF_FLAT)
+	_lbox(15.0, -49.5, 2.4, 2.6, r0 + 2.4, r0 + 2.85, BRISTOL_SLATE, M_STONE, BRISTOL_SLATE.lightened(0.08))
+	_flood = flood
+
+
+## Regular slate-zinc dormers set into the steep lower mansard slope: dark box body, hipped cap,
+## and a framed dark casement pane (unfloodlit so the mansard stays dark at night).
+func _bristol_dormers(centres: Array[float]) -> void:
+	var flood := _flood
+	_flood = false
+	var y := _g + BRISTOL_CORNICE + 0.55
+	var v := -0.32
+	var depth := 1.9
+	var body := BRISTOL_SLATE.darkened(0.08)
+	var cap_col := BRISTOL_SLATE.darkened(0.16)
+	kit_face(v)
+	kit_night("hotel_grid")
+	for u in centres:
+		var hw := 0.78
+		var top := y + 1.85
+		var box := _rect(u, v - depth * 0.5, hw, depth * 0.5)
+		for i in range(1, box.size()):
+			var a := box[i]
+			var b := box[(i + 1) % box.size()]
+			_wall(a, b, y - 0.5, top, _out(box, a, b), body)
+		_pyramid(_rect(u, v - depth * 0.5, hw + 0.1, depth * 0.5 + 0.08), top, top + 0.55, cap_col)
+		kit_casement(u, y + 0.18, 1.32, 0.52, BRISTOL_ZINC, BRISTOL_GLASS, Bars.MULLION, false)
+	kit_face(0.0)
+	_flood = flood
+
+
+## Solid triangular gable backing behind a projecting kit_pediment so the roof ridge joins cleanly
+## into the mansard with no gap from oblique or helicopter cameras.
+func _bristol_gable_back(u: float, hw: float, y: float, h: float, back_v: float, roof: Color) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var f := _face
+	var p := func(uu: float, vv: float, yy: float) -> Vector3:
+		var q := _w(uu, vv)
+		return Vector3(q.x, yy, q.y)
+	var along := Vector3(_a.x, 0.0, _a.y)
+	var out := Vector3(_b.x, 0.0, _b.y)
+	var lf: Vector3 = p.call(u - hw, f, y)
+	var rf: Vector3 = p.call(u + hw, f, y)
+	var af: Vector3 = p.call(u, f, y + h)
+	var lb: Vector3 = p.call(u - hw, back_v, y)
+	var rb: Vector3 = p.call(u + hw, back_v, y)
+	var ab: Vector3 = p.call(u, back_v, y + h)
+	var nl := (-along * h + Vector3.UP * hw).normalized()
+	var nr := (along * h + Vector3.UP * hw).normalized()
+	var flood := _flood
+	_flood = false
+	_quad(lf, lb, ab, af, nl, roof)
+	_quad(rf, af, ab, rb, nr, roof)
+	var uv := Vector2(-1, -1)
+	_tri(rb, lb, ab, -out, roof.darkened(0.08), uv, uv, uv, -1.0)
+	_flood = flood
+	_mode = keep
+
+
+## Lower NE service wing stepped behind the main courtyard block along the rear (bristol13_h180/h240.png).
 func _bristol_annex(ring: PackedVector2Array) -> void:
+	var flood := _flood
+	_flood = false
 	_mode = M_STONE
 	var top := _g + BRISTOL_ANNEX_TOP
-	var rows: Array[float] = [_g + 1.92, _g + BRISTOL_SILL, _g + BRISTOL_SILL + 3.6, _g + BRISTOL_SILL + 7.2]
-	# The last edge is shared by the tall block. Only the exposed walls need faces.
+	var rows: Array[float] = [_g + 2.0, _g + 7.55, _g + 11.4, _g + 15.0]
 	for i in ring.size() - 1:
 		var a := ring[i]
 		var b := ring[i + 1]
 		var out := _out(ring, a, b)
-		_wall(a, b, _g - 0.6, top, out, BRISTOL_WALL)
+		_wall(a, b, _g - 0.6, top, out, BRISTOL_WALL.darkened(0.04))
 		var length := kit_front(b, a)
-		kit_panes(_spread(0.0, length, maxi(1, floori(length / 6.2))), rows, 1.44, 2.35, BRISTOL_GLASS)
-	_cap(ring, top, BRISTOL_SLATE)
+		kit_night("hotel_grid")
+		kit_panes(_spread(0.8, length - 0.8, maxi(1, floori(length / 5.4))), rows, 1.3, 2.1, BRISTOL_GLASS)
+	_cap(ring, top, BRISTOL_SLATE.darkened(0.04))
+	_parapet(ring, top, 0.5, BRISTOL_WALL.darkened(0.08))
+	_flood = flood
 
 
-## Lay out the street bays symmetrically, keeping the first and last away from the corner returns.
-func _bristol_front(from: Vector2, to: Vector2, krakowskie: bool) -> void:
-	var length := kit_front(from, to)
+## Krakowskie Przedmieście hero front (west, 44.64 m; zk44meif_h030.jpg, CAoSF0NJ..._h120.jpg):
+## north arched gateway, tall warm-lit cafe/shopfront glazing with sloped cream awnings and
+## mezzanine band, rusticated 1st floor with bay-wide iron balconies, giant pilasters grouping
+## paired windows (hooded/gabled 2nd-3rd, round-arched 4th, attic frieze), central projecting
+## 3-bay risalit with entrance canopy, gold neon BRISTOL board, and triangular pediment.
+func _bristol_krakowskie() -> void:
+	var length := kit_front(BRISTOL_KRAK_NORTH, BRISTOL_KRAK_SOUTH)
+	kit_night("hotel_grid")
 	kit_face(0.0)
-	var mid := length * 0.5
-	var bays := floori(length / BRISTOL_BAY)
-	if bays % 2 == 0:
-		bays -= 1
-	var first := mid - (bays - 1) * BRISTOL_BAY * 0.5
-	var centres: Array[float] = []
-	for bay in bays:
-		centres.append(first + bay * BRISTOL_BAY)
-	_bristol_gf(centres, mid if krakowskie else -10.0, krakowskie)
-	_bristol_bays(centres)
-	# The giant pairs frame every other bay from the mezzanine to the cornice.
-	for bay in range(0, bays, 2):
-		for side: float in [-1.0, 1.0]:
-			kit_pilaster(centres[bay] + side * 1.53, _g + BRISTOL_MEZZ, _g + BRISTOL_CORNICE - 0.78, KP_TRIM, 0.6, 0.25)
-	# The gallery spans five openings. Individual balconies match the width of their windows.
-	kit_face(-0.045)
-	kit_balcony(mid, _g + BRISTOL_SILL, 2.0 * BRISTOL_BAY + 0.79, Balcony.IRON, PAL_IRON, KP_TRIM, 1.05)
-	for bay in range(0, bays, 2):
-		kit_balcony(centres[bay], _g + BRISTOL_SILL + 7.2, 0.79, Balcony.IRON, PAL_IRON, KP_TRIM, 0.82)
-	kit_face(0.0)
-	if krakowskie:
-		_bristol_gable(mid)
-	_bristol_dormers(centres, mid if krakowskie else -10.0)
-
-
-## Tall shop glazing and a mezzanine above it carry the storefront rhythm up to the giant order.
-## Krakowskie's recessed panes use the warm-lit pavilion glass, as does the corner café.
-func _bristol_gf(centres: Array[float], entrance: float, warm: bool, hw := 1.58) -> void:
-	for u in centres:
-		if absf(u - entrance) < BRISTOL_BAY * 0.5:
-			continue
-		kit_panes([u], [_g + 0.62], hw * 2.0, 4.06, PAL_IRON, 0.028)
-		_mode = M_PAVILION if warm else M_GLASS
-		_wall(_w(u - hw + 0.09, 0.08), _w(u + hw - 0.09, 0.08), _g + 0.72, _g + 4.58, _b, BRISTOL_GLASS)
-	kit_panes(centres, [_g + 5.54], 1.4, 0.75, BRISTOL_GLASS)
-	_mode = M_STONE
-	if entrance >= 0.0:
-		_bristol_entrance(entrance)
-
-
-## The projecting doorway carries the two-post café canopy and the small gold neon board.
-func _bristol_entrance(u: float) -> void:
-	kit_face(0.7)
-	_ubox(u - 2.18, u + 2.18, -0.05, 0.7, _g - 0.2, _g + 5.0, BRISTOL_SHADE)
-	kit_door(u, _g + 0.12, 3.84, 1.56, KP_TRIM, PAL_IRON)
+	var mid := 22.6
+	var r0 := mid - 4.3  # 18.3
+	var r1 := mid + 4.3  # 26.9
+	var all_flanks: Array[float] = [7.4, 11.9, 16.0, 29.2, 33.3, 37.8]
+	# Shade bands under the main cornice and main belt cornice (clear of window surrounds).
+	kit_shade(0.0, r0, _g + BRISTOL_CORNICE - 0.88, 0.28, BRISTOL_WALL)
+	kit_shade(r1, length, _g + BRISTOL_CORNICE - 0.88, 0.28, BRISTOL_WALL)
+	kit_shade(0.0, r0, _g + BRISTOL_BELT - 0.28, 0.32, BRISTOL_BASE)
+	kit_shade(r1, length, _g + BRISTOL_BELT - 0.28, 0.32, BRISTOL_BASE)
+	# North end bay (u = 2.6): arched gateway with warm lit recess, single-window vertical stack.
+	kit_gateway(2.6, _g + 0.05, 3.0, 1.32, BRISTOL_TRIM, true)
 	_mode = M_PAVILION
-	_wall(_w(u - 1.46, 0.78), _w(u + 1.46, 0.78), _g + 0.22, _g + 3.87, _b, BRISTOL_GLASS)
+	_wall(_w(2.6 - 1.15, 0.09), _w(2.6 + 1.15, 0.09), _g + 0.15, _g + 3.05, _b, BRISTOL_GLASS)
 	_mode = M_STONE
-	_lbox(u, 1.34, 2.42, 1.42, _g + 4.18, _g + 4.42, PAL_IRON)
+	kit_casement(2.6, _g + 4.95, 1.35, 0.58, BRISTOL_FRAME, BRISTOL_GLASS, Bars.MULLION, true, BRISTOL_TRIM)
+	kit_casement(2.6, _g + 7.55, 2.25, 0.65, BRISTOL_FRAME, BRISTOL_GLASS, Bars.CROSS, true, BRISTOL_TRIM)
+	kit_tenement_window(2.6, _g + 11.55, 2.35, 0.65, BRISTOL_FRAME, BRISTOL_TRIM, Head.HOOD, BRISTOL_GLASS, Bars.TEE)
+	kit_balcony_run(1.35, 3.85, _g + 11.45, Rail.SCREEN, Color("#15171a"), PAL_GREY_GRANITE, 0.78)
+	kit_tenement_window(2.6, _g + 15.25, 2.25, 0.65, BRISTOL_FRAME, BRISTOL_TRIM, Head.GABLE, BRISTOL_GLASS, Bars.TEE)
+	kit_tenement_window(2.6, _g + 18.85, 1.75, 0.62, BRISTOL_FRAME, BRISTOL_TRIM, Head.ARCH, BRISTOL_GLASS, Bars.MULLION)
+	kit_casement(2.6, _g + 22.95, 1.0, 0.55, BRISTOL_FRAME, BRISTOL_GLASS, Bars.NONE, false)
+	# Ground floor & mezzanine shop/cafe glazing along both flanks, with sloped cream cafe awnings.
+	for u in all_flanks:
+		_bristol_shop_bay(u, 1.55, true)
+	_bristol_awning(5.3, 18.0, _g + 4.42, 1.55, 0.72)
+	_bristol_awning(27.2, 39.7, _g + 4.42, 1.55, 0.72)
+	# Rustication grooves on the stone piers of the ground and 1st upper floor (clear of ledges).
+	for px: float in [0.45, 5.0, 9.65, 13.95, 31.25, 35.55, 40.25]:
+		var hw := 0.34 if px > 1.0 and px < 40.0 else 0.38
+		kit_bands(px - hw, px + hw, _g + 0.75, _g + 4.45, 1.65, BRISTOL_BASE)
+		kit_bands(px - hw, px + hw, _g + 7.15, _g + 10.20, 1.55, BRISTOL_BASE)
+	kit_bands(40.75, length - 0.35, _g + 0.75, _g + 4.45, 1.65, BRISTOL_BASE)
+	kit_bands(40.75, length - 0.35, _g + 7.15, _g + 10.20, 1.55, BRISTOL_BASE)
+	# Upper storeys on the six flank bays: paired dressed windows + iron balconies.
+	for i in all_flanks.size():
+		var u := all_flanks[i]
+		kit_balcony_run(u - 1.65, u + 1.65, _g + 7.28, Rail.SCREEN, Color("#15171a"), PAL_GREY_GRANITE, 0.70)
+		for sd: float in [-0.88, 0.88]:
+			var wu := u + sd
+			kit_casement(wu, _g + 7.55, 2.25, 0.42, BRISTOL_FRAME, BRISTOL_GLASS, Bars.CROSS, true, BRISTOL_TRIM)
+			kit_tenement_window(wu, _g + 11.55, 2.35, 0.40, BRISTOL_FRAME, BRISTOL_TRIM,
+					Head.GABLE if i % 2 == 0 else Head.HOOD, BRISTOL_GLASS, Bars.TEE)
+			kit_tenement_window(wu, _g + 15.25, 2.25, 0.40, BRISTOL_FRAME, BRISTOL_TRIM,
+					Head.HOOD if i % 2 == 0 else Head.GABLE, BRISTOL_GLASS, Bars.TEE)
+			kit_tenement_window(wu, _g + 18.85, 1.75, 0.40, BRISTOL_FRAME, BRISTOL_TRIM,
+					Head.ARCH, BRISTOL_GLASS, Bars.MULLION)
+		if i == 1 or i == 4:
+			kit_balcony_run(u - 1.55, u + 1.55, _g + 15.15, Rail.SCREEN, Color("#15171a"), PAL_GREY_GRANITE, 0.72)
+		kit_casement(u, _g + 22.95, 1.0, 0.72, BRISTOL_FRAME, BRISTOL_GLASS, Bars.MULLION, false)
+	# Giant pilasters grouping every flank bay and framing the south corner transition pier.
+	for pu: float in [0.55, 5.05, 9.65, 13.95, 31.25, 35.55, 40.25, 44.1]:
+		kit_pilaster(pu, _g + BRISTOL_BELT + 0.12, _g + 22.10, BRISTOL_TRIM, 0.54, 0.28)
+	# Decorative sculpted panel on the blank corner transition pier (u = 42.1, zk44meif_h075.jpg).
+	_kquad(41.1, 43.1, _g + 12.2, _g + 21.0, 0.04, BRISTOL_TRIM)
+	_kquad(41.35, 42.85, _g + 12.45, _g + 20.75, 0.065, BRISTOL_WALL.darkened(0.05))
+	# Projecting central 3-bay risalit with entrance canopy, BRISTOL neon sign, and triangular pediment.
+	_bristol_krak_risalit(mid, r0, r1)
+	# Regular row of 8 mansard dormers: 4 north and 4 south of the central pediment.
+	var dormers: Array[float] = [3.0, 7.4, 11.9, 16.0, 29.2, 33.3, 37.8, 42.0]
+	_bristol_dormers(dormers)
+
+
+## Projecting central risalit on Krakowskie Przedmieście: steps 0.42 m forward, carries the
+## arched entrance, iron-and-glass canopy, gold neon BRISTOL board, 1st-floor stone balcony,
+## four giant pilasters, dressed windows, and the crowning triangular pediment.
+func _bristol_krak_risalit(mid: float, r0: float, r1: float) -> void:
+	var proj := 0.42
+	_ubox(r0, r1, -0.05, proj, _g - 0.5, _g + BRISTOL_BELT, BRISTOL_BASE)
+	_ubox(r0, r1, -0.05, proj, _g + BRISTOL_BELT, _g + BRISTOL_CORNICE - 0.08, BRISTOL_WALL)
+	kit_face(proj)
+	kit_night("hotel_grid")
+	kit_ledge(r0, r1, _g + BRISTOL_MEZZ - 0.22, 0.26, BRISTOL_TRIM, 0.22)
+	kit_ledge(r0, r1, _g + BRISTOL_BELT - 0.28, 0.34, BRISTOL_TRIM, 0.30)
+	kit_ledge(r0, r1, _g + 22.15, 0.22, BRISTOL_TRIM, 0.20)
+	_kbox(r0, r1, 0.75, proj + 0.76, _g + BRISTOL_CORNICE - 0.52, _g + BRISTOL_CORNICE + 0.04, BRISTOL_TRIM)
+	kit_shade(r0, r1, _g + BRISTOL_CORNICE - 0.52, 0.34, BRISTOL_WALL)
+	_bristol_entrance(mid)
+	# Flanking narrow ground-floor bays inside the risalit.
+	for sd: float in [-2.95, 2.95]:
+		_bristol_shop_bay(mid + sd, 0.82, true)
+	# First-floor stone balustrade balcony over the entrance canopy.
+	kit_balcony_run(mid - 2.4, mid + 2.4, _g + 7.28, Rail.SOLID, BRISTOL_TRIM, BRISTOL_TRIM, 0.92)
+	for offset: float in [-2.80, 0.0, 2.80]:
+		var wu := mid + offset
+		var hw := 0.64 if absf(offset) < 0.1 else 0.42
+		kit_casement(wu, _g + 7.55, 2.25, hw, BRISTOL_FRAME, BRISTOL_GLASS, Bars.CROSS, true, BRISTOL_TRIM)
+		kit_tenement_window(wu, _g + 11.55, 2.35, hw, BRISTOL_FRAME, BRISTOL_TRIM,
+				Head.GABLE if absf(offset) < 0.1 else Head.HOOD, BRISTOL_GLASS, Bars.TEE)
+		kit_tenement_window(wu, _g + 15.25, 2.25, hw, BRISTOL_FRAME, BRISTOL_TRIM,
+				Head.HOOD, BRISTOL_GLASS, Bars.TEE)
+		kit_tenement_window(wu, _g + 18.85, 1.75, hw * 0.95, BRISTOL_FRAME, BRISTOL_TRIM,
+				Head.ARCH, BRISTOL_GLASS, Bars.MULLION)
+		kit_casement(wu, _g + 22.95, 1.0, hw * 0.85, BRISTOL_FRAME, BRISTOL_GLASS, Bars.NONE, false)
+	kit_balcony_run(mid - 1.35, mid + 1.35, _g + 11.45, Rail.SOLID, BRISTOL_TRIM, BRISTOL_TRIM, 0.85)
+	for pu: float in [r0 + 0.38, mid - 1.50, mid + 1.50, r1 - 0.38]:
+		kit_pilaster(pu, _g + BRISTOL_BELT + 0.12, _g + 22.10, BRISTOL_TRIM, 0.56, 0.32)
+	# Triangular pediment over the central risalit (zk44meif_h030.jpg, bristol13_h060.png).
+	kit_pediment(mid, 4.65, _g + BRISTOL_CORNICE + 0.05, 2.85, BRISTOL_TRIM, BRISTOL_SLATE, 0.56, BRISTOL_WALL.darkened(0.08))
+	_bristol_gable_back(mid, 4.65, _g + BRISTOL_CORNICE + 0.05, 2.85, -1.6, BRISTOL_SLATE)
+	kit_face(0.0)
+
+
+## Main Krakowskie entrance: arched doorway with warm-lit lobby glass, black iron-and-glass canopy
+## on two slim posts, dark signboard, and the gold neon BRISTOL letters (kept per spec).
+func _bristol_entrance(u: float) -> void:
+	var f := _face
+	kit_door(u, _g + 0.10, 4.15, 1.48, BRISTOL_TRIM, PAL_IRON, true)
+	_mode = M_PAVILION
+	_wall(_w(u - 1.32, f + 0.105), _w(u + 1.32, f + 0.105), _g + 0.18, _g + 3.65, _b, BRISTOL_GLASS)
+	_mode = M_STONE
+	# Black iron-and-glass entrance canopy on two posts.
+	_lbox(u, f + 1.35, 2.35, 1.35, _g + 4.16, _g + 4.40, PAL_IRON)
 	for side: float in [-1.0, 1.0]:
-		kit_column(u + side * 2.12, 2.51, _g - 0.18, _g + 4.18, PAL_IRON, 0.10)
-	_lbox(u, 0.74, 1.83, 0.08, _g + 4.46, _g + 5.02, Color("#2a2420"))
-	# Batch the neon font's contiguous pixels into short runs on the board, in the site mesh.
-	var word := "BRISTOL"
-	_mode = M_LAMP
-	var pitch := 0.065
-	var left := u - Neon.word_width(word) * pitch * 0.5
-	for ch in word:
-		var rows: Array = Neon.FONT[ch]
-		for row in rows.size():
-			var line: String = rows[row]
-			var start := -1
-			for x in line.length() + 1:
-				if x < line.length() and line[x] == "#":
-					if start < 0:
-						start = x
-				elif start >= 0:
-					var y := _g + 4.52 + (rows.size() - 1 - row) * pitch
-					_wall(_w(left + start * pitch, 0.83), _w(left + x * pitch, 0.83), y, y + pitch, _b, Color("#ffd173"))
-					start = -1
-		left += (String(rows[0]).length() + 1) * pitch
-	_mode = M_STONE
+		kit_column(u + side * 2.05, f + 2.48, _g - 0.15, _g + 4.16, PAL_IRON, 0.09)
+	# Small dark signboard with gold neon BRISTOL letters, raised cleanly above the entrance canopy.
+	_lbox(u, f + 0.10, 1.88, 0.08, _g + 5.05, _g + 5.72, Color("#241e1a"))
+	kit_face(f + 0.18)
+	kit_letters("BRISTOL", u, _g + 5.14, 0.48, Color("#ffd173"), M_LAMP)
+	kit_face(f)
+
+
+## Karowa hero front (south, 56.34 m; bristol13_h000.png, Up4M1ec_h300/345/030.jpg, PpLMSTs_h330.jpg):
+## rusticated ground floor with dark restaurant windows and two round-arched mahogany doorways under
+## bracketed black iron-and-glass canopies, alternating rectangular and paired arched 1st-floor bays,
+## giant pilasters, 2nd-floor iron balconies on every bay, hooded/gabled 3rd floor, arched 4th floor,
+## slightly projecting central 2-bay risalit with low triangular pediment, and 10 mansard dormers.
+func _bristol_karowa() -> void:
+	var length := kit_front(Vector2(-553.6, -891.0), BRISTOL_KAROWA_END)
+	kit_night("hotel_grid")
+	kit_face(0.0)
+	var mid := 26.8
+	var r0 := mid - 4.7  # 22.1
+	var r1 := mid + 4.7  # 31.5
+	var west_bays: Array[float] = [6.0, 10.6, 15.2, 19.8]
+	var end_bay := 52.6
+	var all_flanks: Array[float] = [6.0, 10.6, 15.2, 19.8, 33.8, 38.4, 43.0, 47.6, end_bay]
+	kit_shade(0.0, r0, _g + BRISTOL_CORNICE - 0.88, 0.28, BRISTOL_WALL)
+	kit_shade(r1, length, _g + BRISTOL_CORNICE - 0.88, 0.28, BRISTOL_WALL)
+	kit_shade(0.0, r0, _g + BRISTOL_BELT - 0.28, 0.32, BRISTOL_BASE)
+	kit_shade(r1, length, _g + BRISTOL_BELT - 0.28, 0.32, BRISTOL_BASE)
+	# Rustication across the corner pier and piers between Karowa ground + 1st-floor openings.
+	kit_bands(0.35, 3.45, _g + 0.75, _g + 4.45, 1.65, BRISTOL_BASE)
+	kit_bands(0.35, 3.45, _g + 7.15, _g + 10.20, 1.55, BRISTOL_BASE)
+	for px: float in [8.3, 12.9, 17.5, 36.1, 40.7, 45.3, 50.1, 55.4]:
+		kit_bands(px - 0.38, px + 0.38, _g + 0.75, _g + 4.45, 1.65, BRISTOL_BASE)
+		kit_bands(px - 0.38, px + 0.38, _g + 7.15, _g + 10.20, 1.55, BRISTOL_BASE)
+	# Ground floor: dark restaurant bays, plus east arched mahogany door under bracketed canopy.
+	for u in west_bays:
+		_bristol_shop_bay(u, 1.55, true)
+	for u: float in [33.8, 38.4, 43.0, end_bay]:
+		_bristol_shop_bay(u, 1.55, false)
+	_bristol_arched_entry(47.6, true)
+	# Upper storeys along west flank, east flank, and east end bay.
+	for i in all_flanks.size():
+		var u := all_flanks[i]
+		var is_east := u > r1 and u < 50.0
+		kit_balcony_run(u - 1.58, u + 1.58, _g + 11.45, Rail.SCREEN, Color("#15171a"), PAL_GREY_GRANITE, 0.78)
+		for sd: float in [-0.90, 0.90]:
+			var wu := u + sd
+			if is_east:
+				kit_tenement_window(wu, _g + 7.55, 1.85, 0.40, BRISTOL_FRAME, BRISTOL_TRIM,
+						Head.ARCH, BRISTOL_GLASS, Bars.MULLION)
+			else:
+				kit_casement(wu, _g + 7.55, 2.25, 0.42, BRISTOL_FRAME, BRISTOL_GLASS, Bars.CROSS, true, BRISTOL_TRIM)
+			kit_tenement_window(wu, _g + 11.55, 2.35, 0.40, BRISTOL_FRAME, BRISTOL_TRIM,
+					Head.HOOD, BRISTOL_GLASS, Bars.TEE)
+			kit_tenement_window(wu, _g + 15.25, 2.25, 0.40, BRISTOL_FRAME, BRISTOL_TRIM,
+					Head.GABLE if i % 2 == 0 else Head.HOOD, BRISTOL_GLASS, Bars.TEE)
+			kit_tenement_window(wu, _g + 18.85, 1.75, 0.40, BRISTOL_FRAME, BRISTOL_TRIM,
+					Head.ARCH, BRISTOL_GLASS, Bars.MULLION)
+		kit_casement(u, _g + 22.95, 1.0, 0.72, BRISTOL_FRAME, BRISTOL_GLASS, Bars.MULLION, false)
+	# Giant pilasters along Karowa + sculpted corner transition panel.
+	for pu: float in [0.55, 3.65, 8.3, 12.9, 17.5, 36.1, 40.7, 45.3, 50.1, 55.6]:
+		kit_pilaster(pu, _g + BRISTOL_BELT + 0.12, _g + 22.10, BRISTOL_TRIM, 0.54, 0.28)
+	_kquad(1.15, 3.05, _g + 12.2, _g + 21.0, 0.04, BRISTOL_TRIM)
+	_kquad(1.38, 2.82, _g + 12.45, _g + 20.75, 0.065, BRISTOL_WALL.darkened(0.05))
+	# Central Karowa risalit: twin arched mahogany doors, bracketed canopy, low triangular pediment.
+	_bristol_karowa_risalit(mid, r0, r1)
+	# Regular row of 10 mansard dormers: 5 west and 5 east of the central Karowa pediment.
+	var dormers: Array[float] = [3.2, 7.6, 12.0, 16.4, 20.4, 33.4, 37.8, 42.2, 46.8, 52.0]
+	_bristol_dormers(dormers)
+
+
+## Projecting central Karowa risalit (Up4M1ec_h345.jpg, bristol13_h000.png): twin round-arched
+## mahogany doors (east one under a bracketed iron-and-glass canopy), dressed windows, giant
+## pilasters, 2nd-floor balcony, and low triangular pediment over the main cornice.
+func _bristol_karowa_risalit(mid: float, r0: float, r1: float) -> void:
+	var proj := 0.36
+	_ubox(r0, r1, -0.05, proj, _g - 0.5, _g + BRISTOL_BELT, BRISTOL_BASE)
+	_ubox(r0, r1, -0.05, proj, _g + BRISTOL_BELT, _g + BRISTOL_CORNICE - 0.08, BRISTOL_WALL)
+	kit_face(proj)
+	kit_night("hotel_grid")
+	kit_ledge(r0, r1, _g + BRISTOL_MEZZ - 0.22, 0.26, BRISTOL_TRIM, 0.20)
+	kit_ledge(r0, r1, _g + BRISTOL_BELT - 0.28, 0.34, BRISTOL_TRIM, 0.28)
+	kit_ledge(r0, r1, _g + 22.15, 0.22, BRISTOL_TRIM, 0.18)
+	_kbox(r0, r1, 0.75, proj + 0.72, _g + BRISTOL_CORNICE - 0.52, _g + BRISTOL_CORNICE + 0.04, BRISTOL_TRIM)
+	kit_shade(r0, r1, _g + BRISTOL_CORNICE - 0.52, 0.34, BRISTOL_WALL)
+	# Twin round-arched mahogany entrances (east one with ornate iron-and-glass canopy).
+	_bristol_arched_entry(mid - 2.2, false)
+	_bristol_arched_entry(mid + 2.2, true)
+	kit_bands(mid - 0.38, mid + 0.38, _g + 0.75, _g + 4.45, 1.65, BRISTOL_BASE)
+	kit_bands(mid - 0.38, mid + 0.38, _g + 7.15, _g + 10.20, 1.55, BRISTOL_BASE)
+	kit_balcony_run(mid - 3.6, mid + 3.6, _g + 11.45, Rail.SOLID, BRISTOL_TRIM, BRISTOL_TRIM, 0.85)
+	for bu: float in [mid - 2.2, mid + 2.2]:
+		kit_casement(bu, _g + 7.55, 2.25, 0.70, BRISTOL_FRAME, BRISTOL_GLASS, Bars.CROSS, true, BRISTOL_TRIM)
+		for sd: float in [-0.88, 0.88]:
+			var wu := bu + sd
+			kit_tenement_window(wu, _g + 11.55, 2.35, 0.40, BRISTOL_FRAME, BRISTOL_TRIM, Head.GABLE, BRISTOL_GLASS, Bars.TEE)
+			kit_tenement_window(wu, _g + 15.25, 2.25, 0.40, BRISTOL_FRAME, BRISTOL_TRIM, Head.HOOD, BRISTOL_GLASS, Bars.TEE)
+			kit_tenement_window(wu, _g + 18.85, 1.75, 0.40, BRISTOL_FRAME, BRISTOL_TRIM, Head.ARCH, BRISTOL_GLASS, Bars.MULLION)
+		kit_casement(bu, _g + 22.95, 1.0, 0.70, BRISTOL_FRAME, BRISTOL_GLASS, Bars.MULLION, false)
+	for pu: float in [r0 + 0.38, mid, r1 - 0.38]:
+		kit_pilaster(pu, _g + BRISTOL_BELT + 0.12, _g + 22.10, BRISTOL_TRIM, 0.54, 0.30)
+	kit_pediment(mid, 4.95, _g + BRISTOL_CORNICE + 0.05, 2.35, BRISTOL_TRIM, BRISTOL_SLATE, 0.48, BRISTOL_WALL.darkened(0.08))
+	_bristol_gable_back(mid, 4.95, _g + BRISTOL_CORNICE + 0.05, 2.35, -1.5, BRISTOL_SLATE)
 	kit_face(0.0)
 
 
-## The four 3.6 m storeys have 1.4 m by 2.4 m panes and the first storey gets pedimented heads.
-## Small attic panes occupy the tall frieze below the main cornice.
-func _bristol_bays(centres: Array[float]) -> void:
-	for storey in 4:
-		var y := _g + BRISTOL_SILL + 3.6 * storey
-		var style := Win.PEDIMENT if storey == 0 else Win.SILL_HEAD
-		for u in centres:
-			kit_window(u, y, 2.4, style, KP_TRIM, BRISTOL_GLASS)
-	kit_panes(centres, [_g + 22.82], 0.83, 1.02, BRISTOL_GLASS)
-	kit_ledge(centres[0] - 1.8, centres[-1] + 1.8, _g + 22.47, 0.16, KP_TRIM, 0.13)
+## Tall dark ground-floor shop/cafe opening with iron mullions and mezzanine strip above.
+func _bristol_shop_bay(u: float, hw: float, warm: bool) -> void:
+	var f := _face
+	_kquad(u - hw, u + hw, _g + 0.56, _g + 4.48, f + 0.03, PAL_IRON)
+	var glass_mode := M_PAVILION if warm else _lit(u, _g + 1.0)
+	_kquad(u - hw + 0.08, u + hw - 0.08, _g + 0.66, _g + 4.38, f + 0.06, BRISTOL_GLASS, glass_mode)
+	_kquad(u - 0.035, u + 0.035, _g + 0.66, _g + 4.38, f + 0.085, PAL_IRON)
+	_kquad(u - hw + 0.08, u + hw - 0.08, _g + 3.45, _g + 3.53, f + 0.085, PAL_IRON)
+	# Mezzanine window strip directly above the shopfront.
+	_kquad(u - hw, u + hw, _g + 4.82, _g + 6.32, f + 0.03, PAL_IRON)
+	_kquad(u - hw + 0.08, u + hw - 0.08, _g + 4.90, _g + 6.22, f + 0.06, BRISTOL_GLASS, _lit(u, _g + 5.0))
+	_kquad(u - 0.035, u + 0.035, _g + 4.90, _g + 6.22, f + 0.085, PAL_IRON)
 
 
-## The three-bay segmental crown, its pale arch rim and relief cartouche above the blank frieze.
-func _bristol_gable(mid: float) -> void:
-	var half_width := 1.5 * BRISTOL_BAY
-	var rise := 3.5
-	var radius := (half_width * half_width + rise * rise) / (2.0 * rise)
-	var angle := asin(half_width / radius)
-	var base := _g + BRISTOL_CORNICE
-	var front := Vector3(_b.x, 0.0, _b.y)
-	var at := Vector3(_o.x, 0.0, _o.y)
-	var along := Vector3(_a.x, 0.0, _a.y)
-	var centre := at + along * mid + Vector3.UP * base
-	var face := centre + front * 0.43
-	var back := front * -2.5
-	var rim := Vector3.UP * 0.24
-	var prev := face - along * half_width
-	var uv := Vector2(-1, -1)
-	for k in range(1, 7):
-		var theta := lerpf(-angle, angle, k / 6.0)
-		var next := face + along * (radius * sin(theta)) + Vector3.UP * (radius * (cos(theta) - cos(angle)))
-		_tri(face, prev, next, front, BRISTOL_WALL, uv, uv, uv, -1.0)
-		_tri(face + back, prev + back + rim, next + back + rim, -front, BRISTOL_WALL, uv, uv, uv, -1.0)
-		_quad(prev, next, next + rim, prev + rim, front, KP_TRIM)
-		var slope := (next - prev).cross(back).normalized()
-		_quad(prev + rim, next + rim, next + back + rim, prev + back + rim, slope, BRISTOL_SLATE)
-		prev = next
-	kit_ledge(mid - half_width, mid + half_width, _g + 24.08, 0.5, KP_TRIM, 0.21)
-	var seal := face + front * 0.04 + Vector3.UP * 1.38
-	_disc(seal, front, 0.84, 10, KP_TRIM)
-	_disc(seal + front * 0.03, front, 0.63, 10, BRISTOL_SHADE)
-	_disc(seal + front * 0.06, front, 0.39, 4, KP_TRIM)
-
-
-## The steep lower zinc pitch breaks at a 30 cm curb into the shallower roof above the court.
-func _bristol_mansard(ring: PackedVector2Array, courts: Array[PackedVector2Array]) -> void:
-	var curb := _inset_ring(ring, BRISTOL_MANSARD_INSET)
-	var top := _inset_ring(ring, 3.65)
+## Sloped cream canvas cafe awning along Krakowskie Przedmieście (bristol13_h060.png). Washed at
+## night (M_STONE_LIT; the floodlight's palace_flood lights walls only): the real canvas catches the
+## facade wash and the shop glow and reads cream (night Street View, 2023), not a dark band.
+func _bristol_awning(u0: float, u1: float, y_top: float, depth: float, drop: float) -> void:
+	var keep := _mode
 	var flood := _flood
 	_flood = false
-	_slope(ring, ring, _g + BRISTOL_CORNICE, curb, _g + 28.3, BRISTOL_ZINC)
-	_prism(curb, _g + 28.3, _g + 28.6, BRISTOL_ZINC.lightened(0.13), Color(0, 0, 0, 0), M_STONE)
-	var upper_zinc := BRISTOL_ZINC.lightened(0.21)
-	_slope(ring, curb, _g + 28.6, top, _g + BRISTOL_ROOF, upper_zinc)
-	_cap_holes(top, courts, _g + BRISTOL_ROOF, upper_zinc)
+	_mode = M_STONE_LIT
+	var f := _face
+	var a := _w(u0, f + 0.06)
+	var b := _w(u1, f + 0.06)
+	var c := _w(u1, f + 0.06 + depth)
+	var d := _w(u0, f + 0.06 + depth)
+	var n := Vector3(_b.x * drop, depth, _b.y * drop).normalized()
+	_quad(Vector3(a.x, y_top, a.y), Vector3(b.x, y_top, b.y),
+			Vector3(c.x, y_top - drop, c.y), Vector3(d.x, y_top - drop, d.y), n, BRISTOL_AWNING)
+	_quad(Vector3(d.x, y_top - drop, d.y), Vector3(c.x, y_top - drop, c.y),
+			Vector3(c.x, y_top - drop - 0.24, c.y), Vector3(d.x, y_top - drop - 0.24, d.y),
+			Vector3(_b.x, 0.0, _b.y), BRISTOL_AWNING.darkened(0.12))
 	_flood = flood
+	_mode = keep
 
 
-## Hipped zinc dormers take every other street bay, with larger round heads at the terminals.
-## The three central Krakowskie bays are taken by the gable.
-func _bristol_dormers(centres: Array[float], gable: float) -> void:
-	var flood := _flood
-	_flood = false
-	var y := _g + 26.03
-	var v := -0.48
-	var depth := 2.5
-	var body := BRISTOL_ZINC.darkened(0.08)
-	kit_face(v)
-	for bay in range(0, centres.size(), 2):
-		var u := centres[bay]
-		if absf(u - gable) < 1.5 * BRISTOL_BAY - 0.05:
-			continue
-		var large := bay == 0 or bay == centres.size() - 1
-		var hw := 1.09 if large else 0.85
-		var top := y + (2.18 if large else 1.96)
-		var box := _rect(u, v - depth * 0.5, hw, depth * 0.5)
-		# The back of each dormer is inside the mansard. Draw the front and cheeks.
-		for i in range(1, box.size()):
-			var a := box[i]
-			var b := box[(i + 1) % box.size()]
-			_wall(a, b, y - 0.53, top, _out(box, a, b), body)
-		_pyramid(_rect(u, v - depth * 0.5, hw + 0.11, depth * 0.5 + 0.09),
-				top, top + 0.65, BRISTOL_ZINC.darkened(0.14))
-		if large:
-			kit_round_window(_w(u, v), _a, _b, y + 0.18, y + 1.19, 0.66, BRISTOL_ZINC.lightened(0.2), BRISTOL_GLASS)
-		else:
-			kit_panes([u], [y + 0.19], 1.22, 1.45, BRISTOL_GLASS)
-	kit_face(0.0)
-	_flood = flood
+## Round-arched mahogany doorway on Karowa with optional bracketed black iron-and-glass canopy
+## (Up4M1ec_h345.jpg, Up4M1ec_h030.jpg).
+func _bristol_arched_entry(u: float, canopy: bool) -> void:
+	kit_door(u, _g + 0.06, 4.15, 1.38, BRISTOL_TRIM, BRISTOL_DOOR, true)
+	if canopy:
+		_kbox(u - 1.92, u + 1.92, _face + 0.02, _face + 1.38, _g + 4.58, _g + 4.78, PAL_IRON)
+		for sd: float in [-1.72, 1.72]:
+			_kbox(u + sd - 0.06, u + sd + 0.06, _face + 0.02, _face + 1.05, _g + 3.65, _g + 4.58, PAL_IRON)
 
 
-## The 12-sided drum rises through the roof. Below it, the mapped curved frontage carries the
-## same shop, sill and storey bands as the streets, so the tower reads as part of the building.
-func _bristol_drum(ring: PackedVector2Array) -> void:
-	var none := Color(0, 0, 0, 0)
-	var drum := _circle(BRISTOL_TOWER, 3.4, 12)
-	_prism(drum, _g + BRISTOL_CORNICE, _g + BRISTOL_DRUM_TOP, BRISTOL_WALL, none, M_STONE)
-	for k in 8:
-		var at := BRISTOL_TOWER + Vector2.from_angle(TAU * (k + 0.5) / 8.0) * 3.18
-		var out := (at - BRISTOL_TOWER).normalized()
-		kit_front(at, at + Vector2(out.y, -out.x))
-		kit_pilaster(0.0, _g + BRISTOL_CORNICE, _g + BRISTOL_DRUM_TOP - 0.04, KP_TRIM, 0.6, 0.49)
-	var sills: Array[float] = []
-	for storey in 4:
-		sills.append(_g + BRISTOL_SILL + 3.6 * storey)
+## Full-height rounded SW corner bay (3 curved facets on ring; CAoSF0NJ..._h040.jpg, zk44meif_h075.jpg):
+## curved dark cafe glazing with mezzanine iron rail and dark canopy, rusticated 1st floor, prominent
+## curved stone balustrade balcony at the belt cornice, 4 giant pilasters framing 3 vertical stacks of
+## arched/hooded windows, and attic frieze openings.
+func _bristol_corner(ring: PackedVector2Array) -> void:
+	var facet := 0
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
-		if a.distance_to(BRISTOL_TOWER) > 5.3 or b.distance_to(BRISTOL_TOWER) > 5.3:
+		if a.distance_to(BRISTOL_TOWER) > 5.5 or b.distance_to(BRISTOL_TOWER) > 5.5:
 			continue
 		var length := kit_front(b, a)
+		kit_night("hotel_grid")
 		var mid := length * 0.5
-		var shops: Array[float] = [mid]
-		_bristol_gf(shops, -10.0, true, minf(1.58, mid - 0.2))
-		kit_panes(shops, sills, 1.1, 2.4, BRISTOL_GLASS)
-		for y: float in [6.46, 13.85, 21.05]:
-			kit_ledge(0.12, length - 0.12, _g + y, 0.15, KP_TRIM, 0.16)
+		var hw := minf(1.18, mid - 0.28)
+		# Curved cafe ground floor + mezzanine glazing, dark canopy, and black mezzanine iron rail.
+		_bristol_shop_bay(mid, hw, true)
+		kit_balcony_run(0.14, length - 0.14, _g + 4.74, Rail.SCREEN, PAL_IRON, PAL_IRON, 0.60)
+		_kbox(0.14, length - 0.14, 0.04, 0.86, _g + 6.38, _g + 6.56, PAL_IRON)
+		# Rusticated 1st upper floor + curved stone balustrade balcony sitting atop the belt cornice.
+		kit_casement(mid, _g + 7.55, 2.25, minf(0.56, mid - 0.36), BRISTOL_FRAME, BRISTOL_GLASS, Bars.CROSS, true, BRISTOL_TRIM)
+		kit_balcony_run(0.14, length - 0.14, _g + BRISTOL_BELT + 0.28, Rail.SOLID, BRISTOL_TRIM, BRISTOL_TRIM, 0.90)
+		# Upper giant-order storeys: arched 2nd floor, hooded 3rd floor, arched 4th floor, attic window.
+		var whw := minf(0.50, mid - 0.90)
+		kit_tenement_window(mid, _g + 11.75, 1.85, whw, BRISTOL_FRAME, BRISTOL_TRIM, Head.ARCH, BRISTOL_GLASS, Bars.MULLION)
+		kit_tenement_window(mid, _g + 15.25, 2.25, whw, BRISTOL_FRAME, BRISTOL_TRIM, Head.HOOD, BRISTOL_GLASS, Bars.TEE)
+		kit_tenement_window(mid, _g + 18.85, 1.75, whw, BRISTOL_FRAME, BRISTOL_TRIM, Head.ARCH, BRISTOL_GLASS, Bars.MULLION)
+		kit_casement(mid, _g + 22.95, 0.95, minf(0.50, mid - 0.42), BRISTOL_FRAME, BRISTOL_GLASS, Bars.NONE, false)
+		# Four giant corner pilasters framing the three curved bays cleanly with no duplicate overlaps.
+		kit_pilaster(0.28, _g + BRISTOL_BELT + 0.32, _g + 22.10, BRISTOL_TRIM, 0.44, 0.28)
+		if facet == 2:
+			kit_pilaster(length - 0.28, _g + BRISTOL_BELT + 0.32, _g + 22.10, BRISTOL_TRIM, 0.44, 0.28)
+		facet += 1
 
 
-## The v1 belvedere keeps the oversailing ring, eight columns, blue core, shallow cap and finial.
+## Wide, squat circular corner belvedere sitting directly on the main cornice (25.2 m; zk44meif_h075.jpg,
+## CAoSF0NJ..._h040.jpg, bristol13_top.png): curved plinth and lower balustrade, open ring of eight
+## classical columns round a recessed core (shaded stone by day, royal blue at night via M_LAMP + 0.5),
+## circular entablature and cornice, crown balustrade ring with eight piers, low dome-cap and gilt finial.
 func _bristol_belvedere() -> void:
 	var c := BRISTOL_TOWER
-	var top := _g + BRISTOL_DRUM_TOP
+	var base := _g + BRISTOL_CORNICE
+	var entab := _g + BRISTOL_BELV_ENTAB
+	var top := _g + BRISTOL_BELV_TOP
 	var none := Color(0, 0, 0, 0)
-	_prism(_circle(c, 3.9, 12), top, top + 0.5, KP_TRIM, KP_TRIM, M_STONE, M_STONE)
-	_prism(_circle(c, 3.6, 12), top + 0.5, top + 1.3, BRISTOL_WALL, BRISTOL_WALL, M_STONE)
-	var core := Color("#4a7ad8").darkened(0.24)  # Keep the core in shade by day.
-	_prism(_circle(c, 2.6, 8), top + 0.5, top + 4.0, core, none, M_LAMP)
+	# Curved solid base drum and lower balustrade enclosing the corner mansard cleanly.
+	_prism(_circle(c, 4.44, 12), base - 0.45, base + 1.55, BRISTOL_WALL, BRISTOL_TRIM, M_STONE, M_STONE)
+	_prism(_circle(c, 4.54, 12), base + 1.55, base + 1.82, BRISTOL_TRIM, BRISTOL_TRIM, M_STONE, M_STONE)
+	_prism(_circle(c, 4.24, 12), base + 1.82, base + 2.38, BRISTOL_BASE.darkened(0.08), none, M_STONE)
+	_prism(_circle(c, 4.42, 12), base + 2.38, base + 2.60, BRISTOL_TRIM, BRISTOL_TRIM, M_STONE, M_STONE)
+	# Recessed circular inner drum (r 3.28 encloses the mansard curb): shaded stone by day, royal blue at night.
+	var core_day := BRISTOL_BASE.darkened(0.32)
+	_prism(_circle(c, 3.28, 12), base + 1.50, entab + 0.05, core_day, none, M_LAMP + 0.5)
+	# Eight stout classical columns around the open loggia, with matching crown balustrade piers above.
 	kit_front(c, c + Vector2.RIGHT)
 	for k in 8:
-		var p := Vector2.from_angle(TAU * k / 8.0) * 3.0
-		kit_column(p.x, p.y, top + 1.3, top + 4.0, KP_TRIM, 0.2)
-	_prism(_circle(c, 3.5, 12), top + 4.0, top + 4.6, KP_TRIM, KP_TRIM, M_STONE, M_STONE)
-	_frustum(_circle(c, 3.3, 12), top + 4.6, _circle(c, 2.0, 12), top + 5.6, BRISTOL_WALL)
-	_frustum(_circle(c, 2.0, 12), top + 5.6, _circle(c, 0.5, 12), top + 6.2, BRISTOL_WALL, BRISTOL_WALL)
-	_prism(_circle(c, 0.12, 4), top + 6.2, top + 7.4, Color("#c9a24a"), Color("#c9a24a"), M_STONE, M_STONE)
+		var ang := TAU * (float(k) + 0.5) / 8.0
+		var col_p := Vector2.from_angle(ang) * 3.98
+		kit_column(col_p.x, col_p.y, base + 2.60, entab, BRISTOL_TRIM, 0.33, Order.TUSCAN)
+		var pier_p := c + Vector2.from_angle(ang) * 4.18
+		_prism(_circle(pier_p, 0.28, 4), entab + 0.95, top + 0.14, BRISTOL_TRIM, BRISTOL_TRIM, M_STONE, M_STONE)
+	# Circular entablature, projecting cornice, and crown balustrade ring.
+	_prism(_circle(c, 4.32, 12), entab, entab + 0.52, BRISTOL_WALL, BRISTOL_WALL, M_STONE, M_STONE)
+	_prism(_circle(c, 4.64, 12), entab + 0.52, entab + 0.95, BRISTOL_TRIM, BRISTOL_TRIM, M_STONE, M_STONE)
+	_prism(_circle(c, 4.28, 12), entab + 0.95, entab + 1.18, BRISTOL_TRIM, none, M_STONE)
+	_prism(_circle(c, 4.06, 12), entab + 1.18, top - 0.22, BRISTOL_BASE.darkened(0.14), none, M_STONE)
+	_prism(_circle(c, 4.28, 12), top - 0.22, top, BRISTOL_TRIM, BRISTOL_TRIM, M_STONE, M_STONE)
+	# Low shallow zinc-grey dome-cap (unfloodlit) and small gilt finial.
+	var flood := _flood
+	_flood = false
+	_frustum(_circle(c, 3.58, 12), top - 0.05, _circle(c, 2.05, 12), top + 0.68, BRISTOL_ZINC)
+	_frustum(_circle(c, 2.05, 12), top + 0.68, _circle(c, 0.52, 12), top + 1.06, BRISTOL_ZINC, BRISTOL_ROOF_FLAT)
+	_prism(_circle(c, 0.13, 6), top + 1.04, top + 2.05, PAL_GOLD, PAL_GOLD, M_STONE, M_STONE)
+	_flood = flood
 
 ## Rynek Mariensztacki (BACKLOG M2): the 1949 estate's square. Its six houses on the south side
 ## (Mariensztat 19 to 25) each carry a relief panel on the street face (a framed terracotta

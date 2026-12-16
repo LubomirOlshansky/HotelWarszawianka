@@ -60,7 +60,6 @@ brain_embassy.md
 brama_uw.md
 breslauer.md
 bridge.md
-bristol.md
 browary.md
 bruhl_dig.md
 brzeska_east_north.md
@@ -108,7 +107,6 @@ dom_dziennikarza.md
 dom_katolicki_roma.md
 dom_oficerski.md
 dom_parafialny_barbara.md
-dom_partii.md
 dom_pod_krolami.md
 dom_poselski.md
 dom_studencki_4.md
@@ -244,7 +242,6 @@ krakowiacy.md
 krasinski.md
 krolewska_1930.md
 krongold.md
-krzyz.md
 lawrynowicz.md
 legia.md
 level26.md
@@ -329,7 +326,6 @@ moxy_city.md
 mpw.md
 mpwik.md
 msn.md
-muzeum.md
 muzeum_etnograficzne.md
 muzeum_niepodleglosci.md
 muzeum_zoologii.md
@@ -612,7 +608,6 @@ zaglebie_row.md
 zamek.md
 zbawiciela.md
 zegar.md
-zelazna.md
 zielonoswiatkowy.md
 zlota44.md
 znp.md

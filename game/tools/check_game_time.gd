@@ -77,7 +77,14 @@ func _game_clock() -> void:
 	# F 2026-11-20: the opening's morning ends on the clock's own 11:00 start, no jump after the car appears.
 	_expect(absf(float(c["hour"]) - TimeOfDay.DAY_START_HOUR) < 0.01, "a new game's clock does not start at DAY_START_HOUR: %s" % [c])
 	_expect(t.wake(Shots.OPEN_TIME), "the opening's morning did not start on the game clock")
-	t._frame(Shots.OPEN_TIME + 0.1)
+	# F, build 21: the shadows are in their place when the flight lands; nothing turns the sun after
+	# the hand-over (it blended from the fixed Day look to the clock's sun over 1.5 s).
+	t._frame(Shots.OPEN_TIME - 0.05)
+	var landing_sun := t.sun.rotation_degrees
+	t._frame(0.15)
+	_expect(not t.waking() and t._t >= 1.0, "a blend still runs after the opening's morning ended")
+	_expect(landing_sun.distance_to(t.sun.rotation_degrees) < 0.5,
+			"the sun turns after the landing: %s at the landing, %s after" % [landing_sun, t.sun.rotation_degrees])
 	var after := float(t.local_clock()["hour"])
 	_expect(not t.waking() and absf(after - TimeOfDay.DAY_START_HOUR) < (Shots.OPEN_TIME + 1.0) * t.speed / 3600.0,
 			"the clock is at %.2f after the morning, not about %.0f:00 (a jump when the car appears)" % [after, TimeOfDay.DAY_START_HOUR])
@@ -213,6 +220,26 @@ func _game_clock() -> void:
 	sun.free()
 
 
+## A skipped flight: the clock's look is in before the camera reaches the car (F, build 21).
+func _opening_skip() -> void:
+	var t := TimeOfDay.new()
+	root.add_child(t)
+	var sun := DirectionalLight3D.new()
+	root.add_child(sun)
+	t.setup(Environment.new(), sun, ShaderMaterial.new(), -50.0)
+	t.start_clock(20261120)
+	var target := sun.rotation_degrees
+	_expect(t.wake(Shots.OPEN_TIME), "the opening's morning did not start on the game clock")
+	t._frame(3.0)
+	t.end_wake()
+	_expect(TimeOfDay.WAKE_SKIP <= Shots.SKIP_TIME + 0.001, "a skip's light blend (%.2f s) outlasts the camera's way to the car (%.2f s)" % [TimeOfDay.WAKE_SKIP, Shots.SKIP_TIME])
+	t._frame(Shots.SKIP_TIME + 0.01)
+	_expect(t._t >= 1.0 and target.distance_to(sun.rotation_degrees) < 0.5,
+			"after a skip the sun is at %s, not the clock's %s, when the car is handed over" % [sun.rotation_degrees, target])
+	t.free()
+	sun.free()
+
+
 func _run() -> void:
 	_expect(GameTime.in_hours(23.0, Vector2(17, 2)) and GameTime.in_hours(1.0, Vector2(17, 2)), "17 to 2 does not hold 23:00 and 1:00")
 	_expect(not GameTime.in_hours(15.0, Vector2(17, 2)) and GameTime.in_hours(15.0, Vector2(14, 23)), "hours wrong at 15:00")
@@ -266,6 +293,7 @@ func _run() -> void:
 	tod.free()
 	hud.free()
 	_game_clock()
+	_opening_skip()
 	for e: String in Pacer.errors:
 		_expect(false, "pacer: " + e)
 	if _problems == 0:

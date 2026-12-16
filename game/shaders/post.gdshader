@@ -14,6 +14,10 @@ render_mode unshaded, fog_disabled, depth_test_disabled, depth_draw_never, cull_
 // night, smeared a little along the ray (rough water, wet asphalt). Steps per pixel
 // are the quality setting's (0 switches it off). Then the rain: three layers of
 // one-pixel streaks falling at a slant, drifting with the view a little.
+//
+// Winter snowfall (weather.gd set_season, Settings → Pora roku, --season=winter): three layers
+// of one- and two-pixel dots drifting down and sideways, catching the light behind them. Off (one
+// branch) unless it is winter; never together with the rain streaks.
 
 #include "res://shaders/common.gdshaderinc"
 #include "res://shaders/ghost.gdshaderinc"
@@ -71,6 +75,7 @@ uniform float rain = 0.0;
 uniform float rain_density = 1.0;
 uniform vec2 rain_shift = vec2(0.0);
 global uniform float wetness;
+uniform float snowfall = 0.0;
 global uniform float daylight;
 global uniform float lights_on;
 
@@ -130,6 +135,22 @@ float rain_layer(vec2 frag, vec2 cell_size, float speed, float len, float slant,
 	float y0 = (cell.y + hash(cell + seed + 3.1) * (1.0 - len / cell_size.y)) * cell_size.y;
 	float on = step(abs(p.x - x0), 0.5) * step(y0, p.y) * step(p.y, y0 + len);
 	return on * (0.45 + 0.55 * (p.y - y0) / len);
+}
+
+// Snowflakes of one layer: in some cells a `size`-pixel dot, falling at `speed` px/s and
+// swaying sideways by up to `sway` px, each row on its own phase.
+float snow_layer(vec2 frag, float cell, float speed, float sway, float density, float size, float seed) {
+	vec2 p = frag;
+	p.y -= TIME * speed;
+	float row = floor(p.y / cell);
+	p.x += sin(TIME * (0.6 + 0.5 * hash(vec2(row, seed))) + hash(vec2(seed, row)) * 6.283) * sway + TIME * speed * 0.12;
+	vec2 c = floor(p / cell);
+	if (hash(c + seed) > density) {
+		return 0.0;
+	}
+	vec2 o = (c + 0.2 + 0.6 * vec2(hash(c + seed + 1.7), hash(c + seed + 3.1))) * cell;
+	vec2 d = abs(p - o);
+	return step(d.x, size * 0.5) * step(d.y, size * 0.5) * (0.55 + 0.45 * hash(c + seed + 5.3));
 }
 
 void fragment() {
@@ -319,6 +340,24 @@ void fragment() {
 				+ rain_layer(f + rain_shift, vec2(11.0, 70.0), 460.0, 13.0, 0.22, 0.4 * rain * rain_density, 13.0);
 		vec3 drop = mix(vec3(0.42, 0.46, 0.62), vec3(0.78, 0.82, 0.88), daylight);
 		col = mix(col, drop, clamp(s, 0.0, 1.0) * 0.55);
+	}
+
+	if (snowfall > 0.0) {
+		// Snowfall: a faint veil by day, and three layers of flakes (far: small, slow, many;
+		// near: two-pixel, faster, few), drifting with the view; they take the light behind them.
+		col = mix(col, vec3(0.62, 0.64, 0.7), 0.06 * snowfall * daylight);
+		vec2 f = FRAGCOORD.xy;
+		float far = snow_layer(f + rain_shift * 0.3, 8.0, 14.0, 2.5, 0.45 * snowfall, 1.0, 2.0);
+		float mid = snow_layer(f + rain_shift * 0.6, 14.0, 24.0, 4.0, 0.45 * snowfall, 3.0, 8.0);
+		float near = snow_layer(f + rain_shift, 30.0, 40.0, 8.0, 0.35 * snowfall, 5.0, 14.0);
+		float fl = clamp(far * 0.5 + mid * 0.75 + near, 0.0, 1.0);
+		float bl = dot(col, vec3(0.299, 0.587, 0.114));
+		// a faint blue-grey rim so a flake still reads over white snow (art review, boar reel)
+		float rim = max(snow_layer(f + rain_shift, 30.0, 40.0, 8.0, 0.35 * snowfall, 7.0, 14.0),
+				snow_layer(f + rain_shift * 0.6, 14.0, 24.0, 4.0, 0.45 * snowfall, 4.5, 8.0));
+		col = mix(col, col * vec3(0.8, 0.84, 0.92), step(0.01, rim) * (1.0 - step(0.01, near + mid)) * smoothstep(0.55, 0.85, bl));
+		vec3 flake = mix(vec3(0.5, 0.53, 0.62), vec3(0.95, 0.97, 1.0), daylight) + col * 0.5 + vec3(bl * 0.35);
+		col = mix(col, flake, fl * 0.9);
 	}
 
 	if (levels > 0.5) {

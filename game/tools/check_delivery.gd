@@ -44,6 +44,8 @@ const MIN_OPEN := 20
 ## KIOSK_CLEAR m.
 const KIOSK_LANE := 3.0
 const KIOSK_CLEAR := 1.6
+## A stand's kiosk keeps this far off the asphalt's edge (its body is ~1.2 m deep, F 2026-12-14).
+const STAND_ROAD_CLEAR := 0.6
 const ORDERS_PER_STAND := 10
 const RIDES := 60
 const MIN_BUILT := 0.7
@@ -139,6 +141,7 @@ func _run() -> void:
 	summary["next"] = _check_next(jobs, graph, stands)
 	summary["stands"] = _check_stands_file(jobs, rules, map_stands, placed_map)
 	summary["new_clear"] = _check_new_clear(jobs, graph, data, placed_map)
+	summary["off_road"] = _check_off_road(jobs, data)
 	summary["built"] = _check_built(jobs, graph, data)
 	_check_preview(jobs)
 	summary["fresh"] = _check_fresh(jobs, graph)
@@ -360,6 +363,17 @@ func _check_stands_file(jobs: Jobs, rules: Dictionary, map_stands: PackedVector2
 		_expect(jobs.stand_open(i), "new stand %d is closed" % i)
 	_expect(jobs.open_count() >= MIN_OPEN, "only %d stands open (want %d)" % [jobs.open_count(), MIN_OPEN])
 	_expect(jobs.first_stand() >= 0, "the guided first order's stand (by %s) is closed" % [Jobs.FIRST_STAND])
+	# F 2026-12-14: the first stand comes to the new game's start (first10.gd START), not the start to
+	# the stand: on the real map its ring is on the road just ahead of the start, in the first view.
+	if jobs.first_stand() >= 0:
+		var ring := jobs.stand_ring(jobs.first_stand())
+		var f10 := load("res://scripts/first10.gd")
+		var h: float = deg_to_rad(f10.START_HEADING)
+		var to: Vector2 = Vector2(ring.x, ring.z) - (f10.START as Vector2)
+		var ahead := to.dot(Vector2(sin(h), -cos(h)))
+		var aside := absf(to.cross(Vector2(sin(h), -cos(h))))
+		_expect(ahead > 15.0 and ahead < 60.0 and aside < 8.0,
+				"the first stand's ring is %.0f m ahead and %.0f m aside of the start (want 15-60 m ahead, on the start's road)" % [ahead, aside])
 	return "%d open of %d, %d closed lines, %d new" % [jobs.open_count(), stands.size(), closed.size(), added.size()]
 
 
@@ -393,6 +407,70 @@ func _check_new_clear(jobs: Jobs, graph: LaneGraph, data: Dictionary, placed_map
 				solids += 1
 				_expect(false, "a new stand's kiosk at %.0f, %.0f stands inside a building" % [k.x, k.y])
 	return "%d new kiosks clear" % kiosks.size() if solids == 0 else "%d solids hit" % solids
+
+
+## F 2026-12-14 ("the kebab stands on the street"): every stand's kiosk, old and new, off the asphalt: not
+## inside a carriageway polygon (`carriage`), not on a street-parking strip, not within a road's half width.
+## The lane graph alone (KIOSK_LANE) misses parking lanes and the outer half of a wide street.
+func _check_off_road(jobs: Jobs, data: Dictionary) -> String:
+	var polys: Array = []
+	for c: Dictionary in data.get("carriage", []):
+		var flat: Array = c["p"]
+		var poly := PackedVector2Array()
+		for j in range(0, flat.size() - 1, 2):
+			poly.append(Vector2(float(flat[j]), float(flat[j + 1])))
+		polys.append([poly, Rect2(poly[0], Vector2.ZERO).expand(poly[0])])
+		for q in poly:
+			polys[-1][1] = (polys[-1][1] as Rect2).expand(q)
+	var lines: Array = []  # [points, half width, what]
+	for sp: Dictionary in data.get("street_parking", []):
+		lines.append([sp["p"], float(sp.get("w", 2.0)) * 0.5, "parking"])
+	for r: Dictionary in data.get("roads", []):
+		if str(r.get("k", "")) != "service" and not bool(r.get("bridge", false)):
+			lines.append([r["p"], float(r.get("w", 6.0)) * 0.5, "road " + str(r.get("name", ""))])
+	var bad: Array[String] = []
+	var n := 0
+	for s: Dictionary in jobs.get("_stands"):
+		if bool(s.get("pav", false)):
+			continue
+		n += 1
+		var at := Vector2(s["at"].x, s["at"].z)
+		var why := ""
+		for pr: Array in polys:
+			if not (pr[1] as Rect2).grow(STAND_ROAD_CLEAR).has_point(at):
+				continue
+			if Geometry2D.is_point_in_polygon(at, pr[0]):
+				why = "inside the carriageway"
+				break
+			var poly: PackedVector2Array = pr[0]
+			for j in poly.size():
+				var e := at.distance_to(Geometry2D.get_closest_point_to_segment(at, poly[j], poly[(j + 1) % poly.size()]))
+				if e < STAND_ROAD_CLEAR:
+					why = "%.2f m off the carriageway's edge" % e
+					break
+			if why != "":
+				break
+		if why == "":
+			for ln: Array in lines:
+				var flat: Array = ln[0]
+				if absf(float(flat[0]) - at.x) > 600.0 or absf(float(flat[1]) - at.y) > 600.0:
+					continue
+				for j in range(0, flat.size() - 3, 2):
+					var a := Vector2(float(flat[j]), float(flat[j + 1]))
+					var b := Vector2(float(flat[j + 2]), float(flat[j + 3]))
+					var d := at.distance_to(Geometry2D.get_closest_point_to_segment(at, a, b))
+					if d < float(ln[1]) + STAND_ROAD_CLEAR:
+						why = "%.1f m from the %s's middle (half width %.1f)" % [d, ln[2], float(ln[1])]
+						break
+				if why != "":
+					break
+		if why != "":
+			bad.append("%.1f, %.1f %s" % [at.x, at.y, why])
+	if verbose or not bad.is_empty():
+		for line in bad:
+			print("check_delivery: stand on the road: " + line)
+	_expect(bad.is_empty(), "%d kebab stands stand on the road (see above)" % bad.size())
+	return "%d stands off the asphalt" % n if bad.is_empty() else "%d on the road" % bad.size()
 
 
 ## 6. The picks through the modelled city (job_places.gd), against the same picks unscored.
@@ -515,7 +593,9 @@ func _check_fresh(jobs: Jobs, graph: LaneGraph) -> String:
 		for i in stands.size():
 			if jobs.stand_open(i):
 				open.append(i)
-		for start in [0, open.size() / 3, 2 * open.size() / 3]:
+		# Chains from every few open stands (14 Dec: three starts were a sample one added stand could
+		# swing by 10 points; the measure is the visited map's gain over the whole stand set).
+		for start in range(0, open.size(), maxi(1, open.size() / 8)):
 			w.cells.clear()
 			var i: int = open[start]
 			for n in CHAIN:

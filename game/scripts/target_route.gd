@@ -62,6 +62,10 @@ const HINT_MAX := 150.0
 ## Road metres to the turn (the exit for a ring) and seconds to fade after clearing it.
 const ENTRANCE_RANGE := 40.0
 const ENTRANCE_FADE_S := 0.20
+## The street name's sight test must hold a new answer this long (s) before the name shows or goes
+## (F 2026-12-14, Rondo Czterdziestolatka under the Jana Pawła II viaduct: the camera's ray to the
+## exit grazed the deck's edge and the name blinked on and off every few frames while driving).
+const ENTRANCE_STEADY_S := 0.3
 ## On the route: within this (m) of it and heading along it (the quiet look).
 const ON_ROUTE_M := 12.0
 ## A car this far (m) from the line and moving across its way has missed the turn: off the route.
@@ -124,10 +128,17 @@ var vehicle: Callable
 var project: Callable
 ## The camera's visible projection for an entrance, INF behind the view or hidden by the city.
 var project_entrance: Callable
+## The entrance's place on screen without the sight test (INF behind the camera or off the safe area).
+var entrance_projection: Callable
 var _entrance_ray: PhysicsRayQueryParameters3D
 var _entrance := Vector3.INF
 var _entrance_street := ""
 var _entrance_fade := 0.0
+## The sight test's answer as shown (ENTRANCE_STEADY_S), the point it was for, and how long the raw
+## answer has differed from it.
+var _entrance_seen := false
+var _entrance_seen_at := Vector3.INF
+var _entrance_seen_t := 0.0
 ## Whether the straight line between two map points is clear (no building, wall or fence on it);
 ## the physics ray `_ray_clear` by default, a check sets the buildings' footprints.
 var line_clear: Callable
@@ -197,6 +208,7 @@ func _init(the_hud: Node = null, lane_graph: LaneGraph = null, vehicle_at := Cal
 	project = to_screen
 	if camera != null:
 		project_entrance = _visible_entrance.bind(camera)
+		entrance_projection = _entrance_on_screen.bind(camera)
 		_entrance_ray = PhysicsRayQueryParameters3D.new()
 		_entrance_ray.collision_mask = 1
 	line_clear = _ray_clear
@@ -558,20 +570,49 @@ func _entrance_tick(dt: float) -> void:
 			_entrance = nearby
 			_entrance_street = street
 	if _entrance.is_finite():
-		var screen: Vector2 = project_entrance.call(_entrance)
+		var screen := _steady_entrance(project_entrance.call(_entrance), dt)
 		var alpha := _entrance_fade / ENTRANCE_FADE_S if _entrance_fade > 0.0 else 1.0
 		hud.set_turn_entrance(screen, _entrance_street, alpha)
 	elif had_entrance:
 		hud.set_turn_entrance(Vector2.INF, "", 0.0)
 
 
-## Use main's HUD projection and check the camera's sightline just above the lane surface.
-## The lift keeps the road collider out of the test for the roof or deck covering it.
-func _visible_entrance(at: Vector3, camera: Camera3D) -> Vector2:
+## The sight test held steady: a new entrance takes the raw answer at once; after that the answer
+## flips only once the raw one has stayed different ENTRANCE_STEADY_S. While it holds "seen" through a
+## brief block, the name stays at the entrance's plain projection (INF behind the camera).
+func _steady_entrance(raw: Vector2, dt: float) -> Vector2:
+	var seen := raw.is_finite()
+	if _entrance != _entrance_seen_at:
+		_entrance_seen_at = _entrance
+		_entrance_seen = seen
+		_entrance_seen_t = 0.0
+	elif seen != _entrance_seen:
+		_entrance_seen_t += dt
+		if _entrance_seen_t >= ENTRANCE_STEADY_S:
+			_entrance_seen = seen
+			_entrance_seen_t = 0.0
+	else:
+		_entrance_seen_t = 0.0
+	if not _entrance_seen:
+		return Vector2.INF
+	if seen:
+		return raw
+	return entrance_projection.call(_entrance) if entrance_projection.is_valid() else Vector2.INF
+
+
+## Main's HUD projection of the entrance, INF behind the camera or off the safe area.
+func _entrance_on_screen(at: Vector3, camera: Camera3D) -> Vector2:
 	if camera.is_position_behind(at):
 		return Vector2.INF
 	var screen: Vector2 = project.call(at)
-	if not (hud.safe_rect() as Rect2).has_point(screen):
+	return screen if (hud.safe_rect() as Rect2).has_point(screen) else Vector2.INF
+
+
+## Use main's HUD projection and check the camera's sightline just above the lane surface.
+## The lift keeps the road collider out of the test for the roof or deck covering it.
+func _visible_entrance(at: Vector3, camera: Camera3D) -> Vector2:
+	var screen := _entrance_on_screen(at, camera)
+	if not screen.is_finite():
 		return Vector2.INF
 	_entrance_ray.to = at + Vector3.UP * 0.35
 	_entrance_ray.from = camera.project_ray_origin(camera.unproject_position(_entrance_ray.to))

@@ -11230,6 +11230,40 @@ const PLATFORM_LINE := Color("#f0c419")
 const PLATFORM_TACTILE := Color("#d2cfc6")
 
 
+## Short cool fixtures on the platform lip outside the Powiśle tunnel. Use the edge left by
+## trim_powisle_platforms, which also follows the bank at the west end of the slab.
+func _powisle_platform_lights(st, poly: PackedVector2Array, top: float) -> void:
+	const STAIR := Vector2(179.0, 77.0)
+	var nearest := 7.0
+	var edge := PackedVector2Array()
+	var start := 0.0
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var length := a.distance_to(b)
+		if length < 9.0:
+			continue
+		var p := Geometry2D.get_closest_point_to_segment(STAIR, a, b)
+		var distance := p.distance_to(STAIR)
+		if distance >= nearest:
+			continue
+		nearest = distance
+		edge = PackedVector2Array([a, b] if a.x < b.x else [b, a])
+		start = minf(p.distance_to(edge[0]), length - 8.0)
+	if edge.is_empty():
+		return
+	var inset := _inset_run(edge, poly, 0.24)
+	var axis := edge[0].direction_to(edge[1])
+	var keep := _uv2
+	_uv2 = Vector2(Landmarks.M_LAMP, -1.0)
+	for offset: float in [1.5, 4.15, 6.8]:
+		var p := inset[0] + axis * (start + offset)
+		var edge_y := maxf(top, terrain_height(p.x, p.y)) + 0.12
+		_strip(st, PackedVector2Array([p - axis * 0.8, p + axis * 0.8]),
+				0.24, edge_y, Landmarks.POW_CUT_LIGHT, false)
+	_uv2 = keep
+
+
 func _build_platforms(st) -> void:
 	_uv2 = Vector2(0.5, -1.0)
 	var roads := _platform_roads()
@@ -11255,6 +11289,8 @@ func _build_platforms(st) -> void:
 			var ring := poly.duplicate()
 			ring.append(poly[0])
 			_strip(st, ring, 0.35, top + 0.006, PLATFORM_EDGE, false)
+			if a.has("train_stop"):
+				_powisle_platform_lights(st, poly, top)
 			for inset: Array in [[-0.9, 0.14, PLATFORM_LINE], [-1.25, 0.4, PLATFORM_TACTILE]]:
 				for inner: PackedVector2Array in Geometry2D.offset_polygon(poly, float(inset[0]), Geometry2D.JOIN_MITER):
 					if Geometry2D.is_polygon_clockwise(inner):
@@ -12578,6 +12614,52 @@ const LIFT_MAX := 6.5
 var _roof_lifts := 0
 
 
+## A LoD2 run [t0, t1) whose centre a modelled block replaces (`marks.replaces`): its walls go (and
+## its roof, unless the block keeps LoD2's measured roof, which is lifted to the block's eaves),
+## except what stands in a skin site's house. Sets `dropped`, recolours the kept house's triangles
+## and returns pos. check_front_bodies.gd runs it on every such run.
+func _replaced_lod2_run(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray,
+		uv2: PackedVector2Array, t0: int, t1: int, box: Rect2, dropped: PackedByteArray) -> PackedVector3Array:
+	# A modelled block on a LoD2 roof: only the walls go, the measured roof stays.
+	var roofs: bool = marks.keeps_lod2_roof(box.get_center())
+	# F 2026-12-14 (Emilii Plater 18 at Hoża): one LoD2 run can hold a whole block's
+	# houses, and the block model that replaces it by the run's centre covers only some of
+	# them. Whatever of the run stands in a skin site's house (a photo front, which keeps
+	# LoD2's mass as its body) and in no model's zone stays, in that house's skin: before,
+	# its walls went with the run and the photo front stood alone over a dark gap, under
+	# a floating roof.
+	var near: Array = marks.skins_near(box)
+	var kept: Array[int] = []
+	for t in range(t0, t1, 3):
+		if not near.is_empty():
+			var mid := _lod2_inside(pos, nrm, t)
+			var own: Dictionary = Landmarks.skin_in(near, mid)
+			if not own.is_empty() and not marks.replaces(mid):
+				kept.append(t)
+				_skin_run(own, pos, nrm, col, uv2, t, t + 3, dropped)
+				continue
+		if not roofs or absf(nrm[t].y) < 0.3:
+			dropped[t / 3] = 1
+	if roofs:
+		# the block's eaves lift only its own roof, not the kept house's
+		for t in kept:
+			dropped[t / 3] = 1
+		pos = _lift_block_roof(pos, dropped, t0, t1, marks.block_eaves_at(box.get_center()))
+		for t in kept:
+			dropped[t / 3] = 0
+	return pos
+
+
+## Where triangle t of a LoD2 run stands in plan: its middle, or for a wall a metre behind it (LoD2's
+## measured walls stand up to a metre off OpenStreetMap's outline either way, so a wall's own middle
+## can fall just outside the house it bounds).
+static func _lod2_inside(pos: PackedVector3Array, nrm: PackedVector3Array, t: int) -> Vector2:
+	var mid := Vector2(pos[t].x + pos[t + 1].x + pos[t + 2].x, pos[t].z + pos[t + 1].z + pos[t + 2].z) / 3.0
+	var n := Vector2(nrm[t].x, nrm[t].z)
+	if absf(nrm[t].y) < 0.3 and n.length() > 0.1:
+		mid -= n.normalized() * 1.0
+	return mid
+
 ## F's shot (2026-11-19, Al. Jerozolimskie by Nowy Świat): a modelled street block that keeps
 ## LoD2's measured roof (marks.keeps_lod2_roof) has its own walls, from its model, and those
 ## stood up to a storey over the measured roof in 78 blocks, so the roof sat inside them like
@@ -12734,13 +12816,7 @@ func _build_lod2(walls, marks) -> Array:
 			for t in range(t0, t1, 3):
 				dropped[t / 3] = 1
 		elif marks.replaces((lo + hi) * 0.5):
-			# A modelled block on a LoD2 roof: only the walls go, the measured roof stays.
-			var roofs: bool = marks.keeps_lod2_roof((lo + hi) * 0.5)
-			for t in range(t0, t1, 3):
-				if not roofs or absf(nrm[t].y) < 0.3:
-					dropped[t / 3] = 1
-			if roofs:
-				pos = _lift_block_roof(pos, dropped, t0, t1, marks.block_eaves_at((lo + hi) * 0.5))
+			pos = _replaced_lod2_run(marks, pos, nrm, col, uv2, t0, t1, Rect2(lo, hi - lo), dropped)
 		else:
 			# The landmarks loop: a kept building in a landmark's own stone (Muzeum Narodowe).
 			var skin: Dictionary = marks.skin_at(Rect2(lo, hi - lo))
