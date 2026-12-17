@@ -4453,9 +4453,10 @@ func _build_sala_faustyny(site: Dictionary) -> void:
 ## the range on Karowa), +v to the east-north-east, towards the escarpment.
 const WK_O := Vector2(-444.1, -813.3)
 const WK_A := Vector2(-0.518, -0.856)
-const WK_WALL := Color("#e8dcc2")      ## light plaster (a default, the church's tone)
-const WK_WHITE := Color("#f2ede2")     ## cornice, plinth band
-const WK_ROOF := Color("#9a5545")      ## tile (a default)
+const WK_WALL := Color("#e6dec9")      ## warm cream plaster (3D Tiles uw_north orbits 2026-12-17)
+const WK_WHITE := Color("#f2eee5")     ## cornice, window trim
+const WK_PLINTH := Color("#b8b1a2")    ## pale warm-grey plinth band (as the Reformaci friary)
+const WK_ROOF := Color("#c4603d")      ## orange-red clay tile (3D Tiles: every range, as the church)
 
 
 func _build_wizytki_klasztor(site: Dictionary) -> void:
@@ -4469,7 +4470,7 @@ func _build_wizytki_klasztor(site: Dictionary) -> void:
 	_prism(outline, g - 1.0, eave, WK_WALL, Color(0, 0, 0, 0), M_STONE, M_STONE)
 	_cap_holes(outline, [court], eave, WK_ROOF.darkened(0.25))
 	kit_cornice_ring(outline, eave - 0.3, WK_WHITE, 0.3, 0.3)
-	kit_ledge_ring(outline, g - 1.0, 1.2, WK_WHITE, 0.06)
+	kit_ledge_ring(outline, g - 1.0, 1.5, WK_PLINTH, 0.08)
 	# --- the courtyard: walls facing in, the ground floor's arcade of windows above
 	var n := court.size()
 	for k in n:
@@ -4493,6 +4494,15 @@ func _build_wizytki_klasztor(site: Dictionary) -> void:
 		for i in c:
 			cols.append((float(i) + 0.5) * ln / float(c))
 		kit_panes(cols, [g + 1.2, g + 4.7], 1.1, 1.8, PAL_GLASS_DARK, 0.05)
+		_wk_trim(ln, g)
+	# --- chimney stacks on the ridges (3D Tiles: ten or so white stacks, evenly spaced) and the
+	# dormer row of the Karowa range
+	kit_front(WK_O, WK_O + WK_A)
+	var ridge := eave + 6.5
+	for u in [4.0, 10.0, 17.0, 23.0]:
+		kit_chimney(u, 7.75, ridge - 0.3, 1.8, WK_WHITE)
+	for u in [-24.0, -14.0, -4.0, 6.0, 16.0]:
+		kit_chimney(u, 45.0, ridge - 0.3, 1.8, WK_WHITE)
 	# --- and on the courtyard walls, facing in
 	for k in n:
 		var a := court[k]
@@ -4507,6 +4517,14 @@ func _build_wizytki_klasztor(site: Dictionary) -> void:
 		kit_panes(cols, [g + 1.2, g + 4.7], 1.1, 1.8, PAL_GLASS_DARK, 0.05)
 	kit_front(WK_O, WK_O + WK_A)
 	_collide(outline)
+
+
+## String courses on one outer wall's two window rows (the frame is the wall's, set by the caller):
+## a pale sill band under the ground row and another under the upper row, so the plain plaster
+## reads as a convent front with framed casements. One box each, not one per window.
+func _wk_trim(ln: float, g: float) -> void:
+	for row_y: float in [g + 1.2, g + 4.7]:
+		kit_ledge(0.0, ln, row_y - 0.14, 0.14, WK_WHITE, 0.06)
 
 
 ## The Franciscan Reformati friary beside St Anthony of Padua's (Klasztor Reformatów, Senatorska

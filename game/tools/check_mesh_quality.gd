@@ -148,7 +148,7 @@ const BUDGET := {
 	"church_plebania_augustyn": 500,  # 2026-11-15: St Augustine's presbytery from LoD2 (measured 311)
 	"church_plebania_katedra_polowa": 600,  # 2026-11-15: the Field Cathedral's presbytery from photos and LoD2 (measured 537)
 	"church_reformaci_klasztor": 2000,  # 2026-12-10: L2 refit of Reformati friary quadrangle (4 wings, Court 49, hooded windows, portals)
-	"church_wizytki_klasztor": 900,  # 2026-11-15: the Visitation sisters' convent from LoD2
+	"church_wizytki_klasztor": 1400,  # 2026-12-17: sill bands and ridge chimneys added to the LoD2 convent (was 900, 2026-11-15)
 	"church_sala_faustyny": 250,  # 2026-11-14: the St Faustina hall in Ochota (measured 182)
 	"church_franciszkanki_piwna": 1100,  # 2026-11-14: the Franciscan Sisters' house on Piwna (measured 969)
 	"church_kapucyni_klasztor": 900,  # 2026-11-14: the Capuchin monastery on Miodowa (measured 797)

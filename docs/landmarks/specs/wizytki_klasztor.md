@@ -1,6 +1,6 @@
 # Klasztor Sióstr Wizytek (the Visitation Sisters' convent, Krakowskie Przedmieście 34): spec
 
-**Provisional, no photo** (2026-11-15). Built from LoD2 and the OSM outline only: no photo shows the convent's outside walls, so the plaster, the roofs and the windows are defaults until one does (docs/QUESTIONS.md).
+**Refit 2026-12-17** (F: the UW north wings behind the church looked flat): colours, roofs, plinth, sill bands and ridge chimneys matched to Google 3D Tiles (Cesium ion, `refs/uw_north/3dtiles`: orange-red tile on every range, cream plaster, white chimney stacks along the ridges). **Provisional, no photo** (2026-11-15) for the window rows. Built from LoD2 and the OSM outline only: no photo shows the convent's outside walls, so the plaster, the roofs and the windows are defaults until one does (docs/QUESTIONS.md).
 
 Site key `church_wizytki_klasztor` in `game/scripts/landmarks.gd` (`_find_churches` finds it by
 the OSM outline under `at`, `_build_church` hands it to `_build_wizytki_klasztor`): the convent
@@ -17,6 +17,8 @@ colours and the window rows are defaults, parked in docs/QUESTIONS.md until phot
 2. **Steep hipped tile roofs**, one per range, the long range along Karowa.
 
 ## 2. Massing
+
+3D check: refs/uw_north/3dtiles/uw_north_top.png 2026-12-17 (ranges, heights and courtyard agree with the LoD2 volumes below; roof colour corrected).
 Frame: origin (-444.1, -813.3), u along (-0.518, -0.856) to the north-west (u 27 is the range on
 Karowa), v to the east-north-east, towards the escarpment. Heights over g (LoD2).
 
@@ -43,8 +45,9 @@ Hipped tile roofs (#9a5545, a default); the flat cloister walk darker.
 ## 6. Colour and material
 | Part | Colour | Material |
 | --- | --- | --- |
-| Plaster | #e8dcc2 (a default, the church's tone; the convent room in photo 02 is white) | M_STONE |
-| Cornice, plinth | #f2ede2 | M_STONE |
+| Plaster | #e6dec9 (3D Tiles 2026-12-17) | M_STONE |
+| Cornice, sill bands | #f2eee5 | M_STONE |
+| Plinth | #b8b1a2 | M_STONE |
 | Roofs | #9a5545 (a default) | M_STONE |
 | Windows | PAL_GLASS_DARK | lit by chance at night (`_lit`) |
 
@@ -54,7 +57,7 @@ No new material, shader instruction or draw call.
 The car is stopped by the outline (`_collide`). Card: "Klasztor Wizytek". No floodlights.
 
 ## 8. Detail level and budget
-L1, triangle budget 900 (measured 644, `check_mesh_quality.gd`). Shots:
+L1, triangle budget 1400 (2026-12-17: sill bands and chimneys; was 900, measured 644, `check_mesh_quality.gd`). Shots:
 `tools/turntable.sh church_wizytki_klasztor`.
 
 ## 9. Parts table
