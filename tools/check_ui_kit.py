@@ -24,6 +24,7 @@ Buttons is fine). Lift the rule only with a phone check that shows Plex draw_str
 --measure (design system v2, phase 0): every script that styles controls (a theme override), in or
 out of BASELINE, with its colour literals and theme overrides: the real size of the move to the kit.
 """
+import json
 import pathlib
 import re
 import sys
@@ -53,7 +54,7 @@ BASELINE = {
     "title.gd": 4,
     "club.gd": 110,
     "police/police_balloon.gd": 25,
-    "first10.gd": 4,
+    "first10.gd": 3,
     "gamepad.gd": 1,
 }
 
@@ -160,6 +161,25 @@ def immediate_font_problems() -> list:
     return problems
 
 
+def drive_lesson_problems() -> list:
+    problems = []
+    hud = (SCRIPTS / "hud.gd").read_text(encoding="utf-8")
+    for name in ("_draw_coach_ticket", "_draw_lesson", "_draw_lesson_reverse_arrow"):
+        body = re.search(rf"^func {name}\([^\n]*\n((?:\t[^\n]*\n|\n)*)", hud, re.M)
+        if body is None or IMMEDIATE.search(body[1]):
+            problems.append(f"hud.gd {name} must draw lesson geometry only and keep type in Labels")
+    hints = json.loads((GAME / "data/tips.json").read_text(encoding="utf-8"))["hints"]
+    for step in ("gas", "brake", "reverse"):
+        fields = {f"lesson_{step}_title": 2}
+        fields.update({f"lesson_{step}_{mode}": 5 for mode in
+                       ("gas", "point", "key", "key_point", "pad", "pad_point")})
+        for key, limit in fields.items():
+            for lang in ("pl", "en"):
+                if not 0 < len(hints.get(key, {}).get(lang, "").split()) <= limit:
+                    problems.append(f"tips.json {key}.{lang} must have 1–{limit} words")
+    return problems
+
+
 def count(path: pathlib.Path) -> int:
     n = 0
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -240,6 +260,7 @@ def main() -> int:
         problems.append("art/ui/heli.png must match the supplied helicopter")
     problems += font_problems(kit)
     problems += immediate_font_problems()
+    problems += drive_lesson_problems()
     total = sum(found.get(rel, 0) for rel in BASELINE)
     print("check_ui_kit counts: %d UI scripts, %d colour literals left, %d tokens" % (len(BASELINE), total, len(TOKENS)))
     for p in problems:

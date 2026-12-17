@@ -103,7 +103,7 @@ static func model_of(m: Node) -> Dictionary:
 	var now := _current_task(m, hud, current, pin, bool(facts.get("busy", false)))
 	out["now"] = now
 	if not now.is_empty() or bool(facts.get("busy", false)):
-		var active := current.invite_id() if current != null else ""
+		var active := current.invitation_id() if current != null else ""
 		if stories != null and stories.talking():
 			active = str(stories.defs[stories.greeting].id)
 		var target: Vector2 = now.get("at", Vector2.INF)
@@ -157,13 +157,13 @@ static func _current_task(m: Node, hud: CanvasLayer, current: Activity, pin: Dic
 		var now: Dictionary = hud.status_now()
 		if not now.is_empty():
 			return now
-		# Compatibility with the HUD's label-backed status API. The activity's publication flag
-		# distinguishes a covered status from the stale text of an ended run.
+		# A label-backed publisher can still describe the active task while its status is covered.
+		# The activity's publication flag keeps stale labels out of the summary.
 		if current != null and current._status_up and hud.get("_status_hint") is Label and hud._status_title != null:
 			var details := PackedStringArray()
-			for field: Label in [hud._status_hint, hud._status_clock, hud._status_badge]:
-				if not field.text.strip_edges().is_empty():
-					details.append(field.text.strip_edges())
+			for field: String in [hud._status_hint.text, hud._status_clock.text, hud._status_distance.text]:
+				if not field.strip_edges().is_empty():
+					details.append(field.strip_edges())
 			return {"title": hud._status_title.text, "sub": " · ".join(details)}
 	if busy:
 		var refusal: Array = m.call("_teleport_refusal")

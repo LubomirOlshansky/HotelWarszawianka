@@ -611,7 +611,7 @@ func _run_tick(dt: float) -> void:
 	var where: String = _mission["short_pl"] if picking else _mission["hospital"]["name"]
 	hud.show_status(("ODBIÓR · " if picking else "DO SZPITALA · ") + where, _clock(_time_left), "%d m" % roundi(d),
 			hint[0], _hold / HOLD_TIME, target_colour(), "", {}, hint[1], false,
-			{"owner": get_instance_id(), "goal": Vector2(target.x, target.z), "action": hint,
+			{"owner": get_instance_id(), "goal": Vector2(target.x, target.z), "action": hint, "nav_goal": target, "nav_source": nav_source(),
 			"urgent": d <= 40.0 or (picking and _mission["heli"] and not flying)})
 
 

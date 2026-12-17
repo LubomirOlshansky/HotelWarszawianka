@@ -16,7 +16,7 @@ extends SceneTree
 ##   arrow, the kebab let go at LURE_LATEST, the choice at LURE_LATEST + CHOICE_AFTER, then one
 ##   intro every NEXT_GAP s of free driving, Janusz only once, no garage without earnings and the
 ##   guide's end at GUIDE_END; a player who already flew and gave a lift is never told about the
-##   helicopter or the rides (met, not fired); FLY asks for the helicopter and the tape at once,
+##   helicopter or the rides (met, not fired); FLY asks for the helicopter at once,
 ##   RIDES for the ride; a player busy with a job gets the next intro only NEXT_GAP s after it; a
 ##   player who takes every Łuber request still meets every intro (the hold, `due`), and without
 ##   the hold does not (the test means something); the replay's scripted order fires at ORDER_AT; a
@@ -64,6 +64,7 @@ const Traffic := preload("res://scripts/traffic.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Jobs := preload("res://scripts/jobs.gd")
+const Car := preload("res://scripts/car.gd")
 const STEP := 0.2
 
 var _problems := 0
@@ -73,7 +74,8 @@ var _summary: Array[String] = []
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		_problems += 1
-		print("FAIL: " + what)
+		if _problems <= 30:
+			print("FAIL: " + what)
 
 
 ## Exercise live input changes, both physical button positions and the distinct career locks.
@@ -196,14 +198,16 @@ func _initialize() -> void:
 	_first_success()
 	await process_frame  # the toy car joins the tree (the first win v2 drives it past the stand)
 	await _welcome_hud()
+	_drive_lesson()
 	_first_win_v2()
 	_first_minute()
 	_approaches()
+	_janusz_side_offer()
 	_retry_race()
 	_order_holds_janusz()
 	_reminders()
 	if _problems == 0:
-		print("first10: OK (%s)" % ", ".join(_summary))
+		print("check_first10: OK (%s)" % ", ".join(_summary))
 		quit(0)
 	else:
 		print("check_first10: %d problem(s)" % _problems)
@@ -236,7 +240,7 @@ func _approaches() -> void:
 
 
 func _data() -> void:
-	var want := ["finger", "stand", "order", "choice", "race", "trap", "rescue", "heli", "tape", "ride", "powisle", "garage"]
+	var want := ["finger", "stand", "order", "choice", "race", "trap", "rescue", "heli", "ride", "powisle", "garage"]
 	_expect(First10.BEATS == want, "the beats: %s" % [First10.BEATS])
 	for id: String in First10.INTROS:
 		_expect(id in First10.BEATS or id == "kebab", "intro %s is a beat (or the kebab, met by the first delivery)" % id)
@@ -244,15 +248,15 @@ func _data() -> void:
 	# 4:00, the police about 4:00, the first rescue about 5:00, the helicopter about 7:00, the garage
 	# about 9:30.
 	var times := {"finger": 5.0, "stand": 15.0, "order": 30.0, "choice": 105.0, "race": 150.0, "trap": 240.0,
-			"rescue": 300.0, "heli": 420.0, "tape": 430.0, "ride": 480.0, "powisle": 500.0, "garage": 570.0}
+			"rescue": 300.0, "heli": 420.0, "ride": 480.0, "powisle": 500.0, "garage": 570.0}
 	for id: String in First10.BEATS:
 		var w: Vector2 = First10.WINDOWS[id]
 		_expect(w.x <= times[id] and times[id] <= w.y, "%s's window %s holds the hour's %.0f s" % [id, w, times[id]])
 		_expect(w.x < w.y and w.y < First10.REPLAY_DEADLINE, "%s's window %s ends before the replay's deadline" % [id, w])
 	for id: String in First10.INTRO_STEP:
 		_expect(str(First10.INTRO_STEP[id]) in FirstSteps.IDS, "intro %s's step %s is a First step" % [id, First10.INTRO_STEP[id]])
-	_expect(First10.CHOICE_LOG.size() == 3 and First10.CHOICE_CLOSE == First10.CHOICE_LOG.size()
-			and First10.CHOICE_PICKS.size() == First10.CHOICE_LOG.size() + 1 and (First10.CHOICE_PICKS[First10.CHOICE_CLOSE] as Array).is_empty(),
+	_expect(First10.CHOICE_CLOSE == 3 and First10.CHOICE_PICKS.size() == First10.CHOICE_CLOSE + 1
+			and (First10.CHOICE_PICKS[First10.CHOICE_CLOSE] as Array).is_empty(),
 			"the choice card: RACE, RIDES, FLY, one pick each, and the ✕ is JUST DRIVE (none)")
 	# F's playtest 2026-11-16: the card comes sooner and stays longer, the garage follows the race.
 	_expect(First10.CHOICE_LIFE == 30.0, "the choice card lives 30 s: %.0f" % First10.CHOICE_LIFE)
@@ -266,6 +270,105 @@ func _fresh() -> Wallet:
 	var w := Wallet.new()
 	w.persistent = false
 	return w
+
+
+func _lesson_guide(w: Wallet, hud: CanvasLayer, car: CharacterBody3D, director: First10.Activities) -> First10:
+	var ctx := First10.GameCtx.new()
+	ctx.flags = {"first10_flag": false, "autopilot": false, "show_title": true,
+			"end_card_flag": false, "first_race_flag": false, "no_hints": false}
+	ctx.wallet = w
+	ctx.hud = hud
+	ctx.car = car
+	var guide := First10.new()
+	guide.install(ctx, director, null)
+	return guide
+
+
+func _drive_lesson() -> void:
+	var w := _fresh()
+	First10.prepare_career(w)
+	var hud := Hud.new()
+	root.add_child(hud)
+	hud.set_scheme(DriveControls.CLASSIC)
+	var director := First10.Activities.new()
+	var car := Car.new()
+	var guide := _lesson_guide(w, hud, car, director)
+	var events: Array[String] = []
+	guide.lesson_hint.connect(func(id: String, how: String) -> void: events.append(id + ":" + how))
+	guide.begin()
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == -1 and hud.cards_up(), "lesson: the welcome card comes first")
+	guide._controls_pick(0)
+	hud.messages.clear()
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 0 and hud.spotlight_target() == "gas", "lesson: GAS on the first free drive")
+	car.throttle = 1.0
+	guide._lesson_frame(STEP)
+	car.throttle = 0.0
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 1 and hud.spotlight_target() == "brake", "lesson: throttle advances to BRAKE")
+	hud.show_banner("START", Color.WHITE)
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == -1, "lesson: a race hides the lesson")
+	hud.hide_banner()
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 1, "lesson: the same step comes back after the race")
+	var tap := InputEventScreenTouch.new()
+	tap.position = hud.safe_rect().get_center()
+	tap.pressed = true
+	hud._input(tap)
+	tap.pressed = false
+	hud._input(tap)
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 2, "lesson: an outside tap advances to REVERSE")
+	car.braking = true
+	car.forward_speed = 5.0
+	guide._lesson_frame(2.0)
+	_expect(hud.lesson_step() == 2 and hud._lesson_fill == 0.0, "lesson: braking while moving forward cannot finish REVERSE")
+	car.forward_speed = 0.0
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 2 and hud._lesson_fill > 0.0, "lesson: holding at rest fills the ring")
+	car.forward_speed = -1.0
+	guide._lesson_frame(0.5)
+	_expect(hud.lesson_step() == -1 and w.intro.get(First10.LESSON_KEY) == 1, "lesson: reversing saves completion")
+	_expect(events == ["lesson_gas:shown", "lesson_gas:done", "lesson_brake:shown", "lesson_brake:tap",
+			"lesson_reverse:shown", "lesson_reverse:done"], "lesson: ordered hint events across interruptions")
+
+	var saved := ConfigFile.new()
+	_expect(saved.parse(w._save_config().encode_to_text()) == OK, "lesson: save serializes")
+	var back := _fresh()
+	back.intro[First10.LESSON_KEY] = saved.get_value("intro", First10.LESSON_KEY, 0)
+	guide.free()
+	hud.free()
+	hud = Hud.new()
+	root.add_child(hud)
+	guide = _lesson_guide(back, hud, car, director)
+	guide._lesson_frame(STEP)
+	_expect(guide._lesson_step == -1 and hud.lesson_step() == -1, "lesson: a completed save does not arm it again")
+	guide._on_panel("tips_replay", 1)
+	car.braking = false
+	hud.set_scheme(DriveControls.CLASSIC)
+	hud.set_keys_mode(true, true)
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 0 and hud.spotlight_target() == "car" and "W" in hud.spotlight_words(),
+			"lesson: replay from HOW TO PLAY picks up the current input mode")
+	guide._on_lesson_tap(0)
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 1 and "S" in hud.spotlight_words(), "lesson: Classic keys use S for BRAKE")
+	car.braking = true
+	guide._lesson_frame(STEP)
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 2, "lesson: a real brake application advances into REVERSE")
+	hud.skip_tips()
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == -1 and hud.tips_off and back.intro.get(First10.TIPS_OFF_KEY) == 1,
+			"lesson: SKIP TIPS ends replay and saves tips_off")
+	guide.free()
+	hud.free()
+	car.free()
+	w.free()
+	back.free()
+	_summary.append("drive lesson")
 
 
 ## Walk the production opening and round-trip each durable milestone through Wallet's config.
@@ -352,7 +455,8 @@ func _check_skip_quiet_restart(played: float) -> void:
 func _quiet_guide(w: Wallet, hud: QuietHud, director: First10.Activities) -> First10:
 	director.wallet = w
 	var ctx := First10.GameCtx.new()
-	ctx.flags = {"first10_flag": false, "autopilot": false, "show_title": true, "end_card_flag": false, "first_race_flag": false}
+	ctx.flags = {"first10_flag": false, "autopilot": false, "show_title": true,
+			"end_card_flag": false, "first_race_flag": false, "no_hints": false}
 	ctx.hud = hud
 	ctx.wallet = w
 	var guide := First10.new()
@@ -420,6 +524,7 @@ func _due() -> void:
 	_expect(not r.has("fs_heli") and not r.has("beta_pick") and not r.has("guide"), "restored: beats only: %s" % [r])
 	r = First10.restored({"finger": 1, "stand": 1, "order": 1, "beta": 1, "choice": 1, "race": 1})
 	_expect(not r.has("lure") and r.has("choice") and r.has("race"), "restored: an order taken is not a kebab let go: %s" % [r])
+	_expect(First10.restored({"choice": 1}).has("race"), "restored: a seen side ticket never repeats the challenge")
 	# The restored beats are not made again; the next intro comes after NEXT_GAP s of free driving.
 	var f := {"free": true, "free_for": 0.0, "input": false, "delivered_t": -1.0, "want": [], "ways": {}}
 	for id: String in r:
@@ -445,7 +550,6 @@ class Toy:
 	var says_no := false      # declines Janusz
 	var job_from := INF       # an extra job of the player's own
 	var job_to := INF
-	var tape_after := 50.0    # after the tape's arrow, the tape is played (INF: never)
 	var scripted := false
 	var heli_call_at := INF
 	var rescue_ok := true
@@ -478,8 +582,6 @@ class Toy:
 	var rang_at := INF
 	var rescued := false
 	var rescue_end := INF
-	var tape := false
-	var tape_at := INF
 	var powisle := false
 	var garage := false
 	var garage_at := INF
@@ -503,7 +605,7 @@ class Toy:
 		return {"input": t >= input_at, "free": not busy, "free_for": free_for,
 				"ordered": ordered, "delivered_t": delivered_t,
 				"raced": raced, "calling": t < calling_until, "trap": trap, "rang": rang,
-				"rescued": rescued, "heli_call": t >= heli_call_at and not rescued, "tape": tape,
+				"rescued": rescued, "heli_call": t >= heli_call_at and not rescued,
 				"powisle": powisle, "garage": garage, "earned": earned, "garage_ready": earned, "scripted": scripted,
 				"steps": steps(), "want": want, "retry_t": 0.0, "ways": ways,
 				"jobs_since": jobs_n > jobs_at_intro}
@@ -546,14 +648,13 @@ class Toy:
 			rescued = true
 			jobs_n += 1
 			earned = true
-		if not tape and t >= tape_at:
-			tape = true
-			powisle = true  # the boulevards are in Powiśle
 		if not garage and t >= garage_at:
 			garage = true
 			garage_seen = visits
 		if not flown and t >= flies_at:
 			flown = true
+		if flown and t >= flies_at + 50.0:
+			powisle = true  # the toy reaches the district during its flight
 
 	func _ride() -> void:
 		ride_until = t + ride_s
@@ -583,8 +684,6 @@ class Toy:
 			"heli":
 				if flies:
 					flies_at = minf(flies_at, t + 5.0)
-			"tape":
-				tape_at = t + tape_after
 			"ride":
 				if takes_rides:
 					_ride()
@@ -615,6 +714,9 @@ func _play(toy: Toy, seconds: float) -> Array:
 					if id in First10.INTROS or id == "choice":
 						toy.jobs_at_intro = toy.jobs_n
 					toy.on_fire(id)
+					if id == "choice" and toy.pick != 0:
+						done["race"] = toy.t
+						ways["race"] = "skipped"
 		toy.t += STEP
 	return [done, ways]
 
@@ -670,7 +772,6 @@ func _wanderer() -> void:
 	var toy := Toy.new()
 	toy.pick = 3
 	toy.says_no = true
-	toy.tape_after = INF
 	toy.rescue_ok = false
 	toy.flies = false
 	toy.takes_rides = false
@@ -685,8 +786,8 @@ func _wanderer() -> void:
 	_expect(ways.get("lure") == "fired" and absf(_at(done, "lure") - First10.LURE_LATEST) < 0.3, "the kebab let go at 1:30: %.1f" % _at(done, "lure"))
 	_expect(ways.get("choice") == "fired" and absf(_at(done, "choice") - (First10.LURE_LATEST + First10.CHOICE_AFTER)) < 0.3,
 			"the choice card a free minute after the kebab was let go: %.1f" % _at(done, "choice"))
-	_expect(ways.get("race") == "fired" and absf(_at(done, "race") - (_at(done, "choice") + First10.NEXT_GAP)) < 0.5,
-			"JUST DRIVE: Janusz NEXT_GAP s later, the first intro: %.1f" % _at(done, "race"))
+	_expect(ways.get("race") == "skipped" and _at(done, "race") == _at(done, "choice"),
+			"JUST DRIVE consumes Janusz's invitation")
 	_expect(ways.get("trap") == "fired" and ways.get("rescue") == "fired" and ways.get("heli") == "fired" and ways.get("ride") == "fired",
 			"the trap, the call, the helicopter and the ride all come as intros: %s" % [_intro_times(done, ways)])
 	_expect(ways.get("kebab") == "fired", "the stand's arrow once more for a player who never delivered: %s" % ways.get("kebab"))
@@ -706,11 +807,11 @@ func _skipper() -> void:
 	var done: Dictionary = r[0]
 	var ways: Dictionary = r[1]
 	_expect(ways.get("heli") == "met" and _at(done, "heli") < 21.0, "flown at 20 s: the helicopter's intro met, never told: %s %.1f" % [ways.get("heli"), _at(done, "heli")])
-	_expect(ways.get("race") == "fired", "the race still comes: %s" % ways.get("race"))
+	_expect(ways.get("race") == "skipped", "JUST DRIVE leaves the race optional: %s" % ways.get("race"))
 	_summary.append("skipper: heli %s at %.0f" % [ways.get("heli"), _at(done, "heli")])
 
 
-## The choice card's picks: FLY asks for the helicopter and the tape at once, RIDES for a ride.
+## The choice card's picks offer the helicopter rescue and ŁUBER.
 func _picks() -> void:
 	var fly := Toy.new()
 	fly.input_at = 1.0
@@ -722,8 +823,8 @@ func _picks() -> void:
 	var c := _at(done, "choice")
 	var fly_heli := _at(done, "heli")
 	_expect(ways.get("heli") == "fired" and _at(done, "heli") - c < 0.5, "FLY: the helicopter at once: %.1f (card %.1f)" % [_at(done, "heli"), c])
-	_expect(ways.get("tape") == "fired" and _at(done, "tape") - c < 1.0, "FLY: the tape's arrow right after: %.1f" % _at(done, "tape"))
-	_expect(_at(done, "race") >= c + First10.NEXT_GAP, "FLY: Janusz later, as an intro: %.1f" % _at(done, "race"))
+	_expect(not done.has("tape") and First10.CHOICE_PICKS[2] == ["heli"], "FLY directs the player to rescue")
+	_expect(ways.get("race") == "skipped", "FLY consumes Janusz's invitation")
 	var ride := Toy.new()
 	ride.input_at = 1.0
 	ride.order_at = 35.0
@@ -733,7 +834,7 @@ func _picks() -> void:
 	ways = r[1]
 	c = _at(done, "choice")
 	_expect(ways.get("ride") == "fired" and _at(done, "ride") - c < 0.5, "RIDES: the first request at once: %.1f (card %.1f)" % [_at(done, "ride"), c])
-	_expect(_at(done, "race") >= _at(done, "ride") + ride.ride_s, "RIDES: Janusz after the ride: %.1f" % _at(done, "race"))
+	_expect(ways.get("race") == "skipped", "RIDES consumes Janusz's invitation")
 	# due: the choice holds the offers before it comes; then the intro waiting, once a job was done.
 	var f := {"free": true, "free_for": 5.0, "earned": true}
 	_expect(First10.due(50.0, f, {"finger": 1.0}) == ["choice"], "before the choice card the guide holds the offers")
@@ -763,7 +864,8 @@ func _busy() -> void:
 	var due := 330.0
 	_expect(_at(done, "choice") >= due - 0.01 and _at(done, "choice") < due + 1.0,
 			"the choice card waits for the job (115-330 s): %.1f" % _at(done, "choice"))
-	_expect(_at(done, "race") >= due + First10.NEXT_GAP - 0.01, "the first intro NEXT_GAP s after it: %.1f" % _at(done, "race"))
+	_expect(r[1].get("race") == "skipped" and _at(done, "race") == _at(done, "choice"),
+			"JUST DRIVE leaves the race optional after the delay")
 	_summary.append("busy: the card at %.0f s" % _at(done, "choice"))
 
 
@@ -842,12 +944,12 @@ func _judge() -> void:
 		ways[id] = "fired"
 	_expect(First10.judge(done, ways).is_empty(), "every beat mid-window passes")
 	done["race"] = 400.0
-	done["tape"] = 50.0
+	done["heli"] = 50.0
 	done.erase("garage")
 	var bad := First10.judge(done, ways)
-	_expect(bad.size() == 3, "late race, early tape, missing garage: %s" % [bad])
-	ways["tape"] = "met"
-	_expect(First10.judge(done, ways).size() == 2, "a tape met early is fine")
+	_expect(bad.size() == 3, "late race, early helicopter, missing garage: %s" % [bad])
+	ways["heli"] = "met"
+	_expect(First10.judge(done, ways).size() == 2, "a flight met early is fine")
 
 
 ## The six-tile beta card is retired (first 10 minutes plan row 4, 2026-12-10): no "beta" beat, its
@@ -1274,7 +1376,7 @@ func _words() -> void:
 	var bs: PackedStringArray = cw["buttons"]
 	_expect(bs.size() == 3 and bs[0] == "ŚCIGAJ SIĘ · +%d zł|START RACE · +%d zł" % [stake, stake], "START RACE button: %s" % [bs])
 	_expect(bs[1] == "Łuber · od %d zł|Give a lift · from %d zł" % [int(Rules.BASE), int(Rules.BASE)] and int(Rules.BASE) == 15, "the ride chip is from Rules.BASE: %s" % [bs])
-	_expect(bs[2] == "Lot · kaseta na dachu BUW|Fly · a mixtape on the BUW roof", "the fly chip names the BUW mixtape: %s" % [bs])
+	_expect(bs[2] == "Lot ratunkowy|Helicopter rescue", "the fly chip names the existing rescue: %s" % [bs])
 	_expect(First10.choice_words(-1.0)["body"][1].contains("? km"), "an unknown route reads as ? km, never an invented number")
 	for l: Array in [cw["body"], cw["title"]]:
 		for x in l:
@@ -1603,6 +1705,7 @@ func _first_win_v2() -> void:
 	w.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_PAID
 	hud.calls_ok = false  # 300 s after a turned-down call (pacing.json calls.decline_gap)
 	var toy_riv := ToyRivals.new()
+	toy_riv.stage = true
 	g.rivals = toy_riv
 	_win_clock(g, 30.0)
 	g.later_choice()
@@ -1639,7 +1742,47 @@ func _first_win_v2() -> void:
 	_summary.append("first win v2")
 
 
-## After a failed lane search the saved choice beat cannot consume the player's answer.
+## A failed placement stays quiet. A staged ticket expires quietly or starts on an explicit press.
+func _janusz_side_offer() -> void:
+	for decision in ["failed", "expired", "started", "displaced"]:
+		var r := _win_rig()
+		var g: First10 = r.g
+		var hud: ToyHud = r.hud
+		var w: Wallet = r.w
+		g._first_win_end("skipped")  # Kebabulo's answer can only follow a finished lesson.
+		var riv := ToyRivals.new()
+		riv.stage = decision != "failed"
+		g.rivals = riv
+		var events: Array[String] = []
+		g.beat.connect(func(id: String, how: String, _at: float) -> void:
+			if id == "janusz":
+				events.append(how))
+		g.later_choice()
+		_win_clock(g, First10.LATER_DELAY + 0.5)
+		if decision == "failed":
+			_expect(not hud.cards_up() and not g.hint_shown() and events == ["failed"],
+					"no lane: no fallback card or route")
+		else:
+			_expect(hud.card_is(g) and hud.side and not hud.card_modal and hud.card_optional,
+					"Janusz appears as an optional side ticket")
+			if decision == "started":
+				hud.press(0)
+			elif decision == "displaced":
+				hud.show_card("New offer", "", PackedStringArray(["OK"]), Color.WHITE)
+				g.tick()
+				_expect(hud.card == "New offer", "displacement keeps the incoming offer")
+			else:
+				_win_clock(g, g.t + First10.CHOICE_LIFE + 0.5)
+			_expect(events == [decision], "Janusz reports one %s event (%s)" % [decision, events])
+		_expect(not g.hint_shown() and riv.called_out < 0 and not riv.waiting,
+				"the ticket closes without setting a route or holding the rival")
+		_expect(riv.started == (decision == "started"), "only explicit acceptance starts the race")
+		_expect(w.intro.has("choice"), "the single invitation is consumed")
+		_win_free(r)
+		riv.free()
+
+
+## A saved choice beat leaves one staging retry, with the same side ticket if Janusz can stop.
 func _retry_race() -> void:
 	var r := _win_rig()
 	var g: First10 = r.g
@@ -1658,63 +1801,64 @@ func _retry_race() -> void:
 	tk.held = false
 	g.link_tajny(tk)
 	_win_clock(g, First10.LATER_DELAY + 0.5)
-	_expect(not hud.cards_up(), "loading after a Kebabulo refusal leaves Janusz independent")
-	g.later_choice()  # Exercise Janusz’s route and saved retry through its own entry.
+	_expect(not hud.cards_up() and outcomes.is_empty(), "loading after a Kebabulo refusal leaves Janusz independent")
+	g.later_choice()
 	_win_clock(g, g.t + First10.LATER_DELAY + 0.5)
-	_expect(not hud.button_words.is_empty() and "ROUTE" in hud.button_words[0] and "ring" in hud.body_en,
-			"with no staged rival offer a route")
-	hud.press(0)
-	_expect(hud.card_is(g) and hud.button_words.size() == 2 and "TRY AGAIN" in hud.button_words[0] and "JUST DRIVE" in hud.button_words[1],
-			"no lane: retry and exit stay visible")
-	_expect(not g.hint_shown() and not w.intro.has("choice_pick") and w.intro.get("janusz_retry") == 1 and outcomes == ["failed"],
-			"no lane: save only the retry")
+	_expect(not hud.cards_up() and not g.hint_shown() and outcomes == ["failed"],
+			"no lane: the first search ends quietly")
+	_expect(w.intro.has("choice") and not w.intro.has("choice_pick") and w.intro.get(First10.RETRY_KEY) == 1,
+			"no lane: the choice beat is consumed and the staging retry is saved")
+	g.later_choice()
+	_win_clock(g, g.t + First10.LATER_DELAY + 0.5)
+	_expect(outcomes == ["failed"], "the retry waits for another launch")
 	var pending := w.intro.duplicate()
 	_win_free(r)
 	tk.free()
-	for take in [true, false]:
-		w = _fresh()
-		w.intro = pending.duplicate()
-		hud = ToyHud.new()
-		g = First10.new()
-		g.wallet = w
-		g.hud = hud
+	riv.free()
+
+	for decision in ["started", "exit", "failed", "expired"]:
+		outcomes.clear()
+		r = _win_rig(false, pending)
+		g = r.g
+		hud = r.hud
+		w = r.w
+		riv = ToyRivals.new()
+		riv.stage = decision != "failed"
 		g.rivals = riv
 		g.beat.connect(record)
-		g.setup(false)
-		g.begin()
+		var choice_events: Array[String] = []
+		g.race_choice.connect(func(_owner: Object, result: String, source: String) -> void:
+			choice_events.append("%s:%s" % [result, source]))
 		_win_clock(g, First10.LATER_DELAY + 0.5)
-		_expect(hud.card_is(g) and hud.buttons == 2, "reload restores the retry after a saved choice beat")
-		if take:
-			riv.spot = Vector2(55, 48)
-			hud.press(0)
-			_expect(w.intro.get("choice_pick") == 1 and g.hint_at == Vector3(55, 0, 48) and outcomes.back() == "routed",
-					"success sets the arrow to the actual ring without claiming a start")
-			riv.called_out = -1
-			riv.started = true
-			g.tick()
-			g.tick()
-			_expect(outcomes == ["failed", "routed", "reached"] and not g.hint_shown(), "entering the ring is counted once")
-			riv.started = false
+		if decision == "failed":
+			_expect(not hud.cards_up(), "retry with no lane also ends quietly")
 		else:
-			hud.press(1)
-			_expect(w.intro.get("choice_pick") == 4 and outcomes.back() == "exit", "exit commits just drive")
+			_expect(hud.card_is(g) and hud.side and not hud.card_modal and hud.card_optional
+					and hud.button_words.size() == 1 and "START RACE" in hud.button_words[0],
+					"reload restores the retry after a saved choice beat as a staged side ticket")
+			if decision == "started":
+				hud.press(0)
+				_expect(w.intro.get("choice_pick") == 1, "accepting the retry saves the race choice")
+			elif decision == "exit":
+				hud.press_card_close()
+				_expect(w.intro.get("choice_pick") == First10.CHOICE_PICKS.size(), "closing the retry saves just drive")
+			else:
+				_win_clock(g, g.t + First10.CHOICE_LIFE + 0.5)
 		g.tick()
-		_expect(w.intro.get("janusz_retry", 0) == 0 and not riv.guide_hold and not hud.cards_up(), "both answers release the slot")
-		g.free()
-		hud.free()
-		w.free()
-	r = _win_rig()
-	g = r.g
-	g.rivals = riv
-	riv.stage = true
-	g.beat.connect(record)
-	g.later_choice()
-	_win_clock(g, First10.LATER_DELAY + 0.5)
-	_expect(not r.hud.button_words.is_empty() and "START RACE" in r.hud.button_words[0], "stopped rival offers the standing start")
-	r.hud.press(0)
-	_expect(outcomes.back() == "started" and riv.started and riv.called_out < 0, "one tap starts the staged race without a call-out")
-	_win_free(r)
-	riv.free()
+		_expect(outcomes == [decision] and riv.started == (decision == "started"),
+				"the saved retry reports one %s event (%s)" % [decision, outcomes])
+		if decision in ["started", "exit"]:
+			var result := "accepted" if decision == "started" else "refused"
+			_expect(choice_events == ["shown:retry", result + ":retry"],
+					"telemetry distinguishes a saved retry from a first invitation")
+		_expect(not hud.cards_up() and not g.hint_shown() and riv.called_out < 0 and not riv.waiting and not riv.guide_hold,
+				"the retry releases the slot and rival")
+		_expect(w.intro.get(First10.RETRY_KEY, 0) == 0 and w.intro.get("choice") == pending["choice"],
+				"finishing the retry clears its save flag and preserves the original choice beat")
+		if decision in ["expired", "failed"]:
+			_expect(not w.intro.has("choice_pick"), "an unanswered retry claims no player choice")
+		_win_free(r)
+		riv.free()
 
 
 ## The rivals as First10 asks them, with nobody near (no roll-up, no call-out): the card shows alone.
@@ -1749,7 +1893,7 @@ class ToyRivals extends Node:
 		return waiting
 	func first_route_m() -> float:
 		return 800.0 if waiting else -1.0
-	func first_decline() -> void:
+	func first_decline(_quiet := false) -> void:
 		waiting = false
 	func call_out(i: int) -> Vector2:
 		called_out = i if spot != Vector2.INF else -1
@@ -1897,8 +2041,13 @@ func _first_minute() -> void:
 	var ring: Vector3 = (r["jobs"] as Jobs).stand_ring(0)
 	car.position = Vector3(First10.START.x, 0.0, First10.START.y)
 	car.velocity = Vector3(0, 0, -8.0)
+	var drive_at: Array[float] = []
+	g.beat.connect(func(id: String, _how: String, at: float) -> void:
+		if id == "fm_drive":
+			drive_at.append(at))
 	g.card_pressed(0)
 	_win_clock(g, 1.0)
+	_expect(drive_at == [0.0], "pressing JEDŹMY! at session start begins free drive at 0.0 s")
 	_expect(g.phase == "drive", "driving off from the start: still the free drive")
 	car.position = ring + Vector3(0, 0, First10.STAND_SOON - 2.0)
 	_win_clock(g, 1.4)
@@ -1920,12 +2069,14 @@ func _first_minute() -> void:
 	g.missions = ms
 	g._to_phase("pickup")
 	_expect(ms.lesson_hold, "Autopilot C06: the rescue line's countdown stands still in the lesson")
+	g._hint((r["jobs"] as Jobs).stand_ring(0), "KEBAB", First10.HINT_S)
 	g._on_first_dropped("x")
 	_expect(w.intro.get(First10.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and not g.first_win_waits() and not g.friends_wait(),
 			"R06: a dropped guided order ends the first win at once: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
 	var saved := w.intro.duplicate()
 	_expect(w.write_count() > 0, "dropping the opening order saves the skipped outcome")
 	_expect(not ms.lesson_hold, "the rescue line runs again once the lesson is over")
+	_expect(not g.hint_shown(), "the ended lesson clears its pickup arrow immediately")
 	g.missions = null
 	ms.free()
 	_win_free(r)

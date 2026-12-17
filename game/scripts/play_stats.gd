@@ -83,12 +83,13 @@ const MOVING_M := 1.0
 ## The white list: event -> {property: type}. Anything else is dropped (`clean`).
 const EVENTS := {
 	"offer_decision": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "phase": TYPE_STRING, "decision": TYPE_STRING,
-			"source": TYPE_STRING, "deliberate": TYPE_BOOL},
+			"source": TYPE_STRING, "deliberate": TYPE_BOOL, "chapter": TYPE_STRING, "origin": TYPE_STRING},
 	"run_commit": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "source": TYPE_STRING,
 			"deliberate": TYPE_BOOL, "origin_launch": TYPE_INT, "origin_run": TYPE_INT},
 	"run_bank": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "outcome": TYPE_STRING, "zl": TYPE_INT,
 			"bonus": TYPE_INT, "medal": TYPE_STRING, "origin_launch": TYPE_INT, "origin_run": TYPE_INT},
-	"handoff": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "action": TYPE_STRING, "next_run": TYPE_INT},
+	"handoff": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "action": TYPE_STRING,
+			"next_run": TYPE_INT, "origin": TYPE_STRING},
 	"stand_approach": {"distance_band": TYPE_STRING, "speed_band": TYPE_STRING, "assist": TYPE_BOOL,
 			"seen": TYPE_BOOL, "outcome": TYPE_STRING},
 	"first_drop": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "reason": TYPE_STRING},
@@ -152,9 +153,14 @@ const EVENTS := {
 	## chapters done before it, `result` silver or gold). A run that ends with no result (bounced,
 	## out, quit) shows in activity_end only, so the friend's next call is the retry.
 	"call": {"id": TYPE_STRING, "activity": TYPE_STRING, "choice": TYPE_STRING, "t_play_s": TYPE_INT},
-	"chapter_start": {"id": TYPE_STRING, "n": TYPE_INT, "order": TYPE_INT, "replay": TYPE_BOOL, "t_play_s": TYPE_INT},
+	"chapter_start": {"id": TYPE_STRING, "n": TYPE_INT, "order": TYPE_INT, "replay": TYPE_BOOL, "t_play_s": TYPE_INT,
+			"previously_skipped": TYPE_BOOL, "earned": TYPE_INT},
 	"chapter_done": {"id": TYPE_STRING, "n": TYPE_INT, "order": TYPE_INT, "result": TYPE_STRING, "replay": TYPE_BOOL,
-			"duration_s": TYPE_INT, "t_play_s": TYPE_INT},
+			"duration_s": TYPE_INT, "t_play_s": TYPE_INT, "previously_skipped": TYPE_BOOL, "earned": TYPE_INT},
+	"chapter_attempt_failed": {"id": TYPE_STRING, "phase": TYPE_STRING, "reason": TYPE_STRING, "failures": TYPE_INT, "active_s": TYPE_INT},
+	"chapter_skip_offered": {"id": TYPE_STRING, "reason": TYPE_STRING, "failures": TYPE_INT, "stalled_s": TYPE_INT},
+	"chapter_skip_decision": {"id": TYPE_STRING, "decision": TYPE_STRING, "surface": TYPE_STRING},
+	"chapter_skipped": {"id": TYPE_STRING, "successor": TYPE_STRING, "cleared": TYPE_INT},
 	"discover": {"kind": TYPE_STRING, "id": TYPE_STRING, "t_play_s": TYPE_INT},
 	"garage": {"mode": TYPE_STRING, "action": TYPE_STRING, "id": TYPE_STRING, "price": TYPE_INT},
 	## Build 20 T5 (A4): the heli's outings. `heli_takeoff` where it went up (`district`, the
@@ -404,7 +410,20 @@ static func clean(event: String, props: Dictionary) -> Dictionary:
 		return {}
 	if event == "offer_decision" and props.get("decision") not in ["shown", "accepted", "refused", "expired", "displaced", "blocked"]:
 		return {}
-	if event == "handoff" and props.get("action") not in ["shown", "play", "later", "expired", "blocked", "started"]:
+	if event == "handoff" and props.get("action") not in ["shown", "play", "later", "expired", "blocked", "started", "interrupted"]:
+		return {}
+	if event in ["chapter_attempt_failed", "chapter_skip_offered", "chapter_skip_decision", "chapter_skipped"] \
+			and StoryArc.number(str(props.get("id", ""))) == 0:
+		return {}
+	if event == "chapter_attempt_failed" and props.get("reason") != "eliminated":
+		return {}
+	if event == "chapter_skip_offered" and props.get("reason") not in ["failures", "stalled"]:
+		return {}
+	if event == "chapter_skip_decision" and (props.get("decision") not in ["retry", "cancel", "confirm", "blocked"] \
+			or props.get("surface") not in ["phone", "result"]):
+		return {}
+	if event == "chapter_skipped" and str(props.get("successor", "")) != "none" \
+			and StoryArc.number(str(props.get("successor"))) == 0:
 		return {}
 	if event == "stand_approach" and props.get("outcome") not in ["entered", "passed", "turned"]:
 		return {}
@@ -572,6 +591,9 @@ func watch(ctx: Dictionary) -> void:
 	car = ctx.get("car")
 	_hud = ctx.get("hud")
 	_pinned = ctx.get("pinned", Callable())
+	var stories: Object = ctx.get("stories")
+	if stories != null:
+		stories.track = track
 	if _hud != null:
 		_hud.first_drive_input.connect(_on_drive_input)
 		for sig: String in UI_TAPS:
@@ -581,9 +603,7 @@ func watch(ctx: Dictionary) -> void:
 			_hud.heli_refused.connect(_ui_tap.bind("heli", true))
 	var hints: Object = ctx.get("hints")
 	if hints != null and hints.has_signal("changed"):
-		hints.changed.connect(func(id: String, how: String) -> void:
-			if _begun:
-				track("hint", {"id": id, "how": how, "t_play_s": int(_play)}))
+		hints.changed.connect(_on_hint)
 	var title: Object = ctx.get("title")
 	if title != null:
 		title.prompt_ready.connect(_on_prompt_ready)
@@ -623,6 +643,8 @@ func watch(ctx: Dictionary) -> void:
 	var first10: Object = ctx.get("first10")
 	_first10 = first10
 	if first10 != null:
+		if first10.has_signal("lesson_hint"):
+			first10.lesson_hint.connect(_on_hint)
 		if first10.has_signal("stand_approach"):
 			first10.stand_approach.connect(func(facts: Dictionary) -> void:
 				facts["assist"] = settings != null and bool(settings.stop_assist)
@@ -712,6 +734,11 @@ func _control_ready(now: int) -> void:
 		track("control_ready", {"fresh_save": _fresh_save})
 	if _hud != null:
 		_hud.await_drive_input = _launch.input_pending
+
+
+func _on_hint(id: String, how: String) -> void:
+	if _begun:
+		track("hint", {"id": id, "how": how, "t_play_s": int(_play)})
 
 
 func _on_drive_input() -> void:
@@ -1072,7 +1099,7 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 		return
 	var row: Dictionary = _attempts.get(a, {})
 	var source := str(facts.get("source", ""))
-	var deliberate := source in ["tap", "phone", "quests", "inbox", "meet", "retry", "handoff", "craft", "courier"]
+	var deliberate := source in ["tap", "phone", "quests", "inbox", "meet", "retry", "handoff", "replay", "craft", "courier"]
 	match step:
 		"offer":
 			var decision: String = facts.decision
@@ -1172,8 +1199,11 @@ func _on_run_started(a: Object) -> void:
 		id = str(a.call("stats_chapter"))
 	var n := StoryArc.number(id)
 	if n > 0:
-		_chapter_replay = _chapter_done(id)
-		track("chapter_start", {"id": id, "n": n, "order": _chapters_done(), "replay": _chapter_replay, "t_play_s": _play})
+		_chapter_was_skipped = wallet != null and StoryArc.is_skipped(id, wallet.intro)
+		_chapter_replay = bool(a.get("replay_run")) or _chapter_done(id) or _chapter_was_skipped
+		var earned := _chapters_done()
+		track("chapter_start", {"id": id, "n": n, "order": earned, "replay": _chapter_replay, "t_play_s": _play,
+				"previously_skipped": _chapter_was_skipped, "earned": earned})
 
 
 func _on_run_ended(a: Object, how: String, seconds: float) -> void:
@@ -1197,8 +1227,11 @@ func _on_run_ended(a: Object, how: String, seconds: float) -> void:
 	var n := StoryArc.number(id)
 	if how == "done" and n > 0 and res > 0:
 		# `order`: the chapters done before this one (it is already counted in the save by now).
-		track("chapter_done", {"id": id, "n": n, "order": maxi(0, _chapters_done() - (0 if _chapter_replay else 1)),
-				"result": result_name(res), "replay": _chapter_replay, "duration_s": seconds, "t_play_s": _play})
+		var earned := _chapters_done()
+		var new_finish := not _chapter_replay or _chapter_was_skipped
+		track("chapter_done", {"id": id, "n": n, "order": maxi(0, earned - int(new_finish)),
+				"result": result_name(res), "replay": _chapter_replay, "duration_s": seconds, "t_play_s": _play,
+				"previously_skipped": _chapter_was_skipped, "earned": earned})
 
 
 ## A new leg starts, coming from `from`.
@@ -1235,6 +1268,7 @@ func _on_call(a: Object, choice: String) -> void:
 
 ## The chapter under way was done before it started (a replay by the player's choice).
 var _chapter_replay := false
+var _chapter_was_skipped := false
 
 
 func _chapter_done(id: String) -> bool:

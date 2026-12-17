@@ -535,6 +535,8 @@ func admits(channel: String, priority: int) -> bool:
 
 ## Legacy query and explicit enqueue. A query never creates a phantom on-screen caption.
 func decide(channel: String, priority: int, occupied := false) -> int:
+	if channel == "hint":
+		channel = "coach"
 	return request({"channel": channel, "priority": priority, "probe": true, "occupied": occupied,
 			"optional": channel != "toast" or priority != INFO})
 
@@ -758,6 +760,8 @@ func _rule(q: Dictionary) -> int:
 			return DROP
 		if q.priority == ALERT:
 			continue
+		if q.channel == "coach" or live.channel == "coach":
+			return DEFER
 		if q.channel == "bubble" and live.channel == "panel":
 			return DROP
 		if q.channel == "panel" and live.channel == "bubble":
@@ -904,6 +908,7 @@ func _start(q: Dictionary) -> void:
 	for i in range(_active.size() - 1, -1, -1):
 		var live := _active[i]
 		if _exclusive_opening() or (live.slot == q.slot and q.slot != "bubble") or (q.slot == "panel" and live.slot == "bubble") \
+				or (live.channel == "coach" and q.priority == ALERT) \
 				or (attention != STOPPED and live.optional and not q.optional):
 			_retire(live, false)
 			if live.persistent or (live.channel == "panel" and live.priority == QUEST_LINE and context != CHASE and q.priority == ALERT):
