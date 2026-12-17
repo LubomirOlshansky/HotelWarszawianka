@@ -2000,6 +2000,17 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		await process_frame
 		if called.size() != 2 or int(called.back()) != 1:
 			problems.append("%s: pad A did not press the picked rival's RACE (%s)" % [where, called])
+		# R17-G1: a CALL from QUESTS asks main with the map already closed (the open map blocks the start)
+		reopen.call()
+		fm.open_screen()
+		await process_frame
+		var open_at_ask := [true]
+		var on_ask := func(_e: Dictionary) -> void: open_at_ask[0] = fm.visible
+		fm.quest_picked.connect(on_ask)
+		fm._on_acted("call", {"id": "story_x", "action": "story", "story": "x"})
+		fm.quest_picked.disconnect(on_ask)
+		if open_at_ask[0]:
+			problems.append("%s: a QUESTS request reached main while the map was still open" % where)
 		# K17-2/3: RB into KOLEKCJA moves the hub header with it, and A opens the picked tile.
 		reopen.call()  # the rival's RACE closed the map
 		fm.open_screen("rivals")
