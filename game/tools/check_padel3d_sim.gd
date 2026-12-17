@@ -7,6 +7,8 @@ const Player := preload("res://scripts/padel3d/player.gd")
 const Stroke := preload("res://scripts/padel3d/stroke.gd")
 const Ball := preload("res://scripts/padel3d/ball.gd")
 const TRACES: String = "../build/padel3d-ref/traces/"
+const AI_ERROR_REASONS: Array[StringName] = [&"Net", &"Out of court", &"Long", &"Glass first", &"Fence first"]
+const REFERENCE_DOUBLE_BOUNCE: Array[float] = [80.8, 84.5, 87.0]
 var failures: PackedStringArray = []
 
 
@@ -15,6 +17,9 @@ func _initialize() -> void:
 	_strikes("feeds")
 	_strikes("rallies")
 	_movement_and_rules()
+	_service_drop()
+	_serve_returns()
+	_presentation_predictions()
 	_replay()
 	_matches()
 	_soak()
@@ -124,6 +129,8 @@ func _strikes(name: String) -> void:
 	var errors: Array[float] = []
 	var central: Array[float] = []
 	var contact_errors: Array[float] = []
+	var by_lead: Dictionary = {}
+	var by_aim: Dictionary = {}
 	var no_hit: int = 0
 	var no_floor: int = 0
 	var central_missing: int = 0
@@ -185,6 +192,9 @@ func _strikes(name: String) -> void:
 				if event.type == &"floor":
 					var error: float = _xyz(expected_floor, 3 if feed else 2).distance_to(event.position)
 					errors.append(error)
+					if feed:
+						_group_error(by_lead, int(sample.lead), error)
+						_group_error(by_aim, float(sample.ax), error)
 					if clean:
 						central.append(error)
 					landed = true
@@ -202,10 +212,29 @@ func _strikes(name: String) -> void:
 	_expect(no_hit == 0 and late == 0, "%s: contact missed tolerance in %d of %d cases" %
 		[name, no_hit + late, samples.size()])
 	if name == "feeds":
+		_print_groups("Lead", by_lead)
+		_print_groups("Aim", by_aim)
 		print("Lead 17, aim 0: n=%d median/p90 %.3f/%.3f m (%d missing)" %
 			[central.size(), _percentile(central, 0.5), _percentile(central, 0.9), central_missing])
 		_expect(central_missing == 0 and _percentile(central, 0.9) <= 0.10,
 			"Lead 17 aim 0: first bounce p90 exceeds 10 cm or is missing")
+
+
+## Print each feed subgroup with its denominator so sparse tails are visible.
+func _group_error(groups: Dictionary, key: Variant, error: float) -> void:
+	if not groups.has(key):
+		var values: Array[float] = []
+		groups[key] = values
+	groups[key].append(error)
+
+
+func _print_groups(label: String, groups: Dictionary) -> void:
+	var keys: Array = groups.keys()
+	keys.sort()
+	for key: Variant in keys:
+		var values: Array[float] = groups[key]
+		print("  %s %s: n=%d median/p90 %.3f/%.3f m" %
+			[label, key, values.size(), _percentile(values, 0.5), _percentile(values, 0.9)])
 
 
 ## Exercise the scoring edges independently of which shots a seeded AI selects.
@@ -313,13 +342,156 @@ func _has(events: Array[Dictionary], type: StringName, reason: StringName = &"")
 	return false
 
 
+## Check readiness, mirrored service roles, contact calibration and replay during the drop.
+func _service_drop() -> void:
+	var sim := Match.new()
+	for box: int in [1, -1]:
+		for end: int in [1, -1]:
+			sim.score.points.x = 0 if box == 1 else 1
+			sim.score.ends = end
+			sim._setup_positions()
+			var receiver: int = 2 if box == 1 else 3
+			_expect(sim.players[0].position.is_equal_approx(Vector2(1.94 * box * end, 7.88 * end))
+				and sim.players[1].position.is_equal_approx(Vector2(-2.45 * box * end, 3.34 * end))
+				and sim.players[receiver].position.is_equal_approx(Vector2(-2.52 * box * end, -8.15 * end))
+				and sim.players[5 - receiver].position.is_equal_approx(Vector2(2.45 * box * end, -7.54 * end))
+				and sim.ball.position.is_equal_approx(Vector3(2.46 * box * end, 1.22, 7.4 * end)),
+				"Service roles or ball hand position failed for box %d, end %d" % [box, end])
+	sim = Match.new()
+	var hand: Vector3 = sim.ball.position
+	for wait: int in range(120):
+		sim.step()
+	_expect(sim.phase == &"ready" and sim.ball.position == hand and sim.ball.velocity == Vector3.ZERO,
+		"Human serve started without a release")
+	var events: Array[Dictionary] = sim.step({0: {"seq": 0, "aim_x": -0.5, "power": 0.62}})
+	var toss_tick: int = sim.tick
+	_expect(events.size() == 1 and _has(events, &"toss") and sim.phase == &"serve"
+		and sim.contact_eta(0) == 84 and sim.contact_eta(2) == -1 and not sim.is_high(0),
+		"First release did not start a single 84-tick serve drop")
+	sim.step()
+	_expect(sim.ball.position.y < hand.y and sim.ball.velocity.y < 0.0, "Toss did not fall")
+	var branch: Match = sim.copy()
+	var floor_tick: int = -1
+	var replay: bool = true
+	var struck: Dictionary = {}
+	for elapsed: int in range(2, 85):
+		var ignored: Dictionary = {0: {"seq": 1, "aim_x": 1.0, "power": 1.0}} if elapsed == 30 else {}
+		events = sim.step(ignored)
+		replay = replay and events == branch.step() and sim.ball.position == branch.ball.position
+		for event: Dictionary in events:
+			if event.type == &"floor":
+				floor_tick = sim.tick - toss_tick
+			elif event.type == &"hit":
+				struck = event
+		if elapsed < 84:
+			_expect(sim.phase == &"serve" and struck.is_empty() and sim.contact_eta(0) == 84 - elapsed,
+				"Serve struck early or exposed an incorrect countdown")
+	var contact: Vector3 = struck.get("position", Vector3.INF)
+	print("Serve: floor tick %d, strike tick %d, position %s" %
+		[floor_tick, int(struck.get("tick", -1)) - toss_tick, contact])
+	_expect(floor_tick > 0 and floor_tick < 84 and sim.phase == &"rally"
+		and int(struck.get("tick", -1)) == toss_tick + 84 and absf(contact.y - 0.60) <= 0.02
+		and Vector2(contact.x, contact.z).is_equal_approx(Vector2(hand.x, hand.z)),
+		"Serve struck outside the measured contact slot")
+	_expect(replay and sim.players[0].releases.is_empty(), "A second release changed the drop or queued a return")
+	sim.step({0: {"seq": 1}})
+	_expect(sim.players[0].releases.is_empty(), "An ignored release was accepted when resent during the rally")
+	var ai := Match.new(&"quick", 1, 1, [false, false, false, false])
+	while ai.phase == &"ready" and ai.tick <= Match.READY_TICKS:
+		events = ai.step()
+	_expect(ai.phase == &"serve" and _has(events, &"toss"), "AI did not start its own service drop")
+	_fixture(sim, Vector3(2.0, 0.04, -3.0), Vector3(0, -3, -2))
+	sim.step()
+	events = sim.step({0: {"seq": 2}})
+	_expect(sim.serve_attempt == 2 and _has(events, &"toss") and sim.contact_eta(0) == 84,
+		"Second service did not start a fresh drop")
+
+
+## Compare the presentation forecast with a live return and an uninterrupted flight.
+## The diagonal receiver stands in the service box and gets most plain serves back. Costa's
+## opponents return 78 % (level 0), 94 % and 100 % of these; a receiver sent to the wrong box
+## returned none, and the rally averages did not show it.
+func _serve_returns() -> void:
+	const FLOOR: Array[float] = [0.60, 0.80, 0.85]
+	for level: int in range(3):
+		var back: int = 0
+		var all: int = 0
+		for aim: float in [-0.8, 0.0, 0.8]:
+			for serve_seed: int in range(1, 21):
+				var sim := Match.new(&"quick", serve_seed * 7919, level)
+				var returned: bool = false
+				for frame: int in range(900):
+					for event: Dictionary in sim.step({0: {"seq": int(frame > 60), "shot": &"drive",
+							"aim_x": aim, "depth": 0.69, "power": 0.62}}):
+						returned = returned or (event.type == &"hit" and event.player >= 2)
+					if returned or sim.score.points != Vector2i.ZERO or sim.serve_attempt > 1:
+						break
+				all += 1
+				back += int(returned)
+		print("Serve returns, level %d: %d of %d" % [level, back, all])
+		_expect(float(back) / all >= FLOOR[level], "Level %d returned only %d of %d plain serves" % [level, back, all])
+
+
+func _presentation_predictions() -> void:
+	for height: float in [1.0, 2.0]:
+		var sim := Match.new(&"quick", 7, 1, [true, true, true, true])
+		sim.players[0].position = Vector2(0.0, 4.0)
+		for player: Player in sim.players:
+			player.movement_assist = 0.0
+		sim.ball.position = Vector3(0.60 if height < 1.55 else 0.29, height, 2.8)
+		sim.ball.velocity = Vector3(0, 0, 8)
+		sim.start_rally(2)
+		var untouched: Match = sim.copy()
+		var eta: int = sim.contact_eta(0)
+		var high: bool = sim.is_high(0)
+		var forecast: Vector3 = sim.landing()
+		var pass_through: Ball = sim.ball.copy()
+		var floor: Vector3 = Vector3.INF
+		for frame: int in range(90):
+			for event: Dictionary in pass_through.advance(sim.seed_value):
+				if event.type == &"floor":
+					floor = event.position
+					break
+			if floor.is_finite():
+				break
+		var hit: int = -1
+		var unchanged: bool = sim.tick == 0 and sim.ball.position == untouched.ball.position \
+			and sim.players[0].position == untouched.players[0].position
+		_expect(sim.contact_eta(2) == -1 and sim.contact_eta(-1) == -1, "Forecast projected an ineligible return")
+		for frame: int in range(1, 50):
+			var input: Dictionary = {0: {"seq": 0}} if frame == 1 else {}
+			var events: Array[Dictionary] = sim.step(input)
+			unchanged = unchanged and events == untouched.step(input) and sim.ball.position == untouched.ball.position
+			if _has(events, &"hit"):
+				hit = frame
+				break
+		_expect(eta == hit and eta > 0 and high == (height >= 1.55)
+			and floor.is_finite() and forecast.is_equal_approx(floor) and unchanged,
+			"Presentation prediction disagrees with live flight or changed live state")
+		print("Prediction %.1f m start: contact %d ticks, high %s, landing %s" % [height, eta, high, forecast])
+	var idle := Match.new()
+	_expect(idle.landing() == Vector3.INF and idle.contact_eta(0) == -1 and not idle.is_high(0),
+		"Idle match has a ghost trajectory")
+	idle.ball.position = Vector3(0, 0.4, -0.15)
+	idle.ball.velocity = Vector3(0, 0, 15)
+	idle.start_rally(2)
+	_expect(idle.landing() == Vector3.INF and idle.contact_eta(0) == -1,
+		"Prediction continued through a terminal net contact")
+	idle.ball.position = Vector3(4.95, 0.90, -8.8)
+	idle.ball.velocity = Vector3(10, -1, -0.5)
+	idle.start_rally(0, 1)
+	var after_glass: Vector3 = idle.landing()
+	_expect(after_glass.is_finite() and after_glass.z < 0.0 and after_glass.x < 4.8,
+		"Landing forecast did not follow a legal glass rebound")
+
+
 ## Branch with a queued release and compare events, state, RNG-dependent play and scoring.
 func _replay() -> void:
 	var original := Match.new(&"quick", 1992, 2)
-	original.step({0: {"seq": 1, "shot": &"drive"}})
+	original.players[0].input({"seq": 1, "shot": &"drive"}, original.tick)
 	var clone: Match = original.copy()
 	var fresh := Match.new(&"quick", 1992, 2)
-	fresh.step({0: {"seq": 1, "shot": &"drive"}})
+	fresh.players[0].input({"seq": 1, "shot": &"drive"}, fresh.tick)
 	var same: bool = fresh.ball.position == original.ball.position and fresh.players[0].releases == original.players[0].releases
 	clone.players[0].releases[0].power = 0.1
 	_expect(original.players[0].releases[0].power != 0.1, "Replay branch shares the release dictionary")
@@ -360,24 +532,47 @@ func _matches() -> void:
 		var reasons: Dictionary = {}
 		var total: int = 0
 		var near: int = 0
+		var first_faults: int = 0
+		var lets: int = 0
+		var double_faults: int = 0
 		for seed_value: int in range(1, 13):
 			if samples.size() >= 96:
 				break
 			var sim := Match.new(&"quick", seed_value, level, [false, false, false, false])
 			while not sim.score.finished and sim.tick < 150000:
 				for event: Dictionary in sim.step():
+					if event.type == &"fault" and event.attempt == 1:
+						first_faults += 1
+					elif event.type == &"call" and event.reason == &"let":
+						lets += 1
 					if event.type == &"point":
+						if event.reason == &"Double fault":
+							double_faults += 1
 						total += int(event.hits)
 						samples.append(float(event.hits))
 						reasons[event.reason] = int(reasons.get(event.reason, 0)) + 1
 						if event.team == 0:
 							near += 1
 		var count: int = samples.size()
+		var per_hundred: float = 100.0 / maxf(count, 1.0)
 		var mean: float = float(total) / maxf(count, 1.0)
+		var p90: float = _percentile(samples, 0.9)
+		var double_bounce: float = float(reasons.get(&"Double bounce", 0)) * per_hundred
+		var error_reasons: int = 0
+		for reason: StringName in AI_ERROR_REASONS:
+			error_reasons += int(reasons.has(reason))
 		print("AI %d n=%d mean %.3f p50 %.0f p90 %.0f near %.1f%% reasons %s" %
 			[level, count, mean, _percentile(samples, 0.5), _percentile(samples, 0.9),
 			near * 100.0 / maxf(count, 1.0), _shares(reasons, count)])
+		print("  serve per 100 points: %.1f first faults, %.1f lets, %.1f double faults" %
+			[first_faults * per_hundred, lets * per_hundred, double_faults * per_hundred])
 		_expect(count >= 30, "AI level %d produced only %d rallies" % [level, count])
+		_expect(absf(double_bounce - REFERENCE_DOUBLE_BOUNCE[level]) <= 6.0,
+			"AI level %d double bounce %.1f%% is more than 6 points from %.1f%%" %
+			[level, double_bounce, REFERENCE_DOUBLE_BOUNCE[level]])
+		_expect(error_reasons >= 3, "AI level %d produced only %d distinct court errors" % [level, error_reasons])
+		if level == 2:
+			_expect(absf(p90 - 17.0) <= 4.0, "AI level 2 p90 %.0f is more than 4 hits from 17" % p90)
 		if baseline != null:
 			var ai: Dictionary = baseline["%da" % level]
 			var clean: Dictionary = baseline["%dh" % level]

@@ -7,6 +7,10 @@ const Player := preload("res://scripts/padel3d/player.gd")
 const Score := preload("res://scripts/padel3d/score.gd")
 const PRACTICE_FEEDS: int = 20
 const READY_TICKS: int = 42
+const SERVE_DROP_TICKS: int = 84
+const SERVE_HAND_HEIGHT: float = 1.22
+const SERVE_DROP_SPEED: float = -0.12
+const PREDICTION_TICKS: int = 480
 
 var ball: Ball = Ball.new()
 var score: Score = Score.new()
@@ -29,12 +33,19 @@ var receiver: int = -1
 var _ready_at: int = READY_TICKS
 var _last_hit_tick: int = -100
 var _service_command: Dictionary = {}
+var _serve_at: int = 0
 var _service_receiver: int = -1
 var _plan_at: int = 0
 var _plan_position: Vector2
-var _ai_skip: float = 1.0
+var _ai_read: float = 1.0
 var _rng: int
 var _events: Array[Dictionary] = []
+var _forecasting: bool = false
+var _contact_ticks: PackedInt32Array = [-1, -1, -1, -1]
+var _contact_heights: PackedFloat32Array = [0.0, 0.0, 0.0, 0.0]
+var _contact_forecast_tick: int = -1
+var _landing_forecast_tick: int = -1
+var _landing_point: Vector3 = Vector3.INF
 
 
 func _init(mode: StringName = &"quick", initial_seed: int = 1, level: int = 1,
@@ -97,16 +108,19 @@ func copy() -> RefCounted:
 	result._ready_at = _ready_at
 	result._last_hit_tick = _last_hit_tick
 	result._service_command = _service_command.duplicate(true)
+	result._serve_at = _serve_at
 	result._service_receiver = _service_receiver
 	result._plan_at = _plan_at
 	result._plan_position = _plan_position
-	result._ai_skip = _ai_skip
+	result._ai_read = _ai_read
 	result._rng = _rng
 	return result
 
 
 ## Resume a live feed at an externally supplied ball and player state.
 func start_rally(last: int, floor_count: int = 0, glass_seen: bool = false) -> void:
+	_contact_forecast_tick = -1
+	_landing_forecast_tick = -1
 	phase = &"rally"
 	last_player = last
 	_last_hit_tick = tick - 4
@@ -119,7 +133,7 @@ func start_rally(last: int, floor_count: int = 0, glass_seen: bool = false) -> v
 	after_glass = glass_seen
 	receiver = -1
 	_plan_at = tick
-	_ai_skip = 1.0
+	_ai_read = 1.0
 
 
 ## Advance exactly one tick. Input maps use stable player indices as keys.
@@ -130,14 +144,20 @@ func step(inputs: Dictionary = {}) -> Array[Dictionary]:
 		return _events
 	for index: int in range(4):
 		if humans[index] and _active(index) and inputs.has(index):
-			players[index].input(inputs[index], tick - 1)
+			var athlete: Player = players[index]
+			var prior_stick: Vector2 = athlete.stick
+			var prior_assist: float = athlete.movement_assist
+			athlete.input(inputs[index], tick - 1,
+				phase != &"serve" and (phase != &"ready" or index == score.server()))
+			if athlete.stick != prior_stick or athlete.movement_assist != prior_assist:
+				_contact_forecast_tick = -1
 
 	if phase == &"ready":
-		if tick >= _ready_at:
+		if tick >= _ready_at or (score.mode != &"practice" and humans[score.server()]):
 			_open_point()
 		return _events
 
-	if phase == &"toss":
+	if phase == &"serve":
 		_serve_toss()
 		return _events
 
@@ -146,6 +166,8 @@ func step(inputs: Dictionary = {}) -> Array[Dictionary]:
 	var contacts: Array[Dictionary] = ball.advance(seed_value)
 	var segment_start: Vector3 = before
 	for contact: Dictionary in contacts:
+		if contact.type == &"floor":
+			_landing_forecast_tick = -1
 		if _body_contact(segment_start, contact.position):
 			return _events
 		segment_start = contact.position
@@ -154,7 +176,11 @@ func step(inputs: Dictionary = {}) -> Array[Dictionary]:
 		if phase != &"rally":
 			return _events
 	# A return is evaluated at the end of the fixed tick, after any court contacts.
-	var struck: bool = _try_return(before)
+	var struck: bool = false
+	if _forecasting:
+		_observe_contacts(before)
+	else:
+		struck = _try_return(before)
 	if not struck:
 		_body_contact(segment_start, ball.position)
 	if phase == &"rally" and bounces > 0 and ball.position.y <= Ball.RADIUS + Ball.CLEARANCE \
@@ -166,28 +192,100 @@ func step(inputs: Dictionary = {}) -> Array[Dictionary]:
 	return _events
 
 
+## Predict the next floor contact on the receiving side if the ball goes unreturned.
+func landing() -> Vector3:
+	if phase != &"rally":
+		return Vector3.INF
+	if _landing_forecast_tick >= 0 and tick - _landing_forecast_tick < PREDICTION_TICKS:
+		return _landing_point
+	_landing_forecast_tick = tick
+	_landing_point = Vector3.INF
+	var probe: RefCounted = copy()
+	var side: int = -side_of(last_player)
+	for horizon: int in range(PREDICTION_TICKS):
+		for contact: Dictionary in probe.ball.advance(seed_value):
+			var at: Vector3 = contact.position
+			if contact.type == &"floor" and at.z * side > 0.0:
+				_landing_point = at
+				return _landing_point
+			probe._apply_contact(contact)
+			if probe.phase != &"rally":
+				return _landing_point
+		if probe.ball.velocity.is_zero_approx():
+			break
+	return _landing_point
+
+
+## Count future ticks to the first reachable contact under the current controls.
+func contact_eta(player: int) -> int:
+	if player < 0 or player >= players.size() or not _active(player):
+		return -1
+	if phase == &"serve":
+		return _serve_at - tick if player == score.server() else -1
+	if phase != &"rally" or side_of(player) == side_of(last_player) \
+			or (_service_receiver >= 0 and player != _service_receiver):
+		return -1
+	if _contact_forecast_tick < 0 or tick - _contact_forecast_tick >= PREDICTION_TICKS \
+			or (_contact_ticks[player] >= 0 and _contact_ticks[player] <= tick):
+		_forecast_contacts()
+	return _contact_ticks[player] - tick if _contact_ticks[player] >= 0 else -1
+
+
+## Use the same height threshold as the racket slot and the overhead timing window.
+func is_high(player: int) -> bool:
+	return phase == &"rally" and contact_eta(player) >= 0 and _contact_heights[player] >= 1.55
+
+
+## Run the same movement and court rules on a private branch without hitting the ball.
+func _forecast_contacts() -> void:
+	var probe: RefCounted = copy()
+	probe._forecasting = true
+	var remaining: int = 1 if _service_receiver >= 0 or score.mode in [&"practice", &"training"] else 2
+	for horizon: int in range(PREDICTION_TICKS):
+		probe.step()
+		if probe.phase != &"rally" or probe._contact_ticks.count(-1) <= 4 - remaining:
+			break
+	_contact_forecast_tick = tick
+	_contact_ticks = probe._contact_ticks
+	_contact_heights = probe._contact_heights
+
+
+func _observe_contacts(before: Vector3) -> void:
+	for index: int in range(4):
+		if _contact_ticks[index] < 0 and (_service_receiver < 0 or index == _service_receiver) \
+				and _return_reachable(index, before):
+			_contact_ticks[index] = tick
+			_contact_heights[index] = ball.position.y
+
+
 func _setup_positions() -> void:
 	var server: int = score.server()
 	var box: int = score.service_box()
+	var side: int = side_of(server)
 	for index: int in range(4):
-		var side: int = side_of(index)
-		var x: float = (2.35 if index % 2 == 0 else -2.35) * side
-		players[index].position = Vector2(x, 6.55 * side)
 		players[index].velocity = Vector2.ZERO
 		players[index].releases.clear()
 		players[index].recovery_until = 0
 		if index == server:
-			players[index].position = Vector2(2.40 * box * side, 7.30 * side)
+			players[index].position = Vector2(1.94 * box * side, 7.88 * side)
 		elif _team(index) == _team(server):
-			players[index].position = Vector2(-2.40 * box * side, 3.25 * side)
-		elif score.mode == &"training":
-			players[index].position.x = 2.45 * box * side
+			players[index].position = Vector2(-2.45 * box * side, 3.34 * side)
+		elif index == _receiving_player():
+			players[index].position = Vector2(-2.52 * box * side, -8.15 * side)
+		else:
+			players[index].position = Vector2(2.45 * box * side, -7.54 * side)
 	ball = Ball.new()
-	ball.position = Vector3(players[server].position.x, 1.36,
-		players[server].position.y - side_of(server) * 0.26)
+	ball.position = Vector3(players[server].position.x + 0.52 * box * side, SERVE_HAND_HEIGHT,
+		players[server].position.y - 0.48 * side)
 	if score.mode == &"practice":
 		players[0].position = Vector2(0.0, 6.0)
 		ball.position = Vector3(0.0, 1.20, -7.0)
+
+
+## The diagonal receiver's identity follows the service box, even after changing ends.
+func _receiving_player() -> int:
+	var receiver_team: int = 1 - _team(score.server())
+	return receiver_team * 2 + int(score.mode != &"training" and score.service_box() < 0)
 
 
 func _open_point() -> void:
@@ -203,7 +301,10 @@ func _open_point() -> void:
 		_launch_point(command)
 	else:
 		_service_command = command
-		phase = &"toss"
+		_serve_at = tick + SERVE_DROP_TICKS
+		ball.velocity.y = SERVE_DROP_SPEED
+		phase = &"serve"
+		_event(&"toss", ball.position, server, &"serve", {"attempt": serve_attempt})
 
 
 ## The server drops the ball behind the line and strikes its rise below waist height.
@@ -211,12 +312,14 @@ func _serve_toss() -> void:
 	var server: int = score.server()
 	for contact: Dictionary in ball.advance(seed_value):
 		_event(contact.type, contact.position, server, &"serve", contact)
-	if ball.velocity.y > 0.0 and ball.position.y >= 0.69:
+	if tick == _serve_at:
 		_launch_point(_service_command)
 		_service_command = {}
 
 
 func _launch_point(command: Dictionary) -> void:
+	_contact_forecast_tick = -1
+	_landing_forecast_tick = -1
 	var server: int = score.server()
 	phase = &"rally"
 	bounces = 0
@@ -224,7 +327,7 @@ func _launch_point(command: Dictionary) -> void:
 	after_glass = false
 	receiver = -1
 	_plan_at = tick + 1
-	_ai_skip = _random()
+	_ai_read = _random()
 	rally_hits = 1
 	if score.mode == &"practice":
 		last_player = 2
@@ -240,14 +343,17 @@ func _launch_point(command: Dictionary) -> void:
 		serving = true
 		var side: int = side_of(server)
 		var box: int = score.service_box()
-		_service_receiver = (1 - _team(server)) * 2
-		if score.mode != &"training" and box < 0:
-			_service_receiver += 1
+		_service_receiver = _receiving_player()
 		var aim: float = float(command.get("aim", 2.0 * _random() - 1.0))
 		var depth: float = float(command.get("depth", 0.7))
-		var target := Vector2(-side * box * lerpf(1.0, 4.0, (aim + 1.0) * 0.5),
+		var wide: float = lerpf(1.0, 4.0, (aim + 1.0) * 0.5)
+		var power: float = float(command.get("power", 0.7))
+		if not humans[server]:
+			wide = lerpf(0.25, 1.55, (aim + 1.0) * 0.5)
+			power = 0.15
+		var target := Vector2(-side * box * wide,
 			-side * lerpf(3.1, 6.4, depth))
-		Stroke.strike(ball, &"serve", target, side, box, float(command.get("power", 0.7)),
+		Stroke.strike(ball, &"serve", target, side, box, power,
 			1.0, 0.0, 0.0, Vector2.ZERO, seed_value + tick)
 	_last_hit_tick = tick
 	_event(&"hit", ball.position, last_player, last_stroke,
@@ -381,7 +487,7 @@ func _plan() -> void:
 	var minimum_z: float = 0.60
 	var stationary_cost: float = INF
 	var stationary_player: int = -1
-	for horizon: int in range(1, 133):
+	for horizon: int in range(1, 193 if serving else 133):
 		var probe_events: Array[Dictionary] = probe.advance(seed_value)
 		for contact: Dictionary in probe_events:
 			if contact.type == &"floor" and Vector3(contact.position).z * side > 0.0:
@@ -444,42 +550,54 @@ func _plan() -> void:
 	_plan_position = destination
 
 
-func _try_return(before: Vector3) -> bool:
+## Share the exact return window with the presentation forecast.
+func _return_reachable(index: int, before: Vector3) -> bool:
 	var side: int = -side_of(last_player)
 	var p: Vector3 = ball.position
 	if p.z * side < -Ball.RADIUS or p.y < 0.19 or p.y > 2.45:
 		return false
+	if not _active(index) or side_of(index) != side or tick < players[index].recovery_until \
+			or (serving and (bounces == 0 or (_forecasting and touched_net))):
+		return false
 	var slot: Vector2 = _slot(p.y)
-	for index: int in range(4):
-		if not _active(index) or side_of(index) != side or tick < players[index].recovery_until:
-			continue
-		var athlete: Player = players[index]
-		if serving and bounces == 0:
-			continue
-		var relative := Vector2(p.x - athlete.position.x, p.z - athlete.position.y)
-		var z: float = relative.y * side + slot.y
+	var athlete: Player = players[index]
+	var lateral: float = absf(p.x - athlete.position.x)
+	if lateral > slot.x + (0.25 if p.y < 1.55 else 0.24):
+		return false
+	var z: float = (p.z - athlete.position.y) * side + slot.y
+	if humans[index]:
 		var prev_z: float = (before.z - athlete.position.y) * side + slot.y
 		var tolerance: float = maxf(0.025, absf(p.z - before.z) * 0.52)
-		var lateral: float = absf(relative.x)
-		if lateral > slot.x + (0.25 if p.y < 1.55 else 0.24):
+		return absf(z) <= tolerance or z * prev_z <= 0.0
+	var planar: float = Vector2(maxf(0.0, lateral - slot.x), z).length()
+	return index == receiver and planar <= [0.15, 0.21, 0.27][difficulty]
+
+
+func _try_return(before: Vector3) -> bool:
+	for index: int in range(4):
+		if not _return_reachable(index, before):
 			continue
+		var athlete: Player = players[index]
+		var command: Dictionary
 		if humans[index]:
-			if absf(z) > tolerance and z * prev_z > 0.0:
-				continue
-			var command: Dictionary = athlete.next_release(tick)
+			command = athlete.next_release(tick)
 			if command.is_empty():
 				continue
 			athlete.releases.pop_front()
-			_return_ball(index, command, relative, slot)
-			return true
-		if index != receiver or _ai_skip < [0.185, 0.127, 0.088][difficulty]:
+		elif serving or _ai_has_time(athlete):
+			command = _ai_command(index)
+		else:
 			continue
-		var planar: float = Vector2(maxf(0.0, lateral - slot.x), z).length()
-		if planar > [0.15, 0.21, 0.27][difficulty]:
-			continue
-		_return_ball(index, _ai_command(index), relative, slot)
+		var relative := Vector2(ball.position.x, ball.position.z) - athlete.position
+		_return_ball(index, command, relative, _slot(ball.position.y))
 		return true
 	return false
+
+
+## A late read leaves less preparation time when the athlete is still moving.
+func _ai_has_time(athlete: Player) -> bool:
+	var run: float = athlete.velocity.length() / Player.TOP_SPEED
+	return _ai_read >= [0.120, 0.115, 0.105][difficulty] + 0.085 * run
 
 
 func _ai_command(index: int) -> Dictionary:
@@ -489,17 +607,25 @@ func _ai_command(index: int) -> Dictionary:
 		kind = &"lob"
 	elif roll < 0.29:
 		kind = &"slice"
-	elif difficulty >= 1 and roll < 0.34 and absf(ball.position.z) < 4.0:
+	elif roll < 0.41 and absf(ball.position.z) < 5.3:
 		kind = &"drop"
-	elif difficulty == 2 and roll < 0.42 and ball.position.y >= 1.55:
+	elif difficulty == 2 and roll < 0.46 and ball.position.y >= 1.55:
 		kind = &"vibora"
 	var side: int = side_of(index)
 	var opponents: Vector2 = players[2 if index < 2 else 0].position
 	var open_lane: float = -signf(opponents.x * side)
-	var preferred: float = open_lane * _random() * (0.16 + 0.19 * difficulty)
-	return {"tick": tick - (21 if ball.position.y >= 1.55 else (17 if bounces > 0 else 14)),
-		"shot": kind, "aim": clampf(preferred + (_random() - 0.5) * 1.32, -1.0, 1.0),
-		"depth": lerpf(0.33, 0.74, _random()), "power": 0.39 + 0.16 * _random() + 0.035 * difficulty}
+	var preferred: float = open_lane * _random() * (0.25 + 0.13 * difficulty)
+	var aim: float = clampf(preferred + (_random() - 0.5) * 1.92, -1.10, 1.10)
+	if kind == &"drop":
+		# Short angles trade sideline margin for extra distance from a deep defender.
+		aim = signf(aim) * lerpf(1.05 - 0.055 * difficulty, 1.145, minf(absf(aim), 1.0))
+	var depth: float = lerpf(0.36, [1.12, 1.08, 1.06][difficulty], _random())
+	var power: float = 0.39 + 0.20 * _random() + 0.035 * difficulty
+	var sweet_spot: int = 21 if ball.position.y >= 1.55 else (17 if bounces > 0 else 14)
+	var run: float = players[index].velocity.length() / Player.TOP_SPEED
+	var read_error: float = (_ai_read - 0.5) * (26.0 - 2.0 * difficulty)
+	var lead: int = sweet_spot + roundi(read_error - 4.5 * run)
+	return {"tick": tick - lead, "shot": kind, "aim": aim, "depth": depth, "power": power}
 
 
 func _return_ball(index: int, command: Dictionary, relative: Vector2, slot: Vector2) -> void:
@@ -523,8 +649,21 @@ func _return_ball(index: int, command: Dictionary, relative: Vector2, slot: Vect
 	var target: Vector2 = Stroke.target_for(kind, side, float(command.aim), float(command.depth))
 	if after_glass and kind == &"smash":
 		target.y -= side * 0.6
+	var face_error := Vector2.ZERO
+	if not humans[index]:
+		# A rushed swing comes through flatter. Lateral momentum and reach open the face.
+		var run: Vector2 = athlete.velocity / Player.TOP_SPEED
+		var reach: float = clampf((absf(relative.x) - slot.x) / 0.25, -1.0, 1.0)
+		face_error.x = -side * (run.x * 0.039 + signf(relative.x) * reach * 0.038)
+		face_error.y = -[0.115, 0.086, 0.075][difficulty] * timing - 0.027 * run.length() - 0.018 * stretch
+		if kind == &"drop":
+			# A late brush opens the face toward the sideline on an acute angle.
+			var open_face: float = maxf(0.0, timing) * [0.26, 0.20, 0.0][difficulty]
+			face_error.x -= side * signf(target.x) * open_face
 	var pose: Dictionary = Stroke.strike(ball, kind, target, side, hand, float(command.power),
-		quality, timing, stretch, athlete.velocity, seed_value + tick)
+		quality, timing, stretch, athlete.velocity, seed_value + tick, face_error)
+	_contact_forecast_tick = -1
+	_landing_forecast_tick = -1
 	last_player = index
 	_last_hit_tick = tick
 	last_stroke = kind
@@ -536,7 +675,7 @@ func _return_ball(index: int, command: Dictionary, relative: Vector2, slot: Vect
 	athlete.recovery_until = tick + 20
 	receiver = -1
 	_plan_at = tick + 1
-	_ai_skip = _random()
+	_ai_read = _random()
 	_event(&"hit", ball.position, index, kind, {"velocity": ball.velocity, "spin": ball.spin,
 		"timing": timing, "racket": pose})
 

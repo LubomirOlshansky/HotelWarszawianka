@@ -20,7 +20,7 @@ var recovery_until: int = 0
 
 
 ## A new sequence number queues a release. Held controls alone only steer.
-func input(command: Dictionary, tick: int) -> void:
+func input(command: Dictionary, tick: int, queue_release: bool = true) -> void:
 	stick = Vector2(command.get("stick_x", stick.x), command.get("stick_z", stick.y)).limit_length()
 	movement_assist = clampf(float(command.get("movement_assist", movement_assist)), 0.0, 1.0)
 	aim_assist = clampf(float(command.get("aim_assist", aim_assist)), 0.0, 1.0)
@@ -28,6 +28,8 @@ func input(command: Dictionary, tick: int) -> void:
 	if next_seq <= seq:
 		return
 	seq = next_seq
+	if not queue_release:
+		return
 	var shot: StringName = StringName(command.get("shot", &"drive"))
 	if not Stroke.KINDS.has(shot):
 		shot = &"drive"

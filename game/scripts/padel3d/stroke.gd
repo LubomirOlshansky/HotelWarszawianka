@@ -30,6 +30,9 @@ static func target_for(kind: StringName, side: int, aim: float, depth: float) ->
 	var short: float = 4.65
 	var deep: float = 9.0
 	match kind:
+		&"volley":
+			short = 5.85
+			deep = 9.05
 		&"drop":
 			short = 1.65
 			deep = 4.40
@@ -65,7 +68,7 @@ static func _flight(p: Vector3, v: Vector3, w: Vector3, time: float, net_fractio
 ## Return the actual face pose and impulse for the animation and replay.
 static func strike(ball: Ball, kind: StringName, target: Vector2, side: int, hand: int,
 		power: float, quality: float, timing: float, stretch: float, player_velocity: Vector2,
-		seed_value: int) -> Dictionary:
+		seed_value: int, face_error: Vector2 = Vector2.ZERO) -> Dictionary:
 	var p: Vector3 = ball.position
 	var incoming: Vector3 = ball.velocity
 	var pace: float = lerpf(11.0, 19.0, power)
@@ -115,8 +118,17 @@ static func strike(ball: Ball, kind: StringName, target: Vector2, side: int, han
 	var effective_mass: float = 1.0 / (1.0 / RACKET_MASS +
 		offset_x * offset_x / 0.0028 + offset_y * offset_y / 0.0052)
 
-	var goal := Vector3(target.x + side * offset_x * 2.4, Ball.RADIUS, target.y)
-	goal.z += side * (0.045 * timing + (1.0 - quality) * 0.26)
+	var timing_yaw: float = timing * (0.26 + 0.15 * absf(timing))
+	if kind == &"drop":
+		timing_yaw *= 0.63
+	var goal := Vector3(target.x + side * (hand * timing_yaw + offset_x * 0.65),
+		Ball.RADIUS, target.y)
+	var timing_depth: float = timing * (0.09 + 0.27 * maxf(0.0, timing))
+	if kind == &"volley":
+		timing_depth += 0.28 * timing * timing
+	elif kind == &"drop":
+		timing_depth *= 0.1
+	goal.z += side * (timing_depth + (1.0 - quality) * 0.26)
 	var delta: Vector3 = goal - p
 	var flat := Vector3(delta.x, 0.0, delta.z)
 	var along: Vector3 = flat.normalized()
@@ -141,6 +153,8 @@ static func strike(ball: Ball, kind: StringName, target: Vector2, side: int, han
 			(4.905 * net_fraction * (1.0 - net_fraction))))
 		time = maxf(time + 0.06, required + 0.02)
 	planned.y = minf(planned.y, flat.length() / time * loft)
+	if not face_error.is_zero_approx() and not along.is_zero_approx():
+		planned = planned.rotated(Vector3.UP, face_error.x).rotated(along.cross(Vector3.UP).normalized(), face_error.y)
 
 	# Convert an intended velocity and spin into a face normal and brush impulse.
 	# Coupling the tangential change to the moment arm also limits off-centre spin.
