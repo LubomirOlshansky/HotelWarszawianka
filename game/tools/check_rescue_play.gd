@@ -391,7 +391,6 @@ func _run() -> void:
 	await _kit()
 	await _map_requests_and_rescue_keys()
 	await _fresh()
-	_career_dispatch()
 	if problems.is_empty():
 		print("check_rescue_play: OK (%d facts; the record of every session %d entries, %s)" % [facts, entries, digest])
 		quit(0)
@@ -977,33 +976,6 @@ func _ends() -> void:
 
 
 # --- H. the calls ----------------------------------------------------------------------------------
-
-## A manual flight rescue is available before the first unsolicited dispatch.
-func _career_dispatch() -> void:
-	m.career_dispatch = true
-	m.quiet_start(0.0)
-	wallet.intro["tajny_owed"] = 1
-	m.tick(1.0, PLAYER, 0.0, false, false)
-	_expect(not m.ringing() and not wallet.keep.has(Missions.DISPATCH_PLAY_KEY), "a covered minute does not count toward dispatch")
-	m.count_dispatch_play(599.5)
-	_expect(not m.automatic_dispatch_open(), "dispatch waits through the first ten minutes")
-	m.held = true
-	m.request_call(true)
-	_expect(m.call_needs_heli(), "manual dispatch can offer a flight rescue while automatic dispatch is held")
-	m.held = false
-	m.close()
-	m.count_dispatch_play(0.5)
-	_expect(not m.automatic_dispatch_open(), "time alone does not bypass chapter one")
-	wallet.intro["tajny"] = 3
-	_expect(m.automatic_dispatch_open(), "dispatch opens once both career conditions are met")
-	wallet.keep.erase(Missions.DISPATCH_PLAY_KEY)
-	wallet.jobs["rescue"] = 1
-	_expect(m.automatic_dispatch_open(), "an old career with a completed rescue keeps dispatch")
-	m.career_dispatch = false
-	wallet.jobs.erase("rescue")
-	wallet.intro.erase("tajny_owed")
-	wallet.intro.erase("tajny")
-
 
 func _calls() -> void:
 	m.quiet_start(1.0)

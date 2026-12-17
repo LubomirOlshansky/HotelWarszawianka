@@ -309,7 +309,7 @@ func can_request() -> bool:
 		return false
 	if hud != null and hud.has_method("vehicle_available") and not bool(hud.vehicle_available(true)):
 		return false
-	return (state == State.CLOSED or state == State.RINGING) and not calls_off and not _held() \
+	return (state == State.CLOSED or state == State.RINGING) and not calls_off and not held and not _held() \
 			and not places.hospitals.is_empty() and bool(free_now.call()) and bool(heli_open.call())
 
 

@@ -4,6 +4,7 @@
 - The navigation arrow and delivery card show the same distance. The route can recover when you miss a turn.
 
 ## Backlog
+- note: the ten-minute career gate for dispatch calls that this PR once carried is dropped: main's HELI-after-chapter-one gate (opening_settled, auto_admitted) covers it.
 
 - fixed: PT-88, route distance could differ from the status card or carry over to the next objective
 - fixed: changing objectives could leave an old activity route on the minimap and arrow
