@@ -1384,8 +1384,8 @@ func _draw_result() -> void:
 ## The grade gets two pixel-font rows including its shadow, then the optional early-end line.
 static func result_footer(y: float, early: bool) -> Dictionary:
 	var tier := y + 78.0
-	var reason := tier + 2.0 * Kit.PixelFont.LINE
-	var pay := reason + (Kit.PixelFont.LINE if early else 0.0)
+	var reason: float = tier + 2.0 * Kit.PixelFont.LINE
+	var pay: float = reason + (Kit.PixelFont.LINE if early else 0.0)
 	return {"tier": tier, "reason": reason, "pay": pay, "end": pay + 29.0}
 
 

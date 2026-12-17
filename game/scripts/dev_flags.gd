@@ -1495,7 +1495,7 @@ func parse_with(args: PackedStringArray) -> void:
 	if force_title:
 		show_title = true
 	# Camera loop: the cinematic moments in a normal launch only (never with screenshots or a bench).
-	var normal := show_title and m.shots.is_empty() and not bench and not probe and not bench_button and not demo
+	var normal: bool = show_title and m.shots.is_empty() and not bench and not probe and not bench_button and not demo
 	game_clock = (game_clock or normal) and start_time != TimeOfDay.LIVE
 	if _flag_cinematic == "event":
 		# The 15 s video: the event day on, the clock 16:40 in the dusk look unless --clock says other.
@@ -1508,7 +1508,7 @@ func parse_with(args: PackedStringArray) -> void:
 	cinematic_flyin = normal or _flag_cinematic in ["all", "flyin", "opening", "event"]
 	cinematic_look = normal or _flag_cinematic in ["all", "look"]
 	# Loop G1: the governor runs in a normal launch; test runs hold it so they repeat.
-	var test_run := DisplayServer.get_name() == "headless" or not m.shots.is_empty() or bench or probe or autopilot \
+	var test_run: bool = DisplayServer.get_name() == "headless" or not m.shots.is_empty() or bench or probe or autopilot \
 			or street_route != "" or demo or m.cam_test != "" or _water_test_at != Vector2.INF or m.ram_test > 0 or tram_watch >= 0 or is_powisle_reel()
 	_governor_on = _flag_governor == 1 if _flag_governor >= 0 else not test_run
 	# The crash scenes' timer: a normal launch only (a test run with --crash=on or =now too).
