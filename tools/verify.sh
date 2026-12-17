@@ -2053,6 +2053,8 @@ for s in $want; do
 		chairrace) check chairrace '^chair_race:' --script res://tools/check_chair_race.gd ;;
 		# Circle Back, the 3D floor (2026-12-17): the race replays the original's seven probes tick for tick
 		# from tools/fixtures/chair3d/probes.json and its stated outcomes (nitro, kick, panel); no map.
+		# The clock: the same stamped actions at 30/60/120 fps, uneven and dropped frames and a pause give one race.
+		chair3dclock) check chair3dclock '^chair3d clock:' --script res://tools/check_chair3d_clock.gd ;;
 		chair3dsim) check chair3dsim '^chair3d sim:' --script res://tools/check_chair3d_sim.gd ;;
 		drift) check drift '^check_drift:' --script res://tools/check_drift.gd ;;
 		drift-event) check drift-event '^check_drift_event:' --fixed-fps 60 --script res://tools/check_drift_event.gd ;;
