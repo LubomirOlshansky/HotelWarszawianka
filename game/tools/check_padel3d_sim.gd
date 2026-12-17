@@ -6,7 +6,8 @@ const Score := preload("res://scripts/padel3d/score.gd")
 const Player := preload("res://scripts/padel3d/player.gd")
 const Stroke := preload("res://scripts/padel3d/stroke.gd")
 const Ball := preload("res://scripts/padel3d/ball.gd")
-const TRACES: String = "../build/padel3d-ref/traces/"
+## The original's recorded shots, packed by tools/padel3d_fixtures.py; a missing one fails the check.
+const TRACES: String = "res://tools/fixtures/padel3d_traces/"
 const AI_ERROR_REASONS: Array[StringName] = [&"Net", &"Out of court", &"Long", &"Glass first", &"Fence first"]
 ## How the original's computer players play, counted on 600 points a level: the share of balls met off
 ## the glass, the share met in the air, the share of lobs answered in the air, seconds between hits.
@@ -44,9 +45,9 @@ func _expect(condition: bool, failure: String) -> void:
 
 
 func _trace_json(filename: String) -> Variant:
-	var path: String = ProjectSettings.globalize_path("res://" + TRACES + filename + ".json")
+	var path: String = TRACES + filename + ".json"
 	if not FileAccess.file_exists(path):
-		print("SKIP ", filename, " (trace absent)")
+		_expect(false, "the recorded trace %s is missing (tools/padel3d_fixtures.py)" % path)
 		return null
 	var value: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	_expect(value != null, "Invalid JSON in " + filename)
