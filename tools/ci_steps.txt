@@ -44,6 +44,7 @@ centralnataxis       smoke
 centralnyramp        quick
 chainfronts          quick
 chair3dclock         quick
+chair3dpack          quick
 chair3dsim           quick
 chairrace            quick
 chairs-door          smokelong slow

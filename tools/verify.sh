@@ -2056,6 +2056,10 @@ for s in $want; do
 		# The clock: the same stamped actions at 30/60/120 fps, uneven and dropped frames and a pause give one race.
 		chair3dclock) check chair3dclock '^chair3d clock:' --script res://tools/check_chair3d_clock.gd ;;
 		chair3dsim) check chair3dsim '^chair3d sim:' --script res://tools/check_chair3d_sim.gd ;;
+		# The pack on lap two: three test pilots × Standard and Two challengers on the first four of the
+		# original's 16 paired seeds (tools/fixtures/chair3d/paired-cups.csv); the group means within a
+		# small margin. All 16 seeds by hand: check_chair3d_pack.gd -- --nosave (about 4 min).
+		chair3dpack) check chair3dpack '^chair3d pack:' --script res://tools/check_chair3d_pack.gd -- --nosave --seeds=4 ;;
 		drift) check drift '^check_drift:' --script res://tools/check_drift.gd ;;
 		drift-event) check drift-event '^check_drift_event:' --fixed-fps 60 --script res://tools/check_drift_event.gd ;;
 		# Za deckami, stage A: the DJ game's rules, tracks and tuning; four bots against the design's targets.

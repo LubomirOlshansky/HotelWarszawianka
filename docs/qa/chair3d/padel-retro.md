@@ -45,6 +45,7 @@ Circle Back work with the measured outcome of the named test.
 | P16 | Astra 12: sound resumed while muted after pause | Audio state not owned by the pause. | end | fixed | Pause owns audio: active voices stop on mute, replay audio is separate. | `check_chair3d_flow` (audio on pause) | see §3 |
 | P17 | Astra 18: HUD timers ran while paused | Presentation timers outside the sim clock. | end | open in Padel | HUD timers read sim time or freeze with it. | `check_chair3d_clock` | see §3 |
 | P19 | Rerun of check_padel3d_camera on a clean copy of 3d914eacc: `SKIP Competitive-844 (no local recording)` then `OK` | The recordings live in the gitignored kit, so on a clean checkout (and in CI) the camera check measures nothing and still prints OK. | today, by this rerun | open | A chair check whose fixtures are missing fails loudly, or prints SKIP and exits non-zero outside dev runs; fixtures the check needs (trace excerpts, measured layout) are generated into a small committed file, the large traces stay outside res://. | `check_chair3d_sim` (fixture guard) | see §3 |
+| P20 | Circle Back's own pack check (2026-12-17): 90 of 96 paired cups identical to the original, 6 split late on lap three | A V8 race and a Godot race round sin, cos, exp and atan2 differently in the last bit (V8's own maths against Apple's libm: 4 to 18 % of arguments, measured on 200 000), and contact multiplies one bit at tick 12 into another order by lap three. A port of fdlibm was tried and dropped: V8 takes sin and cos from glibc, so only a port of that would match, and nothing needs it. Found by this check, before any playtest. | Circle Back phase 2 | closed (by decision) | Parity is judged where it means something: recordings within 5 cm and 0.1 m/s, the pack by its distributions, never by single long races. Ghosts are 24 Hz samples, so a device's own rounding never reaches another player's ghost. | `check_chair3d_pack` (group means within margin; single races reported) | see §3 |
 | P18 | Memory note: measure the running original first; 200 samples misled, 600 were needed | Small samples misled the AI tuning. | phase 6 | lesson | Pack measurements use the 16 paired seeds per policy and report medians and tails. | `check_chair3d_pack` | see §3 |
 
 Rerun on a clean detached copy of 3d914eacc (2026-12-17 23:20): padel_door OK (both courts left
@@ -53,4 +54,11 @@ Competitive-844 skipped for want of the recording (finding P19).
 
 ## 3. Results
 
-Filled in when the named checks run on the Circle Back branch.
+Filled in as the named checks run on the Circle Back branch (worktree build/chair3d-wt).
+
+| Check | Result (2026-12-17) | Findings it guards |
+| --- | --- | --- |
+| `check_chair3d_sim` | All 14 recordings replay tick for tick; worst position error 4.2e-5 m (executive, 62.07 s), field snapshots and event order match; the seven spec probes pass. | P2, P5, P19 |
+| `check_chair3d_clock` | The same stamped script gives one race at 30, 60, 120 fps, uneven frames, dropped frames and a pause (615 events each). It found a real bug on the way: a control stamped exactly on a tick boundary was applied one tick late at some frame rates; the clock now stamps with `horizon()`. Tick cost of eight chairs on the Mac: p50 0.35 ms, p99.9 0.51 ms. | P1, P3, P5, P6 |
+| `check_chair3d_pack` | Lap-two pack, 16 seeds × 2 rules × 3 pilots against the original's CSV: alone share rc 96.2/91.4 %, drift 28.6/27.5 %, ordinary 54.8/60.5 % (identical to the original's table); finish and rank means identical; 6 of 96 single races split late (P20). | P2, P18, P20 |
+
