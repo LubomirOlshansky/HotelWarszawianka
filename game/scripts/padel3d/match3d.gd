@@ -923,7 +923,7 @@ func _on_event(e: Dictionary) -> void:
 			if who == 0:
 				_eased += int(not serve)
 				if settings["camera_fx"]:
-					_punch = (0.27 + 0.0275 * fast) / 0.516
+					_punch = (0.27 + 0.0275 * fast) / 0.516 * Access.shake()
 					_punch_t = 0.0
 				if _drill != null:
 					_drill.struck(e["stroke"], absf(float(e.get("timing", 1.0))) < CLEAN)
