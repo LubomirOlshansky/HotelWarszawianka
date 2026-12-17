@@ -714,6 +714,80 @@ func _check_coach() -> void:
 	hud.queue_free()
 
 
+func _check_drive_lesson_input() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	hud.set_scheme(DriveControls.CLASSIC)
+	var taps: Array[int] = []
+	hud.lesson_tapped.connect(func(step: int) -> void: taps.append(step))
+	if not hud.lesson_coach(0, "gas", "GAS", "Hold to drive."):
+		problems.append("drive lesson: GAS was not placed")
+		hud.free()
+		return
+	hud._frame(600.0)
+	if hud.lesson_step() != 0 or not hud._lesson_fx.is_visible_in_tree():
+		problems.append("drive lesson: the ticket or spotlight timed out")
+	var ticket: Rect2 = hud._coach_ticket.get_global_rect()
+	if not hud.safe_rect().encloses(ticket) or not hud.panel_rects().has(ticket) \
+			or hud.keep_clear_rects().any(func(r: Rect2) -> bool: return r.intersects(ticket)):
+		problems.append("drive lesson: the ticket must reserve clear space inside the safe area")
+	if hud.coach("lift", "Let go", "car"):
+		problems.append("drive lesson: another coach replaced it")
+	hud.spotlight("minimap", "Tap the map")
+	if hud.lesson_step() != 0:
+		problems.append("drive lesson: an ordinary hint replaced it")
+	var touch := InputEventScreenTouch.new()
+	# The control's circular reach extends beyond the plate and spotlight hole.
+	touch.position = hud._gas_centre() + Vector2.RIGHT * (hud.GAS_REACH - 2.0) * hud.pt
+	touch.pressed = true
+	hud._input(touch)
+	if not hud.gas or not taps.is_empty():
+		problems.append("drive lesson: GAS hit outside the plate did not drive through")
+	touch.pressed = false
+	hud._input(touch)
+	if hud.gas or not taps.is_empty():
+		problems.append("drive lesson: releasing GAS advanced or left it held")
+	if not hud.lesson_coach(1, "brake", "BRAKE", "Press to slow down."):
+		problems.append("drive lesson: BRAKE was not placed")
+	touch.position = hud.spotlight_target_rect("brake").get_center()
+	touch.pressed = true
+	hud._input(touch)
+	if not hud.brake or not taps.is_empty():
+		problems.append("drive lesson: real BRAKE did not pass through")
+	touch.pressed = false
+	hud._input(touch)
+	touch.position = hud.safe_rect().get_center()
+	touch.pressed = true
+	hud._input(touch)
+	touch.pressed = false
+	hud._input(touch)
+	if hud.brake or taps != [1]:
+		problems.append("drive lesson: an outside tap must advance exactly once")
+	touch.position = hud.skip_tips_rect().get_center()
+	touch.pressed = true
+	hud._input(touch)
+	touch.pressed = false
+	hud._input(touch)
+	if not hud.tips_off or hud.lesson_step() != -1 or hud._lesson_fx.visible or taps != [1]:
+		problems.append("drive lesson: SKIP TIPS must close the overlay without advancing")
+	hud.tips_off = false
+	hud.set_scheme(DriveControls.POINT)
+	if not hud.lesson_coach(0, "car", "GAS", "Drag to drive."):
+		problems.append("drive lesson: Point did not get the car spotlight")
+	else:
+		touch.position = hud.spotlight_target_rect().get_center()
+		touch.pressed = true
+		hud._input(touch)
+		var drag := InputEventScreenDrag.new()
+		drag.position = touch.position - Vector2.DOWN * 30.0 * hud.pt
+		hud._input(drag)
+		if not hud.stick_active() or hud.stick.length() <= DriveControls.DEAD:
+			problems.append("drive lesson: Point cannot drive through the car spotlight")
+		touch.pressed = false
+		hud._input(touch)
+	hud.free()
+
+
 func _run() -> void:
 	await process_frame  # the tree is ready for nodes only once the first frame runs
 	var states := 0
@@ -729,6 +803,7 @@ func _run() -> void:
 	_check_locked_heli()
 	_check_finger_drive_only()
 	_check_coach()
+	_check_drive_lesson_input()
 	_check_faces()
 	_check_people_have_faces()
 	_check_abort_asks_once()

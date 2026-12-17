@@ -535,6 +535,8 @@ func admits(channel: String, priority: int) -> bool:
 
 ## Legacy query and explicit enqueue. A query never creates a phantom on-screen caption.
 func decide(channel: String, priority: int, occupied := false) -> int:
+	if channel == "hint":
+		channel = "coach"
 	return request({"channel": channel, "priority": priority, "probe": true, "occupied": occupied,
 			"optional": channel != "toast" or priority != INFO})
 
