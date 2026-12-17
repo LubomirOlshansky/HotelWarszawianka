@@ -1,0 +1,2 @@
+part: 4
+| 22zzskipreplay1 | On a chapter that has offered SKIP: (1) skip it from the phone's STORY page, then replay it from QUESTS. (2) Tap the SKIP confirm twice quickly. (3) Tap confirm and force-quit the app at once, then reopen | (1) the chapter is marked skipped, the next contact opens, replay plays it with no credit; (2) only one skip happens and a refused confirm shows a short toast; (3) after reopening the chapter is either cleanly skipped or cleanly still offered, never half done | #1640 |

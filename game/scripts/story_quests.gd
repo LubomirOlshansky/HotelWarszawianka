@@ -941,6 +941,9 @@ func skip_current(id: String, attempt: int, surface := "phone") -> bool:
 			retire = func(intro: Dictionary, keep: Dictionary) -> void: padel.retire_padel_checkpoint(intro, keep)
 	if not wallet.commit_chapter_skip(id, retire):
 		skip_decision(id, "blocked", surface)
+		if hud != null:  # A held save refuses the write: say so, the player can tap again.
+			var refused := PhoneRules.words("story_skip_blocked")
+			hud.toast(refused[0], refused[1])
 		return false
 	_seen = StoryArc.cleared_count(wallet.intro, wallet.jobs)
 	owed = ""
