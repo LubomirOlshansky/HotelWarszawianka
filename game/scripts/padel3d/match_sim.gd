@@ -89,7 +89,8 @@ var _flight: Flight
 var _forecasting: bool = false
 var _shadow: RefCounted
 var _plans: Dictionary = {}
-var _contacts: Array[PackedVector2Array] = [[], [], [], []]
+## Coming contacts per player: tick, ball height, ball's distance to the player's right.
+var _contacts: Array[PackedVector3Array] = [[], [], [], []]
 var _landing_rules: RefCounted
 var _landing_index: int = 0
 var _landing_done: bool = false
@@ -315,8 +316,19 @@ func contact_eta(player: int) -> int:
 		return -1
 	if phase == &"serve":
 		return _serve_at - tick if player == score.server() else -1
-	var contact: Vector2 = _next_contact(player)
+	var contact: Vector3 = _next_contact(player)
 	return int(contact.x) - tick if contact.x >= 0 else -1
+
+
+## Where the ball meets the player's racket next, from their feet: right, up, forward; INF if unknown.
+## The animation aims the racket with it; the rules never read it.
+func contact_reach(player: int) -> Vector3:
+	if player < 0 or player >= players.size() or not _active(player):
+		return Vector3.INF
+	var contact: Vector3 = _next_contact(player)
+	if contact.x < 0:
+		return Vector3.INF
+	return Vector3(contact.z, contact.y, _slot(contact.y).y)
 
 
 ## Use the same height threshold as the racket slot and the overhead timing window.
@@ -324,12 +336,12 @@ func is_high(player: int) -> bool:
 	return player >= 0 and player < players.size() and _next_contact(player).y >= 1.55
 
 
-func _next_contact(player: int) -> Vector2:
+func _next_contact(player: int) -> Vector3:
 	if phase == &"rally":
-		for contact: Vector2 in _contacts[player]:
+		for contact: Vector3 in _contacts[player]:
 			if contact.x > tick:
 				return contact
-	return Vector2(-1, 0)
+	return Vector3(-1, 0, 0)
 
 
 func _begin_flight() -> void:
@@ -406,7 +418,8 @@ func _scan_landing() -> void:
 func _observe_contacts(before: Vector3) -> void:
 	for index: int in range(4):
 		if (_service_receiver < 0 or index == _service_receiver) and _return_reachable(index, before):
-			_contacts[index].append(Vector2(tick, ball.position.y))
+			_contacts[index].append(Vector3(tick, ball.position.y,
+				(ball.position.x - players[index].position.x) * side_of(index)))
 
 
 func _setup_positions() -> void:

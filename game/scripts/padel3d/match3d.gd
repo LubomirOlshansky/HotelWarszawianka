@@ -26,7 +26,13 @@ const CUE_TICKS := 29
 const CLEAN := 0.34
 const POINT_WORDS := ["0", "15", "30", "40"]
 const LIME := Color("#deff55")
-const SHIRTS: Array[Color] = [Color("#f4f2ea"), Color("#0f7f78"), Color("#c2452d"), Color("#22303c")]
+const Athlete := preload("res://scripts/padel3d/athlete.gd")
+const Motion := preload("res://scripts/padel3d/motion.gd")
+const Stroke := preload("res://scripts/padel3d/stroke.gd")
+## You, your partner, and the two across the net.
+const PLAYERS := ["alex", "mia", "leo", "ines"]
+## Where a serve meets the racket, from the feet: right, up, forward.
+const SERVE_REACH := Vector3(0.52, 0.61, 0.48)
 
 ## mode, seed, level (0..2), names_us, names_them, words, touch, auto_play, and stay_on (a test run
 ## keeps playing when its window loses focus).
@@ -46,7 +52,7 @@ var _hud: Hud
 var _pause_card: Control
 ## The command given to the simulation, with the stick turned to the court's own axes.
 var _command := {}
-var _athletes: Array[Node3D] = []
+var _athletes: Array[Athlete] = []
 var _ball: MeshInstance3D
 var _ball_shadow: MeshInstance3D
 var _ring: MeshInstance3D
@@ -88,9 +94,11 @@ func _build() -> void:
 	_light()
 	_court = Court.new()
 	_view.add_child(_court)
+	var moves := Motion.new()
 	for i in 4:
-		var a := _stand_in(SHIRTS[i])
+		var a := Athlete.new()
 		_view.add_child(a)
+		a.setup(str((info.get("players", PLAYERS) as Array)[i]), moves)
 		_athletes.append(a)
 	var ball := SphereMesh.new()
 	ball.radius = 0.0335
@@ -179,31 +187,6 @@ func _torus(inner: float, outer: float, c: Color) -> MeshInstance3D:
 	t.ring_segments = 4
 	var n := _mesh(t, c, true)
 	n.scale.y = 0.12
-	return n
-
-
-## A stand-in athlete: body, head and a racket on the side the ball is played from.
-func _stand_in(shirt: Color) -> Node3D:
-	var n := Node3D.new()
-	var parts := [[CapsuleMesh.new(), shirt, Vector3(0, 0.95, 0)], [SphereMesh.new(), Color("#b98060"), Vector3(0, 1.66, 0)],
-			[CylinderMesh.new(), Color("#15181c"), Vector3(0.48, 1.05, -0.25)]]
-	(parts[0][0] as CapsuleMesh).radius = 0.2
-	(parts[0][0] as CapsuleMesh).height = 1.3
-	(parts[1][0] as SphereMesh).radius = 0.12
-	(parts[1][0] as SphereMesh).height = 0.26
-	var racket := parts[2][0] as CylinderMesh
-	racket.top_radius = 0.13
-	racket.bottom_radius = 0.13
-	racket.height = 0.04
-	for p: Array in parts:
-		var m := MeshInstance3D.new()
-		m.mesh = p[0]
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = p[1]
-		m.material_override = mat
-		m.position = p[2]
-		n.add_child(m)
-	(n.get_child(2) as Node3D).rotation.x = PI * 0.5
 	return n
 
 
@@ -326,8 +309,7 @@ func _draw_frame(dt: float) -> void:
 		var now: Vector2 = sim.players[i].position
 		var at := now if _was_at[i].distance_to(now) > 0.5 else _was_at[i].lerp(now, k)
 		var p := Vector3(at.x, 0.0, at.y)
-		_athletes[i].position = p
-		_athletes[i].rotation.y = 0.0 if sim.side_of(i) > 0 else PI
+		_pose_athlete(i, p, ball, dt)
 		if i == 0:
 			me = p
 	_ring.position = me + Vector3(0.0, 0.01, 0.0)
@@ -345,6 +327,33 @@ func _draw_frame(dt: float) -> void:
 	_show_play()
 
 
+func _pose_athlete(i: int, at: Vector3, ball: Vector3, dt: float) -> void:
+	var a := _athletes[i]
+	var side := sim.side_of(i)
+	if a.side != side or a.place.distance_to(at) > 0.5:
+		a.put(at, side)
+	a.place = at
+	a.speed = sim.players[i].velocity
+	a.ball = ball
+	var now := sim.tick - 1.0 + clampf(_clock / TICK, 0.0, 1.0)
+	var eta := sim.contact_eta(i)
+	if i == sim.score.server() and (sim.phase == &"ready" or sim.phase == &"serve"):
+		a.aim(&"serve", sim.tick + (eta if sim.phase == &"serve" else 84), SERVE_REACH)
+	elif sim.phase == &"rally" and eta >= 0 and eta < 60:
+		var reach: Vector3 = sim.contact_reach(i)
+		var asked: StringName = &"drive"
+		if not sim.players[i].releases.is_empty():
+			asked = sim.players[i].releases[0].shot
+		elif sim.humans[i] and not auto_play:
+			# The racket waits behind until you let go.
+			eta = maxi(eta, 14)
+		var bounce := _bounce_eta(side)
+		a.aim(Stroke.kind_for(asked, reach.y, bounce >= 0 and bounce < eta), sim.tick + eta, reach)
+	else:
+		a.rest()
+	a.move(dt if not paused else 0.0, now)
+
+
 func _show_play() -> void:
 	var serve := sim.phase == &"ready" and sim.score.server() == 0
 	var high: bool = sim.has_method("is_high") and sim.is_high(0)
@@ -355,7 +364,7 @@ func _show_play() -> void:
 	_hud.set_pressed(_controls.pressed)
 	var eta: int = sim.contact_eta(0) if sim.has_method("contact_eta") else -1
 	var mine := eta >= 0 and sim.phase == &"rally"
-	var best := 21 if high else (14 if eta < _bounce_eta() or _bounce_eta() < 0 else 17)
+	var best := 21 if high else (14 if eta < _bounce_eta(sim.side_of(0)) or _bounce_eta(sim.side_of(0)) < 0 else 17)
 	var title := _word("your_ball", "Your ball")
 	if not sim.players[0].releases.is_empty():
 		title = _word("ready", "Shot ready")
@@ -374,11 +383,11 @@ func _show_play() -> void:
 
 
 ## Ticks until the ball lands on our side, or -1: before it, the coming contact is a volley.
-func _bounce_eta() -> int:
+func _bounce_eta(side: int) -> int:
 	if sim.bounces > 0:
 		return 0
 	var land: Vector3 = sim.landing()
-	if not land.is_finite() or land.z * sim.side_of(0) <= 0.0:
+	if not land.is_finite() or land.z * side <= 0.0:
 		return -1
 	var v: Vector3 = sim.ball.velocity
 	var rest := maxf(sim.ball.position.y - 0.0335, 0.0)
@@ -394,6 +403,11 @@ func _on_event(e: Dictionary) -> void:
 		print("padel3d: ", e["tick"], " ", e["type"], " p", e.get("player", -1), " ", e.get("stroke", ""), " ", e.get("reason", ""))
 	match e["type"]:
 		&"hit":
+			var who := int(e["player"])
+			_athletes[who].strike(e["stroke"], e["tick"], e["position"])
+			for i in 4:
+				if sim.side_of(i) != sim.side_of(who):
+					_athletes[i].split()
 			if int(e["player"]) == 0:
 				stats["your_hits"] += 1
 				if e["stroke"] == &"smash":
