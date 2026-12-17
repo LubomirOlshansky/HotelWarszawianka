@@ -132,11 +132,11 @@ static func fmt(key: String, args: Array) -> Array:
 ## The `stories` facts for `tabs`: one per questline of `defs` (story_quests.gd, with main.gd's
 ## blurbs), open or closed at `clock` ([hour, weekday]), NEW while `intro` (wallet.gd) marks it.
 static func story_facts(defs: Array, clock: Array, intro: Dictionary) -> Array:
-	# StoryQuests reaches the activity kit, which already uses this book's words.
-	var story_rules: GDScript = load("res://scripts/story_quests.gd")
+	# StoryQuests preloads Activity, which preloads this script. Resolve it when building rows.
+	var story_quests: GDScript = load("res://scripts/story_quests.gd")
 	var out: Array = []
 	for d: Dictionary in defs:
-		if not story_rules.shown(d):
+		if not story_quests.shown(d):
 			# A gated questline (drift_event.gd before the first night meet): only RACES shows it, locked.
 			out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "locked": true,
 					"colour": d.get("colour", Lines.STORY_COLOUR)})
@@ -144,8 +144,8 @@ static func story_facts(defs: Array, clock: Array, intro: Dictionary) -> Array:
 		out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "blurb": d.get("blurb", ["", ""]),
 				"hello": d.get("hello", ["", ""]), "colour": d.get("colour", Lines.STORY_COLOUR), "at": d.get("at", Vector2.INF),
 				"can_call": (d.get("call", Callable()) as Callable).is_valid(),
-				"open": story_rules.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + str(d["id"])),
-				"when": [story_rules.when_text(d, true), story_rules.when_text(d, false)]})
+				"open": story_quests.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + str(d["id"])),
+				"when": [story_quests.when_text(d, true), story_quests.when_text(d, false)]})
 	return out
 
 
@@ -157,7 +157,7 @@ static func mark_run(intro: Dictionary, id: String, on: bool) -> bool:
 	if not resumable(id) or intro.has(RUN_KEY + id) == on:
 		return false
 	if on:
-		intro[RUN_KEY + id] = RUN_REPLAY if is_done(intro, id) else 1
+		intro[RUN_KEY + id] = RUN_REPLAY if is_done(intro, id) or StoryArc.is_skipped(id, intro) else 1
 	else:
 		intro.erase(RUN_KEY + id)
 	return true
@@ -168,7 +168,7 @@ static func mark_run(intro: Dictionary, id: String, on: bool) -> bool:
 static func cut_short(intro: Dictionary, id: String) -> bool:
 	if not resumable(id) or not intro.has(RUN_KEY + id):
 		return false
-	return not intro.has(DONE_KEY + id) or int(intro[RUN_KEY + id]) == RUN_REPLAY
+	return int(intro[RUN_KEY + id]) == RUN_REPLAY or (not is_done(intro, id) and not StoryArc.is_skipped(id, intro))
 
 
 ## A story chapter after the opening (story_arc.gd: number 2 to 6).
@@ -185,6 +185,8 @@ static func is_done(intro: Dictionary, id: String) -> bool:
 static func mark_done(intro: Dictionary, id: String) -> void:
 	intro[DONE_KEY + id] = 1
 	intro.erase(NEW_KEY + id)
+	intro.erase(StoryArc.SKIP_KEY + id)
+	StoryArc.clear_attempts(id, intro)
 
 
 ## A questline's run ended with a result (activity.gd `finish`, fix-plan v2 "done means done"): done
@@ -461,6 +463,8 @@ static func _story(arc: Array, stories_items: Array) -> Array:
 		var state: Array = words("v_arc_next") if bool(r.get("next", false)) else words("v_arc_later")
 		if bool(r.get("done", false)):
 			state = words("v_arc_gold") if bool(r.get("gold", false)) else words("v_arc_silver")
+		elif bool(r.get("skipped", false)):
+			state = words("v_arc_skipped")
 		it["done"] = bool(r.get("done", false))
 		it["new"] = bool(r.get("next", false))
 		it["sub"] = ["%s · %s" % [friend[0], state[0]], "%s · %s" % [friend[1], state[1]]]
@@ -472,7 +476,7 @@ static func _story(arc: Array, stories_items: Array) -> Array:
 			it["about"] = own["about"]
 			it["at"] = own["at"]
 			it["buttons"] = own["buttons"]
-		elif id == StoryArc.TAJNY_KEY and not it["done"]:
+		elif id == StoryArc.TAJNY_KEY and bool(r.get("next", false)):
 			# Chapter 1 has no questline of its own (the opening): its friend's phone button rings
 			# Kebabulo (main.gd -> tajny_klient.gd `call_now`), so a save that missed his call can still
 			# start it (Astra critique #2/#12).

@@ -58,7 +58,7 @@ const OWED_CHAPTER_ID_KEY := "qowed_id"
 const OWED_LATER_KEY := "qowed_later"
 const OWED_TIME_KEY := "qowed_time"
 ## Loop 3h slice 1: the save's format version (1: before loop 3h, no `[save]` section).
-const VERSION := 3
+const VERSION := 4
 const FIRST_WIN_KEY := "first_win"
 const FIRST_WIN_PAID := 1
 const FIRST_WIN_SKIPPED := 2
@@ -316,8 +316,6 @@ func load_save() -> void:
 		_seen = _seen_bits(cfg.get_value("seen", "bits", ""))
 	if _seen.size() > SEEN_MAX / 8:
 		_seen.resize(SEEN_MAX / 8)  # a broken or foreign value: the frame's bits only
-	# A save older than the chapters' done marks gets them from its job counts (Astra #10).
-	StoryArc.settle_old(intro, jobs)
 	# Older chapter numbers changed when the chair race joined. The debt is to the next chapter.
 	if intro.erase(OWED_CHAPTER_KEY) and not keep.has(OWED_CHAPTER_ID_KEY):
 		var next := StoryArc.next_id(intro, jobs)
@@ -503,6 +501,18 @@ static func migrate(cfg: ConfigFile, from: int) -> int:
 	if v < 3:
 		_migrate_opening(cfg)
 		v = 3
+	if v < 4:
+		var facts := {}
+		var counts := {}
+		for key in (cfg.get_section_keys("intro") if cfg.has_section("intro") else PackedStringArray()):
+			facts[key] = cfg.get_value("intro", key)
+		for key in (cfg.get_section_keys("jobs") if cfg.has_section("jobs") else PackedStringArray()):
+			counts[key] = cfg.get_value("jobs", key)
+		if StoryArc.settle_old(facts, counts):
+			for key: String in facts:
+				if key.begins_with(StoryArc.DONE_KEY) or key.begins_with(StoryArc.GOLD_KEY):
+					cfg.set_value("intro", key, facts[key])
+		v = 4
 	cfg.set_value("save", "version", v)
 	return v
 
@@ -620,6 +630,34 @@ func settle(fn: Callable) -> Variant:
 	var result: Variant = fn.call()
 	release_save()
 	return result
+
+
+## A skip touches career facts only. Roll them back if the atomic replacement fails.
+func commit_chapter_skip(id: String, retire_checkpoint: Callable) -> bool:
+	if newer or blocked or _held > 0 or id == "" or StoryArc.next_id(intro, jobs) != id:
+		return false
+	var old_intro := intro.duplicate()
+	var old_keep := keep.duplicate(true)
+	intro[StoryArc.SKIP_KEY + id] = 1
+	intro.erase(StoryArc.RUN_KEY + id)
+	intro.erase(StoryArc.NEW_KEY + id)
+	clear_run_origin(id)
+	StoryArc.clear_attempts(id, intro)
+	if retire_checkpoint.is_valid():
+		retire_checkpoint.call(intro, keep)
+	var miss: Variant = keep.get(StoryArc.MISSED_KEY)
+	if miss is Dictionary and miss.get("id") == id:
+		keep.erase(StoryArc.MISSED_KEY)
+	clear_owed_chapter()
+	var next := StoryArc.next_id(intro, jobs)
+	if next != "" and not StoryArc.presented(intro, next):
+		set_owed_chapter(next)
+	save()
+	if not persistent or save_error == OK:
+		return true
+	intro.assign(old_intro)
+	keep.assign(old_keep)
+	return false
 
 
 ## Build the record before writing it so a reset can save a fresh record before clearing this one.
@@ -787,7 +825,8 @@ func previous_path() -> String:
 ## guide beat, or a spot of the last session). A fresh save offers only "tap to drive".
 func has_progress() -> bool:
 	# Astra bug hunt 2026-12-07 S2-9 (A16): opening setup can be saved before any play.
-	var setup_marks := int(intro.has(StoryArc.TAJNY_OWED)) + int(intro.has("opened")) + int(intro.has(StoryArc.OPENING_RULES))
+	var setup_marks := int(intro.has(StoryArc.TAJNY_OWED)) + int(intro.has("opened")) + int(intro.has(StoryArc.OPENING_RULES)) \
+			+ int(intro.has("lesson_done"))  # first10.gd LESSON_KEY: the control lesson alone is no progress
 	return zl != 0 or respect != 0 or not (jobs.is_empty() and eggs.is_empty() and notes.is_empty()
 			and districts.is_empty() and syrenki.is_empty() and ladder.is_empty() and intro.size() == setup_marks
 			and paints.is_empty() and cars.is_empty() and tune.is_empty() and not nitro and kadr.is_empty() and tapes.is_empty() and (session.is_empty() or session.keys() == [SEEN_AT]))  # the stamp alone is no progress
@@ -922,6 +961,24 @@ func mark_intro(key: String) -> void:
 	if not intro.has(key):
 		intro[key] = 1
 		save()
+
+
+func count_chapter_failure(id: String) -> int:
+	var key := StoryArc.FAILURES_KEY + id
+	var count := int(intro.get(key, 0)) + 1
+	intro[key] = count
+	return count
+
+
+## Checkpoint and foreground flushes share this progress with the rest of the career.
+func chapter_stall_progress(id: String, delta_ms: int, checkpoint: bool) -> int:
+	var key := StoryArc.STALLED_KEY + id
+	if checkpoint:
+		intro.erase(key)
+		return 0
+	var ms := int(intro.get(key, 0)) + delta_ms
+	intro[key] = ms
+	return ms
 
 
 ## Records the next friend's priority so it can be saved with the chapter result.

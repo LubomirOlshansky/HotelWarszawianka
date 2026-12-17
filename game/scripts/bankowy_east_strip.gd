@@ -5,7 +5,8 @@ extends "res://scripts/place.gd"
 ##  - the green planting strip between the walk and the tram track (kerbed mulch beds, clipped
 ##    boxwood hedges, ornamental grass tufts, low dark metal tram-side fence);
 ##  - the north pub terrace (low wooden planter dividers, 5 cream-white umbrellas, 8 pub tables,
-##    bright red chairs, seated patrons, and warm evening string lights).
+##    bright red chairs, seated patrons, and warm evening string lights); the umbrellas, tables,
+##    chairs and patrons are the SUMMER set: hidden when the season is Zima.
 ## Poured into the Places sector mesh (`pour`): zero extra draw calls, zero new materials.
 
 const Props := preload("res://scripts/props.gd")
@@ -104,15 +105,20 @@ func build() -> void:
 	_planter(st, _xf(4.6, 3.3, 90.0), 3.6)
 	_planter(st, _xf(23.2, 3.3, 90.0), 3.6)
 	count += 2
+	# The summer set (umbrellas, tables, chairs and the people sitting at them) is a separate pour
+	# the hub hides in Zima (place.gd `pour_summer`); the planters, benches and lights stay all year.
+	var summer := SurfaceTool.new()
+	summer.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for uu: float in [7.2, 10.8, 14.4, 18.0, 21.4]:
-		_umbrella(st, _xf(uu, 3.2, 0.0))
+		_umbrella(summer, _xf(uu, 3.2, 0.0))
 		count += 1
 	for t: Array in PUB_TABLES:
-		_pub_table_set(st, _xf(float(t[0]), float(t[1]), 0.0), int(t[2]), int(t[3]))
+		_pub_table_set(summer, _xf(float(t[0]), float(t[1]), 0.0), int(t[2]), int(t[3]))
 		count += 1
 	_terrace_lights(st, 5.2, 22.6, 5.15)
 
 	pour(st.commit(), true, "BankowyEastStrip")
+	pour_summer(summer.commit(), true, "BankowyEastTerrace")
 
 
 func _xf(u: float, v: float, yaw_deg: float) -> Transform3D:

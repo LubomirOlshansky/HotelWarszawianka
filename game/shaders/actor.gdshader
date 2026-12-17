@@ -129,7 +129,11 @@ void vertex() {
 		VERTEX = vec3(0.0);
 	}
 	tint = c;
-	fixed_part = float(part == 1 && shape == 0);
+	fixed_part = 0.0;
+	if (snow_cover > 0.001) {
+		// winter only: summer pays no vertex work for the shrubs' dulling (audit 2026-12-17)
+		fixed_part = float(part == 1 && shape == 0);
+	}
 	// A pedestrian's alpha of 2 or more (trains.gd STAND_A): one waiting on a platform, standing still.
 	if (walk > 0.0 && abs(UV.y) > 0.5 && INSTANCE_CUSTOM.a < 2.0) {
 		float phase = TIME * 9.0 + float(INSTANCE_ID) * 1.7;
@@ -142,12 +146,15 @@ void vertex() {
 		VERTEX.y += sin(w * 0.7 + 1.3) * sway * 0.35 * arm;
 	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	world_n = vec3(0.0, 1.0, 0.0);
+	if (snow_cover > 0.001) {
+		world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	}
 }
 
 void fragment() {
 	vec3 col = tint;
-	// Winter (reel): poured dressing's shrubs (a green fixed part) go dull frosted green with a
+	// Winter (F 2026-12-17, shrubs staying summer green in Zima): poured dressing's shrubs (a green fixed part) go dull frosted green with a
 	// dusting on top, as building.gdshader does for hedges; other colours keep a light top dusting.
 	if (snow_cover > 0.001 && fixed_part > 0.5) {
 		float s_green = step(col.r * 1.3 + 0.002, col.g) * step(col.b * 1.3, col.g);

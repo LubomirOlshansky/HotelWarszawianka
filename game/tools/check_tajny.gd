@@ -475,6 +475,17 @@ func _window_exits() -> void:
 	spec = t0.window_spec()
 	_expect(not bool(spec["won"]) and (spec["leak"] as Array).size() == 2, "SZYBA: Kebabulo won; the taken bribe's leak line")
 	_expect((spec["badges"] as Array).size() == 2, "SZYBA: the camera's and the sellout's badges (%d)" % (spec["badges"] as Array).size())
+	var replay_wallet := Wallet.new()
+	replay_wallet.persistent = false
+	t0.wallet = replay_wallet
+	t0.replay_run = true
+	replay_wallet.intro[StoryArc.SKIP_KEY + StoryArc.TAJNY_KEY] = 1
+	_expect(t0.window_spec().pay == Tajny.PAY, "a skipped opening still has its first earned payout")
+	Tajny.settle(replay_wallet.intro, true)
+	spec = t0.window_spec()
+	_expect(spec.pay == 0 and spec.respect == 0, "an earned replay advertises no first-time payout")
+	t0.wallet = null
+	replay_wallet.free()
 	t0.free()
 	var drawn: Array[bool] = []
 	var car := Node3D.new()
@@ -1083,6 +1094,8 @@ func _settlement() -> void:
 		var medal := "gold" if race_won else "silver"
 		_expect(w.write_count() == prior_writes + 1 and reloaded.zl == Tajny.PAY
 				and int(saved_intro.get(Tajny.STAGE_KEY, 0)) == Tajny.Saved.DONE
+				and reloaded.loaded_version == Wallet.VERSION and saved_intro.has(StoryArc.DONE_KEY + StoryArc.TAJNY_KEY)
+				and saved_intro.has(Tajny.ADVANCE_USED) and not StoryArc.is_skipped(StoryArc.TAJNY_KEY, saved_intro)
 				and StoryArc.is_gold(StoryArc.TAJNY_KEY, saved_intro) == race_won,
 				"one receipt write carries pay, DONE and %s: %s" % [medal, saved_intro])
 		var banks := stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == "run_bank")
@@ -1195,7 +1208,8 @@ func _stops() -> void:
 	var first_offer: Array = t._offer_card()["body"]
 	t._begin()
 	_expect(w0.saved.size() == 1 and w0.saved[0]["zl"] == Tajny.ADVANCE
-			and w0.saved[0]["intro"].get(Tajny.STAGE_KEY) == Tajny.Saved.TAKEN,
+			and w0.saved[0]["intro"].get(Tajny.STAGE_KEY) == Tajny.Saved.TAKEN
+			and w0.saved[0]["intro"].has(Tajny.ADVANCE_USED),
 			"accepting the chapter saves TAKEN with the advance in one write")
 	var repeat_offer: Array = t._offer_card()["body"]
 	_expect(repeat_offer != first_offer and str(repeat_offer[0]).contains("już") and str(repeat_offer[1]).contains("already sent"),

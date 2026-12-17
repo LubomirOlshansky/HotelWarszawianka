@@ -409,7 +409,7 @@
 # yes, seen no), the card and its button, the save's [intro]; neither needs a map (CI too).
 # `first10-run` (not in --quick, ~12 min) is the headless replay: --first10 --autopilot plays the
 # first 10 minutes on the real city (the stand, the guided order, RACE on the choice card,
-# Janusz's race, the trap, the call, the helicopter, the cassette, a ride, Powiśle, the garage) and
+# Janusz's race, the trap, the rescue call, the helicopter, a ride, Powiśle, the garage) and
 # passes on `first10: OK`. The first-10
 # polish: `cassettes` runs game/tools/check_cassettes.gd: the mixtapes on roofs (cassettes.json), the
 # helicopter's pickup rule, a pickup's card, respect and PÓŁNOC FM track, the save; no map (CI too).
@@ -2131,7 +2131,7 @@ for s in $want; do
 		# Racer AI step 6a: a rival's lights and its own numbers; the result card's report and picture.
 		racesignals) check racesignals '^race_signals:' --script res://tools/check_race_signals.gd ;;
 		racereport) check racereport '^race_report:' --script res://tools/check_race_report.gd ;;
-		first10) check first10 '^first10:' --script res://tools/check_first10.gd ;;
+		first10) check first10 '^check_first10:' --script res://tools/check_first10.gd ;;
 		mainline) check mainline '^main_line:' --script res://tools/check_main_line.gd ;;
 		chatter) check chatter '^check_chatter:' --script res://tools/check_chatter.gd ;;
 		# 2026-11-16 (F's map ask): the full map's track (the save's key, resolving it again) and the "?"

@@ -1709,7 +1709,7 @@ func _build_world() -> void:
 	dialogue = Dialogue.new()
 	dialogue.host_first = flags.host_in
 	dialogue.bubbles = bubbles
-	dialogue.city_clock = tod.local_clock; dialogue.radio = radio; dialogue.host_context = func() -> int: return Messages.CHASE if hud.messages.new_player_quiet() or hud.host_wait() else hud.context_now(); dialogue.story_heard = func() -> bool: return napkin != null and napkin.is_open()  # KEBAB FM's MLASK lines
+	dialogue.city_clock = tod.local_clock; dialogue.radio = radio; dialogue.host_context = func() -> int: return Messages.CHASE if hud.messages.new_player_quiet() or hud.host_wait() else hud.context_now(); dialogue.story_heard = func() -> bool: return QuestBook.StoryArc.is_done("tajny", wallet.intro, wallet.jobs)  # KEBAB FM's MLASK lines
 	add_child(dialogue)
 	radio.station_changed.connect(dialogue.on_station_changed)
 	missions.dialogue = dialogue
@@ -2094,7 +2094,7 @@ func _build_places(data: Dictionary, world: Node3D) -> void:
 		"clock": tod.local_clock,
 		"focus": func() -> Vector3: return cam_focus,
 		"vehicle": vehicle_now, "parked": soft_things.add_parked,
-		"logs": {"tamka": flags.tamka_log},
+		"logs": {"tamka": flags.tamka_log}, "weather": weather,
 	}
 	await places.build(map, ctx, flags.solo_site)
 
@@ -2913,7 +2913,7 @@ func _build_play_stats() -> void:
 	settings.stats = play_stats.setup(OS.is_debug_build(), wallet.persistent and settings.persistent, settings.stats, flags.stats_flag,
 			{"platform": OS.get_name(), "lang": Lang.code, "quality_tier": Tiers.NAMES[auto_quality] if quality_choice == Tiers.AUTO else Tiers.NAMES[quality_choice],
 			"controls": controls.scheme, "test_device": settings.test_device})
-	play_stats.watch({"wallet": wallet, "car": car, "is_flying": func() -> bool: return flying, "activities": activities,
+	play_stats.watch({"wallet": wallet, "car": car, "is_flying": func() -> bool: return flying, "activities": activities, "stories": stories,
 			"boot_ms": Boot.title_ms, "title": title, "hud": hud, "hints": hints, "pinned": func() -> bool: return not quest_pin.is_empty(),
 			"police": police, "first10": first10, "tajny": tajny, "districts": districts, "egg_book": egg_book, "napkin": napkin, "garage": garage,
 			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "governor": governor, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.NAMES[quality], view.stretch_shrink, _cap]})
@@ -3112,7 +3112,7 @@ func _build_stories(world: Node3D) -> void:
 	activities.story_owed = stories.owes
 	stories.automatic_call = activities.automatic_admitted
 	stories.start_block = func() -> String: return " / ".join(_teleport_refusal(true))
-	stories.play_block = activities.start_blocker
+	stories.bind_director(activities, settings, police)
 	stories.opening_available = First10.phone_available.bind(wallet)
 	if tajny != null: stories.bind_opening(tajny.call_now)
 	stories.ground = func(x: float, z: float) -> float: return map.ground_height(x, z)
@@ -3122,7 +3122,7 @@ func _build_stories(world: Node3D) -> void:
 	add_child(stories)
 	stories.setup(world)
 	if jobs != null:
-		jobs.others_busy = _quest_running  # one activity at a time: no kebab rings during a questline
+		jobs.others_busy = _jobs_blocked  # one activity at a time: no kebab rings during a questline
 	if boat_race != null:
 		boat_race.walk_up_pill = false  # Szymek walks up instead (the pill was the old walk-up)
 		stories.add({"id": "boat", "pl": BoatRace.NAME, "en": BoatRace.NAME, "who": ["Szymek", "Szymek"],
@@ -3215,9 +3215,6 @@ func _build_stories(world: Node3D) -> void:
 		if act != null:
 			act.invites[str(d["id"])] = [str(d["pl"]), str(d["en"])]
 			if QuestBook.resumable(str(d["id"])): act.resume_rings[str(d["id"])] = d["call"]  # Astra #5: resumes by its own call; check_activity reads this line verbatim
-			act.story_closed = func(id: String) -> bool: return wallet != null and QuestBook.is_done(wallet.intro, id)  # done: never phones again (F 2026-11-25)
-			act.story_finished = _story_mark.bind(false)
-			act.story_gold = _story_mark.bind(true)
 			act.declined = func(id: String) -> void:  # turned down or rung out: NEW in QUESTS, and a toast
 				var show := wallet != null and QuestBook.StoryArc.number(id) == 0
 				var w := QuestBook.mark_invite(wallet.intro, stories.defs, id) if show else []
@@ -3231,9 +3228,6 @@ func _build_stories(world: Node3D) -> void:
 				return bool(own.call())
 	activities.restore_story_miss()
 	stories.owed_tick(0.0, true, false)  # restore call priority before the first caller can ask
-	wallet.job_paid.connect(func(kind: String) -> void:
-		if kind == "tajny":
-			stories.chapter_finished())  # the opening saves its result as part of the payout
 	if flags.story_flag != "":
 		get_tree().create_timer(1.5).timeout.connect(func() -> void: stories.start(flags.story_flag))
 	if flags.quest_quit_flag >= 0.0:
@@ -3242,18 +3236,13 @@ func _build_stories(world: Node3D) -> void:
 			return "%s %s" % [d["id"], "%.0f,%.0f" % [d["at"].x, d["at"].y] if d["at"] != Vector2.INF else "no start"]))])
 
 
-## Save the result and any new call priority together, even before the next story tick.
-func _story_mark(id: String, gold: bool) -> void:
-	if wallet == null:
-		return
-	var first := not gold and QuestBook.StoryArc.number(id) > 0 and not QuestBook.StoryArc.is_done(id, wallet.intro, wallet.jobs)
-	if QuestBook.mark_result(wallet.intro, id, gold):
-		if first:
-			stories.chapter_finished()
-		wallet.save()
-
-
 ## Something runs: a race, a job, a ride, a rescue, a questline, a tow (quest focus: the map goes quiet).
+## R17-G3: what keeps a roadside kebab from starting: a questline, and Tajny klient (its run is not in
+## `stories.defs`, it is bound as the opening), or a pull-in mid-chapter ran both at once.
+func _jobs_blocked() -> bool:
+	return _quest_running() or (tajny != null and tajny.busy())
+
+
 func _quest_running() -> bool:
 	if (rivals != null and rivals.busy()) or (jobs != null and activities.job_on()) or (missions != null and missions.has_target()):
 		return true
@@ -5009,8 +4998,11 @@ func _on_quest_picked(e: Dictionary) -> void:
 				rivals.night_now.call()
 		"story":
 			# A refused CALL leaves the tracked place in the save.
-			if stories.start(str(e.get("story", ""))):
-				quest_pin = {}
+			var id := str(e.get("story", ""))
+			var replaying := stories.admitted(id, true)
+			if stories.start(id):
+				if not replaying:
+					quest_pin = {}
 			else:
 				hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first")
 		Lines.NOW:
@@ -5034,6 +5026,7 @@ func _call_rival_out(rung: int) -> void:
 		return
 	var e := Lines.entry("rival", "rival", Lines.Line.CAR, "Rywal · %s" % who, "Rival · %s" % who, at, Rivals.RACE_COLOUR)
 	e["who"] = who
+	e["call_out"] = rivals.call_out_generation
 	quest_pin = e
 	hud.toast("%s czeka w kole" % who, "%s waits in the ring" % who)
 
@@ -5892,12 +5885,12 @@ func _process(dt: float) -> void:
 	if show_perf:
 		_update_perf(dt)
 	# Loop 2e: the speed beside the gear (the "prototype" label is gone).
+	var speed: float = heli.speed() if flying else car.vel.length()
 	if flying:
-		hud.set_speed(roundi(heli.speed() * 3.6), roundi(heli.height_above))
-		missions.tick(dt, pos, heli.speed(), true)
+		hud.set_speed(roundi(speed * 3.6), roundi(heli.height_above))
 	else:
 		hud.set_speed(roundi(absf(car.forward_speed) * 3.6), -1, car.forward_speed < -0.3)  # backing up: HAMULEC reads WSTECZ
-		missions.tick(dt, pos, car.vel.length(), false)
+	missions.tick(dt, pos, speed, flying)
 	_show_target()
 	_stop_assist()
 	_main_line_tick(dt)
@@ -5906,7 +5899,7 @@ func _process(dt: float) -> void:
 		_story_t = StoryQuests.TICK
 		_story_tick()
 	var heading: float = heli.rotation.y if flying else car.rotation.y
-	hud.update_minimap(Vector2(pos.x, pos.z), heading, deg_to_rad(cam_yaw), heli.speed() if flying else car.vel.length())
+	hud.update_minimap(Vector2(pos.x, pos.z), heading, deg_to_rad(cam_yaw), speed)
 	# The see-through hole: aimed at the cabin and smaller for the helicopter, which is
 	# rarely hidden; a full-size one cuts into the roof edge it has landed on.
 	var car_view := cam.global_transform.affine_inverse() * (pos + Vector3(0, 3.5 if flying else 1.0, 0))
@@ -6286,15 +6279,13 @@ func _show_target() -> void:
 		# A job's target is the main line's while the guide runs (the first job is its goal); a race's
 		# is too, and for the ladder's next rung (`main_target`), and a race's gets no camera look
 		# (`target_source`).
-		_put_target(Vector2(ap.x, ap.z), act.target_colour(), act.main_target(_guide_on()), str(act.get_instance_id()), false, ap.y)
-		var display := preload("res://scripts/target_route.gd").display_text(self, Vector2(ap.x, ap.z), ma, act.get_instance_id())
-		var label := act.target_label(ma)
-		hud.set_target(on_a, display if label == "%d m" % ma else label, act.target_colour(), ma > 12 and act.target_arrow())
+		_put_target(Vector2(ap.x, ap.z), act.target_colour(), act.main_target(_guide_on()), act.nav_source(), false, ap.y)
+		hud.set_target(on_a, act.target_label(ma), act.target_colour(), ma > 12 and act.target_arrow(), ma)
 		_new_target(act.target_source(), ap)
 		return
 	if activities.focus(_quest_running(), missions):
-		hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
 		_put_target(Vector2.INF, Color.WHITE, false)
+		hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
 		_last_target_source = ""
 		return
 	# The pointer to the next kebab stand (the delivered card's NASTĘPNE): no activity is on then.
@@ -6304,8 +6295,8 @@ func _show_target() -> void:
 		var at_j := _vehicle_position()
 		var mj := roundi(Vector2(j.x - at_j.x, j.z - at_j.z).length())
 		var on_j := cam.unproject_position(j + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
-		_put_target(Vector2(j.x, j.z), jobs.target_colour(), _guide_on(), "next job", false, j.y)
-		hud.set_target(on_j, preload("res://scripts/target_route.gd").display_text(self, Vector2(j.x, j.z), mj), jobs.target_colour(), mj > 12)
+		_put_target(Vector2(j.x, j.z), jobs.target_colour(), _guide_on(), jobs.nav_source(), false, j.y)
+		hud.set_target(on_j, "%d m" % mj, jobs.target_colour(), mj > 12, mj)
 		_new_target("job", j)
 		return
 	# G12 part 2: the quest pin picked on the full map, while nothing else is on; reached, it goes.
@@ -6316,37 +6307,34 @@ func _show_target() -> void:
 		var at_q := _vehicle_position()
 		var cassette := str(quest_pin["group"]) == "cassette"
 		var cid := str(quest_pin["id"]).trim_prefix("cassette_")
-		if str(quest_pin["group"]) in Lines.MOVING and rivals != null:
-			# G12c: the rival's pin follows them through traffic.
-			var moved: Vector2 = rivals.rival_at(str(quest_pin.get("who", "")))
-			if moved != Vector2.INF:
-				quest_pin["at"] = moved
-				qp = moved
-		if (cassettes.is_taken(cid) if cassette else Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z), flying)):
+		var rival_ring := quest_pin.has("call_out")
+		var call_ended := rival_ring and (rivals == null or not rivals.call_out_live(int(quest_pin["call_out"])))
+		if call_ended or (not rival_ring and (cassettes.is_taken(cid) if cassette else Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z), flying))):
 			print("quest list: pin %s reached" % quest_pin["id"])
 			quest_pin = {}
 		elif Lines.pin_shows(quest_pin, flying):
 			var mq := roundi(Vector2(qp.x - at_q.x, qp.y - at_q.z).length())
-			if jobs != null and quest_pin.get("order", false):
-				jobs.pickup_status(mq, flying)
 			var yq: float = map.ground_height(qp.x, qp.y) + 3.5
-			if cassette:
-				yq = cassettes.at(cassettes.index_of(cid)).y + 3.5
+			if cassette or rival_ring:
+				yq = (cassettes.at(cassettes.index_of(cid)).y if cassette else rivals.call_out_position().y) + 3.5
 			var on_q := cam.unproject_position(Vector3(qp.x, yq, qp.y)) * float(view.stretch_shrink)
 			var cq: Color = quest_pin["colour"]
-			var level: float = yq - 3.5 if cassette else map.terrain_height(qp.x, qp.y)
-			_put_target(qp, cq, false, "track:%d" % tracking.generation, str(quest_pin["group"]) in Lines.MOVING, level)
-			hud.set_target(on_q, preload("res://scripts/target_route.gd").display_text(self, qp, mq, jobs.get_instance_id() if jobs != null and quest_pin.get("order", false) else 0), cq, mq > 12)
+			var level: float = yq - 3.5 if cassette or rival_ring else map.terrain_height(qp.x, qp.y)
+			var source := "call-out:%d" % int(quest_pin["call_out"]) if rival_ring else "track:%d" % tracking.generation
+			_put_target(qp, cq, false, source, false, level)
+			hud.set_target(on_q, "%d m" % mq, cq, mq > 12 or rival_ring, mq)
+			if jobs != null and quest_pin.get("order", false):
+				jobs.pickup_status(mq, flying, Vector3(qp.x, level, qp.y), source)
 			return
-	# Loop 3h slice 4: the guide's arrow (the first stand, the boulevard tape, Powiśle, the garage).
-	if first10 != null and first10.hint_shown():
+	# The guide's car targets wait while airborne.
+	if first10 != null and not flying and first10.hint_shown():
 		var fp: Vector3 = first10.hint_at
 		var at_f := _vehicle_position()
 		var mf := roundi(Vector2(fp.x - at_f.x, fp.z - at_f.z).length())
 		var on_f := cam.unproject_position(fp + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
+		_put_target(Vector2(fp.x, fp.z), First10.HINT_COLOUR, true, "guide:" + first10.hint_word, first10.hint_word == "JANUSZ", fp.y)
+		hud.set_target(on_f, "%s %d m" % [first10.hint_word, mf], First10.HINT_COLOUR, mf > 12, mf)
 		if mf > 12: first10.hint_presented()
-		_put_target(Vector2(fp.x, fp.z), First10.HINT_COLOUR, true, "guide", false, fp.y)
-		hud.set_target(on_f, "%s %s" % [first10.hint_word, preload("res://scripts/target_route.gd").display_text(self, Vector2(fp.x, fp.z), mf)], First10.HINT_COLOUR, mf > 12)
 		return
 	# The main line's nudge (main_nudge.gd): now and then, while nothing else is on, the gold edge
 	# arrow to the next rival or the final's start; the minimap keeps its star (no side pin).
@@ -6355,12 +6343,12 @@ func _show_target() -> void:
 		var at_m := _vehicle_position()
 		var mm := roundi(Vector2(ma.x - at_m.x, ma.y - at_m.z).length())
 		var on_m := cam.unproject_position(Vector3(ma.x, map.ground_height(ma.x, ma.y) + 3.5, ma.y)) * float(view.stretch_shrink)
-		hud.set_target(on_m, "★ %d m" % mm, MainLine.COLOUR, mm > 12)
 		_put_target(Vector2.INF, Color.WHITE, false)
+		hud.set_target(on_m, "★ %d m" % mm, MainLine.COLOUR, mm > 12, mm)
 		_free_now = true
 		return
-	hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
 	_put_target(Vector2.INF, Color.WHITE, false)
+	hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
 	_last_target_source = ""
 	_free_now = true
 

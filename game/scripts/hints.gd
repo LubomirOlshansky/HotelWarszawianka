@@ -252,6 +252,8 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 			dirty = true
 	if skipped:
 		f["context"] = Messages.FOCUS  # SKIP TIPS (13 Dec): what is up goes, nothing new comes
+	if hud != null and hud.has_method("lesson_step") and hud.coach_up() == "drive_lesson":
+		return ""  # The first-drive coach owns the spotlight until it yields or finishes.
 	if bool(f.get("driving", false)) and int(f.get("context", Messages.FREE)) == Messages.FREE and not bool(f.get("flying", false)):
 		_drive += dt
 	if not f.has("drive_s"):
