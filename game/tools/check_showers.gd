@@ -54,7 +54,7 @@ func _initialize() -> void:
 	_modes()
 	_flags()
 	_drying_look()
-	_season()
+	await _season()
 	if problems.is_empty():
 		print("check_showers: OK (%s)" % digest)
 		quit(0)
@@ -303,6 +303,36 @@ func _season() -> void:
 		problems.append("Zima left the trees in leaf or without snow (%s)" % trees)
 	if streaks.call() > 0.0 or fall.call() < 0.99:
 		problems.append("a shower in Zima still shows rain streaks or thin snow (rain %.2f, snowfall %.2f)" % [streaks.call(), fall.call()])
+	# The visual cut must follow live changes in both directions without thinning the road.
+	var winter_cover := w.snow_cover
+	var writes := {}
+	var set_global := w._set_shader_global
+	w._set_shader_global = func(key: StringName, value: float) -> void:
+		set_global.call(key, value)
+		writes[key] = value
+	var probe: SubViewport
+	if DisplayServer.get_name() != "headless":
+		await process_frame
+		probe = _snow_detail_probe()
+	for q: int in [Weather.Tiers.LOW, Weather.Tiers.MEDIUM, Weather.Tiers.HIGH, Weather.Tiers.LOW]:
+		writes.clear()
+		w.apply_level(q)
+		var expected := 0.0 if q == Weather.Tiers.HIGH else 1.0
+		if writes.get(&"simple_snow") != expected:
+			problems.append("%s did not apply simple_snow=%s" % [Weather.Tiers.NAMES[q], expected])
+		if probe != null:
+			probe.render_target_update_mode = SubViewport.UPDATE_ONCE
+			await RenderingServer.frame_post_draw
+			var pixel := probe.get_texture().get_image().get_pixel(4, 4)
+			if not is_equal_approx(pixel.r, expected):
+				problems.append("%s rendered simple_snow=%.2f, expected %.0f" % [Weather.Tiers.NAMES[q], pixel.r, expected])
+		if not is_equal_approx(fall.call(), float(Weather.Tiers.value(q, "rain"))) \
+				or w.snow_cover != winter_cover or w.snow != 1.0 or w.trees_now != trees or streaks.call() != 0.0:
+			problems.append("winter quality change lost the shower, trees or snowy driving surface")
+	if probe != null:
+		probe.free()
+	if not ProjectSettings.has_setting("shader_globals/simple_snow"):
+		problems.append("missing winter detail global")
 	w.set_mode(Weather.M_CLEAR)
 	for i in 100:
 		w._frame(DT)
@@ -329,3 +359,18 @@ func _season() -> void:
 	if dry.snow > 0.0:
 		problems.append("--snow-road=0 did not keep the road dry in Zima (driving tests)")
 	dry.free()
+
+
+## With a renderer, also read the uniform from a shader consuming it.
+func _snow_detail_probe() -> SubViewport:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(8, 8)
+	var rect := ColorRect.new()
+	rect.size = Vector2(vp.size)
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = "shader_type canvas_item; global uniform float simple_snow; void fragment() { COLOR = vec4(vec3(simple_snow), 1.0); }"
+	rect.material = mat
+	vp.add_child(rect)
+	root.add_child(vp)
+	return vp

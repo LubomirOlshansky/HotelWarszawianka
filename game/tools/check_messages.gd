@@ -91,6 +91,10 @@ func _check_opening_reading() -> void:
 			"the driving cue replaces the objective text while the counters stay available")
 	m.set_opening_phase("deliver")
 	_expect(m._active.is_empty() and m.next_ready().is_empty(), "the next phase withdraws visible and queued directions")
+	# K17-1: the status instruction holding the slot must not close its own gate (it blanked and re-asked each frame)
+	var hint := {"id": "status_hint", "channel": "toast", "priority": Messages.QUEST_LINE, "text_en": "Stop in the ring"}
+	_expect(m.request(hint) == Messages.SHOW and m.status_instruction_ok(), "the status hint in the slot keeps its own gate open")
+	m.withdraw("status_hint")
 	m.tick(0.1, Messages.FREE, 18.0)
 	_expect(m.request(objective) == Messages.SHOW and m.request(pickup) == Messages.DEFER, "the same reading slot applies while moving")
 	m.set_opening_receipt(true)
@@ -778,21 +782,21 @@ func _check_hud() -> void:
 	hud.show_status("KEBAB → Wspólna 47/49", "GORĄCY 92%", "410 m", "Jedź do pomarańczowego światła", 0.0, Color("#ff9a3c"),
 			"", {}, "Head for the orange beacon")
 	hud._layout()
-	var open_h: float = hud._status.get_combined_minimum_size().y
-	_expect(hud._status_hint.visible, "the quest card's first hint didn't show")
-	_expect(not hud._status_hint_en.visible, "the quest card keeps an empty English line")
+	var open_rect: Rect2 = hud.status_rect()
+	_expect(open_rect.has_area() and hud._hint_left > 0.0 and hud._toast_item.get("id") == "status_hint", "first quest hint")
 	_expect(not hud._status_clock.text.begins_with(" "), "the clock line starts with spaces")
 	_tick(hud, b, 13.0)
 	hud.show_status("KEBAB → Wspólna 47/49", "GORĄCY 90%", "395 m", "Jedź do pomarańczowego światła", 0.0, Color("#ff9a3c"))
-	_expect(not hud._status_hint.visible, "the quest card's hint never folded away")
-	var folded_h: float = hud._status.get_combined_minimum_size().y
-	_expect(folded_h < open_h - 10.0 * pt, "the folded quest card isn't smaller (%.0f vs %.0f pt)" % [folded_h / pt, open_h / pt])
+	_expect(hud._hint_left <= 0.0, "the quest card's hint never folded away")
+	hud._layout()
+	_expect(hud.status_rect() == open_rect, "the mission moved after hint expiry")
 	hud.show_status("WYŚCIG · Seba", "0:42", "620 m", "Seba: 40 m za tobą", 0.0, Color("#b45cff"), "2/9", {}, "", true)
-	_expect(hud._status_hint.visible, "a new hint didn't open the card")
+	_expect(hud._hint_left > 0.0, "a new hint didn't open the card")
 	_tick(hud, b, 12.0)
 	hud.show_status("WYŚCIG · Seba", "0:30", "500 m", "Seba: 35 m za tobą", 0.0, Color("#b45cff"), "2/9", {}, "", true)
-	_expect(not hud._status_hint.visible, "a hint that only counted opened the card again")
-	print("quest card: %.0f pt open, %.0f pt folded" % [open_h / pt, folded_h / pt])
+	_expect(hud._hint_left <= 0.0, "a hint that only counted opened the card again")
+	hud._layout()
+	_expect(hud.status_rect() == open_rect, "the chase changed the mission rectangle")
 
 	# The challenge as a call to action.
 	hud.clear_all()

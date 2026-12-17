@@ -33,6 +33,7 @@ render_mode cull_disabled;
 global uniform vec4 tree_light;
 // Winter (Settings → Pora roku, weather.gd set_season): 0..1 snow on what faces up.
 global uniform float snow_cover;
+global uniform float simple_snow;
 global uniform float rain;
 uniform float clouds = 0.18;
 uniform float fade_radius = 7.5;
@@ -1201,7 +1202,7 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 			// mullions and sky reflection are visible on all panes by day.
 			float frame = step(0.045, abs(fract(uv.x / 2.0) - 0.5));
 			float glass = frame * mix(0.80, 1.0, clamp(uv.y / max(top, 1.0), 0.0, 1.0));
-			if (lights_on > 0.001 && param < 0.96) {
+			if (all(bvec2(lights_on > 0.001, param < 0.96))) {
 				vec3 tone = param < 0.89 ? vec3(1.0, 0.50, 0.18)
 					: (param < 0.92 ? vec3(1.0, 0.82, 0.62) : vec3(0.69, 0.88, 1.0));
 				glow = tone * glass * 2.05;
@@ -1550,7 +1551,10 @@ void fragment() {
 	// Lato pays nothing per fragment (audit 2026-12-14; ground and foliage do the same).
 	if (snow_cover > 0.001) {
 		float s_up = smoothstep(0.3, 0.55, normalize(world_n).y);
-		float s_patch = value_noise(world_pos.xz * 0.22) * 0.75 + value_noise(world_pos.xz * 0.9 + 5.1) * 0.25;
+		float s_patch = value_noise(world_pos.xz * 0.22);
+		if (simple_snow < 0.5) {
+			s_patch = s_patch * 0.75 + value_noise(world_pos.xz * 0.9 + 5.1) * 0.25;
+		}
 		float s_on = s_up * smoothstep(1.0 - snow_cover * 1.3, 1.07 - snow_cover * 1.3, s_patch + 0.38);
 		s_on *= 1.0 - float(mode == M_ICE);  // a rink's ice stays ice (the skaters keep it clear)
 		s_on *= 1.0 - 0.7 * step(col.r * 1.3 + 0.02, col.g) * step(col.b * 1.3, col.g);  // a spruce keeps its green under a dusting (teal copper roofs do not)

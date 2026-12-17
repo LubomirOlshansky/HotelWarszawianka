@@ -3444,9 +3444,11 @@ func _find_bankowy_east() -> void:
 		if q.size() >= 3:
 			zone.append(q)
 	_add_site("bankowy_east", zone)
+	# A site found after the street blocks has no picking id of its own (landmarks.gd pick_id): pick its footprints.
+	sites[-1]["pick_rings"] = zone
 
 
-func _build_bankowy_east(_site: Dictionary) -> void:
+func _build_bankowy_east(site: Dictionary) -> void:
 	var mid := _bank_pt(BE_O, BE_A, BE_B, 60.0, -6.0)
 	_g = map.terrain_height(mid.x, mid.y)
 	var g := _g
@@ -3458,6 +3460,12 @@ func _build_bankowy_east(_site: Dictionary) -> void:
 	var y_stair := g + 27.4
 	var y_wing := g + 14.2
 	var y_pent := g + 17.5
+	# The roof grid (heli, taps, check_landmarks): the site replaces the OSM slab, whose own roof cells go with it.
+	var zone: Array = site["zone"]
+	for zi in zone.size():
+		var zp: PackedVector2Array = zone[zi]
+		if zp.size() >= 3 and map.has_method("_roof_polygon"):  # the mesh-quality check's stub map has none
+			map._roof_polygon(zp, y_top if zi == 0 else y_stair)
 	# --- 1. Massing volumes (verified against 3D Tiles top/h045/h090/h270) ---
 	# Ground floor recessed 0.85 m behind west facade (u 0..121.4, v -12.5..-0.85)
 	_lbox(BE_LEN * 0.5, -6.675, BE_LEN * 0.5, 5.825, g - 0.5, y_shop, BE_DARK, M_STONE, BE_DARK)

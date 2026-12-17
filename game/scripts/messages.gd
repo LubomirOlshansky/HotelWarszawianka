@@ -484,7 +484,14 @@ func attention_ok() -> bool:
 
 ## Status meters and navigation stay visible. A competing caption takes the explanatory line.
 func status_instruction_ok() -> bool:
-	return not _exclusive_opening() or (not _decision_up and _active.is_empty())
+	if not _exclusive_opening():
+		return true
+	if _decision_up:
+		return false
+	for q: Dictionary in _active:
+		if str(q.get("id", "")) != "status_hint":  # the instruction itself holding the slot is not a competitor
+			return false
+	return true
 
 
 ## Occupancy changes wake a sleeping queue, including the end of a tapped landmark card.

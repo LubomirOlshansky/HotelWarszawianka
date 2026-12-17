@@ -350,15 +350,15 @@ func _fill_hub() -> void:
 				_fill())
 			_buttons.add_child(back_b)
 			_detail_buttons.append(back_b)
+			_buttons.visible = true
 			_fit()
 			return
 		coll_open = -1
 		for i in list.size():
 			var t := _tile(list[i], TILE_COLOURS[i % TILE_COLOURS.size()])
-			if ((list[i] as Dictionary).get("buttons", []) as Array).is_empty():
-				t.pressed.connect(func() -> void:
-					coll_open = i
-					_fill())
+			t.pressed.connect(func() -> void:
+				coll_open = i
+				_fill())
 			_grid.add_child(t)
 		_fit()
 		return
@@ -454,9 +454,6 @@ func _tile(it: Dictionary, tint: Color) -> Button:
 	a.max_lines_visible = 2
 	a.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	v.add_child(a)
-	var bs: Array = it.get("buttons", [])
-	if not bs.is_empty():
-		b.pressed.connect(_act.bind(bs[0]))
 	return b
 
 
@@ -478,7 +475,7 @@ func _fill_now() -> void:
 	for c in _now.get_children():
 		_now.remove_child(c)
 		c.queue_free()
-	_now.visible = not now_entry.is_empty()
+	_now.visible = not now_entry.is_empty() and tab != "collection"  # K17-3: a late QUIT timer must not unhide it
 	if not _now.visible:
 		return
 	var col := Access.tint(now_entry.get("colour", GOLD))
@@ -571,7 +568,7 @@ func _fill_detail() -> void:
 		al.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_detail_box.add_child(al)
 	var facts: Array = it.get("facts", [])
-	if not facts.is_empty() and hub():
+	if not facts.is_empty() and hub() and not it.get("fact_rows", false):
 		# v3: the facts as a row of chips (mock 4-zadania: "PALMA · 1,4 KM", "~6 MIN").
 		var flow := HFlowContainer.new()
 		flow.name = "facts"
@@ -795,6 +792,7 @@ func _process(dt: float) -> void:
 func _tab_tapped(key: String) -> void:
 	if _dragged() or key == tab:
 		return
+	_quit_armed = 0.0
 	tab = key
 	pick = -1
 	print("quests: tab %s" % key)
@@ -880,11 +878,18 @@ func pad(button: int) -> bool:
 			if not tabs.is_empty():
 				tab = str(tabs[i]["key"])
 				pick = -1
+				_quit_armed = 0.0  # a new tab asks nothing more of the QUIT before it
 				_fill()
 		JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP:
 			if not items().is_empty():
 				select(wrapi(pick + (1 if button == JOY_BUTTON_DPAD_DOWN else -1), 0, items().size()))
 		JOY_BUTTON_A, JOY_BUTTON_X:
+			if tab == "collection" and coll_open < 0 and button == JOY_BUTTON_A:
+				# K17-2: the grid's tiles take a tap, not a button list: A opens the selected tile like the tap does.
+				if pick >= 0 and pick < items().size():
+					coll_open = pick
+					_fill()
+				return true
 			var n := 0 if button == JOY_BUTTON_A else 1
 			var bs: Array = picked().get("buttons", [])
 			if n < bs.size():
