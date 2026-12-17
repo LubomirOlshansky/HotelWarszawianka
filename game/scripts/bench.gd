@@ -35,6 +35,7 @@ var notes := PackedStringArray()
 ## process), in ms, for the governor (main.gd reads them once a frame).
 var last_ms := 0.0
 var last_cpu := 0.0
+var _discard_draw_interval := false
 ## Loop G1: a frame is late when it is more than this past the frame interval (loop 2b counted
 ## 0.5 ms past it). The card also counts the refreshes the run missed against the display's
 ## clock (governor.gd miss_step), what the governor reads: on the iPhone 11 1.6–16 % of frames
@@ -97,7 +98,10 @@ func _on_pre_draw() -> void:
 
 
 func _on_post_draw() -> void:
-	var post := Time.get_ticks_usec()
+	_record_post_draw(Time.get_ticks_usec())
+
+
+func _record_post_draw(post: int) -> void:
 	if _proc0 > _last_post:
 		var phys := (_proc0 - _phys0) / 1000.0 if _phys0 > _last_post else 0.0
 		var proc := (_pre - _proc0) / 1000.0
@@ -107,7 +111,8 @@ func _on_post_draw() -> void:
 			_phase["process"] += proc
 			_phase["draw"] += draw
 		var frame := (post - _last_post) / 1000.0
-		last_ms = frame
+		last_ms = frame if _last_post > 0 and not _discard_draw_interval else 0.0
+		_discard_draw_interval = false
 		last_cpu = phys + proc
 		_live["frames"] += 1
 		_live["ms"] += frame
@@ -116,6 +121,19 @@ func _on_post_draw() -> void:
 		_live["process"] += proc
 		_live["draw"] += draw
 	_last_post = post
+
+
+## A blocking load breaks continuity now and invalidates the draw interval still in progress.
+func discard_load_frame() -> void:
+	last_ms = 0.0
+	_discard_draw_interval = true
+
+
+## A second process tick without a new draw has no new wall interval.
+func take_frame_ms() -> float:
+	var ms := last_ms
+	last_ms = 0.0
+	return ms
 
 
 ## The overlay's numbers since it last asked: frames, average and worst frame (ms), and the
@@ -355,6 +373,8 @@ func text(r: Dictionary) -> String:
 func wire(m: Node) -> void:
 	view_rid = m.sv.get_viewport_rid()
 	screen_rid = m.get_viewport().get_viewport_rid()
+	if m.streamer != null:
+		m.streamer.blocking_load.connect(discard_load_frame)
 	if m.traffic != null:
 		systems["traffic"] = [m.traffic, "last_usec", false]
 		systems["traffic bodies"] = [m.traffic, "spent_usec", true]

@@ -924,6 +924,8 @@ def main(map_dir):
         sizes[k] = os.path.getsize(path)
 
     index = {key: value for key, value in data.items() if key not in SECTOR_ONLY}
+    # Dry-weather mirrors still include fountains. Their surface geometry stays in each sector.
+    index["reflection_fountains"] = [a["p"] for a in data.get("surfaces", []) if a["k"] == "fountain"]
     # The parts landmarks.gd finds its sites in (see SITE_AREAS).
     named = []
     for lm in data.get("landmarks", []):

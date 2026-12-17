@@ -19,6 +19,12 @@ const PHONE := &"phone"        ## the phone (phone_hub.gd)
 const MENU := &"menu"          ## the pause screen (pause_menu.gd, screens v3)
 const TITLE := &"title"        ## the title waits for the tap: the world stands still until it
 
+## The map paper covers every hub tab. The garage's opaque full-screen car stage has
+## its own viewport. Pause, phone and settings scrims show the city, and the title and
+## load deliberately warm its pipelines. Pixel games can cover it without pausing.
+signal city_drawn_changed(on: bool)
+var _pixel_cover := false
+var _covered := false
 var _tree: SceneTree
 ## The reasons held now, in the order they came (the log names them in it).
 var _held: Array[StringName] = []
@@ -63,3 +69,17 @@ func still() -> String:
 
 func _apply() -> void:
 	_tree.paused = not _held.is_empty()
+	_update_cover()
+
+
+## The pixel game's release cannot uncover the viewport under a map, or vice versa.
+func set_pixel_cover(covered: bool) -> void:
+	_pixel_cover = covered
+	_update_cover()
+
+
+func _update_cover() -> void:
+	var covered := _pixel_cover or held(MAP) or held(GARAGE)
+	if covered != _covered:
+		_covered = covered
+		city_drawn_changed.emit(not covered)

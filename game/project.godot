@@ -102,6 +102,10 @@ wet_streak_phase={
 "type": "float",
 "value": 0.0
 }
+simple_snow={
+"type": "float",
+"value": 0.0
+}
 snow_cover={
 "type": "float",
 "value": 0.0

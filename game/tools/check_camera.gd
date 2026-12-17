@@ -132,10 +132,37 @@ func _init() -> void:
 	_expect(FollowCamera.camera_row(FollowCamera.VIEW_NORMAL, 45.0) == -1, "a DEV test angle lights none")
 	_expect(FollowCamera.camera_row(FollowCamera.VIEW_TOP_DOWN, 30.0) == -1, "the top-down lights none")
 
+	_shadow_coverage()
 	_saves()
 	_wiring()
 	_lead_trial()
 	_finish.call_deferred(size)
+
+
+func _shadow_coverage() -> void:
+	var cam := FollowCamera.new()
+	cam.set_mode(FollowCamera.VIEW_RISING)
+	var distance := Main.CAMERA_DISTANCE
+	var margin := Main.FAR_MARGIN
+	for view in FollowCamera.VIEWS:
+		var widest := cam.widest(view, false)
+		for aspect: float in [16.0 / 9.0, 2400.0 / 1080.0]:
+			var span := aspect * aspect + 1.0
+			var reach := distance + margin + 0.5 * widest / tan(deg_to_rad(FollowCamera.RISE_LOW))
+			var target := reach * reach + widest * widest * span
+			for pitch: float in [30.0, 35.0, 40.0, 45.0, 50.0]:
+				for height: float in [view, 0.5 * (view + widest), widest]:
+					var depth := cam.shadow_depth(height, widest, aspect, -pitch, distance, distance, margin, true)
+					_expect(is_equal_approx(depth * depth + height * height * span, target),
+							"shadow coverage changed at %.0f m and %.0f degrees" % [height, pitch])
+					_expect(depth + 0.001 >= distance + margin + 0.5 * height / tan(deg_to_rad(pitch)),
+							"far plane clipped the ground")
+	var independent := cam.shadow_depth(80.0, 80.0, 2.0, -50.0, distance, distance, margin, false)
+	_expect(is_equal_approx(independent, distance + margin + 40.0 / tan(deg_to_rad(50.0))),
+			"flight or cinematic depth inherited the rising angle")
+	cam.set_mode(FollowCamera.VIEW_NORMAL)
+	_expect(is_equal_approx(independent, cam.shadow_depth(80.0, 80.0, 2.0, -50.0, distance, distance, margin, true)),
+			"Classic lost its own pitch")
 
 
 ## DEV „Czucie jazdy" ahead (F 2026-12-13, FollowCamera.TRIAL_LEAD_RATE): the stock hatch's launch on

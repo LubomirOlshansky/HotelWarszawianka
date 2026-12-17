@@ -83,7 +83,7 @@ func _game_clock() -> void:
 	var landing_sun := t.sun.rotation_degrees
 	t._frame(0.15)
 	_expect(not t.waking() and t._t >= 1.0, "a blend still runs after the opening's morning ended")
-	_expect(landing_sun.distance_to(t.sun.rotation_degrees) < 0.5,
+	_expect(landing_sun.distance_to(t.sun.rotation_degrees) < 0.001,
 			"the sun turns after the landing: %s at the landing, %s after" % [landing_sun, t.sun.rotation_degrees])
 	var after := float(t.local_clock()["hour"])
 	_expect(not t.waking() and absf(after - TimeOfDay.DAY_START_HOUR) < (Shots.OPEN_TIME + 1.0) * t.speed / 3600.0,
@@ -222,6 +222,66 @@ func _game_clock() -> void:
 	sun.free()
 
 
+func _angles(look: Dictionary) -> Vector3:
+	return Vector3(look["sun_pitch"], look["sun_yaw"], 0.0)
+
+
+func _solar_motion() -> void:
+	var t := TimeOfDay.new()
+	var sun := DirectionalLight3D.new()
+	root.add_child(t)
+	root.add_child(sun)
+	t.setup(Environment.new(), sun, ShaderMaterial.new(), -50.0)
+	var fixed := sun.rotation_degrees
+	t._frame(0.5)
+	_expect(sun.rotation_degrees == fixed, "a fixed Day look moved")
+	t.start_clock(20260619, TimeOfDay.DAY, 11.0)
+	var start := sun.rotation_degrees
+	var azimuth := t.sun_azimuth
+	var tick := t._look_every
+	var end := _angles(t._look_for(t._solar_at(t.now_utc() + tick * t.speed)))
+	for i in range(1, 5):
+		t._frame(tick * 0.25)
+		_expect(sun.rotation_degrees.distance_to(start.lerp(end, i * 0.25)) < 0.001,
+				"sun missed quarter %d of the solar tick" % i)
+		if i < 4:
+			_expect(t.sun_azimuth == azimuth, "predicted azimuth leaked into the published look")
+	_expect(t.sun_azimuth != azimuth and start.distance_to(end) > 0.01, "solar tick failed to advance")
+	t._frame(tick * 0.8)
+	t._frame(tick * 0.4)
+	_expect(is_equal_approx(t._live_wait, tick * 0.8), "fractional solar tick lost at a frame boundary")
+	var between := sun.rotation_degrees
+	t.set_weather(0.6)
+	t.refresh()
+	_expect(sun.rotation_degrees.distance_to(between) < 0.001, "rain or a quality change rewound the sun")
+	t.held = true
+	t._frame(0.1)
+	var slow := sun.rotation_degrees
+	t._frame(0.5)
+	_expect(slow.distance_to(sun.rotation_degrees) < 0.01, "story hold kept predicting at full speed")
+	t.held = false
+	t.speed = 0.0
+	t._frame(0.1)
+	var frozen := sun.rotation_degrees
+	t._frame(0.5)
+	_expect(frozen.distance_to(sun.rotation_degrees) < 0.001, "a stopped promo clock kept turning")
+	t.set_hour(15.0, true)
+	_expect(sun.rotation_degrees.distance_to(_angles(t._to)) < 0.001, "instant jump retained interpolation")
+	t.shift_clock(-120.0)
+	_expect(sun.rotation_degrees.distance_to(_angles(t._to)) < 0.001, "backward nudge retained interpolation")
+	t.set_hour(16.0)
+	t._frame(TimeOfDay.BLEND * 0.5)
+	_expect(sun.rotation_degrees.distance_to(_angles(t._current())) < 0.001, "time blend lost control of the sun")
+	t._frame(TimeOfDay.BLEND * 0.5)
+	_expect(sun.rotation_degrees.distance_to(_angles(t._to)) < 0.001, "time blend missed its destination")
+	t._to["sun_yaw"] = 179.0
+	t._next_look["sun_yaw"] = -179.0
+	t._frame(tick * 0.5)
+	_expect(absf(absf(sun.rotation_degrees.y) - 180.0) < 0.001, "yaw took the long route across north")
+	t.free()
+	sun.free()
+
+
 ## A skipped flight: the clock's look is in before the camera reaches the car (F, build 21).
 func _opening_skip() -> void:
 	var t := TimeOfDay.new()
@@ -236,7 +296,7 @@ func _opening_skip() -> void:
 	t.end_wake()
 	_expect(TimeOfDay.WAKE_SKIP <= Shots.SKIP_TIME + 0.001, "a skip's light blend (%.2f s) outlasts the camera's way to the car (%.2f s)" % [TimeOfDay.WAKE_SKIP, Shots.SKIP_TIME])
 	t._frame(Shots.SKIP_TIME + 0.01)
-	_expect(t._t >= 1.0 and target.distance_to(sun.rotation_degrees) < 0.5,
+	_expect(t._t >= 1.0 and target.distance_to(sun.rotation_degrees) < 0.001,
 			"after a skip the sun is at %s, not the clock's %s, when the car is handed over" % [sun.rotation_degrees, target])
 	t.free()
 	sun.free()
@@ -295,6 +355,7 @@ func _run() -> void:
 	tod.free()
 	hud.free()
 	_game_clock()
+	_solar_motion()
 	_opening_skip()
 	for e: String in Pacer.errors:
 		_expect(false, "pacer: " + e)
