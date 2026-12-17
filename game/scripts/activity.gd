@@ -432,6 +432,11 @@ func stop_spot() -> Vector3:
 	return _target
 
 
+## The radius used by stop assist at stop_spot().
+func stop_reach() -> float:
+	return StopAssist.RING
+
+
 func _ground(at: Vector2) -> float:
 	return map.ground_height(at.x, at.y) if map != null else 0.0
 

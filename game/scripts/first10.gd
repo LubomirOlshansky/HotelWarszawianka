@@ -21,7 +21,7 @@ extends Node
 ## | --- | --- | --- |
 ## | finger | 0:05 | the ghost finger (hud.gd) after FINGER_IDLE s with no touch or key; it goes at the first one |
 ## | stand | 0:10 | the edge arrow to the first kebab stand on Marszałkowska (jobs.gd FIRST_STAND), straight ahead of the start (START), until an order starts or LURE_LATEST (then one toast: the kebab will wait, step 1) |
-## | order | 0:15 | --first10 only: that stand's guided order (~250 m straight on up Marszałkowska, jobs.gd `pin_first`) |
+## | order | 0:15 | that stand's guided order (~375 m, left at Świętokrzyska, jobs.gd `pin_first`) |
 ## | choice | ~1:30 | CHOICE_AFTER s after the first delivery (or the kebab let go), CHOICE_LATEST at the latest, when calls may ring (hud.gd `call_ok`): Janusz z Paszatem rolls up and stops behind the car (rivals.gd `call_first`, no prompt), then the choice card (her face, the route and the reward; START RACE gold, RIDES, FLY, ✕). START RACE starts the race at once; any other answer sends her off (no cooldown) and its pick is introduced; JUST DRIVE (or no answer in CHOICE_LIFE s) is never asked again |
 ## | race | intro | Janusz z Paszatem rolls up behind and flashes (rivals.gd `call_first`), once: refused, she joins the others on the map; START RACE on the choice card has made it already |
 ## | trap | intro | the police's scripted first contact (police.gd), armed by the race; without one the director arms it |
@@ -727,6 +727,10 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 				var ring: Vector3 = jobs.stand_ring(_stand)
 				print("first10: the first win's stand %d, its ring %.0f m from the start (%.0f, %.0f)" % [_stand,
 						Vector2(ring.x, ring.z).distance_to(START), ring.x, ring.z])
+	elif (not guide and jobs != null and wallet != null and int(wallet.intro.get(FIRST_WIN_KEY, 0)) == Wallet.FIRST_WIN_SKIPPED
+			and not Wallet.first_success(wallet)):
+		# Continue with the stand's short-order ticket while keeping the completed lesson skipped.
+		jobs.pin_first(jobs.first_stand())
 	if guide:
 		fired = restored(wallet.intro)
 		for id: String in fired:

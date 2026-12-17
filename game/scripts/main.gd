@@ -6167,17 +6167,14 @@ func _vehicle_position() -> Vector3:
 ## The quest stop assist (stop_assist.gd): hands the car the ring of the errand on now, in the
 ## arrow's order (a race has none), so it brakes itself into it.
 func _stop_assist() -> void:
-	var at := Vector3.INF
-	if flying:
-		pass
-	elif activities.targeted() != null:
-		at = activities.targeted().stop_spot()
-	elif jobs != null and jobs.pointing():
-		at = jobs.stop_spot()
-	elif first10 != null:
+	var target := activities.targeted() if not flying else null
+	if target == null and not flying and jobs != null and jobs.pointing():
+		target = jobs
+	var at := target.stop_spot() if target != null else Vector3.INF
+	if target == null and not flying and first10 != null:
 		at = first10.assist_at()  # first minute v3: the first stand, while its arrow shows
 	car.assist_at = at
-	car.assist_reach = StopAssist.RING
+	car.assist_reach = target.stop_reach() if target != null else StopAssist.RING
 
 
 ## The main line (main_line.gd): the active target is the main line's (_put_target), and its step

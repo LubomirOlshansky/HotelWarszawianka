@@ -78,14 +78,15 @@ const NIGHT_BONUS := 1.5
 const BRAKE_FREE := 16.0
 const CORNER_FREE := 14.0
 const BUMP_FREE := 3.0
-## Loop 3h slice 4 (docs/DEMO.md 6.2, 0:30): the guided first order. The stand by the
-## first stand on Marszałkowska by Sienkiewicza (the stand nearest FIRST_STAND), its first order a door
-## on FIRST_STREET about FIRST_ROAD m on by road, straight on from the stand (first10.gd pins it;
-## any other stand's first order is an ordinary one). The first-10 polish: a short, easy first job
-## (it was ~920 m past the Rotunda, a U-turn and two junctions away).
-## F 2026-12-14: the stand moved to the start, not the start to the stand: kebab_stands.json
-## "marszalkowska_start", ~35 m ahead of first10.gd START (it was the Świętokrzyska corner, -1060, -230).
+## The guided stand is ~35 m ahead of First10.START. Its first customer is at the pavilion
+## reached by turning left from Marszałkowska onto Świętokrzyska.
 const FIRST_STAND := Vector2(-965.2, 59.0)
+const FIRST_STAND_ID := "marszalkowska_start"
+const FIRST_DOOR_ID := "n1272611815"
+const FIRST_DOOR_NAME := "Pawilon Świętokrzyska"
+## The opposing carriageway runs close to the pavilion's westbound kerb.
+const FIRST_DOOR_REACH := 4.0
+## The short-order preference for alternate stands.
 const FIRST_STREET := "Marszałkowska"
 const FIRST_ROAD := 300.0
 ## F 2026-12-10 (docs/design/discover-jobs.md): orders only where the city is well built. The stands
@@ -202,6 +203,7 @@ var _stations: Array[Dictionary] = []
 var _station: Dictionary = {}
 ## Addresses: {name, door: Vector2, at: Vector2, office, d}.
 var _addresses: Array[Dictionary] = []
+var _first_customer: Dictionary = {}
 var _order: Dictionary = {}
 var _orders := 0
 ## PT-13: the seconds the order card's GO last showed (-1: not counted yet).
@@ -362,6 +364,8 @@ func setup(world: Node3D) -> void:
 				var door: Array = p["door"]
 				_addresses.append({"name": p["name"], "door": Vector2(door[0], door[1]), "at": Vector2(p["x"], p["z"]),
 						"office": p.has("o"), "d": String(p.get("d", ""))})
+			"food":
+				_add_first_customer(p)
 	if not _station_near(Vector2(GDANSKI["x"], GDANSKI["z"])):
 		_add_station(GDANSKI, world)
 	_world = world
@@ -646,7 +650,25 @@ func _add_stand(p: Dictionary, _mesh: ArrayMesh, world: Node3D) -> void:
 	marker.visible = open
 	_stands.append({"open": open, "ring": ring3, "at": at, "heading": k["heading"], "node": node, "marker": marker, "cool": false,
 			"edge": k["edge"], "s": k["s"], "xf": Transform3D(Basis(Vector3.UP, yaw), at), "name": "", "tag": "",
-			"zag": String(p.get("zag", "")), "pav": pav})
+			"zag": String(p.get("zag", "")), "pav": pav, "id": String(p.get("id", ""))})
+
+
+## The pavilion's commerce POI supplies the road point for the guided delivery ring.
+func _add_first_customer(p: Dictionary) -> void:
+	if p.get("id") != FIRST_DOOR_ID:
+		return
+	var door: Array = p["door"]
+	var at := Vector2(door[0], door[1])
+	var hit := graph.snap(at, 30.0, Vector2.ZERO, true, true, true)
+	if hit.is_empty():
+		return
+	var edge: int = hit[0]
+	var s: float = hit[2]
+	var kerb_lane := graph.lane_offset(edge, graph.e_lanes[edge] - 1)
+	var ring := graph.point_at(edge, s, kerb_lane + 0.75)
+	_first_customer = {"id": FIRST_DOOR_ID, "name": FIRST_DOOR_NAME, "door": at, "d": "", "office": false,
+			"ring": Vector3(ring.x, _road_y(ring, edge), ring.y), "edge": edge, "s": s, "reached": true,
+			"finish": graph.e_b[edge], "stop_reach": FIRST_DOOR_REACH}
 
 
 func _add_station(p: Dictionary, world: Node3D) -> void:
@@ -841,6 +863,10 @@ func stop_spot() -> Vector3:
 	if pointing():
 		return _stands[next_stand]["ring"]
 	return _order["ring"] if stage == Stage.DELIVER else Vector3.INF
+
+
+func stop_reach() -> float:
+	return float(_order.get("stop_reach", ARRIVE)) if stage == Stage.DELIVER else ARRIVE
 
 
 func target_colour() -> Color:
@@ -1261,8 +1287,7 @@ func point_next_stand(offer := {}) -> int:
 
 # --- kebab -------------------------------------------------------------------------------
 
-## Order n from stand i (the same n always gives the same order). Loop 3h slice 4: `first`, the
-## guided first order: a short trip straight on up the stand's street (first_pick).
+## Order n from stand i (the same n always gives the same order). The guided first order uses first_pick.
 func _make_kebab_order(i: int, n: int, first := false) -> Dictionary:
 	var s := _stands[i]
 	var rng := RandomNumberGenerator.new()
@@ -1592,7 +1617,7 @@ func _go(source := "tap") -> void:
 	_stuck = 0.0
 	_beacon.waving = true
 	_beacon.recolour(KEBAB_COLOUR if job == Job.KEBAB else SLOIK_COLOUR)
-	_beacon.place(ring3, ARRIVE - 0.5)
+	_beacon.place(ring3, stop_reach() - 0.5)
 	# Beta values: the way there on the minimap (the edge arrow alone points through the blocks).
 	_route_to(int(_order["edge"]), float(_order["s"]), ring3, bool(_order["reached"]), int(_order["finish"]))
 	if job == Job.KEBAB:
@@ -1621,10 +1646,11 @@ func _deliver_tick(dt: float) -> void:
 	var target: Vector3 = _order["ring"]
 	var p := car.global_position
 	var d := _flat(p, target)
+	var reach := stop_reach()
 	var speed: float = car.vel.length()
 	if job == Job.KEBAB and not heat_frozen:
 		_heat = maxf(0.0, _heat - dt * 0.6 / float(_order["fair"]))
-	if d < ARRIVE and speed < ARRIVE_SPEED and not flying:
+	if d < reach and speed < ARRIVE_SPEED and not flying:
 		_arrive()
 		return
 	if _progress(d, dt):
@@ -1638,7 +1664,7 @@ func _deliver_tick(dt: float) -> void:
 				else ["Jedź do turkusowego światła", "Head for the teal beacon"]
 		if job == Job.KEBAB:
 			hint = heat_hint()
-	elif d < ARRIVE:
+	elif d < reach:
 		hint = ["Stań pod drzwiami", "Stop at the door"]
 	else:
 		hint = ["Stań w kręgu", "Pull up inside the ring"]
@@ -2254,13 +2280,20 @@ func first_stand() -> int:
 	return best
 
 
-## The guided first order's door from stand `i`: a door on FIRST_STREET (the stand's own street:
-## no turn to find), the trip nearest FIRST_ROAD m on from the stand's lane (150-600 m by road, no
-## turning round); any door in that reach if the street has none; {} if none at all.
+## The guided first order goes to the pavilion when reached from the opening stand. Alternate
+## stands keep the short-order search around FIRST_ROAD metres.
 func first_pick(i: int) -> Dictionary:
 	if i < 0 or i >= _stands.size():
 		return {}
 	var s := _stands[i]
+	if s.get("id") == FIRST_STAND_ID and not _first_customer.is_empty():
+		var edge: int = s["edge"]
+		var dist := graph.distances_from(graph.e_b[edge], false)
+		var road := graph.trip(dist, edge, s["s"], _first_customer["edge"], _first_customer["s"])
+		if road >= 200.0 and road <= 450.0:
+			var customer := _first_customer.duplicate()
+			customer["road"] = road
+			return customer
 	var from := Vector2(s["ring"].x, s["ring"].z)
 	var street := func(a: Dictionary) -> bool:
 		return String(a["name"]).begins_with(FIRST_STREET) and a["d"] != "praga"
