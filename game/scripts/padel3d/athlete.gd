@@ -34,6 +34,8 @@ class Foot:
 	var from_turn := 0.0
 	## Ticks into the step, or -1 while planted.
 	var step := -1.0
+	## Ticks since it came down.
+	var down := 99.0
 	var length := STEP_TICKS
 	var hop := false
 
@@ -80,7 +82,9 @@ func setup(key: String, moves: Motion) -> void:
 	_bones = scene.find_children("*", "Skeleton3D", true, false)[0]
 	var above := _bones.get_parent() as Node3D
 	while above != self:
+		# The mesh and its rest pose are already in metres: the node's scale only tells the size.
 		size *= above.scale.x
+		above.scale = Vector3.ONE
 		above = above.get_parent() as Node3D
 	for m: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		var mat := ShaderMaterial.new()
@@ -91,7 +95,7 @@ func setup(key: String, moves: Motion) -> void:
 		m.custom_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 4, 4))
 	for i in _bones.get_bone_count():
 		_id[StringName(_bones.get_bone_name(i))] = i
-		_rest[StringName(_bones.get_bone_name(i))] = _bones.get_bone_global_rest(i).origin
+		_rest[StringName(_bones.get_bone_name(i))] = _bones.get_bone_global_rest(i).origin / size
 	_feet[0].out = 1
 	_feet[1].out = -1
 	_features.resize(Motion.FEATURES)
@@ -203,7 +207,11 @@ func move(dt: float, now: float) -> void:
 
 ## Where a foot wants to stand, `ahead` ticks from now.
 func _home(f: Foot, ahead: float) -> Vector3:
-	var stand := Vector3(HOME * f.out, 0.0, 0.0)
+	# Running brings the feet under the body, and running sideways crosses them.
+	var pace := speed.length()
+	var across := absf(speed.x) / maxf(pace, 0.1)
+	var width := lerpf(HOME, lerpf(0.19, 0.02, across * across), smoothstep(2.0, 4.8, pace))
+	var stand := Vector3(width * f.out, 0.0, 0.0)
 	if _key != &"" and _weight > 0.0:
 		var s := motion.swing(_key).stance
 		var k := 0 if f.out > 0 else 2
@@ -235,6 +243,7 @@ func _walk(ticks: float) -> void:
 	for n in 2:
 		var f := _feet[n]
 		if f.step < 0.0:
+			f.down += ticks
 			continue
 		f.step += ticks
 		var u := minf(f.step / f.length, 1.0)
@@ -246,20 +255,22 @@ func _walk(ticks: float) -> void:
 		f.tilt = _curve(TILT, u) * (0.05 if f.hop else clampf(reach * 0.35, 0.05, 0.45))
 		if u >= 1.0:
 			f.step = -1.0
+			f.down = 0.0
 			f.at.y = 0.0
 			f.tilt = 0.0
 			_last_foot = n
-	# One foot at a time: the next lifts as the other comes down.
-	var other := _feet[_last_foot]
+	# On the move the second foot leaves well before the first is down; standing, it waits.
+	var gap := lerpf(13.0, 16.0, clampf((pace - 1.0) / 3.0, 0.0, 1.0)) if pace > 0.3 else 99.0
+	var stay := lerpf(8.0, 10.0, clampf((pace - 1.0) / 3.0, 0.0, 1.0))
 	var order: Array[int] = [1 - _last_foot, _last_foot]
 	for n in order:
 		var f := _feet[n]
-		other = _feet[1 - n]
-		if f.step >= 0.0 or (other.step >= 0.0 and (pace < 1.0 or other.step < other.length * 0.86)):
+		var other := _feet[1 - n]
+		if f.step >= 0.0 or f.down < stay or (other.step >= 0.0 and other.step < gap):
 			continue
 		var goal := _home(f, STEP_TICKS if pace > 0.3 else 0.0)
 		var off := Vector2(goal.x - f.at.x, goal.z - f.at.z).length() / size
-		if off > (0.14 if pace < 0.3 else 0.2):
+		if off > 0.13:
 			_lift(f, STEP_TICKS if off > 0.3 else SPLIT_TICKS)
 			break
 
@@ -341,6 +352,14 @@ static func _hand_basis(a: PackedFloat32Array, i: int) -> Basis:
 func _skeleton(ticks: float) -> void:
 	var hips := _turn(_pose, 3)
 	var root := _three(_pose, 0)
+	var waist := hips * _turn(_pose, 6)
+	var chest := waist * _turn(_pose, 9)
+	# A ball the arm can't reach is met by leaning the whole body in.
+	var spine := hips * (_rest[&"lumbar"] - _rest[&"pelvis"]) + waist * (_rest[&"chest"] - _rest[&"lumbar"])
+	var stretch := _three(_pose, 12) - (root + spine + chest * (_rest[&"arm1"] - _rest[&"chest"]))
+	var over := stretch.length() - (UPPER_ARM + FOREARM) * 0.99
+	if over > 0.0:
+		root += stretch.normalized() * minf(over, 0.3)
 	var ankles: Array[Vector3] = []
 	var soles: Array[Basis] = []
 	for f in _feet:
@@ -357,7 +376,7 @@ func _skeleton(ticks: float) -> void:
 		var most := sqrt(maxf(0.04, pow((THIGH + SHIN) * 0.995, 2.0) - flat * flat))
 		if -leg.y > most:
 			root.y -= -leg.y - most
-	_bones.set_bone_pose_position(_id[&"pelvis"], root)
+	_bones.set_bone_pose_position(_id[&"pelvis"], root * size)
 	_bend(&"pelvis", hips)
 	for k in 2:
 		var tail := "1" if k == 0 else "-1"
@@ -370,11 +389,9 @@ func _skeleton(ticks: float) -> void:
 		_bend(StringName("ankle" + tail), two[1].inverse() * soles[k])
 		# Shorts and skirt follow the thigh part of the way.
 		_bend(StringName("cloth" + tail), Basis.IDENTITY.slerp(hips.inverse() * two[0], 0.63))
-	var waist := hips * _turn(_pose, 6)
-	var chest := waist * _turn(_pose, 9)
 	_bend(&"lumbar", hips.inverse() * waist)
 	_bend(&"chest", waist.inverse() * chest)
-	var chest_at := root + hips * (_rest[&"lumbar"] - _rest[&"pelvis"]) + waist * (_rest[&"chest"] - _rest[&"lumbar"])
+	var chest_at := root + spine
 	for k in 2:
 		var tail := "1" if k == 0 else "-1"
 		var i := 12 + 12 * k
