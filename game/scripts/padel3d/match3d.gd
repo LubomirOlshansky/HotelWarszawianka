@@ -66,6 +66,9 @@ func enter(match_info: Dictionary) -> void:
 	auto_play = bool(info.get("auto_play", false))
 	sim = Sim.new(StringName(info.get("mode", &"quick")), int(info.get("seed", 1)), int(info.get("level", 0)))
 	layer = 60
+	# Everything here is placed every frame, already blended between two ticks; the project's own
+	# smoothing on top would show it a step late.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_build()
 	_snapshot()
 	_show_score()
