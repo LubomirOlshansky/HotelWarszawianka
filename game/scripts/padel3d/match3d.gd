@@ -22,6 +22,8 @@ const MAX_TICKS := 12
 const BAR_TICKS := 108.0
 ## "Hit now" comes this long before the best release.
 const CUE_TICKS := 29
+## The receiver calls the ball this many ticks after the hit (0.18 s, as measured in Costa).
+const CALL_TICKS := 22
 ## |timing| under this reads "Perfect" and shows in lime; over it "Early" or "Late".
 const CLEAN := 0.34
 const POINT_WORDS := ["0", "15", "30", "40"]
@@ -33,6 +35,8 @@ const Palety := preload("res://scripts/padel3d/venue_palety.gd")
 const CONTACT := preload("res://shaders/padel3d_contact.gdshader")
 const Motion := preload("res://scripts/padel3d/motion.gd")
 const Stroke := preload("res://scripts/padel3d/stroke.gd")
+const Sound := preload("res://scripts/padel3d/sound3d.gd")
+const Access := preload("res://scripts/access.gd")
 ## You, your partner, and the two across the net.
 const PLAYERS := ["alex", "mia", "leo", "ines"]
 ## Where a serve meets the racket, from the feet: right, up, forward.
@@ -80,6 +84,10 @@ var _was_at: Array[Vector2] = []
 var _over_for := -1.0
 ## The hit hint teaches the first few balls only.
 var _hints_left := 8
+var sound: Sound
+## The tick at which the receiver calls the ball, -1 for none.
+var _call_at := -1
+var _foot_up: Array[bool] = [false, false, false, false, false, false, false, false]
 var _auto_seq := 0
 var _auto_wait := 0
 
@@ -96,6 +104,7 @@ func enter(match_info: Dictionary) -> void:
 	_snapshot()
 	_show_score()
 	_follow.cut()
+	sound.umpire(&"play", 0.1)
 
 
 ## The game's quality level (tiers.gd), Low to Max.
@@ -168,6 +177,9 @@ func _build() -> void:
 	_cam.far = 400.0
 	_view.add_child(_cam)
 	_cam.make_current()
+	sound = Sound.new()
+	add_child(sound)
+	sound.setup(bool(info.get("indoor", false)))
 	_follow = Follow.new()
 	_controls = Controls.new()
 	_hud = Hud.new()
@@ -253,6 +265,7 @@ func toggle_pause() -> void:
 		return
 	paused = not paused
 	_pause_card.visible = paused
+	sound.hold(paused)
 	_controls.cancel()
 
 
@@ -305,6 +318,9 @@ func _process(dt: float) -> void:
 			_snapshot()
 			for e in sim.step({0: command}):
 				_on_event(e)
+			if sim.tick == _call_at:
+				_call_ball()
+		sound.step(dt)
 		if sim.phase == &"over":
 			_over_for = maxf(_over_for, 0.0) + dt
 			if _over_for > 3.0:
@@ -353,6 +369,7 @@ func _draw_frame(dt: float) -> void:
 	_cam.transform = _follow.transform()
 	_cam.fov = _follow.fov()
 	_court.watch_from(_cam.position)
+	sound.ear = _cam.transform
 	_show_play()
 
 
@@ -389,6 +406,10 @@ func _pose_athlete(i: int, at: Vector3, ball: Vector3, dt: float, fresh: bool) -
 	a.move(dt if not paused else 0.0, now)
 	for k in 2:
 		var foot := a.foot(k)
+		var up := foot.y > 0.035
+		if _foot_up[i * 2 + k] and not up and not paused:
+			sound.shoe(foot, a.speed.length())
+		_foot_up[i * 2 + k] = up
 		_spot(i * 2 + k, foot, 0.2 + foot.y * 0.5, 0.8 * clampf(1.0 - foot.y * 3.0, 0.0, 1.0))
 
 
@@ -438,7 +459,7 @@ func _word(key: String, english: String) -> String:
 
 func _on_event(e: Dictionary) -> void:
 	if log_on:
-		print("padel3d: ", e["tick"], " ", e["type"], " p", e.get("player", -1), " ", e.get("stroke", ""), " ", e.get("reason", ""))
+		print("padel3d: ", e["tick"], " ", e["type"], " p", e.get("player", -1), " ", e.get("stroke", ""), " ", e.get("reason", ""), " v", snappedf(float(e.get("speed", 0.0)), 0.1), " x", snappedf((e["position"] as Vector3).x, 0.1))
 	match e["type"]:
 		&"hit":
 			var who := int(e["player"])
@@ -453,8 +474,19 @@ func _on_event(e: Dictionary) -> void:
 					stats["smashes"] += 1
 				_show_shot(e)
 			stats["longest"] = maxi(stats["longest"], sim.rally_hits)
+			var fast := (e["velocity"] as Vector3).length()
+			sound.hit(&"serve" if serve else e["stroke"], e["position"], fast)
+			if who == 0 and not auto_play:
+				Access.buzz(roundi(remap(clampf(fast, 8.0, 38.0), 8.0, 38.0, 24.0, 60.0)), clampf(fast / 34.0, 0.35, 1.0))
+			_call_at = sim.tick + CALL_TICKS
+		&"floor", &"glass", &"fence", &"net":
+			sound.touch(e["type"], e["position"], float(e.get("speed", 5.0)))
 		&"point":
 			_show_score()
+			_call_at = -1
+			sound.stands(int(e["hits"]), false)
+			if sim.score.points == Vector2i(3, 3) and not sim.score.is_tiebreak():
+				sound.umpire(&"deuce")
 			var ours := int(e["team"]) == 0
 			_hud.show_point(_word("point_us", "Your point") if ours else _word("point_them", "Point lost"),
 					"%s · %d %s" % [_word(str(e["reason"]), str(e["reason"])), int(e["hits"]), _word("shots", "shots")], ours)
@@ -463,10 +495,36 @@ func _on_event(e: Dictionary) -> void:
 		&"call":
 			if e["reason"] == &"let":
 				_hud.call_out(_word("let", "Let"), LIME)
-			elif e["reason"] == &"receiver" and sim.side_of(0) == sim.side_of(int(e["player"])) and int(e["player"]) < 2:
-				var partner := str(info.get("partner", "Sol"))
-				_hud.call_out(partner + " · " + (_word("yours", "Yours!") if int(e["player"]) == 0 else _word("mine", "Mine!")), LIME)
+			elif e["reason"] == &"receiver" and int(e["player"]) < 2:
+				_hud.call_out(_partner() + " · " + (_word("yours", "Yours!") if int(e["player"]) == 0 else _word("mine", "Mine!")), LIME)
+			elif e["reason"] == &"game":
+				sound.umpire(&"game")
+				sound.stands(0, true)
+			elif e["reason"] == &"match":
+				sound.umpire(&"match", Sound.UMPIRE_AFTER + 0.9)
 			_show_score()
+
+
+func _partner() -> String:
+	return str(info.get("partner", "Sol"))
+
+
+## The player who takes this ball calls it, like Costa's: "Glass!" when it will come off a wall first.
+func _call_ball() -> void:
+	var who := sim.receiver
+	if sim.phase != &"rally" or who < 0 or (who == 0 and not auto_play):
+		return
+	var eta := sim.contact_eta(who)
+	if eta < 0:
+		return
+	var ahead: RefCounted = sim.ball.copy()
+	var wall := false
+	for i in eta:
+		for c: Dictionary in ahead.advance(sim.seed_value):
+			wall = wall or c.type == &"glass" or c.type == &"fence"
+	var word := sound.call_ball(Vector3(sim.players[who].position.x, 1.5, sim.players[who].position.y), wall)
+	if word == &"glass" and who == 1:
+		_hud.call_out(_partner() + " · " + _word("glass", "Glass!"), LIME)
 
 
 func _show_shot(e: Dictionary) -> void:
