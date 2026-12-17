@@ -387,8 +387,10 @@ func _people(stands: Array[Dictionary]) -> void:
 		var k := [1.15, 0.95, 0.8][g] as float
 		var c := Crowd.new()
 		c.shadows = false
+		c.hush = [0.0, 0.66, 0.78][g]
 		var tops: Array[Color] = []
-		for t: Color in [Color("#2a3c6c"), Color("#4a6c98"), Color("#8a2a35"), Color("#d8cfb6"), Color("#929aa5"), Color("#38404f"), Color("#a24a3c"), Color("#4a6c98")]:
+		for t: Color in ([Color("#2a3c6c"), Color("#4a6c98"), Color("#8a2a35"), Color("#d8cfb6"), Color("#929aa5"), Color("#38404f"), Color("#a24a3c"), Color("#4a6c98")] if g == 0
+				else [Color("#2a3c6c"), Color("#4a6c98"), Color("#33507e"), Color("#929aa5"), Color("#38404f"), Color("#7a3440"), Color("#24345c"), Color("#4a6c98")]):
 			tops.append(Color(t.r * k, t.g * k, t.b * k))
 		c.tops = tops
 		add_child(c)

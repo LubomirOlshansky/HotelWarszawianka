@@ -18,7 +18,10 @@ const CORAL: Color = Color("ff7a5c")
 const AMBER: Color = Color("ffb02e")
 const PANEL: Color = Color(9.0 / 255.0, 24.0 / 255.0, 32.0 / 255.0, 0.61)
 const PANEL_DARK: Color = Color(7.0 / 255.0, 27.0 / 255.0, 41.0 / 255.0, 0.94)
-const BUTTON_BG: Color = Color(8.0 / 255.0, 28.0 / 255.0, 48.0 / 255.0, 0.66)
+## The browser blurs what lies behind its buttons. Ours cover it a little more instead, so signs on
+## the wall never read through an icon.
+const TOOL_BG: Color = Color(34.0 / 255.0, 40.0 / 255.0, 44.0 / 255.0, 0.84)
+const BUTTON_BG: Color = Color(8.0 / 255.0, 28.0 / 255.0, 48.0 / 255.0, 0.80)
 const SWING_BG: Color = Color(222.0 / 255.0, 1.0, 85.0 / 255.0, 0.863)
 const SWING_INK: Color = Color(23.0 / 255.0, 45.0 / 255.0, 50.0 / 255.0)
 const DEFAULT_WORDS: Dictionary = {"hit": "Hit", "serve": "Serve", "smash": "Smash", "lob": "Lob",
@@ -462,14 +465,18 @@ func _draw_tool_button(r: Rect2, name: StringName) -> void:
 	var down: bool = _tool_down == name
 	var c: Vector2 = r.get_center()
 	var rad: float = r.size.x * 0.5 * (0.92 if down else 1.0)
-	draw_circle(c, rad, Color(PANEL.r, PANEL.g, PANEL.b, 0.85 if down else PANEL.a), true, -1.0, true)
+	draw_circle(c, rad, Color(TOOL_BG, 0.95 if down else TOOL_BG.a), true, -1.0, true)
+	draw_arc(c, rad - 0.5, 0.0, TAU, 32, Color(1, 1, 1, 0.16), 1.0, true)
 	if name == &"pause":
-		_rr(Rect2(c.x - 5.0, c.y - 5.4, 3.2, 10.8), WHITE, 1.6)
-		_rr(Rect2(c.x + 1.8, c.y - 5.4, 3.2, 10.8), WHITE, 1.6)
+		_outline(Rect2(c.x - 4.9, c.y - 5.9, 3.5, 11.8), WHITE, 1.0, 1.2)
+		_outline(Rect2(c.x + 1.4, c.y - 5.9, 3.5, 11.8), WHITE, 1.0, 1.2)
 	else:
-		_outline(Rect2(c.x - 7.7, c.y - 4.6, 15.4, 11.0), WHITE, 3.0, 1.6)
-		draw_arc(c + Vector2(0.0, 0.9), 3.1, 0.0, TAU, 20, WHITE, 1.6, true)
-		draw_line(c + Vector2(-2.2, -5.2), c + Vector2(2.2, -5.2), WHITE, 1.8, true)
+		var body := PackedVector2Array([Vector2(-6.7, -4.0), Vector2(-4.5, -4.0), Vector2(-2.8, -6.5), Vector2(2.8, -6.5),
+			Vector2(4.5, -4.0), Vector2(6.7, -4.0), Vector2(8.1, -2.6), Vector2(8.1, 5.6), Vector2(6.7, 7.0), Vector2(-6.7, 7.0), Vector2(-8.1, 5.6), Vector2(-8.1, -2.6), Vector2(-6.7, -4.0)])
+		for i in body.size():
+			body[i] += c
+		draw_polyline(body, WHITE, 1.35, true)
+		draw_arc(c + Vector2(0.0, 1.1), 3.1, 0.0, TAU, 20, WHITE, 1.35, true)
 
 
 func _draw_tools() -> void:
@@ -489,13 +496,24 @@ func _draw_stick() -> void:
 	draw_circle(c + k, 22.1, Color(247.0 / 255.0, 1.0, 1.0, 0.72), true, -1.0, true)
 
 
-func _arrow_arc(c: Vector2, rad: float, a0: float, a1: float, col: Color, width: float) -> void:
-	draw_arc(c, rad, a0, a1, 18, col, width, true)
-	var tip: Vector2 = c + Vector2.from_angle(a1) * rad
-	var tangent: Vector2 = Vector2.from_angle(a1 + (PI * 0.5 if a1 > a0 else -PI * 0.5))
-	var side: Vector2 = tangent.orthogonal()
-	draw_line(tip, tip - tangent * 4.2 + side * 3.2, col, width, true)
-	draw_line(tip, tip - tangent * 4.2 - side * 3.2, col, width, true)
+## A ball's high arch with an arrow where it comes down.
+func _lob_icon(c: Vector2) -> void:
+	var line := PackedVector2Array()
+	for i in 17:
+		var u := i / 16.0
+		line.append(c + Vector2(-9.2, -2.4).bezier_interpolate(Vector2(-6.4, -21.0), Vector2(2.0, -21.0), Vector2(8.0, -4.4), u))
+	draw_polyline(line, WHITE, 1.5, true)
+	draw_polyline(PackedVector2Array([c + Vector2(8.7, -11.0), c + Vector2(8.0, -4.4), c + Vector2(1.8, -5.8)]), WHITE, 1.5, true)
+
+
+## Two arrows chasing each other: spin.
+func _spin_icon(c: Vector2) -> void:
+	for turn: float in [1.0, -1.0]:
+		var line := PackedVector2Array()
+		for i in 13:
+			line.append(c + Vector2.from_angle(deg_to_rad(lerpf(194.0, 344.0, i / 12.0))) * 7.3 * turn)
+		draw_polyline(line, WHITE, 1.4, true)
+		draw_polyline(PackedVector2Array([c + Vector2(7.4, -7.2) * turn, c + Vector2(7.4, -1.6) * turn, c + Vector2(1.8, -1.6) * turn]), WHITE, 1.4, true)
 
 
 func _small_button(r: Rect2, name: StringName, label: String, icon: int) -> void:
@@ -504,12 +522,10 @@ func _small_button(r: Rect2, name: StringName, label: String, icon: int) -> void
 	var rad: float = r.size.x * 0.5 * (0.93 if down else 1.0)
 	draw_circle(c, rad, Color(BUTTON_BG.r, BUTTON_BG.g, BUTTON_BG.b, 0.88 if down else BUTTON_BG.a), true, -1.0, true)
 	draw_arc(c, rad - 0.5, 0.0, TAU, 40, Color(1, 1, 1, 0.22), 1.0, true)
-	var ic: Vector2 = c + Vector2(0.0, -9.0)
 	if icon == 0:
-		_arrow_arc(ic + Vector2(-1.0, 5.0), 8.5, deg_to_rad(190.0), deg_to_rad(330.0), WHITE, 1.8)
+		_lob_icon(c)
 	else:
-		_arrow_arc(ic, 6.5, deg_to_rad(200.0), deg_to_rad(340.0), WHITE, 1.7)
-		_arrow_arc(ic, 6.5, deg_to_rad(20.0), deg_to_rad(160.0), WHITE, 1.7)
+		_spin_icon(c + Vector2(0.0, -8.8))
 	_text(label, c + Vector2(0.0, 12.0), 12.0, 700, WHITE, r.size.x + 4.0)
 
 
@@ -524,12 +540,18 @@ func _draw_shot_buttons() -> void:
 	if _charge > 0.0:
 		var col: Color = AMBER if _charge > 0.9 else WHITE
 		draw_arc(c, rad + 4.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(_charge, 0.0, 1.0), 48, col, 3.5, true)
-	# Racket: oval head with five holes, handle to the lower left.
-	var hc: Vector2 = c + Vector2(2.0, -12.5)
-	draw_arc(hc, 9.4, 0.0, TAU, 28, SWING_INK, 2.3, true)
-	for dp: Vector2 in [Vector2(-3.4, -3.0), Vector2(3.4, -3.0), Vector2(0, 0.2), Vector2(-3.4, 3.4), Vector2(3.4, 3.4)]:
-		draw_circle(hc + dp, 1.1, SWING_INK, true, -1.0, true)
-	draw_line(hc + Vector2(-6.4, 6.6), hc + Vector2(-12.0, 12.4), SWING_INK, 2.6, true)
+	draw_arc(c, rad - 0.5, 0.0, TAU, 48, Color(1, 1, 1, 0.35), 1.0, true)
+	# Racket: a drop-shaped head with holes, handle to the lower left.
+	var hc: Vector2 = c + Vector2(3.6, -12.8)
+	var down_left := Vector2(-0.76, 0.65)
+	var head := PackedVector2Array()
+	for i in 33:
+		var way := Vector2.from_angle(TAU * i / 32.0)
+		head.append(hc + way * (8.9 + 3.4 * pow(maxf(way.dot(down_left), 0.0), 5.0)))
+	draw_polyline(head, SWING_INK, 1.9, true)
+	for dp: Vector2 in [Vector2(-3.6, -2.2), Vector2(0.4, -4.4), Vector2(4.2, -2.6), Vector2(0.4, -0.2), Vector2(-3.4, 2.2), Vector2(4.0, 2.0), Vector2(0.2, 4.0)]:
+		draw_circle(hc + dp, 0.85, SWING_INK, true, -1.0, true)
+	draw_line(hc + down_left * 12.2, hc + down_left * 20.0, SWING_INK, 2.2, true)
 	var key: String = "serve" if _serve_mode else ("smash" if _high else "hit")
 	_text(words.get(key, key.capitalize()), c + Vector2(0.0, 15.5), 15.0, 700, SWING_INK, r.size.x - 6.0)
 

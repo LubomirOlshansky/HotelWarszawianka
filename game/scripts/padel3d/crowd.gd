@@ -14,6 +14,8 @@ const TOPS: Array[Color] = [Color("#d8d4ca"), Color("#b9b2a2"), Color("#2f5f7f")
 var tops: Array[Color] = TOPS
 ## Whether the near people throw shadows (one more call per pose in the shadow pass).
 var shadows := true
+## How far these people sink into the shade of the stand (0 to 1).
+var hush := 0.0
 var _places := {}
 
 
@@ -49,6 +51,7 @@ func finish() -> void:
 	var models := MODELS.instantiate()
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
+	mat.set_shader_parameter("hush", hush)
 	for pose: String in _places:
 		var people: Array = _places[pose]
 		var mm := MultiMesh.new()
