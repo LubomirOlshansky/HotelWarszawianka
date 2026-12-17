@@ -17,10 +17,13 @@ const Hud := preload("res://scripts/padel3d/match_hud.gd")
 const TICK := 1.0 / 120.0
 ## The most ticks one frame may catch up: after a hitch the match slows instead of jumping.
 const MAX_TICKS := 12
-## The timing bar shows the last BAR_TICKS before contact; the good release is 10 to 24 ticks early.
-const BAR_TICKS := 100.0
-const GOOD_EARLY := 24.0
-const GOOD_LATE := 10.0
+## The timing bar covers the last BAR_TICKS before contact; its lime zone is where a release counts
+## as clean, so it moves with the stroke: a volley is let go later than a smash.
+const BAR_TICKS := 108.0
+## "Hit now" comes this long before the best release.
+const CUE_TICKS := 29
+## |timing| under this reads "Perfect" and shows in lime; over it "Early" or "Late".
+const CLEAN := 0.34
 const POINT_WORDS := ["0", "15", "30", "40"]
 const LIME := Color("#deff55")
 const SHIRTS: Array[Color] = [Color("#f4f2ea"), Color("#0f7f78"), Color("#c2452d"), Color("#22303c")]
@@ -52,6 +55,8 @@ var _clock := 0.0
 var _was_ball := Vector3.ZERO
 var _was_at: Array[Vector2] = []
 var _over_for := -1.0
+## The hit hint teaches the first few balls only.
+var _hints_left := 8
 var _auto_seq := 0
 var _auto_wait := 0
 
@@ -347,9 +352,34 @@ func _show_play() -> void:
 	_hud.set_pressed(_controls.pressed)
 	var eta: int = sim.contact_eta(0) if sim.has_method("contact_eta") else -1
 	var mine := eta >= 0 and sim.phase == &"rally"
-	_hud.set_timing(mine, _word("your_ball", "Your ball"), 1.0 - minf(eta, BAR_TICKS) / BAR_TICKS,
-			1.0 - GOOD_EARLY / BAR_TICKS, 1.0 - GOOD_LATE / BAR_TICKS)
-	_hud.set_hint(_word("serve_hint", "Tap Serve or swipe") if serve else (_word("hit_hint", "Swipe or tap Hit") if mine else ""))
+	var best := 21 if high else (14 if eta < _bounce_eta() or _bounce_eta() < 0 else 17)
+	var title := _word("your_ball", "Your ball")
+	if not sim.players[0].releases.is_empty():
+		title = _word("ready", "Shot ready")
+	elif _controls.charge() > 0.0:
+		title = _word("release", "Release now")
+	elif eta <= best + CUE_TICKS:
+		title = _word("hit_now", "Hit now")
+	_hud.set_timing(mine and eta <= BAR_TICKS, title, 1.0 - eta / BAR_TICKS,
+			1.0 - (best + 28.0 * CLEAN) / BAR_TICKS, 1.0 - (best - 20.0 * CLEAN) / BAR_TICKS)
+	var hint := ""
+	if serve:
+		hint = _word("serve_hint", "Tap Serve or swipe")
+	elif mine and _hints_left > 0 and sim.players[0].releases.is_empty():
+		hint = _word("hit_hint", "Swipe or tap Hit")
+	_hud.set_hint(hint)
+
+
+## Ticks until the ball lands on our side, or -1: before it, the coming contact is a volley.
+func _bounce_eta() -> int:
+	if sim.bounces > 0:
+		return 0
+	var land: Vector3 = sim.landing()
+	if not land.is_finite() or land.z * sim.side_of(0) <= 0.0:
+		return -1
+	var v: Vector3 = sim.ball.velocity
+	var rest := maxf(sim.ball.position.y - 0.0335, 0.0)
+	return int((v.y + sqrt(maxf(v.y * v.y + 2.0 * 9.81 * rest, 0.0))) / 9.81 * 120.0)
 
 
 func _word(key: String, english: String) -> String:
@@ -365,18 +395,34 @@ func _on_event(e: Dictionary) -> void:
 				stats["your_hits"] += 1
 				if e["stroke"] == &"smash":
 					stats["smashes"] += 1
+				_show_shot(e)
 			stats["longest"] = maxi(stats["longest"], sim.rally_hits)
 		&"point":
 			_show_score()
 			var ours := int(e["team"]) == 0
-			_hud.show_point(_word("point_us", "Your point") if ours else _word("point_them", "Their point"),
-					_word(str(e["reason"]), str(e["reason"])))
+			_hud.show_point(_word("point_us", "Your point") if ours else _word("point_them", "Point lost"),
+					"%s · %d %s" % [_word(str(e["reason"]), str(e["reason"])), int(e["hits"]), _word("shots", "shots")], ours)
 		&"fault":
 			_hud.call_out(_word("fault", "Fault"), Color("#ff7a5c"))
 		&"call":
 			if e["reason"] == &"let":
 				_hud.call_out(_word("let", "Let"), LIME)
+			elif e["reason"] == &"receiver" and sim.side_of(0) == sim.side_of(int(e["player"])) and int(e["player"]) < 2:
+				var partner := str(info.get("partner", "Sol"))
+				_hud.call_out(partner + " · " + (_word("yours", "Yours!") if int(e["player"]) == 0 else _word("mine", "Mine!")), LIME)
 			_show_score()
+
+
+func _show_shot(e: Dictionary) -> void:
+	var kmh := int(round((e["velocity"] as Vector3).length() * 3.6))
+	var word := _word("serve", "Serve")
+	var clean := false
+	if e["stroke"] != &"serve":
+		_hints_left -= 1
+		var t := float(e.get("timing", 0.0))
+		clean = absf(t) < CLEAN
+		word = _word("perfect", "Perfect") if clean else (_word("late", "Late") if t > 0.0 else _word("early", "Early"))
+	_hud.show_shot("%s · %d km/h" % [word, kmh], clean)
 
 
 func _show_score() -> void:
