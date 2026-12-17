@@ -6378,6 +6378,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--padel-match[=HOUR]` | arcade padel (padel_match.gd): straight onto the DESKA court at HOUR (default 12; 20 is the floodlit night), the match plays itself, the game quits at its end |
 | `--padel-hall` | with `--padel-match`: the covered PALETY PADEL hall look (Błonia) instead of the open DESKA court |
 | `--padel-3d` | the 3D padel mode (padel3d/match3d.gd) is offered at both courts; with `--padel-match` the match opens in it at once |
+| `--padel-hand`, `--padel-seed=N` | with `--padel-match`: a person (or Autopilot) plays it with real input, dealt from seed N (default 3). 3D playtest: `--nosave --prebuilt --padel-match --padel-3d --padel-hand [--padel-hall]`; rematch is on the result screen, "Back to city" quits the game |
 | `--padel-log` | arcade padel: one line per point, the match's in and out, each of your taps (ring ms left) and hits (err ms in game time, clean, clean total) |
 | `--shisha-call` | shisha night (shisha.gd): Ivan rings now (ODBIERZ, then JADĘ!). With `--autopilot` the whole night plays itself: the call and the offer taken, the drive to Ivan, the courts and the lounge, the evening inside, both drop-offs, the result card (`--shisha-log`: `shisha: done: smoke, score N, +N zł +N respect`). Verify step `shisha-run` |
 | `--shisha-meet` | shisha night: the car at Ivan's kerb in 19. Dzielnica, Ivan gets in, on to Bogdan at the Żelazna court |
