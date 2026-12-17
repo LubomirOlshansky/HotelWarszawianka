@@ -131,7 +131,7 @@ func set_target(xz: Vector2, colour: Color, source := "", moving := false, show_
 		target_generation = generation_for(Vector3(xz.x, height, xz.y), source, moving)
 	destination = xz
 	_destination_colour = colour
-	target_height = height
+	target_height = Vector3(0.0, height, 0.0).y  # R17-G2: a Vector3's y is 32-bit; compare like with like
 	_target_source = source
 	if not show_pin or xz == Vector2.INF:
 		remove(ACTIVE_TARGET)
