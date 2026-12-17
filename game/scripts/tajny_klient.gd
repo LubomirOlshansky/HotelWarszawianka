@@ -48,6 +48,7 @@ extends "res://scripts/activity.gd"
 ## each, so palm_tasting.gd's beats hold it), Beehave not used.
 
 signal beat(id: String, how: String, at: float)
+signal opening_skipped
 
 const Crowds := preload("res://scripts/crowds.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
@@ -676,6 +677,7 @@ func chapter_skipped() -> void:
 	saved = Saved.NONE
 	if phase == Phase.RUN:
 		finish("skipped")
+	opening_skipped.emit()
 
 
 ## The initial call uses the reading and attention gate.
