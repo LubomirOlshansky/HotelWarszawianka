@@ -366,7 +366,6 @@ func _drive_lesson() -> void:
 	guide.free()
 	hud.free()
 	car.free()
-	director.free()
 	w.free()
 	back.free()
 	_summary.append("drive lesson")
