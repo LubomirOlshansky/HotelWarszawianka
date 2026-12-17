@@ -645,8 +645,7 @@ static func jumps(def: Dictionary, can_skip: bool) -> bool:
 ## The hello's extra line outside the hours: "O 21:00? Powiedz tak, a zegar przeskoczy." [pl, en]
 ## (the quest book's `hello_later`; a night friend's call by day says `call_night`).
 static func _later_words(def: Dictionary) -> Array:
-	var qb: GDScript = load("res://scripts/quest_book.gd")
-	return qb.fmt("hello_later", ["%d:00" % int(open_hour(def))])
+	return Activity.QuestBook.fmt("hello_later", ["%d:00" % int(open_hour(def))])
 
 
 ## The hour a closed questline opens (a few minutes past its first hour, so the clock is inside the
@@ -1079,9 +1078,8 @@ var _chapter_line: Array = []
 
 func _line_for(g: Dictionary) -> Array:
 	if g.id != _line_id:
-		var qb: GDScript = load("res://scripts/quest_book.gd")  # quest_book preloads this script
 		_line_id = g.id
-		_chapter_line = qb.fmt("star_chapter", [g.title, g.friend])
+		_chapter_line = Activity.QuestBook.fmt("star_chapter", [g.title, g.friend])
 	return _chapter_line
 
 

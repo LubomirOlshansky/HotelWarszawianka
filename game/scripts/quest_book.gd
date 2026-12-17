@@ -40,7 +40,6 @@ extends RefCounted
 const Lines := preload("res://scripts/quest_lines.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Ladder := preload("res://scripts/ladder.gd")
-const StoryQuests := preload("res://scripts/story_quests.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 
@@ -133,9 +132,11 @@ static func fmt(key: String, args: Array) -> Array:
 ## The `stories` facts for `tabs`: one per questline of `defs` (story_quests.gd, with main.gd's
 ## blurbs), open or closed at `clock` ([hour, weekday]), NEW while `intro` (wallet.gd) marks it.
 static func story_facts(defs: Array, clock: Array, intro: Dictionary) -> Array:
+	# StoryQuests preloads Activity, which preloads this script. Resolve it when building rows.
+	var story_quests: GDScript = load("res://scripts/story_quests.gd")
 	var out: Array = []
 	for d: Dictionary in defs:
-		if not StoryQuests.shown(d):
+		if not story_quests.shown(d):
 			# A gated questline (drift_event.gd before the first night meet): only RACES shows it, locked.
 			out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "locked": true,
 					"colour": d.get("colour", Lines.STORY_COLOUR)})
@@ -143,8 +144,8 @@ static func story_facts(defs: Array, clock: Array, intro: Dictionary) -> Array:
 		out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "blurb": d.get("blurb", ["", ""]),
 				"hello": d.get("hello", ["", ""]), "colour": d.get("colour", Lines.STORY_COLOUR), "at": d.get("at", Vector2.INF),
 				"can_call": (d.get("call", Callable()) as Callable).is_valid(),
-				"open": StoryQuests.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + str(d["id"])),
-				"when": [StoryQuests.when_text(d, true), StoryQuests.when_text(d, false)]})
+				"open": story_quests.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + str(d["id"])),
+				"when": [story_quests.when_text(d, true), story_quests.when_text(d, false)]})
 	return out
 
 
