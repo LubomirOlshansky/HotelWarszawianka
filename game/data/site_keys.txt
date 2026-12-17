@@ -28,6 +28,7 @@ atrium_plaza
 auditorium_maximum
 babka
 bagienski
+bankowy_east
 barbakan
 barka_barkas
 barka_biala
@@ -650,6 +651,7 @@ krasinski
 krasinski_ogrod
 krongold
 kruczk_towers
+landau
 lawrynowicz
 legia
 leszczynskich

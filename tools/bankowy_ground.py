@@ -6,7 +6,10 @@
 MAP_DIR defaults to game/map. Apply once to centrum.json, or use --check to verify
 the stamped markings without writing. bake_osm calls apply(out) next to centralna_ground.
 All coordinates come from the Plac Bankowy 3D Tiles top view (refs/bankowy_area/3dtiles/bankowy_area_top.png)
-and Street View inside the car park; roads, tram tracks and lane graphs stay untouched.
+and Street View inside the car park. Roads and tram tracks stay untouched. The 11 arrows are read by
+tools/lane_links.py as turn:lanes, so this pass runs BEFORE it (bake_osm.py, check_post_passes.py): three
+Plac Bankowy lane edges (1703, 2031, 3046) thereby get turn codes `tl`, and edge 2031's custom link `lk` is
+recomputed from them.
 Standard library only.
 """
 import json

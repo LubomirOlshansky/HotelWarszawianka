@@ -40,14 +40,15 @@ def passes(map_dir):
         ("object_fixes", lambda d: object_fixes.apply(d)),
         ("road_profiles", lambda d: road_profiles.apply(d, map_dir)),
         ("rail_covers", lambda d: rail_covers.apply(d, map_dir)),
+        # Plac Bankowy's car park markings and arrows (2026-12-16), stamped, replaces its own src; before
+        # lane_links, which reads the arrows as the approaches' turn codes
+        ("bankowy_ground", lambda d: bankowy_ground.apply(d)),
         ("lane_links", lambda d: lane_links.apply(d)),
         # W3 of the walls look (TD-25): on a typed map only its v2 fixes run, once (the stamp's v)
         ("object_types", lambda d: object_types.apply(d, map_dir)),
         ("parked_thin", lambda d: parked_thin.apply(d, map_dir)),
         ("varso_lot", lambda d: varso_lot.apply(d)),
         ("powisle_ground", lambda d: powisle_ground.apply(d)),
-        # Plac Bankowy's car park markings and arrows (2026-12-16), stamped, replaces its own src
-        ("bankowy_ground", lambda d: bankowy_ground.apply(d)),
         # The river up to the Bella Wiślana quay wall and the Patton steps (2026-12-11)
         ("quay_water", lambda d: quay_water.apply(d)),
         # The Platinum Towers' cores up to their wall strips (2026-12-11)
