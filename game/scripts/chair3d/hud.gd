@@ -6,6 +6,12 @@ extends Control
 ## tracks its own finger (multitouch); a finger that slides off keeps its pad until it lifts, as in the
 ## original. The pause sheet and the result card are drawn here too, with their buttons.
 
+## The sim's award names (race.gd `_award`) in Polish; English keeps the original's words.
+const AWARDS_PL := {
+	"Apex": "Wierzchołek", "Back Pay": "Wyrównanie", "Fast Track": "Szybka ścieżka", "Full Circle": "Pełne kółko",
+	"Handshake": "Uścisk dłoni", "Landing": "Lądowanie", "Overtime": "Nadgodziny", "Paper Cut": "Skaleczenie papierem",
+	"Refund": "Zwrot", "Transfer": "Przelew",
+}
 const Track := preload("res://scripts/chair3d/track.gd")
 const Race := preload("res://scripts/chair3d/race.gd")
 ## The host's words (chair_race.json `ui`): the payslip's rows arrive as [key, zł].
@@ -97,7 +103,8 @@ func event(e: Dictionary) -> void:
 	match str(e["type"]):
 		"pay":
 			var chain := int(e.get("chain", 1))
-			_say("%s%s  ·  %d PLN" % [str(e["key"]), " ×%d" % chain if chain > 1 else "", int(e["value"])])
+			var award: String = view.pl(AWARDS_PL.get(str(e["key"]), str(e["key"])), str(e["key"]))
+			_say("%s%s  ·  %d %s" % [award, " ×%d" % chain if chain > 1 else "", int(e["value"]), view.pl("zł", "PLN")])
 		"lap":
 			_say(view.pl("OKRĄŻENIE %d / 3", "LAP %d / 3") % int(e["lap"]))
 		"stage1", "stage2":
@@ -285,7 +292,7 @@ func _result_card(race: RefCounted, me: RefCounted) -> void:
 	var best := INF
 	for t: float in me.laps:
 		best = minf(best, t)
-	_text(view.pl("Najlepsze okrążenie %s  ·  premia %d PLN", "Best lap %s  ·  bonus %d PLN") % [clock_text(best), int(me.stats.get("bonus", 0))],
+	_text(view.pl("Najlepsze okrążenie %s  ·  premia %d zł", "Best lap %s  ·  bonus %d PLN") % [clock_text(best), int(me.stats.get("bonus", 0))],
 			Vector2(x + 86 * _k, y + 10 * _k), 12, MUTED, _font)
 	y += 34 * _k
 	var rows: Array = view.slip.get("rows", [])

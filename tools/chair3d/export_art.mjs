@@ -9,7 +9,7 @@
 import {resolve, join} from 'node:path';
 import {writeFileSync, mkdirSync, readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
-const LOW = process.argv.includes('--low');
+const LOW = process.argv.includes('--low');  // --only=floor,office,rider,chair: just those parts
 const [REF, OUT] = process.argv.slice(2).filter(a => !a.startsWith('--')).map(p => resolve(p));
 if (!REF || !OUT) { console.error('usage: node export_art.mjs REFDIR OUTDIR'); process.exit(2); }
 const need = createRequire(join(REF, 'package.json'));
@@ -31,15 +31,35 @@ const patches = {
     ['batch(new T.PlaneGeometry(1,1).rotateX(-half),600,shade)', 'batch(new T.PlaneGeometry(1,1).rotateX(-half),20000,shade)'],
     ['batch(v,280,printed)', 'batch(v,8000,printed)'],
   ],
+  // The floor's moving pieces are handed to the exporter, which writes them apart from the flattened floor.
+  'src/world.js': [
+    [' return function updateWorld(time,riders,state,badgeUntil=0){', ' globalThis.__dyn={glassDoor,lamp,director,speaker,sculpture,revolve,flicker,jammed0:jammed[0],jammed1:jammed[1]}\n return function updateWorld(time,riders,state,badgeUntil=0){'],
+  ],
+  // The lift lobby (the menu's room): its scene and sliding doors are handed to the exporter.
+  'src/lift.js': [
+    [' return (r,t,dt,opts,opening)=>{', ' globalThis.__lobby={scene,doors}\n return (r,t,dt,opts,opening)=>{'],
+  ],
+  // A rider's joints get names, so the native rig (game/scripts/chair3d/rider_rig.gd) finds and poses them.
+  'src/rider.js': [
+    [' // Collapse adjacent solid parts', " body.name='body';axle.name='axle';seat.name='seat';torso.name='torso';head.name='head';eyes.name='eyes';" +
+      "pupils.name='pupils';brows.name='brows';mouth.name='mouth';tail.name='tail';locks.name='locks';briefcase.name='briefcase';" +
+      "screenLid.name='screenLid';badge.name='badge';necktie.name='necktie';silk.name='silk';belly.name='belly';bag.name='bag';" +
+      "fabric.name='fabric';for(const l of legs){const k=l.s<0?'L':'R';l.thigh.name='thigh'+k;l.shin.name='shin'+k;l.foot.name='foot'+k}" +
+      "for(const a of arms){const k=a.s<0?'L':'R';a.arm.name='arm'+k;a.elbow.name='elbow'+k;a.hand.name='hand'+k}" +
+      "casters.forEach((c,i)=>{c.pivot.name='pivot'+i;c.spin.name='spin'+i});\n // Collapse adjacent solid parts"],
+    ['many.castShadow=!low;many.receiveShadow=!low;many.boundingSphere', "many.name='caster_'+key;many.castShadow=!low;many.receiveShadow=!low;many.boundingSphere"],
+    ['proxy.visible=false', "proxy.visible=false;proxy.name='proxy'"],
+  ],
 };
 const entry = readFileSync(new URL('./export_entry.js', import.meta.url), 'utf8');
 const bundle = await build({stdin: {contents: entry, resolveDir: REF, loader: 'js'}, bundle: true, write: false, format: 'iife',
   target: 'es2022', loader: {'.mp3': 'dataurl', '.bin': 'binary', '.gz': 'binary'},
   plugins: [{name: 'patch', setup(b) {
-    b.onLoad({filter: /src\/office\.js$/}, a => {
+    b.onLoad({filter: /src\/(office|rider|world|lift)\.js$/}, a => {
+      const key = 'src/' + a.path.split('/').pop();
       let s = readFileSync(a.path, 'utf8');
-      for (const [from, to] of patches['src/office.js']) {
-        if (!s.includes(from)) throw Error('office.js patch not found: ' + from);
+      for (const [from, to] of patches[key]) {
+        if (!s.includes(from)) throw Error(key + ' patch not found: ' + from);
         s = s.replace(from, to);
       }
       return {contents: s, loader: 'js'};
@@ -50,7 +70,8 @@ const page = await browser.newPage();
 page.on('console', m => console.log('page:', m.text().slice(0, 300)));
 page.on('pageerror', e => console.log('page error:', e.message));
 await page.setContent('<html><body></body></html>');
-await page.addScriptTag({content: 'globalThis.__low=' + LOW + ';'});
+const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7);
+await page.addScriptTag({content: 'globalThis.__low=' + LOW + ';globalThis.__only=' + JSON.stringify(ONLY) + ';'});
 await page.addScriptTag({content: bundle.outputFiles[0].text});
 const parts = await page.evaluate(async () => await globalThis.exportParts());
 mkdirSync(OUT, {recursive: true});

@@ -9,6 +9,7 @@ import {createOffice} from './src/office.js';
 import {createWarsaw} from './src/warsaw.js';
 import {LAYOUT} from './src/office-layout.js';
 import {createRider} from './src/rider.js';
+import {lobby} from './src/lift.js';
 import {at, wrap, L} from './src/track.js';
 
 const CHUNK = 24;            // metres of track per culling chunk
@@ -120,8 +121,9 @@ function fakeRace(props, s = 0) {
 
 globalThis.exportParts = async () => {
   const out = {};
+  const only = globalThis.__only || '';
   // 1. The floor: shell, finishes, glass, lighting fixtures, archives and the skyline.
-  {
+  if (!only || only.includes('floor')) {
     const scene = new T.Scene();
     const update = createWorld(T, scene, LOW);
     createProps(T, scene, LOW);
@@ -130,6 +132,22 @@ globalThis.exportParts = async () => {
     update(0, race.riders, 'race', 0);
     const cam = new T.PerspectiveCamera(53, 16 / 9, .035, 225); cam.position.set(0, 1.4, 3);
     sky(cam, 'race', 0, 16 / 9);
+    // The moving pieces (the boardroom's sliding glass door and its lamp, the director and the speaker, the
+    // atrium sculpture, the revolving planter, the flickering board, the two jammed paper stacks): each in
+    // its own frame under a node of its name, for stage.gd to move.
+    const dyn = new T.Group();
+    scene.updateMatrixWorld(true);
+    for (const [name, o] of Object.entries(globalThis.__dyn || {})) {
+      if (!o) continue;
+      const holder = new T.Group(); holder.name = name;
+      o.matrixWorld.decompose(holder.position, holder.quaternion, holder.scale);
+      const was = o.visible; o.visible = true;
+      const flat = flatten(o, null, o.matrixWorld.clone());
+      o.visible = was;
+      holder.add(flat); dyn.add(holder);
+      o.removeFromParent();
+    }
+    out.dynamic = await glb(dyn);
     const floor = new T.Group(), city = new T.Group();
     for (const c of [...scene.children]) {
       if (/warsaw|city|skyline|sky/i.test(c.name)) city.add(c); else floor.add(c);
@@ -139,7 +157,7 @@ globalThis.exportParts = async () => {
     console.log('floor children', floor.children.map(c => c.name).join(', '), '| city', city.children.map(c => c.name).join(', '));
   }
   // 2. The office: desks, people, screens and plants (without the furniture the race can strike).
-  {
+  if (!only || only.includes('office')) {
     globalThis.__exportAll = true;
     const scene = new T.Scene();
     const update = createOffice(T, scene, LOW);
@@ -171,13 +189,26 @@ globalThis.exportParts = async () => {
     }
     out.props = await glb(props);
   }
+  // 5. The lift lobby where the menu stands: the room flattened, its two lift doors apart (doorL, doorR).
+  if (!only || only.includes('lobby')) {
+    lobby(T, {scene: {environment: null}, low: LOW, model: () => ({root: new T.Group(), update() {}, empty() {}})});
+    const {scene, doors} = globalThis.__lobby;
+    const room = new T.Group(); room.name = 'lobby';
+    doors.forEach((d, i) => {
+      const holder = new T.Group(); holder.name = i ? 'doorR' : 'doorL';
+      holder.position.copy(d.position); d.removeFromParent();
+      d.position.set(0, 0, 0); holder.add(d); room.add(holder);
+    });
+    room.add(flatten(scene, null));
+    out.lobby = await glb(room);
+  }
   // 4. The riders: each of the ten employees on the stock chair, and the six chairs empty.
-  for (let id = 0; id < 10; id++) {
+  if (!only || only.includes('rider')) for (let id = 0; id < 10; id++) {
     const m = createRider(T, id, 0, LOW, []);
     m.root.name = 'rider_' + id;
     out['rider_' + id] = await glb(deinstance(m.root));
   }
-  for (let chair = 0; chair < 6; chair++) {
+  if (!only || only.includes('chair')) for (let chair = 0; chair < 6; chair++) {
     const m = createRider(T, 8, chair, LOW, []);
     m.empty(true);
     m.root.name = 'chair_' + chair;
@@ -192,6 +223,18 @@ function deinstance(root) {
   const list = [];
   root.traverse(o => { if (o.isInstancedMesh) list.push(o); });
   const white = new T.Color(1, 1, 1), m = new T.Matrix4();
+  // The five casters keep their joints (pivot<i>, its wheel spin<i>): each gets its own copy of the batched
+  // caster, so the rig can swivel and roll them. The batch's matrices equal those joints' frames.
+  const pivots = list.find(o => o.name === 'caster_pivot'), wheels = list.find(o => o.name === 'caster_spin');
+  if (pivots && wheels) {
+    for (let j = 0; j < pivots.count; j++) {
+      const pivot = root.getObjectByName('pivot' + j), spin = root.getObjectByName('spin' + j);
+      pivot.add(toMesh(bakeLocal(pivots.geometry), [pivots.material].flat()[0], 'pivot_mesh'));
+      spin.add(toMesh(bakeLocal(wheels.geometry), [wheels.material].flat()[0], 'spin_mesh'));
+    }
+    pivots.removeFromParent(); wheels.removeFromParent();
+    list.splice(list.indexOf(pivots), 1); list.splice(list.indexOf(wheels), 1);
+  }
   for (const o of list) {
     const buf = newBuf();
     for (let j = 0; j < o.count; j++) {
@@ -204,6 +247,13 @@ function deinstance(root) {
     o.parent.add(mesh); o.removeFromParent();
   }
   return root;
+}
+
+/** A geometry as a plain buffer in its own frame. */
+function bakeLocal(geo) {
+  const buf = newBuf();
+  bakeInstance(geo, new T.Matrix4(), new T.Color(1, 1, 1), buf);
+  return buf;
 }
 
 /** The instances drawn in scene `a` but not in `b` (same batches in the same order), as a new group. */

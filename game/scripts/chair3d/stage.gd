@@ -11,6 +11,7 @@ extends Node3D
 ## culled in 24 m chunks.
 
 const Track := preload("res://scripts/chair3d/track.gd")
+const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
 const ART := "res://art/chair3d/"
 
 ## Reference look: background, fog, light colours and intensities (three.js units).
@@ -49,6 +50,13 @@ var riders: Array[Node3D] = []
 ## Per slot: its meshes, faded when the rider sits between the camera and the player (stage.js `draw`).
 var _meshes: Array = []
 var _prev: Array = []
+## The floor's moving pieces by name (dynamic.scn), and the boardroom lamp's own material.
+var _dyn := {}
+var _lamp: Material
+## Per slot: the rig that poses its rider (rider_rig.gd).
+var _rigs: Array = []
+var _time := 0.0
+var _state := "race"
 var props: Array[Node3D] = []
 var _pulse := 0.0
 var _lift := 0.0
@@ -74,6 +82,19 @@ func build(race: RefCounted) -> void:
 					var mat := m.mesh.surface_get_material(i) as BaseMaterial3D
 					if mat != null:
 						mat.disable_fog = true
+	var ds: PackedScene = load(ART + "dynamic.scn")
+	if ds != null:
+		var root := ds.instantiate()
+		add_child(root)
+		for what in ["glassDoor", "lamp", "director", "speaker", "sculpture", "revolve", "flicker", "jammed0", "jammed1"]:
+			_dyn[what] = root.find_child(what, true, false)
+		var lamp: Node = _dyn.get("lamp")
+		if lamp != null:
+			var mesh := lamp.find_children("*", "MeshInstance3D", true, false)
+			if not mesh.is_empty():
+				_lamp = (mesh[0] as MeshInstance3D).get_active_material(0)
+				_lamp = _lamp.duplicate() if _lamp != null else StandardMaterial3D.new()
+				(mesh[0] as MeshInstance3D).material_override = _lamp
 	var ps: PackedScene = load(ART + "props.scn")
 	if ps != null:
 		var root := ps.instantiate()
@@ -86,9 +107,14 @@ func build(race: RefCounted) -> void:
 		var node: Node3D = scene.instantiate() if scene != null else Node3D.new()
 		add_child(node)
 		riders.append(node)
+		var rig := RiderRig.new()
+		rig.setup(node, int(r.id), int(r.chair), reduced)
+		_rigs.append(rig)
 		_meshes.append(node.find_children("*", "GeometryInstance3D", true, false))
 		_prev.append([r.s, r.x, r.y, r.yaw])
 	camera = Camera3D.new()
+	# The project interpolates physics; this camera is placed every drawn frame, so it must not be.
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	camera.near = 0.035
 	camera.far = 2400.0
 	camera.fov = FOV
@@ -162,6 +188,7 @@ func remember(race: RefCounted) -> void:
 
 ## Draws `race` at blend `alpha` between the last two ticks; `dt` the frame's wall time.
 func draw(race: RefCounted, alpha: float, dt: float, state := "race") -> void:
+	_state = state
 	for i in riders.size():
 		var r: RefCounted = race.riders[i]
 		var p: Array = _prev[i]
@@ -172,6 +199,12 @@ func draw(race: RefCounted, alpha: float, dt: float, state := "race") -> void:
 		var a: PackedFloat64Array = track.at(s, x)
 		riders[i].position = Vector3(a[0], y, a[1])
 		riders[i].rotation = Vector3(0.0, a[4] + yaw, 0.0)
+	_time += dt
+	var me0: RefCounted = race.riders[0]
+	for i in riders.size():
+		var k: RefCounted = race.riders[i]
+		_rigs[i].update(k, _time, dt, absf(track.diff(k.s, me0.s)))
+	_draw_world(race)
 	_draw_props(race)
 	var me: RefCounted = race.riders[0]
 	_obstruction(race, dt)
@@ -201,6 +234,66 @@ func _obstruction(race: RefCounted, dt: float) -> void:
 		if b.flip and absf(track.diff(b.s, me.s)) < 4.0:
 			obstruction += .41
 	_lift += (minf(.83, obstruction) - _lift) * (1.0 - exp(-dt * 5.7))
+
+
+## The floor's moving pieces, as the reference's `updateWorld` moves them: the boardroom's glass door
+## slides open five seconds in every eight (or while a badge holds it) with its lamp green, amber at the
+## end and red when shut; the director watches the inspection from lap 2; the speaker steps aside for
+## passing chairs; the atrium sculpture and the planter turn; the board flickers in the countdown; a
+## chair squashes the paper stacks it rolls over.
+func _draw_world(race: RefCounted) -> void:
+	if _dyn.is_empty():
+		return
+	var r: RefCounted = race.riders[0]
+	var t: float = race.time
+	var s: float = track.wrap_s(r.s)
+	var active: bool = r.lap > 1 or race.appeal
+	var phase := fmod(t + 2.0, 8.0)
+	var open: bool = t < race.badge_until or phase < 5.0
+	var door: Node3D = _dyn.get("glassDoor")
+	if door != null:
+		var slide := 1.0 if open else maxf(0.0, maxf(1.0 - (phase - 5.0) * 4.5, (phase - 7.77) / .23))
+		var ll: PackedFloat64Array = track.at(226.0, 2.95)
+		door.position = Vector3(ll[0] + cos(ll[4]) * 4.39 * slide, 0.0, ll[1] - sin(ll[4]) * 4.39 * slide)
+		door.visible = slide < 1.0 and not (s >= 226.0 and s < 232.0 and r.x > .82)
+	if _lamp is BaseMaterial3D:
+		(_lamp as BaseMaterial3D).albedo_color = (Color("#84ffad") if phase < 3.96 else Color("#ffbc47")) if open else Color("#ff4139")
+	var director: Node3D = _dyn.get("director")
+	if director != null:
+		var look := active and s >= 281.0 and s <= 321.0
+		var attention := minf(1.0, minf((s - 281.0) / 4.0, (321.0 - s) / 4.0)) if look else 0.0
+		var m: PackedFloat64Array = track.at(310.0, 6.48 - .77 * attention)
+		director.visible = active
+		director.position = Vector3(m[0], 0.0, m[1])
+		director.rotation.y = m[4] - PI / 2.0 + .035 * sin(2.0 * t)
+	var speaker: Node3D = _dyn.get("speaker")
+	if speaker != null:
+		var lane := 4.86
+		for k: RefCounted in race.riders:
+			lane = maxf(lane, 4.86 + .25 * clampf((8.0 - absf(track.diff(k.s, 239.0))) / 4.0, 0.0, 1.0))
+		var sp: PackedFloat64Array = track.at(239.0, lane)
+		speaker.position = Vector3(sp[0], 0.0, sp[1])
+		speaker.rotation.y = sp[4] - .89 + .18 * sin(t * 2.7)
+	if _dyn.get("sculpture") != null:
+		(_dyn["sculpture"] as Node3D).rotation.y = t * .22
+	if _dyn.get("revolve") != null:
+		(_dyn["revolve"] as Node3D).rotation.y = t * .71
+	if _dyn.get("flicker") != null:
+		(_dyn["flicker"] as Node3D).visible = _state != "count" or fmod(t * 8.6, 1.0) > .33
+	for j in 2:
+		var b: Node3D = _dyn.get("jammed%d" % j)
+		if b == null:
+			continue
+		var a := 151.0 if j == 1 else 145.0
+		var x := -2.5 if j == 1 else -.6
+		b.visible = j == 0 or active
+		var f := 1.0
+		for k: RefCounted in race.riders:
+			var d: float = track.diff(k.s, a)
+			if d >= -.38 and d < 2.8 and absf(k.x - x) < 1.17:
+				f = maxf(.03, (d - 1.5) / 1.3)
+				break
+		b.scale.y = f
 
 
 func _draw_props(race: RefCounted) -> void:
