@@ -33,6 +33,7 @@ shader_type spatial;
 #include "res://shaders/night.gdshaderinc"
 
 global uniform float rain;
+global uniform float snow_cover;
 uniform float clouds = 0.18;
 // Pedestrians swing their legs; vehicles leave this at 0.
 uniform float walk = 0.0;
@@ -45,6 +46,8 @@ varying vec3 glow;
 varying float blink;
 // Loop 3g-1 SIREN: x 0 none, 1 off, 2 flashing; y the beat's shift; z flashes a second.
 varying vec3 siren;
+varying float fixed_part;
+varying vec3 world_n;
 
 const vec3 TROUSERS[4] = vec3[](vec3(0.18, 0.22, 0.33), vec3(0.12, 0.12, 0.13), vec3(0.42, 0.40, 0.37), vec3(0.55, 0.45, 0.32));
 
@@ -126,6 +129,7 @@ void vertex() {
 		VERTEX = vec3(0.0);
 	}
 	tint = c;
+	fixed_part = float(part == 1 && shape == 0);
 	// A pedestrian's alpha of 2 or more (trains.gd STAND_A): one waiting on a platform, standing still.
 	if (walk > 0.0 && abs(UV.y) > 0.5 && INSTANCE_CUSTOM.a < 2.0) {
 		float phase = TIME * 9.0 + float(INSTANCE_ID) * 1.7;
@@ -138,10 +142,23 @@ void vertex() {
 		VERTEX.y += sin(w * 0.7 + 1.3) * sway * 0.35 * arm;
 	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 void fragment() {
-	ALBEDO = tint * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);
+	vec3 col = tint;
+	// Winter (F 2026-12-17, shrubs staying summer green in Zima): poured dressing's shrubs (a green fixed part) go dull frosted green with a
+	// dusting on top, as building.gdshader does for hedges; other colours keep a light top dusting.
+	if (snow_cover > 0.001 && fixed_part > 0.5) {
+		float s_green = step(col.r * 1.3 + 0.002, col.g) * step(col.b * 1.3, col.g);
+		float s_cold = smoothstep(0.0, 0.3, snow_cover);
+		float s_lum = dot(col, vec3(0.3, 0.59, 0.11));
+		col = mix(col, vec3(s_lum) * vec3(0.86, 0.94, 0.84) * 0.72, s_green * s_cold * 0.8);
+		float s_up = smoothstep(0.55, 0.85, world_n.y);
+		float s_on = s_up * s_green * smoothstep(0.2, 0.9, snow_cover) * 0.75;
+		col = mix(col, vec3(0.80, 0.84, 0.90), s_on);
+	}
+	ALBEDO = col * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);
 	ROUGHNESS = 0.7;
 	SPECULAR = 0.3;
 	vec3 em = vec3(0.0);
