@@ -3428,8 +3428,9 @@ func _drive(d: Driver, dt: float) -> void:
 		_back_begin(d, minf(leader_gap, player_gap))
 	if d.route.is_empty() and not d.held:
 		d.still = d.still + dt if d.v < 0.3 else 0.0
-		d.squeeze -= dt
-		if d.still > KNOT_STILL and d.squeeze <= 0.0 and d.visible and d.halt_e < 0 and not d.parked and not d.persistent \
+		if not racer:
+			d.squeeze -= dt  # (a racer's own squeeze runs down in `_race_overtake`)
+		if not racer and d.still > KNOT_STILL and d.squeeze <= 0.0 and d.visible and d.halt_e < 0 and not d.parked and not d.persistent \
 				and not d.ghost and (d.in_conn or _red_ahead(d) == INF):
 			# A gridlock in view (a ring of full queues across short streets: nobody can move, and
 			# a car in view is never released): the one that has stood longest drives through the
