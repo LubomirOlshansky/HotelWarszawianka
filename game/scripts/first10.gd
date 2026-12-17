@@ -1220,6 +1220,21 @@ static func input_id(prefix: String, scheme: int, pad: bool, keys: bool) -> Stri
 	return prefix + ("_point" if point else "_gas")
 
 
+## The words of lesson step `id` for the controls and language in use, rebuilt only when one of them
+## changes (not every frame): [words, title], keyed by `_lesson_words_key`.
+var _lesson_words_key := ""
+var _lesson_words_cache: Array = ["", ""]
+
+
+func _lesson_words(id: String) -> String:
+	var key := "%s|%d|%s|%s|%s" % [id, int(hud.scheme), str(hud.pad_mode), str(hud.touch_off), str(Lang.code)]
+	if key != _lesson_words_key:
+		_lesson_words_key = key
+		_lesson_words_cache = [Gamepad.fmt(Hints.words_of(input_id(id, int(hud.scheme), bool(hud.pad_mode), bool(hud.touch_off)))),
+				Hints.words_of(id + "_title")]
+	return _lesson_words_cache[0]
+
+
 ## The lesson samples the controls after the ordinary drive path applies them to the car.
 func _lesson_frame(dt: float) -> void:
 	if _lesson_step < 0 or hud == null or car == null:
@@ -1235,12 +1250,12 @@ func _lesson_frame(dt: float) -> void:
 		_lesson_hold = 0.0
 		return
 	var id: String = LESSON_STEPS[_lesson_step]
-	var words := Gamepad.fmt(Hints.words_of(input_id(id, int(hud.scheme), bool(hud.pad_mode), bool(hud.touch_off))))
+	var words := _lesson_words(id)
 	var target := "gas" if _lesson_step == 0 else "brake"
 	if int(hud.scheme) != DriveControls.CLASSIC or not hud.spotlight_target_rect(target).has_area():
 		target = "car"
 	var already_up: bool = hud.lesson_step() == _lesson_step
-	if not hud.lesson_coach(_lesson_step, target, Hints.words_of(id + "_title"), words):
+	if not hud.lesson_coach(_lesson_step, target, _lesson_words_cache[1], words):
 		return
 	if not _lesson_seen:
 		_lesson_seen = true
