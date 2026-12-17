@@ -8,6 +8,8 @@ extends Control
 
 const Track := preload("res://scripts/chair3d/track.gd")
 const Race := preload("res://scripts/chair3d/race.gd")
+## The host's words (chair_race.json `ui`): the payslip's rows arrive as [key, zł].
+const Sim := preload("res://scripts/chair_sim.gd")
 
 const INK := Color("#07392f")
 const MUTED := Color("#48665b")
@@ -267,11 +269,15 @@ func _result_card(race: RefCounted, me: RefCounted) -> void:
 			Vector2(x + 86 * _k, y + 10 * _k), 12, MUTED, _font)
 	y += 34 * _k
 	var rows: Array = view.slip.get("rows", [])
-	for row: Array in rows:
-		_text(view.pl(str(row[0]), str(row[1])), Vector2(x, y), 13, INK, _font)
-		_text_right("%+d zł" % int(row[2]), Vector2(r.end.x - 22 * _k, y), 13, INK)
+	if bool(view.slip.get("practice", false)):
+		_text(view.pl("Po godzinach: trening, bez wypłaty", "After hours: practice, unpaid"), Vector2(x, y), 13, MUTED, _font)
 		y += 20 * _k
-	if view.slip.has("total"):
+	for row: Array in rows:
+		var words: Array = Sim.ui(str(row[0]))
+		_text(view.pl(str(words[0]), str(words[1])) if words.size() >= 2 else str(row[0]), Vector2(x, y), 13, INK, _font)
+		_text_right("%+d zł" % int(row[row.size() - 1]), Vector2(r.end.x - 22 * _k, y), 13, INK)
+		y += 20 * _k
+	if view.slip.has("total") and not bool(view.slip.get("practice", false)):
 		draw_line(Vector2(x, y - 12 * _k), Vector2(r.end.x - 22 * _k, y - 12 * _k), Color(INK, .4), 1.0)
 		_text(view.pl("Razem", "Total"), Vector2(x, y + 4 * _k), 14, INK, _bold)
 		_text_right("%d zł" % int(view.slip["total"]), Vector2(r.end.x - 22 * _k, y + 4 * _k), 14, INK)

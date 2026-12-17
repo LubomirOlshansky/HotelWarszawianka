@@ -939,6 +939,11 @@ func _dev_page(body: Control) -> Control:
 	perf_row.add_child(chairs)
 	_heading(tests[1], "Gadatliwość miasta", "City chattiness")
 	_segments(tests[1], "chatter", CHATTER)
+	# Circle Back (chair_race.gd, scripts/chair3d/): the Spire's lift offers floor 38, the 3D race, beside 45.
+	_heading(tests[1], "Krzesła 3D", "Chairs 3D")
+	_segments(tests[1], "chairs_3d", ON_OFF)
+	for b: Button in _groups["chairs_3d"]:
+		b.custom_minimum_size.x = touch * 1.05
 	# Stats thread 2026-11-21: the tester's own phone, so the anonymous stats can leave it out.
 	_heading(tests[2], "Urządzenie testowe", "Test device (stats)")
 	_segments(tests[2], "test_device", ON_OFF)

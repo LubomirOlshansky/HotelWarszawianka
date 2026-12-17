@@ -27,6 +27,8 @@ enum Phase {OFF, COUNT, RACE, COAST, CARD, PAUSED}
 const COUNT_S := 3.0
 ## After the line the race runs on this long before the card (main.js `finish`: 1.12 s).
 const COAST_S := 1.12
+## A test pilot's card stays this long before LIFT DOWN.
+const AUTO_CARD_S := 2.0
 ## Denis Litvinov, the player's own colleague on the menu (people[8]).
 const DENIS := 8
 
@@ -43,7 +45,7 @@ var kit := 0
 var auto := ""
 ## A scripted card stays up (shots) instead of waiting for a button.
 var hold_card := false
-## (name, gain_db, pitch) -> void, the host's one-shot player; unset, the floor is silent.
+## (name, gain_db, pitch) -> void, a one-shot player for the floor's own sounds; unset, the floor is silent.
 var sound := Callable()
 
 var race: RefCounted
@@ -197,6 +199,12 @@ func _process(dt: float) -> void:
 			if _coast >= COAST_S:
 				phase = Phase.CARD
 				_release()
+		Phase.CARD:
+			# A test pilot's card closes by itself (the visit's goodbye follows), unless it is held for shots.
+			_coast += dt
+			if _pilot != null and not hold_card and _coast >= COAST_S + AUTO_CARD_S:
+				leave()
+				return
 	var alpha: float = clock.alpha() if phase == Phase.RACE or phase == Phase.COAST else 1.0
 	var mode := "count" if phase == Phase.COUNT else "race"
 	stage.draw(race, alpha, dt if phase != Phase.PAUSED else 0.0, mode)
