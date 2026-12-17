@@ -4676,6 +4676,7 @@ func _open_full_map() -> void:
 		hints.did["map"] = 1
 		hints.dirty = true
 	hud.full_map.hospitals = missions != null and missions.has_target()  # only a rescue needs them
+	hud.full_map.apply_season(weather != null and weather.season == weather.SEASON_WINTER)  # the snowflake follows the Settings row
 	hud.full_map.tod = tod  # the map's clock, its watch and its looks (F 2026-11-19, game_time.gd)
 	if fullmap_span > 0.0:
 		hud.full_map.show_span(fullmap_span)
@@ -4806,6 +4807,9 @@ func _wire_full_map() -> void:
 		return
 	hud.full_map.closed.connect(_close_full_map)
 	hud.full_map.teleport.connect(_teleport_from_map)
+	hud.full_map.season_toggled.connect(func(winter: bool) -> void:  # F 2026-12-17: Lato / Zima from the map
+		weather.set_season(weather.SEASON_WINTER if winter else weather.SEASON_SUMMER)
+		settings.save())
 	# Astra bug hunt 2026-12-07 C16: rebuild QUESTS from the clock after a watch or look change.
 	hud.full_map.time_changed.connect(func() -> void: _fill_map_list(_quest_entries()))
 	hud.full_map.quest_picked.connect(_on_quest_picked)
