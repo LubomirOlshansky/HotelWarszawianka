@@ -3450,7 +3450,7 @@ func status_metres(owner: int, metres: int, goal: Vector2) -> String:
 	_display_goal = goal
 	_display_metres = metres
 	var word := distance_text(metres)
-	if is_same(owner, _status_facts.get("owner")) and goal == _status_facts.get("goal", goal) and _status_distance.text != "":
+	if is_same(owner, _status_facts.get("owner")) and goal == _status_facts.get("goal", goal) and _status_facts.has("metres"):
 		_status_distance.text = word
 		_status_facts["distance"] = word
 		_status_facts["metres"] = metres
@@ -3785,8 +3785,7 @@ func add_speech(b: Bubbles) -> void:
 
 
 ## The mission target as seen on screen (`at` in screen pixels); an arrow on the screen edge
-## points to it when it's off screen. The road arrow (2026-12-03): the label's metres become the
-## road's while the guide has a route.
+## points to it when it's off screen. The label comes from the route display or the activity.
 func set_target(at: Vector2, label: String, colour: Color, show: bool) -> void:
 	colour = Access.tint(colour)  # colour-safe (access.gd)
 	if show or _target_visible:
@@ -6774,8 +6773,7 @@ func status_rect() -> Rect2:
 const EDGE_ARROW := 13.5
 
 
-## Where the target pointer may stand: the safe area inset 28 pt, below the top row and the
-## status panel.
+## Where the target pointer may stand: the safe area inset 28 pt, below the top row.
 func _target_inside() -> Rect2:
 	var margin := 28.0 * pt
 	var top := _row_bottom() + 24.0 * pt
@@ -6804,6 +6802,8 @@ func edge_pointer() -> Dictionary:
 	# Scale the line from the centre so it ends on the inset screen edge.
 	var t := minf((inside.size.x * 0.5) / maxf(absf(d.x), 0.001), (inside.size.y * 0.5) / maxf(absf(d.y), 0.001))
 	var tip := _edge_spot(centre + d * t, inside, w, h, a)
+	if not tip.is_finite():
+		return {}
 	var dir := (_aim(tip) - tip).normalized()
 	var c := _edge_label_centre(tip, dir, w, h, a)
 	return {"tip": tip, "dir": dir, "label": Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h))}
@@ -6855,13 +6855,11 @@ func _edge_spot(tip: Vector2, inside: Rect2, w: float, h: float, a: float) -> Ve
 	var blocks := _blocks(false)
 	if _car_screen.is_finite():
 		blocks.append(Rect2(_car_screen - Vector2(20.0, 16.0) * pt, Vector2(40.0, 32.0) * pt))  # PT-97
-	if blocks.is_empty():
-		return tip
 	var hard := _pedal_rects()
 	# Along the left and right edges the tip moves up and down; along the top and bottom, sideways.
 	var along := Vector2(0, 1) if absf(tip.x - inside.position.x) < 0.5 or absf(tip.x - inside.end.x) < 0.5 else Vector2(1, 0)
 	var step := 12.0 * pt
-	var best := tip
+	var best := Vector2.INF
 	var best_cost := INF
 	for k in 25:
 		for sgn: float in ([1.0] if k == 0 else [1.0, -1.0]):
@@ -6869,6 +6867,8 @@ func _edge_spot(tip: Vector2, inside: Rect2, w: float, h: float, a: float) -> Ve
 			if not inside.grow(0.5).has_point(p):
 				continue
 			var box := _edge_box(p, w, h, a)
+			if not _safe.encloses(box):
+				continue
 			var cost := 0.0
 			for r in blocks:
 				if r.intersects(box):

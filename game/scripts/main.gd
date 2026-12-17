@@ -282,7 +282,7 @@ var _cap := 60
 ## Loop 2b: the BENCH button's run (the overlay or Settings): about a minute on the bench route
 ## at the current settings, then the result card. What it changes is put back afterwards.
 const PHONE_SETTLE := 5.0
-const PHONE_SECONDS := 55.0
+const PHONE_SECONDS := DevFlags.PHONE_SECONDS
 var _phone_bench := false
 var _phone_saved := {}
 var _phone_next_toast := 0
@@ -3922,12 +3922,6 @@ func _life_start() -> void:
 			print("trend job: --trend-job=%d: no request (the slot is on day %d)" % [flags.trend_job_flag, int(life.slots_now[i]["day"])])
 
 
-## --zajac: is yyyymmdd a Wednesday (Kolka's day)?
-static func _is_wednesday(ymd: int) -> bool:
-	var t := Time.get_unix_time_from_datetime_dict({"year": ymd / 10000, "month": (ymd / 100) % 100, "day": ymd % 100, "hour": 12})
-	return int(Time.get_datetime_dict_from_unix_time(int(t))["weekday"]) == 3
-
-
 ## --crowd= × the Low tier's half.
 func _crowd_scale() -> float:
 	return float(flags.crowd_flag) * (0.5 if quality == Tiers.LOW else 1.0)
@@ -4659,6 +4653,7 @@ func _open_full_map() -> void:
 		hints.did["map"] = 1
 		hints.dirty = true
 	hud.full_map.hospitals = missions != null and missions.has_target()  # only a rescue needs them
+	hud.full_map.apply_season(weather != null and weather.season == weather.SEASON_WINTER)  # the snowflake follows the Settings row
 	hud.full_map.tod = tod  # the map's clock, its watch and its looks (F 2026-11-19, game_time.gd)
 	if fullmap_span > 0.0:
 		hud.full_map.show_span(fullmap_span)
@@ -4789,6 +4784,9 @@ func _wire_full_map() -> void:
 		return
 	hud.full_map.closed.connect(_close_full_map)
 	hud.full_map.teleport.connect(_teleport_from_map)
+	hud.full_map.season_toggled.connect(func(winter: bool) -> void:  # F 2026-12-17: Lato / Zima from the map
+		weather.set_season(weather.SEASON_WINTER if winter else weather.SEASON_SUMMER)
+		settings.save())
 	# Astra bug hunt 2026-12-07 C16: rebuild QUESTS from the clock after a watch or look change.
 	hud.full_map.time_changed.connect(func() -> void: _fill_map_list(_quest_entries()))
 	hud.full_map.quest_picked.connect(_on_quest_picked)

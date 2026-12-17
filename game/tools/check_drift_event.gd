@@ -484,6 +484,8 @@ func _e4_final() -> void:
 	ev._open_final()
 	ev._card_button("start")
 	_expect(ev.duel != null and ev.duel.run == 1 and ev._him_car != null and ev._him_car.visible, "E4: the final's run 1 with Hrabia's car")
+	ev._frame_visuals(DT)
+	_expect(ev._ui.bar_on and not ev._ui.show_total, "PT-105: the final uses the battle totals instead of the qualifying score")
 	var saves := (ev.wallet as EventWallet).saves
 	ev.final_result(30000, 20000)
 	var w := ev.wallet as EventWallet

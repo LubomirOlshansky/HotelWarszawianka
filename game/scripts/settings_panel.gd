@@ -429,7 +429,7 @@ func _build() -> void:
 	# rate and Piksel/Pełny (the advanced page, built below).
 	_heading(picture[2], "Jakość obrazu", "Quality")
 	var preset := PRESET.duplicate(true)
-	preset[0] = ["Auto · %s" % _auto_name, "Auto · %s" % _auto_name]
+	preset[0] = _auto_words()
 	_segments(picture[2], "preset", preset)
 	for i in _groups["preset"].size():
 		var pb: Button = _groups["preset"][i]
@@ -974,7 +974,7 @@ func _advanced_page(body: Control) -> void:
 	page.name = "advanced_page"
 	_heading(adv[0], "Poziom grafiki", "Graphics level")
 	var quality := QUALITY.duplicate(true)
-	quality[0] = ["Auto · %s" % _auto_name, "Auto · %s" % _auto_name]
+	quality[0] = _auto_words()
 	_segments(adv[0], "quality", quality)
 	_heading(adv[1], "Klatki na sekundę", "Frame rate")
 	_segments(adv[1], "fps", FPS)
@@ -1603,23 +1603,34 @@ func _tighten(b: Button, pl: String, en: String) -> void:
 	b.custom_minimum_size.x = maxf(touch, w)
 
 
-## The Auto button's English line, "auto · High", kept up to date while the panel is open.
+## The live Auto tier uses the same names as the manual quality options.
+func _auto_words() -> Array:
+	for tier: Array in QUALITY:
+		if str(tier[1]).nocasecmp_to(_auto_name) == 0:
+			return ["Auto · %s" % tier[0], "Auto · %s" % tier[1]]
+	return ["Auto · %s" % _auto_name, "Auto · %s" % _auto_name]
+
+
+## Keep both picture pages up to date when Auto changes tier while settings are open.
 func _set_auto_name(name: String) -> void:
 	if name == _auto_name and _built:
 		return
 	_auto_name = name
+	var words := _auto_words()
+	var word := Lang.pick(str(words[0]), str(words[1]))
 	for key: String in ["quality", "preset"]:
 		if not _groups.has(key):
 			continue
 		var b: Button = _groups[key][0]
 		if b.has_meta("pill"):  # a pill option (screens v3)
-			(b.get_child(0) as Label).text = "Auto · %s" % name
-			b.custom_minimum_size.x = maxf(touch, UiKit.caps_font(700, 1.0, pt).get_string_size(("Auto · %s" % name).to_upper(),
-					HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_SUB)).x + _pill_pad() * 2.0 * pt)
+			var label := b.get_child(0) as Label
+			label.text = word
+			var width := label.get_theme_font("font").get_string_size(word.to_upper(), HORIZONTAL_ALIGNMENT_LEFT,
+					-1, label.get_theme_font_size("font_size")).x
+			b.custom_minimum_size.x = maxf(touch, ceilf(width + _pill_pad() * 2.0 * pt))
 			continue
-		var top: Label = b.get_child(0).get_child(0)
-		top.text = "Auto · %s" % name
-		_fit_words(b, top.text, top.text)
+		_set_word_button(b, str(words[0]), str(words[1]))
+		_fit_words(b, str(words[0]), str(words[1]))
 	_fit()
 
 
