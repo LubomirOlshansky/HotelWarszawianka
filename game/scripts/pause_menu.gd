@@ -103,7 +103,7 @@ static func model_of(m: Node) -> Dictionary:
 	var now := _current_task(m, hud, current, pin, bool(facts.get("busy", false)))
 	out["now"] = now
 	if not now.is_empty() or bool(facts.get("busy", false)):
-		var active := current.invite_id() if current != null else ""
+		var active := current.invitation_id() if current != null else ""
 		if stories != null and stories.talking():
 			active = str(stories.defs[stories.greeting].id)
 		var target: Vector2 = now.get("at", Vector2.INF)

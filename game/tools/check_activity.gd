@@ -371,6 +371,8 @@ func _attempt_log() -> void:
 	_expect(commits.size() == 2 and commits.back().source == "phone" and commits.back().deliberate
 			and _rows(stats, "offer_decision").size() == count, "phone PLAY consumes one choice without phantom cards")
 	a.pay_and_bank(8, 1, "trend")
+	for done_id in ["tajny", "tesla", "padel"]:  # chairs is the next chapter, so its run counts as the story
+		QuestBook.mark_done(w.intro, done_id)
 	a.handoff_sync = true
 	var offer := a.handoff_offer("chairs")
 	a.show_card(["Test", "Test"], ["", ""], offer.buttons)

@@ -29,6 +29,11 @@ func _expect(ok: bool, what: String) -> void:
 
 
 func _initialize() -> void:
+	var skipped := {"opening_rules": 1, "qskip_tajny": 1, "qskip_boat": 1}
+	_expect(StoryArc.next_id(skipped, {"kebab": 2}) == "tesla", "a skipped opening releases Bartek")
+	_expect(StoryArc.done_count(skipped, {"kebab": 2}) == 0, "skips never count toward the dedication")
+	_expect(not StoryArc.settle_old(skipped, {"boat_race": 1}) and not skipped.has("qdone_boat"),
+			"historical inference cannot settle an explicit skip")
 	var ids := StoryArc.ids()
 	_expect(Array(ids) == ["tajny", "tesla", "padel", "chairs", "smola", "meet", "boat"], "the chapters are %s, not F's seven in order" % ids)
 	for c: Dictionary in StoryArc.chapters():
