@@ -3118,7 +3118,7 @@ func _build_stories(world: Node3D) -> void:
 	add_child(stories)
 	stories.setup(world)
 	if jobs != null:
-		jobs.others_busy = _quest_running  # one activity at a time: no kebab rings during a questline
+		jobs.others_busy = _jobs_blocked  # one activity at a time: no kebab rings during a questline
 	if boat_race != null:
 		boat_race.walk_up_pill = false  # Szymek walks up instead (the pill was the old walk-up)
 		stories.add({"id": "boat", "pl": BoatRace.NAME, "en": BoatRace.NAME, "who": ["Szymek", "Szymek"],
@@ -3233,6 +3233,12 @@ func _build_stories(world: Node3D) -> void:
 
 
 ## Something runs: a race, a job, a ride, a rescue, a questline, a tow (quest focus: the map goes quiet).
+## R17-G3: what keeps a roadside kebab from starting: a questline, and Tajny klient (its run is not in
+## `stories.defs`, it is bound as the opening), or a pull-in mid-chapter ran both at once.
+func _jobs_blocked() -> bool:
+	return _quest_running() or (tajny != null and tajny.busy())
+
+
 func _quest_running() -> bool:
 	if (rivals != null and rivals.busy()) or (jobs != null and activities.job_on()) or (missions != null and missions.has_target()):
 		return true

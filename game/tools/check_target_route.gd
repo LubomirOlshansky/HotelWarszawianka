@@ -147,6 +147,12 @@ func _run() -> void:
 	markers.set_target(Vector2(90000, 90000), Color.ORANGE)
 	_frames(tr, 300)
 	_expect(hud.route.is_empty() and tr.searches == n, "a goal far from every road: no route, no search")
+	# R17-G2: a pin republished every frame at a height a 32-bit float cannot hold stays one leg
+	markers.set_target(Vector2(300, 200), Color.ORANGE, "track:1", false, true, 12.345678901234)
+	var gen := markers.target_generation
+	for _i in 100:
+		markers.set_target(Vector2(300, 200), Color.ORANGE, "track:1", false, true, 12.345678901234)
+	_expect(markers.target_generation == gen, "the same pin republished at a non-float height: one generation")
 	# 7.
 	var pin := MapTrack.entry_of("garage", goal)
 	var n7 := tr.searches

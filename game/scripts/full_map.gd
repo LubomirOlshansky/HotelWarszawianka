@@ -1614,8 +1614,8 @@ func _on_acted(key: String, e: Dictionary) -> void:
 				_place()
 		_:
 			print("full map: quest request %s" % str(e.get("id", "")))
+			close()  # R17-G1: first, or the open map is "a card up" and the start refuses itself
 			quest_picked.emit(e)
-			close()
 
 
 ## `e`'s place becomes the quest pin (the route follows, main.gd) and the map looks at it.
