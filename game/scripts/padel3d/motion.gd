@@ -28,10 +28,15 @@ var _rows: int
 var _swings: Dictionary[StringName, Swing] = {}
 
 
+## The easy stance before a match, racket held out to the right.
+var waiting: PackedFloat32Array
+
+
 func _init() -> void:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	_from = d["from"]
 	_step = d["step"]
+	waiting = PackedFloat32Array(d["wait"])
 	for row: Array in d["run"]:
 		_run.append_array(PackedFloat32Array(row))
 	for key: String in d["strokes"]:

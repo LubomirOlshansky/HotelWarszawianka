@@ -52,6 +52,7 @@ var _pts_them: String = "0"
 var _games_us: int = 0
 var _games_them: int = 0
 var _serving_us: bool = true
+var _counts: Array = []
 var _timing_on: bool = false
 var _timing_title: String = ""
 var _timing_t: float = 0.0
@@ -107,6 +108,15 @@ func set_score(points_us: String, points_them: String, games_us: int, games_them
 	_games_us = games_us
 	_games_them = games_them
 	_serving_us = serving_us
+	queue_redraw()
+
+
+## Practice shows counts where a match shows points: [label, count, boxed] for both rows, or [] for
+## a match again.
+func set_counts(rows: Array) -> void:
+	if rows == _counts:
+		return
+	_counts = rows
 	queue_redraw()
 
 
@@ -408,6 +418,14 @@ func _draw_score() -> void:
 	draw_line(r.position + Vector2(3.0, 26.0), r.position + Vector2(128.0, 26.0), Color(1, 1, 1, 0.09), 1.0)
 	var y1: float = r.position.y + 13.0
 	var y2: float = r.position.y + 40.0
+	if not _counts.is_empty():
+		for i: int in 2:
+			var row: Array = _counts[i]
+			var y: float = y1 if i == 0 else y2
+			_text(str(row[0]), Vector2(r.position.x + 12.0, y), 12.5, 700, WHITE, 88.0, true)
+			_text(str(row[1]), Vector2(r.position.x + 109.0, y), 14.5, 600, Color("ecf0ea"), 28.0)
+			_text(str(row[2]), Vector2(r.position.x + 144.0, y), 13.0, 800, INK if i == 0 else WHITE, 30.0)
+		return
 	_text(_name_us, Vector2(r.position.x + 12.0, y1), 12.5, 700, Color.WHITE, 66.0, true)
 	_text(_name_them, Vector2(r.position.x + 12.0, y2), 12.5, 700, WHITE, 66.0, true)
 	var dot_y: float = y1 if _serving_us else y2
@@ -550,5 +568,5 @@ func _draw_card() -> void:
 	var w: float = maxf(tw + 44.0, 150.0)
 	var r := Rect2(_rects.centre_x - w * 0.5, _rects.call_top + 16.0, w, 58.0)
 	_rr(r, Color(7.0 / 255.0, 27.0 / 255.0, 41.0 / 255.0, 0.94 * a), 12.0)
-	_text(_card_title, r.position + Vector2(w * 0.5, 22.0), 22.0, 750, Color(LIME if _card_ours else WHITE, a), w - 24.0)
+	_text(_card_title, r.position + Vector2(w * 0.5, 29.0 if _card_detail.is_empty() else 22.0), 22.0, 750, Color(LIME if _card_ours else WHITE, a), w - 24.0)
 	_text(_card_detail, r.position + Vector2(w * 0.5, 44.0), 13.0, 650, Color(MUTED.r, MUTED.g, MUTED.b, a), w - 24.0)

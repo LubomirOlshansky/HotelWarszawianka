@@ -751,7 +751,28 @@ func _btn(kind: StringName, id: StringName, text: String, rect: Rect2, icon: Str
 
 # --- title -------------------------------------------------------------------------------------
 
+## The title's words stand on a shade from the left and from the bottom edge.
+func _shade(from: Vector2, to: Vector2, alpha: float) -> void:
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color(0.02, 0.08, 0.13, alpha), Color(0.02, 0.08, 0.13, 0.0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill_from = from
+	t.fill_to = to
+	t.width = 64
+	t.height = 64
+	var r := TextureRect.new()
+	r.texture = t
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.size = _view
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.add_child(r)
+
+
 func _build_title() -> void:
+	_shade(Vector2(0.0, 0.0), Vector2(0.62, 0.0), 0.78)
+	_shade(Vector2(0.0, 1.0), Vector2(0.0, 0.55), 0.6)
+	_shade(Vector2(0.0, 0.0), Vector2(0.0, 0.3), 0.35)
 	var sf: Rect2 = _safe_l()
 	var mx0: float = 73.4 * _k if _big else 0.058 * _view.x
 	var my0: float = 37.8 * _k if _big else 0.0495 * _view.y
@@ -1154,7 +1175,7 @@ func _build_result() -> void:
 		gt = int((games as Array)[1])
 	var win_pair: Variant = _data.get("winners", [0, 0])
 	var fl_pair: Variant = _data.get("faults", [0, 0])
-	var rows: Array = [
+	var rows: Array = _data["rows"] if _data.has("rows") else [
 		[_w("score"), "%d–%d" % [gu, gt]],
 		[_w("longest"), _shots(int(_data.get("longest", 0)))],
 		[_w("streak", {"level": _w("lvl%d" % clampi(lvl, 0, 2))}), str(int(_data.get("streak", _streak)))],
@@ -1179,14 +1200,16 @@ func _build_result() -> void:
 	else:
 		y += 4.0
 	var btns: Array = [[&"highlight", "highlight", &"replay", &"secondary"], [&"last_point", "last_point", &"replay", &"secondary"]]
+	if _data.has("rows"):
+		btns.clear()
 	if not story:
 		btns.append([&"rematch", "rematch", &"arrow", &"primary"])
-		if won and lvl < 2 and mode != &"practice":
+		if won and lvl < 2 and not _data.has("rows"):
 			btns.append([&"harder", "harder", &"", &"secondary"])
 	btns.append([&"to_title", "to_title", &"", &"secondary"])
 	var by0: float = y + _pd(0.0, 2.0)
 	var ch: float = by0 + (bh + gap) * float(btns.size()) - gap + _pd(16.0, 30.0)
-	_frame(_w("victory" if won else "defeat"), _pd(520.0, 440.0), ch, &"home")
+	_frame(str(_data.get("title", _w("victory" if won else "defeat"))), _pd(520.0, 440.0), ch, &"home")
 	_txt(true, reason, pad, _pd(69.0, 92.0), 14.0, 500, Color("a9bcc0"))
 	for i: int in rows.size():
 		var ry: float = r0 + rpitch * float(i)
@@ -1301,6 +1324,7 @@ func _build_replay() -> void:
 	var tg: W = _mk(&"reptag", &"", Rect2(maxf(0.058 * _view.x if not _big else 73.4 * _k, sf.position.x + 16.0),
 			maxf(0.0495 * _view.y if not _big else 37.8 * _k, sf.position.y + 10.0) - 0.8, 118.0, 42.0))
 	tg.text = _w("replay_tag")
+	tg.size.x = maxf(118.0, _tw(tg.text, 12.0, 750, 0.2) + 64.0)
 	tg.rad = 10.0
 
 

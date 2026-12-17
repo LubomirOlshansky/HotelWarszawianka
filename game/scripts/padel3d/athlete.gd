@@ -205,6 +205,22 @@ func foot(k: int) -> Vector3:
 	return _feet[k].at + Vector3(0.0, hop * size, 0.0)
 
 
+## Stands at ease: before a match and on the title, weight going slowly from foot to foot.
+func lounge(seconds: float) -> void:
+	position = place
+	rotation.y = 0.0 if side > 0 else PI
+	for i in Motion.SIZE:
+		_pose[i] = motion.waiting[i]
+	var sway := 0.025 * sin(seconds * 0.5)
+	_pose[0] += sway
+	_pose[12] += sway * 0.5
+	_feet[0].at = _world(Vector3(0.183, 0.0, 0.219))
+	_feet[1].at = _world(Vector3(-0.183, 0.0, -0.219))
+	_feet[0].turn = deg_to_rad(-32.0)
+	_feet[1].turn = deg_to_rad(-6.0)
+	_skeleton(0.0)
+
+
 ## Draw the moment `now`, in ticks of the match (a frame usually falls between two).
 func move(dt: float, now: float) -> void:
 	if not _placed:
@@ -483,3 +499,45 @@ static func _limb(from: Vector3, to: Vector3, a: float, b: float, pole: Vector3,
 		var y := -bone.normalized()
 		result.append(Basis(x, y, x.cross(y)))
 	return result
+
+
+## --- for the replay: the whole pose as numbers --------------------------------------------------
+
+## Place, turn and hips (10 numbers), then a quaternion for every bone.
+func pose_size() -> int:
+	return 10 + _bones.get_bone_count() * 4
+
+
+func save_pose(to: PackedFloat32Array) -> void:
+	var turn := quaternion
+	var hips := _bones.get_bone_pose_position(_id[&"pelvis"])
+	to.append_array([position.x, position.y, position.z, turn.x, turn.y, turn.z, turn.w, hips.x, hips.y, hips.z])
+	for i in _bones.get_bone_count():
+		var q := _bones.get_bone_pose_rotation(i)
+		to.append(q.x)
+		to.append(q.y)
+		to.append(q.z)
+		to.append(q.w)
+
+
+## Where a foot (0 right, 1 left) is in the pose on show, also in a replay.
+func foot_shown(k: int) -> Vector3:
+	var ankle := _bones.get_bone_global_pose(_id[&"ankle1" if k == 0 else &"ankle-1"]).origin
+	return _bones.global_transform * ankle - Vector3(0.0, ANKLE * size, 0.0)
+
+
+## `k` of the way from the pose at `a` to the one at `b`. A jump to a new point is not smeared.
+func load_pose(d: PackedFloat32Array, a: int, b: int, k: float) -> void:
+	var p0 := Vector3(d[a], d[a + 1], d[a + 2])
+	var p1 := Vector3(d[b], d[b + 1], d[b + 2])
+	if p0.distance_to(p1) > 0.6:
+		k = 0.0
+	position = p0.lerp(p1, k)
+	quaternion = _quat(d, a + 3).slerp(_quat(d, b + 3), k)
+	_bones.set_bone_pose_position(_id[&"pelvis"], Vector3(d[a + 7], d[a + 8], d[a + 9]).lerp(Vector3(d[b + 7], d[b + 8], d[b + 9]), k))
+	for i in _bones.get_bone_count():
+		_bones.set_bone_pose_rotation(i, _quat(d, a + 10 + i * 4).slerp(_quat(d, b + 10 + i * 4), k))
+
+
+static func _quat(d: PackedFloat32Array, i: int) -> Quaternion:
+	return Quaternion(d[i], d[i + 1], d[i + 2], d[i + 3]).normalized()
