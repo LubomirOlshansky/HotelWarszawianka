@@ -89,15 +89,13 @@ var _flight: Flight
 var _forecasting: bool = false
 var _shadow: RefCounted
 var _plans: Dictionary = {}
-## Coming contacts per player: tick, ball height, ball's distance to the player's right.
-var _contacts: Array[PackedVector3Array] = [[], [], [], []]
+## Coming contacts per player: tick, ball height, then how far right and forward of the player it is.
+var _contacts: Array[PackedVector4Array] = [[], [], [], []]
 var _landing_rules: RefCounted
 var _landing_index: int = 0
 var _landing_done: bool = false
 var _landing_point: Vector3 = Vector3.INF
 var _point_start: int
-var _brake_positions: PackedVector2Array = []
-var _point_targets: PackedVector2Array = []
 
 
 func _init(mode: StringName = &"quick", initial_seed: int = 1, level: int = 1,
@@ -191,8 +189,6 @@ func _copy_state() -> RefCounted:
 	result._ai_read = _ai_read
 	result._rng = _rng
 	result._point_start = _point_start
-	result._brake_positions = _brake_positions.duplicate()
-	result._point_targets = _point_targets.duplicate()
 	return result
 
 
@@ -316,7 +312,7 @@ func contact_eta(player: int) -> int:
 		return -1
 	if phase == &"serve":
 		return _serve_at - tick if player == score.server() else -1
-	var contact: Vector3 = _next_contact(player)
+	var contact: Vector4 = _next_contact(player)
 	return int(contact.x) - tick if contact.x >= 0 else -1
 
 
@@ -325,10 +321,10 @@ func contact_eta(player: int) -> int:
 func contact_reach(player: int) -> Vector3:
 	if player < 0 or player >= players.size() or not _active(player):
 		return Vector3.INF
-	var contact: Vector3 = _next_contact(player)
+	var contact: Vector4 = _next_contact(player)
 	if contact.x < 0:
 		return Vector3.INF
-	return Vector3(contact.z, contact.y, _slot(contact.y).y)
+	return Vector3(contact.z, contact.y, contact.w)
 
 
 ## Use the same height threshold as the racket slot and the overhead timing window.
@@ -336,12 +332,12 @@ func is_high(player: int) -> bool:
 	return player >= 0 and player < players.size() and _next_contact(player).y >= 1.55
 
 
-func _next_contact(player: int) -> Vector3:
+func _next_contact(player: int) -> Vector4:
 	if phase == &"rally":
-		for contact: Vector3 in _contacts[player]:
+		for contact: Vector4 in _contacts[player]:
 			if contact.x > tick:
 				return contact
-	return Vector3(-1, 0, 0)
+	return Vector4(-1, 0, 0, 0)
 
 
 func _begin_flight() -> void:
@@ -418,8 +414,9 @@ func _scan_landing() -> void:
 func _observe_contacts(before: Vector3) -> void:
 	for index: int in range(4):
 		if (_service_receiver < 0 or index == _service_receiver) and _return_reachable(index, before):
-			_contacts[index].append(Vector3(tick, ball.position.y,
-				(ball.position.x - players[index].position.x) * side_of(index)))
+			var away: Vector2 = Vector2(ball.position.x, ball.position.z) - players[index].position
+			away *= side_of(index)
+			_contacts[index].append(Vector4(tick, ball.position.y, away.x, -away.y))
 
 
 func _setup_positions() -> void:
@@ -451,7 +448,7 @@ func _hold_ball() -> void:
 	var box: int = score.service_box()
 	var side: int = side_of(server)
 	ball = Ball.new()
-	ball.position = Vector3(players[server].position.x + 0.52 * box * side, SERVE_HAND_HEIGHT,
+	ball.position = Vector3(players[server].position.x + 0.52 * side, SERVE_HAND_HEIGHT,
 		players[server].position.y - 0.48 * side)
 	if score.mode == &"practice":
 		ball.position = Vector3(0.0, 1.20, -7.0)
@@ -625,12 +622,9 @@ func _start_break(duration: int) -> void:
 	phase = &"point"
 	_point_start = tick
 	_ready_at = tick + duration
-	_brake_positions.resize(4)
-	_point_targets.resize(4)
 	for index: int in range(4):
 		players[index].releases.clear()
 		players[index].recovery_until = 0
-		_point_targets[index] = _starting_position(index)
 	_flight = null
 	_reset_eta()
 	_landing_rules = null
@@ -640,8 +634,6 @@ func _between_points() -> void:
 	for contact: Dictionary in ball.advance(seed_value):
 		_event(contact.type, contact.position, last_player, last_stroke, contact)
 	var elapsed: int = tick - _point_start
-	var progress: float = smoothstep(0.0, 1.0,
-		float(elapsed - POINT_BRAKE_TICKS) / (_ready_at - _point_start - POINT_BRAKE_TICKS))
 	for index: int in range(4):
 		if not _active(index):
 			continue
@@ -650,18 +642,17 @@ func _between_points() -> void:
 			athlete.velocity = athlete.velocity.move_toward(Vector2.ZERO, Player.BRAKING * Ball.TICK)
 			athlete.position += athlete.velocity * Ball.TICK
 			athlete.position = athlete.position.clamp(Vector2(-4.74, -9.4), Vector2(4.74, 9.4))
-			_brake_positions[index] = athlete.position
-		elif not score.finished:
-			var next: Vector2 = _brake_positions[index].lerp(_point_targets[index], progress)
-			athlete.velocity = (next - athlete.position) / Ball.TICK
-			athlete.position = next
+		else:
+			# Everyone stands where they stopped; the next point opens with them in place.
+			athlete.velocity = Vector2.ZERO
 	if tick < _ready_at:
 		return
 	if score.finished:
 		phase = &"over"
 		return
-	for athlete: Player in players:
-		athlete.velocity = Vector2.ZERO
+	for index: int in range(4):
+		players[index].velocity = Vector2.ZERO
+		players[index].position = _starting_position(index)
 	_hold_ball()
 	phase = &"ready"
 	_open_point()

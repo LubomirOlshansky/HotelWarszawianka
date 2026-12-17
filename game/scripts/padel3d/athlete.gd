@@ -53,15 +53,21 @@ var _rest: Dictionary[StringName, Vector3] = {}
 var _feet: Array[Foot] = [Foot.new(), Foot.new()]
 var _last_foot := 0
 var _was_speed := Vector2.ZERO
+## The speed the body shows: the rules may stop a player dead when a point ends.
+var _eased := Vector2.ZERO
 var _push := Vector2.ZERO
 var _features := PackedFloat32Array()
 var _pose := PackedFloat32Array()
 var _stroke := PackedFloat32Array()
 var _at_hit := PackedFloat32Array()
+var _other := PackedFloat32Array()
 var _held := PackedFloat32Array()
 var _fade := 0.0
 var _key: StringName = &""
 var _hand := 1
+## The swing this one took over from, when it was on the same side: both run on while they blend.
+var _before: StringName = &""
+var _swap := 0.0
 ## Ticks from contact (negative before it) and how much of the stroke shows.
 var _ticks := 999.0
 var _when := 0.0
@@ -73,6 +79,8 @@ var _contact := Vector3.ZERO
 var _contact_world := Vector3.ZERO
 var _head := Vector2.ZERO
 var _placed := false
+## How far both feet are off the court to reach a high ball, in the model's size.
+var hop := 0.0
 
 
 func setup(key: String, moves: Motion) -> void:
@@ -99,7 +107,7 @@ func setup(key: String, moves: Motion) -> void:
 	_feet[0].out = 1
 	_feet[1].out = -1
 	_features.resize(Motion.FEATURES)
-	for a: PackedFloat32Array in [_pose, _stroke, _at_hit, _held]:
+	for a: PackedFloat32Array in [_pose, _stroke, _at_hit, _other, _held]:
 		a.resize(Motion.SIZE)
 
 
@@ -109,8 +117,10 @@ func put(at: Vector3, facing: int) -> void:
 	side = facing
 	speed = Vector2.ZERO
 	_was_speed = speed
+	_eased = speed
 	_push = Vector2.ZERO
 	_key = &""
+	_before = &""
 	_weight = 0.0
 	_fade = 0.0
 	for f in _feet:
@@ -119,6 +129,7 @@ func put(at: Vector3, facing: int) -> void:
 		f.turn = -HOME_TURN * f.out
 		f.tilt = 0.0
 	_placed = true
+	_shape(0.0)
 
 
 ## An opponent has just hit: both feet hop, so the first step can go either way.
@@ -134,9 +145,11 @@ func aim(kind: StringName, when: float, reach: Vector3) -> void:
 		return
 	var hand := 1 if reach.x >= 0.0 else -1
 	var key := motion.find(kind, hand)
-	if key != _key or _struck:
-		_change(key, hand)
 	var to := Vector3(reach.x, reach.y, -reach.z) / size
+	# The same swing for another ball is a new swing.
+	var again := absf(when - _when) > 4.0 or _contact.distance_to(to) > 0.25
+	if key != _key or _struck or again:
+		_change(key, hand, again)
 	_contact = to if not _aimed else _contact.lerp(to, 0.25)
 	_aimed = true
 	_when = when
@@ -163,9 +176,14 @@ func strike(kind: StringName, when: float, point: Vector3) -> void:
 	_weight = 1.0
 
 
-func _change(key: StringName, hand: int) -> void:
-	_held = _pose.duplicate()
-	_fade = 1.0
+func _change(key: StringName, hand: int, retimed := false) -> void:
+	if _key != &"" and hand == _hand and not _struck and not retimed:
+		_before = _key
+		_swap = 1.0
+	else:
+		_held = _pose.duplicate()
+		_fade = 1.0
+		_before = &""
 	_key = key
 	_hand = hand
 	_struck = false
@@ -190,8 +208,9 @@ func move(dt: float, now: float) -> void:
 	position = place
 	rotation.y = 0.0 if side > 0 else PI
 	if dt > 0.0:
-		_push = _push.lerp(((speed - _was_speed) / dt).limit_length(32.0), minf(1.0, ticks / 8.0))
-		_was_speed = speed
+		_eased = _eased.move_toward(speed, 0.3 * ticks)
+		_push = _push.lerp(((_eased - _was_speed) / dt).limit_length(32.0), minf(1.0, ticks / 8.0))
+		_was_speed = _eased
 	_ticks = now - _when
 	if _struck:
 		_contact = _body(_contact_world)
@@ -266,7 +285,10 @@ func _walk(ticks: float) -> void:
 	for n in order:
 		var f := _feet[n]
 		var other := _feet[1 - n]
-		if f.step >= 0.0 or f.down < stay or (other.step >= 0.0 and other.step < gap):
+		if f.step >= 0.0:
+			continue
+		var left := Vector2(f.at.x - place.x, f.at.z - place.z).length() / size
+		if left < 0.75 and (f.down < stay or (other.step >= 0.0 and other.step < gap)):
 			continue
 		var goal := _home(f, STEP_TICKS if pace > 0.3 else 0.0)
 		var off := Vector2(goal.x - f.at.x, goal.z - f.at.z).length() / size
@@ -286,7 +308,7 @@ static func _curve(table: Array, u: float) -> float:
 func _shape(ticks: float) -> void:
 	var a := _body(_feet[0].at)
 	var b := _body(_feet[1].at)
-	var v := speed * side
+	var v := _eased * side
 	var p := _push * side
 	var f := _features
 	f[0] = 1.0
@@ -310,24 +332,37 @@ func _shape(ticks: float) -> void:
 			want *= smoothstep(-60.0, -44.0, _ticks)
 	_weight = move_toward(_weight, want, ticks / 10.0)
 	if _key != &"" and _weight > 0.0:
-		motion.striking(_key, _ticks, _contact, _stroke)
-		var near := exp(-_ticks * _ticks / 81.0)
-		if near > 0.01:
-			# Carry the hand the last centimetres so the face is on the ball at tick 0.
-			motion.striking(_key, 0.0, _contact, _at_hit)
-			var miss := _contact - _hand_basis(_at_hit, 12) * (FACE[_hand] as Vector3) - _three(_at_hit, 12)
-			for k in 3:
-				_stroke[12 + k] += miss[k] * near
-				_stroke[21 + k] += miss[k] * near * 0.5
+		_swing(_key, _stroke)
+		if _before != &"":
+			_swap = maxf(0.0, _swap - ticks / 14.0)
+			_swing(_before, _other)
+			var part := smoothstep(0.0, 1.0, _swap)
+			for i in Motion.SIZE:
+				_stroke[i] = lerpf(_stroke[i], _other[i], part)
+			if _swap == 0.0:
+				_before = &""
 		for i in Motion.SIZE:
 			_pose[i] = lerpf(_pose[i], _stroke[i], _weight)
 	elif not _aimed:
 		_key = &""
 	if _fade > 0.0:
 		_fade = maxf(0.0, _fade - ticks / 12.0)
-		var keep := smoothstep(0.0, 1.0, _fade) * (0.0 if _struck and _ticks < 1.0 else 1.0)
+		var keep := smoothstep(0.0, 1.0, _fade)
 		for i in Motion.SIZE:
 			_pose[i] = lerpf(_pose[i], _held[i], keep)
+
+
+## One swing's pose now, with the hand carried the last centimetres so the face is on the ball at tick 0.
+func _swing(key: StringName, out: PackedFloat32Array) -> void:
+	motion.striking(key, _ticks, _contact, out)
+	var near := exp(-_ticks * _ticks / 81.0)
+	if near < 0.01:
+		return
+	motion.striking(key, 0.0, _contact, _at_hit)
+	var miss := _contact - _hand_basis(_at_hit, 12) * (FACE[_hand] as Vector3) - _three(_at_hit, 12)
+	for k in 3:
+		out[12 + k] += miss[k] * near
+		out[21 + k] += miss[k] * near * 0.5
 
 
 static func _three(a: PackedFloat32Array, i: int) -> Vector3:
@@ -354,12 +389,6 @@ func _skeleton(ticks: float) -> void:
 	var root := _three(_pose, 0)
 	var waist := hips * _turn(_pose, 6)
 	var chest := waist * _turn(_pose, 9)
-	# A ball the arm can't reach is met by leaning the whole body in.
-	var spine := hips * (_rest[&"lumbar"] - _rest[&"pelvis"]) + waist * (_rest[&"chest"] - _rest[&"lumbar"])
-	var stretch := _three(_pose, 12) - (root + spine + chest * (_rest[&"arm1"] - _rest[&"chest"]))
-	var over := stretch.length() - (UPPER_ARM + FOREARM) * 0.99
-	if over > 0.0:
-		root += stretch.normalized() * minf(over, 0.3)
 	var ankles: Array[Vector3] = []
 	var soles: Array[Basis] = []
 	for f in _feet:
@@ -369,13 +398,18 @@ func _skeleton(ticks: float) -> void:
 		# The foot rolls over its toes, so the heel rises as it tilts.
 		at.y += ANKLE + 0.14 * sin(absf(minf(f.tilt, 0.0)))
 		ankles.append(at)
-	# Never ask a leg for more than it has: sit lower instead.
-	for k in 2:
-		var leg := ankles[k] - (root + hips * (_rest[&"hip1" if k == 0 else &"hip-1"] - _rest[&"pelvis"]))
-		var flat := Vector2(leg.x, leg.z).length()
-		var most := sqrt(maxf(0.04, pow((THIGH + SHIN) * 0.995, 2.0) - flat * flat))
-		if -leg.y > most:
-			root.y -= -leg.y - most
+	# Never ask a leg for more than it has: sit lower instead...
+	root.y -= _short(root, hips, ankles)
+	# A ball the arm can't reach is met by leaning the whole body in.
+	var spine := hips * (_rest[&"lumbar"] - _rest[&"pelvis"]) + waist * (_rest[&"chest"] - _rest[&"lumbar"])
+	var stretch := _three(_pose, 12) - (root + spine + chest * (_rest[&"arm1"] - _rest[&"chest"]))
+	var over := stretch.length() - (UPPER_ARM + FOREARM) * 0.99
+	if over > 0.0:
+		root += stretch.normalized() * minf(over, 0.45)
+	# ...unless the ball is above them: then both feet leave the court.
+	hop = _short(root, hips, ankles) if over > 0.0 else 0.0
+	ankles[0].y += hop
+	ankles[1].y += hop
 	_bones.set_bone_pose_position(_id[&"pelvis"], root * size)
 	_bend(&"pelvis", hips)
 	for k in 2:
@@ -402,6 +436,16 @@ func _skeleton(ticks: float) -> void:
 		_bend(StringName("elbow" + tail), two[0].inverse() * two[1])
 		_bend(StringName("hand" + tail), two[1].inverse() * _hand_basis(_pose, i))
 	_look(ticks, chest, chest_at)
+
+
+## How much too short the legs are to stand on these ankles.
+func _short(root: Vector3, hips: Basis, ankles: Array[Vector3]) -> float:
+	var short := 0.0
+	for k in 2:
+		var leg := ankles[k] - (root + hips * (_rest[&"hip1" if k == 0 else &"hip-1"] - _rest[&"pelvis"]))
+		var flat := Vector2(leg.x, leg.z).length()
+		short = maxf(short, -leg.y - sqrt(maxf(0.04, pow((THIGH + SHIN) * 0.995, 2.0) - flat * flat)))
+	return short
 
 
 func _look(ticks: float, chest: Basis, chest_at: Vector3) -> void:

@@ -58,6 +58,8 @@ var _ball_shadow: MeshInstance3D
 var _ring: MeshInstance3D
 var _mark: MeshInstance3D
 var _clock := 0.0
+## The phase in the last drawn frame: a new point puts everyone in place.
+var _shown_phase: StringName = &""
 var _was_ball := Vector3.ZERO
 var _was_at: Array[Vector2] = []
 var _over_for := -1.0
@@ -299,6 +301,7 @@ func _turned(c: Dictionary) -> Dictionary:
 
 func _draw_frame(dt: float) -> void:
 	var k := clampf(_clock / TICK, 0.0, 1.0)
+	var fresh := _shown_phase == &"point" and sim.phase != &"point"
 	# A new point moves everybody at once: never smear that over a frame.
 	var ball := sim.ball.position if _was_ball.distance_to(sim.ball.position) > 1.0 else _was_ball.lerp(sim.ball.position, k)
 	_ball.position = ball
@@ -307,11 +310,12 @@ func _draw_frame(dt: float) -> void:
 	var me := Vector3.ZERO
 	for i in 4:
 		var now: Vector2 = sim.players[i].position
-		var at := now if _was_at[i].distance_to(now) > 0.5 else _was_at[i].lerp(now, k)
+		var at := now if fresh or _was_at[i].distance_to(now) > 0.5 else _was_at[i].lerp(now, k)
 		var p := Vector3(at.x, 0.0, at.y)
-		_pose_athlete(i, p, ball, dt)
+		_pose_athlete(i, p, ball, dt, fresh)
 		if i == 0:
 			me = p
+	_shown_phase = sim.phase
 	_ring.position = me + Vector3(0.0, 0.01, 0.0)
 	var land: Vector3 = sim.landing() if sim.has_method("landing") else Vector3.INF
 	_mark.visible = land.is_finite() and sim.phase == &"rally"
@@ -327,10 +331,10 @@ func _draw_frame(dt: float) -> void:
 	_show_play()
 
 
-func _pose_athlete(i: int, at: Vector3, ball: Vector3, dt: float) -> void:
+func _pose_athlete(i: int, at: Vector3, ball: Vector3, dt: float, fresh: bool) -> void:
 	var a := _athletes[i]
 	var side := sim.side_of(i)
-	if a.side != side or a.place.distance_to(at) > 0.5:
+	if a.side != side or a.place.distance_to(at) > 0.5 or fresh:
 		a.put(at, side)
 	a.place = at
 	a.speed = sim.players[i].velocity
@@ -404,7 +408,8 @@ func _on_event(e: Dictionary) -> void:
 	match e["type"]:
 		&"hit":
 			var who := int(e["player"])
-			_athletes[who].strike(e["stroke"], e["tick"], e["position"])
+			var serve := sim.rally_hits <= 1 and who == sim.score.server()
+			_athletes[who].strike(&"serve" if serve else e["stroke"], e["tick"], e["position"])
 			for i in 4:
 				if sim.side_of(i) != sim.side_of(who):
 					_athletes[i].split()

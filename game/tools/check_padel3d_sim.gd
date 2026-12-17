@@ -344,7 +344,7 @@ func _has(events: Array[Dictionary], type: StringName, reason: StringName = &"")
 	return false
 
 
-## Check readiness, mirrored service roles, contact calibration and replay during the drop.
+## Check readiness, mirrored service roles (the ball is always on the server's right), contact calibration and replay during the drop.
 func _service_drop() -> void:
 	var sim := Match.new()
 	for box: int in [1, -1]:
@@ -357,7 +357,7 @@ func _service_drop() -> void:
 				and sim.players[1].position.is_equal_approx(Vector2(-2.45 * box * end, 3.34 * end))
 				and sim.players[receiver].position.is_equal_approx(Vector2(-2.52 * box * end, -8.15 * end))
 				and sim.players[5 - receiver].position.is_equal_approx(Vector2(2.45 * box * end, -7.54 * end))
-				and sim.ball.position.is_equal_approx(Vector3(2.46 * box * end, 1.22, 7.4 * end)),
+				and sim.ball.position.is_equal_approx(Vector3((1.94 * box + 0.52) * end, 1.22, 7.4 * end)),
 				"Service roles or ball hand position failed for box %d, end %d" % [box, end])
 	sim = Match.new()
 	var hand: Vector3 = sim.ball.position
@@ -442,13 +442,15 @@ func _point_breaks() -> void:
 		events = sim.step()
 		same = same and events == branch.step() and sim.ball.position == branch.ball.position \
 			and sim.players[0].position == branch.players[0].position
-		smooth = smooth and sim.players[0].position.distance_to(at) < 0.16
+		# As measured: they brake, stand where they stopped, and the next point opens with them in place.
+		if sim.phase == &"point":
+			smooth = smooth and sim.players[0].position.distance_to(at) < (0.05 if elapsed < 60 else 0.00001)
 		bounced = bounced or _has(events, &"floor")
 		if elapsed < 244 and sim.phase == &"point" and not _has(events, &"point"):
 			duration = elapsed
 	_expect(duration == 243 and sim.phase == &"serve" and _has(events, &"toss")
 		and sim.players[0].position.is_equal_approx(Vector2(-2.52, -8.15)) and smooth and same and bounced,
-		"244-tick end change did not walk to the new service formation or copy cleanly")
+		"244-tick end change did not brake, stand and open in the new service formation, or copy cleanly")
 
 	for reason: StringName in [&"let", &"Double fault"]:
 		sim = Match.new(&"quick", 7, 1, [false, false, false, false])
@@ -728,8 +730,8 @@ func _matches() -> void:
 		var first_faults: int = 0
 		var lets: int = 0
 		var double_faults: int = 0
-		for seed_value: int in range(1, 13):
-			if samples.size() >= 96:
+		for seed_value: int in range(1, 61):
+			if samples.size() >= 400:
 				break
 			var sim := Match.new(&"quick", seed_value, level, [false, false, false, false])
 			while sim.phase != &"over" and sim.tick < 150000:
