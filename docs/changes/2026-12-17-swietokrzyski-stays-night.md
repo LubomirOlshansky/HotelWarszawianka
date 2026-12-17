@@ -7,5 +7,5 @@
 ## Decisions
 - none: a landmark's material choice; guarded by check_deck_surface.gd (stays are not M_LAMP)
 
-## ROADMAP
+## Roadmap
 - v1.0 checklist: night bridge look (Most Świętokrzyski) ticked
