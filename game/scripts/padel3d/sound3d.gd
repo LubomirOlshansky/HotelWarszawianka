@@ -44,6 +44,7 @@ var _bed: AudioStreamPlayer
 var _rng := RandomNumberGenerator.new()
 ## What waits for its moment: [seconds left, what to do].
 var _waiting: Array[Array] = []
+var _aside: Array[Array] = []
 var _since_call := 99.0
 var _bird := 3.0
 
@@ -121,6 +122,29 @@ func set_on(sound: bool, voices: bool) -> void:
 				_bed.play()
 			else:
 				_bed.stop()
+		if not on:
+			_stop_all()
+
+
+func _stop_all() -> void:
+	for p in _players:
+		p.stop()
+	if _umpire != null:
+		_umpire.stop()
+
+
+## A replay has its own sounds: what the court was about to say waits until bring_back().
+func set_aside() -> void:
+	if _aside.is_empty():
+		_aside = _waiting.duplicate()
+	_waiting.clear()
+	_stop_all()
+
+
+func bring_back() -> void:
+	_stop_all()
+	_waiting = _aside
+	_aside = []
 
 
 ## The match stops or goes on: every sound with it.
@@ -209,6 +233,7 @@ func later(seconds: float, act: Callable) -> void:
 ## A replay or a new match starts: forget what was about to be said.
 func clear() -> void:
 	_waiting.clear()
+	_aside.clear()
 
 
 func _speak(word: StringName) -> void:

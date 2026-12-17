@@ -24,6 +24,28 @@ var fed := 0
 var returned := 0
 
 var _off_glass := false
+var _dead := false
+const KEPT: Array[String] = ["your_hits", "smashes", "longest"]
+const PAIRS: Array[String] = ["points", "winners", "faults", "clean", "volleys", "lobs", "overheads", "glass", "fastest"]
+
+
+## The numbers as plain values for the save, and back.
+func saved() -> Dictionary:
+	var out := {}
+	for key in KEPT:
+		out[key] = get(key)
+	for key in PAIRS:
+		var v: Vector2i = get(key)
+		out[key] = [v.x, v.y]
+	return out
+
+
+func restore(from: Dictionary) -> void:
+	for key in KEPT:
+		set(key, int(from.get(key, get(key))))
+	for key in PAIRS:
+		if from.has(key):
+			set(key, Vector2i(int(from[key][0]), int(from[key][1])))
 
 
 func take(e: Dictionary, practice: bool, rally_hits: int) -> void:
@@ -31,6 +53,7 @@ func take(e: Dictionary, practice: bool, rally_hits: int) -> void:
 	var team := 0 if who < 2 else 1
 	match e["type"]:
 		&"hit":
+			_dead = false
 			if practice and who != 0:
 				fed += 1
 				_off_glass = false
@@ -49,11 +72,13 @@ func take(e: Dictionary, practice: bool, rally_hits: int) -> void:
 			glass[team] += int(_off_glass)
 			_off_glass = false
 		&"glass":
-			_off_glass = true
+			# A dead ball rolling into the glass after the point is nobody's return.
+			_off_glass = not _dead
 		&"fault":
 			faults[team] += 1
 		&"point":
 			_off_glass = false
+			_dead = true
 			reason = str(e["reason"])
 			if practice:
 				returned += int(e["reason"] == &"In")

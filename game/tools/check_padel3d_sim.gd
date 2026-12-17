@@ -28,6 +28,7 @@ func _initialize() -> void:
 	_forecast_and_cost()
 	_replay()
 	_matches()
+	_walls_as_drawn()
 	_with_a_person()
 	_soak()
 	for failure: String in failures:
@@ -866,6 +867,19 @@ func _with_a_person() -> void:
 		var mean: float = float(hits) / points
 		print("With a person, level %d: %d points, %.1f hits a rally (%.1f)" % [level, points, mean, [10.9, 16.4, 18.6][level]])
 		_expect(mean >= [6.5, 9.5, 11.5][level], "Rallies with a person are too short at level %d: %.1f" % [level, mean])
+
+
+## The ball meets the side walls exactly where the court draws them: glass, mesh, or nothing above.
+func _walls_as_drawn() -> void:
+	const Court := preload("res://scripts/padel3d/court.gd")
+	var from: float = Court.HALF_L
+	for part: Array in Court.SIDE:
+		var z: float = (from + float(part[0])) * 0.5
+		for y: float in [0.5, 1.5, 2.5, 3.5, 4.5]:
+			var drawn: StringName = &"" if y > float(part[2]) else (&"glass" if y < float(part[1]) else &"fence")
+			var met: Dictionary = Ball._wall(Vector3(4.9, y, z), Vector3(0.2, 0.0, 0.0), 0)
+			_expect(StringName(met.get("type", &"")) == drawn, "Side wall at z %.1f, height %.1f: drawn '%s', the ball meets '%s'" % [z, y, drawn, met.get("type", &"")])
+		from = part[0]
 
 
 func _soak() -> void:

@@ -282,6 +282,13 @@ func handle_event(event: InputEvent) -> bool:
 	return false
 
 
+## Forgets a finger on the camera or pause button (pause, lost focus, a new match).
+func let_go() -> void:
+	_tool_down = &""
+	_tool_index = -2
+	queue_redraw()
+
+
 func _process(delta: float) -> void:
 	_call_left = maxf(0.0, _call_left - delta)
 	_card_left = maxf(0.0, _card_left - delta)
@@ -332,7 +339,7 @@ func relayout() -> void:
 		_layout[key] = Rect2(r.position * _scale, r.size * _scale)
 	for key: String in ["camera", "pause"]:
 		var c: Vector2 = (_rects[key] as Rect2).get_center() * _scale
-		var half: float = maxf(44.0, 36.0 * _scale) * 0.5
+		var half: float = 44.0 * _scale * 0.5
 		_layout[key + "_hit"] = Rect2(c - Vector2(half, half), Vector2(half, half) * 2.0)
 	queue_redraw()
 

@@ -5,8 +5,8 @@ extends Node
 ## freed when the player leaves; a player who stays with the pixels never loads any of it.
 ##
 ## Saved under its own key (KEY), away from the games of an open match (`padel_games`,
-## `palety_games`, trend_job.gd): the mode last played, the 3D match's settings and records, and which
-## open match is a 3D one. A save without it is a pixel player's.
+## `palety_games`, trend_job.gd): the mode last played, the 3D match's settings and records, and the
+## open 3D match of each court. A save without it is a pixel player's.
 
 signal done(games_us: int, games_them: int, stats: Dictionary)
 ## The court covers the screen (true: the city need not be drawn) or the city shows again.
@@ -54,19 +54,18 @@ func enter(info: Dictionary) -> void:
 	_info = info
 	_booked = []
 	_begun = false
-	var open: Dictionary = _saved().get("open", {})
-	var mine: bool = str(open.get("venue", "")) == _venue()
+	var open: Dictionary = _saved().get(_open_key(), {})
 	if not offer_3d:
 		_play_pixel()
 	elif straight_3d:
 		_play_3d({})
 	elif info.has("games"):
 		# An open match goes on in the mode it was played in; one saved before there was a choice is pixel.
-		if mine and open.get("mode", "") == "story":
+		if bool(info.get("story", false)) and not open.is_empty():
 			_play_3d(open)
 		else:
 			_play_pixel()
-	elif mine and not bool(info.get("story", false)) and open.get("mode", "") != "story":
+	elif not bool(info.get("story", false)) and not open.is_empty():
 		_play_3d(open)
 	elif auto_play:
 		_play_pixel()
@@ -102,7 +101,7 @@ func _play_pixel() -> void:
 		pixel.done.connect(_end)
 	pixel.log_on = log_on
 	pixel.auto_play = auto_play
-	_save("open", null)
+	_save(_open_key(), null)
 	pixel.enter(_info)
 	covered.emit(true)
 
@@ -136,7 +135,8 @@ func _play_3d(open: Dictionary) -> void:
 		first.merge({"mode": &"story", "partner": _info["partner"], "names_us": "%s / %s" % [Lang.pick("Ty", "You"), _info["partner"]],
 				"names_them": "%s / %s" % them, "players": ["alex", "kuba", "prezes", "zbyszek"]})
 	if not open.is_empty():
-		first["resume"] = {"mode": str(open["mode"]), "games": _info.get("games", open.get("games", [0, 0])), "sets": open.get("sets", [0, 0])}
+		first["resume"] = {"mode": str(open["mode"]), "games": _info.get("games", open.get("games", [0, 0])), "sets": open.get("sets", [0, 0]),
+			"served": open.get("served", -1), "ends": open.get("ends", 0), "tally": open.get("tally", {})}
 	_resuming = not open.is_empty()
 	court = script.new()
 	court.name = "Padel3D"
@@ -157,23 +157,23 @@ func _on_began(mode: StringName, _level: int) -> void:
 	_begun = _begun or not mode in PRACTICE
 	# A match picked up again stays marked as open until its next game or its end.
 	if not _resuming:
-		_save("open", null)
+		_save(_open_key(), null)
 	_resuming = false
 
 
 ## A game ended and the match goes on: kept, so a match the phone closed comes back here.
-func _on_game(mode: StringName, level: int, games: Vector2i, sets: Vector2i) -> void:
-	if not mode in RESUMES or not _booked.is_empty():
+func _on_game(state: Dictionary) -> void:
+	if not StringName(str(state["mode"])) in RESUMES or not _booked.is_empty():
 		return
-	_save("open", {"venue": _venue(), "mode": str(mode), "level": level, "games": [games.x, games.y], "sets": [sets.x, sets.y]})
-	if mode == &"story":
-		_tell(games.x, games.y)
+	_save(_open_key(), state)
+	if state["mode"] == "story":
+		_tell(int(state["games"][0]), int(state["games"][1]))
 
 
 ## Only the visit's first match counts; it is written down at once as the decided first-to-two it is
 ## worth, so the pay is not lost if the app is closed on the result screen (trend_job.gd settles it).
 func _on_finished(us: int, them: int, stats: Dictionary) -> void:
-	_save("open", null)
+	_save(_open_key(), null)
 	if not _booked.is_empty() or _mode in PRACTICE:
 		return
 	_booked = [us, them, stats]
@@ -193,7 +193,7 @@ func _on_keep(key: String, value: Variant) -> void:
 
 
 func _leave_3d() -> void:
-	_save("open", null)
+	_save(_open_key(), null)
 	if _booked.is_empty():
 		_end(0, 0, {"quit": true, "cancelled": not _begun})
 	else:
@@ -230,6 +230,11 @@ func _tell(us: int, them: int) -> void:
 
 func _venue() -> String:
 	return "palety" if _info.get("indoor", false) else "deska"
+
+
+## Each court keeps its own open match, and Kuba's match is apart from a free one on the same court.
+func _open_key() -> String:
+	return "open_%s%s" % [_venue(), "_story" if bool(_info.get("story", false)) else ""]
 
 
 func _saved() -> Dictionary:

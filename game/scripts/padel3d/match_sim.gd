@@ -21,7 +21,8 @@ const SERVE_DROP_TICKS: int = 84
 const SERVE_HAND_HEIGHT: float = 1.22
 const SERVE_DROP_SPEED: float = -0.12
 const PREDICTION_TICKS: int = 480
-const ETA_LOOKAHEAD: int = 66
+## As far ahead as the timing bar shows (match3d.gd BAR_TICKS), and a little more.
+const ETA_LOOKAHEAD: int = 112
 const ETA_STEPS: int = 12
 const LAUNCH_PATH_TICKS: int = 72
 const NO_CONTACTS: Array[Dictionary] = []
@@ -152,6 +153,8 @@ var _shadow: RefCounted
 var _plans: Dictionary = {}
 ## Coming contacts per player: tick, ball height, then how far right and forward of the player it is.
 var _contacts: Array[PackedVector4Array] = [[], [], [], []]
+## The same from before the stick last moved, for the HUD and the rackets only.
+var _kept: Array[PackedVector4Array] = [[], [], [], []]
 var _landing_rules: RefCounted
 var _landing_index: int = 0
 var _landing_done: bool = false
@@ -174,13 +177,15 @@ func _init(mode: StringName = &"quick", initial_seed: int = 1, level: int = 1,
 
 
 ## Start from a match that is already some games old.
-func resume(games: Vector2i, sets: Vector2i = Vector2i.ZERO) -> void:
+## `served` (games served in the whole match) and `ends` can't be told from the score once a set is
+## over, so the save carries them; without them they follow from the games.
+func resume(games: Vector2i, sets: Vector2i = Vector2i.ZERO, served: int = -1, ends: int = 0) -> void:
 	var played: int = games.x + games.y
 	score.games = games
 	score.sets = sets
-	score.service_game = played
+	score.service_game = served if served >= 0 else played
 	# The ends change after the first game and then after every second one.
-	score.ends = 1 if ((played + 1) / 2) % 2 == 0 else -1
+	score.ends = ends if ends != 0 else (1 if ((played + 1) / 2) % 2 == 0 else -1)
 	_setup_positions()
 
 
@@ -218,6 +223,7 @@ func copy() -> RefCounted:
 	result._flight = _flight.copy() if _flight != null else null
 	result._plans = _plans.duplicate()
 	result._contacts = _contacts.duplicate(true)
+	result._kept = _kept.duplicate(true)
 	result._landing_point = _landing_point
 	result._landing_done = _landing_done
 	result._landing_index = _landing_index
@@ -310,6 +316,10 @@ func step(inputs: Dictionary = {}) -> Array[Dictionary]:
 			var was_manual: bool = prior_stick.length_squared() >= Player.STICK_DEADZONE_SQUARED
 			if manual != was_manual or (manual and athlete.stick != prior_stick) \
 					or (not manual and athlete.movement_assist != prior_assist):
+				# What was forecast under the old stick is shown until the new forecast gets that far.
+				for who: int in range(4):
+					if not _contacts[who].is_empty():
+						_kept[who] = _contacts[who]
 				_reset_eta()
 				steering_changed = steering_changed or manual
 
@@ -390,6 +400,19 @@ func contact_eta(player: int) -> int:
 	return int(contact.x) - tick if contact.x >= 0 else -1
 
 
+## Whether the ball touches glass or mesh in the next `ticks` ticks if nobody plays it.
+func wall_before(ticks: int) -> bool:
+	if _flight == null:
+		return false
+	_extend_flight(tick + ticks)
+	for at: int in _flight.impact_ticks:
+		if at > tick and at <= tick + ticks:
+			for contact: Dictionary in _flight.contacts.get(at, NO_CONTACTS):
+				if contact.type == &"glass" or contact.type == &"fence":
+					return true
+	return false
+
+
 ## Where the ball meets the player's racket next, from their feet: right, up, forward; INF if unknown.
 ## The animation aims the racket with it; the rules never read it.
 func contact_reach(player: int) -> Vector3:
@@ -411,10 +434,14 @@ func _next_contact(player: int) -> Vector4:
 		for contact: Vector4 in _contacts[player]:
 			if contact.x > tick:
 				return contact
+		for contact: Vector4 in _kept[player]:
+			if contact.x > tick and (_shadow == null or contact.x > _shadow.tick):
+				return contact
 	return Vector4(-1, 0, 0, 0)
 
 
 func _begin_flight() -> void:
+	_kept = [[], [], [], []]
 	_flight = Flight.new(ball, tick, seed_value)
 	_reset_eta()
 	_reset_landing()

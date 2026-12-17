@@ -282,6 +282,12 @@ func _check_cancel() -> void:
 	c.reset()
 	if c.stick_active or float(c.command(0.0).stick_x) != 0.0:
 		_bad("reset must release the stick")
+	_touch(c, 0, _centre("swing"), true)
+	_touch(c, 0, _centre("swing"), false)
+	var shot: int = int(c.command(0.0).seq)
+	c.reset()
+	if shot < 0 or int(c.command(0.0).seq) != -1:
+		_bad("the last shot of a match must not serve in the next one (seq %d, then %d)" % [shot, int(c.command(0.0).seq)])
 	_pad_btn(c, JOY_BUTTON_A, true)
 	_pad_btn(c, JOY_BUTTON_START, true)
 	_pad_btn(c, JOY_BUTTON_A, false)

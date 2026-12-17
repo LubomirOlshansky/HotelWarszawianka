@@ -16,7 +16,8 @@ const GLASS_H := 3.0
 const MESH_H := 4.0
 const BOARD_H := 0.2
 ## The side walls step down from the corner: [to |z|, glass height, frame height].
-const SIDE := [[8.0, 3.0, 4.0], [6.0, 2.0, 4.0], [0.8, 0.0, 3.0]]
+## ball.gd bounces the ball off these same steps.
+const SIDE := [[8.0, 3.0, 4.0], [6.0, 2.0, 3.0], [0.0, 0.0, 3.0]]
 
 ## Set before the court enters the tree.
 var turf := Color("#1f5f9e")

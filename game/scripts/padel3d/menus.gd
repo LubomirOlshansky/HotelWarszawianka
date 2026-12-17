@@ -199,7 +199,7 @@ func _init() -> void:
 func setup(info: Dictionary) -> void:
 	_info = info
 	_venue = StringName(str(info.get("venue", _venue)))
-	_fixed = bool(info.get("fixed_venue", false))
+	_fixed = bool(info.get("fixed_venue", _fixed))
 	_quality = int(info.get("quality", _quality))
 	_best_target = int(info.get("best_target", _best_target))
 	_streak = int(info.get("streak", _streak))

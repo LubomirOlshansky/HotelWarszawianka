@@ -31,6 +31,7 @@ var _size := 0
 var _t := 0.0
 var _body_at := 0.0
 var _ball_at := 0.0
+var _ball_was := Vector3.ZERO
 
 
 func setup(athletes: Array[Athlete]) -> void:
@@ -49,10 +50,15 @@ func start() -> void:
 
 ## After the picture of this frame is posed; `ball` is where it was drawn.
 func keep(dt: float, athletes: Array[Athlete], ball: Vector3) -> void:
+	var was := _t
 	_t += dt
+	# At 30 frames a second two ball places fall in one frame: the first lies between two pictures.
+	if now.ball.is_empty() or _ball_was.distance_to(ball) > 1.5:
+		_ball_was = ball
 	while _ball_at <= _t:
-		now.ball.append(ball)
+		now.ball.append(_ball_was.lerp(ball, clampf((_ball_at - was) / maxf(dt, 0.0001), 0.0, 1.0)))
 		_ball_at += BALL_STEP
+	_ball_was = ball
 	while _body_at <= _t:
 		for a in athletes:
 			a.save_pose(now.bodies)
@@ -66,6 +72,8 @@ func keep(dt: float, athletes: Array[Athlete], ball: Vector3) -> void:
 		_body_at -= 1.0
 		for s in now.sounds:
 			s[0] -= 1.0
+		while not now.sounds.is_empty() and float(now.sounds[0][0]) < 0.0:
+			now.sounds.remove_at(0)
 
 
 func heard(kind: StringName, what: StringName, at: Vector3, speed: float) -> void:

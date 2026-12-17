@@ -24,6 +24,7 @@ const DEPTH_LOW_KEY: float = 0.14
 const DROP_MIN_PX: float = 25.0
 const STICK_FULL_PX: float = 49.0
 const STICK_DEAD: float = 0.12
+const STICK_STEP: float = 1.0 / 24.0
 const PAD_DEAD: float = 0.2
 
 var high_ball: bool = false
@@ -122,12 +123,14 @@ func cancel() -> void:
 	_pad_aim = Vector2.ZERO
 
 
-## Everything back to idle (cancel plus the high-ball flag).
+## Everything back to idle for a new match, whose players have heard no release yet: the last one of
+## the match before must not serve for them.
 func reset() -> void:
 	cancel()
 	high_ball = false
 	_cmd.stick_x = 0.0
 	_cmd.stick_z = 0.0
+	_cmd.seq = -1
 
 
 func _down(code: Key) -> bool:
@@ -197,7 +200,8 @@ func _pointer_move(index: int, pos: Vector2) -> bool:
 		if len < STICK_DEAD:
 			_stick_vec = Vector2.ZERO
 		else:
-			_stick_vec = v.normalized() * minf(1.0, (len - STICK_DEAD) / (1.0 - STICK_DEAD))
+			# In steps too fine to feel: a resting thumb trembles, and every change costs a new forecast.
+			_stick_vec = (v.normalized() * minf(1.0, (len - STICK_DEAD) / (1.0 - STICK_DEAD))).snappedf(STICK_STEP)
 		return true
 	if _hold_src is int and int(_hold_src) == index:
 		_hold_pos = pos
@@ -209,7 +213,8 @@ func _pointer_move(index: int, pos: Vector2) -> bool:
 
 func _release_pointer(pos: Vector2) -> void:
 	var button: StringName = _hold_button
-	var held: float = maxf(0.001, _clock - _hold_t0)
+	# The clock moves once a frame, so a flick inside one frame has no length: give it a short frame.
+	var held: float = maxf(1.0 / 60.0, _clock - _hold_t0)
 	var swiped: bool = _hold_swipe or pos.distance_to(_hold_start) > SWIPE_MIN_PX * _scale
 	var delta: Vector2 = (pos - _hold_start) / _scale
 	pressed.erase(button)

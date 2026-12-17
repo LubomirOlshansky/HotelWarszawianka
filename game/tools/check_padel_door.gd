@@ -136,6 +136,8 @@ func _win(us: int, them: int) -> void:
 	s.games = Vector2i(us, them)
 	s.winner = 0 if us > them else 1
 	s.finished = true
+	if not door.court.mode in door.PRACTICE:
+		door.court._book()
 	door.court._finish()
 
 
@@ -185,8 +187,12 @@ func _coming_back() -> void:
 	await _visit(_info(false, true, {"games": [1, 0]}))
 	_ok(door.court != null and door.court.sim.score.games == Vector2i(1, 0) and door.court.sim.score.service_game == 1, "Kuba's 3D match goes on in 3D at 1:0")
 	_points(4)
-	_ok(games.is_empty() and door.court.sim.score.finished, "the deciding game is not told as an open one: %s" % [games])
+	_ok(door.court.sim.score.finished and games == [[2, 0]], "the last point books the match at once, before its result is on show: %s" % [games])
+	door.court.stage = &"play"
+	door.court._controls.replay_requested.emit()
+	_ok(StringName(door.court.stage) == &"play", "a decided match does not go into a replay it can't come back from")
 	door.court._on_menu(&"quit_match", {})
+	_ok(ends.size() == 1 and ends[0][0] == 2 and not ends[0][2]["quit"], "leaving on the last point card still wins Kuba's match: %s" % [ends])
 	purse.keep = {}
 	_enter(_info(false, true, {"games": [1, 0]}))
 	_ok(door.pixel.inside and door.pick == null, "an open match from an old save goes on in pixels")
@@ -194,14 +200,21 @@ func _coming_back() -> void:
 	purse.keep = {}
 	await _visit(_info(true, false))
 	door.court._begin(&"full", 2)
-	door.court.sim.resume(Vector2i(2, 2), Vector2i(1, 0))
+	door.court.sim.resume(Vector2i(2, 2), Vector2i(1, 0), 10, -1)
+	door.court.tally.smashes = 5
 	_points(4)
 	_ok(games.is_empty(), "free play's open games stay out of the first-to-two save")
 	saved = purse.keep.duplicate(true)
 	door.court._on_menu(&"leave", {})
 	purse.keep = saved
+	# A visit to the other court in between, in pixels, touches nothing here.
+	_enter(_info(false, false))
+	await _frames(1)
+	door.pick.cards[0].pressed.emit()
+	door.pixel._finish(0, 2)
 	await _visit(_info(true, false))
 	var s: RefCounted = door.court.sim.score
+	_ok(s.service_game == 11 and s.ends == 1 and door.court.tally.smashes == 5 and door.court.tally.points.x == 4, "service, ends and numbers go on too: %d %d %s" % [s.service_game, s.ends, door.court.tally.points])
 	_ok(StringName(door.court.mode) == &"full" and s.games == Vector2i(3, 2) and s.sets == Vector2i(1, 0), "a free match goes on where it stood")
 	door.court._on_menu(&"leave", {})
 	purse.keep = {}

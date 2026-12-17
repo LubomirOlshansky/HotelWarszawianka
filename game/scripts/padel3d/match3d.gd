@@ -14,7 +14,7 @@ signal finished(games_us: int, games_them: int, stats: Dictionary)
 signal keep(key: String, value: Variant)
 ## A match (or a practice) starts; a game of it ended and it goes on.
 signal began(mode: StringName, level: int)
-signal game(mode: StringName, level: int, games: Vector2i, sets: Vector2i)
+signal game(state: Dictionary)
 ## The player goes back to the city (or a single match is over).
 signal done(games_us: int, games_them: int, stats: Dictionary)
 
@@ -32,6 +32,8 @@ const MAX_TICKS := 12
 const BAR_TICKS := 108.0
 ## "Hit now" comes this long before the best release.
 const CUE_TICKS := 29
+## Holding the button is answered with "release" only this close to the contact.
+const RELEASE_TICKS := 30
 ## The receiver calls the ball this many ticks after the hit (0.18 s, as measured in Costa).
 const CALL_TICKS := 22
 ## |timing| under this reads "Perfect" and shows in lime; over it "Early" or "Late".
@@ -137,6 +139,10 @@ var _shown_phase: StringName = &""
 var _was_ball := Vector3.ZERO
 var _was_at: Array[Vector2] = []
 var _over_for := -1.0
+## The ends as drawn: +1 when our pair stands at +z.
+var _ends := 1
+## Pictures drawn since the pause; a paused court is drawn until it has settled, then left alone.
+var _still := 0
 ## The hit hint teaches the first few balls only.
 var _hints_left := 8
 var sound: Sound
@@ -144,6 +150,9 @@ var sound: Sound
 var _call_at := -1
 var _foot_up: Array[bool] = [false, false, false, false, false, false, false, false]
 var _auto_seq := 0
+var _wall := false
+var _wall_hit := -1
+var _wall_to := -1
 var _auto_wait := 0
 
 
@@ -177,9 +186,11 @@ func _begin(kind: StringName, level: int) -> void:
 	var practice := kind in PRACTICE
 	sim = Sim.new(&"practice" if practice else kind, int(info.get("seed", 1)) + _matches * 101, level)
 	_matches += 1
+	var numbers: Dictionary = (info.get("resume", {}) as Dictionary).get("tally", {})
 	_pick_up()
 	began.emit(kind, level)
 	tally = Tally.new()
+	tally.restore(numbers)
 	_drill = null
 	if kind == &"target":
 		sim.practice_balls = Drill.BALLS
@@ -197,6 +208,8 @@ func _begin(kind: StringName, level: int) -> void:
 	_punch_t = 9.0
 	_shown_phase = &""
 	_controls.reset()
+	_hud.let_go()
+	_ends = sim.score.ends
 	sound.clear()
 	sound.hold(false)
 	_snapshot()
@@ -224,7 +237,15 @@ func _pick_up() -> void:
 		return
 	var r: Dictionary = info["resume"]
 	info.erase("resume")
-	sim.resume(Vector2i(int(r["games"][0]), int(r["games"][1])), Vector2i(int(r["sets"][0]), int(r["sets"][1])))
+	sim.resume(Vector2i(int(r["games"][0]), int(r["games"][1])), Vector2i(int(r["sets"][0]), int(r["sets"][1])),
+			int(r.get("served", -1)), int(r.get("ends", 0)))
+
+
+## Everything a match needs to go on from its last finished game, in plain values for the save.
+func _open_match() -> Dictionary:
+	var s: RefCounted = sim.score
+	return {"mode": str(mode), "level": int(info["level"]), "games": [s.games.x, s.games.y], "sets": [s.sets.x, s.sets.y],
+		"served": s.service_game, "ends": s.ends, "tally": tally.saved()}
 
 
 ## What a finished match is worth as the club's first-to-two: the winner's two games, and one for the
@@ -260,6 +281,7 @@ func _venue_key() -> StringName:
 
 func _go_title() -> void:
 	sim = Sim.new(&"quick", 1, 0)
+	_ends = sim.score.ends
 	_snapshot()
 	paused = false
 	sound.clear()
@@ -364,6 +386,7 @@ func _build() -> void:
 	_fit_hud()
 	get_viewport().size_changed.connect(_fit_hud)
 	get_viewport().size_changed.connect(_fit_view)
+	get_viewport().size_changed.connect(func() -> void: _still = 0)
 	_fit_view()
 	_hud.pause_pressed.connect(toggle_pause)
 	_hud.camera_pressed.connect(next_view)
@@ -372,7 +395,8 @@ func _build() -> void:
 	_controls.replay_requested.connect(func() -> void:
 		if stage == &"play" and sim.rally_hits > 1:
 			toggle_pause()
-			_start_replay(_replay.now, &"pause"))
+			if stage == &"pause":
+				_start_replay(_replay.now, &"pause"))
 	_replay.setup(_athletes)
 
 
@@ -490,6 +514,9 @@ func toggle_pause() -> void:
 	_set_stage(&"pause" if paused else &"play")
 	sound.hold(paused)
 	_controls.cancel()
+	_hud.let_go()
+	_hud.set_process(not paused)
+	_still = 0
 	if paused:
 		_menus.show_screen(&"pause", {"longest": tally.longest})
 	else:
@@ -560,6 +587,7 @@ func _apply(key: String, value: Variant) -> void:
 			sound.set_on(bool(settings["sound"]), bool(settings["voices"]))
 		"camera":
 			_follow.view = maxi(VIEWS.find(StringName(str(value))), 0) as Follow.View
+			_still = 0
 			_follow.cut()
 
 
@@ -573,6 +601,7 @@ func _start_replay(take: Replay.Take, back: StringName) -> void:
 	_take_on = true
 	_back_to = back
 	_show.cut()
+	sound.set_aside()
 	sound.hold(false)
 	_set_stage(&"replay")
 	_menus.show_screen(&"replay")
@@ -581,11 +610,13 @@ func _start_replay(take: Replay.Take, back: StringName) -> void:
 func _end_replay() -> void:
 	_shown_phase = &""
 	for i in 4:
-		_athletes[i].put(_athletes[i].place, sim.side_of(i))
+		_athletes[i].put(_athletes[i].place, _side(i))
 	if _back_to == &"result":
 		_show_result()
 		return
 	sound.hold(true)
+	sound.bring_back()
+	_still = 0
 	_set_stage(&"pause")
 	_menus.show_screen(&"pause", {"longest": tally.longest})
 
@@ -617,17 +648,21 @@ func _accuracy() -> int:
 	return roundi(100.0 * tally.returned / maxi(tally.fed, 1))
 
 
-## The last point has been seen: book the match once, then the result (or straight out).
+## The match is booked the moment its last point is won: whoever leaves on the point card has still won.
+func _book() -> void:
+	var level := int(info["level"])
+	_streaks[level] = int(_streaks[level]) + 1 if sim.score.winner == 0 else 0
+	keep.emit("streaks", _streaks)
+	finished.emit(worth().x, worth().y, tally.kept(false))
+
+
+## The last point has been seen: the result (or straight out).
 func _finish() -> void:
 	_replay.finish(_point_hits)
 	var level := int(info["level"])
 	if _drill != null and _drill.total > _best_target:
 		_best_target = _drill.total
 		keep.emit("best_target", _best_target)
-	if not mode in PRACTICE:
-		_streaks[level] = int(_streaks[level]) + 1 if sim.score.winner == 0 else 0
-		keep.emit("streaks", _streaks)
-		finished.emit(worth().x, worth().y, tally.kept(false))
 	_menus.setup({"best_target": _best_target, "streak": _streaks[level]})
 	if info.get("menus", false) or info.get("story", false):
 		_show_result()
@@ -693,6 +728,11 @@ func _process(dt: float) -> void:
 			return
 	if stage == &"play":
 		_advance(dt)
+	elif stage == &"pause":
+		_still += 1
+		if _still > 3:
+			return
+		dt = 0.0
 	_draw_frame(dt)
 
 
@@ -798,6 +838,9 @@ func _draw_frame(dt: float) -> void:
 	var on_court := absf(ball.x) < 5.0 and absf(ball.z) < 10.0
 	_spot(8, ball, 0.11 + ball.y * 0.03, 0.75 if on_court else 0.0)
 	var me := Vector3.ZERO
+	# The score changes ends at once; the players and the camera do when the next point opens.
+	if sim.phase != &"point" and sim.phase != &"over":
+		_ends = sim.score.ends
 	for i in 4:
 		var now: Vector2 = sim.players[i].position
 		var at := now if fresh or _was_at[i].distance_to(now) > 0.5 else _was_at[i].lerp(now, k)
@@ -816,8 +859,8 @@ func _draw_frame(dt: float) -> void:
 		_goal.scale = Vector3(_drill.radius(), 1.0, _drill.radius())
 	if _mark.visible:
 		_mark.position = Vector3(land.x, 0.01, land.z)
-	if _follow.end != float(sim.side_of(0)):
-		_follow.end = sim.side_of(0)
+	if _follow.end != float(_side(0)):
+		_follow.end = _side(0)
 		_follow.cut()
 	_follow.step(dt, me, ball)
 	_cam.transform = _follow.transform()
@@ -836,9 +879,14 @@ func _spot(i: int, at: Vector3, size: float, dark: float) -> void:
 	_contacts.set_instance_color(i, Color(0.0, 0.0, 0.0, dark))
 
 
+## The end a player is drawn at.
+func _side(i: int) -> int:
+	return (1 if i < 2 else -1) * _ends
+
+
 func _pose_athlete(i: int, at: Vector3, ball: Vector3, dt: float, fresh: bool) -> void:
 	var a := _athletes[i]
-	var side := sim.side_of(i)
+	var side := _side(i)
 	if a.side != side or a.place.distance_to(at) > 0.5 or fresh:
 		a.put(at, side)
 	a.place = at
@@ -886,10 +934,12 @@ func _show_play() -> void:
 	var title := _word("your_ball", "Your ball")
 	if not sim.players[0].releases.is_empty():
 		title = _word("ready", "Shot ready")
-	elif _controls.charge() > 0.0:
+	elif _controls.charge() > 0.0 and eta <= RELEASE_TICKS:
 		title = _word("release", "Release now")
 	elif eta <= best + CUE_TICKS:
 		title = _word("hit_now", "Hit now")
+	elif mine and _wall_first(eta):
+		title = _word("after_glass", "After glass")
 	_hud.set_timing(settings["guide"] and mine and eta <= BAR_TICKS, title, 1.0 - eta / BAR_TICKS,
 			1.0 - (best + 28.0 * CLEAN) / BAR_TICKS, 1.0 - (best - 20.0 * CLEAN) / BAR_TICKS)
 	var hint := ""
@@ -986,9 +1036,10 @@ func _on_event(e: Dictionary) -> void:
 				sound.umpire(&"game")
 				sound.stands(0, true)
 				if not sim.score.finished:
-					game.emit(mode, int(info["level"]), sim.score.games, sim.score.sets)
+					game.emit(_open_match())
 			elif e["reason"] == &"match":
 				sound.umpire(&"match", Sound.UMPIRE_AFTER + 0.9)
+				_book()
 			_show_score()
 
 
@@ -1010,19 +1061,26 @@ func _partner() -> String:
 ## The player who takes this ball calls it, like Costa's: "Glass!" when it will come off a wall first.
 func _call_ball() -> void:
 	var who := sim.receiver
-	if sim.phase != &"rally" or who < 0 or (who == 0 and not auto_play):
+	if sim.phase != &"rally" or who < 0:
 		return
 	var eta := sim.contact_eta(who)
-	if eta < 0:
+	var wall := eta >= 0 and _wall_first(eta)
+	# You never shout for yourself: your partner warns you, and only of the glass.
+	var says := 1 if who == 0 else who
+	if eta < 0 or (who == 0 and not wall) or not sim._active(says):
 		return
-	var ahead: RefCounted = sim.ball.copy()
-	var wall := false
-	for i in eta:
-		for c: Dictionary in ahead.advance(sim.seed_value):
-			wall = wall or c.type == &"glass" or c.type == &"fence"
-	var word := sound.call_ball(Vector3(sim.players[who].position.x, 1.5, sim.players[who].position.y), wall)
-	if word == &"glass" and who == 1:
+	var word := sound.call_ball(Vector3(sim.players[says].position.x, 1.5, sim.players[says].position.y), wall)
+	if word == &"glass" and says == 1:
 		_hud.call_out(_partner() + " · " + _word("glass", "Glass!"), LIME)
+
+
+## Whether the ball meets the glass or the mesh before the contact `eta` ticks away. Found once a flight.
+func _wall_first(eta: int) -> bool:
+	if _wall_hit != sim._last_hit_tick or _wall_to < sim.tick + eta:
+		_wall_hit = sim._last_hit_tick
+		_wall_to = sim.tick + eta
+		_wall = sim.wall_before(eta)
+	return _wall
 
 
 func _show_shot(e: Dictionary) -> void:
