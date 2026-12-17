@@ -972,7 +972,7 @@ func start() -> void:
 	end_how = "ended"
 	run_story = _invite_id()
 	var invitation := invitation_id()
-	replay_run = intent == "replay" or (_restoring and _resume_replay)
+	replay_run = intent == "replay" or (_restoring and wallet != null and int(wallet.intro.get(QuestBook.RUN_KEY + _resume_id, 0)) == QuestBook.RUN_REPLAY)
 	if story_skip.is_valid() and run_story != "" and not replay_run and not _restoring \
 			and wallet != null and QuestBook.StoryArc.number(run_story) > 0 \
 			and QuestBook.StoryArc.next_id(wallet.intro, wallet.jobs) != run_story:

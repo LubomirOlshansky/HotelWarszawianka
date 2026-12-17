@@ -767,7 +767,7 @@ func grounded() -> Array:
 func _begin() -> void:
 	_beat("accepted", str(declines))
 	var new_order := replay_run or pays_advance(saved)
-	var first := new_order and wallet != null and not wallet.intro.has(ADVANCE_USED) \
+	var first: bool = new_order and wallet != null and not wallet.intro.has(ADVANCE_USED) \
 			and not StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs)
 	if replay_run:
 		saved = Saved.NONE

@@ -911,7 +911,7 @@ func skip_attempt(id: String, surface := "phone") -> int:
 		return -1
 	var act := _chapter_activity(id)
 	var running := act != null and act.phase == Activity.Phase.RUN
-	var eligible := wallet.intro.has(StoryArc.ELIGIBLE_KEY + id)
+	var eligible: bool = wallet.intro.has(StoryArc.ELIGIBLE_KEY + id)
 	if not eligible and (not tester_skip.is_valid() or not tester_skip.call()):
 		return -1
 	if act != null and not running and not act.idle():
