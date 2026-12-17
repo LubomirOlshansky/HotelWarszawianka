@@ -1768,6 +1768,8 @@ func _s_f_zag() -> void:
 				zmul = 1.25 if (tag == "zag_stambul" and night) else 1.0
 			var total := roundi((fare + tip) * (1.5 if night else 1.0) * zmul)
 			_ok(res["money"] == total, "F: %s pays %d%s on the Live clock (got %d)" % [tag, total, " at night" if night else "", res["money"]])
+			if zmul != 1.0:  # K17-6: the receipt names the shop's multiplier
+				_ok(str(r.hud.card_ticket.get("lines", [])).contains("1,25"), "F: %s's receipt has a Shop ×1,25 row (rows must explain the credit)" % tag)
 			if tag == "zag_pasza" and not night:
 				fair_ratio = float(res["o"]["fair"]) / (25.0 + road / 8.0)
 	_near(fair_ratio, 0.8, 0.001, "F: zag_pasza's fair is 0.8 of 25 + road / 8")

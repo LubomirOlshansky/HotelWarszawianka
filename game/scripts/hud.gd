@@ -918,6 +918,7 @@ func _on_resize() -> void:
 	_screen = get_viewport().get_visible_rect().size
 	_safe = ScreenPoints.measure(_screen)["safe"]
 	settings_panel.safe = _safe
+	pause_menu.safe = _safe  # an open Pause rebuilds from this, not from the size it was opened at
 	if _history_panel != null:
 		_size_history()
 	if full_map != null:
