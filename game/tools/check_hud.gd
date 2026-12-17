@@ -1543,7 +1543,7 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 		_check_touch(where + " " + k, rs[k], pt, safe)
 	# Design system v2 (13 Dec): ZADANIA is a tab in the MAPA / ZADANIA / KOLEKCJA bar on top (a
 	# 44 pt target inside it), the chips and the look switch are touch targets too.
-	for k in ["tabs", "look", "chips"]:
+	for k in ["tabs", "look", "season", "chips"]:
 		if not rs.has(k):
 			problems.append("%s: no %s" % [where, k])
 		else:
@@ -1552,8 +1552,9 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 		problems.append("%s: ZADANIA is not in the tab bar" % where)
 	_round_hit(fm._close, pt)
 	_gap(fm._look_btn, fm._clock_btn, pt)
+	_gap(fm._season_btn, fm._look_btn, pt)
 	_gap(fm._clock_btn, fm._close, pt)
-	if tag.begins_with("2868") and (rs.tabs != Rect2(1005, 30, 858, 132) or rs.look != Rect2(1902, 30, 264, 132)):
+	if tag.begins_with("2868") and (rs.tabs != Rect2(864, 30, 858, 132) or rs.look != Rect2(1902, 30, 264, 132) or rs.season != Rect2(1746, 30, 132, 132)):
 		problems.append("map header: %s / %s" % [rs.tabs, rs.look])
 	# Explicit palette choices never flip on a repeated tap.
 	for night: bool in [false, false, true, true, false]:
