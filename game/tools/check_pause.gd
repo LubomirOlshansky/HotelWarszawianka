@@ -292,6 +292,10 @@ func _menu_snapshot() -> void:
 	var main := Main.new()
 	main.hud = Main.Hud.new()
 	root.add_child(main.hud)
+	# K17-4: a window resize reaches the open Pause (it rebuilds from its own `safe`).
+	main.hud.pause_menu.safe = Rect2(0, 0, 1, 1)
+	main.hud._on_resize()
+	_ok(main.hud.pause_menu.safe == main.hud._safe, "a resize left Pause on its old safe area")
 	main.car = Main.Car.new()
 	root.add_child(main.car)
 	main.wallet = Main.Wallet.new()
