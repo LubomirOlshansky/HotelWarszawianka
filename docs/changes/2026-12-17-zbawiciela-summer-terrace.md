@@ -1,4 +1,4 @@
-- Plac Zbawiciela in summer: the outer lane of the roundabout is fenced off with yellow barriers and filled with café tables, umbrellas, hedges, flowers, bikes and people. The roundabout is driven on one lane.
+- Plac Zbawiciela in summer: the outer lane of the roundabout in front of Klub PLAN C and Charlotte is fenced off with yellow barriers and filled with café tables, umbrellas, hedges, flowers, bikes and people. The roundabout is driven on one lane.
 - The signs of Kawa Zbawienie and Szarlotka na Rogu are back, on the arcade where you can see them.
 
 ## Backlog

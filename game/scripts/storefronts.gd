@@ -293,7 +293,7 @@ const VENUES := {
 	"kp_kantor": [["KANTOR", "ZAMKOWY"], Color(0.2, 1.0, 0.45), 2.8],
 	"marsz_zielarnia": [["ZIELARNIA", "NA WSZYSTKO"], MARSZ_GREEN, 2.8],
 	# Plac Zbawiciela's three (F's street-by-street, 2026-11-02): the terraces' own names.
-	"zb_zbawienie": [["KAWA", "ZBAWIENIE"], CAFE_TUBE, MapBuilderStatic.Landmarks.ZBP_PLAN_C_SIGN_Y],
+	"zb_zbawienie": [["KAWA", "ZBAWIENIE"], CAFE_TUBE, 2.8],
 	"zb_szarlotka": [["SZARLOTKA", "NA ROGU"], Color(1.0, 0.62, 0.3), MapBuilderStatic.Landmarks.ZBP_PLAN_C_SIGN_Y],
 	"zb_po_mszy": [["PO MSZY", "SPRITZ"], Color(1.0, 0.45, 0.75), 2.8],
 	"zag_femina": [["KINO", "FEMINA"], Color(1.0, 0.3, 0.35), 4.6],
@@ -477,14 +477,13 @@ const KRAKOWSKIE := {
 ## PLAN Z, went on 2026-12-07: it was the real bar's spot, now the notebook's PLAN C (VENUES).
 const ZBAWICIELA := {
 	"zb_zbawienie": [52.21957, 21.01848],
-	"zb_szarlotka": [52.21971, 21.01863],
+	"zb_szarlotka": [52.22009, 21.01865],
 	"zb_po_mszy": [52.21967, 21.01722],
 }
-## The two south-east cafés' stretches of arcade front (landmarks ZBP_ARCADES), each ordered so
+## Charlotte's stretch of the north-east arcade front, next to PLAN C (landmarks ZBP_ARCADES), ordered so
 ## that its normal points at the square.
 const ZBP_FACES := {
-	"zb_szarlotka": [Vector2(-373.8, 1581.0), Vector2(-372.0, 1571.4)],
-	"zb_zbawienie": [Vector2(-380.7, 1593.2), Vector2(-376.3, 1587.3)],
+	"zb_szarlotka": [Vector2(-370.2, 1540.5), Vector2(-373.1, 1536.0)],
 }
 ## Nowogrodzka's bars (street-by-street, 2026-11-03): eight parody fascias at the OpenStreetMap
 ## points of the real bars on the strip between Marszałkowska and Bracka (house numbers 4, 10, 11,

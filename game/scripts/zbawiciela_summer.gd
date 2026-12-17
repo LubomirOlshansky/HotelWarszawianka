@@ -1,6 +1,7 @@
 extends "res://scripts/place.gd"
-## Plac Zbawiciela's summer terrace (F, 2026-12-17; ZDM's summer layout of June 2025): the ring's
-## outer lane is fenced off with a chain of yellow barriers and given to the cafés (lane_graph.gd
+## Plac Zbawiciela's summer terrace (F, 2026-12-17; ZDM's summer layout of June 2025): on the
+## north-east side only, in front of Charlotte and Klub PLAN C (both at Plac Zbawiciela 4; F: only
+## the cafés that are really there, the other corners stay empty), the ring's outer lane is fenced off with a chain of yellow barriers and given to the cafés (lane_graph.gd
 ## keeps the ring's traffic in the inner lane, ONE_LANE_RINGS). Behind the barriers: tables with
 ## people, umbrellas in the open only (never under the arcades), clipped hedges and bushes, four
 ## round trees, stone planters with white hydrangeas and parked bicycles.
@@ -10,16 +11,18 @@ extends "res://scripts/place.gd"
 const Props := preload("res://scripts/props.gd")
 
 const RING_NAME := "Plac Zbawiciela"
-## Ring angles (degrees, east 0, north 90, counterclockwise) kept open: the church's mouth.
-const CHURCH_FROM := -125.0
-const CHURCH_TO := -55.0
+## Ring angles (degrees, east 0, north 90, counterclockwise) that get a terrace: the cafés' side.
+const CAFES_FROM := 0.0
+const CAFES_TO := 75.0
+## The ice-cream shop round the corner (al. Wyzwolenia 15; its outdoor tables): the table sets on
+## the pavement before its front.
+const ICE_CREAM_TABLES := [Vector2(-346.0, 1578.6), Vector2(-342.0, 1578.8), Vector2(-338.0, 1579.0)]
 ## Offsets right of the ring's centreline (m, outward): the barrier chain, the two table rows.
 const BARRIER_OFF := 0.4
 const ROW_INNER := 1.65
 const ROW_OUTER := 3.55
 const GREEN_OFF := 5.55
-## The paving's own row beyond the green edge, on the two eastern sides only (the cafés'); the
-## arcade fronts stand some 19 m out, so nothing here reaches under them.
+## The paving's own row beyond the green edge; the arcade fronts stand some 19 m out, so nothing here reaches under them.
 const ROW_PAVING := 7.9
 ## Clear of each junction node along an edge (m), and of the tram rails.
 const MOUTH := 3.5
@@ -72,12 +75,17 @@ func build() -> void:
 		if length < 2.0 * MOUTH + BLOCK * 3.0:
 			continue
 		mid = _at(line, length * 0.5)
-		# The ring's centre is west of an east-side edge and so on: its angle from the church side.
 		var angle := rad_to_deg(atan2(1566.0 - mid.y, mid.x + 411.0))
-		if angle > CHURCH_FROM and angle < CHURCH_TO:
+		if angle < CAFES_FROM or angle > CAFES_TO:
 			continue
-		_run(st, line, length, runs, mid.x > -411.0)
+		_run(st, line, length, runs)
 		runs += 1
+	for i in ICE_CREAM_TABLES.size():
+		var at: Vector2 = ICE_CREAM_TABLES[i]
+		var xf := Transform3D(Basis.IDENTITY, Vector3(at.x, map.ground_height(at.x, at.y), at.y))
+		_table(st, xf, i + 1)
+		_umbrella(st, xf, CANOPIES[(i + 1) % CANOPIES.size()], 0.09 * (i % 3))
+		count += 1
 	if runs == 0:
 		_body.free()
 		_body = null
@@ -143,7 +151,7 @@ func _clear(xf: Transform3D) -> bool:
 
 
 ## One side of the square between two street mouths.
-func _run(st: SurfaceTool, line: PackedVector2Array, length: float, run: int, east: bool) -> void:
+func _run(st: SurfaceTool, line: PackedVector2Array, length: float, run: int) -> void:
 	var from := MOUTH
 	var to := length - MOUTH
 	var n := int((to - from) / (BLOCK + BLOCK_GAP))
@@ -198,7 +206,7 @@ func _run(st: SurfaceTool, line: PackedVector2Array, length: float, run: int, ea
 		s += 2.6
 	s = from + 2.4
 	var m := run * 5
-	while east and s < to - 2.0:
+	while s < to - 2.0:
 		var xf := _frame(line, s, ROW_PAVING)
 		if _clear(xf):
 			m += 1
