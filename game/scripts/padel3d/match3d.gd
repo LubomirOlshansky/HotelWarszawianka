@@ -1,0 +1,407 @@
+extends CanvasLayer
+## The 3D padel match on screen: owns the simulation's clock, the 3D world, the camera and the HUD,
+## and turns what the player does into commands. Its own World3D, so nothing of the city is drawn
+## or lit with it; free the node and everything goes. The simulation (match_sim.gd) never sees a
+## node: it runs at 120 Hz whatever the frame rate, and what you see is blended between two ticks.
+## Phase 2 of the plan: plain court and stand-in athletes; phases 3 to 5 dress it.
+
+## The match is over or left: games for each pair and the numbers the padel job keeps.
+signal done(games_us: int, games_them: int, stats: Dictionary)
+
+const Sim := preload("res://scripts/padel3d/match_sim.gd")
+const Court := preload("res://scripts/padel3d/court.gd")
+const Follow := preload("res://scripts/padel3d/follow_camera.gd")
+const Controls := preload("res://scripts/padel3d/controls.gd")
+const Hud := preload("res://scripts/padel3d/match_hud.gd")
+
+const TICK := 1.0 / 120.0
+## The most ticks one frame may catch up: after a hitch the match slows instead of jumping.
+const MAX_TICKS := 12
+## The timing bar shows the last BAR_TICKS before contact; the good release is 10 to 24 ticks early.
+const BAR_TICKS := 100.0
+const GOOD_EARLY := 24.0
+const GOOD_LATE := 10.0
+const POINT_WORDS := ["0", "15", "30", "40"]
+const LIME := Color("#deff55")
+const SHIRTS: Array[Color] = [Color("#f4f2ea"), Color("#0f7f78"), Color("#c2452d"), Color("#22303c")]
+
+## mode, seed, level (0..2), names_us, names_them, words, touch, auto_play, and stay_on (a test run
+## keeps playing when its window loses focus).
+var info := {}
+var sim: Sim
+var paused := false
+var auto_play := false
+var log_on := false
+var stats := {"your_hits": 0, "longest": 0, "smashes": 0, "quit": false}
+
+var _view: SubViewport
+var _court: Court
+var _cam: Camera3D
+var _follow: Follow
+var _controls: Controls
+var _hud: Hud
+var _pause_card: Control
+## The command given to the simulation, with the stick turned to the court's own axes.
+var _command := {}
+var _athletes: Array[Node3D] = []
+var _ball: MeshInstance3D
+var _ball_shadow: MeshInstance3D
+var _ring: MeshInstance3D
+var _mark: MeshInstance3D
+var _clock := 0.0
+var _was_ball := Vector3.ZERO
+var _was_at: Array[Vector2] = []
+var _over_for := -1.0
+var _auto_seq := 0
+var _auto_wait := 0
+
+
+func enter(match_info: Dictionary) -> void:
+	info = match_info
+	auto_play = bool(info.get("auto_play", false))
+	sim = Sim.new(StringName(info.get("mode", &"quick")), int(info.get("seed", 1)), int(info.get("level", 0)))
+	layer = 60
+	_build()
+	_snapshot()
+	_show_score()
+	_follow.cut()
+
+
+func _build() -> void:
+	var box := SubViewportContainer.new()
+	box.stretch = true
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(box)
+	_view = SubViewport.new()
+	_view.own_world_3d = true
+	_view.msaa_3d = Viewport.MSAA_2X
+	box.add_child(_view)
+	_light()
+	_court = Court.new()
+	_view.add_child(_court)
+	for i in 4:
+		var a := _stand_in(SHIRTS[i])
+		_view.add_child(a)
+		_athletes.append(a)
+	var ball := SphereMesh.new()
+	ball.radius = 0.0335
+	ball.height = 0.067
+	ball.radial_segments = 12
+	ball.rings = 6
+	_ball = _mesh(ball, Color("#e6ff3c"), true)
+	var blob := CylinderMesh.new()
+	blob.top_radius = 0.07
+	blob.bottom_radius = 0.07
+	blob.height = 0.002
+	blob.radial_segments = 14
+	_ball_shadow = _mesh(blob, Color(0.0, 0.03, 0.08, 0.5), true)
+	_ring = _torus(0.44, 0.475, LIME)
+	_mark = _torus(0.19, 0.22, Color("#fcfcf4"))
+	_cam = Camera3D.new()
+	_cam.near = 0.1
+	_cam.far = 400.0
+	_view.add_child(_cam)
+	_cam.make_current()
+	_follow = Follow.new()
+	_controls = Controls.new()
+	_hud = Hud.new()
+	_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	if info.has("touch"):
+		_hud.touch_ui = info["touch"]
+	if info.has("words"):
+		_hud.set_words(info["words"])
+	add_child(_hud)
+	_fit_hud()
+	get_viewport().size_changed.connect(_fit_hud)
+	_hud.set_names(str(info.get("names_us", "You / Sol")), str(info.get("names_them", "Cruz / Díaz")))
+	_hud.pause_pressed.connect(toggle_pause)
+	_hud.camera_pressed.connect(next_view)
+	_controls.pause_requested.connect(toggle_pause)
+	_controls.camera_requested.connect(next_view)
+	_pause_card = _build_pause()
+	add_child(_pause_card)
+
+
+func _light() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#e0ae7c")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#c9d6e6")
+	env.ambient_light_energy = 0.75
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	var we := WorldEnvironment.new()
+	we.environment = env
+	_view.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.light_color = Color("#ffd9a8")
+	sun.light_energy = 1.5
+	sun.rotation_degrees = Vector3(-32.0, 205.0, 0.0)
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 34.0
+	_view.add_child(sun)
+	var ground := PlaneMesh.new()
+	ground.size = Vector2(80.0, 80.0)
+	_mesh(ground, Color("#c9b79d")).position.y = -0.02
+
+
+func _mesh(m: Mesh, c: Color, flat := false) -> MeshInstance3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = c
+	if flat:
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if c.a < 1.0:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var n := MeshInstance3D.new()
+	n.mesh = m
+	n.material_override = mat
+	if flat:
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_view.add_child(n)
+	return n
+
+
+func _torus(inner: float, outer: float, c: Color) -> MeshInstance3D:
+	var t := TorusMesh.new()
+	t.inner_radius = inner
+	t.outer_radius = outer
+	t.rings = 40
+	t.ring_segments = 4
+	var n := _mesh(t, c, true)
+	n.scale.y = 0.12
+	return n
+
+
+## A stand-in athlete: body, head and a racket on the side the ball is played from.
+func _stand_in(shirt: Color) -> Node3D:
+	var n := Node3D.new()
+	var parts := [[CapsuleMesh.new(), shirt, Vector3(0, 0.95, 0)], [SphereMesh.new(), Color("#b98060"), Vector3(0, 1.66, 0)],
+			[CylinderMesh.new(), Color("#15181c"), Vector3(0.48, 1.05, -0.25)]]
+	(parts[0][0] as CapsuleMesh).radius = 0.2
+	(parts[0][0] as CapsuleMesh).height = 1.3
+	(parts[1][0] as SphereMesh).radius = 0.12
+	(parts[1][0] as SphereMesh).height = 0.26
+	var racket := parts[2][0] as CylinderMesh
+	racket.top_radius = 0.13
+	racket.bottom_radius = 0.13
+	racket.height = 0.04
+	for p: Array in parts:
+		var m := MeshInstance3D.new()
+		m.mesh = p[0]
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = p[1]
+		m.material_override = mat
+		m.position = p[2]
+		n.add_child(m)
+	(n.get_child(2) as Node3D).rotation.x = PI * 0.5
+	return n
+
+
+## The HUD's unit is Costa's CSS pixel on a 390-high phone; the safe area keeps it off the notch.
+func _fit_hud() -> void:
+	var px := get_viewport().get_visible_rect().size
+	if _hud.touch_ui:
+		_hud.ui_scale = maxf(px.y / 390.0, 0.85)
+	var screen := Vector2(DisplayServer.screen_get_size())
+	if OS.has_feature("mobile") and screen.x > 0.0:
+		var safe := Rect2(DisplayServer.get_display_safe_area())
+		var k := px / screen
+		_hud.set_safe_area(Rect2(safe.position * k, safe.size * k))
+	else:
+		_hud.relayout()
+
+
+## A plain pause card until the full menus (plan phase 5).
+func _build_pause() -> Control:
+	var c := CenterContainer.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.visible = false
+	var v := VBoxContainer.new()
+	c.add_child(v)
+	for row: Array in [["resume", "Resume", toggle_pause], ["leave", "Leave match", leave]]:
+		var b := Button.new()
+		b.text = _word(row[0], row[1])
+		b.custom_minimum_size = Vector2(0.4, 0.14) * get_viewport().get_visible_rect().size.y
+		b.add_theme_font_size_override("font_size", int(0.045 * get_viewport().get_visible_rect().size.y))
+		b.pressed.connect(row[2])
+		v.add_child(b)
+	return c
+
+
+func toggle_pause() -> void:
+	if sim.phase == &"over":
+		return
+	paused = not paused
+	_pause_card.visible = paused
+	_controls.cancel()
+
+
+func next_view() -> void:
+	_follow.view = ((_follow.view + 1) % 3) as Follow.View
+	_follow.cut()
+
+
+func leave() -> void:
+	stats["quit"] = not sim.score.finished
+	done.emit(sim.score.games.x, sim.score.games.y, stats)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if sim == null:
+		return
+	if paused:
+		var key := event as InputEventKey
+		var pad := event as InputEventJoypadButton
+		if (key != null and key.pressed and not key.echo and key.keycode in [KEY_P, KEY_ESCAPE]) \
+				or (pad != null and pad.pressed and pad.button_index == JOY_BUTTON_START):
+			toggle_pause()
+			get_viewport().set_input_as_handled()
+		return
+	if _hud.handle_event(event) or _controls.feed(event, _hud.layout()):
+		get_viewport().set_input_as_handled()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and sim != null and not paused and not auto_play and not info.get("stay_on", false):
+		toggle_pause()
+
+
+func _snapshot() -> void:
+	_was_ball = sim.ball.position
+	_was_at.clear()
+	for p in sim.players:
+		_was_at.append(p.position)
+
+
+func _process(dt: float) -> void:
+	if sim == null:
+		return
+	if not paused:
+		# The release is read once a frame and given to the first tick of it.
+		var command := _auto() if auto_play else _turned(_controls.command(dt))
+		_clock = minf(_clock + dt, MAX_TICKS * TICK)
+		while _clock >= TICK:
+			_clock -= TICK
+			_snapshot()
+			for e in sim.step({0: command}):
+				_on_event(e)
+		if sim.phase == &"over":
+			_over_for = maxf(_over_for, 0.0) + dt
+			if _over_for > 3.0:
+				set_process(false)
+				leave()
+				return
+	_draw_frame(dt)
+
+
+## Controls speak from the player's seat (up = towards the net); the court's axes are fixed, so after
+## a change of ends the stick is turned round. Aim is relative to the player already.
+func _turned(c: Dictionary) -> Dictionary:
+	_command.merge(c, true)
+	var side := sim.side_of(0)
+	_command["stick_x"] = float(c["stick_x"]) * side
+	_command["stick_z"] = float(c["stick_z"]) * side
+	return _command
+
+
+func _draw_frame(dt: float) -> void:
+	var k := clampf(_clock / TICK, 0.0, 1.0)
+	# A new point moves everybody at once: never smear that over a frame.
+	var ball := sim.ball.position if _was_ball.distance_to(sim.ball.position) > 1.0 else _was_ball.lerp(sim.ball.position, k)
+	_ball.position = ball
+	_ball_shadow.position = Vector3(ball.x, 0.006, ball.z)
+	_ball_shadow.visible = absf(ball.x) < 5.0 and absf(ball.z) < 10.0
+	var me := Vector3.ZERO
+	for i in 4:
+		var now: Vector2 = sim.players[i].position
+		var at := now if _was_at[i].distance_to(now) > 0.5 else _was_at[i].lerp(now, k)
+		var p := Vector3(at.x, 0.0, at.y)
+		_athletes[i].position = p
+		_athletes[i].rotation.y = 0.0 if sim.side_of(i) > 0 else PI
+		if i == 0:
+			me = p
+	_ring.position = me + Vector3(0.0, 0.01, 0.0)
+	var land: Vector3 = sim.landing() if sim.has_method("landing") else Vector3.INF
+	_mark.visible = land.is_finite() and sim.phase == &"rally"
+	if _mark.visible:
+		_mark.position = Vector3(land.x, 0.01, land.z)
+	if _follow.end != float(sim.side_of(0)):
+		_follow.end = sim.side_of(0)
+		_follow.cut()
+	_follow.step(dt, me, ball)
+	_cam.transform = _follow.transform()
+	_cam.fov = _follow.fov()
+	_court.watch_from(_cam.position)
+	_show_play()
+
+
+func _show_play() -> void:
+	var serve := sim.phase == &"ready" and sim.score.server() == 0
+	var high: bool = sim.has_method("is_high") and sim.is_high(0)
+	_controls.high_ball = high
+	_hud.set_mode(serve, high)
+	_hud.set_charge(_controls.charge())
+	_hud.set_stick(_controls.stick_active, _controls.stick_origin, _controls.stick_offset)
+	_hud.set_pressed(_controls.pressed)
+	var eta: int = sim.contact_eta(0) if sim.has_method("contact_eta") else -1
+	var mine := eta >= 0 and sim.phase == &"rally"
+	_hud.set_timing(mine, _word("your_ball", "Your ball"), 1.0 - minf(eta, BAR_TICKS) / BAR_TICKS,
+			1.0 - GOOD_EARLY / BAR_TICKS, 1.0 - GOOD_LATE / BAR_TICKS)
+	_hud.set_hint(_word("serve_hint", "Tap Serve or swipe") if serve else (_word("hit_hint", "Swipe or tap Hit") if mine else ""))
+
+
+func _word(key: String, english: String) -> String:
+	return str((info.get("words", {}) as Dictionary).get(key, english))
+
+
+func _on_event(e: Dictionary) -> void:
+	if log_on:
+		print("padel3d: ", e["tick"], " ", e["type"], " p", e.get("player", -1), " ", e.get("stroke", ""), " ", e.get("reason", ""))
+	match e["type"]:
+		&"hit":
+			if int(e["player"]) == 0:
+				stats["your_hits"] += 1
+				if e["stroke"] == &"smash":
+					stats["smashes"] += 1
+			stats["longest"] = maxi(stats["longest"], sim.rally_hits)
+		&"point":
+			_show_score()
+			var ours := int(e["team"]) == 0
+			_hud.show_point(_word("point_us", "Your point") if ours else _word("point_them", "Their point"),
+					_word(str(e["reason"]), str(e["reason"])))
+		&"fault":
+			_hud.call_out(_word("fault", "Fault"), Color("#ff7a5c"))
+		&"call":
+			if e["reason"] == &"let":
+				_hud.call_out(_word("let", "Let"), LIME)
+			_show_score()
+
+
+func _show_score() -> void:
+	var s: RefCounted = sim.score
+	var a := str(s.points.x)
+	var b := str(s.points.y)
+	if not s.is_tiebreak():
+		a = _points(s.points.x, s.points.y)
+		b = _points(s.points.y, s.points.x)
+	_hud.set_score(a, b, s.games.x, s.games.y, s.server() < 2)
+
+
+static func _points(mine: int, theirs: int) -> String:
+	if mine >= 3 and theirs >= 3 and mine != theirs:
+		return "AD" if mine > theirs else "40"
+	return POINT_WORDS[mini(mine, 3)]
+
+
+## The check's own hand: serves after a beat and releases 17 ticks before contact.
+func _auto() -> Dictionary:
+	_auto_wait -= 1
+	var eta: int = sim.contact_eta(0) if sim.has_method("contact_eta") else 17
+	var serve := sim.phase == &"ready" and sim.score.server() == 0
+	if _auto_wait <= 0 and (serve or (sim.phase == &"rally" and eta >= 0 and eta <= 18)):
+		_auto_seq += 1
+		_auto_wait = 45
+		return {"seq": _auto_seq, "shot": &"drive", "aim_x": sin(_auto_seq * 2.3) * 0.7, "depth": 0.69, "power": 0.62}
+	return {"seq": _auto_seq}

@@ -1,0 +1,530 @@
+## Draws the 3D padel match HUD (score, timing bar, hint, call-outs, point card, on-screen
+## controls) with plain Control drawing and lays itself out for any screen size, so controls.gd
+## gets the touch rects it needs from `layout()`. Sizes are logical px of an 844 x 390 screen
+## (measured against the reference, BRIEF-hud.md); all text comes in through `words`.
+## Data arrives by setters only; the HUD never reads the simulation. Redraws only on change.
+extends Control
+
+signal pause_pressed
+signal camera_pressed
+
+const UiKit := preload("res://scripts/ui_kit.gd")
+const FONT_PATH: String = "res://fonts/padel3d/InterVariable.ttf"
+const LIME: Color = Color("deff55")
+const WHITE: Color = Color("fcfcf4")
+const INK: Color = Color("11222a")
+const MUTED: Color = Color("acbfc2")
+const CORAL: Color = Color("ff7a5c")
+const AMBER: Color = Color("ffb02e")
+const PANEL: Color = Color(9.0 / 255.0, 24.0 / 255.0, 32.0 / 255.0, 0.61)
+const PANEL_DARK: Color = Color(7.0 / 255.0, 27.0 / 255.0, 41.0 / 255.0, 0.94)
+const BUTTON_BG: Color = Color(8.0 / 255.0, 28.0 / 255.0, 48.0 / 255.0, 0.66)
+const SWING_BG: Color = Color(222.0 / 255.0, 1.0, 85.0 / 255.0, 0.863)
+const SWING_INK: Color = Color(23.0 / 255.0, 45.0 / 255.0, 50.0 / 255.0)
+const DEFAULT_WORDS: Dictionary = {"hit": "Hit", "serve": "Serve", "smash": "Smash", "lob": "Lob",
+	"slice": "Slice", "bandeja": "Bandeja"}
+## Seconds a call-out and the point card stay up (the last 0.25 s fade).
+const CALL_TIME: float = 0.9
+const CARD_TIME: float = 1.4
+const FADE_TIME: float = 0.25
+
+## The words shown on buttons, so the caller can hand in Polish. Missing keys fall back to English.
+var words: Dictionary = DEFAULT_WORDS.duplicate()
+## Overrides the automatic scale when above 0 (the checks use 1.0).
+var ui_scale: float = 0.0
+## True shows the stick and shot buttons; false (desktop) hides them.
+var touch_ui: bool = DisplayServer.is_touchscreen_available()
+
+var _safe: Rect2 = Rect2()
+var _scale: float = 1.0
+var _view: Vector2 = Vector2(844.0, 390.0)
+var _rects: Dictionary = {}
+var _layout: Dictionary = {}
+var _fonts: Dictionary = {}
+var _sb: StyleBoxFlat = StyleBoxFlat.new()
+var _wght_tag: int = 0
+
+var _name_us: String = "You"
+var _name_them: String = "Them"
+var _pts_us: String = "0"
+var _pts_them: String = "0"
+var _games_us: int = 0
+var _games_them: int = 0
+var _serving_us: bool = true
+var _timing_on: bool = false
+var _timing_title: String = ""
+var _timing_t: float = 0.0
+var _zone_from: float = 0.0
+var _zone_to: float = 0.0
+var _hint: String = ""
+var _call: String = ""
+var _call_colour: Color = LIME
+var _call_left: float = 0.0
+var _card_title: String = ""
+var _card_detail: String = ""
+var _card_left: float = 0.0
+var _serve_mode: bool = true
+var _high: bool = false
+var _charge: float = 0.0
+var _stick_on: bool = false
+var _stick_origin: Vector2 = Vector2.ZERO
+var _stick_offset: Vector2 = Vector2.ZERO
+var _held: Dictionary = {}
+var _tool_down: StringName = &""
+var _tool_index: int = -2
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_sb.anti_aliasing = true
+	_sb.anti_aliasing_size = 0.6
+	set_process(false)
+	resized.connect(relayout)
+	relayout()
+
+
+## The two team names on the scoreboard rows (us first).
+func set_names(us: String, them: String) -> void:
+	_name_us = us
+	_name_them = them
+	queue_redraw()
+
+
+## Points as the strings to show ("0", "15", "Ad"), games, and who serves.
+func set_score(points_us: String, points_them: String, games_us: int, games_them: int, serving_us: bool) -> void:
+	if points_us == _pts_us and points_them == _pts_them and games_us == _games_us \
+			and games_them == _games_them and serving_us == _serving_us:
+		return
+	_pts_us = points_us
+	_pts_them = points_them
+	_games_us = games_us
+	_games_them = games_them
+	_serving_us = serving_us
+	queue_redraw()
+
+
+## The timing bar: `t` is the marker 0..1, the lime zone runs zone_from..zone_to, coral after it.
+func set_timing(shown: bool, title: String, t: float, zone_from: float, zone_to: float) -> void:
+	if not shown and not _timing_on:
+		return
+	if shown == _timing_on and title == _timing_title and is_equal_approx(t, _timing_t) \
+			and is_equal_approx(zone_from, _zone_from) and is_equal_approx(zone_to, _zone_to):
+		return
+	_timing_on = shown
+	_timing_title = title
+	_timing_t = clampf(t, 0.0, 1.0)
+	_zone_from = zone_from
+	_zone_to = zone_to
+	queue_redraw()
+
+
+## The pill above the bottom edge; empty hides it.
+func set_hint(text: String) -> void:
+	if text == _hint:
+		return
+	_hint = text
+	queue_redraw()
+
+
+## A short pill under the timing bar that fades after 0.9 s.
+func call_out(text: String, colour: Color) -> void:
+	_call = text
+	_call_colour = colour
+	_call_left = CALL_TIME
+	set_process(true)
+	queue_redraw()
+
+
+## The centred point card (title over detail) for 1.4 s.
+func show_point(title: String, detail: String) -> void:
+	_card_title = title
+	_card_detail = detail
+	_card_left = CARD_TIME
+	set_process(true)
+	queue_redraw()
+
+
+## Hit button reads Serve (serve) or Smash (high ball) or Hit; Slice reads Bandeja on a high ball.
+func set_mode(serve: bool, high: bool) -> void:
+	if serve == _serve_mode and high == _high:
+		return
+	_serve_mode = serve
+	_high = high
+	queue_redraw()
+
+
+## Power ring around the Hit button, 0 hides it; amber above 0.9.
+func set_charge(p: float) -> void:
+	if is_equal_approx(p, _charge):
+		return
+	_charge = p
+	queue_redraw()
+
+
+## The stick as controls.gd reports it (screen px): where the base is and how far the knob moved.
+func set_stick(active: bool, origin: Vector2, offset: Vector2) -> void:
+	if active == _stick_on and origin == _stick_origin and offset == _stick_offset:
+		return
+	_stick_on = active
+	_stick_origin = origin
+	_stick_offset = offset
+	queue_redraw()
+
+
+## Which on-screen buttons are held (controls.pressed), for the pressed look.
+func set_pressed(buttons: Dictionary) -> void:
+	if buttons.size() == _held.size():
+		var same: bool = true
+		for k: Variant in buttons:
+			if not _held.has(k):
+				same = false
+				break
+		if same:
+			return
+	_held.clear()
+	for k: Variant in buttons:
+		_held[k] = true
+	queue_redraw()
+
+
+## Merges button words over the English defaults (Polish from the caller).
+func set_words(w: Dictionary) -> void:
+	words = DEFAULT_WORDS.duplicate()
+	words.merge(w, true)
+	queue_redraw()
+
+
+## The notch and home-bar free area in screen px; an empty rect means the whole control.
+func set_safe_area(rect: Rect2) -> void:
+	_safe = rect
+	relayout()
+
+
+## Rects in screen px for controls.gd: scale, buttons (bool), stick_zone, stick, swing, lob,
+## special, camera, pause, camera_hit, pause_hit. The same Dictionary is returned every time.
+func layout() -> Dictionary:
+	return _layout
+
+
+## Handles the camera and pause buttons (press, release inside). Returns true when it used the
+## event, so the caller feeds controls.gd only with the rest.
+func handle_event(event: InputEvent) -> bool:
+	var index: int = -2
+	var pos: Vector2 = Vector2.ZERO
+	var down: bool = false
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		index = st.index
+		pos = st.position
+		down = st.pressed
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.device == InputEvent.DEVICE_ID_EMULATION or mb.button_index != MOUSE_BUTTON_LEFT:
+			return false
+		index = -1
+		pos = mb.position
+		down = mb.pressed
+	else:
+		return false
+	if down:
+		for name: StringName in [&"camera", &"pause"]:
+			var hit: Rect2 = _layout.get(String(name) + "_hit", Rect2())
+			if hit.has_point(pos):
+				_tool_down = name
+				_tool_index = index
+				queue_redraw()
+				return true
+		return false
+	if _tool_down != &"" and index == _tool_index:
+		var name: StringName = _tool_down
+		var hit2: Rect2 = _layout.get(String(name) + "_hit", Rect2())
+		_tool_down = &""
+		_tool_index = -2
+		queue_redraw()
+		if hit2.has_point(pos):
+			if name == &"camera":
+				camera_pressed.emit()
+			else:
+				pause_pressed.emit()
+		return true
+	return false
+
+
+func _process(delta: float) -> void:
+	_call_left = maxf(0.0, _call_left - delta)
+	_card_left = maxf(0.0, _card_left - delta)
+	if _call_left <= 0.0 and _card_left <= 0.0:
+		set_process(false)
+	queue_redraw()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and is_visible_in_tree():
+		relayout()
+
+
+func _scale_for(size_px: Vector2) -> float:
+	if ui_scale > 0.0:
+		return ui_scale
+	if touch_ui:
+		return clampf(size_px.y / 390.0, 0.85, 1.35)
+	return clampf(size_px.y / 405.0, 0.85, 2.0)
+
+
+## Recomputes every rect (also after changing ui_scale or touch_ui) from the control size, scale and safe area, in logical px first.
+func relayout() -> void:
+	var px: Vector2 = size if size.x > 1.0 else Vector2(844.0, 390.0)
+	_scale = _scale_for(px)
+	_view = px / _scale
+	var s: Rect2 = Rect2(_safe.position / _scale, _safe.size / _scale) if _safe.size.x > 0.0 else Rect2(Vector2.ZERO, _view)
+	var mx: float = 0.05 * _view.x
+	var my: float = 0.04 * _view.y
+	var box := Rect2(s.end.x - mx - 98.0, s.end.y - my - 98.0, 98.0, 98.0)
+	_rects.score = Rect2(s.position.x + 20.0, s.position.y + 10.0, 160.0, 52.0)
+	_rects.pause = Rect2(s.end.x - 56.0, s.position.y + 10.0, 36.0, 36.0)
+	_rects.camera = Rect2(s.end.x - 98.0, s.position.y + 10.0, 36.0, 36.0)
+	_rects.timing = Rect2(s.get_center().x - 80.0, s.position.y + 12.0, 160.0, 41.0)
+	_rects.stick = Rect2(s.position.x + mx, box.position.y, 98.0, 98.0)
+	_rects.swing = Rect2(box.position + Vector2(21.6, 21.6), Vector2(76.4, 76.4))
+	_rects.lob = Rect2(box.position + Vector2(43.2, -42.1), Vector2(52.9, 52.9))
+	_rects.special = Rect2(box.position + Vector2(-40.1, 13.7), Vector2(52.9, 52.9))
+	_rects.hint_bottom = _view.y - 0.06 * _view.y
+	_rects.call_top = s.position.y + 66.3
+	_rects.centre_x = s.get_center().x
+	_layout.scale = _scale
+	_layout.buttons = touch_ui
+	_layout.stick_zone = Rect2(0.0, px.y * 0.5, px.x * 0.4, px.y * 0.5)
+	for key: String in ["stick", "swing", "lob", "special", "camera", "pause"]:
+		var r: Rect2 = _rects[key]
+		_layout[key] = Rect2(r.position * _scale, r.size * _scale)
+	for key: String in ["camera", "pause"]:
+		var c: Vector2 = (_rects[key] as Rect2).get_center() * _scale
+		var half: float = maxf(44.0, 36.0 * _scale) * 0.5
+		_layout[key + "_hit"] = Rect2(c - Vector2(half, half), Vector2(half, half) * 2.0)
+	queue_redraw()
+
+
+func _font(weight: int) -> Font:
+	if _fonts.has(weight):
+		return _fonts[weight]
+	var base: Font = null
+	if ResourceLoader.exists(FONT_PATH):
+		base = load(FONT_PATH) as Font
+	if base == null and FileAccess.file_exists(FONT_PATH):
+		var ff := FontFile.new()
+		if ff.load_dynamic_font(FONT_PATH) == OK:
+			base = ff
+	if base == null:
+		_fonts[weight] = UiKit.font_for(weight)
+		return _fonts[weight]
+	if _wght_tag == 0:
+		_wght_tag = TextServerManager.get_primary_interface().name_to_tag("weight")
+	var fv := FontVariation.new()
+	fv.base_font = base
+	fv.variation_opentype = {_wght_tag: weight}
+	_fonts[weight] = fv
+	return fv
+
+
+## Centred text with its capitals centred on `centre.y`; shrinks to fit `max_w` (1.4x Polish).
+func _text(text: String, centre: Vector2, size_px: float, weight: int, col: Color, max_w: float, left: bool = false) -> float:
+	if text.is_empty():
+		return 0.0
+	var f: Font = _font(weight)
+	var fs: float = size_px
+	var w: float = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(fs)).x
+	if max_w > 0.0 and w > max_w:
+		fs = size_px * max_w / w
+		w = max_w
+	var x: float = centre.x if left else centre.x - w * 0.5
+	draw_string(f, Vector2(x, centre.y + 0.3635 * fs), text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(fs), col)
+	return w
+
+
+func _text_w(text: String, size_px: float, weight: int) -> float:
+	return _font(weight).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(size_px)).x
+
+
+func _rr(r: Rect2, col: Color, radius: float, tl: float = -1.0, tr: float = -1.0, br: float = -1.0, bl: float = -1.0) -> void:
+	_sb.bg_color = col
+	_sb.draw_center = true
+	_sb.set_border_width_all(0)
+	_sb.corner_radius_top_left = int(radius if tl < 0.0 else tl)
+	_sb.corner_radius_top_right = int(radius if tr < 0.0 else tr)
+	_sb.corner_radius_bottom_right = int(radius if br < 0.0 else br)
+	_sb.corner_radius_bottom_left = int(radius if bl < 0.0 else bl)
+	draw_style_box(_sb, r)
+
+
+func _outline(r: Rect2, col: Color, radius: float, width: float) -> void:
+	_sb.draw_center = false
+	_sb.border_color = col
+	_sb.set_border_width_all(int(ceilf(width)))
+	_sb.set_corner_radius_all(int(radius))
+	draw_style_box(_sb, r)
+	_sb.draw_center = true
+
+
+func _draw() -> void:
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(_scale, _scale))
+	_draw_score()
+	_draw_timing()
+	_draw_tools()
+	if touch_ui:
+		_draw_stick()
+		_draw_shot_buttons()
+	_draw_hint()
+	_draw_call()
+	_draw_card()
+
+
+func _draw_score() -> void:
+	var r: Rect2 = _rects.score
+	_rr(r, PANEL_DARK, 5.0)
+	_rr(Rect2(r.position.x + 128.0, r.position.y, 32.0, 30.0), LIME, 0.0, 0.0, 5.0, 0.0, 0.0)
+	_rr(Rect2(r.position.x + 128.0, r.position.y + 30.0, 32.0, 22.0), Color(1, 1, 1, 0.13), 0.0, 0.0, 0.0, 5.0, 0.0)
+	_rr(Rect2(r.position.x, r.position.y, 3.0, 26.0), LIME, 0.0, 5.0, 0.0, 0.0, 0.0)
+	_rr(Rect2(r.position.x, r.position.y + 26.0, 3.0, 26.0), CORAL, 0.0, 0.0, 0.0, 0.0, 5.0)
+	draw_line(r.position + Vector2(3.0, 26.0), r.position + Vector2(128.0, 26.0), Color(1, 1, 1, 0.09), 1.0)
+	var y1: float = r.position.y + 13.0
+	var y2: float = r.position.y + 40.0
+	_text(_name_us, Vector2(r.position.x + 12.0, y1), 12.5, 700, Color.WHITE, 66.0, true)
+	_text(_name_them, Vector2(r.position.x + 12.0, y2), 12.5, 700, WHITE, 66.0, true)
+	var dot_y: float = y1 if _serving_us else y2
+	draw_circle(Vector2(r.position.x + 88.0, dot_y), 3.0, LIME, true, -1.0, true)
+	_text(str(_games_us), Vector2(r.position.x + 112.5, y1), 14.5, 600, Color("ecf0ea"), 20.0)
+	_text(str(_games_them), Vector2(r.position.x + 112.5, y2), 14.5, 600, Color("ecf0ea"), 20.0)
+	_text(_pts_us, Vector2(r.position.x + 144.0, y1 + 0.5), 15.0, 800, INK, 28.0)
+	_text(_pts_them, Vector2(r.position.x + 144.0, y2), 15.0, 800, Color.WHITE, 28.0)
+
+
+func _draw_timing() -> void:
+	if not _timing_on:
+		return
+	var r: Rect2 = _rects.timing
+	_rr(r, Color(7.0 / 255.0, 27.0 / 255.0, 41.0 / 255.0, 0.78), 8.0)
+	_text(_timing_title, Vector2(r.get_center().x, r.position.y + 15.5), 13.0, 700, WHITE, r.size.x - 20.0)
+	var x0: float = r.position.x + 18.0
+	var w: float = r.size.x - 36.0
+	var by: float = r.position.y + 29.0
+	_rr(Rect2(x0, by, w, 4.0), Color(1, 1, 1, 0.28), 2.0)
+	var za: float = x0 + w * clampf(_zone_from, 0.0, 1.0)
+	var zb: float = x0 + w * clampf(_zone_to, 0.0, 1.0)
+	_rr(Rect2(zb, by, x0 + w - zb, 4.0), CORAL, 0.0, 0.0, 2.0, 2.0, 0.0)
+	_rr(Rect2(za, by, zb - za, 4.0), LIME, 0.0)
+	_rr(Rect2(x0 + w * _timing_t - 2.0, by - 5.0, 4.0, 14.0), Color.WHITE, 2.0)
+
+
+func _draw_tool_button(r: Rect2, name: StringName) -> void:
+	var down: bool = _tool_down == name
+	var c: Vector2 = r.get_center()
+	var rad: float = r.size.x * 0.5 * (0.92 if down else 1.0)
+	draw_circle(c, rad, Color(PANEL.r, PANEL.g, PANEL.b, 0.85 if down else PANEL.a), true, -1.0, true)
+	if name == &"pause":
+		_rr(Rect2(c.x - 5.0, c.y - 5.4, 3.2, 10.8), WHITE, 1.6)
+		_rr(Rect2(c.x + 1.8, c.y - 5.4, 3.2, 10.8), WHITE, 1.6)
+	else:
+		_outline(Rect2(c.x - 7.7, c.y - 4.6, 15.4, 11.0), WHITE, 3.0, 1.6)
+		draw_arc(c + Vector2(0.0, 0.9), 3.1, 0.0, TAU, 20, WHITE, 1.6, true)
+		draw_line(c + Vector2(-2.2, -5.2), c + Vector2(2.2, -5.2), WHITE, 1.8, true)
+
+
+func _draw_tools() -> void:
+	_draw_tool_button(_rects.camera, &"camera")
+	_draw_tool_button(_rects.pause, &"pause")
+
+
+func _draw_stick() -> void:
+	var rest: Rect2 = _rects.stick
+	var c: Vector2 = rest.get_center()
+	var k: Vector2 = Vector2.ZERO
+	if _stick_on:
+		c = _stick_origin / _scale
+		k = _stick_offset / _scale
+	draw_circle(c, 49.0, Color(1, 1, 1, 0.07), true, -1.0, true)
+	draw_arc(c, 48.2, 0.0, TAU, 48, Color(1, 1, 1, 0.3), 1.5, true)
+	draw_circle(c + k, 22.1, Color(247.0 / 255.0, 1.0, 1.0, 0.72), true, -1.0, true)
+
+
+func _arrow_arc(c: Vector2, rad: float, a0: float, a1: float, col: Color, width: float) -> void:
+	draw_arc(c, rad, a0, a1, 18, col, width, true)
+	var tip: Vector2 = c + Vector2.from_angle(a1) * rad
+	var tangent: Vector2 = Vector2.from_angle(a1 + (PI * 0.5 if a1 > a0 else -PI * 0.5))
+	var side: Vector2 = tangent.orthogonal()
+	draw_line(tip, tip - tangent * 4.2 + side * 3.2, col, width, true)
+	draw_line(tip, tip - tangent * 4.2 - side * 3.2, col, width, true)
+
+
+func _small_button(r: Rect2, name: StringName, label: String, icon: int) -> void:
+	var down: bool = _held.has(name)
+	var c: Vector2 = r.get_center()
+	var rad: float = r.size.x * 0.5 * (0.93 if down else 1.0)
+	draw_circle(c, rad, Color(BUTTON_BG.r, BUTTON_BG.g, BUTTON_BG.b, 0.88 if down else BUTTON_BG.a), true, -1.0, true)
+	draw_arc(c, rad - 0.5, 0.0, TAU, 40, Color(1, 1, 1, 0.22), 1.0, true)
+	var ic: Vector2 = c + Vector2(0.0, -9.0)
+	if icon == 0:
+		_arrow_arc(ic + Vector2(-1.0, 5.0), 8.5, deg_to_rad(190.0), deg_to_rad(330.0), WHITE, 1.8)
+	else:
+		_arrow_arc(ic, 6.5, deg_to_rad(200.0), deg_to_rad(340.0), WHITE, 1.7)
+		_arrow_arc(ic, 6.5, deg_to_rad(20.0), deg_to_rad(160.0), WHITE, 1.7)
+	_text(label, c + Vector2(0.0, 12.0), 12.0, 700, WHITE, r.size.x + 4.0)
+
+
+func _draw_shot_buttons() -> void:
+	_small_button(_rects.lob, &"lob", words.get("lob", "Lob"), 0)
+	_small_button(_rects.special, &"special", words.get("bandeja", "Bandeja") if _high else words.get("slice", "Slice"), 1)
+	var r: Rect2 = _rects.swing
+	var c: Vector2 = r.get_center()
+	var down: bool = _held.has(&"swing")
+	var rad: float = r.size.x * 0.5 * (0.94 if down else 1.0)
+	draw_circle(c, rad, Color(SWING_BG.r, SWING_BG.g, SWING_BG.b, 1.0 if down else SWING_BG.a), true, -1.0, true)
+	if _charge > 0.0:
+		var col: Color = AMBER if _charge > 0.9 else WHITE
+		draw_arc(c, rad + 4.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(_charge, 0.0, 1.0), 48, col, 3.5, true)
+	# Racket: oval head with five holes, handle to the lower left.
+	var hc: Vector2 = c + Vector2(2.0, -12.5)
+	draw_arc(hc, 9.4, 0.0, TAU, 28, SWING_INK, 2.3, true)
+	for dp: Vector2 in [Vector2(-3.4, -3.0), Vector2(3.4, -3.0), Vector2(0, 0.2), Vector2(-3.4, 3.4), Vector2(3.4, 3.4)]:
+		draw_circle(hc + dp, 1.1, SWING_INK, true, -1.0, true)
+	draw_line(hc + Vector2(-6.4, 6.6), hc + Vector2(-12.0, 12.4), SWING_INK, 2.6, true)
+	var key: String = "serve" if _serve_mode else ("smash" if _high else "hit")
+	_text(words.get(key, key.capitalize()), c + Vector2(0.0, 15.5), 15.0, 700, SWING_INK, r.size.x - 6.0)
+
+
+func _draw_hint() -> void:
+	if _hint.is_empty():
+		return
+	var tw: float = minf(_text_w(_hint, 12.0, 700), _view.x * 0.6)
+	var w: float = tw + 26.0
+	var r := Rect2(_rects.centre_x - w * 0.5, _rects.hint_bottom - 29.0, w, 29.0)
+	_rr(r, Color(7.0 / 255.0, 27.0 / 255.0, 41.0 / 255.0, 0.9), 8.0)
+	_outline(r, Color(1, 1, 1, 0.1), 8.0, 1.0)
+	_text(_hint, r.get_center(), 12.0, 700, WHITE, tw)
+
+
+func _fade(left: float) -> float:
+	return clampf(left / FADE_TIME, 0.0, 1.0)
+
+
+func _draw_call() -> void:
+	if _call_left <= 0.0 or _call.is_empty():
+		return
+	var a: float = _fade(_call_left)
+	var tw: float = minf(_text_w(_call, 13.0, 750), _view.x * 0.5)
+	var w: float = tw + 28.0
+	var r := Rect2(_rects.centre_x - w * 0.5, _rects.call_top, w, 27.0)
+	_rr(r, Color(7.0 / 255.0, 27.0 / 255.0, 41.0 / 255.0, 0.9 * a), 13.5)
+	_text(_call, r.get_center(), 13.0, 750, Color(_call_colour.r, _call_colour.g, _call_colour.b, a), tw)
+
+
+func _draw_card() -> void:
+	if _card_left <= 0.0:
+		return
+	var a: float = _fade(_card_left)
+	var tw: float = minf(maxf(_text_w(_card_title, 22.0, 750), _text_w(_card_detail, 13.0, 650)), _view.x * 0.6)
+	var w: float = maxf(tw + 44.0, 150.0)
+	var r := Rect2(_rects.centre_x - w * 0.5, _rects.call_top + 16.0, w, 58.0)
+	_rr(r, Color(7.0 / 255.0, 27.0 / 255.0, 41.0 / 255.0, 0.94 * a), 12.0)
+	_text(_card_title, r.position + Vector2(w * 0.5, 22.0), 22.0, 750, Color(LIME.r, LIME.g, LIME.b, a), w - 24.0)
+	_text(_card_detail, r.position + Vector2(w * 0.5, 44.0), 13.0, 650, Color(MUTED.r, MUTED.g, MUTED.b, a), w - 24.0)
