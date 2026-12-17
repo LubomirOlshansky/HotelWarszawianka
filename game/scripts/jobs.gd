@@ -1807,7 +1807,8 @@ func _kebab_result() -> void:
 	var zag := String(_order.get("zag", ""))
 	var tip := roundi(_heat * (10.0 + road * 0.02) * Zaglebie.tip(zag)) if hot else 0
 	var bonus := NIGHT_BONUS if _night() else 1.0
-	var total := roundi((fare + tip) * bonus * Zaglebie.pay(zag, _night(), bool(_order.get("premium", false))))
+	var shop := Zaglebie.pay(zag, _night(), bool(_order.get("premium", false)))
+	var total := roundi((fare + tip) * bonus * shop)
 	var first := bool(_order.get("first", false))
 	if first:
 		_first_receipt_open = true
@@ -1868,7 +1869,7 @@ func _kebab_result() -> void:
 		for lang in line.size():
 			body[lang] += "\n" + line[lang]
 		next_line = line
-	card_ticket = _receipt_ticket(first, fare, tip, bonus, (wallet.zl - zl_before) if first else total, record and best > 0.0, best)
+	card_ticket = _receipt_ticket(first, fare, tip, bonus, shop, (wallet.zl - zl_before) if first else total, record and best > 0.0, best)
 	if not first:
 		# Screens v3 (mock 6-paragon): the sums and times are the ticket's rows; the words keep the
 		# customer's line and what comes next.
@@ -1884,7 +1885,7 @@ func _kebab_result() -> void:
 
 ## Screens v3 (mock 6-paragon): the receipt's parts: the sum big with the heat's stars, the fare and
 ## the tip (and the night) and the time as rows, a stamp for a new record.
-func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, total: int, record: bool, best: float) -> Dictionary:
+func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, shop: float, total: int, record: bool, best: float) -> Dictionary:
 	var stars := "★★★" if _heat >= 0.7 else ("★★☆" if _heat >= 0.4 else "★☆☆")
 	var t := {"big": "+" + _money(total), "stars": stars, "width": 330.0, "dim": true}
 	if first:
@@ -1893,6 +1894,9 @@ func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, total: int,
 	var lines: Array = [[QuestBook.words("rcpt_fare"), _money(fare)], [QuestBook.fmt("rcpt_tip", [state]), _money(tip)]]
 	if bonus > 1.0:
 		lines.append([QuestBook.fmt("rcpt_night", [[("%.1f" % bonus).replace(".", ","), "%.1f" % bonus]]), "×"])
+	if not is_equal_approx(shop, 1.0):  # K17-6: the shop's pay and the craft premium, or the rows do not add up
+		var m := [("%.2f" % shop).replace(".", ",").rstrip("0").rstrip(","), ("%.2f" % shop).rstrip("0").rstrip(".")]
+		lines.append([QuestBook.fmt("rcpt_shop", [m]), "×"])
 	# The time, with the standing best when this one did not beat it (a new best is the stamp).
 	var best_now := best > 0.0 and not record
 	var clock := [_clock_text(_clock), _clock_text(_clock)]
