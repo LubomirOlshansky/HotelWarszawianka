@@ -493,6 +493,7 @@ func _signs_and_banners(k: MeshKit, up: MeshKit) -> void:
 		up.box(Vector3(hw - 0.07, sy - hh, zf - 0.02), Vector3(hw, sy + hh, zf + 0.02), glow)
 		for x: float in [-3.0, -1.0, 1.0, 3.0]:
 			up.tube(Vector3(x, sy + hh, z), Vector3(x, _roof_y(x) - 0.2, z), 0.012, 0.012, 4, Color("#232a33"), false)
+	big.free()
 	# The gallery lettering: PALETY PADEL · BŁONIA · KORT 01 along every wall, 8 m a board.
 	var strip := sign_board("PALETY PADEL · BŁONIA · KORT 01", Vector2(8.0, 0.8), Color("#080d17"), Color("#ffd391"), 800)
 	_emissive(strip, 1.5)
@@ -508,7 +509,7 @@ func _signs_and_banners(k: MeshKit, up: MeshKit) -> void:
 		for i in me:
 			var x := -HX + (2.0 * HX / me) * (i + 0.5)
 			forms.append(Transform3D(Basis.looking_at(Vector3(0.0, 0.0, s), Vector3.UP), Vector3(x, 4.93, s * (HZ - wall_gap))))
-	_multi(strip.mesh, strip.material_override, forms, SHELL)
+	_multi(strip, forms, SHELL)
 	# Club banners above the LED band: navy top to bottom, amber edge, red racket, white PALETY.
 	var word := sign_board("PALETY", Vector2(1.7, 0.66), Color("#101d3c"), Color("#f4f1e8"), 900)
 	_emissive(word, 0.6)
@@ -548,7 +549,7 @@ func _signs_and_banners(k: MeshKit, up: MeshKit) -> void:
 		for dx: float in [-0.3, 0.3]:
 			var side := Vector3(0.0, 0.0, 1.0) if absf(out.x) > 0.5 else Vector3(1.0, 0.0, 0.0)
 			up.tube(at + side * dx + Vector3(0.0, 8.22, 0.0), at + side * dx + Vector3(0.0, EAVE + 0.1, 0.0), 0.01, 0.01, 4, Color("#232a33"), false)
-	_multi(word.mesh, word.material_override, wforms, ROOF)
+	_multi(word, wforms, ROOF)
 
 
 ## A sign's material made to glow with its own picture.
@@ -559,19 +560,21 @@ func _emissive(n: MeshInstance3D, energy: float) -> void:
 	m.emission_energy_multiplier = energy
 
 
-func _multi(mesh: Mesh, mat: Material, forms: Array[Transform3D], layer: int) -> void:
+## Copies of one sign at `forms`. The sign itself was only the pattern and is freed.
+func _multi(sign: MeshInstance3D, forms: Array[Transform3D], layer: int) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
+	mm.mesh = sign.mesh
 	mm.instance_count = forms.size()
 	for i in forms.size():
 		mm.set_instance_transform(i, forms[i])
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
-	node.material_override = mat
+	node.material_override = sign.material_override
 	node.layers = layer
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
+	sign.free()
 
 
 # ---------------------------------------------------------------- floor, boards and furniture
@@ -670,7 +673,7 @@ func _board_letters() -> void:
 		var forms: Array[Transform3D] = []
 		for f in groups[g]:
 			forms.append(f as Transform3D)
-		_multi(sb.mesh, sb.material_override, forms, 1)
+		_multi(sb, forms, 1)
 
 
 ## Wooden benches along the court sides with bags, bottles and towels.

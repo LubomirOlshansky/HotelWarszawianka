@@ -121,6 +121,17 @@ func _init(mode: StringName = &"quick", initial_seed: int = 1, level: int = 1,
 	_setup_positions()
 
 
+## Start from a match that is already some games old.
+func resume(games: Vector2i, sets: Vector2i = Vector2i.ZERO) -> void:
+	var played: int = games.x + games.y
+	score.games = games
+	score.sets = sets
+	score.service_game = played
+	# The ends change after the first game and then after every second one.
+	score.ends = 1 if ((played + 1) / 2) % 2 == 0 else -1
+	_setup_positions()
+
+
 func _team(index: int) -> int:
 	return index / 2
 

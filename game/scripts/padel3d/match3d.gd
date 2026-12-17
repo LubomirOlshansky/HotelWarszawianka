@@ -12,6 +12,9 @@ extends CanvasLayer
 signal finished(games_us: int, games_them: int, stats: Dictionary)
 ## A setting or a best score changed in the menus and should be kept.
 signal keep(key: String, value: Variant)
+## A match (or a practice) starts; a game of it ended and it goes on.
+signal began(mode: StringName, level: int)
+signal game(mode: StringName, level: int, games: Vector2i, sets: Vector2i)
 ## The player goes back to the city (or a single match is over).
 signal done(games_us: int, games_them: int, stats: Dictionary)
 
@@ -102,6 +105,7 @@ var _take_on := true
 var _back_to: StringName = &"pause"
 var _point_hits := 0
 var _matches := 0
+var _games := 0
 var _streaks: Array = [0, 0, 0]
 var _best_target := 0
 ## Returns you have made with "slow first 3 returns" on, and how fast time runs now.
@@ -159,7 +163,9 @@ func enter(match_info: Dictionary) -> void:
 	_build()
 	for key: String in settings:
 		_apply(key, settings[key])
-	if info.get("menus", false):
+	if info.has("resume"):
+		_begin(StringName(str(info["resume"]["mode"])), int(info.get("level", 0)))
+	elif info.get("menus", false):
 		_go_title()
 	else:
 		_begin(mode, int(info.get("level", 0)))
@@ -172,6 +178,9 @@ func _begin(kind: StringName, level: int) -> void:
 	var practice := kind in PRACTICE
 	sim = Sim.new(&"practice" if practice else kind, int(info.get("seed", 1)) + _matches * 101, level)
 	_matches += 1
+	_pick_up()
+	_games = sim.score.games.x + sim.score.games.y
+	began.emit(kind, level)
 	tally = Tally.new()
 	_drill = null
 	if kind == &"target":
@@ -209,6 +218,26 @@ func _begin(kind: StringName, level: int) -> void:
 		_menus.show_screen(&"intro", {"venue": _venue_key(), "mode": kind, "us": _us(), "them": _them()})
 	else:
 		_play()
+
+
+## The games of a match the app was closed on: the same score, server and ends as then.
+func _pick_up() -> void:
+	if not info.has("resume"):
+		return
+	var r: Dictionary = info["resume"]
+	info.erase("resume")
+	sim.resume(Vector2i(int(r["games"][0]), int(r["games"][1])), Vector2i(int(r["sets"][0]), int(r["sets"][1])))
+
+
+## What a finished match is worth as the club's first-to-two: the winner's two games, and one for the
+## other pair if it got at least half as far.
+func worth() -> Vector2i:
+	var s: RefCounted = sim.score
+	if mode == &"story":
+		return s.games
+	var got: Vector2i = s.points if mode == &"tiebreak" else s.sets if mode == &"full" else s.games
+	var lost := 1 if 2 * got[1 - s.winner] >= got[s.winner] else 0
+	return Vector2i(2, lost) if s.winner == 0 else Vector2i(lost, 2)
 
 
 func _play() -> void:
@@ -600,7 +629,7 @@ func _finish() -> void:
 	if not mode in PRACTICE:
 		_streaks[level] = int(_streaks[level]) + 1 if sim.score.winner == 0 else 0
 		keep.emit("streaks", _streaks)
-		finished.emit(sim.score.games.x, sim.score.games.y, tally.kept(false))
+		finished.emit(worth().x, worth().y, tally.kept(false))
 	_menus.setup({"best_target": _best_target, "streak": _streaks[level]})
 	if info.get("menus", false) or info.get("story", false):
 		_show_result()

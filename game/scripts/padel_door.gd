@@ -1,0 +1,246 @@
+extends Node
+## The way onto a padel court and back: owns the choice between the pixel match (padel_match.gd) and the
+## 3D one (padel3d/match3d.gd), and hands either one's end to main.gd in the same words, so
+## trend_job.gd pays and saves the same way for both. The 3D court is loaded when it is chosen and
+## freed when the player leaves; a player who stays with the pixels never loads any of it.
+##
+## Saved under its own key (KEY), away from the games of an open match (`padel_games`,
+## `palety_games`, trend_job.gd): the mode last played, the 3D match's settings and records, and which
+## open match is a 3D one. A save without it is a pixel player's.
+
+signal done(games_us: int, games_them: int, stats: Dictionary)
+## The court covers the screen (true: the city need not be drawn) or the city shows again.
+signal covered(on: bool)
+
+const PadelMatch := preload("res://scripts/padel_match.gd")
+const Pick := preload("res://scripts/padel_pick.gd")
+const Sfx := preload("res://scripts/sfx.gd")
+const COURT3D := "res://scripts/padel3d/match3d.gd"
+const KEY := "padel3d"
+## Never paid and never a loss, however they end.
+const PRACTICE: Array[StringName] = [&"practice", &"target", &"training"]
+## The modes whose games can be picked up again after the app was closed in the middle.
+const RESUMES: Array[StringName] = [&"story", &"quick", &"full"]
+
+var inside := false
+var hud: Node
+var radio: Node
+var wallet: Node
+var log_on := false
+var auto_play := false
+## The 3D court is on offer (settings.gd `padel_3d`, --padel-3d); off: straight to the pixel match.
+var offer_3d := false
+## The graphics level the city runs at (tiers.gd).
+var quality := 2
+## Straight to the 3D court without asking (--padel-match with --padel-3d).
+var straight_3d := false
+
+var pixel: PadelMatch
+var court: CanvasLayer
+var pick: Pick
+var _info := {}
+## The visit's first finished 3D match: [ours, theirs, stats]. It is the one that counts.
+var _booked: Array = []
+var _begun := false
+var _mode: StringName = &""
+var _resuming := false
+
+
+func enter(info: Dictionary) -> void:
+	if inside:
+		return
+	inside = true
+	_info = info
+	_booked = []
+	_begun = false
+	var open: Dictionary = _saved().get("open", {})
+	var mine: bool = str(open.get("venue", "")) == _venue()
+	if not offer_3d:
+		_play_pixel()
+	elif straight_3d:
+		_play_3d({})
+	elif info.has("games"):
+		# An open match goes on in the mode it was played in; one saved before there was a choice is pixel.
+		if mine and open.get("mode", "") == "story":
+			_play_3d(open)
+		else:
+			_play_pixel()
+	elif mine and not bool(info.get("story", false)) and open.get("mode", "") != "story":
+		_play_3d(open)
+	elif auto_play:
+		_play_pixel()
+	else:
+		_ask()
+
+
+func _ask() -> void:
+	pick = Pick.new()
+	pick.venue = _venue()
+	pick.last = StringName(str(_saved().get("play", "pixel")))
+	pick.picked.connect(_on_picked)
+	pick.cancelled.connect(func() -> void: _end(0, 0, {"quit": true, "cancelled": true}))
+	add_child(pick)
+
+
+func _on_picked(mode: StringName) -> void:
+	_save("play", str(mode))
+	if mode == &"3d":
+		_play_3d({})
+	else:
+		_drop_pick()
+		_play_pixel()
+
+
+func _play_pixel() -> void:
+	if pixel == null:
+		pixel = PadelMatch.new()
+		pixel.name = "PadelMatch"
+		pixel.hud = hud
+		pixel.radio = radio
+		add_child(pixel)
+		pixel.done.connect(_end)
+	pixel.log_on = log_on
+	pixel.auto_play = auto_play
+	_save("open", null)
+	pixel.enter(_info)
+	covered.emit(true)
+
+
+func _play_3d(open: Dictionary) -> void:
+	if pick == null:
+		pick = Pick.new()
+		pick.venue = _venue()
+		add_child(pick)
+	pick.wait_for_court()
+	Sfx.duck("padel")
+	Sfx.scene_hold("padel", true)
+	covered.emit(true)
+	# Two frames, so the words are on the screen before the load holds it.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not inside:
+		return
+	var script := load(COURT3D) as GDScript
+	if script == null or not script.can_instantiate():
+		push_error("padel: the 3D court did not load")
+		_end(0, 0, {"quit": true, "cancelled": true, "broken": true})
+		return
+	var kept := _saved()
+	var story := bool(_info.get("story", false))
+	var first: Dictionary = {"menus": not story, "story": story, "fixed_venue": true, "indoor": _info.get("indoor", false),
+		"quality": quality, "seed": int(_info.get("seed", 1)), "auto_play": auto_play, "level": int(open.get("level", 0)),
+		"settings": kept.get("settings", {}), "streaks": kept.get("streaks", [0, 0, 0]), "best_target": int(kept.get("best", 0))}
+	if story:
+		var them: Array = _info["rivals"]
+		first.merge({"mode": &"story", "partner": _info["partner"], "pair": _info["partner"], "rivals": them})
+	if not open.is_empty():
+		first["resume"] = {"mode": str(open["mode"]), "games": _info.get("games", open.get("games", [0, 0])), "sets": open.get("sets", [0, 0])}
+	_resuming = not open.is_empty()
+	court = script.new()
+	court.name = "Padel3D"
+	court.connect("began", _on_began)
+	court.connect("game", _on_game)
+	court.connect("finished", _on_finished)
+	court.connect("keep", _on_keep)
+	court.connect("done", func(_us: int, _them: int, _stats: Dictionary) -> void: _leave_3d())
+	add_child(court)
+	court.call("enter", first)
+	_drop_pick()
+	if log_on:
+		print("padel3d: in, %s, %s%s" % [_venue(), "story" if story else "free play", "" if open.is_empty() else ", resumed"])
+
+
+func _on_began(mode: StringName, _level: int) -> void:
+	_mode = mode
+	_begun = _begun or not mode in PRACTICE
+	# A match picked up again stays marked as open until its next game or its end.
+	if not _resuming:
+		_save("open", null)
+	_resuming = false
+
+
+## A game ended and the match goes on: kept, so a match the phone closed comes back here.
+func _on_game(mode: StringName, level: int, games: Vector2i, sets: Vector2i) -> void:
+	if not mode in RESUMES or not _booked.is_empty():
+		return
+	_save("open", {"venue": _venue(), "mode": str(mode), "level": level, "games": [games.x, games.y], "sets": [sets.x, sets.y]})
+	if mode == &"story":
+		_tell(games.x, games.y)
+
+
+## Only the visit's first match counts; it is written down at once as the decided first-to-two it is
+## worth, so the pay is not lost if the app is closed on the result screen (trend_job.gd settles it).
+func _on_finished(us: int, them: int, stats: Dictionary) -> void:
+	_save("open", null)
+	if not _booked.is_empty() or _mode in PRACTICE:
+		return
+	_booked = [us, them, stats]
+	_tell(us, them)
+
+
+func _on_keep(key: String, value: Variant) -> void:
+	match key:
+		"streaks":
+			_save("streaks", value)
+		"best_target":
+			_save("best", value)
+		_:
+			var all: Dictionary = (_saved().get("settings", {}) as Dictionary).duplicate()
+			all[key] = value
+			_save("settings", all)
+
+
+func _leave_3d() -> void:
+	_save("open", null)
+	if _booked.is_empty():
+		_end(0, 0, {"quit": true, "cancelled": not _begun})
+	else:
+		_end(int(_booked[0]), int(_booked[1]), _booked[2])
+
+
+func _end(us: int, them: int, stats: Dictionary) -> void:
+	if not inside:
+		return
+	inside = false
+	_drop_pick()
+	if court != null:
+		court.queue_free()
+		court = null
+	Sfx.release("padel")
+	Sfx.scene_hold("padel", false)
+	covered.emit(false)
+	if log_on:
+		print("padel: out %d:%d, %s" % [us, them, stats])
+	done.emit(us, them, stats)
+
+
+func _drop_pick() -> void:
+	if pick != null:
+		pick.queue_free()
+		pick = null
+
+
+func _tell(us: int, them: int) -> void:
+	var on_game: Callable = _info.get("on_game", Callable())
+	if on_game.is_valid():
+		on_game.call([us, them])
+
+
+func _venue() -> String:
+	return "palety" if _info.get("indoor", false) else "deska"
+
+
+func _saved() -> Dictionary:
+	var v: Variant = wallet.keep.get(KEY) if wallet != null else null
+	return v if v is Dictionary else {}
+
+
+func _save(key: String, value: Variant) -> void:
+	if wallet == null or _saved().get(key) == value:
+		return
+	var all := _saved().duplicate()
+	if value == null:
+		all.erase(key)
+	else:
+		all[key] = value
+	wallet.keep_set(KEY, all)
