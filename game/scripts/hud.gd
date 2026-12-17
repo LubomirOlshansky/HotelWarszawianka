@@ -709,6 +709,9 @@ var _spot_words := ""
 ## "tips_off", first10.gd keeps it); no cue, hint or ghost finger shows then.
 var _coach_id := ""
 var tips_off := false
+## Promo Mode is open (promo_mode.gd `set_on`): its buttons need the taps, so the first-drive lesson
+## stands down (`lesson_allowed`; its `_lesson_input` swallowed every non-pedal tap).
+var promo_up := false
 ## Pause → POWTÓRZ WSKAZÓWKI: hints.gd shows its hints again (it clears this once it has).
 var tips_replay := false
 signal tips_skipped
@@ -6159,7 +6162,7 @@ func coach(id: String, words: String, target: String, life := 6.0) -> bool:
 
 
 func lesson_allowed() -> bool:
-	return visible and not away and not flying and not _pedals_hidden and not tips_off \
+	return visible and not away and not flying and not _pedals_hidden and not tips_off and not promo_up \
 			and not get_tree().paused and not cards_up() and not call_showing() and not phone_open() \
 			and not settings_open() and not pause_open() and _history_panel == null \
 			and not alone_now() and not bool(_wants.get(_info_card, false)) and context_now() < Messages.CHASE
