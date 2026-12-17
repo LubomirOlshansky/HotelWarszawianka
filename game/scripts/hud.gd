@@ -720,8 +720,11 @@ var _coach_words: Label
 var _coach_skip: PanelContainer
 var _coach_skip_button: Button
 var _coach_box := Rect2()
+var _coach_gap := GAP
+var _coach_compact_font: FontVariation
 const COACH_FADE_IN := 0.15
 const COACH_FADE_OUT := 0.25
+const COACH_COMPACT_GAP := 2.0
 ## Minimap: north-up data drawn once, then turned and moved so the camera's view is up.
 ## Loop 2b: every street, park and pond is built once into one 2D mesh, drawn with one call and
 ## cut to the circle by a small shader (it was 6,500 draw calls, the iPhone's 16 fps).
@@ -3687,7 +3690,7 @@ func _frame(dt: float) -> void:
 	_messages_tick(reading_dt, covered)
 	if not covered and not _dirty and (_coach_box.has_area() or (_card_optional and _card.visible)):
 		var ticket := _coach_box if _coach_box.has_area() else _card.get_rect()
-		var clearance := ticket.grow(GAP * pt)
+		var clearance := ticket.grow((_coach_gap if _coach_box.has_area() else GAP) * pt)
 		if keep_clear_rects().any(func(r: Rect2) -> bool: return clearance.intersects(r)):
 			_mark()
 	if _stick_index != -1 and Time.get_ticks_msec() - _stick_down_ms <= int(STRIP_KNOB_GROW) + 20:
@@ -6197,6 +6200,12 @@ func _build_coach_ticket() -> void:
 	_coach_ticket.add_child(_coach_kicker)
 	_coach_words = _label(UiKit.T_HINT, UiKit.INK)
 	_coach_words.add_theme_font_override("font", UiKit.font_for(600))
+	# Tighten tracking and leading for the compact ticket while keeping the selected glyph size.
+	_coach_compact_font = FontVariation.new()
+	_coach_compact_font.base_font = UiKit.font_for(600)
+	_coach_compact_font.spacing_glyph = -roundi(0.75 * pt)
+	_coach_compact_font.spacing_top = -roundi(2.0 * pt)
+	_coach_compact_font.spacing_bottom = _coach_compact_font.spacing_top
 	_coach_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_coach_ticket.add_child(_coach_words)
 	_coach_skip = UiKit.pill_bar(pt)
@@ -6207,14 +6216,13 @@ func _build_coach_ticket() -> void:
 	_coach_ticket.add_child(_coach_skip)
 
 
-## Fit the full cue at the chosen text size first. Use the HUD's normal-size floor if space is tight.
+## Try the regular and compact ticket at the chosen text size before stepping the type down.
 func _layout_coach() -> void:
 	_pad.queue_redraw()
 	_coach_box = Rect2()
 	if cards_up():
 		_coach_ticket.hide()
 		return
-	var bounds := _bounds.intersection(_safe.grow(-GAP * pt))
 	var target := spotlight_target_rect()
 	var car := _cue_car_zone()
 	if not target.has_area():
@@ -6226,32 +6234,52 @@ func _layout_coach() -> void:
 	blocks.append_array(keep_clear_rects())
 	blocks.append(car)
 	blocks.append(target)
-	for i in blocks.size():
-		blocks[i] = blocks[i].grow(GAP * pt)
+	var regular_blocks: Array[Rect2] = []
+	var compact_blocks: Array[Rect2] = []
+	for block in blocks:
+		if block.has_area():
+			regular_blocks.append(block.grow(GAP * pt))
+			compact_blocks.append(block.grow(COACH_COMPACT_GAP * pt))
+	var bounds := _bounds.intersection(_safe.grow(-GAP * pt))
+	var compact_bounds := _bounds.intersection(_safe.grow(-COACH_COMPACT_GAP * pt))
 	var scale := Access.text_scale
-	while not _fit_coach(bounds, blocks, target, scale):
+	while true:
+		if _fit_coach(bounds, regular_blocks, target, scale):
+			_coach_gap = GAP
+			return
+		if _fit_coach(compact_bounds, compact_blocks, target, scale, true):
+			_coach_gap = COACH_COMPACT_GAP
+			return
 		if scale <= 1.0:
 			_coach_ticket.hide()
 			return
 		scale = maxf(1.0, scale - FIT_STEP)
 
 
-## The wider ticket shares a header. In a narrow gap the skip pill goes below the words.
-func _fit_coach(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: float) -> bool:
-	var pad := ceilf(10.0 * pt)
-	var gap := ceilf(6.0 * pt)
-	var rail := ceilf(8.0 * pt)
+## The regular ticket can put Skip Tips in a footer. The compact header leaves more height for words.
+func _fit_coach(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: float, compact := false) -> bool:
+	var pad := ceilf((4.0 if compact else 10.0) * pt)
+	var gap := ceilf((2.0 if compact else 6.0) * pt)
+	var rail := ceilf((4.0 if compact else 8.0) * pt)
 	var fs := _px(UiKit.T_HINT * scale)
 	var meta := _px(UiKit.T_META * scale)
+	_coach_words.add_theme_font_override("font", _coach_compact_font if compact else UiKit.font_for(600))
+	if compact:
+		_coach_words.add_theme_constant_override("line_spacing", 0)
+	else:
+		_coach_words.remove_theme_constant_override("line_spacing")
 	_coach_words.add_theme_font_size_override("font_size", fs)
+	_coach_kicker.add_theme_font_override("font", UiKit.caps_font(600, -0.5 if compact else 0.8, pt))
 	_coach_kicker.add_theme_font_size_override("font_size", meta)
 	var kick := _coach_kicker.get_combined_minimum_size().ceil()
 	var skip := Vector2.ZERO
 	if _coach_id != "":
 		var label := _coach_skip_button.get_child(0) as Label
+		label.add_theme_font_override("font", UiKit.caps_font(700, 0.0 if compact else 0.8, pt))
 		label.add_theme_font_size_override("font_size", meta)
 		var w := label.get_theme_font("font").get_string_size(label.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, meta).x
-		_coach_skip_button.custom_minimum_size = Vector2(maxf(TOUCH * pt, w + 20.0 * pt), TOUCH * pt).ceil()
+		var button_pad := (4.0 if compact else 20.0) * pt
+		_coach_skip_button.custom_minimum_size = Vector2(maxf(TOUCH * pt, w + button_pad), TOUCH * pt).ceil()
 		skip = (_coach_skip_button.custom_minimum_size + _coach_skip.get_theme_stylebox("panel").get_minimum_size()).ceil()
 	var font := _coach_words.get_theme_font("font")
 	var min_w := maxf(kick.x, skip.x + rail)
@@ -6259,9 +6287,19 @@ func _fit_coach(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: float
 		min_w = maxf(min_w, ceilf(font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x) + 2.0)
 	var header_w := kick.x if skip == Vector2.ZERO else kick.x + gap + skip.x + rail
 	var ideal_w := maxf(header_w, ceilf(font.get_string_size(_spot_words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x) + 2.0)
+	var caps: Array[float] = [340.0 * pt, 288.0 * pt, 276.0 * pt, 248.0 * pt, 224.0 * pt]
+	if compact:
+		min_w = maxf(min_w, header_w)
+		caps.clear()
+		var by_x := blocks.duplicate()
+		by_x.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.x < b.position.x)
+		var limit := minf(340.0 * pt, ideal_w + 2.0 * pad)
+		for lines in range(1, 4):
+			var height := pad * 2.0 + maxf(kick.y, skip.y) + gap + ceilf(lines * font.get_height(fs) + 2.0)
+			caps.append(_coach_band_width(bounds, by_x, height, limit))
 	var previous_w := -1.0
-	for cap: float in [340.0, 288.0, 276.0, 248.0, 224.0]:
-		var width := minf(ideal_w, floorf(minf(cap * pt, bounds.size.x)) - 2.0 * pad)
+	for cap in caps:
+		var width := minf(ideal_w, floorf(minf(cap, bounds.size.x)) - 2.0 * pad)
 		if width < min_w or width == previous_w:
 			continue
 		previous_w = width
@@ -6290,6 +6328,29 @@ func _fit_coach(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: float
 		_coach_box = _coach_ticket.get_global_rect()
 		return true
 	return false
+
+
+## A free band can slide up to the bounds or the bottom of a block. At each such edge,
+## sweep across the blocks meeting the band to find the widest clear interval.
+func _coach_band_width(bounds: Rect2, by_x: Array[Rect2], height: float, limit: float) -> float:
+	var ys := PackedFloat32Array([ceilf(bounds.position.y)])
+	for block in by_x:
+		ys.append(ceilf(block.end.y))
+	var widest := 0.0
+	var right := floorf(bounds.end.x)
+	for y in ys:
+		if y < bounds.position.y or y + height > bounds.end.y:
+			continue
+		var left := ceilf(bounds.position.x)
+		for block in by_x:
+			if block.end.y <= y or block.position.y >= y + height:
+				continue
+			widest = maxf(widest, minf(right, floorf(block.position.x)) - left)
+			left = maxf(left, ceilf(block.end.x))
+		widest = maxf(widest, right - left)
+		if widest >= limit:
+			return limit
+	return widest
 
 
 ## Try beside the focus first. Every obstacle edge can also start a clear slot.
