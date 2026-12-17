@@ -374,10 +374,10 @@ func _season() -> void:
 	if absf(thin.snow_cover - 0.35) > 0.001:
 		problems.append("a season switch lost the thin --winter-cover")
 	thin.free()
-	for shader_path: String in ["res://shaders/ground.gdshader", "res://shaders/building.gdshader", "res://shaders/panel.gdshader"]:
+	for shader_path: String in ["res://shaders/ground.gdshader", "res://shaders/building.gdshader", "res://shaders/panel.gdshader", "res://shaders/actor.gdshader"]:
 		var code := FileAccess.get_file_as_string(shader_path)
 		if not code.contains("smoothstep(0.0, 0.3, snow_cover)"):
-			problems.append("%s lost the winter dulling of bare lawn / hedge / roof (thin snow would show summer colours)" % shader_path)
+			problems.append("%s lost the winter dulling of bare lawn / hedge / roof / poured shrub (thin snow would show summer colours)" % shader_path)
 
 
 ## With a renderer, also read the uniform from a shader consuming it.
