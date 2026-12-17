@@ -1903,6 +1903,22 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		await process_frame
 		if called.size() != 2 or int(called.back()) != 1:
 			problems.append("%s: pad A did not press the picked rival's RACE (%s)" % [where, called])
+		# K17-2/3: RB into KOLEKCJA moves the hub header with it, and A opens the picked tile.
+		reopen.call()  # the rival's RACE closed the map
+		fm.open_screen("rivals")
+		await process_frame
+		for _k in 8:  # the hub's tab order is its own: step RB until KOLEKCJA
+			if scr.tab == "collection":
+				break
+			_pad_press(fm, JOY_BUTTON_RIGHT_SHOULDER)
+		await process_frame
+		if scr.tab != "collection" or fm._hub_tab != "collection":
+			problems.append("%s: pad RB into KOLEKCJA left the header on %s (tab %s)" % [where, fm._hub_tab, scr.tab])
+		scr.select(0)
+		_pad_press(fm, JOY_BUTTON_A)
+		await process_frame
+		if scr.coll_open != 0:
+			problems.append("%s: pad A did not open the picked KOLEKCJA tile (%d)" % [where, scr.coll_open])
 	hud_pad(false)
 	# The quest under way: the NOW line, QUIT tapped twice closes the map and emits quit_quest.
 	var now := L.entry("now", "now", L.Line.CAR, "Teraz · zlecenie na czasie", "Now · on-trend job", Vector2(-600, 200),

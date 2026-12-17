@@ -2370,6 +2370,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed \
 				and _screen.pad((event as InputEventJoypadButton).button_index):
+			_fit()  # K17-3: the shoulder may have changed the tab; the header follows it
 			get_viewport().set_input_as_handled()
 		elif event is InputEventScreenTouch or event is InputEventScreenDrag:
 			_screen.touch(event)
