@@ -15,7 +15,7 @@ Per-game overlay detail for Asphalt, Real Racing, CSR2, NFS No Limits, Chinatown
 - Crazy Taxi mobile merges gas/brake and forward/reverse in one control and reviewers like it (148Apps): the closest precedent to "hold BRAKE to reverse". Mario Kart Tour teaches controls on a guided circuit; its complaints are about accounts and screens, not controls (Game Developer 2019).
 
 ## What fits us
-1. **Act-to-dismiss spotlight.** Light dim (about 50 %) with a hole over the real pedal, a dashed neon ring (dashed so it does not look like a live pedal), a finger glyph, one Night ticket card (kicker STEROWANIE 1/3, 1-3 word title, <= 5 word line). Stays until the player does the thing (pass-through touches) or taps DALEJ; never times out. Cost 3-4 agent days (new `hud` drawing, kit tokens, pass-through, check_hud rows).
+1. **Act-to-dismiss spotlight.** Light dim (about 50 %) with a hole over the real pedal, a dashed neon ring (dashed so it does not look like a live pedal), a finger glyph, one Night ticket card (kicker STEROWANIE 1/3, 1-3 word title, <= 5 word line). Stays until the player does the thing (pass-through touches) or taps anywhere else (that moves to the next step; F 17 Dec); never times out. Cost 3-4 agent days (new `hud` drawing, kit tokens, pass-through, check_hud rows).
 2. **Three steps, one at a time:** GAS; BRAKE (after the car moves); reverse (BRAKE held at a standstill: the pedal shows a fill ring and its label flips to COFA, a dotted arrow behind the car). Reverse is shown once, and also adaptively if the player stalls (existing `reverse` hint, car.gd `stalled`).
 3. **Input-aware:** key caps / pad glyphs swap in by last-used input (existing `input_id`).
 4. **Re-entry:** HOW TO PLAY in Pause stays; SKIP TIPS stays on the overlay.
