@@ -7,6 +7,7 @@ const TOP_SPEED: float = 4.2
 const BRAKING: float = 31.5
 const ACCELERATION: float = 16.8
 const BUFFER_TICKS: int = 58
+const STICK_DEADZONE_SQUARED: float = 0.0144
 
 var position: Vector2
 var velocity: Vector2
@@ -57,7 +58,7 @@ func move(side: int, target: Vector2, human: bool, speed_scale: float = 1.0) -> 
 		sqrt(2.0 * BRAKING * maxf(0.0, delta.length() - 0.018)))
 	if human:
 		desired *= movement_assist
-		if stick.length_squared() >= 0.0144:
+		if stick.length_squared() >= STICK_DEADZONE_SQUARED:
 			desired = stick * speed
 	var slowing: bool = desired.dot(velocity) < velocity.length_squared()
 	velocity = velocity.move_toward(desired, (BRAKING if slowing else ACCELERATION) * Ball.TICK)

@@ -7,10 +7,53 @@ const Player := preload("res://scripts/padel3d/player.gd")
 const Score := preload("res://scripts/padel3d/score.gd")
 const PRACTICE_FEEDS: int = 20
 const READY_TICKS: int = 42
+const POINT_TICKS: int = 244
+const RETRY_TICKS: int = 120
+const POINT_BRAKE_TICKS: int = 18
 const SERVE_DROP_TICKS: int = 84
 const SERVE_HAND_HEIGHT: float = 1.22
 const SERVE_DROP_SPEED: float = -0.12
 const PREDICTION_TICKS: int = 480
+const ETA_LOOKAHEAD: int = 66
+const ETA_STEPS: int = 12
+const LAUNCH_PATH_TICKS: int = 72
+const NO_CONTACTS: Array[Dictionary] = []
+
+
+## All branches of one unreturned flight use the same swept positions and contacts.
+## Samples only depend on the ball at launch and the court seed.
+class Flight:
+	var probe: Ball
+	var origin: int
+	var seed_value: int
+	var positions: PackedVector3Array = []
+	var velocities: PackedVector3Array = []
+	var contacts: Dictionary = {}
+	var impact_ticks: Array[int] = []
+
+	func _init(launch: Ball, at: int, court_seed: int) -> void:
+		probe = launch.copy()
+		origin = at
+		seed_value = court_seed
+		positions.append(launch.position)
+		velocities.append(launch.velocity)
+
+	func extend() -> void:
+		var at: int = origin + positions.size()
+		var impacts: Array[Dictionary] = probe.advance(seed_value)
+		if not impacts.is_empty():
+			contacts[at] = impacts
+			impact_ticks.append(at)
+		positions.append(probe.position)
+		velocities.append(probe.velocity)
+
+	func copy() -> Flight:
+		var result := Flight.new(probe, origin, seed_value)
+		result.positions = positions.duplicate()
+		result.velocities = velocities.duplicate()
+		result.contacts = contacts.duplicate()
+		result.impact_ticks.assign(impact_ticks)
+		return result
 
 var ball: Ball = Ball.new()
 var score: Score = Score.new()
@@ -38,14 +81,22 @@ var _service_receiver: int = -1
 var _plan_at: int = 0
 var _plan_position: Vector2
 var _ai_read: float = 1.0
+var _ai_speed: float
+var _ai_reach: float
 var _rng: int
 var _events: Array[Dictionary] = []
+var _flight: Flight
 var _forecasting: bool = false
-var _contact_ticks: PackedInt32Array = [-1, -1, -1, -1]
-var _contact_heights: PackedFloat32Array = [0.0, 0.0, 0.0, 0.0]
-var _contact_forecast_tick: int = -1
-var _landing_forecast_tick: int = -1
+var _shadow: RefCounted
+var _plans: Dictionary = {}
+var _contacts: Array[PackedVector2Array] = [[], [], [], []]
+var _landing_rules: RefCounted
+var _landing_index: int = 0
+var _landing_done: bool = false
 var _landing_point: Vector3 = Vector3.INF
+var _point_start: int
+var _brake_positions: PackedVector2Array = []
+var _point_targets: PackedVector2Array = []
 
 
 func _init(mode: StringName = &"quick", initial_seed: int = 1, level: int = 1,
@@ -54,6 +105,8 @@ func _init(mode: StringName = &"quick", initial_seed: int = 1, level: int = 1,
 	seed_value = initial_seed
 	_rng = initial_seed & 0x7fffffff
 	difficulty = clampi(level, 0, 2)
+	_ai_speed = [0.87, 0.96, 1.05][difficulty]
+	_ai_reach = [0.15, 0.21, 0.27][difficulty]
 	for index: int in range(4):
 		players.append(Player.new())
 		humans.append(human_players[index] if index < human_players.size() else false)
@@ -80,6 +133,8 @@ func _random() -> float:
 
 func _event(kind: StringName, at: Vector3, index: int, stroke: StringName,
 		detail: Dictionary = {}) -> void:
+	if _forecasting:
+		return
 	var event: Dictionary = {"type": kind, "tick": tick, "position": at,
 		"player": index, "stroke": stroke}
 	event.merge(detail)
@@ -88,6 +143,26 @@ func _event(kind: StringName, at: Vector3, index: int, stroke: StringName,
 
 ## A complete state branch, including buffered inputs and the private random stream.
 func copy() -> RefCounted:
+	var result: RefCounted = _copy_state()
+	result._flight = _flight.copy() if _flight != null else null
+	result._plans = _plans.duplicate()
+	result._contacts = _contacts.duplicate(true)
+	result._landing_point = _landing_point
+	result._landing_done = _landing_done
+	result._landing_index = _landing_index
+	if _landing_rules != null:
+		result._landing_rules = _landing_rules._copy_state()
+		result._landing_rules._forecasting = true
+	if _shadow != null:
+		result._shadow = _shadow._copy_state()
+		result._shadow._forecasting = true
+		result._shadow._flight = result._flight
+		result._shadow._plans = result._plans
+		result._shadow._contacts = result._contacts
+	return result
+
+
+func _copy_state() -> RefCounted:
 	var result := new(score.mode, seed_value, difficulty, humans)
 	result.ball = ball.copy()
 	result.score = score.copy()
@@ -114,13 +189,14 @@ func copy() -> RefCounted:
 	result._plan_position = _plan_position
 	result._ai_read = _ai_read
 	result._rng = _rng
+	result._point_start = _point_start
+	result._brake_positions = _brake_positions.duplicate()
+	result._point_targets = _point_targets.duplicate()
 	return result
 
 
 ## Resume a live feed at an externally supplied ball and player state.
 func start_rally(last: int, floor_count: int = 0, glass_seen: bool = false) -> void:
-	_contact_forecast_tick = -1
-	_landing_forecast_tick = -1
 	phase = &"rally"
 	last_player = last
 	_last_hit_tick = tick - 4
@@ -134,6 +210,15 @@ func start_rally(last: int, floor_count: int = 0, glass_seen: bool = false) -> v
 	receiver = -1
 	_plan_at = tick
 	_ai_read = 1.0
+	_begin_flight()
+	# A resumed state has no preceding flight ticks in which to prepare the HUD.
+	# Prime a separate branch so callers may still complete the fixture before stepping.
+	var probe: RefCounted = _copy_state()
+	probe._begin_flight()
+	probe._prepare_eta(PREDICTION_TICKS, PREDICTION_TICKS)
+	probe._prepare_landing(PREDICTION_TICKS)
+	_contacts = probe._contacts
+	_landing_point = probe._landing_point
 
 
 ## Advance exactly one tick. Input maps use stable player indices as keys.
@@ -142,15 +227,24 @@ func step(inputs: Dictionary = {}) -> Array[Dictionary]:
 	tick += 1
 	if phase == &"over":
 		return _events
+	var steering_changed: bool = false
 	for index: int in range(4):
 		if humans[index] and _active(index) and inputs.has(index):
 			var athlete: Player = players[index]
 			var prior_stick: Vector2 = athlete.stick
 			var prior_assist: float = athlete.movement_assist
-			athlete.input(inputs[index], tick - 1,
-				phase != &"serve" and (phase != &"ready" or index == score.server()))
-			if athlete.stick != prior_stick or athlete.movement_assist != prior_assist:
-				_contact_forecast_tick = -1
+			athlete.input(inputs[index], tick - 1, phase == &"rally" or (
+				(phase == &"ready" or phase == &"point") and not score.finished and index == score.server()))
+			var manual: bool = athlete.stick.length_squared() >= Player.STICK_DEADZONE_SQUARED
+			var was_manual: bool = prior_stick.length_squared() >= Player.STICK_DEADZONE_SQUARED
+			if manual != was_manual or (manual and athlete.stick != prior_stick) \
+					or (not manual and athlete.movement_assist != prior_assist):
+				_reset_eta()
+				steering_changed = steering_changed or manual
+
+	if phase == &"point":
+		_between_points()
+		return _events
 
 	if phase == &"ready":
 		if tick >= _ready_at or (score.mode != &"practice" and humans[score.server()]):
@@ -161,20 +255,39 @@ func step(inputs: Dictionary = {}) -> Array[Dictionary]:
 		_serve_toss()
 		return _events
 
+	_step_rally()
+	if phase == &"rally" and _last_hit_tick != tick:
+		# The first live plan follows a hit. Give it part of this tick's budget.
+		# A changing stick invalidates projected movement. Build the landing anyway.
+		var budget: int = 6 if tick - _last_hit_tick == 1 else ETA_STEPS
+		if not steering_changed:
+			_prepare_eta(ETA_LOOKAHEAD, budget)
+		_prepare_landing(budget)
+	return _events
+
+
+func _step_rally() -> void:
 	_move_players()
 	var before: Vector3 = ball.position
-	var contacts: Array[Dictionary] = ball.advance(seed_value)
+	var contacts: Array[Dictionary]
+	if _forecasting:
+		_extend_flight(tick)
+		ball.position = _flight.positions[tick - _flight.origin]
+		ball.velocity = _flight.velocities[tick - _flight.origin]
+		contacts = _flight.contacts.get(tick, NO_CONTACTS)
+	else:
+		contacts = ball.advance(seed_value)
 	var segment_start: Vector3 = before
 	for contact: Dictionary in contacts:
-		if contact.type == &"floor":
-			_landing_forecast_tick = -1
+		if not _forecasting and contact.type == &"floor":
+			_reset_landing()
 		if _body_contact(segment_start, contact.position):
-			return _events
+			return
 		segment_start = contact.position
 		_event(contact.type, contact.position, last_player, last_stroke, contact)
 		_apply_contact(contact)
 		if phase != &"rally":
-			return _events
+			return
 	# A return is evaluated at the end of the fixed tick, after any court contacts.
 	var struck: bool = false
 	if _forecasting:
@@ -189,31 +302,11 @@ func step(inputs: Dictionary = {}) -> Array[Dictionary]:
 			_let(ball.position)
 		else:
 			_point(_team(last_player), &"Double bounce", ball.position)
-	return _events
 
 
 ## Predict the next floor contact on the receiving side if the ball goes unreturned.
 func landing() -> Vector3:
-	if phase != &"rally":
-		return Vector3.INF
-	if _landing_forecast_tick >= 0 and tick - _landing_forecast_tick < PREDICTION_TICKS:
-		return _landing_point
-	_landing_forecast_tick = tick
-	_landing_point = Vector3.INF
-	var probe: RefCounted = copy()
-	var side: int = -side_of(last_player)
-	for horizon: int in range(PREDICTION_TICKS):
-		for contact: Dictionary in probe.ball.advance(seed_value):
-			var at: Vector3 = contact.position
-			if contact.type == &"floor" and at.z * side > 0.0:
-				_landing_point = at
-				return _landing_point
-			probe._apply_contact(contact)
-			if probe.phase != &"rally":
-				return _landing_point
-		if probe.ball.velocity.is_zero_approx():
-			break
-	return _landing_point
+	return _landing_point if phase == &"rally" else Vector3.INF
 
 
 ## Count future ticks to the first reachable contact under the current controls.
@@ -222,63 +315,132 @@ func contact_eta(player: int) -> int:
 		return -1
 	if phase == &"serve":
 		return _serve_at - tick if player == score.server() else -1
-	if phase != &"rally" or side_of(player) == side_of(last_player) \
-			or (_service_receiver >= 0 and player != _service_receiver):
-		return -1
-	if _contact_forecast_tick < 0 or tick - _contact_forecast_tick >= PREDICTION_TICKS \
-			or (_contact_ticks[player] >= 0 and _contact_ticks[player] <= tick):
-		_forecast_contacts()
-	return _contact_ticks[player] - tick if _contact_ticks[player] >= 0 else -1
+	var contact: Vector2 = _next_contact(player)
+	return int(contact.x) - tick if contact.x >= 0 else -1
 
 
 ## Use the same height threshold as the racket slot and the overhead timing window.
 func is_high(player: int) -> bool:
-	return phase == &"rally" and contact_eta(player) >= 0 and _contact_heights[player] >= 1.55
+	return player >= 0 and player < players.size() and _next_contact(player).y >= 1.55
 
 
-## Run the same movement and court rules on a private branch without hitting the ball.
-func _forecast_contacts() -> void:
-	var probe: RefCounted = copy()
-	probe._forecasting = true
-	var remaining: int = 1 if _service_receiver >= 0 or score.mode in [&"practice", &"training"] else 2
-	for horizon: int in range(PREDICTION_TICKS):
-		probe.step()
-		if probe.phase != &"rally" or probe._contact_ticks.count(-1) <= 4 - remaining:
+func _next_contact(player: int) -> Vector2:
+	if phase == &"rally":
+		for contact: Vector2 in _contacts[player]:
+			if contact.x > tick:
+				return contact
+	return Vector2(-1, 0)
+
+
+func _begin_flight() -> void:
+	_flight = Flight.new(ball, tick, seed_value)
+	_reset_eta()
+	_reset_landing()
+
+
+func _reset_eta() -> void:
+	_shadow = null
+	_plans = {}
+	_contacts = [[], [], [], []]
+
+
+func _reset_landing() -> void:
+	_landing_rules = null
+	_landing_done = false
+	_landing_point = Vector3.INF
+	_landing_index = _flight.impact_ticks.bsearch(tick + 1)
+
+
+func _extend_flight(until: int) -> void:
+	while _flight.origin + _flight.positions.size() <= until:
+		_flight.extend()
+
+
+## Advance a no-return branch under the current movement controls. Its plans can
+## be used by the live match because releases do not change movement until a hit.
+func _prepare_eta(lookahead: int, budget: int) -> void:
+	if _shadow == null:
+		_contacts = [[], [], [], []]
+		_shadow = _copy_state()
+		_shadow._forecasting = true
+		_shadow._flight = _flight
+		_shadow._plans = _plans
+		_shadow._contacts = _contacts
+	for frame: int in range(budget):
+		if _shadow.phase != &"rally" or _shadow.tick >= tick + lookahead:
 			break
-	_contact_forecast_tick = tick
-	_contact_ticks = probe._contact_ticks
-	_contact_heights = probe._contact_heights
+		_shadow.tick += 1
+		_shadow._step_rally()
+
+
+func _prepare_landing(budget: int) -> void:
+	if _landing_done:
+		return
+	_scan_landing()
+	var end: int = _flight.origin + _flight.positions.size() - 1
+	if not _landing_done and end < _flight.origin + PREDICTION_TICKS:
+		_extend_flight(mini(end + budget, _flight.origin + PREDICTION_TICKS))
+		_scan_landing()
+
+
+## Use the same court rules as a live rally, with no athlete interceptions.
+func _scan_landing() -> void:
+	var side: int = -side_of(last_player)
+	while _landing_index < _flight.impact_ticks.size():
+		var at: int = _flight.impact_ticks[_landing_index]
+		_landing_index += 1
+		for contact: Dictionary in _flight.contacts[at]:
+			if contact.type == &"floor" and Vector3(contact.position).z * side > 0.0:
+				_landing_point = contact.position
+				_landing_done = true
+				return
+			if _landing_rules == null:
+				_landing_rules = _copy_state()
+				_landing_rules._forecasting = true
+			_landing_rules._apply_contact(contact)
+			if _landing_rules.phase != &"rally":
+				_landing_done = true
+				return
 
 
 func _observe_contacts(before: Vector3) -> void:
 	for index: int in range(4):
-		if _contact_ticks[index] < 0 and (_service_receiver < 0 or index == _service_receiver) \
-				and _return_reachable(index, before):
-			_contact_ticks[index] = tick
-			_contact_heights[index] = ball.position.y
+		if (_service_receiver < 0 or index == _service_receiver) and _return_reachable(index, before):
+			_contacts[index].append(Vector2(tick, ball.position.y))
 
 
 func _setup_positions() -> void:
-	var server: int = score.server()
-	var box: int = score.service_box()
-	var side: int = side_of(server)
 	for index: int in range(4):
 		players[index].velocity = Vector2.ZERO
 		players[index].releases.clear()
 		players[index].recovery_until = 0
-		if index == server:
-			players[index].position = Vector2(1.94 * box * side, 7.88 * side)
-		elif _team(index) == _team(server):
-			players[index].position = Vector2(-2.45 * box * side, 3.34 * side)
-		elif index == _receiving_player():
-			players[index].position = Vector2(-2.52 * box * side, -8.15 * side)
-		else:
-			players[index].position = Vector2(2.45 * box * side, -7.54 * side)
+		players[index].position = _starting_position(index)
+	_hold_ball()
+
+
+func _starting_position(index: int) -> Vector2:
+	if score.mode == &"practice" and index == 0:
+		return Vector2(0.0, 6.0)
+	var server: int = score.server()
+	var box: int = score.service_box()
+	var side: int = side_of(server)
+	if index == server:
+		return Vector2(1.94 * box * side, 7.88 * side)
+	if _team(index) == _team(server):
+		return Vector2(-2.45 * box * side, 3.34 * side)
+	if index == _receiving_player():
+		return Vector2(-2.52 * box * side, -8.15 * side)
+	return Vector2(2.45 * box * side, -7.54 * side)
+
+
+func _hold_ball() -> void:
+	var server: int = score.server()
+	var box: int = score.service_box()
+	var side: int = side_of(server)
 	ball = Ball.new()
 	ball.position = Vector3(players[server].position.x + 0.52 * box * side, SERVE_HAND_HEIGHT,
 		players[server].position.y - 0.48 * side)
 	if score.mode == &"practice":
-		players[0].position = Vector2(0.0, 6.0)
 		ball.position = Vector3(0.0, 1.20, -7.0)
 
 
@@ -318,8 +480,6 @@ func _serve_toss() -> void:
 
 
 func _launch_point(command: Dictionary) -> void:
-	_contact_forecast_tick = -1
-	_landing_forecast_tick = -1
 	var server: int = score.server()
 	phase = &"rally"
 	bounces = 0
@@ -354,6 +514,8 @@ func _launch_point(command: Dictionary) -> void:
 			Stroke.strike(ball, &"serve", target, side, box, 0.15,
 				1.0, 0.0, 0.0, Vector2.ZERO, seed_value + tick)
 	_last_hit_tick = tick
+	_begin_flight()
+	_extend_flight(tick + LAUNCH_PATH_TICKS)
 	_event(&"hit", ball.position, last_player, last_stroke,
 		{"velocity": ball.velocity, "spin": ball.spin, "attempt": serve_attempt})
 	_event(&"call", ball.position, last_player, last_stroke, {"reason": last_stroke})
@@ -412,20 +574,29 @@ func _apply_contact(contact: Dictionary) -> void:
 
 
 func _fault(reason: StringName, at: Vector3) -> void:
+	if _forecasting:
+		phase = &"point"
+		return
 	_event(&"fault", at, last_player, last_stroke, {"reason": reason, "attempt": serve_attempt})
 	if serve_attempt == 1:
 		serve_attempt = 2
-		_reset_point()
+		_start_break(RETRY_TICKS)
 	else:
-		_point(1 - _team(last_player), &"Double fault", at)
+		_point(1 - _team(last_player), &"Double fault", at, RETRY_TICKS)
 
 
 func _let(at: Vector3) -> void:
+	if _forecasting:
+		phase = &"point"
+		return
 	_event(&"call", at, last_player, last_stroke, {"reason": &"let", "attempt": serve_attempt})
-	_reset_point()
+	_start_break(RETRY_TICKS)
 
 
-func _point(winner: int, reason: StringName, at: Vector3) -> void:
+func _point(winner: int, reason: StringName, at: Vector3, delay: int = POINT_TICKS) -> void:
+	if _forecasting:
+		phase = &"point"
+		return
 	_event(&"point", at, last_player, last_stroke, {"team": winner, "reason": reason, "hits": rally_hits})
 	serve_attempt = 1
 	for call: StringName in score.award(winner):
@@ -433,16 +604,54 @@ func _point(winner: int, reason: StringName, at: Vector3) -> void:
 	if score.mode == &"practice" and practice_feeds >= PRACTICE_FEEDS:
 		score.finished = true
 		_event(&"call", at, last_player, last_stroke, {"reason": &"practice_complete"})
+	_start_break(delay)
+
+
+## Keep the dead ball in play visually while the new score and service roles are set.
+func _start_break(duration: int) -> void:
+	phase = &"point"
+	_point_start = tick
+	_ready_at = tick + duration
+	_brake_positions.resize(4)
+	_point_targets.resize(4)
+	for index: int in range(4):
+		players[index].releases.clear()
+		players[index].recovery_until = 0
+		_point_targets[index] = _starting_position(index)
+	_flight = null
+	_reset_eta()
+	_landing_rules = null
+
+
+func _between_points() -> void:
+	for contact: Dictionary in ball.advance(seed_value):
+		_event(contact.type, contact.position, last_player, last_stroke, contact)
+	var elapsed: int = tick - _point_start
+	var progress: float = smoothstep(0.0, 1.0,
+		float(elapsed - POINT_BRAKE_TICKS) / (_ready_at - _point_start - POINT_BRAKE_TICKS))
+	for index: int in range(4):
+		if not _active(index):
+			continue
+		var athlete: Player = players[index]
+		if elapsed <= POINT_BRAKE_TICKS:
+			athlete.velocity = athlete.velocity.move_toward(Vector2.ZERO, Player.BRAKING * Ball.TICK)
+			athlete.position += athlete.velocity * Ball.TICK
+			athlete.position = athlete.position.clamp(Vector2(-4.74, -9.4), Vector2(4.74, 9.4))
+			_brake_positions[index] = athlete.position
+		elif not score.finished:
+			var next: Vector2 = _brake_positions[index].lerp(_point_targets[index], progress)
+			athlete.velocity = (next - athlete.position) / Ball.TICK
+			athlete.position = next
+	if tick < _ready_at:
+		return
 	if score.finished:
 		phase = &"over"
-	else:
-		_reset_point()
-
-
-func _reset_point() -> void:
+		return
+	for athlete: Player in players:
+		athlete.velocity = Vector2.ZERO
+	_hold_ball()
 	phase = &"ready"
-	_ready_at = tick + READY_TICKS
-	_setup_positions()
+	_open_point()
 
 
 ## Contact slots are in front of the athlete. A volley and an overhead share the
@@ -454,7 +663,14 @@ static func _slot(height: float) -> Vector2:
 func _move_players() -> void:
 	if tick >= _plan_at:
 		_plan_at = tick + (12 - 2 * difficulty)
-		_plan()
+		if not _forecasting and _plans.has(tick):
+			var plan: Vector3 = _plans[tick]
+			_plans.erase(tick)
+			_set_plan(int(plan.x), Vector2(plan.y, plan.z))
+		else:
+			_plan()
+			if _forecasting:
+				_plans[tick] = Vector3(receiver, _plan_position.x, _plan_position.y)
 	for index: int in range(4):
 		if not _active(index):
 			continue
@@ -470,78 +686,104 @@ func _move_players() -> void:
 				side * clampf(absf(_plan_position.y) + 0.8, 3.5, 7.75))
 		elif score.mode == &"training":
 			target.x = 0.0
-		players[index].move(side, target, humans[index], 1.0 if humans[index] else
-			[0.87, 0.96, 1.05][difficulty])
+		players[index].move(side, target, humans[index], 1.0 if humans[index] else _ai_speed)
 
 
 ## Plan interception from the same swept physics used for the real ball.
 func _plan() -> void:
 	var side: int = -side_of(last_player)
-	var probe: Ball = ball.copy()
+	var candidates: Array[int] = []
+	var brake_times: PackedFloat64Array = [0.0, 0.0, 0.0, 0.0]
+	var can_wait: Array[bool] = [false, false, false, false]
+	for index: int in range(4):
+		if _active(index) and side_of(index) == side \
+				and (_service_receiver < 0 or index == _service_receiver):
+			candidates.append(index)
+			var speed: float = players[index].velocity.length()
+			brake_times[index] = speed / Player.BRAKING if humans[index] else 0.0
+			can_wait[index] = humans[index] or speed < 1.42
 	var best: float = INF
 	var choice: int = -1
 	var destination: Vector2
 	var predicted_bounces: int = bounces
-	var minimum_z: float = 0.60
 	var stationary_cost: float = INF
 	var stationary_player: int = -1
+	# Planning runs before the current tick's sweep.
+	var offset: int = tick - 1 - _flight.origin
 	for horizon: int in range(1, 193 if serving else 133):
-		var probe_events: Array[Dictionary] = probe.advance(seed_value)
-		for contact: Dictionary in probe_events:
-			if contact.type == &"floor" and Vector3(contact.position).z * side > 0.0:
-				predicted_bounces += 1
-		if predicted_bounces > 1 or probe.escaped:
+		var available: float = horizon * Ball.TICK
+		# Both costs increase by at least their time term, even if a slot is perfect.
+		if available * 0.87 >= best and available >= minf(stationary_cost, best + 0.16):
 			break
+		var frame: int = offset + horizon
+		var at: int = _flight.origin + frame
+		if frame == _flight.positions.size():
+			_flight.extend()
+		if _flight.contacts.has(at):
+			var escaped: bool = false
+			for contact: Dictionary in _flight.contacts[at]:
+				if contact.type == &"floor" and Vector3(contact.position).z * side > 0.0:
+					predicted_bounces += 1
+				escaped = escaped or contact.type == &"out"
+			if predicted_bounces > 1 or escaped:
+				break
 		if serving and predicted_bounces == 0:
 			continue
-		var p: Vector3 = probe.position
-		if p.z * side < minimum_z or p.y < 0.24 or p.y > 2.40:
+		var p: Vector3 = _flight.positions[frame]
+		if p.z * side < 0.60 or p.y < 0.24 or p.y > 2.40:
 			continue
 		var slot: Vector2 = _slot(p.y)
-		for index: int in range(4):
-			if not _active(index) or side_of(index) != side \
-					or (_service_receiver >= 0 and index != _service_receiver):
-				continue
+		var consider_run: bool = horizon % 3 == 0 and available * 0.87 < best
+		var front_limit: float = maxf(0.030, absf(_flight.velocities[frame].z) * Ball.TICK * 0.55)
+		var goal_z: float = side * minf(9.4, p.z * side + slot.y)
+		var height_cost: float = absf(p.y - 2.19) * 0.15 if p.y > 1.55 else 0.0
+		for index: int in candidates:
 			var athlete: Player = players[index]
-			var rest: Vector2 = athlete.position
-			var speed: float = athlete.velocity.length()
-			var braking_time: float = speed / Player.BRAKING
-			var coast: float = minf(braking_time, horizon * Ball.TICK)
-			if humans[index] and braking_time > 0.0:
-				rest += athlete.velocity * coast * (1.0 - 0.5 * coast / braking_time)
-			var front: float = absf((p.z - rest.y) * side + slot.y)
-			var lateral: float = absf(absf(p.x - rest.x) - slot.x)
-			if (humans[index] or speed < 1.42) \
-					and front <= maxf(0.030, absf(probe.velocity.z) * Ball.TICK * 0.55) and lateral <= 0.18:
-				var wait: float = horizon * Ball.TICK + front * 0.5 + lateral * 0.4
-				if wait < stationary_cost:
-					stationary_cost = wait
-					stationary_player = index
-			if horizon % 3 != 0:
+			if can_wait[index] and available < stationary_cost:
+				var rest: Vector2 = athlete.position
+				var braking_time: float = brake_times[index]
+				if braking_time > 0.0:
+					var coast: float = minf(braking_time, available)
+					rest += athlete.velocity * coast * (1.0 - 0.5 * coast / braking_time)
+				var front: float = absf((p.z - rest.y) * side + slot.y)
+				if front <= front_limit:
+					var lateral: float = absf(absf(p.x - rest.x) - slot.x)
+					var wait: float = available + front * 0.5 + lateral * 0.4
+					if lateral <= 0.18 and wait < stationary_cost:
+						stationary_cost = wait
+						stationary_player = index
+			if not consider_run:
 				continue
-			for hand: float in [-1.0, 1.0]:
-				var goal := Vector2(clampf(p.x - hand * slot.x, -4.74, 4.74),
-					side * minf(9.4, p.z * side + slot.y))
-				var available: float = horizon * Ball.TICK
-				var drift: Vector2 = athlete.velocity * minf(available, 0.12) * 0.5
-				var distance: float = goal.distance_to(athlete.position + drift)
-				var reach_time: float = maxf(0.0, distance - 0.04) / (Player.TOP_SPEED * 0.88)
-				var late: float = maxf(0.0, reach_time - available)
-				var cost: float = available * 0.87 + distance * 0.15 + late * 3.6
-				if humans[index]:
-					var anchor: float = athlete.position.y + athlete.velocity.y * minf(available * 0.75, 0.18)
-					cost += maxf(0.0, absf(goal.y - anchor) - 0.05) * 0.92
-				if index != receiver:
-					cost += 0.038
-				if p.y > 1.55:
-					cost += absf(p.y - 2.19) * 0.15
-				if cost < best:
-					best = cost
-					choice = index
-					destination = goal
+			var drift: Vector2 = athlete.velocity * minf(available, 0.12) * 0.5
+			var start: Vector2 = athlete.position + drift
+			var goal := Vector2(clampf(p.x + slot.x, -4.74, 4.74), goal_z)
+			var other := Vector2(clampf(p.x - slot.x, -4.74, 4.74), goal_z)
+			var distance: float = goal.distance_to(start)
+			var other_distance: float = other.distance_to(start)
+			# The hands have the same depth and time costs, so the shorter run wins.
+			if other_distance < distance:
+				goal = other
+				distance = other_distance
+			var reach_time: float = maxf(0.0, distance - 0.04) / (Player.TOP_SPEED * 0.88)
+			var late: float = maxf(0.0, reach_time - available)
+			var anchor_cost: float = 0.0
+			if humans[index]:
+				var anchor: float = athlete.position.y + athlete.velocity.y * minf(available * 0.75, 0.18)
+				anchor_cost = maxf(0.0, absf(goal.y - anchor) - 0.05) * 0.92
+			var switch_cost: float = 0.038 if index != receiver else 0.0
+			var cost: float = available * 0.87 + distance * 0.15 + late * 3.6 \
+				+ anchor_cost + switch_cost + height_cost
+			if cost < best:
+				best = cost
+				choice = index
+				destination = goal
 	if stationary_player >= 0 and stationary_cost <= best + 0.16:
 		choice = stationary_player
 		destination = players[choice].position
+	_set_plan(choice, destination)
+
+
+func _set_plan(choice: int, destination: Vector2) -> void:
 	if choice != receiver and choice >= 0:
 		_event(&"call", ball.position, choice, last_stroke, {"reason": &"receiver"})
 	receiver = choice
@@ -568,7 +810,7 @@ func _return_reachable(index: int, before: Vector3) -> bool:
 		var tolerance: float = maxf(0.025, absf(p.z - before.z) * 0.52)
 		return absf(z) <= tolerance or z * prev_z <= 0.0
 	var planar: float = Vector2(maxf(0.0, lateral - slot.x), z).length()
-	return index == receiver and planar <= [0.15, 0.21, 0.27][difficulty]
+	return index == receiver and planar <= _ai_reach
 
 
 func _try_return(before: Vector3) -> bool:
@@ -663,8 +905,6 @@ func _return_ball(index: int, command: Dictionary, relative: Vector2, slot: Vect
 			face_error.x -= side * signf(target.x) * open_face
 	var pose: Dictionary = Stroke.strike(ball, kind, target, side, hand, float(command.power),
 		quality, timing, stretch, athlete.velocity, seed_value + tick, face_error)
-	_contact_forecast_tick = -1
-	_landing_forecast_tick = -1
 	last_player = index
 	_last_hit_tick = tick
 	last_stroke = kind
@@ -677,6 +917,8 @@ func _return_ball(index: int, command: Dictionary, relative: Vector2, slot: Vect
 	receiver = -1
 	_plan_at = tick + 1
 	_ai_read = _random()
+	_begin_flight()
+	_extend_flight(tick + LAUNCH_PATH_TICKS)
 	_event(&"hit", ball.position, index, kind, {"velocity": ball.velocity, "spin": ball.spin,
 		"timing": timing, "racket": pose})
 

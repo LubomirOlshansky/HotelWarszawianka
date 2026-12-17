@@ -18,8 +18,10 @@ func _initialize() -> void:
 	_strikes("rallies")
 	_movement_and_rules()
 	_service_drop()
+	_point_breaks()
 	_serve_returns()
 	_presentation_predictions()
+	_forecast_and_cost()
 	_replay()
 	_matches()
 	_soak()
@@ -402,9 +404,72 @@ func _service_drop() -> void:
 	_expect(ai.phase == &"serve" and _has(events, &"toss"), "AI did not start its own service drop")
 	_fixture(sim, Vector3(2.0, 0.04, -3.0), Vector3(0, -3, -2))
 	sim.step()
+	for elapsed: int in range(1, 120):
+		_expect(not _has(sim.step(), &"toss") and sim.phase == &"point",
+			"Second service started before the fault interval elapsed")
 	events = sim.step({0: {"seq": 2}})
 	_expect(sim.serve_attempt == 2 and _has(events, &"toss") and sim.contact_eta(0) == 84,
 		"Second service did not start a fresh drop")
+
+
+## A dead ball and moving athletes stay visible while the next service is prepared.
+func _point_breaks() -> void:
+	var sim := Match.new(&"quick", 7, 1, [false, false, false, false])
+	sim.score.points.x = 3
+	sim.players[0].velocity.x = 2.5
+	_fixture(sim, Vector3(0.0, 0.04, -3.0), Vector3(0, -3, -2))
+	sim.serving = false
+	sim.bounces = 1
+	var events: Array[Dictionary] = sim.step()
+	_expect(_has(events, &"point", &"Double bounce") and sim.phase == &"point"
+		and sim.score.games.x == 1 and sim.score.ends == -1 and sim.score.server() == 2,
+		"Point phase did not expose the new score and service roles immediately")
+	var at: Vector2 = sim.players[0].position
+	var velocity: Vector2 = sim.players[0].velocity
+	var ball: Vector3 = sim.ball.position
+	events = sim.step()
+	_expect(sim.ball.position != ball and sim.players[0].position != at
+		and sim.players[0].velocity.length() < velocity.length()
+		and sim.players[0].position.y > 0.0 and sim.contact_eta(0) == -1
+		and sim.landing() == Vector3.INF, "Point break froze or snapped an athlete or the ball")
+	var branch: Match = sim.copy()
+	var same: bool = true
+	var smooth: bool = true
+	var bounced: bool = false
+	var duration: int = 0
+	for elapsed: int in range(2, 245):
+		at = sim.players[0].position
+		events = sim.step()
+		same = same and events == branch.step() and sim.ball.position == branch.ball.position \
+			and sim.players[0].position == branch.players[0].position
+		smooth = smooth and sim.players[0].position.distance_to(at) < 0.16
+		bounced = bounced or _has(events, &"floor")
+		if elapsed < 244 and sim.phase == &"point" and not _has(events, &"point"):
+			duration = elapsed
+	_expect(duration == 243 and sim.phase == &"serve" and _has(events, &"toss")
+		and sim.players[0].position.is_equal_approx(Vector2(-2.52, -8.15)) and smooth and same and bounced,
+		"244-tick end change did not walk to the new service formation or copy cleanly")
+
+	for reason: StringName in [&"let", &"Double fault"]:
+		sim = Match.new(&"quick", 7, 1, [false, false, false, false])
+		var is_let: bool = reason == &"let"
+		_fixture(sim, Vector3(-2.0 if is_let else 2.0, 0.04, -3.0), Vector3(0, -3, -2))
+		sim.serve_attempt = 2
+		sim.touched_net = is_let
+		sim.bounces = int(is_let)
+		events = sim.step()
+		_expect(_has(events, &"call" if is_let else &"point", reason) and sim.phase == &"point"
+			and sim.serve_attempt == (2 if is_let else 1)
+			and sim.score.points == (Vector2i.ZERO if is_let else Vector2i(0, 1)),
+			"Incorrect score or attempt at the start of the %s break" % reason)
+		var waiting: bool = true
+		for elapsed: int in range(1, 121):
+			events = sim.step()
+			if elapsed < 120:
+				waiting = waiting and sim.phase == &"point" and not _has(events, &"toss")
+		_expect(waiting and sim.phase == &"serve" and _has(events, &"toss"),
+			"Incorrect 120-tick %s break" % reason)
+	print("Point breaks: 244 ticks for a point, 120 for a fault or let")
 
 
 ## Replay the recorded power, aim and depth grid through the human release path.
@@ -541,6 +606,77 @@ func _presentation_predictions() -> void:
 		"Landing forecast did not follow a legal glass rebound")
 
 
+## Measure the step and HUD queries together and compare against an unqueried
+## branch. Keep a release buffered independently of the ETA being validated.
+func _forecast_and_cost() -> void:
+	var errors: Array[float] = []
+	var missing: int = 0
+	var at_sixty: int = 0
+	for level: int in range(3):
+		var sim := Match.new(&"full", 7, level)
+		var unqueried: Match = sim.copy()
+		var costs: Array[float] = []
+		var total: int = 0
+		var sequence: int = 0
+		var flight_start: int = 0
+		var offers: PackedInt32Array = []
+		var same: bool = true
+		var copied_in_flight: bool = false
+		for frame: int in range(16000):
+			# Send the next serve promptly and refresh the buffer at a fixed cadence.
+			if frame % 36 == 0 or (sim.phase == &"ready" and sim.score.server() == 0):
+				sequence += 1
+			var command: Dictionary = {0: {"seq": sequence, "shot": &"drive", "power": 0.62, "depth": 0.69}}
+			var start: int = Time.get_ticks_usec()
+			var events: Array[Dictionary] = sim.step(command)
+			var eta: int = sim.contact_eta(0)
+			var mark: Vector3 = sim.landing()
+			var cost: int = Time.get_ticks_usec() - start
+			costs.append(float(cost))
+			total += cost
+			# Vary the number of reads without giving the replay branch any reads.
+			if frame % 3 == 0:
+				same = same and sim.landing() == mark and sim.contact_eta(0) == eta
+				sim.is_high(0)
+			same = same and events == unqueried.step(command) and sim.phase == unqueried.phase \
+				and sim.ball.position == unqueried.ball.position and sim.score.points == unqueried.score.points
+			for index: int in range(4):
+				same = same and sim.players[index].position == unqueried.players[index].position
+			if not copied_in_flight and sim.phase == &"rally" and eta >= 0:
+				unqueried = unqueried.copy()
+				copied_in_flight = true
+			for event: Dictionary in events:
+				if event.type != &"hit":
+					continue
+				if event.player == 0 and event.stroke != &"serve":
+					var first: int = maxi(6, sim.tick - flight_start - 60)
+					for elapsed: int in range(first, offers.size()):
+						var expected: int = sim.tick - flight_start - elapsed
+						if expected == 60:
+							at_sixty += 1
+						if offers[elapsed] < 0:
+							missing += 1
+						else:
+							errors.append(absf(float(offers[elapsed] - expected)))
+				flight_start = sim.tick
+				offers.clear()
+			if sim.phase == &"rally":
+				offers.append(eta)
+			if sim.phase == &"over":
+				break
+		var tail: float = _percentile(costs, 0.999)
+		print("Combined cost, level %d: n=%d mean %.3f ms p99.9 %.3f ms max %.3f ms" %
+			[level, costs.size(), total / float(costs.size()) / 1000.0, tail / 1000.0,
+			costs.max() / 1000.0])
+		_expect(tail <= 4000.0, "Level %d combined step, ETA and landing p99.9 exceeded 4 ms" % level)
+		_expect(same, "Level %d diverged when one replay branch queried the forecast" % level)
+	var worst: float = 0.0 if errors.is_empty() else errors.max()
+	print("Forecast: %d samples, %d from 60 ticks, %d missing, max error %.0f ticks" %
+		[errors.size(), at_sixty, missing, worst])
+	_expect(at_sixty >= 10 and missing == 0 and worst <= 2.0,
+		"Contact ETA did not stay within two ticks from 60 ticks out")
+
+
 ## Branch with a queued release and compare events, state, RNG-dependent play and scoring.
 func _replay() -> void:
 	var original := Match.new(&"quick", 1992, 2)
@@ -574,7 +710,7 @@ func _matches() -> void:
 		var sim := Match.new(mode, 23, 1, [false, false, false, false])
 		var finite: bool = true
 		var start: int = Time.get_ticks_usec()
-		while not sim.score.finished and sim.tick < 250000 and finite:
+		while sim.phase != &"over" and sim.tick < 250000 and finite:
 			sim.step()
 			finite = sim.ball.position.is_finite() and sim.ball.velocity.is_finite() and sim.ball.spin.is_finite()
 		print("Mode %s: ticks %d winner %d games %s sets %s feeds %d, %.2f us/tick" %
@@ -596,7 +732,7 @@ func _matches() -> void:
 			if samples.size() >= 96:
 				break
 			var sim := Match.new(&"quick", seed_value, level, [false, false, false, false])
-			while not sim.score.finished and sim.tick < 150000:
+			while sim.phase != &"over" and sim.tick < 150000:
 				for event: Dictionary in sim.step():
 					if event.type == &"fault" and event.attempt == 1:
 						first_faults += 1
