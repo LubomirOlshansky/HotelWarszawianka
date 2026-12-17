@@ -9,21 +9,22 @@ signal pause_pressed
 signal camera_pressed
 
 const UiKit := preload("res://scripts/ui_kit.gd")
-const FONT_PATH: String = "res://fonts/padel3d/InterVariable.ttf"
-const LIME: Color = Color("deff55")
-const WHITE: Color = Color("fcfcf4")
-const INK: Color = Color("11222a")
-const MUTED: Color = Color("acbfc2")
-const CORAL: Color = Color("ff7a5c")
-const AMBER: Color = Color("ffb02e")
-const PANEL: Color = Color(9.0 / 255.0, 24.0 / 255.0, 32.0 / 255.0, 0.61)
-const PANEL_DARK: Color = Color(7.0 / 255.0, 27.0 / 255.0, 41.0 / 255.0, 0.94)
-## The browser blurs what lies behind its buttons. Ours cover it a little more instead, so signs on
-## the wall never read through an icon.
-const TOOL_BG: Color = Color(34.0 / 255.0, 40.0 / 255.0, 44.0 / 255.0, 0.84)
-const BUTTON_BG: Color = Color(8.0 / 255.0, 28.0 / 255.0, 48.0 / 255.0, 0.80)
-const SWING_BG: Color = Color(222.0 / 255.0, 1.0, 85.0 / 255.0, 0.863)
-const SWING_INK: Color = Color(23.0 / 255.0, 45.0 / 255.0, 50.0 / 255.0)
+## The game's own kit (docs/design/ui-kit.md): gold is what you press and your own side, green a
+## good shot or a won point, red the other side and a lost one. The places and sizes are Costa's.
+const LIME: Color = UiKit.GOLD
+const WHITE: Color = UiKit.INK
+const INK: Color = UiKit.ON_GOLD
+const MUTED: Color = UiKit.SUB
+const CORAL: Color = UiKit.ALERT
+const AMBER: Color = UiKit.HEAT
+const GOOD: Color = UiKit.GO
+const PANEL: Color = Color(UiKit.CARD, 0.80)
+const PANEL_DARK: Color = UiKit.CARD
+## Controls over the court cover what lies behind them, so signs on the wall never read through an icon.
+const TOOL_BG: Color = Color(UiKit.CARD, 0.84)
+const BUTTON_BG: Color = Color(UiKit.CARD, 0.80)
+const SWING_BG: Color = Color(UiKit.GOLD, 0.92)
+const SWING_INK: Color = UiKit.ON_GOLD
 const DEFAULT_WORDS: Dictionary = {"hit": "Hit", "serve": "Serve", "smash": "Smash", "lob": "Lob",
 	"slice": "Slice", "bandeja": "Bandeja"}
 ## Seconds a call-out and the point card stay up (the last 0.25 s fade).
@@ -46,7 +47,6 @@ var _rects: Dictionary = {}
 var _layout: Dictionary = {}
 var _fonts: Dictionary = {}
 var _sb: StyleBoxFlat = StyleBoxFlat.new()
-var _wght_tag: int = 0
 
 var _name_us: String = "You"
 var _name_them: String = "Them"
@@ -87,6 +87,7 @@ var _tool_index: int = -2
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiKit.warm_fonts(self, UiKit.FONT_FILES.keys())
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_sb.anti_aliasing = true
 	_sb.anti_aliasing_size = 0.6
@@ -142,7 +143,7 @@ func set_timing(shown: bool, title: String, t: float, zone_from: float, zone_to:
 ## The last shot's timing and speed, lime when it was clean. A new timing bar replaces it.
 func show_shot(text: String, clean: bool) -> void:
 	_shot = text
-	_shot_colour = LIME if clean else WHITE
+	_shot_colour = GOOD if clean else WHITE
 	_shot_left = SHOT_TIME
 	set_process(true)
 	queue_redraw()
@@ -347,25 +348,9 @@ func relayout() -> void:
 
 
 func _font(weight: int) -> Font:
-	if _fonts.has(weight):
-		return _fonts[weight]
-	var base: Font = null
-	if ResourceLoader.exists(FONT_PATH):
-		base = load(FONT_PATH) as Font
-	if base == null and FileAccess.file_exists(FONT_PATH):
-		var ff := FontFile.new()
-		if ff.load_dynamic_font(FONT_PATH) == OK:
-			base = ff
-	if base == null:
-		_fonts[weight] = ThemeDB.fallback_font
-		return _fonts[weight]
-	if _wght_tag == 0:
-		_wght_tag = TextServerManager.get_primary_interface().name_to_tag("weight")
-	var fv := FontVariation.new()
-	fv.base_font = base
-	fv.variation_opentype = {_wght_tag: weight}
-	_fonts[weight] = fv
-	return fv
+	if not _fonts.has(weight):
+		_fonts[weight] = UiKit.font_for(weight)
+	return _fonts[weight]
 
 
 ## Centred text with its capitals centred on `centre.y`; shrinks to fit `max_w` (1.4x Polish).
@@ -466,7 +451,7 @@ func _draw_timing() -> void:
 	var za: float = x0 + w * clampf(_zone_from, 0.0, 1.0)
 	var zb: float = x0 + w * clampf(_zone_to, 0.0, 1.0)
 	_rr(Rect2(zb, by, x0 + w - zb, 4.0), CORAL, 0.0, 0.0, 2.0, 2.0, 0.0)
-	_rr(Rect2(za, by, zb - za, 4.0), LIME, 0.0)
+	_rr(Rect2(za, by, zb - za, 4.0), GOOD, 0.0)
 	_rr(Rect2(x0 + w * _timing_t - 2.0, by - 5.0, 4.0, 14.0), Color.WHITE, 2.0)
 
 
@@ -601,9 +586,9 @@ func _draw_card() -> void:
 	var w: float = maxf(tw + 44.0, 150.0)
 	var r := Rect2(_rects.centre_x - w * 0.5, _rects.call_top + 16.0, w, 58.0 if _card_tip.is_empty() else 77.0)
 	# The pair's colour shows as a lip on the left, the same colours as on the scoreboard.
-	_rr(Rect2(r.position - Vector2(3.0, 0.0), r.size + Vector2(3.0, 0.0)), Color(LIME if _card_ours else CORAL, a), 12.0)
+	_rr(Rect2(r.position - Vector2(3.0, 0.0), r.size + Vector2(3.0, 0.0)), Color(GOOD if _card_ours else CORAL, a), 12.0)
 	_rr(r, Color(7.0 / 255.0, 27.0 / 255.0, 41.0 / 255.0, a), 11.0)
 	if not _card_tip.is_empty():
 		_text(_card_tip, r.position + Vector2(w * 0.5, 62.0), 12.0, 600, Color(WHITE, 0.9 * a), w - 20.0)
-	_text(_card_title, r.position + Vector2(w * 0.5, 29.0 if _card_detail.is_empty() else 22.0), 22.0, 750, Color(LIME if _card_ours else WHITE, a), w - 24.0)
+	_text(_card_title, r.position + Vector2(w * 0.5, 29.0 if _card_detail.is_empty() else 22.0), 22.0, 750, Color(GOOD if _card_ours else WHITE, a), w - 24.0)
 	_text(_card_detail, r.position + Vector2(w * 0.5, 44.0), 13.0, 650, Color(MUTED.r, MUTED.g, MUTED.b, a), w - 24.0)

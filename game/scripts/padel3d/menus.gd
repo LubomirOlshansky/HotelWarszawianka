@@ -22,27 +22,29 @@ signal chosen(what: StringName, options: Dictionary)
 
 const Icons := preload("res://scripts/padel3d/menu_icons.gd")
 const Lang := preload("res://scripts/lang.gd")
-const FONT_PATH: String = "res://fonts/padel3d/InterVariable.ttf"
+const UiKit := preload("res://scripts/ui_kit.gd")
 const WORDS_PATH: String = "res://data/dialogue.json"
 const GROUP: String = "padel3d"
 
-const LIME: Color = Color("deff55")
-const WHITE: Color = Color("fcfcf4")
-const INK: Color = Color("11222a")
-const MUTED: Color = Color("acbfc2")
-const SUB: Color = Color("b4c5c6")
-const LABEL: Color = Color("c1d0d2")
-const SEG_OFF: Color = Color("c8d6d7")
-const CORAL: Color = Color("f6c6b6")
-const PANEL: Color = Color(9.0 / 255.0, 24.0 / 255.0, 32.0 / 255.0, 0.61)
-const DARK_BTN: Color = Color(11.0 / 255.0, 28.0 / 255.0, 40.0 / 255.0, 0.66)
-const DLG_BG: Color = Color(17.0 / 255.0, 35.0 / 255.0, 46.0 / 255.0, 0.97)
-const CARD_BG: Color = Color(8.0 / 255.0, 29.0 / 255.0, 37.0 / 255.0, 0.55)
-const SEL_BG: Color = Color(223.0 / 255.0, 1.0, 84.0 / 255.0, 0.118)
-const EDGE: Color = Color(1, 1, 1, 0.14)
+## The game's own kit (docs/design/ui-kit.md) in Costa's places and sizes: gold is the one main
+## action and what is chosen, the cards are the game's dark violet, words on buttons in capitals.
+const LIME: Color = UiKit.GOLD
+const WHITE: Color = UiKit.INK
+const INK: Color = UiKit.ON_GOLD
+const MUTED: Color = UiKit.SUB
+const SUB: Color = UiKit.SUB
+const LABEL: Color = UiKit.SUB
+const SEG_OFF: Color = UiKit.SUB
+const CORAL: Color = UiKit.ALERT_TEXT
+const PANEL: Color = Color(UiKit.CARD, 0.66)
+const DARK_BTN: Color = Color(UiKit.RAISED, 0.86)
+const DLG_BG: Color = UiKit.CARD
+const CARD_BG: Color = Color(UiKit.RAISED, 0.62)
+const SEL_BG: Color = UiKit.GOLD_TINT
+const EDGE: Color = UiKit.EDGE
 const RULE: Color = Color(1, 1, 1, 0.1)
-const GHOST: Color = Color(1, 1, 1, 0.05)
-const SELECT_BG: Color = Color("0a1f26")
+const GHOST: Color = UiKit.DIM
+const SELECT_BG: Color = UiKit.RAISED
 const FADE_TIME: float = 0.18
 const MODAL: Array[StringName] = [&"venues", &"match", &"practice", &"settings", &"help", &"pause", &"result"]
 const DEFAULTS: Dictionary = {"move_assist": 1.0, "aim_assist": 1.0, "slow_start": false, "camera": &"follow",
@@ -54,7 +56,7 @@ const BLUR_SHADER: String = """shader_type canvas_item;
 uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform float amount : hint_range(0.0, 1.0) = 1.0;
 uniform float blur : hint_range(0.0, 6.0) = 2.6;
-uniform vec4 tint : source_color = vec4(0.03, 0.07, 0.1, 0.42);
+uniform vec4 tint : source_color = vec4(0.05, 0.035, 0.08, 0.5);
 void fragment() {
 	vec2 px = SCREEN_PIXEL_SIZE * exp2(blur) * 0.6;
 	vec3 c = textureLod(screen_tex, SCREEN_UV, blur).rgb * 0.36;
@@ -120,8 +122,6 @@ var _rep_playing: bool = true
 var _rep_speed: float = 1.0
 var _rep_w: Dictionary = {}
 var _valtxt: Dictionary = {}
-var _wght_tag: int = 0
-var _opsz_tag: int = 0
 var _quiet: bool = false
 var _focus_id: StringName = &""
 
@@ -180,6 +180,7 @@ class W extends Control:
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	UiKit.warm_fonts(self, UiKit.FONT_FILES.keys())
 	_sb.anti_aliasing = true
 	_sb.anti_aliasing_size = 0.6
 	_ui = Control.new()
@@ -373,27 +374,12 @@ func _venue_name(v: StringName) -> String:
 # --- fonts and text ----------------------------------------------------------------------------
 
 func _font(weight: int, spacing: float, size: float = 14.0) -> Font:
-	var opsz: int = clampi(roundi(size), 14, 32)
-	var key: int = (weight * 100000 + roundi(spacing * 100.0) + 50000) * 64 + opsz
+	var key: int = weight * 100000 + roundi(spacing * 100.0) + 50000
 	if _fonts.has(key):
 		return _fonts[key]
-	var base: Font = null
-	if ResourceLoader.exists(FONT_PATH):
-		base = load(FONT_PATH) as Font
-	if base == null and FileAccess.file_exists(FONT_PATH):
-		var ff := FontFile.new()
-		if ff.load_dynamic_font(FONT_PATH) == OK:
-			base = ff
-	if base == null:
-		base = ThemeDB.fallback_font
-	if _wght_tag == 0:
-		_wght_tag = TextServerManager.get_primary_interface().name_to_tag("wght")
-	if _opsz_tag == 0:
-		_opsz_tag = TextServerManager.get_primary_interface().name_to_tag("opsz")
 	var fv := FontVariation.new()
-	fv.base_font = base
-	fv.variation_opentype = {_wght_tag: weight, _opsz_tag: opsz}
-	fv.spacing_glyph = spacing
+	fv.base_font = UiKit.font_for(weight)
+	fv.spacing_glyph = roundi(spacing)
 	_fonts[key] = fv
 	return fv
 
@@ -744,7 +730,8 @@ func _bw(kind: StringName, id: StringName, rect: Rect2, focus: bool = false) -> 
 
 func _btn(kind: StringName, id: StringName, text: String, rect: Rect2, icon: StringName = &"") -> W:
 	var w: W = _bw(kind, id, rect, true)
-	w.text = text
+	# The kit writes what a button does in capitals.
+	w.text = text.to_upper()
 	w.icon = icon
 	w.fs = 16.0
 	w.rad = 12.0
@@ -756,7 +743,7 @@ func _btn(kind: StringName, id: StringName, text: String, rect: Rect2, icon: Str
 ## The title's words stand on a shade from the left and from the bottom edge.
 func _shade(from: Vector2, to: Vector2, alpha: float) -> void:
 	var g := Gradient.new()
-	g.colors = PackedColorArray([Color(0.02, 0.08, 0.13, alpha), Color(0.02, 0.08, 0.13, 0.0)])
+	g.colors = PackedColorArray([Color(UiKit.CARD, alpha), Color(UiKit.CARD, 0.0)])
 	var t := GradientTexture2D.new()
 	t.gradient = g
 	t.fill_from = from
@@ -800,7 +787,7 @@ func _build_title() -> void:
 	v.text = city
 	v.sub = club
 	v.lh = tx
-	v.rad = 8.0
+	v.rad = 12.0
 	v.on = _fixed
 	v.tag = csz
 	# Sound and settings circles on the right (the third slot, full screen, stays empty).
@@ -822,25 +809,25 @@ func _build_title() -> void:
 	var ph: float = _vk(42.9 * s, 67.6)
 	var py: float = _vk(219.4 * s, 470.4)
 	var play: W = _mk(&"primary", &"match", Rect2(mx, py, pw, ph), false, true)
-	play.text = _w("play")
+	play.text = (_w("play")).to_upper()
 	play.icon = &"arrow"
 	play.fs = _vk(17.0, 22.752)
-	play.rad = 8.0
+	play.rad = 12.0
 	play.align = 0
 	var by: float = _vk(269.3 * s, 549.0)
 	var bw: float = _vk(133.0 * s, 203.1)
 	var bh: float = _vk(37.0 * s, 55.5)
 	var bx2: float = _vk(140.0 * s, 214.2)
 	var lv: W = _mk(&"dark", &"leave", Rect2(mx, by, bw, bh), false, true)
-	lv.text = _w("leave")
+	lv.text = _w("leave").to_upper()
 	lv.icon = &"pin"
 	lv.fs = _vk(13.0, 16.848)
-	lv.rad = 8.0
+	lv.rad = 12.0
 	var pr: W = _mk(&"dark", &"practice", Rect2(mx + bx2, by, bw, bh), false, true)
-	pr.text = _w("practice")
+	pr.text = _w("practice").to_upper()
 	pr.icon = &"target"
 	pr.fs = _vk(13.0, 16.848)
-	pr.rad = 8.0
+	pr.rad = 12.0
 	# How to play bottom left, camera view bottom right.
 	var hf: float = _vk(12.0, 14.0)
 	var hh: float = _vk(31.0, 45.0)
@@ -1695,7 +1682,7 @@ func _act(w: W) -> void:
 				_emit(&"quit_match")
 			else:
 				_sure = true
-				w.text = _w("quit_sure")
+				w.text = _w("quit_sure").to_upper()
 				w.queue_redraw()
 		&"highlight":
 			_emit(&"highlight")

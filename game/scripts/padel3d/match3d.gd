@@ -43,7 +43,8 @@ const CALL_TICKS := 22
 ## |timing| under this reads "Perfect" and shows in lime; over it "Early" or "Late".
 const CLEAN := 0.34
 const POINT_WORDS := ["0", "15", "30", "40"]
-const LIME := Color("#deff55")
+## Your side in the game's own gold (ui_kit.gd): the ring under you, your partner's calls, the goal.
+const LIME := Color("#ffd23f")
 const Athlete := preload("res://scripts/padel3d/athlete.gd")
 const Venue := preload("res://scripts/padel3d/venue.gd")
 const Deska := preload("res://scripts/padel3d/venue_deska.gd")
