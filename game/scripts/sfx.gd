@@ -87,6 +87,8 @@ const DUCKS := {
 	# Floor 45's office-chair race (chair_match.gd, chair-race.md 13.2 F): the pub's values, the station a
 	# bed under the kicks, the crowd and the lift's ding.
 	"chairs": ["radio", -18.0, 0.6, 1.5],
+	# Circle Back's floor 38 (chair3d/floor.gd): its own music plays, the radio is off.
+	"chairs3d": ["radio", -60.0, 0.3, 1.5],
 	# Fix 4 (2026-12-10, F: the city, the engine and the radio played under Kemal's tasting): a scene
 	# holds the world (`scene_hold`: a kebab stand's counter, the Palm tasting, Kemal's window, the
 	# padel court) and these four fade it out together: the radio, then the engine, tyres, rotor,

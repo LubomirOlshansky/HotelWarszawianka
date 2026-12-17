@@ -20,6 +20,7 @@ const Hud := preload("res://scripts/chair3d/hud.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Access := preload("res://scripts/access.gd")
+const Sound := preload("res://scripts/chair3d/sound.gd")
 
 enum Phase {OFF, COUNT, RACE, COAST, CARD, PAUSED}
 
@@ -45,13 +46,12 @@ var kit := 0
 var auto := ""
 ## A scripted card stays up (shots) instead of waiting for a button.
 var hold_card := false
-## (name, gain_db, pitch) -> void, a one-shot player for the floor's own sounds; unset, the floor is silent.
-var sound := Callable()
 
 var race: RefCounted
 var clock: RefCounted
 var stage: Node3D
 var hud: Control
+var sound_fx: Node
 var phase := Phase.OFF
 var count := 0.0
 var seed := 0
@@ -93,6 +93,9 @@ func _build() -> void:
 	_vp.msaa_3d = Viewport.MSAA_2X
 	_vp.handle_input_locally = false
 	_view.add_child(_vp)
+	sound_fx = Sound.new()
+	add_child(sound_fx)
+	sound_fx.caption = func(text: String, who: String, t: float) -> void: hud.caption(text, who, t)
 	hud = Hud.new()
 	hud.view = self
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -124,13 +127,15 @@ func start(seed_value := 0, again := false) -> void:
 	_coast = 0.0
 	_release()
 	hud.reset()
+	sound_fx.reset()
 	if not inside:
-		Sfx.duck("chairs")
+		Sfx.duck("chairs3d")
+		Sfx.scene_hold("chairs3d", true)
 	inside = true
 	visible = true
 	phase = Phase.COUNT
 	set_process(true)
-	_snd("count", 0.0, 1.0)
+	_cue("count", {"n": 3})
 
 
 ## The ✕ or LIFT DOWN: the race ends at once, unfinished if it was running, and the view hands back.
@@ -141,7 +146,10 @@ func leave() -> void:
 
 
 func _close() -> void:
-	Sfx.release("chairs")
+	Sfx.release("chairs3d")
+	Sfx.scene_hold("chairs3d", false)
+	if sound_fx != null:
+		sound_fx.stop()
 	inside = false
 	phase = Phase.OFF
 	set_process(false)
@@ -160,6 +168,7 @@ func pause() -> void:
 		_was = phase
 		phase = Phase.PAUSED
 		clock.pause()
+		sound_fx.pause(true)
 		_release()
 
 
@@ -167,6 +176,7 @@ func resume() -> void:
 	if phase == Phase.PAUSED:
 		phase = _was
 		clock.resume()
+		sound_fx.pause(false)
 
 
 func again() -> void:
@@ -184,10 +194,10 @@ func _process(dt: float) -> void:
 			if count <= 0.0:
 				count = 0.0
 				phase = Phase.RACE
-				_snd("go", 0.0, 1.0)
+				_cue("go")
 				started.emit(_again)
 			elif ceili(count) < before:
-				_snd("count", 0.0, 1.0)
+				_cue("count", {"n": ceili(count)})
 		Phase.RACE:
 			_controls()
 			_advance(dt)
@@ -199,6 +209,7 @@ func _process(dt: float) -> void:
 			if _coast >= COAST_S:
 				phase = Phase.CARD
 				_release()
+				_cue("verdict")
 		Phase.CARD:
 			# A test pilot's card closes by itself (the visit's goodbye follows), unless it is held for shots.
 			_coast += dt
@@ -208,6 +219,8 @@ func _process(dt: float) -> void:
 	var alpha: float = clock.alpha() if phase == Phase.RACE or phase == Phase.COAST else 1.0
 	var mode := "count" if phase == Phase.COUNT else "race"
 	stage.draw(race, alpha, dt if phase != Phase.PAUSED else 0.0, mode)
+	if phase != Phase.PAUSED:
+		sound_fx.update(race, dt)
 	hud.queue_redraw()
 
 
@@ -215,6 +228,7 @@ func _advance(dt: float) -> void:
 	clock.advance(dt)
 	for e: Dictionary in race.events:
 		hud.event(e)
+		sound_fx.event(e, race)
 		_event(e)
 	race.events.clear()
 
@@ -241,13 +255,14 @@ func _event(e: Dictionary) -> void:
 	match str(e["type"]):
 		"bump", "hit", "flip":
 			Access.buzz(25, 0.6)
-		"finish":
-			_snd("finish", 0.0, 1.0)
 
 
-func _snd(n: String, gain := 0.0, pitch := 1.0) -> void:
-	if sound.is_valid():
-		sound.call(n, gain, pitch)
+## A sound cue of the view's own (the countdown, GO, the card's verdict) for the player's chair.
+func _cue(type: String, extra := {}) -> void:
+	var e := extra.duplicate()
+	e["type"] = type
+	e["slot"] = 0
+	sound_fx.event(e, race)
 
 
 # --- input -------------------------------------------------------------------------------------------

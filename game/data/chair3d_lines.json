@@ -1,0 +1,186 @@
+{
+ "source": "Circle Back 41370c6 art/CircleBack-Audio.json (the owner's cue sheet): spoken lines and speakers",
+ "voices": {
+  "hr": "Elaine Park",
+  "ma": "Nina Ford",
+  "risk": "Omar Shah",
+  "intern": "June Bell",
+  "md": "Martin Hale",
+  "legal": "Bea Costa",
+  "it": "Elijah Brooks",
+  "trading": "Priya Lane",
+  "ops": "Leo Vega"
+ },
+ "dialogue": [
+  {
+   "id": "vo_01",
+   "speaker": "hr",
+   "text": "Let’s circle back. Three times."
+  },
+  {
+   "id": "vo_02",
+   "speaker": "hr",
+   "text": "This meeting is optional. Attendance is mandatory."
+  },
+  {
+   "id": "vo_03",
+   "speaker": "hr",
+   "text": "As a reminder, we do have a process."
+  },
+  {
+   "id": "vo_04",
+   "speaker": "hr",
+   "text": "Thank you for flagging."
+  },
+  {
+   "id": "vo_05",
+   "speaker": "hr",
+   "text": "We’ll take this offline."
+  },
+  {
+   "id": "vo_06",
+   "speaker": "hr",
+   "text": "Please consider the environment before printing."
+  },
+  {
+   "id": "vo_07",
+   "speaker": "hr",
+   "text": "I’m seeing a lot of alignment here."
+  },
+  {
+   "id": "vo_08",
+   "speaker": "hr",
+   "text": "Thanks. That’s all I needed."
+  },
+  {
+   "id": "vo_09",
+   "speaker": "hr",
+   "text": "Productivity is up."
+  },
+  {
+   "id": "vo_10",
+   "speaker": "hr",
+   "text": "One last thing before you go."
+  },
+  {
+   "id": "vo_11",
+   "speaker": "hr",
+   "text": "Fantastic work. We’ve promoted your manager."
+  },
+  {
+   "id": "vo_12",
+   "speaker": "hr",
+   "text": "Unfortunately, the budget was approved for one."
+  },
+  {
+   "id": "vo_13",
+   "speaker": "hr",
+   "text": "I’ve put fifteen minutes on your calendar."
+  },
+  {
+   "id": "vo_14",
+   "speaker": "hr",
+   "text": "You met expectations. We’ve moved them."
+  },
+  {
+   "id": "vo_15",
+   "speaker": "hr",
+   "text": "For training purposes, this incident was recorded."
+  },
+  {
+   "id": "vo_16",
+   "speaker": "hr",
+   "text": "As discussed, we’ll revisit this."
+  },
+  {
+   "id": "vo_17",
+   "speaker": "rider",
+   "text": "Yes, I’m at my desk."
+  },
+  {
+   "id": "vo_18",
+   "speaker": "rider",
+   "text": "Absolutely. I’ve got the deck open."
+  },
+  {
+   "id": "vo_19",
+   "speaker": "ma",
+   "text": "You report to me now."
+  },
+  {
+   "id": "vo_20",
+   "speaker": "ma",
+   "text": "That’s two departments."
+  },
+  {
+   "id": "vo_21",
+   "speaker": "risk",
+   "text": "Outside my risk appetite."
+  },
+  {
+   "id": "vo_22",
+   "speaker": "risk",
+   "text": "Within tolerance."
+  },
+  {
+   "id": "vo_23",
+   "speaker": "intern",
+   "text": "Sorry. Sorry. Sorry."
+  },
+  {
+   "id": "vo_24",
+   "speaker": "intern",
+   "text": "Does this convert to full-time?"
+  },
+  {
+   "id": "vo_25",
+   "speaker": "md",
+   "text": "Who approved that?"
+  },
+  {
+   "id": "vo_26",
+   "speaker": "md",
+   "text": "Looping everyone in."
+  },
+  {
+   "id": "vo_27",
+   "speaker": "legal",
+   "text": "That was already there."
+  },
+  {
+   "id": "vo_28",
+   "speaker": "legal",
+   "text": "No further comment."
+  },
+  {
+   "id": "vo_29",
+   "speaker": "it",
+   "text": "Have you tried turning it around?"
+  },
+  {
+   "id": "vo_30",
+   "speaker": "it",
+   "text": "It says tray two."
+  },
+  {
+   "id": "vo_31",
+   "speaker": "trading",
+   "text": "Buy the dip."
+  },
+  {
+   "id": "vo_32",
+   "speaker": "trading",
+   "text": "Make it a double."
+  },
+  {
+   "id": "vo_33",
+   "speaker": "ops",
+   "text": "Listen to those bearings."
+  },
+  {
+   "id": "vo_34",
+   "speaker": "ops",
+   "text": "That’s coming out of my budget."
+  }
+ ]
+}

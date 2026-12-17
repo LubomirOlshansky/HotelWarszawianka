@@ -45,6 +45,9 @@ var _steer := 0.0
 var _steer_finger := -99
 var _msg := ""
 var _msg_t := 0.0
+var _cap := ""
+var _cap_who := ""
+var _cap_t := 0.0
 var _plan: PackedVector2Array = PackedVector2Array()
 var _plan_box := Rect2()
 
@@ -105,6 +108,13 @@ func event(e: Dictionary) -> void:
 			_say(view.pl("Pełne kółko", "Full Circle"))
 
 
+## A spoken line's caption (sound.gd): who and what, low in the middle, for `t` s.
+func caption(text: String, who: String, t: float) -> void:
+	_cap = text
+	_cap_who = who
+	_cap_t = t
+
+
 func _say(t: String) -> void:
 	_msg = t
 	_msg_t = 1.6
@@ -112,6 +122,7 @@ func _say(t: String) -> void:
 
 func _process(dt: float) -> void:
 	_msg_t = maxf(0.0, _msg_t - dt)
+	_cap_t = maxf(0.0, _cap_t - dt)
 
 
 # --- drawing -----------------------------------------------------------------------------------------
@@ -135,6 +146,12 @@ func _draw() -> void:
 		draw_rect(r, PAPER)
 		draw_rect(Rect2(r.position, Vector2(4 * _k, r.size.y)), RED)
 		_text(_msg, r.position + Vector2(17 * _k, 20 * _k), 17, INK, _bold)
+	if _cap_t > 0.0 and _cap != "":
+		var line := "%s  ·  %s" % [_cap_who, _cap]
+		var cw := minf(size.x - 440 * _k, _bold.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * _k)).x + 28 * _k)
+		var cr := Rect2(size.x * .5 - cw * .5, size.y - 120 * _k, cw, 30 * _k)
+		draw_rect(cr, Color(INK, .86))
+		_text_centre(line, cr.get_center() + Vector2(0, 5 * _k), 14, PAPER, cw - 12 * _k)
 	if view.device == "touch" and (phase == view.Phase.RACE or phase == view.Phase.COUNT):
 		_touch_pads(me)
 	if phase == view.Phase.COUNT:
@@ -234,7 +251,10 @@ func _touch_pads(me: RefCounted) -> void:
 	var fill := clampf(me.nitro * .5, 0.0, 1.0)
 	draw_rect(Rect2(nitro_r.position, Vector2(nitro_r.size.x * fill, nitro_r.size.y)), MINT if me.nitro >= 1.0 else Color(MINT, .5))
 	var nt := "GO!" if me.nitro_time > 0.0 else ("×2" if me.nitro >= 2.0 else ("NITRO" if me.nitro >= 1.0 else "%d%%" % floori(100.0 * me.nitro)))
-	_text_centre(nt, nitro_r.get_center() + Vector2(0, 6 * _k), 15, INK, nitro_r.size.x)
+	var fs := int(15 * _k)
+	var at := nitro_r.get_center() + Vector2(-nitro_r.size.x * .5, 6 * _k)
+	draw_string_outline(_bold, at, nt, HORIZONTAL_ALIGNMENT_CENTER, nitro_r.size.x, fs, int(5 * _k), INK)
+	draw_string(_bold, at, nt, HORIZONTAL_ALIGNMENT_CENTER, nitro_r.size.x, fs, PAPER)
 	_pad_rect("brake", Rect2(size.x - 164 * _k, size.y - 75 * _k, 72 * _k, 68 * _k), view.pl("Luz", "Coast"), PAPER, INK, 15)
 	_pad_rect("drift", Rect2(size.x - 86 * _k, size.y - 75 * _k, 72 * _k, 68 * _k),
 			view.pl("Puść!", "Release!") if me.stage > 0 else view.pl("Drift", "Drift"), INK, GOLD, 16)
