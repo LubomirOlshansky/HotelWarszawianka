@@ -351,11 +351,6 @@ func _menu_snapshot() -> void:
 	_ok(main.phone._suggestion == {"shown": true} and main.quest_pin.is_empty() and main.wallet.intro == original_intro
 			and main.wallet.zl == 120 and main.wallet.respect == 15 and route.road_m == 343.0,
 			"reading Pause changed the shown Phone action, route or wallet")
-	route.road_m = 12345678.0
-	_ok(PauseMenu.model_of(main).now.distance == main.hud.distance_text(12345678), "Pause shares the mission strip's distance format")
-	route.road_m = 0.0
-	_ok(PauseMenu.model_of(main).now.distance == "265 m", "an incomplete zero-length route uses proximity")
-	route.road_m = 343.0
 	var menu := PauseMenu.new()
 	menu.pt = 3.0
 	menu.safe = Rect2(186, 0, 2496, 1257)

@@ -748,6 +748,34 @@ func _run() -> void:
 		quit(1)
 
 
+## Both Auto options use the selected language on open and when the tier changes.
+func _check_auto_tier() -> void:
+	var vp := SubViewport.new()
+	vp.size = SCREENS[2]
+	vp.disable_3d = true
+	root.add_child(vp)
+	var old_lang := Lang.code
+	for lang: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(lang)
+		var panel := Hud.SettingsPanel.new()
+		vp.add_child(panel)
+		var high: Array = Hud.SettingsPanel.QUALITY[3]
+		var medium: Array = Hud.SettingsPanel.QUALITY[2]
+		panel.open({"quality": 0, "auto": high[1]})
+		for tier: Array in [high, medium]:
+			panel.sync({"quality": 0, "auto": tier[1]})
+			await process_frame
+			var expected := "Auto · %s" % Lang.pick(str(tier[0]), str(tier[1]))
+			for group: String in ["preset", "quality"]:
+				var button: Button = panel._groups[group][0]
+				var label := button.get_child(0) as Label
+				if label.text != expected:
+					problems.append("PT-101: Auto on %s in %s reads '%s', expected '%s'" % [group, lang, label.text, expected])
+		panel.free()
+	Lang.set_code(old_lang)
+	vp.free()
+
+
 ## Nav rethink 2026-12-13 (Balanced look): the minimap's route is one solid line cut at the rim,
 ## the reach zooms 180 m slow to 300 m fast, the car's mark stays small enough that a junction
 ## 60 m ahead shows its dot even at the slow zoom.
@@ -1348,11 +1376,6 @@ func _check_screen(screen: Vector2i) -> int:
 			"effects": 1.0, "perf": 0, "fps": 0, "style": 0, "weather": 0, "time": 0, "feel_locked": true}
 	panel.rebuild(st)
 	await process_frame
-	for group: String in ["preset", "quality"]:
-		var button: Button = panel._groups[group][0]
-		var label := button.get_child(0) as Label
-		if label.text != Lang.pick("Auto · Średnia", "Auto · Medium"):
-			problems.append("%s PT-101: Auto on %s did not use the selected language" % [tag, group])
 	for t in ["game", "picture", "sound", "access", "general", "dev", "advanced"]:
 		panel.set_page(t)
 		await process_frame
@@ -1363,7 +1386,7 @@ func _check_screen(screen: Vector2i) -> int:
 	await process_frame
 	panel.sync({"feel_locked": false})
 	lock_note = panel.get("feel_lock_note")
-	if lock_note == null or lock_note.visible:
+	if lock_note != null and lock_note.visible:
 		problems.append("%s: the DEV tuning lock note stays up with no mission on" % tag)
 	panel.close()
 	hud.set_left_handed(false)

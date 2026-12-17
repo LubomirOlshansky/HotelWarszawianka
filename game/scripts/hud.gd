@@ -3784,7 +3784,8 @@ func add_speech(b: Bubbles) -> void:
 	move_child(_overlay, 1)
 
 
-## Draw the target with the label supplied by the route display or the activity.
+## The mission target as seen on screen (`at` in screen pixels); an arrow on the screen edge
+## points to it when it's off screen. The label comes from the route display or the activity.
 func set_target(at: Vector2, label: String, colour: Color, show: bool) -> void:
 	colour = Access.tint(colour)  # colour-safe (access.gd)
 	if show or _target_visible:

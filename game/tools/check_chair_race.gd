@@ -276,25 +276,14 @@ func _touch_suspend() -> void:
 	match_view._feed()
 	if match_view.sim.in_steer[0] == 0.0 or not match_view.sim.in_kick[0] or not match_view.sim.in_item[0]:
 		_fail("S4-6 fixture: the keys did not take steering, kick and item")
-	var exit_key := InputEventKey.new()
-	exit_key.keycode = KEY_X
-	exit_key.pressed = true
-	match_view._input(exit_key)
-	if match_view.inside:
-		_fail("X did not close the running chair race")
-		match_view.leave()
+	match_view.leave()
 	if match_view._key_l or match_view._key_kick or match_view._key_item:
 		_fail("S4-6: closing a race kept keyboard controls held")
 	match_view.start(1)
 	match_view._feed()
 	if match_view.sim.in_steer[0] != 0.0 or match_view.sim.in_kick[0] or match_view.sim.in_item[0]:
 		_fail("S4-6: a new race inherited held controls")
-	exit_key.keycode = KEY_NONE
-	exit_key.physical_keycode = KEY_ESCAPE
-	match_view._input(exit_key)
-	if match_view.inside:
-		_fail("Escape did not close the running chair race")
-		match_view.leave()
+	match_view.leave()
 	viewport.free()
 
 

@@ -157,6 +157,14 @@ static func _current_task(m: Node, hud: CanvasLayer, current: Activity, pin: Dic
 		var now: Dictionary = hud.status_now()
 		if not now.is_empty():
 			return now
+		# Compatibility with the HUD's label-backed status API. The activity's publication flag
+		# distinguishes a covered status from the stale text of an ended run.
+		if current != null and current._status_up and hud.get("_status_hint") is Label and hud._status_title != null:
+			var details := PackedStringArray()
+			for field: Label in [hud._status_hint, hud._status_clock, hud._status_badge]:
+				if not field.text.strip_edges().is_empty():
+					details.append(field.text.strip_edges())
+			return {"title": hud._status_title.text, "sub": " · ".join(details)}
 	if busy:
 		var refusal: Array = m.call("_teleport_refusal")
 		if not refusal.is_empty():
@@ -198,15 +206,16 @@ static func _delivery(m: Node, jobs: Jobs, air: bool) -> Dictionary:
 	return now
 
 
-## Read the driving HUD's distance without publishing a new status.
+## A measured route belongs to this destination only. Stop cues use the direct distance.
 static func _distance(m: Node, at: Vector2, metres: float) -> String:
-	if not is_finite(metres):
-		return ""
-	var route := m.get_node_or_null("target_route") as TargetRoute
-	var leg := route.leg() if route != null else {}
-	var distance := TargetRoute.display_metres(leg, at, roundi(metres))
-	var hud: CanvasLayer = m.get("hud")
-	return hud.distance_text(distance) if hud != null else "%d m" % distance
+	for child: Node in m.get_children():
+		if child is TargetRoute:
+			var leg := (child as TargetRoute).leg()
+			var left := float(leg.get("left", -1.0))
+			if int(leg.get("id", 0)) != 0 and at.is_equal_approx(leg.goal) and is_finite(left) and left >= 0.0:
+				metres = left
+			break
+	return _pick(PhoneRules.words("pickup_metres")) % roundi(metres) if is_finite(metres) else ""
 
 
 static func _direct_metres(m: Node, goal: Vector2) -> float:
