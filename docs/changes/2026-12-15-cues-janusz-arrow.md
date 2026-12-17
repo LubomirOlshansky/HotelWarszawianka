@@ -13,3 +13,7 @@
 ## Roadmap
 
 - added: Verify the onboarding tickets and navigation handoff on the phone at standard and large text sizes.
+
+## Decisions
+
+- none: the coach and Janusz use the HUD's existing layout and card controls, and the route still owns the measured distance.

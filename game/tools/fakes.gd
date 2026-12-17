@@ -259,10 +259,10 @@ class Hud extends CanvasLayer:
 	var status_goal := Vector3.INF
 	var status_source := ""
 
-	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false, nav_goal := Vector3.INF, nav_source := "") -> void:
+	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false, facts := {}) -> void:
 		icons = i
-		status_goal = nav_goal
-		status_source = nav_source
+		status_goal = facts.get("nav_goal", Vector3.INF)
+		status_source = facts.get("nav_source", "")
 		status_chase = chase
 		status = h
 		hint_en = he

@@ -13,7 +13,7 @@ extends RefCounted
 ## "story": {} or {"id", "title": [pl, en], "friend": [pl, en], "n", "of"} (the story's
 ## next chapter), "garage_buy": [] or [pl, en] (a thing at Mirek's the wallet can pay for now),
 ## "missed": [{"tag", "who"}] (the director's inbox, oldest first)}.
-## Model: {"title": [pl, en], "next": {} or {"kind": "pin"|"pickup"|"story"|"garage"|"trip", "id", "title", "sub", "colour"},
+## Model: {"title": [pl, en], "next": {} or {"kind": "pin"|"pickup"|"story"|"garage"|"trip", "id", "title", "sub", "colour", "verb"},
 ## "missed": [{"tag", "who", "title", "sub"}] (newest first, at most MISSED_ROWS), "apps": [app]}, an app
 ## {"key", "title": [pl, en], "sub": [pl, en], "colour", "enabled": bool}.
 ## One destination above the missed calls and apps. The inbox never competes for this row.
@@ -63,7 +63,8 @@ static func keys() -> Array:
 			"chapter_pending", "chapter_callback", "chapter_call", "chapter_later", "chapter_blocked",
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
 			"next_story", "next_story_sub", "next_tow", "next_garage", "next_garage_sub", "missed", "missed_sub",
-			"k_story", "k_pin", "k_garage", "k_trip", "b_guide", "b_callback"]
+			"k_story", "k_pin", "k_pickup", "k_garage", "k_trip", "b_guide", "b_callback",
+			"b_play", "b_call", "b_view_chapter", "b_view_pickup"]
 	for a: Array in APPS:
 		k.append("app_" + str(a[0]))
 		k.append("app_%s_sub" % a[0])
@@ -101,35 +102,36 @@ static func next_of(facts: Dictionary) -> Dictionary:
 	if not pin.is_empty():
 		var far: Array = pin.get("far", words("b_route"))
 		if pin.get("order", false):
-			return {"kind": "pickup", "id": pin.id, "colour": pin.colour, "title": words("pickup_title"),
+			return {"kind": "pickup", "id": pin.id, "colour": pin.colour, "title": words("pickup_title"), "verb": "b_view_pickup",
 					"sub": [pin.pl + " · " + far[0], pin.en + " · " + far[1]]}
 		var w := words("next_pin")
-		return {"kind": "pin", "id": pin["id"], "colour": pin["colour"], "title": [pin["pl"], pin["en"]],
+		return {"kind": "pin", "id": pin["id"], "colour": pin["colour"], "title": [pin["pl"], pin["en"]], "verb": "b_guide",
 				"sub": [w[0] % far[0], w[1] % far[1]]}
 	var st: Dictionary = facts.get("story", {})
 	if not st.is_empty():
 		var t: Array = words("next_tow") if st.id == "tesla" else st.title
 		var action := str(st.get("action", "play"))
+		var verb := str({"play": "b_play", "call": "b_call", "callback": "b_callback"}.get(action, "b_view_chapter"))
 		if action != "play":
-			return {"kind": "story", "id": st.id, "colour": STORY_COLOUR,
+			return {"kind": "story", "id": st.id, "colour": STORY_COLOUR, "verb": verb,
 					"title": ["%s · %d/%d" % [t[0], st.n, st.of], "%s · %d/%d" % [t[1], st.n, st.of]],
 					"sub": words("chapter_" + action)}
 		var f: Array = st["friend"]
 		var w := words("next_story")
 		var sw := words("next_story_sub")
-		return {"kind": "story", "id": str(st["id"]), "colour": STORY_COLOUR, "face": str(f[1]),
+		return {"kind": "story", "id": str(st["id"]), "colour": STORY_COLOUR, "face": str(f[1]), "verb": verb,
 				"title": [str(w[0]) % t[0], str(w[1]) % t[1]],
 				"sub": [str(sw[0]) % [st.n, st.of, f[0]], str(sw[1]) % [st.n, st.of, f[1]]]}
 	var g: Array = facts.get("garage_buy", [])
 	if not g.is_empty():
 		var w := words("next_garage")
-		return {"kind": "garage", "id": "garage", "colour": GARAGE_COLOUR, "face": "mirek",
+		return {"kind": "garage", "id": "garage", "colour": GARAGE_COLOUR, "face": "mirek", "verb": "b_guide",
 				"title": [str(w[0]) % g[0], str(w[1]) % g[1]], "sub": words("next_garage_sub")}
 	var trip: Dictionary = facts.get("trip", {})
 	if not trip.is_empty() and is_finite(trip.get("road", INF)):
 		# Keep metres on the second line when the handset shortens a long street name.
 		var w := words("next_route")
-		return {"kind": "trip", "id": trip["id"], "colour": trip["colour"], "title": [trip.pl, trip.en],
+		return {"kind": "trip", "id": trip["id"], "colour": trip["colour"], "title": [trip.pl, trip.en], "verb": "b_guide",
 				"sub": [w[0] % roundi(trip.road), w[1] % roundi(trip.road)]}
 	return {}
 

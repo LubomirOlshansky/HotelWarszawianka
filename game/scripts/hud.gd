@@ -62,13 +62,13 @@ const T_SUB := UiKit.T_SUB
 const T_LABEL := UiKit.T_LABEL
 ## Loop 2e: the layout, in points. TOUCH is Apple's smallest comfortable tap; EDGE is kept from
 ## the safe area's sides; the top row starts ROW_Y down and is ROW_H tall.
-const TOUCH := 44.0
-const EDGE := 10.0
-const GAP := 8.0
-const ROW_Y := 8.0
-const ROW_H := 44.0
+const TOUCH := UiKit.TOUCH
+const EDGE := UiKit.HUD_EDGE
+const GAP := UiKit.GAP
+const ROW_Y := GAP
+const ROW_H := TOUCH
 ## Screens v3: the speed's number (pt, title font).
-const SPEED_PT := 27.0
+const SPEED_PT := UiKit.T_SPEED
 ## The minimap: its diameter on screen and the reach (metres, car to rim) its map mesh is built
 ## at; the shown reach zooms with speed (nav rethink 2026-12-13, Balanced look): MINI_REACH_SLOW
 ## below MINI_SLOW_KMH, out to MINI_REACH_FAST at MINI_FAST_KMH, eased over MINI_ZOOM_S.
@@ -169,7 +169,6 @@ const CALL_FACE_SHORT := 40.0  # the caller's face on a phone under 400 pt tall
 ## The ringtone (tools/make_ui_sounds.py `ring`), again every RING_EVERY s while it rings.
 const RING_EVERY := 2.6
 const CARD_FACE := 40.0
-const STATUS_W := 240.0  # the message director: the quest card in its compact cut (was 260)
 const NOTE_W := 236.0
 const TICKER_W := 380.0
 const TOAST_W := 420.0
@@ -284,12 +283,11 @@ var _speed_unit: Label
 var _speed_plate: StyleBoxFlat
 var _speed_text := ""
 var _vehicle_button: Button
-## F 2026-12-12: on a fresh save HELI shows greyed and locked until the first paid job; a tap says why.
+## Older fixtures share one access flag. Governed saves resolve the two independently.
+var flight_access := Callable()
 var _vehicle_locked := false
 const LOCKED_ALPHA := 0.45
-const LOCKED_HELI := ["Helikopter odblokujesz po pierwszym kursie", "Finish your first job to unlock the helicopter"]
-## F 2026-11-26 (the phone with jobs): TELEFON, left of RADIO; shown and hidden with HELI (the
-## Tajny klient opening hides both until its first quest is done). It opens `phone_hub`.
+static var LOCKED_HELI: Array = preload("res://scripts/first_steps.gd").words("fm_heli_locked")
 var _phone_button: Button
 ## CO TERAZ?'s badge on the phone button: the calls missed (activities.gd inbox; 0 none).
 var phone_badge := 0
@@ -351,6 +349,7 @@ var _card_body_en: Label
 var _card_buttons: BoxContainer
 ## F 2026-11-10: the caller's face on a card's head (a quest offer; Portraits), and the phone view
 ## of an incoming call (show_call) inside the same panel: the card's own rows hide meanwhile.
+var _welcome: Control
 var _card_rows: VBoxContainer
 ## Racer AI step 6a: the row of a card's words and its picture, and the picture (`set_card_art`).
 var _card_mid: HBoxContainer
@@ -409,14 +408,18 @@ var _call_t := 0.0
 ## The side jobs' cards sit at the bottom centre, clear of the speech bubbles over the stand
 ## or the door; the others at the top centre under the top row.
 var _card_bottom := false
-var _status: PanelContainer
+var _status: Panel
 var _status_title: Label
 var _status_clock: Label
-var _status_hint: Label
-var _status_hint_en: Label
-var _status_bar: ColorRect
+var _status_distance: Label
 var _status_track: Control
-var _status_badge: Label
+var _status_bar: Panel
+var _status_facts := {}
+var _status_direct_label := ""
+var _status_direct_m := -1
+var _status_hint := ""
+var _house := RegEx.create_from_string(" [0-9][^ ]*$")
+var _last_objective := ""
 var _status_chase := false
 ## The status line's ✕ (`press_abort`): the first tap arms it for ABORT_CONFIRM_S, the second drops.
 var _status_abort: Button
@@ -472,6 +475,10 @@ var _wallet_gain := 0
 var _wallet_flash := 0.0
 const WALLET_FLASH := 2.2
 var _wallet_plate: StyleBoxFlat
+var _cash: Label
+var _respect: Label
+var _brake_label: Label
+var _gas_label: Label
 var _note: PanelContainer
 var _note_title: Label
 var _note_body: Label
@@ -487,9 +494,6 @@ var _info_pl: Label
 var _info_en: Label
 var _info_left := 0.0
 var _taps := {}
-## The status panel's picture row: a kebab's steam or the słoiki run's jars.
-var _status_icons: Control
-var _icons := {}
 ## The map marker registry (map_markers.gd, TD-13): the street jobs' places and the round-up's
 ## pins (JOB), the notebook's "?" marks (PLACE), the garage (SERVICE) and the final's start (MAIN,
 ## not drawn: the main line's star stands there). Their owners write it; the minimap and the full
@@ -524,19 +528,13 @@ var _guide_angle := 0.0
 var _guide_quiet := 0.0
 var _guide_road_m := -1.0
 var _target_generation := 0
+var _target_goal := Vector2.INF
 var _guide_generation := 0
+var _guide_goal := Vector2.INF
 var _target_direct_label := ""
 var _target_direct_m := -1
 var _nav_metres := -1
 var _nav_mode := -1
-var _status_direct_label := ""
-var _status_count := ""
-var _status_goal := Vector3.INF
-var _status_source := ""
-var _status_generation := 0
-var _status_measured_label := ""
-var _status_display_label := ""
-var _status_display_m := -1
 var _guide_on_road := false
 var _car_screen := Vector2.INF
 ## Last visible cue, kept while its ink fades. The radio hold follows the manoeuvre independently.
@@ -555,7 +553,6 @@ var _entrance_font_size := 0
 var _entrance_name_room := 0.0
 var _entrance_name := ""
 var _entrance_name_width := 0.0
-var _label_metres := RegEx.create_from_string("\\d+ m")
 var _mini_dots := PackedVector2Array()
 ## A quest's own racers on the minimap (street_meet.gd's club), kept apart from the rivals' dots,
 ## which rivals.gd writes every frame.
@@ -810,16 +807,15 @@ func _ready() -> void:
 	_police_fx.draw.connect(_draw_police_fx)
 	add_child(_police_fx)
 	_strip_plate = StyleBoxFlat.new()
-	_strip_plate.bg_color = CARD_BG
-	_strip_plate.border_color = UiKit.EDGE_STRONG
-	_strip_plate.set_border_width_all(maxi(1, roundi(1.2 * pt)))
+	_strip_plate.bg_color = UiKit.NIGHT_CARD
+	_strip_plate.border_color = UiKit.LINE2
+	_strip_plate.set_border_width_all(_px(1.0))
+	_brake_label = UiKit.line(_pad, Rect2(0, 0, ARROWS_BRAKE_R * 2.0, UiKit.PEDAL_LABEL), pt, T_SUB, 500)
+	_gas_label = UiKit.line(_pad, Rect2(0, 0, GAS_R * 1.44, UiKit.PEDAL_LABEL), pt, T_SUB, 500)
 
 	# The top row: the gear (loop 2a), the speed, the context button, RADIO and HELI / AUTO.
-	_gear = Button.new()
-	_gear.focus_mode = Control.FOCUS_NONE
-	_gear.flat = true
-	_gear.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	_gear.draw.connect(_draw_gear)
+	_gear = UiKit.icon_button("pause", pt)
+	_gear.name = "gear"
 	_gear.pressed.connect(func(): settings_pressed.emit())
 	add_child(_gear)
 	# Loop 2e: the speed on a plate in the card recipe (it was outlined text over the street).
@@ -827,15 +823,15 @@ func _ready() -> void:
 	_speed = _label(SPEED_PT, INK)
 	_speed.name = "speed"
 	_speed.add_theme_font_override("font", UiKit.title_font())
-	_speed_plate = UiKit.box(CARD_BG, UiKit.EDGE_STRONG, pt, UiKit.R_PILL, 1.0, 0.0)
-	_speed_plate.content_margin_left = 14.0 * pt
-	_speed_plate.content_margin_top = 2.0 * pt
+	_speed_plate = UiKit.box(UiKit.NIGHT_CARD, UiKit.LINE2, pt, UiKit.R_PILL, 1.0, 0.0)
+	_speed_plate.content_margin_left = EDGE * pt
+	_speed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_speed.add_theme_stylebox_override("normal", _speed_plate)
 	_speed.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_speed.custom_minimum_size.y = TOUCH * pt
 	_scaled_labels.erase(_speed)  # the big number stays inside the 44 pt row at any text size
 	add_child(_speed)
-	_speed_unit = _label(T_LABEL + 1.0, SUB)
+	_speed_unit = _label(T_LABEL + 1.0, UiKit.SECONDARY_INK)
 	_speed_unit.name = "speed_unit"
 	_speed_unit.add_theme_font_override("font", UiKit.font_for(600))
 	_speed.add_child(_speed_unit)
@@ -843,15 +839,20 @@ func _ready() -> void:
 	# Loop 2d-1: the context button is shared; only a rescue call's press is pill_pressed.
 	_pill.pressed.connect(_on_pill)
 	_pill.visible = false
-	_radio_button = _chip(self, _station_label(), "")
-	var station := _radio_button.get_child(0).get_child(0) as Label  # screens v3: 13 pt caps, spaced
-	station.add_theme_font_override("font", UiKit.caps_font(600, 0.8, pt))
-	station.set_meta("base_pt", 13.0)
-	station.add_theme_font_size_override("font_size", _px(13.0 * Access.text_scale))
-	_radio_freq = _label(T_LABEL + 1.0, UiKit.FAINT)
-	_radio_freq.name = "radio_freq"
-	_radio_freq.add_theme_font_override("font", UiKit.font_for(600))
-	_radio_button.add_child(_radio_freq)
+	_radio_button = Button.new()
+	_radio_button.name = "radio"
+	_radio_button.focus_mode = Control.FOCUS_NONE
+	add_child(_radio_button)
+	var radio_w := UiKit.RADIO_LARGE_W if Access.text_scale > 1.0 else UiKit.RADIO_W
+	_radio_button.custom_minimum_size = Vector2(_px(radio_w) - _px(TOUCH), _px(TOUCH))
+	UiKit.face(_radio_button, pt)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		var plate := _radio_button.get_theme_stylebox(state) as StyleBoxFlat
+		plate.expand_margin_right = _px(TOUCH)
+	_station = UiKit.line(_radio_button, Rect2(0, 0, radio_w - TOUCH, TOUCH), pt,
+			UiKit.T_SUB * Access.text_scale, 600, INK, HORIZONTAL_ALIGNMENT_CENTER, UiKit.TRACKING)
+	_station.uppercase = true
+	_station.text = _station_label()
 	_missed_button = Button.new()
 	_missed_button.name = "missed"
 	_missed_button.focus_mode = Control.FOCUS_NONE
@@ -872,35 +873,20 @@ func _ready() -> void:
 		_radio_skipped = false)
 	# Beta radio (F, 2026-11-02): a retro player's "next" key joined to the RADIO chip, one
 	# segmented plate: [KEBAB FM | ▶▶|]. Drawn (two triangles and a bar), no font glyph.
-	_skip_button = Button.new()
+	_skip_button = UiKit.icon_button("skip", pt, UiKit.SMALL_ICON)
 	_skip_button.name = "radio_next"
-	_skip_button.focus_mode = Control.FOCUS_NONE
-	_skip_button.flat = true
-	_skip_button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	_skip_button.custom_minimum_size = Vector2(TOUCH, TOUCH) * pt
-	_skip_button.draw.connect(_draw_skip)
-	_skip_button.button_down.connect(_skip_button.queue_redraw)
-	_skip_button.button_up.connect(_skip_button.queue_redraw)
+	UiKit.face(_skip_button, pt, UiKit.FACE_HI, Color.TRANSPARENT, TOUCH * 0.5 - UiKit.INSET, UiKit.INSET)
 	_skip_button.pressed.connect(func(): radio_skip_pressed.emit())
-	_skip_button.visible = false
 	add_child(_skip_button)
-	_vehicle_button = _chip(self, "HELI", "HELI")
+	set_radio_skip(false)
+	_vehicle_button = UiKit.icon_button("heli", pt)
+	_vehicle_button.name = "heli"
 	_vehicle_button.pressed.connect(_on_vehicle_pressed)
-	# Screens v3 (F 14 Dec): a round button with a helicopter (a car while flying), not a word.
-	_vehicle_button.get_child(0).visible = false
 	_vehicle_button.draw.connect(_draw_vehicle)
-	_vehicle_button.button_down.connect(_vehicle_button.queue_redraw)
-	_vehicle_button.button_up.connect(_vehicle_button.queue_redraw)
-	# A round 44 pt button like the gear's, right of it (the centre of the top row is the context
-	# button's, and the right is RADIO and HELI's: check_hud found no room for a chip there).
-	_phone_button = Button.new()
+	add_child(_vehicle_button)
+	_phone_button = UiKit.icon_button("phone", pt)
 	_phone_button.name = "phone"
-	_phone_button.focus_mode = Control.FOCUS_NONE
-	_phone_button.flat = true
-	_phone_button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	_phone_button.draw.connect(_draw_phone)
-	_phone_button.button_down.connect(_phone_button.queue_redraw)
-	_phone_button.button_up.connect(_phone_button.queue_redraw)
 	_phone_button.pressed.connect(func(): phone_pressed.emit())
 	add_child(_phone_button)
 	phone_hub = PhoneHub.new()
@@ -917,18 +903,15 @@ func _ready() -> void:
 	add_child(pause_menu)
 	# G3 (F, 2026-11-01): pinch is hard to discover, so − and + sit beside the speed (the car's
 	# view only: the helicopter has its own height pads).
-	_zoom_out_button = _chip(self, "−", "", Color(0, 0, 0, 0))
+	_zoom_out_button = UiKit.icon_button("minus", pt)
+	add_child(_zoom_out_button)
 	_zoom_out_button.name = "zoom_out"
 	_zoom_out_button.pressed.connect(func(): zoom_pressed.emit(1))
-	_zoom_in_button = _chip(self, "+", "", Color(0, 0, 0, 0))
+	_zoom_in_button = UiKit.icon_button("plus", pt)
+	add_child(_zoom_in_button)
 	_zoom_in_button.name = "zoom_in"
 	_zoom_in_button.pressed.connect(func(): zoom_pressed.emit(-1))
-	for zb: Button in [_zoom_out_button, _zoom_in_button]:
-		_set_chip(zb, zb.get_child(0).get_child(0).text, "", 44.0)
-	# Screens v3: the top row's chips are pills; the zoom keys and HELI are round.
-	for b: Button in [_pill, _radio_button, _vehicle_button, _zoom_out_button, _zoom_in_button]:
-		_pill_chip(b)
-	_fit_radio_freq()
+	_pill_chip(_pill)
 
 	radio_pressed.connect(radio_touched)
 	radio_skip_pressed.connect(radio_touched)
@@ -985,6 +968,15 @@ func apply_text_scale() -> void:
 	_scaled_labels = alive
 	for l in _scaled_labels:
 		l.add_theme_font_size_override("font_size", _px(float(l.get_meta("base_pt")) * Access.text_scale))
+	var large := int(Access.text_scale > 1.0)
+	var w := UiKit.RADIO_LARGE_W if large else UiKit.RADIO_W
+	_radio_button.custom_minimum_size.x = _px(w) - _px(TOUCH)
+	_station.size.x = _radio_button.custom_minimum_size.x
+	_station.add_theme_font_size_override("font_size", _px(UiKit.T_SUB * Access.text_scale))
+	_size_status()
+	_refresh_nav_distance(true)
+	if _welcome != null:
+		compact_welcome()
 	_mark()
 
 
@@ -1081,9 +1073,6 @@ func _set_chip(b: Button, pl: String, en: String, min_width := 64.0) -> void:
 	var w := maxf(font.get_string_size(pl.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_BODY)).x,
 			font.get_string_size(en.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_LABEL)).x)
 	b.custom_minimum_size = Vector2(maxf(w + 24.0 * pt, min_width * pt), (UiKit.BUTTON_H * LEAD_TALL if b.has_meta("lead") else TOUCH) * pt)
-	if b == _vehicle_button and _vehicle_button != null:
-		b.custom_minimum_size = Vector2.ONE * TOUCH * pt
-		b.queue_redraw()
 	b.size = b.custom_minimum_size
 	_mark()
 
@@ -1137,25 +1126,24 @@ func _show(c: Control, on: bool) -> void:
 ## The fixed controls: the top row, the minimap and the wallet under the gear.
 func _layout_fixed() -> void:
 	var x0 := _safe.position.x + EDGE * pt
-	var y := ROW_Y * pt
+	var y := _safe.position.y + ROW_Y * pt
 	_gear.position = Vector2(x0, y)
-	_gear.size = Vector2.ONE * TOUCH * pt
+	_gear.size = _gear.custom_minimum_size
 	_fit_speed()
-	var sx := x0 + (TOUCH + 8.0) * pt
-	_phone_button.size = Vector2.ONE * TOUCH * pt
+	var sx := x0 + _px(TOUCH) + ceili(GAP * pt)
+	_phone_button.size = _phone_button.custom_minimum_size
 	_phone_button.position = Vector2(sx, y)
 	if _phone_button.visible:
-		sx += (TOUCH + 8.0) * pt
+		sx += _px(TOUCH) + ceili(GAP * pt)
 	_speed.position = Vector2(sx, y + (ROW_H * pt - _speed.size.y) * 0.5)
 	var right := _safe.end.x - EDGE * pt
 	for b: Button in [_vehicle_button, _skip_button, _radio_button]:
 		if not b.visible:
-			continue  # loop 3h slice 4: the HELI chip waits for the first rescue
+			continue
 		b.size = b.custom_minimum_size
 		b.position = Vector2(right - b.size.x, y)
 		# Beta radio: the next key sits flush against RADIO (one plate, a hairline between).
-		right = b.position.x - (0.0 if b == _skip_button else GAP * pt)
-	_style_radio_plate()
+		right = b.position.x - (0.0 if b == _skip_button else ceili(GAP * pt))
 	_pill.size = _pill.custom_minimum_size
 	_pill.position = Vector2(_safe.get_center().x - _pill.size.x * 0.5, y)
 	if _gas_on_pill():
@@ -1163,7 +1151,7 @@ func _layout_fixed() -> void:
 		# run, _frame), a big target for the thumb instead of a chip on the top row.
 		_pill.size = Vector2(maxf(_pill.size.x, 88.0 * pt), maxf(_pill.size.y, 64.0 * pt))
 		_pill.position = _gas_centre() - _pill.size * 0.5
-	var below := (ROW_Y + ROW_H + GAP) * pt
+	var below := y + _px(TOUCH) + ceili(GAP * pt)
 	if _minimap != null:
 		_minimap.position = Vector2(x0, below)
 		_minimap.size = Vector2.ONE * MINI_D * pt
@@ -1172,18 +1160,18 @@ func _layout_fixed() -> void:
 		# G3: the zoom buttons stand in a column right of the minimap (the top row has no room
 		# beside a centred context button on a small phone).
 		var zy := _minimap.position.y
-		var zx := _minimap.position.x + _minimap.size.x + 6.0 * pt
+		var zx := _minimap.position.x + _minimap.size.x + ceili(GAP * pt)
 		for zb: Button in [_zoom_in_button, _zoom_out_button]:
 			zb.visible = not flying
 			zb.size = zb.custom_minimum_size
 			zb.position = Vector2(zx, zy)
-			zy += zb.size.y + 6.0 * pt
-		below = _minimap.position.y + _minimap.size.y + 6.0 * pt
+			zy += zb.size.y + ceili(GAP * pt)
+		below = _minimap.position.y + _minimap.size.y + ceili(GAP * pt)
 	_wallet.position = Vector2(x0, below)
 	_wallet.size = Vector2(_wallet_width(), 30.0 * pt)
-	_top_y = (ROW_Y + ROW_H + GAP) * pt
+	_top_y = y + _px(TOUCH) + ceili(GAP * pt)
 	_col_y = _wallet.position.y + _wallet.size.y + GAP * pt
-	_col_right = maxf(_wallet.position.x + _wallet.size.x, below - 6.0 * pt if _minimap == null else _minimap.position.x + _minimap.size.x + (0.0 if flying else 6.0 * pt + _zoom_in_button.size.x)) + GAP * pt
+	_col_right = maxf(_wallet.position.x + _wallet.size.x, x0 if _minimap == null else _minimap.position.x + _minimap.size.x + (0.0 if flying else ceili(GAP * pt) + _zoom_in_button.size.x)) + GAP * pt
 	# Loop 3g-1: the koguty beside the wallet, on its row.
 	_koguty.position = Vector2(_wallet.position.x + _wallet.size.x + 6.0 * pt, _wallet.position.y)
 	_koguty.size = Vector2(KOGUTY_W * pt, _wallet.size.y)
@@ -1221,6 +1209,11 @@ func _layout() -> void:
 			_taken.append(Rect2(c.position, c.size))
 	_taken.append(_speed_rect())
 	_taken.append_array(_pedal_rects())
+	_status.visible = bool(_wants.get(_status, false))
+	if _status.visible:
+		_status.position = Vector2(_safe.end.x - EDGE * pt - _status.size.x, _top_y).round()
+		_placed[_status] = _status.get_rect()
+		_taken.append(_status.get_rect())
 	if _finger:
 		# PT-26 (2026-11-07): the ghost finger's two-line hint is room taken too, so a bubble
 		# (the Marszałkowska roadworks sign by the start) keeps off the words that teach steering.
@@ -1232,11 +1225,19 @@ func _layout() -> void:
 			_placed[_coach_ticket] = _coach_box
 	var car_zone_added := false
 	for c in _floating:
-		if not car_zone_added and not c in [_status, _police_pill, _card, _challenge] and not _panel_spots.has(c):
+		if c == _status:
+			continue  # The fixed strip's space is already reserved for the coach and floating cards.
+		if not car_zone_added and not c in [_police_pill, _card, _challenge] and not _panel_spots.has(c):
 			_taken.append(car_zone())
 			car_zone_added = true
 		if not bool(_wants.get(c, false)):
 			c.visible = false
+			continue
+		if c == _card and _welcome != null:
+			c.position = Vector2(_safe.get_center().x - c.size.x * 0.5, _top_y).round()
+			c.visible = true
+			_placed[c] = c.get_rect()
+			_taken.append(c.get_rect())
 			continue
 		var s := c.get_combined_minimum_size()
 		var at := _place(c, s, _spots(c, s))
@@ -1260,9 +1261,17 @@ func _layout() -> void:
 			at = _fit_text(c)
 		if at < 0 and c == _card and not _card_optional:
 			at = _force_card()
+			# A narrowed choice may fit elsewhere even after yielding the mission's corner.
+			if _wants.get(_status, false) and not _status.visible and not _card.get_rect().grow(GAP * pt).intersects(_status.get_rect()):
+				_status.visible = true
+				_placed[_status] = _status.get_rect()
+				_taken.append(_status.get_rect())
 		c.visible = at >= 0
 		if c == _ticker:
 			_ticker_slides = at == 0
+		if at < 0 and c == _toast_box and _toast_item.get("id") == "status_hint" and _card.visible:
+			# A blocking choice takes priority. The hint may return only within its original lifetime.
+			continue
 		if at < 0 and not (c == _card and _card_optional):
 			# The ticker and the note and landmark cards wait for room (their clocks stop: see
 			# WAITS); anything else is a layout fault.
@@ -1271,7 +1280,7 @@ func _layout() -> void:
 		_layout_missed()
 
 
-## Large text (2026-11-02): a panel that must show (the status, the cards, the banner) and found
+## Large text (2026-11-02): a panel that must show (cards and banners) and found
 ## no room at the player's text size steps its own text down FIT_STEP at a time, as little as
 ## it takes, to the normal size at most; the rest of the HUD keeps the larger text. Returns the
 ## spot it took, or -1 (no room even at the normal size: a layout fault, as before).
@@ -1443,16 +1452,20 @@ func _spots(c: Control, s: Vector2) -> Array:
 	# Beside the minimap and the wallet, when the middle is taken.
 	var beside := Vector2(_col_right, _top_y)
 	var beside_low := Vector2(_col_right, _bottom_y - s.y)
-	if c == _status:
-		return [[Vector2(_safe.end.x - EDGE * pt - s.x, _top_y), DOWN]]
 	if c == _police_pill or _panel_spots.get(c, "") == "top":
 		return [[top, DOWN], [beside, DOWN]]
 	if _panel_spots.get(c, "") == "bottom":
 		return [[bottom, UP], [beside_low, UP]]
 	if c == _card and _card_side:
-		return [[Vector2(_safe.end.x - EDGE * pt - s.x, _top_y), DOWN]]  # loop 2d-1, beside the car
+		var right := Vector2(_safe.end.x - EDGE * pt - s.x, _top_y)
+		return [[right, DOWN], [Vector2(col, _col_y), DOWN]] if _card_optional else [[right, DOWN]]
 	if c == _card:
-		return [[bottom, UP], [beside_low, UP]] if _card_bottom else [[top, DOWN], [beside, DOWN]]
+		# A wide card that would touch the left column (wallet, minimap and its zoom buttons) moves right
+		# just past it and stays high, rather than sliding down under that column and off the screen.
+		var high := Vector2(maxf(top.x, _col_right), top.y)
+		if high.x + s.x > _safe.end.x - EDGE * pt:
+			high = top
+		return [[bottom, UP], [beside_low, UP]] if _card_bottom else [[high, DOWN], [beside, DOWN]]
 	if c == _challenge:
 		return [[bottom, UP], [beside_low, UP]]
 	if c == _toast_box:
@@ -1481,7 +1494,7 @@ func _spots(c: Control, s: Vector2) -> Array:
 ## way along that direction, it is inside the bounds and clear of every rect taken so far.
 ## Returns the candidate's index, or -1.
 func _place(c: Control, s: Vector2, cands: Array) -> int:
-	var g := 6.0 * pt
+	var g := GAP * pt
 	# Loop 2d-1: the ride's side card stands beside the car, never over it (too wide for the room
 	# there at large text, it fits its text: `_fit_text`).
 	var taken := _taken.duplicate()
@@ -1497,6 +1510,8 @@ func _place(c: Control, s: Vector2, cands: Array) -> int:
 		# HUD messages PR 2 (critique S2 "cards cover the car"): a moving car's box stays clear of
 		# any card, even a forced one; the card takes a spot over a panel instead (`_force_card`).
 		taken.append(car_zone())
+		if _card_optional:
+			taken.append(_cue_car_zone())
 	for k in cands.size():
 		var r := Rect2(cands[k][0], s)
 		var flow: int = cands[k][1]
@@ -1616,6 +1631,7 @@ func waiting() -> Array[String]:
 
 ## For tools/check_hud.gd: takes everything that comes and goes off the screen at once.
 func clear_all() -> void:
+	hide_status()
 	for c in _floating:
 		_show(c, false)
 	_toast_left = 0.0
@@ -1691,8 +1707,9 @@ func named_rects() -> Dictionary:
 ## The speed (and the helicopter's height) beside the gear.
 ## `back`: the car is backing up (the controls plan PR 2: HAMULEC then reads WSTECZ · REVERSE).
 func set_speed(kmh: int, metres := -1, back := false) -> void:
-	if _card.visible and (kmh >= KEEP_CLEAR_KMH) != (_kmh >= KEEP_CLEAR_KMH):
-		_mark()  # HUD messages PR 2: a card may cover the car's box only standing still
+	if (_card.visible or (_card_optional and card_showing()) or _spot != "") \
+			and (kmh >= KEEP_CLEAR_KMH) != (_kmh >= KEEP_CLEAR_KMH):
+		_mark()  # Crossing the moving threshold changes the road clearance.
 	_kmh = kmh
 	if back != reversing:
 		reversing = back
@@ -1705,24 +1722,25 @@ func set_speed(kmh: int, metres := -1, back := false) -> void:
 		_fit_speed()
 
 
-## The speed pill: the number, then its unit on the number's baseline, 14 pt in from each end.
+## The ordinary digit and unit slots expand for altitude and higher speed readings.
 func _fit_speed() -> void:
-	var unit := _speed_unit.get_combined_minimum_size()
-	_speed_plate.content_margin_right = 14.0 * pt + 5.0 * pt + unit.x
-	_speed.size = _speed.get_combined_minimum_size()
-	_speed_unit.size = unit
-	_speed_unit.position = Vector2(_speed.size.x - 14.0 * pt - unit.x, (_speed.size.y - unit.y) * 0.5 + 3.0 * pt)
+	var unit := maxf(UiKit.SPEED_UNIT_W * pt, _speed_unit.get_combined_minimum_size().x)
+	var number: float = UiKit.SPEED_NUMBER[int(_speed.text.length() > 1)] * pt
+	_speed_plate.content_margin_right = (UiKit.SPEED_UNIT_GAP + EDGE * 0.5) * pt + unit
+	_speed.size = Vector2(number + EDGE * pt + _speed_plate.content_margin_right, _px(TOUCH))
+	_speed_unit.size = Vector2(unit, (TOUCH - UiKit.INSET) * pt)
+	_speed_unit.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_speed_unit.position = Vector2(_speed.size.x - EDGE * 0.5 * pt - unit, UiKit.INSET * pt)
 
 
-## Beta radio: the next key shows while the tuned station has another song to skip to.
+## Skip always occupies its own slot. Disabled stations still accept a tune tap.
 func set_radio_skip(on: bool) -> void:
-	if _skip_button.visible != on:
-		_skip_button.visible = on
-		_mark()
+	_can_skip = on
+	_skip_button.disabled = not on or _radio_name == "OFF"
+	(_skip_button.get_child(0) as TextureRect).modulate.a = UiKit.DISABLED_ART if _skip_button.disabled else 1.0
 
 
-## Beta radio: the tuned station's colour: its name on the chip in it (like a car radio's
-## display), and the next key's arrows.
+## Keep the tuned colour for radio clients. The label and skip art always use ink.
 var _radio_colour := INK
 
 
@@ -1731,45 +1749,7 @@ func set_radio_colour(c: Color) -> void:
 	_skip_button.queue_redraw()
 
 
-## RADIO's plate squares its right corners while the next key is joined to it.
-func _style_radio_plate() -> void:
-	var r := 0 if _skip_button.visible else roundi(UiKit.R_PILL * pt)
-	for st in ["normal", "hover", "disabled", "pressed", "hover_pressed"]:
-		var box := _radio_button.get_theme_stylebox(st) as StyleBoxFlat
-		if box != null and box.corner_radius_top_right != r:
-			box = box.duplicate() as StyleBoxFlat
-			box.corner_radius_top_right = r
-			box.corner_radius_bottom_right = r
-			box.border_width_right = 0 if _skip_button.visible else box.border_width_left  # one plate, no seam
-			_radio_button.add_theme_stylebox_override(st, box)
-
-
-## Beta radio: the next key, a retro player's ▶▶| in the card recipe: the plate with its right
-## corners rounded, a hairline on its left where it meets RADIO, the arrows in the station colour.
-func _draw_skip() -> void:
-	var sz := _skip_button.size
-	var held := _skip_button.is_pressed()
-	# Screens v3: the radio pill's right end with a round key in it (mock 1-hud).
-	var box := UiKit.box(CARD_BG, UiKit.EDGE_STRONG, pt, UiKit.R_PILL, 1.0, 0.0)
-	box.anti_aliasing = true
-	box.corner_radius_top_left = 0
-	box.corner_radius_bottom_left = 0
-	box.border_width_left = 0
-	_skip_button.draw_style_box(box, Rect2(Vector2.ZERO, sz))
-	var c := Vector2(sz.x - sz.y * 0.5, sz.y * 0.5)
-	_skip_button.draw_circle(c, 18.0 * pt, UiKit.GOLD_TINT if held else UiKit.RAISED_HI)
-	var ink := ACCENT if held else INK
-	var h := 4.6 * pt
-	var w := 4.4 * pt
-	var x0 := c.x - w - 1.6 * pt
-	for k in 2:
-		var x := x0 + k * w
-		_skip_button.draw_colored_polygon(PackedVector2Array([Vector2(x, c.y - h), Vector2(x + w, c.y), Vector2(x, c.y + h)]), ink)
-	_skip_button.draw_rect(Rect2(x0 + 2.0 * w, c.y - h, 1.6 * pt, 2.0 * h), ink)
-
-
-## Screens v3 (F 14 Dec): HELI is a round button with a helicopter on it (a car while flying):
-## rotor, mast, cabin with a cyan window, tail and skids, drawn like the phone's handset.
+## The bitmap supplies HELI. Keep the existing CAR silhouette available throughout flight.
 func _draw_vehicle() -> void:
 	var b := _vehicle_button
 	var c := b.size * 0.5
@@ -1785,50 +1765,13 @@ func _draw_vehicle() -> void:
 			b.draw_circle(c + Vector2(x, 6.5) * u, 3.2 * u, ink)
 			b.draw_circle(c + Vector2(x, 6.5) * u, 1.3 * u, CARD_BG)
 		return
-	var o := c + Vector2(1.0, 0.5) * u
-	b.draw_line(o + Vector2(-10, -9) * u, o + Vector2(10, -9) * u, ink, 2.2 * u)
-	b.draw_line(o + Vector2(0, -9) * u, o + Vector2(0, -5) * u, ink, 2.2 * u)
-	var cabin := PackedVector2Array()
-	for k in 13:
-		var a := -PI * 0.5 + PI * k / 12.0
-		cabin.append(o + Vector2(1.5, 0) * u + Vector2(cos(a) * 6.5, sin(a) * 4.8) * u)
-	cabin.append(o + Vector2(-6.5, 4.8) * u)
-	cabin.append(o + Vector2(-6.5, -4.8) * u)
-	b.draw_colored_polygon(cabin, ink)
-	b.draw_colored_polygon(PackedVector2Array([o + Vector2(2.5, -3.6) * u, o + Vector2(5.2, -3.4) * u, o + Vector2(7.6, -0.6) * u, o + Vector2(2.5, -0.6) * u]), UiKit.NEON_CYAN)
-	b.draw_line(o + Vector2(-6.5, -0.5) * u, o + Vector2(-12.5, -0.5) * u, ink, 2.0 * u)
-	b.draw_line(o + Vector2(-12.5, -3) * u, o + Vector2(-12.5, 2) * u, ink, 2.0 * u)
-	for x: float in [-3.0, 5.0]:
-		b.draw_line(o + Vector2(x, 4.8) * u, o + Vector2(x, 8) * u, ink, 2.0 * u)
-	b.draw_line(o + Vector2(-5.5, 8) * u, o + Vector2(8.5, 8) * u, ink, 2.0 * u)
 
 
-func set_radio_name(station_name: String, freq := "") -> void:
+## Keep the radio data API independent of the fixed station label.
+func set_radio_name(station_name: String, _freq := "") -> void:
 	_radio_name = station_name
-	if freq != "" or station_name == "OFF":
-		_radio_freq_text = freq
-	_set_chip(_radio_button, _station_label(), "")
-	_fit_radio_freq()
-
-
-## Screens v3: the frequency small and faint after the station's name, inside the same plate.
-func _fit_radio_freq() -> void:
-	if _radio_freq == null:
-		return
-	_radio_freq.text = _radio_freq_text if _radio_name != "OFF" else ""
-	var fw := _radio_freq.get_combined_minimum_size()
-	var words := _radio_button.get_child(0) as Control
-	var name_w := (words.get_child(0) as Label).get_combined_minimum_size().x
-	var room := (fw.x + 8.0 * pt) if _radio_freq.text != "" else 0.0
-	_radio_button.custom_minimum_size.x = name_w + room + 28.0 * pt
-	_radio_button.size.x = _radio_button.custom_minimum_size.x
-	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	words.offset_left = 14.0 * pt
-	words.offset_right = -14.0 * pt - room
-	(words.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_radio_freq.size = fw
-	_radio_freq.position = Vector2(_radio_button.size.x - 14.0 * pt - fw.x, (_radio_button.size.y - fw.y) * 0.5 + 1.0 * pt)
-	_mark()
+	_station.text = _station_label()
+	set_radio_skip(_can_skip)
 
 
 func _station_label() -> String:
@@ -1838,9 +1781,8 @@ func _station_label() -> String:
 
 ## The station the radio button shows (renewed when the language changes).
 var _radio_name := "OFF"
-var _radio_freq_text := ""
-## Screens v3: the frequency label inside the radio plate.
-var _radio_freq: Label
+var _station: Label
+var _can_skip := false
 
 
 ## Settings → JĘZYK (or the title's buttons): every surface the HUD built once is made again in
@@ -1848,9 +1790,10 @@ var _radio_freq: Label
 ## map when it next opens.
 func language_changed(state: Dictionary) -> void:
 	set_radio_name(_radio_name)
-	_set_chip(_vehicle_button, "AUTO" if flying else "HELI", "CAR" if flying else "HELI")
 	if card_showing() and not _call_mode:
 		_label_card()
+		if _welcome != null:
+			compact_welcome()
 		for b: Button in _card_buttons.get_children():
 			var words: PackedStringArray = b.get_meta("card_words")
 			_set_chip(b, words[0], words[1])
@@ -2420,7 +2363,7 @@ func _toast_now(item: Dictionary) -> void:
 	_toast.text = text
 	_toast_gloss.text = gloss
 	_toast_gloss.visible = gloss != ""
-	_toast_left = Messages.hold(item, Chatter.read_time(text), Messages.TOAST_FADE)
+	_toast_left = _hint_left if item.id == "status_hint" else Messages.hold(item, Chatter.read_time(text), Messages.TOAST_FADE)
 	_toast_box.modulate.a = 1.0
 	_toast_box.reset_size()
 	_show(_toast_box, true)
@@ -2597,67 +2540,7 @@ func _build_mission_panels() -> void:
 	_build_call_view()
 	add_child(_card)
 
-	_status = PanelContainer.new()
-	_status.name = "status"
-	# Screens v3 (mock 2-hud-kurs-noc): the job's line is a small ticket too, kicker in gold caps.
-	var splate := StyleBoxFlat.new()
-	splate.draw_center = false
-	splate.content_margin_left = 14.0 * pt
-	splate.content_margin_right = 12.0 * pt
-	splate.content_margin_top = 12.0 * pt
-	splate.content_margin_bottom = 11.0 * pt
-	_status.add_theme_stylebox_override("panel", splate)
-	_status.draw.connect(func() -> void: UiKit.draw_ticket_v3(_status, _status.size, pt))
-	_status.custom_minimum_size.x = STATUS_W * pt
-	var rows := VBoxContainer.new()
-	rows.add_theme_constant_override("separation", roundi(2.0 * pt))
-	_status.add_child(rows)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", roundi(6.0 * pt))
-	rows.add_child(top)
-	var words := VBoxContainer.new()
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.add_theme_constant_override("separation", 0)
-	top.add_child(words)
-	_status_title = _label(T_LABEL, ACCENT)
-	_status_title.add_theme_font_override("font", UiKit.caps_font(600, 1.3, pt))
-	_status_title.uppercase = true
-	# PT-11: a long goal wraps onto a second line instead of ending in "...", never a third.
-	_wrap(_status_title, STATUS_W - 70.0)
-	_status_title.max_lines_visible = 2
-	words.add_child(_status_title)
-	_status_clock = _label(T_CLOCK, Color.WHITE)
-	words.add_child(_status_clock)
-	_status_badge = _label(T_TITLE, Color.WHITE)
-	_status_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top.add_child(_status_badge)
-	var abort := _chip(top, "✕", "", Color(0, 0, 0, 0))
-	abort.name = "abort"
-	abort.custom_minimum_size = Vector2.ONE * TOUCH * pt
-	abort.pressed.connect(func(): press_abort())
-	_status_abort = abort
-	_status_icons = Control.new()
-	_status_icons.custom_minimum_size.y = 36.0 * pt
-	_status_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_status_icons.draw.connect(_draw_status_icons)
-	_status_icons.visible = false
-	rows.add_child(_status_icons)
-	_status_hint = _label(T_SUB, INK)
-	_wrap(_status_hint, STATUS_W - 20.0)
-	rows.add_child(_status_hint)
-	_status_hint_en = _label(T_SUB, SUB)
-	_wrap(_status_hint_en, STATUS_W - 20.0)
-	_status_hint_en.visible = false  # one language (lang.gd): it stood empty, a blank line under the hint
-	rows.add_child(_status_hint_en)
-	_status_track = Control.new()
-	_status_track.custom_minimum_size.y = 4.0 * pt
-	_status_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rows.add_child(_status_track)
-	_status_bar = ColorRect.new()
-	_status_bar.size = Vector2(0, 4.0 * pt)
-	_status_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_status_track.add_child(_status_bar)
-	add_child(_status)
+	_build_status()
 
 	_challenge = _chip(self, "MRUGNIJ ŚWIATŁAMI", "flash your lights to race (L)")
 	_challenge.name = "challenge"
@@ -2679,11 +2562,69 @@ func _build_mission_panels() -> void:
 	add_child(_overlay)
 
 
+## A fixed two-row instrument. No child participates in deciding the panel size.
+func _build_status() -> void:
+	var large := int(Access.text_scale > 1.0)
+	var dims := UiKit.STATUS_LARGE if large else UiKit.STATUS
+	_status = Panel.new()
+	_status.name = "status"
+	_status.add_theme_stylebox_override("panel", UiKit.box(UiKit.NIGHT_CARD, UiKit.LINE2, pt, UiKit.R_CARD, 1.0, 0.0))
+	_status.custom_minimum_size = (dims * pt).round()
+	_status.size = _status.custom_minimum_size
+	add_child(_status)
+	var font_pt := UiKit.T_HINT * Access.text_scale
+	_status_title = UiKit.line(_status, UiKit.STATUS_TITLE[large], pt, font_pt, 600, INK, HORIZONTAL_ALIGNMENT_LEFT)
+	_status_distance = UiKit.line(_status, UiKit.STATUS_DISTANCE[large], pt, font_pt, 600, INK, HORIZONTAL_ALIGNMENT_LEFT)
+	_status_clock = UiKit.line(_status, UiKit.STATUS_STATE[large], pt, UiKit.T_META * Access.text_scale,
+			600, UiKit.SECONDARY_INK, HORIZONTAL_ALIGNMENT_RIGHT)
+	var track: Rect2 = UiKit.STATUS_TRACK[large]
+	_status_track = Panel.new()
+	_status_track.position = (track.position * pt).round()
+	_status_track.size = (track.size * pt).round()
+	_status_track.add_theme_stylebox_override("panel", UiKit.box(UiKit.TRACK, Color.TRANSPARENT, pt, UiKit.R_PILL, 0.0, 0.0))
+	_status_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_status.add_child(_status_track)
+	_status_bar = Panel.new()
+	_status_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_status_bar.add_theme_stylebox_override("panel", UiKit.box(UiKit.HEAT, Color.TRANSPARENT, pt, UiKit.R_PILL, 0.0, 0.0))
+	_status_track.add_child(_status_bar)
+	_status_abort = UiKit.icon_button("close", pt, UiKit.SMALL_ICON, UiKit.INSET)
+	_status_abort.name = "abort"
+	_status_abort.position = Vector2(_status.size.x - _px(GAP) - _px(TOUCH), (_status.size.y - _px(TOUCH)) * 0.5)
+	_status_abort.pressed.connect(press_abort)
+	_status.add_child(_status_abort)
+
+
+## Live accessibility changes resize the instrument without changing its owner or timers.
+func _size_status() -> void:
+	var k := int(Access.text_scale > 1.0)
+	var dims := UiKit.STATUS_LARGE if k else UiKit.STATUS
+	_status.custom_minimum_size = (dims * pt).round()
+	_status.size = _status.custom_minimum_size
+	var labels := [_status_title, _status_distance, _status_clock]
+	var slots := [UiKit.STATUS_TITLE[k], UiKit.STATUS_DISTANCE[k], UiKit.STATUS_STATE[k]]
+	for i in labels.size():
+		var l: Label = labels[i]
+		var r: Rect2 = slots[i]
+		UiKit.leading(l, (UiKit.T_META if i == 2 else UiKit.T_HINT) * Access.text_scale, pt, r.size.y, 600)
+		l.position = (r.position * pt).round()
+		l.size = (r.end * pt).round() - l.position
+	var track: Rect2 = UiKit.STATUS_TRACK[k]
+	_status_track.position = (track.position * pt).round()
+	_status_track.size = (track.size * pt).round()
+	_status_abort.position = Vector2(_status.size.x - _px(GAP) - _px(TOUCH), (_status.size.y - _px(TOUCH)) * 0.5)
+	_last_objective = ""
+	if not _status_facts.is_empty():
+		_status_title.text = _objective(_status_facts.objective, _status_facts.badge)
+		_status_bar.size.x = _status_track.size.x * float(_status_facts.get("heat", _status_facts.progress))
+
+
 ## A call or a result: title, text, and up to three buttons (emit card_pressed(index)), each
 ## with the Polish word over the English one. `bottom` puts it at the bottom centre. Loop 2e:
 ## the title and text in Polish, `title_en` and `body_en` under them in English.
 func show_card(title: String, body: String, buttons: PackedStringArray, accent: Color, bottom := false,
 		title_en := "", body_en := "", stacked := false) -> void:
+	_leave_welcome()
 	spotlight_off()
 	_card_optional = false
 	_card_title.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -2721,7 +2662,7 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 	_card_body_en.hide()
 	# The rave door's answers (rave.gd): one under another, so three long answers fit a narrow card.
 	_card_buttons.vertical = stacked
-	_card_buttons.add_theme_constant_override("separation", roundi((4.0 if stacked else 8.0) * pt))
+	_card_buttons.add_theme_constant_override("separation", ceili(GAP * pt))
 	for b in _card_buttons.get_children():
 		_card_buttons.remove_child(b)
 		b.queue_free()
@@ -2756,7 +2697,6 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 	_clear_card_ticket()
 	_card.reset_size()
 	_show(_card, true)
-	_show(_status, false)
 	hide_pill()
 	_mark()
 
@@ -2991,7 +2931,57 @@ func card_button_text(index: int) -> String:
 	return word
 
 
+## Dedicated welcome surface. The standard card retains ownership, pad and dismissal semantics.
+func compact_welcome() -> void:
+	_leave_welcome()
+	var k := int(Access.text_scale > 1.0)
+	var dims: Vector2 = UiKit.WELCOME[k]
+	_card_rows.hide()
+	_card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_card.custom_minimum_size = (dims * pt).round()
+	_welcome = Control.new()
+	_welcome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.add_child(_welcome)
+	_card.reset_size()
+	var heading := UiKit.line(_welcome, UiKit.WELCOME_TITLE[k], pt, UiKit.T_NAME * Access.text_scale)
+	heading.text = _card_title.text
+	var instruction := UiKit.line(_welcome, UiKit.WELCOME_LINE[k], pt, UiKit.T_META * Access.text_scale, 500, UiKit.SECONDARY_INK)
+	instruction.text = _card_body.text
+	if k:
+		instruction.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		instruction.max_lines_visible = 2
+	var skip_w: float = UiKit.SKIP_WIDTH[k]
+	for i: int in [1, 0]:
+		var b := Button.new()
+		b.name = "button%d" % i
+		b.focus_mode = Control.FOCUS_NONE
+		var x := UiKit.PAD if i == 1 else UiKit.PAD + skip_w + GAP
+		var w := skip_w if i == 1 else dims.x - x - UiKit.PAD
+		b.position = (Vector2(x, dims.y - UiKit.PAD - TOUCH) * pt).round()
+		b.size = (Vector2(w, TOUCH) * pt).round()
+		UiKit.face(b, pt, UiKit.FACE if i else UiKit.GOLD, UiKit.LINE2 if i else Color.TRANSPARENT, UiKit.R_CARD)
+		_welcome.add_child(b)
+		var words: PackedStringArray = _card_buttons.get_node(NodePath(b.name)).get_meta("card_words")
+		var l := UiKit.line(b, Rect2(0, 0, w, TOUCH), pt, UiKit.T_META * Access.text_scale, 600,
+				INK if i else UiKit.ON_GOLD, HORIZONTAL_ALIGNMENT_CENTER, UiKit.BUTTON_TRACKING)
+		l.text = Lang.pick(words[0], words[1]).to_upper()
+		b.pressed.connect(_press_card.bind(i))
+	_mark()
+
+
+func _leave_welcome() -> void:
+	if _welcome == null:
+		return
+	_card.remove_child(_welcome)
+	_welcome.queue_free()
+	_welcome = null
+	_card_rows.show()
+	_card.add_theme_stylebox_override("panel", _card_style)
+	_card.custom_minimum_size = Vector2(CARD_W * pt, 0)
+
+
 func hide_card() -> void:
+	_leave_welcome()
 	if card_showing():
 		# A call's card taken away unanswered (rung out, or its caller gave up) is a no (messages.gd
 		# `call_closed`: the next call waits longer); any card going starts the offer spacing again.
@@ -3339,6 +3329,7 @@ func _set_call_width(w := 0.0) -> void:
 ## names the portrait (Portraits.face; default: `who`); without art, the initial on a disc.
 func show_call(who: String, about: String, accent: Color, about_en := "", face := "",
 		buttons := PackedStringArray(["ODBIERZ|ANSWER", "NIE TERAZ|NOT NOW"])) -> void:
+	_leave_welcome()
 	_close_history()
 	accent = Access.tint(accent)  # colour-safe (access.gd)
 	_card_owner = null  # as show_card: a new call is nobody's until own_card
@@ -3383,7 +3374,6 @@ func show_call(who: String, about: String, accent: Color, about_en := "", face :
 				Access.tint(Access.GREEN) if i == 0 else Access.tint(Access.RED), i == 0)
 	_card.reset_size()
 	_show(_card, true)
-	_show(_status, false)
 	hide_pill()
 	_mark()
 
@@ -3454,61 +3444,111 @@ func _paint_face(c: Control, tex: Texture2D, letter: String, accent: Color, r: f
 	Portraits.paint(c, mid, r, tex, letter, accent, maxf(1.5, 2.0 * pt))
 
 
-## The running mission or race: where to, the clock, the distance, a hint, how much of the
-## hold-still is done (0..1), and an optional badge (race position). Loop 2e: the hint in
-## Polish, `hint_en` under it in English. `chase` selects the race/chase message rules.
+## Preserve a final house token (including 47/49 or 136A) when the street needs shortening.
+func _objective(text: String, badge: String) -> String:
+	var font := _status_title.get_theme_font("font")
+	var fs := _status_title.get_theme_font_size("font_size")
+	var prefix := badge + "  " if badge != "" else ""
+	var full := prefix + text
+	var w := _status_title.size.x
+	# Keyed on the width and size too: a text-size or layout change must re-fit the same words.
+	var key := "%s|%d|%d" % [full, roundi(w), fs]
+	if key == _last_objective:
+		return _status_title.text
+	_last_objective = key
+	if font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= w:
+		return full
+	var number := _house.search(text)
+	var tail := "…" + (number.get_string() if number != null else "")
+	var lo := 0
+	var hi := number.get_start() if number != null else text.length()
+	while lo < hi:
+		var mid := ceili((lo + hi) * 0.5)
+		if font.get_string_size(prefix + text.left(mid) + tail, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= w:
+			lo = mid
+		else:
+			hi = mid - 1
+	return prefix + text.left(lo).strip_edges() + tail
+
+
+## All three distance displays use the same rounded metres and the mission field's font.
+func distance_text(metres: int) -> String:
+	var word := "%d m" % metres
+	var font := _status_distance.get_theme_font("font")
+	var fs := _status_distance.get_theme_font_size("font_size")
+	if font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > _status_distance.size.x:
+		return "%.1f km" % (metres / 1000.0) if metres < 10000 else "%d km" % roundi(metres / 1000.0)
+	return word
+
+
+## Adapt legacy publishers and keep the original facts accessible during a blocking choice.
 func show_status(title: String, clock: String, distance: String, hint: String, progress: float, accent: Color,
-		badge := "", icons := {}, hint_en := "", chase := false, nav_goal := Vector3.INF, nav_source := "") -> void:
+		badge := "", icons := {}, hint_en := "", chase := false, facts := {}) -> void:
+	var owner: Variant = facts.get("owner", title)
+	if not is_same(_status_facts.get("owner"), owner) or not is_same(_status_facts.get("job"), facts.get("job")):
+		_arm_abort(0.0)
+		_status_hint = ""
+		_hint_key = ""
+		_hint_left = 0.0
+		messages.withdraw("status_hint")
 	_status_chase = chase
-	accent = Access.tint(accent)  # colour-safe (access.gd)
-	hint = Lang.pick(hint, hint_en)
-	hint_en = ""
+	var action := Lang.pick(hint, hint_en)
 	title = Lang.title(title)
-	if icons != _icons:
-		if icons.is_empty() != _icons.is_empty():
-			_mark()
-		_icons = icons
-		_status_icons.visible = not icons.is_empty()
-		_status_icons.queue_redraw()
-	_status_badge.text = badge
-	_status_badge.visible = badge != ""
-	_status_badge.add_theme_color_override("font_color", Access.tint(Access.GREEN) if Lang.badge_place(badge) == 1 else ACCENT)
-	_status_title.text = title
-	_status_title.add_theme_color_override("font_color", accent)
-	_status_count = clock
+	var objective := str(facts.get("address", title.get_slice(" → ", 1) if " → " in title else title))
+	if action != "" and (facts.get("urgent", false) or (chase and clock == "" and not facts.has("address"))):
+		objective = str(facts.get("cue", action))
+	_status_title.text = _objective(objective, badge)
 	_status_direct_label = distance
-	_status_goal = nav_goal
-	_status_source = nav_source
-	_status_generation = markers.generation_for(nav_goal, nav_source) if nav_goal != Vector3.INF else 0
+	_status_direct_m = distance.to_int() if distance.ends_with(" m") and distance.trim_suffix(" m").is_valid_int() else -1
+	var state := str(facts.get("state", clock))
+	if icons.has("jars"):
+		state = "%d/%d" % icons.jars
+	_status_clock.text = state
+	var heat := icons.has("heat")
+	var colour := Access.tint(UiKit.HEAT if heat else accent)
+	_status_clock.add_theme_color_override("font_color", colour if heat else UiKit.SECONDARY_INK)
+	var fill := clampf(float(icons.get("heat", progress)), 0.0, 1.0)
+	_status_track.visible = heat or icons.has("jars") or progress > 0.0
+	_status_bar.visible = fill > 0.0
+	(_status_bar.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = colour
+	_status_bar.size = Vector2(_status_track.size.x * fill, _status_track.size.y)
+	_status_facts = facts.duplicate()
+	_status_facts.merge(icons, true)
+	_status_facts.merge({"owner": owner, "title": title, "objective": objective, "clock": clock,
+			"hint": action, "badge": badge, "progress": progress, "state": state}, true)
 	_refresh_status_distance()
-	if _status_hint.text != hint:
-		_status_hint.text = hint
-		# The compact quest card: a new hint shows for its reading time, then folds away; one that
-		# only counts (the metres, the seconds) is the same hint.
-		var shape := _hint_shape(hint)
-		if shape != _hint_key:
-			_hint_key = shape
-			_hint_left = Chatter.read_time(hint) + HINT_HOLD
-	_status_hint.visible = hint != "" and _hint_left > 0.0
-	_status_bar.color = accent
-	_status_bar.size.x = _status_track.size.x * clampf(progress, 0.0, 1.0)
 	_show(_status, true)
+	if _status_hint != action:
+		_status_hint = action
+		var shape := _hint_shape(action)
+		if shape != _hint_key:
+			messages.withdraw("status_hint")
+			_hint_key = shape
+			_hint_left = Chatter.read_time(action) + HINT_HOLD if action != "" else 0.0
+			if action != "" and action != objective and facts.get("explain", true):
+				_sync_messages()
+				messages.request({"channel": "toast", "priority": Messages.QUEST_LINE, "id": "status_hint",
+						"text_pl": hint, "text_en": hint_en, "expires": _hint_left})
 
 
-## Screens v3: what the status ticket shows now, for the pause screen's TERAZ ({} when none): the
-## title (the run's name), and the hint with its clock and distance.
+## A copy keeps Pause read-only even while status is covered.
 func status_now() -> Dictionary:
-	if _status == null or not _status.visible:
+	if _status_facts.is_empty():
 		return {}
+	var out := _status_facts.duplicate(true)
 	var sub := PackedStringArray()
-	for t: String in [_status_hint.text, _status_clock.text.strip_edges()]:
-		if t != "":
-			sub.append(t.replace("\n", " "))
-	return {"title": _status_title.text, "sub": " · ".join(sub)}
+	for key: String in ["hint", "clock", "distance"]:
+		if out[key] != "":
+			sub.append(str(out[key]).replace("\n", " "))
+	out["sub"] = " · ".join(sub)
+	return out
 
 
 func hide_status() -> void:
-	_status_generation = 0
+	_status_facts.clear()
+	_status_hint = ""
+	_hint_left = 0.0
+	messages.withdraw("status_hint")
 	_show(_status, false)
 	_hint_key = ""  # the next quest's first hint shows
 	_arm_abort(0.0)  # a ✕ armed for one run never drops the next
@@ -3616,7 +3656,7 @@ func set_quest_dots(points: PackedVector2Array, colours: PackedColorArray) -> vo
 ## RADIO held RADIO_HOLD s skips once per press (called every frame with the time; a check can
 ## call it with its own clock).
 func radio_hold_tick(now_ms: int) -> void:
-	if _radio_down_ms >= 0 and not _radio_skipped and now_ms - _radio_down_ms >= int(RADIO_HOLD * 1000.0):
+	if not _skip_button.disabled and _radio_down_ms >= 0 and not _radio_skipped and now_ms - _radio_down_ms >= int(RADIO_HOLD * 1000.0):
 		_radio_skipped = true
 		radio_skip_pressed.emit()
 
@@ -3634,6 +3674,11 @@ func _frame(dt: float) -> void:
 	var covered := get_tree().paused or not visible
 	var reading_dt := 0.0 if covered or _history_panel != null else dt
 	_messages_tick(reading_dt, covered)
+	if not covered and not _dirty and (_coach_box.has_area() or (_card_optional and _card.visible)):
+		var ticket := _coach_box if _coach_box.has_area() else _card.get_rect()
+		var clearance := ticket.grow(GAP * pt)
+		if keep_clear_rects().any(func(r: Rect2) -> bool: return clearance.intersects(r)):
+			_mark()
 	if _stick_index != -1 and Time.get_ticks_msec() - _stick_down_ms <= int(STRIP_KNOB_GROW) + 20:
 		_pad.queue_redraw()  # the slider loop: the knob grows over its first frames
 	# The drag's shift button took GAZ's place: the gas stays down while it is up.
@@ -3722,8 +3767,6 @@ func _frame(dt: float) -> void:
 		# The context button breathes so a call that came in is noticed.
 		_pill_t += dt
 		_pill.modulate.a = 0.78 + 0.22 * cos(_pill_t * 4.0)
-	if not _icons.is_empty() and _status.visible:
-		_status_icons.queue_redraw()
 	if _koguty_mode >= 2:
 		# Loop 3g-1: the searching roosters and a warning's outline blink.
 		_koguty_t += dt
@@ -3745,7 +3788,8 @@ func set_flying(on: bool) -> void:
 	_refresh_nav_distance()
 	_drop_arrows()
 	set_vehicle_shown(vehicle_shown)
-	_set_chip(_vehicle_button, "AUTO" if on else "HELI", "CAR" if on else "HELI")
+	_vehicle_button.get_child(0).visible = not on
+	_vehicle_button.queue_redraw()
 	brake = false
 	_brake_index = -1
 	gas = false
@@ -3770,8 +3814,9 @@ func add_speech(b: Bubbles) -> void:
 ## Publish the target's direct distance with the marker already set for this leg.
 func set_target(at: Vector2, label: String, colour: Color, show: bool, metres := -1) -> void:
 	_admit_waiting_route()
-	var generation := markers.target_generation if markers.destination.is_finite() else 0
-	var changed := label != _target_direct_label or generation != _target_generation
+	var goal := markers.destination
+	var generation := markers.target_generation if goal.is_finite() else 0
+	var changed := label != _target_direct_label or generation != _target_generation or goal != _target_goal
 	if generation != _target_generation:
 		_turn_alpha = 0.0
 		_turn_fallback = false
@@ -3784,6 +3829,7 @@ func set_target(at: Vector2, label: String, colour: Color, show: bool, metres :=
 	_target_at = at
 	_target_colour = Access.tint(colour)
 	_target_generation = generation
+	_target_goal = goal
 	_target_direct_label = label
 	_target_direct_m = metres
 	_refresh_nav_distance(changed)
@@ -3791,43 +3837,40 @@ func set_target(at: Vector2, label: String, colour: Color, show: bool, metres :=
 
 ## A single rounded distance feeds the arrow and any status bound to the same leg.
 func _refresh_nav_distance(force := false) -> void:
-	var metres := roundi(_guide_road_m) if _road_arrow() and _guide_road_m >= 0.0 else _target_direct_m
+	var metres := _target_direct_m
+	if metres >= 0 and Access.arrow == Access.ARROW_ROUTE and not flying and _guide_road_m >= 0.0 \
+			and _guide_generation == _target_generation and _guide_goal == _target_goal:
+		metres = roundi(_guide_road_m)
 	if not force and metres == _nav_metres and Access.arrow == _nav_mode:
 		return
 	_nav_metres = metres
 	_nav_mode = Access.arrow
-	_target_label = _target_direct_label if metres == _target_direct_m else _distance_text(_target_direct_label, metres)
+	_target_label = _distance_text(_target_direct_label, metres)
 	_refresh_status_distance()
 
 
 func _refresh_status_distance() -> void:
-	if _status_clock == null:
+	if _status_facts.is_empty():
 		return
-	var metres := -1
-	if _status_generation != 0 and _status_generation == _target_generation \
-			and markers.matches_leg(_status_generation, _status_goal, _status_source):
+	var metres := _status_direct_m
+	var goal: Vector3 = _status_facts.get("nav_goal", Vector3.INF)
+	if metres >= 0 and _nav_metres >= 0 and goal.is_finite() \
+			and markers.matches_leg(_target_generation, goal, _status_facts.get("nav_source", "")):
 		metres = _nav_metres
-	if metres != _status_display_m or _status_direct_label != _status_measured_label:
-		_status_display_m = metres
-		_status_measured_label = _status_direct_label
-		_status_display_label = _distance_text(_status_direct_label, metres)
-	var distance := _status_display_label
-	var text := _status_count + "   " + distance if _status_count != "" and distance != "" else _status_count + distance
-	if _status_clock.text != text:
-		_status_clock.text = text
+	var distance := distance_text(metres) if metres >= 0 else _status_direct_label
+	if _status_distance.text != distance:
+		_status_distance.text = distance
+	_status_facts["distance"] = distance
+	if metres >= 0:
+		_status_facts["metres"] = metres
 
 
-## Replace just the distance in titles such as "KEBAB 36 m" or the localized pickup line.
+## Replace the supplied distance suffix while keeping labels such as "KEBAB 36 m" intact.
 func _distance_text(label: String, metres: int) -> String:
 	if metres < 0:
 		return label
-	var hits := _label_metres.search_all(label)
-	if hits.is_empty():
-		return label
-	var last: RegExMatch = hits[-1]
-	if last.get_string() == "%d m" % metres:
-		return label
-	return label.substr(0, last.get_start()) + "%d m" % metres + label.substr(last.get_end())
+	var direct := "%d m" % _target_direct_m
+	return label.trim_suffix(direct) + distance_text(metres) if label == direct or label.ends_with(" " + direct) else label
 
 
 ## The slowest turn of the road arrow (rad/s): it swings, it never jumps (but for a new goal or a tow).
@@ -3846,6 +3889,7 @@ func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int,
 		dt: float, jump := false, turn_m: float = -1.0, car_screen := Vector2.INF,
 		near_lane := false, junction := Vector2.INF, generation := -1) -> void:
 	_guide_generation = _target_generation if generation < 0 else generation
+	_guide_goal = markers.destination
 	var want := dir.angle()
 	if ok and (jump or not _guide_ok):
 		_guide_angle = want
@@ -3853,7 +3897,7 @@ func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int,
 		_guide_angle = rotate_toward(_guide_angle, want, GUIDE_SLEW * dt)
 	_guide_ok = ok
 	_guide_quiet = move_toward(_guide_quiet, 1.0 if ok and on_route else 0.0, dt * 2.5)
-	_guide_road_m = road_m if ok else -1.0
+	_guide_road_m = road_m if is_finite(road_m) else -1.0
 	_refresh_nav_distance()
 	_guide_on_road = on_route and near_lane
 	if car_screen.is_finite():
@@ -3888,17 +3932,20 @@ func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int,
 		_overlay.queue_redraw()
 
 
-## Only the cue and target overlay need a vehicle projection before a route exists.
+## The tickets and target overlay can need a vehicle projection before a route exists.
 func needs_nav_car_screen() -> bool:
-	return _target_visible or _spot != ""
+	return _target_visible or _spot != "" or (_card_optional and card_showing())
 
 
 ## Track real vehicle clearance even between routes and in flight.
 func set_nav_car_screen(at: Vector2) -> void:
-	if _spot != "" and (not _car_screen.is_finite() or at.distance_to(_car_screen) > 4.0 * pt \
-			or _coach_box.intersects(Rect2(at - CAR_ZONE * pt * 0.5, CAR_ZONE * pt))):
-		_mark()
+	var previous := _car_screen
 	_car_screen = at
+	if _spot != "" and (not previous.is_finite() or at.distance_to(previous) > 4.0 * pt \
+			or _coach_box.intersects(_cue_car_zone())):
+		_mark()
+	elif _card_optional and _card.visible and _card.get_rect().grow(GAP * pt).intersects(_cue_car_zone()):
+		_mark()
 
 
 ## Whether street guidance belongs in the current HUD view.
@@ -3919,7 +3966,7 @@ func set_turn_entrance(screen: Vector2, street: String, alpha: float) -> void:
 ## The arrow follows the road (Settings → Kierunek: Trasa, the default) and has a route to follow,
 ## on the ground.
 func _road_arrow() -> bool:
-	return Access.arrow == Access.ARROW_ROUTE and _guide_ok and _guide_generation == _target_generation and not flying
+	return Access.arrow == Access.ARROW_ROUTE and _guide_ok and _guide_generation == _target_generation and _guide_goal == _target_goal and not flying
 
 
 ## Where the edge arrow points from the screen's middle: the guide's way (the road arrow), else the
@@ -4890,8 +4937,10 @@ func _build_wallet() -> void:
 	_wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wallet.draw.connect(_draw_wallet)
 	add_child(_wallet)
-	_wallet_plate = UiKit.box(CARD_BG, UiKit.EDGE_STRONG, pt, UiKit.R_PILL, 1.0, 0.0)
+	_wallet_plate = UiKit.box(UiKit.NIGHT_CARD, UiKit.LINE2, pt, UiKit.R_PILL, 1.0, 0.0)
 	_wallet_plate.anti_aliasing = true
+	_cash = UiKit.line(_wallet, UiKit.WALLET_CASH, pt, T_SUB, 600, INK, HORIZONTAL_ALIGNMENT_LEFT)
+	_respect = UiKit.line(_wallet, UiKit.WALLET_STARS, pt, T_SUB, 600, INK, HORIZONTAL_ALIGNMENT_LEFT)
 	_note_style = _panel_box(8.0, 8.0)
 	_note_style.set_border_width_all(0)
 	_note_style.border_width_left = roundi(4.0 * pt)
@@ -4948,52 +4997,30 @@ func _money_text() -> String:
 	return _money(_wallet_zl)
 
 
-## The wallet's width in pixels: coin, money, star, respect.
+## Keep the reference fields for ordinary balances, growing only for longer live values.
 func _wallet_width() -> float:
-	var font := ThemeDB.fallback_font
-	var fs := _px(T_BODY)
-	var money := maxf(font.get_string_size(_money(_wallet_zl), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x,
-			font.get_string_size("+" + _money(_wallet_gain), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if _wallet_flash > 0.0 else 0.0)
-	return (8.0 + 20.0 + 10.0 + 6.0 + 20.0 + 10.0) * pt + money + font.get_string_size(str(_wallet_respect), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var money := maxf(UiKit.measure_text(_money(_wallet_zl), T_SUB, pt, UiKit.font_for(600)).x,
+			UiKit.measure_text(_money_text(), T_SUB, pt, UiKit.font_for(600)).x)
+	_cash.size.x = maxf(UiKit.WALLET_CASH.size.x * pt, money)
+	_respect.position.x = (UiKit.WALLET_STARS.position.x - UiKit.WALLET_CASH.size.x) * pt + _cash.size.x
+	_respect.size.x = maxf(UiKit.WALLET_STARS.size.x * pt, UiKit.measure_text(str(_wallet_respect), T_SUB, pt, UiKit.font_for(600)).x)
+	return _respect.position.x + _respect.size.x + pt
 
 
 func _draw_wallet() -> void:
-	var w := _wallet
-	var font := ThemeDB.fallback_font
-	var fs := _px(T_BODY)
-	var y := w.size.y * 0.5
-	# Loop 2e: on a plate in the card recipe.
-	w.draw_style_box(_wallet_plate, Rect2(Vector2.ZERO, w.size))
-	# A coin with a "zł" stamp.
-	var coin := Vector2(16.0 * pt, y)
-	w.draw_circle(coin, 8.0 * pt, OUTLINE)
-	w.draw_circle(coin, 6.8 * pt, Color("#f2c12e"))
-	w.draw_circle(coin, 4.6 * pt, Color("#d9a21f"))
-	var x := 28.0 * pt
-	var gain := _wallet_flash > WALLET_FLASH - 1.6
-	var money := _money_text()
-	var base := Vector2(x, y + fs * 0.36)
-	var colour := INK  # screens v3: the sum in ink, the star gold
-	if gain:
-		colour = Color(0.55, 1.0, 0.6).lerp(ACCENT, 0.5 + 0.5 * sin(_wallet_flash * 12.0))
-	w.draw_string(font, base, money, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, colour)
-	x += maxf(font.get_string_size(money, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x,
-			font.get_string_size(_money(_wallet_zl), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x) + 10.0 * pt
-	w.draw_circle(Vector2(x - 2.0 * pt, y), 1.5 * pt, UiKit.FAINT)  # screens v3: "120 zł · ★ 3"
-	x += 6.0 * pt
-	# A five-pointed star for respect.
-	var star := PackedVector2Array()
-	var outer := PackedVector2Array()
-	var c := Vector2(x + 8.0 * pt, y)
-	for k in 10:
-		var a := -PI / 2.0 + k * PI / 5.0
-		star.append(c + Vector2(cos(a), sin(a)) * (7.2 if k % 2 == 0 else 3.2) * pt)
-		outer.append(c + Vector2(cos(a), sin(a)) * (8.8 if k % 2 == 0 else 4.3) * pt)
-	w.draw_colored_polygon(outer, OUTLINE)
-	w.draw_colored_polygon(star, ACCENT)
-	var resp := str(_wallet_respect)
-	base = Vector2(x + 20.0 * pt, y + fs * 0.36)
-	w.draw_string(font, base, resp, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK)
+	_wallet.draw_style_box(_wallet_plate, Rect2(Vector2.ZERO, _wallet.size))
+	var coin := UiKit.COIN * pt
+	_wallet.draw_circle(coin, UiKit.COIN_R * pt, UiKit.COIN_EDGE, true, -1, true)
+	_wallet.draw_circle(coin - Vector2.DOWN * pt, (UiKit.COIN_R - 1.0) * pt, ACCENT, true, -1, true)
+	var colour := INK
+	if _wallet_flash > WALLET_FLASH - 1.6:
+		colour = UiKit.GO.lerp(ACCENT, 0.5 + 0.5 * sin(_wallet_flash * 12.0))
+	_cash.add_theme_color_override("font_color", colour)
+	_cash.text = _money_text()
+	_respect.text = str(_wallet_respect)
+	var star := UiKit.WALLET_STAR
+	star.position.x += _cash.size.x / pt - UiKit.WALLET_CASH.size.x
+	_wallet.draw_texture_rect(UiKit.mark("star", _px(star.size.x)), Rect2(star.position * pt, star.size * pt), false, ACCENT)
 
 
 static func _money(amount: int) -> String:
@@ -5067,73 +5094,6 @@ func _set_note_width() -> void:
 		_wrap(l, w - 20.0)
 	_note.reset_size()
 	_info_card.reset_size()
-
-
-# --- the status panel's pictures --------------------------------------------------------------
-
-## {"heat": 0..1}: a wrapped kebab with steam that fades as it cools. {"jars": [intact,
-## total], "shake": 0..1}: a row of mum's jars, the broken ones as shards, rattling
-## when one is close to breaking. Drawn in units of 0.62 pt (loop 2e kept their old size on the
-## user's Pro Max).
-func _draw_status_icons() -> void:
-	var c := _status_icons
-	var h := c.size.y
-	var q := 0.62 * pt
-	if _icons.has("heat"):
-		var heat: float = _icons["heat"]
-		var x := 6.0 * q
-		var u := q * 1.5
-		# The kebab: a wrap in foil, a cone with the meat and salad showing at the top.
-		var foil := PackedVector2Array([Vector2(x + 8 * u, h - 2 * u), Vector2(x + 1 * u, h - 14 * u), Vector2(x + 15 * u, h - 14 * u)])
-		c.draw_colored_polygon(foil, Color("#e8c48a").lerp(Color("#b9c6d6"), clampf(1.0 - heat * 1.6, 0.0, 1.0)))
-		c.draw_rect(Rect2(Vector2(x + 1 * u, h - 16 * u), Vector2(14 * u, 3 * u)), Color("#c9ced6"))
-		c.draw_rect(Rect2(Vector2(x + 3 * u, h - 19 * u), Vector2(10 * u, 3 * u)), Color("#7a4a2a"))
-		c.draw_rect(Rect2(Vector2(x + 5 * u, h - 20.5 * u), Vector2(3 * u, 1.5 * u)), Color("#4f9e3f"))
-		# Steam: three wavy wisps rising from it, shorter and fainter as it cools.
-		var t := Time.get_ticks_msec() * 0.003
-		var a := clampf((heat - 0.1) / 0.5, 0.0, 1.0)
-		var rise := maxf(h - 22 * u, 0.0) * (0.35 + heat * 0.65)
-		for j in 3:
-			var pts := PackedVector2Array()
-			var sx := x + (3 + j * 5) * u
-			for k in 9:
-				var f := k / 8.0
-				pts.append(Vector2(sx + sin(t * 2.0 + j * 2.1 + f * 6.0) * 1.8 * u, h - 22 * u - f * rise))
-			if a > 0.02:
-				c.draw_polyline(pts, Color(1, 1, 1, a * (0.9 - j * 0.12)), 2.0 * q)
-		# A heat bar beside it, warm to cold.
-		var bar := Rect2(Vector2(x + 24 * u, h * 0.5 - 4 * q), Vector2(c.size.x - x - 26 * u, 8 * q))
-		c.draw_rect(bar.grow(1.5 * q), OUTLINE)
-		c.draw_rect(bar, Color(0.2, 0.22, 0.28))
-		var hot := Color("#ff5a2a").lerp(ACCENT, 0.3)
-		c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(heat, 0.0, 1.0), bar.size.y)), Color("#7fb8de").lerp(hot, clampf(heat * 1.4, 0.0, 1.0)))
-	elif _icons.has("jars"):
-		var jars: Array = _icons["jars"]
-		var intact: int = jars[0]
-		var total: int = jars[1]
-		var shake: float = _icons.get("shake", 0.0)
-		var t := Time.get_ticks_msec() * 0.05
-		var y0 := h * 0.5 - 7.0 * q
-		for k in total:
-			var x := (6 + k * 24) * q
-			var jiggle := Vector2(sin(t + k * 2.1), cos(t * 1.3 + k)) * shake * shake * 2.2 * q if k < intact else Vector2.ZERO
-			var body := Rect2(Vector2(x, y0) + jiggle, Vector2(16 * q, 20 * q))
-			if k < intact:
-				c.draw_rect(body.grow(1.5 * q), OUTLINE)
-				c.draw_rect(body, Color("#d9a441"))
-				c.draw_rect(Rect2(body.position + Vector2(2 * q, 7 * q), Vector2(12 * q, 7 * q)), Color("#f4ead2"))
-				c.draw_rect(Rect2(body.position + Vector2(-1 * q, -5 * q), Vector2(18 * q, 5 * q)), Color("#c8282a"))
-			else:
-				# Shards and a puddle.
-				c.draw_rect(Rect2(Vector2(x - 2 * q, y0 + 16 * q), Vector2(20 * q, 4 * q)), Color("#a0663a", 0.8))
-				for s in [Vector2(1, 8), Vector2(8, 4), Vector2(12, 10)]:
-					var p: Vector2 = Vector2(x, y0) + s * q
-					c.draw_colored_polygon(PackedVector2Array([p, p + Vector2(4, 6) * q, p + Vector2(-2, 6) * q]), Color("#c9d6dc"))
-		var label := "%d/%d" % [intact, total]
-		var font := ThemeDB.fallback_font
-		var fs := _px(T_BODY)
-		var at := Vector2((10 + total * 24) * q, h * 0.5 + fs * 0.36)
-		c.draw_string(font, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE if intact == total else Color("#ffb05a"))
 
 
 # --- the pedals and the stick ----------------------------------------------------------------
@@ -6177,7 +6137,7 @@ func _layout_coach() -> void:
 	if cards_up():
 		_coach_ticket.hide()
 		return
-	var bounds := _safe.grow(-8.0 * pt)
+	var bounds := _bounds.intersection(_safe.grow(-GAP * pt))
 	var target := spotlight_target_rect()
 	var car := _cue_car_zone()
 	if not target.has_area():
@@ -6186,11 +6146,11 @@ func _layout_coach() -> void:
 		var radius := Vector2.ONE * _spot_ring(target)
 		target = Rect2(target.get_center() - radius, radius * 2.0)
 	var blocks := _taken.duplicate()
-	blocks.append_array(nav_rects())
+	blocks.append_array(keep_clear_rects())
 	blocks.append(car)
 	blocks.append(target)
 	for i in blocks.size():
-		blocks[i] = blocks[i].grow(4.0 * pt)
+		blocks[i] = blocks[i].grow(GAP * pt)
 	var scale := Access.text_scale
 	while not _fit_coach(bounds, blocks, target, scale):
 		if scale <= 1.0:
@@ -6311,22 +6271,24 @@ func _draw_spotlight() -> void:
 
 ## Heli-only quests open when the player can switch to the helicopter.
 func vehicle_available(heli: bool) -> bool:
-	return not heli or vehicle_shown
+	return not heli or _can_fly()
 
 
-## Loop 3h slice 4: the HELI chip open or locked (the helicopter waits for the first paid job on a
-## fresh save). F 2026-12-12: a locked HELI stays on screen, greyed, so players know it exists; a tap
-## says the first job unlocks it. The phone stays hidden until then. In flight the chip is always
-## open as CAR, so a player who got airborne before the unlock can always land (Astra 6.3 hunt S2-1).
+## CAR remains available even if flight access changes while airborne.
+func _can_fly() -> bool:
+	return bool(flight_access.call()) if flight_access.is_valid() else vehicle_shown
+
+
+## Phone visibility and the ability to start flying have separate unlocks.
 func set_vehicle_shown(on: bool) -> void:
 	vehicle_shown = on
-	var locked := not on and not flying
+	var locked := not _can_fly() and not flying
 	if _vehicle_button.visible and _vehicle_locked == locked and _phone_button.visible == on:
 		return
 	_vehicle_button.visible = true
 	_vehicle_locked = locked
 	_vehicle_button.modulate.a = LOCKED_ALPHA if locked else 1.0
-	_phone_button.visible = on  # F 2026-11-26: the phone comes with the helicopter, after the first quest
+	_phone_button.visible = on
 	_mark()
 
 
@@ -6338,7 +6300,7 @@ func _on_vehicle_pressed() -> void:
 
 
 ## True (and the one "locked" toast) while HELI is locked. The chip, the H key and the pad all ask
-## this (main.gd `_toggle_vehicle`), so no input takes off before the first paid job (13 Dec).
+## this (main.gd `_toggle_vehicle`) before take-off.
 func refuse_locked() -> bool:
 	if _vehicle_locked:
 		heli_refused.emit()
@@ -6425,6 +6387,8 @@ func phone_was_opened() -> bool:
 
 
 func _draw_pad() -> void:
+	_brake_label.visible = not touch_off and not flying and not _pedals_hidden and _pedals_look()
+	_gas_label.visible = _brake_label.visible and not _gas_on_pill()
 	if _finger and _stick_index == -1 and not flying:
 		_draw_finger()
 	if _spot != "":
@@ -6486,11 +6450,11 @@ func _draw_strip_hint() -> void:
 	_strip_plate.set_corner_radius_all(roundi(UiKit.R_PILL * pt))  # screens v3: a pill
 	_strip_plate.anti_aliasing = true
 	_pad.draw_style_box(_strip_plate, Rect2(o - STRIP_HINT_HALF * pt, STRIP_HINT_HALF * 2.0 * pt))
-	_pad.draw_line(o - Vector2(30, 0) * pt, o + Vector2(30, 0) * pt, SUB, 1.6 * pt)
+	_pad.draw_line(o - Vector2(30, 0) * pt, o + Vector2(30, 0) * pt, UiKit.SECONDARY_INK, 1.6 * pt)
 	for side in [-1.0, 1.0]:
 		var tip := o + Vector2(side * 44, 0) * pt
 		_pad.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-side * 7.5, -6) * pt, tip + Vector2(-side * 7.5, 6) * pt]), INK)
-	_draw_knob(o, STRIP_KNOB_REST * pt, false)
+	_pad.draw_circle(o, STRIP_KNOB_REST * pt, INK, true, -1, true)
 
 
 ## The slider loop: the strip under a thumb: its plate, the centre mark, the bar from the centre to
@@ -6550,11 +6514,8 @@ func _draw_pedals() -> void:
 	var br := ARROWS_BRAKE_R * pt
 	var brect := Rect2(bc - Vector2(br, br * 0.8), Vector2(br * 2.0, br * 1.6))
 	_pedal_plate(brect, brake, 3)
-	var bw := Vector2(bc.x, brect.end.y - 15.0 * pt)
-	if reversing:
-		_pad_words(bw, br, "WSTECZ", "reverse")
-	else:
-		_pad_words(bw, br, "HAMULEC", "brake")
+	_brake_label.position = Vector2(brect.position.x, brect.end.y - UiKit.PEDAL_BASE * pt)
+	_brake_label.text = Lang.pick("WSTECZ", "REVERSE") if reversing else Lang.pick("HAMULEC", "BRAKE")
 	if nitro_owned:
 		_draw_nitro(_nitro_centre(), nitro_held)
 	if not _gas_on_pill():
@@ -6562,7 +6523,8 @@ func _draw_pedals() -> void:
 		var gr := GAS_R * pt
 		var grect := Rect2(gc - Vector2(gr * 0.72, gr), Vector2(gr * 1.44, gr * 2.0))
 		_pedal_plate(grect, gas, 5)
-		_pad_words(Vector2(gc.x, grect.end.y - 15.0 * pt), gr * 0.72, "GAZ", "gas")
+		_gas_label.position = Vector2(grect.position.x, grect.end.y - UiKit.PEDAL_BASE * pt)
+		_gas_label.text = Lang.pick("GAZ", "GAS")
 
 
 ## A see-through pedal: a rounded plate with `grooves` short ridges across it, lit when held.
@@ -6654,29 +6616,9 @@ static func _arr_ring(pts: PackedVector2Array, cols: PackedColorArray, idx: Pack
 		idx.append_array([i, i + 1, i + 3, i, i + 3, i + 2])
 
 
-## Loop 2a: the gear, drawn like the HUD's buttons (a dark disc with a light gear).
-func _draw_gear() -> void:
-	# Screens v3 (F 14 Dec): the pause key (two bars) on the round plate; it opens the pause menu.
-	var c := Vector2.ONE * TOUCH * 0.5 * pt
-	var held := _gear.button_pressed or _gear.is_pressed()
-	_gear.draw_circle(c, 22.0 * pt, CARD_BG)
-	_gear.draw_arc(c, 22.0 * pt - 0.5 * pt, 0, TAU, 48, ACCENT if held else UiKit.EDGE_STRONG, maxf(1.0, 0.6 * pt))
-	var ink := ACCENT if held else INK
-	for x: float in [-4.6, 1.6]:
-		_gear.draw_rect(Rect2(c + Vector2(x, -7.5) * pt, Vector2(3.0, 15.0) * pt), ink)
-
-
-## The phone chip: the gear's round plate with a small handset (a rounded body, its screen, a button).
+## The badge sits above the phone art.
 func _draw_phone() -> void:
-	var c := Vector2.ONE * TOUCH * 0.5 * pt
-	var held := _phone_button.button_pressed or _phone_button.is_pressed()
-	_phone_button.draw_circle(c, 22.0 * pt, CARD_BG)
-	_phone_button.draw_arc(c, 22.0 * pt - 0.5 * pt, 0, TAU, 48, ACCENT if held else UiKit.EDGE_STRONG, maxf(1.0, 0.6 * pt))
-	var ink := ACCENT if held else INK
-	var body := Rect2(c - Vector2(6.0, 11.0) * pt, Vector2(12.0, 22.0) * pt)
-	_phone_button.draw_rect(body, ink, false, maxf(1.5, 1.6 * pt))
-	_phone_button.draw_rect(Rect2(body.position + Vector2(2.2, 3.0) * pt, Vector2(7.6, 11.0) * pt), Color(ink, 0.35))
-	_phone_button.draw_circle(c + Vector2(0, 8.0) * pt, 1.3 * pt, ink)
+	var c := _phone_button.size * 0.5
 	if phone_badge > 0:  # the missed calls: a red disc with the count, top right
 		var bc := c + Vector2(13.0, -13.0) * pt
 		_phone_button.draw_circle(bc, 8.0 * pt, UiKit.ALERT)
@@ -6906,7 +6848,7 @@ func turn_entrance_layout(reserve := false) -> Dictionary:
 		return {}
 	if _turn_alpha > 0.0 and (turn_cue_layout(1.0).get("box", Rect2()) as Rect2).intersects(box):
 		return {}
-	for r: Rect2 in _blocks(false, not reserve):
+	for r: Rect2 in _blocks(false, not reserve, reserve):
 		if r.intersects(box):
 			return {}
 	return {"box": box, "tip": tip, "tip_size": tip_size, "words": words, "at": at,
@@ -7022,9 +6964,12 @@ func _edge_outline(tip: Vector2, dir: Vector2, shape: Vector2) -> PackedVector2A
 
 ## PT-10: the rects the target pointer keeps clear of: the speech bubbles and the floating
 ## panels on screen (only the banner, with `banner_only`, for the pointer over the target).
-func _blocks(banner_only: bool, with_speech := true) -> Array[Rect2]:
+func _blocks(banner_only: bool, with_speech := true, reserve_turn := false) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for c: Control in _placed:
+		# The entrance gets first claim on its space when placing optional tickets.
+		if reserve_turn and (c == _coach_ticket or (c == _card and _card_optional)):
+			continue
 		if c.visible and c != _status and (not banner_only or c == _banner):
 			out.append(_placed[c])
 	if not banner_only:
@@ -7401,7 +7346,7 @@ func add_panel(c: Control, spot: String) -> void:
 	_panel_spots[c] = spot
 	c.visible = false
 	add_child(c)
-	_floating.push_front(c)
+	_floating.insert(1, c)  # the fixed instrument always reserves its rectangle first
 	_wants[c] = false
 
 
@@ -7617,9 +7562,8 @@ func _messages_tick(dt: float, covered := false) -> void:
 		messages.next_ready()
 	if _hint_left > 0.0 and bool(_wants.get(_status, false)):
 		_hint_left -= dt
-		if _hint_left <= 0.0 and _status_hint.visible:
-			_status_hint.visible = false
-			_mark()
+		if _hint_left <= 0.0 and _toast_item.get("id") == "status_hint":
+			messages.complete(_toast_item)
 	if _challenge.visible:
 		_cta_t += dt
 		_challenge.pivot_offset = _challenge.size * 0.5

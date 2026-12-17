@@ -65,6 +65,15 @@ func _run() -> void:
 	_expect(hud.route.is_empty() and tr.searches == 0, "no target: no route, no search")
 	# 2.
 	markers.set_target(goal, Color.ORANGE, "moving test target", true)
+	_expect(TargetRoute.display_metres(tr.leg(), goal, 265) == 265, "pending road uses proximity")
+	var measured := {"id": 7, "goal": goal, "left": 342.6}
+	_expect(TargetRoute.display_metres(measured, goal, 265) == 343, "one rounded road distance for the door")
+	_expect(TargetRoute.display_metres(measured, car, 265) == 265, "wrong destination uses proximity")
+	for invalid: Dictionary in [{}, {"id": 0, "goal": goal, "left": 343.0}]:
+		_expect(TargetRoute.display_metres(invalid, goal, 265) == 265, "unmeasured leg uses proximity")
+	for left: float in [-1.0, NAN, INF, 0.0]:
+		measured.left = left
+		_expect(TargetRoute.display_metres(measured, goal, 265) == 265, "invalid or incomplete road uses proximity")
 	var t0 := Time.get_ticks_usec()
 	_frames(tr, 1)
 	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
@@ -87,6 +96,7 @@ func _run() -> void:
 	_expect(hud.routes_set - set_before >= 3 and hud.routes_set - set_before <= 6, "the line walked again about once a second (%d in 5 s)" % (hud.routes_set - set_before))
 	# 4.
 	markers.set_target(goal + Vector2(20, 0), Color.ORANGE, "moving test target", true)
+	_expect(TargetRoute.display_metres(tr.leg(), goal + Vector2(20, 0), 265) == 265, "no previous metres after a goal change")
 	_frames(tr, 240)
 	_expect(tr.searches == 1, "a goal moved %d m: no new search" % 20)
 	markers.set_target(goal + Vector2(0, 70), Color.ORANGE, "moving test target", true)
@@ -102,6 +112,7 @@ func _run() -> void:
 	var nearby := markers.target() + Vector2(2, 0)
 	var old_route := hud.route
 	markers.set_target(nearby, Color.BLUE, "different target just beside the last one")
+	_expect(TargetRoute.display_metres(tr.leg(), nearby, 265) == 265, "no previous metres after a goal change")
 	_frames(tr, 1)
 	_expect(tr.searches == 4 and hud.route != old_route and hud.route_colour == Color.BLUE and hud.route[-1] == nearby,
 			"a different nearby target discards the old geometry and searches immediately")

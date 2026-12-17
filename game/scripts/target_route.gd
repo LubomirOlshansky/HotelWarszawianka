@@ -114,6 +114,7 @@ var _line: RouteLine
 var _goal := Vector2.INF
 var _since := 0.0
 var _measured_leg := 0
+var _measured_goal := Vector2.INF
 ## How many searches so far (a check reads it).
 var searches := 0
 ## The road arrow (2026-12-03). The vehicle's position (main.gd `_vehicle_position`; null in the
@@ -258,6 +259,7 @@ func tick(dt: float) -> void:
 		if _line.active():
 			refreshed = _plan(dt)
 	_measured_leg = markers.target_generation
+	_measured_goal = markers.destination
 	_guide_tick(dt, at, markers.destination_colour(), other, refreshed)
 
 
@@ -460,9 +462,19 @@ func leg() -> Dictionary:
 		return {}
 	var markers: MapMarkers = hud.markers
 	var id := markers.target_generation if markers.destination.is_finite() else 0
-	var left := road_m if id != 0 and id == _measured_leg else -1.0
+	var left := road_m if id != 0 and id == _measured_leg and markers.destination == _measured_goal else -1.0
 	var complete := left == 0.0 and markers.destination.distance_to(hud.minimap_car()) <= LEG_ARRIVE_M
 	return {"id": id, "goal": markers.destination, "left": left, "complete": complete}
+
+
+## Display distance only. A pending route or a previous goal cannot override current proximity.
+static func display_metres(snapshot: Dictionary, goal: Vector2, straight: int) -> int:
+	var left := float(snapshot.get("left", -1.0))
+	if int(snapshot.get("id", 0)) <= 0 or not goal.is_finite() or snapshot.get("goal", Vector2.INF) != goal or not is_finite(left) or left < 0.0:
+		return straight
+	if left == 0.0 and not snapshot.get("complete", false):
+		return straight
+	return roundi(left)
 
 
 ## Select the shared track before measuring the trip or deriving any cue.
@@ -764,7 +776,8 @@ func _to_hud(car: Vector2, at: Vector2, dt: float) -> void:
 		ok = dir != Vector2.ZERO
 		near_lane = on_route and _near_road(car_world)
 	var junction: Vector2 = _shown.turns[_next]["junction"] if _next >= 0 else Vector2.INF
-	hud.set_guide(ok, dir, on_route, road_m, hint_side if not straight else 0, hint_then, hint_street, hint_exit,
+	var measured := -1.0 if road_m == 0.0 and at.distance_to(car) > LEG_ARRIVE_M else road_m
+	hud.set_guide(ok, dir, on_route, measured, hint_side if not straight else 0, hint_then, hint_street, hint_exit,
 			dt, _arrow_jump or at == Vector2.INF, turn_m, s0, near_lane, junction, _measured_leg)
 
 

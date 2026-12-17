@@ -28,7 +28,6 @@ const Gamepad := preload("res://scripts/gamepad.gd")  # the pad's A in the call 
 const Haptics := preload("res://scripts/haptics.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 ## Where the people wait and the hospitals (the second half of this script until TD-1's step M0).
-const StoryArc := preload("res://scripts/story_arc.gd")
 const Places := preload("res://scripts/rescue_places.gd")
 
 const HOLD_TIME := 1.5
@@ -86,18 +85,12 @@ var _dropoff: Node3D
 ## Loop 2e: seconds until the next call comes in (counted only while nothing else runs).
 var _call_in := -1.0
 ## Loop MW-6: Spacer (spacer.gd): no call comes in by itself, and a rescue runs without its clock.
-## Ordinary dispatch waits for chapter one and ten minutes of foreground play in this career.
-const DISPATCH_PLAY_KEY := "dispatch_play_s"
-const DISPATCH_PLAY_MIN := 600
-var career_dispatch := false
-var _dispatch_fraction := 0.0
-var _dispatch_foreground := true
 var calls_off := false
 ## Loop 3h slice 4: the guided first 10 minutes (first10.gd) hold the first call until its beat
 ## (about 4:00, after the first race): the countdown stands still while this is on.
 var held := false
 ## Code review 13 Dec (S1): the ZADANIA list's rescue rows are helicopter-only calls, so they wait for the
-## HELI unlock (main.gd wires `hud.vehicle_shown`); a locked HELI used to accept a roof call nobody could reach.
+## Flight eligibility for the helicopter-only calls in QUESTS.
 var heli_open: Callable = func() -> bool: return true
 ## G12: the calls that come in by themselves follow the vehicle (flying: heli-only places;
 ## driving: places the car reaches). Off for --mission and the checks, which ask for a kind.
@@ -120,7 +113,6 @@ var _offer_life := 0.0
 ## line hangs over the vehicle's cabin (`vehicle_anchor`), higher over the helicopter.
 func install(ctx: GameCtx) -> bool:
 	super(ctx)
-	career_dispatch = ctx.flags.call_in < 0.0 and not (ctx.flags.first10_flag and ctx.flags.autopilot)
 	line_split = ctx.flags.start_mission == 0  # G12: calls follow the vehicle (quest_lines.gd)
 	player = ctx.car.global_position
 	var vehicle_now := ctx.vehicle
@@ -313,9 +305,11 @@ func ring_in(seconds: float) -> bool:
 ## or counting down past the guide's hold, calls not switched off, and no other activity of the kit on
 ## (the director's `free_now`, 2026-11-15: the list offered the call during a tour).
 func can_request() -> bool:
+	if not bool(opening_settled.call()):
+		return false
 	if hud != null and hud.has_method("vehicle_available") and not bool(hud.vehicle_available(true)):
 		return false
-	return (state == State.CLOSED or state == State.RINGING) and not calls_off and (career_dispatch or not held) and not _held() \
+	return (state == State.CLOSED or state == State.RINGING) and not calls_off and not _held() \
 			and not places.hospitals.is_empty() and bool(free_now.call()) and bool(heli_open.call())
 
 
@@ -423,7 +417,7 @@ func primary() -> bool:
 ## the card now, a ringing one too; not while another activity of the kit is on (the director's
 ## `free_now`, as every other activity's call obeys; 2026-11-15: M offered a call during a tour).
 func call_now() -> void:
-	if not _held() and (state == State.CLOSED or state == State.RINGING) and bool(free_now.call()):
+	if bool(opening_settled.call()) and not _held() and (state == State.CLOSED or state == State.RINGING) and bool(free_now.call()):
 		offer(number + 1)
 
 
@@ -533,55 +527,18 @@ func needs_heli() -> bool:
 ## Runs the clock and checks for pick-up and hand-over. `pos` is the vehicle
 ## (the bottom of the skids for the helicopter), `speed` its speed in m/s. main.gd calls it at the
 ## line's old place in its frame; it runs the kit's frame (`_idle_tick`, `_run_tick`).
-func tick(dt: float, pos: Vector3, speed: float, flying: bool, playable := true) -> void:
-	if playable:
-		count_dispatch_play(dt)
+func tick(dt: float, pos: Vector3, speed: float, flying: bool) -> void:
 	player = pos
 	_flying = flying
 	_speed = speed
 	_process(dt)
 
 
-## The process can still tick under some platform overlays. Count career time only in the foreground.
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED:
-		_dispatch_foreground = false
-	elif what == NOTIFICATION_APPLICATION_RESUMED:
-		_dispatch_foreground = true
-
-
-## Keep whole seconds with the wallet's regular saves, including between short sessions.
-func count_dispatch_play(dt: float) -> void:
-	if not career_dispatch or not _dispatch_foreground or wallet == null:
-		return
-	var old := _dispatch_play_seconds()
-	if old >= DISPATCH_PLAY_MIN:
-		return
-	_dispatch_fraction += dt
-	var whole := int(_dispatch_fraction)
-	if whole > 0:
-		_dispatch_fraction -= whole
-		wallet.keep[DISPATCH_PLAY_KEY] = mini(old + whole, DISPATCH_PLAY_MIN)
-
-
-## Manual dispatch uses can_request; only an unsolicited ring needs the career gate.
-func automatic_dispatch_open() -> bool:
-	return not career_dispatch or (wallet != null and _dispatch_play_seconds() >= DISPATCH_PLAY_MIN \
-			and StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs))
-
-
-## A career with a completed rescue already earned dispatch before the timer was introduced.
-func _dispatch_play_seconds() -> int:
-	var legacy := DISPATCH_PLAY_MIN if int(wallet.jobs.get("rescue", 0)) > 0 else 0
-	return int(wallet.keep.get(DISPATCH_PLAY_KEY, legacy))
-
-
 ## The countdown to the next call (CLOSED), while nothing holds it.
 func _idle_tick(dt: float) -> void:
 	if state != State.CLOSED or _held() or _call_in < 0.0 or calls_off or held:
 		return
-	if not automatic_dispatch_open():
-		_call_in = maxf(0.0, _call_in - dt)
+	if not bool(auto_admitted.call()):
 		return
 	# Sweep 2: start the haptic engine a moment before the call (it stops itself when idle).
 	if _call_in >= HAPTICS_LEAD and _call_in - dt < HAPTICS_LEAD:
@@ -626,8 +583,7 @@ func _run_tick(dt: float) -> void:
 	if picking and _mission["heli"] and not flying:
 		hint = ["Wybierz HELI", "Select HELI"]
 	elif d > 40.0:
-		hint = ["Jedź do żółtego światła", "Head for the yellow beacon"] if picking \
-				else ["Pacjent na pokładzie: do zielonego światła", "Patient on board: head for the green beacon"]
+		hint = QuestBook.words("rescue_to_pickup" if picking else "rescue_to_hospital")
 	elif flying:
 		ok = d <= HELI_REACH and dy < HELI_LOW and dy > -1.0
 		if dy >= HELI_LOW:
@@ -654,7 +610,9 @@ func _run_tick(dt: float) -> void:
 		return
 	var where: String = _mission["short_pl"] if picking else _mission["hospital"]["name"]
 	hud.show_status(("ODBIÓR · " if picking else "DO SZPITALA · ") + where, _clock(_time_left), "%d m" % roundi(d),
-			hint[0], _hold / HOLD_TIME, target_colour(), "", {}, hint[1])
+			hint[0], _hold / HOLD_TIME, target_colour(), "", {}, hint[1], false,
+			{"owner": get_instance_id(), "goal": Vector2(target.x, target.z), "action": hint, "nav_goal": target, "nav_source": nav_source(),
+			"urgent": d <= 40.0 or (picking and _mission["heli"] and not flying)})
 
 
 func _picked_up() -> void:

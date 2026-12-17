@@ -42,7 +42,7 @@ OVERRIDE = re.compile(r"add_theme_(?:color|font_size|font|stylebox|constant)_ove
 # the kit (steps 1 to 4 of the design doc); a 3D scene's own light colours count too until they
 # move to a named palette of that scene.
 BASELINE = {
-    "hud.gd": 53,
+    "hud.gd": 34,
     "full_map.gd": 7,
     "quests_screen.gd": 1,
     "settings_panel.gd": 0,
@@ -133,6 +133,7 @@ def font_problems(kit: str) -> list:
 
 
 IMMEDIATE = re.compile(r"\bdraw_(?:string|string_outline|char|char_outline|multiline_string)\(")
+PLEX = re.compile(r"\b(?:font_for|title_font|caps_font)\(")
 FUNC = re.compile(r"^(?:static\s+)?func\s+(\w+)", re.M)
 
 
@@ -147,8 +148,8 @@ def immediate_font_problems() -> list:
         for k, (at, name) in enumerate(starts):
             end = starts[k + 1][0] if k + 1 < len(starts) else len(code)
             bodies[name] = code[at:end]
-        helpers = {n for n, b in bodies.items() if ("font_for(" in b or "title_font(" in b) and "-> Font" in b.split("\n", 1)[0]}
-        uses = [re.compile(r"\bfont_for\("), re.compile(r"\btitle_font\(")] + [re.compile(r"\b%s\(" % re.escape(h)) for h in helpers]
+        helpers = {n for n, b in bodies.items() if PLEX.search(b) and "-> Font" in b.split("\n", 1)[0]}
+        uses = [PLEX] + [re.compile(r"\b%s\(" % re.escape(h)) for h in helpers]
         for name, body in bodies.items():
             if name in helpers or not IMMEDIATE.search(body):
                 continue
@@ -226,6 +227,17 @@ def main() -> int:
             problems.append("ui_kit.gd lost the token %s" % token)
         if "`%s`" % token not in doc:
             problems.append("docs/design/ui-kit.md does not name the token `%s`" % token)
+    # Fixed v3 dimensions. check_hud measures the corresponding controls after layout.
+    dimensions = {"GAP": "8.0", "TOUCH": "44.0", "INSET": "4.0", "ICON": "24.0",
+                  "RADIO_W": "156.0", "RADIO_LARGE_W": "180.0", "STATUS": "Vector2(240, 60)",
+                  "STATUS_LARGE": "Vector2(288, 72)", "WELCOME": "[Vector2(320, 116), Vector2(352, 132)]"}
+    for token, value in dimensions.items():
+        if f"const {token} := {value}" not in kit.splitlines():
+            problems.append(f"ui_kit.gd should define {token} as {value}")
+    art = GAME / "art/ui/heli.png"
+    source = ROOT / "build/polish/mockups/heli.png"
+    if not art.is_file() or (source.is_file() and art.read_bytes() != source.read_bytes()):
+        problems.append("art/ui/heli.png must match the supplied helicopter")
     problems += font_problems(kit)
     problems += immediate_font_problems()
     total = sum(found.get(rel, 0) for rel in BASELINE)

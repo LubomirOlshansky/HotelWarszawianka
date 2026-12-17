@@ -733,6 +733,9 @@ const INFO := {
 	"gielda": ["Giełda i Bank Polski",
 			"Klasycystyczny gmach Corazziego z rotundą, kiedyś giełda, dziś siedziba spółek.",
 			"Corazzi's classical bourse and bank with its rotunda, now offices."],
+	"bankowy_east": ["Plac Bankowy 4",
+			"Długi modernistyczny galeriowiec wzdłuż torów tramwajowych z pasażem sklepów i Kerfik Express w parterze.",
+			"Long 1960s modernist gallery slab along the tram tracks with ground-floor shops and Kerfik Express."],
 	"filharmonia": ["Filharmonia Narodowa",
 			"Sala koncertowa przy Jasnej, otwarta w 1901 roku, odbudowana w 1955. Tu odbywa się Konkurs Chopinowski.",
 			"The concert hall on Jasna, opened in 1901, rebuilt in 1955. The Chopin Competition is played here."],
@@ -745,9 +748,6 @@ const INFO := {
 	"mniszchow": ["Pałac Mniszchów",
 			"Niski pałacyk przy Senatorskiej, z cegły i tynku.",
 			"A low palace on Senatorska, brick and plaster."],
-	"landau": ["Dom Bankowy Landaua",
-			"Neorenesansowy dom bankiera przy placu Bankowym.",
-			"A banker's neo-Renaissance house on Plac Bankowy."],
 	"uruski": ["Pałac Uruskich",
 			"Pałac z 1847 roku przy bramie uniwersytetu; dziś geografowie.",
 			"An 1847 palace beside the University's gate; geographers inside now."],
@@ -3096,6 +3096,7 @@ func _find_sites() -> void:
 	_run(&"_find_konwiktorska_association", [])
 	_run(&"_find_konwiktorska_4", [])
 	_run(&"_find_ratuszowa_targowa_west", [])
+	_run(&"_find_bankowy_east", [])
 	_run(&"_find_branicki_ns", [])
 
 
@@ -3816,11 +3817,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"biblioteka_krolewska":
 				_run(&"_build_biblioteka_krolewska", [s])
 			"ratusz":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the colonnades and portico are ours
+				_mark_zone(s)
 				_run(&"_build_ratusz", [s])
+			"wojewodzki":
+				_mark_zone(s)
+				_run(&"_build_wojewodzki", [s])
 			"gielda":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the corner's arches and dome are ours
+				_mark_zone(s)
 				_run(&"_build_gielda", [s])
+			"bankowy_east":
+				_run(&"_build_bankowy_east", [s])
 			"filharmonia":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the Jasna front is ours
 				_run(&"_build_filharmonia", [s])
