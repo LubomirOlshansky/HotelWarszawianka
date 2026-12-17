@@ -4378,6 +4378,10 @@
     ["Kemal kroi cieniutko, sos w punkt. Mlask, mlask i jeszcze raz mlask.", "Kemal carves it thin, the sauce spot on. Smack, smack and smack again.", {"only": "kebab_good"}],
     ["To jest kebab, na który czekałem od rana. Nie mów nikomu, że płakałem.", "That's the kebab I've waited for since morning. Don't tell anyone I cried.", {"only": "kebab_good"}]
   ],
+  "padel_door": [
+    ["Kort poczeka. Wpadnij, kiedy chcesz.", "The court will wait. Come by any time.", {"only": "back"}],
+    ["Kort 3D się nie otworzył. Spróbuj jeszcze raz albo zagraj w pikselach.", "The 3D court didn't open. Try again or play in pixels.", {"only": "broken"}]
+  ],
   "mrozulo_owner": [
     [
       "Kebabulo nas polecił? Otwieram drugą kasę.",

@@ -1948,7 +1948,7 @@ func arcade_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 		# Back from the choice of court (or from practice) with no match begun: nothing is lost, the
 		# games of an open match included.
 		_keep_games = true
-		_fail(PADEL_BROKEN if bool(stats.get("broken", false)) else PADEL_BACK, "quit")
+		_fail(_padel_words("broken" if bool(stats.get("broken", false)) else "back"), "quit")
 		_keep_games = false
 		return
 	_forget_games(bool(stats.get("quit", false)))
@@ -2087,6 +2087,12 @@ func _quit_words() -> Array:
 ## The run fails by itself (the drop sold out, the bike in the air) or the player left it (`how`
 ## "quit": the padel court left with the ✕): the words, then the end. The run ends as `how`, not
 ## "done" (Astra fix 1b): no chapter_done, no napkin line, the questline stays open.
+## The toast for a padel visit that ended with no match begun (dialogue.json "padel_door").
+func _padel_words(tag: String) -> Array:
+	var l: Array = dialogue.line("padel_door", tag, true) if dialogue != null else []
+	return [str(l[0]), str(l[1])] if not l.is_empty() else ["", ""]
+
+
 func _fail(words: Array, how := "failed") -> void:
 	result = Result.NONE  # The questline stays open for a manual callback.
 	hud.toast(str(words[0]), str(words[1]))
@@ -2193,9 +2199,6 @@ const PADEL_CLOSED := ["„Korty już zamknięte. Pani Basia z recepcji poszła 
 const PADEL_LEFT := ["Mecz przerwany. Kuba czeka pod HISTORIĄ.", "Match abandoned. Call Kuba from STORY."]
 ## Back from the court before any match (padel_door.gd's choice, or only practice), and a 3D court that
 ## did not load.
-const PADEL_BACK := ["Kort poczeka. Wpadnij, kiedy chcesz.", "The court will wait. Come by any time."]
-const PADEL_BROKEN := ["Kort 3D się nie otworzył. Spróbuj jeszcze raz albo zagraj w pikselach.",
-		"The 3D court didn't open. Try again or play in pixels."]
 
 
 ## DESKA calls wait for the ground.

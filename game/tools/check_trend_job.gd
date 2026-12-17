@@ -3619,7 +3619,8 @@ func _q_courts() -> void:
 	tj.arcade_done(0, 0, {"quit": true, "cancelled": true})
 	_ok(wallet.keep.get("palety_games") == [1, 0, indoor_seed] and wallet.money == before_back and tj.idle(),
 			"backing out of the choice keeps the open games and ends the visit")
-	_ok(_toast(str(Trend.PADEL_BACK[0]), str(Trend.PADEL_BACK[1])), "backing out: the court will wait")
+	var back: Array = tj._padel_words("back")
+	_ok(not str(back[0]).is_empty() and _toast(str(back[0]), str(back[1])), "backing out: the court will wait")
 	# The app was closed on the 3D result screen: the match is settled once, without playing it again.
 	_rig({"palety_games": [2, 1, indoor_seed]})
 	var entered := [0]
