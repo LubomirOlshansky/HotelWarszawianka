@@ -56,6 +56,7 @@ const Traffic := preload("res://scripts/traffic.gd")
 const PlayStats := preload("res://scripts/play_stats.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Hud := preload("res://scripts/hud.gd")
+const Lang := preload("res://scripts/lang.gd")
 const Car := preload("res://scripts/car.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 
@@ -861,7 +862,11 @@ func _first_call_with_unfinished_lesson() -> void:
 			jobs.phase = Activity.Phase.RUN
 			jobs._order = {"first": true}
 			jobs.drop(true)
-			await process_frame
+			hud._relayout()
+			_expect(hud._toast_box.is_visible_in_tree() and hud._toast.text == Lang.pick(Jobs.QUIET_WORDS[0], Jobs.QUIET_WORDS[1]),
+					"the cancellation toast is visible as soon as the order closes")
+			_tick_tajny(t, Tajny.AFTER_WIN)
+			_expect(t.idle() and not hud.call_showing(), "the call waits while the cancellation toast is showing")
 		guide._lesson_frame(0.1)
 		var saved := _opening_reload(w)
 		var outcome := Wallet.FIRST_WIN_PAID if paid else Wallet.FIRST_WIN_SKIPPED
@@ -877,6 +882,7 @@ func _first_call_with_unfinished_lesson() -> void:
 			# Let the short cancellation toast finish its normal reading time.
 			for frame in 60:
 				hud._frame(0.25)
+			_expect(not hud._toast_box.is_visible_in_tree(), "the cancellation toast expires")
 		_expect(hud.coach_up() == "" and hud.call_attention_ok(), "the coach releases the opening gate after " + exit)
 		_tick_tajny(t, Tajny.AFTER_WIN)
 		_expect(t.phase == Tajny.Phase.RING and hud.call_showing(), "Kebabulo rings through the real HUD after " + exit)

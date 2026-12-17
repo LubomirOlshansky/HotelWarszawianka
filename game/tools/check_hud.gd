@@ -760,6 +760,16 @@ func _check_drive_lesson_input() -> void:
 	hud._input(steer)
 	if not hud.gas or hud.stick_active() or not taps.is_empty():
 		problems.append("drive lesson: lifting the steering thumb must leave GAS held and the step unchanged")
+	var off_hint := hud._strip_hint_centre() - Vector2.DOWN * 80.0 * hud.pt
+	for step in 3:
+		hud.lesson_coach(step, "gas" if step == 0 else "brake", ["GAS", "BRAKE", "REVERSE"][step], "Try the control.")
+		_press(hud, 1, off_hint, true)
+		_slide(hud, 1, off_hint + Vector2.RIGHT * 30.0 * hud.pt)
+		if hud._on_strip_hint(off_hint) or not hud.gas or hud.stick.x <= DriveControls.STEER_DEAD:
+			problems.append("drive lesson: steering must start off the resting strip during step %d" % step)
+		_press(hud, 1, off_hint + Vector2.RIGHT * 30.0 * hud.pt, false)
+		if not hud.gas or hud.stick_active() or hud.lesson_step() != step or not taps.is_empty():
+			problems.append("drive lesson: an off-strip drag must leave GAS held and step %d unchanged" % step)
 	touch.pressed = false
 	hud._input(touch)
 	if hud.gas or not taps.is_empty():
@@ -815,15 +825,29 @@ func _check_drive_lesson_input() -> void:
 			problems.append("drive lesson: scheme %d cannot drive through the car spotlight" % scheme)
 		touch.pressed = false
 		hud._input(touch)
+		var outside := Vector2(hud.safe_rect().size.x * 0.2, hud.safe_rect().get_center().y)
+		_press(hud, 0, outside, true)
+		_slide(hud, 0, outside - Vector2.DOWN * 30.0 * hud.pt)
+		if hud._cue_car_zone().has_point(outside) or not hud.stick_active() or hud.stick.length() <= DriveControls.DEAD:
+			problems.append("drive lesson: scheme %d must steer outside the car spotlight" % scheme)
+		_press(hud, 0, outside - Vector2.DOWN * 30.0 * hud.pt, false)
+		if hud.lesson_step() != 1 or taps != [1]:
+			problems.append("drive lesson: scheme %d advanced on an outside drag" % scheme)
 	hud.free()
 
 
 class LessonLayoutHud extends Hud:
 	var layouts := 0
+	var obstacles: Array[Rect2] = []
 
 	func _layout() -> void:
 		layouts += 1
 		super._layout()
+
+	func keep_clear_rects() -> Array[Rect2]:
+		var rects := super.keep_clear_rects()
+		rects.append_array(obstacles)
+		return rects
 
 
 func _check_compact_drive_lesson() -> void:
@@ -894,8 +918,27 @@ func _check_compact_drive_lesson() -> void:
 		if hud.coach_up() != "" or hud.lesson_step() != -1 or not hud.call_attention_ok() or hud.layouts != layouts:
 			problems.append("drive lesson: a failed fit must release its slot and stop laying out")
 		vp.size = screen
-		if not hud.lesson_coach(2, "brake", Hints.words_of("lesson_reverse_title"), Hints.words_of("lesson_reverse_gas")):
+		var title := Hints.words_of("lesson_reverse_title")
+		var words := Hints.words_of("lesson_reverse_gas")
+		if not hud.lesson_coach(2, "brake", title, words):
 			problems.append("drive lesson: resize must retry a failed fit")
+		hud.obstacles = [hud.safe_rect(), hud.safe_rect().grow(-10.0 * hud.pt)]
+		hud._layout()
+		hud._relayout()
+		var blocked_layouts := hud.layouts
+		if hud.lesson_step() != -1 or not hud.call_attention_ok():
+			problems.append("drive lesson: temporary obstacles must release the reading slot")
+		for frame in 60:
+			hud.obstacles.reverse()
+			hud.lesson_coach(2, "brake", title, words)
+		if hud.layouts != blocked_layouts:
+			problems.append("drive lesson: reordering the same obstacles must not trigger layout")
+		hud.obstacles.clear()
+		if not hud.lesson_coach(2, "brake", title, words):
+			problems.append("drive lesson: removing obstacles must restore the ticket without resizing")
+		hud.lesson_coach(2, "brake", title.repeat(100), words)
+		if hud.lesson_step() != -1 or not hud.lesson_coach(2, "brake", title, words):
+			problems.append("drive lesson: changed content must retry a failed fit without resizing")
 		vp.free()
 	Access.text_scale = old_scale
 	Lang.set_code(old_lang)
