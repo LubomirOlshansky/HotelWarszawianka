@@ -5,7 +5,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 
 uniform sampler2D cloth : source_color, filter_linear_mipmap, repeat_enable;
 
-const float ROUGH[6] = {0.83, 0.51, 0.56, 0.57, 0.36, 0.38};
+const float ROUGH[6] = {0.83, 0.55, 0.78, 0.57, 0.36, 0.42};
 
 varying flat int kind;
 
@@ -17,5 +17,5 @@ void vertex() {
 void fragment() {
 	ALBEDO = COLOR.rgb * texture(cloth, UV).rgb;
 	ROUGHNESS = ROUGH[kind];
-	SPECULAR = 0.5;
+	SPECULAR = kind == 2 ? 0.12 : 0.4;  // strands are thinner than a pixel and would sparkle
 }

@@ -21,7 +21,7 @@ const SIDE := [[8.0, 3.0, 4.0], [6.0, 2.0, 4.0], [0.8, 0.0, 3.0]]
 ## Set before the court enters the tree.
 var turf := Color("#1f5f9e")
 var steel := Color("#0d1318")
-var glass := Color(0.42, 0.72, 0.74, 0.1)
+var glass := Color(0.42, 0.72, 0.74, 0.045)
 var sheen := Color(1.0, 0.86, 0.68, 0.3)
 var board := Color("#10171f")
 var accent := Color("#f0653a")
