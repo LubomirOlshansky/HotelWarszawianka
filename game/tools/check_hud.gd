@@ -187,6 +187,26 @@ func _check_stand_alone() -> void:
 		for c in before:
 			if c != card and c != toasts and not (c as CanvasItem).visible:
 				problems.append("stand_alone %s: %s stayed hidden" % [route, c.name])
+	# Daily review 2026-12-17 gameplay #2: a screen opened over another alone one (Settings over the
+	# pause, still open beneath) must give the HUD suppression back to the one beneath when it closes.
+	hud.open_pause(model)
+	await process_frame
+	hud.open_settings({})
+	for i in 4:
+		await process_frame
+	hud.settings_panel.close()
+	for i in 4:
+		await process_frame
+	if not (hud.alone_now() and hud.get("_alone") == hud.pause_menu):
+		problems.append("stand_alone nested: the pause beneath lost its place when Settings closed")
+	for c in hud.get_children():
+		if c != hud.pause_menu and c is CanvasItem and (c as CanvasItem).visible:
+			problems.append("stand_alone nested: %s shows over the pause after Settings closed" % c.name)
+	hud.pause_menu.close()
+	for i in 4:
+		await process_frame
+	if hud.alone_now():
+		problems.append("stand_alone nested: still alone after the last screen closed")
 	hud.free()
 
 

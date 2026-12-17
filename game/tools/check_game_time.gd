@@ -178,6 +178,8 @@ func _game_clock() -> void:
 	var row: Dictionary = fm._screen.picked()
 	_expect(row.get("id") == "story_watch_test" and row.get("sub", ["", ""])[1].contains("17:00"),
 			"C16 setup: the chapter is closed at 14:00")
+	_expect(fm._picker.get_index() > fm._screen.get_index() and fm._clock_btn.get_index() > fm._picker.get_index(),
+			"the clock's picker sits under the quests screen: ZADANIA would take its taps")
 	fm.close_screen()
 	fm._hour_picked(17.5)
 	fm.open_screen("stories", "story_watch_test")

@@ -1020,11 +1020,18 @@ func _to_phase(p: String) -> void:
 	if missions != null and "lesson_hold" in missions:
 		missions.lesson_hold = p != ""
 	if m is Object and m.has_method("withdraw") and p != "pickup":
-		for id: String in ["fm_pickup", "fm_wait"]:  # Astra round 2 R13: no pickup line after the pickup
+		for id: String in phase_end_withdrawals(fired.has("lure")):  # Astra round 2 R13: no pickup line after the pickup
 			var w: Array = FirstSteps.words(id)
 			m.withdraw("toast:%s\n%s" % [w[0], w[1]])
 	print("first10: first minute %s at %.1f s" % [p if p != "" else "over", t])
 	beat.emit("fm_" + (p if p != "" else "over"), "met", t)
+
+
+## The first-minute lines a phase change takes back. The lure's own "the kebab will wait" line
+## (`fm_wait`) is the last word of a let-go pickup: it survives the `_to_phase("")` that ends it
+## (daily review 2026-12-17 gameplay #3), where the arrow's line `fm_pickup` goes.
+static func phase_end_withdrawals(lured: bool) -> Array[String]:
+	return ["fm_pickup"] if lured else ["fm_pickup", "fm_wait"]
 
 
 ## The first minute runs a guided step: main.gd holds the optional hints (hints.gd) meanwhile.
