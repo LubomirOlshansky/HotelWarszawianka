@@ -297,6 +297,8 @@ var pause_menu: Control
 var _paused_away: Array[Node] = []
 ## The screen standing alone over the HUD (`stand_alone`), or null.
 var _alone: CanvasItem = null
+## Screens that stand alone beneath the one on top (the garage under Settings), oldest first.
+var _alone_under: Array[CanvasItem] = []
 var _zoom_out_button: Button
 var _zoom_in_button: Button
 var _radio_button: Button
@@ -6096,10 +6098,28 @@ func open_pause(model: Dictionary) -> void:
 ## Screens v3 (mocks 7 and 8): the pause screen and the settings stand alone over the dimmed city;
 ## the driving HUD goes until `screen` hides again, then what was showing comes back.
 func stand_alone(screen: CanvasItem) -> void:
+	# A screen that opens over another alone one (Settings from the full map over the garage) takes the
+	# HUD's suppression; the one beneath is remembered and gets it back when this one closes (daily
+	# review 2026-12-17 gameplay #2). Its own hide, caused by `_alone_enforce`, is not a close.
+	if _alone != null and is_instance_valid(_alone) and _alone != screen and not _alone_under.has(_alone):
+		_alone_under.append(_alone)
+	_alone_under.erase(screen)
 	_alone_restore()
 	_alone = screen
 	_alone_enforce()
-	screen.visibility_changed.connect(func() -> void: if not screen.visible: _alone_restore(), CONNECT_ONE_SHOT)
+	screen.visibility_changed.connect(_alone_hidden.bind(screen), CONNECT_ONE_SHOT)
+
+
+## `screen` hid: if it is the one standing alone, the HUD comes back, or the screen beneath it takes over again.
+func _alone_hidden(screen: CanvasItem) -> void:
+	if screen.visible or screen != _alone:
+		return
+	_alone_restore()
+	while not _alone_under.is_empty():
+		var under: CanvasItem = _alone_under.pop_back()
+		if is_instance_valid(under) and under.visible:
+			stand_alone(under)
+			return
 
 
 ## While a screen stands alone the HUD keeps processing (toasts end, cards come and go, the layout

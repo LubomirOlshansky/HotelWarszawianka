@@ -18,9 +18,10 @@ sectors/split.stamp (the SHA-256 of what it read) and bake_city.gd writes sector
 (the split's digest and the SHA-256 of the maps and scripts it builds from); a stamp that
 doesn't match today's files is a WARN (stale: re-run, see docs/DEVELOPMENT.md "Sectors and streaming").
 
---fresh: only the derived files, quietly: exit 0 when the split and the prebuilt sectors are
+--fresh[ --barriers=LOOK]: only the derived files, quietly: exit 0 when the split and the prebuilt sectors are
 there and match their inputs, 3 when either is missing or stale (tools/setup_map.sh
---if-needed and tools/verify.sh use it).
+--if-needed and tools/verify.sh use it). With --barriers=typed a city stamped with another walls
+look counts as stale (tools/export_android.sh --skip-city).
 
 --inputs: no map needed. Follows game/tools/bake_city.gd through the scripts it reaches (res://
 paths, `extends`, class_name uses, comments left out) and fails when a reached script, or a
@@ -207,7 +208,8 @@ def main() -> int:
     if "--inputs" in sys.argv[1:]:
         return inputs_check()
     if "--fresh" in sys.argv[1:]:
-        state = freshness()
+        look = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--barriers=")), "")
+        state = freshness(look)
         print("derived map files: %s" % state[1])
         return 0 if state[0] == "OK" else 3
     for arg in sys.argv[1:]:
@@ -452,12 +454,19 @@ def split_state():
     return "OK", "made from today's %s" % ", ".join(sorted(now)), stamp.get("digest", "")
 
 
+def look_mismatch(stamp, look):
+    """"" when a city.stamp matches the walls look asked for (or none is asked), else what differs."""
+    if look and stamp.get("barrier_look") != look:
+        return "walls look (%s, not %s)" % (stamp.get("barrier_look", "unstamped"), look)
+    return ""
+
+
 def removed_inputs(stamped, current):
     """The inputs a city.stamp lists that the tree no longer has."""
     return sorted(set(stamped) - set(current))
 
 
-def city_state(keys, split_digest):
+def city_state(keys, split_digest, look=""):
     """("OK" | "MISSING" | "STALE", detail) for the prebuilt sectors, index.res, proxies.scn."""
     if not os.path.isfile(os.path.join(MAP, "grounds.bin")):
         return "MISSING", "missing: grounds.bin (run python3 -I tools/bake_ground_mix.py with raw OSM)"
@@ -477,6 +486,11 @@ def city_state(keys, split_digest):
     changed += ["%s (removed)" % p for p in removed_inputs(stamp.get("inputs", {}), city_inputs())]
     if split_digest and stamp.get("split") != split_digest:
         changed.insert(0, "the sector split")
+    # --barriers=LOOK: a city baked in another walls look is not the one asked for (Codex review
+    # 2026-12-17, platform #1: Android's --skip-city reused the iOS city with panel fences).
+    mismatch = look_mismatch(stamp, look)
+    if mismatch:
+        changed.insert(0, mismatch)
     if changed:
         return "STALE", "built from another %s: %s" % (", ".join(changed[:4]), rebuild)
     return "OK", "%d sector scenes, index.res and proxies.scn built from today's split, maps and scripts" % len(keys)
@@ -613,6 +627,11 @@ def inputs_check():
         print("check_map_data: FAIL: %s's map-derived cache key doesn't hash these city inputs (add them to "
               "its hashFiles list): %s" % (wf, ", ".join(uncovered)))
         failed += 1
+    # The walls look is part of a city's freshness when one is asked for (Codex review 2026-12-17).
+    if look_mismatch({"barrier_look": "panels"}, "typed") == "" or look_mismatch({}, "typed") == "" \
+            or look_mismatch({"barrier_look": "typed"}, "typed") != "" or look_mismatch({"barrier_look": "panels"}, "") != "":
+        print("check_map_data: FAIL: --barriers=LOOK must call a city of another look stale and ask nothing without it")
+        failed += 1
     # The guards themselves (Codex review 2026-12-12): a key split over lines is still read, a key
     # that cannot be read is a gap, a street-block file is a city input, a deleted input is stale.
     split_key = "key=map-derived-${{ hashFiles(\n 'game/scripts/**'\n)}}"
@@ -639,8 +658,8 @@ def gugik_missing():
     return [f for f in GUGIK_DERIVED if not os.path.exists(os.path.join(MAP, f))]
 
 
-def freshness():
-    """--fresh: the GUGiK outputs, the split, then the prebuilt sectors."""
+def freshness(look=""):
+    """--fresh: the GUGiK outputs, the split, then the prebuilt sectors (baked in walls look `look`, when given)."""
     if gugik_missing():
         return "MISSING", "missing: %s: run tools/setup_map.sh --full (it needs GUGiK's raw data)" % ", ".join(gugik_missing())
     state, detail, digest = split_state()
@@ -651,7 +670,7 @@ def freshness():
     missing = [k for k in keys if not os.path.exists(os.path.join(MAP, "sectors", "%d_%d.json" % k))]
     if not keys or missing:
         return "MISSING", "sector files missing: " + SETUP
-    state, detail = city_state(keys, digest)
+    state, detail = city_state(keys, digest, look)
     return state, ("split OK; " if state == "OK" else "") + detail
 
 

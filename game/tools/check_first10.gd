@@ -1472,6 +1472,8 @@ func _first_win_runs() -> void:
 	_expect(w.intro.get(First10.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and not g.first_win_waits(),
 			"the first win ends skipped, so Kebabulo may call: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
 	_expect(not hud.vehicle_shown, "a skipped first win keeps HELI and the phone hidden")
+	_expect(First10.phase_end_withdrawals(true) == ["fm_pickup"] and "fm_wait" in First10.phase_end_withdrawals(false),
+			"the lure's 'the kebab will wait' line survives the phase end that follows it")
 	# 1b. The first paid job of any kind after the skip opens them.
 	w.pay(60, 0, "sloik")
 	_expect(hud.vehicle_shown, "the first paid job after a skipped win opens HELI and the phone")
