@@ -1333,14 +1333,8 @@ func _keep(key: String, value: Variant) -> void:
 func link_tajny(tajny: Node) -> void:
 	tajny.open_quests = open_quests
 	tajny.wait_first = first_win_waits
-	tajny.on_later = later_choice
 	tajny.automatic_offers_held = automatic_offers_held
 	_tajny = tajny
-	# A close during the short delay leaves a saved NO but no choice beat yet.
-	if tajny.active and tajny.declines == 1 and tajny.saved == 0 and not _retry_due and wallet != null and not wallet.intro.has("choice"):
-		later_choice()
-
-
 ## Pay and skip both release the phone. The chapter's settlement releases flight.
 func _first_win_end(result: String) -> void:
 	_to_phase("")

@@ -40,7 +40,6 @@ extends RefCounted
 const Lines := preload("res://scripts/quest_lines.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Ladder := preload("res://scripts/ladder.gd")
-const StoryQuests := preload("res://scripts/story_quests.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 
@@ -70,7 +69,7 @@ const STORY_COUNT := {"boat": "boat_race", "rave": "rave", "dekalog": "dekalog_t
 ## item's colour dot instead (`icon`).
 const ICON_DIR := "res://art/quest_icons/"
 ## The wallet intro key prefix that marks a questline NEW in QUESTS (a turned-down invite, `mark_invite`).
-const NEW_KEY := "qnew_"
+const NEW_KEY := StoryArc.NEW_KEY
 ## The wallet intro key prefix of a questline played to its end (F 2026-11-25: its friend never phones
 ## again; the QUESTS screen and the start spot still start it on purpose).
 const DONE_KEY := "qdone_"
@@ -79,7 +78,7 @@ const GOLD_KEY := StoryArc.GOLD_KEY
 ## A story chapter's run under way (fix-plan v2, "Dokończymy?"): set when it starts and cleared when
 ## it ends in the game, any way. Still there next session: the app closed mid-run, and the friend
 ## calls back early to finish it.
-const RUN_KEY := "qrun_"
+const RUN_KEY := StoryArc.RUN_KEY
 ## The run mark's value for a replay of a chapter already done (`mark_run`; a first run writes 1).
 const RUN_REPLAY := 2
 const ICONS := {"kebab": "kebab", "ride": "ride", "call": "rescue", "rescue": "rescue", "sloik": "jars", "lezak": "scooter",
@@ -133,9 +132,11 @@ static func fmt(key: String, args: Array) -> Array:
 ## The `stories` facts for `tabs`: one per questline of `defs` (story_quests.gd, with main.gd's
 ## blurbs), open or closed at `clock` ([hour, weekday]), NEW while `intro` (wallet.gd) marks it.
 static func story_facts(defs: Array, clock: Array, intro: Dictionary) -> Array:
+	# StoryQuests reaches the activity kit, which already uses this book's words.
+	var story_rules: GDScript = load("res://scripts/story_quests.gd")
 	var out: Array = []
 	for d: Dictionary in defs:
-		if not StoryQuests.shown(d):
+		if not story_rules.shown(d):
 			# A gated questline (drift_event.gd before the first night meet): only RACES shows it, locked.
 			out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "locked": true,
 					"colour": d.get("colour", Lines.STORY_COLOUR)})
@@ -143,8 +144,8 @@ static func story_facts(defs: Array, clock: Array, intro: Dictionary) -> Array:
 		out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "blurb": d.get("blurb", ["", ""]),
 				"hello": d.get("hello", ["", ""]), "colour": d.get("colour", Lines.STORY_COLOUR), "at": d.get("at", Vector2.INF),
 				"can_call": (d.get("call", Callable()) as Callable).is_valid(),
-				"open": StoryQuests.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + str(d["id"])),
-				"when": [StoryQuests.when_text(d, true), StoryQuests.when_text(d, false)]})
+				"open": story_rules.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + str(d["id"])),
+				"when": [story_rules.when_text(d, true), story_rules.when_text(d, false)]})
 	return out
 
 

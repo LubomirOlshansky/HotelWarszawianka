@@ -1135,6 +1135,20 @@ func _route_tick(dt: float) -> void:
 	if _route.update(Vector2(car.global_position.x, car.global_position.z), heading, dt):
 		hud.set_minimap_route(_route.points, target_colour(), "jobs", _route.ids)
 		_route_on = true
+		if first_guided and stage == Stage.DELIVER and not _order.get("turn_spoken", false) \
+				and "pawilon" in str(_order.get("name", "")).to_lower():
+			var guide := get_tree().get_first_node_in_group("route_guide")
+			if guide != null:
+				var shown: PackedVector2Array = guide.call("shown_route")
+				if not shown.is_empty() and shown[-1] == _route.goal_tail() and first_turn_due(guide.call("next_turn")):
+					var cue := StoryArc.words("first_turn")
+					_order["turn_spoken"] = true
+					hud.toast(cue[0], cue[1], Messages.QUEST_LINE)
+
+
+## The Pawilon cue requires a nearby left from the current directed route.
+static func first_turn_due(turn: Dictionary) -> bool:
+	return turn.get("side") == -1 and turn.get("exit") == 0 and float(turn.get("dist_m", INF)) <= 60.0
 
 
 ## The route to `ring3` on lane point (e, s), or (not `reached`, over the river) to node `last`.
@@ -1864,9 +1878,10 @@ func _kebab_result() -> void:
 			KEBAB_COLOUR if hot else Color("#7fb8de"), 3.6) if not first else _first_door()
 	var quote := "„%s”\n" % l[0] if not l.is_empty() else ""
 	var quote_en := "%s\n" % l[1] if not l.is_empty() else ""
-	if first and not wallet.intro.has(StoryArc.OPENING_RULES):
-		quote = ""
-		quote_en = ""
+	if first and first_guided:
+		var hook := StoryArc.words("first_done")
+		quote += "„%s”\n" % hook[0]
+		quote_en += "%s\n" % hook[1]
 	var money := "Fare %d zł + tip %d zł%s = %d zł · wallet %s" % [fare, tip,
 			(" · night ×%.1f" % NIGHT_BONUS) if bonus > 1.0 else "", total, _money(wallet.zl)]
 	var money_pl := "Kurs %d zł + napiwek %d zł%s = %d zł · w portfelu %s" % [fare, tip,
@@ -1933,14 +1948,13 @@ func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, shop: float
 	return t
 
 
-## The first receipt is the single place that announces the unlock: it says what it opened (the phone;
-## HELI stays locked until Kebabulo's first chapter) so the unlock is read once, on the receipt.
+## The v3 receipt announces the phone unlock once. Kebabulo’s settlement unlocks flight.
 func _unlock_line(lang: int, was_locked: bool) -> String:
 	var city := "\n" + str(FirstSteps.words("fm_city")[lang])  # first minute v3: the receipt's last word
 	if not was_locked:
 		return city
 	unlock_told = true
-	var key := "first_phone_unlock" if wallet.intro.has(StoryArc.OPENING_RULES) else "first_unlock"
+	var key := "first_unlock" if wallet.intro.has(StoryArc.OPENING_RULES) else "first_legacy_unlock"
 	return "\n" + str(FirstSteps.words(key)[lang]) + city
 
 

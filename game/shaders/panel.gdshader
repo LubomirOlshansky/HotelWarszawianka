@@ -37,6 +37,8 @@ render_mode cull_disabled, specular_disabled;
 global uniform float lights_on;
 global uniform float daylight;
 global uniform float wetness;
+// Winter (Settings → Pora roku, weather.gd): a hedge's leaves go dull and frosted, its top takes a dusting.
+global uniform float snow_cover;
 
 uniform sampler2D rows : filter_nearest, repeat_disable;
 // 1: the gaps are holes; 0: the row's colour blends toward the ground by `open` (tiers.gd).
@@ -195,6 +197,13 @@ void fragment() {
 	col *= mix(1.0, LEAFY_SHADE, leafed * step(v, LEAFY_FOOT));
 	// The rain: a darker foot and a wet top.
 	col *= 1.0 - wetness * (0.3 * step(v, foot.a + 0.15) + 0.15 * top);
+	// Winter (F 2026-12-17, the castle gardens' bright summer-green hedges in the snow): a leafy row
+	// is a dark frosted green from the first snow on, its top white in patches by the cover.
+	// (no `if`: this shader's one branch is the discard, check_panel_rule; at snow_cover 0 both mixes are 0)
+	float h_lum = dot(col, vec3(0.3, 0.59, 0.11));
+	col = mix(col, vec3(h_lum) * vec3(0.86, 0.94, 0.84) * 0.72, leafed * smoothstep(0.0, 0.3, snow_cover) * 0.85);
+	float h_cap = leafed * step(0.5, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * smoothstep(0.35, 0.6, hash12(floor(world_pos.xz / 0.45)) + snow_cover * 0.5);
+	col = mix(col, vec3(0.80, 0.84, 0.90), h_cap * min(1.0, snow_cover * 1.2) * step(0.001, snow_cover));
 	// No holes: what would be a gap takes the ground's tone by the row's openness.
 	col = mix(col, mix(col, ground_tone, colour.a), (1.0 - solid) * (1.0 - holes));
 	// W6: fallen a shade darker; a stub brown.

@@ -73,7 +73,7 @@ var _summary: Array[String] = []
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		_problems += 1
-		print("  WRONG: %s" % what)
+		print("FAIL: " + what)
 
 
 ## Exercise live input changes, both physical button positions and the distinct career locks.
@@ -1656,11 +1656,15 @@ func _retry_race() -> void:
 	var tk := ToyTajny.new()
 	tk.declines = 1
 	tk.held = false
-	g.link_tajny(tk)  # reloaded between NO and the first offer
+	g.link_tajny(tk)
 	_win_clock(g, First10.LATER_DELAY + 0.5)
-	_expect("ROUTE" in hud.button_words[0] and "ring" in hud.body_en, "with no staged rival offer a route")
+	_expect(not hud.cards_up(), "loading after a Kebabulo refusal leaves Janusz independent")
+	g.later_choice()  # Exercise Janusz’s route and saved retry through its own entry.
+	_win_clock(g, g.t + First10.LATER_DELAY + 0.5)
+	_expect(not hud.button_words.is_empty() and "ROUTE" in hud.button_words[0] and "ring" in hud.body_en,
+			"with no staged rival offer a route")
 	hud.press(0)
-	_expect(hud.card_is(g) and hud.buttons == 2 and "TRY AGAIN" in hud.button_words[0] and "JUST DRIVE" in hud.button_words[1],
+	_expect(hud.card_is(g) and hud.button_words.size() == 2 and "TRY AGAIN" in hud.button_words[0] and "JUST DRIVE" in hud.button_words[1],
 			"no lane: retry and exit stay visible")
 	_expect(not g.hint_shown() and not w.intro.has("choice_pick") and w.intro.get("janusz_retry") == 1 and outcomes == ["failed"],
 			"no lane: save only the retry")
@@ -1706,7 +1710,7 @@ func _retry_race() -> void:
 	g.beat.connect(record)
 	g.later_choice()
 	_win_clock(g, First10.LATER_DELAY + 0.5)
-	_expect("START RACE" in r.hud.button_words[0], "stopped rival offers the standing start")
+	_expect(not r.hud.button_words.is_empty() and "START RACE" in r.hud.button_words[0], "stopped rival offers the standing start")
 	r.hud.press(0)
 	_expect(outcomes.back() == "started" and riv.started and riv.called_out < 0, "one tap starts the staged race without a call-out")
 	_win_free(r)

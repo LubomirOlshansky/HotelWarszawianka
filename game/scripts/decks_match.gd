@@ -1336,10 +1336,12 @@ func _draw_ghost() -> void:
 func _draw_result() -> void:
 	var p := _pen
 	var cw := 200.0
-	var ch := 134.0
 	var x := roundf((W - cw) * 0.5)
 	var y := 34.0
 	var r := _result
+	var early := bool(r.get("early", false))
+	var rows := result_footer(y, early)
+	var ch := float(rows["end"]) - y
 	p.card(x, y, cw, ch, Color(Kit.INK, 0.95), Kit.SLATE_L)
 	p.text(_w("r_set"), x + cw * 0.5, y + 4, Kit.LINE, 1, true)
 	var grades: Array = r.get("grades", [])
@@ -1357,25 +1359,34 @@ func _draw_result() -> void:
 	p.text(_w("r_floor"), x + 10, y + 67, Kit.CHALK_D)
 	p.text(avg, x + cw - 10 - Kit.text_w(avg), y + 67, Kit.LINE)
 	var tier := clampi(int(r.get("tier", 0)), 0, 3)
-	p.text(_w("tier%d" % tier), x + cw * 0.5, y + 82, Kit.GOLD, 2, true, true)
-	if bool(r.get("early", false)):
+	p.text(_w("tier%d" % tier), x + cw * 0.5, float(rows["tier"]), Kit.GOLD, 2, true, true)
+	var pay_y := float(rows["pay"])
+	if early:
 		# Why the lowest tier on a warm average: the floor went cold and the DJ took the decks back.
-		p.text(_w("r_dj_back"), x + cw * 0.5, y + 97, Kit.ALERT, 1, true)
+		p.text(_w("r_dj_back"), x + cw * 0.5, float(rows["reason"]), Kit.ALERT, 1, true)
 	if _shown_paid:
-		p.text(_w("r_paid"), x + cw * 0.5, y + 108, Kit.CHALK_D, 1, true)
+		p.text(_w("r_paid"), x + cw * 0.5, pay_y + 2.0, Kit.CHALK_D, 1, true)
 	else:
 		var tip := "+" + Room.say("wallet_chip", [int(r.get("tip", 0))])
 		var rs := "+%d" % int(r.get("respect", 0))
-		p.text(_w("r_tip"), x + 10, y + 106, Kit.CHALK_D)
-		p.text(tip, x + cw - 10 - Kit.text_w(tip), y + 106, Kit.GO)
-		p.text(_w("r_respect"), x + 10, y + 117, Kit.CHALK_D)
-		p.text(rs, x + cw - 10 - Kit.text_w(rs), y + 117, Kit.GO)
+		p.text(_w("r_tip"), x + 10, pay_y, Kit.CHALK_D)
+		p.text(tip, x + cw - 10 - Kit.text_w(tip), pay_y, Kit.GO)
+		p.text(_w("r_respect"), x + 10, pay_y + Kit.PixelFont.LINE, Kit.CHALK_D)
+		p.text(rs, x + cw - 10 - Kit.text_w(rs), pay_y + Kit.PixelFont.LINE, Kit.GO)
 	var bw := 84.0
 	var by := y + ch + 8.0
 	_again_rect = Rect2(W * 0.5 - bw - 6, by, bw, 25).grow(4)
 	_floor_rect = Rect2(W * 0.5 + 6, by, bw, 25).grow(4)
 	p.button(W * 0.5 - bw - 6, by, bw, _w("b_again"), false)
 	p.button(W * 0.5 + 6, by, bw, _w("b_floor"), true)
+
+
+## The grade gets two pixel-font rows including its shadow, then the optional early-end line.
+static func result_footer(y: float, early: bool) -> Dictionary:
+	var tier := y + 78.0
+	var reason: float = tier + 2.0 * Kit.PixelFont.LINE
+	var pay: float = reason + (Kit.PixelFont.LINE if early else 0.0)
+	return {"tier": tier, "reason": reason, "pay": pay, "end": pay + 29.0}
 
 
 ## A number of bars as the receipt shows it: whole, or with a half or quarter.

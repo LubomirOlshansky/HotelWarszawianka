@@ -47,6 +47,7 @@ const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Story := preload("res://scripts/story_quests.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 const BUBBLE := 90
 const DT := 1.0 / 60.0
 
@@ -109,7 +110,7 @@ func _run() -> void:
 		quit(0)
 	else:
 		for p in problems:
-			print("  PROBLEM " + p)
+			print("FAIL: " + p)
 		print("check_rave: %d problems" % problems.size())
 		quit(1)
 
@@ -511,6 +512,7 @@ func _make(g: LaneGraph, origin: Array) -> void:
 	_rv.hud = _hud
 	_rv.dialogue = _talk
 	_rv.wallet = _wallet
+	_rv.invites = {"smola": ["Smoła", "Smoła"], "rave": ["Sekretny rave", "Secret rave"]}
 	_rv.map = map
 	_rv.graph = g
 	_rv.radio = _radio
@@ -524,6 +526,7 @@ func _make(g: LaneGraph, origin: Array) -> void:
 	_rv.setup(world, 7)
 	_rv.set_process(false)
 	_director = Activities.new()
+	_director.wallet = _wallet
 	_director.world_free = func() -> bool: return _world_free
 	_director.add(_rv)
 	_other = Activity.new()
@@ -622,18 +625,28 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(c.tease_in < t0 - 1.5 and c.tease_in > t0 - 2.5, "on a rave night with the world free the timer counts (%.2f of %.2f)" % [c.tease_in, t0])
 	GameTime.BY_DAY = 1.0  # pacing.json's (check_game_time)
 
-	# Mati's nights take turns: Smoła first, he rings straight away.
+	# Once its turn arrives in the story, Mati rings about Smoła ahead of the optional night.
+	_ok(not c.automatic_story("smola"), "Smoła cannot ring during earlier chapters")
+	for id: String in StoryArc.ids():
+		if id == "smola":
+			break
+		_wallet.intro[StoryArc.DONE_KEY + id] = 1
 	c.tease_in = 0.3
 	_frames(0.6)
 	_ok(c.phase == Activity.Phase.RING and c.kind == "smola" and c.next_kind == "rave" and "MATI" in _hud.card and _hud.card_is(c), "the first night is Smoła's: Mati rings at once (%s)" % _hud.card)
 	_ok(not c.busy() and not _director.busy() and not c.idle(), "a ringing phone is not busy, and not idle either")
 	_ok(not c.ring() and not c.tease() and not c.meet_in_person("smola"), "no second call, tease or meeting while it rings")
 	_frames(Rave.RING_LIFE + 0.5)
-	_ok(c.phase == Activity.Phase.IDLE and _hud.card == "" and _toast("Nieodebrane połączenie: Mati"), "a call nobody answers goes, with the missed call's words")
+	var missed := _director.inbox()
+	_ok(c.idle() and _hud.card == "" and missed.size() == 1 and missed[0].story == "smola",
+			"an unanswered Smoła call creates a chapter miss")
+	_ok(StoryArc.presented(_wallet.intro, "smola") and not c.automatic_story("smola") and not _toast("Nieodebrane połączenie: Mati"),
+			"Smoła keeps the SMS and does not use the optional rave toast or ring again")
 	_ok(c.tease_in >= Rave.NEXT_TEASE.x and c.tease_in <= Rave.NEXT_TEASE.y and c.kind == "" and c.password == "" and c.quest_spot == -1, "and LEKTI is 15 to 25 minutes away again, the night forgotten (%.0f s)" % c.tease_in)
 
-	# Then a secret rave: LEKTI on MORDOR FM.
+	# A deferred Smoła leaves the secret rave free to call. The timer can still select Smoła first.
 	_radio.station = 3
+	c.next_kind = "smola"
 	c.tease_in = 0.3
 	_frames(0.6)
 	var pw: String = c.password
@@ -685,7 +698,17 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_hud.press(0)
 	_hud.toasts.clear()
 	_frames(Rave.RING_LIFE + 0.5)
-	_ok(c.idle() and _hud.card == "" and _toast("Nieodebrane połączenie"), "an offer nobody answers goes too")
+	_ok(c.idle() and _hud.card == "" and _hud.toasts.is_empty() and _director.inbox() == missed,
+			"an expired rave offer closes quietly and keeps only the unrelated Smoła miss")
+	c.ring()
+	_frames(Rave.RING_LIFE + 0.5)
+	var both := _director.inbox()
+	_ok(_toast("Nieodebrane połączenie: Mati") and both.size() == 2 and both[0].story == "smola" and both[1].story == "rave",
+			"an unanswered rave ring has its own miss alongside Smoła")
+	_ok(_director.take_from_inbox(c.tag, "smola") and c.kind == "smola", "calling back Smoła selects its invitation")
+	_hud.press(1)
+	var remaining := _director.inbox()
+	_ok(remaining.size() == 1 and remaining[0].story == "rave", "a Smoła callback leaves the optional rave miss intact")
 	_pos = Vector3(1.0e6, 0.0, 1.0e6)
 	c.ring()
 	_hud.press(0)
