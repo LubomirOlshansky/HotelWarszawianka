@@ -781,8 +781,7 @@ const SKINS := [
 	# Plac Bankowy (2026-12-15): Corazzi's west palace ensemble rebuilt as full L3 models
 	# (docs/landmarks/specs/bankowy.md): ratusz + wojewodzki replace merged LoD2[3100] (run),
 	# gielda replaces LoD2[3646]. Wojewodzki has a dark grey sheet roof, ratusz and gielda green copper.
-	{"key": "ratusz", "osm": "Urząd Miasta Stołecznego Warszawy", "model": true,
-			"runs": [[-1556.2, -987.8], [-1581.3, -1004.8], [-1558.7, -1049.5]],
+	{"key": "ratusz", "osm": "Urząd Miasta Stołecznego Warszawy", "model": true, "run": [-1556.2, -987.8],
 			"mode": M_MONUMENT, "wall": "#e6d8b8", "roof": "#74a08d"},
 	{"key": "wojewodzki", "osm": "Mazowiecki Urząd Wojewódzki", "model": true,
 			"mode": M_MONUMENT, "wall": "#e6d8b8", "roof": "#565c62"},

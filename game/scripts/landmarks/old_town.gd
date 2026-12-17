@@ -2703,8 +2703,6 @@ const BANK_TRIM := Color("#eee6d2")       # pale limestone cornices, surrounds a
 const BANK_BASE := Color("#d5c7a7")       # warm sandstone plinths, archivolts and rusticated base
 const BANK_RUSTIC := Color("#dfd7c6")     # pale warm grey-cream ashlar piers (Giełda Street View)
 const BANK_ROOF := Color("#74a08d")       # patinated green copper roofs and dome (3D Tiles)
-const BANK_ROOF_DARK := Color("#5d8475")  # weathered darker copper on south connector (3D Tiles h180)
-const BANK_ROOF_TERRA := Color("#b67a58") # warm terracotta-copper flat porch roof (3D Tiles top)
 const BANK_ROOF_WOJ := Color("#565c62")   # dark grey low-slope sheet roof on Wojewodzki (3D Tiles)
 const BANK_BROWN := Color("#4e3629")      # dark oak-brown wooden window frames (Giełda & Wojewodzki)
 const BANK_DARK := Color("#28323c")       # dark glass and shadowed recesses
@@ -2773,56 +2771,9 @@ func _bank_flagpole(p: Vector2, along: Vector2, y: float, h: float, polish := tr
 		_lbox(1.15, 0.0, 1.1, 0.03, fy0, fym, PAL_SIGNAL_RED, M_STONE, PAL_SIGNAL_RED)
 
 
-## Helper: copper hipped roof with overhanging eaves, ridge cap and hip ridges (matches 3D Tiles).
-func _bank_hip_roof(cu: float, cv: float, hu: float, hv: float, y: float, rise: float,
-		col: Color, overhang := 0.35) -> void:
-	var ou := hu + overhang
-	var ov := hv + overhang
-	_hip(cu, cv, ou, ov, y, rise, col)
-	var short := minf(ou, ov) - 0.15
-	var rhu := ou - short
-	var rhv := ov - short
-	var y_top := y + rise + 0.05
-	var cap_col := col.lightened(0.08)
-	var hip_col := col.darkened(0.18)
-	if rhu >= rhv:
-		var a := _w(cu - rhu, cv)
-		var b := _w(cu + rhu, cv)
-		_beam(Vector3(a.x, y_top, a.y), Vector3(b.x, y_top, b.y), 0.24, cap_col)
-		for su: float in [-1.0, 1.0]:
-			var rp := _w(cu + su * rhu, cv)
-			for sv: float in [-1.0, 1.0]:
-				var ep := _w(cu + su * ou, cv + sv * ov)
-				_beam(Vector3(ep.x, y + 0.05, ep.y), Vector3(rp.x, y_top, rp.y), 0.16, hip_col)
-	else:
-		var a := _w(cu, cv - rhv)
-		var b := _w(cu, cv + rhv)
-		_beam(Vector3(a.x, y_top, a.y), Vector3(b.x, y_top, b.y), 0.24, cap_col)
-		for sv: float in [-1.0, 1.0]:
-			var rp := _w(cu, cv + sv * rhv)
-			for su: float in [-1.0, 1.0]:
-				var ep := _w(cu + su * ou, cv + sv * ov)
-				_beam(Vector3(ep.x, y + 0.05, ep.y), Vector3(rp.x, y_top, rp.y), 0.16, hip_col)
-
-
-## Helper: rectangular stone chimney stack with overhanging dark cap (sunk into roof slope).
-func _bank_chimney(cu: float, cv: float, y0: float, y1: float, hu := 0.52, hv := 0.44) -> void:
-	_lbox(cu, cv, hu, hv, y0, y1 - 0.16, BANK_TRIM, M_STONE, BANK_TRIM)
-	_lbox(cu, cv, hu + 0.1, hv + 0.1, y1 - 0.16, y1, PAL_ROOF_DARK, M_STONE, PAL_ROOF_DARK)
-
-
-## Helper: compact roof vent / aerator / skylight hatch seated cleanly on a roof deck or slope.
-func _bank_roof_vent(cu: float, cv: float, y0: float, h: float, hu := 0.45, hv := 0.55,
-		body := BANK_TRIM, cap := PAL_ROOF_DARK) -> void:
-	_lbox(cu, cv, hu, hv, y0 - 0.25, y0 + h - 0.14, body, M_STONE, body)
-	_lbox(cu, cv, hu + 0.08, hv + 0.08, y0 + h - 0.14, y0 + h, cap, M_STONE, cap)
-
-
-## Helper: dress a classical 3-storey palace wall segment (plinth, belt, hooded piano nobile,
-## framed attic, sill courses, pilasters/lesenes and shadowed overhanging cornice).
+## Helper: dress a classical 3-storey palace wall segment (base + hooded piano nobile + attic).
 func _bank_dress_3fl(p0: Vector2, p1: Vector2, out: Vector2, g: float, eave: float,
-		bays: int, hero: bool, skip_u0 := -1.0, skip_u1 := -1.0,
-		arched_ground := false, gable_alt := false, lesenes := false) -> void:
+		bays: int, hero: bool, skip_u0 := -1.0, skip_u1 := -1.0) -> void:
 	var w := kit_front_out(p0, p1, out)
 	kit_night("public_dark")
 	kit_flat(0.0)  # Profile: public_dark
@@ -2836,41 +2787,30 @@ func _bank_dress_3fl(p0: Vector2, p1: Vector2, out: Vector2, g: float, eave: flo
 	var y_f3 := g + 11.4 if eave > g + 16.0 else g + 10.6
 	var h_f2 := 2.7 if eave > g + 16.0 else 2.4
 	var h_f3 := 1.9 if eave > g + 16.0 else 1.7
-	# Plinth, ground sill band, belt string course with shadow, upper sill courses, main cornice + shade.
-	kit_ledge(0.0, w, g - 0.1, 0.95, BANK_BASE.darkened(0.08), 0.08)
-	kit_ledge(0.0, w, g + 1.1, 0.16, BANK_BASE, 0.06)
-	kit_ledge(0.0, w, y_belt, 0.38, BANK_TRIM, 0.14)
-	kit_shade(0.0, w, y_belt, 0.24, BANK_WALL)
-	kit_ledge(0.0, w, y_f2 - 0.34, 0.14, BANK_TRIM, 0.08)
-	kit_ledge(0.0, w, y_f3 - 0.34, 0.14, BANK_TRIM, 0.08)
+	# Plinth, rusticated base band, belt string course and main cornice.
+	kit_ledge(0.0, w, g - 0.1, 0.85, BANK_BASE.darkened(0.06), 0.06)
+	kit_ledge(0.0, w, y_belt, 0.36, BANK_TRIM, 0.12)
 	kit_cornice(0.0, w, eave - 0.55, BANK_TRIM, 0.55, 0.45)
-	kit_shade(0.0, w, eave - 0.96, 0.34, BANK_WALL)
-	if lesenes and bays >= 3 and step >= 2.8:
-		for k in bays + 1:
-			var lu := margin + float(k) * step
-			if skip_u0 >= 0.0 and lu > skip_u0 - 0.3 and lu < skip_u1 + 0.3:
-				continue
-			kit_lesenes(lu - 0.2, lu + 0.2, y_belt + 0.4, eave - 0.98, 1, BANK_TRIM.darkened(0.03), 0.36)
+	if hero:
+		kit_shade(0.0, w, eave - 0.55, 0.4, BANK_WALL)
 	for k in bays:
 		var u := margin + (k + 0.5) * step
 		if skip_u0 >= 0.0 and u > skip_u0 and u < skip_u1:
 			continue
-		var g_head := Head.ARCH if arched_ground else Head.LINTEL
-		var f2_head := Head.GABLE if (gable_alt and (k % 2 == 1)) else Head.HOOD
 		if hero:
-			kit_tenement_window(u, g + 1.5, 2.3, hw, PAL_WHITE_STONE, BANK_TRIM, g_head, BANK_DARK, Bars.CROSS)
-			kit_tenement_window(u, y_f2, h_f2, hw, PAL_WHITE_STONE, BANK_TRIM, f2_head, BANK_DARK, Bars.CROSS)
+			kit_tenement_window(u, g + 1.5, 2.3, hw, PAL_WHITE_STONE, BANK_TRIM, Head.LINTEL, BANK_DARK, Bars.CROSS)
+			kit_tenement_window(u, y_f2, h_f2, hw, PAL_WHITE_STONE, BANK_TRIM, Head.HOOD, BANK_DARK, Bars.CROSS)
 			kit_casement(u, y_f3, h_f3, hw * 0.92, PAL_WHITE_STONE, BANK_DARK, Bars.CROSS, true, BANK_TRIM)
 		else:
-			kit_tenement_window(u, g + 1.5, 2.2, hw * 0.92, PAL_WHITE_STONE, BANK_TRIM, g_head, BANK_DARK, Bars.CROSS)
-			kit_tenement_window(u, y_f2, h_f2, hw * 0.95, PAL_WHITE_STONE, BANK_TRIM, f2_head, BANK_DARK, Bars.CROSS)
-			kit_casement(u, y_f3, h_f3, hw * 0.88, PAL_WHITE_STONE, BANK_DARK, Bars.CROSS, true, BANK_TRIM)
+			kit_casement(u, g + 1.5, 2.2, hw * 0.92, PAL_WHITE_STONE, BANK_DARK, Bars.MULLION, true)
+			kit_casement(u, y_f2, h_f2, hw * 0.95, PAL_WHITE_STONE, BANK_DARK, Bars.CROSS, true)
+			kit_casement(u, y_f3, h_f3, hw * 0.88, PAL_WHITE_STONE, BANK_DARK, Bars.MULLION, true)
 
 
 ## The Ratusz (Pałac Komisji Rządowej Przychodów i Skarbu): full U-shaped palace massing, green
-## copper hipped roofs with ridge caps, chimneys and roof hatches, dressed 3-storey courtyard & park
-## facades, the mapped Ionic colonnades & porches with roof trophies, the central 6-column
-## Corinthian portico under its triangular pediment, and the wrought-iron courtyard fence.
+## copper hipped roofs, dressed 3-storey courtyard & park facades, the mapped Ionic colonnades &
+## porches with roof trophies, the central 6-column Corinthian portico under its triangular
+## pediment, and the wrought-iron courtyard fence.
 func _build_ratusz(site: Dictionary) -> void:
 	var outline: PackedVector2Array = site["zone"][0]
 	var grown := Geometry2D.offset_polygon(outline, 3.0, Geometry2D.JOIN_MITER)
@@ -2883,7 +2823,7 @@ func _build_ratusz(site: Dictionary) -> void:
 	var mid := _bank_pt(o, a, b, 40.5, 20.0)
 	_g = map.terrain_height(mid.x, mid.y)
 	var g := _g
-	# --- 1. Main U-shaped palace massing and green copper hipped roofs with ridge caps & eaves ---
+	# --- 1. Main U-shaped palace massing and green copper hipped roofs ---
 	_o = o
 	_a = a
 	_b = b
@@ -2892,65 +2832,48 @@ func _build_ratusz(site: Dictionary) -> void:
 	var eave_pav := g + 11.6
 	# Main west block (u 5.6..74.6, v -4.6..10.7) and north-west corner wing (u 0.0..5.6, v 0.0..13.0)
 	_lbox(40.1, 3.05, 34.5, 7.65, g - 0.5, eave_main, BANK_WALL, M_STONE, BANK_ROOF)
-	_bank_hip_roof(40.1, 3.05, 34.5, 7.65, eave_main, 5.2, BANK_ROOF, 0.35)
+	_hip(40.1, 3.05, 34.6, 7.75, eave_main, 5.2, BANK_ROOF)
 	_collide(_rect(40.1, 3.05, 34.5, 7.65))
 	# North-west corner extension (u 0.2..5.6, v 0.2..13.0)
 	_lbox(2.9, 6.6, 2.7, 6.4, g - 0.5, eave_main, BANK_WALL, M_STONE, BANK_ROOF)
-	_hip(2.9, 6.6, 3.0, 6.7, eave_main, 4.4, BANK_ROOF)
+	_hip(2.9, 6.6, 2.8, 6.5, eave_main, 4.4, BANK_ROOF)
 	_collide(_rect(2.9, 6.6, 2.7, 6.4))
 	# North 3-storey courtyard wing (u 0.4..13.0 v 10.7..31.7; u 5.8..13.0 v 31.7..47.0)
 	_lbox(6.7, 21.2, 6.3, 10.5, g - 0.5, eave_wing, BANK_WALL, M_STONE, BANK_ROOF)
-	_bank_hip_roof(6.7, 21.2, 6.3, 10.5, eave_wing, 3.9, BANK_ROOF, 0.3)
+	_hip(6.7, 21.2, 6.4, 10.6, eave_wing, 3.9, BANK_ROOF)
 	_collide(_rect(6.7, 21.2, 6.3, 10.5))
 	_lbox(9.4, 39.35, 3.6, 7.65, g - 0.5, eave_wing, BANK_WALL, M_STONE, BANK_ROOF)
-	_hip(9.4, 39.35, 3.85, 7.9, eave_wing, 3.6, BANK_ROOF)
+	_hip(9.4, 39.35, 3.7, 7.75, eave_wing, 3.6, BANK_ROOF)
 	_collide(_rect(9.4, 39.35, 3.6, 7.65))
 	# North 2-storey connector (v 47.0..69.0) & front colonnade pavilion core (v 69.0..75.2)
 	_lbox(9.6, 58.0, 3.8, 11.0, g - 0.5, eave_pav, BANK_WALL, M_STONE, BANK_ROOF)
-	_bank_hip_roof(9.6, 58.0, 3.8, 11.0, eave_pav, 3.4, BANK_ROOF, 0.28)
+	_hip(9.6, 58.0, 3.9, 11.1, eave_pav, 3.4, BANK_ROOF)
 	_collide(_rect(9.6, 58.0, 3.8, 11.0))
 	_lbox(15.85, 72.1, 8.95, 3.1, g - 0.5, eave_pav, BANK_WALL, M_STONE, BANK_ROOF)
 	# Copper hipped roof covers both pavilion core and outer Ionic colonnade entablature (3D Tiles h270)
-	_bank_hip_roof(17.1, 73.6, 10.9, 4.6, eave_pav, 3.9, BANK_ROOF, 0.3)
+	_hip(17.1, 73.6, 11.1, 4.8, eave_pav, 3.9, BANK_ROOF)
 	_collide(_rect(15.85, 72.1, 8.95, 3.1))
 	# South 3-storey courtyard wing (u 68.0..77.9, v 10.7..46.0) + south garden porch bay (u 77.9..85.1)
 	_lbox(72.95, 28.35, 4.95, 17.65, g - 0.5, eave_wing, BANK_WALL, M_STONE, BANK_ROOF)
-	_bank_hip_roof(72.95, 28.35, 4.95, 17.65, eave_wing, 3.9, BANK_ROOF, 0.3)
+	_hip(72.95, 28.35, 5.05, 17.75, eave_wing, 3.9, BANK_ROOF)
 	_collide(_rect(72.95, 28.35, 4.95, 17.65))
-	# South garden porch (3D Tiles top & h000): flat warm terracotta-copper roof recessed behind pale parapet
-	var eave_garden := eave_pav - 0.2
-	_lbox(81.5, 22.95, 3.6, 5.35, g - 0.5, eave_garden, BANK_WALL, M_STONE, BANK_ROOF_TERRA)
-	kit_roof_parapet(Rect2(77.9, 17.6, 7.2, 10.7), eave_garden - 0.45, eave_garden, eave_garden + 0.55,
-			BANK_TRIM, BANK_LEAD, 0.45)
+	_lbox(81.5, 22.95, 3.6, 5.35, g - 0.5, eave_pav - 0.4, BANK_WALL, M_STONE, BANK_ROOF)
+	_hip(81.5, 22.95, 3.7, 5.45, eave_pav - 0.4, 2.8, BANK_ROOF)
 	_collide(_rect(81.5, 22.95, 3.6, 5.35))
-	# South 2-storey connector (v 46.0..68.9, darker weathered copper in 3D Tiles h180) & colonnade pavilion
-	_lbox(71.3, 57.45, 3.0, 11.45, g - 0.5, eave_pav, BANK_WALL, M_STONE, BANK_ROOF_DARK)
-	_bank_hip_roof(71.3, 57.45, 3.0, 11.45, eave_pav, 3.4, BANK_ROOF_DARK, 0.28)
+	# South 2-storey connector (v 46.0..68.9) & front colonnade pavilion core (v 68.9..75.2)
+	_lbox(71.3, 57.45, 3.0, 11.45, g - 0.5, eave_pav, BANK_WALL, M_STONE, BANK_ROOF)
+	_hip(71.3, 57.45, 3.1, 11.55, eave_pav, 3.4, BANK_ROOF)
 	_collide(_rect(71.3, 57.45, 3.0, 11.45))
 	_lbox(66.3, 72.05, 9.0, 3.15, g - 0.5, eave_pav, BANK_WALL, M_STONE, BANK_ROOF)
-	_bank_hip_roof(65.05, 73.6, 10.95, 4.7, eave_pav, 3.9, BANK_ROOF, 0.3)
+	_hip(65.05, 73.6, 11.15, 4.9, eave_pav, 3.9, BANK_ROOF)
 	_collide(_rect(66.3, 72.05, 9.0, 3.15))
-	# Real chimney stacks (matching 3D Tiles top & h270) with overhanging dark caps
-	for cu: float in [12.0, 23.0, 56.0, 67.0]:
-		_bank_chimney(cu, 3.5, eave_main + 3.0, eave_main + 6.4, 0.58, 0.46)
-	_bank_chimney(4.2, 6.5, eave_main + 2.2, eave_main + 5.6, 0.5, 0.44)
-	for cv: float in [18.5, 29.0, 41.0]:
-		_bank_chimney(7.6, cv, eave_wing + 1.8, eave_wing + 4.9, 0.48, 0.46)
-	for cv: float in [19.0, 31.0, 41.5]:
-		_bank_chimney(72.9, cv, eave_wing + 1.8, eave_wing + 4.9, 0.48, 0.46)
-	# Sloped glazed roof hatches/skylights on main west & courtyard slopes (3D Tiles top & h090)
-	var grad_main := 5.2 / 7.85
-	for su: float in [20.5, 59.5]:
-		kit_pitch_rooflight(Vector3(su, eave_main + 2.55, -0.8), Vector2(1.4, 1.1),
-				Vector2(0.0, grad_main), PAL_DARK_STEEL, BANK_DARK)
-		kit_pitch_rooflight(Vector3(su + 2.0, eave_main + 2.55, 6.9), Vector2(1.3, 1.0),
-				Vector2(0.0, -grad_main), PAL_DARK_STEEL, BANK_DARK)
-	var grad_wing := 3.9 / 5.1
-	kit_pitch_rooflight(Vector3(70.5, eave_wing + 1.9, 24.5), Vector2(1.0, 1.3),
-			Vector2(grad_wing, 0.0), PAL_DARK_STEEL, BANK_DARK)
-	kit_pitch_rooflight(Vector3(10.0, eave_wing + 1.9, 24.5), Vector2(1.0, 1.3),
-			Vector2(-grad_wing, 0.0), PAL_DARK_STEEL, BANK_DARK)
-	# --- 2. Dressed facades on courtyard, colonnade walls, south yard and west park ---
+	# Roof chimneys on main block and side wings
+	for cu: float in [16.0, 29.0, 52.0, 65.0]:
+		_lbox(cu, 2.5, 0.55, 0.55, eave_main + 2.5, eave_main + 6.4, BANK_TRIM, M_STONE, BANK_LEAD)
+	for cv: float in [24.0, 38.0]:
+		_lbox(8.8, cv, 0.5, 0.5, eave_wing + 1.8, eave_wing + 4.8, BANK_TRIM, M_STONE, BANK_LEAD)
+		_lbox(72.9, cv, 0.5, 0.5, eave_wing + 1.8, eave_wing + 4.8, BANK_TRIM, M_STONE, BANK_LEAD)
+	# --- 2. Dressed facades on courtyard, colonnade walls and park rear ---
 	# Main courtyard wings flanking the giant portico (5+5 bays, hero)
 	_bank_dress_3fl(_bank_pt(o, a, b, 13.0, 10.7), _bank_pt(o, a, b, 31.1, 10.7), b, g, eave_main, 5, true)
 	_bank_dress_3fl(_bank_pt(o, a, b, 49.9, 10.7), _bank_pt(o, a, b, 68.0, 10.7), b, g, eave_main, 5, true)
@@ -2965,16 +2888,11 @@ func _build_ratusz(site: Dictionary) -> void:
 		var cw := kit_front_out(side_cfg[0], side_cfg[1], side_cfg[2])
 		kit_night("public_dark")
 		kit_flat(0.0)  # Profile: public_dark
-		kit_ledge(0.0, cw, g - 0.1, 0.9, BANK_BASE.darkened(0.08), 0.08)
-		kit_ledge(0.0, cw, g + 5.2, 0.36, BANK_TRIM, 0.12)
-		kit_shade(0.0, cw, g + 5.2, 0.24, BANK_WALL)
-		kit_ledge(0.0, cw, g + 6.16, 0.14, BANK_TRIM, 0.08)
+		kit_ledge(0.0, cw, g - 0.1, 0.85, BANK_BASE.darkened(0.06), 0.06)
+		kit_ledge(0.0, cw, g + 5.2, 0.34, BANK_TRIM, 0.1)
 		kit_cornice(0.0, cw, eave_pav - 0.5, BANK_TRIM, 0.5, 0.38)
-		kit_shade(0.0, cw, eave_pav - 0.92, 0.32, BANK_WALL)
 		var ccols := kit_rhythm(1.4, cw - 1.4, [1, 1, 1, 1, 1, 1])
-		for cu: float in ccols:
-			kit_tenement_window(cu, g + 1.7, 2.35, 0.68, PAL_WHITE_STONE, BANK_TRIM, Head.LINTEL, BANK_DARK, Bars.CROSS)
-			kit_tenement_window(cu, g + 6.5, 2.4, 0.68, PAL_WHITE_STONE, BANK_TRIM, Head.HOOD, BANK_DARK, Bars.CROSS)
+		kit_casements(ccols, [g + 1.8, g + 6.5], 2.4, 0.68, PAL_WHITE_STONE, BANK_DARK, Bars.CROSS, true, BANK_TRIM)
 	# East walls directly behind the north & south colonnades (clean 2-storey classical rhythm)
 	for pav_cfg: Array in [
 		[_bank_pt(o, a, b, 6.9, 75.2), _bank_pt(o, a, b, 24.8, 75.2), b, 6],
@@ -2986,16 +2904,14 @@ func _build_ratusz(site: Dictionary) -> void:
 		kit_night("public_dark")
 		kit_flat(0.0)  # Profile: public_dark
 		kit_ledge(0.0, pw, g + 1.4, 0.25, BANK_BASE, 0.08)
-		kit_ledge(0.0, pw, g + 5.4, 0.3, BANK_TRIM, 0.1)
-		kit_shade(0.0, pw, g + 5.4, 0.22, BANK_WALL)
+		kit_ledge(0.0, pw, g + 5.4, 0.28, BANK_TRIM, 0.08)
+		var pcols: Array[float] = []
 		var pn: int = pav_cfg[3]
 		for k in pn:
-			var pu := 1.2 + (pw - 2.4) * (float(k) + 0.5) / float(pn)
-			kit_tenement_window(pu, g + 2.0, 2.4, 0.65, PAL_WHITE_STONE, BANK_TRIM, Head.LINTEL, BANK_DARK, Bars.CROSS)
-			kit_tenement_window(pu, g + 6.4, 2.4, 0.65, PAL_WHITE_STONE, BANK_TRIM, Head.HOOD, BANK_DARK, Bars.CROSS)
-	# West park rear facade (19 bays x 3 storeys with hoods, sill courses & shadowed cornice, 3D Tiles h090)
-	_bank_dress_3fl(_bank_pt(o, a, b, 74.6, -4.6), _bank_pt(o, a, b, 5.6, -4.6), -b, g, eave_main, 19, false, -1.0, -1.0, false, false, false)
-	# South yard facade (8 bays x 3 storeys flanking the south garden porch, 3D Tiles h000 & h045)
+			pcols.append(1.2 + (pw - 2.4) * (float(k) + 0.5) / float(pn))
+		kit_casements(pcols, [g + 2.0, g + 6.4], 2.4, 0.65, PAL_WHITE_STONE, BANK_DARK, Bars.CROSS, true, BANK_TRIM)
+	# West park rear facade (non-hero, 19 bays x 3 storeys) and south yard facade
+	_bank_dress_3fl(_bank_pt(o, a, b, 74.6, -4.6), _bank_pt(o, a, b, 5.6, -4.6), -b, g, eave_main, 19, false)
 	_bank_dress_3fl(_bank_pt(o, a, b, 77.9, 10.7), _bank_pt(o, a, b, 77.9, 46.0), a, g, eave_wing, 8, false, 7.0, 18.0)
 	# Courtyard wrought-iron fence along Plac Bankowy (leaving a wide central drive entrance)
 	_o = o
