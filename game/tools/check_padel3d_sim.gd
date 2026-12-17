@@ -11,7 +11,8 @@ const AI_ERROR_REASONS: Array[StringName] = [&"Net", &"Out of court", &"Long", &
 ## How the original's computer players play, counted on 600 points a level: the share of balls met off
 ## the glass, the share met in the air, the share of lobs answered in the air, seconds between hits.
 const PLAY: Array[Array] = [[0.270, 0.504, 0.97, 1.19], [0.262, 0.542, 0.97, 1.14], [0.265, 0.582, 0.97, 1.08]]
-const REFERENCE_DOUBLE_BOUNCE: Array[float] = [80.8, 84.5, 87.0]
+## From the same 600 points a level (a first sample of about 200 said 80.8, 84.5 and 87.0).
+const REFERENCE_DOUBLE_BOUNCE: Array[float] = [80.1, 84.0, 83.2]
 var failures: PackedStringArray = []
 
 
@@ -27,6 +28,7 @@ func _initialize() -> void:
 	_forecast_and_cost()
 	_replay()
 	_matches()
+	_with_a_person()
 	_soak()
 	for failure: String in failures:
 		printerr(failure)
@@ -839,6 +841,33 @@ func _legal_finish(sim: Match) -> bool:
 
 
 ## High-speed broad coverage including seams, the net, exposed edges and high exits.
+## A steady hand (each ball released 17 ticks early) must get the original's long rallies: 10.9, 16.4
+## and 18.6 hits. Ours are still about a quarter shorter; the floor keeps them from shrinking again.
+func _with_a_person() -> void:
+	for level: int in range(3):
+		var hits: int = 0
+		var points: int = 0
+		for seed_value: int in range(1, 13):
+			var sim := Match.new(&"quick", seed_value, level)
+			var seq: int = 0
+			var released: int = -1
+			while sim.phase != &"over" and sim.tick < 400000:
+				if sim.phase == &"ready" and sim.score.server() == 0 and sim.tick % 30 == 0:
+					seq += 1
+				elif sim.phase == &"rally" and sim.receiver == 0 and released < sim._last_hit_tick:
+					var eta: int = sim.contact_eta(0)
+					if eta > 0 and eta <= 17:
+						seq += 1
+						released = sim.tick
+				for event: Dictionary in sim.step({0: {"seq": seq, "shot": &"drive", "aim_x": sin(seq * 7.3) * 0.8, "depth": 0.69, "power": 0.66}}):
+					if event.type == &"point":
+						points += 1
+						hits += int(event.hits)
+		var mean: float = float(hits) / points
+		print("With a person, level %d: %d points, %.1f hits a rally (%.1f)" % [level, points, mean, [10.9, 16.4, 18.6][level]])
+		_expect(mean >= [6.5, 9.5, 11.5][level], "Rallies with a person are too short at level %d: %.1f" % [level, mean])
+
+
 func _soak() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 225049

@@ -39,6 +39,8 @@ const GOOD_LOB: float = 6.4
 const LEAVES_DEEP: float = 3.5
 const HALF_VOLLEY: float = 1.6
 const STEP_ASIDE: float = 0.55
+## The part of a misread that ends on the player's own body.
+const INTO_BODY: float = 0.012
 ## How far from the ball's line a player has to stand not to be hit by it.
 const CLEAR_OF_BODY: float = 0.34
 ## A lob is met in the air whenever it can be, with the arm not quite at its full reach.
@@ -68,7 +70,7 @@ const AIMS: Dictionary = {
 	&"volley": [0.56, 3.8, 8.0, [1.0, 1.0, 1.0]],
 	&"slice": [0.17, 4.9, 7.6, [0.36, 0.38, 0.40]],
 	&"lob": [0.55, 4.2, 8.2, [0.78, 0.78, 0.78]],
-	&"drop": [0.72, 1.6, 2.6, [0.22, 0.24, 0.26]],
+	&"drop": [0.72, 1.9, 2.9, [0.24, 0.26, 0.28]],
 	&"smash": [0.13, 2.8, 5.6, [0.66, 0.78, 0.94]],
 	&"bandeja": [0.27, 6.8, 8.5, [0.42, 0.56, 0.72]],
 	&"vibora": [0.79, 6.7, 8.3, [0.42, 0.58, 0.75]],
@@ -777,7 +779,7 @@ func _out_of_the_way(index: int) -> Vector2:
 	var target: Vector2 = _plan_position
 	var at: Vector2 = players[index].position
 	var overhead: bool = last_stroke == &"smash" or last_stroke == &"vibora" or last_stroke == &"bandeja"
-	if absf(ball.velocity.z) < 1.0 or not (overhead or bounces > 0) or (humans[index] and (after_glass or bounces == 0)):
+	if serving or absf(ball.velocity.z) < 1.0 or not (overhead or bounces > 0) or (humans[index] and (after_glass or bounces == 0)):
 		return target
 	var until: float = (at.y - ball.position.z) / ball.velocity.z
 	if until <= 0.0 or until > 0.6 or ball.position.y + ball.velocity.y * until - 4.9 * until * until > 1.75:
@@ -856,7 +858,7 @@ func _plan() -> void:
 				if front <= front_limit:
 					var lateral: float = absf(absf(p.x - rest.x) - slot.x)
 					var wait: float = available + front * 0.5 + lateral * 0.4
-					if lateral <= 0.18 and wait < stationary_cost and (humans[index] or absf(p.x - rest.x) > CLEAR_OF_BODY):
+					if lateral <= 0.18 and wait < stationary_cost and absf(p.x - rest.x) > CLEAR_OF_BODY:
 						stationary_cost = wait
 						stationary_player = index
 						stationary_met = p.x
@@ -864,7 +866,7 @@ func _plan() -> void:
 				continue
 			var drift: Vector2 = athlete.velocity * minf(available, 0.12) * 0.5
 			var start: Vector2 = athlete.position + drift
-			var arm: float = slot.x if humans[index] else maxf(slot.x, CLEAR_OF_BODY + 0.08)
+			var arm: float = maxf(slot.x, CLEAR_OF_BODY + 0.08)
 			var goal := Vector2(clampf(p.x + arm, -4.74, 4.74), goal_z)
 			var other := Vector2(clampf(p.x - arm, -4.74, 4.74), goal_z)
 			var distance: float = goal.distance_to(start)
@@ -880,7 +882,7 @@ func _plan() -> void:
 			if p.y > AI_HIGHEST:
 				continue
 			# Everyone runs back under a lob and lets a deep ball come off the glass.
-			anchor_cost = anchor_cost * (0.0 if p.y > 1.55 and predicted_bounces == 0 else 0.5) \
+			anchor_cost = anchor_cost * (0.0 if last_stroke == &"drop" or (p.y > 1.55 and predicted_bounces == 0) else 0.5) \
 				+ (HALF_VOLLEY if rushed else 0.0)
 			if last_stroke == &"lob" and predicted_bounces > 0:
 				anchor_cost += LOB_BOUNCES
@@ -899,8 +901,8 @@ func _plan() -> void:
 		destination = players[choice].position
 		met = stationary_met
 	if choice >= 0 and not humans[choice] and _misread():
-		# Comes up half a step short of the ball's line.
-		destination.x += signf(destination.x - met) * 0.5
+		# Comes up half a step short of the ball's line, or now and then runs right into it.
+		destination.x = met if difficulty < 2 and _ai_read < INTO_BODY and not humans.has(true) else destination.x + signf(destination.x - met) * 0.5
 	_set_plan(choice, destination)
 
 
@@ -1046,7 +1048,7 @@ func _return_ball(index: int, command: Dictionary, relative: Vector2, slot: Vect
 		var run: Vector2 = athlete.velocity / Player.TOP_SPEED
 		var reach: float = clampf((absf(relative.x) - slot.x) / 0.25, -1.0, 1.0)
 		face_error.x = -side * (run.x * 0.039 + signf(relative.x) * reach * 0.038)
-		face_error.y = -(0.030 if humans.has(true) else [0.105, 0.050, 0.030][difficulty]) * timing - 0.010 * run.length() - 0.010 * stretch
+		face_error.y = -(0.012 if humans.has(true) else [0.085, 0.035, 0.005][difficulty]) * timing - 0.005 * run.length() - 0.005 * stretch
 		if kind == &"drop":
 			# A late brush opens the face toward the sideline on an acute angle.
 			var open_face: float = maxf(0.0, timing) * [0.26, 0.20, 0.19][difficulty]

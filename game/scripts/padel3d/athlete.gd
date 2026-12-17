@@ -53,6 +53,7 @@ var _id: Dictionary[StringName, int] = {}
 var _rest: Dictionary[StringName, Vector3] = {}
 var _feet: Array[Foot] = [Foot.new(), Foot.new()]
 var _last_foot := 0
+var _stance := PackedFloat32Array()
 var _was_speed := Vector2.ZERO
 ## The speed the body shows: the rules may stop a player dead when a point ends.
 var _eased := Vector2.ZERO
@@ -256,9 +257,8 @@ func _home(f: Foot, ahead: float) -> Vector3:
 	var width := lerpf(HOME, lerpf(0.19, 0.02, across * across), smoothstep(2.0, 4.8, pace))
 	var stand := Vector3(width * f.out, 0.0, 0.0)
 	if _key != &"" and _weight > 0.0:
-		var s := motion.swing(_key).stance
 		var k := 0 if f.out > 0 else 2
-		stand = stand.lerp(Vector3(s[k], 0.0, s[k + 1]), _weight)
+		stand = stand.lerp(Vector3(_stance[k], 0.0, _stance[k + 1]), _weight)
 	var drift := Vector3(speed.x, 0.0, speed.y) * (ahead / TICKS + 0.065)
 	var at := _world(stand) + drift
 	at.y = 0.0
@@ -268,7 +268,7 @@ func _home(f: Foot, ahead: float) -> Vector3:
 func _home_turn(f: Foot) -> float:
 	var turn := -HOME_TURN * f.out
 	if _key != &"" and _weight > 0.0:
-		turn = lerp_angle(turn, motion.swing(_key).stance[4 if f.out > 0 else 5], _weight)
+		turn = lerp_angle(turn, _stance[4 if f.out > 0 else 5], _weight)
 	return turn
 
 
@@ -281,7 +281,21 @@ func _lift(f: Foot, length: float, hop := false) -> void:
 	f.hop = hop
 
 
+## The stance the feet step into. It slides over when the stroke changes, so a foot in the air does
+## not jump to the other side's stance.
+func _settle(ticks: float) -> void:
+	if _key == &"":
+		return
+	var want: PackedFloat32Array = motion.swing(_key).stance
+	if _stance.is_empty() or _weight <= 0.0:
+		_stance = want.duplicate()
+		return
+	for i in _stance.size():
+		_stance[i] = move_toward(_stance[i], want[i], 0.035 * ticks)
+
+
 func _walk(ticks: float) -> void:
+	_settle(ticks)
 	var pace := speed.length()
 	for n in 2:
 		var f := _feet[n]
