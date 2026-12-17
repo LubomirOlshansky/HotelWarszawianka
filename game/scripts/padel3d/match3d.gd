@@ -32,6 +32,8 @@ const MAX_TICKS := 12
 const BAR_TICKS := 108.0
 ## "Hit now" comes this long before the best release.
 const CUE_TICKS := 29
+## The steady player's rest between two shots, in ticks so that it plays alike at any frame rate.
+const AUTO_WAIT := 90
 ## The winners raise an arm this long after the point.
 const CHEER_AFTER := 22
 ## Holding the button is answered with "release" only this close to the contact.
@@ -157,7 +159,7 @@ var _auto_seq := 0
 var _wall := false
 var _wall_hit := -1
 var _wall_to := -1
-var _auto_wait := 0
+var _auto_at := -AUTO_WAIT
 
 
 func enter(match_info: Dictionary) -> void:
@@ -1144,11 +1146,10 @@ static func _points(mine: int, theirs: int) -> String:
 
 ## The check's own hand: serves after a beat and releases 17 ticks before contact.
 func _auto() -> Dictionary:
-	_auto_wait = maxi(_auto_wait - 1, 0)
 	var eta: int = sim.contact_eta(0) if sim.has_method("contact_eta") else 17
 	var serve := sim.phase == &"ready" and sim.score.server() == 0
-	if _auto_wait <= 0 and (serve or (sim.phase == &"rally" and eta >= 0 and eta <= 18)):
+	if absi(sim.tick - _auto_at) >= AUTO_WAIT and (serve or (sim.phase == &"rally" and eta >= 0 and eta <= 18)):
 		_auto_seq += 1
-		_auto_wait = 45
+		_auto_at = sim.tick
 		return {"seq": _auto_seq, "shot": &"drive", "aim_x": sin(_auto_seq * 2.3) * 0.7, "depth": 0.69, "power": 0.62}
 	return {"seq": _auto_seq}
