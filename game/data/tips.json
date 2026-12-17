@@ -3,7 +3,7 @@
 	"kicker": ["Wskazówka", "Tip"],
 	"bar": {"building": ["Budujemy Warszawę… %d%%", "Building Warsaw… %d%%"], "queued": ["Ruszysz, gdy miasto będzie gotowe", "You'll go when the city is ready"], "tap": ["DOTKNIJ, BY JECHAĆ", "TAP TO DRIVE"]},
 	"tips": [
-		{"tag": "flown", "pl": "Skończ rozdział Kebabula, żeby odblokować HELI.", "en": "Finish Kebabulo’s chapter to unlock HELI.", "kind": ["Śmigłowiec", "Helicopter"]},
+		{"tag": "flown", "pl": "Ukończ rozdział Kebabula, żeby odblokować HELI.", "en": "Finish Kebabulo’s chapter to unlock HELI.", "kind": ["Śmigłowiec", "Helicopter"]},
 		{"tag": "raced", "pl": "Sześciu rywali krąży po mieście. Pokonaj ich w dowolnej kolejności.", "en": "Six rivals cruise the city. Beat them in any order.", "kind": ["Wyścigi", "Races"]},
 		{"tag": "", "pl": "Zgubiłeś ich pod mostem? Taki był plan.", "en": "Lost them under a bridge? That was the plan.", "kind": ["Policja", "Police"]},
 		{"tag": "chased", "pl": "Policja nie daje mandatów. Zatrzymaj się albo odjedź na 100 m.", "en": "The police never fine you. Stop, or get 100 m away.", "kind": ["Policja", "Police"]},

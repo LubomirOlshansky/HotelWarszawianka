@@ -237,13 +237,16 @@ var _quests_btn: Button
 ## Design system v2 (13 Dec, the mock-up "map-before-after"): MAPA / ZADANIA / KOLEKCJA on top in
 ## one pill (ZADANIA is `_quests_btn`, its badge on it), filter chips bottom left instead of the
 ## legend card, the sun / moon look switch left of the clock.
-var _tabs: PanelContainer
+var _tabs: ScrollContainer
+var _tab_bar: PanelContainer
 var _map_tab: Button
 var _coll_btn: Button
 var _chips: Array[Button] = []
 var _chip_bar: PanelContainer
 var _hold_hint: Label
-var _look_btn: Button
+var _look_btn: PanelContainer
+var _looks: Array[Button] = []
+var _clock_label: Label
 ## The chip on: "" everything, "story" the questlines (and the main line), "job" the side jobs.
 var filter := ""
 ## The night look is on (the saved setting; `apply_look` paints it, `look_toggled` asks for it).
@@ -334,14 +337,13 @@ func _build() -> void:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.draw.connect(_paint)
 	add_child(_overlay)
-	_close = _round_button("✕", UiKit.INK)
+	_close = UiKit.icon_button("close", pt)
 	_close.name = "close"
 	_close.pressed.connect(close)
 	add_child(_close)
-	_clock_btn = _round_button("", UiKit.INK)
-	_clock_btn.name = "clock"
-	_clock_btn.add_theme_font_size_override("font_size", _px(T_SUB + 2.0))
-	_clock_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_clock_btn = Button.new()
+	_clock_btn.focus_mode = Control.FOCUS_NONE
+	_clock_label = UiKit.line(_clock_btn, UiKit.CLOCK_WORDS, pt, UiKit.T_META, 600, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, UiKit.TRACKING * 0.5)
 	_clock_btn.pressed.connect(_clock_tapped)
 	# F 2026-11-20: a sun or a moon left of the time (clock_dial.gd draws both)
 	_clock_icon = Control.new()
@@ -350,7 +352,8 @@ func _build() -> void:
 		var c: Dictionary = tod.local_clock() if tod != null else {}
 		var night := tod != null and tod.has_method("sun_times") \
 				and ClockDial.phase(float(c.get("hour", 12.0)), tod.sun_times()) == "clock_night"
-		ClockDial.draw_sun_or_moon(_clock_icon, _clock_icon.size * 0.5, 7.0 * pt, night, pt))
+		_clock_icon.draw_texture_rect(UiKit.mark("moon" if night else "sun", roundi(_clock_icon.size.x)),
+				Rect2(Vector2.ZERO, _clock_icon.size), false, UiKit.GOLD))
 	_clock_btn.add_child(_clock_icon)
 	add_child(_clock_btn)
 	_build_picker()
@@ -363,28 +366,34 @@ func _build() -> void:
 	_next.visible = false
 	_next.pressed.connect(_next_tapped)
 	add_child(_next)
-	_tabs = _pill("tabs")
-	var row := _tabs.get_child(0) as HBoxContainer
+	_tabs = ScrollContainer.new()
+	_tabs.name = "tabs"
+	_tabs.follow_focus = true
+	_tabs.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_tabs.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_tab_bar = UiKit.pill_bar(pt)
+	_tabs.add_child(_tab_bar)
+	var row := HBoxContainer.new()
+	_tab_bar.add_child(row)
 	var mw: Array = QuestBook.words("tab_map")
-	_map_tab = _tab_button(Lang.pick(str(mw[0]), str(mw[1])), true)
+	_map_tab = _hub_button(Lang.pick(str(mw[0]), str(mw[1])), 0)
 	_map_tab.name = "tab_map"
 	_map_tab.pressed.connect(func() -> void:
 		if _screen.visible:
 			close_screen())
 	row.add_child(_map_tab)
 	var qw: Array = QuestBook.words("quests")
-	_quests_btn = _tab_button(Lang.pick(str(qw[0]), str(qw[1])), false)
+	_quests_btn = _hub_button(Lang.pick(str(qw[0]), str(qw[1])), 1)
 	_quests_btn.name = "quests"
 	_quests_btn.pressed.connect(func() -> void:
 		# Never back on KOLEKCJA (that tab has its own button; review 13).
 		open_screen(QuestBook.TABS[0] if _screen != null and _screen.tab == "collection" else ""))
 	row.add_child(_quests_btn)
 	var cw: Array = QuestBook.words("tab_collection")
-	_coll_btn = _tab_button(Lang.pick(str(cw[0]), str(cw[1])), false)
+	_coll_btn = _hub_button(Lang.pick(str(cw[0]), str(cw[1])), 2)
 	_coll_btn.name = "tab_collection"
 	_coll_btn.pressed.connect(func() -> void: open_screen("collection"))
 	row.add_child(_coll_btn)
-	(_tabs.get_theme_stylebox("panel") as StyleBoxFlat).set_content_margin_all(3.0 * pt)
 	row.add_theme_constant_override("separation", 0)
 	add_child(_tabs)
 	# The filter chips (the legend's marks on them): everything, the questlines, the side jobs, in
@@ -392,7 +401,7 @@ func _build() -> void:
 	_chip_bar = _pill("chips")
 	# v3: separate round pills on the map, no dark bar behind them.
 	_chip_bar.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	(_chip_bar.get_child(0) as HBoxContainer).add_theme_constant_override("separation", _px(6))
+	(_chip_bar.get_child(0) as HBoxContainer).add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
 	add_child(_chip_bar)
 	for pick: Array in [["", "chip_all"], ["story", "chip_story"], ["job", "tab_jobs"]]:
 		var w: Array = QuestBook.words(str(pick[1]))
@@ -423,47 +432,18 @@ func _build() -> void:
 	_hold_hint.add_theme_color_override("font_outline_color", UiKit.CARD_SOLID)
 	_hold_hint.add_theme_constant_override("outline_size", _px(4))
 	add_child(_hold_hint)
-	_look_btn = _round_button("", UiKit.INK)
+	_look_btn = UiKit.pill_bar(pt)
 	_look_btn.name = "map_look"
-	_look_btn.tooltip_text = ""
-	_look_btn.custom_minimum_size = Vector2(84.0, UiKit.HIT_MIN) * pt
-	var look_mark := Control.new()
-	look_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	look_mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	look_mark.draw.connect(func() -> void:
-		# v3: a two-way switch, sun | moon, the look on show on a gold half.
-		var half := Vector2(look_mark.size.x * 0.5, look_mark.size.y)
-		var inset := 3.0 * pt
-		var on := Rect2(Vector2(half.x if night_look else 0.0, 0.0) + Vector2.ONE * inset, half - Vector2.ONE * inset * 2.0)
-		look_mark.draw_style_box(UiKit.box(UiKit.GOLD, UiKit.GOLD, pt, UiKit.R_PILL, 0.0), on)
-		# The chosen half's glyph in ON_GOLD on the gold, the other in SUB (mock: ☀ | ☾).
-		var r := 8.0 * pt
-		var sun := Vector2(half.x * 0.5, half.y * 0.5)
-		var sc := UiKit.SUB if night_look else UiKit.ON_GOLD
-		for k in 8:
-			var ra := TAU * k / 8.0
-			look_mark.draw_line(sun + Vector2.from_angle(ra) * r * 0.75, sun + Vector2.from_angle(ra) * r * 1.05, sc, 1.5 * pt, true)
-		look_mark.draw_circle(sun, r * 0.5, sc)
-		var moon := Vector2(half.x * 1.5, half.y * 0.5)
-		look_mark.draw_circle(moon, r * 0.85, UiKit.ON_GOLD if night_look else UiKit.SUB)
-		look_mark.draw_circle(moon + Vector2(r * 0.42, -r * 0.3), r * 0.72, UiKit.GOLD if night_look else UiKit.CARD_SOLID))
-	_look_btn.add_child(look_mark)
-	_look_btn.pressed.connect(func() -> void:
-		# The saved setting (settings.gd `map_night`): hud.gd's `set_map_night` repaints both maps.
-		var on := not night_look
-		night_look = on
-		look_toggled.emit(on)
-		if hud != null and hud.map_settings != null:
-			hud.map_settings.map_look_chosen = true
-			hud.map_settings.map_night = on
-			hud.set_map_night(on)  # the first choice may not change map_night (no signal)
-			hud.map_settings.save()
-		else:
-			apply_look(on)
-		look_mark.queue_redraw()
-		var lw: Array = QuestBook.words("map_night" if on else "map_light")
-		_unselect()  # a message, never a place card with the last place's buttons (review 08)
-		_say([str(lw[0]), str(lw[1])]))
+	var looks := HBoxContainer.new()
+	looks.add_theme_constant_override("separation", 0)
+	_look_btn.add_child(looks)
+	_looks.clear()
+	for key: String in ["sun", "moon"]:
+		var b := UiKit.icon_button(key, pt, UiKit.SMALL_ICON)
+		b.name = key
+		b.pressed.connect(_choose_look.bind(key == "moon"))
+		looks.add_child(b)
+		_looks.append(b)
 	add_child(_look_btn)
 	_car_btn = Button.new()
 	_car_btn.name = "my_car"
@@ -491,16 +471,11 @@ func _build() -> void:
 	_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_badge.add_theme_font_size_override("font_size", _px(T_SUB))
+	_badge.add_theme_font_size_override("font_size", _px(UiKit.T_LABEL))
 	_badge.add_theme_font_override("font", UiKit.font_for(600))
-	_badge.add_theme_color_override("font_color", UiKit.ON_ALERT)  # 5.6:1 on ALERT (review 25)
-	var bb := StyleBoxFlat.new()
-	bb.bg_color = NEW_RED
-	bb.set_corner_radius_all(_px(11))
-	bb.border_color = UiKit.ON_GOLD
-	bb.set_border_width_all(_px(2))
-	_badge.add_theme_stylebox_override("normal", bb)
-	_badge.custom_minimum_size = Vector2(22.0, 22.0) * pt
+	_badge.add_theme_color_override("font_color", UiKit.ON_GOLD)
+	_badge.add_theme_stylebox_override("normal", UiKit.box(UiKit.BADGE_FILL, Color.TRANSPARENT, pt, UiKit.BADGE_D * 0.5, 0.0, 0.0))
+	_badge.custom_minimum_size = Vector2.ONE * _px(UiKit.BADGE_D)
 	_badge.visible = false
 	_quests_btn.add_child(_badge)
 	_note = _card(["", ""], [T_SUB, T_SUB])
@@ -613,9 +588,12 @@ func apply_look(night: bool, animate := true) -> void:
 		_paper.color = MapArt.OFF_MAP.lerp(MapArt.OFF_MAP_NIGHT, weight)
 	# The switch's own state and icon follow every caller, not only its press (review 26).
 	night_look = night
-	if _look_btn != null:
-		for c: Node in _look_btn.get_children():
-			(c as CanvasItem).queue_redraw()
+	for i in _looks.size():
+		var selected := i == int(night)
+		var b := _looks[i]
+		UiKit.face(b, pt, UiKit.GOLD if selected else Color.TRANSPARENT, Color.TRANSPARENT,
+				UiKit.TOUCH * 0.5 - UiKit.INSET, UiKit.INSET)
+		(b.get_child(0) as TextureRect).modulate = UiKit.ON_GOLD if selected else UiKit.SECONDARY_INK
 	var target := 1.0 if night else 0.0
 	if animate and is_visible_in_tree():
 		_look_tween = create_tween()
@@ -752,16 +730,8 @@ func _clock_tapped() -> void:
 ## The clock now on the watch, the clock button (SELECTED while its picker is open, its sun or
 ## moon) and the look buttons (the look the sun makes now SELECTED).
 func _show_time() -> void:
-	_clock_btn.text = _clock_words()
-	UiKit.style_button(_clock_btn, UiKit.Kind.SELECTED if _picker.visible else UiKit.Kind.SECONDARY, pt, T_SUB + 2.0, UiKit.R_PILL)
-	# F 2026-11-20: a pill over the map is a solid dark card, never see-through (open: gold edge).
-	var edge := UiKit.GOLD if _picker.visible else UiKit.EDGE_STRONG
-	for st in ["normal", "hover", "pressed", "hover_pressed"]:
-		var cb := UiKit.box(UiKit.CARD_SOLID, edge, pt, UiKit.R_PILL, 1.5 if _picker.visible else 1.0, 4.0)
-		# Room for the sun / moon on the left and air on the right (iPhone 14 Dec: the time touched the edge).
-		cb.content_margin_left = CLOCK_ICON_ROOM * pt
-		cb.content_margin_right = 16.0 * pt
-		_clock_btn.add_theme_stylebox_override(st, cb)
+	_clock_label.text = _clock_words()
+	UiKit.face(_clock_btn, pt, UiKit.NIGHT_CARD, UiKit.GOLD if _picker.visible else UiKit.LINE2)
 	_clock_icon.queue_redraw()
 	if tod == null or not tod.has_method("sun_times"):
 		return
@@ -792,17 +762,25 @@ func _hour_picked(hour: float) -> void:
 	print("full map: watch set %.2f, now %s" % [hour, _clock_words()])
 
 
-func _round_button(text: String, ink: Color) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", _px(22))
-	b.add_theme_color_override("font_color", ink)
-	for s in ["normal", "hover", "pressed", "focus"]:
-		var sb := _box(0.94 if s != "pressed" else 1.0)
-		sb.set_corner_radius_all(_px(UiKit.HIT_MIN))  # v3: round (✕) and pill (clock, look) ends
-		b.add_theme_stylebox_override(s, sb)
-	b.custom_minimum_size = Vector2.ONE * UiKit.HIT_MIN * pt
+func _choose_look(night: bool) -> void:
+	if night == night_look:
+		return
+	night_look = night
+	look_toggled.emit(night)
+	if hud != null and hud.map_settings != null:
+		hud.map_settings.map_look_chosen = true
+		hud.map_settings.map_night = night
+		hud.map_settings.save()  # map_night_changed already repainted both maps
+	else:
+		apply_look(night)
+
+
+## Hub tabs reserve the count even when there is no new quest.
+func _hub_button(word: String, i: int) -> Button:
+	var b := UiKit.pill_button(word, pt, UiKit.T_SUB * Access.text_scale, UiKit.TRACKING, UiKit.INSET)
+	b.toggle_mode = false
+	b.custom_minimum_size.x = maxf(b.custom_minimum_size.x + (UiKit.SMALL_ICON * pt if i == 1 else 0.0),
+			_px(UiKit.HUB_WIDTHS[i]))
 	return b
 
 
@@ -859,18 +837,10 @@ func _chip_fill(c: Button, chosen: bool) -> void:
 ## Map hub v3: the header's switch is one segmented pill: the tab on show a gold segment, the
 ## others its words alone on the pill (Witcher / Mafia hubs: the bar stays put on every tab).
 func _seg_style(b: Button, on: bool) -> void:
-	var boxes := UiKit.button_boxes(UiKit.Kind.PRIMARY if on else UiKit.Kind.SECONDARY, pt, UiKit.R_PILL)
-	for st: String in boxes:
-		var sb := (boxes[st] as StyleBoxFlat).duplicate() as StyleBoxFlat
-		if not on:
-			sb.bg_color = Color(UiKit.GOLD, 0.12) if st in ["pressed", "hover_pressed"] else Color.TRANSPARENT
-			sb.set_border_width_all(0)
-		sb.content_margin_left = 14.0 * pt
-		sb.content_margin_right = 14.0 * pt + (BADGE_ROOM * pt if b == _quests_btn and _badge != null and _badge.visible else 0.0)
-		b.add_theme_stylebox_override(st, sb if st != "focus" else StyleBoxEmpty.new())
-	var ink := UiKit.ON_GOLD if on else UiKit.SUB
-	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(c, ink)
+	UiKit.face(b, pt, UiKit.GOLD if on else Color.TRANSPARENT, Color.TRANSPARENT, UiKit.TOUCH * 0.5 - UiKit.INSET, UiKit.INSET)
+	var l := b.get_child(0) as Label
+	l.add_theme_color_override("font_color", UiKit.ON_GOLD if on else UiKit.SECONDARY_INK)
+	l.offset_right = -_px(UiKit.SMALL_ICON) if b == _quests_btn and _badge.visible else 0
 
 
 ## The header's tab from what is on show: MAPA, or the screen's ZADANIA / KOLEKCJA.
@@ -1021,19 +991,19 @@ func _fit() -> void:
 	_show_hub_tab()
 	_close.size = _close.custom_minimum_size
 	_close.position = Vector2(s.end.x - _close.size.x, s.position.y + 10.0 * pt)  # v3: flush with the safe edge
-	_clock_btn.text = _clock_words()
-	_clock_btn.size = Vector2.ZERO
-	_clock_btn.size = Vector2(maxf(_clock_btn.get_combined_minimum_size().x, 112.0 * pt), _close.size.y)
-	_clock_icon.position = Vector2(8.0 * pt, 0.0)
-	_clock_icon.size = Vector2(22.0 * pt, _clock_btn.size.y)
+	_clock_label.text = _clock_words()
+	_clock_btn.size = Vector2(_px(UiKit.CLOCK_WIDTH), _close.size.y)
+	_clock_icon.position = (UiKit.CLOCK_ART.position * pt).round()
+	_clock_icon.size = (UiKit.CLOCK_ART.size * pt).round()
 	_clock_icon.queue_redraw()
 	_clock_btn.position = Vector2(_close.position.x - m - _clock_btn.size.x, _close.position.y)
-	_look_btn.size = _look_btn.custom_minimum_size
+	_look_btn.size = _look_btn.get_combined_minimum_size()
 	_look_btn.position = Vector2(_clock_btn.position.x - m - _look_btn.size.x, _close.position.y)
 	_look_btn.visible = not _picker.visible and on_map
 	# The tab bar: centred in the safe area, or as far right as fits left of the look switch.
 	_tabs.reset_size()
-	_tabs.size = _tabs.get_combined_minimum_size()
+	var tab_size := _tab_bar.get_combined_minimum_size()
+	_tabs.size = Vector2(minf(tab_size.x, _look_btn.position.x - m - s.position.x), tab_size.y)
 	var tx := s.position.x + (s.size.x - _tabs.size.x) * 0.5
 	# PT-84: the look switch's slot is kept on every tab, so the switch never jumps between tabs.
 	tx = minf(tx, _look_btn.position.x - m - _tabs.size.x)
@@ -1050,7 +1020,7 @@ func _fit() -> void:
 	_car_btn.position = s.end - Vector2(0.0, 6.0 * pt) - _car_btn.size
 	_badge.size = _badge.custom_minimum_size
 	# Inside ZADANIA's own box (review 12), v3: inline after its word, centred (mock 1-mapa).
-	_badge.position = Vector2(_quests_btn.size.x - _badge.size.x - 12.0 * pt, (_quests_btn.size.y - _badge.size.y) * 0.5)
+	_badge.position = Vector2(_quests_btn.size.x - _badge.size.x - UiKit.BADGE_PAD * pt, (_quests_btn.size.y - _badge.size.y) * 0.5)
 	# The chips bottom left, the hold hint over them.
 	_chip_bar.reset_size()
 	_chip_bar.size = _chip_bar.get_combined_minimum_size()

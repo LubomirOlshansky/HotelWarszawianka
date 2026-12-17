@@ -64,7 +64,8 @@ static func keys() -> Array:
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
 			"next_garage", "next_garage_sub", "missed", "missed_sub",
 			"k_pin", "k_garage", "k_trip", "b_guide", "b_callback", "story_label", "story_complete", "story_land", "story_missed",
-			"story_call", "story_route", "story_underway", "story_resume", "story_retry", "story_look", "story_show", "story_ignore"]
+			"story_call", "story_route", "story_underway", "story_resume", "story_retry", "story_look", "story_show", "story_ignore",
+			"k_pickup", "b_view_pickup"]
 	for a: Array in APPS:
 		k.append("app_" + str(a[0]))
 		k.append("app_%s_sub" % a[0])
@@ -92,8 +93,9 @@ static func model(facts: Dictionary) -> Dictionary:
 			enabled = not busy and not bool(facts.get("pin", {}).get("order", false))
 		apps.append({"key": key, "title": words("app_" + key), "sub": _sub(key, facts, enabled),
 				"colour": a[1], "enabled": enabled})
+	var pin: Dictionary = facts.get("pin", {})
 	return {"title": words("title"), "story": story_of(facts.get("story", {})),
-			"active": facts.get("active", []), "next": {} if busy and not facts.has("pin") else next_of(facts),
+			"active": facts.get("active", []), "next": {} if busy and (pin.is_empty() or pin.get("order", false)) else next_of(facts),
 			"missed": [] if busy else missed_of(facts), "apps": apps}
 
 
@@ -120,32 +122,23 @@ static func next_of(facts: Dictionary) -> Dictionary:
 	if not pin.is_empty():
 		var far: Array = pin.get("far", words("b_route"))
 		if pin.get("order", false):
-			return {"kind": "pickup", "id": pin.id, "colour": pin.colour, "title": words("pickup_title"),
+			return {"kind": "pickup", "id": pin.id, "colour": pin.colour, "title": words("pickup_title"), "verb": "b_view_pickup",
 					"sub": [pin.pl + " · " + far[0], pin.en + " · " + far[1]]}
 		var w := words("next_pin")
-		return {"kind": "pin", "id": pin["id"], "colour": pin["colour"], "title": [pin["pl"], pin["en"]],
+		return {"kind": "pin", "id": pin["id"], "colour": pin["colour"], "title": [pin["pl"], pin["en"]], "verb": "b_guide",
 				"sub": [w[0] % far[0], w[1] % far[1]]}
 	var g: Array = facts.get("garage_buy", [])
 	if not g.is_empty():
 		var w := words("next_garage")
-		return {"kind": "garage", "id": "garage", "colour": GARAGE_COLOUR, "face": "mirek",
+		return {"kind": "garage", "id": "garage", "colour": GARAGE_COLOUR, "face": "mirek", "verb": "b_guide",
 				"title": [str(w[0]) % g[0], str(w[1]) % g[1]], "sub": words("next_garage_sub")}
 	var trip: Dictionary = facts.get("trip", {})
 	if not trip.is_empty() and is_finite(trip.get("road", INF)):
 		# Keep metres on the second line when the handset shortens a long street name.
 		var w := words("next_route")
-		return {"kind": "trip", "id": trip["id"], "colour": trip["colour"], "title": [trip.pl, trip.en],
+		return {"kind": "trip", "id": trip["id"], "colour": trip["colour"], "title": [trip.pl, trip.en], "verb": "b_guide",
 				"sub": [w[0] % roundi(trip.road), w[1] % roundi(trip.road)]}
 	return {}
-
-
-## The pause ticket has room for one preview. An explicit route keeps its place there.
-static func pause_next_of(facts: Dictionary) -> Dictionary:
-	var story: Dictionary = facts.get("story", {})
-	if facts.get("pin", {}).is_empty() and not story.is_empty() and story.get("action") != "complete":
-		var ticket := story_of(story)
-		return {"title": ticket.title, "sub": ticket.head, "face": ticket.face, "colour": STORY_COLOUR}
-	return next_of(facts)
 
 
 ## NOW is a view of the exact reservation, never another search for the closest stand.

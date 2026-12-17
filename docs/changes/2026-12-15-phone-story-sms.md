@@ -8,3 +8,7 @@
 - fixed: Mati's Smoła and secret rave misses stay separate. An expired rave offer closes quietly.
 - found: The Pawilon cue needs a confirmed approach and legal left turn before it can be heard on the guided route.
 
+## Decisions
+
+- none: The phone ticket, call admission and invitation persistence use the existing phone, activity and wallet owners.
+

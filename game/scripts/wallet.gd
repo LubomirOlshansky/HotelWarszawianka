@@ -311,11 +311,9 @@ func load_save() -> void:
 		session[key] = cfg.get_value("session", key)
 	_away = away_from(int(session.get(SEEN_AT, -1)), int(Time.get_unix_time_from_system()))
 	_seen = PackedByteArray()
-	if cfg.has_section("seen"):
-		var seen_career: Variant = cfg.get_value("seen", "career", null) if cfg.has_section_key("seen", "career") else null
-		var saved_career: Variant = cfg.get_value("keep", SEEN_CAREER_KEY, false)
-		if seen_career == null or (typeof(seen_career) == typeof(saved_career) and seen_career == saved_career):
-			_seen = _seen_bits(cfg.get_value("seen", "bits", ""))
+	if cfg.has_section("seen") and (not cfg.has_section_key("seen", "career")
+			or cfg.get_value("seen", "career") == cfg.get_value("keep", SEEN_CAREER_KEY, false)):
+		_seen = _seen_bits(cfg.get_value("seen", "bits", ""))
 	if _seen.size() > SEEN_MAX / 8:
 		_seen.resize(SEEN_MAX / 8)  # a broken or foreign value: the frame's bits only
 	# A save older than the chapters' done marks gets them from its job counts (Astra #10).
@@ -534,13 +532,10 @@ static func _migrate_opening(cfg: ConfigFile) -> void:
 		cfg.set_value("intro", LEGACY_FLIGHT, 1)
 	if paid or facts.has(FIRST_WIN_KEY) or int(facts.get(StoryArc.TAJNY_NO, 0)) > 0:
 		var result: Variant = facts.get(FIRST_WIN_KEY)
-		# Older copies may contain text, an ambiguous marker, or an already normalized result.
-		if result is int and int(result) in [FIRST_WIN_PAID, FIRST_WIN_SKIPPED]:
-			cfg.set_value("intro", FIRST_WIN_KEY, int(result))
-		else:
-			var legacy_result: String = String(result) if result is String else ""
-			var skipped := legacy_result == "skipped" or (not paid and legacy_result != "paid")
-			cfg.set_value("intro", FIRST_WIN_KEY, FIRST_WIN_SKIPPED if skipped else FIRST_WIN_PAID)
+		# V2 normally wrote an integer marker. Honor any explicit legacy text and use payment for an ambiguous marker.
+		var legacy_result: String = String(result) if result is String else ""
+		var skipped := legacy_result == "skipped" or (not paid and legacy_result != "paid")
+		cfg.set_value("intro", FIRST_WIN_KEY, FIRST_WIN_SKIPPED if skipped else FIRST_WIN_PAID)
 
 
 ## Onboarding phase 2 (13 Dec, plan P4): seconds since the save was last written in play, read once at

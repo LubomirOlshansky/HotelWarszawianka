@@ -13,3 +13,6 @@
 ## Roadmap
 
 - ticked: none
+
+## Decisions
+- none: the wallet v3 migration follows the existing versioned-save pattern (wallet.gd owns the schema) and the progression rules stay in the story owner; no new owner or pattern.
