@@ -8,6 +8,9 @@ const Stroke := preload("res://scripts/padel3d/stroke.gd")
 const Ball := preload("res://scripts/padel3d/ball.gd")
 const TRACES: String = "../build/padel3d-ref/traces/"
 const AI_ERROR_REASONS: Array[StringName] = [&"Net", &"Out of court", &"Long", &"Glass first", &"Fence first"]
+## How the original's computer players play, counted on 600 points a level: the share of balls met off
+## the glass, the share met in the air, the share of lobs answered in the air, seconds between hits.
+const PLAY: Array[Array] = [[0.270, 0.504, 0.97, 1.19], [0.262, 0.542, 0.97, 1.14], [0.265, 0.582, 0.97, 1.08]]
 const REFERENCE_DOUBLE_BOUNCE: Array[float] = [80.8, 84.5, 87.0]
 var failures: PackedStringArray = []
 
@@ -712,7 +715,7 @@ func _matches() -> void:
 		var sim := Match.new(mode, 23, 1, [false, false, false, false])
 		var finite: bool = true
 		var start: int = Time.get_ticks_usec()
-		while sim.phase != &"over" and sim.tick < 250000 and finite:
+		while sim.phase != &"over" and sim.tick < 450000 and finite:
 			sim.step()
 			finite = sim.ball.position.is_finite() and sim.ball.velocity.is_finite() and sim.ball.spin.is_finite()
 		print("Mode %s: ticks %d winner %d games %s sets %s feeds %d, %.2f us/tick" %
@@ -730,12 +733,34 @@ func _matches() -> void:
 		var first_faults: int = 0
 		var lets: int = 0
 		var double_faults: int = 0
+		var met: Dictionary = {&"glass": 0, &"air": 0, &"all": 0, &"lobs": 0, &"lobs_air": 0, &"ticks": 0}
 		for seed_value: int in range(1, 61):
 			if samples.size() >= 400:
 				break
 			var sim := Match.new(&"quick", seed_value, level, [false, false, false, false])
+			var last: Dictionary = {}
+			var bounced: bool = false
+			var off_glass: bool = false
 			while sim.phase != &"over" and sim.tick < 150000:
 				for event: Dictionary in sim.step():
+					match event.type:
+						&"floor":
+							bounced = true
+						&"glass", &"fence":
+							off_glass = bounced
+						&"point":
+							last = {}
+						&"hit":
+							if not last.is_empty():
+								met.all += 1
+								met.ticks += sim.tick - int(last.tick)
+								met.glass += int(off_glass)
+								met.air += int(not bounced)
+								met.lobs += int(last.stroke == &"lob")
+								met.lobs_air += int(last.stroke == &"lob" and not bounced)
+							last = {"tick": sim.tick, "stroke": event.stroke}
+							bounced = false
+							off_glass = false
 					if event.type == &"fault" and event.attempt == 1:
 						first_faults += 1
 					elif event.type == &"call" and event.reason == &"let":
@@ -759,6 +784,14 @@ func _matches() -> void:
 		print("AI %d n=%d mean %.3f p50 %.0f p90 %.0f near %.1f%% reasons %s" %
 			[level, count, mean, _percentile(samples, 0.5), _percentile(samples, 0.9),
 			near * 100.0 / maxf(count, 1.0), _shares(reasons, count)])
+		var glass: float = float(met.glass) / met.all
+		var air: float = float(met.air) / met.all
+		var lobs: float = float(met.lobs_air) / met.lobs
+		var gap: float = met.ticks * Ball.TICK / met.all
+		print("  met off the glass %.1f%% (%.1f%%), in the air %.1f%% (%.1f%%), lobs in the air %.0f%% (%.0f%%), %.2f s a hit (%.2f)" %
+			[glass * 100.0, PLAY[level][0] * 100.0, air * 100.0, PLAY[level][1] * 100.0, lobs * 100.0, PLAY[level][2] * 100.0, gap, PLAY[level][3]])
+		_expect(absf(glass - PLAY[level][0]) <= 0.11 and absf(air - PLAY[level][1]) <= 0.08 and lobs >= 0.65
+			and absf(gap - PLAY[level][3]) <= 0.22, "AI level %d does not play the original's pattern (glass, air, lobs, pace)" % level)
 		print("  serve per 100 points: %.1f first faults, %.1f lets, %.1f double faults" %
 			[first_faults * per_hundred, lets * per_hundred, double_faults * per_hundred])
 		_expect(count >= 30, "AI level %d produced only %d rallies" % [level, count])

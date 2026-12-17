@@ -25,6 +25,54 @@ const ETA_LOOKAHEAD: int = 66
 const ETA_STEPS: int = 12
 const LAUNCH_PATH_TICKS: int = 72
 const NO_CONTACTS: Array[Dictionary] = []
+## A pair holds the net or the back of the court together, in metres from the net. Where it goes
+## after its own shot, how the computer picks a shot and where it aims were counted on a couple of
+## thousand points of the original.
+const NET_POST: float = 2.8
+const BACK_POST: float = 7.5
+const POST_WIDTH: float = 2.2
+## From this close to the net a pair stays up after a flat or sliced ball.
+const HOLDS_NET: float = 5.0
+## A lob met this deep was good: the pair that hit it comes up behind it.
+const GOOD_LOB: float = 6.4
+## A ball that lands deeper than this is better played off the back glass than on the rise.
+const LEAVES_DEEP: float = 3.5
+const HALF_VOLLEY: float = 1.6
+const STEP_ASIDE: float = 0.55
+## How far from the ball's line a player has to stand not to be hit by it.
+const CLEAR_OF_BODY: float = 0.34
+## A lob is met in the air whenever it can be, with the arm not quite at its full reach.
+const LOB_BOUNCES: float = 0.9
+const AI_HIGHEST: float = 2.28
+## And from the back of the court a low ball is left to bounce.
+const BACK_VOLLEY: float = 0.8
+## The share of each shot where the ball is met: in the air or after its bounce, above or below the
+## shoulder, the hitter up or back, the other pair up or back.
+const CHOICES: Dictionary = {
+	&"high_net": {&"smash": 0.59, &"bandeja": 0.26, &"vibora": 0.15},
+	&"high_back": {&"bandeja": 0.40, &"smash": 0.39, &"vibora": 0.21},
+	&"high_passed": {&"bandeja": 0.50, &"vibora": 0.30, &"smash": 0.20},
+	&"volley_net": {&"drive": 0.81, &"drop": 0.19},
+	&"volley_duel": {&"drive": 0.98, &"slice": 0.02},
+	&"volley_back": {&"drive": 0.45, &"lob": 0.44, &"slice": 0.11},
+	&"low": {&"lob": 0.43, &"drive": 0.30, &"slice": 0.27},
+	&"low_open": {&"drive": 0.58, &"slice": 0.20, &"drop": 0.12, &"lob": 0.10},
+}
+## The chance to misread a serve, any other ball, what each hit of the rally adds and where it stops
+## growing. With a person on court everyone else concentrates: those rallies run twice as long.
+const MISREADS: Array[Array] = [[0.17, 0.02, 0.029, 0.31], [0.12, 0.01, 0.021, 0.22], [0.06, 0.0, 0.012, 0.12]]
+const MISREADS_WITH_PLAYER: Array[Array] = [[0.18, 0.0, 0.010, 0.07], [0.08, 0.0, 0.005, 0.03], [0.03, 0.0, 0.002, 0.01]]
+const SERVE_POWER: Array[float] = [0.62, 0.70, 0.74]
+const AIMS: Dictionary = {
+	&"drive": [0.14, 5.6, 7.9, [0.78, 0.88, 0.97]],
+	&"volley": [0.56, 3.8, 8.0, [1.0, 1.0, 1.0]],
+	&"slice": [0.17, 4.9, 7.6, [0.36, 0.38, 0.40]],
+	&"lob": [0.55, 4.2, 8.2, [0.78, 0.78, 0.78]],
+	&"drop": [0.72, 1.6, 2.6, [0.22, 0.24, 0.26]],
+	&"smash": [0.13, 2.8, 5.6, [0.66, 0.78, 0.94]],
+	&"bandeja": [0.27, 6.8, 8.5, [0.42, 0.56, 0.72]],
+	&"vibora": [0.79, 6.7, 8.3, [0.42, 0.58, 0.75]],
+}
 
 
 ## All branches of one unreturned flight use the same swept positions and contacts.
@@ -90,6 +138,8 @@ var _service_receiver: int = -1
 var _plan_at: int = 0
 var _plan_position: Vector2
 var _ai_read: float = 1.0
+## Where each pair stands when it is not playing the ball.
+var _post: Array[float] = [BACK_POST, BACK_POST]
 var _ai_speed: float
 var _ai_reach: float
 var _rng: int
@@ -114,7 +164,7 @@ func _init(mode: StringName = &"quick", initial_seed: int = 1, level: int = 1,
 	_rng = initial_seed & 0x7fffffff
 	difficulty = clampi(level, 0, 2)
 	_ai_speed = [0.87, 0.96, 1.05][difficulty]
-	_ai_reach = [0.15, 0.21, 0.27][difficulty]
+	_ai_reach = [0.15, 0.18, 0.20][difficulty]
 	for index: int in range(4):
 		players.append(Player.new())
 		humans.append(human_players[index] if index < human_players.size() else false)
@@ -208,6 +258,7 @@ func _copy_state() -> RefCounted:
 	result._plan_at = _plan_at
 	result._plan_position = _plan_position
 	result._ai_read = _ai_read
+	result._post.assign(_post)
 	result._rng = _rng
 	result._point_start = _point_start
 	return result
@@ -532,6 +583,8 @@ func _launch_point(command: Dictionary) -> void:
 		last_player = server
 		last_stroke = &"serve"
 		serving = true
+		_post[1 - _team(server)] = BACK_POST
+		_take_post(server, &"serve")
 		var side: int = side_of(server)
 		var box: int = score.service_box()
 		_service_receiver = _receiving_player()
@@ -540,9 +593,10 @@ func _launch_point(command: Dictionary) -> void:
 		if humans[server]:
 			Stroke.serve(ball, side, box, aim, depth, float(command.power))
 		else:
-			var wide: float = lerpf(0.25, 1.55, (aim + 1.0) * 0.5)
-			var target := Vector2(-side * box * wide, -side * lerpf(3.1, 6.4, depth))
-			Stroke.strike(ball, &"serve", target, side, box, 0.15,
+			# Two serves in three go for the glass, the rest down the middle.
+			var across: float = lerpf(3.0, 4.35, _random()) if aim > -0.4 else lerpf(0.4, 1.3, _random())
+			var target := Vector2(-side * box * across, -side * lerpf(5.0, 6.7, _random()))
+			Stroke.strike(ball, &"serve", target, side, box, SERVE_POWER[difficulty],
 				1.0, 0.0, 0.0, Vector2.ZERO, seed_value + tick)
 	_last_hit_tick = tick
 	_begin_flight()
@@ -705,18 +759,35 @@ func _move_players() -> void:
 		if not _active(index):
 			continue
 		var side: int = side_of(index)
-		var target := Vector2((2.3 if index % 2 == 0 else -2.3) * side,
-			side * (6.45 if _team(index) != _team(last_player) else 4.35))
+		var target := Vector2((POST_WIDTH if index % 2 == 0 else -POST_WIDTH) * side, side * _post[_team(index)])
 		if index == receiver:
-			target = _plan_position
+			target = _out_of_the_way(index)
 		elif receiver >= 0 and _team(index) == _team(receiver):
 			var other: float = _plan_position.x
 			var lane: float = -1.0 if other > 0.0 else 1.0
 			target = Vector2(clampf(other + lane * 4.2, -3.2, 3.2),
-				side * clampf(absf(_plan_position.y) + 0.8, 3.5, 7.75))
+				side * clampf(absf(_plan_position.y) + 0.4, NET_POST, BACK_POST))
 		elif score.mode == &"training":
 			target.x = 0.0
 		players[index].move(side, target, humans[index], 1.0 if humans[index] else _ai_speed)
+
+
+## A player who lets the ball go to the glass first steps out of its line.
+func _out_of_the_way(index: int) -> Vector2:
+	var target: Vector2 = _plan_position
+	var at: Vector2 = players[index].position
+	var overhead: bool = last_stroke == &"smash" or last_stroke == &"vibora" or last_stroke == &"bandeja"
+	if absf(ball.velocity.z) < 1.0 or not (overhead or bounces > 0) or (humans[index] and (after_glass or bounces == 0)):
+		return target
+	var until: float = (at.y - ball.position.z) / ball.velocity.z
+	if until <= 0.0 or until > 0.6 or ball.position.y + ball.velocity.y * until - 4.9 * until * until > 1.75:
+		return target
+	var line: float = ball.position.x + ball.velocity.x * until
+	if absf(line - target.x) < STEP_ASIDE:
+		target.x = line + (STEP_ASIDE if at.x >= line else -STEP_ASIDE)
+		if absf(target.x) > 4.7:
+			target.x = line - signf(line) * STEP_ASIDE
+	return target
 
 
 ## Plan interception from the same swept physics used for the real ball.
@@ -735,9 +806,12 @@ func _plan() -> void:
 	var best: float = INF
 	var choice: int = -1
 	var destination: Vector2
+	var met: float = 0.0
+	var stationary_met: float = 0.0
 	var predicted_bounces: int = bounces
 	var stationary_cost: float = INF
 	var stationary_player: int = -1
+	var rushed: bool = not serving and bounces > 0 and not after_glass and absf(ball.position.z) > LEAVES_DEEP
 	# Planning runs before the current tick's sweep.
 	var offset: int = tick - 1 - _flight.origin
 	for horizon: int in range(1, 193 if serving else 133):
@@ -754,6 +828,9 @@ func _plan() -> void:
 			for contact: Dictionary in _flight.contacts[at]:
 				if contact.type == &"floor" and Vector3(contact.position).z * side > 0.0:
 					predicted_bounces += 1
+					rushed = not serving and Vector3(contact.position).z * side > LEAVES_DEEP
+				elif contact.type == &"glass" or contact.type == &"fence":
+					rushed = false
 				escaped = escaped or contact.type == &"out"
 			if predicted_bounces > 1 or escaped:
 				break
@@ -769,7 +846,7 @@ func _plan() -> void:
 		var height_cost: float = absf(p.y - 2.19) * 0.15 if p.y > 1.55 else 0.0
 		for index: int in candidates:
 			var athlete: Player = players[index]
-			if can_wait[index] and available < stationary_cost:
+			if can_wait[index] and available < stationary_cost and not rushed:
 				var rest: Vector2 = athlete.position
 				var braking_time: float = brake_times[index]
 				if braking_time > 0.0:
@@ -779,15 +856,17 @@ func _plan() -> void:
 				if front <= front_limit:
 					var lateral: float = absf(absf(p.x - rest.x) - slot.x)
 					var wait: float = available + front * 0.5 + lateral * 0.4
-					if lateral <= 0.18 and wait < stationary_cost:
+					if lateral <= 0.18 and wait < stationary_cost and (humans[index] or absf(p.x - rest.x) > CLEAR_OF_BODY):
 						stationary_cost = wait
 						stationary_player = index
+						stationary_met = p.x
 			if not consider_run:
 				continue
 			var drift: Vector2 = athlete.velocity * minf(available, 0.12) * 0.5
 			var start: Vector2 = athlete.position + drift
-			var goal := Vector2(clampf(p.x + slot.x, -4.74, 4.74), goal_z)
-			var other := Vector2(clampf(p.x - slot.x, -4.74, 4.74), goal_z)
+			var arm: float = slot.x if humans[index] else maxf(slot.x, CLEAR_OF_BODY + 0.08)
+			var goal := Vector2(clampf(p.x + arm, -4.74, 4.74), goal_z)
+			var other := Vector2(clampf(p.x - arm, -4.74, 4.74), goal_z)
 			var distance: float = goal.distance_to(start)
 			var other_distance: float = other.distance_to(start)
 			# The hands have the same depth and time costs, so the shorter run wins.
@@ -796,10 +875,17 @@ func _plan() -> void:
 				distance = other_distance
 			var reach_time: float = maxf(0.0, distance - 0.04) / (Player.TOP_SPEED * 0.88)
 			var late: float = maxf(0.0, reach_time - available)
-			var anchor_cost: float = 0.0
-			if humans[index]:
-				var anchor: float = athlete.position.y + athlete.velocity.y * minf(available * 0.75, 0.18)
-				anchor_cost = maxf(0.0, absf(goal.y - anchor) - 0.05) * 0.92
+			var anchor: float = athlete.position.y + athlete.velocity.y * minf(available * 0.75, 0.18)
+			var anchor_cost: float = maxf(0.0, absf(goal.y - anchor) - 0.05) * 0.92
+			if p.y > AI_HIGHEST:
+				continue
+			# Everyone runs back under a lob and lets a deep ball come off the glass.
+			anchor_cost = anchor_cost * (0.0 if p.y > 1.55 and predicted_bounces == 0 else 0.5) \
+				+ (HALF_VOLLEY if rushed else 0.0)
+			if last_stroke == &"lob" and predicted_bounces > 0:
+				anchor_cost += LOB_BOUNCES
+			if p.y < 1.55 and predicted_bounces == 0 and absf(athlete.position.y) > HOLDS_NET:
+				anchor_cost += BACK_VOLLEY
 			var switch_cost: float = 0.038 if index != receiver else 0.0
 			var cost: float = available * 0.87 + distance * 0.15 + late * 3.6 \
 				+ anchor_cost + switch_cost + height_cost
@@ -807,9 +893,14 @@ func _plan() -> void:
 				best = cost
 				choice = index
 				destination = goal
+				met = p.x
 	if stationary_player >= 0 and stationary_cost <= best + 0.16:
 		choice = stationary_player
 		destination = players[choice].position
+		met = stationary_met
+	if choice >= 0 and not humans[choice] and _misread():
+		# Comes up half a step short of the ball's line.
+		destination.x += signf(destination.x - met) * 0.5
 	_set_plan(choice, destination)
 
 
@@ -818,6 +909,8 @@ func _set_plan(choice: int, destination: Vector2) -> void:
 		_event(&"call", ball.position, choice, last_stroke, {"reason": &"receiver"})
 	receiver = choice
 	_plan_position = destination
+	if choice >= 0 and last_stroke == &"lob":
+		_post[_team(last_player)] = NET_POST if absf(destination.y) >= GOOD_LOB else BACK_POST
 
 
 ## Share the exact return window with the presentation forecast.
@@ -840,7 +933,7 @@ func _return_reachable(index: int, before: Vector3) -> bool:
 		var tolerance: float = maxf(0.025, absf(p.z - before.z) * 0.52)
 		return absf(z) <= tolerance or z * prev_z <= 0.0
 	var planar: float = Vector2(maxf(0.0, lateral - slot.x), z).length()
-	return index == receiver and planar <= _ai_reach
+	return index == receiver and p.y <= AI_HIGHEST and planar <= _ai_reach
 
 
 func _try_return(before: Vector3) -> bool:
@@ -854,7 +947,7 @@ func _try_return(before: Vector3) -> bool:
 			if command.is_empty():
 				continue
 			athlete.releases.pop_front()
-		elif _ai_has_time(athlete):
+		elif not _misread():
 			command = _ai_command(index)
 		else:
 			continue
@@ -864,41 +957,66 @@ func _try_return(before: Vector3) -> bool:
 	return false
 
 
-## The serve drop gives the designated receiver time to set their racket.
-## Late reads and running leave less time to swing on any return.
-func _ai_has_time(athlete: Player) -> bool:
-	var run: float = athlete.velocity.length() / Player.TOP_SPEED
-	var prepared: float = [0.045, 0.110, 0.090][difficulty] if last_stroke == &"serve" else 0.0
-	var required: float = [0.225, 0.138, 0.108][difficulty] + 0.085 * run
-	return _ai_read + prepared >= required
+## Nobody returns everything: a ball is misread more often the longer the rally goes on, and more
+## often by weaker players. A serve is read by its own chance. It is settled when the ball is struck,
+## so a player who misreads it can be seen running to the wrong place.
+func _misread() -> bool:
+	var odds: Array = MISREADS_WITH_PLAYER[difficulty] if humans.has(true) else MISREADS[difficulty]
+	return _ai_read < (float(odds[0]) if last_stroke == &"serve"
+		else minf(float(odds[1]) + float(odds[2]) * (rally_hits - 2), float(odds[3])))
 
 
 func _ai_command(index: int) -> Dictionary:
-	var roll: float = _random()
-	var kind: StringName = &"drive"
-	if roll < 0.14:
-		kind = &"lob"
-	elif roll < 0.29:
-		kind = &"slice"
-	elif roll < 0.41 and absf(ball.position.z) < 5.3:
-		kind = &"drop"
-	elif difficulty == 2 and roll < 0.46 and ball.position.y >= 1.55:
-		kind = &"vibora"
+	var kind: StringName = _ai_shot(index)
+	var stroke: StringName = Stroke.kind_for(kind, ball.position.y, bounces > 0)
+	var plan: Array = AIMS[stroke]
+	var wide: bool = _random() < float(plan[0])
+	var across: float = lerpf(3.3, 4.35, _random()) if wide else 1.3 * _random()
 	var side: int = side_of(index)
-	var opponents: Vector2 = players[2 if index < 2 else 0].position
-	var open_lane: float = -signf(opponents.x * side)
-	var preferred: float = open_lane * _random() * (0.25 + 0.13 * difficulty)
-	var aim: float = clampf(preferred + (_random() - 0.5) * 1.92, -1.10, 1.10)
-	if kind == &"drop":
-		# Short angles trade sideline margin for extra distance from a deep defender.
-		aim = signf(aim) * lerpf(1.05 - 0.055 * difficulty, 1.145, minf(absf(aim), 1.0))
-	var depth: float = lerpf(0.36, [1.12, 1.08, 1.06][difficulty], _random())
-	var power: float = 0.39 + 0.20 * _random() + 0.035 * difficulty
+	# Wide means away from the opponent who stands nearer to that line, more often than not.
+	var other: int = 2 if index < 2 else 0
+	var gap: float = signf(players[other].position.x + players[other + 1].position.x) * side
+	var way: float = -gap if gap != 0.0 and _random() < 0.62 else (1.0 if _random() < 0.5 else -1.0)
+	var deep: float = lerpf(float(plan[1]), float(plan[2]), _random())
+	var power: float = float(plan[3][difficulty]) + 0.16 * (_random() - 0.5)
 	var sweet_spot: int = 21 if ball.position.y >= 1.55 else (17 if bounces > 0 else 14)
 	var run: float = players[index].velocity.length() / Player.TOP_SPEED
 	var read_error: float = (_ai_read - 0.5) * (26.0 - 2.0 * difficulty)
 	var lead: int = sweet_spot + roundi(read_error - 4.5 * run)
-	return {"tick": tick - lead, "shot": kind, "aim": aim, "depth": depth, "power": power}
+	return {"tick": tick - lead, "shot": kind, "aim": way * across / Stroke.AIM_WIDTH,
+		"depth": Stroke.depth_for(stroke, deep), "power": clampf(power, 0.0, 1.0)}
+
+
+## One roll against the shares of this situation.
+func _ai_shot(index: int) -> StringName:
+	var other: int = 2 if index < 2 else 0
+	var up: bool = absf(players[index].position.y) < HOLDS_NET
+	var they_up: bool = absf(players[other].position.y) + absf(players[other + 1].position.y) < 2.0 * HOLDS_NET
+	var where: StringName
+	if ball.position.y >= 1.55:
+		where = &"high_passed" if they_up else (&"high_net" if up else &"high_back")
+	elif bounces == 0:
+		where = &"volley_back" if not up else (&"volley_duel" if they_up else &"volley_net")
+	else:
+		where = &"low" if they_up else &"low_open"
+	var roll: float = _random()
+	var shares: Dictionary = CHOICES[where]
+	for kind: StringName in shares:
+		roll -= float(shares[kind])
+		if roll < 0.0:
+			return kind
+	return &"drive"
+
+
+## The pair goes up behind a serve, a drop or an overhead and stays up after a ball played at the
+## net; a ball from the back keeps it back. A lob waits to see how deep it is met (_set_plan).
+func _take_post(index: int, kind: StringName) -> void:
+	var up: bool = absf(players[index].position.y) < HOLDS_NET
+	if kind == &"serve" or kind == &"drop" or kind == &"bandeja" or kind == &"vibora":
+		up = true
+	elif kind == &"smash":
+		up = absf(players[index].position.y) < GOOD_LOB
+	_post[_team(index)] = NET_POST if up else BACK_POST
 
 
 func _return_ball(index: int, command: Dictionary, relative: Vector2, slot: Vector2) -> void:
@@ -928,13 +1046,14 @@ func _return_ball(index: int, command: Dictionary, relative: Vector2, slot: Vect
 		var run: Vector2 = athlete.velocity / Player.TOP_SPEED
 		var reach: float = clampf((absf(relative.x) - slot.x) / 0.25, -1.0, 1.0)
 		face_error.x = -side * (run.x * 0.039 + signf(relative.x) * reach * 0.038)
-		face_error.y = -[0.145, 0.105, 0.085][difficulty] * timing - 0.027 * run.length() - 0.018 * stretch
+		face_error.y = -(0.030 if humans.has(true) else [0.105, 0.050, 0.030][difficulty]) * timing - 0.010 * run.length() - 0.010 * stretch
 		if kind == &"drop":
 			# A late brush opens the face toward the sideline on an acute angle.
 			var open_face: float = maxf(0.0, timing) * [0.26, 0.20, 0.19][difficulty]
 			face_error.x -= side * signf(target.x) * open_face
 	var pose: Dictionary = Stroke.strike(ball, kind, target, side, hand, float(command.power),
 		quality, timing, stretch, athlete.velocity, seed_value + tick, face_error)
+	_take_post(index, kind)
 	last_player = index
 	_last_hit_tick = tick
 	last_stroke = kind

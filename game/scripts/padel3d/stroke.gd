@@ -25,27 +25,22 @@ static func timing_for(lead: int, height: float, bounced: bool) -> float:
 	return clampf(float(best - lead) / (20.0 if lead < best else 28.0), -1.0, 1.0)
 
 
+## The nearest and the farthest each stroke can be asked to land, in metres from the net.
+const DEPTHS: Dictionary = {&"drive": [4.65, 9.0], &"volley": [5.85, 9.05], &"drop": [1.65, 4.40], &"lob": [6.9, 9.5],
+	&"smash": [4.35, 8.15], &"slice": [5.55, 9.25], &"bandeja": [5.55, 9.25], &"vibora": [5.55, 9.25]}
+const AIM_WIDTH: float = 4.3
+
+
 ## Convert normalized court controls to a world-space landing request.
 static func target_for(kind: StringName, side: int, aim: float, depth: float) -> Vector2:
-	var short: float = 4.65
-	var deep: float = 9.0
-	match kind:
-		&"volley":
-			short = 5.85
-			deep = 9.05
-		&"drop":
-			short = 1.65
-			deep = 4.40
-		&"lob":
-			short = 6.9
-			deep = 9.5
-		&"smash":
-			short = 4.35
-			deep = 8.15
-		&"slice", &"bandeja", &"vibora":
-			short = 5.55
-			deep = 9.25
-	return Vector2(side * 4.3 * aim, -side * lerpf(short, deep, depth))
+	var reach: Array = DEPTHS.get(kind, DEPTHS[&"drive"])
+	return Vector2(side * AIM_WIDTH * aim, -side * lerpf(float(reach[0]), float(reach[1]), depth))
+
+
+## The depth control that lands a stroke this far from the net.
+static func depth_for(kind: StringName, metres: float) -> float:
+	var reach: Array = DEPTHS.get(kind, DEPTHS[&"drive"])
+	return inverse_lerp(float(reach[0]), float(reach[1]), metres)
 
 
 ## A fixed horizon lets the solver correct for drag and lift before the hit.
@@ -154,6 +149,11 @@ static func strike(ball: Ball, kind: StringName, target: Vector2, side: int, han
 	var spin_goal: Vector3 = along.cross(Vector3.UP) * brush + Vector3.UP * hand * sidespin
 	var run: Vector3 = Vector3(player_velocity.x, 0.0, player_velocity.y)
 	pace = maxf(3.0, pace * (0.94 + 0.06 * quality - 0.13 * stretch) + 0.24 * run.dot(along))
+	# A drive from the back is hit harder than one at the net; a volley is punched at any range.
+	if kind == &"drive":
+		pace *= clampf(1.0 + 0.042 * (flat.length() - 10.2), 0.95, 1.25)
+	elif kind == &"volley":
+		pace *= 1.13
 	var time: float = maxf(0.20, flat.length() / (pace * 0.92))
 	if kind == &"lob":
 		time = maxf(time, loft - 0.095 * p.y)
