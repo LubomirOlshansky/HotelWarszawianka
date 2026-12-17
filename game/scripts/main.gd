@@ -282,7 +282,7 @@ var _cap := 60
 ## Loop 2b: the BENCH button's run (the overlay or Settings): about a minute on the bench route
 ## at the current settings, then the result card. What it changes is put back afterwards.
 const PHONE_SETTLE := 5.0
-const PHONE_SECONDS := 55.0
+const PHONE_SECONDS := DevFlags.PHONE_SECONDS
 var _phone_bench := false
 var _phone_saved := {}
 var _phone_next_toast := 0
@@ -3113,6 +3113,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.automatic_call = activities.automatic_admitted
 	stories.start_block = func() -> String: return " / ".join(_teleport_refusal(true))
 	stories.play_block = activities.start_blocker
+	stories.opening_available = First10.phone_available.bind(wallet)
 	if tajny != null: stories.bind_opening(tajny.call_now)
 	stories.ground = func(x: float, z: float) -> float: return map.ground_height(x, z)
 	stories.clock = func() -> Array:
@@ -3218,7 +3219,8 @@ func _build_stories(world: Node3D) -> void:
 			act.story_finished = _story_mark.bind(false)
 			act.story_gold = _story_mark.bind(true)
 			act.declined = func(id: String) -> void:  # turned down or rung out: NEW in QUESTS, and a toast
-				var w := QuestBook.mark_invite(wallet.intro, stories.defs, id) if wallet != null else []
+				var show := wallet != null and QuestBook.StoryArc.number(id) == 0
+				var w := QuestBook.mark_invite(wallet.intro, stories.defs, id) if show else []
 				if not w.is_empty():
 					hud.toast(str(w[0]), str(w[1]))
 					wallet.save()
@@ -3227,6 +3229,7 @@ func _build_stories(world: Node3D) -> void:
 			d["meet"] = func() -> bool:
 				missions.put_off()
 				return bool(own.call())
+	activities.restore_story_miss()
 	stories.owed_tick(0.0, true, false)  # restore call priority before the first caller can ask
 	wallet.job_paid.connect(func(kind: String) -> void:
 		if kind == "tajny":
@@ -3938,12 +3941,6 @@ func _life_start() -> void:
 		life.tick(0.0)
 		if not trend_job.offer(i):
 			print("trend job: --trend-job=%d: no request (the slot is on day %d)" % [flags.trend_job_flag, int(life.slots_now[i]["day"])])
-
-
-## --zajac: is yyyymmdd a Wednesday (Kolka's day)?
-static func _is_wednesday(ymd: int) -> bool:
-	var t := Time.get_unix_time_from_datetime_dict({"year": ymd / 10000, "month": (ymd / 100) % 100, "day": ymd % 100, "hour": 12})
-	return int(Time.get_datetime_dict_from_unix_time(int(t))["weekday"]) == 3
 
 
 ## --crowd= × the Low tier's half.
@@ -4677,6 +4674,7 @@ func _open_full_map() -> void:
 		hints.did["map"] = 1
 		hints.dirty = true
 	hud.full_map.hospitals = missions != null and missions.has_target()  # only a rescue needs them
+	hud.full_map.apply_season(weather != null and weather.season == weather.SEASON_WINTER)  # the snowflake follows the Settings row
 	hud.full_map.tod = tod  # the map's clock, its watch and its looks (F 2026-11-19, game_time.gd)
 	if fullmap_span > 0.0:
 		hud.full_map.show_span(fullmap_span)
@@ -4807,6 +4805,9 @@ func _wire_full_map() -> void:
 		return
 	hud.full_map.closed.connect(_close_full_map)
 	hud.full_map.teleport.connect(_teleport_from_map)
+	hud.full_map.season_toggled.connect(func(winter: bool) -> void:  # F 2026-12-17: Lato / Zima from the map
+		weather.set_season(weather.SEASON_WINTER if winter else weather.SEASON_SUMMER)
+		settings.save())
 	# Astra bug hunt 2026-12-07 C16: rebuild QUESTS from the clock after a watch or look change.
 	hud.full_map.time_changed.connect(func() -> void: _fill_map_list(_quest_entries()))
 	hud.full_map.quest_picked.connect(_on_quest_picked)
@@ -6652,6 +6653,8 @@ func _toggle_vehicle() -> void:
 		if hud.refuse_locked():
 			return  # 13 Dec: the H key and the pad obey a locked HELI chip too (one toast, hud.gd)
 		_take_off(Heli.CRUISE)
+		if phone != null:
+			phone.first_flight()
 		if Gamepad.in_use():
 			hud.toast(Gamepad.fmt("Helikopter: lewa gałka kieruje, {rt} / {lt} to wysokość"), Gamepad.fmt("Helicopter: steer with the left stick, {rt} / {lt} for height"))
 		else:
@@ -6701,6 +6704,7 @@ func _on_heli_landed() -> void:
 	var spot := _free_car_spot(p, heli.rotation.y)
 	car.relocate(Transform3D(Basis(Vector3.UP, heli.rotation.y), spot))
 	_set_flying(false)
+	if phone != null: phone.close_flight_hook()
 
 
 func _set_flying(on: bool) -> void:

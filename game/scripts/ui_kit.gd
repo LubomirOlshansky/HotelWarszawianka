@@ -282,6 +282,7 @@ const MARKS := {
 	"skip": '<path d="M4 6v12l7-6v6l7-6-7-6v6zM18.5 6h2v12h-2z"/>',
 	"moon": '<path d="M14 3A9 9 0 1 0 21 15A8 8 0 0 1 14 3Z"/>',
 	"sun": '<circle cx="12" cy="12" r="4.5"/>',
+	"snow": '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 6.5l2.5-2M9.5 19.5l2.5-2 2.5 2"/>',
 	"star": '<path d="m12 1 3.2 7.1 7.8.9-5.8 5.4 1.6 7.6-6.8-4-6.8 4 1.6-7.6L1 9l7.8-.9Z"/>',
 	"back": '<path d="M15.5 5l-7 7 7 7" stroke-linejoin="round"/>',
 	"close": '<path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/>',
@@ -300,7 +301,7 @@ static func mark(key: String, diameter: int) -> Texture2D:
 			for i in 8:
 				art += '<rect x="11" y="1.3" width="2" height="3.7" rx="1" transform="rotate(%d 12 12)"/>' % (i * 45)
 		var style := 'fill="white"'
-		if key in ["plus", "minus", "close", "back"]:
+		if key in ["plus", "minus", "close", "back", "snow"]:
 			style = 'fill="none" stroke="white" stroke-width="2" stroke-linecap="round"'
 		var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" %s>%s</svg>' % [style, art]
 		var img := Image.new()

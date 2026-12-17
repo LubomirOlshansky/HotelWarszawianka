@@ -28,7 +28,7 @@ extends SceneTree
 ##   autopilot's ends;  O. first hour, step 1: the guided first order goes back to its stand quietly
 ##   (the ✕, NOT NOW, 45 s no closer to the door; a slow drive to the door keeps it), and no order
 ##   is left pending forever (a cold kebab no closer for 60 s, a słoiki run no closer for 120 s).
-## Prints "check_job_play: OK (N checks in F frames; notes)" or one "  problem: ..." line per failed fact under
+## Prints "check_job_play: OK (N checks in F frames; notes)" or one "FAIL: ..." line per failed fact under
 ## "check_job_play: PROBLEMS" (exit 1).
 ##   godot --headless --fixed-fps 60 --path game --script res://tools/check_job_play.gd
 
@@ -320,12 +320,12 @@ func _go() -> void:
 	await process_frame
 	var dt := root.get_process_delta_time()
 	if not is_equal_approx(dt, DT):
-		print("check_job_play: PROBLEMS\n  problem: the engine's frame is %.5f s, run with --fixed-fps 60" % dt)
+		print("FAIL: the engine's frame is %.5f s, run with --fixed-fps 60" % dt)
 		quit(1)
 		return
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	if not parsed is Dictionary:
-		print("check_job_play: PROBLEMS\n  problem: no map/centrum.json")
+		print("FAIL: no map/centrum.json")
 		quit(1)
 		return
 	var original: Dictionary = parsed
@@ -373,7 +373,7 @@ func _go() -> void:
 		_settle()
 	print("check_job_play: %s" % ("OK (%d checks in %d frames; %s)" % [_checks, _frames, "; ".join(_notes)] if _problems.is_empty() else "PROBLEMS"))
 	for p in _problems:
-		print("  problem: " + p)
+		print("FAIL: " + p)
 	quit(0 if _problems.is_empty() else 1)
 
 
@@ -4679,6 +4679,10 @@ func _attempts() -> void:
 
 ## Real vendor speech shares the destination's slot and the real receipt controls the call delay.
 func _guided_handover_caption() -> void:
+	_ok(Jobs.first_turn_due({"side": -1, "exit": 0, "dist_m": 40.0})
+			and not Jobs.first_turn_due({"side": 1, "exit": 0, "dist_m": 40.0})
+			and not Jobs.first_turn_due({"side": -1, "exit": 0, "dist_m": 90.0}),
+			"the Pawilon line waits for a nearby left turn")
 	_rig(true, {}, {"messages": true})
 	var hud := r.hud as MessageHud
 	hud.messages.decision_up = hud.cards_up

@@ -50,7 +50,6 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const Lang := preload("res://scripts/lang.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
-const Tajny := preload("res://scripts/tajny_klient.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 
 ## Within this many metres of a start (and slower than GREET_KMH) the friend walks up.
@@ -72,18 +71,11 @@ const CARD_LIFE := 45.0
 const TICK := 0.25
 ## The default accent (the full map's WĄTKI tab, quest_lines.gd).
 const COLOUR := Lines.STORY_COLOUR
-## F 2026-12-03 ("after the kebab quest Wiktor is calling, the calling should be with the next main
-## quests"): after a story chapter's first finish, the next chapter's friend phones (the list's call,
-## any hour: a night friend's yes jumps the clock, a day friend plays at the hour it is) once the
-## player has been free on the ground OWED_CALL s, and until then nobody else rings by their own
-## clock (`owes`, the director's `my_turn`). A call that can't ring tries again OWED_RETRY s later;
-## after OWED_MAX s of free play on the ground the others ring again whatever happened.
+## An unseen successor gets the first available story call. The short probe interval is for a
+## blocked slot before any invitation has reached the player.
 const OWED_CALL := 6.0
 const OWED_RETRY := 5.0
 const OWED_MAX := 300.0
-## The handoff's PÓŹNIEJ (activity.gd `hand_off`): the owed friend phones after this many free seconds
-## instead of OWED_CALL, so "later" is not six seconds.
-const OWED_LATER := 60.0
 ## Chapters whose PLAY can start from the helicopter (DESKA: the tow card hands off to it in flight).
 const AIR_OK := ["padel"]
 
@@ -101,6 +93,7 @@ var start_block: Callable = func() -> String: return ""
 ## Director's player gate for PLAY, including a preview while the previous result is closing.
 var play_block: Callable
 var automatic_call: Callable
+var opening_available: Callable
 ## The opening owns its checkpoint and call clock. Keep it out of defs and the owed-call queue.
 var _opening: Callable
 var _last_why := ""
@@ -361,7 +354,7 @@ func _withdraw(why: String) -> void:
 
 ## A chapter ended and its next chapter's friend has not phoned yet: every other caller waits.
 func owes() -> bool:
-	return owed != ""
+	return owed != "" and not StoryArc.presented(wallet.intro, owed)
 
 
 ## Queue the next friend so the caller can save its priority with this chapter's first finish.
@@ -374,7 +367,7 @@ func chapter_finished() -> void:
 ## Arm the next friend's call and remember who it is. The caller saves this with the result.
 func _queue_owed(id: String) -> bool:
 	var i := find(id)
-	if i < 0 or not shown(defs[i]):
+	if i < 0 or not shown(defs[i]) or StoryArc.presented(wallet.intro, id):
 		return false
 	owed = id
 	_owed_in = OWED_CALL
@@ -384,27 +377,9 @@ func _queue_owed(id: String) -> bool:
 	return true
 
 
-## Astra hunt A19: the owed friend's call was answered but had nothing to offer from here (Bartek's
-## tow found no road spot), so no chapter began. The debt was paid on the ring; it comes back, and
-## the friend phones again after OWED_LATER s of free play (somewhere else by then). Only when `act`
-## is the next chapter's own activity; a refusal by the player still releases the debt.
-func _offer_empty(act: Object) -> void:
-	if wallet == null or not ("intro" in wallet):
-		return
-	var nxt := StoryArc.next_id(wallet.intro, wallet.jobs)
-	var i := find(nxt)
-	if i < 0:
-		return
-	var call: Callable = defs[i].get("call", Callable())
-	if not call.is_valid() or call.get_object() != act:
-		return
-	if owed != nxt and not _queue_owed(nxt):
-		return
-	_owed_in = maxf(_owed_in, OWED_LATER)
-	_owed_left = maxf(_owed_left, OWED_LATER + OWED_MAX)
-	wallet.set_owed_later()
-	wallet.save()
-	_log("%s: the call had nothing to offer, owed again in %.0f s" % [nxt, _owed_in])
+## A stale or empty offer still leaves the chapter available by hand.
+func _offer_empty(id: String) -> void:
+	later(id)
 
 
 ## Release the call priority after the friend rings, starts in person, or runs out of free time.
@@ -422,12 +397,15 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 	var n := StoryArc.done_count(wallet.intro, wallet.jobs)
 	var nxt := StoryArc.next_id(wallet.intro, wallet.jobs)
 	if _seen < 0 and wallet.keep.has(Wallet.OWED_CHAPTER_ID_KEY):
-		if nxt != "" and wallet.keep[Wallet.OWED_CHAPTER_ID_KEY] == nxt:
-			var put_off: bool = wallet.keep.has(Wallet.OWED_LATER_KEY)
-			if _queue_owed(nxt) and put_off:  # PÓŹNIEJ before the restart: the longer delay again
-				_owed_in = OWED_LATER
-				_owed_left = OWED_LATER + OWED_MAX
-				wallet.set_owed_later()
+		var saved_id: Variant = wallet.keep[Wallet.OWED_CHAPTER_ID_KEY]
+		if saved_id is String and nxt != "" and String(saved_id) == nxt and wallet.keep.has(Wallet.OWED_LATER_KEY):
+			later(nxt)
+		elif saved_id is String and nxt != "" and String(saved_id) == nxt:
+			var remaining: Variant = wallet.keep.get(Wallet.OWED_TIME_KEY)
+			if _queue_owed(nxt) and remaining is Vector2 and is_finite(remaining.x) and is_finite(remaining.y):
+				_owed_in = clampf(remaining.x, 0.0, OWED_CALL)
+				_owed_left = clampf(remaining.y, 0.0, OWED_MAX)
+				wallet.keep_progress(Wallet.OWED_TIME_KEY, Vector2(_owed_in, _owed_left))
 		if owed == "":
 			_clear_owed()
 	elif _seen >= 0 and n > _seen:
@@ -437,7 +415,7 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 	_seen = n
 	if owed == "":
 		return
-	if nxt != owed:
+	if nxt != owed or StoryArc.presented(wallet.intro, owed):
 		_log("%s: no longer owed" % owed)
 		_clear_owed()
 		return
@@ -446,13 +424,13 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 	_owed_left -= dt
 	if _owed_left <= 0.0:
 		_log("%s: its call never rang, the others may ring" % owed)
-		_clear_owed()
+		later(owed)
 		return
 	_owed_in -= dt
-	if _owed_in > 0.0:
-		return
-	if not _dispatch(owed, false, "call"):
+	if _owed_in <= 0.0 and not _dispatch(owed, false, "call"):
 		_owed_in = OWED_RETRY
+	if owed != "":
+		wallet.keep_progress(Wallet.OWED_TIME_KEY, Vector2(maxf(0.0, _owed_in), _owed_left))
 
 
 ## The slow part: the beacon at the nearest start, the friend walking up.
@@ -673,12 +651,12 @@ func _on_card(index: int) -> void:
 
 ## One lookup for QUESTS, the phone and every chapter card. Preview is side-effect free.
 ## CALL may put an unanswered ring aside. PLAY needs the slot free after the closing result.
-func _resolve(id: String, playing: bool, closing: Activity = null) -> Callable:
+func _resolve(id: String, playing: bool, closing: Activity = null, offer := false) -> Callable:
 	var call := Callable()
 	var air_ok := false  # a chapter that may start from the air (DESKA: the helicopter lands by the court)
 	if id == StoryArc.TAJNY_KEY:
 		call = _opening
-		if not call.is_valid() or not call.get_object().active:
+		if not call.is_valid() or not call.get_object().active or (opening_available.is_valid() and not opening_available.call()):
 			return Callable()
 	else:
 		var i := find(id)
@@ -695,14 +673,15 @@ func _resolve(id: String, playing: bool, closing: Activity = null) -> Callable:
 		var ready: Callable = defs[i].get("ready", Callable())
 		if ready.is_valid() and not bool(ready.call()):
 			return Callable()
-	if not call.is_valid() or talking() or (not air_ok and vehicle.is_valid() and bool(vehicle.call()[2])):
+	var flying := vehicle.is_valid() and bool(vehicle.call()[2])
+	if not call.is_valid() or talking() or (not air_ok and flying):
 		return Callable()
 	var act := call.get_object() as Activity
 	if act != null and not act.idle():
 		return Callable()
 	if (closing == null or not play_block.is_valid()) and str(start_block.call()) != "":
 		return Callable()
-	if playing and play_block.is_valid() and str(play_block.call(act, closing, true, air_ok)) != "":
+	if (playing or offer) and play_block.is_valid() and str(play_block.call(act, closing, true, air_ok)) != "":
 		return Callable()
 	return call
 
@@ -713,7 +692,18 @@ func playable(id: String, closing: Activity = null) -> bool:
 
 ## QUESTS calls the friend. The opening may already have a saved run to resume.
 func start(id: String) -> bool:
-	return _dispatch(id, false)
+	return callback(id, "quests") if StoryArc.number(id) > 0 else _dispatch(id, false)
+
+
+## CALL presents the offer directly. The chapter clock changes only when the offer is accepted.
+func callback(id: String, source := "phone") -> bool:
+	return _dispatch(id, false, source, true)
+
+
+func _chapter_time(id: String) -> void:
+	var hour := StoryArc.hour(id)
+	if hour >= 0.0 and StoryArc.number(id) > 1 and skip_to.is_valid():
+		skip_to.call(hour)
 
 
 func play(id: String, now := true) -> bool:
@@ -724,43 +714,90 @@ func play(id: String, now := true) -> bool:
 
 
 ## PLAY is one tap. A checkpoint that went straight to RUN has already consumed the tap.
-func _dispatch(id: String, playing: bool, source := "quests") -> bool:
-	var call := _resolve(id, playing)
+func _dispatch(id: String, playing: bool, source := "quests", offer := false) -> bool:
+	var call := _resolve(id, playing, null, offer)
 	if not call.is_valid():
 		return false
 	var act := call.get_object() as Activity
-	if source == "call" and automatic_call.is_valid() and not bool(automatic_call.call(act)):
+	if source == "call" and (not StoryArc.may_invite(wallet, id) or (act != null and not act._call_gate())
+			or (automatic_call.is_valid() and not bool(automatic_call.call(act)))):
 		return false
-	var h := StoryArc.hour(id)
-	if playing and h >= 0.0 and StoryArc.number(id) > 1 and skip_to.is_valid():
-		skip_to.call(h)
 	if act != null:
 		act.intent = "" if source == "call" else source
-	if playing and act != null:
-		act.quiet_ring = true
+		act.quiet_ring = playing or offer
 	var ok := bool(call.call())
-	if playing and act != null:
+	if act != null:
 		act.quiet_ring = false
 		if ok and act.phase == Activity.Phase.RING:
-			ok = act.answer_now()
-		ok = ok and act.phase == Activity.Phase.RUN
-	if not ok and act != null:
-		act.intent = ""
+			if playing:
+				ok = act.answer_now(_chapter_time.bind(id))
+			elif offer:
+				ok = act.open_offer_now()
+				if ok:
+					act.before_accept = _chapter_time.bind(id)
+		if not ok:
+			act.intent = ""
 	if ok and id == owed:
 		_clear_owed()
-	return ok
+	return ok and (not playing or act == null or act.phase == Activity.Phase.RUN)
 
 
-## The handoff's PÓŹNIEJ: the chapter's friend still phones first, OWED_LATER free seconds from now.
+## A visible handoff or an expired delivery window leaves persistent manual access.
 func later(id: String) -> void:
-	if owed == "" and wallet != null and "intro" in wallet and StoryArc.next_id(wallet.intro, wallet.jobs) == id:
-		_queue_owed(id)
-	if owed == id:
-		_owed_in = maxf(_owed_in, OWED_LATER)
-		_owed_left = maxf(_owed_left, OWED_LATER + OWED_MAX)
-		wallet.set_owed_later()
-		wallet.save()
-	_log("%s: later, its friend phones in %.0f s of free play" % [id, _owed_in])
+	if wallet == null or id == "" or StoryArc.next_id(wallet.intro, wallet.jobs) != id:
+		return
+	wallet.hold_save()
+	StoryArc.present(wallet, id)
+	if owed == id or str(wallet.keep.get(Wallet.OWED_CHAPTER_ID_KEY, "")) == id:
+		_clear_owed()
+	wallet.release_save()
+
+
+## The phone keeps its own first row through another job, destination or a temporary gate.
+func phone_story(reason: Array, missed: Array) -> Dictionary:
+	var id := StoryArc.next_id(wallet.intro, wallet.jobs)
+	var total := StoryArc.ids().size()
+	if id == "":
+		return {"id": "", "n": total, "of": total, "action": "complete"}
+	var chapter := StoryArc.chapter(id)
+	var i := find(id)
+	var call: Callable = _opening if id == StoryArc.TAJNY_KEY else (defs[i].get("call", Callable()) if i >= 0 else Callable())
+	var act := call.get_object() as Activity if call.is_valid() else null
+	var action := "call"
+	var text := StoryArc.hook(id, "sms" if StoryArc.presented(wallet.intro, id) else "opening", wallet.intro)
+	if text.is_empty():
+		text = StoryArc.hook(id, "sms")
+	var blocked := reason
+	var reason_key := ""
+	var flying := vehicle.is_valid() and bool(vehicle.call()[2])
+	if act != null and act.phase == Activity.Phase.RUN and act.invitation_id() == id:
+		action = "route"
+		text = []
+	elif not reason.is_empty():
+		action = "blocked"
+	elif flying:
+		action = "blocked"
+		reason_key = "story_land"
+	elif not _resolve(id, false, null, true).is_valid():
+		action = "blocked"
+		reason_key = "chapter_blocked"
+	elif id == StoryArc.TAJNY_KEY and int(wallet.intro.get(id, 0)) > 0:
+		action = "resume"
+	elif _cut_short(wallet.intro, id):
+		action = "resume"
+	elif wallet.intro.has(StoryArc.STARTED_KEY + id):
+		action = "retry"
+	return {"id": id, "n": StoryArc.number(id), "of": total, "title": chapter.title, "friend": chapter.friend,
+			"text": text, "reason": blocked, "reason_key": reason_key, "action": action,
+			"missed": missed.any(func(e: Dictionary) -> bool: return e.get("story", "") == id)}
+
+
+## Chapter `id`'s last run was cut short by a closed app (same rule as quest_book.gd `cut_short`,
+## kept here because quest_book.gd preloads this script and a preload cycle would not parse).
+static func _cut_short(intro: Dictionary, id: String) -> bool:
+	if StoryArc.number(id) < 2 or not intro.has(StoryArc.RUN_KEY + id):
+		return false
+	return not intro.has("qdone_" + id) or int(intro[StoryArc.RUN_KEY + id]) == 2
 
 
 ## Cheap visibility gate for optional prompts. Start restrictions never hide a chapter.
@@ -796,10 +833,6 @@ func next_guidance(closing: Activity = null, held := false, missed := false) -> 
 		action = "call"
 		if missed:
 			action = "callback"
-		elif not wallet.intro.has(StoryArc.OPENING_RULES) and _opening.get_object().waiting_after_refusal():
-			action = "later"
-		elif not wallet.intro.has(StoryArc.OPENING_RULES) and wallet.keep.has(Tajny.WIN_CALL_KEY) and not Tajny.calls_stopped(wallet.intro):
-			action = "pending"
 	var c := StoryArc.chapter(id)
 	return {"id": id, "n": StoryArc.number(id), "of": StoryArc.ids().size(), "title": c.title,
 			"friend": c.friend, "at": at, "action": action}
