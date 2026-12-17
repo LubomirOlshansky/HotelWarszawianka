@@ -278,6 +278,7 @@ var _closest := INF
 var _closest_speed := 0.0
 var _cue_seen := false
 var _entered := false
+var _choice_source := "guide"
 ## A First steps tick (first_steps.gd): the step, how many are done now, and whether it was quiet
 ## (an old save's progress at the start: no reward).
 signal step_ticked(id: String, n: int, quiet: bool)
@@ -1314,9 +1315,10 @@ func opening_path() -> String:
 
 
 ## One of the guide's marks in the save's `intro`, written and saved at once.
-func _keep(key: String, value: Variant) -> void:
+func _keep(key: String, value: Variant, persist := true) -> void:
 	wallet.intro[key] = value
-	wallet.save()
+	if persist:
+		wallet.save()
 
 
 ## Chapter starts belong to StoryQuests. The guide owns the opening's timing and race choice.
@@ -1378,7 +1380,7 @@ func _on_first_receipt(open: bool) -> void:
 		_tajny.first_receipt_closed()
 
 
-## Queue the race-only invitation once per save. A saved staging retry has its own entry point.
+## Queue the race-only invitation once per save. A failed placement is restored independently of the choice beat.
 func later_choice() -> void:
 	if guide or _retry_due or fired.has("choice") or (wallet != null and (wallet.intro.has("choice_pick") or wallet.intro.has("choice"))):
 		return
@@ -1474,14 +1476,15 @@ func tick() -> void:
 	if _retry_due and not order_held and f["free"] and not f["flying"] and t >= _later_at \
 			and hud != null and not hud.cards_up() and not first_win_waits() and not opening_unanswered():
 		_retry_due = false
-		_stage_choice(true)
+		_stage_choice(true, "retry")
 	if _later_due and not order_held and not guide and f["free"] and not f["flying"] and t >= _later_at:
 		if fired.has("choice") or (wallet != null and wallet.intro.has("choice_pick")) or (_tajny != null and _tajny.declines > 1):
 			_later_due = false
 		else:
 			_fire("choice")
 			_later_due = not fired.has("choice")
-	# Hold other prompts while the race-only invitation waits for Janusz to roll up and be answered.
+	# A rival's RACE prompt during LATER_DELAY takes Janusz's slot: call_first refuses a PROMPT.
+	# Keep competing offers held until Janusz's race-only invitation is resolved.
 	_hold_offers((guide and not due(t, f, fired).is_empty()) or first_win_waits() or opening_unanswered()
 			or _retry_due or (not guide and (_later_due or _choice_pending or _choice_up)))
 	_intro_next = guide and fired.has("choice") and not fired.has("done") and _free_for >= FRIENDS_YIELD \
@@ -1710,7 +1713,8 @@ func _on_police_end(how_: String) -> void:
 
 func _save_beat(id: String) -> void:
 	if wallet != null:
-		_keep(id, _today())
+		wallet.intro[id] = _today()
+		wallet.save()
 
 
 func _trigger(id: String, way: String) -> void:
@@ -1839,8 +1843,9 @@ func _end_guide() -> void:
 # --- first hour, step 3: the choice card, the First steps card, "what next?" ---------------------
 
 ## Only a staged rival can offer a standing start.
-func _stage_choice(race_only: bool) -> void:
+func _stage_choice(race_only: bool, source := "guide") -> void:
 	_race_only = race_only
+	_choice_source = source
 	if rivals != null and rivals.call_first(CHOICE_WHO, false):
 		_choice_pending = true
 		_choice_wait_t = t
@@ -1862,7 +1867,8 @@ func _show_choice() -> void:
 	hud.own_card(self)
 	hud.set_card_lead(0)
 	hud.set_card_close(choice_close(_race_only))
-	race_choice.emit(rivals, "shown", "guide")
+	if hud.card_is(self):
+		race_choice.emit(rivals, "shown", _choice_source)
 
 
 func _miss_choice() -> void:
@@ -1870,8 +1876,8 @@ func _miss_choice() -> void:
 	if rivals != null and rivals.first_waiting():
 		rivals.first_decline(true)
 	if wallet != null:
-		# The first miss saves one staging attempt for the next launch. A second miss closes it.
-		wallet.intro[RETRY_KEY] = 0 if int(wallet.intro.get(RETRY_KEY, 0)) > 0 else 1
+		# Commit the retry and the consumed choice beat together. A second miss closes the retry.
+		_keep(RETRY_KEY, 0 if int(wallet.intro.get(RETRY_KEY, 0)) > 0 else 1, false)
 	if wallet != null and wallet.intro.has("choice"):
 		wallet.save()
 	elif fired.has("choice"):
@@ -1951,14 +1957,15 @@ func _pick(index: int, why := "pressed") -> void:
 		_trigger("race", "skipped")
 		return
 	var decision := "accepted" if raced else ("blocked" if index == 0 else "refused")
-	race_choice.emit(rivals, decision, "auto" if scripted else "tap")
+	var source := "retry" if _choice_source == "retry" else "tap"
+	race_choice.emit(rivals, decision, "auto" if scripted else source)
 	beat.emit("janusz", "started" if raced else ("failed" if index == 0 else "exit"), t)
 	_trigger("race", "fired" if raced else "skipped")
 	for id: String in CHOICE_PICKS[clampi(index, 0, CHOICE_PICKS.size() - 1)]:
 		if id != "race" and not fired.has(id) and not id in _want:
 			_want.append(id)
 	if wallet != null:
-		wallet.intro.merge({RETRY_KEY: 0, "choice_pick": index + 1}, true)
+		wallet.intro.merge({RETRY_KEY: 0, "choice_pick": clampi(index, 0, CHOICE_PICKS.size() - 1) + 1}, true)
 		wallet.save()
 	if index == 2 and missions != null:
 		missions.request_call(true)

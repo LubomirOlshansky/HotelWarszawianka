@@ -157,6 +157,14 @@ static func _current_task(m: Node, hud: CanvasLayer, current: Activity, pin: Dic
 		var now: Dictionary = hud.status_now()
 		if not now.is_empty():
 			return now
+		# A label-backed publisher can still describe the active task while its status is covered.
+		# The activity's publication flag keeps stale labels out of the summary.
+		if current != null and current._status_up and hud._status_title != null:
+			var details := PackedStringArray()
+			for field: String in [hud._status_hint, hud._status_clock.text, hud._status_distance.text]:
+				if not field.strip_edges().is_empty():
+					details.append(field.strip_edges())
+			return {"title": hud._status_title.text, "sub": " · ".join(details)}
 	if busy:
 		var refusal: Array = m.call("_teleport_refusal")
 		if not refusal.is_empty():

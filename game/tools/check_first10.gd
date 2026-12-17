@@ -1724,6 +1724,9 @@ func _retry_race() -> void:
 		riv.stage = decision != "failed"
 		g.rivals = riv
 		g.beat.connect(record)
+		var choice_events: Array[String] = []
+		g.race_choice.connect(func(_owner: Object, result: String, source: String) -> void:
+			choice_events.append("%s:%s" % [result, source]))
 		_win_clock(g, First10.LATER_DELAY + 0.5)
 		if decision == "failed":
 			_expect(not hud.cards_up(), "retry with no lane also ends quietly")
@@ -1742,6 +1745,10 @@ func _retry_race() -> void:
 		g.tick()
 		_expect(outcomes == [decision] and riv.started == (decision == "started"),
 				"the saved retry reports one %s event (%s)" % [decision, outcomes])
+		if decision in ["started", "exit"]:
+			var result := "accepted" if decision == "started" else "refused"
+			_expect(choice_events == ["shown:retry", result + ":retry"],
+					"telemetry distinguishes a saved retry from a first invitation")
 		_expect(not hud.cards_up() and not g.hint_shown() and riv.called_out < 0 and not riv.waiting and not riv.guide_hold,
 				"the retry releases the slot and rival")
 		_expect(w.intro.get(First10.RETRY_KEY, 0) == 0 and w.intro.get("choice") == pending["choice"],

@@ -417,6 +417,16 @@ func _menu_snapshot() -> void:
 	lesson_visible[0] = true
 	main.jobs.phase = PauseMenu.Activity.Phase.IDLE
 	main.jobs.stage = Main.Jobs.Stage.NONE
+	main.hud.show_status("Active task", "0:25", "8 m", "Pull up", 0.0, Color.WHITE)
+	main.hud._status_facts.clear()
+	main.hud._status.hide()
+	main.jobs._status_up = true
+	var legacy := PauseMenu._current_task(main, main.hud, main.jobs, {}, false)
+	_ok(legacy.get("title") == "Active task" and legacy.get("sub") == "Pull up · 0:25 · 8 m",
+			"Pause reads covered labels from an active publisher without structured facts")
+	main.jobs._status_up = false
+	_ok(PauseMenu._current_task(main, main.hud, main.jobs, {}, false).is_empty(), "Pause ignores labels after the publisher ends")
+	main.hud.hide_status()
 	var idle := PauseMenu.model_of(main)
 	_ok(idle.now.is_empty() and idle.next.get("face") == "Kuba", "idle Pause keeps the Phone's chapter recommendation")
 	main.quest_pin = {"id": "chosen", "at": Vector2(1500, 100), "pl": "Wybrana ulica", "en": "Chosen street", "colour": Color.RED}
