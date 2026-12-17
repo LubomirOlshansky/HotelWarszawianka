@@ -34,7 +34,10 @@ func _initialize() -> void:
 			hour = float(a.substr(7))
 		elif a.begins_with("--max="):
 			max_shots = int(a.substr(6))
-	DirAccess.make_dir_recursive_absolute(_out_dir())
+	if _out_dir() == "" or DirAccess.make_dir_recursive_absolute(_out_dir()) != OK:
+		push_error("padel_shots: --out=%s is outside the checkout or cannot be made" % out)
+		quit(1)
+		return
 	_rng.seed = 11
 	match_node = PadelMatch.new()
 	root.add_child(match_node)
@@ -103,10 +106,13 @@ func _grab(what: String, sim: PadelSim) -> void:
 		return
 	_seen[what] = true
 	_last_shot_t = sim.time
-	_shots += 1
 	var img := root.get_texture().get_image()
-	var path := _out_dir().path_join("padel_%02d_%s.png" % [_shots, what])
-	img.save_png(path)
+	var path := _out_dir().path_join("padel_%02d_%s.png" % [_shots + 1, what])
+	if img.save_png(path) != OK:  # a failed write is not a capture
+		push_error("padel_shots: could not write %s" % path)
+		quit(1)
+		return
+	_shots += 1
 	print("padel_shots: %s at %.1f s (rally %d)" % [path.get_file(), sim.time, sim.rally_hits])
 
 
@@ -129,4 +135,14 @@ func _under_pad(sim: PadelSim) -> bool:
 ## --out as given when absolute; else under the project (an absolute /tmp/x joined onto res:// landed
 ## in game/tmp/x and got committed, 14 Dec).
 func _out_dir() -> String:
-	return out if out.is_absolute_path() else ProjectSettings.globalize_path("res://").path_join(out)
+	return resolve_out(out, ProjectSettings.globalize_path("res://"))
+
+
+## K17-9: a relative --out lands under the project and may go up to the checkout's root (the default
+## ../shots/padel), never above it: `../../shots` used to write into the checkout's parent. "" = refused.
+static func resolve_out(dir: String, project: String) -> String:
+	if dir.is_absolute_path():
+		return dir
+	var root := project.path_join("..").simplify_path()
+	var at := project.path_join(dir).simplify_path()
+	return at if at == root or at.begins_with(root + "/") else ""

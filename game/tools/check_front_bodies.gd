@@ -63,6 +63,7 @@ func _initialize() -> void:
 	var replaced := PackedByteArray()   # 1: the triangle's run is replaced by a model
 	replaced.resize(count / 3)
 	var runs := 0
+	var run_starts := PackedInt32Array()   # every building run of lod2.bin, for the SECTOR check
 	var t0 := 0
 	while t0 < count:
 		# the run as map_builder.gd's monolithic path finds it: one style seed, within 300 m
@@ -76,6 +77,7 @@ func _initialize() -> void:
 				lo = lo.min(Vector2(pos[t1 + k].x, pos[t1 + k].z))
 				hi = hi.max(Vector2(pos[t1 + k].x, pos[t1 + k].z))
 			t1 += 3
+		run_starts.append(t0)
 		if marks.replaces((lo + hi) * 0.5):
 			runs += 1
 			pos = mb._replaced_lod2_run(marks, pos, nrm, col, uv2, t0, t1, Rect2(lo, hi - lo), dropped)
@@ -83,6 +85,29 @@ func _initialize() -> void:
 				replaced[t / 3] = 1
 		t0 = t1
 	mb.free()
+	# SECTOR (K17-7): the phone's sectors read their buildings from their own `lod2_runs`; a building that
+	# no sector lists (a lost wall behind a photo front) is invisible to the whole-file reads below.
+	var listed := {}
+	var sector_files := 0
+	var sdir := DirAccess.open("res://map/sectors")
+	if sdir != null:
+		for fn in sdir.get_files():
+			if not fn.ends_with(".json"):
+				continue
+			var sd: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/sectors/" + fn))
+			if not sd is Dictionary:
+				continue
+			sector_files += 1
+			var pairs: Array = (sd as Dictionary).get("lod2_runs", [])
+			for k in range(0, pairs.size() - 1, 2):
+				listed[int(pairs[k])] = true
+	if sector_files > 0:
+		var unlisted := 0
+		for st in run_starts:
+			if not listed.has(st):
+				unlisted += 1
+		if unlisted > 0:
+			problems.append("SECTOR: %d of %d LoD2 buildings are in no sector's lod2_runs (tools/bake_sectors.py)" % [unlisted, run_starts.size()])
 	# BODY
 	var all_skins: Array = marks.skins_near(Rect2(-1e6, -1e6, 2e6, 2e6))
 	var lost := 0
