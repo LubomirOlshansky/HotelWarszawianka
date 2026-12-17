@@ -75,6 +75,7 @@ func _initialize() -> void:
 	await process_frame  # the root takes the card into the tree on the first frame
 	await _view(m)
 	await _co_teraz_view()
+	await _action_words()
 	await _co_teraz_facts()
 	await _ride_preview()
 	await _take_after_close()
@@ -150,6 +151,43 @@ func _co_teraz_view() -> void:
 	hub.close()
 	hub.queue_free()
 	await _tiles_fit()
+
+
+## Every suggestion puts its real action verb on the button in both languages.
+func _action_words() -> void:
+	var story := {"id": "padel", "title": ["Padel na Desce", "Padel at the Deck"], "friend": ["Kuba", "Kuba"], "n": 3, "of": 7}
+	var pin := Lines.entry("stand", "kebab", Lines.Line.CAR, "Budka", "Stand", Vector2.ONE, Color.RED)
+	var cases: Array = [
+		[{"pin": pin}, "b_guide"],
+		[{"pin": pin.merged({"order": true})}, "b_view_pickup"],
+		[{"garage_buy": ["Nitro", "Nitro"]}, "b_guide"],
+		[{"trip": pin.merged({"road": 120.0})}, "b_guide"],
+	]
+	var story_verbs := {"play": "b_play", "call": "b_call", "callback": "b_callback", "pending": "b_view_chapter",
+			"later": "b_view_chapter", "blocked": "b_view_chapter"}
+	for action: String in story_verbs:
+		cases.append([{"story": story.merged({"action": action})}, story_verbs[action]])
+	var hub := PhoneHub.new()
+	hub.pt = 3.0
+	hub.safe = Rect2(0, 0, 2532, 1017)
+	root.add_child(hub)
+	var original := Lang.code
+	for code: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		for fixture: Array in cases:
+			var model := Rules.model(fixture[0])
+			_expect(model.next.verb == fixture[1], "suggestion verb for %s is %s" % [fixture[0], model.next.verb])
+			hub.open(model)
+			await process_frame
+			var go := hub.find_child("next", true, false) as Button
+			var label := go.get_node("verb") as Label
+			var words := Rules.words(fixture[1])
+			_expect(label.text == Lang.pick(words[0], words[1]) and go.get_global_rect().encloses(label.get_global_rect()),
+					"%s: %s fits its hit target" % [code, label.text])
+			hub.close()
+	Lang.set_code(original)
+	hub.queue_free()
+	await process_frame
 
 
 ## PT-94 (Autopilot 14 Dec, 1266x585): at 1.5 and 3 px a point, 390 and 339 pt tall, in both
@@ -580,6 +618,11 @@ func _co_teraz_facts() -> void:
 	phone._next("story", "tesla")
 	_expect(stories.played.is_empty() and hud.toasts.size() == toasts_before + 1, "a blocked tap rechecks the slot and reports the change")
 	main.get("stories").set("ok", true)
+	var before_view: int = hud.toasts.size()
+	phone._suggestion["story"]["action"] = "blocked"
+	phone._next("story", "tesla")
+	_expect(stories.played.is_empty() and hud.toasts.size() == before_view + 1,
+			"a displayed View chapter action cannot become Play")
 	phone.facts()
 	phone._next("story", "tesla")
 	_expect(stories.played == ["tesla"] and Phone.StoryArc.next_id(wallet.intro, wallet.jobs) == "tesla",

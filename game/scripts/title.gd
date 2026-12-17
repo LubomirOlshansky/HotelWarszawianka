@@ -345,7 +345,7 @@ func _layout() -> void:
 		var lb := _lang_btns[k]
 		lb.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_META, pt))
 		lb.size = Vector2(lbw, UiKit.HIT_MIN * pt)
-		lb.position = Vector2(_safe.end.x - (lbw + 6.0 * pt) * float(_lang_btns.size() - k) + 6.0 * pt, _safe.position.y + 10.0 * pt)
+		lb.position = Vector2(_safe.end.x - (lbw + UiKit.GAP * pt) * float(_lang_btns.size() - k) + UiKit.GAP * pt, _safe.position.y + 10.0 * pt)
 	_set_prompt()
 	_palm.queue_redraw()
 
