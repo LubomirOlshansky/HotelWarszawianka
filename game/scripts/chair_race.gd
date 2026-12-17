@@ -988,9 +988,10 @@ func send_invite() -> void:
 	wallet.call("keep_set", "chair_invited", 1)
 	_invite_t = -1.0
 	_put_mark()
-	var who := Sim.ui("invite_from")
-	hud.show_note("COTAM · %s" % Lang.pick(str(who[0]), str(who[1])), body, COTAM_GREEN, Messages.QUEST_LINE)
-	print("chairs: invite: the COTAM note sent, the map mark up")
+	if not (intro is Dictionary and QuestBook.StoryArc.next_id(intro, wallet.jobs) == STORY_ID):
+		var who := Sim.ui("invite_from")
+		hud.show_note("COTAM · %s" % Lang.pick(str(who[0]), str(who[1])), body, COTAM_GREEN, Messages.QUEST_LINE)
+	print("chairs: invite: the map mark is up")
 	if bool(_opts.get("book", false)):
 		# `--chairs=invite:book` (shots): the QUESTS screen's jobs tab 4 s after the note, the new row on it.
 		get_tree().create_timer(4.0).timeout.connect(func() -> void:
@@ -1215,7 +1216,7 @@ func _call_card() -> Dictionary:
 
 
 func _offer_card() -> Dictionary:
-	return {"title": _sw("name"), "body": _sw("offer")}
+	return {"title": _sw("name"), "body": QuestBook.StoryArc.prepend(QuestBook.StoryArc.hook(STORY_ID, "opening"), _sw("offer"))}
 
 
 ## Met at the door (the story's walk-up): the visit at once, as the pill.

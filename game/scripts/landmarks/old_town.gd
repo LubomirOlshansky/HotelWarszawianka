@@ -3234,6 +3234,7 @@ func _build_gielda(_site: Dictionary) -> void:
 	_lbox(120.0, -53.5, 8.0, 11.0, g - 0.5, y_top, BANK_WALL, M_STONE, BANK_ROOF)
 	_hip(120.0, -40.25, 8.1, 24.35, y_top, 4.2, BANK_ROOF)
 	_collide(_rect(120.0, -40.25, 8.0, 24.25))
+	_collide(_circle(BANK_ROT, BANK_ROT_R + 0.12, 32))  # R17-M1: the rotunda's drum is solid from the ground up
 	var sw := kit_front_out(_bank_pt(o, a, b, 128.0, -16.0), _bank_pt(o, a, b, 128.0, -64.5), a)
 	kit_night("public_dark")
 	kit_flat(0.0)  # Profile: public_dark

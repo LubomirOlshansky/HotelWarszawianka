@@ -832,6 +832,11 @@ void fragment() {
 		// bare ground under snow is grey slush, not its dry colour (art review: tan read as sand)
 		vec3 s_slush = mix(vec3(0.62, 0.65, 0.69), vec3(0.29, 0.31, 0.33), s_road);
 		base = mix(base, s_slush * mix(0.92, 1.0, n2), snow_cover * min(1.0, s_walk + s_road) * 0.75);
+		// Lawns the snow leaves bare are dead winter grass, dull grey-brown, never the summer green
+		// (F 2026-12-17: green patches through the snow). Brought in by the first snow, not its amount.
+		float s_lum = dot(base, vec3(0.3, 0.59, 0.11));
+		vec3 s_dead = mix(vec3(s_lum) * vec3(1.05, 0.98, 0.84), srgb_to_linear(vec3(0.40, 0.37, 0.31)), 0.5);
+		base = mix(base, s_dead, s_soft * smoothstep(0.0, 0.3, snow_cover) * 0.9);
 		base = mix(base, s_white, s_on);
 	}
 	float ghost = ghost_fade(VERTEX.xy, wp);

@@ -21,6 +21,8 @@ extends Node
 var spent_usec := 0
 
 signal changed(state: int)
+## The season flipped (0 Lato, 1 Zima): places.gd hides the summer sets in Zima.
+signal season_changed(season: int)
 
 const Tiers := preload("res://scripts/tiers.gd")
 
@@ -115,6 +117,8 @@ const WINTER_FALL := 0.25
 ## tree_season in winter: autumn colour, all fallen, no blossom, snow caught on the twigs (w).
 const WINTER_TREES := Vector4(1.0, 1.0, 0.0, 0.6)
 var season := SEASON_SUMMER
+## --winter-cover= (dev flag, <0 = off): the cover Zima uses instead of WINTER_COVER.
+var cover_override := -1.0
 ## 0..1 written to the shader global of the same name (and 0 in summer).
 var snow_cover := 0.0
 ## project.godot's tree_season: today's golden trees (the look outside winter, unless --season=summer).
@@ -145,6 +149,9 @@ func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 	_settings = settings
 	hold = busy
 	RenderingServer.global_shader_parameter_set(&"wet_streak_phase", _streak_phase)
+	var wc: Variant = flags.get("winter_cover")
+	if wc != null:
+		cover_override = float(wc)
 	var road_snow: Variant = flags.get("snow_road")  # optional (check fakes leave it out)
 	# the look dev_flags gave the trees (--season=summer: summer green), never read back from the
 	# renderer (reading a shader global back is editor-only: an error and null in a game)
@@ -207,11 +214,12 @@ func set_season(v: int) -> void:
 func _set_season(v: int) -> void:
 	season = v
 	var winter := season == SEASON_WINTER
-	snow_cover = WINTER_COVER if winter else 0.0
+	snow_cover = (WINTER_COVER if cover_override < 0.0 else cover_override) if winter else 0.0
 	snow = 1.0 if winter else 0.0
 	trees_now = WINTER_TREES if winter else _trees
 	RenderingServer.global_shader_parameter_set(&"tree_season", trees_now)
 	_apply(true)
+	season_changed.emit(season)
 
 
 func _set_mode(m: int, instant: bool) -> void:

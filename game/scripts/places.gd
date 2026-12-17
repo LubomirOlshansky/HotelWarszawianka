@@ -19,6 +19,7 @@ extends Node3D
 const MapBuilderRef := preload("res://scripts/map_builder.gd")
 const Models := preload("res://scripts/models.gd")
 const Place := preload("res://scripts/place.gd")
+const Weather := preload("res://scripts/weather.gd")
 
 ## The merge cell: a map sector (512 m). Both city paths use the same cells, so the merged
 ## meshes are the same on the runtime build and the prebuilt sectors.
@@ -77,6 +78,8 @@ var facts := {}
 var sector_meshes: Array[MeshInstance3D] = []
 ## The poured meshes waiting for the merge: [mesh, shadows, sector anchor].
 var _poured: Array = []
+## The merged summer sets (Place.pour_summer): shown in Lato, hidden in Zima (bind_season).
+var summer_meshes: Array[MeshInstance3D] = []
 ## Triangles of the merged meshes (what the merge kept), for the log line and the check.
 var merged_tris := 0
 
@@ -113,6 +116,7 @@ func build(map: Node3D, ctx: Dictionary, solo_site := "") -> void:
 		print("places: %s %d triangles, %d own parts, %.1f ms" % [row["key"], tris, own, ms])
 		await LoadYield.tick("place %s" % row["key"])
 	_merge()
+	bind_season(ctx.get("weather") as Node)
 	print("places: %d places, %d triangles, %d sector meshes, %d own parts, built in %.0f ms" % [
 			built, tris_all, sector_meshes.size(), own_all, float(Time.get_ticks_usec() - t_all) / 1000.0])
 
@@ -132,7 +136,12 @@ func honk(at: Vector3) -> void:
 
 ## Takes a poured mesh (Place.pour): kept until `_merge` puts every one into its sector's mesh.
 func take(mesh: ArrayMesh, shadows: bool, sector_anchor := Vector2.INF) -> void:
-	_poured.append([mesh, shadows, sector_anchor])
+	_poured.append([mesh, shadows, sector_anchor, false])
+
+
+## Takes a summer set (Place.pour_summer): merged apart, shown in Lato only (bind_season).
+func take_summer(mesh: ArrayMesh, shadows: bool, sector_anchor := Vector2.INF) -> void:
+	_poured.append([mesh, shadows, sector_anchor, true])
 
 
 ## One MeshInstance3D per (sector, shadows): the poured meshes' arrays concatenated as they are
@@ -148,9 +157,9 @@ func _merge() -> void:
 			anchor = Vector2(c.x, c.z)
 		var cx := floori(anchor.x / CELL)
 		var cz := floori(anchor.y / CELL)
-		var gk := "%d_%d_%d" % [cx, cz, 1 if rec[1] else 0]
+		var gk := "%d_%d_%d_%d" % [cx, cz, 1 if rec[1] else 0, 1 if rec[3] else 0]
 		if not groups.has(gk):
-			groups[gk] = {"cx": cx, "cz": cz, "shadows": rec[1], "meshes": []}
+			groups[gk] = {"cx": cx, "cz": cz, "shadows": rec[1], "summer": rec[3], "meshes": []}
 		(groups[gk]["meshes"] as Array).append(mesh)
 	_poured.clear()
 	var list: Array = groups.values()
@@ -159,17 +168,23 @@ func _merge() -> void:
 			return a["cx"] < b["cx"]
 		if a["cz"] != b["cz"]:
 			return a["cz"] < b["cz"]
+		if a["summer"] != b["summer"]:
+			return not a["summer"]
 		return a["shadows"] and not b["shadows"])
 	for g: Dictionary in list:
 		var merged := _concat(g["meshes"] as Array)
 		var mi := MeshInstance3D.new()
-		mi.name = "places_%d_%d%s" % [g["cx"], g["cz"], "" if g["shadows"] else "_ns"]
+		mi.name = "places_%d_%d%s%s" % [g["cx"], g["cz"], "" if g["shadows"] else "_ns", "_summer" if g["summer"] else ""]
 		mi.mesh = merged
 		mi.material_override = Models.material()
 		if not g["shadows"]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
-		sector_meshes.append(mi)
+		if g["summer"]:
+			mi.add_to_group(&"summer_set")
+			summer_meshes.append(mi)
+		else:
+			sector_meshes.append(mi)
 		merged_tris += Place.mesh_triangles(merged)
 
 
@@ -253,3 +268,18 @@ func _fillc(n: int) -> PackedColorArray:
 	a.resize(n)
 	a.fill(Color.WHITE)
 	return a
+
+
+## Shows the summer sets in Lato and hides them in Zima, now and whenever the season flips
+## (weather.gd `season_changed`; the Map's snowflake, Settings "Pora roku", --season=winter).
+func bind_season(w: Node) -> void:
+	if w == null:
+		return
+	if not w.season_changed.is_connected(_on_season):
+		w.season_changed.connect(_on_season)
+	_on_season(w.season)
+
+
+func _on_season(season: int) -> void:
+	for mi: MeshInstance3D in summer_meshes:
+		mi.visible = season != Weather.SEASON_WINTER

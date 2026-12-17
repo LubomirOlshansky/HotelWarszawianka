@@ -312,6 +312,13 @@ func _hud() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.path))
 	await create_timer(0.35).timeout
 	_check_look(hud, false)
+	# F 2026-12-17: the snowflake on the map flips Lato / Zima and tells main.gd.
+	var winters: Array = []
+	fm.season_toggled.connect(func(w: bool) -> void: winters.append(w))
+	fm._season_icon.pressed.emit()
+	_expect(winters == [true] and bool(fm.get("winter_on")), "the map's snowflake asks for winter")
+	fm._season_icon.pressed.emit()
+	_expect(winters == [true, false] and not bool(fm.get("winter_on")), "the snowflake again asks for summer")
 	paused = false
 	markers.put_all("jobs", [{"layer": L.JOB, "at": Vector2(70, 0), "colour": Color.ORANGE}])
 	_expect(fm != null and (fm.get("markers") as MapMarkers).marks_of(L.JOB)["at"] == PackedVector2Array([Vector2(70, 0)]),
@@ -409,6 +416,8 @@ func _passive_pin_during_flight(hud: CanvasLayer, world: Node) -> void:
 	game._show_target()
 	_expect(hud.markers.where(MapMarkers.ACTIVE_TARGET) == pin, "free flight shows the tracked pin again after the chapter")
 	# One actual target update for the 265 m door with a 343 m road.
+	var arrow_was := Main.Access.arrow
+	Main.Access.arrow = Main.Access.ARROW_ROUTE
 	game.flying = false
 	game.car = Main.Car.new()
 	world.add_child(game.car)
@@ -422,7 +431,7 @@ func _passive_pin_during_flight(hud: CanvasLayer, world: Node) -> void:
 	route._measured_leg = hud.markers.target_generation
 	route._measured_goal = hud.markers.destination
 	route.road_m = 342.6
-	game._show_target()
+	route._to_hud(hud.minimap_car(), hud.markers.destination, 0.0)
 	chapter.status("Door", "", "265 m", ["", ""], 0.0)
 	_expect(hud._target_label == "343 m" and hud._status_distance.text == "343 m" and hud.status_now().distance == "343 m",
 			"pointer, mission and Pause must use the same measured distance")
@@ -431,6 +440,7 @@ func _passive_pin_during_flight(hud: CanvasLayer, world: Node) -> void:
 	game._show_target()
 	_expect(hud._target_label == "275 m" and hud.status_now().distance == "275 m", "handover uses current proximity")
 	chapter.hide_status()
+	Main.Access.arrow = arrow_was
 	game.car.free()
 	game.view.free()
 	game.free()

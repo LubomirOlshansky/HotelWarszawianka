@@ -133,6 +133,8 @@ class Hud extends CanvasLayer:
 	var broadcast := 0
 	var _owner: Object = null
 	var card_face := ""
+	var card_modal := false
+	var card_optional := false
 
 	func show_card(title: String, text: String, btn: PackedStringArray, a: Color, bottom := false, te := "", be := "", s := false) -> void:
 		_up(title, text, btn)
@@ -142,12 +144,13 @@ class Hud extends CanvasLayer:
 		card_en = te
 		body_en = be
 
-	func show_side_card(title: String, text: String, btn: PackedStringArray, a: Color, te := "", be := "", s := false, f := "") -> void:
+	func show_side_card(title: String, text: String, btn: PackedStringArray, a: Color, te := "", be := "", s := false, f := "", optional := false) -> void:
 		_up(title, text, btn)
 		tickers_at_card = tickers
 		stacked = s
 		accent = a
 		side = true
+		card_optional = optional
 		face = f
 		card_en = te
 		body_en = be
@@ -161,6 +164,8 @@ class Hud extends CanvasLayer:
 
 	func _up(title: String, text: String, btn: PackedStringArray) -> void:
 		_owner = null
+		card_modal = false
+		card_optional = false
 		close_as = -1
 		card = title
 		body = text
@@ -251,9 +256,13 @@ class Hud extends CanvasLayer:
 	var icons := {}
 	## The status line's chase flag as last given (hud.gd `show_status`: a race or a chase, the radio host waits).
 	var status_chase := false
+	var status_goal := Vector3.INF
+	var status_source := ""
 
-	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false, _facts := {}) -> void:
+	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false, facts := {}) -> void:
 		icons = i
+		status_goal = facts.get("nav_goal", Vector3.INF)
+		status_source = facts.get("nav_source", "")
 		status_chase = chase
 		status = h
 		hint_en = he
@@ -264,13 +273,6 @@ class Hud extends CanvasLayer:
 		status_title = t
 		tint = a
 		badge = b
-
-	## Main can publish the final metres after the activity has written its proximity.
-	func status_metres(_owner: int, metres: int, _goal: Vector2) -> String:
-		var text := "%d m" % metres
-		if distance != "":
-			distance = text
-		return text
 
 	func hide_status() -> void:
 		icons = {}
@@ -297,16 +299,25 @@ class Hud extends CanvasLayer:
 	## Whose the route is (hud.gd's owner rule) and how often a `clear_minimap_route` came.
 	var route_owner := ""
 	var routes_cleared := 0
+	var route_generation := -1
+	var route_goal := Vector3.INF
+	var route_source := ""
+	var route_replan := false
 
-	func set_minimap_route(points: PackedVector2Array, colour: Color, who := "", ids := PackedInt32Array()) -> void:
+	func set_minimap_route(points: PackedVector2Array, colour: Color, who := "", ids := PackedInt32Array(),
+			generation := -1, goal := Vector3.INF, source := "", replan := false) -> void:
 		route = points
 		route_ids = ids
 		route_colour = colour
 		route_owner = who
+		route_generation = generation
+		route_goal = goal
+		route_source = source
+		route_replan = replan
 		routes_set += 1
 
 	## hud.gd's `clear_minimap_route`: the route goes only when `who` owns it.
-	func clear_minimap_route(who: String) -> void:
+	func clear_minimap_route(who: String, _clear_waiting := true) -> void:
 		routes_cleared += 1
 		if who == route_owner:
 			route = PackedVector2Array()
@@ -319,14 +330,20 @@ class Hud extends CanvasLayer:
 	var heading := Vector2.UP
 	var flying := false
 
+	func _route_current() -> bool:
+		return not flying and (route_generation < 0 or markers.matches_leg(route_generation, route_goal, route_source))
+
 	func minimap_route() -> PackedVector2Array:
-		return route
+		return route if _route_current() else PackedVector2Array()
 
 	func minimap_route_ids() -> PackedInt32Array:
-		return route_ids
+		return route_ids if _route_current() else PackedInt32Array()
 
 	func minimap_route_owner() -> String:
-		return route_owner
+		return route_owner if _route_current() else ""
+
+	func minimap_route_replans() -> bool:
+		return route_replan
 
 	## hud.gd's `set_minimap_turn`: the next junction's dot on the minimap.
 	var mini_turn := Vector2.INF
@@ -427,8 +444,9 @@ class Hud extends CanvasLayer:
 		hush = on
 
 	# The card's owner, as in hud.gd.
-	func own_card(o: Object, _modal := false) -> void:
+	func own_card(o: Object, modal := false) -> void:
 		_owner = o
+		card_modal = modal
 
 	# The card's speaker, as in hud.gd (activity.gd `card_face`).
 	func set_card_face(who: String, _accent: Color) -> void:
@@ -741,6 +759,11 @@ class Wallet extends Node:
 		var take := clampi(respect - least, 0, maxi(loss, 0))
 		respect -= take
 		return take
+
+	func mark_story_invitation(id: String, started: bool) -> void:
+		if preload("res://scripts/story_arc.gd").mark_invitation(intro, id, started):
+			save()
+
 
 	## wallet.gd's `save`: how often it was asked for.
 	var saves := 0

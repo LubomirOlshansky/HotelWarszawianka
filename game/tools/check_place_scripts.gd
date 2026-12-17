@@ -22,6 +22,7 @@ extends SceneTree
 const Places := preload("res://scripts/places.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Weather := preload("res://scripts/weather.gd")
 const PLACE_BASE := "extends \"res://scripts/place.gd\""
 ## The defect pass cuts a mesh of more than TILE_AT triangles into TILE m tiles (see _tiles).
 const TILE := 48.0
@@ -177,8 +178,29 @@ func _build_and_count(places: Node3D, map: Node3D, ctx: Dictionary) -> void:
 			problems.append("poured dressing in two meshes for %s" % key)
 		seen[key] = true
 		merged += _tris(mi.mesh)
+	# The summer sets (Place.pour_summer): one mesh per (sector, shadows) too, counted in the merge,
+	# shown in Lato and hidden in Zima through weather.season_changed (the Map's snowflake).
+	for mi: MeshInstance3D in places.summer_meshes:
+		if seen.has(mi.name):
+			problems.append("summer set in two meshes for %s" % mi.name)
+		seen[mi.name] = true
+		merged += _tris(mi.mesh)
+	if places.summer_meshes.is_empty():
+		problems.append("no summer set built (the Plac Bankowy terrace pours one)")
+	else:
+		var w := Weather.new()
+		places.bind_season(w)
+		w.season_changed.emit(Weather.SEASON_WINTER)
+		for mi: MeshInstance3D in places.summer_meshes:
+			if mi.visible:
+				problems.append("%s still shown in Zima" % mi.name)
+		w.season_changed.emit(Weather.SEASON_SUMMER)
+		for mi: MeshInstance3D in places.summer_meshes:
+			if not mi.visible:
+				problems.append("%s hidden in Lato" % mi.name)
+		w.free()
 	for child in places.get_children():
-		if child is MeshInstance3D and not places.sector_meshes.has(child):
+		if child is MeshInstance3D and not places.sector_meshes.has(child) and not places.summer_meshes.has(child):
 			problems.append("Places holds a mesh that is not a sector mesh: %s" % child.name)
 	if merged != poured:
 		problems.append("the merge kept %d triangles of %d poured" % [merged, poured])

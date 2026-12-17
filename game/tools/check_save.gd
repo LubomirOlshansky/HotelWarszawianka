@@ -47,6 +47,7 @@ const Wallet := preload("res://scripts/wallet.gd")
 const JobPlaces := preload("res://scripts/job_places.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
+const Tajny := preload("res://scripts/tajny_klient.gd")
 const Settings := preload("res://scripts/settings.gd")
 const First10 := preload("res://scripts/first10.gd")
 const Activities := preload("res://scripts/activities.gd")
@@ -79,11 +80,13 @@ func _initialize() -> void:
 	_chairs()
 	_old_story()
 	_old_story_handoff()
+	_story_sms_migration()
 	_newer()
 	_nosave()
 	_missing()
 	_damaged()
 	_settlement()
+	_skip_round_trip()
 	_settings()
 	_resume()
 	await process_frame  # the title's _ready runs inside the tree's first frame
@@ -101,7 +104,7 @@ func _initialize() -> void:
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		_problems += 1
-		print("  WRONG: %s" % what)
+		print("FAIL: " + what)
 
 
 ## The version-1 fixture: what wallet.gd wrote before loop 3h, section by section.
@@ -301,7 +304,9 @@ func _round_trip() -> void:
 	_expect(b.zl == 1275 and b.respect == 88 and b.notes == w.notes and b.eggs == w.eggs and b.paints == w.paints
 			and b.keep == w.keep and b.tracks == w.tracks, "round trip of the v1 sections: %s" % b.summary())
 	_expect(b.district == "", "the district now is not saved: %s" % b.district)
-	_expect(b.intro == w.intro, "round trip of [intro] (loop 3h slice 4): %s" % b.intro)
+	var expected_intro := w.intro.merged({StoryArc.PRESENTED_KEY + StoryArc.TAJNY_KEY: 1})
+	_expect(b.intro == expected_intro and not StoryArc.may_invite(b, StoryArc.TAJNY_KEY),
+			"[intro] preserves its saved fields and migrates the old refusal to manual access: %s" % b.intro)
 	_expect(b.napkin == w.napkin, "round trip of [napkin] (story-structure): %s" % b.napkin)
 	_expect(b.seen_count() == 3 and b.seen(0) and b.seen(130) and b.seen(JobPlaces.SEEN_BITS - 1) and not b.seen(131),
 			"round trip of [seen] (discover jobs PR 3): %d squares" % b.seen_count())
@@ -381,30 +386,36 @@ func _seen_after_downgrade() -> void:
 	_drop(_scratch)
 
 
-## Astra #9 and #10: a save from before the chapters' done marks (2026-11-25) loads with them
-## settled from its job counts, so STORY and the call gate agree; the meet's middle race is no finish.
+## A v3 save with historical jobs receives earned marks during migration to v4.
+## The meet's middle race leaves that chapter open.
 func _old_story() -> void:
 	_drop(_scratch)
 	var cfg := ConfigFile.new()
-	cfg.set_value("save", "version", Wallet.VERSION)
+	cfg.set_value("save", "version", 3)
 	cfg.set_value("wallet", "zl", 300)
 	cfg.set_value("jobs", "meet_race", 2)
 	cfg.set_value("jobs", "boat_race", 1)
 	cfg.set_value("intro", "tajny", 3)
 	cfg.set_value("intro", "tajny_won", 1)
+	cfg.set_value("intro", Wallet.FIRST_WIN_KEY, Wallet.FIRST_WIN_SKIPPED)
 	cfg.save(_scratch)
 	var w := Wallet.new()
 	w.path = _scratch
 	w.load_save()
+	_expect(w.loaded_version == 3 and w.migrated_from == 3
+			and w.intro.get(Wallet.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED,
+			"v3 to v4 preserves the normalized opening result")
 	_expect(StoryArc.is_gold("tajny", w.intro), "an old settled Tajny win loads as gold: %s" % w.intro)
 	_expect(w.intro.has("qdone_boat"), "an old save's finished boat race is not done in the save: %s" % w.intro)
 	_expect(not w.intro.has("qdone_meet"), "the night meet's middle race marked the meet done (Astra #9): %s" % w.intro)
-	w.pay(0, 5, "meet_drag")  # the drag, the meet's end
+	QuestBook.mark_result(w.intro, "meet", false)
+	w.pay(0, 5, "meet_drag")  # the modern result writes its own earned mark
 	w.free()
 	var b := Wallet.new()
 	b.path = _scratch
 	b.load_save()
-	_expect(b.intro.has("qdone_meet") and b.intro.has("qdone_boat") and int(b.intro.get("tajny", 0)) == 3,
+	_expect(b.loaded_version == Wallet.VERSION and b.migrated_from == 0
+			and b.intro.has("qdone_meet") and b.intro.has("qdone_boat") and int(b.intro.get("tajny", 0)) == 3,
 			"the settled marks did not survive a save and load: %s" % b.intro)
 	b.save()
 	b.free()
@@ -577,6 +588,43 @@ func _chairs_3b() -> void:
 	_drop(_scratch)
 
 
+## A legacy refusal or PÓŹNIEJ becomes a permanent invitation, including on a second load.
+func _story_sms_migration() -> void:
+	var path := _scratch_dir.path_join("story-sms.cfg")
+	var cfg := ConfigFile.new()
+	cfg.set_value("save", "version", Wallet.VERSION)
+	cfg.set_value("wallet", "zl", 300)
+	cfg.set_value("intro", "tajny", 3)
+	cfg.set_value("intro", "tajny_no", 1)
+	cfg.set_value("intro", "qskip_boat", 1)
+	cfg.set_value("jobs", "boat_race", 1)
+	cfg.set_value("keep", Wallet.OWED_CHAPTER_ID_KEY, "tesla")
+	cfg.set_value("keep", Wallet.OWED_LATER_KEY, true)
+	cfg.save(path)
+	for pass_index in 2:
+		var w := Wallet.new()
+		w.path = path
+		w.load_save()
+		_expect(w.intro.has("qskip_boat") and not StoryArc.is_done("boat", w.intro, w.jobs),
+				"a modern skip stays separate from a historical boat job")
+		_expect(QuestBook.StoryArc.presented(w.intro, "tajny") and QuestBook.StoryArc.presented(w.intro, "tesla")
+				and not w.keep.has(Wallet.OWED_CHAPTER_ID_KEY) and w.zl == 300,
+				"legacy decline and PÓŹNIEJ survive load %d with manual access and the same reward" % pass_index)
+		w.save()
+		w.free()
+
+	# A build that stored a numeric chapter ID cannot revive an invalid debt or cause mixed-type comparisons.
+	cfg.set_value("keep", Wallet.OWED_CHAPTER_ID_KEY, 2)
+	cfg.save(path)
+	var invalid := Wallet.new()
+	invalid.path = path
+	invalid.load_save()
+	_expect(not invalid.keep.has(Wallet.OWED_CHAPTER_ID_KEY) and not invalid.keep.has(Wallet.OWED_LATER_KEY),
+			"an invalid numeric chapter debt is cleared during load")
+	invalid.free()
+	_drop(path)
+
+
 func _newer() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("save", "version", Wallet.VERSION + 1)
@@ -687,6 +735,9 @@ func _resume() -> void:
 	w.reset()
 	w.played()  # in play: saves stamp seen_at (first10.gd `begin`)
 	_expect(not w.has_progress() and w.resume_spot().is_empty(), "a wiped save has progress: %s" % w.summary())
+	w.intro["lesson_done"] = 1  # the first-drive control lesson alone is no progress (audit note, PR 1661)
+	_expect(not w.has_progress(), "the control lesson alone counted as progress: %s" % w.summary())
+	w.intro.erase("lesson_done")
 	_expect(w.remember_spot(Vector3(-696.0, 31.2, -1279.0), 1.25, false, 1793000000), "the first spot not written")
 	_expect(not w.remember_spot(Vector3(-693.0, 31.2, -1279.0), 0.5, false, 1793000005), "a spot 3 m away was written")
 	_expect(w.remember_spot(Vector3(-693.0, 31.2, -1279.0), 0.5, true, 1793000006), "into a tunnel (same place) not written")
@@ -1145,6 +1196,40 @@ func _settlement() -> void:
 	_expect(back.zl == 70 and back.keep.get("settled_purchase") == true, "the settlement reloads with both changes")
 	back.free()
 	w.free()
+
+
+func _skip_round_trip() -> void:
+	var w := Wallet.new()
+	w.path = _scratch_dir.path_join("skip-round-trip.cfg")
+	w.intro = {"opening_rules": 1, Wallet.FIRST_WIN_KEY: Wallet.FIRST_WIN_SKIPPED, "tajny": 2, "tajny_bribe": 1}
+	w.keep = {"run_origin": {"tajny": {"launch": 1, "run": 1}}, "player_choice": 12}
+	w.zl = 140
+	w.respect = 9
+	w.save()
+	var old_path := w.path
+	var old_bytes := _bytes(old_path)
+	var old_intro := w.intro.duplicate()
+	var old_keep := w.keep.duplicate(true)
+	w.path = old_path + "/skip.cfg"  # parent is a file, so the atomic replacement must fail
+	_expect(not w.commit_chapter_skip("tajny", Tajny.retire_checkpoint)
+			and w.intro == old_intro and w.keep == old_keep and _bytes(old_path) == old_bytes,
+			"a failed skip write keeps the live and persisted checkpoint")
+	w.path = old_path
+	_expect(w.commit_chapter_skip("tajny", Tajny.retire_checkpoint)
+			and not w.commit_chapter_skip("tajny", Tajny.retire_checkpoint), "double confirm has one settlement")
+	w.free()
+	var loaded := Wallet.new()
+	loaded.path = old_path
+	loaded.load_save()
+	_expect(loaded.loaded_version == Wallet.VERSION and loaded.migrated_from == 0
+			and loaded.intro.get(Wallet.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED
+			and StoryArc.is_skipped("tajny", loaded.intro) and not StoryArc.is_done("tajny", loaded.intro, loaded.jobs)
+			and First10.heli_available(loaded) and not Tajny.is_due(loaded) and not loaded.intro.has(Tajny.STAGE_KEY)
+			and loaded.intro.has(Tajny.ADVANCE_USED) and loaded.intro.has(Tajny.BRIBE_USED)
+			and loaded.keep.get(Wallet.OWED_CHAPTER_ID_KEY) == "tesla"
+			and loaded.keep.get("player_choice") == 12 and loaded.zl == 140 and loaded.respect == 9 and loaded.jobs.is_empty(),
+			"paid Tajny skip survives reload with no payout, earned mark or old run")
+	loaded.free()
 
 
 ## Another invocation may have the same fixture names in a sibling directory.

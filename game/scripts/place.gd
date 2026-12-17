@@ -66,6 +66,25 @@ func pour(mesh: ArrayMesh, shadows := true, label := "", sector_anchor := Vector
 	add_child(mi)
 
 
+## Like `pour`, for dressing that only stands in Lato (a café garden's umbrellas, tables, chairs and
+## the people at them): the hub merges it into its own per-sector mesh and hides that in Zima
+## (places.gd `bind_season`). Built alone (a check) it is a plain instance in the group "summer_set".
+func pour_summer(mesh: ArrayMesh, shadows := true, label := "", sector_anchor := Vector2.INF) -> void:
+	poured += mesh_triangles(mesh)
+	if hub != null:
+		if mesh.get_surface_count() > 0:
+			# a hub without a summer set (a check's collector) takes it as plain dressing
+			hub.call("take_summer" if hub.has_method("take_summer") else "take", mesh, shadows, sector_anchor)
+		return
+	var mi := MeshInstance3D.new()
+	if label != "":
+		mi.name = label
+	mi.mesh = mesh
+	mi.material_override = _Models.material()
+	mi.add_to_group(&"summer_set")
+	add_child(mi)
+
+
 ## Adds a node that is not poured dressing: a mesh with its own material, something that moves, a
 ## StaticBody3D. It is `add_child` plus the count (and the triangles) of the draw item the owner
 ## budgets under `own`.

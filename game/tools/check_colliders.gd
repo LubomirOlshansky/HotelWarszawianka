@@ -51,6 +51,7 @@ const VARSO_SECTOR := Vector2i(-4, 1)
 const PATTON_SECTOR := Vector2i(0, -3)
 const ANNEX_SECTOR := Vector2i(0, -1)  # the Powiśle club's glazed annex (railway.gd)
 const RINK_SECTOR := Vector2i(-2, -4)  # the Rynek's ice rink (old_town_xmas.gd)
+const GIELDA_SECTOR := Vector2i(-3, -2)  # the Giełda rotunda (old_town.gd BANK_ROT), R17-M1
 ## The Kruczkowskiego gate towers by Poniatowski's viaduct (river.gd kruczk_towers): the street
 ## doors at the south-east tower's foot are drawn on whole stone (Street View: no passage
 ## through it), so the collider is whole where the footway meets the base.
@@ -60,7 +61,7 @@ const KRT_STONE := Vector2(464.83, 30.64)     # the same block on the deck side
 const KRT_ALONG := Vector2(0.9493, -0.3144)   # river.gd KRT_AXIS, along the deck
 const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2, 0), Vector2i(-2, 1),
 		Vector2i(0, 0), Vector2i(1, -1), Vector2i(-2, -3), Vector2i(0, -1), Vector2i(-3, 0), Vector2i(0, -2),
-		WKD_OCHOTA_SECTOR, RESORT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR]
+		WKD_OCHOTA_SECTOR, RESORT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, GIELDA_SECTOR]
 ## A drawing under this is no drawing for a hard class (m; PT-47's planter kerbs drew 0.2 m).
 const R2_LOW := 0.3
 ## R2: no collider more than this outside its drawing in plan (m).
@@ -240,7 +241,7 @@ func _physics_process(_delta: float) -> bool:
 
 ## Sweep the actual landmark collision faces in the runtime sector and its saved counterpart.
 func _check_landmark_sweeps(key: Vector2i) -> void:
-	if key not in [WKD_OCHOTA_SECTOR, RESORT_SECTOR, KRT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, ANNEX_SECTOR]:
+	if key not in [WKD_OCHOTA_SECTOR, RESORT_SECTOR, KRT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, ANNEX_SECTOR, GIELDA_SECTOR]:
 		return
 	_landmark_sweeps(_built, key, "runtime")
 	if not test_prebuilt:
@@ -306,6 +307,15 @@ func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 		var board := o + u * 15.0
 		if not _landmark_hit(sector, board, u * 1.0, y):
 			problems.append("%s Rynek rink: no collision at the boards" % source)
+	elif key == GIELDA_SECTOR:
+		# R17-M1: the rotunda's drum is a solid at street level all round, not only its two wings.
+		var c := Vector2(-1479.7, -894.85)
+		for deg: float in [90.0, 180.0, 270.0]:
+			var dir := Vector2.from_angle(deg_to_rad(deg))
+			var face := c + dir * 12.2
+			var gy: float = runtime.terrain_height(face.x, face.y) + 1.0
+			if not _landmark_hit(sector, face, dir * 1.0, gy):
+				problems.append("%s Giełda: no collision at the rotunda drum, %d deg" % [source, int(deg)])
 	elif key == VARSO_SECTOR:
 		var post := Vector2(-1561.2, 683.6)
 		var bay := Vector2(-1562.4, 683.0)
