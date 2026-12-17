@@ -673,9 +673,6 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # Centralna's paving, car parks and lamps use the final walls, aisles and parked rows.
     import centralna_ground
     centralna_ground.apply(out)
-    # Plac Bankowy car park bays, hatched borders and junction arrows (F 2026-12-15).
-    import bankowy_ground
-    print("bankowy_ground: " + bankowy_ground.apply(out))
     # Powiśle station's ground (F 2026-12-11): the paving under the viaduct, the grey cycle path.
     import powisle_ground
     print("powisle_ground: " + powisle_ground.apply(out))
