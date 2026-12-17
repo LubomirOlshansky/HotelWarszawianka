@@ -2091,6 +2091,7 @@ const PARTS: Array[String] = [
 	"smolna_north",
 	"srodmiescie",
 	"ujazdow",
+	"uw_campus",
 	"wiecha_swieta",
 	"old_town_xmas",
 	"wola",
@@ -3907,6 +3908,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_uw_skarpa", [s])
 			"uw_straz":
 				_run(&"_build_uw_straz", [s])
+			"uw_roch", "uw_jezyki", "uw_pomuzealny", "uw_szkola_glowna", "uw_porektorski", "uw_poseminaryjny", "uw_audytoryjny", "uw_mineralogiczny":
+				_mark_zone(s)  # the mass stays LoD2's, in its skin; the classical front grammar is ours
+				_run(&"_build_uw_block", [s])
 			"neofilologii":
 				_run(&"_build_neofilologii", [s])
 			"socjologii":
