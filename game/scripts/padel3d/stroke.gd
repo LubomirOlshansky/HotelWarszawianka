@@ -65,12 +65,34 @@ static func _flight(p: Vector3, v: Vector3, w: Vector3, time: float, net_fractio
 	return Vector4(p.x, p.y, p.z, net_height)
 
 
+## A dropped serve uses a diagonal target and a controlled, sliced swing.
+static func serve(ball: Ball, side: int, box: int, aim: float, depth: float, power: float) -> void:
+	var pace_control: float = power - 0.62
+	var depth_control: float = depth - 0.69
+	var goal := Vector3(-side * box * (2.43 - 1.815 * aim - 0.025 * pace_control),
+		Ball.RADIUS, -side * (5.562 + 2.344 * depth_control - 0.064 * pace_control))
+	var delta: Vector3 = goal - ball.position
+	# The shallow arc gives net clearance. Deep, wide serves at low power take longer.
+	var arc_ticks: float = 108.1 - 5.9 * depth_control + 1.8 * pace_control + 3.0 * maxf(0.0, -depth_control)
+	var pace: float = 16.22 + 7.83 * pace_control
+	var time: float = maxf(arc_ticks * Ball.TICK, Vector2(delta.x, delta.z).length() / pace)
+	# Spin is an axial vector, so reflecting the service box also flips its handedness.
+	var brush := Vector3(
+		side * (54.8 + 39.4 * pace_control + 1.8 * aim),
+		box * (35.8 + 26.1 * pace_control + 0.64 * depth_control),
+		side * box * (-14.85 - 11.6 * pace_control + (6.7 + 5.7 * pace_control) * aim + 2.1 * depth_control))
+	var planned: Vector3 = delta / time + Vector3.UP * (4.905 * time)
+	for correction: int in range(5):
+		var result: Vector4 = _flight(ball.position, planned, brush, time, 0.0)
+		planned += (goal - Vector3(result.x, result.y, result.z)) / time
+	_impulse(ball, planned, brush, Vector3.ZERO, delta.normalized(), power, 0.0, 0.0, 0.0)
+
+
 ## Return the actual face pose and impulse for the animation and replay.
 static func strike(ball: Ball, kind: StringName, target: Vector2, side: int, hand: int,
 		power: float, quality: float, timing: float, stretch: float, player_velocity: Vector2,
 		seed_value: int, face_error: Vector2 = Vector2.ZERO) -> Dictionary:
 	var p: Vector3 = ball.position
-	var incoming: Vector3 = ball.velocity
 	var pace: float = lerpf(11.0, 19.0, power)
 	var brush: float = -90.0
 	var sidespin: float = 22.0
@@ -114,9 +136,6 @@ static func strike(ball: Ball, kind: StringName, target: Vector2, side: int, han
 	var jitter: float = float(hash([seed_value, hand]) & 1023) / 511.5 - 1.0
 	var offset_x: float = hand * (timing * 0.039 + jitter * (1.0 - quality) * 0.039)
 	var offset_y: float = stretch * 0.043 + absf(timing) * 0.014
-	var offset: float = Vector2(offset_x, offset_y).length()
-	var effective_mass: float = 1.0 / (1.0 / RACKET_MASS +
-		offset_x * offset_x / 0.0028 + offset_y * offset_y / 0.0052)
 
 	var timing_yaw: float = timing * (0.26 + 0.15 * absf(timing))
 	if kind == &"drop":
@@ -156,8 +175,15 @@ static func strike(ball: Ball, kind: StringName, target: Vector2, side: int, han
 	if not face_error.is_zero_approx() and not along.is_zero_approx():
 		planned = planned.rotated(Vector3.UP, face_error.x).rotated(along.cross(Vector3.UP).normalized(), face_error.y)
 
-	# Convert an intended velocity and spin into a face normal and brush impulse.
-	# Coupling the tangential change to the moment arm also limits off-centre spin.
+	return _impulse(ball, planned, spin_goal, run, along, power, stretch, offset_x, offset_y)
+
+
+## Convert intended velocity and spin into a bounded normal and brush impulse.
+static func _impulse(ball: Ball, planned: Vector3, spin_goal: Vector3, run: Vector3, along: Vector3,
+		power: float, stretch: float, offset_x: float, offset_y: float) -> Dictionary:
+	var incoming: Vector3 = ball.velocity
+	var effective_mass: float = 1.0 / (1.0 / RACKET_MASS +
+		offset_x * offset_x / 0.0028 + offset_y * offset_y / 0.0052)
 	var dv: Vector3 = planned - incoming
 	var normal: Vector3 = dv.normalized() if dv.length_squared() > 0.000001 else along
 	var tangential: Vector3 = Vector3.ZERO
@@ -177,4 +203,5 @@ static func strike(ball: Ball, kind: StringName, target: Vector2, side: int, han
 	ball.velocity += normal * normal_gain + tangential
 	ball.spin += arm.cross(tangential) * (Ball.MASS / Ball.INERTIA)
 	return {"normal": normal, "velocity": racket_velocity, "offset_x": offset_x, "offset_y": offset_y,
-		"offset": offset / 0.10, "effective_mass": effective_mass, "impulse": normal_gain * Ball.MASS}
+		"offset": Vector2(offset_x, offset_y).length() / 0.10,
+		"effective_mass": effective_mass, "impulse": normal_gain * Ball.MASS}

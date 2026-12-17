@@ -407,29 +407,85 @@ func _service_drop() -> void:
 		"Second service did not start a fresh drop")
 
 
-## Compare the presentation forecast with a live return and an uninterrupted flight.
-## The diagonal receiver stands in the service box and gets most plain serves back. Costa's
-## opponents return 78 % (level 0), 94 % and 100 % of these; a receiver sent to the wrong box
-## returned none, and the rally averages did not show it.
+## Replay the recorded power, aim and depth grid through the human release path.
 func _serve_returns() -> void:
-	const FLOOR: Array[float] = [0.60, 0.80, 0.85]
+	const TARGET: Array[float] = [78.0, 94.0, 98.0]
+	var trace: Variant = _trace_json("serves")
+	if trace == null:
+		return
+	var placement: Array[float] = []
+	var flight_ticks: Array[float] = []
+	var totals: Array[int] = [0, 0, 0]
+	var returns: Array[int] = [0, 0, 0]
+	var misses: Array[Dictionary] = [{}, {}, {}]
+	var powers: Array[Dictionary] = [{}, {}, {}]
+	var illegal: int = 0
+	for row: Dictionary in trace:
+		var level: int = int(row.d)
+		# Spread the six recorded repeats across the match RNG for each set of controls.
+		var serve_seed: int = hash([int(row.seed), row.power, row.ax, row.depth])
+		var sim := Match.new(&"quick", serve_seed, level)
+		var command: Dictionary = {0: {"seq": 0, "aim_x": row.ax, "depth": row.depth, "power": row.power}}
+		var struck: Dictionary = {}
+		var floor_event: Dictionary = {}
+		var returned: bool = false
+		var legal: bool = true
+		var ended: bool = false
+		var reason: StringName = &"Timeout"
+		for frame: int in range(600):
+			for event: Dictionary in sim.step(command):
+				if event.type == &"hit":
+					if struck.is_empty() and event.player == 0:
+						struck = event
+					else:
+						returned = event.player == 2
+						ended = true
+				elif event.type == &"floor" and not struck.is_empty() and floor_event.is_empty():
+					floor_event = event
+				elif event.type == &"fault" or (event.type == &"call" and event.reason == &"let"):
+					legal = false
+					reason = event.reason
+					ended = true
+				elif event.type == &"point":
+					reason = event.reason
+					ended = true
+			if ended:
+				break
+		totals[level] += 1
+		returns[level] += int(returned)
+		var counts: Vector2i = powers[level].get(row.power, Vector2i.ZERO)
+		powers[level][row.power] = counts + Vector2i(int(returned), 1)
+		if not returned:
+			misses[level][reason] = int(misses[level].get(reason, 0)) + 1
+		if floor_event.is_empty() or not legal or not ended:
+			illegal += 1
+			continue
+		var elapsed: int = floor_event.tick - struck.tick
+		if level == 0 and row.seed == 1 and row.power == 0.62 and row.ax == 0.0 and row.depth == 0.69:
+			print("Centre serve: velocity %s, spin %s, floor %s at tick %d" %
+				[struck.velocity, struck.spin, floor_event.position, elapsed])
+		for event: Array in row.ev:
+			if event[1] == "floor":
+				placement.append(Vector3(floor_event.position).distance_to(_xyz(event, 2)))
+				flight_ticks.append(absf(float(elapsed) - float(event[0])))
+				break
+	var median: float = _percentile(placement, 0.5)
+	var max_ticks: float = _percentile(flight_ticks, 1.0)
+	print("Serve placement: %d/%d legal, median/p90 %.3f/%.3f m, tick median/p90/max %.0f/%.0f/%.0f" %
+		[placement.size(), trace.size(), median, _percentile(placement, 0.9),
+		_percentile(flight_ticks, 0.5), _percentile(flight_ticks, 0.9), max_ticks])
+	_expect(not trace.is_empty() and illegal == 0 and placement.size() == trace.size(),
+		"The serve grid contained %d illegal or incomplete serves or missing floor samples" % illegal)
+	_expect(median <= 0.25 and max_ticks <= 3.0, "Serve placement or bounce timing missed its tolerance")
+	var prior_rate: float = -1.0
 	for level: int in range(3):
-		var back: int = 0
-		var all: int = 0
-		for aim: float in [-0.8, 0.0, 0.8]:
-			for serve_seed: int in range(1, 21):
-				var sim := Match.new(&"quick", serve_seed * 7919, level)
-				var returned: bool = false
-				for frame: int in range(900):
-					for event: Dictionary in sim.step({0: {"seq": int(frame > 60), "shot": &"drive",
-							"aim_x": aim, "depth": 0.69, "power": 0.62}}):
-						returned = returned or (event.type == &"hit" and event.player >= 2)
-					if returned or sim.score.points != Vector2i.ZERO or sim.serve_attempt > 1:
-						break
-				all += 1
-				back += int(returned)
-		print("Serve returns, level %d: %d of %d" % [level, back, all])
-		_expect(float(back) / all >= FLOOR[level], "Level %d returned only %d of %d plain serves" % [level, back, all])
+		var rate: float = 100.0 * returns[level] / maxf(totals[level], 1.0)
+		print("Serve returns, level %d: %d/%d (%.1f%%), by power %s, misses %s" %
+			[level, returns[level], totals[level], rate, powers[level], misses[level]])
+		_expect(absf(rate - TARGET[level]) <= 10.0,
+			"Level %d serve returns %.1f%% are outside 10 points of %.0f%%" % [level, rate, TARGET[level]])
+		_expect(rate > prior_rate, "Serve return rate did not increase at level %d" % level)
+		prior_rate = rate
 
 
 func _presentation_predictions() -> void:
@@ -527,6 +583,7 @@ func _matches() -> void:
 		_expect(finite and sim.phase == &"over" and _legal_finish(sim),
 			"%s did not end legally" % mode)
 
+	var prior_mean: float = 0.0
 	for level: int in range(3):
 		var samples: Array[float] = []
 		var reasons: Dictionary = {}
@@ -567,6 +624,8 @@ func _matches() -> void:
 		print("  serve per 100 points: %.1f first faults, %.1f lets, %.1f double faults" %
 			[first_faults * per_hundred, lets * per_hundred, double_faults * per_hundred])
 		_expect(count >= 30, "AI level %d produced only %d rallies" % [level, count])
+		_expect(mean > prior_mean, "Mean rally length did not increase at level %d" % level)
+		prior_mean = mean
 		_expect(absf(double_bounce - REFERENCE_DOUBLE_BOUNCE[level]) <= 6.0,
 			"AI level %d double bounce %.1f%% is more than 6 points from %.1f%%" %
 			[level, double_bounce, REFERENCE_DOUBLE_BOUNCE[level]])

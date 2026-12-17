@@ -346,15 +346,13 @@ func _launch_point(command: Dictionary) -> void:
 		_service_receiver = _receiving_player()
 		var aim: float = float(command.get("aim", 2.0 * _random() - 1.0))
 		var depth: float = float(command.get("depth", 0.7))
-		var wide: float = lerpf(1.0, 4.0, (aim + 1.0) * 0.5)
-		var power: float = float(command.get("power", 0.7))
-		if not humans[server]:
-			wide = lerpf(0.25, 1.55, (aim + 1.0) * 0.5)
-			power = 0.15
-		var target := Vector2(-side * box * wide,
-			-side * lerpf(3.1, 6.4, depth))
-		Stroke.strike(ball, &"serve", target, side, box, power,
-			1.0, 0.0, 0.0, Vector2.ZERO, seed_value + tick)
+		if humans[server]:
+			Stroke.serve(ball, side, box, aim, depth, float(command.power))
+		else:
+			var wide: float = lerpf(0.25, 1.55, (aim + 1.0) * 0.5)
+			var target := Vector2(-side * box * wide, -side * lerpf(3.1, 6.4, depth))
+			Stroke.strike(ball, &"serve", target, side, box, 0.15,
+				1.0, 0.0, 0.0, Vector2.ZERO, seed_value + tick)
 	_last_hit_tick = tick
 	_event(&"hit", ball.position, last_player, last_stroke,
 		{"velocity": ball.velocity, "spin": ball.spin, "attempt": serve_attempt})
@@ -584,7 +582,7 @@ func _try_return(before: Vector3) -> bool:
 			if command.is_empty():
 				continue
 			athlete.releases.pop_front()
-		elif serving or _ai_has_time(athlete):
+		elif _ai_has_time(athlete):
 			command = _ai_command(index)
 		else:
 			continue
@@ -594,10 +592,13 @@ func _try_return(before: Vector3) -> bool:
 	return false
 
 
-## A late read leaves less preparation time when the athlete is still moving.
+## The serve drop gives the designated receiver time to set their racket.
+## Late reads and running leave less time to swing on any return.
 func _ai_has_time(athlete: Player) -> bool:
 	var run: float = athlete.velocity.length() / Player.TOP_SPEED
-	return _ai_read >= [0.120, 0.115, 0.105][difficulty] + 0.085 * run
+	var prepared: float = [0.045, 0.110, 0.090][difficulty] if last_stroke == &"serve" else 0.0
+	var required: float = [0.225, 0.138, 0.108][difficulty] + 0.085 * run
+	return _ai_read + prepared >= required
 
 
 func _ai_command(index: int) -> Dictionary:
@@ -655,10 +656,10 @@ func _return_ball(index: int, command: Dictionary, relative: Vector2, slot: Vect
 		var run: Vector2 = athlete.velocity / Player.TOP_SPEED
 		var reach: float = clampf((absf(relative.x) - slot.x) / 0.25, -1.0, 1.0)
 		face_error.x = -side * (run.x * 0.039 + signf(relative.x) * reach * 0.038)
-		face_error.y = -[0.115, 0.086, 0.075][difficulty] * timing - 0.027 * run.length() - 0.018 * stretch
+		face_error.y = -[0.145, 0.105, 0.085][difficulty] * timing - 0.027 * run.length() - 0.018 * stretch
 		if kind == &"drop":
 			# A late brush opens the face toward the sideline on an acute angle.
-			var open_face: float = maxf(0.0, timing) * [0.26, 0.20, 0.0][difficulty]
+			var open_face: float = maxf(0.0, timing) * [0.26, 0.20, 0.19][difficulty]
 			face_error.x -= side * signf(target.x) * open_face
 	var pose: Dictionary = Stroke.strike(ball, kind, target, side, hand, float(command.power),
 		quality, timing, stretch, athlete.velocity, seed_value + tick, face_error)
