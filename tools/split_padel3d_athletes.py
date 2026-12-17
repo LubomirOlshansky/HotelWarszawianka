@@ -10,6 +10,9 @@ match loads only who plays in it. Morph targets (the sculpting source) are dropp
 The six materials of a player (knit, skin, hair, leather, eyes, racket) share one texture, so they
 become one surface and one draw call: the vertex colour carries the paint as 8-bit sRGB, its alpha
 the material's number times 51. shaders/padel3d_athlete.gdshader reads both.
+
+Blender turns every bone along its length. The outputs get plain joints instead: in the rest pose each
+joint's axes are the model's axes, so the motion code can work in body space without offsets.
 """
 import json
 import struct
@@ -23,6 +26,12 @@ MATERIALS = ["Mesh knit", "Skin", "Hair", "Leather", "Eyes", "Carbon"]
 def srgb8(linear: float) -> int:
     value = 12.92 * linear if linear <= 0.0031308 else 1.055 * linear ** (1 / 2.4) - 0.055
     return round(255 * min(max(value, 0.0), 1.0))
+
+
+def bound_at(m: tuple) -> tuple[float, float, float]:
+    """Where a joint sits in the model: the origin of the inverse of its (rigid) bind matrix."""
+    size = sum(v * v for v in m[0:3])
+    return tuple(-sum(m[4 * k + i] * m[12 + i] for i in range(3)) / size for k in range(3))
 
 
 def read_glb(path: Path) -> tuple[dict, bytes]:
@@ -93,7 +102,8 @@ class Subset:
         """All values of an accessor, its glTF component type and its struct letter."""
         acc = self.doc["accessors"][index]
         view = self.doc["bufferViews"][acc["bufferView"]]
-        width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[acc["type"]]
+        width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4,
+                 "MAT4": 16}[acc["type"]]
         letter = {5126: "f", 5125: "I", 5123: "H", 5121: "B"}[acc["componentType"]]
         fmt = f"<{width}{letter}"
         step = view.get("byteStride", struct.calcsize(fmt))
@@ -101,14 +111,16 @@ class Subset:
         return ([struct.unpack_from(fmt, self.blob, start + k * step) for k in range(acc["count"])],
                 acc["componentType"], letter)
 
-    def add(self, rows: list, letter: str, component: int, shape: str, target: int, **more) -> int:
+    def add(self, rows: list, letter: str, component: int, shape: str, target: int | None,
+            **more) -> int:
         self.bin += b"\0" * (-len(self.bin) % 4)
         start = len(self.bin)
         for row in rows:
             self.bin += struct.pack(f"<{len(row)}{letter}", *row)
         views = self.out.setdefault("bufferViews", [])
-        views.append({"buffer": 0, "byteOffset": start, "byteLength": len(self.bin) - start,
-                      "target": target})
+        views.append({"buffer": 0, "byteOffset": start, "byteLength": len(self.bin) - start})
+        if target:
+            views[-1]["target"] = target
         accessors = self.out.setdefault("accessors", [])
         accessors.append({"bufferView": len(views) - 1, "componentType": component,
                           "count": len(rows), "type": shape, **more})
@@ -149,8 +161,20 @@ class Subset:
                                "material": self.take("materials", parts[0]["material"], self.material)}]
 
     def skin(self, item: dict) -> None:
-        item["inverseBindMatrices"] = self.accessor(item["inverseBindMatrices"])
-        item["joints"] = [self.node(j) for j in item["joints"]]
+        places = [bound_at(row) for row in self.rows(item["inverseBindMatrices"])[0]]
+        rows = [(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -x, -y, -z, 1) for x, y, z in places]
+        self.bin += b"\0" * (-len(self.bin) % 4)
+        item["inverseBindMatrices"] = self.add(rows, "f", 5126, "MAT4", None)
+        old = item["joints"]
+        item["joints"] = [self.node(j) for j in old]
+        place = dict(zip(old, places))
+        for joint in old:
+            node = self.out["nodes"][self.node(joint)]
+            for key in ("rotation", "scale", "matrix"):
+                node.pop(key, None)
+            above = next((place[j] for j in old if joint in self.doc["nodes"][j].get("children", [])),
+                         (0.0, 0.0, 0.0))
+            node["translation"] = [a - b for a, b in zip(place[joint], above)]
         if "skeleton" in item:
             item["skeleton"] = self.node(item["skeleton"])
 
