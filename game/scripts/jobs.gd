@@ -811,7 +811,11 @@ func pickup_status(metres: int, air: bool) -> void:
 	var hint := PhoneRules.words("pickup_air" if air else ("pickup_stop" if metres <= 40 else "pickup_drive"))
 	_pickup_up = true
 	var distance := PhoneRules.words("pickup_metres")
-	status(Lang.pick(title[0], title[1]), "", Lang.pick(distance[0], distance[1]) % metres, hint, 0.0, KEBAB_COLOUR)
+	var cue := PhoneRules.words("pickup_land_short" if air else "pickup_stop_short")
+	status(Lang.pick(title[0], title[1]), "", Lang.pick(distance[0], distance[1]) % metres, hint, 0.0, KEBAB_COLOUR, "", {}, false,
+			{"job": "pickup", "address": Lang.pick(title[0], title[1]).get_slice(" · ", 1),
+			"state": Lang.pick(title[0], title[1]).get_slice(" · ", 0), "urgent": air or metres <= 40,
+			"cue": Lang.pick(cue[0], cue[1]), "explain": air})
 
 
 ## Cancelling while coasting into the ring must not immediately start another order.
@@ -1674,7 +1678,16 @@ func _deliver_tick(dt: float) -> void:
 		if _stress > 0.55 and d > ARRIVE:
 			hint = ["Spokojnie! Słoiki dzwonią", "Easy! The jars are rattling"]
 		status("SŁOIKI → %s" % _order["name"], _clock_text(_clock), "%d m" % roundi(d),
-				hint, _stress, SLOIK_COLOUR, "", {"jars": [_jars, JARS], "shake": clampf(_stress, 0.0, 1.0)})
+				hint, _stress, SLOIK_COLOUR, "", {"jars": [_jars, JARS], "shake": clampf(_stress, 0.0, 1.0)}, false,
+				{"job": "jars", "address": _order["name"], "customer": _order["customer"], "urgent": flying or d <= 40.0, "cue": _delivery_cue(d, hint)})
+
+
+## The first line carries the short action. Keep the full instruction in the order facts.
+func _delivery_cue(d: float, hint: Array) -> String:
+	if not flying and (d < ARRIVE or d > 40.0):
+		return Lang.pick(hint[0], hint[1])
+	var words := PhoneRules.words("pickup_land_short" if flying else "pickup_stop_short")
+	return Lang.pick(words[0], words[1])
 
 
 ## Publish the same cancellable line on GO (tap, drive-off or timer) and every delivery tick.
@@ -1685,7 +1698,10 @@ func _kebab_status(d: float, hint: Array) -> void:
 	if not race.is_empty() and not flying and d > ARRIVE:
 		hint = race
 	status("KEBAB → %s" % _order["name"], "%s %d%%" % [word, roundi(_heat * 100.0)], "%d m" % roundi(d),
-			hint, 0.0, KEBAB_COLOUR, courier.badge(), {"heat": _heat}, courier.racing())
+			hint, 0.0, KEBAB_COLOUR, courier.badge(), {"heat": _heat}, courier.racing(),
+			{"job": "kebab", "address": _order["name"], "customer": _order.get("customer", ""),
+			"fair": _order.get("fair", 60.0), "heat_hint": heat_hint(), "heat_frozen": heat_frozen,
+			"urgent": flying or d <= 40.0, "cue": _delivery_cue(d, hint), "explain": flying or not race.is_empty()})
 
 
 ## First hour, step 1: the wait since the car last came PROGRESS_STEP m nearer the door, and the

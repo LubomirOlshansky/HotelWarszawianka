@@ -8,6 +8,7 @@ extends SceneTree
 ## Prints `check_night_kit: OK`, else what failed, and exits 0 / 1.
 ##   godot --headless --path game --script res://tools/check_night_kit.gd
 
+const UiKit := preload("res://scripts/ui_kit.gd")
 const TOD := preload("res://scripts/time_of_day.gd")
 const KIT := preload("res://scripts/facade_kit.gd")
 const SHADER := "res://shaders/building.gdshader"
@@ -18,6 +19,11 @@ var _fails: PackedStringArray = []
 
 
 func _init() -> void:
+	var size := Vector2(990, 876)
+	if UiKit.rail_rect(size, 3, UiKit.R_TICKET) != Rect2(42, 3, 900, 6) or UiKit.rail_rect(size, 3, UiKit.R_SHEET) != Rect2(48, 3, 894, 6):
+		_fails.append("the ticket or sheet rail crosses a curve or the cut")
+	if UiKit.NEON_PINK != Color("#ff4fd8") or UiKit.PURPLE != Color("#b45cff") or UiKit.NEON_CYAN != Color("#5fd4ff") or UiKit.RAIL_STOP != 0.55 or UiKit.LINE2 != Color(1, 1, 1, 0.24):
+		_fails.append("Night rim or gradient stops changed")
 	var sunset := 15.6  # late November in Warsaw
 	# (hour, weekday, homes range, work range, shops range); weekday 5 Friday, 6 Saturday, 1 Monday
 	var cases := [
