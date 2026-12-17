@@ -124,6 +124,8 @@ const IMAGE := [["Piksel", "Pixel"], ["Pełny", "Full"]]
 const PRESET := [["Auto", "Auto"], ["Bateria", "Battery"], ["Najlepsza", "Best"], ["Własne", "Custom"]]
 const PRESET_VALUES := [[0, 0, 0], [1, 1, 0], [4, 0, 0]]
 const ON_OFF := [["Wył.", "Off"], ["Wł.", "On"]]
+## Padel 3D: Auto (on from High graphics up, padel_door.gd offers_3d), Off, On; main.gd keeps it one up.
+const AUTO_OFF_ON := [["Auto", "Auto"], ["Wył.", "Off"], ["Wł.", "On"]]
 ## The rivals in a race (settings.gd `rivals`, ladder.gd EASIER .. HARDER; docs/design/race-difficulty.md).
 const RIVALS := [["Luzik", "Easier"], ["Normalnie", "Normal"], ["Ostro", "Harder"]]
 ## F 2026-11-17: DEV's camera view (settings.gd `camera_view`).
@@ -946,7 +948,7 @@ func _dev_page(body: Control) -> Control:
 	_heading(tests[3], "Tajny klient (nowy start)", "Secret customer (new start)")
 	_segments(tests[3], "tajny", ON_OFF)
 	_heading(tests[4], "Padel 3D", "3D padel")
-	_segments(tests[4], "padel_3d", ON_OFF)
+	_segments(tests[4], "padel_3d", AUTO_OFF_ON)
 	for key: String in ["camera", "zones", "soft_fences", "perf", "promo", "test_device", "tajny", "padel_3d"]:
 		for b: Button in _groups[key]:
 			b.custom_minimum_size.x = touch * 1.05

@@ -29,8 +29,17 @@ var radio: Node
 var wallet: Node
 var log_on := false
 var auto_play := false
-## The 3D court is on offer (settings.gd `padel_3d`, --padel-3d); off: straight to the pixel match.
+## The 3D court is on offer (offers_3d, --padel-3d); off: straight to the pixel match.
 var offer_3d := false
+## Settings "Padel 3D" on Auto offers the 3D court from this graphics level up (tiers.gd HIGH): the
+## phones that run the city at Low or Medium keep the pixel match alone (release, 2026-12-18).
+const AUTO_3D_FROM: int = preload("res://scripts/tiers.gd").HIGH
+
+
+## Whether the Pixel/3D choice is offered: `mode` is settings.gd padel_3d (-1 Auto, 0 off, 1 on),
+## `quality` the graphics level the city runs at.
+static func offers_3d(mode: int, quality: int) -> bool:
+	return mode == 1 or (mode < 0 and quality >= AUTO_3D_FROM)
 ## The graphics level the city runs at (tiers.gd).
 var quality := 2
 ## Straight to the 3D court without asking (--padel-match with --padel-3d).
