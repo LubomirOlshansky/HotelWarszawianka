@@ -51,8 +51,8 @@ func make_environment() -> Environment:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#0c121b")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#8a9cb4")
-	env.ambient_light_energy = 0.8
+	env.ambient_light_color = Color("#b8aa9a")
+	env.ambient_light_energy = 1.0
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_white = 4.0
@@ -79,7 +79,7 @@ func make_lights() -> void:
 	lamp.omni_range = 34.0
 	lamp.omni_attenuation = 1.3
 	lamp.shadow_enabled = false
-	lamp.light_cull_mask = 3
+	lamp.light_cull_mask = 1
 	add_child(lamp)
 
 
@@ -162,25 +162,29 @@ func _g(c: Color, glow: float) -> Color:
 
 ## Membrane in bays between dark steel ribs: warm cream low down, cooler and darker at the ridge.
 func _roof(k: MeshKit) -> void:
-	var low := Color("#ffd8a6")
-	var high := Color("#8fa0bf")
+	var low := Color("#a89a86")
+	var high := Color("#3e4a66")
 	var n := 8
+	var cols := 6
 	var inside := Vector3(0.0, 2.0, 0.0)
 	var rib := Color("#1b222b")
 	for bay in BAYS:
-		var z0 := _frame_z(bay) + 0.08
-		var z1 := _frame_z(bay + 1) - 0.08
+		var zb0 := _frame_z(bay) + 0.08
+		var zb1 := _frame_z(bay + 1) - 0.08
 		var jitter := _rng.randf_range(-0.04, 0.04)
 		for j in n:
 			var xa := -HX + 2.0 * HX * j / n
 			var xb := -HX + 2.0 * HX * (j + 1) / n
 			var t := 1.0 - absf((xa + xb) * 0.5) / HX
-			var col := _g(_mix(low, high, t * 1.15 + jitter), lerpf(0.06, 0.03, t))
-			var a := Vector3(xa, _roof_y(xa), z0)
-			var b := Vector3(xb, _roof_y(xb), z0)
-			var c := Vector3(xb, _roof_y(xb), z1)
-			var d := Vector3(xa, _roof_y(xa), z1)
-			_q(k, a, b, c, d, col, inside)
+			var base := _mix(low, high, t * 1.1 + jitter)
+			for c in cols:
+				# Brighter in the middle of a bay, darker towards the ribs.
+				var u := (c + 0.5) / cols
+				var shade := lerpf(0.6, 1.0, sin(PI * u))
+				var col := _g(Color(base.r * shade, base.g * shade, base.b * shade), lerpf(0.04, 0.02, t))
+				var z0 := lerpf(zb0, zb1, float(c) / cols)
+				var z1 := lerpf(zb0, zb1, float(c + 1) / cols)
+				_q(k, Vector3(xa, _roof_y(xa), z0), Vector3(xb, _roof_y(xb), z0), Vector3(xb, _roof_y(xb), z1), Vector3(xa, _roof_y(xa), z1), col, inside)
 	# The ribs: a dark gabled arch every 3.25 m, hanging a little under the membrane, with legs.
 	for i in BAYS + 1:
 		var z := _frame_z(i)
@@ -197,6 +201,36 @@ func _roof(k: MeshKit) -> void:
 	_beam(k, Vector3(0.0, RIDGE - 0.14, -HZ), Vector3(0.0, RIDGE - 0.14, HZ), 0.24, 0.24, rib)
 
 
+## The wall above the LED band: vertical ribs about 0.5 m apart in two alternating tones, with a
+## smooth amber uplight fading upwards (vertex colours, no hard edge). A negative top height
+## means the gable: the top follows the roof.
+func _ribbed(k: MeshKit, a: Vector3, b: Vector3, top_a: float, top_b: float) -> void:
+	var inside := Vector3(0.0, 3.0, 0.0)
+	var low := Color(150.0 / 255.0, 105.0 / 255.0, 60.0 / 255.0)
+	var high := Color(60.0 / 255.0, 50.0 / 255.0, 45.0 / 255.0)
+	var count := maxi(1, roundi(a.distance_to(b) / 0.5))
+	var steps := 7
+	for i in count:
+		var t0 := float(i) / count
+		var t1 := float(i + 1) / count
+		var p0 := a.lerp(b, t0)
+		var p1 := a.lerp(b, t1)
+		var tone := 1.0 if i % 2 == 0 else 0.74
+		for sg in steps:
+			var f0 := float(sg) / steps
+			var f1 := float(sg + 1) / steps
+			var fm := (f0 + f1) * 0.5
+			var e := fm * fm * (3.0 - 2.0 * fm)
+			var c := low.lerp(high, e) * tone
+			var col := Color(c.r, c.g, c.b, lerpf(0.2, 0.0, e))
+			var y0 := lerpf(5.55, EAVE, f0)
+			var y1 := lerpf(5.55, EAVE, f1)
+			_q(k, Vector3(p0.x, y0, p0.z), Vector3(p1.x, y0, p1.z), Vector3(p1.x, y1, p1.z), Vector3(p0.x, y1, p0.z), col, inside)
+		if top_a < 0.0:
+			var c2 := high * tone
+			_q(k, Vector3(p0.x, EAVE, p0.z), Vector3(p1.x, EAVE, p1.z), Vector3(p1.x, _roof_y(p1.x) - 0.02, p1.z), Vector3(p0.x, _roof_y(p0.x) - 0.02, p0.z), Color(c2.r, c2.g, c2.b, 0.0), inside)
+
+
 ## The four walls: a dark wainscot, the gallery band with its LED glow, warm amber uplight and
 ## membrane above it. The lower parts go in `k`, the upper ones in `up` (layer 4).
 func _walls_shell(k: MeshKit, up: MeshKit) -> void:
@@ -205,9 +239,6 @@ func _walls_shell(k: MeshKit, up: MeshKit) -> void:
 	var band := Color("#080d17")
 	var inside := Vector3(0.0, 3.0, 0.0)
 	var n := 8
-	var amber := _g(AMBER, 0.08)
-	var amber2 := _g(AMBER, 0.03)
-	var cream := _g(Color("#ffe7c4"), 0.04)
 	# Long walls at x = +-HX, split into bays between the columns.
 	for s: float in [-1.0, 1.0]:
 		var x := s * HX
@@ -217,9 +248,7 @@ func _walls_shell(k: MeshKit, up: MeshKit) -> void:
 			_q(k, Vector3(x, 0.0, z0), Vector3(x, 0.0, z1), Vector3(x, 3.4, z1), Vector3(x, 3.4, z0), wain, inside)
 			_q(k, Vector3(x, 3.4, z0), Vector3(x, 3.4, z1), Vector3(x, 3.55, z1), Vector3(x, 3.55, z0), wain_hi, inside)
 			_q(k, Vector3(x, 3.55, z0), Vector3(x, 3.55, z1), Vector3(x, 4.3, z1), Vector3(x, 4.3, z0), wain, inside)
-			_q(up, Vector3(x, 5.55, z0), Vector3(x, 5.55, z1), Vector3(x, 6.5, z1), Vector3(x, 6.5, z0), amber, inside)
-			_q(up, Vector3(x, 6.5, z0), Vector3(x, 6.5, z1), Vector3(x, 7.5, z1), Vector3(x, 7.5, z0), amber2, inside)
-			_q(up, Vector3(x, 7.5, z0), Vector3(x, 7.5, z1), Vector3(x, EAVE, z1), Vector3(x, EAVE, z0), cream, inside)
+		_ribbed(up, Vector3(x, 0.0, -HZ), Vector3(x, 0.0, HZ), EAVE, EAVE)
 		# The gallery band: a dark panel standing off the wall, glowing lines top and bottom.
 		var d := -s
 		k.box(Vector3(x + d * 0.08, 4.3, -HZ), Vector3(x + d * 0.24, 5.55, HZ), band)
@@ -241,10 +270,7 @@ func _walls_shell(k: MeshKit, up: MeshKit) -> void:
 			_q(k, Vector3(x0, 0.0, z), Vector3(x1, 0.0, z), Vector3(x1, 3.4, z), Vector3(x0, 3.4, z), wain, inside)
 			_q(k, Vector3(x0, 3.4, z), Vector3(x1, 3.4, z), Vector3(x1, 3.55, z), Vector3(x0, 3.55, z), wain_hi, inside)
 			_q(k, Vector3(x0, 3.55, z), Vector3(x1, 3.55, z), Vector3(x1, 4.3, z), Vector3(x0, 4.3, z), wain, inside)
-			_q(up, Vector3(x0, 5.55, z), Vector3(x1, 5.55, z), Vector3(x1, 6.5, z), Vector3(x0, 6.5, z), amber, inside)
-			_q(up, Vector3(x0, 6.5, z), Vector3(x1, 6.5, z), Vector3(x1, 7.5, z), Vector3(x0, 7.5, z), amber2, inside)
-			var tint := _g(_mix(Color("#ffe3bd"), Color("#9fb0cc"), (_roof_y(xa) - EAVE) / (RIDGE - EAVE)), 0.07)
-			_q(up, Vector3(x0, 7.5, z), Vector3(x1, 7.5, z), Vector3(x1, maxf(yb - 0.02, 7.55), z), Vector3(x0, maxf(ya - 0.02, 7.55), z), tint, inside)
+		_ribbed(up, Vector3(-HX, 0.0, z), Vector3(HX, 0.0, z), -1.0, -1.0)
 		var d := -s
 		k.box(Vector3(-HX, 4.3, z + d * 0.08), Vector3(HX, 5.55, z + d * 0.24), band)
 		var glow := _g(AMBER, 0.9)
@@ -317,31 +343,31 @@ func _stand_geometry(k: MeshKit, s: Dictionary) -> void:
 	var depth: float = s["depth"]
 	var saved := k.place
 	k.place = saved * (s["xf"] as Transform3D)
-	var conc := Color("#101419")
-	var conc_top := Color("#191e25")
-	var seat := Color("#080b12")
-	var back := Color("#0b101a")
+	var conc := Color("#2e2b2c")
+	var conc_top := Color("#3a3637")
+	var seat := Color("#25222a")
+	var back := Color("#2c2931")
 	for i in ROWS:
 		var h := RISE0 + RISE * i
 		k.box(Vector3(-half, 0.0, -(i + 1) * TREAD), Vector3(half, h, -i * TREAD), conc, conc_top)
 		var hip := i * TREAD + 0.62
-		k.box(Vector3(-half + 0.04, h, -(hip + 0.22)), Vector3(half - 0.04, h + 0.4, -(hip - 0.22)), Color("#05070a"))
+		k.box(Vector3(-half + 0.04, h, -(hip + 0.22)), Vector3(half - 0.04, h + 0.4, -(hip - 0.22)), Color("#201e23"))
 		k.box(Vector3(-half + 0.04, h + 0.4, -(hip + 0.24)), Vector3(half - 0.04, h + 0.47, -(hip - 0.24)), seat)
 		k.box(Vector3(-half + 0.04, h + 0.47, -(hip + 0.3)), Vector3(half - 0.04, h + 0.95, -(hip + 0.24)), back)
 	# The deck behind the last row, with a front riser lit by a thin strip.
-	k.box(Vector3(-half, 0.0, -depth), Vector3(half, DECK, -ROWS * TREAD), conc, Color("#161a20"))
+	k.box(Vector3(-half, 0.0, -depth), Vector3(half, DECK, -ROWS * TREAD), conc, Color("#353233"))
 	k.box(Vector3(-half, DECK - 0.04, -ROWS * TREAD), Vector3(half, DECK, -ROWS * TREAD + 0.02), _g(AMBER, 0.35))
 	# Step nosings so the rake reads from afar.
 	for i in ROWS:
 		var h := RISE0 + RISE * i
-		k.box(Vector3(-half, h - 0.03, -i * TREAD - 0.01), Vector3(half, h, -i * TREAD + 0.03), Color("#2a303a"))
+		k.box(Vector3(-half, h - 0.03, -i * TREAD - 0.01), Vector3(half, h, -i * TREAD + 0.03), Color("#4a4647"))
 	k.place = saved
 
 
 ## Dark podiums that fill the corners between the side and end stands, and the end wings.
 func _corners(k: MeshKit) -> void:
-	var conc := Color("#0f1318")
-	var top := Color("#171c23")
+	var conc := Color("#2a2829")
+	var top := Color("#363334")
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			k.box(Vector3(sx * SIDE_D, 0.0, sz * (SIDE_L + 0.05)), Vector3(sx * (HX - 0.2), 1.2, sz * END_D), conc, top)
@@ -355,37 +381,44 @@ func _people(stands: Array[Dictionary]) -> void:
 	var f: float = [0.33, 0.66, 1.0][clampi(quality, 0, 2)]
 	var p_front := 0.26 * f
 	var p_back := 0.86 * f
-	var crowd := Crowd.new()
-	crowd.shadows = false
-	crowd.tops = [Color("#1f2d52"), Color("#34527a"), Color("#6e1f28"), Color("#c9c0a8"), Color("#7a828d"), Color("#2a2e3a"), Color("#8a3a30"), Color("#34527a")]
-	add_child(crowd)
+	# One Crowd per band of rows: the nearest get the court's bounce light in full, the top rows 45%.
+	var crowds: Array[Crowd] = []
+	for g in 3:
+		var k := [1.15, 0.95, 0.8][g] as float
+		var c := Crowd.new()
+		c.shadows = false
+		var tops: Array[Color] = []
+		for t: Color in [Color("#2a3c6c"), Color("#4a6c98"), Color("#8a2a35"), Color("#d8cfb6"), Color("#929aa5"), Color("#38404f"), Color("#a24a3c"), Color("#4a6c98")]:
+			tops.append(Color(t.r * k, t.g * k, t.b * k))
+		c.tops = tops
+		add_child(c)
+		crowds.append(c)
 	for s: Dictionary in stands:
 		var xf: Transform3D = s["xf"]
 		var half: float = s["half"]
 		for row in ROWS + 1:
 			var count := int(floor(2.0 * half / 0.62))
+			var crowd: Crowd = crowds[0 if row < 2 else (1 if row < 4 else 2)]
 			for j in count:
 				var x := -half + 0.35 + j * 0.62 + _rng.randf_range(-0.05, 0.05)
 				var edge := lerpf(1.0, 0.8, pow(absf(x) / half, 2.0))
 				var watch := Vector3(_rng.randf_range(-4.0, 4.0), 1.3, _rng.randf_range(-3.0, 3.0))
 				if row >= ROWS:
-					if _rng.randf() < 0.3 * f * edge:
-						var at := xf * Vector3(x, DECK, -(ROWS * TREAD + 0.5))
-						crowd.stand(at, watch, _rng, _rng.randf() < 0.4, true)
+					if _rng.randf() < 0.025 * f * edge:
+						crowd.stand(xf * Vector3(x, DECK, -(ROWS * TREAD + 0.5)), watch, _rng, true, true)
 					continue
 				var p := p_front if row < 2 else p_back
 				if _rng.randf() > p * edge:
 					continue
 				var h := RISE0 + RISE * row
-				if row >= 2 and _rng.randf() < 0.06:
-					var on := xf * Vector3(x, h, -(row * TREAD + 0.4))
-					crowd.stand(on, watch, _rng, true, true)
+				if row >= 2 and _rng.randf() < 0.015:
+					crowd.stand(xf * Vector3(x, h, -(row * TREAD + 0.4)), watch, _rng, true, true)
 				else:
-					var seat_at := xf * Vector3(x, h + 0.47, -(row * TREAD + 0.62))
-					crowd.seat(seat_at, watch, _rng, row >= 2)
-	crowd.finish()
-	for n in crowd.get_children():
-		(n as GeometryInstance3D).layers = SHELL
+					crowd.seat(xf * Vector3(x, h + 0.47, -(row * TREAD + 0.62)), watch, _rng, row >= 2)
+	for crowd in crowds:
+		crowd.finish()
+		for n in crowd.get_children():
+			(n as GeometryInstance3D).layers = SHELL
 
 
 # ---------------------------------------------------------------- signs and banners

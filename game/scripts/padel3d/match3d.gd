@@ -57,6 +57,17 @@ var _pause_card: Control
 ## The command given to the simulation, with the stick turned to the court's own axes.
 var _command := {}
 var _athletes: Array[Athlete] = []
+## What each of the game's levels gives the court: megapixels drawn, edge smoothing, texture
+## sharpness, sun shadows (Low keeps the soft spots under the feet). The shadow map's size and
+## softness are the game's own (main.gd sets them for the level), and so is Low's 30 fps.
+const LOOK: Array[Dictionary] = [
+	{"pixels": 0.7, "msaa": Viewport.MSAA_DISABLED, "aniso": Viewport.ANISOTROPY_2X, "shadows": false},
+	{"pixels": 1.0, "msaa": Viewport.MSAA_2X, "aniso": Viewport.ANISOTROPY_2X, "shadows": true},
+	{"pixels": 1.6, "msaa": Viewport.MSAA_2X, "aniso": Viewport.ANISOTROPY_4X, "shadows": true},
+	{"pixels": 2.6, "msaa": Viewport.MSAA_4X, "aniso": Viewport.ANISOTROPY_8X, "shadows": true},
+	{"pixels": 8.0, "msaa": Viewport.MSAA_4X, "aniso": Viewport.ANISOTROPY_16X, "shadows": true},
+]
+
 var _ball: MeshInstance3D
 var _contacts: MultiMesh
 var _ring: MeshInstance3D
@@ -87,6 +98,18 @@ func enter(match_info: Dictionary) -> void:
 	_follow.cut()
 
 
+## The game's quality level (tiers.gd), Low to Max.
+func _level() -> int:
+	return clampi(int(info.get("quality", 2)), 0, LOOK.size() - 1)
+
+
+## Draws the court at the level's share of the screen's pixels; the HUD is always at full size.
+func _fit_view() -> void:
+	var px := get_viewport().get_visible_rect().size * get_viewport().get_screen_transform().get_scale()
+	var most: float = LOOK[_level()].pixels
+	_view.scaling_3d_scale = clampf(sqrt(most * 1e6 / maxf(px.x * px.y, 1.0)), 0.4, 1.0)
+
+
 func _build() -> void:
 	var box := SubViewportContainer.new()
 	box.stretch = true
@@ -95,10 +118,11 @@ func _build() -> void:
 	add_child(box)
 	_view = SubViewport.new()
 	_view.own_world_3d = true
-	_view.msaa_3d = Viewport.MSAA_2X
+	_view.msaa_3d = LOOK[_level()].msaa
+	_view.anisotropic_filtering_level = LOOK[_level()].aniso
 	box.add_child(_view)
 	var venue: Venue = (Palety if info.get("indoor", false) else Deska).new()
-	venue.quality = int(info.get("quality", 2))
+	venue.quality = mini(_level(), 2)
 	_court = Court.new()
 	var style := venue.style()
 	for key: String in style:
@@ -107,6 +131,9 @@ func _build() -> void:
 	we.environment = venue.make_environment()
 	_view.add_child(we)
 	_view.add_child(venue)
+	if not LOOK[_level()].shadows:
+		for sun: Node in venue.find_children("*", "DirectionalLight3D", true, false):
+			(sun as DirectionalLight3D).shadow_enabled = false
 	_view.add_child(_court)
 	var moves := Motion.new()
 	for i in 4:
@@ -121,6 +148,7 @@ func _build() -> void:
 	ball.rings = 6
 	_ball = _mesh(ball, Color("#e6ff3c"), true)
 	_contacts = MultiMesh.new()
+	RenderingServer.multimesh_set_physics_interpolated(_contacts.get_rid(), false)
 	_contacts.transform_format = MultiMesh.TRANSFORM_3D
 	_contacts.use_colors = true
 	var spot := PlaneMesh.new()
@@ -151,6 +179,8 @@ func _build() -> void:
 	add_child(_hud)
 	_fit_hud()
 	get_viewport().size_changed.connect(_fit_hud)
+	get_viewport().size_changed.connect(_fit_view)
+	_fit_view()
 	_hud.set_names(str(info.get("names_us", "You / Sol")), str(info.get("names_them", "Cruz / Díaz")))
 	_hud.pause_pressed.connect(toggle_pause)
 	_hud.camera_pressed.connect(next_view)
