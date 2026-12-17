@@ -38,15 +38,13 @@ const Heli := preload("res://scripts/heli.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
+const Main := preload("res://scripts/main.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const Fakes := preload("res://tools/fakes.gd")
-const Hud := preload("res://scripts/hud.gd")
-const Lang := preload("res://scripts/lang.gd")
 const BUBBLE := 90
 ## The story chapter's card words (dialogue.json ev_tow tags story_*): a card, not a bubble.
 const CARD_LINE := 320
 const DT := 1.0 / 60.0
-var _offered: PackedStringArray
 
 
 ## The helicopter as the tow reads it: where it is, how fast, and the load on its sling.
@@ -122,9 +120,7 @@ func _run() -> void:
 	var g := LaneGraph.new(data["graph"], map)
 	_check_map(g, map, digest)
 	var sp: Dictionary = data.get("spawn", {})
-	_check_play(g, map, Vector3(float(sp.get("x", 0.0)), 0.0, float(sp.get("z", 0.0))), digest)
-	if not _offered.is_empty():
-		await _check_offer_layout()
+	await _check_play(g, map, Vector3(float(sp.get("x", 0.0)), 0.0, float(sp.get("z", 0.0))), digest)
 	if problems.is_empty():
 		print("check_ev_tow: OK (%s)" % " · ".join(digest))
 		quit(0)
@@ -133,33 +129,6 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_ev_tow: %d problems" % problems.size())
 		quit(1)
-
-
-## The answered call's real offer and both touch targets fit the phone in each language.
-func _check_offer_layout() -> void:
-	var vp := SubViewport.new()
-	vp.size = Vector2i(1266, 585)
-	vp.disable_3d = true
-	root.add_child(vp)
-	var hud := Hud.new()
-	vp.add_child(hud)
-	var old := Lang.code
-	for lang: String in [Lang.PL, Lang.EN]:
-		Lang.set_code(lang)
-		hud.show_call(EvTow.CALLER, "", EvTow.COLOUR)
-		hud.show_side_card(_offered[0], _offered[1], PackedStringArray(Activity.OFFER_BUTTONS), EvTow.COLOUR,
-				_offered[2], _offered[3], false, EvTow.CALLER)
-		await process_frame
-		await process_frame
-		hud.panel_rects()
-		var screen := Rect2(Vector2.ZERO, Vector2(vp.size))
-		var card := hud._card.get_global_rect()
-		_ok(hud._card.visible and screen.encloses(card), "PT-98: Bartek's offer fits the screen in %s" % lang)
-		for b: Button in hud._card_buttons.get_children():
-			_ok(card.encloses(b.get_global_rect()), "PT-98: %s is inside Bartek's offer" % b.name)
-		hud.hide_card()
-	Lang.set_code(old)
-	vp.free()
 
 
 func _check_meshes(digest: PackedStringArray) -> void:
@@ -188,7 +157,7 @@ func _check_lines(digest: PackedStringArray) -> void:
 	for l: Array in all.get("ev_tow", []):
 		var only: String = (l[2] as Dictionary).get("only", "") if l.size() > 2 else ""
 		by_tag[only] = int(by_tag.get(only, 0)) + 1
-		_line_ok("ev_tow", l, banned, CARD_LINE if only == "offer" or only.begins_with("story_") else BUBBLE)
+		_line_ok("ev_tow", l, banned, CARD_LINE if only.begins_with("story_") else BUBBLE)  # story_*: card words, not bubbles
 	for tag: String in ["hello", "hook", "carry", "swing", "drop", "stranger", "roof_blocked"]:
 		var want := 12 if tag == "carry" else 1
 		if int(by_tag.get(tag, 0)) < want:
@@ -570,9 +539,19 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	t.auto = true
 
 	# The call.
+	_director.wallet = _wallet
+	_wallet.intro[QuestBook.StoryArc.OPENING_RULES] = 1
+	_wallet.jobs["kebab"] = 1
+	t.call_in = 0.4
+	_frames(0.8)
+	_ok(t.idle() and not t.ring() and not t.story_ring(), "a paid opening holds every Bartek entry until settlement")
+	_wallet.intro[QuestBook.StoryArc.TAJNY_KEY] = QuestBook.StoryArc.TAJNY_DONE
 	t.call_in = 0.4
 	_frames(0.8)
 	_ok(t.phase == Activity.Phase.RING and "BARTEK" in _hud.card and _hud.buttons == 2, "the phone rings by his clock")
+	_director.wallet = null
+	_wallet.intro.clear()
+	_wallet.jobs.clear()
 	_ok(not t.busy() and not _director.busy() and not t.ring(), "a ringing phone is not busy, and can't ring twice")
 	_hud.abort_pressed.emit()
 	_ok(t.phase == Activity.Phase.RING, "the ✕ does nothing on a call")
@@ -589,7 +568,6 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	t.ring()
 	_hud.press(0)
 	_ok(t.phase == Activity.Phase.OFFER and "BARTEK" in _hud.card and _hud.buttons == 2, "answered: the offer card, LECĘ! / NIE TERAZ")
-	_offered = PackedStringArray([_hud.card, _hud.body, _hud.card_en, _hud.body_en])
 	_ok(not t.job.is_empty() and t.target >= 0 and str(t.chargers[t.target]["place"]) in _hud.body and EvTow.NAME in _hud.body,
 			"the offer names his car and the charger's place")
 	if t.job.is_empty():
@@ -820,7 +798,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	story.wallet = bank
 	story.play_block = _director.start_blocker
 	story.add({"id": EvTow.STORY_ID, "call": t.story_ring, "ready": t.story_ready})
-	_director.player_world_block = func() -> String: return ""
+	_director.player_world_block = func(_closing: Activity, _air_ok: bool) -> String: return ""
 	t.heli_available = Wallet.first_success.bind(bank)
 	_ok(not story.playable("tesla") and not story.start("tesla") and not t.ring(), "no HELI: no automatic or requested tow")
 	bank.jobs["kebab"] = 1
@@ -841,6 +819,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(not story.play("tesla") and t.phase == Activity.Phase.RUN, "a second tap cannot ring over the tow")
 	t.drop(false)
 	_ok(t.idle() and not t._story_run() and bank.intro.get("tajny_no") == 2, "abort clears explicit intent without changing the opening")
+	await _check_airborne_handoff(world, map, bank)
 	t.wallet = _wallet
 	t.heli_available = Callable()
 	story.free()
@@ -853,3 +832,62 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(not t.ring() and t.idle(), "no chargers on the map: Bartek does not ring")
 	t.chargers = kept
 	digest.append("the play: %d tows, %d checks" % [t.carried, _checks])
+
+
+## Finish the authored tow in flight, then press the real result card using Main's story wiring.
+func _check_airborne_handoff(world: Node3D, map: Node3D, bank: Wallet) -> void:
+	bank.intro = {"tajny": 3}
+	var game := Main.new()
+	game._started = true
+	game.wallet = bank
+	game.hud = _hud
+	game.car = Main.Car.new()
+	game.activities = _director
+	game.ev_tow = _tow
+	game._ctx.vehicle = _tow.vehicle
+	var padel := TrendJob.new()
+	padel.hud = _hud
+	padel.wallet = bank
+	padel.map = map
+	padel.car = game.car
+	world.add_child(padel)
+	padel.setup(world)
+	padel.set_process(false)
+	game.trend_job = padel
+	_director.add(padel)
+	_director.wallet = bank
+	game._wire_activity_start_gates()
+	game._build_stories(world)
+	game.stories.skip_to = func(_hour: float) -> bool: return true
+	_flying = false
+	_ok(game.stories.play("tesla"), "airborne handoff setup: PLAY takes Bartek's story tow")
+	_hook_on()
+	game.flying = _flying
+	padel.flying = _flying
+	_carry_home()
+	_ok(_is(EvTow.Stage.RESULT) and _flying and _hud.card_is(_tow)
+			and _hud.buttons == 2 and "PLAY" in _hud.button_words[0],
+			"the airborne tow result offers PLAY for DESKA")
+	game.car.in_water = true
+	_ok(not game.stories.playable("padel", _tow), "airborne PLAY still waits for the car's water tow")
+	game.car.in_water = false
+	var shown := _hud.shown
+	_hud.press(0)
+	await process_frame
+	_ok(_tow.idle() and game.flying and padel.padel_busy() and padel.stage == TrendJob.Stage.DELIVER
+			and padel.run_story == "padel" and _director.targeted(true) == padel
+			and _hud.shown == shown and not game.stories.owes(),
+			"PLAY hands off to DESKA in flight with its target and without a second card")
+	if padel.busy():
+		padel.drop(false)
+	_ok(not game.stories.start("padel") and padel.idle(), "the ordinary DESKA call still waits for landing")
+	_director.wallet = null
+	_director.list.erase(padel)
+	_director.player_world_block = Callable()
+	_director.world_free = func() -> bool: return false
+	_tow.story_closed = Callable()
+	_tow.story_finished = Callable()
+	_tow.story_gold = Callable()
+	padel.free()
+	game.car.free()
+	game.free()

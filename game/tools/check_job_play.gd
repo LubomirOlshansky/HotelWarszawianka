@@ -34,6 +34,10 @@ extends SceneTree
 
 const Lang := preload("res://scripts/lang.gd")
 const Jobs := preload("res://scripts/jobs.gd")
+const First10 := preload("res://scripts/first10.gd")
+const Messages := preload("res://scripts/messages.gd")
+const Bubbles := preload("res://scripts/bubbles.gd")
+const Tajny := preload("res://scripts/tajny_klient.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -66,6 +70,20 @@ const GATES := ["flying", "a questline", "a rescue", "a ride", "the trend job", 
 class PlayDialogue extends Fakes.Dialogue:
 	func _init() -> void:
 		say_words = ["Słowo", "A word"]
+
+
+class MessageHud extends Fakes.Hud:
+	var messages := Messages.new()
+
+	func toast(a: String, b := "", priority := 2, objective_id := "") -> void:
+		super.toast(a, b, priority, objective_id)
+		messages.request({"channel": "toast", "priority": priority, "text_pl": a, "text_en": b})
+
+	func set_vehicle_shown(on: bool) -> void:
+		vehicle_shown = on
+
+	func ghost_finger(_on: bool) -> void:
+		pass
 
 
 class PlayRivals extends Node:
@@ -344,6 +362,7 @@ func _go() -> void:
 	_s_n_book()
 	_s_o_ends()
 	_s_o_guided()
+	_guided_handover_caption()
 	_attempts()
 	_s_p_stands_file()
 	await _s_k_auto()
@@ -372,7 +391,7 @@ func _rig(full := true, kept := {}, opts := {}) -> Rig:
 	root.add_child(s.world)
 	s.aside = Node3D.new()
 	root.add_child(s.aside)
-	s.hud = Fakes.Hud.new()
+	s.hud = MessageHud.new() if opts.get("messages", false) else Fakes.Hud.new()
 	s.bubbles = Fakes.Bubbles.new()
 	s.dialogue = PlayDialogue.new()
 	s.dialogue.line_words = ["Komentarz", "A comment"]
@@ -1489,17 +1508,18 @@ func _s_e_results() -> void:
 		_ok(li >= 0 and r.dialogue.speakers[li] == o["customer"] and r.dialogue.anchors[li] == q._beacon \
 				and r.dialogue.hows[li] == [5.0, ORANGE if hot else ICE, 3.6, false], "E: the customer's line over the ring")
 		_ok(r.hud.card == "DOWIEZIONE · " + word_pl and r.hud.card_en == "Delivered · " + word and r.hud.low and not r.hud.stacked \
-				and r.hud.card_is(q) and r.hud.accent == (ORANGE if hot else ICE) and r.hud.button_words == PackedStringArray(["OK", Jobs.PhoneRules.button("b_route")]), "E: the card's title, colour, buttons")
-		var night_pl := " · noc ×1,5" if night else ""
-		var night_en := " · night ×1.5" if night else ""
-		var body_pl := "„Słowo”\n%s, %s: %s, ciepło %d%%\nKurs %d zł + napiwek %d zł%s = %d zł · w portfelu %s" % [o["customer"], o["name"], _ct(clock),
-				roundi(h * 100.0), fare, tip, night_pl, total, _zl(r.wallet.money)]
-		var body_en := "A word\n%s at %d%% heat · Fare %d zł + tip %d zł%s = %d zł · wallet %s" % [_ct(clock), roundi(h * 100.0), fare, tip, night_en,
-				total, _zl(r.wallet.money)]
+				and r.hud.card_is(q) and r.hud.accent == (ORANGE if hot else ICE) and r.hud.button_words == PackedStringArray(["DALEJ|NEXT", Jobs.PhoneRules.button("b_route")]), "E: the card's title, colour, buttons")
+		# Screens v3 (mock 6-paragon): the sums are the receipt ticket's rows; the words keep the
+		# customer's line and what comes next.
+		var body_pl := "„Słowo”"
+		var body_en := "A word"
 		if not q._next_offer.is_empty():
 			var line := Jobs.PhoneRules.trip_line(q._next_offer)
 			body_pl += "\n" + line[0]
 			body_en += "\n" + line[1]
+		var rows: Array = r.hud.card_ticket.get("lines", [])
+		_ok(str(r.hud.card_ticket.get("big", "")) == "+%d zł" % total and rows.size() >= 2 and str(rows[0][1]) == "%d zł" % fare \
+				and str(rows[1][1]) == "%d zł" % tip and rows.size() == (4 if night else 3), "E: the receipt ticket: +%d zł, fare %d, tip %d%s (%s)" % [total, fare, tip, " night" if night else "", r.hud.card_ticket])
 		_ok(r.hud.body == body_pl, "E: the body '%s' / '%s'" % [r.hud.body, body_pl])
 		_ok(r.hud.body_en == body_en, "E: the English body '%s' / '%s'" % [r.hud.body_en, body_en])
 	# OK
@@ -1524,14 +1544,16 @@ func _s_e_results() -> void:
 		_drive_far(int(kase[1]))
 		_arrive_now()
 		var clock: float = q._clock
-		var h: float = q._heat
-		var suffix_pl: String = kase[2]
-		var suffix_en: String = kase[3]
-		if kase[0] == "slower":
-			suffix_pl = suffix_pl % _ct(float(r.wallet.best["kebab:%d:%s" % [o1["stand"], o1["name"]]]))
-			suffix_en = suffix_en % _ct(float(r.wallet.best["kebab:%d:%s" % [o1["stand"], o1["name"]]]))
-		_ok(r.hud.body.contains("%s, ciepło %d%%%s\n" % [_ct(clock), roundi(h * 100.0), suffix_pl]), "E: the %s second delivery says '%s' (%s)" % [kase[0], suffix_pl, r.hud.body])
-		_ok(r.hud.body_en.contains("at %d%% heat%s\n" % [roundi(h * 100.0), suffix_en]) or r.hud.body_en.contains("heat%s ·" % suffix_en), "E: the English record words '%s'" % r.hud.body_en)
+		# Screens v3 (mock 6-paragon): a new best is the receipt's stamp, a standing best is the time row's.
+		var t: Dictionary = r.hud.card_ticket
+		var rows: Array = t.get("lines", [])
+		var time_row: Array = rows.back() if not rows.is_empty() else [["", ""], ""]
+		if kase[0] == "faster":
+			_ok(t.has("stamps") and str(time_row[1]) == _ct(clock), "E: the faster second delivery gets the record stamp (%s)" % t)
+		else:
+			var b := _ct(float(r.wallet.best["kebab:%d:%s" % [o1["stand"], o1["name"]]]))
+			_ok(not t.has("stamps") and str(time_row[0][0]) == "Czas · rekord " + b and str(time_row[0][1]) == "Time · best " + b and str(time_row[1]) == _ct(clock),
+					"E: the slower second delivery shows the best %s (%s)" % [b, t])
 		_press(0)
 		_at(FAR)
 		_f(2)
@@ -4645,11 +4667,71 @@ func _attempts() -> void:
 			and _rows(stats, "run_bank").is_empty(), "first order refused before GO")
 
 
-## First minute v3 (F 2026-12-14): on a first-win save (first10.gd sets `first_guided`) the guided order
-## has no ticket: the pull-in hands it over and the drive starts (no card, one KURS #001 line); while
-## first10 holds the stands (`first_hold`, steps 1-2) the pinned stand takes no one and shows no ring;
-## the door says "Still warm!" and the receipt ends on the unlock and "The city is yours."; no progress
-## for 45 s still sends it back quietly, and the next pull-in hands it over again.
+## Real vendor speech shares the destination's slot and the real receipt controls the call delay.
+func _guided_handover_caption() -> void:
+	_rig(true, {}, {"messages": true})
+	var hud := r.hud as MessageHud
+	hud.messages.decision_up = hud.cards_up
+	var speech := Bubbles.new()
+	speech.messages = hud.messages
+	r.aside.add_child(speech)
+	speech.set_process(false)
+	r.q.bubbles = speech
+	var w := First10.Wallet.new()
+	w.persistent = false
+	First10.prepare_career(w)
+	r.q.wallet = w
+	var tajny := Tajny.new()
+	tajny.hud = hud
+	tajny.wallet = w
+	tajny.dialogue_node = r.dialogue
+	tajny.tag = "tajny klient"
+	tajny.active = true
+	r.aside.add_child(tajny)
+	tajny.set_process(false)
+	r.director.wallet = w
+	r.director.opening_caller = tajny
+	r.director.add(tajny)
+	var guide := First10.new()
+	guide.hud = hud
+	guide.wallet = w
+	guide.jobs = r.q
+	guide.setup(false, false, true)
+	guide.link_tajny(tajny)
+	hud.messages.start_control()
+	hud.messages.control_tick(Messages.OPENING_CONTROL_S)
+	guide._to_phase("pickup")
+	hud.toast("Podjedź do budki", "Pull up at the stand", Messages.QUEST_LINE)
+	var ring: Vector3 = _stand(r.q.first_stand())["ring"]
+	_at(Vector2(ring.x, ring.z), 3.0)
+	_f()
+	guide._first_win_tick({"ordered": r.q.first_on()})
+	_ok(guide.phase == "deliver" and hud.messages._active.size() == 1
+			and str(hud.messages._active[0].text_en).begins_with("JOB #001 · "),
+			"the destination takes the first reading slot ahead of the vendor")
+	_arrive_now()
+	_ok(_stage() == Jobs.Stage.RESULT and not guide.guided() and hud.messages.opening_broadcast_quiet(),
+			"the real guided result keeps broadcasts quiet after the lesson")
+	for _step in 1202:
+		tajny._process(0.5)
+	_ok(tajny.idle() and tajny.holds_opening() and tajny._win_free == 0.0, "a long-open receipt spends none of Kebabulo's delay")
+	_close_result()
+	_ok(not hud.messages.opening_broadcast_quiet(), "dismissing the real receipt releases broadcast quiet")
+	for _step in roundi(Tajny.AFTER_WIN * 2.0) - 1:
+		tajny._process(0.5)
+	_ok(tajny.idle(), "after dismissal Kebabulo still waits the full delay")
+	tajny._process(0.5)
+	_ok(tajny.phase == Activity.Phase.RING, "the receipt close signal starts a delayed call while parked")
+	hud.hide_card()
+	guide.free()
+	tajny.free()
+	r.director.opening_caller = null
+	r.director.wallet = null
+	r.q.wallet = r.wallet
+	w.free()
+
+
+## The first guided order hands over without an offer card and can be tried again after a stall.
 func _s_o_guided() -> void:
 	var reasons: Array = []
 	_rig()
@@ -4690,14 +4772,33 @@ func _s_o_guided() -> void:
 	_at(Vector2(ring.x, ring.z), 3.0)
 	_f()
 	_ok(_stage() == 2 and r.hud.card == "", "G: back at the stand, handed over again with no ticket (stage %d)" % _stage())
+	# Review 15 Dec C12: a missed turn. The road left jumps up (a long one-way loop) and then shrinks along the
+	# loop while the straight line grows: the guided order must not be dropped for being "no closer".
+	var loop_stub := RoadStub.new(q.graph)
+	q._route = loop_stub
+	var gdoor: Vector3 = q._order["ring"]
+	loop_stub.aim(gdoor)
+	for k in 8:
+		_by(gdoor, 60.0 - 5.0 * k)
+		loop_stub.left = 70.0 - 6.0 * k
+		_f(60)
+	for k in 70:
+		_by(gdoor, 40.0 + 3.0 * k)  # the straight line grows every second
+		loop_stub.left = 900.0 - 8.0 * k  # the road left shrinks along the loop
+		_f(60)
+	_ok(_stage() == 2 and bool(q._order.get("first", false)), "G: review 15 Dec: a long loop after a missed turn keeps the guided first order (stage %d)" % _stage())
+	q.wallet.intro[Jobs.StoryArc.OPENING_RULES] = 1
+	var receipt: Array[bool] = []
+	q.first_receipt_changed.connect(func(open: bool) -> void: receipt.append(open))
 	r.hud.vehicle_shown = false
 	var opens := func(_k: String) -> void: r.hud.vehicle_shown = true
 	q.wallet.job_paid.connect(opens)
 	_deliver()
 	q.wallet.job_paid.disconnect(opens)
-	_ok(_stage() == 3 and not r.hud.body.contains("„") and r.hud.body.ends_with("HELI · TELEFON: ODBLOKOWANE\nMiasto twoje.")
-			and r.hud.body_en.ends_with("The city is yours."), "G: the receipt: the money, the unlock, the city (%s)" % r.hud.body)
+	_ok(_stage() == 3 and receipt == [true] and r.hud.body.ends_with("TELEFON ODBLOKOWANY\nMiasto twoje.")
+			and r.hud.body_en.ends_with("PHONE UNLOCKED\nThe city is yours."), "G: the first receipt opens with the phone-only unlock")
 	_close_result()
+	_ok(receipt == [true, false], "G: dismissing the first result releases its reading slot exactly once")
 	# Astra round 2 R14: an ordinary kebab delivered retires the kept short order's first-order handling.
 	var other: int = (fs + 1) % (q._stands as Array).size()
 	while not q.stand_open(other):

@@ -733,6 +733,9 @@ const INFO := {
 	"gielda": ["Giełda i Bank Polski",
 			"Klasycystyczny gmach Corazziego z rotundą, kiedyś giełda, dziś siedziba spółek.",
 			"Corazzi's classical bourse and bank with its rotunda, now offices."],
+	"bankowy_east": ["Plac Bankowy 4",
+			"Długi modernistyczny galeriowiec wzdłuż torów tramwajowych z pasażem sklepów i Kerfik Express w parterze.",
+			"Long 1960s modernist gallery slab along the tram tracks with ground-floor shops and Kerfik Express."],
 	"filharmonia": ["Filharmonia Narodowa",
 			"Sala koncertowa przy Jasnej, otwarta w 1901 roku, odbudowana w 1955. Tu odbywa się Konkurs Chopinowski.",
 			"The concert hall on Jasna, opened in 1901, rebuilt in 1955. The Chopin Competition is played here."],
@@ -745,9 +748,6 @@ const INFO := {
 	"mniszchow": ["Pałac Mniszchów",
 			"Niski pałacyk przy Senatorskiej, z cegły i tynku.",
 			"A low palace on Senatorska, brick and plaster."],
-	"landau": ["Dom Bankowy Landaua",
-			"Neorenesansowy dom bankiera przy placu Bankowym.",
-			"A banker's neo-Renaissance house on Plac Bankowy."],
 	"uruski": ["Pałac Uruskich",
 			"Pałac z 1847 roku przy bramie uniwersytetu; dziś geografowie.",
 			"An 1847 palace beside the University's gate; geographers inside now."],
@@ -1741,6 +1741,9 @@ const INFO := {
 	"muzeum_zoologii": ["Dawne Muzeum Zoologii PAN",
 			"Dawna siedziba muzeum z dziedzińcem przy Wilczej 64.",
 			"The former zoology museum and its courtyard at Wilcza 64."],
+	"jamnik": ["Jamnik, Kijowska 11",
+			"Lata 70.: ponad pół kilometra bloku w jednej prostej linii, naprzeciw Dworca Wschodniego.",
+			"The 1970s: more than half a kilometre of flats in one straight line, facing Wschodnia station."],
 	"mlotek": ["Młotek",
 			"Smolna 8, 1976: blok Bogusławskiego i Gniewiewskiego, głowa młotka nad skarpą.",
 			"Smolna 8, 1976: Bogusławski and Gniewiewski's block, a hammer's head over the escarpment."],
@@ -2244,6 +2247,27 @@ func skin_of(key: String) -> Dictionary:
 	return {}
 
 
+## The skin sites (a photo front's house, a kept building in a landmark's stone) whose box meets
+## `box`, with their zones: [[zone polygons, skin], ...]. map_builder.gd `_build_lod2` asks it
+## once per LoD2 run a modelled block replaces, then `skin_in` per triangle (F 2026-12-14,
+## Emilii Plater 18: the run reached past the block into a photo-front house next door).
+func skins_near(box: Rect2) -> Array:
+	var out: Array = []
+	for s in sites:
+		if s.has("skin") and (s["box"] as Rect2).intersects(box, true):
+			out.append([s["zone"], s["skin"]])
+	return out
+
+
+## The skin of the first of `near` (skins_near's list) whose zone holds `p`, or empty.
+static func skin_in(near: Array, p: Vector2) -> Dictionary:
+	for e: Array in near:
+		for z: PackedVector2Array in e[0]:
+			if Geometry2D.is_point_in_polygon(p, z):
+				return e[1]
+	return {}
+
+
 ## The landmarks loop: how a kept building whose plan spans `box` is drawn instead of its own
 ## look (Muzeum Narodowe's stone): {"mode", "wall", "roof"}, or empty. A building counts when
 ## its centre is inside the site's outline, or its whole box inside the outline's box (the
@@ -2686,6 +2710,7 @@ func _find_sites() -> void:
 	for key: String in ["lilpopow_warecka", "rezydencja_warecka", "arkada"]:
 		_add_site(key, [_landmark(INFO[key][0])])
 	# Warsaw modernism (F, 2026-11-03), from the Mac photo gathers.
+	_run(&"_find_jamnik", [])
 	_run(&"_find_mlotek", [])
 	_run(&"_find_kozia9", [])
 	_run(&"_find_karowa18a", [])
@@ -3071,6 +3096,7 @@ func _find_sites() -> void:
 	_run(&"_find_konwiktorska_association", [])
 	_run(&"_find_konwiktorska_4", [])
 	_run(&"_find_ratuszowa_targowa_west", [])
+	_run(&"_find_bankowy_east", [])
 	_run(&"_find_branicki_ns", [])
 
 
@@ -3791,11 +3817,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"biblioteka_krolewska":
 				_run(&"_build_biblioteka_krolewska", [s])
 			"ratusz":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the colonnades and portico are ours
+				_mark_zone(s)
 				_run(&"_build_ratusz", [s])
+			"wojewodzki":
+				_mark_zone(s)
+				_run(&"_build_wojewodzki", [s])
 			"gielda":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the corner's arches and dome are ours
+				_mark_zone(s)
 				_run(&"_build_gielda", [s])
+			"bankowy_east":
+				_run(&"_build_bankowy_east", [s])
 			"filharmonia":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the Jasna front is ours
 				_run(&"_build_filharmonia", [s])
@@ -3805,8 +3836,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"arkady":
 				_run(&"_build_arkady", [s])
 			"sw_krzyz":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the facade and towers are ours
-				_run(&"_build_krzyz", [s])
+				_run(&"_build_krzyz", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"wszystkich":
 				_run(&"_build_wszystkich", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"archikatedra":
@@ -4343,6 +4373,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_arkada", [s])
 			"mlotek":
 				_run(&"_build_mlotek", [s])
+			"jamnik":
+				_run(&"_build_jamnik", [s])
 			"kozia9":
 				_run(&"_build_kozia9", [s])
 			"cparking":

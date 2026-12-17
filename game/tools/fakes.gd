@@ -208,6 +208,11 @@ class Hud extends CanvasLayer:
 	func set_scene_mark(at: Vector2) -> void:
 		scene_mark = at
 
+	## As hud.gd (screens v3): the next card's ticket parts (order, receipt); kept for a check.
+	var card_ticket := {}
+	func set_card_ticket(parts: Dictionary) -> void:
+		card_ticket = parts
+
 	## As hud.gd: whether the HELI chip is locked (it toasts then). A check sets `vehicle_locked`.
 	var vehicle_locked := false
 	func refuse_locked() -> bool:
@@ -247,8 +252,7 @@ class Hud extends CanvasLayer:
 	## The status line's chase flag as last given (hud.gd `show_status`: a race or a chase, the radio host waits).
 	var status_chase := false
 
-	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false,
-			_route_owner: Object = null) -> void:
+	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false, _facts := {}) -> void:
 		icons = i
 		status_chase = chase
 		status = h
@@ -260,6 +264,13 @@ class Hud extends CanvasLayer:
 		status_title = t
 		tint = a
 		badge = b
+
+	## Main can publish the final metres after the activity has written its proximity.
+	func status_metres(_owner: int, metres: int, _goal: Vector2) -> String:
+		var text := "%d m" % metres
+		if distance != "":
+			distance = text
+		return text
 
 	func hide_status() -> void:
 		icons = {}

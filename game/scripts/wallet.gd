@@ -5,9 +5,9 @@ extends Node
 ## side jobs pay their fares and tips. The garage loop: the złoty buy paint jobs at Warsztat u
 ## Mirka (garage.gd: `spend`, `paint`, `paints`; the save's [garage] section).
 ##
-## Loop 3h slice 1, save v2: the file carries `[save] version` (VERSION). A file without it is
+## The file carries `[save] version` (VERSION). A file without it is
 ## version 1 (every save before loop 3h): `migrate` brings it up to date in memory, a copy of the
-## old file is kept beside it once (`user://save.v1.cfg`, BACKUP), and the next save writes v2.
+## old file is kept beside it once (`user://save.v1.cfg`, BACKUP), and the next save writes VERSION.
 ## Nothing is renamed from v1 to v2, so every section of v1 (wallet, jobs, best, eggs, police,
 ## keep, notes, chapters, PÓŁNOC FM, tapes, Kadr, the garage) loads as it was; v2 adds the
 ## districts (discovered, jobs done in each) and the Syrenki. A section this build does not know
@@ -46,8 +46,10 @@ const SafeFile := preload("res://scripts/safe_file.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 
 const PATH := "user://save.cfg"
-## A lost drag's remaining pot, still in play during a rematch and cashed on reload.
+## A lost drag's pending payout, cashed on reload if the player leaves on the result.
 const MEET_POT_KEY := "meet_pending_pot"
+## An accepted drag rematch's stake and whether a completed loss earned it.
+const MEET_REMATCH_KEY := "meet_rematch"
 ## Legacy chapter number of the friend who should call first after a story result.
 const OWED_CHAPTER_KEY := "qowed"
 ## Stable chapter ID of the friend who should call first after a story result.
@@ -55,7 +57,11 @@ const OWED_CHAPTER_ID_KEY := "qowed_id"
 ## The handoff's PÓŹNIEJ on the owed chapter: restored as the longer delay after a restart (code review 13 Dec).
 const OWED_LATER_KEY := "qowed_later"
 ## Loop 3h slice 1: the save's format version (1: before loop 3h, no `[save]` section).
-const VERSION := 2
+const VERSION := 3
+const FIRST_WIN_KEY := "first_win"
+const FIRST_WIN_PAID := 1
+const FIRST_WIN_SKIPPED := 2
+const LEGACY_FLIGHT := "legacy_flight"
 ## The sections this version reads and writes; any other is kept as it was (`_extra`).
 const SECTIONS := ["save", "wallet", "jobs", "best", "eggs", "police", "keep", "notes", "notes_chapters",
 		"polnoc", "tapes", "kadr", "kadr_photos", "garage", "districts", "district_jobs", "syrenki", "ladder", "intro", "cassettes", "napkin", "session", "seen", "end"]
@@ -345,7 +351,7 @@ static func read_whole(p: String, cfg: ConfigFile) -> String:
 ## parser's OK is not enough: a file with nothing in it, a file that has `[save]` but never got to
 ## `[wallet]` (every build writes both, in that order), and a sealed file without its `[end]`
 ## were cut short. A sealed file also needs both integer wallet values to be a good copy.
-## Older unsealed saves keep their original validation and are sealed on the next write.
+## Job counters in any version must be nonnegative integers before loading or keeping a backup.
 static func damage(cfg: ConfigFile) -> String:
 	if cfg.get_sections().is_empty():
 		return "empty"
@@ -356,6 +362,16 @@ static func damage(cfg: ConfigFile) -> String:
 			return "cut short"
 		if not (cfg.get_value("wallet", "zl", false) is int and cfg.get_value("wallet", "respect", false) is int):
 			return "invalid wallet"
+	for section: String in ["jobs", "district_jobs"]:
+		if not cfg.has_section(section):
+			continue
+		for key: String in cfg.get_section_keys(section):
+			var count: Variant = cfg.get_value(section, key)
+			if not (count is int and count >= 0):
+				return "invalid " + section
+	if cfg.has_section("keep") and cfg.has_section_key("keep", MEET_REMATCH_KEY) \
+			and not _valid_meet_rematch(cfg.get_value("keep", MEET_REMATCH_KEY)):
+		return "invalid " + MEET_REMATCH_KEY
 	return ""
 
 
@@ -468,8 +484,42 @@ static func migrate(cfg: ConfigFile, from: int) -> int:
 				else:
 					cfg.erase_section_key("eggs", key)
 		v = 2
+	if v < 3:
+		_migrate_opening(cfg)
+		v = 3
 	cfg.set_value("save", "version", v)
 	return v
+
+
+## Freeze chapter credit from pre-opening careers and keep flight earned under the first-pay rule.
+static func _migrate_opening(cfg: ConfigFile) -> void:
+	var facts := {}
+	var counts := {}
+	for key in (cfg.get_section_keys("intro") if cfg.has_section("intro") else PackedStringArray()):
+		facts[key] = cfg.get_value("intro", key)
+	for key in (cfg.get_section_keys("jobs") if cfg.has_section("jobs") else PackedStringArray()):
+		counts[key] = cfg.get_value("jobs", key)
+	if facts.has(FIRST_WIN_KEY) and not facts.has("done"):
+		facts[StoryArc.TAJNY_OWED] = 1
+	if StoryArc.is_done(StoryArc.TAJNY_KEY, facts, counts):
+		cfg.set_value("intro", StoryArc.DONE_KEY + StoryArc.TAJNY_KEY, 1)
+		return
+	var paid := false
+	for key: String in counts:
+		if int(counts[key]) > 0 and is_success_kind(key):
+			paid = true
+			break
+	cfg.set_value("intro", StoryArc.OPENING_RULES, 1)
+	if int(facts.get(StoryArc.TAJNY_KEY, 0)) == 0:
+		cfg.set_value("intro", StoryArc.TAJNY_OWED, 1)
+	if paid:
+		cfg.set_value("intro", LEGACY_FLIGHT, 1)
+	if paid or facts.has(FIRST_WIN_KEY) or int(facts.get(StoryArc.TAJNY_NO, 0)) > 0:
+		var result: Variant = facts.get(FIRST_WIN_KEY)
+		# V2 normally wrote an integer marker. Honor any explicit legacy text and use payment for an ambiguous marker.
+		var legacy_result: String = String(result) if result is String else ""
+		var skipped := legacy_result == "skipped" or (not paid and legacy_result != "paid")
+		cfg.set_value("intro", FIRST_WIN_KEY, FIRST_WIN_SKIPPED if skipped else FIRST_WIN_PAID)
 
 
 ## Onboarding phase 2 (13 Dec, plan P4): seconds since the save was last written in play, read once at
@@ -721,7 +771,7 @@ func previous_path() -> String:
 ## guide beat, or a spot of the last session). A fresh save offers only "tap to drive".
 func has_progress() -> bool:
 	# Astra bug hunt 2026-12-07 S2-9 (A16): opening setup can be saved before any play.
-	var setup_marks := int(intro.has(StoryArc.TAJNY_OWED)) + int(intro.has("opened"))
+	var setup_marks := int(intro.has(StoryArc.TAJNY_OWED)) + int(intro.has("opened")) + int(intro.has(StoryArc.OPENING_RULES))
 	return zl != 0 or respect != 0 or not (jobs.is_empty() and eggs.is_empty() and notes.is_empty()
 			and districts.is_empty() and syrenki.is_empty() and ladder.is_empty() and intro.size() == setup_marks
 			and paints.is_empty() and cars.is_empty() and tune.is_empty() and not nitro and kadr.is_empty() and tapes.is_empty() and (session.is_empty() or session.keys() == [SEEN_AT]))  # the stamp alone is no progress
@@ -877,6 +927,27 @@ func clear_pending_meet_pot() -> bool:
 	return keep.erase(MEET_POT_KEY)
 
 
+## The countdown keeps its stake even if that stake is zero. The caller saves with the run mark.
+func set_meet_rematch(stake: int, earned: bool) -> void:
+	keep[MEET_REMATCH_KEY] = {"stake": stake, "earned": earned}
+
+
+## An accepted rematch's checkpoint, or an empty dictionary for a save without one.
+func meet_rematch() -> Dictionary:
+	var saved: Variant = keep.get(MEET_REMATCH_KEY)
+	return saved if _valid_meet_rematch(saved) else {}
+
+
+## A checkpoint is usable for both restore and backup recovery only with its full payload.
+static func _valid_meet_rematch(saved: Variant) -> bool:
+	return saved is Dictionary and saved.get("stake") is int and saved.stake >= 0 and saved.get("earned") is bool
+
+
+## Clear the countdown before settling or quitting it. The caller saves the associated result.
+func clear_meet_rematch() -> void:
+	keep.erase(MEET_REMATCH_KEY)
+
+
 ## Loop 3h slice 4: the jobs finished, of every paid kind but NOT_JOBS (a kebab, słoiki, a rescue,
 ## a Łuber ride, the round-up, "Na czasie"...). Old saves count from the totals they kept by kind.
 func jobs_done() -> int:
@@ -980,6 +1051,11 @@ func keep_set(key: String, value: Variant) -> void:
 	else:
 		keep[key] = value
 	save()
+
+
+## A running clock updates the next snapshot without writing the file on each tick.
+func keep_progress(key: String, value: Variant) -> void:
+	keep[key] = value
 
 
 ## Drops `key` from [keep] without a save of its own: the caller's next write takes it (a settlement

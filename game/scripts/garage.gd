@@ -576,6 +576,8 @@ func open_card(start_tab := "paint", how := "garage") -> void:
 	card.safe = hud.safe_rect()
 	mode = how
 	card.open(start_tab, how)
+	if hud.has_method("stand_alone"):
+		hud.stand_alone(card)  # screens v3 (mock 9): the card and its stage alone, no HUD over the box
 	if log_on:
 		print("garage: the card open (%d zł, paint %s, owned %s, eggs %d)" % [wallet.zl, current(), owned().keys(), eggs_now()])
 	opened.emit()
@@ -585,7 +587,8 @@ func close_card() -> void:
 	if not _open:
 		return
 	_open = false
-	_cool = true
+	if mode == "garage":
+		_cool = true
 	if card != null and card.is_open():
 		card.close()
 	if log_on:

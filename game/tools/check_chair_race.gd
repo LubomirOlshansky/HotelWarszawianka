@@ -276,14 +276,25 @@ func _touch_suspend() -> void:
 	match_view._feed()
 	if match_view.sim.in_steer[0] == 0.0 or not match_view.sim.in_kick[0] or not match_view.sim.in_item[0]:
 		_fail("S4-6 fixture: the keys did not take steering, kick and item")
-	match_view.leave()
+	var exit_key := InputEventKey.new()
+	exit_key.keycode = KEY_X
+	exit_key.pressed = true
+	match_view._input(exit_key)
+	if match_view.inside:
+		_fail("X did not close the running chair race")
+		match_view.leave()
 	if match_view._key_l or match_view._key_kick or match_view._key_item:
 		_fail("S4-6: closing a race kept keyboard controls held")
 	match_view.start(1)
 	match_view._feed()
 	if match_view.sim.in_steer[0] != 0.0 or match_view.sim.in_kick[0] or match_view.sim.in_item[0]:
 		_fail("S4-6: a new race inherited held controls")
-	match_view.leave()
+	exit_key.keycode = KEY_NONE
+	exit_key.physical_keycode = KEY_ESCAPE
+	match_view._input(exit_key)
+	if match_view.inside:
+		_fail("Escape did not close the running chair race")
+		match_view.leave()
 	viewport.free()
 
 
@@ -2045,8 +2056,7 @@ func _kit() -> void:
 	main._started = true
 	main.moments = Main.CameraShots.new()
 	var director: Activities = main.activities
-	director.world_free = main._world_free
-	director.player_world_block = main._free_block.bind(false, true, true)
+	main._wire_activity_start_gates()
 	director.finished = hud.messages.finished
 	director.add(a)
 	# PT-72: a real blocker can expire a DEV request, and a press from the air is refused.
@@ -2058,8 +2068,12 @@ func _kit() -> void:
 	if not a.idle():
 		_fail("PT-72: a stale request started after 20 seconds")
 	in_air[0] = true
+	main.flying = true
+	if a.start_blocker.call() != "in the air or in water":
+		_fail("PT-72: the shared player-start gate must refuse an airborne chair-race request")
 	a._ask_in()
 	in_air[0] = false
+	main.flying = false
 	a._idle_tick(0.1)
 	if not a.idle():
 		_fail("PT-72: an airborne request started after landing")

@@ -31,6 +31,7 @@ extends Node
 ##   past midnight; Vector2(-1, -1): any time), days: Array of weekdays (1 Monday .. 7 Sunday;
 ##   [] any day; a night past midnight counts as the day before, as rave.gd's night_day),
 ##   call: Callable() -> bool (phone now), meet: Callable() -> bool (start in person, here),
+##   play: optional Callable() -> bool (put through a PLAY call with its own start requirements),
 ##   ready: optional Callable() -> bool (check required places and equipment before calling),
 ##   busy: Callable() -> bool (under way), idle: Callable() -> bool (can start now: not ringing,
 ##   not cooling down after a card), jump: bool (default true: outside its hours the friend still
@@ -83,13 +84,13 @@ const OWED_MAX := 300.0
 ## The handoff's PÓŹNIEJ (activity.gd `hand_off`): the owed friend phones after this many free seconds
 ## instead of OWED_CALL, so "later" is not six seconds.
 const OWED_LATER := 60.0
-## Chapters that may start from the helicopter (DESKA: it lands by the court; the Bartek tow card hands off to it).
+## Chapters whose PLAY can start from the helicopter (DESKA: the tow card hands off to it in flight).
 const AIR_OK := ["padel"]
 
 var hud: CanvasLayer
 ## () -> [position: Vector3, km/h, flying: bool]
 var vehicle: Callable
-## () -> bool: nothing else on and no card up (main.gd `_story_free`).
+## () -> bool: nothing else on and no card up (wired in main.gd).
 var free_now: Callable = func() -> bool: return true
 ## Why the friend may not walk up now ("" when free): logged with --stories-log, once per reason.
 var why_blocked: Callable
@@ -99,6 +100,7 @@ var why_blocked: Callable
 var start_block: Callable = func() -> String: return ""
 ## Director's player gate for PLAY, including a preview while the previous result is closing.
 var play_block: Callable
+var automatic_call: Callable
 ## The opening owns its checkpoint and call clock. Keep it out of defs and the owed-call queue.
 var _opening: Callable
 var _last_why := ""
@@ -500,6 +502,8 @@ func step() -> void:
 		return
 	if not greet_ready(at, defs[near]["at"], float(v[1]), flying):
 		return
+	if automatic_call.is_valid() and not bool(automatic_call.call(_meet_owner(defs[near]))):
+		return
 	if not bool(free_now.call()):
 		if log_on and why_blocked.is_valid():
 			var why := str(why_blocked.call())
@@ -680,8 +684,11 @@ func _resolve(id: String, playing: bool, closing: Activity = null) -> Callable:
 		var i := find(id)
 		if i < 0 or not shown(defs[i]):
 			return Callable()
-		call = defs[i].get("call", Callable())
-		air_ok = bool(defs[i].get("air_ok", false))
+		var def := defs[i]
+		call = def.get("call", Callable())
+		if playing:
+			call = def.get("play", call)
+			air_ok = bool(def.get("air_ok", false))
 		var idle: Callable = defs[i].get("idle", Callable())
 		if idle.is_valid() and not bool(idle.call()):
 			return Callable()
@@ -695,7 +702,7 @@ func _resolve(id: String, playing: bool, closing: Activity = null) -> Callable:
 		return Callable()
 	if (closing == null or not play_block.is_valid()) and str(start_block.call()) != "":
 		return Callable()
-	if playing and play_block.is_valid() and str(play_block.call(act, closing, true)) != "":
+	if playing and play_block.is_valid() and str(play_block.call(act, closing, true, air_ok)) != "":
 		return Callable()
 	return call
 
@@ -722,6 +729,8 @@ func _dispatch(id: String, playing: bool, source := "quests") -> bool:
 	if not call.is_valid():
 		return false
 	var act := call.get_object() as Activity
+	if source == "call" and automatic_call.is_valid() and not bool(automatic_call.call(act)):
+		return false
 	var h := StoryArc.hour(id)
 	if playing and h >= 0.0 and StoryArc.number(id) > 1 and skip_to.is_valid():
 		skip_to.call(h)
@@ -771,9 +780,6 @@ func next_guidance(closing: Activity = null, held := false, missed := false) -> 
 	if wallet == null:
 		return {}
 	var id := StoryArc.next_id(wallet.intro, wallet.jobs)
-	if id == StoryArc.TAJNY_KEY and Tajny.calls_stopped(wallet.intro) and Wallet.first_success(wallet) \
-			and not held and not StoryArc.is_done("tesla", wallet.intro, wallet.jobs) and playable("tesla", closing):
-		id = "tesla"
 	var i := find(id)
 	var at := Vector2.INF
 	if id == StoryArc.TAJNY_KEY:
@@ -790,9 +796,9 @@ func next_guidance(closing: Activity = null, held := false, missed := false) -> 
 		action = "call"
 		if missed:
 			action = "callback"
-		elif _opening.get_object().waiting_after_refusal():
+		elif not wallet.intro.has(StoryArc.OPENING_RULES) and _opening.get_object().waiting_after_refusal():
 			action = "later"
-		elif wallet.keep.has(Tajny.WIN_CALL_KEY) and not Tajny.calls_stopped(wallet.intro):
+		elif not wallet.intro.has(StoryArc.OPENING_RULES) and wallet.keep.has(Tajny.WIN_CALL_KEY) and not Tajny.calls_stopped(wallet.intro):
 			action = "pending"
 	var c := StoryArc.chapter(id)
 	return {"id": id, "n": StoryArc.number(id), "of": StoryArc.ids().size(), "title": c.title,

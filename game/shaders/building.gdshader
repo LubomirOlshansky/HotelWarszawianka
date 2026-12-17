@@ -56,7 +56,7 @@ uniform float sky_lift = 1.2;
 // The floodlit landmark: x, z of its centre and a radius (map_builder.gd, from the
 // Palace of Culture's outline); only its sandstone walls light up.
 uniform vec4 floodlit = vec4(0.0, 0.0, -1.0, 0.0);
-// Its event lighting by date (palace_lights.gd, main.gd): 0 the nightly gold, 1 one colour,
+// Its event lighting by date (palace_lights.gd, main.gd): 0 nightly white and gold, 1 one colour,
 // 2 colour a on the base and pavilions and b up the tower, 3 a rainbow across the facades
 // (drifting `flood_cycle` turns a minute).
 uniform int flood_mode = 0;
@@ -697,43 +697,74 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 		}
 		return deep;
 	} else if (s == S_ESTATE) {
-		// Osiedle Za Żelazną Bramą (2026-11-01, spec zelazna.md): a large-panel slab of the
-		// 1960s-70s, pale concrete panels in 3 m bays, a wide ribbon window in each, and in
-		// every fourth bay a loggia stack with a coloured parapet (blue, ochre or brick, by
-		// stack), dark inside; warm windows and a few lit loggias at night.
-		float pf = 2.8;
+		// Osiedle Za Żelazną Bramą (2026-12-14 photo rebuild, spec zelazna.md): 15-storey
+		// large-panel slabs along ul. Prosta and ul. Żelazna. Straight-line branchless maths
+		// (Adreno 6xx budget): weathered prefab concrete panels with joints, alternating wide
+		// 3-pane white-framed horizontal windows (with dark reveal lip and pale sill) and deep
+		// recessed portfenetr French-balcony bays with ribbed half-width parapet boxes; dark
+		// ground base, attic coping groove, and panel_estate flat-grouped warm night lights.
+		float pf = 2.85;
+		float bw = 3.2;
 		float wy = fract(h / pf);
 		float lvl = floor(h / pf);
-		float bay = floor(u / 3.0);
-		float wx = fract(u / 3.0);
-		vec3 panel = col * mix(0.3, 1.0, daylight);
-		if (any(bvec2(h < pf, h > top - 0.7))) {
-			return panel * (h < pf ? 0.82 : 1.05);
-		}
-		if (any(bvec2(wy < 0.035, wx < 0.025))) {
-			return panel * 0.8;                         // the panel joints
-		}
-		if (mod(bay, 4.0) > 2.5) {
-			float hue = hash12(vec2(floor(bay / 4.0), 1.7));
-			vec3 accent = hue < 0.33 ? vec3(0.27, 0.43, 0.62) : (hue < 0.66 ? vec3(0.78, 0.6, 0.27) : vec3(0.62, 0.3, 0.24));
-			if (wy < 0.4) {
-				return srgb_to_linear(accent) * mix(0.3, 1.0, daylight);   // the coloured parapet
-			}
-			vec3 deep = col * 0.4 * mix(0.35, 1.0, daylight);
-			if (all(bvec2(lights_on > 0.001, hash12(vec2(bay, lvl) + 5.9) < 0.18 * HOUR_SHARE.x * lights_on))) {
-				glow = WARM * 0.55;
-			}
-			return deep;
-		}
-		if (all(bvec4(wy > 0.3, wy < 0.78, wx > 0.12, wx < 0.88))) {
-			vec3 pane = mix(srgb_to_linear(vec3(0.17, 0.2, 0.24)), sky * 0.4, 0.3) * mix(0.35, 1.0, daylight);
-			if (all(bvec2(lights_on > 0.001, hash12(vec2(bay, lvl) + 3.3) < 0.4 * HOUR_SHARE.x * lights_on))) {
-				glow = WARM_PALE * 0.9;
-				return pane * 0.3;
-			}
-			return pane;
-		}
-		return panel;
+		float bay = floor(u / bw);
+		float wx = fract(u / bw);
+		float dl = mix(0.3, 1.0, daylight);
+		float pvar = 0.96 + 0.08 * hash12(vec2(bay, lvl));
+		vec3 panel = col * dl * pvar;
+		float joint = max(step(wy, 0.032), step(wx, 0.022));
+		vec3 wall_c = mix(panel, panel * 0.78, joint);
+		// Alternating bays: even = wide 3-pane horizontal window, odd = recessed portfenetr.
+		float is_port = step(0.5, mod(bay, 2.0));
+		float w_open = (1.0 - is_port) * step(0.07, wx) * step(wx, 0.93) * step(0.30, wy) * step(wy, 0.82);
+		float w_sill = (1.0 - is_port) * step(0.05, wx) * step(wx, 0.95) * step(0.25, wy) * step(wy, 0.30);
+		float w_sill_sh = (1.0 - is_port) * step(0.05, wx) * step(wx, 0.95) * step(0.20, wy) * step(wy, 0.25);
+		float w_glass_box = (1.0 - is_port) * step(0.11, wx) * step(wx, 0.89) * step(0.34, wy) * step(wy, 0.78);
+		float w_lip = w_glass_box * max(step(0.72, wy), step(wx, 0.16));
+		float w_mull = w_glass_box * max(step(abs(wx - 0.37), 0.024), step(abs(wx - 0.64), 0.024));
+		float w_glass = w_glass_box * (1.0 - w_lip) * (1.0 - w_mull);
+		// Portfenetr bay: deep shadow recess, recessed white-framed door/window, half-width ribbed box.
+		float p_rec = is_port * step(0.12, wx) * step(wx, 0.88) * step(0.08, wy) * step(wy, 0.82);
+		float p_win_fr = is_port * step(0.18, wx) * step(wx, 0.82) * step(0.40, wy) * step(wy, 0.78);
+		float p_glass_box = is_port * step(0.22, wx) * step(wx, 0.78) * step(0.44, wy) * step(wy, 0.74);
+		float p_mull = p_glass_box * step(abs(wx - 0.50), 0.025);
+		float p_glass = p_glass_box * (1.0 - p_mull);
+		float p_box = is_port * step(0.12, wx) * step(wx, 0.54) * step(0.08, wy) * step(wy, 0.45);
+		float p_rib = 0.88 + 0.16 * step(0.5, fract(wx * 22.0));
+		float p_cap = p_box * step(0.41, wy);
+		vec3 box_col = mix(panel * 0.92 * p_rib, white * 0.88, p_cap);
+		// Glass base with subtle per-room variation and sky reflection.
+		float flat_id = floor(bay * 0.5);
+		float rm_var = hash12(vec2(flat_id, lvl) + 1.9);
+		vec3 dark_pane = mix(srgb_to_linear(vec3(0.14, 0.17, 0.21)), sky * 0.42, 0.28 + 0.14 * rm_var) * mix(0.35, 1.0, daylight);
+		// Compose facade layers cleanly without branches.
+		vec3 fc = wall_c;
+		fc = mix(fc, panel * 0.72, w_sill_sh);
+		fc = mix(fc, white * 0.88, w_sill);
+		fc = mix(fc, white * 0.95, w_open);
+		fc = mix(fc, panel * 0.24, w_lip);
+		fc = mix(fc, dark_pane, w_glass);
+		fc = mix(fc, white * 0.93, w_mull);
+		fc = mix(fc, panel * 0.26, p_rec);
+		fc = mix(fc, white * 0.90, p_win_fr);
+		fc = mix(fc, dark_pane * 0.85, p_glass);
+		fc = mix(fc, white * 0.88, p_mull);
+		fc = mix(fc, box_col, p_box);
+		// Ground floor dark shadow band and top attic parapet coping.
+		float is_grd = step(h, 3.6);
+		float is_att_sh = step(top - 0.68, h) * step(h, top - 0.48);
+		float is_att_top = step(top - 0.48, h);
+		fc = mix(fc, panel * 0.58, is_grd);
+		fc = mix(fc, panel * 0.74, is_att_sh);
+		fc = mix(fc, panel * 1.08, is_att_top);
+		// Night: panel_estate profile (2-bay flats share a light, top two floors stay up later).
+		float top_late = step(top - 6.0, h) * 0.12;
+		float fl_h = hash12(vec2(flat_id, lvl) + 3.7);
+		float any_glass = clamp(w_glass + p_glass, 0.0, 1.0) * (1.0 - is_grd) * (1.0 - is_att_sh) * (1.0 - is_att_top);
+		float n_lit = any_glass * step(0.001, lights_on) * step(fl_h, (0.36 + top_late) * HOUR_SHARE.x * lights_on);
+		vec3 rm_col = mix(WARM, WARM_PALE, hash12(vec2(flat_id, lvl) + 9.1));
+		glow = rm_col * 0.88 * n_lit;
+		return mix(fc, fc * 0.35, n_lit);
 	} else if (s == S_KEYS) {
 		// Piano House on Zajęcza (2026-11-02, spec piano_house.md): white plaster with full-height
 		// dark window strips in a keyboard's rhythm, white keys 1.25 m wide and a black one over
@@ -1131,6 +1162,11 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 		float sheen = 0.75 + 0.5 * smoothstep(0.2, 1.0, value_noise(vec2(wp.y * 0.6, wp.x + wp.z)));
 		if (lights_on > 0.001) {
 			glow = col * vec3(1.0, 0.8, 0.45) * 1.25;
+			// Only the Palace needle. Keep the clock rims and other gilt work bright.
+			if (all(bvec4(flood_mode == 0, floodlit.z > 0.0, top >= 208.0, distance(wp.xz, floodlit.xy) < 4.0))) {
+				float needle_h = mix(top, uv.y, step(0.0, uv.y));
+				glow *= 1.12 - 1.04 * smoothstep(208.0, 234.0, needle_h);
+			}
 		}
 		return col * sheen;
 	} else if (mode == M_DIAL) {
@@ -1290,18 +1326,68 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 	return col;
 }
 
-// Floodlights on the landmark, like the real projectors (F, 2026-11-13, night photos; about
-// 124 LED fixtures on the terrace roofs): a cream warm-white, not orange, pooling low on each
-// wall and fading towards its cornice (`pool`, from the wall's top), the low wings under half
-// the tower's light (`tier`), and only a faint line at the top. Half as bright as before.
-// The Blender Palace (tools/blender/pkin.py) bakes each face's projector terrace into the vertex
-// alpha (`lamp_a` = 0.75 + metres / 1024; 1.0 elsewhere): its light fades up from that terrace,
-// the walls lit from the ground (the wings) at about half.
+// One soft pool on the masonry. It spreads sideways as the light climbs.
+float terrace_pool(float lateral, float rise, float reach) {
+	vec2 offset = vec2(lateral / (4.0 + 0.20 * max(rise, 0.0)), rise / reach);
+	return 1.0 / (1.0 + dot(offset, offset));
+}
+
+// PKiN, ordinary nights (Commons night_06, 14 and 28). Work in metres from
+// the tower, independent of the camera and of the UV seams between stone panels.
+vec3 palace_night(vec3 col, float h, float lamp) {
+	vec2 d = world_pos.xz - floodlit.xy;
+	vec2 n = world_n.xz;
+	// Double-sided mesh: wall and rib normals can have opposite signs.
+	float facing = abs(dot(d, n)) * inversesqrt(max(dot(d, d), 1.0));
+	float relief = mix(0.24, 1.0, smoothstep(0.20, 0.95, facing));
+	float across = abs(dot(d, vec2(-n.y, n.x)));
+	if (lamp < 9.0) {
+		// The low wings catch warm pools from the square. A brighter wash
+		// sits behind the six columns of the main entrance on the east.
+		vec2 local = vec2(dot(d, vec2(0.9403, -0.3404)), dot(d, vec2(0.3404, 0.9403)));
+		float doors = (1.0 - smoothstep(11.0, 16.0, abs(local.y)))
+				* (1.0 - smoothstep(2.0, 6.0, abs(local.x - 52.0)));
+		float ground = terrace_pool(mod(across + 8.0, 16.0) - 8.0, h - 2.0, 10.0);
+		float entry = doors * (0.25 + 0.42 * smoothstep(2.0, 12.0, h));
+		return col * vec3(1.0, 0.76, 0.48) * (0.065 + relief * (0.32 * ground + entry));
+	}
+
+	// The whole shaft wall carries the 67 m lamp tag, but some of its ribs
+	// carry 114 m. Share the light from both terraces at the same height.
+	float lateral = mod(across + 7.5, 15.0) - 7.5;
+	float low = terrace_pool(lateral, h - 25.0, 27.0);
+	float shaft = terrace_pool(lateral, h - 74.0, 34.0);
+	float gallery = terrace_pool(lateral, h - 120.0, 16.0);
+	float wash = mix(low, shaft, smoothstep(58.0, 78.0, h));
+	wash += 0.42 * gallery * smoothstep(112.0, 123.0, h);
+	// The roofs screen their pinnacles from the lamps on the terraces below.
+	float radius = length(d);
+	wash *= 1.0 - 0.84 * smoothstep(32.0, 36.0, radius) * smoothstep(63.0, 71.0, h);
+	wash *= 1.0 - 0.92 * smoothstep(134.0, 143.0, h);
+	float inset = 1.0 - smoothstep(12.0, 17.0, radius);
+	wash += inset * 0.48 * terrace_pool(across, h - 147.0, 12.0) * smoothstep(139.0, 147.0, h);
+	float luma = dot(col, vec3(0.30, 0.59, 0.11));
+	vec3 cool = mix(col, vec3(luma), 0.86) * vec3(0.98, 0.96, 1.29);
+	vec3 stone = cool * (0.075 + 0.76 * wash * relief);
+	// Ivory around the dials, a shadow under the cap, then the bronze foot
+	// of the spire. The dials themselves still use M_DIAL and the clock hands.
+	float clock = smoothstep(167.0, 173.0, h) * (1.0 - smoothstep(178.0, 185.0, h));
+	stone += col * vec3(1.0, 0.93, 0.73) * (0.64 * clock * relief);
+	stone += col * vec3(1.0, 0.75, 0.38) * (4.2 * smoothstep(195.0, 204.0, h));
+	return stone;
+}
+
+// Blender's vertex alpha stores 0.75 + terrace metres / 1024 (pkin.py).
+// Preserve the code model's fallback and the calendar's event colours.
 vec3 floodlight(vec3 col, float h, float top, float lamp_a) {
+	float lamp = (lamp_a - 0.75) * 1024.0;
+	// Allow for 8-bit vertex colour rounding at the ground and 188 m tags.
+	if (all(bvec3(flood_mode == 0, lamp_a > 0.74, lamp_a < 0.94))) {
+		return palace_night(col, h, lamp);
+	}
 	vec3 gold = vec3(1.0, 0.82, 0.56);
 	float pool = smoothstep(0.0, 34.0, top - h);
 	float tier = mix(0.45, 1.0, smoothstep(22.0, 70.0, top));
-	float lamp = (lamp_a - 0.75) * 1024.0;
 	float proj = (0.22 + 0.58 * exp(-max(h - lamp, 0.0) / 30.0)) * mix(0.55, 1.0, step(10.0, lamp));
 	float shape = mix((0.30 + 0.45 * pool) * tier, proj, step(lamp_a, 0.995));
 	float edge = smoothstep(top - 5.0, top - 0.5, h) * 0.12;

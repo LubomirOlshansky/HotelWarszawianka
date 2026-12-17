@@ -27,6 +27,8 @@ const MapBuilder := preload("res://scripts/map_builder.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
+## The baseline held 1,503 keys on 2026-12-14; fewer than this many means the file was cut, not that sites went.
+const MIN_BASELINE_KEYS := 1000
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
 		# The Aleje north front for the time-and-weather reel (2026-12-13).
@@ -298,6 +300,7 @@ func _initialize() -> void:
 	_check_skins(marks, data)
 	_check_block_overlaps(marks)
 	_check_boats(marks, data)
+	_check_baseline(marks)
 	map.free()
 	if problems.is_empty():
 		print("check_sites: OK")
@@ -307,6 +310,56 @@ func _initialize() -> void:
 		for p in problems:
 			print("  " + p)
 		quit(1)
+
+
+## Modelled houses never get lost (F, 2026-12-14, ADR-0041): game/data/site_keys.txt lists every
+## site key that has ever been committed; a key that leaves the code must be in site_retired.json
+## with a reason (replaced by KEY, or removed and who decided). New keys are not a failure; the
+## note says how many are unlisted. `-- --baseline-add` appends them (run it in the PR that adds sites).
+func _check_baseline(marks) -> void:
+	var now := {}
+	for s: Dictionary in marks.sites:
+		now[s["key"]] = true
+	var path := "res://data/site_keys.txt"
+	var listed: PackedStringArray = []
+	for line in FileAccess.get_file_as_string(path).split("\n", false):
+		if not line.strip_edges().is_empty():
+			listed.append(line.strip_edges())
+	var retired: Dictionary = {}
+	var rj: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/site_retired.json"))
+	if rj is Dictionary:
+		retired = (rj as Dictionary).get("retired", {})
+	_expect_ok(listed.size() >= MIN_BASELINE_KEYS, "site_keys.txt is read (%d keys)" % listed.size())
+	var known := {}
+	for k in listed:
+		known[k] = true
+		if not now.has(k) and not retired.has(k):
+			problems.append("site '%s' is gone from the code and not in data/site_retired.json (a modelled house was lost: restore it, or add it there with the reason)" % k)
+	for k: String in retired:
+		if now.has(k):
+			problems.append("site_retired.json lists '%s' but it is a site again: remove the row" % k)
+		if str(retired[k]).strip_edges().is_empty():
+			problems.append("site_retired.json '%s' has no reason" % k)
+	var fresh: PackedStringArray = []
+	for k: String in now:
+		if not known.has(k):
+			fresh.append(k)
+	fresh.sort()
+	if "--baseline-add" in OS.get_cmdline_user_args() and not fresh.is_empty():
+		var all: PackedStringArray = listed.duplicate()
+		all.append_array(fresh)
+		all.sort()
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string("\n".join(all) + "\n")
+		f.close()
+		print("check_sites: baseline-add wrote %d new keys" % fresh.size())
+	elif not fresh.is_empty():
+		print("check_sites: note: %d sites not in site_keys.txt yet (run with -- --baseline-add): %s" % [fresh.size(), ", ".join(fresh.slice(0, 8))])
+
+
+func _expect_ok(cond: bool, msg: String) -> void:
+	if not cond:
+		problems.append(msg)
 
 
 ## The angled houses share party walls. Picking must follow the footprint across the join.

@@ -6,7 +6,7 @@
 ## Made by td4a-codemod 3 from main.gd; `check_dev_flags.gd` (verify step `devflags`) holds the rules.
 extends RefCounted
 
-const Main := preload("res://scripts/main.gd")
+const Release := preload("res://scripts/release.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Car := preload("res://scripts/car.gd")
 const Heli := preload("res://scripts/heli.gd")
@@ -25,7 +25,8 @@ const MacMode := preload("res://scripts/mac_mode.gd")
 const Police := preload("res://scripts/police.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const Solidity := preload("res://scripts/solidity.gd")
-const PlacZamkowyLife := preload("res://scripts/plac_zamkowy_life.gd")
+
+const PHONE_SECONDS := 55.0
 
 ## Street exposure's production switches, through the same parsers as the explicit flags.
 const STREET_SAMPLE_FLAGS := ["--game-clock", "--date=20261211", "--barriers=20261211", "--clock=11:00", "--time=day",
@@ -38,7 +39,7 @@ var street_route := ""
 var street_seed := -1
 
 ## The game (main.gd), for the values and functions that stay its own.
-var m: Main
+var m: Node
 
 ## The follow-camera loop: --size= was given (the saved zoom doesn't apply), and the pinch's span
 ## ratio since its last zoom step.
@@ -70,6 +71,8 @@ var promo_delay := 0.0
 ## --pigeons-at=T (videos, F 2026-11-19 "the pigeons fly up during the video"): Plac Zamkowy's
 ## square stays awake wherever the player is, and its flock bursts up T s after the start.
 var pigeons_at := -1.0
+## --tree-show=S (videos): wait S seconds after Plac Zamkowy wakes before lighting the tree.
+var tree_show_delay := -1.0
 ## --scoot-gang=X,Z[,T[,DIR]] (videos, F 2026-11-21): a Kukuryźnik pack on the footway nearest
 ## (X, Z), T s after the start (default 3), riding the path's way or against it (DIR -1).
 var scoot_gang := Vector3(0.0, 0.0, -1.0)
@@ -98,7 +101,7 @@ var _exp: PackedStringArray = []
 ## rate for this run (0: uncapped; else the setting's 60 or 30).
 var _bench_seconds := 30.0
 var _flag_fps := -1
-var _phone_seconds := Main.PHONE_SECONDS
+var _phone_seconds := PHONE_SECONDS
 ## --bench-button: press BENCH at frame 60 (testing aid; the same run as the button's).
 var bench_button := false
 var start_flying := false
@@ -600,7 +603,13 @@ func note_barrier_look(use_prebuilt: bool) -> void:
 
 ## Reads the command line: main.gd's `_ready`, first thing.
 func parse() -> void:
-	parse_with(Main.game_args())
+	parse_with(Release.game_args())
+
+
+## --zajac: is yyyymmdd a Wednesday (Kolka's day)?
+static func _is_wednesday(ymd: int) -> bool:
+	var t := Time.get_unix_time_from_datetime_dict({"year": ymd / 10000, "month": (ymd / 100) % 100, "day": ymd % 100, "hour": 12})
+	return int(Time.get_datetime_dict_from_unix_time(int(t))["weekday"]) == 3
 
 
 ## The test flags whose runs call the test harness (TD-4 a2, dev_harness.gd), by the value each sets:
@@ -674,7 +683,7 @@ func parse_with(args: PackedStringArray) -> void:
 				if shot_spots[0][2] != INF:
 					m.start_heading = shot_spots[0][2]
 		elif arg.begins_with("--style="):
-			_flag_style = posmod(int(arg.trim_prefix("--style=")), Main.STYLES.size())
+			_flag_style = posmod(int(arg.trim_prefix("--style=")), m.STYLES.size())
 		elif arg.begins_with("--stops="):
 			stops = JSON.parse_string(FileAccess.get_file_as_string(arg.trim_prefix("--stops=")))
 		elif arg.begins_with("--at="):
@@ -1011,7 +1020,7 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--tree-show="):
 			# The Plac Zamkowy tree-lighting video (F 2026-12-05): the tree waits dark and the 3-2-1
 			# starts this many seconds after the square wakes (plac_zamkowy_life.gd show_delay).
-			PlacZamkowyLife.show_delay = maxf(0.0, float(arg.trim_prefix("--tree-show=")))
+			tree_show_delay = maxf(0.0, float(arg.trim_prefix("--tree-show=")))
 		elif arg.begins_with("--night-share="):
 			var hws := arg.trim_prefix("--night-share=").split(",")
 			TimeOfDay.night_pin = Vector4(float(hws[0]), float(hws[1]) if hws.size() > 1 else 0.0, float(hws[2]) if hws.size() > 2 else 0.0, 0.0)
@@ -1478,7 +1487,7 @@ func parse_with(args: PackedStringArray) -> void:
 		start_time = TimeOfDay.LIVE
 		if live_clock == "":
 			live_clock = "19:00"
-		if live_date == 0 or not Main._is_wednesday(live_date):
+		if live_date == 0 or not _is_wednesday(live_date):
 			live_date = 20261028
 	elif life_soak and start_time == TimeOfDay.DAY:
 		start_time = TimeOfDay.DUSK
@@ -1555,7 +1564,7 @@ func _powisle_shot(m: Node, args: PackedStringArray) -> void:
 
 
 func parse_stream() -> void:
-	for arg in Main.game_args():
+	for arg in Release.game_args():
 		if arg == "--monolithic":
 			monolithic = true
 		elif arg == "--sectors=all":
@@ -1734,7 +1743,7 @@ func _egg_moment() -> void:
 	if kadr_flag != "" and pid == "":
 		var f := Fotka.new()
 		if f.load_spots():
-			var i := m._kadr_index(f, kadr_flag)
+			var i: int = m._kadr_index(f, kadr_flag)
 			if i >= 0:
 				pid = str(f.spots[i]["place"])
 				var want := str(f.spots[i].get("look", ""))
@@ -1752,7 +1761,7 @@ func _egg_moment() -> void:
 
 ## True when a game flag begins with `prefix` (--cam leaves the car's place to --at when it is given).
 func _has_arg(prefix: String) -> bool:
-	for a in Main.game_args():
+	for a in Release.game_args():
 		if a.begins_with(prefix):
 			return true
 	return false

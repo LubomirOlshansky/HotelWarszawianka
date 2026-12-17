@@ -1388,7 +1388,8 @@ func _input(event: InputEvent) -> void:
 		var k := event as InputEventKey
 		if k.echo:
 			return
-		match k.keycode:
+		var key: Key = k.keycode if k.keycode != KEY_NONE else k.physical_keycode
+		match key:
 			KEY_A, KEY_LEFT:
 				_key_l = k.pressed
 			KEY_D, KEY_RIGHT:
@@ -1399,7 +1400,7 @@ func _input(event: InputEvent) -> void:
 					_tap_t = 0.0
 			KEY_E:
 				_key_item = k.pressed
-			KEY_ESCAPE:
+			KEY_X, KEY_ESCAPE:
 				if k.pressed:
 					leave()
 			KEY_ENTER:

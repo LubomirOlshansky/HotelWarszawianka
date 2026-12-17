@@ -40,7 +40,6 @@ extends RefCounted
 const Lines := preload("res://scripts/quest_lines.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Ladder := preload("res://scripts/ladder.gd")
-const StoryQuests := preload("res://scripts/story_quests.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 
@@ -133,9 +132,11 @@ static func fmt(key: String, args: Array) -> Array:
 ## The `stories` facts for `tabs`: one per questline of `defs` (story_quests.gd, with main.gd's
 ## blurbs), open or closed at `clock` ([hour, weekday]), NEW while `intro` (wallet.gd) marks it.
 static func story_facts(defs: Array, clock: Array, intro: Dictionary) -> Array:
+	# StoryQuests reaches the activity kit, which already uses this book's words.
+	var story_rules: GDScript = load("res://scripts/story_quests.gd")
 	var out: Array = []
 	for d: Dictionary in defs:
-		if not StoryQuests.shown(d):
+		if not story_rules.shown(d):
 			# A gated questline (drift_event.gd before the first night meet): only RACES shows it, locked.
 			out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "locked": true,
 					"colour": d.get("colour", Lines.STORY_COLOUR)})
@@ -143,8 +144,8 @@ static func story_facts(defs: Array, clock: Array, intro: Dictionary) -> Array:
 		out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "blurb": d.get("blurb", ["", ""]),
 				"hello": d.get("hello", ["", ""]), "colour": d.get("colour", Lines.STORY_COLOUR), "at": d.get("at", Vector2.INF),
 				"can_call": (d.get("call", Callable()) as Callable).is_valid(),
-				"open": StoryQuests.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + str(d["id"])),
-				"when": [StoryQuests.when_text(d, true), StoryQuests.when_text(d, false)]})
+				"open": story_rules.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + str(d["id"])),
+				"when": [story_rules.when_text(d, true), story_rules.when_text(d, false)]})
 	return out
 
 
@@ -662,7 +663,8 @@ static func _collection(f: Dictionary) -> Array:
 		var it := _item("col_districts", "collection", words("col_districts"), COLLECTION_COLOUR, "districts")
 		it["about"] = words("col_districts_about")
 		it["sub"] = ["%d%%" % int(f.get("total", 0)), "%d%%" % int(f.get("total", 0))]
-		it["buttons"].append({"key": "district_map", "words": words("b_map"), "entry": {}, "gold": true})
+		it["progress"] = float(f.get("total", 0)) / 100.0  # the hub's KOLEKCJA tile bar
+		it["fact_rows"] = true
 		for d: Dictionary in ds:
 			var v := ["%d%%" % int(d["pct"]), "%d%%" % int(d["pct"])] if bool(d["found"]) else ["?", "?"]
 			it["facts"].append([[str(d["name_pl"]), str(d["name_en"])], v])
@@ -676,9 +678,8 @@ static func _collection(f: Dictionary) -> Array:
 		var v := fmt("v_found", [int(n[0]), int(n[1])])
 		it["sub"] = v
 		it["done"] = int(n[0]) >= int(n[1])
+		it["progress"] = float(n[0]) / float(n[1])
 		it["facts"] = [[words("f_found"), v]]
-		for item: Dictionary in f.get(key + "_found", []):
-			it["facts"].append([item["name"], item["line"]])
 		# Astra bug hunt 2026-12-07 A18: the notebook's Tape chapter covers Warsaw history.
 		if key == "places":
 			it["buttons"].append({"key": "notebook", "words": words("b_notebook"), "gold": true,

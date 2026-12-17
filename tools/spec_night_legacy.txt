@@ -13,7 +13,6 @@ ateneum.md
 auditorium_maximum.md
 augustyn.md
 babka.md
-bankowy.md
 baptysci.md
 barbakan.md
 barbara.md
@@ -24,10 +23,8 @@ bazar.md
 bazylianie.md
 bez_kantow.md
 bgk.md
-blekitny.md
 brama_uw.md
 bridge.md
-bristol.md
 browary.md
 bulwary.md
 bulwary_basen.md
@@ -101,7 +98,6 @@ kosciuszkowcy.md
 koszyki.md
 kozia9.md
 krasinski.md
-krzyz.md
 lawrynowicz.md
 legia.md
 level26.md
@@ -263,7 +259,6 @@ wtt.md
 zacheta.md
 zachodni_brzezek.md
 zbawiciela.md
-zelazna.md
 zielonoswiatkowy.md
 zlota44.md
 zwycieska.md

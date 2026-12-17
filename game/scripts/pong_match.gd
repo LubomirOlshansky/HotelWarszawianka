@@ -31,9 +31,11 @@ extends Node
 const Gamepad := preload("res://scripts/gamepad.gd")
 const Sim := preload("res://scripts/pong_sim.gd")
 const Kit := preload("res://scripts/pixel_kit.gd")
-const Room := preload("res://scripts/tapczan_room.gd")
 const Lang := preload("res://scripts/lang.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
+
+## The pub preloads the match, so read its shared words and taps when a match is created.
+var _room: GDScript = load("res://scripts/tapczan_room.gd")
 
 const H := 216
 const MIN_W := 384
@@ -198,7 +200,7 @@ func start(id: String, r: Dictionary) -> void:
 	set_process(true)
 	_log("start vs %s, seed %d, start drinks %.2f" % [id, seed_value, start_drinks])
 	if log_on and is_inside_tree():
-		get_tree().create_timer(3.0).timeout.connect(func() -> void: _log("frame: " + Room.frame_note()))
+		get_tree().create_timer(3.0).timeout.connect(func() -> void: _log("frame: " + _room.frame_note()))
 
 
 ## The ✕ settles a finished match or counts an unfinished one as a loss.
@@ -224,7 +226,7 @@ func _close() -> void:
 
 
 func _w(key: String) -> String:
-	return Room.say(key)
+	return _room.say(key)
 
 
 func _rival_line(key: String) -> String:
@@ -254,7 +256,7 @@ func _rival_says(key: String) -> void:
 func _regular_says(force := false) -> void:
 	if not force and _t - _reg_t < REG_GAP:
 		return
-	var lines: Array = Room.data().get("regulars", [])
+	var lines: Array = _room.data().get("regulars", [])
 	if lines.is_empty():
 		return
 	_reg_t = _t
@@ -788,7 +790,7 @@ func _draw_backdrop() -> void:
 	p.rect(bx, 32, TAP_BOARD_W, 58, Kit.BOARD)
 	p.text(_w("taps_head"), bx + TAP_BOARD_W * 0.5, 33, Kit.LINE, 1, true)
 	p.rect(bx + TAP_BOARD_W * 0.5 - 28.0, 44, 56, 1, Kit.AMBER)
-	var list: Array = Room.taps()
+	var list: Array = _room.taps()
 	for i in mini(4, list.size()):
 		var t: Dictionary = list[i]
 		var pr := str(int(t.get("price", 0)))

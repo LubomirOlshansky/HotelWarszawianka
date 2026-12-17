@@ -20,6 +20,7 @@ extends SceneTree
 
 const Rules := preload("res://scripts/phone_rules.gd")
 const PhoneHub := preload("res://scripts/phone_hub.gd")
+const Lang := preload("res://scripts/lang.gd")
 const Phone := preload("res://scripts/phone.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
 const Hud := preload("res://scripts/hud.gd")
@@ -29,8 +30,6 @@ const Jobs := preload("res://scripts/jobs.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
-const Lang := preload("res://scripts/lang.gd")
-const ScreenPoints := preload("res://scripts/screen_points.gd")
 
 var _problems := 0
 var _got: Array = []
@@ -75,8 +74,8 @@ func _initialize() -> void:
 	_one_ride_door()
 	await process_frame  # the root takes the card into the tree on the first frame
 	await _view(m)
-	await _disabled_tiles_fit()
 	await _co_teraz_view()
+	await _action_words()
 	await _co_teraz_facts()
 	await _ride_preview()
 	await _take_after_close()
@@ -88,38 +87,6 @@ func _initialize() -> void:
 	else:
 		print("check_phone_hub: %d problems" % _problems)
 		quit(1)
-
-
-## A disabled app's title and reason both stay inside its tile when the next row is present.
-func _disabled_tiles_fit() -> void:
-	var vp := SubViewport.new()
-	vp.size = Vector2i(1266, 585)
-	root.add_child(vp)
-	var hub := PhoneHub.new()
-	hub.safe = Rect2(Vector2.ZERO, Vector2(vp.size))
-	hub.pt = ScreenPoints.measure(Vector2(vp.size))["pt"]
-	vp.add_child(hub)
-	var old := Lang.code
-	for lang: String in [Lang.PL, Lang.EN]:
-		Lang.set_code(lang)
-		hub.open(Rules.model({"can_ride": false, "busy": true}))
-		await process_frame
-		await process_frame
-		var grid := hub.find_child("tiles", true, false) as GridContainer
-		for b: Button in grid.get_children():
-			var tile := b.get_global_rect()
-			_expect(hub.safe.encloses(tile), "PT-94: %s sits inside the screen" % b.name)
-			for l: Label in b.find_children("*", "Label", true, false):
-				var shown := l.text.to_upper() if l.uppercase else l.text
-				var width := l.get_theme_font("font").get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
-				_expect(tile.grow(0.5).encloses(l.get_global_rect()) and width <= l.size.x + 0.5,
-						"PT-94: '%s' fits in %s (%s)" % [l.text, b.name, lang])
-			for other: Button in grid.get_children():
-				if other != b:
-					_expect(not tile.intersects(other.get_global_rect()), "PT-94: app tiles do not overlap")
-		hub.close()
-	Lang.set_code(old)
-	vp.free()
 
 
 ## CO TERAZ? (the one offer model, F 2026-12-10): the title, one suggestion (the story's next chapter
@@ -166,7 +133,7 @@ func _co_teraz_view() -> void:
 			"missed": [{"tag": "rave", "who": "Mati"}]})
 	hub.open(m)
 	await process_frame
-	_buttons(hub, 4 + 1 + 2, "CO TERAZ? home")  # four apps, the close bar, the suggestion, one missed call
+	_buttons(hub, 4 + 1 + 3, "CO TERAZ? home")  # four apps, the close bar, the suggestion (PROWADŹ + ZADANIA), one missed call
 	(hub.find_child("next", true, false) as Button).pressed.emit()
 	(hub.find_child("missed_rave", true, false) as Button).pressed.emit()
 	_expect(got == ["next:garage:garage", "missed:rave"], "CO TERAZ? presses came back as %s" % [got])
@@ -183,6 +150,92 @@ func _co_teraz_view() -> void:
 				"CO TERAZ?'s rows fit the handset in a %.0f pt safe area (%.0f over %.0f)" % [h_pt, need / hub.pt, frame.size.y / hub.pt])
 	hub.close()
 	hub.queue_free()
+	await _tiles_fit()
+
+
+## Every suggestion puts its real action verb on the button in both languages.
+func _action_words() -> void:
+	var story := {"id": "padel", "title": ["Padel na Desce", "Padel at the Deck"], "friend": ["Kuba", "Kuba"], "n": 3, "of": 7}
+	var pin := Lines.entry("stand", "kebab", Lines.Line.CAR, "Budka", "Stand", Vector2.ONE, Color.RED)
+	var cases: Array = [
+		[{"pin": pin}, "b_guide"],
+		[{"pin": pin.merged({"order": true})}, "b_view_pickup"],
+		[{"garage_buy": ["Nitro", "Nitro"]}, "b_guide"],
+		[{"trip": pin.merged({"road": 120.0})}, "b_guide"],
+	]
+	var story_verbs := {"play": "b_play", "call": "b_call", "callback": "b_callback", "pending": "b_view_chapter",
+			"later": "b_view_chapter", "blocked": "b_view_chapter"}
+	for action: String in story_verbs:
+		cases.append([{"story": story.merged({"action": action})}, story_verbs[action]])
+	var hub := PhoneHub.new()
+	hub.pt = 3.0
+	hub.safe = Rect2(0, 0, 2532, 1017)
+	root.add_child(hub)
+	var original := Lang.code
+	for code: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		for fixture: Array in cases:
+			var model := Rules.model(fixture[0])
+			_expect(model.next.verb == fixture[1], "suggestion verb for %s is %s" % [fixture[0], model.next.verb])
+			hub.open(model)
+			await process_frame
+			var go := hub.find_child("next", true, false) as Button
+			var label := go.get_node("verb") as Label
+			var words := Rules.words(fixture[1])
+			_expect(label.text == Lang.pick(words[0], words[1]) and go.get_global_rect().encloses(label.get_global_rect()),
+					"%s: %s fits its hit target" % [code, label.text])
+			hub.close()
+	Lang.set_code(original)
+	hub.queue_free()
+	await process_frame
+
+
+## PT-94 (Autopilot 14 Dec, 1266x585): at 1.5 and 3 px a point, 390 and 339 pt tall, in both
+## languages, every app tile's name fits its tile and its icon stays inside it; a greyed tile (ŁUBER
+## with no drivers, GŁODNO busy) still answers a tap with why ("Brak kierowców" / "Nie teraz").
+func _tiles_fit() -> void:
+	var lang_was := Lang.code
+	var m := Rules.model({"can_ride": false, "busy": true, "garage_buy": ["Nitro", "Nitro"],
+			"missed": [{"tag": "rave", "who": "Mati"}]})
+	for code in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		for px: float in [1.5, 3.0]:
+			for h_pt: float in [390.0, 339.0]:
+				var hub := PhoneHub.new()
+				hub.pt = px
+				hub.safe = Rect2(0, 0, 844.0 * px, h_pt * px)
+				root.add_child(hub)
+				hub.open(m)
+				await process_frame
+				await process_frame
+				var at := "%s %.1fx %.0f pt" % [code, px, h_pt]
+				for t: Button in hub.find_children("app_*", "Button", true, false):
+					var tr := t.get_global_rect()
+					for l: Label in t.find_children("*", "Label", true, false):
+						if not l.is_visible_in_tree():
+							continue
+						var tx := l.text.to_upper() if l.uppercase else l.text
+						var w := l.get_theme_font("font").get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+						_expect(w <= tr.size.x - 4.0 * px + 0.5, "%s: %s's name '%s' is %.0f px in a %.0f px tile" % [at, t.name, tx, w, tr.size.x])
+					var holder := t.find_children("*", "CenterContainer", true, false)
+					if not holder.is_empty():
+						var icon := (holder[0] as Control).get_child(0) as Control
+						_expect(tr.grow(-1.0 * px).encloses(icon.get_global_rect()), "%s: %s's icon sticks out of its tile" % [at, t.name])
+				var lt := hub.find_child("app_luber", true, false) as Button
+				_expect(lt != null and not lt.disabled, "%s: the greyed ŁUBER tile takes no tap, so it can't say why" % at)
+				if lt != null:
+					var got: Array = []
+					hub.app_pressed.connect(func(k: String) -> void: got.append(k))
+					lt.pressed.emit()
+					await process_frame
+					var why := hub.find_child("why", true, false) as Label
+					_expect(got.is_empty(), "%s: a greyed ŁUBER opened the app" % at)
+					_expect(why != null and why.is_visible_in_tree() and why.text == Lang.pick(str(Rules.words("no_ride")[0]), str(Rules.words("no_ride")[1])),
+							"%s: a tap on the greyed ŁUBER did not say why" % at)
+				hub.close()
+				hub.queue_free()
+				await process_frame
+	Lang.set_code(lang_was)
 
 
 ## The card: its screens, buttons, sizes and presses.
@@ -550,17 +603,32 @@ func _co_teraz_facts() -> void:
 	_expect(phone._story_next(wallet).id == "tajny", "no helicopter yet: do not promise Bartek")
 	wallet.jobs["race"] = 1
 	var next: Dictionary = Rules.model(phone.facts())["next"]
-	_expect(next.get("id") == "tesla" and "Helicopter tow" in next.title[1] and "Bartek" in next.sub[1] and "2/7" in next.sub[1], "two refusals and a win offer Bartek in CO TERAZ")
-	main.get("stories").set("ok", false)
+	_expect(next.get("id") == "tajny", "two refusals and a win leave Kebabulo in CO TERAZ")
+	wallet.intro["tajny"] = 3
+	next = Rules.model(phone.facts())["next"]
+	_expect(next.get("id") == "tesla" and phone._story_next(wallet).action == "play", "the phone showed a playable Bartek row")
+	wallet.intro.erase("tajny")
+	var toasts_before: int = hud.toasts.size()
 	phone._next("story", "tesla")
-	_expect(main.get("stories").played.is_empty() and not hud.toasts.is_empty(), "a blocked tap rechecks the slot")
+	_expect(stories.played.is_empty() and hud.toasts.size() == toasts_before + 1, "a displayed Bartek tap rechecks the live chapter and reports the change")
+	wallet.intro["tajny"] = 3
+	phone.facts()
+	main.get("stories").set("ok", false)
+	toasts_before = hud.toasts.size()
+	phone._next("story", "tesla")
+	_expect(stories.played.is_empty() and hud.toasts.size() == toasts_before + 1, "a blocked tap rechecks the slot and reports the change")
 	main.get("stories").set("ok", true)
+	var before_view: int = hud.toasts.size()
+	phone._suggestion["story"]["action"] = "blocked"
+	phone._next("story", "tesla")
+	_expect(stories.played.is_empty() and hud.toasts.size() == before_view + 1,
+			"a displayed View chapter action cannot become Play")
 	phone.facts()
 	phone._next("story", "tesla")
-	_expect(main.get("stories").played == ["tesla"] and Phone.StoryArc.next_id(wallet.intro, wallet.jobs) == "tajny",
-			"Bartek plays once without changing the opening's checkpoint")
+	_expect(stories.played == ["tesla"] and Phone.StoryArc.next_id(wallet.intro, wallet.jobs) == "tesla",
+			"Bartek plays once after the opening settles")
 	wallet.intro["qdone_tesla"] = 1
-	_expect(phone._story_next(wallet).id == "tajny", "a completed tow is not suggested again")
+	_expect(phone._story_next(wallet).get("id") != "tesla", "a completed tow is not suggested again")
 	opening.free()
 	stories.free()
 	wallet.free()

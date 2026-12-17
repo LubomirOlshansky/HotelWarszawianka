@@ -79,9 +79,9 @@ var _card_text: Label
 var _flash_t := 0.0
 var _tip_t := 0.0
 var _row: HBoxContainer
-var _strip: HBoxContainer
 var _bar: Label
 var _retry_b: Button
+var _strip: HBoxContainer
 
 
 static func w(id: String) -> String:
@@ -104,7 +104,6 @@ func build(points: float) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var strip := HBoxContainer.new()
-	_strip = strip
 	strip.name = "TopStrip"
 	strip.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	strip.offset_left = UiKit.px(UiKit.PAD + 40.0, pt)
@@ -113,6 +112,7 @@ func build(points: float) -> void:
 	strip.add_theme_constant_override("separation", UiKit.px(UiKit.GAP, pt))
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(strip)
+	_strip = strip
 	_total = _label(strip, "title", UiKit.T_TITLE)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -323,20 +323,25 @@ func _process(dt: float) -> void:
 	_total.text = ("%s   " % stage if stage != "" else "") + ("%s %s" % [w("score"), num(total)] + ("" if best <= 0 else "   %s %s" % [w("best"), num(best)]) if scored and show_total else "")
 	_clock.text = "%s %.1f" % [w("time"), clock]
 	_retry_b.visible = retry_on
+	var show_pile := pile > 0 and pile_at.x > -500.0 and scored  # the unscored warm-up shows no number
+	_pile.visible = show_pile
+	_chip.visible = show_pile and chain > 1
 	_bar.visible = bar_on
 	if bar_on:
 		_bar.text = "%s %s  ·  %s %s" % [w("you"), num(bar_you), w("hrabia"), num(bar_him)]
 		_bar.reset_size()
+		# Under the bar (which sits just below the top strip): the strip's TIME has the line above.
 		_bar.position = Vector2(size.x * 0.5 - _bar.size.x * 0.5, size.y * TOP_SHARE + UiKit.px(18.0, pt))
-	var show_pile := pile > 0 and pile_at.x > -500.0 and scored  # the unscored warm-up shows no number
-	_pile.visible = show_pile
-	_chip.visible = show_pile and chain > 1
 	if show_pile:
 		_pile.text = num(pile)
 		_pile.reset_size()
+		_pile.position = pile_at - Vector2(_pile.size.x * 0.5, _pile.size.y + UiKit.px(24.0, pt))
+		# PT-104 (Autopilot 14 Dec, 1266x585): a car near the screen's top put its pile over the top
+		# strip (TIME, WIDOK Z GÓRY) and the final's YOU · HRABIA line; it stays under them.
+		_pile.position.y = maxf(_pile.position.y, pile_floor())
 		_chip.text = "×%d" % chain
 		_chip.reset_size()
-		_place_pile()
+		_chip.position = _pile.position + Vector2(_pile.size.x + UiKit.px(6.0, pt), _pile.size.y * 0.5 - _chip.size.y * 0.5)
 	if _card.visible:
 		_card.reset_size()
 		_card.position = (size - _card.size) * 0.5
@@ -367,22 +372,33 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 
-## Keep the pile and its chain together below the controls and the tandem totals.
-func _place_pile() -> void:
-	var gap := float(UiKit.px(6.0, pt))
-	var chip_offset := Vector2(_pile.size.x + gap, (_pile.size.y - _chip.size.y) * 0.5)
-	var group := Rect2(Vector2.ZERO, _pile.size)
-	if _chip.visible:
-		group = group.merge(Rect2(chip_offset, _chip.size))
-	var top := maxf(_strip.get_rect().end.y, size.y * TOP_SHARE)
+## The highest the floating score may stand: under the top strip, and under the tandem bar and its
+## numbers when they are up.
+func pile_floor() -> float:
+	var y := _strip.position.y + _strip.size.y + UiKit.px(6.0, pt)
 	if bar_on:
-		top = maxf(top, _bar.get_rect().end.y)
-	var at := pile_at - Vector2(_pile.size.x * 0.5, _pile.size.y + UiKit.px(24.0, pt))
-	var bounds := Rect2(Vector2(gap, top + gap), size - Vector2(gap * 2.0, top + gap * 2.0))
-	at.x = clampf(at.x, bounds.position.x - group.position.x, maxf(bounds.position.x, bounds.end.x - group.end.x))
-	at.y = clampf(at.y, bounds.position.y - group.position.y, maxf(bounds.position.y - group.position.y, bounds.end.y - group.end.y))
-	_pile.position = at
-	_chip.position = at + chip_offset
+		y = maxf(y, _bar.position.y + _bar.size.y + UiKit.px(6.0, pt))
+	return y
+
+
+## For tools/check_hud.gd: the rects the floating score must keep off, and the score's own.
+func layout_rects() -> Dictionary:
+	var out := {}
+	for c in _strip.get_children():
+		if c is Control and (c as Control).visible and not (c as Control).size_flags_horizontal & Control.SIZE_EXPAND:
+			out[String(c.name)] = (c as Control).get_global_rect()
+	if _bar.visible:
+		out["bar"] = _bar.get_global_rect()
+		out["bar_line"] = Rect2(get_global_rect().position + Vector2(size.x * 0.25, size.y * TOP_SHARE), Vector2(size.x * 0.5, UiKit.px(14.0, pt)))
+	return out
+
+
+func pile_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for c: Control in [_pile, _chip]:
+		if c.visible:
+			out.append(c.get_global_rect())
+	return out
 
 
 ## The flick window is open now.

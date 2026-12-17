@@ -1362,10 +1362,6 @@
       }
     ]
   ],
-  "rescue_ui": [
-    ["AKCJA ODWOŁANA", "Rescue cancelled", {"only": "cancelled"}],
-    ["ZA PÓŹNO", "Too late", {"only": "timeout"}]
-  ],
   "rescue_done": [
     [
       "Przekazany. Szpital dziękuje, automat z kawą nadal nie działa.",
@@ -3540,14 +3536,14 @@
       }
     ],
     [
-      "PRZYSPIESZENIE",
+      "PRZYSP.",
       "PULL",
       {
         "only": "bar_pull"
       }
     ],
     [
-      "PRZYCZEPNOŚĆ",
+      "PRZYCZ.",
       "GRIP",
       {
         "only": "bar_grip"
@@ -5797,13 +5793,6 @@
   ],
   "ev_tow": [
     [
-      "Moje {car} stanęło na {street}. Podwiesisz je pod helikopter i przeniesiesz do ładowarki przy {place}? Stawiam kawę.",
-      "My {car} died on {street}. Can you sling it under the helicopter and fly it to the charger by {place}? Coffee's on me.",
-      {
-        "only": "offer"
-      }
-    ],
-    [
       "„Moje {car} ma 0%. Plac Konstytucji. Przenieś je helikopterem do ładowarki przy Stadionie Leguminy. Ludzie już robią zdjęcia.”",
       "\"My {car} hit 0% on Plac Konstytucji. Fly it by helicopter to the Stadion Leguminy charger. People are taking photos.\"",
       {
@@ -8010,6 +7999,8 @@
     ["SUPER!", "NICE!", {"only": "first_delivered_ok"}],
     ["%s+%d zł · w portfelu %s", "%s+%d zł · wallet %s", {"only": "first_delivered_pay"}],
     ["HELI · TELEFON: ODBLOKOWANE", "HELI · PHONE: UNLOCKED", {"only": "first_unlock"}],
+    ["TELEFON ODBLOKOWANY", "PHONE UNLOCKED", {"only": "first_phone_unlock"}],
+    ["HELI odblokujesz po rozdziale Kebabula.", "Finish Kebabulo’s chapter to unlock HELI.", {"only": "fm_heli_locked"}],
     ["WITAJ W WARSZAWIE", "Welcome to Warsaw", {"only": "fm_title"}],
     ["Mała fura, wielkie miasto.", "Small car, big city.", {"only": "fm_tag"}],
     ["JEDŹMY!", "LET'S GO", {"only": "fm_go"}],
@@ -8130,6 +8121,8 @@
     ["GŁODNO · Odbiór · %s", "GŁODNO · Pickup · %s", {"only": "pickup_now"}],
     ["%d m", "%d m", {"only": "pickup_metres"}],
     ["Jedź do budki", "Drive to the stand", {"only": "pickup_drive"}],
+    ["Stań w kręgu", "Stop in the ring", {"only": "pickup_stop_short"}],
+    ["Wyląduj", "Land first", {"only": "pickup_land_short"}],
     ["Zatrzymaj się w kręgu", "Stop inside the ring", {"only": "pickup_stop"}],
     ["Wyląduj i weź auto", "Land and take the car", {"only": "pickup_air"}],
     ["Zamówienie anulowane", "Order cancelled", {"only": "pickup_cancel"}],
@@ -8161,7 +8154,18 @@
     ["U Mirka stać cię na: %s", "At Mirek's you can afford: %s", {"only": "next_garage"}],
     ["Grzybowska · stuknij, pokażę drogę", "Grzybowska · tap for the way", {"only": "next_garage_sub"}],
     ["Nieodebrane: %s", "Missed: %s", {"only": "missed"}],
-    ["Stuknij, żeby oddzwonić", "Tap to call back", {"only": "missed_sub"}]
+    ["Stuknij, żeby oddzwonić", "Tap to call back", {"only": "missed_sub"}],
+    ["★ GŁÓWNY WĄTEK", "★ MAIN STORY", {"only": "k_story"}],
+    ["TWÓJ CEL", "YOUR PIN", {"only": "k_pin"}],
+    ["ODBIÓR", "PICKUP", {"only": "k_pickup"}],
+    ["WARSZTAT", "GARAGE", {"only": "k_garage"}],
+    ["KURS", "TRIP", {"only": "k_trip"}],
+    ["PROWADŹ", "GUIDE ME", {"only": "b_guide"}],
+    ["GRAJ", "PLAY", {"only": "b_play"}],
+    ["ZADZWOŃ", "CALL", {"only": "b_call"}],
+    ["ZOBACZ ROZDZIAŁ", "VIEW CHAPTER", {"only": "b_view_chapter"}],
+    ["ZOBACZ ODBIÓR", "VIEW PICKUP", {"only": "b_view_pickup"}],
+    ["ODDZWOŃ ›", "CALL BACK ›", {"only": "b_callback"}]
   ],
   "quest_book": [
     ["ZADANIA", "QUESTS", {"only": "quests"}],
@@ -8170,6 +8174,9 @@
     ["WĄTKI", "STORIES", {"only": "chip_story"}],
     ["Jasna mapa", "Light map", {"only": "map_light"}],
     ["Nocna mapa", "Night map", {"only": "map_night"}],
+    ["PROWADŹ", "GUIDE ME", {"only": "b_guide"}],
+    ["Wątek", "Questline", {"only": "sheet_story"}],
+    ["Pierwszy krok", "First step", {"only": "sheet_step"}],
     ["PIERWSZE KROKI", "FIRST STEPS", {"only": "tab_steps"}],
     ["HISTORIA", "STORY", {"only": "tab_story"}],
     ["ZNAJOMI", "FRIENDS", {"only": "tab_stories"}],
@@ -8328,8 +8335,56 @@
     ["OTWÓRZ ZESZYT", "OPEN NOTEBOOK", {"only": "b_notebook"}],
     ["Ciekawe miejsca z notesu. Podjedź, a się odhaczą.", "Interesting places from your notebook. Drive by and they get ticked off.", {"only": "col_places_about"}],
     ["Zaprasza: %s", "Invites you: %s", {"only": "invite"}],
+    ["~%d min", "~%d min", {"only": "chip_minutes"}],
+    ["? coś do odkrycia", "? something to find", {"only": "chip_discover"}],
+    ["noc ×%s", "night ×%s", {"only": "chip_night"}],
+    ["Kurs", "Fare", {"only": "rcpt_fare"}],
+    ["Napiwek · %s", "Tip · %s", {"only": "rcpt_tip"}],
+    ["wciąż gorący", "still hot", {"only": "rcpt_hot"}],
+    ["ciepły", "warm", {"only": "rcpt_warm"}],
+    ["zimny", "cold", {"only": "rcpt_cold"}],
+    ["Noc ×%s", "Night ×%s", {"only": "rcpt_night"}],
+    ["DALEJ", "NEXT", {"only": "rcpt_next"}],
+    ["Czas", "Time", {"only": "rcpt_time"}],
+    ["Czas · rekord %s", "Time · best %s", {"only": "rcpt_time_best"}],
+    ["HELI ✓", "HELI ✓", {"only": "stamp_heli"}],
+    ["TELEFON ✓", "PHONE ✓", {"only": "stamp_phone"}],
+    ["REKORD ✓", "RECORD ✓", {"only": "stamp_record"}],
+    ["PAUZA", "PAUSED", {"only": "pause_title"}],
+    ["WZNÓW", "RESUME", {"only": "pause_resume"}],
+    ["MAPA", "MAP", {"only": "pause_map"}],
+    ["ZADANIA", "QUESTS", {"only": "pause_quests"}],
+    ["%d nowe", "%d new", {"only": "pause_new"}],
+    ["USTAWIENIA", "SETTINGS", {"only": "pause_settings"}],
+    ["JAK GRAĆ", "HOW TO PLAY", {"only": "pause_howto"}],
+    ["TERAZ", "NOW", {"only": "pause_now"}],
+    ["TERAZ · KEBAB", "NOW · KEBAB", {"only": "pause_kebab"}],
+    ["TERAZ · SŁOIKI", "NOW · JARS", {"only": "pause_jars"}],
+    ["Dowieź zamówienie", "Deliver the order", {"only": "pause_delivery"}],
+    ["Dowieź do klienta (%s)", "Deliver to %s", {"only": "pause_customer"}],
+    ["Odbierz kebab", "Pick up kebab", {"only": "pause_pickup"}],
+    ["Gorący %d%%", "Hot %d%%", {"only": "pause_hot"}],
+    ["Ciepły %d%%", "Warm %d%%", {"only": "pause_warm"}],
+    ["Zimny %d%%", "Cold %d%%", {"only": "pause_cold"}],
+    ["Jeszcze %s s na najwyższy napiwek", "%s s left for the top tip", {"only": "pause_hot_tip"}],
+    ["Jeszcze %s s na napiwek", "%s s left to earn a tip", {"only": "pause_warm_tip"}],
+    ["Bez napiwku. Kurs się liczy.", "No tip. The fare still counts.", {"only": "pause_no_tip"}],
+    ["Całe słoiki: %d/%d", "Intact jars: %d/%d", {"only": "pause_intact"}],
+    ["Stań pod drzwiami", "Stop at the door", {"only": "pause_stop_door"}],
+    ["Wolna jazda", "Free drive", {"only": "pause_free"}],
+    ["Miasto czeka. Coś wybierzesz na mapie.", "The city waits. Pick something on the map.", {"only": "pause_free_sub"}],
+    ["ZŁ", "ZŁ", {"only": "pause_zl"}],
+    ["GWIAZDKI", "STARS", {"only": "pause_stars"}],
+    ["WĄTKI", "STORIES", {"only": "pause_lines"}],
+    ["CO DALEJ", "UP NEXT", {"only": "pause_next"}],
+    ["CO DALEJ · ROZDZIAŁ %d", "UP NEXT · CHAPTER %d", {"only": "pause_next_chapter"}],
+    ["Spotkaj Kubę przy bramie DESKI", "Meet Kuba at the DESKA gate", {"only": "pause_padel"}],
+    ["Zadania  ›  Wątek", "Quests  ›  Story", {"only": "pause_where_story"}],
+    ["Warsztat Mirka · Grzybowska", "Mirek’s garage · Grzybowska", {"only": "pause_where_garage"}],
     ["Dziś wieczorem, o %s? Powiedz tak, a zegar przeskoczy.", "Tonight at %s? Say yes and the clock skips ahead.", {"only": "call_night"}],
     ["Wezwanie ratunkowe. Ktoś czeka na pomoc.", "A rescue call. Someone is waiting for help.", {"only": "rescue_call"}],
+    ["Kieruj się na miejsce odbioru", "Head to the pickup point", {"only": "rescue_to_pickup"}],
+    ["Pacjent na pokładzie. Kieruj się do szpitala", "Patient on board. Head to the hospital", {"only": "rescue_to_hospital"}],
     ["O %s? Powiedz tak, a zegar przeskoczy.", "At %s? Say yes and the clock skips ahead.", {"only": "hello_later"}],
     ["PORA DNIA", "TIME OF DAY", {"only": "clock_title"}],
     ["Teraz otwarte: %s. Nocne zadania bierz też w dzień: zegar sam przeskoczy.", "Open now: %s. Take night quests by day too: the clock jumps.", {"only": "clock_open"}],
@@ -8558,6 +8613,7 @@
     ["Historia {chapter}/{total} · Recenzuje kebaby. Pół miasta ogląda, pół je.", "Story {chapter}/{total} · Reviews kebabs. Half the city watches, half eats.", {"only": "call_about"}],
     ["HISTORIA {chapter}/{total} · TAJNY KLIENT", "Story {chapter}/{total} · Secret customer", {"only": "offer_title"}],
     ["„Siema, Kebabulo. W Alejach otworzył się KEBAB U KEMALA. Mnie znają wszędzie, ciebie nikt. To komplement. Kup jednego i dawaj pod Palmę. 50 zł leci BLIP-em.”", "\"Yo, Kebabulo. KEBAB U KEMALA just opened on Aleje. Everyone knows me, nobody knows you. That's a compliment. Buy one, bring it to the Palm. 50 zł is coming by BLIP.\"", {"only": "offer_body"}],
+    ["„Zaliczka już poszła BLIP-em. Wpadnij po kebab do Kemala, a potem dawaj pod Palmę.”", "“I already sent the advance by BLIP. Grab a kebab from Kemal’s and meet me at the Palm.”", {"only": "offer_taken"}],
     ["„Masz tego kebaba od Kemala? Stoję pod Palmą. Głodny jak gołąb na Patelni.”", "\"Got that kebab from Kemal's? I'm at the Palm. Hungry as a pigeon at Metro Centrum.\"", {"only": "offer_resume"}],
     ["WCHODZĘ", "I'M IN", {"only": "btn_in"}],
     ["NIE TERAZ", "NOT NOW", {"only": "btn_not_now"}],
@@ -8576,6 +8632,7 @@
     ["WEJDŹ", "GO IN", {"only": "btn_enter"}],
     ["Dawaj pod Palmę na de Gaulle'a, póki ciepły!", "Get to the Palm at Rondo de Gaulle'a while it's warm!", {"only": "to_palm"}],
     ["Pod Palmę, póki ciepły. Nie trzęś torbą.", "To the Palm while it's warm. Don't shake the bag.", {"only": "st_palm"}],
+    ["Wróć pod Palmę na start wyścigu.", "Return to the Palm for the race start.", {"only": "return_palm"}],
     ["COTAM · DŻEMINI KEBAB (agent AI)", "COTAM · DŻEMINI KEBAB (AI agent)", {"only": "bribe_title"}],
     ["„Dzień dobry, tu agent AI DŻEMINI KEBAB. Powiedz, że u Kemala słabo. 100 zł. Albo wiersz. Albo oba.”", "\"Good day, DŻEMINI KEBAB's AI agent here. Say Kemal's was bad. 100 zł. Or a poem. Or both.\"", {"only": "bribe_body"}],
     ["BIERZ 100 ZŁ", "TAKE 100 ZŁ", {"only": "btn_take"}],
@@ -9035,7 +9092,23 @@
     ["Pan to rozumie! Wpisuję do notesu: kierowca roku.", "You get it! Writing it in my notebook: driver of the year.", {"only": "thanks"}]
   ],
   "settings": [
+    ["NAPISZ DO AUTORA · OPINIA", "WRITE TO THE AUTHOR · FEEDBACK", {"only": "feedback_action"}],
+    ["Skręcaj strzałkami. GAZ i HAMULEC są po prawej.", "Steer with arrows. Use GAS and BRAKE on the right.", {"only": "drive_arrows"}],
+    ["Przesuń, by skręcić. GAZ i HAMULEC są po prawej.", "Slide to steer. Use the GAS and BRAKE pedals on the right.", {"only": "drive_slider"}],
+    ["Wskaż palcem, dokąd jechać.", "Point where to drive.", {"only": "drive_point"}],
     ["Wskazówki", "Hints", {"only": "nav_hints"}],
+    ["Tekst na ekranie i radio", "On-screen text and the radio", {"only": "d_lang"}],
+    ["Podpowiedzi", "Tips", {"only": "t_tips"}],
+    ["Wskazówki w pierwszych minutach", "Hints in the first minutes", {"only": "d_tips"}],
+    ["Pomaga nam poprawić grę", "Helps us make the game better", {"only": "d_stats"}],
+    ["Jak grać", "How to play", {"only": "t_howto"}],
+    ["Sterowanie, mapa, telefon", "Controls, the map, the phone", {"only": "d_howto"}],
+    ["OTWÓRZ", "OPEN", {"only": "b_open"}],
+    ["Zgłoś błąd", "Report a bug", {"only": "t_report"}],
+    ["Wyślij raport z tej sesji", "Send this session's report", {"only": "d_report"}],
+    ["Czcionki, muzyka, dane mapy", "Fonts, music, map data", {"only": "d_credits"}],
+    ["Wszystkie porady z ładowania", "Every loading tip", {"only": "d_tips_page"}],
+    ["POKAŻ", "SHOW", {"only": "b_show"}],
     ["Cicho", "Quiet", {"only": "nav_quiet"}],
     ["Zwykle", "Balanced", {"only": "nav_balanced"}],
     ["Wyraźnie", "Clear", {"only": "nav_clear"}]

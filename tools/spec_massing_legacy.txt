@@ -10,7 +10,6 @@ arkadia.md
 asp37.md
 ateneum.md
 augustyn.md
-bankowy.md
 baptysci.md
 barbakan.md
 barbara.md
@@ -21,10 +20,8 @@ bazar.md
 bazylianie.md
 bez_kantow.md
 bgk.md
-blekitny.md
 brama_uw.md
 bridge.md
-bristol.md
 browary.md
 bulwary.md
 bulwary_basen.md
@@ -88,7 +85,6 @@ kosciuszkowcy.md
 koszyki.md
 kozia9.md
 krasinski.md
-krzyz.md
 lawrynowicz.md
 level26.md
 lim-podium.md
@@ -226,7 +222,6 @@ wtt.md
 zacheta.md
 zachodni_brzezek.md
 zbawiciela.md
-zelazna.md
 zielonoswiatkowy.md
 zwycieska.md
 zwycieska_klasztor.md

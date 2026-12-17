@@ -22,6 +22,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_garage.gd
 
 const Garage := preload("res://scripts/garage.gd")
+const UiKit := preload("res://scripts/ui_kit.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
 ## The bottle's head start over 12 s of full gas from a stand (m), on the shared speed curve.
@@ -304,8 +305,24 @@ func _check_forecourt_during_opening() -> void:
 	game._build_garage(world)
 	var car: CharacterBody3D = Car.new()
 	world.add_child(car)
+	game.car = car
+	game._pause = Main.PauseReasons.new(self)
 	game.garage.car = car
-	car.global_position = game.garage.at
+	var apron: Vector3 = game.garage.at
+	car.global_position = apron + Vector3(Garage.RING + 2.0, 0, 0)
+	game._open_my_car()
+	_expect("AS04: MOJE AUTO opens outside the forecourt", game.garage.is_open(), true)
+	game.garage.close_card()
+	car.global_position = apron
+	game.garage.tick()
+	_expect("AS04: closing MOJE AUTO leaves the workshop available", game.hud.card_is(game.garage), true)
+	game.garage.card_pressed(0)
+	game.garage.close_card()
+	game.garage.tick()
+	_expect("AS04: closing the workshop cools its invitation", game.hud.card_is(game.garage), false)
+	car.global_position = apron + Vector3(Garage.COOL + 1.0, 0, 0)
+	game.garage.tick()
+	car.global_position = apron
 	game.tajny = preload("res://scripts/tajny_klient.gd").new()
 	world.add_child(game.tajny)
 	game.activities.add(game.tajny)
@@ -1122,14 +1139,14 @@ func _check_card_language() -> void:
 	var before: String = lang.code
 	lang.set_code("pl")
 	garage.open_card()
-	_expect("A24 the Polish garage opens with Polish tabs", garage.card._tab_buttons["paint"].text, "LAKIER")
+	_expect("A24 the Polish garage opens with Polish tabs", UiKit.pill_text(garage.card._tab_buttons["paint"]), "LAKIER")
 	garage.close_card()
 	lang.set_code("en")
 	garage.open_card()
 	var paint: Button = garage.card._swatches["red"]
-	var paint_name: Label = paint.get_child(0).get_child(2)
-	_expect("A24 reopened garage tab after switching to English", garage.card._tab_buttons["paint"].text, "PAINT")
-	_expect("A24 reopened garage paint after switching to English", paint_name.text, Garage.PAINTS[0]["name"][1])
+	var paint_name: Label = paint.find_child("name", true, false)
+	_expect("A24 reopened garage tab after switching to English", UiKit.pill_text(garage.card._tab_buttons["paint"]), "PAINT")
+	_expect("A24 reopened garage paint after switching to English", paint_name.text, str(Garage.PAINTS[0]["name"][1]).get_slice(" ", 0))  # screens v3: the tile shows the first word
 	garage.close_card()
 	lang.set_code(before)
 	garage.wallet.free()

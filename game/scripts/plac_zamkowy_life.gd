@@ -54,6 +54,7 @@ var flush_in := -1.0
 
 ## --pigeons-at=T (videos): keep the flock awake and burst it up T s after the start.
 func use_flags(f: DevFlags) -> void:
+	show_delay = f.tree_show_delay
 	if f.pigeons_at > 0.0:
 		keep_awake = true
 		flush_in = f.pigeons_at
@@ -397,7 +398,7 @@ var _tree_t := -1.0
 var tree_k := 1.0
 ## --tree-show=S (videos): the tree waits dark from the start and the show begins S seconds after the
 ## square first wakes, instead of on the player's first approach. -1: off.
-static var show_delay := -1.0
+var show_delay := -1.0
 
 
 ## Starts the ramp the first time the lights are on and the player is within TREE_SEEN_R.

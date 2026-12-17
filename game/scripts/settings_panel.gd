@@ -41,7 +41,7 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")  # DEV's test sl
 const FeelTune := preload("res://scripts/feel_tune.gd")  # DEV's „Strojenie jazdy" steps
 const ACCENT := UiKit.GOLD
 const INK := UiKit.INK
-const SUB := UiKit.SUB
+const SUB := UiKit.SECONDARY_INK
 const DIM := UiKit.DIM
 ## The HUD's card recipe (hud.gd CARD_BG).
 const CARD_BG := UiKit.CARD
@@ -52,6 +52,15 @@ const T_SUB := UiKit.T_SUB
 const T_LABEL := UiKit.T_LABEL
 ## Loop MW-1: the notebook tab's title size (hud.gd T_TITLE).
 const T_NOTES := UiKit.T_TITLE
+## Screens v3 (mock 8): the title in Pixelify, the tabs' words, a setting's name and its line.
+const TITLE_PT := 22.0
+const TAB_PT := UiKit.T_SUB
+const ROW_PT := 15.0
+const ROW_SUB_PT := 13.0
+const ROW_H := 50.0
+## A pill option's side room, and the width a setting's name wraps at beside its pill.
+const PILL_PAD := 8.0
+const NAME_W := 64.0
 
 ## Settings redesign step 2 (F 2026-11-23): ZESZYT left the tabs; the notebook page opens from QUESTS → Collection.
 ## Step 3: six tabs, GRA (the rescue, the controls, the lane assist, weather and traffic), OBRAZ,
@@ -92,11 +101,6 @@ const CAMERA := [["Wł.", "On"], ["Wył.", "Off"]]
 ## Classic's touch steering (settings.gd `pads`): fixed arrows or the strip (the default since
 ## F 2026-11-14); the pedals are the same in both.
 const PADS := [["Strzałki", "Arrows"], ["Suwak", "Slider"]]
-## What each (PADS) does, in a line.
-const CONTROLS_SAY := [
-	["Strzałki w lewym rogu, pedały gazu i hamulca w prawym.", "Arrows bottom left; GAS and BRAKE pedals bottom right."],
-	["Przesuń kciukiem w lewo–prawo, pedały gazu i hamulca po prawej.", "Slide your thumb left–right; GAS and BRAKE pedals on the right."],
-]
 ## Loop MW-3: Świt (Dawn) last, the mode's index (time_of_day.gd DAWN after LIVE).
 const TIME := [["Dzień", "Day"], ["Zmierzch", "Dusk"], ["Noc", "Night"], ["Na żywo", "Live"], ["Świt", "Dawn"]]
 ## F 2026-12-05: Zmienna · Showers (random short showers, the default), Sucho · Dry, Deszcz · Rain
@@ -197,6 +201,9 @@ var notebook_kadr: Node
 var notebook_napkin: Node
 var _title: Label
 var _subtitle: Label
+## Screens v3: the page's ticket and its foot row (the version, PRZYWRÓĆ DOMYŚLNE).
+var _sheet: PanelContainer
+var _foot: Control
 var _subtitle_en: Label
 var _settings_size := Vector2.ZERO
 var _body: Control
@@ -216,11 +223,11 @@ func _px(points: float) -> int:
 
 func _build() -> void:
 	_built = true
-	touch = 44.0 * pt
+	touch = _px(UiKit.TOUCH)
 	if not safe.has_area():
 		safe = Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
 	var shade := ColorRect.new()
-	shade.color = UiKit.SCRIM
+	shade.color = UiKit.GAME_SCRIM  # screens v3 (mock 8): the city dimmed to about a third
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	# A tap beside the card closes it.
@@ -229,61 +236,109 @@ func _build() -> void:
 			close())
 	add_child(shade)
 
-	var style := UiKit.card(pt, 14.0)  # the kit's card, as every panel (docs/design/ui-kit.md)
+	# Screens v3 (mock 8): the head row (title, the tabs' pill, a round ✕) stands on the dim; the
+	# page below it is one v3 ticket (`_sheet`), the version line at its foot.
 	_card = PanelContainer.new()
-	_card.add_theme_stylebox_override("panel", style)
+	_card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_card)
 	var rows := VBoxContainer.new()
-	rows.add_theme_constant_override("separation", _px(10))
+	rows.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
 	_card.add_child(rows)
 
 	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", _px(8))
+	head.add_theme_constant_override("separation", _px(UiKit.PAD))
 	rows.add_child(head)
 	var titles := VBoxContainer.new()
 	titles.add_theme_constant_override("separation", 0)
-	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	titles.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	titles.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(titles)
 	# Loop MW-1: the line under the title in two (Polish over English), and the column as wide as
 	# MOJA WARSZAWA (the notebook tab's title, at T_NOTES): the fifth tab fits a 375 pt phone.
-	_title = _text(Lang.pick("USTAWIENIA", "SETTINGS"), T_HEAD, ACCENT)
-	_subtitle = _text(Lang.pick("gra wstrzymana", "game paused"), T_SUB, SUB)
+	_title = _text(Lang.pick("USTAWIENIA", "SETTINGS"), TITLE_PT, INK)
+	var title_font := FontVariation.new()
+	title_font.base_font = UiKit.title_font()
+	title_font.spacing_glyph = _px(UiKit.TITLE_TRACKING)
+	_title.custom_minimum_size.y = touch
+	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_title.add_theme_font_override("font", title_font)
+	_subtitle = _text(Lang.pick("Gra wstrzymana", "Game paused"), T_SUB, SUB)
 	# The version under the title; seven taps on it open the DEV page.
 	_subtitle.name = "version"
 	# The build number made the line longer (fix 3a): it is cut, never widens the head row.
 	_subtitle.clip_text = true
 	_subtitle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_subtitle.mouse_filter = Control.MOUSE_FILTER_STOP
-	_subtitle.gui_input.connect(func(e: InputEvent):
-		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
-			dev_tap())
+	_subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_subtitle_en = _text("", T_LABEL, SUB)
 	_subtitle_en.visible = false
 	titles.add_child(_title)
-	titles.add_child(_subtitle)
 	titles.add_child(_subtitle_en)
-	titles.custom_minimum_size.x = ThemeDB.fallback_font.get_string_size(Lang.pick("MOJA WARSZAWA", "MY WARSAW"), HORIZONTAL_ALIGNMENT_LEFT, -1,
-			_px(T_NOTES)).x
+	titles.custom_minimum_size.x = UiKit.GAME_TITLE * pt if _wide() else 0.0
+	var tabbar := _pill()
+	tabbar.name = "tabbar"
+	tabbar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var tab_scroll := ScrollContainer.new()
+	tab_scroll.follow_focus = true
+	tab_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab_scroll.custom_minimum_size.y = touch
+	tab_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	tab_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	head.add_child(tab_scroll)
+	tab_scroll.add_child(tabbar)
+	var tabrow := HBoxContainer.new()
+	tabrow.add_theme_constant_override("separation", 0)
+	tabbar.add_child(tabrow)
 	for i in TABS.size():
-		var b := _word_button(TABS[i][0], String(TABS[i][1]).to_upper())
-		b.toggle_mode = true
+		var b := _pill_button(Lang.pick(TABS[i][0], String(TABS[i][1]).to_upper()), TAB_PT, UiKit.TAB_TRACKING)
+		if _wide():
+			b.custom_minimum_size.x = UiKit.GAME_WIDTHS.tabs[i] * pt
 		b.name = "tab_%s" % TABS[i][1]
-		_tighten(b, TABS[i][0], String(TABS[i][1]).to_upper())
 		b.pressed.connect(set_page.bind(String(TABS[i][1])))
-		head.add_child(b)
+		tabrow.add_child(b)
 		_tabs.append(b)
-	var x := _flat_button("✕", 22)
+	var x := UiKit.icon_button("close", pt)
 	x.name = "close"
-	x.custom_minimum_size = Vector2(touch, touch)
 	x.pressed.connect(close)
 	head.add_child(x)
 
+	_sheet = PanelContainer.new()
+	_sheet.name = "sheet"
+	var pad := StyleBoxEmpty.new()
+	pad.content_margin_left = 14.0 * pt
+	pad.content_margin_right = 14.0 * pt
+	pad.content_margin_top = UiKit.PAD * pt
+	pad.content_margin_bottom = 0.0
+	_sheet.add_theme_stylebox_override("panel", pad)
+	_sheet.draw.connect(func() -> void: UiKit.draw_sheet(_sheet, _sheet.size, pt, true))
+	rows.add_child(_sheet)
+	var sheet_rows := VBoxContainer.new()
+	sheet_rows.add_theme_constant_override("separation", 0)
+	_sheet.add_child(sheet_rows)
 	var body := Control.new()
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rows.add_child(body)
+	sheet_rows.add_child(body)
 	_body = body
+	# The foot: the version (seven taps open DEV) on the left, PRZYWRÓĆ DOMYŚLNE on OGÓLNE's right.
+	_foot = Control.new()
+	_foot.name = "foot"
+	_foot.custom_minimum_size.y = _px(UiKit.GAME_FOOT)
+	_foot.draw.connect(func() -> void:
+		_foot.draw_rect(Rect2(0, UiKit.GAME_RULE_Y * pt, _foot.size.x, pt), UiKit.LINE))
+	sheet_rows.add_child(_foot)
+	_subtitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_subtitle.add_theme_font_override("font", UiKit.font_for(500))
+	_subtitle.position = UiKit.GAME_BUILD.position * pt
+	_subtitle.size = UiKit.GAME_BUILD.size * pt
+	_foot.add_child(_subtitle)
+	var build_tap := Control.new()
+	build_tap.name = "build_tap"
+	build_tap.position = UiKit.GAME_BUILD_HIT.position * pt
+	build_tap.size = UiKit.GAME_BUILD_HIT.size * pt
+	build_tap.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+			dev_tap())
+	_foot.add_child(build_tap)
 
 	# GRA · Game (settings redesign step 3, F 2026-11-23: was JAZDA and ŚWIAT).
 	var drive := _page(body, 2)
@@ -291,58 +346,52 @@ func _build() -> void:
 	# the tow onto the nearest road, and a new game (two taps: the second wipes the progress).
 	# F 2026-11-22: the feedback button moved from Dźwięk to the very top of the first tab, gold and
 	# full width with its own words, so a tester finds it without looking (feedback.gd).
-	var feedback_button := Button.new()
+	var feedback := _say_words("feedback_action")
+	var feedback_button := _word_button(feedback[0], feedback[1])
 	feedback_button.name = "feedback"
-	feedback_button.text = Lang.pick("✉ NAPISZ DO AUTORA · OPINIA", "✉ WRITE TO THE AUTHOR · FEEDBACK")
-	feedback_button.custom_minimum_size = Vector2(0.0, touch)
-	feedback_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiKit.style_button(feedback_button, UiKit.Kind.PRIMARY, pt, T_BODY)
+	_game_action(feedback_button, true)
 	feedback_button.pressed.connect(_open_feedback)
 	drive[0].add_child(feedback_button)
 	var rescue := HBoxContainer.new()
-	rescue.add_theme_constant_override("separation", _px(8))
+	rescue.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
 	drive[0].add_child(rescue)
 	var tow := _word_button("POMOC DROGOWA", "TOW TRUCK")
 	tow.name = "unstuck"
-	tow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_game_action(tow)
 	tow.pressed.connect(func():
 		close()
 		changed.emit("unstuck", 1))
 	rescue.add_child(tow)
 	_new_game_button = _word_button("NOWA GRA", "NEW GAME")
 	_new_game_button.name = "new_game"
-	_new_game_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_game_action(_new_game_button)
 	_new_game_button.pressed.connect(_on_new_game_pressed)
 	rescue.add_child(_new_game_button)
 
 	_heading(drive[0], "Sterowanie", "Controls")
 	_segments(drive[0], "pads", PADS)
-	_say_pl = _text("", T_SUB, INK)
+	_say_pl = _text("", T_SUB, SUB)
 	_say_en = _text("", T_SUB, SUB)
 	for l in [_say_pl, _say_en]:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size.x = 240.0 * pt
+		l.custom_minimum_size.y = UiKit.GAME_HINT_H * pt
+		l.add_theme_font_override("font", UiKit.font_for(500))
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		drive[0].add_child(l)
 	# H1 (F 2026-11-22): one slider for the handling, calm on the left, sharp on the right; the
 	# slides only open on its last third (car.gd set_character).
 	# The ends' words sit under the name inside the row (the column is full since the feedback button).
-	_level(drive[0], "character", "Charakter jazdy", "Handling", 120.0, ["spokojnie → ostro", "calm → sharp"])
+	_level(drive[0], "character", "Charakter jazdy", "Handling", 70.0, ["spokojnie → ostro", "calm → sharp"])
 	# First hour step 6 (the Fable critique's beta settings, F 2026-11-15): our own A/B switches live
 	# on DEV, so every tester drives the same car; the player's own preferences stay on the tabs.
 	# F 2026-11-22: the lane assist is a player setting, not a DEV one (key "lane_assist", settings.gd),
 	# at the top of the second column (the first is full on a 375 pt phone).
 	# F 2026-12-14 (for testing, Lato stays the default): „Pora roku", Zima puts snow on the city and
-	# on the road (weather.gd set_season, key "season"), beside the lane assist so GRA grows no row.
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", _px(16))
-	drive[1].add_child(top)
+	# on the road (weather.gd set_season, key "season"). Screens v3: a row of its own under the lane
+	# assist (a heading with its pill at the right, like every row).
 	for row: Array in [["Asysta pasa", "Lane assist", "lane_assist", ON_OFF], ["Pora roku", "Season", "season", SEASON]]:
-		var half := VBoxContainer.new()
-		top.add_child(half)
-		_heading(half, row[0], row[1])
-		_segments(half, row[2], row[3])
-		for b: Button in _groups[row[2]]:
-			b.custom_minimum_size.x = touch * 1.05
+		_heading(drive[1], row[0], row[1])
+		_segments(drive[1], row[2], row[3])
 	# The weather and the traffic (was ŚWIAT; the time of day went to DEV in step 3: the game runs
 	# its own clock, F 2026-11-19).
 	_heading(drive[1], "Pogoda", "Weather")
@@ -350,27 +399,32 @@ func _build() -> void:
 	# The traffic and the race rivals (ROADMAP "Race difficulty option") side by side, two narrow steps
 	# rows: one more row under the weather would make GRA the tallest page and shrink the panel.
 	var pair := HBoxContainer.new()
-	pair.add_theme_constant_override("separation", _px(8))
-	drive[1].add_child(pair)
+	pair.add_theme_constant_override("separation", _px(UiKit.GAME_COL_GAP))
+	var sliders := MarginContainer.new()
+	sliders.add_theme_constant_override("margin_top", _px(UiKit.INSET))
+	drive[1].add_child(sliders)
+	sliders.add_child(pair)
 	for row: Array in [["Ruch uliczny", "Traffic", "traffic", TRAFFIC], ["Rywale", "Race rivals", "rivals", RIVALS]]:
 		var half := VBoxContainer.new()
+		half.add_theme_constant_override("separation", 0)
+		half.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pair.add_child(half)
-		_heading(half, row[0], row[1])
+		var name_label := _text(Lang.pick(row[0], row[1]), T_BODY, INK)
+		UiKit.leading(name_label, T_BODY, pt, UiKit.GAME_HINT_H, 600)
+		name_label.custom_minimum_size.y = UiKit.GAME_HINT_H * pt
+		half.add_child(name_label)
 		_steps(half, row[2], row[3], 100.0)
 	# Obraz · Picture: the camera angle and colours; Quality; the photo mode. (Frame rate and
 	# Piksel/Pełny went to DEV in step 3.) 2026-11-01 (F): the Style picker is gone; 2026-11-22 (F):
 	# the Retro filter too. Camera: Klasyczna or Wznosząca (follow_camera.gd angle_of), key "angle".
-	var picture := _rows(body, [2, 1, 1])
+	# Screens v3: one setting a row (a name, its pill on the right); two in a row overflowed a 667 pt phone.
+	var picture := _rows(body, [1, 1, 1, 1])
 	_heading(picture[0], "Kamera", "Camera")
 	_segments(picture[0], "angle", ANGLE)
-	# F (2026-11-15): the colour look (grades.gd SETTING, key "grade"), beside them.
+	# F (2026-11-15): the colour look (grades.gd SETTING, key "grade"), under it.
 	_heading(picture[1], "Kolory", "Colours")
 	_segments(picture[1], "grade", GRADE)
 	# Two pickers in one row: narrower buttons (still over 44 pt) keep the card's width.
-	for b: Button in _groups["angle"]:
-		b.custom_minimum_size.x = touch * 2.1
-	for b: Button in _groups["grade"]:
-		b.custom_minimum_size.x = touch * 1.6
 	# Step 4: the preset (Auto, Battery, Best, or Custom) and ZAAWANSOWANE for the level, the frame
 	# rate and Piksel/Pełny (the advanced page, built below).
 	_heading(picture[2], "Jakość obrazu", "Quality")
@@ -402,88 +456,76 @@ func _build() -> void:
 
 	# DOSTĘP · Access (access.gd).
 	# A third column for the stand's auto-pour (kebab_stand.gd): a fourth row would make the page too tall.
-	var access := _page(body, 3)
+	# Screens v3: two columns of rows (a name, its switch on the right), as OGÓLNE.
+	var access := _page(body, 2)
 	_heading(access[0], "Duży tekst", "Larger text (after restart)")
 	_segments(access[0], "text_large", ON_OFF)
 	_heading(access[0], "Spokojny obraz", "Calm: no flashing or shaking")
 	_segments(access[0], "calm", ON_OFF)
 	_heading(access[0], "Kolory dla daltonistów", "Colour-safe markers")
 	_segments(access[0], "color_safe", ON_OFF)
-	_heading(access[1], "Wibracje", "Vibration")
-	_segments(access[1], "vibration", ON_OFF)
+	_heading(access[0], "Wibracje", "Vibration")
+	_segments(access[0], "vibration", ON_OFF)
+	_heading(access[0], "Dla leworęcznych", "Left-handed: pedals on the left")
+	_segments(access[0], "left_handed", ON_OFF)
 	_heading(access[1], "Pomoc przy zatrzymaniu", "Stop assist at pick-ups")
 	_segments(access[1], "stop_assist", ON_OFF)
-	_heading(access[1], "Dla leworęcznych", "Left-handed: pedals on the left")
-	_segments(access[1], "left_handed", ON_OFF)
 	var auto_pour: Array = KebabStand.say("setting_auto_pour")
-	_heading(access[2], str(auto_pour[0]), str(auto_pour[1]))
-	_segments(access[2], "auto_pour", ON_OFF)
-	_heading(access[2], "Kierunek", "Mission arrow")
-	_segments(access[2], "arrow", ARROW + [ON_OFF[0]])
-	_compact_segments("arrow")
+	_heading(access[1], str(auto_pour[0]), str(auto_pour[1]))
+	_segments(access[1], "auto_pour", ON_OFF)
+	_heading(access[1], "Kierunek", "Mission arrow")
+	_segments(access[1], "arrow", ARROW + [ON_OFF[0]])
 	var hints: Array = Dialogue.words("settings", "nav_hints")
-	_heading(access[2], str(hints[0]), str(hints[1]))
-	_segments(access[2], "nav_hints", [Dialogue.words("settings", "nav_quiet"), Dialogue.words("settings", "nav_balanced"), Dialogue.words("settings", "nav_clear")])
-	_compact_segments("nav_hints")
+	_heading(access[1], str(hints[0]), str(hints[1]))
+	_segments(access[1], "nav_hints", [Dialogue.words("settings", "nav_quiet"), Dialogue.words("settings", "nav_balanced"), Dialogue.words("settings", "nav_clear")])
 
-	# OGÓLNE · General (step 3): the language, the stats, the credits and the tips (were on DŹWIĘK).
+	# OGÓLNE · General (step 3; screens v3 mock 8: rows with a line under each, switches on the
+	# right, the pages as links „OTWÓRZ ›").
 	var general := _page(body, 2)
-	# 2026-11-02 (F): the language, one at a time (lang.gd): POLSKI or ENGLISH.
-	_heading(general[0], "Język", "Language")
+	_heading(general[0], "Język", "Language", _say_words("d_lang"))
 	_segments(general[0], "lang", [["Polski", "Polski"], ["English", "English"]])
+	# Onboarding phase 2's tips switch, here as a row (the How to play page keeps its own).
+	_heading(general[0], _say_words("t_tips")[0], _say_words("t_tips")[1], _say_words("d_tips"))
+	_segments(general[0], "tips_row", ON_OFF)
 	# The beta's play stats (play_stats.gd, docs/STATS.md, F 2026-11-15): anonymous counts, on by
 	# default, off here at once (settings.gd `stats`, key "stats").
-	_heading(general[0], "Anonimowa statystyka", "Anonymous stats")
+	_heading(general[0], "Anonimowa statystyka", "Anonymous stats", _say_words("d_stats"))
 	_segments(general[0], "stats", ON_OFF)
 	# Step 5 (F 2026-11-23): one way back to the defaults, two taps like NOWA GRA (main.gd "defaults";
-	# the language, the stats and DEV stay as they are).
+	# the language, the stats and DEV stay as they are). Screens v3: red words at the foot's right.
 	_defaults_button = _word_button("PRZYWRÓĆ DOMYŚLNE", "RESTORE DEFAULTS")
 	_defaults_button.name = "defaults"
-	_defaults_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_link_look(_defaults_button, UiKit.ALERT)
+	_defaults_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_defaults_button.pressed.connect(_on_defaults_pressed)
-	general[0].add_child(_defaults_button)
-	# DEMO 3j: the credits and licences (credits.gd), and the tips, pages of their own opened from here.
-	_heading(general[1], "O grze", "About")
-	var about_row := HBoxContainer.new()
-	about_row.add_theme_constant_override("separation", _px(6))
-	general[1].add_child(about_row)
-	# Onboarding phase 2 (13 Dec): JAK GRAĆ? (`show_howto`) first in the About row (the first tab's
-	# columns and the head row are full on a 375 pt phone).
-	var hw := howto_word("title")
-	var howto := _word_button(hw[0], hw[1])
-	howto.name = "howto"
-	howto.pressed.connect(show_howto)
-	about_row.add_child(howto)
-	var about := _word_button("LICENCJE", "CREDITS")
-	about.name = "credits"
-	about.pressed.connect(show_credits)
-	about_row.add_child(about)
-	var tips_button := _word_button("PORADY", "TIPS")
-	tips_button.name = "tips"
-	tips_button.pressed.connect(show_tips)
-	about_row.add_child(tips_button)
+	# DEMO 3j: the credits and licences (credits.gd), and the tips, pages of their own opened from
+	# here; onboarding phase 2 (13 Dec): JAK GRAĆ (`show_howto`) first.
+	_link(general[1], "howto", _say_words("t_howto"), _say_words("d_howto"), _say_words("b_open"), show_howto)
 	# The error trap (tech-debt TD-14): this run's errors and last lines onto the clipboard
 	# (main.gd). Only in our own debug builds (`report_on`).
 	if report_on:
-		var report := _word_button("RAPORT", "REPORT")
-		report.name = "report"
-		report.pressed.connect(func():
+		_link(general[1], "report", _say_words("t_report"), _say_words("d_report"), ["RAPORT", "REPORT"], func():
 			close()
 			changed.emit("report", 1))
-		about_row.add_child(report)
+	_link(general[1], "credits", ["Licencje", "Credits"], _say_words("d_credits"), _say_words("b_show"), show_credits)
+	_link(general[1], "tips", ["Porady", "Tips"], _say_words("d_tips_page"), _say_words("b_show"), show_tips)
+	general[1].add_child(_defaults_button)
 
 	var dev := _dev_page(body)
 
-	# The body is as big as the biggest page, so the card keeps its size from tab to tab.
-	var biggest := Vector2.ZERO
-	for p in _pages:
-		if p != dev:  # DEV scrolls inside the others' size
-			biggest = biggest.max(p.get_combined_minimum_size())
-	body.custom_minimum_size = biggest
-	for p in _pages:
-		p.size = biggest
-	_settings_size = biggest
-	dev.custom_minimum_size = biggest
+	# Bound the shared viewport before sizing pages. Tall or wide bodies scroll independently.
+	var margins := 2.0 * (UiKit.HUD_EDGE + UiKit.R_TICKET)
+	var reserved := UiKit.TOUCH + UiKit.GAP + UiKit.PAD + UiKit.GAME_FOOT + 2.0 * UiKit.GAP
+	# Never shorter than two rows: a screen too small for the reserved header and footer still scrolls
+	# its pages (and the pad's focus brings each row into view) instead of a page a few pixels tall.
+	_settings_size = Vector2(safe.size.x - margins * pt, maxf(2.0 * UiKit.TOUCH * pt, minf(UiKit.GAME_BODY_H * pt, safe.size.y - reserved * pt))).floor()
+	body.custom_minimum_size = _settings_size
+	for i in _pages.size():
+		if _pages[i] == dev:
+			dev.size = _settings_size
+			dev.custom_minimum_size = _settings_size
+		else:
+			_scroll_page(body, i)
 	# Loop MW-1: the notebook's page, sized on its own (the settings tabs keep their size).
 	notebook_page = NotebookPage.new()
 	notebook_page.name = "notebook"
@@ -499,6 +541,7 @@ func _build() -> void:
 	_credits_page(body)
 	_tips_page(body)
 	_advanced_page(body)
+	_scroll_page(body, ADVANCED_PAGE)
 	_howto_page(body)
 	if _pages.size() != PAGES.size() or _pages[DEV_PAGE] != dev:
 		push_error("settings_panel: %d pages built for the %d PAGES names" % [_pages.size(), PAGES.size()])
@@ -530,6 +573,9 @@ func rebuild(state: Dictionary) -> void:
 	_build()
 	_built = true
 	sync(state)
+	if _tab == HOWTO_PAGE:
+		_fill_howto()
+		(_pages[HOWTO_PAGE] as ScrollContainer).scroll_vertical = 0
 	visible = was_visible
 	set_tab(_tab)
 	_fit()
@@ -537,17 +583,52 @@ func rebuild(state: Dictionary) -> void:
 		pad_focus()
 
 
+## Scrolling the body keeps the header, footer and control sizes fixed on short devices.
+func _scroll_page(body: Control, i: int) -> void:
+	var content := _pages[i]
+	body.remove_child(content)
+	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true
+	scroll.size = _settings_size
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	body.add_child(scroll)
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	scroll.add_child(content)
+	_pages[i] = scroll
+
+
+## The reference widths apply where both columns fit.
+func _wide() -> bool:
+	return safe.size.x >= UiKit.GAME_WIDE * pt
+
+
+## The two secondary actions split their row evenly, including while reset is armed.
+func _game_action(b: Button, primary := false) -> void:
+	b.custom_minimum_size = Vector2(touch, touch)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiKit.face(b, pt, UiKit.GOLD if primary else UiKit.FACE, Color.TRANSPARENT if primary else UiKit.LINE2, UiKit.R_CARD)
+	var l := b.get_child(0).get_child(0) as Label
+	l.custom_minimum_size.y = touch
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", UiKit.caps_font(600, UiKit.BUTTON_TRACKING, pt))
+	l.add_theme_font_size_override("font_size", _px(UiKit.T_SUB if primary else UiKit.T_META))
+	l.add_theme_color_override("font_color", UiKit.ON_GOLD if primary else INK)
+
+
 ## A page of the panel: `columns` columns side by side; returns the columns.
 func _page(parent: Control, columns: int) -> Array[VBoxContainer]:
 	var page := HBoxContainer.new()
-	page.add_theme_constant_override("separation", _px(24))
+	page.add_theme_constant_override("separation", _px(UiKit.GAME_COL_GAP))
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(page)
 	_pages.append(page)
 	var out: Array[VBoxContainer] = []
 	for i in columns:
 		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", _px(6))
+		col.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))  # screens v3: the rows' own lines part them
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL  # screens v3: the rows' lines run the column's width
 		page.add_child(col)
 		out.append(col)
 	return out
@@ -557,7 +638,7 @@ func _page(parent: Control, columns: int) -> Array[VBoxContainer]:
 ## returns the cells in order.
 func _rows(parent: Control, cells: Array[int]) -> Array[VBoxContainer]:
 	var page := VBoxContainer.new()
-	page.add_theme_constant_override("separation", _px(6))
+	page.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(page)
 	_pages.append(page)
@@ -574,7 +655,7 @@ func _cells(page: Control, cells: Array[int]) -> Array[VBoxContainer]:
 		page.add_child(row)
 		for i in n:
 			var cell := VBoxContainer.new()
-			cell.add_theme_constant_override("separation", _px(6))
+			cell.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
 			row.add_child(cell)
 			out.append(cell)
 	return out
@@ -623,6 +704,7 @@ func set_tab(i: int) -> void:
 		_pages[k].visible = k == _tab
 	for k in _tabs.size():
 		_tabs[k].set_pressed_no_signal(k == lit)
+		_pill_ink(_tabs[k])
 	# Loop MW-1: the notebook's tab has its own size and title.
 	var on_notes := _tab == NOTEBOOK_TAB
 	var on_credits := _tab == CREDITS_PAGE
@@ -630,11 +712,8 @@ func set_tab(i: int) -> void:
 	var on_dev := _tab == DEV_PAGE
 	_body.custom_minimum_size = notebook_page.custom_minimum_size if on_notes else _settings_size
 	_title.text = Lang.pick("MOJA WARSZAWA", "MY WARSAW") if on_notes else (Lang.pick("O GRZE", "ABOUT") if on_credits else ((Lang.pick(howto_word("title")[0], howto_word("title")[1]) if _tab == HOWTO_PAGE else Lang.pick("PORADY", "TIPS")) if on_tips else ("DEV" if on_dev else Lang.pick("USTAWIENIA", "SETTINGS"))))
-	_title.add_theme_font_size_override("font_size", _px(T_NOTES if on_notes else T_HEAD))
-	_subtitle.text = _notes_count() if on_notes else (Lang.pick("licencje i autorzy", "credits and licences") if on_credits else "%s · %s" % [Lang.pick("gra wstrzymana", "game paused"), version()])
-	_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if on_notes else TextServer.AUTOWRAP_OFF
-	_subtitle.clip_text = not on_notes
-	_subtitle.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING if on_notes else TextServer.OVERRUN_TRIM_ELLIPSIS
+	_title.add_theme_font_size_override("font_size", _px(T_NOTES if on_notes else TITLE_PT))
+	_subtitle.text = _notes_count() if on_notes else (Lang.pick("licencje i autorzy", "credits and licences") if on_credits else "%s · %s" % [Lang.pick("Gra wstrzymana", "Game paused"), version()])
 	_subtitle_en.text = ""
 	if on_notes:
 		notebook_page.queue_redraw()
@@ -734,9 +813,10 @@ func _dev_page(body: Control) -> Control:
 	page.add_theme_constant_override("separation", _px(10))
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll.add_child(page)
-	var bar := HBoxContainer.new()
+	var bar := HFlowContainer.new()  # screens v3: the groups wrap on a narrow phone
 	bar.name = "dev_groups"
-	bar.add_theme_constant_override("separation", _px(6))
+	bar.add_theme_constant_override("h_separation", ceili(UiKit.GAP * pt))
+	bar.add_theme_constant_override("v_separation", ceili(UiKit.GAP * pt))
 	page.add_child(bar)
 	_dev_sections.clear()
 	_dev_group_buttons.clear()
@@ -750,7 +830,7 @@ func _dev_page(body: Control) -> Control:
 		_dev_group_buttons.append(b)
 		var section := VBoxContainer.new()
 		section.name = "dev_section_%d" % g
-		section.add_theme_constant_override("separation", _px(6))
+		section.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
 		section.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		page.add_child(section)
 		_dev_sections.append(section)
@@ -760,7 +840,7 @@ func _dev_page(body: Control) -> Control:
 	feel_lock_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	feel_lock_note.visible = false
 	_dev_sections[0].add_child(feel_lock_note)
-	var drive := _cells(_dev_sections[0], [2, 2, 2, 2, 1])
+	var drive := _cells(_dev_sections[0], [1, 1, 1, 1, 1, 1, 1, 1, 1])  # screens v3: a row each (DEV scrolls)
 	_heading(drive[0], "Prowadzenie", "Handling")
 	_segments(drive[0], "handling", HANDLING)
 	_heading(drive[1], "Zderzenia", "Collisions")
@@ -819,7 +899,7 @@ func _dev_page(body: Control) -> Control:
 	_segments(look[1], "night_look", NIGHT_LOOK)
 	# Two rows: the game's candidates, then the reel's film looks (grades.gd DEV_NIGHT: 4 and 3).
 	var film_row := HBoxContainer.new()
-	film_row.add_theme_constant_override("separation", _px(6))
+	film_row.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
 	look[1].add_child(film_row)
 	for i in range(4, NIGHT_LOOK.size()):
 		var b: Button = _groups["night_look"][i]
@@ -831,7 +911,7 @@ func _dev_page(body: Control) -> Control:
 	var tests := _cells(_dev_sections[3], [1, 2, 1])
 	_heading(tests[0], "Licznik wydajności", "Performance overlay")
 	var perf_row := HBoxContainer.new()
-	perf_row.add_theme_constant_override("separation", _px(6))
+	perf_row.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
 	tests[0].add_child(perf_row)
 	_segments(perf_row, "perf", ON_OFF)
 	# Loop 2b: a minute on the bench route, then a result card to copy (main.gd).
@@ -954,7 +1034,7 @@ func _tips_page(body: Control) -> void:
 	scroll.custom_minimum_size = _settings_size
 	body.add_child(scroll)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", _px(6))
+	col.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.custom_minimum_size.x = _settings_size.x - 16.0 * pt
 	scroll.add_child(col)
@@ -977,9 +1057,11 @@ var _howto: VBoxContainer
 var _state := {}
 
 
+## Explicit entry from Pause or General starts at the driving section.
 func show_howto() -> void:
 	_fill_howto()
 	set_tab(HOWTO_PAGE)
+	(_pages[HOWTO_PAGE] as ScrollContainer).scroll_vertical = 0
 	if Gamepad.in_use():
 		pad_focus()
 
@@ -992,7 +1074,7 @@ func _howto_page(body: Control) -> void:
 	scroll.custom_minimum_size = _settings_size
 	body.add_child(scroll)
 	_howto = VBoxContainer.new()
-	_howto.add_theme_constant_override("separation", _px(6))
+	_howto.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
 	_howto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_howto.custom_minimum_size.x = _settings_size.x - 16.0 * pt
 	scroll.add_child(_howto)
@@ -1032,6 +1114,7 @@ func _fill_howto() -> void:
 	if _howto == null:
 		return
 	for c in _howto.get_children():
+		_howto.remove_child(c)
 		c.queue_free()
 	var scheme := int(_state.get("controls", 1))
 	var keys := Gamepad.in_use() == false and not DisplayServer.is_touchscreen_available()
@@ -1039,13 +1122,14 @@ func _fill_howto() -> void:
 		_heading(_howto, str(sec[0][0]), str(sec[0][1]))
 		for k in range(1, sec.size()):
 			var l := _text(Lang.pick(str(sec[k][0]), str(sec[k][1])), T_BODY, INK)
+			l.add_theme_font_override("font", UiKit.font_for(500))
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			l.custom_minimum_size.x = _howto.custom_minimum_size.x
 			_howto.add_child(l)
 	var hw := howto_word("h_tips")
 	_heading(_howto, hw[0], hw[1])
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", _px(6))
+	row.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
 	_howto.add_child(row)
 	var on: bool = bool(tips_on.call()) if tips_on.is_valid() else true
 	var tw := howto_word("tips_off" if on else "tips_on")
@@ -1096,6 +1180,11 @@ func open(state: Dictionary) -> void:
 		_auto_name = str(state.get("auto", _auto_name))
 		_build()
 	sync(state)
+	if _tab == HOWTO_PAGE:
+		_fill_howto()
+		(_pages[HOWTO_PAGE] as ScrollContainer).scroll_vertical = 0
+	if _groups.has("tips_row"):
+		_select("tips_row", 1 if (bool(tips_on.call()) if tips_on.is_valid() else true) else 0)
 	visible = true
 	set_tab(_tab)  # loop MW-1: the notebook's count and page as they are now
 	_fit()
@@ -1174,7 +1263,7 @@ func _open_feedback() -> void:
 ## Astra bug hunt 2026-12-07 A17: report a failed stats write where the player changed it.
 func stats_save_notice(saved: bool) -> void:
 	if _built:
-		_subtitle.text = "%s · %s" % [Lang.pick("gra wstrzymana", "game paused"), version()] if saved else Lang.pick(
+		_subtitle.text = "%s · %s" % [Lang.pick("Gra wstrzymana", "Game paused"), version()] if saved else Lang.pick(
 				"Nie zapisano ustawienia statystyk", "Stats setting could not be saved")
 		_fit()
 
@@ -1274,7 +1363,7 @@ func _fit() -> void:
 	_card.scale = Vector2.ONE
 	_card.reset_size()
 	var need := _card.get_combined_minimum_size()
-	var room := safe.grow(-8.0 * pt).size
+	var room := safe.size
 	var k := minf(1.0, minf(room.x / maxf(need.x, 1.0), room.y / maxf(need.y, 1.0)))
 	_card.scale = Vector2(k, k)
 	_card.size = need
@@ -1283,7 +1372,7 @@ func _fit() -> void:
 		var inner := need.x - 28.0 * pt
 		notebook_page.size = Vector2(maxf(notebook_page.custom_minimum_size.x, inner), notebook_page.custom_minimum_size.y)
 		notebook_page.queue_redraw()
-	_card.position = safe.get_center() - need * k * 0.5
+	_card.position = safe.position + ((safe.size - need * k) / (2.0 * pt)).round() * pt
 
 
 # --- pieces --------------------------------------------------------------------------------------
@@ -1297,12 +1386,97 @@ func _text(s: String, points: float, colour: Color) -> Label:
 	return l
 
 
-func _heading(parent: Node, pl: String, en: String) -> void:
+## Screens v3 (mock 8): a setting's name (15 pt ink) and, given `desc` ([pl, en]), its short line under
+## it. A `_segments` row right after it joins the name on one row, the switch on the right.
+func _heading(parent: Node, pl: String, en: String, desc: Array = []) -> void:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", _px(8))
+	row.add_theme_constant_override("separation", _px(12))
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(_text(Lang.pick(pl, en).to_upper(), T_SUB, ACCENT))
+	row.set_meta("heading", true)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(words)
+	var t := _text(Lang.pick(pl, en), ROW_PT, INK)
+	t.add_theme_font_override("font", UiKit.font_for(600))
+	words.add_child(t)
+	if desc.size() >= 2:
+		var d := _text(Lang.pick(str(desc[0]), str(desc[1])), ROW_SUB_PT, SUB)
+		d.add_theme_font_override("font", UiKit.font_for(500))
+		words.add_child(d)
 	parent.add_child(row)
+
+
+## Settings words from dialogue.json's "settings" group (screens v3 rows' lines and links).
+func _say_words(key: String) -> Array:
+	return Dialogue.words("settings", key)
+
+
+## A link row (screens v3): the name and its line on the left, „OTWÓRZ ›" on the right; the whole
+## row is the button (named `name_`).
+func _link(parent: Node, name_: String, title: Array, desc: Array, word: Array, on_press: Callable) -> void:
+	var b := Button.new()
+	b.name = name_
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0.0, ROW_H * pt)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	b.pressed.connect(on_press)
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(row)
+	_heading(row, str(title[0]), str(title[1]), desc)
+	var w := _text(Lang.pick(str(word[0]), str(word[1])) + " ›", T_SUB, INK)
+	w.add_theme_font_override("font", UiKit.caps_font(700, 1.2, pt))
+	w.uppercase = true
+	w.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	(row.get_child(0) as Control).add_child(w)
+	(row.get_child(0) as HBoxContainer).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	(row.get_child(0) as HBoxContainer).remove_meta("heading")
+	parent.add_child(b)
+	_under_rule(b)
+
+
+## A thin line under a setting's row (mock 8).
+func _under_rule(c: Control) -> void:
+	c.draw.connect(func() -> void:
+		c.draw_rect(Rect2(0, c.size.y + UiKit.INSET * pt, c.size.x, pt), UiKit.LINE))
+
+
+## A button drawn as plain words in `colour` (PRZYWRÓĆ DOMYŚLNE at the foot).
+func _link_look(b: Button, colour: Color) -> void:
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	var top := b.get_child(0).get_child(0) as Label
+	top.add_theme_color_override("font_color", colour)
+	top.add_theme_font_override("font", UiKit.caps_font(700, 1.2, pt))
+	top.add_theme_font_size_override("font_size", _px(T_SUB))
+	top.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+
+## The dark rounded pill the tabs and a setting's options sit in (mock 8 `seg`; UiKit.pill).
+func _pill() -> PanelContainer:
+	return UiKit.pill_bar(pt)
+
+
+## One option inside a pill (UiKit.pill_button), its room `_pill_pad`.
+func _pill_button(word: String, size_pt: float, spacing: float) -> Button:
+	return UiKit.pill_button(word, pt, size_pt, spacing, _pill_pad())
+
+
+## A pill option's side room: the mock's 16 pt on a wide phone (800 pt and up), 8 pt where the
+## pages must fit 667 pt.
+func _pill_pad() -> float:
+	return 16.0 if safe.size.x >= 800.0 * pt else PILL_PAD
+
+
+## A pill option's words (UiKit.pill_ink); DEV's tab word stays faint.
+func _pill_ink(b: Button) -> void:
+	UiKit.pill_ink(b, SUB)
 
 
 ## A kit button (docs/design/ui-kit.md): SECONDARY, its pressed and toggled state SELECTED.
@@ -1441,33 +1615,68 @@ func _set_auto_name(name: String) -> void:
 		return
 	_auto_name = name
 	var words := _auto_words()
+	var word := Lang.pick(str(words[0]), str(words[1]))
 	for key: String in ["quality", "preset"]:
 		if not _groups.has(key):
 			continue
 		var b: Button = _groups[key][0]
-		_set_word_button(b, words[0], words[1])
-		_fit_words(b, words[0], words[1])
+		if b.has_meta("pill"):  # a pill option (screens v3)
+			var label := b.get_child(0) as Label
+			label.text = word
+			var width := label.get_theme_font("font").get_string_size(word.to_upper(), HORIZONTAL_ALIGNMENT_LEFT,
+					-1, label.get_theme_font_size("font_size")).x
+			b.custom_minimum_size.x = maxf(touch, ceilf(width + _pill_pad() * 2.0 * pt))
+			continue
+		_set_word_button(b, str(words[0]), str(words[1]))
+		_fit_words(b, str(words[0]), str(words[1]))
 	_fit()
 
 
 ## A row of options (one chosen), each a button with the Polish word over the English.
 func _segments(parent: Node, key: String, options: Array) -> void:
+	# Screens v3 (mock 8): right after a `_heading`, the options go in a pill at the right of its row.
+	var head: Control = parent.get_child(parent.get_child_count() - 1) if parent.get_child_count() > 0 else null
+	var pill: PanelContainer = null
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", _px(6))
-	parent.add_child(row)
+	row.add_theme_constant_override("separation", 0)
+	if head != null and head.has_meta("heading"):
+		head.remove_meta("heading")
+		var name_label := head.get_child(0).get_child(0) as Label
+		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		name_label.custom_minimum_size.x = NAME_W * pt  # a long name takes two lines, not the pill's room
+		if _wide() and UiKit.GAME_ROW_LABEL.has(key):
+			head.add_theme_constant_override("separation", _px(UiKit.GAP))
+			name_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			name_label.custom_minimum_size = Vector2(_px(UiKit.GAME_ROW_LABEL[key]), touch)
+			name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		head.custom_minimum_size.y = touch
+		_under_rule(head)
+		pill = UiKit.pill_bar(pt, UiKit.WELL)
+		pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pill.add_child(row)
+		head.add_child(pill)
+	else:
+		row.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
+		parent.add_child(row)
 	var buttons: Array[Button] = []
 	for i in options.size():
-		var b := _word_button(options[i][0], options[i][1])
+		var b: Button
+		if pill != null:
+			b = _pill_button(Lang.pick(str(options[i][0]), str(options[i][1])), T_SUB, UiKit.TRACKING)
+			if _wide() and UiKit.GAME_WIDTHS.has(key):
+				b.custom_minimum_size.x = UiKit.GAME_WIDTHS[key][i] * pt
+		else:
+			b = _word_button(options[i][0], options[i][1])
+			b.toggle_mode = true
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.name = "%s_%d" % [key, i]
-		b.toggle_mode = true
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func():
 			# Fix 3b (2026-12-10): a tap on the option already lit keeps it lit and says nothing (a
 			# re-tap of the quality re-applied the shadow atlas, crowds and the governor, and saved).
 			var again: bool = _lit.get(key, -1) == i
 			_select(key, i)
 			if not again:
-				changed.emit(key, i)
+				changed.emit("tips" if key == "tips_row" else key, i)  # OGÓLNE's tips row is first10's "tips"
 				if key == "grade" and _groups.has("night_look"):
 					_select("night_look", 0))  # a Colours change clears the DEV night override
 		row.add_child(b)
@@ -1475,21 +1684,16 @@ func _segments(parent: Node, key: String, options: Array) -> void:
 	_groups[key] = buttons
 
 
-## Fit the actual uppercase option text in a narrow settings column.
-func _compact_segments(key: String) -> void:
-	for b: Button in _groups[key]:
-		var word := b.get_child(0).get_child(0) as Label
-		var fs := _px(T_SUB)
-		word.add_theme_font_size_override("font_size", fs)
-		var width := word.get_theme_font("font").get_string_size(word.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		b.custom_minimum_size.x = maxf(touch, width + 6.0 * pt)
-
-
 ## A slider with one notch per option (tap or drag along the bar), the chosen words beneath.
 func _steps(parent: Node, key: String, options: Array, width := 260.0) -> void:
 	var bar := Control.new()
 	bar.name = "%s_slider" % key
-	bar.custom_minimum_size = Vector2(width * pt, touch + 22.0 * pt)
+	bar.custom_minimum_size = Vector2(width * pt, touch)
+	var value := _text("", T_SUB, SUB)
+	value.name = "value"
+	value.add_theme_font_override("font", UiKit.font_for(500))
+	value.custom_minimum_size.y = UiKit.GAME_STEP_LABEL * pt
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	bar.draw.connect(_draw_steps.bind(bar, key, options))
 	bar.focus_entered.connect(bar.queue_redraw)
@@ -1507,7 +1711,7 @@ func _steps(parent: Node, key: String, options: Array, width := 260.0) -> void:
 		elif e is InputEventMouseMotion and ((e as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
 			at = (e as InputEventMouseMotion).position.x
 		if at >= 0.0:
-			var pad := 14.0 * pt
+			var pad := UiKit.GAP * pt
 			var f := clampf((at - pad) / maxf(bar.size.x - pad * 2.0, 1.0), 0.0, 1.0)
 			next = roundi(f * (options.size() - 1))
 		if next != current:
@@ -1515,6 +1719,8 @@ func _steps(parent: Node, key: String, options: Array, width := 260.0) -> void:
 			bar.queue_redraw()
 			changed.emit(key, next))
 	parent.add_child(bar)
+	parent.add_child(value)
+	bar.set_meta("value", value)
 	_stepbars[key] = bar
 	_values[key] = 0
 
@@ -1522,23 +1728,29 @@ func _steps(parent: Node, key: String, options: Array, width := 260.0) -> void:
 func _draw_steps(bar: Control, key: String, options: Array) -> void:
 	var v := int(_values.get(key, 0))
 	var n := options.size()
-	var pad := 14.0 * pt
+	var pad := UiKit.GAP * pt
 	var y := touch * 0.5
 	var x0 := pad
 	var span := maxf(bar.size.x - pad * 2.0, 1.0)
-	var h := 9.0 * pt
+	var h := UiKit.SLIDER_H * pt
 	if bar.has_focus():
 		bar.draw_rect(Rect2(Vector2.ZERO, bar.size).grow(pt), Gamepad.RING, false, maxf(2.0, 2.0 * pt))
-	bar.draw_rect(Rect2(x0 - 1.2 * pt, y - h * 0.5 - 1.2 * pt, span + 2.4 * pt, h + 2.4 * pt), UiKit.OUTLINE)
-	bar.draw_rect(Rect2(x0, y - h * 0.5, span, h), UiKit.DIM)
-	var lit := span * float(v) / maxf(n - 1.0, 1.0)
-	bar.draw_rect(Rect2(x0, y - h * 0.5, lit, h), UiKit.NEON_CYAN.lerp(UiKit.NEON_PINK, float(v) / maxf(n - 1.0, 1.0)))
+	_draw_slider(bar, Rect2(x0, y - h * 0.5, span, h), float(v) / maxf(n - 1.0, 1.0))
 	for k in n:
 		var cx := x0 + span * float(k) / maxf(n - 1.0, 1.0)
-		bar.draw_circle(Vector2(cx, y), (9.0 if k == v else 4.5) * pt, UiKit.INK if k == v else Color(UiKit.INK, 0.5))
-	var font := ThemeDB.fallback_font
+		bar.draw_circle(Vector2(cx, y), (UiKit.SLIDER_THUMB if k == v else UiKit.INSET) * pt,
+				UiKit.INK if k == v else (UiKit.LAVENDER if k < v else UiKit.MUTED), true, -1, true)
 	var words: Array = options[clampi(v, 0, n - 1)]
-	bar.draw_string(font, Vector2(x0, touch + 12.0 * pt), Lang.pick(words[0], words[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_SUB), SUB)
+	(bar.get_meta("value") as Label).text = Lang.pick(words[0], words[1])
+
+
+## The handling and step rails use the same continuous fill.
+func _draw_slider(bar: Control, track: Rect2, fraction: float) -> void:
+	var r := UiKit.SLIDER_H * 0.5
+	bar.draw_style_box(UiKit.box(UiKit.TRACK, Color.TRANSPARENT, pt, r, 0.0, 0.0), track)
+	if fraction > 0.0:
+		track.size.x *= fraction
+		bar.draw_style_box(UiKit.box(UiKit.LAVENDER, Color.TRANSPARENT, pt, r, 0.0, 0.0), track)
 
 
 func _select(key: String, index: int) -> void:
@@ -1546,12 +1758,14 @@ func _select(key: String, index: int) -> void:
 	var buttons: Array = _groups[key]
 	for k in buttons.size():
 		(buttons[k] as Button).set_pressed_no_signal(k == index)
+		_pill_ink(buttons[k])
 	if key in ["quality", "fps", "image"]:
 		_sync_preset()
 
 
 func _say(pads: int) -> void:
-	var s: Array = CONTROLS_SAY[clampi(pads, 0, CONTROLS_SAY.size() - 1)]
+	var id := "drive_arrows" if pads == 0 else "drive_slider"
+	var s := _say_words(id if int(_state.get("controls", 1)) == 1 else "drive_point")
 	_say_pl.text = Lang.pick(s[0], s[1])
 	_say_en.text = ""
 	_say_en.visible = false
@@ -1561,18 +1775,33 @@ func _say(pads: int) -> void:
 ## `sub` ([pl, en], optional): a small second line under the name, inside the row's height.
 func _level(parent: Node, key: String, pl: String, en: String, bar_width := 200.0, sub: Array = []) -> void:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", _px(8))
+	row.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
 	parent.add_child(row)
 	var words := VBoxContainer.new()
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	words.add_theme_constant_override("separation", 0)
 	words.custom_minimum_size.x = 76.0 * pt
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	words.add_child(_text(Lang.pick(pl, en), T_BODY, INK))
+	var heading := _text(Lang.pick(pl, en), T_BODY, INK)
+	heading.add_theme_font_override("font", UiKit.font_for(600))
+	heading.custom_minimum_size.y = _px(UiKit.T_CLOCK)
+	words.add_child(heading)
+	if key == "character":
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar_width = UiKit.GAME_STEP_W if _wide() else bar_width
+		if _wide():
+			heading.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			heading.custom_minimum_size.x = _px(UiKit.GAME_TITLE)
 	if sub.size() == 2:
-		words.add_child(_text(Lang.pick(sub[0], sub[1]), T_SUB, SUB))
+		var caption := _text(Lang.pick(sub[0], sub[1]), T_SUB, SUB)
+		caption.add_theme_font_override("font", UiKit.font_for(500))
+		if key == "character" and _wide():
+			caption.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			caption.custom_minimum_size.x = _px(UiKit.GAME_TITLE)
+		words.add_child(caption)
 	row.add_child(words)
-	var minus := _flat_button("−", 22)
+	var minus := UiKit.icon_button("minus", pt, UiKit.SMALL_ICON)
+	UiKit.face(minus, pt, UiKit.FACE, UiKit.LINE2, UiKit.R_CARD)
 	minus.name = "%s_minus" % key
 	minus.custom_minimum_size = Vector2(touch, touch)
 	minus.pressed.connect(func(): _set_level(key, float(_values.get(key, 1.0)) - 0.1))
@@ -1580,6 +1809,11 @@ func _level(parent: Node, key: String, pl: String, en: String, bar_width := 200.
 	var bar := Control.new()
 	bar.custom_minimum_size = Vector2(bar_width * pt, touch)
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	if key == "character":
+		var value := UiKit.line(bar, UiKit.SLIDER_VALUE, pt, T_SUB, 500, SUB)
+		value.name = "value"
+		value.anchor_right = 1.0
+		value.offset_right = -UiKit.SLIDER_VALUE.position.x * pt
 	bar.draw.connect(_draw_bar.bind(bar, key))
 	bar.name = "%s_bar" % key
 	bar.focus_entered.connect(bar.queue_redraw)
@@ -1601,7 +1835,8 @@ func _level(parent: Node, key: String, pl: String, en: String, bar_width := 200.
 			_set_level(key, snappedf(clampf((at - pad) / maxf(bar.size.x - pad * 2.0, 1.0), 0.0, 1.0), 0.05)))
 	row.add_child(bar)
 	_bars[key] = bar
-	var plus := _flat_button("+", 22)
+	var plus := UiKit.icon_button("plus", pt, UiKit.SMALL_ICON)
+	UiKit.face(plus, pt, UiKit.FACE, UiKit.LINE2, UiKit.R_CARD)
 	plus.name = "%s_plus" % key
 	plus.custom_minimum_size = Vector2(touch, touch)
 	plus.pressed.connect(func(): _set_level(key, float(_values.get(key, 1.0)) + 0.1))
@@ -1624,6 +1859,12 @@ func _draw_bar(bar: Control, key: String) -> void:
 	var track := Rect2(Vector2(pad, bar.size.y - h - 8.0 * pt), Vector2(bar.size.x - pad * 2.0, h))
 	if bar.has_focus():
 		bar.draw_rect(Rect2(Vector2.ZERO, bar.size).grow(1.0 * pt), Gamepad.RING, false, maxf(2.0, 2.0 * pt))
+	if key == "character":
+		track.position.y = UiKit.SLIDER_Y * pt
+		track.size.y = UiKit.SLIDER_H * pt
+		_draw_slider(bar, track, v)
+		(bar.get_node("value") as Label).text = "%d%%" % roundi(v * 100.0)
+		return
 	bar.draw_rect(track.grow(1.2 * pt), UiKit.OUTLINE)
 	bar.draw_rect(track, UiKit.DIM)
 	# Ten steps, lit up to the level: cyan to pink, the vaporwave way.

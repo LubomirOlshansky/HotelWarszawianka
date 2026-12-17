@@ -39,7 +39,6 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Messages := preload("res://scripts/messages.gd")
-const Dialogue := preload("res://scripts/dialogue.gd")
 
 const NAME := "TESŁO"
 const MODEL := "Model Ś"
@@ -546,7 +545,12 @@ static func story_spot(g: LaneGraph) -> Dictionary:
 ## QUESTS and the phone can choose this chapter out of order. Preview never reserves the slot.
 func story_ready() -> bool:
 	return enabled and graph != null and not _story_spot.is_empty() and charger_index(chargers, STORY_CHARGER) >= 0 \
-			and (not heli_available.is_valid() or bool(heli_available.call()))
+			and _flight_ready()
+
+
+## Both Bartek entry points use the director's chapter gate and the vehicle's eligibility.
+func _flight_ready() -> bool:
+	return bool(opening_settled.call()) and (not heli_available.is_valid() or bool(heli_available.call()))
 
 
 func story_ring() -> bool:
@@ -680,7 +684,7 @@ func stop_spot() -> Vector3:
 func ring() -> bool:
 	if _story_run():
 		return story_ring()
-	if chargers.is_empty() or graph == null or (heli_available.is_valid() and not heli_available.call()):
+	if chargers.is_empty() or graph == null or not _flight_ready():
 		return false
 	return super.ring()
 
@@ -718,10 +722,9 @@ func _offer_card() -> Dictionary:
 	if said.size() >= 2:
 		return {"title": ["📞 %s" % CALLER.to_upper(), CALLER], "face": CALLER,
 				"body": [str(said[0]).replace("{car}", NAME), str(said[1]).replace("{car}", NAME)]}
-	var words := Dialogue.words("ev_tow", "offer")
 	return {"title": ["📞 %s" % CALLER.to_upper(), CALLER], "face": CALLER,
-			"body": [str(words[0]).format({"car": NAME, "street": street, "place": place}),
-			str(words[1]).format({"car": NAME, "street": street_en, "place": place})]}
+			"body": ["„Siema! Słuchaj, mam sprawę… Moje %s stanęło na %s. Zero procent. Aplikacja mówiła, że dojadę, ale chyba liczyła latem. Podepniesz go helikopterem na linę i zaniesiesz pod ładowarkę przy %s? Stawiam kawę. Dwie. Ładowanie i tak potrwa.”" % [NAME, street, place],
+			"\"Hey! Listen, I need a favour… My %s died on %s. Zero percent. The app said I'd make it, but I think it was counting in summer. Can you hook it on a rope under the helicopter and fly it to the charger by %s? Coffee's on me. Two. Charging takes ages anyway.\"" % [NAME, street_en, place]]}
 
 
 ## Bartek's words when the call or the offer is turned down, or nobody answers.

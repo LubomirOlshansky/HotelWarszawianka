@@ -175,6 +175,7 @@ SITE_AREAS = [
     (-78.0, 161.0, -77.0, 162.0),  # SOWA west annex.
     (77.0, 689.0, 243.0, 900.0),  # Frascati, Wiejska and Nullo rings (landmarks/frascati.gd)
     (253.0, 538.0, 270.0, 567.0),  # Willa Pniewskiego
+    (1696.0, -2142.0, 1709.0, -2132.0),  # Jamnik, Kijowska 11
     # Row 230: the vertex means of the unnamed outlines used by row230.gd.
     (524.0, -2663.0, 526.0, -2661.0),      # Ratuszowa 11
     (-2462.0, 1169.0, -2460.0, 1171.0),   # Grójecka 1/3
@@ -340,6 +341,7 @@ SITE_AREAS = [
     (-270.0, -1510.0, -20.0, -1260.0),      # the boulevards' bar pavilions (landmarks.gd BULWAR_PAW_BOX)
     (1015.0, -1845.0, 1152.0, -1714.0),     # Pasaż Targowa 33A's podium and the flats it keeps (unnamed in OSM; praga.gd TG_PODIUM_AT)
     (300.0, 995.0, 335.0, 1025.0),          # Stary Dom Poselski's east drum (unnamed in OSM; ujazdow.gd _find_stary_dom_poselski reads it by height)
+    (-1448.0, -1082.0, -1348.0, -956.0),    # Plac Bankowy 4 east block (bankowy_east: unnamed slab, stair towers, south wing)
     (25.0, -1110.0, 65.0, -1065.0),         # and their containers and kiosks (BULWAR_BAR_BOXES)
     (195.0, -1068.0, 245.0, -1025.0),
     (670.0, -575.0, 712.0, -525.0),
