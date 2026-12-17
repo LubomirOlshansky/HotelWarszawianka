@@ -126,8 +126,12 @@ from bake_sectors import apply_lot_edits
 # median noses and nose kerbs that road_smooth had laid on roads and footways under the Poniatowski
 # and Gdański viaducts for the trams up on the deck are gone, so tram_xings 116, tram_noses 34 and
 # kerbs 9500 are recorded. Before: 129 / 46 / 9512.
-EXPECTED = {"trees3d": 308982, "pois": 7527, "trees3d_crown": 51497, "parked": 21560,
-            "surfaces": 1618, "markings": 13110, "symbols": 3827, "lamps": 11572,
+# Plac Bankowy car park (2026-12-15, tools/bankowy_ground.py + road_objects.json bankowy_carpark):
+# 43 authored parking bays replace 8 old west-row cars (+35 cars = +140 values: parked 21560 -> 21700),
+# 117 markings (bay lines, hatched borders/islands, edge lines: 13110 -> 13227) and 11 turn arrows
+# (symbols 3827 -> 3838).
+EXPECTED = {"trees3d": 308982, "pois": 7527, "trees3d_crown": 51497, "parked": 21700,
+            "surfaces": 1618, "markings": 13227, "symbols": 3838, "lamps": 11572,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # City objects plan step 5 (2026-11-14, tools/object_types.py): the share of fence metres whose type
 # is only the default (`tc: default`) may only go down. The pass run on this map without OSM context
@@ -259,6 +263,7 @@ def main() -> int:
     barrier_gates(data, report)
     deck_refs(data, report)
     roof_parts_check(data, report)
+    bankowy_routes(data, report)
 
     if gugik_missing():
         report("WARN", "GUGiK outputs", "missing: %s: run tools/setup_map.sh --full (it needs GUGiK's raw data in "
@@ -312,6 +317,67 @@ def barrier_types(data, report):
     for kind in kinds:
         rows = sorted(((ty, m) for (k, ty), m in metres.items() if k == kind), key=lambda r: -r[1])
         print("     %s km by type: %s" % (kind, ", ".join("%s %.1f" % (ty, m / 1000) for ty, m in rows)))
+
+
+# Plac Bankowy's lane graph (2026-12-16, PR #1643): the car park's arrows give three approach edges turn
+# codes (tools/bankowy_ground.py, read by lane_links). Traffic and routes must still pass through the square.
+BANKOWY_NORTH = (-1448.4, -969.4)    # the square's north entry node (Plac Bankowy from Solidarności)
+BANKOWY_ELEKTORALNA = (-1405.2, -919.2)   # the Marszałkowska/Elektoralna junction node
+
+
+def bankowy_routes(data, report):
+    """A route through Plac Bankowy exists (north entry to Elektoralna's far end and on to Marszałkowska
+    south; Elektoralna back to Marszałkowska), every approach edge is linked on to an edge that starts at
+    its end node, and no node on the square dead-ends."""
+    g = data.get("graph") or {}
+    nodes, edges = g.get("nodes", []), g.get("edges", [])
+    if not edges:
+        return
+
+    def node(xz):
+        return min(range(len(nodes) // 2), key=lambda i: (nodes[2 * i] - xz[0]) ** 2 + (nodes[2 * i + 1] - xz[1]) ** 2)
+
+    north, junction = node(BANKOWY_NORTH), node(BANKOWY_ELEKTORALNA)
+    out = {}
+    for e in edges:
+        out.setdefault(e["a"], []).append(e["b"])
+
+    def reach(start):
+        seen, todo = {start}, [start]
+        while todo:
+            for b in out.get(todo.pop(), ()):
+                if b not in seen:
+                    seen.add(b)
+                    todo.append(b)
+        return seen
+
+    problems = []
+    from_north = reach(north)
+    # Elektoralna's far end: the node the junction's Elektoralna edge leads to
+    far = [e["b"] for e in edges if e["a"] == junction and e.get("name") == "Elektoralna"]
+    south = [e["b"] for e in edges if e["a"] == junction and e.get("name") == "Marszałkowska"]
+    if not far or not south:
+        problems.append("the Marszałkowska/Elektoralna junction lost an exit")
+    else:
+        if far[0] not in from_north:
+            problems.append("no route from the square's north entry to Elektoralna")
+        if south[0] not in from_north:
+            problems.append("no route from the square's north entry to Marszałkowska south")
+        if south[0] not in reach(far[0]):
+            problems.append("no route from Elektoralna to Marszałkowska south")
+    inn = set()
+    for e in edges:
+        inn.add(e["b"])
+    for e in edges:
+        if e.get("name") != "Plac Bankowy":
+            continue
+        if e["b"] not in out:
+            problems.append("Plac Bankowy edge %d dead-ends" % edges.index(e))
+        for lk in ([e["lk"]] if e.get("lk") and not isinstance(e["lk"][0], list) else e.get("lk", [])):
+            tgt = edges[lk[0]]
+            if tgt["a"] != e["b"]:
+                problems.append("a link of a Plac Bankowy edge leads to an edge that does not start at its end")
+    report("OK" if not problems else "FAIL", "bankowy routes", "; ".join(problems) or "the north entry reaches Elektoralna and Marszałkowska, no dead ends")
 
 
 def deck_refs(data, report, cell=20.0):

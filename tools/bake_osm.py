@@ -595,6 +595,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # (tools/rail_covers.py; the same code runs on a baked map).
     import rail_covers
     print("rail_covers: " + rail_covers.apply(out, map_dir))
+    # Plac Bankowy car park bays, hatched borders and junction arrows (F 2026-12-15). Before lane_links:
+    # it reads these arrows as the approaches' turn:lanes (the three Plac Bankowy edges' `tl`).
+    import bankowy_ground
+    print("bankowy_ground: " + bankowy_ground.apply(out))
     # Lane links (RT-2, F 2026-11-15 "td-23 you can go"): each lane's landing lane across every
     # junction and its turn codes, from the turn:lanes arrows as they stand, the arrows seated on
     # their lanes (tools/lane_links.py; the same code runs on a baked map). After road_fixes, which

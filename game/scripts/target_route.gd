@@ -119,6 +119,7 @@ var _line: RouteLine
 var _goal := Vector2.INF
 var _since := 0.0
 var _measured_leg := 0
+var _measured_goal := Vector2.INF
 ## How many searches so far (a check reads it).
 var searches := 0
 ## The road arrow (2026-12-03). The vehicle's position (main.gd `_vehicle_position`; null in the
@@ -251,6 +252,7 @@ func tick(dt: float) -> void:
 			refreshed = _plan(dt)
 	_guide_tick(dt, at, markers.target_colour(), other, refreshed)
 	_measured_leg = markers.target_generation
+	_measured_goal = markers.destination
 
 
 ## Search to the goal's lane on its own level. A goal without a lane stays cached until it moves.
@@ -463,9 +465,28 @@ func leg() -> Dictionary:
 		return {}
 	var markers: MapMarkers = hud.markers
 	var id := markers.target_generation if markers.destination.is_finite() else 0
-	var left := road_m if id != 0 and id == _measured_leg else -1.0
+	var left := road_m if id != 0 and id == _measured_leg and markers.destination == _measured_goal else -1.0
 	var complete := left == 0.0 and markers.destination.distance_to(hud.minimap_car()) <= LEG_ARRIVE_M
 	return {"id": id, "goal": markers.destination, "left": left, "complete": complete}
+
+
+## The distance text for one goal, shared by the arrow and the mission strip (A23, PT-88):
+## the validated road metres of the live leg, else the straight line; the HUD keeps one
+## figure per owner so the strip and the arrow never disagree.
+static func display_text(main: Node, goal: Vector2, straight: int, owner := 0) -> String:
+	var route := main.get_node_or_null("target_route")
+	var leg: Dictionary = route.leg() if route != null else {}
+	return main.hud.status_metres(owner, display_metres(leg, goal, straight), goal)
+
+
+## Display distance only. A pending route or a previous goal cannot override current proximity.
+static func display_metres(snapshot: Dictionary, goal: Vector2, straight: int) -> int:
+	var left := float(snapshot.get("left", -1.0))
+	if int(snapshot.get("id", 0)) <= 0 or not goal.is_finite() or snapshot.get("goal", Vector2.INF) != goal or not is_finite(left) or left < 0.0:
+		return straight
+	if left == 0.0 and not snapshot.get("complete", false):
+		return straight
+	return roundi(left)
 
 
 ## Select the shared track before measuring the trip or deriving any cue.

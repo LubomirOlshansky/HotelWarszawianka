@@ -15,6 +15,8 @@ extends SceneTree
 ## (Sport to 1, Cruise to the default, Grounded to Realnie, the sensitivity's offset halved). Deletes its scratch files.
 ##   godot --headless --path game --script res://tools/check_settings.gd
 
+const Lang := preload("res://scripts/lang.gd")
+const Gamepad := preload("res://scripts/gamepad.gd")
 const Main := preload("res://scripts/main.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Access := preload("res://scripts/access.gd")
@@ -537,6 +539,29 @@ func _check_howto() -> bool:
 	if replay != null:
 		replay.pressed.emit()
 	good = good and asked == [["tips", 0], ["tips_replay", 1]]
+	panel.open({"controls": 1, "pads": 1})  # replay closes the card
+	var old_lang := Lang.code
+	var old_pad := Gamepad.last_pad
+	for pad: bool in [true, false]:
+		Lang.code = Lang.EN if pad else Lang.PL
+		Gamepad.last_pad = Gamepad.last_other + int(pad)
+		var state := {"controls": 0 if pad else 1, "pads": 0, "follow": true}
+		panel.rebuild(state)
+		await process_frame
+		for reopen: bool in [false, true]:
+			if reopen:
+				panel.close()
+				panel.open(state)
+				await process_frame
+			var scroll := panel._howto.get_parent() as ScrollContainer
+			var words := SettingsPanel.howto_word("pad_point" if pad else ("gas" if DisplayServer.is_touchscreen_available() else "keys"))
+			var line := panel._howto.get_child(1) as Label
+			good = good and panel.page() == "howto" and line.is_visible_in_tree() and line.text == Lang.pick(words[0], words[1])
+			good = good and panel._howto.find_children("tips_replay", "Button", true, false).size() == 1
+			good = good and scroll.scroll_vertical == 0 and (not pad or panel.focus_target().has_focus())
+			scroll.scroll_vertical = 100
+	Lang.code = old_lang
+	Gamepad.last_pad = old_pad
 	print("how to play: %s (page %s, asked %s)" % ["OK" if good else "WRONG", panel.page(), asked])
 	vp.queue_free()
 	await process_frame

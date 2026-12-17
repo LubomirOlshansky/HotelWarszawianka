@@ -717,6 +717,7 @@ check() {
 			row PASS $name $secs "$last"
 		fi
 	else
+		grep '^FAIL: ' "$logf" >&2 || true
 		local first=$(problems $logf | head -1)
 		[[ -z $first ]] && first=${last:-"no result line"}
 		row FAIL $name $secs "exit $code, $np error/warning lines: ${first[1,140]} ($logf)"

@@ -35,6 +35,7 @@ const MapIcons := preload("res://scripts/map_icons.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const Models := preload("res://scripts/models.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Props := preload("res://scripts/props.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
@@ -286,6 +287,9 @@ var first_gone := false
 ## FIRST_STUCK s). For the guide and, later, the funnel log.
 signal first_dropped(reason: String)
 signal first_entered(offset: Vector2, speed: float, entered: bool)
+signal first_delivery_started
+signal first_receipt_changed(open: bool)
+var _first_receipt_open := false
 
 
 ## Wires the deliveries from the game (activity.gd `install`; main.gd's `_build_side_jobs` until TD-4
@@ -785,7 +789,11 @@ func pickup_status(metres: int, air: bool) -> void:
 	var hint := PhoneRules.words("pickup_air" if air else ("pickup_stop" if metres <= 40 else "pickup_drive"))
 	_pickup_up = true
 	var distance := PhoneRules.words("pickup_metres")
-	status(Lang.pick(title[0], title[1]), "", Lang.pick(distance[0], distance[1]) % metres, hint, 0.0, KEBAB_COLOUR)
+	var cue := PhoneRules.words("pickup_land_short" if air else "pickup_stop_short")
+	status(Lang.pick(title[0], title[1]), "", Lang.pick(distance[0], distance[1]) % metres, hint, 0.0, KEBAB_COLOUR, "", {}, false,
+			{"job": "pickup", "address": Lang.pick(title[0], title[1]).get_slice(" · ", 1),
+			"state": Lang.pick(title[0], title[1]).get_slice(" · ", 0), "urgent": air or metres <= 40,
+			"cue": Lang.pick(cue[0], cue[1]), "explain": air})
 
 
 ## Cancelling while coasting into the ring must not immediately start another order.
@@ -1046,6 +1054,9 @@ func _claim() -> void:
 ## Back to idle (the kit took down the status line, the card and the ring): the calls ring again,
 ## the newcomers stand at their stations, the test run's ghost and the route go.
 func _ended() -> void:
+	if _first_receipt_open:
+		_first_receipt_open = false
+		first_receipt_changed.emit(false)
 	_next_offer = {}
 	_cool_places_near_car()
 	stage = Stage.NONE
@@ -1492,12 +1503,13 @@ func _order_ticket(o: Dictionary, zag: Dictionary) -> Dictionary:
 ## order has no ticket to answer. The vendor hands it over with one short line, one line says the job,
 ## who and where (F: minimal text), and the drive starts at once (`_go("guided")`).
 func _first_handover(i: int, o: Dictionary) -> void:
-	var words: Array = FirstSteps.words("fm_handover")
-	bubbles.say(_stands[i]["node"], "Zdzich", str(words[0]), str(words[1]), 3.0, KEBAB_COLOUR, 5.2)
+	_go("guided")
+	first_delivery_started.emit()
 	var ticket: Array = FirstSteps.words("fm_ticket")
 	hud.toast(str(ticket[0]) % [o["customer"], o["name"]], str(ticket[1]) % [o["customer"], o["name"]], Messages.QUEST_LINE)
+	var words: Array = FirstSteps.words("fm_handover")
+	bubbles.say(_stands[i]["node"], "Zdzich", str(words[0]), str(words[1]), 3.0, KEBAB_COLOUR, 5.2)
 	print("kebab order %d: stand %d -> %s (%s), %d m by road, handed over (first minute)" % [_orders, i, o["name"], o["customer"], roundi(o["road"])])
-	_go("guided")
 
 
 ## The order line follows the vendor's; the job goes when the player drives off,
@@ -1640,7 +1652,16 @@ func _deliver_tick(dt: float) -> void:
 		if _stress > 0.55 and d > ARRIVE:
 			hint = ["Spokojnie! Słoiki dzwonią", "Easy! The jars are rattling"]
 		status("SŁOIKI → %s" % _order["name"], _clock_text(_clock), "%d m" % roundi(d),
-				hint, _stress, SLOIK_COLOUR, "", {"jars": [_jars, JARS], "shake": clampf(_stress, 0.0, 1.0)})
+				hint, _stress, SLOIK_COLOUR, "", {"jars": [_jars, JARS], "shake": clampf(_stress, 0.0, 1.0)}, false,
+				{"job": "jars", "address": _order["name"], "customer": _order["customer"], "urgent": flying or d <= 40.0, "cue": _delivery_cue(d, hint)})
+
+
+## The first line carries the short action. Keep the full instruction in the order facts.
+func _delivery_cue(d: float, hint: Array) -> String:
+	if not flying and (d < ARRIVE or d > 40.0):
+		return Lang.pick(hint[0], hint[1])
+	var words := PhoneRules.words("pickup_land_short" if flying else "pickup_stop_short")
+	return Lang.pick(words[0], words[1])
 
 
 ## Publish the same cancellable line on GO (tap, drive-off or timer) and every delivery tick.
@@ -1651,7 +1672,10 @@ func _kebab_status(d: float, hint: Array) -> void:
 	if not race.is_empty() and not flying and d > ARRIVE:
 		hint = race
 	status("KEBAB → %s" % _order["name"], "%s %d%%" % [word, roundi(_heat * 100.0)], "%d m" % roundi(d),
-			hint, 0.0, KEBAB_COLOUR, courier.badge(), {"heat": _heat}, courier.racing())
+			hint, 0.0, KEBAB_COLOUR, courier.badge(), {"heat": _heat}, courier.racing(),
+			{"job": "kebab", "address": _order["name"], "customer": _order.get("customer", ""),
+			"fair": _order.get("fair", 60.0), "heat_hint": heat_hint(), "heat_frozen": heat_frozen,
+			"urgent": flying or d <= 40.0, "cue": _delivery_cue(d, hint), "explain": flying or not race.is_empty()})
 
 
 ## First hour, step 1: the wait since the car last came PROGRESS_STEP m nearer the door, and the
@@ -1784,7 +1808,11 @@ func _kebab_result() -> void:
 	var tip := roundi(_heat * (10.0 + road * 0.02) * Zaglebie.tip(zag)) if hot else 0
 	var bonus := NIGHT_BONUS if _night() else 1.0
 	var total := roundi((fare + tip) * bonus * Zaglebie.pay(zag, _night(), bool(_order.get("premium", false))))
-	# The pay opens HELI at once (first10.gd `_on_job_paid`): ask the receipt's unlock line before it.
+	var first := bool(_order.get("first", false))
+	if first:
+		_first_receipt_open = true
+		first_receipt_changed.emit(true)
+	# Snapshot the phone's visibility before the payment publishes the new eligibility.
 	var was_locked := hud != null and "vehicle_shown" in hud and not bool(hud.vehicle_shown)
 	var zl_before: int = wallet.zl
 	pay_result(total, 10 if hot else 0, "kebab")
@@ -1803,13 +1831,15 @@ func _kebab_result() -> void:
 	var key := "kebab:%d:%s" % [_order["stand"], _order["name"]]
 	var best: float = wallet.best_time(key)
 	var record: bool = wallet.record(key, _clock)
-	var first := bool(_order.get("first", false))
 	if not first:
 		retire_first()  # round 2 R14: an ordinary kebab delivered: the kept short order is no first one any more
 	var l: Array = dialogue.say(_beacon, _order["customer"], "kebab_hot" if hot else "kebab_cold", "", 5.0,
 			KEBAB_COLOUR if hot else Color("#7fb8de"), 3.6) if not first else _first_door()
-	var quote := "„%s”\n" % l[0] if not l.is_empty() and not first else ""
-	var quote_en := "%s\n" % l[1] if not l.is_empty() and not first else ""
+	var quote := "„%s”\n" % l[0] if not l.is_empty() else ""
+	var quote_en := "%s\n" % l[1] if not l.is_empty() else ""
+	if first and not wallet.intro.has(StoryArc.OPENING_RULES):
+		quote = ""
+		quote_en = ""
 	var money := "Fare %d zł + tip %d zł%s = %d zł · wallet %s" % [fare, tip,
 			(" · night ×%.1f" % NIGHT_BONUS) if bonus > 1.0 else "", total, _money(wallet.zl)]
 	var money_pl := "Kurs %d zł + napiwek %d zł%s = %d zł · w portfelu %s" % [fare, tip,
@@ -1873,21 +1903,23 @@ func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, total: int,
 	return t
 
 
-## Onboarding phase 2: the first receipt says what it opened when HELI is still locked (first10.gd
-## unlocks it on this pay and leaves its own toast out), so the unlock is read once, on the receipt.
+## The first receipt is the single place that announces the unlock: it says what it opened (the phone;
+## HELI stays locked until Kebabulo's first chapter) so the unlock is read once, on the receipt.
 func _unlock_line(lang: int, was_locked: bool) -> String:
 	var city := "\n" + str(FirstSteps.words("fm_city")[lang])  # first minute v3: the receipt's last word
 	if not was_locked:
 		return city
 	unlock_told = true
-	return "\n" + str(FirstSteps.words("first_unlock")[lang]) + city
+	var key := "first_phone_unlock" if wallet.intro.has(StoryArc.OPENING_RULES) else "first_unlock"
+	return "\n" + str(FirstSteps.words(key)[lang]) + city
 
 
 ## First minute v3: the first customer's one line at the door: "Still warm!", or a kind word for a cold
 ## one (Astra review v3 F23).
 func _first_door() -> Array:
 	var w: Array = FirstSteps.words("fm_door" if _heat >= COLD else "fm_door_cold")
-	bubbles.say(_beacon, String(_order["customer"]), str(w[0]), str(w[1]), 3.0, KEBAB_COLOUR, 3.6)
+	if not wallet.intro.has(StoryArc.OPENING_RULES):
+		bubbles.say(_beacon, String(_order["customer"]), str(w[0]), str(w[1]), 3.0, KEBAB_COLOUR, 3.6)
 	return w
 
 

@@ -43,6 +43,7 @@ COST = {
     "gateway": (12, 0, ""),
     "open_portal": (58, 36, "trim sets"),
     "arcade": (4, 6, "openings"),
+    "open_arcade": (14, 26, "openings"),
     "oriel": (12, 8, "floors"),
     "lesenes": (0, 2, "strips"),
     "joints": (0, 2, "lines"),

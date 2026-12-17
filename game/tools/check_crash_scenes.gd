@@ -625,6 +625,8 @@ func _check_startup(map: Node3D) -> void:
 	game.wallet = Main.Wallet.new()
 	game.wallet.persistent = false
 	game.add_child(game.wallet)
+	# The isolated context must pass the wallet to First10 just as Main's scene does.
+	ctx.wallet = game.wallet
 	game.flags.parse_with(PackedStringArray(["--first10", "--tajny=0", "--crash=now"]))
 	game._build_first10()
 	game._build_crash_scenes()

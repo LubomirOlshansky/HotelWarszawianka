@@ -52,8 +52,8 @@ func wire(h: CanvasLayer) -> void:
 	hub.missed_pressed.connect(_call_back)
 
 
-## The facts phone_rules.gd `model` draws from.
-func facts() -> Dictionary:
+## The facts phone_rules.gd `model` draws from. Pause can read them without replacing the shown row.
+func facts(remember := true) -> Dictionary:
 	var wallet: Variant = m.get("wallet")
 	var jobs_done := 0
 	if wallet != null:
@@ -76,7 +76,8 @@ func facts() -> Dictionary:
 				var jobs := m.get("jobs") as Jobs
 				if f["garage_buy"].is_empty() and jobs != null and not bool(m.get("flying")) and jobs.places_available():
 					f["trip"] = jobs.preview_stand()
-	_suggestion = f
+	if remember:
+		_suggestion = f
 	return f
 
 
@@ -93,7 +94,12 @@ func current_pin() -> Dictionary:
 	return jobs.stand_entry(jobs.next_stand) if jobs != null and jobs.pointing() else {}
 
 
-## The story's next chapter, for CO TERAZ?'s suggestion ({} when all are done or there is no story).
+## Shared guidance for Phone and Pause. A blocked chapter still has a page in Quests.
+func story_guidance() -> Dictionary:
+	return _story_next(m.get("wallet"))
+
+
+## The story's next chapter ({} when all are done or there is no story).
 func _story_next(wallet: Variant) -> Dictionary:
 	if wallet == null or m.get("stories") == null or not ("intro" in wallet):
 		return {}
@@ -344,16 +350,16 @@ func _next(kind: String, id: String) -> void:
 		ok = pin.get("order", false) and pin.id == id and pin.at == shown.pin.at and _open_quests("", true)
 	elif valid and kind == "pin":
 		# Closing the phone reveals the existing route. Re-pinning would renew an order hold.
-		ok = pin.get("id") == id and pin.get("at") == shown.pin.at
+		ok = not pin.get("order", false) and pin.get("id") == id and pin.get("at") == shown.pin.at
 	elif valid and pin.is_empty():
 		match kind:
 			"story":
 				var g := _story_next(m.get("wallet"))
 				if g.get("id") == id and g.action == shown.story.action:
-					match str(g.action):
-						"play": ok = bool(m.get("stories").play(id))
-						"call": ok = bool(m.get("stories").start(id))
-						"callback": ok = bool(m.get("activities").take_from_inbox("tajny klient"))
+					match str(row.verb):
+						"b_play": ok = bool(m.get("stories").play(id))
+						"b_call": ok = bool(m.get("stories").start(id))
+						"b_callback": ok = bool(m.get("activities").take_from_inbox("tajny klient"))
 						_: ok = _open_quests(id)
 			"garage":
 				var garage: Variant = m.get("garage")

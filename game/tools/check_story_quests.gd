@@ -133,14 +133,14 @@ func _initialize() -> void:
 				called[0] += 1
 				return true})
 	_expect("a def gets defaults", i == 0 and s.defs[0]["days"] == [] and s.defs[0]["colour"] == Story.COLOUR)
-	# Code review 13 Dec: a chapter that may start from the air (air_ok) resolves while flying; the others do not.
+	# A chapter's air permission applies to PLAY; the ordinary CALL still waits for the ground.
 	car[2] = true
-	var flies := s._resolve("boat", false).is_valid()
+	var flies := s.playable("boat")
 	s.defs[0]["air_ok"] = true
-	var flies_ok := s._resolve("boat", false).is_valid()
+	var flies_ok := s.playable("boat") and not s.start("boat")
 	s.defs[0].erase("air_ok")
 	car[2] = false
-	_expect("airborne: only an air_ok chapter resolves (%s, %s)" % [flies, flies_ok], not flies and flies_ok)
+	_expect("airborne: only PLAY for an air_ok chapter resolves (%s, %s)" % [flies, flies_ok], not flies and flies_ok)
 	s.step()
 	_expect("no greeting far away", not s.talking())
 	car[0] = Vector3(12, 0, 0)
@@ -416,15 +416,18 @@ func _owed() -> void:
 	opening.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
 	opening.active = true
 	s.bind_opening(opening.call_now)
-	w.jobs = {"kebab": 1}
-	w.intro = {"tajny_owed": 1}
+	w.intro = {Story.StoryArc.OPENING_RULES: 1, "tajny_owed": 1}
+	s.owed_tick(0.0, false, false)
+	w.pay(20, 0, "kebab")
+	s.owed_tick(Story.OWED_CALL + 1.0, false, false)
+	_expect("ordinary payment cannot queue Bartek", not s.owes() and rang.is_empty())
 	w.keep[Opening.WIN_CALL_KEY] = true
-	_expect("owed after payment", s.next_guidance().action == "pending" and s.star_facts(false).story_next == "tajny")
+	_expect("call available while the automatic invite is pending", s.next_guidance().action == "call" and s.star_facts(false).story_next == "tajny")
 	w.keep.clear()
 	_expect("missed vs expired", s.next_guidance(null, false, true).action == "callback" and s.next_guidance().action == "call")
 	opening.call_now()
 	hud.press(1)
-	_expect("first refusal", s.next_guidance().action == "later")
+	_expect("first refusal keeps a manual call available", s.next_guidance().action == "call")
 	for delay: float in [Opening.RETRY, Opening.RETRY_MISSED]:
 		for tick in roundi(delay * 2.0):
 			opening._process(0.5)
@@ -434,7 +437,7 @@ func _owed() -> void:
 		_expect("expired offer allows manual CALL", opening.idle() and opening.declines == 1 and s.next_guidance().action == "call")
 	_expect("manual CALL still works after both offers expire", s.start("tajny") and opening.phase == Activity.Phase.RING)
 	hud.press(1)
-	_expect("second refusal offers Bartek without settlement", s.next_guidance().id == "tesla" and Story.StoryArc.next_id(w.intro, w.jobs) == "tajny")
+	_expect("second refusal still recommends Kebabulo", s.next_guidance().id == "tajny" and s.next_guidance().action == "call")
 	w.intro["qdone_tesla"] = 1
 	_expect("manual opening after tow", s.next_guidance().action == "call")
 	for id in Story.StoryArc.ids():

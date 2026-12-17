@@ -190,7 +190,7 @@ func _game_clock() -> void:
 	main.hud.full_map = null
 	main.hud.free()
 	main.free()
-	_expect(absf(float(t.local_clock()["hour"]) - 17.5) < 0.02 and fm._clock_btn.text.ends_with("17:30"), "the watch did not move the clock to 17:30")
+	_expect(absf(float(t.local_clock()["hour"]) - 17.5) < 0.02 and fm._clock_label.text.ends_with("17:30"), "the watch did not move the clock to 17:30")
 	fm._time_tapped(TimeOfDay.DAWN)
 	_expect(t.look_mode() == TimeOfDay.DAWN, "the map's Dawn did not make the dawn")
 	fm._clock_tapped()
