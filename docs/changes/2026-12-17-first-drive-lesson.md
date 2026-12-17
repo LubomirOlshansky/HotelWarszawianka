@@ -2,7 +2,6 @@
 
 ## Backlog
 - fixed: the first-drive control cue was barely visible and never taught that BRAKE also reverses.
-- found: check_hud and check_first10 passed while hud.gd had parse errors (the checks only log SCRIPT ERROR); worth a guard that fails on parse errors.
 
 ## Roadmap
 - none: part of the first-minutes work.
