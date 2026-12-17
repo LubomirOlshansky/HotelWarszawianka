@@ -83,7 +83,7 @@ func sign_board(text: String, size: Vector2, back: Color, ink: Color, weight := 
 	v.add_child(bg)
 	var font := FontVariation.new()
 	font.base_font = FONT
-	font.variation_opentype = {"wght": weight}
+	font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
 	for part: Array in [[text, 0.5 if small == "" else 0.42, 0.0], [small, 0.17, 0.62]]:
 		if part[0] == "":
 			continue

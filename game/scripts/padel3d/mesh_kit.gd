@@ -13,14 +13,16 @@ var _c := PackedColorArray()
 
 
 static func paint(c: Color, glow := 0.0) -> Color:
-	return Color(c.r, c.g, c.b, glow)
+	return Color(c.r, c.g, c.b, minf(glow, 0.99))
 
 
 func triangles() -> int:
 	return _v.size() / 3
 
 
+## A plain opaque colour (alpha 1) does not glow: only paint() makes light.
 func tri(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+	var dull := Color(col, 0.0) if col.a > 0.995 else col
 	a = place * a
 	b = place * b
 	c = place * c
@@ -28,7 +30,7 @@ func tri(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
 	for p: Vector3 in [a, b, c] as Array[Vector3]:
 		_v.append(p)
 		_n.append(n)
-		_c.append(col)
+		_c.append(dull)
 
 
 ## Corners clockwise seen from the front.
