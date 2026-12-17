@@ -27,6 +27,9 @@ const CLEAN := 0.34
 const POINT_WORDS := ["0", "15", "30", "40"]
 const LIME := Color("#deff55")
 const Athlete := preload("res://scripts/padel3d/athlete.gd")
+const Venue := preload("res://scripts/padel3d/venue.gd")
+const Deska := preload("res://scripts/padel3d/venue_deska.gd")
+const Palety := preload("res://scripts/padel3d/venue_palety.gd")
 const Motion := preload("res://scripts/padel3d/motion.gd")
 const Stroke := preload("res://scripts/padel3d/stroke.gd")
 ## You, your partner, and the two across the net.
@@ -93,8 +96,16 @@ func _build() -> void:
 	_view.own_world_3d = true
 	_view.msaa_3d = Viewport.MSAA_2X
 	box.add_child(_view)
-	_light()
+	var venue: Venue = (Palety if info.get("indoor", false) else Deska).new()
+	venue.quality = int(info.get("quality", 2))
 	_court = Court.new()
+	var style := venue.style()
+	for key: String in style:
+		_court.set(key, style[key])
+	var we := WorldEnvironment.new()
+	we.environment = venue.make_environment()
+	_view.add_child(we)
+	_view.add_child(venue)
 	_view.add_child(_court)
 	var moves := Motion.new()
 	for i in 4:
@@ -139,30 +150,6 @@ func _build() -> void:
 	_controls.camera_requested.connect(next_view)
 	_pause_card = _build_pause()
 	add_child(_pause_card)
-
-
-func _light() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#e0ae7c")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#c9d6e6")
-	env.ambient_light_energy = 0.75
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	var we := WorldEnvironment.new()
-	we.environment = env
-	_view.add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.light_color = Color("#ffd9a8")
-	sun.light_energy = 1.5
-	sun.rotation_degrees = Vector3(-32.0, 205.0, 0.0)
-	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 34.0
-	_view.add_child(sun)
-	var ground := PlaneMesh.new()
-	ground.size = Vector2(80.0, 80.0)
-	_mesh(ground, Color("#c9b79d")).position.y = -0.02
 
 
 func _mesh(m: Mesh, c: Color, flat := false) -> MeshInstance3D:

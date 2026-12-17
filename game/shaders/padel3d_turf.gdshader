@@ -1,0 +1,35 @@
+shader_type spatial;
+// Padel turf with its lines in one surface: short fibres, sand worked into them, and the softer
+// patches play leaves. `grain` is a tiling noise (r fibres, g patches, b sand).
+render_mode diffuse_lambert, specular_schlick_ggx;
+
+uniform vec3 turf : source_color = vec3(0.07, 0.29, 0.52);
+uniform vec3 line : source_color = vec3(0.93, 0.95, 0.92);
+uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
+varying vec2 at;
+
+void vertex() {
+	at = VERTEX.xz;
+}
+
+float stripe(float d, float half_width) {
+	float w = max(fwidth(d), 0.002);
+	return 1.0 - smoothstep(half_width - w * 0.5, half_width + w, abs(d));
+}
+
+void fragment() {
+	vec3 fine = texture(grain, at * 0.42).rgb;
+	vec3 wide = texture(grain, at * 0.11 + 0.37).rgb;
+	float near = 1.0 - smoothstep(0.01, 0.06, fwidth(at.y));
+	float patches = mix(0.8, 1.18, wide.g);
+	float fibre = mix(1.0, mix(0.5, 1.5, fine.r), 0.5 + 0.5 * near);
+	vec3 c = turf * patches * fibre;
+	c = mix(c, c * 1.25 + vec3(0.05, 0.05, 0.04), smoothstep(0.72, 0.95, fine.b) * 0.5 * near);
+	// Service lines, and the centre line that runs 20 cm past them.
+	float l = stripe(abs(at.y) - 6.95, 0.025);
+	l = max(l, stripe(at.x, 0.025) * step(abs(at.y), 7.15));
+	c = mix(c, line * mix(0.86, 1.04, fine.r), l * 0.94);
+	ALBEDO = c;
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.25;
+}
