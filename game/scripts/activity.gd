@@ -394,7 +394,8 @@ func set_mark(at: Vector3, radius: float, tint: Color) -> void:
 
 func clear_target() -> void:
 	_target = Vector3.INF
-	_beacon.visible = false
+	if _beacon != null:
+		_beacon.visible = false
 	if _mark != null:
 		_mark.visible = false
 
