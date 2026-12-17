@@ -384,7 +384,7 @@ func _run() -> void:
 		quit(0)
 	else:
 		for p in problems:
-			print("  PROBLEM " + p)
+			print("FAIL: " + p)
 		print("check_street_meet: %d problems" % problems.size())
 		quit(1)
 

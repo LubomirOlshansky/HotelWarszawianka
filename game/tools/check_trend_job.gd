@@ -26,7 +26,7 @@ extends SceneTree
 ##      challenge at each accept, each result's ring, status line and side, the egg's clock, the
 ##      fans' bubble, the car back, the coffee run's status line, hints and holds, the look's order
 ##      and rests, the ticker, the map's list, the sticker's beat and its place on the wall).
-## Prints "check_trend_job: OK (N checks; ...)" or one "  problem: ..." line per failed fact under
+## Prints "check_trend_job: OK (N checks; ...)" or one "FAIL: ..." line per failed fact under
 ## "check_trend_job: PROBLEMS" (exit 1).
 ##   godot --headless --path game --script res://tools/check_trend_job.gd
 

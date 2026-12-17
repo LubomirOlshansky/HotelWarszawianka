@@ -38,7 +38,7 @@ func _expect(ok: bool, what: String) -> void:
 	_facts += 1
 	if not ok:
 		_problems += 1
-		print("  WRONG: %s" % what)
+		print("FAIL: " + what)
 
 
 func _initialize() -> void:

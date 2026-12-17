@@ -1110,12 +1110,18 @@ func card_pressed(index: int) -> void:
 ## a short word beside the title. `icons`: the line's small pictures (hud.gd `show_status`).
 ## `chase` selects the HUD's race/chase message rules for an active race.
 func status(title: String, count: String, distance: String, hint: Array, progress: float, tint := Color(0, 0, 0, 0), badge := "",
-		icons := {}, chase := false) -> void:
+		icons := {}, chase := false, facts := {}) -> void:
 	_status_up = true
+	facts = facts.duplicate()
+	facts["owner"] = get_instance_id()
+	facts["action"] = hint
+	if has_target() and distance != "":
+		var goal := target_position()
+		facts["goal"] = Vector2(goal.x, goal.z)
 	var director := hud.get("messages") as MessagesScript
-	if director != null and not director.status_instruction_ok():
+	if director != null and not director.status_instruction_ok() and not facts.get("urgent", false):
 		hint = ["", ""]
-	hud.show_status(title, count, distance, str(hint[0]), progress, colour if tint.a == 0.0 else tint, badge, icons, str(hint[1]), chase)
+	hud.show_status(title, count, distance, str(hint[0]), progress, colour if tint.a == 0.0 else tint, badge, icons, str(hint[1]), chase, facts)
 
 
 func hide_status() -> void:

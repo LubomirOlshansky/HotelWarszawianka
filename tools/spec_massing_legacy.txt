@@ -10,7 +10,6 @@ arkadia.md
 asp37.md
 ateneum.md
 augustyn.md
-bankowy.md
 baptysci.md
 barbakan.md
 barbara.md
@@ -21,7 +20,6 @@ bazar.md
 bazylianie.md
 bez_kantow.md
 bgk.md
-blekitny.md
 brama_uw.md
 bridge.md
 browary.md

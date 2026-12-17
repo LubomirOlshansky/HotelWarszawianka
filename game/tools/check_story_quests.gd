@@ -64,7 +64,7 @@ var _problems := 0
 func _expect(what: String, ok: bool) -> void:
 	if not ok:
 		_problems += 1
-		print("check_story_quests: %s" % what)
+		print("FAIL: " + what)
 
 
 func _initialize() -> void:

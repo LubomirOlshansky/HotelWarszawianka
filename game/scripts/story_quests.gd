@@ -1019,7 +1019,7 @@ func phone_story(reason: Array, missed: Array) -> Dictionary:
 	elif flying:
 		action = "blocked"
 		reason_key = "story_land"
-	elif not playable(id):
+	elif not _resolve(id, false, null, true).is_valid():
 		action = "blocked"
 		reason_key = "chapter_blocked"
 	elif id == StoryArc.TAJNY_KEY and int(wallet.intro.get(id, 0)) > 0:

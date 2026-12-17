@@ -55,8 +55,8 @@ func wire(h: CanvasLayer) -> void:
 	hub.missed_pressed.connect(_call_back)
 
 
-## The facts phone_rules.gd `model` draws from.
-func facts() -> Dictionary:
+## The facts phone_rules.gd `model` draws from. Pause can read them without replacing the shown row.
+func facts(remember := true) -> Dictionary:
 	var wallet: Variant = m.get("wallet")
 	var jobs_done := 0
 	if wallet != null:
@@ -64,17 +64,14 @@ func facts() -> Dictionary:
 			jobs_done += int(wallet.jobs[k])
 	var rides: Variant = m.get("rides")
 	var f := {"can_ride": rides != null and rides.can_request() and not bool(m.get("flying")),
-			"busy": busy(), "jobs_done": jobs_done, "missed": _missed()}
+			"busy": busy(), "jobs_done": jobs_done, "missed": _missed() if remember else []}
 	f["story"] = _story_next(wallet, f.missed)
 	var status: Dictionary = hud.status_now() if hud.has_method("status_now") else {}
-	var active: Array = []
 	if not status.is_empty():
-		var hint_en := hud.get("_status_hint_en") as Label
-		var hint_pl := hud.get("_status_hint") as Label
-		if hint_pl != null and hint_en != null and hint_pl.text != "":
-			active = [hint_pl.text, hint_en.text]
-		else:
-			active = [str(status.title), str(status.title)]
+		var active: Array = status.get("action", [])
+		if active.is_empty() or (str(active[0]).is_empty() and str(active[1]).is_empty()):
+			var objective := str(status.get("objective", status.get("title", "")))
+			active = [objective, objective]
 		if f.story.get("action") == "route":
 			f.story["text"] = active
 		elif f.busy:
@@ -94,7 +91,8 @@ func facts() -> Dictionary:
 		if not f.has("garage_buy") or (f.garage_buy as Array).is_empty():
 			if jobs != null and not bool(m.get("flying")) and jobs.places_available():
 				f["trip"] = jobs.preview_stand()
-	_suggestion = f
+	if remember:
+		_suggestion = f
 	return f
 
 
@@ -109,6 +107,13 @@ func current_pin() -> Dictionary:
 		return pin.merged({"pl": label[0], "en": label[1]})
 	var jobs := m.get("jobs") as Jobs
 	return jobs.stand_entry(jobs.next_stand) if jobs != null and jobs.pointing() else {}
+
+
+## Pause uses the map's chapter location and visibility for its informational preview.
+func story_guidance() -> Dictionary:
+	var stories: Variant = m.get("stories")
+	var guide: Variant = m.get("first10")
+	return stories.next_guidance(null, guide != null and bool(guide.friends_wait())) if stories != null else {}
 
 
 ## The director supplies the chapter, temporary blocker and current miss.
@@ -386,7 +391,8 @@ func _next(kind: String, id: String) -> void:
 	if valid and kind == "pickup":
 		ok = not busy() and pin.get("order", false) and pin.id == id and pin.at == shown.pin.at and _open_quests("", true)
 	elif valid and kind == "pin":
-		ok = pin.get("id") == id and pin.get("at") == shown.pin.at
+		# Closing the phone reveals the existing route. Re-pinning would renew an order hold.
+		ok = not pin.get("order", false) and pin.get("id") == id and pin.get("at") == shown.pin.at
 	elif valid and pin.is_empty() and not busy():
 		match kind:
 			"garage":

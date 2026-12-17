@@ -252,7 +252,7 @@ class Hud extends CanvasLayer:
 	## The status line's chase flag as last given (hud.gd `show_status`: a race or a chase, the radio host waits).
 	var status_chase := false
 
-	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false) -> void:
+	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false, _facts := {}) -> void:
 		icons = i
 		status_chase = chase
 		status = h
@@ -264,6 +264,13 @@ class Hud extends CanvasLayer:
 		status_title = t
 		tint = a
 		badge = b
+
+	## Main can publish the final metres after the activity has written its proximity.
+	func status_metres(_owner: int, metres: int, _goal: Vector2) -> String:
+		var text := "%d m" % metres
+		if distance != "":
+			distance = text
+		return text
 
 	func hide_status() -> void:
 		icons = {}

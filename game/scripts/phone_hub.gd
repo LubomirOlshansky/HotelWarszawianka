@@ -191,15 +191,16 @@ func show_home(model: Dictionary) -> void:
 	for a: Dictionary in model.get("apps", []):
 		tiles.add_child(_tile(a))
 	_body.add_child(tiles)
-	_home_bar()
 	_fit_tiles(tiles, model.get("apps", []))
+	_home_bar()
 
 
 ## The handset taller than its frame (CO TERAZ?'s rows on a short safe area, the iPhone mini's 339 pt):
 ## the app tiles are made again lower, never under 44 pt (Codex review of the one offer PR 5).
 func _fit_tiles(tiles: GridContainer, apps: Array) -> void:
 	var bezel := _frame.get_theme_stylebox("panel").get_minimum_size().y
-	var over := _body.get_combined_minimum_size().y + bezel - _frame_size().y
+	var home_bar := UiKit.TOUCH * pt + _body.get_theme_constant("separation")
+	var over := _body.get_combined_minimum_size().y + home_bar + bezel - _frame_size().y
 	var lines := ceili(apps.size() / 4.0)
 	if over <= 0.0 or lines == 0:
 		return
@@ -584,8 +585,7 @@ func _next_ticket(nx: Dictionary, short := false) -> void:
 	col.add_theme_constant_override("separation", UiKit.px(4.0 if short else 7.0, pt))
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	t.add_child(col)
-	var kind := str(nx["kind"])
-	var k := _label(Rules.words("k_pin" if kind == "pickup" else "k_" + kind), "label")
+	var k := _label(Rules.words("k_" + str(nx["kind"])), "label")
 	k.add_theme_font_override("font", UiKit.caps_font(600, 1.3, pt))
 	k.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_LABEL, pt))
 	k.add_theme_color_override("font_color", UiKit.GOLD)
@@ -618,7 +618,20 @@ func _next_ticket(nx: Dictionary, short := false) -> void:
 	var bt := HBoxContainer.new()
 	bt.add_theme_constant_override("separation", UiKit.px(6.0, pt))
 	col.add_child(bt)
-	var go := _button("next", Rules.words("b_guide"), UiKit.Kind.PRIMARY, 0.0)
+	var go := _button("next", ["", ""], UiKit.Kind.PRIMARY, 0.0)
+	var verb := _label(Rules.words(nx["verb"]), "label")
+	verb.name = "verb"
+	var verb_font := UiKit.caps_font(600, 0.8, pt)
+	var verb_size := UiKit.px(12.5, pt)
+	verb.add_theme_font_override("font", verb_font)
+	verb.add_theme_font_size_override("font_size", verb_size)
+	verb.add_theme_color_override("font_color", UiKit.ON_GOLD)
+	verb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	verb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	go.accessibility_name = verb.text
+	go.custom_minimum_size.x = verb_font.get_string_size(verb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, verb_size).x + 8.0 * pt
+	go.add_child(verb)
+	verb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	go.size_flags_stretch_ratio = 1.3
 	go.pressed.connect(func() -> void: next_pressed.emit(str(nx["kind"]), str(nx["id"])))
@@ -629,8 +642,8 @@ func _next_ticket(nx: Dictionary, short := false) -> void:
 	bt.add_child(qs)
 	for b: Button in [go, qs]:
 		b.custom_minimum_size.y = (40.0 if short else 44.0) * pt
-		b.add_theme_font_override("font", UiKit.caps_font(600, 0.8, pt))
-		b.add_theme_font_size_override("font_size", UiKit.px(12.5, pt))
+	qs.add_theme_font_override("font", verb_font)
+	qs.add_theme_font_size_override("font_size", verb_size)
 	_body.add_child(t)
 
 

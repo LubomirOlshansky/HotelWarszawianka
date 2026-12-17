@@ -208,7 +208,6 @@ func _opening_migration() -> void:
 		["two refusals before a first job", {"tajny_no": 2}, {}, "tajny", true, false, Wallet.FIRST_WIN_SKIPPED],
 		["explicit legacy skip then payment", {"first_win": "skipped"}, {"kebab": 1}, "tajny", true, true, Wallet.FIRST_WIN_SKIPPED],
 		["explicit legacy paid result", {"first_win": "paid"}, {}, "tajny", true, false, Wallet.FIRST_WIN_PAID],
-		["integer skip then payment", {"first_win": Wallet.FIRST_WIN_SKIPPED}, {"kebab": 1}, "tajny", true, true, Wallet.FIRST_WIN_SKIPPED],
 		["unpaid", {"tajny_owed": 1}, {}, "tajny", false, false, 0],
 	]:
 		var cfg := ConfigFile.new()

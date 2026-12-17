@@ -47,6 +47,9 @@ extends SceneTree
 ##   name as README has it.
 ##   godot --headless --path game --script res://tools/check_first10.gd
 
+const Access := preload("res://scripts/access.gd")
+const Hud := preload("res://scripts/hud.gd")
+const Lang := preload("res://scripts/lang.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const First10 := preload("res://scripts/first10.gd")
 const DriveControls := preload("res://scripts/drive_controls.gd")
@@ -70,7 +73,103 @@ var _summary: Array[String] = []
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		_problems += 1
-		print("  WRONG: %s" % what)
+		print("FAIL: " + what)
+
+
+## Exercise live input changes, both physical button positions and the distinct career locks.
+func _welcome_hud() -> void:
+	var old_scale := Access.text_scale
+	var old_lang := Lang.code
+	for pick: int in [0, 1]:
+		Access.text_scale = 1.0 if pick == 0 else 1.25
+		Lang.code = Lang.PL if pick == 0 else Lang.EN
+		var vp := SubViewport.new()
+		vp.size = Vector2i(2868, 1320)
+		vp.disable_3d = true
+		root.add_child(vp)
+		var hud := Hud.new()
+		vp.add_child(hud)
+		var w := _fresh()
+		First10.prepare_career(w)
+		var g := First10.new()
+		g.wallet = w
+		g.hud = hud
+		g.setup(false, false, true)
+		g.begin()
+		g._refresh_access()
+		var expected := Rect2(954, 180, 960, 348) if pick == 0 else Rect2(906, 180, 1056, 396)
+		for mode: String in ["gas", "arrows", "point", "key", "key_point", "pad", "pad_point"]:
+			hud.set_scheme(DriveControls.POINT if mode.ends_with("point") else DriveControls.CLASSIC)
+			hud.set_arrows_layout(mode == "arrows")
+			hud.touch_off = mode.begins_with("key")
+			hud.pad_mode = mode.begins_with("pad")
+			g._first_win_tick({})
+			await process_frame
+			hud._layout()
+			_expect(g.controls_line() == "fm_ctl_" + mode and hud.card_is(g), "welcome follows " + mode)
+			_expect(hud._card.get_global_rect().is_equal_approx(expected), "welcome geometry %s for %s" % [hud._card.get_global_rect(), mode])
+			var welcome := hud._welcome
+			if welcome == null:
+				_expect(false, "missing compact welcome")
+				break
+			_expect((welcome.get_child(0) as Label).text == FirstSteps.words("fm_tag")[pick] and (welcome.get_child(1) as Label).text == g.controls_words()[pick], "one tagline and " + mode)
+		_expect(hud._vehicle_locked and not hud._phone_button.visible, "both locked initially")
+		if hud._welcome != null:
+			var skip := hud._welcome.get_node("button1") as Button
+			var go := hud._welcome.get_node("button0") as Button
+			_expect(go.position.x - skip.get_rect().end.x == 24 and skip.size.y == 132, "welcome action gap and height")
+			(go if pick == 0 else skip).pressed.emit()
+			_expect(not hud.card_is(g) and g.phase == ("drive" if pick == 0 else ""), "welcome pick %d" % pick)
+		if pick == 1:
+			_expect(hud._phone_button.visible and hud._vehicle_locked and is_equal_approx(hud._vehicle_button.modulate.a, 0.45), "skip opens Phone alone")
+		hud.set_flying(true)
+		_expect(not hud._vehicle_locked and not hud.refuse_locked(), "CAR stays available")
+		hud.set_flying(false)
+		w.intro[Wallet.LEGACY_FLIGHT if pick else First10.StoryArc.TAJNY_KEY] = 1 if pick else First10.StoryArc.TAJNY_DONE
+		g._refresh_access()
+		_expect(not hud._vehicle_locked and hud._vehicle_button.modulate.a == 1.0, "earned and legacy HELI")
+		_check_delivery_hud(hud)
+		g.free()
+		vp.free()
+		w.free()
+	Access.text_scale = old_scale
+	Lang.code = old_lang
+
+
+## Published heat, Pause facts and the near-door cue use the same live order.
+func _check_delivery_hud(hud: Hud) -> void:
+	var jobs := Jobs.new()
+	jobs.hud = hud
+	jobs.courier = Jobs.CourierRace.new()
+	jobs.pickup_status(620, false)
+	hud._layout()
+	var rect := hud.status_rect()
+	_expect(rect.has_area() and hud._status_title.text == Lang.pick("Odbierz kebab", "Pick up kebab")
+			and hud._status_clock.text == "GŁODNO" and not hud._status_track.visible, "pickup has no customer or heat")
+	jobs.pickup_status(20, true)
+	_expect(hud._status_title.text == Lang.pick("Wyląduj", "Land first"), "short airborne cue")
+	jobs.pickup_status(20, false)
+	_expect(hud._status_title.text == Lang.pick("Stań w kręgu", "Stop in the ring"), "short stand cue")
+	jobs.clear_pickup()
+	jobs.stage = Jobs.Stage.DELIVER
+	jobs._order = {"name": "Marszałkowska 136", "customer": "Krzysiek", "fair": 120.0, "ring": Vector3(100, 0, 20)}
+	jobs.heat_frozen = true
+	for percent: int in [100, 70, 69, 53, 42, 40, 39, 0]:
+		jobs._heat = percent / 100.0
+		var door := percent == 42
+		jobs._kebab_status(8 if door else 343, ["Stań pod drzwiami", "Stop at the door"] if door else jobs.heat_hint())
+		hud._layout()
+		var facts := hud.status_now()
+		var band := Lang.pick("GORĄCY", "HOT") if percent >= 70 else (Lang.pick("CIEPŁY", "WARM") if percent >= 40 else Lang.pick("ZIMNY", "COLD"))
+		_expect(hud.status_rect() == rect and hud._status_clock.text == "%s %d%%" % [band, percent], "heat band and anchor at %d" % percent)
+		_expect(hud._status_title.text == (Lang.pick("Stań pod drzwiami", "Stop at the door") if door else "Marszałkowska 136"), "door cue or full street at %d" % percent)
+		_expect(facts.get("customer") == "Krzysiek" and facts.get("address") == "Marszałkowska 136" and facts.get("heat_frozen") and facts.get("heat_hint") == jobs.heat_hint(), "full delivery facts")
+		if percent == 53:
+			_expect("26 s" in facts.heat_hint[1], "warm tip window")
+	jobs.hide_status()
+	_expect(hud.status_now().is_empty(), "finished job leaves no Pause facts")
+	jobs.courier.free()
+	jobs.free()
 
 
 func _initialize() -> void:
@@ -96,6 +195,7 @@ func _initialize() -> void:
 	_skip_quiet_restart()
 	_first_success()
 	await process_frame  # the toy car joins the tree (the first win v2 drives it past the stand)
+	await _welcome_hud()
 	_first_win_v2()
 	_first_minute()
 	_approaches()
@@ -1783,6 +1883,8 @@ func _first_minute() -> void:
 	_win_clock(g, 1700.0)
 	_expect(g.phase == "pickup" and g.hint_shown() and not g.fired.has("lure") and g.first_win_waits(),
 			"the arrow stays while the car stands (it outlives HINT_S), no lure, no call")
+	jobs.first_delivery_started.emit()
+	_expect(g.phase == "deliver" and not g.hint_shown() and not hud.card_is(g), "instant handover retires pickup without a second choice")
 	_win_free(r)
 	# Driving up to the stand: the arrow comes early, within STAND_SOON m and closing.
 	r = _win_rig(false)
