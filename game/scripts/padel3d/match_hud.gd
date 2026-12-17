@@ -7,6 +7,8 @@ extends Control
 
 signal pause_pressed
 signal camera_pressed
+## The lesson card's Skip was tapped.
+signal lesson_skip
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 ## The game's own kit (docs/design/ui-kit.md): gold is what you press and your own side, green a
@@ -83,6 +85,14 @@ var _stick_offset: Vector2 = Vector2.ZERO
 var _held: Dictionary = {}
 var _tool_down: StringName = &""
 var _tool_index: int = -2
+## The lesson card: its words, step (from 1) of total, the finger's gesture (lesson.gd), the Skip word.
+var _lesson_text: String = ""
+var _lesson_step: int = 0
+var _lesson_total: int = 0
+var _lesson_skip: String = ""
+var _lesson_gesture: Dictionary = {}
+var _lesson_flash: float = 0.0
+var _ghost_t: float = 0.0
 
 
 func _init() -> void:
@@ -261,6 +271,16 @@ func handle_event(event: InputEvent) -> bool:
 		down = mb.pressed
 	else:
 		return false
+	if down and not _lesson_text.is_empty() and (_layout.get("lesson_skip_hit", Rect2()) as Rect2).has_point(pos):
+		_tool_down = &"lesson_skip"
+		_tool_index = index
+		return true
+	if _tool_down == &"lesson_skip" and index == _tool_index:
+		_tool_down = &""
+		_tool_index = -2
+		if (_layout.get("lesson_skip_hit", Rect2()) as Rect2).has_point(pos):
+			lesson_skip.emit()
+		return true
 	if down:
 		for name: StringName in [&"camera", &"pause"]:
 			var hit: Rect2 = _layout.get(String(name) + "_hit", Rect2())
@@ -285,6 +305,20 @@ func handle_event(event: InputEvent) -> bool:
 	return false
 
 
+## Shows the lesson card (empty `text` hides it). A new step flashes the card green.
+func set_lesson(text: String, step: int, total: int, gesture: Dictionary, skip_word: String) -> void:
+	if step != _lesson_step and _lesson_step > 0:
+		_lesson_flash = 0.6
+	_lesson_text = text
+	_lesson_step = step
+	_lesson_total = total
+	_lesson_gesture = gesture
+	_lesson_skip = skip_word
+	_ghost_t = 0.0
+	relayout()
+	set_process(true)
+
+
 ## Forgets a finger on the camera or pause button (pause, lost focus, a new match).
 func let_go() -> void:
 	_tool_down = &""
@@ -296,6 +330,11 @@ func _process(delta: float) -> void:
 	_call_left = maxf(0.0, _call_left - delta)
 	_card_left = maxf(0.0, _card_left - delta)
 	_shot_left = maxf(0.0, _shot_left - delta)
+	_lesson_flash = maxf(0.0, _lesson_flash - delta)
+	if not _lesson_text.is_empty():
+		_ghost_t += delta
+		queue_redraw()
+		return
 	if _call_left <= 0.0 and _card_left <= 0.0 and _shot_left <= 0.0:
 		set_process(false)
 	queue_redraw()
@@ -333,6 +372,10 @@ func relayout() -> void:
 	_rects.special = Rect2(box.position + Vector2(-40.1, 13.7), Vector2(52.9, 52.9))
 	_rects.hint_bottom = _view.y - 0.06 * _view.y
 	_rects.call_top = s.position.y + 66.3
+	# The lesson card sits low between the stick and the shot buttons, clear of the timing bar.
+	var lw: float = minf(430.0, _rects.special.position.x - _rects.stick.end.x - 24.0)
+	_rects.lesson = Rect2(s.get_center().x - lw * 0.5, s.end.y - my - 70.0, lw, 70.0)
+	_rects.lesson_skip = Rect2(_rects.lesson.end.x - 68.0, _rects.lesson.position.y, 68.0, 44.0)
 	_rects.centre_x = s.get_center().x
 	_layout.scale = _scale
 	_layout.buttons = touch_ui
@@ -340,6 +383,8 @@ func relayout() -> void:
 	for key: String in ["stick", "swing", "lob", "special", "camera", "pause"]:
 		var r: Rect2 = _rects[key]
 		_layout[key] = Rect2(r.position * _scale, r.size * _scale)
+	var sk: Rect2 = _rects.lesson_skip
+	_layout["lesson_skip_hit"] = Rect2(sk.position * _scale, sk.size * _scale) if not _lesson_text.is_empty() else Rect2()
 	for key: String in ["camera", "pause"]:
 		var c: Vector2 = (_rects[key] as Rect2).get_center() * _scale
 		var half: float = 44.0 * _scale * 0.5
@@ -403,6 +448,7 @@ func _draw() -> void:
 	_draw_hint()
 	_draw_call()
 	_draw_card()
+	_draw_lesson()
 
 
 func _draw_score() -> void:
@@ -438,11 +484,11 @@ func _draw_timing() -> void:
 		if _shot_left > 0.0:
 			var tw: float = _text_w(_shot, 13.0, 700)
 			var pill := Rect2(_rects.centre_x - tw * 0.5 - 14.0, _rects.timing.position.y, tw + 28.0, 29.0)
-			_rr(pill, Color(7.0 / 255.0, 27.0 / 255.0, 41.0 / 255.0, 0.78), 8.0)
+			_rr(pill, Color(PANEL_DARK, 0.78), 8.0)
 			_text(_shot, pill.get_center(), 13.0, 700, _shot_colour, tw)
 		return
 	var r: Rect2 = _rects.timing
-	_rr(r, Color(7.0 / 255.0, 27.0 / 255.0, 41.0 / 255.0, 0.78), 8.0)
+	_rr(r, Color(PANEL_DARK, 0.78), 8.0)
 	_text(_timing_title, Vector2(r.get_center().x, r.position.y + 15.5), 13.0, 700, WHITE, r.size.x - 20.0)
 	var x0: float = r.position.x + 18.0
 	var w: float = r.size.x - 36.0
@@ -556,7 +602,7 @@ func _draw_hint() -> void:
 	var tw: float = minf(_text_w(_hint, 12.0, 700), _view.x * 0.6)
 	var w: float = tw + 26.0
 	var r := Rect2(_rects.centre_x - w * 0.5, _rects.hint_bottom - 29.0, w, 29.0)
-	_rr(r, Color(7.0 / 255.0, 27.0 / 255.0, 41.0 / 255.0, 0.9), 8.0)
+	_rr(r, Color(PANEL_DARK, 0.9), 8.0)
 	_outline(r, Color(1, 1, 1, 0.1), 8.0, 1.0)
 	_text(_hint, r.get_center(), 12.0, 700, WHITE, tw)
 
@@ -572,7 +618,7 @@ func _draw_call() -> void:
 	var tw: float = minf(_text_w(_call, 13.0, 750), _view.x * 0.5)
 	var w: float = tw + 28.0
 	var r := Rect2(_rects.centre_x - w * 0.5, _rects.call_top, w, 27.0)
-	_rr(r, Color(7.0 / 255.0, 27.0 / 255.0, 41.0 / 255.0, 0.9 * a), 13.5)
+	_rr(r, Color(PANEL_DARK, 0.9 * a), 13.5)
 	_text(_call, r.get_center(), 13.0, 750, Color(_call_colour.r, _call_colour.g, _call_colour.b, a), tw)
 
 
@@ -587,8 +633,74 @@ func _draw_card() -> void:
 	var r := Rect2(_rects.centre_x - w * 0.5, _rects.call_top + 16.0, w, 58.0 if _card_tip.is_empty() else 77.0)
 	# The pair's colour shows as a lip on the left, the same colours as on the scoreboard.
 	_rr(Rect2(r.position - Vector2(3.0, 0.0), r.size + Vector2(3.0, 0.0)), Color(GOOD if _card_ours else CORAL, a), 12.0)
-	_rr(r, Color(7.0 / 255.0, 27.0 / 255.0, 41.0 / 255.0, a), 11.0)
+	_rr(r, Color(PANEL_DARK, a), 11.0)
 	if not _card_tip.is_empty():
 		_text(_card_tip, r.position + Vector2(w * 0.5, 62.0), 12.0, 600, Color(WHITE, 0.9 * a), w - 20.0)
 	_text(_card_title, r.position + Vector2(w * 0.5, 29.0 if _card_detail.is_empty() else 22.0), 22.0, 750, Color(GOOD if _card_ours else WHITE, a), w - 24.0)
 	_text(_card_detail, r.position + Vector2(w * 0.5, 44.0), 13.0, 650, Color(MUTED.r, MUTED.g, MUTED.b, a), w - 24.0)
+
+
+## The lesson card: the step's words, a dot for each step, Skip; and on a touch screen a finger
+## showing the gesture, over and over.
+func _draw_lesson() -> void:
+	if _lesson_text.is_empty():
+		return
+	var r: Rect2 = _rects.lesson
+	_rr(r, PANEL_DARK, 12.0)
+	_outline(r, Color(GOOD, _lesson_flash / 0.6) if _lesson_flash > 0.0 else Color(1, 1, 1, 0.16), 12.0, 1.5 if _lesson_flash > 0.0 else 1.0)
+	var dots := r.position + Vector2(16.0, 15.0)
+	for i in _lesson_total:
+		var c: Color = GOOD if i < _lesson_step - 1 else (LIME if i == _lesson_step - 1 else Color(1, 1, 1, 0.25))
+		draw_circle(dots + Vector2(12.0 * i, 0.0), 3.5 if i == _lesson_step - 1 else 3.0, c, true, -1.0, true)
+	_text(_lesson_skip.to_upper(), (_rects.lesson_skip as Rect2).get_center() - Vector2(0.0, 1.0), 12.0, 700, MUTED, 60.0)
+	var lines := _wrap(_lesson_text, 15.0, 600, r.size.x - 32.0 - 52.0)
+	for i in lines.size():
+		_text(lines[i], Vector2(r.position.x + 16.0, r.position.y + 36.0 + 19.0 * i - 9.5 * (lines.size() - 1) + 4.0), 15.0, 600, WHITE, r.size.x - 32.0 - 52.0, true)
+	if touch_ui:
+		_draw_ghost()
+
+
+## Words broken into lines no wider than `width` (at most two; the second shrinks to fit).
+func _wrap(text: String, size_px: float, weight: int, width: float) -> PackedStringArray:
+	var out := PackedStringArray()
+	var line := ""
+	for word in text.split(" "):
+		var next := word if line.is_empty() else line + " " + word
+		if out.size() == 0 and not line.is_empty() and _text_w(next, size_px, weight) > width:
+			out.append(line)
+			line = word
+		else:
+			line = next
+	out.append(line)
+	return out
+
+
+## A fingertip that goes down, follows the gesture and lifts, with a fading trail.
+func _draw_ghost() -> void:
+	var g := _lesson_gesture
+	if g.is_empty():
+		return
+	var from: Vector2
+	if g["from"] is StringName:
+		from = (_rects[String(g["from"])] as Rect2).get_center()
+	else:
+		from = _view * (g["from"] as Vector2)
+	var by: Vector2 = g["by"]
+	var quick: bool = g.get("quick", false)
+	var go: float = 0.28 if quick else 0.8
+	var cycle: float = go + 1.1
+	var t: float = fmod(_ghost_t, cycle * (2.0 if g.get("both", false) else 1.0))
+	if t >= cycle:
+		t -= cycle
+		by = Vector2(-by.x, by.y)
+	var press: float = clampf(t / 0.18, 0.0, 1.0)
+	var move: float = smoothstep(0.0, 1.0, clampf((t - 0.25) / go, 0.0, 1.0))
+	var lift: float = clampf((t - 0.25 - go - 0.15) / 0.3, 0.0, 1.0)
+	var a: float = press * (1.0 - lift)
+	if a <= 0.0:
+		return
+	var at: Vector2 = from + by * move
+	if by != Vector2.ZERO and move > 0.0:
+		draw_line(from, at, Color(1, 1, 1, 0.35 * a), 6.0, true)
+	draw_circle(at, 16.0 - 3.0 * press, Color(1, 1, 1, 0.38 * a), true, -1.0, true)
+	draw_arc(at, 16.0 - 3.0 * press, 0.0, TAU, 32, Color(1, 1, 1, 0.8 * a), 2.0, true)

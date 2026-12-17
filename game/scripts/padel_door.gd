@@ -19,7 +19,7 @@ const Lang := preload("res://scripts/lang.gd")
 const COURT3D := "res://scripts/padel3d/match3d.gd"
 const KEY := "padel3d"
 ## Never paid and never a loss, however they end.
-const PRACTICE: Array[StringName] = [&"practice", &"target", &"training"]
+const PRACTICE: Array[StringName] = [&"practice", &"target", &"training", &"lesson"]
 ## The modes whose games can be picked up again after the app was closed in the middle.
 const RESUMES: Array[StringName] = [&"story", &"quick", &"full"]
 

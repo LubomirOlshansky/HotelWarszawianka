@@ -16,6 +16,8 @@ class Purse extends Node:
 
 var door: Door
 var purse := Purse.new()
+## How many visits opened the first-time lesson.
+var lessons := 0
 var ends: Array = []
 var covers: Array = []
 var games: Array = []
@@ -66,6 +68,7 @@ func _go() -> void:
 	await _ten_visits()
 	var stays := (Performance.get_monitor(Performance.MEMORY_STATIC) - before) / 1048576.0
 	print("padel door: both courts left behind %.1f MB" % stays)
+	_ok(lessons >= 1, "no first visit opened the lesson")
 	_ok(stays < 60.0, "the courts are let go when the visit ends (%.1f MB stays)" % stays)
 	if bad == 0:
 		print("padel door: OK")
@@ -116,7 +119,7 @@ func _choice() -> void:
 	_ok(door.court != null and StringName(door.court.stage) == &"title", "3D in free play opens on the club's title")
 	_ok(covers == [true], "3D covers the city")
 	door.court._on_menu(&"leave", {})
-	_ok(ends.size() == 1 and ends[0][2].get("cancelled", false) and door.court == null, "left from the title: nothing was played")
+	_ok(ends.size() == 1 and ends[0][2].get("cancelled", false) and door.court == null, "left from the title: nothing was played %s" % [ends])
 	_enter(_info(false, false))
 	await _frames(1)
 	_ok(door.pick.last == &"3d" and door.pick.cards.size() == 2, "the last choice is highlighted, both are on offer")
@@ -133,6 +136,11 @@ func _visit(d: Dictionary) -> void:
 		if door.court != null:
 			break
 		await process_frame
+	# A first visit opens the lesson; Skip saves that it was seen and goes on to what was asked for.
+	if door.court != null and StringName(door.court.mode) == &"lesson":
+		lessons += 1
+		door.court._skip_lesson()
+		_ok(bool((door._saved().get("settings", {}) as Dictionary).get("lesson", false)), "a skipped lesson is not saved as seen")
 
 
 func _win(us: int, them: int) -> void:

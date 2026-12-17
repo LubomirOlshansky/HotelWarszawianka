@@ -3,7 +3,9 @@ extends SceneTree
 ## introduction, a match to its end, pause, replay, result, highlight, rematch, the ball machine, the
 ## target challenge and back to the city. Guards that every stage leads to the next, that a pause
 ## stops the clock, that a replay changes nothing in the match, that each match is reported once, and
-## that nothing is left behind on the audio server.
+## that nothing is left behind on the audio server. Then the first-time lesson: a first visit opens it,
+## every step has its words for touch, keys and pad in both languages, Skip and the last step both save
+## that it was seen and lead to the club, and How to play brings it back.
 ##   godot --headless --path game --fixed-fps 30 --script res://tools/check_padel3d_flow.gd -- --nosave
 ## With --shots=DIR (and a window) it saves a picture of every stage instead of hurrying.
 
@@ -106,6 +108,7 @@ func _go() -> void:
 	_want(_left == 1, "back to the city was sent %d times" % _left)
 	_m.queue_free()
 	await _wait(0.3)
+	await _lesson()
 	_want(AudioServer.bus_count == buses, "audio buses were left behind")
 	print("padel3d flow: ", "OK" if _bad == 0 else "%d FAILED" % _bad)
 	# The sound server lets go of the last sounds on its own clock.
@@ -121,6 +124,7 @@ func _practice(kind: StringName, shot: String, balls: int) -> void:
 	await _tap(&"start")
 	_is("practice", &"play", &"none")
 	_want(not _m._athletes[1].visible and not _m._athletes[2].visible, "others stand on the practice court")
+	_want((_m._drill != null) == (kind == &"target") and _m._lesson == null, "%s runs the wrong drill" % kind)
 	await _until(func() -> bool: return _m.tally.fed >= 2, 30.0)
 	await _shot(shot)
 	await _until(func() -> bool: return _m.stage == &"result", 300.0)
@@ -179,3 +183,58 @@ func _shot(name: String) -> void:
 	await process_frame
 	RenderingServer.force_draw(false)
 	root.get_texture().get_image().save_png(_shots.path_join(name + ".png"))
+
+
+func _lesson() -> void:
+	const Lesson := preload("res://scripts/padel3d/lesson.gd")
+	var kept := {}
+	for round in 2:
+		_m = Match.new()
+		root.add_child(_m)
+		_m.keep.connect(func(k: String, v: Variant) -> void: kept[k] = v)
+		_m.enter({"menus": true, "seed": 5, "touch": true, "stay_on": true, "quality": 0, "settings": kept.duplicate()})
+		await _wait(0.5)
+		if round == 1:
+			_is("a second visit opens on the title", &"title", &"title")
+			await _tap(&"help")
+			await _tap(&"lesson")
+			_want(_m.mode == &"lesson" and _m._lesson != null, "How to play did not start the lesson again")
+			_m.queue_free()
+			await _wait(0.2)
+			break
+		_want(_m.mode == &"lesson" and _m.stage == &"play" and not _m._hud._lesson_text.is_empty(), "a first visit did not open the lesson")
+		# Every step's words in both languages for each kind of input.
+		for st: Dictionary in Lesson.STEPS:
+			for how in ["touch", "keys", "pad"]:
+				var key := "lesson_%s_%s" % [st["key"], how]
+				var row: Array = _m._menus._words.get(key, [[""]])[0]
+				_want(row.size() == 2 and str(row[0]).length() > 8 and str(row[1]).length() > 8, "no Polish and English words for %s" % key)
+		# The steps end on what the player does, one at a time.
+		var l: RefCounted = _m._lesson
+		_want(not l.struck(&"drive", 0.0, {}) and l.key() == "move", "a shot ended the moving step")
+		_want(l.walked(3.0) and l.key() == "hit", "walking did not end the moving step")
+		l.struck(&"drive", 0.9, {})
+		_want(l.key() == "hit", "a late shot counted as on time")
+		l.struck(&"drive", 0.1, {})
+		l.struck(&"drive", 0.0, {})
+		_want(l.key() == "aim", "two shots on time did not end the hitting step")
+		l.struck(&"drive", 0.0, {"aim_x": 0.8})
+		l.struck(&"drive", 0.0, {"aim_x": 0.9})
+		_want(l.key() == "aim", "aiming twice to one side ended the aiming step")
+		l.struck(&"drive", 0.0, {"aim_x": -0.7})
+		_want(l.key() == "power" and l.struck(&"drive", 0.0, {"power": 0.95}), "the aiming or power step did not end")
+		_want(not l.struck(&"drive", 0.0, {}) and l.struck(&"lob", 0.0, {}), "the lob step took a drive")
+		_want(not l.struck(&"slice", 0.0, {}) and l.struck(&"drop", 0.0, {}) and l.finished, "the drop-shot step took a slice")
+		# Skip from the card's own button: the lesson is seen and the club opens.
+		_m._lesson = Lesson.new()
+		_m._show_lesson()
+		var r: Rect2 = _m._hud.layout()["lesson_skip_hit"]
+		_want(r.size.x >= 43.5 * _m._hud.layout()["scale"] and r.size.y >= 43.5 * _m._hud.layout()["scale"], "the lesson's Skip is smaller than a finger")
+		for down in [true, false]:
+			var t := InputEventScreenTouch.new()
+			t.position = r.get_center()
+			t.pressed = down
+			_m._unhandled_input(t)
+		_want(kept.get("lesson", false) and _m.stage == &"title" and _m._hud._lesson_text.is_empty(), "Skip did not save the lesson and open the club")
+		_m.queue_free()
+		await _wait(0.2)

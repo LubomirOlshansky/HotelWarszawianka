@@ -59,6 +59,7 @@ const Show := preload("res://scripts/padel3d/show_camera.gd")
 const Replay := preload("res://scripts/padel3d/replay3d.gd")
 const Tally := preload("res://scripts/padel3d/tally.gd")
 const Drill := preload("res://scripts/padel3d/drill.gd")
+const Lesson := preload("res://scripts/padel3d/lesson.gd")
 ## You, your partner, and the two across the net.
 const PLAYERS := ["alex", "mia", "leo", "ines"]
 ## Where a serve meets the racket, from the feet: right, up, forward.
@@ -66,7 +67,7 @@ const SERVE_REACH := Vector3(0.52, 0.61, 0.48)
 ## Where you stand on the title, with your back to the camera.
 const TITLE_SPOT := Vector3(1.5, 0.0, 8.2)
 const VIEWS: Array[StringName] = [&"follow", &"broadcast", &"competitive"]
-const PRACTICE: Array[StringName] = [&"practice", &"target"]
+const PRACTICE: Array[StringName] = [&"practice", &"target", &"lesson"]
 const SPEEDS: Array[float] = [0.6, 0.3, 1.0]
 ## "Slow first 3 returns": time runs at this rate while the ball comes to you.
 const SLOW := 0.62
@@ -86,7 +87,13 @@ var auto_play := false
 var log_on := false
 var tally := Tally.new()
 var settings := {"move_assist": 1.0, "aim_assist": 1.0, "slow_start": false, "camera": &"follow",
-	"guide": true, "sound": true, "voices": true, "haptics": true, "intro": true, "camera_fx": true}
+	"guide": true, "sound": true, "voices": true, "haptics": true, "intro": true, "camera_fx": true, "lesson": false}
+## The first-time lesson while it runs (lesson.gd), the last shot released for it, and when its
+## "ready" card gives way to what comes next.
+var _lesson: Lesson = null
+var _last_shot := {}
+var _seen_seq := -1
+var _lesson_ends := -1.0
 
 var _view: SubViewport
 var _court: Court
@@ -180,6 +187,8 @@ func enter(match_info: Dictionary) -> void:
 		_apply(key, settings[key])
 	if info.has("resume"):
 		_begin(StringName(str(info["resume"]["mode"])), int(info.get("level", 0)))
+	elif _first_time():
+		_begin(&"lesson", 0)
 	elif info.get("menus", false):
 		_go_title()
 	else:
@@ -199,17 +208,21 @@ func _begin(kind: StringName, level: int) -> void:
 	tally = Tally.new()
 	tally.restore(numbers)
 	_drill = null
+	_lesson = Lesson.new() if kind == &"lesson" else null
+	_lesson_ends = -1.0
 	if kind == &"target":
 		sim.practice_balls = Drill.BALLS
 		_drill = Drill.new()
 		_drill.level = level
+	if _lesson != null:
+		sim.practice_balls = 100000
 	_replay.forget()
 	_replay.start()
 	paused = false
 	_clock = 0.0
 	_over_for = -1.0
 	_call_at = -1
-	_hints_left = 8
+	_hints_left = 0 if _lesson != null else 8
 	_eased = 0
 	_pace = 1.0
 	_punch_t = 9.0
@@ -224,6 +237,7 @@ func _begin(kind: StringName, level: int) -> void:
 		_athletes[i].visible = sim._active(i)
 	_machine.visible = practice
 	_hud.set_counts([])
+	_show_lesson()
 	if kind == &"training":
 		_hud.set_names(_word("you", "You"), str(info.get("rival", "Cruz")))
 	else:
@@ -398,6 +412,7 @@ func _build() -> void:
 	_fit_view()
 	_hud.pause_pressed.connect(toggle_pause)
 	_hud.camera_pressed.connect(next_view)
+	_hud.lesson_skip.connect(_skip_lesson)
 	_controls.pause_requested.connect(toggle_pause)
 	_controls.camera_requested.connect(next_view)
 	_controls.replay_requested.connect(func() -> void:
@@ -558,7 +573,9 @@ func _on_menu(what: StringName, o: Dictionary) -> void:
 		&"skip_intro":
 			_play()
 		&"quit_match":
-			if info.get("menus", false):
+			if _lesson != null:
+				_skip_lesson()
+			elif info.get("menus", false):
 				_go_title()
 			else:
 				leave()
@@ -569,6 +586,8 @@ func _on_menu(what: StringName, o: Dictionary) -> void:
 				leave()
 		&"rematch":
 			_begin(mode, int(info["level"]))
+		&"lesson":
+			_begin(&"lesson", 0)
 		&"replay":
 			_start_replay(_replay.now if _replay.now.length() > 1.0 else _replay.last, &"pause")
 		&"highlight":
@@ -664,6 +683,58 @@ func _accuracy() -> int:
 	return roundi(100.0 * tally.returned / maxi(tally.fed, 1))
 
 
+## The lesson opens a player's first visit (and Kuba's first match in 3D), never for the steady test
+## player or a match picked up again.
+func _first_time() -> bool:
+	return not bool(settings.get("lesson", false)) and not auto_play and not info.has("resume") \
+			and (info.get("menus", false) or mode == &"story")
+
+
+## The lesson card for the step now: the words for this kind of input and, on touch, the finger.
+func _show_lesson() -> void:
+	if _lesson == null or _lesson.finished:
+		_hud.set_lesson("", 0, 0, {}, "")
+		return
+	var how := "touch" if _hud.touch_ui else ("pad" if not Input.get_connected_joypads().is_empty() else "keys")
+	_hud.set_lesson(_menus.words("lesson_%s_%s" % [_lesson.key(), how]), _lesson.step + 1, _lesson.total(),
+			_lesson.gesture() if _hud.touch_ui else {}, _word("skip", "Skip"))
+
+
+## A step was done: the next one, or the end of the lesson.
+func _lesson_moved_on() -> void:
+	if not _lesson.finished:
+		_show_lesson()
+		return
+	_show_lesson()
+	_lesson_learned()
+	_hud.show_point(_word("lesson_ready", "You're ready!"), _word("lesson_ready_d", "Find it again under How to play."), true)
+	_lesson_ends = 2.2
+
+
+func _skip_lesson() -> void:
+	if _lesson == null:
+		return
+	_lesson_learned()
+	_after_lesson()
+
+
+func _lesson_learned() -> void:
+	settings["lesson"] = true
+	keep.emit("lesson", true)
+
+
+## After the lesson: Kuba's match where it was waiting, otherwise the club's title.
+func _after_lesson() -> void:
+	_lesson = null
+	_lesson_ends = -1.0
+	_hud.set_lesson("", 0, 0, {}, "")
+	tally = Tally.new()  # the lesson is not a game: leaving after it plays nothing
+	if info.get("menus", false):
+		_go_title()
+	else:
+		_begin(StringName(str(info.get("mode", &"story"))), int(info.get("level", 0)))
+
+
 ## The match is booked the moment its last point is won: whoever leaves on the point card has still won.
 func _book() -> void:
 	var level := int(info["level"])
@@ -755,6 +826,10 @@ func _process(dt: float) -> void:
 func _advance(dt: float) -> void:
 	# The release is read once a frame and given to the first tick of it.
 	var command := _auto() if auto_play else _turned(_controls.command(dt))
+	if int(command.get("seq", -1)) != _seen_seq:
+		_seen_seq = int(command.get("seq", -1))
+		_last_shot = command.duplicate()
+	var was: Vector2 = sim.players[0].position
 	var eta: int = sim.contact_eta(0) if sim.phase == &"rally" else -1
 	var slow: bool = settings["slow_start"] and _eased < 3 and eta >= 0 and eta < SLOW_TICKS
 	_pace = move_toward(_pace, SLOW if slow else 1.0, dt * 3.0)
@@ -766,6 +841,13 @@ func _advance(dt: float) -> void:
 			_on_event(e)
 		if sim.tick == _call_at:
 			_call_ball()
+	if _lesson != null and Vector2(float(command.get("stick_x", 0.0)), float(command.get("stick_z", 0.0))).length() > 0.2 \
+			and _lesson.walked(was.distance_to(sim.players[0].position)):
+		_lesson_moved_on()
+	if _lesson_ends >= 0.0:
+		_lesson_ends -= dt
+		if _lesson_ends < 0.0:
+			_after_lesson()
 	sound.step(dt)
 	if sim.phase == &"over":
 		_over_for = maxf(_over_for, 0.0) + dt
@@ -1030,6 +1112,8 @@ func _on_event(e: Dictionary) -> void:
 					_punch_t = 0.0
 				if _drill != null:
 					_drill.struck(e["stroke"], absf(float(e.get("timing", 1.0))) < CLEAN)
+				if _lesson != null and _lesson.struck(e["stroke"], float(e.get("timing", 1.0)), _last_shot):
+					_lesson_moved_on()
 			_replay.heard(&"hit", &"serve" if serve else e["stroke"], e["position"], fast)
 			sound.hit(&"serve" if serve else e["stroke"], e["position"], fast)
 			if who == 0 and not auto_play and settings["haptics"]:
@@ -1073,6 +1157,10 @@ func _on_event(e: Dictionary) -> void:
 ## A practice ball is over.
 func _show_return(e: Dictionary) -> void:
 	var good: bool = e["reason"] == &"In"
+	if _lesson != null:
+		# The lesson card is the one thing to read; the numbers above count the returns.
+		_show_score()
+		return
 	if _drill == null:
 		_hud.show_point(_reason(str(e["reason"])), "", good)
 	else:
@@ -1128,7 +1216,7 @@ func _show_score() -> void:
 		_hud.set_counts([[_word("targets", "Targets"), _drill.total, "/ %d" % Drill.MOST],
 			[_menus.words("w_ball", {"n": clampi(tally.fed, 1, Drill.BALLS)}), "", "/ %d" % Drill.BALLS]])
 		return
-	if mode == &"practice":
+	if mode == &"practice" or mode == &"lesson":
 		_hud.set_counts([[_word("returns", "Returns"), tally.returned, "%d%%" % _accuracy()], [_word("fed", "Balls fed"), "", tally.fed]])
 		return
 	var a := str(s.points.x)

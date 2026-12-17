@@ -1114,7 +1114,13 @@ func _build_help() -> void:
 	ct.weight = 500
 	ct.col = MUTED
 	ct.lh = dlh
-	var dn: W = _btn(&"primary", &"done", _w("done"), Rect2(pad, done_y, iw, _pd(38.0, 49.0)))
+	# From the club's title the lesson can be played again; from a paused match it would end the match.
+	var lesson: bool = not _stack.has(&"pause")
+	var lw: float = (iw - 10.0) * 0.42 if lesson else 0.0
+	if lesson:
+		var ls: W = _btn(&"secondary", &"lesson", _w("lesson"), Rect2(pad, done_y, lw, _pd(38.0, 49.0)), &"replay")
+		ls.align = 1
+	var dn: W = _btn(&"primary", &"done", _w("done"), Rect2(pad + (lw + 10.0 if lesson else 0.0), done_y, iw - (lw + 10.0 if lesson else 0.0), _pd(38.0, 49.0)))
 	dn.align = 1
 
 
@@ -1690,6 +1696,8 @@ func _act(w: W) -> void:
 			_emit(&"last_point")
 		&"rematch":
 			_emit(&"rematch")
+		&"lesson":
+			_emit(&"lesson")
 		&"harder":
 			_emit(&"start", {"mode": StringName(str(_data.get("mode", &"quick"))),
 					"level": clampi(int(_data.get("level", _level)) + 1, 0, 2), "venue": _venue})

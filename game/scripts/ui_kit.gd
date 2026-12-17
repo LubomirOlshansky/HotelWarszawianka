@@ -159,7 +159,8 @@ static func font_for(weight := 500) -> Font:
 static func warm_fonts(parent: Node, weights: Array) -> void:
 	for w: int in weights:
 		var l := Label.new()
-		l.text = "Aa0ąę"
+		# Polish letters by code point: glyphs to load, not words to translate.
+		l.text = "Aa0" + String.chr(0x0105) + String.chr(0x0119)
 		l.add_theme_font_override("font", font_for(w))
 		l.add_theme_font_size_override("font_size", 14)
 		l.modulate = Color(1, 1, 1, 0.02)
