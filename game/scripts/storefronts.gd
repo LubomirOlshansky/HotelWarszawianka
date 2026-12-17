@@ -293,8 +293,8 @@ const VENUES := {
 	"kp_kantor": [["KANTOR", "ZAMKOWY"], Color(0.2, 1.0, 0.45), 2.8],
 	"marsz_zielarnia": [["ZIELARNIA", "NA WSZYSTKO"], MARSZ_GREEN, 2.8],
 	# Plac Zbawiciela's three (F's street-by-street, 2026-11-02): the terraces' own names.
-	"zb_zbawienie": [["KAWA", "ZBAWIENIE"], CAFE_TUBE, 2.8],
-	"zb_szarlotka": [["SZARLOTKA", "NA ROGU"], Color(1.0, 0.62, 0.3), 2.8],
+	"zb_zbawienie": [["KAWA", "ZBAWIENIE"], CAFE_TUBE, MapBuilderStatic.Landmarks.ZBP_PLAN_C_SIGN_Y],
+	"zb_szarlotka": [["SZARLOTKA", "NA ROGU"], Color(1.0, 0.62, 0.3), MapBuilderStatic.Landmarks.ZBP_PLAN_C_SIGN_Y],
 	"zb_po_mszy": [["PO MSZY", "SPRITZ"], Color(1.0, 0.45, 0.75), 2.8],
 	"zag_femina": [["KINO", "FEMINA"], Color(1.0, 0.3, 0.35), 4.6],
 	"zag_krol": [["KEBAB KRÓL", "MAZOWSZA"], Color(1.0, 0.72, 0.12), 2.8],
@@ -479,6 +479,12 @@ const ZBAWICIELA := {
 	"zb_zbawienie": [52.21957, 21.01848],
 	"zb_szarlotka": [52.21971, 21.01863],
 	"zb_po_mszy": [52.21967, 21.01722],
+}
+## The two south-east cafés' stretches of arcade front (landmarks ZBP_ARCADES), each ordered so
+## that its normal points at the square.
+const ZBP_FACES := {
+	"zb_szarlotka": [Vector2(-373.8, 1581.0), Vector2(-372.0, 1571.4)],
+	"zb_zbawienie": [Vector2(-380.7, 1593.2), Vector2(-376.3, 1587.3)],
 }
 ## Nowogrodzka's bars (street-by-street, 2026-11-03): eight parody fascias at the OpenStreetMap
 ## points of the real bars on the strip between Marszałkowska and Bracka (house numbers 4, 10, 11,
@@ -1334,8 +1340,9 @@ func _place_venue(i: int, space: PhysicsDirectSpaceState3D) -> void:
 		widest = maxi(widest, line_px(l))
 	var px := VENUE_PX
 	var w := {}
-	if v["id"] == "plan_c":
-		var edge: Array = MapBuilderStatic.Landmarks.ZBP_PLAN_C_FACE
+	if v["id"] == "plan_c" or ZBP_FACES.has(v["id"]):
+		# The arcade's fascia: a ray from the pavement lands on the old house wall behind it.
+		var edge: Array = ZBP_FACES.get(v["id"], MapBuilderStatic.Landmarks.ZBP_PLAN_C_FACE)
 		var mid: Vector2 = (edge[0] + edge[1]) * 0.5
 		var normal := (edge[0] as Vector2).direction_to(edge[1]).orthogonal()
 		var face := mid + normal * 0.16
