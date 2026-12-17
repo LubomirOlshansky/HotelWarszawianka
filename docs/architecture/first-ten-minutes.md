@@ -43,6 +43,43 @@ One reading slot covers onboarding at rest and in motion. Safety can interrupt a
 
 First10 supplies independent phone and flight eligibility. HUD, input, hints and activity starts consume those facts. QuestBook supplies the shared STORY row. Jobs owns the automatic kiosk pickup and authored left-turn delivery. Janusz remains optional.
 
+## Flow
+
+The states above as one picture. Every arrow is an owner's decision (`first10.gd`, `story_quests.gd`, `activity.gd`, `story_arc.gd`); a guard in the last table protects it.
+
+```mermaid
+flowchart TD
+    A[New career: controls shown] -->|GO| B[Drive, pick up, deliver]
+    A -->|SKIP TOUR| P
+    B -->|paid or abandoned| P[Phone opens, flight still locked]
+    P --> K{Kebabulo: 10 eligible seconds}
+    K -->|rings| R[Ring and offer]
+    K -->|calls manually from STORY| R
+    R -->|accept| C[Chapter run, checkpoint saved]
+    R -->|decline, expire, interrupt| S[One silent SMS in STORY, manual callback]
+    S --> R
+    C -->|win| D[Chapter cleared, result card]
+    C -->|leave| RES[RESUME in STORY]
+    RES --> C
+    C -->|failed or stalled| F{Skip offered after 3 tries or a stall}
+    F -->|retry| C
+    F -->|confirm skip, no credit| D
+    D -->|chapter 1| H[HELI and LISTA open]
+    D -->|DALEJ| N[Next friend starts]
+    D -->|PÓŹNIEJ or JUST DRIVE| S2[Successor SMS, one initial call allowed]
+    H --> N
+    N --> R
+    S2 --> R
+    D -->|from QUESTS| RP[Replay, no new credit]
+```
+
+## Keeping this document true
+
+- A pull request that changes a state, an owner, a saved key or an ordering rule in the tables or the diagram edits this file in the same change. The reviewer checks the diff against the code, not against memory.
+- A new guard goes into the last table with its check name; a removed or renamed check is removed here too. `check_first10`, `check_story_arc`, `check_story_quests` and `check_tajny` are the guards that fail first when this document and the code drift apart.
+- The daily review reads this file when a merged change touches `first10.gd`, `story_quests.gd`, `story_arc.gd`, `tajny_klient.gd` or the phone's STORY row, and logs a finding if the file was not updated.
+- When the order of chapters, the opening rules or the skip rule change, the PR also updates `docs/design/story-structure.md` and says so in its change note.
+
 ## Persistence
 
 The opening contract lives in `intro.opening_rules`. The lesson result is `intro.first_win`, with `1` for paid and `2` for skipped. Migration resolves ambiguous historical result markers using payment facts, preserves chapter credit and records `intro.legacy_flight` for earned flight. First payout and its pending invitation share a transaction, as do chapter settlement and its payment.
