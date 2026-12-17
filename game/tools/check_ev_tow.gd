@@ -834,10 +834,17 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(not story.play("tesla") and t.idle(), "missing story spot cannot start a random tow")
 	t._story_spot = spot
 	var cards := _hud.shown
+	_ok(not story.play("tesla") and t.idle(), "a chapter out of order is refused while the opening is open")
+	var opening_was: Variant = bank.intro.get(QuestBook.StoryArc.TAJNY_KEY)
+	bank.intro[QuestBook.StoryArc.TAJNY_KEY] = QuestBook.StoryArc.TAJNY_DONE  # Tesla is the next chapter
 	_ok(story.play("tesla") and t.run_story == EvTow.STORY_ID and t.job.get("story", false) and t.job.at == sc and t.target == bay_index and _hud.shown == cards,
-			"out-of-order PLAY starts the authored tow quietly")
+			"PLAY starts the authored tow quietly")
 	_ok(not story.play("tesla") and t.phase == Activity.Phase.RUN, "a second tap cannot ring over the tow")
 	t.drop(false)
+	if opening_was == null:
+		bank.intro.erase(QuestBook.StoryArc.TAJNY_KEY)
+	else:
+		bank.intro[QuestBook.StoryArc.TAJNY_KEY] = opening_was
 	_ok(t.idle() and not t._story_run() and bank.intro.get("tajny_no") == 2, "abort clears explicit intent without changing the opening")
 	await _check_airborne_handoff(world, map, bank)
 	t.wallet = _wallet
