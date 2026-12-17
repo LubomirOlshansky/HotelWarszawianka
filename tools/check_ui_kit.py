@@ -60,6 +60,10 @@ BASELINE = {
 # scripts that make a StyleBoxFlat but are not interface: why.
 OUTSIDE = {
     "ui_kit.gd": "the kit itself",
+    # F's spec (2026-12-17): the 3D match looks like his own padel game and never like the city's HUD.
+    "padel3d/match_hud.gd": "the 3D padel's own look",
+    "padel3d/menus.gd": "the 3D padel's own look",
+    "padel3d/menu_icons.gd": "the 3D padel's own look",
 }
 
 # tokens the design doc names; the kit must keep them.

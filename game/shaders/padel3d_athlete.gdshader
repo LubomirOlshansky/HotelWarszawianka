@@ -5,6 +5,11 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 
 uniform sampler2D cloth : source_color, filter_linear_mipmap, repeat_enable;
 
+// The story's people are the same models in other clothes (cast.gd): shirt, trim, hair, skin.
+uniform bool dyed = false;
+uniform vec3 dye_from[4];
+uniform vec3 dye_to[4];
+
 const float ROUGH[6] = {0.83, 0.55, 0.78, 0.57, 0.36, 0.42};
 
 varying flat int kind;
@@ -12,6 +17,20 @@ varying flat int kind;
 void vertex() {
 	kind = int(COLOR.a * 5.0 + 0.5);
 	COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
+	if (dyed) {
+		int d = kind == 2 ? 2 : kind == 1 ? 3 : -1;
+		if (kind == 0) {
+			// By hue alone: a fold in shadow is still the shirt.
+			vec3 hue = COLOR.rgb / max(max(COLOR.r, COLOR.g), max(COLOR.b, 0.001));
+			vec3 shirt = dye_from[0] / max(dye_from[0].r, max(dye_from[0].g, dye_from[0].b));
+			vec3 trim = dye_from[1] / max(dye_from[1].r, max(dye_from[1].g, dye_from[1].b));
+			d = distance(hue, shirt) < distance(hue, trim) ? 0 : 1;
+		}
+		if (d >= 0) {
+			float shade = dot(COLOR.rgb, vec3(0.333)) / dot(dye_from[d], vec3(0.333));
+			COLOR.rgb = dye_to[d] * clamp(shade, 0.35, 1.6);
+		}
+	}
 }
 
 void fragment() {

@@ -106,6 +106,10 @@ func _go() -> void:
 	await _wait(0.3)
 	_want(AudioServer.bus_count == buses, "audio buses were left behind")
 	print("padel3d flow: ", "OK" if _bad == 0 else "%d FAILED" % _bad)
+	# The sound server lets go of the last sounds on its own clock.
+	for i in 12:
+		OS.delay_msec(25)
+		await process_frame
 	quit(0 if _bad == 0 else 1)
 
 

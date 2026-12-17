@@ -276,6 +276,11 @@
 # with the human on autopilot (they end, no stuck rally, real rallies, both pairs win, smashes and
 # glass), an idle human loses 0:2, a tapping one hits, the net / glass / double-bounce rules, the
 # lines in Polish and English; no map (CI too).
+# 3D padel (2026-12-17): `padeldoor` runs game/tools/check_padel_door.gd: the choice of pixel or 3D, one
+# result a visit, an open match back in its own mode, ten visits that leave nothing behind. `padel3dsim`
+# (rules, glass, seeded matches), `padel3dathletes` (feet, reach), `padel3dcamera` (the measured anchors),
+# `padel3dcontrols`, `padel3dmenus` and `padel3dflow` (a whole evening tapped through) run
+# game/tools/check_padel3d_*.gd; no map (CI too).
 # Boat race (2026-11-06): `boatrace` runs game/tools/check_boat_race.gd: the course from water.bin
 # (every ring in open water, in order, the finish last), the boat's pull, turn and banks, a whole race
 # with the four boats driven by the rivals' driver (all finish or drop out, the careful one with no
@@ -2000,6 +2005,13 @@ for s in $want; do
 		# Bitok po 200: the shisha night's lines, votes, door quiz, ticker, pay, the mini-game's rules, the lounge mesh, the places on the real graph.
 		shisha) check shisha '^check_shisha:' --script res://tools/check_shisha.gd ;;
 		padel) check padel '^check_padel:' --script res://tools/check_padel.gd ;;
+		padeldoor) check padeldoor '^padel door:' --script res://tools/check_padel_door.gd ;;
+		padel3dathletes) check padel3dathletes '^padel3d athletes:' --script res://tools/check_padel3d_athletes.gd ;;
+		padel3dcamera) check padel3dcamera '^padel3d camera:' --script res://tools/check_padel3d_camera.gd ;;
+		padel3dcontrols) check padel3dcontrols '^padel3d controls:' --script res://tools/check_padel3d_controls.gd ;;
+		padel3dflow) check padel3dflow '^padel3d flow:' --fixed-fps 30 --script res://tools/check_padel3d_flow.gd ;;
+		padel3dmenus) check padel3dmenus '^padel3d menus:' --script res://tools/check_padel3d_menus.gd ;;
+		padel3dsim) check padel3dsim '^padel3d sim:' --script res://tools/check_padel3d_sim.gd ;;
 		# Nocny spot: the club's cars, lines, clock, pay, the drag's times, the meets and the strip on the real graph.
 		# Fixed step (2026-12-06): every check run here with --fixed-fps 60 calls Fakes.require_fixed_fps
 		# in _initialize (tools/check_fixed_fps.py and its selftest), and two of them, one driven by

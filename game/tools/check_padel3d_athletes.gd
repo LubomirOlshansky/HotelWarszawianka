@@ -83,6 +83,10 @@ func _run() -> void:
 	for e in _errors.slice(0, 25):
 		print("  FAIL ", e)
 	print("padel3d athletes: ", "OK" if _errors.is_empty() else "%d FAILED" % _errors.size())
+	# The sound server lets go of the last sounds on its own clock.
+	for i in 12:
+		OS.delay_msec(25)
+		await process_frame
 	quit(0 if _errors.is_empty() else 1)
 
 

@@ -9,6 +9,7 @@ extends Node
 ## the left and right: a sound from the side of the court comes from that side. Godot's own 3D panning
 ## is much narrower than the original's. All of them go with the node.
 
+const Sfx := preload("res://scripts/sfx.gd")
 const DIR := "res://audio/padel3d/"
 const BUS := &"Padel3D"
 const VOICES := 14
@@ -50,12 +51,7 @@ var _bird := 3.0
 func setup(hall: bool) -> void:
 	_hall = hall
 	_rng.seed = 87
-	var bus := _add_bus(BUS, &"Scene" if AudioServer.get_bus_index(&"Scene") >= 0 else &"Master")
-	for i in SIDES.size():
-		if SIDES[i] != 0.0:
-			var lean := AudioEffectPanner.new()
-			lean.pan = signf(SIDES[i]) * (1.0 - db_to_linear(-absf(SIDES[i])))
-			AudioServer.add_bus_effect(_add_bus(_side_bus(i), BUS), lean)
+	var echoes: Array[AudioEffect] = []
 	if hall:
 		var echo := AudioEffectReverb.new()
 		echo.room_size = 0.62
@@ -64,7 +60,13 @@ func setup(hall: bool) -> void:
 		echo.hipass = 0.12
 		echo.wet = 0.25
 		echo.dry = 1.0
-		AudioServer.add_bus_effect(bus, echo)
+		echoes.append(echo)
+	Sfx.add_scene_bus(BUS, &"Scene" if AudioServer.get_bus_index(&"Scene") >= 0 else &"Master", echoes)
+	for i in SIDES.size():
+		if SIDES[i] != 0.0:
+			var lean := AudioEffectPanner.new()
+			lean.pan = signf(SIDES[i]) * (1.0 - db_to_linear(-absf(SIDES[i])))
+			Sfx.add_scene_bus(_side_bus(i), BUS, [lean])
 	for n: String in TAKES:
 		var all: Array[AudioStream] = []
 		for k in TAKES[n]:
@@ -102,27 +104,12 @@ func _exit_tree() -> void:
 		_umpire.stop()
 	for i in SIDES.size():
 		if SIDES[i] != 0.0:
-			_drop_bus(_side_bus(i))
-	_drop_bus(BUS)
+			Sfx.drop_scene_bus(_side_bus(i))
+	Sfx.drop_scene_bus(BUS)
 
 
 static func _side_bus(i: int) -> StringName:
 	return BUS if SIDES[i] == 0.0 else StringName("%s_%d" % [BUS, i])
-
-
-static func _add_bus(called: StringName, to: StringName) -> int:
-	_drop_bus(called)
-	AudioServer.add_bus()
-	var i := AudioServer.bus_count - 1
-	AudioServer.set_bus_name(i, called)
-	AudioServer.set_bus_send(i, to)
-	return i
-
-
-static func _drop_bus(called: StringName) -> void:
-	var i := AudioServer.get_bus_index(called)
-	if i > 0:
-		AudioServer.remove_bus(i)
 
 
 func set_on(sound: bool, voices: bool) -> void:

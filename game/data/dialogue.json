@@ -9255,6 +9255,7 @@
     ["Pomiń", "Skip", {"only": "skip"}],
     ["kontra", "vs", {"only": "vs"}],
     ["DO TRZECH GEMÓW", "FIRST TO THREE", {"only": "round_quick"}],
+    ["DO DWÓCH GEMÓW", "FIRST TO TWO", {"only": "round_story"}],
     ["TIE-BREAK DO 7", "TIEBREAK TO 7", {"only": "round_tiebreak"}],
     ["PEŁNY MECZ", "FULL MATCH", {"only": "round_full"}],
     ["TRENING", "PRACTICE", {"only": "round_practice"}],

@@ -5,6 +5,7 @@
 extends Node3D
 
 const Motion := preload("res://scripts/padel3d/motion.gd")
+const Cast := preload("res://scripts/padel3d/cast.gd")
 const SHADER := preload("res://shaders/padel3d_athlete.gdshader")
 const TICKS := 120.0
 ## Where the ball sits on the racket face, from the hand: forehand face and backhand face.
@@ -85,7 +86,7 @@ var hop := 0.0
 
 func setup(key: String, moves: Motion) -> void:
 	motion = moves
-	var scene := (load("res://art/padel3d/athletes/%s.glb" % key) as PackedScene).instantiate() as Node3D
+	var scene := (load("res://art/padel3d/athletes/%s.glb" % Cast.model(key)) as PackedScene).instantiate() as Node3D
 	add_child(scene)
 	_bones = scene.find_children("*", "Skeleton3D", true, false)[0]
 	var above := _bones.get_parent() as Node3D
@@ -98,12 +99,14 @@ func setup(key: String, moves: Motion) -> void:
 		var mat := ShaderMaterial.new()
 		mat.shader = SHADER
 		mat.set_shader_parameter("cloth", (m.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture)
+		Cast.dress(key, mat)
 		m.material_override = mat
 		# The bones move far from the rest pose the box was measured in.
 		m.custom_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 4, 4))
 	for i in _bones.get_bone_count():
 		_id[StringName(_bones.get_bone_name(i))] = i
 		_rest[StringName(_bones.get_bone_name(i))] = _bones.get_bone_global_rest(i).origin / size
+	Cast.hat(key, _bones)
 	_feet[0].out = 1
 	_feet[1].out = -1
 	_features.resize(Motion.FEATURES)

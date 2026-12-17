@@ -15,6 +15,7 @@ signal covered(on: bool)
 const PadelMatch := preload("res://scripts/padel_match.gd")
 const Pick := preload("res://scripts/padel_pick.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Lang := preload("res://scripts/lang.gd")
 const COURT3D := "res://scripts/padel3d/match3d.gd"
 const KEY := "padel3d"
 ## Never paid and never a loss, however they end.
@@ -132,7 +133,8 @@ func _play_3d(open: Dictionary) -> void:
 		"settings": kept.get("settings", {}), "streaks": kept.get("streaks", [0, 0, 0]), "best_target": int(kept.get("best", 0))}
 	if story:
 		var them: Array = _info["rivals"]
-		first.merge({"mode": &"story", "partner": _info["partner"], "pair": _info["partner"], "rivals": them})
+		first.merge({"mode": &"story", "partner": _info["partner"], "names_us": "%s / %s" % [Lang.pick("Ty", "You"), _info["partner"]],
+				"names_them": "%s / %s" % them, "players": ["alex", "kuba", "prezes", "zbyszek"]})
 	if not open.is_empty():
 		first["resume"] = {"mode": str(open["mode"]), "games": _info.get("games", open.get("games", [0, 0])), "sets": open.get("sets", [0, 0])}
 	_resuming = not open.is_empty()

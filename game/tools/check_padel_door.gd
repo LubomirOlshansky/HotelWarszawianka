@@ -65,6 +65,12 @@ func _go() -> void:
 	await _ten_visits()
 	if bad == 0:
 		print("padel door: OK")
+	door.queue_free()
+	purse.queue_free()
+	# The sound server lets go of the last sounds on its own clock.
+	for i in 12:
+		OS.delay_msec(25)
+		await process_frame
 	quit(1 if bad > 0 else 0)
 
 

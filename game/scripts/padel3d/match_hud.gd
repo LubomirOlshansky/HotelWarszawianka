@@ -345,7 +345,7 @@ func _font(weight: int) -> Font:
 		if ff.load_dynamic_font(FONT_PATH) == OK:
 			base = ff
 	if base == null:
-		_fonts[weight] = UiKit.font_for(weight)
+		_fonts[weight] = ThemeDB.fallback_font
 		return _fonts[weight]
 	if _wght_tag == 0:
 		_wght_tag = TextServerManager.get_primary_interface().name_to_tag("weight")

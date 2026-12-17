@@ -183,6 +183,13 @@ overrides            quick
 pacing               quick
 packs                quick
 padel                quick
+padel3dathletes      quick
+padel3dcamera        quick
+padel3dcontrols      quick
+padel3dflow          quick
+padel3dmenus         quick
+padel3dsim           quick    slow
+padeldoor            quick
 palacelights         quick
 palmtasting          quick
 panelrule            quick
