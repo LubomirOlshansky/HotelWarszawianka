@@ -139,6 +139,16 @@ func _win(us: int, them: int) -> void:
 	door.court._finish()
 
 
+## Our pair wins points by the simulation's own rules, and the match hears of them as in play.
+func _points(n: int) -> void:
+	var sim: RefCounted = door.court.sim
+	for i in n:
+		sim._events = [] as Array[Dictionary]
+		sim._point(0, &"Double bounce", Vector3.ZERO)
+		for e: Dictionary in sim._events:
+			door.court._on_event(e)
+
+
 func _counting() -> void:
 	# Kuba's match: no title, first to two, one result.
 	await _visit(_info(false, true))
@@ -167,13 +177,15 @@ func _counting() -> void:
 func _coming_back() -> void:
 	# The phone closes the app in the middle of Kuba's match: the door is gone, the save stays.
 	await _visit(_info(false, true))
-	door.court.game.emit(&"story", 0, Vector2i(1, 0), Vector2i.ZERO)
-	_ok(games == [[1, 0]], "each open game of Kuba's match is told to the job")
+	_points(4)
+	_ok(door.court.sim.score.games == Vector2i(1, 0) and games == [[1, 0]], "each open game of Kuba's match is told to the job")
 	var saved := purse.keep.duplicate(true)
 	door.court._on_menu(&"quit_match", {})
 	purse.keep = saved.duplicate(true)
 	await _visit(_info(false, true, {"games": [1, 0]}))
 	_ok(door.court != null and door.court.sim.score.games == Vector2i(1, 0) and door.court.sim.score.service_game == 1, "Kuba's 3D match goes on in 3D at 1:0")
+	_points(4)
+	_ok(games.is_empty() and door.court.sim.score.finished, "the deciding game is not told as an open one: %s" % [games])
 	door.court._on_menu(&"quit_match", {})
 	purse.keep = {}
 	_enter(_info(false, true, {"games": [1, 0]}))
@@ -182,7 +194,8 @@ func _coming_back() -> void:
 	purse.keep = {}
 	await _visit(_info(true, false))
 	door.court._begin(&"full", 2)
-	door.court.game.emit(&"full", 2, Vector2i(3, 2), Vector2i(1, 0))
+	door.court.sim.resume(Vector2i(2, 2), Vector2i(1, 0))
+	_points(4)
 	_ok(games.is_empty(), "free play's open games stay out of the first-to-two save")
 	saved = purse.keep.duplicate(true)
 	door.court._on_menu(&"leave", {})

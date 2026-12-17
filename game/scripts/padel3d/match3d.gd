@@ -105,7 +105,6 @@ var _take_on := true
 var _back_to: StringName = &"pause"
 var _point_hits := 0
 var _matches := 0
-var _games := 0
 var _streaks: Array = [0, 0, 0]
 var _best_target := 0
 ## Returns you have made with "slow first 3 returns" on, and how fast time runs now.
@@ -179,7 +178,6 @@ func _begin(kind: StringName, level: int) -> void:
 	sim = Sim.new(&"practice" if practice else kind, int(info.get("seed", 1)) + _matches * 101, level)
 	_matches += 1
 	_pick_up()
-	_games = sim.score.games.x + sim.score.games.y
 	began.emit(kind, level)
 	tally = Tally.new()
 	_drill = null
@@ -987,6 +985,8 @@ func _on_event(e: Dictionary) -> void:
 			elif e["reason"] == &"game":
 				sound.umpire(&"game")
 				sound.stands(0, true)
+				if not sim.score.finished:
+					game.emit(mode, int(info["level"]), sim.score.games, sim.score.sets)
 			elif e["reason"] == &"match":
 				sound.umpire(&"match", Sound.UMPIRE_AFTER + 0.9)
 			_show_score()
