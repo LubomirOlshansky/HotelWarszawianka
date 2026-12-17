@@ -316,6 +316,9 @@ func _focus_wiring() -> void:
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_expect(src.contains("hud.quest_on = func() -> bool: return activities.focus(_quest_running() or tracking.order_on(quest_pin), missions)"),
 			"main.gd: hud.quest_on is the director's focus (PT-79)" + MOVED)
+	# R17-G3: a roadside kebab asks the director's blockers AND Tajny klient's run (not in stories.defs).
+	_expect(src.contains("jobs.others_busy = _jobs_blocked") and src.contains("return _quest_running() or (tajny != null and tajny.busy())"),
+			"main.gd: jobs.others_busy includes Tajny klient's run (R17-G3)" + MOVED)
 	var at := src.find("func _story_tick()")
 	var body := src.substr(at, 600) if at >= 0 else ""
 	_expect(body.contains("var focus: bool = hud.quest_on.is_valid() and bool(hud.quest_on.call())"),
