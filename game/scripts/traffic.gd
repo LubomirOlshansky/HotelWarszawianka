@@ -518,6 +518,13 @@ const RACE_KNOT_LAST := 30.0
 ## A town car in a junction's curve waits this long for a racer standing across its way before it
 ## goes on (the racer that ran a red is the one in the wrong; the 8 s for other crossing cars stays).
 const KNOT_BOX_WAIT := 2.0
+## A town car in view that has stood KNOT_STILL s (a red light lasts 30 s at most) with no red ahead is in
+## a gridlock: it goes through what is in its way for KNOT_SQUEEZE s, and again every KNOT_AGAIN s.
+const KNOT_STILL := 50.0
+const KNOT_SQUEEZE := 6.0
+const KNOT_AGAIN := 3.0
+## A bus sent to a stop that is still not in its street's kerb lane this far (m) before the line gives the stop up.
+const BUS_LANE_LAST := 12.0
 ## Cars across a junction (`_race_cross`). A racer took a crossing car for a car in its way only
 ## within 7 m, and after 1.5 s of waiting for one no longer: at speed that was a dead
 ## stop or a drive through (the race bench: most of the 382 dead stops). Now, coming to a
@@ -987,6 +994,8 @@ var _ov_tram := 0
 var _ov_tram_moving := 0
 var _ov_tram_spots := {}
 var _ov_tram_still := 0
+## Gridlocks broken (KNOT_STILL), for the checks.
+var knots_broken := 0
 ## The trams (trams.gd), set by the game: cars give way to them.
 var trams: Trams
 ## Spawn slots around the view: edge, position, running total of their weight.
@@ -3419,6 +3428,16 @@ func _drive(d: Driver, dt: float) -> void:
 		_back_begin(d, minf(leader_gap, player_gap))
 	if d.route.is_empty() and not d.held:
 		d.still = d.still + dt if d.v < 0.3 else 0.0
+		if not racer:
+			d.squeeze -= dt  # (a racer's own squeeze runs down in `_race_overtake`)
+		if not racer and d.still > KNOT_STILL and d.squeeze <= 0.0 and d.visible and d.halt_e < 0 and not d.parked and not d.persistent \
+				and not d.ghost and (d.in_conn or _red_ahead(d) == INF):
+			# A gridlock in view (a ring of full queues across short streets: nobody can move, and
+			# a car in view is never released): the one that has stood longest drives through the
+			# car in its way for KNOT_SQUEEZE s, as a racer slips out of a queue (`_overtake`).
+			d.squeeze = KNOT_SQUEEZE
+			d.still = KNOT_STILL - KNOT_AGAIN
+			knots_broken += 1
 	if racer and not d.held and d.v < 1.0:
 		d.race_still += dt
 		if race_debug and fmod(d.race_still, 1.0) < dt:
@@ -5740,6 +5759,11 @@ func _halt_gap(d: Driver, dt: float) -> float:
 		return INF
 	if g < -3.0:
 		# Driven past it (pushed, or put down beyond it): no stop this time.
+		let_go(d)
+		return INF
+	if not d.in_conn and e == d.halt_e and d.lane < graph.e_lanes[e] - 1 and g < BUS_LANE_LAST:
+		# F 2026-12-17 (buses "stand in the middle of the road"): the kerb lane was never free
+		# alongside, and a bus does not stand in an inner lane of a street, blocking it: it drives on.
 		let_go(d)
 		return INF
 	if g < 1.2 and d.v < 0.4:
