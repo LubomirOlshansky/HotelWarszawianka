@@ -11,6 +11,7 @@ extends RefCounted
 ## Add-ons: Beehave and Dialogue Manager not used (a menu, no behaviour and no conversation).
 
 const Rules := preload("res://scripts/phone_rules.gd")
+const PhoneHub := preload("res://scripts/phone_hub.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
@@ -375,9 +376,6 @@ func _next(kind: String, id: String) -> void:
 			match str(current.action):
 				"route":
 					return  # Closing the phone reveals the existing activity route.
-				"complete":
-					if _open_quests(""):
-						return
 				"call", "retry", "resume":
 					if m.get("stories").callback(id):
 						return
@@ -413,9 +411,13 @@ func _story_action(kind: String, id: String) -> void:
 	var story: Variant = m.get("stories")
 	if story == null:
 		return
-	var hub: Control = hud.phone_hub
+	var hub := hud.phone_hub as PhoneHub
+	if hub == null or not hub.is_open():
+		return
 	match kind:
 		"chapters":
+			if hub.app() != "":
+				return
 			_phone_decision("displaced")
 			hub.show_chapters(story.replay_rows())
 		"replay":
@@ -437,6 +439,7 @@ func _story_action(kind: String, id: String) -> void:
 				return
 			if story.skip_current(id, _skip_attempt):
 				_skip_id = ""
+				_skip_attempt = -1
 				hub.close()
 			else:
 				hub.show_skip_confirmation(id, id == StoryArc.TAJNY_KEY, true)

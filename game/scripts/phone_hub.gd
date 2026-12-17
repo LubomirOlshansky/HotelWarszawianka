@@ -496,7 +496,7 @@ func _story_ticket(story: Dictionary) -> void:
 		go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		go.pressed.connect(func() -> void: next_pressed.emit("story", str(story.id)))
 		stack.add_child(go)
-	var chapters := _button("story_chapters", Rules.words("story_chapters"),
+	var chapters := _button("story_chapters", Rules.words("story_look" if action == "complete" else "story_chapters"),
 			UiKit.Kind.PRIMARY if action == "complete" else UiKit.Kind.SECONDARY, 0.0)
 	chapters.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chapters.pressed.connect(func() -> void: next_pressed.emit("chapters", ""))
@@ -533,8 +533,6 @@ func show_chapters(rows: Array[Dictionary]) -> void:
 		b.disabled = not row.playable
 		b.pressed.connect(func() -> void: next_pressed.emit("replay", id))
 	_home_bar()
-	if Gamepad.in_use():
-		_focus_pad()
 
 
 func show_skip_confirmation(id: String, is_opening: bool, blocked := false) -> void:
@@ -556,7 +554,6 @@ func show_skip_confirmation(id: String, is_opening: bool, blocked := false) -> v
 	stack.add_child(confirm)
 	_home_bar()
 	if Gamepad.in_use():
-		_focus_pad()
 		back.grab_focus()
 
 
@@ -564,7 +561,7 @@ func _wrap(words: Array, role: String) -> Label:
 	var label := _label(words, role)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.add_theme_font_size_override("font_size", UiKit.px(14.0, pt))
+	label.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_META, pt))
 	return label
 
 

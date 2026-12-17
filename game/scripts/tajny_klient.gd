@@ -1705,6 +1705,7 @@ func _open_window() -> void:
 
 ## What SZYBA shows, from this run: who won, the winner's line, Kemal's, and the receipt's rows.
 func window_spec() -> Dictionary:
+	var first_finish := _first_finish_due()
 	var order := KebabStand.say("dish_%d" % dish)
 	var sc := KebabStand.say("sauce_%d" % sauce)
 	return {
@@ -1714,8 +1715,8 @@ func window_spec() -> Dictionary:
 		"title": w("result_title"),
 		"order": ["%s · %s" % [order[0], sc[0]], "%s · %s" % [order[1], sc[1]]],
 		"grade": grade_text(grade),
-		"pay": PAY,
-		"respect": RESPECT,
+		"pay": PAY if first_finish else 0,
+		"respect": RESPECT if first_finish else 0,
 		"badges": badges(),
 		"leak": w("leak") if bribe == 1 else [],
 		"light": PalmTastingUi.light_of(clock_node),
@@ -1726,6 +1727,10 @@ func _close_window() -> void:
 	if _window_ui != null and _window_ui.inside:
 		_window_ui.hide_now()
 		_hold_world(false)
+
+
+func _first_finish_due() -> bool:
+	return wallet == null or not StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs)
 
 
 ## SZYBA over: the sticker for good (the queue in the city, the 3D sticker), the pay, KEBAB FM, and
@@ -1739,7 +1744,7 @@ func _window_done(r: Dictionary) -> void:
 	# saved together BEFORE CO DALEJ waits for a tap, so a closed app there can neither replay the
 	# chapter nor pay it twice. `pay` saves the keys written just before it.
 	if wallet != null:
-		var first := not StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs)
+		var first := _first_finish_due()
 		var advances := not replay_run and StoryArc.next_id(wallet.intro, wallet.jobs) == StoryArc.TAJNY_KEY
 		wallet.hold_save()
 		if first:

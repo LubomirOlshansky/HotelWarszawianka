@@ -728,6 +728,13 @@ func _skip_and_replay() -> void:
 	w.intro = {"opening_rules": 1, "first_win": Wallet.FIRST_WIN_SKIPPED}
 	var s := Story.new()
 	s.wallet = w
+	var director := Activities.new()
+	director.wallet = w
+	var world_gates: Array[Array] = []
+	director.player_world_block = func(closing: Activity, air_ok: bool) -> String:
+		world_gates.append([closing, air_ok])
+		return ""
+	s.bind_director(director, null, null)
 	s.tester_skip = func() -> bool: return true
 	var hud := Fakes.Hud.new()
 	var act := FakeAct.new()
@@ -741,6 +748,7 @@ func _skip_and_replay() -> void:
 	_expect("stale chapter cannot skip", not s.skip_current("tesla", 0))
 	_expect("tester can clear a missing opening without an advance",
 			s.skip_current("tajny", 0) and not w.intro.has(Opening.ADVANCE_USED) and s.owed == "tesla" and w.zl == 0)
+	_expect("an idle skip uses the grounded player gate", world_gates == [[null, false]])
 	_expect("offer owns the next chapter's decision", s.callback("tesla") and s.skip_attempt("tesla") == -1)
 	act.withdraw()
 	_expect("second skip qualifies on its own",

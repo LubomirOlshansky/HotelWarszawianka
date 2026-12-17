@@ -64,16 +64,12 @@ static func keys() -> Array:
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
 			"next_garage", "next_garage_sub", "missed", "missed_sub",
 			"k_pin", "k_garage", "k_trip", "b_guide", "b_callback", "story_label", "story_complete", "story_land", "story_missed",
-<<<<<<< ours
 			"story_call", "story_route", "story_underway", "story_resume", "story_retry", "story_look", "story_show", "story_ignore",
-			"k_pickup", "b_view_pickup"]
-=======
-			"story_call", "story_route", "story_underway", "story_resume", "story_retry", "story_show", "story_ignore",
 			"story_chapters", "story_current", "story_prerequisite", "story_skipped", "story_skipped_replay", "story_medal_replay",
 			"story_gold", "story_silver", "story_ended", "story_skip_trouble", "story_skip_retry_title", "story_skip_retry_body",
 			"story_skip", "story_skip_quit", "story_skip_confirm", "story_skip_unlock", "story_skip_commit", "story_skip_back",
-			"story_skip_blocked", "story_skip_next", "story_continue", "story_defer", "story_back"]
->>>>>>> theirs
+			"story_skip_blocked", "story_skip_next", "story_continue", "story_defer", "story_back",
+			"k_pickup", "b_view_pickup"]
 	for a: Array in APPS:
 		k.append("app_" + str(a[0]))
 		k.append("app_%s_sub" % a[0])

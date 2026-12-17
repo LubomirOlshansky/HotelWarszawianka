@@ -1198,7 +1198,7 @@ func _settlement() -> void:
 func _skip_round_trip() -> void:
 	var w := Wallet.new()
 	w.path = _scratch_dir.path_join("skip-round-trip.cfg")
-	w.intro = {"opening_rules": 1, "first_win": Wallet.FIRST_WIN_PAID, "tajny": 2, "tajny_bribe": 1}
+	w.intro = {"opening_rules": 1, Wallet.FIRST_WIN_KEY: Wallet.FIRST_WIN_SKIPPED, "tajny": 2, "tajny_bribe": 1}
 	w.keep = {"run_origin": {"tajny": {"launch": 1, "run": 1}}, "player_choice": 12}
 	w.zl = 140
 	w.respect = 9
@@ -1219,6 +1219,7 @@ func _skip_round_trip() -> void:
 	loaded.path = old_path
 	loaded.load_save()
 	_expect(loaded.loaded_version == Wallet.VERSION and loaded.migrated_from == 0
+			and loaded.intro.get(Wallet.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED
 			and StoryArc.is_skipped("tajny", loaded.intro) and not StoryArc.is_done("tajny", loaded.intro, loaded.jobs)
 			and First10.heli_available(loaded) and not Tajny.is_due(loaded) and not loaded.intro.has(Tajny.STAGE_KEY)
 			and loaded.intro.has(Tajny.ADVANCE_USED) and loaded.intro.has(Tajny.BRIBE_USED)

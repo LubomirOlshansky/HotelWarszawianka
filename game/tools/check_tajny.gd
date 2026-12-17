@@ -475,6 +475,17 @@ func _window_exits() -> void:
 	spec = t0.window_spec()
 	_expect(not bool(spec["won"]) and (spec["leak"] as Array).size() == 2, "SZYBA: Kebabulo won; the taken bribe's leak line")
 	_expect((spec["badges"] as Array).size() == 2, "SZYBA: the camera's and the sellout's badges (%d)" % (spec["badges"] as Array).size())
+	var replay_wallet := Wallet.new()
+	replay_wallet.persistent = false
+	t0.wallet = replay_wallet
+	t0.replay_run = true
+	replay_wallet.intro[StoryArc.SKIP_KEY + StoryArc.TAJNY_KEY] = 1
+	_expect(t0.window_spec().pay == Tajny.PAY, "a skipped opening still has its first earned payout")
+	Tajny.settle(replay_wallet.intro, true)
+	spec = t0.window_spec()
+	_expect(spec.pay == 0 and spec.respect == 0, "an earned replay advertises no first-time payout")
+	t0.wallet = null
+	replay_wallet.free()
 	t0.free()
 	var drawn: Array[bool] = []
 	var car := Node3D.new()

@@ -8166,6 +8166,7 @@
     ["Zadanie w toku", "Chapter in progress", {"only": "story_underway"}],
     ["WRÓĆ DO ZADANIA", "RESUME", {"only": "story_resume"}],
     ["SPRÓBUJ PONOWNIE", "RETRY", {"only": "story_retry"}],
+    ["ZOBACZ W HISTORII", "VIEW STORY", {"only": "story_look"}],
     ["ROZDZIAŁY", "CHAPTERS", {"only": "story_chapters"}],
     ["W TOKU", "CURRENT", {"only": "story_current"}],
     ["Najpierw: %s", "First: %s", {"only": "story_prerequisite"}],

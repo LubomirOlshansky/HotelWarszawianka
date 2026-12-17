@@ -235,9 +235,10 @@ func _story_ticket() -> void:
 		await process_frame
 		var commit := hub.find_child("skip_commit", true, false) as Button
 		var back := hub.find_child("skip_back", true, false) as Button
+		var confirmation := hub.find_child("skip_confirmation", true, false) as Control
 		_expect(commit != null and back != null and commit.size.y >= 44.0 and back.size.y >= 44.0,
 				"skip confirmation has two explicit safe-size actions")
-		_expect(hub.find_child("skip_confirmation", true, false).size.x <= hub.safe.size.x,
+		_expect(confirmation != null and confirmation.size.x <= hub.safe.size.x,
 				"the opening skip ticket fits a narrow handset")
 		hub.close()
 	_expect(tapped == [["story", "tesla"], ["story", "tesla"]], "the same chapter receives CALL in both languages")
@@ -259,6 +260,14 @@ func _story_ticket() -> void:
 	var finale := Rules.model({"story": {"id": "", "n": 7, "of": 7, "action": "complete", "earned": 6}})
 	_expect("6/7" in str(finale.story.title[1]) and finale.story.title != Rules.words("story_complete"),
 			"the skipped finale shows the earned count")
+	hub.show_home(finale)
+	var view_story := hub.find_child("story_chapters", true, false) as Button
+	var view_words := Rules.words("story_look")
+	_expect(view_story != null and view_story.text == Lang.pick(view_words[0], view_words[1]),
+			"the finale keeps the localized VIEW STORY action")
+	if view_story != null:
+		view_story.pressed.emit()
+		_expect(tapped.back() == ["chapters", ""], "VIEW STORY opens Chapters")
 	hub.close()
 	hub.queue_free()
 	Lang.set_code(old_language)
