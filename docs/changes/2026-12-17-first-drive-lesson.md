@@ -9,7 +9,3 @@
 
 ## Decisions
 - none: uses the hud.coach family and first10.gd owners.
-
-## Checks
-
-check_hud, check_first10, check_ui_kit; the sequence and the phone-only risks are in the PR.
