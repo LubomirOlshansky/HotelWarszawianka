@@ -1873,7 +1873,7 @@ func _tap(hud: CanvasLayer, index: int) -> bool:
 	return true
 
 
-## Kebabulo has already been told no once. A competing ring must leave his last chance intact.
+## A competing ring closes Kebabulo's offer and leaves his chapter available in STORY.
 func _displaced_offer() -> void:
 	var hud := _hud()
 	var d := Activities.new()
@@ -1884,8 +1884,8 @@ func _displaced_offer() -> void:
 	root.add_child(tajny.dialogue_node)
 	tajny.wallet = Wallet.new()
 	tajny.wallet.persistent = false
-	tajny.wallet.intro[Tajny.NO_KEY] = 1
 	tajny.add_child(tajny.wallet)
+	d.wallet = tajny.wallet
 	tajny._beacon = Node3D.new()
 	tajny.add_child(tajny._beacon)
 	tajny.active = true
@@ -1900,17 +1900,27 @@ func _displaced_offer() -> void:
 	_expect(tajny.phase == Activity.Phase.OFFER and hud.card_is(tajny), "slot: Kebabulo's offer is up")
 	other.ring()
 	_expect(tajny.idle() and hud.card_is(other), "slot: the new ring takes over Kebabulo's offer")
-	_expect(tajny.declines == 1 and hud.toasts.is_empty(), "slot: Kebabulo's displaced offer spends no decline and shows no toast")
+	_expect(tajny.declines == 0 and hud.toasts.is_empty(), "slot: Kebabulo's displaced offer spends no decline and shows no toast")
 	_expect(not decisions.is_empty() and decisions.back() == "displaced" and not decisions.has("refused"),
 			"slot: the offer decision records displacement")
-	_expect(tajny._due < INF, "slot: Kebabulo still has a retry scheduled")
+	_expect(Tajny.calls_stopped(tajny.wallet.intro), "slot: Kebabulo stays quiet after his offer is displaced")
+	hud.press(1)
+	var stories := Stories.new()
+	stories.wallet = tajny.wallet
+	stories.bind_opening(tajny.call_now)
+	var row := stories.phone_story([], d.inbox())
+	_expect(row.action == "call" and row.text == StoryArc.hook(StoryArc.TAJNY_KEY, "sms") and not row.missed,
+			"slot: the displaced offer leaves Kebabulo's callable SMS in STORY")
+	_expect(stories.callback(StoryArc.TAJNY_KEY) and tajny.phase == Activity.Phase.OFFER and hud.card_is(tajny),
+			"slot: calling from STORY reopens Kebabulo's offer")
+	stories.free()
 	tajny.dialogue_node.free()
 	tajny.free()
 	other.free()
 	hud.free()
 
 
-## Zuzia shows her offer in one step. Dispatch must reach the inbox before the new card takes over.
+## Zuzia's direct offer clears the slot without recording a missed call for dispatch.
 func _direct_offer_slot() -> void:
 	var hud := _hud()
 	var d := Activities.new()
@@ -1932,9 +1942,7 @@ func _direct_offer_slot() -> void:
 			trend.places[str(stop["place"])] = Vector2.ZERO
 	_expect(trend.kawa_ring() and rescue.idle() and hud.card_is(trend) and trend.phase == Activity.Phase.OFFER,
 			"slot: the direct Coffee Run offer sets aside a ringing dispatch call")
-	var missed := d.inbox()
-	_expect(not missed.is_empty() and str(missed.back()["tag"]) == rescue.tag and int(missed.back()["kind"]) == OfferSlot.Kind.RESCUE,
-			"inbox: the set-aside dispatch call is available to call back")
+	_expect(d.inbox().is_empty(), "inbox: setting dispatch aside leaves the missed-call inbox empty")
 	trend.direct_offer.emit()
 	_expect(hud.card_is(trend) and trend.phase == Activity.Phase.OFFER, "slot: a direct offer keeps its own card")
 	hud.press(1)

@@ -3,6 +3,7 @@
 ## Backlog
 - fixed: A boat race the tester cannot win blocked the whole main line.
 - found: other chapters have no automatic failure or stall hook for the skip offer yet (build 22)
+- found: story_miss (the SMS window after a declined story call) follows the wall clock, not the game clock, so it runs while the game is paused or closed (audit note on #1639)
 
 ## Roadmap
 - added: Chapter skip and replay (wallet v4, skip grants no credit)

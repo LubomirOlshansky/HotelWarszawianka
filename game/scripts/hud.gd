@@ -297,6 +297,8 @@ var pause_menu: Control
 var _paused_away: Array[Node] = []
 ## The screen standing alone over the HUD (`stand_alone`), or null.
 var _alone: CanvasItem = null
+## Screens that stand alone beneath the one on top (the garage under Settings), oldest first.
+var _alone_under: Array[CanvasItem] = []
 var _zoom_out_button: Button
 var _zoom_in_button: Button
 var _radio_button: Button
@@ -717,6 +719,14 @@ void fragment() {
 var _minimap: Control
 var _mini_content: Node2D
 var _mini_mesh: ArrayMesh
+## --exp=localminimap only. Index the same finished triangles so long rivers, tunnel dashes
+## and the edge keep their original coverage and paint order. One mesh lasts at least 120 m.
+const MINI_CELL := 160.0
+const MINI_MARGIN := 120.0
+var _mini_cells: Dictionary[Vector2i, PackedInt32Array] = {}
+var _mini_vertices := PackedVector2Array()
+var _mini_colours := PackedColorArray()
+var _mini_origin := Vector2.INF
 var _mini_clip: ShaderMaterial
 var _mini_overlay: Control
 var _mini_radius := 48.0
@@ -916,6 +926,7 @@ func _on_resize() -> void:
 	_screen = get_viewport().get_visible_rect().size
 	_safe = ScreenPoints.measure(_screen)["safe"]
 	settings_panel.safe = _safe
+	pause_menu.safe = _safe  # an open Pause rebuilds from this, not from the size it was opened at
 	if _history_panel != null:
 		_size_history()
 	if full_map != null:
@@ -3882,7 +3893,7 @@ func _over_panel(p: Vector2) -> bool:
 # --- the minimap -----------------------------------------------------------------------------
 
 ## `outline` and `outside`: the map's shape (map north; empty: the bounds' rectangle).
-func setup_minimap(data: Dictionary, outline := PackedVector2Array(), outside: Array[Rect2] = []) -> void:
+func setup_minimap(data: Dictionary, outline := PackedVector2Array(), outside: Array[Rect2] = [], local := false) -> void:
 	_map_data = data
 	_map_outline = outline
 	_map_outside = outside
@@ -3902,7 +3913,7 @@ func setup_minimap(data: Dictionary, outline := PackedVector2Array(), outside: A
 		_map_outline = PackedVector2Array([_map_bounds.position, Vector2(_map_bounds.end.x, _map_bounds.position.y),
 				_map_bounds.end, Vector2(_map_bounds.position.x, _map_bounds.end.y)])
 	await LoadYield.tick("minimap start")
-	_mini_mesh = _minimap_mesh(data)
+	_mini_mesh = _minimap_mesh(data, local)
 	await LoadYield.tick("minimap mesh")
 	var outline_now := _map_outline
 	var outside_now := _map_outside.duplicate()
@@ -3914,7 +3925,9 @@ func setup_minimap(data: Dictionary, outline := PackedVector2Array(), outside: A
 	_mini_clip.set_shader_parameter("night", _night)
 	_mini_content = Node2D.new()
 	_mini_content.material = _mini_clip
-	_mini_content.draw.connect(func(): _mini_content.draw_mesh(_mini_mesh, null))
+	_mini_content.draw.connect(func() -> void:
+		if _mini_mesh != null:
+			_mini_content.draw_mesh(_mini_mesh, null))
 	_minimap.add_child(_mini_content)
 	_mini_overlay = Control.new()
 	_mini_overlay.size = _minimap.size
@@ -3933,6 +3946,9 @@ func update_minimap(car_xz: Vector2, car_yaw: float, view_yaw: float, speed := -
 		_mini_reach = lerpf(_mini_reach, want, 1.0 - exp(-get_process_delta_time() / MINI_ZOOM_S))
 		_mini_scale = _mini_radius / _mini_reach
 	var s := _mini_scale
+	if not _mini_cells.is_empty() and car_xz.distance_squared_to(_mini_origin) >= MINI_MARGIN * MINI_MARGIN:
+		_mini_mesh = _local_minimap(car_xz)
+		_mini_content.queue_redraw()
 	_mini_car = car_xz
 	_mini_yaw = view_yaw
 	_mini_content.rotation = view_yaw
@@ -3952,7 +3968,7 @@ func update_minimap(car_xz: Vector2, car_yaw: float, view_yaw: float, speed := -
 ## first the off-map ground (OFF_MAP: a frame round the bounds and each part left outside), and
 ## no park, street or tunnel triangle whose middle lies in a part left outside; the edge runs
 ## round the map's outline (an L since map north), not the bounds.
-func _minimap_mesh(data: Dictionary) -> ArrayMesh:
+func _minimap_mesh(data: Dictionary, local: bool) -> ArrayMesh:
 	var s := _mini_base_scale
 	var verts := PackedVector2Array()
 	var cols := PackedColorArray()
@@ -4061,6 +4077,67 @@ func _minimap_mesh(data: Dictionary) -> ArrayMesh:
 			for k in 24:
 				tri.call(centre, centre + Vector2.from_angle(TAU * k / 24.0) * 2.8 * pt,
 						centre + Vector2.from_angle(TAU * (k + 1) / 24.0) * 2.8 * pt, Color("#c9a24a"))
+	if local:
+		_index_minimap(verts, cols)
+		return null  # the first position arrives in update_minimap
+	return _mini_surface(verts, cols)
+
+
+## Index in mesh coordinates. Each tile keeps offsets into the one vertex pool, including
+## triangles that cross the tile without having a vertex inside it.
+func _index_minimap(verts: PackedVector2Array, cols: PackedColorArray) -> void:
+	_mini_vertices = verts
+	var unit := MINI_CELL * _mini_base_scale
+	for i in range(0, verts.size(), 3):
+		_mini_colours.append(cols[i])
+		var lo := Vector2i((verts[i].min(verts[i + 1]).min(verts[i + 2]) / unit).floor())
+		var hi := Vector2i((verts[i].max(verts[i + 1]).max(verts[i + 2]) / unit).floor())
+		for x in range(lo.x, hi.x + 1):
+			for y in range(lo.y, hi.y + 1):
+				var cell := Vector2i(x, y)
+				if not _mini_cells.has(cell):
+					_mini_cells[cell] = PackedInt32Array()
+				_mini_cells[cell].append(i)
+
+
+## A square enclosing the fastest zoom at any rotation, plus travel before the next refresh.
+## Sort and deduplicate the offsets to draw each triangle exactly once in its original order.
+func _local_minimap(at: Vector2) -> ArrayMesh:
+	_mini_origin = at
+	var reach := Vector2.ONE * (MINI_REACH_FAST + MINI_MARGIN)
+	var lo := Vector2i(((at - reach) / MINI_CELL).floor())
+	var hi := Vector2i(((at + reach) / MINI_CELL).floor())
+	var ids := PackedInt32Array()
+	for x in range(lo.x, hi.x + 1):
+		for y in range(lo.y, hi.y + 1):
+			var cell := Vector2i(x, y)
+			if _mini_cells.has(cell):
+				ids.append_array(_mini_cells[cell])
+	if ids.is_empty():
+		return null
+	ids.sort()
+	var verts := PackedVector2Array()
+	var cols := PackedColorArray()
+	verts.resize(ids.size() * 3)
+	cols.resize(verts.size())
+	var prev := -1
+	var n := 0
+	for i in ids:
+		if i == prev:
+			continue
+		prev = i
+		var colour := _mini_colours[i / 3]
+		for j in 3:
+			verts[n] = _mini_vertices[i + j]
+			cols[n] = colour
+			n += 1
+	verts.resize(n)
+	cols.resize(n)
+	return _mini_surface(verts, cols)
+
+
+## Both minimaps submit a single canvas draw under the same circular night shader.
+func _mini_surface(verts: PackedVector2Array, cols: PackedColorArray) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
@@ -6096,10 +6173,28 @@ func open_pause(model: Dictionary) -> void:
 ## Screens v3 (mocks 7 and 8): the pause screen and the settings stand alone over the dimmed city;
 ## the driving HUD goes until `screen` hides again, then what was showing comes back.
 func stand_alone(screen: CanvasItem) -> void:
+	# A screen that opens over another alone one (Settings from the full map over the garage) takes the
+	# HUD's suppression; the one beneath is remembered and gets it back when this one closes (daily
+	# review 2026-12-17 gameplay #2). Its own hide, caused by `_alone_enforce`, is not a close.
+	if _alone != null and is_instance_valid(_alone) and _alone != screen and not _alone_under.has(_alone):
+		_alone_under.append(_alone)
+	_alone_under.erase(screen)
 	_alone_restore()
 	_alone = screen
 	_alone_enforce()
-	screen.visibility_changed.connect(func() -> void: if not screen.visible: _alone_restore(), CONNECT_ONE_SHOT)
+	screen.visibility_changed.connect(_alone_hidden.bind(screen), CONNECT_ONE_SHOT)
+
+
+## `screen` hid: if it is the one standing alone, the HUD comes back, or the screen beneath it takes over again.
+func _alone_hidden(screen: CanvasItem) -> void:
+	if screen.visible or screen != _alone:
+		return
+	_alone_restore()
+	while not _alone_under.is_empty():
+		var under: CanvasItem = _alone_under.pop_back()
+		if is_instance_valid(under) and under.visible:
+			stand_alone(under)
+			return
 
 
 ## While a screen stands alone the HUD keeps processing (toasts end, cards come and go, the layout

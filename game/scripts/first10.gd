@@ -21,7 +21,7 @@ extends Node
 ## | --- | --- | --- |
 ## | finger | 0:05 | the ghost finger (hud.gd) after FINGER_IDLE s with no touch or key; it goes at the first one |
 ## | stand | 0:10 | the edge arrow to the first kebab stand on Marszałkowska (jobs.gd FIRST_STAND), straight ahead of the start (START), until an order starts or LURE_LATEST (then one toast: the kebab will wait, step 1) |
-## | order | 0:15 | --first10 only: that stand's guided order (~250 m straight on up Marszałkowska, jobs.gd `pin_first`) |
+## | order | 0:15 | that stand's guided order (~375 m, left at Świętokrzyska, jobs.gd `pin_first`) |
 ## | choice | ~1:30 | CHOICE_AFTER s after the first delivery (or the kebab let go), CHOICE_LATEST at the latest, when calls may ring (hud.gd `call_ok`): Janusz z Paszatem rolls up and stops behind the car (rivals.gd `call_first`, no prompt), then the choice card (her face, the route and the reward; START RACE gold, RIDES, FLY, ✕). START RACE starts the race at once; any other answer sends her off (no cooldown) and its pick is introduced; JUST DRIVE (or no answer in CHOICE_LIFE s) is never asked again |
 ## | race | intro | Janusz z Paszatem rolls up behind and flashes (rivals.gd `call_first`), once: refused, she joins the others on the map; START RACE on the choice card has made it already |
 ## | trap | intro | the police's scripted first contact (police.gd), armed by the race; without one the director arms it |
@@ -727,6 +727,10 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 				var ring: Vector3 = jobs.stand_ring(_stand)
 				print("first10: the first win's stand %d, its ring %.0f m from the start (%.0f, %.0f)" % [_stand,
 						Vector2(ring.x, ring.z).distance_to(START), ring.x, ring.z])
+	elif (not guide and jobs != null and wallet != null and int(wallet.intro.get(FIRST_WIN_KEY, 0)) == Wallet.FIRST_WIN_SKIPPED
+			and not Wallet.first_success(wallet)):
+		# Continue with the stand's short-order ticket while keeping the completed lesson skipped.
+		jobs.pin_first(jobs.first_stand())
 	if guide:
 		fired = restored(wallet.intro)
 		for id: String in fired:
@@ -1020,11 +1024,18 @@ func _to_phase(p: String) -> void:
 	if missions != null and "lesson_hold" in missions:
 		missions.lesson_hold = p != ""
 	if m is Object and m.has_method("withdraw") and p != "pickup":
-		for id: String in ["fm_pickup", "fm_wait"]:  # Astra round 2 R13: no pickup line after the pickup
+		for id: String in phase_end_withdrawals(fired.has("lure")):  # Astra round 2 R13: no pickup line after the pickup
 			var w: Array = FirstSteps.words(id)
 			m.withdraw("toast:%s\n%s" % [w[0], w[1]])
 	print("first10: first minute %s at %.1f s" % [p if p != "" else "over", t])
 	beat.emit("fm_" + (p if p != "" else "over"), "met", t)
+
+
+## The first-minute lines a phase change takes back. The lure's own "the kebab will wait" line
+## (`fm_wait`) is the last word of a let-go pickup: it survives the `_to_phase("")` that ends it
+## (daily review 2026-12-17 gameplay #3), where the arrow's line `fm_pickup` goes.
+static func phase_end_withdrawals(lured: bool) -> Array[String]:
+	return ["fm_pickup"] if lured else ["fm_pickup", "fm_wait"]
 
 
 ## The first minute runs a guided step: main.gd holds the optional hints (hints.gd) meanwhile.

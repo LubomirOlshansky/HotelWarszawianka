@@ -906,6 +906,8 @@ func _b_look() -> void:
 	_ok(not director.may_start(tj) and director.current() == other, "the director refuses the job while another activity is on")
 	_ok(_quiet(1.1), "no card while another activity is on")
 	other.finish()
+	# Finishing the other activity schedules Kuba's call. Keep this timing check on the roadside slot.
+	_calls_off()
 	_rested()
 	_ok(_until_phase(Activity.Phase.OFFER, 0.6), "the card is back when the other activity is over")
 	_press(1)
@@ -926,7 +928,8 @@ func _b_look() -> void:
 	tj._played = p0 + 239.0
 	_ok(_quiet(0.4), "239 s after the offer: none")
 	tj._played = p0 + 241.0
-	_ok(_until_phase(Activity.Phase.OFFER, 0.6), "241 s after the offer: the card")
+	_ok(_until_phase(Activity.Phase.OFFER, 0.6) and int(tj.order.get("slot", -1)) == 0,
+			"241 s after the offer: the same slot's card")
 	# After a ✕ 2.5 s of rest, after a skip none.
 	_press(0)
 	_abort()
@@ -1027,10 +1030,11 @@ func _c_request() -> void:
 	_req()
 	var b0 := hud.broadcast
 	hud.show_card("INNA", "…", PackedStringArray(["OK"]), Color.RED)
+	var foreign_card := hud.card
 	_press(0)
 	_ok(hud.broadcast == b0 + 1 and _is_phase(Activity.Phase.OFFER), "a press of the other card goes to every listener, the request is still on")
-	_ok(_stays(Activity.Phase.OFFER, 9.9), "and still on 9.9 s after")
-	_ok(_until_idle(0.2), "its 10 s run out to idle")
+	_frame()
+	_ok(_idle() and hud.card == foreign_card, "the covered request withdraws on the next frame and leaves the other card up")
 	_mark("C")
 
 
