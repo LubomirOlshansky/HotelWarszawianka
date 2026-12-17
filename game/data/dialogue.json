@@ -7985,7 +7985,7 @@
     ["SZUKAJ STARTU", "TRY AGAIN", {"only": "retry_button"}],
     ["JEŻDŻĘ", "JUST DRIVE", {"only": "retry_exit"}],
     ["Łuber · od %d zł", "Give a lift · from %d zł", {"only": "choice_ride"}],
-    ["Lot · kaseta na dachu BUW", "Fly · a mixtape on the BUW roof", {"only": "choice_fly"}],
+    ["Lot ratunkowy", "Helicopter rescue", {"only": "choice_fly"}],
     ["NASTĘPNY: %s · %d zł", "Next: %s · %d zł", {"only": "next_rival"}],
     ["%s czeka w kole", "%s waits in the ring", {"only": "next_waits"}],
     ["Najpierw zgub policję, potem rewanż.", "Lose the police first, then the rematch.", {"only": "rematch_chase"}],

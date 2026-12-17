@@ -118,16 +118,21 @@ func _run() -> void:
 			"a different nearby target discards the old geometry and searches immediately")
 	# 5.
 	var activity_ids := hud.route_ids
-	hud.set_minimap_route(hud.route, Color.RED, "jobs", activity_ids)
+	hud.set_minimap_route(hud.route, Color.RED, "jobs", activity_ids, markers.target_generation)
 	_frames(tr, 1)
 	_expect(tr.shown_route() == hud.route and tr.shown_ids() == activity_ids and activity_ids.size() == hud.route.size(),
-			"an activity's points and lane ids reach the shared guide")
-	hud.set_minimap_route(PackedVector2Array([car, car + Vector2(50, 0)]), Color.RED, "jobs")
-	_frames(tr, 120)
-	_expect(hud.route_owner == "jobs" and hud.route.size() == 2, "a delivery's route wins (%s)" % hud.route_owner)
-	hud.clear_minimap_route("jobs")
-	_frames(tr, 70)
-	_expect(hud.route_owner == TargetRoute.OWNER and hud.route.size() >= 3, "the target's route comes back when the delivery's goes (%s)" % hud.route_owner)
+			"the current activity leg supplies its points and lane ids")
+	var stale_generation := markers.target_generation
+	var next_goal := nearby + Vector2(2, 0)
+	markers.set_target(next_goal, Color.BLUE, "next activity leg close to the previous door")
+	_expect(float(tr.leg().left) < 0.0, "a new leg has no old road distance even before the guide ticks")
+	_frames(tr, 1)
+	_expect(hud.route_owner == TargetRoute.OWNER and not hud.route.is_empty() and hud.route[-1] == next_goal,
+			"a stale activity route with a nearby endpoint yields immediately")
+	hud.set_minimap_route(PackedVector2Array([car, car + Vector2(50, 0)]), Color.RED, "jobs", PackedInt32Array(), stale_generation)
+	_frames(tr, 1)
+	_expect(hud.route_owner == TargetRoute.OWNER and not tr.shown_route().is_empty(),
+			"a stale distant route cannot suppress a replacement search")
 	# 6.
 	hud.flying = true
 	_frames(tr, 2)
@@ -176,8 +181,8 @@ func _run() -> void:
 				% [length, car.distance_to(goal), pts.size(), ms])
 		quit(0)
 	else:
-		for p in problems:
-			print("check_target_route: %s" % p)
+		for p: String in problems.slice(0, 30):
+			print("FAIL: " + p)
 		print("check_target_route: FAIL (%d problems)" % problems.size())
 		quit(1)
 
@@ -217,6 +222,26 @@ func _missed_turn(map: Node3D) -> void:
 	slot.project(hud.car_at)
 	_expect(tr.guide.x > hud.car_at.x and is_equal_approx(tr.road_m, slot.total() - slot.along),
 			"the arrow aims along the new road and the trip metres come from the slot's walk")
+	var goal := hud.markers.destination
+	hud.car_at = Vector2(90, 0)
+	var authored := PackedVector2Array([Vector2(90, 0), Vector2(100, 0), Vector2(100, 150), goal])
+	var corner := RouteTrack.new(graph)
+	corner.set_route(authored, PackedInt32Array())
+	corner.project(Vector2(108, 0))
+	_expect(corner.seg == 0 and tr._leaving(corner, Vector2.RIGHT),
+			"a projection tied at the corner reads the outgoing road for a missed turn")
+	hud.set_minimap_route(authored, Color.RED, "ride", PackedInt32Array(), hud.markers.target_generation,
+			Vector3.INF, "", true)
+	tr.tick(0.05)
+	for x in range(91, 124):
+		hud.car_at = Vector2(x, 0)
+		tr.tick(0.05)
+	_expect(hud.route_owner == TargetRoute.OWNER and tr.guide.x > hud.car_at.x and tr.road_m > 0.0,
+			"an ordinary ride replans when the car misses the turn")
+	hud.set_minimap_route(authored, Color.RED, "gps waypoint", PackedInt32Array(), hud.markers.target_generation)
+	tr.tick(0.05)
+	_expect(hud.route_owner == "gps waypoint" and tr.shown_route() == authored,
+			"an intentional GPS waypoint keeps its authored line")
 	tr.free()
 	hud.free()
 
@@ -250,7 +275,10 @@ func _bridge_goal(data: Dictionary) -> void:
 		var s := maxf(0.0, float(lower[2]) - 12.0)
 		hud.car_at = graph.point_at(e, s)
 		hud.heading = graph.direction(e, s)
-		var tr := TargetRoute.new(hud, graph)
+		var tr := TargetRoute.new(hud, graph, func() -> Vector3: return Vector3(at.x, level, at.y))
+		var origin := tr._line.snap_car(at, Vector2.ZERO, level)
+		_expect(not origin.is_empty() and graph.e_dk[int(origin[0])] < 0,
+				"a route starting beneath the deck snaps to the ground lane")
 		hud.markers.set_target(at, Color.ORANGE, "under a bridge", false, true, level)
 		tr.tick(0.05)
 		var goal_edge := tr._line._e
