@@ -2051,6 +2051,9 @@ for s in $want; do
 		# Vipkac's two questlines on the kit: the words, the rules, both runs with stand-ins, the queue, the wiring.
 		vipkac) check vipkac '^check_vipkac:' --script res://tools/check_vipkac.gd ;;
 		chairrace) check chairrace '^chair_race:' --script res://tools/check_chair_race.gd ;;
+		# Circle Back, the 3D floor (2026-12-17): the race replays the original's seven probes tick for tick
+		# from tools/fixtures/chair3d/probes.json and its stated outcomes (nitro, kick, panel); no map.
+		chair3dsim) check chair3dsim '^chair3d sim:' --script res://tools/check_chair3d_sim.gd ;;
 		drift) check drift '^check_drift:' --script res://tools/check_drift.gd ;;
 		drift-event) check drift-event '^check_drift_event:' --fixed-fps 60 --script res://tools/check_drift_event.gd ;;
 		# Za deckami, stage A: the DJ game's rules, tracks and tuning; four bots against the design's targets.
