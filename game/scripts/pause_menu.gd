@@ -159,7 +159,7 @@ static func _current_task(m: Node, hud: CanvasLayer, current: Activity, pin: Dic
 			return now
 		# Compatibility with the HUD's label-backed status API. The activity's publication flag
 		# distinguishes a covered status from the stale text of an ended run.
-		if current != null and current._status_up and hud._status_title != null:
+		if current != null and current._status_up and hud.get("_status_hint") is Label and hud._status_title != null:
 			var details := PackedStringArray()
 			for field: Label in [hud._status_hint, hud._status_clock, hud._status_badge]:
 				if not field.text.strip_edges().is_empty():

@@ -717,6 +717,7 @@ func _run() -> void:
 	var states := 0
 	for screen in SCREENS:
 		states += await _check_screen(screen)
+	await _check_auto_tier()
 	_check_kit_font()
 	_check_android_points()
 	_check_quiet_driving()
@@ -745,6 +746,34 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_hud: %d problems" % problems.size())
 		quit(1)
+
+
+## Both Auto options use the selected language on open and when the tier changes.
+func _check_auto_tier() -> void:
+	var vp := SubViewport.new()
+	vp.size = SCREENS[2]
+	vp.disable_3d = true
+	root.add_child(vp)
+	var old_lang := Lang.code
+	for lang: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(lang)
+		var panel := Hud.SettingsPanel.new()
+		vp.add_child(panel)
+		var high: Array = Hud.SettingsPanel.QUALITY[3]
+		var medium: Array = Hud.SettingsPanel.QUALITY[2]
+		panel.open({"quality": 0, "auto": high[1]})
+		for tier: Array in [high, medium]:
+			panel.sync({"quality": 0, "auto": tier[1]})
+			await process_frame
+			var expected := "Auto · %s" % Lang.pick(str(tier[0]), str(tier[1]))
+			for group: String in ["preset", "quality"]:
+				var button: Button = panel._groups[group][0]
+				var label := button.get_child(0) as Label
+				if label.text != expected:
+					problems.append("PT-101: Auto on %s in %s reads '%s', expected '%s'" % [group, lang, label.text, expected])
+		panel.free()
+	Lang.set_code(old_lang)
+	vp.free()
 
 
 ## Nav rethink 2026-12-13 (Balanced look): the minimap's route is one solid line cut at the rim,
@@ -936,6 +965,10 @@ func _fixed_geometry(hud: Hud, screen: Vector2i) -> void:
 			hud.show_status("Door", "", "265 m", "", 0.0, Color.WHITE, "", {}, "", false, {"owner": 1, "goal": Vector2(12, 20)})
 			if hud.status_now().metres != 265:
 				problems.append("new door inherited the previous road distance")
+			hud.show_status("Wait", "1:00", "0:10", "", 0.0, Color.WHITE, "", {}, "", false, {"owner": 1, "goal": Vector2(12, 20)})
+			hud.status_metres(1, 343, Vector2(12, 20))
+			if hud.status_now().distance != "0:10":
+				problems.append("route distance replaced the wait timer")
 			hud.press_abort()
 			hud.show_status("Jars", "", "40 m", "", 0.6, Color.WHITE, "", {"jars": [3, 5]})
 			if hud.abort_armed() or hud._status_clock.text != "3/5":
@@ -1352,6 +1385,7 @@ func _check_screen(screen: Vector2i) -> int:
 	panel.rebuild(st)
 	await process_frame
 	panel.sync({"feel_locked": false})
+	lock_note = panel.get("feel_lock_note")
 	if lock_note != null and lock_note.visible:
 		problems.append("%s: the DEV tuning lock note stays up with no mission on" % tag)
 	panel.close()
