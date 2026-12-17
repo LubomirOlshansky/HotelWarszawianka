@@ -3109,6 +3109,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.automatic_call = activities.automatic_admitted
 	stories.start_block = func() -> String: return " / ".join(_teleport_refusal(true))
 	stories.play_block = activities.start_blocker
+	stories.opening_available = First10.phone_available.bind(wallet)
 	if tajny != null: stories.bind_opening(tajny.call_now)
 	stories.ground = func(x: float, z: float) -> float: return map.ground_height(x, z)
 	stories.clock = func() -> Array:
@@ -3214,7 +3215,8 @@ func _build_stories(world: Node3D) -> void:
 			act.story_finished = _story_mark.bind(false)
 			act.story_gold = _story_mark.bind(true)
 			act.declined = func(id: String) -> void:  # turned down or rung out: NEW in QUESTS, and a toast
-				var w := QuestBook.mark_invite(wallet.intro, stories.defs, id) if wallet != null else []
+				var show := wallet != null and QuestBook.StoryArc.number(id) == 0
+				var w := QuestBook.mark_invite(wallet.intro, stories.defs, id) if show else []
 				if not w.is_empty():
 					hud.toast(str(w[0]), str(w[1]))
 					wallet.save()
@@ -3223,6 +3225,7 @@ func _build_stories(world: Node3D) -> void:
 			d["meet"] = func() -> bool:
 				missions.put_off()
 				return bool(own.call())
+	activities.restore_story_miss()
 	stories.owed_tick(0.0, true, false)  # restore call priority before the first caller can ask
 	wallet.job_paid.connect(func(kind: String) -> void:
 		if kind == "tajny":
@@ -6648,6 +6651,8 @@ func _toggle_vehicle() -> void:
 		if hud.refuse_locked():
 			return  # 13 Dec: the H key and the pad obey a locked HELI chip too (one toast, hud.gd)
 		_take_off(Heli.CRUISE)
+		if phone != null:
+			phone.first_flight()
 		if Gamepad.in_use():
 			hud.toast(Gamepad.fmt("Helikopter: lewa gałka kieruje, {rt} / {lt} to wysokość"), Gamepad.fmt("Helicopter: steer with the left stick, {rt} / {lt} for height"))
 		else:
@@ -6697,6 +6702,7 @@ func _on_heli_landed() -> void:
 	var spot := _free_car_spot(p, heli.rotation.y)
 	car.relocate(Transform3D(Basis(Vector3.UP, heli.rotation.y), spot))
 	_set_flying(false)
+	if phone != null: phone.close_flight_hook()
 
 
 func _set_flying(on: bool) -> void:

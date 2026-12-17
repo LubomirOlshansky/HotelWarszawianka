@@ -63,7 +63,7 @@ var _problems := 0
 func _expect(what: String, ok: bool) -> void:
 	if not ok:
 		_problems += 1
-		print("check_story_quests: %s" % what)
+		print("FAIL: " + what)
 
 
 func _initialize() -> void:
@@ -380,8 +380,8 @@ func _rearm_after_run(world: Node3D, hud: Node) -> void:
 ## F 2026-12-03 ("after the kebab quest Wiktor is calling, the calling should be with the next main
 ## quests"): after a chapter's first finish the next chapter's friend phones first (the list's call),
 ## OWED_CALL s of free ground time later, and until then `owes` holds every other caller; for every
-## chapter, at any hour; not at a session's start, not in the air, not while busy; a refused call
-## retries; it stops being owed once the chapter is no longer next, or after OWED_MAX s.
+## chapter, at any hour, while free and grounded. A call that has never reached the player may wait
+## for the slot until its cap. A presented invitation remains manual across restarts.
 func _owed() -> void:
 	var s := Story.new()
 	var hud := Fakes.Hud.new()
@@ -428,16 +428,12 @@ func _owed() -> void:
 	opening.call_now()
 	hud.press(1)
 	_expect("first refusal keeps a manual call available", s.next_guidance().action == "call")
-	for delay: float in [Opening.RETRY, Opening.RETRY_MISSED]:
-		for tick in roundi(delay * 2.0):
-			opening._process(0.5)
-		_expect("retry rings after %.0f s" % delay, opening.phase == Activity.Phase.RING)
-		hud.press(0)
-		opening._process(opening.card_life + 0.1)
-		_expect("expired offer allows manual CALL", opening.idle() and opening.declines == 1 and s.next_guidance().action == "call")
-	_expect("manual CALL still works after both offers expire", s.start("tajny") and opening.phase == Activity.Phase.RING)
+	for tick in 1200:
+		opening._process(0.5)
+	_expect("an exposed call never retries", opening.idle())
+	_expect("manual CALL shows the offer directly", s.start("tajny") and opening.phase == Activity.Phase.OFFER)
 	hud.press(1)
-	_expect("second refusal still recommends Kebabulo", s.next_guidance().id == "tajny" and s.next_guidance().action == "call")
+	_expect("manual refusal keeps Kebabulo", s.next_guidance().id == "tajny" and s.next_guidance().action == "call")
 	w.intro["qdone_tesla"] = 1
 	_expect("manual opening after tow", s.next_guidance().action == "call")
 	for id in Story.StoryArc.ids():
@@ -470,13 +466,13 @@ func _owed() -> void:
 	_expect("Continue after chapter 2 still gives Kuba the first call", s.owed == "padel")
 	w.intro.erase("qdone_tesla")
 	s.owed_tick(0.25, false, false)
-	# Every later chapter the same way, at any hour; a refused call retries.
+	# Every later chapter gets the same priority while the slot is unavailable.
 	for pair: Array in [["tesla", "padel"], ["padel", "chairs"], ["chairs", "smola"], ["smola", "meet"], ["meet", "boat"]]:
 		rang.clear()
 		w.intro["qdone_" + str(pair[0])] = 1
 		ok[0] = false
 		s.owed_tick(Story.OWED_CALL + 0.1, false, false)
-		_expect("owed: %s done, %s's call refused once: still owed" % pair, rang.is_empty() and s.owed == str(pair[1]))
+		_expect("owed: %s done, %s's call could not ring: still owed" % pair, rang.is_empty() and s.owed == str(pair[1]))
 		ok[0] = true
 		s.owed_tick(Story.OWED_RETRY + 0.1, false, false)
 		_expect("owed: %s's friend phones first after %s: %s" % [pair[1], pair[0], rang], rang == [str(pair[1])] and not s.owes())
@@ -570,9 +566,7 @@ func _restored_chairs(world: Node3D, hud: CanvasLayer) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 
 
-## Build 20 plan T2 (Astra hunt A13, A19, F's B20-37): the handoff's GRAJ (and CO DALEJ's) starts the
-## chapter at once: no phone card, no offer card, at the chapter's story hour; PÓŹNIEJ keeps the next
-## friend owed but phones OWED_LATER s later, not OWED_CALL; a call with nothing to offer keeps it owed.
+## PLAY accepts once, CALL previews without moving the chapter clock, and LATER survives restart.
 func _play_now() -> void:
 	var s := Story.new()
 	var hud := Fakes.Hud.new()
@@ -589,6 +583,8 @@ func _play_now() -> void:
 	s.wallet = w
 	var act := FakeAct.new()
 	act.hud = hud
+	act.wallet = w
+	act.invites = {"tesla": ["TESŁO", "TESŁO"]}
 	root.add_child(act)
 	act.setup(world)
 	act.set_process(false)
@@ -612,33 +608,30 @@ func _play_now() -> void:
 	_expect("play: no longer owed", not s.owes())
 	act._end(0.0)
 	act.offer = false
+	w.intro.erase(Story.StoryArc.PRESENTED_KEY + "tesla")
 	s.chapter_finished()
-	_expect("play: nothing to offer: false, still owed, idle again", not s.play("tesla") and s.owed == "tesla" and act.phase == FakeAct.Phase.IDLE)
-	s._owed_in = Story.OWED_CALL
-	_expect("play: PÓŹNIEJ", s.play("tesla", false))
-	_expect("play: PÓŹNIEJ keeps Bartek owed, %.0f s off" % s._owed_in, s.owed == "tesla" and s._owed_in >= Story.OWED_LATER)
-	# Code review 13 Dec: PÓŹNIEJ survives a restart (a fresh Story reads the save: the longer delay, not OWED_CALL).
-	_expect("play: PÓŹNIEJ is saved with the owed chapter", w.keep.has(Wallet.OWED_LATER_KEY))
-	s.owed = ""
+	_expect("an empty offer releases priority without changing the clock",
+			not s.callback("tesla") and not s.owes() and act.idle() and jumps == [14.0])
+	_expect("the empty offer keeps the SMS", Story.StoryArc.presented(w.intro, "tesla"))
+	w.intro.erase(Story.StoryArc.PRESENTED_KEY + "tesla")
+	s.chapter_finished()
+	s.later("tesla")
+	var cfg := ConfigFile.new()
+	_expect("PÓŹNIEJ round-trips", cfg.parse(w._save_config().encode_to_text()) == OK)
+	w.intro.clear()
+	w.keep.clear()
+	for key: String in cfg.get_section_keys("intro"):
+		w.intro[key] = cfg.get_value("intro", key)
+	for key: String in (cfg.get_section_keys("keep") if cfg.has_section("keep") else PackedStringArray()):
+		w.keep[key] = cfg.get_value("keep", key)
 	s._seen = -1
-	s._owed_in = 0.0
-	s.owed_tick(0.0, true, false)
-	_expect("play: after a restart PÓŹNIEJ still waits OWED_LATER (%.0f s)" % s._owed_in, s.owed == "tesla" and s._owed_in >= Story.OWED_LATER)
-	# Astra hunt A19: the owed call rings (the debt is paid on the ring), the player answers, and the
-	# offer finds no spot from here (Bartek's tow): no chapter began, so Bartek is owed again.
-	s._owed_in = 0.0
-	s.owed_tick(0.1, false, false)
-	_expect("owed call: Bartek rings and the debt is paid on the ring (%s, %d)" % [s.owed, act.phase],
-			s.owed == "" and act.phase == FakeAct.Phase.RING)
-	act.card_pressed(0)
-	_expect("owed call: answered with nothing to offer, Bartek owed again %.0f s off (%s, %d)" % [s._owed_in, s.owed, act.phase],
-			s.owed == "tesla" and s._owed_in >= Story.OWED_LATER and act.phase == FakeAct.Phase.IDLE
-			and w.keep.get(Wallet.OWED_CHAPTER_ID_KEY) == "tesla")
+	s.owed_tick(600.0, false, false)
+	_expect("PÓŹNIEJ restores manual access only", not s.owes() and act.idle() and Story.StoryArc.presented(w.intro, "tesla"))
 	act.offer = true
-	s._owed_in = 0.0
-	s.owed_tick(0.1, false, false)
-	act.card_pressed(1)
-	_expect("owed call: a refusal by the player still releases the debt (%s)" % s.owed, s.owed == "" and act.phase == FakeAct.Phase.IDLE)
+	_expect("CALL after PÓŹNIEJ opens an offer at the current hour",
+			s.callback("tesla") and act.phase == Activity.Phase.OFFER and jumps == [14.0])
+	act.card_pressed(0)
+	_expect("accepting the offer alone moves the clock", act.phase == Activity.Phase.RUN and jumps == [14.0, 14.0])
 	act.free()
 	s.free()
 	hud.free()
@@ -770,6 +763,7 @@ func _padel_first() -> void:
 	var result := func() -> void:
 		padel.phase = Activity.Phase.RUN
 		padel.run_story = "padel"
+		padel._first_story_run = true
 		padel.order = {"kind": "czwarty", "won": 2, "flew": false, "road": 500, "said": "", "said_en": "", "customer": "Kuba", "hurt": "Jan"}
 		padel._end_match()
 	car[2] = true
@@ -804,7 +798,7 @@ func _padel_first() -> void:
 	main.quest_pin = {"id": "test", "at": Vector2(40, 20)}
 	main._on_quest_picked({"id": "tajny", "story": "tajny", "action": "story"})
 	_expect("after two refusals QUESTS calls once and clears the pin",
-			main.quest_pin.is_empty() and t.phase == Activity.Phase.RING and not s.start("tajny") and hud.shown == shown + 1)
+			main.quest_pin.is_empty() and t.phase == Activity.Phase.OFFER and not s.start("tajny") and hud.shown == shown + 1)
 	main.free()
 	hud.press(1)
 	_expect("a missing chapter has a visible fallback", "QUESTS" in padel.handoff_offer("boat")["line"][1])

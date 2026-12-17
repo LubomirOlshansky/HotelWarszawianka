@@ -714,9 +714,11 @@ func _tick(dt: float) -> void:
 				# Mati's nights take turns: Smoła (he rings straight away), then a secret rave
 				# (LEKTI first). A night already played to its end is skipped, and with both
 				# played he stays quiet (F 2026-11-25); the QUESTS screen still starts either.
-				if story_closed_now(next_kind):
-					next_kind = "rave" if next_kind == "smola" else "smola"
-				if story_closed_now(next_kind) or (next_kind == "smola" and smola.is_empty() and story_closed_now("rave")):
+				if next_kind == "smola" and (smola.is_empty() or story_closed_now("smola") or not automatic_story("smola")):
+					next_kind = "rave"
+				elif next_kind == "rave" and story_closed_now("rave"):
+					next_kind = "smola"
+				if story_closed_now(next_kind) or (next_kind == "smola" and (smola.is_empty() or not automatic_story("smola"))):
 					tease_in = RETRY
 				elif next_kind == "smola" and not smola.is_empty():
 					# Not again straight after its own call while another's waits (TD-3's variety): retry.
@@ -727,7 +729,7 @@ func _tick(dt: float) -> void:
 	elif _free():
 		call_in -= _due
 		# Not again straight after its own call while another's waits (TD-3's variety): retry.
-		if call_in <= 0.0 and not (_ring_turn() and ring()):
+		if call_in <= 0.0 and not (_ring_turn("rave") and ring()):
 			call_in = RETRY
 
 
@@ -1083,8 +1085,11 @@ func _offer_card() -> Dictionary:
 
 
 func _refused(timed_out: bool) -> void:
+	if kind == "smola":
+		return
 	if timed_out:
-		hud.toast("Nieodebrane połączenie: %s" % FRIEND, "Missed call: %s" % FRIEND)
+		if phase == Phase.RING:
+			hud.toast("Nieodebrane połączenie: %s" % FRIEND, "Missed call: %s" % FRIEND)
 	elif phase == Phase.RING:
 		hud.toast("Odrzucono. Mati pójdzie sam. Na czarno.", "Declined. Mati will go alone. In black.")
 	else:
@@ -1261,8 +1266,8 @@ func _answer(i: int) -> void:
 ## The `verdict`: "in" (all three right), "out" (a wrong answer: "Nie tym razem. Wróć później.",
 ## Mati's plan C, half the fare); the pay.
 func _enter(verdict: String) -> void:
-	# Mati's chapter (and the secret rave): turned away is no result, so he rings again; in is silver,
-	# a perfect door (all three right) gold.
+	# A rejection leaves the invitation available for another attempt. Entry is silver, or gold
+	# with all three answers right.
 	result = Result.NONE if verdict == "out" else (Result.GOLD if quiz_right >= 3 else Result.SILVER)
 	var p := pay_for(verdict == "in")
 	last_pay = {"zl": p[0], "respect": p[1], "result": verdict, "right": quiz_right}

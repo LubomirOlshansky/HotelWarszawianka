@@ -1038,6 +1038,14 @@ func call_closed(answered: bool) -> void:
 	declines = 0 if answered else declines + 1
 
 
+## Displacement still observes card spacing, without recording a decline.
+func call_interrupted() -> void:
+	if _call_open:
+		_call_open = false
+		_call_at = clock
+		_card_at = clock
+
+
 ## A call's card is up, not answered yet.
 func call_open() -> bool:
 	return _call_open
