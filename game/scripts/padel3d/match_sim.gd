@@ -6,6 +6,13 @@ const Stroke := preload("res://scripts/padel3d/stroke.gd")
 const Player := preload("res://scripts/padel3d/player.gd")
 const Score := preload("res://scripts/padel3d/score.gd")
 const PRACTICE_FEEDS: int = 20
+## The machine stands here and throws these in turn: velocity and spin, as measured from the original.
+const MACHINE := Vector3(0.0, 1.28, -8.92)
+const FEEDS: Array[Array] = [
+	[Vector3(0.45, 5.94, 13.34), Vector3(35.3, -7.4, 2.1)], [Vector3(-1.55, 4.80, 14.31), Vector3(-92.1, -33.1, 1.1)],
+	[Vector3(1.83, 5.55, 16.88), Vector3(88.6, -5.8, -7.8)], [Vector3(-0.47, 8.77, 10.88), Vector3(-20.5, -2.5, 1.2)],
+	[Vector3(2.97, 5.95, 13.01), Vector3(35.0, -7.4, -4.6)], [Vector3(-2.30, 5.98, 16.82), Vector3(87.9, -5.7, 14.0)]]
+const FEED_PAUSE_TICKS: int = 98
 const READY_TICKS: int = 42
 const POINT_TICKS: int = 244
 const RETRY_TICKS: int = 120
@@ -68,6 +75,8 @@ var last_player: int = -1
 var bounces: int = 0
 var rally_hits: int = 0
 var practice_feeds: int = 0
+## How many balls the machine holds (the target challenge takes fewer).
+var practice_balls: int = PRACTICE_FEEDS
 var last_stroke: StringName = &""
 var serving: bool = false
 var touched_net: bool = false
@@ -174,6 +183,7 @@ func _copy_state() -> RefCounted:
 	result.bounces = bounces
 	result.rally_hits = rally_hits
 	result.practice_feeds = practice_feeds
+	result.practice_balls = practice_balls
 	result.last_stroke = last_stroke
 	result.serving = serving
 	result.touched_net = touched_net
@@ -451,7 +461,7 @@ func _hold_ball() -> void:
 	ball.position = Vector3(players[server].position.x + 0.52 * side, SERVE_HAND_HEIGHT,
 		players[server].position.y - 0.48 * side)
 	if score.mode == &"practice":
-		ball.position = Vector3(0.0, 1.20, -7.0)
+		ball.position = MACHINE
 
 
 ## The diagonal receiver's identity follows the service box, even after changing ends.
@@ -504,9 +514,9 @@ func _launch_point(command: Dictionary) -> void:
 		last_stroke = &"feed"
 		serving = false
 		practice_feeds += 1
-		var feed_kind: StringName = &"lob" if practice_feeds % 4 == 0 else &"drive"
-		Stroke.strike(ball, feed_kind, Vector2(6.6 * (_random() - 0.5), 4.1 + 3.3 * _random()),
-			-1, 1, 0.55, 1.0, 0.0, 0.0, Vector2.ZERO, seed_value + tick)
+		var feed: Array = FEEDS[(practice_feeds - 1) % FEEDS.size()]
+		ball.velocity = feed[0] + Vector3(0.36 * (_random() - 0.5), 0.0, 0.0)
+		ball.spin = feed[1]
 	else:
 		last_player = server
 		last_stroke = &"serve"
@@ -570,6 +580,8 @@ func _apply_contact(contact: Dictionary) -> void:
 				_point(1 - team, &"Net" if touched_net else &"Short", at)
 			else:
 				bounces = 1
+				if score.mode == &"practice" and last_player == 0:
+					_point(0, &"In", at)
 		&"glass", &"fence":
 			after_glass = true
 			if serving:
@@ -611,7 +623,7 @@ func _point(winner: int, reason: StringName, at: Vector3, delay: int = POINT_TIC
 	serve_attempt = 1
 	for call: StringName in score.award(winner):
 		_event(&"call", at, last_player, last_stroke, {"reason": call, "team": winner})
-	if score.mode == &"practice" and practice_feeds >= PRACTICE_FEEDS:
+	if score.mode == &"practice" and practice_feeds >= practice_balls:
 		score.finished = true
 		_event(&"call", at, last_player, last_stroke, {"reason": &"practice_complete"})
 	_start_break(delay)
@@ -655,7 +667,10 @@ func _between_points() -> void:
 		players[index].position = _starting_position(index)
 	_hold_ball()
 	phase = &"ready"
-	_open_point()
+	if score.mode == &"practice":
+		_ready_at = tick + FEED_PAUSE_TICKS
+	else:
+		_open_point()
 
 
 ## Contact slots are in front of the athlete. A volley and an overhead share the
