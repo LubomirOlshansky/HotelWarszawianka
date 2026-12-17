@@ -96,6 +96,8 @@ func _go() -> void:
 	await _wait(1.0)
 	_m.toggle_pause()
 	await _tap(&"quit")
+	_is("one tap on Leave match only asks", &"pause", &"pause")
+	await _tap(&"quit")
 	_is("left the match", &"title", &"title")
 	_want(_ended == 1, "an abandoned match was reported")
 	await _practice(&"target", "14-target", 12)

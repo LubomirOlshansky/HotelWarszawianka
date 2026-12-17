@@ -32,6 +32,8 @@ const MAX_TICKS := 12
 const BAR_TICKS := 108.0
 ## "Hit now" comes this long before the best release.
 const CUE_TICKS := 29
+## The winners raise an arm this long after the point.
+const CHEER_AFTER := 22
 ## Holding the button is answered with "release" only this close to the contact.
 const RELEASE_TICKS := 30
 ## The receiver calls the ball this many ticks after the hit (0.18 s, as measured in Costa).
@@ -106,6 +108,8 @@ var _take_view := 0
 var _take_on := true
 var _back_to: StringName = &"pause"
 var _point_hits := 0
+## The pair that won the last point.
+var _cheers := -1
 var _matches := 0
 var _streaks: Array = [0, 0, 0]
 var _best_target := 0
@@ -357,6 +361,7 @@ func _build() -> void:
 	_view.add_child(spots)
 	_ring = _torus(0.44, 0.475, LIME)
 	_mark = _torus(0.19, 0.22, Color("#fcfcf4"))
+	_mark.mesh = _two_rings(_mark.mesh, 0.62)
 	_cam = Camera3D.new()
 	_cam.near = 0.1
 	_cam.far = 400.0
@@ -483,6 +488,14 @@ func _torus(inner: float, outer: float, c: Color) -> MeshInstance3D:
 	var n := _mesh(t, c, true)
 	n.scale.y = 0.12
 	return n
+
+
+## A ring with a smaller one inside it, still one draw.
+func _two_rings(ring: Mesh, inner: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.append_from(ring, 0, Transform3D.IDENTITY)
+	st.append_from(ring, 0, Transform3D(Basis.from_scale(Vector3(inner, 1.0, inner)), Vector3.ZERO))
+	return st.commit()
 
 
 ## The HUD's unit is Costa's CSS pixel on a 390-high phone; the safe area keeps it off the notch.
@@ -890,6 +903,7 @@ func _pose_athlete(i: int, at: Vector3, ball: Vector3, dt: float, fresh: bool) -
 	if a.side != side or a.place.distance_to(at) > 0.5 or fresh:
 		a.put(at, side)
 	a.place = at
+	a.cheer = _cheers == (0 if i < 2 else 1) and sim.phase == &"point" and sim.tick - sim._point_start > CHEER_AFTER
 	a.speed = sim.players[i].velocity
 	a.ball = ball
 	var now := sim.tick - 1.0 + clampf(_clock / TICK, 0.0, 1.0)
@@ -976,6 +990,15 @@ func _reason(why: String) -> String:
 	return why if text == key else text
 
 
+## One line of advice after a lost point; the faults a player makes themself only when our pair made them.
+func _tip(why: String, last_player: int) -> String:
+	if last_player >= 2 and not why in ["Double bounce", "Body contact"]:
+		return ""
+	var key := "tip_" + why.to_lower().replace(" ", "_")
+	var text := _menus.words(key)
+	return "" if text == key else text
+
+
 func _on_event(e: Dictionary) -> void:
 	if log_on:
 		print("padel3d: ", e["tick"], " ", e["type"], " p", e.get("player", -1), " ", e.get("stroke", ""), " ", e.get("reason", ""), " v", snappedf(float(e.get("speed", 0.0)), 0.1), " x", snappedf((e["position"] as Vector3).x, 0.1))
@@ -1023,8 +1046,9 @@ func _on_event(e: Dictionary) -> void:
 			if sim.score.points == Vector2i(3, 3) and not sim.score.is_tiebreak():
 				sound.umpire(&"deuce")
 			var ours := int(e["team"]) == 0
+			_cheers = int(e["team"])
 			_hud.show_point(_word("point_us", "Your point") if ours else _word("point_them", "Point lost"),
-					"%s · %s" % [_reason(str(e["reason"])), _menus._shots(int(e["hits"]))], ours)
+					"%s · %s" % [_reason(str(e["reason"])), _menus._shots(int(e["hits"]))], ours, "" if ours else _tip(str(e["reason"]), int(e["player"])))
 		&"fault":
 			_hud.call_out(_word("fault", "Fault"), Color("#ff7a5c"))
 		&"call":

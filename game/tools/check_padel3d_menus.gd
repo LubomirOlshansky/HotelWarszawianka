@@ -125,6 +125,10 @@ func _check_screen(sc: StringName, sf: Rect2, tag: String) -> void:
 		var w2: Variant = m.get("_named")[id]
 		var was_on: bool = w2.on
 		_tap(c)
+		if id == &"quit" and sc == &"pause":
+			if not log.is_empty():
+				_bad("%s %s: one tap left the match without asking" % [tag, sc])
+			_tap(c)
 		var fired: bool = not log.is_empty() or before != _state()
 		if not fired and not (was_on or SELECTS.has(id)):
 			_bad("%s %s: touch on %s did nothing" % [tag, sc, id])
@@ -140,6 +144,8 @@ func _check_screen(sc: StringName, sf: Rect2, tag: String) -> void:
 			_key(KEY_LEFT)
 		else:
 			_key(KEY_ENTER)
+			if id == &"quit" and sc == &"pause":
+				_key(KEY_ENTER)
 		var fired2: bool = not log.is_empty() or before2 != _state()
 		if not fired2 and not (was_on2 or SELECTS.has(id)):
 			_bad("%s %s: keyboard accept on %s did nothing" % [tag, sc, id])

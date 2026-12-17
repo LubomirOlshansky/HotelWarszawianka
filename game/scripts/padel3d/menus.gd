@@ -67,6 +67,8 @@ void fragment() {
 """
 
 ## Overrides the automatic UI scale when above 0 (the check uses 1.0).
+## The player has tapped "Leave match" once on this pause.
+var _sure := false
 var ui_scale: float = 0.0
 ## True on a phone or tablet: the UI scale follows the height (390 logical px high).
 var touch_ui: bool = DisplayServer.is_touchscreen_available()
@@ -1132,6 +1134,7 @@ func _build_help() -> void:
 # --- pause -------------------------------------------------------------------------------------
 
 func _build_pause() -> void:
+	_sure = false
 	var pad: float = _pd(21.0, 30.0)
 	var width: float = minf(_pd(520.0, 440.0), _safe_l().size.x - 24.0)
 	var iw: float = width - pad * 2.0
@@ -1687,7 +1690,13 @@ func _act(w: W) -> void:
 		&"replay":
 			_emit(&"replay")
 		&"quit":
-			_emit(&"quit_match")
+			# Leaving gives the match up, so it takes a second tap.
+			if _sure:
+				_emit(&"quit_match")
+			else:
+				_sure = true
+				w.text = _w("quit_sure")
+				w.queue_redraw()
 		&"highlight":
 			_emit(&"highlight")
 		&"last_point":

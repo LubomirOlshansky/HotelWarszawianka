@@ -50,7 +50,9 @@ func make_lights() -> void:
 	sun.light_energy = 2.3
 	sun.rotation_degrees = Vector3(-22.0, 201.0, 0.0)
 	sun.shadow_enabled = true
-	sun.shadow_blur = 1.8
+	sun.shadow_blur = 2.4
+	# Evening light comes from the whole sky: shade on the court stays blue, never black.
+	sun.shadow_opacity = 0.78
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 46.0
 	add_child(sun)

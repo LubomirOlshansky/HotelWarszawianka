@@ -9240,6 +9240,7 @@
     ["Wznów", "Resume", {"only": "resume"}],
     ["Natychmiastowa powtórka", "Instant replay", {"only": "replay"}],
     ["Opuść mecz", "Leave match", {"only": "quit"}],
+    ["Na pewno? Dotknij jeszcze raz", "Sure? Tap again", {"only": "quit_sure"}],
     ["Zwycięstwo", "Victory", {"only": "victory"}],
     ["Porażka", "Defeat", {"only": "defeat"}],
     ["Wynik", "Score", {"only": "score"}],

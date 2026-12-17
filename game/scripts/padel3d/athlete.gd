@@ -65,6 +65,9 @@ var _at_hit := PackedFloat32Array()
 var _other := PackedFloat32Array()
 var _held := PackedFloat32Array()
 var _fade := 0.0
+## The point is won: the free arm goes up (match3d.gd sets it, the pose eases in and out).
+var cheer := false
+var _cheer := 0.0
 var _key: StringName = &""
 var _hand := 1
 ## The swing this one took over from, when it was on the same side: both run on while they blend.
@@ -388,6 +391,20 @@ func _shape(ticks: float) -> void:
 		var keep := smoothstep(0.0, 1.0, _fade)
 		for i in Motion.SIZE:
 			_pose[i] = lerpf(_pose[i], _held[i], keep)
+	_cheer = move_toward(_cheer, 1.0 if cheer else 0.0, ticks / 26.0)
+	if _cheer > 0.0:
+		_raise_arm(smoothstep(0.0, 1.0, _cheer))
+
+
+## The racket sinks to the side and the open hand goes up beside the head, waving a little.
+func _raise_arm(part: float) -> void:
+	for i in range(12, 24):
+		_pose[i] = lerpf(_pose[i], motion.waiting[i], part)
+	var wave := 0.05 * sin(_ticks * 0.11)
+	var up: Array[Vector3] = [Vector3(-0.36 + wave, 1.93, -0.16), Vector3(-1.0, 0.0, 0.1), Vector3(0.1, 0.0, 1.0), Vector3(-0.56, 1.56, -0.02)]
+	for k in 4:
+		for n in 3:
+			_pose[24 + k * 3 + n] = lerpf(_pose[24 + k * 3 + n], up[k][n], part)
 
 
 ## One swing's pose now, with the hand carried the last centimetres so the face is on the ball at tick 0.

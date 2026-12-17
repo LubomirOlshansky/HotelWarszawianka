@@ -71,6 +71,7 @@ var _call_colour: Color = LIME
 var _call_left: float = 0.0
 var _card_title: String = ""
 var _card_detail: String = ""
+var _card_tip: String = ""
 var _card_left: float = 0.0
 var _card_ours: bool = true
 var _serve_mode: bool = true
@@ -165,7 +166,8 @@ func call_out(text: String, colour: Color) -> void:
 
 
 ## The centred point card (title over detail) for 1.4 s.
-func show_point(title: String, detail: String, ours := true) -> void:
+func show_point(title: String, detail: String, ours := true, tip := "") -> void:
+	_card_tip = tip
 	_card_ours = ours
 	_shot_left = 0.0
 	_call_left = 0.0
@@ -594,8 +596,14 @@ func _draw_card() -> void:
 		return
 	var a: float = _fade(_card_left)
 	var tw: float = minf(maxf(_text_w(_card_title, 22.0, 750), _text_w(_card_detail, 13.0, 650)), _view.x * 0.6)
+	if not _card_tip.is_empty():
+		tw = minf(maxf(tw, _text_w(_card_tip, 12.0, 600)), _view.x * 0.6)
 	var w: float = maxf(tw + 44.0, 150.0)
-	var r := Rect2(_rects.centre_x - w * 0.5, _rects.call_top + 16.0, w, 58.0)
-	_rr(r, Color(7.0 / 255.0, 27.0 / 255.0, 41.0 / 255.0, 0.94 * a), 12.0)
+	var r := Rect2(_rects.centre_x - w * 0.5, _rects.call_top + 16.0, w, 58.0 if _card_tip.is_empty() else 77.0)
+	# The pair's colour shows as a lip on the left, the same colours as on the scoreboard.
+	_rr(Rect2(r.position - Vector2(3.0, 0.0), r.size + Vector2(3.0, 0.0)), Color(LIME if _card_ours else CORAL, a), 12.0)
+	_rr(r, Color(7.0 / 255.0, 27.0 / 255.0, 41.0 / 255.0, a), 11.0)
+	if not _card_tip.is_empty():
+		_text(_card_tip, r.position + Vector2(w * 0.5, 62.0), 12.0, 600, Color(WHITE, 0.9 * a), w - 20.0)
 	_text(_card_title, r.position + Vector2(w * 0.5, 29.0 if _card_detail.is_empty() else 22.0), 22.0, 750, Color(LIME if _card_ours else WHITE, a), w - 24.0)
 	_text(_card_detail, r.position + Vector2(w * 0.5, 44.0), 13.0, 650, Color(MUTED.r, MUTED.g, MUTED.b, a), w - 24.0)
