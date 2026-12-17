@@ -446,8 +446,7 @@ func _heavy_sign(text: String, small: String, size: Vector2, back: Color, ink: C
 		l.text = part[0]
 		l.add_theme_font_override("font", font)
 		var fs := int(px.y * float(part[1]))
-		while fs > 8 and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > px.x * 0.8:
-			fs -= 2
+		fs = mini(fs, fitting(font, l.text, px.x * 0.8))
 		l.add_theme_font_size_override("font_size", fs)
 		l.add_theme_color_override("font_color", ink)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

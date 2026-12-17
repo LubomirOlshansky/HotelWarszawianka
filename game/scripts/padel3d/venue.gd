@@ -71,6 +71,13 @@ func dress() -> void:
 	add_child(n)
 
 
+## The largest letters that keep `text` within `width` pixels. Measured once, small: every size tried
+## leaves a sheet of letters in the font's cache (trying them one by one kept 170 MB).
+static func fitting(font: Font, text: String, width: float) -> int:
+	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x / 32.0
+	return maxi(8, int(width / maxf(wide, 0.01)))
+
+
 ## A flat sign drawn once into a texture: text in the club's font, width and height in metres.
 func sign_board(text: String, size: Vector2, back: Color, ink: Color, weight := 800, small := "") -> MeshInstance3D:
 	var px := Vector2i(roundi(512.0 * size.x / maxf(size.x, size.y)), roundi(512.0 * size.y / maxf(size.x, size.y)))
@@ -93,8 +100,7 @@ func sign_board(text: String, size: Vector2, back: Color, ink: Color, weight := 
 		l.text = part[0]
 		l.add_theme_font_override("font", font)
 		var fs := int(px.y * float(part[1]))
-		while fs > 8 and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > px.x * 0.88:
-			fs -= 2
+		fs = mini(fs, fitting(font, l.text, px.x * 0.88))
 		l.add_theme_font_size_override("font_size", fs)
 		l.add_theme_color_override("font_color", ink)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

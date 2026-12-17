@@ -52,6 +52,7 @@ func _frames(n: int) -> void:
 
 
 func _go() -> void:
+	var before := Performance.get_monitor(Performance.MEMORY_STATIC)
 	root.add_child(purse)
 	door = Door.new()
 	door.wallet = purse
@@ -63,6 +64,9 @@ func _go() -> void:
 	await _counting()
 	await _coming_back()
 	await _ten_visits()
+	var stays := (Performance.get_monitor(Performance.MEMORY_STATIC) - before) / 1048576.0
+	print("padel door: both courts left behind %.1f MB" % stays)
+	_ok(stays < 60.0, "the courts are let go when the visit ends (%.1f MB stays)" % stays)
 	if bad == 0:
 		print("padel door: OK")
 	door.queue_free()
