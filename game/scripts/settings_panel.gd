@@ -1137,6 +1137,8 @@ func _fill_howto() -> void:
 	toggle.name = "tips_toggle"
 	toggle.pressed.connect(func():
 		changed.emit("tips", 0 if on else 1)
+		if _groups.has("tips_row"):
+			_select("tips_row", 0 if on else 1)  # OGÓLNE's switch follows, or its re-tap guard eats the next tap
 		_fill_howto())
 	row.add_child(toggle)
 	var rw := howto_word("replay")

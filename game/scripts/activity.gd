@@ -146,8 +146,10 @@ signal attempt(step: String, facts: Dictionary)
 var intent := ""
 ## Depot jobs wait for GO. A directions-only call never commits.
 var commit_on_start := true
+var before_accept: Callable
 var _offered_phase := ""
 var _handoff_pending := ""
+var _first_story_run := false
 var _expiring := false
 var _restoring := false
 
@@ -432,6 +434,11 @@ func stop_spot() -> Vector3:
 	return _target
 
 
+## The radius used by stop assist at stop_spot().
+func stop_reach() -> float:
+	return StopAssist.RING
+
+
 func _ground(at: Vector2) -> float:
 	return map.ground_height(at.x, at.y) if map != null else 0.0
 
@@ -453,6 +460,8 @@ func offer_step(at: String, decision: String, source: String) -> void:
 		if at not in ["phone", "pin", "meet"] and (hud == null or not hud.card_is(self)):
 			return
 		_offered_phase = at
+		if at == "ring" or at == "offer":
+			QuestBook.StoryArc.present(wallet, invitation_id())
 	else:
 		_offered_phase = ""
 	attempt.emit("offer", {"phase": at, "decision": decision, "source": source})
@@ -494,7 +503,12 @@ func _process(dt: float) -> void:
 			if not _resume_step(dt):
 				_idle_tick(dt)
 		Phase.RING, Phase.OFFER:
-			if _t > card_life:
+			if not hud.card_is(self):
+				if phase == Phase.RING:
+					set_aside()
+				else:
+					withdraw()
+			elif _t > card_life:
 				close_offer("expired", "timer")
 				_hide_own_card()
 				if phase == Phase.RING:
@@ -609,7 +623,9 @@ func _resume_tick(dt: float) -> void:
 	# in this frame.
 	var own: Callable = resume_rings.get(_resume_id, Callable())
 	_restoring = true
+	quiet_ring = true
 	var rang := bool(own.call()) if own.is_valid() else ring()
+	quiet_ring = false
 	if not rang or phase != Phase.RING:  # not possible now (a subclass's precondition)
 		_restoring = false
 		if _resume_keep_waiting:
@@ -619,9 +635,7 @@ func _resume_tick(dt: float) -> void:
 			_next_call = minf(_next_call, _session + RESUME_AT.x)
 		return
 	_log("resumed by itself")
-	card_pressed(0)
-	if phase == Phase.OFFER:
-		card_pressed(0)
+	answer_now()
 	_restoring = false
 	if phase == Phase.RUN and hud != null:
 		var back := QuestBook.words("resumed")
@@ -633,7 +647,9 @@ func _resume_tick(dt: float) -> void:
 func _ring_turn(story := "?") -> bool:
 	# A questline played to its end stays quiet (F 2026-11-25: "a character must not call again about a
 	# mission already done"). Not `_waited`: nobody else's turn is held for a call that will never ring.
-	if story_closed_now(_invite_id() if story == "?" else story):
+	var id := invitation_id() if story == "?" else story
+	if story_closed_now(id) or not automatic_story(id):
+		_waited = -INF
 		return false
 	# The call gate (F 2026-11-19): `free_now` holds every offer for the spacing and the quiet time;
 	# a call by its own clock waits the call gap as well (messages.gd `call_ok`).
@@ -684,7 +700,18 @@ func offer_kind() -> OfferSlot.Kind:
 ## This one's call is due and waits: held by the call gate or by another's turn, within the last
 ## WAIT_FRESH s (the director asks: whoever rang last lets it go first).
 func call_waits() -> bool:
-	return phase == Phase.IDLE and (resume_due or _session - _waited < WAIT_FRESH)
+	return phase == Phase.IDLE and (resume_due or (_session - _waited < WAIT_FRESH and automatic_story(invitation_id())))
+
+
+func automatic_story(id: String) -> bool:
+	if QuestBook.StoryArc.chapter(id).is_empty():
+		return true
+	return (not vehicle.is_valid() or not bool(vehicle.call()[2])) and QuestBook.StoryArc.may_invite(wallet, id)
+
+
+## An opening can own its checkpoint without using the kit's chapter result marks.
+func invitation_id() -> String:
+	return invite_id()
 
 
 ## The message director's call gate is open (hud.gd `call_ok`: free roam, settled, spaced from the last
@@ -708,11 +735,11 @@ func ring() -> bool:
 	phase = Phase.RING
 	_t = 0.0
 	_waited = -INF
-	if on_ring.is_valid():
-		on_ring.call()
 	if quiet_ring:
 		_log("call put through (no ring: the player chose it)")
 		return true
+	if on_ring.is_valid():
+		on_ring.call()
 	_show_ring()
 	_log("call ringing")
 	offer_step("ring", "shown", intent if intent != "" else "call")
@@ -722,33 +749,49 @@ func ring() -> bool:
 ## A ringing call answered and its offer taken at once, with no card (the player already said yes:
 ## the handoff's GRAJ, story_quests.gd `play`; Astra hunt A13: GRAJ 2/6 rang the phone and asked
 ## twice more). False when it was not ringing or has nothing to offer (then it goes back to idle).
-func answer_now() -> bool:
+func open_offer_now() -> bool:
+	if phase != Phase.RING:
+		return false
+	_offer()
+	if phase == Phase.OFFER:
+		missed_call_cleared.emit()
+	return phase == Phase.OFFER
+
+
+func answer_now(before_start := Callable()) -> bool:
 	if phase != Phase.RING:
 		return false
 	_hide_own_card()
 	_call_said("taken")
 	var c := _offer_card()
 	if c.is_empty():
-		offer_step("offer", "blocked", choice_source())
-		_end(call_cool)
-		_offer_was_empty()
+		_empty_offer()
 		return false
 	phase = Phase.OFFER
+	if before_start.is_valid():
+		before_start.call()
 	start()
-	return true
+	if phase == Phase.RUN and before_start.is_valid():
+		var opening := QuestBook.StoryArc.hook(invitation_id(), "opening", wallet.intro if wallet != null else {})
+		if not opening.is_empty():
+			hud.toast(opening[0], opening[1], MessagesScript.QUEST_LINE)
+	return phase == Phase.RUN
 
 
-## An answered call found nothing to offer: tell `offer_empty` (after `_end`, so the activity is idle).
-func _offer_was_empty() -> void:
+## Keep the exact invitation ID before the subclass clears its offer state.
+func _empty_offer() -> void:
+	var id := invitation_id()
+	offer_step("offer", "blocked", choice_source())
+	_end(call_cool)
 	_log("the call had nothing to offer from here")
 	if offer_empty.is_valid():
-		offer_empty.call(self)
+		offer_empty.call(id)
 
 
 ## The chapter that follows the run's own on this save, for its result card's handoff ("" none: not a
 ## story chapter, the story's end, nobody wired `handoff_to`). Asked after `bank_result`.
 func handoff_id() -> String:
-	if run_story == "" or not handoff_to.is_valid() or wallet == null or not ("intro" in wallet):
+	if not _first_story_run or run_story == "" or not handoff_to.is_valid() or wallet == null or not ("intro" in wallet):
 		return ""
 	var nid := QuestBook.StoryArc.next_id(wallet.intro, wallet.jobs)
 	return "" if nid == run_story or QuestBook.StoryArc.number(nid) <= 0 else nid
@@ -756,11 +799,15 @@ func handoff_id() -> String:
 
 ## Keep the next chapter visible when it cannot start. OK only closes this result.
 func handoff_offer(nid: String) -> Dictionary:
+	QuestBook.StoryArc.present(wallet, nid)
 	if handoff_ready.is_valid() and not bool(handoff_ready.call(nid, self)):
 		handoff_step(nid, "blocked")
 		return {"id": "", "line": handoff_unavailable(nid), "buttons": PackedStringArray(["OK"])}
 	_handoff_pending = nid
-	return {"id": nid, "line": handoff_line(nid), "buttons": handoff_buttons(nid)}
+	var close: Array = []
+	if QuestBook.StoryArc.number(nid) == QuestBook.StoryArc.number(run_story) + 1:
+		close = QuestBook.StoryArc.hook(run_story, "closing")
+	return {"id": nid, "line": QuestBook.StoryArc.prepend(close, handoff_line(nid)), "buttons": handoff_buttons(nid)}
 
 
 static func handoff_unavailable(nid: String) -> Array:
@@ -820,6 +867,16 @@ func _show_ring() -> void:
 		var line := QuestBook.fmt("invite", [quest])
 		pl = (pl + "\n" if pl != "" else "") + str(line[0])
 		en = (en + "\n" if en != "" else "") + str(line[1])
+	var chapter := invitation_id()
+	if QuestBook.StoryArc.number(chapter) > 0:
+		var head := QuestBook.fmt("story_call", [QuestBook.StoryArc.number(chapter), QuestBook.StoryArc.chapters().size()])
+		var hook := QuestBook.StoryArc.hook(chapter, "opening", wallet.intro if wallet != null else {})
+		if hook.is_empty():
+			hook = QuestBook.StoryArc.hook(chapter, "sms")
+		if not hook.is_empty():
+			head = ["%s\n%s" % [head[0], hook[0]], "%s\n%s" % [head[1], hook[1]]]
+		pl = str(head[0])
+		en = str(head[1])
 	if cut_short():  # "Dokończymy?": the last run of this chapter was cut off by a closed app
 		var back := QuestBook.words("resume_call")
 		pl = "%s\n%s" % [back[0], pl]
@@ -841,9 +898,7 @@ func _night_line() -> Array:
 func _offer() -> void:
 	var c := _offer_card()
 	if c.is_empty():
-		offer_step("offer", "blocked", choice_source())
-		_end(call_cool)  # nothing to offer after all (no place to meet): the next call later
-		_offer_was_empty()
+		_empty_offer()
 		return
 	phase = Phase.OFFER
 	_t = 0.0
@@ -856,24 +911,27 @@ func _offer() -> void:
 	offer_step("offer", "shown", intent if intent != "" else "world")
 
 
-## The player chose another call while this one rang (QUESTS' CALL, a friend met in person): this
-## ring is set aside into the phone's inbox, as a call nobody answered (`rang_out`), not lost and not
-## left ringing under the other's card (Codex review 2026-12-10). The director calls it (`_rang`).
+## A competing action interrupts the ring without creating a missed call.
 func set_aside() -> void:
-	if phase != Phase.RING:
+	if phase == Phase.RING:
+		_interrupt_ring()
+		_call_said("displaced")
+		_end(call_cool * 0.5)
+
+
+func _interrupt_ring() -> void:
+	if not hud.card_is(self):
 		return
+	var director := hud.get("messages") as MessagesScript
+	if director != null:
+		director.call_interrupted()
 	_hide_own_card()
-	_call_said("rang_out")
-	_declined()
-	_refused(true)
-	_end(call_cool * 0.5)
-	_log("call set aside (another taken)")
 
 
-## Another caller took the slot after this call was answered. End the offer without a refusal.
+## Another caller took the slot after this call was answered.
 func withdraw() -> void:
 	if phase == Phase.OFFER:
-		_end(call_cool * 0.5)  # closes any tracked offer as displaced
+		_end(call_cool * 0.5)
 
 
 ## Met in person (the quest map's start, story_quests.gd): no call, it starts. False unless idle.
@@ -890,6 +948,10 @@ func meet() -> bool:
 ## It starts (the offer taken, a meeting, a test flag). The director hears it before `_begin`, so a
 ## call another activity puts off goes before this run shows anything (missions.gd `calls_put_off`).
 func start() -> void:
+	if before_accept.is_valid():
+		before_accept.call()
+		before_accept = Callable()
+	resume_due = false
 	# A night run taken by day: the clock jumps to its hour first, so the run sees the night.
 	if run_hours.x >= 0.0 and clock_node != null and clock_node.has_method("local_clock"):
 		GameTime.jump_into(clock_node, hud, run_hours)
@@ -898,6 +960,13 @@ func start() -> void:
 	_run_t = 0.0
 	end_how = "ended"
 	run_story = _invite_id()
+	var invitation := invitation_id()
+	_first_story_run = QuestBook.StoryArc.number(run_story) > 0 and (
+			wallet == null or not QuestBook.StoryArc.is_done(run_story, wallet.intro, wallet.jobs))
+	var hold_story := wallet != null and wallet.has_method("hold_save") and QuestBook.StoryArc.number(invitation) > 0
+	if hold_story:
+		wallet.hold_save()
+	QuestBook.StoryArc.present(wallet, invitation, _first_story_run)
 	if commit_on_start and not has_signal("race_over"):
 		var source := choice_source() if intent != "" or _restoring or _offered_phase != "" else "world"
 		commit_run("restore" if cut_short() else source)
@@ -911,6 +980,8 @@ func start() -> void:
 	if on_start.is_valid():
 		on_start.call()
 	_begin()
+	if hold_story:
+		wallet.release_save()
 
 
 # --- the cards (TD-16) ---------------------------------------------------------------------------
@@ -1143,7 +1214,7 @@ func bank_result() -> void:
 
 
 ## The run is over and its last card closed.
-## A questline's run writes its result here (`result`): NONE nothing, so the friend rings again; SILVER
+## A questline's run writes its result here (`result`): NONE leaves the chapter open; SILVER
 ## `story_finished`; GOLD both `story_finished` and `story_gold`.
 ## `how` is the run's `end_how` for the director and the play stats: "done" for a run that got to its
 ## end, "failed" for one that failed by itself, "quit" for one the player left, "timeout" for a card
@@ -1174,6 +1245,7 @@ func _call_said(choice: String) -> void:
 ## A run that ends tells the director after `_ended` (a call or an offer turned down does not).
 func _end(cool: float) -> void:
 	close_offer("displaced", "world")
+	before_accept = Callable()
 	intent = ""
 	_handoff_pending = ""
 	var ran := phase == Phase.RUN

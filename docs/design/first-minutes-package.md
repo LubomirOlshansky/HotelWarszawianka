@@ -92,13 +92,11 @@ Target the first payment within **50–75 seconds**, with immediate feedback on 
 | SKIP TOUR or abandoned lesson | Usually hidden until success | Phone opens immediately. **Kebabulo · Call**. HELI locked. | Same access and pending invitation. |
 | First receipt | Both unlock | Phone only. Receipt owns attention. | Paid once, no replay, Kebabulo pending. |
 | After receipt | Pin may win | **Story 1/7 · Kebabulo · Call now**. Optional work below. | Same, one pending call. |
-| Incoming call | Ring then offer | Answer / Not now. No parallel phone action. | Restore an unresolved invitation safely, without recording a refusal. |
-| Missed ring | Inbox and retry are session-sensitive | Badge **1**, Kebabulo · Call back. One retry after 60 eligible driving seconds. | Restore remaining inbox life and retry entitlement. |
-| Answered offer expires | Retry | Call manually. No missed badge or Janusz. | Preserve retry entitlement. |
-| First explicit refusal | Janusz modal follows | Kebabulo · Call. Optional Janusz after 25 s. Retry after 180 driven seconds. | Preserve refusal and unspent retry. |
-| Second refusal | May recommend TESŁO | Kebabulo · Call. No more automatic Kebabulo calls. | Same. |
-| Kebabulo accepted | Busy hides recommendation | **Now · current objective**, with Show on map. No competing starts. | Resume saved chapter checkpoint. No repeated advance. |
-| Side job active or food reserved | Busy or pickup row | Current commitment and cancellation first. Story remains visible with a reason it must wait. | Restore supported runs and permanent pins. Session-only food holds expire. |
+| Incoming call | Ring then offer | Answer / Not now. | Restore exposed invitations as a manual callback in STORY. |
+| Missed ring | Inbox age was session-sensitive | Badge **1** while live, with persistent SMS in STORY. | Keep the original five-minute badge expiry and the SMS. |
+| Answered offer expires or player declines | The earlier proposal had a retry | Keep the SMS and manual callback. | Preserve the same chapter and route to its offer. |
+| Kebabulo accepted | Busy hides recommendation | STORY shows the current objective and route action. | Resume the saved checkpoint and keep the original advance. |
+| Side job active or food reserved | Busy or pickup row | Story remains first and gives a reason when a callback must wait. The current commitment follows. | Restore supported runs and permanent pins. Session-only food holds expire. |
 | Explicit destination | Pin replaces story | Story remains first. Separate **Your route · Show** opens the selected map sheet. | Restore only valid keepable pins. |
 | Chapter one settled | HELI already available | HELI unlocks. **Story 2/7 · Bartek · Play**. Optional rescue below. | Restore completion, flight access and valid next-chapter debt. |
 | Historical career | Legacy completion rules | Preserve established progression and earned access through migration. | No forced tutorial or repeated reward. |
@@ -118,7 +116,7 @@ Estimates include focused regression checks. Filenames omit `.gd` where clear.
 | PR | Owner and scope | Main files | Extend checks | `hud.gd` | Days |
 |---|---|---|---|---|---:|
 | 1 | Progression owner. Fresh-career facts, distinct unlock rules, legacy migration | `first10`, `story_arc`, `wallet`, `tajny_klient`, `main` | `check_first10`, `check_story_arc`, `check_save` | No | 1 |
-| 2 | Activity director. Enforce call sequence, remove refusal promotion, restore missed retries | `activities`, `story_quests`, `tajny_klient`, `ev_tow`, `missions`, `pacing.json` | `check_activity`, `check_tajny`, `check_story_quests`, `check_ev_tow`, `check_rescue_play` | No | 1.5 |
+| 2 | Activity director. Enforce call sequence, keep the current chapter after refusal and restore genuine miss expiry | `activities`, `story_quests`, `tajny_klient`, `ev_tow`, `missions`, `pacing.json` | `check_activity`, `check_tajny`, `check_story_quests`, `check_ev_tow`, `check_rescue_play` | No | 1.5 |
 | 3 | Opening and roads. Kemal approach, flyover landing, authored left route | `first10`, `jobs`, `camera_shots`, `main`, delivery data | `check_opening`, `check_delivery`, `check_road_arrow` | No | 1.5 |
 | 4 | Delivery owner. Express stand mode, handover, reward and interruption recovery | `jobs`, `kebab_stand`, `kebab_stand_ui`, `dialogue.json` | `check_kebab_stand`, `check_job_play`, `check_first10` | No | 1.5 |
 | 5 | Message director. Exclusive reading, phase cleanup, quiet and receipt-close event | `messages`, `first10`, `hints`, `jobs`, `dialogue`, `main` | `check_messages`, `check_hints`, `check_radio`, `check_tajny` | No | 1.25 |
@@ -202,7 +200,7 @@ A voluntary side activity temporarily owns play. It does not advance the opening
 | Chapter completion and canonical next ID | `story_arc.gd` | Pure rules over Wallet facts and `story_arc.json`. |
 | Next mission presentation | `story_quests.gd` | `next_guidance()` supplies the same recommendation to phone, map and receipts. Resolves starts and handoffs. |
 | Call order and admission | `activities.gd` | Applies the opening restriction and existing `offer_slot.gd` priorities to all eligible sources. |
-| Opening invitation and checkpoint | `tajny_klient.gd` | Owns invitation due time, retry entitlement, refusal count, stage, advance and settlement. |
+| Opening invitation and checkpoint | `tajny_klient.gd` | Owns initial invitation timing and refusal history, stage, advance and settlement. |
 | Delivery | `jobs.gd` | Owns the guided order, arrival, payment and receipt lifecycle. |
 | Counter interaction | `kebab_stand.gd` | Owns dish, sauce, pour and payment rules. Express mode is prepaid. |
 | Phone list | `phone_rules.gd` | Builds the pure home model. `phone.gd` gathers facts and revalidates actions. `phone_hub.gd` renders it. |
@@ -234,14 +232,13 @@ Use `data/pacing.json` for offer timing and the existing message gates for atten
 
 | Outcome | Automatic behavior | Manual recovery |
 |---|---|---|
-| Accepted | Consume invitation and cancel superseded retries | Resume checkpoint |
-| First explicit refusal | Retry after 180 eligible driving seconds. Janusz may challenge once after 25 seconds | Call Kebabulo |
-| Second explicit refusal | Stop automatic opening calls | Call Kebabulo |
-| Missed ring | One retry after 60 eligible driving seconds. Add inbox entry | Call back while live |
-| Answered offer expired | Retry within remaining entitlement. No missed entry | Call Kebabulo |
-| Displaced | Release the old presentation without spending a refusal | Re-evaluate eligibility |
+| Accepted | Put the current objective in STORY | Resume from a checkpoint where supported |
+| Explicit refusal | Keep the persistent SMS | Call back from STORY |
+| Missed ring | Keep the SMS and one live badge | Call back from STORY |
+| Answered offer expired or displaced | Keep the SMS | Call back from STORY |
+| PÓŹNIEJ or JUST DRIVE | Keep the next chapter’s SMS | Call the next friend from STORY |
 
-Save pending and spent retry facts at transitions. Restore missed invitations with their original real-time expiry using the existing activity inbox restoration hook. Loading must never refresh the five-minute inbox lifetime.
+Save exposure and remaining eligible delay at their owners. The activity director restores a genuine miss with its original wall time. The five-minute badge and the persistent invitation have separate lifetimes.
 
 The player may ignore Janusz without stopping, paying, changing route or accepting an activity. A failed placement creates no blocking fallback.
 
@@ -249,7 +246,7 @@ Automatic rescue calls require chapter one completion and at least 600 seconds o
 
 ## Phone and map
 
-The phone presents the running objective or reservation first when committed. Otherwise it presents the main story first. An explicit map destination has its own labelled action. Optional work and other live missed calls follow.
+The phone presents STORY first. A running story chapter shows its objective in the same ticket. Side work and reservations follow, and a selected destination keeps its own action.
 
 A story invitation has one visible action appropriate to its state. Call, call back, resume, play and show on map execute the displayed operation. A blocked action explains its restriction.
 
@@ -271,11 +268,11 @@ Use the shared Night ticket components and UI-kit typography. The map hub owns i
 
 ## Persistence and restart
 
-Unpaid lessons restart at their authored approach. A saved chapter checkpoint takes precedence over lesson eligibility and forced spawn. A paid result never replays its reward. An unresolved invitation never becomes a refusal merely because the application closed.
+Unpaid lessons restart at their authored approach. A saved chapter checkpoint takes precedence over lesson eligibility and forced spawn. A paid result never replays its reward. An exposed invitation restores to manual access when the application closes.
 
 Wallet currently serializes `intro` values as integers. Use the existing marker’s presence and validated payment facts, or explicitly migrate to stable integer outcome values. Do not depend on persisted `"paid"` and `"skipped"` strings.
 
-Save the opening obligation, chapter checkpoint, refusal count, retry entitlement and settlement through their existing owners. Do not persist HUD widgets, timers for visible captions or a duplicate phone model.
+Save the opening obligation, chapter checkpoint, refusal history, invitation exposure and settlement through their existing owners. Do not persist HUD widgets, timers for visible captions or a duplicate phone model.
 
 ## Invariants and regression checks
 

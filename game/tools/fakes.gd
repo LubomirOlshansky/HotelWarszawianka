@@ -760,6 +760,11 @@ class Wallet extends Node:
 		respect -= take
 		return take
 
+	func mark_story_invitation(id: String, started: bool) -> void:
+		if preload("res://scripts/story_arc.gd").mark_invitation(intro, id, started):
+			save()
+
+
 	## wallet.gd's `save`: how often it was asked for.
 	var saves := 0
 

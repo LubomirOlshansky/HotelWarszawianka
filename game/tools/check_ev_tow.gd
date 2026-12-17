@@ -126,7 +126,7 @@ func _run() -> void:
 		quit(0)
 	else:
 		for p in problems:
-			print("  PROBLEM " + p)
+			print("FAIL: " + p)
 		print("check_ev_tow: %d problems" % problems.size())
 		quit(1)
 
@@ -546,12 +546,32 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_frames(0.8)
 	_ok(t.idle() and not t.ring() and not t.story_ring(), "a paid opening holds every Bartek entry until settlement")
 	_wallet.intro[QuestBook.StoryArc.TAJNY_KEY] = QuestBook.StoryArc.TAJNY_DONE
+	t.invites = {EvTow.STORY_ID: ["TESŁO", "TESŁO"]}
 	t.call_in = 0.4
+	_flying = true
+	_frames(0.8)
+	_ok(t.idle() and t.call_in == 0.4, "Bartek's own story clock stands in flight")
+	_flying = false
 	_frames(0.8)
 	_ok(t.phase == Activity.Phase.RING and "BARTEK" in _hud.card and _hud.buttons == 2, "the phone rings by his clock")
+	_hud.press(1)
+	var chapter := Story.new()
+	chapter.wallet = _wallet
+	chapter.add({"id": EvTow.STORY_ID, "call": t.story_ring, "ready": t.story_ready})
+	var message := chapter.phone_story([], _director.inbox())
+	_ok(message.get("id") == EvTow.STORY_ID and "Plac Konstytucji" in message.text[1]
+			and "placu Konstytucji" in message.text[0] and _director.inbox().is_empty(),
+			"declining Bartek delivers his bilingual SMS without a miss")
+	t.call_in = 0.1
+	_frames(10.0)
+	_ok(t.idle(), "the activity's own clock cannot ring Bartek again after the SMS")
+	chapter.free()
+	t.invites.clear()
+	t.call_in = 0.4
 	_director.wallet = null
 	_wallet.intro.clear()
 	_wallet.jobs.clear()
+	_frames(0.8)
 	_ok(not t.busy() and not _director.busy() and not t.ring(), "a ringing phone is not busy, and can't ring twice")
 	_hud.abort_pressed.emit()
 	_ok(t.phase == Activity.Phase.RING, "the ✕ does nothing on a call")
@@ -562,7 +582,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(t.call_in >= EvTow.NEXT_CALL.x and t.call_in <= EvTow.NEXT_CALL.y, "the next call is 12 to 18 minutes away")
 	_ok(t.ring(), "he rings when asked (the STORIES tab, --ev-call)")
 	_hud.press(1)
-	_ok(t.idle() and _hud.card == "" and _toasted("Odrzucono"), "declined: his long text message is promised")
+	_ok(t.idle() and _hud.card == "" and _toasted("Odrzucono"), "declined: ordinary tow closes its card")
 
 	# The offer.
 	t.ring()
@@ -581,7 +601,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_hud.abort_pressed.emit()
 	_ok(t.phase == Activity.Phase.OFFER, "the ✕ does nothing on an offer")
 	_frames(EvTow.RING_LIFE + 0.5)
-	_ok(t.idle() and t.job.is_empty() and _hud.card == "" and _toasted("Nieodebrane"), "an offer nobody answers goes after 25 s")
+	_ok(t.idle() and t.job.is_empty() and _hud.card == "" and _director.inbox().is_empty(), "an answered offer expires without a missed call")
 	t.ring()
 	_hud.press(0)
 	_hud.press(1)

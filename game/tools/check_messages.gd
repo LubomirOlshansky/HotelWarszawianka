@@ -111,6 +111,10 @@ func _check_opening_reading() -> void:
 			"the driving cue replaces the objective text while the counters stay available")
 	m.set_opening_phase("deliver")
 	_expect(m._active.is_empty() and m.next_ready().is_empty(), "the next phase withdraws visible and queued directions")
+	# K17-1: the status instruction holding the slot must not close its own gate (it blanked and re-asked each frame)
+	var hint := {"id": "status_hint", "channel": "toast", "priority": Messages.QUEST_LINE, "text_en": "Stop in the ring"}
+	_expect(m.request(hint) == Messages.SHOW and m.status_instruction_ok(), "the status hint in the slot keeps its own gate open")
+	m.withdraw("status_hint")
 	m.tick(0.1, Messages.FREE, 18.0)
 	_expect(m.request(objective) == Messages.SHOW and m.request(pickup) == Messages.DEFER, "the same reading slot applies while moving")
 	m.set_opening_receipt(true)

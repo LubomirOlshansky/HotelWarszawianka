@@ -39,9 +39,19 @@ const FirstScene := preload("res://scripts/first_scene.gd")
 ## MultiMesh is one draw call, and the iPhone pays per draw call, not per instance.
 const INSTANCE_TILE := 512.0
 ## Loop 2b: things under a metre tall (benches, bins, bike racks) cast no sun shadow (a few
-## texels at most) and hide when the view is wider than main.gd's FINE_VIEW metres, where
+## texels at most) and hide when the view is wider than FINE_VIEW metres, where
 ## they are under two pixels: the group "fine_detail".
 const FINE_GROUP := "fine_detail"
+const FINE_VIEW := 170.0
+## Separate persistent groups for the three decorative batches, in increasing detail.
+## Chopin benches and storefronts follow only FINE_GROUP, including on prebuilt sectors.
+const STREET_GROUPS: Array[StringName] = [&"ordinary_benches", &"bike_racks", &"bins"]
+var _fine_shown := true
+var _street_detail := STREET_GROUPS.size()
+var _hide_trees := false
+var _hide_props := false
+var _no_small_casters := false
+var _no_casters := false
 ## Loop 2b: lamps, signals, parked cars, advertising columns and shelters: they cast sun shadows
 ## on High only (main.gd QUALITY); the group "small_casters".
 const SMALL_CASTERS := "small_casters"
@@ -162,6 +172,8 @@ const BROADLEAF_RES := "res://map/shared/broadleaf.res"
 ## v0.9: the surface map's rectangle (tools/bake_water.py: distance to the shore, the river's
 ## flow, what reflects, bridge-deck heights; the ground shader and the post pass read it).
 @export_storage var water_rect := Vector4(0, 0, 1, 1)
+var _water_triangles := PackedVector3Array()
+var _water_indexed := false
 ## Loop 3d-2b: the AO, lamp-light and surface maps reach the GPU per sector (city_maps.gd): their
 ## grids, "fine" (the AO and lamp-light maps) and "surface", each x0, z0, metres a texel, 0. The
 ## whole images stay on the CPU only while sectors are built (map_slices), never in index.res.
@@ -1345,6 +1357,8 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 	building_material = building_mat
 	flat_material = flat_mat
 	data = d
+	_water_triangles.clear()
+	_water_indexed = false
 	trim_powisle_platforms(data.get("platforms", []))
 	var b: Array = data["bounds"]
 	bounds = Rect2(b[0], b[1], b[2] - b[0], b[3] - b[1])
@@ -2288,6 +2302,47 @@ func deck_hides(at: Vector3, to_cam: Vector3) -> bool:
 				return true
 		h += UNDER_DECK_SLAB * 0.75
 	return false
+
+
+## A dry post pass can still march rays over water. Use the mapped polygons so
+## an inland view does not match the bounding rectangle of a bend in the river.
+func water_in_view(camera: Camera3D) -> bool:
+	if camera == null:
+		return false
+	if not _water_indexed:
+		_water_indexed = true
+		var whole := index_data if not index_data.is_empty() else data
+		for area: Dictionary in whole.get("areas", []):
+			if area["k"] == "water":
+				_index_reflective_water(area["p"])
+		for ring: Array in whole.get("reflection_fountains", []):
+			_index_reflective_water(ring)
+		for surface: Dictionary in whole.get("surfaces", []):
+			if surface["k"] == "fountain":
+				_index_reflective_water(surface["p"])
+	var planes := camera.get_frustum()
+	for i in range(0, _water_triangles.size(), 3):
+		var inside := true
+		for plane in planes:
+			# The shader reads a filtered surface map, and the water mesh follows the terrain grid.
+			if minf(plane.distance_to(_water_triangles[i]), minf(plane.distance_to(_water_triangles[i + 1]),
+					plane.distance_to(_water_triangles[i + 2]))) > 2.0:
+				inside = false
+				break
+		if inside:
+			return true
+	return false
+
+
+func _index_reflective_water(flat: Array) -> void:
+	var ring := _pts(flat)
+	if ring.size() > 1 and ring[0] == ring[-1]:
+		ring.resize(ring.size() - 1)
+	var vertices := PackedVector3Array()
+	for p in ring:
+		vertices.append(Vector3(p.x, terrain_height(p.x, p.y), p.y))
+	for i in Geometry2D.triangulate_polygon(ring):
+		_water_triangles.append(vertices[i])
 
 
 ## Loop 10a: how far into the water (river, pond or fountain) a point lies, in metres from
@@ -13881,16 +13936,20 @@ func _tile_multimesh(mesh: Mesh, spots: Array[Transform3D], colours: Array[Color
 ## prebuilt, loaded now or later) follows: `fine` the cut crown (80 faces) with its limbs, 116
 ## triangles a tree (the trees thread's); else the 20-face crown with its limbs, 56. The shader's
 ## kinds, colours and silhouettes stay (it bends the 12 corners too, more coarsely). -1 until set.
-var _tree_fine := -1
+var _tree_detail := -1
 
 
-func set_tree_detail(fine: bool) -> void:
+## Low and Medium share a crown shape, but only Medium submits the limb vertices.
+func set_tree_detail(fine: bool, limbs: bool) -> void:
+	if leaf_material != null:
+		leaf_material.set_shader_parameter("limbs", 1.0 if limbs else 0.0)
+	var detail := int(fine) * 2 + int(limbs)
 	if broadleaf_mesh == null and ResourceLoader.exists(BROADLEAF_RES):
 		broadleaf_mesh = load(BROADLEAF_RES) as ArrayMesh  # the prebuilt city's (the sectors share this one)
-	if broadleaf_mesh == null or _tree_fine == int(fine):
+	if broadleaf_mesh == null or _tree_detail == detail:
 		return
-	_tree_fine = int(fine)
-	var src := _broadleaf_mesh(fine, true)
+	_tree_detail = detail
+	var src := _broadleaf_mesh(fine, limbs)
 	broadleaf_mesh.clear_surfaces()
 	broadleaf_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, src.surface_get_arrays(0), [], {},
 			src.surface_get_format(0) & ~Mesh.ARRAY_FORMAT_VERTEX & ~Mesh.ARRAY_FORMAT_NORMAL & ~Mesh.ARRAY_FORMAT_TEX_UV \
@@ -15847,6 +15906,106 @@ static func _bench_rows(list: Array) -> Array:
 	return out
 
 
+## Whether the fine street detail is shown now (storefronts follow it).
+func is_fine_shown() -> bool:
+	return _fine_shown
+
+
+func set_city_experiments(experiments: PackedStringArray) -> void:
+	_hide_trees = "notrees" in experiments
+	_hide_props = "noprops" in experiments
+	_no_small_casters = "nosmallcasters" in experiments
+	_no_casters = "nocasters" in experiments
+
+
+## The monolithic batches are already in the tree when Main applies --exp.
+func apply_city_experiments(experiments: PackedStringArray) -> void:
+	set_city_experiments(experiments)
+	if _hide_trees or _hide_props or _no_small_casters or _no_casters:
+		for node in get_children():
+			if node is GeometryInstance3D:
+				_apply_geometry_experiments(node)
+
+
+func _batch_hidden(batch: MultiMeshInstance3D) -> bool:
+	if not (_hide_trees or _hide_props) or batch == null:
+		return false
+	var leaf := leaf_material != null and batch.material_override == leaf_material
+	return _hide_trees if leaf else _hide_props
+
+
+func _apply_geometry_experiments(node: GeometryInstance3D) -> void:
+	var batch := node as MultiMeshInstance3D
+	if _batch_hidden(batch):
+		node.hide()
+	if _no_casters or (_no_small_casters and batch != null):
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Apply the current view and budget after all of the sector's batches have arrived.
+func apply_sector_detail(root: Node3D) -> void:
+	for node: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		if node.is_in_group(FINE_GROUP):
+			apply_fine(node)
+		_apply_geometry_experiments(node)
+
+
+## Apply once on a change of zoom or budget. Keep the old 10% hysteresis on the way back.
+func update_fine(width: float, detail := -1) -> void:
+	if detail < 0:
+		detail = _street_detail
+	var show := width < (FINE_VIEW if _fine_shown else FINE_VIEW * 0.9)
+	if show == _fine_shown and detail == _street_detail:
+		return
+	_fine_shown = show
+	_street_detail = detail
+	for node: Node in get_tree().get_nodes_in_group(FINE_GROUP):
+		apply_fine(node as Node3D)
+
+
+## A newly streamed tile must start with the same visibility as its neighbours.
+func apply_fine(node: Node3D) -> void:
+	node.visible = _fine_shown and not _batch_hidden(node as MultiMeshInstance3D)
+	if node.visible:
+		for i in range(_street_detail, STREET_GROUPS.size()):
+			if node.is_in_group(STREET_GROUPS[i]):
+				node.visible = false
+				break
+
+
+## On a tier change an existing cut has already hidden these groups.
+func has_loaded_street_props(before: int, after: int) -> bool:
+	if _hide_props:
+		return false
+	for i in range(after, before):
+		if get_tree().has_group(STREET_GROUPS[i]):
+			return true
+	return false
+
+
+## Only queried on a missed window. A wide view or an empty group has no draws to remove.
+func has_street_props(before: int, after: int) -> bool:
+	if not _fine_shown:
+		return false
+	var camera := get_viewport().get_camera_3d()
+	var planes: Array[Plane] = []
+	if camera != null:
+		planes = camera.get_frustum()
+	for i in range(after, before):
+		for batch: MultiMeshInstance3D in get_tree().get_nodes_in_group(STREET_GROUPS[i]):
+			if not batch.is_visible_in_tree():
+				continue
+			var box: AABB = batch.global_transform * batch.multimesh.custom_aabb
+			var inside := true
+			for plane in planes:
+				if plane.distance_to(box.get_center()) > plane.normal.abs().dot(box.size * 0.5):
+					inside = false
+					break
+			if inside:
+				return true
+	return false
+
+
 ## loop (2026-10-30, the user's call): the small ones (benches, bins, bike racks, columns) are not
 ## obstacles, the car drives through them like the lamps and signal poles; shelters stay solid.
 func _build_props() -> void:
@@ -15854,10 +16013,10 @@ func _build_props() -> void:
 	var metal: Material = _shared["prop_metal"]
 	var none: Array[Color] = []
 	var split := _split_chopin_benches(_bench_rows(data.get("benches", [])))
-	_props(_shared["bench"], metal, split[0], 0.0, none, true, [], _station_benches)
+	_props(_shared["bench"], metal, split[0], 0.0, none, true, [], _station_benches, &"prop", 1)
 	_props(_shared["bench_chopin"], metal, split[1], 0.0, none, true)
-	_props(_shared["bin"], metal, data.get("bins", []), 0.0, none, true, [], _station_bins)
-	_props(_shared["rack"], metal, data.get("bikes", []), 0.0, none, true)
+	_props(_shared["bin"], metal, data.get("bins", []), 0.0, none, true, [], _station_bins, &"prop", 3)
+	_props(_shared["rack"], metal, data.get("bikes", []), 0.0, none, true, [], [], &"prop", 2)
 	var tints: Array[Color] = []
 	var list: Array = data.get("columns", [])
 	for i in range(0, list.size() - 2, 3):
@@ -15922,7 +16081,7 @@ func _split_chopin_benches(list: Array) -> Array:
 ## across become obstacles (of solid class `cls`, step 1). `fine`: under a metre tall (loop 2b: no
 ## shadow, FINE_GROUP).
 func _props(mesh: Mesh, material: Material, list: Array, solid: float, tints: Array[Color], fine := false,
-		custom: Array[Color] = [], extra: Array[Transform3D] = [], cls := &"prop") -> void:
+		custom: Array[Color] = [], extra: Array[Transform3D] = [], cls := &"prop", detail := 0) -> void:
 	var spots: Array[Transform3D] = []
 	for i in range(0, list.size() - 2, 3):
 		var x := float(list[i])
@@ -15938,6 +16097,8 @@ func _props(mesh: Mesh, material: Material, list: Array, solid: float, tints: Ar
 		if fine:
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mmi.add_to_group(FINE_GROUP, true)
+			if detail > 0:
+				mmi.add_to_group(STREET_GROUPS[detail - 1], true)
 		else:
 			mmi.add_to_group(SMALL_CASTERS, true)
 	if solid < 1.3:

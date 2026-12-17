@@ -70,7 +70,7 @@
 		"h_goal": {"pl": "Cel", "en": "Where to go"},
 		"minimap": {"pl": "Dotknij minimapy: cała Warszawa. TRASA prowadzi do celu.", "en": "Tap the minimap: all of Warsaw. ROUTE leads you there."},
 		"quests": {"pl": "ZADANIA na mapie: wszystko, co możesz zacząć.", "en": "QUESTS on the map: everything you can start."},
-		"phone": {"pl": "Telefon podpowiada, co dalej. HELI odblokujesz po rozdziale Kebabula.", "en": "The phone suggests what next. Finish Kebabulo’s chapter to unlock HELI."},
+		"phone": {"pl": "HISTORIA jest na górze telefonu. Otworzy go dostawa albo pominięcie nauki.", "en": "STORY is at the top of your phone. Deliver or skip the lesson to unlock it."},
 		"h_fly": {"pl": "Lot", "en": "Flying"},
 		"heli": {"pl": "HELI startuje. ▲ w górę, ▼ w dół. AUTO ląduje.", "en": "HELI takes off. ▲ up, ▼ down. CAR lands."},
 		"land": {"pl": "Ląduj nad ulicą, z dala od dachów i wody.", "en": "Land over a street, clear of roofs and water."},

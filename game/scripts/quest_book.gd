@@ -70,7 +70,7 @@ const STORY_COUNT := {"boat": "boat_race", "rave": "rave", "dekalog": "dekalog_t
 ## item's colour dot instead (`icon`).
 const ICON_DIR := "res://art/quest_icons/"
 ## The wallet intro key prefix that marks a questline NEW in QUESTS (a turned-down invite, `mark_invite`).
-const NEW_KEY := "qnew_"
+const NEW_KEY := StoryArc.NEW_KEY
 ## The wallet intro key prefix of a questline played to its end (F 2026-11-25: its friend never phones
 ## again; the QUESTS screen and the start spot still start it on purpose).
 const DONE_KEY := "qdone_"
@@ -79,7 +79,7 @@ const GOLD_KEY := StoryArc.GOLD_KEY
 ## A story chapter's run under way (fix-plan v2, "Dokończymy?"): set when it starts and cleared when
 ## it ends in the game, any way. Still there next session: the app closed mid-run, and the friend
 ## calls back early to finish it.
-const RUN_KEY := "qrun_"
+const RUN_KEY := StoryArc.RUN_KEY
 ## The run mark's value for a replay of a chapter already done (`mark_run`; a first run writes 1).
 const RUN_REPLAY := 2
 const ICONS := {"kebab": "kebab", "ride": "ride", "call": "rescue", "rescue": "rescue", "sloik": "jars", "lezak": "scooter",

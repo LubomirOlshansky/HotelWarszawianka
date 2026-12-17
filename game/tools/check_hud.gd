@@ -188,6 +188,26 @@ func _check_stand_alone() -> void:
 		for c in before:
 			if c != card and c != toasts and not (c as CanvasItem).visible:
 				problems.append("stand_alone %s: %s stayed hidden" % [route, c.name])
+	# Daily review 2026-12-17 gameplay #2: a screen opened over another alone one (Settings over the
+	# pause, still open beneath) must give the HUD suppression back to the one beneath when it closes.
+	hud.open_pause(model)
+	await process_frame
+	hud.open_settings({})
+	for i in 4:
+		await process_frame
+	hud.settings_panel.close()
+	for i in 4:
+		await process_frame
+	if not (hud.alone_now() and hud.get("_alone") == hud.pause_menu):
+		problems.append("stand_alone nested: the pause beneath lost its place when Settings closed")
+	for c in hud.get_children():
+		if c != hud.pause_menu and c is CanvasItem and (c as CanvasItem).visible:
+			problems.append("stand_alone nested: %s shows over the pause after Settings closed" % c.name)
+	hud.pause_menu.close()
+	for i in 4:
+		await process_frame
+	if hud.alone_now():
+		problems.append("stand_alone nested: still alone after the last screen closed")
 	hud.free()
 
 
@@ -712,6 +732,7 @@ func _run() -> void:
 	_check_people_have_faces()
 	_check_abort_asks_once()
 	await _check_minimap_route()
+	await _check_local_minimap()
 	for w in _waits:
 		print("  waits for room: %s" % w)
 	# The x1.25 pass is a gate (2026-11-02): a panel that must show and has no room at the larger
@@ -741,6 +762,8 @@ func _check_minimap_route() -> void:
 	hud.setup_minimap({"areas": [], "roads": [{"p": [-200.0, 0.0, 200.0, 0.0], "k": "primary", "w": 12.0}],
 			"bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
 	await process_frame
+	if not hud._mini_cells.is_empty() or hud._mini_mesh == null:
+		problems.append("the default minimap must stay citywide")
 	var pt: float = hud.pt
 	var last := 0.0
 	for kmh in [0, 20, 35, 60, 90, 110, 160]:
@@ -810,6 +833,36 @@ func _check_minimap_route() -> void:
 		problems.append("minimap: a rim dot is %.1f pt across or has no NAV_OUTLINE ring (want 6-7 pt, design system 6)" % (dot * 2.0 / pt))
 	if Hud.mini_rim_pick([] as Array[Vector2]).size() != 0:
 		problems.append("minimap: rim dots drawn with no start beyond the rim")
+	vp.queue_free()
+
+
+## A long crossing road must appear exactly once even across several cells. Zoom and
+## rotation reuse the mesh, while a jump replaces it without losing the live overlay.
+func _check_local_minimap() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(2532, 1170)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	var data := {"areas": [], "roads": [
+			{"p": [-850.0, 0.0, 850.0, 0.0], "k": "primary", "w": 12.0},
+			{"p": [1190.0, 0.0, 1350.0, 0.0], "k": "primary", "w": 10.0}],
+			"bounds": [-2500.0, -2500.0, 2500.0, 2500.0], "landmarks": []}
+	await hud.setup_minimap(data, PackedVector2Array(), [], true)
+	hud.update_minimap(Vector2.ZERO, 0.0, 0.0, 0.0)
+	var first := hud._mini_mesh
+	if first == null or first.surface_get_array_len(0) != 6:
+		problems.append("local minimap missed or duplicated the crossing road, or kept the distant one")
+	hud.update_minimap(Vector2(Hud.MINI_MARGIN - 1.0, 0), PI, PI / 2.0, 100.0)
+	if hud._mini_mesh != first or not is_equal_approx(hud._mini_content.rotation, PI / 2.0):
+		problems.append("local minimap rebuilt inside its margin or lost the view rotation")
+	hud.update_minimap(Vector2(1280, 0), 0.0, 0.0)
+	if hud._mini_mesh == null or hud._mini_mesh == first or hud._mini_car != Vector2(1280, 0):
+		problems.append("local minimap did not follow a jump")
+	hud.update_minimap(Vector2(-2500, -2500), 0.0, PI)
+	if hud._mini_mesh == null:
+		problems.append("local minimap lost the off-map frame at the corner")
 	vp.queue_free()
 
 
@@ -1912,6 +1965,22 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		await process_frame
 		if called.size() != 2 or int(called.back()) != 1:
 			problems.append("%s: pad A did not press the picked rival's RACE (%s)" % [where, called])
+		# K17-2/3: RB into KOLEKCJA moves the hub header with it, and A opens the picked tile.
+		reopen.call()  # the rival's RACE closed the map
+		fm.open_screen("rivals")
+		await process_frame
+		for _k in 8:  # the hub's tab order is its own: step RB until KOLEKCJA
+			if scr.tab == "collection":
+				break
+			_pad_press(fm, JOY_BUTTON_RIGHT_SHOULDER)
+		await process_frame
+		if scr.tab != "collection" or fm._hub_tab != "collection":
+			problems.append("%s: pad RB into KOLEKCJA left the header on %s (tab %s)" % [where, fm._hub_tab, scr.tab])
+		scr.select(0)
+		_pad_press(fm, JOY_BUTTON_A)
+		await process_frame
+		if scr.coll_open != 0:
+			problems.append("%s: pad A did not open the picked KOLEKCJA tile (%d)" % [where, scr.coll_open])
 	hud_pad(false)
 	# The quest under way: the NOW line, QUIT tapped twice closes the map and emits quit_quest.
 	var now := L.entry("now", "now", L.Line.CAR, "Teraz · zlecenie na czasie", "Now · on-trend job", Vector2(-600, 200),

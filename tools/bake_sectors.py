@@ -42,6 +42,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import struct
 import sys
 from array import array
@@ -678,6 +679,21 @@ def name(key):
     return "%d_%d" % key
 
 
+SECTOR_JSON = re.compile(r"^-?\d+_-?\d+\.json$")
+
+
+def clear_old_sectors(out_dir):
+    """Removes the sector files of an earlier split (`<i>_<j>.json`) and nothing else. A `sectors`
+    folder that is a link is refused and a linked file is unlinked, never followed (daily review
+    2026-12-17, tools #2: the old cleanup took every .json of whatever folder the link led to)."""
+    if os.path.islink(out_dir):
+        raise SystemExit("bake_sectors: %s is a link; refusing to clean it" % out_dir)
+    for old in os.listdir(out_dir):
+        path = os.path.join(out_dir, old)
+        if SECTOR_JSON.match(old) and (os.path.islink(path) or os.path.isfile(path)):
+            os.remove(path)
+
+
 def lod2_runs(f, n):
     """The builder's buildings in lod2.bin: runs of triangles sharing a style seed (UV2.x),
     each within 300 m of its first vertex (map_builder.gd _build_lod2 / _clip_lod2)."""
@@ -898,9 +914,7 @@ def main(map_dir):
 
     out_dir = os.path.join(map_dir, "sectors")
     os.makedirs(out_dir, exist_ok=True)
-    for old in os.listdir(out_dir):
-        if old.endswith(".json"):
-            os.remove(os.path.join(out_dir, old))
+    clear_old_sectors(out_dir)
 
     sizes = {}
     for k, s in sectors.items():
@@ -910,6 +924,8 @@ def main(map_dir):
         sizes[k] = os.path.getsize(path)
 
     index = {key: value for key, value in data.items() if key not in SECTOR_ONLY}
+    # Dry-weather mirrors still include fountains. Their surface geometry stays in each sector.
+    index["reflection_fountains"] = [a["p"] for a in data.get("surfaces", []) if a["k"] == "fountain"]
     # The parts landmarks.gd finds its sites in (see SITE_AREAS).
     named = []
     for lm in data.get("landmarks", []):

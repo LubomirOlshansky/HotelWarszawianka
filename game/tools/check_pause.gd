@@ -117,6 +117,20 @@ func _reasons() -> void:
 	p.hold(PauseReasons.SETTINGS)
 	p.release_all()
 	_ok(not paused and p.still() == "" and not p.held(PauseReasons.LOAD) and not p.held(PauseReasons.SETTINGS), "release_all left something held, or the tree paused")
+	var changes: Array[bool] = []
+	p.city_drawn_changed.connect(func(on: bool) -> void: changes.append(on))
+	for reason: StringName in [PauseReasons.TITLE, PauseReasons.LOAD, PauseReasons.PHONE, PauseReasons.MENU, PauseReasons.SETTINGS]:
+		p.hold(reason)
+		p.release(reason)
+	_ok(changes.is_empty(), "a translucent screen or warm-up stopped the city")
+	p.hold(PauseReasons.GARAGE)
+	p.hold(PauseReasons.MAP)
+	p.release(PauseReasons.GARAGE)
+	p.set_pixel_cover(true)
+	p.release_all()
+	_ok(changes == [false], "an overlapping cover released the pixel game's viewport")
+	p.set_pixel_cover(false)
+	_ok(changes == [false, true], "the last cover did not restore the city exactly once")
 	p.hold(PauseReasons.MAP)
 	_ok(paused, "a hold after release_all does not pause")
 	p.release(PauseReasons.MAP)
@@ -297,6 +311,10 @@ func _menu_snapshot() -> void:
 	var main := Main.new()
 	main.hud = Main.Hud.new()
 	root.add_child(main.hud)
+	# K17-4: a window resize reaches the open Pause (it rebuilds from its own `safe`).
+	main.hud.pause_menu.safe = Rect2(0, 0, 1, 1)
+	main.hud._on_resize()
+	_ok(main.hud.pause_menu.safe == main.hud._safe, "a resize left Pause on its old safe area")
 	main.car = Main.Car.new()
 	root.add_child(main.car)
 	main.wallet = Main.Wallet.new()
@@ -473,6 +491,10 @@ func _play() -> void:
 	await _frames(20)
 	var p: PauseReasons = _game._pause
 	var hud: CanvasLayer = _game.hud
+	var city: SubViewport = _game.sv
+	var stage: SubViewport = _game.garage.card.stage._vp
+	_ok(city.render_target_update_mode == SubViewport.UPDATE_DISABLED and stage.render_target_update_mode != SubViewport.UPDATE_DISABLED,
+			"garage must draw the car stage alone")
 	_ok(paused and p.held(PauseReasons.GARAGE) and not p.held(PauseReasons.MAP), "B1 the garage card is open and the game is not paused for it")
 	# B2, B3: the map over the card (screens v3: the card stands alone, no minimap under it, so the
 	# map comes by M or the pad's map button: main._open_full_map), closed by its ✕.
@@ -491,6 +513,7 @@ func _play() -> void:
 	_ok(close_in_view and not hud.full_map_open() and _garage_open(),
 			"B3 the ✕ did not close the map alone (button in viewport: %s)" % close_in_view)
 	_ok(paused and p.held(PauseReasons.GARAGE) and not p.held(PauseReasons.MAP), "B3 the map closed and the game runs on under the open garage card")
+	_ok(city.render_target_update_mode == SubViewport.UPDATE_DISABLED, "closing the map exposed the city under the garage")
 	_ok(p.still() == ", the game stays paused (garage)", "B3 the log's note after the map closed: '%s'" % p.still())
 	await _frames(30)
 	_ok(paused and _garage_open(), "B3 half a second later the game runs under the open garage card")
@@ -507,11 +530,21 @@ func _play() -> void:
 	_ok(not paused and p.still() == "", "B5 the garage card closed and the game does not run%s" % p.still())
 	await _frames(30)
 	_ok(not paused and not _garage_open(), "B5 half a second after the card closed: paused again, or the card came back")
+	var driving_mode := city.render_target_update_mode
+	_ok(driving_mode != SubViewport.UPDATE_DISABLED, "leaving the garage did not restore the city")
 	# B6: the map alone.
 	await _tap_minimap()
 	_ok(hud.full_map_open() and paused and p.held(PauseReasons.MAP) and not p.held(PauseReasons.GARAGE), "B6 the map alone: not open, or not paused for it")
+	_ok(city.render_target_update_mode == SubViewport.UPDATE_DISABLED, "the city draws behind the map")
+	if hud.full_map_open():
+		hud.full_map.open_screen()
+		_ok(city.render_target_update_mode == SubViewport.UPDATE_DISABLED, "quests exposed the city")
+		hud.full_map.open_screen("collection")
+		_ok(city.render_target_update_mode == SubViewport.UPDATE_DISABLED, "collection exposed the city")
+		hud.full_map.close_screen()
 	await _key(KEY_ESCAPE)
 	_ok(not hud.full_map_open() and not paused and p.still() == "", "B6 the map closed and the game does not run%s" % p.still())
+	_ok(city.render_target_update_mode == driving_mode, "the map did not restore the driving viewport")
 	# B7: screens v3: Esc opens the pause screen (paused for the menu); Esc again resumes.
 	await _key(KEY_ESCAPE)
 	_ok(hud.pause_open() and paused and p.held(PauseReasons.MENU), "B7 Esc did not open the pause screen, or the game is not paused for it")

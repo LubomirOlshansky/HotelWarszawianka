@@ -51,13 +51,19 @@ element: [night.md](night.md) (`check_night_sync`).
 
 ## 3. Quality: tiers and the governor
 
-- `tiers.gd`: Low, Medium, High, Ultra and Auto. Auto picks by device model at first launch. Each
-  tier sets the pixel image budget, shadows, reflections, glow, traffic share and people count.
-- `governor.gd`: watches late frames and steps the extras (traffic share, pedestrians, small sun
-  shadows) down one level, back up after a calm while. It never touches the pixel size, the shadow
-  map size, landmarks, the ghost, the river or the night lights.
-- A new extra that costs frame time is a field in `tiers.gd`, and a step in `governor.gd` if it is
-  CPU work. Features don't test the device themselves.
+- `tiers.gd` defines Low, Medium, High, Ultra and Max. Auto starts from the device class and
+  saved drops. Max is manual. Each level budgets pixels, shadows, reflections, glow and population.
+- `governor.gd` trims traffic, walkers, reflection steps, decorative batches or small casters
+  under pressure. It skips inactive cuts and restores the most recent effective cut first.
+  Flight and wide views can temporarily trim further. The governor keeps the pixel scale, shadow
+  map size, landmarks, ghost and night lights intact.
+- `quality_keep.gd` owns sustained Auto changes, heat and session learning
+  ([ADR-0035](decisions/0035-auto-live-steps-heat.md)). Both windows use measured ground play.
+  Manual Low retains the governor. Other manual levels normally hold it.
+- The game clock predicts one solar sample ahead. Only the sun rotates between lighting ticks.
+  Rising uses the widest speed zoom and shallowest driving angle for directional shadow coverage.
+  Medium and High stay hard by default. `--gfx=pcf=on` tries Soft Low at their existing map sizes.
+- New extras belong in the tier table. Features never classify the device themselves.
 
 ## 4. Budgets (the gate)
 

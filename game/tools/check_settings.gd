@@ -535,6 +535,7 @@ func _check_howto() -> bool:
 	var toggle: Button = panel.find_child("tips_toggle", true, false)
 	if toggle != null:
 		toggle.pressed.emit()
+	good = good and int(panel._lit.get("tips_row", -1)) == 0  # K17-5: General's tips switch follows How to Play
 	var replay: Button = panel.find_child("tips_replay", true, false)
 	if replay != null:
 		replay.pressed.emit()

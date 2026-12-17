@@ -201,6 +201,7 @@ func _initialize() -> void:
 	_first_minute()
 	_approaches()
 	_janusz_side_offer()
+	_retry_race()
 	_order_holds_janusz()
 	_reminders()
 	if _problems == 0:
@@ -1471,6 +1472,8 @@ func _first_win_runs() -> void:
 	_expect(w.intro.get(First10.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and not g.first_win_waits(),
 			"the first win ends skipped, so Kebabulo may call: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
 	_expect(not hud.vehicle_shown, "a skipped first win keeps HELI and the phone hidden")
+	_expect(First10.phase_end_withdrawals(true) == ["fm_pickup"] and "fm_wait" in First10.phase_end_withdrawals(false),
+			"the lure's 'the kebab will wait' line survives the phase end that follows it")
 	# 1b. The first paid job of any kind after the skip opens them.
 	w.pay(60, 0, "sloik")
 	_expect(hud.vehicle_shown, "the first paid job after a skipped win opens HELI and the phone")
@@ -1673,6 +1676,78 @@ func _janusz_side_offer() -> void:
 				"the ticket closes without setting a route or holding the rival")
 		_expect(riv.started == (decision == "started"), "only explicit acceptance starts the race")
 		_expect(w.intro.has("choice"), "the single invitation is consumed")
+		_win_free(r)
+		riv.free()
+
+
+## A saved choice beat leaves one staging retry, with the same side ticket if Janusz can stop.
+func _retry_race() -> void:
+	var r := _win_rig()
+	var g: First10 = r.g
+	var hud: ToyHud = r.hud
+	var w: Wallet = r.w
+	w.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_PAID
+	var riv := ToyRivals.new()
+	g.rivals = riv
+	var outcomes: Array[String] = []
+	var record := func(id: String, how: String, _t: float) -> void:
+		if id == "janusz":
+			outcomes.append(how)
+	g.beat.connect(record)
+	var tk := ToyTajny.new()
+	tk.declines = 1
+	tk.held = false
+	g.link_tajny(tk)
+	_win_clock(g, First10.LATER_DELAY + 0.5)
+	_expect(not hud.cards_up() and outcomes.is_empty(), "loading after a Kebabulo refusal leaves Janusz independent")
+	g.later_choice()
+	_win_clock(g, g.t + First10.LATER_DELAY + 0.5)
+	_expect(not hud.cards_up() and not g.hint_shown() and outcomes == ["failed"],
+			"no lane: the first search ends quietly")
+	_expect(w.intro.has("choice") and not w.intro.has("choice_pick") and w.intro.get(First10.RETRY_KEY) == 1,
+			"no lane: the choice beat is consumed and the staging retry is saved")
+	g.later_choice()
+	_win_clock(g, g.t + First10.LATER_DELAY + 0.5)
+	_expect(outcomes == ["failed"], "the retry waits for another launch")
+	var pending := w.intro.duplicate()
+	_win_free(r)
+	tk.free()
+	riv.free()
+
+	for decision in ["started", "exit", "failed", "expired"]:
+		outcomes.clear()
+		r = _win_rig(false, pending)
+		g = r.g
+		hud = r.hud
+		w = r.w
+		riv = ToyRivals.new()
+		riv.stage = decision != "failed"
+		g.rivals = riv
+		g.beat.connect(record)
+		_win_clock(g, First10.LATER_DELAY + 0.5)
+		if decision == "failed":
+			_expect(not hud.cards_up(), "retry with no lane also ends quietly")
+		else:
+			_expect(hud.card_is(g) and hud.side and not hud.card_modal and hud.card_optional
+					and hud.button_words.size() == 1 and "START RACE" in hud.button_words[0],
+					"reload restores the retry after a saved choice beat as a staged side ticket")
+			if decision == "started":
+				hud.press(0)
+				_expect(w.intro.get("choice_pick") == 1, "accepting the retry saves the race choice")
+			elif decision == "exit":
+				hud.press_card_close()
+				_expect(w.intro.get("choice_pick") == First10.CHOICE_PICKS.size(), "closing the retry saves just drive")
+			else:
+				_win_clock(g, g.t + First10.CHOICE_LIFE + 0.5)
+		g.tick()
+		_expect(outcomes == [decision] and riv.started == (decision == "started"),
+				"the saved retry reports one %s event (%s)" % [decision, outcomes])
+		_expect(not hud.cards_up() and not g.hint_shown() and riv.called_out < 0 and not riv.waiting and not riv.guide_hold,
+				"the retry releases the slot and rival")
+		_expect(w.intro.get(First10.RETRY_KEY, 0) == 0 and w.intro.get("choice") == pending["choice"],
+				"finishing the retry clears its save flag and preserves the original choice beat")
+		if decision in ["expired", "failed"]:
+			_expect(not w.intro.has("choice_pick"), "an unanswered retry claims no player choice")
 		_win_free(r)
 		riv.free()
 
@@ -1889,10 +1964,26 @@ func _first_minute() -> void:
 	g._on_first_dropped("x")
 	_expect(w.intro.get(First10.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and not g.first_win_waits() and not g.friends_wait(),
 			"R06: a dropped guided order ends the first win at once: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
+	var saved := w.intro.duplicate()
+	_expect(w.write_count() > 0, "dropping the opening order saves the skipped outcome")
 	_expect(not ms.lesson_hold, "the rescue line runs again once the lesson is over")
 	_expect(not g.hint_shown(), "the ended lesson clears its pickup arrow immediately")
 	g.missions = null
 	ms.free()
+	_win_free(r)
+	# Continue with a fresh Jobs instance. Only the saved outcome can restore its short order.
+	r = _win_rig(false, saved)
+	g = r["g"]
+	jobs = r["jobs"]
+	hud = r["hud"]
+	_expect(jobs.pinned == jobs.first_stand() and not jobs.first_guided and not jobs.first_only and not jobs.first_hold,
+			"continue after a dropped opening order: the stand keeps the short order with its ticket")
+	_expect(not g.first_win_waits() and not g.guided() and hud.card == "",
+			"continue after a dropped opening order: the lesson does not restart or hold calls")
+	_win_free(r)
+	r = _win_rig(false, saved, {"race": 1})
+	jobs = r["jobs"]
+	_expect(jobs.pinned == -1, "a saved first success clears the need to restore the opening order")
 	_win_free(r)
 	# ZNAM GRĘ: skipped at once, the tour over, the short order asks again, HELI locked, the call may come.
 	r = _win_rig(false)
@@ -1935,8 +2026,10 @@ class ToyTajny extends Node:
 
 ## A fresh save, a Jobs with two stands (0 at the first stand, 1 elsewhere), the toy HUD with HELI and
 ## the phone hidden as Tajny klient hides them, and First10 set up for the first win and begun.
-func _win_rig(moving := true) -> Dictionary:
+func _win_rig(moving := true, saved := {}, paid := {}) -> Dictionary:
 	var w := _fresh()
+	w.intro = saved.duplicate()
+	w.jobs = paid.duplicate()
 	var jobs: Jobs = Jobs.new()
 	var at := Vector3(Jobs.FIRST_STAND.x, 0.0, Jobs.FIRST_STAND.y)
 	var far := at + Vector3(600.0, 0.0, 0.0)

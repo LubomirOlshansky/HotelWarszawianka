@@ -21,7 +21,7 @@ extends Node
 ## | --- | --- | --- |
 ## | finger | 0:05 | the ghost finger (hud.gd) after FINGER_IDLE s with no touch or key; it goes at the first one |
 ## | stand | 0:10 | the edge arrow to the first kebab stand on Marszałkowska (jobs.gd FIRST_STAND), straight ahead of the start (START), until an order starts or LURE_LATEST (then one toast: the kebab will wait, step 1) |
-## | order | 0:15 | --first10 only: that stand's guided order (~250 m straight on up Marszałkowska, jobs.gd `pin_first`) |
+## | order | 0:15 | that stand's guided order (~375 m, left at Świętokrzyska, jobs.gd `pin_first`) |
 ## | choice | ~1:30 | CHOICE_AFTER s after the first delivery (or the kebab let go), CHOICE_LATEST at the latest, when calls may ring (hud.gd `call_ok`): Janusz z Paszatem rolls up and stops behind the car (rivals.gd `call_first`, no prompt), then the side ticket (START RACE gold, and RIDES and FLY in the full guide). START RACE starts the race at once; any other answer sends her off (no cooldown) and its pick is introduced; JUST DRIVE (or no answer in CHOICE_LIFE s) is never asked again |
 ## | race | intro | START RACE on the side ticket starts the staged race. The other answers release the rival. |
 ## | trap | intro | the police's scripted first contact (police.gd), armed by the race; without one the director arms it |
@@ -165,6 +165,7 @@ const SLOW_TELLS := 2
 ## gap after a turned-down call is 300 s (pacing.json calls.decline_gap): the offer made to keep a
 ## player who said no came after most of them had quit (A3; bug hunt 10 Dec A07).
 static var LATER_DELAY: float = Pacer.num("first_steps", "later_delay")
+const RETRY_KEY := "janusz_retry"
 ## [intro] keys: the guide began on this save (it then carries on in later sessions until `done`),
 ## and the opening (the flyover, the Palace start) was seen.
 const GUIDE_KEY := "guide"
@@ -323,6 +324,7 @@ var _stand_last := INF
 ## The "what next?" card is owed (`later_choice`): Janusz's choice card once, when calls may ring.
 var _later_due := false
 var _later_at := 0.0
+var _retry_due := false
 ## The choice card is the racer's offer alone (after Kebabulo's "not now", B20-7): START RACE or ✕.
 var _race_only := false
 ## Chapter 1's opening (tajny_klient.gd, `link_tajny`): while Kebabulo is not answered yet the
@@ -699,6 +701,9 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 				messages.arm_opening(seconds)
 		elif first_win:
 			messages.arm_opening()
+	if wallet != null and int(wallet.intro.get(RETRY_KEY, 0)) > 0 and not wallet.intro.has("choice_pick"):
+		_retry_due = true
+		_later_at = LATER_DELAY
 	if first_win:
 		# First minute v3: a fresh save starts at the controls card again; beats an earlier launch
 		# saved are not restored (a saved "stand" restored a lure, so a restart ended the first win).
@@ -712,6 +717,10 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 				var ring: Vector3 = jobs.stand_ring(_stand)
 				print("first10: the first win's stand %d, its ring %.0f m from the start (%.0f, %.0f)" % [_stand,
 						Vector2(ring.x, ring.z).distance_to(START), ring.x, ring.z])
+	elif (not guide and jobs != null and wallet != null and int(wallet.intro.get(FIRST_WIN_KEY, 0)) == Wallet.FIRST_WIN_SKIPPED
+			and not Wallet.first_success(wallet)):
+		# Continue with the stand's short-order ticket while keeping the completed lesson skipped.
+		jobs.pin_first(jobs.first_stand())
 	if guide:
 		fired = restored(wallet.intro)
 		for id: String in fired:
@@ -1005,11 +1014,18 @@ func _to_phase(p: String) -> void:
 	if missions != null and "lesson_hold" in missions:
 		missions.lesson_hold = p != ""
 	if m is Object and m.has_method("withdraw") and p != "pickup":
-		for id: String in ["fm_pickup", "fm_wait"]:  # Astra round 2 R13: no pickup line after the pickup
+		for id: String in phase_end_withdrawals(fired.has("lure")):  # Astra round 2 R13: no pickup line after the pickup
 			var w: Array = FirstSteps.words(id)
 			m.withdraw("toast:%s\n%s" % [w[0], w[1]])
 	print("first10: first minute %s at %.1f s" % [p if p != "" else "over", t])
 	beat.emit("fm_" + (p if p != "" else "over"), "met", t)
+
+
+## The first-minute lines a phase change takes back. The lure's own "the kebab will wait" line
+## (`fm_wait`) is the last word of a let-go pickup: it survives the `_to_phase("")` that ends it
+## (daily review 2026-12-17 gameplay #3), where the arrow's line `fm_pickup` goes.
+static func phase_end_withdrawals(lured: bool) -> Array[String]:
+	return ["fm_pickup"] if lured else ["fm_pickup", "fm_wait"]
 
 
 ## The first minute runs a guided step: main.gd holds the optional hints (hints.gd) meanwhile.
@@ -1307,12 +1323,8 @@ func _keep(key: String, value: Variant) -> void:
 func link_tajny(tajny: Node) -> void:
 	tajny.open_quests = open_quests
 	tajny.wait_first = first_win_waits
-	tajny.on_later = later_choice
 	tajny.automatic_offers_held = automatic_offers_held
 	_tajny = tajny
-	# A close during the short delay leaves a saved NO but no choice beat yet.
-	if tajny.active and tajny.declines == 1 and tajny.saved == 0 and wallet != null and not wallet.intro.has("choice"):
-		later_choice()
 
 
 ## Pay and skip both release the phone. The chapter's settlement releases flight.
@@ -1366,10 +1378,9 @@ func _on_first_receipt(open: bool) -> void:
 		_tajny.first_receipt_closed()
 
 
-## Kebabulo heard "not now" for the first time (tajny_klient.gd `on_later`, F 2026-12-07): the
-## race alone, once per save. A failed placement is restored independently of the choice beat.
+## Queue the race-only invitation once per save. A saved staging retry has its own entry point.
 func later_choice() -> void:
-	if guide or fired.has("choice") or (wallet != null and (wallet.intro.has("choice_pick") or wallet.intro.has("choice"))):
+	if guide or _retry_due or fired.has("choice") or (wallet != null and (wallet.intro.has("choice_pick") or wallet.intro.has("choice"))):
 		return
 	_later_due = true
 	_later_at = t + LATER_DELAY
@@ -1459,17 +1470,20 @@ func tick() -> void:
 		_door_tick()  # a guided order re-offered after its ticket ran out (the first win ended skipped)
 	if _welcome:
 		_welcome_tick(f)
-	var order_held := (_later_due or _choice_pending or _choice_up) and bool(automatic_offers_held.call())
+	var order_held := (_retry_due or _later_due or _choice_pending or _choice_up) and bool(automatic_offers_held.call())
+	if _retry_due and not order_held and f["free"] and not f["flying"] and t >= _later_at \
+			and hud != null and not hud.cards_up() and not first_win_waits() and not opening_unanswered():
+		_retry_due = false
+		_stage_choice(true)
 	if _later_due and not order_held and not guide and f["free"] and not f["flying"] and t >= _later_at:
 		if fired.has("choice") or (wallet != null and wallet.intro.has("choice_pick")) or (_tajny != null and _tajny.declines > 1):
 			_later_due = false
 		else:
 			_fire("choice")
 			_later_due = not fired.has("choice")
-	# Janusz's offer after his "not now" holds them too, until it is answered (a rival's RACE prompt in
-	# its LATER_DELAY s took her slot: call_first and call_out refuse a PROMPT, so START RACE did nothing).
+	# Hold other prompts while the race-only invitation waits for Janusz to roll up and be answered.
 	_hold_offers((guide and not due(t, f, fired).is_empty()) or first_win_waits() or opening_unanswered()
-			or (not guide and (_later_due or _choice_pending or _choice_up)))
+			or _retry_due or (not guide and (_later_due or _choice_pending or _choice_up)))
 	_intro_next = guide and fired.has("choice") and not fired.has("done") and _free_for >= FRIENDS_YIELD \
 			and waiting_intro(f, fired) != ""
 	if _choice_pending:
@@ -1696,8 +1710,7 @@ func _on_police_end(how_: String) -> void:
 
 func _save_beat(id: String) -> void:
 	if wallet != null:
-		wallet.intro[id] = _today()
-		wallet.save()
+		_keep(id, _today())
 
 
 func _trigger(id: String, way: String) -> void:
@@ -1741,18 +1754,11 @@ func _fire(id: String) -> void:
 			if jobs == null or _stand < 0 or not jobs.start_first(_stand):
 				return
 		"choice":
-			# The one offer, in the guide's neutral voice, when calls may ring (hud.gd `call_ok`). After
-			# Kebabulo's "not now" (no guide) it is the answer to that no: only no card up (LATER_DELAY).
-			if hud == null or (guide and not hud.call_ok()) or (not guide and hud.cards_up()):
+			# The guide's offer waits for the call gate. A race-only invitation needs a clear card slot.
+			if _retry_due or hud == null or (guide and not hud.call_ok()) or (not guide and hud.cards_up()):
 				return
-			_race_only = not guide
-			# A staged rival can offer a standing start. A failed placement consumes this invitation.
-			if rivals != null and rivals.call_first(CHOICE_WHO, false):
-				_choice_pending = true
-				_choice_wait_t = t
-			else:
-				_miss_choice()
-				return
+			_stage_choice(not guide)
+			return
 		"race":
 			# Janusz's flash is an offer: it waits like one (hud.gd `offer_ok`, F 2026-11-19).
 			if hud != null and not hud.offer_ok():
@@ -1832,6 +1838,17 @@ func _end_guide() -> void:
 
 # --- first hour, step 3: the choice card, the First steps card, "what next?" ---------------------
 
+## Only a staged rival can offer a standing start.
+func _stage_choice(race_only: bool) -> void:
+	_race_only = race_only
+	if rivals != null and rivals.call_first(CHOICE_WHO, false):
+		_choice_pending = true
+		_choice_wait_t = t
+		_trigger("choice", "fired")
+	else:
+		_miss_choice()
+
+
 ## A single side ticket follows the existing staged challenge and releases it on dismissal.
 func _show_choice() -> void:
 	_choice_up = true
@@ -1852,7 +1869,12 @@ func _miss_choice() -> void:
 	_choice_pending = false
 	if rivals != null and rivals.first_waiting():
 		rivals.first_decline(true)
-	if fired.has("choice"):
+	if wallet != null:
+		# The first miss saves one staging attempt for the next launch. A second miss closes it.
+		wallet.intro[RETRY_KEY] = 0 if int(wallet.intro.get(RETRY_KEY, 0)) > 0 else 1
+	if wallet != null and wallet.intro.has("choice"):
+		wallet.save()
+	elif fired.has("choice"):
 		_save_beat("choice")
 	else:
 		_trigger("choice", "failed")
@@ -1921,6 +1943,8 @@ func _pick(index: int, why := "pressed") -> void:
 		if not raced:
 			rivals.first_decline(true)
 	if why != "pressed":
+		if wallet != null and int(wallet.intro.get(RETRY_KEY, 0)) > 0:
+			_keep(RETRY_KEY, 0)
 		var outcome := "expired" if why == "unanswered" else why
 		beat.emit("janusz", outcome, t)
 		race_choice.emit(rivals, outcome, "timer" if why == "unanswered" else "world")
@@ -1934,7 +1958,8 @@ func _pick(index: int, why := "pressed") -> void:
 		if id != "race" and not fired.has(id) and not id in _want:
 			_want.append(id)
 	if wallet != null:
-		_keep("choice_pick", index + 1)
+		wallet.intro.merge({RETRY_KEY: 0, "choice_pick": index + 1}, true)
+		wallet.save()
 	if index == 2 and missions != null:
 		missions.request_call(true)
 
