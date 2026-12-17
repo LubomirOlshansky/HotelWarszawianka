@@ -21,6 +21,8 @@ extends Node
 var spent_usec := 0
 
 signal changed(state: int)
+## The season flipped (0 Lato, 1 Zima): places.gd hides the summer sets in Zima.
+signal season_changed(season: int)
 
 const Tiers := preload("res://scripts/tiers.gd")
 
@@ -217,6 +219,7 @@ func _set_season(v: int) -> void:
 	trees_now = WINTER_TREES if winter else _trees
 	RenderingServer.global_shader_parameter_set(&"tree_season", trees_now)
 	_apply(true)
+	season_changed.emit(season)
 
 
 func _set_mode(m: int, instant: bool) -> void:
