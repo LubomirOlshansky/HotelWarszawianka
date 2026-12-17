@@ -30,6 +30,7 @@ const Athlete := preload("res://scripts/padel3d/athlete.gd")
 const Venue := preload("res://scripts/padel3d/venue.gd")
 const Deska := preload("res://scripts/padel3d/venue_deska.gd")
 const Palety := preload("res://scripts/padel3d/venue_palety.gd")
+const CONTACT := preload("res://shaders/padel3d_contact.gdshader")
 const Motion := preload("res://scripts/padel3d/motion.gd")
 const Stroke := preload("res://scripts/padel3d/stroke.gd")
 ## You, your partner, and the two across the net.
@@ -57,7 +58,7 @@ var _pause_card: Control
 var _command := {}
 var _athletes: Array[Athlete] = []
 var _ball: MeshInstance3D
-var _ball_shadow: MeshInstance3D
+var _contacts: MultiMesh
 var _ring: MeshInstance3D
 var _mark: MeshInstance3D
 var _clock := 0.0
@@ -119,12 +120,19 @@ func _build() -> void:
 	ball.radial_segments = 12
 	ball.rings = 6
 	_ball = _mesh(ball, Color("#e6ff3c"), true)
-	var blob := CylinderMesh.new()
-	blob.top_radius = 0.07
-	blob.bottom_radius = 0.07
-	blob.height = 0.002
-	blob.radial_segments = 14
-	_ball_shadow = _mesh(blob, Color(0.0, 0.03, 0.08, 0.5), true)
+	_contacts = MultiMesh.new()
+	_contacts.transform_format = MultiMesh.TRANSFORM_3D
+	_contacts.use_colors = true
+	var spot := PlaneMesh.new()
+	_contacts.mesh = spot
+	_contacts.instance_count = 9
+	var spots := MultiMeshInstance3D.new()
+	spots.multimesh = _contacts
+	var dark := ShaderMaterial.new()
+	dark.shader = CONTACT
+	spots.material_override = dark
+	spots.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_view.add_child(spots)
 	_ring = _torus(0.44, 0.475, LIME)
 	_mark = _torus(0.19, 0.22, Color("#fcfcf4"))
 	_cam = Camera3D.new()
@@ -292,8 +300,8 @@ func _draw_frame(dt: float) -> void:
 	# A new point moves everybody at once: never smear that over a frame.
 	var ball := sim.ball.position if _was_ball.distance_to(sim.ball.position) > 1.0 else _was_ball.lerp(sim.ball.position, k)
 	_ball.position = ball
-	_ball_shadow.position = Vector3(ball.x, 0.006, ball.z)
-	_ball_shadow.visible = absf(ball.x) < 5.0 and absf(ball.z) < 10.0
+	var on_court := absf(ball.x) < 5.0 and absf(ball.z) < 10.0
+	_spot(8, ball, 0.11 + ball.y * 0.03, 0.75 if on_court else 0.0)
 	var me := Vector3.ZERO
 	for i in 4:
 		var now: Vector2 = sim.players[i].position
@@ -316,6 +324,12 @@ func _draw_frame(dt: float) -> void:
 	_cam.fov = _follow.fov()
 	_court.watch_from(_cam.position)
 	_show_play()
+
+
+## The soft spot under one foot (two per player) or the ball (8).
+func _spot(i: int, at: Vector3, size: float, dark: float) -> void:
+	_contacts.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(size, 1.0, size)), Vector3(at.x, 0.006, at.z)))
+	_contacts.set_instance_color(i, Color(0.0, 0.0, 0.0, dark))
 
 
 func _pose_athlete(i: int, at: Vector3, ball: Vector3, dt: float, fresh: bool) -> void:
@@ -343,6 +357,9 @@ func _pose_athlete(i: int, at: Vector3, ball: Vector3, dt: float, fresh: bool) -
 	else:
 		a.rest()
 	a.move(dt if not paused else 0.0, now)
+	for k in 2:
+		var foot := a.foot(k)
+		_spot(i * 2 + k, foot, 0.2 + foot.y * 0.5, 0.8 * clampf(1.0 - foot.y * 3.0, 0.0, 1.0))
 
 
 func _show_play() -> void:

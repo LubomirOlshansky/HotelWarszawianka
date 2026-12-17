@@ -13,7 +13,7 @@ void fragment() {
 	vec2 d = abs(fract(p - 0.5) - 0.5);
 	float half_wire = thick / cell * 0.5;
 	vec2 sharp = 1.0 - smoothstep(vec2(half_wire), vec2(half_wire) + w, d);
-	vec2 even = vec2(clamp(half_wire * 2.0, 0.0, 1.0)) + 0.04;
+	vec2 even = vec2(clamp(half_wire * 2.0, 0.0, 1.0)) + 0.02;
 	vec2 one = mix(sharp, even, smoothstep(0.35, 0.9, w));
 	ALBEDO = wire.rgb;
 	ALPHA = wire.a * (one.x + one.y - one.x * one.y);

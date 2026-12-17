@@ -200,6 +200,11 @@ func _world(local: Vector3) -> Vector3:
 	return place + Vector3(local.x * side, local.y, local.z * side) * size
 
 
+## Where a foot (0 right, 1 left) is now.
+func foot(k: int) -> Vector3:
+	return _feet[k].at + Vector3(0.0, hop * size, 0.0)
+
+
 ## Draw the moment `now`, in ticks of the match (a frame usually falls between two).
 func move(dt: float, now: float) -> void:
 	if not _placed:

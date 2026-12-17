@@ -21,10 +21,12 @@ void fragment() {
 	vec3 fine = texture(grain, at * 0.42).rgb;
 	vec3 wide = texture(grain, at * 0.11 + 0.37).rgb;
 	float near = 1.0 - smoothstep(0.01, 0.06, fwidth(at.y));
-	float patches = mix(0.8, 1.18, wide.g);
+	float patches = mix(0.72, 1.12, wide.g);
 	float fibre = mix(1.0, mix(0.5, 1.5, fine.r), 0.5 + 0.5 * near);
 	vec3 c = turf * patches * fibre;
-	c = mix(c, c * 1.25 + vec3(0.05, 0.05, 0.04), smoothstep(0.72, 0.95, fine.b) * 0.5 * near);
+	// Single grains of sand catch the light close to the camera.
+	float sand = smoothstep(0.80, 0.92, texture(grain, at * 1.7 + 0.11).b);
+	c = mix(c, vec3(0.42, 0.52, 0.56), sand * 0.35 * near);
 	// Service lines, and the centre line that runs 20 cm past them.
 	float l = stripe(abs(at.y) - 6.95, 0.025);
 	l = max(l, stripe(at.x, 0.025) * step(abs(at.y), 7.15));

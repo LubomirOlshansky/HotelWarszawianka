@@ -36,8 +36,8 @@ func make_environment() -> Environment:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#a9c4d6")
-	env.ambient_light_energy = 0.95
+	env.ambient_light_color = Color("#8fc6cf")
+	env.ambient_light_energy = 0.9
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_white = 4.0
@@ -47,10 +47,10 @@ func make_environment() -> Environment:
 func make_lights() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.light_color = Color("#ffc382")
-	sun.light_energy = 2.1
-	sun.rotation_degrees = Vector3(-30.0, 205.0, 0.0)
+	sun.light_energy = 2.3
+	sun.rotation_degrees = Vector3(-22.0, 201.0, 0.0)
 	sun.shadow_enabled = true
-	sun.shadow_blur = 1.4
+	sun.shadow_blur = 1.8
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 46.0
 	add_child(sun)

@@ -20,7 +20,7 @@ const SIDE := [[8.0, 3.0, 4.0], [6.0, 2.0, 4.0], [0.8, 0.0, 3.0]]
 
 ## Set before the court enters the tree.
 var turf := Color("#1f5f9e")
-var steel := Color("#16212b")
+var steel := Color("#0d1318")
 var glass := Color(0.42, 0.72, 0.74, 0.1)
 var sheen := Color(1.0, 0.86, 0.68, 0.3)
 var board := Color("#10171f")
@@ -126,7 +126,7 @@ static func _wall(x0: float, z0: float, x1: float, z1: float, y0: float, y1: flo
 func _net() -> void:
 	# 0.88 m in the middle, 0.92 m at the posts.
 	var k := MeshKit.new()
-	var tape := Color("#eceee8")
+	var tape := Color("#c9ccc8")
 	var n := 20
 	var cloth: Array[PackedVector3Array] = []
 	for i in n:
@@ -140,7 +140,7 @@ func _net() -> void:
 		k.box(Vector3(s * HALF_W, 0.0, -0.07), Vector3(s * (HALF_W + 0.12), 1.05, 0.07), steel)
 		k.tube(Vector3(s * (HALF_W + 0.06), 0.82, 0.07), Vector3(s * (HALF_W + 0.06), 0.82, 0.13), 0.05, 0.05, 8, Color("#3b4650"))
 	add_child(k.done())
-	_panels(cloth, _shade(WIRE, {"wire": Color(0.03, 0.06, 0.1, 0.78), "cell": 0.045, "thick": 0.011}))
+	_panels(cloth, _shade(WIRE, {"wire": Color(0.02, 0.05, 0.09, 0.62), "cell": 0.045, "thick": 0.0045}))
 
 
 func _frame() -> void:
@@ -157,7 +157,7 @@ func _frame() -> void:
 			if i > 0 and i < 5:
 				# The clamps that hold two panes to a post.
 				for y: float in [0.45, 1.5, 2.6]:
-					b.box(Vector3(x - 0.05, y, z - s * 0.06), Vector3(x + 0.05, y + 0.035, z - s * 0.03), Color("#59636b"))
+					b.box(Vector3(x - 0.05, y, z - s * 0.06), Vector3(x + 0.05, y + 0.035, z - s * 0.03), Color("#2b343b"))
 		for y: float in [GLASS_H, MESH_H]:
 			b.box(Vector3(-HALF_W, y - w, z - w), Vector3(HALF_W, y + w, z + w), steel)
 		_backs[int(s > 0.0)].add_child(b.done(true, 0.45))
@@ -174,7 +174,7 @@ func _frame() -> void:
 					sides.box(Vector3(x - 0.1, 0.0, s * zz - 0.1), Vector3(x + 0.1, 0.015, s * zz + 0.1), dark)
 					if part[1] > 0.0:
 						for y: float in [0.45, part[1] * 0.5, part[1] - 0.35]:
-							sides.box(Vector3(side * (HALF_W - 0.03), y, s * zz - 0.045), Vector3(side * (HALF_W + 0.01), y + 0.035, s * zz + 0.045), Color("#59636b"))
+							sides.box(Vector3(side * (HALF_W - 0.03), y, s * zz - 0.045), Vector3(side * (HALF_W + 0.01), y + 0.035, s * zz + 0.045), Color("#2b343b"))
 					zz -= 2.0
 				from = to
 	add_child(sides.done(true, 0.45))
@@ -182,7 +182,7 @@ func _frame() -> void:
 
 func _walls() -> void:
 	var clear := _shade(GLASS, {"tint": glass, "sheen": sheen})
-	var wire := _shade(WIRE, {"wire": Color(steel, 0.8), "cell": 0.05, "thick": 0.005})
+	var wire := _shade(WIRE, {"wire": Color(steel, 0.5), "cell": 0.05, "thick": 0.0032})
 	var side_glass: Array[PackedVector3Array] = []
 	var side_wire: Array[PackedVector3Array] = []
 	for s: float in [-1.0, 1.0]:
@@ -246,7 +246,7 @@ func _boards() -> void:
 		var s := -1.0 if i == 0 else 1.0
 		var back := SurfaceTool.new()
 		back.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_strip(back, Vector3(s * HALF_W, 0.0, s * (HALF_L - 0.012)), Vector3(-s * HALF_W, 0.0, s * (HALF_L - 0.012)))
+		_strip(back, Vector3(-s * HALF_W, 0.0, s * (HALF_L - 0.012)), Vector3(s * HALF_W, 0.0, s * (HALF_L - 0.012)))
 		_add_boards(back, m, _backs[i])
 
 
