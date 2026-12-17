@@ -259,7 +259,7 @@ func _check_run(trams: Trams, g: LaneGraph, digest: PackedStringArray) -> void:
 	# The run's end: still in sight it stays; out of sight it turns modern.
 	now = {"hour": 11.0 + (start + OldTram.RUN + 1.0) / 60.0, "weekday": 6}
 	old.tick(0.5)
-	var stayed := old.tram == t and t.vintage
+	var stayed: bool = old.tram == t and t.vintage
 	trams.view_at = Vector2(1e6, 1e6)
 	old.tick(0.5)
 	# Modern again in its own fleet kind's cars (a pair set has 2, the rest 3: which tram the run takes

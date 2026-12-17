@@ -304,6 +304,23 @@ func _gather(dir: String, out: Array[String]) -> void:
 			out.append(dir.path_join(f))
 
 
+class LabelStatusHud extends CanvasLayer:
+	var _status_hint := Label.new()
+	var _status_title: Label
+	var _status_clock: Label
+	var _status_distance: Label
+
+	func _init(hud: CanvasLayer) -> void:
+		add_child(_status_hint)
+		_status_hint.text = hud._status_hint
+		_status_title = hud._status_title
+		_status_clock = hud._status_clock
+		_status_distance = hud._status_distance
+
+	func status_now() -> Dictionary:
+		return {}
+
+
 ## The pause mock's live facts and layout, using the real story, phone, jobs and route readers.
 func _menu_snapshot() -> void:
 	var lang := Lang.code
@@ -421,11 +438,14 @@ func _menu_snapshot() -> void:
 	main.hud._status_facts.clear()
 	main.hud._status.hide()
 	main.jobs._status_up = true
-	var legacy := PauseMenu._current_task(main, main.hud, main.jobs, {}, false)
+	_ok(PauseMenu._current_task(main, main.hud, main.jobs, {}, false).is_empty(), "Pause requires a Label-backed hint for the fallback")
+	var label_hud := LabelStatusHud.new(main.hud)
+	var legacy := PauseMenu._current_task(main, label_hud, main.jobs, {}, false)
 	_ok(legacy.get("title") == "Active task" and legacy.get("sub") == "Pull up · 0:25 · 8 m",
 			"Pause reads covered labels from an active publisher without structured facts")
 	main.jobs._status_up = false
-	_ok(PauseMenu._current_task(main, main.hud, main.jobs, {}, false).is_empty(), "Pause ignores labels after the publisher ends")
+	_ok(PauseMenu._current_task(main, label_hud, main.jobs, {}, false).is_empty(), "Pause ignores labels after the publisher ends")
+	label_hud.free()
 	main.hud.hide_status()
 	var idle := PauseMenu.model_of(main)
 	_ok(idle.now.is_empty() and idle.next.get("face") == "Kuba", "idle Pause keeps the Phone's chapter recommendation")

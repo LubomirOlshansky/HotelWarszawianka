@@ -705,6 +705,14 @@ func _zones() -> void:
 
 
 func _view() -> void:
+	const PixelFont := preload("res://scripts/pixel_font.gd")
+	var rows := Match.result_footer(34.0, true)
+	var grade := Rect2(0.0, rows["tier"], 200.0, PixelFont.ROWS * 2.0 + 2.0)
+	var reason := Rect2(0.0, rows["reason"], 200.0, float(PixelFont.ROWS))
+	var payment := Rect2(0.0, rows["pay"], 200.0, 2.0 * PixelFont.LINE)
+	var canvas := Rect2(0.0, 0.0, 200.0, float(Match.H))
+	if grade.intersects(reason) or reason.intersects(payment) or not canvas.encloses(grade.merge(reason).merge(payment)):
+		_fail("PT-108: the early-result reason overlaps the grade or payout, or leaves the screen")
 	# The phone's screen (the widest canvas: the most lane columns and people).
 	var old := root.size
 	root.size = Vector2i(2532, 1170)

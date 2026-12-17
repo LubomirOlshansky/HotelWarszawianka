@@ -526,7 +526,9 @@ func _frame_visuals(dt: float) -> void:
 		if h.mode in [DriftModel.Mode.DRIFT, DriftModel.Mode.FLIP, DriftModel.Mode.SPIN] and absf(h.beta) > 12.0 and _rng.randf() < h.v * dt / PUFF_EVERY:
 			var side := signf(h.beta) if h.beta != 0.0 else 1.0
 			_puff(_him_car.global_transform * Vector3(0.78 * side, 0.4, 1.3))
-	_ui.retry_on = not stage in [Stage.FINAL, Stage.PODIUM]  # no PONÓW in the final (Fable's review)
+	var final := stage in [Stage.FINAL, Stage.PODIUM]
+	_ui.retry_on = not final  # no PONÓW in the final (Fable's review)
+	_ui.show_total = not final
 	if stage == Stage.FINAL and not _ui.result_up():
 		_ui.bar_on = true
 		# Live: the banked runs, this run's bank and the pile still at stake (a KONTAKT or a spin drops it).

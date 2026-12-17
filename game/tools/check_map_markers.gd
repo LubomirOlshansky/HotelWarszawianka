@@ -312,6 +312,13 @@ func _hud() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.path))
 	await create_timer(0.35).timeout
 	_check_look(hud, false)
+	# F 2026-12-17: the snowflake on the map flips Lato / Zima and tells main.gd.
+	var winters: Array = []
+	fm.season_toggled.connect(func(w: bool) -> void: winters.append(w))
+	fm._season_icon.pressed.emit()
+	_expect(winters == [true] and bool(fm.get("winter_on")), "the map's snowflake asks for winter")
+	fm._season_icon.pressed.emit()
+	_expect(winters == [true, false] and not bool(fm.get("winter_on")), "the snowflake again asks for summer")
 	paused = false
 	markers.put_all("jobs", [{"layer": L.JOB, "at": Vector2(70, 0), "colour": Color.ORANGE}])
 	_expect(fm != null and (fm.get("markers") as MapMarkers).marks_of(L.JOB)["at"] == PackedVector2Array([Vector2(70, 0)]),

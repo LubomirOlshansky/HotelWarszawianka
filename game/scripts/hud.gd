@@ -3495,6 +3495,16 @@ func distance_text(metres: int) -> String:
 	return word
 
 
+## Update an already-published legacy distance for the matching mission.
+func status_metres(owner: int, metres: int, goal: Vector2) -> String:
+	var word := distance_text(metres)
+	if _status_direct_m >= 0 and is_same(owner, _status_facts.get("owner")) and goal == _status_facts.get("goal", goal):
+		_status_distance.text = word
+		_status_facts["distance"] = word
+		_status_facts["metres"] = metres
+	return word
+
+
 ## Adapt legacy publishers and keep the original facts accessible during a blocking choice.
 func show_status(title: String, clock: String, distance: String, hint: String, progress: float, accent: Color,
 		badge := "", icons := {}, hint_en := "", chase := false, facts := {}) -> void:
@@ -7080,8 +7090,7 @@ func status_rect() -> Rect2:
 const EDGE_ARROW := 13.5
 
 
-## Where the target pointer may stand: the safe area inset 28 pt, below the top row and the
-## status panel.
+## Where the target pointer may stand: the safe area inset 28 pt, below the top row.
 func _target_inside() -> Rect2:
 	var margin := 28.0 * pt
 	var top := _row_bottom() + 24.0 * pt
@@ -7148,9 +7157,9 @@ func _blocks(banner_only: bool, with_speech := true, reserve_turn := false) -> A
 ## Search the existing bounded run along the edge. Keep the nearest clear arrow if only its text
 ## would overlap something, and prefer a position that can show both.
 func _edge_spot(tip: Vector2, inside: Rect2, label_size: Vector2, shape: Vector2) -> Dictionary:
-	var blocks := _blocks(false)
+	var blocks := _blocks(false)  # Includes the pedal rects for both the arrow and its label.
 	if _car_screen.is_finite():
-		blocks.append(Rect2(_car_screen - Vector2(20.0, 16.0) * pt, Vector2(40.0, 32.0) * pt))
+		blocks.append(Rect2(_car_screen - Vector2(20.0, 16.0) * pt, Vector2(40.0, 32.0) * pt))  # PT-97
 	var vertical := absf(tip.x - inside.position.x) < 0.5 or absf(tip.x - inside.end.x) < 0.5
 	var step := (Vector2.DOWN if vertical else Vector2.RIGHT) * 12.0 * pt
 	var label_outline := float(_px(2.5))
