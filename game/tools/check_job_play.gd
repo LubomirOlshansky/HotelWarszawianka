@@ -28,7 +28,7 @@ extends SceneTree
 ##   autopilot's ends;  O. first hour, step 1: the guided first order goes back to its stand quietly
 ##   (the ✕, NOT NOW, 45 s no closer to the door; a slow drive to the door keeps it), and no order
 ##   is left pending forever (a cold kebab no closer for 60 s, a słoiki run no closer for 120 s).
-## Prints "check_job_play: OK (N checks in F frames; notes)" or one "  problem: ..." line per failed fact under
+## Prints "check_job_play: OK (N checks in F frames; notes)" or one "FAIL: ..." line per failed fact under
 ## "check_job_play: PROBLEMS" (exit 1).
 ##   godot --headless --fixed-fps 60 --path game --script res://tools/check_job_play.gd
 
@@ -320,21 +320,22 @@ func _go() -> void:
 	await process_frame
 	var dt := root.get_process_delta_time()
 	if not is_equal_approx(dt, DT):
-		print("check_job_play: PROBLEMS\n  problem: the engine's frame is %.5f s, run with --fixed-fps 60" % dt)
+		print("FAIL: the engine's frame is %.5f s, run with --fixed-fps 60" % dt)
 		quit(1)
 		return
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	if not parsed is Dictionary:
-		print("check_job_play: PROBLEMS\n  problem: no map/centrum.json")
+		print("FAIL: no map/centrum.json")
 		quit(1)
 		return
-	_data = parsed
+	var original: Dictionary = parsed
+	_data = original.duplicate()
 	# The stands file's new stands as map kebab places (the game adds them at setup the same way), so
 	# the sections run on the map's stands all open plus the first stand by the new game's start
 	# (F 2026-12-14: kebab_stands.json "marszalkowska_start"); the rigs keep stands_path "" (no double).
 	var pois: Array = (_data["pois"] as Array).duplicate()
 	for n: Dictionary in Jobs.stand_rules(_data["origin"], Jobs.STANDS_PATH)["new"]:
-		pois.append({"k": "kebab", "x": n["x"], "z": n["z"], "door": n["door"], "w": n["w"]})
+		pois.append(n)
 	_data["pois"] = pois
 	_map = CityMap.new()
 	root.add_child(_map)
@@ -364,7 +365,7 @@ func _go() -> void:
 	_s_o_guided()
 	_guided_handover_caption()
 	_attempts()
-	_s_p_stands_file()
+	_s_p_stands_file(original)
 	await _s_k_auto()
 	await _s_n_auto()
 
@@ -372,7 +373,7 @@ func _go() -> void:
 		_settle()
 	print("check_job_play: %s" % ("OK (%d checks in %d frames; %s)" % [_checks, _frames, "; ".join(_notes)] if _problems.is_empty() else "PROBLEMS"))
 	for p in _problems:
-		print("  problem: " + p)
+		print("FAIL: " + p)
 	quit(0 if _problems.is_empty() else 1)
 
 
@@ -1768,6 +1769,8 @@ func _s_f_zag() -> void:
 				zmul = 1.25 if (tag == "zag_stambul" and night) else 1.0
 			var total := roundi((fare + tip) * (1.5 if night else 1.0) * zmul)
 			_ok(res["money"] == total, "F: %s pays %d%s on the Live clock (got %d)" % [tag, total, " at night" if night else "", res["money"]])
+			if zmul != 1.0:  # K17-6: the receipt names the shop's multiplier
+				_ok(str(r.hud.card_ticket.get("lines", [])).contains("1,25"), "F: %s's receipt has a Shop ×1,25 row (rows must explain the credit)" % tag)
 			if tag == "zag_pasza" and not night:
 				fair_ratio = float(res["o"]["fair"]) / (25.0 + road / 8.0)
 	_near(fair_ratio, 0.8, 0.001, "F: zag_pasza's fair is 0.8 of 25 + road / 8")
@@ -2150,9 +2153,8 @@ func _s_j_names() -> void:
 		return
 	_ok(q.first_pick(-1) == {}, "J: first_pick(-1) is empty")
 	var pick: Dictionary = q.first_pick(fs)
-	var want := _first_by_rules(fs)
-	_ok(not pick.is_empty() and str(pick["name"]).begins_with("Marszałkowska") and pick["d"] != "praga" and float(pick["road"]) >= 150.0 and float(pick["road"]) <= 600.0, "J: the first order's door (%s, %.0f m)" % [pick.get("name", ""), pick.get("road", 0.0)])
-	_ok(not want.is_empty() and pick["door"] == want["door"], "J: the first order is the door nearest 300 m by the check's own search")
+	_ok(pick.get("id") == "n1272611815" and float(pick.get("road", INF)) <= 450.0,
+			"J: the first order's door is the Świętokrzyska pavilion (%s, %.0f m)" % [pick.get("name", ""), pick.get("road", 0.0)])
 	q.pin_first(fs)
 	ring = _stand(fs)["ring"]
 	_at(Vector2(ring.x, ring.z))
@@ -2237,7 +2239,7 @@ func _tile_instances() -> int:
 	return inst
 
 
-## The guided first order by the check's own rules: a Marszałkowska door not in Praga, a trip 150 to 600 m by
+## The fallback short order by the check's own rules: a Marszałkowska door not in Praga, a trip 150 to 600 m by
 ## road (its door 0.55 x 150 to 600 m from the ring in a straight line), the one nearest 300 m.
 func _first_by_rules(i: int) -> Dictionary:
 	var s := _stand(i)
@@ -3143,16 +3145,25 @@ func _s_n_first() -> void:
 	d4["pois"] = p4
 	_rig(true, {}, {"data": d4})
 	_ok(r.q.first_stand() == -1, "N: with every kebab place within 200 m of the corner gone: no first stand")
-	# the first order's reach
+	# The fallback short order's reach, at an alternate stand near the opening.
 	_rig()
 	q = r.q
-	fs = q.first_stand()
+	fs = -1
+	var alternate_d := INF
+	for i in q._stands.size():
+		var at: Vector3 = _stand(i)["at"]
+		var d := Jobs.FIRST_STAND.distance_to(Vector2(at.x, at.z))
+		if _stand(i)["id"] != Jobs.FIRST_STAND_ID and d < alternate_d and not _first_list(i, true).is_empty():
+			fs = i
+			alternate_d = d
+	_ok(fs >= 0, "N: an alternate stand with a Marszałkowska door tests the fallback")
+	if fs < 0:
+		return
 	var all := _first_list(fs, false)
 	var street := _first_list(fs, true)
-	if street.is_empty():
-		_problems.append("N: the first order has no door on its street in reach")
-		return
 	var base: Dictionary = q.first_pick(fs)
+	var fallback := _first_by_rules(fs)
+	_ok(not base.is_empty() and base.get("door") == fallback.get("door"), "N: the alternate stand picks the fallback nearest 300 m")
 	# doors 150 to 450 m by road taken out: the pick is 450 to 600
 	var far_doors: Array = []
 	var kept: Array = []
@@ -3257,7 +3268,6 @@ func _s_n_first() -> void:
 	_rig()
 	q = r.q
 	q._addresses.clear()
-	fs = q.first_stand()
 	_ok(not q.start_first(fs) and r.hud.toasts.back() == "Brak zamówień" and r.hud.toasts_en.back() == "No orders right now", "N: start_first with no address: false, the toast")
 	_ok(not q.start_kebab(3) and _stage() == 0, "N: start_kebab with no address: false")
 	_ok(not q.start_sloik(0, 0) and _stage() == 0, "N: start_sloik with no address: false")
@@ -4669,6 +4679,10 @@ func _attempts() -> void:
 
 ## Real vendor speech shares the destination's slot and the real receipt controls the call delay.
 func _guided_handover_caption() -> void:
+	_ok(Jobs.first_turn_due({"side": -1, "exit": 0, "dist_m": 40.0})
+			and not Jobs.first_turn_due({"side": 1, "exit": 0, "dist_m": 40.0})
+			and not Jobs.first_turn_due({"side": -1, "exit": 0, "dist_m": 90.0}),
+			"the Pawilon line waits for a nearby left turn")
 	_rig(true, {}, {"messages": true})
 	var hud := r.hud as MessageHud
 	hud.messages.decision_up = hud.cards_up
@@ -4753,6 +4767,7 @@ func _s_o_guided() -> void:
 	_at(Vector2(ring.x, ring.z), 3.0)
 	_f()
 	_ok(_stage() == 2 and bool(q._order.get("first", false)) and int(q.pinned) == -1, "G: the pull-in hands the guided order over: the drive is on (stage %d)" % _stage())
+	_ok(q._order.get("id") == "n1272611815", "G: the ticketless handover sends the player to the Świętokrzyska pavilion")
 	_ok(r.hud.card == "", "G: no ticket to answer (%s)" % r.hud.card)
 	var said := r.hud.toasts.slice(t0)
 	_ok(said.size() == 1 and str(said[0]).begins_with("KURS #001 · ") and str(r.hud.toasts_en[-1]).begins_with("JOB #001 · "),
@@ -4772,6 +4787,7 @@ func _s_o_guided() -> void:
 	_at(Vector2(ring.x, ring.z), 3.0)
 	_f()
 	_ok(_stage() == 2 and r.hud.card == "", "G: back at the stand, handed over again with no ticket (stage %d)" % _stage())
+	_ok(q._order.get("id") == "n1272611815", "G: the retry goes back to the pavilion")
 	# Review 15 Dec C12: a missed turn. The road left jumps up (a long one-way loop) and then shrinks along the
 	# loop while the straight line grows: the guided order must not be dropped for being "no closer".
 	var loop_stub := RoadStub.new(q.graph)
@@ -4787,6 +4803,17 @@ func _s_o_guided() -> void:
 		loop_stub.left = 900.0 - 8.0 * k  # the road left shrinks along the loop
 		_f(60)
 	_ok(_stage() == 2 and bool(q._order.get("first", false)), "G: review 15 Dec: a long loop after a missed turn keeps the guided first order (stage %d)" % _stage())
+	var edge := int(q._order["edge"])
+	var heading := _graph.direction(edge, float(q._order["s"]))
+	var opposite := _graph.snap(Vector2(gdoor.x, gdoor.z), Jobs.ARRIVE, -heading, true, true, true)
+	_ok(not opposite.is_empty(), "G: the pavilion payment check has an opposite lane")
+	if not opposite.is_empty():
+		var other_edge := int(opposite[0])
+		var wrong := _graph.point_at(other_edge, float(opposite[2]), _graph.lane_offset(other_edge, int(opposite[1])))
+		var money: int = r.wallet.money
+		_at(wrong)
+		_f()
+		_ok(_stage() == 2 and r.wallet.money == money, "G: stopping in the opposite lane cannot pay the pavilion order")
 	q.wallet.intro[Jobs.StoryArc.OPENING_RULES] = 1
 	var receipt: Array[bool] = []
 	q.first_receipt_changed.connect(func(open: bool) -> void: receipt.append(open))
@@ -5026,8 +5053,8 @@ func _s_o_ends() -> void:
 ## P. The stands file (data/kebab_stands.json, F 2026-12-10, docs/design/discover-jobs.md): a closed
 ## stand keeps its kiosk but has no ring and no square, is not offered, a slow pull-in in its ring
 ## starts nothing, and NASTĘPNE never points at it; an open one still works; the new stands are there.
-func _s_p_stands_file() -> void:
-	_rig(true, {}, {"stands": Jobs.STANDS_PATH})
+func _s_p_stands_file(data: Dictionary) -> void:
+	_rig(true, {}, {"stands": Jobs.STANDS_PATH, "data": data})
 	var q: Node = r.q
 	var closed: Array = []
 	var opened: Array = []

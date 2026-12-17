@@ -51,6 +51,7 @@ uniform float ghost_car_y = -10000.0;
 global uniform float wetness;
 // Winter (Settings → Pora roku, weather.gd set_season): 0..1 snow cover.
 global uniform float snow_cover;
+global uniform float simple_snow;
 global uniform float rain;
 global uniform float moon_path;
 varying vec3 world_pos;
@@ -821,7 +822,10 @@ void fragment() {
 		float s_road = float(any(bvec4(id == 6, id == 7, id == 19, id == 21)));
 		float s_bank = smoothstep(0.1, 0.5, surf.g) * step(surf.r, 0.0) * step(0.2, surf.b) * step(surf.b, 0.6);
 		float keep = s_soft * 1.5 + s_walk * 1.05 + s_road * s_bank + float(id == 14) * 0.95 + float(id == 8) * 0.55;
-		float s_patch = value_noise(wp * 0.45 + 1.3) * 0.6 + value_noise(wp * 1.9 + 3.3) * 0.4;
+		float s_patch = value_noise(wp * 0.45 + 1.3);
+		if (simple_snow < 0.5) {
+			s_patch = s_patch * 0.6 + value_noise(wp * 1.9 + 3.3) * 0.4;
+		}
 		float hold = snow_cover * keep;
 		float s_on = smoothstep(1.0 - hold * 1.35, 1.0 - hold * 1.35 + 0.07, s_patch);
 		vec3 s_white = vec3(0.80, 0.84, 0.90) * mix(0.9, 1.0, n2);

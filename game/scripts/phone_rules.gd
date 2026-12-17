@@ -13,10 +13,10 @@ extends RefCounted
 ## "story": {} or {"id", "title": [pl, en], "friend": [pl, en], "n", "of"} (the story's
 ## next chapter), "garage_buy": [] or [pl, en] (a thing at Mirek's the wallet can pay for now),
 ## "missed": [{"tag", "who"}] (the director's inbox, oldest first)}.
-## Model: {"title": [pl, en], "next": {} or {"kind": "pin"|"pickup"|"story"|"garage"|"trip", "id", "title", "sub", "colour", "verb"},
+## Model: {"title": [pl, en], "story": a dedicated chapter ticket, "next": the optional destination,
 ## "missed": [{"tag", "who", "title", "sub"}] (newest first, at most MISSED_ROWS), "apps": [app]}, an app
 ## {"key", "title": [pl, en], "sub": [pl, en], "colour", "enabled": bool}.
-## One destination above the missed calls and apps. The inbox never competes for this row.
+## STORY stays above active work, the chosen destination, optional missed calls and apps.
 
 const RideRules := preload("res://scripts/ride_rules.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
@@ -60,11 +60,12 @@ static func keys() -> Array:
 	var k: Array = ["title", "b_close", "b_back", "b_take", "b_skip", "soon", "busy", "no_ride", "searching",
 			"none_luber", "none_glodno", "offer_glodno", "offer_glodno_sub",
 			"pickup_title", "pickup_now", "pickup_metres", "pickup_drive", "pickup_stop", "pickup_air", "pickup_cancel", "pickup_expire",
-			"chapter_pending", "chapter_callback", "chapter_call", "chapter_later", "chapter_blocked",
+			"chapter_blocked",
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
-			"next_story", "next_story_sub", "next_tow", "next_garage", "next_garage_sub", "missed", "missed_sub",
-			"k_story", "k_pin", "k_pickup", "k_garage", "k_trip", "b_guide", "b_callback",
-			"b_play", "b_call", "b_view_chapter", "b_view_pickup"]
+			"next_garage", "next_garage_sub", "missed", "missed_sub",
+			"k_pin", "k_garage", "k_trip", "b_guide", "b_callback", "story_label", "story_complete", "story_land", "story_missed",
+			"story_call", "story_route", "story_underway", "story_resume", "story_retry", "story_look", "story_show", "story_ignore",
+			"k_pickup", "b_view_pickup"]
 	for a: Array in APPS:
 		k.append("app_" + str(a[0]))
 		k.append("app_%s_sub" % a[0])
@@ -92,11 +93,30 @@ static func model(facts: Dictionary) -> Dictionary:
 			enabled = not busy and not bool(facts.get("pin", {}).get("order", false))
 		apps.append({"key": key, "title": words("app_" + key), "sub": _sub(key, facts, enabled),
 				"colour": a[1], "enabled": enabled})
-	return {"title": words("title"), "next": {} if busy else next_of(facts), "missed": [] if busy else missed_of(facts),
-			"apps": apps}
+	var pin: Dictionary = facts.get("pin", {})
+	return {"title": words("title"), "story": story_of(facts.get("story", {})),
+			"active": facts.get("active", []), "next": {} if busy and (pin.is_empty() or pin.get("order", false)) else next_of(facts),
+			"missed": [] if busy else missed_of(facts), "apps": apps}
 
 
-## A chosen destination wins. Only suggest a pickup when the chapter and shop have nothing.
+## The main chapter's ticket is independent of the optional destination and missed rows.
+static func story_of(story: Dictionary) -> Dictionary:
+	if story.is_empty():
+		return {}
+	var label := words("story_label")
+	var head := [str(label[0]) % [story.n, story.of], str(label[1]) % [story.n, story.of]]
+	var action := str(story.get("action", "call"))
+	if action == "complete":
+		return {"id": "", "head": head, "title": words("story_complete"), "action": action}
+	var title := ["%s · %s" % [story.friend[0], story.title[0]], "%s · %s" % [story.friend[1], story.title[1]]]
+	var reason: Array = story.get("reason", [])
+	if not str(story.get("reason_key", "")).is_empty():
+		reason = words(story.reason_key)
+	return {"id": story.id, "head": head, "title": title, "face": str(story.friend[0]), "action": action,
+			"text": story.get("text", []), "reason": reason, "missed": story.get("missed", false)}
+
+
+## A chosen destination wins the optional row. Otherwise use the shop or a pickup.
 static func next_of(facts: Dictionary) -> Dictionary:
 	var pin: Dictionary = facts.get("pin", {})
 	if not pin.is_empty():
@@ -107,21 +127,6 @@ static func next_of(facts: Dictionary) -> Dictionary:
 		var w := words("next_pin")
 		return {"kind": "pin", "id": pin["id"], "colour": pin["colour"], "title": [pin["pl"], pin["en"]], "verb": "b_guide",
 				"sub": [w[0] % far[0], w[1] % far[1]]}
-	var st: Dictionary = facts.get("story", {})
-	if not st.is_empty():
-		var t: Array = words("next_tow") if st.id == "tesla" else st.title
-		var action := str(st.get("action", "play"))
-		var verb := str({"play": "b_play", "call": "b_call", "callback": "b_callback"}.get(action, "b_view_chapter"))
-		if action != "play":
-			return {"kind": "story", "id": st.id, "colour": STORY_COLOUR, "verb": verb,
-					"title": ["%s · %d/%d" % [t[0], st.n, st.of], "%s · %d/%d" % [t[1], st.n, st.of]],
-					"sub": words("chapter_" + action)}
-		var f: Array = st["friend"]
-		var w := words("next_story")
-		var sw := words("next_story_sub")
-		return {"kind": "story", "id": str(st["id"]), "colour": STORY_COLOUR, "face": str(f[1]), "verb": verb,
-				"title": [str(w[0]) % t[0], str(w[1]) % t[1]],
-				"sub": [str(sw[0]) % [st.n, st.of, f[0]], str(sw[1]) % [st.n, st.of, f[1]]]}
 	var g: Array = facts.get("garage_buy", [])
 	if not g.is_empty():
 		var w := words("next_garage")
@@ -186,7 +191,9 @@ static func button(key: String) -> String:
 ## The missed calls' rows, the newest first (a caller's name "pl|en" splits into both languages).
 static func missed_of(facts: Dictionary) -> Array:
 	var out: Array = []
-	var box: Array = facts.get("missed", [])
+	var story: Dictionary = facts.get("story", {})
+	var box: Array = (facts.get("missed", []) as Array).filter(func(entry: Dictionary) -> bool:
+		return story.is_empty() or story.get("id", "") == "" or entry.get("story", "") != story.id)
 	for i in range(box.size() - 1, -1, -1):
 		if out.size() >= MISSED_ROWS:
 			break
@@ -196,7 +203,7 @@ static func missed_of(facts: Dictionary) -> Array:
 		var en := parts[1] if parts.size() > 1 else parts[0]
 		var w := words("missed")
 		var more := " (+%d)" % (box.size() - 1) if box.size() > 1 else ""
-		out.append({"tag": str(box[i].get("tag", "")), "who": who, "title": [str(w[0]) % pl + more, str(w[1]) % en + more],
+		out.append({"tag": str(box[i].get("tag", "")), "story": str(box[i].get("story", "")), "who": who, "title": [str(w[0]) % pl + more, str(w[1]) % en + more],
 				"sub": words("missed_sub")})
 	return out
 

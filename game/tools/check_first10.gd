@@ -73,7 +73,7 @@ var _summary: Array[String] = []
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		_problems += 1
-		print("  WRONG: %s" % what)
+		print("FAIL: " + what)
 
 
 ## Exercise live input changes, both physical button positions and the distinct career locks.
@@ -1472,6 +1472,8 @@ func _first_win_runs() -> void:
 	_expect(w.intro.get(First10.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and not g.first_win_waits(),
 			"the first win ends skipped, so Kebabulo may call: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
 	_expect(not hud.vehicle_shown, "a skipped first win keeps HELI and the phone hidden")
+	_expect(First10.phase_end_withdrawals(true) == ["fm_pickup"] and "fm_wait" in First10.phase_end_withdrawals(false),
+			"the lure's 'the kebab will wait' line survives the phase end that follows it")
 	# 1b. The first paid job of any kind after the skip opens them.
 	w.pay(60, 0, "sloik")
 	_expect(hud.vehicle_shown, "the first paid job after a skipped win opens HELI and the phone")
@@ -1654,11 +1656,15 @@ func _retry_race() -> void:
 	var tk := ToyTajny.new()
 	tk.declines = 1
 	tk.held = false
-	g.link_tajny(tk)  # reloaded between NO and the first offer
+	g.link_tajny(tk)
 	_win_clock(g, First10.LATER_DELAY + 0.5)
-	_expect("ROUTE" in hud.button_words[0] and "ring" in hud.body_en, "with no staged rival offer a route")
+	_expect(not hud.cards_up(), "loading after a Kebabulo refusal leaves Janusz independent")
+	g.later_choice()  # Exercise Janusz’s route and saved retry through its own entry.
+	_win_clock(g, g.t + First10.LATER_DELAY + 0.5)
+	_expect(not hud.button_words.is_empty() and "ROUTE" in hud.button_words[0] and "ring" in hud.body_en,
+			"with no staged rival offer a route")
 	hud.press(0)
-	_expect(hud.card_is(g) and hud.buttons == 2 and "TRY AGAIN" in hud.button_words[0] and "JUST DRIVE" in hud.button_words[1],
+	_expect(hud.card_is(g) and hud.button_words.size() == 2 and "TRY AGAIN" in hud.button_words[0] and "JUST DRIVE" in hud.button_words[1],
 			"no lane: retry and exit stay visible")
 	_expect(not g.hint_shown() and not w.intro.has("choice_pick") and w.intro.get("janusz_retry") == 1 and outcomes == ["failed"],
 			"no lane: save only the retry")
@@ -1704,7 +1710,7 @@ func _retry_race() -> void:
 	g.beat.connect(record)
 	g.later_choice()
 	_win_clock(g, First10.LATER_DELAY + 0.5)
-	_expect("START RACE" in r.hud.button_words[0], "stopped rival offers the standing start")
+	_expect(not r.hud.button_words.is_empty() and "START RACE" in r.hud.button_words[0], "stopped rival offers the standing start")
 	r.hud.press(0)
 	_expect(outcomes.back() == "started" and riv.started and riv.called_out < 0, "one tap starts the staged race without a call-out")
 	_win_free(r)
@@ -1917,9 +1923,25 @@ func _first_minute() -> void:
 	g._on_first_dropped("x")
 	_expect(w.intro.get(First10.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and not g.first_win_waits() and not g.friends_wait(),
 			"R06: a dropped guided order ends the first win at once: %s" % w.intro.get(First10.FIRST_WIN_KEY, "-"))
+	var saved := w.intro.duplicate()
+	_expect(w.write_count() > 0, "dropping the opening order saves the skipped outcome")
 	_expect(not ms.lesson_hold, "the rescue line runs again once the lesson is over")
 	g.missions = null
 	ms.free()
+	_win_free(r)
+	# Continue with a fresh Jobs instance. Only the saved outcome can restore its short order.
+	r = _win_rig(false, saved)
+	g = r["g"]
+	jobs = r["jobs"]
+	hud = r["hud"]
+	_expect(jobs.pinned == jobs.first_stand() and not jobs.first_guided and not jobs.first_only and not jobs.first_hold,
+			"continue after a dropped opening order: the stand keeps the short order with its ticket")
+	_expect(not g.first_win_waits() and not g.guided() and hud.card == "",
+			"continue after a dropped opening order: the lesson does not restart or hold calls")
+	_win_free(r)
+	r = _win_rig(false, saved, {"race": 1})
+	jobs = r["jobs"]
+	_expect(jobs.pinned == -1, "a saved first success clears the need to restore the opening order")
 	_win_free(r)
 	# ZNAM GRĘ: skipped at once, the tour over, the short order asks again, HELI locked, the call may come.
 	r = _win_rig(false)
@@ -1962,8 +1984,10 @@ class ToyTajny extends Node:
 
 ## A fresh save, a Jobs with two stands (0 at the first stand, 1 elsewhere), the toy HUD with HELI and
 ## the phone hidden as Tajny klient hides them, and First10 set up for the first win and begun.
-func _win_rig(moving := true) -> Dictionary:
+func _win_rig(moving := true, saved := {}, paid := {}) -> Dictionary:
 	var w := _fresh()
+	w.intro = saved.duplicate()
+	w.jobs = paid.duplicate()
 	var jobs: Jobs = Jobs.new()
 	var at := Vector3(Jobs.FIRST_STAND.x, 0.0, Jobs.FIRST_STAND.y)
 	var far := at + Vector3(600.0, 0.0, 0.0)

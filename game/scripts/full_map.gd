@@ -560,7 +560,9 @@ func _build() -> void:
 	_screen.seen.connect(_on_seen)
 	add_child(_screen)
 	# Map hub v3: the header (tabs, clock, ✕) stays over ZADANIA and KOLEKCJA, so they are tabs.
-	for c: Control in [_tabs, _clock_btn, _close]:
+	# The clock's picker too: under the full-screen quests control it would take no input (daily
+	# review 2026-12-17, tools #1). It is built before the screen, so it is raised with the header.
+	for c: Control in [_picker, _tabs, _clock_btn, _close]:
 		move_child(c, -1)
 	night_look = hud != null and hud.map_settings != null and hud.map_settings.map_look_chosen and hud.map_settings.map_night
 	apply_look(night_look, false)
@@ -2370,6 +2372,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed \
 				and _screen.pad((event as InputEventJoypadButton).button_index):
+			_fit()  # K17-3: the shoulder may have changed the tab; the header follows it
 			get_viewport().set_input_as_handled()
 		elif event is InputEventScreenTouch or event is InputEventScreenDrag:
 			_screen.touch(event)

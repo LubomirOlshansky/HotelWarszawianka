@@ -54,8 +54,9 @@ const MEET_REMATCH_KEY := "meet_rematch"
 const OWED_CHAPTER_KEY := "qowed"
 ## Stable chapter ID of the friend who should call first after a story result.
 const OWED_CHAPTER_ID_KEY := "qowed_id"
-## The handoff's PÓŹNIEJ on the owed chapter: restored as the longer delay after a restart (code review 13 Dec).
+## An old PÓŹNIEJ marker migrates to a presented invitation.
 const OWED_LATER_KEY := "qowed_later"
+const OWED_TIME_KEY := "qowed_time"
 ## Loop 3h slice 1: the save's format version (1: before loop 3h, no `[save]` section).
 const VERSION := 3
 const FIRST_WIN_KEY := "first_win"
@@ -322,6 +323,21 @@ func load_save() -> void:
 		var next := StoryArc.next_id(intro, jobs)
 		if next != "":
 			set_owed_chapter(next)
+	for id: String in StoryArc.ids():
+		if intro.has(StoryArc.NEW_KEY + id) or intro.has(StoryArc.RUN_KEY + id):
+			intro[StoryArc.PRESENTED_KEY + id] = 1
+		if intro.has(StoryArc.RUN_KEY + id):
+			intro[StoryArc.STARTED_KEY + id] = 1
+	if int(intro.get(StoryArc.TAJNY_NO, 0)) > 0:
+		intro[StoryArc.PRESENTED_KEY + StoryArc.TAJNY_KEY] = 1
+	if keep.has(OWED_CHAPTER_ID_KEY):
+		var raw_owed: Variant = keep[OWED_CHAPTER_ID_KEY]
+		var owed: String = String(raw_owed) if raw_owed is String else ""
+		var valid_owed := not StoryArc.chapter(owed).is_empty()
+		if valid_owed and keep.has(OWED_LATER_KEY):
+			intro[StoryArc.PRESENTED_KEY + owed] = 1
+		if not valid_owed or StoryArc.presented(intro, owed):
+			clear_owed_chapter()
 	# Astra bug hunt 2026-12-07 A08, E06: loading ends the night. Clear and credit the pot in one save.
 	if not newer and keep.has(MEET_POT_KEY):
 		zl += maxi(0, int(keep[MEET_POT_KEY]))
@@ -896,21 +912,29 @@ func add_job_bonus(amount: int, gain: int) -> void:
 	respect += gain
 
 
+## Presents a story invitation and records a committed attempt in the same write.
+func mark_story_invitation(id: String, started: bool) -> void:
+	if StoryArc.mark_invitation(intro, id, started):
+		save()
+
+
+func mark_intro(key: String) -> void:
+	if not intro.has(key):
+		intro[key] = 1
+		save()
+
+
 ## Records the next friend's priority so it can be saved with the chapter result.
 func set_owed_chapter(id: String) -> void:
 	keep[OWED_CHAPTER_ID_KEY] = id
 	keep.erase(OWED_LATER_KEY)
-
-
-## The owed chapter was put off (PÓŹNIEJ): the longer delay survives a restart.
-func set_owed_later() -> void:
-	if keep.has(OWED_CHAPTER_ID_KEY):
-		keep[OWED_LATER_KEY] = true
+	keep.erase(OWED_TIME_KEY)
 
 
 ## Clears the next friend's priority and reports whether the caller has a change to save.
 func clear_owed_chapter() -> bool:
 	keep.erase(OWED_LATER_KEY)
+	keep.erase(OWED_TIME_KEY)
 	return keep.erase(OWED_CHAPTER_ID_KEY)
 
 

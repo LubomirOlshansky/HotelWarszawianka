@@ -70,9 +70,9 @@ After the receipt closes or the lesson is skipped, allow one initial call after 
 > Odbierz zlecenie od Kebabulo.  
 > **ZADZWOŃ**
 
-Persist the handled invitation. Restore the row across restart. No repeated calls, SMS, accumulating unread badges or subsequent Janusz interruption. A genuinely interrupted call can resume through the same row.
+After the first ring, offer or visible handoff, the same chapter remains available through one persistent, silent SMS subtitle. A genuinely missed ring gets the existing live badge for five minutes. Refusal, expiry of an answered offer and interruption leave no badge. The row survives restart and provides direct access to the offer. Other work, including Janusz, follows its own offer rules.
 
-This deliberately supersedes the proposed automatic retry sequence. The player already knows where to return. In the onboarding cohort, eight of sixteen fresh installations declined Kebabulo at least once. Repeating the interruption is a poor way to teach continuity.
+In the onboarding cohort, eight of sixteen fresh installations declined Kebabulo at least once. The permanent row makes returning an explicit choice.
 
 Driving remains free immediately. Voluntarily skipping the delivery opens the phone without inventing a payment. HELI becomes freely usable after chapter 1. Existing earned flight access survives migration.
 
@@ -80,8 +80,7 @@ Driving remains free immediately. Voluntarily skipping the delivery opens the ph
 
 On the first uncommitted takeoff, offer one dismissible chip:
 
-> **Starówka z góry**  
-> Zobacz Rynek z lotu ptaka. · **POKAŻ**
+> Starówka na wynos? Leć nad Rynek Starego Miasta. · **POKAŻ**
 
 Accepting sets an optional aerial destination. Ignoring it leaves the helicopter completely free. No compulsory tour, redirect, ring or recurring prompt. When Bartek's mission is available, his permanent story row remains visible. Respect the existing airborne start restriction until his activity supports starting in flight.
 
@@ -262,7 +261,7 @@ Keep the planned dependency sequence and coordinate PR6–9 with #1620 and PR7 w
 >
 > StoryArc owns canonical completion and next identity. StoryQuests enforces first-completion eligibility at every start. QuestBook supplies shared rows. Phone, MainLine and the marker registry consume the same current chapter. A chosen side activity owns the active navigation target without changing main progress.
 >
-> Kebabulo receives one automatic invitation. A refusal or timeout persists the manual callback state. No SMS or periodic retry is generated. Legacy rewards and accepted runs survive migration.
+> Kebabulo gets one automatic invitation. The current chapter stays first in the phone and switches to a persistent, silent SMS after a refusal, timeout, interruption or PÓŹNIEJ. The player initiates any further callback. Legacy rewards and accepted runs survive migration.
 >
 > Free takeoff may offer one dismissible Old Town experience through Napkin and EggBook. Collectible progress lives in the existing napkin save. Preserve acquired radio tracks. Remove cassette prompts and discovery targets together.
 >
