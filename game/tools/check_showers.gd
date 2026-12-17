@@ -32,6 +32,7 @@ class FakeFlags:
 	var wet_hold := Vector2.INF
 	var season := ""
 	var snow_road := -1.0
+	var winter_cover := -1.0
 
 
 class FakeSettings:
@@ -359,6 +360,24 @@ func _season() -> void:
 	if dry.snow > 0.0:
 		problems.append("--snow-road=0 did not keep the road dry in Zima (driving tests)")
 	dry.free()
+	# F 2026-12-17 (castle shot at a thin cover): what a thin snow leaves bare must read as winter, not as
+	# summer lawn, hedge or roof tile. --winter-cover= sets the thin cover; the ground and building shaders
+	# dull the bare lawn, hedge and roof from the FIRST snow (a ramp on snow_cover, never the cover's amount).
+	var t := FakeFlags.new()
+	t.season = "winter"
+	t.winter_cover = 0.35
+	var thin := _make(t, FakeSettings.new())
+	if absf(thin.snow_cover - 0.35) > 0.001:
+		problems.append("--winter-cover=0.35 did not set a thin Zima cover (%.2f)" % thin.snow_cover)
+	thin.set_season(Weather.SEASON_SUMMER)
+	thin.set_season(Weather.SEASON_WINTER)
+	if absf(thin.snow_cover - 0.35) > 0.001:
+		problems.append("a season switch lost the thin --winter-cover")
+	thin.free()
+	for shader_path: String in ["res://shaders/ground.gdshader", "res://shaders/building.gdshader", "res://shaders/panel.gdshader"]:
+		var code := FileAccess.get_file_as_string(shader_path)
+		if not code.contains("smoothstep(0.0, 0.3, snow_cover)"):
+			problems.append("%s lost the winter dulling of bare lawn / hedge / roof (thin snow would show summer colours)" % shader_path)
 
 
 ## With a renderer, also read the uniform from a shader consuming it.

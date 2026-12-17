@@ -1557,7 +1557,16 @@ void fragment() {
 		}
 		float s_on = s_up * smoothstep(1.0 - snow_cover * 1.3, 1.07 - snow_cover * 1.3, s_patch + 0.38);
 		s_on *= 1.0 - float(mode == M_ICE);  // a rink's ice stays ice (the skaters keep it clear)
-		s_on *= 1.0 - 0.7 * step(col.r * 1.3 + 0.02, col.g) * step(col.b * 1.3, col.g);  // a spruce keeps its green under a dusting (teal copper roofs do not)
+		// Winter look of what the snow does not cover (F 2026-12-17, castle shot: bright tile blotches
+		// through the snow and summer-green hedges): a bare roof is wet, dull grey-brown tile, a hedge
+		// or spruce a dark frosted green. The dulling comes with the first snow (not its amount), so a
+		// thin cover never shows a summer colour. Teal copper roofs (blue near green) are not hedges.
+		float s_green = step(col.r * 1.3 + 0.02, col.g) * step(col.b * 1.3, col.g);
+		float s_cold = smoothstep(0.0, 0.3, snow_cover) * (1.0 - float(mode == M_ICE));
+		float s_lum = dot(col, vec3(0.3, 0.59, 0.11));
+		col = mix(col, vec3(s_lum) * vec3(1.0, 0.95, 0.9) * 0.85, s_up * s_cold * 0.65 * step(col.g * 1.12, col.r));  // tile red
+		col = mix(col, vec3(s_lum) * vec3(0.86, 0.94, 0.84) * 0.72, s_green * s_cold * 0.8);
+		s_on *= 1.0 - 0.45 * s_green;  // a dusting on a hedge's top, not a white wall
 		col = mix(col, vec3(0.80, 0.84, 0.90) * mix(0.9, 1.0, s_patch), s_on);
 	}
 	ALBEDO = col * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);

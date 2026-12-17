@@ -458,6 +458,9 @@ var wet_hold := Vector2.INF
 ## --snow-road=X (0..1): the roads this snowy for the run (weather.gd `snow`: the car's grip and
 ## tail swing, the snow trail, the town's traffic; F 2026-12-11), until the snow look sets it itself.
 var snow_road := -1.0
+## --winter-cover=X (0..1): Zima's snow cover for the run (default 0.8; a thin 0.35 is the promo look).
+## Shots and the winter check use it to see what the snow leaves bare.
+var winter_cover := -1.0
 ## Random showers (weather.gd): --showers=now (the first one starts at once), on, off, fast:N (time
 ## xN, checks); --showers-log prints the `showers:` lines. A normal launch schedules them, a test run
 ## does not unless the flag says so.
@@ -996,6 +999,8 @@ func parse_with(args: PackedStringArray) -> void:
 				wet_hold = Vector2(clampf(float(pair[0]), 0.0, 1.0), clampf(float(pair[1]), 0.0, 1.0))
 			else:
 				push_error("--wet-hold expects two numbers: AMOUNT,WET")
+		elif arg.begins_with("--winter-cover="):
+			winter_cover = clampf(float(arg.trim_prefix("--winter-cover=")), 0.0, 1.0)
 		elif arg.begins_with("--snow-road="):
 			var amount := arg.trim_prefix("--snow-road=")
 			if amount.is_valid_float():
