@@ -215,7 +215,6 @@ wiecha.md
 wiecha_swieta.md
 wiktoria.md
 wizytki.md
-wizytki_klasztor.md
 wschodnia.md
 wszystkich.md
 wtt.md

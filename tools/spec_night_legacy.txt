@@ -251,7 +251,6 @@ wiecha_swieta.md
 wiejska_row.md
 wiktoria.md
 wizytki.md
-wizytki_klasztor.md
 wola_center.md
 wschodnia.md
 wszystkich.md
