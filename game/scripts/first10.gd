@@ -76,6 +76,7 @@ const Hints := preload("res://scripts/hints.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
 const DriveControls := preload("res://scripts/drive_controls.gd")
+const Car := preload("res://scripts/car.gd")
 
 ## Five looks a second.
 const TICK := 0.2
@@ -139,6 +140,14 @@ const WELCOME_AWAY_S := 72 * 3600
 const WELCOME_IDLE := 4.0
 ## [intro] key: the player tapped SKIP TIPS on a cue (hud.gd `skip_tips`): no cue, hint or finger since.
 const TIPS_OFF_KEY := "tips_off"
+const LESSON_KEY := "lesson_done"
+const LESSON_STEPS := ["lesson_gas", "lesson_brake", "lesson_reverse"]
+const LESSON_REVERSE_CONFIRM := 0.2
+signal lesson_hint(id: String, how: String)
+var _lesson_step := -1
+var _lesson_replaces_finger := false
+var _lesson_seen := false
+var _lesson_hold := 0.0
 const STAND_AT := 10.0
 ## First hour, step 1: the kebab is a lure, not a duty. With no order started by LURE_LATEST s the
 ## stand's arrow goes with one toast ("lure", not a beat of 6.2: no window), and the free minute
@@ -662,6 +671,9 @@ func install(ctx: GameCtx, director: Activities, opening_story: Node) -> void:
 	var story_on: bool = (opening_story != null and opening_story.active) or governed(wallet)
 	var want_start: bool = ctx.flags.first10_flag or ctx.flags.show_title
 	setup(want_start and not story_on, ctx.flags.show_title, want_start and story_on)
+	_lesson_replaces_finger = not ctx.flags.autopilot and not ctx.flags.no_hints and (guide or first_win)
+	if _lesson_replaces_finger and not wallet.intro.has(LESSON_KEY):
+		_lesson_step = 0
 	if opening_story != null:
 		link_tajny(opening_story)
 	if ctx.flags.end_card_flag:
@@ -734,6 +746,7 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 		if "tips_off" in hud:  # a check's toy HUD has no cues
 			hud.tips_off = wallet != null and int(wallet.intro.get(TIPS_OFF_KEY, 0)) == 1
 			hud.tips_skipped.connect(_on_tips_skipped)
+			hud.lesson_tapped.connect(_on_lesson_tap)
 			if hud.get("settings_panel") != null:  # Pause → JAK GRAĆ?: tips on/off and replay
 				hud.settings_panel.tips_on = func() -> bool: return not hud.tips_off
 				hud.settings_panel.changed.connect(_on_panel)
@@ -808,6 +821,7 @@ func begin() -> void:
 func _process(dt: float) -> void:
 	if not _running:
 		return
+	_lesson_frame(dt)
 	if _foreground and _foreground_tick.is_valid() and (first_win or governed(wallet)) and not holds_car():
 		_foreground_tick.call(dt)
 		hud.messages.control_tick(dt)
@@ -1094,6 +1108,8 @@ func _controls_pick(index: int) -> void:
 	if index == 0:
 		_to_phase("drive")
 		return
+	if _lesson_step >= 0:
+		_end_lesson("skipped")
 	_to_phase("")
 	_first_win_end("skipped")
 
@@ -1204,6 +1220,90 @@ static func input_id(prefix: String, scheme: int, pad: bool, keys: bool) -> Stri
 	return prefix + ("_point" if point else "_gas")
 
 
+## The words of lesson step `id` for the controls and language in use, rebuilt only when one of them
+## changes (not every frame): [words, title], keyed by `_lesson_words_key`.
+var _lesson_words_key := ""
+var _lesson_words_cache: Array = ["", ""]
+
+
+func _lesson_words(id: String) -> String:
+	var key := "%s|%d|%s|%s|%s" % [id, int(hud.scheme), str(hud.pad_mode), str(hud.touch_off), str(Lang.code)]
+	if key != _lesson_words_key:
+		_lesson_words_key = key
+		_lesson_words_cache = [Gamepad.fmt(Hints.words_of(input_id(id, int(hud.scheme), bool(hud.pad_mode), bool(hud.touch_off)))),
+				Hints.words_of(id + "_title")]
+	return _lesson_words_cache[0]
+
+
+## The lesson samples the controls after the ordinary drive path applies them to the car.
+func _lesson_frame(dt: float) -> void:
+	if _lesson_step < 0 or hud == null or car == null:
+		return
+	if hud.tips_off:
+		_end_lesson("skipped")
+		return
+	if holds_car() or car.parked or not hud.lesson_allowed() or bool(side_busy.call()) \
+			or (police != null and int(police.phase) != 0) or (rivals != null and rivals.busy()) \
+			or (missions != null and not missions.idle()):
+		if hud.has_method("coach_off"):
+			hud.coach_off("drive_lesson")
+		_lesson_hold = 0.0
+		return
+	var id: String = LESSON_STEPS[_lesson_step]
+	var words := _lesson_words(id)
+	var target := "gas" if _lesson_step == 0 else "brake"
+	if int(hud.scheme) != DriveControls.CLASSIC or not hud.spotlight_target_rect(target).has_area():
+		target = "car"
+	var already_up: bool = hud.lesson_step() == _lesson_step
+	if not hud.lesson_coach(_lesson_step, target, _lesson_words_cache[1], words):
+		return
+	if not _lesson_seen:
+		_lesson_seen = true
+		lesson_hint.emit(id, "shown")
+	if not already_up:
+		return
+	match _lesson_step:
+		0:
+			if car.throttle > 0.0 and not car.braking:
+				_advance_lesson("done")
+		1:
+			if car.braking:
+				_advance_lesson("done")
+		2:
+			# At rest a fresh brake press can reverse immediately. Hold the visual confirmation
+			# long enough to read in either case, without imposing a new delay on the car.
+			_lesson_hold = _lesson_hold + dt if car.braking and car.forward_speed <= 0.5 else 0.0
+			hud.set_lesson_reverse(_lesson_hold / Car.REVERSE_PAUSE)
+			if _lesson_hold >= Car.REVERSE_PAUSE + LESSON_REVERSE_CONFIRM and car.forward_speed < -0.3:
+				_advance_lesson("done")
+
+
+func _on_lesson_tap(step: int) -> void:
+	if step == _lesson_step and hud.lesson_step() == step:
+		_advance_lesson("tap")
+
+
+func _advance_lesson(how_: String) -> void:
+	lesson_hint.emit(LESSON_STEPS[_lesson_step], how_)
+	_lesson_step += 1
+	_lesson_seen = false
+	_lesson_hold = 0.0
+	if _lesson_step == LESSON_STEPS.size():
+		_end_lesson("")
+
+
+func _end_lesson(outcome: String) -> void:
+	if outcome != "" and _lesson_seen:
+		lesson_hint.emit(LESSON_STEPS[_lesson_step], outcome)
+	_lesson_step = -1
+	_lesson_seen = false
+	_lesson_hold = 0.0
+	if hud.has_method("coach_off"):
+		hud.coach_off("drive_lesson")
+	if not wallet.intro.has(LESSON_KEY):
+		_keep(LESSON_KEY, 1)
+
+
 ## The guided order's door (onboarding phase 2): the same cue as the stand's, with the door's own
 ## numbers (jobs.gd ARRIVE m ring, ARRIVE_SPEED): "slow down" on the throttle while closing fast,
 ## BRAKE inside BRAKE_NEAR still over DOOR_BRAKE_OVER. Once per delivery; gone once slow or arrived.
@@ -1254,9 +1354,17 @@ func _on_panel(key: String, value: Variant) -> void:
 	if not on:
 		hud.spotlight_off()  # as SKIP TIPS: what teaches now goes at once
 		hud.ghost_finger(false)
+		if _lesson_step >= 0:
+			_end_lesson("skipped")
 	_keep(TIPS_OFF_KEY, 0 if on else 1)
 	if key == "tips_replay":
 		hud.tips_replay = true
+		hud.ghost_finger(false)
+		_lesson_step = 0
+		_lesson_seen = false
+		_lesson_hold = 0.0
+		if hud.has_method("coach_off"):
+			hud.coach_off("drive_lesson")
 	beat.emit("tips_" + ("replay" if key == "tips_replay" else ("on" if on else "off")), "met", t)
 
 
@@ -1294,6 +1402,8 @@ static func _hint_pair(id: String) -> Array:
 
 ## SKIP TIPS was tapped (hud.gd): kept in the save, said to the stats.
 func _on_tips_skipped() -> void:
+	if _lesson_step >= 0:
+		_end_lesson("skipped")
 	if wallet != null and int(wallet.intro.get(TIPS_OFF_KEY, 0)) != 1:
 		_keep(TIPS_OFF_KEY, 1)
 	beat.emit("tips_off", "met", t)
@@ -1740,7 +1850,7 @@ func _fire(id: String) -> void:
 	var ok := true
 	match id:
 		"finger":
-			if hud != null and hud.get("tips_off") != true:
+			if hud != null and hud.get("tips_off") != true and not _lesson_replaces_finger and _lesson_step < 0:
 				hud.ghost_finger(true)
 		"stand":
 			if jobs != null and _stand >= 0:

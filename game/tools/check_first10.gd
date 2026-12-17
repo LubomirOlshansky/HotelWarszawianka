@@ -64,6 +64,7 @@ const Traffic := preload("res://scripts/traffic.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Jobs := preload("res://scripts/jobs.gd")
+const Car := preload("res://scripts/car.gd")
 const STEP := 0.2
 
 var _problems := 0
@@ -197,6 +198,7 @@ func _initialize() -> void:
 	_first_success()
 	await process_frame  # the toy car joins the tree (the first win v2 drives it past the stand)
 	await _welcome_hud()
+	_drive_lesson()
 	_first_win_v2()
 	_first_minute()
 	_approaches()
@@ -268,6 +270,105 @@ func _fresh() -> Wallet:
 	var w := Wallet.new()
 	w.persistent = false
 	return w
+
+
+func _lesson_guide(w: Wallet, hud: CanvasLayer, car: CharacterBody3D, director: First10.Activities) -> First10:
+	var ctx := First10.GameCtx.new()
+	ctx.flags = {"first10_flag": false, "autopilot": false, "show_title": true,
+			"end_card_flag": false, "first_race_flag": false, "no_hints": false}
+	ctx.wallet = w
+	ctx.hud = hud
+	ctx.car = car
+	var guide := First10.new()
+	guide.install(ctx, director, null)
+	return guide
+
+
+func _drive_lesson() -> void:
+	var w := _fresh()
+	First10.prepare_career(w)
+	var hud := Hud.new()
+	root.add_child(hud)
+	hud.set_scheme(DriveControls.CLASSIC)
+	var director := First10.Activities.new()
+	var car := Car.new()
+	var guide := _lesson_guide(w, hud, car, director)
+	var events: Array[String] = []
+	guide.lesson_hint.connect(func(id: String, how: String) -> void: events.append(id + ":" + how))
+	guide.begin()
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == -1 and hud.cards_up(), "lesson: the welcome card comes first")
+	guide._controls_pick(0)
+	hud.messages.clear()
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 0 and hud.spotlight_target() == "gas", "lesson: GAS on the first free drive")
+	car.throttle = 1.0
+	guide._lesson_frame(STEP)
+	car.throttle = 0.0
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 1 and hud.spotlight_target() == "brake", "lesson: throttle advances to BRAKE")
+	hud.show_banner("START", Color.WHITE)
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == -1, "lesson: a race hides the lesson")
+	hud.hide_banner()
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 1, "lesson: the same step comes back after the race")
+	var tap := InputEventScreenTouch.new()
+	tap.position = hud.safe_rect().get_center()
+	tap.pressed = true
+	hud._input(tap)
+	tap.pressed = false
+	hud._input(tap)
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 2, "lesson: an outside tap advances to REVERSE")
+	car.braking = true
+	car.forward_speed = 5.0
+	guide._lesson_frame(2.0)
+	_expect(hud.lesson_step() == 2 and hud._lesson_fill == 0.0, "lesson: braking while moving forward cannot finish REVERSE")
+	car.forward_speed = 0.0
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 2 and hud._lesson_fill > 0.0, "lesson: holding at rest fills the ring")
+	car.forward_speed = -1.0
+	guide._lesson_frame(0.5)
+	_expect(hud.lesson_step() == -1 and w.intro.get(First10.LESSON_KEY) == 1, "lesson: reversing saves completion")
+	_expect(events == ["lesson_gas:shown", "lesson_gas:done", "lesson_brake:shown", "lesson_brake:tap",
+			"lesson_reverse:shown", "lesson_reverse:done"], "lesson: ordered hint events across interruptions")
+
+	var saved := ConfigFile.new()
+	_expect(saved.parse(w._save_config().encode_to_text()) == OK, "lesson: save serializes")
+	var back := _fresh()
+	back.intro[First10.LESSON_KEY] = saved.get_value("intro", First10.LESSON_KEY, 0)
+	guide.free()
+	hud.free()
+	hud = Hud.new()
+	root.add_child(hud)
+	guide = _lesson_guide(back, hud, car, director)
+	guide._lesson_frame(STEP)
+	_expect(guide._lesson_step == -1 and hud.lesson_step() == -1, "lesson: a completed save does not arm it again")
+	guide._on_panel("tips_replay", 1)
+	car.braking = false
+	hud.set_scheme(DriveControls.CLASSIC)
+	hud.set_keys_mode(true, true)
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 0 and hud.spotlight_target() == "car" and "W" in hud.spotlight_words(),
+			"lesson: replay from HOW TO PLAY picks up the current input mode")
+	guide._on_lesson_tap(0)
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 1 and "S" in hud.spotlight_words(), "lesson: Classic keys use S for BRAKE")
+	car.braking = true
+	guide._lesson_frame(STEP)
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 2, "lesson: a real brake application advances into REVERSE")
+	hud.skip_tips()
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == -1 and hud.tips_off and back.intro.get(First10.TIPS_OFF_KEY) == 1,
+			"lesson: SKIP TIPS ends replay and saves tips_off")
+	guide.free()
+	hud.free()
+	car.free()
+	w.free()
+	back.free()
+	_summary.append("drive lesson")
 
 
 ## Walk the production opening and round-trip each durable milestone through Wallet's config.
@@ -354,7 +455,8 @@ func _check_skip_quiet_restart(played: float) -> void:
 func _quiet_guide(w: Wallet, hud: QuietHud, director: First10.Activities) -> First10:
 	director.wallet = w
 	var ctx := First10.GameCtx.new()
-	ctx.flags = {"first10_flag": false, "autopilot": false, "show_title": true, "end_card_flag": false, "first_race_flag": false}
+	ctx.flags = {"first10_flag": false, "autopilot": false, "show_title": true,
+			"end_card_flag": false, "first_race_flag": false, "no_hints": false}
 	ctx.hud = hud
 	ctx.wallet = w
 	var guide := First10.new()
