@@ -198,7 +198,7 @@ func _initialize() -> void:
 	_first_success()
 	await process_frame  # the toy car joins the tree (the first win v2 drives it past the stand)
 	await _welcome_hud()
-	_drive_lesson()
+	await _drive_lesson()
 	_first_win_v2()
 	_first_minute()
 	_approaches()
@@ -272,13 +272,14 @@ func _fresh() -> Wallet:
 	return w
 
 
-func _lesson_guide(w: Wallet, hud: CanvasLayer, car: CharacterBody3D, director: First10.Activities) -> First10:
+func _lesson_guide(w: Wallet, hud: CanvasLayer, car: CharacterBody3D, director: First10.Activities, jobs: Node = null) -> First10:
 	var ctx := First10.GameCtx.new()
 	ctx.flags = {"first10_flag": false, "autopilot": false, "show_title": true,
 			"end_card_flag": false, "first_race_flag": false, "no_hints": false}
 	ctx.wallet = w
 	ctx.hud = hud
 	ctx.car = car
+	ctx.jobs = jobs
 	var guide := First10.new()
 	guide.install(ctx, director, null)
 	return guide
@@ -368,7 +369,50 @@ func _drive_lesson() -> void:
 	car.free()
 	w.free()
 	back.free()
+	await _unfinished_lesson_exits()
 	_summary.append("drive lesson")
+
+
+func _unfinished_lesson_exits() -> void:
+	for reason in ["paid", "canceled", "skip controls", "tips off"]:
+		var w := _fresh()
+		First10.prepare_career(w)
+		var hud := Hud.new()
+		root.add_child(hud)
+		hud.set_scheme(DriveControls.CLASSIC)
+		var car := Car.new()
+		var jobs := Jobs.new()
+		jobs.wallet = w
+		var guide := _lesson_guide(w, hud, car, First10.Activities.new(), jobs)
+		guide.begin()
+		if reason != "skip controls":
+			guide._controls_pick(0)
+			guide._lesson_frame(STEP)
+			_expect(hud.lesson_step() == 0 and not w.intro.has(First10.LESSON_KEY), "unfinished lesson before " + reason)
+		var writes := w.write_count()
+		match reason:
+			"paid":
+				jobs.pay_result(20, 0, "kebab")
+			"canceled":
+				jobs.first_dropped.emit("x")
+				await process_frame
+			"skip controls":
+				guide._controls_pick(1)
+			"tips off":
+				guide._on_panel("tips", 0)
+		guide._lesson_frame(STEP)
+		var expected := Wallet.FIRST_WIN_PAID if reason == "paid" else Wallet.FIRST_WIN_SKIPPED
+		var saved := w._save_config()
+		_expect(hud.coach_up() == "" and guide._lesson_step == -1 and hud.lesson_step() == -1
+				and saved.get_value("intro", First10.LESSON_KEY, 0) == 1 and w.write_count() == writes + 1,
+				"exit retires the unfinished lesson and saves it once after " + reason)
+		if reason != "tips off":
+			_expect(saved.get_value("intro", First10.FIRST_WIN_KEY, 0) == expected, "opening outcome saved after " + reason)
+		guide.free()
+		jobs.free()
+		car.free()
+		hud.free()
+		w.free()
 
 
 ## Walk the production opening and round-trip each durable milestone through Wallet's config.

@@ -720,6 +720,7 @@ var _lesson_fx: Control
 var _lesson_title: Label
 var _lesson_next: Label
 var _lesson_touches := {}
+var _lesson_failed_geometry: Array = []
 var _spot_t := 0.0
 var _spot_life := 0.0
 var _coach_ticket: Control
@@ -3984,7 +3985,10 @@ func needs_nav_car_screen() -> bool:
 func set_nav_car_screen(at: Vector2) -> void:
 	var previous := _car_screen
 	_car_screen = at
-	if _spot != "" and (not previous.is_finite() or at.distance_to(previous) > 4.0 * pt \
+	if _lesson_index >= 0:
+		if _coach_box.has_area() and _coach_box.grow(_coach_gap * pt).intersects(_cue_car_zone()):
+			_mark()
+	elif _spot != "" and (not previous.is_finite() or at.distance_to(previous) > 4.0 * pt \
 			or _coach_box.intersects(_cue_car_zone())):
 		_mark()
 	elif _card_optional and _card.visible and _card.get_rect().grow(GAP * pt).intersects(_cue_car_zone()):
@@ -5823,8 +5827,11 @@ func _input(event: InputEvent) -> void:
 
 
 func _stick_start(p: Vector2) -> bool:
-	return p.y > _row_bottom() and (_stick_side(p.x, _screen.x) \
-			or (_lesson_index == 0 and _spot == "car" and not touch_off and _cue_car_zone().has_point(p)))
+	return p.y > _row_bottom() and (_stick_side(p.x, _screen.x) or _lesson_car_control(p))
+
+
+func _lesson_car_control(p: Vector2) -> bool:
+	return _lesson_index >= 0 and scheme != CLASSIC and not touch_off and _cue_car_zone().has_point(p)
 
 
 ## Only a steering or gas action accepted by the current scheme. A resting thumb can
@@ -6172,6 +6179,10 @@ func lesson_step() -> int:
 func lesson_coach(step: int, target: String, title: String, words: String) -> bool:
 	if not lesson_allowed():
 		return false
+	if not _lesson_failed_geometry.is_empty():
+		if _lesson_failed_geometry == _lesson_geometry():
+			return false
+		_lesson_failed_geometry.clear()
 	if _lesson_index >= 0:
 		if step != _lesson_index or target != _spot or words != _spot_words or title != _lesson_title.text:
 			_set_lesson_ticket(step, target, title, words)
@@ -6188,6 +6199,10 @@ func lesson_coach(step: int, target: String, title: String, words: String) -> bo
 				"coach_id": DRIVE_LESSON, "target": target, "text_pl": words, "text_en": words,
 				"lesson": step, "title": title, "life": INF, "expires": INF})
 	return lesson_step() == step
+
+
+func _lesson_geometry() -> Array:
+	return [_screen, _safe, pt, scheme, Access.text_scale, left_handed, touch_off, arrows_layout]
 
 
 func _set_lesson_ticket(step: int, target: String, title: String, words: String) -> void:
@@ -6211,8 +6226,7 @@ func set_lesson_reverse(fill: float) -> void:
 	_lesson_fill = clampf(fill, 0.0, 1.0)
 
 
-## Claim outside taps for their entire gesture. Pedals use the normal hit tests and keep their
-## finger indices, so holding or rolling from one to the other still drives under the ticket.
+## Claim outside taps for their entire gesture. The driving controls keep their normal touch indices.
 func _lesson_input(event: InputEvent) -> bool:
 	# The project emulates mouse clicks as screen touches. Leave the emulated touch to
 	# the pedal path, and keep the original click out of the buttons under the lesson.
@@ -6241,10 +6255,9 @@ func _lesson_input(event: InputEvent) -> bool:
 	if lesson_step() < 0:
 		return false
 	var p: Vector2 = event.position
-	if _on_pedals(p):
+	if _on_pedals(p) or _lesson_car_control(p) \
+			or (scheme == CLASSIC and not touch_off and not _arrows_on() and _on_strip_hint(p)):
 		return false
-	if _lesson_index == 0 and _spot == "car" and not touch_off and _cue_car_zone().has_point(p):
-		return false  # Point starts its aiming gesture at the car.
 	if skip_tips_rect().has_point(p):
 		_lesson_touches[event.index] = [p, 0, -1]
 		skip_tips()
@@ -6418,11 +6431,14 @@ func _layout_coach() -> void:
 				else _fit_coach(bounds, regular_blocks, target, scale)):
 			_coach_gap = GAP
 			return
-		if (_fit_lesson(compact_bounds, compact_blocks, target, scale) if _lesson_index >= 0 \
+		if (_fit_lesson(compact_bounds, compact_blocks, target, scale, true) if _lesson_index >= 0 \
 				else _fit_coach(compact_bounds, compact_blocks, target, scale, true)):
 			_coach_gap = COACH_COMPACT_GAP
 			return
 		if scale <= 1.0:
+			if _lesson_index >= 0:
+				_lesson_failed_geometry = _lesson_geometry()
+				coach_off(DRIVE_LESSON)
 			_coach_ticket.hide()
 			_lesson_fx.hide()
 			return
@@ -6503,16 +6519,20 @@ func _fit_coach(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: float
 	return false
 
 
-func _fit_lesson(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: float) -> bool:
-	var pad := ceilf(12.0 * pt)
-	var gap := ceilf(3.0 * pt)
+func _fit_lesson(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: float, compact := false) -> bool:
+	var pad := ceilf((6.0 if compact else 12.0) * pt)
+	var gap := ceilf((2.0 if compact else 3.0) * pt)
 	var y := pad
 	var width := 0.0
 	_coach_kicker.add_theme_font_override("font", UiKit.caps_font(600, 0.8, pt))
 	_coach_words.add_theme_font_override("font", UiKit.font_for(600))
+	_coach_words.add_theme_constant_override("line_spacing", 0)
 	_coach_words.autowrap_mode = TextServer.AUTOWRAP_OFF
 	for label: Label in [_coach_kicker, _lesson_title, _coach_words, _lesson_next]:
-		label.add_theme_font_size_override("font_size", _px(float(label.get_meta("base_pt")) * scale))
+		var points := float(label.get_meta("base_pt"))
+		if compact and label in [_lesson_title, _coach_words]:
+			points -= 4.0
+		label.add_theme_font_size_override("font_size", _px(points * scale))
 		label.reset_size()
 		var size_ := label.get_combined_minimum_size().ceil()
 		label.position = Vector2(pad, y)
@@ -6520,16 +6540,24 @@ func _fit_lesson(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: floa
 		y += size_.y + gap
 		width = maxf(width, size_.x + (36.0 * pt if label == _coach_kicker else 0.0))
 	var skip_label := _coach_skip_button.get_child(0) as Label
-	skip_label.add_theme_font_size_override("font_size", _px(UiKit.T_META * scale))
-	_coach_skip_button.custom_minimum_size = Vector2(skip_label.get_combined_minimum_size().x + 20.0 * pt, TOUCH * pt).ceil()
+	var skip_fs := _px((UiKit.T_LABEL if compact else UiKit.T_META) * scale)
+	var skip_font := UiKit.caps_font(700, 0.0 if compact else 0.8, pt)
+	skip_label.add_theme_font_override("font", skip_font)
+	skip_label.add_theme_font_size_override("font_size", skip_fs)
+	var skip_w := skip_font.get_string_size(skip_label.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, skip_fs).x
+	_coach_skip_button.custom_minimum_size = Vector2(maxf(TOUCH * pt, skip_w + (8.0 if compact else 20.0) * pt), TOUCH * pt).ceil()
 	var skip := (_coach_skip_button.custom_minimum_size + _coach_skip.get_theme_stylebox("panel").get_minimum_size()).ceil()
-	width = maxf(width, skip.x)
-	var box := _coach_slot(Vector2(width + 2.0 * pad, y + skip.y + pad).ceil(), bounds, blocks, target)
+	var box: Rect2
+	if compact:
+		box = _compact_lesson_slot(bounds, blocks, target, skip, pad, gap)
+	else:
+		width = maxf(width, skip.x)
+		box = _coach_slot(Vector2(width + 2.0 * pad, y + skip.y + pad).ceil(), bounds, blocks, target)
+		_coach_skip.position = Vector2(pad, y)
 	if not box.has_area():
 		return false
 	_coach_ticket.position = box.position
 	_coach_ticket.size = box.size
-	_coach_skip.position = Vector2(pad, y)
 	_coach_skip.size = skip
 	_coach_skip.show()
 	_coach_ticket.show()
@@ -6537,6 +6565,38 @@ func _fit_lesson(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: floa
 	_lesson_fx.show()
 	_lesson_fx.queue_redraw()
 	return true
+
+
+## Fit one to three lines beside the skip pill, between the step header and the next-tap label.
+func _compact_lesson_slot(bounds: Rect2, blocks: Array[Rect2], target: Rect2, skip: Vector2, pad: float, gap: float) -> Rect2:
+	var by_x := blocks.duplicate()
+	by_x.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.x < b.position.x)
+	var header_w := maxf(_coach_kicker.size.x + 36.0 * pt, _lesson_next.size.x) + 2.0 * pad
+	var row_extra := skip.x + gap + 2.0 * pad
+	var min_w := maxf(header_w, maxf(_lesson_title.size.x, 85.0 * pt) + row_extra)
+	var ideal_w := maxf(min_w, _coach_words.size.x + row_extra)
+	var title_y := pad + _coach_kicker.size.y + gap
+	var words_y := title_y + _lesson_title.size.y + gap
+	var line_h := _coach_words.get_theme_font("font").get_height(_coach_words.get_theme_font_size("font_size"))
+	_coach_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for lines in range(1, 4):
+		var words_h := ceilf(lines * line_h + 2.0)
+		var next_y := maxf(title_y + skip.y, words_y + words_h) + gap
+		var height := next_y + _lesson_next.size.y + pad
+		var width := floorf(_coach_band_width(bounds, by_x, height, ceilf(ideal_w)))
+		if width < ceilf(min_w):
+			continue
+		_coach_words.size = Vector2(width - row_extra, words_h)
+		if _coach_words.get_line_count() > lines:
+			continue
+		var box := _coach_slot(Vector2(width, height), bounds, blocks, target)
+		if box.has_area():
+			_lesson_title.position = Vector2(pad, title_y)
+			_coach_words.position = Vector2(pad, words_y)
+			_lesson_next.position = Vector2(pad, next_y)
+			_coach_skip.position = Vector2(width - pad - skip.x, title_y)
+			return box
+	return Rect2()
 
 
 func _draw_coach_ticket() -> void:

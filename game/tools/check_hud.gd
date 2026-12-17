@@ -743,6 +743,23 @@ func _check_drive_lesson_input() -> void:
 	hud._input(touch)
 	if not hud.gas or not taps.is_empty():
 		problems.append("drive lesson: GAS hit outside the plate did not drive through")
+	hud.lesson_coach(1, "brake", "BRAKE", "Press to slow down.")
+	var steer := InputEventScreenTouch.new()
+	steer.index = 1
+	steer.position = hud._strip_hint_centre()
+	steer.pressed = true
+	hud._input(steer)
+	var drag := InputEventScreenDrag.new()
+	drag.index = steer.index
+	drag.position = steer.position + Vector2.RIGHT * 28.0 * hud.pt
+	hud._input(drag)
+	if not hud.gas or hud.stick.x <= DriveControls.STEER_DEAD or hud.lesson_step() != 1 or not taps.is_empty():
+		problems.append("drive lesson: dragging the Classic strip while holding GAS must steer under BRAKE")
+	steer.position = drag.position
+	steer.pressed = false
+	hud._input(steer)
+	if not hud.gas or hud.stick_active() or not taps.is_empty():
+		problems.append("drive lesson: lifting the steering thumb must leave GAS held and the step unchanged")
 	touch.pressed = false
 	hud._input(touch)
 	if hud.gas or not taps.is_empty():
@@ -759,6 +776,8 @@ func _check_drive_lesson_input() -> void:
 	touch.position = hud.safe_rect().get_center()
 	touch.pressed = true
 	hud._input(touch)
+	if not taps.is_empty():
+		problems.append("drive lesson: an outside press advanced before release")
 	touch.pressed = false
 	hud._input(touch)
 	if hud.brake or taps != [1]:
@@ -771,21 +790,115 @@ func _check_drive_lesson_input() -> void:
 	if not hud.tips_off or hud.lesson_step() != -1 or hud._lesson_fx.visible or taps != [1]:
 		problems.append("drive lesson: SKIP TIPS must close the overlay without advancing")
 	hud.tips_off = false
-	hud.set_scheme(DriveControls.POINT)
-	if not hud.lesson_coach(0, "car", "GAS", "Drag to drive."):
-		problems.append("drive lesson: Point did not get the car spotlight")
-	else:
+	hud.set_arrows_layout(true)
+	hud.lesson_coach(1, "brake", "BRAKE", "Press to slow down.")
+	touch.position = hud._arrow_centre(-1)
+	touch.pressed = true
+	hud._input(touch)
+	if hud.arrows() != 1 or taps != [1]:
+		problems.append("drive lesson: the left arrow must steer through the overlay")
+	touch.pressed = false
+	hud._input(touch)
+	hud.set_nav_car_screen(hud.safe_rect().get_center() + Vector2.RIGHT * hud.safe_rect().size.x * 0.2)
+	for scheme: int in [DriveControls.POINT, DriveControls.FIXED]:
+		hud.set_scheme(scheme)
+		if not hud.lesson_coach(1, "car", "BRAKE", "Press to slow down."):
+			problems.append("drive lesson: scheme %d did not get the car spotlight" % scheme)
+			continue
 		touch.position = hud.spotlight_target_rect().get_center()
 		touch.pressed = true
 		hud._input(touch)
-		var drag := InputEventScreenDrag.new()
+		drag.index = touch.index
 		drag.position = touch.position - Vector2.DOWN * 30.0 * hud.pt
 		hud._input(drag)
-		if not hud.stick_active() or hud.stick.length() <= DriveControls.DEAD:
-			problems.append("drive lesson: Point cannot drive through the car spotlight")
+		if not hud.stick_active() or hud.stick.length() <= DriveControls.DEAD or taps != [1]:
+			problems.append("drive lesson: scheme %d cannot drive through the car spotlight" % scheme)
 		touch.pressed = false
 		hud._input(touch)
 	hud.free()
+
+
+class LessonLayoutHud extends Hud:
+	var layouts := 0
+
+	func _layout() -> void:
+		layouts += 1
+		super._layout()
+
+
+func _check_compact_drive_lesson() -> void:
+	var old_lang := Lang.code
+	var old_scale := Access.text_scale
+	Lang.set_code(Lang.PL)
+	for screen: Vector2i in [Vector2i(1920, 1080), Vector2i(1334, 750)]:
+		var vp := SubViewport.new()
+		# Start at a known density, then resize to the Android or SE viewport.
+		vp.size = Vector2i(2340, 1080) if screen.x == 1920 else screen
+		vp.disable_3d = true
+		root.add_child(vp)
+		var hud := LessonLayoutHud.new()
+		vp.add_child(hud)
+		vp.size = screen
+		hud.set_scheme(DriveControls.CLASSIC)
+		hud.setup_minimap({"areas": [], "roads": [], "bounds": [-200, -200, 200, 200]})
+		await process_frame
+		hud.set_speed(24)
+		hud._car_dir = Vector2.UP
+		var centre := hud.safe_rect().get_center()
+		hud.set_nav_car_screen(centre)
+		var taps: Array[int] = []
+		hud.lesson_tapped.connect(func(step: int) -> void: taps.append(step))
+		for scale: float in [1.0, Access.LARGE_TEXT]:
+			Access.text_scale = scale
+			hud.apply_text_scale()
+			for step in 3:
+				var id: String = ["lesson_gas", "lesson_brake", "lesson_reverse"][step]
+				var target := "gas" if step == 0 else "brake"
+				var title := Hints.words_of(id + "_title")
+				var words := Hints.words_of(id + "_gas")
+				var tag := "drive lesson %s pt at %.2f scale, %s" % [Vector2(screen) / hud.pt, scale, id]
+				hud.lesson_coach(step, target, title, words)
+				hud._relayout()
+				var box: Rect2 = hud._coach_ticket.get_global_rect()
+				if hud.lesson_step() != step or not hud.safe_rect().encloses(box) or not hud.panel_rects().has(box) \
+						or not box.encloses(hud.skip_tips_rect()) or not box.encloses(hud._coach_words.get_global_rect()) \
+						or hud.keep_clear_rects().any(func(r: Rect2) -> bool: return r.intersects(box)):
+					problems.append(tag + ": ticket and contents must fit inside the safe area, clear of the road")
+					continue
+				var layouts := hud.layouts
+				for frame in 60:
+					hud.set_nav_car_screen(centre + Vector2.DOWN * (6.0 * hud.pt if frame % 2 == 0 else 0.0))
+					hud._frame(1.0 / 60.0)
+					hud.lesson_coach(step, target, title, words)
+					hud._relayout()
+				if hud.layouts - layouts > 1:
+					problems.append(tag + ": %d relayouts in 60 frames with a small change in car position" % (hud.layouts - layouts))
+				var tap := InputEventScreenTouch.new()
+				tap.position = centre
+				tap.pressed = true
+				hud._input(tap)
+				tap.pressed = false
+				hud._input(tap)
+				if taps != [step]:
+					problems.append(tag + ": outside tap must advance the step")
+				taps.clear()
+		# A viewport that has no room must give up its reading slot until the viewport changes.
+		hud.messages.opening_active = true
+		vp.size = Vector2i(360, 270)
+		await process_frame
+		var layouts := hud.layouts
+		for frame in 60:
+			hud._frame(1.0 / 60.0)
+			hud.lesson_coach(2, "brake", Hints.words_of("lesson_reverse_title"), Hints.words_of("lesson_reverse_gas"))
+			hud._relayout()
+		if hud.coach_up() != "" or hud.lesson_step() != -1 or not hud.call_attention_ok() or hud.layouts != layouts:
+			problems.append("drive lesson: a failed fit must release its slot and stop laying out")
+		vp.size = screen
+		if not hud.lesson_coach(2, "brake", Hints.words_of("lesson_reverse_title"), Hints.words_of("lesson_reverse_gas")):
+			problems.append("drive lesson: resize must retry a failed fit")
+		vp.free()
+	Access.text_scale = old_scale
+	Lang.set_code(old_lang)
 
 
 func _run() -> void:
@@ -804,6 +917,7 @@ func _run() -> void:
 	_check_finger_drive_only()
 	_check_coach()
 	_check_drive_lesson_input()
+	await _check_compact_drive_lesson()
 	_check_faces()
 	_check_people_have_faces()
 	_check_abort_asks_once()
