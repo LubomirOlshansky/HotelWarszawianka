@@ -2195,7 +2195,12 @@ func _set_quality(choice: int, save_now := true) -> void:
 	quality_choice = clampi(choice, Tiers.AUTO, Tiers.EXPERIMENTAL)
 	if quality_choice == Tiers.AUTO and settings.quality != Tiers.AUTO and _started: _keep.rejoin(self)  # code review 13 Dec: back to Auto starts from the saved level
 	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
-	Tiers.level = quality  # the drift stadium reads its tiers on each run (tiers.gd DRIFT)
+	# The garage equips the saved car before the first quality pass. Swap body and lamps
+	# together on that pass or a settings change that crosses the detail threshold.
+	var detail_changed := (Tiers.level >= Tiers.HIGH) != (quality >= Tiers.HIGH)
+	Tiers.level = quality
+	if detail_changed and car != null and Models.has_rich_body(str(Models.PLAYER_BODIES.get(car.model, ""))):
+		car.set_model(car.model)
 	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
 	tod.shadows_allowed = bool(Tiers.value(quality, "shadows"))
 	tod.glow_allowed = bool(Tiers.value(quality, "glow"))

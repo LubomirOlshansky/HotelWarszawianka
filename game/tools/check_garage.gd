@@ -13,6 +13,7 @@ extends SceneTree
 ##   - the save: paint and owned paints survive a save and a load (a scratch file);
 ##   - the car: `set_paint` recolours the body (its vertex colours), keeps its material and its
 ##     node count;
+##   - the shop meshes at both detail levels, with and without the GT wing;
 ##   - Mirek's lines (dialogue.json "garage"): every tag the card asks for, Polish and English,
 ##     at most 70 characters;
 ##   - E01 (crowds.gd `door_egg` at Lusterko, egg_book.gd `fire` with its conditions: black, a
@@ -21,6 +22,8 @@ extends SceneTree
 ## Prints `check_garage: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_garage.gd
 
+const Models := preload("res://scripts/models.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const Garage := preload("res://scripts/garage.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Wallet := preload("res://scripts/wallet.gd")
@@ -46,6 +49,14 @@ const Hud := preload("res://scripts/hud.gd")
 const Activities := preload("res://scripts/activities.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
 const OfferSlot := preload("res://scripts/offer_slot.gd")
+
+
+## Stock triangle counts before the detailed bodies, including both lamp surfaces.
+## Keep the baseline independent of the builder so a change at both tiers is visible.
+const STOCK_TRIANGLES := {
+	"hatch": 292, "tt": 540, "bolonez": 564, "paszat": 564, "mjata": 548,
+	"kadilak": 610, "gr86": 496, "porsza": 530, "bawarka": 790, "mruczelago": 566,
+}
 
 
 ## A fixed wall clock lets a fresh session load a missed call on either side of its deadline.
@@ -79,6 +90,7 @@ func _run() -> void:
 	await _check_car()
 	_check_lines()
 	_check_eggs()
+	_check_meshes()
 	_check_shop_rules()
 	_check_shop_buying()
 	_check_shop_save()
@@ -760,7 +772,6 @@ func _check_shop_rules() -> void:
 ## Bawarka locked until the night meet's drag, and the drag's prize.
 func _check_meme_cars() -> void:
 	const Ladder := preload("res://scripts/ladder.gd")
-	const Models := preload("res://scripts/models.gd")
 	var want := {"hatch": 0, "bolonez": 0, "paszat": 1, "mjata": 1, "kadilak": 1, "gr86": 2, "tt": 3, "porsza": 3, "bawarka": 3, "mruczelago": 3}
 	for id: String in want:
 		var c := Upgrades.car(id)
@@ -1123,6 +1134,16 @@ func _check_looks() -> void:
 	var pad := car.find_child("Underglow", true, false) as MeshInstance3D
 	if pad == null or not pad.visible:
 		problems.append("looks: no underglow under the car after buying it")
+	# Distinct paint and stripe glow values identify the two HERO finishes after a repaint.
+	var tier := Tiers.level
+	Tiers.level = Tiers.HIGH
+	for id: String in ["hatch", "bolonez"]:
+		car.set_model(id)
+		car.set_paint(Color.BLUE, Color.YELLOW, 0.75, 0.25)
+		var body := (car.get("_body_mesh") as MeshInstance3D).mesh
+		_check_finishes(id, body.surface_get_arrays(0))
+		_expect(id + " underglow", pad != null and pad.visible, true)
+	Tiers.level = tier
 	car.set_model("tt")
 	_expect("the wing kept on the TT", bool(car.get("wing")), true)
 	car.set_model("bike")
@@ -1135,6 +1156,36 @@ func _check_looks() -> void:
 	w.free()
 	car.queue_free()
 	await process_frame
+
+
+## Both wings take the secondary finish. The hatch also carries it on each
+## half of the nose, bonnet, roof and tailgate, independent of the wing.
+func _check_finishes(id: String, surface: Array) -> void:
+	var colours: PackedColorArray = surface[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = surface[Mesh.ARRAY_TEX_UV]
+	var positions: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+	var paint := uv.find(Vector2(Models.HERO, 0.75))
+	_expect(id + " body colour and glow", paint >= 0 and colours[paint] == Color.BLUE, true)
+	var wing := false
+	var striped := {}
+	for i in positions.size():
+		if uv[i] != Vector2(Models.HERO, 0.25) or colours[i] != Color.YELLOW:
+			continue
+		var p := positions[i]
+		var side := "left" if p.x < 0 else "right"
+		if p.y > 1.55:
+			wing = true
+		elif p.y > 1.35:
+			striped[side + " roof"] = true
+		elif p.z < -1.8 and p.y < 0.75:
+			striped[side + " nose"] = true
+		elif p.z < -0.7 and p.y > 0.8:
+			striped[side + " bonnet"] = true
+		elif p.z > 1.8 and p.y > 0.75:
+			striped[side + " tailgate"] = true
+	_expect(id + " GT wing colour and glow", wing, true)
+	if id == "hatch":
+		_expect("twin stripes across four panels", striped.size(), 8)
 
 
 ## The card is kept between visits, including when the language changes between them.
@@ -1161,3 +1212,69 @@ func _check_card_language() -> void:
 	garage.wallet.free()
 	garage.free()
 	hud.free()
+
+
+## Count indexed triangles, not unique vertices. Three single-surface meshes keep
+## the body, headlamps and brake lights on their existing three draws.
+func _triangles(label: String, meshes: Array[ArrayMesh]) -> int:
+	_expect(label + " meshes", meshes.size(), 3)
+	var total := 0
+	for m in meshes:
+		if m == null or m.get_surface_count() != 1:
+			problems.append(label + ": expected one surface per mesh")
+			continue
+		_expect(label + " primitive", m.surface_get_primitive_type(0), Mesh.PRIMITIVE_TRIANGLES)
+		var count := m.surface_get_array_index_len(0)
+		if count == 0:
+			count = m.surface_get_array_len(0)
+		_expect(label + " complete triangles", count > 0 and count % 3 == 0, true)
+		total += count / 3
+	return total
+
+
+## Exercise the road default on either side of the quality cut and the showroom
+## override while on Medium. Include the bought wing in the budget.
+func _check_meshes() -> void:
+	var before := Tiers.level
+	var paint := Models.fin(Color.RED, Models.HERO, 1.0)
+	var stripe := Models.fin(Color.WHITE, Models.HERO, 0.3)
+	for item: Dictionary in Upgrades.CARS:
+		var id := str(item["id"])
+		var kind := str(Models.PLAYER_BODIES.get(id, ""))
+		for wing: bool in [false, true]:
+			var label := id + (" with wing" if wing else "")
+			Tiers.level = Tiers.MEDIUM
+			var low := Models.player_meshes(paint, stripe, kind, wing)
+			var stock := _triangles(label + " Medium", low)
+			if not wing:
+				_expect(label + " stock triangles", stock, STOCK_TRIANGLES.get(id, -1))
+			var stage := Models.player_meshes(paint, stripe, kind, wing, true)
+			var preview := _triangles(label + " showroom", stage)
+			Tiers.level = Tiers.HIGH
+			var high := Models.player_meshes(paint, stripe, kind, wing)
+			var rich := _triangles(label + " High", high)
+			_expect(label + " showroom detail", preview, rich)
+			if rich > 10000:
+				problems.append("%s: %d triangles at High (budget 10000)" % [label, rich])
+			var detailed := id in ["hatch", "bolonez"]
+			_expect(label + " detailed body registered", Models.has_rich_body(kind), detailed)
+			if detailed:
+				_expect(label + " has a detailed body", rich > stock, true)
+				if not high.is_empty() and high[0] != null:
+					var bounds := high[0].get_aabb()
+					_expect(label + " bumper length", is_equal_approx(bounds.size.z, 4.0 if id == "hatch" else 4.34), true)
+					_expect(label + " width", bounds.position.x >= -0.9 and bounds.end.x <= 0.9, true)
+				print("%s triangles: %d stock, %d detailed" % [label, stock, rich])
+				for level: int in [Tiers.LOW, Tiers.ULTRA, Tiers.EXPERIMENTAL]:
+					Tiers.level = level
+					var meshes := Models.player_meshes(paint, stripe, kind, wing)
+					var count := _triangles(label + " " + Tiers.NAMES[level], meshes)
+					_expect(label + " " + Tiers.NAMES[level], count, stock if level == Tiers.LOW else rich)
+			else:
+				_expect(label + " unchanged triangles", rich, stock)
+				for i in mini(high.size(), low.size()):
+					var a := low[i]
+					var b := high[i]
+					if a != null and b != null and a.get_surface_count() == 1 and b.get_surface_count() == 1:
+						_expect(label + " same surface %d" % i, a.surface_get_arrays(0) == b.surface_get_arrays(0), true)
+	Tiers.level = before
