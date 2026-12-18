@@ -241,6 +241,7 @@ const BUDGET := {
 	"karmelici": 3000,
 	"kordegarda": 1750,  # 2026-11-27 v2 whole gallery (Codex): 1,350 measured, ~1.3x room
 	"mdm": 8000,  # Whole-zone massing and facade plan, docs/landmarks/specs/mdm.md.
+	"mdm_wyzwolenia": 3000,  # 2026-12-18 MDM Aleja Wyzwolenia (Osiedle Latawiec) pass B, docs/landmarks/specs/mdm_wyzwolenia.md.
 	"mickiewicz": 1150,
 	"potocki": 6500,
 	"prus": 250,

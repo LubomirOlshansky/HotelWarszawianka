@@ -1987,6 +1987,9 @@ const INFO := {
 	"mdm": ["MDM",
 			"Marszałkowska Dzielnica Mieszkaniowa, socrealizm z lat 1950–1952.",
 			"The socialist-realist housing district of 1950–1952."],
+	"mdm_wyzwolenia": ["Osiedle Latawiec (Al. Wyzwolenia)",
+			"Ceglane piętra nad kremowymi podcieniami i arkadowymi bramami wzdłuż alei Wyzwolenia.",
+			"Brick-red upper storeys over cream rusticated bases, throat arcades and monumental archways along Aleja Wyzwolenia."],
 	"church_sw_marcin": ["Kościół św. Marcina", "Kościół przy Piwnej na Starym Mieście.", "A church on Piwna, in the Old Town."],
 	"church_kapucyni": ["Kościół Kapucynów", "Barokowy kościół Przemienienia Pańskiego na Miodowej.", "The baroque Church of the Transfiguration on Miodowa."],
 	"church_niepokalanego": ["Kościół Niepokalanego Poczęcia NMP", "Mały klasycystyczny kościół Res Sacra Miser przy Krakowskim Przedmieściu.", "The small classicist Res Sacra Miser church on Krakowskie Przedmieście."],
@@ -2465,6 +2468,7 @@ func _find_sites() -> void:
 					sites[-1]["terraces"] = _run(&"_find_terraces", [t["terraces"]])
 	_run(&"_find_muzeum", [])
 	_run(&"_find_mdm", [])
+	_run(&"_find_mdm_wyzwolenia", [])
 	_run(&"_find_skins", [])
 	_run(&"_find_vizja_park", [])
 	_run(&"_find_architektura_garden", [])
@@ -4340,6 +4344,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_dworzec_wodny", [s])
 			"mdm":
 				_run(&"_build_mdm", [s])
+			"mdm_wyzwolenia":
+				_run(&"_build_mdm_wyzwolenia", [s])
 			"vitkac":
 				_run(&"_build_vitkac", [s])
 			"jablkowscy":
