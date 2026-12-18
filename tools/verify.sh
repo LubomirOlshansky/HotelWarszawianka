@@ -2005,7 +2005,8 @@ for s in $want; do
 		# Bitok po 200: the shisha night's lines, votes, door quiz, ticker, pay, the mini-game's rules, the lounge mesh, the places on the real graph.
 		shisha) check shisha '^check_shisha:' --script res://tools/check_shisha.gd ;;
 		padel) check padel '^check_padel:' --script res://tools/check_padel.gd ;;
-		padeldoor) check padeldoor '^padel door:' --script res://tools/check_padel_door.gd ;;
+		# The 3D court's script comes in through threaded_art.gd's threaded load: 11 engine tokens (TD-22).
+		padeldoor) ENGINE_TOKENS=11 check padeldoor '^padel door:' --script res://tools/check_padel_door.gd ;;
 		padel3dathletes) check padel3dathletes '^padel3d athletes:' --script res://tools/check_padel3d_athletes.gd ;;
 		padel3dcamera) check padel3dcamera '^padel3d camera:' --script res://tools/check_padel3d_camera.gd ;;
 		padel3dcontrols) check padel3dcontrols '^padel3d controls:' --script res://tools/check_padel3d_controls.gd ;;

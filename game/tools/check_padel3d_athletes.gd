@@ -19,11 +19,23 @@ const JUMP := {"pelvis": 0.14, "chest": 0.14, "head": 0.14, "hand1": 0.25, "hand
 var _errors := PackedStringArray()
 
 
+## The padel art in, the way padel_door.gd waits for it in the game: worker-thread loads through
+## threaded_art.gd, so nothing here loads on the main thread (the 4.7.2 shader-lock deadlock).
+func _art_in() -> void:
+	var art := preload("res://scripts/threaded_art.gd")
+	var files: PackedStringArray = preload("res://scripts/padel_door.gd").ART_3D
+	art.request(files)
+	while not art.ready(files):
+		art.poll(files)
+		await process_frame
+
+
 func _init() -> void:
 	_run.call_deferred()
 
 
 func _run() -> void:
+	await _art_in()
 	var worst_hit := 0.0
 	var hits := 0
 	var most := {}

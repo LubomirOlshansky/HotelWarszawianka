@@ -19,6 +19,17 @@ var _ended := 0
 var _left := 0
 
 
+## The padel art in, the way padel_door.gd waits for it in the game: worker-thread loads through
+## threaded_art.gd, so nothing here loads on the main thread (the 4.7.2 shader-lock deadlock).
+func _art_in() -> void:
+	var art := preload("res://scripts/threaded_art.gd")
+	var files: PackedStringArray = preload("res://scripts/padel_door.gd").ART_3D
+	art.request(files)
+	while not art.ready(files):
+		art.poll(files)
+		await process_frame
+
+
 func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
@@ -29,6 +40,7 @@ func _init() -> void:
 
 
 func _go() -> void:
+	await _art_in()
 	root.size = _size
 	var buses := AudioServer.bus_count
 	_m = Match.new()
