@@ -14,6 +14,7 @@ const Match := preload("res://scripts/padel3d/match3d.gd")
 var _m: Match
 var _bad := 0
 var _shots := ""
+var _size := Vector2i(1688, 780)
 var _ended := 0
 var _left := 0
 
@@ -22,11 +23,13 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
 			_shots = a.get_slice("=", 1)
+		elif a.begins_with("--size="):
+			_size = Vector2i(int(a.get_slice("=", 1).get_slice("x", 0)), int(a.get_slice("=", 1).get_slice("x", 1)))
 	_go.call_deferred()
 
 
 func _go() -> void:
-	root.size = Vector2i(1688, 780)
+	root.size = _size
 	var buses := AudioServer.bus_count
 	_m = Match.new()
 	root.add_child(_m)
@@ -37,6 +40,16 @@ func _go() -> void:
 	await _wait(1.0)
 	_is("title", &"title", &"title")
 	await _shot("1-title")
+	_fingers("title")
+	# The side screens of the club: each opens, shows only fingertip-sized buttons and closes again.
+	for side: Array in [[&"venues", &"back", "1b-venues"], [&"settings", &"done", "1c-settings"], [&"help", &"done", "1d-help"]]:
+		await _tap(side[0])
+		_is("%s opens" % side[0], &"title", side[0])
+		await _wait(0.3)
+		await _shot(side[2])
+		_fingers(String(side[0]))
+		await _tap(side[1])
+		_is("%s closes" % side[0], &"title", &"title")
 	await _tap(&"camera")
 	await _shot("2-sideline")
 	await _tap(&"camera")
@@ -59,6 +72,8 @@ func _go() -> void:
 	var ball := _m.sim.ball.position
 	await _wait(0.5)
 	await _shot("7-pause")
+	_want(_m._menus.scroll_max() == 0.0, "Pause scrolls: its actions must be one page")
+	_fingers("pause")
 	await _tap(&"replay")
 	_is("replay", &"replay", &"replay")
 	await _wait(1.5)
@@ -86,6 +101,7 @@ func _go() -> void:
 	_want(_m.tally.longest > 1 and _m.tally.your_hits > 0, "hits were not counted")
 	await _wait(0.4)
 	await _shot("12-result")
+	_fingers("result")
 	await _tap(&"analysis")
 	await _shot("13-analysis")
 	await _tap(&"highlight")
@@ -151,6 +167,16 @@ func _tap(id: StringName) -> void:
 		Input.parse_input_event(t)
 		await process_frame
 	await _wait(0.3)
+
+
+## Every button on show has a touch area of at least 44 pt (the UI kit's HIT_MIN).
+func _fingers(what: String) -> void:
+	var u := maxf(float(_size.y) / 390.0, 0.85)
+	var rects: Dictionary = _m._menus.hit_rects()
+	_want(not rects.is_empty(), "%s shows no buttons" % what)
+	for id: Variant in rects:
+		var r: Rect2 = rects[id]
+		_want(r.size.x >= 43.5 * u and r.size.y >= 43.5 * u, "%s: '%s' is smaller than a finger (%s)" % [what, id, r.size / u])
 
 
 func _wait(seconds: float) -> void:

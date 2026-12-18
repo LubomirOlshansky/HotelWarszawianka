@@ -46,6 +46,14 @@ const RULE: Color = Color(1, 1, 1, 0.1)
 const GHOST: Color = UiKit.DIM
 const SELECT_BG: Color = UiKit.RAISED
 const FADE_TIME: float = 0.18
+## Dialog geometry in logical px (1 px = 1 pt for the kit's sizes): the header band, the side padding,
+## the card width, the fixed foot for a card's actions, and the line heights of descriptions.
+const HEAD_H: float = 56.0
+const PAD_X: float = 20.0
+const DLG_W: float = 560.0
+const FOOT_H: float = 76.0
+const CARD_LH: float = 18.0
+const HELP_LH: float = 20.0
 const MODAL: Array[StringName] = [&"venues", &"match", &"practice", &"settings", &"help", &"pause", &"result"]
 const DEFAULTS: Dictionary = {"move_assist": 1.0, "aim_assist": 1.0, "slow_start": false, "camera": &"follow",
 	"guide": true, "sound": true, "voices": true, "haptics": true, "intro": true, "camera_fx": true}
@@ -124,6 +132,8 @@ var _rep_w: Dictionary = {}
 var _valtxt: Dictionary = {}
 var _quiet: bool = false
 var _focus_id: StringName = &""
+## Height of the open dialog's fixed foot (0 when it has none).
+var _foot_h: float = 0.0
 
 
 ## One drawn control. It takes no mouse events (the menu does the hit testing); it only holds focus
@@ -440,7 +450,7 @@ func _rr(ci: CanvasItem, r: Rect2, fill: Color, radius: float, border: Color = C
 func _ring(w: W, radius: float, pad: float = 3.0) -> void:
 	if w.has_focus() and _kbd:
 		_rr(w, Rect2(Vector2(-pad, -pad), w.size + Vector2(pad, pad) * 2.0), Color(0, 0, 0, 0), radius + pad,
-				Color(1, 1, 1, 0.95), 2)
+				UiKit.GOLD, 2)
 
 
 # --- layout ------------------------------------------------------------------------------------
@@ -682,21 +692,26 @@ func _restore_focus() -> void:
 
 # --- dialog frame ------------------------------------------------------------------------------
 
-## Opens the dialog frame: background, title, close button and the clipped scrolling body. Returns
-## the inner width. `content_h` is the height of the whole dialog from its top to its bottom edge.
-func _frame(title: String, dw: float, content_h: float, close_id: StringName = &"back") -> float:
+## Opens the dialog frame: the kit's sheet (or, for a reward, its ticket), the title, the round close
+## button and the clipped scrolling body. Returns the inner width. `content_h` is the height of the
+## whole dialog from its top to its bottom edge when nothing scrolls, the fixed foot included.
+## `foot_h` is a strip at the bottom that never scrolls (the actions of a card: Start, Done, the
+## result's buttons); the body scrolls above it.
+func _frame(title: String, dw: float, content_h: float, close_id: StringName = &"back", foot_h: float = 0.0,
+		ticket: bool = false) -> float:
 	var sf: Rect2 = _safe_l()
 	var width: float = minf(dw, sf.size.x - 24.0)
-	var avail: float = sf.size.y - 30.0
-	var dh: float = content_h if content_h <= avail + 22.0 else avail
+	var avail: float = sf.size.y - 16.0
+	var dh: float = content_h if content_h <= avail else avail
 	var x: float = sf.position.x + (sf.size.x - width) * 0.5
-	var y: float = maxf(sf.position.y + 15.0, sf.position.y + (sf.size.y - dh) * 0.5)
+	var y: float = maxf(sf.position.y + 8.0, sf.position.y + (sf.size.y - dh) * 0.5)
 	_dlg = Rect2(x, y, width, dh)
-	var pad: float = _pd(21.0, 30.0)
-	_body_off = _pd(54.0, 68.0)
+	_foot_h = foot_h
+	_body_off = HEAD_H
 	var bg: W = _mk(&"dialog", &"", _dlg)
-	bg.rad = 18.0
-	var clip_h: float = dh - _body_off - 5.0
+	bg.val = foot_h
+	bg.on = ticket
+	var clip_h: float = dh - _body_off - foot_h
 	_clip = Control.new()
 	_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_clip.clip_contents = true
@@ -711,16 +726,15 @@ func _frame(title: String, dw: float, content_h: float, close_id: StringName = &
 	_scroll = clampf(_scroll, 0.0, _scroll_max)
 	_content.position = Vector2(0.0, -_body_off - _scroll)
 	_clip_l = Rect2(_clip.position, _clip.size)
-	var tcy: float = _pd(33.95, 48.05)
-	var tw: W = _txt(false, title, x + pad, y + tcy, _pd(23.0, 29.0), 700, WHITE, 0, -0.058, width - pad * 2.0 - 48.0)
-	tw.position.y = y + tcy - tw.size.y * 0.5
-	var cb: W = _mk(&"circle", close_id, Rect2(x + width - pad - 36.0, y + _pd(16.0, 30.0), 36.0, 36.0), false, true)
+	var tw: W = _mk(&"title", &"", Rect2(x + PAD_X, y + 6.0, width - PAD_X - 12.0 - 44.0 - 8.0, 44.0))
+	tw.text = title
+	tw.fs = UiKit.T_SCREEN
+	var cb: W = _mk(&"circle", close_id, Rect2(x + width - 12.0 - 44.0, y + 6.0, 44.0, 44.0), false, true)
 	cb.icon = &"close"
-	cb.fs = 14.0
-	cb.col = GHOST
+	cb.col = UiKit.FACE
 	if _scroll_max > 0.0:
-		_scrollbar = _mk(&"scrollbar", &"", Rect2(x + width - 7.0, y + _body_off, 3.0, clip_h))
-	return width - pad * 2.0
+		_scrollbar = _mk(&"scrollbar", &"", Rect2(x + width - 6.0, y + _body_off + 4.0, 3.0, clip_h - 8.0))
+	return width - PAD_X * 2.0
 
 
 ## A body widget at dialog-relative coordinates.
@@ -728,14 +742,65 @@ func _bw(kind: StringName, id: StringName, rect: Rect2, focus: bool = false) -> 
 	return _mk(kind, id, rect, true, focus)
 
 
-func _btn(kind: StringName, id: StringName, text: String, rect: Rect2, icon: StringName = &"") -> W:
-	var w: W = _bw(kind, id, rect, true)
+## A button. A body button sits at dialog-relative coordinates; a `foot` button at x from the dialog's
+## left edge and y from the top of the foot strip (it never scrolls).
+func _btn(kind: StringName, id: StringName, text: String, rect: Rect2, icon: StringName = &"", foot: bool = false) -> W:
+	var w: W
+	if foot:
+		w = _mk(kind, id, Rect2(_dlg.position.x + rect.position.x, _dlg.end.y - _foot_h + rect.position.y,
+				rect.size.x, rect.size.y), false, true)
+	else:
+		w = _bw(kind, id, rect, true)
 	# The kit writes what a button does in capitals.
 	w.text = text.to_upper()
 	w.icon = icon
-	w.fs = 16.0
-	w.rad = 12.0
+	w.fs = UiKit.T_META
+	w.rad = rect.size.y * 0.5
 	return w
+
+
+## Small caps over a group ("MIEJSCE", "POZIOM"): T_LABEL, tracked, SUB.
+func _label(text: String, x: float, cy: float, maxw: float = -1.0) -> W:
+	var wd: float = maxw if maxw > 0.0 else _cap_w(text, UiKit.T_LABEL, 700, UiKit.TRACKING) + 2.0
+	var w: W = _mk(&"caps", &"", Rect2(x, cy - 10.0, wd, 20.0), true)
+	w.text = text
+	w.fs = UiKit.T_LABEL
+	w.col = UiKit.SUB
+	return w
+
+
+## Width of `text` in capitals with the kit's tracking, at `size` px.
+func _cap_w(text: String, size: float, weight: int, track: float) -> float:
+	if text.is_empty():
+		return 0.0
+	return UiKit.caps_font(weight, track, 1.0).get_string_size(text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(size)).x
+
+
+## Draws `text` in capitals with the kit's tracking (`UiKit.caps_font`), em box centred on `cy`;
+## shrinks to `maxw` when given. align 0 = `x` is the left edge, 1 = centre, 2 = right edge.
+func _cap(ci: CanvasItem, text: String, x: float, cy: float, size: float, weight: int, col: Color,
+		align: int = 0, track: float = UiKit.BUTTON_TRACKING, maxw: float = -1.0) -> float:
+	if text.is_empty():
+		return 0.0
+	var up: String = text.to_upper()
+	var fs: float = size
+	var f: Font = UiKit.caps_font(weight, track, 1.0)
+	var width: float = f.get_string_size(up, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(fs)).x
+	if maxw > 0.0 and width > maxw:
+		fs = size * maxw / width
+		width = f.get_string_size(up, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(fs)).x
+	var left: float = x
+	if align == 1:
+		left = x - width * 0.5
+	elif align == 2:
+		left = x - width
+	ci.draw_string(f, Vector2(left, cy + 0.3635 * fs), up, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(fs), col)
+	return width
+
+
+## Width a pill button needs for `text` (capitals) with an icon at the left and `extra` px after the words.
+func _pill_w(text: String, icon: bool, extra: float = 0.0) -> float:
+	return 16.0 + (28.0 if icon else 0.0) + _cap_w(text, UiKit.T_META, 700, UiKit.BUTTON_TRACKING) + extra + 16.0
 
 
 # --- title -------------------------------------------------------------------------------------
@@ -771,113 +836,107 @@ func _build_title() -> void:
 	var s: float = _s
 	var k: float = _k
 	var big: bool = _big
-	var btn: float = 44.0 * k if big else 36.0
-	var gap: float = 10.0 * k if big else 6.0
+	# Every chip is a kit pill at least HIT_MIN high; the compact layout lifts the logo and the buttons
+	# to give the taller buttons their room.
+	var btn: float = UiKit.HIT_MIN
+	var gap: float = 8.0
+	var up: float = 0.0 if big else 12.0 * s
 	# Venue button with the round badge: city on top, club under it.
 	var club: String = _w("club_%s" % String(_venue))
 	var city: String = _w("city")
-	var nsz: float = _vk(16.0, 21.0)
-	var csz: float = _vk(7.0, 9.0)
-	var tx: float = _vk(46.0, 55.0)
-	var vw: float = tx + maxf(_tw(city, nsz, 750, -0.06), _tw(club, csz, 700, 0.21)) + (14.0 if _fixed else 40.0)
-	var vh: float = _vk(34.0, 43.0)
-	var v: W = _mk(&"venues", &"venues", Rect2(mx, my, maxf(vw, _vk(149.4, 178.3)), vh), false, not _fixed)
+	var tx: float = 50.0
+	var vw: float = tx + maxf(_tw(city, UiKit.T_NAME, 600), _cap_w(club, UiKit.T_LABEL, 700, UiKit.TRACKING)) + (16.0 if _fixed else 40.0)
+	var v: W = _mk(&"venues", &"venues", Rect2(mx, my, vw, btn), false, not _fixed)
 	v.enabled = not _fixed
-	v.fs = nsz
+	v.fs = UiKit.T_NAME
 	v.text = city
 	v.sub = club
 	v.lh = tx
-	v.rad = 12.0
 	v.on = _fixed
-	v.tag = csz
 	# Sound and settings circles on the right (the third slot, full screen, stays empty).
-	var ty: float = my - (0.5 * k if big else 1.0)
+	var ty: float = my
 	var slot: float = redge - btn
 	var set_b: W = _mk(&"circle", &"settings", Rect2(slot - gap - btn, ty, btn, btn), false, true)
 	set_b.icon = &"gear"
-	set_b.col = PANEL
-	set_b.fs = btn
+	set_b.col = UiKit.NIGHT_CARD
 	var snd: W = _mk(&"circle", &"sound", Rect2(slot - gap - btn - gap - btn, ty, btn, btn), false, true)
 	snd.icon = &"sound_on" if bool(_cfg.get("sound", true)) else &"sound_off"
-	snd.col = PANEL
-	snd.fs = btn
-	# The big slanted two-line name.
-	var h1: W = _mk(&"h1", &"", Rect2(mx - _vk(1.6, 2.7), _vk(91.5 * s, 216.8), _vk(253.9 * s, 476.3), _vk(112.3 * s, 210.6)))
+	snd.col = UiKit.NIGHT_CARD
+	# The big slanted two-line name (the logo keeps its cut).
+	var h1: W = _mk(&"h1", &"", Rect2(mx - _vk(1.6, 2.7), _vk(91.5 * s, 216.8) - up, _vk(253.9 * s, 476.3), _vk(112.3 * s, 210.6)))
 	h1.tag = TITLE_LINES.get(_venue, TITLE_LINES[&"deska"])
 	h1.fs = _vk(s, k)
 	var pw: float = _vk(273.0 * s, 417.3)
-	var ph: float = _vk(42.9 * s, 67.6)
-	var py: float = _vk(219.4 * s, 470.4)
+	var ph: float = maxf(UiKit.PRIMARY_H, _vk(42.9 * s, 67.6))
+	var py: float = _vk(219.4 * s, 470.4) - up
 	var play: W = _mk(&"primary", &"match", Rect2(mx, py, pw, ph), false, true)
 	play.text = (_w("play")).to_upper()
 	play.icon = &"arrow"
-	play.fs = _vk(17.0, 22.752)
-	play.rad = 12.0
+	play.fs = _vk(16.0, 22.0)
+	play.rad = ph * 0.5
 	play.align = 0
-	var by: float = _vk(269.3 * s, 549.0)
-	var bw: float = _vk(133.0 * s, 203.1)
-	var bh: float = _vk(37.0 * s, 55.5)
-	var bx2: float = _vk(140.0 * s, 214.2)
-	var lv: W = _mk(&"dark", &"leave", Rect2(mx, by, bw, bh), false, true)
-	lv.text = _w("leave").to_upper()
+	var bh: float = maxf(UiKit.HIT_MIN, _vk(37.0 * s, 55.5))
+	var by: float = maxf(py + ph + gap, _vk(0.0, 549.0))
+	var lt: String = _w("leave").to_upper()
+	var pt: String = _w("practice").to_upper()
+	var lw: float = maxf(_pill_w(lt, true), _vk(0.0, 203.1))
+	var pw2: float = maxf(_pill_w(pt, true), _vk(0.0, 203.1))
+	var lv: W = _mk(&"dark", &"leave", Rect2(mx, by, lw, bh), false, true)
+	lv.text = lt
 	lv.icon = &"pin"
-	lv.fs = _vk(13.0, 16.848)
-	lv.rad = 12.0
-	var pr: W = _mk(&"dark", &"practice", Rect2(mx + bx2, by, bw, bh), false, true)
-	pr.text = _w("practice").to_upper()
+	lv.fs = _vk(UiKit.T_META, 17.0)
+	lv.rad = bh * 0.5
+	var pr: W = _mk(&"dark", &"practice", Rect2(mx + lw + gap, by, pw2, bh), false, true)
+	pr.text = pt
 	pr.icon = &"target"
-	pr.fs = _vk(13.0, 16.848)
-	pr.rad = 12.0
+	pr.fs = lv.fs
+	pr.rad = bh * 0.5
 	# How to play bottom left, camera view bottom right.
-	var hf: float = _vk(12.0, 14.0)
-	var hh: float = _vk(31.0, 45.0)
-	var hw: float = maxf(_vk(96.3, 111.9), _vk(30.0, 36.0) + _tw(_w("howto"), hf, 650, -0.02))
-	var hy: float = _view.y - (my - 1.0) - hh if not big else minf(727.8 * k, _view.y - my - hh)
+	var ht: String = _w("howto").to_upper()
+	var hh: float = maxf(UiKit.HIT_MIN, _vk(31.0, 45.0))
+	var hw: float = maxf(_pill_w(ht, true), _vk(0.0, 111.9))
+	var hy: float = _view.y - my - hh if not big else minf(727.8 * k, _view.y - my - hh)
 	var hb: W = _mk(&"textbtn", &"help", Rect2(mx, hy, hw, hh), false, true)
-	hb.text = _w("howto")
+	hb.text = ht
 	hb.icon = &"gamepad"
-	hb.fs = hf
-	var vf: float = _vk(12.0, 13.0)
+	hb.fs = UiKit.T_META
+	hb.rad = hh * 0.5
 	var view_name: String = str(_data.get("view", ""))
 	if view_name.is_empty():
 		view_name = _w("view")
-	var aw: float = maxf(_vk(155.9, 163.1), 52.0 + _tw(view_name, vf, 650, -0.02) + 26.0)
-	var ah: float = _vk(29.8, 41.2)
-	var ay: float = _view.y - my + 0.4 - ah if not big else minf(729.7 * k, _view.y - my - ah)
+	view_name = view_name.to_upper()
+	var aw: float = _pill_w(view_name, true, 22.0)
+	var ah: float = maxf(UiKit.HIT_MIN, _vk(29.8, 41.2))
+	var ay: float = _view.y - my - ah if not big else minf(729.7 * k, _view.y - my - ah)
 	var an: W = _mk(&"pill", &"camera", Rect2(redge - aw, ay, aw, ah), false, true)
 	an.text = view_name
 	an.icon = &"camera"
-	an.fs = vf
-	an.rad = 26.0
+	an.fs = UiKit.T_META
+	an.rad = ah * 0.5
 
 
 # --- venues ------------------------------------------------------------------------------------
 
 func _build_venues() -> void:
-	var vw: float = 476.0 if _big else minf(740.0, _safe_l().size.x - 24.0)
-	var cw: float = 416.0 if _big else (vw - 42.0 - 15.0) * 0.5
-	var chh: float = 105.0 if _big else 93.4
-	var ch: float = (74.0 + chh * 2.0 + 22.2) if _big else (59.0 + chh + 14.4)
-	_frame(_w("choose_venue"), vw, ch)
-	var pad: float = _pd(21.0, 30.0)
+	var vw: float = minf(740.0, _safe_l().size.x - 24.0)
+	var iw: float = vw - PAD_X * 2.0
+	var gap: float = 12.0
+	var cw: float = (iw - gap) * 0.5
+	var chh: float = 112.0
+	_frame(_w("choose_venue"), vw, HEAD_H + chh + PAD_X)
 	for i: int in VENUES.size():
 		var v: StringName = VENUES[i]
-		var x: float = pad if _big else pad + float(i) * (cw + 15.0)
-		var y: float = 74.0 + float(i) * chh if _big else 59.0
-		var c: W = _bw(&"vcard", v, Rect2(x, y, cw, chh), not _fixed or v == _venue)
+		var c: W = _bw(&"vcard", v, Rect2(PAD_X + float(i) * (cw + gap), HEAD_H, cw, chh), not _fixed or v == _venue)
 		c.on = v == _venue
 		c.enabled = not _fixed
 		c.tag = v
-		c.fs = 20.0 if _big else 17.0
 
 
 # --- play match and practice --------------------------------------------------------------------
 
 func _build_play(practice: bool) -> void:
-	var pad: float = _pd(21.0, 30.0)
-	var iw: float = _pd(478.0, 380.0)
-	var width: float = minf(_pd(520.0, 440.0), _safe_l().size.x - 24.0)
-	iw = width - pad * 2.0
+	var width: float = minf(DLG_W, _safe_l().size.x - 24.0)
+	var iw: float = width - PAD_X * 2.0
 	var keys: Array[StringName] = [&"quick", &"tiebreak", &"full"]
 	if practice:
 		keys = [&"practice", &"target", &"training"]
@@ -890,163 +949,117 @@ func _build_play(practice: bool) -> void:
 		titles = [_w("quick"), _w("tiebreak"), _w("full")]
 		subs = [_w("quick_d"), _w("tiebreak_d"), _w("full_d")]
 	var cur: StringName = _prac_mode if practice else _match_mode
-	# Card sizes first, so the dialog knows its height.
-	var cw: float = (iw - 9.6) * 0.5 if not _big else iw
-	var heights: Array[float] = []
+	# Three cards side by side; the tallest description sets their height.
+	var gap: float = 8.0
+	var cw: float = (iw - gap * 2.0) / 3.0
 	var sub_lines: Array[PackedStringArray] = []
-	var inner: float = (cw - 30.0) if not _big else (cw - 75.0)
-	var sfs: float = _pd(11.0, 13.0)
-	var slh: float = _pd(16.3, 19.2)
+	var most: int = 1
 	for i: int in 3:
-		var lines: PackedStringArray = _wrap(subs[i], sfs, 500, inner)
+		var lines: PackedStringArray = _wrap(subs[i], UiKit.T_META, 500, cw - 24.0)
 		sub_lines.append(lines)
-		var h: float = maxf(_pd(60.0, 61.2), _pd(31.5, 31.0) + slh * float(lines.size()) + _pd(10.5, 11.0))
-		heights.append(h)
-	var ys: Array[float] = []
-	var xs: Array[float] = []
-	var cy0: float = _pd(118.0, 143.0)
-	var bottom: float = cy0
-	if _big:
-		var yy: float = cy0
-		for i: int in 3:
-			ys.append(yy)
-			xs.append(pad)
-			yy += heights[i] + 8.1
-		bottom = yy - 8.1
-	else:
-		ys = [cy0, cy0, cy0 + maxf(heights[0], heights[1]) + 8.0]
-		xs = [pad, pad + cw + 9.6, pad]
-		bottom = ys[2] + heights[2]
-	var lab_y: float = bottom + _pd(11.0, 23.7)
-	var seg_y: float = lab_y + _pd(23.0, 27.0)
-	var start_y: float = lab_y + _pd(68.6, 90.0)
-	var bh: float = _pd(38.0, 49.0)
-	var set_y: float = start_y + (_pd(-2.6, 61.0))
-	var end_y: float = start_y + bh if not _big else set_y + bh
-	var ch: float = end_y + _pd(16.0, 30.0)
-	_frame(_w("practice" if practice else "play"), _pd(520.0, 440.0), ch)
+		most = maxi(most, lines.size())
+	var card_h: float = 36.0 + CARD_LH * float(most) + 12.0
+	var row_y: float = HEAD_H
+	var card_y: float = row_y + 52.0 + 8.0
+	var lab_y: float = card_y + card_h + 16.0
+	var seg_y: float = lab_y + 12.0
+	var body_end: float = seg_y + 52.0 + 8.0
+	_frame(_w("practice" if practice else "play"), DLG_W, body_end + FOOT_H, &"back", FOOT_H)
 	# Venue row.
-	var vr: W = _bw(&"vrow", &"venue", Rect2(pad, _pd(56.0, 70.0), iw, _pd(54.0, 65.0)), not _fixed)
+	var vr: W = _bw(&"vrow", &"venue", Rect2(PAD_X, row_y, iw, 52.0), not _fixed)
 	vr.tag = _venue
 	vr.enabled = not _fixed
 	vr.text = _venue_name(_venue)
 	vr.sub = _w("venue")
 	# Mode cards.
 	for i: int in 3:
-		var c: W = _bw(&"card", keys[i], Rect2(xs[i], ys[i], cw, heights[i]), true)
+		var c: W = _bw(&"card", keys[i], Rect2(PAD_X + float(i) * (cw + gap), card_y, cw, card_h), true)
 		c.text = titles[i]
 		c.lines = sub_lines[i]
 		c.on = cur == keys[i]
-		if _big:
-			c.icon = [&"racket", &"target", &"trophy"][i]
-		c.fs = sfs
-		c.lh = slh
+		c.fs = UiKit.T_META
+		c.lh = CARD_LH
 	# Difficulty.
-	_txt(true, _w("difficulty").to_upper(), pad, lab_y + 6.5, 11.0, 750, LABEL, 0, 0.13)
-	_segments(pad, seg_y - 4.0, iw, [_w("lvl0"), _w("lvl1"), _w("lvl2")], _level, &"lvl")
-	# Start and settings.
-	if _big:
-		var st: W = _btn(&"primary", &"start", _w("start_practice" if practice else "start_match"), Rect2(pad, start_y, iw, bh), &"arrow")
-		st.align = 1
-		var se: W = _btn(&"secondary", &"settings", _w("practice_settings" if practice else "match_settings"), Rect2(pad, set_y, iw, bh), &"gear")
-		se.fs = 16.0
-	else:
-		var sw: float = 277.2 * (iw / 478.0)
-		var st2: W = _btn(&"primary", &"start", _w("start_practice" if practice else "start_match"), Rect2(pad, start_y, sw, bh), &"arrow")
-		st2.align = 1
-		var se2: W = _btn(&"secondary", &"settings", _w("practice_settings" if practice else "match_settings"),
-				Rect2(pad + sw + 9.6, start_y - 2.6, iw - sw - 9.6, bh), &"gear")
-		se2.fs = 13.0
+	_label(_w("difficulty").to_upper(), PAD_X, lab_y)
+	_segments(PAD_X, seg_y, iw, [_w("lvl0"), _w("lvl1"), _w("lvl2")], _level, &"lvl")
+	# Start and settings in the foot, which never scrolls.
+	var sw: float = (iw - gap) * 0.54
+	var st: W = _btn(&"primary", &"start", _w("start_practice" if practice else "start_match"),
+			Rect2(PAD_X, 12.0, sw, UiKit.PRIMARY_H), &"arrow", true)
+	st.align = 1
+	_btn(&"secondary", &"settings", _w("practice_settings" if practice else "match_settings"),
+			Rect2(PAD_X + sw + gap, 14.0, iw - sw - gap, UiKit.BUTTON_H), &"gear", true)
 
 
-## The segmented control: a dark track with the chosen option lit. Options are `bw` wide.
+## The segmented control: a dark pill track with the chosen option lit (a gold tint under a gold edge).
 func _segments(x: float, y: float, iw: float, labels: Array[String], chosen_i: int, prefix: String) -> void:
-	var th: float = _pd(38.0, 45.0)
-	var tr: W = _bw(&"track", &"", Rect2(x, y, iw, th))
-	tr.rad = 12.0
-	var gap: float = 3.0
+	var tr: W = _bw(&"track", &"", Rect2(x, y, iw, 52.0))
+	tr.rad = 26.0
+	var gap: float = 4.0
 	var n: int = labels.size()
 	var sw: float = (iw - 8.0 - gap * float(n - 1)) / float(n)
-	var sh: float = _pd(30.0, 37.0)
 	for i: int in n:
 		var id: StringName = StringName("%s%d" % [prefix, i])
-		var sg: W = _bw(&"seg", id, Rect2(x + 4.0 + float(i) * (sw + gap), y + 4.0, sw, sh), true)
+		var sg: W = _bw(&"seg", id, Rect2(x + 4.0 + float(i) * (sw + gap), y + 4.0, sw, 44.0), true)
 		sg.text = labels[i]
 		sg.on = i == chosen_i
-		sg.rad = 9.0
-		sg.fs = 13.0
+		sg.rad = 22.0
 		sg.tag = i
 
 
 # --- settings ----------------------------------------------------------------------------------
 
 func _build_settings() -> void:
-	var big: bool = _big
-	var pad: float = _pd(21.0, 30.0)
-	var width: float = minf(_pd(520.0, 440.0), _safe_l().size.x - 24.0)
-	var iw: float = width - pad * 2.0
-	var half: float = 234.2 * (iw / 478.0)
-	var rows_y: float = 0.0
-	var done_y: float = 0.0
-	if big:
-		done_y = 681.0
-	else:
-		done_y = 327.0
-	var ch: float = done_y + _pd(38.0, 49.0) + _pd(16.0, 30.0)
-	_frame(_w("settings"), _pd(520.0, 440.0), ch)
-	_txt(true, _w("assist").to_upper(), pad, _pd(69.5, 95.5), 11.0, 750, LABEL, 0, 0.13)
-	var fs: float = 14.0
+	var width: float = minf(DLG_W, _safe_l().size.x - 24.0)
+	var iw: float = width - PAD_X * 2.0
+	var half: float = (iw - 8.0) * 0.5
+	var y: float = HEAD_H
+	# Count the body first: the dialog needs its height before anything is placed.
+	var body: float = 20.0 + 44.0 * 2.0 + 8.0 + 44.0 + 8.0 + 52.0 + 8.0 + 3.0 * (52.0 + 8.0) + 8.0
+	_frame(_w("settings"), DLG_W, HEAD_H + body + FOOT_H, &"back", FOOT_H)
+	_label(_w("assist").to_upper(), PAD_X, y + 8.0)
+	y += 20.0
 	# Sliders.
-	var sy: float = _pd(82.0, 112.0)
-	var rh: float = _pd(29.0, 49.0)
 	for i: int in 2:
 		var key: String = "move_assist" if i == 0 else "aim_assist"
 		var id: StringName = &"move" if i == 0 else &"aim"
-		var y: float = sy + float(i) * rh
-		_bw(&"rule", &"", Rect2(pad, y + rh - 1.0, iw, 1.0))
-		_txt(true, _w(key), pad, y + rh * 0.5, fs, 500, WHITE)
-		var slw: float = 171.0 if big else 215.1 * (iw / 478.0)
-		var sl: W = _bw(&"slider", id, Rect2(pad + iw - slw, y + (rh - 16.0) * 0.5, slw, 16.0), true)
+		var ry: float = y + float(i) * 44.0
+		_bw(&"rule", &"", Rect2(PAD_X, ry + 43.0, iw, 1.0))
+		_txt(true, _w(key), PAD_X, ry + 22.0, UiKit.T_META, 500, UiKit.INK)
+		var slw: float = 200.0
+		var sl: W = _bw(&"slider", id, Rect2(PAD_X + iw - slw, ry, slw, 44.0), true)
 		sl.val = clampf(float(_cfg.get(key, 1.0)), 0.0, 1.0)
 		sl.tag = key
 		sl.nudge = true
 		sl.nudged.connect(_nudge.bind(sl))
 		sl.text = "%d%%" % roundi(sl.val * 100.0)
-		_valtxt[id] = _txt(true, sl.text, pad + _pd(145.0, 118.0), y + rh * 0.5, fs, 500, WHITE)
-	rows_y = sy + rh * 2.0
-	# Slow start (half row on compact, full row on big).
-	var sw: float = half if not big else iw
-	var rh2: float = _pd(34.0, 54.0)
-	_toggle_row(&"slow", "slow_start", _w("slow_start", {"level": _level_name()}), pad, rows_y, sw, rh2)
-	rows_y += rh2
+		var vt: W = _txt(true, sl.text, PAD_X + iw - slw - 10.0, ry + 22.0, UiKit.T_META, 600, UiKit.INK, 0, 0.0, 52.0)
+		vt.position.x = PAD_X + iw - slw - 10.0 - 52.0
+		vt.align = 2
+		_valtxt[id] = vt
+	y += 88.0 + 8.0
 	# Camera select.
-	var rh3: float = _pd(39.0, 73.0)
-	_bw(&"rule", &"", Rect2(pad, rows_y + rh3 - 1.0, iw, 1.0), false)
-	_txt(true, _w("camera"), pad, rows_y + rh3 * 0.5, fs, 500, WHITE)
+	_txt(true, _w("camera"), PAD_X, y + 22.0, UiKit.T_META, 500, UiKit.INK)
 	var cam: StringName = StringName(str(_cfg.get("camera", &"follow")))
 	var labels: Dictionary = {&"follow": _w("cam_follow"), &"broadcast": _w("cam_broadcast"), &"competitive": _w("cam_competitive")}
-	var sel_w: float = maxf(_pd(128.0, 128.0), _tw(String(labels[cam]), fs, 500) + 44.0)
+	var sel_w: float = 170.0
 	for c: StringName in CAMERAS:
-		sel_w = maxf(sel_w, _tw(String(labels[c]), fs, 500) + 44.0)
-	var sel_h: float = _pd(30.0, 44.0)
-	var sel: W = _bw(&"select", &"camera", Rect2(pad + iw - sel_w, rows_y + (rh3 - sel_h) * 0.5, sel_w, sel_h), true)
+		sel_w = maxf(sel_w, _tw(String(labels[c]), UiKit.T_META, 500) + 56.0)
+	var sel: W = _bw(&"select", &"camera", Rect2(PAD_X + iw - sel_w, y, sel_w, 44.0), true)
 	sel.text = String(labels[cam])
-	sel.rad = 12.0
-	sel.fs = fs
+	sel.rad = 22.0
+	sel.fs = UiKit.T_META
 	sel.nudge = true
 	sel.nudged.connect(_nudge.bind(sel))
-	rows_y += rh3
-	# The six switches.
+	y += 44.0 + 8.0
+	# Slow start (a full row), then the six switches in two columns.
+	_toggle_row(&"slow", "slow_start", _w("slow_start", {"level": _level_name()}), PAD_X, y, iw, 52.0)
+	y += 52.0 + 8.0
 	var tg: Array = [[&"guide", "guide"], [&"sound", "sound"], [&"voices", "voices"], [&"haptics", "haptics"],
 			[&"intro", "intro"], [&"fx", "camera_fx"]]
 	for i: int in tg.size():
-		var id2: StringName = tg[i][0]
-		var key2: String = tg[i][1]
-		if big:
-			_toggle_row(id2, key2, _w(key2 if id2 != &"fx" else "camera_fx"), pad, rows_y + float(i) * 54.0, iw, 54.0)
-		else:
-			_toggle_row(id2, key2, _w(key2), pad + float(i % 2) * half, rows_y + float(i / 2) * 34.0, half, 34.0)
-	var dn: W = _btn(&"primary", &"done", _w("done"), Rect2(pad, done_y, iw, _pd(38.0, 49.0)))
+		_toggle_row(tg[i][0], tg[i][1], _w(tg[i][1]), PAD_X + float(i % 2) * (half + 8.0), y + float(i / 2) * 60.0, half, 52.0)
+	var dn: W = _btn(&"primary", &"done", _w("done"), Rect2(PAD_X, 12.0, iw, UiKit.PRIMARY_H), &"", true)
 	dn.align = 1
 
 
@@ -1055,113 +1068,109 @@ func _toggle_row(id: StringName, key: String, label: String, x: float, y: float,
 	t.text = label
 	t.on = bool(_cfg.get(key, false))
 	t.tag = key
-	t.fs = 14.0 if (_big or w > 300.0) else 12.0
-	t.val = 9.0 if not _big else 3.0
+	t.fs = UiKit.T_META
+	t.lines = _wrap(label, UiKit.T_META, 500, w - 16.0 - 22.0 - 12.0 - 4.0)
 
 
 # --- how to play -------------------------------------------------------------------------------
 
 func _build_help() -> void:
-	var pad: float = _pd(21.0, 30.0)
-	var width: float = minf(_pd(520.0, 440.0), _safe_l().size.x - 24.0)
-	var iw: float = width - pad * 2.0
+	var width: float = minf(DLG_W, _safe_l().size.x - 24.0)
+	var iw: float = width - PAD_X * 2.0
 	var tabs: Array[String] = [_w("tab_touch"), _w("tab_keys"), _w("tab_pad")]
 	var pre: String = ["touch", "keys", "pad"][_help_tab]
 	var rows: Array[String] = ["h_move", "h_hit", "h_lob", "h_special"]
 	var rkeys: Array[String] = ["%s_move" % pre, "%s_hit" % pre, "%s_lob" % pre, "%s_special" % pre]
-	var dwid: float = iw * 0.59 if not _big else iw * 0.6
-	var dfs: float = 13.0
-	var dlh: float = 19.2
-	var intro_lines: PackedStringArray = _wrap(_w("help_intro"), 14.0, 500, iw)
-	var y: float = _pd(69.0, 92.0) + 19.6 * float(intro_lines.size() - 1) * 0.0
-	var tab_y: float = _pd(106.5, 100.0) + (19.6 * float(maxi(0, intro_lines.size() - 2)))
+	var dx: float = iw * 0.36
+	var dwid: float = iw - dx
+	var dlh: float = HELP_LH
+	var intro_lines: PackedStringArray = _wrap(_w("help_intro"), UiKit.T_META, 500, iw)
+	var y: float = HEAD_H
+	var intro_y: float = y
+	y += dlh * float(intro_lines.size()) + 12.0
+	var tab_y: float = y
+	y += 52.0 + 8.0
 	var row_ys: Array[float] = []
 	var row_hs: Array[float] = []
 	var descs: Array[PackedStringArray] = []
-	var ry: float = tab_y + _pd(38.0, 45.0) + _pd(0.0, 4.0)
 	for i: int in 4:
-		var dl: PackedStringArray = _wrap(_w(rkeys[i]), dfs, 500, dwid)
+		var dl: PackedStringArray = _wrap(_w(rkeys[i]), UiKit.T_META, 500, dwid)
 		descs.append(dl)
-		var rh: float = dlh * float(dl.size()) + 15.0
-		row_ys.append(ry)
+		var rh: float = maxf(44.0, dlh * float(dl.size()) + 16.0)
+		row_ys.append(y)
 		row_hs.append(rh)
-		ry += rh
-	var cue: PackedStringArray = _wrap(_w("h_cue"), dfs, 500, iw)
-	var cue_y: float = ry + 12.0
-	var done_y: float = cue_y + dlh * float(cue.size()) + 14.0
-	var ch: float = done_y + _pd(38.0, 49.0) + _pd(16.0, 30.0)
-	_frame(_w("howto"), _pd(520.0, 440.0), ch)
-	var it: W = _bw(&"text", &"", Rect2(pad, y - 10.0, iw, 19.6 * float(intro_lines.size())))
+		y += rh
+	var cue: PackedStringArray = _wrap(_w("h_cue"), UiKit.T_META, 500, iw)
+	var cue_y: float = y + 12.0
+	var body_end: float = cue_y + dlh * float(cue.size()) + 8.0
+	_frame(_w("howto"), DLG_W, body_end + FOOT_H, &"back", FOOT_H)
+	var it: W = _bw(&"text", &"", Rect2(PAD_X, intro_y, iw, dlh * float(intro_lines.size())))
 	it.lines = intro_lines
-	it.fs = 14.0
+	it.fs = UiKit.T_META
 	it.weight = 500
-	it.col = Color("a9bcc0")
-	it.lh = 19.6
-	_segments(pad, tab_y, iw, tabs, _help_tab, &"tab")
+	it.col = UiKit.SUB
+	it.lh = dlh
+	_segments(PAD_X, tab_y, iw, tabs, _help_tab, &"tab")
 	for i: int in 4:
-		_bw(&"rule", &"", Rect2(pad, row_ys[i] + row_hs[i] - 1.0, iw, 1.0))
-		_txt(true, _w(rows[i]), pad, row_ys[i] + row_hs[i] * 0.5, 15.0, 650, WHITE, 0, -0.02)
-		var dt: W = _bw(&"text", &"", Rect2(pad + iw - dwid, row_ys[i] + 7.4, dwid, dlh * float(descs[i].size())))
+		_bw(&"rule", &"", Rect2(PAD_X, row_ys[i] + row_hs[i] - 1.0, iw, 1.0))
+		_txt(true, _w(rows[i]), PAD_X, row_ys[i] + row_hs[i] * 0.5, UiKit.T_NAME, 600, UiKit.INK, 0, 0.0, dx - 8.0)
+		var dt: W = _bw(&"text", &"", Rect2(PAD_X + dx, row_ys[i] + (row_hs[i] - dlh * float(descs[i].size())) * 0.5, dwid, dlh * float(descs[i].size())))
 		dt.lines = descs[i]
-		dt.fs = dfs
+		dt.fs = UiKit.T_META
 		dt.weight = 500
-		dt.col = MUTED
+		dt.col = UiKit.SUB
 		dt.lh = dlh
-		dt.align = 2
-	var ct: W = _bw(&"text", &"", Rect2(pad, cue_y, iw, dlh * float(cue.size())))
+	var ct: W = _bw(&"text", &"", Rect2(PAD_X, cue_y, iw, dlh * float(cue.size())))
 	ct.lines = cue
-	ct.fs = dfs
+	ct.fs = UiKit.T_META
 	ct.weight = 500
-	ct.col = MUTED
+	ct.col = UiKit.SUB
 	ct.lh = dlh
 	# From the club's title the lesson can be played again; from a paused match it would end the match.
 	var lesson: bool = not _stack.has(&"pause")
-	var lw: float = (iw - 10.0) * 0.42 if lesson else 0.0
+	var lw: float = (iw - 8.0) * 0.4 if lesson else 0.0
 	if lesson:
-		var ls: W = _btn(&"secondary", &"lesson", _w("lesson"), Rect2(pad, done_y, lw, _pd(38.0, 49.0)), &"replay")
-		ls.align = 1
-	var dn: W = _btn(&"primary", &"done", _w("done"), Rect2(pad + (lw + 10.0 if lesson else 0.0), done_y, iw - (lw + 10.0 if lesson else 0.0), _pd(38.0, 49.0)))
+		_btn(&"secondary", &"lesson", _w("lesson"), Rect2(PAD_X, 14.0, lw, UiKit.BUTTON_H), &"replay", true)
+	var dn: W = _btn(&"primary", &"done", _w("done"), Rect2(PAD_X + (lw + 8.0 if lesson else 0.0), 12.0,
+			iw - (lw + 8.0 if lesson else 0.0), UiKit.PRIMARY_H), &"", true)
 	dn.align = 1
 
 
 # --- pause -------------------------------------------------------------------------------------
 
+## Pause is a menu of actions: one page, nothing behind a scroll, down to the 339 pt mini.
 func _build_pause() -> void:
 	_sure = false
-	var pad: float = _pd(21.0, 30.0)
-	var width: float = minf(_pd(520.0, 440.0), _safe_l().size.x - 24.0)
-	var iw: float = width - pad * 2.0
-	var bh: float = _pd(38.0, 49.0)
-	var step: float = _pd(47.0, 61.0)
-	var y0: float = _pd(99.2, 140.2)
-	var ch: float = y0 + step * 4.0 + bh + _pd(16.0, 30.0)
-	_frame(_w("paused"), _pd(520.0, 440.0), ch)
-	var rcy: float = _pd(72.6, 93.6)
-	_txt(true, _w("longest"), pad, rcy, 15.0, 500, WHITE, 0, -0.02)
-	_txt(true, _shots(int(_data.get("longest", 0))), pad + iw, rcy, 13.0, 500, MUTED, 2)
-	_bw(&"rule", &"", Rect2(pad, y0 - _pd(9.1, 12.0), iw, 1.0))
-	var b0: W = _btn(&"primary", &"resume", _w("resume"), Rect2(pad, y0, iw, bh), &"arrow")
+	var width: float = minf(DLG_W, _safe_l().size.x - 24.0)
+	var iw: float = width - PAD_X * 2.0
+	var gap: float = 8.0
+	var bh: float = UiKit.BUTTON_H
+	var rec_y: float = HEAD_H
+	var y0: float = rec_y + 28.0
+	var ch: float = y0 + UiKit.PRIMARY_H + gap + bh * 3.0 + gap * 2.0 + 12.0
+	_frame(_w("paused"), DLG_W, ch)
+	_txt(true, _w("longest"), PAD_X, rec_y + 12.0, UiKit.T_META, 500, UiKit.SUB)
+	_txt(true, _shots(int(_data.get("longest", 0))), PAD_X + iw, rec_y + 12.0, UiKit.T_META, 600, UiKit.INK, 2)
+	var b0: W = _btn(&"primary", &"resume", _w("resume"), Rect2(PAD_X, y0, iw, UiKit.PRIMARY_H), &"arrow")
 	b0.align = 1
-	var b1: W = _btn(&"secondary", &"replay", _w("replay"), Rect2(pad, y0 + step, iw, bh), &"replay")
-	b1.fs = 16.0
-	var b2: W = _btn(&"secondary", &"settings", _w("settings"), Rect2(pad, y0 + step * 2.0, iw, bh), &"gear")
-	b2.fs = 16.0
-	var b3: W = _btn(&"secondary", &"help", _w("howto"), Rect2(pad, y0 + step * 3.0, iw, bh), &"gamepad")
-	b3.fs = 16.0
-	var b4: W = _btn(&"quit", &"quit", _w("quit"), Rect2(pad, y0 + step * 4.0, iw, bh))
+	var y1: float = y0 + UiKit.PRIMARY_H + gap
+	_btn(&"secondary", &"replay", _w("replay"), Rect2(PAD_X, y1, iw, bh), &"replay").align = 1
+	var y2: float = y1 + bh + gap
+	var hw: float = (iw - gap) * 0.5
+	_btn(&"secondary", &"settings", _w("settings"), Rect2(PAD_X, y2, hw, bh), &"gear").align = 1
+	_btn(&"secondary", &"help", _w("howto"), Rect2(PAD_X + hw + gap, y2, hw, bh), &"gamepad").align = 1
+	var b4: W = _btn(&"quit", &"quit", _w("quit"), Rect2(PAD_X, y2 + bh + gap, iw, bh))
 	b4.align = 1
 
 
 # --- result ------------------------------------------------------------------------------------
 
 func _build_result() -> void:
-	var pad: float = _pd(21.0, 30.0)
-	var width: float = minf(_pd(520.0, 440.0), _safe_l().size.x - 24.0)
-	var iw: float = width - pad * 2.0
+	var width: float = minf(DLG_W, _safe_l().size.x - 24.0)
+	var iw: float = width - PAD_X * 2.0
 	var won: bool = bool(_data.get("won", false))
 	var story: bool = bool(_data.get("story", false))
 	var lvl: int = int(_data.get("level", _level))
-	var mode: StringName = StringName(str(_data.get("mode", &"quick")))
 	var analysis: Array = _data.get("analysis", []) as Array
 	var games: Variant = _data.get("games", [0, 0])
 	var gu: int = 0
@@ -1178,42 +1187,48 @@ func _build_result() -> void:
 		[_w("winners"), _pair(win_pair)],
 		[_w("faults"), _pair(fl_pair)],
 	]
-	var bh: float = _pd(38.0, 49.0)
-	var gap: float = _pd(9.0, 12.0)
-	var rpitch: float = _pd(34.2, 40.0)
-	var r0: float = _pd(86.7, 108.0)
+	var rpitch: float = 32.0
 	var reason: String = str(_data.get("reason", ""))
 	if not reason.is_empty():
 		var rk: String = "r_" + reason.to_lower().replace(" ", "_")
 		reason = _w(rk) if _words.has(rk) else reason
-	var y: float = r0 + rpitch * float(rows.size())
-	var has_an: bool = not analysis.is_empty()
-	var an_y: float = y
-	if has_an:
-		y += _pd(30.0, 36.0)
-		if _analysis_open:
-			y += 26.0 * float(analysis.size()) + 6.0
-	else:
-		y += 4.0
+	# The actions: [id, words key, icon, kind]. The foot has up to two rows (the secondary actions, then
+	# the main one beside Back); it never scrolls, the stats above it do.
 	var btns: Array = [[&"highlight", "highlight", &"replay", &"secondary"], [&"last_point", "last_point", &"replay", &"secondary"]]
 	if _data.has("rows"):
 		btns.clear()
+	var top: Array = btns.duplicate()
+	var bottom: Array = []
 	if not story:
-		btns.append([&"rematch", "rematch", &"arrow", &"primary"])
+		bottom.append([&"rematch", "rematch", &"arrow", &"primary"])
 		if won and lvl < 2 and not _data.has("rows"):
-			btns.append([&"harder", "harder", &"", &"secondary"])
-	btns.append([&"to_title", "to_title", &"", &"secondary"])
-	var by0: float = y + _pd(0.0, 2.0)
-	var ch: float = by0 + (bh + gap) * float(btns.size()) - gap + _pd(16.0, 30.0)
-	_frame(str(_data.get("title", _w("victory" if won else "defeat"))), _pd(520.0, 440.0), ch, &"home")
-	_txt(true, reason, pad, _pd(69.0, 92.0), 14.0, 500, Color("a9bcc0"))
+			bottom.append([&"harder", "harder", &"", &"secondary"])
+	bottom.append([&"to_title", "to_title", &"", &"primary" if story else &"secondary"])
+	var foot_h: float = 12.0 + (UiKit.BUTTON_H + 8.0 if not top.is_empty() else 0.0) + UiKit.PRIMARY_H + 12.0
+	var y: float = HEAD_H
+	var reason_y: float = y
+	if not reason.is_empty():
+		y += 28.0
+	else:
+		y += 4.0
+	var r0: float = y
+	y += rpitch * float(rows.size())
+	var has_an: bool = not analysis.is_empty()
+	var an_y: float = y + 8.0
+	if has_an:
+		y += 8.0 + 44.0
+		if _analysis_open:
+			y += 28.0 * float(analysis.size()) + 6.0
+	y += 8.0
+	_frame(str(_data.get("title", _w("victory" if won else "defeat"))), DLG_W, y + foot_h, &"home", foot_h, true)
+	_txt(true, reason, PAD_X, reason_y + 12.0, UiKit.T_META, 500, UiKit.SUB)
 	for i: int in rows.size():
 		var ry: float = r0 + rpitch * float(i)
-		_txt(true, str(rows[i][0]), pad, ry + rpitch * 0.5 - 0.5, 15.0, 500, WHITE, 0, -0.02)
-		_txt(true, str(rows[i][1]), pad + iw, ry + rpitch * 0.5 - 0.5, 13.0, 500, MUTED, 2)
-		_bw(&"rule", &"", Rect2(pad, ry + rpitch - 1.0, iw, 1.0))
+		_txt(true, str(rows[i][0]), PAD_X, ry + rpitch * 0.5, UiKit.T_META, 500, UiKit.SUB)
+		_txt(true, str(rows[i][1]), PAD_X + iw, ry + rpitch * 0.5, UiKit.T_META, 600, UiKit.INK, 2)
+		_bw(&"rule", &"", Rect2(PAD_X, ry + rpitch - 1.0, iw, 1.0))
 	if has_an:
-		var dsc: W = _bw(&"disclose", &"analysis", Rect2(pad, an_y, iw, _pd(30.0, 36.0)), true)
+		var dsc: W = _bw(&"disclose", &"analysis", Rect2(PAD_X, an_y, iw, 44.0), true)
 		dsc.text = _w("analysis")
 		dsc.on = _analysis_open
 		if _analysis_open:
@@ -1221,15 +1236,31 @@ func _build_result() -> void:
 				var row: Array = analysis[i] as Array
 				var lab: String = str(row[0])
 				var lk: String = "a_" + lab
-				var yy: float = an_y + _pd(30.0, 36.0) + 26.0 * float(i) + 13.0
-				_txt(true, _w(lk) if _words.has(lk) else lab, pad + 18.0, yy, 13.0, 500, WHITE)
-				_txt(true, "%s – %s" % [str(row[1]), str(row[2])], pad + iw, yy, 13.0, 500, MUTED, 2)
-	for i: int in btns.size():
-		var b: Array = btns[i]
-		var txt: String = _w(str(b[1]), {"level": _w("lvl%d" % clampi(lvl + 1, 0, 2))})
-		var bt: W = _btn(b[3], b[0], txt, Rect2(pad, by0 + (bh + gap) * float(i), iw, bh), b[2])
-		bt.align = 1 if b[3] == &"primary" else 0
-		bt.fs = 16.0
+				var yy: float = an_y + 44.0 + 28.0 * float(i) + 16.0
+				_txt(true, _w(lk) if _words.has(lk) else lab, PAD_X + 12.0, yy, UiKit.T_META, 500, UiKit.SUB)
+				_txt(true, "%s – %s" % [str(row[1]), str(row[2])], PAD_X + iw - 12.0, yy, UiKit.T_META, 600, UiKit.INK, 2)
+	var fy: float = 12.0
+	if not top.is_empty():
+		var tw: float = (iw - 8.0 * float(top.size() - 1)) / float(top.size())
+		for i: int in top.size():
+			var b: Array = top[i]
+			var t: W = _btn(b[3], b[0], _w(str(b[1])), Rect2(PAD_X + float(i) * (tw + 8.0), fy + 2.0, tw, UiKit.BUTTON_H), b[2], true)
+			t.align = 1
+		fy += UiKit.BUTTON_H + 8.0
+	var flex: float = 0.0
+	for b: Array in bottom:
+		flex += 1.4 if b[3] == &"primary" else 1.1
+	var bx: float = PAD_X
+	for i: int in bottom.size():
+		var b2: Array = bottom[i]
+		var prim: bool = b2[3] == &"primary"
+		var bw2: float = (iw - 8.0 * float(bottom.size() - 1)) * (1.4 if prim else 1.1) / flex
+		var txt: String = _w(str(b2[1]), {"level": _w("lvl%d" % clampi(lvl + 1, 0, 2))})
+		var h: float = UiKit.PRIMARY_H if prim else UiKit.BUTTON_H
+		var bt: W = _btn(b2[3], b2[0], txt, Rect2(bx, fy + (UiKit.PRIMARY_H - h) * 0.5, bw2, h),
+				b2[2] if bottom.size() == 1 else &"", true)
+		bt.align = 1
+		bx += bw2 + 8.0
 
 
 func _pair(v: Variant) -> String:
@@ -1255,18 +1286,18 @@ func _build_intro() -> void:
 	var them: String = str(_data.get("them", ""))
 	var big: bool = _big
 	var tf: float = 48.0 if big else 33.76 * s
-	var rf: float = 13.0 if big else 10.0
-	var ffs: float = 19.44 if big else 15.0
-	var fh: float = 42.3 if big else 37.3
+	var rf: float = UiKit.T_LABEL
+	var ffs: float = 19.44 if big else UiKit.T_NAME
+	var fh: float = 48.0
 	var pad_t: float = 20.6 if big else 17.0
 	var rh: float = 19.2 if big else 14.8
 	var tg: float = 3.1 if big else 3.0
 	var th: float = tf * 1.1667 if big else tf * 1.185
 	var pad_b: float = 18.2 if big else 17.8
 	var tx: float = 26.0
-	var sw: float = maxf(_tw(tag, rf, 700, 0.13), _tw(title, tf, 700, -0.05)) + tx * 2.0
+	var sw: float = maxf(_cap_w(tag, rf, 700, UiKit.TRACKING), _tw(title, tf, 700, -0.05)) + tx * 2.0
 	var vs: String = _w("vs")
-	var fw: float = 24.0 * 2.0 + _tw(us, ffs, 750, -0.04) + 16.0 + _tw(vs, 11.0, 750, 0.03) + 16.0 + _tw(them, ffs, 750, -0.04)
+	var fw: float = 24.0 * 2.0 + _tw(us, ffs, 600) + 16.0 + _tw(vs, UiKit.T_META, 600) + 16.0 + _tw(them, ffs, 600)
 	var strip_h: float = pad_t + rh + tg + th + pad_b
 	var fy: float = _view.y - 0.09 * _view.y - fh
 	var sy: float = fy - strip_h
@@ -1278,11 +1309,12 @@ func _build_intro() -> void:
 	card.fs = tf
 	card.lh = ffs
 	card.tag = [pad_t, rh, tg, th, tx, strip_h, fh, sw, fw]
-	var skw: float = 88.1
-	var sk: W = _mk(&"pill", &"skip", Rect2(redge - maxf(skw, _tw(_w("skip"), 12.0, 650, -0.02) + 62.0), my - 1.0 if not big else 37.3 * _k, maxf(skw, _tw(_w("skip"), 12.0, 650, -0.02) + 62.0), 39.0), false, true)
-	sk.text = _w("skip")
-	sk.fs = 12.0
-	sk.rad = 26.0
+	var sk_text: String = _w("skip").to_upper()
+	var skw: float = maxf(104.0, _pill_w(sk_text, false))
+	var sk: W = _mk(&"pill", &"skip", Rect2(redge - skw, my, skw, UiKit.HIT_MIN), false, true)
+	sk.text = sk_text
+	sk.fs = UiKit.T_META
+	sk.rad = UiKit.HIT_MIN * 0.5
 	sk.icon = &""
 
 
@@ -1290,136 +1322,144 @@ func _build_intro() -> void:
 
 func _build_replay() -> void:
 	var sf: Rect2 = _safe_l()
-	var bw: float = minf(610.0, sf.size.x - 24.0)
-	var bh: float = 50.0
+	var bw: float = minf(640.0, sf.size.x - 24.0)
+	var bh: float = 56.0
 	var bx: float = sf.position.x + (sf.size.x - bw) * 0.5
 	var by: float = _view.y - (0.0459 if _big else 0.047) * _view.y - bh
 	var bar: W = _mk(&"repbar", &"", Rect2(bx, by, bw, bh))
-	bar.rad = 7.0
-	var fz: W = _mk(&"rbtn", &"freeze", Rect2(bx + 18.0, by + 8.0, 30.0, 34.0), false, true)
+	bar.rad = 16.0
+	var ex_txt: String = _w("replay_exit").to_upper()
+	var exw: float = _pill_w(ex_txt, false, 22.0)
+	var fz: W = _mk(&"rbtn", &"freeze", Rect2(bx + 10.0, by + 6.0, 44.0, 44.0), false, true)
 	fz.icon = &"pause"
 	_rep_w[&"freeze"] = fz
-	var scw: float = maxf(80.0, bw - 350.0)
-	var sc: W = _mk(&"scrub", &"scrub", Rect2(bx + 65.0, by + 12.5, scw, 25.0), false, true)
+	var scw: float = maxf(60.0, bw - (10.0 + 44.0 + 12.0 + 12.0 + 56.0 + 6.0 + 44.0 + 4.0 + 52.0 + 6.0 + exw + 10.0))
+	var sc: W = _mk(&"scrub", &"scrub", Rect2(bx + 66.0, by + 15.0, scw, 26.0), false, true)
 	sc.nudge = true
 	sc.nudged.connect(_nudge.bind(sc))
 	_rep_w[&"scrub"] = sc
-	var cx: float = bx + 65.0 + scw + 17.0
-	var clk: W = _mk(&"rclock", &"", Rect2(cx, by + 17.0, 52.0, 15.0))
+	var cx: float = bx + 66.0 + scw + 12.0
+	var clk: W = _mk(&"rclock", &"", Rect2(cx, by + 19.0, 56.0, 18.0))
 	_rep_w[&"clock"] = clk
-	var cam: W = _mk(&"rbtn", &"replay_cam", Rect2(cx + 63.0, by + 8.0, 30.0, 34.0), false, true)
+	var cam: W = _mk(&"rbtn", &"replay_cam", Rect2(cx + 62.0, by + 6.0, 44.0, 44.0), false, true)
 	cam.icon = &"camera"
-	var sp: W = _mk(&"rbtn", &"speed", Rect2(cx + 108.0, by + 8.0, 36.0, 34.0), false, true)
+	var sp: W = _mk(&"rbtn", &"speed", Rect2(cx + 110.0, by + 6.0, 52.0, 44.0), false, true)
 	sp.icon = &"speed"
 	_rep_w[&"speed"] = sp
-	var ex_txt: String = _w("replay_exit")
-	var exw: float = _tw(ex_txt, 14.0, 650, -0.02) + 28.0
-	var ex: W = _mk(&"rbtn", &"exit", Rect2(bx + bw - 18.0 - exw, by + 8.0, exw, 34.0), false, true)
+	var ex: W = _mk(&"rbtn", &"exit", Rect2(bx + bw - 10.0 - exw, by + 6.0, exw, 44.0), false, true)
 	ex.text = ex_txt
 	ex.icon = &"close"
 	var tg: W = _mk(&"reptag", &"", Rect2(maxf(0.058 * _view.x if not _big else 73.4 * _k, sf.position.x + 16.0),
-			maxf(0.0495 * _view.y if not _big else 37.8 * _k, sf.position.y + 10.0) - 0.8, 118.0, 42.0))
+			maxf(0.0495 * _view.y if not _big else 37.8 * _k, sf.position.y + 10.0), 118.0, 36.0))
 	tg.text = _w("replay_tag")
-	tg.size.x = maxf(118.0, _tw(tg.text, 12.0, 750, 0.2) + 64.0)
-	tg.rad = 10.0
+	tg.size.x = _cap_w(tg.text, UiKit.T_LABEL, 700, UiKit.TRACKING) + 48.0
+	tg.rad = 18.0
 
 
 # --- painting ----------------------------------------------------------------------------------
+
+## The icon and words of a button, centred as one group: the icon is dropped when the words would not fit
+## beside it. Returns nothing; `ink` colours both.
+func _button_face(w: W, ink: Color, weight: int = 700) -> void:
+	var r := Rect2(Vector2.ZERO, w.size)
+	var cy: float = r.size.y * 0.5
+	var isz: float = 20.0
+	var tw: float = _cap_w(w.text, w.fs, weight, UiKit.BUTTON_TRACKING)
+	var room: float = r.size.x - 24.0
+	var with_icon: bool = w.icon != &"" and tw + isz + 10.0 <= room
+	var gw: float = tw + (isz + 10.0 if with_icon else 0.0)
+	var shown: float = minf(gw, room)
+	var gx: float = (r.size.x - shown) * 0.5
+	var after: bool = w.icon == &"arrow"
+	if with_icon and not after:
+		Icons.draw(w, w.icon, Vector2(gx + isz * 0.5, cy), isz, ink, 1.8)
+		gx += isz + 10.0
+	var drawn: float = _cap(w, w.text, gx, cy, w.fs, weight, ink, 0, UiKit.BUTTON_TRACKING, room - (isz + 10.0 if with_icon else 0.0))
+	if with_icon and after:
+		Icons.draw(w, w.icon, Vector2(gx + drawn + 10.0 + isz * 0.5, cy), isz, ink, 2.0)
+
 
 func _paint(w: W) -> void:
 	var r := Rect2(Vector2.ZERO, w.size)
 	var dn: bool = w.down
 	match w.kind:
 		&"dialog":
-			for i: int in 4:
-				_rr(w, r.grow(float(i) * 3.0 + 1.0), Color(0, 0, 0, 0.07), 18.0 + float(i) * 3.0)
-			_rr(w, r, DLG_BG, 18.0, Color(1, 1, 1, 0.13), 1)
+			# The kit's sheet; a reward (the result) is the ticket. A rule sets the fixed foot apart.
+			if w.on:
+				UiKit.draw_ticket_v3(w, r.size, 1.0, true)
+			else:
+				UiKit.draw_sheet(w, r.size, 1.0, true)
+			if w.val > 0.0:
+				w.draw_rect(Rect2(1.0, r.size.y - w.val, r.size.x - 2.0, 1.0), UiKit.LINE)
+		&"title":
+			_cap(w, w.text, 0.0, r.size.y * 0.5, w.fs, 700, UiKit.INK, 0, UiKit.TITLE_TRACKING, r.size.x)
+		&"caps":
+			_cap(w, w.text, 0.0, r.size.y * 0.5, w.fs, 700, w.col, 0, UiKit.TRACKING, r.size.x)
 		&"text":
 			_paint_text(w)
 		&"rule":
-			w.draw_rect(r, RULE)
+			w.draw_rect(r, UiKit.LINE)
 		&"scrollbar":
 			if _scroll_max > 0.0:
 				var th: float = maxf(24.0, r.size.y * (r.size.y / (r.size.y + _scroll_max)))
 				var ty: float = (r.size.y - th) * (_scroll / _scroll_max)
-				_rr(w, Rect2(0.0, ty, 3.0, th), Color(1, 1, 1, 0.22), 1.5)
+				_rr(w, Rect2(0.0, ty, 3.0, th), UiKit.EDGE_STRONG, 1.5)
 		&"circle":
 			var c: Vector2 = r.get_center()
-			var rad: float = r.size.x * 0.5 * (0.92 if dn else 1.0)
-			var bg: Color = w.col
-			w.draw_circle(c, rad, bg, true, -1.0, true)
-			w.draw_arc(c, rad - 0.5, 0.0, TAU, 40, Color(1, 1, 1, 0.22 if bg == GHOST else 0.12), 1.0, true)
-			Icons.draw(w, w.icon, c, 18.5 if r.size.x <= 40.0 else r.size.x * 0.46, WHITE, 1.6)
+			var rad: float = r.size.x * 0.5 * (0.94 if dn else 1.0)
+			w.draw_circle(c, rad, w.col.lightened(0.1) if dn else w.col, true, -1.0, true)
+			w.draw_arc(c, rad - 0.5, 0.0, TAU, 40, UiKit.LINE2, 1.0, true)
+			Icons.draw(w, w.icon, c, 20.0, UiKit.INK, 1.8)
 			_ring(w, rad)
 		&"primary":
-			_rr(w, r, LIME.darkened(0.08) if dn else LIME, w.rad)
-			var tw: float = _tw(w.text, w.fs, 750, -0.02)
-			var isz: float = w.fs * 1.3 if w.align == 0 else w.fs * 1.15
+			_rr(w, r, UiKit.GOLD_PRESS if dn else UiKit.GOLD, r.size.y * 0.5)
 			if w.align == 0:
-				_put(w, w.text, w.fs * 1.15, r.size.y * 0.5, w.fs, 750, INK, 0, -0.02)
-				Icons.draw(w, w.icon, Vector2(r.size.x - w.fs * 1.9, r.size.y * 0.5), isz, INK, 2.0)
+				# The title's button: words at the left, the arrow at the right.
+				_cap(w, w.text, 24.0, r.size.y * 0.5, w.fs, 700, UiKit.ON_GOLD, 0, UiKit.BUTTON_TRACKING, r.size.x - 84.0)
+				Icons.draw(w, w.icon, Vector2(r.size.x - 30.0, r.size.y * 0.5), 22.0, UiKit.ON_GOLD, 2.0)
 			else:
-				var gw: float = tw + (isz + 10.0 if w.icon != &"" else 0.0)
-				var gx: float = (r.size.x - gw) * 0.5
-				_put(w, w.text, gx, r.size.y * 0.5, w.fs, 750, INK, 0, -0.02)
-				if w.icon != &"":
-					Icons.draw(w, w.icon, Vector2(gx + tw + 10.0 + isz * 0.5, r.size.y * 0.5), isz, INK, 2.0)
-			_ring(w, w.rad)
-		&"secondary", &"dark":
-			var fill: Color = GHOST if w.kind == &"secondary" else DARK_BTN
+				_button_face(w, UiKit.ON_GOLD)
+			_ring(w, r.size.y * 0.5)
+		&"secondary", &"dark", &"textbtn":
+			var fill: Color = UiKit.FACE if w.kind == &"secondary" else UiKit.NIGHT_CARD
 			if dn:
-				fill = fill.lightened(0.12)
-			_rr(w, r, fill, w.rad, Color(1, 1, 1, 0.16 if w.kind == &"secondary" else 0.2), 1)
-			var isz2: float = w.fs * 1.25
-			var tw2: float = _tw(w.text, w.fs, 650, -0.02)
-			var maxw: float = r.size.x - 20.0 - (isz2 + 10.0 if w.icon != &"" else 0.0)
-			var shown: float = minf(tw2, maxw)
-			var gw2: float = shown + (isz2 + 10.0 if w.icon != &"" else 0.0)
-			var gx2: float = (r.size.x - gw2) * 0.5
-			if w.icon != &"":
-				Icons.draw(w, w.icon, Vector2(gx2 + isz2 * 0.5, r.size.y * 0.5), isz2, WHITE, 1.6)
-				gx2 += isz2 + 10.0
-			_put(w, w.text, gx2, r.size.y * 0.5, w.fs, 650, WHITE, 0, -0.02, maxw)
-			_ring(w, w.rad)
+				fill = UiKit.FACE_HI
+			_rr(w, r, fill, r.size.y * 0.5, UiKit.LINE2, 1)
+			_button_face(w, UiKit.INK)
+			_ring(w, r.size.y * 0.5)
 		&"quit":
-			_put(w, w.text, r.size.x * 0.5, r.size.y * 0.5, w.fs, 650, CORAL, 1, -0.02, r.size.x - 10.0)
-			if dn:
-				_rr(w, r, Color(1, 1, 1, 0.05), w.rad)
-			_ring(w, w.rad)
-		&"textbtn":
-			var isz3: float = w.fs * 1.5
-			Icons.draw(w, w.icon, Vector2(isz3 * 0.5, r.size.y * 0.5), isz3, WHITE, 1.6)
-			_put(w, w.text, isz3 + w.fs * 0.9, r.size.y * 0.5, w.fs, 650, WHITE, 0, -0.02)
-			_ring(w, 8.0)
+			_rr(w, r, UiKit.FACE_HI if dn else UiKit.FACE, r.size.y * 0.5, Color(UiKit.ALERT, 0.6), 1)
+			_cap(w, w.text, r.size.x * 0.5, r.size.y * 0.5, w.fs, 700, UiKit.ALERT_TEXT, 1, UiKit.BUTTON_TRACKING, r.size.x - 24.0)
+			_ring(w, r.size.y * 0.5)
 		&"pill":
-			_rr(w, r, Color(PANEL.r, PANEL.g, PANEL.b, 0.85 if dn else PANEL.a), w.rad, Color(1, 1, 1, 0.12), 1)
+			_rr(w, r, UiKit.FACE_HI if dn else UiKit.NIGHT_CARD, r.size.y * 0.5, UiKit.LINE2, 1)
 			var cy: float = r.size.y * 0.5
 			if w.icon != &"":
-				Icons.draw(w, w.icon, Vector2(26.8, cy), 17.0, WHITE, 1.5)
-				_put(w, w.text, 46.8, cy, w.fs, 650, WHITE, 0, -0.02)
-				Icons.draw(w, &"chevron_right", Vector2(r.size.x - 25.0, cy), 12.0, WHITE, 1.5)
+				Icons.draw(w, w.icon, Vector2(26.0, cy), 20.0, UiKit.INK, 1.7)
+				_cap(w, w.text, 44.0, cy, w.fs, 700, UiKit.INK, 0, UiKit.BUTTON_TRACKING, r.size.x - 44.0 - 38.0)
+				Icons.draw(w, &"chevron_right", Vector2(r.size.x - 22.0, cy), 14.0, UiKit.SECONDARY_INK, 1.7)
 			else:
-				_put(w, w.text, 19.0, cy, w.fs, 650, WHITE, 0, -0.02)
-				Icons.draw(w, &"chevron_right", Vector2(r.size.x - 25.0, cy), 12.0, WHITE, 1.5)
-			_ring(w, w.rad)
+				_cap(w, w.text, r.size.x * 0.5, cy, w.fs, 700, UiKit.INK, 1, UiKit.BUTTON_TRACKING, r.size.x - 24.0)
+			_ring(w, r.size.y * 0.5)
 		&"venues":
 			var by: float = r.size.y
-			Icons.badge(w, Vector2(17.0 * (w.lh / 46.0 if w.lh > 0.0 else 1.0), by * 0.49), by * 0.49, LIME, INK)
-			_put(w, w.text, w.lh, by * 0.315, w.fs, 750, WHITE, 0, -0.06)
-			_put(w, w.sub, w.lh, by * 0.81, float(w.tag), 700, WHITE, 0, 0.21)
+			_rr(w, r, UiKit.FACE_HI if dn else UiKit.NIGHT_CARD, by * 0.5, UiKit.LINE2, 1)
+			Icons.badge(w, Vector2(by * 0.5, by * 0.5), by * 0.5 - 5.0, UiKit.GOLD, UiKit.ON_GOLD)
+			_put(w, w.text, w.lh, by * 0.35, w.fs, 600, UiKit.INK, 0, 0.0, r.size.x - w.lh - (36.0 if w.enabled else 14.0))
+			_cap(w, w.sub, w.lh, by * 0.76, UiKit.T_LABEL, 700, UiKit.SUB, 0, UiKit.TRACKING, r.size.x - w.lh - (36.0 if w.enabled else 14.0))
 			if w.enabled:
-				Icons.draw(w, &"chevron_down", Vector2(r.size.x - 14.0, by * 0.52), 15.0, WHITE, 1.6)
-			_ring(w, 10.0)
+				Icons.draw(w, &"chevron_down", Vector2(r.size.x - 22.0, by * 0.5), 14.0, UiKit.INK, 1.7)
 		&"h1":
 			_paint_h1(w)
 		&"track":
-			_rr(w, r, Color(0.0, 0.03, 0.05, 0.3), w.rad)
+			_rr(w, r, UiKit.WELL, r.size.y * 0.5, UiKit.LINE, 1)
 		&"seg":
 			if w.on:
-				_rr(w, r, SEL_BG, w.rad, Color(LIME.r, LIME.g, LIME.b, 0.85), 1)
+				_rr(w, r, UiKit.GOLD_TINT, w.rad, UiKit.GOLD, 1)
 			elif dn:
-				_rr(w, r, Color(1, 1, 1, 0.06), w.rad)
-			_put(w, w.text, r.size.x * 0.5, r.size.y * 0.5, w.fs, 650, LIME if w.on else SEG_OFF, 1, -0.02, r.size.x - 10.0)
+				_rr(w, r, UiKit.DIM, w.rad)
+			_cap(w, w.text, r.size.x * 0.5, r.size.y * 0.5, UiKit.T_META, 700, UiKit.INK if w.on else UiKit.SECONDARY_INK, 1,
+					UiKit.TAB_TRACKING, r.size.x - 12.0)
 			_ring(w, w.rad)
 		&"card":
 			_paint_card(w)
@@ -1428,68 +1468,74 @@ func _paint(w: W) -> void:
 		&"vcard":
 			_paint_vcard(w)
 		&"toggle":
-			var bx: float = r.size.x - w.val - 19.0
-			_put(w, w.text, 0.0, r.size.y * 0.5, w.fs, 500, WHITE if w.enabled else MUTED, 0, 0.0, bx - 10.0)
-			w.draw_rect(Rect2(0.0, r.size.y - 1.0, r.size.x, 1.0), RULE)
-			var box := Rect2(bx, (r.size.y - 19.0) * 0.5, 19.0, 19.0)
-			if w.on:
-				_rr(w, box, LIME, 4.0)
-				Icons.draw(w, &"check", box.get_center(), 13.0, INK, 2.2)
+			var on: bool = w.on
+			_rr(w, r, UiKit.GOLD_TINT if on else (UiKit.RAISED_HI if dn else UiKit.RAISED), 12.0, UiKit.GOLD if on else UiKit.LINE, 1)
+			var box := Rect2(r.size.x - 12.0 - 22.0, (r.size.y - 22.0) * 0.5, 22.0, 22.0)
+			var col: Color = UiKit.INK if w.enabled else UiKit.MUTED
+			if w.lines.size() > 1:
+				for i: int in w.lines.size():
+					_put(w, w.lines[i], 14.0, r.size.y * 0.5 + (float(i) - float(w.lines.size() - 1) * 0.5) * 17.0, w.fs, 500, col)
 			else:
-				_rr(w, box, Color("3b3b3b"), 4.0, Color(1, 1, 1, 0.3), 1)
-			_ring(w, 6.0, 0.0)
+				_put(w, w.text, 14.0, r.size.y * 0.5, w.fs, 500, col, 0, 0.0, box.position.x - 14.0 - 6.0)
+			if on:
+				_rr(w, box, UiKit.GOLD, 6.0)
+				Icons.draw(w, &"check", box.get_center(), 15.0, UiKit.ON_GOLD, 2.2)
+			else:
+				_rr(w, box, UiKit.WELL, 6.0, UiKit.LINE2, 1)
+			_ring(w, 12.0, 1.0)
 		&"slider":
 			var cy2: float = r.size.y * 0.5
-			var tx0: float = 8.0
-			var tx1: float = r.size.x - 8.0
+			var tx0: float = UiKit.SLIDER_THUMB
+			var tx1: float = r.size.x - UiKit.SLIDER_THUMB
 			var tcx: float = tx0 + (tx1 - tx0) * w.val
-			_rr(w, Rect2(0.0, cy2 - 2.5, r.size.x, 5.0), Color(1, 1, 1, 0.2), 2.5)
-			_rr(w, Rect2(0.0, cy2 - 2.5, tcx, 5.0), LIME, 2.5)
-			w.draw_circle(Vector2(tcx, cy2), 8.0, LIME, true, -1.0, true)
-			_ring(w, 8.0)
+			_rr(w, Rect2(0.0, cy2 - UiKit.SLIDER_H * 0.5, r.size.x, UiKit.SLIDER_H), UiKit.TRACK, UiKit.SLIDER_H * 0.5)
+			_rr(w, Rect2(0.0, cy2 - UiKit.SLIDER_H * 0.5, tcx, UiKit.SLIDER_H), UiKit.GOLD, UiKit.SLIDER_H * 0.5)
+			w.draw_circle(Vector2(tcx, cy2), UiKit.SLIDER_THUMB, UiKit.GOLD, true, -1.0, true)
+			w.draw_arc(Vector2(tcx, cy2), UiKit.SLIDER_THUMB - 0.5, 0.0, TAU, 24, UiKit.ON_GOLD, 1.0, true)
+			_ring(w, 10.0, 0.0)
 		&"select":
-			_rr(w, r, SELECT_BG, w.rad, Color(1, 1, 1, 0.18), 1)
-			_put(w, w.text, 18.0, r.size.y * 0.5, w.fs, 500, Color.WHITE, 0, 0.0, r.size.x - 44.0)
-			Icons.draw(w, &"chevron_down", Vector2(r.size.x - 16.0, r.size.y * 0.5), 10.0, Color.WHITE, 2.0)
-			_ring(w, w.rad)
+			_rr(w, r, UiKit.FACE_HI if dn else UiKit.FACE, r.size.y * 0.5, UiKit.LINE2, 1)
+			_put(w, w.text, 18.0, r.size.y * 0.5, w.fs, 500, UiKit.INK, 0, 0.0, r.size.x - 18.0 - 38.0)
+			Icons.draw(w, &"chevron_down", Vector2(r.size.x - 22.0, r.size.y * 0.5), 14.0, UiKit.INK, 1.8)
+			_ring(w, r.size.y * 0.5)
 		&"disclose":
-			var ang: Vector2 = Vector2(8.0, r.size.y * 0.5)
-			if w.on:
-				w.draw_colored_polygon(PackedVector2Array([ang + Vector2(-4.5, -2.5), ang + Vector2(4.5, -2.5), ang + Vector2(0.0, 4.0)]), MUTED)
-			else:
-				w.draw_colored_polygon(PackedVector2Array([ang + Vector2(-2.5, -4.5), ang + Vector2(4.0, 0.0), ang + Vector2(-2.5, 4.5)]), MUTED)
-			_put(w, w.text, 27.0, r.size.y * 0.5, 15.0, 500, MUTED)
-			_ring(w, 6.0)
+			_rr(w, r, UiKit.GOLD_TINT if w.on else (UiKit.RAISED_HI if dn else UiKit.RAISED), 12.0, UiKit.GOLD if w.on else UiKit.LINE, 1)
+			Icons.draw(w, &"chevron_down" if w.on else &"chevron_right", Vector2(24.0, r.size.y * 0.5), 14.0, UiKit.INK, 1.8)
+			_put(w, w.text, 44.0, r.size.y * 0.5, UiKit.T_META, 600, UiKit.INK, 0, 0.0, r.size.x - 56.0)
+			_ring(w, 12.0)
 		&"introcard":
 			_paint_intro(w)
 		&"repbar":
-			_rr(w, r, Color(6.0 / 255.0, 26.0 / 255.0, 40.0 / 255.0, 0.863), 7.0)
+			_rr(w, r, UiKit.NIGHT_CARD, w.rad, UiKit.LINE2, 1)
 		&"reptag":
-			_rr(w, r, Color(6.0 / 255.0, 26.0 / 255.0, 40.0 / 255.0, 0.88), w.rad)
-			w.draw_circle(Vector2(24.0, r.size.y * 0.5), 4.5, LIME, true, -1.0, true)
-			_put(w, w.text, 40.0, r.size.y * 0.5, 13.0, 700, WHITE, 0, 0.2)
+			_rr(w, r, UiKit.NIGHT_CARD, w.rad, UiKit.LINE2, 1)
+			w.draw_circle(Vector2(20.0, r.size.y * 0.5), 5.0, UiKit.ALERT, true, -1.0, true)
+			_cap(w, w.text, 34.0, r.size.y * 0.5, UiKit.T_LABEL, 700, UiKit.INK, 0, UiKit.TRACKING)
 		&"rbtn":
-			if dn:
-				_rr(w, r, Color(1, 1, 1, 0.08), 8.0)
 			var cy3: float = r.size.y * 0.5
+			var is_exit: bool = w.id == &"exit"
+			if is_exit:
+				_rr(w, r, UiKit.FACE_HI if dn else UiKit.FACE, r.size.y * 0.5, UiKit.LINE2, 1)
+			elif dn:
+				_rr(w, r, UiKit.DIM, r.size.y * 0.5)
 			if w.id == &"freeze":
-				Icons.draw(w, &"pause" if _rep_playing else &"play", Vector2(r.size.x * 0.5, cy3), 20.0, WHITE, 1.8)
+				Icons.draw(w, &"pause" if _rep_playing else &"play", Vector2(r.size.x * 0.5, cy3), 22.0, UiKit.INK, 1.9)
 			elif w.id == &"speed":
-				_put(w, _num(_rep_speed) + "×", r.size.x * 0.5, cy3, 14.0, 650, WHITE, 1, -0.02)
-			elif w.id == &"exit":
-				_put(w, w.text, 0.0, cy3, 14.0, 650, WHITE, 0, -0.02)
-				Icons.draw(w, &"close", Vector2(r.size.x - 13.0, cy3), 18.0, WHITE, 1.6)
+				_put(w, _num(_rep_speed) + "×", r.size.x * 0.5, cy3, UiKit.T_META, 600, UiKit.INK, 1)
+			elif is_exit:
+				_cap(w, w.text, 16.0, cy3, UiKit.T_META, 700, UiKit.INK, 0, UiKit.BUTTON_TRACKING)
+				Icons.draw(w, &"close", Vector2(r.size.x - 18.0, cy3), 16.0, UiKit.INK, 1.8)
 			else:
-				Icons.draw(w, w.icon, Vector2(r.size.x * 0.5, cy3), 20.0, WHITE, 1.6)
-			_ring(w, 8.0)
+				Icons.draw(w, w.icon, Vector2(r.size.x * 0.5, cy3), 22.0, UiKit.INK, 1.7)
+			_ring(w, r.size.y * 0.5)
 		&"scrub":
 			var cy4: float = r.size.y * 0.5
-			_rr(w, Rect2(0.0, cy4 - 3.0, r.size.x, 6.0), Color(1, 1, 1, 0.28), 3.0)
-			_rr(w, Rect2(0.0, cy4 - 3.0, r.size.x * _rep_t, 6.0), LIME, 3.0)
-			w.draw_circle(Vector2(clampf(r.size.x * _rep_t, 7.0, r.size.x - 7.0), cy4), 7.5, LIME, true, -1.0, true)
-			_ring(w, 8.0)
+			_rr(w, Rect2(0.0, cy4 - UiKit.SLIDER_H * 0.5, r.size.x, UiKit.SLIDER_H), UiKit.TRACK, UiKit.SLIDER_H * 0.5)
+			_rr(w, Rect2(0.0, cy4 - UiKit.SLIDER_H * 0.5, r.size.x * _rep_t, UiKit.SLIDER_H), UiKit.GOLD, UiKit.SLIDER_H * 0.5)
+			w.draw_circle(Vector2(clampf(r.size.x * _rep_t, 9.0, r.size.x - 9.0), cy4), UiKit.SLIDER_THUMB, UiKit.GOLD, true, -1.0, true)
+			_ring(w, 10.0)
 		&"rclock":
-			_put(w, "%s s" % _num(_rep_sec), 0.0, r.size.y * 0.5, 12.0, 700, WHITE, 0, 0.02)
+			_put(w, "%s s" % _num(_rep_sec), 0.0, r.size.y * 0.5, UiKit.T_META, 600, UiKit.INK)
 
 
 func _paint_text(w: W) -> void:
@@ -1499,7 +1545,7 @@ func _paint_text(w: W) -> void:
 			var x: float = 0.0 if w.align == 0 else w.size.x
 			_put(w, w.lines[i], x, cy, w.fs, w.weight, w.col, w.align, w.ls)
 	else:
-		_put(w, w.text, 0.0, w.size.y * 0.5, w.fs, w.weight, w.col, 0, w.ls, w.size.x)
+		_put(w, w.text, 0.0 if w.align == 0 else w.size.x, w.size.y * 0.5, w.fs, w.weight, w.col, w.align, w.ls, w.size.x)
 
 
 func _paint_h1(w: W) -> void:
@@ -1515,67 +1561,57 @@ func _paint_h1(w: W) -> void:
 		w.draw_set_transform_matrix(tr)
 		var f: Font = _font(900, -0.045 * fs, fs)
 		w.draw_string(f, Vector2(2.0, 3.0), str(lines[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(fs), Color(0, 0, 0, 0.3))
-		w.draw_string(f, Vector2.ZERO, str(lines[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(fs), WHITE)
+		w.draw_string(f, Vector2.ZERO, str(lines[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(fs), UiKit.INK)
 	w.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
+## A mode card: RAISED with a thin edge; the chosen one a gold tint under a gold edge. Name at T_NAME,
+## the description at T_META.
 func _paint_card(w: W) -> void:
 	var r := Rect2(Vector2.ZERO, w.size)
 	if w.on:
-		_rr(w, r, SEL_BG, 12.0, Color(LIME.r, LIME.g, LIME.b, 0.8), 1)
-		_rr(w, r.grow(-1.0), Color(0, 0, 0, 0), 11.0, Color(LIME.r, LIME.g, LIME.b, 0.4), 1)
+		_rr(w, r, UiKit.GOLD_TINT, 12.0, UiKit.GOLD, 1)
 	else:
-		_rr(w, r, Color(CARD_BG.r, CARD_BG.g, CARD_BG.b, 0.7 if w.down else CARD_BG.a), 12.0, Color(1, 1, 1, 0.14), 1)
-	var tx: float = 15.0
-	if w.icon != &"":
-		tx = 60.0
-		Icons.draw(w, w.icon, Vector2(30.0, w.size.y * 0.5), 26.0, LIME if w.on else WHITE, 1.7)
-	var tc: Color = LIME if w.on else WHITE
-	_put(w, w.text, tx, _pd(21.0, 19.9), 16.0, 650, tc, 0, -0.02, w.size.x - tx - 10.0)
+		_rr(w, r, UiKit.RAISED_HI if w.down else UiKit.RAISED, 12.0, UiKit.LINE, 1)
+	_put(w, w.text, 12.0, 21.0, UiKit.T_NAME, 600, UiKit.INK, 0, 0.0, w.size.x - 24.0)
 	for i: int in w.lines.size():
-		_put(w, w.lines[i], tx, _pd(31.5, 31.0) + w.lh * (float(i) + 0.5), w.fs, 500, SUB, 0)
+		_put(w, w.lines[i], 12.0, 36.0 + w.lh * (float(i) + 0.5), w.fs, 500, UiKit.SUB, 0)
 	_ring(w, 12.0)
 
 
 func _paint_vrow(w: W) -> void:
 	var r := Rect2(Vector2.ZERO, w.size)
-	var big: bool = _big
-	if w.down:
-		_rr(w, r, Color(1, 1, 1, 0.04), 8.0)
-	Icons.venue_art(w, Rect2(0.0, 12.0 if big else 8.0, 78.0, 40.0 if big else 35.0), StringName(w.tag))
-	_put(w, w.sub.to_upper(), 92.0, 20.0 if big else 13.4, 10.0, 700, MUTED, 0, 0.13)
-	_put(w, w.text, 92.0, 39.0 if big else 32.4, 15.0, 650, WHITE, 0, -0.02, r.size.x - 130.0)
+	_rr(w, r, UiKit.RAISED_HI if w.down else UiKit.RAISED, 12.0, UiKit.LINE, 1)
+	Icons.venue_art(w, Rect2(10.0, 6.0, 80.0, 40.0), StringName(w.tag))
+	_cap(w, w.sub, 104.0, 15.0, UiKit.T_LABEL, 700, UiKit.SUB, 0, UiKit.TRACKING)
+	_put(w, w.text, 104.0, 35.0, UiKit.T_NAME, 600, UiKit.INK, 0, 0.0, r.size.x - 104.0 - 44.0)
 	if w.enabled:
-		Icons.draw(w, &"chevron_down", Vector2(r.size.x - 14.0, 32.5 if big else 24.5), 15.0, WHITE, 1.6)
-	w.draw_rect(Rect2(0.0, r.size.y - 1.0, r.size.x, 1.0), RULE)
-	_ring(w, 8.0)
+		Icons.draw(w, &"chevron_down", Vector2(r.size.x - 24.0, r.size.y * 0.5), 14.0, UiKit.INK, 1.7)
+	_ring(w, 12.0)
 
 
 func _paint_vcard(w: W) -> void:
 	var r := Rect2(Vector2.ZERO, w.size)
-	var big: bool = _big
 	var v: StringName = StringName(w.tag)
-	if w.down:
-		_rr(w, r, Color(1, 1, 1, 0.04), 12.0)
-	var tw: float = 133.0 if big else 109.0
-	var th: float = 66.5 if big else 54.5
-	var ty: float = (r.size.y - th) * 0.5
-	Icons.venue_art(w, Rect2(0.0, ty, tw, th), v)
 	if w.on:
-		_rr(w, Rect2(-2.5, ty - 2.5, tw + 5.0, th + 5.0), Color(0, 0, 0, 0), 8.0, LIME, 2)
-	var x: float = 151.0 if big else 119.1
-	_put(w, _w("tag_city").replace(" / ", "   /   "), x, 27.4 if big else 24.4, 10.0, 700, LIME if w.on else MUTED, 0, 0.13)
-	_put(w, _venue_name(v), x, 50.3 if big else 44.9, w.fs, 900, WHITE, 0, -0.04, r.size.x - x - 40.0)
-	_put(w, _w("sub_%s" % String(v)), x, 78.3 if big else 70.7, 12.0 if big else 11.0, 500, SUB, 0, 0.0, r.size.x - x - 30.0)
+		_rr(w, r, UiKit.GOLD_TINT, 12.0, UiKit.GOLD, 1)
+	else:
+		_rr(w, r, UiKit.RAISED_HI if w.down else UiKit.RAISED, 12.0, UiKit.LINE, 1)
+	var th: float = 54.0
+	Icons.venue_art(w, Rect2(12.0, (r.size.y - th) * 0.5, 108.0, th), v)
+	var x: float = 136.0
+	var maxw: float = r.size.x - x - 36.0
+	_cap(w, _w("tag_city"), x, 20.0, UiKit.T_LABEL, 700, UiKit.GOLD if w.on else UiKit.SUB, 0, UiKit.TRACKING, maxw)
+	_put(w, _venue_name(v), x, 42.0, UiKit.T_NAME, 600, UiKit.INK, 0, 0.0, maxw)
+	var lines: PackedStringArray = _wrap(_w("sub_%s" % String(v)), UiKit.T_META, 500, maxw)
+	for i: int in mini(lines.size(), 3):
+		_put(w, lines[i], x, 66.0 + 18.0 * float(i), UiKit.T_META, 500, UiKit.SUB)
 	if w.on:
-		Icons.draw(w, &"check", Vector2(r.size.x - 10.0, r.size.y * 0.5), 15.0, LIME, 1.6)
-	elif w.enabled:
-		Icons.draw(w, &"chevron_right", Vector2(r.size.x - 9.0, r.size.y * 0.5), 14.0, MUTED, 1.6)
-	if big and w.id != VENUES[VENUES.size() - 1]:
-		w.draw_rect(Rect2(0.0, r.size.y - 0.5, r.size.x, 1.0), RULE)
+		Icons.draw(w, &"check", Vector2(r.size.x - 18.0, 20.0), 16.0, UiKit.GOLD, 2.0)
 	_ring(w, 12.0)
 
 
+## The match introduction: a SOLID plate with a gold edge bar over a light strip with the two sides.
 func _paint_intro(w: W) -> void:
 	var t: Array = w.tag
 	var pad_t: float = t[0]
@@ -1585,19 +1621,18 @@ func _paint_intro(w: W) -> void:
 	var tx: float = t[4]
 	var strip_h: float = t[5]
 	var fh: float = t[6]
-	w.draw_rect(Rect2(0.0, 0.0, float(t[7]), strip_h), Color(7.0 / 255.0, 27.0 / 255.0, 39.0 / 255.0, 0.93))
-	w.draw_rect(Rect2(0.0, 0.0, 4.0, strip_h), LIME)
-	_put(w, w.sub, tx, pad_t + rh * 0.5, w.val, 700, Color("ddff59"), 0, 0.13)
-	_put(w, w.text, tx, pad_t + rh + tg + th * 0.5, w.fs, 700, WHITE, 0, -0.05)
-	w.draw_rect(Rect2(0.0, strip_h, float(t[8]), fh), Color("fcfcf5"))
+	w.draw_rect(Rect2(0.0, 0.0, float(t[7]), strip_h), UiKit.SOLID)
+	w.draw_rect(Rect2(0.0, 0.0, 4.0, strip_h), UiKit.GOLD)
+	_cap(w, w.sub, tx, pad_t + rh * 0.5, w.val, 700, UiKit.SUB, 0, UiKit.TRACKING)
+	_put(w, w.text, tx, pad_t + rh + tg + th * 0.5, w.fs, 700, UiKit.INK, 0, -0.05)
+	w.draw_rect(Rect2(0.0, strip_h, float(t[8]), fh), UiKit.INK)
 	var cy: float = strip_h + fh * 0.5
 	var x: float = 24.0
-	var ink: Color = Color("092332")
-	x += _put(w, w.lines[0], x, cy, w.lh, 750, ink, 0, -0.04)
+	x += _put(w, w.lines[0], x, cy, w.lh, 600, UiKit.ON_GOLD)
 	x += 16.0
-	x += _put(w, w.lines[1], x, cy, 11.0, 750, Color("597179"), 0, 0.03)
+	x += _put(w, w.lines[1], x, cy, UiKit.T_META, 600, UiKit.FAINT)
 	x += 16.0
-	_put(w, w.lines[2], x, cy, w.lh, 750, ink, 0, -0.04)
+	_put(w, w.lines[2], x, cy, w.lh, 600, UiKit.ON_GOLD)
 
 
 # --- acting ------------------------------------------------------------------------------------

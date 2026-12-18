@@ -38,7 +38,7 @@ func _build() -> void:
 	var at := ScreenPoints.measure(size)
 	var safe: Rect2 = at["safe"]
 	# Both cards, the gap and the sheet's padding fit the narrowest phone; a short screen shrinks them too.
-	var pt: float = minf(float(at["pt"]), minf(safe.size.x / (2.0 * CARD_W + 60.0), safe.size.y / 306.0))
+	var pt: float = minf(float(at["pt"]), minf(safe.size.x / (2.0 * CARD_W + 60.0), safe.size.y / 314.0))
 	_root = ColorRect.new()
 	(_root as ColorRect).color = UiKit.GAME_SCRIM
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -57,8 +57,16 @@ func _build() -> void:
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.add_theme_constant_override("separation", 0)
 	top.add_child(words)
-	words.add_child(_label("WTS DESKA" if venue == &"deska" else "PALETY PADEL", "label", pt))
-	words.add_child(_label(Lang.pick("Jak gramy?", "How do we play?"), "title", pt))
+	var kicker := _label("WTS DESKA" if venue == &"deska" else "PALETY PADEL", "label", pt)
+	kicker.add_theme_color_override("font_color", UiKit.SUB)
+	kicker.add_theme_font_override("font", UiKit.caps_font(700, UiKit.TRACKING, pt))
+	words.add_child(kicker)
+	# The screen's title: ink, T_SCREEN, capitals with the title tracking (docs/design/ui-kit.md, 6).
+	var headline := _label(Lang.pick("Jak gramy?", "How do we play?"), "body", pt)
+	headline.uppercase = true
+	headline.add_theme_font_override("font", UiKit.caps_font(600, UiKit.TITLE_TRACKING, pt))
+	headline.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_SCREEN, pt))
+	words.add_child(headline)
 	close = UiKit.icon_button("close", pt)
 	close.focus_mode = Control.FOCUS_ALL
 	close.pressed.connect(_back)
@@ -118,6 +126,7 @@ func _card(mode: StringName, pt: float) -> Button:
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inside.add_child(picture)
 	var name_l := _label(Lang.pick("PIKSEL", "PIXEL") if mode == &"pixel" else "3D", "body", pt)
+	UiKit.style_label(name_l, "body", pt, UiKit.T_NAME)
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_l.custom_minimum_size.y = 38.0 * pt
