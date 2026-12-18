@@ -52,6 +52,8 @@ static func offers_3d(mode: int, quality: int) -> bool:
 var quality := 2
 ## Straight to the 3D court without asking (--padel-match with --padel-3d).
 var straight_3d := false
+## --padel-reel: no menus, lesson, intro or HUD; the bots play (a clean frame for shooting a Reel).
+var reel := false
 ## --padel-bench=S (with --padel-match --padel-3d): S seconds of 3D play are timed, then one line
 ## "padel3d bench: ..." (frame rate, 1 % low, draws, memory) and the game quits. For the phones.
 var bench := 0.0
@@ -154,7 +156,7 @@ func _play_3d(open: Dictionary) -> void:
 		return
 	var kept := _saved()
 	var story := bool(_info.get("story", false))
-	var first: Dictionary = {"menus": not story and bench <= 0.0, "story": story, "fixed_venue": true, "indoor": _info.get("indoor", false),
+	var first: Dictionary = {"menus": not story and bench <= 0.0 and not reel, "reel": reel, "story": story, "fixed_venue": true, "indoor": _info.get("indoor", false),
 		"quality": quality, "seed": int(_info.get("seed", 1)), "auto_play": auto_play, "level": int(open.get("level", 0)),
 		"settings": kept.get("settings", {}), "streaks": kept.get("streaks", [0, 0, 0]), "best_target": int(kept.get("best", 0))}
 	if story:
