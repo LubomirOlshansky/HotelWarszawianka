@@ -301,6 +301,7 @@ func start(seed_value := 0, again := false) -> void:
 	_raced = true
 	_drop_lobby()
 	hud.visible = true
+	hud.new_race()
 	var trial := mode != "cup"
 	if mode == "appeal":
 		race = Race.new({"id": 0, "chair": 0, "kit": 0, "seed": APPEAL_SEED, "trial": true, "appeal": true})

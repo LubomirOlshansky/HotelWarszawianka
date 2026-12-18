@@ -47,6 +47,9 @@ var _msg_t := 0.0
 var _cap := ""
 var _cap_who := ""
 var _cap_t := 0.0
+## Where the last nitro came from and when it was spent (ui.js `nitroFeedback`, 6f1aa06), in race time.
+var _nitro_last := {}
+var _nitro_spent := {}
 var _plan: PackedVector2Array = PackedVector2Array()
 var _plan_box := Rect2()
 
@@ -108,6 +111,56 @@ func event(e: Dictionary) -> void:
 			_say(Words.w("full_circle"))
 		"split":  # the Appeal's sector lines (floor.gd `_split`)
 			_say(str(e.get("text", "")))
+		"approved":
+			_nitro_last = {"at": _now(), "source": "pad", "gain": int(e.get("gain", 0))}
+		"nitroGain":
+			_nitro_last = {"at": _now(), "source": str(e.get("source", "")), "gain": int(e.get("gain", 0))}
+		"boost":
+			if str(e.get("cause", "")) in ["nitro", "double"]:
+				_nitro_spent = {"at": _now(), "double": str(e["cause"]) == "double"}
+
+
+func _now() -> float:
+	return float(view.race.time) if view != null and view.race != null else 0.0
+
+
+## Clears the nitro feedback at a new race (ui.js: on menu and count).
+func new_race() -> void:
+	_nitro_last = {}
+	_nitro_spent = {}
+
+
+## What the nitro meter says now (nitro.js `nitroInfo`): {ready, active, source, value, gain, first, second}.
+func nitro_info(me: RefCounted, t: float) -> Dictionary:
+	var amount: float = me.nitro
+	var ready := floori(amount)
+	var active: bool = me.nitro_time > 0.0
+	var spent_at := float(_nitro_spent.get("at", -10.0))
+	var gain := not _nitro_last.is_empty() and t >= float(_nitro_last["at"]) - .1 and t - float(_nitro_last["at"]) < 1.35 \
+			and float(_nitro_last["at"]) >= float(_nitro_spent.get("at", -1.0))
+	var source := ""
+	var value := ""
+	if gain:
+		source = Words.w("nitro_" + str(_nitro_last["source"]))
+		var g := int(_nitro_last["gain"])
+		value = "+%d%%" % g if g > 0 else (Words.w("nitro_full") if ready == 2 else "<1%")
+	elif active:
+		var dbl := bool(_nitro_spent.get("double", false))
+		source = Words.w("nitro_double" if dbl else "nitro_active")
+		value = "×2" if dbl else "×1"
+	elif ready == 2:
+		source = Words.w("nitro_double_ready")
+	elif me.nitro_time <= 0.0 and me.wall <= 0.0 and me.impact <= 0.0 and me.spin <= 0.0 and me.v > 5.0:
+		source = Words.w("nitro_clean")
+		value = "+%s%%/s" % str(snappedf((.133 if me.kit == 3 else .11) * 100.0, .1)).trim_suffix(".0")
+	else:
+		source = Words.w("nitro_paused") if (me.wall > 0.0 or me.spin > 0.0 or me.impact > 0.0) else Words.w("nitro_drive_18")
+	return {"ready": ready, "active": active, "source": source, "value": value, "gain": gain,
+			"first": clampf(amount, 0.0, 1.0), "second": clampf(amount - 1.0, 0.0, 1.0)}
+
+
+static func _pct(x: float) -> int:
+	return 100 if x >= 1.0 else mini(99, floori(100.0 * x + 1e-8))
 
 
 ## A spoken line's caption (sound.gd): who and what, low in the middle, for `t` s.
@@ -259,10 +312,26 @@ func _touch_pads(me: RefCounted) -> void:
 	var nitro_r := Rect2(size.x - 243 * _k, size.y - 75 * _k, 72 * _k, 68 * _k)
 	_pads["nitro"] = nitro_r
 	draw_rect(nitro_r, INK)
-	var fill := clampf(me.nitro * .5, 0.0, 1.0)
-	draw_rect(Rect2(nitro_r.position, Vector2(nitro_r.size.x * fill, nitro_r.size.y)), MINT if me.nitro >= 1.0 else Color(MINT, .5))
-	var nt := "GO!" if me.nitro_time > 0.0 else ("×2" if me.nitro >= 2.0 else ("NITRO" if me.nitro >= 1.0 else "%d%%" % floori(100.0 * me.nitro)))
-	var fs := int(15 * _k)
+	var n := nitro_info(me, view.race.time)
+	# Two cells inside the button, one a full bar each (6f1aa06: one full bar is one boost).
+	var half := nitro_r.size.y * .5
+	for i in 2:
+		var f: float = n["second"] if i == 0 else n["first"]
+		var cell := Rect2(nitro_r.position + Vector2(0, half * i), Vector2(nitro_r.size.x, half - (1.0 if i == 0 else 0.0) * _k))
+		if f > 0.0:
+			draw_rect(Rect2(cell.position, Vector2(cell.size.x * f, cell.size.y)), MINT if f >= 1.0 else Color("#51c9ac"))
+	var nt: String = "GO!" if n["active"] else (view.pl("Trzymaj ×2", "Hold ×2") if n["ready"] == 2 else (view.pl("Tap · 1/2", "Tap · 1/2") if n["ready"] == 1 else "%d%%" % _pct(n["first"])))
+	# The source strip above the pads (broadcast.js `nitroPanel` on touch): where the last charge came from.
+	# Left of the nitro pad on the bottom row, clear of the steering strip (ends at 200 reference px).
+	var sx := maxf(208.0 * _k, size.x - 451.0 * _k)
+	var strip := Rect2(sx, size.y - 29 * _k, size.x - 251.0 * _k - sx, 22 * _k)
+	draw_rect(strip, MINT if n["gain"] else Color("#032b26"))
+	var type_c: Color = INK if n["gain"] else PAPER
+	_text("NITRO  ·  " + str(n["source"]), strip.position + Vector2(8, 14) * _k, 10, type_c, _bold)
+	if str(n["value"]) != "":
+		var vw := _bold.get_string_size(str(n["value"]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * _k)).x
+		_text(str(n["value"]), Vector2(strip.end.x - 8 * _k - vw, strip.position.y + 14 * _k), 11, type_c if n["gain"] else MINT, _bold)
+	var fs := int(13 * _k)
 	var at := nitro_r.get_center() + Vector2(-nitro_r.size.x * .5, 6 * _k)
 	draw_string_outline(_bold, at, nt, HORIZONTAL_ALIGNMENT_CENTER, nitro_r.size.x, fs, int(5 * _k), INK)
 	draw_string(_bold, at, nt, HORIZONTAL_ALIGNMENT_CENTER, nitro_r.size.x, fs, PAPER)
@@ -280,6 +349,18 @@ func _pause_sheet() -> void:
 	var w := 170 * _k
 	_pad_rect("resume", Rect2(size.x * .5 - w - 8 * _k, size.y * .52, w, 52 * _k), Words.w("resume"), INK, GOLD, 18)
 	_pad_rect("leave", Rect2(size.x * .5 + 8 * _k, size.y * .52, w, 52 * _k), Words.w("lift_down"), PAPER, INK, 18)
+	# How to charge nitro (ui.js pause `nitroGuide`, 6f1aa06): every source and its share of a bar.
+	var g := Rect2(size.x * .5 - w - 8 * _k, size.y * .52 + 62 * _k, 2 * w + 16 * _k, 106 * _k)
+	draw_rect(g, Color(PAPER, .94))
+	_text(Words.w("how_to_charge_nitro"), g.position + Vector2(10, 15) * _k, 11, INK, _bold)
+	var rows := [["guide_pad", "pad"], ["guide_drift", "drift"], ["guide_perfect", "perfect"], ["guide_spin", "spin"], ["guide_gap", "gap"], ["guide_pass", "pass"]]
+	for i in rows.size():
+		var col := i % 2
+		var at := g.position + Vector2(10 * _k + col * g.size.x * .5, (31 + 14 * (i / 2)) * _k)
+		_text(Words.w(rows[i][0]), at, 9, INK, _font)
+		_text("+%d%%" % roundi(100.0 * float(Race.CHARGE[rows[i][1]])), at + Vector2(g.size.x * .5 - 58 * _k, 0), 9, INK, _bold)
+	_text(Words.w("nitro_rule"), g.position + Vector2(10, 88) * _k, 8, MUTED, _font)
+	_text(Words.w("nitro_rule_2"), g.position + Vector2(10, 100) * _k, 8, MUTED, _font)
 
 
 func _result_card(race: RefCounted, me: RefCounted) -> void:

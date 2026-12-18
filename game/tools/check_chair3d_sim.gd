@@ -145,7 +145,7 @@ func _run_case(c: Dictionary) -> void:
 		var tick := int(row["tick"])
 		race.step(Race.TICK, _cmd(row))
 		for e: Dictionary in race.events:
-			if e["slot"] == 0 and e["type"] != "step":
+			if e["slot"] == 0 and e["type"] != "step" and e["type"] != "nitroGain":  # nitroGain: the later edition's HUD event
 				mine.append(e)
 		race.events.clear()
 		if field_div < 0 and field.has(tick):

@@ -423,6 +423,94 @@
   "back": [
    "Wróć",
    "Back"
+  ],
+  "nitro_pad": [
+   "Miętowe strzałki",
+   "Mint arrows"
+  ],
+  "nitro_drift": [
+   "Puszczony drift",
+   "Drift release"
+  ],
+  "nitro_perfect": [
+   "Idealny drift",
+   "Perfect drift"
+  ],
+  "nitro_spin": [
+   "Obrót 360°",
+   "360° spin"
+  ],
+  "nitro_gap": [
+   "Ciasna szpara",
+   "Tight gap"
+  ],
+  "nitro_pass": [
+   "Wyprzedzenie z cienia",
+   "Draft pass"
+  ],
+  "nitro_full": [
+   "Pełny",
+   "Full"
+  ],
+  "nitro_double": [
+   "Podwójny zryw",
+   "Double boost"
+  ],
+  "nitro_active": [
+   "Nitro działa",
+   "Nitro active"
+  ],
+  "nitro_double_ready": [
+   "Podwójny zryw gotowy",
+   "Double boost ready"
+  ],
+  "nitro_clean": [
+   "Czysta jazda",
+   "Clean driving"
+  ],
+  "nitro_paused": [
+   "Ładowanie wstrzymane",
+   "Recharge paused"
+  ],
+  "nitro_drive_18": [
+   "Jedź powyżej 18 km/h",
+   "Drive above 18 km/h"
+  ],
+  "how_to_charge_nitro": [
+   "Jak ładować nitro",
+   "How to charge nitro"
+  ],
+  "guide_pad": [
+   "Przejedź po miętowych strzałkach",
+   "Ride over mint arrows"
+  ],
+  "guide_drift": [
+   "Puść naładowany drift",
+   "Release a charged drift"
+  ],
+  "guide_perfect": [
+   "Puść na „Idealny zryw”",
+   "Release on “Perfect boost”"
+  ],
+  "guide_spin": [
+   "Wyceluj kopnięcie 360°",
+   "Time a 360° back kick"
+  ],
+  "guide_gap": [
+   "Przeciśnij się między dwoma rywalami",
+   "Squeeze between two rivals"
+  ],
+  "guide_pass": [
+   "Jedź w cieniu, wyjdź i wyprzedź",
+   "Draft, pull out and pass"
+  ],
+  "nitro_rule": [
+   "Pełny pasek to jeden zryw. Stuknij po jeden, przytrzymaj, gdy masz dwa. Powyżej 18 km/h się ładuje.",
+   "One full bar is one boost. Tap for one, hold for both when full. Above 18 km/h it recharges."
+  ],
+  "nitro_rule_2": [
+   "Uderzenia i obroty przerywają ładowanie. Między trikami zostaw 13 m.",
+   "Impacts and spins interrupt charging. Leave 13 m between tricks."
   ]
  },
  "lists": {
