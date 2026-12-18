@@ -164,19 +164,21 @@ def immediate_font_problems() -> list:
 def drive_lesson_problems() -> list:
     problems = []
     hud = (SCRIPTS / "hud.gd").read_text(encoding="utf-8")
-    for name in ("_draw_coach_ticket", "_draw_lesson", "_draw_lesson_reverse_arrow"):
+    for name in ("_draw_coach_ticket", "_draw_lesson", "_draw_lesson_swipe",
+                 "_draw_lesson_check", "_draw_lesson_reverse_arrow"):
         body = re.search(rf"^func {name}\([^\n]*\n((?:\t[^\n]*\n|\n)*)", hud, re.M)
         if body is None or IMMEDIATE.search(body[1]):
             problems.append(f"hud.gd {name} must draw lesson geometry only and keep type in Labels")
     hints = json.loads((GAME / "data/tips.json").read_text(encoding="utf-8"))["hints"]
-    for step in ("gas", "brake", "reverse"):
-        fields = {f"lesson_{step}_title": 2}
+    fields = {"lesson_done_word": 1}
+    for step in ("gas", "steer", "brake", "reverse"):
+        fields[f"lesson_{step}_title"] = 2
         fields.update({f"lesson_{step}_{mode}": 5 for mode in
                        ("gas", "point", "key", "key_point", "pad", "pad_point")})
-        for key, limit in fields.items():
-            for lang in ("pl", "en"):
-                if not 0 < len(hints.get(key, {}).get(lang, "").split()) <= limit:
-                    problems.append(f"tips.json {key}.{lang} must have 1–{limit} words")
+    for key, limit in fields.items():
+        for lang in ("pl", "en"):
+            if not 0 < len(hints.get(key, {}).get(lang, "").split()) <= limit:
+                problems.append(f"tips.json {key}.{lang} must have 1–{limit} words")
     return problems
 
 

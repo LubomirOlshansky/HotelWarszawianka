@@ -141,13 +141,20 @@ const WELCOME_IDLE := 4.0
 ## [intro] key: the player tapped SKIP TIPS on a cue (hud.gd `skip_tips`): no cue, hint or finger since.
 const TIPS_OFF_KEY := "tips_off"
 const LESSON_KEY := "lesson_done"
-const LESSON_STEPS := ["lesson_gas", "lesson_brake", "lesson_reverse"]
+enum LessonStep { GAS, STEER, BRAKE, REVERSE, COUNT }
+const LESSON_STEPS := ["lesson_gas", "lesson_steer", "lesson_brake", "lesson_reverse"]
+const LESSON_TARGETS := ["gas", "steer", "brake", "brake"]
+const LESSON_DONE_HOLD := 1.2
+const LESSON_STEER_SPEED := 3.0
 const LESSON_REVERSE_CONFIRM := 0.2
 signal lesson_hint(id: String, how: String)
 var _lesson_step := -1
 var _lesson_replaces_finger := false
 var _lesson_seen := false
 var _lesson_hold := 0.0
+var _lesson_done_left := 0.0
+var _lesson_steered_left := false
+var _lesson_steered_right := false
 var _pickup_toast_id: String = ""
 const STAND_AT := 10.0
 ## First hour, step 1: the kebab is a lure, not a duty. With no order started by LURE_LATEST s the
@@ -1236,6 +1243,13 @@ func _lesson_frame(dt: float) -> void:
 	if hud.tips_off:
 		_end_lesson("skipped")
 		return
+	# A race or another overlay may cover an earned confirmation. Its clock keeps running.
+	if _lesson_done_left > 0.0:
+		_lesson_done_left -= dt
+		if _lesson_done_left <= 0.0:
+			_advance_lesson("done")
+			if _lesson_step < 0:
+				return
 	# The pickup line may still be queued behind a stand cue.
 	var pickup_reading: bool = false
 	if _pickup_toast_id != "":
@@ -1251,11 +1265,12 @@ func _lesson_frame(dt: float) -> void:
 		return
 	var id: String = LESSON_STEPS[_lesson_step]
 	var words: String = _lesson_words(id)
-	var target: String = "gas" if _lesson_step == 0 else "brake"
-	if int(hud.scheme) != DriveControls.CLASSIC or not hud.spotlight_target_rect(target).has_area():
+	var title: String = _lesson_words_cache[1]
+	var target: String = LESSON_TARGETS[_lesson_step]
+	if target != "steer" and (int(hud.scheme) != DriveControls.CLASSIC or not hud.spotlight_target_rect(target).has_area()):
 		target = "car"
 	var already_up: bool = hud.lesson_step() == _lesson_step
-	var shown: bool = hud.lesson_coach(_lesson_step, target, _lesson_words_cache[1], words)
+	var shown: bool = hud.lesson_coach(_lesson_step, target, title, words, _lesson_done_left > 0.0)
 	if not already_up or not shown:
 		_lesson_hold = 0.0
 	if not shown:
@@ -1263,22 +1278,30 @@ func _lesson_frame(dt: float) -> void:
 	if not _lesson_seen:
 		_lesson_seen = true
 		lesson_hint.emit(id, "shown")
-	if not already_up:
+	if not already_up or _lesson_done_left > 0.0:
 		return
+	var done := false
 	match _lesson_step:
-		0:
-			if car.throttle > 0.0 and not car.braking:
-				_advance_lesson("done")
-		1:
-			if car.braking:
-				_advance_lesson("done")
-		2:
+		LessonStep.GAS:
+			done = car.throttle > 0.0 and not car.braking
+		LessonStep.STEER:
+			if car.throttle > 0.0 and not car.braking and car.forward_speed > LESSON_STEER_SPEED:
+				# Point and Fixed aim through target_dir, so sample the resulting wheel response.
+				var steer: float = car.steer if int(hud.scheme) == DriveControls.CLASSIC else car.steer_now
+				_lesson_steered_left = _lesson_steered_left or steer > DriveControls.STEER_DEAD
+				_lesson_steered_right = _lesson_steered_right or steer < -DriveControls.STEER_DEAD
+				done = _lesson_steered_left and _lesson_steered_right
+		LessonStep.BRAKE:
+			done = car.braking
+		LessonStep.REVERSE:
 			# At rest a fresh brake press can reverse immediately. Hold the visual confirmation
 			# long enough to read in either case, without imposing a new delay on the car.
 			_lesson_hold = _lesson_hold + dt if car.braking and car.forward_speed <= 0.5 else 0.0
 			hud.set_lesson_reverse(_lesson_hold / Car.REVERSE_PAUSE)
-			if _lesson_hold >= Car.REVERSE_PAUSE + LESSON_REVERSE_CONFIRM and car.forward_speed < -0.3:
-				_advance_lesson("done")
+			done = _lesson_hold >= Car.REVERSE_PAUSE + LESSON_REVERSE_CONFIRM and car.forward_speed < -0.3
+	if done:
+		_lesson_done_left = LESSON_DONE_HOLD
+		hud.lesson_coach(_lesson_step, target, title, words, true)
 
 
 func _on_lesson_tap(step: int) -> void:
@@ -1289,10 +1312,18 @@ func _on_lesson_tap(step: int) -> void:
 func _advance_lesson(how_: String) -> void:
 	lesson_hint.emit(LESSON_STEPS[_lesson_step], how_)
 	_lesson_step += 1
-	_lesson_seen = false
-	_lesson_hold = 0.0
 	if _lesson_step == LESSON_STEPS.size():
 		_end_lesson("")
+	else:
+		_reset_lesson_step()
+
+
+func _reset_lesson_step() -> void:
+	_lesson_seen = false
+	_lesson_hold = 0.0
+	_lesson_done_left = 0.0
+	_lesson_steered_left = false
+	_lesson_steered_right = false
 
 
 func _end_lesson(outcome: String) -> void:
@@ -1301,8 +1332,7 @@ func _end_lesson(outcome: String) -> void:
 	if outcome != "" and _lesson_seen:
 		lesson_hint.emit(LESSON_STEPS[_lesson_step], outcome)
 	_lesson_step = -1
-	_lesson_seen = false
-	_lesson_hold = 0.0
+	_reset_lesson_step()
 	if hud != null and hud.has_method("coach_off"):
 		hud.coach_off("drive_lesson")
 	if not wallet.intro.has(LESSON_KEY):
@@ -1368,8 +1398,7 @@ func _on_panel(key: String, value: Variant) -> void:
 		hud.tips_replay = true
 		hud.ghost_finger(false)
 		_lesson_step = 0
-		_lesson_seen = false
-		_lesson_hold = 0.0
+		_reset_lesson_step()
 		if hud.has_method("clear_lesson_fit"):
 			hud.clear_lesson_fit()
 		if hud.has_method("coach_off"):
