@@ -15,6 +15,8 @@ extends Node
 ##
 ## Cost: one update a frame (about 12 loop volume sets, a few compares); clips are decoded on first use.
 
+const Lang := preload("res://scripts/lang.gd")
+const Words := preload("res://scripts/chair3d/words.gd")
 const DIR := "res://audio/chair3d/"
 const LINES := "res://data/chair3d_lines.json"
 const RATE := 22050
@@ -339,7 +341,7 @@ func say(no: int, r: RefCounted, priority := false) -> void:
 	_ends = _t + dt
 	var name := "HR · Elaine Park" if who == "hr" else str(_names.get(who, who))
 	if caption.is_valid():
-		caption.call(str(line.get("text", "")), name, maxf(1.8, dt + .25))
+		caption.call(Lang.pick(str(line.get("pl", line.get("text", ""))), str(line.get("text", ""))), name, maxf(1.8, dt + .25))
 	if no == 17:
 		_duck = _ends + .53
 		play("chair.squeak", .34, .94, dt + .19)
@@ -352,9 +354,11 @@ func _say_later(no: int, r: RefCounted, wait := .3) -> void:
 
 ## A colleague's desk line (the original's `desk`): one each a race, only in a gap.
 func desk(key: String) -> void:
-	var texts := {"unsaved": ["I didn’t save that!", "Trading"], "matcha": ["Not my matcha!", "Trading"],
-		"recording": ["Denis! Are you filming this?!", "Trading"], "vertical": ["In portrait.", "Denis"],
-		"work": ["Look busy, look busy, look busy.", "Risk"]}
+	var texts := {"unsaved": [Words.w("i_didn_t_save_that"), "Trading"],
+		"matcha": [Lang.pick("Moja matcha!", "Not my matcha!"), "Trading"],
+		"recording": [Lang.pick("Denis! Nagrywasz to?!", "Denis! Are you filming this?!"), "Trading"],
+		"vertical": [Lang.pick("W pionie.", "In portrait."), "Denis"],
+		"work": [Words.w("look_busy_look_busy_look_busy"), "Risk"]}
 	if _lines + 1 > _cap() or _seen.has(key) or _t < _ends or (key != "vertical" and _clock - _last < 5.4):
 		return
 	var dt := play("crew." + key, .98, 1.0, 0.0, "voice")

@@ -2,7 +2,7 @@ extends SceneTree
 ## Renders Circle Back's floor at chosen race times to PNG, for side-by-side checks against the reference's
 ## captures (the race driven by the `fast` test pilot from the grid, seed fixed).
 ##   godot --path game --resolution 1440x810 --script res://tools/shot_chair3d.gd -- --nosave --out=DIR [--at=0,2.5,9] [--seed=N] [--pilot=fast]
-##   ... --fixed-fps 60 ... -- --nosave --out=DIR --view [--at=...] [--touch]: the whole floor view (floor.gd: HUD,
+##   ... --fixed-fps 60 ... -- --nosave --out=DIR --view [--at=...] [--touch] [--menu]: the whole floor view (--menu: the lobby menu, no pilot) (floor.gd: HUD,
 ##   countdown, card) in wall time from its start, the pilot on slot 0; --touch shows the touch pads.
 ## Prints `shot_chair3d: <file>` for each frame and `shot_chair3d: OK`.
 
@@ -40,7 +40,11 @@ func _init() -> void:
 		_floor.auto = mode
 		_floor.pause_on_focus = false
 		root.add_child(_floor)
-		_floor.start(seed)
+		if "--menu" in OS.get_cmdline_user_args():
+			_floor.auto = ""
+			_floor.open()
+		else:
+			_floor.start(seed)
 		if "--touch" in OS.get_cmdline_user_args():
 			_floor.device = "touch"
 		return

@@ -21,8 +21,10 @@ const Lang := preload("res://scripts/lang.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Access := preload("res://scripts/access.gd")
 const Sound := preload("res://scripts/chair3d/sound.gd")
+const LobbyRoom := preload("res://scripts/chair3d/lobby_room.gd")
+const Menu := preload("res://scripts/chair3d/menu.gd")
 
-enum Phase {OFF, COUNT, RACE, COAST, CARD, PAUSED}
+enum Phase {OFF, MENU, COUNT, RACE, COAST, CARD, PAUSED}
 
 ## The countdown before GO (main.js `count`: three).
 const COUNT_S := 3.0
@@ -30,6 +32,8 @@ const COUNT_S := 3.0
 const COAST_S := 1.12
 ## A test pilot's card stays this long before LIFT DOWN.
 const AUTO_CARD_S := 2.0
+## A test pilot waits this long on the menu before it presses RACE (or leaves after its race).
+const AUTO_MENU_S := 1.5
 ## Denis Litvinov, the player's own colleague on the menu (people[8]).
 const DENIS := 8
 
@@ -56,6 +60,16 @@ var phase := Phase.OFF
 var count := 0.0
 var seed := 0
 var result: Dictionary = {}
+## The fastest floor 38 lap on this phone (the host's records), shown on the menu's board.
+var best_lap := INF
+var lobby: Node3D
+var menu: Control
+## A race has run since the lift came up: the next one from the menu is a rematch.
+var _raced := false
+var _menu_t := 0.0
+## Frame times (ms) and draw calls of the race's frames, for the result's `frames` (the bench line).
+var _frame_ms := PackedFloat32Array()
+var _draws := 0
 
 var _root: Control
 var _view: SubViewportContainer
@@ -100,6 +114,58 @@ func _build() -> void:
 	hud.view = self
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(hud)
+	menu = Menu.new()
+	menu.view = self
+	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu.visible = false
+	_root.add_child(menu)
+
+
+## The lift opens on floor 38: the lobby with the menu, where RACE starts a race and LIFT DOWN leaves.
+func open() -> void:
+	if _root == null:
+		_build()
+	_drop_race()
+	if lobby == null:
+		lobby = LobbyRoom.new()
+		_vp.add_child(lobby)
+	lobby.t = 0.0
+	lobby.opening = 0.0
+	lobby.seat(rider_id, chair)
+	menu.rider_id = rider_id
+	menu.chair = chair
+	menu.best_lap = best_lap
+	menu.visible = true
+	hud.visible = false
+	if not inside:
+		_raced = false
+		Sfx.duck("chairs3d")
+		Sfx.scene_hold("chairs3d", true)
+	inside = true
+	visible = true
+	phase = Phase.MENU
+	_menu_t = 0.0
+	_release()
+	set_process(true)
+	menu.queue_redraw()
+
+
+func _drop_race() -> void:
+	if stage != null:
+		stage.queue_free()
+		stage = null
+	if sound_fx != null:
+		sound_fx.stop()
+	race = null
+	clock = null
+
+
+func _drop_lobby() -> void:
+	if lobby != null:
+		lobby.queue_free()
+		lobby = null
+	if menu != null:
+		menu.visible = false
 
 
 ## A race begins: a fresh grid, the countdown, then GO. `again` is a rematch from the card.
@@ -107,7 +173,10 @@ func start(seed_value := 0, again := false) -> void:
 	if _root == null:
 		_build()
 	seed = seed_value if seed_value != 0 else randi() % 1000000 + 1
-	_again = again
+	_again = again or _raced
+	_raced = true
+	_drop_lobby()
+	hud.visible = true
 	race = Race.new({"id": rider_id, "chair": chair, "kit": kit, "seed": seed})
 	clock = Clock.new(race)
 	if auto != "":
@@ -134,6 +203,8 @@ func start(seed_value := 0, again := false) -> void:
 	inside = true
 	visible = true
 	phase = Phase.COUNT
+	_frame_ms.clear()
+	_draws = 0
 	set_process(true)
 	_cue("count", {"n": 3})
 
@@ -146,6 +217,7 @@ func leave() -> void:
 
 
 func _close() -> void:
+	_drop_lobby()
 	Sfx.release("chairs3d")
 	Sfx.scene_hold("chairs3d", false)
 	if sound_fx != null:
@@ -185,6 +257,9 @@ func again() -> void:
 
 
 func _process(dt: float) -> void:
+	if phase == Phase.MENU:
+		_menu_step(dt)
+		return
 	if race == null:
 		return
 	match phase:
@@ -199,6 +274,8 @@ func _process(dt: float) -> void:
 			elif ceili(count) < before:
 				_cue("count", {"n": ceili(count)})
 		Phase.RACE:
+			_frame_ms.append(dt * 1000.0)
+			_draws = maxi(_draws, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 			_controls()
 			_advance(dt)
 			if race.done:
@@ -214,7 +291,7 @@ func _process(dt: float) -> void:
 			# A test pilot's card closes by itself (the visit's goodbye follows), unless it is held for shots.
 			_coast += dt
 			if _pilot != null and not hold_card and _coast >= COAST_S + AUTO_CARD_S:
-				leave()
+				open()
 				return
 	var alpha: float = clock.alpha() if phase == Phase.RACE or phase == Phase.COAST else 1.0
 	var mode := "count" if phase == Phase.COUNT else "race"
@@ -222,6 +299,19 @@ func _process(dt: float) -> void:
 	if phase != Phase.PAUSED:
 		sound_fx.update(race, dt)
 	hud.queue_redraw()
+
+
+## The lobby turns while the menu waits; a test pilot races once from it, then takes the lift down.
+func _menu_step(dt: float) -> void:
+	_menu_t += dt
+	if lobby != null:
+		var aspect := _vp.size.x / maxf(1.0, float(_vp.size.y))
+		lobby.step(dt, aspect)
+	if auto != "" and _menu_t >= AUTO_MENU_S:
+		if _raced:
+			leave()
+		else:
+			start(0, false)
 
 
 func _advance(dt: float) -> void:
@@ -242,11 +332,22 @@ func _finished() -> void:
 		best = minf(best, t)
 	result = {"place": me.rank, "finished": me.finish > 0.0, "time": me.finish, "best_lap": best,
 			"track": "floor38", "floor": 38, "n": race.riders.size(), "seed": seed, "again": _again,
-			"bonus": int(me.stats.get("bonus", 0)), "passes": int(me.stats.get("passes", 0))}
+			"bonus": int(me.stats.get("bonus", 0)), "passes": int(me.stats.get("passes", 0)), "frames": frames()}
 	phase = Phase.COAST
 	_coast = 0.0
 	_release()
 	finished.emit(result)
+
+
+## The race's frames so far: {n, p50, p95, p99 (ms), draws (the most in one frame)}; the bench line the
+## host logs with `--chairs-log` (a phone run reads it from the engine log).
+func frames() -> Dictionary:
+	var a := _frame_ms.duplicate()
+	a.sort()
+	if a.is_empty():
+		return {"n": 0}
+	var at := func(q: float) -> float: return snappedf(a[mini(a.size() - 1, int(q * a.size()))], .01)
+	return {"n": a.size(), "p50": at.call(.5), "p95": at.call(.95), "p99": at.call(.99), "draws": _draws}
 
 
 func _event(e: Dictionary) -> void:
@@ -300,12 +401,20 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if k.echo:
 			return
 		var code := k.physical_keycode if k.physical_keycode != 0 else k.keycode
+		if phase == Phase.MENU:
+			if k.pressed:
+				var what := {KEY_ENTER: "race", KEY_SPACE: "race", KEY_ESCAPE: "leave", KEY_LEFT: "prev", KEY_A: "prev",
+					KEY_RIGHT: "next", KEY_D: "next"}.get(code, "") as String
+				if what != "":
+					get_viewport().set_input_as_handled()
+					press(what)
+			return
 		if k.pressed and (code == KEY_ESCAPE or code == KEY_P):
 			get_viewport().set_input_as_handled()
 			if phase == Phase.PAUSED:
 				resume()
 			elif phase == Phase.CARD:
-				leave()
+				open()
 			else:
 				pause()
 			return
@@ -322,6 +431,12 @@ func _unhandled_input(ev: InputEvent) -> void:
 				clock.push(act, true)
 	elif ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
 		device = "pad"
+		if phase == Phase.MENU and ev is InputEventJoypadButton and ev.pressed:
+			var what := {JOY_BUTTON_A: "race", JOY_BUTTON_START: "race", JOY_BUTTON_B: "leave",
+				JOY_BUTTON_DPAD_LEFT: "prev", JOY_BUTTON_DPAD_RIGHT: "next"}.get((ev as InputEventJoypadButton).button_index, "") as String
+			if what != "":
+				get_viewport().set_input_as_handled()
+				press(what)
 
 
 ## The held state from every hand this frame, stamped into the clock where it changed.
@@ -389,7 +504,23 @@ func _poll_pad() -> void:
 
 ## The touch HUD's edge buttons (item, recover, nitro) arrive here as presses.
 func press(what: String) -> void:
+	if phase == Phase.MENU:
+		match what:
+			"race":
+				start(0, false)
+			"leave":
+				leave()
+			"prev", "next":
+				rider_id = posmod(rider_id + (1 if what == "next" else -1), 10)
+				lobby.seat(rider_id, chair)
+				menu.rider_id = rider_id
+				menu.queue_redraw()
+		return
 	device = "touch"
+	if what == "menu":
+		if phase == Phase.CARD:
+			open()
+		return
 	if phase == Phase.RACE and what in ["item", "recover", "nitro"]:
 		clock.push(what, true)
 	elif what == "pause":

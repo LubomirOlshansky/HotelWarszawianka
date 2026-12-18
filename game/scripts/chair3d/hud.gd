@@ -6,12 +6,7 @@ extends Control
 ## tracks its own finger (multitouch); a finger that slides off keeps its pad until it lifts, as in the
 ## original. The pause sheet and the result card are drawn here too, with their buttons.
 
-## The sim's award names (race.gd `_award`) in Polish; English keeps the original's words.
-const AWARDS_PL := {
-	"Apex": "Wierzchołek", "Back Pay": "Wyrównanie", "Fast Track": "Szybka ścieżka", "Full Circle": "Pełne kółko",
-	"Handshake": "Uścisk dłoni", "Landing": "Lądowanie", "Overtime": "Nadgodziny", "Paper Cut": "Skaleczenie papierem",
-	"Refund": "Zwrot", "Transfer": "Przelew",
-}
+const Words := preload("res://scripts/chair3d/words.gd")
 const Track := preload("res://scripts/chair3d/track.gd")
 const Race := preload("res://scripts/chair3d/race.gd")
 ## The host's words (chair_race.json `ui`): the payslip's rows arrive as [key, zł].
@@ -31,12 +26,6 @@ const REF_H := 390.0
 const PEOPLE := [["June Bell", "#f9b851"], ["Nina Ford", "#ee755d"], ["Omar Shah", "#91bdec"], ["Martin Hale", "#ccc0f4"],
 	["Bea Costa", "#e9a1ca"], ["Elijah Brooks", "#82d3c4"], ["Priya Lane", "#b4d383"], ["Leo Vega", "#ddb987"],
 	["Denis Litvinov", "#ff965c"], ["Arjun Mehta", "#62e0de"]]
-const ITEMS_EN := ["Double Espresso", "Reply All", "Wet Floor", "Out of Office", "Hostile Takeover", "Triple Shot",
-	"Priority Access", "Budget Airline", "Golden Handshake"]
-const ITEMS_PL := ["Podwójne espresso", "Odpowiedz wszystkim", "Mokra podłoga", "Poza biurem", "Wrogie przejęcie",
-	"Potrójne espresso", "Pierwszeństwo", "Tanie linie", "Złoty uścisk"]
-const ROOMS_EN := ["Reception", "Trading floor", "Print room", "Pantry", "Boardroom", "Executive corridor"]
-const ROOMS_PL := ["Recepcja", "Sala transakcyjna", "Drukarnia", "Kuchnia", "Sala zarządu", "Korytarz zarządu"]
 
 ## floor.gd, the owner of the race this HUD reads.
 var view: CanvasLayer
@@ -103,16 +92,16 @@ func event(e: Dictionary) -> void:
 	match str(e["type"]):
 		"pay":
 			var chain := int(e.get("chain", 1))
-			var award: String = view.pl(AWARDS_PL.get(str(e["key"]), str(e["key"])), str(e["key"]))
-			_say("%s%s  ·  %d %s" % [award, " ×%d" % chain if chain > 1 else "", int(e["value"]), view.pl("zł", "PLN")])
+			var award: String = Words.named("awards", str(e["key"]))
+			_say("%s%s  ·  %d %s" % [award, " ×%d" % chain if chain > 1 else "", int(e["value"]), Words.w("pln")])
 		"lap":
-			_say(view.pl("OKRĄŻENIE %d / 3", "LAP %d / 3") % int(e["lap"]))
+			_say(Words.w("lap_d_3") % int(e["lap"]))
 		"stage1", "stage2":
-			_say("AB  ·  +%.2f %s" % [float(e.get("charge", 0.0)), view.pl("ładunku", "charge")])
+			_say("AB  ·  +%.2f %s" % [float(e.get("charge", 0.0)), Words.w("charge")])
 		"pickup":
 			_say(view.pl("Nowy dokument", "New document"))
 		"spin":
-			_say(view.pl("Pełne kółko", "Full Circle"))
+			_say(Words.w("full_circle"))
 
 
 ## A spoken line's caption (sound.gd): who and what, low in the middle, for `t` s.
@@ -204,7 +193,7 @@ func _floor_plan(race: RefCounted, me: RefCounted) -> void:
 	var band := Rect2(r.position.x, r.end.y - 20 * _k, r.size.x, 20 * _k)
 	draw_rect(band, INK)
 	var room := zone(race.track.wrap_s(me.s))
-	var room_name: String = str(ROOMS_PL[room] if view.pl("pl", "en") == "pl" else ROOMS_EN[room]).to_upper()
+	var room_name: String = Words.list("rooms")[room].to_upper()
 	_text_centre(room_name, band.get_center() + Vector2(0, 4 * _k), 9, PAPER, band.size.x - 6 * _k)
 
 
@@ -215,11 +204,11 @@ func _inbox(me: RefCounted) -> void:
 	var has: bool = me.item >= 0
 	var item: String = ""
 	if has:
-		item = str((ITEMS_PL if view.pl("pl", "en") == "pl" else ITEMS_EN)[me.item])
+		item = Words.list("items")[me.item]
 		if me.charges > 1:
 			item += " ×%d" % me.charges
 	_text(view.pl("Skrzynka", "Inbox") if not has else item, r.position + Vector2(14 * _k, 20 * _k), 14 if has else 16, INK, _bold, r.size.x - 20 * _k)
-	_text(view.pl("PUSTA", "EMPTY") if not has else view.pl("E · UŻYJ", "E · USE"), r.position + Vector2(14 * _k, 38 * _k), 10, MUTED, _bold)
+	_text(view.pl("PUSTA", "EMPTY") if not has else Words.w("e_use"), r.position + Vector2(14 * _k, 38 * _k), 10, MUTED, _bold)
 	_pads["item_card"] = r
 
 
@@ -250,7 +239,7 @@ func _touch_pads(me: RefCounted) -> void:
 	_text("›", Vector2(stick.end.x - 22 * _k, stick.position.y + 42 * _k), 22, PAPER, _bold)
 	var back_lit: bool = me.ready_spin
 	_pad_rect("back", Rect2(14 * _k, size.y - 134 * _k, 186 * _k, 46 * _k),
-			view.pl("Puść 360°", "Release 360°") if back_lit else (view.pl("Trzymaj…", "Hold…") if me.kick else view.pl("Kopnięcie", "Back kick")),
+			Words.w("release_360") if back_lit else (view.pl("Trzymaj…", "Hold…") if me.kick else Words.w("back_kick")),
 			PAPER, GOLD if back_lit else INK, 15)
 	var nitro_r := Rect2(size.x - 243 * _k, size.y - 75 * _k, 72 * _k, 68 * _k)
 	_pads["nitro"] = nitro_r
@@ -264,8 +253,8 @@ func _touch_pads(me: RefCounted) -> void:
 	draw_string(_bold, at, nt, HORIZONTAL_ALIGNMENT_CENTER, nitro_r.size.x, fs, PAPER)
 	_pad_rect("brake", Rect2(size.x - 164 * _k, size.y - 75 * _k, 72 * _k, 68 * _k), view.pl("Luz", "Coast"), PAPER, INK, 15)
 	_pad_rect("drift", Rect2(size.x - 86 * _k, size.y - 75 * _k, 72 * _k, 68 * _k),
-			view.pl("Puść!", "Release!") if me.stage > 0 else view.pl("Drift", "Drift"), INK, GOLD, 16)
-	_pad_rect("item", Rect2(size.x - 86 * _k, size.y - 127 * _k, 72 * _k, 46 * _k), view.pl("Użyj", "Item"),
+			Words.w("release") if me.stage > 0 else view.pl("Drift", "Drift"), INK, GOLD, 16)
+	_pad_rect("item", Rect2(size.x - 86 * _k, size.y - 127 * _k, 72 * _k, 46 * _k), Words.w("item"),
 			PAPER, INK if me.item >= 0 else Color(MUTED, .8), 15)
 	_pad_rect("recover", Rect2(size.x - 164 * _k, size.y - 127 * _k, 72 * _k, 46 * _k), "↻", PAPER, INK, 20)
 
@@ -274,8 +263,8 @@ func _pause_sheet() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), SHADE)
 	_centre(view.pl("PAUZA", "PAUSED"), size.y * .38, 44, PAPER, INK)
 	var w := 170 * _k
-	_pad_rect("resume", Rect2(size.x * .5 - w - 8 * _k, size.y * .52, w, 52 * _k), view.pl("Wróć", "Resume"), INK, GOLD, 18)
-	_pad_rect("leave", Rect2(size.x * .5 + 8 * _k, size.y * .52, w, 52 * _k), view.pl("Zjedź windą", "Lift down"), PAPER, INK, 18)
+	_pad_rect("resume", Rect2(size.x * .5 - w - 8 * _k, size.y * .52, w, 52 * _k), Words.w("resume"), INK, GOLD, 18)
+	_pad_rect("leave", Rect2(size.x * .5 + 8 * _k, size.y * .52, w, 52 * _k), Words.w("lift_down"), PAPER, INK, 18)
 
 
 func _result_card(race: RefCounted, me: RefCounted) -> void:
@@ -292,27 +281,27 @@ func _result_card(race: RefCounted, me: RefCounted) -> void:
 	var best := INF
 	for t: float in me.laps:
 		best = minf(best, t)
-	_text(view.pl("Najlepsze okrążenie %s  ·  premia %d zł", "Best lap %s  ·  bonus %d PLN") % [clock_text(best), int(me.stats.get("bonus", 0))],
+	_text(Words.w("best_lap_s_bonus_d_pln") % [clock_text(best), int(me.stats.get("bonus", 0))],
 			Vector2(x + 86 * _k, y + 10 * _k), 12, MUTED, _font)
 	y += 34 * _k
 	var rows: Array = view.slip.get("rows", [])
 	if bool(view.slip.get("practice", false)):
-		_text(view.pl("Po godzinach: trening, bez wypłaty", "After hours: practice, unpaid"), Vector2(x, y), 13, MUTED, _font)
+		_text(Words.w("after_hours_practice_unpaid"), Vector2(x, y), 13, MUTED, _font)
 		y += 20 * _k
 	for row: Array in rows:
 		var words: Array = Sim.ui(str(row[0]))
 		_text(view.pl(str(words[0]), str(words[1])) if words.size() >= 2 else str(row[0]), Vector2(x, y), 13, INK, _font)
-		_text_right("%+d zł" % int(row[row.size() - 1]), Vector2(r.end.x - 22 * _k, y), 13, INK)
+		_text_right("%+d " % int(row[row.size() - 1]) + Words.w("zl"), Vector2(r.end.x - 22 * _k, y), 13, INK)
 		y += 20 * _k
 	if view.slip.has("total") and not bool(view.slip.get("practice", false)):
 		draw_line(Vector2(x, y - 12 * _k), Vector2(r.end.x - 22 * _k, y - 12 * _k), Color(INK, .4), 1.0)
 		_text(view.pl("Razem", "Total"), Vector2(x, y + 4 * _k), 14, INK, _bold)
-		_text_right("%d zł" % int(view.slip["total"]), Vector2(r.end.x - 22 * _k, y + 4 * _k), 14, INK)
+		_text_right("%d " % int(view.slip["total"]) + Words.w("zl"), Vector2(r.end.x - 22 * _k, y + 4 * _k), 14, INK)
 	if str(view.slip.get("record", "")) != "":
 		_text(str(view.slip["record"]), Vector2(x, r.end.y - 72 * _k), 13, RED, _bold)
 	var bw := 200 * _k
 	_pad_rect("again", Rect2(r.position.x + 22 * _k, r.end.y - 58 * _k, bw, 44 * _k), view.pl("Jeszcze raz", "Race again"), INK, GOLD, 17)
-	_pad_rect("leave", Rect2(r.end.x - 22 * _k - bw, r.end.y - 58 * _k, bw, 44 * _k), view.pl("Zjedź windą", "Lift down"), PAPER, INK, 17)
+	_pad_rect("menu", Rect2(r.end.x - 22 * _k - bw, r.end.y - 58 * _k, bw, 44 * _k), view.pl("Do lobby", "To the lobby"), PAPER, INK, 17)
 
 
 func _pad_rect(pad: String, r: Rect2, label: String, fg: Color, bg: Color, px: int) -> void:

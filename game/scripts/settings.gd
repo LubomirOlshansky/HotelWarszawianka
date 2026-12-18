@@ -103,9 +103,10 @@ var pitch := FollowCamera.DEFAULT_PITCH
 ## game's (follow_camera.gd GHOST_SCALES; 1 the default). Key "ghost_scale".
 var ghost_scale := 1.0
 ## Circle Back, the chair race's 3D floor (chair_race.gd, scripts/chair3d/): DEV → "Krzesła 3D · Chairs 3D",
-## key "chairs_3d". On, the Spire's lift offers floor 38 beside floor 45; off, the pixel race alone and no
-## 3D asset is loaded. Off until F has played it on the phone and says yes.
-var chairs_3d := false
+## key "chairs_3d". On (F 2026-12-18: in the Saturday build), the Spire's lift offers floor 38 beside
+## floor 45 on phones at High and up (chair_race.gd `offers_3d`); Low and Medium, or off, keep the pixel
+## race alone and load no 3D asset.
+var chairs_3d := true
 ## F, 2026-11-17: the camera view (follow_camera.gd VIEW_*): 0 the game's (the default), 1 top-down
 ## (main.gd `top_down`: straight down, north up), 2 aerial (the website's high view). DEV →
 ## "Widok kamery · Camera view", key "camera_view". 2026-12-05: 3 the rising chase (Obraz →

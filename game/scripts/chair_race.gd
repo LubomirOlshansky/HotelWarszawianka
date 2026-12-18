@@ -90,6 +90,7 @@ extends "res://scripts/activity.gd"
 ## Cost idle: a distance test 4 times a second; the ring (one beacon) only within MARK_R m; one map mark;
 ## the invite's countdown (a few compares a frame until it is sent).
 
+const Tiers := preload("res://scripts/tiers.gd")
 const Match := preload("res://scripts/chair_match.gd")
 const Lobby := preload("res://scripts/chair_lobby.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
@@ -137,6 +138,8 @@ var floor3d: CanvasLayer
 ## The floor this race is on (45 pixel, 38 the 3D one) and whether floor 38 is offered.
 var _floor_no := 45
 var _three_d := false
+## The graphics level at install (tiers.gd), for the gate when the setting is switched on later.
+var _level := 2
 var sfx: Node
 var world_node: Node3D
 var _car_body: Node3D
@@ -205,8 +208,17 @@ func install(ctx: GameCtx) -> bool:
 	graph = ctx.graph
 	_opts = parse(_flag)
 	var st: Variant = ctx.settings
-	_three_d = (st != null and "chairs_3d" in st and bool(st.get("chairs_3d"))) or int(_opts.get("floor", 0)) == 38
+	var level: int = int(ctx.quality.call()) if ctx.quality.is_valid() else Tiers.HIGH
+	_level = level
+	_three_d = offers_3d(st != null and "chairs_3d" in st and bool(st.get("chairs_3d")), level) or int(_opts.get("floor", 0)) == 38
 	return true
+
+
+## Circle Back's floor 38 is offered when the setting is on and the phone draws at High or above;
+## Low and Medium (Auto's choice for weak phones) keep the pixel race, the fallback (release thread,
+## 2026-12-18), and never load the 3D art.
+static func offers_3d(setting_on: bool, level: int) -> bool:
+	return setting_on and level >= Tiers.HIGH
 
 
 ## The flag's options: {"go": true for `gp`, "mode" "door" or "lobby" (PR 3a), "bot", "seed", "feel", "steer", "track", "zoom", "league", "items",
@@ -299,7 +311,7 @@ func setup(world: Node3D) -> void:
 		(panel as Control).connect("changed", func(key: String, _v: Variant) -> void:
 			if key == "chairs":
 				_ask_in.call_deferred()
-			elif key == "chairs_3d" and int(_v) == 1 and floor3d == null:
+			elif key == "chairs_3d" and int(_v) == 1 and floor3d == null and offers_3d(true, _level):
 				_three_d = true
 				_make_floor3d(parent))
 
@@ -495,6 +507,10 @@ func _start_race(again: bool) -> void:
 
 
 func _on_finished(r: Dictionary) -> void:
+	if r.has("frames"):
+		var f: Dictionary = r["frames"]
+		_log("frames: floor 38, %d frames, p50 %.2f ms, p95 %.2f ms, p99 %.2f ms, draws up to %d" % [int(f.get("n", 0)),
+			float(f.get("p50", 0.0)), float(f.get("p95", 0.0)), float(f.get("p99", 0.0)), int(f.get("draws", 0))])
 	if _visit:
 		_visit_finished(r)
 		return
@@ -1343,9 +1359,19 @@ func _on_floor_pressed(floor_no: int, league: String) -> void:
 func _start_floor38() -> void:
 	floor3d.visit = _visit
 	floor3d.auto = "fast" if bool(_opts.get("bot", false)) else ""
+	floor3d.pause_on_focus = floor3d.auto == ""  # a test pilot's run never waits for the window's focus
 	floor3d.hold_card = bool(_opts.get("hold", false))
-	floor3d.start(int(_opts.get("seed", 0)), false)
+	floor3d.best_lap = _floor38_best()
+	floor3d.open()
 	_log("in: floor 38 (Circle Back)%s" % (" at night, practice" if _after else ""))
+
+
+## The fastest floor 38 lap kept on this phone (the records' "floor38" track), INF before the first.
+func _floor38_best() -> float:
+	if wallet == null:
+		return INF
+	var t: float = float(wallet.call("best_time", record_keys("floor38")[0]))
+	return t if t > 0.0 else INF
 
 
 ## After hours on floor 38: the three-lap cup is practice. No money moves; a finish still counts for the

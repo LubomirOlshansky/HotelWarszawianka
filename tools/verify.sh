@@ -2056,6 +2056,10 @@ for s in $want; do
 		# The clock: the same stamped actions at 30/60/120 fps, uneven and dropped frames and a pause give one race.
 		chair3dclock) check chair3dclock '^chair3d clock:' --script res://tools/check_chair3d_clock.gd ;;
 		chair3dsim) check chair3dsim '^chair3d sim:' --script res://tools/check_chair3d_sim.gd ;;
+		# The gate (floor 38 only from High up, never preloaded), one visit from the lobby menu against the
+		# host's contracts (started once at GO, finished once before the card, closed once) and the rig on
+		# every employee and chair.
+		chair3dflow) check chair3dflow '^check_chair3d_flow:' --fixed-fps 60 --script res://tools/check_chair3d_flow.gd -- --nosave ;;
 		# The pack on lap two: three test pilots × Standard and Two challengers on the first four of the
 		# original's 16 paired seeds (tools/fixtures/chair3d/paired-cups.csv); the group means within a
 		# small margin. All 16 seeds by hand: check_chair3d_pack.gd -- --nosave (about 4 min).

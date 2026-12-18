@@ -90,3 +90,6 @@ var night_now: Callable
 ## (bool) -> void: the city's 3D drawn or not (main.gd `set_city_drawn`): off while a full-screen
 ## pixel game covers it (padel, the pub's beer pong), so the frame is the 2D canvas alone.
 var city_drawn: Callable
+## () -> int: the graphics level in use (tiers.gd LOW..; main.gd `quality`, Auto resolved): Circle
+## Back's 3D floor is offered from High up, weaker phones keep the pixel chair race.
+var quality: Callable

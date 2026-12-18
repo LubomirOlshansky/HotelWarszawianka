@@ -206,6 +206,8 @@ globalThis.exportParts = async () => {
   if (!only || only.includes('rider')) for (let id = 0; id < 10; id++) {
     const m = createRider(T, id, 0, LOW, []);
     m.root.name = 'rider_' + id;
+    // The distant stand-in is hidden until the rig needs it; the exporter skips hidden nodes, so show it here.
+    m.root.getObjectByName('proxy').visible = true;
     out['rider_' + id] = await glb(deinstance(m.root));
   }
   if (!only || only.includes('chair')) for (let chair = 0; chair < 6; chair++) {

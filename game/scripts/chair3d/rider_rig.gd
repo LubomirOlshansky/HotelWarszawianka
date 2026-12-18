@@ -17,6 +17,11 @@ const SHOULDER_CAP := [-2.8, -1.04, -.61, -.2]
 const UPPER_R := [5, 37, 57, 65, 66, 61, 57, 53, 55, 50, 53, 51, 50, 47, 51, 47, 48, 44, 42, 43, 43, 30]
 const LOWER_R := [8, 50, 77, 85, 87, 86, 80, 74, 72, 66, 67, 65, 64, 61, 65, 61, 62, 56, 54, 57, 57, 37]
 const AT_RING := [-.164, -.14, -.095, -.032, .068, .25, .49, .62, .7, .76, 0, .25, .5, .75, 1, .29, .34, .51, .69, .76, .8, .801]
+## The rider's own joints under the seat; everything else under the seat is the chair.
+const OCCUPANT := ["torso", "bag", "briefcase", "fabric", "thighL", "shinL", "footL", "armL", "elbowL", "handL",
+	"thighR", "shinR", "footR", "armR", "elbowR", "handR"]
+const ART := "res://art/chair3d/"
+
 ## Beyond this many metres (with a little hysteresis) the one-batch stand-in is drawn instead.
 const NEAR := 17.0
 ## The cloth is re-swept only for riders this close; farther ones keep the last sweep.
@@ -78,6 +83,53 @@ var _sn := PackedFloat32Array()
 var _cloth_on := false
 
 
+## Employee `rider_id` seated on chair `chair`: the owner's art has each employee on the stock chair
+## (rider_N) and each chair empty (chair_M); for another chair the employee's joints move onto that chair's
+## seat, so ten employees and six chairs need sixteen files, not sixty.
+static func compose(rider_id: int, chair: int) -> Node3D:
+	var person: PackedScene = load(ART + "rider_%d.scn" % rider_id)
+	if person == null:
+		return Node3D.new()
+	var node: Node3D = person.instantiate()
+	if chair == 0:
+		return node
+	var seat_scene: PackedScene = load(ART + "chair_%d.scn" % chair)
+	if seat_scene == null:
+		return node
+	var host: Node3D = seat_scene.instantiate()
+	var to := host.find_child("seat", true, false)
+	var from := node.find_child("seat", true, false)
+	var proxy_to := host.find_child("proxy", true, false)
+	if to == null or from == null:
+		host.free()
+		return node
+	for what: String in OCCUPANT:
+		var n := from.find_child(what, false, false)
+		if n != null:
+			_unown(n)
+			from.remove_child(n)
+			to.add_child(n)
+	# The chair's stand-in has Denis on it; the employee's own stands in at a distance.
+	var proxy := node.find_child("proxy", true, false)
+	var host_body := host.find_child("body", true, false)
+	if proxy != null and (proxy_to != null or host_body != null):
+		var parent := proxy_to.get_parent() if proxy_to != null else host_body.get_parent()
+		if proxy_to != null:
+			parent.remove_child(proxy_to)
+			proxy_to.free()
+		_unown(proxy)
+		proxy.get_parent().remove_child(proxy)
+		parent.add_child(proxy)
+	node.free()
+	return host
+
+
+static func _unown(n: Node) -> void:
+	n.owner = null
+	for c in n.find_children("*", "", true, false):
+		c.owner = null
+
+
 ## Finds the joints of rider `root` (employee `rider_id` on chair `chair`); `low` sweeps fewer points per ring.
 func setup(root: Node3D, rider_id: int, chair: int, low := false) -> void:
 	id = rider_id
@@ -105,6 +157,8 @@ func setup(root: Node3D, rider_id: int, chair: int, low := false) -> void:
 	belly = _find(root, "belly")
 	bag = _find(root, "bag")
 	fabric = root.find_child("fabric", true, false) as MeshInstance3D
+	if proxy != null:
+		proxy.visible = false
 	for i in 5:
 		pivots.append(_find(root, "pivot%d" % i))
 		spins.append(_find(root, "spin%d" % i))

@@ -103,8 +103,7 @@ func build(race: RefCounted) -> void:
 			var n := root.find_child("prop_%d" % i, true, false) as Node3D
 			props.append(n)
 	for r: RefCounted in race.riders:
-		var scene: PackedScene = load(ART + "rider_%d.scn" % int(r.id))
-		var node: Node3D = scene.instantiate() if scene != null else Node3D.new()
+		var node: Node3D = RiderRig.compose(int(r.id), int(r.chair))
 		add_child(node)
 		riders.append(node)
 		var rig := RiderRig.new()
