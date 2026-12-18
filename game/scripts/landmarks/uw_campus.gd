@@ -52,9 +52,9 @@ func _build_uw_block(site: Dictionary) -> void:
 		var cornice_h := 1.0
 		var floor_h := (eave - UWB_BASE - cornice_h) / float(floors)
 		kit_face(0.1)  # clear of LoD2's wall on the outline
-		kit_wall(0.0, w, g - 0.4, top - cornice_h, wall)
+		kit_wall(0.0, w, g - 0.4, top - 0.35, wall)  # up to the cornice frieze, no gap under it
 		kit_bands(0.0, w, g + 0.5, base_top, 0.55, wall)
-		kit_ledge(0.0, w, base_top, 0.3, trim, 0.12)
+		kit_ledge(0.0, w, base_top + 0.012 * float(k % 4), 0.3, trim, 0.12)
 		var bays := maxi(1, roundi((w - 1.6) / float(cfg["bay"])))
 		var u0 := 0.8
 		var u1 := w - 0.8
@@ -62,7 +62,7 @@ func _build_uw_block(site: Dictionary) -> void:
 		if cfg["pilasters"]:
 			var step := (u1 - u0) / float(bays)
 			for i in bays + 1:
-				kit_pilaster(u0 + step * i, base_top + 0.3, top - cornice_h, trim, 0.7, 0.16)
+				kit_pilaster(u0 + step * i, base_top + 0.3, top - cornice_h - 0.06, trim, 0.7, 0.16)
 		for f in floors:
 			var sill := base_top + 0.3 + float(f) * floor_h + 0.9
 			var wh := floor_h * (0.62 if f == 0 else 0.5)
@@ -71,5 +71,5 @@ func _build_uw_block(site: Dictionary) -> void:
 			if f == 0 and cfg["balconies"]:
 				for c in centres:
 					kit_balcony(c, sill + 0.1, 0.62, Balcony.STONE, trim, trim, 0.25)
-		kit_ledge(0.0, w, top - cornice_h - 0.2, 0.2, trim, 0.1)
-		kit_cornice(0.0, w, top, trim, 0.55, 0.9)
+		kit_ledge(0.0, w, top - cornice_h - 0.2 + 0.012 * float(k % 4), 0.2, trim, 0.1)
+		kit_cornice(0.0, w, top + 0.015 * float(k % 4), trim, 0.55, 0.9)  # staggered: slabs of two faces overlap at a corner
