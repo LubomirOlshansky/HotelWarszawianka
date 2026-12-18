@@ -64,7 +64,6 @@ ALLOWED = {
     "_lw_window": "Kamienica Ławrynowicza: two trim colours (red arch, stone sill), a sill 10 cm narrower than the kit's",
     "_lw_balcony": "Kamienica Ławrynowicza: three colours (stone slab, brick wall, red coping)",
     "_u47_window": "Ujazdowskie 47: frame bands over and under the pane (four boxes; SILL_HEAD has three)",
-    "_u47_balcony": "Ujazdowskie 47: rail 13 cm lower than the kit's and no side rails",
     "_td_windows": "a whole wall of windows from one width",
     "_sm_window": "Stacja Muzeum: one unlit quad on a face of constant v",
     "_sm_window_v": "Stacja Muzeum: a red-framed quad on a face of constant u",
