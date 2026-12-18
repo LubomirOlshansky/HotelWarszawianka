@@ -124,7 +124,7 @@ const IMAGE := [["Piksel", "Pixel"], ["Pełny", "Full"]]
 const PRESET := [["Auto", "Auto"], ["Bateria", "Battery"], ["Najlepsza", "Best"], ["Własne", "Custom"]]
 const PRESET_VALUES := [[0, 0, 0], [1, 1, 0], [4, 0, 0]]
 const ON_OFF := [["Wył.", "Off"], ["Wł.", "On"]]
-## Padel 3D: Auto (on from High graphics up, padel_door.gd offers_3d), Off, On; main.gd keeps it one up.
+## Padel 3D: Auto (on from padel_door.gd AUTO_3D_FROM up, offers_3d), Off, On; main.gd keeps it one up.
 const AUTO_OFF_ON := [["Auto", "Auto"], ON_OFF[0], ON_OFF[1]]
 ## The rivals in a race (settings.gd `rivals`, ladder.gd EASIER .. HARDER; docs/design/race-difficulty.md).
 const RIVALS := [["Luzik", "Easier"], ["Normalnie", "Normal"], ["Ostro", "Harder"]]

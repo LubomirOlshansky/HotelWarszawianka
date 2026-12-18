@@ -671,7 +671,7 @@ func _check_padel_3d() -> bool:
 	if FileAccess.file_exists(SCRATCH_OLD):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_OLD))
 	for q in range(Tiers.NAMES.size()):
-		if Door.offers_3d(Settings.AUTO, q) != (q >= Tiers.HIGH) or Door.offers_3d(0, q) or not Door.offers_3d(1, q):
+		if Door.offers_3d(Settings.AUTO, q) != (q >= Door.AUTO_3D_FROM) or Door.offers_3d(0, q) or not Door.offers_3d(1, q):
 			print("  padel 3D: graphics level %s offers the wrong courts" % Tiers.NAMES[q])
 			good = false
 	if SettingsPanel.AUTO_OFF_ON.size() != 3:
