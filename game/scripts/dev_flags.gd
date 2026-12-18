@@ -228,6 +228,8 @@ var ladder_flag := -1
 var trzy_mosty_flag := false
 var trzy_mosty_bridge := 0
 var first10_flag := false
+## --opening-drive plays the production first delivery and checks the call while driving.
+var opening_drive := false
 var end_card_flag := false
 var first_race_flag := false
 ## First hour step 6: --hint=ID puts that hint up at once (hints.gd IDS: a shot of the spotlight),
@@ -618,13 +620,14 @@ static func _is_wednesday(ymd: int) -> bool:
 ## The test flags whose runs call the test harness (TD-4 a2, dev_harness.gd), by the value each sets:
 ## --bench, --probe, --cam-log, --cam-test=, --lineup, --teleport-test, --quest-quit=, --contacts=,
 ## --tram-watch=, --drive-into-water=, --clicks=, --drag=, --stops=, --spots=, --stream-pass=,
-## --stream-soak=, --shots=, --ram-test, --egg=, --push-parked= and --smash-fence=. main.gd loads the harness once both parsers
+## --stream-soak=, --shots=, --ram-test, --egg=, --push-parked=, --smash-fence= and --opening-drive.
+## main.gd loads the harness once both parsers
 ## have run (`parse()`, then `parse_stream()`), only when one of them is on. --nosave, --notitle,
 ## --clock=, --autopilot and every other flag set none of them, so those runs play with no harness,
 ## as a release build always does (its list is empty, release.gd). `check_dev_flags` checks this
 ## list against every harness call's tests in main.gd.
 func wants_harness() -> bool:
-	return street_report or bench or probe or cam_log or lineup or teleport_test or quest_quit_flag >= 0.0 \
+	return opening_drive or street_report or bench or probe or cam_log or lineup or teleport_test or quest_quit_flag >= 0.0 \
 			or contacts_to != "" or tram_watch >= 0 or _water_test_at != Vector2.INF \
 			or not clicks.is_empty() or not drags.is_empty() or not stops.is_empty() or not _spots.is_empty() \
 			or _pass_kind != "" or m._soak_minutes > 0.0 or not m.shots.is_empty() or m.cam_test != "" \
@@ -1377,6 +1380,8 @@ func parse_with(args: PackedStringArray) -> void:
 			syrenka_flag = arg.trim_prefix("--syrenka=")
 		elif arg == "--first10":
 			first10_flag = true  # loop 3h slice 4
+		elif arg == "--opening-drive":
+			opening_drive = true
 		elif arg == "--end-card":
 			end_card_flag = true
 		elif arg == "--first-race":
@@ -1499,6 +1504,10 @@ func parse_with(args: PackedStringArray) -> void:
 	_egg_moment()
 	if force_title:
 		show_title = true
+	if opening_drive:
+		show_title = false
+		autopilot = false
+		no_save = true
 	# Camera loop: the cinematic moments in a normal launch only (never with screenshots or a bench).
 	var normal: bool = show_title and m.shots.is_empty() and not bench and not probe and not bench_button and not demo
 	game_clock = (game_clock or normal) and start_time != TimeOfDay.LIVE
@@ -1513,7 +1522,7 @@ func parse_with(args: PackedStringArray) -> void:
 	cinematic_flyin = normal or _flag_cinematic in ["all", "flyin", "opening", "event"]
 	cinematic_look = normal or _flag_cinematic in ["all", "look"]
 	# Loop G1: the governor runs in a normal launch; test runs hold it so they repeat.
-	var test_run: bool = DisplayServer.get_name() == "headless" or not m.shots.is_empty() or bench or probe or autopilot \
+	var test_run: bool = DisplayServer.get_name() == "headless" or not m.shots.is_empty() or bench or probe or autopilot or opening_drive \
 			or street_route != "" or demo or m.cam_test != "" or _water_test_at != Vector2.INF or m.ram_test > 0 or tram_watch >= 0 or is_powisle_reel()
 	_governor_on = _flag_governor == 1 if _flag_governor >= 0 else not test_run
 	# The crash scenes' timer: a normal launch only (a test run with --crash=on or =now too).

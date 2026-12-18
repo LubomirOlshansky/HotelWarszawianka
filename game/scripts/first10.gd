@@ -670,8 +670,9 @@ func install(ctx: GameCtx, director: Activities, opening_story: Node) -> void:
 	_foreground_tick = director.foreground_tick
 	scripted = ctx.flags.first10_flag and ctx.flags.autopilot
 	var story_on: bool = (opening_story != null and opening_story.active) or governed(wallet)
-	var want_start: bool = ctx.flags.first10_flag or ctx.flags.show_title
-	setup(want_start and not story_on, ctx.flags.show_title, want_start and story_on)
+	var want_opening: bool = ctx.flags.show_title or ctx.flags.opening_drive
+	var want_start: bool = ctx.flags.first10_flag or want_opening
+	setup(want_start and not story_on, want_opening, want_start and story_on)
 	_lesson_replaces_finger = not ctx.flags.autopilot and not ctx.flags.no_hints and (guide or first_win)
 	if _lesson_replaces_finger and not wallet.intro.has(LESSON_KEY):
 		_lesson_step = 0

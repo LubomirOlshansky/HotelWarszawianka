@@ -8064,10 +8064,10 @@ func call_ok() -> bool:
 	return messages.call_ok()
 
 
-## The opening keeps its own retry times but still waits for a safe moment to ring.
-func call_attention_ok() -> bool:
+## Callers with their own timing use the current driving context for ring admission.
+func ring_ok() -> bool:
 	messages.tick(0.0, context_now(), _kmh)
-	return messages.attention_ok()
+	return messages.ring_ok()
 
 
 ## The quiet time after a finish is on (messages.gd `quiet`), or the last card is under OFFER_SPACING s

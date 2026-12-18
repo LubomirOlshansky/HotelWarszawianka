@@ -280,7 +280,7 @@ func _fresh() -> Wallet:
 
 func _lesson_guide(w: Wallet, hud: CanvasLayer, car: CharacterBody3D, director: First10.Activities, jobs: Node = null) -> First10:
 	var ctx := First10.GameCtx.new()
-	ctx.flags = {"first10_flag": false, "autopilot": false, "show_title": true,
+	ctx.flags = {"first10_flag": false, "opening_drive": false, "autopilot": false, "show_title": true,
 			"end_card_flag": false, "first_race_flag": false, "no_hints": false}
 	ctx.wallet = w
 	ctx.hud = hud
@@ -552,7 +552,7 @@ func _chapter_skip_access() -> void:
 func _quiet_guide(w: Wallet, hud: QuietHud, director: First10.Activities) -> First10:
 	director.wallet = w
 	var ctx := First10.GameCtx.new()
-	ctx.flags = {"first10_flag": false, "autopilot": false, "show_title": true,
+	ctx.flags = {"first10_flag": false, "opening_drive": false, "autopilot": false, "show_title": true,
 			"end_card_flag": false, "first_race_flag": false, "no_hints": false}
 	ctx.hud = hud
 	ctx.wallet = w
@@ -2215,13 +2215,13 @@ func _lure_toast_and_call() -> void:
 			and hud._toast.text == Lang.pick(str(words[0]), str(words[1])), "the lure toast is visible as soon as pickup ends")
 	for half_second in ceili(Tajny.AFTER_WIN * 2.0):
 		t.win_call_tick()
-	_expect(t.idle() and not hud.call_showing(), "the call waits while the lure toast is showing")
-	for frame in 60:
-		hud._frame(0.25)
-	_expect(not hud._toast_box.is_visible_in_tree() and hud.call_attention_ok(), "the lure toast expires and frees the reading slot")
+	_expect(t.idle() and not hud.call_showing(), "the call waits during the opening control grace")
+	hud.messages.control_tick(Messages.OPENING_CONTROL_S)
+	_expect(hud._toast_box.is_visible_in_tree() and hud.ring_ok() and not hud.messages.attention_ok(),
+			"the lure toast keeps its reading slot after the ring gate opens")
 	for half_second in ceili(Tajny.AFTER_WIN * 2.0):
 		t.win_call_tick()
-	_expect(t.phase == Tajny.Phase.RING and hud.call_showing(), "Kebabulo rings after the lure toast expires")
+	_expect(t.phase == Tajny.Phase.RING and hud.call_showing(), "Kebabulo rings even with the lure toast in the reading slot")
 	g.free()
 	t.free()
 	dialogue.free()

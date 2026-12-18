@@ -22,6 +22,11 @@ Code: `game/scripts/story_arc.gd` (chapters, pure), `game/scripts/napkin.gd` (th
 | **Collections** | notebook places, eggs, then cards, Kadr spots, Syrenki, cassettes | unchanged, pages after the napkin |
 | **Bonusy** | First Steps | kept; its list stops showing after chapter 1 |
 
+Kebabulo's first invitation waits for ten eligible seconds after the first receipt closes or the
+lesson is skipped. The first 20 playable seconds, driving decisions and live turn cues can hold the
+ring. It can come at road speed. The [opening contract](../architecture/first-ten-minutes.md) gives
+the full admission rules.
+
 ## The seven chapters (data/story_arc.json)
 
 F 2026-11-26 named five; on 2026-11-27 F added Smoła ("a strong quest"), so it leaves the side questlines and comes between the night meet and dawn.

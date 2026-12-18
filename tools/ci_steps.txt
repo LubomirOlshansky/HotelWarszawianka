@@ -181,6 +181,7 @@ oldtowndrive         smoke
 oldtownroofs         smoke
 oldtram              quick
 opening              quick
+opening-drive         local     slow
 osmroofs             quick
 outline              roads
 overrides            quick

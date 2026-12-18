@@ -796,7 +796,7 @@ func _ready() -> void:
 	add_child(wallet)
 	if flags.reset_save:
 		wallet.reset()
-	if flags.show_title and flags.tajny_flag == "":
+	if (flags.show_title or flags.opening_drive) and flags.tajny_flag == "":
 		First10.prepare_career(wallet)
 	if flags.save_note_flag != "":
 		wallet.load_note = flags.save_note_flag
@@ -2729,7 +2729,7 @@ func _build_crowds(data: Dictionary, world: Node3D) -> void:
 ## save, with no other start asked for) starts at First10.START, facing north up Marszałkowska to
 ## the first stand. Set before the city is built, so the sectors round it come in first.
 func _guide_start() -> void:
-	if start_at != Vector3.INF or start_heading != INF or not (flags.first10_flag or flags.show_title):
+	if start_at != Vector3.INF or start_heading != INF or not (flags.first10_flag or flags.show_title or flags.opening_drive):
 		return
 	if not (First10.first_launch(wallet) or First10.first_win_due(wallet)):
 		return
@@ -5780,6 +5780,8 @@ func _process(dt: float) -> void:
 	if flags.bench or flags.probe:
 		if harness != null: harness._bench_frame()
 	_read_input(dt)
+	if flags.opening_drive:
+		if harness != null: harness._opening_drive_frame(dt)
 	_moment_frame(dt)  # loop MW-6: --egg, --tape, --fotka and the VHS of a tape
 	_water_frame(dt)
 	_stuck_offer_frame()  # G14's "later": POMOC DROGOWA on the context button when stuck

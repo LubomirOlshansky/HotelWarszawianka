@@ -1001,7 +1001,7 @@ func _check_compact_drive_lesson() -> void:
 			hud._frame(1.0 / 60.0)
 			hud.lesson_coach(2, "brake", Hints.words_of("lesson_reverse_title"), Hints.words_of("lesson_reverse_gas"))
 			hud._relayout()
-		if hud.coach_up() != "" or hud.lesson_step() != -1 or not hud.call_attention_ok() or hud.layouts != layouts:
+		if hud.coach_up() != "" or hud.lesson_step() != -1 or not hud.ring_ok() or not hud.messages.attention_ok() or hud.layouts != layouts:
 			problems.append("drive lesson: a failed fit must release its slot and stop laying out")
 		vp.size = screen
 		var title := Hints.words_of("lesson_reverse_title")
@@ -1012,7 +1012,7 @@ func _check_compact_drive_lesson() -> void:
 		hud._layout()
 		hud._relayout()
 		var blocked_layouts := hud.layouts
-		if hud.lesson_step() != -1 or not hud.call_attention_ok():
+		if hud.lesson_step() != -1 or not hud.ring_ok() or not hud.messages.attention_ok():
 			problems.append("drive lesson: temporary obstacles must release the reading slot")
 		for frame in 60:
 			hud.obstacles.reverse()
