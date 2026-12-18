@@ -713,6 +713,10 @@ check() {
 		local warn=$(grep -m1 -E "^${name}: WARN" $logf)
 		if [[ -n $warn ]]; then
 			row WARN $name $secs "${warn[1,140]}"
+		elif (( secs * 3 >= STEP_LIMIT * 2 )); then
+			# Time budget (2026-12-18, meshq ran 890 s of 900): a step past two thirds of its limit fails on a
+			# slower runner or the next merge; split it (tools/ci_tier.py STEP_SECONDS, QUICK_PARTS).
+			row WARN $name $secs "took ${secs}s of the ${STEP_LIMIT}s step limit: split it ($last[1,60])"
 		else
 			row PASS $name $secs "$last"
 		fi
@@ -2203,7 +2207,12 @@ for s in $want; do
 		# behind the letters, the letters inside its face (F, 2026-11-19: "fixed so many times").
 		metropol) check metropol '^check_metropol:' --script res://tools/check_metropol.gd ;;
 		palacelights) check palacelights '^check_palace_lights:' --script res://tools/check_palace_lights.gd ;;
-		meshq) check meshq '^check_mesh_quality:' --script res://tools/check_mesh_quality.gd ;;
+		# The landmark mesh check (788 sites, 11 min whole, over the 900 s step limit on a loaded runner
+		# 2026-12-18) runs in three parts (every third site each; the one-offs sit in parts 1 and 3). The
+		# whole run: godot --headless --path game --script res://tools/check_mesh_quality.gd
+		meshq1) check meshq1 '^check_mesh_quality:' --script res://tools/check_mesh_quality.gd -- --part=1/3 ;;
+		meshq2) check meshq2 '^check_mesh_quality:' --script res://tools/check_mesh_quality.gd -- --part=2/3 ;;
+		meshq3) check meshq3 '^check_mesh_quality:' --script res://tools/check_mesh_quality.gd -- --part=3/3 ;;
 		# The street-fronts integrity gate (F, 2026-12-05): every house of game/data/street_fronts closed
 		# (no gap at the eaves or in a wall, seen level, from above and from below), its roof shut, nothing
 		# sticking out, no z-fight or floating part, inside its budget; a selftest proves each probe sees.

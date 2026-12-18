@@ -165,7 +165,9 @@ map                  smoke
 maptrack             quick
 markers              quick
 meet                 quick
-meshq                quick
+meshq1               quick
+meshq2               quick
+meshq3               quick
 messages             quick
 metropol             quick
 mixer                quick

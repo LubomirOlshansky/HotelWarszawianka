@@ -126,10 +126,16 @@ LANDMARK_SHARDS = SMOKE_SHARDS + [("landmarks", ["landmarks"], 2)]
 # The quick group's jobs.
 QUICK_PARTS = 3
 DEFAULT_STEP_SECONDS = 5
+# A quick step runs under verify.sh's 900 s step limit; one that reaches two thirds of it (600 s) must
+# be split by `check()` below. `meshq` ran 471 s in November, 890 s on 2026-12-18 (788 sites, one
+# step) and was cut on PR #1681 for code that never touched it: a step needs headroom for a slow
+# runner and for growth, so it is split before it gets there (verify.sh also WARNs at the same 2/3).
+STEP_LIMIT = 900
+STEP_BUDGET_SHARE = 2 / 3
 STEP_SECONDS: dict[str, int] = {
     # quick (15 s and over)
     "architecture": 24, "barrierlook": 51, "boatrace": 30, "callcards": 49, "chairrace": 150, "devflags": 25,
-    "drift": 77, "drift-event": 22, "edge": 16, "fans": 15, "hud": 27, "jobplay": 54, "meshq": 471,
+    "drift": 77, "drift-event": 22, "edge": 16, "fans": 15, "hud": 27, "jobplay": 54, "meshq1": 330, "meshq2": 400, "meshq3": 330,
     "packs": 17, "padel": 83, "placescripts": 108, "postpasses": 19, "racebench": 88, "raceline": 24,
     "raceplanner": 18, "rivals": 25, "sites": 39, "tapczan": 15, "turntable": 15,
     # the map groups split in parts
@@ -422,6 +428,17 @@ def check() -> int:
     if no_line:
         print("ci_tier: FAIL: tools/verify.sh has a case and tools/ci_steps.txt no line for: %s "
               "(add 'name group'; group `local` keeps a step out of CI)" % ", ".join(no_line))
+        return 1
+    # The time budget: no quick step may be listed (STEP_SECONDS) at two thirds of the step limit or more.
+    quick_names = {n for n, g, _f in lines if g == "quick"}
+    long_steps = sorted(n for n in quick_names if STEP_SECONDS.get(n, 0) > STEP_LIMIT * STEP_BUDGET_SHARE)
+    if long_steps:
+        print("ci_tier: FAIL: quick step(s) over %d s of the %d s step limit, split them like meshq1..3: %s"
+              % (STEP_LIMIT * STEP_BUDGET_SHARE, STEP_LIMIT, ", ".join(long_steps)))
+        return 1
+    stale = sorted(n for n in STEP_SECONDS if n not in names and n not in {"drape", "ground", "landmarks", "roads"})
+    if stale:
+        print("ci_tier: FAIL: STEP_SECONDS has no step for: " + ", ".join(stale))
         return 1
     in_ci = sum(len(v) for v in steps().values())
     print("ci_tier: OK (%d steps, %d in CI in %d groups, %d local)" % (len(names), in_ci, len(steps()), len(names) - in_ci))
