@@ -347,6 +347,8 @@ var padel_hand := false
 var padel_seed := 3
 ## --padel-bench=S: time S seconds of 3D padel play, print one line and quit (padel_door.gd bench).
 var padel_bench := 0.0
+## --padel-reel: with --padel-match --padel-3d the 3D match plays itself with no menus, lesson, intro or HUD (a clean frame for a Reel).
+var padel_reel := false
 var shisha_log := false
 var _shisha_auto := false
 var old_tram_flag := ""
@@ -1197,6 +1199,8 @@ func parse_with(args: PackedStringArray) -> void:
 			padel_flag = float(arg.trim_prefix("--padel-match="))
 		elif arg == "--padel-hall":
 			padel_hall = true
+		elif arg == "--padel-reel":
+			padel_reel = true
 		elif arg == "--padel-3d":
 			padel_3d = true
 		elif arg == "--padel-hand":
