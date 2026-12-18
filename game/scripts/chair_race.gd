@@ -1364,6 +1364,7 @@ func _make_floor3d(parent: Node) -> void:
 	floor3d.finished.connect(_on_finished)
 	floor3d.closed.connect(_on_closed)
 	floor3d.started.connect(_on_started)
+	floor3d.remember.connect(_floor38_keep)
 
 
 ## The view the race is on now (the payslip goes to it).
@@ -1391,6 +1392,7 @@ func _start_floor38() -> void:
 	floor3d.hold_card = bool(_opts.get("hold", false))
 	floor3d.best_lap = _floor38_best()
 	floor3d.after_hours = _after
+	floor3d.prefs = _floor38_prefs()
 	floor3d.mode = "trial" if _after else "cup"
 	floor3d.ghost = _ghost38().from_text(str(_keep(wallet).get(ghost_key("floor38"), ""))) if wallet != null else PackedByteArray()
 	var tt: float = float(wallet.call("best_time", ah_key("floor38"))) if wallet != null else -1.0
@@ -1405,6 +1407,22 @@ func _floor38_best() -> float:
 		return INF
 	var t: float = float(wallet.call("best_time", record_keys("floor38")[0]))
 	return t if t > 0.0 else INF
+
+
+## Circle Back's kept choices (floor.gd `remember`): only keys under "chair3d_", into [keep], saved now.
+func _floor38_keep(key: String, value: Variant) -> void:
+	if wallet != null and key.begins_with("chair3d_"):
+		wallet.call("keep_set", key, value)
+
+
+## The kept "chair3d_" values for floor.gd's `prefs` (the nickname, the alias, the rivals, the garage).
+func _floor38_prefs() -> Dictionary:
+	var out := {}
+	var k := _keep(wallet)
+	for key: String in k:
+		if key.begins_with("chair3d_"):
+			out[key] = k[key]
+	return out
 
 
 ## Circle Back's ghost codec (scripts/chair3d/ghost.gd), loaded only once floor 38 is in use (the gate:

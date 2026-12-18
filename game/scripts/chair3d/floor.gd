@@ -11,6 +11,9 @@ extends CanvasLayer
 signal started(again: bool)
 signal finished(result: Dictionary)
 signal closed
+## A choice to keep (the nickname, the garage's picks): the host writes it to wallet.gd's [keep] under `key`
+## (always "chair3d_..."), and hands the kept values back in `prefs` on the next open.
+signal remember(key: String, value: Variant)
 
 const Race := preload("res://scripts/chair3d/race.gd")
 const Clock := preload("res://scripts/chair3d/clock.gd")
@@ -27,6 +30,8 @@ const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
 const Menu := preload("res://scripts/chair3d/menu.gd")
 const Ghost := preload("res://scripts/chair3d/ghost.gd")
 const Words := preload("res://scripts/chair3d/words.gd")
+const AppealSheet := preload("res://scripts/chair3d/appeal_sheet.gd")
+const Appeal := preload("res://scripts/chair3d/appeal.gd")
 
 enum Phase {OFF, MENU, COUNT, RACE, COAST, CARD, PAUSED}
 
@@ -61,6 +66,12 @@ var mode := "cup"
 ## The Time Trial's ghost to race (ghost.gd bytes, the host's saved best; empty none) and its time.
 var ghost := PackedByteArray()
 var ghost_t := INF
+## Form 38A (appeal_sheet.gd), over the menu or an Appeal's card.
+var sheet: Control
+## The kept choices from the host ([keep] "chair3d_*": name, alias, duel, the garage's picks).
+var prefs := {}
+## The cup's rivals: Two challengers (sim `duel`) instead of the standard field.
+var duel := false
 ## After hours (21:00 on, chair_race.gd): RACE is the Time Trial against the ghost, the floor empty.
 var after_hours := false
 ## The Appeal's colleague benchmark ({name, ms, splits} from a CB1 code, appeal.js `readCode`; {} the first).
@@ -145,11 +156,16 @@ func _build() -> void:
 	hud.view = self
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(hud)
+	sheet = AppealSheet.new()
+	sheet.view = self
+	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sheet.visible = false
 	menu = Menu.new()
 	menu.view = self
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu.visible = false
 	_root.add_child(menu)
+	_root.add_child(sheet)
 
 
 ## Starts loading the art while the lift panel offers floor 38 (chair_race.gd), so the lobby is usually
@@ -176,6 +192,7 @@ func open() -> void:
 	menu.chair = chair
 	menu.best_lap = best_lap
 	menu.trial_best = ghost_t
+	duel = bool(prefs.get("chair3d_duel", false))
 	menu.after_hours = after_hours
 	menu.visible = true
 	hud.visible = false
@@ -238,6 +255,8 @@ func _drop_lobby() -> void:
 		lobby = null
 	if menu != null:
 		menu.visible = false
+	if sheet != null:
+		sheet.visible = false
 
 
 ## A race begins: a fresh grid, the countdown, then GO. `again` is a rematch from the card.
@@ -260,7 +279,7 @@ func start(seed_value := 0, again := false) -> void:
 		race = Race.new({"id": 0, "chair": 0, "kit": 0, "seed": APPEAL_SEED, "trial": true, "appeal": true})
 	else:
 		race = Race.new({"id": rider_id, "chair": 0 if trial else chair, "kit": 0 if trial else kit,
-				"seed": seed, "trial": trial})
+				"seed": seed, "trial": trial, "duel": duel and not trial})
 	clock = Clock.new(race)
 	_recorder = Ghost.new(rider_id, 0) if mode == "trial" else null
 	_ghost_r = null
@@ -556,6 +575,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if k.echo:
 			return
 		var code := k.physical_keycode if k.physical_keycode != 0 else k.keycode
+		if sheet != null and sheet.visible:
+			return  # Form 38A's fields take the keys
 		if phase == Phase.MENU:
 			if k.pressed:
 				var what := {KEY_ENTER: "race", KEY_SPACE: "race", KEY_ESCAPE: "leave", KEY_LEFT: "prev", KEY_A: "prev",
@@ -657,10 +678,48 @@ func _poll_pad() -> void:
 			clock.push(k, true)
 
 
-## A sheet over the menu or the card: "appeal" (the name and a colleague's code, or the code to send),
-## "garage" (Procurement), "board" (the Promotion List). Built in later steps; until then a no-op.
-func _sheet(_what: String) -> void:
-	pass
+## A sheet over the menu or the card: "appeal" (Form 38A: the name and a colleague's code, or the code of
+## the Appeal just run to send), "garage" (Procurement), "board" (the Promotion List).
+func _sheet(what: String) -> void:
+	match what:
+		"appeal":
+			var lap := {}
+			if phase == Phase.CARD and race != null and race.appeal:
+				lap = {"time": race.player().finish, "splits": race.player().splits.duplicate(), "goal": goal}
+			sheet.show_for(str(prefs.get("chair3d_name", "")), lap, alias(), duel)
+
+
+## The office alias an empty nickname rides under (nickname.js `officeAlias`), fixed per save.
+func alias() -> String:
+	if not prefs.has("chair3d_alias"):
+		prefs["chair3d_alias"] = Appeal.office_alias(randf())
+		remember.emit("chair3d_alias", prefs["chair3d_alias"])
+	return str(prefs["chair3d_alias"])
+
+
+## Form 38A's APPEAL NOW / SET MY TIME (appeal_sheet.gd): the nickname kept, one lap from the standing start.
+func appeal_go(name: String, benchmark: Dictionary) -> void:
+	if name != str(prefs.get("chair3d_name", "")) and name != alias():
+		prefs["chair3d_name"] = name
+		remember.emit("chair3d_name", name)
+	goal = benchmark
+	mode = "appeal"
+	if phase == Phase.CARD:
+		start(seed, true)
+	else:
+		start(0, false)
+
+
+## Form 38A's rivals switch: the cup races Two challengers (sim `duel`) or the standard field.
+func set_duel(on: bool) -> void:
+	duel = on
+	prefs["chair3d_duel"] = on
+	remember.emit("chair3d_duel", on)
+
+
+func sheet_closed() -> void:
+	if menu != null and phase == Phase.MENU:
+		menu.queue_redraw()
 
 
 ## The touch HUD's edge buttons (item, recover, nitro) arrive here as presses.

@@ -199,6 +199,94 @@
   "send_challenge": [
    "Wyślij wyzwanie",
    "Send challenge"
+  ],
+  "form_38a": [
+   "FORMULARZ 38A",
+   "FORM 38A"
+  ],
+  "appeal_reviewed": [
+   "Odwołanie rozpatrzone",
+   "Appeal reviewed"
+  ],
+  "benchmark_filed": [
+   "Wzorzec złożony",
+   "Benchmark filed"
+  ],
+  "s_got_your_promotion": [
+   "Twój awans poszedł do: %s.",
+   "%s got your promotion."
+  ],
+  "one_lap_to_appeal": [
+   "Jedno okrążenie na odwołanie.",
+   "One lap to appeal."
+  ],
+  "beat_the_benchmark": [
+   "Pobij wzorzec, żeby się odwołać.",
+   "Beat the benchmark to appeal."
+  ],
+  "set_a_time_and_challenge": [
+   "Ustaw czas i rzuć wyzwanie koledze.",
+   "Set a time and challenge a colleague."
+  ],
+  "appeal_rules": [
+   "Jedno okrążenie · Siatkowy roboczy · Fabryczny · Start z miejsca. Zwolnij przy dyrektorze albo trzymaj się lewej. Tylko trening.",
+   "One lap · Mesh task · Factory · Standing start. Coast for the director or stay left. Practice only."
+  ],
+  "your_nickname": [
+   "Twój pseudonim",
+   "Your nickname"
+  ],
+  "code_for_a_colleague": [
+   "Kod dla kolegi",
+   "Code for a colleague"
+  ],
+  "have_a_challenge_code": [
+   "Masz kod wyzwania?",
+   "Have a challenge code?"
+  ],
+  "use_a_nickname": [
+   "Pseudonim: od 3 do 18 znaków.",
+   "Use a 3–18 character nickname."
+  ],
+  "code_does_not_match": [
+   "Ten kod nie pasuje do tej trasy.",
+   "That code does not match this course."
+  ],
+  "share_only_with": [
+   "Wyślij tylko temu, komu chcesz.",
+   "Share only with the colleague you choose."
+  ],
+  "race_again": [
+   "Jeszcze raz",
+   "Race again"
+  ],
+  "appeal_now": [
+   "Odwołaj się",
+   "Appeal now"
+  ],
+  "set_my_time": [
+   "Ustaw mój czas",
+   "Set my time"
+  ],
+  "copy_challenge_code": [
+   "Kopiuj kod",
+   "Copy challenge code"
+  ],
+  "cup_rivals": [
+   "Rywale w pucharze",
+   "Cup rivals"
+  ],
+  "two_challengers": [
+   "Dwóch pretendentów",
+   "Two challengers"
+  ],
+  "standard": [
+   "Standard",
+   "Standard"
+  ],
+  "copied_choose_who": [
+   "Skopiowano. Wybierz, komu wysłać.",
+   "Copied. Choose who to send it to."
   ]
  },
  "lists": {

@@ -5,7 +5,7 @@ extends SceneTree
 ##   ... --fixed-fps 60 ... -- --nosave --out=DIR --view [--at=...] [--touch] [--menu]: the whole floor view (--menu: the lobby menu, no pilot) (floor.gd: HUD,
 ##   countdown, card) in wall time from its start, the pilot on slot 0; --touch shows the touch pads;
 ##   --mode=trial|appeal the web game's solo modes (trial: --ghost=FILE races a ghost.gd stream saved by
-##   --save-ghost=FILE of an earlier run).
+##   --save-ghost=FILE of an earlier run); with --menu, --sheet=appeal|garage|board opens a sheet (--code=CB1-… in Form 38A).
 ## Prints `shot_chair3d: <file>` for each frame and `shot_chair3d: OK`.
 
 const Race := preload("res://scripts/chair3d/race.gd")
@@ -47,7 +47,7 @@ func _init() -> void:
 				_floor.mode = a.trim_prefix("--mode=")
 			elif a.begins_with("--ghost="):
 				_floor.ghost = FileAccess.get_file_as_bytes(a.trim_prefix("--ghost="))
-				_floor.ghost_t = 999.0
+				_floor.ghost_t = INF
 			elif a.begins_with("--save-ghost="):
 				var path := a.trim_prefix("--save-ghost=")
 				_floor.finished.connect(func(r: Dictionary) -> void:
@@ -56,6 +56,11 @@ func _init() -> void:
 		if "--menu" in OS.get_cmdline_user_args():
 			_floor.auto = ""
 			_floor.open()
+			for a in OS.get_cmdline_user_args():
+				if a.begins_with("--sheet="):  # a sheet over the menu: appeal (Form 38A), garage, board
+					_floor.press(a.trim_prefix("--sheet="))
+				elif a.begins_with("--code="):
+					_floor.sheet._code.text = a.trim_prefix("--code=")
 		else:
 			_floor.start(seed)
 		if "--touch" in OS.get_cmdline_user_args():
