@@ -530,14 +530,15 @@ func _on_finished(r: Dictionary) -> void:
 	if _visit:
 		# One save for the whole settlement (audit, #1692): the records, the ghost (up to ~53 KB of text), the
 		# medals and the floor's own kept values land together.
-		if wallet != null:
+		var hold := wallet != null and wallet.has_method("hold_save")  # test wallets have no batching
+		if hold:
 			wallet.call("hold_save")
 		var keep_v: Variant = r.get("keep", {})
 		if keep_v is Dictionary:
 			for key: Variant in keep_v:
 				_floor38_keep(str(key), (keep_v as Dictionary)[key])
 		_visit_finished(r)
-		if wallet != null:
+		if hold:
 			wallet.call("release_save")
 		return
 	var done := bool(r.get("finished", false))
