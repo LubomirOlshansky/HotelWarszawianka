@@ -11,3 +11,7 @@
 ## Roadmap
 
 - added: "Opening and story: Kebabulo re-rings and STORY callback"
+
+## Decisions
+
+- ADR-0027
