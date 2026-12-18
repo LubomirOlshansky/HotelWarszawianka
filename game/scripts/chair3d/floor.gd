@@ -22,6 +22,8 @@ const Sfx := preload("res://scripts/sfx.gd")
 const Access := preload("res://scripts/access.gd")
 const Sound := preload("res://scripts/chair3d/sound.gd")
 const LobbyRoom := preload("res://scripts/chair3d/lobby_room.gd")
+const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
+const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
 const Menu := preload("res://scripts/chair3d/menu.gd")
 
 enum Phase {OFF, MENU, COUNT, RACE, COAST, CARD, PAUSED}
@@ -48,6 +50,9 @@ var chair := 0
 var kit := 0
 ## A test pilot for slot 0 (pilots.gd mode: "fast", "drift", "ordinary"); "" the player's hands.
 var auto := ""
+## Features turned off by the `--chairs=...:off:a+b` dev flag, to find what a phone's GPU driver chokes on
+## (the A56 freeze, 2026-12-18): msaa, shadow, fog, cloth, anim (the lobby stands still), view (no 3D drawn).
+var off := PackedStringArray()
 ## A scripted card stays up (shots) instead of waiting for a button.
 var hold_card := false
 
@@ -67,6 +72,12 @@ var menu: Control
 ## A race has run since the lift came up: the next one from the menu is a rematch.
 var _raced := false
 var _menu_t := 0.0
+var _menu_frames := 0
+## The art is loading on worker threads (open); the lobby and races wait for it.
+var _loading := false
+## A start asked for while the art loaded: [seed, again].
+var _start_after := []
+var _beat := 0
 ## Frame times (ms) and draw calls of the race's frames, for the result's `frames` (the bench line).
 var _frame_ms := PackedFloat32Array()
 var _draws := 0
@@ -121,17 +132,26 @@ func _build() -> void:
 	_root.add_child(menu)
 
 
+## Starts loading the art while the lift panel offers floor 38 (chair_race.gd), so the lobby is usually
+## ready when the lift arrives.
+func warm() -> void:
+	SharedArt.request_all()
+	if phase == Phase.OFF and not SharedArt.ready():
+		set_process(true)
+
+
 ## The lift opens on floor 38: the lobby with the menu, where RACE starts a race and LIFT DOWN leaves.
+## The first visit loads the art on worker threads first (shared_art.gd `request_all`: on the main thread
+## Godot 4.7.2 can deadlock); the menu shows the loading and RACE waits for it.
 func open() -> void:
 	if _root == null:
 		_build()
 	_drop_race()
-	if lobby == null:
-		lobby = LobbyRoom.new()
-		_vp.add_child(lobby)
-	lobby.t = 0.0
-	lobby.opening = 0.0
-	lobby.seat(rider_id, chair)
+	SharedArt.request_all()
+	_loading = not SharedArt.ready()
+	menu.loading = SharedArt.poll() if _loading else -1.0
+	if not _loading:
+		_show_lobby()
 	menu.rider_id = rider_id
 	menu.chair = chair
 	menu.best_lap = best_lap
@@ -145,9 +165,39 @@ func open() -> void:
 	visible = true
 	phase = Phase.MENU
 	_menu_t = 0.0
+	_menu_frames = 0
 	_release()
 	set_process(true)
 	menu.queue_redraw()
+
+
+## The `off` flag's features, applied to what the viewport holds now (the lobby, or the race's stage).
+func _apply_off() -> void:
+	if off.is_empty():
+		return
+	if "msaa" in off:
+		_vp.msaa_3d = Viewport.MSAA_DISABLED
+	if "view" in off:
+		_view.visible = false
+	for n: Node in _vp.find_children("*", "Light3D", true, false):
+		if "shadow" in off:
+			(n as Light3D).shadow_enabled = false
+	for n: Node in _vp.find_children("*", "WorldEnvironment", true, false):
+		if "fog" in off and (n as WorldEnvironment).environment != null:
+			(n as WorldEnvironment).environment.fog_enabled = false
+	RiderRig.cloth_off = "cloth" in off
+	print("chairs3d: off %s" % ",".join(off))
+
+
+## The lobby's room, built once the art is held.
+func _show_lobby() -> void:
+	if lobby == null:
+		lobby = LobbyRoom.new()
+		_vp.add_child(lobby)
+	lobby.t = 0.0
+	lobby.opening = 0.0
+	lobby.seat(rider_id, chair)
+	_apply_off()
 
 
 func _drop_race() -> void:
@@ -172,6 +222,12 @@ func _drop_lobby() -> void:
 func start(seed_value := 0, again := false) -> void:
 	if _root == null:
 		_build()
+	if not SharedArt.ready():
+		# The art is still loading (open): the race starts when it is in.
+		if phase == Phase.OFF:
+			open()
+		_start_after = [seed_value, again]
+		return
 	seed = seed_value if seed_value != 0 else randi() % 1000000 + 1
 	_again = again or _raced
 	_raced = true
@@ -187,7 +243,13 @@ func start(seed_value := 0, again := false) -> void:
 		stage.queue_free()
 	stage = Stage.new()
 	_vp.add_child(stage)
+	_apply_off()
+	var t0 := Time.get_ticks_msec()
+	stage.trace = auto != ""
+	stage.skip = off
 	stage.build(race)
+	if auto != "":
+		print("chairs3d: stage built in %d ms" % (Time.get_ticks_msec() - t0))
 	result = {}
 	slip = {}
 	if DisplayServer.is_touchscreen_available():
@@ -257,6 +319,16 @@ func again() -> void:
 
 
 func _process(dt: float) -> void:
+	if phase == Phase.OFF:
+		# Warming (`warm`): the art loads while the lift panel is up.
+		SharedArt.poll()
+		if SharedArt.ready():
+			set_process(false)
+		return
+	if auto != "":
+		_beat += 1
+		if _beat % 120 == 0:
+			print("chairs3d: frame %d, phase %d, %.1f ms" % [_beat, phase, dt * 1000.0])  # the test pilot's heartbeat
 	if phase == Phase.MENU:
 		_menu_step(dt)
 		return
@@ -303,8 +375,27 @@ func _process(dt: float) -> void:
 
 ## The lobby turns while the menu waits; a test pilot races once from it, then takes the lift down.
 func _menu_step(dt: float) -> void:
+	if _loading:
+		_menu_t += dt
+		menu.loading = SharedArt.poll()
+		menu.queue_redraw()
+		if not SharedArt.ready():
+			return
+		_loading = false
+		menu.loading = -1.0
+		if auto != "":
+			print("chairs3d: art in after %d ms in the lobby" % roundi(_menu_t * 1000.0))
+		_show_lobby()
+		_menu_t = 0.0
+		if not _start_after.is_empty():
+			start(_start_after[0], _start_after[1])
+			_start_after = []
+			return
 	_menu_t += dt
-	if lobby != null:
+	_menu_frames += 1
+	if auto != "" and _menu_frames <= 5:
+		print("chairs3d: menu frame %d" % _menu_frames)  # a test pilot's heartbeat (a phone that hangs stops here)
+	if lobby != null and not "anim" in off:
 		var aspect := _vp.size.x / maxf(1.0, float(_vp.size.y))
 		lobby.step(dt, aspect)
 	if auto != "" and _menu_t >= AUTO_MENU_S:
@@ -512,7 +603,8 @@ func press(what: String) -> void:
 				leave()
 			"prev", "next":
 				rider_id = posmod(rider_id + (1 if what == "next" else -1), 10)
-				lobby.seat(rider_id, chair)
+				if lobby != null:
+					lobby.seat(rider_id, chair)
 				menu.rider_id = rider_id
 				menu.queue_redraw()
 		return

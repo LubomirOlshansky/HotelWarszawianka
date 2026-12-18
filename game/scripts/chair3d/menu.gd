@@ -21,6 +21,8 @@ var rider_id := 8
 var chair := 0
 ## The fastest floor 38 lap on this phone (seconds), or INF before the first.
 var best_lap := INF
+## How much of the art is in while floor.gd loads it (0..1), or -1 once the lobby stands: RACE waits.
+var loading := -1.0
 ## Pressed rectangles by action, rebuilt each draw.
 var _hits := {}
 var _k := 1.0
@@ -64,7 +66,13 @@ func _draw() -> void:
 	draw_string(_bold, Vector2(x, y + 128 * k), Words.w("one_promotion_eight_applicants"),
 		HORIZONTAL_ALIGNMENT_LEFT, right - x, int(8.5 * k), INK)
 	var race := Rect2(x, y + 146 * k, right - x, 46 * k)
-	_button(race, Words.w("race") + "  ›", DEEP, PAPER, "race", 20)
+	if loading >= 0.0:
+		draw_rect(race, Color(DEEP, .35))
+		draw_rect(Rect2(race.position, Vector2(race.size.x * clampf(loading, 0.0, 1.0), race.size.y)), DEEP)
+		draw_string(_bold, race.position + Vector2(0, race.size.y * .5 + 6 * k), pl("WCHODZIMY NA PIĘTRO… %d %%", "STEPPING IN… %d %%") % roundi(loading * 100.0),
+			HORIZONTAL_ALIGNMENT_CENTER, race.size.x, int(13 * k), PAPER)
+	else:
+		_button(race, Words.w("race") + "  ›", DEEP, PAPER, "race", 20)
 	var lift := Rect2(x, y + 202 * k, right - x, 34 * k)
 	draw_line(Vector2(x, lift.position.y - 4 * k), Vector2(right, lift.position.y - 4 * k), Color(INK, .18), maxf(1.0, k * .6))
 	_button(lift, Words.w("lift_down"), PAPER, INK, "leave", 13, true)
