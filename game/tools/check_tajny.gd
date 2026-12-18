@@ -884,10 +884,10 @@ func _first_call_with_unfinished_lesson() -> void:
 			jobs._order = {"first": true}
 			jobs.drop(true)
 			hud._relayout()
-			_expect(hud._toast_box.is_visible_in_tree() and hud._toast.text == Lang.pick(Jobs.QUIET_WORDS[0], Jobs.QUIET_WORDS[1]),
-					"the cancellation toast is visible as soon as the order closes")
-			_tick_tajny(t, Tajny.AFTER_WIN)
-			_expect(t.idle() and not hud.call_showing(), "the call waits during the opening control grace")
+			# F 18 Dec: the production opening drops the first order for good, so no "the kebab waits"
+			# toast; Kebabulo's call is the next thing the player hears.
+			_expect(not (hud._toast_box.is_visible_in_tree() and hud._toast.text == Lang.pick(Jobs.QUIET_WORDS[0], Jobs.QUIET_WORDS[1])),
+					"a governed cancellation retires the order without the wait toast")
 		guide._lesson_frame(0.1)
 		var saved := _opening_reload(w)
 		var outcome := Wallet.FIRST_WIN_PAID if paid else Wallet.FIRST_WIN_SKIPPED

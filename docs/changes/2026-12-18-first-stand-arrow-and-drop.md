@@ -1,0 +1,1 @@
+- The first kebab stand is marked as soon as you start driving. If you leave it behind or abandon the delivery, the tour ends and the stand returns to regular orders.

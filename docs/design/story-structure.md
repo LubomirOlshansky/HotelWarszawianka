@@ -61,6 +61,14 @@ F 2026-11-26 named five; on 2026-11-27 F added Smoła ("a strong quest"), so it 
   it, at the old guide's end or any job. `qseen_<id>` makes an old save's chapters count once,
   quietly, with no rewards.
 
+## The first stand
+
+GO shows the stand objective and minimap route right away. The short delivery is optional.
+Leaving the stand area before pickup, timing out while driving with the controls lesson
+inactive, cancelling or stalling the order, or choosing SKIP TOUR retires it for this career.
+The stand then takes regular orders, and Kebabulo remains the first story invitation. The
+opening rules and thresholds are in [The first ten minutes](../architecture/first-ten-minutes.md).
+
 ## The clock
 
 The game day runs at 30x. Inside a story chapter or a side questline the clock runs at real time
