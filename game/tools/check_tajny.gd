@@ -818,8 +818,11 @@ func _first_call() -> void:
 
 func _first_call_with_unfinished_lesson() -> void:
 	for paid: bool in [true, false]:
+		var vp := SubViewport.new()
+		vp.size = Vector2i(1266, 585)
+		root.add_child(vp)
 		var hud := Hud.new()
-		root.add_child(hud)
+		vp.add_child(hud)
 		var dlg := Dialogue.new()
 		root.add_child(dlg)
 		var w := SaveWallet.new()
@@ -831,7 +834,7 @@ func _first_call_with_unfinished_lesson() -> void:
 		director.add(t)
 		var guide := First10.new()
 		var ctx := First10.GameCtx.new()
-		ctx.flags = {"first10_flag": false, "autopilot": false, "show_title": true,
+		ctx.flags = {"first10_flag": false, "opening_drive": false, "autopilot": false, "show_title": true,
 				"end_card_flag": false, "first_race_flag": false, "no_hints": false}
 		var car := Car.new()
 		var jobs := Jobs.new()
@@ -846,7 +849,10 @@ func _first_call_with_unfinished_lesson() -> void:
 		guide._controls_pick(0)
 		guide._lesson_frame(0.1)
 		var exit := "payout" if paid else "cancellation"
-		_expect(hud.lesson_step() == 0 and not hud.call_attention_ok(), "the real opening gate sees the coach before " + exit)
+		_expect(hud.lesson_step() == 0 and not hud.ring_ok(), "the real opening gate holds during the lesson before " + exit)
+		if paid:
+			# A normal delivery takes longer than the opening control grace.
+			hud.messages.control_tick(hud.messages.OPENING_CONTROL_S)
 		var writes := w.saved.size()
 		if paid:
 			jobs.first_receipt_changed.emit(true)
@@ -866,7 +872,7 @@ func _first_call_with_unfinished_lesson() -> void:
 			_expect(hud._toast_box.is_visible_in_tree() and hud._toast.text == Lang.pick(Jobs.QUIET_WORDS[0], Jobs.QUIET_WORDS[1]),
 					"the cancellation toast is visible as soon as the order closes")
 			_tick_tajny(t, Tajny.AFTER_WIN)
-			_expect(t.idle() and not hud.call_showing(), "the call waits while the cancellation toast is showing")
+			_expect(t.idle() and not hud.call_showing(), "the call waits during the opening control grace")
 		guide._lesson_frame(0.1)
 		var saved := _opening_reload(w)
 		var outcome := Wallet.FIRST_WIN_PAID if paid else Wallet.FIRST_WIN_SKIPPED
@@ -879,15 +885,21 @@ func _first_call_with_unfinished_lesson() -> void:
 			_expect(t.idle(), "the real HUD still waits for the receipt")
 			jobs.first_receipt_changed.emit(false)
 		else:
+			hud.messages.control_tick(hud.messages.OPENING_CONTROL_S)
 			# Let the short cancellation toast finish its normal reading time.
 			for frame in 60:
 				hud._frame(0.25)
 			_expect(not hud._toast_box.is_visible_in_tree(), "the cancellation toast expires")
-		_expect(hud.coach_up() == "" and hud.call_attention_ok(), "the coach releases the opening gate after " + exit)
-		_tick_tajny(t, Tajny.AFTER_WIN)
-		_expect(t.phase == Tajny.Phase.RING and hud.call_showing(), "Kebabulo rings through the real HUD after " + exit)
+		_expect(hud.coach_up() == "" and hud.ring_ok(), "free control allows the ring after " + exit)
+		if paid:
+			_check_driving_ring(t, hud, w)
+		else:
+			_tick_tajny(t, Tajny.AFTER_WIN)
+			_expect(t.phase == Tajny.Phase.RING and hud.call_showing(), "Kebabulo rings through the real HUD after " + exit)
 		if paid:
 			hud._press_card(1)
+			hud.set_speed(0)
+			hud._frame(hud.messages.STOP_TIME)
 			guide._on_panel("tips_replay", 1)
 			guide._lesson_frame(0.1)
 			_expect(hud.lesson_step() == 0, "HOW TO PLAY can replay the lesson after settlement")
@@ -899,8 +911,29 @@ func _first_call_with_unfinished_lesson() -> void:
 		jobs.free()
 		car.free()
 		dlg.free()
-		hud.free()
+		vp.free()
 		w.free()
+
+
+## The receipt is closed. Sample road speed through the real HUD with a tip submitted every ten seconds.
+func _check_driving_ring(t: Tajny, hud: Hud, w: SaveWallet) -> void:
+	hud.set_speed(50)
+	t.vehicle = func() -> Array: return [Vector3.ZERO, 50.0, false]
+	for half_second in 24:
+		if half_second % 20 == 0:
+			hud.spotlight("minimap", Lang.pick("Dotknij mapy", "Tap the map"), 11.0)
+		hud._frame(0.5)
+		if half_second == 0:
+			_expect(hud.spotlight_target() == "minimap", "the driving tip reached the real HUD at 50 km/h")
+		_tick_tajny(t, 0.5)
+		hud._relayout()
+		if t.phase == Tajny.Phase.RING and hud.card_is(t) and hud.call_visible():
+			break
+	var saved := _opening_reload(w)
+	_expect(t.phase == Tajny.Phase.RING and hud.card_is(t) and hud.call_visible()
+			and StoryArc.presented(saved.intro, StoryArc.TAJNY_KEY) and not saved.keep.has(Tajny.WIN_CALL_KEY),
+			"paid first win rings visibly within 12 seconds at 50 km/h with tips and saves the presentation")
+	saved.free()
 
 
 ## Keep the acceptance and quit paths real without requiring a city kerb in this fixture.

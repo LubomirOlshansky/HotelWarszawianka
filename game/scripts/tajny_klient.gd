@@ -680,9 +680,9 @@ func chapter_skipped() -> void:
 	opening_skipped.emit()
 
 
-## The initial call uses the reading and attention gate.
+## The first-win clock uses ring admission because its delay and offer priority are owned here.
 func _call_gate() -> bool:
-	return hud == null or not hud.has_method("call_attention_ok") or bool(hud.call_attention_ok())
+	return hud == null or not hud.has_method("ring_ok") or bool(hud.ring_ok())
 
 
 ## The chapter left mid-way resumes once the player has been free RESUME_SETTLE s (twice a second

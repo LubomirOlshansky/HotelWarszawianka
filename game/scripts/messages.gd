@@ -475,11 +475,18 @@ func _update_attention() -> void:
 				_missed(q)
 
 
-## An automatic caller with its own spacing (the opening) still needs a free reading slot.
+## Reading admission combines the opening's single slot with the current caption budget.
 func attention_ok() -> bool:
 	if _exclusive_opening() and (_decision_up or not _active.is_empty()):
 		return false
 	return attention == STOPPED or spent + _reserved < int(BUDGET[attention])
+
+
+## A ringing card waits for free play outside the opening holds and live turns. Callers own
+## their pacing and ground rules, and the caption budget stays available for reading decisions.
+func ring_ok() -> bool:
+	return context == FREE and not nav_turn_waiting() and not _decision_up \
+			and not _opening_receipt and not guided and _control_s >= OPENING_CONTROL_S
 
 
 ## Status meters and navigation stay visible. A competing caption takes the explanatory line.
@@ -566,7 +573,7 @@ func request(req: Dictionary) -> int:
 	_sync_opening_decision()
 	var channel: String = req.get("channel", "")
 	if channel == "call":
-		return SHOW if attention_ok() and offer_ok() and clock - _call_at >= gap_now() else DEFER
+		return SHOW if ring_ok() and offer_ok() and clock - _call_at >= gap_now() else DEFER
 	if not EXPIRY.has(channel):
 		push_warning("messages.gd: unknown caption channel " + channel)
 		return DROP
