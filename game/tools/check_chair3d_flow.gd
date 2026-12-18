@@ -52,6 +52,21 @@ func _gate() -> void:
 			_fails.append("floor 38 not offered at %s" % Tiers.NAMES[level])
 	if ChairRace.offers_3d(false, Tiers.ULTRA):
 		_fails.append("floor 38 offered with the setting off")
+	# The level is read when the panel opens, not at the join: a phone Auto drops to Low after the join
+	# offers floor 45 only (audit, PR 1671).
+	var level := [Tiers.HIGH]
+	var quality := func() -> int: return level[0]
+	var st := {"chairs_3d": true}
+	if not ChairRace.floors_now(st, quality):
+		_fails.append("floor 38 not offered at High with the setting on")
+	for low in [Tiers.LOW, Tiers.MEDIUM]:
+		level[0] = low
+		if ChairRace.floors_now(st, quality):
+			_fails.append("floor 38 still offered after the level dropped to %s: the gate must be read when the panel opens" % Tiers.NAMES[low])
+	level[0] = Tiers.ULTRA
+	st["chairs_3d"] = false
+	if ChairRace.floors_now(st, quality):
+		_fails.append("floor 38 offered with the setting switched off after the join")
 	var src := FileAccess.get_file_as_string("res://scripts/chair_race.gd")
 	if src.contains("preload(\"res://scripts/chair3d") or src.contains("preload(\"res://art/chair3d"):
 		_fails.append("chair_race.gd preloads the 3D floor: it must load only after the gate")

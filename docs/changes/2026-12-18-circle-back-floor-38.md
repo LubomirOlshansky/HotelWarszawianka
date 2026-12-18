@@ -7,3 +7,6 @@
 
 ## Roadmap
 - added: "Circle Back on floor 38: garage, Appeal, Time Trial, After Hours ghost, then the 2D race retires"
+
+## Decisions
+- none: the tier gate is a feature's own switch on the existing quality levels (`GameCtx.quality` hands main.gd's level to activities, no new tier or budget); floor 38 on by default from High up, Low and Medium keep floor 45 (release thread 2026-12-18)

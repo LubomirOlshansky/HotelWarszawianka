@@ -138,8 +138,12 @@ var floor3d: CanvasLayer
 ## The floor this race is on (45 pixel, 38 the 3D one) and whether floor 38 is offered.
 var _floor_no := 45
 var _three_d := false
-## The graphics level at install (tiers.gd), for the gate when the setting is switched on later.
-var _level := 2
+## The graphics level in use (main.gd `quality`, tiers.gd) and the settings: the gate is read each time the
+## lift's panel opens, so a phone whose Auto drops to Medium after the join offers floor 45 only.
+var _quality: Callable
+var _settings: Variant
+## Where the 3D floor's view goes when it is first needed (the HUD's parent).
+var _parent: Node
 var sfx: Node
 var world_node: Node3D
 var _car_body: Node3D
@@ -207,11 +211,21 @@ func install(ctx: GameCtx) -> bool:
 	dialogue = ctx.dialogue
 	graph = ctx.graph
 	_opts = parse(_flag)
-	var st: Variant = ctx.settings
-	var level: int = int(ctx.quality.call()) if ctx.quality.is_valid() else Tiers.HIGH
-	_level = level
-	_three_d = offers_3d(st != null and "chairs_3d" in st and bool(st.get("chairs_3d")), level) or int(_opts.get("floor", 0)) == 38
+	_settings = ctx.settings
+	_quality = ctx.quality
+	_three_d = int(_opts.get("floor", 0)) == 38
 	return true
+
+
+## Floor 38 offered now: the flag's `floor:38`, or the setting on at the level in use (High and up).
+func floors_on() -> bool:
+	return _three_d or floors_now(_settings, _quality)
+
+
+## The gate as it stands now: the settings' `chairs_3d` and the level `quality` returns at this call.
+static func floors_now(settings: Variant, quality: Callable) -> bool:
+	var on: bool = settings != null and "chairs_3d" in settings and bool(settings.get("chairs_3d"))
+	return offers_3d(on, int(quality.call()) if quality.is_valid() else Tiers.HIGH)
 
 
 ## Circle Back's floor 38 is offered when the setting is on and the phone draws at High or above;
@@ -299,6 +313,7 @@ func setup(world: Node3D) -> void:
 			wallet.call("keep_set", "chair_skin", id))
 	lobby.bye_done.connect(_bye_done)
 	lobby.floor_pressed.connect(_on_floor_pressed)
+	_parent = parent
 	if _three_d:
 		_make_floor3d(parent)
 	hud.context_pressed.connect(func(who: String) -> void:
@@ -310,10 +325,7 @@ func setup(world: Node3D) -> void:
 	if panel is Control and (panel as Control).has_signal("changed"):
 		(panel as Control).connect("changed", func(key: String, _v: Variant) -> void:
 			if key == "chairs":
-				_ask_in.call_deferred()
-			elif key == "chairs_3d" and int(_v) == 1 and floor3d == null and offers_3d(true, _level):
-				_three_d = true
-				_make_floor3d(parent))
+				_ask_in.call_deferred())
 
 
 ## Queue the flag start after the join so the director can wait for camera control.
@@ -818,11 +830,14 @@ func _show_lobby() -> void:
 	var rw := Lang.pick(str(race[0]), str(race[1]))
 	if rw.contains("%d"):
 		rw = rw % _fund()
+	var floors := floors_on()
+	if floors and floor3d == null:
+		_make_floor3d(_parent)  # the first time the panel may offer it: no 3D asset is read before
 	lobby.pt = race_view.pt
 	lobby.hour = float(clock.call()) if clock.is_valid() else 12.0
 	lobby.show_lobby({"line": _guard(tag), "open": open_leagues(wallet), "league": _picked, "race": rw,
 			"bonus": [maxi(0, slots - used), slots], "night": night, "medals": medals_of(wallet), "skin": skin_of(wallet),
-			"skins": skin_rows(wallet), "floors": floor3d != null, "floor": int(k.get("chair_floor", 45))})
+			"skins": skin_rows(wallet), "floors": floors, "floor": int(k.get("chair_floor", 45))})
 	if bool(_opts.get("skins", false)):
 		lobby.show_skins(true)
 	if _auto():
@@ -1348,7 +1363,7 @@ func _active_view() -> Node:
 func _on_floor_pressed(floor_no: int, league: String) -> void:
 	if phase != Phase.RUN or not _visit:
 		return
-	_floor_no = 38 if floor_no == 38 and floor3d != null else 45
+	_floor_no = 38 if floor_no == 38 and floor3d != null and floors_on() else 45
 	if wallet != null:
 		wallet.call("keep_set", "chair_floor", _floor_no)
 	_log("floor: %d" % _floor_no)

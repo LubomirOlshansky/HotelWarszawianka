@@ -81,6 +81,13 @@ var _lines := PackedFloat32Array()
 var _cs := PackedFloat32Array()
 var _sn := PackedFloat32Array()
 var _cloth_on := false
+## The sleeves' GPU buffer is made once (dynamic) and then rewritten in place: positions every swept
+## frame, normals every NORMAL_EVERY-th (staggered per rider), so no buffer is made per frame (audit, PR 1671).
+const NORMAL_EVERY := 3
+var _gpu_ready := false
+var _nor_at := 0
+var _nb := PackedByteArray()
+var _frame := 0
 
 
 ## Employee `rider_id` seated on chair `chair`: the owner's art has each employee on the stock chair
@@ -467,7 +474,8 @@ func _build_cloth() -> void:
 	_rest_pose()
 	for i in count:
 		_col[i] = colours.get(Vector3i((_pos[i] * 2.0).round()), fallback)
-	_upload()
+	_frame = int(get_instance_id() % NORMAL_EVERY)
+	_upload(true)
 
 
 ## The pose the owner's art was exported in (rider.js ends with `update({seat:0,lean:0,v:0,phase:0},0,0)`).
@@ -478,7 +486,15 @@ func _rest_pose() -> void:
 	_cloth_on = keep
 
 
-func _upload() -> void:
+func _upload(full := false) -> void:
+	if _gpu_ready and not full:
+		var rid := _mesh.get_rid()
+		RenderingServer.mesh_surface_update_vertex_region(rid, 0, 0, _pos.to_byte_array())
+		_frame += 1
+		if _frame % NORMAL_EVERY == 0:
+			_pack_normals()
+			RenderingServer.mesh_surface_update_vertex_region(rid, 0, _nor_at, _nb)
+		return
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _pos
@@ -486,10 +502,25 @@ func _upload() -> void:
 	arrays[Mesh.ARRAY_COLOR] = _col
 	arrays[Mesh.ARRAY_INDEX] = _idx
 	_mesh.clear_surfaces()
-	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
+	var format := _mesh.surface_get_format(0)
+	_nor_at = RenderingServer.mesh_surface_get_format_offset(format, _pos.size(), Mesh.ARRAY_NORMAL)
+	if full:
+		var vb: PackedByteArray = RenderingServer.mesh_get_surface(_mesh.get_rid(), 0)["vertex_data"]
+		_nb = vb.slice(_nor_at)  # the normals and tangents, read back once
+		_gpu_ready = _nb.size() == _pos.size() * 8
 	if _material != null:
 		_mesh.surface_set_material(0, _material)
 	_mesh.custom_aabb = AABB(Vector3(-1050, -850, -1190), Vector3(2100, 2100, 2100))
+
+
+## The normals as the vertex buffer holds them: after the positions, each vertex's normal and tangent
+## interleaved (8 bytes), the normal octahedral as two 16-bit unorm values (`Vector3.octahedron_encode`);
+## `_nb` keeps the tangents the full upload wrote and only the normals are rewritten.
+func _pack_normals() -> void:
+	for i in _nor.size():
+		var e := _nor[i].octahedron_encode()
+		_nb.encode_u32(i * 8, clampi(int(e.x * 65535.0), 0, 65535) | (clampi(int(e.y * 65535.0), 0, 65535) << 16))
 
 
 ## A rider standing still, for the rest pose.
