@@ -3393,6 +3393,8 @@ func show_call(who: String, about: String, accent: Color, about_en := "", face :
 	_close_history()
 	accent = Access.tint(accent)  # colour-safe (access.gd)
 	_card.hide()  # the previous card's placement cannot expose a new call
+	_card_scrim.set_meta("on", false)  # a dimmed receipt's flag must not dim the call (code review 18 Dec)
+	_card_scrim.visible = false
 	_card_owner = null  # as show_card: a new call is nobody's until own_card
 	_card_optional = false
 	_card_pad_index = -1
