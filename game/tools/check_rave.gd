@@ -410,13 +410,14 @@ func _check_parked(live: Rave, g: LaneGraph, origin: Array) -> void:
 	var p := Rave.new()
 	for field: String in ["hud", "dialogue", "wallet", "invites", "map", "graph", "radio", "origin"]:
 		p.set(field, live.get(field))
-	p.city_sounds = Fakes.CitySounds.new()
 	p.vehicle = live.vehicle
 	p.focus = live.focus
 	p.calendar = live.calendar
 	var pw := Node3D.new()
 	root.add_child(pw)
 	pw.add_child(p)
+	p.city_sounds = Fakes.CitySounds.new()
+	pw.add_child(p.city_sounds)  # in the tree, so pw.free() frees it (no leaked instance)
 	p.setup(pw, 7)
 	p.set_process(false)
 	_ok(p.spots.is_empty() and not p.smola.is_empty(), "parked: no secret spots, Smoła still found")
