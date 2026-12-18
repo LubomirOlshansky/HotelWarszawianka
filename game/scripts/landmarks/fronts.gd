@@ -786,12 +786,15 @@ func _build_lawrynowicz(site: Dictionary) -> void:
 		_lbox(5.2 + k * (width - 10.4) / 13.0, -0.5, 0.03, 0.03, g + LW_EAVE + 0.1, g + LW_EAVE + 1.0, LW_IRON)
 const U47_S := Vector2(-60.0, 788.5)
 const U47_N := Vector2(-63.4, 769.7)
-const U47_BASE := Color("#5a5d5f")
-const U47_TRIM := Color("#7c7f80")
-const U47_FRAME := Color("#e4e0d6")
+const U47_BASE := Color("#a6a194")  ## the two lower storeys' grey stone
+const U47_TRIM := Color("#d3cebf")
+const U47_FRAME := Color("#e8e4d8")
 const U47_GLASS := Color("#2b343c")
 const U47_IRON := Color("#222426")
-const U47_GREEN := Color("#1f7a55")
+const U47_GREEN := Color("#12904c")  ## the pharmacy's lit green: cross, roundel, fascia
+const U47_DOOR := Color("#5e2a20")  ## the red-brown double door in the first arch
+const U47_STONE := Color("#8f8a7e")  ## the granite steps
+const U47_WHITE_LAMP := Color("#f4fff4")
 
 
 ## A tall window with a pale frame, a pane that lights at night and a dark sill.
@@ -810,14 +813,51 @@ func _u47_balcony(u: float, y: float) -> void:
 		_lbox(u - 1.0 + j * 0.4, 1.04, 0.025, 0.025, y - 0.08, y + 0.72, U47_IRON)
 
 
-## The front from F's two photos: 19 m and six bays of dark grey render. Two storeys between tall
-## piers under a heavy cornice, arched openings and the green pharmacy signs at street level, three
-## storeys above with hooded windows and balconies, a balustraded attic.
+## One round-headed opening of the ground floor at bay centre u: a pale stone surround, the
+## infill (`fill`, in material `mode`) and a transom bar where the glass has one.
+func _u47_arch(u: float, g: float, fill: Color, mode: float, transom := true) -> void:
+	var at := _w(u, 0.0)
+	_arch_panel(at, _a, _b, 1.2, g, g + 3.1, U47_TRIM, 0.345, M_STONE)
+	_arch_panel(at, _a, _b, 1.0, g, g + 3.3, fill, 0.37, mode)
+	if transom:
+		_lbox(u, 0.39, 1.0, 0.02, g + 3.3, g + 3.38, U47_IRON)
+		_lbox(u, 0.39, 0.02, 0.02, g + 0.3, g + 4.2, U47_IRON)
+
+
+## The pharmacy's signs: the green cross hung out at right angles from the pier between bays 4 and 5,
+## and the round-cornered "UJAZDOWSKA APTEKA" fascia in the head of the last arch (lit green with a
+## white cross and word strip; the real one is a green roundel over the door).
+func _u47_pharmacy_signs(g: float, bay: float) -> void:
+	var px := bay * 4.0
+	_lbox(px, 0.85, 0.07, 0.62, g + 3.45, g + 3.75, U47_GREEN, M_LAMP)  # cross, arm
+	_lbox(px, 0.85, 0.07, 0.16, g + 3.05, g + 4.15, U47_GREEN, M_LAMP)  # cross, upright
+	_lbox(px, 0.45, 0.03, 0.05, g + 3.1, g + 4.1, U47_IRON)  # the bracket on the pier
+	var u := bay * 5.5
+	_lbox(u, 0.42, 0.95, 0.04, g + 3.55, g + 4.2, U47_GREEN, M_LAMP)  # the green roundel's body
+	_lbox(u - 0.62, 0.45, 0.12, 0.02, g + 3.85, g + 3.95, U47_WHITE_LAMP, M_LAMP)  # cross, arm
+	_lbox(u - 0.62, 0.45, 0.04, 0.02, g + 3.72, g + 4.08, U47_WHITE_LAMP, M_LAMP)  # cross, upright
+	_lbox(u + 0.25, 0.45, 0.5, 0.02, g + 3.85, g + 3.95, U47_WHITE_LAMP, M_LAMP)  # "APTEKA"
+	_lbox(u + 0.1, 0.45, 0.62, 0.02, g + 3.68, g + 3.74, U47_WHITE_LAMP, M_LAMP)  # "UJAZDOWSKA"
+
+
+## Two granite steps and a threshold in front of a door bay at u (`wide` half width).
+func _u47_steps(u: float, g: float, wide: float) -> void:
+	_lbox(u, 0.78, wide, 0.46, g - 0.4, g + 0.1, U47_STONE)
+	_lbox(u, 0.52, wide - 0.15, 0.2, g + 0.1, g + 0.26, U47_STONE)
+
+
+## Aleje Ujazdowskie 47 (Apteka Ujazdowska), from the street at 2026 and the 3D tiles: 19 m and six
+## bays of pale cream plaster over two storeys of grey stone between piers. Street level is six round
+## arches: a red-brown door, three glazed arches, and the pharmacy in the last three (bright white
+## glass, the green cross hung out on the pier, the green roundel over the door); first-floor
+## windows with stone balconettes, a heavy cornice, three storeys above with hooded windows and iron
+## balconies, a balustraded attic. The map's mass stays in its skin.
 func _build_ujazdowskie47() -> void:
 	_o = U47_S
 	_a = (U47_N - U47_S).normalized()
 	_b = Vector2(-_a.y, _a.x)  # out of the front
 	_g = _ground_under(_pts(U47_OUTLINE))
+	kit_night("flats_warm")
 	var g := _g
 	var width := U47_S.distance_to(U47_N)
 	var mid := width * 0.5
@@ -828,21 +868,29 @@ func _build_ujazdowskie47() -> void:
 	_lbox(mid, 0.36, mid, 0.14, g + 22.7, g + 23.4, U47_BASE)
 	_lbox(mid, 0.74, mid + 0.3, 0.5, g + 23.4, g + 23.7, U47_TRIM)
 	_lbox(mid, 0.26, mid, 0.14, g + 23.7, g + 24.8, U47_WALL)
+	for k in 4:  # the attic's balustrade panels, pale between short piers
+		_lbox((k + 1.0) * bay, 0.36, 1.4, 0.05, g + 23.85, g + 24.7, U47_TRIM)
+	_lbox(mid, 0.4, mid, 0.06, g + 4.55, g + 4.7, U47_TRIM)  # the impost line round the arches
 	for k in 7:  # the piers between the bays of the two lower storeys
-		_lbox(k * bay, 0.42, 0.42, 0.16, g, g + 9.3, U47_WALL)
+		_lbox(k * bay, 0.42, 0.42, 0.16, g, g + 9.3, U47_TRIM.darkened(0.08))
 	for k in 6:
 		var u := (k + 0.5) * bay
-		if k == 0:
-			_lbox(u, 0.33, 0.9, 0.03, g + 0.2, g + 3.7, Color("#30231b"))
-		else:
-			_lbox(u, 0.33, 1.0, 0.03, g + 0.9, g + 3.5, U47_GLASS, _lit(u, 1.0))
-		_lbox(u, 0.38, 0.6, 0.06, g + 3.7, g + 4.1, U47_GLASS)
-		_lbox(u, 0.42, 1.2, 0.1, g + 4.1, g + 4.3, U47_TRIM)
-		if k >= 2:  # the pharmacy
-			_lbox(u, 0.42, 0.92, 0.05, g + 3.2, g + 3.55, U47_GREEN)
-		_u47_window(u, g + 5.7, 2.5)
+		if k == 0:  # the red-brown door under a lit transom, on two steps
+			_u47_arch(u, g, U47_DOOR, M_STONE, false)
+			_lbox(u, 0.39, 0.02, 0.02, g + 0.2, g + 3.3, U47_IRON)
+			_lbox(u, 0.39, 0.5, 0.02, g + 2.2, g + 2.28, U47_IRON)
+			_u47_steps(u, g, 1.4)
+		elif k < 3:  # glazed arches, dim
+			_u47_arch(u, g, U47_GLASS, _lit(u, 1.0))
+		else:  # the pharmacy: bright white glass all night
+			_u47_arch(u, g, Color("#e9f6ee"), M_PAVILION + 0.5)
+			if k == 5:
+				_u47_steps(u, g, 1.0)
+		_lbox(u, 0.38, 0.6, 0.06, g + 4.7, g + 4.9, U47_GLASS)
 		if k > 0 and k < 5:
-			_lbox(u, 0.56, 0.95, 0.22, g + 4.9, g + 5.6, U47_TRIM)
+			kit_face(0.32)
+			kit_balcony(u, g + 5.7, 0.78, Balcony.STONE, U47_TRIM, U47_TRIM, 0.38)
+		_u47_window(u, g + 5.7, 2.5)
 		_u47_window(u, g + 11.0, 2.4)
 		if k > 0 and k < 5:
 			_lbox(u, 0.36, 0.75, 0.1, g + 13.6, g + 14.2, U47_TRIM)  # the hood
@@ -852,6 +900,7 @@ func _build_ujazdowskie47() -> void:
 			_u47_balcony(u, g + 15.1)
 		elif k < 5:
 			_u47_balcony(u, g + 19.1)
+	_u47_pharmacy_signs(g, bay)
 
 
 # --- Street fronts read from photos (F, 2026-11-06) --------------------------------------------
