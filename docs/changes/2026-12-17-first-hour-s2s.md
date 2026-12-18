@@ -1,0 +1,4 @@
+- Story destinations you track in QUESTS stay pinned when you return to the game.
+- QUESTS explains how to unlock later chapters and shows call and route buttons when a chapter is available.
+- A friend who has already invited you in person leaves the next move to you.
+- Skipping the opening chapter unlocks the helicopter right away.

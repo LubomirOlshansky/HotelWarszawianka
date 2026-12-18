@@ -67,6 +67,7 @@ const Jobs := preload("res://scripts/jobs.gd")
 const Car := preload("res://scripts/car.gd")
 const Tajny := preload("res://scripts/tajny_klient.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
+const StoryQuests := preload("res://scripts/story_quests.gd")
 const STEP := 0.2
 
 var _problems := 0
@@ -197,6 +198,7 @@ func _initialize() -> void:
 	_first_win()
 	_opening_career_walk()
 	_skip_quiet_restart()
+	_chapter_skip_access()
 	_first_success()
 	await process_frame  # the toy car joins the tree (the first win v2 drives it past the stand)
 	await _welcome_hud()
@@ -496,6 +498,39 @@ func _check_skip_quiet_restart(played: float) -> void:
 	guide.free()
 	hud.free()
 	back.free()
+
+
+## Only a committed Tajny skip ends the opening's reading state.
+func _chapter_skip_access() -> void:
+	var w := _fresh()
+	First10.prepare_career(w)
+	w.intro[Wallet.FIRST_WIN_KEY] = Wallet.FIRST_WIN_SKIPPED
+	var hud := QuietHud.new()
+	var director := First10.Activities.new()
+	var guide := _quiet_guide(w, hud, director)
+	var opening := Tajny.new()
+	opening.active = true
+	guide.link_tajny(opening)
+	var stories := StoryQuests.new()
+	stories.wallet = w
+	stories.hud = hud
+	stories.opening_available = First10.phone_available.bind(w)
+	stories.tester_skip = func() -> bool: return true
+	stories.bind_opening(opening.call_now)
+	var id := First10.StoryArc.TAJNY_KEY
+	var attempt := stories.skip_attempt(id)
+	w.hold_save()
+	_expect(attempt == 0 and not stories.skip_current(id, attempt) and hud.messages.opening_active and opening.active,
+			"a refused chapter skip keeps the opening active")
+	w.release_save()
+	_expect(stories.skip_current(id, attempt) and not hud.messages.opening_active and not opening.active,
+			"a committed Tajny skip immediately ends the opening reading state")
+	_check_career(w, "Tajny skipped", false, true, true, "tesla")
+	stories.free()
+	guide.free()
+	opening.free()
+	hud.free()
+	w.free()
 
 
 ## Install the guide with the scene's clock wiring. The caller owns the director.

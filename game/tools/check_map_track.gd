@@ -18,6 +18,8 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
+const Trend := preload("res://scripts/trend_job.gd")
 
 var _problems := 0
 
@@ -30,6 +32,7 @@ func _expect(ok: bool, what: String) -> void:
 
 func _initialize() -> void:
 	_track()
+	_story_track()
 	_food_order()
 	_latest_pin()
 	_quit_track()
@@ -88,6 +91,53 @@ func _track() -> void:
 	x.load_from({"track_waiting": 1})
 	x.pin(_place("kebab_9_9"))
 	_expect(x.pending == "" and x.resolve([[_place("waiting")]]).is_empty(), "a pin put meanwhile cancels the wait")
+
+
+## Track DESKA from the real QUESTS button, then restore it through Main in a fresh session.
+func _story_track() -> void:
+	var main := Main.new()
+	main.wallet = Main.Wallet.new()
+	main.wallet.persistent = false
+	main.wallet.intro = {"tajny": 3, "qdone_tesla": 1}
+	var world := Node3D.new()
+	main.trend_job = Trend.new()
+	main._build_stories(world)
+	var stories := QuestBook.story_facts(main.stories.defs, [16.0, 3], main.wallet.intro, main.wallet.jobs)
+	var tabs := QuestBook.tabs({"stories": stories})
+	var row := QuestBook.find(tabs, "story_padel")
+	var pin := {}
+	for tab: Dictionary in tabs:
+		if tab.key == row[0]:
+			for button: Dictionary in tab.items[int(row[1])].buttons:
+				if button.key == "map":
+					pin = button.entry
+	_expect(pin.get("at") == Trend.DESKI_GATE and MapTrack.keepable(pin), "the DESKA map button pins a fixed start")
+	main._on_quest_picked(pin)
+	var saved := ConfigFile.new()
+	_expect(saved.parse(main.wallet._save_config().encode_to_text()) == OK
+			and saved.has_section_key("intro", "track_start_padel"), "the pin is in the serialized wallet")
+	main.wallet.free()
+	main.trend_job.free()
+	main.free()
+	world.free()
+
+	var reopened := Main.new()
+	reopened.wallet = Main.Wallet.new()
+	reopened.wallet.persistent = false
+	for key: String in saved.get_section_keys("intro"):
+		reopened.wallet.intro[key] = saved.get_value("intro", key)
+	world = Node3D.new()
+	reopened.trend_job = Trend.new()
+	reopened._build_stories(world)
+	reopened.stories.clock = func() -> Array: return [9.0, 4]
+	reopened.tracking.load_from(reopened.wallet.intro)
+	reopened._restore_track()
+	_expect(not pin.is_empty() and reopened.quest_pin == pin and reopened.tracking.pending == "",
+			"DESKA restores with the same ID, name, colour, and coordinates at a different hour")
+	reopened.wallet.free()
+	reopened.trend_job.free()
+	reopened.free()
+	world.free()
 
 
 ## A food-order hold belongs to this session, even if the same stand is an available map place.

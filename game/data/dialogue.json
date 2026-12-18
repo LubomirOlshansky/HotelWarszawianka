@@ -8213,6 +8213,7 @@
     ["Dedykacja o świcie od przyjaciół. Kierowco, jesteś stąd.", "A dawn dedication from your friends. Driver, you're from here now.", {"only": "dawn_radio"}],
     ["teraz", "next", {"only": "v_arc_next"}],
     ["później", "later", {"only": "v_arc_later"}],
+    ["Najpierw ukończ lub pomiń wcześniejsze rozdziały.", "Finish or skip the earlier chapters first.", {"only": "arc_prerequisite"}],
     ["✓ złoto", "✓ gold", {"only": "v_arc_gold"}],
     ["✓ srebro", "✓ silver", {"only": "v_arc_silver"}],
     ["pominięto", "skipped", {"only": "v_arc_skipped"}],

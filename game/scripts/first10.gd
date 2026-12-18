@@ -1446,6 +1446,13 @@ func _on_opening_skipped() -> void:
 		_first_win_end("skipped")
 	else:
 		_end_lesson("skipped")
+	_opening_cleared()
+
+
+func _opening_cleared() -> void:
+	_refresh_access()
+	if hud != null and hud.get("messages") is Messages:
+		hud.messages.opening_active = false
 
 
 ## Pay and skip both release the phone. The chapter's settlement releases flight.
@@ -1772,9 +1779,7 @@ func _on_job_paid(kind: String) -> void:
 	if hud != null and not governed(wallet) and Wallet.is_success_kind(kind):
 		hud.set_vehicle_shown(true)
 	if kind == StoryArc.TAJNY_KEY:
-		_refresh_access()
-		if hud != null and hud.get("messages") is Messages:
-			hud.messages.opening_active = false
+		_opening_cleared()
 	match kind:
 		"kebab", "race":
 			_tick_step(kind, false, true)
