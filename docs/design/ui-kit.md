@@ -121,6 +121,19 @@ read while driving, `T_SCREEN` 20 for screen titles and `T_SPEED` 26 for the spe
 Geometry in points: `HIT_MIN` 44 is the smallest hit area, a button is `BUTTON_H` 48 and the one
 main action is `PRIMARY_H` 52.
 
+Layout rules in v2 (F 18 Dec, after the build 21 playtest):
+
+- A screen that is a menu of actions (the phone's home, Pause) is one page on every supported phone
+  (iPhone 11 landscape, 393 pt safe height, and up): its main buttons are always in view, never
+  behind a scroll. When rows crowd it, the screen gives way in a fixed order it owns (the phone:
+  lower app tiles down to `HIT_MIN`, a shorter SMS, then the home bar, which a tap outside, the phone
+  button and Back replace). Long reading (a call's words, How to Play) may scroll; actions may not.
+  `check_phone_hub` `_one_page` asserts it.
+- A button in a row (a card's TAKE and NOT NOW) keeps the share of the row the row gives it while
+  its words change: relabelling one (a countdown) lays the row out again, so it never falls back to
+  its minimum. `check_hud` `_check_order_take` asserts it through a countdown and a stop-start.
+- The D-pad moves along a row of tiles by explicit neighbours, not the nearest edge.
+
 Colour rules in v2:
 
 - Solid gold is the one primary action in the current decision. A gold outline or tint marks the

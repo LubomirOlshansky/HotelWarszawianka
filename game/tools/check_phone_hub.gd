@@ -140,7 +140,7 @@ func _co_teraz_view() -> void:
 			"missed": [{"tag": "rave", "story": "rave", "who": "Mati"}]})
 	hub.open(m)
 	await process_frame
-	_buttons(hub, 4 + 1 + 3, "CO TERAZ? home")  # four apps, the close bar, the suggestion (PROWADŹ + ZADANIA), one missed call
+	_buttons(hub, 4 + 1 + 2, "CO TERAZ? home")  # four apps, the close bar, the suggestion (PROWADŹ; ZADANIA is its tile), one missed call
 	(hub.find_child("next", true, false) as Button).pressed.emit()
 	(hub.find_child("missed_rave", true, false) as Button).pressed.emit()
 	_expect(got == ["next:garage:garage", "missed:rave:rave"], "CO TERAZ? presses came back as %s" % [got])
@@ -158,6 +158,7 @@ func _co_teraz_view() -> void:
 	hub.close()
 	hub.queue_free()
 	await _tiles_fit()
+	await _one_page()
 
 
 ## Every suggestion puts its real action verb on the button in both languages.
@@ -271,6 +272,46 @@ func _story_ticket() -> void:
 	hub.close()
 	hub.queue_free()
 	Lang.set_code(old_language)
+
+
+## F 18 Dec (iPhone 16 Pro Max, landscape): CO TERAZ? with a story and a trip was cut off at the
+## bottom and did not scroll. The home is one page: on the 16 Pro Max (419 pt) and the iPhone 11
+## (393 pt) safe heights, in both languages, with the story SMS, a trip and a missed call, the whole
+## content fits the handset (nothing to scroll) and every button is inside it, CALL and the trip's go
+## button included.
+func _one_page() -> void:
+	var lang_was := Lang.code
+	var story := {"id": "tajny", "n": 1, "of": 7, "friend": ["Kebabulo", "Kebabulo"], "face": "kebabulo",
+			"title": ["Tajny klient", "The secret customer"], "text": Phone.StoryArc.hook("tajny", "sms")}
+	var pin := Lines.entry("kebab", "jobs", Lines.Line.CAR, "Kebab · Aleja Jana Pawła II", "Kebab · Aleja Jana Pawła II", Vector2.ONE, Color.RED)
+	var models := [Rules.model({"story": story, "pin": pin}),
+			Rules.model({"story": story, "pin": pin, "missed": [{"tag": "rave", "who": "Mati"}]})]
+	for code in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		for px: float in [3.0, 2.0]:
+			for h_pt: float in [419.0, 393.0]:
+				for mi in models.size():
+					var hub := PhoneHub.new()
+					hub.pt = px
+					hub.safe = Rect2(0, 0, 844.0 * px, h_pt * px)
+					root.add_child(hub)
+					hub.open(Rules.model({"story": story, "pin": pin}) if mi == 0 else models[1])
+					await process_frame
+					await process_frame
+					var at := "%s %.0fx %.0f pt model %d" % [code, px, h_pt, mi]
+					var frame := hub.find_child("Handset", true, false) as Control
+					var scroll := frame.get_child(0) as ScrollContainer
+					var content := scroll.get_child(0) as Control
+					_expect(content.get_combined_minimum_size().y <= scroll.size.y + 0.5,
+							"%s: the phone needs a scroll (%.0f px of content in %.0f px)" % [at, content.get_combined_minimum_size().y, scroll.size.y])
+					for name_: String in ["story_action", "story_chapters", "next"]:
+						var b := hub.find_child(name_, true, false) as Control
+						_expect(b != null and scroll.get_global_rect().grow(0.5).encloses(b.get_global_rect()), "%s: %s is cut off" % [at, name_])
+						_expect(b == null or b.size.y >= 44.0 * px - 0.5, "%s: %s is under 44 pt" % [at, name_])
+					hub.close()
+					hub.queue_free()
+					await process_frame
+	Lang.set_code(lang_was)
 
 
 ## PT-94 (Autopilot 14 Dec, 1266x585): at 1.5 and 3 px a point, 390 and 339 pt tall, in both
