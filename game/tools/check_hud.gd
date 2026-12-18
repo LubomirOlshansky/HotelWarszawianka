@@ -61,6 +61,7 @@ const Lounge := preload("res://scripts/lounge.gd")
 const DriftUi := preload("res://scripts/drift_ui.gd")
 const Shisha := preload("res://scripts/shisha.gd")
 const RideRules := preload("res://scripts/ride_rules.gd")
+const Jobs := preload("res://scripts/jobs.gd")
 ## Width x height in pixels (landscape): the user's 6.9" Pro Max, the 6.1" class, a computer
 ## window (taken as a phone 390 pt tall), the SE (375 pt tall, no insets), the 13" iPad (the
 ## store's iPad screenshots) and a 4:3 window (taken as 667 pt wide).
@@ -248,6 +249,84 @@ func _check_long_card(hud: CanvasLayer, safe: Rect2, pt: float, tag: String) -> 
 	Access.text_scale = 1.0
 	hud.apply_text_scale()
 	hud.clear_all()
+
+
+## The first delivery's payout, phone unlock and last line use the real 330 pt receipt.
+func _check_first_receipt(hud: CanvasLayer, safe: Rect2, tag: String) -> void:
+	var old_lang := Lang.code
+	var vehicle_was_shown: bool = hud.vehicle_shown
+	var short := hud.get_viewport().get_visible_rect().size == Vector2(1266, 585)
+	for layout in (3 if short else 2):
+		var scale := 1.0 if layout == 0 else Access.LARGE_TEXT
+		var usable := safe
+		if layout == 2:
+			usable.size.y = 270.0 * hud.pt
+		hud._safe = usable
+		Access.text_scale = scale
+		hud.apply_text_scale()
+		for language: String in [Lang.PL, Lang.EN]:
+			Lang.set_code(language)
+			hud.clear_all()
+			hud.set_speed(0)
+			hud.set_vehicle_shown(false)
+			var wallet := Wallet.new()
+			wallet.persistent = false
+			wallet.intro[Jobs.StoryArc.OPENING_RULES] = 1
+			var jobs := Jobs.new()
+			jobs.wallet = wallet
+			jobs.hud = hud
+			jobs.courier = Jobs.CourierRace.new()
+			jobs.cards_low = true
+			jobs.first_guided = true
+			jobs._heat = 0.9
+			jobs._order = {"first": true, "stand": 0, "name": "Saska Kępa", "customer": "Ania", "road": 1800.0}
+			jobs._kebab_result()
+			for i in 3:
+				await process_frame
+			var where := "%s first receipt %s (x%.2f, %d pt safe height)" % [tag, language, scale, roundi(usable.size.y / hud.pt)]
+			var card: Control = hud._card
+			var button := hud._card_buttons.get_node("button0") as Button
+			var words: Array = Jobs.FirstSteps.words("first_delivered_ok")
+			if not card.is_visible_in_tree() or not usable.grow(1.0).encloses(card.get_global_rect()) \
+					or absf(card.size.x - 330.0 * hud.pt) > 1.0 or not hud._card_big_row.is_visible_in_tree() \
+					or not button.is_visible_in_tree() or hud.card_button_text(0).to_upper() != Lang.pick(words[0], words[1]) \
+					or not card.get_global_rect().grow(1.0).encloses(button.get_global_rect()):
+				problems.append("%s: the receipt and its action must be fully on screen" % where)
+			var scroll: ScrollContainer = hud._card_scroll
+			var bar := scroll.get_v_scroll_bar()
+			if layout == 2 and (not hud.card_clamped() or bar.max_value - bar.page <= 0.5):
+				problems.append("%s: the body must scroll in the reduced safe area" % where)
+			scroll.scroll_vertical = ceili(bar.max_value - bar.page)
+			await process_frame
+			if layout == 2:
+				hud._mark()
+				await process_frame
+				await process_frame
+			var body: Label = hud._card_body
+			var lines := body.text.split("\n")
+			var unlock: Array = Jobs.FirstSteps.words("first_unlock")
+			var city: Array = Jobs.FirstSteps.words("fm_city")
+			var clip := scroll.get_global_rect()
+			var line_spacing := body.get_theme_constant("line_spacing")
+			var drawn_bottom := body.global_position.y + body.get_line_count() * body.get_line_height() \
+					+ (body.get_line_count() - 1) * line_spacing
+			var tail_height := body.get_line_height() * 2.0 + line_spacing
+			if lines.size() < 2 or lines[-2] != Lang.pick(unlock[0], unlock[1]) or lines[-1] != Lang.pick(city[0], city[1]) \
+					or not body.is_visible_in_tree() or body.get_visible_line_count() != body.get_line_count() \
+					or clip.end.y > button.get_global_rect().position.y + 1.0 \
+					or drawn_bottom > clip.end.y + 1.0 or drawn_bottom - tail_height < clip.position.y - 1.0:
+				problems.append("%s: final lines need %s px above the action (body %s, scroll box %s, offset %s/%s, lines %d/%d)" % [
+						where, tail_height, body.get_global_rect(), clip, scroll.scroll_vertical, bar.max_value - bar.page,
+						body.get_visible_line_count(), body.get_line_count()])
+			jobs.courier.free()
+			jobs.free()
+			wallet.free()
+	Lang.set_code(old_lang)
+	hud._safe = safe
+	Access.text_scale = 1.0
+	hud.apply_text_scale()
+	hud.clear_all()
+	hud.set_vehicle_shown(vehicle_was_shown)
 
 
 ## PT-102 (Autopilot 14 Dec, 1266x585): in the shisha lounge every step's taps (the jars, the
@@ -1523,6 +1602,8 @@ func _check_screen(screen: Vector2i) -> int:
 			count += 1
 	hud.set_touch_off(false)
 	await _check_long_card(hud, safe, pt, tag)
+	if screen in [Vector2i(1266, 585), Vector2i(1280, 720)]:
+		await _check_first_receipt(hud, safe, tag)
 	await _check_lounge(hud, safe, pt, tag)
 	await _check_drift_pile(hud, pt, tag)
 	# The settings panel, every tab, and the bench card.

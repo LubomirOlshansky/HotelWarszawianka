@@ -561,7 +561,7 @@ func _idle_tick(dt: float) -> void:
 	if _drove < _due:
 		return
 	if _ring_turn(""):
-		if _ring_opening():
+		if ring():
 			_beat("call", "resume" if saved > Saved.NONE else "")
 
 
@@ -601,22 +601,22 @@ func win_call_tick() -> bool:
 			return true
 	elif _played < _win_ring_at:
 		return true
-	if _ring_opening():
+	if ring():
 		_beat("call", "after_win")
 	return true
 
 
-## The first win's pending call is cleared once its invitation is shown.
-func _ring_opening() -> bool:
-	if wallet != null:
+## Save the presentation and consume the first win's pending call in the same write.
+func offer_step(at: String, decision: String, source: String) -> void:
+	var presenting := wallet != null and decision == "shown" and at in ["ring", "offer"]
+	if presenting:
 		wallet.hold_save()
-	var ok := ring()
-	if ok:
+	super.offer_step(at, decision, source)
+	if presenting and _offered_phase == at:
 		_due = INF
 		_clear_win_call()
-	if wallet != null:
+	if presenting:
 		wallet.release_save()
-	return ok
 
 
 func rings_for(story: String) -> bool:
@@ -625,7 +625,7 @@ func rings_for(story: String) -> bool:
 
 ## A callback shares the saved invitation lifecycle and is available from the ground.
 func ring_again(story: String) -> bool:
-	return rings_for(story) and (not vehicle.is_valid() or not bool(vehicle.call()[2])) and _ring_opening()
+	return rings_for(story) and ring()
 
 
 func _clear_win_call() -> void:
@@ -648,7 +648,7 @@ func call_now() -> bool:
 		_free_t = RESUME_SETTLE
 		_opening_resume()
 		return phase == Phase.RUN
-	if not _ring_opening():
+	if not ring():
 		return false
 	_beat("call", "list")
 	return true
