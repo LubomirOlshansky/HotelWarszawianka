@@ -10,3 +10,9 @@
 
 ## Roadmap
 - added: "MDM: compare the roof neon, HOTEL neon and candelabra green with F's night photo; phone bench at the square and Wyzwolenia"
+
+## Decisions
+
+- ADR-0040 (applied: the new site replaces only its own zone: the 18 mapped buildings and 10 LoD2 runs of Osiedle Latawiec, proved by listing everything in its 255 x 115 m SITE_AREAS box)
+- ADR-0041 (applied: the new site key `mdm_wyzwolenia` is kept in the sector data through SITE_AREAS)
+- own choices, not a record: the pub, bollards and car park live in the place script `mdm_square.gd` (owner `Places.TABLE`), not in the `mdm` site, because the site budget (8,000) was full
