@@ -219,6 +219,8 @@ func warm() -> void:
 ## Godot 4.7.2 can deadlock); the menu shows the loading and RACE waits for it.
 func open() -> void:
 	prefs = clean_prefs(prefs)
+	tape = null  # the card's incident goes with the card
+	_replay_race = null
 	if _root == null:
 		_build()
 	_drop_race()
@@ -392,6 +394,8 @@ func leave() -> void:
 
 
 func _close() -> void:
+	tape = null
+	_replay_race = null
 	_loading = false
 	_start_after = []
 	_drop_lobby()

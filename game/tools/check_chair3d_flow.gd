@@ -294,6 +294,26 @@ func _damaged() -> void:
 			or setup.get("kits", {}) != {"1": 3} or (c.get("chair3d_laps", []) as Array).size() != 1 \
 			or int(c["chair3d_laps"][0]["chair"]) != 0 or not Floor.clean_prefs("junk").is_empty():
 		_fails.append("a damaged [keep] is not cleaned to safe values: %s" % str(c))
+	for radio: Variant in [3, -1, "1", 1.5e9, null]:
+		if Floor.clean_prefs({"chair3d_radio": radio}).has("chair3d_radio"):
+			_fails.append("a damaged chair3d_radio %s is kept: it must be a station 0..2" % str(radio))
+	if Floor.clean_prefs({"chair3d_radio": 2.0}).get("chair3d_radio", -1) != 2:
+		_fails.append("chair3d_radio 2 (a float from JSON) is not kept as station 2")
+	# The incident tape keeps only what a clip can use (replay.gd `_prune`), however long the race.
+	var Tape: GDScript = load("res://scripts/chair3d/replay.gd")
+	var tape: RefCounted = Tape.new()
+	var long_race: RefCounted = load("res://scripts/chair3d/race.gd").new({"id": 9, "chair": 0, "kit": 0, "seed": 77})
+	for i in 30 * 300:  # five minutes of snapshots, a scored moment at 60 s
+		long_race.tick = i * Tape.EVERY
+		long_race.time = i / 30.0
+		tape.capture(long_race)
+		if i == 1800:
+			tape.note({"type": "circle", "slot": 0}, long_race)
+	var clip: Vector2 = tape.clip()
+	if tape.frames.size() > Tape.MAX_FRAMES or tape.frames.size() > 30 * 30:
+		_fails.append("the incident tape kept %d snapshots of a five-minute race (it must prune)" % tape.frames.size())
+	elif absf(clip.x - (60.0 - Tape.BEFORE)) > .1 or absf(clip.y - (60.0 + Tape.AFTER)) > .1:
+		_fails.append("the pruned tape lost the best clip: %s" % clip)
 	_floor.prefs = bad
 	_floor.open()  # must not error: the lobby with the defaults
 	if _floor.rider_id != 8 or _floor.chair != 0:

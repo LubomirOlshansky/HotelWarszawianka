@@ -11,6 +11,11 @@ const Race := preload("res://scripts/chair3d/race.gd")
 const EVERY := 4
 const BEFORE := 5.8
 const AFTER := 5.1
+## Every PRUNE snapshots the tape drops what no clip can use: only the last BEFORE s (a moment still to
+## come may score) and the best clip's span stay, so a race of any length holds about 700 snapshots
+## (about 1 MB with eight riders) and never more than MAX_FRAMES (audit, the next part of #1692).
+const PRUNE := 150
+const MAX_FRAMES := 1200
 ## The fields of a rider the stage and the rig read (stage.gd `draw`, rider_rig.gd `update`).
 const RIDER := ["s", "x", "y", "yaw", "v", "vx", "lap", "seat", "phase", "charge", "lean", "suspension",
 		"glance", "glancing", "spin", "snag", "snag_dir", "brace", "surge", "boost", "punch", "nitro_time",
@@ -57,7 +62,28 @@ func capture(race: RefCounted) -> void:
 			f[i] = float(b.get(name))
 			i += 1
 	frames.append(f)
+	if frames.size() % PRUNE == 0 or frames.size() > MAX_FRAMES:
+		_prune(race.time)
 
+
+func _prune(now: float) -> void:
+	var lo := INF
+	var hi := -INF
+	if not best.is_empty():
+		lo = float(best["t"]) - BEFORE
+		hi = float(best["t"]) + AFTER
+	var keep: Array[PackedFloat32Array] = []
+	for f: PackedFloat32Array in frames:
+		if f[0] >= now - BEFORE - .1 or (f[0] >= lo and f[0] <= hi):
+			keep.append(f)
+	if keep.size() > MAX_FRAMES:
+		keep = keep.slice(keep.size() - MAX_FRAMES)
+	frames = keep
+	var heard: Array = []
+	for e: Array in events:
+		if float(e[0]) >= now - BEFORE - .1 or (float(e[0]) >= lo and float(e[0]) <= hi):
+			heard.append(e)
+	events = heard
 
 ## An event from the race (floor.gd `_advance`): kept for the replay's sound, and scored if it is the player's.
 func note(e: Dictionary, race: RefCounted) -> void:
