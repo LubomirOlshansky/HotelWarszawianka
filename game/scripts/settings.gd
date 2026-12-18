@@ -102,6 +102,11 @@ var pitch := FollowCamera.DEFAULT_PITCH
 ## F 2026-12-03: DEV → "Okno przez budynki (test)", the see-through window's size as a share of the
 ## game's (follow_camera.gd GHOST_SCALES; 1 the default). Key "ghost_scale".
 var ghost_scale := 1.0
+## Circle Back, the chair race's 3D floor (chair_race.gd, scripts/chair3d/): DEV → "Krzesła 3D · Chairs 3D",
+## key "chairs_3d". On (F 2026-12-18: in the Saturday build), the Spire's lift offers floor 38 beside
+## floor 45 on phones at High and up (chair_race.gd `offers_3d`); Low and Medium, or off, keep the pixel
+## race alone and load no 3D asset.
+var chairs_3d := true
 ## F, 2026-11-17: the camera view (follow_camera.gd VIEW_*): 0 the game's (the default), 1 top-down
 ## (main.gd `top_down`: straight down, north up), 2 aerial (the website's high view). DEV →
 ## "Widok kamery · Camera view", key "camera_view". 2026-12-05: 3 the rising chase (Obraz →
@@ -270,6 +275,7 @@ func load_file() -> void:
 	music = clampf(float(cfg.get_value("sound", "music", music)), 0.0, 1.0)
 	effects = clampf(float(cfg.get_value("sound", "effects", effects)), 0.0, 1.0)
 	perf = bool(cfg.get_value("debug", "perf", perf))
+	chairs_3d = bool(cfg.get_value("debug", "chairs_3d", chairs_3d))
 	fps = int(cfg.get_value("display", "fps", fps))
 	if not fps in FPS:
 		fps = FPS[0]
@@ -358,6 +364,7 @@ func save() -> void:
 	cfg.set_value("sound", "music", snappedf(music, 0.01))
 	cfg.set_value("sound", "effects", snappedf(effects, 0.01))
 	cfg.set_value("debug", "perf", perf)
+	cfg.set_value("debug", "chairs_3d", chairs_3d)
 	cfg.set_value("display", "fps", fps)
 	cfg.set_value("display", "style", style)
 	cfg.set_value("display", "grade", grade)

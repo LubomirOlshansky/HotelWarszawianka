@@ -1,0 +1,139 @@
+extends Node3D
+## Floor 38's lift lobby, where Circle Back's menu stands (the reference's src/lift.js, ref 41370c6): a green
+## carpeted bay of desks with five colleagues swivelling at them, the player's employee on the chosen
+## chair in front turning slowly, and the lift doors behind that slide open as a race begins. The room is
+## the owner's art (art/chair3d/lobby.scn); the riders are posed by rider_rig.gd like on the race floor.
+
+const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
+const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
+const ART := "res://art/chair3d/"
+## [employee, x, z] at the desks (lift.js `staff`).
+const STAFF := [[3, -1.83, -.79], [4, 1.86, -.77], [5, 4.54, -.54], [1, -4.2, -.81], [6, 1.15, -5.24]]
+const FOV := 41.0
+const NEAR := .04
+
+var camera: Camera3D
+var rider_id := 8
+var chair := 0
+## Seconds since the menu opened; the intro sweep and the idle sway run on it.
+var t := 0.0
+## 0..1 while the lift doors open for a race.
+var opening := 0.0
+
+var _doors: Array[Node3D] = []
+var _door_x: Array[float] = []
+var _staff: Array = []
+var _me: Node3D
+var _me_rig: RefCounted
+var _me_key := Vector2i(-1, -1)
+
+
+func _ready() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#d0e3db")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#e4f6ff").lerp(Color("#9fb19e"), .4)
+	env.ambient_light_energy = 1.46 / PI
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = .85
+	env.fog_enabled = true
+	env.fog_light_color = Color("#adcfc9")
+	env.fog_density = .013
+	env.fog_sky_affect = 0.0
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var key := DirectionalLight3D.new()
+	key.light_color = Color("#fff8de")
+	key.light_energy = 2.19 / PI * 1.6
+	key.shadow_enabled = true
+	key.directional_shadow_max_distance = 12.0
+	add_child(key)
+	key.look_at_from_position(Vector3(-2.8, 5.5, 3.7), Vector3.ZERO)
+	var fill := DirectionalLight3D.new()
+	fill.light_color = Color("#bde8fe")
+	fill.light_energy = 1.8 / PI * 1.4
+	add_child(fill)
+	fill.look_at_from_position(Vector3(1.7, 3, -4), Vector3.ZERO)
+	for x: float in [-4.0, 0.0, 4.0]:
+		var o := OmniLight3D.new()
+		o.light_color = Color("#e6fff9")
+		o.light_energy = .9
+		o.omni_range = 6.5
+		o.position = Vector3(x, 3.0, -.17)
+		add_child(o)
+	var room: PackedScene = load(ART + "lobby.scn")
+	if room != null:
+		var node := room.instantiate()
+		SharedArt.textures(node)  # WebP in the download
+		add_child(node)
+		for what in ["doorL", "doorR"]:
+			var d := node.find_child(what, true, false) as Node3D
+			if d != null:
+				_doors.append(d)
+				_door_x.append(d.position.x)
+	for s: Array in STAFF:
+		var id: int = s[0]
+		var n := RiderRig.compose(id, id % 3)
+		add_child(n)
+		n.position = Vector3(s[1], 0.0, s[2])
+		var rig := RiderRig.new()
+		rig.setup(n, id, id % 3, true)
+		_staff.append([n, rig, id, float(s[1])])
+	camera = Camera3D.new()
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	camera.projection = Camera3D.PROJECTION_FRUSTUM
+	camera.near = NEAR
+	camera.far = 74.0
+	add_child(camera)
+	camera.current = true
+
+
+## The player's employee and chair (rebuilt when either changes).
+func seat(id: int, chair_no: int) -> void:
+	rider_id = id
+	chair = chair_no
+	if _me_key == Vector2i(id, chair_no):
+		return
+	_me_key = Vector2i(id, chair_no)
+	if _me != null:
+		_me.queue_free()
+	_me = RiderRig.compose(id, chair_no)
+	add_child(_me)
+	_me_rig = RiderRig.new()
+	_me_rig.setup(_me, id, chair_no)
+
+
+## Advances the room by `dt`: colleagues sway, the player's employee turns, the camera breathes.
+func step(dt: float, aspect: float, reduced := false) -> void:
+	t += dt
+	if _me == null:
+		seat(rider_id, chair)
+	for i in _doors.size():
+		_doors[i].position.x = _door_x[i] + signf(_door_x[i]) * opening * 1.1
+	var pose := RiderRig.RestRider.new()
+	for s: Array in _staff:
+		var n: Node3D = s[0]
+		var id: int = s[2]
+		var x: float = s[3]
+		pose.lean = .19 * sin(t + id)
+		pose.glance = .3 * sin(t * .4)
+		n.rotation.y = (.49 if x > 0.0 else -.49) + .13 * sin(t * .39 + id)
+		(s[1] as RefCounted).update(pose, t, dt, 1.0)
+	var progress := minf(1.0, t / 2.0)
+	var intro := 0.0 if reduced else (1.0 - progress) * (1.0 - progress)
+	var sweep := intro * (1.0 if rider_id % 2 == 1 else -1.0) * (.64 + .07 * rider_id)
+	var me := RiderRig.RestRider.new()
+	me.glance = -1.0
+	me.lean = (0.0 if reduced else sin(t * (.67 + rider_id * .04)) * .084) + sweep * .31
+	_me.position = Vector3(.31 * sweep, 0.0, -intro * (.25 + .08 * rider_id))
+	_me.rotation.y = 2.65 + sweep + (0.0 if reduced else .105 * sin(.57 * t))
+	_me_rig.update(me, t, dt, 0.0)
+	# lift.js: fov 41, from (0, 1.04, 3.84) at (0, .83, 0), the view shifted so the employee stands right of
+	# the HR file (setViewOffset by -14.3 % of the width and 1.6 % of the height).
+	camera.position = Vector3(0.0, 1.04, 3.84 + (0.0 if reduced else .09 * cos(.64 * t)) - opening * 1.25)
+	camera.look_at(Vector3(0.0, .83, 0.0), Vector3.UP)
+	var size := 2.0 * NEAR * tan(deg_to_rad(FOV) * .5)
+	camera.size = size
+	camera.frustum_offset = Vector2(-.143 * size * aspect, .016 * size)

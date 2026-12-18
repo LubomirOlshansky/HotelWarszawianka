@@ -1,0 +1,430 @@
+extends Control
+## Circle Back's race HUD and touch controls (floor.gd's overlay), laid out like the original's phone view
+## at 844 × 390 and scaled by height: the standing card (place, lap, time), the floor plan with the room's
+## name, the inbox (the document held), pause, the speed and overtime charge, and the touch pads: a steering
+## strip and BACK KICK bottom left, NITRO, COAST and DRIFT bottom right with ↻ and ITEM above. Every pad
+## tracks its own finger (multitouch); a finger that slides off keeps its pad until it lifts, as in the
+## original. The pause sheet and the result card are drawn here too, with their buttons.
+
+const Words := preload("res://scripts/chair3d/words.gd")
+const Track := preload("res://scripts/chair3d/track.gd")
+const Race := preload("res://scripts/chair3d/race.gd")
+## The host's words (chair_race.json `ui`): the payslip's rows arrive as [key, zł].
+const Sim := preload("res://scripts/chair_sim.gd")
+
+const INK := Color("#07392f")
+const MUTED := Color("#48665b")
+const PAPER := Color("#fff9e8")
+const GOLD := Color("#ffd07e")
+const RED := Color("#b1382d")
+const MINT := Color("#a8f0dd")
+const SHADE := Color(0.03, 0.13, 0.11, 0.55)
+## The reference layout's height (px) at which every size below is given.
+const REF_H := 390.0
+
+## people[] of the original: name and colour.
+const PEOPLE := [["June Bell", "#f9b851"], ["Nina Ford", "#ee755d"], ["Omar Shah", "#91bdec"], ["Martin Hale", "#ccc0f4"],
+	["Bea Costa", "#e9a1ca"], ["Elijah Brooks", "#82d3c4"], ["Priya Lane", "#b4d383"], ["Leo Vega", "#ddb987"],
+	["Denis Litvinov", "#ff965c"], ["Arjun Mehta", "#62e0de"]]
+
+## floor.gd, the owner of the race this HUD reads.
+var view: CanvasLayer
+var _font: Font
+var _bold: Font
+var _k := 1.0
+## Pad name → Rect2 in pixels, rebuilt every draw.
+var _pads := {}
+## Finger index → pad name (-1 the mouse).
+var _fingers := {}
+var _steer := 0.0
+var _steer_finger := -99
+var _msg := ""
+var _msg_t := 0.0
+var _cap := ""
+var _cap_who := ""
+var _cap_t := 0.0
+var _plan: PackedVector2Array = PackedVector2Array()
+var _plan_box := Rect2()
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_font = load("res://fonts/ui/IBMPlexSans-Medium.ttf")
+	_bold = load("res://fonts/ui/IBMPlexSans-SemiBold.ttf")
+	var track: RefCounted = Track.get_shared()
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	var s := 0.0
+	while s < track.length:
+		var a: Array = track.at(s, 0.0)
+		var p := Vector2(float(a[0]), float(a[1]))
+		_plan.append(p)
+		lo = lo.min(p)
+		hi = hi.max(p)
+		s += 3.0
+	_plan_box = Rect2(lo, hi - lo)
+
+
+func reset() -> void:
+	_msg = ""
+	_msg_t = 0.0
+	release()
+
+
+func release() -> void:
+	_fingers.clear()
+	_steer = 0.0
+	_steer_finger = -99
+
+
+## The held touch controls, read by floor.gd every frame.
+func held() -> Dictionary:
+	var out := {"steer": _steer}
+	for f: int in _fingers:
+		out[_fingers[f]] = true
+	return out
+
+
+## A race event worth a line at the top (the original's AB banner and pay stamps).
+func event(e: Dictionary) -> void:
+	if int(e.get("slot", -1)) != 0:
+		return
+	match str(e["type"]):
+		"pay":
+			var chain := int(e.get("chain", 1))
+			var award: String = Words.named("awards", str(e["key"]))
+			_say("%s%s  ·  %d %s" % [award, " ×%d" % chain if chain > 1 else "", int(e["value"]), Words.w("pln")])
+		"lap":
+			_say(Words.w("lap_d_3") % int(e["lap"]))
+		"stage1", "stage2":
+			_say("AB  ·  +%.2f %s" % [float(e.get("charge", 0.0)), Words.w("charge")])
+		"pickup":
+			_say(view.pl("Nowy dokument", "New document"))
+		"spin":
+			_say(Words.w("full_circle"))
+
+
+## A spoken line's caption (sound.gd): who and what, low in the middle, for `t` s.
+func caption(text: String, who: String, t: float) -> void:
+	_cap = text
+	_cap_who = who
+	_cap_t = t
+
+
+func _say(t: String) -> void:
+	_msg = t
+	_msg_t = 1.6
+
+
+func _process(dt: float) -> void:
+	_msg_t = maxf(0.0, _msg_t - dt)
+	_cap_t = maxf(0.0, _cap_t - dt)
+
+
+# --- drawing -----------------------------------------------------------------------------------------
+
+func _draw() -> void:
+	if view == null or view.race == null:
+		return
+	_k = size.y / REF_H
+	_pads.clear()
+	var race: RefCounted = view.race
+	var me: RefCounted = race.player()
+	var phase: int = view.phase
+	_card_standing(race, me)
+	_floor_plan(race, me)
+	_inbox(me)
+	_pad_rect("pause", Rect2(size.x - 55 * _k, 11 * _k, 44 * _k, 44 * _k), "Ⅱ", INK, PAPER, 22)
+	_speed(me)
+	if _msg_t > 0.0:
+		var w := _bold.get_string_size(_msg, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * _k)).x + 30 * _k
+		var r := Rect2(size.x * .5 - w * .5, 13 * _k, w, 28 * _k)
+		draw_rect(r, PAPER)
+		draw_rect(Rect2(r.position, Vector2(4 * _k, r.size.y)), RED)
+		_text(_msg, r.position + Vector2(17 * _k, 20 * _k), 17, INK, _bold)
+	if _cap_t > 0.0 and _cap != "":
+		var line := "%s  ·  %s" % [_cap_who, _cap]
+		var cw := minf(size.x - 440 * _k, _bold.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * _k)).x + 28 * _k)
+		var cr := Rect2(size.x * .5 - cw * .5, size.y - 120 * _k, cw, 30 * _k)
+		draw_rect(cr, Color(INK, .86))
+		_text_centre(line, cr.get_center() + Vector2(0, 5 * _k), 14, PAPER, cw - 12 * _k)
+	if view.device == "touch" and (phase == view.Phase.RACE or phase == view.Phase.COUNT):
+		_touch_pads(me)
+	if phase == view.Phase.COUNT:
+		var n := ceili(view.count)
+		_centre(str(n), size.y * .5, 110, PAPER, INK)
+	elif phase == view.Phase.RACE and race.time < 0.6:
+		_centre("GO!", size.y * .5, 110, GOLD, INK)
+	elif phase == view.Phase.PAUSED:
+		_pause_sheet()
+	elif phase == view.Phase.CARD:
+		_result_card(race, me)
+
+
+func _card_standing(race: RefCounted, me: RefCounted) -> void:
+	var r := Rect2(13 * _k, 13 * _k, 195 * _k, 65 * _k)
+	draw_rect(r, PAPER)
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 3 * _k)), INK)
+	var face := Rect2(r.position + Vector2(6 * _k, 8 * _k), Vector2(48 * _k, 50 * _k))
+	draw_rect(face, Color(str(PEOPLE[me.id][1])))
+	_text(_initials(str(PEOPLE[me.id][0])), face.position + Vector2(8 * _k, 33 * _k), 20, INK, _bold)
+	_text(str(me.rank), r.position + Vector2(62 * _k, 52 * _k), 40, INK, _bold)
+	_text("/%d" % race.riders.size(), r.position + Vector2(87 * _k, 52 * _k), 16, INK, _bold)
+	draw_line(r.position + Vector2(115 * _k, 12 * _k), r.position + Vector2(115 * _k, 55 * _k), Color(INK, .3), 1.0)
+	_text(view.pl("OKR %d / 3", "LAP %d / 3") % mini(me.lap, 3), r.position + Vector2(123 * _k, 28 * _k), 12, INK, _bold)
+	_text(clock_text(race.time if me.finish <= 0.0 else me.finish), r.position + Vector2(123 * _k, 50 * _k), 14, INK, _bold)
+
+
+func _floor_plan(race: RefCounted, me: RefCounted) -> void:
+	var r := Rect2(13 * _k, 86 * _k, 90 * _k, 91 * _k)
+	draw_rect(r, PAPER)
+	var inner := Rect2(r.position + Vector2(8, 6) * _k, Vector2(74, 62) * _k)
+	var sc := minf(inner.size.x / _plan_box.size.x, inner.size.y / _plan_box.size.y)
+	var off := inner.position + (inner.size - _plan_box.size * sc) * .5
+	var pts := PackedVector2Array()
+	for p in _plan:
+		pts.append(off + (p - _plan_box.position) * sc)
+	pts.append(pts[0])
+	draw_polyline(pts, INK, 2.4 * _k, true)
+	for a: RefCounted in race.riders:
+		var at: Array = race.track.at(a.s, a.x)
+		var q := off + (Vector2(float(at[0]), float(at[1])) - _plan_box.position) * sc
+		draw_circle(q, (3.6 if a.slot == 0 else 2.4) * _k, RED if a.slot == 0 else Color(str(PEOPLE[a.id][1])))
+	var band := Rect2(r.position.x, r.end.y - 20 * _k, r.size.x, 20 * _k)
+	draw_rect(band, INK)
+	var room := zone(race.track.wrap_s(me.s))
+	var room_name: String = Words.list("rooms")[room].to_upper()
+	_text_centre(room_name, band.get_center() + Vector2(0, 4 * _k), 9, PAPER, band.size.x - 6 * _k)
+
+
+func _inbox(me: RefCounted) -> void:
+	var r := Rect2(size.x - 219 * _k, 13 * _k, 160 * _k, 46 * _k)
+	draw_rect(r, PAPER)
+	draw_rect(Rect2(r.position, Vector2(3 * _k, r.size.y)), INK)
+	var has: bool = me.item >= 0
+	var item: String = ""
+	if has:
+		item = Words.list("items")[me.item]
+		if me.charges > 1:
+			item += " ×%d" % me.charges
+	_text(view.pl("Skrzynka", "Inbox") if not has else item, r.position + Vector2(14 * _k, 20 * _k), 14 if has else 16, INK, _bold, r.size.x - 20 * _k)
+	_text(view.pl("PUSTA", "EMPTY") if not has else Words.w("e_use"), r.position + Vector2(14 * _k, 38 * _k), 10, MUTED, _bold)
+	_pads["item_card"] = r
+
+
+func _speed(me: RefCounted) -> void:
+	var r := Rect2(size.x - 202 * _k, 190 * _k, 189 * _k, 63 * _k)
+	var num := Rect2(r.position, Vector2(66 * _k, r.size.y))
+	draw_rect(num, INK)
+	draw_rect(Rect2(num.end.x, r.position.y, r.size.x - num.size.x, r.size.y), PAPER)
+	_text_centre(str(roundi(me.v * 3.6)), num.position + Vector2(num.size.x * .5, 34 * _k), 28, PAPER, num.size.x)
+	_text_centre("KM/H", num.position + Vector2(num.size.x * .5, 52 * _k), 9, GOLD, num.size.x)
+	_text(view.pl("NADGODZINY", "OVERTIME"), Vector2(num.end.x + 9 * _k, r.position.y + 20 * _k), 12, INK, _bold)
+	for i in 2:
+		var cell := Rect2(num.end.x + (9 + i * 56) * _k, r.position.y + 29 * _k, 50 * _k, 22 * _k)
+		var full := clampf(me.charge - i, 0.0, 1.0) if me.stage > i or me.drifting else (1.0 if me.stage > i else 0.0)
+		if full > 0.0:
+			draw_rect(Rect2(cell.position, Vector2(cell.size.x * full, cell.size.y)), GOLD)
+		draw_rect(cell, INK, false, 1.2)
+
+
+func _touch_pads(me: RefCounted) -> void:
+	var stick := Rect2(14 * _k, size.y - 74 * _k, 186 * _k, 67 * _k)
+	_pads["stick"] = stick
+	draw_rect(stick, INK)
+	var thumb_w := 46 * _k
+	var cx := stick.get_center().x + _steer * stick.size.x * .34 * .85
+	draw_rect(Rect2(cx - thumb_w * .5, stick.position.y + 6 * _k, thumb_w, stick.size.y - 12 * _k), Color("#b8bd94"))
+	_text("‹", stick.position + Vector2(10 * _k, 42 * _k), 22, PAPER, _bold)
+	_text("›", Vector2(stick.end.x - 22 * _k, stick.position.y + 42 * _k), 22, PAPER, _bold)
+	var back_lit: bool = me.ready_spin
+	_pad_rect("back", Rect2(14 * _k, size.y - 134 * _k, 186 * _k, 46 * _k),
+			Words.w("release_360") if back_lit else (view.pl("Trzymaj…", "Hold…") if me.kick else Words.w("back_kick")),
+			PAPER, GOLD if back_lit else INK, 15)
+	var nitro_r := Rect2(size.x - 243 * _k, size.y - 75 * _k, 72 * _k, 68 * _k)
+	_pads["nitro"] = nitro_r
+	draw_rect(nitro_r, INK)
+	var fill := clampf(me.nitro * .5, 0.0, 1.0)
+	draw_rect(Rect2(nitro_r.position, Vector2(nitro_r.size.x * fill, nitro_r.size.y)), MINT if me.nitro >= 1.0 else Color(MINT, .5))
+	var nt := "GO!" if me.nitro_time > 0.0 else ("×2" if me.nitro >= 2.0 else ("NITRO" if me.nitro >= 1.0 else "%d%%" % floori(100.0 * me.nitro)))
+	var fs := int(15 * _k)
+	var at := nitro_r.get_center() + Vector2(-nitro_r.size.x * .5, 6 * _k)
+	draw_string_outline(_bold, at, nt, HORIZONTAL_ALIGNMENT_CENTER, nitro_r.size.x, fs, int(5 * _k), INK)
+	draw_string(_bold, at, nt, HORIZONTAL_ALIGNMENT_CENTER, nitro_r.size.x, fs, PAPER)
+	_pad_rect("brake", Rect2(size.x - 164 * _k, size.y - 75 * _k, 72 * _k, 68 * _k), view.pl("Luz", "Coast"), PAPER, INK, 15)
+	_pad_rect("drift", Rect2(size.x - 86 * _k, size.y - 75 * _k, 72 * _k, 68 * _k),
+			Words.w("release") if me.stage > 0 else view.pl("Drift", "Drift"), INK, GOLD, 16)
+	_pad_rect("item", Rect2(size.x - 86 * _k, size.y - 127 * _k, 72 * _k, 46 * _k), Words.w("item"),
+			PAPER, INK if me.item >= 0 else Color(MUTED, .8), 15)
+	_pad_rect("recover", Rect2(size.x - 164 * _k, size.y - 127 * _k, 72 * _k, 46 * _k), "↻", PAPER, INK, 20)
+
+
+func _pause_sheet() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), SHADE)
+	_centre(view.pl("PAUZA", "PAUSED"), size.y * .38, 44, PAPER, INK)
+	var w := 170 * _k
+	_pad_rect("resume", Rect2(size.x * .5 - w - 8 * _k, size.y * .52, w, 52 * _k), Words.w("resume"), INK, GOLD, 18)
+	_pad_rect("leave", Rect2(size.x * .5 + 8 * _k, size.y * .52, w, 52 * _k), Words.w("lift_down"), PAPER, INK, 18)
+
+
+func _result_card(race: RefCounted, me: RefCounted) -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, .35))
+	var r := Rect2(size.x * .5 - 230 * _k, 46 * _k, 460 * _k, 290 * _k)
+	draw_rect(r, PAPER)
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 5 * _k)), INK)
+	var x := r.position.x + 22 * _k
+	var y := r.position.y + 36 * _k
+	_text(view.pl("Roczna ocena pracownicza", "Annual Performance Review"), Vector2(x, y), 18, INK, _bold)
+	y += 46 * _k
+	_text("#%d" % me.rank, Vector2(x, y), 40, RED if me.rank > 1 else INK, _bold)
+	_text("%s  ·  %s" % [str(PEOPLE[me.id][0]), clock_text(me.finish)], Vector2(x + 86 * _k, y - 10 * _k), 16, INK, _bold)
+	var best := INF
+	for t: float in me.laps:
+		best = minf(best, t)
+	_text(Words.w("best_lap_s_bonus_d_pln") % [clock_text(best), int(me.stats.get("bonus", 0))],
+			Vector2(x + 86 * _k, y + 10 * _k), 12, MUTED, _font)
+	y += 34 * _k
+	var rows: Array = view.slip.get("rows", [])
+	if bool(view.slip.get("practice", false)):
+		_text(Words.w("after_hours_practice_unpaid"), Vector2(x, y), 13, MUTED, _font)
+		y += 20 * _k
+	for row: Array in rows:
+		var words: Array = Sim.ui(str(row[0]))
+		_text(view.pl(str(words[0]), str(words[1])) if words.size() >= 2 else str(row[0]), Vector2(x, y), 13, INK, _font)
+		_text_right("%+d " % int(row[row.size() - 1]) + Words.w("zl"), Vector2(r.end.x - 22 * _k, y), 13, INK)
+		y += 20 * _k
+	if view.slip.has("total") and not bool(view.slip.get("practice", false)):
+		draw_line(Vector2(x, y - 12 * _k), Vector2(r.end.x - 22 * _k, y - 12 * _k), Color(INK, .4), 1.0)
+		_text(view.pl("Razem", "Total"), Vector2(x, y + 4 * _k), 14, INK, _bold)
+		_text_right("%d " % int(view.slip["total"]) + Words.w("zl"), Vector2(r.end.x - 22 * _k, y + 4 * _k), 14, INK)
+	if str(view.slip.get("record", "")) != "":
+		_text(str(view.slip["record"]), Vector2(x, r.end.y - 72 * _k), 13, RED, _bold)
+	var bw := 200 * _k
+	_pad_rect("again", Rect2(r.position.x + 22 * _k, r.end.y - 58 * _k, bw, 44 * _k), view.pl("Jeszcze raz", "Race again"), INK, GOLD, 17)
+	_pad_rect("menu", Rect2(r.end.x - 22 * _k - bw, r.end.y - 58 * _k, bw, 44 * _k), view.pl("Do lobby", "To the lobby"), PAPER, INK, 17)
+
+
+func _pad_rect(pad: String, r: Rect2, label: String, fg: Color, bg: Color, px: int) -> void:
+	_pads[pad] = r
+	var pressed := _fingers.values().has(pad)
+	draw_rect(r, bg.darkened(0.2) if pressed else bg)
+	_text_centre(label, r.get_center() + Vector2(0, px * .36 * _k), px, fg, r.size.x - 6 * _k)
+
+
+func _text(t: String, at: Vector2, px: int, c: Color, f: Font = null, width := -1.0) -> void:
+	draw_string(f if f != null else _bold, at, t, HORIZONTAL_ALIGNMENT_LEFT, width, int(px * _k), c)
+
+
+func _text_right(t: String, at: Vector2, px: int, c: Color) -> void:
+	var w := _bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(px * _k)).x
+	draw_string(_bold, at - Vector2(w, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(px * _k), c)
+
+
+func _text_centre(t: String, at: Vector2, px: int, c: Color, width: float) -> void:
+	var fs := int(px * _k)
+	while fs > 8 and _bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width:
+		fs -= 1
+	draw_string(_bold, at - Vector2(width * .5, 0), t, HORIZONTAL_ALIGNMENT_CENTER, width, fs, c)
+
+
+func _centre(t: String, y: float, px: int, fg: Color, outline: Color) -> void:
+	var fs := int(px * _k)
+	draw_string_outline(_bold, Vector2(0, y + fs * .35), t, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, int(10 * _k), outline)
+	draw_string(_bold, Vector2(0, y + fs * .35), t, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, fg)
+
+
+static func _initials(n: String) -> String:
+	var parts := n.split(" ")
+	return (parts[0].left(1) + (parts[1].left(1) if parts.size() > 1 else "")).to_upper()
+
+
+## The original's room by track position (data.js `zone`).
+static func zone(s: float) -> int:
+	if s < 55.0 or s >= 365.0:
+		return 0
+	if s < 132.0:
+		return 1
+	if s < 182.0:
+		return 2
+	if s < 218.0:
+		return 3
+	if s < 270.0:
+		return 4
+	return 5
+
+
+## Race time as the original prints it: 0:02.217.
+static func clock_text(t: float) -> String:
+	if t >= INF or t <= 0.0:
+		return "–:––.–––"
+	var m := floori(t / 60.0)
+	return "%d:%06.3f" % [m, t - m * 60.0]
+
+
+# --- touch -------------------------------------------------------------------------------------------
+
+func _input(ev: InputEvent) -> void:
+	if view == null or not view.inside:
+		return
+	var idx := -2
+	var pos := Vector2.ZERO
+	var down := false
+	var moved := false
+	if ev is InputEventScreenTouch:
+		idx = (ev as InputEventScreenTouch).index
+		pos = (ev as InputEventScreenTouch).position
+		down = (ev as InputEventScreenTouch).pressed
+	elif ev is InputEventScreenDrag:
+		idx = (ev as InputEventScreenDrag).index
+		pos = (ev as InputEventScreenDrag).position
+		moved = true
+	elif ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		idx = -1
+		pos = (ev as InputEventMouseButton).position
+		down = (ev as InputEventMouseButton).pressed
+	elif ev is InputEventMouseMotion and _fingers.has(-1):
+		idx = -1
+		pos = (ev as InputEventMouseMotion).position
+		moved = true
+	else:
+		return
+	pos = get_global_transform_with_canvas().affine_inverse() * pos
+	if moved:
+		if idx == _steer_finger:
+			_steer_at(pos)
+		return
+	if down:
+		for pad: String in _pads:
+			if (_pads[pad] as Rect2).has_point(pos):
+				get_viewport().set_input_as_handled()
+				_finger_down(idx, pad, pos)
+				return
+	else:
+		if idx == _steer_finger:
+			_steer_finger = -99
+			_steer = 0.0
+		_fingers.erase(idx)
+
+
+func _finger_down(idx: int, pad: String, pos: Vector2) -> void:
+	if pad == "item_card":
+		pad = "item"
+	view.device = "touch"
+	if pad == "stick":
+		if _steer_finger == -99:
+			_steer_finger = idx
+			_steer_at(pos)
+		return
+	if _fingers.values().has(pad):
+		return
+	if pad in ["back", "drift", "brake", "nitro"]:
+		_fingers[idx] = pad
+	view.press(pad)
+
+
+func _steer_at(pos: Vector2) -> void:
+	var r: Rect2 = _pads.get("stick", Rect2())
+	if r.size.x <= 0.0:
+		return
+	var d := clampf((pos.x - r.position.x - r.size.x * .5) / (r.size.x * .34), -1.0, 1.0)
+	_steer = 0.0 if absf(d) < .09 else d

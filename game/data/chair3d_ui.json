@@ -1,0 +1,237 @@
+{
+ "words": {
+  "pln": [
+   "zł",
+   "PLN"
+  ],
+  "lap_d_3": [
+   "OKRĄŻENIE %d / 3",
+   "LAP %d / 3"
+  ],
+  "charge": [
+   "ładunku",
+   "charge"
+  ],
+  "full_circle": [
+   "Pełne kółko",
+   "Full Circle"
+  ],
+  "e_use": [
+   "E · UŻYJ",
+   "E · USE"
+  ],
+  "release_360": [
+   "Puść 360°",
+   "Release 360°"
+  ],
+  "back_kick": [
+   "Kopnięcie",
+   "Back kick"
+  ],
+  "release": [
+   "Puść!",
+   "Release!"
+  ],
+  "item": [
+   "Użyj",
+   "Item"
+  ],
+  "resume": [
+   "Wróć",
+   "Resume"
+  ],
+  "lift_down": [
+   "Zjedź windą",
+   "Lift down"
+  ],
+  "best_lap_s_bonus_d_pln": [
+   "Najlepsze okrążenie %s  ·  premia %d zł",
+   "Best lap %s  ·  bonus %d PLN"
+  ],
+  "after_hours_practice_unpaid": [
+   "Po godzinach: trening, bez wypłaty",
+   "After hours: practice, unpaid"
+  ],
+  "one_promotion_eight_applicants": [
+   "JEDEN AWANS. OŚMIORO KANDYDATÓW.",
+   "ONE PROMOTION. EIGHT APPLICANTS."
+  ],
+  "race": [
+   "Wyścig",
+   "Race"
+  ],
+  "floor_38_the_ucka_entrance": [
+   "Piętro 38 · wejście od Łuckiej",
+   "Floor 38 · the Łucka entrance"
+  ],
+  "fastest_lap_on_this_phone": [
+   "NAJSZYBSZE OKRĄŻENIE / NA TYM TELEFONIE",
+   "FASTEST LAP / ON THIS PHONE"
+  ],
+  "set_the_first_lap_record": [
+   "Ustaw pierwszy rekord okrążenia",
+   "Set the first lap record"
+  ],
+  "i_didn_t_save_that": [
+   "Nie zapisałem tego!",
+   "I didn’t save that!"
+  ],
+  "look_busy_look_busy_look_busy": [
+   "Udawaj, że pracujesz, udawaj, udawaj.",
+   "Look busy, look busy, look busy."
+  ],
+  "zl": [
+   "zł",
+   "zł"
+  ]
+ },
+ "lists": {
+  "items": [
+   [
+    "Podwójne espresso",
+    "Double Espresso"
+   ],
+   [
+    "Odpowiedz wszystkim",
+    "Reply All"
+   ],
+   [
+    "Mokra podłoga",
+    "Wet Floor"
+   ],
+   [
+    "Poza biurem",
+    "Out of Office"
+   ],
+   [
+    "Wrogie przejęcie",
+    "Hostile Takeover"
+   ],
+   [
+    "Potrójne espresso",
+    "Triple Shot"
+   ],
+   [
+    "Pierwszeństwo",
+    "Priority Access"
+   ],
+   [
+    "Tanie linie",
+    "Budget Airline"
+   ],
+   [
+    "Złoty uścisk",
+    "Golden Handshake"
+   ]
+  ],
+  "rooms": [
+   [
+    "Recepcja",
+    "Reception"
+   ],
+   [
+    "Sala transakcyjna",
+    "Trading floor"
+   ],
+   [
+    "Drukarnia",
+    "Print room"
+   ],
+   [
+    "Kuchnia",
+    "Pantry"
+   ],
+   [
+    "Sala zarządu",
+    "Boardroom"
+   ],
+   [
+    "Korytarz zarządu",
+    "Executive corridor"
+   ]
+  ],
+  "roles": [
+   [
+    "Stażystka",
+    "The Intern"
+   ],
+   [
+    "Fuzje i przejęcia",
+    "M&A"
+   ],
+   [
+    "Ryzyko",
+    "Risk"
+   ],
+   [
+    "Dyrektor zarządzający",
+    "Managing director"
+   ],
+   [
+    "Prawny",
+    "Legal"
+   ],
+   [
+    "IT",
+    "IT"
+   ],
+   [
+    "Trading",
+    "Trading"
+   ],
+   [
+    "Operacje",
+    "Operations"
+   ],
+   [
+    "Ten od pokazówki",
+    "The Performative Guy"
+   ],
+   [
+    "Konsulting zewnętrzny",
+    "External Consulting"
+   ]
+  ],
+  "chairs": [
+   [
+    "Siatkowy roboczy",
+    "Mesh task"
+   ],
+   [
+    "Prezesowski bordo",
+    "Oxblood executive"
+   ],
+   [
+    "Specjał z podawczego",
+    "Mailroom special"
+   ],
+   [
+    "Audyt Sprint",
+    "Audit Sprint"
+   ],
+   [
+    "Rezerwa partnera",
+    "Partner Reserve"
+   ],
+   [
+    "Kurier Carbon",
+    "Courier Carbon"
+   ]
+  ]
+ },
+ "tables": {
+  "awards": {
+   "Apex": "Wierzchołek",
+   "Back Pay": "Wyrównanie",
+   "Fast Track": "Szybka ścieżka",
+   "Full Circle": "Pełne kółko",
+   "Handshake": "Uścisk dłoni",
+   "Landing": "Lądowanie",
+   "Overtime": "Nadgodziny",
+   "Paper Cut": "Skaleczenie papierem",
+   "Refund": "Zwrot",
+   "Transfer": "Przelew"
+  }
+ },
+ "_note": "Circle Back (scripts/chair3d/): on-screen words [Polish, English]; read by scripts/chair3d/words.gd"
+}
