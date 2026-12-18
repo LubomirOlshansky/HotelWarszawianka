@@ -139,7 +139,7 @@ const LOOK: Array[Dictionary] = [
 	{"pixels": 0.7, "msaa": Viewport.MSAA_DISABLED, "aniso": Viewport.ANISOTROPY_2X, "shadows": false},
 	{"pixels": 1.0, "msaa": Viewport.MSAA_2X, "aniso": Viewport.ANISOTROPY_2X, "shadows": true},
 	{"pixels": 1.6, "msaa": Viewport.MSAA_2X, "aniso": Viewport.ANISOTROPY_4X, "shadows": true},
-	{"pixels": 2.6, "msaa": Viewport.MSAA_4X, "aniso": Viewport.ANISOTROPY_8X, "shadows": true},
+	{"pixels": 4.0, "msaa": Viewport.MSAA_4X, "aniso": Viewport.ANISOTROPY_8X, "shadows": true},
 	{"pixels": 8.0, "msaa": Viewport.MSAA_4X, "aniso": Viewport.ANISOTROPY_16X, "shadows": true},
 ]
 
@@ -336,6 +336,7 @@ func _fit_view() -> void:
 	var px := get_viewport().get_visible_rect().size * get_viewport().get_screen_transform().get_scale()
 	var most: float = LOOK[_level()].pixels
 	_view.scaling_3d_scale = clampf(sqrt(most * 1e6 / maxf(px.x * px.y, 1.0)), 0.4, 1.0)
+	print("padel3d view: screen %dx%d, view %dx%d, 3D scale %.2f, mode %d" % [px.x, px.y, _view.size.x, _view.size.y, _view.scaling_3d_scale, _view.scaling_3d_mode])
 
 
 func _build() -> void:

@@ -297,5 +297,6 @@ func _process(delta: float) -> void:
 		OS.get_model_name(), "hall" if bool(_info.get("indoor", false)) else "deska", quality, _frames.size(), played,
 		_frames.size() / played, 1.0 / maxf(low, 0.0001), sorted[-1] * 1000.0, draws[draws.size() / 2], draws[-1],
 		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+	get_viewport().get_texture().get_image().save_png("user://padel3d_bench.png")
 	bench = 0.0
 	get_tree().quit()
