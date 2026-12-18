@@ -220,6 +220,7 @@ func _tile_neighbours(tiles: GridContainer) -> void:
 
 ## How far the home's content is taller than the handset's inside (> 0: it would need a scroll).
 func _over() -> float:
+	UiKit.layout_now(_frame)  # wrapped lines (story SMS) measure at their real width, not a stale one
 	var bezel := _frame.get_theme_stylebox("panel").get_minimum_size().y
 	return _body.get_combined_minimum_size().y + bezel - _frame_size().y
 
@@ -227,17 +228,14 @@ func _over() -> float:
 ## F 18 Dec: the home is one page, never a scroll. When the rows (story, trip, missed calls) leave no
 ## room, in this order: the app tiles get lower (never under 44 pt; Codex review of the one offer PR 5),
 ## the story SMS keeps two lines, then the home bar goes (a tap outside, the phone button or Back puts
-## the phone away as well).
+## the phone away as well). A later step frees whole lines, so the tiles then take back what is left:
+## no step is taken, and no room is left empty, while the page has space (check_phone_hub).
 func _fit_home(tiles: GridContainer, apps: Array) -> void:
 	var lines := ceili(apps.size() / 4.0)
-	if _over() > 0.0 and lines > 0:
-		_tile_h = maxf(44.0, _tile_h - _over() / pt / lines)
-		for c in tiles.get_children():
-			tiles.remove_child(c)
-			c.queue_free()
-		for a: Dictionary in apps:
-			tiles.add_child(_tile(a))
-		_place()
+	if lines == 0:
+		return
+	var top := _tile_h
+	_tile_rows(tiles, apps, minf(top, _tile_h - _over() / pt / lines))
 	var sms := _body.find_child("story_sms", true, false) as Label
 	if _over() > 0.0 and sms != null:
 		sms.max_lines_visible = 2
@@ -245,6 +243,21 @@ func _fit_home(tiles: GridContainer, apps: Array) -> void:
 	if _over() > 0.0 and bar != null:
 		_body.remove_child(bar)
 		bar.queue_free()
+	_tile_rows(tiles, apps, minf(top, _tile_h - _over() / pt / lines))
+
+
+## Makes the app tiles again at `h` points tall, never under 44 pt (no-op if unchanged).
+func _tile_rows(tiles: GridContainer, apps: Array, h: float) -> void:
+	h = maxf(floorf(h), 44.0)
+	if is_equal_approx(h, _tile_h):
+		return
+	_tile_h = h
+	for c in tiles.get_children():
+		tiles.remove_child(c)
+		c.queue_free()
+	for a: Dictionary in apps:
+		tiles.add_child(_tile(a))
+	_place()
 
 
 ## The searching screen of app `key`: "looking for…" with moving dots, then `searched(key)`.

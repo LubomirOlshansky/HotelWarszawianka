@@ -128,7 +128,13 @@ Layout rules in v2 (F 18 Dec, after the build 21 playtest):
   behind a scroll. When rows crowd it, the screen gives way in a fixed order it owns (the phone:
   lower app tiles down to `HIT_MIN`, a shorter SMS, then the home bar, which a tap outside, the phone
   button and Back replace). Long reading (a call's words, How to Play) may scroll; actions may not.
-  `check_phone_hub` `_one_page` asserts it.
+  A give-way step is taken only for want of room, and a continuous step (tile height) takes back
+  what a later whole-line step freed, so no room is left empty. `check_phone_hub` `_one_page`
+  asserts both.
+- A layout decision that reads minimum sizes (fit, give way, clamp) calls `UiKit.layout_now(top)`
+  first. Godot sorts containers on a deferred call and a wrapped Label reshapes only when asked, so
+  measured right after building, wrapped text reports the height of a narrower box (the phone's SMS
+  read 3 lines where 2 fit).
 - A button in a row (a card's TAKE and NOT NOW) keeps the share of the row the row gives it while
   its words change: relabelling one (a countdown) lays the row out again, so it never falls back to
   its minimum. `check_hud` `_check_order_take` asserts it through a countdown and a stop-start.

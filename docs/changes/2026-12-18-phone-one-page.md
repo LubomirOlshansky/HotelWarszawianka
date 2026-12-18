@@ -3,6 +3,7 @@
 
 ## Backlog
 - fixed: F's build 21 playtest (18 Dec): the phone home was cut off on the iPhone 16 Pro Max and did not scroll; TAKE shrank to "AKE" as the car drove up
+- fixed: the phone gave way too early on smaller phones (smaller tiles, no home bar with room left): wrapped text was measured before layout; UiKit.layout_now lays a screen out before it is measured
 - fixed: the D-pad could jump from the first app tile to the home bar instead of the next tile
 
 ## Decisions

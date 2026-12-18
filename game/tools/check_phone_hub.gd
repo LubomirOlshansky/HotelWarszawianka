@@ -28,6 +28,7 @@ const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Main := preload("res://scripts/main.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
+const UiKit := preload("res://scripts/ui_kit.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 
@@ -304,6 +305,17 @@ func _one_page() -> void:
 					var content := scroll.get_child(0) as Control
 					_expect(content.get_combined_minimum_size().y <= scroll.size.y + 0.5,
 							"%s: the phone needs a scroll (%.0f px of content in %.0f px)" % [at, content.get_combined_minimum_size().y, scroll.size.y])
+					# The give-way steps are taken only for want of room (F 18 Dec renders: measured before
+					# layout, the SMS read 3 lines where 2 fit and the bar went with 100+ px still free).
+					var free := scroll.size.y - content.get_combined_minimum_size().y
+					var sms := hub.find_child("story_sms", true, false) as Label
+					_expect(hub.find_child("close", true, false) != null or free < UiKit.TOUCH * px,
+							"%s: the home bar gave way with %.0f px free" % [at, free])
+					_expect(sms == null or sms.max_lines_visible > 2 or free < sms.get_line_height() + 1.0,
+							"%s: the SMS lost a line with %.0f px free" % [at, free])
+					var tile := hub.find_child("app_*", true, false) as Control
+					_expect(tile == null or tile.size.y >= PhoneHub.TILE_H_ROWS * px - 0.5 or free < 8.0 * px,
+							"%s: the tiles got lower with %.0f px free" % [at, free])
 					for name_: String in ["story_action", "story_chapters", "next"]:
 						var b := hub.find_child(name_, true, false) as Control
 						_expect(b != null and scroll.get_global_rect().grow(0.5).encloses(b.get_global_rect()), "%s: %s is cut off" % [at, name_])
