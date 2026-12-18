@@ -813,10 +813,10 @@ func _u47_window(u: float, y: float, h: float, sill: bool) -> void:
 ## infill (`fill`, in material `mode`) and a transom bar where the glass has one.
 func _u47_arch(u: float, g: float, fill: Color, mode: float, transom := true) -> void:
 	var at := _w(u, 0.0)
-	_arch_panel(at, _a, _b, 1.12, g, g + 3.18, U47_TRIM, 0.345, M_STONE)
-	_arch_panel(at, _a, _b, 1.0, g, g + 3.3, fill, 0.37, mode)
+	_arch_panel(at, _a, _b, 1.12, g, g + 3.18, U47_TRIM, 0.36, M_STONE)
+	_arch_panel(at, _a, _b, 1.0, g, g + 3.3, fill, 0.40, mode)
 	if transom:
-		_lbox(u, 0.39, 1.0, 0.02, g + 3.3, g + 3.38, U47_IRON)
+		_lbox(u, 0.43, 1.0, 0.02, g + 3.3, g + 3.38, U47_IRON)
 
 
 ## The pharmacy's signs, one of each and clear of the rest: a dark green fascia across the three
@@ -827,7 +827,7 @@ func _u47_pharmacy_signs(g: float, bay: float) -> void:
 	var u1 := bay * 6.0 - 0.35
 	var mid := (u0 + u1) * 0.5
 	_lbox(mid, 0.64, (u1 - u0) * 0.5, 0.04, g + 4.42, g + 4.94, Color("#0b2d1f"))  # proud of the piers
-	_usign("APTEKA", mid, 0.7, g + 4.5, _b, 5.6, 0.44, Color(0.35, 1.0, 0.6))
+	_usign("APTEKA", mid, 0.3, g + 4.5, _b, 5.6, 0.44, Color(0.35, 1.0, 0.6))  # v 0.3: the sign pass lifts a word 0.4 m out, onto the board
 	var px := bay * 3.0
 	_lbox(px, 0.74, 0.03, 0.16, g + 3.5, g + 3.6, U47_IRON)  # the bracket from the pier
 	_lbox(px, 1.05, 0.06, 0.5, g + 3.45, g + 3.75, U47_GREEN, M_LAMP)  # cross, arm
@@ -849,9 +849,10 @@ func _u47_steps(u: float, g: float, wide: float) -> void:
 ## four), a balustraded attic. The map's mass stays in its skin. Every piece sits in its own slot:
 ## no sill under a balcony, no sign over a balcony bracket.
 func _build_ujazdowskie47() -> void:
-	_o = U47_S
 	_a = (U47_N - U47_S).normalized()
 	_b = Vector2(-_a.y, _a.x)  # out of the front
+	# 0.10 m out of the mapped line: LoD2's own wall reaches 0.375 m there (measured), the dress sits on it
+	_o = U47_S + _b * 0.1
 	_g = _ground_under(_pts(U47_OUTLINE))
 	kit_night("flats_warm")
 	kit_face(0.32)
@@ -875,8 +876,8 @@ func _build_ujazdowskie47() -> void:
 		var u := (k + 0.5) * bay
 		if k == 0:  # the red-brown door under its transom, on two steps
 			_u47_arch(u, g, U47_DOOR, M_STONE, false)
-			_lbox(u, 0.39, 0.02, 0.02, g + 0.2, g + 3.3, U47_IRON)
-			_lbox(u, 0.39, 0.5, 0.02, g + 2.2, g + 2.28, U47_IRON)
+			_lbox(u, 0.43, 0.02, 0.02, g + 0.2, g + 3.3, U47_IRON)
+			_lbox(u, 0.43, 0.5, 0.02, g + 2.2, g + 2.28, U47_IRON)
 			_u47_steps(u, g, 1.4)
 		elif k < 3:  # glazed arches, dim
 			_u47_arch(u, g, U47_GLASS, _lit(u, 1.0))

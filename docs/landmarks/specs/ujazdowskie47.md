@@ -14,8 +14,9 @@ the colours are redone.
    grey stone between flat piers, a heavy cornice over the second storey, a balustraded attic.
 2. Street level is six round arches: a red-brown double door at the south end, three glazed arches,
    and the pharmacy in the last three.
-3. The pharmacy reads by its green: a green cross hung out at right angles from the pier between the
-   fourth and fifth arches and a green round fascia "UJAZDOWSKA APTEKA" over the last arch's door.
+3. The pharmacy reads by its green: one dark green fascia with a lit "APTEKA" across the three pharmacy
+   arches and a green cross hung out at right angles from the pier on their left (F's older photo shows
+   three separate signs and a roundel; the 2026 street view and the clean look keep one).
 4. First-floor windows carry small stone balconettes on the four middle bays; the upper storeys have
    iron balconies (second upper storey on the end bays, third on the four middle bays).
 
@@ -31,7 +32,7 @@ The mapped part is LoD2's mass kept in its skin (`sites[-1]["skin"]`, mode M_MON
 | --- | --- | --- | --- |
 | Street range (the front) | the outline's east face, 19.1 m, LoD2 mass kept in the skin | A seven-level front with a flat pitched-looking dark roof set back behind the attic; the cream front is the tallest on this stretch of the block | match: the front keeps LoD2's mass; the builder only dresses the east face |
 | Rear wing and court | part at -84, 786: h 20.8 m, 23 x 36 m, and the part at -95, 789: h 20.8 m | Two courtyards inside the block behind the front, grey roofs, a lower wing at the south end | match: skin only, not visible from the street, nothing added |
-| South wing | part at -91, 763: h 10.9 m, 22 x 21 m | A lower yellow tenement south of the front, a different house with its own cornice | not ours: the neighbour at No. 45, left in its LoD2 plaster |
+| South wing | part at -91, 763: h 10.9 m, 22 x 21 m | A lower yellow tenement behind the front, a different house with its own cornice | not ours: Mokotowska 62's mapped part, left in its LoD2 plaster |
 | Neighbour to the north | not in the outline | A pale classical palace with a pilastered upper storey and a pediment (No. 49) | not ours: a neighbour's building, dressed by its own site |
 
 ## Facade
@@ -40,7 +41,7 @@ East face only; the north and south faces are party walls, the back is a court.
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| east (the avenue) | east | 270 | refs/ujazdowskie47/streetview/YQ6Nc_h275_pitch24.jpg, refs/ujazdowskie47/streetview/YQ6Nc-94t3WZgA40CAidLg_h275.jpg | yes | six arches (red-brown door, three glazed, three pharmacy bays), balconettes on the four middle first-floor bays, the cornice, three storeys of hooded windows with iron balconies, the attic's balustrade, the hung green cross, the green roundel |
+| east (the avenue) | east | 270 | refs/ujazdowskie47/streetview/YQ6Nc_h275_pitch24.jpg, refs/ujazdowskie47/streetview/YQ6Nc-94t3WZgA40CAidLg_h275.jpg | yes | six arches (red-brown door, three glazed, three pharmacy bays), balconettes on the four middle first-floor bays, the cornice, three storeys of hooded windows with iron balconies, the attic's balustrade, the hung green cross, the lit APTEKA fascia |
 | north | north | 0 | none (a party wall against No. 49, hidden from every street) | no | blank party wall in LoD2's skin colour |
 | south | south | 180 | none (a party wall against No. 45, hidden from every street) | no | blank party wall in LoD2's skin colour |
 | west | west | 90 | none (the court, no street or square sees it) | no | the court wall, plain, in LoD2's skin colour |
@@ -74,7 +75,7 @@ Profile: flats_warm
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
 | lobby | the three pharmacy arches, glass to the arch head | cool white | all night (it is a 24 h duty pharmacy) | `_arch_panel` in M_PAVILION + 0.5 |
-| letters | the hung green cross on the pier and the green roundel over the last door, white cross and words | green with white | all night | `_lbox` in M_LAMP |
+| letters | the hung green cross on the pier and the lit APTEKA fascia over the three pharmacy arches | green with white | all night | `_lbox` in M_LAMP |
 | lobby | the two glazed arches next to the door | dark, a few panes warm | by the hour | `_lit` |
 | stairwells | the red-brown door's transom and the upper window columns | warm | evening to late | `_lit` panes |
 
@@ -97,7 +98,7 @@ street at day and night.
 | arches | six arch panels, surround and infill | 2 m wide, 4.3 m | ground floor | M_STONE / M_PAVILION | round arches |
 | door | arch infill, transom and glazing bars | 2 m | bay 1 | M_STONE | red-brown door |
 | steps | two boxes per set | 2.8 m and 2 m wide | bays 1 and 6 | M_STONE | granite steps |
-| signs | five lamp boxes, cross and roundel | 0.9 m | pier 4 and bay 6 | M_LAMP | green cross, roundel |
+| signs | fascia board, lit word, two cross bars | 8.8 m board | arches 4 to 6, pier 4 | M_LAMP | green cross, APTEKA |
 | balconettes | four stone balconies | 1.6 m | bays 2 to 5, first floor | M_STONE | stone balustrades |
 | windows | boxes with frames | 24 windows | upper storeys | M_STONE | rhythm |
 | balconies | iron slab and rail | 2 m | upper storeys | M_STONE | iron balconies |

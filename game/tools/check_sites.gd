@@ -301,6 +301,7 @@ func _initialize() -> void:
 	_check_block_overlaps(marks)
 	_check_boats(marks, data)
 	_check_baseline(marks)
+	_check_address_anchors(marks)
 	map.free()
 	if problems.is_empty():
 		print("check_sites: OK")
@@ -355,6 +356,35 @@ func _check_baseline(marks) -> void:
 		print("check_sites: baseline-add wrote %d new keys" % fresh.size())
 	elif not fresh.is_empty():
 		print("check_sites: note: %d sites not in site_keys.txt yet (run with -- --baseline-add): %s" % [fresh.size(), ", ".join(fresh.slice(0, 8))])
+
+
+## Houses that carry a street address stand on that address's parcel (F, 2026-12-18: a reel patch glued
+## Apteka Ujazdowska, Al. Ujazdowskie 47, onto Pod Gigantami, Al. Ujazdowskie 24, on the other side of
+## the avenue). key -> [x, z, tolerance m, evidence]. The two stand 60 m apart, one each side of the avenue.
+const ADDRESS_ANCHORS := {
+	"ujazdowskie47": [-80.0, 782.0, 18.0, "Al. Ujazdowskie 47: Street View of June 2026 from the pano at (-46.4, 780.9) looking west shows the door plate 47 and the pharmacy arches here"],
+	"gigantami": [-12.0, 776.0, 24.0, "Kamienica Pod Gigantami (Al. Ujazdowskie 24), east side of the avenue, OSM landmark outline"],
+}
+
+
+func _check_address_anchors(marks) -> void:
+	var centres := {}
+	for key: String in ADDRESS_ANCHORS:
+		var found := false
+		for s: Dictionary in marks.sites:
+			if s["key"] != key:
+				continue
+			found = true
+			var c := _ring_centre(s["zone"])
+			centres[key] = c
+			var a: Array = ADDRESS_ANCHORS[key]
+			var want := Vector2(float(a[0]), float(a[1]))
+			_expect_ok(c.distance_to(want) <= float(a[2]),
+					"site '%s' centre %.1f, %.1f is %.0f m from its address (%.1f, %.1f; %s)" % [key, c.x, c.y, c.distance_to(want), want.x, want.y, a[3]])
+		_expect_ok(found, "address anchor site '%s' does not exist" % key)
+	if centres.has("ujazdowskie47") and centres.has("gigantami"):
+		_expect_ok((centres["ujazdowskie47"] as Vector2).distance_to(centres["gigantami"]) > 40.0,
+				"ujazdowskie47 and gigantami stand on one parcel: they are opposite houses, 60 m apart")
 
 
 func _expect_ok(cond: bool, msg: String) -> void:
