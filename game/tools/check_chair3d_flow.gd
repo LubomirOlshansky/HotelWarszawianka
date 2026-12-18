@@ -200,8 +200,9 @@ func _finish() -> void:
 		_fails.append("closed fired %d times" % _closed)
 	if not _composed:
 		_fails.append("the art never finished loading")
-	if SharedArt.main_loads > 0:
-		_fails.append("%d art files loaded on the main thread (the 4.7.2 deadlock): ask SharedArt.request_all first" % SharedArt.main_loads)
+	var loads: int = load("res://scripts/threaded_art.gd").main_loads
+	if loads > 0:
+		_fails.append("%d art files loaded on the main thread (the 4.7.2 deadlock): ask SharedArt.request_all first" % loads)
 	if _fails.is_empty():
 		print("check_chair3d_flow: OK (visit %.1f s, P%d %.3f s)" % [_t, int(_result.get("place", 0)), float(_result.get("time", 0.0))])
 		quit(0)

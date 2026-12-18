@@ -266,8 +266,8 @@ func _private_players(dir_path: String, out: Array[String]) -> void:
 	for d in dir.get_directories():
 		_private_players(dir_path + "/" + d, out)
 	for f in dir.get_files():
-		# The radio owns its tuning static and the padel court its own bed (venues keep their sound).
-		if not f.ends_with(".gd") or f in ["sfx.gd", "city_sounds.gd", "traffic_sounds.gd", "radio.gd", "padel_match.gd"]:
+		# The radio owns its tuning static and the two padel courts their own bed (venues keep their sound).
+		if not f.ends_with(".gd") or f in ["sfx.gd", "city_sounds.gd", "traffic_sounds.gd", "radio.gd", "padel_match.gd", "sound3d.gd"]:
 			continue
 		var n := 0
 		for line in FileAccess.get_file_as_string(dir_path + "/" + f).split("\n"):

@@ -52,7 +52,9 @@ POLISH = re.compile("[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]")
 # Scripts whose Polish words are the city's own (signs, shop fronts, place and street names, the
 # font's glyphs), not lines of play: TD-19 counts the rest. A place script (`extends place.gd`)
 # and anything under landmarks/ count as signs too.
-SIGN_SCRIPTS = {"landmarks.gd", "storefronts.gd", "neon_signs.gd", "map_builder.gd", "map_icons.gd", "pixel_font.gd"}
+SIGN_SCRIPTS = {"landmarks.gd", "storefronts.gd", "neon_signs.gd", "map_builder.gd", "map_icons.gd", "pixel_font.gd",
+        # The 3D padel clubs' painted boards (WTS DESKA, PALETY PADEL · BŁONIA): signs on walls, not words said.
+        "padel3d/venue.gd", "padel3d/venue_deska.gd", "padel3d/venue_palety.gd"}
 
 # Boundaries at zero: (name, regex, whether the regex reads the strings, the scripts allowed). The
 # regex reads the code with comments and strings blanked, or with comments only blanked when the
