@@ -1071,6 +1071,15 @@ func quiet() -> bool:
 	return clock - _done_at < CALL_QUIET
 
 
+## A line can still be waiting for placement or finishing its visible reading time.
+func has_request(id: String) -> bool:
+	for list: Array[Dictionary] in [_active, _queue]:
+		for q: Dictionary in list:
+			if q.id == id:
+				return true
+	return false
+
+
 func queued(channel := "") -> int:
 	if channel == "":
 		return _queue.size()
