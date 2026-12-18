@@ -21,9 +21,10 @@ extends SceneTree
 ##    point of WKD_BOX lower than the street by over a metre lies within WIDE m of a WKD track (the
 ##    floor ran on 23 m into the street at the crossover), and the street beside the slot stands at
 ##    STREET_MIN or more (the 10 m grid's dip sank it 2 m: map_builder.gd GRID_HOLD_BOXES).
-## 8. Nothing pokes out of the walls' faces: on a walled side, 0.8 m past the floor's edge (behind
-##    the face, under its top) the ground still lies at the floor, by the service bridges too (their
-##    approach fills stood out of the faces as tan shards).
+## 8. Nothing pokes out of the walls' faces and nothing dips behind them: on a walled side, 0.8 m past
+##    the floor's edge (behind the face, under its top) the ground lies at the street's level, by the
+##    service bridges too (their approach fills stood out of the faces as tan shards; the old hidden dip
+##    down to the floor under the coping let a car drive over the wall and fall, F 2026-12-17).
 ## 9. No road or footway drops into the slot (F's photo of the car park's entrance, 2026-12-03): every
 ##    road and path point inside WKD_BOX, every 0.5 m, drives at STREET_MIN - 1 m or more unless it is over a
 ##    tunnel. The two service bridges were OSM's 8 m decks over a slot 12 m from rim to rim, so their
@@ -68,6 +69,14 @@ const STREET := [
 	[-1682.0, 747.3, "the parking strip, where the crossover's floor ran out to"],
 	[-1700.0, 742.0, "the strip by the service bridges"],
 ]
+
+
+## Whether p lies within MOUTH_R of a tunnel mouth (the tracks fan out and the walls flare there).
+func _near_mouth(p: Vector2) -> bool:
+	for m: Vector2 in Trains.MOUTHS:
+		if m.distance_to(p) < MOUTH_R:
+			return true
+	return false
 
 
 func _initialize() -> void:
@@ -115,10 +124,14 @@ func _initialize() -> void:
 					if map._over_tunnel(q.x, q.y):
 						continue
 					var hq: float = map.terrain_height(q.x, q.y)
-					if hq > floor_h + 0.3:
+					# The coping slab over the wall is the street's ground (F, 2026-12-17: a car drove over the
+					# north wall by the car park and fell 6.4 m through the hidden dip under the slab): the ground
+					# behind the face stands at the street's level, neither under it nor poking over it.
+					if (hq > street + 0.6 or (hq < street - 0.6 and cut.at(q.x, q.y, street).y >= 1.5)) and not _near_mouth(q):
 						shards += 1
 						if shards <= 6:
-							fails.append("behind the wall's face at (%.0f, %.0f) the ground stands at %.2f m, %.1f over the floor: it pokes out of the wall" % [q.x, q.y, hq, hq - floor_h])
+							fails.append("behind the wall's face at (%.0f, %.0f) the ground stands at %.2f m, the street at %.2f: %s" % [
+									q.x, q.y, hq, street, "it dips under the coping (a car falls in)" if hq < street else "it pokes out of the wall"])
 	if samples < 30:
 		fails.append("only %d WKD track samples in the slot (rail_cut.gd WKD_BOX)" % samples)
 	if walled * 10 < samples * 8:

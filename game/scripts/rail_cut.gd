@@ -674,6 +674,11 @@ func at(x: float, z: float, g: float) -> Vector3:
 			var q := past - s
 			h = foot if q < WALL_FLAT else lerpf(foot, maxf(rim, foot), (q - WALL_FLAT) / maxf(b - s - WALL_FLAT, 0.01))
 			kind = HELD_KIND if s > 0.0 and q < WALL_FLAT else 2.0
+			if q >= 0.0 and not is_nan(_known_floor(p)):
+				# The WKD slot by Varso (F, 2026-12-17: a car drove over the north wall by the car park
+				# and fell 6.4 m): the coping slab over the wall is the street's ground, so a vehicle
+				# is held by the parapet at the face instead of sinking into the hidden dip under it.
+				h = maxf(rim, foot)
 		elif b < 0.0 and past <= _other_gap(t, bk, bu, left):
 			h = floor_h  # another track's floor beyond: the floor runs on, as far as that track
 		elif b < 0.0:
