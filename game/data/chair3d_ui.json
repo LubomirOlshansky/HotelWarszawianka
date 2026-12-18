@@ -603,6 +603,38 @@
   "stamp_review_filed": [
    "OCENA W AKTACH",
    "REVIEW FILED"
+  ],
+  "intro_floor_line": [
+   "WARSZAWA • PIĘTRO 38 • PT 16:58",
+   "WARSAW • FLOOR 38 • FRI 16:58"
+  ],
+  "intro_nitro_line": [
+   "NITRO  ·  1 PEŁNY PASEK = 1 ZRYW",
+   "NITRO  ·  1 FULL BAR = 1 BOOST"
+  ],
+  "memo_default": [
+   "Chce twój awans",
+   "Wants your promotion"
+  ],
+  "memo_nitro": [
+   "Pali nitro na wyjściach",
+   "Spends nitro on exits"
+  ],
+  "memo_line": [
+   "Trzyma linię w tłoku",
+   "Holds the line in traffic"
+  ],
+  "memo_slip": [
+   "Atakuje z cienia",
+   "Attacks from the slipstream"
+  ],
+  "memo_quick": [
+   "Szybka na starcie",
+   "Quick off the line"
+  ],
+  "memo_drift": [
+   "Łączy drifty w zakrętach",
+   "Links drifts through turns"
   ]
  },
  "lists": {

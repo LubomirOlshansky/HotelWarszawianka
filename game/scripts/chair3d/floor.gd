@@ -345,6 +345,8 @@ func start(seed_value := 0, again := false) -> void:
 	if mode == "trial" and Ghost.count(ghost) > 0:
 		var w := Ghost.who(ghost)
 		stage.ghost_who = Vector2i(int(w[0]), int(w[1]))
+	stage.intro_t = 0.0
+	stage.skip_intro = _again or mode == "test"  # main.js: a rematch and a test drive skip the caster shot
 	stage.build(race)
 	if auto != "":
 		print("chairs3d: stage built in %d ms" % (Time.get_ticks_msec() - t0))
@@ -438,6 +440,7 @@ func _process(dt: float) -> void:
 		Phase.COUNT:
 			var before := ceili(count)
 			count -= dt
+			stage.intro_t = COUNT_S - count
 			if count <= 0.0:
 				count = 0.0
 				phase = Phase.RACE
@@ -1003,6 +1006,10 @@ func press(what: String) -> void:
 	if what == "menu":
 		if phase == Phase.CARD:
 			open()
+		return
+	if what == "skip":
+		if stage != null:
+			stage.skip_intro = true
 		return
 	if phase == Phase.RACE and what in ["item", "recover", "nitro"]:
 		clock.push(what, true)

@@ -271,12 +271,22 @@ func _draw() -> void:
 		_promotion(race, me)
 		return
 	var portrait := size.x < size.y
+	var intro: bool = phase == view.Phase.COUNT and view.stage != null and not view.stage.skip_intro and not view.stage.reduced
 	if not clean:
 		_card_standing(race, me)
 		_floor_plan(race, me)
-		if not race.trial:  # broadcast.js: no inbox alone on the floor (no trays)
+		if not race.trial and not intro:  # broadcast.js: no inbox alone on the floor (no trays); the intro has Skip there
 			_inbox(me)
-		_pad_rect("pause", Rect2(size.x - 55 * _k, 11 * _k, 44 * _k, 44 * _k), "Ⅱ", INK, PAPER, 22)
+		if intro:
+			# broadcast.js intro: Skip in the pause's place, the floor's line, and the nearest rival's memo.
+			_pad_rect("skip", Rect2(size.x - 99 * _k, 11 * _k, 88 * _k, 44 * _k), view.pl("Pomiń  ›", "Skip  ›"), INK, PAPER, 16)
+			var line: String = Words.w("intro_floor_line") if view.count > 2.0 else Words.w("intro_nitro_line")
+			var lw := 267.0 * _k
+			draw_rect(Rect2(size.x * .5 - lw * .5, 13 * _k, lw, 30 * _k), INK)
+			_text_centre(line, Vector2(size.x * .5, 33 * _k), 12, GOLD, lw - 12 * _k)
+			_rival_memo(race, me)
+		else:
+			_pad_rect("pause", Rect2(size.x - 55 * _k, 11 * _k, 44 * _k, 44 * _k), "Ⅱ", INK, PAPER, 22)
 		_speed(me)
 	# Portrait: the banners go under the standing card, as wide as the screen allows.
 	var top := (13.0 if not portrait else (90.0 if clean else 150.0)) * _k
@@ -311,6 +321,38 @@ func _draw() -> void:
 		_pause_sheet()
 	elif phase == view.Phase.CARD:
 		_result_card(race, me)
+
+
+## The countdown's rival memo (broadcast.js): the nearest rival and what to watch for, while count > 1.1.
+func _rival_memo(race: RefCounted, me: RefCounted) -> void:
+	if view.count <= 1.1 or race.riders.size() < 2:
+		return
+	var rival: RefCounted = null
+	var best := INF
+	for k: RefCounted in race.riders:
+		if k == me:
+			continue
+		var d := Vector2(k.x - me.x, k.s - me.s).length()
+		if d < best:
+			best = d
+			rival = k
+	var key := "memo_default"
+	var cands: Array = race.candidates
+	if rival.slot in cands:
+		key = "memo_nitro"
+	elif rival.id == 3:
+		key = "memo_line"
+	elif rival.id == 6:
+		key = "memo_slip"
+	elif rival.id == 0:
+		key = "memo_quick"
+	elif rival.id == 8:
+		key = "memo_drift"
+	var r := Rect2(size.x * .5 - 140 * _k, 52 * _k, 280 * _k, 58 * _k)
+	draw_rect(r, PAPER)
+	draw_rect(Rect2(r.position, Vector2(4 * _k, r.size.y)), RED)
+	_text(str(PEOPLE[rival.id][0]), r.position + Vector2(16, 24) * _k, 16, INK, _bold)
+	_text(Words.w(key), r.position + Vector2(16, 44) * _k, 12, MUTED, _font)
 
 
 func _card_standing(race: RefCounted, me: RefCounted) -> void:

@@ -144,6 +144,30 @@ func build(race: RefCounted) -> void:
 
 ## The Time Trial's ghost (ghost.gd): the run's rider in one flat see-through mint, without a shadow, built once on the
 ## first frame it shows (the web game's `model(r, ghost)`), hidden when `r` is null (no ghost, or past its end).
+## The countdown's caster shot (stage.js `frame`, intro): from beside the front caster the camera swings out
+## past the heel and up to the chase view in INTRO_S; `intro_t` is the seconds since the countdown began
+## (floor.gd), `skip_intro` Skip's press (hud.gd).
+const INTRO_S := 1.02
+var intro_t := -1.0
+var skip_intro := false
+
+
+func _caster(s: float, x: float) -> void:
+	var a: PackedFloat64Array = track.at(s, x)
+	var f := clampf((intro_t - .23) / .65, 0.0, 1.0)
+	var e := f * f * (3.0 - 2.0 * f)
+	var arc := 2.0 * e - e * e
+	var vp := get_viewport().get_visible_rect().size
+	var aspect := vp.x / maxf(1.0, vp.y)
+	var narrow := clampf((1.0 - aspect) / .54, 0.0, 1.0)
+	camera.position = Vector3(a[0] + .145 + .525 * arc, .056 + .154 * arc, a[1] - .266 - .844 * e * e)
+	_target = Vector3(a[0] + .042, .042, a[1] - .346).lerp(Vector3(a[0] + .175, .113, a[1] - .48), arc)
+	camera.fov = 29.0 + 18.0 * e + narrow * (26.0 - 13.0 * e)
+	_base_fov = camera.fov
+	camera.look_at(_target, Vector3.UP)
+	_mode = "caster"
+
+
 ## The ghost a Time Trial will race ([id, chair]; x < 0 none), set by floor.gd before `build`.
 var ghost_who := Vector2i(-1, -1)
 
@@ -386,6 +410,9 @@ static func impact(r: RefCounted) -> float:
 ## The follow camera (stage.js `frame`, race and count states); a portrait view (the original's 720 × 1280
 ## recording, a vertical reel) sits further back with a taller view (`vertical`: 4.06 m, fov 65).
 func _camera(r: RefCounted, s: float, x: float, y_ride: float, dt: float, state: String) -> void:
+	if state == "count" and not skip_intro and not reduced and intro_t >= 0.0 and intro_t < INTRO_S:
+		_caster(s, x)
+		return
 	var speed := clampf(r.v / 22.0, 0.0, 1.39)
 	var requested := 0.0 if reduced else impact(r)
 	_pulse = requested if _mode != state or reduced else _pulse + (requested - _pulse) * (1.0 - exp(-dt * 12.0))
