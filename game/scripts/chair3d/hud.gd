@@ -482,6 +482,12 @@ func _pause_sheet() -> void:
 	_centre(view.pl("PAUZA", "PAUSED"), 62 * _k, 40, PAPER, INK)
 	var w := 170 * _k
 	var top := 96 * _k
+	# ui.js pause: Restart, and the floor's own preference, the station (volumes, subtitles, reduced motion
+	# and controls are the game's settings, not a copy here).
+	_pad_rect("restart", Rect2(size.x * .5 - w - 8 * _k, top, w, 32 * _k), Words.w("restart"), PAPER, INK, 14)
+	var station: String = Words.list("stations")[clampi(int(view.sound_fx.radio), 0, 2)] if view.sound_fx != null else ""
+	_pad_rect("station", Rect2(size.x * .5 + 8 * _k, top, w, 32 * _k), "♪  " + station + "  ›", PAPER, INK, 14)
+	top += 40 * _k
 	_pad_rect("resume", Rect2(size.x * .5 - w - 8 * _k, top, w, 46 * _k), Words.w("resume"), INK, GOLD, 18)
 	_pad_rect("leave", Rect2(size.x * .5 + 8 * _k, top, w, 46 * _k), Words.w("lift_down"), PAPER, INK, 18)
 	_nitro_guide(Rect2(size.x * .5 - w - 8 * _k, top + 58 * _k, 2 * w + 16 * _k, 122 * _k))

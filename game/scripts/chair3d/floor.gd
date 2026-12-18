@@ -229,6 +229,8 @@ func open() -> void:
 	menu.laps = prefs.get("chair3d_laps", [])
 	menu.trial_best = ghost_t
 	duel = bool(prefs.get("chair3d_duel", false))
+	if sound_fx != null:
+		sound_fx.radio = int(prefs.get("chair3d_radio", sound_fx.radio))
 	menu.after_hours = after_hours
 	menu.visible = true
 	hud.visible = false
@@ -839,6 +841,9 @@ static func clean_prefs(raw: Variant) -> Dictionary:
 	var alias_v: Variant = d.get("chair3d_alias")
 	if alias_v is String and (alias_v as String).length() in range(1, 41):
 		out["chair3d_alias"] = alias_v
+	var radio_v: Variant = d.get("chair3d_radio")
+	if (radio_v is int or radio_v is float) and int(radio_v) in range(3):
+		out["chair3d_radio"] = int(radio_v)
 	if d.get("chair3d_duel") is bool:
 		out["chair3d_duel"] = d["chair3d_duel"]
 	var bal: Variant = d.get("chair3d_balance")
@@ -1006,6 +1011,14 @@ func press(what: String) -> void:
 	if what == "menu":
 		if phase == Phase.CARD:
 			open()
+		return
+	if what == "restart" and phase == Phase.PAUSED:
+		start(seed, true)  # ui.js `restart`: the same race again
+		return
+	if what == "station" and phase == Phase.PAUSED and sound_fx != null:
+		sound_fx.radio = posmod(int(sound_fx.radio) + 1, 3)
+		prefs["chair3d_radio"] = sound_fx.radio
+		remember.emit("chair3d_radio", sound_fx.radio)
 		return
 	if what == "skip":
 		if stage != null:

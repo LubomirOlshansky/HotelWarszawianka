@@ -635,6 +635,10 @@
   "memo_drift": [
    "Łączy drifty w zakrętach",
    "Links drifts through turns"
+  ],
+  "restart": [
+   "Od nowa",
+   "Restart"
   ]
  },
  "lists": {
@@ -1084,6 +1088,20 @@
    [
     "Dyrektor zarządzający",
     "Managing Director"
+   ]
+  ],
+  "stations": [
+   [
+    "Godzina szczytu",
+    "Rush Hour"
+   ],
+   [
+    "Wrzuć w koszty!",
+    "Expense It!"
+   ],
+   [
+    "Muzyczka na czekanie",
+    "Hold Music"
    ]
   ]
  },
