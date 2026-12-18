@@ -26,7 +26,7 @@ const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
 const Menu := preload("res://scripts/chair3d/menu.gd")
 
-enum Phase {OFF, MENU, COUNT, RACE, COAST, CARD, PAUSED}
+enum Phase {OFF, MENU, COUNT, RACE, COAST, CARD, PAUSED, PROMO}
 
 ## The countdown before GO (main.js `count`: three).
 const COUNT_S := 3.0
@@ -34,6 +34,9 @@ const COUNT_S := 3.0
 const COAST_S := 1.12
 ## A test pilot's card stays this long before LIFT DOWN.
 const AUTO_CARD_S := 2.0
+## The promotion (ui.js `promote`, F 2026-12-18): after the line the lobby comes back with the player's
+## manager in the front chair, and the decision card says who got promoted. A test pilot's stays this long.
+const AUTO_PROMO_S := 3.0
 ## A test pilot waits this long on the menu before it presses RACE (or leaves after its race).
 const AUTO_MENU_S := 1.5
 ## Denis Litvinov, the player's own colleague on the menu (people[8]).
@@ -87,6 +90,8 @@ var _view: SubViewportContainer
 var _vp: SubViewport
 var _pilot: RefCounted
 var _coast := 0.0
+## Seconds since the promotion came up (hud.gd draws the stamp and the punch line on it).
+var promo_t := 0.0
 var _was: Phase = Phase.OFF
 var _again := false
 ## Keyboard and gamepad state as last stamped into the clock.
@@ -358,9 +363,16 @@ func _process(dt: float) -> void:
 			_advance(dt)
 			_coast += dt
 			if _coast >= COAST_S:
-				phase = Phase.CARD
-				_release()
 				_cue("verdict")
+				_promote()
+		Phase.PROMO:
+			promo_t += dt
+			if lobby != null and not "anim" in off:
+				lobby.step(dt, _vp.size.x / maxf(1.0, float(_vp.size.y)))
+			if _pilot != null and not hold_card and promo_t >= AUTO_PROMO_S:
+				end_promotion()
+			hud.queue_redraw()
+			return
 		Phase.CARD:
 			# A test pilot's card closes by itself (the visit's goodbye follows), unless it is held for shots.
 			_coast += dt
@@ -372,6 +384,40 @@ func _process(dt: float) -> void:
 	stage.draw(race, alpha, dt if phase != Phase.PAUSED else 0.0, mode)
 	if phase != Phase.PAUSED:
 		sound_fx.update(race, dt)
+	hud.queue_redraw()
+
+
+## The player's manager (ui.js `promote`: Martin Hale, or Bea Costa when the player rides as Martin).
+func manager_id() -> int:
+	return 4 if rider_id == 3 else 3
+
+
+## The promotion: the race's stage leaves the viewport (kept, the review card is drawn over it next) and
+## the lobby stands with the manager in the front chair.
+func _promote() -> void:
+	phase = Phase.PROMO
+	promo_t = 0.0
+	_release()
+	if stage != null and stage.get_parent() == _vp:
+		_vp.remove_child(stage)
+	_show_lobby()
+	lobby.seat(manager_id(), 4)  # Partner Reserve, the boss's chair
+	lobby.t = 2.0  # no intro sweep: the room is already there
+	hud.queue_redraw()
+
+
+## A tap on the promotion (or its time for a test pilot): the stage comes back and the review card shows.
+func end_promotion() -> void:
+	if phase != Phase.PROMO:
+		return
+	if lobby != null:
+		lobby.queue_free()
+		lobby = null
+	if stage != null and stage.get_parent() == null:
+		_vp.add_child(stage)
+		stage.camera.current = true
+	phase = Phase.CARD
+	_release()
 	hud.queue_redraw()
 
 
@@ -511,6 +557,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 			else:
 				pause()
 			return
+		if phase == Phase.PROMO:
+			if k.pressed:
+				get_viewport().set_input_as_handled()
+				end_promotion()
+			return
 		if phase == Phase.CARD and k.pressed and (code == KEY_ENTER or code == KEY_SPACE):
 			get_viewport().set_input_as_handled()
 			again()
@@ -611,6 +662,9 @@ func press(what: String) -> void:
 				menu.queue_redraw()
 		return
 	device = "touch"
+	if what == "promo":
+		end_promotion()
+		return
 	if what == "menu":
 		if phase == Phase.CARD:
 			open()
