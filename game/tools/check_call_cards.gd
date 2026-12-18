@@ -17,6 +17,12 @@ const Meet := preload("res://scripts/street_meet.gd")
 const Rave := preload("res://scripts/rave.gd")
 const Boat := preload("res://scripts/boat_race.gd")
 const Shisha := preload("res://scripts/shisha.gd")
+const Tajny := preload("res://scripts/tajny_klient.gd")
+const Activities := preload("res://scripts/activities.gd")
+const Dialogue := preload("res://scripts/dialogue.gd")
+const First10 := preload("res://scripts/first10.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 const SCREENS := [Vector2i(2868, 1320), Vector2i(2532, 1170), Vector2i(1920, 1080), Vector2i(1334, 750)]
 ## The callers, each the game's own script so a line added to a call is measured here at once
 ## (`Activity._show_ring` by day): [script, questline id, its name, its night hours].
@@ -28,6 +34,13 @@ var CALLS := [[Meet, "meet", "Nocny spot", Meet.NIGHT_HOURS], [Rave, "rave", "Se
 class Day extends Node:
 	func local_clock() -> Dictionary:
 		return {"hour": 14.0}
+
+
+## Fill the usual call spots so the HUD must use its required-card fallback.
+class FullSpeech extends Bubbles:
+	func dialogue_rect() -> Rect2:
+		return get_viewport().get_visible_rect()
+
 const OFFER := "„Słuchaj, Wyścig! Pan Zdzisiek wyciągnął Złotą Rybkę, Kamil swój skuter. Płyniemy z Portu Czerniakowskiego pod Śląsko-Dąbrowski, przez kółka. Trzy pudła i odpadasz. Wchodzisz?”"
 
 var _day := Day.new()
@@ -43,6 +56,8 @@ func _run() -> void:
 	await process_frame
 	for screen: Vector2i in SCREENS:
 		await _check_screen(screen)
+	await _check_opening_call(false)
+	await _check_opening_call(true)
 	for p in problems:
 		print("  PROBLEM " + p)
 	print("check_call_cards: %s" % ("OK (%d states)" % states if problems.is_empty() else "%d problems" % problems.size()))
@@ -125,4 +140,84 @@ func _check_screen(screen: Vector2i) -> void:
 					await process_frame
 				if not (hud._status as Control).visible:
 					problems.append("%s: the status line did not come back" % at)
+	vp.queue_free()
+
+
+func _check_opening_call(covered: bool) -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1266, 585)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	var wallet := Wallet.new()
+	wallet.persistent = false
+	First10.prepare_career(wallet)
+	var dialogue := Dialogue.new()
+	vp.add_child(dialogue)
+	var tajny := Tajny.new()
+	tajny.tag = "tajny klient"
+	tajny.wallet = wallet
+	tajny.hud = hud
+	tajny.dialogue_node = dialogue
+	tajny.active = true
+	tajny.card_life = Tajny.RING_LIFE
+	var director := Activities.new()
+	director.wallet = wallet
+	director.opening_caller = tajny
+	director.add(tajny)
+	tajny.queue_win_call()
+	var screen := Control.new()
+	hud.add_child(screen)
+	screen.hide()
+	await process_frame
+	hud.show_side_card("TEST", "", PackedStringArray(["OK"]), Color.WHITE, "", "", false, "", true)
+	await process_frame
+	await process_frame
+	if not hud._card.is_visible_in_tree() or not hud._card_optional:
+		problems.append("Kebabulo: the optional card must be visible before dismissal")
+	hud.hide_card()
+	hud.add_speech(FullSpeech.new())
+	if not tajny.call_now() or StoryArc.presented(wallet.intro, StoryArc.TAJNY_KEY):
+		problems.append("Kebabulo: requesting a ring must wait for layout before recording it")
+	if covered:
+		screen.show()
+		hud.stand_alone(screen)
+	for i in 3:
+		await process_frame
+	if covered:
+		if hud._card.is_visible_in_tree():
+			problems.append("Kebabulo: the standalone screen must hide the call in this fixture")
+		tajny._process(tajny.card_life + 1.0)
+		if tajny.phase != Tajny.Phase.RING or not director.inbox().is_empty() or wallet.keep.has(StoryArc.MISSED_KEY) \
+				or StoryArc.presented(wallet.intro, StoryArc.TAJNY_KEY) or not wallet.keep.has(Tajny.WIN_CALL_KEY):
+			problems.append("Kebabulo: hidden ring spent the opening or made a missed call")
+		tajny.set_aside()
+		screen.hide()
+		# Let the call gate settle after displacement, then let the first-win clock retry it.
+		hud.messages.tick(hud.messages.gap_now() + 1.0, hud.context_now(), 0.0)
+		for i in ceili(Tajny.AFTER_WIN * 2.0) + 2:
+			tajny._process(0.5)
+		for i in 3:
+			await process_frame
+	if tajny.phase != Tajny.Phase.RING or not hud._card.is_visible_in_tree() \
+			or not hud.safe_rect().grow(1.0).encloses(hud._card.get_global_rect()) or hud._card_optional \
+			or not StoryArc.presented(wallet.intro, StoryArc.TAJNY_KEY) or wallet.keep.has(Tajny.WIN_CALL_KEY):
+		problems.append("Kebabulo: the call must be visible and recorded after %s" % ("a hidden ring is displaced" if covered else "an optional card is dismissed"))
+	if not covered:
+		tajny._process(tajny.card_life * 0.5)
+		screen.show()
+		hud.stand_alone(screen)
+		tajny._process(tajny.card_life + 1.0)
+		if tajny.phase != Tajny.Phase.RING or not director.inbox().is_empty():
+			problems.append("Kebabulo: covering a visible ring must pause its timeout")
+		screen.hide()
+		await process_frame
+		await process_frame
+		tajny._process(tajny.card_life * 0.5 + 0.1)
+		if not tajny.idle() or director.inbox().size() != 1 or not wallet.keep.has(StoryArc.MISSED_KEY):
+			problems.append("Kebabulo: a full ring of visible time must create one miss")
+	states += 1
+	tajny.free()
+	wallet.free()
 	vp.queue_free()

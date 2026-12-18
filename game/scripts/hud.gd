@@ -1221,7 +1221,7 @@ func _layout() -> void:
 	_layout_fixed()
 	if not _card_wide.is_empty():
 		_card_back_wide()  # a moving car's narrowed card (`_force_card`) tries its own width first
-	if _card_clamped:
+	if _card_clamped and (not _card_ticket_w or _call_mode):
 		_card_unclamp()  # the whole words first: they scroll only if the card must be shorter
 	for c: Control in _fit_scale:
 		_scale_text(c, Access.text_scale)  # full size again: it shrinks below only if it must
@@ -1270,7 +1270,7 @@ func _layout() -> void:
 			_placed[c] = c.get_rect()
 			_taken.append(c.get_rect())
 			continue
-		var s := c.get_combined_minimum_size()
+		var s := _ticket_size() if c == _card and _card_ticket_w and not _call_mode else c.get_combined_minimum_size()
 		var at := _place(c, s, _spots(c, s))
 		if at < 0 and c == _perf and not _perf_compact:
 			# No room for the whole overlay: its first two lines (fps and draw calls).
@@ -1309,6 +1309,8 @@ func _layout() -> void:
 			_unplaced.append(c.name)
 	if _wants.get(_missed_button, false):
 		_layout_missed()
+	if call_visible() and is_instance_valid(_card_owner) and _card_owner.has_method("ring_shown"):
+		_card_owner.ring_shown()
 
 
 ## Large text (2026-11-02): a panel that must show (cards and banners) and found
@@ -1321,7 +1323,7 @@ func _fit_text(c: Control) -> int:
 		k = maxf(1.0, k - FIT_STEP)
 		_scale_text(c, k)
 		_fit_scale[c] = k
-		var s := c.get_combined_minimum_size()
+		var s := _ticket_size() if c == _card and _card_ticket_w and not _call_mode else c.get_combined_minimum_size()
 		var at := _place(c, s, _spots(c, s))
 		if at >= 0:
 			return at
@@ -1359,7 +1361,7 @@ func _widen_call() -> int:
 ## back when the card goes), then any spot clear of the controls, the car's included, and at the very
 ## last its own spot over whatever is there. Always placed: returns 0.
 func _force_card() -> int:
-	if _kmh >= KEEP_CLEAR_KMH and not _card_side and not _call_mode:
+	if _kmh >= KEEP_CLEAR_KMH and not _card_side and not _call_mode and not _card_ticket_w:
 		# HUD messages PR 2 (critique S2 "cards cover the car"): moving, a centred card with no clear
 		# spot narrows to the side card's width and stands beside the car, as a ride's card does;
 		# it is the full width again at the next layout (`_card_narrow`).
@@ -1389,7 +1391,7 @@ func _force_card() -> int:
 			return 0
 		_card_back_wide()
 	_forced.append(String(_card.name))
-	var s := _clamp_card_height(_card.get_combined_minimum_size())
+	var s := _ticket_size() if _card_ticket_w and not _call_mode else _clamp_card_height(_card.get_combined_minimum_size())
 	if _placed.has(_status):
 		_taken.erase(_placed[_status])
 		_placed.erase(_status)
@@ -1426,6 +1428,28 @@ func _force_card() -> int:
 	return 0
 
 
+## The receipt's final width can wrap more of its body after the payout row is added.
+## Measure at that width and give the body the room left by the header and action rows.
+func _ticket_size() -> Vector2:
+	var width := _card.get_combined_minimum_size().x
+	var margins := _card_style.get_minimum_size()
+	_card_body.size.x = width - margins.x
+	var body_height := _card_body.get_minimum_size().y if _card_body.visible else 0.0
+	var fixed_height := margins.y
+	var gap := _card_rows.get_theme_constant("separation")
+	for row: Control in _card_rows.get_children():
+		if row.visible and row != _card_scroll:
+			fixed_height += row.get_combined_minimum_size().y + gap
+	var room := maxf(_bounds.size.y - fixed_height, 1.0)
+	if body_height > room:
+		_card_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+		_card_scroll.custom_minimum_size.y = room
+		_card_clamped = true
+	elif _card_clamped:
+		_card_unclamp()
+	return Vector2(width, fixed_height + minf(body_height, room))
+
+
 ## PT-98 / PT-89 (Autopilot 14 Dec): one rule for a card taller than the room under the top bar
 ## (a long call on a small phone, large text): its words scroll in their own box, so the card is no
 ## taller than the room and its head and buttons stay on screen. Returns the card's new size.
@@ -1444,6 +1468,7 @@ func _clamp_card_height(s: Vector2) -> Vector2:
 
 func _card_unclamp() -> void:
 	_card_clamped = false
+	_card_scroll.scroll_vertical = 0
 	_card_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_card_scroll.custom_minimum_size.y = 0.0
 	_card.reset_size()
@@ -2853,6 +2878,8 @@ func _clear_card_ticket() -> void:
 	_card_big_row.visible = false
 	_card_scrim.set_meta("on", false)
 	_card_scrim.visible = false
+	if _card_clamped:
+		_card_unclamp()
 	if _card_ticket_w:
 		_card_ticket_w = false
 		if not _card_side:
@@ -3365,7 +3392,9 @@ func show_call(who: String, about: String, accent: Color, about_en := "", face :
 	coach_off(DRIVE_LESSON)
 	_close_history()
 	accent = Access.tint(accent)  # colour-safe (access.gd)
+	_card.hide()  # the previous card's placement cannot expose a new call
 	_card_owner = null  # as show_card: a new call is nobody's until own_card
+	_card_optional = false
 	_card_pad_index = -1
 	_set_card_x(-1)
 	messages.call_rang()  # the message director spaces the next call from this one
@@ -3422,6 +3451,11 @@ func _clock_text() -> String:
 ## True while the phone view is the card showing (the checks and the shots read it).
 func call_showing() -> bool:
 	return _call_mode and bool(_wants.get(_card, false))
+
+
+## The requested phone view has been placed and is available to the player.
+func call_visible() -> bool:
+	return call_showing() and _card_actionable() and not alone_now()
 
 
 ## Screens v3: one kit button on the call ticket, 48 pt tall: the answer gold and wider (1.4:1).
@@ -3742,13 +3776,14 @@ func _frame(dt: float) -> void:
 		_auto_gas = false
 		gas = _gas_index >= 0
 	radio_hold_tick(Time.get_ticks_msec())
-	if _call_mode and _card.visible:
+	var ring_visible := call_visible()
+	if ring_visible:
 		_call_t += dt
 		_call_face.queue_redraw()
 	# The ringtone while the phone view rings (and not a moment after it is answered or gone).
 	# Not under a paused screen (the map, settings, the garage card): the call waits there unseen,
 	# its ring-out timer stopped, so it would ring every 2.6 s for as long as the screen stays open.
-	if call_showing() and not get_tree().paused:
+	if ring_visible:
 		_ringing = true
 		_ring_wait -= dt
 		if _ring_wait <= 0.0:

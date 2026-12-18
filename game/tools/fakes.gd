@@ -459,6 +459,9 @@ class Hud extends CanvasLayer:
 	func card_showing() -> bool:
 		return card != ""
 
+	func call_visible() -> bool:
+		return card_showing()
+
 	## hud.gd's `cards_up`: true while a card is up (a job asks before it offers).
 	func cards_up() -> bool:
 		return card != ""
