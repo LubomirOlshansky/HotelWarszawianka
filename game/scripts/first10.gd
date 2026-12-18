@@ -787,7 +787,7 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 		if wallet.has_signal("job_paid"):
 			wallet.job_paid.connect(_on_job_paid)
 	if jobs != null and jobs.has_signal("first_dropped") and not jobs.first_dropped.is_connected(_on_first_dropped):
-		jobs.first_dropped.connect(_on_first_dropped, CONNECT_DEFERRED)
+		jobs.first_dropped.connect(_on_first_dropped)
 	if jobs != null and jobs.has_signal("first_delivery_started"):
 		jobs.first_delivery_started.connect(_on_first_delivery_started)
 	if jobs != null and jobs.has_signal("first_receipt_changed"):
@@ -986,6 +986,9 @@ func _first_win_tick(f: Dictionary) -> void:
 	var result := first_win_result(f, fired)
 	if result != "":
 		_first_win_end(result)
+		if result == "skipped" and fired.has("lure") and hud != null:
+			var words := FirstSteps.words("fm_wait")
+			hud.toast(str(words[0]), str(words[1]), Messages.QUEST_LINE)
 
 
 ## The car's speed now (0 with no car).
@@ -1029,18 +1032,10 @@ func _to_phase(p: String) -> void:
 	if missions != null and "lesson_hold" in missions:
 		missions.lesson_hold = p != ""
 	if m is Object and m.has_method("withdraw") and p != "pickup":
-		for id: String in phase_end_withdrawals(fired.has("lure")):  # Astra round 2 R13: no pickup line after the pickup
-			var w: Array = FirstSteps.words(id)
-			m.withdraw("toast:%s\n%s" % [w[0], w[1]])
+		var w := FirstSteps.words("fm_pickup")
+		m.withdraw("toast:%s\n%s" % [w[0], w[1]])
 	print("first10: first minute %s at %.1f s" % [p if p != "" else "over", t])
 	beat.emit("fm_" + (p if p != "" else "over"), "met", t)
-
-
-## The first-minute lines a phase change takes back. The lure's own "the kebab will wait" line
-## (`fm_wait`) is the last word of a let-go pickup: it survives the `_to_phase("")` that ends it
-## (daily review 2026-12-17 gameplay #3), where the arrow's line `fm_pickup` goes.
-static func phase_end_withdrawals(lured: bool) -> Array[String]:
-	return ["fm_pickup"] if lured else ["fm_pickup", "fm_wait"]
 
 
 ## The first minute runs a guided step: main.gd holds the optional hints (hints.gd) meanwhile.
@@ -1108,9 +1103,6 @@ func _controls_pick(index: int) -> void:
 	if index == 0:
 		_to_phase("drive")
 		return
-	if _lesson_step >= 0:
-		_end_lesson("skipped")
-	_to_phase("")
 	_first_win_end("skipped")
 
 
@@ -1293,12 +1285,14 @@ func _advance_lesson(how_: String) -> void:
 
 
 func _end_lesson(outcome: String) -> void:
+	if _lesson_step < 0:
+		return
 	if outcome != "" and _lesson_seen:
 		lesson_hint.emit(LESSON_STEPS[_lesson_step], outcome)
 	_lesson_step = -1
 	_lesson_seen = false
 	_lesson_hold = 0.0
-	if hud.has_method("coach_off"):
+	if hud != null and hud.has_method("coach_off"):
 		hud.coach_off("drive_lesson")
 	if not wallet.intro.has(LESSON_KEY):
 		_keep(LESSON_KEY, 1)
@@ -1352,17 +1346,21 @@ func _on_panel(key: String, value: Variant) -> void:
 	var on := key == "tips_replay" or int(value) == 1
 	hud.tips_off = not on
 	if not on:
+		wallet.hold_save()
+		_end_lesson("skipped")
 		hud.spotlight_off()  # as SKIP TIPS: what teaches now goes at once
 		hud.ghost_finger(false)
-		if _lesson_step >= 0:
-			_end_lesson("skipped")
 	_keep(TIPS_OFF_KEY, 0 if on else 1)
+	if not on:
+		wallet.release_save()
 	if key == "tips_replay":
 		hud.tips_replay = true
 		hud.ghost_finger(false)
 		_lesson_step = 0
 		_lesson_seen = false
 		_lesson_hold = 0.0
+		if hud.has_method("clear_lesson_fit"):
+			hud.clear_lesson_fit()
 		if hud.has_method("coach_off"):
 			hud.coach_off("drive_lesson")
 	beat.emit("tips_" + ("replay" if key == "tips_replay" else ("on" if on else "off")), "met", t)
@@ -1402,10 +1400,12 @@ static func _hint_pair(id: String) -> Array:
 
 ## SKIP TIPS was tapped (hud.gd): kept in the save, said to the stats.
 func _on_tips_skipped() -> void:
-	if _lesson_step >= 0:
+	if wallet != null:
+		wallet.hold_save()
 		_end_lesson("skipped")
-	if wallet != null and int(wallet.intro.get(TIPS_OFF_KEY, 0)) != 1:
-		_keep(TIPS_OFF_KEY, 1)
+		if int(wallet.intro.get(TIPS_OFF_KEY, 0)) != 1:
+			_keep(TIPS_OFF_KEY, 1)
+		wallet.release_save()
 	beat.emit("tips_off", "met", t)
 
 
@@ -1436,11 +1436,22 @@ func link_tajny(tajny: Node) -> void:
 	tajny.open_quests = open_quests
 	tajny.wait_first = first_win_waits
 	tajny.automatic_offers_held = automatic_offers_held
+	if tajny.has_signal("opening_skipped") and not tajny.opening_skipped.is_connected(_on_opening_skipped):
+		tajny.opening_skipped.connect(_on_opening_skipped)
 	_tajny = tajny
+
+
+func _on_opening_skipped() -> void:
+	if first_win_waits():
+		_first_win_end("skipped")
+	else:
+		_end_lesson("skipped")
 
 
 ## Pay and skip both release the phone. The chapter's settlement releases flight.
 func _first_win_end(result: String) -> void:
+	wallet.hold_save()
+	_end_lesson("skipped")
 	_to_phase("")
 	if hint_word == "KEBAB":
 		hint_at = Vector3.INF
@@ -1453,7 +1464,6 @@ func _first_win_end(result: String) -> void:
 			jobs.first_guided = false  # a skip: the short order asks again (Astra review F05)
 		elif result == "paid" and jobs.has_method("retire_first"):
 			jobs.retire_first()  # another success won first: the guided stand's order is an ordinary one now (round 2 R03)
-	wallet.hold_save()
 	_keep(FIRST_WIN_KEY, Wallet.FIRST_WIN_PAID if result == "paid" else Wallet.FIRST_WIN_SKIPPED)
 	if _tajny != null:
 		_tajny.queue_win_call(_first_receipt)
@@ -1775,7 +1785,7 @@ func _on_job_paid(kind: String) -> void:
 
 
 ## Astra round 2 R06: a dropped guided order ends the first win at once and saves it (a quit during a
-## chase used to restart the lesson); deferred, so the job has finished first.
+## chase used to restart the lesson). Jobs emits after finishing and before giving its closing toast.
 func _on_first_dropped(_why: String) -> void:
 	if first_win_waits():
 		_first_win_end("skipped")
@@ -1860,9 +1870,8 @@ func _fire(id: String) -> void:
 		"lure":
 			if hint_word == "KEBAB":
 				hint_at = Vector3.INF
-			if hud != null:
-				var lw: Array = FirstSteps.words("fm_wait") if first_win else LINES["lure"]
-				hud.toast(str(lw[0]), str(lw[1]), Messages.QUEST_LINE if first_win else Messages.INFO)
+			if hud != null and not first_win:
+				hud.toast(LINES["lure"][0], LINES["lure"][1])
 		"order":
 			# --first10 only: the car at the stand, the guided order.
 			if jobs == null or _stand < 0 or not jobs.start_first(_stand):

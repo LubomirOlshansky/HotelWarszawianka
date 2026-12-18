@@ -1794,10 +1794,10 @@ func drop_quiet(reason: String) -> void:
 		pinned = i
 	first_gone = true
 	_delivered = false
-	hud.toast(QUIET_WORDS[0], QUIET_WORDS[1])
 	print("jobs: the first order went back to stand %d quietly (%s, %.0f s after GO)" % [i, reason, _clock])
-	first_dropped.emit(reason)
 	finish("failed" if reason == "stuck" else "quit")  # not a delivered order (Astra fix 1b)
+	first_dropped.emit(reason)
+	hud.toast(QUIET_WORDS[0], QUIET_WORDS[1])
 
 
 ## Beta values (2026-11-04): the kebab's clock in words [pl, en]: how long it stays hot (the tip's
