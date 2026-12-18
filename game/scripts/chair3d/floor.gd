@@ -365,6 +365,7 @@ func _process(dt: float) -> void:
 			if _coast >= COAST_S:
 				_cue("verdict")
 				_promote()
+				return  # the stage has left the viewport: no draw this frame (look_at needs the tree)
 		Phase.PROMO:
 			promo_t += dt
 			if lobby != null and not "anim" in off:
