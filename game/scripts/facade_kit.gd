@@ -2352,14 +2352,26 @@ func kit_stair_strip(u: float, y0: float, y1: float, hw: float, frame: Color, gl
 		_kquad(u - hw, u + hw, y + 0.08, y + step - 0.08, f + 0.055, glass, mode)
 
 
-## The building shader's wall style for a baked role. Low service buildings keep their stone.
-static func district_wall_style(role: int, type: int, style: float) -> float:
+## Exposed yard and rear walls use the shop-free window grid, including on service wings.
+static func district_wall_style(role: int, style: float) -> float:
 	if role == HouseTypes.WallRole.NONE:
 		return style
-	if role == HouseTypes.WallRole.PARTY_WALL or type in [
-			HouseTypes.ServiceType.ANNEX, HouseTypes.ServiceType.GARAGE, HouseTypes.ServiceType.WORKSHOP]:
+	if role == HouseTypes.WallRole.PARTY_WALL:
 		return M_STONE
 	return style if HouseTypes.street_wall(role) else M_COURT_GRID
+
+
+## Bounds of the shared neon quad in world coordinates, including its backing plate.
+static func wall_sign_bounds(xf: Transform3D) -> AABB:
+	return xf * AABB(Vector3(-0.5, -0.5, 0.0), Vector3(1.0, 1.0, 0.0))
+
+
+## Allow for the difference between a surveyed wall and the footprint/collider it snaps to.
+static func relief_blocked(bounds: AABB, occupied: Array[AABB]) -> bool:
+	for item in occupied:
+		if bounds.grow(0.55).intersects(item):
+			return true
+	return false
 
 
 ## The kit's local u at the nearest shader bay centre, with room for the entire part.
@@ -2367,7 +2379,7 @@ static func _district_bay(target: float, half_width: float, width: float, uvs: V
 	var scale := (uvs.y - uvs.x) / width
 	if absf(scale) < 0.01:
 		return -1.0
-	var pad := half_width + 0.6
+	var pad := half_width + spacing / absf(scale)
 	var first := uvs.x + pad * scale
 	var last := uvs.y - pad * scale
 	var lo := ceili(minf(first, last) / spacing - 0.5)
@@ -2378,10 +2390,24 @@ static func _district_bay(target: float, half_width: float, width: float, uvs: V
 	return ((bay + 0.5) * spacing - uvs.x) / scale
 
 
+## The map can keep each part separately so a storefront resolved later can clear its bay.
+func _district_part(draw: Callable, emit_part: Callable, whole_bay: bool) -> void:
+	if not emit_part.is_valid():
+		draw.call()
+		return
+	var keep = st
+	var part := SurfaceTool.new()
+	part.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st = part
+	draw.call()
+	st = keep
+	emit_part.call(part.commit(), whole_bay)
+
+
 ## Line up relief with the measured wall's shader grid. The UV rectangle runs from a at
 ## the bottom to b at the top, including any stretch from sinking the wall into the ground.
 func district_wall(surface, a: Vector2, b: Vector2, out: Vector2, base: float, top: float,
-		col: Color, role: int, type: int, wall_uv: Rect2, style: float) -> void:
+		col: Color, role: int, type: int, wall_uv: Rect2, style: float, emit_part := Callable()) -> void:
 	var height := top - base
 	var length := a.distance_to(b)
 	var street := HouseTypes.street_wall(role)
@@ -2389,7 +2415,7 @@ func district_wall(surface, a: Vector2, b: Vector2, out: Vector2, base: float, t
 		if length < 8.0 or height < 15.0 or type <= 0 or type >= HouseTypes.ServiceType.ANNEX \
 				or HouseTypes.rhythm(type) not in [HouseTypes.RHYTHM_TENEMENT, HouseTypes.RHYTHM_SLAB]:
 			return
-	elif role != HouseTypes.WallRole.COURTYARD or length < 5.0 or height < 10.0 \
+	elif role != HouseTypes.WallRole.COURTYARD or length < 2.0 * (3.2 + 0.66) or height < 10.0 \
 			or (type >= HouseTypes.ServiceType.ANNEX and type != HouseTypes.ServiceType.REAR_WING):
 		return
 	st = surface
@@ -2397,17 +2423,20 @@ func district_wall(surface, a: Vector2, b: Vector2, out: Vector2, base: float, t
 	var width := kit_front_out(a, b, out)
 	var frame := col.lightened(0.18)
 	if not street:
-		kit_stair_strip(width * 0.5, base + 2.0, top - 0.9, 0.58, col.darkened(0.18), PAL_GLASS_DARK, 3.2)
+		var stair := func() -> void:
+			kit_stair_strip(width * 0.5, base + 2.0, top - 0.9, 0.58, col.darkened(0.18), PAL_GLASS_DARK, 3.2)
+		_district_part(stair, emit_part, true)
 		return
 	var grid := HouseTypes.facade_grid(style)
-	if grid.y <= 0.0 or wall_uv.size.y <= 0.0:
+	if grid.y <= 0.0 or wall_uv.size.y <= 0.0 or absf(wall_uv.size.x) < width * 0.01:
 		return
 	var oriel := role == HouseTypes.WallRole.CORNER and width >= 12.0
 	var loggia := type in [3, 7, 9, 13] and width >= 12.0 and not oriel
 	var uvs := Vector2(wall_uv.position.x, wall_uv.end.x)
 	if _a.dot(b - a) < 0.0:
 		uvs = Vector2(uvs.y, uvs.x)
-	var u := _district_bay(width * (0.34 if oriel or loggia else 0.5), 1.45, width, uvs, grid.z)
+	# The end rail posts project another 0.0275 m past the slab.
+	var u := _district_bay(width * (0.34 if oriel or loggia else 0.5), 1.48, width, uvs, grid.z)
 	if u < 0.0:
 		return
 	var other := _district_bay(width * 0.68, 1.2, width, uvs, grid.z)
@@ -2419,15 +2448,27 @@ func district_wall(surface, a: Vector2, b: Vector2, out: Vector2, base: float, t
 	var skip := maxi(0, ceili((base - first) / step))
 	first += skip * step
 	var floors := clampi(floori((top - first) / step), 0, 5)
-	for i in floors:
-		var y := first + step * i
-		kit_balcony_run(u - 1.45, u + 1.45, y, Rail.IRON, frame.darkened(0.62), frame, 0.72)
-		if loggia:
-			kit_loggia(other, y, 2.15, 1.2, Rail.SCREEN, frame, col)
+	if floors > 0:
+		var balconies := func() -> void:
+			for i in floors:
+				var y := first + step * i
+				kit_balcony_run(u - 1.45, u + 1.45, y, Rail.IRON, frame.darkened(0.62), frame, 0.72)
+		_district_part(balconies, emit_part, true)
+	if loggia and floors > 0:
+		var loggias := func() -> void:
+			for i in floors:
+				kit_loggia(other, first + step * i, 2.15, 1.2, Rail.SCREEN, frame, col)
+		_district_part(loggias, emit_part, true)
 	if oriel and floors > 0:
-		kit_oriel(other, first, first + step * floors, 1.15, col, frame, PAL_GLASS_DARK, step, 0.60)
+		var bay_window := func() -> void:
+			kit_oriel(other, first, first + step * floors, 1.15, col, frame, PAL_GLASS_DARK, step, 0.60)
+		_district_part(bay_window, emit_part, true)
 	elif not loggia:
-		kit_cornice(0.8, width - 0.8, top - 0.25, frame, 0.18, 0.24)
+		var margin := grid.z * width / absf(wall_uv.size.x) + 0.5  # the cornice cap extends 0.5 m
+		if width - 2.0 * margin > 0.05:
+			var cornice := func() -> void:
+				kit_cornice(margin, width - margin, top - 0.25, frame, 0.18, 0.24)
+			_district_part(cornice, emit_part, false)
 
 
 ## A ribbon window from u0 to u1, sill at y (absolute), `h` tall: a frame band in `frame`, a

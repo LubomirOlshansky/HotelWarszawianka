@@ -29,8 +29,6 @@ func _initialize() -> void:
 	_expect(not fixed.is_empty() and fixed["gables"].is_empty(), "skewed four-sided plan takes a hip")
 	_cover(fixed, skewed, "H03 skewed footprint")
 	_expect(_ridge_inside(fixed, skewed), "skewed roof ridge is inside the footprint")
-	var legacy := OsmRoofs.shape(skewed, 10.9, "apartments", false)
-	_expect(not _ridge_inside(legacy, skewed), "the legacy roof catches the H03 overrun")
 	var ell := PackedVector2Array([Vector2(0, 0), Vector2(16, 0), Vector2(16, 6), Vector2(6, 6), Vector2(6, 14), Vector2(0, 14)])
 	_expect(OsmRoofs.shape(ell, 9.0, "yes").is_empty(), "an L stays flat")
 	var big := PackedVector2Array([Vector2(0, 0), Vector2(40, 0), Vector2(40, 20), Vector2(0, 20)])
@@ -38,6 +36,9 @@ func _initialize() -> void:
 	_expect(OsmRoofs.shape(rect, 30.0, "yes").is_empty(), "a tall one stays flat")
 	_expect(OsmRoofs.shape(rect, 2.5, "yes").is_empty(), "a low one stays flat")
 	_expect(OsmRoofs.shape(rect, 9.0, "office").is_empty(), "an office stays flat")
+	var flat := OsmRoofs.shape(rect, 20.0, "apartments")
+	_expect(not flat.has("roof") and not flat.has("gables") and not flat.has("rise"),
+			"a flat pilot tenement has no ridge or slope geometry")
 	var thin := PackedVector2Array([Vector2(0, 0), Vector2(30, 0), Vector2(30, 3), Vector2(0, 3)])
 	_expect(OsmRoofs.shape(thin, 9.0, "yes").is_empty(), "a passage stays flat")
 	var low := OsmRoofs.shape(rect, 4.0, "yes")
@@ -60,6 +61,7 @@ func _cover(shape: Dictionary, poly: PackedVector2Array, what: String) -> void:
 			if n.y < 0.0:
 				n = -n
 			_expect(n.y > 0.3, what + ": a slope faces up")
+			_expect(n.y < 0.9999, what + ": a ridge is backed by a pitched surface")
 		for k in 3:
 			var v: Vector3 = tri[k]
 			top = maxf(top, v.y)

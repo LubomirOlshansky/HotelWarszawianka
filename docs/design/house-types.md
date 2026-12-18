@@ -211,14 +211,11 @@ The generator checks for collisions and `housezones` checks the checked-in data 
 The OSM builder uses the edge roles directly. LoD2 uses nearby, similarly facing outline edges
 and the traced court rings, which also describe inner walls absent from the OSM outer ring.
 The ordinary-building pass shares the existing exclusions for landmark replacements and skins,
-protected looks and street lists. The facade kit uses the existing building tiles, with plain
-stone on party walls, stair strips in courts and relief above the ground floor on suitable
-street walls. RoofDress adds capped firewall edges and chimneys where there is room on a
-tenement roof. The tighter fallback ridge fit is enabled in the pilot.
+protected looks and street lists. Party walls use plain stone. Exposed courtyard and rear walls
+use a shop-free window grid with night lighting. Relief on suitable walls clears the corners by
+a bay and leaves room for existing signs and shopfronts. RoofDress adds low coping to the pilot's
+flat roofs and a few chimney stacks along verified party walls. Pitched fallback roofs fit their
+ridges inside the footprint.
 
 For another district, add its boundary and bordering streets to `DISTRICTS`, then run
-`python3 -I tools/house_zones.py`. For yard dressing add a group keyed by the same district ID
-in `tools/bake_street_details.py` and regenerate the street details. Its placement check uses
-the traced court, existing props, paths, buildings and the parking lot bake's final car and
-tree positions. Both game paths use the roof grid to skip props where the loaded map roofs
-over a yard. Run the checks and rebuild the prebuilt city for the new district.
+`python3 -I tools/house_zones.py`. Run the checks and rebuild the prebuilt city for the new district.

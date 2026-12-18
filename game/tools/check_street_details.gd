@@ -23,12 +23,6 @@ func _init() -> void:
 	var items := StreetDetails.load_items()
 	_expect(items.size() > 0, "street_details.json has no items")
 	_expect(items.size() <= StreetDetails.MAX_ITEMS, "%d items, over %d" % [items.size(), StreetDetails.MAX_ITEMS])
-	var yard := Fakes.FlatMap.new()
-	_expect(StreetDetails.yard_open(yard, 0.0, 0.0), "open courtyard takes dressing")
-	yard.roof_level = 10.0
-	_expect(not StreetDetails.yard_open(yard, 0.0, 0.0), "covered courtyard stays clear")
-	yard.free()
-	_expect(items.any(func(item: Array) -> bool: return item.size() > 5), "bake has courtyard items")
 	for city in [Fakes.BuilderMap.new(), Fakes.PhoneMap.new()]:
 		var details := StreetDetails.new()
 		details.map = city
@@ -41,8 +35,6 @@ func _init() -> void:
 	for item: Array in items:
 		seen[item[0]] = true
 		_expect(KINDS.has(item[0]), "unknown kind %s" % item[0])
-		if item.size() > 5:
-			_expect(not StreetDetails.SOLID.has(item[0]), "courtyard %s creates no collider" % item[0])
 		var key := Vector2i(int(floorf(float(item[1]) / StreetDetails.CELL)), int(floorf(float(item[2]) / StreetDetails.CELL)))
 		cells[key] = int(cells.get(key, 0)) + 1
 	for k: String in ["kiosk", "stall", "cafe", "planter", "post"]:

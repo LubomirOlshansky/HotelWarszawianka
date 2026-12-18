@@ -20,6 +20,7 @@ var sites: Array[Dictionary] = []
 ## [word (neon_signs.gd LANDMARK_WORDS), bottom middle, outward normal, scale, tube colour].
 ## A sixth value of Neon.LANTERN_PANEL puts a square backlit letter panel flush at the anchor.
 var signs: Array = []
+var photo_wall_occupants: Array[AABB] = []
 ## Collision outlines a site hands to map_builder's `_bridge_pockets`, so the slits and notches
 ## between it and the kept buildings next door get the same low collider walls as two kept
 ## buildings would (Jabłkowski's corner by the glass block on the Chmielna square, PT-7). Opt-in:

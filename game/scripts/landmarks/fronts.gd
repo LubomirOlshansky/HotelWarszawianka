@@ -1075,18 +1075,26 @@ func _pf_extras(f: Dictionary, d: Dictionary, width: float, h: float, gf: float,
 	var mid := width * 0.5
 	var wall := Color(d["wall"])
 	var sign_col: String = f.get("sign", d.get("sign", ""))
+	var wall_frame := Transform3D(Basis(Vector3(_a.x, 0, _a.y), Vector3.UP, Vector3(_b.x, 0, _b.y)),
+			Vector3(_o.x, g, _o.y))
 	if sign_col != "":
 		var sw := clampf(width * 0.55, 3.0, 14.0)
+		photo_wall_occupants.append(wall_frame * AABB(Vector3(mid - sw * 0.5, gf - 0.75, 0.34),
+				Vector3(sw, 0.45, 0.16)))
 		_lbox(mid, 0.42, sw * 0.5, 0.08, g + gf - 0.75, g + gf - 0.3, Color(sign_col), M_LAMP)
 	var awning: String = f.get("awning", "")
 	if awning != "":
 		var aw := clampf(width * 0.6, 3.0, 14.0)
+		photo_wall_occupants.append(wall_frame * AABB(Vector3(mid - aw * 0.5, 2.3, 0.2),
+				Vector3(aw, 0.45, 1.8)))
 		_lbox(mid, 1.1, aw * 0.5, 0.9, g + 2.6, g + 2.75, Color(awning), M_STONE)
 		_lbox(mid, 1.95, aw * 0.5, 0.04, g + 2.3, g + 2.7, Color(awning).darkened(0.15), M_STONE)
 	var balcony: int = f.get("balcony", 0)
 	if balcony > 0 and balcony <= floors:
 		var y := g + gf + 0.7 + (balcony - 1) * fh
 		var bw := minf(bay * clampf(bays - 2, 1, 3), width - 1.0) * 0.5
+		photo_wall_occupants.append(wall_frame * AABB(Vector3(mid - bw - 0.1, y - g - 0.3, 0.28),
+				Vector3(bw * 2.0 + 0.2, 1.6, 1.6)))
 		var keep := _face
 		_face = 0.28  # the front wall's face (`_pf_front`: 0.12 out, 0.16 thick)
 		kit_balcony(mid, y, bw, Balcony.IRON, PAL_IRON, trim)

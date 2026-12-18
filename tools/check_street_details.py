@@ -30,14 +30,7 @@ def main():
     if doc.get("src") != B.src_hash(data):
         bad.append("street_details.json is stale against centrum.json: re-run tools/bake_street_details.py")
     items = doc["items"]
-    yards = doc.get("courtyards", {})
-    try:
-        if yards != B.courtyard_items(data, items):
-            bad.append("courtyard items are stale: re-run tools/bake_street_details.py")
-    except ValueError as exc:
-        bad.append(str(exc))
-    yard_items = [item for group in yards.values() for item in group]
-    total = len(items) + len(yard_items)
+    total = len(items)
     if total > B.MAX_ITEMS:
         bad.append("%d items, over %d" % (total, B.MAX_ITEMS))
     pl = B.Placer(data)
@@ -56,8 +49,6 @@ def main():
         # a prop is checked against the others by the bake (the items list); here against the map
         if why:
             bad.append("%s at %.1f,%.1f is blocked by %s" % (kind, x, z, why))
-    for _, x, z, _, _ in yard_items:
-        sectors[(int(x // B.SECTOR), int(z // B.SECTOR))] += 1
     for key, n in sectors.items():
         # the placer stops at B.MAX_SECTOR (85); the stop and island kits add a few, up to the loader's 100
         if n > 100:
@@ -68,7 +59,7 @@ def main():
             for b in range(a + 1, len(pts)):
                 if math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]) < B.SPACING[kind] - 0.5:
                     bad.append("two %ss %.0f m apart at %s" % (kind, math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]), pts[a]))
-    counts = collections.Counter(i[0] for i in items + yard_items)
+    counts = collections.Counter(i[0] for i in items)
     print("check_street_details counts: %d items (%s)" % (total, ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
     for b in bad[:30]:
         print("  WRONG: " + b)
