@@ -161,7 +161,7 @@ SITE_PAD = 12.0
 SITE_KINDS = ("boat", "houseboat")
 # Buildings on the water that landmarks.gd turns into a hull by name (river.gd SAUNA_NAME: the
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
-SITE_BUILDING_NAMES = ("Sauna Wisła",)
+SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
     (-277.0, 225.0, -275.0, 227.0),  # Nowy Świat 15/17, unnamed retail outline.
     (-310.0, 245.0, -308.0, 247.0),  # Al. Jerozolimskie 28, unnamed commercial outline.

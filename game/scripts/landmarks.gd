@@ -2497,6 +2497,7 @@ func _find_sites() -> void:
 	_run(&"_find_dom_partii", [])
 	_run(&"_find_ns4a", [])
 	_run(&"_find_nowy_swiat15", [])
+	_run(&"_find_kossakowski", [])
 	_run(&"_find_aleje28", [])
 	_run(&"_find_eon41", [])
 	_run(&"_find_asp37", [])
@@ -3203,6 +3204,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_dom_partii", [s])
 			"nowy_swiat15":
 				_run(&"_build_nowy_swiat15", [s])
+			"kossakowski":
+				_run(&"_build_kossakowski", [s])
 			"aleje28":
 				_run(&"_build_aleje28", [s])
 			"ns4a":
