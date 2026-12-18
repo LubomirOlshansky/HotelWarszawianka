@@ -340,7 +340,7 @@ func start(seed_value := 0, again := false) -> void:
 				"seed": seed, "trial": trial, "duel": duel and not trial})
 	clock = Clock.new(race)
 	_recorder = Ghost.new(rider_id, 0) if mode == "trial" else null
-	tape = Replay.new() if mode == "cup" else null
+	tape = Replay.new() if mode == "cup" and not "tape" in off else null  # `:off:tape`, the bench without the recorder
 	_replay_race = null
 	_ghost_r = null
 	_last_s = race.player().s

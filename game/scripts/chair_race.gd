@@ -66,7 +66,7 @@ extends "res://scripts/activity.gd"
 ##     twice), picked in the lobby's YOUR CHAIR ([keep] `chair_skin`), drawn from skins.png.
 ## Flags (Circle Back): `:floor:38` (the 3D floor, also with the `chairs_3d` setting off: the lift goes to
 ## 38, `gp:floor:38` straight onto its grid; `:bot` lets the fast test pilot drive; `:off:a+b` turns 3D
-## features off to find what a phone's driver chokes on: msaa, shadow, fog, cloth, anim, view; floor.gd `off`).
+## features off to find what a phone's driver chokes on: msaa, shadow, fog, cloth, anim, view, tape (the incident recorder); floor.gd `off`).
 ## Flags (PR 3b): `:night` (after hours at any hour), `:skins` (the lobby opens on YOUR CHAIR),
 ## --chairs=invite (the office's pong game counted at the join, the invite after 2 s).
 ##
