@@ -21,7 +21,7 @@ extends SceneTree
 ##    point of WKD_BOX lower than the street by over a metre lies within WIDE m of a WKD track (the
 ##    floor ran on 23 m into the street at the crossover), and the street beside the slot stands at
 ##    STREET_MIN or more (the 10 m grid's dip sank it 2 m: map_builder.gd GRID_HOLD_BOXES).
-## 8. Nothing pokes out of the walls' faces and nothing dips behind them: on a walled side, 0.8 m past
+## 8. Nothing pokes out of the walls' faces and nothing dips behind them: on a walled side, RailCut.WKD_COPING_FROM + 0.2 m past
 ##    the floor's edge (behind the face, under its top) the ground lies at the street's level, by the
 ##    service bridges too (their approach fills stood out of the faces as tan shards; the old hidden dip
 ##    down to the floor under the coping let a car drive over the wall and fall, F 2026-12-17).
@@ -72,6 +72,13 @@ const STREET := [
 
 
 ## Whether p lies within MOUTH_R of a tunnel mouth (the tracks fan out and the walls flare there).
+## Whether a cut sample (kind, past the nearest track's floor) lies where the ground must already be the
+## coping's: on a bank or wall strip, WKD_COPING_FROM behind the wall's face (another track may be the
+## nearest one and put the sample nearer its floor, where the rail beds still lie).
+static func _under_coping(a: Vector3, setback: float) -> bool:
+	return a.y >= 1.5 and a.z - setback >= RailCut.WKD_COPING_FROM
+
+
 func _near_mouth(p: Vector2) -> bool:
 	for m: Vector2 in Trains.MOUTHS:
 		if m.distance_to(p) < MOUTH_R:
@@ -120,14 +127,17 @@ func _initialize() -> void:
 				for side in 2:
 					if (w[k].x if side == 0 else w[k].y) < 0.5:
 						continue
-					var q: Vector2 = p + nm * (1.0 if side == 0 else -1.0) * (fw + 0.8)
+					var sv := Vector2.ZERO
+					if t.has("s"):
+						sv = (t["s"] as PackedVector2Array)[k]
+					var q: Vector2 = p + nm * (1.0 if side == 0 else -1.0) * (fw + (sv.x if side == 0 else sv.y) + RailCut.WKD_COPING_FROM + 0.2)
 					if map._over_tunnel(q.x, q.y):
 						continue
 					var hq: float = map.terrain_height(q.x, q.y)
 					# The coping slab over the wall is the street's ground (F, 2026-12-17: a car drove over the
 					# north wall by the car park and fell 6.4 m through the hidden dip under the slab): the ground
 					# behind the face stands at the street's level, neither under it nor poking over it.
-					if (hq > street + 0.6 or (hq < street - 0.6 and cut.at(q.x, q.y, street).y >= 1.5)) and not _near_mouth(q):
+					if (hq > street + 0.6 or (hq < street - 0.6 and _under_coping(cut.at(q.x, q.y, street), sv.x if side == 0 else sv.y))) and not _near_mouth(q):
 						shards += 1
 						if shards <= 6:
 							fails.append("behind the wall's face at (%.0f, %.0f) the ground stands at %.2f m, the street at %.2f: %s" % [
