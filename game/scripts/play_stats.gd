@@ -603,9 +603,7 @@ func watch(ctx: Dictionary) -> void:
 			_hud.heli_refused.connect(_ui_tap.bind("heli", true))
 	var hints: Object = ctx.get("hints")
 	if hints != null and hints.has_signal("changed"):
-		hints.changed.connect(func(id: String, how: String) -> void:
-			if _begun:
-				track("hint", {"id": id, "how": how, "t_play_s": int(_play)}))
+		hints.changed.connect(_on_hint)
 	var title: Object = ctx.get("title")
 	if title != null:
 		title.prompt_ready.connect(_on_prompt_ready)
@@ -645,6 +643,8 @@ func watch(ctx: Dictionary) -> void:
 	var first10: Object = ctx.get("first10")
 	_first10 = first10
 	if first10 != null:
+		if first10.has_signal("lesson_hint"):
+			first10.lesson_hint.connect(_on_hint)
 		if first10.has_signal("stand_approach"):
 			first10.stand_approach.connect(func(facts: Dictionary) -> void:
 				facts["assist"] = settings != null and bool(settings.stop_assist)
@@ -734,6 +734,11 @@ func _control_ready(now: int) -> void:
 		track("control_ready", {"fresh_save": _fresh_save})
 	if _hud != null:
 		_hud.await_drive_input = _launch.input_pending
+
+
+func _on_hint(id: String, how: String) -> void:
+	if _begun:
+		track("hint", {"id": id, "how": how, "t_play_s": int(_play)})
 
 
 func _on_drive_input() -> void:

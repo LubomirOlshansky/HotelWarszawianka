@@ -137,15 +137,15 @@ class RescueHud extends Fakes.Hud:
 		super.hide_card()
 		record.append("card down | " + snap())
 
-	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false, _facts := {}) -> void:
-		super.show_status(t, c, d, h, p, a, b, i, he, chase)
+	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false, facts := {}) -> void:
+		super.show_status(t, c, d, h, p, a, b, i, he, chase, facts)
 		record.append("status %s | %s | %s | %s | %.3f | %s | %s | %s" % [t, c, d, h, p, a.to_html(), he, snap()])
 
 	func hide_status() -> void:
 		super.hide_status()
 		record.append("status down | " + snap())
 
-	func toast(a: String, b := "", _priority := 2, objective_id := "") -> void:
+	func toast(a: String, b := "", _priority := 2, objective_id := "", _resume_reading := false) -> void:
 		super.toast(a, b, _priority, objective_id)
 		record.append("toast %s | %s | %s" % [a, b, snap()])
 
@@ -390,6 +390,7 @@ func _run() -> void:
 	await _onboarding_dispatch()
 	await _kit()
 	await _map_requests_and_rescue_keys()
+	await _fresh()
 	if problems.is_empty():
 		print("check_rescue_play: OK (%d facts; the record of every session %d entries, %s)" % [facts, entries, digest])
 		quit(0)

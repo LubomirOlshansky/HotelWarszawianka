@@ -509,6 +509,22 @@ static func measure_text(text: String, size_pt: float, pt: float, font: Font = n
 	return f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px(size_pt, pt))
 
 
+## Lays `top` and every container under it out NOW, parents first, so a wrapped Label has its real
+## width before anyone reads a minimum height. Godot sorts containers on a deferred call: measured
+## right after building, a wrapped line reports the height of a narrower box (the phone's story SMS
+## read 3 lines where 2 fit, and the one-page fit gave way with 100+ px still free; F 18 Dec).
+## A Label reshapes its lines only when asked, so its new height is pushed up the tree here too.
+## Call it once after building and sizing `top`, before a layout decision that reads minimum sizes.
+static func layout_now(top: Control) -> void:
+	if top is Container:
+		top.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	elif top is Label:
+		top.update_minimum_size()
+	for c in top.get_children():
+		if c is Control:
+			layout_now(c)
+
+
 ## Button kinds.
 enum Kind { SECONDARY, PRIMARY, SELECTED, DANGER }
 

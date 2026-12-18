@@ -55,6 +55,10 @@ const Activities := preload("res://scripts/activities.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const PlayStats := preload("res://scripts/play_stats.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Hud := preload("res://scripts/hud.gd")
+const Lang := preload("res://scripts/lang.gd")
+const Car := preload("res://scripts/car.gd")
+const Jobs := preload("res://scripts/jobs.gd")
 
 ## The words on the opening's plain path before P08 (2026-12-12, counted by `_reading`'s rule over its
 ## list then: the WEJDŹ card, the race-call card after the livestream, the longer greeting and race
@@ -164,7 +168,7 @@ func _initialize() -> void:
 	_palm_exits()
 	_window_exits()
 	await process_frame  # Dialogue and world nodes added below need their normal scene-tree setup.
-	_first_call()
+	await _first_call()
 	_checkpoint_callback()
 	_invitation_restart()
 	_manual_invitation_restart()
@@ -809,6 +813,94 @@ func _first_call() -> void:
 	w.free()
 	hud.free()
 	dlg.free()
+	await _first_call_with_unfinished_lesson()
+
+
+func _first_call_with_unfinished_lesson() -> void:
+	for paid: bool in [true, false]:
+		var hud := Hud.new()
+		root.add_child(hud)
+		var dlg := Dialogue.new()
+		root.add_child(dlg)
+		var w := SaveWallet.new()
+		First10.prepare_career(w)
+		var t := _opening_install(w, hud, dlg)
+		var director := Activities.new()
+		director.wallet = w
+		director.opening_caller = t
+		director.add(t)
+		var guide := First10.new()
+		var ctx := First10.GameCtx.new()
+		ctx.flags = {"first10_flag": false, "autopilot": false, "show_title": true,
+				"end_card_flag": false, "first_race_flag": false, "no_hints": false}
+		var car := Car.new()
+		var jobs := Jobs.new()
+		jobs.wallet = w
+		jobs.hud = hud
+		ctx.wallet = w
+		ctx.hud = hud
+		ctx.car = car
+		ctx.jobs = jobs
+		guide.install(ctx, director, t)
+		guide.begin()
+		guide._controls_pick(0)
+		guide._lesson_frame(0.1)
+		var exit := "payout" if paid else "cancellation"
+		_expect(hud.lesson_step() == 0 and not hud.call_attention_ok(), "the real opening gate sees the coach before " + exit)
+		var writes := w.saved.size()
+		if paid:
+			jobs.first_receipt_changed.emit(true)
+			jobs.pay_result(20, 0, "kebab")
+		else:
+			jobs._beacon = Node3D.new()
+			jobs.add_child(jobs._beacon)
+			jobs.courier = Jobs.CourierRace.new()
+			jobs.add_child(jobs.courier)
+			jobs._route = Jobs.RouteLine.new(null)
+			jobs.job = Jobs.Job.KEBAB
+			jobs.stage = Jobs.Stage.DELIVER
+			jobs.phase = Activity.Phase.RUN
+			jobs._order = {"first": true}
+			jobs.drop(true)
+			hud._relayout()
+			_expect(hud._toast_box.is_visible_in_tree() and hud._toast.text == Lang.pick(Jobs.QUIET_WORDS[0], Jobs.QUIET_WORDS[1]),
+					"the cancellation toast is visible as soon as the order closes")
+			_tick_tajny(t, Tajny.AFTER_WIN)
+			_expect(t.idle() and not hud.call_showing(), "the call waits while the cancellation toast is showing")
+		guide._lesson_frame(0.1)
+		var saved := _opening_reload(w)
+		var outcome := Wallet.FIRST_WIN_PAID if paid else Wallet.FIRST_WIN_SKIPPED
+		_expect(w.saved.size() == writes + 1 and saved.intro.get(First10.LESSON_KEY) == 1
+				and saved.intro.get(First10.FIRST_WIN_KEY) == outcome and saved.keep.has(Tajny.WIN_CALL_KEY),
+				"one write saves the lesson, opening outcome and pending call after " + exit)
+		saved.free()
+		if paid:
+			_tick_tajny(t, Tajny.AFTER_WIN + 1.0)
+			_expect(t.idle(), "the real HUD still waits for the receipt")
+			jobs.first_receipt_changed.emit(false)
+		else:
+			# Let the short cancellation toast finish its normal reading time.
+			for frame in 60:
+				hud._frame(0.25)
+			_expect(not hud._toast_box.is_visible_in_tree(), "the cancellation toast expires")
+		_expect(hud.coach_up() == "" and hud.call_attention_ok(), "the coach releases the opening gate after " + exit)
+		_tick_tajny(t, Tajny.AFTER_WIN)
+		_expect(t.phase == Tajny.Phase.RING and hud.call_showing(), "Kebabulo rings through the real HUD after " + exit)
+		if paid:
+			hud._press_card(1)
+			guide._on_panel("tips_replay", 1)
+			guide._lesson_frame(0.1)
+			_expect(hud.lesson_step() == 0, "HOW TO PLAY can replay the lesson after settlement")
+			t.chapter_skipped()
+			guide._lesson_frame(0.1)
+			_expect(hud.coach_up() == "" and guide._lesson_step == -1, "a chapter skip ends the replay")
+		guide.free()
+		t.free()
+		jobs.free()
+		car.free()
+		dlg.free()
+		hud.free()
+		w.free()
 
 
 ## Keep the acceptance and quit paths real without requiring a city kerb in this fixture.

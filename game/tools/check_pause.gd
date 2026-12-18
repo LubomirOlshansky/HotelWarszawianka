@@ -62,7 +62,7 @@ func _ok(fact: bool, what: String) -> void:
 	_facts += 1
 	if not fact:
 		_problems += 1
-		print("problem: %s" % what)
+		print("FAIL: " + what)
 
 
 func _finish(what: String) -> void:
@@ -215,10 +215,15 @@ func _direct_help() -> void:
 	view.add_child(host.hud)
 	host.hud.settings_panel.closed.connect(host._pause.release.bind(PauseReasons.SETTINGS))
 	host.hud.pause_menu.bind(host, host._pause.release.bind(PauseReasons.MENU))
+	_ok(host.hud.coach("pause_check", "Lift off the gas", "car") and not paused and host._pause.still() == "",
+			"the coach appears while driving without holding a pause reason")
 	host._pause.hold(PauseReasons.MENU)
 	host.hud.open_pause({})
 	await _frames(4)
 	await _help_page(host.hud, host._pause)
+	_ok(host.hud.coach_up() == "pause_check" and not paused, "the coach survives Help without keeping play paused")
+	host.hud.skip_tips()
+	_ok(host.hud.coach_up().is_empty() and not paused and host._pause.still() == "", "skipping the coach leaves play running")
 	host._pause.release_all()
 	view.free()
 	host.free()
@@ -297,6 +302,23 @@ func _gather(dir: String, out: Array[String]) -> void:
 	for f in DirAccess.get_files_at(dir):
 		if f.ends_with(".gd"):
 			out.append(dir.path_join(f))
+
+
+class LabelStatusHud extends CanvasLayer:
+	var _status_hint := Label.new()
+	var _status_title: Label
+	var _status_clock: Label
+	var _status_distance: Label
+
+	func _init(hud: CanvasLayer) -> void:
+		add_child(_status_hint)
+		_status_hint.text = hud._status_hint
+		_status_title = hud._status_title
+		_status_clock = hud._status_clock
+		_status_distance = hud._status_distance
+
+	func status_now() -> Dictionary:
+		return {}
 
 
 ## The pause mock's live facts and layout, using the real story, phone, jobs and route readers.
@@ -412,6 +434,19 @@ func _menu_snapshot() -> void:
 	lesson_visible[0] = true
 	main.jobs.phase = PauseMenu.Activity.Phase.IDLE
 	main.jobs.stage = Main.Jobs.Stage.NONE
+	main.hud.show_status("Active task", "0:25", "8 m", "Pull up", 0.0, Color.WHITE)
+	main.hud._status_facts.clear()
+	main.hud._status.hide()
+	main.jobs._status_up = true
+	_ok(PauseMenu._current_task(main, main.hud, main.jobs, {}, false).is_empty(), "Pause requires a Label-backed hint for the fallback")
+	var label_hud := LabelStatusHud.new(main.hud)
+	var legacy := PauseMenu._current_task(main, label_hud, main.jobs, {}, false)
+	_ok(legacy.get("title") == "Active task" and legacy.get("sub") == "Pull up · 0:25 · 8 m",
+			"Pause reads covered labels from an active publisher without structured facts")
+	main.jobs._status_up = false
+	_ok(PauseMenu._current_task(main, label_hud, main.jobs, {}, false).is_empty(), "Pause ignores labels after the publisher ends")
+	label_hud.free()
+	main.hud.hide_status()
 	var idle := PauseMenu.model_of(main)
 	_ok(idle.now.is_empty() and idle.next.get("face") == "Kuba", "idle Pause keeps the Phone's chapter recommendation")
 	main.quest_pin = {"id": "chosen", "at": Vector2(1500, 100), "pl": "Wybrana ulica", "en": "Chosen street", "colour": Color.RED}
@@ -499,10 +534,14 @@ func _play() -> void:
 	await _frames(3)
 	_ok(hud.full_map_open() and _garage_open(), "B2 the map button under the garage card did not open the full map over it")
 	_ok(paused and p.held(PauseReasons.GARAGE) and p.held(PauseReasons.MAP), "B2 the map over the garage card: not paused for both")
+	var close_in_view := false
 	if hud.full_map_open():
 		var cross: Rect2 = hud.full_map.rects()["close"]
-		await _click(cross.get_center())
-	_ok(not hud.full_map_open() and _garage_open(), "B3 the ✕ did not close the map, or the garage card went with it")
+		var at := cross.get_center()
+		close_in_view = root.get_visible_rect().has_point(at)
+		await _click(at)
+	_ok(close_in_view and not hud.full_map_open() and _garage_open(),
+			"B3 the ✕ did not close the map alone (button in viewport: %s)" % close_in_view)
 	_ok(paused and p.held(PauseReasons.GARAGE) and not p.held(PauseReasons.MAP), "B3 the map closed and the game runs on under the open garage card")
 	_ok(city.render_target_update_mode == SubViewport.UPDATE_DISABLED, "closing the map exposed the city under the garage")
 	_ok(p.still() == ", the game stays paused (garage)", "B3 the log's note after the map closed: '%s'" % p.still())

@@ -414,7 +414,7 @@
 # yes, seen no), the card and its button, the save's [intro]; neither needs a map (CI too).
 # `first10-run` (not in --quick, ~12 min) is the headless replay: --first10 --autopilot plays the
 # first 10 minutes on the real city (the stand, the guided order, RACE on the choice card,
-# Janusz's race, the trap, the call, the helicopter, the cassette, a ride, Powiśle, the garage) and
+# Janusz's race, the trap, the rescue call, the helicopter, a ride, Powiśle, the garage) and
 # passes on `first10: OK`. The first-10
 # polish: `cassettes` runs game/tools/check_cassettes.gd: the mixtapes on roofs (cassettes.json), the
 # helicopter's pickup rule, a pickup's card, respect and PÓŁNOC FM track, the save; no map (CI too).
@@ -2063,6 +2063,19 @@ for s in $want; do
 		# Vipkac's two questlines on the kit: the words, the rules, both runs with stand-ins, the queue, the wiring.
 		vipkac) check vipkac '^check_vipkac:' --script res://tools/check_vipkac.gd ;;
 		chairrace) check chairrace '^chair_race:' --script res://tools/check_chair_race.gd ;;
+		# Circle Back, the 3D floor (2026-12-17): the race replays the original's seven probes tick for tick
+		# from tools/fixtures/chair3d/probes.json and its stated outcomes (nitro, kick, panel); no map.
+		# The clock: the same stamped actions at 30/60/120 fps, uneven and dropped frames and a pause give one race.
+		chair3dclock) check chair3dclock '^chair3d clock:' --script res://tools/check_chair3d_clock.gd ;;
+		chair3dsim) check chair3dsim '^chair3d sim:' --script res://tools/check_chair3d_sim.gd ;;
+		# The gate (floor 38 only from High up, never preloaded), one visit from the lobby menu against the
+		# host's contracts (started once at GO, finished once before the card, closed once) and the rig on
+		# every employee and chair.
+		chair3dflow) check chair3dflow '^check_chair3d_flow:' --fixed-fps 60 --script res://tools/check_chair3d_flow.gd -- --nosave ;;
+		# The pack on lap two: three test pilots × Standard and Two challengers on the first four of the
+		# original's 16 paired seeds (tools/fixtures/chair3d/paired-cups.csv); the group means within a
+		# small margin. All 16 seeds by hand: check_chair3d_pack.gd -- --nosave (about 4 min).
+		chair3dpack) check chair3dpack '^chair3d pack:' --script res://tools/check_chair3d_pack.gd -- --nosave --seeds=4 ;;
 		drift) check drift '^check_drift:' --script res://tools/check_drift.gd ;;
 		drift-event) check drift-event '^check_drift_event:' --fixed-fps 60 --script res://tools/check_drift_event.gd ;;
 		# Za deckami, stage A: the DJ game's rules, tracks and tuning; four bots against the design's targets.
@@ -2143,7 +2156,7 @@ for s in $want; do
 		# Racer AI step 6a: a rival's lights and its own numbers; the result card's report and picture.
 		racesignals) check racesignals '^race_signals:' --script res://tools/check_race_signals.gd ;;
 		racereport) check racereport '^race_report:' --script res://tools/check_race_report.gd ;;
-		first10) check first10 '^first10:' --script res://tools/check_first10.gd ;;
+		first10) check first10 '^check_first10:' --script res://tools/check_first10.gd ;;
 		mainline) check mainline '^main_line:' --script res://tools/check_main_line.gd ;;
 		chatter) check chatter '^check_chatter:' --script res://tools/check_chatter.gd ;;
 		# 2026-11-16 (F's map ask): the full map's track (the save's key, resolving it again) and the "?"

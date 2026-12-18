@@ -75,7 +75,7 @@ class PlayDialogue extends Fakes.Dialogue:
 class MessageHud extends Fakes.Hud:
 	var messages := Messages.new()
 
-	func toast(a: String, b := "", priority := 2, objective_id := "") -> void:
+	func toast(a: String, b := "", priority := 2, objective_id := "", _resume_reading := false) -> void:
 		super.toast(a, b, priority, objective_id)
 		messages.request({"channel": "toast", "priority": priority, "text_pl": a, "text_en": b})
 
@@ -4842,8 +4842,9 @@ func _s_o_guided() -> void:
 	var paid: int = r.wallet.money
 	for pickup in [false, true]:
 		if pickup:
-			q.pickup_status(300, false)
+			q.pickup_status(300, false, ring, "track:1")
 			_ok(not r.hud.status_title.is_empty() and q.idle(), "G: the phone pickup has its own line")
+			_ok(r.hud.status_goal == ring and r.hud.status_source == "track:1", "G: pickup metres bind to the tracked stand")
 		_at(Vector2(ring.x, ring.z))
 		_f()
 		_ok(_stage() == 1 and not q.first_on() and r.hud.status_title.is_empty(), "G: ordinary card replaces pickup")
@@ -4853,6 +4854,8 @@ func _s_o_guided() -> void:
 		else:
 			_press(0)
 		_ok(_stage() == 2 and q.takes_abort() and r.hud.status_title.contains(q._order.name), "G: immediate status and abort on ordinary GO")
+		_ok(r.hud.status_goal == q.target_position() and r.hud.status_source == q.nav_source(),
+				"G: delivery metres bind to the newly accepted door")
 		r.hud.abort_pressed.emit()
 		_ok(_stage() == 3 and r.hud.status_title.is_empty() and r.wallet.money == paid and reasons == ["stuck"],
 				"G: confirmed cancellation drops only the ordinary job")

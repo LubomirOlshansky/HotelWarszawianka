@@ -522,9 +522,12 @@ static func moving_time(words: int) -> float:
 	return maxf(2.5, 0.5 + words / 3.5) * Access.text_scale
 
 
-## Persistent instructions have no reading timeout. Their owner retires them on success.
+## Objectives normally stay up until their owner retires them. A timed objective keeps its
+## renderer's remaining display time if a higher-priority caption interrupts it.
 static func hold(q: Dictionary, parked: float, fades: float) -> float:
-	if q.persistent:
+	if q.has("reading_left"):
+		return float(q.reading_left)
+	if q.persistent and not q.get("resume_reading", false):
 		return INF
 	return moving_time(q.words) + fades if q.moving else parked
 
@@ -535,6 +538,8 @@ func admits(channel: String, priority: int) -> bool:
 
 ## Legacy query and explicit enqueue. A query never creates a phantom on-screen caption.
 func decide(channel: String, priority: int, occupied := false) -> int:
+	if channel == "hint":
+		channel = "coach"
 	return request({"channel": channel, "priority": priority, "probe": true, "occupied": occupied,
 			"optional": channel != "toast" or priority != INFO})
 
@@ -758,6 +763,8 @@ func _rule(q: Dictionary) -> int:
 			return DROP
 		if q.priority == ALERT:
 			continue
+		if q.channel == "coach" or live.channel == "coach":
+			return DEFER
 		if q.channel == "bubble" and live.channel == "panel":
 			return DROP
 		if q.channel == "panel" and live.channel == "bubble":
@@ -904,6 +911,7 @@ func _start(q: Dictionary) -> void:
 	for i in range(_active.size() - 1, -1, -1):
 		var live := _active[i]
 		if _exclusive_opening() or (live.slot == q.slot and q.slot != "bubble") or (q.slot == "panel" and live.slot == "bubble") \
+				or (live.channel == "coach" and q.priority == ALERT) \
 				or (attention != STOPPED and live.optional and not q.optional):
 			_retire(live, false)
 			if live.persistent or (live.channel == "panel" and live.priority == QUEST_LINE and context != CHASE and q.priority == ALERT):
@@ -1064,6 +1072,15 @@ func finished() -> void:
 ## The quiet time after a finish is on: no offer comes by itself for CALL_QUIET s after a run ended.
 func quiet() -> bool:
 	return clock - _done_at < CALL_QUIET
+
+
+## A line can still be waiting for placement or finishing its visible reading time.
+func has_request(id: String) -> bool:
+	for list: Array[Dictionary] in [_active, _queue]:
+		for q: Dictionary in list:
+			if q.id == id:
+				return true
+	return false
 
 
 func queued(channel := "") -> int:

@@ -804,7 +804,7 @@ signal pickup_failed
 var _pickup_up := false
 
 
-func pickup_status(metres: int, air: bool) -> void:
+func pickup_status(metres: int, air: bool, goal := Vector3.INF, source := "") -> void:
 	if not idle():
 		return
 	var title := PhoneRules.words("pickup_title")
@@ -815,7 +815,7 @@ func pickup_status(metres: int, air: bool) -> void:
 	status(Lang.pick(title[0], title[1]), "", Lang.pick(distance[0], distance[1]) % metres, hint, 0.0, KEBAB_COLOUR, "", {}, false,
 			{"job": "pickup", "address": Lang.pick(title[0], title[1]).get_slice(" · ", 1),
 			"state": Lang.pick(title[0], title[1]).get_slice(" · ", 0), "urgent": air or metres <= 40,
-			"cue": Lang.pick(cue[0], cue[1]), "explain": air})
+			"cue": Lang.pick(cue[0], cue[1]), "explain": air, "nav_goal": goal, "nav_source": source})
 
 
 ## Cancelling while coasting into the ring must not immediately start another order.
@@ -1132,8 +1132,8 @@ func _route_tick(dt: float) -> void:
 	if not _route.active():
 		return
 	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
-	if _route.update(Vector2(car.global_position.x, car.global_position.z), heading, dt):
-		hud.set_minimap_route(_route.points, target_colour(), "jobs", _route.ids)
+	if _route.update(Vector2(car.global_position.x, car.global_position.z), heading, dt, car.global_position.y):
+		publish_route(_route.points, target_colour(), "jobs", _route.ids, target_position())
 		_route_on = true
 		if first_guided and stage == Stage.DELIVER and not _order.get("turn_spoken", false) \
 				and "pawilon" in str(_order.get("name", "")).to_lower():
@@ -1794,10 +1794,10 @@ func drop_quiet(reason: String) -> void:
 		pinned = i
 	first_gone = true
 	_delivered = false
-	hud.toast(QUIET_WORDS[0], QUIET_WORDS[1])
 	print("jobs: the first order went back to stand %d quietly (%s, %.0f s after GO)" % [i, reason, _clock])
-	first_dropped.emit(reason)
 	finish("failed" if reason == "stuck" else "quit")  # not a delivered order (Astra fix 1b)
+	first_dropped.emit(reason)
+	hud.toast(QUIET_WORDS[0], QUIET_WORDS[1])
 
 
 ## Beta values (2026-11-04): the kebab's clock in words [pl, en]: how long it stays hot (the tip's

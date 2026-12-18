@@ -504,7 +504,11 @@ func handoff_step(nid: String, action: String) -> void:
 
 
 func _process(dt: float) -> void:
-	_t += dt
+	var ring_visible: bool = phase == Phase.RING and hud.card_is(self) and hud.call_visible()
+	if ring_visible and _offered_phase != "ring":
+		ring_shown()
+	if phase != Phase.RING or ring_visible:
+		_t += dt
 	_session += dt
 	_tick(dt)
 	match phase:
@@ -519,6 +523,8 @@ func _process(dt: float) -> void:
 					set_aside()
 				else:
 					withdraw()
+			elif phase == Phase.RING and not ring_visible:
+				return
 			elif _t > card_life:
 				close_offer("expired", "timer")
 				_hide_own_card()
@@ -753,8 +759,15 @@ func ring() -> bool:
 		on_ring.call()
 	_show_ring()
 	_log("call ringing")
-	offer_step("ring", "shown", intent if intent != "" else "call")
+	if hud.call_visible():
+		ring_shown()
 	return true
+
+
+## The HUD calls this after placing the ring. Repeated layouts keep the same presentation.
+func ring_shown() -> void:
+	if phase == Phase.RING and _offered_phase != "ring":
+		offer_step("ring", "shown", intent if intent != "" else "call")
 
 
 ## A ringing call answered and its offer taken at once, with no card (the player already said yes:
@@ -1121,13 +1134,28 @@ func status(title: String, count: String, distance: String, hint: Array, progres
 	facts = facts.duplicate()
 	facts["owner"] = get_instance_id()
 	facts["action"] = hint
-	if has_target() and distance != "":
-		var goal := target_position()
+	var goal: Vector3 = facts.get("nav_goal", target_position() if has_target() and distance != "" else Vector3.INF)
+	if goal.is_finite():
 		facts["goal"] = Vector2(goal.x, goal.z)
+		facts["nav_goal"] = goal
+		if not facts.has("nav_source"):
+			facts["nav_source"] = nav_source()
 	var director := hud.get("messages") as MessagesScript
 	if director != null and not director.status_instruction_ok() and not facts.get("urgent", false):
 		hint = ["", ""]
 	hud.show_status(title, count, distance, str(hint[0]), progress, colour if tint.a == 0.0 else tint, badge, icons, str(hint[1]), chase, facts)
+
+
+## The registry identifies an activity by instance, since several can use the same venue.
+func nav_source() -> String:
+	return str(get_instance_id())
+
+
+## Publish the activity's own lane geometry for its destination.
+func publish_route(points: PackedVector2Array, tint: Color, owner: String, ids: PackedInt32Array, goal: Vector3,
+		replan := false) -> void:
+	var source := nav_source()
+	hud.set_minimap_route(points, tint, owner, ids, hud.markers.generation_for(goal, source), goal, source, replan)
 
 
 func hide_status() -> void:
