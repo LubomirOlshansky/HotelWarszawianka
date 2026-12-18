@@ -19,7 +19,6 @@ extends RefCounted
 ## hatch, a saloon, an estate and an SUV share one draw call. A part one shape doesn't
 ## have shrinks to a point in that shape (Shape.hide()).
 
-const Tiers := preload("res://scripts/tiers.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 
@@ -1389,6 +1388,9 @@ const PLAYER_BODIES := {"hatch": "player", "tt": "player_tt", "bolonez": "player
 const RICH_BODIES := {"player_bolonez": Bolonez, "player": StripedHatch}
 
 
+## Whether road cars take their rich body: main.gd `_set_quality` sets it from the quality (High and
+## up). Kept here, not read from tiers.gd, so the city bake never depends on the quality tables.
+static var rich_road := true
 ## Rich bodies already built (see player_meshes); a few paints and looks, cleared when full.
 static var _rich_cache: Dictionary = {}
 const RICH_CACHE_MAX := 8
@@ -1400,7 +1402,7 @@ static func has_rich_body(kind: String) -> bool:
 
 ## Road cars take the current tier at build time. The showroom and sheets request full detail.
 static func player_meshes(paint: Array, stripes: Array, kind := "player", wing := false,
-		rich: bool = Tiers.level >= Tiers.HIGH) -> Array[ArrayMesh]:
+		rich: bool = rich_road) -> Array[ArrayMesh]:
 	if rich and has_rich_body(kind):
 		# A rich body takes ~30 ms to build on a desktop CPU (several times that on a weak phone),
 		# so each (kind, paint, stripes, wing) is built once and kept (audit 18 Dec, PR #1687).

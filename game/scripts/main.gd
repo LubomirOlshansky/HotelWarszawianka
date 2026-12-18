@@ -2200,6 +2200,7 @@ func _set_quality(choice: int, save_now := true) -> void:
 	# rebuild never lands mid-drive (audit 18 Dec, PR #1687).
 	var detail_changed := (Tiers.level >= Tiers.HIGH) != (quality >= Tiers.HIGH)
 	Tiers.level = quality
+	Models.rich_road = quality >= Tiers.HIGH
 	if detail_changed and car != null and Models.has_rich_body(str(Models.PLAYER_BODIES.get(car.model, ""))):
 		car.detail_pending = true
 	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)

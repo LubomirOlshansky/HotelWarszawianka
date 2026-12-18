@@ -13,8 +13,10 @@ not triangles, and only one player car is on screen, but a rich body takes ~30 m
 desktop CPU, more on a weak phone, and Auto's live steps (ADR-0035) can cross High during a drive.
 
 ## Decision
-- Each shop car may register a rich body (`RICH_BODIES`). It is used when `Tiers.level` is High or above, in
-  the garage stage and in car sheets; Low and Medium keep the stock body unchanged.
+- Each shop car may register a rich body (`RICH_BODIES`). It is used when the quality is High or above
+  (`Models.rich_road`, set by main.gd; models.gd never reads tiers.gd, so the city bake does not depend on
+  it), on the road and in the garage stage, and always in car sheets; Low and Medium keep the stock body
+  unchanged, and their garage stage runs without MSAA.
 - Both levels are exactly 3 meshes (body, head lamps, tail lamps): the same 3 draw calls, vertex colours only.
 - Budget: at most 10,000 triangles for all three rich meshes together, the GT wing included.
 - A rich body is built once per kind, paint, stripes and wing and kept (at most 8, then cleared).

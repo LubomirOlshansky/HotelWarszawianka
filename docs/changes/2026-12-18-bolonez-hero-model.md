@@ -1,5 +1,5 @@
-- Take a closer look at the Bolonez Karo in the garage. Its new wheels, slatted grille, split rear lights and long sloping hatch also come out on the road at High, Ultra and Max.
-- The striped starter hatch now looks like a classic Golf: round headlights, vented steel wheels and a squared-off tailgate, in the garage and on the road at High and above.
+- The Bolonez Karo gets a detailed body at High, Ultra and Max, in the garage and on the road: new wheels, slatted grille, split rear lights and the long sloping hatch.
+- The striped starter hatch now looks like a classic Golf: round headlights, vented steel wheels and a squared-off tailgate, at High and above.
 
 ## Backlog
 - found: the Paszat, Mjata, Kadilak, Bawarka and Mruczelago still need their detailed bodies (refs gathered)

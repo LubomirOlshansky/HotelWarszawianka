@@ -1137,6 +1137,7 @@ func _check_looks() -> void:
 	# Distinct paint and stripe glow values identify the two HERO finishes after a repaint.
 	var tier := Tiers.level
 	Tiers.level = Tiers.HIGH
+	Models.rich_road = Tiers.level >= Tiers.HIGH
 	for id: String in ["hatch", "bolonez"]:
 		car.set_model(id)
 		car.set_paint(Color.BLUE, Color.YELLOW, 0.75, 0.25)
@@ -1144,6 +1145,7 @@ func _check_looks() -> void:
 		_check_finishes(id, body.surface_get_arrays(0))
 		_expect(id + " underglow", pad != null and pad.visible, true)
 	Tiers.level = tier
+	Models.rich_road = Tiers.level >= Tiers.HIGH
 	car.set_model("tt")
 	_expect("the wing kept on the TT", bool(car.get("wing")), true)
 	car.set_model("bike")
@@ -1155,9 +1157,11 @@ func _check_looks() -> void:
 	# Audit 18 Dec (PR #1687): a quality change that crosses High swaps the body only when the car
 	# stands still, never mid-drive.
 	Tiers.level = Tiers.MEDIUM
+	Models.rich_road = Tiers.level >= Tiers.HIGH
 	car.set_model("hatch")
 	var plain: Mesh = (car.get("_body_mesh") as MeshInstance3D).mesh
 	Tiers.level = Tiers.HIGH
+	Models.rich_road = Tiers.level >= Tiers.HIGH
 	car.set("detail_pending", true)
 	car.set("forward_speed", 12.0)
 	car.call("_process", 0.016)
@@ -1166,6 +1170,7 @@ func _check_looks() -> void:
 	car.call("_process", 0.016)
 	_expect("detail swap when stopped", (car.get("_body_mesh") as MeshInstance3D).mesh != plain and not bool(car.get("detail_pending")), true)
 	Tiers.level = tier
+	Models.rich_road = Tiers.level >= Tiers.HIGH
 	g.free()
 	w.free()
 	car.queue_free()
@@ -1258,16 +1263,18 @@ func _check_meshes() -> void:
 		for wing: bool in [false, true]:
 			var label := id + (" with wing" if wing else "")
 			Tiers.level = Tiers.MEDIUM
+			Models.rich_road = Tiers.level >= Tiers.HIGH
 			var low := Models.player_meshes(paint, stripe, kind, wing)
 			var stock := _triangles(label + " Medium", low)
 			if not wing:
 				_expect(label + " stock triangles", stock, STOCK_TRIANGLES.get(id, -1))
-			var stage := Models.player_meshes(paint, stripe, kind, wing, true)
-			var preview := _triangles(label + " showroom", stage)
+			var sheet := Models.player_meshes(paint, stripe, kind, wing, true)
+			var preview := _triangles(label + " car sheet", sheet)
 			Tiers.level = Tiers.HIGH
+			Models.rich_road = Tiers.level >= Tiers.HIGH
 			var high := Models.player_meshes(paint, stripe, kind, wing)
 			var rich := _triangles(label + " High", high)
-			_expect(label + " showroom detail", preview, rich)
+			_expect(label + " car sheet detail", preview, rich)
 			if Models.has_rich_body(kind):
 				_expect(label + " rich body built once", Models.player_meshes(paint, stripe, kind, wing)[0] == high[0], true)
 			if rich > 10000:
@@ -1283,6 +1290,7 @@ func _check_meshes() -> void:
 				print("%s triangles: %d stock, %d detailed" % [label, stock, rich])
 				for level: int in [Tiers.LOW, Tiers.ULTRA, Tiers.EXPERIMENTAL]:
 					Tiers.level = level
+					Models.rich_road = Tiers.level >= Tiers.HIGH
 					var meshes := Models.player_meshes(paint, stripe, kind, wing)
 					var count := _triangles(label + " " + Tiers.NAMES[level], meshes)
 					_expect(label + " " + Tiers.NAMES[level], count, stock if level == Tiers.LOW else rich)
@@ -1294,3 +1302,4 @@ func _check_meshes() -> void:
 					if a != null and b != null and a.get_surface_count() == 1 and b.get_surface_count() == 1:
 						_expect(label + " same surface %d" % i, a.surface_get_arrays(0) == b.surface_get_arrays(0), true)
 	Tiers.level = before
+	Models.rich_road = Tiers.level >= Tiers.HIGH
