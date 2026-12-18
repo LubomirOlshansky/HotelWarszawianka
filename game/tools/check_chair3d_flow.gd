@@ -50,6 +50,12 @@ var _saw_menu_after := false
 var _visit := 0
 var _results: Array = []
 var _ghost_seen := false
+## View incident on the cup's card: asked once, then how far the replay played and how it moved.
+var _replay_asked := false
+var _replay_clip := Vector2.ZERO
+var _replay_last := -1.0
+var _replay_moved := false
+var _replay_s0 := -1.0
 
 
 ## Set once the visits are over: _finish waits a few frames (the floor freed) before it quits.
@@ -201,6 +207,7 @@ func _process(dt: float) -> bool:
 		return false
 	if _floor.phase == Floor.Phase.MENU and _finished > 0:
 		_saw_menu_after = true
+	_replay()
 	if _floor.stage != null and _floor.stage.get("_ghost_rider") != null and _floor.stage._ghost_rider.visible:
 		_ghost_seen = true
 	if _closed > _visit and _visit + 1 < VISITS.size():
@@ -216,6 +223,26 @@ func _process(dt: float) -> bool:
 		_finishing = true
 		_finish()
 	return false
+
+
+## The cup's card plays its incident once (replay.gd): it runs from the clip's start to its end on the
+## kept poses, the chairs move, and the card comes back without another result.
+func _replay() -> void:
+	if _visit == 0 and _floor.phase == Floor.Phase.CARD and not _replay_asked:
+		_replay_asked = true
+		if _floor.tape != null:
+			_replay_clip = _floor.tape.clip()
+		if _replay_clip != Vector2.ZERO:
+			_floor.press("incident")
+			if _floor.phase != Floor.Phase.REPLAY:
+				_fails.append("View incident did not start the replay")
+	if _floor.phase == Floor.Phase.REPLAY and _floor.get("_replay_race") != null:
+		_replay_last = _floor.replay_t
+		var s: float = _floor._replay_race.player().s
+		if _replay_s0 < 0.0:
+			_replay_s0 = s
+		elif absf(s - _replay_s0) > 1.0:
+			_replay_moved = true
 
 
 ## The solo modes' results: the trial's ghost, the ghost raced, the Appeal's lap and splits, the codes.
@@ -343,6 +370,10 @@ func _finish() -> void:
 		_modes()
 		_result = _results[0]
 	_procurement()
+	if _replay_clip == Vector2.ZERO:
+		_fails.append("the cup's card offered no incident to view (replay.gd kept nothing)")
+	elif _replay_last < _replay_clip.y - .25 or not _replay_moved:
+		_fails.append("the incident replay stopped at %.2f of %s, or its chairs never moved" % [_replay_last, _replay_clip])
 	if _phase_at_finish != Floor.Phase.COAST:
 		_fails.append("finished fired in phase %d, not before the card" % _phase_at_finish)
 	if not _saw_menu_after:

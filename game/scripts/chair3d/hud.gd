@@ -265,6 +265,9 @@ func _draw() -> void:
 	var race: RefCounted = view.race
 	var me: RefCounted = race.player()
 	var phase: int = view.phase
+	if phase == view.Phase.REPLAY:
+		_replay_strip()
+		return
 	if size.x < size.y:
 		_k = size.x / 460.0  # portrait (a vertical reel): the layout scales by width (broadcast.js portraitMode)
 	if phase == view.Phase.PROMO:
@@ -279,7 +282,7 @@ func _draw() -> void:
 			_inbox(me)
 		if intro:
 			# broadcast.js intro: Skip in the pause's place, the floor's line, and the nearest rival's memo.
-			_pad_rect("skip", Rect2(size.x - 99 * _k, 11 * _k, 88 * _k, 44 * _k), view.pl("Pomiń  ›", "Skip  ›"), INK, PAPER, 16)
+			_pad_rect("skip", Rect2(size.x - 99 * _k, 11 * _k, 88 * _k, 44 * _k), Words.w("skip") + "  ›", INK, PAPER, 16)
 			var line: String = Words.w("intro_floor_line") if view.count > 2.0 else Words.w("intro_nitro_line")
 			var lw := 267.0 * _k
 			draw_rect(Rect2(size.x * .5 - lw * .5, 13 * _k, lw, 30 * _k), INK)
@@ -324,8 +327,12 @@ func _draw() -> void:
 	elif phase == view.Phase.CARD:
 		_result_card(race, me)
 		if not race.trial:
-			# ui.js: the review's "Final standings" (the card itself is the reel thread's).
-			_pad_rect("standings", Rect2(size.x * .5 - 90 * _k, 362 * _k, 180 * _k, 24 * _k), Words.w("final_standings") + "  ›", PAPER, INK, 12)
+			# ui.js: the review's "Final standings" and "View incident" (the card itself is the reel thread's).
+			var has_clip: bool = view.tape != null and view.tape.clip() != Vector2.ZERO
+			var sx := size.x * .5 - (184 if has_clip else 90) * _k
+			_pad_rect("standings", Rect2(sx, 362 * _k, 180 * _k, 24 * _k), Words.w("final_standings") + "  ›", PAPER, INK, 12)
+			if has_clip:
+				_pad_rect("incident", Rect2(size.x * .5 + 4 * _k, 362 * _k, 180 * _k, 24 * _k), "▶  " + Words.w("view_incident"), INK, GOLD, 12)
 
 
 ## The countdown's rival memo (broadcast.js): the nearest rival and what to watch for, while count > 1.1.
@@ -722,6 +729,30 @@ func _portrait(id: int) -> Texture2D:
 		var path := "res://art/chair3d/portraits/p%d.jpg" % id
 		_faces[id] = load(path) if ResourceLoader.exists(path) else null
 	return _faces[id]
+
+
+## The replay's frame (main.js replay, the 9:16 export's plate): the floor's line, the incident's title for
+## its first two seconds, the progress bar and Close.
+func _replay_strip() -> void:
+	var tape: RefCounted = view.tape
+	var clip: Vector2 = tape.clip()
+	draw_rect(Rect2(Vector2(13, 13) * _k, Vector2(300, 30) * _k), PAPER)
+	_text(Words.w("replay_plate"), Vector2(26, 33) * _k, 12, INK, _bold)
+	var key := str(tape.best.get("key", ""))
+	var title := Words.w(key)
+	if title.contains("%s"):
+		var who := int(tape.best.get("who", -1))
+		title = title % (str(PEOPLE[who][0]).split(" ")[0] if who >= 0 and who < PEOPLE.size() else "")
+	elif title.contains("%d"):
+		title = title % int(tape.best.get("kmh", 0))
+	if view.replay_t - clip.x < 2.1:
+		var a := clampf((2.1 - (view.replay_t - clip.x)) * 4.0, 0.0, 1.0)
+		draw_rect(Rect2(Vector2(13, 43) * _k, Vector2(420, 40) * _k), Color(INK, a))
+		_text(title, Vector2(26, 70) * _k, 20, Color(PAPER, a), _bold)
+	_pad_rect("incident", Rect2(size.x - 99 * _k, 11 * _k, 88 * _k, 44 * _k), Words.w("close"), INK, PAPER, 16)
+	var bar := Rect2(13 * _k, size.y - 10 * _k, size.x - 26 * _k, 4 * _k)
+	draw_rect(bar, Color(PAPER, .35))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf((view.replay_t - clip.x) / maxf(.01, clip.y - clip.x), 0.0, 1.0), bar.size.y)), GOLD)
 
 
 ## Final standings (ui.js `standings`): your laps, every finisher in order with their time, the external

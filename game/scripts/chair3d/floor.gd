@@ -29,13 +29,14 @@ const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
 const Menu := preload("res://scripts/chair3d/menu.gd")
 const Ghost := preload("res://scripts/chair3d/ghost.gd")
+const Replay := preload("res://scripts/chair3d/replay.gd")
 const Words := preload("res://scripts/chair3d/words.gd")
 const AppealSheet := preload("res://scripts/chair3d/appeal_sheet.gd")
 const Appeal := preload("res://scripts/chair3d/appeal.gd")
 const Garage := preload("res://scripts/chair3d/garage.gd")
 const BoardSheet := preload("res://scripts/chair3d/board_sheet.gd")
 
-enum Phase {OFF, MENU, COUNT, RACE, COAST, CARD, PAUSED, PROMO}
+enum Phase {OFF, MENU, COUNT, RACE, COAST, CARD, PAUSED, PROMO, REPLAY}
 
 ## The countdown before GO (main.js `count`: three).
 const COUNT_S := 3.0
@@ -126,6 +127,11 @@ var _loading := false
 var _start_after := []
 var _beat := 0
 var _recorder: RefCounted
+## The cup's incident tape (replay.gd) and, while one plays, its race of poses and its clock.
+var tape: RefCounted
+var _replay_race: RefCounted
+var replay_t := 0.0
+var _replay_i := -1
 var _last_s := 0.0
 var _ghost_r: RefCounted
 ## Frame times (ms) and draw calls of the race's frames, for the result's `frames` (the bench line).
@@ -332,6 +338,8 @@ func start(seed_value := 0, again := false) -> void:
 				"seed": seed, "trial": trial, "duel": duel and not trial})
 	clock = Clock.new(race)
 	_recorder = Ghost.new(rider_id, 0) if mode == "trial" else null
+	tape = Replay.new() if mode == "cup" else null
+	_replay_race = null
 	_ghost_r = null
 	_last_s = race.player().s
 	clock.on_tick = func(_cmd: RefCounted) -> void: _tick()
@@ -481,6 +489,10 @@ func _process(dt: float) -> void:
 			if _pilot != null and not hold_card and _coast >= COAST_S + AUTO_CARD_S:
 				open()
 				return
+		Phase.REPLAY:
+			_replay_step(dt)
+			hud.queue_redraw()
+			return
 	var alpha: float = clock.alpha() if phase == Phase.RACE or phase == Phase.COAST else 1.0
 	var view_mode := "count" if phase == Phase.COUNT else "race"
 	stage.draw(race, alpha, dt if phase != Phase.PAUSED else 0.0, view_mode)
@@ -565,6 +577,8 @@ func _advance(dt: float) -> void:
 		hud.event(e)
 		sound_fx.event(e, race)
 		_event(e)
+		if tape != null:
+			tape.note(e, race)
 	race.events.clear()
 
 
@@ -575,6 +589,8 @@ func _tick() -> void:
 	if mode == "test" and race.time >= float(Garage.data().get("test_s", 18.0)) and phase == Phase.RACE:
 		_end_test()
 		return
+	if tape != null:
+		tape.capture(race)
 	if _recorder != null and me.finish <= 0.0:
 		_recorder.add(me, race.time)
 	if race.appeal and me.splits.size() < SECTORS.size():
@@ -591,6 +607,51 @@ func _tick() -> void:
 				text += Hud.clock_text(t)
 			hud.event({"type": "split", "slot": 0, "text": text})
 	_last_s = me.s
+
+
+## View incident (main.js `replay`): the best moment of the cup, played from its poses on a race of the
+## same riders and furniture, then back to the card.
+func _replay_start() -> void:
+	if tape == null or tape.clip() == Vector2.ZERO:
+		return
+	_replay_race = Race.new({"id": rider_id, "chair": chair, "kit": kit, "seed": seed, "duel": duel})
+	replay_t = tape.clip().x
+	_replay_i = -1
+	sound_fx.reset()
+	_release()
+	phase = Phase.REPLAY
+	_replay_step(0.0)
+
+
+func _replay_step(dt: float) -> void:
+	var clip: Vector2 = tape.clip()
+	replay_t += dt * tape.speed(replay_t, stage.reduced)
+	if replay_t >= clip.y:
+		_replay_end()
+		return
+	var i: int = tape.index_at(replay_t)
+	if i != _replay_i:
+		tape.apply(i, _replay_race)
+		stage.remember(_replay_race)
+		tape.apply(i + 1, _replay_race)
+		for e: Array in tape.events:
+			var t: float = e[0]
+			if t > float(tape.frames[maxi(0, _replay_i)][0]) and t <= float(tape.frames[i][0]) and _replay_i >= 0:
+				sound_fx.event(e[1], _replay_race)
+		_replay_i = i
+	var t0: float = tape.frames[i][0]
+	var t1: float = tape.frames[mini(i + 1, tape.frames.size() - 1)][0]
+	var alpha := clampf((replay_t - t0) / maxf(1e-4, t1 - t0), 0.0, 1.0)
+	stage.draw(_replay_race, alpha, dt, "race")
+	sound_fx.update(_replay_race, dt)
+
+
+func _replay_end() -> void:
+	phase = Phase.CARD
+	_replay_race = null
+	sound_fx.reset()
+	stage.remember(race)
+	_release()
 
 
 ## The player crossed the line: the result goes to the host once, before the card, and the race
@@ -693,6 +754,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			if phase == Phase.PAUSED:
 				resume()
+			elif phase == Phase.REPLAY:
+				_replay_end()
 			elif phase == Phase.CARD:
 				open()
 			else:
@@ -1014,6 +1077,12 @@ func press(what: String) -> void:
 	if what == "menu":
 		if phase == Phase.CARD:
 			open()
+		return
+	if what == "incident" and phase == Phase.CARD:
+		_replay_start()
+		return
+	if what in ["incident", "menu"] and phase == Phase.REPLAY:
+		_replay_end()
 		return
 	if what == "standings" and phase == Phase.CARD:
 		standings = not standings

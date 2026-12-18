@@ -655,6 +655,122 @@
   "return_to_review": [
    "Wróć do oceny",
    "Return to review"
+  ],
+  "view_incident": [
+   "Pokaż incydent",
+   "View incident"
+  ],
+  "replay_plate": [
+   "GOLDMEN SNACKS  /  WARSZAWA 38",
+   "GOLDMEN SNACKS  /  WARSAW 38"
+  ],
+  "inc_flip": [
+   "Dział administracji prosi na słówko",
+   "Facilities would like a word"
+  ],
+  "inc_perfect": [
+   "Nadgodziny zatwierdzone",
+   "Overtime approved"
+  ],
+  "inc_snag": [
+   "Incydent infrastrukturalny",
+   "Infrastructure incident"
+  ],
+  "inc_save": [
+   "Uratowany wirujący zasób",
+   "Recovered a spinning asset"
+  ],
+  "inc_spin": [
+   "Restrukturyzacja bez zgody zarządu",
+   "Unsanctioned restructuring"
+  ],
+  "inc_busy": [
+   "Telefon do klienta w idealnym momencie",
+   "Perfectly timed client call"
+  ],
+  "inc_caught": [
+   "Przyłapany na pracy zdalnej przy %d km/h",
+   "Caught working remotely at %d km/h"
+  ],
+  "inc_paper": [
+   "Papierologia przydzielona na nowo",
+   "Reallocated the paperwork"
+  ],
+  "inc_jump": [
+   "Działalność zawieszona",
+   "Suspended operations"
+  ],
+  "inc_shortcut": [
+   "Skrócone spotkanie",
+   "Cut a meeting short"
+  ],
+  "inc_block": [
+   "Odrzucone zaproszenie w kalendarzu",
+   "Declined a calendar invite"
+  ],
+  "inc_hit": [
+   "Korespondencja przychodząca",
+   "Incoming correspondence"
+  ],
+  "inc_pass": [
+   "Przeniesienie wewnętrzne",
+   "Internal transfer"
+  ],
+  "inc_finish": [
+   "Dzwonek na koniec sesji",
+   "The closing bell"
+  ],
+  "inc_near": [
+   "O włos od pozwu",
+   "Narrowly avoided litigation"
+  ],
+  "inc_circle": [
+   "Pełne kółko · obrót 360° na czas",
+   "Full Circle · timed 360°"
+  ],
+  "inc_fired": [
+   "Wrogie przejęcie zatwierdzone",
+   "Hostile takeover approved"
+  ],
+  "inc_overtook": [
+   "Wyprzedzony: %s",
+   "Overtook %s"
+  ],
+  "inc_backwards": [
+   "%s wyprzedzony tyłem",
+   "Passed %s backwards"
+  ],
+  "inc_three_abreast": [
+   "Trzy biurka w rzędzie",
+   "Three desks abreast"
+  ],
+  "inc_credit": [
+   "Przypisane sobie zasługi zespołu",
+   "Took credit for a team effort"
+  ],
+  "inc_reclaimed": [
+   "Awans odebrany: %s",
+   "Reclaimed the promotion from %s"
+  ],
+  "inc_backwards_line": [
+   "Tyłem przez metę",
+   "Backwards across the line"
+  ],
+  "inc_team_at_work": [
+   "Cały zespół przy pracy",
+   "An entire team at work"
+  ],
+  "inc_slide_deck": [
+   "Prezentacja dostarczona",
+   "Slide deck delivered"
+  ],
+  "close": [
+   "Zamknij",
+   "Close"
+  ],
+  "skip": [
+   "Pomiń",
+   "Skip"
   ]
  },
  "lists": {
