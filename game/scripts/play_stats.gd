@@ -30,6 +30,7 @@ extends Node
 const PostHogScript := preload("res://addons/posthog/posthog.gd")
 const PostHogConfigScript := preload("res://addons/posthog/posthog_config.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Thermal := preload("res://scripts/thermal.gd")
@@ -130,7 +131,7 @@ const EVENTS := {
 	## struggling session, or the live steps) or by the player (`choice` the level picked). `why`
 	## (build 20 T5): live_down / live_up (quality_keep.gd's live steps), resume, player.
 	"quality_change": {"from": TYPE_STRING, "to": TYPE_STRING, "choice": TYPE_STRING, "t_play_s": TYPE_INT, "why": TYPE_STRING},
-	"guide_beat": {"beat": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT},
+	"guide_beat": {"beat": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT, "origin": TYPE_STRING},
 	## First 10 minutes plan row 10 (2026-12-10): the session is still being played at `minute` 2, 5
 	## and 10 of play (once each per launch), so "still playing 2 min after the title" needs no
 	## session_end, which a killed app sends only at its next launch.
@@ -655,7 +656,10 @@ func watch(ctx: Dictionary) -> void:
 	var tajny: Object = ctx.get("tajny")  # the Tajny klient opening's beats ("tk_*"), in the guide's funnel
 	if tajny != null:
 		tajny.beat.connect(func(id: String, how: String, at: float) -> void:
-			track("guide_beat", {"beat": id, "how": how, "t_play_s": at}))
+			var fields := {"beat": id, "how": how, "t_play_s": at}
+			if id in ["tk_call", "tk_declined"]:
+				fields["origin"] = str(Messages.CallOrigin.keys()[tajny.call_origin]).to_lower()
+			track("guide_beat", fields))
 	var districts: Object = ctx.get("districts")
 	if districts != null:
 		districts.discovered.connect(func(id: String, _card: bool) -> void:

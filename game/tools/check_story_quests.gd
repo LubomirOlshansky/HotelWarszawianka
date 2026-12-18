@@ -297,10 +297,12 @@ func _initialize() -> void:
 			and f["story_n"] == 3 and str(f["story_line"][0]).contains("Kuba") and str(f["story_line"][1]).contains("Kuba"))
 	await _rearm_after_run(world, hud)
 	_owed()
+	_retry_admission()
 	_owed_greeting(world)
 	_restored_chairs(world, hud)
 	_play_now()
 	_skip_and_replay()
+	_retry_validation()
 	_smola_play(world, hud)
 	await _padel_first()
 	await _stale_greeting(world, hud)
@@ -431,10 +433,8 @@ func _owed() -> void:
 	opening.call_now()
 	hud.press(1)
 	_expect("first refusal keeps a manual call available", s.next_guidance().action == "call")
-	for tick in 1200:
-		opening._process(0.5)
-	_expect("an exposed call never retries", opening.idle())
-	_expect("manual CALL shows the offer directly", s.start("tajny") and opening.phase == Activity.Phase.OFFER)
+	_expect("ordinary invitations still reject exposed chapters", not Story.StoryArc.may_invite(w, "tajny"))
+	_expect("manual CALL shows the ring card", s.start("tajny") and opening.phase == Activity.Phase.RING)
 	hud.press(1)
 	_expect("manual refusal keeps Kebabulo", s.next_guidance().id == "tajny" and s.next_guidance().action == "call")
 	w.intro["qdone_tesla"] = 1
@@ -528,6 +528,113 @@ func _owed() -> void:
 	s.free()
 	hud.free()
 	world.free()
+	w.free()
+
+
+## The due retry keeps the slot, world and order holds and competes as the opening chapter.
+func _retry_admission() -> void:
+	var key := "qrering_tajny"
+	var w := Wallet.new()
+	w.persistent = false
+	w.intro = {"opening_rules": 1, "first_win": Wallet.FIRST_WIN_SKIPPED}
+	var hud := Fakes.Hud.new()
+	var s := Story.new()
+	s.wallet = w
+	s.hud = hud
+	s.vehicle = func() -> Array: return [Vector3.ZERO, 50.0, false]
+	var order := [false]
+	var d := Activities.new(func() -> bool: return order[0])
+	d.wallet = w
+	d.world_free = func() -> bool: return false  # Ordinary offers are still paced.
+	s.bind_director(d, null, null)
+	var opening := Opening.new()
+	opening.wallet = w
+	opening.hud = hud
+	opening.active = true
+	opening.dialogue_node = Dialogue.new()
+	root.add_child(opening.dialogue_node)
+	opening._beacon = Node3D.new()
+	opening.add_child(opening._beacon)
+	d.opening_caller = opening
+	d.add(opening)
+	s.bind_opening(opening.call_now)
+	var friend := FakeAct.new()
+	friend.hud = hud
+	d.add(friend)
+	var rival := FakeAct.new()
+	d.add(rival)
+	opening.call_now()
+	hud.press(1)
+	s._process(0.25)
+	var left: Variant = w.keep.get(key, {}).get("left")
+	friend.phase = Activity.Phase.RUN
+	s._process(100.0)
+	_expect("a run holds the retry clock", left == 89.75 and w.keep.get(key, {}).get("left") == left and opening.idle())
+	friend.phase = Activity.Phase.IDLE
+	order[0] = true
+	s._process(100.0)
+	_expect("an order holds the retry clock", left == 89.75 and w.keep.get(key, {}).get("left") == left and opening.idle())
+	order[0] = false
+	s.notification(NOTIFICATION_APPLICATION_PAUSED)
+	s._process(100.0)
+	s.notification(NOTIFICATION_APPLICATION_RESUMED)
+	s._process(100.0)
+	_expect("background time never catches up on the retry clock", left == 89.75 and w.keep.get(key, {}).get("left") == left)
+	w.keep_progress(key, {"left": 0.0, "n": 0})
+	friend._waited = friend._session
+	rival._waited = rival._session
+	_expect("a due Kebabulo retry outranks a waiting friend and a rival",
+			friend.call_waits() and not d.my_turn(friend) and d.outranked(rival, Activities.OfferSlot.Kind.RIVAL))
+	s._process(0.25)
+	_expect("Kebabulo re-rings after ringing last with a waiting friend and rival", opening.phase == Activity.Phase.RING
+			and w.keep.get(key, {}).get("n") == 1)
+	hud.press(0)
+	_expect("ANSWER preserves retry entitlement while the offer is showing", w.keep.get(key, {}).get("n") == 1)
+	hud.press(0)
+	var saved := w._save_config()
+	_expect("accepting clears the retry in Kebabulo's checkpoint", opening.phase == Activity.Phase.RUN
+			and not saved.has_section_key("keep", key) and saved.get_value("intro", Opening.STAGE_KEY, 0) == Opening.Saved.TAKEN)
+	opening.dialogue_node.free()
+	opening.free()
+	friend.free()
+	rival.free()
+	s.free()
+	hud.free()
+	w.free()
+
+
+## Only pending records for the exposed, unstarted current chapter survive a load.
+func _retry_validation() -> void:
+	const KEY := "qrering_tajny"
+	var w := Wallet.new()
+	w.persistent = false
+	var s := Story.new()
+	s.wallet = w
+	s.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]
+	var pending := {"left": 90.0, "n": 0}
+	for row: Array in [
+		[{"qinvite_tajny": 1}, INF],
+		[{"qinvite_tajny": 1}, {"left": NAN, "n": 0}],
+		[{"qinvite_tajny": 1}, {"left": 0.0, "n": -1}],
+		[{"qinvite_tajny": 1}, {"left": 0.0, "n": 2}],
+		[{"qinvite_tajny": 1, "tajny": 1}, pending],
+		[{"qinvite_tajny": 1, "qdone_tajny": 1}, pending],
+		[{}, pending],
+	]:
+		var intro: Dictionary = row[0]
+		w.intro = intro.merged({"opening_rules": 1, "first_win": Wallet.FIRST_WIN_SKIPPED})
+		w.keep_set(KEY, row[1])
+		var restored := Story.new()
+		restored.wallet = w
+		restored.vehicle = s.vehicle
+		restored.step()
+		_expect("load discards unusable retry state %s" % [row], not w.keep.has(KEY))
+		restored.free()
+	w.intro = {"opening_rules": 1, "first_win": Wallet.FIRST_WIN_SKIPPED, "qinvite_tajny": 1}
+	w.keep_set(KEY, pending)
+	s.tester_skip = func() -> bool: return true
+	_expect("confirmed skip clears retry state with the skip", s.skip_current("tajny", 0) and not w.keep.has(KEY))
+	s.free()
 	w.free()
 
 
@@ -635,6 +742,7 @@ func _restored_chairs(world: Node3D, hud: CanvasLayer) -> void:
 	var chairs := ChairRace.new()
 	chairs.wallet = w
 	chairs.hud = hud
+	chairs.invites["chairs"] = ["Wyścig krzeseł", "Chair race"]
 	world.add_child(chairs)
 	var s := Story.new()
 	s.wallet = w
@@ -697,8 +805,11 @@ func _play_now() -> void:
 	act.offer = false
 	w.intro.erase(Story.StoryArc.PRESENTED_KEY + "tesla")
 	s.chapter_finished()
-	_expect("an empty offer releases priority without changing the clock",
-			not s.callback("tesla") and not s.owes() and act.idle() and jumps == [14.0])
+	w.intro.erase(Story.StoryArc.STARTED_KEY + "tesla")
+	_expect("visible manual ring releases the unseen call's priority", s.callback("tesla") and not s.owes()
+			and act.phase == Activity.Phase.RING and jumps == [14.0])
+	hud.press(0)
+	_expect("an answered but empty offer closes without changing the clock", act.idle() and jumps == [14.0])
 	_expect("the empty offer keeps the SMS", Story.StoryArc.presented(w.intro, "tesla"))
 	w.intro.erase(Story.StoryArc.PRESENTED_KEY + "tesla")
 	s.chapter_finished()
@@ -715,10 +826,18 @@ func _play_now() -> void:
 	s.owed_tick(600.0, false, false)
 	_expect("PÓŹNIEJ restores manual access only", not s.owes() and act.idle() and Story.StoryArc.presented(w.intro, "tesla"))
 	act.offer = true
-	_expect("CALL after PÓŹNIEJ opens an offer at the current hour",
-			s.callback("tesla") and act.phase == Activity.Phase.OFFER and jumps == [14.0])
-	act.card_pressed(0)
+	_expect("CALL after PÓŹNIEJ rings at the current hour",
+			s.callback("tesla") and act.phase == Activity.Phase.RING and jumps == [14.0])
+	hud.press(0)
+	_expect("ANSWER opens the offer without changing the clock", act.phase == Activity.Phase.OFFER and jumps == [14.0])
+	hud.press(0)
 	_expect("accepting the offer alone moves the clock", act.phase == Activity.Phase.RUN and jumps == [14.0, 14.0])
+	# PR 2 review S2: a RETRY or RESUME CALL keeps its quiet offer and its own refusal hooks (a declined
+	# "Dokończymy?" lets the run mark go); only the plain CALL is the player-placed ring.
+	act._end(0.0)
+	w.intro[Story.StoryArc.STARTED_KEY + "tesla"] = 1
+	_expect("CALL on a started chapter opens the quiet offer as an ordinary origin",
+			s.callback("tesla") and act.phase == Activity.Phase.OFFER and act.call_origin == Activity.CallOrigin.AUTO)
 	act.free()
 	s.free()
 	hud.free()
@@ -839,9 +958,9 @@ func _skip_and_replay() -> void:
 			s.skip_current("tajny", 0) and not w.intro.has(Opening.ADVANCE_USED) and s.owed == "tesla" and w.zl == 0)
 	_expect("an idle skip uses the grounded player gate", world_gates == [[null, false]])
 	_expect("a future chapter with a valid CALL remains locked", not s.admitted("padel") and not s.admitted("padel", true) and not s.start("padel"))
-	_expect("QUESTS opens the current chapter's offer", s.admitted("tesla") and not s.admitted("tesla", true) and s.start("tesla")
-			and act.phase == Activity.Phase.OFFER and s.skip_attempt("tesla") == -1)
-	act.withdraw()
+	_expect("QUESTS rings the current chapter's call", s.admitted("tesla") and not s.admitted("tesla", true) and s.start("tesla")
+			and act.phase == Activity.Phase.RING and s.skip_attempt("tesla") == -1)
+	act.set_aside()
 	_expect("second skip qualifies on its own",
 			s.skip_current("tesla", 0) and s.owed == "padel" and Story.StoryArc.done_count(w.intro, w.jobs) == 0)
 	s.later("padel")
@@ -944,7 +1063,7 @@ func _padel_first() -> void:
 	main.wallet = w
 	main.quest_pin = {"id": "test", "at": Vector2(40, 20)}
 	main._on_quest_picked({"id": "tajny", "story": "tajny", "action": "story"})
-	_expect("after two refusals QUESTS calls once and clears the pin",
+	_expect("QUESTS opens the abandoned checkpoint offer once and clears the pin",
 			main.quest_pin.is_empty() and t.phase == Activity.Phase.OFFER and not s.start("tajny") and hud.shown == shown + 1)
 	main.free()
 	hud.press(1)

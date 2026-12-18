@@ -1062,6 +1062,26 @@ func _check_compact_drive_lesson() -> void:
 	Lang.set_code(old_lang)
 
 
+## Both retry and player rings leave the ordinary decline streak across answers and refusals.
+func _check_call_origin() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	hud.messages.declines = 2
+	var buttons := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"])
+	for origin in [1, 2]:
+		for answer in [0, 1]:
+			if "_call_origin" in hud:
+				hud.callv("show_call", ["Kebabulo", "", Color.WHITE, "", "", buttons, origin])
+			else:
+				hud.show_call("Kebabulo", "", Color.WHITE, "", "", buttons)
+			hud._press_card(answer)
+			hud.hide_card()
+			if hud.messages.declines != 2:
+				problems.append("call origin %d: button %d changed the ordinary decline streak" % [origin, answer])
+			hud.messages.declines = 2
+	hud.free()
+
+
 func _run() -> void:
 	await process_frame  # the tree is ready for nodes only once the first frame runs
 	var states := 0
@@ -1079,6 +1099,7 @@ func _run() -> void:
 	_check_coach()
 	_check_drive_lesson_input()
 	await _check_compact_drive_lesson()
+	_check_call_origin()
 	_check_faces()
 	_check_people_have_faces()
 	_check_abort_asks_once()

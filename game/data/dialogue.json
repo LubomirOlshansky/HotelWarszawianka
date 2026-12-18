@@ -8162,6 +8162,7 @@
     ["Wyląduj, żeby zadzwonić.", "Land to call.", {"only": "story_land"}],
     ["☎ Nieodebrane", "☎ Missed call", {"only": "story_missed"}],
     ["ZADZWOŃ", "CALL", {"only": "story_call"}],
+    ["ODDZWOŃ", "CALL BACK", {"only": "story_callback"}],
     ["POKAŻ TRASĘ", "SHOW ROUTE", {"only": "story_route"}],
     ["Zadanie w toku", "Chapter in progress", {"only": "story_underway"}],
     ["WRÓĆ DO ZADANIA", "RESUME", {"only": "story_resume"}],
