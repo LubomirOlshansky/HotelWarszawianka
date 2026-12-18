@@ -69,6 +69,10 @@ func _go() -> void:
 	var stays := (Performance.get_monitor(Performance.MEMORY_STATIC) - before) / 1048576.0
 	print("padel door: both courts left behind %.1f MB" % stays)
 	_ok(lessons >= 1, "no first visit opened the lesson")
+	# The 4.7.2 shader-lock deadlock (threaded_art.gd): the court and athletes come in on worker threads only.
+	var Art := load("res://scripts/threaded_art.gd")
+	_ok(Art.ready(Door.ART_3D), "the 3D court's art is held after the visits")
+	_ok(Art.main_loads == 0, "3D padel art loaded on the main thread %d times (threaded_art.gd)" % Art.main_loads)
 	_ok(stays < 60.0, "the courts are let go when the visit ends (%.1f MB stays)" % stays)
 	if bad == 0:
 		print("padel door: OK")

@@ -6,6 +6,7 @@ extends Node3D
 
 const Motion := preload("res://scripts/padel3d/motion.gd")
 const Cast := preload("res://scripts/padel3d/cast.gd")
+const Art := preload("res://scripts/threaded_art.gd")
 const SHADER := preload("res://shaders/padel3d_athlete.gdshader")
 const TICKS := 120.0
 ## Where the ball sits on the racket face, from the hand: forehand face and backhand face.
@@ -90,7 +91,9 @@ var hop := 0.0
 
 func setup(key: String, moves: Motion) -> void:
 	motion = moves
-	var scene := (load("res://art/padel3d/athletes/%s.glb" % Cast.model(key)) as PackedScene).instantiate() as Node3D
+	# Held by threaded_art.gd since the door loaded it on a worker thread (the 4.7.2 deadlock); a check that
+	# builds an athlete alone loads it here.
+	var scene := (Art.take("res://art/padel3d/athletes/%s.glb" % Cast.model(key)) as PackedScene).instantiate() as Node3D
 	add_child(scene)
 	_bones = scene.find_children("*", "Skeleton3D", true, false)[0]
 	var above := _bones.get_parent() as Node3D

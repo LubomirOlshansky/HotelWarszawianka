@@ -17,6 +17,12 @@ const Pick := preload("res://scripts/padel_pick.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Lang := preload("res://scripts/lang.gd")
 const COURT3D := "res://scripts/padel3d/match3d.gd"
+const Art := preload("res://scripts/threaded_art.gd")
+## What the 3D court loads, each on a worker thread (threaded_art.gd: Godot 4.7.2's main-thread scene load
+## can deadlock on the phone): the court's script with everything it preloads (the crowd, the leaves), then
+## the four athletes. The script itself is never loaded before the player picks 3D.
+const ART_3D: PackedStringArray = [COURT3D, "res://art/padel3d/athletes/alex.glb", "res://art/padel3d/athletes/ines.glb",
+	"res://art/padel3d/athletes/leo.glb", "res://art/padel3d/athletes/mia.glb"]
 const KEY := "padel3d"
 ## Never paid and never a loss, however they end.
 const PRACTICE: Array[StringName] = [&"practice", &"target", &"training", &"lesson"]
@@ -129,12 +135,17 @@ func _play_3d(open: Dictionary) -> void:
 	Sfx.duck("padel")
 	Sfx.scene_hold("padel", true)
 	covered.emit(true)
-	# Two frames, so the words are on the screen before the load holds it.
+	# The art loads on worker threads while the pick's words are up (the first visit only; then it is held).
+	Art.request(ART_3D)
 	await get_tree().process_frame
-	await get_tree().process_frame
+	while not Art.ready(ART_3D):
+		Art.poll(ART_3D)
+		await get_tree().process_frame
+		if not inside:
+			return
 	if not inside:
 		return
-	var script := load(COURT3D) as GDScript
+	var script := Art.take(COURT3D) as GDScript
 	if script == null or not script.can_instantiate():
 		push_error("padel: the 3D court did not load")
 		_end(0, 0, {"quit": true, "cancelled": true, "broken": true})
