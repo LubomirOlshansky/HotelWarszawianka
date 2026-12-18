@@ -226,7 +226,12 @@ const MDM_BALCONIES := {
 	"east_marszalkowska": {0: [Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 2), Vector2i(2, 1)]},
 }
 const MDM_RED := Color(1.0, 0.16, 0.12)
-const MDM_ORANGE := Color(1.0, 0.45, 0.05)
+## Neon colours measured on F's night photo (2026-12-18, median of the saturated pixels per sign;
+## the cores are blown to white, so these are the halo colours).
+const MDM_ORANGE := Color("#ed5a11")  # roof MDM
+const MDM_HOTEL_VERT := Color("#c06137")  # vertical HOTEL on the corner block
+const MDM_DOOR_GOLD := Color("#dfa861")  # HOTEL MDM over the door
+const MDM_PUB_PINK := Color("#db785a")  # the pub's own sign
 const MDM_SILVER := Color(0.88, 0.92, 0.97)
 const MDM_PAVILION_GOLD := Color(1.0, 0.90, 0.62)
 const MDM_ARCADE_DEPTH := 2.9
@@ -239,8 +244,8 @@ const MDM_SIGNS := [
 	["MDM", Vector2(-506.4, 1382.2), -MDM_A, 28.8, 8.5, MDM_ORANGE],
 	["BYDŁO", Vector2(-526.0, 1390.2), -MDM_A, 30.2, 11.5, MDM_SILVER],
 	["XIAOMY", Vector2(-447.0, 1366.0), -MDM_A, 28.9, 11.0, MDM_ORANGE],
-	["HOTEL MDM", Vector2(-501.7, 1380.4), -MDM_A, 5.65, 5.0, MDM_RED],
-	["U SZWAGRA", Vector2(-541.1, 1391.9), -MDM_A, 3.06, 4.2, MDM_PAVILION_GOLD],
+	["HOTEL MDM", Vector2(-501.7, 1380.4), -MDM_A, 5.65, 5.0, MDM_DOOR_GOLD],
+	["U SZWAGRA", Vector2(-541.1, 1391.9), -MDM_A, 3.06, 4.2, MDM_PUB_PINK],
 ]
 ## Vertical HOTEL neon mounted tightly on Hotel MDM's NE (Marszałkowska / square) corner (ZTXz_h090/h135/h180).
 const MDM_HOTEL_VERT_AT := Vector2(-496.6, 1378.8)
@@ -268,7 +273,7 @@ func _build_mdm(site: Dictionary) -> void:
 	for n in hotel_word.length():
 		var ch := hotel_word[n]
 		var kv := 1.65 / Neon.length_of(ch)
-		signs.append([ch, Vector3(MDM_HOTEL_VERT_AT.x, vert_g + 23.6 - float(n) * 2.1, MDM_HOTEL_VERT_AT.y), vert_out, kv, MDM_RED])
+		signs.append([ch, Vector3(MDM_HOTEL_VERT_AT.x, vert_g + 23.6 - float(n) * 2.1, MDM_HOTEL_VERT_AT.y), vert_out, kv, MDM_HOTEL_VERT])
 
 
 func _mdm_block(block: String, ring: PackedVector2Array, h: float, roof: Color) -> void:

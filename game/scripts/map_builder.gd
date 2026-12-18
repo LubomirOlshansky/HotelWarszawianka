@@ -14433,7 +14433,8 @@ const OLD_TOWN := Vector3(-760.0, -1680.0, 190.0)
 ## Plac Konstytucji: the Radków sandstone plinth and the verdigris iron crown with green lanterns.
 const CANDELABRA_PLINTH := 2.64
 const CANDELABRA_ARMS := 8
-const CANDELABRA_GLOW := Color(0.28, 0.96, 0.48)
+## Teal-green, measured on F's night photo (2026-12-18, halo colour about #55ad93).
+const CANDELABRA_GLOW := Color("#55ad93")
 
 ## The landmarks loop (Old Town): the historic districts (x, z, radius), the Old Town and the
 ## New Town, where GUGiK models a whole block of tenements as one building (Rynek's sides are
