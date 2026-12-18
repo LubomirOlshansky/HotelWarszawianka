@@ -65,7 +65,8 @@ extends "res://scripts/activity.gd"
 ##   - the chairs: `skins` opened by a medal or a league's first win (worked out from the save, never kept
 ##     twice), picked in the lobby's YOUR CHAIR ([keep] `chair_skin`), drawn from skins.png.
 ## Flags (Circle Back): `:floor:38` (the 3D floor, also with the `chairs_3d` setting off: the lift goes to
-## 38, `gp:floor:38` straight onto its grid; `:bot` lets the fast test pilot drive).
+## 38, `gp:floor:38` straight onto its grid; `:bot` lets the fast test pilot drive; `:off:a+b` turns 3D
+## features off to find what a phone's driver chokes on: msaa, shadow, fog, cloth, anim, view; floor.gd `off`).
 ## Flags (PR 3b): `:night` (after hours at any hour), `:skins` (the lobby opens on YOUR CHAIR),
 ## --chairs=invite (the office's pong game counted at the join, the invite after 2 s).
 ##
@@ -275,6 +276,8 @@ static func parse(flag: String) -> Dictionary:
 				out[k] = v != "0"
 			"floor":
 				out["floor"] = 38 if int(v) == 38 else 45
+			"off":
+				out["off"] = v.split("+", false)
 			_:
 				push_warning("chair_race.gd: unknown --chairs part '%s'" % k)
 				i += 1
@@ -833,6 +836,8 @@ func _show_lobby() -> void:
 	var floors := floors_on()
 	if floors and floor3d == null:
 		_make_floor3d(_parent)  # the first time the panel may offer it: no 3D asset is read before
+	if floors and floor3d != null:
+		floor3d.warm()  # its art loads on a worker thread while the panel is up (shared_art.gd)
 	lobby.pt = race_view.pt
 	lobby.hour = float(clock.call()) if clock.is_valid() else 12.0
 	lobby.show_lobby({"line": _guard(tag), "open": open_leagues(wallet), "league": _picked, "race": rw,
@@ -1374,6 +1379,7 @@ func _on_floor_pressed(floor_no: int, league: String) -> void:
 func _start_floor38() -> void:
 	floor3d.visit = _visit
 	floor3d.auto = "fast" if bool(_opts.get("bot", false)) else ""
+	floor3d.off = PackedStringArray(_opts.get("off", []))
 	floor3d.pause_on_focus = floor3d.auto == ""  # a test pilot's run never waits for the window's focus
 	floor3d.hold_card = bool(_opts.get("hold", false))
 	floor3d.best_lap = _floor38_best()
