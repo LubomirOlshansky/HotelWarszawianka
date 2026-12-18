@@ -3490,6 +3490,7 @@ func _enter_padel(info: Dictionary, auto_play := false) -> void:
 	padel.auto_play = auto_play or flags.autopilot
 	padel.offer_3d = flags.padel_3d or PadelDoor.offers_3d(settings.padel_3d, quality)
 	padel.straight_3d = flags.padel_3d and flags.padel_flag >= 0.0
+	padel.bench = flags.padel_bench
 	padel.quality = quality
 	hud.visible = false
 	padel.enter(info)

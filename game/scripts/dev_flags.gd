@@ -340,6 +340,8 @@ var padel_3d := false
 ## --padel-hand: --padel-match waits for real input instead of playing itself; --padel-seed=N deals it.
 var padel_hand := false
 var padel_seed := 3
+## --padel-bench=S: time S seconds of 3D padel play, print one line and quit (padel_door.gd bench).
+var padel_bench := 0.0
 var shisha_log := false
 var _shisha_auto := false
 var old_tram_flag := ""
@@ -1190,6 +1192,8 @@ func parse_with(args: PackedStringArray) -> void:
 			padel_hand = true
 		elif arg.begins_with("--padel-seed="):
 			padel_seed = int(arg.trim_prefix("--padel-seed="))
+		elif arg.begins_with("--padel-bench="):
+			padel_bench = float(arg.trim_prefix("--padel-bench="))
 		elif arg == "--padel-log":
 			padel_log = true
 		elif arg == "--meet-call":

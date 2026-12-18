@@ -44,6 +44,11 @@ static func offers_3d(mode: int, quality: int) -> bool:
 var quality := 2
 ## Straight to the 3D court without asking (--padel-match with --padel-3d).
 var straight_3d := false
+## --padel-bench=S (with --padel-match --padel-3d): S seconds of 3D play are timed, then one line
+## "padel3d bench: ..." (frame rate, 1 % low, draws, memory) and the game quits. For the phones.
+var bench := 0.0
+var _frames: PackedFloat32Array = []
+var _draws: PackedInt32Array = []
 
 var pixel: PadelMatch
 var court: CanvasLayer
@@ -136,7 +141,7 @@ func _play_3d(open: Dictionary) -> void:
 		return
 	var kept := _saved()
 	var story := bool(_info.get("story", false))
-	var first: Dictionary = {"menus": not story, "story": story, "fixed_venue": true, "indoor": _info.get("indoor", false),
+	var first: Dictionary = {"menus": not story and bench <= 0.0, "story": story, "fixed_venue": true, "indoor": _info.get("indoor", false),
 		"quality": quality, "seed": int(_info.get("seed", 1)), "auto_play": auto_play, "level": int(open.get("level", 0)),
 		"settings": kept.get("settings", {}), "streaks": kept.get("streaks", [0, 0, 0]), "best_target": int(kept.get("best", 0))}
 	if story:
@@ -260,3 +265,26 @@ func _save(key: String, value: Variant) -> void:
 	else:
 		all[key] = value
 	wallet.keep_set(KEY, all)
+
+
+func _process(delta: float) -> void:
+	if bench <= 0.0 or court == null or StringName(court.get("stage")) != &"play":
+		return
+	_frames.append(delta)
+	_draws.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+	var played := 0.0
+	for f in _frames:
+		played += f
+	if played < bench:
+		return
+	var sorted := _frames.duplicate()
+	sorted.sort()
+	var low: float = sorted[mini(sorted.size() - 1, int(sorted.size() * 0.99))]
+	var draws := _draws.duplicate()
+	draws.sort()
+	print("padel3d bench: %s %s quality %d, %d frames in %.0f s, fps %.1f, 1%% low %.1f, worst %.1f ms, draws median %d max %d, static %.0f MB, video %.0f MB" % [
+		OS.get_model_name(), "hall" if bool(_info.get("indoor", false)) else "deska", quality, _frames.size(), played,
+		_frames.size() / played, 1.0 / maxf(low, 0.0001), sorted[-1] * 1000.0, draws[draws.size() / 2], draws[-1],
+		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+	bench = 0.0
+	get_tree().quit()
