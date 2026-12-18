@@ -1385,7 +1385,12 @@ const PLAYER_BODIES := {"hatch": "player", "tt": "player_tt", "bolonez": "player
 
 
 ## Register the detailed builder alongside the kind used by the stage and road.
-const RICH_BODIES := {"player_bolonez": Bolonez, "player": StripedHatch}
+const RICH_BODIES := {"player_bolonez": Bolonez, "player": StripedHatch,
+		"player_paszat": Paszat,
+		"player_mjata": Mjata,
+		"player_kadilak": Kadilak,
+		"player_bawarka": Bawarka,
+		"player_mruczelago": Mruczelago}
 
 
 ## Whether road cars take their rich body: main.gd `_set_quality` sets it from the quality (High and
@@ -1400,7 +1405,7 @@ static func has_rich_body(kind: String) -> bool:
 	return RICH_BODIES.has(kind)
 
 
-## Road cars take the current tier at build time. The showroom and sheets request full detail.
+## Road and garage use the current tier at build time. Car sheets request full detail.
 static func player_meshes(paint: Array, stripes: Array, kind := "player", wing := false,
 		rich: bool = rich_road) -> Array[ArrayMesh]:
 	if rich and has_rich_body(kind):
@@ -2763,7 +2768,7 @@ class HeroBody extends Shape:
 
 	## A crowned tread, two shoulders, raised bead and rolled steel lip. The cover sits
 	## over the recessed dark steel dish. Keep the tread off the arch even at the top.
-	func steel_wheel(hub: Vector3, radius: float, width: float, rim: float) -> void:
+	func steel_wheel(hub: Vector3, radius: float, width: float, rim: float, sides := 32) -> void:
 		var w := width * 0.5
 		var tyre := fixed(Color("#27272a"))
 		var tread := fixed(Color("#1c1c1e"))
@@ -2775,7 +2780,7 @@ class HeroBody extends Shape:
 				Vector2(w - 0.003, rim + 0.014), Vector2(w - 0.01, rim + 0.007),
 				Vector2(w, rim + 0.005), Vector2(w, rim - 0.002), Vector2(w - 0.011, rim - 0.007),
 				Vector2(w - 0.011, 0)],
-				[gap, tyre, tread, tread, gap, tread, gap, tread, tread, tyre, tyre, tyre, rubber, gap, plastic, silver, plastic, gap], 32)
+				[gap, tyre, tread, tread, gap, tread, gap, tread, tread, tyre, tyre, tyre, rubber, gap, plastic, silver, plastic, gap], sides)
 		smooth_from(first)
 
 	## A clear opening through the side sheet. Return the flared lip into a dark
@@ -3510,3 +3515,924 @@ class StripedHatch extends HeroBody:
 		turn(Vector3.ZERO, [Vector2(0, 0.04), Vector2(0.256, 0.04), Vector2(0.256, 0.032),
 				Vector2(0.219, 0.032), Vector2(0.219, 0)], [plastic, silver, rubber, gap], 12)
 		xform = Transform3D.IDENTITY
+
+
+## Common coachwork for the longer cars. Wheel openings are cut through the side
+## sheet at the actual axle stations. Each profile point is (z, deck height,
+## half width), including the taper ahead of the wheels and behind the rear axle.
+class Coachwork extends HeroBody:
+	var chrome := fixed(Color("#d4d7dc"))
+	var clear_lens := fixed(Color("#e7e8e1"))
+	var steel := fixed(Color("#858e99"))
+	var red := fixed(Color("#971e27"))
+	var amber := fixed(Color("#ee922c"))
+	var half: float
+	var width: float
+	var radius: float
+	var sill: float
+	var front: float
+	var rear: float
+	var profile: Array[Vector3]
+	var well: float
+	var trim: Array
+	var deck_gap := Vector2.ZERO
+
+	func chassis(paint: Array, length: float, w: float, axles: Vector2, tyre: float, floor_y: float) -> void:
+		enamel = paint
+		trim = paint
+		half = length * 0.5
+		width = w
+		front = axles.x
+		rear = axles.y
+		radius = tyre
+		well = radius + 0.055
+		sill = floor_y
+		window_base.x = w - 0.064
+		box(Vector3(0, sill + 0.023, 0), Vector3(1.03, 0.055, length - 0.35), gap, true)
+		box(Vector3(0, sill + 0.026, (front + rear) * 0.5), Vector3(w * 2 - 0.015, 0.052, rear - front - 2 * well), rubber, true)
+
+	func mirror(side: float) -> void:
+		xform.basis = Basis.from_scale(Vector3(side, 1, 1))
+		heads.xform = xform
+		tails.xform = xform
+
+	func section(z: float) -> Vector3:
+		for i in profile.size() - 1:
+			var a := profile[i]
+			var b := profile[i + 1]
+			if z <= b.x:
+				return a.lerp(b, clampf(inverse_lerp(a.x, b.x, z), 0, 1))
+		return profile[-1]
+
+	## The shoulder turns into a narrow raised fender before meeting the bonnet.
+	func ring(z: float, bottom: float) -> Array[Vector3]:
+		var p := section(z)
+		return [Vector3(p.z, bottom, z), Vector3(p.z, p.y - 0.055, z),
+				Vector3(p.z - 0.018, p.y - 0.019, z), Vector3(p.z - 0.064, p.y, z),
+				Vector3(0, p.y, z)]
+
+	func skin(a: Array[Vector3], b: Array[Vector3]) -> void:
+		if deck_gap.x < deck_gap.y and a[0].z >= deck_gap.x and b[0].z <= deck_gap.y:
+			a = a.duplicate()
+			b = b.duplicate()
+			a[4].x = 0.635
+			b[4].x = 0.635
+		for j in 4:
+			quad_flat(a[j], b[j], b[j + 1], a[j + 1], enamel, Vector3(1, 1, 0))
+
+	func shell() -> void:
+		var first := pos.size()
+		var last := profile[0].x
+		for axle: float in [front, rear, profile[-1].x + well]:
+			var end := axle - well
+			var prev := ring(last, sill)
+			for p in profile:
+				if p.x > last + 0.0001 and p.x < end - 0.0001:
+					var row := ring(p.x, sill)
+					skin(prev, row)
+					prev = row
+			skin(prev, ring(end, sill))
+			if axle > rear:
+				break
+			_arch(axle)
+			last = axle + well
+		for z: float in [profile[0].x, profile[-1].x]:
+			var row := ring(z, sill)
+			for i in 4:
+				tri(Vector3(0, sill, z), row[i], row[i + 1], enamel, Vector3(0, 0, z))
+		smooth_from(first)
+
+	func _arch(axle: float) -> void:
+		var prev: Array[Vector3] = []
+		var lip: Array[Vector3] = []
+		for i in range(-1, 18):
+			var axis := Vector3.FORWARD.rotated(Vector3.RIGHT, PI * clampi(i, 0, 16) / 16.0)
+			var hub := Vector3(width, sill if i < 0 or i > 16 else radius, axle)
+			var p := hub + axis * well
+			var row := ring(p.z, p.y)
+			var edge := hub + axis * (well - 0.027) + Vector3.RIGHT * 0.021
+			var loop: Array[Vector3] = [row[0], edge, edge - axis * 0.009 + Vector3.LEFT * 0.006,
+					hub + axis * (well - 0.036) + Vector3.LEFT * 0.36]
+			if i >= 0:
+				if i > 0 and i <= 16:
+					skin(prev, row)
+				for j in 3:
+					var normal := Vector3.RIGHT if j < 2 else -axis
+					quad_flat(lip[j], loop[j], loop[j + 1], lip[j + 1], trim if j < 2 else gap, normal)
+				tri(lip[3], loop[3], Vector3(width - 0.36, sill, axle), gap, Vector3.RIGHT)
+			prev = row
+			lip = loop
+
+	## Roof profile includes both screens. Only the middle spans of the screens
+	## are glazed. A narrow band of rubber separates them from each pillar.
+	func greenhouse(points: Array[Vector2], windshield: int, backlight: int, roof: Array, pillar: Array) -> void:
+		window_base.y = points[0].y
+		var prev: Array[Vector3] = []
+		for i in points.size():
+			var p := points[i]
+			var edge := _pane(p.x, p.y)
+			var h := p.y + minf(0.022, (p.y - window_base.y) * 0.25)
+			var row: Array[Vector3] = [Vector3(0, h, p.x), Vector3(edge.x - 0.102, h, p.x),
+					Vector3(edge.x - 0.058, lerpf(p.y, h, 0.74), p.x), Vector3(edge.x - 0.039, lerpf(p.y, h, 0.55), p.x), edge]
+			if i > 0:
+				var pane := i == windshield or i == backlight
+				var seal := absi(i - windshield) == 1 or absi(i - backlight) == 1
+				for j in 4:
+					var f := roof
+					if pane or seal:
+						f = pillar if j == 3 else (glass if pane and j < 2 else rubber)
+					var start := pos.size()
+					quad_flat(prev[j], row[j], row[j + 1], prev[j + 1], f, Vector3.UP)
+					if f == glass:
+						tint_from(start, window_base.y, points[windshield].y)
+				quad(prev[4], edge, _pane(p.x, window_base.y), _pane(prev[4].z, window_base.y), pillar, Vector3.RIGHT)
+				if i > windshield and i < backlight:
+					line([prev[4] + Vector3.UP * 0.005, edge + Vector3.UP * 0.005], 0.018, Vector3.UP, rubber)
+			prev = row
+
+	## One continuous bumper, including the returns along the wings. Rows specify
+	## height, inset from the bumper tip and finish of the strip below the row.
+	func bumper(dir: float, rows: Array, reach: float) -> void:
+		var prev: Array[Vector3] = []
+		for r: Array in rows:
+			var y: float = r[0]
+			var z := dir * (half - float(r[1]) - (0.015 if dir < 0 else 0.0))
+			var w := width + 0.014 - float(r[1]) * 0.21
+			var row: Array[Vector3] = [Vector3(0, y, z), Vector3(w - 0.156, y, z),
+					Vector3(w - 0.051, y, z - dir * 0.025), Vector3(w, y, z - dir * 0.102),
+					Vector3(w, y, dir * (half - reach)), Vector3(w - 0.06, y, dir * (half - reach))]
+			if not prev.is_empty():
+				for j in 5:
+					quad_flat(prev[j], row[j], row[j + 1], prev[j + 1], r[2], Vector3(1, 0, dir if j < 4 else -dir))
+			if prev.is_empty() or r == rows[-1]:
+				for j in 4:
+					tri(Vector3(0, y, row[4].z), row[j], row[j + 1], r[2], Vector3.DOWN if prev.is_empty() else Vector3.UP)
+			prev = row
+
+	func rect(target: Shape, z: float, x0: float, x1: float, y0: float, y1: float, f: Array) -> void:
+		panel(target, z, Vector3(x0, x1, y0), Vector3(x0, x1, y1), f)
+
+	func oval(target: Shape, c: Vector3, rx: float, ry: float, f: Array, sides := 16, face := 0.0) -> void:
+		var v := Vector3(rx, 0, 0)
+		for i in range(1, sides - 1):
+			var a := TAU * i / sides
+			var b := TAU * (i + 1) / sides
+			target.tri(c + v, c + Vector3(rx*cos(a), ry*sin(a), 0), c + Vector3(rx*cos(b), ry*sin(b), 0),
+					f, Vector3(0, 0, signf(c.z) if face == 0 else face))
+
+	func plate(y: float, z: float, depth := 0.04) -> void:
+		var d := signf(z)
+		box(Vector3(0, y, z - d * (0.005 + depth * 0.5)), Vector3(0.549, 0.14, depth), rubber, true)
+		rect(self, z, -0.256, 0.256, y - 0.054, y + 0.054, fixed(PLATE))
+
+	func pipe(x: float, y: float, down := 0.0) -> void:
+		xform = Transform3D(Basis(Vector3.UP, -PI / 2).rotated(Vector3.RIGHT, down), Vector3(x, y, half - 0.315))
+		turn(Vector3.ZERO, [Vector2(0, 0.038), Vector2(0.304, 0.038), Vector2(0.304, 0.03),
+				Vector2(0.26, 0.03), Vector2(0.26, 0)], [steel, chrome, rubber, gap], 12)
+		xform = Transform3D.IDENTITY
+
+	func door(z: float, handle_z: float, finish: Array, bottom := -1.0) -> void:
+		var y := window_base.y - 0.123
+		var base := sill + 0.064 if bottom < 0 else bottom
+		line([Vector3(width + 0.004, base, z), Vector3(width + 0.004, window_base.y - 0.055, z),
+				Vector3(width - 0.014, window_base.y - 0.016, z), _pane(z, window_base.y, 0.006)], 0.009, Vector3.RIGHT, gap)
+		if handle_z != z:
+			box(Vector3(width, y, handle_z), Vector3(0.018, 0.052, 0.153), rubber, true)
+			box(Vector3(width + 0.014, y + 0.009, handle_z), Vector3(0.021, 0.026, 0.128), finish, true)
+
+	func wipers(z: float, y: float, slope: float) -> void:
+		for x: float in [-0.58, 0.037]:
+			box(Vector3(x, y, z), Vector3(0.04, 0.031, 0.04), rubber)
+			var pivot := Vector3(x, y + 0.008, z)
+			var tip := Vector3(x + 0.306, y + 0.064 * slope + 0.018, z + 0.064)
+			line([pivot, tip], 0.016, Vector3.UP, plastic)
+			line([tip - Vector3(0.224, 0.009, 0.013), tip + Vector3(0.228, 0.009, 0.013)], 0.024, Vector3.UP, gap)
+
+	## A strip following the deck, including the panel break at each station.
+	func bonnet(x: float, breadth: float, end: float, f: Array) -> void:
+		var points: Array[Vector3] = []
+		for p in profile:
+			if p.x <= end:
+				points.append(Vector3(x, p.y + 0.004, p.x))
+		line(points, breadth, Vector3.UP, f)
+
+
+	## A short round bar for roll hoops, brightwork and the steering rim.
+	func tube(a: Vector3, b: Vector3, r: float, f: Array, sides := 6) -> void:
+		var axis := (b - a).normalized()
+		var v := axis.cross(Vector3.UP if absf(axis.y) < 0.95 else Vector3.RIGHT).normalized() * r
+		for i in sides:
+			var u := v.rotated(axis, TAU / sides)
+			quad(a + v, b + v, b + u, a + u, f, v + u)
+			v = u
+
+	## A dished alloy wheel with raised spokes over a steel brake rotor.
+	## The flanks of each spoke drop back towards the barrel.
+	func alloy(z: float, tyre: float, rim: float, count: int, breadth: float, f: Array, sweep := 0.0) -> void:
+		var hub := Vector3(width - tyre * 0.5 - 0.013, radius, z)
+		steel_wheel(hub, radius, tyre, rim, 28)
+		var c := hub + Vector3.RIGHT * (tyre * 0.5)
+		turn(c, [Vector2(-0.01, rim - 0.006), Vector2(0.006, rim - 0.01), Vector2(0.006, rim - 0.021),
+				Vector2(-0.008, rim - 0.027)], [steel, chrome, f], 28)
+		turn(c, [Vector2(-0.007, rim * 0.71), Vector2(-0.007, 0)], [steel], 24)
+		turn(c, [Vector2(0.003, 0.069), Vector2(0.019, 0.059), Vector2(0.019, 0.027),
+				Vector2(0.024, 0.023), Vector2(0.024, 0)], [f, f, chrome, plastic], 16)
+		for i in count:
+			var axis := Vector3.UP.rotated(Vector3.RIGHT, TAU * i / count)
+			var prev: Array[Vector3] = []
+			for p: Vector3 in [Vector3(0.061, 0.01, 0.83), Vector3(rim * 0.62, 0.018, 1),
+					Vector3(rim - 0.014, 0.004, 1.18)]:
+				var u := axis.rotated(Vector3.RIGHT, sweep * (p.x / rim - 0.3))
+				var v := Vector3.RIGHT.cross(u) * p.z * breadth * 0.5
+				var base := c + u * p.x
+				var peak := base + Vector3.RIGHT * p.y
+				var row: Array[Vector3] = [base - v, peak - v * 0.77, peak + v * 0.77, base + v]
+				if not prev.is_empty():
+					for j in 3:
+						quad_flat(prev[j], row[j], row[j + 1], prev[j + 1], f, Vector3.RIGHT)
+				prev = row
+		for i in (4 if count == 8 else 5):
+			var lug := c + Vector3.UP.rotated(Vector3.RIGHT, TAU * i / (4 if count == 8 else 5)) * 0.043
+			turn(lug, [Vector2(0.02, 0.009), Vector2(0.023, 0.006), Vector2(0.023, 0)], [rubber, steel], 6)
+
+
+## B5.5 Variant. Long shallow bonnet, dark continuous greenhouse and high rear
+## light clusters. The 15-inch steels have a depressed hub and pierced flange.
+class Paszat extends Coachwork:
+	func build(paint: Array, stripes: Array, wing: bool) -> void:
+		chassis(paint, 4.67, 0.85, Vector2(-1.385, 1.318), 0.317, 0.164)
+		profile = [Vector3(-2.235, 0.738, 0.802), Vector3(-2.104, 0.786, 0.836),
+				Vector3(-1.78, 0.85, width), Vector3(-1.39, 0.907, width), Vector3(-1.12, 0.94, width),
+				Vector3(2.166, 0.94, width), Vector3(2.235, 0.94, 0.812)]
+		glass = fixed(Color("#141c29"))
+		window_lean = 0.267
+		for side: float in [-1.0, 1.0]:
+			mirror(side)
+			shell()
+			for z: float in [front, rear]:
+				_wheel(Vector3(0.748, radius, z))
+			greenhouse([Vector2(-1.01, 0.94), Vector2(-0.963, 0.966), Vector2(-0.319, 1.322),
+					Vector2(-0.265, 1.349), Vector2(-0.093, 1.395), Vector2(0.24, 1.423),
+					Vector2(1.235, 1.421), Vector2(1.853, 1.39), Vector2(1.915, 1.355),
+					Vector2(2.142, 0.981), Vector2(2.166, 0.94)], 2, 9, enamel, rubber)
+			_window([Vector2(-0.875, 0.96), Vector2(0.119, 0.978), Vector2(0.191, 1.36),
+					Vector2(-0.039, 1.351), Vector2(-0.223, 1.307), Vector2(-0.424, 1.216)])
+			_window([Vector2(0.21, 0.978), Vector2(1.041, 0.997), Vector2(1.012, 1.364), Vector2(0.276, 1.365)])
+			_window([Vector2(1.122, 0.999), Vector2(1.942, 1.021), Vector2(1.779, 1.331), Vector2(1.089, 1.36)])
+			quad(_pane(1.807, 1.339, 0.006), _pane(1.985, 0.976, 0.006),
+					_pane(2.137, 0.976, 0.006), _pane(1.897, 1.339, 0.006), enamel, Vector3.RIGHT)
+			line([_pane(-0.89, 0.95, 0.015), _pane(1.966, 1.008, 0.015)], 0.014, Vector3.RIGHT, chrome)
+			mirror_case(-0.594, 0.04)
+			door(-0.881, -0.881, enamel)
+			door(0.163, 0.043, enamel)
+			door(1.079, 0.952, enamel, 0.604)
+			line([Vector3(0.854, 0.604, 1.079), Vector3(0.854, 0.455, 0.948),
+					Vector3(0.854, 0.223, 0.899)], 0.009, Vector3.RIGHT, gap)
+			box(Vector3(0.85, 0.519, -0.048), Vector3(0.025, 0.056, 1.84), rubber, true)
+			side_rect(0.865, 1, 0.53, 0.542, -0.966, 0.865, silver)
+			side_rect(0.854, 1, 0.715, 0.748, -1.046, -0.963, clear_lens)
+			bonnet(0.692, 0.009, -1.12, gap)
+			# Rails follow the crown and turn down into three feet.
+			for z: float in [-0.093, 0.87, 1.808]:
+				box(Vector3(0.586, 1.434, z), Vector3(0.056, 0.09, 0.117), rubber, true)
+			box(Vector3(0.586, 1.478, 0.857), Vector3(0.044, 0.038, 2.021), plastic, true)
+			for dir: float in [-1, 1]:
+				bumper(dir, [[0.17, 0.065, rubber], [0.224, 0.028, rubber], [0.375, 0.012, enamel],
+						[0.422, 0, enamel], [0.484, 0, rubber], [0.495, 0.002, chrome],
+						[0.534, 0.018, enamel], [0.557, 0.064, enamel]], 0.49)
+			_lights()
+		xform = Transform3D.IDENTITY
+		plate(0.43, -2.335)
+		plate(0.711, 2.27)
+		box(Vector3(0, 0.836, 2.249), Vector3(0.339, 0.032, 0.044), rubber, true)
+		box(Vector3(0, 0.18, 2.287), Vector3(0.064, 0.086, 0.085), plastic, true)
+		pipe(-0.535, 0.207, 0.238)
+		wipers(-0.963, 0.973, 0.57)
+		line([Vector3(-0.306, 1.027, 2.153), Vector3(0.414, 1.058, 2.134)], 0.024, Vector3.BACK, rubber)
+		if wing:
+			gt_wing(1.903, 1.37, plastic, stripes, 1.75)
+
+	func _wheel(hub: Vector3) -> void:
+		steel_wheel(hub, radius, 0.195, 0.191, 28)
+		var dark := fixed(Color("#42454b"))
+		turn(hub, [Vector2(0.088, 0.184), Vector2(0.103, 0.17), Vector2(0.096, 0.149),
+				Vector2(0.111, 0.117), Vector2(0.119, 0.092), Vector2(0.104, 0.068),
+				Vector2(0.104, 0.03), Vector2(0.12, 0.028), Vector2(0.12, 0)],
+				[plastic, rubber, dark, plastic, dark, rubber, plastic, gap], 28)
+		for i in 14:
+			var hole := hub + Vector3.UP.rotated(Vector3.RIGHT, TAU * i / 14) * 0.137
+			turn(hole, [Vector2(0.114, 0.018), Vector2(0.114, 0)], [gap], 8)
+		for i in 5:
+			var bolt := hub + Vector3.UP.rotated(Vector3.RIGHT, TAU * i / 5) * 0.054
+			turn(bolt, [Vector2(0.104, 0.01), Vector2(0.116, 0.01), Vector2(0.116, 0)], [plastic, steel], 6)
+
+	func _lights() -> void:
+		panel(self, -2.243, Vector3(0, 0.282, 0.544), Vector3(0, 0.368, 0.729), chrome)
+		panel(self, -2.247, Vector3(0, 0.272, 0.555), Vector3(0, 0.351, 0.72), gap)
+		for i in 4:
+			var y := 0.573 + i * 0.039
+			var x := 0.278 + i * 0.018
+			rect(self, -2.257, 0, x, y, y + 0.009, silver)
+		panel(self, -2.245, Vector3(0.331, 0.8, 0.553), Vector3(0.414, 0.755, 0.722), gap)
+		panel(self, -2.25, Vector3(0.345, 0.786, 0.564), Vector3(0.421, 0.749, 0.714), silver)
+		for x: float in [0.459, 0.673]:
+			oval(self, Vector3(x, 0.64, -2.253), 0.069, 0.069, steel)
+			oval(heads, Vector3(x, 0.64, -2.258), 0.053, 0.053, lamp)
+		oval(self, Vector3(0.566, 0.64, -2.255), 0.037, 0.037, amber)
+		rect(self, -2.326, 0, 0.345, 0.23, 0.352, gap)
+		rect(self, -2.326, 0.399, 0.671, 0.229, 0.351, gap)
+		for y: float in [0.253, 0.287, 0.321]:
+			rect(self, -2.33, 0, 0.345, y, y + 0.009, plastic)
+			rect(self, -2.33, 0.399, 0.671, y, y + 0.009, plastic)
+		oval(heads, Vector3(0.562, 0.29, -2.333), 0.044, 0.044, lamp)
+		panel(self, 2.243, Vector3(0.541, 0.811, 0.572), Vector3(0.568, 0.789, 0.9), red)
+		rect(self, 2.247, 0.561, 0.769, 0.689, 0.785, clear_lens)
+		for y: float in [0.657, 0.811]:
+			oval(self, Vector3(0.647, y, 2.25), 0.077, 0.077, gap)
+			oval(tails, Vector3(0.647, y, 2.254), 0.071, 0.071, lamp)
+		# Wrap the housing around the two folds of the rear quarter.
+		var base := Vector3(0.811, 0.572, 2.243)
+		var top := Vector3(0.789, 0.9, 2.243)
+		for p: Vector2 in [Vector2(0.817, 2.235), Vector2(0.855, 2.166), Vector2(0.855, 2.075)]:
+			var a := Vector3(p.x, base.y, p.y)
+			var b := Vector3(p.x - 0.007, top.y, p.y)
+			quad_flat(base, top, b, a, red, Vector3.RIGHT)
+			base = a
+			top = b
+		line([Vector3(0.556, 0.919, 2.241), Vector3(0.531, 0.563, 2.241),
+				Vector3(0, 0.563, 2.241)], 0.011, Vector3.BACK, gap)
+
+
+## NA roadster. Leave a real opening between the scuttle and folded top so
+## the seats, dashboard and transmission tunnel sit down inside the body.
+class Mjata extends Coachwork:
+	func build(paint: Array, stripes: Array, wing: bool) -> void:
+		chassis(paint, 3.97, 0.816, Vector2(-1.159, 1.106), 0.289, 0.185)
+		deck_gap = Vector2(-0.323, 0.758)
+		profile = [Vector3(-1.885, 0.568, 0.697), Vector3(-1.763, 0.625, 0.775),
+				Vector3(-1.51, 0.687, width), Vector3(front, 0.741, width), Vector3(-0.724, 0.796, width),
+				Vector3(deck_gap.x, 0.804, width), Vector3(0.22, 0.786, width), Vector3(deck_gap.y, 0.813, width),
+				Vector3(1.326, 0.862, width), Vector3(1.598, 0.853, width), Vector3(1.885, 0.791, 0.73)]
+		window_base.y = 0.79
+		for side: float in [-1, 1]:
+			mirror(side)
+			shell()
+			for z: float in [front, rear]:
+				alloy(z, 0.185, 0.178, 8, 0.045, silver)
+			bonnet(0.66, 0.008, -0.323, gap)
+			door(-0.545, -0.545, chrome)
+			door(0.58, 0.46, chrome)
+			side_rect(width + 0.003, 1, 0.437, 0.449, -0.83, 0.77, plastic)
+			side_rect(width + 0.003, 1, 0.511, 0.545, -0.727, -0.679, amber)
+			box(Vector3(0.811, 0.211, -0.026), Vector3(0.032, 0.055, 1.57), rubber, true)
+			bumper(-1, [[0.18, 0.084, rubber], [0.208, 0.044, enamel], [0.357, 0.008, enamel],
+					[0.424, 0, enamel], [0.434, 0, plastic], [0.456, 0.016, enamel], [0.466, 0.08, enamel]], 0.477)
+			bumper(1, [[0.206, 0.078, enamel], [0.271, 0.026, enamel], [0.441, 0, enamel],
+					[0.497, 0.023, enamel], [0.51, 0.073, enamel]], 0.517)
+			_lamps()
+			_seat()
+		xform = Transform3D.IDENTITY
+		_cockpit()
+		oval(self, Vector3(0, 0.303, -1.969), 0.397, 0.082, rubber, 24)
+		oval(self, Vector3(0, 0.305, -1.974), 0.378, 0.068, gap, 24)
+		plate(0.415, -1.985)
+		plate(0.635, 1.915)
+		rect(self, 1.893, -0.136, 0.136, 0.74, 0.765, red)
+		pipe(0.448, 0.179)
+		if wing:
+			gt_wing(1.685, 0.824, plastic, stripes, 1.75)
+
+	## Hinged pods taper to the bonnet behind the lights. Keep the circular
+	## lenses facing forward and the little parking lights below them.
+	func _lamps() -> void:
+		var z := -1.706
+		var a := Vector3(0.352, 0.625, z)
+		var b := Vector3(0.652, 0.625, z)
+		var c := Vector3(0.652, 0.862, z)
+		var d := Vector3(0.352, 0.862, z)
+		var e := Vector3(0.352, 0.706, -1.321)
+		var f := Vector3(0.652, 0.706, -1.321)
+		var lip := Vector3.DOWN * 0.016
+		quad(a, b, c + lip, d + lip, rubber, Vector3.FORWARD)
+		tri(a, d, e, plastic, Vector3.LEFT)
+		tri(b, c, f, plastic, Vector3.RIGHT)
+		quad(c, d, e, f, enamel, Vector3.UP)
+		quad(c, d, d + lip, c + lip, enamel, Vector3.FORWARD)
+		oval(self, Vector3(0.502, 0.743, z - 0.004), 0.106, 0.106, gap, 24)
+		oval(self, Vector3(0.502, 0.743, z - 0.008), 0.094, 0.094, silver, 24)
+		oval(heads, Vector3(0.502, 0.743, z - 0.012), 0.084, 0.084, lamp, 24)
+		oval(self, Vector3(0.493, 0.513, -1.891), 0.164, 0.045, rubber)
+		oval(self, Vector3(0.493, 0.513, -1.895), 0.154, 0.037, clear_lens)
+		oval(self, Vector3(0.59, 0.513, -1.899), 0.04, 0.026, amber)
+		oval(self, Vector3(0.505, 0.638, 1.893), 0.223, 0.11, gap, 24)
+		oval(self, Vector3(0.505, 0.638, 1.897), 0.216, 0.101, red, 24)
+		oval(tails, Vector3(0.417, 0.638, 1.902), 0.085, 0.086, lamp)
+		oval(self, Vector3(0.417, 0.638, 1.908), 0.049, 0.049, clear_lens)
+		oval(self, Vector3(0.608, 0.638, 1.904), 0.068, 0.062, amber)
+
+	func _seat() -> void:
+		var upholstery := fixed(Color("#41404a"))
+		box(Vector3(0.36, 0.519, 0.275), Vector3(0.435, 0.109, 0.404), upholstery)
+		box(Vector3(0.36, 0.794, 0.506), Vector3(0.418, 0.486, 0.104), rubber, true)
+		box(Vector3(0.36, 0.784, 0.456), Vector3(0.286, 0.433, 0.068), upholstery)
+		box(Vector3(0.36, 1.073, 0.51), Vector3(0.251, 0.165, 0.118), plastic, true)
+		for x: float in [0.184, 0.536]:
+			box(Vector3(x, 0.773, 0.433), Vector3(0.076, 0.399, 0.093), plastic)
+			box(Vector3(x, 0.566, 0.251), Vector3(0.083, 0.071, 0.34), plastic)
+		for i in 4:
+			var y := 0.657 + i * 0.077
+			line([Vector3(0.221, y, 0.419), Vector3(0.499, y, 0.419)], 0.006, Vector3.FORWARD, rubber)
+		var prev := Vector3(0.545, 0.81, 0.638)
+		for i in 11:
+			var angle := PI * i / 10
+			var p := Vector3(0.36 + cos(angle) * 0.185, 1.01 + sin(angle) * 0.185, 0.638)
+			tube(prev, p, 0.024, silver)
+			prev = p
+		tube(prev, Vector3(0.175, 0.81, 0.638), 0.024, silver)
+		side_rect(0.635, -1, 0.4, 0.813, -0.323, 0.758, rubber)
+		box(Vector3(0.642, 0.792, 0.223), Vector3(0.046, 0.048, 1.111), plastic, true)
+		# A small oval mirror on a stalk.
+		tube(Vector3(0.766, 0.749, -0.19), Vector3(0.824, 0.884, -0.197), 0.022, plastic)
+		var centre := Vector3(0.821, 0.891, -0.192)
+		for i in 16:
+			var a := TAU * i / 16
+			var b := TAU * (i + 1) / 16
+			var u := centre + Vector3(0.078 * cos(a), 0.052 * sin(a), 0)
+			var v := centre + Vector3(0.078 * cos(b), 0.052 * sin(b), 0)
+			tri(u, v, centre + Vector3.FORWARD * 0.063, enamel, Vector3.FORWARD)
+		oval(self, centre, 0.078, 0.052, silver, 16, 1)
+		# Framed screen and the inside of the pillars.
+		var a := Vector3(0.747, 0.798, -0.474)
+		var b := Vector3(0.655, 1.176, 0.0)
+		var low := Vector3(0, a.y, a.z)
+		var high := Vector3(0, b.y, b.z)
+		var start := pos.size()
+		quad(low, a, b, high, glass, Vector3.FORWARD)
+		tint_from(start, a.y, b.y)
+		quad(low, a, b, high, glass, Vector3.BACK)
+		tube(a, b, 0.035, enamel, 8)
+		tube(low, a, 0.026, rubber)
+		tube(high, b, 0.033, enamel, 8)
+
+	func _cockpit() -> void:
+		box(Vector3(0, 0.418, 0.211), Vector3(1.30, 0.05, 1.112), gap)
+		box(Vector3(0, 0.664, -0.225), Vector3(1.282, 0.316, 0.25), rubber, true)
+		box(Vector3(0, 0.559, 0.26), Vector3(0.159, 0.248, 0.756), plastic)
+		box(Vector3(0, 0.672, 0.748), Vector3(1.29, 0.337, 0.119), rubber)
+		box(Vector3(0, 0.847, 0.84), Vector3(1.364, 0.083, 0.231), plastic, true)
+		# The NA's circular eyeball vents face the seats.
+		for x: float in [-0.557, -0.058, 0.058, 0.557]:
+			oval(self, Vector3(x, 0.766, -0.096), 0.045, 0.045, steel, 12, 1)
+			oval(self, Vector3(x, 0.766, -0.092), 0.038, 0.038, gap, 12, 1)
+			for y: float in [0.754, 0.773]:
+				line([Vector3(x - 0.032, y, -0.089), Vector3(x + 0.032, y, -0.089)],
+						0.007, Vector3.BACK, plastic)
+		box(Vector3(-0.345, 0.834, -0.173), Vector3(0.36, 0.146, 0.145), plastic)
+		for x: float in [-0.41, -0.28]:
+			oval(self, Vector3(x, 0.843, -0.096), 0.052, 0.052, gap, 16, 1)
+			line([Vector3(x, 0.843, -0.094), Vector3(x - 0.026, 0.86, -0.094)], 0.006, Vector3.BACK, red)
+		var hub := Vector3(-0.346, 0.825, 0.066)
+		for i in 16:
+			var p := hub + Vector3.UP.rotated(Vector3.BACK, TAU * i / 16) * 0.151
+			var q := hub + Vector3.UP.rotated(Vector3.BACK, TAU * (i + 1) / 16) * 0.151
+			tube(p, q, 0.017, rubber)
+			if i in [4, 8, 12]:
+				tube(p, hub, 0.017, steel)
+		tube(Vector3(-0.346, 0.8, -0.139), hub, 0.038, rubber)
+		box(hub, Vector3(0.11, 0.084, 0.065), rubber, true)
+		tube(Vector3(0, 0.656, 0.128), Vector3(0, 0.778, 0.148), 0.022, silver)
+		box(Vector3(0, 0.79, 0.15), Vector3(0.05, 0.05, 0.05), rubber, true)
+		wipers(-0.451, 0.826, 0.79)
+
+
+## Brougham. The thin waist pinstripe, formal roof with opera lights, skirted
+## rear wheels and long boot are proportioned from the broadside photograph.
+class Kadilak extends Coachwork:
+	var gold := fixed(Color("#d2b377"))
+
+	func build(paint: Array, stripes: Array, wing: bool) -> void:
+		chassis(paint, 5.6, 0.861, Vector2(-1.82, 1.266), 0.356, 0.254)
+		profile = [Vector3(-2.682, 0.917, 0.838), Vector3(-2.42, 0.941, width),
+				Vector3(-1.111, 0.992, width), Vector3(1.578, 0.992, width),
+				Vector3(2.461, 0.951, width), Vector3(2.682, 0.931, 0.849)]
+		var vinyl := [Color("#4a5160"), Vector2(HERO, 1.0)]
+		window_lean = 0.203
+		for side: float in [-1, 1]:
+			mirror(side)
+			shell()
+			for z: float in [front, rear]:
+				_whitewall(z)
+			greenhouse([Vector2(-1.049, 0.992), Vector2(-1.024, 1.016), Vector2(-0.539, 1.392),
+					Vector2(-0.511, 1.412), Vector2(-0.403, 1.432), Vector2(0.713, 1.441),
+					Vector2(1.271, 1.424), Vector2(1.335, 1.355), Vector2(1.49, 1.078),
+					Vector2(1.549, 0.992)], 2, 8, vinyl, vinyl)
+			_framed([Vector2(-0.942, 1.025), Vector2(-0.284, 1.025), Vector2(-0.169, 1.394),
+					Vector2(-0.457, 1.389)])
+			_framed([Vector2(-0.206, 1.025), Vector2(0.546, 1.025),
+					Vector2(0.512, 1.393), Vector2(-0.098, 1.394)])
+			_framed([Vector2(0.604, 1.041), Vector2(0.751, 1.041),
+					Vector2(0.713, 1.379), Vector2(0.575, 1.392)])
+			door(-1.139, -1.139, chrome)
+			door(-0.243, -0.377, chrome)
+			door(0.837, 0.679, chrome)
+			line([_pane(0.837, 0.995, 0.007), _pane(0.777, 1.419, 0.007)], 0.011, Vector3.RIGHT, gap)
+			line([_pane(-1.015, 1.0, 0.011), _pane(1.528, 1.0, 0.011)], 0.02, Vector3.RIGHT, chrome)
+			line([_pane(1.018, 1.005, 0.009), _pane(1.155, 1.047, 0.009),
+					_pane(1.46, 1.052, 0.009)], 0.016, Vector3.RIGHT, silver)
+			side_rect(0.864, 1, 0.838, 0.848, -2.476, 2.477, gold)
+			for ends: Vector2 in [Vector2(-2.42, front - well), Vector2(front + well, rear - well), Vector2(rear + well, 2.45)]:
+				side_rect(0.864, 1, 0.257, 0.368, ends.x, ends.y, silver)
+				side_rect(0.865, 1, 0.363, 0.383, ends.x, ends.y, chrome)
+				side_rect(0.865, 1, 0.486, 0.505, ends.x, ends.y, chrome)
+			box(Vector3(0.813, 1.018, -0.854), Vector3(0.05, 0.116, 0.052), chrome, true)
+			box(Vector3(0.82, 1.09, -0.841), Vector3(0.154, 0.1, 0.073), silver, true)
+			quad(Vector3(0.758, 1.053, -0.801), Vector3(0.883, 1.053, -0.801),
+					Vector3(0.883, 1.124, -0.801), Vector3(0.758, 1.124, -0.801), glass, Vector3.BACK)
+			bonnet(0.711, 0.011, -1.111, gap)
+			bonnet(0.748, 0.014, -1.111, chrome)
+			bonnet(0.007, 0.014, -1.111, silver)
+			for dir: float in [-1, 1]:
+				bumper(dir, [[0.292, 0.053, steel], [0.349, 0.008, silver], [0.413, 0, chrome],
+						[0.459, 0, rubber], [0.488, 0.007, chrome], [0.518, 0.051, silver]], 0.457)
+			_fascias()
+		xform = Transform3D.IDENTITY
+		plate(0.397, -2.8)
+		plate(0.631, 2.713)
+		pipe(0.518, 0.229)
+		wipers(-1.022, 1.023, 0.797)
+		tube(Vector3(0, 0.918, -2.499), Vector3(0, 0.987, -2.499), 0.012, silver)
+		for i in 12:
+			var base := Vector3(0, 1.02, -2.499)
+			tube(base + Vector3.UP.rotated(Vector3.BACK, TAU * i / 12) * 0.036,
+					base + Vector3.UP.rotated(Vector3.BACK, TAU * (i + 1) / 12) * 0.036, 0.007, chrome, 5)
+		if wing:
+			gt_wing(2.5, 0.938, plastic, stripes, 1.75)
+
+	func _framed(points: Array[Vector2]) -> void:
+		_window(points)
+		for i in points.size():
+			var a := points[i - 1]
+			var b := points[i]
+			line([_pane(a.x, a.y, 0.014), _pane(b.x, b.y, 0.014)], 0.013, Vector3.RIGHT, chrome)
+
+	## Both arches have flat crowns. The rear skirt extends across the tyre,
+	## with the liner tucked behind the sidewall so the opening stays dark.
+	func _arch(axle: float) -> void:
+		var h := 0.784 if axle == front else 0.614
+		var prev: Array[Vector3] = []
+		for point: Vector2 in [Vector2(-well, sill), Vector2(-0.39, h - 0.124), Vector2(-0.358, h - 0.049),
+				Vector2(-0.285, h - 0.009), Vector2(0.0, h), Vector2(0.285, h - 0.009),
+				Vector2(0.358, h - 0.049), Vector2(0.39, h - 0.124), Vector2(well, sill)]:
+			var row := ring(axle + point.x, point.y)
+			if not prev.is_empty():
+				skin(prev, row)
+				var a := prev[0]
+				var b := row[0]
+				line([a + Vector3.RIGHT * 0.007, b + Vector3.RIGHT * 0.007], 0.021, Vector3.RIGHT, chrome)
+				quad(a, b, b + Vector3.LEFT * 0.344, a + Vector3.LEFT * 0.344, gap, Vector3.DOWN)
+				tri(a + Vector3.LEFT * 0.344, b + Vector3.LEFT * 0.344, Vector3(0.517, sill, axle), gap, Vector3.RIGHT)
+			prev = row
+
+	func _whitewall(z: float) -> void:
+		var hub := Vector3(0.734, radius, z)
+		steel_wheel(hub, radius, 0.222, 0.191, 28)
+		var c := hub + Vector3.RIGHT * 0.112
+		turn(c, [Vector2(0.001, 0.288), Vector2(0.001, 0.219)], [fixed(Color("#f4eddb"))], 28)
+		turn(c, [Vector2(-0.009, 0.185), Vector2(0.008, 0.178), Vector2(0.009, 0.162),
+				Vector2(-0.006, 0.149)], [steel, chrome, steel], 28)
+		turn(c, [Vector2(-0.004, 0.089), Vector2(0.021, 0.065), Vector2(0.022, 0.042),
+				Vector2(0.025, 0.035), Vector2(0.025, 0)], [silver, chrome, gold, red], 20)
+		for i in 28:
+			var angle := TAU * i / 28
+			var rim := c + Vector3.UP.rotated(Vector3.RIGHT, angle) * 0.162
+			for offset: float in [-0.54, 0.54]:
+				var spoke := c + Vector3.UP.rotated(Vector3.RIGHT, angle + offset) * 0.072
+				line([rim, spoke + Vector3.RIGHT * 0.015], 0.006, Vector3.RIGHT, chrome if offset > 0 else steel)
+
+	func _fascias() -> void:
+		rect(self, -2.709, 0, 0.379, 0.472, 0.915, chrome)
+		rect(self, -2.717, 0, 0.358, 0.483, 0.895, gap)
+		for i in 19:
+			var x := 0.004 + i * 0.0185
+			rect(self, -2.728, x, x + 0.007, 0.49, 0.889, silver)
+		for y: float in [0.564, 0.676, 0.788]:
+			rect(self, -2.733, 0, 0.36, y, y + 0.006, steel)
+		box(Vector3(0.315, 0.433, -2.76), Vector3(0.058, 0.257, 0.078), chrome, true)
+		rect(self, -2.8, 0.298, 0.332, 0.32, 0.546, rubber)
+		rect(self, -2.693, 0.391, 0.843, 0.56, 0.837, chrome)
+		rect(self, -2.696, 0.408, 0.826, 0.574, 0.819, rubber)
+		rect(heads, -2.702, 0.423, 0.71, 0.593, 0.798, lamp)
+		rect(self, -2.704, 0.722, 0.822, 0.594, 0.801, clear_lens)
+		rect(self, -2.709, 0.722, 0.822, 0.594, 0.647, amber)
+		for i in 5:
+			var x := 0.736 + i * 0.017
+			rect(self, -2.708, x, x + 0.005, 0.659, 0.791, silver)
+		quad(Vector3(0.843, 0.56, -2.693), Vector3(0.843, 0.837, -2.693),
+				Vector3(0.858, 0.837, -2.581), Vector3(0.858, 0.56, -2.581), chrome, Vector3.RIGHT)
+		side_rect(0.859, 1, 0.594, 0.797, -2.685, -2.601, amber)
+		for y: float in [0.686, 0.725, 0.764]:
+			side_rect(0.862, 1, y, y + 0.01, -2.685, -2.601, silver)
+		box(Vector3(0.789, 0.67, 2.707), Vector3(0.157, 0.554, 0.089), silver, true)
+		rect(self, 2.757, 0.726, 0.852, 0.472, 0.91, chrome)
+		rect(self, 2.761, 0.739, 0.839, 0.502, 0.881, rubber)
+		rect(tails, 2.764, 0.751, 0.827, 0.514, 0.865, lamp)
+		rect(self, 2.769, 0.757, 0.821, 0.79, 0.862, clear_lens)
+		for i in 4:
+			var y := 0.796 + 0.017 * i
+			rect(self, 2.772, 0.758, 0.82, y, y + 0.005, silver)
+		side_rect(0.871, 1, 0.531, 0.796, 2.683, 2.733, red)
+		line([Vector3(0.688, 0.935, 2.682), Vector3(0.688, 0.956, 2.461),
+				Vector3(0.688, 0.997, 1.578)], 0.009, Vector3.UP, gap)
+		rect(self, 2.694, 0.321, 0.708, 0.551, 0.577, red)
+		rect(self, 2.695, 0.323, 0.711, 0.529, 0.548, chrome)
+		rect(self, 2.691, 0.274, 0.363, 0.579, 0.72, chrome)
+
+
+## Darek's two-door race car. The silver, both blues and their night intensities
+## match the stock livery. Neither the paint shop nor a second wing replaces them.
+class Bawarka extends Coachwork:
+	var blue := [Color("#1d3f8f"), Vector2(HERO, 0.4)]
+	var sky := [Color("#5aa8e6"), Vector2(HERO, 0.6)]
+
+	func build(_paint: Array, _stripes: Array, _wing: bool) -> void:
+		chassis([Color("#a3abb6"), Vector2(HERO, 1.1)], 4.5, 0.858, Vector2(-1.47, 1.26), 0.332, 0.144)
+		profile = [Vector3(-2.15, 0.716, 0.786), Vector3(-2.009, 0.762, 0.835),
+				Vector3(-1.86, 0.794, width), Vector3(-1.47, 0.83, width), Vector3(-1.12, 0.862, width),
+				Vector3(-0.886, 0.899, width), Vector3(0.84, 0.899, width), Vector3(1.632, 0.899, width),
+				Vector3(1.816, 0.933, width), Vector3(2.15, 0.916, 0.823)]
+		window_lean = 0.383
+		for side: float in [-1, 1]:
+			mirror(side)
+			shell()
+			alloy(front, 0.237, 0.232, 5, 0.084, chrome, -0.09)
+			alloy(rear, 0.261, 0.232, 5, 0.084, chrome, -0.09)
+			greenhouse([Vector2(-0.863, 0.899), Vector2(-0.823, 0.922), Vector2(-0.248, 1.249),
+					Vector2(-0.206, 1.271), Vector2(-0.038, 1.3), Vector2(0.374, 1.313),
+					Vector2(0.806, 1.299), Vector2(0.922, 1.269), Vector2(0.978, 1.237),
+					Vector2(1.519, 0.929), Vector2(1.579, 0.899)], 2, 9, blue, enamel)
+			_window([Vector2(-0.687, 0.923), Vector2(0.37, 0.944), Vector2(0.439, 1.261),
+					Vector2(-0.019, 1.25), Vector2(-0.213, 1.206), Vector2(-0.659, 0.97)])
+			_window([Vector2(0.439, 0.947), Vector2(1.152, 0.981), Vector2(1.21, 1.041),
+					Vector2(1.196, 1.086), Vector2(0.905, 1.234), Vector2(0.786, 1.253), Vector2(0.504, 1.261)])
+			line([_pane(1.174, 0.983, 0.017), _pane(1.226, 1.049, 0.017),
+					_pane(1.211, 1.092, 0.017)], 0.024, Vector3.RIGHT, rubber)
+			mirror_case(-0.464, -0.017)
+			door(-0.773, -0.773, rubber)
+			door(0.376, 0.267, rubber)
+			box(Vector3(0.853, 0.172, -0.105), Vector3(0.06, 0.094, 1.977), blue, true)
+			side_rect(0.885, 1, 0.139, 0.157, -1.085, 0.873, gap)
+			side_rect(0.863, 1, 0.457, 0.501, -1.083, 0.879, rubber)
+			side_rect(0.865, 1, 0.532, 0.672, -1.05, -0.927, gap)
+			for y: float in [0.559, 0.601, 0.643]:
+				side_rect(0.868, 1, y, y + 0.011, -1.046, -0.932, steel)
+			_number(side)
+			bonnet(0.704, 0.008, -0.886, gap)
+			for i in 5:
+				var z := -1.208 + i * 0.047
+				line([Vector3(0.12, section(z).y + 0.006, z), Vector3(0.316, section(z).y + 0.006, z)],
+						0.023, Vector3.UP, rubber)
+			for dir: float in [-1, 1]:
+				bumper(dir, [[0.112, 0.021, gap], [0.156, 0, rubber], [0.359, 0.021, blue],
+						[0.414, 0, blue], [0.466, 0, rubber], [0.499, 0.036, enamel]], 0.371)
+			_fascias()
+			box(Vector3(0.462, 1.097, 1.938), Vector3(0.05, 0.362, 0.132), rubber, true)
+			box(Vector3(0.865, 1.288, 2.021), Vector3(0.033, 0.187, 0.359), rubber, true)
+		xform = Transform3D.IDENTITY
+		bonnet(-0.56, 0.2, -0.886, blue)
+		bonnet(-0.39, 0.059, -0.886, sky)
+		wipers(-0.814, 0.935, 0.586)
+		box(Vector3(0, 1.293, 2.021), Vector3(1.732, 0.05, 0.302), rubber, true)
+		box(Vector3(0, 1.32, 2.164), Vector3(1.731, 0.021, 0.046), sky, true)
+		plate(0.439, -2.25)
+		plate(0.691, 2.18)
+		pipe(-0.462, 0.101)
+		pipe(-0.551, 0.101)
+
+	## Clip the rising bands at every arch station. They end at the lip instead
+	## of projecting across the wheel opening.
+	func skin(a: Array[Vector3], b: Array[Vector3]) -> void:
+		if a[0].z < -1.084:
+			super.skin(a, b)
+			return
+		var p := a[0]
+		var q := b[0]
+		for i in 3:
+			var u := a[1]
+			var v := b[1]
+			if i < 2:
+				u.y = clampf(0.615 + u.z * 0.119 + i * 0.054, p.y, u.y)
+				v.y = clampf(0.615 + v.z * 0.119 + i * 0.054, q.y, v.y)
+			quad_flat(p, q, v, u, [blue, sky, enamel][i], Vector3.RIGHT)
+			p = u
+			q = v
+		for j in range(1, 4):
+			quad_flat(a[j], b[j], b[j + 1], a[j + 1], enamel, Vector3(1, 1, 0))
+
+	## Block digits, reversing the order in Z for a reader on the opposite side.
+	func _number(side: float) -> void:
+		side_rect(0.869, 1, 0.413, 0.752, -0.3, 0.18, fixed(Color("#f2f2ee")))
+		for i in 2:
+			var z := -0.06 + (0.071 if i == 0 else -0.071) * side
+			var r := z - side * 0.05
+			var l := z + side * 0.05
+			side_rect(0.873, 1, 0.698, 0.724, z - 0.063, z + 0.063, blue)
+			side_rect(0.873, 1, 0.449, 0.698, r - 0.013, r + 0.013, blue)
+			if i == 0:
+				side_rect(0.873, 1, 0.449, 0.698, l - 0.013, l + 0.013, blue)
+				for y: float in [0.449, 0.572]:
+					side_rect(0.873, 1, y, y + 0.026, z - 0.037, z + 0.037, blue)
+
+	func _fascias() -> void:
+		panel(self, -2.167, Vector3(0.027, 0.245, 0.504), Vector3(0.015, 0.26, 0.69), chrome)
+		panel(self, -2.172, Vector3(0.039, 0.233, 0.517), Vector3(0.028, 0.247, 0.679), gap)
+		for i in 8:
+			var x := 0.048 + i * 0.024
+			rect(self, -2.178, x, x + 0.009, 0.519, 0.677, plastic)
+		panel(self, -2.157, Vector3(0.29, 0.786, 0.536), Vector3(0.312, 0.743, 0.701), rubber)
+		for x: float in [0.401, 0.577]:
+			oval(self, Vector3(x, 0.618, -2.163), 0.075, 0.074, steel)
+			oval(heads, Vector3(x, 0.618, -2.168), 0.058, 0.059, lamp, 20)
+		panel(self, -2.164, Vector3(0.659, 0.777, 0.548), Vector3(0.66, 0.735, 0.69), amber)
+		rect(self, -2.17, 0.319, 0.651, 0.682, 0.692, silver)
+		rect(self, -2.234, 0, 0.371, 0.194, 0.344, gap)
+		for y: float in [0.22, 0.263, 0.306]:
+			rect(self, -2.238, 0, 0.369, y, y + 0.009, plastic)
+		rect(self, -2.231, 0.436, 0.671, 0.204, 0.314, rubber)
+		rect(heads, -2.236, 0.48, 0.644, 0.216, 0.302, lamp)
+		panel(self, 2.158, Vector3(0.392, 0.802, 0.578), Vector3(0.456, 0.766, 0.789), rubber)
+		panel(tails, 2.164, Vector3(0.403, 0.792, 0.59), Vector3(0.437, 0.773, 0.709), lamp)
+		panel(self, 2.164, Vector3(0.439, 0.773, 0.718), Vector3(0.463, 0.758, 0.779), clear_lens)
+		rect(self, 2.168, 0.43, 0.78, 0.635, 0.645, red)
+		line([Vector3(0.727, 0.891, 2.155), Vector3(0.734, 0.808, 2.155),
+				Vector3(0.448, 0.803, 2.155), Vector3(0.378, 0.574, 2.155),
+				Vector3(0, 0.574, 2.155)], 0.01, Vector3.BACK, gap)
+
+
+## Early V12 wedge. The silver roof and wing stay with the car. The body takes the garage
+## paint as it is, so the car keeps one colour when the quality swaps its body.
+class Mruczelago extends Coachwork:
+	func build(paint: Array, _stripes: Array, _wing: bool) -> void:
+		var finish := paint
+		chassis(finish, 4.58, 0.868, Vector2(-1.25, 1.415), 0.33, 0.119)
+		profile = [Vector3(-2.19, 0.43, 0.729), Vector3(-1.918, 0.548, 0.819),
+				Vector3(-1.636, 0.671, width), Vector3(-1.487, 0.748, width),
+				Vector3(-1.25, 0.783, width), Vector3(-1.015, 0.794, width),
+				Vector3(1.021, 0.794, width), Vector3(1.407, 0.887, width),
+				Vector3(1.848, 0.876, width), Vector3(2.19, 0.808, 0.818)]
+		window_base.y = 0.794
+		window_lean = 0.575
+		glass = fixed(Color("#14212c"))
+		for side: float in [-1, 1]:
+			mirror(side)
+			shell()
+			_wheel(front, 0.245, 0.229, 0.061)
+			_wheel(rear, 0.327, 0.235, 0.067)
+			_canopy()
+			_scoops()
+			_nose()
+			_stern()
+		xform = Transform3D.IDENTITY
+		wipers(-0.933, 0.815, 0.35)
+		plate(0.268, -2.29, 0.087)
+		plate(0.46, 2.224)
+		box(Vector3(0, 1.12, 2.097), Vector3(1.771, 0.05, 0.333), chrome, true)
+		box(Vector3(0, 1.149, 2.25), Vector3(1.769, 0.022, 0.039), silver, true)
+
+	## Two-piece rims with exposed fasteners and a red caliper behind the spokes.
+	func _wheel(z: float, tyre: float, rim: float, spoke: float) -> void:
+		alloy(z, tyre, rim, 5, spoke, steel)
+		var centre := Vector3(width - 0.013, radius, z)
+		box(centre + Vector3(-0.004, 0, 0.144), Vector3(0.006, 0.132, 0.048), red)
+		for i in 20:
+			var bolt := centre + Vector3.UP.rotated(Vector3.RIGHT, TAU * (i + 0.5) / 20) * (rim - 0.016)
+			turn(bolt, [Vector2(0.009, 0.005), Vector2(0.009, 0)], [plastic], 6)
+
+	## Cab-forward glass converges on the engine cover. Overlapping transverse
+	## vanes span the centre recess between the painted flying buttresses.
+	func _canopy() -> void:
+		var prev: Array[Vector3] = []
+		for point: Vector2 in [Vector2(-0.965, 0.794), Vector2(-0.916, 0.812), Vector2(-0.147, 1.084),
+				Vector2(-0.086, 1.104), Vector2(0.22, 1.113), Vector2(0.505, 1.091)]:
+			var edge := _pane(point.x, point.y)
+			var y := point.y + minf(0.018, (point.y - 0.794) * 0.25)
+			var row: Array[Vector3] = [Vector3(0, y, point.x), Vector3(edge.x - 0.071, y, point.x),
+					Vector3(edge.x - 0.051, y - (y - point.y) * 0.4, point.x), edge]
+			if not prev.is_empty():
+				var start := pos.size()
+				var front_glass := point.x < -0.1 and point.y > 1
+				quad_flat(prev[0], prev[1], row[1], row[0], glass if front_glass else chrome, Vector3.UP)
+				if front_glass:
+					tint_from(start, 0.8, 1.13)
+				quad_flat(prev[1], prev[2], row[2], row[1], rubber, Vector3.UP)
+				quad_flat(prev[2], prev[3], row[3], row[2], chrome, Vector3.UP)
+				quad(prev[3], edge, _pane(point.x, 0.794), _pane(prev[3].z, 0.794), rubber, Vector3.RIGHT)
+			prev = row
+		var corner := _pane(1.015, 0.794)
+		tri(prev[3], corner, _pane(0.505, 0.794), rubber, Vector3.RIGHT)
+		_window([Vector2(-0.818, 0.813), Vector2(0.292, 0.83), Vector2(0.273, 1.072),
+				Vector2(-0.062, 1.067), Vector2(-0.149, 1.044)])
+		_window([Vector2(0.358, 0.834), Vector2(0.698, 0.86), Vector2(0.45, 1.058), Vector2(0.346, 1.069)])
+		var a := Vector3(0.483, 1.109, 0.505)
+		var b := Vector3(0.489, 0.89, 1.839)
+		var c := Vector3(0.797, 0.89, 1.839)
+		quad(Vector3(0, a.y, a.z), a, b, Vector3(0, b.y, b.z), gap, Vector3.UP)
+		tri(a, prev[1], c, enamel, Vector3.UP)
+		tri(prev[1], prev[2], c, enamel, Vector3.UP)
+		tri(prev[2], prev[3], c, enamel, Vector3.UP)
+		tri(a, c, b, enamel, Vector3.UP)
+		tri(prev[3], corner, c, enamel, Vector3.RIGHT)
+		quad(corner, c, Vector3(0.797, 0.876, 1.839), Vector3(0.797, 0.793, 1.021), enamel, Vector3.RIGHT)
+		rect(self, 1.839, 0, 0.797, 0.868, 0.89, enamel)
+		for i in 4:
+			var p := a.lerp(b, 0.08 + i * 0.226)
+			var q := a.lerp(b, 0.265 + i * 0.226)
+			quad(Vector3(0, p.y + 0.006, p.z), p + Vector3.UP * 0.006,
+					q + Vector3.UP * 0.035, Vector3(0, q.y + 0.035, q.z), plastic, Vector3.UP)
+			rect(self, q.z, 0, q.x, q.y, q.y + 0.035, rubber)
+		# Thin stalks and high-mounted mirrors.
+		tube(Vector3(0.764, 0.78, -0.631), Vector3(0.827, 0.884, -0.701), 0.023, rubber)
+		box(Vector3(0.82, 0.903, -0.711), Vector3(0.152, 0.068, 0.105), rubber, true)
+		quad(Vector3(0.757, 0.881, -0.656), Vector3(0.882, 0.881, -0.656),
+				Vector3(0.882, 0.925, -0.656), Vector3(0.757, 0.925, -0.656), silver, Vector3.BACK)
+
+	func _scoops() -> void:
+		# The closed scissor door reaches down to the intake ramp.
+		line([Vector3(0.843, 0.777, -0.81), Vector3(0.872, 0.737, -0.772),
+				Vector3(0.872, 0.325, -0.702), Vector3(0.872, 0.372, 0.352),
+				Vector3(0.872, 0.737, 0.406), Vector3(0.844, 0.773, 0.401)], 0.01, Vector3.RIGHT, gap)
+		side_rect(0.874, 1, 0.689, 0.713, 0.259, 0.371, rubber)
+		var a := Vector3(0.874, 0.361, 0.403)
+		var b := Vector3(0.879, 0.451, 0.926)
+		var c := Vector3(0.88, 0.136, 1.002)
+		var d := Vector3(0.875, 0.136, 0.624)
+		quad_flat(a, b, c, d, gap, Vector3.RIGHT)
+		var upper := Vector3(0.895, 0.354, 0.332)
+		var lower := Vector3(0.896, 0.133, 0.485)
+		var ridge := Vector3(0.897, 0.469, 0.916)
+		quad(a, b, ridge, upper, enamel, Vector3.UP)
+		quad(upper, ridge, ridge + Vector3.LEFT * 0.03, upper + Vector3.LEFT * 0.03, enamel, Vector3.UP)
+		quad(b, c, Vector3(0.897, 0.136, 1.023), ridge, plastic, Vector3.FORWARD)
+		quad(a, d, lower, upper, enamel, Vector3.RIGHT)
+		quad(Vector3(0.869, 0.316, -0.842), upper, lower,
+				Vector3(0.89, 0.136, -0.844), enamel, Vector3.RIGHT)
+		quad(d, c, Vector3(0.895, 0.136, 1.0), lower, rubber, Vector3.UP)
+		line([Vector3(0.895, 0.128, -0.84), Vector3(0.895, 0.128, 1.0)], 0.027, Vector3.RIGHT, rubber)
+		# Upper radiator scoop, rising behind the quarter glass.
+		var root := Vector3(0.848, 0.786, 0.617)
+		var lip := Vector3(0.862, 0.941, 1.168)
+		var base := Vector3(0.869, 0.811, 1.163)
+		var end := Vector3(0.841, 0.881, 1.724)
+		var shoulder := Vector3(0.693, 0.984, 0.776)
+		tri(root, lip, base, gap, Vector3.RIGHT)
+		tri(root, lip, shoulder, enamel, Vector3.UP)
+		tri(root, shoulder, _pane(0.617, 0.794), enamel, Vector3.FORWARD)
+		quad_flat(shoulder, lip, end, Vector3(0.701, 0.92, 1.69), enamel, Vector3.UP)
+		tri(lip, base, end, enamel, Vector3.RIGHT)
+
+	func _nose() -> void:
+		bumper(-1, [[0.109, 0, rubber], [0.147, 0.015, enamel], [0.321, 0.056, enamel],
+				[0.37, 0.073, enamel]], 0.486)
+		# Match the rake of the bumper all the way down to the splitter.
+		quad(Vector3(0.351, 0.159, -2.264), Vector3(0.731, 0.159, -2.264),
+				Vector3(0.643, 0.33, -2.224), Vector3(0.376, 0.33, -2.224), gap, Vector3.FORWARD)
+		for y: float in [0.188, 0.223, 0.258, 0.293]:
+			rect(self, -2.269 + (y - 0.159) * 0.234, 0.39, 0.64, y, y + 0.008, rubber)
+		# Trapezoidal lamp covers lie along the bonnet slope. Projectors are
+		# recessed into the dark surround with the same rake.
+		var old := xform
+		var tilt := Transform3D(Basis(Vector3.RIGHT, atan2(1.0, 0.434)), Vector3(0, 0.451, -2.172))
+		xform = old * tilt
+		heads.xform = xform
+		panel(self, -0.001, Vector3(0.414, 0.584, 0), Vector3(0.48, 0.733, 0.554), gap)
+		panel(self, -0.005, Vector3(0.426, 0.577, 0.013), Vector3(0.489, 0.716, 0.54), glass)
+		for p: Vector2 in [Vector2(0.497, 0.164), Vector2(0.592, 0.307)]:
+			oval(self, Vector3(p.x, p.y, -0.011), 0.056, 0.077, steel)
+			oval(heads, Vector3(p.x, p.y, -0.018), 0.039, 0.052, lamp)
+		panel(self, -0.009, Vector3(0.507, 0.692, 0.474), Vector3(0.509, 0.696, 0.499), amber)
+		xform = old
+		heads.xform = old
+		bonnet(0.37, 0.008, -1.015, gap)
+		side_rect(0.842, 1, 0.406, 0.439, -1.877, -1.726, amber)
+
+	func _stern() -> void:
+		bumper(1, [[0.169, 0.071, rubber], [0.233, 0.038, enamel], [0.307, 0.067, enamel]], 0.438)
+		panel(self, 2.199, Vector3(0.389, 0.807, 0.312), Vector3(0.431, 0.789, 0.602), gap)
+		for i in 8:
+			var x := 0.441 + 0.044 * i
+			rect(self, 2.204, x, x + 0.012, 0.323, 0.598, rubber)
+		rect(self, 2.203, 0, 0.438, 0.578, 0.664, rubber)
+		panel(self, 2.206, Vector3(0.422, 0.801, 0.608), Vector3(0.47, 0.736, 0.787), rubber)
+		panel(tails, 2.211, Vector3(0.435, 0.792, 0.621), Vector3(0.48, 0.725, 0.772), lamp)
+		for i in 2:
+			var x := 0.483 + i * 0.064
+			panel(self, 2.216, Vector3(x, x + 0.057, 0.622), Vector3(x + 0.028, x + 0.085, 0.774),
+					amber if i == 1 else clear_lens)
+		for y: float in [0.654, 0.703, 0.748]:
+			rect(self, 2.217, 0.64, 0.735, y, y + 0.009, red)
+		box(Vector3(0.75, 0.951, 2.076), Vector3(0.046, 0.305, 0.133), enamel, true)
+		box(Vector3(0.866, 1.124, 2.094), Vector3(0.037, 0.082, 0.326), chrome, true)
+		var old := xform
+		xform = old * Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(0.078, 0.208, 2.059))
+		turn(Vector3.ZERO, [Vector2(0, 0.073), Vector2(0.231, 0.073), Vector2(0.231, 0.063),
+				Vector2(0.182, 0.063), Vector2(0.182, 0)], [steel, chrome, rubber, gap], 16)
+		xform = old
