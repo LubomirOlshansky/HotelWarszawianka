@@ -1028,14 +1028,14 @@ func _to_phase(p: String) -> void:
 		jobs.first_hold = p in ["controls", "drive"]
 		jobs.first_only = p == "pickup"
 	var m: Variant = hud.get("messages") if hud != null else null
-	if m is Messages:
-		m.set_opening_phase(p)
-	if missions != null and "lesson_hold" in missions:
-		missions.lesson_hold = p != ""
 	if p != "pickup" and _pickup_toast_id != "":
 		if m is Object and m.has_method("withdraw"):
 			m.withdraw(_pickup_toast_id)
 		_pickup_toast_id = ""
+	if m is Messages:
+		m.set_opening_phase(p)
+	if missions != null and "lesson_hold" in missions:
+		missions.lesson_hold = p != ""
 	print("first10: first minute %s at %.1f s" % [p if p != "" else "over", t])
 	beat.emit("fm_" + (p if p != "" else "over"), "met", t)
 
@@ -1884,7 +1884,9 @@ func _fire(id: String) -> void:
 				var sw: Array = FirstSteps.words("fm_pickup") if first_win else LINES["stand"]
 				if first_win:
 					_pickup_toast_id = "toast:%s\n%s" % [sw[0], sw[1]]
-				hud.toast(str(sw[0]), str(sw[1]), Messages.QUEST_LINE if first_win else Messages.INFO)
+					hud.toast(str(sw[0]), str(sw[1]), Messages.QUEST_LINE, "first_pickup", true)
+				else:
+					hud.toast(str(sw[0]), str(sw[1]))
 		"lure":
 			if hint_word == "KEBAB":
 				hint_at = Vector3.INF

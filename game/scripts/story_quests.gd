@@ -126,6 +126,7 @@ var _greet_t := 0.0
 ## Per def id: the distance (m) the car must get from the start before the friend greets again
 ## (REARM_R after an answer, LAPSED_R after a card nobody answered).
 var _greeted := {}
+var _restore_greeting := true
 ## Per def id: its `busy` at the last look (Astra fix 1a, 2026-12-10). A run that starts or ends flips
 ## it, and the flip re-arms that questline's greeting (`_greeted` REARM_R) wherever it happened: a
 ## chapter that ends at its own start (padel at the DESKA gate, the boat race at CAR_SPOT, the coffee
@@ -516,6 +517,13 @@ func step() -> void:
 	var p: Vector3 = v[0]
 	var at := Vector2(p.x, p.z)
 	var flying := bool(v[2])
+	if _restore_greeting and wallet != null:
+		_restore_greeting = false
+		# A presented chapter leaves the next move to the player when they resume near its start.
+		var id := StoryArc.next_id(wallet.intro, wallet.jobs)
+		var i := find(id)
+		if i >= 0 and StoryArc.presented(wallet.intro, id) and at.distance_to(defs[i]["at"]) <= REARM_R:
+			_greeted[id] = REARM_R
 	if greeting >= 0 and (flying or at.distance_to(defs[greeting]["at"]) > GREET_R + LEAVE_M):
 		_withdraw("took off" if flying else "the car left the ring")  # code review 13 Dec: no walk-up offer in the air
 	for id: String in _greeted.keys():
