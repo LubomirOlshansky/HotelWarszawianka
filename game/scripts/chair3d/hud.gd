@@ -269,7 +269,7 @@ func _pause_sheet() -> void:
 
 func _result_card(race: RefCounted, me: RefCounted) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, .35))
-	var r := Rect2(size.x * .5 - 230 * _k, 46 * _k, 460 * _k, 290 * _k)
+	var r := Rect2(size.x * .5 - 230 * _k, 40 * _k, 460 * _k, 318 * _k)
 	draw_rect(r, PAPER)
 	draw_rect(Rect2(r.position, Vector2(r.size.x, 5 * _k)), INK)
 	var x := r.position.x + 22 * _k
@@ -283,7 +283,18 @@ func _result_card(race: RefCounted, me: RefCounted) -> void:
 		best = minf(best, t)
 	_text(Words.w("best_lap_s_bonus_d_pln") % [clock_text(best), int(me.stats.get("bonus", 0))],
 			Vector2(x + 86 * _k, y + 10 * _k), 12, MUTED, _font)
-	y += 34 * _k
+	y += 28 * _k
+	# F 2026-12-18: the review's one-line verdict by place (the reel ends on it): 1st "Your manager was promoted."
+	var verdict := "verdict_win" if me.rank <= 1 else ("verdict_mid" if me.rank <= 4 else "verdict_low")
+	_text(Words.w(verdict), Vector2(x, y), 14, RED if me.rank > 4 else INK, _bold)
+	if me.rank <= 1:  # the PROMOTED stamp over the corner, as in the Circle Back reference (F 2026-12-18)
+		var sp := Vector2(r.end.x - 120 * _k, r.position.y + 96 * _k)
+		draw_set_transform(sp, -0.16, Vector2.ONE)
+		draw_rect(Rect2(Vector2(-6, -24) * _k, Vector2(112, 34) * _k), Color(RED, .12))
+		draw_rect(Rect2(Vector2(-6, -24) * _k, Vector2(112, 34) * _k), RED, false, 2.0 * _k)
+		_text(Words.w("stamp_promoted"), Vector2(2, 0) * _k, 20, RED, _bold)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	y += 26 * _k
 	var rows: Array = view.slip.get("rows", [])
 	if bool(view.slip.get("practice", false)):
 		_text(Words.w("after_hours_practice_unpaid"), Vector2(x, y), 13, MUTED, _font)

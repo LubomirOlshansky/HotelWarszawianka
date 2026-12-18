@@ -60,6 +60,22 @@
    "Wyścig",
    "Race"
   ],
+  "verdict_win": [
+   "Awansowaliśmy Twojego menedżera.",
+   "We've promoted your manager."
+  ],
+  "stamp_promoted": [
+   "AWANS",
+   "PROMOTED"
+  ],
+  "verdict_mid": [
+   "Oczekiwania spełnione.",
+   "You met expectations."
+  ],
+  "verdict_low": [
+   "Odnotowano. Wrócimy do tematu.",
+   "Noted. We will circle back."
+  ],
   "floor_38_the_ucka_entrance": [
    "Piętro 38 · wejście od Łuckiej",
    "Floor 38 · the Łucka entrance"
