@@ -73,6 +73,8 @@ var wet := 0.0
 ## (grip, the tail swing), skids.gd's trail, traffic.gd and crash_scenes.gd. Set by --snow-road=X or
 ## the DEV row "Śnieg na drodze" (session only) until the snow look sets it with its cover.
 var snow := 0.0
+## --no-snowfall: no falling flakes in winter (reels); the cover stays.
+var no_snowfall := false
 ## The wetness last sent to the shaders, for effects that skip their draw until it fades in.
 var shader_wetness := 0.0
 var _set_shader_global := Callable(RenderingServer, &"global_shader_parameter_set")
@@ -152,6 +154,7 @@ func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 	var wc: Variant = flags.get("winter_cover")
 	if wc != null:
 		cover_override = float(wc)
+	no_snowfall = flags.get("no_snowfall") == true
 	var road_snow: Variant = flags.get("snow_road")  # optional (check fakes leave it out)
 	# the look dev_flags gave the trees (--season=summer: summer green), never read back from the
 	# renderer (reading a shader global back is editor-only: an error and null in a game)
@@ -403,7 +406,7 @@ func _apply(force := false) -> void:
 		var winter := season == SEASON_WINTER
 		post.set_shader_parameter("rain", 0.0 if winter else pow(amount, 0.6))
 		post.set_shader_parameter("rain_density", density)
-		post.set_shader_parameter("snowfall", maxf(WINTER_FALL, amount) * density if winter else 0.0)
+		post.set_shader_parameter("snowfall", maxf(WINTER_FALL, amount) * density if winter and not no_snowfall else 0.0)
 	if rain_changed and tod != null:
 		tod.set_weather(amount)
 
