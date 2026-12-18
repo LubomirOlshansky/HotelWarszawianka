@@ -98,8 +98,11 @@ static func model(facts: Dictionary) -> Dictionary:
 		apps.append({"key": key, "title": words("app_" + key), "sub": _sub(key, facts, enabled),
 				"colour": a[1], "enabled": enabled})
 	var pin: Dictionary = facts.get("pin", {})
+	var active: Array = facts.get("active", [])
+	# One page (F 18 Dec, Kebabulo plan E): under STORY one row, the work under way, or if none the
+	# next suggestion; a missed call from another friend keeps its one callback row.
 	return {"title": words("title"), "story": story_of(facts.get("story", {})),
-			"active": facts.get("active", []), "next": {} if busy and (pin.is_empty() or pin.get("order", false)) else next_of(facts),
+			"active": active, "next": {} if not active.is_empty() or (busy and (pin.is_empty() or pin.get("order", false))) else next_of(facts),
 			"missed": [] if busy else missed_of(facts), "apps": apps}
 
 

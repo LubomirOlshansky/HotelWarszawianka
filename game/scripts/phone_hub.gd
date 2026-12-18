@@ -227,8 +227,10 @@ func _over() -> float:
 
 ## F 18 Dec: the home is one page, never a scroll. When the rows (story, trip, missed calls) leave no
 ## room, in this order: the app tiles get lower (never under 44 pt; Codex review of the one offer PR 5),
-## the story SMS keeps two lines, then the home bar goes (a tap outside, the phone button or Back puts
-## the phone away as well). A later step frees whole lines, so the tiles then take back what is left:
+## the story SMS keeps two lines, the home bar goes (a tap outside, the phone button or Back puts
+## the phone away as well), another friend's missed call folds into a CALL BACK chip in the status
+## row (in the title's place), the SMS keeps one line, and last the next suggestion goes (ZADANIA
+## stays on its tile; work under way never gives way). A later step frees whole lines, so the tiles then take back what is left:
 ## no step is taken, and no room is left empty, while the page has space (check_phone_hub).
 func _fit_home(tiles: GridContainer, apps: Array) -> void:
 	var lines := ceili(apps.size() / 4.0)
@@ -243,6 +245,23 @@ func _fit_home(tiles: GridContainer, apps: Array) -> void:
 	if _over() > 0.0 and bar != null:
 		_body.remove_child(bar)
 		bar.queue_free()
+	var missed := _body.find_children("missed_*", "Button", false, false)
+	if _over() > 0.0 and not missed.is_empty():
+		_missed_chip(missed[0] as Button)
+	if _over() > 0.0 and sms != null:
+		sms.max_lines_visible = 1
+	var nx := _body.get_node_or_null("next_ticket")
+	if _over() > 0.0 and nx != null:
+		_body.remove_child(nx)
+		nx.queue_free()
+		# The ticket freed more than a line: the SMS takes back the lines that fit again.
+		if sms != null:
+			var had := sms.max_lines_visible
+			for n in range(SMS_LINES, had, -1):
+				sms.max_lines_visible = n
+				if _over() <= 0.0:
+					break
+				sms.max_lines_visible = had
 	_tile_rows(tiles, apps, minf(top, _tile_h - _over() / pt / lines))
 
 
@@ -536,12 +555,24 @@ func _story_ticket(story: Dictionary) -> void:
 	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	names.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	byline.add_child(names)
+	var kicker := HBoxContainer.new()
+	kicker.add_theme_constant_override("separation", UiKit.px(UiKit.GAP, pt))
+	kicker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	names.add_child(kicker)
 	var heading := _line(story.head, "label")
 	heading.add_theme_color_override("font_color", UiKit.GOLD)
-	names.add_child(heading)
-	names.add_child(_line(story.title, "body"))
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kicker.add_child(heading)
+	# Kebabulo plan E: the chapter's own missed call is a mark on the kicker, not a line of its own.
 	if story.get("missed", false):
-		stack.add_child(_line(Rules.words("story_missed"), "label"))
+		var miss := _line(Rules.words("story_missed"), "label")
+		miss.name = "story_missed"
+		miss.add_theme_color_override("font_color", UiKit.ALERT)
+		miss.size_flags_horizontal = Control.SIZE_SHRINK_END
+		miss.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		miss.clip_text = false  # _line clips to a zero minimum width; the mark keeps its words
+		kicker.add_child(miss)
+	names.add_child(_line(story.title, "body"))
 	var body: Array = story.get("text", [])
 	if not body.is_empty():
 		var sms := _wrap(body, "body")
@@ -698,6 +729,33 @@ func _next_ticket(nx: Dictionary, short := false) -> void:
 	go.pressed.connect(func() -> void: next_pressed.emit(str(nx["kind"]), str(nx["id"])))
 	row.add_child(go)
 	_body.add_child(t)
+
+
+## The crowded home's missed call (Kebabulo plan E, review E2): the row folds into a red "☎ CALL BACK ›"
+## chip in the status row, in the title's place, at a full touch height; it presses like the row.
+func _missed_chip(row: Button) -> void:
+	var strip := _body.get_node("status") as HBoxContainer
+	var head := strip.get_node_or_null("title")
+	var chip := Button.new()
+	chip.name = row.name
+	chip.focus_mode = Control.FOCUS_NONE
+	chip.text = "☎ " + _pick(Rules.words("b_callback"))
+	chip.custom_minimum_size = Vector2(0.0, UiKit.HIT_MIN * pt)
+	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER | Control.SIZE_EXPAND
+	UiKit.style_button(chip, UiKit.Kind.SECONDARY, pt)
+	chip.add_theme_font_override("font", UiKit.caps_font(600, 0.8, pt))
+	chip.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_LABEL, pt))
+	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+		chip.add_theme_color_override(c, UiKit.ALERT)
+	for c in row.pressed.get_connections():
+		chip.pressed.connect(c["callable"])
+	strip.add_child(chip)
+	strip.move_child(chip, 1)
+	if head != null:
+		strip.remove_child(head)
+		head.queue_free()
+	_body.remove_child(row)
+	row.queue_free()
 
 
 ## Screens v3: a missed call: the caller's face, "Nieodebrane: Mati" in red, ODDZWOŃ › on the right.
