@@ -1389,6 +1389,11 @@ const PLAYER_BODIES := {"hatch": "player", "tt": "player_tt", "bolonez": "player
 const RICH_BODIES := {"player_bolonez": Bolonez, "player": StripedHatch}
 
 
+## Rich bodies already built (see player_meshes); a few paints and looks, cleared when full.
+static var _rich_cache: Dictionary = {}
+const RICH_CACHE_MAX := 8
+
+
 static func has_rich_body(kind: String) -> bool:
 	return RICH_BODIES.has(kind)
 
@@ -1397,9 +1402,18 @@ static func has_rich_body(kind: String) -> bool:
 static func player_meshes(paint: Array, stripes: Array, kind := "player", wing := false,
 		rich: bool = Tiers.level >= Tiers.HIGH) -> Array[ArrayMesh]:
 	if rich and has_rich_body(kind):
+		# A rich body takes ~30 ms to build on a desktop CPU (several times that on a weak phone),
+		# so each (kind, paint, stripes, wing) is built once and kept (audit 18 Dec, PR #1687).
+		var key := "%s|%s|%s|%s" % [kind, str(paint), str(stripes), wing]
+		if _rich_cache.has(key):
+			return _rich_cache[key]
 		var detailed: HeroBody = RICH_BODIES[kind].new()
 		detailed.build(paint, stripes, wing)
-		return [detailed.mesh(true), detailed.heads.mesh(), detailed.tails.mesh()]
+		var built: Array[ArrayMesh] = [detailed.mesh(true), detailed.heads.mesh(), detailed.tails.mesh()]
+		if _rich_cache.size() >= RICH_CACHE_MAX:
+			_rich_cache.clear()
+		_rich_cache[key] = built
+		return built
 	if kind == "player_bike":
 		return player_bike_meshes(paint, stripes)
 	if SCULPT.has(kind):

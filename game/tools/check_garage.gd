@@ -1152,6 +1152,20 @@ func _check_looks() -> void:
 	car.set_model("hatch")
 	if pad != null and not pad.visible:
 		problems.append("looks: the underglow did not come back off the bike")
+	# Audit 18 Dec (PR #1687): a quality change that crosses High swaps the body only when the car
+	# stands still, never mid-drive.
+	Tiers.level = Tiers.MEDIUM
+	car.set_model("hatch")
+	var plain: Mesh = (car.get("_body_mesh") as MeshInstance3D).mesh
+	Tiers.level = Tiers.HIGH
+	car.set("detail_pending", true)
+	car.set("forward_speed", 12.0)
+	car.call("_process", 0.016)
+	_expect("detail swap waits while driving", (car.get("_body_mesh") as MeshInstance3D).mesh == plain and bool(car.get("detail_pending")), true)
+	car.set("forward_speed", 0.0)
+	car.call("_process", 0.016)
+	_expect("detail swap when stopped", (car.get("_body_mesh") as MeshInstance3D).mesh != plain and not bool(car.get("detail_pending")), true)
+	Tiers.level = tier
 	g.free()
 	w.free()
 	car.queue_free()
@@ -1254,6 +1268,8 @@ func _check_meshes() -> void:
 			var high := Models.player_meshes(paint, stripe, kind, wing)
 			var rich := _triangles(label + " High", high)
 			_expect(label + " showroom detail", preview, rich)
+			if Models.has_rich_body(kind):
+				_expect(label + " rich body built once", Models.player_meshes(paint, stripe, kind, wing)[0] == high[0], true)
 			if rich > 10000:
 				problems.append("%s: %d triangles at High (budget 10000)" % [label, rich])
 			var detailed := id in ["hatch", "bolonez"]
