@@ -345,22 +345,30 @@ func _touch_pads(me: RefCounted) -> void:
 
 func _pause_sheet() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), SHADE)
-	_centre(view.pl("PAUZA", "PAUSED"), size.y * .38, 44, PAPER, INK)
+	_centre(view.pl("PAUZA", "PAUSED"), 62 * _k, 40, PAPER, INK)
 	var w := 170 * _k
-	_pad_rect("resume", Rect2(size.x * .5 - w - 8 * _k, size.y * .52, w, 52 * _k), Words.w("resume"), INK, GOLD, 18)
-	_pad_rect("leave", Rect2(size.x * .5 + 8 * _k, size.y * .52, w, 52 * _k), Words.w("lift_down"), PAPER, INK, 18)
-	# How to charge nitro (ui.js pause `nitroGuide`, 6f1aa06): every source and its share of a bar.
-	var g := Rect2(size.x * .5 - w - 8 * _k, size.y * .52 + 62 * _k, 2 * w + 16 * _k, 106 * _k)
+	var top := 96 * _k
+	_pad_rect("resume", Rect2(size.x * .5 - w - 8 * _k, top, w, 46 * _k), Words.w("resume"), INK, GOLD, 18)
+	_pad_rect("leave", Rect2(size.x * .5 + 8 * _k, top, w, 46 * _k), Words.w("lift_down"), PAPER, INK, 18)
+	_nitro_guide(Rect2(size.x * .5 - w - 8 * _k, top + 58 * _k, 2 * w + 16 * _k, 122 * _k))
+
+
+## How to charge nitro (ui.js pause `nitroGuide`, 6f1aa06): every source and its share of a bar, one row each
+## so the Polish lines fit a phone.
+func _nitro_guide(g: Rect2) -> void:
 	draw_rect(g, Color(PAPER, .94))
-	_text(Words.w("how_to_charge_nitro"), g.position + Vector2(10, 15) * _k, 11, INK, _bold)
+	_text(Words.w("how_to_charge_nitro"), g.position + Vector2(10, 16) * _k, 11, INK, _bold)
 	var rows := [["guide_pad", "pad"], ["guide_drift", "drift"], ["guide_perfect", "perfect"], ["guide_spin", "spin"], ["guide_gap", "gap"], ["guide_pass", "pass"]]
+	var lw := g.size.x - 64 * _k
 	for i in rows.size():
-		var col := i % 2
-		var at := g.position + Vector2(10 * _k + col * g.size.x * .5, (31 + 14 * (i / 2)) * _k)
-		_text(Words.w(rows[i][0]), at, 9, INK, _font)
-		_text("+%d%%" % roundi(100.0 * float(Race.CHARGE[rows[i][1]])), at + Vector2(g.size.x * .5 - 58 * _k, 0), 9, INK, _bold)
-	_text(Words.w("nitro_rule"), g.position + Vector2(10, 88) * _k, 8, MUTED, _font)
-	_text(Words.w("nitro_rule_2"), g.position + Vector2(10, 100) * _k, 8, MUTED, _font)
+		var at := g.position + Vector2(10 * _k, (31 + 12 * i) * _k)
+		draw_string(_font, at, Words.w(rows[i][0]), HORIZONTAL_ALIGNMENT_LEFT, lw, int(9 * _k), INK)
+		var v := "+%d%%" % roundi(100.0 * float(Race.CHARGE[rows[i][1]]))
+		var vw := _bold.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, int(9 * _k)).x
+		_text(v, Vector2(g.end.x - 10 * _k - vw, at.y), 9, INK, _bold)
+	var rw := g.size.x - 20 * _k
+	draw_string(_font, g.position + Vector2(10, 105) * _k, Words.w("nitro_rule"), HORIZONTAL_ALIGNMENT_LEFT, rw, int(7.5 * _k), MUTED)
+	draw_string(_font, g.position + Vector2(10, 116) * _k, Words.w("nitro_rule_2"), HORIZONTAL_ALIGNMENT_LEFT, rw, int(7.5 * _k), MUTED)
 
 
 func _result_card(race: RefCounted, me: RefCounted) -> void:
