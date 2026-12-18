@@ -131,7 +131,7 @@ static func fmt(key: String, args: Array) -> Array:
 
 ## The `stories` facts for `tabs`: one per questline of `defs` (story_quests.gd, with main.gd's
 ## blurbs), open or closed at `clock` ([hour, weekday]), NEW while `intro` (wallet.gd) marks it.
-static func story_facts(defs: Array, clock: Array, intro: Dictionary) -> Array:
+static func story_facts(defs: Array, clock: Array, intro: Dictionary, jobs := {}) -> Array:
 	# StoryQuests preloads Activity, which preloads this script. Resolve it when building rows.
 	var story_quests: GDScript = load("res://scripts/story_quests.gd")
 	var out: Array = []
@@ -141,12 +141,23 @@ static func story_facts(defs: Array, clock: Array, intro: Dictionary) -> Array:
 			out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "locked": true,
 					"colour": d.get("colour", Lines.STORY_COLOUR)})
 			continue
+		var id := str(d["id"])
+		var available := StoryArc.admits(id, intro, jobs) or StoryArc.admits(id, intro, jobs, true)
 		out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "blurb": d.get("blurb", ["", ""]),
 				"hello": d.get("hello", ["", ""]), "colour": d.get("colour", Lines.STORY_COLOUR), "at": d.get("at", Vector2.INF),
-				"can_call": (d.get("call", Callable()) as Callable).is_valid(),
-				"open": story_quests.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + str(d["id"])),
+				"future": not available, "can_call": available and (d.get("call", Callable()) as Callable).is_valid(),
+				"open": story_quests.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + id),
 				"when": [story_quests.when_text(d, true), story_quests.when_text(d, false)]})
 	return out
+
+
+## A fixed story start can be pinned and restored even though CALL is a separate entry.
+static func story_place(story: Dictionary) -> Dictionary:
+	var at: Vector2 = story.get("at", Vector2.INF)
+	if at == Vector2.INF:
+		return {}
+	return Lines.entry("start_" + str(story["id"]), "story", Lines.Line.STORY, str(story["pl"]), str(story["en"]),
+			at, story.get("colour", Lines.STORY_COLOUR))
 
 
 ## Sets or clears chapter `id`'s run mark (RUN_KEY) in `intro`; true when it changed. Only chapters
@@ -221,8 +232,8 @@ static func mark_invite(intro: Dictionary, defs: Array, id: String) -> Array:
 ##   entries: main.gd `_quest_entries` (places and requests; empty while something runs);
 ##   steps: [{"id", "pl", "en", "done", "entry"}] all seven in order (first_steps.gd), [] once done;
 ##   friends: the friends call now (the third First step);
-##   arc: story_arc.gd `rows` ([{id, n, title, friend, hour, done, gold, next}]), [] or missing: no STORY tab;
-##   stories: [{"id", "pl", "en", "who", "blurb", "hello", "colour", "at", "can_call", "open", "when", "new"}];
+##   arc: story_arc.gd `rows` ([{id, n, title, friend, hour, done, gold, next, cleared, ...}]), [] or missing: no STORY tab;
+##   stories: [{"id", "pl", "en", "who", "blurb", "hello", "colour", "at", "future", "can_call", "open", "when", "new"}];
 ##   chairs: chair_race.gd `facts_of` (the chair race's row: league, races and wins, records, medals, chairs,
 ##     "new" while the invite's row was not looked at; {} before the invite);
 ##   jobs: wallet.gd `jobs`; taxi: ride_rules.gd `account` ({} none); rivals: ladder.gd `chips`; final: [text, state] (ladder `rows`' last);
@@ -428,10 +439,10 @@ static func _stories(stories: Array, car: Vector2, tracked: String, jobs: Dictio
 				[words("f_where"), far if far[1] != "" else words("v_no_start")]]
 		if not done_v.is_empty():
 			it["facts"].append([words("f_done"), done_v])
-		var buttons: Array = []
-		if at != Vector2.INF:
-			var pin := Lines.entry("start_" + id, "story", Lines.Line.STORY, str(name[0]), str(name[1]), at, colour)
-			buttons.append_array(_place_buttons(pin, tracked))
+		var future := bool(s.get("future", false))
+		if future:
+			it["sub"] = words("arc_prerequisite")
+		var buttons: Array = [] if future else _place_buttons(story_place(s), tracked)
 		if bool(s.get("can_call", false)):
 			var call := Lines.entry("story_" + id, "story", Lines.Line.STORY, str(name[0]), str(name[1]), Vector2.INF, colour, "story")
 			call["story"] = id
@@ -468,6 +479,9 @@ static func _story(arc: Array, stories_items: Array) -> Array:
 		it["done"] = bool(r.get("done", false))
 		it["new"] = bool(r.get("next", false))
 		it["sub"] = ["%s · %s" % [friend[0], state[0]], "%s · %s" % [friend[1], state[1]]]
+		var future: bool = not (bool(it["new"]) or bool(r.get("cleared", false)))
+		if future:
+			it["sub"] = words("arc_prerequisite")
 		it["facts"] = [[words("f_with"), [str(friend[0]), str(friend[1])]], [words("f_arc_hour"), [at_hour[0], at_hour[0]]],
 				[words("f_arc_result"), state]]
 		var own: Dictionary = by_id.get(id, {})
@@ -475,7 +489,8 @@ static func _story(arc: Array, stories_items: Array) -> Array:
 			it["who"] = own["who"]
 			it["about"] = own["about"]
 			it["at"] = own["at"]
-			it["buttons"] = own["buttons"]
+			if not future:
+				it["buttons"] = own["buttons"]
 		elif id == StoryArc.TAJNY_KEY and bool(r.get("next", false)):
 			# Chapter 1 has no questline of its own (the opening): its friend's phone button rings
 			# Kebabulo (main.gd -> tajny_klient.gd `call_now`), so a save that missed his call can still

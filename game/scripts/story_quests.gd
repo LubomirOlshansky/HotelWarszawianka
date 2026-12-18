@@ -126,6 +126,7 @@ var _greet_t := 0.0
 ## Per def id: the distance (m) the car must get from the start before the friend greets again
 ## (REARM_R after an answer, LAPSED_R after a card nobody answered).
 var _greeted := {}
+var _restore_greeting := true
 ## Per def id: its `busy` at the last look (Astra fix 1a, 2026-12-10). A run that starts or ends flips
 ## it, and the flip re-arms that questline's greeting (`_greeted` REARM_R) wherever it happened: a
 ## chapter that ends at its own start (padel at the DESKA gate, the boat race at CAR_SPOT, the coffee
@@ -360,6 +361,17 @@ static func entries(list: Array, hour: float, weekday: int) -> Array:
 	return out
 
 
+## Fixed destinations use the same entry as SHOW ON MAP, including pins from earlier saves.
+static func place_entries(list: Array) -> Array:
+	var out: Array = []
+	for d: Dictionary in list:
+		if shown(d):
+			var place := Activity.QuestBook.story_place(d)
+			if not place.is_empty():
+				out.append(place)
+	return out
+
+
 # --- the game -----------------------------------------------------------------------------------
 
 func _now() -> Array:
@@ -505,6 +517,13 @@ func step() -> void:
 	var p: Vector3 = v[0]
 	var at := Vector2(p.x, p.z)
 	var flying := bool(v[2])
+	if _restore_greeting and wallet != null:
+		_restore_greeting = false
+		# A presented chapter leaves the next move to the player when they resume near its start.
+		var id := StoryArc.next_id(wallet.intro, wallet.jobs)
+		var i := find(id)
+		if i >= 0 and StoryArc.presented(wallet.intro, id) and at.distance_to(defs[i]["at"]) <= REARM_R:
+			_greeted[id] = REARM_R
 	if greeting >= 0 and (flying or at.distance_to(defs[greeting]["at"]) > GREET_R + LEAVE_M):
 		_withdraw("took off" if flying else "the car left the ring")  # code review 13 Dec: no walk-up offer in the air
 	for id: String in _greeted.keys():
@@ -606,7 +625,8 @@ func _greet(i: int) -> void:
 	var title_pl := "👋 %s" % str(who[0]).to_upper()
 	var title_en := "%s, in person" % who[1]
 	var open := open_at(d, float(c[0]), int(c[1]))
-	if open or jumps(d, skip_to.is_valid()):
+	var actionable := open or jumps(d, skip_to.is_valid())
+	if actionable:
 		var hello: Array = d["hello"]
 		var pl := str(hello[0])
 		var en := str(hello[1])
@@ -625,9 +645,12 @@ func _greet(i: int) -> void:
 		hud.show_side_card(title_pl, pl, closed_buttons(d, skip_to.is_valid()), d["colour"], title_en, en, false, str(who[1]))
 		_own()
 		_log("%s: %s walks up (closed now)" % [d["id"], who[1]])
-	var act := _meet_owner(d)
-	if act != null and hud.has_method("card_is") and hud.card_is(self):
-		act.offer_step("meet", "shown", "world")
+	if hud.has_method("card_is") and hud.card_is(self):
+		if actionable:
+			later(str(d["id"]))
+		var act := _meet_owner(d)
+		if act != null:
+			act.offer_step("meet", "shown", "world")
 	if auto_yes:
 		get_tree().create_timer(1.0).timeout.connect(func() -> void:
 			if greeting == i:
@@ -779,11 +802,9 @@ func playable(id: String, closing: Activity = null) -> bool:
 
 
 func admitted(id: String, replaying := false) -> bool:
-	if wallet == null or StoryArc.number(id) == 0:
+	if wallet == null:
 		return not replaying
-	if replaying:
-		return StoryArc.is_cleared(id, wallet.intro, wallet.jobs)
-	return StoryArc.next_id(wallet.intro, wallet.jobs) == id
+	return StoryArc.admits(id, wallet.intro, wallet.jobs, replaying)
 
 
 func replay(id: String) -> bool:

@@ -228,6 +228,12 @@ static func next_id(intro: Dictionary, jobs: Dictionary) -> String:
 	return ""
 
 
+static func admits(id: String, intro: Dictionary, jobs: Dictionary, replaying := false) -> bool:
+	if number(id) == 0:
+		return not replaying
+	return is_cleared(id, intro, jobs) if replaying else next_id(intro, jobs) == id
+
+
 ## The chapter's line on Kebabulo's napkin, in its friend's hand ([pl, en]; ["", ""] for none).
 static func napkin(id: String) -> Array:
 	return chapter(id).get("napkin", ["", ""])

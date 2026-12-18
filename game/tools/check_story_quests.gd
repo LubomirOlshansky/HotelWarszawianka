@@ -297,6 +297,7 @@ func _initialize() -> void:
 			and f["story_n"] == 3 and str(f["story_line"][0]).contains("Kuba") and str(f["story_line"][1]).contains("Kuba"))
 	await _rearm_after_run(world, hud)
 	_owed()
+	_owed_greeting(world)
 	_restored_chairs(world, hud)
 	_play_now()
 	_skip_and_replay()
@@ -530,6 +531,94 @@ func _owed() -> void:
 	w.free()
 
 
+## The greeting consumes the owed call as soon as it owns the card, before either kind of dismissal.
+func _owed_greeting(world: Node3D) -> void:
+	for expires: bool in [false, true]:
+		var wallet := Wallet.new()
+		wallet.persistent = false
+		for id: String in Story.StoryArc.ids():
+			if id == "meet":
+				break
+			wallet.intro[Story.StoryArc.DONE_KEY + id] = 1
+		var hud := Fakes.Hud.new()
+		var act := FakeAct.new()
+		act.hud = hud
+		act.wallet = wallet
+		act.invites = {"padel": ["Kuba", "Kuba"]}  # An activity's call selection can differ from the greeting.
+		var rang := [0]
+		var closed: Array[String] = []
+		act.attempt.connect(func(kind: String, fields: Dictionary) -> void:
+			if kind == "offer" and fields.phase == "meet" and fields.decision != "shown":
+				closed.append(str(fields.decision)))
+		var s := Story.new()
+		s.hud = hud
+		s.wallet = wallet
+		var vehicle_state: Array = [Vector3.ZERO, 0.0, false]
+		var vehicle := func() -> Array: return vehicle_state
+		s.vehicle = vehicle
+		s.free_now = func() -> bool: return not hud.card_showing()
+		var call := func() -> bool:
+			rang[0] += 1
+			return act.ring()
+		var boat: Dictionary = {"id": "boat", "pl": "Łódź", "en": "Boat", "who": ["Szymek", "Szymek"],
+				"at": Vector2.ZERO, "call": call, "meet_owner": act}
+		s.add(boat)
+		s.setup(world)
+		s.mark_result("meet", false)
+		_expect("Szymek is owed before the walk-up", s.owes() and s.owed == "boat")
+		s.step()
+		_expect("owning the greeting presents its chapter and retires the debt",
+				hud.card_is(s) and Story.StoryArc.presented(wallet.intro, "boat") and not s.owes()
+				and not Story.StoryArc.presented(wallet.intro, "padel") and not wallet.keep.has(Wallet.OWED_CHAPTER_ID_KEY))
+		if expires:
+			s._process(Story.CARD_LIFE + 0.1)
+		else:
+			hud.press(1)
+		_expect("greeting closed before any ring", not hud.card_showing() and closed == ["expired" if expires else "refused"] and rang[0] == 0)
+		var cfg := ConfigFile.new()
+		_expect("dismissed greeting serializes", cfg.parse(wallet._save_config().encode_to_text()) == OK)
+		var reopened := Wallet.new()
+		reopened.persistent = false
+		for key: String in cfg.get_section_keys("intro"):
+			reopened.intro[key] = cfg.get_value("intro", key)
+		for key: String in (cfg.get_section_keys("keep") if cfg.has_section("keep") else PackedStringArray()):
+			reopened.keep[key] = cfg.get_value("keep", key)
+		s._beacon.free()
+		s.free()
+		s = Story.new()
+		s.hud = hud
+		s.wallet = reopened
+		s.vehicle = vehicle
+		s.free_now = func() -> bool: return not hud.card_showing()
+		act.wallet = reopened
+		s.add(boat)
+		s.setup(world)
+		s.owed_tick(0.0, true, false)  # Main restores call priority before the first world tick.
+		s.step()
+		s.owed_tick(Story.OWED_CALL + 1.0, false, false)
+		_expect("the dismissed greeting stays quiet after Continue inside the ring",
+				not hud.card_showing() and rang[0] == 0 and not s.owes()
+				and Story.StoryArc.presented(reopened.intro, "boat"))
+		_expect("the suppressed walk-up leaves manual CALL available", s.callback("boat") and rang[0] == 1 and hud.card_is(act))
+		hud.press(1)
+		vehicle_state[0] = Vector3.RIGHT * (Story.REARM_R - 1.0)
+		s.step()
+		vehicle_state[0] = Vector3.ZERO
+		s.step()
+		_expect("returning without driving the full rearm distance keeps the walk-up quiet", not hud.card_showing())
+		vehicle_state[0] = Vector3.RIGHT * (Story.REARM_R + 1.0)
+		s.step()
+		vehicle_state[0] = Vector3.ZERO
+		s.step()
+		_expect("the friend walks up after leaving the rearm radius and returning", hud.card_is(s))
+		s._beacon.free()
+		s.free()
+		act.free()
+		hud.free()
+		wallet.free()
+		reopened.free()
+
+
 ## Load a six-chapter handoff and ring Aga through the same chair activity used by the game.
 func _restored_chairs(world: Node3D, hud: CanvasLayer) -> void:
 	const PATH := "user://check_story_quests_chairs.cfg"
@@ -749,13 +838,18 @@ func _skip_and_replay() -> void:
 	_expect("tester can clear a missing opening without an advance",
 			s.skip_current("tajny", 0) and not w.intro.has(Opening.ADVANCE_USED) and s.owed == "tesla" and w.zl == 0)
 	_expect("an idle skip uses the grounded player gate", world_gates == [[null, false]])
-	_expect("offer owns the next chapter's decision", s.callback("tesla") and s.skip_attempt("tesla") == -1)
+	_expect("a future chapter with a valid CALL remains locked", not s.admitted("padel") and not s.admitted("padel", true) and not s.start("padel"))
+	_expect("QUESTS opens the current chapter's offer", s.admitted("tesla") and not s.admitted("tesla", true) and s.start("tesla")
+			and act.phase == Activity.Phase.OFFER and s.skip_attempt("tesla") == -1)
 	act.withdraw()
 	_expect("second skip qualifies on its own",
 			s.skip_current("tesla", 0) and s.owed == "padel" and Story.StoryArc.done_count(w.intro, w.jobs) == 0)
 	s.later("padel")
 	w.keep[Story.StoryArc.MISSED_KEY] = {"id": "padel", "at": 42.0}
 	var saved_invite := w.keep.duplicate(true)
+	_expect("QUESTS can call a skipped chapter for a replay", not s.admitted("tesla") and s.admitted("tesla", true)
+			and s.start("tesla") and act.phase == Activity.Phase.OFFER)
+	act.withdraw()
 	_expect("explicit replay starts a skipped chapter", s.replay("tesla") and act.replay_run and act.run_story == "tesla")
 	act.result = Activity.Result.SILVER
 	act.bank_result()

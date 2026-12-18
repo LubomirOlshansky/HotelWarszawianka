@@ -67,6 +67,7 @@ const Jobs := preload("res://scripts/jobs.gd")
 const Car := preload("res://scripts/car.gd")
 const Tajny := preload("res://scripts/tajny_klient.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
+const StoryQuests := preload("res://scripts/story_quests.gd")
 const STEP := 0.2
 
 var _problems := 0
@@ -197,10 +198,12 @@ func _initialize() -> void:
 	_first_win()
 	_opening_career_walk()
 	_skip_quiet_restart()
+	_chapter_skip_access()
 	_first_success()
 	await process_frame  # the toy car joins the tree (the first win v2 drives it past the stand)
 	await _welcome_hud()
 	await _drive_lesson()
+	_pickup_toast()
 	_first_win_v2()
 	_lure_toast_and_call()
 	_first_minute()
@@ -332,9 +335,23 @@ func _drive_lesson() -> void:
 	car.forward_speed = 0.0
 	guide._lesson_frame(STEP)
 	_expect(hud.lesson_step() == 2 and hud._lesson_fill > 0.0, "lesson: holding at rest fills the ring")
+	var locked: bool = hud.refuse_locked()
+	hud._relayout()
+	_expect(locked and hud.lesson_step() == -1 and hud._toast_box.is_visible_in_tree(),
+			"lesson: the locked helicopter alert interrupts REVERSE")
+	car.braking = false
+	guide._lesson_frame(STEP)
+	for frame in 60:
+		hud._frame(0.25)
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 2 and hud._lesson_fill == 0.0, "lesson: REVERSE returns with an empty ring")
+	car.braking = true
 	car.forward_speed = -1.0
-	guide._lesson_frame(0.5)
-	_expect(hud.lesson_step() == -1 and w.intro.get(First10.LESSON_KEY) == 1, "lesson: reversing saves completion")
+	guide._lesson_frame(Car.REVERSE_PAUSE + First10.LESSON_REVERSE_CONFIRM - STEP * 0.5)
+	_expect(hud.lesson_step() == 2 and not w.intro.has(First10.LESSON_KEY),
+			"lesson: reversing after an alert needs a fresh confirmation interval")
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == -1 and w.intro.get(First10.LESSON_KEY) == 1, "lesson: a fresh reverse hold saves completion")
 	_expect(events == ["lesson_gas:shown", "lesson_gas:done", "lesson_brake:shown", "lesson_brake:tap",
 			"lesson_reverse:shown", "lesson_reverse:done"], "lesson: ordered hint events across interruptions")
 
@@ -496,6 +513,39 @@ func _check_skip_quiet_restart(played: float) -> void:
 	guide.free()
 	hud.free()
 	back.free()
+
+
+## Only a committed Tajny skip ends the opening's reading state.
+func _chapter_skip_access() -> void:
+	var w := _fresh()
+	First10.prepare_career(w)
+	w.intro[Wallet.FIRST_WIN_KEY] = Wallet.FIRST_WIN_SKIPPED
+	var hud := QuietHud.new()
+	var director := First10.Activities.new()
+	var guide := _quiet_guide(w, hud, director)
+	var opening := Tajny.new()
+	opening.active = true
+	guide.link_tajny(opening)
+	var stories := StoryQuests.new()
+	stories.wallet = w
+	stories.hud = hud
+	stories.opening_available = First10.phone_available.bind(w)
+	stories.tester_skip = func() -> bool: return true
+	stories.bind_opening(opening.call_now)
+	var id := First10.StoryArc.TAJNY_KEY
+	var attempt := stories.skip_attempt(id)
+	w.hold_save()
+	_expect(attempt == 0 and not stories.skip_current(id, attempt) and hud.messages.opening_active and opening.active,
+			"a refused chapter skip keeps the opening active")
+	w.release_save()
+	_expect(stories.skip_current(id, attempt) and not hud.messages.opening_active and not opening.active,
+			"a committed Tajny skip immediately ends the opening reading state")
+	_check_career(w, "Tajny skipped", false, true, true, "tesla")
+	stories.free()
+	guide.free()
+	opening.free()
+	hud.free()
+	w.free()
 
 
 ## Install the guide with the scene's clock wiring. The caller owns the director.
@@ -2025,6 +2075,112 @@ func _reminders() -> void:
 	_win_free(r)
 	riv.free()
 	car.free()
+
+
+func _pickup_toast() -> void:
+	const FRAME := 1.0 / 60.0
+	for approach: String in ["steady", "early_brake", "late_brake", "miss", "order"]:
+		var w: Wallet = _fresh()
+		First10.prepare_career(w)
+		var hud: Hud = Hud.new()
+		root.add_child(hud)
+		hud.set_scheme(DriveControls.CLASSIC)
+		var car: Car = Car.new()
+		root.add_child(car)
+		var jobs: Jobs = Jobs.new()
+		var ring: Vector3 = Vector3(Jobs.FIRST_STAND.x, 0.0, Jobs.FIRST_STAND.y)
+		jobs._stands.append({"at": ring, "ring": ring})
+		var g: First10 = _lesson_guide(w, hud, car, First10.Activities.new(), jobs)
+		g.begin()
+		g._controls_pick(0)
+		g._lesson_frame(STEP)
+		car.throttle = 1.0
+		g._lesson_frame(STEP)
+		car.throttle = 0.0
+		g._lesson_frame(STEP)
+		_expect(hud.lesson_step() == 1, "pickup: BRAKE is visible and unfinished on the free drive")
+
+		car.vel = Vector3.FORWARD * 5.0
+		car.position = ring + Vector3.BACK * (First10.STAND_SOON + 2.0)
+		hud.set_speed(18)
+		g._first_win_tick({"free": true})
+		var early_brake := approach == "early_brake"
+		car.position = ring + Vector3.BACK * (First10.BRAKE_NEAR + 2.0)
+		car.vel = Vector3.FORWARD * 11.0
+		if early_brake:
+			car.position = ring + Vector3.BACK * (First10.BRAKE_NEAR - 1.0)
+			car.vel = Vector3.FORWARD * (Jobs.FIRST_PULL_IN_SPEED + 1.0)
+		g._first_win_tick({"free": true})
+		_expect(g.phase == "pickup" and g.fired.has("stand"), "pickup: approaching the stand issues the instruction")
+		if early_brake:
+			g._lesson_frame(STEP)
+			_expect(hud.coach_up() == "brake_stand" and hud._coach_ticket.is_visible_in_tree()
+					and hud.messages.queued("toast") == 1,
+					"pickup: the urgent stand-braking cue keeps its priority")
+			car.vel = Vector3.FORWARD * 5.0
+			g._first_win_tick({"free": true})
+			g._lesson_frame(STEP)
+			hud._frame(STEP)
+
+		hud._relayout()
+		var words: Array = FirstSteps.words("fm_pickup")
+		var expected: String = Lang.pick(str(words[0]), str(words[1]))
+		_expect(hud._toast_box.is_visible_in_tree() and hud._toast.text == expected, "pickup: the instruction is visible")
+		if approach in ["late_brake", "miss", "order"]:
+			for frame in 30:
+				g._lesson_frame(FRAME)
+				hud._frame(FRAME)
+			var remaining: float = hud._toast_left
+			var pickup_id: String = g._pickup_toast_id
+			car.position = ring + Vector3.BACK * (First10.BRAKE_NEAR - 1.0)
+			car.vel = Vector3.FORWARD * (Jobs.FIRST_PULL_IN_SPEED + 1.0)
+			hud.set_speed(roundi(car.vel.length() * 3.6))
+			g._first_win_tick({"free": true})
+			g._lesson_frame(FRAME)
+			_expect(hud.coach_up() == "brake_stand" and hud._coach_ticket.is_visible_in_tree(),
+					"pickup: the late braking cue is visible")
+			_expect(hud.messages.has_request(pickup_id) and not hud._toast_box.is_visible_in_tree(),
+					"pickup: late urgent braking interrupts and queues the instruction")
+			for frame in 60:
+				g._lesson_frame(FRAME)
+				hud._frame(FRAME)
+			if approach == "order":
+				g._on_first_delivery_started()
+			elif approach == "miss":
+				car.position = ring + Vector3.FORWARD * (First10.SLOW_NEAR + 1.0)
+			else:
+				car.vel = Vector3.FORWARD * 5.0
+				hud.set_speed(18)
+			g._first_win_tick({"free": true, "ordered": approach == "order"})
+			hud._frame(FRAME)
+			hud._relayout()
+			if approach == "order":
+				_expect(g.phase == "deliver" and not hud.messages.has_request(pickup_id)
+						and not hud._toast_box.is_visible_in_tree(), "pickup: delivery withdraws the queued instruction")
+			else:
+				_expect(hud.coach_up() == "" and hud._toast_box.is_visible_in_tree() and hud._toast.text == expected
+						and absf(hud._toast_left - remaining) <= FRAME + 0.001,
+						"pickup: the instruction returns with its remaining reading time after %s" % approach)
+		if approach != "order":
+			var survives: bool = true
+			for frame in ceili(hud._toast_left / STEP):
+				g._lesson_frame(STEP)
+				survives = survives and hud._toast_box.is_visible_in_tree() and hud._toast.text == expected and hud.lesson_step() == -1
+				hud._frame(STEP)
+			_expect(survives, "pickup: the instruction stays visible through subsequent lesson frames")
+			if approach == "miss":
+				car.vel = Vector3.FORWARD * 5.0
+				hud.set_speed(18)
+			for frame in ceili(Messages.CAPTION_GAP / STEP) + 1:
+				hud._frame(STEP)
+				g._lesson_frame(STEP)
+			_expect(not hud._toast_box.is_visible_in_tree() and hud.lesson_step() == 1,
+					"pickup: BRAKE returns after the instruction finishes (%s)" % approach)
+		g.free()
+		jobs.free()
+		car.free()
+		hud.free()
+		w.free()
 
 
 func _lure_toast_and_call() -> void:

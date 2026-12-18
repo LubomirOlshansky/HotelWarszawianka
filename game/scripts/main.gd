@@ -4712,7 +4712,7 @@ func _fill_map_list(entries: Array) -> void:
 	if wallet != null:
 		f["taxi"] = Rides.Rules.account(wallet.keep, int(wallet.jobs.get("podwozka", 0)))  # the taxi app's account (F 2026-11-20)
 	if stories != null:
-		f["stories"] = QuestBook.story_facts(stories.defs, stories.clock.call(), intro)
+		f["stories"] = QuestBook.story_facts(stories.defs, stories.clock.call(), intro, f["jobs"])
 	if wallet != null:
 		f["arc"] = QuestBook.StoryArc.rows(intro, wallet.jobs)  # the STORY tab: Doba w Warszawie's chapters
 	if rivals != null and rivals.ladder != null and wallet != null:
@@ -4756,7 +4756,8 @@ func _restore_track() -> void:
 	var places := _unknown_places()
 	for id: String in places:
 		qs.append(MapTrack.entry_of(id, places[id]))
-	var e := tracking.resolve([_quest_entries(), qs])
+	var story_places := StoryQuests.place_entries(stories.defs) if stories != null else []
+	var e := tracking.resolve([_quest_entries(), story_places, qs])
 	if not e.is_empty():
 		quest_pin = e
 		print("quest list: track %s kept from the save" % e["id"])

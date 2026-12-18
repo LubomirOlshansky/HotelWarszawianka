@@ -504,7 +504,11 @@ func handoff_step(nid: String, action: String) -> void:
 
 
 func _process(dt: float) -> void:
-	_t += dt
+	var ring_visible: bool = phase == Phase.RING and hud.card_is(self) and hud.call_visible()
+	if ring_visible and _offered_phase != "ring":
+		ring_shown()
+	if phase != Phase.RING or ring_visible:
+		_t += dt
 	_session += dt
 	_tick(dt)
 	match phase:
@@ -519,6 +523,8 @@ func _process(dt: float) -> void:
 					set_aside()
 				else:
 					withdraw()
+			elif phase == Phase.RING and not ring_visible:
+				return
 			elif _t > card_life:
 				close_offer("expired", "timer")
 				_hide_own_card()
@@ -753,8 +759,15 @@ func ring() -> bool:
 		on_ring.call()
 	_show_ring()
 	_log("call ringing")
-	offer_step("ring", "shown", intent if intent != "" else "call")
+	if hud.call_visible():
+		ring_shown()
 	return true
+
+
+## The HUD calls this after placing the ring. Repeated layouts keep the same presentation.
+func ring_shown() -> void:
+	if phase == Phase.RING and _offered_phase != "ring":
+		offer_step("ring", "shown", intent if intent != "" else "call")
 
 
 ## A ringing call answered and its offer taken at once, with no card (the player already said yes:

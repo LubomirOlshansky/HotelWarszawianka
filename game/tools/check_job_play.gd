@@ -75,7 +75,7 @@ class PlayDialogue extends Fakes.Dialogue:
 class MessageHud extends Fakes.Hud:
 	var messages := Messages.new()
 
-	func toast(a: String, b := "", priority := 2, objective_id := "") -> void:
+	func toast(a: String, b := "", priority := 2, objective_id := "", _resume_reading := false) -> void:
 		super.toast(a, b, priority, objective_id)
 		messages.request({"channel": "toast", "priority": priority, "text_pl": a, "text_en": b})
 
