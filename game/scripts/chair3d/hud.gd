@@ -366,10 +366,10 @@ func _result_card(race: RefCounted, me: RefCounted) -> void:
 	_text(Words.w("best_lap_s_bonus_d_pln") % [clock_text(best), int(me.stats.get("bonus", 0))],
 			Vector2(x + 86 * _k, y + 10 * _k), 12, MUTED, _font)
 	y += 28 * _k
-	# The original's verdict line by place (broadcast.js `verdictLine`) and its stamp (CUP WINNER / REVIEW FILED).
+	# The original's verdict line by place (broadcast.js `verdictLine`) and its stamp (CUP WINNER / REVIEW FILED), top right beside the heading, clear of the best-lap line.
 	_text(Words.w(verdict_key(me.rank, race.riders.size())), Vector2(x, y), 14, INK if me.rank <= 1 else RED, _bold)
 	_stamp(Words.w("stamp_cup_winner" if me.rank <= 1 else "stamp_review_filed"),
-			Vector2(r.end.x - 118 * _k, r.position.y + 98 * _k), 1.0, 1.0)
+			Vector2(r.end.x - 92 * _k, r.position.y + 30 * _k), 1.0, 1.0)
 	y += 26 * _k
 	var rows: Array = view.slip.get("rows", [])
 	if bool(view.slip.get("practice", false)):
