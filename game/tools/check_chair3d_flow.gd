@@ -248,6 +248,33 @@ func _modes() -> void:
 		_fails.append("the CB1 reader or the nickname rules accept what the web game refuses")
 
 
+## A damaged save (audit, #1692): every chair3d_* key of the wrong type or range, and broken ghost strings,
+## open the lobby on defaults instead of an error.
+func _damaged() -> void:
+	var bad := {"chair3d_name": 42, "chair3d_alias": ["x"], "chair3d_duel": "yes", "chair3d_balance": "999",
+			"chair3d_setup": {"id": 99, "chair": -3, "kits": {"9": 7, "x": "y", "1": 9.0}, "owned": [7, "a", 4.0]},
+			"chair3d_laps": [{"name": "", "lap": 5}, "row", {"name": "Ok", "lap": 20000.0, "chair": 77}]}
+	var c: Dictionary = Floor.clean_prefs(bad)
+	var setup: Dictionary = c.get("chair3d_setup", {})
+	if c.has("chair3d_name") or c.has("chair3d_alias") or c.has("chair3d_duel") or c.has("chair3d_balance") \
+			or int(setup.get("id", -1)) != 8 or int(setup.get("chair", -1)) != 0 or setup.get("owned", []) != [0, 1, 2, 4] \
+			or setup.get("kits", {}) != {"1": 3} or (c.get("chair3d_laps", []) as Array).size() != 1 \
+			or int(c["chair3d_laps"][0]["chair"]) != 0 or not Floor.clean_prefs("junk").is_empty():
+		_fails.append("a damaged [keep] is not cleaned to safe values: %s" % str(c))
+	_floor.prefs = bad
+	_floor.open()  # must not error: the lobby with the defaults
+	if _floor.rider_id != 8 or _floor.chair != 0:
+		_fails.append("the lobby did not fall back to the default rider on a damaged save")
+	for t: String in ["", "@@@@", "AAAA", Marshalls.raw_to_base64(PackedByteArray([1, 200, 99]) + PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))]:
+		var g := Ghost.from_text(t)
+		if Ghost.count(g) > 0 and (int(Ghost.who(g)[0]) > 9 or int(Ghost.who(g)[1]) > 5 or int(Ghost.rider_at(g, 0.0).chair) > 5):
+			_fails.append("a damaged ghost seats a rider or chair that does not exist: %s" % t)
+	var huge := PackedByteArray([1, 0, 0])
+	huge.resize(3 + 11 * (Ghost.MAX + 1))
+	if Ghost.count(huge) != 0:
+		_fails.append("a ghost longer than MAX samples is accepted")
+
+
 ## Procurement and Form 38A on the floor after the visits (its art is in, so a start builds a race).
 func _procurement() -> void:
 	var laps: Array = _floor.prefs.get("chair3d_laps", [])
@@ -260,6 +287,7 @@ func _procurement() -> void:
 		laps = _floor.prefs["chair3d_laps"]
 		if laps.size() != 2 or str(laps[0]["name"]) != "Kolega" or int(laps[1]["lap"]) != int(laps[0]["lap"]) + 500:
 			_fails.append("the Promotion List does not keep one fastest row per name, fastest first: %s" % str(laps))
+	_damaged()
 	var kept := {}
 	_floor.remember.connect(func(k: String, v: Variant) -> void: kept[k] = v)
 	if (Garage.data().get("ratings", []) as Array).size() != 240 or Garage.ratings(8, 0, 0).size() != 4:

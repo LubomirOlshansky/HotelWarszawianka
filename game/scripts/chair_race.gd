@@ -528,7 +528,17 @@ func _on_finished(r: Dictionary) -> void:
 		_log("frames: floor 38, %d frames, p50 %.2f ms, p95 %.2f ms, p99 %.2f ms, draws up to %d" % [int(f.get("n", 0)),
 			float(f.get("p50", 0.0)), float(f.get("p95", 0.0)), float(f.get("p99", 0.0)), int(f.get("draws", 0))])
 	if _visit:
+		# One save for the whole settlement (audit, #1692): the records, the ghost (up to ~53 KB of text), the
+		# medals and the floor's own kept values land together.
+		if wallet != null:
+			wallet.call("hold_save")
+		var keep_v: Variant = r.get("keep", {})
+		if keep_v is Dictionary:
+			for key: Variant in keep_v:
+				_floor38_keep(str(key), (keep_v as Dictionary)[key])
 		_visit_finished(r)
+		if wallet != null:
+			wallet.call("release_save")
 		return
 	var done := bool(r.get("finished", false))
 	var place := int(r.get("place", 0))
@@ -1455,8 +1465,10 @@ func _floor38_solo(r: Dictionary) -> void:
 	var done := bool(r.get("finished", false))
 	var t := float(r.get("time", 0.0)) if done else INF
 	if str(r.get("mode", "")) == "appeal":
-		var best: Dictionary = _keep(wallet).get("chair3d_appeal", {})
-		if done and (best.is_empty() or roundi(t * 1000.0) < int(best.get("ms", 0))):
+		var best_v: Variant = _keep(wallet).get("chair3d_appeal", {})
+		var best: Dictionary = best_v if best_v is Dictionary else {}
+		var was: Variant = best.get("ms", 0)
+		if done and (not (was is int or was is float) or int(was) <= 0 or roundi(t * 1000.0) < int(was)):
 			var splits: Array = []
 			for x: float in r.get("splits", []):
 				splits.append(roundi(x * 1000.0))

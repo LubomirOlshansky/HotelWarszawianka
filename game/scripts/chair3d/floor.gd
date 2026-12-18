@@ -198,6 +198,7 @@ func warm() -> void:
 ## The first visit loads the art on worker threads first (shared_art.gd `request_all`: on the main thread
 ## Godot 4.7.2 can deadlock); the menu shows the loading and RACE waits for it.
 func open() -> void:
+	prefs = clean_prefs(prefs)
 	if _root == null:
 		_build()
 	_drop_race()
@@ -328,6 +329,9 @@ func start(seed_value := 0, again := false) -> void:
 	var t0 := Time.get_ticks_msec()
 	stage.trace = auto != ""
 	stage.skip = off
+	if mode == "trial" and Ghost.count(ghost) > 0:
+		var w := Ghost.who(ghost)
+		stage.ghost_who = Vector2i(int(w[0]), int(w[1]))
 	stage.build(race)
 	if auto != "":
 		print("chairs3d: stage built in %d ms" % (Time.get_ticks_msec() - t0))
@@ -537,8 +541,9 @@ func _finished() -> void:
 			"track": "floor38", "floor": 38, "n": race.riders.size(), "seed": seed, "again": _again,
 			"bonus": int(me.stats.get("bonus", 0)), "passes": int(me.stats.get("passes", 0)), "frames": frames(),
 			"mode": mode, "laps": me.laps.duplicate(), "splits": me.splits.duplicate(), "goal": goal}
-	if mode == "cup" and me.finish > 0.0 and me.laps.size() == 3:
-		_post_lap(roundi(best * 1000.0), int(me.chair))
+	if mode == "cup" and me.finish > 0.0 and me.laps.size() == 3 and _post_lap(roundi(best * 1000.0), int(me.chair)):
+		# Kept by the host with the race's own settlement, one save (audit, #1692).
+		result["keep"] = {"chair3d_laps": prefs["chair3d_laps"]}
 	if _recorder != null:
 		_recorder.add(me, race.time)
 		result["ghost"] = _recorder.encode()
@@ -758,6 +763,62 @@ func set_duel(on: bool) -> void:
 	remember.emit("chair3d_duel", on)
 
 
+## The kept "chair3d_" values as the floor may trust them (audit, #1692): each key checked by type and range,
+## anything else dropped, so a damaged or hand-edited save opens the lobby with defaults instead of an error.
+static func clean_prefs(raw: Variant) -> Dictionary:
+	var out := {}
+	if not raw is Dictionary:
+		return out
+	var d: Dictionary = raw
+	var name: Variant = d.get("chair3d_name")
+	if name is String and Appeal.nickname(name) == name:
+		out["chair3d_name"] = name
+	var alias_v: Variant = d.get("chair3d_alias")
+	if alias_v is String and (alias_v as String).length() in range(1, 41):
+		out["chair3d_alias"] = alias_v
+	if d.get("chair3d_duel") is bool:
+		out["chair3d_duel"] = d["chair3d_duel"]
+	var bal: Variant = d.get("chair3d_balance")
+	if bal is int or bal is float:
+		out["chair3d_balance"] = clampi(int(bal), 0, 10000000)
+	var setup: Variant = d.get("chair3d_setup")
+	if setup is Dictionary:
+		var kits := {}
+		var kits_v: Variant = (setup as Dictionary).get("kits", {})
+		if kits_v is Dictionary:
+			for c: Variant in kits_v:
+				var kv: Variant = (kits_v as Dictionary)[c]
+				if str(c).is_valid_int() and int(str(c)) in range(6) and (kv is int or kv is float):
+					kits[str(int(str(c)))] = clampi(int(kv), 0, 3)
+		var owned: Array = [0, 1, 2]
+		var owned_v: Variant = (setup as Dictionary).get("owned", [])
+		if owned_v is Array:
+			for c: Variant in owned_v:
+				if (c is int or c is float) and int(c) in range(6) and not int(c) in owned:
+					owned.append(int(c))
+		var ch := _int_in((setup as Dictionary).get("chair"), 6, 0)
+		out["chair3d_setup"] = {"id": _int_in((setup as Dictionary).get("id"), 10, DENIS),
+				"chair": ch if ch in owned else 0, "kits": kits, "owned": owned}
+	var laps_v: Variant = d.get("chair3d_laps")
+	if laps_v is Array:
+		var rows: Array = []
+		for row: Variant in laps_v:
+			if not row is Dictionary:
+				continue
+			var nm: Variant = (row as Dictionary).get("name")
+			var lap: Variant = (row as Dictionary).get("lap")
+			if nm is String and (nm as String).length() in range(1, 41) and (lap is int or lap is float) and int(lap) >= 1000 and int(lap) <= 3600000:
+				rows.append({"name": nm, "lap": int(lap), "chair": _int_in((row as Dictionary).get("chair"), 6, 0)})
+		rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["lap"]) < int(b["lap"]))
+		out["chair3d_laps"] = rows.slice(0, BoardSheet.LIMIT)
+	return out
+
+
+## `v` as an int in 0..n-1, else `fallback`.
+static func _int_in(v: Variant, n: int, fallback: int) -> int:
+	return int(v) if (v is int or v is float) and int(v) >= 0 and int(v) < n else fallback
+
+
 ## The name the Promotion List knows you by: the nickname (Form 38A) or the driver.
 func _my_name() -> String:
 	var n := str(prefs.get("chair3d_name", ""))
@@ -766,18 +827,19 @@ func _my_name() -> String:
 
 ## A finished cup's best lap onto the Promotion List (main.js `postLap`, `appeal.laps`): one row per name,
 ## kept only when faster than that name's row, fastest first, the top 25.
-func _post_lap(lap_ms: int, chair_no: int) -> void:
+## Returns whether the list changed (the caller keeps it).
+func _post_lap(lap_ms: int, chair_no: int) -> bool:
 	var name := _my_name()
 	var rows: Array = (prefs.get("chair3d_laps", []) as Array).duplicate(true)
 	for row: Dictionary in rows:
 		if str(row.get("name", "")) == name and int(row.get("lap", 0)) <= lap_ms:
-			return
+			return false
 	rows = rows.filter(func(row: Dictionary) -> bool: return str(row.get("name", "")) != name)
 	rows.append({"name": name, "lap": lap_ms, "chair": chair_no})
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["lap"]) < int(b["lap"]))
 	rows = rows.slice(0, BoardSheet.LIMIT)
 	prefs["chair3d_laps"] = rows
-	remember.emit("chair3d_laps", rows)
+	return true
 
 
 ## The kept setup and wallet (Procurement): {id, chair, kits {chair: kit}, owned, balance}.

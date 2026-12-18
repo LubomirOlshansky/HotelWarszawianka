@@ -62,7 +62,7 @@ static func _turn(a: float) -> int:
 
 ## How many samples `b` holds (0 for an empty or foreign stream).
 static func count(b: PackedByteArray) -> int:
-	if b.size() < HEAD + SAMPLE or b[0] != FORMAT or (b.size() - HEAD) % SAMPLE != 0:
+	if b.size() < HEAD + SAMPLE or b[0] != FORMAT or (b.size() - HEAD) % SAMPLE != 0 or (b.size() - HEAD) / SAMPLE > MAX:
 		return 0
 	return (b.size() - HEAD) / SAMPLE
 
@@ -77,7 +77,8 @@ static func sample(b: PackedByteArray, i: int) -> Array:
 
 ## The driver id and chair the run was made with: [id, chair].
 static func who(b: PackedByteArray) -> Array:
-	return [int(b[1]), int(b[2])] if count(b) > 0 else [0, 0]
+	# Clamped: a damaged save must not seat an employee or chair that does not exist (audit, #1692).
+	return [clampi(int(b[1]), 0, 9), clampi(int(b[2]), 0, 5)] if count(b) > 0 else [0, 0]
 
 
 ## The ghost `t` s after GO as a rider for the rig and the stage (`into`, reused each frame, else a new one),
@@ -92,8 +93,9 @@ static func rider_at(b: PackedByteArray, t: float, into: RefCounted = null) -> R
 	var c := sample(b, mini(i + 1, n - 1))
 	var k := f - i
 	var r: RefCounted = into if into != null else Race.Rider.new()
-	r.id = int(b[1])
-	r.chair = int(b[2])
+	var w := who(b)
+	r.id = int(w[0])
+	r.chair = int(w[1])
 	r.slot = -1
 	r.human = false
 	r.s = lerpf(a[0], c[0], k)

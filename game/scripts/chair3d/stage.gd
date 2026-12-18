@@ -130,6 +130,8 @@ func build(race: RefCounted) -> void:
 		_prev.append([r.s, r.x, r.y, r.yaw])
 	_trace("camera")
 	_ghost_rider = null
+	if ghost_who.x >= 0:
+		_make_ghost(ghost_who.x, ghost_who.y)
 	camera = Camera3D.new()
 	# The project interpolates physics; this camera is placed every drawn frame, so it must not be.
 	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -142,29 +144,42 @@ func build(race: RefCounted) -> void:
 
 ## The Time Trial's ghost (ghost.gd): the run's rider in one flat see-through mint, without a shadow, built once on the
 ## first frame it shows (the web game's `model(r, ghost)`), hidden when `r` is null (no ghost, or past its end).
+## The ghost a Time Trial will race ([id, chair]; x < 0 none), set by floor.gd before `build`.
+var ghost_who := Vector2i(-1, -1)
+
+
 func draw_ghost(r: RefCounted, dt: float) -> void:
 	if r == null:
 		if _ghost_rider != null:
 			_ghost_rider.visible = false
 		return
 	if _ghost_rider == null:
-		_ghost_rider = RiderRig.compose(int(r.id), int(r.chair))
-		add_child(_ghost_rider)
-		_ghost_rig = RiderRig.new()
-		_ghost_rig.setup(_ghost_rider, int(r.id), int(r.chair), true)
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-		mat.albedo_color = GHOST
-		for m: Node in _ghost_rider.find_children("*", "GeometryInstance3D", true, false):
-			(m as GeometryInstance3D).material_override = mat
-			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_make_ghost(int(r.id), int(r.chair))
 	_ghost_rider.visible = true
 	var a: PackedFloat64Array = track.at(r.s, r.x)
 	_ghost_rider.position = Vector3(a[0], r.y, a[1])
 	_ghost_rider.rotation = Vector3(0.0, a[4] + r.yaw, 0.0)
 	_ghost_rig.update(r, _time, dt, 0.0)
+
+
+## The ghost rider and its see-through material, made hidden while the stage builds (`ghost_who`), never on a
+## racing frame: a new material compiles its shaders, and on the main thread mid-race Godot 4.7.2 can stall
+## (audit, #1692). Its cloth is not swept (`setup(low)` and the sweep off): a flat mint shape needs no folds.
+func _make_ghost(id: int, chair: int) -> void:
+	_ghost_rider = RiderRig.compose(clampi(id, 0, 9), clampi(chair, 0, 5))
+	add_child(_ghost_rider)
+	_ghost_rider.visible = false
+	_ghost_rig = RiderRig.new()
+	_ghost_rig.setup(_ghost_rider, clampi(id, 0, 9), clampi(chair, 0, 5), true)
+	_ghost_rig.set("_cloth_on", false)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.albedo_color = GHOST
+	for m: Node in _ghost_rider.find_children("*", "GeometryInstance3D", true, false):
+		(m as GeometryInstance3D).material_override = mat
+		(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## The build's steps in the log, only with `trace` on (the test pilot's runs: a phone that hangs shows where).
