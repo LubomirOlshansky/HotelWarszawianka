@@ -723,5 +723,6 @@ func _gate() -> int:
 		return 0
 	for p in problems:
 		print("  PROBLEM " + p)
-	print("check_rail_network: %d problems" % problems.size())
+	# The summary line carries the first problems: CI logs show only the lines this check prefixes.
+	print("check_rail_network: %d problems (%s)" % [problems.size(), "; ".join(problems.slice(0, 8))])
 	return 1
