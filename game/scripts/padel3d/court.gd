@@ -9,7 +9,7 @@ const MeshKit := preload("res://scripts/padel3d/mesh_kit.gd")
 const TURF := preload("res://shaders/padel3d_turf.gdshader")
 const GLASS := preload("res://shaders/padel3d_glass.gdshader")
 const WIRE := preload("res://shaders/padel3d_mesh.gdshader")
-const FONT := preload("res://fonts/padel3d/InterVariable.ttf")
+const VenueKit := preload("res://scripts/padel3d/venue.gd")
 const HALF_W := 5.0
 const HALF_L := 10.0
 const GLASS_H := 3.0
@@ -225,7 +225,7 @@ func _boards() -> void:
 			v.add_child(bar)
 		var l := Label.new()
 		l.text = sign_text
-		l.add_theme_font_override("font", FONT)
+		l.add_theme_font_override("font", VenueKit.sign_font())
 		l.add_theme_font_size_override("font_size", 38)
 		l.add_theme_color_override("font_color", Color("#eef1ec"))
 		l.position = Vector2(half * 512 + 120, 8)

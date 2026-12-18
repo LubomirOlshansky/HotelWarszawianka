@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/pick_palety_3d.jpg-6648ccf19341ea708a9e13efb2
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

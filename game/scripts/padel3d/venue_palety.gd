@@ -438,8 +438,8 @@ func _heavy_sign(text: String, small: String, size: Vector2, back: Color, ink: C
 	bg.size = px
 	v.add_child(bg)
 	var font := FontVariation.new()
-	font.base_font = FONT
-	font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 900}
+	font.base_font = sign_font()
+	font.variation_embolden = heavy(900)
 	font.variation_transform = Transform2D(Vector2(1.0, 0.0), Vector2(-0.2, 1.0), Vector2.ZERO)
 	for part: Array in [[text, 0.62, 0.0, 0.7], [small, 0.15, 0.7, 0.3]]:
 		var l := Label.new()

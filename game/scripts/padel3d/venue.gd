@@ -8,7 +8,13 @@ extends Node3D
 const MeshKit := preload("res://scripts/padel3d/mesh_kit.gd")
 const Court := preload("res://scripts/padel3d/court.gd")
 const SKY := preload("res://shaders/padel3d_sky.gdshader")
-const FONT := preload("res://fonts/padel3d/InterVariable.ttf")
+const Kit := preload("res://scripts/ui_kit.gd")
+
+
+## The signs' font: the game's own IBM Plex (UiKit), its heaviest file; heavier sign weights are
+## emboldened (`heavy`).
+static func sign_font() -> Font:
+	return Kit.font_for(600)
 
 ## 0 low, 1 medium, 2 high and above: what dress() may leave out.
 var quality := 2
@@ -79,6 +85,11 @@ static func fitting(font: Font, text: String, width: float) -> int:
 
 
 ## A flat sign drawn once into a texture: text in the club's font, width and height in metres.
+## Plex stops at 600: a sign asked for 700 to 900 is drawn bolder by that much.
+static func heavy(weight: int) -> float:
+	return clampf((weight - 600) / 300.0, 0.0, 1.0) * 0.9
+
+
 func sign_board(text: String, size: Vector2, back: Color, ink: Color, weight := 800, small := "") -> MeshInstance3D:
 	var px := Vector2i(roundi(512.0 * size.x / maxf(size.x, size.y)), roundi(512.0 * size.y / maxf(size.x, size.y)))
 	var v := SubViewport.new()
@@ -91,8 +102,8 @@ func sign_board(text: String, size: Vector2, back: Color, ink: Color, weight := 
 	bg.size = px
 	v.add_child(bg)
 	var font := FontVariation.new()
-	font.base_font = FONT
-	font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
+	font.base_font = sign_font()
+	font.variation_embolden = heavy(weight)
 	for part: Array in [[text, 0.5 if small == "" else 0.42, 0.0], [small, 0.17, 0.62]]:
 		if part[0] == "":
 			continue
