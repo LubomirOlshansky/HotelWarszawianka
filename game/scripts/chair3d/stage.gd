@@ -12,6 +12,7 @@ extends Node3D
 
 const Track := preload("res://scripts/chair3d/track.gd")
 const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
+const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 const ART := "res://art/chair3d/"
 
 ## Reference look: background, fog, light colours and intensities (three.js units).
@@ -74,6 +75,7 @@ func build(race: RefCounted) -> void:
 		if scene == null:
 			continue
 		var node := scene.instantiate()
+		SharedArt.bake(node)  # the repeated pieces, kept once in the download
 		add_child(node)
 		if part == "city":
 			# The skyline is kilometres out: like the reference's city it ignores the office fog.
@@ -85,6 +87,7 @@ func build(race: RefCounted) -> void:
 	var ds: PackedScene = load(ART + "dynamic.scn")
 	if ds != null:
 		var root := ds.instantiate()
+		SharedArt.textures(root)
 		add_child(root)
 		for what in ["glassDoor", "lamp", "director", "speaker", "sculpture", "revolve", "flicker", "jammed0", "jammed1"]:
 			_dyn[what] = root.find_child(what, true, false)
@@ -98,6 +101,7 @@ func build(race: RefCounted) -> void:
 	var ps: PackedScene = load(ART + "props.scn")
 	if ps != null:
 		var root := ps.instantiate()
+		SharedArt.textures(root)
 		add_child(root)
 		for i in 24:
 			var n := root.find_child("prop_%d" % i, true, false) as Node3D

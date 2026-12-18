@@ -64,7 +64,7 @@ const materialName = m => (m.type === 'MeshBasicMaterial' ? 'unlit' : 'lit') + (
  * Flattens everything visible under `root` into meshes grouped by (bin, material); `binOf(x, y, z)` names
  * the bin of a piece by its centre (null: one bin). `frame` (Matrix4) re-expresses the result in a local frame.
  */
-function flatten(root, binOf, frame = null) {
+function flatten(root, binOf, frame = null, shared = null) {
   root.updateMatrixWorld(true);
   const inv = frame ? frame.clone().invert() : new T.Matrix4();
   const bins = new Map(), keep = [];
@@ -78,6 +78,27 @@ function flatten(root, binOf, frame = null) {
     if (o.isSprite || o.isLight || o.isLine || o.isPoints) return;
     if (o.isInstancedMesh) {
       const mats = [o.material].flat();
+      // `shared` (the download diet): a piece repeated SHARE_MIN times or more is kept once as a prototype
+      // plus its placements; stage.gd bakes the same chunk meshes from them when the floor loads.
+      if (shared && o.count >= SHARE_MIN) {
+        const key = o.geometry.uuid + '|' + mats[0].uuid;
+        if (!shared.protos.has(key)) {
+          const buf = newBuf();
+          bakeInstance(o.geometry, new T.Matrix4(), white, buf);
+          const mesh = toMesh(buf, mats[0], 'proto_' + shared.protos.size);
+          mesh.userData.material = materialName(mats[0]);
+          shared.protos.set(key, mesh);
+        }
+        const proto = shared.protos.get(key).name, mat = materialName(mats[0]);
+        for (let j = 0; j < o.count; j++) {
+          o.getMatrixAt(j, tmp); tmp.premultiply(o.matrixWorld).premultiply(inv);
+          centre.setFromMatrixPosition(tmp);
+          const col = o.instanceColor ? new T.Color().fromBufferAttribute(o.instanceColor, j) : white;
+          const bin = binOf ? binOf(centre.x, centre.y, centre.z) : 'all';
+          shared.list.push([proto, String(bin), mat, Array.from(tmp.elements).map(v => +v.toFixed(5)), [col.r, col.g, col.b].map(v => +v.toFixed(4))]);
+        }
+        return;
+      }
       for (let j = 0; j < o.count; j++) {
         o.getMatrixAt(j, tmp); tmp.premultiply(o.matrixWorld).premultiply(inv);
         centre.setFromMatrixPosition(tmp);
@@ -103,6 +124,13 @@ function flatten(root, binOf, frame = null) {
   }
   for (const [o, m] of keep) { const c = o.clone(); c.matrixAutoUpdate = false; c.matrix.copy(m); c.name = 'multi_' + o.name; out.add(c); }
   return out;
+}
+const SHARE_MIN = 3;
+/** The shared pieces of a flatten: their prototypes as a group named `protos`, and the placements as JSON. */
+async function sharedParts(shared) {
+  const g = new T.Group(); g.name = 'protos';
+  for (const m of shared.protos.values()) g.add(m);
+  return {protos: g, list: btoa(unescape(encodeURIComponent(JSON.stringify(shared.list))))};
 }
 const binFloor = (x, y, z) => (y < -0.02 ? 'reflect_' : 'chunk_') + chunkOf(x, z);
 
@@ -152,7 +180,13 @@ globalThis.exportParts = async () => {
     for (const c of [...scene.children]) {
       if (/warsaw|city|skyline|sky/i.test(c.name)) city.add(c); else floor.add(c);
     }
-    out.floor = await glb(flatten(floor, binFloor));
+    const fshared = {protos: new Map(), list: []};
+    const fflat = flatten(floor, binFloor, null, fshared);
+    const fparts = await sharedParts(fshared);
+    fflat.add(fparts.protos);
+    out.floor = await glb(fflat);
+    out.floor_inst = fparts.list;
+    console.log('floor shared', fshared.protos.size, 'prototypes,', fshared.list.length, 'placements');
     out.city = await glb(flatten(city, null));
     console.log('floor children', floor.children.map(c => c.name).join(', '), '| city', city.children.map(c => c.name).join(', '));
   }
@@ -162,7 +196,13 @@ globalThis.exportParts = async () => {
     const scene = new T.Scene();
     const update = createOffice(T, scene, LOW);
     update(fakeRace([]), 'race', 0, 0);
-    out.office = await glb(flatten(scene, binFloor));
+    const shared = {protos: new Map(), list: []};
+    const flat = flatten(scene, binFloor, null, shared);
+    const parts = await sharedParts(shared);
+    flat.add(parts.protos);
+    out.office = await glb(flat);
+    out.office_inst = parts.list;
+    console.log('office shared', shared.protos.size, 'prototypes,', shared.list.length, 'placements');
     // 3. The 24 bodies of office-layout.js, each in its own frame (at(s, x) with yaw + body yaw).
     globalThis.__exportAll = false;
     const props = new T.Group();

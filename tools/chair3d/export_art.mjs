@@ -77,7 +77,8 @@ const parts = await page.evaluate(async () => await globalThis.exportParts());
 mkdirSync(OUT, {recursive: true});
 for (const [name, b64] of Object.entries(parts)) {
   const bytes = Buffer.from(b64, 'base64');
-  writeFileSync(join(OUT, name + '.glb'), bytes);
+  // A part ending in `_inst` is the placement list of a part's shared pieces (JSON), not a glb.
+  writeFileSync(join(OUT, name + (name.endsWith('_inst') ? '.json' : '.glb')), bytes);
   console.log(name + '.glb', bytes.length, 'bytes');
 }
 await browser.close();

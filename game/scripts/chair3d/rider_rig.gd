@@ -21,6 +21,7 @@ const AT_RING := [-.164, -.14, -.095, -.032, .068, .25, .49, .62, .7, .76, 0, .2
 const OCCUPANT := ["torso", "bag", "briefcase", "fabric", "thighL", "shinL", "footL", "armL", "elbowL", "handL",
 	"thighR", "shinR", "footR", "armR", "elbowR", "handR"]
 const ART := "res://art/chair3d/"
+const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 
 ## Beyond this many metres (with a little hysteresis) the one-batch stand-in is drawn instead.
 const NEAR := 17.0
@@ -91,19 +92,19 @@ var _frame := 0
 
 
 ## Employee `rider_id` seated on chair `chair`: the owner's art has each employee on the stock chair
-## (rider_N) and each chair empty (chair_M); for another chair the employee's joints move onto that chair's
-## seat, so ten employees and six chairs need sixteen files, not sixty.
+## (rider_N, stored without the chair by pack_chair3d_art.gd) and each chair empty (chair_M); the employee's
+## joints move onto the chair's seat, so ten employees and six chairs need sixteen small files, not sixty.
 static func compose(rider_id: int, chair: int) -> Node3D:
 	var person: PackedScene = load(ART + "rider_%d.scn" % rider_id)
 	if person == null:
 		return Node3D.new()
 	var node: Node3D = person.instantiate()
-	if chair == 0:
-		return node
+	SharedArt.textures(node)
 	var seat_scene: PackedScene = load(ART + "chair_%d.scn" % chair)
 	if seat_scene == null:
 		return node
 	var host: Node3D = seat_scene.instantiate()
+	SharedArt.textures(host)
 	var to := host.find_child("seat", true, false)
 	var from := node.find_child("seat", true, false)
 	var proxy_to := host.find_child("proxy", true, false)

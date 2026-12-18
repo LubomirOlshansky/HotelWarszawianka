@@ -5,6 +5,7 @@ extends Node3D
 ## the owner's art (art/chair3d/lobby.scn); the riders are posed by rider_rig.gd like on the race floor.
 
 const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
+const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 const ART := "res://art/chair3d/"
 ## [employee, x, z] at the desks (lift.js `staff`).
 const STAFF := [[3, -1.83, -.79], [4, 1.86, -.77], [5, 4.54, -.54], [1, -4.2, -.81], [6, 1.15, -5.24]]
@@ -65,6 +66,7 @@ func _ready() -> void:
 	var room: PackedScene = load(ART + "lobby.scn")
 	if room != null:
 		var node := room.instantiate()
+		SharedArt.textures(node)  # WebP in the download
 		add_child(node)
 		for what in ["doorL", "doorR"]:
 			var d := node.find_child(what, true, false) as Node3D
