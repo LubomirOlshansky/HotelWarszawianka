@@ -2629,6 +2629,8 @@ func _find_sites() -> void:
 	_run(&"_find_schodki_wisla", [])
 	# Punkt widokowy (2026-12-11, spec docs/landmarks/specs/punkt_widokowy.md): the stepped viewing plaza.
 	_run(&"_find_punkt_widokowy", [])
+	# Pawilon 512 (2026-12-18, spec docs/landmarks/specs/pawilon_512.md): the rammed-earth riverside pavilion.
+	_run(&"_find_pawilon_512", [])
 	# The boulevards, phase C (2026-11-19): the dance pavilion with Palomka, the bar barges.
 	_run(&"_find_pawilon_tanca", [])
 	_run(&"_find_zachodni_brzezek", [])
@@ -4190,6 +4192,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"punkt_widokowy":
 				_id = 0  # a ground-level plaza: no card, not on the picking grid
 				_run(&"_build_punkt_widokowy", [s])
+			"pawilon_512":
+				_id = 0  # riverside pavilion: no card, not on the picking grid
+				_run(&"_build_pawilon_512", [s])
 			"pawilon_tanca":
 				_run(&"_build_pawilon_tanca", [s])
 			"zachodni_brzezek":
