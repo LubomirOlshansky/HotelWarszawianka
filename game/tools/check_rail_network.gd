@@ -724,5 +724,8 @@ func _gate() -> int:
 	for p in problems:
 		print("  PROBLEM " + p)
 	# The summary line carries the first problems: CI logs show only the lines this check prefixes.
-	print("check_rail_network: %d problems (%s)" % [problems.size(), "; ".join(Array(problems.slice(0, 12)).map(func(x: String) -> String: return x.get_slice(":", 0)))])
+	var names := PackedStringArray()
+	for p in problems.slice(0, 12):
+		names.append(p.get_slice(":", 0))
+	print("check_rail_network: %d problems (%s)" % [problems.size(), "; ".join(names)])
 	return 1
