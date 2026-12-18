@@ -148,6 +148,7 @@ var _lesson_step := -1
 var _lesson_replaces_finger := false
 var _lesson_seen := false
 var _lesson_hold := 0.0
+var _pickup_toast_id: String = ""
 const STAND_AT := 10.0
 ## First hour, step 1: the kebab is a lure, not a duty. With no order started by LURE_LATEST s the
 ## stand's arrow goes with one toast ("lure", not a beat of 6.2: no window), and the free minute
@@ -1031,9 +1032,10 @@ func _to_phase(p: String) -> void:
 		m.set_opening_phase(p)
 	if missions != null and "lesson_hold" in missions:
 		missions.lesson_hold = p != ""
-	if m is Object and m.has_method("withdraw") and p != "pickup":
-		var w := FirstSteps.words("fm_pickup")
-		m.withdraw("toast:%s\n%s" % [w[0], w[1]])
+	if p != "pickup" and _pickup_toast_id != "":
+		if m is Object and m.has_method("withdraw"):
+			m.withdraw(_pickup_toast_id)
+		_pickup_toast_id = ""
 	print("first10: first minute %s at %.1f s" % [p if p != "" else "over", t])
 	beat.emit("fm_" + (p if p != "" else "over"), "met", t)
 
@@ -1234,7 +1236,13 @@ func _lesson_frame(dt: float) -> void:
 	if hud.tips_off:
 		_end_lesson("skipped")
 		return
-	if holds_car() or car.parked or not hud.lesson_allowed() or bool(side_busy.call()) \
+	# The pickup line may still be queued behind a stand cue.
+	var pickup_reading: bool = false
+	if _pickup_toast_id != "":
+		pickup_reading = hud.messages.has_request(_pickup_toast_id)
+		if not pickup_reading:
+			_pickup_toast_id = ""
+	if pickup_reading or holds_car() or car.parked or not hud.lesson_allowed() or bool(side_busy.call()) \
 			or (police != null and int(police.phase) != 0) or (rivals != null and rivals.busy()) \
 			or (missions != null and not missions.idle()):
 		if hud.has_method("coach_off"):
@@ -1242,12 +1250,15 @@ func _lesson_frame(dt: float) -> void:
 		_lesson_hold = 0.0
 		return
 	var id: String = LESSON_STEPS[_lesson_step]
-	var words := _lesson_words(id)
-	var target := "gas" if _lesson_step == 0 else "brake"
+	var words: String = _lesson_words(id)
+	var target: String = "gas" if _lesson_step == 0 else "brake"
 	if int(hud.scheme) != DriveControls.CLASSIC or not hud.spotlight_target_rect(target).has_area():
 		target = "car"
 	var already_up: bool = hud.lesson_step() == _lesson_step
-	if not hud.lesson_coach(_lesson_step, target, _lesson_words_cache[1], words):
+	var shown: bool = hud.lesson_coach(_lesson_step, target, _lesson_words_cache[1], words)
+	if not already_up or not shown:
+		_lesson_hold = 0.0
+	if not shown:
 		return
 	if not _lesson_seen:
 		_lesson_seen = true
@@ -1871,6 +1882,8 @@ func _fire(id: String) -> void:
 			if jobs != null and _stand >= 0:
 				_hint(jobs.stand_ring(_stand), "KEBAB", HINT_S)
 				var sw: Array = FirstSteps.words("fm_pickup") if first_win else LINES["stand"]
+				if first_win:
+					_pickup_toast_id = "toast:%s\n%s" % [sw[0], sw[1]]
 				hud.toast(str(sw[0]), str(sw[1]), Messages.QUEST_LINE if first_win else Messages.INFO)
 		"lure":
 			if hint_word == "KEBAB":

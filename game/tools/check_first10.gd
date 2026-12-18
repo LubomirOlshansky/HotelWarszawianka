@@ -203,6 +203,7 @@ func _initialize() -> void:
 	await process_frame  # the toy car joins the tree (the first win v2 drives it past the stand)
 	await _welcome_hud()
 	await _drive_lesson()
+	_pickup_toast()
 	_first_win_v2()
 	_lure_toast_and_call()
 	_first_minute()
@@ -334,9 +335,23 @@ func _drive_lesson() -> void:
 	car.forward_speed = 0.0
 	guide._lesson_frame(STEP)
 	_expect(hud.lesson_step() == 2 and hud._lesson_fill > 0.0, "lesson: holding at rest fills the ring")
+	var locked: bool = hud.refuse_locked()
+	hud._relayout()
+	_expect(locked and hud.lesson_step() == -1 and hud._toast_box.is_visible_in_tree(),
+			"lesson: the locked helicopter alert interrupts REVERSE")
+	car.braking = false
+	guide._lesson_frame(STEP)
+	for frame in 60:
+		hud._frame(0.25)
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 2 and hud._lesson_fill == 0.0, "lesson: REVERSE returns with an empty ring")
+	car.braking = true
 	car.forward_speed = -1.0
-	guide._lesson_frame(0.5)
-	_expect(hud.lesson_step() == -1 and w.intro.get(First10.LESSON_KEY) == 1, "lesson: reversing saves completion")
+	guide._lesson_frame(Car.REVERSE_PAUSE + First10.LESSON_REVERSE_CONFIRM - STEP * 0.5)
+	_expect(hud.lesson_step() == 2 and not w.intro.has(First10.LESSON_KEY),
+			"lesson: reversing after an alert needs a fresh confirmation interval")
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == -1 and w.intro.get(First10.LESSON_KEY) == 1, "lesson: a fresh reverse hold saves completion")
 	_expect(events == ["lesson_gas:shown", "lesson_gas:done", "lesson_brake:shown", "lesson_brake:tap",
 			"lesson_reverse:shown", "lesson_reverse:done"], "lesson: ordered hint events across interruptions")
 
@@ -2060,6 +2075,69 @@ func _reminders() -> void:
 	_win_free(r)
 	riv.free()
 	car.free()
+
+
+func _pickup_toast() -> void:
+	for fast: bool in [false, true]:
+		var w: Wallet = _fresh()
+		First10.prepare_career(w)
+		var hud: Hud = Hud.new()
+		root.add_child(hud)
+		hud.set_scheme(DriveControls.CLASSIC)
+		var car: Car = Car.new()
+		root.add_child(car)
+		var jobs: Jobs = Jobs.new()
+		var ring: Vector3 = Vector3(Jobs.FIRST_STAND.x, 0.0, Jobs.FIRST_STAND.y)
+		jobs._stands.append({"at": ring, "ring": ring})
+		var g: First10 = _lesson_guide(w, hud, car, First10.Activities.new(), jobs)
+		g.begin()
+		g._controls_pick(0)
+		g._lesson_frame(STEP)
+		car.throttle = 1.0
+		g._lesson_frame(STEP)
+		car.throttle = 0.0
+		g._lesson_frame(STEP)
+		_expect(hud.lesson_step() == 1, "pickup: BRAKE is visible and unfinished on the free drive")
+
+		car.vel = Vector3.FORWARD * 5.0
+		car.position = ring + Vector3.BACK * (First10.STAND_SOON + 2.0)
+		hud.set_speed(18)
+		g._first_win_tick({"free": true})
+		car.position = ring + Vector3.BACK * (First10.BRAKE_NEAR - 1.0)
+		if fast:
+			car.vel = Vector3.FORWARD * (Jobs.FIRST_PULL_IN_SPEED + 1.0)
+		g._first_win_tick({"free": true})
+		_expect(g.phase == "pickup" and g.fired.has("stand"), "pickup: approaching the stand issues the instruction")
+		if fast:
+			g._lesson_frame(STEP)
+			_expect(hud.coach_up() == "brake_stand" and hud._coach_ticket.is_visible_in_tree()
+					and hud.messages.queued("toast") == 1,
+					"pickup: the urgent stand-braking cue keeps its priority")
+			car.vel = Vector3.FORWARD * 5.0
+			g._first_win_tick({"free": true})
+			g._lesson_frame(STEP)
+			hud._frame(STEP)
+
+		hud._relayout()
+		var words: Array = FirstSteps.words("fm_pickup")
+		var expected: String = Lang.pick(str(words[0]), str(words[1]))
+		_expect(hud._toast_box.is_visible_in_tree() and hud._toast.text == expected, "pickup: the instruction is visible")
+		var survives: bool = true
+		for frame in ceili(hud._toast_left / STEP):
+			g._lesson_frame(STEP)
+			survives = survives and hud._toast_box.is_visible_in_tree() and hud._toast.text == expected and hud.lesson_step() == -1
+			hud._frame(STEP)
+		_expect(survives, "pickup: the instruction stays visible through subsequent lesson frames")
+		for frame in ceili(Messages.CAPTION_GAP / STEP) + 1:
+			hud._frame(STEP)
+			g._lesson_frame(STEP)
+		_expect(not hud._toast_box.is_visible_in_tree() and hud.lesson_step() == 1,
+				"pickup: BRAKE returns after the instruction finishes")
+		g.free()
+		jobs.free()
+		car.free()
+		hud.free()
+		w.free()
 
 
 func _lure_toast_and_call() -> void:
