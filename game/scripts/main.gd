@@ -3131,6 +3131,7 @@ func _build_stories(world: Node3D) -> void:
 	# Za Żelazną Bramą, Smoła from Jerozolimskie by Rondo Dmowskiego (out of the first view, F 2026-11-11). A start the map has no road for stays in the list.
 	# Both are open at any hour (F 2026-11-09): taking one turns the clock to the rave night
 	# (`_rave_night`), as the night meet does.
+	# F 2026-12-18: parked for build 21 (rave.gd `secret_parked`): no spots, so no QUESTS row, map pin or call.
 	if rave != null and not rave.spots.is_empty():
 		var h: Vector3 = rave.home["at"] if not rave.home.is_empty() else Vector3.INF
 		stories.add({"id": "rave", "pl": "Sekretny rave", "en": "Secret rave", "who": ["Mati", "Mati"],

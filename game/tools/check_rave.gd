@@ -402,6 +402,34 @@ func _check_door(digest: PackedStringArray) -> void:
 	digest.append("door 80 quizzes, room and patio lights inside")
 
 
+## F 2026-12-18: the secret rave is parked in the real game. A second Rave built without the dev flag
+## finds no secret spots, so no entry point (LEKTI's teaser, Mati's call, meeting him at his block,
+## the rig and its crowd sound) can start it, while Smoła (the main line) is still found and rings.
+func _check_parked(live: Rave, g: LaneGraph, origin: Array) -> void:
+	_ok(Rave.secret_parked(false) and not Rave.secret_parked(true), "the secret rave is parked unless --secret-rave")
+	var p := Rave.new()
+	for field: String in ["hud", "dialogue", "wallet", "invites", "map", "graph", "radio", "origin"]:
+		p.set(field, live.get(field))
+	p.vehicle = live.vehicle
+	p.focus = live.focus
+	p.calendar = live.calendar
+	var pw := Node3D.new()
+	root.add_child(pw)
+	pw.add_child(p)
+	p.city_sounds = Fakes.CitySounds.new()
+	pw.add_child(p.city_sounds)  # in the tree, so pw.free() frees it (no leaked instance)
+	p.setup(pw, 7)
+	p.set_process(false)
+	_ok(p.spots.is_empty() and not p.smola.is_empty(), "parked: no secret spots, Smoła still found")
+	_ok(p.city_sounds.crowds.is_empty(), "parked: no secret rave crowd sound")
+	_ok(not p.tease() and not p.waiting, "parked: LEKTI never teases (no MORDOR FM invite, no rumour)")
+	_ok(not p.ring() and not p.ring_again(""), "parked: Mati's secret-rave call never rings (nor a missed one called back)")
+	_ok(not p.meet_in_person("rave"), "parked: Mati at his block starts nothing")
+	_ok(p.active < 0 and p.next_kind != "", "parked: no rig")
+	_ok(p._free() == (p.free_now.is_valid() and bool(p.free_now.call())), "parked: Smoła keeps the director's free test")
+	pw.free()
+
+
 func _check_map(g: LaneGraph, map: Node3D, origin: Array, digest: PackedStringArray, spawn: Vector2) -> void:
 	var spots := Rave.find_spots(g, map, origin)
 	if spots.size() != Rave.SPOTS.size():
@@ -523,6 +551,7 @@ func _make(g: LaneGraph, origin: Array) -> void:
 	_rv.calendar = func() -> Dictionary: return {"hour": _hour, "weekday": _weekday}
 	_rv.enter_club = func(pl: String, en: String) -> void: _entered.append([pl, en])
 	world.add_child(_rv)
+	_rv.secret_on = true  # the secret rave is parked in the game (`Rave.secret_parked`); this check plays it
 	_rv.setup(world, 7)
 	_rv.set_process(false)
 	_director = Activities.new()
@@ -587,6 +616,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	var c := _rv
 	var b: Node3D = c._beacon
 	var passwords := PackedStringArray(Rave.PASSWORDS)
+	_check_parked(c, g, origin)
 
 	# At rest: the real map gives the places; nothing is on.
 	_ok(c.spots.size() == Rave.SPOTS.size() and not c.smola.is_empty() and not c.home.is_empty(), "the real graph gives the spots, Smoła and Mati's block")

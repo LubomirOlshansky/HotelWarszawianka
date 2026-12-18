@@ -311,6 +311,9 @@ var meet_at := ""
 var meet_log := false
 var _meet_auto := false
 var rave_flag := ""
+## F 2026-12-18: --secret-rave un-parks the secret rave (rave.gd `secret_parked`); its own test
+## flags (--rave-call, --rave-spot=, --rave=on|day) do too, so their runs still find it.
+var secret_rave := false
 var rave_spot := ""
 var rave_log := false
 var _rave_auto := false
@@ -1122,12 +1125,17 @@ func parse_with(args: PackedStringArray) -> void:
 			bus_log = true
 		elif arg.begins_with("--crash="):
 			crash_flag = arg.trim_prefix("--crash=")
+		elif arg == "--secret-rave":
+			secret_rave = true
 		elif arg in ["--rave-call", "--rave-smola", "--rave-club", "--rave-patio"]:
 			rave_flag = arg.trim_prefix("--rave-")
+			secret_rave = secret_rave or rave_flag == "call"
 		elif arg.begins_with("--rave-spot="):
 			rave_spot = arg.trim_prefix("--rave-spot=")
+			secret_rave = true
 		elif arg.begins_with("--rave="):
 			rave_flag = arg.trim_prefix("--rave=")
+			secret_rave = secret_rave or rave_flag in ["on", "day"]
 		elif arg == "--crawl-call":
 			crawl_flag = "call"
 		elif arg.begins_with("--crawl-route="):

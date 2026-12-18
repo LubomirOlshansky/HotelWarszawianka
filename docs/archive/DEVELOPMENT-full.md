@@ -6370,6 +6370,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--kino-tour=auto` | cinema tour: as `go`, its cards answered by themselves (with `--autopilot` the car goes to each stop too, the whole tour by itself: verify step `tour-run`) |
 | `--kino-tour=0` | no cinema tour |
 | `--kino-log` | cinema tour: `kino:` lines (the call, pickup, shots, hits, `stop at`, `done:` with the pay) |
+| `--secret-rave` | un-parks the secret rave (F 2026-12-18, build 21: parked, `Rave.secret_parked`): without it the game finds no secret spots, so no LEKTI teaser, Mati call, QUESTS row, map pin or rig. `--rave-call`, `--rave-spot=` and `--rave=on|day` imply it. Smoła is unaffected |
 | `--rave-call` | secret rave (`rave.gd`): LEKTI's break-in on MORDOR FM now (with his voice) and Ziomek rings a second later, whatever the time |
 | `--rave-smola` | secret rave: Ziomek rings now for the club night at Smoła (the door's three questions, then the room) |
 | `--rave-club` | secret rave: straight into Smoła's cutaway room (option A: the jungle, the DJ, the dancers, the lights, TAŃCZ, PATIO and WYJDŹ) |
