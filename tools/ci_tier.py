@@ -135,7 +135,7 @@ STEP_BUDGET_SHARE = 2 / 3
 STEP_SECONDS: dict[str, int] = {
     # quick (15 s and over)
     "architecture": 24, "barrierlook": 51, "boatrace": 30, "callcards": 49, "chairrace": 150, "devflags": 25,
-    "drift": 77, "drift-event": 22, "edge": 16, "fans": 15, "hud": 27, "jobplay": 54, "meshq1": 330, "meshq2": 400, "meshq3": 330,
+    "drift": 77, "drift-event": 22, "edge": 16, "fans": 15, "hud": 27, "jobplay": 54, "meshq1": 372, "meshq2": 459, "meshq3": 359,
     "packs": 17, "padel": 83, "placescripts": 108, "postpasses": 19, "racebench": 88, "raceline": 24,
     "raceplanner": 18, "rivals": 25, "sites": 39, "tapczan": 15, "turntable": 15,
     # the map groups split in parts
@@ -436,7 +436,10 @@ def check() -> int:
         print("ci_tier: FAIL: quick step(s) over %d s of the %d s step limit, split them like meshq1..3: %s"
               % (STEP_LIMIT * STEP_BUDGET_SHARE, STEP_LIMIT, ", ".join(long_steps)))
         return 1
-    stale = sorted(n for n in STEP_SECONDS if n not in names and n not in {"drape", "ground", "landmarks", "roads"})
+    # STEP_SECONDS also times four group-level entries that are not verify.sh steps (the map job's
+    # `drape`, `ground`, `landmarks` and `roads` run as one measured block each).
+    group_entries = {"drape", "ground", "landmarks", "roads"}
+    stale = sorted(n for n in STEP_SECONDS if n not in names and n not in group_entries)
     if stale:
         print("ci_tier: FAIL: STEP_SECONDS has no step for: " + ", ".join(stale))
         return 1
