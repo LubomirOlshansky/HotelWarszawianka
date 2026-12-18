@@ -18,4 +18,4 @@
 
 ## Decisions
 
-- Removed the pilot bench and three planters. The planters reached 0.9 m high, but the props were 22–55 m from the nearest mapped footpaths inside enclosed yards and lacked evidence of driving-zoom visibility.
+- none: yard props removed from the pilot (planters 22-55 m from mapped paths, not visible at driving zoom); no global architecture change.
