@@ -84,8 +84,9 @@ extends "res://scripts/activity.gd"
 ## floor 38 (scripts/chair3d/floor.gd, loaded with `load()` only then, so the gate off loads no 3D script or
 ## asset). Floor 38 keeps this host's contracts: `started` at GO takes the day's slot (shared by both floors),
 ## `finished` is booked once before its card, `closed` goes to Zenek's goodbye, and the city comes back the
-## same way. Its records are kept under its own track id ("floor38"). After hours the 3D floor's three-lap
-## cup is unpaid practice (no fund, no slot, no pay; a finish still counts for the story). [keep]
+## same way. Its records are kept under its own track id ("floor38"). Its Time Trial and Appeal take no slot
+## and pay nothing by day (`_floor38_solo`); after hours floor 38's RACE is the Time Trial against the ghost
+## of the best run, with medals paid once each like floor 45's (no fund, no slot). [keep]
 ## `chair_floor` remembers the last floor picked.
 ##
 ## Cost idle: a distance test 4 times a second; the ring (one beacon) only within MARK_R m; one map mark;
@@ -896,6 +897,12 @@ func _on_leave_pressed() -> void:
 func _on_started(again: bool) -> void:
 	if not _visit or wallet == null:
 		return
+	if _floor_no == 38 and floor3d.mode != "cup":
+		# Circle Back's Time Trial and Appeal: alone, unpaid by day (the web game's "No wallet changes").
+		_race_open = true
+		_log("go: floor 38 %s%s, ghost %s" % [floor3d.mode, " (again)" if again else "",
+				"%.2f s" % floor3d.ghost_t if floor3d.ghost_t < INF else "none"])
+		return
 	if _after:
 		_race_open = true
 		_log("go: after hours%s, league %s, ghost %s" % [" (again)" if again else "", _picked,
@@ -924,8 +931,8 @@ func _visit_finished(r: Dictionary) -> void:
 	if not _race_open:
 		return
 	_race_open = false
-	if _after and _floor_no == 38:
-		_practice_finished(r)
+	if _floor_no == 38 and str(r.get("mode", "cup")) != "cup":
+		_floor38_solo(r)
 		return
 	if _after:
 		_after_finished(r)
@@ -1383,8 +1390,13 @@ func _start_floor38() -> void:
 	floor3d.pause_on_focus = floor3d.auto == ""  # a test pilot's run never waits for the window's focus
 	floor3d.hold_card = bool(_opts.get("hold", false))
 	floor3d.best_lap = _floor38_best()
+	floor3d.after_hours = _after
+	floor3d.mode = "trial" if _after else "cup"
+	floor3d.ghost = _ghost38().from_text(str(_keep(wallet).get(ghost_key("floor38"), ""))) if wallet != null else PackedByteArray()
+	var tt: float = float(wallet.call("best_time", ah_key("floor38"))) if wallet != null else -1.0
+	floor3d.ghost_t = tt if tt > 0.0 and not floor3d.ghost.is_empty() else INF
 	floor3d.open()
-	_log("in: floor 38 (Circle Back)%s" % (" at night, practice" if _after else ""))
+	_log("in: floor 38 (Circle Back)%s" % (" after hours, the Time Trial" if _after else ""))
 
 
 ## The fastest floor 38 lap kept on this phone (the records' "floor38" track), INF before the first.
@@ -1395,14 +1407,62 @@ func _floor38_best() -> float:
 	return t if t > 0.0 else INF
 
 
-## After hours on floor 38: the three-lap cup is practice. No money moves; a finish still counts for the
-## story's chapter (silver, gold for a win).
-func _practice_finished(r: Dictionary) -> void:
+## Circle Back's ghost codec (scripts/chair3d/ghost.gd), loaded only once floor 38 is in use (the gate:
+## the host preloads nothing of the 3D floor).
+static func _ghost38() -> GDScript:
+	return load("res://scripts/chair3d/ghost.gd")
+
+
+## Circle Back's Time Trial or Appeal is over: the trial's best three laps kept in [best] with its ghost in
+## [keep] when it beats the saved one (the next trial races it), the Appeal's best kept in [keep]
+## `chair3d_appeal`; after hours (21:00 on) the trial pays its medals once each like floor 45's
+## (chair_race.json after_hours `medals.floor38`) and counts for the story's chapter.
+func _floor38_solo(r: Dictionary) -> void:
 	_visit_races += 1
 	var done := bool(r.get("finished", false))
-	var won := done and int(r.get("place", 0)) == 1
-	if won:
-		_visit_won = true
-	_bank_chapter(done, Result.GOLD if won else Result.SILVER, 0, 0)
-	floor3d.slip = {"rows": [], "total": 0, "practice": true, "record": ""}
-	_log("practice: P%d %s, no pay" % [int(r.get("place", 0)), "finished" if done else "not finished"])
+	var t := float(r.get("time", 0.0)) if done else INF
+	if str(r.get("mode", "")) == "appeal":
+		var best: Dictionary = _keep(wallet).get("chair3d_appeal", {})
+		if done and (best.is_empty() or roundi(t * 1000.0) < int(best.get("ms", 0))):
+			var splits: Array = []
+			for x: float in r.get("splits", []):
+				splits.append(roundi(x * 1000.0))
+			wallet.call("keep_set", "chair3d_appeal", {"ms": roundi(t * 1000.0), "splits": splits})
+		floor3d.slip = {"rows": [], "record": ""}
+		_log("appeal: %s" % ("%.3f s" % t if done else "not finished"))
+		return
+	var head := ""
+	var rows: Array = []
+	var zl := 0
+	var prev: float = wallet.call("best_time", ah_key("floor38"))
+	var g: PackedByteArray = r.get("ghost", PackedByteArray())
+	if done and bool(wallet.call("record", ah_key("floor38"), t, 0.001)):
+		if not g.is_empty():
+			wallet.call("keep_set", ghost_key("floor38"), _ghost38().to_text(g))
+			floor3d.ghost = g
+		floor3d.ghost_t = snappedf(t, 0.001)
+		var w := Sim.ui("ghost_first" if prev < 0.0 else "ghost_record")
+		head = Lang.pick(str(w[0]), str(w[1]))
+		if prev >= 0.0:
+			var gain := prev - snappedf(t, 0.001)
+			head = Lang.pick(str(w[0]) % ("%.2f" % gain).replace(".", ","), str(w[1]) % ("%.2f" % gain))
+	if _after:
+		var keep := _keep(wallet)
+		var had := int(keep.get("chair_medal_floor38", 0))
+		var got := medal_of("floor38", t) if done else 0
+		var respect := 0
+		var pays: Array = (Sim.table().get("after_hours", {}) as Dictionary).get("medal_pay", [])
+		for m in range(had, got):
+			var mp: Array = pays[m] if m < pays.size() else [0, 0]
+			rows.append(["slip_medal_%d" % (m + 1), int(mp[0])])
+			zl += int(mp[0])
+			respect += int(mp[1])
+		if got > had:
+			wallet.call("keep_set", "chair_medal_floor38", got)
+		var won := got >= MEDALS
+		if won:
+			_visit_won = true
+		_bank_chapter(done, Result.GOLD if won else Result.SILVER, zl, respect)
+	floor3d.slip = {"rows": rows, "total": zl, "record": head}
+	_log("time trial: %s (best was %s)%s, ghost %d bytes" % ["%.3f s" % t if done else "not finished",
+			"%.3f s" % prev if prev >= 0.0 else "-", ", after hours, paid %d zl" % zl if _after else "", g.size()])

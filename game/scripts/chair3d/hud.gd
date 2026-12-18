@@ -7,6 +7,7 @@ extends Control
 ## original. The pause sheet and the result card are drawn here too, with their buttons.
 
 const Words := preload("res://scripts/chair3d/words.gd")
+const Appeal := preload("res://scripts/chair3d/appeal.gd")
 const Track := preload("res://scripts/chair3d/track.gd")
 const Race := preload("res://scripts/chair3d/race.gd")
 ## The host's words (chair_race.json `ui`): the payslip's rows arrive as [key, zł].
@@ -18,6 +19,9 @@ const PAPER := Color("#fff9e8")
 const GOLD := Color("#ffd07e")
 const RED := Color("#b1382d")
 const MINT := Color("#a8f0dd")
+const GREEN := Color("#1f7a4d")
+## The ghost on the floor plan (broadcast.js `trackMap`: #75fddb).
+const GHOST := Color("#3fcfae")
 const SHADE := Color(0.03, 0.13, 0.11, 0.55)
 ## The reference layout's height (px) at which every size below is given.
 const REF_H := 390.0
@@ -102,6 +106,8 @@ func event(e: Dictionary) -> void:
 			_say(view.pl("Nowy dokument", "New document"))
 		"spin":
 			_say(Words.w("full_circle"))
+		"split":  # the Appeal's sector lines (floor.gd `_split`)
+			_say(str(e.get("text", "")))
 
 
 ## A spoken line's caption (sound.gd): who and what, low in the middle, for `t` s.
@@ -133,7 +139,8 @@ func _draw() -> void:
 	var phase: int = view.phase
 	_card_standing(race, me)
 	_floor_plan(race, me)
-	_inbox(me)
+	if not race.trial:  # broadcast.js: no inbox alone on the floor (no trays)
+		_inbox(me)
 	_pad_rect("pause", Rect2(size.x - 55 * _k, 11 * _k, 44 * _k, 44 * _k), "Ⅱ", INK, PAPER, 22)
 	_speed(me)
 	if _msg_t > 0.0:
@@ -168,10 +175,14 @@ func _card_standing(race: RefCounted, me: RefCounted) -> void:
 	var face := Rect2(r.position + Vector2(6 * _k, 8 * _k), Vector2(48 * _k, 50 * _k))
 	draw_rect(face, Color(str(PEOPLE[me.id][1])))
 	_text(_initials(str(PEOPLE[me.id][0])), face.position + Vector2(8 * _k, 33 * _k), 20, INK, _bold)
-	_text(str(me.rank), r.position + Vector2(62 * _k, 52 * _k), 40, INK, _bold)
-	_text("/%d" % race.riders.size(), r.position + Vector2(87 * _k, 52 * _k), 16, INK, _bold)
+	if race.trial:  # broadcast.js: "TT" in place of the rank, alone on the floor
+		_text("TT", r.position + Vector2(60 * _k, 50 * _k), 30, INK, _bold)
+	else:
+		_text(str(me.rank), r.position + Vector2(62 * _k, 52 * _k), 40, INK, _bold)
+		_text("/%d" % race.riders.size(), r.position + Vector2(87 * _k, 52 * _k), 16, INK, _bold)
 	draw_line(r.position + Vector2(115 * _k, 12 * _k), r.position + Vector2(115 * _k, 55 * _k), Color(INK, .3), 1.0)
-	_text(view.pl("OKR %d / 3", "LAP %d / 3") % mini(me.lap, 3), r.position + Vector2(123 * _k, 28 * _k), 12, INK, _bold)
+	var laps := 1 if race.appeal else 3
+	_text(view.pl("OKR %d / %d", "LAP %d / %d") % [mini(me.lap, laps), laps], r.position + Vector2(123 * _k, 28 * _k), 12, INK, _bold)
 	_text(clock_text(race.time if me.finish <= 0.0 else me.finish), r.position + Vector2(123 * _k, 50 * _k), 14, INK, _bold)
 
 
@@ -190,6 +201,10 @@ func _floor_plan(race: RefCounted, me: RefCounted) -> void:
 		var at: Array = race.track.at(a.s, a.x)
 		var q := off + (Vector2(float(at[0]), float(at[1])) - _plan_box.position) * sc
 		draw_circle(q, (3.6 if a.slot == 0 else 2.4) * _k, RED if a.slot == 0 else Color(str(PEOPLE[a.id][1])))
+	var g: RefCounted = view.get("_ghost_r")
+	if g != null:  # broadcast.js `trackMap`: the ghost in mint
+		var ga: Array = race.track.at(g.s, g.x)
+		draw_circle(off + (Vector2(float(ga[0]), float(ga[1])) - _plan_box.position) * sc, 2.8 * _k, GHOST)
 	var band := Rect2(r.position.x, r.end.y - 20 * _k, r.size.x, 20 * _k)
 	draw_rect(band, INK)
 	var room := zone(race.track.wrap_s(me.s))
@@ -268,6 +283,9 @@ func _pause_sheet() -> void:
 
 
 func _result_card(race: RefCounted, me: RefCounted) -> void:
+	if race.trial:
+		_trial_card(race, me)
+		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, .35))
 	var r := Rect2(size.x * .5 - 230 * _k, 40 * _k, 460 * _k, 318 * _k)
 	draw_rect(r, PAPER)
@@ -313,6 +331,60 @@ func _result_card(race: RefCounted, me: RefCounted) -> void:
 	var bw := 200 * _k
 	_pad_rect("again", Rect2(r.position.x + 22 * _k, r.end.y - 58 * _k, bw, 44 * _k), view.pl("Jeszcze raz", "Race again"), INK, GOLD, 17)
 	_pad_rect("menu", Rect2(r.end.x - 22 * _k - bw, r.end.y - 58 * _k, bw, 44 * _k), view.pl("Do lobby", "To the lobby"), PAPER, INK, 17)
+
+
+## The Time Trial's and the Appeal's report (broadcast.js `review` for `race.trial`): the time against the
+## ghost or the colleague's benchmark, the laps or the splits, the stamp, and the host's slip lines.
+func _trial_card(race: RefCounted, me: RefCounted) -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, .35))
+	var r := Rect2(size.x * .5 - 230 * _k, 40 * _k, 460 * _k, 318 * _k)
+	draw_rect(r, PAPER)
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 5 * _k)), INK)
+	var x := r.position.x + 22 * _k
+	var y := r.position.y + 36 * _k
+	var res: Dictionary = view.result
+	_text(Words.w("promotion_appeal" if race.appeal else "time_trial_report"), Vector2(x, y), 18, INK, _bold)
+	y += 46 * _k
+	_text(clock_text(me.finish), Vector2(x, y), 34, INK, _bold)
+	var goal: Dictionary = res.get("goal", {})
+	var was := float(res.get("ghost_was", INF)) if not race.appeal else (float(goal.get("ms", 0)) / 1000.0 if not goal.is_empty() else INF)
+	var approved: bool = me.finish > 0.0 and (is_inf(was) or me.finish < was) if not race.appeal else (not goal.is_empty() and me.finish < was)
+	if not is_inf(was):
+		var d: float = me.finish - was
+		_text(("%+.3f s" % d).replace("+", "+" if d > 0.0 else ""), Vector2(x + 190 * _k, y - 4 * _k), 18, RED if d > 0.0 else GREEN, _bold)
+	y += 30 * _k
+	if race.appeal:
+		var target := Words.w("first_benchmark") if goal.is_empty() else "%s  ·  %s" % [str(goal.get("name", "")), clock_text(float(goal.get("ms", 0)) / 1000.0)]
+		_text(Words.w("target") + "   " + target, Vector2(x, y), 13, INK, _font)
+		y += 20 * _k
+		for i in mini(me.splits.size(), 3):
+			_text(Words.w("split_at_d_m") % [[132, 270, 316][i]] + "   " + clock_text(me.splits[i]), Vector2(x, y), 13, INK, _font)
+			y += 20 * _k
+	else:
+		for i in me.laps.size():
+			_text(view.pl("Okrążenie %d", "Lap %d") % (i + 1) + "   " + clock_text(me.laps[i]), Vector2(x, y), 13, INK, _font)
+			y += 20 * _k
+	var line := str(view.slip.get("record", ""))
+	if line == "":
+		line = Appeal.verdict(roundi(me.finish * 1000.0), goal) if race.appeal else Words.w("trial_new" if approved else "trial_kept")
+	_text(line, Vector2(x, r.end.y - 72 * _k), 13, RED, _bold)
+	for row: Array in view.slip.get("rows", []):
+		var words: Array = Sim.ui(str(row[0]))
+		_text_right((view.pl(str(words[0]), str(words[1])) if words.size() >= 2 else str(row[0])) + "  %+d " % int(row[row.size() - 1]) + Words.w("zl"),
+				Vector2(r.end.x - 22 * _k, r.position.y + 36 * _k), 13, INK)
+	var stamp := Words.w(("stamp_approved" if approved else ("stamp_retry" if not goal.is_empty() else "stamp_filed")) if race.appeal
+			else ("stamp_new_record" if approved else "stamp_on_file"))
+	var sp := Vector2(r.end.x - 150 * _k, r.position.y + 120 * _k)
+	draw_set_transform(sp, -0.16, Vector2.ONE)
+	draw_rect(Rect2(Vector2(-6, -24) * _k, Vector2(142, 34) * _k), Color(RED, .12))
+	draw_rect(Rect2(Vector2(-6, -24) * _k, Vector2(142, 34) * _k), RED, false, 2.0 * _k)
+	_text(stamp, Vector2(2, 0) * _k, 18, RED, _bold)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var bw := 140 * _k
+	_pad_rect("again", Rect2(r.position.x + 22 * _k, r.end.y - 58 * _k, bw, 44 * _k), view.pl("Jeszcze raz", "Race again"), INK, GOLD, 15)
+	if race.appeal:
+		_pad_rect("copy", Rect2(r.get_center().x - bw * .5, r.end.y - 58 * _k, bw, 44 * _k), Words.w("send_challenge"), INK, PAPER, 15)
+	_pad_rect("menu", Rect2(r.end.x - 22 * _k - bw, r.end.y - 58 * _k, bw, 44 * _k), view.pl("Do lobby", "To the lobby"), PAPER, INK, 15)
 
 
 func _pad_rect(pad: String, r: Rect2, label: String, fg: Color, bg: Color, px: int) -> void:

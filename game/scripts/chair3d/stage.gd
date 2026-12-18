@@ -64,6 +64,10 @@ var _bounce := 0.0
 var _base_fov := FOV
 var _target := Vector3.ZERO
 var _mode := ""
+var _ghost_rider: Node3D
+var _ghost_rig: RefCounted
+## The ghost's one flat material (stage.js `model(r, ghost)`: 0x7affed at 23.5 %, no depth write).
+const GHOST := Color(0.478, 1.0, 0.929, 0.235)
 
 
 ## Loads the floor, office, props and skyline, and the riders of `race` (ids and chairs).
@@ -125,6 +129,7 @@ func build(race: RefCounted) -> void:
 		_meshes.append(node.find_children("*", "GeometryInstance3D", true, false))
 		_prev.append([r.s, r.x, r.y, r.yaw])
 	_trace("camera")
+	_ghost_rider = null
 	camera = Camera3D.new()
 	# The project interpolates physics; this camera is placed every drawn frame, so it must not be.
 	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -133,6 +138,33 @@ func build(race: RefCounted) -> void:
 	camera.fov = FOV
 	add_child(camera)
 	camera.current = true
+
+
+## The Time Trial's ghost (ghost.gd): the run's rider in one flat see-through mint, without a shadow, built once on the
+## first frame it shows (the web game's `model(r, ghost)`), hidden when `r` is null (no ghost, or past its end).
+func draw_ghost(r: RefCounted, dt: float) -> void:
+	if r == null:
+		if _ghost_rider != null:
+			_ghost_rider.visible = false
+		return
+	if _ghost_rider == null:
+		_ghost_rider = RiderRig.compose(int(r.id), int(r.chair))
+		add_child(_ghost_rider)
+		_ghost_rig = RiderRig.new()
+		_ghost_rig.setup(_ghost_rider, int(r.id), int(r.chair), true)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		mat.albedo_color = GHOST
+		for m: Node in _ghost_rider.find_children("*", "GeometryInstance3D", true, false):
+			(m as GeometryInstance3D).material_override = mat
+			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ghost_rider.visible = true
+	var a: PackedFloat64Array = track.at(r.s, r.x)
+	_ghost_rider.position = Vector3(a[0], r.y, a[1])
+	_ghost_rider.rotation = Vector3(0.0, a[4] + r.yaw, 0.0)
+	_ghost_rig.update(r, _time, dt, 0.0)
 
 
 ## The build's steps in the log, only with `trace` on (the test pilot's runs: a phone that hangs shows where).

@@ -25,6 +25,8 @@ const LobbyRoom := preload("res://scripts/chair3d/lobby_room.gd")
 const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
 const Menu := preload("res://scripts/chair3d/menu.gd")
+const Ghost := preload("res://scripts/chair3d/ghost.gd")
+const Words := preload("res://scripts/chair3d/words.gd")
 
 enum Phase {OFF, MENU, COUNT, RACE, COAST, CARD, PAUSED}
 
@@ -38,6 +40,10 @@ const AUTO_CARD_S := 2.0
 const AUTO_MENU_S := 1.5
 ## Denis Litvinov, the player's own colleague on the menu (people[8]).
 const DENIS := 8
+## The Appeal's fixed course (appeal.js `appealSetup`: seed 5071, June Bell's standing start).
+const APPEAL_SEED := 5071
+## The Appeal's sector lines (appeal.js `sectors`, metres).
+const SECTORS := [132.0, 270.0, 316.0]
 
 var inside := false
 ## A visit through the staff door (the host's payslip on the card) rather than a DEV race.
@@ -48,6 +54,17 @@ var slip: Dictionary = {}
 var rider_id := DENIS
 var chair := 0
 var kit := 0
+## The race the next `start` runs (the web game's modes, multiplayer left out): "cup" the eight-chair
+## cup, "trial" the Time Trial (three laps alone on the Mesh task, Factory kit, no trays, against `ghost`:
+## also floor 38's after hours), "appeal" one lap from the standing start (appeal.js `appealSetup`).
+var mode := "cup"
+## The Time Trial's ghost to race (ghost.gd bytes, the host's saved best; empty none) and its time.
+var ghost := PackedByteArray()
+var ghost_t := INF
+## After hours (21:00 on, chair_race.gd): RACE is the Time Trial against the ghost, the floor empty.
+var after_hours := false
+## The Appeal's colleague benchmark ({name, ms, splits} from a CB1 code, appeal.js `readCode`; {} the first).
+var goal := {}
 ## A test pilot for slot 0 (pilots.gd mode: "fast", "drift", "ordinary"); "" the player's hands.
 var auto := ""
 ## Features turned off by the `--chairs=...:off:a+b` dev flag, to find what a phone's GPU driver chokes on
@@ -78,6 +95,9 @@ var _loading := false
 ## A start asked for while the art loaded: [seed, again].
 var _start_after := []
 var _beat := 0
+var _recorder: RefCounted
+var _last_s := 0.0
+var _ghost_r: RefCounted
 ## Frame times (ms) and draw calls of the race's frames, for the result's `frames` (the bench line).
 var _frame_ms := PackedFloat32Array()
 var _draws := 0
@@ -155,6 +175,8 @@ func open() -> void:
 	menu.rider_id = rider_id
 	menu.chair = chair
 	menu.best_lap = best_lap
+	menu.trial_best = ghost_t
+	menu.after_hours = after_hours
 	menu.visible = true
 	hud.visible = false
 	if not inside:
@@ -233,8 +255,17 @@ func start(seed_value := 0, again := false) -> void:
 	_raced = true
 	_drop_lobby()
 	hud.visible = true
-	race = Race.new({"id": rider_id, "chair": chair, "kit": kit, "seed": seed})
+	var trial := mode != "cup"
+	if mode == "appeal":
+		race = Race.new({"id": 0, "chair": 0, "kit": 0, "seed": APPEAL_SEED, "trial": true, "appeal": true})
+	else:
+		race = Race.new({"id": rider_id, "chair": 0 if trial else chair, "kit": 0 if trial else kit,
+				"seed": seed, "trial": trial})
 	clock = Clock.new(race)
+	_recorder = Ghost.new(rider_id, 0) if mode == "trial" else null
+	_ghost_r = null
+	_last_s = race.player().s
+	clock.on_tick = func(_cmd: RefCounted) -> void: _tick()
 	if auto != "":
 		_pilot = Pilots.new(auto)
 		clock.pilot = _pilot.command
@@ -368,8 +399,12 @@ func _process(dt: float) -> void:
 				open()
 				return
 	var alpha: float = clock.alpha() if phase == Phase.RACE or phase == Phase.COAST else 1.0
-	var mode := "count" if phase == Phase.COUNT else "race"
-	stage.draw(race, alpha, dt if phase != Phase.PAUSED else 0.0, mode)
+	var view_mode := "count" if phase == Phase.COUNT else "race"
+	stage.draw(race, alpha, dt if phase != Phase.PAUSED else 0.0, view_mode)
+	if mode == "trial":
+		var shown := phase == Phase.RACE or phase == Phase.COAST
+		_ghost_r = Ghost.rider_at(ghost, race.time, _ghost_r) if shown else null
+		stage.draw_ghost(_ghost_r, dt if phase != Phase.PAUSED else 0.0)
 	if phase != Phase.PAUSED:
 		sound_fx.update(race, dt)
 	hud.queue_redraw()
@@ -416,6 +451,28 @@ func _advance(dt: float) -> void:
 	race.events.clear()
 
 
+## After each tick: the ghost's sample (a Time Trial) and the Appeal's sector lines (main.js: the split's
+## exact time between the ticks, and its gap to the colleague's split).
+func _tick() -> void:
+	var me: RefCounted = race.player()
+	if _recorder != null and me.finish <= 0.0:
+		_recorder.add(me, race.time)
+	if race.appeal and me.splits.size() < SECTORS.size():
+		var line: float = SECTORS[me.splits.size()]
+		if _last_s < line and me.s >= line:
+			var t: float = race.time - Clock.TICK * (me.s - line) / (me.s - _last_s)
+			me.splits.append(t)
+			var gs: Array = goal.get("splits", [])
+			var text := Words.w("split_d") % me.splits.size() + "  ·  "
+			if gs.size() >= me.splits.size():
+				var d := roundi(t * 1000.0) - int(gs[me.splits.size() - 1])
+				text += "%s%.3f s" % ["+" if d > 0 else "", d / 1000.0]
+			else:
+				text += Hud.clock_text(t)
+			hud.event({"type": "split", "slot": 0, "text": text})
+	_last_s = me.s
+
+
 ## The player crossed the line: the result goes to the host once, before the card, and the race
 ## runs on a moment so the line is seen.
 func _finished() -> void:
@@ -425,7 +482,12 @@ func _finished() -> void:
 		best = minf(best, t)
 	result = {"place": me.rank, "finished": me.finish > 0.0, "time": me.finish, "best_lap": best,
 			"track": "floor38", "floor": 38, "n": race.riders.size(), "seed": seed, "again": _again,
-			"bonus": int(me.stats.get("bonus", 0)), "passes": int(me.stats.get("passes", 0)), "frames": frames()}
+			"bonus": int(me.stats.get("bonus", 0)), "passes": int(me.stats.get("passes", 0)), "frames": frames(),
+			"mode": mode, "laps": me.laps.duplicate(), "splits": me.splits.duplicate(), "goal": goal}
+	if _recorder != null:
+		_recorder.add(me, race.time)
+		result["ghost"] = _recorder.encode()
+		result["ghost_was"] = ghost_t
 	phase = Phase.COAST
 	_coast = 0.0
 	_release()
@@ -595,12 +657,24 @@ func _poll_pad() -> void:
 			clock.push(k, true)
 
 
+## A sheet over the menu or the card: "appeal" (the name and a colleague's code, or the code to send),
+## "garage" (Procurement), "board" (the Promotion List). Built in later steps; until then a no-op.
+func _sheet(_what: String) -> void:
+	pass
+
+
 ## The touch HUD's edge buttons (item, recover, nitro) arrive here as presses.
 func press(what: String) -> void:
 	if phase == Phase.MENU:
 		match what:
 			"race":
+				mode = "trial" if after_hours else "cup"
 				start(0, false)
+			"trial":
+				mode = "trial"
+				start(0, false)
+			"appeal", "garage", "board":
+				_sheet(what)
 			"leave":
 				leave()
 			"prev", "next":
@@ -628,6 +702,8 @@ func press(what: String) -> void:
 		leave()
 	elif what == "again":
 		again()
+	elif what == "copy" and phase == Phase.CARD and race != null and race.appeal:
+		_sheet("appeal")
 
 
 func pl(p: String, e: String) -> String:

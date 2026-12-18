@@ -3,7 +3,9 @@ extends SceneTree
 ## captures (the race driven by the `fast` test pilot from the grid, seed fixed).
 ##   godot --path game --resolution 1440x810 --script res://tools/shot_chair3d.gd -- --nosave --out=DIR [--at=0,2.5,9] [--seed=N] [--pilot=fast]
 ##   ... --fixed-fps 60 ... -- --nosave --out=DIR --view [--at=...] [--touch] [--menu]: the whole floor view (--menu: the lobby menu, no pilot) (floor.gd: HUD,
-##   countdown, card) in wall time from its start, the pilot on slot 0; --touch shows the touch pads.
+##   countdown, card) in wall time from its start, the pilot on slot 0; --touch shows the touch pads;
+##   --mode=trial|appeal the web game's solo modes (trial: --ghost=FILE races a ghost.gd stream saved by
+##   --save-ghost=FILE of an earlier run).
 ## Prints `shot_chair3d: <file>` for each frame and `shot_chair3d: OK`.
 
 const Race := preload("res://scripts/chair3d/race.gd")
@@ -40,6 +42,17 @@ func _init() -> void:
 		_floor.auto = mode
 		_floor.pause_on_focus = false
 		root.add_child(_floor)
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--mode="):
+				_floor.mode = a.trim_prefix("--mode=")
+			elif a.begins_with("--ghost="):
+				_floor.ghost = FileAccess.get_file_as_bytes(a.trim_prefix("--ghost="))
+				_floor.ghost_t = 999.0
+			elif a.begins_with("--save-ghost="):
+				var path := a.trim_prefix("--save-ghost=")
+				_floor.finished.connect(func(r: Dictionary) -> void:
+					var f := FileAccess.open(path, FileAccess.WRITE)
+					f.store_buffer(r.get("ghost", PackedByteArray())))
 		if "--menu" in OS.get_cmdline_user_args():
 			_floor.auto = ""
 			_floor.open()
