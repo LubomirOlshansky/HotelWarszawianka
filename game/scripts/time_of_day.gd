@@ -22,7 +22,7 @@ extends Node
 ## round sunrise and sunset lasts time.golden times longer (2.5x, like GTA's golden hour), taken
 ## from midday and midnight (`solar_shift`). Between the full day and the blue hour a golden look
 ## (the opening's sunrise, the sun turned to its azimuth) holds the low sun and long shadows. The
-## look is worked out every time.look_every real seconds. Only the sun turns between samples.
+## look is worked out every time.look_every real seconds. The sun turns in small steps between samples.
 ## Picking a look (settings, the map's clock, the N key, GameTime.jump) moves the clock
 ## forward to that look's hour (`set_hour`).
 ## Test runs keep the fixed looks unless --game-clock (dev_flags.gd `game_clock`).
@@ -130,6 +130,7 @@ var _sunset := 16.0
 ## Quality (main.gd): shadows and the night glow may be switched off.
 var shadows_allowed := true
 var glow_allowed := true
+var shadow_map_size := int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size"))
 ## Live: a fixed Warsaw clock to start from (--clock / --date, as Unix seconds UTC),
 ## else the device's clock; the sun's elevation and azimuth now (degrees).
 var clock_start := -1.0
@@ -189,6 +190,8 @@ var plain_background := Color(0, 0, 0, 0)
 func setup(environment: Environment, light: DirectionalLight3D, post_material: ShaderMaterial, day_pitch: float) -> void:
 	env = environment
 	sun = light
+	# The rendered light must hold its new basis between solar steps, too.
+	sun.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	post = post_material
 	_day_pitch = day_pitch
 	_build_looks()
@@ -461,12 +464,12 @@ static func solar_shift(h: float, sunrise: float, sunset: float, band: Vector2) 
 ## Rain (weather.gd, 0..1): greyer light, softer shadows. Applied on top of the look.
 func set_weather(amount: float) -> void:
 	_rain = amount
-	_apply(_current())
+	refresh()
 
 
 ## Re-applies the current look (after the quality changed).
 func refresh() -> void:
-	_apply(_current())
+	_apply(_current(), false)
 
 
 func _process(dt: float) -> void:
@@ -621,25 +624,27 @@ func _step_sun(dt: float) -> void:
 		# Story holds, promo speed changes and long stalls invalidate the prediction.
 		_to = _live_look()
 		_apply(_to)
-	elif _live_wait <= 0.0:
+		return
+	if _live_wait <= 0.0:
 		_to = _next_look
 		sun_elevation = _next_sun.x
 		sun_azimuth = _next_sun.y
 		_predict(_live_wait + _look_every)
-		_apply(_to)
-	elif _to["sun_pitch"] != _next_look["sun_pitch"] or _to["sun_yaw"] != _next_look["sun_yaw"]:
-		_turn_sun(_to)
+		_apply(_to, false)
+	_turn_sun()
 
 
-## Refreshing weather or quality between ticks must keep the interpolated turn.
-func _turn_sun(look: Dictionary) -> void:
-	var pitch := float(look["sun_pitch"])
-	var yaw := float(look["sun_yaw"])
-	if game_clock and _t >= 1.0 and not waking() and _live_wait < _look_every:
-		var k := 1.0 - _live_wait / _look_every
-		pitch = lerpf(pitch, _next_look["sun_pitch"], k)
-		yaw = rad_to_deg(lerp_angle(deg_to_rad(yaw), deg_to_rad(_next_look["sun_yaw"]), k))
-	sun.rotation_degrees = Vector3(pitch, yaw, 0.0)
+## One texel spans about 2 / map size radians at the radius of the fitted shadow sphere.
+## Keep the light's basis fixed until the interpolated look has moved that far.
+func _turn_sun() -> void:
+	var k := 1.0 - _live_wait / _look_every
+	var pitch := deg_to_rad(lerpf(_to["sun_pitch"], _next_look["sun_pitch"], k))
+	var yaw := lerp_angle(deg_to_rad(_to["sun_yaw"]), deg_to_rad(_next_look["sun_yaw"]), k)
+	var shown := sun.rotation
+	var delta := Vector2(pitch - shown.x, angle_difference(shown.y, yaw))
+	var step := 2.0 / float(maxi(shadow_map_size, 1024))
+	if delta.length_squared() >= step * step:
+		sun.rotation = Vector3(pitch, yaw, 0.0)
 
 
 func _look_for(sp: Vector2) -> Dictionary:
@@ -772,7 +777,7 @@ static func sun_position(unix_utc: float) -> Vector2:
 	return Vector2(elevation, azimuth)
 
 
-func _apply(look: Dictionary) -> void:
+func _apply(look: Dictionary, turn_sun := true) -> void:
 	var r := _rain
 	var grey := r * float(look["daylight"])
 	env.background_color = (look["background"] as Color).lerp(Color("#8d97a4"), 0.6 * grey)
@@ -785,7 +790,8 @@ func _apply(look: Dictionary) -> void:
 	env.ambient_light_energy = look["ambient_energy"] * (1.0 + 0.18 * r)
 	sun.light_color = look["sun"]
 	sun.light_energy = look["sun_energy"] * (1.0 - 0.45 * r)
-	_turn_sun(look)
+	if turn_sun:
+		sun.rotation_degrees = Vector3(look["sun_pitch"], look["sun_yaw"], 0.0)
 	# The shadows fade in and out with a blend (the opening's sunrise) instead of switching at its
 	# middle; a whole look is 0 or 1 as before.
 	var shade := clampf(float(look["shadows"]), 0.0, 1.0)

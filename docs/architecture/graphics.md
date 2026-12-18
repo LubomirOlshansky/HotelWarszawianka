@@ -60,8 +60,9 @@ element: [night.md](night.md) (`check_night_sync`).
 - `quality_keep.gd` owns sustained Auto changes, heat and session learning
   ([ADR-0035](decisions/0035-auto-live-steps-heat.md)). Both windows use measured ground play.
   Manual Low retains the governor. Other manual levels normally hold it.
-- The game clock predicts one solar sample ahead. Only the sun rotates between lighting ticks.
-  Rising uses the widest speed zoom and shallowest driving angle for directional shadow coverage.
+- The game clock predicts one solar sample ahead and holds the sun's direction between small turns.
+  Driving keeps the directional shadow fit in steps with hysteresis. Rising uses the widest speed
+  zoom and shallowest driving angle for its fit.
   Medium and High stay hard by default. `--gfx=pcf=on` tries Soft Low at their existing map sizes.
 - New extras belong in the tier table. Features never classify the device themselves.
 

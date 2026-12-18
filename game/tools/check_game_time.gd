@@ -232,6 +232,8 @@ func _solar_motion() -> void:
 	root.add_child(t)
 	root.add_child(sun)
 	t.setup(Environment.new(), sun, ShaderMaterial.new(), -50.0)
+	_expect(sun.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF,
+			"physics interpolation would turn the rendered sun between steps")
 	var fixed := sun.rotation_degrees
 	t._frame(0.5)
 	_expect(sun.rotation_degrees == fixed, "a fixed Day look moved")
@@ -240,12 +242,25 @@ func _solar_motion() -> void:
 	var azimuth := t.sun_azimuth
 	var tick := t._look_every
 	var end := _angles(t._look_for(t._solar_at(t.now_utc() + tick * t.speed)))
-	for i in range(1, 5):
-		t._frame(tick * 0.25)
-		_expect(sun.rotation_degrees.distance_to(start.lerp(end, i * 0.25)) < 0.001,
-				"sun missed quarter %d of the solar tick" % i)
-		if i < 4:
+	var frames := 64
+	var texel_angle := rad_to_deg(2.0 / float(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size")))
+	var frame_motion := start.distance_to(end) / frames
+	var moved := 0
+	var biggest_step := 0.0
+	for i in range(1, frames + 1):
+		var previous := sun.rotation_degrees
+		t._frame(tick / frames)
+		var step := sun.rotation_degrees.distance_to(previous)
+		if step > 0.001:
+			moved += 1
+			biggest_step = maxf(biggest_step, step)
+		_expect(sun.rotation_degrees.distance_to(start.lerp(end, float(i) / frames)) <= texel_angle + 0.001,
+				"sun fell more than a texel behind the predicted direction on frame %d" % i)
+		if i < frames:
 			_expect(t.sun_azimuth == azimuth, "predicted azimuth leaked into the published look")
+	_expect(moved > 1 and moved < frames / 2, "sun turned on %d of %d frames during one solar tick" % [moved, frames])
+	_expect(biggest_step <= texel_angle + frame_motion + 0.001, "sun stepped too far at normal frame rate")
+	print("solar motion: %d/%d frames turned, largest step %.3f degrees" % [moved, frames, biggest_step])
 	_expect(t.sun_azimuth != azimuth and start.distance_to(end) > 0.01, "solar tick failed to advance")
 	t._frame(tick * 0.8)
 	t._frame(tick * 0.4)

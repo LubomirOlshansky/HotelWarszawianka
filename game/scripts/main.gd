@@ -2221,7 +2221,8 @@ func _set_quality(choice: int, save_now := true) -> void:
 		life.amount = float(flags.life_flag) * (0.5 if quality == Tiers.LOW else 1.0)
 	if tapczan != null and tapczan.tipsy != null:
 		tapczan.tipsy.set_level(quality)  # the tipsy drive's screen pass is off at Low (tiers.gd screen_fx)
-	RenderingServer.directional_shadow_atlas_set_size(int(Tiers.value(quality, "shadow_size")), true)
+	tod.shadow_map_size = int(Tiers.value(quality, "shadow_size"))
+	RenderingServer.directional_shadow_atlas_set_size(tod.shadow_map_size, true)
 	_apply_experimental()
 	_keep.applied(quality)
 	tod.refresh()
@@ -6155,7 +6156,8 @@ func _apply_experiments() -> void:
 				if e.begins_with("shadowdist="):
 					sun.directional_shadow_max_distance = float(e.trim_prefix("shadowdist="))
 				elif e.begins_with("shadowsize="):
-					RenderingServer.directional_shadow_atlas_set_size(int(e.trim_prefix("shadowsize=")), true)
+					tod.shadow_map_size = int(e.trim_prefix("shadowsize="))
+					RenderingServer.directional_shadow_atlas_set_size(tod.shadow_map_size, true)
 		print("experiment: ", e)
 
 
@@ -7138,7 +7140,8 @@ func _snap_to_pixels(p: Vector3, basis: Basis, size: float) -> Vector3:
 ## drawing every caster in it (the shadow pass had twice the main pass's draw calls) at
 ## ~0.5 m a texel. The depth is also chosen so the shadow's bounding sphere (Godot fits the
 ## near-far box's diagonal) keeps one size while the view widens with speed: texels that
-## change size make the shadows' pixel edges crawl. It changes only when the player zooms.
+## change size make the shadows' pixel edges crawl. Driving keeps that diagonal in steps with
+## hysteresis, and the far plane moves as needed to keep the fit as the view widens.
 const FAR_MARGIN := 130.0
 
 ## The helicopter's framing (GAMEPLAY_PLAN 3.1, 2026-11-03). The camera aims this share of the
