@@ -287,6 +287,122 @@
   "copied_choose_who": [
    "Skopiowano. Wybierz, komu wysłać.",
    "Copied. Choose who to send it to."
+  ],
+  "equipment_allocation": [
+   "Przydział sprzętu",
+   "Equipment Allocation"
+  ],
+  "tab_driver": [
+   "Kierowca",
+   "Driver"
+  ],
+  "tab_chair": [
+   "Krzesło",
+   "Chair"
+  ],
+  "tab_kit": [
+   "Zestaw",
+   "Kit"
+  ],
+  "seating": [
+   "Siedziska",
+   "Seating"
+  ],
+  "owned": [
+   "Twoje",
+   "Owned"
+  ],
+  "locked": [
+   "Zablokowane",
+   "Locked"
+  ],
+  "workshop_included": [
+   "Warsztat   /   W cenie",
+   "Workshop   /   Included"
+  ],
+  "featured": [
+   "Wyróżnieni",
+   "Featured"
+  ],
+  "all_employees_10": [
+   "Wszyscy pracownicy (10)",
+   "All employees (10)"
+  ],
+  "equipped": [
+   "✓ Wybrane",
+   "✓ Equipped"
+  ],
+  "preview": [
+   "Podgląd",
+   "Preview"
+  ],
+  "metric_launch": [
+   "0–40 KM/H",
+   "LAUNCH"
+  ],
+  "metric_pace": [
+   "TEMPO",
+   "PACE"
+  ],
+  "metric_cornering": [
+   "ZAKRĘTY",
+   "CORNERING"
+  ],
+  "metric_stability": [
+   "STABILNOŚĆ",
+   "STABILITY"
+  ],
+  "vs_equipped": [
+   "Względem wybranego · niżej znaczy lepiej przy 0–40 km/h i ruchu na boki",
+   "vs equipped · Lower is better for 0–40 km/h and side movement"
+  ],
+  "d_pln_available": [
+   "Dostępne: %d zł",
+   "%d PLN available"
+  ],
+  "locked_d_pln": [
+   "Zablokowane · %d zł",
+   "Locked · %d PLN"
+  ],
+  "d_short": [
+   "brakuje %d",
+   "%d short"
+  ],
+  "d_left": [
+   "zostanie %d",
+   "%d left"
+  ],
+  "test_drive": [
+   "Jazda próbna",
+   "Test drive"
+  ],
+  "done": [
+   "Gotowe",
+   "Done"
+  ],
+  "equip": [
+   "Wybierz",
+   "Equip"
+  ],
+  "confirm": [
+   "Potwierdź",
+   "Confirm"
+  ],
+  "buy_and_equip": [
+   "Kup i wybierz",
+   "Buy & equip"
+  ],
+  "try_equipped": [
+   "Spróbuj wybranego",
+   "Try equipped"
+  ],
+  "try_preview": [
+   "Spróbuj podglądu",
+   "Try preview"
+  ],
+  "back_to_setup": [
+   "Wróć do ustawień",
+   "Back to setup"
   ]
  },
  "lists": {

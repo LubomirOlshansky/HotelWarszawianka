@@ -14,7 +14,10 @@ extends SceneTree
 ## - the web game's solo modes (floor.gd `mode`), each a visit of its own after the cup: a Time Trial alone
 ##   records the ghost of the run (ghost.gd, about HZ samples a second, the decoded run ends at the line),
 ##   a second Time Trial races that ghost (the see-through rider is drawn) and an Appeal runs one lap with
-##   its three sector splits; the CB1 code reads a code the web game made and round-trips our own.
+##   its three sector splits; the CB1 code reads a code the web game made and round-trips our own;
+## - Procurement (garage.gd): a locked chair is bought only after CONFIRM and only with enough credits, the
+##   balance and the owned chairs are kept, the measured ratings table is whole; the test drive races the look
+##   and ends back in Procurement; Form 38A turns a colleague's code into the Appeal's benchmark.
 ## Usage: godot --headless --path game --fixed-fps 60 --script res://tools/check_chair3d_flow.gd -- --nosave
 
 const Floor := preload("res://scripts/chair3d/floor.gd")
@@ -24,6 +27,7 @@ const Tiers := preload("res://scripts/tiers.gd")
 const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 const Ghost := preload("res://scripts/chair3d/ghost.gd")
 const Appeal := preload("res://scripts/chair3d/appeal.gd")
+const Garage := preload("res://scripts/chair3d/garage.gd")
 ## The visits, one after another: the cup, then the solo modes.
 const VISITS := ["cup", "trial", "trial", "appeal"]
 ## A CB1 code the web game's `codeFor` makes for ["Zażółć Ja", 20000, 5000, 10000, 12000] (UTF-8 JSON, base64url).
@@ -243,6 +247,43 @@ func _modes() -> void:
 		_fails.append("the CB1 reader or the nickname rules accept what the web game refuses")
 
 
+## Procurement and Form 38A on the floor after the visits (its art is in, so a start builds a race).
+func _procurement() -> void:
+	var kept := {}
+	_floor.remember.connect(func(k: String, v: Variant) -> void: kept[k] = v)
+	if (Garage.data().get("ratings", []) as Array).size() != 240 or Garage.ratings(8, 0, 0).size() != 4:
+		_fails.append("Procurement's ratings table is not 10 drivers x 6 chairs x 4 kits")
+	_floor.prefs = {"chair3d_balance": 3000}
+	var g: Control = _floor.garage
+	g.open(_floor._wallet())
+	g.press("tab1")
+	g.press("opt4")  # Partner Reserve, 4200: too dear
+	g.press("equip")
+	g.press("equip")
+	if kept.has("chair3d_setup") or _floor.chair == 4:
+		_fails.append("Procurement sold a chair the balance cannot pay")
+	g.press("opt3")  # Audit Sprint, 2500
+	g.press("equip")
+	if kept.has("chair3d_setup"):
+		_fails.append("Procurement bought a chair without CONFIRM")
+	g.press("equip")
+	var setup: Dictionary = kept.get("chair3d_setup", {})
+	if int(kept.get("chair3d_balance", -1)) != 500 or not 3 in (setup.get("owned", []) as Array) or _floor.chair != 3:
+		_fails.append("buying Audit Sprint for 2500 of 3000 did not keep 500, own it and equip it: %s" % kept)
+	_floor.test_drive(2, 5, 3)
+	if _floor.race == null or not _floor.race.trial or _floor.race.player().chair != 5:
+		_fails.append("the test drive does not race the look alone")
+	_floor._end_test()
+	if _floor.mode != "cup" or not g.visible or int(g.look.get("chair", -1)) != 5:
+		_fails.append("the test drive did not end back in Procurement on the look")
+	g.visible = false
+	_floor.sheet.show_for("", {}, "Lunch Fairy", false)
+	_floor.sheet._code.text = WEB_CODE
+	_floor.sheet.press("go")
+	if _floor.mode != "appeal" or int(_floor.goal.get("ms", 0)) != 20000:
+		_fails.append("Form 38A did not start the Appeal against the colleague's code")
+
+
 func _finish() -> void:
 	if _t > LIMIT_S:
 		_fails.append("the visit did not end within %d s (phase %d)" % [int(LIMIT_S), _floor.phase])
@@ -256,6 +297,7 @@ func _finish() -> void:
 	else:
 		_modes()
 		_result = _results[0]
+	_procurement()
 	if _phase_at_finish != Floor.Phase.COAST:
 		_fails.append("finished fired in phase %d, not before the card" % _phase_at_finish)
 	if not _saw_menu_after:

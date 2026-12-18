@@ -932,8 +932,11 @@ func _visit_finished(r: Dictionary) -> void:
 		return
 	_race_open = false
 	if _floor_no == 38 and str(r.get("mode", "cup")) != "cup":
-		_floor38_solo(r)
+		if str(r.get("mode", "")) != "test":  # a test drive keeps nothing
+			_floor38_solo(r)
 		return
+	if _floor_no == 38 and bool(r.get("finished", false)):
+		_floor38_credit(int(r.get("bonus", 0)))
 	if _after:
 		_after_finished(r)
 		return
@@ -1407,6 +1410,18 @@ func _floor38_best() -> float:
 		return INF
 	var t: float = float(wallet.call("best_time", record_keys("floor38")[0]))
 	return t if t > 0.0 else INF
+
+
+## Circle Back's Procurement credits (main.js: `settings.balance += r.stats.bonus` for a finished cup
+## race): kept in [keep] "chair3d_balance" and handed to the floor at once.
+func _floor38_credit(bonus: int) -> void:
+	if bonus <= 0 or wallet == null:
+		return
+	var k := _keep(wallet)
+	var balance := int(k.get("chair3d_balance", 0)) + bonus
+	wallet.call("keep_set", "chair3d_balance", balance)
+	if floor3d != null:
+		floor3d.prefs["chair3d_balance"] = balance
 
 
 ## Circle Back's kept choices (floor.gd `remember`): only keys under "chair3d_", into [keep], saved now.

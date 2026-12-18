@@ -32,6 +32,7 @@ const Ghost := preload("res://scripts/chair3d/ghost.gd")
 const Words := preload("res://scripts/chair3d/words.gd")
 const AppealSheet := preload("res://scripts/chair3d/appeal_sheet.gd")
 const Appeal := preload("res://scripts/chair3d/appeal.gd")
+const Garage := preload("res://scripts/chair3d/garage.gd")
 
 enum Phase {OFF, MENU, COUNT, RACE, COAST, CARD, PAUSED}
 
@@ -68,6 +69,10 @@ var ghost := PackedByteArray()
 var ghost_t := INF
 ## Form 38A (appeal_sheet.gd), over the menu or an Appeal's card.
 var sheet: Control
+## Procurement (garage.gd), over the lobby.
+var garage: Control
+## The garage look a test drive rides ({} none): its 18 s end back in Procurement (main.js `testSetup`).
+var _testing := {}
 ## The kept choices from the host ([keep] "chair3d_*": name, alias, duel, the garage's picks).
 var prefs := {}
 ## The cup's rivals: Two challengers (sim `duel`) instead of the standard field.
@@ -156,6 +161,10 @@ func _build() -> void:
 	hud.view = self
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(hud)
+	garage = Garage.new()
+	garage.view = self
+	garage.set_anchors_preset(Control.PRESET_FULL_RECT)
+	garage.visible = false
 	sheet = AppealSheet.new()
 	sheet.view = self
 	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -166,6 +175,7 @@ func _build() -> void:
 	menu.visible = false
 	_root.add_child(menu)
 	_root.add_child(sheet)
+	_root.add_child(garage)
 
 
 ## Starts loading the art while the lift panel offers floor 38 (chair_race.gd), so the lobby is usually
@@ -186,6 +196,10 @@ func open() -> void:
 	SharedArt.request_all()
 	_loading = not SharedArt.ready()
 	menu.loading = SharedArt.poll() if _loading else -1.0
+	var setup := Garage.equipped(_wallet())
+	rider_id = int(setup["id"])
+	chair = int(setup["chair"])
+	kit = int(setup["kit"])
 	if not _loading:
 		_show_lobby()
 	menu.rider_id = rider_id
@@ -257,6 +271,8 @@ func _drop_lobby() -> void:
 		menu.visible = false
 	if sheet != null:
 		sheet.visible = false
+	if garage != null:
+		garage.visible = false
 
 
 ## A race begins: a fresh grid, the countdown, then GO. `again` is a rematch from the card.
@@ -277,6 +293,9 @@ func start(seed_value := 0, again := false) -> void:
 	var trial := mode != "cup"
 	if mode == "appeal":
 		race = Race.new({"id": 0, "chair": 0, "kit": 0, "seed": APPEAL_SEED, "trial": true, "appeal": true})
+	elif mode == "test":
+		race = Race.new({"id": int(_testing["id"]), "chair": int(_testing["chair"]), "kit": int(_testing["kit"]),
+				"seed": int(Garage.data().get("test_seed", 2008)), "trial": true, "cupHandling": true})
 	else:
 		race = Race.new({"id": rider_id, "chair": 0 if trial else chair, "kit": 0 if trial else kit,
 				"seed": seed, "trial": trial, "duel": duel and not trial})
@@ -474,6 +493,9 @@ func _advance(dt: float) -> void:
 ## exact time between the ticks, and its gap to the colleague's split).
 func _tick() -> void:
 	var me: RefCounted = race.player()
+	if mode == "test" and race.time >= float(Garage.data().get("test_s", 18.0)) and phase == Phase.RACE:
+		_end_test()
+		return
 	if _recorder != null and me.finish <= 0.0:
 		_recorder.add(me, race.time)
 	if race.appeal and me.splits.size() < SECTORS.size():
@@ -575,7 +597,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if k.echo:
 			return
 		var code := k.physical_keycode if k.physical_keycode != 0 else k.keycode
-		if sheet != null and sheet.visible:
+		if (sheet != null and sheet.visible) or (garage != null and garage.visible):
 			return  # Form 38A's fields take the keys
 		if phase == Phase.MENU:
 			if k.pressed:
@@ -682,6 +704,9 @@ func _poll_pad() -> void:
 ## the Appeal just run to send), "garage" (Procurement), "board" (the Promotion List).
 func _sheet(what: String) -> void:
 	match what:
+		"garage":
+			menu.visible = false  # Procurement takes the menu's place, the lobby's figure shows the look
+			garage.open(_wallet())
 		"appeal":
 			var lap := {}
 			if phase == Phase.CARD and race != null and race.appeal:
@@ -717,8 +742,79 @@ func set_duel(on: bool) -> void:
 	remember.emit("chair3d_duel", on)
 
 
+## The kept setup and wallet (Procurement): {id, chair, kits {chair: kit}, owned, balance}.
+func _wallet() -> Dictionary:
+	var w: Dictionary = (prefs.get("chair3d_setup", {}) as Dictionary).duplicate(true)
+	w["id"] = int(w.get("id", DENIS))
+	w["chair"] = int(w.get("chair", 0))
+	if not w.has("kits"):
+		w["kits"] = {}
+	var owned: Array = []
+	for c: Variant in w.get("owned", Garage.data().get("owned", [0, 1, 2])):
+		owned.append(int(c))
+	w["owned"] = owned
+	w["balance"] = int(prefs.get("chair3d_balance", 0))
+	return w
+
+
+## Procurement's look shown on the lobby's figure (garage.gd `inspect`).
+func look_at(id: int, chair_no: int) -> void:
+	if lobby != null:
+		lobby.seat(id, chair_no)
+
+
+## Procurement's EQUIP / BUY & EQUIP (allocation.js `equip`): one coherent record, the cost paid from the
+## race bonus balance; the menu's tag and the next cup race use it.
+func equip(id: int, chair_no: int, kit_no: int, cost: int) -> void:
+	var w := _wallet()
+	var balance := int(w["balance"]) - cost
+	if balance < 0:
+		return
+	var owned: Array = w["owned"]
+	if not chair_no in owned:
+		owned.append(chair_no)
+	(w["kits"] as Dictionary)[str(chair_no)] = kit_no
+	var setup := {"id": id, "chair": chair_no, "kits": w["kits"], "owned": owned}
+	prefs["chair3d_setup"] = setup
+	remember.emit("chair3d_setup", setup)
+	if cost > 0:
+		prefs["chair3d_balance"] = balance
+		remember.emit("chair3d_balance", balance)
+	rider_id = id
+	chair = chair_no
+	kit = kit_no
+	sheet_closed()
+	if lobby != null:
+		lobby.seat(rider_id, chair)
+	if menu != null:
+		menu.rider_id = rider_id
+		menu.chair = chair
+		menu.queue_redraw()
+
+
+## Procurement's TEST DRIVE: 18 s alone with the look (cup handling, the web game's seed), then back.
+func test_drive(id: int, chair_no: int, kit_no: int) -> void:
+	_testing = {"id": id, "chair": chair_no, "kit": kit_no}
+	mode = "test"
+	start(0, false)
+
+
+## The test drive's end (its 18 s, or LEAVE from its pause): back to the menu with Procurement open on it.
+func _end_test() -> void:
+	mode = "cup"
+	var look := _testing
+	open()
+	_testing = {}
+	_sheet("garage")
+	if not look.is_empty():
+		garage.look = look.duplicate()
+		garage.pinned = look.duplicate()
+		garage._show()
+
+
 func sheet_closed() -> void:
 	if menu != null and phase == Phase.MENU:
+		menu.visible = true
 		menu.queue_redraw()
 
 
@@ -737,11 +833,8 @@ func press(what: String) -> void:
 			"leave":
 				leave()
 			"prev", "next":
-				rider_id = posmod(rider_id + (1 if what == "next" else -1), 10)
-				if lobby != null:
-					lobby.seat(rider_id, chair)
-				menu.rider_id = rider_id
-				menu.queue_redraw()
+				# The tag's arrows cycle the driver: Procurement's Driver tab in one step (allocation.js `cycle`).
+				equip(posmod(rider_id + (1 if what == "next" else -1), 10), chair, kit, 0)
 		return
 	device = "touch"
 	if what == "menu":
@@ -757,6 +850,8 @@ func press(what: String) -> void:
 			pause()
 	elif what == "resume":
 		resume()
+	elif what == "leave" and mode == "test":
+		_end_test()
 	elif what == "leave":
 		leave()
 	elif what == "again":
