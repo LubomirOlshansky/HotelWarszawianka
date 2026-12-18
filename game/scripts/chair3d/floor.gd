@@ -279,6 +279,8 @@ func leave() -> void:
 
 
 func _close() -> void:
+	_loading = false
+	_start_after = []
 	_drop_lobby()
 	Sfx.release("chairs3d")
 	Sfx.scene_hold("chairs3d", false)

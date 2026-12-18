@@ -29,12 +29,17 @@ static var main_loads := 0
 ## so the pool fills; a load on a worker thread waits for each mesh's pipelines before the next mesh, so the
 ## pool is empty again when the next shader compiles. One file at a time, without sub-threads: parallel
 ## loads would fill the pool again (the first fix's try, the same freeze).
+# WORKAROUND(arch): the worker-thread loader exists for Godot 4.7.2's deadlock; at Godot 4.8 the art can load
+# on the main thread again (tech-debt TD-50).
 static func request_all() -> void:
 	if _asked != "":
 		return
 	for f in FILES:
 		var path := ART + f + ".scn"
-		if _held.has(path) or not ResourceLoader.exists(path):
+		if _held.has(path):
+			continue
+		if not ResourceLoader.exists(path):
+			_held[path] = null  # a missing file is counted in, so the loading bar never waits on it
 			continue
 		if ResourceLoader.load_threaded_request(path, "PackedScene", false) == OK:
 			_asked = path

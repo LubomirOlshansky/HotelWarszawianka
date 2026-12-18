@@ -7,3 +7,6 @@
 - found: the same 4.7.2 deadlock can hit any 3D scene the game loads on the main thread, or loads in parallel with sub-threads (the sector preload asks with sub-threads). Upgrading to Godot 4.8 (released 2026-12-10, with the fix) or a patched 4.7 template removes it everywhere: a decision for F (parked question 2026-12-18-godot-48-deadlock).
 - A56 (SM-A566B), floor 38 with the test pilot: Medium p50 16.67 ms, p95 20.2 ms, up to 477 draws; Low p50 33.33 ms (its 30 fps cap), p95 33.8 ms, up to 508 draws; the art in 1.3 to 1.5 s after arriving, the race's stage in 0.7 s; the whole visit (lobby, race, payslip, menu, lift down, back to the city) on both.
 - dev: `--chairs=...:off:a+b` turns 3D features off to find what a phone chokes on (msaa, shadow, fog, cloth, anim, view, and the parts floor, office, city, dynamic, props); with `:bot` floor.gd prints a heartbeat every 120 frames and the stage's build steps.
+
+## Decisions
+- none: the worker-thread loader is local to Circle Back's own art owner and marked as a workaround (TD-50, until Godot 4.8); the project-wide choice (Godot 4.8 or a patched 4.7 template) is parked in docs/questions/2026-12-18-godot-48-deadlock.md and gets an ADR when F picks
