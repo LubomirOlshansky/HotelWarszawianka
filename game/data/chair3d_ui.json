@@ -639,6 +639,22 @@
   "restart": [
    "Od nowa",
    "Restart"
+  ],
+  "final_standings": [
+   "Wyniki",
+   "Final standings"
+  ],
+  "external_consultant": [
+   "Konsultant zewnętrzny",
+   "AI"
+  ],
+  "annual_bonus": [
+   "Premia roczna",
+   "Annual bonus"
+  ],
+  "return_to_review": [
+   "Wróć do oceny",
+   "Return to review"
   ]
  },
  "lists": {

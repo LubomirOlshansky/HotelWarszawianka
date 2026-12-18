@@ -110,6 +110,8 @@ var phase := Phase.OFF
 var count := 0.0
 var seed := 0
 var result: Dictionary = {}
+## The card's Final standings sheet is up (ui.js `standings`).
+var standings := false
 ## The fastest floor 38 lap on this phone (the host's records), shown on the menu's board.
 var best_lap := INF
 var lobby: Node3D
@@ -303,6 +305,7 @@ func _drop_lobby() -> void:
 
 ## A race begins: a fresh grid, the countdown, then GO. `again` is a rematch from the card.
 func start(seed_value := 0, again := false) -> void:
+	standings = false
 	if _root == null:
 		_build()
 	if not SharedArt.ready():
@@ -1011,6 +1014,9 @@ func press(what: String) -> void:
 	if what == "menu":
 		if phase == Phase.CARD:
 			open()
+		return
+	if what == "standings" and phase == Phase.CARD:
+		standings = not standings
 		return
 	if what == "restart" and phase == Phase.PAUSED:
 		start(seed, true)  # ui.js `restart`: the same race again

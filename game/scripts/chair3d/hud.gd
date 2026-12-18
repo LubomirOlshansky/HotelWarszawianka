@@ -319,8 +319,13 @@ func _draw() -> void:
 		_centre("GO!", size.y * .5, 110, GOLD, INK)
 	elif phase == view.Phase.PAUSED:
 		_pause_sheet()
+	elif phase == view.Phase.CARD and view.standings:
+		_standings(race, me)
 	elif phase == view.Phase.CARD:
 		_result_card(race, me)
+		if not race.trial:
+			# ui.js: the review's "Final standings" (the card itself is the reel thread's).
+			_pad_rect("standings", Rect2(size.x * .5 - 90 * _k, 362 * _k, 180 * _k, 24 * _k), Words.w("final_standings") + "  ›", PAPER, INK, 12)
 
 
 ## The countdown's rival memo (broadcast.js): the nearest rival and what to watch for, while count > 1.1.
@@ -717,6 +722,41 @@ func _portrait(id: int) -> Texture2D:
 		var path := "res://art/chair3d/portraits/p%d.jpg" % id
 		_faces[id] = load(path) if ResourceLoader.exists(path) else null
 	return _faces[id]
+
+
+## Final standings (ui.js `standings`): your laps, every finisher in order with their time, the external
+## consultants marked, and the annual bonus by feat.
+func _standings(race: RefCounted, me: RefCounted) -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, .5))
+	var r := Rect2(size.x * .5 - 230 * _k, 22 * _k, 460 * _k, 346 * _k)
+	draw_rect(r, PAPER)
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 5 * _k)), INK)
+	var x := r.position.x + 22 * _k
+	var y := r.position.y + 34 * _k
+	_text(Words.w("final_standings"), Vector2(x, y), 18, INK, _bold)
+	y += 22 * _k
+	_text("  ·  ".join(Array(me.laps).map(func(t: float) -> String: return clock_text(t))), Vector2(x, y), 12, MUTED, _font)
+	y += 22 * _k
+	var rows: Array = race.order if not race.order.is_empty() else race.riders
+	for i in rows.size():
+		var k: RefCounted = rows[i]
+		if k == me:
+			draw_rect(Rect2(x - 8 * _k, y - 15 * _k, r.size.x - 28 * _k, 20 * _k), Color(GOLD, .45))
+		_text("%d.  %s" % [i + 1, str(PEOPLE[k.id][0])], Vector2(x, y), 13, INK, _bold)
+		if k != me:
+			_text(Words.w("external_consultant"), Vector2(x + 170 * _k, y), 10, MUTED, _font)
+		_text_right(clock_text(k.finish) if k.finish > 0.0 else "—", Vector2(r.end.x - 22 * _k, y), 13, INK)
+		y += 20 * _k
+	y += 8 * _k
+	_text(Words.w("annual_bonus"), Vector2(x, y), 13, INK, _bold)
+	y += 18 * _k
+	var feats: Array = []
+	var awards: Dictionary = me.stats.get("awards", {})
+	for feat: String in awards:
+		feats.append("%s +%d %s" % [Words.named("awards", feat), int(awards[feat]), Words.w("pln")])
+	draw_multiline_string(_font, Vector2(x, y), "  ·  ".join(feats) if not feats.is_empty() else "—", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 44 * _k, int(11 * _k), 2, INK)
+	var bw := 200 * _k
+	_pad_rect("standings", Rect2(r.get_center().x - bw * .5, r.end.y - 52 * _k, bw, 40 * _k), Words.w("return_to_review"), INK, GOLD, 15)
 
 
 func _pad_rect(pad: String, r: Rect2, label: String, fg: Color, bg: Color, px: int) -> void:
