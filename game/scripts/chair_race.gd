@@ -253,7 +253,7 @@ static func parse(flag: String) -> Dictionary:
 		var k := parts[i]
 		var v := parts[i + 1] if i + 1 < parts.size() else ""
 		match k:
-			"bot", "hold", "night", "skins", "book":
+			"bot", "hold", "night", "skins", "book", "trial":
 				out[k] = true
 				i += 1
 				continue
@@ -1406,7 +1406,8 @@ func _start_floor38() -> void:
 	floor3d.best_lap = _floor38_best()
 	floor3d.after_hours = _after
 	floor3d.prefs = _floor38_prefs()
-	floor3d.mode = "trial" if _after else "cup"
+	floor3d.mode = "trial" if _after or bool(_opts.get("trial", false)) else "cup"
+	floor3d.auto_runs = 2 if bool(_opts.get("trial", false)) and floor3d.auto != "" else 1  # the ghost bench: off, then on
 	floor3d.ghost = _ghost38().from_text(str(_keep(wallet).get(ghost_key("floor38"), ""))) if wallet != null else PackedByteArray()
 	var tt: float = float(wallet.call("best_time", ah_key("floor38"))) if wallet != null else -1.0
 	floor3d.ghost_t = tt if tt > 0.0 and not floor3d.ghost.is_empty() else INF

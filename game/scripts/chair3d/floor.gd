@@ -68,6 +68,10 @@ var mode := "cup"
 ## The Time Trial's ghost to race (ghost.gd bytes, the host's saved best; empty none) and its time.
 var ghost := PackedByteArray()
 var ghost_t := INF
+## A test pilot's races in one visit (`--chairs=...:trial` runs two: the second races the first's ghost, the
+## phone bench with the ghost off then on); `_auto_done` counts the starts.
+var auto_runs := 1
+var _auto_done := 0
 ## Form 38A (appeal_sheet.gd), over the menu or an Appeal's card.
 var sheet: Control
 ## Procurement (garage.gd), over the lobby.
@@ -298,6 +302,7 @@ func start(seed_value := 0, again := false) -> void:
 		_start_after = [seed_value, again]
 		return
 	seed = seed_value if seed_value != 0 else randi() % 1000000 + 1
+	_auto_done += 1
 	_again = again or _raced
 	_raced = true
 	_drop_lobby()
@@ -490,7 +495,7 @@ func _menu_step(dt: float) -> void:
 		var aspect := _vp.size.x / maxf(1.0, float(_vp.size.y))
 		lobby.step(dt, aspect)
 	if auto != "" and _menu_t >= AUTO_MENU_S:
-		if _raced:
+		if _raced and _auto_done >= auto_runs:
 			leave()
 		else:
 			start(0, false)
