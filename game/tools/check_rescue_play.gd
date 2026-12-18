@@ -145,7 +145,7 @@ class RescueHud extends Fakes.Hud:
 		super.hide_status()
 		record.append("status down | " + snap())
 
-	func toast(a: String, b := "", _priority := 2, objective_id := "") -> void:
+	func toast(a: String, b := "", _priority := 2, objective_id := "", _resume_reading := false) -> void:
 		super.toast(a, b, _priority, objective_id)
 		record.append("toast %s | %s | %s" % [a, b, snap()])
 

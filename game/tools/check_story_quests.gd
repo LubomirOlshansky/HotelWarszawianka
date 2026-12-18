@@ -553,13 +553,16 @@ func _owed_greeting(world: Node3D) -> void:
 		var s := Story.new()
 		s.hud = hud
 		s.wallet = wallet
-		s.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]
+		var vehicle_state: Array = [Vector3.ZERO, 0.0, false]
+		var vehicle := func() -> Array: return vehicle_state
+		s.vehicle = vehicle
 		s.free_now = func() -> bool: return not hud.card_showing()
 		var call := func() -> bool:
 			rang[0] += 1
 			return act.ring()
-		s.add({"id": "boat", "pl": "Łódź", "en": "Boat", "who": ["Szymek", "Szymek"], "at": Vector2.ZERO,
-				"call": call, "meet_owner": act})
+		var boat: Dictionary = {"id": "boat", "pl": "Łódź", "en": "Boat", "who": ["Szymek", "Szymek"],
+				"at": Vector2.ZERO, "call": call, "meet_owner": act}
+		s.add(boat)
 		s.setup(world)
 		s.mark_result("meet", false)
 		_expect("Szymek is owed before the walk-up", s.owes() and s.owed == "boat")
@@ -580,14 +583,34 @@ func _owed_greeting(world: Node3D) -> void:
 			reopened.intro[key] = cfg.get_value("intro", key)
 		for key: String in (cfg.get_section_keys("keep") if cfg.has_section("keep") else PackedStringArray()):
 			reopened.keep[key] = cfg.get_value("keep", key)
-		s.owed_tick(Story.OWED_CALL + 1.0, false, false)
+		s._beacon.free()
+		s.free()
+		s = Story.new()
+		s.hud = hud
 		s.wallet = reopened
-		s._seen = -1
-		s.owed = ""
+		s.vehicle = vehicle
+		s.free_now = func() -> bool: return not hud.card_showing()
 		act.wallet = reopened
+		s.add(boat)
+		s.setup(world)
+		s.owed_tick(0.0, true, false)  # Main restores call priority before the first world tick.
+		s.step()
 		s.owed_tick(Story.OWED_CALL + 1.0, false, false)
-		_expect("the dismissed greeting survives reopening and leaves a manual call",
-				rang[0] == 0 and not s.owes() and Story.StoryArc.presented(reopened.intro, "boat") and s.playable("boat"))
+		_expect("the dismissed greeting stays quiet after Continue inside the ring",
+				not hud.card_showing() and rang[0] == 0 and not s.owes()
+				and Story.StoryArc.presented(reopened.intro, "boat"))
+		_expect("the suppressed walk-up leaves manual CALL available", s.callback("boat") and rang[0] == 1 and hud.card_is(act))
+		hud.press(1)
+		vehicle_state[0] = Vector3.RIGHT * (Story.REARM_R - 1.0)
+		s.step()
+		vehicle_state[0] = Vector3.ZERO
+		s.step()
+		_expect("returning without driving the full rearm distance keeps the walk-up quiet", not hud.card_showing())
+		vehicle_state[0] = Vector3.RIGHT * (Story.REARM_R + 1.0)
+		s.step()
+		vehicle_state[0] = Vector3.ZERO
+		s.step()
+		_expect("the friend walks up after leaving the rearm radius and returning", hud.card_is(s))
 		s._beacon.free()
 		s.free()
 		act.free()

@@ -522,9 +522,12 @@ static func moving_time(words: int) -> float:
 	return maxf(2.5, 0.5 + words / 3.5) * Access.text_scale
 
 
-## Persistent instructions have no reading timeout. Their owner retires them on success.
+## Objectives normally stay up until their owner retires them. A timed objective keeps its
+## renderer's remaining display time if a higher-priority caption interrupts it.
 static func hold(q: Dictionary, parked: float, fades: float) -> float:
-	if q.persistent:
+	if q.has("reading_left"):
+		return float(q.reading_left)
+	if q.persistent and not q.get("resume_reading", false):
 		return INF
 	return moving_time(q.words) + fades if q.moving else parked
 

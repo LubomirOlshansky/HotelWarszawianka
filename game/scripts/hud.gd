@@ -2387,10 +2387,11 @@ func find_toast(text: String, gloss := "") -> void:
 
 
 ## The original pair stays with the request so a language switch cannot strand an old direction.
-func toast(text: String, gloss := "", priority := Messages.INFO, objective_id := "") -> void:
+## A resumable objective toast spends its display time only while visible.
+func toast(text: String, gloss := "", priority := Messages.INFO, objective_id := "", resume_reading := false) -> void:
 	_sync_messages()
 	messages.request({"id": "toast:" + text + "\n" + gloss, "channel": "toast", "priority": priority,
-			"text_pl": text, "text_en": gloss, "objective_id": objective_id})
+			"text_pl": text, "text_en": gloss, "objective_id": objective_id, "resume_reading": resume_reading})
 
 
 ## Activities retire the instruction and the dialogue of a completed stage together.
@@ -2420,7 +2421,7 @@ func _toast_now(item: Dictionary) -> void:
 	_toast_gloss.text = gloss
 	_toast_gloss.visible = gloss != ""
 	_toast_left = _hint_left if item.id == "status_hint" else Messages.hold(item, Chatter.read_time(text), Messages.TOAST_FADE)
-	_toast_box.modulate.a = 1.0
+	_toast_box.modulate.a = clampf(_toast_left / Messages.TOAST_FADE, 0.0, 1.0) if item.has("reading_left") else 1.0
 	_toast_box.reset_size()
 	_show(_toast_box, true)
 	_mark()
@@ -8115,6 +8116,8 @@ func _render_message(item: Dictionary) -> void:
 func _end_message(item: Dictionary) -> void:
 	match item.slot:
 		"toast":
+			if item.get("resume_reading", false):
+				item.reading_left = _toast_left
 			_toast_left = 0.0
 			_toast_item = Messages.NOTHING_READY
 			_show(_toast_box, false)

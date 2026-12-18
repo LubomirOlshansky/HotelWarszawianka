@@ -2078,7 +2078,8 @@ func _reminders() -> void:
 
 
 func _pickup_toast() -> void:
-	for fast: bool in [false, true]:
+	const FRAME := 1.0 / 60.0
+	for approach: String in ["steady", "early_brake", "late_brake", "miss", "order"]:
 		var w: Wallet = _fresh()
 		First10.prepare_career(w)
 		var hud: Hud = Hud.new()
@@ -2103,12 +2104,15 @@ func _pickup_toast() -> void:
 		car.position = ring + Vector3.BACK * (First10.STAND_SOON + 2.0)
 		hud.set_speed(18)
 		g._first_win_tick({"free": true})
-		car.position = ring + Vector3.BACK * (First10.BRAKE_NEAR - 1.0)
-		if fast:
+		var early_brake := approach == "early_brake"
+		car.position = ring + Vector3.BACK * (First10.BRAKE_NEAR + 2.0)
+		car.vel = Vector3.FORWARD * 11.0
+		if early_brake:
+			car.position = ring + Vector3.BACK * (First10.BRAKE_NEAR - 1.0)
 			car.vel = Vector3.FORWARD * (Jobs.FIRST_PULL_IN_SPEED + 1.0)
 		g._first_win_tick({"free": true})
 		_expect(g.phase == "pickup" and g.fired.has("stand"), "pickup: approaching the stand issues the instruction")
-		if fast:
+		if early_brake:
 			g._lesson_frame(STEP)
 			_expect(hud.coach_up() == "brake_stand" and hud._coach_ticket.is_visible_in_tree()
 					and hud.messages.queued("toast") == 1,
@@ -2122,17 +2126,56 @@ func _pickup_toast() -> void:
 		var words: Array = FirstSteps.words("fm_pickup")
 		var expected: String = Lang.pick(str(words[0]), str(words[1]))
 		_expect(hud._toast_box.is_visible_in_tree() and hud._toast.text == expected, "pickup: the instruction is visible")
-		var survives: bool = true
-		for frame in ceili(hud._toast_left / STEP):
-			g._lesson_frame(STEP)
-			survives = survives and hud._toast_box.is_visible_in_tree() and hud._toast.text == expected and hud.lesson_step() == -1
-			hud._frame(STEP)
-		_expect(survives, "pickup: the instruction stays visible through subsequent lesson frames")
-		for frame in ceili(Messages.CAPTION_GAP / STEP) + 1:
-			hud._frame(STEP)
-			g._lesson_frame(STEP)
-		_expect(not hud._toast_box.is_visible_in_tree() and hud.lesson_step() == 1,
-				"pickup: BRAKE returns after the instruction finishes")
+		if approach in ["late_brake", "miss", "order"]:
+			for frame in 30:
+				g._lesson_frame(FRAME)
+				hud._frame(FRAME)
+			var remaining: float = hud._toast_left
+			var pickup_id: String = g._pickup_toast_id
+			car.position = ring + Vector3.BACK * (First10.BRAKE_NEAR - 1.0)
+			car.vel = Vector3.FORWARD * (Jobs.FIRST_PULL_IN_SPEED + 1.0)
+			hud.set_speed(roundi(car.vel.length() * 3.6))
+			g._first_win_tick({"free": true})
+			g._lesson_frame(FRAME)
+			_expect(hud.coach_up() == "brake_stand" and hud._coach_ticket.is_visible_in_tree(),
+					"pickup: the late braking cue is visible")
+			_expect(hud.messages.has_request(pickup_id) and not hud._toast_box.is_visible_in_tree(),
+					"pickup: late urgent braking interrupts and queues the instruction")
+			for frame in 60:
+				g._lesson_frame(FRAME)
+				hud._frame(FRAME)
+			if approach == "order":
+				g._on_first_delivery_started()
+			elif approach == "miss":
+				car.position = ring + Vector3.FORWARD * (First10.SLOW_NEAR + 1.0)
+			else:
+				car.vel = Vector3.FORWARD * 5.0
+				hud.set_speed(18)
+			g._first_win_tick({"free": true, "ordered": approach == "order"})
+			hud._frame(FRAME)
+			hud._relayout()
+			if approach == "order":
+				_expect(g.phase == "deliver" and not hud.messages.has_request(pickup_id)
+						and not hud._toast_box.is_visible_in_tree(), "pickup: delivery withdraws the queued instruction")
+			else:
+				_expect(hud.coach_up() == "" and hud._toast_box.is_visible_in_tree() and hud._toast.text == expected
+						and absf(hud._toast_left - remaining) <= FRAME + 0.001,
+						"pickup: the instruction returns with its remaining reading time after %s" % approach)
+		if approach != "order":
+			var survives: bool = true
+			for frame in ceili(hud._toast_left / STEP):
+				g._lesson_frame(STEP)
+				survives = survives and hud._toast_box.is_visible_in_tree() and hud._toast.text == expected and hud.lesson_step() == -1
+				hud._frame(STEP)
+			_expect(survives, "pickup: the instruction stays visible through subsequent lesson frames")
+			if approach == "miss":
+				car.vel = Vector3.FORWARD * 5.0
+				hud.set_speed(18)
+			for frame in ceili(Messages.CAPTION_GAP / STEP) + 1:
+				hud._frame(STEP)
+				g._lesson_frame(STEP)
+			_expect(not hud._toast_box.is_visible_in_tree() and hud.lesson_step() == 1,
+					"pickup: BRAKE returns after the instruction finishes (%s)" % approach)
 		g.free()
 		jobs.free()
 		car.free()

@@ -223,7 +223,8 @@ class Hud extends CanvasLayer:
 	func refuse_locked() -> bool:
 		return vehicle_locked
 
-	func toast(a: String, b := "", _priority := 2, _objective_id := "") -> void:  # 2 is Messages.INFO, hud.gd's default
+	# 2 is Messages.INFO, hud.gd's default.
+	func toast(a: String, b := "", _priority := 2, _objective_id := "", _resume_reading := false) -> void:
 		toasts.append(a)
 		toasts_en.append(b)
 
