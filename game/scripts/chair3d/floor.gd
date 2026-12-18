@@ -33,6 +33,7 @@ const Words := preload("res://scripts/chair3d/words.gd")
 const AppealSheet := preload("res://scripts/chair3d/appeal_sheet.gd")
 const Appeal := preload("res://scripts/chair3d/appeal.gd")
 const Garage := preload("res://scripts/chair3d/garage.gd")
+const BoardSheet := preload("res://scripts/chair3d/board_sheet.gd")
 
 enum Phase {OFF, MENU, COUNT, RACE, COAST, CARD, PAUSED}
 
@@ -71,6 +72,8 @@ var ghost_t := INF
 var sheet: Control
 ## Procurement (garage.gd), over the lobby.
 var garage: Control
+## The Promotion List (board_sheet.gd), over the menu.
+var board: Control
 ## The garage look a test drive rides ({} none): its 18 s end back in Procurement (main.js `testSetup`).
 var _testing := {}
 ## The kept choices from the host ([keep] "chair3d_*": name, alias, duel, the garage's picks).
@@ -165,6 +168,10 @@ func _build() -> void:
 	garage.view = self
 	garage.set_anchors_preset(Control.PRESET_FULL_RECT)
 	garage.visible = false
+	board = BoardSheet.new()
+	board.view = self
+	board.set_anchors_preset(Control.PRESET_FULL_RECT)
+	board.visible = false
 	sheet = AppealSheet.new()
 	sheet.view = self
 	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -176,6 +183,7 @@ func _build() -> void:
 	_root.add_child(menu)
 	_root.add_child(sheet)
 	_root.add_child(garage)
+	_root.add_child(board)
 
 
 ## Starts loading the art while the lift panel offers floor 38 (chair_race.gd), so the lobby is usually
@@ -205,6 +213,7 @@ func open() -> void:
 	menu.rider_id = rider_id
 	menu.chair = chair
 	menu.best_lap = best_lap
+	menu.laps = prefs.get("chair3d_laps", [])
 	menu.trial_best = ghost_t
 	duel = bool(prefs.get("chair3d_duel", false))
 	menu.after_hours = after_hours
@@ -273,6 +282,8 @@ func _drop_lobby() -> void:
 		sheet.visible = false
 	if garage != null:
 		garage.visible = false
+	if board != null:
+		board.visible = false
 
 
 ## A race begins: a fresh grid, the countdown, then GO. `again` is a rematch from the card.
@@ -525,6 +536,8 @@ func _finished() -> void:
 			"track": "floor38", "floor": 38, "n": race.riders.size(), "seed": seed, "again": _again,
 			"bonus": int(me.stats.get("bonus", 0)), "passes": int(me.stats.get("passes", 0)), "frames": frames(),
 			"mode": mode, "laps": me.laps.duplicate(), "splits": me.splits.duplicate(), "goal": goal}
+	if mode == "cup" and me.finish > 0.0 and me.laps.size() == 3:
+		_post_lap(roundi(best * 1000.0), int(me.chair))
 	if _recorder != null:
 		_recorder.add(me, race.time)
 		result["ghost"] = _recorder.encode()
@@ -597,7 +610,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if k.echo:
 			return
 		var code := k.physical_keycode if k.physical_keycode != 0 else k.keycode
-		if (sheet != null and sheet.visible) or (garage != null and garage.visible):
+		if (sheet != null and sheet.visible) or (garage != null and garage.visible) or (board != null and board.visible):
 			return  # Form 38A's fields take the keys
 		if phase == Phase.MENU:
 			if k.pressed:
@@ -704,6 +717,8 @@ func _poll_pad() -> void:
 ## the Appeal just run to send), "garage" (Procurement), "board" (the Promotion List).
 func _sheet(what: String) -> void:
 	match what:
+		"board":
+			board.show_rows(prefs.get("chair3d_laps", []), _my_name())
 		"garage":
 			menu.visible = false  # Procurement takes the menu's place, the lobby's figure shows the look
 			garage.open(_wallet())
@@ -740,6 +755,28 @@ func set_duel(on: bool) -> void:
 	duel = on
 	prefs["chair3d_duel"] = on
 	remember.emit("chair3d_duel", on)
+
+
+## The name the Promotion List knows you by: the nickname (Form 38A) or the driver.
+func _my_name() -> String:
+	var n := str(prefs.get("chair3d_name", ""))
+	return n if n != "" else str(Menu.NAMES[rider_id])
+
+
+## A finished cup's best lap onto the Promotion List (main.js `postLap`, `appeal.laps`): one row per name,
+## kept only when faster than that name's row, fastest first, the top 25.
+func _post_lap(lap_ms: int, chair_no: int) -> void:
+	var name := _my_name()
+	var rows: Array = (prefs.get("chair3d_laps", []) as Array).duplicate(true)
+	for row: Dictionary in rows:
+		if str(row.get("name", "")) == name and int(row.get("lap", 0)) <= lap_ms:
+			return
+	rows = rows.filter(func(row: Dictionary) -> bool: return str(row.get("name", "")) != name)
+	rows.append({"name": name, "lap": lap_ms, "chair": chair_no})
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["lap"]) < int(b["lap"]))
+	rows = rows.slice(0, BoardSheet.LIMIT)
+	prefs["chair3d_laps"] = rows
+	remember.emit("chair3d_laps", rows)
 
 
 ## The kept setup and wallet (Procurement): {id, chair, kits {chair: kit}, owned, balance}.

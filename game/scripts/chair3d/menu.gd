@@ -21,6 +21,10 @@ var rider_id := 8
 var chair := 0
 ## The fastest floor 38 lap on this phone (seconds), or INF before the first.
 var best_lap := INF
+## The Promotion List on this phone (main.js `appeal.laps`): [{name, lap (ms), chair}], fastest first;
+## the board shows the top HOME_LIMIT (104a070) and opens the whole list.
+var laps: Array = []
+const HOME_LIMIT := 5
 ## The Time Trial's best (three laps, seconds; INF none) for its button.
 var trial_best := INF
 ## After hours (21:00 on): the floor is empty and RACE is the Time Trial against the ghost (chair_race.gd).
@@ -96,15 +100,25 @@ func _draw() -> void:
 	_button(lift, Words.w("lift_down"), PAPER, INK, "leave", 13, true)
 	draw_string(_sans, Vector2(x, file.end.y - 12 * k), Words.w("floor_38_the_ucka_entrance"),
 		HORIZONTAL_ALIGNMENT_LEFT, right - x, int(9 * k), MUTED)
-	# The fastest lap on this phone.
-	var board := Rect2(size.x - 190 * k, 16 * k, 172 * k, 58 * k)
+	# The fastest laps on this phone (104a070: the top five, a tap opens the Promotion List).
+	var shown := mini(laps.size(), HOME_LIMIT)
+	var board := Rect2(size.x - 190 * k, 16 * k, 172 * k, 58 * k + maxf(0.0, shown - 1) * 13 * k)
 	draw_rect(board, PAPER)
 	draw_rect(Rect2(board.position, Vector2(board.size.x, 3 * k)), DEEP)
 	draw_string(_serif, board.position + Vector2(12, 22) * k, pl("Tablica", "Leaderboard"), HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * k), INK)
 	draw_string(_bold, board.position + Vector2(12, 34) * k, Words.w("fastest_lap_on_this_phone"),
 		HORIZONTAL_ALIGNMENT_LEFT, board.size.x - 20 * k, int(6.5 * k), INK)
-	var lap_text := Words.w("set_the_first_lap_record") if is_inf(best_lap) else _clock(best_lap)
-	draw_string(_sans, board.position + Vector2(12, 50) * k, lap_text, HORIZONTAL_ALIGNMENT_LEFT, board.size.x - 20 * k, int(9 * k), INK)
+	if shown == 0:
+		var lap_text := Words.w("set_the_first_lap_record") if is_inf(best_lap) else _clock(best_lap)
+		draw_string(_sans, board.position + Vector2(12, 50) * k, lap_text, HORIZONTAL_ALIGNMENT_LEFT, board.size.x - 20 * k, int(9 * k), INK)
+	for i in shown:
+		var row: Dictionary = laps[i]
+		var ly := board.position.y + (50 + 13 * i) * k
+		draw_string(_bold, Vector2(board.position.x + 12 * k, ly), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), MUTED)
+		draw_string(_sans, Vector2(board.position.x + 24 * k, ly), str(row.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, 90 * k, int(8.5 * k), INK)
+		draw_string(_bold, Vector2(board.end.x - 60 * k, ly), _clock(float(row.get("lap", 0)) / 1000.0), HORIZONTAL_ALIGNMENT_LEFT, -1, int(8.5 * k), INK)
+	if loading < 0.0:
+		_hits["board"] = board
 	# Who rides.
 	var tag := Rect2(size.x * .62 - 92 * k, size.y - 54 * k, 184 * k, 40 * k)
 	draw_rect(tag, DEEP)

@@ -403,6 +403,26 @@
   "back_to_setup": [
    "Wróć do ustawień",
    "Back to setup"
+  ],
+  "top_25_fastest_laps": [
+   "Top 25 · najszybsze okrążenia",
+   "Top 25 · Fastest laps"
+  ],
+  "this_device_only": [
+   "Tylko ten telefon",
+   "This device only"
+  ],
+  "finish_a_cup_first": [
+   "Ukończ puchar, żeby ustawić pierwszy rekord okrążenia.",
+   "Finish a Cup to set the first lap record."
+  ],
+  "you": [
+   "TY",
+   "YOU"
+  ],
+  "back": [
+   "Wróć",
+   "Back"
   ]
  },
  "lists": {

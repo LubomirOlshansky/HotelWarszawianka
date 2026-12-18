@@ -15,6 +15,7 @@ extends SceneTree
 ##   records the ghost of the run (ghost.gd, about HZ samples a second, the decoded run ends at the line),
 ##   a second Time Trial races that ghost (the see-through rider is drawn) and an Appeal runs one lap with
 ##   its three sector splits; the CB1 code reads a code the web game made and round-trips our own;
+## - the Promotion List (board_sheet.gd): a finished cup's best lap is posted, one fastest row per name;
 ## - Procurement (garage.gd): a locked chair is bought only after CONFIRM and only with enough credits, the
 ##   balance and the owned chairs are kept, the measured ratings table is whole; the test drive races the look
 ##   and ends back in Procurement; Form 38A turns a colleague's code into the Appeal's benchmark.
@@ -249,6 +250,16 @@ func _modes() -> void:
 
 ## Procurement and Form 38A on the floor after the visits (its art is in, so a start builds a race).
 func _procurement() -> void:
+	var laps: Array = _floor.prefs.get("chair3d_laps", [])
+	if laps.size() != 1 or int(laps[0].get("lap", 0)) != roundi(float(_results[0].get("best_lap", 0.0)) * 1000.0):
+		_fails.append("the cup's best lap is not on the Promotion List: %s" % str(laps))
+	else:
+		_floor._post_lap(int(laps[0]["lap"]) + 500, 1)  # slower, same name: kept out
+		_floor.prefs["chair3d_name"] = "Kolega"
+		_floor._post_lap(int(laps[0]["lap"]) - 500, 2)  # another name, faster: first
+		laps = _floor.prefs["chair3d_laps"]
+		if laps.size() != 2 or str(laps[0]["name"]) != "Kolega" or int(laps[1]["lap"]) != int(laps[0]["lap"]) + 500:
+			_fails.append("the Promotion List does not keep one fastest row per name, fastest first: %s" % str(laps))
 	var kept := {}
 	_floor.remember.connect(func(k: String, v: Variant) -> void: kept[k] = v)
 	if (Garage.data().get("ratings", []) as Array).size() != 240 or Garage.ratings(8, 0, 0).size() != 4:

@@ -56,6 +56,12 @@ func _init() -> void:
 		if "--menu" in OS.get_cmdline_user_args():
 			_floor.auto = ""
 			_floor.open()
+			if "--laps" in OS.get_cmdline_user_args():  # a sample Promotion List for the board's shots
+				var rows: Array = []
+				for i in 14:
+					rows.append({"name": ["Denis Litvinov", "Kolega z HR", "Lunch Fairy", "Bea Costa"][i % 4] + ("" if i < 4 else " %d" % i), "lap": 16000 + i * 377, "chair": i % 6})
+				_floor.prefs["chair3d_laps"] = rows
+				_floor.open()
 			for a in OS.get_cmdline_user_args():
 				if a.begins_with("--sheet="):  # a sheet over the menu: appeal (Form 38A), garage, board
 					_floor.press(a.trim_prefix("--sheet="))
