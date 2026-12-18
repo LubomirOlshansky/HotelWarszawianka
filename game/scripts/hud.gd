@@ -1103,6 +1103,11 @@ func _set_chip(b: Button, pl: String, en: String, min_width := 64.0) -> void:
 			font.get_string_size(en.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_LABEL)).x)
 	b.custom_minimum_size = Vector2(maxf(w + 24.0 * pt, min_width * pt), (UiKit.BUTTON_H * LEAD_TALL if b.has_meta("lead") else TOUCH) * pt)
 	b.size = b.custom_minimum_size
+	# F 18 Dec ("AKE"): a card's button sits in a row that stretches it; shrinking it to its minimum
+	# with the same minimum as before queues no re-sort, so the row must lay it out again itself.
+	var row := b.get_parent() as Container
+	if row != null:
+		row.queue_sort()
 	_mark()
 
 
