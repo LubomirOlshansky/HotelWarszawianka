@@ -318,6 +318,13 @@ func _check_first_receipt(hud: CanvasLayer, safe: Rect2, tag: String) -> void:
 				problems.append("%s: final lines need %s px above the action (body %s, scroll box %s, offset %s/%s, lines %d/%d)" % [
 						where, tail_height, body.get_global_rect(), clip, scroll.scroll_vertical, bar.max_value - bar.page,
 						body.get_visible_line_count(), body.get_line_count()])
+			# Code review 18 Dec: Kebabulo's call after the dimmed receipt must not bring the dimming back.
+			hud.hide_card()
+			hud.show_call("Kebabulo", "Kebab", Color.WHITE)
+			for i in 2:
+				await process_frame
+			if hud._card_scrim.visible:
+				problems.append("%s: a call after the dimmed receipt must not dim the city" % where)
 			jobs.courier.free()
 			jobs.free()
 			wallet.free()
