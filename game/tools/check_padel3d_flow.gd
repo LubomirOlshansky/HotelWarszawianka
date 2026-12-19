@@ -1,0 +1,278 @@
+extends SceneTree
+## An evening at the 3D padel club, played by touching the buttons: title and its views, the
+## introduction, a match to its end, pause, replay, result, highlight, rematch, the ball machine, the
+## target challenge and back to the city. Guards that every stage leads to the next, that a pause
+## stops the clock, that a replay changes nothing in the match, that each match is reported once, and
+## that nothing is left behind on the audio server. Then the first-time lesson: a first visit opens it,
+## every step has its words for touch, keys and pad in both languages, Skip and the last step both save
+## that it was seen and lead to the club, and How to play brings it back.
+##   godot --headless --path game --fixed-fps 30 --script res://tools/check_padel3d_flow.gd -- --nosave
+## With --shots=DIR (and a window) it saves a picture of every stage instead of hurrying.
+
+const Match := preload("res://scripts/padel3d/match3d.gd")
+
+var _m: Match
+var _bad := 0
+var _shots := ""
+var _size := Vector2i(1688, 780)
+var _ended := 0
+var _left := 0
+
+
+## The padel art in, the way padel_door.gd waits for it in the game: worker-thread loads through
+## threaded_art.gd, so nothing here loads on the main thread (the 4.7.2 shader-lock deadlock).
+func _art_in() -> void:
+	var art := preload("res://scripts/threaded_art.gd")
+	var files: PackedStringArray = preload("res://scripts/padel_door.gd").ART_3D
+	art.request(files)
+	while not art.ready(files):
+		art.poll(files)
+		await process_frame
+
+
+func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shots="):
+			_shots = a.get_slice("=", 1)
+		elif a.begins_with("--size="):
+			_size = Vector2i(int(a.get_slice("=", 1).get_slice("x", 0)), int(a.get_slice("=", 1).get_slice("x", 1)))
+	_go.call_deferred()
+
+
+func _go() -> void:
+	await _art_in()
+	root.size = _size
+	var buses := AudioServer.bus_count
+	_m = Match.new()
+	root.add_child(_m)
+	_m.finished.connect(func(_a: int, _b: int, _s: Dictionary) -> void: _ended += 1)
+	_m.done.connect(func(_a: int, _b: int, _s: Dictionary) -> void: _left += 1)
+	_m.enter({"menus": true, "seed": 5, "touch": true, "auto_play": true, "stay_on": true, "quality": 2,
+		"indoor": "--hall" in OS.get_cmdline_user_args()})
+	await _wait(1.0)
+	_is("title", &"title", &"title")
+	await _shot("1-title")
+	_fingers("title")
+	# The side screens of the club: each opens, shows only fingertip-sized buttons and closes again.
+	for side: Array in [[&"venues", &"back", "1b-venues"], [&"settings", &"done", "1c-settings"], [&"help", &"done", "1d-help"]]:
+		await _tap(side[0])
+		_is("%s opens" % side[0], &"title", side[0])
+		await _wait(0.3)
+		await _shot(side[2])
+		_fingers(String(side[0]))
+		await _tap(side[1])
+		_is("%s closes" % side[0], &"title", &"title")
+	await _tap(&"camera")
+	await _shot("2-sideline")
+	await _tap(&"camera")
+	await _shot("3-club")
+	await _tap(&"camera")
+	await _tap(&"match")
+	await _tap(&"tiebreak")
+	await _shot("4-match")
+	await _tap(&"start")
+	_is("introduction", &"intro", &"intro")
+	await _wait(0.8)
+	await _shot("5-intro")
+	await _tap(&"skip")
+	_is("skipped", &"play", &"none")
+	await _until(func() -> bool: return _m.sim.rally_hits >= 4, 60.0)
+	await _shot("6-play")
+	_m.toggle_pause()
+	_is("pause", &"pause", &"pause")
+	var tick := _m.sim.tick
+	var ball := _m.sim.ball.position
+	await _wait(0.5)
+	await _shot("7-pause")
+	_want(_m._menus.scroll_max() == 0.0, "Pause scrolls: its actions must be one page")
+	_fingers("pause")
+	await _tap(&"replay")
+	_is("replay", &"replay", &"replay")
+	await _wait(1.5)
+	await _tap(&"freeze")
+	var held := _m._take_t
+	await _shot("8-replay")
+	_want(held > 0.5 and _m._take_t == held, "the replay did not hold still")
+	await _tap(&"replay_cam")
+	await _wait(0.5)
+	await _shot("9-replay-2")
+	await _tap(&"replay_cam")
+	await _wait(0.5)
+	await _shot("10-replay-3")
+	await _tap(&"exit")
+	_is("after the replay", &"pause", &"pause")
+	_want(_m.sim.tick == tick and _m.sim.ball.position == ball, "the match moved while it was paused")
+	await _wait(0.3)
+	await _shot("11-back")
+	await _tap(&"resume")
+	_is("resumed", &"play", &"none")
+	await _until(func() -> bool: return _m.stage == &"result", 600.0)
+	_is("result", &"result", &"result")
+	_want(_ended == 1, "the match was reported %d times" % _ended)
+	_want(_m.tally.points.x + _m.tally.points.y >= 7, "points were not counted")
+	_want(_m.tally.longest > 1 and _m.tally.your_hits > 0, "hits were not counted")
+	await _wait(0.4)
+	await _shot("12-result")
+	_fingers("result")
+	await _tap(&"analysis")
+	await _shot("13-analysis")
+	await _tap(&"highlight")
+	_is("highlight", &"replay", &"replay")
+	await _until(func() -> bool: return _m.stage == &"result", 90.0)
+	_is("highlight over", &"result", &"result")
+	await _tap(&"rematch")
+	_want(_m.sim.score.points == Vector2i.ZERO and _m.tally.longest == 0, "a rematch did not start from zero")
+	await _tap(&"skip")
+	await _wait(1.0)
+	_m.toggle_pause()
+	await _tap(&"quit")
+	_is("one tap on Leave match only asks", &"pause", &"pause")
+	await _tap(&"quit")
+	_is("left the match", &"title", &"title")
+	_want(_ended == 1, "an abandoned match was reported")
+	await _practice(&"target", "14-target", 12)
+	await _practice(&"practice", "16-machine", 20)
+	await _tap(&"leave")
+	_want(_left == 1, "back to the city was sent %d times" % _left)
+	_m.queue_free()
+	await _wait(0.3)
+	await _lesson()
+	_want(AudioServer.bus_count == buses, "audio buses were left behind")
+	print("padel3d flow: ", "OK" if _bad == 0 else "%d FAILED" % _bad)
+	# The sound server lets go of the last sounds on its own clock.
+	for i in 12:
+		OS.delay_msec(25)
+		await process_frame
+	quit(0 if _bad == 0 else 1)
+
+
+func _practice(kind: StringName, shot: String, balls: int) -> void:
+	await _tap(&"practice")
+	await _tap(kind)
+	await _tap(&"start")
+	_is("practice", &"play", &"none")
+	_want(not _m._athletes[1].visible and not _m._athletes[2].visible, "others stand on the practice court")
+	_want((_m._drill != null) == (kind == &"target") and _m._lesson == null, "%s runs the wrong drill" % kind)
+	await _until(func() -> bool: return _m.tally.fed >= 2, 30.0)
+	await _shot(shot)
+	await _until(func() -> bool: return _m.stage == &"result", 300.0)
+	_is("practice over", &"result", &"result")
+	_want(_m.tally.fed == balls, "%s fed %d balls" % [kind, _m.tally.fed])
+	_want(_m.tally.returned > 0, "no %s ball came back" % kind)
+	await _wait(0.4)
+	await _shot(shot + "-result")
+	await _tap(&"to_title")
+	_is("back at the club", &"title", &"title")
+
+
+func _tap(id: StringName) -> void:
+	await _wait(0.3)
+	_m._menus.reveal(id)
+	var rects: Dictionary = _m._menus.hit_rects()
+	if not rects.has(id):
+		_want(false, "no button '%s' on %s" % [id, _m._menus.screen()])
+		return
+	for down: bool in [true, false]:
+		var t := InputEventScreenTouch.new()
+		t.position = (rects[id] as Rect2).get_center()
+		t.pressed = down
+		Input.parse_input_event(t)
+		await process_frame
+	await _wait(0.3)
+
+
+## Every button on show has a touch area of at least 44 pt (the UI kit's HIT_MIN).
+func _fingers(what: String) -> void:
+	var u := maxf(float(_size.y) / 390.0, 0.85)
+	var rects: Dictionary = _m._menus.hit_rects()
+	_want(not rects.is_empty(), "%s shows no buttons" % what)
+	for id: Variant in rects:
+		var r: Rect2 = rects[id]
+		_want(r.size.x >= 43.5 * u and r.size.y >= 43.5 * u, "%s: '%s' is smaller than a finger (%s)" % [what, id, r.size / u])
+
+
+func _wait(seconds: float) -> void:
+	await create_timer(seconds).timeout
+	await process_frame
+
+
+func _until(ready: Callable, seconds: float) -> void:
+	var end := seconds
+	while end > 0.0 and not ready.call():
+		await process_frame
+		end -= root.get_process_delta_time()
+	_want(end > 0.0, "waited %d s for nothing" % int(seconds))
+
+
+func _is(what: String, stage: StringName, screen: StringName) -> void:
+	_want(_m.stage == stage and _m._menus.screen() == screen,
+			"%s: stage %s, screen %s" % [what, _m.stage, _m._menus.screen()])
+
+
+func _want(good: bool, why: String) -> void:
+	if not good:
+		_bad += 1
+		print("padel3d flow: ", why)
+
+
+func _shot(name: String) -> void:
+	if _shots == "":
+		return
+	await process_frame
+	RenderingServer.force_draw(false)
+	root.get_texture().get_image().save_png(_shots.path_join(name + ".png"))
+
+
+func _lesson() -> void:
+	const Lesson := preload("res://scripts/padel3d/lesson.gd")
+	var kept := {}
+	for round in 2:
+		_m = Match.new()
+		root.add_child(_m)
+		_m.keep.connect(func(k: String, v: Variant) -> void: kept[k] = v)
+		_m.enter({"menus": true, "seed": 5, "touch": true, "stay_on": true, "quality": 0, "settings": kept.duplicate()})
+		await _wait(0.5)
+		if round == 1:
+			_is("a second visit opens on the title", &"title", &"title")
+			await _tap(&"help")
+			await _tap(&"lesson")
+			_want(_m.mode == &"lesson" and _m._lesson != null, "How to play did not start the lesson again")
+			_m.queue_free()
+			await _wait(0.2)
+			break
+		_want(_m.mode == &"lesson" and _m.stage == &"play" and not _m._hud._lesson_text.is_empty(), "a first visit did not open the lesson")
+		# Every step's words in both languages for each kind of input.
+		for st: Dictionary in Lesson.STEPS:
+			for how in ["touch", "keys", "pad"]:
+				var key := "lesson_%s_%s" % [st["key"], how]
+				var row: Array = _m._menus._words.get(key, [[""]])[0]
+				_want(row.size() == 2 and str(row[0]).length() > 8 and str(row[1]).length() > 8, "no Polish and English words for %s" % key)
+		# The steps end on what the player does, one at a time.
+		var l: RefCounted = _m._lesson
+		_want(not l.struck(&"drive", 0.0, {}) and l.key() == "move", "a shot ended the moving step")
+		_want(l.walked(3.0) and l.key() == "hit", "walking did not end the moving step")
+		l.struck(&"drive", 0.9, {})
+		_want(l.key() == "hit", "a late shot counted as on time")
+		l.struck(&"drive", 0.1, {})
+		l.struck(&"drive", 0.0, {})
+		_want(l.key() == "aim", "two shots on time did not end the hitting step")
+		l.struck(&"drive", 0.0, {"aim_x": 0.8})
+		l.struck(&"drive", 0.0, {"aim_x": 0.9})
+		_want(l.key() == "aim", "aiming twice to one side ended the aiming step")
+		l.struck(&"drive", 0.0, {"aim_x": -0.7})
+		_want(l.key() == "power" and l.struck(&"drive", 0.0, {"power": 0.95}), "the aiming or power step did not end")
+		_want(not l.struck(&"drive", 0.0, {}) and l.struck(&"lob", 0.0, {}), "the lob step took a drive")
+		_want(not l.struck(&"slice", 0.0, {}) and l.struck(&"drop", 0.0, {}) and l.finished, "the drop-shot step took a slice")
+		# Skip from the card's own button: the lesson is seen and the club opens.
+		_m._lesson = Lesson.new()
+		_m._show_lesson()
+		var r: Rect2 = _m._hud.layout()["lesson_skip_hit"]
+		_want(r.size.x >= 43.5 * _m._hud.layout()["scale"] and r.size.y >= 43.5 * _m._hud.layout()["scale"], "the lesson's Skip is smaller than a finger")
+		for down in [true, false]:
+			var t := InputEventScreenTouch.new()
+			t.position = r.get_center()
+			t.pressed = down
+			_m._unhandled_input(t)
+		_want(kept.get("lesson", false) and _m.stage == &"title" and _m._hud._lesson_text.is_empty(), "Skip did not save the lesson and open the club")
+		_m.queue_free()
+		await _wait(0.2)

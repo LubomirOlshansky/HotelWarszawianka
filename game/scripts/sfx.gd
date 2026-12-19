@@ -598,6 +598,24 @@ static func world_hold(on: bool) -> void:
 			AudioServer.set_bus_mute(i, on or user_db[str(bus)] <= linear_to_db(0.001) + 0.01)
 
 
+## A bus of a scene's own (the 3D padel court's: one a side of the court, the hall's echo), sending
+## to `to` with `effects` on it; `drop_scene_bus` takes it away again when the scene ends.
+static func add_scene_bus(called: StringName, to: StringName, effects: Array[AudioEffect] = []) -> void:
+	drop_scene_bus(called)
+	AudioServer.add_bus()
+	var i := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(i, called)
+	AudioServer.set_bus_send(i, to)
+	for e in effects:
+		AudioServer.add_bus_effect(i, e)
+
+
+static func drop_scene_bus(called: StringName) -> void:
+	var i := AudioServer.get_bus_index(called)
+	if i > 0 and not BUSES.has(String(called)):
+		AudioServer.remove_bus(i)
+
+
 static func set_levels(master: float, music: float, effects: float) -> void:
 	var levels := {"Master": master, "Music": music, "SFX": effects, "Ambience": effects, "Voice": effects, "Scene": effects}
 	for bus in levels:

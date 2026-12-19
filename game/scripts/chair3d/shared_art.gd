@@ -7,80 +7,44 @@ extends RefCounted
 
 ## Where the packed art lives, and every file of it the floor draws (the lobby, the race's parts, ten
 ## employees, six chairs).
+const Art := preload("res://scripts/threaded_art.gd")
 const ART := "res://art/chair3d/"
 const FILES: PackedStringArray = ["lobby", "floor", "office", "city", "dynamic", "props",
 	"rider_0", "rider_1", "rider_2", "rider_3", "rider_4", "rider_5", "rider_6", "rider_7", "rider_8", "rider_9",
 	"chair_0", "chair_1", "chair_2", "chair_3", "chair_4", "chair_5"]
 
-## The files loaded so far, held for the rest of the game (about 8 MB of meshes; loading them again
-## would compile their shaders again).
-static var _held := {}
-## The file loading now on a worker thread ("" when none).
-static var _asked := ""
-## Loads that ran on the main thread (`scene` before `poll` finished): check_chair3d_flow wants none.
-static var main_loads := 0
+## Every file as a path, for threaded_art.gd.
+static var _paths := PackedStringArray()
 
 
-## Starts loading the art on a worker thread, one file at a time. Godot 4.7.2's Mobile renderer can deadlock
-## while a scene loads (godotengine/godot#123060, fixed in 4.8 by #123312; the A56 froze on floor 38 on
-## 2026-12-18): building a mesh's pipelines holds the renderer's shader lock while it waits for a new shader
-## to compile, and when the worker pool is full of pipeline compiles, which wait on that same lock, the
-## shader compile never gets a thread. A load on the main thread queues every mesh's pipelines and moves on,
-## so the pool fills; a load on a worker thread waits for each mesh's pipelines before the next mesh, so the
-## pool is empty again when the next shader compiles. One file at a time, without sub-threads: parallel
-## loads would fill the pool again (the first fix's try, the same freeze).
-# WORKAROUND(arch): the worker-thread loader exists for Godot 4.7.2's deadlock; at Godot 4.8 the art can load
-# on the main thread again (tech-debt TD-50).
+## Starts loading the art in the background: the game's one loader (threaded_art.gd, a worker thread, one file
+## at a time for every 3D mode together; Godot 4.7.2's Mobile renderer can deadlock while a scene loads on the
+## main thread, godotengine/godot#123060, the A56 froze on floor 38 on 2026-12-18).
 static func request_all() -> void:
-	if _asked != "":
-		return
-	for f in FILES:
-		var path := ART + f + ".scn"
-		if _held.has(path):
-			continue
-		if not ResourceLoader.exists(path):
-			_held[path] = null  # a missing file is counted in, so the loading bar never waits on it
-			continue
-		if ResourceLoader.load_threaded_request(path, "PackedScene", false) == OK:
-			_asked = path
-		else:
-			_held[path] = null
-		return
+	Art.request(_files())
 
 
 ## Collects the file that has finished and starts the next; returns how much of the art is in, 0..1.
 static func poll() -> float:
-	request_all()
-	var part := 0.0
-	if _asked != "":
-		var progress := []
-		var status := ResourceLoader.load_threaded_get_status(_asked, progress)
-		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			part = float(progress[0]) if not progress.is_empty() else 0.0
-		else:
-			_held[_asked] = ResourceLoader.load_threaded_get(_asked) if status == ResourceLoader.THREAD_LOAD_LOADED else null
-			_asked = ""
-			request_all()
-	return 1.0 if ready() else (float(_held.size()) + part) / float(FILES.size())
+	return Art.poll(_files())
 
 
 ## True once every file is held (`poll` collects them).
 static func ready() -> bool:
-	return _asked == "" and _held.size() >= FILES.size()
+	return Art.ready(_files())
 
 
-## The packed scene `file` ("floor", "rider_3"): the held one; before `poll` has it, a main-thread load
-## that is counted in `main_loads` (the deadlock above), so the floor never asks before it is ready.
+## The packed scene `file` ("floor", "rider_3"): the held one; before `poll` has it, a main-thread load that
+## threaded_art.gd counts in `main_loads` (the deadlock above), so the floor never asks before it is ready.
 static func scene(file: String) -> PackedScene:
-	var path := ART + file + ".scn"
-	if _held.has(path):
-		return _held[path]
-	if not ResourceLoader.exists(path):
-		return null
-	main_loads += 1
-	push_warning("chair3d: %s loaded on the main thread before the floor was ready" % file)
-	_held[path] = load(path)
-	return _held[path]
+	return Art.take(ART + file + ".scn") as PackedScene
+
+
+static func _files() -> PackedStringArray:
+	if _paths.is_empty():
+		for f in FILES:
+			_paths.append(ART + f + ".scn")
+	return _paths
 
 
 ## The stage's part `root` with its placements baked into the chunk groups; returns the placements baked.

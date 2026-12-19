@@ -1,0 +1,115 @@
+## Checks the 3D padel athletes in whole matches played by the computer, tick by tick:
+## the racket face is on the ball when it is struck, a planted foot never slides, a foot never goes
+## under the court, and no joint jumps between two ticks. Run:
+##   godot --headless --path game --script res://tools/check_padel3d_athletes.gd -- --nosave
+extends SceneTree
+
+const Match3D := preload("res://scripts/padel3d/match3d.gd")
+const Athlete := preload("res://scripts/padel3d/athlete.gd")
+const TICK := 1.0 / 120.0
+const SEEDS := [3, 11, 27, 58]
+const SECONDS := 60.0
+## Metres. The ball itself is 3.35 cm in radius.
+const ON_FACE := 0.05
+const SLIDE := 0.0005
+## How far each joint may move in one tick against the player's own place: what the original's do
+## in all but one tick of ten thousand (11 cm for the body, 21 for the hands), and a little.
+const JUMP := {"pelvis": 0.14, "chest": 0.14, "head": 0.14, "hand1": 0.25, "hand-1": 0.25, "ankle1": 0.2, "ankle-1": 0.2}
+
+var _errors := PackedStringArray()
+
+
+## The padel art in, the way padel_door.gd waits for it in the game: worker-thread loads through
+## threaded_art.gd, so nothing here loads on the main thread (the 4.7.2 shader-lock deadlock).
+func _art_in() -> void:
+	var art := preload("res://scripts/threaded_art.gd")
+	var files: PackedStringArray = preload("res://scripts/padel_door.gd").ART_3D
+	art.request(files)
+	while not art.ready(files):
+		art.poll(files)
+		await process_frame
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	await _art_in()
+	var worst_hit := 0.0
+	var hits := 0
+	var most := {}
+	for seed_value: int in SEEDS:
+		var game := Match3D.new()
+		root.add_child(game)
+		game.enter({"seed": seed_value, "level": 1, "auto_play": true, "stay_on": true, "mode": &"quick"})
+		game.set_process(false)
+		var bones: Array[Skeleton3D] = []
+		for a: Athlete in game._athletes:
+			bones.append(a.find_children("*", "Skeleton3D", true, false)[0])
+		var was: Array[Dictionary] = [{}, {}, {}, {}]
+		for n in int(SECONDS / TICK):
+			var before: int = game.sim.tick
+			var phase: StringName = game.sim.phase
+			game._process(TICK)
+			if game.sim.phase == &"over":
+				break
+			for i in 4:
+				var a: Athlete = game._athletes[i]
+				var now := {"place": a.place, "side": a.side}
+				for joint: String in JUMP:
+					now[joint] = _joint(a, bones[i], joint)
+				for k in 2:
+					now["planted%d" % k] = a._feet[k].step < 0.0 and a.hop < 0.0002
+				var old := was[i]
+				was[i] = now
+				if phase == &"point" and game.sim.phase != phase or old.is_empty() or old["side"] != a.side or (old["place"] as Vector3).distance_to(a.place) > 0.3:
+					continue
+				for joint: String in JUMP:
+					var moved: float = ((now[joint] as Vector3) - a.place).distance_to((old[joint] as Vector3) - old["place"])
+					most[joint] = maxf(most.get(joint, 0.0), moved)
+					if moved > JUMP[joint]:
+						_fail("seed %d tick %d: player %d's %s jumped %.0f cm (%s, %.0f from contact)" % [seed_value, before, i, joint, moved * 100.0, a._key, a._ticks])
+				for k in 2:
+					var joint := "ankle1" if k == 0 else "ankle-1"
+					if (now[joint] as Vector3).y < Athlete.ANKLE * a.size - 0.01:
+						_fail("seed %d tick %d: player %d's %s is under the court" % [seed_value, before, i, joint])
+					if now["planted%d" % k] and old["planted%d" % k] and (now[joint] as Vector3).distance_to(old[joint]) > SLIDE:
+						_fail("seed %d tick %d: player %d's planted %s slid %.1f mm" % [seed_value, before, i, joint, (now[joint] as Vector3).distance_to(old[joint]) * 1000.0])
+				# Drawing runs one tick behind the rules, so a hit is on screen the frame after.
+				if a._struck and absf(a._ticks) < 0.5 and a._when != float(old.get("when", -1.0)):
+					now["when"] = a._when
+					var off := _face(a, bones[i]).distance_to(a._contact_world)
+					worst_hit = maxf(worst_hit, off)
+					hits += 1
+					if off > ON_FACE:
+						_fail("seed %d tick %d: player %d struck %s at %s, racket %.0f cm from the ball (before %s, swap %.2f, fade %.2f, weight %.2f)" % [seed_value, before, i, a._key, a._contact, off * 100.0, a._before, a._swap, a._fade, a._weight])
+				elif old.has("when"):
+					now["when"] = old["when"]
+		game.free()
+	if hits < 60:
+		_fail("only %d hits were seen" % hits)
+	print("  %d hits, racket at most %.1f cm off the ball" % [hits, worst_hit * 100.0])
+	for joint: String in most:
+		print("  %s moves at most %.1f cm a tick" % [joint, most[joint] * 100.0])
+	for e in _errors.slice(0, 25):
+		print("  FAIL ", e)
+	print("padel3d athletes: ", "OK" if _errors.is_empty() else "%d FAILED" % _errors.size())
+	# The sound server lets go of the last sounds on its own clock.
+	for i in 12:
+		OS.delay_msec(25)
+		await process_frame
+	quit(0 if _errors.is_empty() else 1)
+
+
+func _fail(text: String) -> void:
+	_errors.append(text)
+
+
+static func _joint(a: Athlete, b: Skeleton3D, joint: String) -> Vector3:
+	return a.transform * (b.get_bone_global_pose(b.find_bone(joint)).origin)
+
+
+static func _face(a: Athlete, b: Skeleton3D) -> Vector3:
+	var hand := b.get_bone_global_pose(b.find_bone("hand1"))
+	return a.transform * (hand * ((Athlete.FACE[a._hand] as Vector3) * a.size))

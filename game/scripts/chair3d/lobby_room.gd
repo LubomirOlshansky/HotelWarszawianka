@@ -93,6 +93,8 @@ func _ready() -> void:
 func seat(id: int, chair_no: int) -> void:
 	rider_id = id
 	chair = chair_no
+	for st: Array in _staff:
+		(st[0] as Node3D).visible = int(st[2]) != id  # nobody sits at a desk and in the front chair at once
 	if _me_key == Vector2i(id, chair_no):
 		return
 	_me_key = Vector2i(id, chair_no)

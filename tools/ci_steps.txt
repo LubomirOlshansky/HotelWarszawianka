@@ -165,7 +165,9 @@ map                  smoke
 maptrack             quick
 markers              quick
 meet                 quick
-meshq                quick
+meshq1               quick
+meshq2               quick
+meshq3               quick
 messages             quick
 metropol             quick
 mixer                quick
@@ -188,6 +190,13 @@ overrides            quick
 pacing               quick
 packs                quick
 padel                quick
+padel3dathletes      quick
+padel3dcamera        quick
+padel3dcontrols      quick
+padel3dflow          quick
+padel3dmenus         quick
+padel3dsim           quick    slow
+padeldoor            quick
 palacelights         quick
 palmtasting          quick
 panelrule            quick

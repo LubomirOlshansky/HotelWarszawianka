@@ -152,6 +152,23 @@ static func font_for(weight := 500) -> Font:
 	return f
 
 
+## Labels that draw the v2 font once in each weight, nearly clear, in the corner of `parent`: on the
+## A56 an imported font drawn with draw_string showed solid blocks until a Label had used it (14 Dec).
+## A script that paints Plex itself calls this first (check_ui_kit IMMEDIATE_FONT; phone check
+## 22zzpadelfont1 confirms it on the phone).
+static func warm_fonts(parent: Node, weights: Array) -> void:
+	for w: int in weights:
+		var l := Label.new()
+		# Polish letters by code point: glyphs to load, not words to translate.
+		l.text = "Aa0" + String.chr(0x0105) + String.chr(0x0119)
+		l.add_theme_font_override("font", font_for(w))
+		l.add_theme_font_size_override("font_size", 14)
+		l.modulate = Color(1, 1, 1, 0.02)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.position = Vector2(-2.0, -2.0)
+		parent.add_child(l)
+
+
 ## The title font (Pixelify Sans, OFL, game/fonts/title with its licence; Polish and Ukrainian
 ## letters): capital titles and the big speed only (screens v3, 14 Dec), never a price or a sum
 ## (its 5 reads as S). Draw it through a Label: an imported font drawn with draw_string before a
