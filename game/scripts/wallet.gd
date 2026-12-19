@@ -303,7 +303,11 @@ func load_save() -> void:
 			if not keep.has(key):
 				set_owed_chapter(str(cfg.get_value("intro", key)))
 		else:
-			intro[key] = int(cfg.get_value("intro", key, 1))
+			# A hand-edited or foreign value (an array, a dictionary) must not abort the load and drop
+			# every later section: keep only numbers, skip the rest.
+			var raw: Variant = cfg.get_value("intro", key, 1)
+			if typeof(raw) in [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]:
+				intro[key] = int(raw)
 	for key in (cfg.get_section_keys("cassettes") if cfg.has_section("cassettes") else PackedStringArray()):
 		cassettes[key] = int(cfg.get_value("cassettes", key, 1))
 	for key in (cfg.get_section_keys("napkin") if cfg.has_section("napkin") else PackedStringArray()):

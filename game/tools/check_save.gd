@@ -77,6 +77,7 @@ func _initialize() -> void:
 	_opening_migration()
 	_paid_opening_without_result()
 	_malformed_foreground()
+	_malformed_intro_value()
 	_round_trip()
 	_seen_after_downgrade()
 	_chairs()
@@ -286,6 +287,23 @@ func _malformed_foreground() -> void:
 	director.foreground_tick(1.0)
 	_expect(director.automatic_admitted(rescue), "Dispatch reaches admission normally after loading the malformed key")
 	rescue.free()
+	w.free()
+
+
+## A non-numeric intro value (lesson_step=[]) is skipped; the sections after it still load.
+func _malformed_intro_value() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("save", "version", Wallet.VERSION)
+	cfg.set_value("wallet", "zl", 0)
+	cfg.set_value("intro", "lesson_step", [])
+	cfg.set_value("cassettes", "check_save_tape", 1)
+	cfg.set_value("napkin", "check_save_note", 1)
+	var w := Wallet.new()
+	w.path = _scratch_dir.path_join("intro_value.cfg")
+	_expect(cfg.save(w.path) == OK, "malformed intro fixture writes")
+	w.load_save()
+	_expect(not w.intro.has("lesson_step") and w.cassettes.has("check_save_tape") and w.napkin.has("check_save_note"),
+			"a non-numeric intro value is skipped and later sections still load")
 	w.free()
 
 
