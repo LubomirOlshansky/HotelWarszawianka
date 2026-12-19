@@ -395,6 +395,16 @@ const NOWY_SWIAT := {
 	"chill_nowy_3": [Vector2(-386.0, -231.0), 10, 20.0],
 	"chill_nowy_4": [Vector2(-356.0, -72.0), 12, 22.0],
 }
+## Nowy Świat at night (F, 2026-12-18, the late-night rainy reel): people with a glass and a cigarette
+## on the pavement outside the Pijalnia bar front at no. 19 (Pałac Kossakowskich) and the bars either
+## side of it, on the `pub` curve (fullest 22-01). Muted clothes (`MUTED`): the Warsaw way, greys,
+## navy, olive and black, no party colours. id -> [spot (the pavement 3 m out of the palace's street
+## face, game coordinates), most people, radius]. The same machinery as NOWOGRODZKA.
+const NOWY_SWIAT_NIGHT := {
+	"pub_nowy_pijalnia": [Vector2(-274.5, 190.0), 12, 9.0],
+	"pub_nowy_gate": [Vector2(-266.0, 122.0), 8, 10.0],
+	"pub_nowy_north": [Vector2(-279.0, 160.0), 6, 8.0],
+}
 ## Nowogrodzka's bar strip (street-by-street, 2026-11-03): people with a glass and a cigarette on
 ## the pavement in front of the bars between Marszałkowska and Bracka, on the `pub` curve (a few
 ## after work, fullest 22-01, thinning by 03; `pub_level`). id -> [spot (the pavement in front of
@@ -607,6 +617,8 @@ const STEPS_HOURS := [[10.0, 0.1], [14.0, 0.3], [18.0, 0.6], [23.0, 0.7], [25.0,
 ## The queue's and the dawn crowd's blacks; the steps' and the square's colours (pedestrians').
 const DARK := ["#1f1f22", "#2b2c2f", "#33302e", "#25272d", "#3a3b3f", "#1c2230", "#2a2433"]
 const BRIGHT := ["#d8432f", "#2f6fb5", "#e0b23a", "#3b8f5a", "#f2efe8", "#7a4fa8", "#e57aa0", "#c96b2c", "#5aa9c9", "#e8e4d8"]
+## Night clothes of the muted crowds (`"muted": true` sites): what Warsaw wears after dark, not the party colours.
+const MUTED := ["#2b2c2f", "#3a3b3f", "#1c2230", "#4a4f57", "#5a5d5a", "#6b6a5a", "#7a6a55", "#5b3b3f", "#8a8579", "#d9d5c9", "#2f3d3a"]
 const OFFICER_SHIRT := Color("#e8f23a")
 const OFFICER_TROUSERS := 0.1
 const BOUNCER_SHIRT := Color("#141416")
@@ -1422,6 +1434,9 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 	for pid: String in NOWOGRODZKA:
 		var ps: Array = NOWOGRODZKA[pid]
 		_add_site({"id": pid, "kind": "chill", "pub": true, "sit": false, "at": ps[0], "max": int(ps[1]), "radius": float(ps[2])})
+	for pid: String in NOWY_SWIAT_NIGHT:
+		var ns: Array = NOWY_SWIAT_NIGHT[pid]
+		_add_site({"id": pid, "kind": "chill", "pub": true, "sit": false, "muted": true, "at": ns[0], "max": int(ns[1]), "radius": float(ns[2])})
 	for pid: String in WIECHA_NIGHT:
 		var ws: Array = WIECHA_NIGHT[pid]
 		_add_site({"id": pid, "kind": "chill", "pub": true, "sit": false, "at": ws[0], "max": int(ws[1]), "radius": float(ws[2])})
@@ -2193,6 +2208,7 @@ func _place_square(s: Dictionary) -> void:
 	var office := str(s["kind"]) == "office"
 	# First scene item 6: the street's standers at the kiosk and on the paving don't sit.
 	var chill := str(s["kind"]) == "chill" and bool(s.get("sit", true))
+	var muted := bool(s.get("muted", false))
 	for f in _foot:
 		if f["k"] != "foot":
 			continue
@@ -2218,12 +2234,14 @@ func _place_square(s: Dictionary) -> void:
 			# Chilling: a third of a group sits (on a step, a kerb, the ground), the rest lean and talk.
 			var pose := SIT if chill and rng.randf() < 0.35 else STAND
 			var shirt: String = OFFICE_SHIRTS[rng.randi() % OFFICE_SHIRTS.size()] if office else BRIGHT[rng.randi() % BRIGHT.size()]
+			if muted:
+				shirt = MUTED[rng.randi() % MUTED.size()]
 			slots.append({"p": p, "pose": pose, "yaw": atan2(-(mid - p).x, -(mid - p).y), "shirt": shirt})
 	if slots.is_empty():
 		for i in cap:
 			var p := at + Vector2.from_angle(i * 2.4) * (2.0 + i * 0.3)
 			slots.append({"p": p, "pose": SIT if chill and i % 3 == 0 else STAND, "yaw": i * 1.3,
-					"shirt": OFFICE_SHIRTS[i % OFFICE_SHIRTS.size()] if office else BRIGHT[i % BRIGHT.size()]})
+					"shirt": OFFICE_SHIRTS[i % OFFICE_SHIRTS.size()] if office else (MUTED[i % MUTED.size()] if muted else BRIGHT[i % BRIGHT.size()])})
 	if office and slots.size() < cap:
 		# Few footway points in reach (a median, a kerb): the rest stand in a ring on the spot.
 		for i in cap - slots.size():

@@ -336,20 +336,23 @@ static func impact(r: RefCounted) -> float:
 	return minf(1.0, minf(1.0, age / .069) * minf(1.0, r.surge / .19) * gain + .21 * minf(1.0, maxf(r.nitro_time, r.boost) / .25))
 
 
-## The landscape follow camera (stage.js `frame`, race and count states).
+## The follow camera (stage.js `frame`, race and count states); a portrait view (the original's 720 × 1280
+## recording, a vertical reel) sits further back with a taller view (`vertical`: 4.06 m, fov 65).
 func _camera(r: RefCounted, s: float, x: float, y_ride: float, dt: float, state: String) -> void:
 	var speed := clampf(r.v / 22.0, 0.0, 1.39)
 	var requested := 0.0 if reduced else impact(r)
 	_pulse = requested if _mode != state or reduced else _pulse + (requested - _pulse) * (1.0 - exp(-dt * 12.0))
 	var turn: float = track.curve_at(s + 4.0, 7.0)
-	var d := FOLLOW + (0.0 if reduced else speed * .28 + _pulse * .15)
+	var size := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(16, 9)
+	var vertical := size.x < size.y
+	var d := (4.06 if vertical else FOLLOW) + (0.0 if reduced else speed * .28 + _pulse * .15)
 	var y := HEIGHT + (.09 if reduced else -.095 * speed) + _lift
 	var lane := clampf(x, -4.18, 4.18)
 	var base: PackedFloat64Array = track.at(s - d, lane)
 	var eye := Vector3(base[0], y + y_ride * .36, base[1])
 	var q: PackedFloat64Array = track.at(s + AIM, clampf(x * .94 + turn * 5.0, -4.2, 4.2))
 	var target := Vector3(q[0], .43 + y_ride * .24, q[1])
-	var fov := FOV + (2.0 if reduced else FOV_SPEED * speed)
+	var fov := (65.0 if vertical else FOV) + (2.0 if reduced else FOV_SPEED * speed)
 	var change := _mode != state or camera.position.distance_to(eye) > 3.0
 	var follow := 1.0 if change else 1.0 - exp(-dt * 21.0)
 	camera.position = camera.position.lerp(eye, follow)

@@ -147,22 +147,40 @@ func _shadow_coverage() -> void:
 	for view in FollowCamera.VIEWS:
 		var widest := cam.widest(view, false)
 		for aspect: float in [16.0 / 9.0, 2400.0 / 1080.0]:
-			var span := aspect * aspect + 1.0
-			var reach := distance + margin + 0.5 * widest / tan(deg_to_rad(FollowCamera.RISE_LOW))
-			var target := reach * reach + widest * widest * span
+			var fitted := _shadow_span(cam, view, widest, aspect, -FollowCamera.RISE_LOW, margin)
 			for pitch: float in [30.0, 35.0, 40.0, 45.0, 50.0]:
 				for height: float in [view, 0.5 * (view + widest), widest]:
 					var depth := cam.shadow_depth(height, widest, aspect, -pitch, distance, distance, margin, true)
-					_expect(is_equal_approx(depth * depth + height * height * span, target),
+					var span := Vector3(height * aspect, height, depth).length()
+					_expect(is_equal_approx(span, fitted),
 							"shadow coverage changed at %.0f m and %.0f degrees" % [height, pitch])
 					_expect(depth + 0.001 >= distance + margin + 0.5 * height / tan(deg_to_rad(pitch)),
 							"far plane clipped the ground")
+	# A changing required fit crosses the next boundary once. A small reversal must keep it there.
+	var fitted := _shadow_span(cam, 80.0, 80.0, 2.0, -30.0, margin)
+	var grown := fitted
+	var clearance := margin
+	while is_equal_approx(grown, fitted) and clearance < margin + 50.0:
+		clearance += 0.25
+		grown = _shadow_span(cam, 80.0, 80.0, 2.0, -30.0, clearance)
+	_expect(grown > fitted, "shadow coverage did not grow with the view's needs")
+	_expect(is_equal_approx(grown, _shadow_span(cam, 80.0, 80.0, 2.0, -30.0, clearance - 0.25)),
+			"shadow coverage oscillates across a fit boundary")
+	_expect(_shadow_span(cam, 80.0, 80.0, 2.0, -30.0, margin - 50.0) < grown,
+			"shadow coverage did not release after the view shrank")
 	var independent := cam.shadow_depth(80.0, 80.0, 2.0, -50.0, distance, distance, margin, false)
-	_expect(is_equal_approx(independent, distance + margin + 40.0 / tan(deg_to_rad(50.0))),
-			"flight or cinematic depth inherited the rising angle")
+	var steep_need := distance + margin + 40.0 / tan(deg_to_rad(50.0))
+	_expect(independent + 0.001 >= steep_need and independent < distance + margin + 40.0 / tan(deg_to_rad(30.0)),
+			"flight or cinematic depth lost its own pitch")
 	cam.set_mode(FollowCamera.VIEW_NORMAL)
-	_expect(is_equal_approx(independent, cam.shadow_depth(80.0, 80.0, 2.0, -50.0, distance, distance, margin, true)),
-			"Classic lost its own pitch")
+	var steep := _shadow_span(cam, 80.0, 80.0, 2.0, -50.0, margin)
+	_expect(steep < _shadow_span(cam, 80.0, 80.0, 2.0, -30.0, margin), "Classic lost its own pitch")
+
+
+func _shadow_span(cam: FollowCamera, height: float, widest: float, aspect: float, pitch: float, clearance: float) -> float:
+	var distance := Main.CAMERA_DISTANCE
+	var depth := cam.shadow_depth(height, widest, aspect, pitch, distance, distance, clearance, true)
+	return Vector3(height * aspect, height, depth).length()
 
 
 ## DEV „Czucie jazdy" ahead (F 2026-12-13, FollowCamera.TRIAL_LEAD_RATE): the stock hatch's launch on

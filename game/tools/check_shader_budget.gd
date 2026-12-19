@@ -47,6 +47,10 @@ func _init() -> void:
 			over.append("%s %d > %d" % [f, cost, budget])
 		if CAPS.has(f) and cost >= int(CAPS[f]):
 			over.append("%s %d, its cap is under %d" % [f, cost, CAPS[f]])
+	# The A13 rule (2026-12-18): no spatial shader samples anisotropically with repeat (see below).
+	for f in files:
+		if f.ends_with(".gdshader") and not aniso_repeat(_strip(_resolve(DIR + f, {}))).is_empty():
+			over.append("%s samples %s anisotropically with repeat_enable (the A13 has no slot for it)" % [f, aniso_repeat(_strip(_resolve(DIR + f, {})))])
 	if GpuQuirks.lite_code("render_mode cull_disabled;") == "render_mode cull_disabled;" \
 			or not (load(GpuQuirks.BUILDING) as Shader).code.contains(GpuQuirks.BUILDING_MODE):
 		over.append("gpu_quirks.gd's lite anchor \"%s\" is not in building.gdshader" % GpuQuirks.BUILDING_MODE)
@@ -59,6 +63,21 @@ func _init() -> void:
 	else:
 		print("check_shader_budget: %d over: %s" % [over.size(), "; ".join(over)])
 		quit(1)
+
+
+## The iPhone 11's GPU (A13, Metal without argument buffers) has 16 sampler slots in a stage, and
+## Godot 4.7.2 puts its anisotropic repeat sampler in slot 17: a shader or material sampling that way
+## makes Metal reject the pipeline and the surface draws black (3D padel's court, 2026-12-18; measured
+## on the phone: the same texture with clamp, or wrapped by hand with fract() and textureGrad(),
+## passes). Returns the first such uniform's name, else "". Materials set in code follow the same rule
+## (texture_repeat off with an anisotropic filter); check_padel3d_flow walks the built court for it.
+static func aniso_repeat(code: String) -> String:
+	var re := RegEx.create_from_string("uniform\\s+sampler2D\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*:([^;]*)")
+	for m in re.search_all(code):
+		var hints := m.get_string(2)
+		if hints.contains("anisotropic") and hints.contains("repeat_enable"):
+			return m.get_string(1)
+	return ""
 
 
 ## The control-flow cost of fragment() with every call inlined.

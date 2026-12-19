@@ -124,6 +124,8 @@ const IMAGE := [["Piksel", "Pixel"], ["Pełny", "Full"]]
 const PRESET := [["Auto", "Auto"], ["Bateria", "Battery"], ["Najlepsza", "Best"], ["Własne", "Custom"]]
 const PRESET_VALUES := [[0, 0, 0], [1, 1, 0], [4, 0, 0]]
 const ON_OFF := [["Wył.", "Off"], ["Wł.", "On"]]
+## Padel 3D: Auto (on from padel_door.gd AUTO_3D_FROM up, offers_3d), Off, On; main.gd keeps it one up.
+const AUTO_OFF_ON := [["Auto", "Auto"], ON_OFF[0], ON_OFF[1]]
 ## The rivals in a race (settings.gd `rivals`, ladder.gd EASIER .. HARDER; docs/design/race-difficulty.md).
 const RIVALS := [["Luzik", "Easier"], ["Normalnie", "Normal"], ["Ostro", "Harder"]]
 ## F 2026-11-17: DEV's camera view (settings.gd `camera_view`).
@@ -908,7 +910,7 @@ func _dev_page(body: Control) -> Control:
 	_heading(look[2], "Tryb promo", "Promo mode")
 	_segments(look[2], "promo", ON_OFF)
 	# TESTY
-	var tests := _cells(_dev_sections[3], [1, 2, 1])
+	var tests := _cells(_dev_sections[3], [1, 2, 2])
 	_heading(tests[0], "Licznik wydajności", "Performance overlay")
 	var perf_row := HBoxContainer.new()
 	perf_row.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
@@ -950,7 +952,9 @@ func _dev_page(body: Control) -> Control:
 	# F 2026-11-26: the new opening (tajny_klient.gd) instead of the guide, on a fresh save from the next launch.
 	_heading(tests[3], "Tajny klient (nowy start)", "Secret customer (new start)")
 	_segments(tests[3], "tajny", ON_OFF)
-	for key: String in ["camera", "zones", "soft_fences", "perf", "promo", "test_device", "tajny"]:
+	_heading(tests[4], "Padel 3D", "3D padel")
+	_segments(tests[4], "padel_3d", AUTO_OFF_ON)
+	for key: String in ["camera", "zones", "soft_fences", "perf", "promo", "test_device", "tajny", "padel_3d"]:
 		for b: Button in _groups[key]:
 			b.custom_minimum_size.x = touch * 1.05
 	show_dev_group(dev_group)

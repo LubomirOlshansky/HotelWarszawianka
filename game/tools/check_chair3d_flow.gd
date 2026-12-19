@@ -200,8 +200,13 @@ func _finish() -> void:
 		_fails.append("closed fired %d times" % _closed)
 	if not _composed:
 		_fails.append("the art never finished loading")
-	if SharedArt.main_loads > 0:
-		_fails.append("%d art files loaded on the main thread (the 4.7.2 deadlock): ask SharedArt.request_all first" % SharedArt.main_loads)
+	var loads: int = load("res://scripts/threaded_art.gd").main_loads
+	if loads > 0:
+		_fails.append("%d art files loaded on the main thread (the 4.7.2 deadlock): ask SharedArt.request_all first" % loads)
+	for k in ["verdict_1", "verdict_2", "verdict_mid", "verdict_last", "stamp_promoted", "stamp_cup_winner", "stamp_review_filed", "promo_punch_won", "promo_punch_d"]:  # the review card's verdict line by place (hud.gd _result_card)
+		var pair: Variant = (JSON.parse_string(FileAccess.get_file_as_string("res://data/chair3d_ui.json")) as Dictionary)["words"].get(k)
+		if not (pair is Array and (pair as Array).size() == 2 and str(pair[0]) != "" and str(pair[1]) != ""):
+			_fails.append("the result card's %s has no Polish and English line" % k)
 	if _fails.is_empty():
 		print("check_chair3d_flow: OK (visit %.1f s, P%d %.3f s)" % [_t, int(_result.get("place", 0)), float(_result.get("time", 0.0))])
 		quit(0)

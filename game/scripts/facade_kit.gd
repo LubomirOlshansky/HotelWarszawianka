@@ -2065,7 +2065,7 @@ func kit_loggia(u: float, y: float, h: float, hw: float, kind: Rail, rail: Color
 ## lintel, cornice and a triangular pediment; a round arch of glass in a round surround; a deep
 ## recessed round arch with continuous glass, shaded reveal and shadowed sill; a projecting
 ## square hood on two stone brackets.
-enum Head { NONE, LINTEL, HOOD, GABLE, ARCH, ARCH_HOOD, BRACKET_HOOD }
+enum Head { NONE, LINTEL, HOOD, GABLE, ARCH, ARCH_HOOD, BRACKET_HOOD, SEGMENTAL }
 
 
 ## One diagonal bar quad on the current front from (u0, y0) to (u1, y1), half-width `hw`, at `v`.
@@ -2180,6 +2180,17 @@ func kit_tenement_window(u: float, y: float, h: float, hw: float, frame: Color, 
 		return
 	_kquad(u - w - 0.06, u + w + 0.06, top + 0.4, top + 0.47, f + 0.08, trim.darkened(0.3))
 	_kquad(u - w - 0.22, u + w + 0.22, top + 0.47, top + 0.6, f + 0.055, trim.lightened(0.18))
+	if head == Head.SEGMENTAL:
+		# Segmental hood (Pałac Kossakowskich's first floor, alternating with GABLE): a shallow
+		# arc of stone over the cornice line. 3 triangles.
+		var span := w + 0.22
+		var arc: Array[Vector2] = []
+		for k in 5:
+			var x := -span + 2.0 * span * k / 4.0
+			arc.append(Vector2(u + x, top + 0.6 + span * 0.30 * (1.0 - (x / span) * (x / span))))
+		for k in range(1, 4):
+			_ktri(arc[0].x, arc[0].y, arc[k].x, arc[k].y, arc[k + 1].x, arc[k + 1].y, f + 0.055, pale)
+		return
 	if head == Head.GABLE:
 		var rise := (w + 0.22) * 0.42
 		_ktri(u - w - 0.22, top + 0.6, u + w + 0.22, top + 0.6, u, top + 0.6 + rise, f + 0.055, pale)

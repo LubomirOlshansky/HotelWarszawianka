@@ -43,7 +43,16 @@ var _msg_t := 0.0
 var _cap := ""
 var _cap_who := ""
 var _cap_t := 0.0
+## The original's status note (broadcast.js `status`): the last lap's split and who just passed the
+## player, with the race time they happened at.
+var _split := ""
+var _split_at := -99.0
+var _outpaced := ""
+var _outpaced_at := -99.0
 var _plan: PackedVector2Array = PackedVector2Array()
+## A clean frame for a reel (shot_chair3d.gd `--clean`): no standing card, plan, inbox, pause, speed or
+## pads; the banners, the status note, the captions, the countdown and the cards stay.
+var clean := false
 var _plan_box := Rect2()
 
 
@@ -68,6 +77,10 @@ func _ready() -> void:
 func reset() -> void:
 	_msg = ""
 	_msg_t = 0.0
+	_split = ""
+	_split_at = -99.0
+	_outpaced = ""
+	_outpaced_at = -99.0
 	release()
 
 
@@ -87,8 +100,17 @@ func held() -> Dictionary:
 
 ## A race event worth a line at the top (the original's AB banner and pay stamps).
 func event(e: Dictionary) -> void:
+	var t: float = view.race.time if view != null and view.race != null else 0.0
+	if str(e["type"]) == "pass" and int(e.get("slot", -1)) != 0 and int(e.get("seat", -1)) == 0:
+		for r: RefCounted in view.race.riders:  # main.js: a colleague passed the player
+			if r.slot == int(e["slot"]):
+				_outpaced = _first_name(r.id)
+				_outpaced_at = t
 	if int(e.get("slot", -1)) != 0:
 		return
+	if str(e["type"]) == "lap" and float(e.get("time", 0.0)) > 0.0:
+		_split = _lap_split(int(e["lap"]), float(e["time"]))
+		_split_at = t
 	match str(e["type"]):
 		"pay":
 			var chain := int(e.get("chain", 1))
@@ -111,6 +133,59 @@ func caption(text: String, who: String, t: float) -> void:
 	_cap_t = t
 
 
+## main.js `event('lap')`: "Lap 1 · 0:21.034 · -0.412 s" against the player's best earlier lap.
+func _lap_split(lap: int, time: float) -> String:
+	var me: RefCounted = view.race.player()
+	var best := INF
+	for i in maxi(0, me.laps.size() - 1):
+		best = minf(best, float(me.laps[i]))
+	var text := "%s %d  ·  %s" % [view.pl("Okr.", "Lap"), lap - 1, clock_text(time)]
+	if not is_inf(best):
+		var gap := roundi(time * 1000.0) - roundi(best * 1000.0)
+		text += "  ·  %s%.3f s" % ["+" if gap > 0 else "", gap / 1000.0]
+	return text
+
+
+func _first_name(id: int) -> String:
+	return str(PEOPLE[id][0]).get_slice(" ", 0) if id >= 0 and id < PEOPLE.size() else ""
+
+
+## The original's one status note at the top (broadcast.js `status`), first match wins: the HR file
+## (out of office, fired, rehired, the lock), the lap split, the tray trade, the route bonus (bypass,
+## slide deck), the promotion, and who just took the player's spot.
+func status_note(race: RefCounted, me: RefCounted) -> String:
+	if me.defense > 0.0:
+		return Words.w("note_out_of_office")
+	if me.filed > 0.0:
+		return Words.w("note_fired_approved")
+	if me.terminated > 0.0:
+		return Words.w("note_fired")
+	if me.rehired > 1.0:
+		return Words.w("note_rehired")
+	if me.lock_alert > 0.0:
+		return Words.w("note_lock_alert")
+	if me.lock > 0.0:
+		var who := ""
+		for r: RefCounted in race.riders:
+			if r.slot == me.target:
+				who = str(PEOPLE[r.id][0])
+		return Words.w("note_hr_file") % (who if who != "" else Words.w("note_pending"))
+	if _split != "" and race.time - _split_at < 2.0:
+		return _split
+	if me.traded > 0.0:
+		return Words.w("note_traded")
+	var s: float = Track.get_shared().wrap_s(me.s)
+	if me.escaped > 0 and s > 313.0 and s < 329.0:
+		return Words.w("note_bypass")
+	if me.deck > 0 and s > 84.0 and s < 102.0:
+		return Words.w("note_deck")
+	if me.grade_time > 0.0:
+		return Words.w("note_promoted") % Words.list("grades")[clampi(me.grade, 0, 4)]
+	if _outpaced != "" and race.time - _outpaced_at < 1.4:
+		return Words.w("note_took_spot") % _outpaced
+	return ""
+
+
 func _say(t: String) -> void:
 	_msg = t
 	_msg_t = 1.6
@@ -131,24 +206,41 @@ func _draw() -> void:
 	var race: RefCounted = view.race
 	var me: RefCounted = race.player()
 	var phase: int = view.phase
-	_card_standing(race, me)
-	_floor_plan(race, me)
-	_inbox(me)
-	_pad_rect("pause", Rect2(size.x - 55 * _k, 11 * _k, 44 * _k, 44 * _k), "Ⅱ", INK, PAPER, 22)
-	_speed(me)
+	if size.x < size.y:
+		_k = size.x / 460.0  # portrait (a vertical reel): the layout scales by width (broadcast.js portraitMode)
+	if phase == view.Phase.PROMO:
+		_promotion(race, me)
+		return
+	var portrait := size.x < size.y
+	if not clean:
+		_card_standing(race, me)
+		_floor_plan(race, me)
+		_inbox(me)
+		_pad_rect("pause", Rect2(size.x - 55 * _k, 11 * _k, 44 * _k, 44 * _k), "Ⅱ", INK, PAPER, 22)
+		_speed(me)
+	# Portrait: the banners go under the standing card, as wide as the screen allows.
+	var top := (13.0 if not portrait else (90.0 if clean else 150.0)) * _k
+	var cap_w := size.x - (40.0 if portrait else 440.0) * _k
 	if _msg_t > 0.0:
-		var w := _bold.get_string_size(_msg, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * _k)).x + 30 * _k
-		var r := Rect2(size.x * .5 - w * .5, 13 * _k, w, 28 * _k)
+		var w := minf(cap_w, _bold.get_string_size(_msg, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * _k)).x + 30 * _k)
+		var r := Rect2(size.x * .5 - w * .5, top, w, 28 * _k)
 		draw_rect(r, PAPER)
 		draw_rect(Rect2(r.position, Vector2(4 * _k, r.size.y)), RED)
 		_text(_msg, r.position + Vector2(17 * _k, 20 * _k), 17, INK, _bold)
+	var note := status_note(race, me) if phase == view.Phase.RACE and me.finish <= 0.0 else ""
+	if note != "":
+		var nw := minf(cap_w, _bold.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * _k)).x + 36 * _k)
+		var nr := Rect2(size.x * .5 - nw * .5, top + 33 * _k, nw, 34 * _k)
+		draw_rect(nr, PAPER)
+		draw_rect(Rect2(nr.position, Vector2(4 * _k, nr.size.y)), RED)
+		_text_centre(note, nr.get_center() + Vector2(2 * _k, 5.5 * _k), 15, INK, nw - 16 * _k)
 	if _cap_t > 0.0 and _cap != "":
 		var line := "%s  ·  %s" % [_cap_who, _cap]
-		var cw := minf(size.x - 440 * _k, _bold.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * _k)).x + 28 * _k)
+		var cw := minf(cap_w, _bold.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * _k)).x + 28 * _k)
 		var cr := Rect2(size.x * .5 - cw * .5, size.y - 120 * _k, cw, 30 * _k)
 		draw_rect(cr, Color(INK, .86))
 		_text_centre(line, cr.get_center() + Vector2(0, 5 * _k), 14, PAPER, cw - 12 * _k)
-	if view.device == "touch" and (phase == view.Phase.RACE or phase == view.Phase.COUNT):
+	if not clean and view.device == "touch" and (phase == view.Phase.RACE or phase == view.Phase.COUNT):
 		_touch_pads(me)
 	if phase == view.Phase.COUNT:
 		var n := ceili(view.count)
@@ -269,7 +361,7 @@ func _pause_sheet() -> void:
 
 func _result_card(race: RefCounted, me: RefCounted) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, .35))
-	var r := Rect2(size.x * .5 - 230 * _k, 46 * _k, 460 * _k, 290 * _k)
+	var r := Rect2(size.x * .5 - 230 * _k, 40 * _k, 460 * _k, 318 * _k)
 	draw_rect(r, PAPER)
 	draw_rect(Rect2(r.position, Vector2(r.size.x, 5 * _k)), INK)
 	var x := r.position.x + 22 * _k
@@ -283,7 +375,12 @@ func _result_card(race: RefCounted, me: RefCounted) -> void:
 		best = minf(best, t)
 	_text(Words.w("best_lap_s_bonus_d_pln") % [clock_text(best), int(me.stats.get("bonus", 0))],
 			Vector2(x + 86 * _k, y + 10 * _k), 12, MUTED, _font)
-	y += 34 * _k
+	y += 28 * _k
+	# The original's verdict line by place (broadcast.js `verdictLine`) and its stamp (CUP WINNER / REVIEW FILED), top right beside the heading, clear of the best-lap line.
+	_text(Words.w(verdict_key(me.rank, race.riders.size())), Vector2(x, y), 14, INK if me.rank <= 1 else RED, _bold)
+	_stamp(Words.w("stamp_cup_winner" if me.rank <= 1 else "stamp_review_filed"),
+			Vector2(r.end.x - 92 * _k, r.position.y + 30 * _k), 1.0, 1.0)
+	y += 26 * _k
 	var rows: Array = view.slip.get("rows", [])
 	if bool(view.slip.get("practice", false)):
 		_text(Words.w("after_hours_practice_unpaid"), Vector2(x, y), 13, MUTED, _font)
@@ -302,6 +399,115 @@ func _result_card(race: RefCounted, me: RefCounted) -> void:
 	var bw := 200 * _k
 	_pad_rect("again", Rect2(r.position.x + 22 * _k, r.end.y - 58 * _k, bw, 44 * _k), view.pl("Jeszcze raz", "Race again"), INK, GOLD, 17)
 	_pad_rect("menu", Rect2(r.end.x - 22 * _k - bw, r.end.y - 58 * _k, bw, 44 * _k), view.pl("Do lobby", "To the lobby"), PAPER, INK, 17)
+
+
+## The verdict line's key by place: 1st, 2nd, last, the rest (broadcast.js `verdictLine`).
+static func verdict_key(rank: int, riders: int) -> String:
+	if rank <= 1:
+		return "verdict_1"
+	if rank == 2:
+		return "verdict_2"
+	if rank >= riders:
+		return "verdict_last"
+	return "verdict_mid"
+
+
+## A rubber stamp: gold double border on the card's paper, tilted (style.css `#gold`); `drop` 0..1 brings
+## it down from twice its size (the `moveStamp` animation), `alpha` fades it in.
+func _stamp(word: String, at: Vector2, drop: float, alpha: float) -> void:
+	var ink := Color("#90631a", alpha)
+	var px := 17
+	var w := _bold.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, int(px * _k)).x + 20 * _k
+	var sc := lerpf(2.2, 1.0, drop)
+	draw_set_transform(at, -0.105, Vector2(sc, sc))
+	var box := Rect2(Vector2(-w * .5, -18 * _k), Vector2(w, 30 * _k))
+	draw_rect(box, Color("#b1842e", alpha), false, 2.0 * _k)
+	draw_rect(box.grow(-3.5 * _k), Color("#b1842e", alpha), false, 1.0 * _k)
+	_text_centre(word, Vector2(0, 3.5 * _k), px, ink, w)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The promotion (ui.js `promote`, index.html #promotion): the lobby behind with the manager in the front
+## chair, and on the left the decision card: PERSONNEL, "Fantastic work." (or "Performance review"), the
+## player's place, name and best lap, the PROMOTED stamp landing, the manager's file, then the punch line in
+## red ("We've promoted your manager."), the bonus and the grade. A tap anywhere goes on to the review.
+func _promotion(race: RefCounted, me: RefCounted) -> void:
+	var t: float = view.promo_t
+	var won: bool = me.rank <= 1
+	var reduced: bool = "anim" in view.off
+	var shown := 1.0 if reduced else clampf(t / .3, 0.0, 1.0)  # the card fades in (`deliver`, .36 s)
+	var card := Rect2(20 * _k, 22 * _k, 300 * _k, 344 * _k)
+	if size.x < size.y:  # portrait: the card fills the width, low, with the manager above it
+		_k = size.x / 360.0
+		card = Rect2(30 * _k, size.y - 372 * _k, 300 * _k, 344 * _k)
+	draw_rect(Rect2(card.position + Vector2(6, 6) * _k, card.size), Color("#bdc5b0", shown))
+	draw_rect(card, Color(PAPER, shown))
+	if shown < 1.0:
+		return
+	var x := card.position.x + 20 * _k
+	var right := card.end.x - 20 * _k
+	var y := card.position.y + 28 * _k
+	_text(Words.w("promo_header"), Vector2(x, y), 9, INK, _bold)
+	y += 40 * _k
+	_text(Words.w("promo_won" if won else "promo_review"), Vector2(x, y), 28, INK, _serif())
+	y += 30 * _k
+	var best := INF
+	for lap: float in me.laps:
+		best = minf(best, lap)
+	_text("#%d   %s   ·   %s" % [me.rank, str(PEOPLE[me.id][0]), clock_text(best)], Vector2(x, y), 12, INK, _bold, right - x)
+	# The manager's file.
+	var file := Rect2(x, y + 30 * _k, right - x, 66 * _k)
+	draw_rect(file, Color("#dfe6d7"))
+	var boss: int = view.manager_id()
+	var face: Texture2D = _portrait(boss)
+	var fr := Rect2(file.position + Vector2(9, 8) * _k, Vector2(50 * _k * 184.0 / 220.0, 50 * _k))
+	if face != null:
+		draw_texture_rect(face, fr, false)
+	else:
+		draw_rect(fr, Color(str(PEOPLE[boss][1])))
+	_text(str(PEOPLE[boss][0]), Vector2(fr.end.x + 14 * _k, file.position.y + 32 * _k), 17, INK, _serif())
+	_text(Words.w("promo_your_manager"), Vector2(fr.end.x + 14 * _k, file.position.y + 50 * _k), 9, INK, _bold)
+	# The stamp lands on the file's top right (2.45 s ease-out when won; at once otherwise).
+	var land := 1.0 if reduced or not won else clampf(t / 1.2, 0.0, 1.0)
+	var drop := 1.0 - pow(1.0 - land, 3.0)
+	_stamp(Words.w("stamp_promoted"), Vector2(right - 52 * _k, file.position.y - 2 * _k), drop, clampf(land * 3.0, 0.0, 1.0))
+	y = file.end.y + 34 * _k
+	# The punch line appears once the stamp is down (revealHR at 1.85 s).
+	if not won or reduced or t >= 1.85:
+		var punch := Words.w("promo_punch_won") if won else Words.w("promo_punch_d") % _ordinal(me.rank)
+		draw_multiline_string(_serif(), Vector2(x, y), punch, HORIZONTAL_ALIGNMENT_LEFT, right - x, int(17 * _k), 2, RED)
+	y += 50 * _k
+	_text(Words.w("promo_earnings_d") % int(me.stats.get("bonus", 0)), Vector2(x, y), 8, INK, _bold, right - x)
+	y += 16 * _k
+	_text(Words.list("grades")[clampi(me.grade, 0, 4)], Vector2(x, y), 8, INK, _bold, right - x)
+	_text(Words.w("promo_tap"), Vector2(x, card.end.y - 16 * _k), 10, MUTED, _font, right - x)
+	_pads["promo"] = Rect2(Vector2.ZERO, size)
+
+
+func _ordinal(n: int) -> String:
+	if view.pl("pl", "en") == "pl":
+		return str(n)
+	return "%d%s" % [n, ["th", "st", "nd", "rd"][n] if n < 4 else "th"]
+
+
+var _serif_font: SystemFont
+var _faces := {}
+
+
+func _serif() -> Font:
+	if _serif_font == null:
+		_serif_font = SystemFont.new()
+		_serif_font.font_names = PackedStringArray(["Georgia", "Noto Serif", "Times New Roman", "serif"])
+		_serif_font.font_weight = 700
+	return _serif_font
+
+
+## The original's rider headshots (ui-portraits.js), loaded when a card first needs one.
+func _portrait(id: int) -> Texture2D:
+	if not _faces.has(id):
+		var path := "res://art/chair3d/portraits/p%d.jpg" % id
+		_faces[id] = load(path) if ResourceLoader.exists(path) else null
+	return _faces[id]
 
 
 func _pad_rect(pad: String, r: Rect2, label: String, fg: Color, bg: Color, px: int) -> void:

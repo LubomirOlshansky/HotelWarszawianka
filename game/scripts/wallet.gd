@@ -643,6 +643,7 @@ func commit_chapter_skip(id: String, retire_checkpoint: Callable) -> bool:
 	intro.erase(StoryArc.NEW_KEY + id)
 	clear_run_origin(id)
 	StoryArc.clear_attempts(id, intro)
+	keep_unset(StoryArc.RERING_KEY + id)
 	if retire_checkpoint.is_valid():
 		retire_checkpoint.call(intro, keep)
 	var miss: Variant = keep.get(StoryArc.MISSED_KEY)

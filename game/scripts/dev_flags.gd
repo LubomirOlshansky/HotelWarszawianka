@@ -341,6 +341,19 @@ var shisha_flag := ""
 var padel_flag := -1.0
 var padel_log := false
 var padel_hall := false
+var padel_3d := false
+## --padel-hand: --padel-match waits for real input instead of playing itself; --padel-seed=N deals it.
+var padel_hand := false
+var padel_seed := 3
+## --padel-bench=S: time S seconds of 3D padel play, print one line and quit (padel_door.gd bench).
+var padel_bench := 0.0
+## --padel-reel: with --padel-match --padel-3d the 3D match plays itself with no menus, lesson, intro or HUD (a clean frame for a Reel).
+var padel_reel := false
+## --padel-cycles=N: N visits to the 3D court, one after the other: the first backed out of while the court
+## loads, the second the frame the court opens, the rest played 4 s and left; one `padel cycle:` line a
+## visit (time to the court, worst frame, nodes, objects, memory) and the game quits (padel_door.gd).
+## Goes in as --padel-match=20 --padel-3d.
+var padel_cycles := 0
 var shisha_log := false
 var _shisha_auto := false
 var old_tram_flag := ""
@@ -1191,8 +1204,22 @@ func parse_with(args: PackedStringArray) -> void:
 			padel_flag = float(arg.trim_prefix("--padel-match="))
 		elif arg == "--padel-hall":
 			padel_hall = true
+		elif arg == "--padel-reel":
+			padel_reel = true
+		elif arg == "--padel-3d":
+			padel_3d = true
+		elif arg == "--padel-hand":
+			padel_hand = true
+		elif arg.begins_with("--padel-seed="):
+			padel_seed = int(arg.trim_prefix("--padel-seed="))
+		elif arg.begins_with("--padel-bench="):
+			padel_bench = float(arg.trim_prefix("--padel-bench="))
 		elif arg == "--padel-log":
 			padel_log = true
+		elif arg.begins_with("--padel-cycles="):
+			padel_cycles = int(arg.trim_prefix("--padel-cycles="))
+			padel_3d = true
+			padel_flag = 20.0
 		elif arg == "--meet-call":
 			meet_flag = "call"
 		elif arg.begins_with("--meet-at="):

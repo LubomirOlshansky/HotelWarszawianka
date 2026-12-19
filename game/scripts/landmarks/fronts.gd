@@ -97,6 +97,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
 	"27568844",  # Nowy Świat 15/17: both wings and the connector take the place of this block.
+	"27568846",  # Pałac Kossakowskich: the built palace takes the place of this block.
 	"28126427",  # Al. Jerozolimskie 28: the avenue range and east return are built whole.
 	"28513084", "28251553", "28923906",  # Pałac Branickich at Nowy Świat and its two pavilions.
 	"2983925",  # Smolna 30 now owns the school quadrangle and its roof.
