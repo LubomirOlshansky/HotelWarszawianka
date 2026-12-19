@@ -177,7 +177,6 @@ smolna38.md
 sobieski.md
 solec_dom.md
 spektrum.md
-spire.md
 stacja_muzeum.md
 stadion_pkp.md
 staszic.md

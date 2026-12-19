@@ -1,132 +1,130 @@
-# Warsaw Spire: spec
+# Warsaw Spire & Plac Europejski: spec
 
-Site key `spire` in `game/scripts/landmarks.gd` (TOWERS row `spire` with its `with` points,
-`_build_tower`, `_spire`, `_spire_fins`, `_spire_crown`, `_spire_columns`, `_spire_canopy`,
-`_spire_wing`, `_spire_plaza`, `_spire_water`) and the moving parts in `game/scripts/spire_motion.gd`
-(the crown's LED ticker, the plaza's jets; shaders `spire_ticker.gdshader`, `spire_jets.gdshader`).
-Rebuilt 2026-11-06 from F's ten photos (IMG_7328 to 7337 and the four of the second round, IMG_7349 to 7352: the tower from the plaza, the street,
-the night plaza, the aerial at dusk, the canopy from below, the steel columns, Spire B and C, the
-pebble channel, a design render) and the OpenStreetMap plan, parts, pools and planters in
-`centrum.json`. The first rebuild (2026-11-02, three photos) gave the flaring shaft, the fin and the
-beak canopy; this pass replaces them.
+Plac Europejski 1, Wola (Ghelamco, 2016), game footprint x `-2743..-2698`, z `171..232` (tower),
+site box `-2784.. -2632`, z `54..260` (east side of ul. Towarowa, north side of ul. Łucka; main
+entrance faces south-south-west toward Towarowa / Łucka, `refs/spire/streetview/WriVKoastzZ_e8RFtiiFSw_h031.jpg`,
+`refs/spire/3.jpg`). Site key `spire` in `game/scripts/landmarks.gd` and
+`game/scripts/landmarks/skyline.gd` (`_spire`, `_spire_fins`, `_spire_crown`, `_spire_columns`,
+`_spire_canopy`, `_spire_wing`, `_spire_wing_canopy`, `_spire_plaza`, `_spire_water`), with moving
+lights and fountain jets in `game/scripts/spire_motion.gd` (`spire_ticker.gdshader`,
+`fountain_jets.gd`). Rebuilt 2026-12-19 from Google 3D Tiles (`refs/spire_area/3dtiles/`,
+`refs/spire/3dtiles/`), orthophoto (`refs/spire/ortho.jpg`), Wikimedia Commons (`refs/spire/1.jpg`–`4.jpg`),
+F's crown photos (`IMG_7351.jpg`, `IMG_7352.webp`), and Street View panos around all sides.
 
 ## 1. Identity
 
-The Warsaw Spire (Plac Europejski, 2016): a 180 m glass tower (220 m with its masts) between two
-55 m crescents, Spire B (east) and Spire C (north-west), round a plaza of pools and trees. What
-makes a passer-by say its name:
+The Warsaw Spire (Plac Europejski 1, 2016): a 180 m concave-flaring glass tower (220 m with its two
+masts) flanked by two 55 m curved glass office wings — Spire B (east) and Spire C (north-west) —
+opening north onto landscaped Plac Europejski. What makes a passer-by name it at once:
 
-1. **The flaring shaft**: slim at the lobby, its sides concave as it flares out to its widest at about 150 m, drawn in a little to the roof (IMG_7329, 7333; F: concave, not convex).
-2. **The crown**: an open steel ring round a pale ribbed drum on the roof, rising to horns at the narrow ends (IMG_7351, 7352).
-3. **The LED sign** across the top of the glass (the real tower writes KOCHAM WARSZAWĘ in letters three floors tall): here a running band with the GeoBent advert and its logo (F's ask, 2026-11-14) and KOCHAM WARSZAWĘ.
-4. **The polished steel columns** in Λ pairs round the set-back lobby (IMG_7337).
-5. **The mirrored canopy** over the entrance, a wide bow with upswept tips (IMG_7336, 7337).
-6. **Spire B and C**: blue glass, a pale stone top storey, a thin white roof edge (IMG_7330, 7331).
-7. **The plaza**: a big pool with a fountain and planted islands, two small pools, a pebble channel,
-   honey locusts and slim swamp cypresses (IMG_7330, 7332, 7334).
-8. **Night** (F's photos IMG_7975-7979, 2026-11-14): the glass reads blue: a cyan line on every slab edge, brighter higher up, blue mullions every 5 m, a lit edge up each fin, a pink-red line round the roof's rim, a violet one round the drum, red lamps on the masts; the LED band bright on dark glass; the jets lit.
+1. **The concave flaring shaft & rotated egg plan**: slim above the lobby, sides flaring out to full width at 180 m, long axis rotated ~26° east of north (NNE–SSW).
+2. **The SSW mirrored entrance canopy**: a sculptural swept-wing polished steel bow (~13 m at the glass flaring to ~26 m at sharp upswept tips, ~15 m reach) on angled V chrome steel columns over a curved glass entrance vestibule at the south-south-west beak facing Towarowa/Łucka — with **no canopy** on the north plaza end.
+3. **The Λ steel columns & open saddle crown**: pairs of polished steel columns round the set-back lobby, and an open steel ring rising to horns over a two-tier pale ribbed roof drum and two aviation masts.
+4. **Spire B and Spire C**: dark blue-steel curved glass wings over recessed chrome-column ground floors with plaza glass canopies, a pale stone top storey and thin white projecting roof eave.
+5. **Plac Europejski**: continuous pale grey-beige granite slab paving across the forecourt and plaza, cut by low sinuous clipped-shrub beds, dark-granite wave ribbons, three kerbed fountain pools with planted islands, pebble water channel, curved and red benches, the white pitched-roof glass pavilion, the big round grass mound, tree rows, and the north-east round green garden.
 
 ## 2. Massing
 
-World plan (x east, z south). The tower's mapped outline is its widest plan: x -2743..-2698,
-z 171..232, an egg 45 x 61 m, the long axis north-south; the entrance and canopy at the north end.
+World plan (x east, z south). Tower outline x `-2743.3..-2698.5`, z `171.1..232.1`, centre
+`(-2721.3, 201.9)`, long axis rotated 26.4° E of N (`+axis` NNE toward Plac Europejski, `-axis` SSW
+toward Towarowa/Łucka forecourt).
 
-| Volume | Plan | Heights | Source |
+3D check: refs/spire_area/3dtiles/spire_area_top.png 2026-12-19, with refs/spire_area/3dtiles/spire_area_h000.png through spire_area_h315.png, refs/spire/3dtiles/spire_top.png, and refs/spire/ortho.jpg.
+
+| volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| Lobby | ring(10 m) x 0.9, set back | 0 to 10 m, lit glass | IMG_7337 |
-| Shaft | outline x k(h): 0.66 + 0.34 (h/150)^1.9 (concave) to 1.0 at 150 m, 0.93 at 180 m (`SpireMotion.k_at`) | 10 to 180 m, 14 rings | IMG_7329, 7333 |
-| Crown | an open steel ring on the roof rim (S_FRAME), a pale ribbed drum in two tiers inside | ring 186 m over the wide faces, horns to 198 m at the ends; drum 187 and 191 m | IMG_7349-7352 |
-| Fins | a glass blade 1.6 m deep, 0.6 m thick, out of each narrow end (`SpireMotion.fin_edge`) | 19 m (over the canopy) to 196 m | IMG_7332, F's night photos 2026-11-14 |
-| LED band | on the lofted glass (`SpireMotion.on_glass`), 0.3 m proud, LEDs 1.2 m | 148 to 165.5 m | F's photos 2026-11-14 |
-| Night lines | slab edges every 3.8 m from 25 m (0.35 m, 0.2 m proud), mullions every 5 m (0.3 m, 0.12 m proud), fin edges, rim at 179-179.7 m, drum band at 185.6-186.6 m | | F's photos 2026-11-14 |
-| Columns | about 18 Λ pairs, 0.75 m, heads under the shaft's edge | ground to 10 m | IMG_7337 |
-| Canopy | a bow 16 m wide at the glass, 42 m at its tips, reaching 16 m out | 11 m at the glass, 12.2 m middle front, 18 m tips | IMG_7336, 7337 |
-| Masts | two 1 m posts at the OSM parts' spots | 180 to 220 m | OSM parts |
-| Spire B, C | the mapped crescents | glass 5-51 m, top storey 51-55 m, eave 1 m out, plant screen to 58 m | OSM (h 55), IMG_7330, 7331 |
-| Plaza paving | a half disc 52 x 22 m north of the lobby, bollards | 3 cm | first rebuild |
-| Pools | the three mapped pools, granite kerbs 0.45 m wide, 0.35 m high; the basin 0.55 m | ground | OSM, IMG_7334 |
-| Islands | three 1.8 m round planters in the big pool, a tree each | 0.45 m | IMG_7332 |
-| Channel | 2.6 m wide along Spire B's west face, z 181 to 215, kerbed | ground | IMG_7330 |
-| Jets | 20: the basin's 3.4 m middle jet and a ring of 8, 2 in each small pool, bubblers in the channel | 0.45 to 3.4 m, bobbing | IMG_7330, 7332 |
-| Trees | a honey locust on each mapped planter (18), 3 on the islands, 5 swamp cypresses | 6.5 to 11 m | IMG_7330, 7332, 7334 |
+| Warsaw Spire shaft & lobby (-2721, 202) | 45 x 61 m egg outline rotated ~26 deg E of N, h 180 m, crown part h 190 m | concave flaring vase tower, recessed glass lobby on Λ chrome columns, open saddle crown to ~198 m, two-tier ribbed drum | match |
+| Masts at (-2721, 185) and (-2709, 189) | two 2 x 2 m OSM parts, mh 190 m, h 220 m | two slim white-and-red aviation masts rising from the roof drum to 220 m | match |
+| SSW entrance canopy & vestibule | not mapped | swept-wing mirrored steel bow (~26 x 15 m, tips to 17.8 m) on V chrome columns over 1-storey curved glass vestibule at SSW beak; north end has no canopy | fixed: moved canopy from north end to SSW (-axis) with vestibule and bollards; NNE fin runs down to 10 m |
+| Spire B (-2672, 195) | 48-corner east crescent, h 55.0 m | 55 m curved blue glass wing, recessed chrome-column ground floor + plaza glass canopy, pale top storey, white eave, dark deck + plant screen | fixed: added recessed chrome columns, plaza glass canopy and darker roof deck |
+| Spire C (-2740, 153) | 48-corner NW crescent, h 55.0 m | 55 m curved blue glass wing matching Spire B | fixed: added recessed chrome columns, plaza glass canopy and darker roof deck |
+| Plac Europejski white glass pavilion (-2685.5, 106.5) | not mapped (covered by OSM construction surface) | 18.5 x 11.5 m rotated (~44 deg) glazed pavilion with white shallow-pitched overhanging roof (~5.5 m) | fixed: added glazed pavilion with white gable canopy and collider |
+| Plac Europejski round mound (-2701.5, 117.5) & NE round garden (-2651, 70) | not mapped (OSM construction patches) | r 8.5 m granite-kerbed grass mound SW of pavilion; r 10 m kerbed circular tree garden in a circular granite walk at NE end | fixed: added terrain-draped paving over construction patches, kerbed mound and NE round garden |
+| East office neighbour (-2627, 193) | 38-corner curved office, h 50.5 m | curved glass office with green roof terrace east of Spire B | not ours: neighbouring office block outside site zone, dressed by map_builder |
+| Bar a Boo (-2644, 146) | 39-corner pavilion, h 4.3 m | perforated white organic restaurant pavilion NE of Spire B | not ours: separate mapped building outside spire zone, paving wraps cleanly up to its front |
+| The Bridge (-2761, 91) & Bellona (-2779, 122) | 174 m tower & 20.8 m historic block | modern skyscraper and 1950s office NW of Spire C | not ours: separate landmark sites (`bridge` and `bellona`), kept clear of paving and beds |
+| Kamienica Gawłowiczów (-2714, 68) & courtyard sheds (-2718, 84; -2701, 80) | 17.5 m tenement and 4.3 m rear sheds | older tenement row framing the north edge of Plac Europejski | not ours: separate buildings north of the plaza tree row, untouched |
 
 ## 3. Facade, base to top
 
-- **Lobby** (0 to 10 m): dark glass (#2c4656) lit cool at night (M_PAVILION + 0.5); the shaft's
-  underside over it polished steel.
-- **Shaft**: grey-blue mirror glass (#6f8fab from 2026-11-15, the Commons day photos; was #5a8ecb, S_MIRROR: sky in slow streaks, a fine silver line at each
-  floor, a hairline mullion every 2.4 m).
-- **Fins**: pale glass #9fbfd8 (lit cool at night), a steel front edge carrying a cyan line of light.
-- **Crown**: the shaft's glass outside, pale grey-blue inside (#8ea4b5), a steel coping.
-- **LED band** (2026-11-15): by day the lit LEDs only, dim, the glass between them; at night the
-  letters bright on dark glass. Text (`spire_motion.gd` ADS, Polish with English glosses): the
-  GeoBent mark · GEOBENT · NIEZAWODNY PARTNER: BENTONIT DLA BUDOWNICTWA, ODLEWNI I ROLNICTWA ·
-  GEOBENT.PL · ♥ KOCHAM WARSZAWĘ ♥ · GEOBENT · KOCHAM WARSZAWĘ, in the logo's navy (brightened)
-  and orange, white, violet and cyan. 9 m/s, seamless. GeoBent is a real firm, named at F's
-  request (the one exception to the parody-brands rule; the SAMSONG parody adverts it replaces
-  are gone).
-- **Spire B, C**: blue mirror glass (#4778b0) over a dark lit ground floor (#28404e, 5 m); top
-  storey pale stone panels between slim posts (#c4b69c, S_FINS); a thin white eave (#dfe4e7).
+- **Tower lobby** (0–10 m): set-back dark glass (`#2c4656`, `M_PAVILION + 0.5`) behind ~18 Λ pairs of polished chrome steel columns (`M_STEEL`). At the SSW beak: curved 1-storey glass entrance vestibule (6.4 m) with revolving door portals and 5 silver bollards beneath the mirrored steel canopy (10.5–17.8 m) with cool-lit soffit panels.
+- **Tower shaft** (10–180 m): concave-flaring dark blue-grey mirror glass (`#2f4562`, `M_SKIN + S_MIRROR`), glass fins on both narrow ends (SSW from 19 m over canopy to 196 m; NNE from 10 m to 196 m), LED ticker band 148–165.5 m (`spire_motion.gd`).
+- **Spire B & C** (0–58.2 m): recessed lit ground floor (`#28404e`, 0–5.2 m) behind perimeter chrome columns (`M_STEEL`) and plaza-facing cantilevered glass entrance canopies; dark blue-steel mirror curtain wall (`#355679`, 5.2–51 m); pale stone finned top storey (`#c4b69c`, 51–55 m, `S_FINS`); 1 m projecting white eave (`#dfe4e7`, 55–55.45 m); ribbed roof plant screen (55.45–58.2 m).
+- **White glass pavilion**: granite plinth (0.25 m), cool-lit glazed walls (0.25–4.1 m) framed by crisp white steel posts, white overhanging fascia and shallow-pitched gable roof (4.1–5.45 m).
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| south-south-west | ul. Łucka & ul. Towarowa forecourt | 0 | refs/spire/streetview/WriVKoastzZ_e8RFtiiFSw_h031.jpg, refs/spire/streetview/WriVKoastzZ_e8RFtiiFSw_h071.jpg, refs/spire_north/streetview/efkRyOR-RMn-5p9wvwJWTg_h000.jpg, refs/spire/1.jpg, refs/spire/3.jpg | yes | wide granite forecourt, black bollards, swept-wing mirrored steel canopy on V chrome columns over curved glass entrance vestibule, fin starting above canopy, Spire B and C flanking |
+| west | ul. Towarowa | 270 | refs/spire_area/streetview/phgXMDNP5bkFbuT6xQe2nQ_h000.jpg, refs/spire_area/streetview/phgXMDNP5bkFbuT6xQe2nQ_h090.jpg, refs/spire_area/streetview/phgXMDNP5bkFbuT6xQe2nQ_h180.jpg | yes | pale granite promenade, sinuous clipped dark-green shrub beds hugging tower and Spire C, Λ chrome lobby columns, SSW canopy projecting to the right, street trees along Towarowa |
+| north | Plac Europejski | 180 | refs/spire_south/streetview/CAoSFkNJSE0wb2dLRUlDQWdJQzZ3OE9iYlE._h090.jpg, refs/spire_area/streetview/b2YgpvCahELf0S-XBr8wiw_h000.jpg, refs/spire/2.jpg | yes | tower NNE end with NO canopy, vertical fin down to 10 m, Λ lobby columns, low shrub beds, kerbed fountain pools with islands and jets, curved bench, trees, white pavilion, round grass mound and NE round garden |
+| east | passage between Tower & Spire B | 90 | refs/spire/streetview/fW_5LJhjJ3niQpHdZl3RDw_h268.jpg, refs/spire/streetview/fW_5LJhjJ3niQpHdZl3RDw_h308.jpg, refs/spire_plaza/streetview/Ox0rdEGsur-okOz89WE_LQ_h000.jpg, refs/spire_plaza/streetview/Ox0rdEGsur-okOz89WE_LQ_h180.jpg | yes | pale granite passage, sinuous low clipped shrub beds along tower base, pebble water channel, Spire B recessed chrome columns and cantilevered glass entrance canopy |
 
 ## 4. Roof
 
-Flat at 180 m (#b9c4cc) inside the crown, a plant box, the two masts to 220 m, aviation lights.
-Spire B and C: flat grey-blue stone, the eave, a plant screen set back 3.5 m.
+- **Tower**: flat gravel walk at 180 m (`#b9c4cc`) inside the open steel saddle crown (186 m at wide sides, horns to 198 m), two-tier pale ribbed drum (`#d9dcdc`, 187 m & 191 m, `S_FINS`), two plant boxes, two 40 m red-and-white masts to 220 m with red aviation lamps (verified from `IMG_7351.jpg`, `spire_top.png`, `ortho.jpg`).
+- **Spire B & C**: darker grey membrane deck (`#788087`) inside the thin white eave (`#dfe4e7`), recessed pale ribbed mechanical screen to 58.2 m (`spire_area_top.png`).
+- **White glass pavilion**: shallow-pitched white gable canopy (`#eceee9`) to 5.45 m.
 
 ## 5. Colour and material
 
+All static geometry merges into the city's single shared building mesh (+0 draw calls).
+
 | Part | Colour | Material code |
 | --- | --- | --- |
-| Shaft, crown outside | #6f8fab | M_SKIN + S_MIRROR |
-| Lobby | #2c4656 | M_PAVILION + 0.5 |
-| Columns, legs, soffit, canopy | #c3ccd3, #d3dde4 top, #8e9aa3 under | M_GOLD + 0.5 (polished steel: sky streaks, no warm glow) |
-| Canopy rim | #f0f3f4 | M_STONE |
-| Fins | #9fbfd8, front edge #c3ccd3 | M_PAVILION + 0.5, M_STONE |
-| Mast tips | #c8322c and #e8ecef bands, DUSK_RED lamp | M_STONE, M_LAMP |
-| Wings | #4778b0; top #c4b69c; eave #dfe4e7 | M_SKIN + S_MIRROR, M_SKIN + S_FINS, M_STONE |
-| Kerbs, islands | #9a9a96, soil #56703a | M_STONE |
-| Channel | #6f8f95 | M_STONE |
-| Trees | locust #8daa48, cypress #5f7f36, trunk #4a3f35 | M_STONE |
-| Ticker, jets | shader | their own ShaderMaterial (one draw call each) |
+| Tower shaft | `#2f4562` | `M_SKIN + S_MIRROR` |
+| Tower lobby, vestibule, pavilion glazing | `#2c4656` | `M_PAVILION + 0.5` |
+| Columns, canopy skins, wing columns | `#c3ccd3` / `#d3dde4` / `#8e9aa3` | `M_STEEL` (`M_GOLD + 0.5`) |
+| Canopy underside glow strip | `#7ca2bd` | `M_PAVILION + 0.5` |
+| Canopy rim, wing eave, pavilion roof | `#f0f3f4`, `#dfe4e7`, `#eceee9` | `M_STONE` |
+| Fins | `#9fbfd8` glass, `#c3ccd3` steel edge | `M_PAVILION + 0.5`, `M_STONE` |
+| Spire B & C shaft / top / deck | `#355679` / `#c4b69c` / `#788087` | `M_SKIN + S_MIRROR`, `M_SKIN + S_FINS`, `M_STONE` |
+| Granite paving / dark wave ribbons / kerbs | `#cfcdc6` / `#8d8b85` / `#a2a09a` | `M_STONE` |
+| Pool water / pebble channel | `#4f8498` / `#6f8f95` | `M_STONE` |
+| Shrubs / lawn mounds / locusts / cypresses | `#3d612d` / `#5d8139` / `#8daa48` / `#5f7f36` | `M_STONE` |
+| Red benches / black bollards | `PAL_SIGNAL_RED` / `PAL_IRON` | `M_STONE` |
+| Ticker & night lines / fountain jets | shader | `spire_ticker.gdshader`, `fountain_jets.gd` (+2 existing draw calls) |
 
-## 6. Ground and night
+## 6. Ground
 
-The tower and wings stand on the lowest ground under their outline; the plaza pieces on the
-ground under each. At night: the lobby, the wings' ground floors and the spines glow; the ticker
-brightens past the bloom threshold; the jets glow cool blue.
+Continuous terrain-draped pale grey-beige granite slab paving (`#cfcdc6`, vertices sampled every ≤20 m at `terrain_height + 0.155 m` so it hugs the 0.7 m plaza slope cleanly above OSM `construction` patches and below streets) fills the SSW forecourt (out to Towarowa and Łucka kerbs), west promenade, east passage, central fountain plaza, north Plac Europejski, and north-east round garden apron without touching or blocking any road. Layered onto it, each grounded to its own terrain sample: sinuous darker granite wave ribbons (`+0.185 m`), low clipped dark-green shrub beds around the tower and plaza, terrain-draped turquoise-blue water pools (`+0.185 m`, central fountain basin `+0.22 m`) and pebble channel (`+0.19 m`) inside terrain-following granite kerbs (with colliders), three planted pool islands, curved granite pool bench, seven red benches, 17 black street-edge bollards, 5 silver entrance bollards, bike stands, rows of honey locusts and 5 swamp cypresses, the big round granite-kerbed grass mound (`r 8.5 m`, with collider), the white glass pavilion (with collider), and the north-east round green garden (`r 9.8 m` kerbed lawn and tree ring, with collider). Flat paving has no collider so street traffic is never blocked.
 
-## 7. Detail level and budget
+## 7. Night and hours
 
-L3. Mesh budget 6600 triangles (check_mesh_quality; 6151 built), up from 2700: 13 shaft rings of ~60 sides,
-the crown screen and coping, ~36 columns, the canopy bow (two skins of 24 quads and a rim), the wings'
-extra storey and eaves, the kerbs, islands, channel and 26 trees. No new building materials (+0
-draw calls in the city mesh). The ticker and the jets are two small meshes with their own shaders:
-+2 draw calls when in view, no per-frame script. Phone bench still to run.
+Night check: refs/spire/4.jpg 2026-12-19 (dusk silhouette) and F's night photos IMG_7975-7979 2026-11-14 (blue slab & mullion lines, fin lines, pink roof rim, violet drum ring, bright LED ticker, lit lobby and jets).
+Family: office tower, edge and crown
+Profile: skin (mirror glass shaft with shader office lights; spire_motion.gd adds the night lines and scrolling LED band)
 
-## 8. Parts table
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| lobby | tower lobby, SSW entrance vestibule, canopy soffit strip, Spire B/C ground floors & canopies, white glass pavilion | cool blue-white (`#2c4656`, `#7ca2bd`) | dusk to dawn | `M_PAVILION + 0.5` |
+| edges | every 3.8 m slab edge from 25 m, vertical mullions every 5 m, NNE fin from 10 m and SSW fin from 19 m | cyan (`#4cd9ff`) and deep blue (`#146bff`) | dusk to dawn | `spire_motion.gd` (`MODE_LINE`) |
+| crown | roof rim 179–179.7 m and ribbed drum ring 185.6–186.6 m | pink-red (`#ff4073`) and violet (`#8c59ff`) | dusk to dawn | `spire_motion.gd` (`MODE_LINE`) |
+| screen | upper shaft LED ticker band 148–165.5 m (GeoBent + KOCHAM WARSZAWĘ) | navy, orange, white, violet, cyan | dusk to dawn (dim LEDs by day) | `spire_motion.gd` (`spire_ticker.gdshader`) |
+| aviation | two 220 m mast tips and crown rim dusk loop | steady red (`DUSK_RED`) | dusk to dawn | `_red_lamp` / `_aviation` |
+
+By day and in rain: at golden hour the west face and mirrored SSW canopy catch warm sky reflections while the concave glass mirrors the sky; at night and in rain the wet pale granite forecourt and plaza pools reflect the cool lobby, glowing canopy underside, fountain jets and cyan/pink tower lines.
+
+## 8. Detail level and budget
+
+L3. Mesh budget 8900 triangles (exception: L3 hero tower group with two 55 m crescent wings and full Plac Europejski ground, white glass pavilion, three kerbed pools, pebble channel, round grass mound and NE round garden; measured 8,233 triangles in `check_mesh_quality.gd`, +8.1 % headroom, 0 z-fights, 0 degenerate, 0 bad normals, 0 floating, +0 new materials or draw calls).
+
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| lobby | prism, ring(10 m) x 0.9 | 29 x 40 x 10 | outline centre | M_PAVILION + 0.5 | the set-back lit lobby |
-| shaft | 14 lofted rings | 45 x 61 x 170 | outline centre | M_SKIN S_MIRROR | the flaring glass tower |
-| crown | two-sided screen and coping | 39 x 52 x 2-11 | roof rim | M_SKIN S_MIRROR, M_STONE, steel | the saddle crown |
-| fins | lofted blades | 2 x 1.6 x 0.6 x 177 | both narrow ends | M_PAVILION + 0.5, M_STONE edge | the glass fins (2026-11-15) |
-| columns | ~36 beams in Λ pairs | 0.75 x 0.75 x 10 | round the lobby | M_GOLD + 0.5 | the steel columns |
-| canopy | bow of 24 quads, two skins, rim, 4 legs | 42 x 16 x 7 | north end, 11-18 m | M_GOLD + 0.5, M_STONE | the mirrored canopy |
-| masts | two posts | 1 x 1 x 40 | OSM part spots | M_STONE | the beacon masts |
-| ticker | strip on the ring | 155 x 5.6 | 165.5-171.1 m | spire_ticker.gdshader | the running adverts |
-| wing-b, wing-c | crescent prisms, top storey, eave, plant screen | 22 x 76 x 58, 22 x 60 x 58 | mapped outlines | M_SKIN S_MIRROR, S_FINS, M_STONE | Spire B and C |
-| plaza | half disc, 11 bollards | 52 x 22 x 0.9 | north of the lobby | M_STONE | the paved front |
-| kerbs | granite rings | 0.45 x 0.35-0.55 | round the mapped pools and basin | M_STONE | the pools' edges |
-| islands | round planters | 3.6 x 0.45 | in the big pool | M_STONE | the planted islands |
-| channel | strip and kerb | 2.6 x 35 | Spire B's west face | M_STONE | the pebble channel |
-| jets | 20 cones with splash rings | 0.45-3.4 m | basin, pools, channel | spire_jets.gdshader | the fountains |
-| trees | trunk and cones | 6.5-11 m | planters, islands, by the pool | M_STONE | locusts and cypresses |
-
-## 9. Open
-
-- Phone look and bench (the ticker's text size from the follow camera, the jets' bob).
-- The real canopy's double curve is a three-band bow here; the crown's points follow the photos'
-  silhouette, not drawings.
-- The design render (IMG_7335) shows rectangular fountain basins and café umbrellas; the photos
-  show the pools as built, which we follow.
+| lobby | set-back egg prism | 29 x 40 x 10 m | (-2721.3, 201.9) | `M_PAVILION + 0.5` | cool-lit recessed lobby |
+| shaft | 14 lofted concave rings | 45 x 61 x 170 m | (-2721.3, 201.9) | `M_SKIN + S_MIRROR` | concave flaring glass shaft |
+| crown | two-sided saddle ring & two-tier ribbed drum | 45 x 61 x 6–18 m | roof 180–198 m | `M_SKIN + S_FRAME`, `S_FINS`, `M_STONE` | open steel crown & drum |
+| fins | two lofted glass blades | 1.6 x 0.6 x 177–186 m | SSW (19–196 m) & NNE (10–196 m) | `M_PAVILION + 0.5`, `M_STONE` | vertical glass fins |
+| columns | ~18 Λ pairs of leaning beams | 0.75 x 10 m | perimeter of lobby | `M_STEEL` | polished steel Λ columns |
+| canopy | swept-wing bow + cool soffit + 4 V legs + glass vestibule | 26 x 15 x 7.3 m; vestibule 15 x 6 x 6.4 m | SSW beak (-axis), 0–17.8 m | `M_STEEL`, `M_PAVILION + 0.5`, `M_STONE` | mirrored entrance canopy & doors |
+| masts | two striped aviation posts | 1 x 1 x 40 m | (-2721, 185), (-2709, 189) | `M_STONE`, `M_LAMP` | 220 m red/white masts |
+| wings | two 55 m crescents with recessed chrome columns & glass canopies | 50 x 67 x 58 m, 46 x 70 x 58 m | Spire B (-2672, 195), Spire C (-2740, 153) | `M_SKIN + S_MIRROR`, `S_FINS`, `M_STEEL`, `M_PAVILION + 0.5` | Spire B and Spire C |
+| paving | terrain-draped granite grid & dark wave ribbons | ~145 x 198 m | Plac Europejski & forecourt | `M_STONE` | pale granite ground with no grey voids |
+| pools | 3 draped water pools, raised basin, pebble channel, terrain kerbs, 3 islands | 24 x 18 m big pool, 35 m channel | (-2694, 150), (-2686, 198) | `M_STONE` | fountain pools & pebble channel |
+| beds | ~25 sinuous clipped dark-green shrub beds | 4–12 m organic mounds, 0.9 m high | tower flanks, west promenade, plaza | `M_STONE` | clipped shrub planting beds |
+| pavilion | rotated glazed pavilion with white gable canopy | 18.5 x 11.5 x 5.45 m | (-2685.5, 106.5) | `M_PAVILION + 0.5`, `M_STONE` | white glass plaza pavilion |
+| round_mound | circular granite-kerbed grass mound | r 8.5 m, h 1.42 m | (-2701.5, 117.5) | `M_STONE` | round plaza lawn mound |
+| round_garden | circular granite-kerbed tree garden & ring walk | r 9.8 m kerb, r 13.5 m walk | (-2651.0, 70.0) | `M_STONE` | north-east round green garden |
+| furniture | 17 black bollards, 5 silver bollards, 4 bike hoops, curved bench, 7 red benches | 0.5–14 m | street edges & plaza | `M_STONE` | plaza & forecourt street furniture |
+| trees | honey locusts & 5 slim swamp cypresses | 6.8–11 m | plaza beds, north row, Towarowa, round garden | `M_STONE` | plaza trees & cypresses |
