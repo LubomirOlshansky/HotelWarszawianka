@@ -152,6 +152,11 @@ var _coast := 0.0
 var promo_t := 0.0
 var _was: Phase = Phase.OFF
 var _again := false
+## This race already went (GO emitted `started`, the host took the day's slot there). The pause's Restart
+## runs the same race again (`_restarting`), so its GO emits nothing: a restart never books a second slot
+## (build 21 review E2: two Restarts after GO spent the day's three Cup slots).
+var _went := false
+var _restarting := false
 ## Keyboard and gamepad state as last stamped into the clock.
 var _sent := {}
 var _keys := {}
@@ -333,6 +338,8 @@ func start(seed_value := 0, again := false) -> void:
 	_auto_done += 1
 	_again = again or _raced
 	_raced = true
+	if not _restarting:
+		_went = false
 	_drop_lobby()
 	hud.visible = true
 	hud.new_race()
@@ -469,7 +476,9 @@ func _process(dt: float) -> void:
 				count = 0.0
 				phase = Phase.RACE
 				_cue("go")
-				started.emit(_again)
+				if not _went:  # a Restart of a race that already went is the same booked race
+					_went = true
+					started.emit(_again)
 			elif ceili(count) < before:
 				_cue("count", {"n": ceili(count)})
 		Phase.RACE:
@@ -1116,7 +1125,9 @@ func press(what: String) -> void:
 		standings = not standings
 		return
 	if what == "restart" and phase == Phase.PAUSED:
-		start(seed, true)  # ui.js `restart`: the same race again
+		_restarting = true
+		start(seed, true)  # ui.js `restart`: the same race again (its slot stays the one taken at the first GO)
+		_restarting = false
 		return
 	if what == "station" and phase == Phase.PAUSED and sound_fx != null:
 		sound_fx.radio = posmod(int(sound_fx.radio) + 1, 3)
