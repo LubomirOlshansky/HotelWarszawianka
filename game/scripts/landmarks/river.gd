@@ -5175,8 +5175,10 @@ func _build_pawilon_512(site: Dictionary) -> void:
 	var park_avg := park_sum / 9.0
 	var roof_y := maxf(park_avg, foot_avg + PAV_H)
 	_g = foot_avg
-	# Collision along the pavilion wall line and the NW timber flight (promenade stays open).
-	_collide(ring)
+	# Collision along the river face and the two ends only (the promenade stays open): the inland edge is
+	# flush with the park's lawn and the roof is a lawn a car may drive onto, so no wall stands there
+	# (PR 1688 audit: a closed ring made an invisible wall along the roof's inland edge).
+	_collide(PackedVector2Array([nw_i, nw_r, se_r, se_i]), false)
 	var st_a := nw_r - PAV_NE * 0.9
 	var st_b := nw_i - PAV_NE * 2.4
 	_collide(kit_ccw(PackedVector2Array([st_a, st_b, st_b - PAV_SE * 7.5, st_a - PAV_SE * 7.5])))
