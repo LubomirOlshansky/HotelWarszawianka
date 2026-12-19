@@ -243,7 +243,7 @@ func _solar_motion() -> void:
 	var tick := t._look_every
 	var end := _angles(t._look_for(t._solar_at(t.now_utc() + tick * t.speed)))
 	var frames := 64
-	var texel_angle := rad_to_deg(2.0 / float(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size")))
+	var hold := rad_to_deg(t.hold_angle())
 	var frame_motion := start.distance_to(end) / frames
 	var moved := 0
 	var biggest_step := 0.0
@@ -254,12 +254,15 @@ func _solar_motion() -> void:
 		if step > 0.001:
 			moved += 1
 			biggest_step = maxf(biggest_step, step)
-		_expect(sun.rotation_degrees.distance_to(start.lerp(end, float(i) / frames)) <= texel_angle + 0.001,
-				"sun fell more than a texel behind the predicted direction on frame %d" % i)
+		_expect(sun.rotation_degrees.distance_to(start.lerp(end, float(i) / frames)) <= hold + 0.001,
+				"sun fell more than its hold behind the predicted direction on frame %d" % i)
 		if i < frames:
 			_expect(t.sun_azimuth == azimuth, "predicted azimuth leaked into the published look")
-	_expect(moved > 1 and moved < frames / 2, "sun turned on %d of %d frames during one solar tick" % [moved, frames])
-	_expect(biggest_step <= texel_angle + frame_motion + 0.001, "sun stepped too far at normal frame rate")
+	# The sun turns once per hold it covers, never on every frame (each turn redraws the shadow map).
+	var turns := int(start.distance_to(end) / hold)
+	_expect(moved >= maxi(turns - 1, 1) and moved <= turns + 1 and moved < frames / 2,
+			"sun turned on %d of %d frames during one solar tick (%d holds)" % [moved, frames, turns])
+	_expect(biggest_step <= hold + frame_motion + 0.001, "sun stepped too far at normal frame rate")
 	print("solar motion: %d/%d frames turned, largest step %.3f degrees" % [moved, frames, biggest_step])
 	_expect(t.sun_azimuth != azimuth and start.distance_to(end) > 0.01, "solar tick failed to advance")
 	t._frame(tick * 0.8)

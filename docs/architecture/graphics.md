@@ -60,7 +60,9 @@ element: [night.md](night.md) (`check_night_sync`).
 - `quality_keep.gd` owns sustained Auto changes, heat and session learning
   ([ADR-0035](decisions/0035-auto-live-steps-heat.md)). Both windows use measured ground play.
   Manual Low retains the governor. Other manual levels normally hold it.
-- The game clock predicts one solar sample ahead and holds the sun's direction between small turns.
+- The game clock predicts one solar sample ahead and holds the sun's direction until it has moved
+  `SUN_HOLD_TEXELS` (4) shadow texels. Each turn redraws the shadow map on a new grid at a fixed
+  shimmer cost, so the hold sets how often shadows twitch, not how much (#1680 measurements).
   Driving keeps the directional shadow fit in steps with hysteresis. Rising uses the widest speed
   zoom and shallowest driving angle for its fit.
   Medium and High stay hard by default. `--gfx=pcf=on` tries Soft Low at their existing map sizes.

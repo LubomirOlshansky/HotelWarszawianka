@@ -46,6 +46,13 @@ const LAT := 52.23
 const LON := 21.01
 ## The sun's pitch in Live (degrees above the horizon), so shadows stay readable.
 const LIVE_PITCH := Vector2(20.0, 55.0)
+## How far the game clock's sun moves, in shadow-map texels at the fitted sphere's rim, before
+## the light turns. Every turn redraws the sun's shadow map on a new grid, and that resampling
+## costs the same small shimmer in the soft shadows whatever the angle (#1680's Ultra renders:
+## 0.45-0.65 mean frame difference per turn at 1, 4 or 16 texels). So the hold sets how often the
+## shadows twitch: 1 texel twitched ~6 times a second at the 30x clock; 4 is ~1.5 a second, the
+## mean shimmer 4.3x under a per-frame turn, and a shadow edge still steps under a screen pixel.
+const SUN_HOLD_TEXELS := 4.0
 ## Loop MW-3 (vision.md 4.5): the Dawn look is Dusk's palette with the sun in the east-north-east
 ## (azimuth 67.5 degrees: yaw = 180 - azimuth, as in Live), no new shader.
 const DAWN_SUN_YAW := 112.5
@@ -635,16 +642,21 @@ func _step_sun(dt: float) -> void:
 
 
 ## One texel spans about 2 / map size radians at the radius of the fitted shadow sphere.
-## Keep the light's basis fixed until the interpolated look has moved that far.
+## Keep the light's basis fixed until the interpolated look has moved SUN_HOLD_TEXELS of them.
 func _turn_sun() -> void:
 	var k := 1.0 - _live_wait / _look_every
 	var pitch := deg_to_rad(lerpf(_to["sun_pitch"], _next_look["sun_pitch"], k))
 	var yaw := lerp_angle(deg_to_rad(_to["sun_yaw"]), deg_to_rad(_next_look["sun_yaw"]), k)
 	var shown := sun.rotation
 	var delta := Vector2(pitch - shown.x, angle_difference(shown.y, yaw))
-	var step := 2.0 / float(maxi(shadow_map_size, 1024))
+	var step := hold_angle()
 	if delta.length_squared() >= step * step:
 		sun.rotation = Vector3(pitch, yaw, 0.0)
+
+
+## The angle (radians) the sun may lag its interpolated direction before `_turn_sun` turns it.
+func hold_angle() -> float:
+	return SUN_HOLD_TEXELS * 2.0 / float(maxi(shadow_map_size, 1024))
 
 
 func _look_for(sp: Vector2) -> Dictionary:
