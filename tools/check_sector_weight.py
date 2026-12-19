@@ -34,6 +34,10 @@ landmark mesh, and the square's granite lawn edge adds 40 triangles to the masts
 2026-12-04, row 79: the fresh integrated bake measured s_-3_2 at 56 nodes, 40 pieces and
 2127009 bytes (up from 54, 39 and 2025208). The campus sector packs the Elektrotechniki,
 Fizyki and Nowa Kreślarnia replacement meshes, including their facade and night geometry.
+2026-12-18: recorded s_-1_-2 at 3961488 bytes (up from 3224993, +23 %; nodes and pieces within the record).
+The UW campus remodel (eight inner blocks of the main campus, about 51k triangles in the shared stone mesh,
+spec uw_inner_blocks.md) adds facades to the sector's existing landmark meshes; no new draw calls. Measured by CI's prebuilt bake.
+
 2026-12-04: recorded s_-3_3 at 40 nodes (up from 36; pieces and bytes within the record). The low
 walls (tools/object_types.py v7, PR #1302) class two of its lines S, a plaster wall at (-1274, 1728)
 and a tram railing at (-1296, 1621): a wall the game can break is built as its own breakable body,

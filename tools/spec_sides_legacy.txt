@@ -586,7 +586,6 @@ wilenska_south_west.md
 wise_point.md
 wiselka.md
 wizytki.md
-wizytki_klasztor.md
 wola_center.md
 wsa.md
 wschodnia.md

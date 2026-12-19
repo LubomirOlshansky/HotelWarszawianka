@@ -154,7 +154,7 @@ const BUDGET := {
 	"church_plebania_augustyn": 500,  # 2026-11-15: St Augustine's presbytery from LoD2 (measured 311)
 	"church_plebania_katedra_polowa": 600,  # 2026-11-15: the Field Cathedral's presbytery from photos and LoD2 (measured 537)
 	"church_reformaci_klasztor": 2000,  # 2026-12-10: L2 refit of Reformati friary quadrangle (4 wings, Court 49, hooded windows, portals)
-	"church_wizytki_klasztor": 900,  # 2026-11-15: the Visitation sisters' convent from LoD2
+	"church_wizytki_klasztor": 1400,  # 2026-12-17: sill bands and ridge chimneys added to the LoD2 convent (was 900, 2026-11-15)
 	"church_sala_faustyny": 250,  # 2026-11-14: the St Faustina hall in Ochota (measured 182)
 	"church_franciszkanki_piwna": 1100,  # 2026-11-14: the Franciscan Sisters' house on Piwna (measured 969)
 	"church_kapucyni_klasztor": 900,  # 2026-11-14: the Capuchin monastery on Miodowa (measured 797)
@@ -201,6 +201,14 @@ const BUDGET := {
 	"ostrogski": 870,
 	"brama_uw": 4000,  # 2026-11-15: rebuilt from F's photos, banded pilasters, iron gates, lamps, flags
 	"uruski": 5000,  # 2026-11-15: Pałac Uruskich's street front and the risalit over the gate, from F's photos (4342 built)
+	"uw_poseminaryjny": 9800,  # 2026-12-17: the UW inner blocks' front grammar (uw_campus.gd); budgets = measured + 10 %, set 2026-12-17
+	"uw_szkola_glowna": 3200,
+	"uw_porektorski": 6400,
+	"uw_pomuzealny": 7600,
+	"uw_audytoryjny": 5500,
+	"uw_mineralogiczny": 6000,
+	"uw_jezyki": 700,
+	"uw_roch": 5800,
 	"stara_buw": 5000,  # 2026-11-15: the Old Library's front and flanks from F's photos
 	"auditorium_maximum": 2750,  # 2026-11-29 from 3D Tiles, the whole building (white classical front, four-column portico, raised hall roof, wings): 2304 tris; L2 plan in docs/landmarks/specs/auditorium_maximum.md
 	"uw_skarpa": 7000,  # 2026-11-15: the escarpment's brick wall, piers, graffiti, railing
