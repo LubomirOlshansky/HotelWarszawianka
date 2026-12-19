@@ -76,7 +76,7 @@
 		"lift_key_point": {"pl": "Puść klawisze przy budce", "en": "Let go of the keys by the stand"},
 		"brake_stand": {"pl": "Hamuj przy budce", "en": "Brake by the stand"},
 		"door_lift": {"pl": "Zwolnij przed drzwiami", "en": "Slow down for the door"},
-		"door_brake": {"pl": "Hamuj w kole", "en": "Brake in the ring"},
+		"door_brake": {"pl": "Hamuj w kręgu", "en": "Brake in the ring"},
 		"welcome_gas": {"pl": "Witaj z powrotem! Trzymaj GAZ", "en": "Welcome back! Hold GAS"},
 		"welcome_point": {"pl": "Witaj! Połóż palec i wskaż drogę", "en": "Welcome back! Point the way"},
 		"welcome_key": {"pl": "Witaj z powrotem! W to gaz", "en": "Welcome back! W is gas"},

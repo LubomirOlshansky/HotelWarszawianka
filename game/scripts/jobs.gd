@@ -1674,9 +1674,11 @@ func _deliver_tick(dt: float) -> void:
 		if job == Job.KEBAB:
 			hint = heat_hint()
 	elif d < reach:
-		hint = ["Stań pod drzwiami", "Stop at the door"]
+		# Onboarding pass 19 Dec: one instruction near the door, the coach's own words (tips.json
+		# `door_brake`); it read "Stop in the ring", "Pull up inside the r…", "Stop at the door" in 4 s.
+		hint = ["Hamuj w kręgu", "Brake in the ring"]
 	else:
-		hint = ["Stań w kręgu", "Pull up inside the ring"]
+		hint = ["Stań w kręgu", "Stop in the ring"]
 	if job == Job.KEBAB:
 		_kebab_status(d, hint)
 	else:

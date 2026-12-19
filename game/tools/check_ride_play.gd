@@ -1557,10 +1557,10 @@ func _e_ride() -> void:
 	_ok(hud.status == "Jedź do turkusowego światła" and hud.hint_en == "Head for the teal beacon", "the hint from afar: %s" % hud.status)
 	_by(ring, 39.0, 9.0)
 	_secs(3.0 / 60.0)
-	_ok(hud.status == "Stań w kręgu" and hud.hint_en == "Pull up inside the ring", "the hint inside 40 m: %s" % hud.status)
+	_ok(hud.status == "Stań w kręgu" and hud.hint_en == "Stop in the ring", "the hint inside 40 m: %s" % hud.status)
 	_by(ring, 12.0, 7.0)
 	_secs(3.0 / 60.0)
-	_ok(hud.status == "Stań pod drzwiami" and hud.hint_en == "Stop at the door" and _in_stage(Rides.Stage.RIDE), "the hint at the door (rolling at 7 m/s): %s" % hud.status)
+	_ok(hud.status == "Hamuj w kręgu" and hud.hint_en == "Brake in the ring" and _in_stage(Rides.Stage.RIDE), "the hint at the door (rolling at 7 m/s): %s" % hud.status)
 	_by(ring, 400.0, 12.0)
 	_fly = true
 	_secs(3.0 / 60.0)

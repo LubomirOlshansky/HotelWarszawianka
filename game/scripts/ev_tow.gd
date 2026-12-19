@@ -771,7 +771,10 @@ func _begin() -> void:
 	var v: Array = vehicle.call() if vehicle.is_valid() else [Vector3.ZERO, 0.0, false]
 	if not bool(v[2]) and take_off.is_valid():
 		take_off.call()
-	hud.toast("Do śmigłowca! Leć do %s i zniż się nad auto" % NAME, "To the helicopter! Fly to the %s and come down over it" % NAME)
+	# Onboarding pass 19 Dec: LECĘ! has just put the player in the air (above), so the old "Do
+	# śmigłowca!" told a player already flying, often for the first time, to go and find it. A player
+	# who lands again gets that from the status line (`_fly`).
+	hud.toast("W górę! Leć do %s i zniż się nad auto" % NAME, "You're up! Fly to the %s and come down over it" % NAME)
 	_log("accepted: flying to the car")
 
 

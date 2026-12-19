@@ -1418,6 +1418,15 @@ func _fixed_geometry(hud: Hud, screen: Vector2i) -> void:
 			hud.show_status("Race", "0:12", "40 m", "", 0.0, Color.WHITE, "1/2", {}, "", true)
 			if not hud._status_title.text.begins_with("1/2") or not hud._status_chase:
 				problems.append("race dropped position or chase")
+			# Onboarding pass 19 Dec: the race back to Kemal's showed "2/2  The church on…" on a phone.
+			# Every line the race puts in the mission card fits whole next to its place badge.
+			for line: Array in _race_lines():
+				hud.show_status("WYŚCIG DO KEMALA", "", "316 m", str(line[0]), 0.0, Color.WHITE, "2/2", {}, str(line[1]), true)
+				hud._layout()
+				await process_frame
+				hud.show_status("WYŚCIG DO KEMALA", "", "316 m", str(line[0]), 0.0, Color.WHITE, "2/2", {}, str(line[1]), true)
+				if hud._status_title.text.contains("…") or not hud._status_title.text.ends_with(Lang.pick(str(line[0]), str(line[1]))):
+					problems.append("race line cut in the mission card (%s, text x%.2f): %s" % [code, Access.text_scale, hud._status_title.text])
 			hud.show_status("Rescue", "0:25", "8 m", "Stop", 0.4, Color.WHITE, "", {}, "Stop", false, {"urgent": true})
 			hud._layout()
 			if hud._status_title.text != "Stop" or hud.status_rect() != expected:
@@ -4270,3 +4279,15 @@ func _check_map_coach(fm: Control, where: String, pt: float, safe: Rect2) -> voi
 	fm.set_next([], Vector2.INF)
 	fm.set_book({})
 	await process_frame
+
+
+## The mission lines of the race back to Kemal's (tajny_klient.gd `race_hint`), [pl, en] each.
+func _race_lines() -> Array:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+	var out: Array = []
+	for l: Array in data.get("tajny_klient", []):
+		if l.size() >= 3 and str((l[2] as Dictionary).get("only", "")) in ["st_via", "st_missed", "st_race"]:
+			out.append(l)
+	if out.size() != 3:
+		problems.append("the race's three mission lines are missing from dialogue.json: %d" % out.size())
+	return out
