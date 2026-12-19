@@ -219,13 +219,14 @@ if (( gate )); then
 	step "gate: CI on $sha"
 	slug=${$(git -C $root remote get-url origin)%.git}; slug=${slug#*github.com[:/]}
 	# On main: the push run. Off main (a release branch: a cut plus cherry-picked fixes, because
-	# main has moved on): the newest `verify` run of any event for this exact commit, which is a
-	# workflow_dispatch on that branch (gh api -X POST .../workflows/verify.yml/dispatches -f ref=BRANCH).
+	# main has moved on): the newest workflow_dispatch `verify` run for this exact commit (never a
+	# pull_request run: that one is tier-limited and tests a merge with main), dispatched with
+	# gh api -X POST .../workflows/verify.yml/dispatches -f ref=BRANCH.
 	git -C $root fetch -q origin main
 	if git -C $root merge-base --is-ancestor $full origin/main; then
 		runs="head_sha=$full&event=push&branch=main"
 	else
-		runs="head_sha=$full"; print "not on main: taking the newest verify run of any event for $sha"
+		runs="head_sha=$full&event=workflow_dispatch"; print "not on main: taking the newest workflow_dispatch verify run for $sha"
 	fi
 	ci=$(gh api "repos/$slug/actions/workflows/verify.yml/runs?$runs" \
 		--jq '.workflow_runs[0] | "\(.status) \(.conclusion)"' 2>/dev/null) || ci="no answer"
