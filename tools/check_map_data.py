@@ -131,8 +131,11 @@ from bake_sectors import apply_lot_edits
 # 43 authored parking bays replace 8 old west-row cars (+35 cars = +140 values: parked 21560 -> 21700),
 # 117 markings (bay lines, hatched borders/islands, edge lines: 13110 -> 13227) and 11 turn arrows
 # (symbols 3827 -> 3838).
-EXPECTED = {"trees3d": 308982, "pois": 7527, "trees3d_crown": 51497, "parked": 21700,
-            "surfaces": 1618, "markings": 13227, "symbols": 3838, "lamps": 11572,
+# WTS DESKA's garden (2026-12-18, tools/deska_ground.py): 8 thujas against the hall wall (trees3d
+# 308982 -> 309030, trees3d_crown 51497 -> 51505), 11 cars in the club's yard (parked 21700 ->
+# 21744), the yard, the walk, the forecourt and 3 tree islands (surfaces 1618 -> 1624).
+EXPECTED = {"trees3d": 309030, "pois": 7527, "trees3d_crown": 51505, "parked": 21744,
+            "surfaces": 1624, "markings": 13227, "symbols": 3838, "lamps": 11572,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # City objects plan step 5 (2026-11-14, tools/object_types.py): the share of fence metres whose type
 # is only the default (`tc: default`) may only go down. The pass run on this map without OSM context
@@ -198,7 +201,7 @@ CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bi
                "scripts/roof_dress.gd", "scripts/sector_streamer.gd", "scripts/small_buildings.gd", "scripts/spire_motion.gd",
                "scripts/station_lines.gd", "scripts/tamka.gd", "scripts/tarasy_screen.gd", "scripts/tenement_trim.gd",
                "scripts/trains.gd", "scripts/wall_marks.gd", "data/eastern_wall_shops.json", "data/photo_fronts.json",
-               "data/ground_poc.json", "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json"]
+               "data/ground_poc.json", "data/ground_classes.json", "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json"]
 # TD-10 (2026-11-15): and every file of landmarks.gd's base chain, by name (bake_city.gd city_inputs).
 CITY_INPUT_DIRS = ["scripts/landmarks", "data/street_fronts", "data/street_blocks"]
 SETUP = "run tools/setup_map.sh"
@@ -265,6 +268,7 @@ def main() -> int:
     barrier_gates(data, report)
     deck_refs(data, report)
     roof_parts_check(data, report)
+    deska_check(data, report)
     bankowy_routes(data, report)
 
     if gugik_missing():
@@ -436,6 +440,14 @@ def low_hard(data, report):
     report("OK" if not traps and kept == LOW_KEPT else "FAIL", "low hard",
            "%d lines (%.2f km) hard at 1.2 m or lower with no reason to be (want 0); %d kept hard on purpose "
            "(expected %d: tools/object_types.py --low-hard lists them)" % (len(traps), km, kept, LOW_KEPT))
+
+
+def deska_check(data, report):
+    """WTS DESKA's garden (tools/deska_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import deska_ground
+    problem = deska_ground.check(data)
+    report("FAIL" if problem else "OK", "deska garden", problem or "lawn, yard, walk, hedges, thujas and cars in place")
 
 
 def roof_parts_check(data, report):

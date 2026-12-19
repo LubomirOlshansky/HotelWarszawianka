@@ -51,7 +51,7 @@ const ScreenPoints := preload("res://scripts/screen_points.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")  # Mac step 1: keys mode
 const Messages := preload("res://scripts/messages.gd")  # the message director (docs/design/hud-messages.md)
 const DriveControls := preload("res://scripts/drive_controls.gd")
-const First10 := preload("res://scripts/first10.gd")
+const LessonSteps := preload("res://scripts/lesson_steps.gd")
 const CLASSIC := DriveControls.CLASSIC
 
 ## Loop 2e: the HUD's type scale, in points. Body text is 13 pt or more, labels 11 pt.
@@ -720,7 +720,7 @@ var tips_replay := false
 signal tips_skipped
 signal lesson_tapped(step: int)
 const DRIVE_LESSON := "drive_lesson"
-const LESSON_BAR_WIDTH := First10.LessonStep.COUNT * 10.0 + 6.0
+const LESSON_BAR_WIDTH := LessonSteps.LessonStep.COUNT * 10.0 + 6.0
 var _lesson_index := -1
 var _lesson_fill := 0.0
 var _lesson_done := false
@@ -3778,7 +3778,7 @@ func _frame(dt: float) -> void:
 		var ticket := _coach_box if _coach_box.has_area() else _card.get_rect()
 		var clearance := ticket.grow((_coach_gap if _coach_box.has_area() else GAP) * pt)
 		if keep_clear_rects().any(func(r: Rect2) -> bool: return clearance.intersects(r)) \
-				or (_lesson_index == First10.LessonStep.REVERSE and clearance.intersects(_lesson_reverse_rect())):
+				or (_lesson_index == LessonSteps.LessonStep.REVERSE and clearance.intersects(_lesson_reverse_rect())):
 			_mark()
 	if _stick_index != -1 and Time.get_ticks_msec() - _stick_down_ms <= int(STRIP_KNOB_GROW) + 20:
 		_pad.queue_redraw()  # the slider loop: the knob grows over its first frames
@@ -6239,6 +6239,11 @@ func lesson_step() -> int:
 	return _lesson_index if _lesson_index >= 0 and _coach_ticket.is_visible_in_tree() and lesson_allowed() else -1
 
 
+## An earned confirmation contributes to the lesson's hold only while its ticket is visible.
+func lesson_success_visible(step: int) -> bool:
+	return _lesson_done and lesson_step() == step
+
+
 func lesson_coach(step: int, target: String, title: String, words: String, done := false) -> bool:
 	if not lesson_allowed():
 		return false
@@ -6430,6 +6435,10 @@ func spotlight_target_rect(target := "") -> Rect2:
 			var at := _side(_safe.position + _safe.size * Vector2(0.23, 0.55))
 			var half := Vector2(47.0, 22.0) * pt
 			return Rect2(at - half, half * 2.0)
+		"steer_arrows":
+			if not _arrows_on() or pad_mode or _pedals_hidden:
+				return Rect2()
+			return disc.call(_arrow_centre(-1), ARROW_R * pt).merge(disc.call(_arrow_centre(1), ARROW_R * pt))
 		"car":
 			return _cue_car_zone()
 	return Rect2()
@@ -6495,7 +6504,7 @@ func _lesson_blocks(taken: Array[Rect2], target: Rect2, car: Rect2, step: int) -
 	blocks.append_array(keep_clear_rects())
 	blocks.append(car)
 	blocks.append(target)
-	if step == First10.LessonStep.REVERSE:
+	if step == LessonSteps.LessonStep.REVERSE:
 		blocks.append(_lesson_reverse_rect())
 	if step >= 0 and not touch_off:
 		var brake_reach := Vector2.ONE * _brake_reach()
@@ -6720,7 +6729,7 @@ func _draw_coach_ticket() -> void:
 	if _lesson_index < 0:
 		return
 	var end := Vector2(_coach_ticket.size.x - 12.0 * pt, _coach_kicker.get_rect().get_center().y)
-	var count := First10.LessonStep.COUNT
+	var count := LessonSteps.LessonStep.COUNT
 	for i in count:
 		var bar := Rect2(end - Vector2((count - i) * 10.0, 1.5) * pt, Vector2(7, 3) * pt)
 		if _lesson_done and i == _lesson_index:
@@ -6739,15 +6748,18 @@ func _draw_lesson() -> void:
 	if not hole.has_area():
 		return
 	var radius := minf(12.0 * pt, minf(hole.size.x, hole.size.y) * 0.5)
+	# STEER greys nothing (F 2026-12-19: the dimmed screen looked disabled); the glyph marks the left
+	# steering zone where the swipe starts.
 	var dim := Color(Color.BLACK, 0.5)
+	var dimmed := _spot != "steer"
 	var a := hole.position
 	var b := hole.end
 	for band: Rect2 in [Rect2(0, 0, _screen.x, a.y), Rect2(0, b.y, _screen.x, _screen.y - b.y),
 			Rect2(0, a.y, a.x, hole.size.y), Rect2(b.x, a.y, _screen.x - b.x, hole.size.y)]:
-		if band.has_area():
+		if dimmed and band.has_area():
 			_lesson_fx.draw_rect(band, dim)
 	# Fill the four corners between the rectangular cutout and its rounded inner edge.
-	for i in 4:
+	for i in (4 if dimmed else 0):
 		var edge := Vector2.from_angle(i * PI * 0.5)
 		var next := Vector2.from_angle((i + 1) * PI * 0.5)
 		var corner := hole.get_center() + (edge + next) * hole.size * 0.5
@@ -6758,6 +6770,9 @@ func _draw_lesson() -> void:
 		_lesson_fx.draw_colored_polygon(points, dim)
 
 	var at := target.get_center()
+	if _spot == "steer_arrows":
+		_draw_lesson_arrows()
+		return
 	if _spot == "steer":
 		if _lesson_done:
 			_draw_lesson_check(_lesson_fx, at, pt)
@@ -6778,8 +6793,18 @@ func _draw_lesson() -> void:
 	# The ghost fingertip used by the driving cues.
 	_lesson_fx.draw_circle(at, 8.0 * pt, UiKit.INK, true, -1, true)
 	_lesson_fx.draw_arc(at, 11.0 * pt, 0.0, TAU, 32, UiKit.INK, 1.5 * pt, true)
-	if _lesson_index == First10.LessonStep.REVERSE:
+	if _lesson_index == LessonSteps.LessonStep.REVERSE:
 		_draw_lesson_reverse_arrow()
+
+
+## Highlight each real arrow around its own chevron.
+func _draw_lesson_arrows() -> void:
+	for side: int in [-1, 1]:
+		var at := _arrow_centre(side)
+		_lesson_fx.draw_arc(at, (ARROW_R - 3.0) * pt, 0.0, TAU, 48,
+				UiKit.GO if _lesson_done else UiKit.NEON_CYAN, 2.0 * pt, true)
+	if _lesson_done:
+		_draw_lesson_check(_lesson_fx, spotlight_target_rect().get_center(), pt)
 
 
 func _draw_lesson_swipe(at: Vector2) -> void:

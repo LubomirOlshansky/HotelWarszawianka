@@ -274,6 +274,8 @@ func _fly_checks() -> int:
 			c = Vector2(-560.0, -1606.0)  # the arcades' middle (the box holds the gardens: its middle is a lawn)
 		elif info["key"] == "babka":
 			c = Vector2(-2718.0, -2258.0)  # the tower (the box holds its office block's courtyard: its middle is open air)
+		elif info["key"] == "spire":
+			c = Vector2(-2721.0, 202.0)  # the tower (the box covers Plac Europejski north to the round garden)
 		elif info["key"] == "koneser_works":
 			c = Vector2(1494.0, -2385.0)  # the tall Rektyfikacja hall east of the open square
 		elif info["key"] == "mpwik":

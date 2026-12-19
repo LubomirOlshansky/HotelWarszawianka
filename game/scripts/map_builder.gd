@@ -95,6 +95,13 @@ const L_LOT := 22.0
 const L_LOT_BAY := 23.0
 const LOTS_FILE := "res://map/lots.json"
 const GROUND_POC_FILE := "res://data/ground_poc.json"
+const GROUND_CLASSES_FILE := "res://data/ground_classes.json"
+const PHOTO_GROUND_STYLE := {
+	"lawn": [L_GREEN, "park"],
+	"paving": [L_FOOT, "pavement"],
+	"asphalt": [L_LOT, "road"],
+	"dirt": [L_DIRT, "photo_dirt"],
+}
 const BED_HEIGHT := 0.10
 const BED_KERB_WIDTH := 0.12
 
@@ -123,6 +130,7 @@ const COL := {
 	"road_minor": Color("#4f535a"),
 	# R3 of docs/design/start-area-real.md: Warsaw's footways are light grey concrete, not sand.
 	"foot": Color("#dddcd6"),
+	"photo_dirt": Color("#a48b6a"),
 	"cycle": Color("#c86e5c"),
 	"mark": Color("#f4f1e8"),
 	"rail": Color("#3d3a37"),
@@ -373,6 +381,7 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 		var lot_bake: Variant = JSON.parse_string(FileAccess.get_file_as_string(LOTS_FILE))
 		if lot_bake is Dictionary:
 			data["lots"] = lot_bake["lots"]
+			_append_kerb_cuts(lot_bake.get("lot_entries", []))
 			var pits: Array = []
 			for pit: Array in lot_bake.get("tree_pits", []):
 				pits.append_array(pit)
@@ -1152,6 +1161,8 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		# few millimetres of height order them over the ground and each other without a depth bias
 		# to speak of (0.05 before); the thin strips laid over them (paths at 0.1) keep a margin for
 		# their pieces' sag over the grid's folds (game/tools/check_drape.gd counts it).
+		_drape_bias = 0.009
+		_build_photo_ground(flat)
 		_drape_bias = 0.01
 		_cover_on = true
 		_build_areas(flat)
@@ -1389,6 +1400,7 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 	_roof.fill(NO_ROOF)
 	map_grids.clear()
 	_load_ground_details()
+	_load_photo_ground()
 	_load_ao()
 	_load_grounds()
 	_load_water()
@@ -9012,11 +9024,13 @@ func _build_areas(st) -> void:
 			var y := Y_AREA + (green_y if group == "green" else 0.0) + (0.01 if group == "water" else 0.0)
 			_layer = L_GREEN if group == "green" else (L_WATER if group == "water" else L_PLAZA)
 			var poly := _pts(a["p"])
+			# A place's own green (tools/deska_ground.py: a club lawn's mowing stripes).
+			var col: Color = Color(a["tone"]) if a.has("tone") else COL[k]
 			if group == "green" and traced_box_drops(k) and ground_detail_box.has_area():
 				for piece in _outside_ground_details(poly):
-					_fill_on_grid(st, piece, y, COL[k])
+					_fill_on_grid(st, piece, y, col)
 			else:
-				_fill_on_grid(st, poly, y, COL[k])
+				_fill_on_grid(st, poly, y, col)
 	_layer = L_GROUND
 
 
@@ -9046,14 +9060,31 @@ func _build_lots(st) -> void:
 		for ring: Array in lot.get("h", []):
 			var hole := _pts(ring)
 			holes.append([_ground_outline_bounds(hole), hole])
+		for ring: Array in lot.get("q", []):
+			var cut := _pts(ring)
+			holes.append([_ground_outline_bounds(cut), cut])
 		for piece in _cut_out(outline, holes):
 			_fill_on_grid(st, piece, Y_AREA + 0.003, colour)
 		if surface != "asphalt":
 			continue
 		_layer = L_LOT_BAY
+		var frames: Array = lot.get("frames", [])
+		var row_index := -1
+		var pitch := 2.5
+		var depth_scale := 1.0
 		for line: Array in lot.get("m", []):
-			var a := origin + along * float(line[0] * 2.5) + across * float(line[1])
-			var b := origin + along * float(line[2] * 2.5) + across * float(line[3])
+			# Each aisle can have its own heading. Parallel parking exchanges
+			# the 2.5 m and 5 m sides of the same closed paint pattern.
+			if line.size() == 5 and row_index != int(line[4]):
+				row_index = int(line[4])
+				var frame: Array = frames[row_index]
+				origin = Vector2(frame[0], frame[1])
+				along = Vector2(frame[2], frame[3])
+				across = Vector2(-along.y, along.x)
+				pitch = 5.0 if frame[4] else 2.5
+				depth_scale = 0.5 if frame[4] else 1.0
+			var a := origin + along * (float(line[0]) * pitch) + across * (float(line[1]) * depth_scale)
+			var b := origin + along * (float(line[2]) * pitch) + across * (float(line[3]) * depth_scale)
 			var rim: bool = line[1] == line[3]
 			_axis = along if rim else across
 			_axis_origin = a
@@ -9083,6 +9114,72 @@ var ground_detail_box := Rect2()
 var _ground_beds: Array[PackedVector2Array] = []
 var _ground_walks: Array[Dictionary] = []
 var _ground_entries: Array[PackedVector2Array] = []
+var _ground_kerb_cuts: Array = []
+var _photo_ground: Dictionary = {}
+
+
+## The pilot bake already clips to authored surfaces and 512 m sectors. Both ground
+## meshes read these rings, including the inner rings left by the photo exclusions.
+func _load_photo_ground() -> void:
+	_photo_ground.clear()
+	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(GROUND_CLASSES_FILE))
+	if not doc is Dictionary or not doc.get("polygons") is Array:
+		push_warning("map: invalid ground_classes.json")
+		return
+	for row: Dictionary in doc["polygons"]:
+		var key := Vector2i(int(row["sector"][0]), int(row["sector"][1]))
+		var style: Array = PHOTO_GROUND_STYLE[row["class"]]
+		var outline := _pts(row["p"])
+		var holes: Array = []
+		for ring: Array in row["holes"]:
+			var hole := _pts(ring)
+			holes.append([_ground_outline_bounds(hole), hole])
+		if not _photo_ground.has(key):
+			_photo_ground[key] = []
+		_photo_ground[key].append([_ground_outline_bounds(outline), outline, holes, style])
+
+
+## Keep the photo fills between the bare slab and all authored ground, in the flat mesh.
+func _build_photo_ground(st) -> void:
+	var keys: Array = [_sector] if _in_sector else _photo_ground.keys()
+	var axis := _axis
+	var origin := _axis_origin
+	for key: Vector2i in keys:
+		for row: Array in _photo_ground.get(key, []):
+			if _cancelled():
+				break
+			var style: Array = row[3]
+			_layer = float(style[0])
+			_axis = CITY_GRID
+			_axis_origin = Vector2.ZERO
+			for piece in _cut_out(row[1], row[2]):
+				_fill_on_grid(st, piece, Y_AREA - 0.008, COL[style[1]])
+	_axis = axis
+	_axis_origin = origin
+	_layer = L_GROUND
+
+
+## Patches narrower than a proxy cell still contribute their share of its colour.
+func photo_ground_colour(cell: Rect2, fallback: Color) -> Color:
+	var key := Vector2i((cell.get_center() / SECTOR).floor())
+	var outline := PackedVector2Array()
+	var colour := Color(0, 0, 0, 0)
+	var covered := 0.0
+	for row: Array in _photo_ground.get(key, []):
+		if not cell.intersects(row[0]):
+			continue
+		if outline.is_empty():
+			outline = _rect_polygon(cell)
+		var area := _area_of(Geometry2D.intersect_polygons(row[1], outline))
+		for hole: Array in row[2]:
+			if cell.intersects(hole[0]):
+				area -= _area_of(Geometry2D.intersect_polygons(hole[1], outline))
+		if area > 0.0:
+			colour += (COL[row[3][1]] as Color) * area
+			covered += area
+	if covered <= 0.0:
+		return fallback
+	return fallback.lerp(colour / covered, minf(covered / cell.get_area(), 1.0))
 
 
 func _load_ground_details() -> void:
@@ -9090,6 +9187,8 @@ func _load_ground_details() -> void:
 	_ground_beds.clear()
 	_ground_walks.clear()
 	_ground_entries.clear()
+	_ground_kerb_cuts.clear()
+	_append_kerb_cuts(data.get("lot_entries", []))
 	if not FileAccess.file_exists(GROUND_POC_FILE):
 		return
 	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(GROUND_POC_FILE))
@@ -9122,6 +9221,15 @@ func _load_ground_details() -> void:
 		var b := p + dir * (width * 1.5)
 		var apron := PackedVector2Array([a + side, b + side, b - side, a - side])
 		_ground_entries.append_array(Geometry2D.intersect_polygons(apron, _rect_polygon(ground_detail_box)))
+	for apron in _ground_entries:
+		_ground_kerb_cuts.append([_ground_outline_bounds(apron), apron])
+
+
+func _append_kerb_cuts(entries: Array) -> void:
+	for entry: Array in entries:
+		var poly := _pts(entry)
+		if poly.size() >= 3:
+			_ground_kerb_cuts.append([_ground_outline_bounds(poly), poly])
 
 
 static func _ground_detail_points(pairs: Array) -> PackedVector2Array:
@@ -9183,14 +9291,14 @@ func _road_kerb_runs(line: PackedVector2Array) -> Array[PackedVector2Array]:
 	if line.size() < 2:
 		return []
 	var runs: Array[PackedVector2Array] = [line]
-	if _ground_entries.is_empty():
+	if _ground_kerb_cuts.is_empty():
 		return runs
 	var box := _ground_outline_bounds(line).grow(0.01)
-	if not ground_detail_box.intersects(box):
-		return runs
-	for entry in _ground_entries:
-		if not _ground_outline_bounds(entry).intersects(box):
+	for cut: Array in _ground_kerb_cuts:
+		var cut_box: Rect2 = cut[0]
+		if not cut_box.intersects(box):
 			continue
+		var entry: PackedVector2Array = cut[1]
 		var keep: Array[PackedVector2Array] = []
 		for run in runs:
 			keep.append_array(Geometry2D.clip_polyline_with_polygon(run, entry))

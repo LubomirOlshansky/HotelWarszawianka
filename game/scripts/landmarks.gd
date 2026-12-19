@@ -2464,6 +2464,11 @@ func _find_sites() -> void:
 			_add_site(t["key"], zone)
 			if not sites.is_empty() and sites[-1]["key"] == t["key"]:
 				sites[-1]["tower"] = t
+				if t["key"] == "spire":
+					# Plac Europejski extends north to the white glass pavilion and round garden,
+					# and south to the SSW entrance forecourt along Towarowa/Łucka: expand the site's
+					# box (not its building zone) so sectors and check_sites keep all plaza ground.
+					sites[-1]["box"] = (sites[-1]["box"] as Rect2).merge(Rect2(-2784.0, 54.0, 152.0, 206.0))
 				if t.has("terraces"):
 					sites[-1]["terraces"] = _run(&"_find_terraces", [t["terraces"]])
 	_run(&"_find_muzeum", [])
@@ -2634,6 +2639,8 @@ func _find_sites() -> void:
 	_run(&"_find_schodki_wisla", [])
 	# Punkt widokowy (2026-12-11, spec docs/landmarks/specs/punkt_widokowy.md): the stepped viewing plaza.
 	_run(&"_find_punkt_widokowy", [])
+	# Pawilon 512 (2026-12-18, spec docs/landmarks/specs/pawilon_512.md): the rammed-earth riverside pavilion.
+	_run(&"_find_pawilon_512", [])
 	# The boulevards, phase C (2026-11-19): the dance pavilion with Palomka, the bar barges.
 	_run(&"_find_pawilon_tanca", [])
 	_run(&"_find_zachodni_brzezek", [])
@@ -3055,7 +3062,7 @@ func _find_sites() -> void:
 	# Aleje Ujazdowskie 47 (F's photos, 2026-11-06): no landmark, LoD2's mass, the front is ours.
 	_add_site("ujazdowskie47", [_pts(U47_OUTLINE)])
 	if not sites.is_empty() and sites[-1]["key"] == "ujazdowskie47":
-		sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": U47_WALL, "roof": Color("#5f6264")}
+		sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": U47_WALL, "roof": Color("#6d6f70")}
 		sites[-1]["quiet"] = true
 	# Centrum Marszałkowska (F's photos, 2026-11-08): the stepped glass office on the corner.
 	_run(&"_find_cmarsz", [])
@@ -4197,6 +4204,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"punkt_widokowy":
 				_id = 0  # a ground-level plaza: no card, not on the picking grid
 				_run(&"_build_punkt_widokowy", [s])
+			"pawilon_512":
+				_id = 0  # riverside pavilion: no card, not on the picking grid
+				_run(&"_build_pawilon_512", [s])
 			"pawilon_tanca":
 				_run(&"_build_pawilon_tanca", [s])
 			"zachodni_brzezek":

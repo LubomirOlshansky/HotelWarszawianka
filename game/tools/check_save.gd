@@ -50,6 +50,7 @@ const QuestBook := preload("res://scripts/quest_book.gd")
 const Tajny := preload("res://scripts/tajny_klient.gd")
 const Settings := preload("res://scripts/settings.gd")
 const First10 := preload("res://scripts/first10.gd")
+const LessonSteps := preload("res://scripts/lesson_steps.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Title := preload("res://scripts/title.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -76,6 +77,8 @@ func _initialize() -> void:
 	_opening_migration()
 	_paid_opening_without_result()
 	_malformed_foreground()
+	_malformed_intro_value()
+	_malformed_every_section()
 	_round_trip()
 	_seen_after_downgrade()
 	_chairs()
@@ -286,6 +289,45 @@ func _malformed_foreground() -> void:
 	_expect(director.automatic_admitted(rescue), "Dispatch reaches admission normally after loading the malformed key")
 	rescue.free()
 	w.free()
+
+
+## A non-numeric intro value (lesson_step=[]) is skipped; the sections after it still load.
+func _malformed_intro_value() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("save", "version", Wallet.VERSION)
+	cfg.set_value("wallet", "zl", 0)
+	cfg.set_value("intro", "lesson_step", [])
+	cfg.set_value("cassettes", "check_save_tape", 1)
+	cfg.set_value("napkin", "check_save_note", 1)
+	var w := Wallet.new()
+	w.path = _scratch_dir.path_join("intro_value.cfg")
+	_expect(cfg.save(w.path) == OK, "malformed intro fixture writes")
+	w.load_save()
+	_expect(not w.intro.has("lesson_step") and w.cassettes.has("check_save_tape") and w.napkin.has("check_save_note"),
+			"a non-numeric intro value is skipped and later sections still load")
+	w.free()
+
+
+## One damaged (array) value per numeric section: the load never aborts, the damaged key falls back to
+## its default and the sections after it still load (the table lists every section load_save reads as numbers; jobs and district_jobs are rejected earlier by
+## the file check, see the "invalid jobs" case).
+func _malformed_every_section() -> void:
+	var table := [["wallet", "zl"], ["wallet", "respect"], ["best", "race"], ["police", "cautions_today"],
+		["police", "cautions_day"], ["police", "escapes_total"], ["notes", "n1"], ["notes_chapters", "c1"],
+		["polnoc", "track_1"], ["polnoc", "chapters"], ["tapes", "t1"], ["kadr", "k1"], ["garage", "own_red"],
+		["garage", "ownc_hatch"], ["garage", "tune_hatch"], ["districts", "d1"], ["syrenki", "s1"], ["ladder", "l1"], ["cassettes", "c1"], ["napkin", "n1"], ["save", "version"]]
+	for row: Array in table:
+		var cfg := ConfigFile.new()
+		cfg.set_value("save", "version", Wallet.VERSION)
+		cfg.set_value("wallet", "zl", 7)
+		cfg.set_value(row[0], row[1], [])
+		cfg.set_value("napkin", "check_save_last", 1)  # the last section read: proves the load went on
+		var w := Wallet.new()
+		w.path = _scratch_dir.path_join("section_%s_%s.cfg" % [row[0], row[1]])
+		_expect(cfg.save(w.path) == OK, "damaged %s/%s fixture writes" % row)
+		w.load_save()
+		_expect(w.napkin.has("check_save_last"), "damaged %s/%s does not abort the load" % row)
+		w.free()
 
 
 func _round_trip() -> void:
@@ -758,9 +800,17 @@ func _resume() -> void:
 	w.reset()
 	w.played()  # in play: saves stamp seen_at (first10.gd `begin`)
 	_expect(not w.has_progress() and w.resume_spot().is_empty(), "a wiped save has progress: %s" % w.summary())
-	w.intro["lesson_done"] = 1  # the first-drive control lesson alone is no progress (audit note, PR 1661)
+	w.intro[LessonSteps.DONE_KEY] = 1
 	_expect(not w.has_progress(), "the control lesson alone counted as progress: %s" % w.summary())
-	w.intro.erase("lesson_done")
+	w.intro.erase(LessonSteps.DONE_KEY)
+	w.intro[LessonSteps.STEP_KEY] = LessonSteps.LessonStep.REVERSE
+	w.save()
+	var lesson := Wallet.new()
+	lesson.path = _scratch
+	lesson.load_save()
+	_expect(lesson.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.REVERSE and not lesson.has_progress(),
+			"the next lesson step round-trips without counting as career progress")
+	lesson.free()
 	_expect(w.remember_spot(Vector3(-696.0, 31.2, -1279.0), 1.25, false, 1793000000), "the first spot not written")
 	_expect(not w.remember_spot(Vector3(-693.0, 31.2, -1279.0), 0.5, false, 1793000005), "a spot 3 m away was written")
 	_expect(w.remember_spot(Vector3(-693.0, 31.2, -1279.0), 0.5, true, 1793000006), "into a tunnel (same place) not written")
@@ -803,6 +853,8 @@ func _resume() -> void:
 			and repaired.resume_spot()[0] == next, "A23 a legacy session with x but no z cannot be repaired")
 	repaired.free()
 	b.pay(40, 2, "kebab")
+	b.intro[LessonSteps.STEP_KEY] = LessonSteps.LessonStep.REVERSE
+	b.save()
 	# Exercise the spawn-height choice before it is handed to the lane snap.
 	var main: Node = load("res://scripts/main.gd").new()
 	var flyover := Flyover.new()
@@ -823,14 +875,15 @@ func _resume() -> void:
 	var c := Wallet.new()
 	c.path = _scratch
 	c.load_save()
-	_expect(c.zl == 40 and c.has_progress(), "before the new game: %s" % c.summary())
+	_expect(c.zl == 40 and c.has_progress() and c.intro.has(LessonSteps.STEP_KEY), "before the new game: %s" % c.summary())
 	_expect(c.start_over(), "start_over refused")
 	_expect(FileAccess.get_file_as_string(c.previous_path()) == before, "the old save not kept as %s" % c.previous_path())
 	_expect(c.zl == 0 and not c.has_progress(), "start_over left %s" % c.summary())
 	var d := Wallet.new()
 	d.path = _scratch
 	d.load_save()
-	_expect(d.zl == 0 and d.resume_spot().is_empty() and d.jobs.is_empty(), "after a new game the file has %s" % d.summary())
+	_expect(d.zl == 0 and d.resume_spot().is_empty() and d.jobs.is_empty() and d.intro.is_empty(),
+			"after a new game the file has %s" % d.summary())
 	c.free()
 	d.free()
 	# A newer build's file: never wiped.

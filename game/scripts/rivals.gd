@@ -846,6 +846,7 @@ func start_race(i: int, finish := {}) -> void:
 	escape_bonus = false
 	state = State.CHALLENGE
 	_stage_t = 0.0
+	race_committed.emit()
 	start()
 	hud.hide_challenge()
 	hud.hide_pill()
@@ -2398,6 +2399,7 @@ func start_final() -> void:
 	escape_bonus = false
 	state = State.CHALLENGE
 	_stage_t = 0.0
+	race_committed.emit()
 	start()
 	hud.hide_challenge()
 	hud.hide_pill()

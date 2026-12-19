@@ -53,7 +53,12 @@ enum {FREE, QUEST, CHASE, FOCUS}
 enum {AMBIENT, RADIO, INFO, QUEST_LINE, ALERT}
 enum {SHOW, DEFER, DROP}
 
-enum CallOrigin { AUTO, RETRY, PLAYER }
+## Who placed a call: a friend's call by its own clock (AUTO), a story re-ring (RETRY), one the
+## player asked for (PLAYER), or the 112 dispatcher's line (LINE). Only AUTO changes the refusal
+## streak (`declines`): the dispatcher's calls space the next call, but an unanswered one is not the
+## player turning a friend down (release gate 19 Dec: hands-off, two unanswered dispatcher calls
+## grew the gap to 600 s and no friend rang in 15 minutes; tools/verify.sh `calls-soak`).
+enum CallOrigin { AUTO, RETRY, PLAYER, LINE }
 
 const CONTEXT_NAMES := ["free", "quest", "chase", "focus"]
 const PRIORITY_NAMES := ["ambient", "radio", "info", "quest", "alert"]
