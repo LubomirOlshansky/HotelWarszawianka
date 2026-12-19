@@ -759,7 +759,7 @@ func _process(dt: float) -> void:
 		_walker_index.clear(WalkerIndex.Layer.PAVEMENT)
 	for n in MAX:
 		if _alive[n] == 1:
-			var before := _pos[n]
+			var before := _pos[n] if publish else Vector3.ZERO
 			_walk(n, dt)
 			if publish and _alive[n] == 1:
 				var step := (_pos[n] - before) / dt

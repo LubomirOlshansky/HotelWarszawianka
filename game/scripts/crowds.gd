@@ -2826,11 +2826,16 @@ func _figures(s: Dictionary) -> Array:
 func _place_site_figures(s: Dictionary, near: bool) -> void:
 	var figures := _figures(s) if near else []
 	s["cut_held"] = false
-	if _cut_corridor.is_valid():
-		for i in range(figures.size() - 1, -1, -1):
-			if _cut_corridor.call(figures[i][0]):
-				figures.remove_at(i)
-				s["cut_held"] = true
+	if not (_cut_corridor.is_valid() and _walker_index != null and _walker_index.wanted):
+		# No racer out (Mac bench #1573): main's plain path, no corridor test, no array compare.
+		s["inst"] = figures
+		_site_index_dirty = true
+		(_cells[s["cell"]] as Dictionary)["dirty"] = true
+		return
+	for i in range(figures.size() - 1, -1, -1):
+		if _cut_corridor.call(figures[i][0]):
+			figures.remove_at(i)
+			s["cut_held"] = true
 	if figures != s["inst"]:
 		s["inst"] = figures
 		_site_index_dirty = true
@@ -3146,7 +3151,7 @@ func tick(step: float) -> void:
 	_dawn(hour, weekday, live, look, step, eye2)
 	_office(hour, weekday, rain, step, eye2)
 	_campus(hour, weekday, month if live else 0, rain, step, eye2)
-	if _walker_index != null and (walkers.size() != previous_count or walk_mode != previous_mode or _walkers_restarted):
+	if _walker_index != null and _walker_index.wanted and (walkers.size() != previous_count or walk_mode != previous_mode or _walkers_restarted):
 		_move_walkers()
 		_walk_t = 0.0
 	_walkers_restarted = false

@@ -575,6 +575,8 @@ func _check_cut_retreat(traffic: Traffic, planner: RacePlanner, cuts: RaceCuts, 
 		var front := Vector3(point.x, 0.0, point.y)
 		var crowds := Crowds.new()
 		crowds._cut_corridor = traffic.cut_corridor_occupied
+		crowds._walker_index = traffic.walker_index  # as setup() does
+		traffic.walker_index.wanted = true  # the racer is out (traffic._process sets this each frame)
 		crowds._cells[Vector2i.ZERO] = {}
 		var site := {"n": 1, "kind": "chill", "id": "cut fixture", "cell": Vector2i.ZERO, "inst": [],
 				"slots": [{"p": point, "y": 0.0, "yaw": 0.0, "shirt": Color.WHITE}]}
