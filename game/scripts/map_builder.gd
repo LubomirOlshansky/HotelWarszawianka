@@ -12520,6 +12520,9 @@ func _build_district_facades(facades: Array, occupied: Array[AABB]) -> void:
 	node.name = "DistrictRelief"
 	node.mesh = merged["mesh"]
 	node.material_override = building_material
+	# Slabs 0.3 m deep: their sun shadow is not worth a second draw (the shadow pass counted
+	# +2 per sector on the Poznańska probe); the building shader still shades the slab itself.
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.set_meta(&"relief_parts", merged["parts"])
 	node.set_meta(&"relief_arrays", merged["arrays"])
 	_out.add_child(node)

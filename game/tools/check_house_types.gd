@@ -498,18 +498,20 @@ func _district_examples() -> void:
 			"inner court plus zero frontages types a rear wing")
 	_expect(HouseTypes.service_type({"kind": "yes"}, "3333", 4.3, false) == 0, "unknown stays unknown without yard evidence")
 	_expect(HouseTypes.service_type({"kind": "garage"}, "", 4.3, false) == 0, "garage classification stays in the district")
+	var wall_end := Vector2(18, 0)  # long enough for a stack and a loggia 1.5 bays from either end
 	for role in [front, corner, yard, party]:
 		for type in [1, 3]:
 			var surface := Chunked.new()
-			FacadeKit.new().district_wall(surface, a, b, out, 0.0, 22.0, Color.BEIGE, role, type,
-					Rect2(0, 0, 15, 22), HouseTypes.encode(type, 0.3))
+			FacadeKit.new().district_wall(surface, a, wall_end, out, 0.0, 22.0, Color.BEIGE, role, type,
+					Rect2(0, 0, 18, 22), HouseTypes.encode(type, 0.3))
 			var count: int = surface.vertex_count / 3
 			if HouseTypes.street_wall(role):
 				_expect(count >= 150 and count <= 400, "street or corner wall emits 150–400 triangles, got %d" % count)
+				# The cornice stops a bay short; stacks keep relief_end_bays (tools/check_house_relief.py).
 				var bay := HouseTypes.facade_grid(HouseTypes.encode(type, 0.3)).z
 				for batch: ArrayMesh in surface.meshes():
 					for v: Vector3 in batch.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-						_expect(v.x >= bay - 0.001 and v.x <= b.x - bay + 0.001,
+						_expect(v.x >= bay - 0.001 and v.x <= wall_end.x - bay + 0.001,
 								"every relief vertex clears both corners by a shader bay")
 			elif role == yard:
 				_expect(count > 0 and count <= 24, "courtyard emits only a stair strip (%d triangles)" % count)

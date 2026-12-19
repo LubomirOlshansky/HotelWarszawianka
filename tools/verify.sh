@@ -2179,10 +2179,12 @@ for s in $want; do
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/house_zones.py --check > $logs/housezones.log 2>&1
 			code=$?
+			# relief keeps its margin from wall ends and neighbours (tools/check_house_relief.py)
+			[ $code -eq 0 ] && { python3 -I $ROOT/tools/check_house_relief.py >> $logs/housezones.log 2>&1; code=$?; }
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
-				0) row PASS "housezones" $secs "house_zones: OK" ;;
-				*) row FAIL "housezones" $secs "$(head -1 $logs/housezones.log) ($logs/housezones.log)" ;;
+				0) row PASS "housezones" $secs "house_zones: OK · check_house_relief: OK" ;;
+				*) row FAIL "housezones" $secs "$(tail -1 $logs/housezones.log) ($logs/housezones.log)" ;;
 			esac ;;
 		# Dobra and Tamka's tenement trim (scripts/tenement_trim.gd): cornice, string course, shop fronts, on the wall, within budget.
 		tenementtrim) check tenementtrim '^check_tenement_trim:' --script res://tools/check_tenement_trim.gd ;;

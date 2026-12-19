@@ -2452,7 +2452,7 @@ static func _district_bay(target: float, half_width: float, width: float, uvs: V
 	var scale := (uvs.y - uvs.x) / width
 	if absf(scale) < 0.01:
 		return -1.0
-	var pad := half_width + spacing / absf(scale)
+	var pad := half_width + HouseTypes.relief_end_bays() * spacing / absf(scale)
 	var first := uvs.x + pad * scale
 	var last := uvs.y - pad * scale
 	var lo := ceili(minf(first, last) / spacing - 0.5)

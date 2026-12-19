@@ -166,6 +166,11 @@ static func edge_role(poly: PackedVector2Array, roles: String, mid: Vector2, out
 	return role
 
 
+## Shader bays of clear wall that relief keeps from either end of a wall run (the JSON's `relief`).
+static func relief_end_bays() -> float:
+	return float(data().get("relief", {}).get("end_bays", 1.0))
+
+
 ## A role applies to a whole wall only when its segment lies inside the pilot.
 static func contains_wall(boundary: PackedVector2Array, a: Vector2, b: Vector2) -> bool:
 	if not Geometry2D.is_point_in_polygon(a, boundary) or not Geometry2D.is_point_in_polygon(b, boundary):
@@ -174,6 +179,10 @@ static func contains_wall(boundary: PackedVector2Array, a: Vector2, b: Vector2) 
 		if Geometry2D.segment_intersects_segment(a, b, boundary[i], boundary[(i + 1) % boundary.size()]) != null:
 			return false
 	return true
+
+
+## A house standing within this many metres in front of the wall (a gap or a jog, not a touch) also ends the free stretch.
+const FREE_REACH := 3.0
 
 
 ## The longest stretch of the wall a..b (as fractions 0..1, Vector2(from, to)) that no neighbour
@@ -192,7 +201,8 @@ static func free_span(neighbours: Array, a: Vector2, b: Vector2, out: Vector2, s
 		var p := a.lerp(b, f)
 		var touched := false
 		for ring: PackedVector2Array in neighbours:
-			if Geometry2D.is_point_in_polygon(p + out * 0.35, ring) or Geometry2D.is_point_in_polygon(p + out * 0.8, ring):
+			if Geometry2D.is_point_in_polygon(p + out * 0.35, ring) or Geometry2D.is_point_in_polygon(p + out * 0.8, ring) \
+					or Geometry2D.is_point_in_polygon(p + out * FREE_REACH, ring):
 				touched = true
 				break
 		if touched:

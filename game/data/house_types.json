@@ -2,6 +2,10 @@
 	"_about": "House types (docs/design/house-types.md, PR 1). zones: first match wins; mix = type weights inside the zone. Zone outlines are boxes drawn from Warsaw's building history (lat/lon to map metres like tools/bake_osm.py), not yet photo-checked (phase 4). types: rhythm = the roof dress class (0 generic, 1 tenement chimneys, 2 slab, 3 office coping), facade = the drawn facade (tools/house_zones.py FACADE, copied into building.gdshader), 4 old_town is drawn by its own street list (map_builder _tenement_facades), never picked by a zone; family = what floor height and shape can tell (prewar, postwar, office), walls = sRGB palette.",
 	"floor_prewar": 3.6,
 	"floor_postwar": 3.05,
+	"relief": {
+		"end_bays": 1.5,
+		"rail_half": 1.48
+	},
 	"default_mix": {
 		"1": 5,
 		"9": 3,
