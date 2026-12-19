@@ -1657,7 +1657,7 @@ func _deliver_tick(dt: float) -> void:
 	var d := _flat(p, target)
 	var reach := stop_reach()
 	var speed: float = car.vel.length()
-	if job == Job.KEBAB and not heat_frozen:
+	if job == Job.KEBAB and not heat_frozen and not keeps_hot():
 		_heat = maxf(0.0, _heat - dt * 0.6 / float(_order["fair"]))
 	if d < reach and speed < ARRIVE_SPEED and not flying:
 		_arrive()
@@ -1805,6 +1805,8 @@ func drop_quiet(reason: String) -> void:
 ## top band), then warm (a tip at all), from the heat's own decay (_deliver_tick: 0.6 / fair a
 ## second). It was a bare "GORĄCY 85 %" that never said how long was left.
 func heat_hint() -> Array:
+	if keeps_hot():
+		return FirstSteps.words("fm_hot")
 	var rate := 0.6 / maxf(float(_order.get("fair", 60.0)), 1.0)
 	if _heat >= 0.7:
 		var s := ceili((_heat - 0.7) / rate - 0.01)
@@ -2356,6 +2358,14 @@ func orders_started() -> int:
 ## one at another stand left the first win waiting for a lure that never came (fix 2, 2026-12-10).
 func first_on() -> bool:
 	return job == Job.KEBAB and stage != Stage.NONE and bool(_order.get("first", false))
+
+
+## F 2026-12-19 (onboarding weak-spot pass): the guided first kebab never cools, so the first
+## delivery always pays three stars. A new player's first drive is about finding the door, not
+## racing a clock; a 64 % ★★☆ receipt read as a telling-off. Only the delivery clock is held:
+## the stuck drop (FIRST_STUCK) and every other order cool as before.
+func keeps_hot() -> bool:
+	return job == Job.KEBAB and bool(_order.get("first", false))
 
 
 ## The ring of stand `i` (Vector3.INF if none): the guide's pointer.
