@@ -8,6 +8,9 @@ extends RefCounted
 ## Positions along an edge are metres along its centreline (s). A lane is the
 ## centreline shifted right by the lane's offset; Poland drives on the right.
 
+## Ring roads driven in their inner lane only: the outer one is the summer terrace behind its
+## yellow barriers (zbawiciela_summer.gd). Kept in winter too: the graph is built once.
+const ONE_LANE_RINGS := ["Plac Zbawiciela"]
 ## Vertical separation beyond which road users are on different levels.
 const ROAD_LEVEL_GAP := 3.0
 const CELL := 64.0
@@ -169,7 +172,8 @@ func _init(graph: Dictionary, map: Node3D) -> void:
 		e_len.append(run)
 		e_s0.append(float(e["s0"]))
 		e_s1.append(maxf(float(e["s1"]), float(e["s0"]) + 0.1))
-		e_lanes.append(int(e["n"]))
+		var n_lanes := 1 if String(e.get("name", "")) in ONE_LANE_RINGS else int(e["n"])
+		e_lanes.append(n_lanes)
 		e_off0.append(float(e["o"]))
 		e_lw.append(float(e["lw"]))
 		e_speed.append(float(e["v"]))
@@ -178,7 +182,7 @@ func _init(graph: Dictionary, map: Node3D) -> void:
 		e_bridge.append(int(e.get("br", 0)))
 		e_name.append(String(e.get("name", "")))
 		e_lane0.append(lane_id)
-		lane_id += int(e["n"])
+		lane_id += n_lanes
 		var stops := PackedFloat32Array()
 		for st in e.get("st", []):
 			stops.append_array(PackedFloat32Array([float(st[0]), float(st[1]), float(st[2])]))
