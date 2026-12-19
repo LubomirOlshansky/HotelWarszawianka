@@ -104,8 +104,8 @@ Wallet v4 persists chapter skips in `intro.qskip_<id>` and keeps attempt eligibi
 | Invariant | Check |
 | --- | --- |
 | New production careers owe chapter one before payment, including after resetting with a retained DEV setting | `check_first10`, `check_story_arc`, `check_tajny` |
-| The controls lesson runs four steps in order and advances after 1.2 s of visible success or an outside tap. A pickup caption or alert preserves the remaining hold, including on REVERSE | `check_first10`, `check_hud` |
-| Classic swipe and Arrows teach the throttle requirement in Polish and English. Arrows lights the real buttons. Point and Fixed accept distinct requested headings | `check_first10`, `check_hud`, `check_ui_kit` |
+| The controls lesson runs four steps in order and advances after its visible success hold or an outside tap. A pickup caption or alert preserves the remaining hold, including on REVERSE | `check_first10`, `check_hud` |
+| STEER completes from wheel input alone, at rest too, and greys nothing. Arrows lights the real buttons and names them in Polish and English. Point and Fixed accept distinct requested headings | `check_first10`, `check_hud`, `check_ui_kit` |
 | The next unfinished step survives restart and New Game clears it. A first win, skip, tips off or committed race retires the lesson, including a HOW TO PLAY replay at race start | `check_first10`, `check_save`, `check_rivals` |
 | Phone opens on lesson exit or payment. Flight opens on chapter 1 clearance or preserved historical entitlement | `check_first10`, `check_save`, `check_heli_switch` |
 | Older careers retain chapter credit, earned flight and unfinished lessons where applicable | `check_save` |

@@ -192,11 +192,11 @@ def drive_lesson_problems() -> list:
         for lang in ("pl", "en"):
             if not 0 < len(hints.get(key, {}).get(lang, "").split()) <= limit:
                 problems.append(f"tips.json {key}.{lang} must have 1–{limit} words")
-    for lang, gas, arrows in (("pl", "GAZ", "strzałki"), ("en", "GAS", "arrows")):
-        swipe_words = hints.get("lesson_steer_gas", {}).get(lang, "")
+    # STEER counts the wheel input alone (no GAS needed, F 2026-12-19): the Arrows cue names its buttons.
+    for lang, arrows in (("pl", "strzałki"), ("en", "arrows")):
         arrow_words = hints.get("lesson_steer_arrows", {}).get(lang, "")
-        if gas not in swipe_words or gas not in arrow_words or arrows not in arrow_words:
-            problems.append(f"tips.json STEER touch cues must name GAS and the Arrows cue must name its buttons ({lang})")
+        if arrows not in arrow_words:
+            problems.append(f"tips.json the STEER Arrows cue must name its buttons ({lang})")
     return problems
 
 

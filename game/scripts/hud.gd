@@ -6748,7 +6748,8 @@ func _draw_lesson() -> void:
 	if not hole.has_area():
 		return
 	var radius := minf(12.0 * pt, minf(hole.size.x, hole.size.y) * 0.5)
-	var dim := Color(Color.BLACK, 0.5)
+	# Steering works from anywhere on the screen: nothing is greyed for it, only the swipe glyph shows.
+	var dim := Color(Color.BLACK, 0.0 if _spot == "steer" else 0.5)
 	var a := hole.position
 	var b := hole.end
 	for band: Rect2 in [Rect2(0, 0, _screen.x, a.y), Rect2(0, b.y, _screen.x, _screen.y - b.y),
