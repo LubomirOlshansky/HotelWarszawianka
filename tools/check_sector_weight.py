@@ -139,11 +139,10 @@ draw calls). The Rynek rink, canopy net, stalls and tree (rynek_swieta, 53k tria
 Plac Zamkowy maze and legends (zamkowy_swieta, 11k) join the sector's landmark meshes, each
 inside its check_mesh_quality budget.
 
-2026-12-19, houses pilot (PR #1642): CI measured s_-2_1 at 56 pieces (record 50) because the Hoża-Poznańska
-relief was one MeshInstance3D per balcony row, cornice and stair strip (+9 draw calls on the Mac probe).
-The relief of a build is now one merged DistrictRelief mesh (one piece a sector at most, hidden parts
-rebuilt in place by Storefronts), so the record stays at 50; the flat-roof coping and courtyard windows
-join the building tiles' meshes. Re-measure pieces on the next CI bake.
+2026-12-19, houses pilot (PR #1642): the wall-role pilot adds no pieces or nodes to any sector (the
+flat-roof coping and chimneys and the courtyard windows join the building tiles' meshes). Its district
+balcony relief was one MeshInstance3D per part (s_-2_1 measured 56 pieces, record 50) and cost +2 draw
+calls even merged, so F dropped it (19 Dec) and the record stays at 50.
 
 2026-12-13, empty ground lots and lawns (PR #1343): 18 sectors recorded in bytes only, +3.0 MB
 in all (+11 to +18 % each; s_-3_-2 2115334 -> 2477749 and s_-3_3 780169 -> 918369 the largest),

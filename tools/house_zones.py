@@ -108,10 +108,6 @@ out = {
            "4 old_town is drawn by its own street list (map_builder _tenement_facades), never picked by a zone; "
            "family = what floor height and shape can tell (prewar, postwar, office), walls = sRGB palette.",
  "floor_prewar": 3.6, "floor_postwar": 3.05,
- # Relief (balcony stacks, loggias, oriels) keeps `end_bays` shader bays clear of either end of
- # a wall run (a corner or where a neighbour starts); `rail_half` is the widest part's half width.
- # facade_kit.gd _district_bay and tools/check_house_relief.py read both.
- "relief": {"end_bays": 1.5, "rail_half": 1.48},
  "default_mix": {"1": 5, "9": 3, "13": 2},
  "family_default": {"prewar": "1", "postwar": "9", "office": "11"},
  "keep_look": [{"at": at, "about": a} for at, a in KEEP_LOOK],

@@ -610,7 +610,6 @@ var counts := {}
 
 var _by_key := {}
 var _roots := {}
-var _wall_occupants := {}
 ## Frogs standing at each triple corner so far (three, then the spares stand down: state 3).
 var _triple_placed := {}
 ## The landmarks' outlines (landmark_index): a Frogs wall inside one is refused (wall_ok).
@@ -1151,10 +1150,7 @@ func on_sector_ready(root: Node3D) -> void:
 		return
 	root.set_meta("mw2", true)
 	var key := _root_key(root)
-	if key == Vector2i(-99999, -99999):
-		return
-	_clear_relief_bays(root, key)
-	if not _by_key.has(key):
+	if key == Vector2i(-99999, -99999) or not _by_key.has(key):
 		return
 	_roots[key] = root.get_instance_id()
 	_build_props(key, root)
@@ -1202,7 +1198,6 @@ func _physics_process(_dt: float) -> void:
 				_place_venue(i, space)
 		for i: int in b["chains"]:
 			_place_chain(chains[i], space)
-		_reserve_storefront_walls(key, b)
 		_build_shops(key, root)
 		_build_cafe_fronts(key, root)
 		_build_chain_fronts(key, root)
@@ -1210,55 +1205,6 @@ func _physics_process(_dt: float) -> void:
 		_write_lezaks(key)
 	_index_doors()
 	spent_usec += Time.get_ticks_usec() - t0
-
-
-## A road anchor and the actual wall can be in adjacent sectors. Recheck those roots
-## when storefronts resolve and also when a relief sector streams in after its neighbours.
-func _reserve_storefront_walls(key: Vector2i, sites: Dictionary) -> void:
-	var occupied: Array[AABB] = []
-	for i: int in sites["shops"]:
-		if int(shops[i]["state"]) == 1:
-			occupied.append((shops[i]["xf"] as Transform3D) * _shop_mesh.get_aabb())
-	for i: int in sites["venues"]:
-		var venue := venues[i]
-		if int(venue["state"]) != 1:
-			continue
-		for xf: Transform3D in venue["xfs"]:
-			occupied.append(MapBuilderStatic.FacadeKit.wall_sign_bounds(xf))
-		if venue.has("front"):
-			if _cafe_mesh == null:
-				_cafe_mesh = Props.cafe_front()
-			occupied.append((venue["front"] as Transform3D) * _cafe_mesh.get_aabb())
-	for i: int in sites["chains"]:
-		var chain := chains[i]
-		if chain.has("sign"):
-			if _chain_mesh == null:
-				_chain_mesh = Props.chain_front()
-			occupied.append(MapBuilderStatic.FacadeKit.wall_sign_bounds(chain["sign"]))
-			occupied.append((chain["front"] as Transform3D) * _chain_mesh.get_aabb())
-	if occupied.is_empty():
-		return
-	_wall_occupants[key] = occupied
-	var holder := map.get_node_or_null("Sectors")
-	if holder == null:
-		return
-	for dz in range(-1, 2):
-		for dx in range(-1, 2):
-			var near := key + Vector2i(dx, dz)
-			var root := holder.get_node_or_null(MapBuilderStatic.sector_name(near)) as Node3D
-			if root != null:
-				_clear_relief_bays(root, near)
-
-
-func _clear_relief_bays(root: Node3D, key: Vector2i) -> void:
-	var relief := root.get_node_or_null("DistrictRelief") as MeshInstance3D
-	if relief == null:
-		return
-	var occupied: Array[AABB] = []
-	for dz in range(-1, 2):
-		for dx in range(-1, 2):
-			occupied.append_array(_wall_occupants.get(key + Vector2i(dx, dz), []))
-	MapBuilderStatic.FacadeKit.relief_clear(relief, occupied)
 
 
 ## A ray along the ground at RAY_UP to the city's walls: {p, n (horizontal, towards `from`)} or {}.

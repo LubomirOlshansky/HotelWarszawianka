@@ -14,8 +14,6 @@ extends SceneTree
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const FacadeKit := preload("res://scripts/facade_kit.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
-const Neon := preload("res://scripts/neon_signs.gd")
-const Storefronts := preload("res://scripts/storefronts.gd")
 
 ## Accuracy targets in basis points. The majority-host audit found 22/34 modern fronts
 ## (64.7059%) at the current baseline. Coverage is reported separately.
@@ -123,7 +121,7 @@ func _initialize() -> void:
 		_keep_looks(map)
 		_census(map)
 		_wall_roles(map)
-		_pilot_facades(map, types)
+		_pilot_facades(map)
 	_overlap_examples()
 	_district_examples()
 	if failed == 0:
@@ -200,7 +198,7 @@ func _typed_run(mb: Node3D, at: Vector2, h: float, c: Color) -> Array:
 	var runs: Array[Vector3i] = [Vector3i(0, pos.size(), 0)]
 	var painted := PackedByteArray()
 	painted.resize(pos.size() / 3)
-	var out: Array = mb._typed_lod2(pos, nrm, col, PackedVector2Array(), uv2, runs, painted)
+	var out: Array = mb._typed_lod2(pos, nrm, col, uv2, runs, painted)
 	return [(out[0] as PackedColorArray)[0], (out[1] as PackedVector2Array)[0].x]
 
 
@@ -350,8 +348,8 @@ func _wall_roles(map: Dictionary) -> void:
 
 
 ## Two real apartment footprints. Render the ordinary OSM walls into the same mesh batch used
-## by the city, then feed the measured MDM front through the LoD2 wall path with its own UVs.
-func _pilot_facades(map: Dictionary, types: Dictionary) -> void:
+## by the city; the MDM block keeps its shader row and a street frontage.
+func _pilot_facades(map: Dictionary) -> void:
 	var mb := MapBuilder.new()
 	var marks := MapBuilder.Landmarks.new(mb, map)
 	var rear_found := false
@@ -398,92 +396,19 @@ func _pilot_facades(map: Dictionary, types: Dictionary) -> void:
 			var h := float(bld["h"])
 			var type := mb._osm_house_type(bld, poly, h, centre, hsh, roles, bool(record[1]))
 			_expect(type == 5, "the 20.8 m apartment block uses the MDM shader row")
-			var row: Array = types["5"]["facade"]
-			var seed := fposmod(hsh * 0.6180339887, 1.0)
-			var run := 0.0
 			var fronts := 0
 			for i in poly.size():
-				var a := poly[i]
-				var b := poly[(i + 1) % poly.size()]
-				var length := a.distance_to(b)
-				if length < 0.05:
-					continue
-				if HouseTypes.street_wall(int(roles[i])) and length >= 8.0:
+				if HouseTypes.street_wall(int(roles[i])) and poly[i].distance_to(poly[(i + 1) % poly.size()]) >= 8.0:
 					fronts += 1
-					_balcony_grid(surface, a, b, h, -0.4, h, run, seed, row)
-					_lod2_balcony_grid(mb, a, b, h, _plan_normal(a, b), poly, roles, district, row)
-				run += length
-			_expect(fronts > 0, "the MDM block has a frontage wide enough for a balcony stack")
+			_expect(fronts > 0, "the MDM block has a street frontage")
 	_expect(rear_found and mdm_found, "both pilot apartment footprints are present")
 	mb.free()
-
-
-func _plan_normal(a: Vector2, b: Vector2) -> Vector2:
-	return Vector2(b.y - a.y, a.x - b.x).normalized()
-
-
-func _lod2_balcony_grid(mb: Node3D, a: Vector2, b: Vector2, h: float, outward: Vector2,
-		plan: PackedVector2Array, roles: String, district: Dictionary, row: Array) -> void:
-	var mesh := _lod2_wall_arrays()
-	var seed := 0.41
-	var ground := 4.0
-	_append_lod2_wall(mesh, a, b, outward, ground, h, HouseTypes.encode(5, seed))
-	var matches: Dictionary = mb._district_lod2_faces(mesh[0], mesh[1], mesh[2], mesh[4],
-			Vector3i(0, 6, 0), PackedByteArray([0, 0]), plan, roles, district)
-	var surface := Chunked.new()
-	mb._district_lod2_walls(surface, mesh[0], mesh[2], mesh[3], mesh[4], matches, 5)
-	var tangent := Vector2(-outward.y, outward.x)
-	_balcony_grid(surface, a, b, ground + h, ground, h, a.dot(tangent), seed, row)
-
-
-## Read the slab tops back from the emitted triangles. Check their floor and bay against the
-## shader formula using the original wall's UV origin, including the OSM perimeter offset.
-func _balcony_grid(surface: RefCounted, a: Vector2, b: Vector2, top: float, base: float,
-		uv_height: float, u0: float, seed: float, row: Array) -> void:
-	var g := float(row[0]) + 0.4 * (fposmod(seed * 7.13, 1.0) - 0.5)
-	var floor_h := float(row[1]) * (1.0 + 0.08 * (fposmod(seed * 3.31, 1.0) - 0.5))
-	var bay := float(row[2]) * (1.0 + 0.16 * (fposmod(seed * 5.71, 1.0) - 0.5))
-	var along := (b - a).normalized()
-	var outward := _plan_normal(a, b)
-	var floors := {}
-	for batch: ArrayMesh in surface.meshes():
-		var arrays := batch.surface_get_arrays(0)
-		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		for t in range(0, verts.size(), 3):
-			var y := verts[t].y
-			if normals[t].y < 0.99 or y > top - 1.0:
-				continue
-			var mid := (verts[t] + verts[t + 1] + verts[t + 2]) / 3.0
-			var p := Vector2(mid.x, mid.z) - a
-			if p.dot(outward) < 0.15 or p.dot(outward) > 0.65 or p.dot(along) < 0.0 or p.dot(along) > a.distance_to(b):
-				continue
-			var lo := INF
-			var hi := -INF
-			for k in range(t, t + 3):
-				var u := (Vector2(verts[k].x, verts[k].z) - a).dot(along)
-				lo = minf(lo, u)
-				hi = maxf(hi, u)
-			if absf(hi - lo - 2.9) > 0.01:
-				continue
-			var shader_y := (y - base) * uv_height / (top - base)
-			var floor_index := (shader_y - g) / floor_h
-			var axis := (u0 + (hi + lo) * 0.5) / bay
-			_expect(floor_index >= -0.001 and absf(floor_index - roundf(floor_index)) < 0.001,
-					"balcony slab is on an upper shader floor line")
-			_expect(absf(fposmod(axis, 1.0) - 0.5) < 0.001, "balcony slab is centred on a shader bay")
-			floors[roundi(floor_index)] = true
-	# A wall too short for the one-and-a-half-bay end margins carries no stack at all; any stack it
-	# does carry starts above the shop floor and runs up three or more storeys.
-	_expect(floors.is_empty() or (floors.has(0) and floors.size() >= 3),
-			"the MDM balcony stack starts above the ground shop floor")
 
 
 func _district_examples() -> void:
 	var front := HouseTypes.WallRole.STREET_FRONT
 	var party := HouseTypes.WallRole.PARTY_WALL
 	var yard := HouseTypes.WallRole.COURTYARD
-	var corner := HouseTypes.WallRole.CORNER
 	var a := Vector2.ZERO
 	var b := Vector2(15, 0)
 	var out := Vector2(0, -1)
@@ -501,74 +426,8 @@ func _district_examples() -> void:
 			"inner court plus zero frontages types a rear wing")
 	_expect(HouseTypes.service_type({"kind": "yes"}, "3333", 4.3, false) == 0, "unknown stays unknown without yard evidence")
 	_expect(HouseTypes.service_type({"kind": "garage"}, "", 4.3, false) == 0, "garage classification stays in the district")
-	var wall_end := Vector2(18, 0)  # long enough for a stack and a loggia 1.5 bays from either end
-	for role in [front, corner, yard, party]:
-		for type in [1, 3]:
-			var surface := Chunked.new()
-			FacadeKit.new().district_wall(surface, a, wall_end, out, 0.0, 22.0, Color.BEIGE, role, type,
-					Rect2(0, 0, 18, 22), HouseTypes.encode(type, 0.3))
-			var count: int = surface.vertex_count / 3
-			if HouseTypes.street_wall(role):
-				_expect(count >= 150 and count <= 400, "street or corner wall emits 150–400 triangles, got %d" % count)
-				# The cornice stops a bay short; stacks keep relief_end_bays (tools/check_house_relief.py).
-				var bay := HouseTypes.facade_grid(HouseTypes.encode(type, 0.3)).z
-				for batch: ArrayMesh in surface.meshes():
-					for v: Vector3 in batch.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-						_expect(v.x >= bay - 0.001 and v.x <= wall_end.x - bay + 0.001,
-								"every relief vertex clears both corners by a shader bay")
-			elif role == yard:
-				_expect(count > 0 and count <= 24, "courtyard emits only a stair strip (%d triangles)" % count)
-			else:
-				_expect(count == 0, "party wall emits no facade relief")
 	_closed_court()
 	_boundary_run()
-	_occupied_bays()
-	_free_span()
-
-
-## Relief stops where a neighbouring house touches the wall, as it does at a corner.
-func _free_span() -> void:
-	var a := Vector2.ZERO
-	var b := Vector2(20, 0)
-	var out := Vector2.UP
-	var open := HouseTypes.free_span([], a, b, out)
-	_expect(is_equal_approx(open.x, 0.0) and is_equal_approx(open.y, 1.0), "an open wall is free end to end")
-	var next := PackedVector2Array([Vector2(14, 0), Vector2(30, 0), Vector2(30, -4), Vector2(14, -4)])
-	var span := HouseTypes.free_span([next], a, b, out)
-	_expect(is_equal_approx(span.x, 0.0) and span.y > 0.6 and span.y < 0.72,
-			"a neighbour on the east end cuts the free stretch short of it (%s)" % [span])
-	var all := PackedVector2Array([Vector2(-2, 0), Vector2(22, 0), Vector2(22, -4), Vector2(-2, -4)])
-	var shut := HouseTypes.free_span([all], a, b, out)
-	_expect(shut.y - shut.x < 0.01, "a wall with a neighbour along all of it has no free stretch")
-
-
-func _occupied_bays() -> void:
-	var mb := MapBuilder.new()
-	var style := HouseTypes.encode(1, 0.3)
-	var wall := [Vector2.ZERO, Vector2(20, 0), Vector2.UP, 0.0, 25.0, Color.BEIGE,
-			HouseTypes.WallRole.STREET_FRONT, 1, Rect2(0, 0, 20, 25), style]
-	var hotel := Neon.place("HOTEL", Vector3(10, 2.7, 0), Vector3.FORWARD)
-	var occupied: Array[AABB] = [FacadeKit.wall_sign_bounds(hotel)]
-	mb._out = mb
-	mb._build_district_facades([wall], [])
-	var relief := mb.get_node_or_null("DistrictRelief")
-	_expect(relief != null and relief is MeshInstance3D and relief.get_child_count() == 0,
-			"relief is one merged mesh, not a node per part")
-	_expect(relief != null and (relief.get_meta(&"relief_parts") as Array).size() == 2,
-			"an open wall takes a balcony stack and cornice")
-	if relief != null:
-		var storefronts := Storefronts.new()
-		storefronts._wall_occupants[Vector2i(0, -1)] = occupied
-		storefronts._clear_relief_bays(mb, Vector2i.ZERO)
-		_expect((relief.get_meta(&"relief_parts") as Array).size() == 1,
-				"a sign resolved by an adjacent storefront sector clears its bay")
-		storefronts.free()
-		relief.free()
-	mb._build_district_facades([wall], occupied)
-	relief = mb.get_node_or_null("DistrictRelief")
-	_expect(relief != null and (relief.get_meta(&"relief_parts") as Array).size() == 1,
-			"the baked HOTEL sign reserves its whole bay")
-	mb.free()
 
 
 ## The survey normal points away from the centre of a closed ring, into the building.
@@ -590,16 +449,10 @@ func _closed_court() -> void:
 	var faces := mb._district_lod2_faces(mesh[0], mesh[1], mesh[2], mesh[4], Vector3i(0, 24, 0),
 			painted, plan, "3333", district)
 	_expect(faces.size() == 8, "all four closed-court walls match the traced void")
-	var surface := Chunked.new()
 	var styles: PackedVector2Array = mesh[4]
-	mb._district_lod2_walls(surface, mesh[0], mesh[2], mesh[3], styles, faces, 1)
+	mb._district_lod2_walls(mesh[0], styles, faces, 1)
 	for style: Vector2 in styles:
 		_expect(style.x == FacadeKit.M_COURT_GRID, "closed courtyard UV2 selects the lit window shader")
-	_expect(surface.vertex_count > 0, "closed courtyard emits its staircase strips")
-	for batch: ArrayMesh in surface.meshes():
-		for v: Vector3 in batch.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-			_expect(Vector2(v.x, v.z).clamp(Vector2.ONE * 0.02, Vector2.ONE * 15.98).is_equal_approx(
-					Vector2(v.x, v.z)), "stair strip projects into the closed court")
 	mb.free()
 
 
@@ -623,7 +476,7 @@ func _boundary_run() -> void:
 		_append_lod2_wall(mesh, Vector2(2, 8), Vector2(18, 8), Vector2.DOWN, 0.0, 6.0, 0.3)
 		_append_lod2_wall(mesh, Vector2(-5, 3), Vector2(0, 3), Vector2.UP, 0.0, 6.0, 0.3)
 		_append_lod2_wall(mesh, Vector2(outer_x, -8), Vector2(outer_x, 8), Vector2.RIGHT, 0.0, 6.0, 0.3)
-		var result: Array = mb._typed_lod2(mesh[0], mesh[1], mesh[2], mesh[3], mesh[4], runs, painted)
+		var result: Array = mb._typed_lod2(mesh[0], mesh[1], mesh[2], mesh[4], runs, painted)
 		var styles: PackedVector2Array = result[1]
 		for i in styles.size():
 			var expected := FacadeKit.M_STONE if i < 6 else 0.3
@@ -634,7 +487,7 @@ func _boundary_run() -> void:
 	var matches := mb._district_lod2_faces(exposed[0], exposed[1], exposed[2], exposed[4], Vector3i(0, 6, 0),
 			painted, plan, roles, HouseTypes._districts[0])
 	var styles: PackedVector2Array = exposed[4]
-	mb._district_lod2_walls(null, exposed[0], exposed[2], exposed[3], styles, matches, HouseTypes.ServiceType.ANNEX)
+	mb._district_lod2_walls(exposed[0], styles, matches, HouseTypes.ServiceType.ANNEX)
 	for style: Vector2 in styles:
 		_expect(style.x == FacadeKit.M_COURT_GRID, "an exposed annex rear wall keeps the lit window grid")
 	HouseTypes._districts = districts

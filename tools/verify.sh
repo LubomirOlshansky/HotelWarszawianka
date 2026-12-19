@@ -2175,15 +2175,14 @@ for s in $want; do
 		roofdress) check roofdress '^check_roof_dress:' --script res://tools/check_roof_dress.gd ;;
 		# house types (docs/design/house-types.md): zones, palettes, rules, photo-front scores
 		housetypes) check housetypes '^check_house_types:' --script res://tools/check_house_types.gd ;;
+		# the checked-in house_types.json matches tools/house_zones.py and the wall-role bake
 		housezones)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/house_zones.py --check > $logs/housezones.log 2>&1
 			code=$?
-			# relief keeps its margin from wall ends and neighbours (tools/check_house_relief.py)
-			[ $code -eq 0 ] && { python3 -I $ROOT/tools/check_house_relief.py >> $logs/housezones.log 2>&1; code=$?; }
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
-				0) row PASS "housezones" $secs "house_zones: OK · check_house_relief: OK" ;;
+				0) row PASS "housezones" $secs "house_zones: OK" ;;
 				*) row FAIL "housezones" $secs "$(tail -1 $logs/housezones.log) ($logs/housezones.log)" ;;
 			esac ;;
 		# Dobra and Tamka's tenement trim (scripts/tenement_trim.gd): cornice, string course, shop fronts, on the wall, within budget.

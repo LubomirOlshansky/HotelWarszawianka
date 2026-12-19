@@ -212,8 +212,10 @@ The OSM builder uses the edge roles directly. LoD2 uses nearby, similarly facing
 and the traced court rings, which also describe inner walls absent from the OSM outer ring.
 The ordinary-building pass shares the existing exclusions for landmark replacements and skins,
 protected looks and street lists. Party walls use plain stone. Exposed courtyard and rear walls
-use a shop-free window grid with night lighting. Relief on suitable walls clears the corners by
-a bay and leaves room for existing signs and shopfronts. RoofDress adds low coping to the pilot's
+use a shop-free window grid with night lighting; street and corner walls keep the legacy
+pattern, exactly as outside the pilot. The pilot adds no balcony, oriel, loggia or stair-strip
+relief: it was tried and dropped (F, 19 Dec 2026) because the corner and neighbour margins left
+almost nothing visible and the extra mesh cost draw calls. RoofDress adds low coping to the pilot's
 flat roofs and a few chimney stacks along verified party walls. Pitched fallback roofs fit their
 ridges inside the footprint.
 
