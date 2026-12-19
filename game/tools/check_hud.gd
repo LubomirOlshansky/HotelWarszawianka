@@ -932,14 +932,19 @@ func _check_drive_lesson_input() -> void:
 		problems.append("drive lesson: SKIP TIPS must close the overlay without advancing")
 	hud.tips_off = false
 	hud.set_arrows_layout(true)
-	hud.lesson_coach(2, "brake", "BRAKE", "Press to slow down.")
-	touch.position = hud._arrow_centre(-1)
-	touch.pressed = true
-	hud._input(touch)
-	if hud.arrows() != 1 or taps != [2]:
-		problems.append("drive lesson: the left arrow must steer through the overlay")
-	touch.pressed = false
-	hud._input(touch)
+	for left_handed: bool in [false, true]:
+		hud.left_handed = left_handed
+		var words := Hints.words_of("lesson_steer_arrows")
+		if not hud.lesson_coach(1, "steer_arrows", "STEER", words):
+			problems.append("drive lesson: the Arrow layout must fit the STEER ticket")
+		var arrows := hud.spotlight_target_rect()
+		for side: int in [-1, 1]:
+			var at := hud._arrow_centre(side)
+			_press(hud, 0, at, true)
+			if not arrows.has_point(at) or hud.arrows() != -side or taps != [2]:
+				problems.append("drive lesson: both lit arrows must steer through the overlay")
+			_press(hud, 0, at, false)
+	hud.left_handed = false
 	hud.set_nav_car_screen(hud.safe_rect().get_center() + Vector2.RIGHT * hud.safe_rect().size.x * 0.2)
 	for scheme: int in [DriveControls.POINT, DriveControls.FIXED]:
 		hud.set_scheme(scheme)
@@ -970,6 +975,7 @@ func _check_drive_lesson_input() -> void:
 class LessonLayoutHud extends Hud:
 	var layouts := 0
 	var swipes_drawn := 0
+	var arrows_drawn := 0
 	var obstacles: Array[Rect2] = []
 
 	func _layout() -> void:
@@ -984,6 +990,10 @@ class LessonLayoutHud extends Hud:
 	func _draw_lesson_swipe(at: Vector2) -> void:
 		swipes_drawn += 1
 		super._draw_lesson_swipe(at)
+
+	func _draw_lesson_arrows() -> void:
+		arrows_drawn += 1
+		super._draw_lesson_arrows()
 
 
 func _check_compact_drive_lesson() -> void:
@@ -1065,6 +1075,14 @@ func _check_compact_drive_lesson() -> void:
 				if taps != [step]:
 					problems.append(tag + ": outside tap must advance the step")
 				taps.clear()
+			hud.set_arrows_layout(true)
+			var arrows_drawn := hud.arrows_drawn
+			var swipes_drawn := hud.swipes_drawn
+			hud.lesson_coach(1, "steer_arrows", Hints.words_of("lesson_steer_title"), Hints.words_of("lesson_steer_arrows"))
+			await process_frame
+			if hud.arrows_drawn == arrows_drawn or hud.swipes_drawn != swipes_drawn or hud.lesson_success_visible(1):
+				problems.append("drive lesson: Arrows must draw the steering cue on the buttons at %.2f text scale" % scale)
+			hud.set_arrows_layout(false)
 		# A viewport that has no room must give up its reading slot until the viewport changes.
 		hud.messages.opening_active = true
 		vp.size = Vector2i(360, 270)

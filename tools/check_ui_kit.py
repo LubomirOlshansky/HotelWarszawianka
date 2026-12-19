@@ -173,13 +173,15 @@ def immediate_font_problems() -> list:
 def drive_lesson_problems() -> list:
     problems = []
     hud = (SCRIPTS / "hud.gd").read_text(encoding="utf-8")
-    for name in ("_draw_coach_ticket", "_draw_lesson", "_draw_lesson_swipe",
+    for name in ("_draw_coach_ticket", "_draw_lesson", "_draw_lesson_arrows", "_draw_lesson_swipe",
                  "_draw_lesson_check", "_draw_lesson_reverse_arrow"):
         body = re.search(rf"^func {name}\([^\n]*\n((?:\t[^\n]*\n|\n)*)", hud, re.M)
         if body is None or IMMEDIATE.search(body[1]):
             problems.append(f"hud.gd {name} must draw lesson geometry only and keep type in Labels")
     hints = json.loads((GAME / "data/tips.json").read_text(encoding="utf-8"))["hints"]
-    fields = {"lesson_done_word": 1}
+    if re.search(r'\b(?:preload|load)\("res://scripts/first10\.gd"\)', hud):
+        problems.append("hud.gd must use the shared lesson steps without loading first10.gd")
+    fields = {"lesson_done_word": 1, "lesson_steer_arrows": 5}
     for step in ("gas", "steer", "brake", "reverse"):
         fields[f"lesson_{step}_title"] = 2
         fields.update({f"lesson_{step}_{mode}": 5 for mode in
@@ -188,6 +190,11 @@ def drive_lesson_problems() -> list:
         for lang in ("pl", "en"):
             if not 0 < len(hints.get(key, {}).get(lang, "").split()) <= limit:
                 problems.append(f"tips.json {key}.{lang} must have 1–{limit} words")
+    for lang, gas, arrows in (("pl", "GAZ", "strzałki"), ("en", "GAS", "arrows")):
+        swipe_words = hints.get("lesson_steer_gas", {}).get(lang, "")
+        arrow_words = hints.get("lesson_steer_arrows", {}).get(lang, "")
+        if gas not in swipe_words or gas not in arrow_words or arrows not in arrow_words:
+            problems.append(f"tips.json STEER touch cues must name GAS and the Arrows cue must name its buttons ({lang})")
     return problems
 
 

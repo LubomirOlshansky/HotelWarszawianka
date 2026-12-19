@@ -1138,6 +1138,8 @@ func _f_first() -> void:
 	_ok(not _rv.busy(), "she gave up: nothing is on")
 	# The side ticket owns the words and the clock. The rival stops and waits for explicit acceptance.
 	_new_world(false)
+	var commits: Array[int] = []
+	_dir.race_committed.connect(func() -> void: commits.append(int(_rv.state)))
 	_frame()
 	_ok(_rv.call_first("Janusz z Paszatem", false), "the quiet call_first")
 	_ok(_until(func() -> bool: return _rv.first_stopped(), 1500, "she stops behind the car") >= 0, "she stops")
@@ -1147,8 +1149,10 @@ func _f_first() -> void:
 	_ok(_rv._drivers[JANUSZ].held, "the quiet call: she is held behind the car")
 	_run_frames(1500)
 	_ok(_rv.first_waiting() and _rv.first_stopped(), "the quiet call: no timer of hers ends it (25 s on)")
+	_ok(commits.is_empty(), "the waiting rival has not committed a race")
 	_ok(_rv.first_route_m() >= 0.0, "first_route_m: the road to her finish (%.0f m)" % _rv.first_route_m())
 	_ok(_rv.first_start(), "first_start() starts the race")
+	_ok(commits == [int(Rivals.State.CHALLENGE)], "START RACE publishes the commit before the countdown")
 	_eq(int(_rv.state), 2, "START RACE: the challenge at once")
 	_ok(_rv.first_race, "START RACE: it is the guided first race")
 	_eq(_car.flashes, 0, "START RACE: no flash back asked for")
