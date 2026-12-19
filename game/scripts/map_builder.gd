@@ -310,6 +310,14 @@ const NO_ROOF := -1000.0
 @export_storage var _roof_z0 := 0.0
 @export_storage var _roof_nx := 0
 @export_storage var _roof_nz := 0
+## The see-through gate's tree crowns (F 2026-12-19, `_mark_crowns`): two bytes per roof-grid cell, the
+## lowest crown base and the highest crown top over it, in CROWN_STEP m from CROWN_Y0 (0: no crown).
+## The map's ground runs about -24 to 19 m and crowns reach 47 m over it, inside the 127 m a byte holds.
+## 3 MB for the whole map (1.5 M cells), which a float grid would make 12.
+const CROWN_Y0 := -40.0
+const CROWN_STEP := 0.5
+const CROWN_REACH := 0.8
+@export_storage var _crown := PackedByteArray()
 ## v0.8 landmarks (landmarks.gd): what each one's info card says, and which landmark
 ## (1-based, 0 for none) covers each roof-grid cell, for tapping.
 @export_storage var landmark_info: Array[Dictionary] = []
@@ -1260,6 +1268,8 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		_pick = marks.pick_grid()
 	elif _merge:
 		_merge_pick(marks.pick_grid())
+	if not _in_sector or _merge:
+		_mark_crowns()
 	if roofs_only:
 		return
 	_build_platforms(walls)
@@ -1398,6 +1408,8 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 	_roof_nz = ceili((bounds.end.y - _roof_z0) / ROOF_CELL)
 	_roof.resize(_roof_nx * _roof_nz)
 	_roof.fill(NO_ROOF)
+	_crown.resize(_roof_nx * _roof_nz * 2)
+	_crown.fill(0)
 	map_grids.clear()
 	_load_ground_details()
 	_load_photo_ground()
@@ -13520,6 +13532,83 @@ func _tree_lean(h: float) -> Basis:
 	return Basis(Vector3(cos(dir), 0.0, sin(dir)), fposmod(h * 91.7, 1.0) * 0.087)
 
 
+## One GUGiK tree of `real` (data "trees3d", six numbers from `i`) as the city builds it: [x, z, ground,
+## crown base, crown top (both over the ground), crown radius, kind, seed, its landmark's re-size or
+## []], or [] where nothing grows (`_tree_blocked`). `_build_trees` draws it and `_mark_crowns` puts it
+## in the crown grid, so the see-through gate and the drawn crown are the same tree.
+func _real_crown(real: Array, crowns: Array, kinds: Array, i: int) -> Array:
+	var x := float(real[i])
+	var z := float(real[i + 1])
+	if _tree_blocked(x, z):
+		return []
+	var f := float(crowns[i / 6]) / 100.0 if i / 6 < crowns.size() else 1.0
+	var base := minf(float(real[i + 4]), float(real[i + 2]) - 1.5)
+	var top := base + (float(real[i + 2]) - base) * f
+	var radius := float(real[i + 3]) * f
+	var is_needle := int(real[i + 5]) == 1
+	var h := fposmod(sin(x * 12.9898 + z * 78.233) * 43758.5453, 1.0)
+	var ground := terrain_height(x, z) - 0.2
+	var kind := int(kinds[i / 6]) if i / 6 < kinds.size() else _tree_kind(x, z, top, radius, base, is_needle)
+	var set_one := _tree_set_at(x, z)
+	if not set_one.is_empty():
+		top = float(set_one[2])
+		radius = float(set_one[3])
+		base = 4.2  # the trunk shows over the bench, the crown spreads over the people on it
+		kind = int(set_one[4])
+		h = 0.0  # seed 0: the last of its kind to turn
+	return [x, z, ground, base, top, radius, kind, h, set_one]
+
+
+## F 2026-12-19 (a build 20 tester: driving through the Powiśle park, big crowns hide the car): the
+## sector's crowns into the crown grid (`crown_covers`, follow_camera.gd `covered`), each cell under a
+## crown keeping the lowest crown base and the highest top over it. Marked with the roofs (the runtime
+## path's roofs-only pass, the prebuilt bake), so both city paths hold it before a sector is drawn.
+## The marked disc is CROWN_REACH of the crown's radius: the crown's ragged rim doesn't hide a car.
+## Min and max: a tree two sectors' files both hold marks the same cells the same.
+func _mark_crowns() -> void:
+	if _crown.size() != _roof_nx * _roof_nz * 2:
+		return
+	var real: Array = data.get("trees3d", [])
+	var crowns: Array = data.get("trees3d_crown", [])
+	var kinds: Array = data.get("trees3d_kind", [])
+	for i in range(0, real.size() - 5, 6):
+		var one := _real_crown(real, crowns, kinds, i)
+		if one.is_empty():
+			continue
+		var reach: float = float(one[5]) * CROWN_REACH
+		var lo := clampi(floori((float(one[2]) + float(one[3]) - CROWN_Y0) / CROWN_STEP), 1, 254)
+		var hi := clampi(ceili((float(one[2]) + float(one[4]) - CROWN_Y0) / CROWN_STEP), lo + 1, 255)
+		var cx: float = one[0]
+		var cz: float = one[1]
+		var i0 := maxi(floori((cx - reach - _roof_x0) / ROOF_CELL), 0)
+		var i1 := mini(floori((cx + reach - _roof_x0) / ROOF_CELL), _roof_nx - 1)
+		var j0 := maxi(floori((cz - reach - _roof_z0) / ROOF_CELL), 0)
+		var j1 := mini(floori((cz + reach - _roof_z0) / ROOF_CELL), _roof_nz - 1)
+		for j in range(j0, j1 + 1):
+			for k in range(i0, i1 + 1):
+				# the cell's nearest point to the crown's middle within the reach
+				var nx := clampf(cx, _roof_x0 + k * ROOF_CELL, _roof_x0 + (k + 1) * ROOF_CELL)
+				var nz := clampf(cz, _roof_z0 + j * ROOF_CELL, _roof_z0 + (j + 1) * ROOF_CELL)
+				if Vector2(nx - cx, nz - cz).length() > reach:
+					continue
+				var at := (j * _roof_nx + k) * 2
+				var was_lo := _crown[at]
+				_crown[at] = lo if was_lo == 0 else mini(was_lo, lo)
+				_crown[at + 1] = maxi(_crown[at + 1], hi)
+
+
+## Whether a tree crown fills the point (x, y, z) (the crown grid, `_mark_crowns`): its cell lies under
+## a crown whose band (base to top) holds y. follow_camera.gd `covered` asks it along the view ray.
+func crown_covers(x: float, y: float, z: float) -> bool:
+	var i := floori((x - _roof_x0) / ROOF_CELL)
+	var j := floori((z - _roof_z0) / ROOF_CELL)
+	if i < 0 or j < 0 or i >= _roof_nx or j >= _roof_nz or _crown.is_empty():
+		return false
+	var at := (j * _roof_nx + i) * 2
+	var lo := _crown[at]
+	return lo != 0 and y >= CROWN_Y0 + lo * CROWN_STEP and y <= CROWN_Y0 + _crown[at + 1] * CROWN_STEP
+
+
 func _build_trees() -> void:
 	var list: Array = data.get("trees", [])
 	var all_spots: Array[Transform3D] = []
@@ -13558,26 +13647,19 @@ func _build_trees() -> void:
 	var crowns: Array = data.get("trees3d_crown", [])
 	var real_trunks: Array[Transform3D] = []
 	for i in range(0, real.size() - 5, 6):
-		var x := float(real[i])
-		var z := float(real[i + 1])
-		if _tree_blocked(x, z):
+		var one := _real_crown(real, crowns, kinds, i)
+		if one.is_empty():
 			continue
-		var f := float(crowns[i / 6]) / 100.0 if i / 6 < crowns.size() else 1.0
-		var base := minf(float(real[i + 4]), float(real[i + 2]) - 1.5)
-		var top := base + (float(real[i + 2]) - base) * f
-		var radius := float(real[i + 3]) * f
-		var is_needle := int(real[i + 5]) == 1
-		var h := fposmod(sin(x * 12.9898 + z * 78.233) * 43758.5453, 1.0)
-		var ground := terrain_height(x, z) - 0.2
-		var kind := int(kinds[i / 6]) if i / 6 < kinds.size() else _tree_kind(x, z, top, radius, base, is_needle)
-		var set_one := _tree_set_at(x, z)
-		if not set_one.is_empty():
-			top = float(set_one[2])
-			radius = float(set_one[3])
-			base = 4.2  # the trunk shows over the bench, the crown spreads over the people on it
-			kind = int(set_one[4])
-			h = 0.0  # seed 0: the last of its kind to turn
-		is_needle = kind >= TreeKind.SPRUCE
+		var x: float = one[0]
+		var z: float = one[1]
+		var ground: float = one[2]
+		var base: float = one[3]
+		var top: float = one[4]
+		var radius: float = one[5]
+		var kind: int = one[6]
+		var h: float = one[7]
+		var set_one: Array = one[8]
+		var is_needle := kind >= TreeKind.SPRUCE
 		# Crown meshes in model space: broadleaf spans y 2.09-6.51 at radius 2.3, conifer 1.6-7.4 at 2.2.
 		var low := 1.6 if is_needle else 2.09
 		var sy := (top - base) / (5.8 if is_needle else 4.42)
