@@ -7,7 +7,7 @@ The opening teaches driving through an optional short delivery. Payment or lesso
 | State | Entry and next action | Restart |
 | --- | --- | --- |
 | Controls | A new career owes chapter one. Choose GO or SKIP TOUR. Phone and flight are locked. | Show the controls again. |
-| Controls lesson | After the controls card and before the first order, four steps teach GAS, STEER, BRAKE and REVERSE. STEER follows the active controls. Each completed action needs 1.2 s of visible confirmation before the next step, and an outside tap also advances. A committed race retires the lesson. | Restart at the next unfinished step. A finished or retired lesson returns only on an explicit HOW TO PLAY replay. |
+| Controls lesson | After the controls card and before the first order, four steps teach GAS, STEER, BRAKE and REVERSE. STEER follows the active controls, counts the wheel input alone (at rest too, no GAS needed) and greys nothing: the swipe glyph marks the left steering zone where the swipe starts. Each completed action needs a visible confirmation before the next step (GAS 0.5 s, STEER 0.7 s, BRAKE 0.9 s, REVERSE 1.1 s), and an outside tap also advances. Reaching the stand pauses the lesson with the pickup instruction and it returns on the same step; it stays hidden, not retired, while the order's delivery runs, and the first win or skip ends it. A committed race retires the lesson. | Restart at the next unfinished step. A finished or retired lesson returns only on an explicit HOW TO PLAY replay. |
 | Driving, pickup, unpaid delivery | GO lights the stand pin or edge pointer and minimap route. Pickup text follows during the approach. Driving 400 m from the ring, driving 90 eligible seconds before pickup, or cancelling or stalling the delivery ends the tour. | An unfinished opening tour restarts at the stand approach. |
 | First receipt | Credit the delivery once and open the phone. Read or dismiss the receipt. | Preserve the wallet credit and pending invitation. |
 | Skipped or receipt closed | Call Kebabulo manually or wait for his invitation. Flight is locked. A skipped tour retires the guided short order and leaves the regular stand open for normal orders. | Preserve phone access and the pending call. A skipped save has no first-stand objective. |
@@ -104,8 +104,8 @@ Wallet v4 persists chapter skips in `intro.qskip_<id>` and keeps attempt eligibi
 | Invariant | Check |
 | --- | --- |
 | New production careers owe chapter one before payment, including after resetting with a retained DEV setting | `check_first10`, `check_story_arc`, `check_tajny` |
-| The controls lesson runs four steps in order and advances after 1.2 s of visible success or an outside tap. A pickup caption or alert preserves the remaining hold, including on REVERSE | `check_first10`, `check_hud` |
-| Classic swipe and Arrows teach the throttle requirement in Polish and English. Arrows lights the real buttons. Point and Fixed accept distinct requested headings | `check_first10`, `check_hud`, `check_ui_kit` |
+| The controls lesson runs four steps in order and advances after its visible success hold or an outside tap. A pickup caption or alert preserves the remaining hold, including on REVERSE | `check_first10`, `check_hud` |
+| STEER completes from wheel input alone, at rest too, and greys nothing. Arrows lights the real buttons and names them in Polish and English. Point and Fixed accept distinct requested headings | `check_first10`, `check_hud`, `check_ui_kit` |
 | The next unfinished step survives restart and New Game clears it. A first win, skip, tips off or committed race retires the lesson, including a HOW TO PLAY replay at race start | `check_first10`, `check_save`, `check_rivals` |
 | Phone opens on lesson exit or payment. Flight opens on chapter 1 clearance or preserved historical entitlement | `check_first10`, `check_save`, `check_heli_switch` |
 | Older careers retain chapter credit, earned flight and unfinished lessons where applicable | `check_save` |
@@ -122,6 +122,8 @@ Wallet v4 persists chapter skips in `intro.qskip_<id>` and keeps attempt eligibi
 | A long receipt holds the initial invitation. A manual return resumes an unfinished checkpoint. Restart preserves manual access and genuine miss expiry. Invalid or incomplete legacy invitation records fall back to ordinary timing | `check_tajny` |
 | After the paid receipt closes, Kebabulo rings with a visible card and saves presentation while the HUD measures 50 km/h or more and tips are in use | `check_tajny`, `opening-drive` (production opening on the prebuilt city) |
 | A spent reading budget and an active caption allow an otherwise eligible call. The live turn, opening grace, guided lesson, receipt and decision holds still apply | `check_messages`, `check_first10` |
+| Chapter 1's first clear says the helicopter is open on CO DALEJ; a replay or an older save's earned flight does not | `check_tajny` |
+| The guided first kebab never cools (F 19 Dec): its delivery always pays three stars and its hint does not count down; every other order cools as before | `check_job_play` |
 | Unseen calls retain their delay. Skips survive reload, replay preserves the successor and first-time awards remain unique | `check_story_quests`, `check_save`, `check_stats` |
 | The destination caption survives pickup. The first result announces the phone unlock and releases reading attention once | `check_job_play` |
 | Decisions pause discovery captions. Safety can interrupt, stale phases clear, and host and track quiet survive a quick restart | `check_messages`, `check_first10` |

@@ -500,7 +500,6 @@ solec_dom.md
 solec_residence.md
 sp_210.md
 spektrum.md
-spire.md
 srodmiescie.md
 stacja_dializ.md
 stacja_muzeum.md

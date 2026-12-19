@@ -1279,9 +1279,9 @@ func _ride_tick(dt: float) -> void:
 	if flying:
 		hint = ["Wyląduj i weź auto: pasażer jedzie autem", "Land and take the car: the passenger rides in the car"]
 	elif d < ARRIVE:
-		hint = ["Stań pod drzwiami", "Stop at the door"]
+		hint = ["Hamuj w kręgu", "Brake in the ring"]  # the same door words as jobs.gd and the coach
 	elif d < 40.0:
-		hint = ["Stań w kręgu", "Pull up inside the ring"]
+		hint = ["Stań w kręgu", "Stop in the ring"]
 	elif _ride["quirk"] != "" and _quirk_done == "":
 		hint = ["Cel to turkusowe światło. Kropki to pomysł aplikacji.", "The goal is the teal beacon. The dots are the app's idea."]
 	status("ŁUBER → %s" % _ride["dest"], Rules.stars_text(_rules.stars()), "%d m" % roundi(d),

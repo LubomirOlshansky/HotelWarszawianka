@@ -77,6 +77,8 @@ func _initialize() -> void:
 	_opening_migration()
 	_paid_opening_without_result()
 	_malformed_foreground()
+	_malformed_intro_value()
+	_malformed_every_section()
 	_round_trip()
 	_seen_after_downgrade()
 	_chairs()
@@ -287,6 +289,45 @@ func _malformed_foreground() -> void:
 	_expect(director.automatic_admitted(rescue), "Dispatch reaches admission normally after loading the malformed key")
 	rescue.free()
 	w.free()
+
+
+## A non-numeric intro value (lesson_step=[]) is skipped; the sections after it still load.
+func _malformed_intro_value() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("save", "version", Wallet.VERSION)
+	cfg.set_value("wallet", "zl", 0)
+	cfg.set_value("intro", "lesson_step", [])
+	cfg.set_value("cassettes", "check_save_tape", 1)
+	cfg.set_value("napkin", "check_save_note", 1)
+	var w := Wallet.new()
+	w.path = _scratch_dir.path_join("intro_value.cfg")
+	_expect(cfg.save(w.path) == OK, "malformed intro fixture writes")
+	w.load_save()
+	_expect(not w.intro.has("lesson_step") and w.cassettes.has("check_save_tape") and w.napkin.has("check_save_note"),
+			"a non-numeric intro value is skipped and later sections still load")
+	w.free()
+
+
+## One damaged (array) value per numeric section: the load never aborts, the damaged key falls back to
+## its default and the sections after it still load (the table lists every section load_save reads as numbers; jobs and district_jobs are rejected earlier by
+## the file check, see the "invalid jobs" case).
+func _malformed_every_section() -> void:
+	var table := [["wallet", "zl"], ["wallet", "respect"], ["best", "race"], ["police", "cautions_today"],
+		["police", "cautions_day"], ["police", "escapes_total"], ["notes", "n1"], ["notes_chapters", "c1"],
+		["polnoc", "track_1"], ["polnoc", "chapters"], ["tapes", "t1"], ["kadr", "k1"], ["garage", "own_red"],
+		["garage", "ownc_hatch"], ["garage", "tune_hatch"], ["districts", "d1"], ["syrenki", "s1"], ["ladder", "l1"], ["cassettes", "c1"], ["napkin", "n1"], ["save", "version"]]
+	for row: Array in table:
+		var cfg := ConfigFile.new()
+		cfg.set_value("save", "version", Wallet.VERSION)
+		cfg.set_value("wallet", "zl", 7)
+		cfg.set_value(row[0], row[1], [])
+		cfg.set_value("napkin", "check_save_last", 1)  # the last section read: proves the load went on
+		var w := Wallet.new()
+		w.path = _scratch_dir.path_join("section_%s_%s.cfg" % [row[0], row[1]])
+		_expect(cfg.save(w.path) == OK, "damaged %s/%s fixture writes" % row)
+		w.load_save()
+		_expect(w.napkin.has("check_save_last"), "damaged %s/%s does not abort the load" % row)
+		w.free()
 
 
 func _round_trip() -> void:

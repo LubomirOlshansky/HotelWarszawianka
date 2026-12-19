@@ -318,13 +318,13 @@ func _drive_lesson() -> void:
 	car.throttle = 0.0
 	_expect(hud.lesson_step() == 0 and hud._lesson_done and hud.spotlight_words() == First10.Hints.words_of("lesson_done_word"),
 			"lesson: throttle displays the success word on GAS")
-	guide._lesson_frame(1.19)
-	_expect(hud.lesson_step() == 0 and hud._lesson_done, "lesson: GAS still shows success just before 1.2 s")
+	guide._lesson_frame(0.49)
+	_expect(hud.lesson_step() == 0 and hud._lesson_done, "lesson: GAS still shows success just before its hold ends")
 	_expect(not w.intro.has(LessonSteps.STEP_KEY), "lesson: unfinished GAS still restarts at GAS")
 	guide._lesson_frame(0.011)
 	_expect(hud.lesson_step() == 1 and hud.spotlight_target() == "steer" and not hud._lesson_done,
-			"lesson: GAS advances to STEER after 1.2 s")
-	_expect("GAZ" in hud.spotlight_words() or "GAS" in hud.spotlight_words(), "lesson: Classic swipe tells the player to hold GAS")
+			"lesson: GAS advances to STEER after its 0.5 s hold")
+	_expect(hud.spotlight_words() == First10.Hints.words_of("lesson_steer_gas"), "lesson: Classic STEER shows the swipe words")
 	_expect(w.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.STEER, "lesson: GAS saves the next step")
 	var resumed := _fresh()
 	resumed.intro.assign(w.intro)
@@ -337,34 +337,30 @@ func _drive_lesson() -> void:
 	_expect(hud.spotlight_target() == "steer_arrows" and hud.spotlight_words() == First10.Hints.words_of("lesson_steer_arrows"),
 			"lesson: switching to Arrows updates the text and spotlight")
 	hud.set_arrows_layout(false)
-	car.forward_speed = 5.0
-	car.steer = 1.0
-	guide._lesson_frame(STEP)
-	car.throttle = 1.0
+	car.throttle = 0.0
 	car.forward_speed = 0.0
-	guide._lesson_frame(STEP)
-	car.forward_speed = 5.0
-	car.steer = -1.0
+	car.steer = 1.0
 	guide._lesson_frame(STEP)
 	car.steer = DriveControls.STEER_DEAD * 0.5
 	guide._lesson_frame(STEP)
 	_expect(hud.lesson_step() == 1 and not hud._lesson_done,
-			"lesson: steering without gas, at rest, or inside the dead zone cannot supply the other side")
-	car.steer = 1.0
+			"lesson: one side, or steering inside the dead zone, cannot complete STEER")
+	car.steer = -1.0
 	guide._lesson_frame(STEP)
-	_expect(hud.lesson_step() == 1 and hud._lesson_done, "lesson: turning both ways completes STEER")
+	_expect(hud.lesson_step() == 1 and hud._lesson_done,
+			"lesson: steering both ways at rest, without GAS, completes STEER (F 2026-12-19)")
 	car.throttle = 0.0
-	guide._lesson_frame(0.8)
+	guide._lesson_frame(0.2)
 	var pickup := FirstSteps.words("fm_pickup")
 	hud.toast(pickup[0], pickup[1], Messages.QUEST_LINE)
 	guide._pickup_toast_id = "toast:%s\n%s" % [pickup[0], pickup[1]]
-	guide._lesson_frame(First10.LESSON_DONE_HOLD)
+	guide._lesson_frame(float(First10.LESSON_DONE_HOLDS.max()))
 	_expect(hud.lesson_step() == -1 and w.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.STEER,
 			"lesson: a pickup caption pauses the STEER confirmation")
 	hud.messages.withdraw(guide._pickup_toast_id)
 	guide._lesson_frame(1.0)
 	_expect(hud.lesson_success_visible(1), "lesson: STEER restores its confirmation before spending time")
-	guide._lesson_frame(0.39)
+	guide._lesson_frame(0.49)
 	_expect(hud.lesson_success_visible(1), "lesson: STEER keeps its remaining confirmation time")
 	guide._lesson_frame(0.011)
 	_expect(hud.lesson_step() == 2 and hud.spotlight_target() == "brake" and not hud._lesson_done,
@@ -409,11 +405,11 @@ func _drive_lesson() -> void:
 	guide._lesson_frame(0.06)
 	_expect(hud.lesson_step() == 3 and hud._lesson_done, "lesson: a fresh brake hold confirms REVERSE")
 	car.braking = false
-	guide._lesson_frame(1.19)
+	guide._lesson_frame(1.09)
 	_expect(hud.lesson_step() == 3 and hud._lesson_done and not w.intro.has(First10.LESSON_KEY),
-			"lesson: REVERSE still shows success just before 1.2 s")
+			"lesson: REVERSE still shows success just before its hold ends")
 	hud.refuse_locked()
-	guide._lesson_frame(First10.LESSON_DONE_HOLD)
+	guide._lesson_frame(float(First10.LESSON_DONE_HOLDS.max()))
 	_expect(hud.lesson_step() == -1 and not w.intro.has(First10.LESSON_KEY)
 			and w.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.REVERSE,
 			"lesson: covered REVERSE confirmation cannot save completion")
@@ -471,7 +467,7 @@ func _drive_lesson() -> void:
 		controls.drive(car, Vector2.ZERO, false, {"right": true}, false, false, 0.0, STEP)
 		guide._lesson_frame(STEP)
 		_expect(hud.lesson_success_visible(1), "lesson: opposite headings complete STEER with the same wheel sign")
-		guide._lesson_frame(First10.LESSON_DONE_HOLD)
+		guide._lesson_frame(float(First10.LESSON_DONE_HOLDS.max()))
 	_expect(back.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.BRAKE, "lesson: HOW TO PLAY replay saves the next step")
 	var replay_resume := _lesson_guide(back, null, car, director)
 	_expect(replay_resume._lesson_step == LessonSteps.LessonStep.BRAKE, "lesson: an unfinished replay resumes at its saved step")
@@ -483,7 +479,7 @@ func _drive_lesson() -> void:
 	guide._lesson_frame(STEP)
 	_expect(hud.lesson_step() == 2 and hud._lesson_done, "lesson: a real brake application confirms BRAKE")
 	hud.skip_tips()
-	guide._lesson_frame(First10.LESSON_DONE_HOLD)
+	guide._lesson_frame(float(First10.LESSON_DONE_HOLDS.max()))
 	_expect(hud.lesson_step() == -1 and guide._lesson_done_left == 0.0 and hud.tips_off
 			and back.intro.get(First10.TIPS_OFF_KEY) == 1,
 			"lesson: SKIP TIPS ends replay and saves tips_off")
@@ -542,7 +538,7 @@ func _unfinished_lesson_exits() -> void:
 				race.race_committed.emit()
 				_expect(guide._lesson_step == -1, "lesson: the race retires the lesson at commitment")
 				hud.hide_banner()
-		guide._lesson_frame(First10.LESSON_DONE_HOLD)
+		guide._lesson_frame(float(First10.LESSON_DONE_HOLDS.max()))
 		var expected := Wallet.FIRST_WIN_PAID if reason in ["paid", "race during replay"] else Wallet.FIRST_WIN_SKIPPED
 		var saved := w._save_config()
 		_expect(hud.coach_up() == "" and guide._lesson_step == -1 and hud.lesson_step() == -1
@@ -2279,6 +2275,11 @@ func _pickup_toast() -> void:
 			if approach == "order":
 				_expect(g.phase == "deliver" and not hud.messages.has_request(pickup_id)
 						and not hud._toast_box.is_visible_in_tree(), "pickup: delivery withdraws the queued instruction")
+				for frame in 20:
+					g._lesson_frame(STEP)
+					hud._frame(STEP)
+				_expect(hud.lesson_step() == -1 and g._lesson_step >= 0,
+						"pickup: an open lesson stays hidden, not retired, while the order's delivery runs")
 			else:
 				_expect(hud.coach_up() == "" and hud._toast_box.is_visible_in_tree() and hud._toast.text == expected
 						and absf(hud._toast_left - remaining) <= FRAME + 0.001,

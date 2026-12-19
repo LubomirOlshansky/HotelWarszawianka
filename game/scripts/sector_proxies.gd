@@ -125,6 +125,7 @@ static func _ground(st: SurfaceTool, map, rect: Rect2, ctx: Dictionary) -> int:
 			var ground_mix: Vector2 = map.ground_mix_at(mid)
 			if ground_mix.y > 0.5:
 				col = col.lerp(MapBuilder.COL["road"], ground_mix.y)
+			col = map.photo_ground_colour(Rect2(x, z, x1 - x, z1 - z), col)
 			var traced: bool = map.ground_detail_box.has_point(mid)
 			for pass_kind in ["plaza", "green", "water"]:
 				for a: Array in near:

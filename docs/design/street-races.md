@@ -409,13 +409,13 @@ developer's race takeovers can reuse the board's drivers).
 
 ---
 
-## 9. Human rivals (F, 2026-11-05)
+## 9. Human rivals (updated 2026-12-13)
 
-F after playing: every rival, Halina up, is "not competitive at all": slow, only on the roads,
-never a skrót, never cuts in front, nobody to chase. Research summary for F:
-/mnt/project-files/race-ai/rival-ai-research.md (Midnight Club's open-city AI, Game AI Pro's
+F wants competitive rivals who can win with their driving and knowledge of shortcuts, including
+ways off the OSM road graph. Research in /mnt/project-files/race-ai/rival-ai-research.md covers
+Midnight Club's open-city AI, Game AI Pro's
 racing chapter, Pure's opening and target distances, Forza's multi-line Drivatars, fair rubber
-banding). No add-on: the smart part is our own lane-graph code. Built (R3 part 1, R4 part 2):
+banding. The game implements this in its lane-graph code.
 
 - **They lead.** `aim` is now ahead of the player from Słoik up (Słoik 5 m, Bartek 25, Seba 35,
   Zbyszek 40, Mike and the final 50); Halina 15 m behind after her launch (the first rung stays a
@@ -429,13 +429,22 @@ banding). No add-on: the smart part is our own lane-graph code. Built (R3 part 1
   30 m and 1.5× by road (22-160 m long) through a clear 2.8 m corridor: no building, landmark,
   wall, fence, hedge, platform, steps, rails, water or pitch, no tree, lamp, parked car, kiosk,
   shelter, column, bench, bin or bike stand, level ground (terrain), at most 30 % on a
-  carriageway and one road crossed, and no park or street detail or monument from game/data. 600 on the map (game/data/race_cuts.json, keyed by
-  position). `race_cuts.gd` snaps them to the graph and hands them out by knowledge (`cuts`:
-  Słoik 0, Halina 0.3, Bartek 0.4, Mike 0.5, Seba 0.6, Zbyszek and the final 1.0). The race's
-  distances count the cuts the rival knows (`distances_to`'s `extra_in`), exactly as the driver
-  takes them (`Traffic.best_cut`: the cut plus the road on must save `RaceCuts.GAIN` 12 m; it joins
-  only roads within 100° of its line), so a racer never circles a cut it won't take. The racer
-  drives it as a long junction curve at most 16 m/s. The ghost (autopilot) keeps roads only.
+  carriageway and one road crossed, and no park or street detail or monument from game/data.
+  R0b classifies every entry lane and exit of each direction using the actual junction curve.
+  A direction is dropped if any variant enters a mapped pedestrian zone or plaza, crosses a
+  mapped step or raised kerb drop, or follows a footway for at least 12 continuous metres within
+  20° of parallel. For each approved direction, the at-grade crossing spans cover all its curves.
+  `race_cuts.gd` snaps cuts to the graph and assigns knowledge by original ID. Cut shares are 0 for
+  Słoik, 0.3 for Janusz, 0.4 for Bartek, 0.5 for Mike, 0.6 for Seba and 1.0 for Zbyszek and the
+  final. The driver's distances include the cuts it knows. By metres, the cut and road beyond
+  must save at least 12 m, and the cut joins roads within 100° of its line.
+  Racers drive a cut at up to 16 m/s. From braking distance plus 12 m, they look for people at
+  crossings at staggered 10 Hz, with fresh checks when their trajectory changes and when they
+  enter. A refusal sends the driver onto the road using distances prepared before the approach.
+  Filtered searches for the current and later legs run in slices. After entry, the driver brakes
+  for people every update. Crowds defer stationary placements in committed corridors. A driver
+  that remains blocked briefly backs out, checking for walkers behind it. The ghost (autopilot)
+  keeps to roads.
 - **Mistakes, wrong turns, a phone.** `mistake` per corner within 110 m of the player: 30 % too fast,
   then a slide out wide and 0.8 s of lifting off (Halina 0.3, Bartek 0.2). `wrong`: Słoik takes the
   second-best way once a race (more than 300 m out). `phone`: Mike lifts off for 1.2 s once, a third
@@ -446,12 +455,11 @@ banding). No add-on: the smart part is our own lane-graph code. Built (R3 part 1
   0.5 a pass on the player pulls back in 7 m sooner, in front of the bumper.
 - **Lines** (`HUMAN_LINES`, within 120 m, 6 s apart): a shortcut ("Skrótem, kierowniku!",
   Zbyszek's "since '87", Halina's bazaar), a wrong turn, a mistake, a block, Mike's call.
-- **Check:** `racecuts` (`check_race_cuts.gd`): the file snaps, knowledge, the routing never
-  longer with cuts, 60 races driven by `best_cut` all arrive and about one in four takes a cut.
+- `racecuts` checks snapping, footway geometry and spans, original knowledge, and the 60 routes
+  driven by `best_cut`. `trafficbodies` checks the live arrival and refusal at a retained cut.
 
-Not built: wrong-way hops along one-way streets (a cut along a road is refused: it would drive
-through oncoming cars), a rival's own slipstream, nudges (contact) beyond the block, and the cut
-shown to the player after a loss.
+Proved wrong-way hops have their own empty-street check (race-ai.md §5.5). A rival's own
+slipstream, contact beyond the block and showing the player a cut after a loss remain planned.
 
 ### 9.1 Results (headless, `tools/race_ai.sh` and single runs, 2026-11-05)
 
