@@ -7,3 +7,6 @@
 
 ## Roadmap
 - ticked: "Circle Back: the web game's intro, standings and incident replay on floor 38"
+
+## Decisions
+- none: the one new saved value (`chair3d_radio`) follows the existing `chair3d_*` keep pattern through the floor's `remember`, and the new `replay.gd` has its systems.md row

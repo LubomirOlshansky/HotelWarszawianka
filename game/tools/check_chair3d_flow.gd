@@ -41,6 +41,8 @@ var _fails: Array[String] = []
 var _floor: CanvasLayer
 var _t := 0.0
 var _started := 0
+## The cup's pause Restart was pressed once, 4 s into the race (audit, #1699).
+var _restarted := false
 var _finished := 0
 var _closed := 0
 var _phase_at_finish := -1
@@ -72,7 +74,9 @@ func _init() -> void:
 	_floor.auto = "fast"
 	_floor.pause_on_focus = false
 	root.add_child(_floor)
-	_floor.started.connect(func(_again: bool) -> void: _started += 1)
+	_floor.started.connect(func(again: bool) -> void:
+		if not again:  # the pause's Restart (_restart) starts the same race again: not a new visit
+			_started += 1)
 	_floor.finished.connect(func(r: Dictionary) -> void:
 		_finished += 1
 		_result = r
@@ -208,6 +212,8 @@ func _process(dt: float) -> bool:
 	if _floor.phase == Floor.Phase.MENU and _finished > 0:
 		_saw_menu_after = true
 	_replay()
+	if not _restarted and _visit == 0 and _floor.phase == Floor.Phase.RACE and _floor.race != null and _floor.race.time > 4.0:
+		_restart()
 	if _floor.stage != null and _floor.stage.get("_ghost_rider") != null and _floor.stage._ghost_rider.visible:
 		_ghost_seen = true
 	if _closed > _visit and _visit + 1 < VISITS.size():
@@ -243,6 +249,25 @@ func _replay() -> void:
 			_replay_s0 = s
 		elif absf(s - _replay_s0) > 1.0:
 			_replay_moved = true
+
+
+## The pause's Restart (ui.js `restart`): the same race from the grid, its clock at 0, a fresh incident
+## tape, no standings sheet and no replay left over.
+func _restart() -> void:
+	_restarted = true
+	var old: RefCounted = _floor.tape
+	_floor.pause()
+	if _floor.phase != Floor.Phase.PAUSED:
+		_fails.append("the cup did not pause at %.1f s" % _floor.race.time)
+		return
+	_floor.standings = true  # as if the sheet had been up: Restart must clear it
+	_floor.press("restart")
+	if _floor.phase != Floor.Phase.COUNT or _floor.race == null or _floor.race.time != 0.0:
+		_fails.append("Restart did not go back to the countdown at 0 s (phase %d)" % _floor.phase)
+	if _floor.tape == null or _floor.tape == old or not _floor.tape.frames.is_empty():
+		_fails.append("Restart did not start a fresh incident tape")
+	if _floor.standings or _floor._replay_race != null or _floor.replay_t != 0.0:
+		_fails.append("Restart left the standings or the replay's state behind")
 
 
 ## The solo modes' results: the trial's ghost, the ghost raced, the Appeal's lap and splits, the codes.
@@ -400,6 +425,8 @@ func _finish() -> void:
 		_fails.append("the card did not return to the lobby menu")
 	if _closed != VISITS.size():
 		_fails.append("closed fired %d times (once per visit)" % _closed)
+	if not _restarted:
+		_fails.append("the cup never reached 4 s of racing for the Restart case")
 	if not _composed:
 		_fails.append("the art never finished loading")
 	var loads: int = load("res://scripts/threaded_art.gd").main_loads

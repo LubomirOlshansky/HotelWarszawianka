@@ -314,6 +314,7 @@ func _drop_lobby() -> void:
 ## A race begins: a fresh grid, the countdown, then GO. `again` is a rematch from the card.
 func start(seed_value := 0, again := false) -> void:
 	standings = false
+	replay_t = 0.0
 	if _root == null:
 		_build()
 	if not SharedArt.ready():
