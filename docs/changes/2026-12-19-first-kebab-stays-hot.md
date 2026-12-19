@@ -1,5 +1,3 @@
-# The first kebab stays hot
-
 - Your very first kebab delivery no longer cools on the way, so it always earns three stars.
 
 ## Backlog
