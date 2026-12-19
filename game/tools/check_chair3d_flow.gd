@@ -29,6 +29,7 @@ const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 const Ghost := preload("res://scripts/chair3d/ghost.gd")
 const Appeal := preload("res://scripts/chair3d/appeal.gd")
 const Garage := preload("res://scripts/chair3d/garage.gd")
+const Hud := preload("res://scripts/chair3d/hud.gd")
 ## The visits, one after another: the cup, then the solo modes.
 const VISITS := ["cup", "trial", "trial", "appeal"]
 ## A CB1 code the web game's `codeFor` makes for ["Zażółć Ja", 20000, 5000, 10000, 12000] (UTF-8 JSON, base64url).
@@ -41,6 +42,8 @@ var _fails: Array[String] = []
 var _floor: CanvasLayer
 var _t := 0.0
 var _started := 0
+## The cup's pause Restart was pressed once, 4 s into the race (audit, #1699).
+var _restarted := false
 var _finished := 0
 var _closed := 0
 var _phase_at_finish := -1
@@ -50,6 +53,12 @@ var _saw_menu_after := false
 var _visit := 0
 var _results: Array = []
 var _ghost_seen := false
+## View incident on the cup's card: asked once, then how far the replay played and how it moved.
+var _replay_asked := false
+var _replay_clip := Vector2.ZERO
+var _replay_last := -1.0
+var _replay_moved := false
+var _replay_s0 := -1.0
 
 
 ## Set once the visits are over: _finish waits a few frames (the floor freed) before it quits.
@@ -66,7 +75,9 @@ func _init() -> void:
 	_floor.auto = "fast"
 	_floor.pause_on_focus = false
 	root.add_child(_floor)
-	_floor.started.connect(func(_again: bool) -> void: _started += 1)
+	_floor.started.connect(func(again: bool) -> void:
+		if not again:  # the pause's Restart (_restart) starts the same race again: not a new visit
+			_started += 1)
 	_floor.finished.connect(func(r: Dictionary) -> void:
 		_finished += 1
 		_result = r
@@ -201,6 +212,9 @@ func _process(dt: float) -> bool:
 		return false
 	if _floor.phase == Floor.Phase.MENU and _finished > 0:
 		_saw_menu_after = true
+	_replay()
+	if not _restarted and _visit == 0 and _floor.phase == Floor.Phase.RACE and _floor.race != null and _floor.race.time > 4.0:
+		_restart()
 	if _floor.stage != null and _floor.stage.get("_ghost_rider") != null and _floor.stage._ghost_rider.visible:
 		_ghost_seen = true
 	if _closed > _visit and _visit + 1 < VISITS.size():
@@ -216,6 +230,80 @@ func _process(dt: float) -> bool:
 		_finishing = true
 		_finish()
 	return false
+
+
+## The cup's card plays its incident once (replay.gd): it runs from the clip's start to its end on the
+## kept poses, the chairs move, and the card comes back without another result.
+func _replay() -> void:
+	if _visit == 0 and _floor.phase == Floor.Phase.CARD and not _replay_asked:
+		_replay_asked = true
+		if _floor.tape != null:
+			_replay_clip = _floor.tape.clip()
+		if _replay_clip != Vector2.ZERO:
+			_floor.press("incident")
+			if _floor.phase != Floor.Phase.REPLAY:
+				_fails.append("View incident did not start the replay")
+	if _floor.phase == Floor.Phase.REPLAY and _floor.get("_replay_race") != null:
+		_replay_last = _floor.replay_t
+		var s: float = _floor._replay_race.player().s
+		if _replay_s0 < 0.0:
+			_replay_s0 = s
+		elif absf(s - _replay_s0) > 1.0:
+			_replay_moved = true
+
+
+func _fail_test_end(frames: int) -> void:
+	_fails.append("the test drive's time did not end it back in Procurement (phase %d after %d frames)" % [_floor.phase, frames])
+
+
+## The pad's A and B over an open sheet (review R19-G5): they start no Cup and leave nothing; on the bare
+## menu A still starts the race.
+func _pad_over_sheet() -> void:
+	_floor.mode = "cup"
+	_floor.open()
+	_floor._sheet("board")
+	for b: int in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_START]:
+		var ev := InputEventJoypadButton.new()
+		ev.button_index = b as JoyButton
+		ev.pressed = true
+		_floor._unhandled_input(ev)
+	if _floor.phase != Floor.Phase.MENU or not _floor.inside or not _floor.board.visible:
+		_fails.append("the pad's A, B or Start acted through the open Promotion List (phase %d, inside %s)" % [_floor.phase, _floor.inside])
+	_floor.board.visible = false
+
+
+## The trial card's slip rows (three after-hours medals at most, plus a line): each on its own line, no
+## two closer than a 13 pt line (review R19-G6: they were all drawn at one height).
+func _slip_rows() -> void:
+	for k: float in [1.0, 1.9]:
+		var ys: PackedFloat32Array = Hud.slip_row_ys(ChairRace.MEDALS + 1, 40.0 * k, k)
+		for i in range(1, ys.size()):
+			if ys[i] - ys[i - 1] < 13.0 * k:
+				_fails.append("the trial card's slip rows %d and %d overlap at scale %.1f" % [i - 1, i, k])
+		# The most rows a slip can hold (every after-hours medal at once, plus one) stay above the stamp.
+		for n in ChairRace.MEDALS + 2:
+			var y := Hud.stamp_y(n, 36.0 * k, 120.0 * k, k)
+			if n > 0 and y + Hud.stamp_top(k) < Hud.slip_row_ys(n, 36.0 * k, k)[n - 1] + 4.0 * k:
+				_fails.append("the trial card's stamp covers slip row %d at scale %.1f" % [n, k])
+
+
+## The pause's Restart (ui.js `restart`): the same race from the grid, its clock at 0, a fresh incident
+## tape, no standings sheet and no replay left over.
+func _restart() -> void:
+	_restarted = true
+	var old: RefCounted = _floor.tape
+	_floor.pause()
+	if _floor.phase != Floor.Phase.PAUSED:
+		_fails.append("the cup did not pause at %.1f s" % _floor.race.time)
+		return
+	_floor.standings = true  # as if the sheet had been up: Restart must clear it
+	_floor.press("restart")
+	if _floor.phase != Floor.Phase.COUNT or _floor.race == null or _floor.race.time != 0.0:
+		_fails.append("Restart did not go back to the countdown at 0 s (phase %d)" % _floor.phase)
+	if _floor.tape == null or _floor.tape == old or not _floor.tape.frames.is_empty():
+		_fails.append("Restart did not start a fresh incident tape")
+	if _floor.standings or _floor._replay_race != null or _floor.replay_t != 0.0:
+		_fails.append("Restart left the standings or the replay's state behind")
 
 
 ## The solo modes' results: the trial's ghost, the ghost raced, the Appeal's lap and splits, the codes.
@@ -267,6 +355,26 @@ func _damaged() -> void:
 			or setup.get("kits", {}) != {"1": 3} or (c.get("chair3d_laps", []) as Array).size() != 1 \
 			or int(c["chair3d_laps"][0]["chair"]) != 0 or not Floor.clean_prefs("junk").is_empty():
 		_fails.append("a damaged [keep] is not cleaned to safe values: %s" % str(c))
+	for radio: Variant in [3, -1, "1", 1.5e9, null]:
+		if Floor.clean_prefs({"chair3d_radio": radio}).has("chair3d_radio"):
+			_fails.append("a damaged chair3d_radio %s is kept: it must be a station 0..2" % str(radio))
+	if Floor.clean_prefs({"chair3d_radio": 2.0}).get("chair3d_radio", -1) != 2:
+		_fails.append("chair3d_radio 2 (a float from JSON) is not kept as station 2")
+	# The incident tape keeps only what a clip can use (replay.gd `_prune`), however long the race.
+	var Tape: GDScript = load("res://scripts/chair3d/replay.gd")
+	var tape: RefCounted = Tape.new()
+	var long_race: RefCounted = load("res://scripts/chair3d/race.gd").new({"id": 9, "chair": 0, "kit": 0, "seed": 77})
+	for i in 30 * 300:  # five minutes of snapshots, a scored moment at 60 s
+		long_race.tick = i * Tape.EVERY
+		long_race.time = i / 30.0
+		tape.capture(long_race)
+		if i == 1800:
+			tape.note({"type": "circle", "slot": 0}, long_race)
+	var clip: Vector2 = tape.clip()
+	if tape.frames.size() > Tape.MAX_FRAMES or tape.frames.size() > 30 * 30:
+		_fails.append("the incident tape kept %d snapshots of a five-minute race (it must prune)" % tape.frames.size())
+	elif absf(clip.x - (60.0 - Tape.BEFORE)) > .1 or absf(clip.y - (60.0 + Tape.AFTER)) > .1:
+		_fails.append("the pruned tape lost the best clip: %s" % clip)
 	_floor.prefs = bad
 	_floor.open()  # must not error: the lobby with the defaults
 	if _floor.rider_id != 8 or _floor.chair != 0:
@@ -295,7 +403,13 @@ func _procurement() -> void:
 			_fails.append("the Promotion List does not keep one fastest row per name, fastest first: %s" % str(laps))
 	_damaged()
 	var kept := {}
-	_floor.remember.connect(func(k: String, v: Variant) -> void: kept[k] = v)
+	var writes := [0]  # one per signal: the host saves once per remember or remember_all
+	_floor.remember.connect(func(k: String, v: Variant) -> void:
+		kept[k] = v
+		writes[0] += 1)
+	_floor.remember_all.connect(func(d: Dictionary) -> void:
+		kept.merge(d, true)
+		writes[0] += 1)
 	if (Garage.data().get("ratings", []) as Array).size() != 240 or Garage.ratings(8, 0, 0).size() != 4:
 		_fails.append("Procurement's ratings table is not 10 drivers x 6 chairs x 4 kits")
 	_floor.prefs = {"chair3d_balance": 3000}
@@ -311,17 +425,28 @@ func _procurement() -> void:
 	g.press("equip")
 	if kept.has("chair3d_setup"):
 		_fails.append("Procurement bought a chair without CONFIRM")
+	writes[0] = 0
 	g.press("equip")
+	if writes[0] != 1:
+		_fails.append("a purchase and its debit reached the save in %d writes, not one (R19-G4)" % writes[0])
 	var setup: Dictionary = kept.get("chair3d_setup", {})
 	if int(kept.get("chair3d_balance", -1)) != 500 or not 3 in (setup.get("owned", []) as Array) or _floor.chair != 3:
 		_fails.append("buying Audit Sprint for 2500 of 3000 did not keep 500, own it and equip it: %s" % kept)
 	_floor.test_drive(2, 5, 3)
 	if _floor.race == null or not _floor.race.trial or _floor.race.player().chair != 5:
 		_fails.append("the test drive does not race the look alone")
-	_floor._end_test()
+	# Its 18 s run out inside a long frame's ticks (review R19-G2: the end freed the race and the clock the
+	# running advance still used): frames of 0.1 s, so ticks follow the end in the same advance.
+	var frames := 0
+	while _floor.phase != Floor.Phase.MENU and frames < 400:
+		_floor._process(0.1)
+		frames += 1
+	if _floor.phase != Floor.Phase.MENU or _floor.race != null or not g.visible:
+		_fail_test_end(frames)
 	if _floor.mode != "cup" or not g.visible or int(g.look.get("chair", -1)) != 5:
 		_fails.append("the test drive did not end back in Procurement on the look")
 	g.visible = false
+	_pad_over_sheet()
 	_floor.sheet.show_for("", {}, "Lunch Fairy", false)
 	_floor.sheet._code.text = WEB_CODE
 	_floor.sheet.press("go")
@@ -343,12 +468,19 @@ func _finish() -> void:
 		_modes()
 		_result = _results[0]
 	_procurement()
+	if _replay_clip == Vector2.ZERO:
+		_fails.append("the cup's card offered no incident to view (replay.gd kept nothing)")
+	elif _replay_last < _replay_clip.y - .25 or not _replay_moved:
+		_fails.append("the incident replay stopped at %.2f of %s, or its chairs never moved" % [_replay_last, _replay_clip])
 	if _phase_at_finish != Floor.Phase.COAST:
 		_fails.append("finished fired in phase %d, not before the card" % _phase_at_finish)
 	if not _saw_menu_after:
 		_fails.append("the card did not return to the lobby menu")
 	if _closed != VISITS.size():
 		_fails.append("closed fired %d times (once per visit)" % _closed)
+	_slip_rows()
+	if not _restarted:
+		_fails.append("the cup never reached 4 s of racing for the Restart case")
 	if not _composed:
 		_fails.append("the art never finished loading")
 	var loads: int = load("res://scripts/threaded_art.gd").main_loads
