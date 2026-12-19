@@ -1276,9 +1276,13 @@ func kit_bands(u0: float, u1: float, y0: float, y1: float, step: float, col: Col
 
 
 ## A string course or sill band from u0 to u1: a box `proud` metres out of the face, `h` tall,
-## its foot at y (absolute).
-func kit_ledge(u0: float, u1: float, y: float, h: float, col: Color, proud := 0.08) -> void:
+## its foot at y (absolute). `flash` (alpha > 0) lays a dark metal flashing 7 cm thick on its top,
+## a little proud of its front and ends (the sheet-metal cornice tops of a renovated plaster front,
+## Sobór św. Marii Magdaleny): 10 triangles more.
+func kit_ledge(u0: float, u1: float, y: float, h: float, col: Color, proud := 0.08, flash := Color(0, 0, 0, 0)) -> void:
 	_kbox(u0, u1, _face - 0.04, _face + proud, y, y + h, col)
+	if flash.a > 0.0:
+		_kbox(u0 - 0.03, u1 + 0.03, _face - 0.04, _face + proud + 0.05, y + h, y + h + 0.07, flash)
 
 
 ## The main cornice from u0 to u1: a frieze band 0.14 m proud and 0.4 m tall under y (absolute),
