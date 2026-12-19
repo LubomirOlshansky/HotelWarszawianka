@@ -53,6 +53,7 @@ const Hud := preload("res://scripts/hud.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const First10 := preload("res://scripts/first10.gd")
+const LessonSteps := preload("res://scripts/lesson_steps.gd")
 const DriveControls := preload("res://scripts/drive_controls.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Messages := preload("res://scripts/messages.gd")
@@ -319,9 +320,23 @@ func _drive_lesson() -> void:
 			"lesson: throttle displays the success word on GAS")
 	guide._lesson_frame(1.19)
 	_expect(hud.lesson_step() == 0 and hud._lesson_done, "lesson: GAS still shows success just before 1.2 s")
+	_expect(not w.intro.has(LessonSteps.STEP_KEY), "lesson: unfinished GAS still restarts at GAS")
 	guide._lesson_frame(0.011)
 	_expect(hud.lesson_step() == 1 and hud.spotlight_target() == "steer" and not hud._lesson_done,
 			"lesson: GAS advances to STEER after 1.2 s")
+	_expect("GAZ" in hud.spotlight_words() or "GAS" in hud.spotlight_words(), "lesson: Classic swipe tells the player to hold GAS")
+	_expect(w.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.STEER, "lesson: GAS saves the next step")
+	var resumed := _fresh()
+	resumed.intro.assign(w.intro)
+	var resumed_guide := _lesson_guide(resumed, null, car, director)
+	_expect(resumed_guide._lesson_step == LessonSteps.LessonStep.STEER, "lesson: restarting resumes at STEER")
+	resumed_guide.free()
+	resumed.free()
+	hud.set_arrows_layout(true)
+	guide._lesson_frame(STEP)
+	_expect(hud.spotlight_target() == "steer_arrows" and hud.spotlight_words() == First10.Hints.words_of("lesson_steer_arrows"),
+			"lesson: switching to Arrows updates the text and spotlight")
+	hud.set_arrows_layout(false)
 	car.forward_speed = 5.0
 	car.steer = 1.0
 	guide._lesson_frame(STEP)
@@ -339,16 +354,21 @@ func _drive_lesson() -> void:
 	guide._lesson_frame(STEP)
 	_expect(hud.lesson_step() == 1 and hud._lesson_done, "lesson: turning both ways completes STEER")
 	car.throttle = 0.0
-	hud.show_banner("START", Color.WHITE)
-	guide._lesson_frame(STEP)
-	_expect(hud.lesson_step() == -1 and not hud._lesson_done and not hud._lesson_fx.visible,
-			"lesson: a race clears the success overlay immediately")
+	guide._lesson_frame(0.8)
+	var pickup := FirstSteps.words("fm_pickup")
+	hud.toast(pickup[0], pickup[1], Messages.QUEST_LINE)
+	guide._pickup_toast_id = "toast:%s\n%s" % [pickup[0], pickup[1]]
 	guide._lesson_frame(First10.LESSON_DONE_HOLD)
-	_expect(hud.lesson_step() == -1, "lesson: an expired hold cannot bring the lesson back during a race")
-	hud.hide_banner()
-	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == -1 and w.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.STEER,
+			"lesson: a pickup caption pauses the STEER confirmation")
+	hud.messages.withdraw(guide._pickup_toast_id)
+	guide._lesson_frame(1.0)
+	_expect(hud.lesson_success_visible(1), "lesson: STEER restores its confirmation before spending time")
+	guide._lesson_frame(0.39)
+	_expect(hud.lesson_success_visible(1), "lesson: STEER keeps its remaining confirmation time")
+	guide._lesson_frame(0.011)
 	_expect(hud.lesson_step() == 2 and hud.spotlight_target() == "brake" and not hud._lesson_done,
-			"lesson: BRAKE follows the completed STEER after the race")
+			"lesson: BRAKE follows when the rest of the STEER confirmation was visible")
 	car.braking = true
 	guide._lesson_frame(STEP)
 	_expect(hud.lesson_step() == 2 and hud._lesson_done, "lesson: BRAKE stays up when the brake is pressed")
@@ -392,8 +412,18 @@ func _drive_lesson() -> void:
 	guide._lesson_frame(1.19)
 	_expect(hud.lesson_step() == 3 and hud._lesson_done and not w.intro.has(First10.LESSON_KEY),
 			"lesson: REVERSE still shows success just before 1.2 s")
+	hud.refuse_locked()
+	guide._lesson_frame(First10.LESSON_DONE_HOLD)
+	_expect(hud.lesson_step() == -1 and not w.intro.has(First10.LESSON_KEY)
+			and w.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.REVERSE,
+			"lesson: covered REVERSE confirmation cannot save completion")
+	for frame in 60:
+		hud._frame(0.25)
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_success_visible(3), "lesson: REVERSE confirmation returns after the alert")
 	guide._lesson_frame(0.011)
-	_expect(hud.lesson_step() == -1 and w.intro.get(First10.LESSON_KEY) == 1, "lesson: a fresh reverse hold saves completion")
+	_expect(hud.lesson_step() == -1 and w.intro.get(First10.LESSON_KEY) == 1 and not w.intro.has(LessonSteps.STEP_KEY),
+			"lesson: visible REVERSE confirmation saves completion and clears the cursor")
 	_expect(events == ["lesson_gas:shown", "lesson_gas:done", "lesson_steer:shown", "lesson_steer:done",
 			"lesson_brake:shown", "lesson_brake:tap",
 			"lesson_reverse:shown", "lesson_reverse:done"], "lesson: ordered hint events across interruptions")
@@ -401,6 +431,8 @@ func _drive_lesson() -> void:
 	var saved := ConfigFile.new()
 	_expect(saved.parse(w._save_config().encode_to_text()) == OK, "lesson: save serializes")
 	var back := _fresh()
+	First10.prepare_career(back)
+	back.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_PAID
 	back.intro[First10.LESSON_KEY] = saved.get_value("intro", First10.LESSON_KEY, 0)
 	guide.free()
 	hud.free()
@@ -420,17 +452,30 @@ func _drive_lesson() -> void:
 	guide._lesson_frame(STEP)
 	_expect(hud.lesson_step() == 1 and "A" in hud.spotlight_words() and "D" in hud.spotlight_words(),
 			"lesson: Classic keys use A and D for STEER")
-	hud.set_scheme(DriveControls.POINT)
-	car.throttle = 1.0
-	car.forward_speed = 5.0
-	car.steer = 0.0
-	car.steer_now = 0.5
-	guide._lesson_frame(STEP)
-	_expect(not hud._lesson_done, "lesson: a Point turn alone cannot complete STEER")
-	car.steer_now = -0.5
-	guide._lesson_frame(STEP)
-	_expect(hud._lesson_done, "lesson: Point can complete STEER through the car's wheel response")
-	guide._lesson_frame(First10.LESSON_DONE_HOLD)
+	var controls := DriveControls.new()
+	for scheme: int in [DriveControls.POINT, DriveControls.FIXED]:
+		if scheme == DriveControls.FIXED:
+			guide._on_panel("tips_replay", 1)
+			guide._lesson_frame(STEP)
+			guide._on_lesson_tap(0)
+			guide._lesson_frame(STEP)
+		hud.set_scheme(scheme)
+		controls.scheme = scheme
+		car.forward_speed = 5.0
+		car.steer_now = 0.5
+		controls.drive(car, Vector2.ZERO, false, {"left": true}, false, false, 0.0, STEP)
+		guide._lesson_frame(STEP)
+		car.steer_now = -0.5
+		guide._lesson_frame(STEP)
+		_expect(not hud._lesson_done, "lesson: wheel motion with one requested heading cannot complete STEER")
+		controls.drive(car, Vector2.ZERO, false, {"right": true}, false, false, 0.0, STEP)
+		guide._lesson_frame(STEP)
+		_expect(hud.lesson_success_visible(1), "lesson: opposite headings complete STEER with the same wheel sign")
+		guide._lesson_frame(First10.LESSON_DONE_HOLD)
+	_expect(back.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.BRAKE, "lesson: HOW TO PLAY replay saves the next step")
+	var replay_resume := _lesson_guide(back, null, car, director)
+	_expect(replay_resume._lesson_step == LessonSteps.LessonStep.BRAKE, "lesson: an unfinished replay resumes at its saved step")
+	replay_resume.free()
 	hud.set_scheme(DriveControls.CLASSIC)
 	guide._lesson_frame(STEP)
 	_expect(hud.lesson_step() == 2 and "S" in hud.spotlight_words(), "lesson: Classic keys use S for BRAKE")
@@ -452,7 +497,7 @@ func _drive_lesson() -> void:
 
 
 func _unfinished_lesson_exits() -> void:
-	for reason in ["paid", "canceled", "skip controls", "tips off"]:
+	for reason in ["paid", "canceled", "skip controls", "tips off", "race", "race during replay"]:
 		var w := _fresh()
 		First10.prepare_career(w)
 		var hud := Hud.new()
@@ -461,10 +506,19 @@ func _unfinished_lesson_exits() -> void:
 		var car := Car.new()
 		var jobs := Jobs.new()
 		jobs.wallet = w
-		var guide := _lesson_guide(w, hud, car, First10.Activities.new(), jobs)
+		var director := First10.Activities.new()
+		var race := Rivals.new()
+		director.add(race)
+		if reason == "race during replay":
+			w.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_PAID
+			w.intro[First10.LESSON_KEY] = 1
+		var guide := _lesson_guide(w, hud, car, director, jobs)
 		guide.begin()
-		if reason != "skip controls":
+		if reason == "race during replay":
+			guide._on_panel("tips_replay", 1)
+		elif reason != "skip controls":
 			guide._controls_pick(0)
+		if reason != "skip controls":
 			guide._lesson_frame(STEP)
 			car.throttle = 1.0
 			guide._lesson_frame(STEP)
@@ -481,16 +535,25 @@ func _unfinished_lesson_exits() -> void:
 				guide._controls_pick(1)
 			"tips off":
 				guide._on_panel("tips", 0)
+			"race", "race during replay":
+				hud.show_banner("START", Color.WHITE)
+				guide._lesson_frame(STEP)
+				_expect(guide._lesson_step == 0 and w.write_count() == writes, "lesson: a banner alone cannot retire the lesson")
+				race.race_committed.emit()
+				_expect(guide._lesson_step == -1, "lesson: the race retires the lesson at commitment")
+				hud.hide_banner()
 		guide._lesson_frame(First10.LESSON_DONE_HOLD)
-		var expected := Wallet.FIRST_WIN_PAID if reason == "paid" else Wallet.FIRST_WIN_SKIPPED
+		var expected := Wallet.FIRST_WIN_PAID if reason in ["paid", "race during replay"] else Wallet.FIRST_WIN_SKIPPED
 		var saved := w._save_config()
 		_expect(hud.coach_up() == "" and guide._lesson_step == -1 and hud.lesson_step() == -1
 				and guide._lesson_done_left == 0.0 and not hud._lesson_done and not hud._lesson_fx.visible
-				and saved.get_value("intro", First10.LESSON_KEY, 0) == 1 and w.write_count() == writes + 1,
+				and not w.intro.has(LessonSteps.STEP_KEY) and saved.get_value("intro", First10.LESSON_KEY, 0) == 1
+				and w.write_count() == writes + 1,
 				"exit retires the unfinished lesson and saves it once after " + reason)
 		if reason != "tips off":
 			_expect(saved.get_value("intro", First10.FIRST_WIN_KEY, 0) == expected, "opening outcome saved after " + reason)
 		guide.free()
+		race.free()
 		jobs.free()
 		car.free()
 		hud.free()

@@ -144,6 +144,8 @@ signal missed_call_cleared
 
 ## The director forwards facts. The stats listener alone assigns attempt numbers.
 signal attempt(step: String, facts: Dictionary)
+## The player has committed to a race, including its countdown.
+signal race_committed
 var intent := ""
 ## Depot jobs wait for GO. A directions-only call never commits.
 var commit_on_start := true

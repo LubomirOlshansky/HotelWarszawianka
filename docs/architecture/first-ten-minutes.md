@@ -7,8 +7,8 @@ The opening teaches driving through an optional short delivery. Payment or lesso
 | State | Entry and next action | Restart |
 | --- | --- | --- |
 | Controls | A new career owes chapter one. Choose GO or SKIP TOUR. Phone and flight are locked. | Show the controls again. |
-| Controls lesson | After the controls card and before the first order, four steps teach GAS, STEER (slide anywhere on the screen), BRAKE and REVERSE (brake again while stopped). Each completed action shows a 1.2 s success hold before the next step. A tap outside the lit control also advances. The overlay never times out. | Restart at GAS until the lesson ends. A finished or retired lesson never returns. |
-| Driving, pickup, unpaid delivery | GO lights the stand pin or edge pointer and minimap route. Pickup text follows during the approach. Driving 400 m from the ring, driving 90 eligible seconds before pickup, or cancelling or stalling the delivery ends the tour. | Restart an unfinished lesson at its approach. |
+| Controls lesson | After the controls card and before the first order, four steps teach GAS, STEER, BRAKE and REVERSE. STEER follows the active controls. Each completed action needs 1.2 s of visible confirmation before the next step, and an outside tap also advances. A committed race retires the lesson. | Restart at the next unfinished step. A finished or retired lesson returns only on an explicit HOW TO PLAY replay. |
+| Driving, pickup, unpaid delivery | GO lights the stand pin or edge pointer and minimap route. Pickup text follows during the approach. Driving 400 m from the ring, driving 90 eligible seconds before pickup, or cancelling or stalling the delivery ends the tour. | An unfinished opening tour restarts at the stand approach. |
 | First receipt | Credit the delivery once and open the phone. Read or dismiss the receipt. | Preserve the wallet credit and pending invitation. |
 | Skipped or receipt closed | Call Kebabulo manually or wait for his invitation. Flight is locked. A skipped tour retires the guided short order and leaves the regular stand open for normal orders. | Preserve phone access and the pending call. A skipped save has no first-stand objective. |
 | Unseen invitation | Wait for eligible presentation or call manually. | Restore remaining eligible delay. |
@@ -31,7 +31,7 @@ An automatic story call waits for ground play, a free offer slot and ring admiss
 | Owner | Decision |
 | --- | --- |
 | `first10.gd` | Establishes the opening obligation before any first payment. Owns lesson phases and derives phone and flight eligibility from Wallet and StoryArc. |
-| `first10.gd` lesson (steps GAS, STEER, BRAKE, REVERSE) and `hud.lesson_coach` | `first10.gd` detects each action from the car and the drive controls and owns the hold, the step order and the exits. The HUD only draws the overlay, its done state and the swipe glyph, and passes taps on the real controls through. Words are in `tips.json` `lesson_*`. The first win, SKIP TOUR and tips off end the lesson in the same save. A race hides it and it returns afterwards (known gap, build 22). |
+| `first10.gd`, `lesson_steps.gd` and `hud.lesson_coach` | `lesson_steps.gd` owns the shared step indices. `first10.gd` detects both steering directions in Classic and distinct requested headings in Point and Fixed. The HUD draws the ticket and the cue for the active controls, including the two real arrow buttons in Arrows, and reports when the confirmation is visible. Words are in `tips.json` `lesson_*`. The first win, SKIP TOUR, tips off and a committed race all retire the lesson. A race that interrupts the opening tour records the skipped first win in the same save. |
 | `story_arc.gd` | Distinguishes earned completion from clearance and resolves the earliest uncleared chapter. |
 | `story_quests.gd` | Owns invitation policy, the eligible re-ring clock, first-clear admission, skip eligibility, replay identity and successor handoffs. |
 | `activities.gd`, `offer_slot.gd` | Admit automatic callers and competing activities. Kebabulo’s due re-ring keeps STORY priority over waiting friends and rivals. Bartek requires chapter 1 clearance. Automatic 112 also requires 600 foreground seconds. |
@@ -87,7 +87,7 @@ flowchart TD
 
 ## Persistence
 
-The lesson end is `intro.lesson_done`. It counts as career progress.
+The next unfinished controls step is `intro.lesson_step`. The step is saved after the visible confirmation finishes or an outside tap advances it. A launch with no step starts at GAS when the lesson is due. Finishing or retiring the lesson removes the step and sets `intro.lesson_done`. HOW TO PLAY replay replaces that mark with a new GAS step. Both fields belong to opening setup for Wallet's progress check, and New Game clears the entire `intro` section.
 
 The opening contract lives in `intro.opening_rules`. The lesson result is `intro.first_win`, with `1` for paid and `2` for skipped. Migration resolves ambiguous historical result markers using payment facts, preserves chapter credit and records `intro.legacy_flight` for earned flight. First payout and its pending invitation share a transaction, as do chapter settlement and its payment.
 
@@ -104,7 +104,9 @@ Wallet v4 persists chapter skips in `intro.qskip_<id>` and keeps attempt eligibi
 | Invariant | Check |
 | --- | --- |
 | New production careers owe chapter one before payment, including after resetting with a retained DEV setting | `check_first10`, `check_story_arc`, `check_tajny` |
-| The controls lesson runs four steps in order, holds 1.2 s after each success, advances on an outside tap and never hides on a timer. It ends with the first win, a skip or tips off | `check_first10`, `check_hud`, `check_ui_kit`, `check_save` |
+| The controls lesson runs four steps in order and advances after 1.2 s of visible success or an outside tap. A pickup caption or alert preserves the remaining hold, including on REVERSE | `check_first10`, `check_hud` |
+| Classic swipe and Arrows teach the throttle requirement in Polish and English. Arrows lights the real buttons. Point and Fixed accept distinct requested headings | `check_first10`, `check_hud`, `check_ui_kit` |
+| The next unfinished step survives restart and New Game clears it. A first win, skip, tips off or committed race retires the lesson, including a HOW TO PLAY replay at race start | `check_first10`, `check_save`, `check_rivals` |
 | Phone opens on lesson exit or payment. Flight opens on chapter 1 clearance or preserved historical entitlement | `check_first10`, `check_save`, `check_heli_switch` |
 | Older careers retain chapter credit, earned flight and unfinished lessons where applicable | `check_save` |
 | A governed save containing a kebab payment but missing the first-win result still has its phone locked when it has no chapter progress or flight entitlement | `check_save` |

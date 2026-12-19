@@ -349,6 +349,11 @@ var padel_seed := 3
 var padel_bench := 0.0
 ## --padel-reel: with --padel-match --padel-3d the 3D match plays itself with no menus, lesson, intro or HUD (a clean frame for a Reel).
 var padel_reel := false
+## --padel-cycles=N: N visits to the 3D court, one after the other: the first backed out of while the court
+## loads, the second the frame the court opens, the rest played 4 s and left; one `padel cycle:` line a
+## visit (time to the court, worst frame, nodes, objects, memory) and the game quits (padel_door.gd).
+## Goes in as --padel-match=20 --padel-3d.
+var padel_cycles := 0
 var shisha_log := false
 var _shisha_auto := false
 var old_tram_flag := ""
@@ -1211,6 +1216,10 @@ func parse_with(args: PackedStringArray) -> void:
 			padel_bench = float(arg.trim_prefix("--padel-bench="))
 		elif arg == "--padel-log":
 			padel_log = true
+		elif arg.begins_with("--padel-cycles="):
+			padel_cycles = int(arg.trim_prefix("--padel-cycles="))
+			padel_3d = true
+			padel_flag = 20.0
 		elif arg == "--meet-call":
 			meet_flag = "call"
 		elif arg.begins_with("--meet-at="):

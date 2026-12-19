@@ -834,6 +834,7 @@ func _start_grid() -> void:
 	_show_race(true)
 	_update_rings()
 	stage = Stage.COUNTDOWN
+	race_committed.emit()
 	_count = COUNT + 0.6
 	clock_t = 0.0
 	_stage_t = 0.0
