@@ -39,7 +39,7 @@ Cool pale grey wall and cladding, muted red-brown timber accent and charcoal win
 
 ## Ground
 
-The clubhouse, terrace and parking face the south approach. The beacon is at (1628, 1328) with the existing 28 m helicopter arrival radius. The 20 × 10 m padel court stands on a striped lawn (~72 × 24 m) along the hall's south-east side, closed by a tall clipped hedge and a row of thujas; poplars line the hall side. The cage is black frame and mesh over glass, lit by four curved swan-neck poles. Cream deckchairs, a bench and a few visitors (place `deska_garden`) sit on the lawn; a paved walk runs along the hedge to the timber clubhouse, whose black outside stair climbs from a paved forecourt. The car park east of the hedge is irregular, with planted islands and lime trees (map pass `tools/deska_ground.py`).
+The clubhouse, terrace and parking face the south approach. The beacon is at (1628, 1328) with the existing 28 m helicopter arrival radius. The 20 × 10 m padel court has four players and a pair of deckchairs. Trees frame the site.
 
 ## Night and hours
 
