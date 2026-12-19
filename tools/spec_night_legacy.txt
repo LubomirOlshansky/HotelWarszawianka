@@ -65,7 +65,6 @@ forest.md
 franciszkanki_piwna.md
 gbc.md
 generation_park_xz.md
-gigantami.md
 gmach_chemii.md
 gwardii.md
 harczyk.md
