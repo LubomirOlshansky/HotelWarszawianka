@@ -568,6 +568,19 @@ func _result_card(race: RefCounted, me: RefCounted) -> void:
 	_pad_rect("menu", Rect2(r.end.x - 22 * _k - bw, r.end.y - 58 * _k, bw, 44 * _k), view.pl("Do lobby", "To the lobby"), PAPER, INK, 17)
 
 
+## The trial card's slip rows (medals, the after-hours lines): their baselines from `top` down, one 13 pt
+## line plus air apart at scale `k`, so no two rows share a line.
+static func slip_row_ys(n: int, top: float, k: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for i in n:
+		out.append(top + i * SLIP_ROW * k)
+	return out
+
+
+## The trial card's slip rows' spacing (pt): a 13 pt line and its air.
+const SLIP_ROW := 19.0
+
+
 ## The Time Trial's and the Appeal's report (broadcast.js `review` for `race.trial`): the time against the
 ## ghost or the colleague's benchmark, the laps or the splits, the stamp, and the host's slip lines.
 func _trial_card(race: RefCounted, me: RefCounted) -> void:
@@ -603,10 +616,13 @@ func _trial_card(race: RefCounted, me: RefCounted) -> void:
 	if line == "":
 		line = Appeal.verdict(roundi(me.finish * 1000.0), goal) if race.appeal else Words.w("trial_new" if approved else "trial_kept")
 	_text(line, Vector2(x, r.end.y - 72 * _k), 13, RED, _bold)
-	for row: Array in view.slip.get("rows", []):
+	var slip: Array = view.slip.get("rows", [])
+	var ys := slip_row_ys(slip.size(), r.position.y + 36 * _k, _k)
+	for i in slip.size():  # the after-hours medal rows, one under another (review R19-G6)
+		var row: Array = slip[i]
 		var words: Array = Sim.ui(str(row[0]))
 		_text_right((view.pl(str(words[0]), str(words[1])) if words.size() >= 2 else str(row[0])) + "  %+d " % int(row[row.size() - 1]) + Words.w("zl"),
-				Vector2(r.end.x - 22 * _k, r.position.y + 36 * _k), 13, INK)
+				Vector2(r.end.x - 22 * _k, ys[i]), 13, INK)
 	var stamp := Words.w(("stamp_approved" if approved else ("stamp_retry" if not goal.is_empty() else "stamp_filed")) if race.appeal
 			else ("stamp_new_record" if approved else "stamp_on_file"))
 	var sp := Vector2(r.end.x - 150 * _k, r.position.y + 120 * _k)

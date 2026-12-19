@@ -14,6 +14,9 @@ signal closed
 ## A choice to keep (the nickname, the garage's picks): the host writes it to wallet.gd's [keep] under `key`
 ## (always "chair3d_..."), and hands the kept values back in `prefs` on the next open.
 signal remember(key: String, value: Variant)
+## Several choices that must land in one save (a purchase and its debit, review R19-G4): the host writes
+## every key of `values` before it saves once.
+signal remember_all(values: Dictionary)
 
 const Race := preload("res://scripts/chair3d/race.gd")
 const Clock := preload("res://scripts/chair3d/clock.gd")
@@ -111,6 +114,8 @@ var phase := Phase.OFF
 var count := 0.0
 var seed := 0
 var result: Dictionary = {}
+## A test drive's time ran out inside a clock tick; _advance ends it once the clock has returned.
+var _test_over := false
 ## The card's Final standings sheet is up (ui.js `standings`).
 var standings := false
 ## The fastest floor 38 lap on this phone (the host's records), shown on the menu's board.
@@ -315,6 +320,7 @@ func _drop_lobby() -> void:
 func start(seed_value := 0, again := false) -> void:
 	standings = false
 	replay_t = 0.0
+	_test_over = false
 	if _root == null:
 		_build()
 	if not SharedArt.ready():
@@ -471,6 +477,8 @@ func _process(dt: float) -> void:
 			_draws = maxi(_draws, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 			_controls()
 			_advance(dt)
+			if race == null or phase != Phase.RACE:
+				return  # the test drive ended in this frame's ticks: the menu is up
 			if race.done:
 				_finished()
 		Phase.COAST:
@@ -578,6 +586,12 @@ func _menu_step(dt: float) -> void:
 
 func _advance(dt: float) -> void:
 	clock.advance(dt)
+	if _test_over:
+		# The test drive's time ran out inside a tick: end it here, after the clock has returned, since
+		# _end_test frees the race and the clock the running advance still uses (review R19-G2).
+		_test_over = false
+		_end_test()
+		return
 	for e: Dictionary in race.events:
 		hud.event(e)
 		sound_fx.event(e, race)
@@ -591,8 +605,10 @@ func _advance(dt: float) -> void:
 ## exact time between the ticks, and its gap to the colleague's split).
 func _tick() -> void:
 	var me: RefCounted = race.player()
+	if _test_over:
+		return
 	if mode == "test" and race.time >= float(Garage.data().get("test_s", 18.0)) and phase == Phase.RACE:
-		_end_test()
+		_test_over = true
 		return
 	if tape != null:
 		tape.capture(race)
@@ -745,7 +761,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if k.echo:
 			return
 		var code := k.physical_keycode if k.physical_keycode != 0 else k.keycode
-		if (sheet != null and sheet.visible) or (garage != null and garage.visible) or (board != null and board.visible):
+		if sheet_open():
 			return  # Form 38A's fields take the keys
 		if phase == Phase.MENU:
 			if k.pressed:
@@ -784,12 +800,18 @@ func _unhandled_input(ev: InputEvent) -> void:
 				clock.push(act, true)
 	elif ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
 		device = "pad"
-		if phase == Phase.MENU and ev is InputEventJoypadButton and ev.pressed:
+		if phase == Phase.MENU and ev is InputEventJoypadButton and ev.pressed and not sheet_open():  # a sheet keeps A/B (R19-G5)
 			var what := {JOY_BUTTON_A: "race", JOY_BUTTON_START: "race", JOY_BUTTON_B: "leave",
 				JOY_BUTTON_DPAD_LEFT: "prev", JOY_BUTTON_DPAD_RIGHT: "next"}.get((ev as InputEventJoypadButton).button_index, "") as String
 			if what != "":
 				get_viewport().set_input_as_handled()
 				press(what)
+
+
+## Form 38A, Procurement or the Promotion List is up over the menu: it owns the keys and the pad's A and B,
+## so they never start a Cup or leave the floor behind it.
+func sheet_open() -> bool:
+	return (sheet != null and sheet.visible) or (garage != null and garage.visible) or (board != null and board.visible)
 
 
 ## The held state from every hand this frame, stamped into the clock where it changed.
@@ -1015,10 +1037,11 @@ func equip(id: int, chair_no: int, kit_no: int, cost: int) -> void:
 	(w["kits"] as Dictionary)[str(chair_no)] = kit_no
 	var setup := {"id": id, "chair": chair_no, "kits": w["kits"], "owned": owned}
 	prefs["chair3d_setup"] = setup
-	remember.emit("chair3d_setup", setup)
 	if cost > 0:
 		prefs["chair3d_balance"] = balance
-		remember.emit("chair3d_balance", balance)
+		remember_all.emit({"chair3d_setup": setup, "chair3d_balance": balance})  # the chair and its price together
+	else:
+		remember.emit("chair3d_setup", setup)
 	rider_id = id
 	chair = chair_no
 	kit = kit_no

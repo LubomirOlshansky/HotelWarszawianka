@@ -29,6 +29,7 @@ const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 const Ghost := preload("res://scripts/chair3d/ghost.gd")
 const Appeal := preload("res://scripts/chair3d/appeal.gd")
 const Garage := preload("res://scripts/chair3d/garage.gd")
+const Hud := preload("res://scripts/chair3d/hud.gd")
 ## The visits, one after another: the cup, then the solo modes.
 const VISITS := ["cup", "trial", "trial", "appeal"]
 ## A CB1 code the web game's `codeFor` makes for ["Zażółć Ja", 20000, 5000, 10000, 12000] (UTF-8 JSON, base64url).
@@ -251,6 +252,36 @@ func _replay() -> void:
 			_replay_moved = true
 
 
+func _fail_test_end(frames: int) -> void:
+	_fails.append("the test drive's time did not end it back in Procurement (phase %d after %d frames)" % [_floor.phase, frames])
+
+
+## The pad's A and B over an open sheet (review R19-G5): they start no Cup and leave nothing; on the bare
+## menu A still starts the race.
+func _pad_over_sheet() -> void:
+	_floor.mode = "cup"
+	_floor.open()
+	_floor._sheet("board")
+	for b: int in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_START]:
+		var ev := InputEventJoypadButton.new()
+		ev.button_index = b as JoyButton
+		ev.pressed = true
+		_floor._unhandled_input(ev)
+	if _floor.phase != Floor.Phase.MENU or not _floor.inside or not _floor.board.visible:
+		_fails.append("the pad's A, B or Start acted through the open Promotion List (phase %d, inside %s)" % [_floor.phase, _floor.inside])
+	_floor.board.visible = false
+
+
+## The trial card's slip rows (three after-hours medals at most, plus a line): each on its own line, no
+## two closer than a 13 pt line (review R19-G6: they were all drawn at one height).
+func _slip_rows() -> void:
+	for k: float in [1.0, 1.9]:
+		var ys: PackedFloat32Array = Hud.slip_row_ys(4, 40.0 * k, k)
+		for i in range(1, ys.size()):
+			if ys[i] - ys[i - 1] < 13.0 * k:
+				_fails.append("the trial card's slip rows %d and %d overlap at scale %.1f" % [i - 1, i, k])
+
+
 ## The pause's Restart (ui.js `restart`): the same race from the grid, its clock at 0, a fresh incident
 ## tape, no standings sheet and no replay left over.
 func _restart() -> void:
@@ -367,7 +398,13 @@ func _procurement() -> void:
 			_fails.append("the Promotion List does not keep one fastest row per name, fastest first: %s" % str(laps))
 	_damaged()
 	var kept := {}
-	_floor.remember.connect(func(k: String, v: Variant) -> void: kept[k] = v)
+	var writes := [0]  # one per signal: the host saves once per remember or remember_all
+	_floor.remember.connect(func(k: String, v: Variant) -> void:
+		kept[k] = v
+		writes[0] += 1)
+	_floor.remember_all.connect(func(d: Dictionary) -> void:
+		kept.merge(d, true)
+		writes[0] += 1)
 	if (Garage.data().get("ratings", []) as Array).size() != 240 or Garage.ratings(8, 0, 0).size() != 4:
 		_fails.append("Procurement's ratings table is not 10 drivers x 6 chairs x 4 kits")
 	_floor.prefs = {"chair3d_balance": 3000}
@@ -383,17 +420,28 @@ func _procurement() -> void:
 	g.press("equip")
 	if kept.has("chair3d_setup"):
 		_fails.append("Procurement bought a chair without CONFIRM")
+	writes[0] = 0
 	g.press("equip")
+	if writes[0] != 1:
+		_fails.append("a purchase and its debit reached the save in %d writes, not one (R19-G4)" % writes[0])
 	var setup: Dictionary = kept.get("chair3d_setup", {})
 	if int(kept.get("chair3d_balance", -1)) != 500 or not 3 in (setup.get("owned", []) as Array) or _floor.chair != 3:
 		_fails.append("buying Audit Sprint for 2500 of 3000 did not keep 500, own it and equip it: %s" % kept)
 	_floor.test_drive(2, 5, 3)
 	if _floor.race == null or not _floor.race.trial or _floor.race.player().chair != 5:
 		_fails.append("the test drive does not race the look alone")
-	_floor._end_test()
+	# Its 18 s run out inside a long frame's ticks (review R19-G2: the end freed the race and the clock the
+	# running advance still used): frames of 0.1 s, so ticks follow the end in the same advance.
+	var frames := 0
+	while _floor.phase != Floor.Phase.MENU and frames < 400:
+		_floor._process(0.1)
+		frames += 1
+	if _floor.phase != Floor.Phase.MENU or _floor.race != null or not g.visible:
+		_fail_test_end(frames)
 	if _floor.mode != "cup" or not g.visible or int(g.look.get("chair", -1)) != 5:
 		_fails.append("the test drive did not end back in Procurement on the look")
 	g.visible = false
+	_pad_over_sheet()
 	_floor.sheet.show_for("", {}, "Lunch Fairy", false)
 	_floor.sheet._code.text = WEB_CODE
 	_floor.sheet.press("go")
@@ -425,6 +473,7 @@ func _finish() -> void:
 		_fails.append("the card did not return to the lobby menu")
 	if _closed != VISITS.size():
 		_fails.append("closed fired %d times (once per visit)" % _closed)
+	_slip_rows()
 	if not _restarted:
 		_fails.append("the cup never reached 4 s of racing for the Restart case")
 	if not _composed:

@@ -2,6 +2,7 @@
 
 ## Backlog
 - fixed: the pause's nitro guide no longer runs its Polish lines into the percentages
+- fixed (daily review R19-G2..G6): a test drive that runs out mid-frame no longer frees the race under the running clock; floor 38's Time Trial, Appeal and test drive no longer take the coffee fund (it is paid at the visit's first Cup); a Procurement purchase and its debit land in one save; the pad's A, B and Start do nothing through an open sheet; after-hours medal rows on the trial card stack instead of overlapping
 - found: Circle Back still misses the office crowd reactions (their own pull request) and the replay's 9:16 clip export
 - found: on the cup's review card the PROMOTED stamp covers the bonus line's end (the card belongs to the reel thread)
 

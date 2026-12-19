@@ -884,15 +884,22 @@ func _on_race_pressed(league: String) -> void:
 		return
 	_picked = league if league in open_leagues(wallet) else top_league(wallet)
 	_after = night_now()
-	if not _fund_paid and not _after:
-		_fund_paid = true
-		var before := _zl()
-		if before >= _fund() and wallet.call("spend", _fund()):
-			_fund_due = _fund()
-		else:
-			_fund_due = 0
-		_log("coffee fund: %s, wallet %d -> %d" % ["%d zł" % _fund_due if _fund_due > 0 else "on the firm", before, _zl()])
+	if _floor_no != 38:  # floor 38 pays at its first Cup's GO: its Time Trial and Appeal are unpaid (R19-G3)
+		_pay_fund()
 	lobby.show_lift(_floor_no)
+
+
+## The coffee fund, once a visit and only by day: from the wallet, or on the firm when it is short.
+func _pay_fund() -> void:
+	if _fund_paid or _after:
+		return
+	_fund_paid = true
+	var before := _zl()
+	if before >= _fund() and wallet.call("spend", _fund()):
+		_fund_due = _fund()
+	else:
+		_fund_due = 0
+	_log("coffee fund: %s, wallet %d -> %d" % ["%d zł" % _fund_due if _fund_due > 0 else "on the firm", before, _zl()])
 
 
 func _on_leave_pressed() -> void:
@@ -914,6 +921,8 @@ func _on_started(again: bool) -> void:
 		_log("go: floor 38 %s%s, ghost %s" % [floor3d.mode, " (again)" if again else "",
 				"%.2f s" % floor3d.ghost_t if floor3d.ghost_t < INF else "none"])
 		return
+	if _floor_no == 38:
+		_pay_fund()  # the visit's first Cup on floor 38 (a test drive or a solo mode never reaches here)
 	if _after:
 		_race_open = true
 		_log("go: after hours%s, league %s, ghost %s" % [" (again)" if again else "", _picked,
@@ -1379,6 +1388,7 @@ func _make_floor3d(parent: Node) -> void:
 	floor3d.closed.connect(_on_closed)
 	floor3d.started.connect(_on_started)
 	floor3d.remember.connect(_floor38_keep)
+	floor3d.remember_all.connect(_floor38_keep_all)
 
 
 ## The view the race is on now (the payslip goes to it).
@@ -1440,6 +1450,17 @@ func _floor38_credit(bonus: int) -> void:
 func _floor38_keep(key: String, value: Variant) -> void:
 	if wallet != null and key.begins_with("chair3d_"):
 		wallet.call("keep_set", key, value)
+
+
+## Floor 38's values that belong together (a purchase and its debit): every key, then one save.
+func _floor38_keep_all(values: Dictionary) -> void:
+	var hold := wallet != null and wallet.has_method("hold_save")  # test wallets have no batching
+	if hold:
+		wallet.call("hold_save")
+	for key: Variant in values:
+		_floor38_keep(str(key), values[key])
+	if hold:
+		wallet.call("release_save")
 
 
 ## The kept "chair3d_" values for floor.gd's `prefs` (the nickname, the alias, the rivals, the garage).
