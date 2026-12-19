@@ -71,6 +71,8 @@ const TABLE: Array[Dictionary] = [
 			"solo": ["blekitny"]},
 	{"key": "mdm_square", "script": "res://scripts/mdm_square.gd", "node": "MdmSquare", "tris": 2400, "own": 0,
 			"solo": ["mdm"]},
+	{"key": "deska_garden", "script": "res://scripts/deska_garden.gd", "node": "DeskaGarden", "tris": 1230, "own": 0,
+			"solo": ["deski"]},
 ]
 
 ## Per place key: {"tris": triangles (poured and own), "own": draw items of its own, "ms": build ms}.
