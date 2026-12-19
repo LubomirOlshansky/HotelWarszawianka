@@ -54,6 +54,15 @@ static func pair(source: String, key: String) -> Array:
 	return [float(a[0]), float(a[1])]
 
 
+## A list of ids that use the same pacing rule.
+static func ids(source: String, key: String) -> Array:
+	var v: Variant = _value(source, key)
+	if v is Array and v.all(func(id: Variant) -> bool: return id is String and not id.is_empty()):
+		return v
+	_fail("%s.%s is not a list of ids" % [source, key])
+	return []
+
+
 ## Reads a pacing file into a Dictionary; {} and an error when it is missing or broken.
 static func _read(path: String) -> Dictionary:
 	var f := FileAccess.open(path, FileAccess.READ)

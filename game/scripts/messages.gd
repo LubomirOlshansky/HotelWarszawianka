@@ -53,6 +53,8 @@ enum {FREE, QUEST, CHASE, FOCUS}
 enum {AMBIENT, RADIO, INFO, QUEST_LINE, ALERT}
 enum {SHOW, DEFER, DROP}
 
+enum CallOrigin { AUTO, RETRY, PLAYER }
+
 const CONTEXT_NAMES := ["free", "quest", "chase", "focus"]
 const PRIORITY_NAMES := ["ambient", "radio", "info", "quest", "alert"]
 const CHANNELS := ["ticker", "toast", "note", "find", "bubble", "panel", "coach", "call"]
@@ -179,6 +181,7 @@ var _done_at := -INF
 var _card_at := -INF
 ## A call's card is up and not answered or turned down yet (`call_closed`).
 var _call_open := false
+var _call_origin := CallOrigin.AUTO
 ## Calls turned down or rung out in a row (`gap_now`); an answered one resets it.
 var declines := 0
 var calls := 0
@@ -1033,24 +1036,25 @@ func gap_now() -> float:
 	return maxf(CALL_GAP, minf(DECLINE_MAX, DECLINE_GAP * float(declines)))
 
 
-## A call rang just now (any caller). `card`: its card waits for an answer (`call_closed`); the
-## rescue line's pill (false) counts from its ring.
-func call_rang(card := true) -> void:
+## A call rang just now. Its origin remains attached until the card closes.
+## The rescue line's pill (card false) counts from its ring.
+func call_rang(card := true, origin := CallOrigin.AUTO) -> void:
+	_call_origin = origin
 	_call_at = clock
 	_card_at = clock
 	_call_open = card
 	calls += 1
 
 
-## The call's card went: answered (the gap again, the no's forgotten) or not (turned down, rung
-## out, taken away: the next call waits longer). The gap counts from now.
+## Closing a call starts the gap. Only an ordinary automatic call changes the refusal streak.
 func call_closed(answered: bool) -> void:
 	if not _call_open:
 		return
 	_call_open = false
 	_call_at = clock
 	_card_at = clock
-	declines = 0 if answered else declines + 1
+	if _call_origin == CallOrigin.AUTO:
+		declines = 0 if answered else declines + 1
 
 
 ## Displacement still observes card spacing, without recording a decline.

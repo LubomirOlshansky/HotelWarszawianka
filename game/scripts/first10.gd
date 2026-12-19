@@ -114,18 +114,18 @@ const FINGER_IDLE := 4.0
 const FIRST_FINGER_IDLE := 3.0
 ## First minute v3 (F 2026-12-14: "one thing at a time"; doc "First minute v3"): the first-win path
 ## runs in phases. "controls": the car stands under one card (the controls in a line, JEDŹMY! or ZNAM
-## GRĘ); "drive": free driving with nothing new on screen and no stand live (jobs.gd `first_hold`) until
-## DRIVE_FREE_S s of real driving (over MOVING m/s, free); "pickup": the arrow and one line to the stand,
-## its ring live, the stop assist on it; "deliver": the guided order, no ticket (jobs.gd
+## GRĘ); "drive": the stand objective, its ring and stop assist are live without the pickup text;
+## "pickup": adds one line after DRIVE_FREE_S s of driving or when closing on the stand;
+## "deliver": the guided order, no ticket (jobs.gd
 ## `_first_handover`); "" once the first win ended. A restart on a fresh save starts again at "controls".
 const DRIVE_FREE_S := 8.0
 const MOVING := 2.0
-## In "pickup", the player left: this far from the stand's ring, or LURE_LATEST s driven since the arrow
-## without reaching it: one line and the first win ends skipped (driving PAST the stand no longer does).
+## Leave the first stand behind at this distance from its ring, or after LURE_LATEST seconds
+## driven without the controls lesson active. Either ends the first win before pickup.
 const LURE_AWAY := 400.0
 ## Astra review 14 Dec (F01): the stand is ~36 m ahead of the start, so DRIVE_FREE_S s of driving would
-## take most cars past it. The arrow comes early once the car closes within STAND_SOON m of the ring:
-## the first destination then shows right ahead, with room to lift off and brake.
+## take most cars past it. The pickup text can come sooner once the car closes within STAND_SOON m
+## of the ring, with room to lift off and brake.
 const STAND_SOON := 26.0
 ## The brake cue: this near the stand's ring and still over the catch speed, lifting off is too late.
 const BRAKE_NEAR := 22.0
@@ -141,13 +141,20 @@ const WELCOME_IDLE := 4.0
 ## [intro] key: the player tapped SKIP TIPS on a cue (hud.gd `skip_tips`): no cue, hint or finger since.
 const TIPS_OFF_KEY := "tips_off"
 const LESSON_KEY := "lesson_done"
-const LESSON_STEPS := ["lesson_gas", "lesson_brake", "lesson_reverse"]
+enum LessonStep { GAS, STEER, BRAKE, REVERSE, COUNT }
+const LESSON_STEPS := ["lesson_gas", "lesson_steer", "lesson_brake", "lesson_reverse"]
+const LESSON_TARGETS := ["gas", "steer", "brake", "brake"]
+const LESSON_DONE_HOLD := 1.2
+const LESSON_STEER_SPEED := 3.0
 const LESSON_REVERSE_CONFIRM := 0.2
 signal lesson_hint(id: String, how: String)
 var _lesson_step := -1
 var _lesson_replaces_finger := false
 var _lesson_seen := false
 var _lesson_hold := 0.0
+var _lesson_done_left := 0.0
+var _lesson_steered_left := false
+var _lesson_steered_right := false
 var _pickup_toast_id: String = ""
 const STAND_AT := 10.0
 ## First hour, step 1: the kebab is a lure, not a duty. With no order started by LURE_LATEST s the
@@ -732,9 +739,9 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 				var ring: Vector3 = jobs.stand_ring(_stand)
 				print("first10: the first win's stand %d, its ring %.0f m from the start (%.0f, %.0f)" % [_stand,
 						Vector2(ring.x, ring.z).distance_to(START), ring.x, ring.z])
-	elif (not guide and jobs != null and wallet != null and int(wallet.intro.get(FIRST_WIN_KEY, 0)) == Wallet.FIRST_WIN_SKIPPED
-			and not Wallet.first_success(wallet)):
-		# Continue with the stand's short-order ticket while keeping the completed lesson skipped.
+	elif (not guide and jobs != null and wallet != null and not governed(wallet)
+			and int(wallet.intro.get(FIRST_WIN_KEY, 0)) == Wallet.FIRST_WIN_SKIPPED and not Wallet.first_success(wallet)):
+		# The ungoverned opening keeps its short-order ticket after a skip.
 		jobs.pin_first(jobs.first_stand())
 	if guide:
 		fired = restored(wallet.intro)
@@ -890,7 +897,7 @@ func first_win_waits() -> bool:
 
 
 ## The first-win path's beats (pure, for check_first10.gd): the finger at FINGER_IDLE with no touch,
-## the stand's arrow at FIRST_WIN_STAND_AT once free, the lure at LURE_LATEST with no order. Then
+## the stand objective from GO, the lure at LURE_AWAY or LURE_LATEST with no order. Then
 ## the outcome (`first_win_result`): "paid" once a delivery was paid, "skipped" once the lure was made
 ## or the guided order was let go.
 ## Fix 2 (2026-12-10): `ordered` is the guided order on now (jobs.gd `first_on`), not "any offer was
@@ -905,10 +912,10 @@ static func first_win_decide(now: float, f: Dictionary, done: Dictionary) -> Arr
 	# First minute v3: the finger once, for a car that has not moved FIRST_FINGER_IDLE s after the card.
 	if not done.has("finger") and ph in ["drive", "pickup"] and not f.get("moved", false) and float(f.get("idle", now)) >= FIRST_FINGER_IDLE:
 		out.append("finger")
-	if not done.has("stand") and open and ph == "pickup" and free:
+	if not done.has("stand") and open and ph in ["drive", "pickup"] and free:
 		out.append("stand")
 	var gone_off: bool = float(f.get("arrow_driven", 0.0)) >= LURE_LATEST or float(f.get("stand_d", 0.0)) >= LURE_AWAY
-	if not done.has("lure") and done.has("stand") and open and ph == "pickup" and gone_off and free:
+	if not done.has("lure") and open and ph in ["drive", "pickup"] and gone_off and free:
 		out.append("lure")
 	return out
 
@@ -957,7 +964,7 @@ func _first_win_tick(f: Dictionary) -> void:
 	_idle = 0.0 if moving else _idle + TICK
 	if moving:
 		_driven += TICK
-		if phase == "pickup":
+		if phase in ["drive", "pickup"] and _lesson_step < 0:
 			_arrow_driven += TICK
 		if not fired.has("finger"):
 			_trigger("finger", "met")  # driving: the finger is not needed
@@ -970,7 +977,9 @@ func _first_win_tick(f: Dictionary) -> void:
 	f["stand_d"] = sd
 	f["stand_soon"] = sd > 0.0 and sd < STAND_SOON and sd < _stand_last
 	_stand_last = sd
-	_to_phase(phase_next(phase, f))
+	var next := phase_next(phase, f)
+	var entered_pickup := phase != "pickup" and next == "pickup"
+	_to_phase(next)
 	f["phase"] = phase
 	if phase in ["pickup", "deliver"]:
 		_slow_tick(f)
@@ -979,8 +988,6 @@ func _first_win_tick(f: Dictionary) -> void:
 	# `engaged` true and the arrow never came).
 	if f.get("ordered", false) and not fired.has("order"):
 		_trigger("order", "met")
-	if phase == "pickup" and hint_word == "KEBAB" and hint_shown():
-		hint_until = t + HINT_S  # the arrow lives as long as the step (Astra review F02), not 150 s
 	for id in first_win_decide(t, f, fired):
 		_fire(id)
 	if hint_shown() and hint_word == "KEBAB" and f.get("ordered", false):
@@ -988,9 +995,13 @@ func _first_win_tick(f: Dictionary) -> void:
 	var result := first_win_result(f, fired)
 	if result != "":
 		_first_win_end(result)
-		if result == "skipped" and fired.has("lure") and hud != null:
+		if result == "skipped" and fired.has("lure") and hud != null and not governed(wallet):
 			var words := FirstSteps.words("fm_wait")
 			hud.toast(str(words[0]), str(words[1]), Messages.QUEST_LINE)
+	elif entered_pickup and hud != null and hint_shown():
+		var words := FirstSteps.words("fm_pickup")
+		_pickup_toast_id = "toast:%s\n%s" % [words[0], words[1]]
+		hud.toast(str(words[0]), str(words[1]), Messages.QUEST_LINE, "first_pickup", true)
 
 
 ## The car's speed now (0 with no car).
@@ -1016,7 +1027,7 @@ func _car_at() -> Vector3:
 	return car.global_position if car.is_inside_tree() else car.position
 
 
-## First minute v3: into phase `p`. Steps 1-2 hold the stands (jobs.gd `first_hold`); the whole first
+## First minute v3: into phase `p`. The controls card holds the stands; the whole first
 ## minute keeps the optional voices quiet (messages.gd `guided`: the host, the city's chatter,
 ## flavour toasts) and main.gd's hints wait (`guided`).
 func _to_phase(p: String) -> void:
@@ -1026,8 +1037,8 @@ func _to_phase(p: String) -> void:
 	_phase_t = t
 	_idle = 0.0
 	if jobs != null and "first_hold" in jobs:
-		jobs.first_hold = p in ["controls", "drive"]
-		jobs.first_only = p == "pickup"
+		jobs.first_hold = p == "controls"
+		jobs.first_only = p in ["drive", "pickup"]
 	var m: Variant = hud.get("messages") if hud != null else null
 	if p != "pickup" and _pickup_toast_id != "":
 		if m is Object and m.has_method("withdraw"):
@@ -1039,6 +1050,8 @@ func _to_phase(p: String) -> void:
 		missions.lesson_hold = p != ""
 	print("first10: first minute %s at %.1f s" % [p if p != "" else "over", t])
 	beat.emit("fm_" + (p if p != "" else "over"), "met", t)
+	if p == "drive":
+		_fire("stand")
 
 
 ## The first minute runs a guided step: main.gd holds the optional hints (hints.gd) meanwhile.
@@ -1051,9 +1064,9 @@ func holds_car() -> bool:
 	return _running and phase == "controls" and first_win_waits()
 
 
-## Step 3: the stop assist brakes into the first stand's ring (main.gd `_stop_assist`); INF otherwise.
+## The stop assist brakes into the first stand's ring from GO to pickup (main.gd `_stop_assist`).
 func assist_at() -> Vector3:
-	if phase != "pickup" or jobs == null or _stand < 0:
+	if phase not in ["drive", "pickup"] or jobs == null or _stand < 0:
 		return Vector3.INF
 	return jobs.stand_ring(_stand)
 
@@ -1096,7 +1109,7 @@ func controls_words() -> Array:
 
 
 ## The controls card answered: JEDŹMY! (0) starts the free drive; ZNAM GRĘ (1) skips the tour (the first
-## win ends skipped: the phone opens and Kebabulo calls; the first stand keeps its easy order).
+## win ends skipped: the phone opens and Kebabulo's call is queued).
 func _controls_pick(index: int) -> void:
 	_controls_up = false
 	if hud != null and hud.card_is(self):
@@ -1237,6 +1250,13 @@ func _lesson_frame(dt: float) -> void:
 	if hud.tips_off:
 		_end_lesson("skipped")
 		return
+	# A race or another overlay may cover an earned confirmation. Its clock keeps running.
+	if _lesson_done_left > 0.0:
+		_lesson_done_left -= dt
+		if _lesson_done_left <= 0.0:
+			_advance_lesson("done")
+			if _lesson_step < 0:
+				return
 	# The pickup line may still be queued behind a stand cue.
 	var pickup_reading: bool = false
 	if _pickup_toast_id != "":
@@ -1252,11 +1272,12 @@ func _lesson_frame(dt: float) -> void:
 		return
 	var id: String = LESSON_STEPS[_lesson_step]
 	var words: String = _lesson_words(id)
-	var target: String = "gas" if _lesson_step == 0 else "brake"
-	if int(hud.scheme) != DriveControls.CLASSIC or not hud.spotlight_target_rect(target).has_area():
+	var title: String = _lesson_words_cache[1]
+	var target: String = LESSON_TARGETS[_lesson_step]
+	if target != "steer" and (int(hud.scheme) != DriveControls.CLASSIC or not hud.spotlight_target_rect(target).has_area()):
 		target = "car"
 	var already_up: bool = hud.lesson_step() == _lesson_step
-	var shown: bool = hud.lesson_coach(_lesson_step, target, _lesson_words_cache[1], words)
+	var shown: bool = hud.lesson_coach(_lesson_step, target, title, words, _lesson_done_left > 0.0)
 	if not already_up or not shown:
 		_lesson_hold = 0.0
 	if not shown:
@@ -1264,22 +1285,30 @@ func _lesson_frame(dt: float) -> void:
 	if not _lesson_seen:
 		_lesson_seen = true
 		lesson_hint.emit(id, "shown")
-	if not already_up:
+	if not already_up or _lesson_done_left > 0.0:
 		return
+	var done := false
 	match _lesson_step:
-		0:
-			if car.throttle > 0.0 and not car.braking:
-				_advance_lesson("done")
-		1:
-			if car.braking:
-				_advance_lesson("done")
-		2:
+		LessonStep.GAS:
+			done = car.throttle > 0.0 and not car.braking
+		LessonStep.STEER:
+			if car.throttle > 0.0 and not car.braking and car.forward_speed > LESSON_STEER_SPEED:
+				# Point and Fixed aim through target_dir, so sample the resulting wheel response.
+				var steer: float = car.steer if int(hud.scheme) == DriveControls.CLASSIC else car.steer_now
+				_lesson_steered_left = _lesson_steered_left or steer > DriveControls.STEER_DEAD
+				_lesson_steered_right = _lesson_steered_right or steer < -DriveControls.STEER_DEAD
+				done = _lesson_steered_left and _lesson_steered_right
+		LessonStep.BRAKE:
+			done = car.braking
+		LessonStep.REVERSE:
 			# At rest a fresh brake press can reverse immediately. Hold the visual confirmation
 			# long enough to read in either case, without imposing a new delay on the car.
 			_lesson_hold = _lesson_hold + dt if car.braking and car.forward_speed <= 0.5 else 0.0
 			hud.set_lesson_reverse(_lesson_hold / Car.REVERSE_PAUSE)
-			if _lesson_hold >= Car.REVERSE_PAUSE + LESSON_REVERSE_CONFIRM and car.forward_speed < -0.3:
-				_advance_lesson("done")
+			done = _lesson_hold >= Car.REVERSE_PAUSE + LESSON_REVERSE_CONFIRM and car.forward_speed < -0.3
+	if done:
+		_lesson_done_left = LESSON_DONE_HOLD
+		hud.lesson_coach(_lesson_step, target, title, words, true)
 
 
 func _on_lesson_tap(step: int) -> void:
@@ -1290,10 +1319,18 @@ func _on_lesson_tap(step: int) -> void:
 func _advance_lesson(how_: String) -> void:
 	lesson_hint.emit(LESSON_STEPS[_lesson_step], how_)
 	_lesson_step += 1
-	_lesson_seen = false
-	_lesson_hold = 0.0
 	if _lesson_step == LESSON_STEPS.size():
 		_end_lesson("")
+	else:
+		_reset_lesson_step()
+
+
+func _reset_lesson_step() -> void:
+	_lesson_seen = false
+	_lesson_hold = 0.0
+	_lesson_done_left = 0.0
+	_lesson_steered_left = false
+	_lesson_steered_right = false
 
 
 func _end_lesson(outcome: String) -> void:
@@ -1302,8 +1339,7 @@ func _end_lesson(outcome: String) -> void:
 	if outcome != "" and _lesson_seen:
 		lesson_hint.emit(LESSON_STEPS[_lesson_step], outcome)
 	_lesson_step = -1
-	_lesson_seen = false
-	_lesson_hold = 0.0
+	_reset_lesson_step()
 	if hud != null and hud.has_method("coach_off"):
 		hud.coach_off("drive_lesson")
 	if not wallet.intro.has(LESSON_KEY):
@@ -1369,8 +1405,7 @@ func _on_panel(key: String, value: Variant) -> void:
 		hud.tips_replay = true
 		hud.ghost_finger(false)
 		_lesson_step = 0
-		_lesson_seen = false
-		_lesson_hold = 0.0
+		_reset_lesson_step()
 		if hud.has_method("clear_lesson_fit"):
 			hud.clear_lesson_fit()
 		if hud.has_method("coach_off"):
@@ -1479,10 +1514,10 @@ func _first_win_end(result: String) -> void:
 	if jobs != null and "first_hold" in jobs:
 		jobs.first_hold = false
 		jobs.first_only = false
-		if result != "paid" and not bool(jobs.first_on()):
-			jobs.first_guided = false  # a skip: the short order asks again (Astra review F05)
-		elif result == "paid" and jobs.has_method("retire_first"):
-			jobs.retire_first()  # another success won first: the guided stand's order is an ordinary one now (round 2 R03)
+		if governed(wallet) or result == "paid":
+			jobs.retire_first()
+		elif not bool(jobs.first_on()):
+			jobs.first_guided = false
 	_keep(FIRST_WIN_KEY, Wallet.FIRST_WIN_PAID if result == "paid" else Wallet.FIRST_WIN_SKIPPED)
 	if _tajny != null:
 		_tajny.queue_win_call(_first_receipt)
@@ -1802,7 +1837,7 @@ func _on_job_paid(kind: String) -> void:
 
 
 ## Astra round 2 R06: a dropped guided order ends the first win at once and saves it (a quit during a
-## chase used to restart the lesson). Jobs emits after finishing and before giving its closing toast.
+## chase used to restart the lesson). Jobs emits after finishing the abandoned order.
 func _on_first_dropped(_why: String) -> void:
 	if first_win_waits():
 		_first_win_end("skipped")
@@ -1881,13 +1916,9 @@ func _fire(id: String) -> void:
 				hud.ghost_finger(true)
 		"stand":
 			if jobs != null and _stand >= 0:
-				_hint(jobs.stand_ring(_stand), "KEBAB", HINT_S)
-				var sw: Array = FirstSteps.words("fm_pickup") if first_win else LINES["stand"]
-				if first_win:
-					_pickup_toast_id = "toast:%s\n%s" % [sw[0], sw[1]]
-					hud.toast(str(sw[0]), str(sw[1]), Messages.QUEST_LINE, "first_pickup", true)
-				else:
-					hud.toast(str(sw[0]), str(sw[1]))
+				_hint(jobs.stand_ring(_stand), "KEBAB", INF if first_win else HINT_S)
+				if not first_win and hud != null:
+					hud.toast(LINES["stand"][0], LINES["stand"][1])
 		"lure":
 			if hint_word == "KEBAB":
 				hint_at = Vector3.INF
@@ -2187,6 +2218,8 @@ func _what_next_tick(f: Dictionary) -> void:
 static func what_next_ids(left: Array[String], intro: Dictionary, garage_ready := false) -> Array[String]:
 	var out: Array[String] = []
 	for id in left:
+		if id == "kebab" and intro.has(StoryArc.OPENING_RULES) and intro.get(FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED:
+			continue
 		if id == "garage" and not garage_ready:
 			continue
 		if id in ["kebab", "race", "garage"] and int(intro.get(WHAT_NEXT_KEY + id, 0)) < WHAT_NEXT_MAX:
@@ -2240,7 +2273,7 @@ func _hint_met(f: Dictionary) -> bool:
 			if _what_next_id == "kebab":
 				return _what_next_seen and jobs.orders_started() > _hint_orders \
 						and jobs.order_stand() == Vector2(hint_at.x, hint_at.z)
-			return engaged(f)
+			return bool(f.get("ordered", false)) if first_win_waits() else engaged(f)
 		"POWIŚLE":
 			return f["powisle"]
 		"JANUSZ":

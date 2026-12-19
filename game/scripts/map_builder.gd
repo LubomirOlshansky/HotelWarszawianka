@@ -4306,10 +4306,24 @@ func _cut_street_cells() -> Dictionary:
 	return cells
 
 
-func _cut_by_street(cells: Dictionary, p: Vector2) -> bool:
+## Whether a street or footway meets the cutting's wall top at p. `run` is the wall's direction there
+## (ZERO: any street counts). In the WKD slot's box (F, 2026-12-17: the car drove over the slot's
+## north wall by the Varso car park and fell 6.4 m: the car park's service aisles and the footway run
+## along the rim, within a street's width of the wall top, so its parapet was left off) a street that
+## runs along the wall (under WALL_PARALLEL_COS off its line) does not count: only one that crosses it
+## or ends on it, a bridge or a stair, leaves the gap.
+const WALL_PARALLEL_COS := 0.8
+
+
+func _cut_by_street(cells: Dictionary, p: Vector2, run := Vector2.ZERO) -> bool:
+	var slot := run != Vector2.ZERO and RailCut.WKD_BOX.has_point(p)
 	for seg: Array in cells.get(Vector2i(floori(p.x / 16.0), floori(p.y / 16.0)), []):
 		var q := Geometry2D.get_closest_point_to_segment(p, seg[0], seg[1])
 		if q.distance_to(p) < float(seg[2]) + 1.5:
+			if slot:
+				var sd: Vector2 = (seg[1] - seg[0]).normalized()
+				if absf(sd.dot(run)) > WALL_PARALLEL_COS:
+					continue
 			return true
 	return false
 
@@ -4330,7 +4344,8 @@ func _build_cutting(st) -> void:
 		var fence := PackedVector2Array()
 		var along := 0.0
 		for k in toe.size():
-			var free := not _cut_by_street(streets, top[k])
+			var wdir := (top[k + 1] - top[k]).normalized() if k + 1 < toe.size() else Vector2.ZERO
+			var free := not _cut_by_street(streets, top[k], wdir)
 			var mine := not _in_sector or _sector_rect.has_point(top[k])
 			# The fence along a bank's top, in runs between the streets and the walls.
 			if wall[k] == 0 and free and mine:
@@ -4351,7 +4366,7 @@ func _build_cutting(st) -> void:
 						# Set back (rail_cut.gd SETBACK_MIN): the face stands on the grass's top.
 						_cut_wall_piece(st, toe[k] + outs[k] * setb[k], toe[k + 1] + outs[k + 1] * setb[k + 1], outs[k], outs[k + 1],
 								RailCut.wall_foot(fh[k], rh[k], setb[k]), RailCut.wall_foot(fh[k + 1], rh[k + 1], setb[k + 1]),
-								rh[k], rh[k + 1], free and not _cut_by_street(streets, top[k + 1]), along)
+								rh[k], rh[k + 1], free and not _cut_by_street(streets, top[k + 1], (top[k + 1] - top[k]).normalized()), along)
 			along += seg
 		if fence.size() >= 2:
 			barriers.railing_along(st, fence, 1.7, 0.0, CUT_FENCE, CUT_FENCE.darkened(0.2), true, &"railing")
@@ -4934,6 +4949,16 @@ func _build_rail_portals(st) -> void:
 			var p: Vector2 = head + side * sgn * (w * 0.5 + 0.6)
 			_box_oriented(st, Vector3(p.x, (y - 0.5 + top) * 0.5, p.y), basis, Vector3(1.2, top - y + 0.5, 1.2),
 					PORTAL_CONCRETE.darkened(0.06))
+		# The WKD slot's mouths (F, 2026-12-17: a car came off the car park's edge into the open floor
+		# beside the headwall and fell 6.4 m): the floor runs on under the roof box, past the last wall
+		# piece, with the street 6 m over it and nothing standing at its sides. Solid flanks along the
+		# roof box, the height of the posts and a car's reach over the street.
+		if RailCut.WKD_BOX.has_point(q):
+			for sgn in [-1.0, 1.0]:
+				var fa: Vector2 = head + side * sgn * (w * 0.5 + 0.6)
+				var fb: Vector2 = fa + d * RAIL_MOUTH_DEEP
+				_solid(&"portal", [Vector3(fa.x, y - 0.3, fa.y), Vector3(fb.x, y - 0.3, fb.y), Vector3(fb.x, top + 1.5, fb.y),
+						Vector3(fa.x, y - 0.3, fa.y), Vector3(fb.x, top + 1.5, fb.y), Vector3(fa.x, top + 1.5, fa.y)])
 		var back := mid + d * 3.5
 		var l0 := back - side * w * 0.5
 		var r0 := back + side * w * 0.5

@@ -23,6 +23,7 @@ extends RefCounted
 ## - seen: `qseen_<id>`, so a chapter found done on an old save is counted once, quietly.
 
 const MISSED_KEY := "story_miss"
+const RERING_KEY := "qrering_"
 const PRESENTED_KEY := "qinvite_"
 const STARTED_KEY := "qtried_"
 const FLIGHT_HOOK_KEY := "heli_old_town_seen"
