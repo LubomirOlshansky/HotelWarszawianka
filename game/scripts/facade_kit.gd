@@ -768,7 +768,7 @@ const PANE_RANKS := 32
 const PANE_PICKS := 64
 ## The profiles `kit_night` takes; each only says how the ranks are dealt.
 const NIGHT_PROFILES := ["flats_warm", "panel_estate", "office_rows", "hotel_grid", "public_dark",
-		"retail_podium", "glass_lantern", "industrial", "palace_warm"]
+		"retail_podium", "glass_lantern", "industrial", "palace_warm", "office_late"]
 ## Storey height the profiles count floors by (metres).
 const NIGHT_STOREY := 3.5
 var _night := ""
@@ -957,6 +957,13 @@ func _night_pane(u: float, y: float, h: float) -> float:
 			return pack_pane(0, fposmod(room * 0.618034 + _hash01(0.3, 0.7), 1.0), 0.7)
 		"public_dark":
 			return pack_pane(1, h * 0.3 if y - _g < 4.5 else 0.99, 0.75)
+		"office_late":
+			# a state office after hours: dark but for a few runs of two or three windows where
+			# someone works late, scattered over the floors (Targowa 74, 2026-12-19)
+			var late := floorf(u / 5.0)
+			if _hash01(late * 1.3 + 3.1, floor_i * 2.3 + 0.7) > 0.86:
+				return pack_pane(1, _hash01(late + 0.9, floor_i) * 0.45, 0.2 + 0.5 * h2)
+			return pack_pane(1, 0.99, 0.2 + 0.5 * h2)
 		"retail_podium":
 			return pack_pane(1, 0.0 if y - _g < 2.0 * NIGHT_STOREY else 0.99, 0.75)
 		"glass_lantern":
@@ -1433,22 +1440,23 @@ func kit_column(u: float, v: float, y0: float, y1: float, col: Color, r := 0.4, 
 	_mode = keep
 
 
-## The Doric column of `kit_column`: 16 shaft triangles in alternating tones, an 8-sided echinus
-## and a square abacus. 42 triangles.
+## The Doric column of `kit_column`: a round 16-sided shaft whose faces alternate light and shade
+## (eight flutes that read from the driving camera), an 8-sided echinus flaring to 1.22 r and a
+## square abacus 1.3 diameters wide. 58 triangles.
 func _doric_shaft(u: float, v: float, y0: float, y1: float, col: Color, r: float) -> void:
 	var keep := _mode
 	_mode = M_STONE
 	var cap := minf(0.8, (y1 - y0) * 0.1)
 	var top := y1 - cap
 	var c := _w(u, v)
-	var foot := _circle(c, r, 8)
-	var neck := _circle(c, r * 0.82, 8)
-	var shade := col.darkened(0.09)
-	for i in 8:
+	var foot := _circle(c, r, 16)
+	var neck := _circle(c, r * 0.82, 16)
+	var shade := col.darkened(0.11)
+	for i in 16:
 		var a0 := foot[i]
-		var b0 := foot[(i + 1) % 8]
+		var b0 := foot[(i + 1) % 16]
 		var a1 := neck[i]
-		var b1 := neck[(i + 1) % 8]
+		var b1 := neck[(i + 1) % 16]
 		var p0 := Vector3(a0.x, y0, a0.y)
 		var p1 := Vector3(b0.x, y0, b0.y)
 		var p2 := Vector3(b1.x, top, b1.y)
@@ -1458,7 +1466,7 @@ func _doric_shaft(u: float, v: float, y0: float, y1: float, col: Color, r: float
 		var l := a0.distance_to(b0)
 		_quad(p0, p1, p2, p3, nrm, col if i % 2 == 0 else shade, Vector2(0, y0 - _g), Vector2(l, y0 - _g),
 				Vector2(l, top - _g), Vector2(0, top - _g), top - _g)
-	_frustum(neck, top, _circle(c, r * 1.22, 8), y1 - cap * 0.4, col.lightened(0.03))
+	_frustum(_circle(c, r * 0.82, 8), top, _circle(c, r * 1.22, 8), y1 - cap * 0.4, col.lightened(0.03))
 	_lbox(u, v, r * 1.3, r * 1.3, y1 - cap * 0.4, y1, col.lightened(0.05))
 	_mode = keep
 
@@ -1654,9 +1662,10 @@ func kit_balcony(u: float, y: float, hw: float, kind: Balcony, rail: Color, slab
 
 ## A triangular gable over u +- hw standing `depth` out of the face, its base at y (absolute) and
 ## apex `h` over it; its two roof slopes in `roof` run back into the wall. A darker triangle of
-## `relief` on the face of it when `relief` is opaque.
+## `relief` on the face of it when `relief` is opaque; with `frame` (metres) that triangle is the
+## tympanum inside a cornice band of that width along the foot and both slopes.
 func kit_pediment(u: float, hw: float, y: float, h: float, col: Color, roof: Color, depth := 0.45,
-		relief := Color(0, 0, 0, 0)) -> void:
+		relief := Color(0, 0, 0, 0), frame := 0.0) -> void:
 	var keep := _mode
 	_mode = M_STONE
 	var vf := _face + depth
@@ -1674,7 +1683,18 @@ func kit_pediment(u: float, hw: float, y: float, h: float, col: Color, roof: Col
 	var rb: Vector3 = at.call(u + hw, _face, y)
 	var apex_b: Vector3 = at.call(u, _face, y + h)
 	_tri(l, r, apex, out, col, Vector2(0, y0), Vector2(hw * 2.0, y0), Vector2(hw, top), top)
-	if relief.a > 0.0:
+	if relief.a > 0.0 and frame > 0.0:
+		# The tympanum inside a cornice band `frame` wide: the horizontal cornice along the foot and
+		# the raking cornices along both slopes stay `col`, the field inside is `relief`.
+		var k := sqrt(1.0 + (h / hw) * (h / hw))
+		var ih := h - frame * k
+		var iw := hw * (1.0 - (frame + frame * k) / h)
+		if ih > frame and iw > 0.1:
+			var li: Vector3 = at.call(u - iw, vf + 0.03, y + frame)
+			var ri: Vector3 = at.call(u + iw, vf + 0.03, y + frame)
+			var ai: Vector3 = at.call(u, vf + 0.03, y + ih)
+			_tri(li, ri, ai, out, relief, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	elif relief.a > 0.0:
 		var li: Vector3 = at.call(u - hw * 0.7, vf + 0.03, y + h * 0.12)
 		var ri: Vector3 = at.call(u + hw * 0.7, vf + 0.03, y + h * 0.12)
 		var ai: Vector3 = at.call(u, vf + 0.03, y + h * 0.72)
@@ -2506,18 +2526,113 @@ func kit_metope_frieze(u0: float, u1: float, y: float, h: float, step: float, co
 ## Fluted pilasters: at each u of `cols` a flat strip `w` wide in `col` from y0 to y1 (absolute),
 ## a capital band over its top 0.35 m, a shade line down its right edge and `flutes` dark lines
 ## along it: the giant order of an interwar classical front. 6 triangles and 2 a flute each.
-## A first layer like `kit_lesenes`: never over another first layer.
-func kit_fluted_lesenes(cols: Array, y0: float, y1: float, w: float, col: Color, flutes := 3) -> void:
-	var v := _face + 0.03
-	var flute := col.darkened(0.14)
+## `proud` stands it that far out of the face with a side face (cheek) each side (+4), `flute_col`
+## the flutes' colour (default the strip's, darker). A first layer like `kit_lesenes`: never over
+## another first layer.
+func kit_fluted_lesenes(cols: Array, y0: float, y1: float, w: float, col: Color, flutes := 3, proud := 0.0,
+		flute_col := Color(0, 0, 0, 0)) -> void:
+	var v := _face + 0.03 + proud
+	var flute := flute_col if flute_col.a > 0.0 else col.darkened(0.14)
 	for c in cols:
 		var u := float(c)
 		_kquad(u - w * 0.5, u + w * 0.5, y0, y1, v, col)
+		if proud > 0.0:
+			_kcheek(u - w * 0.5, y0, y1, v, -1.0, col.darkened(0.1))
+			_kcheek(u + w * 0.5, y0, y1, v, 1.0, col.darkened(0.16))
 		_kquad(u - w * 0.5 - 0.06, u + w * 0.5 + 0.06, y1 - 0.35, y1, v + 0.025, col.lightened(0.05))
 		_kquad(u + w * 0.5 - 0.06, u + w * 0.5, y0, y1 - 0.35, v + 0.025, col.darkened(0.12))
 		for k in flutes:
 			var fu := u - w * 0.5 + w * (k + 1) / float(flutes + 1)
 			_kquad(fu - 0.025, fu + 0.025, y0 + 0.3, y1 - 0.45, v + 0.025, flute)
+
+
+## A side face (cheek) of a strip standing proud of the front: at u, from the face out to `vf`,
+## y0 to y1 (absolute), facing along +u (`side` 1) or -u (-1). 2 triangles.
+func _kcheek(u: float, y0: float, y1: float, vf: float, side: float, col: Color) -> void:
+	var a := _w(u, _face)
+	var b := _w(u, vf)
+	var n := _a * side
+	_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y),
+			Vector3(n.x, 0.0, n.y), col, Vector2(0, y0 - _g), Vector2(vf - _face, y0 - _g),
+			Vector2(vf - _face, y1 - _g), Vector2(0, y1 - _g), y1 - _g)
+
+
+## Piers standing `proud` out of the face: at each u of `cols` a strip `w` wide from y0 to y1
+## (absolute) with a cheek each side, so the window columns between read set back (the upper
+## storeys of an interwar office front). 6 triangles each.
+func kit_proud_lesenes(cols: Array, y0: float, y1: float, w: float, proud: float, col: Color) -> void:
+	var v := _face + proud
+	for c in cols:
+		var u := float(c)
+		_kquad(u - w * 0.5, u + w * 0.5, y0, y1, v, col)
+		_kcheek(u - w * 0.5, y0, y1, v, -1.0, col.darkened(0.08))
+		_kcheek(u + w * 0.5, y0, y1, v, 1.0, col.darkened(0.14))
+
+
+## A Doric frieze of shields: a band from u0 to u1, `h` tall from y (absolute) in `col`, a shade
+## line along its foot, and at each u of `at` a carved shield `sw` wide in `relief` (a square top
+## and a pointed foot), with a dark triglyph line halfway between neighbours when `triglyphs`.
+## 4 triangles + 3 a shield (+2 a triglyph): the frieze of Targowa 74, whose metopes stand over
+## the pilasters and the windows alike (Street View 7_VCoq, 2026-12-19).
+func kit_shield_frieze(u0: float, u1: float, y: float, h: float, at: Array, sw: float, col: Color,
+		relief: Color, triglyphs := false) -> void:
+	var v := _face + 0.03
+	_kquad(u0, u1, y, y + h, v, col)
+	_kquad(u0, u1, y, y + minf(0.08, h * 0.15), v + 0.025, KIT_SHADE.lerp(col, 0.55))
+	var sh := minf(h * 0.8, sw * 1.1)
+	var y0 := y + (h - sh) * 0.5
+	var knee := y0 + sh * 0.4
+	var last := NAN
+	for c in at:
+		var u := float(c)
+		if u - sw * 0.5 < u0 or u + sw * 0.5 > u1:
+			continue
+		_kquad(u - sw * 0.5, u + sw * 0.5, knee, y0 + sh, v + 0.025, relief)
+		_ktri(u - sw * 0.5, knee, u, y0, u + sw * 0.5, knee, v + 0.025, relief)
+		if triglyphs and not is_nan(last) and u - last > sw + 0.5:
+			var m := (u + last) * 0.5
+			_kquad(m - 0.11, m + 0.11, y + 0.12, y + h - 0.1, v + 0.045, col.darkened(0.16))
+		last = u
+
+
+## A cartouche: a flat oval shield centred at u, its foot at y (absolute), `w` wide and `h` tall,
+## in `col` on the face with a darker rim. 8 + 8 triangles: the arms on a pediment's tympanum.
+func kit_cartouche(u: float, y: float, w: float, h: float, col: Color) -> void:
+	var v := _face + 0.06
+	var cy := y + h * 0.5
+	for ring: Array in [[1.0, col.darkened(0.15), v], [0.82, col, v + 0.03]]:
+		var s: float = ring[0]
+		var tone: Color = ring[1]
+		var vv: float = ring[2]
+		for k in 8:
+			var a0 := TAU * k / 8.0
+			var a1 := TAU * (k + 1) / 8.0
+			_ktri(u, cy, u + cos(a0) * w * 0.5 * s, cy + sin(a0) * h * 0.5 * s,
+					u + cos(a1) * w * 0.5 * s, cy + sin(a1) * h * 0.5 * s, vv, tone)
+
+
+## An iron railing on the current front from u0 to u1, y0 to y1 (absolute): a bar `bar` wide every
+## `step` metres, a bottom, a middle and a top rail, all flat in the face's plane (the surface
+## draws both sides), so what stands behind shows through. 6 triangles + 2 a bar: a garden fence,
+## a gate, the grilles between a portico's columns.
+func kit_railing(u0: float, u1: float, y0: float, y1: float, col: Color, step := 0.25, bar := 0.05) -> void:
+	var v := _face + 0.02
+	for y: float in [y0 + 0.08, (y0 + y1) * 0.5, y1 - 0.1]:
+		_kquad(u0, u1, y - 0.04, y + 0.04, v + 0.04, col)
+	var n := maxi(1, roundi((u1 - u0) / step))
+	for k in n + 1:
+		var u := lerpf(u0 + bar * 0.5, u1 - bar * 0.5, float(k) / float(n))
+		_kquad(u - bar * 0.5, u + bar * 0.5, y0, y1, v, col)
+
+
+## A stone ball on a plinth at u, v (local), its foot at y (absolute), radius `r`: one six-sided
+## dome with a flat top. 16 triangles: the balls along an interwar plinth.
+func kit_stone_ball(u: float, v: float, y: float, r: float, col: Color) -> void:
+	var c := _w(u, v)
+	var keep := _mode
+	_mode = M_STONE
+	_frustum(_circle(c, r * 0.95, 6), y, _circle(c, r * 0.45, 6), y + r * 1.9, col, col.lightened(0.06))
+	_mode = keep
 
 
 ## The joints of a panel block (wielka płyta) from u0 to u1, y0 to y1 (absolute): a dark line
@@ -2818,8 +2933,13 @@ func kit_balcony_cells(u0: float, u1: float, y: float, n: int, kind: Rail, rail:
 
 ## A chimney stack on a roof at u, `v` behind the front's line (negative v is into the building),
 ## from y (absolute) `h` tall, `w` along the front and 0.6 deep, in `col` with a darker cap.
-## 12 triangles: three or four along a tenement's party wall say "old house" from above.
-func kit_chimney(u: float, v: float, y: float, h: float, col: Color, w := 0.9) -> void:
+## 12 triangles: three or four along a tenement's party wall say "old house" from above. An opaque
+## `cap` draws the stack's top 0.35 m in that colour (a brick crown on a rendered stack, +8).
+func kit_chimney(u: float, v: float, y: float, h: float, col: Color, w := 0.9, cap := Color(0, 0, 0, 0)) -> void:
+	if cap.a > 0.0 and h > 0.6:
+		_kbox(u - w * 0.5, u + w * 0.5, v - 0.3, v + 0.3, y, y + h - 0.35, col)
+		_kbox(u - w * 0.5 - 0.04, u + w * 0.5 + 0.04, v - 0.34, v + 0.34, y + h - 0.35, y + h, cap)
+		return
 	_kbox(u - w * 0.5, u + w * 0.5, v - 0.3, v + 0.3, y, y + h, col)
 
 
@@ -3018,3 +3138,12 @@ func kit_sampler() -> void:
 	kit_metope_frieze(0.0, 10.0, g + 8.0, 1.1, 2.0, PAL_WHITE_STONE, PAL_GREY_STONE)
 	kit_column(5.0, 2.5, g, g + 7.0, PAL_WHITE_STONE, 0.4, Order.DORIC)
 	kit_peak_dormer(Vector2(x0 + 147.0, z0 - 3.0), Vector2(0, 1), g + 10.0, 1.6, 2.0, 0.72, Color("#8a9a84"))
+	# Its back: proud piers, a frieze of shields, a cartouche, a railing and a stone ball before it.
+	kit_front(Vector2(x0 + 152.0, z0 - 6.0), Vector2(x0 + 142.0, z0 - 6.0))
+	kit_proud_lesenes([2.0, 8.0], g + 0.6, g + 9.0, 0.9, 0.15, PAL_WHITE_STONE)
+	kit_shield_frieze(0.0, 10.0, g + 9.1, 0.8, [1.0, 3.0, 5.0, 7.0, 9.0], 0.6, PAL_WHITE_STONE, PAL_GREY_STONE, true)
+	kit_cartouche(5.0, g + 3.0, 1.2, 1.5, PAL_GREY_STONE)
+	kit_stone_ball(5.0, 0.8, g, 0.25, PAL_WHITE_STONE)
+	kit_face(1.5)
+	kit_railing(0.0, 10.0, g, g + 1.8, PAL_IRON)
+	kit_face(0.0)

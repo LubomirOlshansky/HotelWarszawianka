@@ -49,6 +49,11 @@ COST = {
     "lesenes": (0, 2, "strips"),
     "fluted_lesenes": (0, 12, "pilasters"),  # with the default 3 flutes
     "metope_frieze": (4, 2, "metopes"),
+    "shield_frieze": (4, 3, "shields"),
+    "proud_lesenes": (0, 6, "piers"),
+    "cartouche": (16, 0, ""),
+    "railing": (6, 2, "bars"),
+    "stone_ball": (16, 0, ""),
     "joints": (0, 2, "lines"),
     "stair_strip": (2, 2, "floors"),
     "ribbon": (4, 2, "bays"),
