@@ -1465,6 +1465,9 @@ func relocate(to: Transform3D) -> void:
 		vel = Vector3.ZERO
 		velocity = Vector3.ZERO
 		forward_speed = 0.0
+		_nitro_burn = 0.0  # a jump across the map ends the burn (the charge stays)
+		nitro_queued = 0.0
+		nitro_on = false
 	global_transform = to
 	reset_physics_interpolation()
 

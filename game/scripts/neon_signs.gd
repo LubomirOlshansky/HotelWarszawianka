@@ -40,9 +40,11 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		"KOKA-KOLKA", "ORANŻADA",
 		# The tower75 crown from F's photos (2026-11-05): the appliance maker as a parody.
 		"PRALKA PLUS",
-		# MDM's roofs (F's Street View shots, 2026-11-05): the red MDM, a parody of the phone maker
-		# and of the car maker, and the hotel's own sign on the corner block.
-		"MDM", "XIAOMY", "BYDŁO", "HOTEL MDM",
+		# MDM's roofs (F's Street View shots, 2026-11-05; 2026-12-18 pass A): warm-orange MDM,
+		# vertical HOTEL letters on the corner block ("H" joins "O", "T", "E", "L" above), parodies
+		# of the phone/car makers, the hotel entry sign, and the SW corner pub parody ("U SZWAGRA"
+		# — "At the Brother-in-Law's", parody of U Szwejka).
+		"MDM", "XIAOMY", "BYDŁO", "HOTEL MDM", "H", "U SZWAGRA",
 		# Flisac's shops on Tamka (F's photos, 2026-11-13): parodies of a coffee chain, a grocer and a wine shop.
 		"KAWOBIURKO", "KAROLEK", "WINOSTORY",
 		# The Jerozolimskie row (F's photos, 2026-11-15): a lounge and a coffee house, invented names.
@@ -90,6 +92,8 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		"A", "R", "S", "Z", "P", "I", "Ś", "JAZZ",
 		# THE TAPCZAN, the craft-beer pub's sign on Sienkiewicza 4 (F's photos, 2026-11-24).
 		"THE", "TAPCZAN", "CRAFT BEER",
+		# Smolna 11 (F's photos, 2026-12-14). The facade uses merged letters.
+		"SZMARAGD", "PUB", "SPOKO",
 		# Kamienica Harczyka's ground floor (F's photos, 2026-11-24): parodies of a restaurant and a café.
 		"REJNA", "LIMONKA",
 		# S3a: Warszawa Stadion's roof letters.
@@ -155,6 +159,7 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		"MARZYPOL", "PROSTO", "INTERBRUK",
 		# SOWA CLUB and CITY 25 (F's photos, 2026-11-06): the pavilion's parody names, its menu
 		# words, the soda's and the beer's parodies on its panel and terrace banners.
+		"DOM CHMUR",
 		"SOWA", "CLUB", "CITY", "25", "RESTAURANT", "GRILL BAR", "CITY 25", "PEPSZY", "STEKI", "BURGERY",
 		"ZAPRASZAMY", "24H", "KACBERG",
 		# Centrum LIM's podium from F's night photos (2026-11-06): parodies of the tenants' signs

@@ -22,16 +22,18 @@ extends RefCounted
 ##   drops nothing) → one level down: the CPU's extras (traffic and pedestrians) when
 ##   the late frames' CPU work averaged over CPU_SHARE of the interval (12.5 ms at 60: the main
 ##   thread itself made them late), else the GPU's (mirror-reflection
-##   steps, then the small things' sun shadows); if that one is at the bottom, the other.
+##   steps, decorative props or small sun casters, skipping inactive cuts); if that one is at the bottom, the other.
 ##   **Raise**: under RAISE_SHARE missed over the last `raise_after` seconds (RAISE_AFTER, doubled
 ##   up to RAISE_AFTER_MAX each time a drop came within that long of a raise, so it can't swing
 ##   back and forth), never in a wide view → the last drop is undone. At most one change every
-##   HOLD seconds; nothing in the first SETTLE seconds after a (re)start or a gap (a pause, the
+##   HOLD seconds. Settle for SETTLE seconds on the ground or WINDOW in flight after a gap (a pause, the
 ##   app in the background, a load).
 ## - `held` (the bench, the probe, the BENCH button, test runs): it counts but never changes.
 ## Every change returns a `governor:` line for the log.
 ## - Loop G1b: the session's **tally** for Auto's sharp image (below, `track`), which says whether
 ##   the session struggled (`struggle`) or was calm (`calm`).
+
+const Tiers := preload("res://scripts/tiers.gd")
 
 ## The top level (what the quality sets); 0 is the floor.
 const TOP := 2
@@ -77,16 +79,39 @@ const PEOPLE := [0.5, 0.7, 1.0]
 ##   minutes) can't add up to it.
 ## - **Calm** after CALM_AFTER s counted without that (3 minutes: the G1 soak's length; shorter
 ##   sessions say nothing either way).
-## restart() (the quality changed) starts the tally afresh.
+## restart() starts the tally afresh. A live tier step keeps its history.
 const STRUGGLE_DOWN := 60.0
 const STRUGGLE_PART := 0.1
 const STRUGGLE_SHARE := 0.02
 const STRUGGLE_MINUTES := 3
 const CALM_AFTER := 180.0
 
+## The last quality applied, and the loaded city's batch test (only called on a drop).
+var quality := Tiers.HIGH
+var props_present: Callable
+## Hidden groups are still loaded when a trim is being carried across tiers.
+var props_loaded: Callable
+## Both population controls can be pinned in a test run.
+var cars_active := true
+var walker_share := 0.0
+var post_active := true
+var wetness := 0.0
+var water_visible: Callable
+## An inactive intermediate step must never need a separate raise.
+var _gpu_from: Array[int] = []
 var gpu := TOP
 var cpu := TOP
+## Wide play (including flight) starts with the driving trims. Any further cuts
+## are temporary, with their own hold and no entries in the driving recovery stack.
+var _wide := false
+var _road_gpu := TOP
+var _road_cpu := TOP
+var _wide_change := -1e9
 var held := false
+var _was_held := false
+var interrupted := false
+## Wall interval accepted by tick, shared with both Auto windows. Zero breaks continuity.
+var sample_ms := 0.0
 ## The frame interval (ms) refreshes are counted in (main.gd: 1000 / the cap, 60 when uncapped).
 var interval_ms := 1000.0 / 60.0
 ## Changes since the game started (drops and raises).
@@ -156,11 +181,114 @@ static func miss_step(debt: float, ms: float, interval: float) -> Vector2:
 	return Vector2(debt, m)
 
 
-## Back to the top levels (the quality changed), counting afresh from `now` (s).
+## A lower Auto level inherits the cuts, recovery order and hold. A held choice starts
+## clean so a held manual tier can never inherit a cut it would have no way to undo.
+func apply_level(level: int, now: float, keep: bool) -> void:
+	if _wide:
+		_switch_view(false)
+	quality = level
+	if keep:
+		_inherit()
+		reset(now)
+	else:
+		restart(now)
+
+
+## Mirror work and decorative batches actually applied at this governor step.
+func reflection_steps(step: int) -> int:
+	return ceili(int(Tiers.value(quality, "reflect")) * float(REFLECT[step]))
+
+
+func street_props(step: int) -> int:
+	var base := clampi(int(Tiers.value(quality, "street_props", 3)), 0, 3)
+	if quality > Tiers.MEDIUM or step == TOP:
+		return base
+	return mini(base, step)
+
+
+## Use the same rounding and minimum as the applied population. With traffic
+## pinned, two consecutive steps can have the same walker limit.
+func walker_limit(step: int) -> int:
+	return maxi(4, roundi(float(Tiers.value(quality, "people")) * walker_share * float(PEOPLE[step])))
+
+
+func _cpu_cut() -> bool:
+	if cpu <= 0:
+		return false
+	if cars_active and float(Tiers.value(quality, "traffic")) > 0.0:
+		return true
+	return walker_limit(cpu - 1) < walker_limit(cpu)
+
+
+## The deepest possible puddle still needs strength over 0.01 (post.gdshader
+## and city_maps.gdshaderinc). Inheritance keeps cuts for other views.
+func _gpu_cut(before: int, after: int, shadows: bool, batches: Callable, check_view: bool) -> bool:
+	if post_active and reflection_steps(after) < reflection_steps(before) \
+			and (not check_view or smoothstep(0.25, 0.4, wetness) * 0.5 > 0.01 \
+				or (water_visible.is_valid() and water_visible.call())):
+		return true
+	if shadows and SMALL_SHADOWS[before] and not SMALL_SHADOWS[after] and bool(Tiers.value(quality, "small_shadows")):
+		return true
+	var detail := street_props(before)
+	var reduced := street_props(after)
+	return reduced < detail and batches.is_valid() and batches.call(detail, reduced)
+
+
+func next_gpu(shadows: bool) -> int:
+	for step in range(gpu - 1, -1, -1):
+		if _gpu_cut(gpu, step, shadows, props_present, true):
+			return step
+	return gpu
+
+
+## Replay the original destinations in order. A removed rung costs no recovery
+## window, even when CPU drops were interleaved or a GPU drop skipped a rung.
+func _inherit() -> void:
+	var history := _drops
+	var targets := _gpu_from.duplicate()
+	targets.append(gpu)
+	_drops = []
+	_gpu_from.clear()
+	_gpu_bound = 0
+	gpu = TOP
+	cpu = TOP
+	var index := 0
+	var batches := props_loaded if props_loaded.is_valid() else props_present
+	for kind in history:
+		if kind == "cpu":
+			if not _cpu_cut():
+				continue
+			cpu -= 1
+		else:
+			index += 1
+			var target: int = targets[index]
+			if not _gpu_cut(gpu, target, bool(Tiers.value(quality, "shadows")), batches, false):
+				continue
+			_gpu_from.append(gpu)
+			gpu = target
+			if kind == "gpu":
+				_gpu_bound += 1
+		_drops.append(kind)
+
+
+func _switch_view(wide: bool) -> void:
+	_wide = wide
+	if wide:
+		_road_cpu = cpu
+		_road_gpu = gpu
+		_wide_change = -1e9
+	else:
+		cpu = _road_cpu
+		gpu = _road_gpu
+
+
+## Back to the top levels, counting afresh from `now` (s).
 func restart(now: float) -> void:
+	_wide = false
 	gpu = TOP
 	cpu = TOP
 	_drops.clear()
+	_gpu_from.clear()
 	raise_after = RAISE_AFTER
 	_last_change = -1e9
 	_last_raise = -1e9
@@ -183,6 +311,9 @@ func restart(now: float) -> void:
 
 ## Count afresh from `now` (after a pause or a gap), keeping the levels.
 func reset(now: float) -> void:
+	sample_ms = 0.0
+	late_share = 0.0
+	cpu_ms = 0.0
 	_frames.clear()
 	_late.clear()
 	_cpu.clear()
@@ -198,6 +329,9 @@ func reset(now: float) -> void:
 
 ## One frame: its wall-clock time and the main thread's CPU work, in ms.
 func frame(ms: float, work_ms: float) -> void:
+	sample_ms = ms
+	if ms <= 0.0 or ms >= GAP * 1000.0:
+		return
 	var step := miss_step(_debt, ms, interval_ms)
 	_debt = step.x
 	var m := int(step.y)
@@ -211,8 +345,15 @@ func frame(ms: float, work_ms: float) -> void:
 
 ## Call every frame with the clock (s) and whether the view is wide (or flying); returns a
 ## `governor:` line when a level changed, else "".
-func tick(now: float, wide: bool) -> String:
-	if _last_tick < 0.0 or now - _last_tick > GAP:
+func tick(now: float, wide: bool, shadows := true) -> String:
+	# The submitted interval belongs to the previous view. Even a partial
+	# half-second bucket can otherwise cut driving extras on the landing tick.
+	var boundary := wide != _wide or held != _was_held or interrupted
+	if wide != _wide:
+		_switch_view(wide)
+	_was_held = held
+	interrupted = false
+	if boundary or _last_tick < 0.0 or now - _last_tick >= GAP or sample_ms <= 0.0 or sample_ms >= GAP * 1000.0:
 		reset(now)
 		return ""
 	# Loop G1b: the tally counts the time since the last tick, and the refreshes by the bucket.
@@ -251,34 +392,37 @@ func tick(now: float, wide: bool) -> String:
 	var w := _window(WINDOW)
 	late_share = w[1] / maxf(w[0], 1.0)
 	cpu_ms = w[2] / maxf(w[1], 1.0)
-	if held or now - _start < SETTLE:
+	# Flight can shed extras as soon as a fresh window confirms pressure.
+	if held or now - _start < (WINDOW if wide else SETTLE):
 		return ""
 	# The newest half second must still be late too: a load that just ended drops nothing.
 	var still := _late[_late.size() - 1] > DROP_SHARE * _frames[_frames.size() - 1]
-	if w[0] >= MIN_FRAMES and late_share > DROP_SHARE and still and now - _last_change >= HOLD:
+	if w[0] >= MIN_FRAMES and late_share > DROP_SHARE and still and now - (_wide_change if wide else _last_change) >= HOLD:
 		var cpu_bound := cpu_ms > CPU_SHARE * interval_ms
-		var which := ""
-		if cpu_bound and cpu > 0:
-			which = "cpu"
-		elif gpu > 0:
-			which = "gpu"
-		elif cpu > 0:
-			which = "cpu"
-		if which == "":
+		var can_cpu := _cpu_cut()
+		var target := gpu if cpu_bound and can_cpu else next_gpu(shadows and not wide)
+		if target == gpu and not can_cpu:
 			return ""
-		if now - _last_raise < raise_after:
-			raise_after = minf(raise_after * 2.0, RAISE_AFTER_MAX)
+		var which := "gpu" if target < gpu else "cpu"
+		if wide:
+			_wide_change = now
+		else:
+			if now - _last_raise < raise_after:
+				raise_after = minf(raise_after * 2.0, RAISE_AFTER_MAX)
+			_last_change = now
+			if which == "cpu":
+				_drops.append("cpu")
+			else:
+				_gpu_from.append(gpu)
+				if cpu_bound or not counting:
+					_drops.append("gpu-x")
+				else:
+					_drops.append("gpu")
+					_gpu_bound += 1
 		if which == "cpu":
 			cpu -= 1
-			_drops.append("cpu")
-		elif cpu_bound or not counting:
-			gpu -= 1
-			_drops.append("gpu-x")
 		else:
-			gpu -= 1
-			_drops.append("gpu")
-			_gpu_bound += 1
-		_last_change = now
+			gpu = target
 		changes += 1
 		return "governor: drop %s → %s · %.1f%% of refreshes missed in the last %.0f s, the late frames' CPU work %.1f ms%s" % [
 				which.to_upper(), state(), late_share * 100.0, WINDOW, cpu_ms, " (CPU-bound)" if cpu_bound else ""]
@@ -291,7 +435,7 @@ func tick(now: float, wide: bool) -> String:
 	if up == "cpu":
 		cpu += 1
 	else:
-		gpu += 1
+		gpu = _gpu_from.pop_back()
 		if up == "gpu":
 			_gpu_bound -= 1
 	_last_change = now

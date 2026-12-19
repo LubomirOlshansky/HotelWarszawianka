@@ -53,6 +53,8 @@ class Hud extends CanvasLayer:
 	## The card that is up: its title ("" when none), its text, how many buttons, and the words on
 	## them in order.
 	var card := ""
+	## hud.gd `vehicle_shown`: HELI unlocked (jobs.gd says the unlock on the first receipt when not).
+	var vehicle_shown := true
 	var body := ""
 	var buttons := 0
 	var button_words := PackedStringArray()
@@ -131,6 +133,8 @@ class Hud extends CanvasLayer:
 	var broadcast := 0
 	var _owner: Object = null
 	var card_face := ""
+	var card_modal := false
+	var card_optional := false
 
 	func show_card(title: String, text: String, btn: PackedStringArray, a: Color, bottom := false, te := "", be := "", s := false) -> void:
 		_up(title, text, btn)
@@ -140,17 +144,18 @@ class Hud extends CanvasLayer:
 		card_en = te
 		body_en = be
 
-	func show_side_card(title: String, text: String, btn: PackedStringArray, a: Color, te := "", be := "", s := false, f := "") -> void:
+	func show_side_card(title: String, text: String, btn: PackedStringArray, a: Color, te := "", be := "", s := false, f := "", optional := false) -> void:
 		_up(title, text, btn)
 		tickers_at_card = tickers
 		stacked = s
 		accent = a
 		side = true
+		card_optional = optional
 		face = f
 		card_en = te
 		body_en = be
 
-	func show_call(who: String, about: String, a: Color, be := "", f := "", btn := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"])) -> void:
+	func show_call(who: String, about: String, a: Color, be := "", f := "", btn := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"]), _origin := 0) -> void:
 		_up("📞 %s DZWONI" % who.to_upper(), about, btn)
 		accent = a
 		side = true
@@ -159,6 +164,8 @@ class Hud extends CanvasLayer:
 
 	func _up(title: String, text: String, btn: PackedStringArray) -> void:
 		_owner = null
+		card_modal = false
+		card_optional = false
 		close_as = -1
 		card = title
 		body = text
@@ -206,17 +213,27 @@ class Hud extends CanvasLayer:
 	func set_scene_mark(at: Vector2) -> void:
 		scene_mark = at
 
+	## As hud.gd (screens v3): the next card's ticket parts (order, receipt); kept for a check.
+	var card_ticket := {}
+	func set_card_ticket(parts: Dictionary) -> void:
+		card_ticket = parts
+
 	## As hud.gd: whether the HELI chip is locked (it toasts then). A check sets `vehicle_locked`.
 	var vehicle_locked := false
 	func refuse_locked() -> bool:
 		return vehicle_locked
 
-	func toast(a: String, b := "", _priority := 2) -> void:  # 2 is Messages.INFO, hud.gd's default
+	# 2 is Messages.INFO, hud.gd's default.
+	func toast(a: String, b := "", _priority := 2, _objective_id := "", _resume_reading := false) -> void:
 		toasts.append(a)
 		toasts_en.append(b)
 
 	## The requests to retire a toast, kept apart from the history of what was sent.
 	var dismissed_toasts: Array[String] = []
+	var withdrawn: Array[String] = []
+
+	func withdraw(id: String) -> void:
+		withdrawn.append(id)
 
 	func dismiss_toast(_text: String, gloss := "") -> void:
 		dismissed_toasts.append(gloss)
@@ -240,9 +257,13 @@ class Hud extends CanvasLayer:
 	var icons := {}
 	## The status line's chase flag as last given (hud.gd `show_status`: a race or a chase, the radio host waits).
 	var status_chase := false
+	var status_goal := Vector3.INF
+	var status_source := ""
 
-	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false) -> void:
+	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false, facts := {}) -> void:
 		icons = i
+		status_goal = facts.get("nav_goal", Vector3.INF)
+		status_source = facts.get("nav_source", "")
 		status_chase = chase
 		status = h
 		hint_en = he
@@ -279,16 +300,25 @@ class Hud extends CanvasLayer:
 	## Whose the route is (hud.gd's owner rule) and how often a `clear_minimap_route` came.
 	var route_owner := ""
 	var routes_cleared := 0
+	var route_generation := -1
+	var route_goal := Vector3.INF
+	var route_source := ""
+	var route_replan := false
 
-	func set_minimap_route(points: PackedVector2Array, colour: Color, who := "", ids := PackedInt32Array()) -> void:
+	func set_minimap_route(points: PackedVector2Array, colour: Color, who := "", ids := PackedInt32Array(),
+			generation := -1, goal := Vector3.INF, source := "", replan := false) -> void:
 		route = points
 		route_ids = ids
 		route_colour = colour
 		route_owner = who
+		route_generation = generation
+		route_goal = goal
+		route_source = source
+		route_replan = replan
 		routes_set += 1
 
 	## hud.gd's `clear_minimap_route`: the route goes only when `who` owns it.
-	func clear_minimap_route(who: String) -> void:
+	func clear_minimap_route(who: String, _clear_waiting := true) -> void:
 		routes_cleared += 1
 		if who == route_owner:
 			route = PackedVector2Array()
@@ -301,14 +331,20 @@ class Hud extends CanvasLayer:
 	var heading := Vector2.UP
 	var flying := false
 
+	func _route_current() -> bool:
+		return not flying and (route_generation < 0 or markers.matches_leg(route_generation, route_goal, route_source))
+
 	func minimap_route() -> PackedVector2Array:
-		return route
+		return route if _route_current() else PackedVector2Array()
 
 	func minimap_route_ids() -> PackedInt32Array:
-		return route_ids
+		return route_ids if _route_current() else PackedInt32Array()
 
 	func minimap_route_owner() -> String:
-		return route_owner
+		return route_owner if _route_current() else ""
+
+	func minimap_route_replans() -> bool:
+		return route_replan
 
 	## hud.gd's `set_minimap_turn`: the next junction's dot on the minimap.
 	var mini_turn := Vector2.INF
@@ -391,7 +427,7 @@ class Hud extends CanvasLayer:
 	func hide_banner() -> void:
 		banner = ""
 
-	func show_note(title: String, text: String, _a: Color, _priority := 2) -> void:  # Messages.INFO, as hud.gd
+	func show_note(title: String, text: String, _a: Color, _priority := 2, _group := "", _entry := "", _objective_id := "") -> void:
 		notes.append(title + ": " + text)
 		note_titles.append(title)
 		note_texts.append(text)
@@ -409,8 +445,9 @@ class Hud extends CanvasLayer:
 		hush = on
 
 	# The card's owner, as in hud.gd.
-	func own_card(o: Object, _modal := false) -> void:
+	func own_card(o: Object, modal := false) -> void:
 		_owner = o
+		card_modal = modal
 
 	# The card's speaker, as in hud.gd (activity.gd `card_face`).
 	func set_card_face(who: String, _accent: Color) -> void:
@@ -421,6 +458,9 @@ class Hud extends CanvasLayer:
 
 	func card_showing() -> bool:
 		return card != ""
+
+	func call_visible() -> bool:
+		return card_showing()
 
 	## hud.gd's `cards_up`: true while a card is up (a job asks before it offers).
 	func cards_up() -> bool:
@@ -525,6 +565,11 @@ class Dialogue extends Node:
 	func notes(l: Array) -> Dictionary:
 		return l[2] if l.size() > 2 and l[2] is Dictionary else {}
 
+	func broadcast(station: Node, l: Array, fields := {}, priority := 1, on_shown := Callable(), host := false) -> void:
+		var source := preload("res://scripts/dialogue.gd").new()
+		source.broadcast(station, l, fields, priority, on_shown, host)
+		source.free()
+
 	## dialogue.gd's ambient chatter (a bystander's line): remembered the same way, as an AMBIENT line.
 	func say_ambient(anchor: Variant, who: String, group: String, tag := "", s := 4.0, c := Color("#ffd23f"), h := 2.6, p := false) -> Array:
 		return say(anchor, who, group, tag, s, c, h, p, Chatter.AMBIENT)
@@ -556,7 +601,7 @@ class Bubbles extends Control:
 	func is_talking(_anchor: Variant) -> bool:
 		return talking
 
-	func say(_anchor: Variant, _who: String, pl: String, _en := "", s := 4.0, c := Color("#ffd23f"), _h := 2.6, k := Chatter.QUEST, key := "", small := false) -> bool:
+	func say(_anchor: Variant, _who: String, pl: String, _en := "", s := 4.0, c := Color("#ffd23f"), _h := 2.6, k := Chatter.QUEST, key := "", small := false, _objective_id := "", _short := []) -> bool:
 		if ok:
 			smalls.append(small)
 			said.append(pl)
@@ -646,6 +691,8 @@ class Calls extends "res://scripts/activity.gd":
 
 
 class Wallet extends Node:
+	## wallet.gd's: a job paid, inside the pay (first10.gd opens HELI on it).
+	signal job_paid(kind: String)
 	var money := 0
 	var respect := 0
 	## wallet.gd's own name for the money (a script's log line reads it).
@@ -675,6 +722,7 @@ class Wallet extends Node:
 		respect += gain
 		kinds.append(kind)
 		payments.append([amount, gain, kind])
+		job_paid.emit(kind)
 
 	## wallet.gd's `spend`: false (and nothing taken) when there is not enough.
 	func spend(amount: int) -> bool:
@@ -715,6 +763,11 @@ class Wallet extends Node:
 		var take := clampi(respect - least, 0, maxi(loss, 0))
 		respect -= take
 		return take
+
+	func mark_story_invitation(id: String, started: bool) -> void:
+		if preload("res://scripts/story_arc.gd").mark_invitation(intro, id, started):
+			save()
+
 
 	## wallet.gd's `save`: how often it was asked for.
 	var saves := 0
@@ -941,9 +994,11 @@ class Radio extends Node:
 		station = index
 		tuned.append(index)
 
-	func announce(text: String, subtitle := "", _city := false) -> void:
+	func announce(text: String, subtitle := "", _priority := 1, on_shown := Callable(), _host := false, _short := []) -> void:
 		said.append(text)
 		subtitles.append(subtitle)
+		if on_shown.is_valid():
+			on_shown.call()
 
 	func station_index(key: String) -> int:
 		return int(stations.get(key, -1))

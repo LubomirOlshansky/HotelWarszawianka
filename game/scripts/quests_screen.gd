@@ -50,15 +50,23 @@ const NEW_RED := UiKit.ALERT
 const QUIT_COLOUR := UiKit.ALERT  # one red (was #ff5a5a)
 ## A second tap on QUIT within this long quits.
 const QUIT_ARM := 3.0
+## KOLEKCJA's tiles, each kind its own colour (mock 5-kolekcja): cyan, green, pink, orange, red, gold.
+const TILE_COLOURS := [UiKit.NEON_CYAN, UiKit.GO, UiKit.NEON_PINK, UiKit.HEAT, UiKit.ALERT, UiKit.GOLD]
 ## A finger that moved further than this (pt) was a drag, not a tap.
 const DRAG_PT := 8.0
 
 var pt := 1.0
 var safe := Rect2()
+## Map hub v3 (F 14 Dec, mock-ups ui-redesign/hub-v3): above 0 the screen is a tab of the map's hub,
+## under its header (the map owns MAPA / ZADANIA / KOLEKCJA and ✕), from this y (px) down: no ‹ MAP,
+## no row of sub-tabs: one list grouped by kind, the detail a sheet; KOLEKCJA a grid of tiles.
+var hub_top := 0.0
 ## What it shows: quest_book.gd `tabs`, the tab shown (its key) and the item picked in it (-1 none).
 var tabs: Array = []
 var tab := ""
 var pick := -1
+## KOLEKCJA: the tile opened into its sheet (PT-83), -1 the tiles.
+var coll_open := -1
 ## What runs now (quest_lines.gd entry, {} none) and its name for QUIT ([pl, en], [] nothing to quit).
 var now_entry: Dictionary = {}
 var quit_what: Array = []
@@ -83,6 +91,7 @@ var _tab_buttons: Array[Button] = []
 var _detail_buttons: Array[Button] = []
 ## The drag under way: its touch index (-1 none), the scroll it moves, how far it went (px).
 var _drag_idx := -1
+var _grid: GridContainer
 var _drag_scroll: ScrollContainer
 var _drag_px := 0.0
 
@@ -95,6 +104,20 @@ func _ready() -> void:
 
 func _px(points: float) -> int:
 	return maxi(1, roundi(points * pt))
+
+
+## Whether the screen is a tab of the map's hub (v3) rather than the old screen of its own.
+func hub() -> bool:
+	return hub_top > 0.0
+
+
+## The tabs the hub's ZADANIA lists, grouped, in the book's order (KOLEKCJA is the hub's own tab).
+func _quest_tabs() -> Array:
+	var out: Array = []
+	for t: Dictionary in tabs:
+		if str(t["key"]) != "collection" and not (t["items"] as Array).is_empty():
+			out.append(t)
+	return out
 
 
 func _build() -> void:
@@ -150,6 +173,16 @@ func _build() -> void:
 	_detail_box.add_theme_constant_override("separation", _px(6))
 	_detail_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_detail_scroll.add_child(_detail_box)
+	_detail.draw.connect(func() -> void:
+		if hub():
+			UiKit.draw_sheet(_detail, _detail.size, pt))
+	_grid = GridContainer.new()
+	_grid.name = "collection_grid"
+	_grid.columns = 3
+	_grid.add_theme_constant_override("h_separation", _px(10))
+	_grid.add_theme_constant_override("v_separation", _px(10))
+	_grid.visible = false
+	add_child(_grid)
 	_buttons = HBoxContainer.new()
 	_buttons.name = "buttons"
 	_buttons.add_theme_constant_override("separation", _px(8))
@@ -160,6 +193,7 @@ func _build() -> void:
 ## Shows the screen with these tabs (quest_book.gd `tabs`) on tab `on` ("" the first) and the item
 ## `item_id` picked ("" the tab's first).
 func open(tabs_list: Array, on := "", item_id := "") -> void:
+	coll_open = -1  # KOLEKCJA opens on its tiles
 	if not _built:
 		_build()
 	visible = true
@@ -216,6 +250,16 @@ func picked() -> Dictionary:
 
 
 func _fill() -> void:
+	if hub():
+		_fill_hub()
+		return
+	_back.visible = true
+	_tab_scroll.visible = true
+	_list_scroll.visible = true
+	_detail.visible = true
+	_grid.visible = false
+	_bg.color = Color(UiKit.CARD, 0.97)
+	_detail.add_theme_stylebox_override("panel", _panel(UiKit.RAISED, GOLD))
 	var keep := _list_scroll.scroll_vertical if tab == _filled_tab else 0  # a new tab starts at its top
 	_filled_tab = tab
 	for c in _tab_row.get_children():
@@ -266,6 +310,153 @@ func _fill() -> void:
 			_show_later(_tab_scroll, b)
 
 
+## Map hub v3: ZADANIA is one list of every kind under its group's name (mock 4-zadania), the
+## picked one's sheet on the right; KOLEKCJA a grid of tiles (mock 5-kolekcja).
+func _fill_hub() -> void:
+	_back.visible = false
+	_tab_scroll.visible = false
+	_bg.color = Color(UiKit.CARD_SOLID, 0.9)  # the map stays faintly there under the hub
+	for c in _tab_row.get_children():
+		_tab_row.remove_child(c)
+		c.queue_free()
+	_tab_buttons.clear()
+	for c in _list.get_children():
+		_list.remove_child(c)
+		c.queue_free()
+	_row_buttons.clear()
+	for c in _grid.get_children():
+		_grid.remove_child(c)
+		c.queue_free()
+	var coll := tab == "collection"
+	_grid.visible = coll
+	_list_scroll.visible = not coll
+	_detail.visible = not coll
+	_filled_tab = tab
+	if coll:
+		_now.visible = false
+		var list := items()
+		if coll_open >= 0 and coll_open < list.size():
+			# PT-83: a tile opened: its sheet across the screen (every line, each district's %),
+			# with ‹ KOLEKCJA back to the tiles.
+			_grid.visible = false
+			_detail.visible = true
+			pick = coll_open
+			_fill_detail()
+			var bw: Array = QuestBook.words("tab_collection")
+			var back_b := _button("‹ " + Lang.pick(str(bw[0]), str(bw[1])), false, MUTED)
+			back_b.name = "tile_back"
+			back_b.pressed.connect(func() -> void:
+				coll_open = -1
+				_fill())
+			_buttons.add_child(back_b)
+			_detail_buttons.append(back_b)
+			_buttons.visible = true
+			_fit()
+			return
+		coll_open = -1
+		for i in list.size():
+			var t := _tile(list[i], TILE_COLOURS[i % TILE_COLOURS.size()])
+			t.pressed.connect(func() -> void:
+				coll_open = i
+				_fill())
+			_grid.add_child(t)
+		_fit()
+		return
+	_fill_now()
+	var groups := _quest_tabs()
+	if _tab_of(tab).is_empty() or (_tab_of(tab)["items"] as Array).is_empty():
+		if not groups.is_empty():
+			tab = str(groups[0]["key"])
+			pick = -1
+	var list := items()
+	if pick < 0 and not list.is_empty():
+		pick = 0
+	pick = mini(pick, list.size() - 1)
+	for t: Dictionary in groups:
+		var key := str(t["key"])
+		var gl := _label(Lang.pick(str(t["title"][0]), str(t["title"][1])).to_upper(), UiKit.T_LABEL, UiKit.FAINT)
+		gl.name = "group_" + key
+		gl.add_theme_font_override("font", UiKit.font_for(600))
+		_list.add_child(gl)
+		var its: Array = t["items"]
+		for i in its.size():
+			var on := key == tab and i == pick
+			var r := _row(its[i], on)
+			r.custom_minimum_size.y = 52.0 * pt
+			if key == tab:
+				r.name = "row_%d" % i
+				r.pressed.connect(_row_tapped.bind(i))
+				_row_buttons.append(r)
+			else:
+				r.name = "row_%s_%d" % [key, i]
+				r.pressed.connect(_jump.bind(key, i))
+			_list.add_child(r)
+	_fill_detail()
+	_fit()
+	if pick >= 0 and pick < _row_buttons.size():
+		_show_later(_list_scroll, _row_buttons[pick])
+
+
+## A row of another group in the hub's list: its group becomes the tab, the row the pick.
+func _jump(key: String, i: int) -> void:
+	if _dragged():
+		return
+	tab = key
+	pick = i
+	print("quests: tab %s" % key)
+	select(i)
+
+
+## A KOLEKCJA tile: the kind in its colour, how many (big), a bar, its line; a tap does its button.
+func _tile(it: Dictionary, tint: Color) -> Button:
+	var b := Button.new()
+	b.name = "tile_" + str(it["id"])
+	b.focus_mode = Control.FOCUS_NONE
+	var col := Access.tint(tint)
+	var face := StyleBoxEmpty.new()
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, face)
+	var frac := clampf(float(it.get("progress", 0.0)), 0.0, 1.0)
+	b.draw.connect(func() -> void:
+		UiKit.draw_sheet(b, b.size, pt, false)
+		var bar := Rect2(Vector2(16.0, 0.0) * pt + Vector2(0.0, b.size.y * 0.5 + 6.0 * pt), Vector2(b.size.x - 32.0 * pt, 6.0 * pt))
+		var track := StyleBoxFlat.new()
+		track.bg_color = UiKit.RAISED.lightened(0.08)
+		track.set_corner_radius_all(_px(3))
+		b.draw_style_box(track, bar)
+		if frac > 0.0:
+			var fill := track.duplicate() as StyleBoxFlat
+			fill.bg_color = col
+			b.draw_style_box(fill, Rect2(bar.position, Vector2(maxf(bar.size.x * frac, 6.0 * pt), bar.size.y))))
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = 16.0 * pt
+	v.offset_right = -16.0 * pt
+	v.offset_top = 14.0 * pt
+	v.offset_bottom = -12.0 * pt
+	v.add_theme_constant_override("separation", _px(4))
+	b.add_child(v)
+	var k := _label(Lang.pick(str(it["title"][0]), str(it["title"][1])).to_upper(), UiKit.T_LABEL, col)
+	k.add_theme_font_override("font", UiKit.font_for(600))
+	v.add_child(k)
+	var n := _label(Lang.pick(str(it["sub"][0]), str(it["sub"][1])), 30.0, CREAM)
+	n.name = "value"
+	n.add_theme_font_override("font", UiKit.font_for(600))
+	v.add_child(n)
+	var gap := Control.new()
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(gap)
+	var a := _label(Lang.pick(str(it["about"][0]), str(it["about"][1])), T_SUB - 0.5, MUTED)
+	a.name = "about"
+	a.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	a.max_lines_visible = 2
+	a.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	v.add_child(a)
+	return b
+
+
 ## Scrolls `sc` to show `c` once the layout has settled, if `c` is still in it then (a second fill,
 ## a pad press, frees the rows of the first). Two frames: a wrapped head line (First steps) is tall
 ## until the list has its width and pushes the rows down, so a scroll in the first frame went past
@@ -284,7 +475,7 @@ func _fill_now() -> void:
 	for c in _now.get_children():
 		_now.remove_child(c)
 		c.queue_free()
-	_now.visible = not now_entry.is_empty()
+	_now.visible = not now_entry.is_empty() and tab != "collection"  # K17-3: a late QUIT timer must not unhide it
 	if not _now.visible:
 		return
 	var col := Access.tint(now_entry.get("colour", GOLD))
@@ -346,13 +537,22 @@ func _fill_detail() -> void:
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tv.add_theme_constant_override("separation", _px(2))
 	head.add_child(tv)
-	var title := _label(Lang.pick(str(it["title"][0]), str(it["title"][1])), T_BIG, CREAM)
+	if hub():
+		# v3: the group's name in gold caps over the title (mock 4-zadania).
+		var tt := _tab_of(tab)
+		var kick := _label(Lang.pick(str(tt["title"][0]), str(tt["title"][1])).to_upper(), UiKit.T_LABEL, GOLD)
+		kick.name = "kicker"
+		kick.add_theme_font_override("font", UiKit.font_for(600))
+		tv.add_child(kick)
+	var title := _label(Lang.pick(str(it["title"][0]), str(it["title"][1])), 24.0 if hub() else T_BIG, CREAM)
 	title.name = "title"
+	if hub():
+		title.add_theme_font_override("font", UiKit.font_for(600))
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tv.add_child(title)
 	var sub := Lang.pick(str(it["sub"][0]), str(it["sub"][1]))
 	if sub != "":
-		var sl := _label(sub, T_SUB, col.lightened(0.3))
+		var sl := _label(sub, UiKit.T_META if hub() else T_SUB, MUTED if hub() else col.lightened(0.3))
 		sl.name = "sub"
 		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tv.add_child(sl)
@@ -368,7 +568,27 @@ func _fill_detail() -> void:
 		al.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_detail_box.add_child(al)
 	var facts: Array = it.get("facts", [])
-	if not facts.is_empty():
+	if not facts.is_empty() and hub() and not it.get("fact_rows", false):
+		# v3: the facts as a row of chips (mock 4-zadania: "PALMA · 1,4 KM", "~6 MIN").
+		var flow := HFlowContainer.new()
+		flow.name = "facts"
+		flow.add_theme_constant_override("h_separation", _px(8))
+		flow.add_theme_constant_override("v_separation", _px(6))
+		_detail_box.add_child(flow)
+		for f: Array in facts:
+			var v := Lang.pick(str(f[1][0]), str(f[1][1]))
+			if v == "" or v == "?":
+				continue
+			var chip := _label(v.to_upper(), T_SUB, CREAM)
+			chip.add_theme_font_override("font", UiKit.font_for(600))
+			var cb := UiKit.box(Color.TRANSPARENT, UiKit.EDGE_STRONG, pt, UiKit.R_PILL, 1.0, 0.0)
+			cb.content_margin_left = 12.0 * pt
+			cb.content_margin_right = 12.0 * pt
+			cb.content_margin_top = 6.0 * pt
+			cb.content_margin_bottom = 6.0 * pt
+			chip.add_theme_stylebox_override("normal", cb)
+			flow.add_child(chip)
+	elif not facts.is_empty():
 		var grid := GridContainer.new()
 		grid.name = "facts"
 		grid.columns = 2
@@ -386,6 +606,11 @@ func _fill_detail() -> void:
 		var btn := _button(Lang.pick(str(w[0]), str(w[1])), bool(b.get("gold", false)), col if not bool(b.get("gold", false)) else GOLD)
 		btn.name = "b_" + str(b["key"])
 		btn.pressed.connect(_act.bind(b))
+		if hub():
+			# v3: the buttons fill the sheet's foot, a full button tall, the gold one wider.
+			btn.custom_minimum_size.y = UiKit.BUTTON_H * pt
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.size_flags_stretch_ratio = 1.4 if bool(b.get("gold", false)) else 1.0
 		_buttons.add_child(btn)
 		_detail_buttons.append(btn)
 	_buttons.visible = not _detail_buttons.is_empty()
@@ -398,6 +623,9 @@ func _fit() -> void:
 		return
 	var s := safe if safe.has_area() else Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
 	var m := 8.0 * pt
+	if hub():
+		_fit_hub(s)
+		return
 	var top := s.position.y + m
 	_back.size = Vector2(_back.get_combined_minimum_size().x, TAB_H * pt)
 	_back.position = Vector2(s.position.x + m, top)
@@ -449,12 +677,100 @@ func _fit() -> void:
 		hl.custom_minimum_size.x = lw - 2.0
 
 
+## Map hub v3: under the map's header, flush with the safe area: the grouped list left (mock 306 of
+## 832 pt), the sheet right of it to the foot; or KOLEKCJA's tiles three across.
+func _fit_hub(s: Rect2) -> void:
+	var top := hub_top
+	if tab == "collection" and not _grid.visible:
+		# PT-83: an opened tile's sheet across the screen under the header.
+		var face := StyleBoxEmpty.new()
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			face.set_content_margin(side, 18.0 * pt)
+		_detail.add_theme_stylebox_override("panel", face)
+		var inner := s.size.x - 36.0 * pt - 12.0 * pt
+		for l: Label in [_detail_box.find_child("about", true, false), _detail_box.find_child("none", true, false)]:
+			if l != null:
+				l.custom_minimum_size.x = inner
+		var ttl := _detail_box.find_child("title", true, false) as Label
+		if ttl != null:
+			ttl.custom_minimum_size.x = maxf(60.0 * pt, inner - (BIG_ICON + FACE + 24.0) * pt)
+		var fl := _detail_box.find_child("facts", true, false) as HFlowContainer
+		if fl != null:
+			fl.custom_minimum_size.x = inner
+		_detail.position = Vector2(s.position.x, top + 6.0 * pt)
+		_detail.size = Vector2(s.size.x, s.end.y - top - 6.0 * pt)
+		_detail.queue_redraw()
+		return
+	if _grid.visible:
+		var n := _grid.get_child_count()
+		var rows := maxi(1, ceili(n / 3.0))
+		var gap := 10.0 * pt
+		var tw := (s.size.x - 2.0 * gap) / 3.0
+		var th := (s.end.y - top - 2.0 * pt - gap * (rows - 1)) / rows
+		th = minf(th, (s.end.y - top - gap) / 2.0)
+		for c: Control in _grid.get_children():
+			c.custom_minimum_size = Vector2(tw, th)
+		_grid.position = Vector2(s.position.x, top + 2.0 * pt)
+		_grid.size = Vector2(s.size.x, 0.0)
+		_grid.reset_size()
+		return
+	var y := top
+	var lw := clampf(s.size.x * 0.368, LIST_MIN * pt, 306.0 * pt)
+	if _now.visible:
+		# The NOW line over the list, its words clipped to the list's width (never into the sheet).
+		var nn := _now.find_child("now_name", true, false) as Label
+		if nn != null:
+			nn.custom_minimum_size.x = 0.0
+		# Across both columns (its SHOW and QUIT need the room), the list and the sheet under it.
+		_now.size = Vector2(s.size.x, 0.0)
+		_now.reset_size()
+		_now.size.x = s.size.x
+		_now.position = Vector2(s.position.x, y)
+		y += _now.size.y + 8.0 * pt
+	_list_scroll.position = Vector2(s.position.x, y - 6.0 * pt)
+	_list_scroll.size = Vector2(lw, s.end.y - y + 6.0 * pt)
+	for c in _list.get_children():
+		(c as Control).custom_minimum_size.x = lw - 2.0
+	var dx := s.position.x + lw + 12.0 * pt
+	var dw := s.end.x - dx
+	# The words' widths and the margins first: a size under the old minimum is clamped up to it
+	# (the first run had the sheet past the safe edge).
+	var face := StyleBoxEmpty.new()
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		face.set_content_margin(side, 18.0 * pt)
+	_detail.add_theme_stylebox_override("panel", face)
+	var inner := dw - 36.0 * pt - 12.0 * pt  # the scroll bar's room too (it widened the sheet past the edge)
+	for l: Label in [_detail_box.find_child("about", true, false), _detail_box.find_child("none", true, false)]:
+		if l != null:
+			l.custom_minimum_size.x = inner
+	var title := _detail_box.find_child("title", true, false) as Label
+	if title != null:
+		title.custom_minimum_size.x = maxf(60.0 * pt, inner - (BIG_ICON + FACE + 24.0) * pt)
+	var flow := _detail_box.find_child("facts", true, false) as HFlowContainer
+	if flow != null:
+		flow.custom_minimum_size.x = inner
+	for b in _detail_buttons:
+		b.clip_text = true
+		b.custom_minimum_size.x = 0.0
+	var dy := y if _now.visible else top + 6.0 * pt
+	_detail.position = Vector2(dx, dy)
+	_detail.size = Vector2(dw, s.end.y - dy)
+	_detail.queue_redraw()
+
+
 ## For checks: the screen's parts in pixels.
 func rects() -> Dictionary:
 	if not _built or not visible:
 		return {}
 	var out := {"back": _back.get_global_rect(), "tabs": _tab_scroll.get_global_rect(), "list": _list_scroll.get_global_rect(),
 			"detail": _detail.get_global_rect()}
+	if hub():
+		out.erase("back")
+		out.erase("tabs")
+		if _grid.visible:
+			return {"grid": _grid.get_global_rect()}
+		if tab == "collection":
+			return {"detail": _detail.get_global_rect()}
 	if _now.visible:
 		out["now"] = _now.get_global_rect()
 	for b in _detail_buttons:
@@ -476,6 +792,7 @@ func _process(dt: float) -> void:
 func _tab_tapped(key: String) -> void:
 	if _dragged() or key == tab:
 		return
+	_quit_armed = 0.0
 	tab = key
 	pick = -1
 	print("quests: tab %s" % key)
@@ -561,11 +878,18 @@ func pad(button: int) -> bool:
 			if not tabs.is_empty():
 				tab = str(tabs[i]["key"])
 				pick = -1
+				_quit_armed = 0.0  # a new tab asks nothing more of the QUIT before it
 				_fill()
 		JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP:
 			if not items().is_empty():
 				select(wrapi(pick + (1 if button == JOY_BUTTON_DPAD_DOWN else -1), 0, items().size()))
 		JOY_BUTTON_A, JOY_BUTTON_X:
+			if tab == "collection" and coll_open < 0 and button == JOY_BUTTON_A:
+				# K17-2: the grid's tiles take a tap, not a button list: A opens the selected tile like the tap does.
+				if pick >= 0 and pick < items().size():
+					coll_open = pick
+					_fill()
+				return true
 			var n := 0 if button == JOY_BUTTON_A else 1
 			var bs: Array = picked().get("buttons", [])
 			if n < bs.size():
@@ -657,13 +981,23 @@ func _row(it: Dictionary, on: bool) -> Button:
 		var nw: Array = QuestBook.words("new")
 		var tag := _label(Lang.pick(str(nw[0]), str(nw[1])), T_SUB, NEW_RED)
 		tag.name = "new"
+		if hub_top > 0.0:
+			# v3: a red pill (mock 4-zadania), dark words on it (5.6:1, review 25).
+			tag.add_theme_color_override("font_color", UiKit.ON_ALERT)
+			tag.add_theme_font_override("font", UiKit.font_for(600))
+			var pill := UiKit.box(NEW_RED, NEW_RED, pt, UiKit.R_PILL, 0.0, 0.0)
+			pill.content_margin_left = 8.0 * pt
+			pill.content_margin_right = 8.0 * pt
+			pill.content_margin_top = 1.0 * pt
+			pill.content_margin_bottom = 1.0 * pt
+			tag.add_theme_stylebox_override("normal", pill)
 		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(tag)
 	elif done:
 		var tick := _label("✓", T_TITLE, GOLD)
 		tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(tick)
-	if done:
+	if done or bool(it.get("locked", false)):
 		b.modulate = Color(1, 1, 1, 0.75)
 	return b
 

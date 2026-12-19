@@ -1076,6 +1076,19 @@ func _build_tower(site: Dictionary) -> void:
 				if spec.has("strips") and not crown and h >= 100.0:
 					_tower_strips(poly, base + 2.0, g + h, Color(spec["strips"]), taper_c, s0, s1)
 				continue
+		if spec["key"] == "blekitny" and mh < 0.5 and h < 20.0:
+			# Podium ground floor (0..4.6 m) is recessed behind the white stone colonnade & portals
+			# (_blekitny_base): lift the blue S_GRID glass to 4.6 m and build a dark recessed core.
+			base = g + 4.6
+			_soffit(poly, g + 4.6, PAL_IRON)
+			var core := Geometry2D.offset_polygon(poly, -1.45)
+			if core.size() >= 1:
+				for cp: PackedVector2Array in core:
+					_prism(cp, g - 0.5, g + 4.6, PAL_IRON, Color(0, 0, 0, 0), M_STONE, M_STONE)
+		elif spec["key"] == "blekitny" and mh > 2.5 and mh < 4.5 and h < 12.0:
+			# Stepped west glass podium bays sit cleanly atop the 4.66 m ground canopy/colonnade.
+			base = g + 4.70
+			_soffit(poly, g + 4.70, PAL_IRON)
 		if spec.get("crest", "") == "slope" and h >= top_h - 0.5:
 			_sloped(poly, base, g + h, g + h - 24.0, wall, roof, skin)
 		elif spec.has("slope_to") and not crown and h >= 100.0:
@@ -1132,6 +1145,7 @@ func _build_tower(site: Dictionary) -> void:
 		else:
 			_crown_signs(sign_poly, g + sign_h, str(spec["sign"]), spec.get("sign_col", DUSK_WARM), 4.0, 0.8)
 	if spec["key"] == "blekitny":
+		_blekitny_base(g)
 		_blekitny_vault(blek_vault, g)
 		_blekitny_roof(top_poly, g + top_h)
 	if spec.get("babka", false) and (site["zone"] as Array).size() > 1:
@@ -2903,6 +2917,129 @@ const BLEK_BOX := Color("#e6e8e6")
 const BLEK_SCREEN := Color("#2c3136")
 const BLEK_RED := Color("#c8322b")
 const BLEK_WHITE := Color("#ececea")
+const BLEK_O := Vector2(-1505.9, -1140.0)   # NW podium corner
+const BLEK_A := Vector2(0.454, 0.891)       # NNW -> SSE along Plac Bankowy (92.2 m)
+const BLEK_B := Vector2(-0.891, 0.454)      # outward WSW toward Plac Bankowy & M1 metro
+const BLEK_WARM := Color("#ffe2a8")
+const BLEK_AMBER := Color("#f2b244")
+
+
+## Ground-level remodel of Błękitny Wieżowiec (docs/landmarks/specs/blekitny.md, 2026-12-15):
+## crisp white stone colonnade arcades & framed portals, monumental 2.5-storey white entrance
+## portals at both ends of the arched glass vault (Plac Bankowy & ul. Tłomackie), dark horizontal
+## canopy fascia, and warm-lit recessed cafés/grill/shops (unbranded/parody only).
+func _blekitny_base(g: float) -> void:
+	_o = BLEK_O
+	_a = BLEK_A
+	_b = BLEK_B
+	_g = g
+	var y_beam0 := g + 4.12
+	var y_beam1 := g + 4.66
+	var y_port0 := g + 8.65
+	var y_port1 := g + 10.85
+	var none := Color(0, 0, 0, 0)
+	# --- 1. Monumental 2.5-storey white stone entrance portals (west Plac Bankowy & east Tłomackie) ---
+	for pv_cfg: Array in [
+		[-1.15, 0.45, -0.78, 1.0],     # West portal facing Plac Bankowy
+		[-35.45, -33.85, -34.22, -1.0], # East portal facing ul. Tłomackie
+	]:
+		var pv0: float = pv_cfg[0]
+		var pv1: float = pv_cfg[1]
+		var gl_v: float = pv_cfg[2]
+		var sgn: float = pv_cfg[3]
+		var pmid := (pv0 + pv1) * 0.5
+		var phd := (pv1 - pv0) * 0.5
+		# Left & right white stone piers (u 70.6..71.75 & 76.55..77.7, y g-0.5..y_port0)
+		_lbox(71.175, pmid, 0.575, phd, g - 0.5, y_port0, PAL_WHITE_STONE, M_STONE, none)
+		_lbox(77.125, pmid, 0.575, phd, g - 0.5, y_port0, PAL_WHITE_STONE, M_STONE, none)
+		# Deep monumental white header beam spanning atop the piers (y_port0..y_port1)
+		_lbox(74.15, pmid, 3.55, phd, y_port0, y_port1, PAL_WHITE_STONE, M_STONE, PAL_PALE_CONCRETE)
+		# Recessed warm-lit tall entrance lobby glazing + dark vestibule framing inside portal
+		var p_l := _w(71.75, gl_v)
+		var p_r := _w(76.55, gl_v)
+		var pout := BLEK_B * sgn
+		var lw := kit_front_out(p_l, p_r, pout)
+		_kquad(0.05, lw - 0.05, g + 0.12, y_port0 - 0.12, 0.0, BLEK_WARM, M_PAVILION)
+		# Dark horizontal transoms (0.06) & vertical door mullions (0.11) strictly separated
+		for ty: float in [g + 2.85, g + 5.75]:
+			_kquad(0.05, lw - 0.05, ty - 0.07, ty + 0.07, 0.06, PAL_IRON)
+		for kx: float in [0.08, lw * 0.34, lw * 0.66, lw - 0.08]:
+			_kquad(kx - 0.06, kx + 0.06, g + 0.12, y_port0 - 0.12, 0.11, PAL_IRON)
+		# Restore podium frame after kit_front_out before next portal / colonnade
+		_o = BLEK_O
+		_a = BLEK_A
+		_b = BLEK_B
+	# --- 2. West Plac Bankowy white stone colonnade, framed portals & recessed cafés/shops ---
+	# Dark horizontal steel canopy soffit fascia north and south of main portal (v -1.42..+0.16)
+	_lbox(35.25, -0.63, 35.25, 0.79, y_beam0, y_beam1 - 0.06, PAL_IRON, M_STONE, PAL_IRON)
+	_lbox(84.8, -0.63, 7.0, 0.79, y_beam0, y_beam1 - 0.06, PAL_IRON, M_STONE, PAL_IRON)
+	# South podium wing: 4-bay white square-column colonnade (VpgRst64tw3Wf7RmuCnb7w_h026.jpg)
+	for cu: float in [78.3, 81.6, 84.9, 88.2, 91.4]:
+		_lbox(cu, 0.56, 0.34, 0.34, g - 0.5, y_beam0, PAL_WHITE_STONE, M_STONE, none)
+	_lbox(84.85, 0.56, 6.95, 0.36, y_beam0, y_beam1, PAL_WHITE_STONE, M_STONE, PAL_PALE_CONCRETE)
+	# North-central white double-bay arcade portal frames (21Q77j..._h113.jpg & VpgRst..._h026.jpg)
+	for frame_cfg: Array in [
+		[38.0, 55.2, [38.35, 43.95, 49.55, 54.85]],
+		[57.8, 69.6, [58.15, 63.7, 69.25]],
+	]:
+		var fu0: float = frame_cfg[0]
+		var fu1: float = frame_cfg[1]
+		for cu: float in frame_cfg[2]:
+			_lbox(cu, 0.56, 0.34, 0.34, g - 0.5, y_beam0, PAL_WHITE_STONE, M_STONE, none)
+		_lbox((fu0 + fu1) * 0.5, 0.56, (fu1 - fu0) * 0.5, 0.36, y_beam0, y_beam1, PAL_WHITE_STONE, M_STONE, PAL_PALE_CONCRETE)
+	# NW podium thick white cylindrical/octagonal columns along the recessed grill & café terrace
+	for cu: float in [2.2, 10.0, 17.8, 25.6, 33.4]:
+		_prism(_circle(_w(cu, 0.48), 0.38, 8), g - 0.5, y_beam0, PAL_WHITE_STONE, none, M_STONE, M_STONE)
+	# Recessed west ground cafés, grill bar & shops (at face -1.36, 9 cm proud of -1.45 core)
+	var ww := kit_front_out(BLEK_O, _w(92.0, 0.0), BLEK_B)
+	kit_night("office_rows")
+	kit_flat(0.0)  # Profile: office_rows
+	kit_face(-1.36)
+	kit_shop_band(1.2, 36.2, g + 0.15, g + 3.45, 3.2, BLEK_WARM, 0.90)
+	kit_shop_band(38.8, 69.2, g + 0.15, g + 3.45, 3.2, BLEK_WARM, 0.85)
+	kit_shop_band(78.6, 90.8, g + 0.15, g + 3.45, 3.0, BLEK_WARM, 0.85)
+	# Generic unbranded/parody warm amber fascia signs on the dark steel transom (zero real brands)
+	kit_face(0.18)
+	kit_letters("GRILL BAR", 17.8, g + 4.18, 0.38, BLEK_AMBER, M_LAMP)
+	kit_face(0.92)
+	kit_letters("KAWIARNIA", 46.7, g + 4.18, 0.38, BLEK_AMBER, M_LAMP)
+	kit_face(0.0)
+	# --- 3. North Al. Solidarności ground grill/café front (iWll_TciCrl7pnF9Lqsu_Q_h176.jpg) ---
+	_o = BLEK_O
+	_a = BLEK_A
+	_b = BLEK_B
+	_lbox(-1.65, -18.0, 0.55, 17.0, y_beam0, y_beam1 - 0.06, PAL_IRON, M_STONE, PAL_IRON)
+	for cv: float in [-2.2, -10.4, -18.6, -26.8, -34.6]:
+		_prism(_circle(_w(-1.72, cv), 0.36, 8), g - 0.5, y_beam0, PAL_WHITE_STONE, none, M_STONE, M_STONE)
+	var nw := kit_front_out(_w(-1.3, -34.8), _w(-1.3, -1.5), -BLEK_A)
+	kit_night("office_rows")
+	kit_flat(0.0)  # Profile: office_rows
+	kit_face(-1.36)
+	kit_shop_band(1.2, nw - 1.2, g + 0.15, g + 3.45, 3.2, BLEK_WARM, 0.88)
+	kit_face(0.92)
+	kit_letters("GRILL BAR", nw * 0.52, g + 4.18, 0.38, BLEK_AMBER, M_LAMP)
+	kit_face(0.0)
+	# --- 4. East ul. Tłomackie ground colonnade & shops (GSjQnPeOsURKUPaqosEXiA_h259.jpg) ---
+	_o = BLEK_O
+	_a = BLEK_A
+	_b = BLEK_B
+	for cu: float in [78.3, 82.6, 86.9, 91.2]:
+		_lbox(cu, -35.65, 0.34, 0.34, g - 0.5, y_beam0, PAL_WHITE_STONE, M_STONE, none)
+	_lbox(84.75, -35.65, 6.85, 0.36, y_beam0, y_beam1, PAL_WHITE_STONE, M_STONE, PAL_PALE_CONCRETE)
+	var ew_s := kit_front_out(_w(91.5, -35.2), _w(77.8, -35.2), -BLEK_B)
+	kit_night("office_rows")
+	kit_flat(0.0)  # Profile: office_rows
+	kit_face(-1.36)
+	kit_shop_band(0.8, ew_s - 0.8, g + 0.15, g + 3.45, 3.2, BLEK_WARM, 0.82)
+	_o = BLEK_O
+	_a = BLEK_A
+	_b = BLEK_B
+	var ew_n := kit_front_out(_w(70.5, -36.2), _w(1.0, -36.2), -BLEK_B)
+	kit_night("office_rows")
+	kit_flat(0.0)  # Profile: office_rows
+	kit_face(-1.36)
+	kit_shop_band(1.2, ew_n - 1.2, g + 0.15, g + 3.45, 3.6, BLEK_WARM, 0.72)
+	kit_face(0.0)
 
 
 ## The barrel vault over the mapped strips: its axis across the strips, glass walls from the
@@ -2977,6 +3114,19 @@ func _blekitny_vault(strips: Array[PackedVector2Array], g: float) -> void:
 			_tri(hub, p.call(u, r - r * cos(a0), spring + r * sin(a0)), p.call(u, r - r * cos(a1), spring + r * sin(a1)), en, BLEK_VAULT_GLASS,
 					Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
 	_mode = M_STONE
+	# Arched glass end grid mullions across the exposed 6.0 m vault mouth above the 10.8 m white portals
+	var mv0 := maxf(0.3, r - 2.95)
+	var mv1 := minf(width - 0.3, r + 2.95)
+	for eu_cfg: Array in [[0.0, -1.0], [length, 1.0]]:
+		var eu_h: float = float(eu_cfg[0]) + float(eu_cfg[1]) * 0.14
+		var eu_v: float = float(eu_cfg[0]) + float(eu_cfg[1]) * 0.28
+		for hy: float in [g + 13.8, g + 17.2, spring]:
+			_beam(p.call(eu_h, mv0, hy), p.call(eu_h, mv1, hy), 0.09, BLEK_RIB)
+		for kv: int in [1, 2, 3]:
+			var mv := lerpf(mv0, mv1, float(kv) / 4.0)
+			var dx := absf(mv - r)
+			var arch_y := spring + sqrt(maxf(0.0, r * r - dx * dx))
+			_beam(p.call(eu_v, mv, g + 10.95), p.call(eu_v, mv, arch_y - 0.15), 0.09, BLEK_RIB)
 	# Light ribs over the joints, 0.12 m proud, every 3 m along the hall.
 	var ribs := maxi(2, roundi(length / 3.0))
 	for j in range(1, ribs):

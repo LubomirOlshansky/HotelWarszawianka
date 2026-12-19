@@ -121,9 +121,10 @@ func _parts_in(poly: PackedVector2Array, test: Callable) -> Array[Dictionary]:
 
 # --- emitting ----------------------------------------------------------------------------
 
-## Car collision along a ring at street level (like map_builder's buildings).
-func _collide(ring: PackedVector2Array) -> void:
-	for i in ring.size():
+## Car collision along a ring at street level (like map_builder's buildings). A
+## shared party wall can be left open by walking its exterior from seam to seam.
+func _collide(ring: PackedVector2Array, closed := true) -> void:
+	for i in ring.size() if closed else ring.size() - 1:
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
 		# An edge over a tunnel goes in 4 m pieces, each foot kept out of the traffic below.

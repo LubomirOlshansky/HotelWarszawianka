@@ -25,6 +25,8 @@ extends SceneTree
 ##     widths: inside the screen, below the chips, never over the speaker's head or legs, at most
 ##     three lines, clear of the grade's board; every line the tasting speaks (dialogue.json
 ##     "tajny_klient" and "palm_tasting") fits three lines on the narrowest screen;
+##   - P08 (2026-12-12): Tajny's race call on the RECENZJA card (`go`, `go_btn` from "tajny_klient"
+##     `race_card`, `btn_race`) wraps to two lines at most and its button label fits, both languages;
 ##   - the scene plays itself (auto) to the end in under 30 s, and the view to `finished`, passing
 ##     every beat (FAN, SELFIE and CARD among them) and drawing each (a dry frame: no errors, the
 ##     rects within RECTS_MAX).
@@ -151,7 +153,18 @@ func _spec(g: float) -> Dictionary:
 		"grade_label": "11 / 10" if g >= 11.0 else "%.1f / 10" % g,
 		"order": ["XXL · CZOSNKOWY", "XXL · GARLIC"],
 		"badge": ["ZŁOTY MLASK", "GOLDEN SMACK"],
+		"go": _tajny_line("race_card"),
+		"go_btn": _tajny_line("btn_race"),
 	}
+
+
+## A line of dialogue.json "tajny_klient" ([pl, en]; ["", ""] when missing).
+func _tajny_line(tag: String) -> Array:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+	for l: Variant in d.get("tajny_klient", []):
+		if l is Array and (l as Array).size() >= 3 and l[2] is Dictionary and str((l[2] as Dictionary).get("only", "")) == tag:
+			return [str(l[0]), str(l[1])]
+	return ["", ""]
 
 
 func _run(s: Tasting, secs: float) -> void:
@@ -283,6 +296,14 @@ func _fits() -> void:
 		for lang in 2:
 			var w := Kit.text_w(TastingUi.shown(str(Tasting.say(tag)[lang]))) * (2 if tag == "card_title" else 1)
 			_expect(w <= 184 - 12, "the card's \"%s\" fits (%d of 172)" % [Tasting.say(tag)[lang], w])
+	var go := _tajny_line("race_card")
+	var go_btn := _tajny_line("btn_race")
+	for lang in 2:
+		var text := TastingUi.shown(str(go[lang]))
+		var gl: Array = TastingUi.go_lines(text, 184.0)
+		_expect(text != "" and gl.size() <= 2 and " ".join(gl).length() >= text.strip_edges().length() - 1,
+				"the race call \"%s\" fits the card in two lines (%d)" % [text, gl.size()])
+		_expect(Kit.text_w(str(go_btn[lang])) <= 96 - 8, "the race button \"%s\" fits" % go_btn[lang])
 	var skip_w := 0
 	for lang in 2:
 		skip_w = maxi(skip_w, Kit.text_w(str(Tasting.say("skip")[lang])))

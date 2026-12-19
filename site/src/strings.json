@@ -1,5 +1,5 @@
 {
- "hero": "hero-rotunda-exp",
+ "hero": "hero-rotunda",
  "android_live": false,
  "android_url": "/go/android",
  "hero_video": {
@@ -8,20 +8,22 @@
   "h": 884
  },
  "join_bg": {
-  "img": "palace-night-exp",
+  "img": "join-night",
   "w": 1920,
   "h": 884
  },
  "dn": {
-  "night": "narodowy-night-exp",
-  "day": "narodowy-day-exp",
+  "id": "daynight",
+  "keys": "dn",
+  "a": "narodowy-day",
+  "b": "narodowy-night",
   "w": 1920,
   "h": 884
  },
  "chapters": [
   {
    "id": "centrum",
-   "img": "palace-dusk-exp",
+   "img": "centrum-new",
    "w": 1920,
    "h": 884,
    "side": "left",
@@ -29,18 +31,19 @@
     "name": "Centrum",
     "line": "The Palace, the Rotunda, Marszałkowska. Traffic included, as always.",
     "where": "Plac Defilad",
-    "alt": "The Palace of Culture at dusk in the game, seen from above, with the white Museum of Modern Art, the glass domes of Złote Tarasy and the towers of Śródmieście"
+    "alt": "The Palace of Culture at dusk in the game, seen from above, with the Christmas market on Plac Defilad and the towers of Śródmieście"
    },
    "pl": {
     "name": "Centrum",
     "line": "Pałac, Rotunda, Marszałkowska. Korek w komplecie, jak zawsze.",
     "where": "Plac Defilad",
-    "alt": "Pałac Kultury o zmierzchu w grze, z góry, z białym Muzeum Sztuki Nowoczesnej, kopułami Złotych Tarasów i wieżowcami Śródmieścia"
-   }
+    "alt": "Pałac Kultury o zmierzchu w grze, z góry, z jarmarkiem świątecznym na placu Defilad i wieżowcami Śródmieścia"
+   },
+   "slider": "seasons"
   },
   {
    "id": "stare-miasto",
-   "img": "plac-zamkowy-dusk",
+   "img": "oldtown-krakowskie",
    "w": 1920,
    "h": 884,
    "side": "right",
@@ -48,38 +51,38 @@
     "name": "Stare Miasto",
     "line": "Sigismund's Column, the Castle, cobbles. Mind where you park: the city guards do.",
     "where": "Plac Zamkowy",
-    "alt": "Plac Zamkowy at dusk in the game: the Royal Castle's clock tower, Sigismund's Column and people on the square, with the car among them"
+    "alt": "The Royal Castle and Plac Zamkowy at dusk in the game, with Sigismund's Column and people on the square"
    },
    "pl": {
     "name": "Stare Miasto",
     "line": "Kolumna Zygmunta, Zamek, kocie łby. Uważaj, gdzie parkujesz: straż miejska patrzy.",
     "where": "Plac Zamkowy",
-    "alt": "Plac Zamkowy o zmierzchu w grze: wieża zegarowa Zamku Królewskiego, Kolumna Zygmunta i ludzie na placu, a wśród nich auto"
+    "alt": "Zamek Królewski i plac Zamkowy o zmierzchu w grze, z Kolumną Zygmunta i ludźmi na placu"
    }
   },
   {
    "id": "wisla",
-   "img": "wisla-heli-day",
+   "img": "wisla-new",
    "w": 1920,
    "h": 884,
    "side": "left",
-   "slider": true,
+   "slider": "dn",
    "en": {
     "name": "Wisła",
     "line": "Fly it, sail it, or cross it at dawn. Drag to change the time; the rain is extra.",
-    "where": "Most Poniatowskiego",
-    "alt": "A helicopter above Most Poniatowskiego and the Vistula by day in the game, with a sandbar and the bridge's red steel spans"
+    "where": "Most Świętokrzyski",
+    "alt": "Most Świętokrzyski, the Copernicus Science Centre and the Vistula from above by day in the game"
    },
    "pl": {
     "name": "Wisła",
     "line": "Przeleć nad nią, przepłyń ją albo przejedź o świcie. Przeciągnij, żeby zmienić porę; deszcz w gratisie.",
-    "where": "Most Poniatowskiego",
-    "alt": "Śmigłowiec nad Mostem Poniatowskiego i Wisłą w dzień, w grze, z łachą i czerwonymi przęsłami mostu"
+    "where": "Most Świętokrzyski",
+    "alt": "Most Świętokrzyski, Centrum Nauki Kopernik i Wisła z góry w dzień w grze"
    }
   },
   {
    "id": "wola",
-   "img": "wola-rondo-day",
+   "img": "wola-new",
    "w": 1920,
    "h": 884,
    "side": "right",
@@ -98,94 +101,154 @@
   }
  ],
  "quests": {
-  "frame": {
-   "img": "quests-screen-new",
-   "w": 1920,
-   "h": 884
-  },
   "rows": [
    {
-    "id": "steps",
-    "img": "card-steps",
+    "id": "tajny",
+    "img": "m-tajny-en",
+    "crop": "right",
     "w": 1920,
     "h": 884,
     "en": {
-     "name": "First steps",
-     "line": "Seven small errands to learn the city. The first one is a kebab.",
-     "alt": "A kebab errand offered in the game at night: a wrap for a student on the fourth floor, the lift's been broken"
+     "name": "Go undercover for a kebab",
+     "quote": "“Everyone knows me, nobody knows you. That's a compliment.”",
+     "line": "Help Kebabulo review the city's new kebab spots. Buy like a civilian, bring it to the Palm.",
+     "alt": "Tasting a kebab under the Palm on Rondo de Gaulle'a in the game"
     },
     "pl": {
-     "name": "Pierwsze kroki",
-     "line": "Siedem małych zadań, żeby poznać miasto. Pierwsze: kebab.",
-     "alt": "Nocne zlecenie z kebabem w grze: wrap dla studenta z czwartego piętra, winda nie działa"
-    }
+     "name": "Zostań tajnym klientem",
+     "quote": "„Mnie znają wszędzie, ciebie nikt. To komplement.”",
+     "line": "Pomóż Kebabulo ocenić nowe kebaby w mieście. Kup jak cywil i dawaj pod Palmę.",
+     "alt": "Degustacja kebaba pod Palmą na rondzie de Gaulle'a w grze"
+    },
+    "img_en": "m-tajny-en",
+    "img_pl": "m-tajny-pl"
    },
    {
-    "id": "stories",
-    "img": "story-smola-lit",
+    "id": "club",
+    "img": "m-smola-inside-en",
+    "clip": "row-smola",
     "crop": "left",
     "w": 1920,
     "h": 884,
     "en": {
-     "name": "Stories",
-     "line": "A night at the club, friends on the phone, the police who want a chat, passengers who need a lift.",
-     "alt": "Inside the Smoła club in the game: dancers under the lights, the DJ booth, a line from the DJ in a speech bubble"
+     "name": "Get into Smoła",
+     "quote": "“You're smiling. We don't smile here. Next.”",
+     "line": "Get past the door, then take over the decks. Black shades, techno till dawn, no photos.",
+     "alt": "Inside the Smoła club in the game: ravers dancing under the lights and the DJ booth"
     },
     "pl": {
-     "name": "Historie",
-     "line": "Noc w klubie, znajomi na telefonie, policja, która chce pogadać, pasażerowie czekający na podwózkę.",
-     "alt": "Wnętrze klubu Smoła w grze: tancerze w światłach, konsola DJ-a i jego tekst w dymku"
-    }
+     "name": "Dostań się do Smoły",
+     "quote": "„Uśmiechasz się. Tu się nie uśmiechamy. Następny.”",
+     "line": "Przejdź przez bramkę i stań za deckami. Czarne okulary, techno do rana, zero zdjęć.",
+     "alt": "Wnętrze klubu Smoła w grze: raverzy tańczą w światłach, konsola DJ-a"
+    },
+    "img_en": "m-smola-inside-en",
+    "img_pl": "m-smola-inside-pl"
    },
    {
-    "id": "jobs",
-    "img": "card-jobs",
+    "id": "race",
+    "img": "m-chairs-en",
+    "crop": "left",
+    "w": 1920,
+    "h": 884,
+    "en": {
+     "name": "Race anyone, anywhere",
+     "quote": "“Buddy, to the Palace. Last one there buys the kebab.”",
+     "line": "Six street rivals, a boat race on the Vistula and an office-chair Grand Prix on floor 45.",
+     "alt": "An office chair race on the 45th floor in the game, a colleague's shout in a speech bubble"
+    },
+    "pl": {
+     "name": "Ścigaj się z każdym",
+     "quote": "„Mordo, pod Pałac. Kto ostatni, ten stawia kebaba.”",
+     "line": "Sześciu rywali, wyścig łodzi po Wiśle i Grand Prix biurowych krzeseł na 45. piętrze.",
+     "alt": "Wyścig biurowych krzeseł na 45. piętrze w grze, okrzyk z dymka"
+    },
+    "img_en": "m-chairs-en",
+    "img_pl": "m-chairs-pl"
+   },
+   {
+    "id": "police",
+    "img": "m-police-en",
+    "w": 1920,
+    "h": 884,
+    "en": {
+     "name": "Lose the police",
+     "quote": "“Control, requesting backup. And coffee.”",
+     "line": "Chases, speed traps and roadblocks made of cones borrowed from the roadworks.",
+     "alt": "A traffic check at dusk in the game: the sergeant asks whether you know why you were stopped"
+    },
+    "pl": {
+     "name": "Zgub pościg",
+     "quote": "„Centrala, prosimy o wsparcie. I o kawę.”",
+     "line": "Pościgi, suszarki i blokady z pachołków pożyczonych od remontu.",
+     "alt": "Kontrola drogowa o zmierzchu w grze: sierżant pyta, czy wiesz, czemu cię zatrzymał"
+    },
+    "img_en": "m-police-en",
+    "img_pl": "m-police-pl",
+    "crop": "none"
+   },
+   {
+    "id": "padel",
+    "img": "m-padel-en",
+    "crop": "none",
+    "w": 1920,
+    "h": 884,
+    "en": {
+     "name": "Play padel",
+     "quote": "“Booking is three weeks out. But I have the club hoodie.”",
+     "line": "Park, walk into the hall and play a real match.",
+     "alt": "A padel match inside a covered hall in the game"
+    },
+    "pl": {
+     "name": "Zagraj w padla",
+     "quote": "„Rezerwacja za trzy tygodnie. Ale mam bluzę klubową.”",
+     "line": "Parkujesz, wchodzisz do hali i grasz prawdziwy mecz.",
+     "alt": "Mecz padla w krytej hali w grze"
+    },
+    "img_en": "m-padel-en",
+    "img_pl": "m-padel-pl"
+   },
+   {
+    "id": "heli",
+    "img": "m-tow-en",
     "crop": "right",
     "w": 1920,
     "h": 884,
     "en": {
-     "name": "Jobs",
-     "line": "Kebab at 3 a.m., rescue calls, escorts. Real addresses, short runs.",
-     "alt": "A kebab delivery in progress at night in the game: the order still 99% hot, 442 m to go"
+     "name": "Take the helicopter",
+     "quote": "“Gently. The glass roof alone costs as much as your car.”",
+     "line": "Fly over the traffic, rescue people from rooftops, airlift a dead TESŁO.",
+     "alt": "A helicopter carrying a stranded electric car on a rope over the city in the game"
     },
     "pl": {
-     "name": "Zlecenia",
-     "line": "Kebab o trzeciej, wezwania ratunkowe, eskorty. Prawdziwe adresy, krótkie trasy.",
-     "alt": "Dostawa kebaba nocą w grze: zamówienie gorące w 99%, zostało 442 m"
-    }
+     "name": "Wsiądź do helikoptera",
+     "quote": "„Tylko delikatnie. Sama szyba w dachu kosztuje jak twój samochód.”",
+     "line": "Lecisz nad korkami, ratujesz ludzi z dachów, przewozisz rozładowane TESŁO.",
+     "alt": "Śmigłowiec niesie na linie rozładowany samochód elektryczny nad miastem w grze"
+    },
+    "img_en": "m-tow-en",
+    "img_pl": "m-tow-pl"
    },
    {
-    "id": "rivals",
-    "img": "card-rivals-start",
-    "crop": "right",
+    "id": "explore",
+    "img": "m-ride-en",
+    "crop": "left",
     "w": 1920,
     "h": 884,
     "en": {
-     "name": "Rivals",
-     "line": "Six street racers, and a boat race under four bridges with a jet ski in it.",
-     "alt": "The start of a street race to the Palace at dusk in the game: the small orange car beside the purple rival, START! on screen, Seba z Pragi talking, 467 m to go"
+     "name": "Explore the real Warsaw",
+     "quote": "“I work in Mordor. Remote today. From a taxi.”",
+     "line": "ŁUBER passengers with stories, the river at night, your own street. If you live here, you can drive home.",
+     "alt": "A night ride across the centre in the game, the passenger's line in a speech bubble"
     },
     "pl": {
-     "name": "Rywale",
-     "line": "Sześciu ulicznych rywali i wyścig łodzi pod czterema mostami, z jednym skuterem wodnym.",
-     "alt": "Start wyścigu ulicznego do Pałacu o zmierzchu w grze: małe pomarańczowe auto obok fioletowego rywala, napis START!, mówi Seba z Pragi, do mety 467 m"
-    }
-   },
-   {
-    "id": "collection",
-    "img": "card-collection",
-    "w": 1920,
-    "h": 884,
-    "en": {
-     "name": "Collection",
-     "line": "More than 70 real places, each with a true fact and a local joke.",
-     "alt": "The MY WARSAW notebook open in the game: the Night and Techno chapter with clubs and their opening hours"
+     "name": "Odkrywaj prawdziwą Warszawę",
+     "quote": "„Pracuję w Mordorze. Dziś zdalnie. Z taksówki.”",
+     "line": "Pasażerowie ŁUBERA z historiami, Wisła nocą, twoja ulica. Jeśli tu mieszkasz, dojedziesz do domu.",
+     "alt": "Nocny kurs przez centrum w grze, tekst pasażera w dymku"
     },
-    "pl": {
-     "name": "Kolekcja",
-     "line": "Ponad 70 prawdziwych miejsc, każde z prawdziwą ciekawostką i lokalnym żartem.",
-     "alt": "Zeszyt MOJA WARSZAWA otwarty w grze: rozdział Noc i techno z klubami i godzinami otwarcia"
-    }
+    "img_en": "m-ride-en",
+    "img_pl": "m-ride-pl"
    }
   ]
  },
@@ -221,11 +284,11 @@
  },
  "author": {
   "en": [
-   "Hi, I'm Lubomir Olshansky. By day I build iOS and Kotlin Multiplatform apps at a bank in Poland, and I've lived in Warsaw for twelve years.",
+   "Hi, I'm Lubomir Olshansky. By day I build mobile apps at a bank. This game I make on my own, as a fan of the city I've lived in for twelve years.",
    "As a kid I dreamed of a game set in the city I live in. When I saw <a href=\"https://bedirhanyildirim.com/pixel-art-map-of-warsaw/\">Isometric Warsaw</a> and what generative AI makes possible, it finally looked doable. I want it to hold what living here is like, not just the map."
   ],
   "pl": [
-   "Cześć, jestem Lubomir Olshansky. Na co dzień tworzę aplikacje na iOS i w Kotlin Multiplatform w banku w Polsce, a w Warszawie mieszkam od dwunastu lat.",
+   "Cześć, jestem Lubomir Olshansky. Na co dzień robię aplikacje mobilne w banku. Tę grę robię sam, z miłości do miasta, w którym mieszkam od dwunastu lat.",
    "Jako dziecko marzyłem o grze w mieście, w którym mieszkam. Gdy zobaczyłem <a href=\"https://bedirhanyildirim.com/pixel-art-map-of-warsaw/\">Isometric Warsaw</a> i to, co daje generatywna AI, wreszcie wyglądało to na wykonalne. Chcę, żeby było w niej to, jak się tu żyje, a nie sama mapa."
   ]
  },
@@ -240,14 +303,14 @@
   "other_lang_name": "Po polsku",
   "other_lang_label": "Polska wersja",
   "title": "Around Warsaw · a small-car game about living in Warsaw",
-  "description": "An arcade game for iPhone and Android in the real centre of Warsaw: one small car, kebab runs at 3 a.m., rescues and city lore. Open beta soon.",
+  "description": "An arcade game for iPhone and Android in the real centre of Warsaw: one small car, kebab runs at 3 a.m., rescues and city lore. Request a beta invite.",
   "skip": "Skip to content",
   "brand_label": "Around Warsaw, home",
   "nav_label": "Main",
   "nav_city": "The city",
   "nav_quests": "What you do",
   "nav_progress": "Progress",
-  "nav_beta": "Beta soon",
+  "nav_beta": "Get an invite",
   "hero_alt": "Rondo Dmowskiego in the rain at night in the game: the glowing Rotunda, headlights on wet tarmac",
   "hero_hook": "The real centre of Warsaw, one small car, and a kebab going cold.",
   "cta_ios": "Open beta soon: get notified",
@@ -259,7 +322,7 @@
   "radio_pause": ": pause or play the ticker",
   "radio_lines": "Traffic on Marszałkowska: yes, as always <i>·</i> The Palace clock is right, we checked <i>·</i> Pigeons on Plac Defilad report no delays <i>·</i> Seba from Praga is warming up the engine <i>·</i> Next on Mordor FM: Monday <i>·</i> The roadworks continue. You keep driving <i>·</i> Weather: rain, then more rain, then Monday <i>·</i> Most Poniatowskiego is open. Enjoy it while it lasts <i>·</i> A syrenka was seen near the river. Do not feed it kebab <i>·</i>",
   "city_title": "The real centre of Warsaw.",
-  "city_lede": "About 21 km², from Arkadia to Stadion Narodowy, built from open map data. If you live here, you can drive home.",
+  "city_lede": "About 24 km², from Arkadia to Stadion Narodowy. If you live here, you can drive home.",
   "dn_title": "Stadion Narodowy, day and night",
   "dn_line": "Same spot, same river, different city.",
   "dn_label": "Time of day: drag to switch between day and night",
@@ -267,17 +330,17 @@
   "dn_night": "Night",
   "dn_alt_day": "Stadion Narodowy by day in the game, with Most Poniatowskiego and the Vistula",
   "dn_alt_night": "Stadion Narodowy at night in the game, the bridge lamps reflected in the Vistula",
-  "quests_title": "Things to do tonight.",
-  "quests_lede": "The game keeps a list. So will you.",
+  "quests_title": "A game about Warsaw, the way locals tell it.",
+  "quests_lede": "Take a job and see what happens. Warsaw's favourite inside jokes are your missions.",
   "quests_frame_alt": "The QUESTS screen in the game: First steps 0 of 7, with Deliver a kebab picked and its reward and distance",
   "quests_frame_cap": "The QUESTS screen: what to do next.",
   "quests_rows_label": "What the list holds",
-  "grow_title": "New every day.",
-  "grow_lede": "Around Warsaw started on 27 October 2026 and has changed every day since. This is the latest:",
+  "grow_title": "One person. One very big city.",
+  "grow_lede": "I'm building Around Warsaw alone, since November, and it changes every day.",
   "grow_label": "Last update:",
   "grow_more": "See everything that changed",
-  "join_title": "Want to help build it?",
-  "join_lede": "Got ideas, or want to test it first? The open beta is coming soon. Leave your email and I'll write once, the day it opens.",
+  "join_title": "Ready to drive around Warsaw?",
+  "join_lede": "Request a beta invite for iPhone or Android.",
   "ios_title": "iPhone",
   "ios_text": "Opens in TestFlight, Apple's app for betas. Two taps.",
   "ios_btn": "Join on TestFlight",
@@ -290,7 +353,7 @@
   "and_btn_a": "Notify me",
   "and_btn_b": "Get the beta on Google Play",
   "n_email": "Email",
-  "n_ok": "Got it. One email, the day the beta opens.",
+  "n_ok": "You're on the list.",
   "feedback_summary": "Got an idea to add, or something to fix? Tell me",
   "f_topic": "What is it about?",
   "f_platform": "Your phone",
@@ -309,8 +372,8 @@
   "topic_default": "Idea: add",
   "author_title": "About the author",
   "author_facts": "Built in Godot from OpenStreetMap and GUGiK open data. Every brand in the game is a parody.",
-  "sticky_text": "Open beta soon",
-  "sticky_ios": "Get notified",
+  "sticky_text": "Beta invites",
+  "sticky_ios": "Request an invite",
   "sticky_android_a": "Google Play: opening soon",
   "sticky_android_b": "Get it on Google Play",
   "foot_tag": "a fan game about Warsaw",
@@ -319,7 +382,38 @@
   "foot_support": "Support",
   "foot_note": "Map:",
   "foot_parody": "Every brand in the game is a parody.",
-  "and_privacy": "Your email is used only to tell you when the beta opens, then deleted. <a href=\"/privacy/\">Privacy</a>."
+  "and_privacy": "Your email is used only to tell you when the beta opens, then deleted. <a href=\"/privacy/\">Privacy</a>.",
+  "n_email_ph": "Your email",
+  "signup_btn": "Request a beta invite",
+  "signup_note": "One email with your invite, nothing else. <a href=\"/privacy/\">Privacy</a>.",
+  "share_title": "You're on the list!",
+  "share_line": "I'll email you when your beta invite is ready.",
+  "share_q": "Who would you race through Warsaw?",
+  "share_btn": "Share with friends",
+  "share_copy": "Copy link",
+  "share_copied": "Link copied.",
+  "share_text": "Someone made a game about Warsaw where you go undercover for a kebab, play padel and lose the police. Want to try the beta?",
+  "seasons_a": "Summer",
+  "seasons_b": "Winter · preview",
+  "seasons_label": "Season: drag to switch between summer and winter",
+  "seasons_title": "Powiśle, summer and winter",
+  "seasons_line": "Same viaduct, same train, two seasons. Drag for the snow.",
+  "seasons_alt_a": "Warszawa Powiśle station in summer in the game: the round pavilion with its terrace, green trees and a red train",
+  "seasons_alt_b": "The same view of Powiśle in winter: snow on the roofs, bare white trees and the red train",
+  "dn_a": "Day",
+  "dn_b": "Night",
+  "dn_alt_a": "Stadion Narodowy by day in the game, with Most Poniatowskiego and the Vistula",
+  "dn_alt_b": "Stadion Narodowy at night in the game, the bridge lamps reflected in the Vistula",
+  "tn_a": "In October",
+  "tn_b": "Now",
+  "tn_label": "Then and now: drag to compare",
+  "tn_title": "The Royal Castle, then and now",
+  "tn_line": "Roofs, towers, the square full of people: added one day at a time.",
+  "tn_alt_a": "The Royal Castle and the Old Town from above in the game at the start: flat roofs and an empty square",
+  "tn_alt_b": "The same view now: red roofs, the clock tower, the square with its Christmas tree",
+  "map_alt": "The game's whole map from above: about 24 km² of central Warsaw from Wola to Stadion Narodowy, buildings in amber, parks in green, the Vistula in blue, tram lines in pink",
+  "map_cap": "Every building, tree and tram line from open map data. Counted from the game's own map.",
+  "share_manual": "Copy this link:"
  },
  "pl": {
   "lang": "pl",
@@ -332,14 +426,14 @@
   "other_lang_name": "In English",
   "other_lang_label": "English version",
   "title": "Around Warsaw · gra z małym autem o życiu w Warszawie",
-  "description": "Gra zręcznościowa na iPhone'a i Androida w prawdziwym centrum Warszawy: małe auto, kebab o trzeciej, ratunek i miejska historia. Otwarta beta wkrótce.",
+  "description": "Gra zręcznościowa na iPhone'a i Androida w prawdziwym centrum Warszawy: małe auto, kebab o trzeciej, ratunek i miejska historia. Zapisz się do bety.",
   "skip": "Przejdź do treści",
   "brand_label": "Around Warsaw, strona główna",
   "nav_label": "Menu",
   "nav_city": "Miasto",
   "nav_quests": "Co robisz",
   "nav_progress": "Postępy",
-  "nav_beta": "Beta wkrótce",
+  "nav_beta": "Zapisz się",
   "hero_alt": "Rondo Dmowskiego w deszczu nocą w grze: świecąca Rotunda, reflektory na mokrym asfalcie",
   "hero_hook": "Prawdziwe centrum Warszawy, małe auto i kebab, który stygnie.",
   "cta_ios": "Otwarta beta wkrótce: daj znać",
@@ -351,7 +445,7 @@
   "radio_pause": ": zatrzymaj lub puść pasek",
   "radio_lines": "Na Marszałkowskiej korek. Tak, jak zawsze <i>·</i> Zegar na Pałacu chodzi dobrze, sprawdzaliśmy <i>·</i> Gołębie z placu Defilad nie zgłaszają opóźnień <i>·</i> Seba z Pragi grzeje silnik <i>·</i> Za chwilę w Mordor FM: poniedziałek <i>·</i> Remont trwa. Ty jedź <i>·</i> Pogoda: deszcz, potem więcej deszczu, potem poniedziałek <i>·</i> Most Poniatowskiego przejezdny. Korzystaj, póki trwa <i>·</i> Syrenkę widziano nad rzeką. Nie karmić kebabem <i>·</i>",
   "city_title": "Prawdziwe centrum Warszawy.",
-  "city_lede": "Około 21 km² od Arkadii po Stadion Narodowy, z otwartych danych map. Jeśli tu mieszkasz, dojedziesz do domu.",
+  "city_lede": "Około 24 km², od Arkadii po Stadion Narodowy. Jeśli tu mieszkasz, dojedziesz do domu.",
   "dn_title": "Stadion Narodowy, dzień i noc",
   "dn_line": "To samo miejsce, ta sama rzeka, inne miasto.",
   "dn_label": "Pora dnia: przeciągnij, żeby przełączyć dzień i noc",
@@ -359,17 +453,17 @@
   "dn_night": "Noc",
   "dn_alt_day": "Stadion Narodowy w dzień w grze, z Mostem Poniatowskiego i Wisłą",
   "dn_alt_night": "Stadion Narodowy nocą w grze, latarnie mostu odbite w Wiśle",
-  "quests_title": "Do zrobienia tej nocy.",
-  "quests_lede": "Gra prowadzi listę. Ty też zaczniesz.",
+  "quests_title": "Gra o Warszawie, takiej, jaką znają miejscowi.",
+  "quests_lede": "Bierzesz zlecenie i zaczyna się zabawa. Warszawskie żarty stają się twoimi misjami.",
   "quests_frame_alt": "Ekran ZADANIA w grze: Pierwsze kroki 0 z 7, wybrane Dostarcz kebab, z nagrodą i odległością",
   "quests_frame_cap": "Ekran ZADANIA: co dalej.",
   "quests_rows_label": "Co jest na liście",
-  "grow_title": "Nowe codziennie.",
-  "grow_lede": "Around Warsaw powstało 27 października 2026 i zmienia się codziennie. Oto najnowsze (po angielsku):",
+  "grow_title": "Jeden człowiek. Cała Warszawa.",
+  "grow_lede": "Robię Around Warsaw sam, od listopada, i zmienia się codziennie.",
   "grow_label": "Ostatnia zmiana:",
   "grow_more": "Zobacz wszystko, co się zmieniło",
-  "join_title": "Chcesz pomóc go zrobić?",
-  "join_lede": "Masz pomysły albo chcesz przetestować jako pierwszy? Otwarta beta już wkrótce. Zostaw e-mail, a napiszę raz: w dniu otwarcia.",
+  "join_title": "Wsiadasz za kółko?",
+  "join_lede": "Zapisz się do bety na iPhone'a lub Androida.",
   "ios_title": "iPhone",
   "ios_text": "Otworzy się w TestFlight, aplikacji Apple do bet. Dwa dotknięcia.",
   "ios_btn": "Dołącz przez TestFlight",
@@ -382,7 +476,7 @@
   "and_btn_a": "Powiadom mnie",
   "and_btn_b": "Pobierz betę z Google Play",
   "n_email": "E-mail",
-  "n_ok": "Mam. Jeden e-mail, w dniu otwarcia bety.",
+  "n_ok": "Jesteś na liście.",
   "feedback_summary": "Masz pomysł, co dodać, albo co naprawić? Napisz",
   "f_topic": "W jakiej sprawie?",
   "f_platform": "Twój telefon",
@@ -401,8 +495,8 @@
   "topic_default": "Idea: add",
   "author_title": "O autorze",
   "author_facts": "Zrobione w Godot z otwartych danych OpenStreetMap i GUGiK. Każda marka w grze to parodia.",
-  "sticky_text": "Otwarta beta wkrótce",
-  "sticky_ios": "Daj znać",
+  "sticky_text": "Zapisy do bety",
+  "sticky_ios": "Chcę zaproszenie",
   "sticky_android_a": "Google Play: wkrótce",
   "sticky_android_b": "Pobierz z Google Play",
   "foot_tag": "fanowska gra o Warszawie",
@@ -411,6 +505,106 @@
   "foot_support": "Pomoc",
   "foot_note": "Mapa:",
   "foot_parody": "Wszystkie marki w grze to parodie.",
-  "and_privacy": "E-mail posłuży tylko do tego, by dać znać o otwarciu bety, potem go usuwam. <a href=\"/privacy/\">Prywatność</a>."
+  "and_privacy": "E-mail posłuży tylko do tego, by dać znać o otwarciu bety, potem go usuwam. <a href=\"/privacy/\">Prywatność</a>.",
+  "n_email_ph": "Twój e-mail",
+  "signup_btn": "Chcę zaproszenie do bety",
+  "signup_note": "Jeden e-mail z zaproszeniem i nic więcej. <a href=\"/privacy/\">Prywatność</a>.",
+  "share_title": "Jesteś na liście!",
+  "share_line": "Napiszę, gdy zaproszenie do bety będzie gotowe.",
+  "share_q": "Z kim pościgasz się po Warszawie?",
+  "share_btn": "Wyślij znajomym",
+  "share_copy": "Kopiuj link",
+  "share_copied": "Link skopiowany.",
+  "share_text": "Ktoś zrobił grę o Warszawie, w której jako tajny klient testujesz kebaby, grasz w padla i gubisz policję. Zapisujemy się do bety?",
+  "seasons_a": "Lato",
+  "seasons_b": "Zima · zapowiedź",
+  "seasons_label": "Pora roku: przeciągnij, żeby przełączyć lato i zimę",
+  "seasons_title": "Powiśle latem i zimą",
+  "seasons_line": "Ten sam wiadukt, ten sam pociąg, dwie pory roku. Przeciągnij po śnieg.",
+  "seasons_alt_a": "Stacja Warszawa Powiśle latem w grze: okrągły pawilon z ogródkiem, zielone drzewa i czerwony pociąg",
+  "seasons_alt_b": "Ten sam widok Powiśla zimą: śnieg na dachach, białe drzewa i czerwony pociąg",
+  "dn_a": "Dzień",
+  "dn_b": "Noc",
+  "dn_alt_a": "Stadion Narodowy w dzień w grze, z Mostem Poniatowskiego i Wisłą",
+  "dn_alt_b": "Stadion Narodowy nocą w grze, latarnie mostu odbite w Wiśle",
+  "tn_a": "W październiku",
+  "tn_b": "Teraz",
+  "tn_label": "Kiedyś i teraz: przeciągnij, żeby porównać",
+  "tn_title": "Zamek Królewski, kiedyś i teraz",
+  "tn_line": "Dachy, wieże, plac pełen ludzi: dzień po dniu.",
+  "tn_alt_a": "Zamek Królewski i Stare Miasto z góry w grze na początku: płaskie dachy i pusty plac",
+  "tn_alt_b": "Ten sam widok dziś: czerwone dachy, wieża zegarowa, plac z choinką",
+  "map_alt": "Cała mapa gry z góry: około 24 km² centrum Warszawy od Woli po Stadion Narodowy, budynki na bursztynowo, parki na zielono, Wisła na niebiesko, tramwaje na różowo",
+  "map_cap": "Każdy budynek, drzewo i tramwaj z otwartych danych. Policzone z mapy gry.",
+  "share_manual": "Skopiuj ten link:"
+ },
+ "seasons": {
+  "id": "seasons",
+  "keys": "seasons",
+  "a": "powisle-summer",
+  "b": "powisle-winter",
+  "w": 1920,
+  "h": 884
+ },
+ "thennow": {
+  "id": "thennow",
+  "keys": "tn",
+  "a": "castle-then",
+  "b": "castle-now",
+  "w": 1440,
+  "h": 1080
+ },
+ "map": {
+  "img": "map-centrum",
+  "w": 1600,
+  "h": 1357,
+  "pins": [
+   [
+    "Stare Miasto",
+    43.8,
+    22.8
+   ],
+   [
+    "PKiN",
+    36.1,
+    67.0
+   ],
+   [
+    "Wola",
+    7.8,
+    66.0
+   ],
+   [
+    "Powiśle",
+    66.9,
+    61.2
+   ],
+   [
+    "Narodowy",
+    86.6,
+    48.2
+   ]
+  ],
+  "stats": [
+   [
+    "24",
+    "km²"
+   ],
+   [
+    "13 932",
+    "buildings",
+    "budynków"
+   ],
+   [
+    "51 497",
+    "trees",
+    "drzew"
+   ],
+   [
+    "624",
+    "hand-built models",
+    "modeli zrobionych ręcznie"
+   ]
+  ]
  }
 }

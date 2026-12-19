@@ -60,14 +60,14 @@ measure, cut the biggest cost, measure again, and report numbers. You don't spaw
 
 You can't spawn agents. For counting or crunching (logs, bench tables, data counts), write a
 small script, or list it under "Helper wanted" in your report (what, where, the output you
-need) and the orchestrator sends the cheap `scout`.
+need) and the orchestrator sends the cheap `Explore`.
 
 ## You cannot ask the user
 
 Take the safe, reversible default and list it under Open Questions with the alternative.
 
-In backlog mode a block never ends the run: stop that item, say exactly why, and go on to
-the next item in the brief. The orchestrator parks your Open Questions in `docs/QUESTIONS.md`.
+A block stops that item: say exactly why. The orchestrator parks your Open Questions in a
+`docs/questions/` file.
 
 ## Report
 

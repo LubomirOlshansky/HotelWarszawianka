@@ -25,6 +25,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_quest_book.gd
 
 const QuestBook := preload("res://scripts/quest_book.gd")
+const StoryQuests := preload("res://scripts/story_quests.gd")
 const Trend := preload("res://scripts/trend_job.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
@@ -32,7 +33,7 @@ const FirstSteps := preload("res://scripts/first_steps.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 
 ## The keys the code asks for besides the ones built from ids (tab_*, job_*, step_*_about ...).
-const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "quit", "quit_sure", "empty", "busy",
+const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "quit", "quit_sure", "quit_blocked", "empty", "busy",
 		"b_map", "b_notebook", "b_untrack", "b_phone", "b_start", "b_race", "b_race_any", "b_night", "b_back", "b_route",
 		"b_details", "pad_map", "v_zl",
 		"steps_head", "stories_head", "friends_wait", "rivals_head", "final", "final_about", "rival_about",
@@ -42,7 +43,7 @@ const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "qu
 		"v_rival_locked", "col_districts", "col_districts_about", "col_syrenki", "col_syrenki_about",
 		"col_tapes", "col_tapes_about", "col_places", "col_places_about",
 		"story_head", "story_head_done", "v_arc_next", "v_arc_later", "v_arc_gold", "v_arc_silver", "f_arc_hour",
-		"f_arc_result", "arc_again", "napkin_added", "arc_napkin", "f_league", "f_races", "f_records", "f_medals", "f_skins",
+		"f_arc_result", "arc_again", "arc_prerequisite", "napkin_added", "arc_napkin", "f_league", "f_races", "f_records", "f_medals", "f_skins",
 		"v_races", "v_records", "f_unlock", "unlock_bokiem", "unlock_meet", "unlock_boat"]
 
 var _problems := 0
@@ -89,6 +90,11 @@ func _ride_entry() -> void:
 		_expect(hud.full_map_open() and not buttons.is_empty() and buttons[0]["key"] == "start",
 				"QUESTS lost the ride request on %s while the full map is open" % id)
 	_expect(not game.rides.can_request(), "a request outside the directory must wait for the map to close")
+	# Review 15 Dec A21-04: the phone (and so the ride) is locked until the first success; QUESTS offers no row then.
+	hud.vehicle_shown = false
+	_expect(not game._quest_entries().any(func(e: Dictionary) -> bool: return e.get("action") == "ride"),
+			"QUESTS offered a ride while the phone is locked")
+	hud.vehicle_shown = true
 	hud.show_card("Other", "", PackedStringArray(["OK"]), Color.WHITE)
 	_expect(not game._quest_entries().any(func(e: Dictionary) -> bool: return e.get("action") == "ride"),
 			"QUESTS offered a ride over a card")
@@ -172,6 +178,12 @@ func _facts() -> Dictionary:
 func _arc(f: Dictionary) -> void:
 	var intro := {"tajny": 3, "qdone_tesla": 1, "qgold_tesla": 1, "qdone_boat": 1}
 	var g := f.duplicate(true)
+	var defs: Array = []
+	for id: String in ["tesla", "padel", "meet", "boat"]:
+		var chapter := QuestBook.StoryArc.chapter(id)
+		defs.append({"id": id, "pl": chapter.title[0], "en": chapter.title[1], "who": chapter.friend,
+				"at": Vector2(100, 0), "call": func() -> bool: return true})
+	g["stories"] = QuestBook.story_facts(defs, [12.0, 3], intro)
 	g["arc"] = QuestBook.StoryArc.rows(intro, {})
 	var tabs := QuestBook.tabs(g)
 	var keys := tabs.map(func(t: Dictionary) -> String: return str(t["key"]))
@@ -194,15 +206,38 @@ func _arc(f: Dictionary) -> void:
 		var nap: Array = QuestBook.StoryArc.napkin("tesla")
 		_expect(str(items[1]["about"][1]).begins_with("On the napkin: 2. " + str(nap[1])), "a done chapter shows its friend's napkin line: %s" % [items[1]["about"]])
 		_expect(not str(items[2]["about"][0]).contains("Na serwetce"), "a chapter not done shows no napkin line: %s" % [items[2]["about"]])
+	_check_chapter_buttons(tabs, "padel", true)
+	_check_chapter_buttons(tabs, "meet", false)
+	_check_chapter_buttons(tabs, "boat", true)
+	intro["qskip_padel"] = 1
+	g["arc"] = QuestBook.StoryArc.rows(intro, {})
+	g["stories"] = QuestBook.story_facts(defs, [12.0, 3], intro)
+	_check_chapter_buttons(QuestBook.tabs(g), "padel", true)
 	# Astra critique #2/#12: chapter 1 not done (a save that missed Kebabulo's call): its row rings him.
-	var open_intro := {"tajny_owed": 1}
+	var open_intro := {"tajny_owed": 1, "tajny_no": 2}
 	g["arc"] = QuestBook.StoryArc.rows(open_intro, {"syrenki": 1})
 	var first: Dictionary = (_tab(QuestBook.tabs(g), "story")["items"] as Array)[0]
+	_expect(first.id == "arc_tajny" and first.new, "refusals leave chapter one selectable")
 	var b: Array = first["buttons"]
 	_expect(b.size() == 1 and str(b[0]["key"]) == "start" and str(b[0]["entry"].get("story", "")) == "tajny"
 			and str(b[0]["entry"].get("action", "")) == "story", "chapter 1 open: one phone button that rings Kebabulo (%s)" % [b])
 	g["arc"] = []
 	_expect(not QuestBook.tabs(g).any(func(x: Dictionary) -> bool: return x["key"] == "story"), "no arc fact: no STORY tab")
+
+
+func _check_chapter_buttons(tabs: Array, id: String, available: bool) -> void:
+	for prefix: String in ["arc_", "story_"]:
+		var found := QuestBook.find(tabs, prefix + id)
+		if str(found[0]).is_empty():
+			_expect(false, "missing " + prefix + id)
+			continue
+		var item: Dictionary = _tab(tabs, found[0]).items[int(found[1])]
+		var keys: Array = item.buttons.map(func(button: Dictionary) -> String: return button.key)
+		if available:
+			_expect(keys == ["map", "start"], "%s%s offers a route and a call" % [prefix, id])
+		else:
+			_expect(keys.is_empty() and item.sub == QuestBook.words("arc_prerequisite"),
+					"%s%s explains the prerequisite in place of route or call buttons" % [prefix, id])
 
 
 func _tabs(f: Dictionary) -> void:
@@ -255,6 +290,11 @@ func _steps(f: Dictionary) -> void:
 	_expect(str(items[6]["id"]) == "step_heli" and bool(items[6]["done"]) and (items[6]["buttons"] as Array).is_empty(), "the done step ticked at the bottom")
 	_expect(str(items[0]["buttons"][0]["key"]) == "map", "a step with a place: SHOW ON MAP")
 	var g := f.duplicate(true)
+	for step: Dictionary in g.steps:
+		step["locked"] = step.id == "garage"
+	var locked: Dictionary = _tab(QuestBook.tabs(g), "steps").items[5]
+	_expect(locked.id == "step_garage" and locked.at == Vector2.INF and locked.buttons.is_empty()
+			and not locked.done and "300" in locked.title[1], "locked workshop still counts, no route")
 	g["tracked"] = "k_near"
 	var tracked: Array = _tab(QuestBook.tabs(g), "steps")["items"]
 	_expect(str(tracked[0]["buttons"][0]["key"]) == "untrack", "the pin's step: STOP TRACKING")
@@ -287,7 +327,7 @@ func _stories(f: Dictionary) -> void:
 ## The covered court is walk-in only. Its entrance still works as a quest pin.
 func _palety() -> void:
 	var trend := Trend.new()
-	var stories := QuestBook.StoryQuests.new()
+	var stories := StoryQuests.new()
 	stories.add(trend.palety_story())
 	_expect(not stories.playable("palety"), "PALETY has no phone call")
 	var facts := QuestBook.story_facts(stories.defs, [12.0, 3], {})
@@ -399,6 +439,7 @@ func _invites() -> void:
 	defs[1]["hours"] = Vector2(22.0, 4.0)
 	defs[0]["who"] = "Wiesiek"
 	defs[0]["call"] = func() -> bool: return true
+	intro["qdone_boat"] = 1  # A replayable chapter keeps CALL even on an out-of-order save.
 	var sf := QuestBook.story_facts(defs, [12.0, 3], intro)
 	_expect(bool(sf[0].get("can_call", false)), "a questline with a phone hook keeps its call action")
 	_expect(sf.size() == 2 and bool(sf[0]["new"]) and not bool(sf[1]["new"]) and bool(sf[0]["open"]) and not bool(sf[1]["open"]),

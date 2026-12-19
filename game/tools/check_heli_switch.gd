@@ -77,6 +77,7 @@ func _run() -> void:
 	_map_jump(bad)
 	_notebook_height(bad)
 	_vehicle_handoff(bad)
+	await _opening_skip_takeoff(bad)
 	if bad.is_empty():
 		print("check_heli_switch: OK")
 		quit(0)
@@ -84,6 +85,62 @@ func _run() -> void:
 		for b in bad:
 			print("check_heli_switch: " + b)
 		quit(1)
+
+
+## On the same HUD, HELI goes from locked to taking off after Tajny is skipped and Bartek deferred.
+func _opening_skip_takeoff(bad: Array[String]) -> void:
+	var game := Main.new()
+	var rig := Node3D.new()
+	root.add_child(rig)
+	var hud := Hud.new()
+	game.hud = hud
+	game.car = Main.Car.new()
+	game.heli = Heli.new()
+	game.map = LandingMap.new()
+	game.wallet = Main.Wallet.new()
+	game.wallet.persistent = false
+	Main.First10.prepare_career(game.wallet)
+	game.wallet.intro[Main.Wallet.FIRST_WIN_KEY] = Main.Wallet.FIRST_WIN_SKIPPED
+	for node: Node in [hud, game.car, game.heli, game.map]:
+		rig.add_child(node)
+	game.car.set_physics_process(false)
+	game.heli.process_mode = Node.PROCESS_MODE_DISABLED
+	var guide := Main.First10.new()
+	guide.wallet = game.wallet
+	guide.hud = hud
+	guide.setup(false)
+	var opening := Main.TajnyKlient.new()
+	opening.active = true
+	guide.link_tajny(opening)
+	var stories := Main.StoryQuests.new()
+	stories.wallet = game.wallet
+	stories.hud = hud
+	stories.opening_available = Main.First10.phone_available.bind(game.wallet)
+	stories.tester_skip = func() -> bool: return true
+	stories.bind_opening(opening.call_now)
+	stories.add({"id": "tesla", "call": func() -> bool: return true})
+	hud.vehicle_pressed.connect(game._toggle_vehicle)
+	hud._on_vehicle_pressed()
+	if game.flying or not hud._vehicle_locked:
+		bad.append("HELI should be locked before chapter one is skipped")
+	var id := Main.First10.StoryArc.TAJNY_KEY
+	if stories.skip_current(id, stories.skip_attempt(id)):
+		await process_frame
+		if hud.card_is(stories):
+			hud._press_card(1)
+		else:
+			bad.append("the confirmed skip should offer the next chapter")
+		hud._on_vehicle_pressed()
+		if not game.flying or hud._vehicle_locked or hud.messages.opening_active:
+			bad.append("HELI should take off immediately after skipping Tajny and deferring Bartek")
+	else:
+		bad.append("a confirmed, eligible Tajny skip should commit")
+	stories.free()
+	guide.free()
+	opening.free()
+	game.wallet.free()
+	game.free()
+	rig.free()
 
 
 ## A move on the full map invalidates the landing check made before the move.
@@ -211,6 +268,10 @@ func _fotka_water(game: Main, bad: Array[String]) -> void:
 	var car: Main.Car = game.car
 	var bank := Transform3D(Basis(Vector3.UP, 0.5), Vector3(80.0, 0.0, 5.0))
 	game.wallet = Main.Wallet.new()
+	car._nitro_burn = 3.0  # review 13 Dec: a map jump ends the burn
+	car.relocate(bank)
+	if car._nitro_burn != 0.0:
+		bad.append("nitro keeps burning after a relocate")
 	for close_before_tow: bool in [true, false]:
 		car.relocate(bank)
 		game._water_frame(DT)

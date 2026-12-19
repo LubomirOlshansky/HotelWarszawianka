@@ -60,7 +60,21 @@ var _problems: Array[String] = []
 var _trace := false
 
 
+## Hunt 14 Dec B02: the stop assist must not brake the race car towards the finish.
+func _no_assist_in_race() -> void:
+	var tk: Object = TajnyKlient.new()
+	tk._target = Vector3(10.0, 0.0, 10.0)
+	tk.stage = TajnyKlient.Stage.TO_PALM
+	if tk.stop_spot() != Vector3(10.0, 0.0, 10.0):
+		_problems.append("the stop assist keeps its ring on the way to the Palm")
+	tk.stage = TajnyKlient.Stage.RACE
+	if tk.stop_spot() != Vector3.INF:
+		_problems.append("the stop assist brakes the race car towards the finish (hunt 14 Dec B02)")
+	tk.free()
+
+
 func _initialize() -> void:
+	_no_assist_in_race()
 	await process_frame
 	_trace = "--trace" in OS.get_cmdline_user_args()
 	var b := RaceBench.new()

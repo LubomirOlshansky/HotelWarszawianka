@@ -18,9 +18,10 @@ sectors/split.stamp (the SHA-256 of what it read) and bake_city.gd writes sector
 (the split's digest and the SHA-256 of the maps and scripts it builds from); a stamp that
 doesn't match today's files is a WARN (stale: re-run, see docs/DEVELOPMENT.md "Sectors and streaming").
 
---fresh: only the derived files, quietly: exit 0 when the split and the prebuilt sectors are
+--fresh[ --barriers=LOOK]: only the derived files, quietly: exit 0 when the split and the prebuilt sectors are
 there and match their inputs, 3 when either is missing or stale (tools/setup_map.sh
---if-needed and tools/verify.sh use it).
+--if-needed and tools/verify.sh use it). With --barriers=typed a city stamped with another walls
+look counts as stale (tools/export_android.sh --skip-city).
 
 --inputs: no map needed. Follows game/tools/bake_city.gd through the scripts it reaches (res://
 paths, `extends`, class_name uses, comments left out) and fails when a reached script, or a
@@ -126,8 +127,12 @@ from bake_sectors import apply_lot_edits
 # median noses and nose kerbs that road_smooth had laid on roads and footways under the Poniatowski
 # and Gdański viaducts for the trams up on the deck are gone, so tram_xings 116, tram_noses 34 and
 # kerbs 9500 are recorded. Before: 129 / 46 / 9512.
-EXPECTED = {"trees3d": 308982, "pois": 7527, "trees3d_crown": 51497, "parked": 21560,
-            "surfaces": 1618, "markings": 13110, "symbols": 3827, "lamps": 11572,
+# Plac Bankowy car park (2026-12-15, tools/bankowy_ground.py + road_objects.json bankowy_carpark):
+# 43 authored parking bays replace 8 old west-row cars (+35 cars = +140 values: parked 21560 -> 21700),
+# 117 markings (bay lines, hatched borders/islands, edge lines: 13110 -> 13227) and 11 turn arrows
+# (symbols 3827 -> 3838).
+EXPECTED = {"trees3d": 308982, "pois": 7527, "trees3d_crown": 51497, "parked": 21700,
+            "surfaces": 1618, "markings": 13227, "symbols": 3838, "lamps": 11572,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # City objects plan step 5 (2026-11-14, tools/object_types.py): the share of fence metres whose type
 # is only the default (`tc: default`) may only go down. The pass run on this map without OSM context
@@ -207,7 +212,8 @@ def main() -> int:
     if "--inputs" in sys.argv[1:]:
         return inputs_check()
     if "--fresh" in sys.argv[1:]:
-        state = freshness()
+        look = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--barriers=")), "")
+        state = freshness(look)
         print("derived map files: %s" % state[1])
         return 0 if state[0] == "OK" else 3
     for arg in sys.argv[1:]:
@@ -259,6 +265,7 @@ def main() -> int:
     barrier_gates(data, report)
     deck_refs(data, report)
     roof_parts_check(data, report)
+    bankowy_routes(data, report)
 
     if gugik_missing():
         report("WARN", "GUGiK outputs", "missing: %s: run tools/setup_map.sh --full (it needs GUGiK's raw data in "
@@ -312,6 +319,67 @@ def barrier_types(data, report):
     for kind in kinds:
         rows = sorted(((ty, m) for (k, ty), m in metres.items() if k == kind), key=lambda r: -r[1])
         print("     %s km by type: %s" % (kind, ", ".join("%s %.1f" % (ty, m / 1000) for ty, m in rows)))
+
+
+# Plac Bankowy's lane graph (2026-12-16, PR #1643): the car park's arrows give three approach edges turn
+# codes (tools/bankowy_ground.py, read by lane_links). Traffic and routes must still pass through the square.
+BANKOWY_NORTH = (-1448.4, -969.4)    # the square's north entry node (Plac Bankowy from Solidarności)
+BANKOWY_ELEKTORALNA = (-1405.2, -919.2)   # the Marszałkowska/Elektoralna junction node
+
+
+def bankowy_routes(data, report):
+    """A route through Plac Bankowy exists (north entry to Elektoralna's far end and on to Marszałkowska
+    south; Elektoralna back to Marszałkowska), every approach edge is linked on to an edge that starts at
+    its end node, and no node on the square dead-ends."""
+    g = data.get("graph") or {}
+    nodes, edges = g.get("nodes", []), g.get("edges", [])
+    if not edges:
+        return
+
+    def node(xz):
+        return min(range(len(nodes) // 2), key=lambda i: (nodes[2 * i] - xz[0]) ** 2 + (nodes[2 * i + 1] - xz[1]) ** 2)
+
+    north, junction = node(BANKOWY_NORTH), node(BANKOWY_ELEKTORALNA)
+    out = {}
+    for e in edges:
+        out.setdefault(e["a"], []).append(e["b"])
+
+    def reach(start):
+        seen, todo = {start}, [start]
+        while todo:
+            for b in out.get(todo.pop(), ()):
+                if b not in seen:
+                    seen.add(b)
+                    todo.append(b)
+        return seen
+
+    problems = []
+    from_north = reach(north)
+    # Elektoralna's far end: the node the junction's Elektoralna edge leads to
+    far = [e["b"] for e in edges if e["a"] == junction and e.get("name") == "Elektoralna"]
+    south = [e["b"] for e in edges if e["a"] == junction and e.get("name") == "Marszałkowska"]
+    if not far or not south:
+        problems.append("the Marszałkowska/Elektoralna junction lost an exit")
+    else:
+        if far[0] not in from_north:
+            problems.append("no route from the square's north entry to Elektoralna")
+        if south[0] not in from_north:
+            problems.append("no route from the square's north entry to Marszałkowska south")
+        if south[0] not in reach(far[0]):
+            problems.append("no route from Elektoralna to Marszałkowska south")
+    inn = set()
+    for e in edges:
+        inn.add(e["b"])
+    for e in edges:
+        if e.get("name") != "Plac Bankowy":
+            continue
+        if e["b"] not in out:
+            problems.append("Plac Bankowy edge %d dead-ends" % edges.index(e))
+        for lk in ([e["lk"]] if e.get("lk") and not isinstance(e["lk"][0], list) else e.get("lk", [])):
+            tgt = edges[lk[0]]
+            if tgt["a"] != e["b"]:
+                problems.append("a link of a Plac Bankowy edge leads to an edge that does not start at its end")
+    report("OK" if not problems else "FAIL", "bankowy routes", "; ".join(problems) or "the north entry reaches Elektoralna and Marszałkowska, no dead ends")
 
 
 def deck_refs(data, report, cell=20.0):
@@ -452,12 +520,19 @@ def split_state():
     return "OK", "made from today's %s" % ", ".join(sorted(now)), stamp.get("digest", "")
 
 
+def look_mismatch(stamp, look):
+    """"" when a city.stamp matches the walls look asked for (or none is asked), else what differs."""
+    if look and stamp.get("barrier_look") != look:
+        return "walls look (%s, not %s)" % (stamp.get("barrier_look", "unstamped"), look)
+    return ""
+
+
 def removed_inputs(stamped, current):
     """The inputs a city.stamp lists that the tree no longer has."""
     return sorted(set(stamped) - set(current))
 
 
-def city_state(keys, split_digest):
+def city_state(keys, split_digest, look=""):
     """("OK" | "MISSING" | "STALE", detail) for the prebuilt sectors, index.res, proxies.scn."""
     if not os.path.isfile(os.path.join(MAP, "grounds.bin")):
         return "MISSING", "missing: grounds.bin (run python3 -I tools/bake_ground_mix.py with raw OSM)"
@@ -477,6 +552,11 @@ def city_state(keys, split_digest):
     changed += ["%s (removed)" % p for p in removed_inputs(stamp.get("inputs", {}), city_inputs())]
     if split_digest and stamp.get("split") != split_digest:
         changed.insert(0, "the sector split")
+    # --barriers=LOOK: a city baked in another walls look is not the one asked for (Codex review
+    # 2026-12-17, platform #1: Android's --skip-city reused the iOS city with panel fences).
+    mismatch = look_mismatch(stamp, look)
+    if mismatch:
+        changed.insert(0, mismatch)
     if changed:
         return "STALE", "built from another %s: %s" % (", ".join(changed[:4]), rebuild)
     return "OK", "%d sector scenes, index.res and proxies.scn built from today's split, maps and scripts" % len(keys)
@@ -613,6 +693,11 @@ def inputs_check():
         print("check_map_data: FAIL: %s's map-derived cache key doesn't hash these city inputs (add them to "
               "its hashFiles list): %s" % (wf, ", ".join(uncovered)))
         failed += 1
+    # The walls look is part of a city's freshness when one is asked for (Codex review 2026-12-17).
+    if look_mismatch({"barrier_look": "panels"}, "typed") == "" or look_mismatch({}, "typed") == "" \
+            or look_mismatch({"barrier_look": "typed"}, "typed") != "" or look_mismatch({"barrier_look": "panels"}, "") != "":
+        print("check_map_data: FAIL: --barriers=LOOK must call a city of another look stale and ask nothing without it")
+        failed += 1
     # The guards themselves (Codex review 2026-12-12): a key split over lines is still read, a key
     # that cannot be read is a gap, a street-block file is a city input, a deleted input is stale.
     split_key = "key=map-derived-${{ hashFiles(\n 'game/scripts/**'\n)}}"
@@ -639,8 +724,8 @@ def gugik_missing():
     return [f for f in GUGIK_DERIVED if not os.path.exists(os.path.join(MAP, f))]
 
 
-def freshness():
-    """--fresh: the GUGiK outputs, the split, then the prebuilt sectors."""
+def freshness(look=""):
+    """--fresh: the GUGiK outputs, the split, then the prebuilt sectors (baked in walls look `look`, when given)."""
     if gugik_missing():
         return "MISSING", "missing: %s: run tools/setup_map.sh --full (it needs GUGiK's raw data)" % ", ".join(gugik_missing())
     state, detail, digest = split_state()
@@ -651,7 +736,7 @@ def freshness():
     missing = [k for k in keys if not os.path.exists(os.path.join(MAP, "sectors", "%d_%d.json" % k))]
     if not keys or missing:
         return "MISSING", "sector files missing: " + SETUP
-    state, detail = city_state(keys, digest)
+    state, detail = city_state(keys, digest, look)
     return state, ("split OK; " if state == "OK" else "") + detail
 
 

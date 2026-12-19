@@ -1068,13 +1068,12 @@ static func _metro_post(st: SurfaceTool, xf: Transform3D, steel: Color) -> void:
 ## Metro Ratusz-Arsenał's entrances (F's photos, 2026-11-07), local frame as add_metro_entrance's
 ## (open front -z, the stairs down towards +z; the treads and the handrail are already drawn):
 ##  - "pavilion": the glass escalator pavilion by the tram stop: a 9.6 m glass box on a pale stone
-##    base, steel mullions every 1.2 m, a flat white roof with a thin overhang, the glazing lit at
-##    night, the escalator's dark band and rails down the middle, stone cheek walls at the open
+##    base, steel mullions every 1.2 m, a sloped glass lean-to roof on steel rafters, the glazing lit at
+##    night,  the escalator's dark band and rails down the middle, stone cheek walls at the open
 ##    mouth, three white globe lamps on posts along its side and the roundel on a pole;
-##  - "stone": an M1 entrance: a tall block of pale travertine on the right of the stairs, low stone
-##    parapets with a steel rail, and a white cantilevered canopy over the mouth with the yellow
-##    roundel on its front;
-##  - "stone_steps": an open stairwell between stone walls with a steel rail on top, a stone pylon at
+##  - "stone": an M1 entrance: a low stone rim (0.44 m) round the stairs with shrub beds (no lift towers: F, 2026-12-17, one stood on the tram track), and a white cantilevered canopy over the mouth with the yellow roundel (F, 2026-12-17:
+##    "low fence and bushes", no tall grey walls);
+##  - "stone_steps": an open stairwell in a low stone rim with shrub beds, a stone pylon at
 ##    the front corner carrying a station plan and the roundel on its pole.
 ## These forms carry no red M post (the roundel is their sign). Stays in the sector's one mesh.
 ## 250-700 triangles.
@@ -1101,8 +1100,13 @@ static func _metro_ratusz(st: SurfaceTool, xf: Transform3D, form: String) -> voi
 			_xbox(st, xf, Vector3(0, 2.05, 6.95), Vector3(3.5, 2.3, 0.04), glass, LIT_WINDOW)
 			# The front's frame and the flat white roof over everything.
 			_xbox(st, xf, Vector3(0, 3.05, -2.6), Vector3(3.6, 0.3, 0.1), steel)
-			_xbox(st, xf, Vector3(0, 3.35, 2.2), Vector3(4.0, 0.22, 10.2), white)
-			_xbox(st, xf, Vector3(0, 3.22, 2.2), Vector3(3.7, 0.06, 9.9), Color("#d8dadc"), LIT_WINDOW)
+			# The roof is a sloped glass lean-to on a steel frame (3D Tiles), low on the -x side.
+			_xbeam(st, xf, Vector3(-1.95, 3.12, 2.2), Vector3(1.95, 3.58, 2.2), 10.2, 0.08, glass, LIT_WINDOW)
+			for z: float in [-2.9, -0.5, 1.9, 4.3, 6.7]:
+				_xbeam(st, xf, Vector3(-2.0, 3.1, z), Vector3(2.0, 3.6, z), 0.1, 0.1, steel)
+			# The two long edge beams sit on the glass's own edges (low side -x, high side +x).
+			_xbox(st, xf, Vector3(-1.95, 3.12, 2.2), Vector3(0.12, 0.12, 10.3), white)
+			_xbox(st, xf, Vector3(1.95, 3.58, 2.2), Vector3(0.12, 0.12, 10.3), white)
 			# The escalator: a dark band and two rails down the middle, under the treads' handrail.
 			_xbox(st, xf, Vector3(0.55, 0.05, 1.0), Vector3(0.9, 0.04, 6.0), Color("#26282c"))
 			for x: float in [0.1, 1.0]:
@@ -1114,29 +1118,43 @@ static func _metro_ratusz(st: SurfaceTool, xf: Transform3D, form: String) -> voi
 			_xbox(st, xf, Vector3(-2.4, 1.7, -2.9), Vector3(0.1, 3.4, 0.1), steel)
 			_metro_roundel(st, xf, Vector3(-2.4, 3.3, -2.9), 0.42, [-1.0, 1.0])
 		"stone":
-			# The travertine block on the right, the parapets, the white canopy with the roundel.
-			_xbox(st, xf, Vector3(1.9, 1.6, 0.4), Vector3(1.4, 3.2, 3.6), stone)
-			for k in 5:
-				_xbox(st, xf, Vector3(1.9, 0.5 + k * 0.6, 0.4), Vector3(1.42, 0.03, 3.62), stone_dark)
-			_xbox(st, xf, Vector3(-1.2, 0.5, 0.2), Vector3(0.3, 1.0, 4.4), stone)
-			_xbox(st, xf, Vector3(0, 0.5, 2.25), Vector3(2.7, 1.0, 0.3), stone)
-			_xbox(st, xf, Vector3(-1.2, 1.05, 0.2), Vector3(0.36, 0.06, 4.4), stone_dark)
-			_xbox(st, xf, Vector3(-1.2, 1.25, 0.2), Vector3(0.05, 0.05, 4.2), steel)
+			# F 2026-12-17 (Andersa and Plac Bankowy, 3D Tiles + photo): the real M1 mouths are open
+			# stairwells with a LOW rim and shrub beds beside them, a white canopy only where OSM maps one,
+			# So: a short stone rim, hedge beds, the canopy. No lift tower: F 2026-12-17 had one removed (it stood on the tram track, the review found two on traffic lanes).
+			_ratusz_low_well(st, xf, stone, stone_dark, steel)
 			_xbox(st, xf, Vector3(0.0, 2.85, -1.0), Vector3(3.4, 0.45, 2.6), white)
 			_xbox(st, xf, Vector3(0.0, 2.6, -1.0), Vector3(3.2, 0.04, 2.4), Color("#f2f0e6"), LIT_WINDOW)
+			for x: float in [-1.5, 1.5]:
+				_xbox(st, xf, Vector3(x, 1.4, -1.9), Vector3(0.12, 2.8, 0.12), steel)
 			_metro_roundel(st, xf, Vector3(0.2, 2.85, -2.34), 0.3, [-1.0])
 		_:
-			# The stairwell's stone walls on three sides, a rail on top.
-			for x: float in [-1.25, 1.25]:
-				_xbox(st, xf, Vector3(x, 0.55, 0.0), Vector3(0.32, 1.1, 4.3), stone)
-				_xbox(st, xf, Vector3(x, 1.12, 0.0), Vector3(0.36, 0.05, 4.3), stone_dark)
-				_xbox(st, xf, Vector3(x * 0.92, 1.0, 0.0), Vector3(0.05, 0.05, 4.1), steel)
-			_xbox(st, xf, Vector3(0, 0.55, 2.1), Vector3(2.82, 1.1, 0.32), stone)
-			# The pylon at the front corner with the plan, the roundel on its pole.
-			_xbox(st, xf, Vector3(1.55, 1.1, -2.3), Vector3(0.7, 2.2, 0.45), stone)
-			_xbox(st, xf, Vector3(1.55, 1.3, -2.53), Vector3(0.5, 0.8, 0.02), Color("#e8e4d6"), LIT_WINDOW)
-			_xbox(st, xf, Vector3(1.55, 3.0, -2.3), Vector3(0.1, 1.6, 0.1), steel)
-			_metro_roundel(st, xf, Vector3(1.55, 3.5, -2.3), 0.4, [-1.0, 1.0])
+			# The stairwell between a low rim and shrub beds, the plan pylon and the roundel.
+			_ratusz_low_well(st, xf, stone, stone_dark, steel)
+			_xbox(st, xf, Vector3(1.9, 1.0, -2.6), Vector3(0.6, 2.0, 0.4), stone)
+			_xbox(st, xf, Vector3(1.9, 1.2, -2.81), Vector3(0.44, 0.7, 0.02), Color("#e8e4d6"), LIT_WINDOW)
+			_xbox(st, xf, Vector3(1.9, 2.9, -2.6), Vector3(0.1, 1.8, 0.1), steel)
+			_metro_roundel(st, xf, Vector3(1.9, 3.5, -2.6), 0.4, [-1.0, 1.0])
+
+
+## Metro Ratusz-Arsenał's open stairwell as the 3D Tiles show it: a LOW stone rim (0.45 m with a
+## coping, not a wall), a thin steel rail inside, and dense clipped shrub beds (0.8 m, two greens)
+## hugging both sides (none across the flight: the real flight runs on under the street), the front (-z) open to the pavement. Local frame as
+## add_metro_entrance's. About 60 triangles.
+static func _ratusz_low_well(st: SurfaceTool, xf: Transform3D, stone: Color, stone_dark: Color, steel: Color) -> void:
+	for x: float in [-1.25, 1.25]:
+		_xbox(st, xf, Vector3(x, 0.22, 0.0), Vector3(0.26, 0.44, 4.3), stone)
+		_xbox(st, xf, Vector3(x, 0.47, 0.0), Vector3(0.34, 0.06, 4.4), stone_dark)
+		_xbox(st, xf, Vector3(x * 0.9, 0.95, 0.0), Vector3(0.04, 0.04, 4.1), steel)
+		for z: float in [-1.8, 0.0, 1.8]:
+			_xbox(st, xf, Vector3(x * 0.9, 0.5, z), Vector3(0.04, 0.9, 0.04), steel)
+	_xbox(st, xf, Vector3(0, 0.22, 2.1), Vector3(2.76, 0.44, 0.26), stone)
+	_xbox(st, xf, Vector3(0, 0.47, 2.1), Vector3(2.86, 0.06, 0.34), stone_dark)
+	var soil := Color("#4a4034")
+	var greens := [Color("#2f5a2c"), Color("#3c6b33"), Color("#4a7d3a")]
+	for sd: float in [-1.0, 1.0]:
+		_xbox(st, xf, Vector3(sd * 2.15, 0.12, 0.2), Vector3(1.1, 0.24, 4.9), soil)
+		for k in 5:
+			_xbox(st, xf, Vector3(sd * 2.15, 0.55 + 0.1 * float(k % 2), -1.7 + float(k) * 1.0), Vector3(0.95, 0.65 + 0.12 * float(k % 2), 0.9), greens[(k + (1 if sd > 0.0 else 0)) % 3])
 
 
 ## Metro Świętokrzyska's glass entrances (F's photos, 2026-11-09): a one-sided steel-truss lean-to

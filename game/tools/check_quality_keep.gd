@@ -30,6 +30,7 @@ const QualityKeep := preload("res://scripts/quality_keep.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Main := preload("res://scripts/main.gd")
+const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const Thermal := preload("res://scripts/thermal.gd")
 
 const PATH := "user://check_quality_keep.cfg"
@@ -40,6 +41,7 @@ var problems: PackedStringArray = []
 ## The parts of main.gd that quality_keep.gd reads and calls.
 class FakeMain:
 	extends RefCounted
+	var keep: QualityKeep
 	var settings: Object
 	var quality := Tiers.MEDIUM
 	var quality_choice := Tiers.AUTO
@@ -59,6 +61,7 @@ class FakeMain:
 	func _set_quality(choice: int) -> void:
 		quality_choice = choice
 		quality = auto_quality if choice == Tiers.AUTO else choice
+		keep.applied(quality)
 		applied += 1
 
 
@@ -67,6 +70,12 @@ class TestGame extends Main:
 	func _ready() -> void:
 		set_process(false)
 		_pause = PauseReasons.new(get_tree())
+		_pause.city_drawn_changed.connect(_draw_city)
+
+
+class LoadFixture extends SectorStreamer:
+	func _make(_key: Vector2i) -> void:
+		_task_root = Node3D.new()
 
 
 func _expect(ok: bool, what: String) -> void:
@@ -88,10 +97,12 @@ func _launch(base: int, choice := Tiers.AUTO) -> Array:
 	var m := FakeMain.new()
 	m.settings = _settings()
 	m.settings.quality = choice
-	var keep: RefCounted = QualityKeep.new()
+	var keep := QualityKeep.new()
+	m.keep = keep
 	m.auto_quality = keep.auto_level(m, base)
 	m.quality_choice = choice
 	m.quality = m.auto_quality if choice == Tiers.AUTO else choice
+	keep.applied(m.quality)
 	return [m, keep]
 
 
@@ -166,6 +177,7 @@ func _city_sampling() -> void:
 	main.cam = Camera3D.new()
 	main.cam.size = 20.0
 	main._stats = Main.BenchStats.new()
+	main._stats.last_ms = 80.0
 	main.flags.m = main
 	main.flags.parse_with(PackedStringArray(["--governor=on"]))
 	main.quality_choice = Tiers.AUTO
@@ -175,19 +187,123 @@ func _city_sampling() -> void:
 	main.sv.add_child(main.cam)
 	root.add_child(main)
 	await process_frame
+	main.governor.reset(main._clock_s())
 	main._govern()
 	var sampled: float = main._keep._auto_s
 	var live_sampled: float = main._keep._sec_t
+	var settle: float = main._keep._live_settle
 	var refreshes: int = main.governor._n
-	_expect(sampled > 0.0 and live_sampled > 0.0, "S3-61 a drawn city supplies Auto's samples")
+	_expect(is_equal_approx(sampled, 0.08) and live_sampled == 0.0
+			and is_equal_approx(settle, QualityKeep.LIVE_SETTLE - 0.08),
+			"a drawn city supplies the measured wall interval to both Auto windows")
+	var old_mode := main.sv.render_target_update_mode
 	main.set_city_drawn(false)
+	main._pause.hold(Main.PauseReasons.MAP)
+	main.set_city_drawn(true)
+	_expect(not main.view.visible and main.sv.render_target_update_mode == SubViewport.UPDATE_DISABLED,
+			"the map still covers the city after a pixel game closes")
 	main._govern()
 	_expect(main.governor.held and main.governor._n == refreshes and main._keep._auto_s == sampled
-			and main._keep._sec_t == live_sampled, "S3-61 an undrawn city supplies no governor or Auto samples")
-	main.set_city_drawn(true)
+			and main._keep._live_settle == settle, "S3-61 an undrawn city supplies no governor or Auto samples")
+	main._pause.hold(Main.PauseReasons.SETTINGS)
+	main._pause.release(Main.PauseReasons.MAP)
+	_expect(main.view.visible and main.sv.render_target_update_mode == old_mode and paused,
+			"closing the opaque map restores the viewport under translucent settings")
+	main._pause.release_all()
+	main._stats.last_ms = 200.0
 	main._govern()
-	_expect(not main.governor.held and main._keep._auto_s > sampled, "S3-61 drawing the city resumes sampling")
+	_expect(not main.governor.held and main._keep._auto_s == sampled and main._keep._sec_t == 0.0
+			and main.governor._n == 0, "discard the paused frame and break the live window")
+	main._stats.last_ms = 50.0
+	main._govern()
+	main._govern()
+	_expect(is_equal_approx(main._keep._auto_s, sampled + 0.05), "S3-61 a fresh draw resumes sampling exactly once")
+	main.governor._last_tick = main._clock_s() - 2.0
+	main._stats.last_ms = 80.0
+	main._govern()
+	_expect(is_equal_approx(main._keep._auto_s, sampled + 0.05) and main._keep._sec_t == 0.0,
+			"a short stale sample across a long tick gap earns no verdict time")
+	_blocking_load(main)
+	_population_drop(main)
 	main.free()
+
+
+func _blocking_load(main: TestGame) -> void:
+	var streamer := LoadFixture.new()
+	var key := Vector2i.ZERO
+	streamer.keys.append(key)
+	streamer._state[key] = {"s": SectorStreamer.QUEUED}
+	streamer.map = Main.MapBuilder.new()
+	streamer._sectors = Node3D.new()
+	streamer.map.add_child(streamer._sectors)
+	streamer.add_child(streamer.map)
+	root.add_child(streamer)
+	streamer.map.open_maps(streamer.keys, 1)
+	main.streamer = streamer
+	main._stats = main._make_stats()
+	var stats := main._stats
+	main.governor.reset(main._clock_s())
+	var played: float = main._keep._auto_s
+	var settle: float = main._keep._live_settle
+	stats._last_post = 1000000
+	stats._proc0 = 1012000
+	stats._pre = 1014000
+	stats._record_post_draw(1016000)
+	_expect(stats.last_ms == 16.0, "a previous draw is waiting when the forced sector load starts")
+	streamer._load_now(key)
+	main._govern()
+	_expect(streamer.loads == 1 and main.governor.sample_ms == 0.0 and main._keep._auto_s == played
+			and main._keep._sec_t == 0.0, "the load tick breaks continuity before that frame draws")
+	stats._proc0 = 1028000
+	stats._pre = 1412000
+	stats._record_post_draw(1416000)
+	_expect(stats.take_live()["worst"] == 400.0, "the overlay still measures the 400 ms blocking load")
+	main._govern()
+	_expect(main.governor.sample_ms == 0.0 and main.governor._n == 0 and main._keep._auto_s == played
+			and main._keep._live_settle == settle,
+			"the next tick discards the stalled draw interval from the governor and saved Auto verdict")
+	stats._proc0 = 1428000
+	stats._pre = 1430000
+	stats._record_post_draw(1432000)
+	main._govern()
+	_expect(main.governor.sample_ms == 16.0 and is_equal_approx(main._keep._auto_s, played + 0.016)
+			and is_equal_approx(main._keep._live_settle, settle - 0.016),
+			"the next clean draw resumes Auto sampling")
+	main.streamer = null
+	streamer.free()
+
+
+## Exercise the real quality wiring on both sides of a live step. Resetting the governor
+## here used to increase both populations even as Auto was asking for less work.
+func _population_drop(main: TestGame) -> void:
+	main._started = true
+	main.post_mat = ShaderMaterial.new()
+	main.post_mat.shader = load("res://shaders/post.gdshader")
+	main.sun = DirectionalLight3D.new()
+	main.tod = Main.TimeOfDay.new()
+	main.tod.setup(Environment.new(), main.sun, main.post_mat, -45.0)
+	main.weather = Main.Weather.new()
+	main.traffic = Main.Traffic.new()
+	main.walkers = Main.Pedestrians.new()
+	main.auto_quality = Tiers.MEDIUM
+	main._set_quality(Tiers.AUTO, false)
+	for i in 600:
+		main.governor.frame(50.0, 30.0)
+		main.governor.tick(main.governor._start + (i + 1) * 0.05, false, false)
+	main._apply_traffic()
+	var density := main.traffic.density
+	var people := main.walkers.limit
+	main.auto_quality = Tiers.LOW
+	main._set_quality(Tiers.AUTO, false)
+	_expect(main.governor.cpu == 0 and main.traffic.density < density and main.walkers.limit < people,
+			"trimmed Medium to Low decreases both actual populations")
+	main._set_quality(Tiers.LOW, false)
+	_expect(main.governor.cpu == 0, "switching to manual Low keeps the active governor trims")
+	main._set_quality(Tiers.HIGH, false)
+	_expect(main.governor.cpu == Main.Governor.TOP and main.governor.gpu == Main.Governor.TOP,
+			"a manual High choice restores its own extras")
+	for node: Node in [main.weather, main.tod, main.sun, main.traffic, main.walkers, main.wet_streaks]:
+		node.free()
 
 
 func _initialize() -> void:
@@ -276,10 +392,13 @@ func _initialize() -> void:
 			"main.gd _govern holds the governor by holds_governor, not by any manual level")
 
 	await _experimental_guard()
+	_wall_windows()
+	_live_boundaries()
 	_live_steps()
 	_verdict_samples()
 	_choice_changes()
 	_live_steps_kept()
+	_auto_edges()
 	await _city_sampling()
 	Thermal.forced = -2
 	_fresh()
@@ -381,8 +500,44 @@ func _live_steps() -> void:
 	_fresh()
 	r = _launch(Tiers.MEDIUM)
 	(r[0] as FakeMain).governor["held"] = true
-	_live(r[0], r[1], 120.0, 12.0)
+	_live(r[0], r[1], 200.0, 12.0, 0.83)
 	_expect((r[0] as FakeMain).quality == Tiers.MEDIUM, "a held governor (bench, probe) holds the live steps")
+	_expect(r[1]._auto_s == 0.0 and not r[1]._auto_done and _settings().auto_drop == 0,
+			"held pressure earns no saved step")
+	(r[0] as FakeMain).governor["held"] = false
+	_play(r[0], r[1], 100.0, 0.0)
+	_expect(not r[1]._auto_done, "released Auto needs its own full sample")
+
+
+func _live_boundaries() -> void:
+	Thermal.forced = Thermal.NONE
+	_fresh()
+	var run := _launch(Tiers.MEDIUM)
+	var m: FakeMain = run[0]
+	var keep: QualityKeep = run[1]
+	_live(m, keep, 45.0, 12.0)
+	_expect(m.quality == Tiers.MEDIUM and not keep._live_fps.is_empty(), "the first 45 s includes too few slow buckets to drop")
+	keep.frame(m, 0.0)
+	_expect(keep._live_fps.is_empty() and keep._sec_t == 0.0 and keep._live_settle == 0.0,
+			"opening the map clears the partial FPS window and preserves completed settle")
+	for i in 45:
+		_live(m, keep, 1.0, 12.0)
+		if m.quality == Tiers.LOW:
+			break
+	var initial_settle := keep._live_settle
+	_expect(m.quality == Tiers.LOW and initial_settle > 29.0, "the next 45 s at 12 fps drops to Low and starts its settle")
+	_live(m, keep, 10.5, 60.0)
+	var remaining := keep._live_settle
+	m.governor["held"] = true
+	_live(m, keep, 5.0, 60.0)
+	m.governor["held"] = false
+	_expect(is_equal_approx(remaining, initial_settle - 10.5) and remaining == keep._live_settle,
+			"a held governor freezes the partial settle at the new tier")
+	_live(m, keep, remaining + 75.0, 60.0)
+	_expect(keep._calm_up > 70.0, "calm play after settling starts a recovery streak")
+	keep.frame(m, 0.0)
+	_live(m, keep, 50.0, 60.0)
+	_expect(m.quality == Tiers.LOW, "calm segments separated by the map cannot combine into a raise")
 
 
 func _verdict_samples() -> void:
@@ -438,6 +593,55 @@ func _live_steps_kept() -> void:
 			"review 13 Dec: a switch to manual and back clears the steps and the step-up lock")
 
 
+## Code review 13 Dec (final range): back to Auto starts from the saved level; a cool drop after the verdict is saved;
+## a drop taken while hot earns no saved step.
+func _auto_edges() -> void:
+	_fresh()
+	var r := _launch(Tiers.MEDIUM)
+	var m: FakeMain = r[0]
+	var keep: QualityKeep = r[1]
+	_live(m, keep, 60.0, 12.0, 0.83)
+	_expect(m.quality == Tiers.LOW, "edges: the live drop reached Low")
+	m._set_quality(Tiers.MEDIUM)
+	keep.chosen(m)
+	keep.rejoin(m)
+	m._set_quality(Tiers.AUTO)
+	keep.chosen(m)
+	_expect(m.quality == Tiers.MEDIUM, "edges: choosing Auto again applies the saved level (Medium), not the old live Low (%s)" % Tiers.NAMES[m.quality])
+	# A drop after the verdict.
+	_fresh()
+	r = _launch(Tiers.HIGH)
+	m = r[0]
+	keep = r[1]
+	_live(m, keep, 35.0, 12.0, 0.83)
+	var first := m.quality
+	_play(m, keep, QualityKeep.AUTO_TALLY, 0.83)
+	var after_verdict := int(m.settings.auto_drop)
+	_live(m, keep, 60.0, 12.0, 0.83)
+	_expect(int(m.settings.auto_drop) > after_verdict,
+			"edges: a cool drop after the verdict is saved (first %s, drop %d then %d)" % [Tiers.NAMES[first], after_verdict, int(m.settings.auto_drop)])
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.LOW, "edges: the next launch starts at Low")
+	# Drops taken while hot earn no saved step.
+	_fresh()
+	r = _launch(Tiers.HIGH)
+	m = r[0]
+	keep = r[1]
+	Thermal.forced = Thermal.SEVERE
+	_live(m, keep, 120.0, 12.0, 0.83)
+	Thermal.forced = Thermal.NONE
+	_play(m, keep, QualityKeep.AUTO_TALLY, 0.83)
+	_expect(int(m.settings.auto_drop) <= 1, "edges: hot drops are not credited to the saved depth (drop %d)" % int(m.settings.auto_drop))
+	# Steps counted before the background are not credited after it.
+	_fresh()
+	r = _launch(Tiers.HIGH)
+	m = r[0]
+	keep = r[1]
+	_live(m, keep, 60.0, 12.0, 0.83)
+	_expect(keep._cool_steps > 0, "edges: the live drop counted a cool step")
+	keep.resumed(m)
+	_expect(keep._cool_steps == 0 and not keep._struggled, "edges: resumed clears the counted cool steps")
+
+
 func _choice_changes() -> void:
 	_fresh()
 	var r := _launch(Tiers.MEDIUM)
@@ -450,10 +654,48 @@ func _choice_changes() -> void:
 	_expect(keep._live_fps.is_empty() and is_zero_approx(keep._auto_s), "S4-18 choosing manual clears both Auto histories")
 	m._set_quality(Tiers.AUTO)
 	keep.chosen(m, false)
-	_live(m, keep, 20.0, 12.0, 0.83)
-	_expect(m.quality == Tiers.MEDIUM and keep._live_fps.is_empty() and keep._auto_s < QualityKeep.LIVE_SETTLE,
-			"S4-18 choosing Auto again gets a fresh settle period and tally")
+	_live(m, keep, 10.0, 12.0, 0.83)
+	_expect(m.quality == Tiers.MEDIUM and not keep._live_fps.is_empty() and keep._live_settle == 0.0
+			and is_equal_approx(keep._auto_s, 10.0),
+			"S4-18 rejoining Auto at the same tier starts a fresh window and tally without settling again")
 
 
 func LIVE_SETTLE() -> float:
 	return QualityKeep.LIVE_SETTLE
+
+
+## Long slow flights, a single hitch and background time cannot earn ground decisions.
+func _wall_windows() -> void:
+	Thermal.forced = Thermal.NONE
+	for fps: int in [10, 19, 24, 28, 45, 57]:
+		_fresh()
+		var r := _launch(Tiers.MEDIUM)
+		var m: FakeMain = r[0]
+		var keep: QualityKeep = r[1]
+		_live(m, keep, 60.0, fps)
+		_expect(m.quality == (Tiers.LOW if fps < QualityKeep.LIVE_LOW_FPS else Tiers.MEDIUM),
+				"Auto at %d fps uses the sustained low threshold" % fps)
+	_fresh()
+	var run := _launch(Tiers.MEDIUM)
+	var game: FakeMain = run[0]
+	var k: QualityKeep = run[1]
+	game.flying = true
+	_live(game, k, 200.0, 10.0, 0.8)
+	game.flying = false
+	game._wide = true
+	_live(game, k, 60.0, 10.0, 0.8)
+	game._wide = false
+	_expect(game.applied == 0 and k._auto_s == 0.0 and k._live_fps.is_empty(), "flight and wide play earn no Auto verdict or live step")
+	_live(game, k, 42.0, 57.0)
+	k.frame(game, 0.2)
+	_live(game, k, 22.0, 57.0)
+	_expect(game.applied == 0, "one 200 ms hitch cannot step down")
+	_live(game, k, 26.0, 24.0)
+	_expect(game.applied == 0, "24 fps stays Medium while cool")
+	Thermal.forced = Thermal.SEVERE
+	_live(game, k, 25.0, 24.0)
+	_expect(game.quality == Tiers.LOW and k._cool_steps == 0, "late heat raises the floor without earning a saved drop")
+	Thermal.forced = Thermal.NONE
+	var before := k._auto_s
+	k.frame(game, 90.0)
+	_expect(k._auto_s == before and k._live_fps.is_empty(), "a background gap resets the window and earns no play time")

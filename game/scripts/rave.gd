@@ -48,6 +48,7 @@ const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Notebook := preload("res://scripts/notebook.gd")
+const Messages := preload("res://scripts/messages.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 
 const HOST := "LEKTI"
@@ -203,6 +204,8 @@ var call_in := 0.0
 ## The spots found on the map: SPOTS' keys plus at: Vector3 (the floor), door: {at: Vector3 (on
 ## the road), e, s}, face: the booth's yaw (its back to the door's road, the floor beyond it).
 var spots: Array[Dictionary] = []
+## The secret rave is not parked (dev flag `secret_rave`, see `secret_parked`); read in `install`.
+var secret_on := false
 ## The night spot this weekend (index into spots), the day spot.
 var night_spot := 0
 var day_spot := -1
@@ -271,6 +274,17 @@ func _init() -> void:
 	card_life = RING_LIFE
 
 
+## F 2026-12-18: the SECRET RAVE (LEKTI on MORDOR FM, Mati's block, the secret spots, its QUESTS row,
+## map pin, radio and SMS teasers) is PARKED for build 21 until it is tested: the game never finds
+## its spots, so every entry point (`tease`, `ring("")`, `meet_in_person("rave")`, the rigs and crowd
+## sounds, main.gd's "rave" `stories.add`) sees "no spots" and stays out. Smoła (`kind == "smola"`,
+## the main line's club night) is untouched. The code stays; `--secret-rave` (and the secret rave's
+## own test flags, dev_flags.gd) still run it. A save keeps its "rave" keys (nothing reads them).
+## check_rave.gd guards `secret_parked`.
+static func secret_parked(dev_flag: bool) -> bool:
+	return not dev_flag
+
+
 ## Wires the raves from the game (activity.gd `install`; main.gd's `_build_rave` until TD-4 b4). None
 ## with --no-traffic or --rave=0. `car` and `autopilot` stay unset: a test run does not answer Mati
 ## or the bouncer (it never did). `enter_club` is main.gd's hook, set after the join (the club's
@@ -289,6 +303,7 @@ func install(ctx: GameCtx) -> bool:
 	log_on = ctx.flags.rave_log
 	auto = ctx.flags._rave_auto
 	force = ctx.flags.rave_flag if ctx.flags.rave_flag in ["on", "day"] else ""
+	secret_on = ctx.flags.secret_rave
 	vehicle = ctx.vehicle
 	focus = ctx.focus
 	calendar = ctx.tod.local_clock
@@ -320,7 +335,7 @@ func setup(world: Node3D, seed_value := -1) -> void:
 	else:
 		_rng.randomize()
 	tease_in = _rng.randf_range(FIRST_TEASE.x, FIRST_TEASE.y)
-	if graph != null:
+	if graph != null and not secret_parked(secret_on):
 		spots = find_spots(graph, map, origin)
 	for i in spots.size():
 		if not bool(spots[i]["night"]):
@@ -713,20 +728,24 @@ func _tick(dt: float) -> void:
 				# Mati's nights take turns: Smoła (he rings straight away), then a secret rave
 				# (LEKTI first). A night already played to its end is skipped, and with both
 				# played he stays quiet (F 2026-11-25); the QUESTS screen still starts either.
-				if story_closed_now(next_kind):
-					next_kind = "rave" if next_kind == "smola" else "smola"
-				if story_closed_now(next_kind) or (next_kind == "smola" and smola.is_empty() and story_closed_now("rave")):
+				if next_kind == "smola" and (smola.is_empty() or story_closed_now("smola") or not automatic_story("smola")):
+					next_kind = "rave"
+				elif next_kind == "rave" and (spots.is_empty() or story_closed_now("rave")):  # parked: Smoła only
+					next_kind = "smola"
+				if story_closed_now(next_kind) or (next_kind == "smola" and (smola.is_empty() or not automatic_story("smola"))):
 					tease_in = RETRY
 				elif next_kind == "smola" and not smola.is_empty():
 					# Not again straight after its own call while another's waits (TD-3's variety): retry.
 					if not (_ring_turn("smola") and ring("smola")):
 						tease_in = RETRY
+				elif spots.is_empty():
+					tease_in = RETRY  # the secret rave is parked
 				else:
 					tease()
 	elif _free():
 		call_in -= _due
 		# Not again straight after its own call while another's waits (TD-3's variety): retry.
-		if call_in <= 0.0 and not (_ring_turn() and ring()):
+		if call_in <= 0.0 and not (_ring_turn("rave") and ring()):
 			call_in = RETRY
 
 
@@ -760,7 +779,7 @@ func _run_tick(_dt: float) -> void:
 
 
 func _free() -> bool:
-	return free_now.is_valid() and bool(free_now.call()) and not spots.is_empty()
+	return free_now.is_valid() and bool(free_now.call()) and not (spots.is_empty() and smola.is_empty())
 
 
 func _now() -> Dictionary:
@@ -931,12 +950,12 @@ func tease() -> bool:
 		var mordor := int(radio.station) == _mordor
 		var l: Array = dialogue.line("rave_lekti" if mordor else "rave_rumour")
 		if not l.is_empty():
-			radio.announce(String(l[0]).replace("{pw}", password), String(l[1]).replace("{pw}", password))
-			heard = mordor
 			on = true
 			if mordor:
-				_speak(voice_files(dialogue.lines.get("rave_lekti", []).find(l), password))
-	_log("tease: %s, password %s, %s; Mati rings in %.0f s" % ["LEKTI on MORDOR FM" if heard else ("the rumour" if on else "radio off"),
+				_broadcast_password(l)
+			else:
+				dialogue.broadcast(radio, l)
+	_log("tease: %s, password %s, %s; Mati rings in %.0f s" % ["LEKTI on MORDOR FM" if on and radio.station == _mordor else ("the rumour" if on else "radio off"),
 			password, spots[quest_spot]["id"], call_in])
 	return on
 
@@ -1082,8 +1101,11 @@ func _offer_card() -> Dictionary:
 
 
 func _refused(timed_out: bool) -> void:
+	if kind == "smola":
+		return
 	if timed_out:
-		hud.toast("Nieodebrane połączenie: %s" % FRIEND, "Missed call: %s" % FRIEND)
+		if phase == Phase.RING:
+			hud.toast("Nieodebrane połączenie: %s" % FRIEND, "Missed call: %s" % FRIEND)
 	elif phase == Phase.RING:
 		hud.toast("Odrzucono. Mati pójdzie sam. Na czarno.", "Declined. Mati will go alone. In black.")
 	else:
@@ -1148,10 +1170,21 @@ func _air_password() -> void:
 	var l: Array = dialogue.line("rave_lekti")
 	if l.is_empty():
 		return
-	radio.announce(String(l[0]).replace("{pw}", password), String(l[1]).replace("{pw}", password))
+	_broadcast_password(l)
+
+
+## Both the teaser and boarding teach the word visually, including with the voice bus muted.
+func _broadcast_password(l: Array) -> void:
+	dialogue.broadcast(radio, l, {"{pw}": [password, password]},
+			Messages.QUEST_LINE, _password_shown.bind(password))
 	_speak(voice_files(dialogue.lines.get("rave_lekti", []).find(l), password))
-	heard = true
-	_log("LEKTI on air at boarding: password %s" % password)
+
+
+## A late caption cannot confirm a different night's password.
+func _password_shown(word: String) -> void:
+	if password == word:
+		heard = true
+		_log("LEKTI shown: password %s" % word)
 
 
 ## Mati in: the radio to MORDOR FM, the meeting point between here and the rave.
@@ -1209,7 +1242,7 @@ func _door() -> void:
 	stage = Stage.DOOR
 	clear_target()
 	hide_status()
-	quiz = door_quiz(password if kind == "rave" else "", _rng)
+	quiz = door_quiz(password if kind == "rave" and heard else "", _rng)
 	quiz_i = 0
 	quiz_right = 0
 	_ask()
@@ -1249,8 +1282,8 @@ func _answer(i: int) -> void:
 ## The `verdict`: "in" (all three right), "out" (a wrong answer: "Nie tym razem. Wróć później.",
 ## Mati's plan C, half the fare); the pay.
 func _enter(verdict: String) -> void:
-	# Mati's chapter (and the secret rave): turned away is no result, so he rings again; in is silver,
-	# a perfect door (all three right) gold.
+	# A rejection leaves the invitation available for another attempt. Entry is silver, or gold
+	# with all three answers right.
 	result = Result.NONE if verdict == "out" else (Result.GOLD if quiz_right >= 3 else Result.SILVER)
 	var p := pay_for(verdict == "in")
 	last_pay = {"zl": p[0], "respect": p[1], "result": verdict, "right": quiz_right}

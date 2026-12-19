@@ -90,7 +90,7 @@ var calls_off := false
 ## (about 4:00, after the first race): the countdown stands still while this is on.
 var held := false
 ## Code review 13 Dec (S1): the ZADANIA list's rescue rows are helicopter-only calls, so they wait for the
-## HELI unlock (main.gd wires `hud.vehicle_shown`); a locked HELI used to accept a roof call nobody could reach.
+## Flight eligibility for the helicopter-only calls in QUESTS.
 var heli_open: Callable = func() -> bool: return true
 ## G12: the calls that come in by themselves follow the vehicle (flying: heli-only places;
 ## driving: places the car reaches). Off for --mission and the checks, which ask for a kind.
@@ -305,6 +305,8 @@ func ring_in(seconds: float) -> bool:
 ## or counting down past the guide's hold, calls not switched off, and no other activity of the kit on
 ## (the director's `free_now`, 2026-11-15: the list offered the call during a tour).
 func can_request() -> bool:
+	if not bool(opening_settled.call()):
+		return false
 	if hud != null and hud.has_method("vehicle_available") and not bool(hud.vehicle_available(true)):
 		return false
 	return (state == State.CLOSED or state == State.RINGING) and not calls_off and not held and not _held() \
@@ -415,7 +417,7 @@ func primary() -> bool:
 ## the card now, a ringing one too; not while another activity of the kit is on (the director's
 ## `free_now`, as every other activity's call obeys; 2026-11-15: M offered a call during a tour).
 func call_now() -> void:
-	if not _held() and (state == State.CLOSED or state == State.RINGING) and bool(free_now.call()):
+	if bool(opening_settled.call()) and not _held() and (state == State.CLOSED or state == State.RINGING) and bool(free_now.call()):
 		offer(number + 1)
 
 
@@ -536,6 +538,8 @@ func tick(dt: float, pos: Vector3, speed: float, flying: bool) -> void:
 func _idle_tick(dt: float) -> void:
 	if state != State.CLOSED or _held() or _call_in < 0.0 or calls_off or held:
 		return
+	if not bool(auto_admitted.call()):
+		return
 	# Sweep 2: start the haptic engine a moment before the call (it stops itself when idle).
 	if _call_in >= HAPTICS_LEAD and _call_in - dt < HAPTICS_LEAD:
 		warm_haptics()
@@ -579,8 +583,7 @@ func _run_tick(dt: float) -> void:
 	if picking and _mission["heli"] and not flying:
 		hint = ["Wybierz HELI", "Select HELI"]
 	elif d > 40.0:
-		hint = ["Jedź do żółtego światła", "Head for the yellow beacon"] if picking \
-				else ["Pacjent na pokładzie: do zielonego światła", "Patient on board: head for the green beacon"]
+		hint = QuestBook.words("rescue_to_pickup" if picking else "rescue_to_hospital")
 	elif flying:
 		ok = d <= HELI_REACH and dy < HELI_LOW and dy > -1.0
 		if dy >= HELI_LOW:
@@ -607,7 +610,9 @@ func _run_tick(dt: float) -> void:
 		return
 	var where: String = _mission["short_pl"] if picking else _mission["hospital"]["name"]
 	hud.show_status(("ODBIÓR · " if picking else "DO SZPITALA · ") + where, _clock(_time_left), "%d m" % roundi(d),
-			hint[0], _hold / HOLD_TIME, target_colour(), "", {}, hint[1])
+			hint[0], _hold / HOLD_TIME, target_colour(), "", {}, hint[1], false,
+			{"owner": get_instance_id(), "goal": Vector2(target.x, target.z), "action": hint, "nav_goal": target, "nav_source": nav_source(),
+			"urgent": d <= 40.0 or (picking and _mission["heli"] and not flying)})
 
 
 func _picked_up() -> void:
@@ -667,8 +672,10 @@ func _finish(how: String, why: Array = []) -> void:
 	else:
 		_pickup.visible = false
 		_dropoff.visible = false
-		hud.show_card("ZA PÓŹNO", "%s Punkty razem: %d." % [why[0], total_score],
-				PackedStringArray(["TRY AGAIN", "NEXT CALL", "FREE ROAM"]), FAIL_COLOUR, false, "Too late",
+		# PT-96: the player's own ✕ is not "too late": only the clock running out is.
+		var title: Array = ["AKCJA ODWOŁANA", "Called off"] if how == "quit" else ["ZA PÓŹNO", "Too late"]
+		hud.show_card(title[0], "%s Punkty razem: %d." % [why[0], total_score],
+				PackedStringArray(["TRY AGAIN", "NEXT CALL", "FREE ROAM"]), FAIL_COLOUR, false, title[1],
 				"%s Score total %d." % [why[1], total_score])
 		hud.own_card(self)
 		hud.cue("fail")
@@ -740,7 +747,12 @@ func _refused(timed_out: bool) -> void:
 ## director (the phone bench's minute, a boat ride: `hold_calls`). While held the countdown stands still
 ## and nothing opens a call.
 func _held() -> bool:
-	return bool(calls_held.call())
+	return lesson_hold or bool(calls_held.call())
+
+
+## The guided first minute runs (first10.gd `_to_phase`, Autopilot 14 Dec C06: "Dispatch 112" rang at
+## 600 s into a parked lesson, when Kebabulo's opening hold ran out): the countdown stands still.
+var lesson_hold := false
 
 
 ## A job's or a race's run starts or ends, or a boat ride (the director: their `rescue_calls` RESTART):
@@ -755,13 +767,12 @@ func put_off() -> void:
 	set_aside()
 
 
-## The kit's set-aside, as the line's: the ringing call goes to the phone's inbox (`rang_out`), the
-## line closes (the next call NEXT_CALL away, as `close` sets).
+## A competing action puts dispatch back on its usual call clock.
 func set_aside() -> void:
 	if state != State.RINGING:
 		return
-	_hide_own_card()
-	_call_said("rang_out")
+	_interrupt_ring()
+	_call_said("displaced")
 	close()
 
 

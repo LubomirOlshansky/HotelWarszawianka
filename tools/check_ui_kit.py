@@ -17,9 +17,15 @@ Prints `check_ui_kit: OK` and `check_ui_kit counts: ...`, exits 0; or the proble
 The v2 UI font (game/fonts/ui, ui_kit.gd FONT_FILES) must be there with its OFL licence and import
 file, cover every Polish and Ukrainian letter, and sit outside every export exclude_filter; no game
 script loads a font from res://addons/ (addons/autopilot is left out of the phone builds).
+No function draws immediate-mode text (draw_string, draw_string_outline, draw_char, draw_multiline_string)
+with the v2 font, directly or through a helper that returns UiKit.font_for, unless the script calls
+UiKit.warm_fonts first (IMMEDIATE_FONT, 14 Dec:
+the onboarding cue drawn that way came out as solid white blocks on the A56; Plex in Labels and
+Buttons is fine). Lift the rule only with a phone check that shows Plex draw_string on Android.
 --measure (design system v2, phase 0): every script that styles controls (a theme override), in or
 out of BASELINE, with its colour literals and theme overrides: the real size of the move to the kit.
 """
+import json
 import pathlib
 import re
 import sys
@@ -38,7 +44,7 @@ OVERRIDE = re.compile(r"add_theme_(?:color|font_size|font|stylebox|constant)_ove
 # the kit (steps 1 to 4 of the design doc); a 3D scene's own light colours count too until they
 # move to a named palette of that scene.
 BASELINE = {
-    "hud.gd": 62,
+    "hud.gd": 34,
     "full_map.gd": 7,
     "quests_screen.gd": 1,
     "settings_panel.gd": 0,
@@ -49,13 +55,17 @@ BASELINE = {
     "title.gd": 4,
     "club.gd": 110,
     "police/police_balloon.gd": 25,
-    "first10.gd": 4,
+    "first10.gd": 3,
     "gamepad.gd": 1,
 }
 
 # scripts that make a StyleBoxFlat but are not interface: why.
 OUTSIDE = {
     "ui_kit.gd": "the kit itself",
+    # F's spec (2026-12-17): the 3D match looks like his own padel game and never like the city's HUD.
+    "padel3d/match_hud.gd": "the 3D padel's own look",
+    "padel3d/menus.gd": "the 3D padel's own look",
+    "padel3d/menu_icons.gd": "the 3D padel's own look",
 }
 
 # tokens the design doc names; the kit must keep them.
@@ -128,6 +138,59 @@ def font_problems(kit: str) -> list:
     return out
 
 
+IMMEDIATE = re.compile(r"\bdraw_(?:string|string_outline|char|char_outline|multiline_string)\(")
+PLEX = re.compile(r"\b(?:font_for|title_font|caps_font)\(")
+FUNC = re.compile(r"^(?:static\s+)?func\s+(\w+)", re.M)
+
+
+def immediate_font_problems() -> list:
+    """Functions that draw immediate text with UiKit.font_for, or with a helper returning it."""
+    problems = []
+    for path in sorted(SCRIPTS.rglob("*.gd")):
+        text = path.read_text(encoding="utf-8")
+        code = "\n".join(l.split("#", 1)[0] for l in text.splitlines())
+        starts = [(m.start(), m.group(1)) for m in FUNC.finditer(code)]
+        bodies = {}
+        for k, (at, name) in enumerate(starts):
+            end = starts[k + 1][0] if k + 1 < len(starts) else len(code)
+            bodies[name] = code[at:end]
+        # A script that warms the font in Labels first may paint it (UiKit.warm_fonts, phone check
+        # 22zzpadelfont1); lift this when that check passes on the phones.
+        if "UiKit.warm_fonts(" in code:
+            continue
+        helpers = {n for n, b in bodies.items() if PLEX.search(b) and "-> Font" in b.split("\n", 1)[0]}
+        uses = [PLEX] + [re.compile(r"\b%s\(" % re.escape(h)) for h in helpers]
+        for name, body in bodies.items():
+            if name in helpers or not IMMEDIATE.search(body):
+                continue
+            if any(u.search(body) for u in uses):
+                problems.append("%s %s() draws immediate text with the v2 font (UiKit.font_for): on the A56 "
+                                "that drew solid white blocks (14 Dec); use ThemeDB.fallback_font or a Label"
+                                % (path.relative_to(SCRIPTS).as_posix(), name))
+    return problems
+
+
+def drive_lesson_problems() -> list:
+    problems = []
+    hud = (SCRIPTS / "hud.gd").read_text(encoding="utf-8")
+    for name in ("_draw_coach_ticket", "_draw_lesson", "_draw_lesson_swipe",
+                 "_draw_lesson_check", "_draw_lesson_reverse_arrow"):
+        body = re.search(rf"^func {name}\([^\n]*\n((?:\t[^\n]*\n|\n)*)", hud, re.M)
+        if body is None or IMMEDIATE.search(body[1]):
+            problems.append(f"hud.gd {name} must draw lesson geometry only and keep type in Labels")
+    hints = json.loads((GAME / "data/tips.json").read_text(encoding="utf-8"))["hints"]
+    fields = {"lesson_done_word": 1}
+    for step in ("gas", "steer", "brake", "reverse"):
+        fields[f"lesson_{step}_title"] = 2
+        fields.update({f"lesson_{step}_{mode}": 5 for mode in
+                       ("gas", "point", "key", "key_point", "pad", "pad_point")})
+    for key, limit in fields.items():
+        for lang in ("pl", "en"):
+            if not 0 < len(hints.get(key, {}).get(lang, "").split()) <= limit:
+                problems.append(f"tips.json {key}.{lang} must have 1–{limit} words")
+    return problems
+
+
 def count(path: pathlib.Path) -> int:
     n = 0
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -195,7 +258,20 @@ def main() -> int:
             problems.append("ui_kit.gd lost the token %s" % token)
         if "`%s`" % token not in doc:
             problems.append("docs/design/ui-kit.md does not name the token `%s`" % token)
+    # Fixed v3 dimensions. check_hud measures the corresponding controls after layout.
+    dimensions = {"GAP": "8.0", "TOUCH": "44.0", "INSET": "4.0", "ICON": "24.0",
+                  "RADIO_W": "156.0", "RADIO_LARGE_W": "180.0", "STATUS": "Vector2(240, 60)",
+                  "STATUS_LARGE": "Vector2(288, 72)", "WELCOME": "[Vector2(320, 116), Vector2(352, 132)]"}
+    for token, value in dimensions.items():
+        if f"const {token} := {value}" not in kit.splitlines():
+            problems.append(f"ui_kit.gd should define {token} as {value}")
+    art = GAME / "art/ui/heli.png"
+    source = ROOT / "build/polish/mockups/heli.png"
+    if not art.is_file() or (source.is_file() and art.read_bytes() != source.read_bytes()):
+        problems.append("art/ui/heli.png must match the supplied helicopter")
     problems += font_problems(kit)
+    problems += immediate_font_problems()
+    problems += drive_lesson_problems()
     total = sum(found.get(rel, 0) for rel in BASELINE)
     print("check_ui_kit counts: %d UI scripts, %d colour literals left, %d tokens" % (len(BASELINE), total, len(TOKENS)))
     for p in problems:

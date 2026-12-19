@@ -67,7 +67,8 @@ void vertex() {
 
 const LAND := Color("#f4ead5")
 const LAND_NIGHT := Color("#1a1530")
-const OFF_MAP := Color("#1f2735")
+## Past the city on the light map: a quiet paper beside LAND (iPhone 14 Dec: the old dark navy read as a broken strip).
+const OFF_MAP := Color("#d8ceb8")
 const OFF_MAP_NIGHT := Color("#0e0b19")
 const EDGE := Color("#fff8e8")
 const PARK := Color("#86cc69")
