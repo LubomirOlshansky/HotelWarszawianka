@@ -68,6 +68,8 @@ const MessagesScript := preload("res://scripts/messages.gd")
 
 enum Phase { IDLE, RING, OFFER, RUN }
 const CallOrigin := MessagesScript.CallOrigin
+## The call card's two buttons for every caller of the kit (answer, not now).
+const CALL_BUTTONS := ["ODBIERZ|ANSWER", "NIE TERAZ|NOT NOW"]
 
 ## The autopilot's taps: s after a call or an offer shows, and after a card of the run.
 const AUTO_ANSWER := 1.5
@@ -913,7 +915,7 @@ func _show_ring() -> void:
 		pl = "%s\n%s" % [back[0], pl]
 		en = "%s\n%s" % [back[1], en]
 	hud.show_call(str(c.get("who", "")), pl, colour, en, str(c.get("face", "")),
-			PackedStringArray(["ODBIERZ|ANSWER", "NIE TERAZ|NOT NOW"]), call_origin)
+			PackedStringArray(CALL_BUTTONS), call_origin)
 	_own_card()
 	hud.ticker_out()
 	Access.buzz(60, 0.6)

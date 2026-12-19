@@ -1105,13 +1105,13 @@ func _check_compact_drive_lesson() -> void:
 	Lang.set_code(old_lang)
 
 
-## Both retry and player rings leave the ordinary decline streak across answers and refusals.
+## Retry, player and dispatcher (112 line) rings leave the ordinary decline streak across answers and refusals.
 func _check_call_origin() -> void:
 	var hud := Hud.new()
 	root.add_child(hud)
 	hud.messages.declines = 2
 	var buttons := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"])
-	for origin in [1, 2]:
+	for origin in [Messages.CallOrigin.RETRY, Messages.CallOrigin.PLAYER, Messages.CallOrigin.LINE]:
 		for answer in [0, 1]:
 			if "_call_origin" in hud:
 				hud.callv("show_call", ["Kebabulo", "", Color.WHITE, "", "", buttons, origin])
