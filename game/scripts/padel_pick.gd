@@ -21,6 +21,8 @@ var close: Button
 var _root: Control
 var _wait: Label
 var _done := false
+## The choice is made and the court is loading: only Back still answers.
+var _waiting := false
 
 
 func _ready() -> void:
@@ -137,6 +139,7 @@ func _card(mode: StringName, pt: float) -> Button:
 ## The picture of the court that is loading stays a moment: the choice is made, nothing else answers.
 func wait_for_court() -> void:
 	_done = true
+	_waiting = true
 	for c in _root.get_children():
 		(c as CanvasItem).visible = c == _wait
 	(_root as ColorRect).color = UiKit.SOLID
@@ -149,15 +152,17 @@ func _take(mode: StringName) -> void:
 	picked.emit(mode)
 
 
+## Back before a choice, or while the court loads (the door stops waiting and nothing is played).
 func _back() -> void:
-	if _done:
+	if _done and not _waiting:
 		return
 	_done = true
+	_waiting = false
 	cancelled.emit()
 
 
 func _input(event: InputEvent) -> void:
-	if not _done and event.is_action_pressed("ui_cancel"):
+	if (not _done or _waiting) and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_back()
 

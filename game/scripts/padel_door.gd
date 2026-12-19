@@ -57,6 +57,12 @@ var reel := false
 ## --padel-bench=S (with --padel-match --padel-3d): S seconds of 3D play are timed, then one line
 ## "padel3d bench: ..." (frame rate, 1 % low, draws, memory) and the game quits. For the phones.
 var bench := 0.0
+## The run's dev flags (dev_flags.gd, untyped: it preloads main.gd), or null in the checks: the door reads
+## its own test flags at each visit (--padel-bench, --padel-reel, --padel-cycles).
+var flags: Variant
+## --padel-cycles=N: the enter/leave test runs N visits (`_cycles`) before the one `done`.
+var cycles := 0
+var _cycling := false
 var _frames: PackedFloat32Array = []
 var _draws: PackedInt32Array = []
 
@@ -69,12 +75,22 @@ var _booked: Array = []
 var _begun := false
 var _mode: StringName = &""
 var _resuming := false
+## Counts visits: a court still loading for a visit that was backed out of never opens in a later one.
+var _visit := 0
 
 
 func enter(info: Dictionary) -> void:
 	if inside:
 		return
+	if flags != null:
+		bench = flags.padel_bench
+		reel = flags.padel_reel
+		cycles = flags.padel_cycles
+	if cycles > 0 and not _cycling:
+		_cycles(info)
+		return
 	inside = true
+	_visit += 1
 	_info = info
 	_booked = []
 	_begun = false
@@ -102,8 +118,13 @@ func _ask() -> void:
 	pick.venue = _venue()
 	pick.last = StringName(str(_saved().get("play", "pixel")))
 	pick.picked.connect(_on_picked)
-	pick.cancelled.connect(func() -> void: _end(0, 0, {"quit": true, "cancelled": true}))
+	pick.cancelled.connect(_on_cancel)
 	add_child(pick)
+
+
+## Back on the pick, before the choice or while the 3D court loads: out, nothing played.
+func _on_cancel() -> void:
+	_end(0, 0, {"quit": true, "cancelled": true})
 
 
 func _on_picked(mode: StringName) -> void:
@@ -136,18 +157,21 @@ func _play_3d(open: Dictionary) -> void:
 		pick.venue = _venue()
 		add_child(pick)
 	pick.wait_for_court()
+	if not pick.cancelled.is_connected(_on_cancel):
+		pick.cancelled.connect(_on_cancel)
 	Sfx.duck("padel")
 	Sfx.scene_hold("padel", true)
 	covered.emit(true)
 	# The art loads on worker threads while the pick's words are up (the first visit only; then it is held).
 	Art.request(ART_3D)
+	var visit := _visit
 	await get_tree().process_frame
 	while not Art.ready(ART_3D):
 		Art.poll(ART_3D)
 		await get_tree().process_frame
-		if not inside:
+		if not inside or visit != _visit:
 			return
-	if not inside:
+	if not inside or visit != _visit:
 		return
 	var script := Art.take(COURT3D) as GDScript
 	if script == null or not script.can_instantiate():
@@ -242,7 +266,65 @@ func _end(us: int, them: int, stats: Dictionary) -> void:
 	covered.emit(false)
 	if log_on:
 		print("padel: out %d:%d, %s" % [us, them, stats])
-	done.emit(us, them, stats)
+	if not _cycling:
+		done.emit(us, them, stats)
+
+
+## --padel-cycles=N (the phones' enter/leave test): N visits to the 3D court, the courts in turn. The first
+## is backed out of while the court loads, the second left the frame the court opens, the rest play 4 s
+## and leave by the menu. One `padel cycle:` line a visit (growth counted from the third), then
+## `padel cycles: done` and the one `done` (main.gd quits on it, as after --padel-match).
+func _cycles(info: Dictionary) -> void:
+	_cycling = true
+	var base := [0, 0, 0.0]
+	for i in cycles:
+		var t0 := Time.get_ticks_msec()
+		var d := info.duplicate()
+		d["indoor"] = i % 2 == 1
+		d["seed"] = int(info.get("seed", 1)) + i
+		enter(d)
+		var how := "played"
+		var to_court := -1
+		var worst := 0.0
+		if i == 0:
+			await get_tree().process_frame
+			var loading := court == null and pick != null
+			if loading:
+				pick._back()
+			how = "backed out while loading" if loading else "no load to back out of"
+		else:
+			while court == null and inside and Time.get_ticks_msec() - t0 < 60000:
+				await get_tree().process_frame
+			to_court = Time.get_ticks_msec() - t0
+			if court == null:
+				print("padel cycle: %d FAIL no court in 60 s" % i)
+				break
+			if i == 1:
+				how = "left the frame it opened"
+				court.call("_on_menu", &"leave", {})
+			else:
+				court.call("_begin", &"quick", 0)
+				var played := 0.0
+				while played < 4.0 and court != null:
+					await get_tree().process_frame
+					var dt := get_process_delta_time()
+					played += dt
+					worst = maxf(worst, dt)
+				if court != null:
+					court.call("_on_menu", &"leave", {})
+		for f in 20:
+			await get_tree().process_frame
+		var now := [int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+				Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0]
+		if i == 2:
+			base = now
+		print("padel cycle: %d %s, %s, court in %d ms, worst frame %.0f ms, inside %s, door %d nodes, %d nodes (%+d), %d objects (%+d), orphans %d, static %.0f MB (%+.1f), video %.0f MB" % [
+				i, _venue(), how, to_court, worst * 1000.0, inside, find_children("*", "", true, false).size(), now[0], now[0] - base[0] if i > 2 else 0,
+				now[1], now[1] - base[1] if i > 2 else 0, int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), now[2],
+				now[2] - base[2] if i > 2 else 0.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+	print("padel cycles: done on %s" % OS.get_model_name())
+	_cycling = false
+	done.emit(0, 0, {"quit": true, "cancelled": true})
 
 
 func _drop_pick() -> void:
