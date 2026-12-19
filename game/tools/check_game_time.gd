@@ -77,7 +77,14 @@ func _game_clock() -> void:
 	# F 2026-11-20: the opening's morning ends on the clock's own 11:00 start, no jump after the car appears.
 	_expect(absf(float(c["hour"]) - TimeOfDay.DAY_START_HOUR) < 0.01, "a new game's clock does not start at DAY_START_HOUR: %s" % [c])
 	_expect(t.wake(Shots.OPEN_TIME), "the opening's morning did not start on the game clock")
-	t._frame(Shots.OPEN_TIME + 0.1)
+	# F, build 21: the shadows are in their place when the flight lands; nothing turns the sun after
+	# the hand-over (it blended from the fixed Day look to the clock's sun over 1.5 s).
+	t._frame(Shots.OPEN_TIME - 0.05)
+	var landing_sun := t.sun.rotation_degrees
+	t._frame(0.15)
+	_expect(not t.waking() and t._t >= 1.0, "a blend still runs after the opening's morning ended")
+	_expect(landing_sun.distance_to(t.sun.rotation_degrees) < 0.001,
+			"the sun turns after the landing: %s at the landing, %s after" % [landing_sun, t.sun.rotation_degrees])
 	var after := float(t.local_clock()["hour"])
 	_expect(not t.waking() and absf(after - TimeOfDay.DAY_START_HOUR) < (Shots.OPEN_TIME + 1.0) * t.speed / 3600.0,
 			"the clock is at %.2f after the morning, not about %.0f:00 (a jump when the car appears)" % [after, TimeOfDay.DAY_START_HOUR])
@@ -171,6 +178,8 @@ func _game_clock() -> void:
 	var row: Dictionary = fm._screen.picked()
 	_expect(row.get("id") == "story_watch_test" and row.get("sub", ["", ""])[1].contains("17:00"),
 			"C16 setup: the chapter is closed at 14:00")
+	_expect(fm._picker.get_index() > fm._screen.get_index() and fm._clock_btn.get_index() > fm._picker.get_index(),
+			"the clock's picker sits under the quests screen: ZADANIA would take its taps")
 	fm.close_screen()
 	fm._hour_picked(17.5)
 	fm.open_screen("stories", "story_watch_test")
@@ -183,7 +192,7 @@ func _game_clock() -> void:
 	main.hud.full_map = null
 	main.hud.free()
 	main.free()
-	_expect(absf(float(t.local_clock()["hour"]) - 17.5) < 0.02 and fm._clock_btn.text.ends_with("17:30"), "the watch did not move the clock to 17:30")
+	_expect(absf(float(t.local_clock()["hour"]) - 17.5) < 0.02 and fm._clock_label.text.ends_with("17:30"), "the watch did not move the clock to 17:30")
 	fm._time_tapped(TimeOfDay.DAWN)
 	_expect(t.look_mode() == TimeOfDay.DAWN, "the map's Dawn did not make the dawn")
 	fm._clock_tapped()
@@ -209,6 +218,110 @@ func _game_clock() -> void:
 	_expect(ClockDial.phase(15.25, Vector2(7.07, 15.65)) == "clock_golden" and ClockDial.phase(23.0, Vector2(7.07, 15.65)) == "clock_night"
 			and ClockDial.phase(11.0, Vector2(7.07, 15.65)) == "clock_day", "the watch's parts of the day are wrong")
 	fm.free()
+	t.free()
+	sun.free()
+
+
+func _angles(look: Dictionary) -> Vector3:
+	return Vector3(look["sun_pitch"], look["sun_yaw"], 0.0)
+
+
+func _solar_motion() -> void:
+	var t := TimeOfDay.new()
+	var sun := DirectionalLight3D.new()
+	root.add_child(t)
+	root.add_child(sun)
+	t.setup(Environment.new(), sun, ShaderMaterial.new(), -50.0)
+	_expect(sun.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF,
+			"physics interpolation would turn the rendered sun between steps")
+	var fixed := sun.rotation_degrees
+	t._frame(0.5)
+	_expect(sun.rotation_degrees == fixed, "a fixed Day look moved")
+	t.start_clock(20260619, TimeOfDay.DAY, 11.0)
+	var start := sun.rotation_degrees
+	var azimuth := t.sun_azimuth
+	var tick := t._look_every
+	var end := _angles(t._look_for(t._solar_at(t.now_utc() + tick * t.speed)))
+	var frames := 64
+	var hold := rad_to_deg(t.hold_angle())
+	var map_size := t.shadow_map_size
+	for size: int in [1024, 2048, 4096, 8192]:
+		t.shadow_map_size = size
+		_expect(rad_to_deg(t.hold_angle()) <= TimeOfDay.SUN_HOLD_MAX_DEG + 0.0001,
+				"the sun's hold on a %d map lets a shadow edge hop more than the ceiling" % size)
+	t.shadow_map_size = map_size
+	var frame_motion := start.distance_to(end) / frames
+	var moved := 0
+	var biggest_step := 0.0
+	for i in range(1, frames + 1):
+		var previous := sun.rotation_degrees
+		t._frame(tick / frames)
+		var step := sun.rotation_degrees.distance_to(previous)
+		if step > 0.001:
+			moved += 1
+			biggest_step = maxf(biggest_step, step)
+		_expect(sun.rotation_degrees.distance_to(start.lerp(end, float(i) / frames)) <= hold + 0.001,
+				"sun fell more than its hold behind the predicted direction on frame %d" % i)
+		if i < frames:
+			_expect(t.sun_azimuth == azimuth, "predicted azimuth leaked into the published look")
+	# The sun turns once per hold it covers, never on every frame (each turn redraws the shadow map).
+	var turns := int(start.distance_to(end) / hold)
+	_expect(moved >= maxi(turns - 1, 1) and moved <= turns + 1 and moved < frames / 2,
+			"sun turned on %d of %d frames during one solar tick (%d holds)" % [moved, frames, turns])
+	_expect(biggest_step <= hold + frame_motion + 0.001, "sun stepped too far at normal frame rate")
+	print("solar motion: %d/%d frames turned, largest step %.3f degrees" % [moved, frames, biggest_step])
+	_expect(t.sun_azimuth != azimuth and start.distance_to(end) > 0.01, "solar tick failed to advance")
+	t._frame(tick * 0.8)
+	t._frame(tick * 0.4)
+	_expect(is_equal_approx(t._live_wait, tick * 0.8), "fractional solar tick lost at a frame boundary")
+	var between := sun.rotation_degrees
+	t.set_weather(0.6)
+	t.refresh()
+	_expect(sun.rotation_degrees.distance_to(between) < 0.001, "rain or a quality change rewound the sun")
+	t.held = true
+	t._frame(0.1)
+	var slow := sun.rotation_degrees
+	t._frame(0.5)
+	_expect(slow.distance_to(sun.rotation_degrees) < 0.01, "story hold kept predicting at full speed")
+	t.held = false
+	t.speed = 0.0
+	t._frame(0.1)
+	var frozen := sun.rotation_degrees
+	t._frame(0.5)
+	_expect(frozen.distance_to(sun.rotation_degrees) < 0.001, "a stopped promo clock kept turning")
+	t.set_hour(15.0, true)
+	_expect(sun.rotation_degrees.distance_to(_angles(t._to)) < 0.001, "instant jump retained interpolation")
+	t.shift_clock(-120.0)
+	_expect(sun.rotation_degrees.distance_to(_angles(t._to)) < 0.001, "backward nudge retained interpolation")
+	t.set_hour(16.0)
+	t._frame(TimeOfDay.BLEND * 0.5)
+	_expect(sun.rotation_degrees.distance_to(_angles(t._current())) < 0.001, "time blend lost control of the sun")
+	t._frame(TimeOfDay.BLEND * 0.5)
+	_expect(sun.rotation_degrees.distance_to(_angles(t._to)) < 0.001, "time blend missed its destination")
+	t._to["sun_yaw"] = 179.0
+	t._next_look["sun_yaw"] = -179.0
+	t._frame(tick * 0.5)
+	_expect(absf(absf(sun.rotation_degrees.y) - 180.0) < 0.001, "yaw took the long route across north")
+	t.free()
+	sun.free()
+
+
+## A skipped flight: the clock's look is in before the camera reaches the car (F, build 21).
+func _opening_skip() -> void:
+	var t := TimeOfDay.new()
+	root.add_child(t)
+	var sun := DirectionalLight3D.new()
+	root.add_child(sun)
+	t.setup(Environment.new(), sun, ShaderMaterial.new(), -50.0)
+	t.start_clock(20261120)
+	var target := sun.rotation_degrees
+	_expect(t.wake(Shots.OPEN_TIME), "the opening's morning did not start on the game clock")
+	t._frame(3.0)
+	t.end_wake()
+	_expect(TimeOfDay.WAKE_SKIP <= Shots.SKIP_TIME + 0.001, "a skip's light blend (%.2f s) outlasts the camera's way to the car (%.2f s)" % [TimeOfDay.WAKE_SKIP, Shots.SKIP_TIME])
+	t._frame(Shots.SKIP_TIME + 0.01)
+	_expect(t._t >= 1.0 and target.distance_to(sun.rotation_degrees) < 0.001,
+			"after a skip the sun is at %s, not the clock's %s, when the car is handed over" % [sun.rotation_degrees, target])
 	t.free()
 	sun.free()
 
@@ -266,6 +379,8 @@ func _run() -> void:
 	tod.free()
 	hud.free()
 	_game_clock()
+	_solar_motion()
+	_opening_skip()
 	for e: String in Pacer.errors:
 		_expect(false, "pacer: " + e)
 	if _problems == 0:

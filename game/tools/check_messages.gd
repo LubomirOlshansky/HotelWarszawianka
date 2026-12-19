@@ -46,8 +46,12 @@ func _run() -> void:
 	await process_frame
 	_check_rules()
 	_check_reading()
+	_check_opening_reading()
+	_check_discovery_decision()
+	_check_objective_decision()
 	_check_history()
 	_check_requests()
+	_check_coach_slot()
 	_check_identity()
 	_check_queue()
 	_check_calls()
@@ -58,6 +62,129 @@ func _run() -> void:
 	else:
 		print("check_messages: %d problems" % _problems)
 		quit(1)
+
+
+## The same reading slot applies while stopped. A safety alert can retire it.
+func _check_coach_slot() -> void:
+	var coach := {"id": "brake", "channel": "coach", "priority": Messages.QUEST_LINE, "text_pl": "Hamuj"}
+	var pickup := {"id": "pickup", "channel": "toast", "priority": Messages.QUEST_LINE, "text_pl": "Odbierz zamówienie"}
+	for kmh: float in [0.0, 25.0]:
+		var m := Messages.new()
+		m.tick(5.0, Messages.FREE, kmh)
+		_expect(m.request(pickup) == Messages.SHOW and m.request(coach) != Messages.SHOW,
+				"pickup and the coach cannot be admitted together at %.0f km/h" % kmh)
+		m.withdraw("pickup")
+		m.tick(1.0, Messages.FREE, kmh)
+		_expect(m.request(coach) == Messages.SHOW and m.request(pickup) != Messages.SHOW,
+				"the active coach holds another instruction at %.0f km/h" % kmh)
+		var retired: Array[String] = []
+		m.ended.connect(func(q: Dictionary) -> void: retired.append(str(q.id)))
+		var alert := {"channel": "toast", "priority": Messages.ALERT, "text_pl": "Uwaga"}
+		_expect(m.request(alert) == Messages.SHOW and "brake" in retired, "a safety alert retires the cue")
+
+
+## A stopped opening still reads one instruction, with urgent cues and decisions taking priority.
+func _check_opening_reading() -> void:
+	var m := Messages.new()
+	var track := {"channel": "ticker", "priority": Messages.RADIO, "coalesce_key": "track", "text_en": "Music"}
+	var host := {"channel": "ticker", "priority": Messages.RADIO, "host": true, "text_en": "Good evening"}
+	m.driven = Messages.NEW_PLAYER_S
+	_expect(m.request(track) == Messages.SHOW, "automatic track captions normally show")
+	m.arm_opening()
+	_expect(m._active.is_empty() and m.request(track) == Messages.DROP, "arming clears the stale broadcast before control")
+	m.start_control()
+	m.control_tick(19.5)
+	m.tick(30.0, Messages.FREE)
+	_expect(not m.ring_ok(), "a call still waits at 19.5 playable seconds")
+	_expect(m.request(track) == Messages.DROP and m.request(host) == Messages.DROP, "stationary skip and paused time preserve automatic broadcast quiet")
+	var own := track.duplicate()
+	own.priority = Messages.ALERT
+	_expect(m.request(own) == Messages.SHOW, "a deliberate station choice gets its caption")
+	m.control_tick(0.5)
+	_expect(not m.opening_broadcast_quiet() and m.ring_ok(), "twenty playable seconds release the opening clock")
+	m.set_opening_phase("pickup")
+	_expect(not m.ring_ok(), "the guided pickup holds the ring")
+	var pickup := {"id": "pickup", "channel": "toast", "priority": Messages.QUEST_LINE, "text_en": "Pick up at the stand"}
+	var objective := {"channel": "panel", "priority": Messages.QUEST_LINE, "text_en": "Go to the door"}
+	_expect(m.request(pickup) == Messages.SHOW and m.request(objective) == Messages.DEFER and m._active.size() == 1,
+			"two stopped captions share one slot")
+	var coach := {"channel": "coach", "priority": Messages.QUEST_LINE, "text_en": "Brake"}
+	_expect(m.request(coach) == Messages.SHOW and m._active.size() == 1 and not m.status_instruction_ok(),
+			"the driving cue replaces the objective text while the counters stay available")
+	m.set_opening_phase("deliver")
+	_expect(m._active.is_empty() and m.next_ready().is_empty(), "the next phase withdraws visible and queued directions")
+	# K17-1: the status instruction holding the slot must not close its own gate (it blanked and re-asked each frame)
+	var hint := {"id": "status_hint", "channel": "toast", "priority": Messages.QUEST_LINE, "text_en": "Stop in the ring"}
+	_expect(m.request(hint) == Messages.SHOW and m.status_instruction_ok(), "the status hint in the slot keeps its own gate open")
+	m.withdraw("status_hint")
+	m.tick(0.1, Messages.FREE, 18.0)
+	_expect(m.request(objective) == Messages.SHOW and m.request(pickup) == Messages.DEFER, "the same reading slot applies while moving")
+	m.set_opening_receipt(true)
+	m.set_opening_phase("")
+	_expect(m._active.is_empty() and m.request(track) == Messages.DROP and m.request(objective) == Messages.DROP,
+			"the receipt owns attention and extends broadcast quiet after the lesson")
+	var safety := {"channel": "toast", "priority": Messages.ALERT, "text_en": "Oncoming car"}
+	_expect(m.request(safety) == Messages.SHOW and not m.ring_ok(), "safety may interrupt a decision and a call still waits")
+	m.complete(m._active[0])
+	m.set_opening_receipt(false)
+	_expect(m.request(track) == Messages.SHOW, "the receipt releases automatic captions after the grace period")
+	m.opening_active = true
+	_expect(not m.attention_ok() and m.ring_ok(), "an active caption takes the reading slot while the ring is eligible")
+	m.decision_up = func() -> bool: return true
+	m.tick(0.0, Messages.FREE)
+	_expect(not m.ring_ok(), "an opening decision holds the ring")
+	m.driven = 0.0
+	_expect(m.request(host) == Messages.DROP, "the longer existing host quiet still applies")
+
+
+## Find toasts and notebook notes leave the screen while an opening decision holds attention.
+func _check_discovery_decision() -> void:
+	for channel: String in ["find", "note"]:
+		var m := Messages.new()
+		m.opening_active = true
+		var decision := [false]
+		m.decision_up = func() -> bool: return decision[0]
+		m.tick(Messages.SETTLE, Messages.FREE)
+		var discovery := {"id": "discovery", "channel": channel, "priority": Messages.INFO,
+				"text_pl": "Nowy wpis", "text_en": "New entry"}
+		_expect(m.request(discovery) == Messages.SHOW, "%s starts before the call" % channel)
+		if m._active.is_empty():
+			continue
+		m.displayed(m._active[0])
+		var spent := m.spent
+		decision[0] = true
+		m.tick(0.1, Messages.FREE)
+		_expect(m._active.is_empty() and m.queued(channel) == 1 and m.next_ready().is_empty(),
+				"%s leaves the screen while the decision is up" % channel)
+		decision[0] = false
+		m.tick(0.1, Messages.FREE)
+		var resumed := m.next_ready()
+		_expect(resumed.get("id") == "discovery", "%s resumes when the player closes the decision" % channel)
+		m.displayed(resumed)
+		_expect(m.spent == spent and m.history_size() == 1, "%s resumes without a second reading charge or history entry" % channel)
+
+
+## A decision pauses the current leg's instruction until the activity withdraws it.
+func _check_objective_decision() -> void:
+	var m := Messages.new()
+	m.opening_active = true
+	var decision := [false]
+	m.decision_up = func() -> bool: return decision[0]
+	var palm := {"channel": "toast", "priority": Messages.QUEST_LINE, "objective_id": "tajny-palm",
+			"text_en": "Take the kebab to the Palm"}
+	_expect(m.request(palm) == Messages.SHOW, "the current Palm objective starts")
+	decision[0] = true
+	m.tick(0.1, Messages.FREE)
+	_expect(m._active.is_empty() and m.queued("toast") == 1 and m.next_ready().is_empty(), "a decision parks the current objective")
+	decision[0] = false
+	m.tick(0.1, Messages.FREE)
+	_expect(m.next_ready().get("objective_id") == "tajny-palm", "dismissal restores the current leg")
+	decision[0] = true
+	m.tick(0.1, Messages.FREE)
+	m.withdraw("tajny-palm")
+	decision[0] = false
+	m.tick(0.1, Messages.FREE)
+	_expect(m._active.is_empty() and m.next_ready().is_empty(), "ending the leg withdraws the suspended objective")
 
 
 func _check_rules() -> void:
@@ -138,15 +265,16 @@ func _check_reading() -> void:
 					"quest driving did not inherit the last 16 words")
 			m.discard_channel("ticker")
 			m.tick(0.0, Messages.FREE, 20.0)
-	_expect(m.spent == 32 and not m.call_ok() and m.request(sample) == Messages.DEFER,
-			"free driving exceeded 32 words or let a caller ring over budget")
+	_expect(m.spent == 32 and not m.attention_ok() and m.ring_ok() and m.request(sample) == Messages.DEFER,
+			"at 32 words the caption waits and ring admission is open")
 	m.tick(55.9, Messages.FREE, 20.0)
-	_expect(m.spent == 32 and m.queued() == 0, "the minute rolled early or stale radio survived")
+	_expect(m.spent == 32 and m.queued() == 0 and m.call_ok(),
+			"the full budget survives until the minute rolls and a settled caller can ring")
 	m.tick(0.2, Messages.FREE, 20.0)
-	_expect(m.spent == 24 and m.call_ok(), "the rolling minute failed to release just the oldest charge")
+	_expect(m.spent == 24 and m.attention_ok(), "the rolling minute failed to release just the oldest charge")
 	m.tick(0.0, Messages.FREE, 41.0)
-	_expect(m.attention == Messages.FAST and not m.call_ok() and m.request(sample) != Messages.SHOW,
-			"fast driving admitted a caller or optional caption")
+	_expect(m.attention == Messages.FAST and m.call_ok() and m.request(sample) != Messages.SHOW,
+			"fast driving admits the call and holds the optional caption")
 	_expect(m.request({"channel": "toast", "priority": Messages.QUEST_LINE, "words": 20}) == Messages.SHOW,
 			"fast driving suppressed a necessary instruction")
 	m.clear()
@@ -483,6 +611,38 @@ func _check_hud() -> void:
 	_tick(hud, b, Messages.CALL_SETTLE + 1.0)
 	_expect(hud.call_ok(), "hud: no call may ring in free roam")
 
+	var main := preload("res://scripts/main.gd").new()
+	var jobs := preload("res://scripts/jobs.gd").new()
+	main.hud = hud
+	main.jobs = jobs
+	jobs.hud = hud
+	main.activities.add(jobs)
+	var order := {"id": "food", "at": Vector2.ONE, "order": true}
+	main.quest_pin = order
+	jobs.pickup_status(980, false)
+	_tick(hud, b, 0.2)
+	_expect(hud.messages.context == Messages.QUEST and hud._status.visible and hud._status_abort.visible, "pickup status and ✕")
+	hud.press_abort()
+	jobs.pickup_status(975, false)
+	_expect(hud.abort_armed() and main.quest_pin == order, "metre updates preserve the first tap")
+	hud.press_abort()
+	_expect(not hud.abort_armed() and main.quest_pin.is_empty() and not jobs._status_up, "second tap cancels the pickup")
+	main.quest_pin = order
+	jobs.pickup_status(25, false)
+	hud.press_abort()
+	var other := preload("res://scripts/activity.gd").new()
+	other.hud = hud
+	main.activities.add(other)
+	other.start()
+	other.status("TEST", "", "", ["", ""], 0.0)
+	main.quest_pin = {}
+	_expect(not hud.abort_armed() and hud._status_title.text == "TEST", "another run takes status and disarms pickup")
+	other.hide_status()
+	other.free()
+	hud.abort_pressed.disconnect(main.activities.abort)
+	main.free()
+	jobs.free()
+	hud.clear_all()
 	hud.show_status("Personal shopper", "1:00", "100 m", "", 0.0, Color.CYAN, "1/3")
 	_tick(hud, b, 0.2)
 	hud.find_toast("New entry")
@@ -495,6 +655,14 @@ func _check_hud() -> void:
 	_expect(fresh.new_player_quiet(), "a fresh session is not in the new-player quiet")
 	fresh.driven = Messages.NEW_PLAYER_S
 	_expect(not fresh.new_player_quiet(), "the new-player quiet never ends")
+	# Astra review v3 F14: the guided first minute drops the radio's own lines in free roam too.
+	hud.hide_status()
+	hud.clear_all()
+	hud.messages.guided = true
+	hud.ticker("87,3 KEBAB FM:  Nowy kawałek.", Color("#ff5fc8"), "")
+	_expect(not hud._wants.get(hud._ticker, false), "a radio line showed in the guided first minute")
+	hud.messages.guided = false
+	hud.clear_all()
 	# Build 20 plan v3: the first hour is all quests; the host's "what is on" line (INFO) shows in a
 	# quest, his jokes (RADIO) do not.
 	hud.hide_status()
@@ -574,16 +742,13 @@ func _check_hud() -> void:
 	_expect(rescue.state == Missions.State.CLOSED and hud.messages.calls == before, "a due rescue started its ring timer in turn hush")
 	hud.messages.set_nav_turn_busy(false)
 	hud.set_speed(55)
-	rescue.tick(0.1, Vector3.ZERO, 0.0, false)
-	_expect(rescue.state == Missions.State.CLOSED and hud.messages.calls == before, "a due rescue rang at speed")
-	hud.set_speed(0)
-	_tick(hud, b, Messages.STOP_TIME + 0.1)
-	rescue.tick(0.1, Vector3.ZERO, 0.0, false)
-	_expect(rescue.state == Missions.State.RINGING, "the waiting rescue never rang once calls were allowed")
+	rescue.tick(0.1, Vector3.ZERO, 55.0 / 3.6, false)
+	_expect(rescue.state == Missions.State.RINGING, "the waiting rescue rings at speed after the turn clears")
 	_expect(hud.messages.calls == before + 1 and not hud.call_ok(), "a rescue call didn't count as a call")
 	_expect(hud.call_showing(), "the rescue call rings in the call card (one offer slot), not on the button")
 	rescue.free()
 	hud.hide_card()
+	hud.set_speed(0)
 	# The phone view of a call (show_call, PR #650) counts as a call too.
 	_tick(hud, b, hud.messages.gap_now() + 1.0)
 	_expect(hud.call_ok(), "no call allowed a gap after the rescue")
@@ -642,21 +807,21 @@ func _check_hud() -> void:
 	hud.show_status("KEBAB → Wspólna 47/49", "GORĄCY 92%", "410 m", "Jedź do pomarańczowego światła", 0.0, Color("#ff9a3c"),
 			"", {}, "Head for the orange beacon")
 	hud._layout()
-	var open_h: float = hud._status.get_combined_minimum_size().y
-	_expect(hud._status_hint.visible, "the quest card's first hint didn't show")
-	_expect(not hud._status_hint_en.visible, "the quest card keeps an empty English line")
+	var open_rect: Rect2 = hud.status_rect()
+	_expect(open_rect.has_area() and hud._hint_left > 0.0 and hud._toast_item.get("id") == "status_hint", "first quest hint")
 	_expect(not hud._status_clock.text.begins_with(" "), "the clock line starts with spaces")
 	_tick(hud, b, 13.0)
 	hud.show_status("KEBAB → Wspólna 47/49", "GORĄCY 90%", "395 m", "Jedź do pomarańczowego światła", 0.0, Color("#ff9a3c"))
-	_expect(not hud._status_hint.visible, "the quest card's hint never folded away")
-	var folded_h: float = hud._status.get_combined_minimum_size().y
-	_expect(folded_h < open_h - 10.0 * pt, "the folded quest card isn't smaller (%.0f vs %.0f pt)" % [folded_h / pt, open_h / pt])
+	_expect(hud._hint_left <= 0.0, "the quest card's hint never folded away")
+	hud._layout()
+	_expect(hud.status_rect() == open_rect, "the mission moved after hint expiry")
 	hud.show_status("WYŚCIG · Seba", "0:42", "620 m", "Seba: 40 m za tobą", 0.0, Color("#b45cff"), "2/9", {}, "", true)
-	_expect(hud._status_hint.visible, "a new hint didn't open the card")
+	_expect(hud._hint_left > 0.0, "a new hint didn't open the card")
 	_tick(hud, b, 12.0)
 	hud.show_status("WYŚCIG · Seba", "0:30", "500 m", "Seba: 35 m za tobą", 0.0, Color("#b45cff"), "2/9", {}, "", true)
-	_expect(not hud._status_hint.visible, "a hint that only counted opened the card again")
-	print("quest card: %.0f pt open, %.0f pt folded" % [open_h / pt, folded_h / pt])
+	_expect(hud._hint_left <= 0.0, "a hint that only counted opened the card again")
+	hud._layout()
+	_expect(hud.status_rect() == open_rect, "the chase changed the mission rectangle")
 
 	# The challenge as a call to action.
 	hud.clear_all()

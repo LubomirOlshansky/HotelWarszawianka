@@ -273,7 +273,7 @@ func add_sector(root: Node3D) -> void:
 
 ## Install a place's parked cars after either city path opens. The same parked faces, metadata
 ## and MultiMesh slots drive the settings toggle, pushes and returns as for the map's parked rows.
-func add_parked(spots: Array[Transform3D], mesh: Mesh, material: Material) -> void:
+func add_parked(spots: Array[Transform3D], mesh: Mesh, material: Material, paints: Array[Color] = []) -> void:
 	if spots.is_empty():
 		return
 	var key := Vector2i(WHOLE.x + 1, _next_parked_group)
@@ -285,12 +285,15 @@ func add_parked(spots: Array[Transform3D], mesh: Mesh, material: Material) -> vo
 	var mmi := MultiMeshInstance3D.new()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = not paints.is_empty()
 	mm.mesh = mesh
 	mm.instance_count = spots.size()
 	var rows := PackedFloat64Array()
 	for i in spots.size():
 		var at := spots[i]
 		mm.set_instance_transform(i, at)
+		if not paints.is_empty():
+			mm.set_instance_custom_data(i, paints[i % paints.size()])
 		rows.append_array([at.origin.x, at.origin.z, at.basis.get_euler().y, at.origin.y,
 				1.0, float(key.x), float(key.y), float(i)])
 	mmi.multimesh = mm

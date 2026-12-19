@@ -8,7 +8,11 @@ extends SceneTree
 ##   3. a hold (an activity) keeps a due shower from starting, and fades one that is on;
 ##   4. Clear and Rain never schedule one; the settings row keeps the mode;
 ##   5. the flags: a test run gets no showers, --showers=now starts one, --weather= forces,
-##      and --wet-hold keeps two independent values through weather changes.
+##      and --wet-hold keeps two independent values through weather changes;
+##   6. the season (Settings „Pora roku", F 2026-12-14): Lato has no snow anywhere; Zima covers the
+##      city, makes the road snowy, bares the trees, lets snow fall and turns a shower into thicker
+##      snow with no rain streaks; back to Lato clears all of it and gives the trees their look back;
+##      the row keeps the choice and --season=winter pins it.
 ## Prints "check_showers: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_showers.gd
 
@@ -26,11 +30,15 @@ class FakeFlags:
 	var weather_forced := false
 	var start_weather := 0
 	var wet_hold := Vector2.INF
+	var season := ""
+	var snow_road := -1.0
+	var winter_cover := -1.0
 
 
 class FakeSettings:
 	extends RefCounted
 	var weather := 0
+	var season := 0
 
 
 ## Counts requests to re-apply the time-of-day look.
@@ -47,6 +55,7 @@ func _initialize() -> void:
 	_modes()
 	_flags()
 	_drying_look()
+	await _season()
 	if problems.is_empty():
 		print("check_showers: OK (%s)" % digest)
 		quit(0)
@@ -266,3 +275,121 @@ func _drying_look() -> void:
 		problems.append("D13 the final dry endpoint was not applied")
 	w.free()
 	look.free()
+
+
+func _season() -> void:
+	var post := ShaderMaterial.new()
+	post.shader = load("res://shaders/post.gdshader")
+	var s := FakeSettings.new()
+	var w := _make(null, s)
+	var base := w.trees_now
+	w.post = post
+	w.set_mode(Weather.M_RAIN)
+	for i in 100:
+		w._frame(DT)
+	var cover := func() -> float: return w.snow_cover
+	var fall := func() -> float: return float(post.get_shader_parameter("snowfall"))
+	var streaks := func() -> float: return float(post.get_shader_parameter("rain"))
+	if w.season != Weather.SEASON_SUMMER or w.snow > 0.0 or cover.call() > 0.0 or fall.call() > 0.0:
+		problems.append("a fresh settings file is not a snowless Lato")
+	if streaks.call() <= 0.0:
+		problems.append("Lato's rain shows no streaks")
+	w.set_season(Weather.SEASON_WINTER)
+	if s.season != Weather.SEASON_WINTER:
+		problems.append("the settings row did not keep Zima")
+	if cover.call() < 0.5 or w.snow < 1.0:
+		problems.append("Zima did not cover the city (%.2f) or snow the road (%.2f)" % [cover.call(), w.snow])
+	var trees: Vector4 = w.trees_now
+	if trees.y < 1.0 or trees.w <= 0.0:
+		problems.append("Zima left the trees in leaf or without snow (%s)" % trees)
+	if streaks.call() > 0.0 or fall.call() < 0.99:
+		problems.append("a shower in Zima still shows rain streaks or thin snow (rain %.2f, snowfall %.2f)" % [streaks.call(), fall.call()])
+	# The visual cut must follow live changes in both directions without thinning the road.
+	var winter_cover := w.snow_cover
+	var writes := {}
+	var set_global := w._set_shader_global
+	w._set_shader_global = func(key: StringName, value: float) -> void:
+		set_global.call(key, value)
+		writes[key] = value
+	var probe: SubViewport
+	if DisplayServer.get_name() != "headless":
+		await process_frame
+		probe = _snow_detail_probe()
+	for q: int in [Weather.Tiers.LOW, Weather.Tiers.MEDIUM, Weather.Tiers.HIGH, Weather.Tiers.LOW]:
+		writes.clear()
+		w.apply_level(q)
+		var expected := 0.0 if q == Weather.Tiers.HIGH else 1.0
+		if writes.get(&"simple_snow") != expected:
+			problems.append("%s did not apply simple_snow=%s" % [Weather.Tiers.NAMES[q], expected])
+		if probe != null:
+			probe.render_target_update_mode = SubViewport.UPDATE_ONCE
+			await RenderingServer.frame_post_draw
+			var pixel := probe.get_texture().get_image().get_pixel(4, 4)
+			if not is_equal_approx(pixel.r, expected):
+				problems.append("%s rendered simple_snow=%.2f, expected %.0f" % [Weather.Tiers.NAMES[q], pixel.r, expected])
+		if not is_equal_approx(fall.call(), float(Weather.Tiers.value(q, "rain"))) \
+				or w.snow_cover != winter_cover or w.snow != 1.0 or w.trees_now != trees or streaks.call() != 0.0:
+			problems.append("winter quality change lost the shower, trees or snowy driving surface")
+	if probe != null:
+		probe.free()
+	if not ProjectSettings.has_setting("shader_globals/simple_snow"):
+		problems.append("missing winter detail global")
+	w.set_mode(Weather.M_CLEAR)
+	for i in 100:
+		w._frame(DT)
+	if fall.call() <= 0.0 or fall.call() >= 0.99:
+		problems.append("a dry Zima day has no light snowfall (%.2f)" % fall.call())
+	w.set_season(Weather.SEASON_SUMMER)
+	if cover.call() > 0.0 or w.snow > 0.0 or fall.call() > 0.0 or w.trees_now != base:
+		problems.append("back to Lato left snow behind or did not give the trees their look back")
+	w.free()
+	# reading a shader global back is editor-only (an error and null in the game, as in the fountain's
+	# check_fountain_show): the season keeps what it wrote itself
+	if FileAccess.get_file_as_string("res://scripts/weather.gd").contains("global_shader_parameter" + "_get"):
+		problems.append("weather.gd reads a shader global back (editor-only)")
+	var f := FakeFlags.new()
+	f.season = "winter"
+	var pinned := _make(f, FakeSettings.new())
+	if pinned.season != Weather.SEASON_WINTER or pinned.snow < 1.0:
+		problems.append("--season=winter did not pin Zima")
+	pinned.free()
+	var g := FakeFlags.new()
+	g.season = "winter"
+	g.snow_road = 0.0
+	var dry := _make(g, FakeSettings.new())
+	if dry.snow > 0.0:
+		problems.append("--snow-road=0 did not keep the road dry in Zima (driving tests)")
+	dry.free()
+	# F 2026-12-17 (castle shot at a thin cover): what a thin snow leaves bare must read as winter, not as
+	# summer lawn, hedge or roof tile. --winter-cover= sets the thin cover; the ground and building shaders
+	# dull the bare lawn, hedge and roof from the FIRST snow (a ramp on snow_cover, never the cover's amount).
+	var t := FakeFlags.new()
+	t.season = "winter"
+	t.winter_cover = 0.35
+	var thin := _make(t, FakeSettings.new())
+	if absf(thin.snow_cover - 0.35) > 0.001:
+		problems.append("--winter-cover=0.35 did not set a thin Zima cover (%.2f)" % thin.snow_cover)
+	thin.set_season(Weather.SEASON_SUMMER)
+	thin.set_season(Weather.SEASON_WINTER)
+	if absf(thin.snow_cover - 0.35) > 0.001:
+		problems.append("a season switch lost the thin --winter-cover")
+	thin.free()
+	for shader_path: String in ["res://shaders/ground.gdshader", "res://shaders/building.gdshader", "res://shaders/panel.gdshader", "res://shaders/actor.gdshader"]:
+		var code := FileAccess.get_file_as_string(shader_path)
+		if not code.contains("smoothstep(0.0, 0.3, snow_cover)"):
+			problems.append("%s lost the winter dulling of bare lawn / hedge / roof / poured shrub (thin snow would show summer colours)" % shader_path)
+
+
+## With a renderer, also read the uniform from a shader consuming it.
+func _snow_detail_probe() -> SubViewport:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(8, 8)
+	var rect := ColorRect.new()
+	rect.size = Vector2(vp.size)
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = "shader_type canvas_item; global uniform float simple_snow; void fragment() { COLOR = vec4(vec3(simple_snow), 1.0); }"
+	rect.material = mat
+	vp.add_child(rect)
+	root.add_child(vp)
+	return vp

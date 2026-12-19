@@ -41,7 +41,7 @@ extends SceneTree
 ##   time (`finished`);
 ## - the one offer slot (offer_slot.gd, F 2026-12-10): each activity's kind (story, friend, rescue,
 ##   request), the lower kind rings first when several are due (also when it rang last); a call ringing
-##   in the slot holds every other activity, its own test for the world or not, the rescue line's call too; a call that rang out goes to the phone's inbox, one per activity, for
+##   in the slot holds every other activity, its own test for the world or not, the rescue line's call too; a call that rang out goes to the phone's inbox, one per invitation, for
 ##   INBOX_LIFE s, and leaves it when taken from there, answered or started; the arrow follows the run
 ##   that is on, not the first activity with a target;
 ## - the real HUD (hud.gd): a real button's press goes to the card's owner only, and an unowned
@@ -255,8 +255,10 @@ func _go() -> void:
 	_napkin_lines()
 	_pacer_rules()
 	_offer_slot()
+	_opening_admission()
 	_displaced_offer()
 	_direct_offer_slot()
+	_story_miss_dedupe()
 	_real_hud()
 	_tour_data()
 	if FileAccess.file_exists(SCRATCH_BANK):
@@ -266,7 +268,8 @@ func _go() -> void:
 		quit(0)
 	else:
 		for f in _fails:
-			print("check_activity: FAIL " + f)
+			print("FAIL: " + f)
+		print("check_activity: %d problems" % _fails.size())
 		quit(1)
 
 
@@ -314,6 +317,9 @@ func _focus_wiring() -> void:
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_expect(src.contains("hud.quest_on = func() -> bool: return activities.focus(_quest_running() or tracking.order_on(quest_pin), missions)"),
 			"main.gd: hud.quest_on is the director's focus (PT-79)" + MOVED)
+	# R17-G3: a roadside kebab asks the director's blockers AND Tajny klient's run (not in stories.defs).
+	_expect(src.contains("jobs.others_busy = _jobs_blocked") and src.contains("return _quest_running() or (tajny != null and tajny.busy())"),
+			"main.gd: jobs.others_busy includes Tajny klient's run (R17-G3)" + MOVED)
 	var at := src.find("func _story_tick()")
 	var body := src.substr(at, 600) if at >= 0 else ""
 	_expect(body.contains("var focus: bool = hud.quest_on.is_valid() and bool(hud.quest_on.call())"),
@@ -369,6 +375,8 @@ func _attempt_log() -> void:
 	_expect(commits.size() == 2 and commits.back().source == "phone" and commits.back().deliberate
 			and _rows(stats, "offer_decision").size() == count, "phone PLAY consumes one choice without phantom cards")
 	a.pay_and_bank(8, 1, "trend")
+	for done_id in ["tajny", "tesla", "padel"]:  # chairs is the next chapter, so its run counts as the story
+		QuestBook.mark_done(w.intro, done_id)
 	a.handoff_sync = true
 	var offer := a.handoff_offer("chairs")
 	a.show_card(["Test", "Test"], ["", ""], offer.buttons)
@@ -1073,6 +1081,18 @@ func _abort_and_limit() -> void:
 	hud.abort_pressed.emit()
 	_expect(a.idle() and hud.toasts == ["Koniec próby"], "the ✕ drops the run, with the quit words (%s)" % [hud.toasts])
 	_expect(is_equal_approx(a._next_call - a._session, a.call_cool), "then the whole wait")
+	var director := Activities.new()
+	var fallback := [0]
+	director.abort_fallback = func() -> bool:
+		fallback[0] += 1
+		return true
+	director.add(a)
+	a.start()
+	a.may_abort = false
+	_expect(not director.abort() and fallback[0] == 0, "a protected run blocks the fallback")
+	a.may_abort = true
+	_expect(director.abort() and a.idle() and fallback[0] == 0, "one abort goes to the run alone")
+	_expect(director.abort() and fallback[0] == 1, "the idle fallback gets one confirmation")
 	# The play limit: dropped without the words.
 	a.play_limit = 5.0
 	a.meet()
@@ -1459,22 +1479,13 @@ func _director() -> void:
 
 # --- the real HUD (TD-16) --------------------------------------------------------------------------
 
-## A save the director's napkin lines write to (wallet.gd's `intro` and `save`).
-class NapkinSave extends Node:
-	var intro := {}
-	var saves := 0
-
-	func save() -> void:
-		saves += 1
-
-
 ## The friends' napkin lines (story plan v3): a chapter's first finish (silver or gold) brings one note in
 ## its friend's hand and a `qnap_` mark; a replay, a gold after a silver, a run with no result, a drop,
 ## a plain job and the opening bring none.
 func _napkin_lines() -> void:
 	var hud := _hud()
 	var d := Activities.new()
-	var save := NapkinSave.new()
+	var save := Fakes.Wallet.new()
 	d.wallet = save
 	var a := _probe(hud, "napkin")
 	d.add(a)
@@ -1507,7 +1518,8 @@ func _napkin_lines() -> void:
 	a.invites.clear()
 	a.start()
 	a.finish()
-	_expect(hud.notes.size() == before + 1, "a plain job writes no napkin line")
+	_expect(hud.notes.size() == before + 1 and d.inbox().is_empty() and not save.keep.has(StoryArc.MISSED_KEY),
+			"a plain job writes no napkin line, inbox entry or saved story miss")
 	for id: String in StoryArc.ids():
 		_expect((StoryArc.napkin(id) as Array).size() == 2 and str(StoryArc.napkin(id)[1]) != "", "%s has its napkin line in both languages" % id)
 	save.free()
@@ -1644,6 +1656,47 @@ func _pacer_rules() -> void:
 
 
 ## The one offer slot (F 2026-12-10, "reduce all these mechanics to one").
+class OpeningProbe extends Activity:
+	var pending := true
+
+	func holds_opening() -> bool:
+		return pending
+
+
+## All unsolicited sources share opening admission, including roadside work and Dispatch 112.
+func _opening_admission() -> void:
+	var d := Activities.new()
+	var w := Wallet.new()
+	w.persistent = false
+	w.intro[StoryArc.OPENING_RULES] = 1
+	d.wallet = w
+	var k := OpeningProbe.new()
+	var side := Activity.new()
+	var rescue := Activity.new()
+	rescue.pill_call = true
+	d.opening_caller = k
+	for a: Activity in [side, rescue, k]:
+		d.add(a)
+	_expect(d.my_turn(k) and not d.my_turn(side) and d.outranked(side) and not d.my_turn(rescue),
+			"simultaneous automatic sources give Kebabulo the slot")
+	_expect(d.may_start(side), "a deliberate side activity still uses the ordinary start gate")
+	d.foreground_tick(Activities.RESCUE_FOREGROUND)
+	_expect(not d.automatic_admitted(rescue) and not d.opening_settled(), "ten minutes cannot substitute for chapter settlement")
+	k.pending = false
+	w.intro[StoryArc.TAJNY_KEY] = StoryArc.TAJNY_DONE
+	_expect(d.opening_settled() and d.automatic_admitted(rescue), "settlement with ten foreground minutes releases the rescue clock")
+	var reloaded := Activities.new()
+	reloaded.wallet = w
+	w.keep_progress(Activities.FOREGROUND_KEY, int(Activities.RESCUE_FOREGROUND) - 1)
+	_expect(reloaded.opening_settled() and not reloaded.automatic_admitted(rescue), "voluntary dispatch opens before the automatic clock")
+	reloaded.foreground_tick(1.0)
+	_expect(reloaded.automatic_admitted(rescue), "a restarted clock counts from its saved remaining foreground time")
+	k.free()
+	side.free()
+	rescue.free()
+	w.free()
+
+
 func _offer_slot() -> void:
 	var hud := _hud()
 	var d := Activities.new()
@@ -1742,16 +1795,16 @@ func _offer_slot() -> void:
 		box = OfferSlot.inbox_add(box, {"tag": "t%d" % i}, 0.0)
 	box = OfferSlot.inbox_add(box, {"tag": "t%d" % (OfferSlot.INBOX_MAX + 1)}, 1.0)
 	_expect(box.size() == OfferSlot.INBOX_MAX and str(box[-1]["tag"]) == "t%d" % (OfferSlot.INBOX_MAX + 1) and float(box[-1]["at"]) == 1.0,
-			"inbox: at most INBOX_MAX, one per activity, the newest last")
+			"inbox: at most INBOX_MAX, duplicate invitations replaced, the newest last")
 	# Codex review 2026-12-10: a call the player rings over another (QUESTS' CALL) sets the ringing one
-	# aside into the inbox; a ringing call holds every other's turn, the rescue line's too (it flies, so
+	# aside without a miss; a ringing call holds every other's turn, the rescue line's too (it flies, so
 	# it does not ask `free_now`); an inbox entry rings again only for the chapter it rang for.
 	clock[0] += OfferSlot.INBOX_LIFE + 1.0
 	a.ring()
 	_expect(not d.my_turn(r) and not d.my_turn(b), "slot: a ringing call holds the others' turn, the rescue line's too")
 	c.ring()
 	_expect(a.idle() and c.phase == Activity.Phase.RING, "slot: a call rung over a ringing one sets that one aside")
-	_expect(d.inbox().size() == 1 and str(d.inbox()[0]["tag"]) == "friend", "inbox: the call set aside is in it")
+	_expect(d.inbox().is_empty(), "inbox: a displaced call cannot become a miss")
 	hud.press(1)
 	clock[0] += OfferSlot.INBOX_LIFE + 1.0
 	c.kind = "padel"
@@ -1826,7 +1879,7 @@ func _tap(hud: CanvasLayer, index: int) -> bool:
 	return true
 
 
-## Kebabulo has already been told no once. A competing ring must leave his last chance intact.
+## A competing ring closes Kebabulo's offer and leaves his chapter available in STORY.
 func _displaced_offer() -> void:
 	var hud := _hud()
 	var d := Activities.new()
@@ -1837,8 +1890,8 @@ func _displaced_offer() -> void:
 	root.add_child(tajny.dialogue_node)
 	tajny.wallet = Wallet.new()
 	tajny.wallet.persistent = false
-	tajny.wallet.intro[Tajny.NO_KEY] = 1
 	tajny.add_child(tajny.wallet)
+	d.wallet = tajny.wallet
 	tajny._beacon = Node3D.new()
 	tajny.add_child(tajny._beacon)
 	tajny.active = true
@@ -1853,17 +1906,60 @@ func _displaced_offer() -> void:
 	_expect(tajny.phase == Activity.Phase.OFFER and hud.card_is(tajny), "slot: Kebabulo's offer is up")
 	other.ring()
 	_expect(tajny.idle() and hud.card_is(other), "slot: the new ring takes over Kebabulo's offer")
-	_expect(tajny.declines == 1 and hud.toasts.is_empty(), "slot: Kebabulo's displaced offer spends no decline and shows no toast")
+	_expect(tajny.declines == 0 and hud.toasts.is_empty(), "slot: Kebabulo's displaced offer spends no decline and shows no toast")
 	_expect(not decisions.is_empty() and decisions.back() == "displaced" and not decisions.has("refused"),
 			"slot: the offer decision records displacement")
-	_expect(tajny._due < INF, "slot: Kebabulo still has a retry scheduled")
+	_expect(Tajny.calls_stopped(tajny.wallet.intro), "slot: Kebabulo's ordinary unseen call cannot repeat after displacement")
+	hud.press(1)
+	var stories := Stories.new()
+	stories.wallet = tajny.wallet
+	stories.bind_opening(tajny.call_now)
+	var row := stories.phone_story([], d.inbox())
+	_expect(row.action == "callback" and row.text == StoryArc.hook(StoryArc.TAJNY_KEY, "sms") and not row.missed,
+			"slot: the displaced offer leaves Kebabulo's callable SMS in STORY")
+	var ringing := stories.callback(StoryArc.TAJNY_KEY) and tajny.phase == Activity.Phase.RING and hud.card_is(tajny)
+	_expect(ringing, "slot: calling from STORY shows Kebabulo's ring card")
+	if ringing:
+		hud.press(0)
+	_expect(ringing and tajny.phase == Activity.Phase.OFFER, "slot: ANSWER opens Kebabulo's offer")
+	stories.free()
 	tajny.dialogue_node.free()
 	tajny.free()
 	other.free()
 	hud.free()
 
 
-## Zuzia shows her offer in one step. Dispatch must reach the inbox before the new card takes over.
+## The live and restored versions of one miss share a badge without evicting an unrelated friend.
+func _story_miss_dedupe() -> void:
+	var w := Wallet.new()
+	w.persistent = false
+	w.keep_set(StoryArc.MISSED_KEY, {"id": "tajny", "at": 1000.0})
+	var d := Activities.new()
+	d.wallet = w
+	d.now = func() -> float: return 10.0
+	d.wall_now = func() -> float: return 1010.0
+	d.restore_story_miss()
+	var a := Activity.new()
+	var tajny := Tajny.new()
+	tajny.tag = "tajny klient"
+	tajny.dialogue_node = Dialogue.new()
+	root.add_child(tajny.dialogue_node)
+	for n in 4:
+		a.tag = "friend %d" % n
+		d._answered(a, "rang_out", 20.0 if n == 0 else 0.0)
+	d._answered(tajny, "rang_out")
+	var inbox := d.inbox()
+	var friends := inbox.filter(func(e: Dictionary) -> bool: return str(e.tag).begins_with("friend"))
+	var misses := inbox.filter(func(e: Dictionary) -> bool: return e.story == "tajny")
+	_expect(inbox.size() == 5 and friends.size() == 4 and misses.size() == 1 and misses[0].tag == tajny.tag,
+			"inbox: live Kebabulo miss replaces the restored badge before eviction")
+	tajny.dialogue_node.free()
+	tajny.free()
+	a.free()
+	w.free()
+
+
+## Zuzia's direct offer clears the slot without recording a missed call for dispatch.
 func _direct_offer_slot() -> void:
 	var hud := _hud()
 	var d := Activities.new()
@@ -1885,9 +1981,7 @@ func _direct_offer_slot() -> void:
 			trend.places[str(stop["place"])] = Vector2.ZERO
 	_expect(trend.kawa_ring() and rescue.idle() and hud.card_is(trend) and trend.phase == Activity.Phase.OFFER,
 			"slot: the direct Coffee Run offer sets aside a ringing dispatch call")
-	var missed := d.inbox()
-	_expect(not missed.is_empty() and str(missed.back()["tag"]) == rescue.tag and int(missed.back()["kind"]) == OfferSlot.Kind.RESCUE,
-			"inbox: the set-aside dispatch call is available to call back")
+	_expect(d.inbox().is_empty(), "inbox: setting dispatch aside leaves the missed-call inbox empty")
 	trend.direct_offer.emit()
 	_expect(hud.card_is(trend) and trend.phase == Activity.Phase.OFFER, "slot: a direct offer keeps its own card")
 	hud.press(1)

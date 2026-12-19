@@ -441,14 +441,19 @@ func _solid(x: float, z: float, y: float) -> bool:
 	return float(top_height.call(x, z, RADIUS)) > y + STEP
 
 
+## F 2026-12-14 (build 21 test: "why doesn't it turn at once when it starts flying"): the body faces
+## the stick at TURN_RATE (1/s; 90° in ~0.3 s, was 2.2 toward the velocity: ~1 s), and with the stick
+## let go it keeps the heading it has (before, it chased the dying velocity while the camera swung
+## round behind it).
+const TURN_RATE := 8.0
+
+
 func _turn_and_tilt(dt: float, before: Vector3) -> void:
 	var resting := height_above < 0.1 and speed() < 1.0
-	# Face the way we fly; when hovering, turn towards the stick.
-	var face := Vector2(vel.x, vel.z)
-	if face.length() < 4.0:
-		face = Vector2(input_dir.x, input_dir.z)
+	# Face the stick (the way it is about to fly); let go, hold the heading.
+	var face := Vector2(input_dir.x, input_dir.z)
 	if face.length() > 0.05 and not resting:
-		rotation.y = lerp_angle(rotation.y, atan2(-face.x, -face.y), 1.0 - exp(-2.2 * dt))
+		rotation.y = lerp_angle(rotation.y, atan2(-face.x, -face.y), 1.0 - exp(-TURN_RATE * dt))
 	# Bank into the turn and dip the nose when speeding up, from the smoothed acceleration.
 	_acc = _acc.lerp((vel - before) / maxf(dt, 0.001), 1.0 - exp(-6.0 * dt))
 	var fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))

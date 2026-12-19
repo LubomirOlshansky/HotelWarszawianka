@@ -83,8 +83,11 @@ const JUMP := 60.0
 const AHEAD_EVERY := 4
 
 ## A sector's root got its nodes (before they go into the tree, and again once all are in):
-## main.gd gives them the time of day, the quality's shadows, the fine detail and --exp.
+## Main gives them the time of day and shadows. The map applies detail and experiments at finish.
 signal sector_ready(root: Node3D)
+## A sector must finish synchronously, so both Auto windows break continuity.
+signal blocking_load
+var city_experiments: PackedStringArray = []
 ## The hang crumb (architecture audit C2, 2026-11-30): the main thread has waited STUCK_MS for the
 ## worker (`done` false, once per wait; a GDScript thread cannot be stopped, so the wait goes on),
 ## and, when such a wait ends at last, how long it took (`done` true). play_stats.gd hears it and
@@ -255,6 +258,7 @@ func open(world: Node3D, use_prebuilt: bool, building_mat: ShaderMaterial, flat_
 	world.add_child(map)
 	if prebuilt:
 		ready_prebuilt(map)
+	map.set_city_experiments(city_experiments)
 	for k: Array in map.index_data["sectors"]["keys"]:
 		keys.append(Vector2i(int(k[0]), int(k[1])))
 	# Loop 3d-2b: the baked maps' slots, one per sector in full detail (all of them with --sectors=all).
@@ -1072,6 +1076,7 @@ func _finish(key: Vector2i) -> void:
 		load_frame_ms.append(_window_max / 1000.0)
 	_window_max = 0
 	sector_ready.emit(root)
+	map.apply_sector_detail(root)
 	if log:
 		print("stream: frame %d in %s, %.2f ms on the main thread (slowest node %.2f: %s), %.0f ms after it was wanted" % [
 				frame, root.name, float(st["ms"]), float(st.get("worst", 0.0)), st.get("worst_node", "-"),
@@ -1096,6 +1101,7 @@ func _load_now(key: Vector2i) -> void:
 	var st: Dictionary = _state[key]
 	if st["s"] == IN:
 		return
+	blocking_load.emit()
 	var t := Time.get_ticks_usec()
 	_worked = true
 	if st["s"] != ADDING:

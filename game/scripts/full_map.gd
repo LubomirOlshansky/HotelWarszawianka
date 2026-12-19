@@ -99,6 +99,16 @@ const NEXT_W := 330.0
 const FOCUS_DIM := 0.45
 ## Design system v2 (13 Dec): the tab bar's and the filter chips' heights (points).
 const TAB_H := 44.0
+## Map hub v3 (F 14 Dec): the place sheet's width (pt), right of the map, under the header.
+const SHEET_W := 300.0
+## A map pin's radius (pt): the mock's 34 pt discs.
+const PIN_R := 17.0
+## Room on ZADANIA's right for its NEW badge (pt), inline after the word.
+const BADGE_ROOM := 24.0
+## The sheet's top block: the coloured disc (pt) left of its kicker and title.
+const SHEET_DISC := 44.0
+## The clock pill's left room for its sun / moon (the icon is 22 pt from 8 pt in).
+const CLOCK_ICON_ROOM := 34.0
 const CHIP_H := 44.0
 const NEW_RED := UiKit.ALERT
 
@@ -195,6 +205,16 @@ var _details: Button
 var last_teleport := Vector2.INF
 var _overlay: Control
 var _close: Button
+var _note_close: Button
+var _close_face: Control
+## Map hub v3: the sheet's parts over its top (siblings: inside the container they would fill it).
+var _sheet_disc: Control
+var _sheet_kicker: Label
+var _sheet_title: Label
+var _sheet_sub: Label
+var _sheet_colour := Color.WHITE
+## The tab on show in the header ("map", "quests", "collection"), restyled only on a change.
+var _hub_tab := ""
 var _touches := {}
 var _pinch := 0.0
 ## Loop 3h slice 1: the fog's triangles (map points, three a triangle: the districts not
@@ -217,18 +237,27 @@ var _quests_btn: Button
 ## Design system v2 (13 Dec, the mock-up "map-before-after"): MAPA / ZADANIA / KOLEKCJA on top in
 ## one pill (ZADANIA is `_quests_btn`, its badge on it), filter chips bottom left instead of the
 ## legend card, the sun / moon look switch left of the clock.
-var _tabs: PanelContainer
+var _tabs: ScrollContainer
+var _tab_bar: PanelContainer
 var _map_tab: Button
 var _coll_btn: Button
 var _chips: Array[Button] = []
 var _chip_bar: PanelContainer
 var _hold_hint: Label
-var _look_btn: Button
+var _look_btn: PanelContainer
+var _looks: Array[Button] = []
+var _clock_label: Label
 ## The chip on: "" everything, "story" the questlines (and the main line), "job" the side jobs.
 var filter := ""
 ## The night look is on (the saved setting; `apply_look` paints it, `look_toggled` asks for it).
 var night_look := false
 signal look_toggled(on: bool)
+## F 2026-12-17: Lato / Zima one tap from the map (weather.gd set_season; the Settings row is the same switch).
+## The snowflake pill left of the sun / moon look switch; gold = winter on.
+var winter_on := false
+signal season_toggled(winter: bool)
+var _season_btn: PanelContainer
+var _season_icon: Button
 ## G2: the MOJE AUTO chip, over the QUESTS button.
 var _car_btn: Button
 var _badge: Label
@@ -247,6 +276,7 @@ var next_info: Dictionary = {}
 ## 2026-11-16: after First steps, the main line's next step as [pl, en] and its place (`set_next`).
 var next_words: Array = []
 var next_at := Vector2.INF
+var next_chapter := ""
 ## The coach marks (hints.gd `map_tick`; `hints` is main.gd's, null in a check that wants none) and
 ## what the player did since the mark came up.
 var hints: Hints
@@ -313,14 +343,13 @@ func _build() -> void:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.draw.connect(_paint)
 	add_child(_overlay)
-	_close = _round_button("✕", UiKit.INK)
+	_close = UiKit.icon_button("close", pt)
 	_close.name = "close"
 	_close.pressed.connect(close)
 	add_child(_close)
-	_clock_btn = _round_button("", UiKit.INK)
-	_clock_btn.name = "clock"
-	_clock_btn.add_theme_font_size_override("font_size", _px(T_SUB + 2.0))
-	_clock_btn.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_clock_btn = Button.new()
+	_clock_btn.focus_mode = Control.FOCUS_NONE
+	_clock_label = UiKit.line(_clock_btn, UiKit.CLOCK_WORDS, pt, UiKit.T_META, 600, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, UiKit.TRACKING * 0.5)
 	_clock_btn.pressed.connect(_clock_tapped)
 	# F 2026-11-20: a sun or a moon left of the time (clock_dial.gd draws both)
 	_clock_icon = Control.new()
@@ -329,7 +358,8 @@ func _build() -> void:
 		var c: Dictionary = tod.local_clock() if tod != null else {}
 		var night := tod != null and tod.has_method("sun_times") \
 				and ClockDial.phase(float(c.get("hour", 12.0)), tod.sun_times()) == "clock_night"
-		ClockDial.draw_sun_or_moon(_clock_icon, _clock_icon.size * 0.5, 7.0 * pt, night, pt))
+		_clock_icon.draw_texture_rect(UiKit.mark("moon" if night else "sun", roundi(_clock_icon.size.x)),
+				Rect2(Vector2.ZERO, _clock_icon.size), false, UiKit.GOLD))
 	_clock_btn.add_child(_clock_icon)
 	add_child(_clock_btn)
 	_build_picker()
@@ -342,40 +372,52 @@ func _build() -> void:
 	_next.visible = false
 	_next.pressed.connect(_next_tapped)
 	add_child(_next)
-	_tabs = _pill("tabs")
-	var row := _tabs.get_child(0) as HBoxContainer
+	_tabs = ScrollContainer.new()
+	_tabs.name = "tabs"
+	_tabs.follow_focus = true
+	_tabs.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_tabs.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_tab_bar = UiKit.pill_bar(pt)
+	_tabs.add_child(_tab_bar)
+	var row := HBoxContainer.new()
+	_tab_bar.add_child(row)
 	var mw: Array = QuestBook.words("tab_map")
-	_map_tab = _tab_button(Lang.pick(str(mw[0]), str(mw[1])), true)
+	_map_tab = _hub_button(Lang.pick(str(mw[0]), str(mw[1])), 0)
 	_map_tab.name = "tab_map"
+	_map_tab.pressed.connect(func() -> void:
+		if _screen.visible:
+			close_screen())
 	row.add_child(_map_tab)
 	var qw: Array = QuestBook.words("quests")
-	_quests_btn = _tab_button(Lang.pick(str(qw[0]), str(qw[1])), false)
+	_quests_btn = _hub_button(Lang.pick(str(qw[0]), str(qw[1])), 1)
 	_quests_btn.name = "quests"
 	_quests_btn.pressed.connect(func() -> void:
 		# Never back on KOLEKCJA (that tab has its own button; review 13).
 		open_screen(QuestBook.TABS[0] if _screen != null and _screen.tab == "collection" else ""))
 	row.add_child(_quests_btn)
 	var cw: Array = QuestBook.words("tab_collection")
-	_coll_btn = _tab_button(Lang.pick(str(cw[0]), str(cw[1])), false)
+	_coll_btn = _hub_button(Lang.pick(str(cw[0]), str(cw[1])), 2)
 	_coll_btn.name = "tab_collection"
 	_coll_btn.pressed.connect(func() -> void: open_screen("collection"))
 	row.add_child(_coll_btn)
+	row.add_theme_constant_override("separation", 0)
 	add_child(_tabs)
 	# The filter chips (the legend's marks on them): everything, the questlines, the side jobs, in
 	# one dark pill like the tabs (they read on the light map too).
 	_chip_bar = _pill("chips")
+	# v3: separate round pills on the map, no dark bar behind them.
+	_chip_bar.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	(_chip_bar.get_child(0) as HBoxContainer).add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
 	add_child(_chip_bar)
 	for pick: Array in [["", "chip_all"], ["story", "chip_story"], ["job", "tab_jobs"]]:
 		var w: Array = QuestBook.words(str(pick[1]))
 		var chip := _tab_button(Lang.pick(str(w[0]), str(w[1])), str(pick[0]) == filter)
 		chip.name = "chip_" + (str(pick[0]) if str(pick[0]) != "" else "all")
 		chip.set_meta("filter", str(pick[0]))
+		_chip_fill(chip, str(pick[0]) == filter)
 		chip.custom_minimum_size.y = CHIP_H * pt
 		if str(pick[0]) != "":
-			for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
-				var sb := chip.get_theme_stylebox(st)
-				if sb != null:
-					sb.content_margin_left += 22.0 * pt
+			_chip_room(chip)
 			var mark := Control.new()
 			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			mark.set_meta("kind", str(pick[0]))
@@ -396,39 +438,40 @@ func _build() -> void:
 	_hold_hint.add_theme_color_override("font_outline_color", UiKit.CARD_SOLID)
 	_hold_hint.add_theme_constant_override("outline_size", _px(4))
 	add_child(_hold_hint)
-	_look_btn = _round_button("", UiKit.INK)
+	_look_btn = UiKit.pill_bar(pt)
 	_look_btn.name = "map_look"
-	_look_btn.tooltip_text = ""
-	var look_mark := Control.new()
-	look_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	look_mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	look_mark.draw.connect(func() -> void:
-		# The look it switches TO: a moon on the light map, a sun on the night one.
-		ClockDial.draw_sun_or_moon(look_mark, look_mark.size * 0.5, 9.0 * pt, not night_look, pt))
-	_look_btn.add_child(look_mark)
-	_look_btn.pressed.connect(func() -> void:
-		# The saved setting (settings.gd `map_night`): hud.gd's `set_map_night` repaints both maps.
-		var on := not night_look
-		night_look = on
-		look_toggled.emit(on)
-		if hud != null and hud.map_settings != null:
-			hud.map_settings.map_look_chosen = true
-			hud.map_settings.map_night = on
-			hud.set_map_night(on)  # the first choice may not change map_night (no signal)
-			hud.map_settings.save()
-		else:
-			apply_look(on)
-		look_mark.queue_redraw()
-		var lw: Array = QuestBook.words("map_night" if on else "map_light")
-		_unselect()  # a message, never a place card with the last place's buttons (review 08)
-		_say([str(lw[0]), str(lw[1])]))
+	var looks := HBoxContainer.new()
+	looks.add_theme_constant_override("separation", 0)
+	_look_btn.add_child(looks)
+	_looks.clear()
+	for key: String in ["sun", "moon"]:
+		var b := UiKit.icon_button(key, pt, UiKit.SMALL_ICON)
+		b.name = key
+		b.pressed.connect(_choose_look.bind(key == "moon"))
+		looks.add_child(b)
+		_looks.append(b)
 	add_child(_look_btn)
+	_season_btn = UiKit.pill_bar(pt)
+	_season_btn.name = "map_season"
+	_season_icon = UiKit.icon_button("snow", pt, UiKit.SMALL_ICON)
+	_season_icon.name = "snow"
+	_season_icon.tooltip_text = Lang.pick("Zima / Lato", "Winter / Summer")
+	_season_icon.pressed.connect(_choose_season)
+	_season_btn.add_child(_season_icon)
+	add_child(_season_btn)
+	apply_season(winter_on)
 	_car_btn = Button.new()
 	_car_btn.name = "my_car"
 	_car_btn.focus_mode = Control.FOCUS_NONE
 	_car_btn.text = Lang.pick("MOJE AUTO", "MY CAR")
-	_car_btn.custom_minimum_size = Vector2(QUESTS_W, 44.0) * pt
-	UiKit.style_button(_car_btn, UiKit.Kind.SECONDARY, pt, T_SUB + 1.0)
+	_car_btn.custom_minimum_size = Vector2(0.0, 44.0) * pt
+	UiKit.style_button(_car_btn, UiKit.Kind.SECONDARY, pt, T_SUB + 1.0, UiKit.R_PILL)
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		var cb := (_car_btn.get_theme_stylebox(st) as StyleBoxFlat).duplicate() as StyleBoxFlat
+		cb.bg_color = UiKit.CARD_SOLID if st in ["normal", "hover"] else cb.bg_color
+		cb.content_margin_left = 18.0 * pt
+		cb.content_margin_right = 18.0 * pt
+		_car_btn.add_theme_stylebox_override(st, cb)
 	_car_btn.add_theme_color_override("font_color", UiKit.NEON_CYAN)
 	_car_btn.pressed.connect(func() -> void:
 		var why: Array = my_car_block.call() if my_car_block.is_valid() else []
@@ -443,15 +486,11 @@ func _build() -> void:
 	_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_badge.add_theme_font_size_override("font_size", _px(T_SUB + 1.0))
-	_badge.add_theme_color_override("font_color", UiKit.ON_ALERT)  # 5.6:1 on ALERT (review 25)
-	var bb := StyleBoxFlat.new()
-	bb.bg_color = NEW_RED
-	bb.set_corner_radius_all(_px(13))
-	bb.border_color = UiKit.ON_GOLD
-	bb.set_border_width_all(_px(2))
-	_badge.add_theme_stylebox_override("normal", bb)
-	_badge.custom_minimum_size = Vector2(26.0, 26.0) * pt
+	_badge.add_theme_font_size_override("font_size", _px(UiKit.T_LABEL))
+	_badge.add_theme_font_override("font", UiKit.font_for(600))
+	_badge.add_theme_color_override("font_color", UiKit.ON_GOLD)
+	_badge.add_theme_stylebox_override("normal", UiKit.box(UiKit.BADGE_FILL, Color.TRANSPARENT, pt, UiKit.BADGE_D * 0.5, 0.0, 0.0))
+	_badge.custom_minimum_size = Vector2.ONE * _px(UiKit.BADGE_D)
 	_badge.visible = false
 	_quests_btn.add_child(_badge)
 	_note = _card(["", ""], [T_SUB, T_SUB])
@@ -459,15 +498,58 @@ func _build() -> void:
 	# v2: the place card is a ticket (clipped corner, neon rail), drawn under its words.
 	var ticket := StyleBoxEmpty.new()
 	ticket.content_margin_left = 14.0 * pt
-	ticket.content_margin_right = 14.0 * pt
+	ticket.content_margin_right = 14.0 * pt + UiKit.HIT_MIN * pt * 0.75  # words clear of the ✕
 	ticket.content_margin_top = 12.0 * pt
 	ticket.content_margin_bottom = 10.0 * pt
 	_note.add_theme_stylebox_override("panel", ticket)
-	_note.draw.connect(func() -> void: UiKit.draw_ticket(_note, _note.size, pt))
+	_note.draw.connect(func() -> void: UiKit.draw_sheet(_note, _note.size, pt, sheet_on()))
 	_note.grow_vertical = Control.GROW_DIRECTION_BEGIN  # a late, taller minimum grows it up, off MY CAR
 	_note.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_note.visible = false
 	add_child(_note)
+	# Its ✕ (iPhone 14 Dec: a card had no way out but waiting).
+	_note_close = Button.new()
+	_note_close.name = "note_close"
+	_note_close.text = "✕"
+	_note_close.focus_mode = Control.FOCUS_NONE
+	_note_close.flat = true
+	_note_close.add_theme_font_size_override("font_size", _px(16))
+	_note_close.add_theme_color_override("font_color", UiKit.SUB)
+	_note_close.custom_minimum_size = Vector2.ONE * UiKit.HIT_MIN * pt
+	_note_close.pressed.connect(close_card)
+	_note_close.visible = false
+	_note.visibility_changed.connect(func() -> void: _note_close.visible = _note.visible)
+	# Its round 36 pt face on the sheet (mock), under the 44 pt touch target.
+	_close_face = Control.new()
+	_close_face.name = "note_close_face"
+	_close_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_close_face.visible = false
+	_close_face.draw.connect(func() -> void:
+		var c := _close_face.size * 0.5
+		_close_face.draw_circle(c, c.x, UiKit.EDGE_STRONG)
+		_close_face.draw_circle(c, c.x - maxf(1.0, pt), UiKit.RAISED))
+	add_child(_close_face)
+	add_child(_note_close)  # a sibling over the card's corner: inside the container it would fill the card
+	# Map hub v3: the sheet's top block (disc, kicker, title, place · distance) over its words.
+	_sheet_disc = Control.new()
+	_sheet_disc.name = "sheet_disc"
+	_sheet_disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sheet_disc.draw.connect(func() -> void:
+		var c := _sheet_disc.size * 0.5
+		var r := minf(c.x, c.y)
+		_sheet_disc.draw_circle(c, r, UiKit.INK)
+		_sheet_disc.draw_circle(c, r - 3.0 * pt, Access.tint(_sheet_colour))
+		_sheet_disc.draw_rect(Rect2(c + Vector2(-1.6, -9.0) * pt, Vector2(3.2, 11.0) * pt), UiKit.INK)
+		_sheet_disc.draw_rect(Rect2(c + Vector2(-1.6, 4.5) * pt, Vector2(3.2, 3.2) * pt), UiKit.INK))
+	_sheet_kicker = _sheet_label(UiKit.T_META - 2.0, UiKit.GOLD, 600)
+	_sheet_kicker.name = "sheet_kicker"
+	_sheet_title = _sheet_label(22.0, UiKit.INK, 600)
+	_sheet_title.name = "sheet_title"
+	_sheet_sub = _sheet_label(UiKit.T_META, UiKit.SUB, 500)
+	_sheet_sub.name = "sheet_sub"
+	for c: Control in [_sheet_disc, _sheet_kicker, _sheet_title, _sheet_sub]:
+		c.visible = false
+		add_child(c)
 	_coach = _card([""], [T_SUB])
 	_coach_words_id = ""
 	_coach.name = "coach"
@@ -492,6 +574,11 @@ func _build() -> void:
 	_screen.quit_quest.connect(_quit_tapped)
 	_screen.seen.connect(_on_seen)
 	add_child(_screen)
+	# Map hub v3: the header (tabs, clock, ✕) stays over ZADANIA and KOLEKCJA, so they are tabs.
+	# The clock's picker too: under the full-screen quests control it would take no input (daily
+	# review 2026-12-17, tools #1). It is built before the screen, so it is raised with the header.
+	for c: Control in [_picker, _tabs, _clock_btn, _close]:
+		move_child(c, -1)
 	night_look = hud != null and hud.map_settings != null and hud.map_settings.map_look_chosen and hud.map_settings.map_night
 	apply_look(night_look, false)
 
@@ -514,12 +601,16 @@ func apply_look(night: bool, animate := true) -> void:
 		_look_mix = weight
 		land.set_shader_parameter("night", weight)
 		_mat.set_shader_parameter("night", weight)
+		# Past the city's edge: a quiet paper next to the land, not a dark strip (iPhone 14 Dec).
 		_paper.color = MapArt.OFF_MAP.lerp(MapArt.OFF_MAP_NIGHT, weight)
 	# The switch's own state and icon follow every caller, not only its press (review 26).
 	night_look = night
-	if _look_btn != null:
-		for c: Node in _look_btn.get_children():
-			(c as CanvasItem).queue_redraw()
+	for i in _looks.size():
+		var selected := i == int(night)
+		var b := _looks[i]
+		UiKit.face(b, pt, UiKit.GOLD if selected else Color.TRANSPARENT, Color.TRANSPARENT,
+				UiKit.TOUCH * 0.5 - UiKit.INSET, UiKit.INSET)
+		(b.get_child(0) as TextureRect).modulate = UiKit.ON_GOLD if selected else UiKit.SECONDARY_INK
 	var target := 1.0 if night else 0.0
 	if animate and is_visible_in_tree():
 		_look_tween = create_tween()
@@ -656,12 +747,8 @@ func _clock_tapped() -> void:
 ## The clock now on the watch, the clock button (SELECTED while its picker is open, its sun or
 ## moon) and the look buttons (the look the sun makes now SELECTED).
 func _show_time() -> void:
-	_clock_btn.text = _clock_words()
-	UiKit.style_button(_clock_btn, UiKit.Kind.SELECTED if _picker.visible else UiKit.Kind.SECONDARY, pt, T_SUB + 2.0, UiKit.R_PILL)
-	# F 2026-11-20: a pill over the map is a solid dark card, never see-through (open: gold edge).
-	var edge := UiKit.GOLD if _picker.visible else UiKit.EDGE_STRONG
-	for st in ["normal", "hover", "pressed", "hover_pressed"]:
-		_clock_btn.add_theme_stylebox_override(st, UiKit.box(UiKit.CARD_SOLID, edge, pt, UiKit.R_PILL, 1.5 if _picker.visible else 1.0, 4.0))
+	_clock_label.text = _clock_words()
+	UiKit.face(_clock_btn, pt, UiKit.NIGHT_CARD, UiKit.GOLD if _picker.visible else UiKit.LINE2)
 	_clock_icon.queue_redraw()
 	if tod == null or not tod.has_method("sun_times"):
 		return
@@ -692,15 +779,41 @@ func _hour_picked(hour: float) -> void:
 	print("full map: watch set %.2f, now %s" % [hour, _clock_words()])
 
 
-func _round_button(text: String, ink: Color) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", _px(22))
-	b.add_theme_color_override("font_color", ink)
-	for s in ["normal", "hover", "pressed", "focus"]:
-		b.add_theme_stylebox_override(s, _box(0.94 if s != "pressed" else 1.0))
-	b.custom_minimum_size = Vector2.ONE * 48.0 * pt
+## The snowflake: winter on or off (main.gd asks weather.gd, which keeps it in the settings).
+func _choose_season() -> void:
+	apply_season(not winter_on)
+	season_toggled.emit(winter_on)
+
+
+## Paint the switch (also main.gd, when the map opens or the Settings row changed the season).
+func apply_season(winter: bool) -> void:
+	winter_on = winter
+	if _season_icon == null:
+		return
+	UiKit.face(_season_icon, pt, UiKit.GOLD if winter else Color.TRANSPARENT, Color.TRANSPARENT,
+			UiKit.TOUCH * 0.5 - UiKit.INSET, UiKit.INSET)
+	(_season_icon.get_child(0) as TextureRect).modulate = UiKit.ON_GOLD if winter else UiKit.SECONDARY_INK
+
+
+func _choose_look(night: bool) -> void:
+	if night == night_look:
+		return
+	night_look = night
+	look_toggled.emit(night)
+	if hud != null and hud.map_settings != null:
+		hud.map_settings.map_look_chosen = true
+		hud.map_settings.map_night = night
+		hud.map_settings.save()  # map_night_changed already repainted both maps
+	else:
+		apply_look(night)
+
+
+## Hub tabs reserve the count even when there is no new quest.
+func _hub_button(word: String, i: int) -> Button:
+	var b := UiKit.pill_button(word, pt, UiKit.T_SUB * Access.text_scale, UiKit.TRACKING, UiKit.INSET)
+	b.toggle_mode = false
+	b.custom_minimum_size.x = maxf(b.custom_minimum_size.x + (UiKit.SMALL_ICON * pt if i == 1 else 0.0),
+			_px(UiKit.HUB_WIDTHS[i]))
 	return b
 
 
@@ -731,16 +844,49 @@ func _pill(name_: String) -> PanelContainer:
 	return p
 
 
-## A tab or a chip: SELECTED when on, SECONDARY otherwise (the kit's), 44 pt tall.
+## A tab or a chip: SELECTED when on, SECONDARY otherwise (the kit's), 44 pt tall, round ends.
 func _tab_button(text: String, on: bool) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0.0, TAB_H) * pt
-	UiKit.style_button(b, UiKit.Kind.SELECTED if on else UiKit.Kind.SECONDARY, pt, UiKit.T_META)
+	UiKit.style_button(b, UiKit.Kind.SELECTED if on else UiKit.Kind.SECONDARY, pt, UiKit.T_META, UiKit.R_PILL)
 	b.add_theme_font_override("font", UiKit.font_for(600))
 	b.custom_minimum_size.x = b.get_combined_minimum_size().x + 16.0 * pt
 	return b
+
+
+## A chip's own fill: the chosen one's gold tint over the dark card, never over the map (the light
+## map washed the tint out to a pale blot: the 14 Dec side-by-side), the rest the card.
+func _chip_fill(c: Button, chosen: bool) -> void:
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		var sb := c.get_theme_stylebox(st) as StyleBoxFlat
+		if sb != null:
+			sb.bg_color = UiKit.CARD_SOLID.blend(UiKit.GOLD_TINT) if chosen else UiKit.CARD
+			if not chosen and st in ["normal", "hover"]:
+				sb.border_color = UiKit.EDGE_STRONG
+
+
+## Map hub v3: the header's switch is one segmented pill: the tab on show a gold segment, the
+## others its words alone on the pill (Witcher / Mafia hubs: the bar stays put on every tab).
+func _seg_style(b: Button, on: bool) -> void:
+	UiKit.face(b, pt, UiKit.GOLD if on else Color.TRANSPARENT, Color.TRANSPARENT, UiKit.TOUCH * 0.5 - UiKit.INSET, UiKit.INSET)
+	var l := b.get_child(0) as Label
+	l.add_theme_color_override("font_color", UiKit.ON_GOLD if on else UiKit.SECONDARY_INK)
+	l.offset_right = -_px(UiKit.SMALL_ICON) if b == _quests_btn and _badge.visible else 0
+
+
+## The header's tab from what is on show: MAPA, or the screen's ZADANIA / KOLEKCJA.
+func _show_hub_tab() -> void:
+	var now := "map"
+	if _screen != null and _screen.visible:
+		now = "collection" if _screen.tab == "collection" else "quests"
+	if now == _hub_tab:
+		return
+	_hub_tab = now
+	_seg_style(_map_tab, now == "map")
+	_seg_style(_quests_btn, now == "quests")
+	_seg_style(_coll_btn, now == "collection")
 
 
 ## A chip's mark, the legend's: the questline "!" disc, the side job's square.
@@ -761,15 +907,32 @@ func set_filter(kind: String) -> void:
 		_unselect()  # its dot is hidden: its card goes too (review 07)
 		_note.visible = false
 	for c: Button in _chips:
-		UiKit.style_button(c, UiKit.Kind.SELECTED if str(c.get_meta("filter")) == kind else UiKit.Kind.SECONDARY, pt, UiKit.T_META)
+		var chosen := str(c.get_meta("filter")) == kind
+		UiKit.style_button(c, UiKit.Kind.SELECTED if chosen else UiKit.Kind.SECONDARY, pt, UiKit.T_META, UiKit.R_PILL)
+		_chip_fill(c, chosen)
 		c.add_theme_font_override("font", UiKit.font_for(600))
 		if str(c.get_meta("filter")) != "":
-			for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
-				var sb := c.get_theme_stylebox(st)
-				if sb != null:
-					sb.content_margin_left += 22.0 * pt
+			_chip_room(c)
+		c.reset_size()
+	# The row and its pill take the chips' new sizes now, not at the next pan (A56 phone check
+	# 14 Dec: the tapped chip kept its pressed width, overlapped its neighbour and spilled out).
+	if _chip_bar != null and _built:
+		_chip_bar.get_child(0).queue_sort()
+		_place()
 	if _overlay != null:
 		_overlay.queue_redraw()
+
+
+## Room on a chip's left for its mark, added once to each of its boxes. The kit shares one box
+## between "pressed" and "hover_pressed", so a loop over the states gave the pressed look the room
+## twice and the tapped chip grew by it (A56 phone check 14 Dec, "WĄTK").
+func _chip_room(c: Button) -> void:
+	var done: Array[StyleBox] = []
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var sb := c.get_theme_stylebox(st)
+		if sb != null and not done.has(sb):
+			done.append(sb)
+			sb.content_margin_left += 22.0 * pt
 
 
 ## Opens on the car, START_M across the screen's height.
@@ -857,56 +1020,78 @@ func _fit() -> void:
 		return
 	var s := safe if safe.has_area() else Rect2(Vector2.ZERO, _view())
 	var m := 8.0 * pt
+	var on_map := not _screen.visible
+	_show_hub_tab()
 	_close.size = _close.custom_minimum_size
-	_close.position = Vector2(s.end.x - m - _close.size.x, s.position.y + m)
-	_clock_btn.text = _clock_words()
-	_clock_btn.size = Vector2.ZERO
-	_clock_btn.size = Vector2(maxf(_clock_btn.get_combined_minimum_size().x + 22.0 * pt, 112.0 * pt), _close.size.y)
-	_clock_icon.position = Vector2(8.0 * pt, 0.0)
-	_clock_icon.size = Vector2(22.0 * pt, _clock_btn.size.y)
+	_close.position = Vector2(s.end.x - _close.size.x, s.position.y + 10.0 * pt)  # v3: flush with the safe edge
+	_clock_label.text = _clock_words()
+	_clock_btn.size = Vector2(_px(UiKit.CLOCK_WIDTH), _close.size.y)
+	_clock_icon.position = (UiKit.CLOCK_ART.position * pt).round()
+	_clock_icon.size = (UiKit.CLOCK_ART.size * pt).round()
 	_clock_icon.queue_redraw()
 	_clock_btn.position = Vector2(_close.position.x - m - _clock_btn.size.x, _close.position.y)
-	_look_btn.size = _look_btn.custom_minimum_size
+	_look_btn.size = _look_btn.get_combined_minimum_size()
 	_look_btn.position = Vector2(_clock_btn.position.x - m - _look_btn.size.x, _close.position.y)
-	_look_btn.visible = not _picker.visible
-	# The tab bar: centred on the screen, or as far right as fits left of the look switch.
+	_look_btn.visible = not _picker.visible and on_map
+	_season_btn.size = _season_btn.get_combined_minimum_size()
+	_season_btn.position = Vector2(_look_btn.position.x - m - _season_btn.size.x, _close.position.y)
+	_season_btn.visible = _look_btn.visible
+	# The tab bar: centred in the safe area, or as far right as fits left of the look switch.
 	_tabs.reset_size()
-	_tabs.size = _tabs.get_combined_minimum_size()
+	var tab_size := _tab_bar.get_combined_minimum_size()
+	_tabs.size = Vector2(minf(tab_size.x, _season_btn.position.x - m - s.position.x), tab_size.y)
 	var tx := s.position.x + (s.size.x - _tabs.size.x) * 0.5
-	tx = minf(tx, _look_btn.position.x - m - _tabs.size.x)
+	# PT-84: the look switch's slot is kept on every tab, so the switch never jumps between tabs.
+	tx = minf(tx, _season_btn.position.x - m - _tabs.size.x)
 	_tabs.position = Vector2(tx, _close.position.y + (_close.size.y - _tabs.size.y) * 0.5)
 	if _picker.visible:
 		_picker.reset_size()
 		_picker.size = _picker.get_combined_minimum_size()
 		_picker.position = Vector2(s.end.x - m - _picker.size.x, _close.position.y + _close.size.y + m)
-	_car_btn.visible = not _picker.visible  # the time card owns the corner while it is open
-	_car_btn.size = _car_btn.custom_minimum_size
-	_car_btn.position = s.end - Vector2(m, m) - _car_btn.size
+	var sheet := sheet_on()
+	# The time card owns the corner while it is open; the place sheet hides MY CAR and the pill.
+	_car_btn.visible = not _picker.visible and not sheet and on_map
+	_chip_bar.visible = on_map
+	_car_btn.size = Vector2(_car_btn.get_combined_minimum_size().x, 44.0 * pt)
+	_car_btn.position = s.end - Vector2(0.0, 6.0 * pt) - _car_btn.size
 	_badge.size = _badge.custom_minimum_size
-	# Inside ZADANIA's own box (review 12: it reached over KOLEKCJA and took its taps there).
-	_badge.position = Vector2(_quests_btn.size.x - _badge.size.x - 2.0 * pt, -_badge.size.y * 0.25)
+	# Inside ZADANIA's own box (review 12), v3: inline after its word, centred (mock 1-mapa).
+	_badge.position = Vector2(_quests_btn.size.x - _badge.size.x - UiKit.BADGE_PAD * pt, (_quests_btn.size.y - _badge.size.y) * 0.5)
 	# The chips bottom left, the hold hint over them.
 	_chip_bar.reset_size()
 	_chip_bar.size = _chip_bar.get_combined_minimum_size()
-	_chip_bar.position = Vector2(s.position.x + m, s.end.y - m - _chip_bar.size.y)
+	_chip_bar.position = Vector2(s.position.x, s.end.y - 6.0 * pt - _chip_bar.size.y)
+	# Map ink with the map's halo, like the pins' names (mock 1-mapa), on either look.
+	_hold_hint.add_theme_color_override("font_color", _place_ink())
+	_hold_hint.add_theme_color_override("font_outline_color", _place_outline())
 	_hold_hint.size = _hold_hint.get_combined_minimum_size()
 	_hold_hint.position = Vector2(s.position.x + m + 6.0 * pt, _chip_bar.position.y - 4.0 * pt - _hold_hint.size.y)
+	_next.visible = not next_info.is_empty() and not sheet and not _picker.visible and on_map
 	if _next.visible:
-		var room := _tabs.position.x - m - (s.position.x + m)
+		# v3: no banner on top; the tracked (or next) goal is a pill bottom right, left of MY CAR.
+		var right := _car_btn.position.x - m if _car_btn.visible else s.end.x
+		var room := right - (_chips_right() + m)
 		# Its words' width (the button clips them, so its own minimum is none), at least a touch target.
 		var want := _next.get_theme_font("font").get_string_size(_next.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 				_next.get_theme_font_size("font_size")).x + _next.get_theme_stylebox("normal").get_minimum_size().x + 4.0
-		_next.size = Vector2(clampf(want, NEXT_H * pt, maxf(NEXT_H * pt, minf(NEXT_W * pt, room))), NEXT_H * pt)
-		_next.position = s.position + Vector2(m, m)
-	if _note.visible:
-		# The place card (a ticket): bottom right over MY CAR, its buttons inside at its foot.
+		_next.size = Vector2(clampf(want, NEXT_H * pt, maxf(NEXT_H * pt, minf(NEXT_W * pt, room))), 44.0 * pt)
+		_next.position = Vector2(right - _next.size.x, _car_btn.position.y)
+	for c: Control in [_sheet_disc, _sheet_kicker, _sheet_title, _sheet_sub, _close_face]:
+		c.visible = sheet
+	if sheet:
+		_fit_sheet(s, m)
+	elif _note.visible:
+		# A message: a small card bottom right over MY CAR.
+		_note_mode(false)
 		var room_w := minf(360.0 * pt, s.size.x - 2.0 * m - (_chips_right() - s.position.x) - m)
 		var nl := (_note.get_child(0) as VBoxContainer).get_child(0) as Label
 		nl.autowrap_mode = TextServer.AUTOWRAP_OFF
 		nl.custom_minimum_size.x = 0.0
-		if nl.get_minimum_size().x > room_w - 28.0 * pt:
+		var nbox := _note.get_theme_stylebox("panel")
+		var sides := (nbox.content_margin_left + nbox.content_margin_right) if nbox != null else 28.0 * pt
+		if nl.get_minimum_size().x > room_w - sides:
 			nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			nl.custom_minimum_size.x = room_w - 28.0 * pt
+			nl.custom_minimum_size.x = room_w - sides
 		var foot := 0.0
 		var bw := 0.0
 		for b: Button in [_offer, _details]:
@@ -922,20 +1107,115 @@ func _fit() -> void:
 		var inner := words.get_combined_minimum_size()
 		var mb := box.content_margin_bottom if box != null else 0.0
 		_note.reset_size()
-		_note.size = Vector2(maxf(inner.x + 28.0 * pt, bw + m), inner.y + 12.0 * pt + mb)
+		var side := (box.content_margin_left + box.content_margin_right) if box != null else 28.0 * pt
+		_note.size = Vector2(maxf(inner.x + side, bw + m), inner.y + 12.0 * pt + mb)
 		var ny := (_car_btn.position.y if _car_btn.visible else s.end.y) - m - _note.size.y
 		_note.position = Vector2(s.end.x - m - _note.size.x, ny)
-	var bx := _note.position.x + m + 4.0 * pt
-	for b: Button in [_offer, _details]:
-		if b.visible:
-			b.size = b.get_combined_minimum_size()
-			b.position = Vector2(bx, _note.position.y + _note.size.y - m - b.size.y)
-			bx += b.size.x + m
+	if _note_close != null and not sheet:
+		_note_close.visible = _note.visible
+		_note_close.size = _note_close.custom_minimum_size
+		_note_close.position = _note.position + Vector2(_note.size.x - _note_close.size.x - 2.0 * pt, 2.0 * pt)
+	if not sheet:
+		var bx := _note.position.x + m + 4.0 * pt
+		for b: Button in [_offer, _details]:
+			if b.visible:
+				b.size = b.get_combined_minimum_size()
+				b.position = Vector2(bx, _note.position.y + _note.size.y - m - b.size.y)
+				bx += b.size.x + m
 	_screen.pt = pt
 	_screen.safe = s
+	_screen.hub_top = _close.position.y + _close.size.y + 10.0 * pt
 	_screen._fit()
 	_place_coach()
 	_place()
+
+
+## Map hub v3 (mock 2-mapa-wybrane): the place sheet down the right side, under the header to
+## the safe area's foot. A disc with the kind's colour, the kicker and title beside it, place ·
+## distance, the words, and PROWADŹ + SZCZEGÓŁY filling the foot; its round ✕ top right.
+func _fit_sheet(s: Rect2, _m: float) -> void:
+	_note_mode(true)
+	var w := minf(SHEET_W * pt, s.size.x * 0.42)
+	var top := _close.position.y + _close.size.y + 10.0 * pt
+	var pad := 16.0 * pt
+	# The words' wrap and the panel's margins first: a size under the old (unwrapped) minimum would
+	# be clamped up to it (the first render had the sheet 40 pt past the safe edge).
+	var l0 := (_note.get_child(0) as VBoxContainer).get_child(0) as Label
+	l0.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l0.custom_minimum_size.x = floorf(w - 2.0 * pad) - 4.0  # a few px under: rounding never widens the sheet
+	var box := _note.get_theme_stylebox("panel")
+	var foot := 14.0 * pt + UiKit.BUTTON_H * pt + 10.0 * pt
+	if box != null:
+		box.content_margin_left = pad
+		box.content_margin_right = pad
+		box.content_margin_bottom = foot
+	w = floorf(w)
+	_note.reset_size()
+	_note.position = Vector2(s.end.x - w, top)
+	_note.size = Vector2(w, s.end.y - top)
+	var at := _note.position
+	_sheet_disc.size = Vector2.ONE * SHEET_DISC * pt
+	_sheet_disc.position = at + Vector2(pad, pad)
+	_sheet_disc.queue_redraw()
+	var cx := pad + SHEET_DISC * pt + 12.0 * pt
+	var text_w := w - cx - 40.0 * pt - pad * 0.25
+	for l: Label in [_sheet_kicker, _sheet_title]:
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		l.clip_text = true
+		l.size = Vector2(text_w, l.get_minimum_size().y)
+	var block := _sheet_kicker.size.y + _sheet_title.size.y
+	var ky := pad + (SHEET_DISC * pt - block) * 0.5
+	_sheet_kicker.position = at + Vector2(cx, ky)
+	_sheet_title.position = at + Vector2(cx, ky + _sheet_kicker.size.y)
+	_sheet_sub.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_sheet_sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_sheet_sub.clip_text = true
+	_sheet_sub.size = Vector2(w - 2.0 * pad, _sheet_sub.get_minimum_size().y)
+	_sheet_sub.position = at + Vector2(pad, pad + SHEET_DISC * pt + 10.0 * pt)
+	# The words under it: the panel's top margin keeps them clear of the top block.
+	if box != null:
+		box.content_margin_top = _sheet_sub.position.y - at.y + _sheet_sub.size.y + 8.0 * pt
+	_note.size = Vector2(w, s.end.y - top)
+	_note_close.visible = true
+	_note_close.size = _note_close.custom_minimum_size
+	_note_close.position = at + Vector2(w - 6.0 * pt - _note_close.size.x, 8.0 * pt)  # its face 10/12 pt in
+	_close_face.size = Vector2.ONE * 36.0 * pt
+	_close_face.position = _note_close.position + (_note_close.size - _close_face.size) * 0.5
+	_close_face.queue_redraw()
+	# The foot: the gold one wider (flex 1.2 : 1), both a full button tall.
+	var shown: Array[Button] = []
+	for b: Button in [_offer, _details]:
+		if b.visible:
+			shown.append(b)
+	var gap := 8.0 * pt
+	var room := w - 2.0 * pad - gap * maxf(shown.size() - 1, 0)
+	var flex := {_offer: 1.2, _details: 1.0}
+	var total := 0.0
+	for b in shown:
+		total += float(flex[b])
+	var bx := at.x + pad
+	for b in shown:
+		var bw := room * float(flex[b]) / maxf(total, 0.001)
+		b.size = Vector2(bw, UiKit.BUTTON_H * pt)
+		b.position = Vector2(bx, at.y + _note.size.y - 14.0 * pt - b.size.y)
+		bx += bw + gap
+
+
+## The card's two faces: the v3 sheet (body 14.5 pt, round raised ✕) or the short message card.
+func _note_mode(sheet: bool) -> void:
+	var l0 := (_note.get_child(0) as VBoxContainer).get_child(0) as Label
+	l0.add_theme_font_size_override("font_size", _px(14.5 if sheet else T_SUB))
+	l0.add_theme_color_override("font_color", UiKit.INK)
+	var box := _note.get_theme_stylebox("panel")
+	if box != null and not sheet:
+		box.content_margin_left = 14.0 * pt
+		box.content_margin_right = 14.0 * pt + UiKit.HIT_MIN * pt * 0.75
+		box.content_margin_top = 12.0 * pt
+	_note_close.add_theme_color_override("font_color", UiKit.INK if sheet else UiKit.SUB)
+	for b: Button in [_offer, _details]:
+		b.add_theme_font_size_override("font_size", _px(14.0 if sheet else T_SUB + 1.0))
+		b.add_theme_font_override("font", UiKit.font_for(600))
 
 
 ## The chips' right edge (px), where the place card may start.
@@ -949,7 +1229,18 @@ func _place() -> void:
 		return
 	ppm = clampf(ppm, _ppm_min(), _ppm_max())
 	if bounds.has_area():
-		centre = centre.clamp(bounds.position, bounds.end)
+		# The view stops at the city's edge (iPhone 14 Dec: a pan showed a dark band past it); on
+		# an axis where the whole city fits, the centre stays inside the city as before.
+		var half := _view() * 0.5 / ppm
+		var lo := bounds.position + half
+		var hi := bounds.end - half
+		if lo.x > hi.x:
+			lo.x = bounds.position.x
+			hi.x = bounds.end.x
+		if lo.y > hi.y:
+			lo.y = bounds.position.y
+			hi.y = bounds.end.y
+		centre = centre.clamp(lo, hi)
 	for n: Node2D in [_land, _content]:
 		n.scale = Vector2(ppm, ppm)
 		n.position = _view() * 0.5 - centre * ppm
@@ -972,14 +1263,22 @@ func rects() -> Dictionary:
 	if not _built:
 		return {}
 	var out := {"close": _close.get_global_rect(), "quests": _quests_btn.get_global_rect(), "clock": _clock_btn.get_global_rect(),
-			"my_car": _car_btn.get_global_rect(), "tabs": _tabs.get_global_rect(), "look": _look_btn.get_global_rect(),
-			"chips": _chip_bar.get_global_rect()}
+			"tabs": _tabs.get_global_rect(), "map_tab": _map_tab.get_global_rect()}
+	# Hub v3: MY CAR, the chips and the look switch only where they show (MAPA; MY CAR not under a sheet).
+	if _car_btn.visible:
+		out["my_car"] = _car_btn.get_global_rect()
+	if _chip_bar.visible:
+		out["chips"] = _chip_bar.get_global_rect()
+	if _look_btn.visible:
+		out["look"] = _look_btn.get_global_rect()
+		out["season"] = _season_btn.get_global_rect()
 	if _picker.visible:
 		out["picker"] = _picker.get_global_rect()
 	if _next.visible:
 		out["next"] = _next.get_global_rect()
 	if _note.visible:
 		out["note"] = _note.get_global_rect()
+		out["note_close"] = _note_close.get_global_rect()
 	if _coach.visible:
 		out["coach"] = _coach.get_global_rect()
 	if _offer.visible:
@@ -1161,6 +1460,8 @@ func _rebuild() -> void:
 		return
 	var n := QuestBook.new_count(book)
 	_badge.text = str(n)
+	if _badge.visible != (n > 0):
+		_hub_tab = ""  # ZADANIA's room for the badge comes and goes with it
 	_badge.visible = n > 0
 	_next.visible = not next_info.is_empty()
 	if _next.visible:
@@ -1174,34 +1475,39 @@ func _rebuild() -> void:
 	_fit()
 
 
-## 2026-11-16: the main line's next step once First steps are done ([pl, en]; empty: none) and its
-## place (INF: none), for the NEXT line. Call before `set_book`.
-func set_next(words: Array, at := Vector2.INF) -> void:
+## A phone-only chapter still has a destination in STORY.
+func set_next(words: Array, at := Vector2.INF, chapter := "") -> void:
 	next_words = words
 	next_at = at
+	next_chapter = chapter
 
 
-## What the NEXT line says and does ({} nothing): the tracked place, then the live opening objective,
-## the nearest First step, the main line's next step, or a questline that invited the player.
+## Current work, a chosen route, then the story before any optional steps.
 func _next_of() -> Dictionary:
 	var tr := _tracked()
 	var nx: Array = QuestBook.words("next")
-	if not tr.is_empty():
-		var tw: Array = QuestBook.words("tracked")
-		return {"words": ["◆ %s · %s · %s" % [tw[0], tr["pl"], Lines.far_text(car, tr["at"], true)],
-				"◆ %s · %s · %s" % [tw[1], tr["en"], Lines.far_text(car, tr["at"], false)]],
-				"colour": GOLD, "at": tr["at"], "entry": {}, "id": "", "tracked": true}
-	# PT-73: while Tajny sends the player somewhere, its objective takes priority over First steps.
 	var now: Dictionary = book.get("now", {})
-	var objective: Array = now.get("objective", [])
-	if not objective.is_empty():
-		return {"words": ["%s · %s" % [nx[0], objective[0]], "%s · %s" % [nx[1], objective[1]]],
-				"colour": now["colour"], "at": now["at"], "entry": {}, "id": ""}
+	if not now.is_empty():
+		if now.get("order", false):
+			return {"words": [now.pl, now.en], "colour": now.colour, "at": now.at, "entry": {}, "id": "pickup"}
+		var objective: Array = now.get("objective", [])
+		if objective.is_empty():
+			objective = [now.pl, now.en]
+		return {"words": objective, "colour": now["colour"], "at": now["at"], "entry": {}, "id": ""}
+	if not tr.is_empty():
+		# Hub v3: the ◆ says tracked; the pill names the place and how far (mock 1-mapa).
+		var d := car.distance_to(tr["at"])
+		var dist := "%d m" % (int(round(d / 10.0)) * 10) if d < 995.0 else "%.1f km" % (d / 1000.0)
+		return {"words": ["◆ %s · %s" % [tr["pl"], dist.replace(".", ",")], "◆ %s · %s" % [tr["en"], dist]],
+				"colour": GOLD, "at": tr["at"], "entry": {}, "id": "", "tracked": true}
+	if next_chapter != "":
+		return {"words": ["%s · %s" % [nx[0], next_words[0]], "%s · %s" % [nx[1], next_words[1]]],
+				"colour": MainLine.COLOUR, "at": next_at, "entry": {}, "id": "arc_" + next_chapter}
 	for t: Dictionary in tabs:
 		if str(t["key"]) != "steps":
 			continue
 		for it: Dictionary in t["items"]:
-			if bool(it["done"]):
+			if bool(it["done"]) or bool(it.get("locked", false)):
 				continue
 			var e: Dictionary = {}
 			for b: Dictionary in it["buttons"]:
@@ -1221,20 +1527,17 @@ func _next_of() -> Dictionary:
 	return {}
 
 
-func _style_next(col: Color, tracked: bool) -> void:
+func _style_next(_col: Color, _tracked: bool) -> void:
+	# Hub v3: one dark pill whatever it says (gold is only for a press or the chosen tab); the ◆
+	# and the place's pin on the map carry the tracked state.
 	for k in ["font_color", "font_hover_color", "font_pressed_color"]:
-		_next.add_theme_color_override(k, UiKit.ON_GOLD if tracked else UiKit.INK)
-	# The kit: tracked is the gold PRIMARY, otherwise the card; the quest's own colour is gone
-	# from the plate (its pin on the map carries it).
-	var boxes := UiKit.button_boxes(UiKit.Kind.PRIMARY, pt) if tracked else {
-		"normal": UiKit.card(pt, 0.0), "hover": UiKit.card(pt, 0.0), "pressed": UiKit.row(pt, true, 0.0)}
-	boxes["focus"] = boxes["normal"]
+		_next.add_theme_color_override(k, UiKit.INK)
+	_next.add_theme_font_override("font", UiKit.font_for(600))
+	_next.add_theme_font_size_override("font_size", _px(13.0))
 	for st in ["normal", "hover", "pressed", "focus"]:
-		var sb := (boxes[st] as StyleBoxFlat).duplicate() as StyleBoxFlat
-		sb.content_margin_left = 12.0 * pt
-		sb.content_margin_right = 12.0 * pt
-		sb.content_margin_top = 4.0 * pt
-		sb.content_margin_bottom = 4.0 * pt
+		var sb := UiKit.box(UiKit.CARD if st != "pressed" else UiKit.RAISED, UiKit.EDGE_STRONG, pt, UiKit.R_PILL, 1.0, 0.0)
+		sb.content_margin_left = 16.0 * pt
+		sb.content_margin_right = 16.0 * pt
 		_next.add_theme_stylebox_override(st, sb)
 
 
@@ -1246,6 +1549,10 @@ func _next_tapped() -> void:
 	var e: Dictionary = next_info["entry"]
 	if not e.is_empty():
 		_pin(e)
+	elif next_info["id"] == "pickup":
+		open_screen("jobs")
+	elif str(next_info["id"]).begins_with("arc_"):
+		open_screen("story", str(next_info["id"]))
 	elif next_info["at"] != Vector2.INF:
 		centre = next_info["at"]
 		_place()
@@ -1264,18 +1571,21 @@ func open_screen(on := "", item_id := "") -> void:
 	_tap_at = Vector2.INF
 	_pinch = 0.0
 	_unselect()
+	_note.visible = false  # hub v3: the place sheet stays on the MAPA tab
 	_did_quests = true
 	_coach.visible = false
 	_screen.quit_what = quit_what
 	_screen.now_entry = book.get("now", {})
+	_screen.hub_top = _close.position.y + _close.size.y + 10.0 * pt
 	_screen.open(tabs, on, item_id)
-	_screen._fit()
+	_fit()  # the header's tab, and the map's own controls hidden under the hub
 	print("full map: QUESTS on %s" % _screen.tab)
 
 
 ## Back from the QUESTS screen to the map.
 func close_screen() -> void:
 	_screen.close()
+	_fit()
 	print("full map: QUESTS closed")
 
 
@@ -1304,12 +1614,15 @@ func _on_acted(key: String, e: Dictionary) -> void:
 				_place()
 		_:
 			print("full map: quest request %s" % str(e.get("id", "")))
+			close()  # R17-G1: first, or the open map is "a card up" and the start refuses itself
 			quest_picked.emit(e)
-			close()
 
 
 ## `e`'s place becomes the quest pin (the route follows, main.gd) and the map looks at it.
 func _pin(e: Dictionary) -> void:
+	if book.get("now", {}).get("order", false):
+		book["now"] = {}
+		quit_what = []
 	quest_pick = e
 	_did_pin = true
 	centre = e["at"]
@@ -1331,6 +1644,8 @@ func _on_seen(id: String) -> void:
 				t["new"] = maxi(0, int(t["new"]) - 1)
 	var n := QuestBook.new_count(book)
 	_badge.text = str(n)
+	if _badge.visible != (n > 0):
+		_hub_tab = ""  # ZADANIA's room for the badge comes and goes with it
 	_badge.visible = n > 0
 	seen.emit(id)
 
@@ -1380,6 +1695,82 @@ func _untrack() -> void:
 
 
 ## The tapped mark's note and buttons go.
+## The sheet's place line [pl, en] (mock 2-mapa-wybrane: "Smolna · 0,9 km · ~3 min"): the nearest
+## named street, the distance from the car and a rough drive (streets ~1.3x the line, ~30 km/h).
+func _where(at: Vector2) -> Array:
+	var m := car.distance_to(at)
+	var dist := "%d m" % (int(round(m / 10.0)) * 10) if m < 995.0 else "%.1f km" % (m / 1000.0)
+	var mins := "~%d min" % maxi(1, ceili(m * 1.3 / 8.3 / 60.0))
+	var street := street_near(at)
+	var head := (street + " · ") if street != "" else ""
+	return [head + dist.replace(".", ",") + " · " + mins, head + dist + " · " + mins]
+
+
+## The name of the named road nearest `at` (map metres) within 80 m, "" none (the map data's roads).
+func street_near(at: Vector2) -> String:
+	var best := 80.0 * 80.0
+	var out := ""
+	for r: Dictionary in data.get("roads", []):
+		var name := str(r.get("name", ""))
+		if name == "":
+			continue
+		var p: Array = r.get("p", [])
+		for i in range(0, p.size() - 3, 2):
+			var a := Vector2(float(p[i]), float(p[i + 1]))
+			var b := Vector2(float(p[i + 2]), float(p[i + 3]))
+			var d := Geometry2D.get_closest_point_to_segment(at, a, b).distance_squared_to(at)
+			if d < best:
+				best = d
+				out = name
+	return out
+
+
+## A label of the sheet's top block.
+func _sheet_label(size_pt: float, colour: Color, weight: int) -> Label:
+	var l := Label.new()
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_override("font", UiKit.font_for(weight))
+	l.add_theme_font_size_override("font_size", _px(size_pt))
+	l.add_theme_color_override("font_color", colour)
+	return l
+
+
+## Whether the card is the place sheet now (a tapped mark), not a short message.
+func sheet_on() -> bool:
+	return _note != null and _note.visible and (_story_sel != "" or _unknown_sel != "")
+
+
+## Map hub v3: a tapped mark's sheet: `kicker`, `title`, `sub` (place · distance) and `body`, each
+## [pl, en]; `colour` its disc. It stays until ✕, a tap on the map, Back or another mark.
+func _show_sheet(kicker: Array, title: Array, sub: Array, body: Array, colour: Color) -> void:
+	_sheet_kicker.text = Lang.pick(str(kicker[0]), str(kicker[1])).to_upper()
+	_sheet_title.text = Lang.pick(str(title[0]), str(title[1]))
+	_sheet_sub.text = Lang.pick(str(sub[0]), str(sub[1]))
+	_sheet_colour = colour
+	var box: VBoxContainer = _note.get_child(0)
+	var l0 := box.get_child(0) as Label
+	l0.text = Lang.pick(str(body[0]), str(body[1]) if body.size() > 1 else "")
+	(box.get_child(1) as Label).visible = false
+	_note.visible = true
+	_note_t = 0.0  # a sheet waits for the player
+	_fit()
+	# The chosen mark stays in view, left of the sheet.
+	if _sel_at != Vector2.INF:
+		var edge := _note.position.x - 28.0 * pt
+		var x := to_screen(_sel_at).x
+		if x > edge:
+			centre.x += (x - edge) / ppm
+			_place()
+
+
+## Closes the place card: its ✕, a tap on the map beside it, or the time running out.
+func close_card() -> void:
+	_note.visible = false
+	_note_t = 0.0
+	_unselect()
+	_fit()
+
+
 func _unselect() -> void:
 	_unknown_sel = ""
 	_story_sel = ""
@@ -1408,8 +1799,7 @@ func _tap_unknown(at: Vector2) -> bool:
 	_sel_at = v_at[best]
 	_offer.text = Hints.words_of("track_offer")
 	_offer.visible = _tracked().get("id", "") != "unknown_" + _unknown_sel
-	_say(MapTrack.teaser(_unknown_sel))
-	_note_t = 6.0
+	_show_sheet(QuestBook.words("sheet_step"), ["?", "?"], _where(_sel_at), MapTrack.teaser(_unknown_sel), UiKit.GOLD)
 	print("full map: ? %s" % _unknown_sel)
 	return true
 
@@ -1433,14 +1823,16 @@ func _tap_story(at: Vector2) -> bool:
 	var e: Dictionary = stories["extra"][best]
 	_story_sel = str(e.get("id", ""))
 	_sel_at = story_at[best]
-	var text := str(e.get("name", "")) + " · " + str(e.get("blurb", ""))
-	var rw: Array = QuestBook.words("b_route")
+	var name := str(e.get("name", ""))
+	var blurb := story_line(name, str(e.get("blurb", "")))
+	blurb = blurb.substr(name.length() + 3) if blurb.begins_with(name + " · ") else blurb
+	var rw: Array = QuestBook.words("b_guide")
 	_offer.text = Lang.pick(str(rw[0]), str(rw[1]))
 	_offer.visible = _story_sel != "" and _tracked().get("id", "") != "start_" + _story_sel
 	_details.visible = _story_sel != "" and not QuestBook.find(tabs, "story_" + _story_sel)[0].is_empty()
 	_did_pin = true
-	_say([text, text])
-	_note_t = 6.0
+	var colour: Color = stories["colour"][best] if best < (stories["colour"] as PackedColorArray).size() else UiKit.ALERT
+	_show_sheet(QuestBook.words("sheet_story"), [name, name], _where(_sel_at), [blurb, blurb], colour)
 	print("full map: dot %s" % _story_sel)
 	return true
 
@@ -1531,7 +1923,7 @@ func _paint() -> void:
 			continue
 		var at := to_screen(job_at[i])
 		if view.has_point(at):
-			hud.poi_mark(at, (5.2 if close_in else 3.6) * pt, (jobs["colour"] as PackedColorArray)[i], (jobs["shape"] as PackedInt32Array)[i])
+			hud.poi_mark(at, (10.0 if close_in else 5.0) * pt, (jobs["colour"] as PackedColorArray)[i], (jobs["shape"] as PackedInt32Array)[i])
 	for q in found:
 		var at := to_screen(q)
 		if view.has_point(at):
@@ -1552,7 +1944,10 @@ func _paint() -> void:
 		var at := to_screen(story_at[i])
 		if view.has_point(at):
 			var small := bool((stories["extra"][i] as Dictionary).get("small", false))
-			hud.story_badge(at, (1.4 if small else 2.3) * maxf(story_k, 0.65), (stories["colour"] as PackedColorArray)[i])
+			var sc := Color(Access.tint((stories["colour"] as PackedColorArray)[i]), story_k)
+			_pin_disc(at, PIN_R * (0.62 if small else 1.0) * pt, sc, Color(Color.WHITE, story_k), "!")
+			if _story_sel != "" and str((stories["extra"][i] as Dictionary).get("id", "")) == _story_sel:
+				hud._tri_ring(at, (PIN_R + 3.0) * pt, (PIN_R + 7.0) * pt, 0.0, TAU, GOLD)  # the chosen one
 	var service := markers.shown(MapMarkers.Layer.SERVICE, MapMarkers.View.FULL_MAP, ctx)
 	for i in (service["at"] as PackedVector2Array).size():
 		var g := to_screen((service["at"] as PackedVector2Array)[i])
@@ -1592,20 +1987,21 @@ func _paint() -> void:
 		# line are the registry's TARGET mark, drawn above).
 		var tp := to_screen(tracked["at"])
 		if view.has_point(tp):
-			var ring := 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) * 0.005)
-			hud._tri_fan(tp, 15.0 * pt * ring, 0.0, TAU, Color(GOLD.r, GOLD.g, GOLD.b, 0.35))
-			hud._tri_fan(tp, 11.0 * pt, 0.0, TAU, Color(GOLD.r, GOLD.g, GOLD.b, 0.9))
-	if quest_pick.get("at", Vector2.INF) != Vector2.INF:
+			# Hub v3 (mock 1-mapa): a dark disc, gold rim, gold ◆; its name under it.
+			_pin_disc(tp, PIN_R * pt, UiKit.ON_GOLD, GOLD, "◆", GOLD)
+	if quest_pick.get("at", Vector2.INF) != Vector2.INF and (tracked.is_empty() or tracked["at"] != quest_pick["at"]):
 		hud.side_pin(to_screen(quest_pick["at"]), 1.9, Access.tint(quest_pick["colour"]))  # G12: the quest pin
 	var main_at := _main_at()
 	if main_at != Vector2.INF:
 		# The main line's star; off the screen it waits at the edge, smaller, on the way to it.
 		var mp := to_screen(main_at)
 		var inner := Rect2(Vector2.ZERO, _view()).grow(-24.0 * pt)
+		# Hub v3 (mock 1-mapa): the main line's pin is a neon disc with a white star.
+		var ma := 0.75 if focus else 1.0
 		if inner.has_point(mp):
-			hud.main_star(mp, 2.2, focus)
+			_pin_disc(mp, PIN_R * pt, Color(UiKit.NEON_PINK, ma), Color(Color.WHITE, ma), "★")
 		else:
-			hud.main_star(mp.clamp(inner.position, inner.end), 1.4, focus)
+			_pin_disc(mp.clamp(inner.position, inner.end), PIN_R * 0.7 * pt, Color(UiKit.NEON_PINK, ma), Color(Color.WHITE, ma), "★")
 	var c := to_screen(car)
 	hud.player_mark(c, Vector2(-sin(car_yaw), -cos(car_yaw)), 2.3)  # F 2026-11-28: big, with a halo
 	if Gamepad.in_use():
@@ -1648,6 +2044,8 @@ func _paint() -> void:
 	if _view().y / ppm > NAMES_M:
 		fs = _px(T_SUB + 1.0)
 	var taken: Array[Rect2] = [Rect2(_hold_hint.position, Vector2(_chips_right() - _hold_hint.position.x, s_end_y() - _hold_hint.position.y)).grow(4.0 * pt)]  # no name under the chips
+	if sheet_on():
+		taken.append(Rect2(_note.position, _note.size).grow(4.0 * pt))  # nor half a name under the sheet
 	for i in districts.size():
 		var dd := districts[i]
 		if not dd["found"]:
@@ -1682,7 +2080,7 @@ func _paint() -> void:
 		if text == "":
 			continue
 		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x
-		var p := to_screen(story_at[i]) + Vector2(-w * 0.5, 21.0 * pt + ns)
+		var p := to_screen(story_at[i]) + Vector2(-w * 0.5, (PIN_R + 1.0) * pt + ns)
 		var box := Rect2(p - Vector2(0.0, ns), Vector2(w, ns * 1.3)).grow(2.0 * pt)
 		if not view.has_point(p):
 			continue
@@ -1694,10 +2092,37 @@ func _paint() -> void:
 		if clash:
 			continue
 		taken.append(box)
-		var col := Access.tint((stories["colour"] as PackedColorArray)[i])
 		var a := FOCUS_DIM if focus else 1.0
-		o.draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, _px(5), Color(0.11, 0.1, 0.14, 0.95 * a))
-		o.draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, Color(col.lightened(0.35), a))
+		# Hub v3: a pin's name is map ink with the map's halo (mock: dark on the day map, light at
+		# night), its kind told by the pin, not by coloured words.
+		o.draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, _px(5), Color(_place_outline(), a))
+		o.draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, Color(_place_ink(), a))
+	# The tracked place's and the main line's names (mock 1-mapa: "Warsztat u Mirka", "Główny wątek").
+	var named_pins: Array = []
+	if not tracked.is_empty():
+		named_pins.append([tracked["at"], Lang.pick(str(tracked.get("pl", "")), str(tracked.get("en", "")))])
+	if main_at != Vector2.INF:
+		var mw: Array = QuestBook.words("legend_main")
+		named_pins.append([main_at, Lang.pick(str(mw[0]), str(mw[1]))])
+	for np: Array in named_pins:
+		var text := str(np[1])
+		if text == "":
+			continue
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x
+		var p := to_screen(np[0]) + Vector2(-w * 0.5, (PIN_R + 1.0) * pt + ns)
+		var box := Rect2(p - Vector2(0.0, ns), Vector2(w, ns * 1.3)).grow(2.0 * pt)
+		if not view.has_point(p):
+			continue
+		var clash := false
+		for q in taken:
+			if q.intersects(box):
+				clash = true
+				break
+		if clash:
+			continue
+		taken.append(box)
+		o.draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, _px(5), _place_outline())
+		o.draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, _place_ink())
 	# The service marks' names (THE TAPCZAN's mug, any zoom): coloured text like the badges' names.
 	var svc := markers.shown(MapMarkers.Layer.SERVICE, MapMarkers.View.FULL_MAP, ctx)
 	for i in (svc["at"] as PackedVector2Array).size():
@@ -1733,6 +2158,25 @@ func _paint() -> void:
 ## F (2026-11-19): a small legend bottom left, so the marks read at a glance and the hold to jump is
 ## said once, quietly: the main quest's star, a questline's "!", a side job's square, and the hold.
 ## Rows: {"words": [pl, en], "kind": "main"|"story"|"job"|"hold"}. Drawn in the batch (no node).
+## Hub v3's map pin (mock 1-mapa): a soft shadow, a `rim` ring, the `fill` disc, `r` px across
+## its rim, and a glyph in `ink`: "!" a questline, "★" the main line, "◆" the tracked place.
+func _pin_disc(at: Vector2, r: float, fill: Color, rim: Color, glyph: String, ink := Color.WHITE) -> void:
+	hud._tri_fan(at + Vector2(0.0, 1.5 * pt), r + 1.5 * pt, 0.0, TAU, Color(UiKit.OUTLINE, 0.22 * fill.a))
+	hud._tri_fan(at, r, 0.0, TAU, rim)
+	hud._tri_fan(at, r - 3.0 * pt, 0.0, TAU, fill)
+	var k := r / (PIN_R * pt)
+	var c := Color(ink, ink.a * fill.a) if glyph != "◆" else ink  # the ◆ keeps its gold
+	match glyph:
+		"!":
+			var w := 3.2 * pt * k
+			hud._tri_rect(Rect2(at + Vector2(-w * 0.5, -8.0 * pt * k), Vector2(w, 9.5 * pt * k)), c)
+			hud._tri_rect(Rect2(at + Vector2(-w * 0.5, 3.6 * pt * k), Vector2(w, w)), c)
+		"★":
+			hud._tri_star(at, 9.0 * pt * k, c)
+		"◆":
+			hud._tri_diamond(at, 7.5 * pt * k, c)
+
+
 ## The safe area's foot (px).
 func s_end_y() -> float:
 	return (safe if safe.has_area() else Rect2(Vector2.ZERO, _view())).end.y
@@ -1796,6 +2240,11 @@ func _coach_frame(dt: float) -> void:
 		_coach.modulate.a = 0.82 + 0.18 * sin(float(Time.get_ticks_msec()) * 0.006)
 
 
+## Whether the standing hold hint has its place: on the MAPA tab, no place sheet open (mock 2).
+func _hint_room() -> bool:
+	return not _screen.visible and not sheet_on()
+
+
 ## The coach mark's card: over QUESTS for QUESTS, under the NEXT line for the dots, bottom centre for
 ## the hold.
 func _place_coach() -> void:
@@ -1803,7 +2252,7 @@ func _place_coach() -> void:
 	_coach.visible = id != "" and _built and not _screen.visible and not _picker.visible
 	if not _coach.visible:
 		if _hold_hint != null:
-			_hold_hint.visible = true
+			_hold_hint.visible = _hint_room()
 		return
 	# Astra bug hunt 2026-12-07 C26: the label only needs new words when the coach changes.
 	if id != _coach_words_id:
@@ -1826,10 +2275,13 @@ func _place_coach() -> void:
 			at.y = s.position.y + m + NEXT_H * pt + m
 	# The hold coach stands over the chips and stands in for the standing hint (review 15: it sat
 	# on the chip bar), so the two never stack.
-	_hold_hint.visible = id != "map_hold"
+	_hold_hint.visible = id != "map_hold" and _hint_room()
 	if id == "map_hold":
 		at.y = _chip_bar.position.y - m - _coach.size.y
-	if _note.visible and id == "map_hold":
+	if sheet_on() and id == "map_hold":
+		# v3: the sheet owns the right side; the mark stands over the chips, centred left of it.
+		at.x = s.position.x + maxf(0.0, (_note.position.x - m - s.position.x - _coach.size.x) * 0.5)
+	elif _note.visible and id == "map_hold":
 		at.y = _note.position.y - m - _coach.size.y - (56.0 * pt if _offer.visible else 0.0)
 	at.x = clampf(at.x, s.position.x + m, maxf(s.position.x + m, s.end.x - m - _coach.size.x))
 	at.y = clampf(at.y, s.position.y + m, maxf(s.position.y + m, s.end.y - m - _coach.size.y))
@@ -1883,8 +2335,24 @@ func _finish_hold() -> void:
 	close()
 
 
+## A questline dot's card words: "name · blurb", the blurb's own lead-in dropped when it repeats
+## the name (A56 phone check 14 Dec: "Sekretny rave · Sekretny rave: Mati zna drogę.").
+static func story_line(name_: String, blurb: String) -> String:
+	var b := blurb.strip_edges()
+	for lead in ["", "a ", "an ", "the "]:
+		var head: String = str(lead) + name_.to_lower()
+		if name_ != "" and b.to_lower().begins_with(head):
+			b = b.substr(head.length()).lstrip(" :·-–—,.")
+			b = b.left(1).to_upper() + b.substr(1)
+			break
+	if name_ == "":
+		return b
+	return name_ if b == "" else name_ + " · " + b
+
+
 ## The note card above the hint: [pl, en], for 2.5 s.
 func _say(lines: Array) -> void:
+	_unselect()  # a message is never a place's sheet (its buttons and top block go)
 	var box: VBoxContainer = _note.get_child(0)
 	(box.get_child(0) as Label).text = Lang.pick(str(lines[0]), str(lines[1]) if lines.size() > 1 else "")
 	(box.get_child(1) as Label).text = ""
@@ -1939,6 +2407,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed \
 				and _screen.pad((event as InputEventJoypadButton).button_index):
+			_fit()  # K17-3: the shoulder may have changed the tab; the header follows it
 			get_viewport().set_input_as_handled()
 		elif event is InputEventScreenTouch or event is InputEventScreenDrag:
 			_screen.touch(event)
@@ -1985,8 +2454,8 @@ func _input(event: InputEvent) -> void:
 				return  # a release of a press a button took (06: it cleared another finger's tap)
 			if _touches.size() == 1 and _tap_at != Vector2.INF and t.position.distance_to(_tap_at) <= HOLD_SLOP * pt \
 					and Time.get_ticks_msec() - _tap_ms < 350:
-				if not _tap_story(t.position):
-					_tap_unknown(t.position)
+				if not _tap_story(t.position) and not _tap_unknown(t.position) and _note.visible:
+					close_card()  # a tap on the map away from the card closes it (iPhone 14 Dec)
 			_tap_at = Vector2.INF
 			_touches.erase(t.index)
 			if t.index == _hold_index:
@@ -2022,7 +2491,7 @@ func _input(event: InputEvent) -> void:
 
 ## Whether `at` (px) is on one of the map's own controls, which take that touch, click or wheel.
 func _over_ui(at: Vector2) -> bool:
-	for b: Control in [_close, _clock_btn, _picker, _tabs, _look_btn, _hold_hint, _chip_bar, _car_btn, _next, _offer, _details, _note]:
+	for b: Control in [_close, _clock_btn, _picker, _tabs, _look_btn, _season_btn, _hold_hint, _chip_bar, _car_btn, _next, _offer, _details, _note, _note_close]:
 		if b.visible and b.get_global_rect().has_point(at):
 			return true
 	return false

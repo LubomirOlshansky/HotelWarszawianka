@@ -297,21 +297,28 @@ func _hud() -> void:
 	hud.set_clock_night(0.0)
 	_check_look(hud, false)
 	paused = true
-	settings.map_look_chosen = true
-	settings.map_night = true
+	fm._looks[1].pressed.emit()
 	await create_timer(0.35).timeout
 	_check_look(hud, true)
-	settings.save()
 	var loaded := Settings.new()
 	loaded.path = settings.path
 	loaded.load_file()
 	_expect(settings.last_save_ok and loaded.map_night and loaded.map_look_chosen, "night survives a settings round trip")
 	hud.set_clock_night(0.0)
 	_expect(is_equal_approx(float(hud.get("_night")), 1.0), "a chosen night look ignores the lamps")
+	fm._looks[0].pressed.emit()
+	loaded.load_file()
+	_expect(not loaded.map_night and loaded.map_look_chosen, "day survives a settings round trip")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.path))
-	settings.map_night = false
 	await create_timer(0.35).timeout
 	_check_look(hud, false)
+	# F 2026-12-17: the snowflake on the map flips Lato / Zima and tells main.gd.
+	var winters: Array = []
+	fm.season_toggled.connect(func(w: bool) -> void: winters.append(w))
+	fm._season_icon.pressed.emit()
+	_expect(winters == [true] and bool(fm.get("winter_on")), "the map's snowflake asks for winter")
+	fm._season_icon.pressed.emit()
+	_expect(winters == [true, false] and not bool(fm.get("winter_on")), "the snowflake again asks for summer")
 	paused = false
 	markers.put_all("jobs", [{"layer": L.JOB, "at": Vector2(70, 0), "colour": Color.ORANGE}])
 	_expect(fm != null and (fm.get("markers") as MapMarkers).marks_of(L.JOB)["at"] == PackedVector2Array([Vector2(70, 0)]),
@@ -408,6 +415,33 @@ func _passive_pin_during_flight(hud: CanvasLayer, world: Node) -> void:
 	hud.set_quest_focus(false)
 	game._show_target()
 	_expect(hud.markers.where(MapMarkers.ACTIVE_TARGET) == pin, "free flight shows the tracked pin again after the chapter")
+	# One actual target update for the 265 m door with a 343 m road.
+	var arrow_was := Main.Access.arrow
+	Main.Access.arrow = Main.Access.ARROW_ROUTE
+	game.flying = false
+	game.car = Main.Car.new()
+	world.add_child(game.car)
+	game.car.set_physics_process(false)
+	chapter.hud = hud
+	chapter.phase = Activity.Phase.RUN
+	chapter._target = game.car.global_position + Vector3.FORWARD * 265.0
+	var route := preload("res://scripts/target_route.gd").new(hud)
+	game.add_child(route)
+	game._show_target()
+	route._measured_leg = hud.markers.target_generation
+	route._measured_goal = hud.markers.destination
+	route.road_m = 342.6
+	route._to_hud(hud.minimap_car(), hud.markers.destination, 0.0)
+	chapter.status("Door", "", "265 m", ["", ""], 0.0)
+	_expect(hud._target_label == "343 m" and hud._status_distance.text == "343 m" and hud.status_now().distance == "343 m",
+			"pointer, mission and Pause must use the same measured distance")
+	chapter._target += Vector3.FORWARD * 10.0
+	chapter.status("Next", "", "275 m", ["", ""], 0.0)
+	game._show_target()
+	_expect(hud._target_label == "275 m" and hud.status_now().distance == "275 m", "handover uses current proximity")
+	chapter.hide_status()
+	Main.Access.arrow = arrow_was
+	game.car.free()
 	game.view.free()
 	game.free()
 

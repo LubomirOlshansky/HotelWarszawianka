@@ -92,6 +92,11 @@ func _init() -> void:
 		_fail("ground.gdshader's wet pool dimming is gone or no longer depends on a streak standing there (ADR-0029, ADR-0036)")
 	if not night.contains("mix(sqrt(fall), mix(fall, sqrt(fall), 0.5) * 0.85, wet)"):
 		_fail("night.gdshaderinc's wet pool edge fell back to the dark curve (lighting review 2026-12-13)")
+	# 5. Most Świętokrzyski's stays are a soft floodlit membrane, not M_LAMP's 2.4 glow: that blew
+	# them into white-hot bars with a bloom halo (F's night reel, 2026-12-17).
+	var river := FileAccess.get_file_as_string("res://scripts/landmarks/river.gd")
+	if not river.contains("const SWIETO_STAY_MODE := M_MEMBRANE") or river.contains("SWIETO_STAY, false, M_LAMP"):
+		_fail("river.gd's Most Świętokrzyski stays glow as M_LAMP again (white-hot bars at night)")
 	_finish()
 
 

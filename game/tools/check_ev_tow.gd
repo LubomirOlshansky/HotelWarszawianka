@@ -38,6 +38,7 @@ const Heli := preload("res://scripts/heli.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
+const Main := preload("res://scripts/main.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const BUBBLE := 90
@@ -119,13 +120,13 @@ func _run() -> void:
 	var g := LaneGraph.new(data["graph"], map)
 	_check_map(g, map, digest)
 	var sp: Dictionary = data.get("spawn", {})
-	_check_play(g, map, Vector3(float(sp.get("x", 0.0)), 0.0, float(sp.get("z", 0.0))), digest)
+	await _check_play(g, map, Vector3(float(sp.get("x", 0.0)), 0.0, float(sp.get("z", 0.0))), digest)
 	if problems.is_empty():
 		print("check_ev_tow: OK (%s)" % " · ".join(digest))
 		quit(0)
 	else:
 		for p in problems:
-			print("  PROBLEM " + p)
+			print("FAIL: " + p)
 		print("check_ev_tow: %d problems" % problems.size())
 		quit(1)
 
@@ -538,9 +539,39 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	t.auto = true
 
 	# The call.
+	_director.wallet = _wallet
+	_wallet.intro[QuestBook.StoryArc.OPENING_RULES] = 1
+	_wallet.jobs["kebab"] = 1
 	t.call_in = 0.4
 	_frames(0.8)
+	_ok(t.idle() and not t.ring() and not t.story_ring(), "a paid opening holds every Bartek entry until settlement")
+	_wallet.intro[QuestBook.StoryArc.TAJNY_KEY] = QuestBook.StoryArc.TAJNY_DONE
+	t.invites = {EvTow.STORY_ID: ["TESŁO", "TESŁO"]}
+	t.call_in = 0.4
+	_flying = true
+	_frames(0.8)
+	_ok(t.idle() and t.call_in == 0.4, "Bartek's own story clock stands in flight")
+	_flying = false
+	_frames(0.8)
 	_ok(t.phase == Activity.Phase.RING and "BARTEK" in _hud.card and _hud.buttons == 2, "the phone rings by his clock")
+	_hud.press(1)
+	var chapter := Story.new()
+	chapter.wallet = _wallet
+	chapter.add({"id": EvTow.STORY_ID, "call": t.story_ring, "ready": t.story_ready})
+	var message := chapter.phone_story([], _director.inbox())
+	_ok(message.get("id") == EvTow.STORY_ID and "Plac Konstytucji" in message.text[1]
+			and "placu Konstytucji" in message.text[0] and _director.inbox().is_empty(),
+			"declining Bartek delivers his bilingual SMS without a miss")
+	t.call_in = 0.1
+	_frames(10.0)
+	_ok(t.idle(), "the activity's own clock cannot ring Bartek again after the SMS")
+	chapter.free()
+	t.invites.clear()
+	t.call_in = 0.4
+	_director.wallet = null
+	_wallet.intro.clear()
+	_wallet.jobs.clear()
+	_frames(0.8)
 	_ok(not t.busy() and not _director.busy() and not t.ring(), "a ringing phone is not busy, and can't ring twice")
 	_hud.abort_pressed.emit()
 	_ok(t.phase == Activity.Phase.RING, "the ✕ does nothing on a call")
@@ -551,7 +582,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(t.call_in >= EvTow.NEXT_CALL.x and t.call_in <= EvTow.NEXT_CALL.y, "the next call is 12 to 18 minutes away")
 	_ok(t.ring(), "he rings when asked (the STORIES tab, --ev-call)")
 	_hud.press(1)
-	_ok(t.idle() and _hud.card == "" and _toasted("Odrzucono"), "declined: his long text message is promised")
+	_ok(t.idle() and _hud.card == "" and _toasted("Odrzucono"), "declined: ordinary tow closes its card")
 
 	# The offer.
 	t.ring()
@@ -570,7 +601,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_hud.abort_pressed.emit()
 	_ok(t.phase == Activity.Phase.OFFER, "the ✕ does nothing on an offer")
 	_frames(EvTow.RING_LIFE + 0.5)
-	_ok(t.idle() and t.job.is_empty() and _hud.card == "" and _toasted("Nieodebrane"), "an offer nobody answers goes after 25 s")
+	_ok(t.idle() and t.job.is_empty() and _hud.card == "" and _director.inbox().is_empty(), "an answered offer expires without a missed call")
 	t.ring()
 	_hud.press(0)
 	_hud.press(1)
@@ -787,7 +818,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	story.wallet = bank
 	story.play_block = _director.start_blocker
 	story.add({"id": EvTow.STORY_ID, "call": t.story_ring, "ready": t.story_ready})
-	_director.player_world_block = func() -> String: return ""
+	_director.player_world_block = func(_closing: Activity, _air_ok: bool) -> String: return ""
 	t.heli_available = Wallet.first_success.bind(bank)
 	_ok(not story.playable("tesla") and not story.start("tesla") and not t.ring(), "no HELI: no automatic or requested tow")
 	bank.jobs["kebab"] = 1
@@ -803,11 +834,19 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(not story.play("tesla") and t.idle(), "missing story spot cannot start a random tow")
 	t._story_spot = spot
 	var cards := _hud.shown
+	_ok(not story.play("tesla") and t.idle(), "a chapter out of order is refused while the opening is open")
+	var opening_was: Variant = bank.intro.get(QuestBook.StoryArc.TAJNY_KEY)
+	bank.intro[QuestBook.StoryArc.TAJNY_KEY] = QuestBook.StoryArc.TAJNY_DONE  # Tesla is the next chapter
 	_ok(story.play("tesla") and t.run_story == EvTow.STORY_ID and t.job.get("story", false) and t.job.at == sc and t.target == bay_index and _hud.shown == cards,
-			"out-of-order PLAY starts the authored tow quietly")
+			"PLAY starts the authored tow quietly")
 	_ok(not story.play("tesla") and t.phase == Activity.Phase.RUN, "a second tap cannot ring over the tow")
 	t.drop(false)
+	if opening_was == null:
+		bank.intro.erase(QuestBook.StoryArc.TAJNY_KEY)
+	else:
+		bank.intro[QuestBook.StoryArc.TAJNY_KEY] = opening_was
 	_ok(t.idle() and not t._story_run() and bank.intro.get("tajny_no") == 2, "abort clears explicit intent without changing the opening")
+	await _check_airborne_handoff(world, map, bank)
 	t.wallet = _wallet
 	t.heli_available = Callable()
 	story.free()
@@ -820,3 +859,62 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(not t.ring() and t.idle(), "no chargers on the map: Bartek does not ring")
 	t.chargers = kept
 	digest.append("the play: %d tows, %d checks" % [t.carried, _checks])
+
+
+## Finish the authored tow in flight, then press the real result card using Main's story wiring.
+func _check_airborne_handoff(world: Node3D, map: Node3D, bank: Wallet) -> void:
+	bank.intro = {"tajny": 3}
+	var game := Main.new()
+	game._started = true
+	game.wallet = bank
+	game.hud = _hud
+	game.car = Main.Car.new()
+	game.activities = _director
+	game.ev_tow = _tow
+	game._ctx.vehicle = _tow.vehicle
+	var padel := TrendJob.new()
+	padel.hud = _hud
+	padel.wallet = bank
+	padel.map = map
+	padel.car = game.car
+	world.add_child(padel)
+	padel.setup(world)
+	padel.set_process(false)
+	game.trend_job = padel
+	_director.add(padel)
+	_director.wallet = bank
+	game._wire_activity_start_gates()
+	game._build_stories(world)
+	game.stories.skip_to = func(_hour: float) -> bool: return true
+	_flying = false
+	_ok(game.stories.play("tesla"), "airborne handoff setup: PLAY takes Bartek's story tow")
+	_hook_on()
+	game.flying = _flying
+	padel.flying = _flying
+	_carry_home()
+	_ok(_is(EvTow.Stage.RESULT) and _flying and _hud.card_is(_tow)
+			and _hud.buttons == 2 and "PLAY" in _hud.button_words[0],
+			"the airborne tow result offers PLAY for DESKA")
+	game.car.in_water = true
+	_ok(not game.stories.playable("padel", _tow), "airborne PLAY still waits for the car's water tow")
+	game.car.in_water = false
+	var shown := _hud.shown
+	_hud.press(0)
+	await process_frame
+	_ok(_tow.idle() and game.flying and padel.padel_busy() and padel.stage == TrendJob.Stage.DELIVER
+			and padel.run_story == "padel" and _director.targeted(true) == padel
+			and _hud.shown == shown and not game.stories.owes(),
+			"PLAY hands off to DESKA in flight with its target and without a second card")
+	if padel.busy():
+		padel.drop(false)
+	_ok(not game.stories.start("padel") and padel.idle(), "the ordinary DESKA call still waits for landing")
+	_director.wallet = null
+	_director.list.erase(padel)
+	_director.player_world_block = Callable()
+	_director.world_free = func() -> bool: return false
+	_tow.story_closed = Callable()
+	_tow.story_finished = Callable()
+	_tow.story_gold = Callable()
+	padel.free()
+	game.car.free()
+	game.free()

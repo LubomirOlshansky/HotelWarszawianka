@@ -21,6 +21,11 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Settings := preload("res://scripts/settings.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
+const Activity := preload("res://scripts/activity.gd")
+const Jobs := preload("res://scripts/jobs.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
+const Tajny := preload("res://scripts/tajny_klient.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 
 const Exposure := preload("res://scripts/street_exposure.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
@@ -294,6 +299,177 @@ func _place_rig_car(at: Vector2, dir: Vector2, speed: float, height: float) -> v
 func _frame(dt: float) -> void:
 	if m.flags.street_report and m.title == null and not _street_written:
 		_street_frame(dt)
+
+
+enum OpeningLeg { CONTROLS, PICKUP, DELIVERY, ROAD, DONE }
+const OPENING_RING_LIMIT := 15.0
+const OPENING_ROAD_SPEED := 52.0 / 3.6
+
+var _opening_leg := OpeningLeg.CONTROLS
+var _opening_track: RouteTrack
+var _opening_distance := 0.0
+var _opening_stand := Vector3.INF
+var _opening_zl := 0
+var _opening_receipt_at := INF
+var _opening_door_edge := -1
+var _opening_door_s := 0.0
+var _opening_tip_admitted := false
+
+
+## Drive the production opening through its HUD buttons and job triggers. The rig supplies only
+## the player's car state, before main samples speed, and leaves traffic and crowds running.
+func _opening_drive_frame(dt: float) -> void:
+	if _opening_leg == OpeningLeg.DONE:
+		return
+	if m.first10.t > 100.0 and _opening_receipt_at == INF:
+		_opening_fail("timed out in " + OpeningLeg.keys()[_opening_leg].to_lower())
+		return
+	match _opening_leg:
+		OpeningLeg.CONTROLS:
+			if not m._guided_start or not m.first10.first_win or m.first10.phase != "controls" \
+					or not m.hud.card_is(m.first10):
+				_opening_fail("production controls card or guided spawn missing")
+				return
+			if not m.hud._card_actionable():
+				return
+			_opening_stand = m.jobs.stand_ring(m.jobs.pinned)
+			if not _opening_stand.is_finite() or m.jobs.pinned != m.jobs.first_stand():
+				_opening_fail("first pickup was not pinned")
+				return
+			_opening_zl = m.wallet.zl
+			m.jobs.first_receipt_changed.connect(_opening_receipt_changed)
+			m.hud.messages.started.connect(_opening_caption_started)
+			m.hud.press_card(0)
+			if m.first10.phase != "drive":
+				_opening_fail("GO did not start the lesson")
+				return
+			m.car.collision_mask = 0
+			m.car.collision_layer = 0
+			m.car.set_physics_process(false)
+			_opening_leg = OpeningLeg.PICKUP
+		OpeningLeg.PICKUP:
+			if m.jobs.stage == Jobs.Stage.DELIVER:
+				if not m.jobs.first_on() or m.first10.phase != "deliver" or not _opening_delivery_track():
+					_opening_fail("pinned pickup did not produce the guided door route")
+					return
+				_opening_leg = OpeningLeg.DELIVERY
+			else:
+				var p := m.car.global_position
+				var dir := Vector2(_opening_stand.x - p.x, _opening_stand.z - p.z).normalized()
+				var next := p.move_toward(_opening_stand, 5.0 * dt)
+				_opening_place(Vector2(next.x, next.z), dir, 5.0 if next != _opening_stand else 0.0, next.y)
+		OpeningLeg.DELIVERY:
+			if m.jobs.stage != Jobs.Stage.RESULT:
+				_opening_follow(dt, 9.0)
+				return
+			if not m.hud.card_is(m.jobs) or not m.jobs._first_receipt_open or m.wallet.zl <= _opening_zl \
+					or int(m.wallet.intro.get(Wallet.FIRST_WIN_KEY, 0)) != Wallet.FIRST_WIN_PAID \
+					or not m.wallet.keep.has(Tajny.WIN_CALL_KEY):
+				_opening_fail("payment, first win, or pending invitation missing from receipt")
+				return
+			if not m.hud._card_actionable():
+				return
+			m.hud.press_card(0)
+			if _opening_receipt_at == INF:
+				_opening_fail("receipt close did not reach the job signal")
+				return
+			if not _opening_road_track():
+				_opening_fail("no road route out of the delivery")
+				return
+			_opening_leg = OpeningLeg.ROAD
+		OpeningLeg.ROAD:
+			_opening_road_frame(dt)
+
+
+## The receipt-close signal is the player's first chance to receive the invitation.
+func _opening_receipt_changed(open: bool) -> void:
+	if not open:
+		_opening_receipt_at = m.first10.t
+
+
+func _opening_caption_started(item: Dictionary) -> void:
+	if _opening_receipt_at != INF and item.get("channel") == "coach" and item.get("target") == "minimap":
+		_opening_tip_admitted = true
+
+
+## Follow the route Jobs already planned, including the last few metres to its stop ring.
+func _opening_delivery_track() -> bool:
+	var line: RouteLine = m.jobs._route
+	var door := m.jobs.stop_spot()
+	if line.points.size() < 2 or line.points[-1] != Vector2(door.x, door.z):
+		return false
+	_opening_track = RouteTrack.new(m.graph)
+	_opening_track.set_route(line.points, line.ids)
+	_opening_door_edge = int(m.jobs._order["edge"])
+	_opening_door_s = float(m.jobs._order["s"])
+	return true
+
+
+## Leave the door along the directed road network, with enough road for the whole ring window.
+func _opening_road_track() -> bool:
+	var to := m.graph.snap(STREET_ROUTES["marszalkowska"][1], 30.0, Vector2.ZERO, true, true, true)
+	if to.is_empty():
+		return false
+	var line := RouteLine.new(m.graph)
+	line.to_lane(int(to[0]), float(to[2]))
+	var points := PackedVector2Array()
+	var edges := PackedInt32Array()
+	if not line.walk(_opening_door_edge, _opening_door_s, points, edges):
+		return false
+	for i in points.size():
+		var e := edges[i]
+		points[i] = m.graph.point_at(e, m.graph.project(e, points[i]), m.graph.lane_offset(e, m.graph.e_lanes[e] - 1))
+	_opening_track.set_route(points, edges)
+	_opening_distance = 0.0
+	return _opening_track.total() > OPENING_ROAD_SPEED * OPENING_RING_LIMIT
+
+
+func _opening_follow(dt: float, speed: float) -> void:
+	var track := _opening_track
+	_opening_distance = minf(track.total(), _opening_distance + speed * dt)
+	var at := track.point_along(_opening_distance)
+	var dir := (track.point_along(_opening_distance + 1.0) - track.point_along(_opening_distance - 1.0)).normalized()
+	var i := clampi(track.cum.bsearch(_opening_distance), 0, track.ids.size() - 1)
+	var e := track.ids[i]
+	var height: float = m.graph.height(e, m.graph.project(e, at)) + 0.05 if e >= 0 else m.map.ground_height(at.x, at.y)
+	_opening_place(at, dir, speed if _opening_distance < track.total() else 0.0, height)
+
+
+func _opening_place(at: Vector2, dir: Vector2, speed: float, height: float) -> void:
+	_place_rig_car(at, dir, speed, height)
+	m.car.forward_speed = speed
+	m.car.reset_physics_interpolation()
+
+
+## Use a short low-speed leg so the tip reaches the director, then measure the ring at road speed.
+func _opening_road_frame(dt: float) -> void:
+	var elapsed := m.first10.t - _opening_receipt_at
+	if elapsed > OPENING_RING_LIMIT:
+		_opening_fail("no visible owned Kebabulo ring with saved presentation within 15 s of receipt close")
+		return
+	if elapsed >= 2.0 and not _opening_tip_admitted:
+		_opening_fail("the post-delivery map tip did not reach the message director at low speed")
+		return
+	if m.tajny.phase == Activity.Phase.RING and m.hud.card_is(m.tajny) and m.hud.call_visible() \
+			and StoryArc.presented(m.wallet.intro, StoryArc.TAJNY_KEY) and not m.wallet.keep.has(Tajny.WIN_CALL_KEY):
+		if m.hud._kmh < 50 or not _opening_tip_admitted:
+			_opening_fail("ring presented without a tip submission and HUD speed of at least 50 km/h")
+			return
+		m.hud.press_card(0)
+		if m.tajny.phase != Activity.Phase.OFFER:
+			_opening_fail("the visible Kebabulo ring could not be answered")
+			return
+		_opening_leg = OpeningLeg.DONE
+		print("opening-drive: OK ring %.1f s after receipt" % elapsed)
+		m.get_tree().quit()
+		return
+	_opening_follow(dt, 2.0 if elapsed < 2.0 else OPENING_ROAD_SPEED)
+
+
+func _opening_fail(reason: String) -> void:
+	_opening_leg = OpeningLeg.DONE
+	print("opening-drive: FAIL " + reason)
+	m.get_tree().quit(1)
 
 
 func _street_frame(dt: float) -> void:

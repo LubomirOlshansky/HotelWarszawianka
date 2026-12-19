@@ -52,6 +52,8 @@
 # ground, the catenary feet, real trains for 20 minutes; per 50 m cell against its baseline (~1 min).
 # `cityzfight` runs game/tools/check_city_zfight.gd (PT-82, 2026-12-03): no two OpenStreetMap building
 # walls or roofs drawn in one plane (the flicker on the block by Kemal's), eight sectors (~1 min).
+# `frontbodies` runs game/tools/check_front_bodies.gd (F 2026-12-14, Emilii Plater 18): every photo-front
+# house keeps its LoD2 walls when a modelled block replaces the LoD2 run it shares; skips without lod2.bin.
 # `colliders` runs game/tools/check_colliders.gd (the city objects plan, step 4, 2026-11-14): rule R2,
 # solid looks solid. In ten sectors every collider is held against what is drawn there (a drawing at
 # least 0.3 m tall within 0.5 m in plan), the sites' own drawn heights, and the pocket-wall audit (both
@@ -274,6 +276,11 @@
 # with the human on autopilot (they end, no stuck rally, real rallies, both pairs win, smashes and
 # glass), an idle human loses 0:2, a tapping one hits, the net / glass / double-bounce rules, the
 # lines in Polish and English; no map (CI too).
+# 3D padel (2026-12-17): `padeldoor` runs game/tools/check_padel_door.gd: the choice of pixel or 3D, one
+# result a visit, an open match back in its own mode, ten visits that leave nothing behind. `padel3dsim`
+# (rules, glass, seeded matches), `padel3dathletes` (feet, reach), `padel3dcamera` (the measured anchors),
+# `padel3dcontrols`, `padel3dmenus` and `padel3dflow` (a whole evening tapped through) run
+# game/tools/check_padel3d_*.gd; no map (CI too).
 # Boat race (2026-11-06): `boatrace` runs game/tools/check_boat_race.gd: the course from water.bin
 # (every ring in open water, in order, the finish last), the boat's pull, turn and banks, a whole race
 # with the four boats driven by the rivals' driver (all finish or drop out, the careful one with no
@@ -407,7 +414,7 @@
 # yes, seen no), the card and its button, the save's [intro]; neither needs a map (CI too).
 # `first10-run` (not in --quick, ~12 min) is the headless replay: --first10 --autopilot plays the
 # first 10 minutes on the real city (the stand, the guided order, RACE on the choice card,
-# Janusz's race, the trap, the call, the helicopter, the cassette, a ride, Powiśle, the garage) and
+# Janusz's race, the trap, the rescue call, the helicopter, a ride, Powiśle, the garage) and
 # passes on `first10: OK`. The first-10
 # polish: `cassettes` runs game/tools/check_cassettes.gd: the mixtapes on roofs (cassettes.json), the
 # helicopter's pickup rule, a pickup's card, respect and PÓŁNOC FM track, the save; no map (CI too).
@@ -536,6 +543,7 @@
 # `tajny` runs game/tools/check_tajny.gd (F 2026-11-26, the Tajny klient opening): Kebabulo's grade and
 # roast, when the opening is due, KEBAB U KEMALA's line, every line and time it asks for; no map (CI too).
 # `tajny-run` (local, slow) plays it headless with --tajny --autopilot from the call to the CO DALEJ? card.
+# `opening-drive` (local, slow) plays the production first delivery on the prebuilt city and answers the ring at road speed.
 # `kebabstand` runs game/tools/check_kebab_stand.gd (the Tajny klient's 2D stand, phase 2): the stands'
 # menus, the pour (dry, good, jacket, auto-pour), an order to the end, the words and the buttons' fit,
 # and the view playing a whole order by itself.
@@ -711,10 +719,15 @@ check() {
 		local warn=$(grep -m1 -E "^${name}: WARN" $logf)
 		if [[ -n $warn ]]; then
 			row WARN $name $secs "${warn[1,140]}"
+		elif (( secs * 3 >= STEP_LIMIT * 2 )); then
+			# Time budget (2026-12-18, meshq ran 890 s of 900): a step past two thirds of its limit fails on a
+			# slower runner or the next merge; split it (tools/ci_tier.py STEP_SECONDS, QUICK_PARTS).
+			row WARN $name $secs "took ${secs}s of the ${STEP_LIMIT}s step limit: split it ($last[1,60])"
 		else
 			row PASS $name $secs "$last"
 		fi
 	else
+		grep '^FAIL: ' "$logf" >&2 || true
 		local first=$(problems $logf | head -1)
 		[[ -z $first ]] && first=${last:-"no result line"}
 		row FAIL $name $secs "exit $code, $np error/warning lines: ${first[1,140]} ($logf)"
@@ -1997,6 +2010,14 @@ for s in $want; do
 		# Bitok po 200: the shisha night's lines, votes, door quiz, ticker, pay, the mini-game's rules, the lounge mesh, the places on the real graph.
 		shisha) check shisha '^check_shisha:' --script res://tools/check_shisha.gd ;;
 		padel) check padel '^check_padel:' --script res://tools/check_padel.gd ;;
+		# The 3D court's script comes in through threaded_art.gd's threaded load: 11 engine tokens (TD-22).
+		padeldoor) ENGINE_TOKENS=11 check padeldoor '^padel door:' --script res://tools/check_padel_door.gd ;;
+		padel3dathletes) check padel3dathletes '^padel3d athletes:' --script res://tools/check_padel3d_athletes.gd ;;
+		padel3dcamera) check padel3dcamera '^padel3d camera:' --script res://tools/check_padel3d_camera.gd ;;
+		padel3dcontrols) check padel3dcontrols '^padel3d controls:' --script res://tools/check_padel3d_controls.gd ;;
+		padel3dflow) check padel3dflow '^padel3d flow:' --fixed-fps 30 --script res://tools/check_padel3d_flow.gd ;;
+		padel3dmenus) check padel3dmenus '^padel3d menus:' --script res://tools/check_padel3d_menus.gd ;;
+		padel3dsim) check padel3dsim '^padel3d sim:' --script res://tools/check_padel3d_sim.gd ;;
 		# Nocny spot: the club's cars, lines, clock, pay, the drag's times, the meets and the strip on the real graph.
 		# Fixed step (2026-12-06): every check run here with --fixed-fps 60 calls Fakes.require_fixed_fps
 		# in _initialize (tools/check_fixed_fps.py and its selftest), and two of them, one driven by
@@ -2048,6 +2069,19 @@ for s in $want; do
 		# Vipkac's two questlines on the kit: the words, the rules, both runs with stand-ins, the queue, the wiring.
 		vipkac) check vipkac '^check_vipkac:' --script res://tools/check_vipkac.gd ;;
 		chairrace) check chairrace '^chair_race:' --script res://tools/check_chair_race.gd ;;
+		# Circle Back, the 3D floor (2026-12-17): the race replays the original's seven probes tick for tick
+		# from tools/fixtures/chair3d/probes.json and its stated outcomes (nitro, kick, panel); no map.
+		# The clock: the same stamped actions at 30/60/120 fps, uneven and dropped frames and a pause give one race.
+		chair3dclock) check chair3dclock '^chair3d clock:' --script res://tools/check_chair3d_clock.gd ;;
+		chair3dsim) check chair3dsim '^chair3d sim:' --script res://tools/check_chair3d_sim.gd ;;
+		# The gate (floor 38 only from High up, never preloaded), one visit from the lobby menu against the
+		# host's contracts (started once at GO, finished once before the card, closed once) and the rig on
+		# every employee and chair.
+		chair3dflow) check chair3dflow '^check_chair3d_flow:' --fixed-fps 60 --script res://tools/check_chair3d_flow.gd -- --nosave ;;
+		# The pack on lap two: three test pilots × Standard and Two challengers on the first four of the
+		# original's 16 paired seeds (tools/fixtures/chair3d/paired-cups.csv); the group means within a
+		# small margin. All 16 seeds by hand: check_chair3d_pack.gd -- --nosave (about 4 min).
+		chair3dpack) check chair3dpack '^chair3d pack:' --script res://tools/check_chair3d_pack.gd -- --nosave --seeds=4 ;;
 		drift) check drift '^check_drift:' --script res://tools/check_drift.gd ;;
 		drift-event) check drift-event '^check_drift_event:' --fixed-fps 60 --script res://tools/check_drift_event.gd ;;
 		# Za deckami, stage A: the DJ game's rules, tracks and tuning; four bots against the design's targets.
@@ -2128,7 +2162,7 @@ for s in $want; do
 		# Racer AI step 6a: a rival's lights and its own numbers; the result card's report and picture.
 		racesignals) check racesignals '^race_signals:' --script res://tools/check_race_signals.gd ;;
 		racereport) check racereport '^race_report:' --script res://tools/check_race_report.gd ;;
-		first10) check first10 '^first10:' --script res://tools/check_first10.gd ;;
+		first10) check first10 '^check_first10:' --script res://tools/check_first10.gd ;;
 		mainline) check mainline '^main_line:' --script res://tools/check_main_line.gd ;;
 		chatter) check chatter '^check_chatter:' --script res://tools/check_chatter.gd ;;
 		# 2026-11-16 (F's map ask): the full map's track (the save's key, resolving it again) and the "?"
@@ -2187,11 +2221,17 @@ for s in $want; do
 		# behind the letters, the letters inside its face (F, 2026-11-19: "fixed so many times").
 		metropol) check metropol '^check_metropol:' --script res://tools/check_metropol.gd ;;
 		palacelights) check palacelights '^check_palace_lights:' --script res://tools/check_palace_lights.gd ;;
-		meshq) check meshq '^check_mesh_quality:' --script res://tools/check_mesh_quality.gd ;;
+		# The landmark mesh check (788 sites, 11 min whole, over the 900 s step limit on a loaded runner
+		# 2026-12-18) runs in three parts (every third site each; the one-offs sit in parts 1 and 3). The
+		# whole run: godot --headless --path game --script res://tools/check_mesh_quality.gd
+		meshq1) check meshq1 '^check_mesh_quality:' --script res://tools/check_mesh_quality.gd -- --part=1/3 ;;
+		meshq2) check meshq2 '^check_mesh_quality:' --script res://tools/check_mesh_quality.gd -- --part=2/3 ;;
+		meshq3) check meshq3 '^check_mesh_quality:' --script res://tools/check_mesh_quality.gd -- --part=3/3 ;;
 		# The street-fronts integrity gate (F, 2026-12-05): every house of game/data/street_fronts closed
 		# (no gap at the eaves or in a wall, seen level, from above and from below), its roof shut, nothing
 		# sticking out, no z-fight or floating part, inside its budget; a selftest proves each probe sees.
 		fronts) check fronts '^fronts:' --script res://tools/check_fronts.gd ;;
+		frontbodies) check frontbodies '^check_front_bodies:' --script res://tools/check_front_bodies.gd ;;
 		sfx) check sfx '^sfx:' --script res://tools/check_sfx.gd ;;
 		# TD-5: the sound mixer (sfx.gd DUCKS): ducks stack, fade, end on time; nobody else sets a level.
 		mixer) check mixer '^mixer:' --script res://tools/check_mixer.gd ;;
@@ -2229,6 +2269,7 @@ for s in $want; do
 		trzy-mosty) game trzy-mosty 9000 '^trzy mosty (won|lost):' --trzy-mosty=3 --autopilot ;;
 		# Loop 3h slice 4: the first 10 minutes replayed (the director quits after the garage, ~575 s).
 		first10-run) STEP_LIMIT=$(( STEP_LIMIT > 1500 ? STEP_LIMIT : 1500 )) game first10-run 48000 '^first10: OK' --first10 --autopilot ;;
+		opening-drive) skip_prebuilt "run: opening-drive" || STRICT_OUTCOME=1 game opening-drive 15000 '^opening-drive: OK' --prebuilt --opening-drive ;;
 		# Loop 3d-1: 15000 frames: on the demo map order 0 goes 1,023 m by road (Oboźna 1) and is
 		# delivered at 219.8 s of play (9000 frames = 150 s ended it on the way). Content POIs
 		# (2026-10-31): 11 places' addresses joined the address list, so the order's shuffle picks

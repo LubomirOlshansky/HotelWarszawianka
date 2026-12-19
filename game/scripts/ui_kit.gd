@@ -32,6 +32,13 @@ const RAISED := Color(0.118, 0.102, 0.157, 1.0)
 ## Only for controls over the road (pedals, the steering strip, map zoom): the city shows through.
 const GLASS := Color(0.07, 0.06, 0.1, 0.34)
 const GLASS_EDGE := Color(1, 1, 1, 0.42)
+## Screens v3 (14 Dec): the pedals: darker than GLASS with a bright rim and a dark ring outside it,
+## so they read on white roofs too (Astra: GLASS pedals were ~2:1 there).
+const PEDAL := Color("#140f22", 0.62)
+const PEDAL_EDGE := Color(1, 1, 1, 0.78)
+const PEDAL_RING := Color("#140f22", 0.55)
+## A key inside a raised plate (the radio's next key, a stepper's face).
+const RAISED_HI := Color(0.184, 0.145, 0.278, 1.0)
 ## A card's and a button's thin border; STRONG on hover and for a raised button.
 const EDGE := Color(1, 1, 1, 0.16)
 const EDGE_STRONG := Color(1, 1, 1, 0.30)
@@ -145,6 +152,39 @@ static func font_for(weight := 500) -> Font:
 	return f
 
 
+## Labels that draw the v2 font once in each weight, nearly clear, in the corner of `parent`: on the
+## A56 an imported font drawn with draw_string showed solid blocks until a Label had used it (14 Dec).
+## A script that paints Plex itself calls this first (check_ui_kit IMMEDIATE_FONT; phone check
+## 22zzpadelfont1 confirms it on the phone).
+static func warm_fonts(parent: Node, weights: Array) -> void:
+	for w: int in weights:
+		var l := Label.new()
+		# Polish letters by code point: glyphs to load, not words to translate.
+		l.text = "Aa0" + String.chr(0x0105) + String.chr(0x0119)
+		l.add_theme_font_override("font", font_for(w))
+		l.add_theme_font_size_override("font_size", 14)
+		l.modulate = Color(1, 1, 1, 0.02)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.position = Vector2(-2.0, -2.0)
+		parent.add_child(l)
+
+
+## The title font (Pixelify Sans, OFL, game/fonts/title with its licence; Polish and Ukrainian
+## letters): capital titles and the big speed only (screens v3, 14 Dec), never a price or a sum
+## (its 5 reads as S). Draw it through a Label: an imported font drawn with draw_string before a
+## Label used it shows as solid blocks (check_ui_kit IMMEDIATE_FONT).
+const TITLE_FONT := "res://fonts/title/PixelifySans.ttf"
+
+
+static func title_font() -> Font:
+	var f := load(TITLE_FONT) as FontFile
+	if f == null:
+		return ThemeDB.fallback_font
+	if f.fallbacks.is_empty() and ThemeDB.fallback_font != null and ThemeDB.fallback_font != f:
+		f.fallbacks = [ThemeDB.fallback_font]
+	return f
+
+
 ## The ticket card (v2's signature) drawn on `ci` over `size` pixels: CARD with one clipped corner
 ## (CUT), a thin EDGE, and the RAIL from NEON_PINK to NEON_CYAN along the top when `rail` (story,
 ## offer, call and reward cards only). Call it from the card's own draw callback.
@@ -161,11 +201,328 @@ static func draw_ticket(ci: CanvasItem, size: Vector2, pt: float, rail := true, 
 				PackedColorArray([NEON_PINK, NEON_CYAN, NEON_CYAN, NEON_PINK]))
 
 
+## Screens v3: small capitals with air between the letters (kickers, the radio's name, button
+## words): the UI font at `weight` with `spacing_pt` points added after every glyph. One variation
+## per weight and spacing, shared.
+static var _caps := {}
+
+
+static func caps_font(weight: int, spacing_pt: float, pt: float) -> Font:
+	var key := "%d:%d" % [weight, roundi(spacing_pt * pt * 4.0)]
+	if not _caps.has(key):
+		var v := FontVariation.new()
+		v.base_font = font_for(weight)
+		v.spacing_glyph = roundi(spacing_pt * pt)
+		_caps[key] = v
+	return _caps[key]
+
+
+## Round 3 Night palette and shared geometry. Legacy cards keep their original tokens.
+const NIGHT_CARD := Color("#140f22", 0.94)
+const SOLID := Color("#171126")
+const FACE := Color("#251d38")
+const FACE_HI := Color("#2f2547")
+const WELL := Color("#100b1c")
+const LINE := Color(1, 1, 1, 0.13)
+const LINE2 := Color(1, 1, 1, 0.24)
+const SECONDARY_INK := Color("#d4cbe6")
+const MUTED := Color("#a198b6")
+const TRACK := Color("#413854")
+const LAVENDER := Color("#b698ef")
+const PURPLE := Color("#b45cff")
+const RAIL_STOP := 0.55
+const R_TICKET := 14.0
+const R_SHEET := 16.0
+const INSET := 4.0
+const HUD_EDGE := 10.0
+const ICON := 24.0
+const SMALL_ICON := 20.0
+const TRACKING := 0.8
+const BUTTON_TRACKING := 0.6
+const RADIO_W := 156.0
+const RADIO_LARGE_W := 180.0
+const SPEED_UNIT_W := 36.0
+const SPEED_UNIT_GAP := 5.0
+const SPEED_NUMBER := [24.0, 40.0]
+const WALLET_CASH := Rect2(27, 0, 43, 30)
+const WALLET_STAR := Rect2(72, 7, 16, 16)
+const WALLET_STARS := Rect2(91, 0, 22, 30)
+const COIN_EDGE := Color("#b8901c")
+const COIN := Vector2(16, 15)
+const COIN_R := 6.0
+const PEDAL_LABEL := 18.0
+const PEDAL_BASE := 24.0
+const DISABLED_ART := 0.35
+const STATUS := Vector2(240, 60)
+const STATUS_LARGE := Vector2(288, 72)
+const STATUS_TITLE := [Rect2(8, 4, 172, 23), Rect2(8, 4, 220, 28)]
+const STATUS_DISTANCE := [Rect2(8, 27, 68, 22), Rect2(8, 32, 90, 28)]
+const STATUS_STATE := [Rect2(80, 28, 100, 21), Rect2(102, 34, 126, 26)]
+const STATUS_TRACK := [Rect2(8, 51, 172, 3), Rect2(8, 63, 220, 3)]
+const WELCOME := [Vector2(320, 116), Vector2(352, 132)]
+const WELCOME_TITLE := [Rect2(12, 10, 296, 22), Rect2(12, 8, 328, 26)]
+const WELCOME_LINE := [Rect2(12, 34, 296, 18), Rect2(12, 34, 328, 40)]
+const SKIP_WIDTH := [120.0, 136.0]
+const BADGE_FILL := Color("#ff5a76")
+const BADGE_D := 18.0
+const BADGE_PAD := 6.0
+const HUB_WIDTHS := [68, 100, 118]
+const CLOCK_WIDTH := 112.0
+const CLOCK_ART := Rect2(12, 13, 18, 18)
+const CLOCK_WORDS := Rect2(34, 0, 66, 44)
+const GAME_WIDTHS := {"tabs": [72, 94, 82, 86, 98, 58], "pads": [98, 90],
+		"lane_assist": [60, 56], "season": [94, 90], "weather": [104, 60, 68]}
+const GAME_ROW_LABEL := {"pads": 174.0, "lane_assist": 144.0, "season": 144.0, "weather": 144.0}
+const GAME_TITLE := 126.0
+const GAME_BODY_H := 242.0
+const GAME_STEP_W := 116.0
+const GAME_COL_GAP := 16.0
+const SLIDER_H := 6.0
+const SLIDER_THUMB := 9.0
+const SLIDER_VALUE := Rect2(6, 2, 104, 19)
+const SLIDER_Y := 27.0
+const GAME_FOOT := 42.0
+const GAME_BUILD_HIT := Rect2(0, -6, 188, 44)
+const GAME_BUILD := Rect2(0, 12, 384, 22)
+const GAME_RULE_Y := 7.0
+const GAME_HINT_H := 20.0
+const GAME_WIDE := 800.0
+const GAME_SCRIM := Color("#05030d", 0.72)
+const TITLE_TRACKING := 1.0
+const TAB_TRACKING := 0.9
+const GAME_STEP_LABEL := 18.0
+
+## The mock-up paths use a common 24-unit view box. Cache one alpha mask per physical size.
+const MARKS := {
+	"pause": '<rect x="5.5" y="4" width="4" height="16" rx="1"/><rect x="14.5" y="4" width="4" height="16" rx="1"/>',
+	"phone": '<rect x="5.5" y="2.5" width="13" height="19" rx="3" fill="none" stroke="white" stroke-width="2"/><rect x="10" y="17" width="4" height="1.8" rx=".9"/>',
+	"skip": '<path d="M4 6v12l7-6v6l7-6-7-6v6zM18.5 6h2v12h-2z"/>',
+	"moon": '<path d="M14 3A9 9 0 1 0 21 15A8 8 0 0 1 14 3Z"/>',
+	"sun": '<circle cx="12" cy="12" r="4.5"/>',
+	"snow": '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 6.5l2.5-2M9.5 19.5l2.5-2 2.5 2"/>',
+	"star": '<path d="m12 1 3.2 7.1 7.8.9-5.8 5.4 1.6 7.6-6.8-4-6.8 4 1.6-7.6L1 9l7.8-.9Z"/>',
+	"back": '<path d="M15.5 5l-7 7 7 7" stroke-linejoin="round"/>',
+	"close": '<path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/>',
+	"plus": '<path d="M5 12h14M12 5v14"/>',
+	"minus": '<path d="M5 12h14"/>',
+}
+static var _marks: Dictionary = {}
+
+
+## Rasterise at the requested diameter, with round caps on the stroked paths.
+static func mark(key: String, diameter: int) -> Texture2D:
+	var id := key + str(diameter)
+	if not _marks.has(id):
+		var art: String = MARKS[key]
+		if key == "sun":
+			for i in 8:
+				art += '<rect x="11" y="1.3" width="2" height="3.7" rx="1" transform="rotate(%d 12 12)"/>' % (i * 45)
+		var style := 'fill="white"'
+		if key in ["plus", "minus", "close", "back", "snow"]:
+			style = 'fill="none" stroke="white" stroke-width="2" stroke-linecap="round"'
+		var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" %s>%s</svg>' % [style, art]
+		var img := Image.new()
+		img.load_svg_from_string(svg, diameter / ICON)
+		_marks[id] = ImageTexture.create_from_image(img)
+	return _marks[id]
+
+
+## A zero-padding hit with independent art. A negative expand margin keeps the painted face inset.
+static func face(b: Button, pt: float, fill := NIGHT_CARD, edge := LINE2, radius := TOUCH * 0.5, inset := 0.0) -> void:
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var focus := state == "focus"
+		var rim := GOLD if focus or state in ["pressed", "hover_pressed"] else edge
+		var style := box(Color.TRANSPARENT if focus else fill, rim, pt, radius, 1.0, 0.0)
+		style.set_expand_margin_all(-inset * pt)
+		b.add_theme_stylebox_override(state, style)
+
+
+## All states share one physical diameter and the same centred art rectangle.
+static func icon_button(key: String, pt: float, art := ICON, inset := 0.0) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2.ONE * px(TOUCH, pt)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	face(b, pt, NIGHT_CARD if inset == 0.0 else FACE, LINE2, TOUCH * 0.5 - inset, inset)
+	var image := TextureRect.new()
+	image.name = "art"
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	image.texture = load("res://art/ui/heli.png") if key == "heli" else mark(key, px(art, pt))
+	image.modulate = Color.WHITE if key == "heli" else INK
+	b.add_child(image)
+	image.set_anchors_preset(Control.PRESET_CENTER)
+	image.size = Vector2.ONE * px(art, pt)
+	image.position = (b.size - image.size) * 0.5
+	return b
+
+
+## Match the line box without shrinking glyphs. Godot includes font leading in the Label minimum.
+static func leading(l: Label, points: float, pt: float, height: float, weight: int) -> void:
+	var f := font_for(weight)
+	var fs := px(points, pt)
+	var extra := roundi(height * pt - f.get_height(fs))
+	if extra < 0:
+		var v := FontVariation.new()
+		v.base_font = f
+		v.spacing_top = floori(extra * 0.5)
+		v.spacing_bottom = extra - v.spacing_top
+		f = v
+	l.add_theme_font_override("font", f)
+	l.add_theme_font_size_override("font_size", fs)
+
+
+## Fixed line box. Clip overflowing words without allowing a font minimum to move the hit area.
+static func line(parent: Control, rect: Rect2, pt: float, points: float, weight := 600, ink := INK,
+		align := HORIZONTAL_ALIGNMENT_CENTER, tracking := 0.0) -> Label:
+	var l := Label.new()
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.clip_text = true
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.horizontal_alignment = align
+	leading(l, points, pt, rect.size.y, weight)
+	if tracking > 0.0:
+		l.add_theme_font_override("font", caps_font(weight, tracking, pt))
+	l.add_theme_color_override("font_color", ink)
+	parent.add_child(l)
+	l.position = (rect.position * pt).round()
+	l.size = (rect.end * pt).round() - l.position
+	return l
+
+
+## Screens v3's segmented pill (mocks 8 and 9): a dark rounded bar the options sit in.
+static func pill_bar(pt: float, fill := NIGHT_CARD) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", box(fill, LINE2, pt, TOUCH * 0.5, 1.0, 0.0))
+	return p
+
+
+## One option in a `pill`: its word in capitals (a Label child, upper-cased, so the source keeps the
+## word's own case); chosen (button_pressed), a gold pill inset by a 4 pt ring of the bar's colour, so
+## the touch target stays TOUCH tall. `pad_pt` is the room on each side of the word.
+static func pill_button(word: String, pt: float, size_pt: float, spacing: float, pad_pt: float) -> Button:
+	var b := Button.new()
+	b.toggle_mode = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.set_meta("pill", true)
+	var off := StyleBoxEmpty.new()
+	var on := box(GOLD, Color.TRANSPARENT, pt, TOUCH * 0.5 - INSET, 0.0, 0.0)
+	on.set_expand_margin_all(-INSET * pt)
+	for st in ["normal", "hover", "focus"]:
+		b.add_theme_stylebox_override(st, off)
+	for st in ["pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(st, on)
+	var l := Label.new()
+	l.text = word
+	l.uppercase = true
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var f := caps_font(700, spacing, pt)
+	l.add_theme_font_override("font", f)
+	l.add_theme_font_size_override("font_size", px(size_pt, pt))
+	l.add_theme_color_override("font_color", INK)
+	b.add_child(l)
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var w := f.get_string_size(word.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, px(size_pt, pt)).x
+	b.custom_minimum_size = Vector2(maxf(TOUCH * pt, w + pad_pt * 2.0 * pt), TOUCH * pt)
+	b.toggled.connect(func(_on: bool) -> void: pill_ink(b))
+	return b
+
+
+## A `pill_button`'s words as shown (capitals); any other button's own text.
+static func pill_text(b: Button) -> String:
+	if b.has_meta("pill") and b.get_child_count() > 0:
+		return (b.get_child(0) as Label).text.to_upper()
+	return b.text
+
+
+## A `pill_button`'s words: dark on the chosen gold, `ink` on the others.
+static func pill_ink(b: Button, ink := SECONDARY_INK) -> void:
+	if b.has_meta("pill") and b.get_child_count() > 0:
+		(b.get_child(0) as Label).add_theme_color_override("font_color", ON_GOLD if b.button_pressed else ink)
+
+
+## Rail inside the straight part of the perimeter. The two quads share the purple stop.
+static func rail_rect(size: Vector2, pt: float, radius: float) -> Rect2:
+	return Rect2(radius * pt, pt, size.x - (radius + R_SHEET) * pt, RAIL * pt)
+
+
+static func _rail(ci: CanvasItem, rect: Rect2) -> void:
+	var r := rect.size.y * 0.5
+	if rect.size.x <= 2.0 * r:
+		return
+	var mid := rect.get_center().y
+	var split := rect.position.x + rect.size.x * RAIL_STOP
+	var xs := [rect.position.x + r, split, rect.end.x - r]
+	var colours := [NEON_PINK, PURPLE, NEON_CYAN]
+	for i in 2:
+		var a := Vector2(xs[i], rect.position.y)
+		var b := Vector2(xs[i + 1], rect.end.y)
+		ci.draw_polygon(PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]),
+				PackedColorArray([colours[i], colours[i + 1], colours[i + 1], colours[i]]))
+		ci.draw_circle(Vector2(xs[i * 2], mid), r, colours[i * 2], true, -1, true)
+
+
+## Inset the stroke centre by half a point, including the normal of the diagonal.
+static func _perimeter(size: Vector2, pt: float, ticket: bool, inset: float) -> PackedVector2Array:
+	var r := (R_TICKET if ticket else R_SHEET) * pt
+	var poly := PackedVector2Array()
+	for i in 4:
+		if i == 1 and ticket:
+			var cut := R_SHEET * pt + (sqrt(2.0) - 1.0) * inset
+			poly.append(Vector2(size.x - cut, inset))
+			poly.append(Vector2(size.x - inset, cut))
+			continue
+		var c := Vector2(size.x - r if i in [1, 2] else r, size.y - r if i >= 2 else r)
+		for k in 17:
+			poly.append(c + Vector2.from_angle(PI + PI * 0.5 * (i + k / 16.0)) * (r - inset))
+	return poly
+
+
+## Shared v3 paint order. The inset rail lies entirely inside either contour.
+static func _surface(ci: CanvasItem, size: Vector2, pt: float, ticket: bool, rail: bool, fill: Color) -> void:
+	if minf(size.x, size.y) < R_SHEET * 2.0 * pt:
+		return
+	ci.draw_colored_polygon(_perimeter(size, pt, ticket, 0.0), fill)
+	if rail:
+		_rail(ci, rail_rect(size, pt, R_TICKET if ticket else R_SHEET))
+	var outline := _perimeter(size, pt, ticket, pt * 0.5)
+	outline.append(outline[0])
+	ci.draw_polyline(outline, LINE2, pt, true)
+
+
+static func draw_ticket_v3(ci: CanvasItem, size: Vector2, pt: float, rail := true, fill := SOLID) -> void:
+	_surface(ci, size, pt, true, rail, fill)
+
+
+static func draw_sheet(ci: CanvasItem, size: Vector2, pt: float, rail := true, fill := SOLID) -> void:
+	_surface(ci, size, pt, false, rail, fill)
+
+
 ## The one text-measuring path: the size `text` takes in `font` at `size_pt` points (pt = points
 ## to pixels), as drawn, so a layout never measures one string or font and draws another (UI-F19).
 static func measure_text(text: String, size_pt: float, pt: float, font: Font = null) -> Vector2:
 	var f := font if font != null else font_for()
 	return f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px(size_pt, pt))
+
+
+## Lays `top` and every container under it out NOW, parents first, so a wrapped Label has its real
+## width before anyone reads a minimum height. Godot sorts containers on a deferred call: measured
+## right after building, a wrapped line reports the height of a narrower box (the phone's story SMS
+## read 3 lines where 2 fit, and the one-page fit gave way with 100+ px still free; F 18 Dec).
+## A Label reshapes its lines only when asked, so its new height is pushed up the tree here too.
+## Call it once after building and sizing `top`, before a layout decision that reads minimum sizes.
+static func layout_now(top: Control) -> void:
+	if top is Container:
+		top.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	elif top is Label:
+		top.update_minimum_size()
+	for c in top.get_children():
+		if c is Control:
+			layout_now(c)
 
 
 ## Button kinds.

@@ -154,7 +154,8 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, data: Dictionary) -> void:
 	await _find_halts(data)
 	await LoadYield.tick("trams halts")
 	# Night: headlight cones ahead of the first car, a red glow behind the last.
-	var cones := Models.headlight_pools(CAR * 0.5 + 0.2, 0.75, 16.0, false)
+	# The same smooth twin-lobe fan as traffic's (soft_fan below), a tram wide (F 15 Dec: "like the cars").
+	var cones := Models.headlight_pools(CAR * 0.5 + 0.2, 0.9, 17.0, false, 0.5, null, true)
 	var taken := PackedVector2Array()
 	for n in COUNT:
 		await LoadYield.tick("tram %d" % n)
@@ -177,6 +178,8 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, data: Dictionary) -> void:
 				glow.material_override = Models.glow_material()
 				glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				glow.visible = false
+				if k == 0:
+					glow.set_instance_shader_parameter(&"soft_fan", true)
 				glow.add_to_group("night_lights")
 				body.add_child(glow)
 				if k == 0:
@@ -638,8 +641,10 @@ func overlaps_car_box(pose: Transform3D, size: Vector3) -> bool:
 			continue
 		crossing_footprint(tram)
 		for k in tram.cars.size():
+			if k >= tram.n_cars:
+				continue  # a car of a shorter set: the footprint holds n_cars entries only (teleport run, 14 Dec)
 			var half: float = tram.crossing_half[k]
-			if k >= tram.n_cars or half <= 0.0:
+			if half <= 0.0:
 				continue
 			var at: Vector3 = tram.crossing_at[k]
 			if absf(at.y - pose.origin.y) > 3.0:

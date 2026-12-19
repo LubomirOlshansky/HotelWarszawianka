@@ -1,5 +1,16 @@
 {
 	"_about": "When the game offers the next thing: every number that says when a call may ring or an offer may come, in seconds of play unless it says hours. [a, b] seconds means a random time between a and b; hours [from, to] may run past midnight (17 to 2). Each source keeps its own countdown and reads its numbers here (pacer.gd). How long a card stays up, distances, and the offers that come from driving past a place (deliveries, the round-up, rivals' challenges, friends met in person) have no clock and are not here. check_pacing.gd checks this file.",
+	"story": {
+		"_note": "An exposed invitation re-rings after this many eligible seconds, up to the limit, for the listed chapters.",
+		"rering": 90,
+		"rering_max": 2,
+		"rering_chapters": ["tajny"]
+	},
+	"story_skip": {
+		"_note": "Szprotka skip eligibility from eliminated rounds or controllable seconds without a checkpoint.",
+		"boat_failures": 3,
+		"boat_stall": 180
+	},
 	"reading": {
 		"_note": "Optional words in the last minute, by attention state. Fast and quiet allow none. Burst is the most words in a moving caption.",
 		"stopped": 90,
@@ -37,7 +48,8 @@
 		"hold_speed": 1
 	},
 	"rescue": {
-		"_note": "The rescue line (WEZWANIE): the first call this long after the start, the next this long after a rescue ends or is skipped.",
+		"_note": "Dispatch 112 (WEZWANIE): opening_foreground is the minimum foreground time for unsolicited calls after chapter one. first_call and next_call are the ordinary countdowns.",
+		"opening_foreground": 600,
 		"first_call": 60,
 		"next_call": 90
 	},
@@ -129,8 +141,8 @@
 		"hold_gap": 30
 	},
 	"first_steps": {
-		"_note": "The first hour's guide (first10.gd, first hour step 3): after Kebabulo’s first refusal Janusz waits later_delay s, then a free card slot. The guide shows its one choice card choice_after s after the first delivery (or the first kebab let go), choice_latest s at the latest; the next First steps intro after next_gap s of free driving and next_gap s after the last one. Friends' calls wait for friends_steps ticked steps (a count, not seconds) or friends_after s of play, then at most one new friend every new_friend_gap s while the guide runs; once open they stay open in later sessions. F 2026-11-22: a player who skips the First steps and just drives must get calls too, so friends_after is 3 minutes (was 12); each friend's own first_call and the calls gap keep it calm.",
-		"later_delay": 3,
+		"_note": "The first hour's guide (first10.gd, first hour step 3): after Kebabulo’s first refusal Janusz waits later_delay s (25 since first minute v3, F 2026-12-14: was 3, the race card came on the call's heels), then a free card slot. The guide shows its one choice card choice_after s after the first delivery (or the first kebab let go), choice_latest s at the latest; the next First steps intro after next_gap s of free driving and next_gap s after the last one. Friends' calls wait for friends_steps ticked steps (a count, not seconds) or friends_after s of play, then at most one new friend every new_friend_gap s while the guide runs; once open they stay open in later sessions. F 2026-11-22: a player who skips the First steps and just drives must get calls too, so friends_after is 3 minutes (was 12); each friend's own first_call and the calls gap keep it calm.",
+		"later_delay": 25,
 		"choice_after": 20,
 		"choice_latest": 150,
 		"next_gap": 40,
@@ -159,10 +171,8 @@
 		"invite_after": [20, 40]
 	},
 	"tajny": {
-		"_note": "The Tajny klient opening (tajny_klient.gd): Kebabulo rings call_at s into the first drive, again retry s after the first NOT NOW (the second stops automatic calls) and once retry_missed s after an unanswered call or expired offer; after_win s of play after the first win ends, moving or parked (first10.gd, F 2026-12-07: the first kebab comes before his call; F's call 1, 10 Dec: ~10 s after the first payout, not held by the quiet after the delivery; call_at counts only when there was no first win to wait for); his call card lives ring_life s; the kebab is warm for warm s from Kemal's counter; DŻEMINI's bribe comes bribe_at s into that drive and waits bribe_life s; the banners stay banner s.",
+		"_note": "The Tajny klient opening (tajny_klient.gd): Kebabulo rings call_at s into the first drive, or after_win s of play after the first win ends, moving or parked (first10.gd, F 2026-12-07: the first kebab comes before his call; F's call 1, 10 Dec: ~10 s after the first payout, not held by the quiet after the delivery; call_at counts only when there was no first win to wait for); his call card lives ring_life s; the kebab is warm for warm s from Kemal's counter; DŻEMINI's bribe comes bribe_at s into that drive and waits bribe_life s; the banners stay banner s.",
 		"call_at": [25, 35],
-		"retry": 180,
-		"retry_missed": 60,
 		"after_win": 10,
 		"ring_life": 20,
 		"warm": 180,

@@ -304,6 +304,16 @@ def apply(out, listing=None):
     for i in sorted(rows):
         ge = G[i]
         lst = sorted(rows[i], key=lambda r: (-r[0], r[1], r[2]))
+        # The opening route turns west onto Świętokrzyska. Paint that existing exit on
+        # the northbound approach's left lane, which also continues straight.
+        if (ge.e.get("name") == "Marszałkowska" and ge.n == 3
+                and math.dist(ge.P[-1], (-1047.0, -137.0)) < 5.0
+                and any(edges[f].get("name") == "Świętokrzyska"
+                        and angle(ge.direction(ge.s1), G[f].direction(G[f].s0)) < -TURN_MIN
+                        for f in outs[int(ge.e["b"])])):
+            for _, lane, si, _, _ in lst:
+                if lane == 0 and syms[si]["t"] == "T":
+                    syms[si]["t"] = "LT"
         groups = []
         for r in lst:
             if groups and groups[-1][0][0] - r[0] <= ROW_SAME:

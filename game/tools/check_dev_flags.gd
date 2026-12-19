@@ -65,6 +65,7 @@ const HARNESS_LISTS := [
 	["--nosave", "--shots=300"], ["--nosave", "--ram-test"], ["--nosave", "--egg={EGG}"],
 	["--nosave", "--street-report"], ["--nosave", "--street-report=x.json"],
 	["--nosave", "--street-sample"], ["--nosave", "--street-route=hoza"],
+	["--nosave", "--opening-drive"],
 ]
 ## The harness calls with no test of a value `wants_harness()` reads above them: each reads its
 ## flags itself and does nothing when they are empty (callee -> those flag values, read as
@@ -100,6 +101,7 @@ func _go() -> void:
 	var lists := _wants_runs()
 	var calls := _harness(main_src, wants)
 	_street_sample()
+	_opening_drive()
 	_barrier_flags()
 	_race_flags_skip_title()
 	_reel_builds_at_runtime()
@@ -110,6 +112,17 @@ func _go() -> void:
 		for f in _fails:
 			print("check_dev_flags: FAIL " + f)
 		quit(1)
+
+
+## The production opening harness takes control from its own driver and starts with a fresh save.
+func _opening_drive() -> void:
+	var game: Node = load(MAIN).new()
+	var f: DevFlags = game.get("flags")
+	f.m = game
+	f.parse_with(PackedStringArray(["--opening-drive", "--autopilot", "--title"]))
+	if not f.opening_drive or f.autopilot or f.show_title or not f.no_save:
+		_fails.append("opening-drive starts a title-free drive without autopilot or saves")
+	game.free()
 
 
 ## The preset goes through the same parsers, including the switches needed by a test run.

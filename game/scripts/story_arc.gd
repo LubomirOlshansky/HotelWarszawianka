@@ -9,9 +9,8 @@ extends RefCounted
 ## quest"; before the night meet since F 2026-12-10), Nocny spot (Darek, 23:30), Wiślana Szprotka
 ## (Szymek, dawn).
 ##
-## Gates are calls, never doors: every chapter can be played at any time from QUESTS or its spot,
-## in any order; the order only says which friend rings next and where the gold star points
-## (later phases). Losing still finishes a chapter (silver); winning makes it gold.
+## First clears follow data order. An earned finish or an explicit skip releases the next friend.
+## An earned loss is silver. An earned win is gold.
 ##
 ## Pure (no nodes): it reads the save's facts (wallet.gd `intro` and `jobs`), so
 ## game/tools/check_story_arc.gd tests it with made-up saves.
@@ -23,8 +22,19 @@ extends RefCounted
 ## - gold: `qgold_<id>` (written by the chapter's result, phase 3).
 ## - seen: `qseen_<id>`, so a chapter found done on an old save is counted once, quietly.
 
+const MISSED_KEY := "story_miss"
+const RERING_KEY := "qrering_"
+const PRESENTED_KEY := "qinvite_"
+const STARTED_KEY := "qtried_"
+const FLIGHT_HOOK_KEY := "heli_old_town_seen"
 const DATA_PATH := "res://data/story_arc.json"
 const DONE_KEY := "qdone_"
+const SKIP_KEY := "qskip_"
+const FAILURES_KEY := "qfail_"
+const STALLED_KEY := "qstall_ms_"
+const ELIGIBLE_KEY := "qskip_ready_"
+const NEW_KEY := "qnew_"
+const RUN_KEY := "qrun_"
 const GOLD_KEY := "qgold_"
 const SEEN_KEY := "qseen_"
 ## `qnap_<id>`: the chapter's friend has written their line on the napkin (once, at the first finish).
@@ -37,8 +47,11 @@ const TAJNY_WON := "tajny_won"
 ## means the save saw it, so money or a job earned since never counts chapter 1 as done (Astra #2).
 const TAJNY_OWED := "tajny_owed"
 const TAJNY_NO := "tajny_no"
+## Careers governed by the opening contract keep their chapter obligation even after other work pays.
+const OPENING_RULES := "opening_rules"
 
 static var _data: Dictionary = {}
+static var _ids := PackedStringArray()
 
 
 ## data/story_arc.json, read once ({} when missing).
@@ -50,17 +63,17 @@ static func data() -> Dictionary:
 	return _data
 
 
-## The chapters in order: [{id, title, friend, hour, vehicle, old_job}, ...].
+## The chapters in order, with story hours and optional bilingual hook IDs.
 static func chapters() -> Array:
 	return data().get("chapters", [])
 
 
 ## The chapters' ids in order.
 static func ids() -> PackedStringArray:
-	var out := PackedStringArray()
-	for c: Dictionary in chapters():
-		out.append(str(c["id"]))
-	return out
+	if _ids.is_empty():
+		for c: Dictionary in chapters():
+			_ids.append(str(c["id"]))
+	return _ids
 
 
 ## Chapter `id`'s row ({} for an id that is not a chapter).
@@ -82,6 +95,56 @@ static func hour(id: String) -> float:
 	return float(c["hour"]) if not c.is_empty() else -1.0
 
 
+## An exposed chapter keeps manual access for the rest of the career.
+static func presented(intro: Dictionary, id: String) -> bool:
+	return intro.has(PRESENTED_KEY + id)
+
+
+static func present(wallet: Node, id: String, started := false) -> void:
+	if wallet != null and wallet.has_method("mark_story_invitation") and not chapter(id).is_empty():
+		wallet.mark_story_invitation(id, started)
+
+
+static func mark_invitation(intro: Dictionary, id: String, started: bool) -> bool:
+	var changed := not presented(intro, id) or (started and not intro.has(STARTED_KEY + id))
+	intro[PRESENTED_KEY + id] = 1
+	if started:
+		intro[STARTED_KEY + id] = 1
+	return changed
+
+
+## Automatic chapter calls only serve the next unfinished, unpresented invitation.
+static func may_invite(wallet: Node, id: String) -> bool:
+	if id == "" or chapter(id).is_empty() or wallet == null or not ("intro" in wallet):
+		return true
+	return not presented(wallet.intro, id) and next_id(wallet.intro, wallet.jobs) == id
+
+
+static var _hooks := {}
+
+
+static func words(tag: String) -> Array:
+	if tag == "":
+		return []
+	if _hooks.is_empty():
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+		if data is Dictionary:
+			for line: Array in data.get("story_hooks", []):
+				_hooks[str(line[2]["only"])] = [line[0], line[1]]
+	return _hooks.get(tag, [])
+
+
+static func hook(id: String, key: String, intro := {}) -> Array:
+	var tag := str(chapter(id).get(key, ""))
+	if id == TAJNY_KEY and int(intro.get("first_win", 0)) == 2 and key in ["opening", "closing"]:
+		tag += "_skip"
+	return words(tag)
+
+
+static func prepend(line: Array, body: Array) -> Array:
+	return body if line.is_empty() else ["%s\n%s" % [line[0], body[0]], "%s\n%s" % [line[1], body[1]]]
+
+
 ## Chapter `id` was played to its end, from the save's facts (`intro`, `jobs`: wallet.gd's).
 static func is_done(id: String, intro: Dictionary, jobs: Dictionary) -> bool:
 	if intro.has(DONE_KEY + id):
@@ -90,10 +153,24 @@ static func is_done(id: String, intro: Dictionary, jobs: Dictionary) -> bool:
 		var stage := int(intro.get(TAJNY_KEY, 0))
 		if stage >= TAJNY_DONE:
 			return true
-		if stage > 0 or intro.has(TAJNY_OWED) or intro.has(TAJNY_NO):
+		if stage > 0 or is_skipped(id, intro) or intro.has(OPENING_RULES) or intro.has(TAJNY_OWED) or intro.has(TAJNY_NO):
 			return false
 		return intro.has("done") or _jobs_total(jobs) > 0
 	return false
+
+
+static func is_skipped(id: String, intro: Dictionary) -> bool:
+	return int(intro.get(SKIP_KEY + id, 0)) > 0
+
+
+static func is_cleared(id: String, intro: Dictionary, jobs: Dictionary) -> bool:
+	return is_skipped(id, intro) or is_done(id, intro, jobs)
+
+
+static func clear_attempts(id: String, intro: Dictionary) -> void:
+	intro.erase(FAILURES_KEY + id)
+	intro.erase(STALLED_KEY + id)
+	intro.erase(ELIGIBLE_KEY + id)
 
 
 ## Astra #10: a save older than the `qdone_` marks (2026-11-25) gets them from its job counts: a
@@ -108,7 +185,7 @@ static func settle_old(intro: Dictionary, jobs: Dictionary) -> bool:
 	for c: Dictionary in chapters():
 		var old := str(c.get("old_job", ""))
 		var id := str(c["id"])
-		if old != "" and int(jobs.get(old, 0)) > 0 and not intro.has(DONE_KEY + id):
+		if old != "" and int(jobs.get(old, 0)) > 0 and not is_skipped(id, intro) and not intro.has(DONE_KEY + id):
 			intro[DONE_KEY + id] = 1
 			marked = true
 	return marked
@@ -136,12 +213,26 @@ static func done_count(intro: Dictionary, jobs: Dictionary) -> int:
 	return n
 
 
-## The first chapter in order not done yet ("" when all are done).
+static func cleared_count(intro: Dictionary, jobs: Dictionary) -> int:
+	var n := 0
+	for id in ids():
+		if is_cleared(id, intro, jobs):
+			n += 1
+	return n
+
+
+## The earliest uncleared chapter ("" when all are cleared).
 static func next_id(intro: Dictionary, jobs: Dictionary) -> String:
 	for id in ids():
-		if not is_done(id, intro, jobs):
+		if not is_cleared(id, intro, jobs):
 			return id
 	return ""
+
+
+static func admits(id: String, intro: Dictionary, jobs: Dictionary, replaying := false) -> bool:
+	if number(id) == 0:
+		return not replaying
+	return is_cleared(id, intro, jobs) if replaying else next_id(intro, jobs) == id
 
 
 ## The chapter's line on Kebabulo's napkin, in its friend's hand ([pl, en]; ["", ""] for none).
@@ -167,6 +258,7 @@ static func rows(intro: Dictionary, jobs: Dictionary) -> Array[Dictionary]:
 		var id := str(c["id"])
 		out.append({"id": id, "n": number(id), "title": c["title"], "friend": c["friend"], "hour": float(c["hour"]),
 				"done": is_done(id, intro, jobs), "gold": is_gold(id, intro), "next": id == nxt,
+				"skipped": is_skipped(id, intro), "cleared": is_cleared(id, intro, jobs),
 				"napkin": napkin(id)})
 	return out
 

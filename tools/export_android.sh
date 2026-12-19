@@ -49,8 +49,11 @@ print -r -- "{\"build\": \"${vcode:-dev}\", \"commit\": \"$(git -C .. rev-parse 
 if [[ ! -f map/lod2.bin || ! -f map/lod2.json || ! -f map/terrain.json ]]; then
 	../tools/setup_map.sh --full
 fi
-if (( skip_city )); then
-	../tools/setup_map.sh --if-needed
+# --skip-city reuses a city only when it is fresh AND baked with typed fences (daily review
+# 2026-12-17, platform #1: an iOS city, baked with panels, was packaged as it was); any other
+# state falls through to the bake below.
+if (( skip_city )) && python3 -I ../tools/check_map_data.py --fresh --barriers=typed; then
+	:
 else
 	# The same two steps as tools/export_ios.sh: the map split into 512 m sectors, then each
 	# sector's scene, the proxies and the index. Not --headless: the headless renderer discards

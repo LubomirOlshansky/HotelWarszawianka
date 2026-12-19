@@ -220,8 +220,39 @@ def selftest() -> list[str]:
     return fails
 
 
+def sector_cleanup() -> list[str]:
+    """5. bake_sectors.clear_old_sectors: only `<i>_<j>.json` of its own folder goes; a linked folder is refused."""
+    import bake_sectors  # noqa: E402
+
+    bad: list[str] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        other = base / "other"
+        other.mkdir()
+        (other / "keep.json").write_text("{}")
+        (other / "3_4.json").write_text("{}")
+        real = base / "sectors"
+        real.mkdir()
+        for n in ("0_0.json", "-1_2.json", "index.json", "split.stamp"):
+            (real / n).write_text("{}")
+        bake_sectors.clear_old_sectors(str(real))
+        left = sorted(p.name for p in real.iterdir())
+        if left != ["index.json", "split.stamp"]:
+            bad.append(f"bake_sectors cleanup left {left}, wanted only the non-sector files")
+        link = base / "linked"
+        link.symlink_to(other, target_is_directory=True)
+        try:
+            bake_sectors.clear_old_sectors(str(link))
+            bad.append("bake_sectors cleanup followed a linked sectors folder")
+        except SystemExit:
+            pass
+        if sorted(p.name for p in other.iterdir()) != ["3_4.json", "keep.json"]:
+            bad.append("bake_sectors cleanup deleted files outside its folder through a link")
+    return bad
+
+
 def main() -> int:
-    problems = scan() + hook_wired() + selftest()
+    problems = scan() + hook_wired() + selftest() + sector_cleanup()
     for p in problems:
         print(f"check_safe_delete: {p}")
     if problems:
