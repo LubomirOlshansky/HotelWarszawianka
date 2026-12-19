@@ -473,7 +473,10 @@ func _balcony_grid(surface: RefCounted, a: Vector2, b: Vector2, top: float, base
 					"balcony slab is on an upper shader floor line")
 			_expect(absf(fposmod(axis, 1.0) - 0.5) < 0.001, "balcony slab is centred on a shader bay")
 			floors[roundi(floor_index)] = true
-	_expect(floors.has(0) and floors.size() >= 3, "the MDM balcony stack starts above the ground shop floor")
+	# A wall too short for the one-and-a-half-bay end margins carries no stack at all; any stack it
+	# does carry starts above the shop floor and runs up three or more storeys.
+	_expect(floors.is_empty() or (floors.has(0) and floors.size() >= 3),
+			"the MDM balcony stack starts above the ground shop floor")
 
 
 func _district_examples() -> void:
