@@ -34,6 +34,8 @@ var cam: Camera3D
 var weather: Node
 var traffic: Node3D
 var _walker_index: WalkerIndex
+## Whether the PAVEMENT layer holds this frame's walkers (cleared once when nobody reads it).
+var _published := false
 ## Quality (v0.9): at most this many people (High: MAX).
 var limit := MAX
 ## How long the last update took, for --bench.
@@ -755,15 +757,25 @@ func _process(dt: float) -> void:
 			_try_spawn(centre, right, ahead, half, not _filled)
 	_filled = true
 	var publish := _walker_index != null and _walker_index.wanted and is_visible_in_tree()
-	if _walker_index != null:
+	if publish:
 		_walker_index.clear(WalkerIndex.Layer.PAVEMENT)
-	for n in MAX:
-		if _alive[n] == 1:
-			var before := _pos[n] if publish else Vector3.ZERO
-			_walk(n, dt)
-			if publish and _alive[n] == 1:
-				var step := (_pos[n] - before) / dt
-				_walker_index.add(WalkerIndex.Layer.PAVEMENT, _pos[n], step.limit_length(4.0))
+		_published = true
+		for n in MAX:
+			if _alive[n] == 1:
+				var before := _pos[n]
+				_walk(n, dt)
+				if _alive[n] == 1:
+					var step := (_pos[n] - before) / dt
+					_walker_index.add(WalkerIndex.Layer.PAVEMENT, _pos[n], step.limit_length(4.0))
+	else:
+		# Nobody reads the index (no shortcut-taking racer out): main's plain loop, no per-walker
+		# bookkeeping (Mac bench #1573 r4: people +0.06 ms with it), and one clear on the flip.
+		if _published:
+			_walker_index.clear(WalkerIndex.Layer.PAVEMENT)
+			_published = false
+		for n in MAX:
+			if _alive[n] == 1:
+				_walk(n, dt)
 	if _guests_new or _stops_new:
 		# The guests are the buffer's tail, then the stop figures: cut them off, append theirs
 		# (native copies).
