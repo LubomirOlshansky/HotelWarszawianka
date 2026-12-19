@@ -2,7 +2,7 @@ extends SceneTree
 ## Renders Circle Back's floor at chosen race times to PNG, for side-by-side checks against the reference's
 ## captures (the race driven by the `fast` test pilot from the grid, seed fixed).
 ##   godot --path game --resolution 1440x810 --script res://tools/shot_chair3d.gd -- --nosave --out=DIR [--at=0,2.5,9] [--seed=N] [--pilot=fast]
-##   ... --fixed-fps 60 ... -- --nosave --out=DIR --view [--at=...] [--touch] [--menu]: the whole floor view (--menu: the lobby menu, no pilot) (floor.gd: HUD,
+##   ... --fixed-fps 60 ... -- --nosave --out=DIR --view [--at=...] [--touch] [--menu] [--lang=en] [--hold] [--clean] [--promo]: the whole floor view (--menu: the lobby menu, no pilot) (floor.gd: HUD,
 ##   countdown, card) in wall time from its start, the pilot on slot 0; --touch shows the touch pads;
 ##   --mode=trial|appeal the web game's solo modes (trial: --ghost=FILE races a ghost.gd stream saved by
 ##   --save-ghost=FILE of an earlier run); with --menu, --sheet=appeal|garage|board opens a sheet; --pause pauses the race just before the shot (--code=CB1-… in Form 38A).
@@ -37,6 +37,8 @@ func _init() -> void:
 			seed = int(a.trim_prefix("--seed="))
 		elif a.begins_with("--pilot="):
 			mode = a.trim_prefix("--pilot=")
+		elif a.begins_with("--lang="):
+			load("res://scripts/lang.gd").set_code(a.trim_prefix("--lang="))  # pl or en on every word
 	if "--view" in OS.get_cmdline_user_args():
 		_floor = Floor.new()
 		_floor.auto = mode
@@ -69,6 +71,10 @@ func _init() -> void:
 					_floor.sheet._code.text = a.trim_prefix("--code=")
 		else:
 			_floor.start(seed)
+		_floor.hold_card = "--hold" in OS.get_cmdline_user_args()
+		_floor.clean = "--clean" in OS.get_cmdline_user_args()  # the HUD's reel frame (hud.gd `clean`)
+		if _floor.hud != null:
+			_floor.hud.clean = _floor.clean  # the promotion and the card stay up (reels)
 		if "--touch" in OS.get_cmdline_user_args():
 			_floor.device = "touch"
 		return
@@ -84,6 +90,8 @@ func _process(dt: float) -> bool:
 		print("shot_chair3d: OK")
 		return true
 	if _floor != null:
+		if "--promo" in OS.get_cmdline_user_args() and _floor.phase == _floor.Phase.RACE:
+			_floor._promote()  # straight to the promotion (framing it without a whole race)
 		_clock += dt
 		if _clock + 1e-6 < float(_times[_next]):
 			if "--pause" in OS.get_cmdline_user_args() and _clock + .2 >= float(_times[_next]) and _floor.phase == _floor.Phase.RACE:

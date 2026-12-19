@@ -390,8 +390,10 @@ func _story_calls() -> void:
 	_ok(director.take_from_inbox(tj.tag) and real_hud.card_is(tj) and real_hud.messages.call_open(),
 			"calling back from the inbox rings Kuba again")
 	real_hud.messages.declines = 1
-	_ok(director.primary() and _is_phase(Activity.Phase.OFFER) and not real_hud.messages.call_open() and real_hud.messages.declines == 0,
-			"pad A answers Kuba without a decline or a longer delay before the next call")
+	# The inbox callback is player-placed (CallOrigin.PLAYER, plan v3 section 8): answering it
+	# neither adds to nor clears the automatic refusal streak (check_hud _check_call_origin).
+	_ok(director.primary() and _is_phase(Activity.Phase.OFFER) and not real_hud.messages.call_open() and real_hud.messages.declines == 1,
+			"pad A answers Kuba's player-placed callback without adding a decline or touching the automatic streak")
 	_ok(tj.invite_id() == "padel" and tj.order.get("door_ring") == _terrain(GATE),
 			"Kuba's callback offers the DESKA match after the unrelated order")
 	_ok(director.inbox().is_empty() and not wallet.keep.has(StoryArc.MISSED_KEY), "the callback clears Kuba's saved missed indicator")

@@ -323,7 +323,7 @@ func _show_title() -> void:
 func _set_stage(to: StringName) -> void:
 	stage = to
 	_stage_t = 0.0
-	_hud.visible = to == &"play" or to == &"pause"
+	_hud.visible = (to == &"play" or to == &"pause") and not info.get("reel", false)
 
 
 ## The game's quality level (tiers.gd), Low to Max.

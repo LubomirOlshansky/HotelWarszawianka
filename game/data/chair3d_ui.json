@@ -60,21 +60,13 @@
    "Wyścig",
    "Race"
   ],
-  "verdict_win": [
-   "Awansowaliśmy Twojego menedżera.",
-   "We've promoted your manager."
-  ],
   "stamp_promoted": [
    "AWANS",
    "PROMOTED"
   ],
   "verdict_mid": [
-   "Oczekiwania spełnione.",
-   "You met expectations."
-  ],
-  "verdict_low": [
-   "Odnotowano. Wrócimy do tematu.",
-   "Noted. We will circle back."
+   "Spełniłeś oczekiwania. Przesunęliśmy je.",
+   "You met expectations. We’ve moved them."
   ],
   "floor_38_the_ucka_entrance": [
    "Piętro 38 · wejście od Łuckiej",
@@ -511,6 +503,106 @@
   "nitro_rule_2": [
    "Uderzenia i obroty przerywają ładowanie. Między trikami zostaw 13 m.",
    "Impacts and spins interrupt charging. Leave 13 m between tricks."
+  ],
+  "verdict_1": [
+   "Świetna robota. Twój szef dostał awans.",
+   "Fantastic work. We’ve promoted your manager."
+  ],
+  "verdict_2": [
+   "Niestety, budżet zatwierdzono na jedną osobę.",
+   "Unfortunately, the budget was approved for one."
+  ],
+  "verdict_last": [
+   "Wpisałem nam piętnaście minut do kalendarza.",
+   "I’ve put fifteen minutes on your calendar."
+  ],
+  "promo_header": [
+   "GOLDMEN SNACKS   /   KADRY",
+   "GOLDMEN SNACKS   /   PERSONNEL"
+  ],
+  "promo_won": [
+   "Świetna robota.",
+   "Fantastic work."
+  ],
+  "promo_review": [
+   "Ocena okresowa",
+   "Performance review"
+  ],
+  "promo_punch_won": [
+   "Twój szef dostał awans.",
+   "We’ve promoted your manager."
+  ],
+  "promo_punch_d": [
+   "Miejsce %s. Twój szef dostał awans.",
+   "You came %s. Your manager got promoted."
+  ],
+  "promo_your_manager": [
+   "TWÓJ PRZEŁOŻONY",
+   "YOUR MANAGER"
+  ],
+  "promo_tap": [
+   "Dotknij, by zobaczyć ocenę",
+   "Tap for the full review"
+  ],
+  "promo_earnings_d": [
+   "Dodatkowe obowiązki   ·   premia +%d zł   /   podwyżka 0%%",
+   "Additional responsibilities   ·   Bonus +%d PLN   /   Raise   0%%"
+  ],
+  "note_out_of_office": [
+   "Poza biurem  ·  przejęcie zablokowane",
+   "Out of office  ·  Takeover blocked"
+  ],
+  "note_fired_approved": [
+   "KADRY ZATWIERDZIŁY   /   JESTEŚ ZWOLNIONY",
+   "HR APPROVED   /   YOU’RE FIRED"
+  ],
+  "note_fired": [
+   "ZWOLNIONY",
+   "FIRED"
+  ],
+  "note_rehired": [
+   "Zatrudniony ponownie jako konsultant  ·  stawka ×2",
+   "Rehired as consultant  ·  2× rate"
+  ],
+  "note_lock_alert": [
+   "Kadry  ·  uciekaj albo włącz „Poza biurem”",
+   "HR  ·  Dodge or use Out of Office"
+  ],
+  "note_hr_file": [
+   "TECZKA KADROWA  /  %s",
+   "HR FILE  /  %s"
+  ],
+  "note_pending": [
+   "w toku",
+   "Pending"
+  ],
+  "note_traded": [
+   "Wymiana przy tacy",
+   "Traded at the tray"
+  ],
+  "note_bypass": [
+   "Objazd wolny",
+   "Bypass clear"
+  ],
+  "note_deck": [
+   "Prezentacja dostarczona",
+   "Slide deck delivered"
+  ],
+  "note_promoted": [
+   "Awans  /  %s",
+   "Promoted  /  %s"
+  ],
+  "note_took_spot": [
+   "%s zajmuje twoje miejsce",
+   "%s took your spot"
+  ],
+  "stamp_cup_winner": [
+   "PUCHAR",
+   "CUP WINNER"
+  ],
+  "stamp_review_filed": [
+   "OCENA W AKTACH",
+   "REVIEW FILED"
   ]
  },
  "lists": {
@@ -938,6 +1030,28 @@
    [
     "Pigeon",
     "Pigeon"
+   ]
+  ],
+  "grades": [
+   [
+    "Stażysta",
+    "Intern"
+   ],
+   [
+    "Analityk",
+    "Analyst"
+   ],
+   [
+    "Associate",
+    "Associate"
+   ],
+   [
+    "Wiceprezes",
+    "VP"
+   ],
+   [
+    "Dyrektor zarządzający",
+    "Managing Director"
    ]
   ]
  },

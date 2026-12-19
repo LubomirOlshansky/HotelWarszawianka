@@ -50,6 +50,8 @@ const WindowUi := preload("res://scripts/kemal_window_ui.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Main := preload("res://scripts/main.gd")
 const FullMap := preload("res://scripts/full_map.gd")
+const Stories := preload("res://scripts/story_quests.gd")
+const RETRY_KEY := "qrering_tajny"
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Traffic := preload("res://scripts/traffic.gd")
@@ -171,7 +173,7 @@ func _initialize() -> void:
 	await _first_call()
 	_checkpoint_callback()
 	_invitation_restart()
-	_manual_invitation_restart()
+	_retry_restart()
 	_malformed_invitation()
 	_race_start()
 	_quest_text()
@@ -362,7 +364,9 @@ func _tables() -> void:
 	var p: Dictionary = pacing.get("tajny", {})
 	for k: String in ["call_at", "after_win", "ring_life", "warm", "bribe_at", "bribe_life", "banner"]:
 		_expect(p.has(k), "pacing.json \"tajny\" has %s" % k)
-	_expect(not p.has("retry") and not p.has("retry_missed"), "Kebabulo's persistent SMS needs no automatic retry timer")
+	var story: Dictionary = pacing.get("story", {})
+	_expect(story.get("rering") == 90 and story.get("rering_max") == 2 and story.get("rering_chapters") == ["tajny"],
+			"story pacing gives Kebabulo two re-rings at 90 eligible seconds")
 	_expect(float(p.get("bribe_at", 0)) < float(p.get("warm", 0)), "the bribe comes while the kebab is warm")
 
 
@@ -744,6 +748,7 @@ func _first_call() -> void:
 	guide.automatic_offers_held = director.automatic_offers_held
 	guide.link_tajny(t)
 	t.free_now = func() -> bool: return false  # The first-win call has its own gate during ordinary offer quiet.
+	var story := _retry_story(t, director)
 	var stats := PlayStats.new()
 	var state_path := stats.state_path
 	var had_state := FileAccess.file_exists(state_path)
@@ -786,26 +791,36 @@ func _first_call() -> void:
 	_expect(Tajny.AFTER_WIN >= 9.5 and Tajny.AFTER_WIN <= 12.0, "the first-win call is scheduled about ten seconds after the payout")
 	_expect(chapter in hud.body and chapter in hud.body_en, "the initial ring shows the chapter count in both languages")
 	hud.press(1)
-	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
-	_tick_tajny(t, 600.0)
 	_expect(t.idle() and t.declines == 1 and not t.holds_opening() and director.inbox().is_empty(),
-			"decline frees the slot without a miss, retry or second refusal")
+			"decline frees the slot without adding a miss")
 	_expect(not guide._later_due and StoryArc.presented(w.intro, StoryArc.TAJNY_KEY), "the SMS replaces the refusal-to-Janusz chain")
-	var story := preload("res://scripts/story_quests.gd").new()
-	story.wallet = w
-	story.bind_opening(t.call_now)
 	var row := story.phone_story([], director.inbox())
-	_expect(row.action == "call" and row.text == StoryArc.hook(StoryArc.TAJNY_KEY, "sms") and not row.missed,
-			"STORY keeps Kebabulo's callable SMS after a refusal")
-	_expect(story.callback(StoryArc.TAJNY_KEY) and t.phase == Tajny.Phase.OFFER, "CALL presents Kebabulo's offer")
-	_expect(not director.grounded().is_empty(), "Kebabulo's offer also blocks takeoff")
+	_expect(row.action == "callback" and row.text == StoryArc.hook(StoryArc.TAJNY_KEY, "sms") and not row.missed,
+			"STORY keeps Kebabulo's CALL BACK SMS after a refusal")
+	_tick_story(story, 89.75)
+	_expect(t.idle(), "the first re-ring does not arrive early after a decline")
+	_tick_story(story, 0.25)
+	_expect(t.phase == Tajny.Phase.RING, "declining makes Kebabulo re-ring at 90 eligible seconds")
+	hud.press(1)
+	_tick_story(story, 90.0)
+	_expect(t.phase == Tajny.Phase.RING, "declining again makes Kebabulo re-ring a second time")
+	hud.press(0)
+	_expect(t.phase == Tajny.Phase.OFFER and not director.grounded().is_empty(), "answering the retry presents the grounded offer")
 	t._process(t.card_life + 0.1)
-	var outcomes: Array[String] = []
+	_tick_story(story, 180.0)
+	var outcomes: Array = []
+	var calls: Array = []
 	for event: Dictionary in stats.tracked:
-		if event.event == "guide_beat" and event.props.beat == "tk_declined":
-			outcomes.append(str(event.props.how))
-	_expect(t.idle() and director.grounded().is_empty() and director.inbox().is_empty() and outcomes == ["button", "expired"],
-			"an expired offer stays silent and reports an outcome distinct from the refusal")
+		if event.event != "guide_beat":
+			continue
+		if event.props.beat == "tk_declined":
+			outcomes.append([event.props.how, event.props.get("origin", "")])
+		elif event.props.beat == "tk_call":
+			calls.append(event.props.how)
+	_expect(t.idle() and director.inbox().is_empty() and t.declines == 1 and not w.keep.has(RETRY_KEY),
+			"after two re-rings an expired offer leaves SMS only")
+	_expect(calls == ["after_win", "retry", "retry"] and outcomes == [["button", "auto"], ["button", "retry"], ["expired", "retry"]],
+			"first and later calls and refusals carry their origins in analytics")
 	stats.free()
 	story.free()
 	guide.free()
@@ -869,10 +884,10 @@ func _first_call_with_unfinished_lesson() -> void:
 			jobs._order = {"first": true}
 			jobs.drop(true)
 			hud._relayout()
-			_expect(hud._toast_box.is_visible_in_tree() and hud._toast.text == Lang.pick(Jobs.QUIET_WORDS[0], Jobs.QUIET_WORDS[1]),
-					"the cancellation toast is visible as soon as the order closes")
-			_tick_tajny(t, Tajny.AFTER_WIN)
-			_expect(t.idle() and not hud.call_showing(), "the call waits during the opening control grace")
+			# F 18 Dec: the production opening drops the first order for good, so no "the kebab waits"
+			# toast; Kebabulo's call is the next thing the player hears.
+			_expect(not (hud._toast_box.is_visible_in_tree() and hud._toast.text == Lang.pick(Jobs.QUIET_WORDS[0], Jobs.QUIET_WORDS[1])),
+					"a governed cancellation retires the order without the wait toast")
 		guide._lesson_frame(0.1)
 		var saved := _opening_reload(w)
 		var outcome := Wallet.FIRST_WIN_PAID if paid else Wallet.FIRST_WIN_SKIPPED
@@ -984,41 +999,53 @@ func _checkpoint_callback() -> void:
 	hud.free()
 
 
-## An exposed ring, an answered offer and a callback all restore as silent manual access.
-func _manual_invitation_restart() -> void:
+## Round-trip a visible ring, an answered offer, and a partially spent retry clock.
+func _retry_restart() -> void:
 	var hud := Fakes.Hud.new()
 	var dlg := Dialogue.new()
 	root.add_child(hud)
 	root.add_child(dlg)
-	if dlg.lines.is_empty():
-		dlg._ready()
-	for state: String in ["ring", "offer", "callback", "refused", "expired", "displaced"]:
+	for state: String in ["ring", "retry_ring", "offer", "callback", "refused", "expired", "displaced", "missed"]:
 		var w := SaveWallet.new()
 		First10.prepare_career(w)
 		w.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_SKIPPED
-		if state == "callback":
-			w.keep_set(Tajny.WIN_CALL_KEY, 0.0)
 		var t := _opening_install(w, hud, dlg)
 		var director := Activities.new()
 		director.wallet = w
 		director.add(t)
-		var story := preload("res://scripts/story_quests.gd").new()
-		story.wallet = w
-		story.bind_opening(t.call_now)
+		var story := _retry_story(t, director)
 		if state == "callback":
-			_expect(story.callback("tajny") and t._win_ring_at == INF and not w.keep.has(Tajny.WIN_CALL_KEY),
-					"CALL opens the offer directly and consumes the pending first-win call")
+			t.queue_win_call()
+			_expect(story.callback("tajny") and t.phase == Tajny.Phase.RING and not w.keep.has(Tajny.WIN_CALL_KEY),
+					"manual CALL rings and consumes the pending first-win call")
+			hud.press(1)
+			_expect(t.declines == 0 and not w.keep.has(RETRY_KEY), "declining the first manual callback spends no refusal and creates no retry")
 		else:
+			var writes := w.saved.size()
 			_expect(t.call_now(), "the initial ring was shown")
+			var ring_save := _opening_reload(w)
+			_expect(w.saved.size() == writes + 1 and StoryArc.presented(ring_save.intro, "tajny")
+					and ring_save.keep.get(RETRY_KEY, {}) == {"left": 90.0, "n": 0},
+					"the first visible AUTO ring saves exposure and retry entitlement in one write")
+			ring_save.free()
 		match state:
+			"retry_ring":
+				hud.press(1)
+				_tick_story(story, 90.0)
+				_expect(t.phase == Tajny.Phase.RING and w.keep.get(RETRY_KEY, {}).get("n") == 1,
+						"the first visible re-ring is recorded before an answer")
 			"offer", "expired":
 				hud.press(0)
 				if state == "expired":
 					t._process(t.card_life + 0.1)
 			"refused":
 				hud.press(1)
+				_tick_story(story, 35.0)
+				w.save()
 			"displaced":
 				t.set_aside()
+			"missed":
+				t._process(t.card_life + 0.1)
 		var back := _opening_reload(w)
 		hud.hide_card()
 		story.free()
@@ -1029,24 +1056,53 @@ func _manual_invitation_restart() -> void:
 		director.wallet = back
 		director.add(t)
 		director.restore_story_miss()
-		t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
-		_tick_tajny(t, 600.0)
-		_expect(t.idle() and director.inbox().is_empty() and StoryArc.presented(back.intro, "tajny"),
-				"%s restart keeps the SMS without creating a ring or miss" % state)
-		_expect(t.declines == (1 if state == "refused" else 0), "%s keeps true refusal history" % state)
-		story = preload("res://scripts/story_quests.gd").new()
-		story.wallet = back
-		story.bind_opening(t.call_now)
-		_expect(story.callback("tajny") and t.phase == Tajny.Phase.OFFER and "tajnego klienta" in hud.body,
-				"the skipped lesson keeps the alternate opening and an explicit offer")
-		hud.press(1)
-		_tick_tajny(t, 600.0)
-		_expect(t.idle() and t.declines == 1 and director.inbox().is_empty(), "manual refusal keeps the same chapter and no retry")
+		story = _retry_story(t, director)
+		_expect(StoryArc.presented(back.intro, "tajny") and t.declines == (1 if state in ["refused", "retry_ring"] else 0),
+				"%s restart preserves exposure and refusal history" % state)
+		if state == "callback":
+			_tick_story(story, 180.0)
+			_expect(t.idle() and not back.keep.has(RETRY_KEY), "an exposed manual call stays SMS only on restart")
+		else:
+			var left := 55.0 if state == "refused" else 90.0
+			_expect(back.keep.get(RETRY_KEY, {}).get("left") == left, "%s restart preserves the remaining retry delay" % state)
+			_tick_story(story, left - 0.25)
+			_expect(t.idle(), "%s restart does not ring before the remaining eligible time" % state)
+			_tick_story(story, 0.25)
+			_expect(t.phase == Tajny.Phase.RING, "%s restarts to a re-ring on schedule" % state)
+			if state == "retry_ring":
+				_expect(t.phase == Tajny.Phase.RING and not back.keep.has(RETRY_KEY),
+						"restarting during the first re-ring preserves its spent attempt")
+			if state == "missed":
+				t._process(t.card_life + 0.1)
+				_expect(director.inbox().size() == 1, "a missed re-ring replaces the restored badge")
+				_tick_story(story, 90.0)
+				_expect(t.phase == Tajny.Phase.RING, "a missed re-ring allows the second re-ring")
+				t._process(t.card_life + 0.1)
+				_tick_story(story, 180.0)
+				_expect(t.idle() and director.inbox().size() == 1 and not back.keep.has(RETRY_KEY),
+						"three misses leave one badge and SMS only")
 		story.free()
 		t.free()
 		back.free()
+		hud.hide_card()
 	dlg.free()
 	hud.free()
+
+
+func _retry_story(t: Tajny, director: Activities) -> Stories:
+	director.opening_caller = t
+	var story := Stories.new()
+	story.wallet = t.wallet
+	story.hud = t.hud
+	story.vehicle = t.vehicle
+	story.bind_opening(t.call_now)
+	story.bind_director(director, null, null)
+	return story
+
+
+func _tick_story(story: Stories, seconds: float) -> void:
+	for tick in roundi(seconds / 0.25):
+		story._process(0.25)
 
 
 ## A genuine missed call retains its original age through Wallet round trips.

@@ -161,8 +161,9 @@ SITE_PAD = 12.0
 SITE_KINDS = ("boat", "houseboat")
 # Buildings on the water that landmarks.gd turns into a hull by name (river.gd SAUNA_NAME: the
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
-SITE_BUILDING_NAMES = ("Sauna Wisła",)
+SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    (-330.0, 1515.0, -75.0, 1630.0),  # mdm_wyzwolenia: Osiedle Latawiec along Aleja Wyzwolenia (pass B).
     (-277.0, 225.0, -275.0, 227.0),  # Nowy Świat 15/17, unnamed retail outline.
     (-310.0, 245.0, -308.0, 247.0),  # Al. Jerozolimskie 28, unnamed commercial outline.
     (-253.0, 148.0, -218.0, 189.0),  # Pałac Branickich at Nowy Świat and its unnamed pavilions.

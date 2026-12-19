@@ -155,7 +155,7 @@ class Hud extends CanvasLayer:
 		card_en = te
 		body_en = be
 
-	func show_call(who: String, about: String, a: Color, be := "", f := "", btn := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"])) -> void:
+	func show_call(who: String, about: String, a: Color, be := "", f := "", btn := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"]), _origin := 0) -> void:
 		_up("📞 %s DZWONI" % who.to_upper(), about, btn)
 		accent = a
 		side = true
