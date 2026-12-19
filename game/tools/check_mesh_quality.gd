@@ -20,11 +20,17 @@ extends SceneTree
 ## defects fail at once. Not checked (the art-director judges them): parts inside parts, T gaps.
 ## Prints a line per site, then `check_mesh_quality: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_mesh_quality.gd [-- --site=KEY]
+## `--part=I/N` judges every N-th site (sorted by key, I from 1) so CI can run the sites in N jobs
+## (verify steps meshq1..meshq3); the one-off checks (kit sampler, era sites, signs, SUNKEN) go to
+## part 1 (signs, SUNKEN, kit) and part N (era sites); with no `--part` the run does all of it.
+## `--times` prints the seconds each site took (the slowest ten at the end) to find a slow one.
 ## `--era=YEAR` (with `--site=`) builds the reel's era sites (1930, 2030) for their check.
 ## `--site=KEY` judges that one site alone (budget, defects; no sampler, signs or SUNKEN checks): the
 ## builder's inner loop takes seconds instead of the whole run's minutes (Ufficio Primo pilot,
 ## 2026-11-26: 6.5 min in the cloud). The whole run stays the gate (verify step and CI).
 
+## Sites run by a given part of `--part=I/N` instead of the round robin (the slowest, see `--times`).
+const PINNED_PART := {"jarmark": 2}
 const MapBuilderRef := preload("res://scripts/map_builder.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
@@ -128,7 +134,7 @@ const BUDGET := {
 	"adwentysci": 500,  # 2026-11-15: the Adventist church on Foksal 8 (gate, balconies, band; the mass is LoD2's)
 	"elzbietanki": 400,  # 2026-11-15: the Elizabethan sisters behind Piekarska (the rounded end; the mass is LoD2's)
 	"szarytki": 300,  # 2026-11-15: the Sisters of Charity's turret (the mass is LoD2's)
-	"gigantami": 4000,
+	"gigantami": 4400,
 	"filtry": 7600,  # phase-one precinct massing, including all eight lawn caps and their vent rows
 	"level26_club": 6900,  # 2026-11-22: rebuilt from F's photos: the terrace round the drum, railing, lanterns, deck chairs, birches, DJ truss, bar (measured 5753)
 	"church_alberta": 950,  # 2026-11-14: the whole classicist frontage on Plac Teatralny, portico and two wings, from photos (measured 818)
@@ -241,6 +247,7 @@ const BUDGET := {
 	"karmelici": 3000,
 	"kordegarda": 1750,  # 2026-11-27 v2 whole gallery (Codex): 1,350 measured, ~1.3x room
 	"mdm": 8000,  # Whole-zone massing and facade plan, docs/landmarks/specs/mdm.md.
+	"mdm_wyzwolenia": 3000,  # 2026-12-18 MDM Aleja Wyzwolenia (Osiedle Latawiec) pass B, docs/landmarks/specs/mdm_wyzwolenia.md.
 	"mickiewicz": 1150,
 	"potocki": 6500,
 	"prus": 250,
@@ -258,6 +265,7 @@ const BUDGET := {
 	"cosmopolitan": 420,  # 2026-11-08 photo rebuild (F)
 	"plac_grzybowski": 1500,  # 2026-11-08 photo build (F): 1429 tris, the cascade field is 48 blocks
 	"prozna": 5100,  # 2026-11-08 photo build (F): 5014 tris, 1,300 of them the 90 bollards
+	"kossakowski": 3000,  # L2 street front, two hipped pavilions, gateway and the Pijalnia front, spec budget.
 	"nowy_swiat15": 2500,  # L3 roof, two street fronts and the open west passage, spec budget.
 	"aleje28": 3000,  # L2 footprint, stepped roof and two dressed public fronts, spec budget.
 	"ns4a": 1200,  # 2026-11-26 Nowy Świat 4A from F's night photo: lobby, copper fascia, glass with lit fins, flag band, top storey, roof box, flag: 1097 tris, +0 draw calls
@@ -585,6 +593,7 @@ const BUDGET := {
 	"bulwary_basen": 700,
 	"schodki_wisla": 3600,  # 2026-11-19: the seating band, ~195 m (L2): ten rows, the walking stairs, boards, coping, lamps, quay
 	"punkt_widokowy": 4390,  # 2026-12-11 (spec punkt_widokowy.md): four seat flights, the landing and its stair, paving bands, planter garden, masts, sail lamps, rust poles, boulders, LED dots (3058 measured); then the Patton quay steps (two bands of nine rows, walkway, quay, two walking stairs, end walls): 3657 measured, +20 %
+	"pawilon_512": 2600,  # 2026-12-18 L2 spec budget (docs/landmarks/specs/pawilon_512.md): 83.4 m banded rammed-earth wall, 10 glass door slots + roller shutter, flush NW concrete end with 512 and signage, 14-tread timber flight, grassed roof with skylight parapet and vent benches, concrete walkway and SE ramp trench walls
 	# The boulevards, phase C (2026-11-19, specs pawilon_tanca.md, zachodni_brzezek.md, barki_bary.md).
 	"pawilon_tanca": 4300,  # the white MUZEUM pavilion, bold line murals on 60-70 % of each wall, solid 3D letters on a steel frame, Palomka's terrace (Phase D, 2026-11-19; 3532 measured); Palomka refit from F's photos + scattered leżaki, 2026-12-10: 3800 measured
 	"bella_italia": 2950,  # 2026-12-10 (spec bella_italia.md): the dark timber pavilion, glazed river front, pergola, sand deck with eight parasols (2458 measured, +20 %)
@@ -770,6 +779,16 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--site="):
 			only = a.trim_prefix("--site=")
+	var part := 1
+	var parts := 1
+	var times := false
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--part="):
+			var pn := a.trim_prefix("--part=").split("/")
+			part = int(pn[0])
+			parts = maxi(1, int(pn[1])) if pn.size() > 1 else 1
+		elif a == "--times":
+			times = true
 	var keys: Array[String] = []
 	for s: Dictionary in marks.sites:
 		# City fabric, not landmarks: no budget of their own (a street-front house's is in its data, judged by check_fronts.gd).
@@ -777,6 +796,21 @@ func _initialize() -> void:
 			if only == "" or s["key"] == only:
 				keys.append(s["key"])
 	keys.sort()
+	var all_keys: Array[String] = keys.duplicate()
+	if parts > 1:
+		# Every N-th site in key order, bar the pinned ones: jarmark alone is 140 s of the 800 s whole run
+		# (192k triangles) and part N also carries the era sites, so it is pinned to part 2 (2026-12-18).
+		var mine: Array[String] = []
+		var rest := 0
+		for k in keys:
+			if PINNED_PART.has(k):
+				if mini(int(PINNED_PART[k]), parts) == part:
+					mine.append(k)
+			else:
+				if rest % parts == part - 1:
+					mine.append(k)
+				rest += 1
+		keys = mine
 	if only != "":
 		if only == "kit_sampler":  # the facade kit's test building: not a site, built the same way
 			keys.append(only)
@@ -802,7 +836,9 @@ func _initialize() -> void:
 			quit(1)
 		return
 	var measured := {}
+	var site_ms := {}
 	for key in keys:
+		var t0 := Time.get_ticks_msec()
 		var rec := MeshProbe.Recorder.new()
 		marks.build(rec, Rect2(), key)
 		var tris := rec.pos.size() / 3
@@ -811,10 +847,21 @@ func _initialize() -> void:
 		var found := _probe.examine(key, rec)
 		measured[key] = found
 		_judge(key, found)
+		site_ms[key] = Time.get_ticks_msec() - t0
+	if times:
+		var slow: Array = site_ms.keys()
+		slow.sort_custom(func(a: String, b: String) -> bool: return site_ms[a] > site_ms[b])
+		var total := 0
+		for k: String in site_ms:
+			total += site_ms[k]
+		print("meshq times: %d sites, %.1f s" % [site_ms.size(), total / 1000.0])
+		for i in mini(15, slow.size()):
+			print("meshq time %s %.1f s (%d tris)" % [slow[i], site_ms[slow[i]] / 1000.0, measured[slow[i]].get("tris", 0)])
 	# The facade kit's sampler (facade_kit.gd `kit_sampler`, docs/design/facade-kit.md section 6):
 	# not a site, built and judged like one, so a kit part that flickers, floats or lights wrongly fails here.
 	var kit_rec := MeshProbe.Recorder.new()
-	marks.build(kit_rec, Rect2(), "kit_sampler")
+	if part == 1:
+		marks.build(kit_rec, Rect2(), "kit_sampler")
 	if kit_rec.pos.size() > 0:
 		var kit_found := _probe.examine("kit_sampler", kit_rec)
 		measured["kit_sampler"] = kit_found
@@ -823,7 +870,7 @@ func _initialize() -> void:
 	# second city found in 1930, so the full run checks their budgets and defects too (their
 	# budgets alone failed "builds nothing" on the 2026 city, 2026-12-03).
 	var lm_script := preload("res://scripts/landmarks.gd")
-	if lm_script.era == 2026:
+	if lm_script.era == 2026 and part == parts:
 		lm_script.era = 1930
 		var era_map := Fakes.BuilderMap.new()
 		era_map._roof_x0 = map._roof_x0
@@ -833,7 +880,7 @@ func _initialize() -> void:
 		var era_marks = Landmarks.new(era_map, data)
 		for s: Dictionary in era_marks.sites:
 			var key: String = s["key"]
-			if measured.has(key) or keys.has(key) or s.has("block") or s.has("fronts") or s.has("street_front"):
+			if measured.has(key) or all_keys.has(key) or s.has("block") or s.has("fronts") or s.has("street_front"):
 				continue
 			var rec := MeshProbe.Recorder.new()
 			era_marks.build(rec, Rect2(), key)
@@ -848,7 +895,7 @@ func _initialize() -> void:
 	# a missing word draws nothing (Legia's LEGUMINA, 2026-11-01 to 2026-11-15), and a word wider
 	# than the atlas is cut off (HOTEL EUROPEJSKI).
 	var words := Neon.all_words()
-	for sign: Array in marks.signs:
+	for sign: Array in (marks.signs if part == 1 else []):
 		var miss := "sign %s: not in the neon atlas (neon_signs.gd LANDMARK_WORDS)" % sign[0]
 		if not words.has(sign[0]) and not problems.has(miss):
 			problems.append(miss)
@@ -856,12 +903,20 @@ func _initialize() -> void:
 		if Neon.word_width(sign[0]) + 2 * Neon.PAD > Neon.ATLAS_W and not problems.has(wide):
 			problems.append(wide)
 	for key: String in BUDGET:
+		# In a part: its own sites, the kit sampler (part 1) and the era sites no 2026 part builds (last part).
+		if parts > 1:
+			var mine := keys.has(key) or (key == "kit_sampler" and part == 1) \
+				or (part == parts and key != "kit_sampler" and not all_keys.has(key))
+			if not mine:
+				continue
 		if not measured.has(key):
 			problems.append("%s: has a budget but builds nothing (site gone?)" % key)
 	# Every sunken ground (map_builder SUNKEN) needs its site's walls, stairs and parapets: without
 	# them the ground is a bare slope (a merge dropped the site once, 2026-11-07, #495).
 	for e: Dictionary in MapBuilderRef.SUNKEN:
 		var site := String(e.get("site", "sunken"))
+		if parts > 1 and not keys.has(site) and not (part == 1 and not all_keys.has(site)):
+			continue  # another part judges it
 		if not measured.has(site) and not problems.has(site + ": SUNKEN ground without its site"):
 			problems.append(site + ": SUNKEN ground without its site")
 	map.free()

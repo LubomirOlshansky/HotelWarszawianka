@@ -48,10 +48,12 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_first10.gd
 
 const Access := preload("res://scripts/access.gd")
+const Main := preload("res://scripts/main.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const First10 := preload("res://scripts/first10.gd")
+const LessonSteps := preload("res://scripts/lesson_steps.gd")
 const DriveControls := preload("res://scripts/drive_controls.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Messages := preload("res://scripts/messages.gd")
@@ -205,7 +207,9 @@ func _initialize() -> void:
 	await _drive_lesson()
 	_pickup_toast()
 	_first_win_v2()
-	_lure_toast_and_call()
+	_first_stand_headings()
+	_first_stand_escape()
+	_first_stand_timeout()
 	_first_minute()
 	_approaches()
 	_janusz_side_offer()
@@ -280,7 +284,7 @@ func _fresh() -> Wallet:
 
 func _lesson_guide(w: Wallet, hud: CanvasLayer, car: CharacterBody3D, director: First10.Activities, jobs: Node = null) -> First10:
 	var ctx := First10.GameCtx.new()
-	ctx.flags = {"first10_flag": false, "autopilot": false, "show_title": true,
+	ctx.flags = {"first10_flag": false, "opening_drive": false, "autopilot": false, "show_title": true,
 			"end_card_flag": false, "first_race_flag": false, "no_hints": false}
 	ctx.wallet = w
 	ctx.hud = hud
@@ -312,29 +316,81 @@ func _drive_lesson() -> void:
 	car.throttle = 1.0
 	guide._lesson_frame(STEP)
 	car.throttle = 0.0
+	_expect(hud.lesson_step() == 0 and hud._lesson_done and hud.spotlight_words() == First10.Hints.words_of("lesson_done_word"),
+			"lesson: throttle displays the success word on GAS")
+	guide._lesson_frame(1.19)
+	_expect(hud.lesson_step() == 0 and hud._lesson_done, "lesson: GAS still shows success just before 1.2 s")
+	_expect(not w.intro.has(LessonSteps.STEP_KEY), "lesson: unfinished GAS still restarts at GAS")
+	guide._lesson_frame(0.011)
+	_expect(hud.lesson_step() == 1 and hud.spotlight_target() == "steer" and not hud._lesson_done,
+			"lesson: GAS advances to STEER after 1.2 s")
+	_expect("GAZ" in hud.spotlight_words() or "GAS" in hud.spotlight_words(), "lesson: Classic swipe tells the player to hold GAS")
+	_expect(w.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.STEER, "lesson: GAS saves the next step")
+	var resumed := _fresh()
+	resumed.intro.assign(w.intro)
+	var resumed_guide := _lesson_guide(resumed, null, car, director)
+	_expect(resumed_guide._lesson_step == LessonSteps.LessonStep.STEER, "lesson: restarting resumes at STEER")
+	resumed_guide.free()
+	resumed.free()
+	hud.set_arrows_layout(true)
 	guide._lesson_frame(STEP)
-	_expect(hud.lesson_step() == 1 and hud.spotlight_target() == "brake", "lesson: throttle advances to BRAKE")
-	hud.show_banner("START", Color.WHITE)
+	_expect(hud.spotlight_target() == "steer_arrows" and hud.spotlight_words() == First10.Hints.words_of("lesson_steer_arrows"),
+			"lesson: switching to Arrows updates the text and spotlight")
+	hud.set_arrows_layout(false)
+	car.forward_speed = 5.0
+	car.steer = 1.0
 	guide._lesson_frame(STEP)
-	_expect(hud.lesson_step() == -1, "lesson: a race hides the lesson")
-	hud.hide_banner()
+	car.throttle = 1.0
+	car.forward_speed = 0.0
 	guide._lesson_frame(STEP)
-	_expect(hud.lesson_step() == 1, "lesson: the same step comes back after the race")
+	car.forward_speed = 5.0
+	car.steer = -1.0
+	guide._lesson_frame(STEP)
+	car.steer = DriveControls.STEER_DEAD * 0.5
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 1 and not hud._lesson_done,
+			"lesson: steering without gas, at rest, or inside the dead zone cannot supply the other side")
+	car.steer = 1.0
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 1 and hud._lesson_done, "lesson: turning both ways completes STEER")
+	car.throttle = 0.0
+	guide._lesson_frame(0.8)
+	var pickup := FirstSteps.words("fm_pickup")
+	hud.toast(pickup[0], pickup[1], Messages.QUEST_LINE)
+	guide._pickup_toast_id = "toast:%s\n%s" % [pickup[0], pickup[1]]
+	guide._lesson_frame(First10.LESSON_DONE_HOLD)
+	_expect(hud.lesson_step() == -1 and w.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.STEER,
+			"lesson: a pickup caption pauses the STEER confirmation")
+	hud.messages.withdraw(guide._pickup_toast_id)
+	guide._lesson_frame(1.0)
+	_expect(hud.lesson_success_visible(1), "lesson: STEER restores its confirmation before spending time")
+	guide._lesson_frame(0.39)
+	_expect(hud.lesson_success_visible(1), "lesson: STEER keeps its remaining confirmation time")
+	guide._lesson_frame(0.011)
+	_expect(hud.lesson_step() == 2 and hud.spotlight_target() == "brake" and not hud._lesson_done,
+			"lesson: BRAKE follows when the rest of the STEER confirmation was visible")
+	car.braking = true
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 2 and hud._lesson_done, "lesson: BRAKE stays up when the brake is pressed")
+	car.braking = false
 	var tap := InputEventScreenTouch.new()
 	tap.position = hud.safe_rect().get_center()
 	tap.pressed = true
 	hud._input(tap)
 	tap.pressed = false
 	hud._input(tap)
+	_expect(guide._lesson_step == 3, "lesson: an outside tap skips the success hold immediately")
 	guide._lesson_frame(STEP)
-	_expect(hud.lesson_step() == 2, "lesson: an outside tap advances to REVERSE")
+	_expect(hud.lesson_step() == 3 and not hud._lesson_done, "lesson: the tap advances to REVERSE")
 	car.braking = true
 	car.forward_speed = 5.0
 	guide._lesson_frame(2.0)
-	_expect(hud.lesson_step() == 2 and hud._lesson_fill == 0.0, "lesson: braking while moving forward cannot finish REVERSE")
+	_expect(hud.lesson_step() == 3 and hud._lesson_fill == 0.0 and not hud._lesson_done,
+			"lesson: braking while moving forward cannot finish REVERSE")
 	car.forward_speed = 0.0
 	guide._lesson_frame(STEP)
-	_expect(hud.lesson_step() == 2 and hud._lesson_fill > 0.0, "lesson: holding at rest fills the ring")
+	_expect(hud.lesson_step() == 3 and hud._lesson_fill > 0.0 and not hud._lesson_done,
+			"lesson: holding at rest fills the ring")
 	var locked: bool = hud.refuse_locked()
 	hud._relayout()
 	_expect(locked and hud.lesson_step() == -1 and hud._toast_box.is_visible_in_tree(),
@@ -344,20 +400,39 @@ func _drive_lesson() -> void:
 	for frame in 60:
 		hud._frame(0.25)
 	guide._lesson_frame(STEP)
-	_expect(hud.lesson_step() == 2 and hud._lesson_fill == 0.0, "lesson: REVERSE returns with an empty ring")
+	_expect(hud.lesson_step() == 3 and hud._lesson_fill == 0.0, "lesson: REVERSE returns with an empty ring")
 	car.braking = true
 	car.forward_speed = -1.0
-	guide._lesson_frame(Car.REVERSE_PAUSE + First10.LESSON_REVERSE_CONFIRM - STEP * 0.5)
-	_expect(hud.lesson_step() == 2 and not w.intro.has(First10.LESSON_KEY),
-			"lesson: reversing after an alert needs a fresh confirmation interval")
+	guide._lesson_frame(0.399)
+	_expect(hud.lesson_step() == 3 and not hud._lesson_done and not w.intro.has(First10.LESSON_KEY),
+			"lesson: reversing after an alert needs a fresh brake hold of at least 0.4 s")
+	guide._lesson_frame(0.06)
+	_expect(hud.lesson_step() == 3 and hud._lesson_done, "lesson: a fresh brake hold confirms REVERSE")
+	car.braking = false
+	guide._lesson_frame(1.19)
+	_expect(hud.lesson_step() == 3 and hud._lesson_done and not w.intro.has(First10.LESSON_KEY),
+			"lesson: REVERSE still shows success just before 1.2 s")
+	hud.refuse_locked()
+	guide._lesson_frame(First10.LESSON_DONE_HOLD)
+	_expect(hud.lesson_step() == -1 and not w.intro.has(First10.LESSON_KEY)
+			and w.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.REVERSE,
+			"lesson: covered REVERSE confirmation cannot save completion")
+	for frame in 60:
+		hud._frame(0.25)
 	guide._lesson_frame(STEP)
-	_expect(hud.lesson_step() == -1 and w.intro.get(First10.LESSON_KEY) == 1, "lesson: a fresh reverse hold saves completion")
-	_expect(events == ["lesson_gas:shown", "lesson_gas:done", "lesson_brake:shown", "lesson_brake:tap",
+	_expect(hud.lesson_success_visible(3), "lesson: REVERSE confirmation returns after the alert")
+	guide._lesson_frame(0.011)
+	_expect(hud.lesson_step() == -1 and w.intro.get(First10.LESSON_KEY) == 1 and not w.intro.has(LessonSteps.STEP_KEY),
+			"lesson: visible REVERSE confirmation saves completion and clears the cursor")
+	_expect(events == ["lesson_gas:shown", "lesson_gas:done", "lesson_steer:shown", "lesson_steer:done",
+			"lesson_brake:shown", "lesson_brake:tap",
 			"lesson_reverse:shown", "lesson_reverse:done"], "lesson: ordered hint events across interruptions")
 
 	var saved := ConfigFile.new()
 	_expect(saved.parse(w._save_config().encode_to_text()) == OK, "lesson: save serializes")
 	var back := _fresh()
+	First10.prepare_career(back)
+	back.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_PAID
 	back.intro[First10.LESSON_KEY] = saved.get_value("intro", First10.LESSON_KEY, 0)
 	guide.free()
 	hud.free()
@@ -375,14 +450,42 @@ func _drive_lesson() -> void:
 			"lesson: replay from HOW TO PLAY picks up the current input mode")
 	guide._on_lesson_tap(0)
 	guide._lesson_frame(STEP)
-	_expect(hud.lesson_step() == 1 and "S" in hud.spotlight_words(), "lesson: Classic keys use S for BRAKE")
+	_expect(hud.lesson_step() == 1 and "A" in hud.spotlight_words() and "D" in hud.spotlight_words(),
+			"lesson: Classic keys use A and D for STEER")
+	var controls := DriveControls.new()
+	for scheme: int in [DriveControls.POINT, DriveControls.FIXED]:
+		if scheme == DriveControls.FIXED:
+			guide._on_panel("tips_replay", 1)
+			guide._lesson_frame(STEP)
+			guide._on_lesson_tap(0)
+			guide._lesson_frame(STEP)
+		hud.set_scheme(scheme)
+		controls.scheme = scheme
+		car.forward_speed = 5.0
+		car.steer_now = 0.5
+		controls.drive(car, Vector2.ZERO, false, {"left": true}, false, false, 0.0, STEP)
+		guide._lesson_frame(STEP)
+		car.steer_now = -0.5
+		guide._lesson_frame(STEP)
+		_expect(not hud._lesson_done, "lesson: wheel motion with one requested heading cannot complete STEER")
+		controls.drive(car, Vector2.ZERO, false, {"right": true}, false, false, 0.0, STEP)
+		guide._lesson_frame(STEP)
+		_expect(hud.lesson_success_visible(1), "lesson: opposite headings complete STEER with the same wheel sign")
+		guide._lesson_frame(First10.LESSON_DONE_HOLD)
+	_expect(back.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.BRAKE, "lesson: HOW TO PLAY replay saves the next step")
+	var replay_resume := _lesson_guide(back, null, car, director)
+	_expect(replay_resume._lesson_step == LessonSteps.LessonStep.BRAKE, "lesson: an unfinished replay resumes at its saved step")
+	replay_resume.free()
+	hud.set_scheme(DriveControls.CLASSIC)
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 2 and "S" in hud.spotlight_words(), "lesson: Classic keys use S for BRAKE")
 	car.braking = true
 	guide._lesson_frame(STEP)
-	guide._lesson_frame(STEP)
-	_expect(hud.lesson_step() == 2, "lesson: a real brake application advances into REVERSE")
+	_expect(hud.lesson_step() == 2 and hud._lesson_done, "lesson: a real brake application confirms BRAKE")
 	hud.skip_tips()
-	guide._lesson_frame(STEP)
-	_expect(hud.lesson_step() == -1 and hud.tips_off and back.intro.get(First10.TIPS_OFF_KEY) == 1,
+	guide._lesson_frame(First10.LESSON_DONE_HOLD)
+	_expect(hud.lesson_step() == -1 and guide._lesson_done_left == 0.0 and hud.tips_off
+			and back.intro.get(First10.TIPS_OFF_KEY) == 1,
 			"lesson: SKIP TIPS ends replay and saves tips_off")
 	guide.free()
 	hud.free()
@@ -394,7 +497,7 @@ func _drive_lesson() -> void:
 
 
 func _unfinished_lesson_exits() -> void:
-	for reason in ["paid", "canceled", "skip controls", "tips off"]:
+	for reason in ["paid", "canceled", "skip controls", "tips off", "race", "race during replay"]:
 		var w := _fresh()
 		First10.prepare_career(w)
 		var hud := Hud.new()
@@ -403,12 +506,24 @@ func _unfinished_lesson_exits() -> void:
 		var car := Car.new()
 		var jobs := Jobs.new()
 		jobs.wallet = w
-		var guide := _lesson_guide(w, hud, car, First10.Activities.new(), jobs)
+		var director := First10.Activities.new()
+		var race := Rivals.new()
+		director.add(race)
+		if reason == "race during replay":
+			w.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_PAID
+			w.intro[First10.LESSON_KEY] = 1
+		var guide := _lesson_guide(w, hud, car, director, jobs)
 		guide.begin()
-		if reason != "skip controls":
+		if reason == "race during replay":
+			guide._on_panel("tips_replay", 1)
+		elif reason != "skip controls":
 			guide._controls_pick(0)
+		if reason != "skip controls":
 			guide._lesson_frame(STEP)
-			_expect(hud.lesson_step() == 0 and not w.intro.has(First10.LESSON_KEY), "unfinished lesson before " + reason)
+			car.throttle = 1.0
+			guide._lesson_frame(STEP)
+			_expect(hud.lesson_step() == 0 and hud._lesson_done and not w.intro.has(First10.LESSON_KEY),
+					"lesson: GAS success is visible before " + reason)
 		var writes := w.write_count()
 		match reason:
 			"paid":
@@ -420,15 +535,25 @@ func _unfinished_lesson_exits() -> void:
 				guide._controls_pick(1)
 			"tips off":
 				guide._on_panel("tips", 0)
-		guide._lesson_frame(STEP)
-		var expected := Wallet.FIRST_WIN_PAID if reason == "paid" else Wallet.FIRST_WIN_SKIPPED
+			"race", "race during replay":
+				hud.show_banner("START", Color.WHITE)
+				guide._lesson_frame(STEP)
+				_expect(guide._lesson_step == 0 and w.write_count() == writes, "lesson: a banner alone cannot retire the lesson")
+				race.race_committed.emit()
+				_expect(guide._lesson_step == -1, "lesson: the race retires the lesson at commitment")
+				hud.hide_banner()
+		guide._lesson_frame(First10.LESSON_DONE_HOLD)
+		var expected := Wallet.FIRST_WIN_PAID if reason in ["paid", "race during replay"] else Wallet.FIRST_WIN_SKIPPED
 		var saved := w._save_config()
 		_expect(hud.coach_up() == "" and guide._lesson_step == -1 and hud.lesson_step() == -1
-				and saved.get_value("intro", First10.LESSON_KEY, 0) == 1 and w.write_count() == writes + 1,
+				and guide._lesson_done_left == 0.0 and not hud._lesson_done and not hud._lesson_fx.visible
+				and not w.intro.has(LessonSteps.STEP_KEY) and saved.get_value("intro", First10.LESSON_KEY, 0) == 1
+				and w.write_count() == writes + 1,
 				"exit retires the unfinished lesson and saves it once after " + reason)
 		if reason != "tips off":
 			_expect(saved.get_value("intro", First10.FIRST_WIN_KEY, 0) == expected, "opening outcome saved after " + reason)
 		guide.free()
+		race.free()
 		jobs.free()
 		car.free()
 		hud.free()
@@ -552,7 +677,7 @@ func _chapter_skip_access() -> void:
 func _quiet_guide(w: Wallet, hud: QuietHud, director: First10.Activities) -> First10:
 	director.wallet = w
 	var ctx := First10.GameCtx.new()
-	ctx.flags = {"first10_flag": false, "autopilot": false, "show_title": true,
+	ctx.flags = {"first10_flag": false, "opening_drive": false, "autopilot": false, "show_title": true,
 			"end_card_flag": false, "first_race_flag": false, "no_hints": false}
 	ctx.hud = hud
 	ctx.wallet = w
@@ -1582,19 +1707,17 @@ func _first_win() -> void:
 	var w2 := _fresh()
 	w2.jobs["kebab"] = 1
 	_expect(not First10.first_win_due(w2), "a save with a job done skips the first win")
-	# First minute v3 (F 2026-12-14): the beats by phase. "drive": only the finger, for a car that has not
-	# moved FIRST_FINGER_IDLE s; "pickup": the arrow at once, the lure only once the player left (LURE_AWAY m
-	# from the stand, or LURE_LATEST s DRIVEN since the arrow), never for standing still or driving past.
+	# The stand objective starts in drive. Pickup text follows the phase transition.
 	var f := {"free": true, "input": false, "ordered": false, "delivered_t": -1.0, "paid": false, "phase": "drive",
 			"moved": false, "idle": 0.0, "arrow_driven": 0.0, "stand_d": 30.0}
-	_expect(First10.first_win_decide(500.0, f, {}).is_empty(), "the free drive shows nothing new (no arrow, no lure)")
+	_expect(First10.first_win_decide(0.0, f, {}) == ["stand"], "GO activates the stand objective")
+	var stand := {"stand": 0.0}
 	f["idle"] = First10.FIRST_FINGER_IDLE
-	_expect(Array(First10.first_win_decide(5.0, f, {})) == ["finger"], "the finger for a car that stood %.0f s after the card" % First10.FIRST_FINGER_IDLE)
+	_expect(First10.first_win_decide(5.0, f, stand) == ["finger"], "the finger for a car that stood %.0f s after the card" % First10.FIRST_FINGER_IDLE)
 	f["moved"] = true
-	_expect(First10.first_win_decide(5.0, f, {}).is_empty(), "no finger once the car moved")
+	_expect(First10.first_win_decide(5.0, f, stand).is_empty(), "no finger once the car moved")
 	f["phase"] = "pickup"
-	f["idle"] = 0.0
-	_expect(Array(First10.first_win_decide(9.0, f, {"finger": 1.0})) == ["stand"], "the arrow the moment the pickup step starts")
+	_expect(First10.first_win_decide(9.0, f, stand).is_empty(), "pickup keeps the existing stand beat")
 	f["idle"] = 600.0
 	_expect(First10.first_win_decide(700.0, f, {"stand": 9.0, "finger": 1.0}).is_empty(), "standing still never makes the lure (no call for a car that waits)")
 	f["stand_d"] = First10.PASS_FAR + 30.0
@@ -1614,9 +1737,9 @@ func _first_win() -> void:
 	# The phases (pure).
 	var p := {"ordered": false, "delivered_t": -1.0, "driven": First10.DRIVE_FREE_S - 0.2}
 	_expect(First10.phase_next("controls", p) == "controls" and First10.phase_next("", p) == "", "the card ends only on its buttons; an ended first minute stays ended")
-	_expect(First10.phase_next("drive", p) == "drive", "no arrow before %.0f s driven" % First10.DRIVE_FREE_S)
+	_expect(First10.phase_next("drive", p) == "drive", "no pickup text before %.0f s driven" % First10.DRIVE_FREE_S)
 	p["driven"] = First10.DRIVE_FREE_S
-	_expect(First10.phase_next("drive", p) == "pickup", "the arrow after %.0f s driven" % First10.DRIVE_FREE_S)
+	_expect(First10.phase_next("drive", p) == "pickup", "the pickup phase after %.0f s driven" % First10.DRIVE_FREE_S)
 	p["ordered"] = true
 	_expect(First10.phase_next("pickup", p) == "deliver" and First10.phase_next("drive", p) == "deliver", "the guided order on: the delivery step")
 	p["delivered_t"] = 50.0
@@ -1880,11 +2003,10 @@ func _janusz_side_offer() -> void:
 
 ## A saved choice beat leaves one staging retry, with the same side ticket if Janusz can stop.
 func _retry_race() -> void:
-	var r := _win_rig()
+	var r := _win_rig(false, {First10.FIRST_WIN_KEY: Wallet.FIRST_WIN_PAID})
 	var g: First10 = r.g
 	var hud: ToyHud = r.hud
 	var w: Wallet = r.w
-	w.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_PAID
 	var riv := ToyRivals.new()
 	g.rivals = riv
 	var outcomes: Array[String] = []
@@ -2094,11 +2216,11 @@ func _pickup_toast() -> void:
 		g.begin()
 		g._controls_pick(0)
 		g._lesson_frame(STEP)
-		car.throttle = 1.0
+		g._on_lesson_tap(0)
 		g._lesson_frame(STEP)
-		car.throttle = 0.0
+		g._on_lesson_tap(1)
 		g._lesson_frame(STEP)
-		_expect(hud.lesson_step() == 1, "pickup: BRAKE is visible and unfinished on the free drive")
+		_expect(hud.lesson_step() == 2, "pickup: BRAKE is visible and unfinished on the free drive")
 
 		car.vel = Vector3.FORWARD * 5.0
 		car.position = ring + Vector3.BACK * (First10.STAND_SOON + 2.0)
@@ -2174,7 +2296,7 @@ func _pickup_toast() -> void:
 			for frame in ceili(Messages.CAPTION_GAP / STEP) + 1:
 				hud._frame(STEP)
 				g._lesson_frame(STEP)
-			_expect(not hud._toast_box.is_visible_in_tree() and hud.lesson_step() == 1,
+			_expect(not hud._toast_box.is_visible_in_tree() and hud.lesson_step() == 2,
 					"pickup: BRAKE returns after the instruction finishes (%s)" % approach)
 		g.free()
 		jobs.free()
@@ -2183,52 +2305,125 @@ func _pickup_toast() -> void:
 		w.free()
 
 
-func _lure_toast_and_call() -> void:
-	var w := _fresh()
-	First10.prepare_career(w)
-	var hud := Hud.new()
-	root.add_child(hud)
-	var car := Car.new()
-	root.add_child(car)
+## Exercise the production target publisher and HUD geometry as soon as GO releases the car.
+func _first_stand_headings() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1266, 585)
+	root.add_child(viewport)
+	var game := Main.new()
+	game.view = SubViewportContainer.new()
+	game.hud = Hud.new()
+	viewport.add_child(game.hud)
+	var hud := game.hud as Hud
+	game.car = Car.new()
+	viewport.add_child(game.car)
+	game.car.position = Vector3(First10.START.x, 0.0, First10.START.y)
+	game.cam = Camera3D.new()
+	game.cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	game.cam.size = 28.0
+	viewport.add_child(game.cam)
+	game.cam.make_current()
 	var jobs := Jobs.new()
-	var at := Vector3(Jobs.FIRST_STAND.x, 0.0, Jobs.FIRST_STAND.y)
-	jobs._stands.append({"at": at, "ring": at})
-	var g := _lesson_guide(w, hud, car, First10.Activities.new(), jobs)
-	var t := Tajny.new()
-	var dialogue := Dialogue.new()
-	root.add_child(dialogue)
-	t.dialogue_node = dialogue
-	t.hud = hud
-	t.wallet = w
-	t.active = true
-	t.start_blocker = func() -> String: return ""
-	g.link_tajny(t)
-	g.begin()
-	g._controls_pick(0)
-	g._to_phase("pickup")
-	g._fire("stand")
-	car.position = at + Vector3.RIGHT * (First10.LURE_AWAY + 1.0)
-	g._first_win_tick({"free": true})
-	hud._relayout()
-	var words := FirstSteps.words("fm_wait")
-	_expect(g.fired.has("lure") and g.phase == "" and hud._toast_box.is_visible_in_tree()
-			and hud._toast.text == Lang.pick(str(words[0]), str(words[1])), "the lure toast is visible as soon as pickup ends")
-	for half_second in ceili(Tajny.AFTER_WIN * 2.0):
-		t.win_call_tick()
-	_expect(t.idle() and not hud.call_showing(), "the call waits while the lure toast is showing")
-	for frame in 60:
-		hud._frame(0.25)
-	_expect(not hud._toast_box.is_visible_in_tree() and hud.call_attention_ok(), "the lure toast expires and frees the reading slot")
-	for half_second in ceili(Tajny.AFTER_WIN * 2.0):
-		t.win_call_tick()
-	_expect(t.phase == Tajny.Phase.RING and hud.call_showing(), "Kebabulo rings after the lure toast expires")
-	g.free()
-	t.free()
-	dialogue.free()
+	var ring := Vector3(Jobs.FIRST_STAND.x, 0.0, Jobs.FIRST_STAND.y)
+	jobs._stands.append({"at": ring, "ring": ring})
+	var arrow_was := Access.arrow
+	Access.arrow = Access.ARROW_DIRECTION
+	for yaw: float in [0.0, PI * 0.5, PI, PI * 1.5]:
+		var w := _fresh()
+		First10.prepare_career(w)
+		game.wallet = w
+		var g := _lesson_guide(w, hud, game.car, game.activities, jobs)
+		game.first10 = g
+		var stand_beats: Array[float] = []
+		g.beat.connect(func(id: String, _how: String, at: float) -> void:
+			if id == "stand":
+				stand_beats.append(at))
+		g.begin()
+		game.car.rotation.y = yaw
+		var forward := -game.car.basis.z
+		var focus := game.car.position + forward * 8.0
+		game.cam.look_at_from_position(focus - forward * 40.0 + Vector3.UP * 24.0, focus)
+		g.card_pressed(0)
+		g._lesson_frame(STEP)
+		game._show_target()
+		hud._relayout()
+		var edge := hud.edge_pointer()
+		var pin: bool = hud._target_visible and hud._pin_shown(hud._target_inside())
+		var edge_visible: bool = not edge.is_empty() and (edge["bounds"] as Rect2).has_area()
+		_expect(hud.markers.destination == Vector2(ring.x, ring.z) and (pin or edge_visible),
+				"GO heading %.0f° publishes the stand's map destination and lays out a pin or edge pointer" % rad_to_deg(yaw))
+		_expect(hud.lesson_step() == 0 and g._pickup_toast_id == "" and stand_beats == [0.0],
+				"GO heading %.0f° shares the screen with GAS, fires one stand beat and holds the pickup text" % rad_to_deg(yaw))
+		Access.arrow = Access.ARROW_OFF
+		_expect(hud.edge_pointer().is_empty(), "the first stand respects edge arrows off")
+		Access.arrow = Access.ARROW_DIRECTION
+		g.free()
+		w.free()
+	Access.arrow = arrow_was
 	jobs.free()
-	car.free()
-	hud.free()
-	w.free()
+	game.view.free()
+	game.free()
+	viewport.free()
+
+
+func _first_stand_escape() -> void:
+	var saved := {"opening_rules": 1, "tajny_owed": 1}
+	var r := _win_rig(false, saved)
+	var g: First10 = r.g
+	var jobs: Jobs = r.jobs
+	var w: Wallet = r.w
+	var hud: ToyHud = r.hud
+	var car := CharacterBody3D.new()
+	r.car = car
+	root.add_child(car)
+	g.car = car
+	g._lesson_step = 0
+	var tajny := Tajny.new()
+	tajny.wallet = w
+	tajny.active = true
+	g.link_tajny(tajny)
+	g.card_pressed(0)
+	car.velocity = Vector3.RIGHT * 5.0
+	var ring := jobs.stand_ring(jobs.first_stand())
+	car.position = ring + Vector3.RIGHT * (First10.LURE_AWAY - 1.0)
+	_win_clock(g, First10.TICK)
+	_expect(g.first_win_waits() and g.phase == "drive" and g._lesson_step == 0,
+			"399 m during the unfinished lesson stays in drive")
+	car.position = ring + Vector3.RIGHT * First10.LURE_AWAY
+	_win_clock(g, 2.0 * First10.TICK)
+	_expect(w.intro.get(First10.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and jobs.pinned == -1
+			and not g.hint_shown() and hud.toasts.is_empty(),
+			"400 m during the unfinished lesson retires the first stand objective and order quietly")
+	_expect(w.keep.has(Tajny.WIN_CALL_KEY) and not tajny._receipt_open,
+			"the drive-away exit queues Kebabulo's invitation without a receipt")
+	tajny.free()
+	_win_free(r)
+
+
+func _first_stand_timeout() -> void:
+	var r := _win_rig(false, {"opening_rules": 1, "tajny_owed": 1})
+	var g: First10 = r.g
+	var w: Wallet = r.w
+	var car := CharacterBody3D.new()
+	r.car = car
+	root.add_child(car)
+	g.car = car
+	car.position = Vector3(First10.START.x, 0.0, First10.START.y)
+	car.velocity = Vector3.FORWARD * 5.0
+	g.card_pressed(0)
+	g._lesson_step = 1
+	_win_clock(g, First10.LURE_LATEST + First10.DRIVE_FREE_S + 1.0)
+	_expect(g.first_win_waits() and g._arrow_driven == 0.0 and g.hint_shown(),
+			"more than 90 s of driving with a live lesson spends none of the drop clock")
+	g._end_lesson("skipped")
+	var ticks := roundi(First10.LURE_LATEST / First10.TICK)
+	for _tick in ticks - 1:
+		g.tick()
+	_expect(g.first_win_waits(), "a tick short of 90 s of driving without the lesson keeps the order")
+	g.tick()
+	_expect(w.intro.get(First10.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and r.jobs.pinned == -1,
+			"90 s of driving without a live lesson skips and retires the order")
+	_win_free(r)
 
 
 ## First minute v3 (F 2026-12-14, doc "First minute v3", every-case table): the real director on a
@@ -2253,7 +2448,7 @@ func _first_minute() -> void:
 	hud.hide_card()  # something else took the card down
 	_win_clock(g, 701.0)
 	_expect(hud.card_is(g), "the controls card comes back when something else took it down")
-	# JEDŹMY!, parked: the finger after FIRST_FINGER_IDLE s, nothing else, for 180 s.
+	# JEDŹMY!, parked: the objective stays live and the finger waits for FIRST_FINGER_IDLE.
 	g.card_pressed(0)
 	_expect(g.phase == "drive" and not g.holds_car() and hud.card == "", "JEDŹMY!: the free drive, the car let go, the card gone")
 	_win_clock(g, 701.0 + First10.FIRST_FINGER_IDLE - 0.5)
@@ -2261,16 +2456,17 @@ func _first_minute() -> void:
 	_win_clock(g, 701.0 + First10.FIRST_FINGER_IDLE + 0.3)
 	_expect(hud.finger, "the finger after %.0f s standing" % First10.FIRST_FINGER_IDLE)
 	_win_clock(g, 900.0)
-	_expect(g.phase == "drive" and not g.hint_shown() and jobs.first_hold and g.first_win_waits() and hud.toasts.is_empty(),
-			"parked after JEDŹMY! for 3 min: no arrow, no lure, no call, the stands held (%s)" % [hud.toasts])
-	# Driving away from the stand: the arrow after DRIVE_FREE_S s driven, not before.
+	_expect(g.phase == "drive" and g.hint_shown() and not jobs.first_hold and jobs.first_only
+			and g.first_win_waits() and hud.toasts.is_empty(),
+			"parked after JEDŹMY! for 3 min: objective and ring live, no pickup text or lure (%s)" % [hud.toasts])
+	# Driving away from the stand delays the pickup instruction.
 	car.position = Vector3(First10.START.x, 0.0, First10.START.y + 40.0)  # behind the start: never closing
 	car.velocity = Vector3(0, 0, 6.0)
 	_win_clock(g, 900.0 + First10.DRIVE_FREE_S - 0.6)
-	_expect(g.phase == "drive" and not g.hint_shown(), "no arrow before %.0f s driven" % First10.DRIVE_FREE_S)
+	_expect(g.phase == "drive" and g.hint_shown() and hud.toasts.is_empty(), "no pickup text before %.0f s driven" % First10.DRIVE_FREE_S)
 	_win_clock(g, 900.0 + First10.DRIVE_FREE_S + 0.4)
 	_expect(g.phase == "pickup" and g.hint_shown() and g.hint_word == "KEBAB" and not jobs.first_hold and jobs.first_only,
-			"%.0f s driven: the arrow to the first stand, its ring live, only it takes the car" % First10.DRIVE_FREE_S)
+			"%.0f s driven: pickup text with the existing stand objective and ring" % First10.DRIVE_FREE_S)
 	_expect(hud.toasts.size() == 1 and hud.toasts[0] == str(FirstSteps.words("fm_pickup")[0]), "one line: %s" % [hud.toasts])
 	for line: String in hud.toasts + hud.toasts_en:
 		_expect(line.split(" ").size() <= 6, "the pickup line is short: %s" % line)
@@ -2282,7 +2478,7 @@ func _first_minute() -> void:
 	jobs.first_delivery_started.emit()
 	_expect(g.phase == "deliver" and not g.hint_shown() and not hud.card_is(g), "instant handover retires pickup without a second choice")
 	_win_free(r)
-	# Driving up to the stand: the arrow comes early, within STAND_SOON m and closing.
+	# Driving up to the stand: the pickup text comes early, within STAND_SOON m and closing.
 	r = _win_rig(false)
 	g = r["g"]
 	car = CharacterBody3D.new()
@@ -2298,10 +2494,10 @@ func _first_minute() -> void:
 	g.card_pressed(0)
 	_win_clock(g, 1.0)
 	_expect(drive_at == [0.0], "pressing JEDŹMY! at session start begins free drive at 0.0 s")
-	_expect(g.phase == "drive", "driving off from the start: still the free drive")
+	_expect(g.phase == "drive" and g.assist_at() == ring, "driving off from the start: free drive with stand assist")
 	car.position = ring + Vector3(0, 0, First10.STAND_SOON - 2.0)
 	_win_clock(g, 1.4)
-	_expect(g.phase == "pickup" and g.hint_shown(), "closing within %.0f m of the stand: the arrow now, not after %.0f s (Astra review F01)" % [First10.STAND_SOON, First10.DRIVE_FREE_S])
+	_expect(g.phase == "pickup" and g.hint_shown(), "closing within %.0f m of the stand: pickup text now, before %.0f s (Astra review F01)" % [First10.STAND_SOON, First10.DRIVE_FREE_S])
 	_expect(g.assist_at() == ring, "the stop assist takes the first stand's ring in the pickup step")
 	_win_free(r)
 	# Astra round 2 R12, R06: no friend or rescue call into the unfinished lesson; a dropped guided order
@@ -2330,22 +2526,29 @@ func _first_minute() -> void:
 	g.missions = null
 	ms.free()
 	_win_free(r)
-	# Continue with a fresh Jobs instance. Only the saved outcome can restore its short order.
+	# Continue a governed career with a fresh Jobs instance. The skipped outcome is final.
+	saved["opening_rules"] = 1
 	r = _win_rig(false, saved)
 	g = r["g"]
 	jobs = r["jobs"]
 	hud = r["hud"]
-	_expect(jobs.pinned == jobs.first_stand() and not jobs.first_guided and not jobs.first_only and not jobs.first_hold,
-			"continue after a dropped opening order: the stand keeps the short order with its ticket")
+	_expect(jobs.pinned == -1 and not g.hint_shown() and not jobs.first_guided and not jobs.first_only and not jobs.first_hold,
+			"continue after a dropped production order: the stand has no short order or objective")
 	_expect(not g.first_win_waits() and not g.guided() and hud.card == "",
 			"continue after a dropped opening order: the lesson does not restart or hold calls")
+	var resumed_car := CharacterBody3D.new()
+	root.add_child(resumed_car)
+	r.car = resumed_car
+	g.car = resumed_car
+	_win_clock(g, First10.WHAT_NEXT + First10.TICK)
+	_expect(not g.hint_shown(), "the automatic First Steps reminder does not restore the skipped stand objective")
 	_win_free(r)
 	r = _win_rig(false, saved, {"race": 1})
 	jobs = r["jobs"]
 	_expect(jobs.pinned == -1, "a saved first success clears the need to restore the opening order")
 	_win_free(r)
-	# ZNAM GRĘ: skipped at once, the tour over, the short order asks again, HELI locked, the call may come.
-	r = _win_rig(false)
+	# ZNAM GRĘ: retire the short order, open the phone and keep flight locked.
+	r = _win_rig(false, {"opening_rules": 1, "tajny_owed": 1})
 	g = r["g"]
 	jobs = r["jobs"]
 	hud = r["hud"]
@@ -2353,8 +2556,9 @@ func _first_minute() -> void:
 	g.card_pressed(1)
 	_expect(w.intro.get(First10.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and not g.first_win_waits() and not g.guided(),
 			"ZNAM GRĘ: the first win ends skipped, so Kebabulo may call")
-	_expect(not jobs.first_hold and not jobs.first_only and not jobs.first_guided and not hud.vehicle_shown and hud.card == "",
-			"ZNAM GRĘ: the stands free, the short order asks with its ticket, HELI locked, no card")
+	_expect(jobs.pinned == -1 and not jobs.first_hold and not jobs.first_only and not jobs.first_guided
+			and hud.vehicle_shown and not First10.heli_available(w) and hud.card == "" and hud.toasts.is_empty(),
+			"ZNAM GRĘ: ordinary stands, phone open, flight locked and no closing toast")
 	_expect(g.phase == "" and not g.holds_car(), "ZNAM GRĘ: the car is let go")
 	_win_free(r)
 	# Pure: the controls line per input, every one short.

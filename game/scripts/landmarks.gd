@@ -1987,6 +1987,9 @@ const INFO := {
 	"mdm": ["MDM",
 			"Marszałkowska Dzielnica Mieszkaniowa, socrealizm z lat 1950–1952.",
 			"The socialist-realist housing district of 1950–1952."],
+	"mdm_wyzwolenia": ["Osiedle Latawiec (Al. Wyzwolenia)",
+			"Ceglane piętra nad kremowymi podcieniami i arkadowymi bramami wzdłuż alei Wyzwolenia.",
+			"Brick-red upper storeys over cream rusticated bases, throat arcades and monumental archways along Aleja Wyzwolenia."],
 	"church_sw_marcin": ["Kościół św. Marcina", "Kościół przy Piwnej na Starym Mieście.", "A church on Piwna, in the Old Town."],
 	"church_kapucyni": ["Kościół Kapucynów", "Barokowy kościół Przemienienia Pańskiego na Miodowej.", "The baroque Church of the Transfiguration on Miodowa."],
 	"church_niepokalanego": ["Kościół Niepokalanego Poczęcia NMP", "Mały klasycystyczny kościół Res Sacra Miser przy Krakowskim Przedmieściu.", "The small classicist Res Sacra Miser church on Krakowskie Przedmieście."],
@@ -2465,6 +2468,7 @@ func _find_sites() -> void:
 					sites[-1]["terraces"] = _run(&"_find_terraces", [t["terraces"]])
 	_run(&"_find_muzeum", [])
 	_run(&"_find_mdm", [])
+	_run(&"_find_mdm_wyzwolenia", [])
 	_run(&"_find_skins", [])
 	_run(&"_find_vizja_park", [])
 	_run(&"_find_architektura_garden", [])
@@ -2497,6 +2501,7 @@ func _find_sites() -> void:
 	_run(&"_find_dom_partii", [])
 	_run(&"_find_ns4a", [])
 	_run(&"_find_nowy_swiat15", [])
+	_run(&"_find_kossakowski", [])
 	_run(&"_find_aleje28", [])
 	_run(&"_find_eon41", [])
 	_run(&"_find_asp37", [])
@@ -2629,6 +2634,8 @@ func _find_sites() -> void:
 	_run(&"_find_schodki_wisla", [])
 	# Punkt widokowy (2026-12-11, spec docs/landmarks/specs/punkt_widokowy.md): the stepped viewing plaza.
 	_run(&"_find_punkt_widokowy", [])
+	# Pawilon 512 (2026-12-18, spec docs/landmarks/specs/pawilon_512.md): the rammed-earth riverside pavilion.
+	_run(&"_find_pawilon_512", [])
 	# The boulevards, phase C (2026-11-19): the dance pavilion with Palomka, the bar barges.
 	_run(&"_find_pawilon_tanca", [])
 	_run(&"_find_zachodni_brzezek", [])
@@ -3050,7 +3057,7 @@ func _find_sites() -> void:
 	# Aleje Ujazdowskie 47 (F's photos, 2026-11-06): no landmark, LoD2's mass, the front is ours.
 	_add_site("ujazdowskie47", [_pts(U47_OUTLINE)])
 	if not sites.is_empty() and sites[-1]["key"] == "ujazdowskie47":
-		sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": U47_WALL, "roof": Color("#5f6264")}
+		sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": U47_WALL, "roof": Color("#6d6f70")}
 		sites[-1]["quiet"] = true
 	# Centrum Marszałkowska (F's photos, 2026-11-08): the stepped glass office on the corner.
 	_run(&"_find_cmarsz", [])
@@ -3203,6 +3210,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_dom_partii", [s])
 			"nowy_swiat15":
 				_run(&"_build_nowy_swiat15", [s])
+			"kossakowski":
+				_run(&"_build_kossakowski", [s])
 			"aleje28":
 				_run(&"_build_aleje28", [s])
 			"ns4a":
@@ -4190,6 +4199,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"punkt_widokowy":
 				_id = 0  # a ground-level plaza: no card, not on the picking grid
 				_run(&"_build_punkt_widokowy", [s])
+			"pawilon_512":
+				_id = 0  # riverside pavilion: no card, not on the picking grid
+				_run(&"_build_pawilon_512", [s])
 			"pawilon_tanca":
 				_run(&"_build_pawilon_tanca", [s])
 			"zachodni_brzezek":
@@ -4340,6 +4352,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_dworzec_wodny", [s])
 			"mdm":
 				_run(&"_build_mdm", [s])
+			"mdm_wyzwolenia":
+				_run(&"_build_mdm_wyzwolenia", [s])
 			"vitkac":
 				_run(&"_build_vitkac", [s])
 			"jablkowscy":

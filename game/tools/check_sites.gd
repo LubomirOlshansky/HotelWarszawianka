@@ -300,7 +300,9 @@ func _initialize() -> void:
 	_check_skins(marks, data)
 	_check_block_overlaps(marks)
 	_check_boats(marks, data)
+	_check_roof_props(marks, data, map)
 	_check_baseline(marks)
+	_check_address_anchors(marks)
 	map.free()
 	if problems.is_empty():
 		print("check_sites: OK")
@@ -355,6 +357,35 @@ func _check_baseline(marks) -> void:
 		print("check_sites: baseline-add wrote %d new keys" % fresh.size())
 	elif not fresh.is_empty():
 		print("check_sites: note: %d sites not in site_keys.txt yet (run with -- --baseline-add): %s" % [fresh.size(), ", ".join(fresh.slice(0, 8))])
+
+
+## Houses that carry a street address stand on that address's parcel (F, 2026-12-18: a reel patch glued
+## Apteka Ujazdowska, Al. Ujazdowskie 47, onto Pod Gigantami, Al. Ujazdowskie 24, on the other side of
+## the avenue). key -> [x, z, tolerance m, evidence]. The two stand 60 m apart, one each side of the avenue.
+const ADDRESS_ANCHORS := {
+	"ujazdowskie47": [-80.0, 782.0, 18.0, "Al. Ujazdowskie 47: Street View of June 2026 from the pano at (-46.4, 780.9) looking west shows the door plate 47 and the pharmacy arches here"],
+	"gigantami": [-12.0, 776.0, 24.0, "Kamienica Pod Gigantami (Al. Ujazdowskie 24), east side of the avenue, OSM landmark outline"],
+}
+
+
+func _check_address_anchors(marks) -> void:
+	var centres := {}
+	for key: String in ADDRESS_ANCHORS:
+		var found := false
+		for s: Dictionary in marks.sites:
+			if s["key"] != key:
+				continue
+			found = true
+			var c := _ring_centre(s["zone"])
+			centres[key] = c
+			var a: Array = ADDRESS_ANCHORS[key]
+			var want := Vector2(float(a[0]), float(a[1]))
+			_expect_ok(c.distance_to(want) <= float(a[2]),
+					"site '%s' centre %.1f, %.1f is %.0f m from its address (%.1f, %.1f; %s)" % [key, c.x, c.y, c.distance_to(want), want.x, want.y, a[3]])
+		_expect_ok(found, "address anchor site '%s' does not exist" % key)
+	if centres.has("ujazdowskie47") and centres.has("gigantami"):
+		_expect_ok((centres["ujazdowskie47"] as Vector2).distance_to(centres["gigantami"]) > 40.0,
+				"ujazdowskie47 and gigantami stand on one parcel: they are opposite houses, 60 m apart")
 
 
 func _expect_ok(cond: bool, msg: String) -> void:
@@ -2540,6 +2571,47 @@ func _check_suburban_hall(marks, data: Dictionary) -> void:
 			var outside := Rect2(cut[0], cut[1], cut[2] - cut[0], cut[3] - cut[1])
 			if box.intersects(outside):
 				problems.append("wschodnia_podm: the suburban hall reaches the north-east map cut")
+
+
+## Sites with a walkable roof deck (2026-12-18, PR 1688 follow-up): the map's street props (benches, bins,
+## bike racks, lamps, columns, shelters, signals, parked cars) never stand inside such a site's outline, so none
+## ends up on the grass roof. The owner is the object audit's P1 rule (tools/object_fixes.py, "inside a
+## building or landmark"), which already drops them from centrum.json; this guards that it stays true for the
+## site's outline. Props baked only into sector files (street details) are checked by check_city_zfight.
+const ROOF_DECK_SITES := ["pawilon_512"]
+const ROOF_PROP_STRIDE := {"lamps": 2, "signals": 3, "benches": 3, "bins": 3, "bikes": 3, "columns": 3, "shelters": 3, "parked": 4}
+
+
+func _check_roof_props(marks, data: Dictionary, map: Fakes.BuilderMap) -> void:
+	for s: Dictionary in marks.sites:
+		if not ROOF_DECK_SITES.has(str(s["key"])):
+			continue
+		# The roof is flush with the park's lawn (PR 1688 audit): a car may drive onto it from the park, so no
+		# car wall stands on the inland edge (the line x - z = 1256 of pawilon_512's outline), only the river
+		# face and the ends. The site is built alone on the stub map and its car walls read.
+		marks.st = Recorder.new()
+		var from := map._wall_faces.size()
+		marks._run(&"_build_" + StringName(str(s["key"])), [s])
+		var walls := (map._wall_faces.size() - from) / 6
+		if walls < 4:
+			problems.append("%s: %d car walls (the river face and the ends need some)" % [s["key"], walls])
+		for f in range(from, map._wall_faces.size() - 2, 3):
+			var on_edge := true
+			for v in 3:
+				var q: Vector3 = map._wall_faces[f + v]
+				if absf((q.x - q.z) - 1256.0) > 0.35:
+					on_edge = false
+			if on_edge:
+				problems.append("%s: a car wall stands on the roof's inland edge (an invisible wall at the lawn)" % s["key"])
+				break
+		for ring: PackedVector2Array in s["zone"]:
+			for key: String in ROOF_PROP_STRIDE:
+				var list: Array = data.get(key, [])
+				var st: int = ROOF_PROP_STRIDE[key]
+				for i in range(0, list.size() - st + 1, st):
+					if Geometry2D.is_point_in_polygon(Vector2(float(list[i]), float(list[i + 1])), ring):
+						problems.append("%s: a map %s at (%.1f, %.1f) stands on the roof deck" % [
+								s["key"], key, float(list[i]), float(list[i + 1])])
 
 
 func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:

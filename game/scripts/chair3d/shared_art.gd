@@ -5,7 +5,51 @@ extends RefCounted
 ## draw calls are unchanged), each placement tinted by its colour, when the floor loads. This keeps the
 ## download small: the office alone was 680,000 stored vertices.
 
+## Where the packed art lives, and every file of it the floor draws (the lobby, the race's parts, ten
+## employees, six chairs).
+const Art := preload("res://scripts/threaded_art.gd")
+const ART := "res://art/chair3d/"
+const FILES: PackedStringArray = ["lobby", "floor", "office", "city", "dynamic", "props",
+	"rider_0", "rider_1", "rider_2", "rider_3", "rider_4", "rider_5", "rider_6", "rider_7", "rider_8", "rider_9",
+	"chair_0", "chair_1", "chair_2", "chair_3", "chair_4", "chair_5"]
+
+## Every file as a path, for threaded_art.gd.
+static var _paths := PackedStringArray()
+
+
+## Starts loading the art in the background: the game's one loader (threaded_art.gd, a worker thread, one file
+## at a time for every 3D mode together; Godot 4.7.2's Mobile renderer can deadlock while a scene loads on the
+## main thread, godotengine/godot#123060, the A56 froze on floor 38 on 2026-12-18).
+static func request_all() -> void:
+	Art.request(_files())
+
+
+## Collects the file that has finished and starts the next; returns how much of the art is in, 0..1.
+static func poll() -> float:
+	return Art.poll(_files())
+
+
+## True once every file is held (`poll` collects them).
+static func ready() -> bool:
+	return Art.ready(_files())
+
+
+## The packed scene `file` ("floor", "rider_3"): the held one; before `poll` has it, a main-thread load that
+## threaded_art.gd counts in `main_loads` (the deadlock above), so the floor never asks before it is ready.
+static func scene(file: String) -> PackedScene:
+	return Art.take(ART + file + ".scn") as PackedScene
+
+
+static func _files() -> PackedStringArray:
+	if _paths.is_empty():
+		for f in FILES:
+			_paths.append(ART + f + ".scn")
+	return _paths
+
+
 ## The stage's part `root` with its placements baked into the chunk groups; returns the placements baked.
+## Works on CPU arrays read once per prototype and colour: SurfaceTool.append_from reads its mesh back from the
+## GPU on every call, and with 20,000 placements that held the A56's main thread for 69 s (2026-12-18).
 static func bake(root: Node) -> int:
 	textures(root)
 	if not root.has_meta("shared"):
@@ -33,7 +77,8 @@ static func bake(root: Node) -> int:
 		if not groups.has(key):
 			groups[key] = []  # an Array: a packed array in a Dictionary is copied on append
 		(groups[key] as Array).append(i)
-	var tinted := {}
+	var plain := {}  # prototype -> its arrays, read from the GPU once
+	var tinted := {}  # (prototype, colour) -> its arrays with the colour multiplied in
 	var baked := 0
 	for key: Vector2i in groups:
 		var bin_name := bins[key.x]
@@ -48,29 +93,32 @@ static func bake(root: Node) -> int:
 			if c is MeshInstance3D and material_key(c.name) == mat_name:
 				target = c
 				break
-		var st := SurfaceTool.new()
+		var out := Merge.new()
 		var material: Material = null
 		if target != null and target.mesh != null and target.mesh.get_surface_count() > 0:
-			st.append_from(target.mesh, 0, Transform3D.IDENTITY)
+			out.add(target.mesh.surface_get_arrays(0), Transform3D.IDENTITY)
 			material = target.mesh.surface_get_material(0)
 		for i: int in groups[key]:
 			var p := which[i * 3]
+			var mesh := proto_mesh[p]
+			if mesh == null or mesh.get_surface_count() == 0:
+				continue
 			var colour := Color8(tint[i * 3], tint[i * 3 + 1], tint[i * 3 + 2])
 			var tk := Vector2i(p, colour.to_rgba32())
 			if not tinted.has(tk):
-				tinted[tk] = _tinted(proto_mesh[p], colour)
-			var src: Mesh = tinted[tk]
-			if src == null:
-				continue
+				if not plain.has(p):
+					plain[p] = mesh.surface_get_arrays(0)
+				tinted[tk] = _tinted(plain[p], colour)
 			if material == null:
-				material = src.surface_get_material(0)
+				material = mesh.surface_get_material(0)
 			var o := i * 12
 			var t := Transform3D(Basis(Vector3(xf[o], xf[o + 1], xf[o + 2]), Vector3(xf[o + 3], xf[o + 4], xf[o + 5]),
 				Vector3(xf[o + 6], xf[o + 7], xf[o + 8])), Vector3(xf[o + 9], xf[o + 10], xf[o + 11]))
-			st.append_from(src, 0, t)
+			out.add(tinted[tk], t)
 			baked += 1
-		var mesh := st.commit(null, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
-		if mesh.get_surface_count() > 0:
+		var mesh := ArrayMesh.new()
+		if out.vertices.size() > 0:
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out.arrays(), [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 			mesh.surface_set_material(0, material)
 		if target == null:
 			target = MeshInstance3D.new()
@@ -79,6 +127,75 @@ static func bake(root: Node) -> int:
 		target.mesh = mesh
 	protos_node.queue_free()
 	return baked
+
+
+## Surfaces joined on the CPU: positions moved by a native array transform, normals by the inverse
+## transpose (most placements are scaled boxes: SurfaceTool's plain basis turned about one normal in eleven
+## wrong), indices offset. Tangents are left out (no Circle Back material has a normal map).
+class Merge:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	var _any_uv := false
+
+	func add(a: Array, t: Transform3D) -> void:
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var base := vertices.size()
+		var n := v.size()
+		vertices.append_array(t * v)
+		if a[Mesh.ARRAY_NORMAL] is PackedVector3Array and (a[Mesh.ARRAY_NORMAL] as PackedVector3Array).size() == n:
+			var turn := Transform3D(t.basis.inverse().transposed(), Vector3.ZERO)
+			normals.append_array(turn * (a[Mesh.ARRAY_NORMAL] as PackedVector3Array))
+		else:
+			_pad_normals(n)
+		var c: Variant = a[Mesh.ARRAY_COLOR]
+		if c is PackedColorArray and (c as PackedColorArray).size() == n:
+			colors.append_array(c)
+		else:
+			var white := PackedColorArray()
+			white.resize(n)
+			white.fill(Color.WHITE)
+			colors.append_array(white)
+		var uv: Variant = a[Mesh.ARRAY_TEX_UV]
+		if uv is PackedVector2Array and (uv as PackedVector2Array).size() == n:
+			uvs.append_array(uv)
+			_any_uv = true
+		else:
+			var zero := PackedVector2Array()
+			zero.resize(n)
+			uvs.append_array(zero)
+		var idx: Variant = a[Mesh.ARRAY_INDEX]
+		var at := indices.size()
+		if idx is PackedInt32Array and not (idx as PackedInt32Array).is_empty():
+			var list: PackedInt32Array = idx
+			indices.resize(at + list.size())
+			for k in list.size():
+				indices[at + k] = list[k] + base
+		else:
+			indices.resize(at + n)
+			for k in n:
+				indices[at + k] = base + k
+
+	func _pad_normals(n: int) -> void:
+		var up := PackedVector3Array()
+		up.resize(n)
+		up.fill(Vector3.UP)
+		normals.append_array(up)
+
+	func arrays() -> Array:
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = vertices
+		for i in normals.size():
+			normals[i] = normals[i].normalized()
+		a[Mesh.ARRAY_NORMAL] = normals
+		a[Mesh.ARRAY_COLOR] = colors
+		if _any_uv:
+			a[Mesh.ARRAY_TEX_UV] = uvs
+		a[Mesh.ARRAY_INDEX] = indices
+		return a
 
 
 ## The part's textures, kept as WebP bytes in the scene's meta "webp" and named by index in each material's
@@ -114,11 +231,9 @@ static func material_key(node_name: String) -> String:
 	return m.get_string(1) if m != null else node_name
 
 
-## The prototype with every vertex colour multiplied by `colour` (the reference's instance colour).
-static func _tinted(mesh: Mesh, colour: Color) -> Mesh:
-	if mesh == null or mesh.get_surface_count() == 0:
-		return null
-	var arrays := mesh.surface_get_arrays(0)
+## The prototype's arrays with every vertex colour multiplied by `colour` (the reference's instance colour).
+static func _tinted(arrays: Array, colour: Color) -> Array:
+	var out_arrays := arrays.duplicate()
 	var cols: Variant = arrays[Mesh.ARRAY_COLOR]
 	var n: int = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	var out := PackedColorArray()
@@ -126,8 +241,5 @@ static func _tinted(mesh: Mesh, colour: Color) -> Mesh:
 	for i in n:
 		var c: Color = (cols as PackedColorArray)[i] if cols is PackedColorArray else Color.WHITE
 		out[i] = Color(c.r * colour.r, c.g * colour.g, c.b * colour.b, c.a)
-	arrays[Mesh.ARRAY_COLOR] = out
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	m.surface_set_material(0, mesh.surface_get_material(0))
-	return m
+	out_arrays[Mesh.ARRAY_COLOR] = out
+	return out_arrays

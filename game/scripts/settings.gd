@@ -126,6 +126,10 @@ var test_device := false
 ## story PR 2 (F: "Tajny klient ON for everyone"), saved under "tajny_on" so an older file's "tajny"
 ## off (the old default) does not keep it off.
 var tajny := true
+## The 3D padel court beside the pixel one (padel_door.gd offers_3d), DEV → "Padel 3D": AUTO (-1, on
+## where the graphics run at High or better, the pixel match alone on weaker phones), 0 off, 1 on.
+## Saved as "padel_3d_mode" so the old on/off key (off by default) does not hold it off.
+var padel_3d := AUTO
 var promo_shots := PackedStringArray()
 ## Loop 2e: main.gd STYLES (Sharp, Fine, Clean, Chunky). The Retro filter setting (key display/vhs) was removed
 ## 2026-11-22 (F: it did not work on phones); an old file that still has the key is simply not read.
@@ -297,6 +301,7 @@ func load_file() -> void:
 	promo = bool(cfg.get_value("debug", "promo", promo))
 	test_device = bool(cfg.get_value("debug", "test_device", test_device))
 	tajny = bool(cfg.get_value("debug", "tajny_on", tajny))
+	padel_3d = clampi(int(cfg.get_value("debug", "padel_3d_mode", 1 if bool(cfg.get_value("debug", "padel_3d", false)) else AUTO)), AUTO, 1)
 	promo_shots = PackedStringArray(cfg.get_value("debug", "promo_shots", promo_shots))
 	zone_cap = bool(cfg.get_value("game", "zone_cap", zone_cap))
 	if cfg.has_section_key("game", "character"):
@@ -378,6 +383,7 @@ func save() -> void:
 	cfg.set_value("debug", "promo", promo)
 	cfg.set_value("debug", "test_device", test_device)
 	cfg.set_value("debug", "tajny_on", tajny)
+	cfg.set_value("debug", "padel_3d_mode", padel_3d)
 	cfg.set_value("debug", "promo_shots", promo_shots)
 	cfg.set_value("game", "zone_cap", zone_cap)
 	cfg.set_value("game", "handling", handling)

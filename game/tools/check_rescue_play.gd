@@ -112,7 +112,7 @@ class RescueMap extends Fakes.FlatMap:
 class RescueMessages extends RefCounted:
 	var calls := 0
 
-	func call_rang(_card := true) -> void:  # messages.gd's (the pill passes false)
+	func call_rang(_card := true, _origin := 0) -> void:  # messages.gd's (the pill passes false)
 		calls += 1
 
 
@@ -149,8 +149,8 @@ class RescueHud extends Fakes.Hud:
 		super.toast(a, b, _priority, objective_id)
 		record.append("toast %s | %s | %s" % [a, b, snap()])
 
-	func show_call(who: String, about: String, a: Color, be := "", f := "", btn := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"])) -> void:
-		super.show_call(who, about, a, be, f, btn)
+	func show_call(who: String, about: String, a: Color, be := "", f := "", btn := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"]), _origin := 0) -> void:
+		super.show_call(who, about, a, be, f, btn, _origin)
 		messages.call_rang()  # hud.gd's show_call tells the message director itself
 		record.append("call %s | %s | %s | %s" % [who, about, be, snap()])
 

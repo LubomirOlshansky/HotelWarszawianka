@@ -47,6 +47,8 @@ func _init() -> void:
 		if FileAccess.file_exists(inst):
 			_keep_placements(root, inst)
 		_webp_textures(root)
+		if f.get_basename() == "city":
+			fogless(root)
 		for n in root.find_children("*", "", true, false):
 			n.owner = root
 		var packed := PackedScene.new()
@@ -59,6 +61,17 @@ func _init() -> void:
 			bad += 1
 	print("pack_chair3d_art: OK" if bad == 0 else "pack_chair3d_art: FAIL %d" % bad)
 	quit(0 if bad == 0 else 1)
+
+
+## The skyline's materials with fog off, packed so (the reference's city ignores the office fog): switched
+## at run time, each would make a new shader on the main thread, where Godot 4.7.2 can deadlock
+## (shared_art.gd `request_all`).
+static func fogless(root: Node) -> void:
+	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		for i in m.mesh.get_surface_count():
+			var mat := m.mesh.surface_get_material(i) as BaseMaterial3D
+			if mat != null:
+				mat.disable_fog = true
 
 
 ## The employee alone: a `seat` holding the occupant joints (with their local frames) and the stand-in.

@@ -232,6 +232,8 @@ func _solar_motion() -> void:
 	root.add_child(t)
 	root.add_child(sun)
 	t.setup(Environment.new(), sun, ShaderMaterial.new(), -50.0)
+	_expect(sun.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF,
+			"physics interpolation would turn the rendered sun between steps")
 	var fixed := sun.rotation_degrees
 	t._frame(0.5)
 	_expect(sun.rotation_degrees == fixed, "a fixed Day look moved")
@@ -240,12 +242,34 @@ func _solar_motion() -> void:
 	var azimuth := t.sun_azimuth
 	var tick := t._look_every
 	var end := _angles(t._look_for(t._solar_at(t.now_utc() + tick * t.speed)))
-	for i in range(1, 5):
-		t._frame(tick * 0.25)
-		_expect(sun.rotation_degrees.distance_to(start.lerp(end, i * 0.25)) < 0.001,
-				"sun missed quarter %d of the solar tick" % i)
-		if i < 4:
+	var frames := 64
+	var hold := rad_to_deg(t.hold_angle())
+	var map_size := t.shadow_map_size
+	for size: int in [1024, 2048, 4096, 8192]:
+		t.shadow_map_size = size
+		_expect(rad_to_deg(t.hold_angle()) <= TimeOfDay.SUN_HOLD_MAX_DEG + 0.0001,
+				"the sun's hold on a %d map lets a shadow edge hop more than the ceiling" % size)
+	t.shadow_map_size = map_size
+	var frame_motion := start.distance_to(end) / frames
+	var moved := 0
+	var biggest_step := 0.0
+	for i in range(1, frames + 1):
+		var previous := sun.rotation_degrees
+		t._frame(tick / frames)
+		var step := sun.rotation_degrees.distance_to(previous)
+		if step > 0.001:
+			moved += 1
+			biggest_step = maxf(biggest_step, step)
+		_expect(sun.rotation_degrees.distance_to(start.lerp(end, float(i) / frames)) <= hold + 0.001,
+				"sun fell more than its hold behind the predicted direction on frame %d" % i)
+		if i < frames:
 			_expect(t.sun_azimuth == azimuth, "predicted azimuth leaked into the published look")
+	# The sun turns once per hold it covers, never on every frame (each turn redraws the shadow map).
+	var turns := int(start.distance_to(end) / hold)
+	_expect(moved >= maxi(turns - 1, 1) and moved <= turns + 1 and moved < frames / 2,
+			"sun turned on %d of %d frames during one solar tick (%d holds)" % [moved, frames, turns])
+	_expect(biggest_step <= hold + frame_motion + 0.001, "sun stepped too far at normal frame rate")
+	print("solar motion: %d/%d frames turned, largest step %.3f degrees" % [moved, frames, biggest_step])
 	_expect(t.sun_azimuth != azimuth and start.distance_to(end) > 0.01, "solar tick failed to advance")
 	t._frame(tick * 0.8)
 	t._frame(tick * 0.4)

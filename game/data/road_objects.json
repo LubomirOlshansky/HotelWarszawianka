@@ -621,6 +621,16 @@
     }
   },
   "items": {
+    "barrier:wall:-96:572": [
+      "REMOVE",
+      "",
+      "plac3krzyzy-stairs"
+    ],
+    "barrier:wall:-110:576": [
+      "REMOVE",
+      "",
+      "plac3krzyzy-stairs"
+    ],
     "barrier:fence:-1024:-64": [
       "RETEXTURE",
       "tram_railing",
