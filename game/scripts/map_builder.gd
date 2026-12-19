@@ -14118,35 +14118,39 @@ func _place_mdm_candelabras(heads: Array[Transform3D], glows: Array[Color]) -> v
 func _mdm_candelabra_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stone := Color("#a59b88")
-	var iron := Color("#34483f")
+	# Warm Radków sandstone plinth & fluted shaft with darker granite lower steps and patinated
+	# verdigris-green iron crown + 8 tall cylindrical lanterns (ZTXz_h090/h135/h180, F's night photo).
+	var step_stone := Color("#9d9074")
+	var stone := Color("#c6b692")
+	var shaft := Color("#cfc09d")
+	var iron := Color("#2f5946")
 	var o := Vector3.ZERO
-	_fixture_course(st, o, -0.16, 0.18, CANDELABRA_PLINTH, CANDELABRA_PLINTH, 8, stone, true)
-	_fixture_course(st, o, 0.18, 0.38, 2.31, 2.31, 8, stone, true)
-	_fixture_course(st, o, 0.38, 0.64, 1.98, 1.98, 8, stone, true)
-	_fixture_course(st, o, 0.64, 1.16, 1.67, 1.49, 8, stone, true)
-	_fixture_course(st, o, 1.16, 3.2, 1.28, 0.96, 8, stone, true)
-	_fixture_course(st, o, 3.2, 3.63, 0.83, 0.70, 8, stone, true)
-	_fixture_course(st, o, 3.63, 14.55, 0.61, 0.42, 8, stone)
-	_fixture_course(st, o, 14.55, 15.05, 0.42, 0.61, 8, stone)
-	_fixture_course(st, o, 15.05, 15.33, 0.61, 0.33, 8, iron)
-	_fixture_course(st, o, 15.33, 18.9, 0.20, 0.025, 6, iron)
+	_fixture_course(st, o, -0.16, 0.20, CANDELABRA_PLINTH, CANDELABRA_PLINTH, 8, step_stone, true)
+	_fixture_course(st, o, 0.20, 0.42, 2.34, 2.34, 8, step_stone, true)
+	_fixture_course(st, o, 0.42, 0.68, 2.02, 1.98, 8, stone, true)
+	_fixture_course(st, o, 0.68, 1.24, 1.70, 1.50, 8, stone, true)
+	_fixture_course(st, o, 1.24, 3.25, 1.32, 0.98, 8, stone, true)
+	_fixture_course(st, o, 3.25, 3.68, 0.88, 0.72, 8, step_stone, true)
+	_fixture_course(st, o, 3.68, 14.55, 0.62, 0.43, 8, shaft)
+	_fixture_course(st, o, 14.55, 15.05, 0.43, 0.64, 8, stone)
+	_fixture_course(st, o, 15.05, 15.36, 0.64, 0.34, 8, iron)
+	_fixture_course(st, o, 15.36, 18.95, 0.22, 0.025, 6, iron)
 	for arm in CANDELABRA_ARMS:
 		var head := _mdm_lantern_centre(arm)
 		var radial := Vector3(head.x, 0.0, head.z).normalized()
 		var side := radial.cross(Vector3.UP)
 		var points := [radial * 0.31 + Vector3.UP * 15.1,
 			radial * 0.91 + Vector3.UP * 15.19, radial * 1.49 + Vector3.UP * 15.44,
-			head - Vector3.UP * 0.53]
+			head - Vector3.UP * 0.56]
 		for i in points.size() - 1:
 			var a: Vector3 = points[i]
 			var b: Vector3 = points[i + 1]
-			var up := side.cross(b - a).normalized() * 0.065
+			var up := side.cross(b - a).normalized() * 0.070
 			_quad(st, a - up, b - up, b + up, a + up, side, iron)
 			_quad(st, a - up, b - up, b + up, a + up, -side, iron)
-		_fixture_course(st, head, -0.50, -0.35, 0.10, 0.22, 6, iron)
-		_fixture_course(st, head, -0.35, 0.34, 0.22, 0.27, 6, LAMP_HEAD)
-		_fixture_course(st, head, 0.34, 0.58, 0.30, 0.045, 6, iron)
+		_fixture_course(st, head, -0.54, -0.38, 0.11, 0.24, 6, iron)
+		_fixture_course(st, head, -0.38, 0.40, 0.24, 0.29, 6, LAMP_HEAD)
+		_fixture_course(st, head, 0.40, 0.66, 0.32, 0.045, 6, iron)
 	return _mark_head(st.commit())
 
 
@@ -14451,10 +14455,11 @@ const ROYAL_STREETS := ["Krakowskie Przedmieście", "Nowy Świat", "Senatorska",
 		"Kozia", "Brzozowa"]
 const ROYAL_REACH := 8.0
 const OLD_TOWN := Vector3(-760.0, -1680.0, 190.0)
-## Plac Konstytucji: the Radków sandstone plinth and the cool-white iron crown.
+## Plac Konstytucji: the Radków sandstone plinth and the verdigris iron crown with green lanterns.
 const CANDELABRA_PLINTH := 2.64
 const CANDELABRA_ARMS := 8
-const CANDELABRA_GLOW := Color(0.67, 0.94, 0.92)
+## Teal-green, measured on F's night photo (2026-12-18, halo colour about #55ad93).
+const CANDELABRA_GLOW := Color("#55ad93")
 
 ## The landmarks loop (Old Town): the historic districts (x, z, radius), the Old Town and the
 ## New Town, where GUGiK models a whole block of tenements as one building (Rynek's sides are
