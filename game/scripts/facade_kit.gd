@@ -2321,6 +2321,22 @@ func kit_arcade(u0: float, u1: float, y0: float, y1: float, n: int, pier: Color,
 			_ktri(b, head, b - r, head, b, head - r, f + 0.055, pier)
 
 
+## Footprints of the `n + 1` front piers `kit_open_arcade` draws for the same arguments, as
+## Vector4(u0, u1, v0, v1) in the frame (v is metres out of the face, so negative: the piers stand
+## `pier_d` behind it). The one place the pier size is worked out: the drawing and a caller that
+## wants the piers solid (a street-level arcade a car can reach) both read it.
+func kit_arcade_piers(u0: float, u1: float, n: int, depth: float, pier_w: float) -> Array[Vector4]:
+	var out: Array[Vector4] = []
+	if n < 1:
+		return out
+	var bay := (u1 - u0 - pier_w) / float(n)
+	var pier_d := clampf(depth * 0.38, 0.75, 1.5)
+	for k in n + 1:
+		var px0 := u0 + bay * k
+		out.append(Vector4(px0, px0 + pier_w, -pier_d, 0.0))
+	return out
+
+
 ## A deep 3D open round-arched arcade along the current front from u0 to u1, y0 to y1 (absolute),
 ## of `n` bays and `depth` m deep behind the face: real 3D piers, a continuous spandrel fascia,
 ## curved arch corners in every bay, a shaded back wall with dark door recesses, end walls,
@@ -2335,7 +2351,8 @@ func kit_open_arcade(u0: float, u1: float, y0: float, y1: float, n: int, depth: 
 	var bay := (u1 - u0 - pier_w) / float(n)
 	var clear := maxf(bay - pier_w, 0.8)
 	var hw := clear * 0.5
-	var pier_d := clampf(depth * 0.38, 0.75, 1.5)
+	var piers := kit_arcade_piers(u0, u1, n, depth, pier_w)
+	var pier_d := -piers[0].z
 	var r := minf(hw, (y1 - y0) * 0.34)
 	var arch_top := y1 - maxf(0.55, (y1 - y0) * 0.14)
 	var arch_spring := arch_top - r
@@ -2351,8 +2368,8 @@ func kit_open_arcade(u0: float, u1: float, y0: float, y1: float, n: int, depth: 
 	_kquad(u0, u1, y0, y1 - 0.35, f - depth + 0.03, back.darkened(0.32))
 	# 3D square piers up to arch_top, with optional ashlar rustication and impost bands.
 	for k in n + 1:
-		var px0 := u0 + bay * k
-		var px1 := px0 + pier_w
+		var px0 := piers[k].x
+		var px1 := piers[k].y
 		_kbox(px0, px1, f - pier_d, f, y0, arch_top, pier)
 		if rusticated:
 			var ry := y0 + 0.85

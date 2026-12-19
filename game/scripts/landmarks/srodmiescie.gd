@@ -969,6 +969,11 @@ func _wyzw_bent_wing(_name: String, cfg: Dictionary) -> void:
 	kit_face(0.0)
 	kit_open_arcade(0.35, tw - 0.35, g, g + WYZW_ARCADE_H, 3, WYZW_ARCADE_D, 0.90,
 		WYZW_CREAM, WYZW_CREAM, Color(0, 0, 0, 0), false, true)
+	# The front piers are at street level, in front of the recessed ground wall `_collide` made: each gets its
+	# own footprint from the sizes the kit drew it with, so a car stops at a pier and passes the opening.
+	for pier: Vector4 in kit_arcade_piers(0.35, tw - 0.35, 3, WYZW_ARCADE_D, 0.90):
+		_collide(_rect((pier.x + pier.y) * 0.5, _face + (pier.z + pier.w) * 0.5,
+				(pier.y - pier.x) * 0.5, (pier.w - pier.z) * 0.5))
 	var span := (tw - 0.70 - 0.90) / 3.0
 	for k in 3:
 		var cu := 0.35 + 0.90 + span * float(k) + (span - 0.90) * 0.5
