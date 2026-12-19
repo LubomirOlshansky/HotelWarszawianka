@@ -8987,11 +8987,13 @@ func _build_areas(st) -> void:
 			var y := Y_AREA + (green_y if group == "green" else 0.0) + (0.01 if group == "water" else 0.0)
 			_layer = L_GREEN if group == "green" else (L_WATER if group == "water" else L_PLAZA)
 			var poly := _pts(a["p"])
+			# A place's own green (tools/deska_ground.py: a club lawn's mowing stripes).
+			var col: Color = Color(a["tone"]) if a.has("tone") else COL[k]
 			if group == "green" and traced_box_drops(k) and ground_detail_box.has_area():
 				for piece in _outside_ground_details(poly):
-					_fill_on_grid(st, piece, y, COL[k])
+					_fill_on_grid(st, piece, y, col)
 			else:
-				_fill_on_grid(st, poly, y, COL[k])
+				_fill_on_grid(st, poly, y, col)
 	_layer = L_GROUND
 
 

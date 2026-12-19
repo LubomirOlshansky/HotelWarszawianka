@@ -78,7 +78,8 @@ const BUDGET := {
 		"pomnik_solidarnosci": 320,
 		"memorial_wolnego_slowa": 170,
 		"plac_zamkowy_north": 5000,
-		"deski": 2900, "plaza_przystan": 1850,
+		# deski 2900 -> 3100 (2026-12-19 DESKA garden): mesh cage, swan-neck lamps, clubhouse stair; 0 extra draws
+		"deski": 3100, "plaza_przystan": 1850,
 		"port_majami": 4200,
 		"port_wtw": 1400,
 		"port_boatyard": 1800,

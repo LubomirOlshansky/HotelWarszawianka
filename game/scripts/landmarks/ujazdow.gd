@@ -290,11 +290,13 @@ const DESKI_HALL_H := 8.8
 const DESKI_HALL_WALL := Color("#c2c9cb")
 const DESKI_HALL_ROOF := Color("#b9c5d1")
 const DESKI_BRICK := Color("#855c50")
+## F's photo of the entrance (2026-12-18): dark stained timber boards over a grey rendered ground floor.
+const DESKI_TIMBER := Color("#4d3a2f")
+const DESKI_RENDER := Color("#8d9293")
 const DESKI_DOME := Color("#efebdb")
 const DESKI_CLAY := Color("#ad6449")
 const DESKI_PADEL_BLUE := Color("#3a3f44")
 const DESKI_LINE := Color("#f1efe6")
-const DESKI_GLASS := Color("#a9c7d4")
 const DESKI_FRAME := Color("#252f38")
 const DESKI_SHIRTS := [Color("#e8e04a"), Color("#ef5a8a"), Color("#f4f4f0"), Color("#3fb6a8"), Color("#ff8a2a"), Color("#8a6ae0")]
 const DESKI_SKIN := Color("#d9a984")
@@ -313,6 +315,18 @@ func _find_deski() -> void:
 	for u: float in [31.0, 54.0]:
 		tree_free.append([_w(u, -19.0), 15.0])
 	tree_free.append([_w(27.0, 53.0), 11.0])
+	# The garden (F's photos and the 3D view, 2026-12-18; ground: tools/deska_ground.py). The scan's
+	# saplings on the new walk and in the hedge line go; the ones along the hall wall become the
+	# lawn's tall narrow poplars; the car park's become full trees in their grass islands.
+	for at: Vector2 in [Vector2(9.3, 64.2), Vector2(16.4, 63.9), Vector2(23.2, 62.0), Vector2(-3.8, 61.2),
+			Vector2(-12.1, 71.4)]:
+		tree_free.append([_w(at.x, at.y), 0.6])
+	for at: Vector2 in [Vector2(2.6, 42.0), Vector2(9.8, 41.6), Vector2(20.0, 41.7), Vector2(31.1, 42.4),
+			Vector2(36.9, 42.3), Vector2(45.5, 41.5)]:
+		tree_set.append([_w(at.x, at.y), 0.6, 18.5 + fmod(at.x, 3.0), 2.2, 7])  # map_builder TreeKind.POPLAR
+	for t: Array in [[5.9, 84.0, 16.0, 4.6], [-11.6, 70.6, 15.0, 4.2], [24.7, 67.4, 14.0, 3.8],
+			[33.8, 79.6, 18.0, 5.0]]:
+		tree_set.append([_w(t[0], t[1]), 0.6, t[2], t[3], 0])  # TreeKind.LIME
 
 
 func _build_deski(_site: Dictionary) -> void:
@@ -335,7 +349,7 @@ func _build_deski(_site: Dictionary) -> void:
 
 	var club := kit_ccw(_pts(DESKI_CLUB))
 	var gc := _ground_under(club)
-	_prism(club, gc - 0.55, gc + DESKI_CLUB_H, DESKI_BRICK, Color("#727b81"))
+	_prism(club, gc - 0.55, gc + DESKI_CLUB_H, DESKI_TIMBER, Color("#727b81"))
 	_collide(club)
 	_parapet(club, gc + DESKI_CLUB_H, 0.42, Color("#b5b7b4"))
 	for at: Vector2 in [Vector2(-14.0, 13.0), Vector2(-8.0, 20.0), Vector2(-9.2, 9.0)]:
@@ -374,7 +388,8 @@ func _build_deski(_site: Dictionary) -> void:
 			_lbox(-16.65 + side * 1.3, v, 0.85, 0.035, gy + 3.26, gy + 3.28, Color("#c5c7bb"))
 
 	_no_roof = true
-	_club_ground(Rect2(-14.0, 69.0, 35.0, 27.0), Color("#747b7d"))
+	# The car park, the lawn, the walk and the hedges are the map's (tools/deska_ground.py, F
+	# 2026-12-18): this site no longer draws its own grey apron and bays over them.
 	for u: float in [25.1, 42.7, 60.3]:
 		_lbox(u, -19.5, 8.1, 15.0, gd - 0.38, gd + 0.06, DESKI_CLAY, M_STONE, DESKI_CLAY)
 	_deski_parking_and_courts()
@@ -382,6 +397,26 @@ func _build_deski(_site: Dictionary) -> void:
 	_g = _ground_under(hall)
 	_deski_hall_facades(hall, _g)
 	_deski_club_facades(club, gc)
+	_deski_club_stair(gc)
+
+
+## F's photo of the entrance: a black steel stair runs up beside the hall wall to the timber upper
+## floor, on a landing against the clubhouse front. Eight treads, two stringers, a rail each side.
+func _deski_club_stair(ground: float) -> void:
+	kit_front(DESKI_ORIGIN, DESKI_ORIGIN + DESKI_AXIS)
+	var top := ground + 3.8
+	var v0 := 36.4
+	var v1 := 28.3
+	_lbox(-1.05, 27.4, 0.75, 0.9, top - 0.18, top, DESKI_FRAME, M_STONE)
+	for side: float in [-0.65, 0.65]:
+		var a := _w(-1.05 + side, v0)
+		var b := _w(-1.05 + side, v1)
+		_beam(Vector3(a.x, ground, a.y), Vector3(b.x, top, b.y), 0.16, DESKI_FRAME)
+		_beam(Vector3(a.x, ground + 1.0, a.y), Vector3(b.x, top + 1.0, b.y), 0.05, DESKI_FRAME)
+		_beam(Vector3(a.x, ground, a.y), Vector3(a.x, ground + 1.0, a.y), 0.05, DESKI_FRAME)
+	for k in 8:
+		var t := (k + 0.5) / 8.0
+		_lbox(-1.05, lerpf(v0, v1, t), 0.6, 0.16, ground + t * 3.8 - 0.05, ground + t * 3.8, Color("#5d6266"), M_STONE)
 
 
 func _deski_hall_facades(hall: PackedVector2Array, ground: float) -> void:
@@ -420,12 +455,13 @@ func _deski_club_facades(club: PackedVector2Array, ground: float) -> void:
 		var width := kit_front_out(a, b, out)
 		kit_night("industrial")
 		kit_flat(0.0)
-		kit_shade(0.0, width, ground + DESKI_CLUB_H, 0.42, DESKI_BRICK)
+		kit_shade(0.0, width, ground + DESKI_CLUB_H, 0.42, DESKI_TIMBER)
 		var entry := out.dot(Vector2(0.48, 0.88)) > 0.85
-		_kquad(0.0, width, ground + 0.04, ground + (0.12 if entry else 1.15), 0.03, Color("#625451"))
+		# the grey rendered ground floor under the timber (F's photo)
+		_kquad(0.0, width, ground + 0.04, ground + 3.55, 0.025, DESKI_RENDER)
 		var rhythm := [1, 2, 2, -1, 1] if entry else [1, 1, -2, 2]
 		var cols := kit_rhythm(0.4, width - 0.4, rhythm)
-		kit_joints(0.18, width - 0.18, ground + 3.64, ground + 8.93, 0.68, 10.0, DESKI_BRICK)
+		kit_joints(0.18, width - 0.18, ground + 3.64, ground + 8.93, 0.68, 10.0, DESKI_TIMBER)
 		kit_casements(cols, [ground + 5.05], 2.37, 1.18, DESKI_FRAME,
 				Color("#6f8793"), Bars.TEE, false)
 		if entry:
@@ -433,7 +469,7 @@ func _deski_club_facades(club: PackedVector2Array, ground: float) -> void:
 				var u: float = cols[j]
 				var hw := 1.7 if j == 1 or j == 2 else 0.94
 				kit_shopfront(u, ground + 0.12, ground + 2.75, hw, DESKI_FRAME, Color("#6f8793"),
-						DESKI_BRICK.darkened(0.22))
+						DESKI_RENDER.darkened(0.22))
 			kit_lobby(cols[1] - 1.54, cols[1] + 1.01, 2.64, Color("#e9b87f"))
 			_kquad(width * 0.5 - 3.3, width * 0.5 + 3.3, ground + 9.69, ground + 11.37, 0.16, DESKI_FRAME)
 			_club_letters("DESKA", width * 0.50, ground + 9.85, 0.19, Color("#69dff2"))
@@ -461,10 +497,6 @@ func _club_letters(word: String, centre: float, y: float, pixel: float, col: Col
 func _deski_parking_and_courts() -> void:
 	kit_front(DESKI_ORIGIN, DESKI_ORIGIN + DESKI_AXIS)
 	_no_roof = true
-	for i in 8:
-		var u := -11.0 + i * 3.8
-		for v: float in [70.0, 90.7]:
-			_club_ground(Rect2(u, v, 0.13, 4.9), Color("#bfc5bd"), 0.17)
 	var g := _ground_under(_urect(-20.0, 13.0, -35.0, -18.0))
 	for u: float in [-19.5, 12.5]:
 		for v: float in [-34.5, -18.5]:
@@ -487,14 +519,29 @@ func _deski_parking_and_courts() -> void:
 			court_y = maxf(court_y, level)
 			footing = minf(footing, level)
 	_deski_padel(court_y, footing - 0.2, 0)
+	# F's photos: four black swan-neck floodlights outside the corners, each rising straight, then
+	# arching in over the court to a flat head that faces down onto the play.
+	var lamp := Color("#fff0cf")
 	for su: float in [-1.0, 1.0]:
 		for sv: float in [-1.0, 1.0]:
-			var u := su * 10.8
-			var v := sv * 6.15
-			var p := _w(u, v)
-			_lbox(u, v, 0.09, 0.09, map.terrain_height(p.x, p.y), court_y + 6.25, DESKI_FRAME)
-			var lamp := Color("#fff0cf")
-			_prism(_rect(u, v - sv * 0.32, 0.36, 0.28), court_y + 6.25, court_y + 6.48, lamp, lamp, M_LAMP, M_LAMP)
+			var p := _w(su * 10.9, sv * 6.4)
+			var foot: float = map.terrain_height(p.x, p.y)
+			var pts: Array[Vector3] = []
+			for k in 4:
+				# straight to 4.6 m, then a quarter arc of 1.6 m radius leaning in across v (two chords)
+				var t := maxf(0.0, (k - 1) / 2.0)
+				var ang := t * PI * 0.5
+				var lean := (1.0 - cos(ang)) * 1.6
+				var up := (court_y + 4.6 - foot) * minf(1.0, k / 1.0) + sin(ang) * 1.6
+				var q := _w(su * 10.9, sv * (6.4 - lean))
+				pts.append(Vector3(q.x, foot + up, q.y))
+			for k in 3:
+				_beam(pts[k], pts[k + 1], 0.11, DESKI_FRAME)
+			var head_v := sv * (6.4 - 1.6 - 0.35)
+			_prism(_rect(su * 10.9, head_v, 0.22, 0.42), pts[3].y - 0.12, pts[3].y + 0.02, DESKI_FRAME,
+					DESKI_FRAME)
+			_prism(_rect(su * 10.9, head_v, 0.18, 0.36), pts[3].y - 0.16, pts[3].y - 0.12, lamp, lamp,
+					M_LAMP, M_LAMP)
 	_no_roof = false
 
 
@@ -734,27 +781,37 @@ func _deski_padel(g: float, footing: float, idx: int) -> void:
 	_lbox(0.0, 0.0, 0.04, 5.0, g + 0.9, g + 0.95, DESKI_LINE, M_STONE)
 	for sv: float in [-1.0, 1.0]:
 		_lbox(0.0, sv * 5.15, 0.09, 0.09, g, g + 1.05, DESKI_LINE, M_STONE)
-	# Glass: the back walls (10 m), the sides' first 4 m at each end; 3 m high, a dark frame on top.
-	var gl := DESKI_GLASS
+	# The cage (F's photos, 2026-12-18): panoramic glass you see straight through, so no glass
+	# fill. The back walls and the sides' first 4 m are frameless panes, read from their black foot
+	# rail, the thin joints every 2 m and a pale glint on each pane; above the back glass and along
+	# the sides' middle 12 m, black steel mesh to 4 m: posts, rails and a few wires. The old deckchairs
+	# moved to the lawn's own dressing (deska_garden.gd).
+	var glint := Color("#d6e6ee")
+	var mesh := Color("#1d2126")
 	for su: float in [-1.0, 1.0]:
-		_lbox(su * 10.1, 0.0, 0.05, 5.2, g, g + 3.0, gl, M_STONE, DESKI_FRAME)
+		_lbox(su * 10.1, 0.0, 0.06, 5.25, g, g + 0.12, DESKI_FRAME, M_STONE)
+		for k in 6:
+			var v := -5.0 + k * 2.0
+			_lbox(su * 10.1, v, 0.035, 0.035, g, g + 4.0, DESKI_FRAME, M_STONE)
+			if k % 2 == 1:
+				_lbox(su * 10.12, v + 0.55, 0.012, 0.05, g + 0.5, g + 2.6, glint, M_STONE)
+		_lbox(su * 10.1, 0.0, 0.05, 5.25, g + 2.96, g + 3.04, DESKI_FRAME, M_STONE)
+		for y: float in [3.5, 4.0]:
+			_lbox(su * 10.1, 0.0, 0.02, 5.2, g + y - 0.02, g + y + 0.02, mesh, M_STONE)
 		for sv: float in [-1.0, 1.0]:
-			_lbox(su * 8.0, sv * 5.2, 2.0, 0.04, g, g + 3.0, gl, M_STONE, DESKI_FRAME)
-			# the mesh above and between: three posts and a rail
-			_lbox(su * 3.5, sv * 5.2, 0.05, 0.05, g, g + 3.0, DESKI_FRAME, M_STONE)
-		_lbox(su * 10.1, 0.0, 0.07, 5.25, g + 3.0, g + 3.08, DESKI_FRAME, M_STONE)
-		# The black mesh above the back glass to 4 m, on a top rail.
-		_lbox(su * 10.1, 0.0, 0.02, 5.2, g + 3.08, g + 3.95, Color("#22262b"), M_STONE)
-		_lbox(su * 10.1, 0.0, 0.07, 5.25, g + 3.95, g + 4.03, DESKI_FRAME, M_STONE)
+			_lbox(su * 8.0, sv * 5.2, 2.05, 0.06, g, g + 0.12, DESKI_FRAME, M_STONE)
+			_lbox(su * 8.0, sv * 5.2, 2.0, 0.04, g + 2.96, g + 3.04, DESKI_FRAME, M_STONE)
+			_lbox(su * 6.0, sv * 5.2, 0.04, 0.04, g, g + 3.0, DESKI_FRAME, M_STONE)
 	for sv: float in [-1.0, 1.0]:
-		_lbox(0.0, sv * 5.2, 5.0, 0.03, g + 2.9, g + 3.0, DESKI_FRAME, M_STONE)
-	# Two beige DESKA deckchairs on the lawn by the side glass (F's photos): a sling on a black frame.
-	if idx == 0:
-		for k in 2:
-			var cu := -7.5 + k * 1.4
-			_lbox(cu, -6.3, 0.32, 0.03, g + 0.25, g + 0.9, Color("#e9dfc6"), M_STONE)
-			_lbox(cu, -6.05, 0.32, 0.25, g + 0.3, g + 0.36, Color("#e9dfc6"), M_STONE)
-			_lbox(cu, -6.2, 0.34, 0.03, g, g + 0.3, DESKI_FRAME, M_STONE)
+		for k in 5:
+			_lbox(-4.0 + k * 2.0, sv * 5.2, 0.035, 0.035, g, g + 3.0, DESKI_FRAME, M_STONE)
+		_lbox(0.0, sv * 5.2, 6.0, 0.05, g, g + 0.1, DESKI_FRAME, M_STONE)
+		for y: float in [1.0, 2.0, 3.0]:
+			_lbox(0.0, sv * 5.2, 6.0, 0.02, g + y - 0.02, g + y + 0.02, mesh, M_STONE)
+		if sv > 0.0:
+			# the door's white padded frame on the spectator side, by the net (F's photo)
+			for du: float in [-0.75, 0.75]:
+				_lbox(du, 5.2, 0.06, 0.06, g, g + 2.2, DESKI_LINE, M_STONE)
 	# The players: padel court 0 has four, court 1 two.
 	var spots := [Vector2(-6.0, -2.4), Vector2(-5.5, 2.5), Vector2(6.0, -2.4), Vector2(5.5, 2.5)]
 	for k in (4 if idx == 0 else 2):
