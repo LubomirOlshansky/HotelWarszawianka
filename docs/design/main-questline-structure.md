@@ -2,6 +2,7 @@
 
 Source of the chain, timings and phone rules. The enforced rules live in docs/architecture/first-ten-minutes.md.
 
+Historical baseline — superseded by the 15 December clearance and invitation contract.
 | ID | Severity | File:line | Trigger | Fix |
 |---|---|---|---|---|
 | Q01 | S2 | `first10.gd:1530–39`, `main.gd:3211`, `hud.gd:5571–79` | First successful job enables HELI before Kebabulo finishes. | Separate phone access from flight entitlement. Unlock HELI at Tajny stage 3. |
@@ -13,11 +14,11 @@ Source of the chain, timings and phone rules. The enforced rules live in docs/ar
 | Q07 | S3 | `story_quests.gd:778–85`, `main_line.gd:103–10` | Early chapter previews can have no physical destination, leaving a text-only recommendation. | Supply validated meeting locations and distinguish callback from navigation. |
 | Q08 | S2 | `sol-partial-2026-12-15.patch:263,477–87,512–18` | The supplied onboarding patch requires a paid job, retains early flight and promotes Bartek after refusal. A skipped lesson can leave the directory unavailable. | Replace those conditions before integration. |
 
-Script paths are relative to `game/scripts`. Severities reflect impact on the proposed beta. The current free-order behavior is intentional. No S1 found.
+Script paths are relative to `game/scripts`. Severities reflect impact on the proposed beta.
 
 # Recommendation — one story, an open Warsaw
 
-**Ship seven chapters in fixed first-completion order for beta.** Keep the city open, let players abandon the itinerary whenever they like, and always show where to return. The story is one extraordinary day in Warsaw, from delivering somebody else's lunch to having seven friends and racing on the river at dawn.
+Ship seven chapters in fixed first-clear order. An earned silver or gold finish and an eligible confirmed skip both release the next chapter. Keep Warsaw open for voluntary work and exploration. Every cleared chapter is available for explicit replay.
 
 The existing content supports approximately **41–65 minutes of main play, with a planning midpoint of 53 minutes**. There is enough material for the hour-long ambition. The priority is connecting it and getting people through it.
 
@@ -26,7 +27,7 @@ The existing content supports approximately **41–65 minutes of main play, with
 | # | Chapter · friend | Est. min | Measured content and proposed handoff |
 |---|---|---:|---|
 | 0 | First win · delivery | 1–2 | Keep spawn and the stand ~35 m ahead. Drive to the crossing, turn left, deliver. Receipt opens phone and Kebabulo's invitation. |
-| 1 | 12:00 · Tajny klient · Kebabulo | 7–11 | ~2.2 km to Kemal from today's payout, ~1.6 km to Palm, tasting, choice, ~2–2.7 km race. Settlement gives sticker, LISTA, **HELI** and Bartek. |
+| 1 | 12:00 · Tajny klient · Kebabulo | 7–11 | Full Kemal order, Palm, tasting, choice and race. Clearance opens HELI, LISTA and Bartek. Earned settlement grants the sticker, inscription and chapter rewards. |
 | 2 | 14:00 · Stanęło TESŁO · Bartek | 3–5 | ~1.23 km approach to MDM, ~1.76 km carrying the car, hook and release. The charger is beside DESKA. Bartek introduces Kuba. |
 | 3 | 16:00 · Padel na Desce · Kuba | 3–5 | Court ~431 m away. Warm-up ≤25 s, roughly 8–19 points at ~10 s each. Kuba challenges you to try Aga's competition. |
 | 4 | 18:00 · Wyścig krzeseł · Aga | 8–12 | ~6 km road approach, Spire lobby, three ~139 m laps, 120 s race limit. After work, Mati knows where to go. |
@@ -61,27 +62,13 @@ The graph contains the connection `4965 → 2884`, but the incoming lane codes a
 
 ### If Kebabulo is ignored
 
-**Choose one persistent pinned story row.**
-
-After the receipt closes or the lesson is skipped, allow one initial call after roughly ten eligible seconds. If declined or unanswered, the phone retains:
-
-> ★ HISTORIA · 1/7  
-> **Tajny klient — Kebabulo**  
-> Odbierz zlecenie od Kebabulo.  
-> **ZADZWOŃ**
-
-Persist the handled invitation. Restore the row across restart. No repeated calls, SMS, accumulating unread badges or subsequent Janusz interruption. A genuinely interrupted call can resume through the same row.
-
-This deliberately supersedes the proposed automatic retry sequence. The player already knows where to return. In the onboarding cohort, eight of sixteen fresh installations declined Kebabulo at least once. Repeating the interruption is a poor way to teach continuity.
-
-Driving remains free immediately. Voluntarily skipping the delivery opens the phone without inventing a payment. HELI becomes freely usable after chapter 1. Existing earned flight access survives migration.
+After receipt dismissal or lesson exit, allow one Kebabulo call after ten eligible seconds. A missed, declined, interrupted or expired invitation leaves a persistent silent SMS in ★ HISTORIA. CALL opens the offer directly. Only a genuine missed ring carries a temporary badge. No automatic retries or refusal-triggered Janusz. Chapter 1 clearance opens HELI and LISTA. Preserve existing earned flight.
 
 ### If the player takes the helicopter
 
 On the first uncommitted takeoff, offer one dismissible chip:
 
-> **Starówka z góry**  
-> Zobacz Rynek z lotu ptaka. · **POKAŻ**
+> Starówka na wynos? Leć nad Rynek Starego Miasta. · **POKAŻ**
 
 Accepting sets an optional aerial destination. Ignoring it leaves the helicopter completely free. No compulsory tour, redirect, ring or recurring prompt. When Bartek's mission is available, his permanent story row remains visible. Respect the existing airborne start restriction until his activity supports starting in flight.
 
@@ -92,15 +79,128 @@ Use the already modelled Old Town as the helicopter introduction and the first n
 | Surface | Proposed behavior |
 |---|---|
 | Phone home | **First row always ★ HISTORIA**, chapter, friend, current objective, action and progress. While busy, show the blocking reason and retain the active job controls immediately below. |
-| Below story | Optional questlines, available jobs and earning opportunities, then completed chapters and replay. Garage, map and other apps remain accessible. |
-| Story detail | Show the seven friends in order. Current chapter expanded, completed friends ticked with medals, future chapters muted with their prerequisite. |
+| Below story | Active commitment, voluntary destination and optional work. Garage, map and other apps remain accessible. |
+| Story detail | Seven ordered friends. Expand the current chapter. Show earned medals, skipped chapters with REPLAY, and locked chapters with prerequisites. |
 | Full map | One gold star for the current chapter at its actual start or active destination. Optional stories use `!`, jobs retain their icons. A callback-only stage can show a meeting preview without pretending a route has started. |
 | Driving HUD | Compact gold objective with one verb, distance and existing navigation arrow. During a chosen side job, its active target owns navigation. Keep the main story identifiable without a second competing arrow. |
-| Completion | One result and one next-friend line. **DALEJ** previews the story hour and starts directly. **PÓŹNIEJ** returns to free play. |
+| Completion | Earned finish or confirmed skip releases one successor. DALEJ starts directly. PÓŹNIEJ leaves the successor SMS. Replay produces no handoff. |
 
-After seven distinct finishes, show **Ekipa w komplecie** and replace the next-chapter action with replay and exploration.
+### Skip and replay design
 
-Silver advances the story. Gold is an optional improvement. An incomplete run receives retry, including boat elimination or an invalid drag. Replays pay normal activity rewards without duplicating first-time grants or the dedication. Chapters 2–7 can use their existing replay paths. A full Tajny replay needs separate work (`quest_book.gd:474–80`).
+#### Progression contract
+
+Each chapter has three durable outcomes.
+
+| Outcome | Saved fact | Advances order | Earned finish |
+|---|---|---|---|
+| Unresolved | Neither mark | No | No |
+| Skipped | `intro.qskip_<id> = 1` | Yes | No |
+| Finished | Existing completion fact | Yes | Yes |
+
+Keep `StoryArc.is_done()` and `done_count()` for earned completion. Add `is_skipped()`, `is_cleared()` and `cleared_count()`. `next_id()` returns the earliest uncleared chapter. A real finish replaces the skipped state. Existing gold remains gold.
+
+Use clearance for eligibility, guidance, flight, LISTA access, invitation suppression and opening release. Use earned completion for medals, inscriptions, friend appearances, completion rewards and the dedication.
+
+**Never implement SKIP by calling ordinary `finish("done")`, setting Tajny stage 3 or synthesizing a payment.**
+
+#### When to offer
+
+Proposed beta tuning, adjustable in pacing data by F.
+
+| Mission type | Eligible after | Counted failure |
+|---|---|---|
+| Race, including Szprotka and chairs | 3 failures or 180 s stuck | Elimination, invalid run or unfinished timeout |
+| Minigame, ordering, club | 2 failures or 180 s stuck | Rejected entry or unsuccessful required interaction |
+| Story delivery or tow | 2 failures or 240 s stuck | Failed mandatory delivery, drop or mission timeout |
+| Chase or escape | 2 failures or 180 s stuck | Failed required escape or forced mission reset |
+
+- Count once per unsuccessful attempt within the current chapter. Count Szprotka’s third missed ring as **one** elimination. AGAIN begins another attempt.
+- Valid silver advances immediately, including a completed losing match or race. A valid drag loss remains eligible for its existing settlement. No skip offer over a banked result.
+- Stuck time measures controllable foreground play since meaningful mission progress. Reset on checkpoint, required interaction, lap or objective advancement. Suspend during pause, background, unrelated pursuits and noninteractive sequences. A mission-owned chase counts.
+- Preserve eligibility through retry, cancellation and reload. A voluntary quit, refusal or interrupted call alone contributes no failure.
+- For build 21 testers, expose **STORY → Having trouble? → Skip chapter** after two rejected starts caused by an unavailable mission objective, or through an explicit tester override. This covers failures before the gameplay clock can begin.
+- Show the offer once at a safe result or pause point. Retain it on STORY afterwards. Never interrupt steering or replace a live decision.
+- SKIP TOUR remains immediately available outside the seven chapters. Allow eligible skips of both Tajny and the finale. No currency, respect requirement or campaign-wide skip quota.
+
+#### Ticket copy
+
+Use existing Night ticket components, one gold primary action, 14 pt minimum reading text and 44 pt minimum targets. Display one language.
+
+| Surface | PL | EN |
+|---|---|---|
+| Failure title | Jeszcze jedna próba? | One more try? |
+| Body | Możesz pominąć ten rozdział i wrócić do niego później. | You can skip this chapter and come back later. |
+| Primary | SPRÓBUJ PONOWNIE | RETRY |
+| Secondary | POMIŃ | SKIP |
+| Confirmation | Pominąć rozdział? Bez nagrody i respektu. Zagrasz ponownie w telefonie. | Skip chapter? No reward or respect. Replay it from your phone. |
+| Confirm / cancel | POMIŃ ROZDZIAŁ / WRÓĆ | SKIP CHAPTER / BACK |
+| Chapter 1 extra line | Odblokujesz HELI i LISTĘ. | HELI and THE LIST will unlock. |
+| Skipped row | POMINIĘTO · ZAGRAJ PONOWNIE | SKIPPED · REPLAY |
+| Final skipped | Koniec historii · Ukończono %d/7 | Story ended · Finished %d/7 |
+| Return action | WRÓĆ DO HISTORII | BACK TO STORY |
+
+Keep the existing quit action available. Confirmation requires an explicit selection, with BACK as the safe default. Timeout never confirms.
+
+#### Settlement, rewards and next friend
+
+`StoryQuests.skip_current(id, attempt)` revalidates the current chapter, eligibility, attempt and presentation ownership. The activity owner safely ends the run, removes its checkpoint, restores vehicles and world state, and releases its own targets and cards.
+
+Within one Wallet settlement, record skip, clear matching run and invitation debt, preserve unrelated pins and compute the successor. Commit before presenting success. A failed write must leave a recoverable chapter.
+
+- Skip grants **0 zł, 0 respect**, no job tick, medal, inscription, sticker, record, victory prize or completion achievement.
+- Preserve money and intermediate rewards already legitimately banked. Do not refund purchases or pay the advance again. Retain a distinct durable Tajny advance-consumed fact when retiring its checkpoint.
+- Chapter 1 skip opens HELI and the LISTA interface. Kebabulo’s inscription and Kemal’s sticker await a real finish.
+- Present a neutral successor handoff using the actual next friend. Example **Następny kontakt · Bartek / Next contact · Bartek**, with DALEJ / PÓŹNIEJ. Avoid dialogue claiming a successful delivery, win or meeting.
+- If no handoff was shown, use the ordinary single-call rule. LATER leaves the successor SMS. No automatic route or clock jump.
+- Seven cleared chapters end the itinerary. Show **Ekipa w komplecie** and grant the existing +150 dedication once only after seven earned finishes.
+
+#### Replay, restart and migration
+
+**PHONE → ★ STORY → Chapters** lists all seven friends, their earned medal, skipped label or prerequisite. An optional collection shortcut opens this same list. REPLAY is available for cleared chapters whenever ordinary activity admission permits.
+
+Replay owns gameplay and its navigation temporarily. Preserve canonical next ID, deferred SMS, invitation timing and unrelated destination. REPLAY starts explicitly, without a ring. No successor handoff or automatic recommendation reset on replay exit.
+
+A skipped chapter’s first genuine finish earns its normal result and remaining first-time awards once. Subsequent replays retain existing repeatable activity payments and allow medal improvement. Never duplicate a one-time grant. Tajny requires a replay-specific run state separate from its durable career stage.
+
+Persist per-chapter failure count, eligible flag and remaining stuck progress using existing Wallet facts. Save at transitions and normal background flushes. Restore supported checkpoints before spawning the guide. A restored replay keeps its replay identity. Where resume is unsupported, return to the replay row with prior credit intact.
+
+Migrate missing skip facts as zero. Preserve established completion, gold, flight, valid out-of-order runs and existing payouts. Convert historical presented invitations and refusals to deferred SMS. Keep only genuinely unseen calls pending. Restrict `settle_old()` job inference to eligible historical saves. A modern skipped chapter must survive repeated loads without gaining completion.
+
+#### Analytics
+
+Extend `play_stats.gd`’s event allowlist and validators.
+
+| Event | Record |
+|---|---|
+| `chapter_attempt_failed` | Chapter, phase, reason, attempt count, active seconds |
+| `chapter_skip_offered` | Chapter, threshold reason, failures, stalled seconds |
+| `chapter_skip_decision` | Retry, cancel, confirm or blocked, entry surface |
+| `chapter_skipped` | Confirmed save, chapter, successor, clearance count |
+| `chapter_start`, `chapter_done` | Replay mode, previously skipped, earned count, result |
+| `handoff`, `offer_decision` | Origin finish/skip, shown, accepted, deferred, interrupted |
+
+Emit confirmed progression once after successful persistence. Keep `run_bank` restricted to genuine results. Measure skip rate, recovery by retry, later earned finishes, time stuck and campaign reach separately from seven-finish completion.
+
+### Edge cases
+
+| Trigger | Required result |
+|---|---|
+| Skip → replay → win | One ordinary earned result. Remove skip, grant outstanding first-time rewards, preserve successor. |
+| Win → replay → win | Existing repeatable payout only. No duplicate inscription, dedication or unlock. |
+| Skip Tajny after receiving 50 zł | Preserve advance consumption. Open HELI/LISTA. No sticker or settlement money. |
+| Skip Tajny before acceptance through tester override | No advance. A later accepted real run may receive it once. |
+| Skip during a call or offer | Reject concurrent action. Finish or dismiss that decision first. Revalidate the chapter afterwards. |
+| Two consecutive skips | Each chapter qualifies independently. Clear old invitation debt. Only the latest successor remains current. |
+| Skip chapter 7 | End itinerary, show earned count and replay. No fabricated dawn dedication. |
+| Replay last outstanding skipped chapter | Seven real finishes trigger dedication once at the next eligible moment. |
+| Third boat miss → AGAIN repeatedly | Increment once per elimination. Offer at the third elimination even within one activity. |
+| Valid result and SKIP race each other | Already banked result wins. Reject stale skip. |
+| Quit during confirmation | No clearance. Restore prior eligibility and checkpoint. |
+| Crash after committed skip, before handoff | Restore successor pending. Never resurrect skipped run or repay. |
+| Replayed friend while another SMS is deferred | Preserve that SMS and badge expiry. No new handoff. |
+| Story skip with side destination selected | Clear only mission-owned targets. Restore valid voluntary destination. |
+| Legacy out-of-order completion | Retain earned credit. Return to earliest uncleared friend. |
+| Failed save or repeated confirmation tap | No success presentation before persistence. One logical transition and no duplicate award. |
 
 Keep coffee tour, cinema, Dekalog, secret rave and hidden hookah as optional lines. Deliveries, ŁUBER, rescues and trend jobs provide repeatable earnings. Rivals retain their own ending. No money, respect or collectible threshold blocks the story.
 
@@ -183,9 +283,9 @@ The 13 December `out-B.md:139–159` P3 plan and 14 December any-order brief fav
 For `claude/project-thread-6w8uc9`:
 
 1. Keep the pure `QuestBook.open_lines()` work, per-line step metadata, typed activity ownership and shared marker registration. Register each definition once.
-2. Add `state`, `can_start`, `block_reason` and `replayable`. `StoryArc.next_id` supplies the earliest unfinished ID. One shared eligibility check covers calls, PLAY, map, walk-up, automatic greetings and handoffs.
+2. Add `state`, `can_start`, `block_reason`, `replayable` and `can_skip`. `StoryArc.next_id()` supplies the earliest uncleared chapter. Every automatic and manual entry uses the shared eligibility check.
 3. Remove the paid-job prerequisite after a skipped lesson, the Bartek refusal override and flight based on `first_success`. Preserve hidden hookah discovery.
-4. Preserve all earned chapters and entitlements on old saves. Let a persisted out-of-order run finish, then return to the earliest unfinished friend. Mark fresh Tajny debt before any earning so the legacy fallback in `story_arc.gd:86–95` cannot silently complete it.
+4. Preserve all earned chapters and entitlements on old saves. Let a persisted out-of-order run finish, then return to the earliest uncleared friend. Establish fresh Tajny debt before the first payment.
 5. Replace the proposed test asserting a late chapter starts first with tests asserting it is blocked everywhere. Verify explicit replay, side access and consistent phone/map identity.
 
 Keep P3's useful handoff wording, fractional story-hour display and finite invitation hold. A blocked friend remains visible. Release unrelated requests when the hold expires. Only affirmative PLAY advances the clock.
@@ -222,7 +322,7 @@ Retain the first-minutes package numbering and ownership boundaries from `docs/a
 
 Original PR1–10 estimate was 12.25 days. Revised core is **13.75 days**, approximately **16.75–18.25 days** with both additions. These are planning estimates, without device iteration.
 
-**Build 21 priority:** PR1–10 and PR11. Land PR12's classification and coverage checks if capacity permits. Defer broad stand redistribution, unrestricted chapter selection, complete Tajny replay, new experience sets and boat assistance until measured.
+Build 21 priority is progression, reliable invitation recovery, chapter skip and replay, then the remaining opening and LISTA work. Defer broad stand redistribution, unrestricted chapter selection, new experience sets and boat balance assistance.
 
 Keep the planned dependency sequence and coordinate PR6–9 with #1620 and PR7 with #1615. Avoid implementing a competing phone model in the onboarding branch.
 
@@ -239,34 +339,14 @@ Keep the planned dependency sequence and coordinate PR6–9 with #1620 and PR7 w
 | Question | Default |
 |---|---|
 | Can a player skip the first delivery? | Yes. Phone and free driving open, chapter 1 remains due. |
-| Is HELI immediately available to sandbox players? | Earn it through chapter 1 on fresh careers. Preserve existing access. |
+| When does HELI open? | Chapter 1 clearance or preserved historical entitlement. |
 | Does dawn start at 06:30 or 07:00? | Authored story PLAY at 06:30, ordinary public opening at 07:00. |
-| Does missing three boat rings block completion? | Keep current retry for beta. Add a silver assistance option later if abandonment warrants it. |
-| When does LISTA open? | At chapter 1 settlement, matching current code. Preview the reward earlier. |
+| Does three missed boat rings end the campaign? | One elimination counts as one failure. Offer skip after three failed attempts or the stuck threshold. |
+| When does LISTA open? | Chapter 1 clearance. Friend inscriptions require earned completion. |
 
-## 9. Proposed documentation text
+## 9. Repository contract
 
-### `docs/design/story-structure.md` — Main questline
-
-> Doba w Warszawie is one seven-chapter story. The beta order is Tajny klient, Stanęło TESŁO, Padel na Desce, Wyścig krzeseł, Smoła, Nocny spot and Wiślana Szprotka. Each friend introduces the next. A valid silver finish advances the story. Gold and replay are optional.
->
-> The city remains open between chapters. Players may drive, fly once earned, take jobs, visit hubs and discover side stories. The phone always begins with the current main friend. Declining or missing Kebabulo leaves a permanent manual callback without repeated reminders.
->
-> Kebabulo gives the player HELI and LISTA at chapter 1 completion. The first free helicopter flight offers an optional view of Old Town. LISTA collects experiences such as coffee, sunset and the aerial view. It replaces roof mixtapes. Experiences never gate campaign progress.
->
-> Ordinary jobs favor unfamiliar, well-modelled routes throughout the playable city. Pickup availability and reachable destinations are measured separately. New districts receive coverage checks when the map expands.
-
-### `docs/architecture/first-ten-minutes.md` — Main questline
-
-> Keep the existing spawn and nearby introduction stand. The authored first delivery leads to the crossing, turns left and ends at a validated customer door. Payment or lesson exit opens the phone. Completion of Tajny klient at stage 3 grants flight and opens LISTA.
->
-> StoryArc owns canonical completion and next identity. StoryQuests enforces first-completion eligibility at every start. QuestBook supplies shared rows. Phone, MainLine and the marker registry consume the same current chapter. A chosen side activity owns the active navigation target without changing main progress.
->
-> Kebabulo receives one automatic invitation. A refusal or timeout persists the manual callback state. No SMS or periodic retry is generated. Legacy rewards and accepted runs survive migration.
->
-> Free takeoff may offer one dismissible Old Town experience through Napkin and EggBook. Collectible progress lives in the existing napkin save. Preserve acquired radio tracks. Remove cassette prompts and discovery targets together.
->
-> Jobs and Rides share JobPlaces discovery scoring. The introductory order is explicitly authored. Route novelty remains a preference. District coverage checks include playable doors, configured stands, reachable trips and expansion areas.
+The canonical opening and invitation contract lives in `docs/architecture/first-ten-minutes.md`. The seven-chapter clearance, skip, replay, rewards and persistence contract lives in this document’s Skip and replay design section. All implementation and extension documents must use these definitions. LISTA replaces cassette acquisition while preserving earned tracks. Ordinary job discovery remains a weighted preference.
 
 ## Left for Claude
 

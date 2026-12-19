@@ -252,6 +252,12 @@ var filter := ""
 ## The night look is on (the saved setting; `apply_look` paints it, `look_toggled` asks for it).
 var night_look := false
 signal look_toggled(on: bool)
+## F 2026-12-17: Lato / Zima one tap from the map (weather.gd set_season; the Settings row is the same switch).
+## The snowflake pill left of the sun / moon look switch; gold = winter on.
+var winter_on := false
+signal season_toggled(winter: bool)
+var _season_btn: PanelContainer
+var _season_icon: Button
 ## G2: the MOJE AUTO chip, over the QUESTS button.
 var _car_btn: Button
 var _badge: Label
@@ -445,6 +451,15 @@ func _build() -> void:
 		looks.add_child(b)
 		_looks.append(b)
 	add_child(_look_btn)
+	_season_btn = UiKit.pill_bar(pt)
+	_season_btn.name = "map_season"
+	_season_icon = UiKit.icon_button("snow", pt, UiKit.SMALL_ICON)
+	_season_icon.name = "snow"
+	_season_icon.tooltip_text = Lang.pick("Zima / Lato", "Winter / Summer")
+	_season_icon.pressed.connect(_choose_season)
+	_season_btn.add_child(_season_icon)
+	add_child(_season_btn)
+	apply_season(winter_on)
 	_car_btn = Button.new()
 	_car_btn.name = "my_car"
 	_car_btn.focus_mode = Control.FOCUS_NONE
@@ -764,6 +779,22 @@ func _hour_picked(hour: float) -> void:
 	print("full map: watch set %.2f, now %s" % [hour, _clock_words()])
 
 
+## The snowflake: winter on or off (main.gd asks weather.gd, which keeps it in the settings).
+func _choose_season() -> void:
+	apply_season(not winter_on)
+	season_toggled.emit(winter_on)
+
+
+## Paint the switch (also main.gd, when the map opens or the Settings row changed the season).
+func apply_season(winter: bool) -> void:
+	winter_on = winter
+	if _season_icon == null:
+		return
+	UiKit.face(_season_icon, pt, UiKit.GOLD if winter else Color.TRANSPARENT, Color.TRANSPARENT,
+			UiKit.TOUCH * 0.5 - UiKit.INSET, UiKit.INSET)
+	(_season_icon.get_child(0) as TextureRect).modulate = UiKit.ON_GOLD if winter else UiKit.SECONDARY_INK
+
+
 func _choose_look(night: bool) -> void:
 	if night == night_look:
 		return
@@ -1002,13 +1033,16 @@ func _fit() -> void:
 	_look_btn.size = _look_btn.get_combined_minimum_size()
 	_look_btn.position = Vector2(_clock_btn.position.x - m - _look_btn.size.x, _close.position.y)
 	_look_btn.visible = not _picker.visible and on_map
+	_season_btn.size = _season_btn.get_combined_minimum_size()
+	_season_btn.position = Vector2(_look_btn.position.x - m - _season_btn.size.x, _close.position.y)
+	_season_btn.visible = _look_btn.visible
 	# The tab bar: centred in the safe area, or as far right as fits left of the look switch.
 	_tabs.reset_size()
 	var tab_size := _tab_bar.get_combined_minimum_size()
-	_tabs.size = Vector2(minf(tab_size.x, _look_btn.position.x - m - s.position.x), tab_size.y)
+	_tabs.size = Vector2(minf(tab_size.x, _season_btn.position.x - m - s.position.x), tab_size.y)
 	var tx := s.position.x + (s.size.x - _tabs.size.x) * 0.5
 	# PT-84: the look switch's slot is kept on every tab, so the switch never jumps between tabs.
-	tx = minf(tx, _look_btn.position.x - m - _tabs.size.x)
+	tx = minf(tx, _season_btn.position.x - m - _tabs.size.x)
 	_tabs.position = Vector2(tx, _close.position.y + (_close.size.y - _tabs.size.y) * 0.5)
 	if _picker.visible:
 		_picker.reset_size()
@@ -1237,6 +1271,7 @@ func rects() -> Dictionary:
 		out["chips"] = _chip_bar.get_global_rect()
 	if _look_btn.visible:
 		out["look"] = _look_btn.get_global_rect()
+		out["season"] = _season_btn.get_global_rect()
 	if _picker.visible:
 		out["picker"] = _picker.get_global_rect()
 	if _next.visible:
@@ -1579,8 +1614,8 @@ func _on_acted(key: String, e: Dictionary) -> void:
 				_place()
 		_:
 			print("full map: quest request %s" % str(e.get("id", "")))
+			close()  # R17-G1: first, or the open map is "a card up" and the start refuses itself
 			quest_picked.emit(e)
-			close()
 
 
 ## `e`'s place becomes the quest pin (the route follows, main.gd) and the map looks at it.
@@ -2456,7 +2491,7 @@ func _input(event: InputEvent) -> void:
 
 ## Whether `at` (px) is on one of the map's own controls, which take that touch, click or wheel.
 func _over_ui(at: Vector2) -> bool:
-	for b: Control in [_close, _clock_btn, _picker, _tabs, _look_btn, _hold_hint, _chip_bar, _car_btn, _next, _offer, _details, _note, _note_close]:
+	for b: Control in [_close, _clock_btn, _picker, _tabs, _look_btn, _season_btn, _hold_hint, _chip_bar, _car_btn, _next, _offer, _details, _note, _note_close]:
 		if b.visible and b.get_global_rect().has_point(at):
 			return true
 	return false

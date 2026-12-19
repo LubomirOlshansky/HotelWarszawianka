@@ -235,16 +235,11 @@ var _rng := RandomNumberGenerator.new()
 ## Loop 3h slice 4: the stand whose next order is the guided first order (first10.gd `pin_first`;
 ## -1: none). Cleared once that order is made.
 var pinned := -1
-## First minute v3 (F 2026-12-14): while first10.gd's first minute teaches the controls and lets the
-## player drive (steps 1-2), no stand or station takes the car and the pinned stand's ring is hidden;
-## step 3 lets go (first10.gd `_phase_tick`). Off everywhere else.
-## First minute v3: the guided first order is handed over with no ticket (`_first_handover`). Set by
-## first10.gd while its first minute runs; a skip or a let-go first win turns it off (Astra review 14 Dec
-## F05: a later slow pass must not start the lesson the player skipped: the short order then asks).
+## First10 sets ticketless handover for the opening order (`_first_handover`).
 var first_guided := false
-## First minute v3, step 3 (Astra review F03): only the pinned first stand takes the car; the other stands
-## and the stations wait, so no other ticket asks while the arrow points at the first one.
+## From GO to pickup, only the pinned stand takes the car.
 var first_only := false
+## The controls card holds pickups and hides the pinned stand's ring.
 var first_hold := false:
 	set(on):
 		if on == first_hold:
@@ -804,7 +799,7 @@ signal pickup_failed
 var _pickup_up := false
 
 
-func pickup_status(metres: int, air: bool) -> void:
+func pickup_status(metres: int, air: bool, goal := Vector3.INF, source := "") -> void:
 	if not idle():
 		return
 	var title := PhoneRules.words("pickup_title")
@@ -815,7 +810,7 @@ func pickup_status(metres: int, air: bool) -> void:
 	status(Lang.pick(title[0], title[1]), "", Lang.pick(distance[0], distance[1]) % metres, hint, 0.0, KEBAB_COLOUR, "", {}, false,
 			{"job": "pickup", "address": Lang.pick(title[0], title[1]).get_slice(" · ", 1),
 			"state": Lang.pick(title[0], title[1]).get_slice(" · ", 0), "urgent": air or metres <= 40,
-			"cue": Lang.pick(cue[0], cue[1]), "explain": air})
+			"cue": Lang.pick(cue[0], cue[1]), "explain": air, "nav_goal": goal, "nav_source": source})
 
 
 ## Cancelling while coasting into the ring must not immediately start another order.
@@ -937,7 +932,7 @@ func _look_for_work() -> void:
 			clear_next_stand()
 		return
 	if first_hold:
-		return  # first minute v3: steps 1-2 take no pickups
+		return  # the controls card holds pickups
 	var p := car.global_position
 	var speed: float = car.vel.length()
 	var slow: bool = speed < PULL_IN_SPEED
@@ -1132,9 +1127,23 @@ func _route_tick(dt: float) -> void:
 	if not _route.active():
 		return
 	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
-	if _route.update(Vector2(car.global_position.x, car.global_position.z), heading, dt):
-		hud.set_minimap_route(_route.points, target_colour(), "jobs", _route.ids)
+	if _route.update(Vector2(car.global_position.x, car.global_position.z), heading, dt, car.global_position.y):
+		publish_route(_route.points, target_colour(), "jobs", _route.ids, target_position())
 		_route_on = true
+		if first_guided and stage == Stage.DELIVER and not _order.get("turn_spoken", false) \
+				and "pawilon" in str(_order.get("name", "")).to_lower():
+			var guide := get_tree().get_first_node_in_group("route_guide")
+			if guide != null:
+				var shown: PackedVector2Array = guide.call("shown_route")
+				if not shown.is_empty() and shown[-1] == _route.goal_tail() and first_turn_due(guide.call("next_turn")):
+					var cue := StoryArc.words("first_turn")
+					_order["turn_spoken"] = true
+					hud.toast(cue[0], cue[1], Messages.QUEST_LINE)
+
+
+## The Pawilon cue requires a nearby left from the current directed route.
+static func first_turn_due(turn: Dictionary) -> bool:
+	return turn.get("side") == -1 and turn.get("exit") == 0 and float(turn.get("dist_m", INF)) <= 60.0
 
 
 ## The route to `ring3` on lane point (e, s), or (not `reached`, over the river) to node `last`.
@@ -1760,10 +1769,10 @@ func stuck_s() -> float:
 	return _stuck if stage == Stage.DELIVER else 0.0
 
 
-## First hour, step 1: the guided first order goes back to its stand with one toast and no card;
-## the stand keeps the short order for the next pull-in (`pinned`), and waits until the car has
-## driven off (`cool`). `reason`: "x", "not_now" or "stuck".
+## End the first order and require a fresh approach to its stand. Governed careers retire it.
+## The legacy opening keeps the short order and gives one toast.
 func drop_quiet(reason: String) -> void:
+	var opening_career: bool = wallet.intro.has(StoryArc.OPENING_RULES)
 	attempt.emit("drop", {"reason": reason})
 	if reason == "expired":
 		close_offer("expired", "timer")  # the asking ticket ran out unanswered (P2)
@@ -1777,13 +1786,17 @@ func drop_quiet(reason: String) -> void:
 	if i >= 0 and i < _stands.size():
 		bubbles.hush(_stands[i]["node"])
 		_stands[i]["cool"] = true
-		pinned = i
+		if not opening_career:
+			pinned = i
 	first_gone = true
 	_delivered = false
-	hud.toast(QUIET_WORDS[0], QUIET_WORDS[1])
-	print("jobs: the first order went back to stand %d quietly (%s, %.0f s after GO)" % [i, reason, _clock])
-	first_dropped.emit(reason)
+	print("jobs: the first order at stand %d ended quietly (%s, %.0f s after GO)" % [i, reason, _clock])
 	finish("failed" if reason == "stuck" else "quit")  # not a delivered order (Astra fix 1b)
+	if opening_career:
+		retire_first()
+	first_dropped.emit(reason)
+	if not opening_career:
+		hud.toast(QUIET_WORDS[0], QUIET_WORDS[1])
 
 
 ## Beta values (2026-11-04): the kebab's clock in words [pl, en]: how long it stays hot (the tip's
@@ -1864,9 +1877,10 @@ func _kebab_result() -> void:
 			KEBAB_COLOUR if hot else Color("#7fb8de"), 3.6) if not first else _first_door()
 	var quote := "„%s”\n" % l[0] if not l.is_empty() else ""
 	var quote_en := "%s\n" % l[1] if not l.is_empty() else ""
-	if first and not wallet.intro.has(StoryArc.OPENING_RULES):
-		quote = ""
-		quote_en = ""
+	if first and first_guided:
+		var hook := StoryArc.words("first_done")
+		quote += "„%s”\n" % hook[0]
+		quote_en += "%s\n" % hook[1]
 	var money := "Fare %d zł + tip %d zł%s = %d zł · wallet %s" % [fare, tip,
 			(" · night ×%.1f" % NIGHT_BONUS) if bonus > 1.0 else "", total, _money(wallet.zl)]
 	var money_pl := "Kurs %d zł + napiwek %d zł%s = %d zł · w portfelu %s" % [fare, tip,
@@ -1933,14 +1947,13 @@ func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, shop: float
 	return t
 
 
-## The first receipt is the single place that announces the unlock: it says what it opened (the phone;
-## HELI stays locked until Kebabulo's first chapter) so the unlock is read once, on the receipt.
+## The v3 receipt announces the phone unlock once. Kebabulo’s settlement unlocks flight.
 func _unlock_line(lang: int, was_locked: bool) -> String:
 	var city := "\n" + str(FirstSteps.words("fm_city")[lang])  # first minute v3: the receipt's last word
 	if not was_locked:
 		return city
 	unlock_told = true
-	var key := "first_phone_unlock" if wallet.intro.has(StoryArc.OPENING_RULES) else "first_unlock"
+	var key := "first_unlock" if wallet.intro.has(StoryArc.OPENING_RULES) else "first_legacy_unlock"
 	return "\n" + str(FirstSteps.words(key)[lang]) + city
 
 

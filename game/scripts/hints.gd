@@ -81,6 +81,7 @@ var force := ""
 ## Seconds a requested coach may stay unshown before it is taken back.
 const UNSHOWN_S := 4.0
 var _since := GAP
+var _phone_free := 0.0
 ## Seconds of free driving so far this run (`tick` adds the dt of a tick with the fact "driving").
 var _drive := 0.0
 ## The map coach mark up now ("" none), how long it has been up, and the ones a replay (the map's
@@ -175,8 +176,8 @@ func decide(f: Dictionary) -> String:
 		return "climb"
 	if flying and bool(f.get("land_near", false)) and _left("land"):
 		return "land"
-	# A declined or missed call, or Kebabulo's explicit NO, can point at the unopened phone.
-	if ctx == Messages.FREE and _since >= GAP and bool(f.get("declined", false)) and bool(f.get("phone_shown", false)) \
+	# A missed call or a refusal can point at the unopened phone after enough free time.
+	if ctx == Messages.FREE and _since >= GAP and _phone_free >= GAP and bool(f.get("phone_shown", false)) \
 			and not did.has("phoned") and _left("phone"):
 		return "phone"
 	var asked := bool(f.get("earned", false)) or float(f.get("drive_s", 0.0)) >= MINIMAP_DRIVE_S
@@ -251,6 +252,8 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 			dirty = true
 	if skipped:
 		f["context"] = Messages.FOCUS  # SKIP TIPS (13 Dec): what is up goes, nothing new comes
+	if hud != null and hud.has_method("lesson_step") and hud.coach_up() == "drive_lesson":
+		return ""  # The first-drive coach owns the spotlight until it yields or finishes.
 	if bool(f.get("driving", false)) and int(f.get("context", Messages.FREE)) == Messages.FREE and not bool(f.get("flying", false)):
 		_drive += dt
 	if not f.has("drive_s"):
@@ -260,6 +263,10 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 		f["phone_shown"] = hud.spotlight_target_rect("phone").has_area()
 		f["phone_open"] = hud.phone_open() or (hud.has_method("phone_was_opened") and bool(hud.phone_was_opened()))
 		f["declined"] = bool(f.get("declined", false)) or int(hud.messages.declines) > 0
+	if _phone_free < GAP and bool(f.get("declined", false)) and bool(f.get("phone_shown", false)) \
+			and int(f.get("context", Messages.FREE)) == Messages.FREE and not bool(f.get("card", false)) \
+			and not bool(f.get("flying", false)) and current == "":
+		_phone_free += dt
 	for pair: Array in [["map", "map_open"], ["flown", "flying"], ["phoned", "phone_open"]]:
 		if bool(f.get(pair[1], false)) and not did.has(pair[0]):
 			did[pair[0]] = 1

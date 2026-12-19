@@ -4,7 +4,9 @@ extends SceneTree
 ## the right row on known dates (11 November white over red, 31 October Halloween, gold through the rest of October,
 ## New Year across the year's end, the parade on the third Saturday of June 2027, gold on an
 ## ordinary night), a night after midnight still belongs to the evening's date, and the shader
-## has the uniforms main.gd sets. Prints `check_palace_lights: OK` (exit 0) or the problems (exit 1).
+## has the uniforms main.gd sets. On an ordinary night the whole Palace glows warm gold, tower
+## included (F, 18 Dec 2026: #1622 tinted the tower cool white): every colour literal in the shader's
+## `palace_night` is warm (red >= green >= blue, red > blue) and nothing there greys the stone. Prints `check_palace_lights: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_palace_lights.gd
 
 const Lights := preload("res://scripts/palace_lights.gd")
@@ -39,6 +41,7 @@ func _init() -> void:
 	for u: String in ["flood_mode", "flood_a", "flood_b", "flood_cycle"]:
 		if not ("uniform" in src and src.contains(u)):
 			bad.append("building.gdshader has no %s" % u)
+	bad.append_array(_nightly_warm(src))
 	print("palace lights: %d events" % Lights.events().size())
 	if bad.is_empty():
 		print("check_palace_lights: OK")
@@ -48,3 +51,28 @@ func _init() -> void:
 			print("  " + b)
 		print("check_palace_lights: FAIL")
 		quit(1)
+
+
+## The ordinary-night Palace light must stay warm: each vec3 colour literal in `palace_night`
+## has red >= green >= blue (and red above blue), and the stone is never mixed towards grey.
+func _nightly_warm(src: String) -> Array[String]:
+	var out: Array[String] = []
+	var at := src.find("vec3 palace_night(")
+	if at < 0:
+		return ["building.gdshader has no palace_night (update this check with the new nightly light)"]
+	var end := src.find("\n}\n", at)
+	var body := src.substr(at, end - at)
+	var lit := RegEx.create_from_string("vec3\\(\\s*([0-9.]+)\\s*,\\s*([0-9.]+)\\s*,\\s*([0-9.]+)\\s*\\)")
+	var n := 0
+	for m in lit.search_all(body):
+		var r := float(m.get_string(1))
+		var g := float(m.get_string(2))
+		var b := float(m.get_string(3))
+		n += 1
+		if not (r >= g and g >= b and r > b):
+			out.append("palace_night: %s is not a warm colour (Palace must glow gold at night)" % m.get_string())
+	if n == 0:
+		out.append("palace_night: no colour literals found")
+	if body.contains("luma") or RegEx.create_from_string("vec3\\(\\s*[a-z_]+\\s*\\)").search(body) != null:
+		out.append("palace_night: mixes the stone towards grey (the tower reads white)")
+	return out

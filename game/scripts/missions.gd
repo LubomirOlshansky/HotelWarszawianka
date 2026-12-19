@@ -611,7 +611,7 @@ func _run_tick(dt: float) -> void:
 	var where: String = _mission["short_pl"] if picking else _mission["hospital"]["name"]
 	hud.show_status(("ODBIÓR · " if picking else "DO SZPITALA · ") + where, _clock(_time_left), "%d m" % roundi(d),
 			hint[0], _hold / HOLD_TIME, target_colour(), "", {}, hint[1], false,
-			{"owner": get_instance_id(), "goal": Vector2(target.x, target.z), "action": hint,
+			{"owner": get_instance_id(), "goal": Vector2(target.x, target.z), "action": hint, "nav_goal": target, "nav_source": nav_source(),
 			"urgent": d <= 40.0 or (picking and _mission["heli"] and not flying)})
 
 
@@ -767,13 +767,12 @@ func put_off() -> void:
 	set_aside()
 
 
-## The kit's set-aside, as the line's: the ringing call goes to the phone's inbox (`rang_out`), the
-## line closes (the next call NEXT_CALL away, as `close` sets).
+## A competing action puts dispatch back on its usual call clock.
 func set_aside() -> void:
 	if state != State.RINGING:
 		return
-	_hide_own_card()
-	_call_said("rang_out")
+	_interrupt_ring()
+	_call_said("displaced")
 	close()
 
 

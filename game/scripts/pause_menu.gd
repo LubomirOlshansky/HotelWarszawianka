@@ -91,9 +91,7 @@ static func model_of(m: Node) -> Dictionary:
 	if hud != null and hud.full_map != null:
 		out["quests_new"] = QuestBook.new_count(hud.full_map.book)
 	var facts := phone.facts(false) if phone != null else {}
-	var guidance: Dictionary = facts.get("story", {})
-	if not facts.has("story"):
-		guidance = phone.story_guidance() if phone != null else (stories.next_guidance() if stories != null else {})
+	var guidance: Dictionary = phone.story_guidance() if phone != null else (stories.next_guidance() if stories != null else {})
 	if not guidance.is_empty():
 		out["chapter"] = QuestBook.fmt("star_chapter", [guidance.title, guidance.friend])
 	elif stories != null:
@@ -105,7 +103,7 @@ static func model_of(m: Node) -> Dictionary:
 	var now := _current_task(m, hud, current, pin, bool(facts.get("busy", false)))
 	out["now"] = now
 	if not now.is_empty() or bool(facts.get("busy", false)):
-		var active := current.invite_id() if current != null else ""
+		var active := current.invitation_id() if current != null else ""
 		if stories != null and stories.talking():
 			active = str(stories.defs[stories.greeting].id)
 		var target: Vector2 = now.get("at", Vector2.INF)
@@ -132,10 +130,10 @@ static func _chapter_preview(g: Dictionary, active: String, pin: Dictionary, tar
 ## Keep Phone's destination priority and use informational copy on Pause.
 static func _idle_preview(facts: Dictionary, guidance: Dictionary) -> Dictionary:
 	var next := PhoneRules.next_of(facts)
+	if facts.get("pin", {}).is_empty() and not guidance.is_empty():
+		return _chapter_preview(guidance, "", {}, Vector2.INF)
 	match str(next.get("kind", "")):
-		"story":
-			return _chapter_preview(guidance, "", {}, Vector2.INF)
-		"pin", "trip":
+		"pin", "pickup", "trip":
 			return {"title": next.title, "sub": next.sub}
 		"garage":
 			return {"title": next.title, "sub": QuestBook.words("pause_where_garage"), "face": next.face}
@@ -159,13 +157,13 @@ static func _current_task(m: Node, hud: CanvasLayer, current: Activity, pin: Dic
 		var now: Dictionary = hud.status_now()
 		if not now.is_empty():
 			return now
-		# Compatibility with the HUD's label-backed status API. The activity's publication flag
-		# distinguishes a covered status from the stale text of an ended run.
-		if current != null and current._status_up and hud._status_title != null:
+		# A label-backed publisher can still describe the active task while its status is covered.
+		# The activity's publication flag keeps stale labels out of the summary.
+		if current != null and current._status_up and hud.get("_status_hint") is Label and hud._status_title != null:
 			var details := PackedStringArray()
-			for field: Label in [hud._status_hint, hud._status_clock, hud._status_badge]:
-				if not field.text.strip_edges().is_empty():
-					details.append(field.text.strip_edges())
+			for field: String in [hud._status_hint.text, hud._status_clock.text, hud._status_distance.text]:
+				if not field.strip_edges().is_empty():
+					details.append(field.strip_edges())
 			return {"title": hud._status_title.text, "sub": " · ".join(details)}
 	if busy:
 		var refusal: Array = m.call("_teleport_refusal")

@@ -51,6 +51,7 @@ func _run() -> void:
 	_check_objective_decision()
 	_check_history()
 	_check_requests()
+	_check_coach_slot()
 	_check_identity()
 	_check_queue()
 	_check_calls()
@@ -61,6 +62,25 @@ func _run() -> void:
 	else:
 		print("check_messages: %d problems" % _problems)
 		quit(1)
+
+
+## The same reading slot applies while stopped. A safety alert can retire it.
+func _check_coach_slot() -> void:
+	var coach := {"id": "brake", "channel": "coach", "priority": Messages.QUEST_LINE, "text_pl": "Hamuj"}
+	var pickup := {"id": "pickup", "channel": "toast", "priority": Messages.QUEST_LINE, "text_pl": "Odbierz zamówienie"}
+	for kmh: float in [0.0, 25.0]:
+		var m := Messages.new()
+		m.tick(5.0, Messages.FREE, kmh)
+		_expect(m.request(pickup) == Messages.SHOW and m.request(coach) != Messages.SHOW,
+				"pickup and the coach cannot be admitted together at %.0f km/h" % kmh)
+		m.withdraw("pickup")
+		m.tick(1.0, Messages.FREE, kmh)
+		_expect(m.request(coach) == Messages.SHOW and m.request(pickup) != Messages.SHOW,
+				"the active coach holds another instruction at %.0f km/h" % kmh)
+		var retired: Array[String] = []
+		m.ended.connect(func(q: Dictionary) -> void: retired.append(str(q.id)))
+		var alert := {"channel": "toast", "priority": Messages.ALERT, "text_pl": "Uwaga"}
+		_expect(m.request(alert) == Messages.SHOW and "brake" in retired, "a safety alert retires the cue")
 
 
 ## A stopped opening still reads one instruction, with urgent cues and decisions taking priority.
@@ -75,13 +95,15 @@ func _check_opening_reading() -> void:
 	m.start_control()
 	m.control_tick(19.5)
 	m.tick(30.0, Messages.FREE)
+	_expect(not m.ring_ok(), "a call still waits at 19.5 playable seconds")
 	_expect(m.request(track) == Messages.DROP and m.request(host) == Messages.DROP, "stationary skip and paused time preserve automatic broadcast quiet")
 	var own := track.duplicate()
 	own.priority = Messages.ALERT
 	_expect(m.request(own) == Messages.SHOW, "a deliberate station choice gets its caption")
 	m.control_tick(0.5)
-	_expect(not m.opening_broadcast_quiet(), "twenty playable seconds release the opening clock")
+	_expect(not m.opening_broadcast_quiet() and m.ring_ok(), "twenty playable seconds release the opening clock")
 	m.set_opening_phase("pickup")
+	_expect(not m.ring_ok(), "the guided pickup holds the ring")
 	var pickup := {"id": "pickup", "channel": "toast", "priority": Messages.QUEST_LINE, "text_en": "Pick up at the stand"}
 	var objective := {"channel": "panel", "priority": Messages.QUEST_LINE, "text_en": "Go to the door"}
 	_expect(m.request(pickup) == Messages.SHOW and m.request(objective) == Messages.DEFER and m._active.size() == 1,
@@ -102,10 +124,15 @@ func _check_opening_reading() -> void:
 	_expect(m._active.is_empty() and m.request(track) == Messages.DROP and m.request(objective) == Messages.DROP,
 			"the receipt owns attention and extends broadcast quiet after the lesson")
 	var safety := {"channel": "toast", "priority": Messages.ALERT, "text_en": "Oncoming car"}
-	_expect(m.request(safety) == Messages.SHOW and not m.attention_ok(), "safety may interrupt a decision and a call still waits")
+	_expect(m.request(safety) == Messages.SHOW and not m.ring_ok(), "safety may interrupt a decision and a call still waits")
 	m.complete(m._active[0])
 	m.set_opening_receipt(false)
 	_expect(m.request(track) == Messages.SHOW, "the receipt releases automatic captions after the grace period")
+	m.opening_active = true
+	_expect(not m.attention_ok() and m.ring_ok(), "an active caption takes the reading slot while the ring is eligible")
+	m.decision_up = func() -> bool: return true
+	m.tick(0.0, Messages.FREE)
+	_expect(not m.ring_ok(), "an opening decision holds the ring")
 	m.driven = 0.0
 	_expect(m.request(host) == Messages.DROP, "the longer existing host quiet still applies")
 
@@ -238,15 +265,16 @@ func _check_reading() -> void:
 					"quest driving did not inherit the last 16 words")
 			m.discard_channel("ticker")
 			m.tick(0.0, Messages.FREE, 20.0)
-	_expect(m.spent == 32 and not m.call_ok() and m.request(sample) == Messages.DEFER,
-			"free driving exceeded 32 words or let a caller ring over budget")
+	_expect(m.spent == 32 and not m.attention_ok() and m.ring_ok() and m.request(sample) == Messages.DEFER,
+			"at 32 words the caption waits and ring admission is open")
 	m.tick(55.9, Messages.FREE, 20.0)
-	_expect(m.spent == 32 and m.queued() == 0, "the minute rolled early or stale radio survived")
+	_expect(m.spent == 32 and m.queued() == 0 and m.call_ok(),
+			"the full budget survives until the minute rolls and a settled caller can ring")
 	m.tick(0.2, Messages.FREE, 20.0)
-	_expect(m.spent == 24 and m.call_ok(), "the rolling minute failed to release just the oldest charge")
+	_expect(m.spent == 24 and m.attention_ok(), "the rolling minute failed to release just the oldest charge")
 	m.tick(0.0, Messages.FREE, 41.0)
-	_expect(m.attention == Messages.FAST and not m.call_ok() and m.request(sample) != Messages.SHOW,
-			"fast driving admitted a caller or optional caption")
+	_expect(m.attention == Messages.FAST and m.call_ok() and m.request(sample) != Messages.SHOW,
+			"fast driving admits the call and holds the optional caption")
 	_expect(m.request({"channel": "toast", "priority": Messages.QUEST_LINE, "words": 20}) == Messages.SHOW,
 			"fast driving suppressed a necessary instruction")
 	m.clear()
@@ -714,16 +742,13 @@ func _check_hud() -> void:
 	_expect(rescue.state == Missions.State.CLOSED and hud.messages.calls == before, "a due rescue started its ring timer in turn hush")
 	hud.messages.set_nav_turn_busy(false)
 	hud.set_speed(55)
-	rescue.tick(0.1, Vector3.ZERO, 0.0, false)
-	_expect(rescue.state == Missions.State.CLOSED and hud.messages.calls == before, "a due rescue rang at speed")
-	hud.set_speed(0)
-	_tick(hud, b, Messages.STOP_TIME + 0.1)
-	rescue.tick(0.1, Vector3.ZERO, 0.0, false)
-	_expect(rescue.state == Missions.State.RINGING, "the waiting rescue never rang once calls were allowed")
+	rescue.tick(0.1, Vector3.ZERO, 55.0 / 3.6, false)
+	_expect(rescue.state == Missions.State.RINGING, "the waiting rescue rings at speed after the turn clears")
 	_expect(hud.messages.calls == before + 1 and not hud.call_ok(), "a rescue call didn't count as a call")
 	_expect(hud.call_showing(), "the rescue call rings in the call card (one offer slot), not on the button")
 	rescue.free()
 	hud.hide_card()
+	hud.set_speed(0)
 	# The phone view of a call (show_call, PR #650) counts as a call too.
 	_tick(hud, b, hud.messages.gap_now() + 1.0)
 	_expect(hud.call_ok(), "no call allowed a gap after the rescue")

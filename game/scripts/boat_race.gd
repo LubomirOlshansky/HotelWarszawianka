@@ -47,6 +47,7 @@ const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Models := preload("res://scripts/models.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
+const PhoneRules := preload("res://scripts/phone_rules.gd")
 
 const COURSE := "res://data/boat_race.json"
 const COLOUR := Color("#2fb8e0")      # the Vistula's blue: the race's accent
@@ -292,6 +293,8 @@ var boats: Array[Boat] = []          # player first, then the rivals
 var racers: Array = []         # per boat: {name, next, misses, rhythm, gold_t, out, finished, place, time, li, ...}
 var _last_passed_ring := -1
 var clock_t := 0.0
+var _skip_confirm := false
+var _skip_offer := false
 ## The water's own clock (runs on after the finish, so the wakes keep moving).
 var wave_t := 0.0
 var _count := 0.0
@@ -610,6 +613,8 @@ func _run_tick(dt: float) -> void:
 			_countdown_tick(dt)
 		Stage.RACE:
 			_race_tick(dt)
+			if stage == Stage.RACE and story_stalled.is_valid():
+				story_stalled.call(self, roundi(dt * 1000.0), false)
 		Stage.FREE:
 			_free_tick(dt)
 
@@ -684,6 +689,22 @@ func free_ride(i := 1) -> void:
 ## A button on a card of the run: the result (JESZCZE RAZ / REWANŻ: the grid again; WYJDŹ: back
 ## to the car) or the marina's (a boat, or WYŚCIG).
 func _card_pressed(index: int) -> void:
+	if stage == Stage.OUT and _skip_confirm:
+		_skip_confirm = false
+		if index == 1 and bool(story_skip.call(run_story, run_serial, "result")):
+			return
+		if index != 1:
+			story_skip_choice.call(run_story, "cancel", "result")
+		_show_elimination()
+		return
+	if stage == Stage.OUT and _skip_offer:
+		if index == 2:
+			_skip_confirm = true
+			show_card(PhoneRules.words("story_skip"), PhoneRules.words("story_skip_confirm"),
+					PackedStringArray([PhoneRules.button("story_skip_back"), PhoneRules.button("story_skip_commit")]))
+			return
+		if index == 0:
+			story_skip_choice.call(run_story, "retry", "result")
 	match stage:
 		Stage.OUT, Stage.DONE:
 			if index == 0:
@@ -714,13 +735,15 @@ func _leave_how(otherwise: String) -> String:
 ## The autopilot leaves a result card by WYJDŹ (a test run would race for ever), and does not
 ## pick a boat on the marina's card.
 func _auto_button() -> int:
-	return -1 if stage == Stage.MENU else 1
+	return -1 if stage == Stage.MENU or _skip_confirm else 1
 
 
 ## Back to free play (the kit calls this at every end: a call or an offer turned down or not
 ## answered, the ✕, WYJDŹ, the marina's card closed). The boats go, the car is the player's again.
 func _ended() -> void:
 	var was := stage
+	_skip_confirm = false
+	_skip_offer = false
 	stage = Stage.NONE
 	_stage_t = 0.0
 	flown = false
@@ -780,6 +803,8 @@ func _board() -> void:
 
 
 func _start_grid() -> void:
+	run_serial += 1
+	_skip_offer = false
 	_hide_own_card()
 	hud.hide_pill()
 	var f := flow_dir
@@ -1117,6 +1142,8 @@ func _check_rings(k: int, dt := 0.0) -> void:
 			if i + 1 < rings.size() and _crossing(rings[i + 1], p0, p1) != 0:
 				if not bool(g["gold"]):
 					_miss(k, i)
+					if bool(r["out"]):
+						return
 				i += 1
 				r["next"] = i
 				continue
@@ -1124,6 +1151,8 @@ func _check_rings(k: int, dt := 0.0) -> void:
 		if hit > 0:
 			if k == 0:
 				_last_passed_ring = i
+				if not bool(g["gold"]) and story_stalled.is_valid():
+					story_stalled.call(self, 0, true)
 			if bool(g["finish"]):
 				r["finished"] = true
 				r["time"] = clock_t - (1.0 - _last_crossing_fraction) * dt
@@ -1222,6 +1251,8 @@ func _miss(k: int, i: int) -> void:
 
 ## The player's third miss.
 func _out() -> void:
+	if stage != Stage.RACE:
+		return
 	racers[0]["out"] = true
 	stage = Stage.OUT
 	_stage_t = 0.0
@@ -1232,10 +1263,19 @@ func _out() -> void:
 	hide_status()
 	hud.show_banner("ODPADASZ!", FAIL)
 	hud.cue("fail")
+	_skip_offer = story_failed.is_valid() and bool(story_failed.call(self, "eliminated", clock_t))
+	_show_elimination()
+	_log("player out after %.1f s" % clock_t)
+
+
+func _show_elimination() -> void:
+	if _skip_offer:
+		show_card(PhoneRules.words("story_skip_retry_title"), PhoneRules.words("story_skip_retry_body"),
+				PackedStringArray([PhoneRules.button("story_retry"), PhoneRules.button("story_skip_quit"), PhoneRules.button("story_skip")]))
+		return
 	show_card(["ODPADASZ! Trzy pudła.", "YOU'RE OUT! Three misses."],
 			["Szymek: „No to klasyk. Kółka, nie bojki do omijania! Jeszcze raz?”", "Szymek: \"A classic. Rings, not buoys to dodge! Once more?\""],
 			PackedStringArray(["JESZCZE RAZ|AGAIN", "WYJDŹ|QUIT"]), 0.0, false, FAIL)
-	_log("player out after %.1f s" % clock_t)
 
 
 func _finish() -> void:

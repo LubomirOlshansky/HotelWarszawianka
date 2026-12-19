@@ -58,6 +58,8 @@ var cue_perfect := 0.15
 ## final's live bar (on, your total, Hrabia's).
 var stage := ""
 var scored := true
+## The battle's running total is shown by its own bar, including when the stage card is open.
+var show_total := true
 ## PR 3 (Fable's review): PONÓW in the strip; drift_event.gd hides it in the final and on the podium.
 var retry_on := true
 var bar_on := false
@@ -318,7 +320,7 @@ func result_up() -> bool:
 
 func _process(dt: float) -> void:
 	size = get_viewport_rect().size  # a Control under a CanvasLayer: its rect is the screen's
-	_total.text = ("%s   " % stage if stage != "" else "") + ("%s %s" % [w("score"), num(total)] + ("" if best <= 0 else "   %s %s" % [w("best"), num(best)]) if scored else "")
+	_total.text = ("%s   " % stage if stage != "" else "") + ("%s %s" % [w("score"), num(total)] + ("" if best <= 0 else "   %s %s" % [w("best"), num(best)]) if scored and show_total else "")
 	_clock.text = "%s %.1f" % [w("time"), clock]
 	_retry_b.visible = retry_on
 	var show_pile := pile > 0 and pile_at.x > -500.0 and scored  # the unscored warm-up shows no number

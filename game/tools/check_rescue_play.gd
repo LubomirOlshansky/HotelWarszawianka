@@ -112,7 +112,7 @@ class RescueMap extends Fakes.FlatMap:
 class RescueMessages extends RefCounted:
 	var calls := 0
 
-	func call_rang(_card := true) -> void:  # messages.gd's (the pill passes false)
+	func call_rang(_card := true, _origin := 0) -> void:  # messages.gd's (the pill passes false)
 		calls += 1
 
 
@@ -137,20 +137,20 @@ class RescueHud extends Fakes.Hud:
 		super.hide_card()
 		record.append("card down | " + snap())
 
-	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false, _facts := {}) -> void:
-		super.show_status(t, c, d, h, p, a, b, i, he, chase)
+	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false, facts := {}) -> void:
+		super.show_status(t, c, d, h, p, a, b, i, he, chase, facts)
 		record.append("status %s | %s | %s | %s | %.3f | %s | %s | %s" % [t, c, d, h, p, a.to_html(), he, snap()])
 
 	func hide_status() -> void:
 		super.hide_status()
 		record.append("status down | " + snap())
 
-	func toast(a: String, b := "", _priority := 2, objective_id := "") -> void:
+	func toast(a: String, b := "", _priority := 2, objective_id := "", _resume_reading := false) -> void:
 		super.toast(a, b, _priority, objective_id)
 		record.append("toast %s | %s | %s" % [a, b, snap()])
 
-	func show_call(who: String, about: String, a: Color, be := "", f := "", btn := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"])) -> void:
-		super.show_call(who, about, a, be, f, btn)
+	func show_call(who: String, about: String, a: Color, be := "", f := "", btn := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"]), _origin := 0) -> void:
+		super.show_call(who, about, a, be, f, btn, _origin)
 		messages.call_rang()  # hud.gd's show_call tells the message director itself
 		record.append("call %s | %s | %s | %s" % [who, about, be, snap()])
 
@@ -390,6 +390,7 @@ func _run() -> void:
 	await _onboarding_dispatch()
 	await _kit()
 	await _map_requests_and_rescue_keys()
+	await _fresh()
 	if problems.is_empty():
 		print("check_rescue_play: OK (%d facts; the record of every session %d entries, %s)" % [facts, entries, digest])
 		quit(0)

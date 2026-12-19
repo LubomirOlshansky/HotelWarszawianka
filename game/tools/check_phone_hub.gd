@@ -28,6 +28,7 @@ const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Main := preload("res://scripts/main.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
+const UiKit := preload("res://scripts/ui_kit.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 
@@ -38,7 +39,7 @@ var _got: Array = []
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		_problems += 1
-		print("  WRONG: %s" % what)
+		print("FAIL: " + what)
 
 
 func _initialize() -> void:
@@ -76,6 +77,7 @@ func _initialize() -> void:
 	await _view(m)
 	await _co_teraz_view()
 	await _action_words()
+	await _story_ticket()
 	await _co_teraz_facts()
 	await _ride_preview()
 	await _take_after_close()
@@ -89,22 +91,23 @@ func _initialize() -> void:
 		quit(1)
 
 
-## CO TERAZ? (the one offer model, F 2026-12-10): the title, one suggestion (the story's next chapter
-## before an upgrade at Mirek's), the newest missed calls, none of them while something is on.
+## STORY stays visible with the optional v3 ticket and inbox.
 func _co_teraz_rules() -> void:
-	var story := {"id": "padel", "title": ["Padel na Desce", "Padel at the Deck"], "friend": ["Kuba", "Kuba"], "n": 2, "of": 6}
+	var story := {"id": "padel", "title": ["Padel na Desce", "Padel at the Deck"], "friend": ["Kuba", "Kuba"], "n": 3, "of": 7}
 	var missed := [{"tag": "rave", "who": "Mati"}, {"tag": "rescue", "who": "Dyspozytor 112|Dispatch 112"}, {"tag": "mirek", "who": "Mirek"}]
 	var m := Rules.model({"can_ride": true, "busy": false, "story": story, "garage_buy": ["Nitro", "Nitro"], "missed": missed})
 	_expect(m["title"] == Rules.words("title") and str(m["title"][0]) == "CO TERAZ?", "the phone's title is CO TERAZ?: %s" % [m["title"]])
-	_expect(str(m["next"].get("kind", "")) == "story" and str(m["next"]["id"]) == "padel" and str(m["next"]["title"][1]).contains("Padel at the Deck")
-			and str(m["next"]["sub"][1]).contains("Kuba") and str(m["next"]["sub"][1]).contains("2/6"), "the story's next chapter comes first: %s" % [m["next"]])
-	var blocked := Rules.next_of({"story": story.merged({"action": "blocked"}), "garage_buy": ["X", "X"]})
-	_expect(blocked.id == "padel" and blocked.sub == Rules.words("chapter_blocked"), "blocked chapter before shop")
+	var story_row: Dictionary = m.get("story", {})
+	_expect(story_row.get("id") == "padel" and m.next.get("kind") == "garage",
+			"STORY is independent of the optional destination row")
+	var blocked: Dictionary = Rules.model({"busy": true, "story": story}).get("story", {})
+	_expect(blocked.get("id") == "padel", "STORY survives an active side job")
 	var pin := Lines.entry("chosen", "garage", Lines.Line.CAR, "A", "B", Vector2.ONE, Color.RED)
 	pin["far"] = ["50 m", "50 m"]
 	var trip := pin.merged({"road": 120})
 	var top := Rules.model({"pin": pin, "story": story, "garage_buy": ["Nitro", "Nitro"], "trip": trip, "missed": missed})
-	_expect(top.next.kind == "pin" and top.missed == m.missed, "a chosen route wins and leaves the inbox alone")
+	_expect(top.story.id == "padel" and top.next.kind == "pin" and top.missed == m.missed,
+			"the v3 route ticket and inbox remain below STORY")
 	_expect(Rules.next_of({"trip": trip}).sub[1].contains("120 m"), "short trip after the shop")
 	var g := Rules.model({"busy": false, "garage_buy": ["Nitro", "Nitro"], "trip": trip})
 	_expect(str(g["next"].get("kind", "")) == "garage" and str(g["next"]["title"][1]).contains("Nitro"), "no chapter left: an upgrade Mirek can sell: %s" % [g["next"]])
@@ -117,6 +120,11 @@ func _co_teraz_rules() -> void:
 			and str(one[0]["title"][1]).contains("Dispatch 112"), "a caller's \"pl|en\" name splits: %s" % [one[0]["title"]])
 	var busy := Rules.model({"busy": true, "story": story, "missed": missed})
 	_expect(busy["next"].is_empty() and (busy["missed"] as Array).is_empty(), "something on: no suggestion and no call back")
+	var smola := {"id": "smola", "title": ["Smoła", "Smoła"], "friend": ["Mati", "Mati"], "n": 5, "of": 7, "missed": true}
+	var mati := Rules.model({"story": smola, "missed": [{"tag": "rave", "story": "rave", "who": "Mati"},
+			{"tag": "rave", "story": "smola", "who": "Mati"}]})
+	_expect(mati.story.get("missed", false) and mati.missed.size() == 1 and mati.missed[0].story == "rave",
+			"STORY shows Smoła's miss and Mati's separate rave remains callable from the inbox")
 
 
 ## The home with CO TERAZ?'s rows: the suggestion and the missed calls press back their signals, and the
@@ -128,15 +136,15 @@ func _co_teraz_view() -> void:
 	root.add_child(hub)
 	var got: Array = []
 	hub.next_pressed.connect(func(k: String, id: String) -> void: got.append("next:%s:%s" % [k, id]))
-	hub.missed_pressed.connect(func(t: String) -> void: got.append("missed:" + t))
+	hub.missed_pressed.connect(func(t: String, chapter: String) -> void: got.append("missed:%s:%s" % [t, chapter]))
 	var m := Rules.model({"can_ride": true, "busy": false, "garage_buy": ["Nitro", "Nitro"],
-			"missed": [{"tag": "rave", "who": "Mati"}]})
+			"missed": [{"tag": "rave", "story": "rave", "who": "Mati"}]})
 	hub.open(m)
 	await process_frame
-	_buttons(hub, 4 + 1 + 3, "CO TERAZ? home")  # four apps, the close bar, the suggestion (PROWADŹ + ZADANIA), one missed call
+	_buttons(hub, 4 + 1 + 2, "CO TERAZ? home")  # four apps, the close bar, the suggestion (PROWADŹ; ZADANIA is its tile), one missed call
 	(hub.find_child("next", true, false) as Button).pressed.emit()
 	(hub.find_child("missed_rave", true, false) as Button).pressed.emit()
-	_expect(got == ["next:garage:garage", "missed:rave"], "CO TERAZ? presses came back as %s" % [got])
+	_expect(got == ["next:garage:garage", "missed:rave:rave"], "CO TERAZ? presses came back as %s" % [got])
 	# The whole handset (body and bezel) inside the frame `_place` gives it: the big phone, and the
 	# shortest safe area we ship to (iPhone 12/13 mini landscape: 339 pt; Codex review of PR 5).
 	for h_pt: float in [390.0, 339.0]:
@@ -151,11 +159,11 @@ func _co_teraz_view() -> void:
 	hub.close()
 	hub.queue_free()
 	await _tiles_fit()
+	await _one_page()
 
 
 ## Every suggestion puts its real action verb on the button in both languages.
 func _action_words() -> void:
-	var story := {"id": "padel", "title": ["Padel na Desce", "Padel at the Deck"], "friend": ["Kuba", "Kuba"], "n": 3, "of": 7}
 	var pin := Lines.entry("stand", "kebab", Lines.Line.CAR, "Budka", "Stand", Vector2.ONE, Color.RED)
 	var cases: Array = [
 		[{"pin": pin}, "b_guide"],
@@ -163,10 +171,6 @@ func _action_words() -> void:
 		[{"garage_buy": ["Nitro", "Nitro"]}, "b_guide"],
 		[{"trip": pin.merged({"road": 120.0})}, "b_guide"],
 	]
-	var story_verbs := {"play": "b_play", "call": "b_call", "callback": "b_callback", "pending": "b_view_chapter",
-			"later": "b_view_chapter", "blocked": "b_view_chapter"}
-	for action: String in story_verbs:
-		cases.append([{"story": story.merged({"action": action})}, story_verbs[action]])
 	var hub := PhoneHub.new()
 	hub.pt = 3.0
 	hub.safe = Rect2(0, 0, 2532, 1017)
@@ -188,6 +192,170 @@ func _action_words() -> void:
 	Lang.set_code(original)
 	hub.queue_free()
 	await process_frame
+
+
+## STORY fits narrow handsets in each language and owns its own action and miss.
+func _story_ticket() -> void:
+	var hub := PhoneHub.new()
+	hub.safe = Rect2(0, 0, 254, 339)
+	root.add_child(hub)
+	var old_language := Lang.code
+	var tapped: Array = []
+	hub.next_pressed.connect(func(k: String, id: String) -> void: tapped.append([k, id]))
+	var story := {"id": "tesla", "n": 2, "of": 7, "friend": ["Bartek", "Bartek"],
+			"title": ["Stanęło TESŁO", "The dead TESŁO"], "text": Phone.StoryArc.hook("tesla", "sms"), "missed": true}
+	var unrelated := {"tag": "rave", "story": "rave", "who": "Mati"}
+	var mate := {"tag": "ev", "story": "tesla", "who": "Bartek"}
+	var pin := Lines.entry("chosen", "places", Lines.Line.CAR, "Wybrany cel", "Chosen destination", Vector2.ONE, Color.RED)
+	for language in [Lang.PL, Lang.EN]:
+		Lang.set_code(language)
+		var model := Rules.model({"story": story, "pin": pin, "missed": [unrelated, mate]})
+		_expect(model.missed[0].tag == "rave", "one genuine story miss appears only in STORY")
+		hub.open(model)
+		await process_frame
+		await process_frame
+		var ticket := hub.find_child("story_ticket", true, false) as Control
+		var route := hub.find_child("next_ticket", true, false) as Control
+		_expect(ticket != null and route != null and ticket.get_index() < route.get_index(), "STORY renders before the v3 route ticket")
+		if ticket == null:
+			hub.close()
+			continue
+		var button := ticket.find_child("story_action", true, false) as Button
+		_expect(button != null and button.size.y >= 44.0 and ticket.size.x <= hub.safe.size.x, "STORY action meets the touch floor at narrow width")
+		var verb := Rules.words("story_call")
+		_expect(button != null and button.text == Lang.pick(verb[0], verb[1]), "STORY uses the localized CALL verb")
+		var found_sms := false
+		for label: Label in ticket.find_children("*", "Label", true, false):
+			if label.text == Lang.pick(story.text[0], story.text[1]):
+				found_sms = label.autowrap_mode != TextServer.AUTOWRAP_OFF and label.get_theme_font_size("font_size") >= 14
+		_expect(found_sms, "the full localized SMS wraps at 14 pt")
+		if button != null:
+			button.pressed.emit()
+		var chapters := ticket.find_child("story_chapters", true, false) as Button
+		_expect(chapters != null, "STORY links to the replay list")
+		hub.show_skip_confirmation("tajny", true)
+		await process_frame
+		var commit := hub.find_child("skip_commit", true, false) as Button
+		var back := hub.find_child("skip_back", true, false) as Button
+		var confirmation := hub.find_child("skip_confirmation", true, false) as Control
+		_expect(commit != null and back != null and commit.size.y >= 44.0 and back.size.y >= 44.0,
+				"skip confirmation has two explicit safe-size actions")
+		_expect(confirmation != null and confirmation.size.x <= hub.safe.size.x,
+				"the opening skip ticket fits a narrow handset")
+		hub.close()
+	_expect(tapped == [["story", "tesla"], ["story", "tesla"]], "the same chapter receives CALL in both languages")
+	var blocked := story.merged({"action": "blocked", "reason_key": "story_land"})
+	hub.open(Rules.model({"story": blocked, "busy": true}))
+	await process_frame
+	_expect(hub.find_child("story_ticket", true, false) != null and hub.find_child("story_action", true, false) == null,
+			"a busy chapter keeps the ticket without presenting a callable button")
+	var rows := Phone.StoryArc.rows({"qskip_tajny": 1}, {})
+	for row: Dictionary in rows:
+		row["playable"] = row.skipped
+	hub.show_chapters(rows)
+	var replay := hub.find_child("replay_tajny", true, false) as Button
+	var locked := hub.find_child("replay_tesla", true, false) as Button
+	_expect(replay != null and not replay.disabled and locked != null and locked.disabled, "only cleared chapters can replay")
+	if replay != null:
+		replay.pressed.emit()
+		_expect(tapped.back() == ["replay", "tajny"], "replay selects the tapped chapter")
+	var finale := Rules.model({"story": {"id": "", "n": 7, "of": 7, "action": "complete", "earned": 6}})
+	_expect("6/7" in str(finale.story.title[1]) and finale.story.title != Rules.words("story_complete"),
+			"the skipped finale shows the earned count")
+	hub.show_home(finale)
+	var view_story := hub.find_child("story_chapters", true, false) as Button
+	var view_words := Rules.words("story_look")
+	_expect(view_story != null and view_story.text == Lang.pick(view_words[0], view_words[1]),
+			"the finale keeps the localized VIEW STORY action")
+	if view_story != null:
+		view_story.pressed.emit()
+		_expect(tapped.back() == ["chapters", ""], "VIEW STORY opens Chapters")
+	hub.close()
+	hub.queue_free()
+	Lang.set_code(old_language)
+
+
+## F 18 Dec (iPhone 16 Pro Max, landscape): CO TERAZ? with a story and a trip was cut off at the
+## bottom and did not scroll. The home is one page: on the 16 Pro Max (419 pt) and the iPhone 11
+## (393 pt) safe heights, in both languages, with the story SMS, a trip and a missed call, the whole
+## content fits the handset (nothing to scroll) and every button is inside it, CALL and the trip's go
+## button included.
+func _one_page() -> void:
+	var lang_was := Lang.code
+	var story := {"id": "tajny", "n": 1, "of": 7, "friend": ["Kebabulo", "Kebabulo"], "face": "kebabulo",
+			"title": ["Tajny klient", "The secret customer"], "text": Phone.StoryArc.hook("tajny", "sms")}
+	var pin := Lines.entry("kebab", "jobs", Lines.Line.CAR, "Kebab · Aleja Jana Pawła II", "Kebab · Aleja Jana Pawła II", Vector2.ONE, Color.RED)
+	# The tallest homes (Kebabulo plan E): the story with its own missed call, plus a pin and five other
+	# missed calls; or work under way with a pin (one row: the work wins).
+	var five := []
+	for i in 5:
+		five.append({"tag": "rave%d" % i, "who": "Mati"})
+	var story_missed := story.duplicate()
+	story_missed["missed"] = true
+	var models := [Rules.model({"story": story, "pin": pin}),
+			Rules.model({"story": story_missed, "pin": pin, "missed": five}),
+			Rules.model({"story": story, "pin": pin, "active": ["Dowieź kebab", "Deliver the kebab"], "busy": true})]
+	# Review E1: the skip-eligible and the blocked chapter in the same crowd.
+	var skip := story_missed.duplicate()
+	skip["skip_attempt"] = 2
+	var blocked := story_missed.duplicate()
+	blocked["action"] = "blocked"
+	blocked["reason_key"] = "chapter_blocked"
+	models.append(Rules.model({"story": skip, "pin": pin, "missed": five}))
+	models.append(Rules.model({"story": blocked, "pin": pin, "missed": five}))
+	_expect(models[2]["next"].is_empty(), "work under way and a suggestion both on the home (one row under STORY)")
+	_expect(models[1]["missed"].size() == 1, "missed calls are one callback row, not a list")
+	for code in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		for px: float in [3.0, 2.0]:
+			for h_pt: float in [419.0, 393.0, 390.0, 339.0]:
+				for mi in models.size():
+					var hub := PhoneHub.new()
+					hub.pt = px
+					hub.safe = Rect2(0, 0, 844.0 * px, h_pt * px)
+					root.add_child(hub)
+					hub.open(models[mi])
+					await process_frame
+					await process_frame
+					var at := "%s %.0fx %.0f pt model %d" % [code, px, h_pt, mi]
+					var frame := hub.find_child("Handset", true, false) as Control
+					var scroll := frame.get_child(0) as ScrollContainer
+					var content := scroll.get_child(0) as Control
+					_expect(content.get_combined_minimum_size().y <= scroll.size.y + 0.5,
+							"%s: the phone needs a scroll (%.0f px of content in %.0f px)" % [at, content.get_combined_minimum_size().y, scroll.size.y])
+					# The give-way steps are taken only for want of room (F 18 Dec renders: measured before
+					# layout, the SMS read 3 lines where 2 fit and the bar went with 100+ px still free).
+					var free := scroll.size.y - content.get_combined_minimum_size().y
+					var sms := hub.find_child("story_sms", true, false) as Label
+					_expect(hub.find_child("close", true, false) != null or free < UiKit.TOUCH * px,
+							"%s: the home bar gave way with %.0f px free" % [at, free])
+					_expect(sms == null or sms.max_lines_visible > 2 or free < sms.get_line_height() + 1.0,
+							"%s: the SMS lost a line with %.0f px free" % [at, free])
+					var tile := hub.find_child("app_*", true, false) as Control
+					_expect(tile == null or tile.size.y >= PhoneHub.TILE_H_ROWS * px - 0.5 or free < 8.0 * px,
+							"%s: the tiles got lower with %.0f px free" % [at, free])
+					var mark := hub.find_child("story_missed", true, false) as Label
+					_expect(mi not in [1, 3, 4] or (mark != null and mark.size.x >= mark.get_theme_font("font").get_string_size(mark.text, HORIZONTAL_ALIGNMENT_LEFT, -1, mark.get_theme_font_size("font_size")).x - 1.0),
+							"%s: the chapter's missed-call mark is missing or cut" % at)
+					var must: Array[String] = ["story_chapters", "active_route" if mi == 2 else "next"]
+					if mi != 2 and hub.find_child("next", true, false) == null:
+						# The suggestion is the last thing to give way, only when a 60 pt ticket has no room.
+						_expect(free < 60.0 * px, "%s: the next suggestion gave way with %.0f px free" % [at, free])
+						must.erase("next")
+					if mi != 4:
+						must.append("story_action")
+					if mi == 3:
+						must.append("story_skip")
+					if mi in [1, 3, 4]:
+						must.append("missed_rave4")  # the newest other friend's call keeps its CALL BACK (review E2)
+					for name_: String in must:
+						var b := hub.find_child(name_, true, false) as Control
+						_expect(b != null and scroll.get_global_rect().grow(0.5).encloses(b.get_global_rect()), "%s: %s is cut off" % [at, name_])
+						_expect(b == null or b.size.y >= 44.0 * px - 0.5, "%s: %s is under 44 pt" % [at, name_])
+					hub.close()
+					hub.queue_free()
+					await process_frame
+	Lang.set_code(lang_was)
 
 
 ## PT-94 (Autopilot 14 Dec, 1266x585): at 1.5 and 3 px a point, 390 and 339 pt tall, in both
@@ -555,9 +723,7 @@ func _food_search() -> void:
 class TestStories extends "res://scripts/story_quests.gd":
 	var ok := true
 	var played: Array[String] = []
-	func playable(_id: String, _closing: Activity = null) -> bool:
-		return ok
-	func play(id: String, _now := true) -> bool:
+	func callback(id: String, _source := "phone") -> bool:
 		played.append(id)
 		return true
 
@@ -569,10 +735,11 @@ func _co_teraz_facts() -> void:
 	main.set("wallet", wallet)
 	var stories := TestStories.new()
 	stories.wallet = wallet
+	stories.start_block = func() -> String: return "" if stories.ok else "busy"
 	var opening := Main.TajnyKlient.new()
 	opening.active = true
 	stories.bind_opening(opening.call_now)
-	stories.add({"id": "tesla"})
+	stories.add({"id": "tesla", "call": func() -> bool: return true})
 	main.set("stories", stories)
 	main.set("first10", _stub("RefCounted", "var wait := false\nfunc friends_wait() -> bool:\n\treturn wait"))
 	main.set("garage", _stub("RefCounted", "func recommendation() -> Array:\n\treturn [\"Nitro\", \"Nitro\"]\nfunc quest_entry() -> Dictionary:\n\treturn {\"id\": \"garage\"}"))
@@ -590,23 +757,21 @@ func _co_teraz_facts() -> void:
 	main.get("stories").set("ok", true)
 	main.get("first10").set("wait", true)
 	_expect(phone._story_next(w).action == "blocked", "guide holds the start")
-	opening.active = false
-	_expect(phone._story_next(w).is_empty(), "no opening here")
-	phone.facts()
-	phone._next("garage", "garage")
-	_expect(str((main.get("quest_pin") as Dictionary).get("id", "")) == "garage" and (hud.get("toasts") as Array).is_empty(),
-			"CO TERAZ?: the garage row pins Mirek's though QUESTS lists only the next stand (%s)" % [main.get("quest_pin")])
-	main.set("quest_pin", {})
 	main.get("first10").set("wait", false)
 	opening.active = true
 	wallet.intro = {"tajny_no": 2, "tajny_owed": 1}
 	_expect(phone._story_next(wallet).id == "tajny", "no helicopter yet: do not promise Bartek")
 	wallet.jobs["race"] = 1
-	var next: Dictionary = Rules.model(phone.facts())["next"]
+	var next: Dictionary = Rules.model(phone.facts())["story"]
 	_expect(next.get("id") == "tajny", "two refusals and a win leave Kebabulo in CO TERAZ")
 	wallet.intro["tajny"] = 3
-	next = Rules.model(phone.facts())["next"]
-	_expect(next.get("id") == "tesla" and phone._story_next(wallet).action == "play", "the phone showed a playable Bartek row")
+	var model := Rules.model(phone.facts())
+	_expect(model.story.get("id") == "tesla" and model.story.get("action") == "call" and model.next.is_empty(),
+			"Bartek appears as a callable STORY chapter and leaves the optional route row empty")
+	wallet.mark_story_invitation("tesla", false)
+	model = Rules.model(phone.facts())
+	_expect(model.story.get("text") == Phone.StoryArc.hook("tesla", "sms") and model.story.get("action") == "callback"
+			and not model.story.get("missed", true), "the exposed Bartek row keeps the callable SMS without a missed indicator")
 	wallet.intro.erase("tajny")
 	var toasts_before: int = hud.toasts.size()
 	phone._next("story", "tesla")
@@ -622,11 +787,11 @@ func _co_teraz_facts() -> void:
 	phone._suggestion["story"]["action"] = "blocked"
 	phone._next("story", "tesla")
 	_expect(stories.played.is_empty() and hud.toasts.size() == before_view + 1,
-			"a displayed View chapter action cannot become Play")
+			"a stale blocked action cannot call the next chapter")
 	phone.facts()
 	phone._next("story", "tesla")
 	_expect(stories.played == ["tesla"] and Phone.StoryArc.next_id(wallet.intro, wallet.jobs) == "tesla",
-			"Bartek plays once after the opening settles")
+			"Bartek receives one callback after the opening settles")
 	wallet.intro["qdone_tesla"] = 1
 	_expect(phone._story_next(wallet).get("id") != "tesla", "a completed tow is not suggested again")
 	opening.free()

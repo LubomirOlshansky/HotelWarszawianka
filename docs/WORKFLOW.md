@@ -36,6 +36,36 @@ One item per thread: F's ask, a bug, or a backlog line.
   evidence (shots, timings, counts) in one go. A condition raised after that must be S1-level,
   or it becomes a follow-up row.
 
+## Reels: model the place first, then shoot (F, 2026-12-18)
+
+Why: `docs/research/2026-12-18-reel-remodel-workflow.md`. The night-drive reel took more than 11
+days and six shoot rounds without a final cut. The reels whose models were merged before the shoot
+finished in 2-3 days.
+
+1. **Brief.** The reel thread writes the numbered shot list, one place per shot, in a **shot ledger**:
+   `/mnt/project-files/<reel>/shots.md`, with columns # | place | address and x,z | status | owner
+   thread | sha | F's verdict. The ledger is the only list of shots. F's picks and fixes go into it in
+   the same turn they arrive, and every reply about shots refers to the ledger's numbers.
+2. **Scout, once.** One cheap still per shot (cloud, 540p, the reel's time and weather, the car in
+   frame at the shot's framing). F marks each one keep, fix or drop in one pass. Each place becomes
+   READY, MODEL or DROP. Don't shoot video to find out what is missing.
+3. **Model in an owner thread.** Every MODEL place goes to one modelling thread per area (ask the
+   coordinator). That thread pins the place's identity before anything else: address, game x,z,
+   which side of the street it is on, and a street photo showing the house number. Then it builds by
+   the `model-from-photos` gates, opens a PR, merges it, and sends the reel "place ready: <sha>". It
+   models what the shot shows: the hero building in full, and neighbours only where the scout still
+   shows them wrong. A wider remodel is F's choice.
+4. **The reel thread never models.** No stand-in, film-only box, branch-only facade, sign or light,
+   in the cloud or on the Mac. Anything that changes how the city looks is a game change in its
+   owner's PR. Reel tools are fine and stay reel-side: camera paths, a held clock, a posed car,
+   hiding actors, crowd holds, the grade. They are committed (a `promo_*` rig behind a flag merged
+   to main, or `tools/reel/`), never a shell variable on one machine.
+5. **Shoot READY places only**, on main or a merged sha, while other places are still being
+   modelled. Each round is one numbered take video, with the car always driving and in frame.
+   A changed concept (route, length, grade) after a shoot round goes to F as a choice, with what it
+   costs to re-shoot.
+6. **Cut** from the ledger's picks.
+
 ## Playtesting and the bug log
 
 Free play is tested with **Autopilot** (an AI player in the Godot editor on the Mac; skill

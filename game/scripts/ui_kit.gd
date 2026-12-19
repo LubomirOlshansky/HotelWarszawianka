@@ -152,6 +152,23 @@ static func font_for(weight := 500) -> Font:
 	return f
 
 
+## Labels that draw the v2 font once in each weight, nearly clear, in the corner of `parent`: on the
+## A56 an imported font drawn with draw_string showed solid blocks until a Label had used it (14 Dec).
+## A script that paints Plex itself calls this first (check_ui_kit IMMEDIATE_FONT; phone check
+## 22zzpadelfont1 confirms it on the phone).
+static func warm_fonts(parent: Node, weights: Array) -> void:
+	for w: int in weights:
+		var l := Label.new()
+		# Polish letters by code point: glyphs to load, not words to translate.
+		l.text = "Aa0" + String.chr(0x0105) + String.chr(0x0119)
+		l.add_theme_font_override("font", font_for(w))
+		l.add_theme_font_size_override("font_size", 14)
+		l.modulate = Color(1, 1, 1, 0.02)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.position = Vector2(-2.0, -2.0)
+		parent.add_child(l)
+
+
 ## The title font (Pixelify Sans, OFL, game/fonts/title with its licence; Polish and Ukrainian
 ## letters): capital titles and the big speed only (screens v3, 14 Dec), never a price or a sum
 ## (its 5 reads as S). Draw it through a Label: an imported font drawn with draw_string before a
@@ -282,6 +299,7 @@ const MARKS := {
 	"skip": '<path d="M4 6v12l7-6v6l7-6-7-6v6zM18.5 6h2v12h-2z"/>',
 	"moon": '<path d="M14 3A9 9 0 1 0 21 15A8 8 0 0 1 14 3Z"/>',
 	"sun": '<circle cx="12" cy="12" r="4.5"/>',
+	"snow": '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 6.5l2.5-2M9.5 19.5l2.5-2 2.5 2"/>',
 	"star": '<path d="m12 1 3.2 7.1 7.8.9-5.8 5.4 1.6 7.6-6.8-4-6.8 4 1.6-7.6L1 9l7.8-.9Z"/>',
 	"back": '<path d="M15.5 5l-7 7 7 7" stroke-linejoin="round"/>',
 	"close": '<path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/>',
@@ -300,7 +318,7 @@ static func mark(key: String, diameter: int) -> Texture2D:
 			for i in 8:
 				art += '<rect x="11" y="1.3" width="2" height="3.7" rx="1" transform="rotate(%d 12 12)"/>' % (i * 45)
 		var style := 'fill="white"'
-		if key in ["plus", "minus", "close", "back"]:
+		if key in ["plus", "minus", "close", "back", "snow"]:
 			style = 'fill="none" stroke="white" stroke-width="2" stroke-linecap="round"'
 		var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" %s>%s</svg>' % [style, art]
 		var img := Image.new()
@@ -489,6 +507,22 @@ static func draw_sheet(ci: CanvasItem, size: Vector2, pt: float, rail := true, f
 static func measure_text(text: String, size_pt: float, pt: float, font: Font = null) -> Vector2:
 	var f := font if font != null else font_for()
 	return f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px(size_pt, pt))
+
+
+## Lays `top` and every container under it out NOW, parents first, so a wrapped Label has its real
+## width before anyone reads a minimum height. Godot sorts containers on a deferred call: measured
+## right after building, a wrapped line reports the height of a narrower box (the phone's story SMS
+## read 3 lines where 2 fit, and the one-page fit gave way with 100+ px still free; F 18 Dec).
+## A Label reshapes its lines only when asked, so its new height is pushed up the tree here too.
+## Call it once after building and sizing `top`, before a layout decision that reads minimum sizes.
+static func layout_now(top: Control) -> void:
+	if top is Container:
+		top.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	elif top is Label:
+		top.update_minimum_size()
+	for c in top.get_children():
+		if c is Control:
+			layout_now(c)
 
 
 ## Button kinds.

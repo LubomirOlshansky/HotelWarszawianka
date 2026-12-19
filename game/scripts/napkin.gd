@@ -163,9 +163,9 @@ static func points(line: Dictionary, places: Dictionary, origin: Array) -> Array
 	return out
 
 
-## Kebabulo has handed the napkin over: story chapter 1 is done.
+## Chapter 1 opens the experience list. Friend inscriptions still require a finish.
 func is_open() -> bool:
-	return wallet != null and StoryArc.is_done("tajny", wallet.intro, wallet.jobs)
+	return wallet != null and StoryArc.is_cleared("tajny", wallet.intro, wallet.jobs)
 
 
 static func is_live(line: Dictionary) -> bool:
