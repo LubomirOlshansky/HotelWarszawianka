@@ -47,6 +47,8 @@ COST = {
     "arcade_piers": (0, 0, ""),        # a query for the piers' footprints, draws nothing
     "oriel": (12, 8, "floors"),
     "lesenes": (0, 2, "strips"),
+    "fluted_lesenes": (0, 12, "pilasters"),  # with the default 3 flutes
+    "metope_frieze": (4, 2, "metopes"),
     "joints": (0, 2, "lines"),
     "stair_strip": (2, 2, "floors"),
     "ribbon": (4, 2, "bays"),

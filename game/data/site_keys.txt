@@ -1395,6 +1395,7 @@ tapczan
 tarasy
 tarasy_plaza
 targowa33a
+targowa74
 targowa_east
 targowa_west_81
 targowa_west_83

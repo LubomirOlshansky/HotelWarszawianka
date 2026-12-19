@@ -3790,3 +3790,346 @@ func _brzeska_east_south() -> void:
 			{2: "5_Kijowska", 0: "ward"})
 
 
+
+
+# --- Dawna Dyrekcja Okręgowa Kolei Państwowych, Targowa 74 (docs/landmarks/specs/targowa74.md) ---
+# Two U-shaped wings of four 5-storey bars under green copper hips with pointed dormers, joined by
+# an 8-storey flat-roofed spine; the west court is closed toward Targowa by a free Doric portico,
+# the east court by a low gatehouse. Local frame: u from the Targowa end (SW) toward the NE,
+# v from Wileńska (NW, v = 0) toward Solidarności (SE, v = 60), all metres (outline fit to the
+# 3D Tiles top view, 2026-12-19).
+
+const T74_ORIGIN := Vector2(726.196, -2378.630)
+const T74_AXIS := Vector2(0.821945, -0.569566)
+## The colours are today's (Street View 2023-24 and the 3D view, sampled in sun and shade).
+const T74_WALL := Color("#d6d5d0")  # white / light grey render (Street View 2023-24 reads it neutral)
+const T74_LIGHT := Color("#e0dfdb")  # the pilasters and upper piers, a shade lighter
+const T74_ACCENT := Color("#a9a69d")  # the plinth and the frieze's carved metopes
+const T74_FRAME := Color("#f2f0ea")  # white window frames
+const T74_GLASS := Color("#3a434a")
+const T74_COPPER := Color("#82927c")  # the patinated copper roofs
+const T74_FLAT := Color("#8d8d88")  # the spine's and links' flat roofs
+const T74_GATE := Color("#4a4d4f")  # the portico's iron gates
+const T74_SIGN := Color("#f4f6f8")  # the white rooftop letters, lit all night
+const T74_BASE := 9.4  # top of the two-storey giant-order base (frieze 8.2 to 9.4)
+const T74_EAVE := 21.45  # the bars' eave (cornice ring from 21.0)
+const T74_RISE := 5.5  # the bars' hips: eave to ridge
+const T74_SPINE := 29.6  # the spine's wall top (parapet over it)
+const T74_UPPER := [10.9, 14.4, 17.9]  # sills of the three upper storeys
+## The four bars: u0, u1, outer pavilion v, outer mid v, inner mid v, inner pavilion v, the u
+## where the first pavilion ends and the last begins, and whether the outer face is a hero side.
+const T74_BARS := [
+	[0.0, 50.9, 0.8, 2.7, 17.2, 19.15, 6.5, 44.4, false],
+	[0.0, 51.2, 59.45, 57.5, 42.95, 41.0, 6.4, 44.8, true],
+	[106.3, 157.5, 0.1, 2.1, 16.5, 18.5, 112.6, 151.0, false],
+	[106.3, 157.5, 59.9, 58.0, 43.5, 41.5, 112.8, 151.1, true],
+]
+
+
+func _find_targowa74() -> void:
+	_add_site("targowa74", [_outline_at(Vector2(808.0, -2400.0))])
+
+
+## The site's own frame; every kit_front resets the night profile, so it is set again here.
+func _t74_frame() -> void:
+	kit_front(T74_ORIGIN, T74_ORIGIN + T74_AXIS)
+	kit_night("office_rows")  # Profile: office_rows (a state office: rows of lit offices, few at night)
+
+
+## A front from local (u0, v0) to (u1, v1); v of the new frame points out to the left of that run.
+func _t74_face(u0: float, v0: float, u1: float, v1: float) -> float:
+	var n := Vector2(-T74_AXIS.y, T74_AXIS.x)
+	var w := kit_front(T74_ORIGIN + T74_AXIS * u0 + n * v0, T74_ORIGIN + T74_AXIS * u1 + n * v1)
+	kit_night("office_rows")  # Profile: office_rows
+	return w
+
+
+func _build_targowa74(site: Dictionary) -> void:
+	_g = _ground_under(site["zone"][0])
+	_mode = M_STONE
+	for bar: Array in T74_BARS:
+		_t74_bar(bar)
+	_t74_spine()
+	_t74_portico()
+	_t74_gatehouse()
+	_mode = M_STONE
+
+
+## One bar: walls (plinth band, base, and the court's upper floors on the plaster window grid),
+## the base cornice, the eave cornice, the copper hip with its pavilion noses, dormers and
+## chimneys, then the dressed fronts.
+func _t74_bar(bar: Array) -> void:
+	var u0: float = bar[0]
+	var u1: float = bar[1]
+	var vo: float = bar[2]
+	var vm: float = bar[3]
+	var im: float = bar[4]
+	var ip: float = bar[5]
+	var p0: float = bar[6]
+	var p1: float = bar[7]
+	var hero: bool = bar[8]
+	var g := _g
+	_t74_frame()
+	var ring := kit_ccw(_lpoly([[u0, vo], [p0, vo], [p0, vm], [p1, vm], [p1, vo], [u1, vo],
+		[u1, ip], [p1, ip], [p1, im], [p0, im], [p0, ip], [u0, ip]]))
+	var run := 0.0
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var la := _local(a)
+		var lb := _local(b)
+		var court := absf(la.y - lb.y) < 0.05 and (absf(la.y - im) < 0.05 or absf(la.y - ip) < 0.05)
+		_mode = M_STONE
+		_wall(a, b, g - 0.6, g + 0.7, out, T74_ACCENT, run)
+		if court:
+			_wall(a, b, g + 0.7, g + 9.8, out, T74_WALL, run)
+			_mode = M_STONE + 0.125  # building.gdshader court_grid: the court's three upper rows at 0 triangles
+			_wall(a, b, g + 9.8, g + T74_EAVE, out, T74_WALL, run)
+		else:
+			_wall(a, b, g + 0.7, g + T74_EAVE, out, T74_WALL, run)
+		run += a.distance_to(b)
+	_mode = M_STONE
+	_collide(ring)
+	kit_ledge_ring(ring, g + T74_BASE, 0.4, T74_LIGHT, 0.3)
+	kit_cornice_ring(ring, g + 21.0, T74_LIGHT, 0.45, 0.6)
+	# The hip over the bar's body, and a small hip nose over each pavilion's projection.
+	var lo := minf(vm, im)
+	var hi := maxf(vm, im)
+	var cu := (u0 + u1) * 0.5
+	var cv := (lo + hi) * 0.5
+	var hv := (hi - lo) * 0.5
+	var eave := g + T74_EAVE
+	var pitch := T74_RISE / (hv - 0.15)
+	_hip(cu, cv, (u1 - u0) * 0.5, hv, eave, T74_RISE, T74_COPPER)
+	for pu: Array in [[u0, p0], [p1, u1]]:
+		var mu := (float(pu[0]) + float(pu[1])) * 0.5
+		var hu := (float(pu[1]) - float(pu[0])) * 0.5
+		for edge: Array in [[vo, vm], [ip, im]]:
+			var e0: float = edge[0]
+			var e1: float = edge[1]
+			var d := absf(e1 - e0)
+			# A steeper pitch than the body's: an equal one lays its end on the body's end slope.
+			_hip(mu, e1, hu, d, eave, (d - 0.15) * pitch * 1.15, T74_COPPER.lightened(0.03))
+	# Six pointed dormers on each long slope, and two chimneys on the ridge.
+	var mid_u := kit_rhythm(p0, p1, [1, 1, 1, 1, 1, 1])
+	for slope: Array in [[lo, 1.0], [hi, -1.0]]:
+		var ev: float = slope[0]
+		var s: float = slope[1]
+		var out := -_b * s
+		for du: float in mid_u:
+			kit_peak_dormer(_w(du, ev + s * 1.7), out, eave + 1.7 * pitch, 1.6, 2.0, pitch, T74_COPPER)
+	for f: float in [0.3, 0.7]:
+		var ch := lerpf(u0, u1, f)
+		kit_chimney(ch, cv - 2.0, eave + (hv - 2.0) * pitch - 0.3, 2.2, T74_WALL.darkened(0.1))
+	# The fronts: the outer long side, both ends, the court side.
+	var s_out := 1.0 if vo > im else -1.0
+	var length := u1 - u0
+	if s_out > 0.0:
+		_t74_face(u0, vm, u1, vm)
+	else:
+		_t74_face(u1, vm, u0, vm)
+	_t74_long(length, p0 - u0, absf(vo - vm), 2 if hero else 1)
+	# The two ends: the Targowa end (u0 of the west bars) is a hero side.
+	var west := u0 < 1.0
+	var v_a := minf(vo, ip)
+	var v_b := maxf(vo, ip)
+	_t74_face(u0, v_a, u0, v_b)
+	_t74_end(v_b - v_a, 2 if west else 0)
+	_t74_face(u1, v_b, u1, v_a)
+	_t74_end(v_b - v_a, 0)
+	# The court side: the two base rows as panes (the plaster grid draws the upper three).
+	if s_out > 0.0:
+		_t74_face(u1, im, u0, im)
+	else:
+		_t74_face(u0, im, u1, im)
+	var cols := kit_rhythm(p0 - u0, p1 - u0, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+	kit_panes(cols, [g + 1.1], 1.4, 2.3, T74_GLASS)
+	kit_panes(cols, [g + 4.65], 1.4, 2.9, T74_GLASS)
+
+
+## A long outer front on the current frame (face 0 = the mid wall, u 0..length): a pavilion of
+## `pw` at each end standing `proud` out, one window column each, and twelve columns between.
+func _t74_long(length: float, pw: float, proud: float, level: int) -> void:
+	var mid := kit_rhythm(pw, length - pw, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+	var bay := (length - 2.0 * pw) / 12.0
+	# The piers at the pavilions' inner corners stand 0.4 m in: closer, they meet the first frames.
+	var piers: Array[float] = [pw + 0.4, length - pw - 0.4]
+	for k in range(1, 12):
+		piers.append(pw + bay * k)
+	kit_face(0.0)
+	_t74_dress(mid, piers, pw, length - pw, bay, level)
+	kit_face(proud)
+	_t74_dress([pw * 0.5], [0.45, pw - 0.45], 0.0, pw, pw, level)
+	_t74_dress([length - pw * 0.5], [length - pw + 0.45, length - 0.45], length - pw, length, pw, level)
+	kit_face(0.0)
+
+
+## A bar's end front (five window columns across `width`).
+func _t74_end(width: float, level: int) -> void:
+	var bay := width / 5.0
+	var cols := kit_rhythm(0.0, width, [1, 1, 1, 1, 1])
+	var piers: Array[float] = [0.45, width - 0.45]
+	for k in range(1, 5):
+		piers.append(bay * k)
+	_t74_dress(cols, piers, 0.0, width, bay, level)
+
+
+## The dress of one stretch of front: the giant order of the base (fluted pilasters, grilled
+## ground windows, French balconies on the first floor) under a metope frieze, and three upper
+## storeys of white-framed casements between raised piers (`level` 2, the hero sides). Level 1 (a
+## street side that is not a hero) keeps the rhythm in plain casements and flat piers, level 0 (the
+## ends seen past the courts and the yard) in bare panes.
+func _t74_dress(cols: Array, piers: Array, u0: float, u1: float, step: float, level: int) -> void:
+	var g := _g
+	kit_metope_frieze(u0, u1, g + 8.2, 1.2, step, T74_WALL, T74_ACCENT)
+	var upper: Array = []
+	for y: float in T74_UPPER:
+		upper.append(g + y)
+	if level < 2:
+		for c: float in piers:
+			kit_lesenes(c - 0.4, c + 0.4, g + 0.7, g + 8.2, 1, T74_LIGHT, 0.8)
+	if level == 0:
+		kit_panes(cols, [g + 1.1], 1.4, 2.3, T74_GLASS)
+		kit_panes(cols, [g + 4.65], 1.4, 2.9, T74_GLASS)
+		kit_panes(cols, upper, 1.3, 2.0, T74_GLASS)
+		return
+	if level == 1:
+		# A street side that is not a hero (Wileńska): white frames without bars or sills
+		# (facade-kit.md section 9: drop the bars, then the sill, before a window).
+		kit_casements(cols, [g + 1.1], 2.3, 0.7, T74_FRAME, T74_GLASS, Bars.NONE, false)
+		kit_casements(cols, [g + 4.65], 2.9, 0.7, T74_FRAME, T74_GLASS, Bars.MULLION, false)
+		kit_casements(cols, upper, 2.0, 0.65, T74_FRAME, T74_GLASS, Bars.NONE, false)
+		return
+	kit_fluted_lesenes(piers, g + 0.7, g + 8.2, 0.8, T74_LIGHT, 2)
+	for c: float in piers:
+		kit_lesenes(c - 0.45, c + 0.45, g + 9.8, g + 20.6, 1, T74_LIGHT, 0.9)
+	for c: float in cols:
+		kit_casement(c, g + 1.1, 2.3, 0.7, T74_FRAME, T74_GLASS, Bars.GRID, false)
+		kit_french_balcony(c, g + 4.65, 2.9, 0.7, T74_FRAME, PAL_IRON, T74_GLASS)
+		for y: float in upper:
+			kit_casement(c, y, 2.0, 0.65, T74_FRAME, T74_GLASS, Bars.CROSS, false)
+
+
+## The 8-storey spine between the two U's, its SE risalit, the low NW frontispiece, the four
+## links to the bars, the two pedimented entrance blocks in the courts, the roof plant and the
+## white rooftop letters over the Targowa court.
+func _t74_spine() -> void:
+	var g := _g
+	_t74_frame()
+	var top := g + T74_SPINE
+	var ring := kit_ccw(_lpoly([[42.4, 22.3], [115.1, 22.3], [115.1, 37.8], [87.3, 37.8], [87.3, 38.3],
+		[70.0, 38.3], [70.0, 37.8], [42.4, 37.8]]))
+	var run := 0.0
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var la := _local(a)
+		var lb := _local(b)
+		# The NW face (to Wileńska's forecourt) and the NE face (the east court) take the plaster
+		# window grid; the SW and SE faces are dressed below.
+		var grid := (absf(la.y - 22.3) < 0.05 and absf(lb.y - 22.3) < 0.05) or (absf(la.x - 115.1) < 0.05 and absf(lb.x - 115.1) < 0.05)
+		_mode = M_STONE
+		_wall(a, b, g - 0.6, g + 0.7, _out(ring, a, b), T74_ACCENT, run)
+		_mode = M_STONE + 0.125 if grid else M_STONE
+		_wall(a, b, g + 0.7, top, _out(ring, a, b), T74_WALL, run)
+		run += a.distance_to(b)
+	_mode = M_STONE
+	_cap(ring, top, T74_FLAT)
+	_parapet(ring, top, 0.7, T74_WALL.darkened(0.04))
+	_collide(ring)
+	_kbox(60.0, 97.0, 26.0, 34.0, top, top + 3.0, T74_WALL.darkened(0.06))
+	# Links to the bars (as tall as the bars, flat-roofed).
+	for r: Rect2 in [Rect2(46.1, 19.1, 3.4, 3.3), Rect2(46.3, 37.8, 3.5, 3.3), Rect2(107.7, 18.6, 3.5, 3.7),
+			Rect2(107.7, 37.8, 3.5, 3.7)]:
+		var link := _lrect(r)
+		# A little under the eave: level with it, the roof meets the cornice ring's top strip.
+		_prism(link, g - 0.6, g + T74_EAVE - 0.4, T74_WALL, T74_FLAT, M_STONE, M_STONE)
+		_collide(link)
+	# The NW frontispiece, four storeys.
+	var front := _lrect(Rect2(70.0, 18.5, 17.3, 3.9))
+	_prism(front, g - 0.6, g + 15.0, T74_WALL, T74_FLAT, M_STONE, M_STONE)
+	_collide(front)
+	kit_ledge_ring(front, g + 15.0, 0.4, T74_LIGHT, 0.3)
+	_t74_face(87.3, 18.5, 70.0, 18.5)
+	var fcols := kit_rhythm(0.0, 17.3, [1, 1, 1, 1, 1])
+	kit_panes(fcols, [g + 1.2, g + 4.8, g + 8.4, g + 12.0], 1.3, 2.2, T74_GLASS)
+	# The entrance blocks in the courts: two storeys under a pediment.
+	_t74_frame()
+	for e: Array in [[37.0, 42.4], [120.5, 115.1]]:
+		var uf: float = e[0]
+		var ub: float = e[1]
+		var block := _lrect(Rect2(minf(uf, ub), 24.0, 5.4, 12.0))
+		_prism(block, g - 0.6, g + 8.5, T74_WALL, Color.TRANSPARENT, M_STONE, M_STONE)
+		_gable(uf, ub, 30.0, 6.0, g + 8.5, 2.6, T74_WALL, T74_FLAT, false)
+		_collide(block)
+	_t74_face(37.0, 24.0, 37.0, 36.0)
+	_t74_court_door()
+	_t74_face(120.5, 36.0, 120.5, 24.0)
+	_t74_court_door()
+	# The SW face over the Targowa court: four columns of offices round a tall stair window, and
+	# the white letters on the roof's edge.
+	_t74_face(42.4, 22.3, 42.4, 37.8)
+	var rows: Array = []
+	for k in 8:
+		rows.append(g + 1.2 + 3.6 * k)
+	var sw := kit_rhythm(0.0, 15.5, [1, 1, 1.2, 1, 1])
+	kit_panes([sw[0], sw[1], sw[3], sw[4]], rows.slice(3), 1.3, 2.1, T74_GLASS)
+	kit_stair_strip(sw[2], g + 11.6, top - 0.8, 0.7, T74_FRAME, T74_GLASS, 3.6)
+	kit_wall(3.6, 11.9, top + 0.7, top + 2.7, T74_GATE)  # the letters' rack on the roof's edge
+	kit_letters("KOLEJ", 7.75, top + 0.9, 1.6, T74_SIGN, M_LAMP, true)
+	# The SE face over the garden: office rows between the links, and the risalit.
+	# Raised piers between the window columns (the strong verticals of Street View 09eds).
+	for seg: Array in [[49.8, 70.0], [87.3, 107.7]]:
+		var sw0: float = seg[0]
+		var sw1: float = seg[1]
+		_t74_face(sw0, 37.8, sw1, 37.8)
+		kit_lesenes(0.0, sw1 - sw0, g + 0.7, top, 7, T74_LIGHT, 0.7)
+		kit_panes(kit_rhythm(0.0, sw1 - sw0, [1, 1, 1, 1, 1, 1]), rows, 1.3, 2.1, T74_GLASS)
+	_t74_face(70.0, 38.3, 87.3, 38.3)
+	var rcols := kit_rhythm(0.0, 17.3, [1, 1, 1.2, 1, 1])
+	kit_panes([rcols[0], rcols[1], rcols[3], rcols[4]], rows, 1.3, 2.1, T74_GLASS)
+	kit_stair_strip(rcols[2], g + 1.0, top - 0.8, 0.7, T74_FRAME, T74_GLASS, 3.6)
+
+
+## An entrance block's front on the current frame (12 m wide): a tall door between two windows a
+## floor, under the frieze band.
+func _t74_court_door() -> void:
+	var g := _g
+	kit_metope_frieze(0.0, 12.0, g + 7.3, 1.2, 2.4, T74_WALL, T74_ACCENT)
+	kit_gateway(6.0, g, 3.6, 1.2, T74_LIGHT, false)
+	kit_panes([2.4, 9.6], [g + 1.2, g + 4.5], 1.3, 2.2, T74_GLASS)
+
+
+## The free-standing portico closing the west court toward Targowa: a podium, two rows of six
+## fluted Doric columns with a wider middle opening, the entablature with its metope frieze, the
+## pediment with a cartouche, and iron gates between the back columns.
+func _t74_portico() -> void:
+	var g := _g
+	_t74_frame()
+	var vs: Array[float] = [20.5, 23.95, 27.4, 32.6, 36.05, 39.5]
+	_kbox(-0.6, 7.0, 19.2, 40.9, g - 0.4, g + 0.3, T74_ACCENT)
+	for u: float in [0.75, 5.9]:
+		for v: float in vs:
+			# 1.4 m thick: Street View shows the openings only about 1.3 diameters wide.
+			kit_column(u, v, g + 0.3, g + 8.1, T74_LIGHT, 0.7, Order.DORIC)
+			_collide(_rect(u, v, 0.75, 0.75))
+	_kbox(-0.3, 6.9, 19.3, 40.8, g + 8.1, g + 9.95, T74_WALL)
+	_gable(-0.3, 6.9, 30.05, 11.0, g + 9.95, 4.35, T74_WALL, T74_COPPER.darkened(0.2))
+	_mode = M_STONE
+	for k in vs.size() - 1:
+		_wall(_w(5.9, vs[k] + 0.7), _w(5.9, vs[k + 1] - 0.7), g + 0.3, g + 3.4, -_a, T74_GATE)
+	_t74_face(-0.3, 19.3, -0.3, 40.8)
+	kit_metope_frieze(0.0, 21.5, g + 8.55, 1.05, 1.72, T74_WALL, T74_ACCENT)
+	kit_metope_frieze(9.95, 11.55, g + 10.6, 2.0, 1.6, T74_WALL, T74_ACCENT)
+
+
+## The east court's low gatehouse toward the yard: one storey under a copper hip. No street
+## photo shows its yard side, so it stays plain.
+func _t74_gatehouse() -> void:
+	var g := _g
+	_t74_frame()
+	var house := _lrect(Rect2(151.5, 19.0, 6.0, 22.0))
+	_prism(house, g - 0.6, g + 6.5, T74_WALL, Color.TRANSPARENT, M_STONE, M_STONE)
+	_hip(154.5, 30.0, 3.0, 11.0, g + 6.5, 2.0, T74_COPPER)
+	_collide(house)

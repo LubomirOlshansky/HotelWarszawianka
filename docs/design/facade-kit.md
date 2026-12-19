@@ -68,7 +68,7 @@ the spec.
 | Part | What it builds | Triangles |
 | --- | --- | --- |
 | `kit_pilaster(u, y0, y1, col, w := 0.6, proud := 0.12)` | a flat pilaster on the face: shaft, a base and a capital block each a little wider and prouder | 30 |
-| `kit_column(u, v, y0, y1, col, r := 0.4, order := Order.TUSCAN)` | a free column: `TUSCAN` square plinth, 8-sided shaft, square capital (`_column`); `CORINTHIAN` 6-sided shaft with a flared capital | 34 to 60 |
+| `kit_column(u, v, y0, y1, col, r := 0.4, order := Order.TUSCAN)` | a free column: `TUSCAN` square plinth, 8-sided shaft, square capital (`_column`); `CORINTHIAN` 6-sided shaft with a flared capital; `DORIC` no base, an 8-sided fluted shaft tapering to 0.82 r in alternating light and shade faces, a flared echinus, a square abacus (Targowa 74, 2026-12-19) | 34 to 60 (`DORIC` 42) |
 | `kit_colonnade(u0, u1, n, v, y0, y1, col, r, order)` | n columns evenly from u0 to u1; returns their u | n columns |
 | `kit_pier_slots(axes, y0, y1, width, depth, stone, capped := true)` | square gallery piers standing in front of a backing wall, with room for recessed glass between them, under a roof or lintel | 6 per pier, +2 with a cap |
 
@@ -161,6 +161,8 @@ layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
 | `kit_open_arcade(u0, u1, y0, y1, n, depth, pier_w, pier, back, trim := none, rusticated := false, warm_night := true)` | a deep 3D open round-arched arcade: real 3D piers, spandrel fascia, curved arch corners, recessed back wall with dark door niches, optional ashlar rustication and warm night vault glow (`M_PAVILION`) | 14 + 26 an opening |
 | `kit_arcade_piers(u0, u1, n, depth, pier_w)` | the front piers of an open arcade as Vector4(u0, u1, v0, v1) footprints (a query, no geometry): the drawing reads it, and a street-level arcade a car can reach makes each one solid with `_collide(_rect(...))` | 0 |
 | `kit_lesenes(u0, u1, y0, y1, n, col, w := 0.5)` | `n` flat vertical strips, one at each end: the order of a socialist-realist front, the piers of a 1960s office | 2 each (the box `kit_pilaster`: 10) |
+| `kit_fluted_lesenes(cols, y0, y1, w, col, flutes := 3)` | fluted pilasters at the u of `cols`: a flat strip, a capital band over its top 0.35 m, a shade line down its right edge and `flutes` dark lines: the giant order of an interwar classical front (Targowa 74, 2026-12-19). A first layer like `kit_lesenes` | 6 + 2 a flute each |
+| `kit_metope_frieze(u0, u1, y, h, step, col, relief)` | a Doric frieze: a band, a shade line along its foot and a square metope (a carved shield or panel) every `step` metres in `relief` (Targowa 74, 2026-12-19) | 4 + 2 a metope |
 | `kit_joints(u0, u1, y0, y1, du, dy, wall)` | the joints of a panel block: a dark line every `du` across and `dy` up | 2 a line |
 | `kit_stair_strip(u, y0, y1, hw, frame, glass, floor := 2.8, cool := false)` | a staircase's glazing: a frame strip and a pane a floor, each lit by its own chance. `cool` uses the steady blue-white pavilion tone | 2 + 2 a floor |
 | `kit_ribbon(u0, u1, y, h, step, frame, glass)` | a ribbon window: a frame band, a pane a bay with the frame showing between as mullions, a shaded lip | 4 + 2 a bay |
@@ -219,6 +221,7 @@ A casement or casement grid can set `lights = false` to use dark night glass wit
 | `kit_seamed_pitch(eave_a, eave_b, ridge_a, ridge_b, copper, spacing)` | Local roof plane with folded seams running up the pitch. Repeat the ridge point for a hip. | 1–2 per plane and 4 per seam |
 | `kit_pitch_rooflight(centre, size, gradient, frame, glass)` | Framed rectangular skylight raised off a slope, matching its rise in u and v | 4 |
 | `kit_dormer(at, out, y, body, trim, glass := PAL_GLASS_DARK)` | a dormer on a roof slope: a box 1.3 m wide, 1.5 m over the slope at its front `at` (`out` the plan step down the slope, `y` the slope's height there), base 0.8 m under it, 1.8 m deep, a small hip cap, a framed 0.8 x 1.0 m window lit by chance; takes its own frame and gives the caller's back (the Royal Castle, 2026-11-26) | about 60 |
+| `kit_peak_dormer(at, out, y, w, h, pitch, roof, glass := PAL_GLASS_DARK)` | a pointed dormer of a copper roof: a vertical triangle `w` wide and `h` tall on the slope at `at` (`out` down the slope, `pitch` its rise per plan metre), two roof faces back into the slope, a small lit window; keeps the caller's frame (Targowa 74, 2026-12-19) | 6 |
 
 ## 4. The palette
 

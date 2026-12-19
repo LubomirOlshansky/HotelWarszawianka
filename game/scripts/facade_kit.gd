@@ -1185,7 +1185,7 @@ enum Balcony { IRON, STONE, PARAPET, ROUND }
 ## What stands on a cornice (`kit_attic`): a plain parapet or a balustrade with piers.
 enum Attic { WALL, BALUSTRADE }
 ## Column orders of `kit_column`, `kit_colonnade`, `kit_portico`.
-enum Order { TUSCAN, CORINTHIAN }
+enum Order { TUSCAN, CORINTHIAN, DORIC }
 
 ## Where the current front's wall surface is in v (`kit_face`); every kit part stands on it.
 var _face := 0.0
@@ -1410,10 +1410,15 @@ func kit_rooflight(path: PackedVector2Array, y: float, half_width: float, rise: 
 
 ## A free column at u, v (local metres), from y0 to y1 (absolute), shaft radius `r`: `TUSCAN` a
 ## square plinth, an 8-sided shaft and a square capital; `CORINTHIAN` a 6-sided shaft with a
-## flared capital under a square abacus.
+## flared capital under a square abacus; `DORIC` no base, an 8-sided fluted shaft tapering to 0.82 r
+## (its faces alternate light and shade, so the flutes read from the camera), a flared echinus and a
+## square abacus (the railway directorate's portico on Targowa, 2026-12-19).
 func kit_column(u: float, v: float, y0: float, y1: float, col: Color, r := 0.4, order := Order.TUSCAN) -> void:
 	if order == Order.TUSCAN:
 		_column(u, v, r, y0, y1, col)
+		return
+	if order == Order.DORIC:
+		_doric_shaft(u, v, y0, y1, col, r)
 		return
 	var keep := _mode
 	_mode = M_STONE
@@ -1425,6 +1430,36 @@ func kit_column(u: float, v: float, y0: float, y1: float, col: Color, r := 0.4, 
 	_prism(_circle(c, r, 6), y0 + base, y1 - cap, col, Color(0, 0, 0, 0), M_STONE)
 	_frustum(_circle(c, r, 6), y1 - cap, _circle(c, r * 1.5, 6), y1 - cap * 0.3, col.lightened(0.03))
 	_lbox(u, v, r * 1.55, r * 1.55, y1 - cap * 0.3, y1, col.lightened(0.05))
+	_mode = keep
+
+
+## The Doric column of `kit_column`: 16 shaft triangles in alternating tones, an 8-sided echinus
+## and a square abacus. 42 triangles.
+func _doric_shaft(u: float, v: float, y0: float, y1: float, col: Color, r: float) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var cap := minf(0.8, (y1 - y0) * 0.1)
+	var top := y1 - cap
+	var c := _w(u, v)
+	var foot := _circle(c, r, 8)
+	var neck := _circle(c, r * 0.82, 8)
+	var shade := col.darkened(0.09)
+	for i in 8:
+		var a0 := foot[i]
+		var b0 := foot[(i + 1) % 8]
+		var a1 := neck[i]
+		var b1 := neck[(i + 1) % 8]
+		var p0 := Vector3(a0.x, y0, a0.y)
+		var p1 := Vector3(b0.x, y0, b0.y)
+		var p2 := Vector3(b1.x, top, b1.y)
+		var p3 := Vector3(a1.x, top, a1.y)
+		var mid := (a0 + b0) * 0.5 - c
+		var nrm := Vector3(mid.x, 0.0, mid.y).normalized()
+		var l := a0.distance_to(b0)
+		_quad(p0, p1, p2, p3, nrm, col if i % 2 == 0 else shade, Vector2(0, y0 - _g), Vector2(l, y0 - _g),
+				Vector2(l, top - _g), Vector2(0, top - _g), top - _g)
+	_frustum(neck, top, _circle(c, r * 1.22, 8), y1 - cap * 0.4, col.lightened(0.03))
+	_lbox(u, v, r * 1.3, r * 1.3, y1 - cap * 0.4, y1, col.lightened(0.05))
 	_mode = keep
 
 
@@ -1725,6 +1760,48 @@ func kit_dormer(at: Vector2, out: Vector2, y: float, body: Color, trim: Color, g
 	_b = keep_b
 	_face = keep_face
 	_mode = keep_mode
+
+
+## A pointed dormer of a copper roof: a vertical triangle `w` wide and `h` tall standing on the
+## slope at the plan point `at` (the slope `y` high there, `out` the plan step down the slope,
+## `pitch` the slope's rise per plan metre), its two roof faces running back into the slope in
+## `roof`, the front in `roof` darkened and a small lit window in `glass`. 6 triangles: the rows of
+## triangular dormers on the Targowa directorate's roofs (2026-12-19). Keeps the caller's frame.
+func kit_peak_dormer(at: Vector2, out: Vector2, y: float, w: float, h: float, pitch: float, roof: Color,
+		glass := PAL_GLASS_DARK) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var o := out.normalized()
+	var a := Vector2(-o.y, o.x)
+	var l := at - a * w * 0.5
+	var r := at + a * w * 0.5
+	var back := at - o * (h / maxf(pitch, 0.1))
+	var pl := Vector3(l.x, y, l.y)
+	var pr := Vector3(r.x, y, r.y)
+	var pa := Vector3(at.x, y + h, at.y)
+	var pb := Vector3(back.x, y + h, back.y)
+	var front := Vector3(o.x, 0.0, o.y)
+	var top := y + h - _g
+	_tri(pl, pr, pa, front, roof.darkened(0.25), Vector2(0, y - _g), Vector2(w, y - _g), Vector2(w * 0.5, top), top)
+	for side in [[pl, pa, -a], [pa, pr, a]]:
+		var p0: Vector3 = side[0]
+		var p1: Vector3 = side[1]
+		var s: Vector2 = side[2]
+		var nrm := (p1 - p0).cross(pb - p0).normalized()
+		if nrm.dot(Vector3(s.x, 0.0, s.y)) + nrm.y < 0.0:
+			nrm = -nrm
+		_tri(p0, p1, pb, nrm, roof.lightened(0.04) if s == a else roof, Vector2(-1, -1), Vector2(-1, -1),
+				Vector2(-1, -1), -1.0)
+	var gw := w * 0.17
+	var g0 := y + h * 0.12
+	var g1 := y + h * 0.5
+	var q0 := at - a * gw + o * 0.03
+	var q1 := at + a * gw + o * 0.03
+	_mode = _lit(at.x + at.y, y)
+	_quad(Vector3(q0.x, g0, q0.y), Vector3(q1.x, g0, q1.y), Vector3(q1.x, g1, q1.y), Vector3(q0.x, g1, q0.y),
+			front, glass, Vector2(0, g0 - _g), Vector2(gw * 2.0, g0 - _g), Vector2(gw * 2.0, g1 - _g),
+			Vector2(0, g1 - _g), g1 - _g)
+	_mode = keep
 
 
 # --- lean parts (2026-11-28): the recognisable window, balcony and loggia in flat layers ----------
@@ -2409,6 +2486,40 @@ func kit_lesenes(u0: float, u1: float, y0: float, y1: float, n: int, col: Color,
 		_kquad(c - w * 0.5, c + w * 0.5, y0, y1, _face + 0.03, col)
 
 
+## A Doric frieze from u0 to u1: a band `h` tall from y (absolute) in `col`, a shade line along
+## its foot, and every `step` metres a square metope `relief` (a carved shield or panel, lighter or
+## darker than the band) proud of it. 4 triangles and 2 a metope: the frieze over the giant order of
+## an interwar public building (Targowa 74, 2026-12-19).
+func kit_metope_frieze(u0: float, u1: float, y: float, h: float, step: float, col: Color, relief: Color) -> void:
+	var v := _face + 0.03
+	_kquad(u0, u1, y, y + h, v, col)
+	_kquad(u0, u1, y, y + minf(0.08, h * 0.15), v + 0.025, KIT_SHADE.lerp(col, 0.55))
+	var n := maxi(1, floori((u1 - u0) / maxf(step, 0.5)))
+	var pad := ((u1 - u0) - n * step) * 0.5
+	var side := minf(h * 0.62, step * 0.55)
+	for k in n:
+		var c := u0 + pad + step * (k + 0.5)
+		_kquad(c - side * 0.5, c + side * 0.5, y + (h - side) * 0.55, y + (h - side) * 0.55 + side, v + 0.025,
+				relief)
+
+
+## Fluted pilasters: at each u of `cols` a flat strip `w` wide in `col` from y0 to y1 (absolute),
+## a capital band over its top 0.35 m, a shade line down its right edge and `flutes` dark lines
+## along it: the giant order of an interwar classical front. 6 triangles and 2 a flute each.
+## A first layer like `kit_lesenes`: never over another first layer.
+func kit_fluted_lesenes(cols: Array, y0: float, y1: float, w: float, col: Color, flutes := 3) -> void:
+	var v := _face + 0.03
+	var flute := col.darkened(0.14)
+	for c in cols:
+		var u := float(c)
+		_kquad(u - w * 0.5, u + w * 0.5, y0, y1, v, col)
+		_kquad(u - w * 0.5 - 0.06, u + w * 0.5 + 0.06, y1 - 0.35, y1, v + 0.025, col.lightened(0.05))
+		_kquad(u + w * 0.5 - 0.06, u + w * 0.5, y0, y1 - 0.35, v + 0.025, col.darkened(0.12))
+		for k in flutes:
+			var fu := u - w * 0.5 + w * (k + 1) / float(flutes + 1)
+			_kquad(fu - 0.025, fu + 0.025, y0 + 0.3, y1 - 0.45, v + 0.025, flute)
+
+
 ## The joints of a panel block (wielka płyta) from u0 to u1, y0 to y1 (absolute): a dark line
 ## 5 cm wide every `du` metres across and every `dy` metres up, in the wall's colour darkened.
 ## 2 triangles a line; windows drawn after it sit over the lines.
@@ -2899,3 +3010,11 @@ func kit_sampler() -> void:
 	kit_front(Vector2(x0 + 133.0, z0), Vector2(x0 + 139.0, z0))
 	kit_open_portal(3.0, g, g + 2.81, g + 4.76, 1.45, 2.66, 1.16,
 			PAL_SANDSTONE, PAL_CREAM_STONE, true)
+	# The interwar public front (142 to 152 m): fluted pilasters under a metope frieze, a Doric
+	# column before them and a pointed dormer on a copper slope behind (Targowa 74, 2026-12-19).
+	kit_front(Vector2(x0 + 142.0, z0), Vector2(x0 + 152.0, z0))
+	_kbox(0.0, 10.0, -6.0, 0.0, g, g + 10.0, PAL_WHITE_STONE)
+	kit_fluted_lesenes([1.0, 5.0, 9.0], g + 0.6, g + 7.8, 0.8, PAL_WHITE_STONE)
+	kit_metope_frieze(0.0, 10.0, g + 8.0, 1.1, 2.0, PAL_WHITE_STONE, PAL_GREY_STONE)
+	kit_column(5.0, 2.5, g, g + 7.0, PAL_WHITE_STONE, 0.4, Order.DORIC)
+	kit_peak_dormer(Vector2(x0 + 147.0, z0 - 3.0), Vector2(0, 1), g + 10.0, 1.6, 2.0, 0.72, Color("#8a9a84"))
