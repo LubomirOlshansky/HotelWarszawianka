@@ -49,9 +49,28 @@ static func shape(poly: PackedVector2Array, h: float, kind: String) -> Dictionar
 	var centre: Vector2 = box["centre"]
 	# A gable: a four-cornered footprint that is nearly its own box, long enough to have a ridge.
 	var gable := poly.size() == 4 and area > length * width * 0.88 and length > width * 1.35
+	# A gable's end triangles must lie on the wall planes. A skew four-sided plan gets a hip.
+	if gable:
+		for i in poly.size():
+			var edge := (poly[(i + 1) % poly.size()] - poly[i]).normalized()
+			var alignment := absf(edge.dot(axis))
+			if alignment > 0.002 and alignment < 0.999998:
+				gable = false
+				break
 	var half := length * 0.5 if gable else maxf(0.0, length * 0.5 - width * 0.5 * 0.92)
-	var ridge_a := centre + axis * half
-	var ridge_b := centre - axis * half
+	var lo := INF
+	var hi := -INF
+	for i in poly.size():
+		var hit: Variant = Geometry2D.segment_intersects_segment(centre - axis * (length + 1.0),
+				centre + axis * (length + 1.0), poly[i], poly[(i + 1) % poly.size()])
+		if hit is Vector2:
+			var at := (Vector2(hit) - centre).dot(axis)
+			lo = minf(lo, at)
+			hi = maxf(hi, at)
+	if lo >= hi:
+		return {}
+	var ridge_a := centre + axis * clampf(half, lo, hi)
+	var ridge_b := centre + axis * clampf(-half, lo, hi)
 	var along := ridge_a - ridge_b
 	var roof: Array = []
 	var gables: Array = []

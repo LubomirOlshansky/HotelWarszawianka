@@ -15,6 +15,7 @@ const PixelFont := preload("res://scripts/pixel_font.gd")
 ## Material codes for building.gdshader (UV2.x); the fraction is a parameter.
 const M_MONUMENT := 2.0   # stone, tall windows between piers, pilasters (the Palace)
 const M_STONE := 3.0      # plain stone: pinnacles, plinths, columns
+const M_COURT_GRID := M_STONE + 0.125  # shop-free plaster and windows (building.gdshader court_grid)
 const M_GOLD := 4.0       # the Palace's spire
 const M_DIAL := 5.0       # clock dials: lit at night
 const M_WEAVE := 6.0      # Stadion Narodowy's red-and-white skin
@@ -2439,6 +2440,15 @@ func kit_stair_strip(u: float, y0: float, y1: float, hw: float, frame: Color, gl
 		var y := y0 + step * k
 		var mode := M_PAVILION + 0.5 if cool else _lit(u + 3.1, y)
 		_kquad(u - hw, u + hw, y + 0.08, y + step - 0.08, f + 0.055, glass, mode)
+
+
+## Exposed yard and rear walls use the shop-free window grid, including on service wings.
+static func district_wall_style(role: int, style: float) -> float:
+	if role == HouseTypes.WallRole.NONE:
+		return style
+	if role == HouseTypes.WallRole.PARTY_WALL:
+		return M_STONE
+	return style if HouseTypes.street_wall(role) else M_COURT_GRID
 
 
 ## A ribbon window from u0 to u1, sill at y (absolute), `h` tall: a frame band in `frame`, a

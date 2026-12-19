@@ -47,10 +47,9 @@ func _initialize() -> void:
 		_expect(p.x < 0.01 or p.x > 19.99 or p.z < 0.01 or p.z > 11.99, "a parapet stands on the outer edge, not round the box (%s)" % p)
 	var chimneys := RoofDress.chimneys
 	var tenement := RoofDress.building(pos, nrm, col, uv, 0, pos.size(), 1, false)
-	_expect(RoofDress.chimneys > chimneys, "a tenement's flat roof gets party-wall chimneys")
-	_expect((tenement["pos"] as PackedVector3Array).size() > (slab["pos"] as PackedVector3Array).size(), "the chimneys are drawn")
-	for p: Vector3 in tenement["pos"]:
-		_expect(p.y >= y - RoofDress.SINK - 0.01 and p.y <= y + 3.0, "a chimney stands on its roof")
+	_expect(RoofDress.chimneys == chimneys, "an unverified flat roof edge gets no chimney")
+	_expect((tenement["pos"] as PackedVector3Array).size() == (slab["pos"] as PackedVector3Array).size(),
+			"unsurveyed party lines add no extra roof geometry")
 	var old := RoofDress.chimneys
 	RoofDress.building(pos, nrm, col, uv, 0, pos.size(), 1, true)
 	_expect(RoofDress.chimneys == old, "the Old Town's roofs are old_town_roofs.gd's")
@@ -153,6 +152,30 @@ func _initialize() -> void:
 					sky = true
 	_expect(RoofDress.antennas > masts, "some slab roofs get a TV mast or a dish")
 	_expect(sky, "some office roofs get skylights")
+
+	var plan := PackedVector2Array([Vector2(-10, -7), Vector2(10, -7), Vector2(10, 7), Vector2(-10, 7)])
+	var stacks := RoofDress.chimneys
+	var start := pos.size()
+	_rect(Vector2.ZERO, 0.0, 20.0, 14.0, 20.0)
+	var bare_osm := RoofDress.district_flat(plan, "1333", 20.0, Color.BEIGE, true)
+	var bare_lod2 := RoofDress.building(pos, nrm, col, uv, start, pos.size(), 1, false, [plan, "1333"])
+	_expect(RoofDress.chimneys == stacks, "flat LoD2 and OSM street/rear edges get no chimneys")
+	for bare: Dictionary in [bare_osm, bare_lod2]:
+		_expect(not bare["pos"].is_empty(), "a flat roof gets coping on its exposed edges")
+		for v: Vector3 in bare["pos"]:
+			_expect(v.y <= 20.0 + RoofDress.DISTRICT_COPING_H + 0.001, "flat roof trim is low coping")
+			_expect(Geometry2D.is_point_in_polygon(Vector2(v.x, v.z), plan), "coping stays over the roof")
+	var party_osm := RoofDress.district_flat(plan, "4333", 20.0, Color.BEIGE, true)
+	var party_lod2 := RoofDress.building(pos, nrm, col, uv, start, pos.size(), 1, false, [plan, "4333"])
+	_expect(RoofDress.chimneys - stacks == 2, "a genuine party line gets one stack on each city path")
+	for dressed: Dictionary in [party_osm, party_lod2]:
+		for v: Vector3 in dressed["pos"]:
+			if v.y > 20.0 + RoofDress.DISTRICT_COPING_H + 0.001:
+				_expect(absf(v.x) <= 0.61 and v.z > -7.0 and v.z < -5.7,
+						"only the stack stands above the coping, just inside the party line")
+	stacks = RoofDress.chimneys
+	RoofDress.district_flat(plan, "4444", 20.0, Color.BEIGE, true)
+	_expect(RoofDress.chimneys - stacks == RoofDress.MAX_PARTY_STACKS, "flat roofs cap the number of stacks")
 
 	if failed == 0:
 		print("check_roof_dress: OK")

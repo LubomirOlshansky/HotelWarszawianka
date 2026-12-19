@@ -6,6 +6,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_street_details.gd
 
 const StreetDetails := preload("res://scripts/street_details.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const MAX_TRIS_CELL := 25000
 const KINDS := ["kiosk", "stall", "cafe", "planter", "column", "bollards", "ball_bollard", "cart", "post", "ticket", "bench", "heater", "shelter"]
 
@@ -22,6 +23,13 @@ func _init() -> void:
 	var items := StreetDetails.load_items()
 	_expect(items.size() > 0, "street_details.json has no items")
 	_expect(items.size() <= StreetDetails.MAX_ITEMS, "%d items, over %d" % [items.size(), StreetDetails.MAX_ITEMS])
+	for city in [Fakes.BuilderMap.new(), Fakes.PhoneMap.new()]:
+		var details := StreetDetails.new()
+		details.map = city
+		details.build()
+		_expect(details.count == items.size(), "street details build every item on the shared map without a roof grid")
+		details.free()
+		city.free()
 	var seen := {}
 	var cells := {}
 	for item: Array in items:

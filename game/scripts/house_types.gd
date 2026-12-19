@@ -25,6 +25,12 @@ const OLD_TOWN := 4
 ## the street lists still type (TD-37).
 const FROM_R4 := {1: 1, 2: 8, 3: 11, 4: OLD_TOWN}
 
+## Role digits baked by tools/house_wall_roles.py, in source outline edge order.
+enum WallRole { NONE, STREET_FRONT, COURTYARD, REAR_WING, PARTY_WALL, CORNER }
+## Build-time types for plain service buildings. They use the kit's stone finish, without a shader row.
+enum ServiceType { ANNEX = 16, GARAGE, WORKSHOP, REAR_WING }
+
+static var _districts: Array[Dictionary] = []
 static var _data: Dictionary = {}
 static var _zones: Array = []  # [id, PackedVector2Array, Rect2, mix Dictionary, grey_override]
 static var _keep: PackedVector2Array = PackedVector2Array()  # keep_look points
@@ -54,10 +60,147 @@ static func data() -> Dictionary:
 			var at: Array = k.get("at", [])
 			if at.size() == 2:
 				keep.append(Vector2(float(at[0]), float(at[1])))
+		var districts: Array[Dictionary] = []
+		for district: Dictionary in d.get("districts", {}).values():
+			var courts: Array[PackedVector2Array] = []
+			for court: Array in district["courts"]:
+				courts.append(_ring(court))
+			var boundary := _ring(district["p"])
+			districts.append({"p": boundary, "box": outline_bounds(boundary), "walls": district["walls"], "courts": courts})
+		_districts = districts
 		_zones = zones
 		_keep = keep
 		_data = d
 	return _data
+
+
+## The source outline's bounding box, shared by the builder and the OSM census.
+static func outline_bounds(poly: PackedVector2Array) -> Rect2:
+	if poly.is_empty():
+		return Rect2()
+	var box := Rect2(poly[0], Vector2.ZERO)
+	for q in poly:
+		box = box.expand(q)
+	return box
+
+
+static func _ring(values: Array) -> PackedVector2Array:
+	var poly := PackedVector2Array()
+	for i in range(0, values.size() - 1, 2):
+		poly.append(Vector2(values[i], values[i + 1]))
+	return poly
+
+
+## The district opts plain houses in through its authored boundary and baked footprint keys.
+static func district_at(at: Vector2) -> Dictionary:
+	data()
+	for district in _districts:
+		if (district["box"] as Rect2).has_point(at) and Geometry2D.is_point_in_polygon(at, district["p"]):
+			return district
+	return {}
+
+
+static func wall_record(district: Dictionary, poly: PackedVector2Array) -> Array:
+	if district.is_empty() or poly.size() < 3:
+		return ["", 0]
+	var record: Array = district["walls"].get(footprint_key(poly), [])
+	if record.size() == 2 and str(record[0]).length() == poly.size():
+		return record
+	return ["", 0]
+
+
+static func footprint_key(poly: PackedVector2Array) -> String:
+	var key := 2166136261
+	for q in poly:
+		key = ((key ^ roundi(q.x * 10)) * 16777619) & 0xffffffff
+		key = ((key ^ roundi(q.y * 10)) * 16777619) & 0xffffffff
+	return str(key)
+
+
+static func street_wall(role: int) -> bool:
+	return role == WallRole.STREET_FRONT or role == WallRole.CORNER
+
+
+## Use evidence wins. A low anonymous footprint needs an enclosed-yard wall before it is an annex.
+## 0 leaves the legacy pick (including unknown) in place.
+static func service_type(bld: Dictionary, roles: String, h: float, court_host: bool) -> int:
+	if roles.is_empty() or bld.has("u") or bld.has("cut") or bld.has("pil") or float(bld.get("mh", 0.0)) >= 1.0:
+		return 0
+	var kind := str(bld["kind"])
+	if h <= 8.0 and kind in ["garage", "garages", "carport"]:
+		return ServiceType.GARAGE
+	if h <= 14.0 and kind in ["industrial", "warehouse", "workshop"]:
+		return ServiceType.WORKSHOP
+	var street := roles.contains(str(WallRole.STREET_FRONT)) or roles.contains(str(WallRole.CORNER))
+	if street:
+		return 0
+	var yard := court_host or roles.contains(str(WallRole.COURTYARD))
+	if h <= 8.0 and (kind in ["outbuilding", "shed", "service", "retail"]
+			or (yard and kind in ["yes", "apartments", "residential", "house", "government", "commercial"])):
+		return ServiceType.ANNEX
+	if h <= 24.0 and kind in ["yes", "apartments", "residential", "house"] and yard:
+		return ServiceType.REAR_WING
+	return 0
+
+
+## Match a drawn LoD2 wall or roof edge to a baked wall facing the same way. Require its midpoint
+## and any supplied span to project onto the outline segment.
+static func edge_role(poly: PackedVector2Array, roles: String, mid: Vector2, outward: Vector2, half_span := 0.0) -> int:
+	var nearest := 2.0
+	var role: int = WallRole.NONE
+	for i in poly.size():
+		var a := poly[i]
+		var ab := poly[(i + 1) % poly.size()] - a
+		var length := ab.length()
+		if length < 0.05:
+			continue
+		var dir := ab / length
+		var along := (mid - a).dot(dir)
+		var across := (mid - a).dot(outward)
+		if along - half_span < -0.15 or along + half_span > length + 0.15 or absf(across) >= nearest:
+			continue
+		if Vector2(dir.y, -dir.x).dot(outward) < 0.93:
+			continue
+		nearest = absf(across)
+		role = int(roles[i])
+	return role
+
+
+## A role applies to a whole wall only when its segment lies inside the pilot.
+static func contains_wall(boundary: PackedVector2Array, a: Vector2, b: Vector2) -> bool:
+	if not Geometry2D.is_point_in_polygon(a, boundary) or not Geometry2D.is_point_in_polygon(b, boundary):
+		return false
+	for i in boundary.size():
+		if Geometry2D.segment_intersects_segment(a, b, boundary[i], boundary[(i + 1) % boundary.size()]) != null:
+			return false
+	return true
+
+
+## The traced LoD2 courts supply inner walls that the OSM outer ring has no edge for.
+## Survey normals can point away from the court on a closed ring.
+static func court_normal(courts: Array, a: Vector2, b: Vector2, normal: Vector2) -> Vector2:
+	for court: PackedVector2Array in courts:
+		for side: Vector2 in [normal, -normal]:
+			var hits := 0
+			for f: float in [0.2, 0.5, 0.8]:
+				var p := a.lerp(b, f)
+				if Geometry2D.is_point_in_polygon(p + side * 1.5, court) \
+						and not Geometry2D.is_point_in_polygon(p - side * 1.2, court):
+					hits += 1
+			if hits == 3:
+				return side
+	return Vector2.ZERO
+
+
+static func osm_pick(kind_is_office: bool, poly: PackedVector2Array, h: float, centre: Vector2) -> int:
+	var zone := zone_at(centre)
+	var fp := footprint(poly)
+	var fam := family(kind_is_office, h, 0.0, fp.x, fp.y, false, zone_family(zone))
+	return pick(zone, fam, h, fp.x, fp.y, position_seed(centre))
+
+
+static func position_seed(centre: Vector2) -> float:
+	return fposmod(centre.x * 0.0731 + centre.y * 0.0417, 1.0)
 
 
 ## The zone a point stands in (first match in the file's order), or -1 for the default.
@@ -202,6 +345,22 @@ static func decode(x: float) -> int:
 	return clampi(int((x - 1.0) * ROWS), 0, ROWS - 1)
 
 
+static func facade_seed(style: float) -> float:
+	return clampf(((style - 1.0) * ROWS - decode(style)) / 0.96, 0.0, 0.999)
+
+
+## Ground storey, upper storey and bay spacing from house_facade() in building.gdshader.
+static func facade_grid(style: float) -> Vector3:
+	var type := decode(style)
+	var row: Array = data().get("types", {}).get(str(type), {}).get("facade", [])
+	if row.size() < 3:
+		return Vector3.ZERO
+	var seed := facade_seed(style)
+	return Vector3(float(row[0]) + 0.4 * (fposmod(seed * 7.13, 1.0) - 0.5),
+			float(row[1]) * (1.0 + 0.08 * (fposmod(seed * 3.31, 1.0) - 0.5)),
+			float(row[2]) * (1.0 + 0.16 * (fposmod(seed * 5.71, 1.0) - 0.5)))
+
+
 ## The roof dress class of a type (0 generic, 1 tenement, 2 slab, 3 office).
 static func rhythm(type: int) -> int:
 	return int(data().get("types", {}).get(str(type), {}).get("rhythm", RHYTHM_GENERIC))
@@ -209,6 +368,15 @@ static func rhythm(type: int) -> int:
 
 ## A type's short name from the JSON ("generic" for none).
 static func type_name(type: int) -> String:
+	match type:
+		ServiceType.ANNEX:
+			return "annex"
+		ServiceType.GARAGE:
+			return "garage"
+		ServiceType.WORKSHOP:
+			return "workshop"
+		ServiceType.REAR_WING:
+			return "rear_wing"
 	return str(data().get("types", {}).get(str(type), {}).get("name", "generic"))
 
 

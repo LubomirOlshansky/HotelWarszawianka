@@ -196,3 +196,28 @@ encoding moves to phase 2a, where the shader first needs it.
 | Budget over 505 breaks the building shader on Adreno 6xx | `check_shader_budget` in verify; phase 2 must lower it |
 | Prebuilt and runtime paths disagree | seeds from place; shots both paths; `bake_city` site check |
 | Street-list looks (Nowy Świat, Tamka, Powiśle) regress | box F; precedence table; their geometry untouched |
+
+
+## Wall roles pilot
+
+The Hoża–Poznańska–Wilcza–Marszałkowska block is keyed as `hoza_poznanska` in
+`tools/house_wall_roles.py`. `house_zones.py` bakes that polygon, wall records and traced court
+rings into `game/data/house_types.json`. A record holds a string of role digits in source edge
+order and one flag for a traced court inside the outline. The digits are 1 street front,
+2 courtyard, 3 rear wing, 4 party wall and 5 corner. The key hashes all outline vertices in
+source order at the map's decimetre precision, so IDs survive splitting the map into sectors.
+The generator checks for collisions and `housezones` checks the checked-in data against its sources.
+
+The OSM builder uses the edge roles directly. LoD2 uses nearby, similarly facing outline edges
+and the traced court rings, which also describe inner walls absent from the OSM outer ring.
+The ordinary-building pass shares the existing exclusions for landmark replacements and skins,
+protected looks and street lists. Party walls use plain stone. Exposed courtyard and rear walls
+use a shop-free window grid with night lighting; street and corner walls keep the legacy
+pattern, exactly as outside the pilot. The pilot adds no balcony, oriel, loggia or stair-strip
+relief: it was tried and dropped (F, 19 Dec 2026) because the corner and neighbour margins left
+almost nothing visible and the extra mesh cost draw calls. RoofDress adds low coping to the pilot's
+flat roofs and a few chimney stacks along verified party walls. Pitched fallback roofs fit their
+ridges inside the footprint.
+
+For another district, add its boundary and bordering streets to `DISTRICTS`, then run
+`python3 -I tools/house_zones.py`. Run the checks and rebuild the prebuilt city for the new district.

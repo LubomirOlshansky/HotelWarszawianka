@@ -30,8 +30,9 @@ def main():
     if doc.get("src") != B.src_hash(data):
         bad.append("street_details.json is stale against centrum.json: re-run tools/bake_street_details.py")
     items = doc["items"]
-    if len(items) > B.MAX_ITEMS:
-        bad.append("%d items, over %d" % (len(items), B.MAX_ITEMS))
+    total = len(items)
+    if total > B.MAX_ITEMS:
+        bad.append("%d items, over %d" % (total, B.MAX_ITEMS))
     pl = B.Placer(data)
     sectors = collections.Counter()
     for kind, x, z, yaw, colour in items:
@@ -59,7 +60,7 @@ def main():
                 if math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]) < B.SPACING[kind] - 0.5:
                     bad.append("two %ss %.0f m apart at %s" % (kind, math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]), pts[a]))
     counts = collections.Counter(i[0] for i in items)
-    print("check_street_details counts: %d items (%s)" % (len(items), ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
+    print("check_street_details counts: %d items (%s)" % (total, ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
     for b in bad[:30]:
         print("  WRONG: " + b)
     if bad:

@@ -36,7 +36,7 @@ static func load_items() -> Array:
 		return []
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	if parsed is Dictionary and (parsed as Dictionary).has("items"):
-		return (parsed as Dictionary)["items"]
+		return parsed["items"]
 	return []
 
 
@@ -77,7 +77,9 @@ static func add_item(st: SurfaceTool, kind: String, xf: Transform3D, colour: Str
 func build() -> void:
 	var cells := {}
 	for item: Array in load_items():
-		var key := Vector2i(int(floorf(float(item[1]) / CELL)), int(floorf(float(item[2]) / CELL)))
+		var x := float(item[1])
+		var z := float(item[2])
+		var key := Vector2i(floori(x / CELL), floori(z / CELL))
 		if not cells.has(key):
 			cells[key] = []
 		(cells[key] as Array).append(item)

@@ -1,9 +1,15 @@
 """Write game/data/house_types.json and building.gdshader's HOUSE_TYPES rows (docs/design/house-types.md): the zones as lat/lon boxes
 turned into map metres (tools/bake_osm.py's projection), the types and their palettes.
 
-Usage: python3 -I tools/house_zones.py   (edit the tables here, never the JSON by hand)
+Usage: python3 -I tools/house_zones.py [--check] (edit the source tables, then regenerate the JSON)
 """
-import json, math, os
+import json, math, os, sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import house_wall_roles
+
+GAME = Path(__file__).resolve().parents[1] / "game"
 LAT0, LON0 = 52.2340, 21.0240
 MLAT = 110574.0; MLON = 111320.0 * math.cos(math.radians(LAT0))
 def P(lat, lon): return [round((lon - LON0) * MLON, 1), round((LAT0 - lat) * MLAT, 1)]
@@ -108,7 +114,22 @@ out = {
  "types": TYPES,
  "zones": [{"id": i, "about": a, "p": p, "mix": m, "grey_override": True, "parked": PARKED.get(i, 1.0)} for i, a, p, m in Z],
 }
-open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'game', 'data', 'house_types.json'), 'w').write(json.dumps(out, ensure_ascii=False, indent='\t') + "\n")
+try:
+    out["districts"] = house_wall_roles.bake(
+        json.loads((GAME / "map/centrum.json").read_text()),
+        json.loads((GAME / "data/courts.json").read_text()),
+        json.loads((GAME / "data/photo_fronts.json").read_text()),
+    )
+except ValueError as error:
+    sys.exit(f"house_zones: FAIL: {error}")
+data_path = GAME / "data/house_types.json"
+catalogue = json.dumps(out, ensure_ascii=False, indent="\t") + "\n"
+if sys.argv[1:] == ["--check"]:
+    if data_path.read_text() != catalogue:
+        sys.exit("house_zones: FAIL: house_types.json is stale (run tools/house_zones.py)")
+    print("house_zones: OK")
+    sys.exit(0)
+data_path.write_text(catalogue, encoding="utf-8")
 
 def shader_block():
 	"""building.gdshader's const rows, between the HOUSE_TYPES markers (check_house_types compares)."""
