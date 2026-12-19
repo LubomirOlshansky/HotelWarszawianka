@@ -10,7 +10,15 @@ extends SceneTree
 ##   freeze, shared_art.gd `request_all`): the lobby waits for it, nothing is loaded on the main thread, and the
 ##   skyline is packed with fog off (a switch at run time would make new shaders on the main thread);
 ## - the sleeves never use a dynamic vertex buffer;
-## - the rider rig composes each employee on each chair with every joint it poses.
+## - the rider rig composes each employee on each chair with every joint it poses;
+## - the web game's solo modes (floor.gd `mode`), each a visit of its own after the cup: a Time Trial alone
+##   records the ghost of the run (ghost.gd, about HZ samples a second, the decoded run ends at the line),
+##   a second Time Trial races that ghost (the see-through rider is drawn) and an Appeal runs one lap with
+##   its three sector splits; the CB1 code reads a code the web game made and round-trips our own;
+## - the Promotion List (board_sheet.gd): a finished cup's best lap is posted, one fastest row per name;
+## - Procurement (garage.gd): a locked chair is bought only after CONFIRM and only with enough credits, the
+##   balance and the owned chairs are kept, the measured ratings table is whole; the test drive races the look
+##   and ends back in Procurement; Form 38A turns a colleague's code into the Appeal's benchmark.
 ## Usage: godot --headless --path game --fixed-fps 60 --script res://tools/check_chair3d_flow.gd -- --nosave
 
 const Floor := preload("res://scripts/chair3d/floor.gd")
@@ -18,7 +26,14 @@ const ChairRace := preload("res://scripts/chair_race.gd")
 const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
-const LIMIT_S := 150.0
+const Ghost := preload("res://scripts/chair3d/ghost.gd")
+const Appeal := preload("res://scripts/chair3d/appeal.gd")
+const Garage := preload("res://scripts/chair3d/garage.gd")
+## The visits, one after another: the cup, then the solo modes.
+const VISITS := ["cup", "trial", "trial", "appeal"]
+## A CB1 code the web game's `codeFor` makes for ["Zażółć Ja", 20000, 5000, 10000, 12000] (UTF-8 JSON, base64url).
+const WEB_CODE := "CB1-WyJaYcW8w7PFgsSHIEphIiwyMDAwMCw1MDAwLDEwMDAwLDEyMDAwXQ"
+const LIMIT_S := 400.0
 ## Circle Back's packed art (res://art/chair3d), all files: about 8 MB since the download diet.
 const ART_BUDGET_MB := 10
 
@@ -32,6 +47,13 @@ var _phase_at_finish := -1
 var _result: Dictionary = {}
 var _composed := false
 var _saw_menu_after := false
+var _visit := 0
+var _results: Array = []
+var _ghost_seen := false
+
+
+## Set once the visits are over: _finish waits a few frames (the floor freed) before it quits.
+var _finishing := false
 
 
 func _initialize() -> void:
@@ -175,29 +197,158 @@ func _process(dt: float) -> bool:
 		_compose()
 		_fogless()
 		_baked()
+	if _finishing:
+		return false
 	if _floor.phase == Floor.Phase.MENU and _finished > 0:
 		_saw_menu_after = true
-	if _closed > 0 or _t > LIMIT_S:
+	if _floor.stage != null and _floor.stage.get("_ghost_rider") != null and _floor.stage._ghost_rider.visible:
+		_ghost_seen = true
+	if _closed > _visit and _visit + 1 < VISITS.size():
+		_results.append(_result)
+		_visit += 1
+		_floor.mode = VISITS[_visit]
+		if _visit == 2:  # the second trial races the first one's ghost
+			_floor.ghost = _results[1].get("ghost", PackedByteArray())
+			_floor.ghost_t = float(_results[1].get("time", INF))
+		_floor.open()
+		return false
+	if (_closed >= VISITS.size() or _t > LIMIT_S) and not _finishing:
+		_finishing = true
 		_finish()
-		return true
 	return false
+
+
+## The solo modes' results: the trial's ghost, the ghost raced, the Appeal's lap and splits, the codes.
+func _modes() -> void:
+	var trial: Dictionary = _results[1]
+	var g: PackedByteArray = trial.get("ghost", PackedByteArray())
+	var t := float(trial.get("time", 0.0))
+	if str(trial.get("mode", "")) != "trial" or not bool(trial.get("finished", false)) or (trial.get("laps", []) as Array).size() != 3:
+		_fails.append("the Time Trial did not finish three laps alone: %s" % str(trial).left(200))
+	var n := Ghost.count(g)
+	if n < int(t * Ghost.HZ) or n > int(t * Ghost.HZ) + 3:
+		_fails.append("the trial's ghost has %d samples for %.2f s (about %d a second)" % [n, t, int(Ghost.HZ)])
+	elif Ghost.rider_at(g, t - 0.05) == null or Ghost.rider_at(g, t + 1.0) != null:
+		_fails.append("the ghost does not run to the line and stop there")
+	elif absf(Ghost.rider_at(g, t - 0.01).s - 3.0 * _floor.race.track.length) > 1.0 if _floor.race != null else false:
+		_fails.append("the ghost's last sample is not at the finish line")
+	if Ghost.count(Ghost.from_text(Ghost.to_text(g))) != n:
+		_fails.append("the ghost does not survive the save's base64")
+	if not _ghost_seen:
+		_fails.append("the second Time Trial never drew the first one's ghost")
+	var ap: Dictionary = _results[3]
+	if str(ap.get("mode", "")) != "appeal" or not bool(ap.get("finished", false)) or (ap.get("laps", []) as Array).size() != 1:
+		_fails.append("the Appeal did not finish one lap: %s" % str(ap).left(200))
+	var sp: Array = ap.get("splits", [])
+	if sp.size() != 3 or not (float(sp[0]) < float(sp[1]) and float(sp[1]) < float(sp[2]) and float(sp[2]) < float(ap.get("time", 0.0))):
+		_fails.append("the Appeal's splits are not three rising times before the line: %s" % str(sp))
+	else:
+		var code := Appeal.code_for("Denis", float(ap["time"]), sp)
+		var back := Appeal.read_code("https://example.invalid/#" + code)
+		if back.get("name", "") != "Denis" or int(back.get("ms", 0)) != roundi(float(ap["time"]) * 1000.0):
+			_fails.append("our CB1 code does not read back: %s -> %s" % [code, back])
+	var web := Appeal.read_code(WEB_CODE)
+	if web.get("name", "") != "Zażółć Ja" or int(web.get("ms", 0)) != 20000 or web.get("splits", []) != [5000, 10000, 12000]:
+		_fails.append("the web game's CB1 code does not read: %s" % web)
+	if not Appeal.read_code("CB1-WyJ4IiwxLDIsMyw0XQ").is_empty() or Appeal.nickname("admin2") != "" or Appeal.nickname("ab") != "":
+		_fails.append("the CB1 reader or the nickname rules accept what the web game refuses")
+
+
+## A damaged save (audit, #1692): every chair3d_* key of the wrong type or range, and broken ghost strings,
+## open the lobby on defaults instead of an error.
+func _damaged() -> void:
+	var bad := {"chair3d_name": 42, "chair3d_alias": ["x"], "chair3d_duel": "yes", "chair3d_balance": "999",
+			"chair3d_setup": {"id": 99, "chair": -3, "kits": {"9": 7, "x": "y", "1": 9.0}, "owned": [7, "a", 4.0]},
+			"chair3d_laps": [{"name": "", "lap": 5}, "row", {"name": "Ok", "lap": 20000.0, "chair": 77}]}
+	var c: Dictionary = Floor.clean_prefs(bad)
+	var setup: Dictionary = c.get("chair3d_setup", {})
+	if c.has("chair3d_name") or c.has("chair3d_alias") or c.has("chair3d_duel") or c.has("chair3d_balance") \
+			or int(setup.get("id", -1)) != 8 or int(setup.get("chair", -1)) != 0 or setup.get("owned", []) != [0, 1, 2, 4] \
+			or setup.get("kits", {}) != {"1": 3} or (c.get("chair3d_laps", []) as Array).size() != 1 \
+			or int(c["chair3d_laps"][0]["chair"]) != 0 or not Floor.clean_prefs("junk").is_empty():
+		_fails.append("a damaged [keep] is not cleaned to safe values: %s" % str(c))
+	_floor.prefs = bad
+	_floor.open()  # must not error: the lobby with the defaults
+	if _floor.rider_id != 8 or _floor.chair != 0:
+		_fails.append("the lobby did not fall back to the default rider on a damaged save")
+	for t: String in ["", "@@@@", "AAAA", Marshalls.raw_to_base64(PackedByteArray([1, 200, 99]) + PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))]:
+		var g := Ghost.from_text(t)
+		if Ghost.count(g) > 0 and (int(Ghost.who(g)[0]) > 9 or int(Ghost.who(g)[1]) > 5 or int(Ghost.rider_at(g, 0.0).chair) > 5):
+			_fails.append("a damaged ghost seats a rider or chair that does not exist: %s" % t)
+	var huge := PackedByteArray([1, 0, 0])
+	huge.resize(3 + 11 * (Ghost.MAX + 1))
+	if Ghost.count(huge) != 0:
+		_fails.append("a ghost longer than MAX samples is accepted")
+
+
+## Procurement and Form 38A on the floor after the visits (its art is in, so a start builds a race).
+func _procurement() -> void:
+	var laps: Array = _floor.prefs.get("chair3d_laps", [])
+	if laps.size() != 1 or int(laps[0].get("lap", 0)) != roundi(float(_results[0].get("best_lap", 0.0)) * 1000.0):
+		_fails.append("the cup's best lap is not on the Promotion List: %s" % str(laps))
+	else:
+		_floor._post_lap(int(laps[0]["lap"]) + 500, 1)  # slower, same name: kept out
+		_floor.prefs["chair3d_name"] = "Kolega"
+		_floor._post_lap(int(laps[0]["lap"]) - 500, 2)  # another name, faster: first
+		laps = _floor.prefs["chair3d_laps"]
+		if laps.size() != 2 or str(laps[0]["name"]) != "Kolega" or int(laps[1]["lap"]) != int(laps[0]["lap"]) + 500:
+			_fails.append("the Promotion List does not keep one fastest row per name, fastest first: %s" % str(laps))
+	_damaged()
+	var kept := {}
+	_floor.remember.connect(func(k: String, v: Variant) -> void: kept[k] = v)
+	if (Garage.data().get("ratings", []) as Array).size() != 240 or Garage.ratings(8, 0, 0).size() != 4:
+		_fails.append("Procurement's ratings table is not 10 drivers x 6 chairs x 4 kits")
+	_floor.prefs = {"chair3d_balance": 3000}
+	var g: Control = _floor.garage
+	g.open(_floor._wallet())
+	g.press("tab1")
+	g.press("opt4")  # Partner Reserve, 4200: too dear
+	g.press("equip")
+	g.press("equip")
+	if kept.has("chair3d_setup") or _floor.chair == 4:
+		_fails.append("Procurement sold a chair the balance cannot pay")
+	g.press("opt3")  # Audit Sprint, 2500
+	g.press("equip")
+	if kept.has("chair3d_setup"):
+		_fails.append("Procurement bought a chair without CONFIRM")
+	g.press("equip")
+	var setup: Dictionary = kept.get("chair3d_setup", {})
+	if int(kept.get("chair3d_balance", -1)) != 500 or not 3 in (setup.get("owned", []) as Array) or _floor.chair != 3:
+		_fails.append("buying Audit Sprint for 2500 of 3000 did not keep 500, own it and equip it: %s" % kept)
+	_floor.test_drive(2, 5, 3)
+	if _floor.race == null or not _floor.race.trial or _floor.race.player().chair != 5:
+		_fails.append("the test drive does not race the look alone")
+	_floor._end_test()
+	if _floor.mode != "cup" or not g.visible or int(g.look.get("chair", -1)) != 5:
+		_fails.append("the test drive did not end back in Procurement on the look")
+	g.visible = false
+	_floor.sheet.show_for("", {}, "Lunch Fairy", false)
+	_floor.sheet._code.text = WEB_CODE
+	_floor.sheet.press("go")
+	if _floor.mode != "appeal" or int(_floor.goal.get("ms", 0)) != 20000:
+		_fails.append("Form 38A did not start the Appeal against the colleague's code")
 
 
 func _finish() -> void:
 	if _t > LIMIT_S:
 		_fails.append("the visit did not end within %d s (phase %d)" % [int(LIMIT_S), _floor.phase])
-	if _started != 1:
-		_fails.append("started fired %d times (once at GO)" % _started)
-	if _finished != 1:
+	_results.append(_result)
+	if _started != VISITS.size():
+		_fails.append("started fired %d times (once at GO of each of %d visits)" % [_started, VISITS.size()])
+	if _finished != VISITS.size():
 		_fails.append("finished fired %d times (once per race)" % _finished)
-	elif not bool(_result.get("finished", false)) or int(_result.get("place", 0)) < 1:
-		_fails.append("the result is not a finished race: %s" % _result)
+	elif not bool(_results[0].get("finished", false)) or int(_results[0].get("place", 0)) < 1:
+		_fails.append("the result is not a finished race: %s" % _results[0])
+	else:
+		_modes()
+		_result = _results[0]
+	_procurement()
 	if _phase_at_finish != Floor.Phase.COAST:
 		_fails.append("finished fired in phase %d, not before the card" % _phase_at_finish)
 	if not _saw_menu_after:
 		_fails.append("the card did not return to the lobby menu")
-	if _closed != 1:
-		_fails.append("closed fired %d times" % _closed)
+	if _closed != VISITS.size():
+		_fails.append("closed fired %d times (once per visit)" % _closed)
 	if not _composed:
 		_fails.append("the art never finished loading")
 	var loads: int = load("res://scripts/threaded_art.gd").main_loads
@@ -207,8 +358,17 @@ func _finish() -> void:
 		var pair: Variant = (JSON.parse_string(FileAccess.get_file_as_string("res://data/chair3d_ui.json")) as Dictionary)["words"].get(k)
 		if not (pair is Array and (pair as Array).size() == 2 and str(pair[0]) != "" and str(pair[1]) != ""):
 			_fails.append("the result card's %s has no Polish and English line" % k)
+	# The Appeal started above is left before the quit, and the audio thread gets real time to drop the
+	# stopped streams (--fixed-fps runs frames faster than it mixes): a playback still on the server when
+	# the engine exits is reported as leaked, which CI read as a failure (#1692).
+	_floor.leave()
+	for i in 3:
+		await process_frame
+		OS.delay_msec(100)
 	if _fails.is_empty():
-		print("check_chair3d_flow: OK (visit %.1f s, P%d %.3f s)" % [_t, int(_result.get("place", 0)), float(_result.get("time", 0.0))])
+		print("check_chair3d_flow: OK (visits %.1f s, cup P%d %.3f s, trial %.3f s with a ghost of %d samples, then %.3f s, appeal %.3f s)" % [_t,
+				int(_result.get("place", 0)), float(_result.get("time", 0.0)), float(_results[1].get("time", 0.0)),
+				Ghost.count(_results[1].get("ghost", PackedByteArray())), float(_results[2].get("time", 0.0)), float(_results[3].get("time", 0.0))])
 		quit(0)
 	else:
 		for f in _fails:

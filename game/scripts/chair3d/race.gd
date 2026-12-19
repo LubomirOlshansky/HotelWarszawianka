@@ -384,6 +384,10 @@ func player() -> Rider:
 	return riders[0]
 
 
+## Nitro charge by source, one unit a full bar (nitro.js `charge`, 6f1aa06: the same values as 41370c6).
+const CHARGE := {"pad": .24, "drift": .22, "perfect": .45, "spin": .27, "gap": .29, "pass": .39}
+
+
 func _emit(type: String, r: Rider, detail := {}) -> void:
 	var e := detail.duplicate()
 	e["type"] = type
@@ -455,11 +459,14 @@ func _award(r: Rider, key: String, points := 75) -> void:
 	_emit("pay", r, {"key": key, "value": value, "chain": r.chain})
 
 
-func _refill(r: Rider, amount: float) -> void:
+func _refill(r: Rider, source: String) -> void:
 	if r.wall > 0.0 or r.spin > 0.0 or r.impact > 0.0 or r.s < r.refuel_at + 13.0:
 		return
-	r.nitro = minf(2.0, r.nitro + amount)
+	var before := r.nitro
+	r.nitro = minf(2.0, before + float(CHARGE[source]))
 	r.refuel_at = r.s
+	if r.human and r.nitro > before:  # the HUD's source label (6f1aa06): no effect on the race
+		_emit("nitroGain", r, {"source": source, "gain": int(round((r.nitro - before) * 100.0))})
 
 
 func _skills(r: Rider, h: float, turn: float, press: bool, release: bool, k: float) -> void:
@@ -519,7 +526,7 @@ func _skills(r: Rider, h: float, turn: float, press: bool, release: bool, k: flo
 		r.paper_lock = 2.0
 		_boost(r, .46, "gap")
 		_award(r, "Paper Cut", 150)
-		_refill(r, .29)
+		_refill(r, "gap")
 	if r.pass_window > 0.0 and r.handshake >= 0:
 		var other := _by_slot(r.handshake)
 		if other != null and r.s - other.s > 1.3:
@@ -1029,7 +1036,7 @@ func _move(r: Rider, h: float, input: Cmd) -> void:
 			r.kick_lock = 2.2
 			r.spring = .39
 			_boost(r, .64, "spin")
-			_refill(r, .27)
+			_refill(r, "spin")
 			_award(r, "Full Circle", 150)
 			_emit("circle", r)
 		r.ready_spin = false
@@ -1037,7 +1044,7 @@ func _move(r: Rider, h: float, input: Cmd) -> void:
 			var perfect := r.perfect
 			_boost(r, .26 + .74 * r.charge + (.49 if perfect else 0.0), "drift")
 			r.stats["driftBoosts"] += 1
-			_refill(r, .45 if perfect else .22)
+			_refill(r, "perfect" if perfect else "drift")
 			if perfect:
 				r.v = minf(TOP, r.v + 1.32)
 				_award(r, "Overtime", 150)
@@ -1226,7 +1233,7 @@ func _course(r: Rider, h: float, p: float, old_x: float) -> void:
 			r.pad_time = .98
 			r.pad_id = pad
 			var old := r.nitro
-			r.nitro = minf(2.0, old + .24)
+			r.nitro = minf(2.0, old + float(CHARGE["pad"]))
 			r.pad_gain = int(round((r.nitro - old) * 100.0))
 			_boost(r, .76, "pad")
 			_emit("approved", r, {"panel": pad, "gain": r.pad_gain})
@@ -1467,7 +1474,7 @@ func _rank() -> void:
 			var credit := r.slingshot > 0.0 and r.to_pass == other.slot and r.impact <= 0.0
 			if credit:
 				r.slingshot = 0.0
-				_refill(r, .39)
+				_refill(r, "pass")
 				r.stolen = true
 			if i == 0 and r.lap == 3:
 				r.check_lead = .7
