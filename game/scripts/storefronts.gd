@@ -1251,15 +1251,14 @@ func _reserve_storefront_walls(key: Vector2i, sites: Dictionary) -> void:
 
 
 func _clear_relief_bays(root: Node3D, key: Vector2i) -> void:
-	var holder := root.get_node_or_null("DistrictRelief")
-	if holder == null:
+	var relief := root.get_node_or_null("DistrictRelief") as MeshInstance3D
+	if relief == null:
 		return
 	var occupied: Array[AABB] = []
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
 			occupied.append_array(_wall_occupants.get(key + Vector2i(dx, dz), []))
-	for part: MeshInstance3D in holder.get_children():
-		part.visible = not MapBuilderStatic.FacadeKit.relief_blocked(part.get_meta(&"wall_bounds"), occupied)
+	MapBuilderStatic.FacadeKit.relief_clear(relief, occupied)
 
 
 ## A ray along the ground at RAY_UP to the city's walls: {p, n (horizontal, towards `from`)} or {}.

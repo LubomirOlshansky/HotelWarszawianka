@@ -176,6 +176,35 @@ static func contains_wall(boundary: PackedVector2Array, a: Vector2, b: Vector2) 
 	return true
 
 
+## The longest stretch of the wall a..b (as fractions 0..1, Vector2(from, to)) that no neighbour
+## touches. The bake calls a wall a party wall only when most of it adjoins a neighbour, so a wall
+## with one end against the next house is still a street wall: relief must stop where the
+## neighbour starts, as it does at a corner. `out` points away from the house.
+static func free_span(neighbours: Array, a: Vector2, b: Vector2, out: Vector2, step := 0.5) -> Vector2:
+	var length := a.distance_to(b)
+	if length < 0.05:
+		return Vector2.ZERO
+	var count := maxi(1, ceili(length / step))
+	var best := Vector2.ZERO
+	var from := -1.0
+	for i in count + 1:
+		var f := float(i) / float(count)
+		var p := a.lerp(b, f)
+		var touched := false
+		for ring: PackedVector2Array in neighbours:
+			if Geometry2D.is_point_in_polygon(p + out * 0.35, ring) or Geometry2D.is_point_in_polygon(p + out * 0.8, ring):
+				touched = true
+				break
+		if touched:
+			from = -1.0
+			continue
+		if from < 0.0:
+			from = f
+		if f - from > best.y - best.x:
+			best = Vector2(from, f)
+	return best
+
+
 ## The traced LoD2 courts supply inner walls that the OSM outer ring has no edge for.
 ## Survey normals can point away from the court on a closed ring.
 static func court_normal(courts: Array, a: Vector2, b: Vector2, normal: Vector2) -> Vector2:

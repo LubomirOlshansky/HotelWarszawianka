@@ -518,6 +518,23 @@ func _district_examples() -> void:
 	_closed_court()
 	_boundary_run()
 	_occupied_bays()
+	_free_span()
+
+
+## Relief stops where a neighbouring house touches the wall, as it does at a corner.
+func _free_span() -> void:
+	var a := Vector2.ZERO
+	var b := Vector2(20, 0)
+	var out := Vector2.UP
+	var open := HouseTypes.free_span([], a, b, out)
+	_expect(is_equal_approx(open.x, 0.0) and is_equal_approx(open.y, 1.0), "an open wall is free end to end")
+	var next := PackedVector2Array([Vector2(14, 0), Vector2(30, 0), Vector2(30, -4), Vector2(14, -4)])
+	var span := HouseTypes.free_span([next], a, b, out)
+	_expect(is_equal_approx(span.x, 0.0) and span.y > 0.6 and span.y < 0.72,
+			"a neighbour on the east end cuts the free stretch short of it (%s)" % [span])
+	var all := PackedVector2Array([Vector2(-2, 0), Vector2(22, 0), Vector2(22, -4), Vector2(-2, -4)])
+	var shut := HouseTypes.free_span([all], a, b, out)
+	_expect(shut.y - shut.x < 0.01, "a wall with a neighbour along all of it has no free stretch")
 
 
 func _occupied_bays() -> void:
@@ -530,21 +547,22 @@ func _occupied_bays() -> void:
 	mb._out = mb
 	mb._build_district_facades([wall], [])
 	var relief := mb.get_node_or_null("DistrictRelief")
-	_expect(relief != null and relief.get_child_count() == 2, "an open wall takes a balcony stack and cornice")
+	_expect(relief != null and relief is MeshInstance3D and relief.get_child_count() == 0,
+			"relief is one merged mesh, not a node per part")
+	_expect(relief != null and (relief.get_meta(&"relief_parts") as Array).size() == 2,
+			"an open wall takes a balcony stack and cornice")
 	if relief != null:
 		var storefronts := Storefronts.new()
 		storefronts._wall_occupants[Vector2i(0, -1)] = occupied
 		storefronts._clear_relief_bays(mb, Vector2i.ZERO)
-		var visible := 0
-		for part: MeshInstance3D in relief.get_children():
-			if part.visible:
-				visible += 1
-		_expect(visible == 1, "a sign resolved by an adjacent storefront sector clears its bay")
+		_expect((relief.get_meta(&"relief_parts") as Array).size() == 1,
+				"a sign resolved by an adjacent storefront sector clears its bay")
 		storefronts.free()
 		relief.free()
 	mb._build_district_facades([wall], occupied)
 	relief = mb.get_node_or_null("DistrictRelief")
-	_expect(relief != null and relief.get_child_count() == 1, "the baked HOTEL sign reserves its whole bay")
+	_expect(relief != null and (relief.get_meta(&"relief_parts") as Array).size() == 1,
+			"the baked HOTEL sign reserves its whole bay")
 	mb.free()
 
 

@@ -10,6 +10,7 @@
 - fixed: A04–A06, LoD2 stair strips face the traced courtyard, balcony stacks follow the shader's floor and bay grid, and exposed rear walls retain shop-free windows.
 - fixed: A07–A08, the bake checks the Marszałkowska 83 setback and Hoża return against the photo fronts. LoD2 roles require the wall to lie inside the district and match the host outline or one of its traced courts.
 - fixed: The Poznańska HOTEL neon and placed shopfronts reserve their façade bays. Balcony, oriel and loggia edges clear either end of the wall by at least one bay.
+- fixed: Relief keeps off any stretch of a wall that a neighbouring house touches (the bake calls a wall a party wall only when most of it adjoins), so no balcony stack hangs at the cream corner house's east end. One merged mesh per sector holds all relief (was a node and draw call per part, +9 on the Poznańska probe).
 - fixed: The exposed walls of service wings use the courtyard window shader. A traced court on the measured side of a wall takes precedence over a conflicting outline role.
 
 ## Roadmap

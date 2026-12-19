@@ -2374,6 +2374,79 @@ static func relief_blocked(bounds: AABB, occupied: Array[AABB]) -> bool:
 	return false
 
 
+## The bounds of a part's vertices (arrays as SurfaceTool.commit_to_arrays gives them), or an
+## empty AABB when it has none.
+static func relief_bounds(arrays: Array) -> AABB:
+	if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX] == null:
+		return AABB()
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	if vertices.is_empty():
+		return AABB()
+	var box := AABB(vertices[0], Vector3.ZERO)
+	for v in vertices:
+		box = box.expand(v)
+	return box
+
+
+## One mesh for all the relief parts of a sector (one draw call, not one per part). `parts` is
+## [[AABB, arrays]]; the result is {"mesh": ArrayMesh, "arrays": the merged arrays, "parts":
+## [[AABB, first vertex, vertex count]]} (empty when there is no part). The ranges let a later
+## storefront drop the parts it covers, from the arrays kept in the node's meta (no mesh read).
+static func relief_merge(parts: Array) -> Dictionary:
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	var ranges := []
+	for part: Array in parts:
+		var arrays: Array = part[1]
+		var count := (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var first := 0 if out[Mesh.ARRAY_VERTEX] == null else (out[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		for k: int in RELIEF_ARRAYS:
+			out[k] = arrays[k] if out[k] == null else out[k] + arrays[k]
+		ranges.append([part[0], first, count])
+	if ranges.is_empty():
+		return {}
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	return {"mesh": mesh, "arrays": out, "parts": ranges}
+
+
+const RELIEF_ARRAYS: Array[int] = [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR,
+		Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]
+
+
+## Drop the parts of a merged relief node that `occupied` covers (a storefront resolved later).
+## Parts only go, never come back; a node with nothing left is hidden.
+static func relief_clear(node: MeshInstance3D, occupied: Array[AABB]) -> void:
+	var parts: Array = node.get_meta(&"relief_parts", [])
+	if parts.is_empty():
+		return
+	var arrays: Array = node.get_meta(&"relief_arrays", [])
+	if arrays.is_empty():
+		return
+	var kept := []
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	var first := 0
+	for part: Array in parts:
+		if relief_blocked(part[0], occupied):
+			continue
+		for k: int in RELIEF_ARRAYS:
+			var piece = arrays[k].slice(int(part[1]), int(part[1]) + int(part[2]))
+			out[k] = piece if out[k] == null else out[k] + piece
+		kept.append([part[0], first, part[2]])
+		first += int(part[2])
+	if kept.size() == parts.size():
+		return
+	node.set_meta(&"relief_parts", kept)
+	node.set_meta(&"relief_arrays", out)
+	if kept.is_empty():
+		node.visible = false
+		return
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	node.mesh = mesh
+
+
 ## The kit's local u at the nearest shader bay centre, with room for the entire part.
 static func _district_bay(target: float, half_width: float, width: float, uvs: Vector2, spacing: float) -> float:
 	var scale := (uvs.y - uvs.x) / width
@@ -2401,7 +2474,7 @@ func _district_part(draw: Callable, emit_part: Callable, whole_bay: bool) -> voi
 	st = part
 	draw.call()
 	st = keep
-	emit_part.call(part.commit(), whole_bay)
+	emit_part.call(part.commit_to_arrays(), whole_bay)
 
 
 ## Line up relief with the measured wall's shader grid. The UV rectangle runs from a at

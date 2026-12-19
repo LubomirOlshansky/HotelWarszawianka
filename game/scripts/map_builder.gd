@@ -12438,14 +12438,71 @@ func _district_facade(surface, args: Array) -> void:
 		_district_facades.append(args)
 
 
+## Neighbouring houses' outlines inside the pilot district (the bake's own party-wall candidates).
+var _relief_rings: Array = []
+var _relief_box := Rect2()
+
+
+## A district wall cut back to the stretch no neighbour touches, UVs along with it, so the
+## kit's end margin counts from where the neighbour starts as well as from a corner. Empty when
+## nothing of it is free. Walls outside the district pass unchanged.
+func _relief_free_wall(wall: Array) -> Array:
+	var a: Vector2 = wall[0]
+	var b: Vector2 = wall[1]
+	var out: Vector2 = wall[2]
+	var district := HouseTypes.district_at(a.lerp(b, 0.5))
+	if district.is_empty():
+		return wall
+	var box := (district["box"] as Rect2).grow(40.0)
+	if _relief_box != box:
+		_relief_box = box
+		_relief_rings = []
+		for bld: Dictionary in data.get("buildings", []):
+			var p: Array = bld["p"]
+			if p.size() < 6 or float(bld.get("h", 0.0)) <= 2.0 or float(bld.get("mh", 0.0)) >= 1.0 \
+					or str(bld.get("u", "")) in ["part", "none"]:
+				continue
+			var ring := PackedVector2Array()
+			for i in range(0, p.size() - 1, 2):
+				ring.append(Vector2(float(p[i]), float(p[i + 1])))
+			var bounds := HouseTypes.outline_bounds(ring)
+			if bounds.intersects(box):
+				_relief_rings.append([bounds, ring])
+	var near := Rect2(a, Vector2.ZERO).expand(b).grow(1.5)
+	var neighbours := []
+	var inward := (a + b) * 0.5 - out * 0.5
+	for entry: Array in _relief_rings:
+		if (entry[0] as Rect2).intersects(near) and not Geometry2D.is_point_in_polygon(inward, entry[1]):
+			neighbours.append(entry[1])
+	var span := HouseTypes.free_span(neighbours, a, b, out)
+	if span.y - span.x < 0.001:
+		return []
+	if span.x <= 0.001 and span.y >= 0.999:
+		return wall
+	var rect: Rect2 = wall[8]
+	var u0 := rect.position.x
+	var u1 := rect.end.x
+	var cut := wall.duplicate()
+	cut[0] = a.lerp(b, span.x)
+	cut[1] = a.lerp(b, span.y)
+	cut[8] = Rect2(lerpf(u0, u1, span.x), rect.position.y, (u1 - u0) * (span.y - span.x), rect.size.y)
+	return cut
+
+
 func _build_district_facades(facades: Array, occupied: Array[AABB]) -> void:
 	if facades.is_empty():
 		return
-	var holder := Node3D.new()
-	holder.name = "DistrictRelief"
-	for args: Array in facades:
-		var emit := func(mesh: ArrayMesh, whole_bay: bool) -> void:
-			var bounds := mesh.get_aabb()
+	# One merged mesh per build, not one node per part: a draw call per balcony row was
+	# +9 on the Poznańska probe. The part ranges stay in meta for Storefronts' late clearing.
+	var parts := []
+	for wall: Array in facades:
+		var args := _relief_free_wall(wall)
+		if args.is_empty():
+			continue
+		var emit := func(arrays: Array, whole_bay: bool) -> void:
+			if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX] == null or (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+				return
+			var bounds := FacadeKit.relief_bounds(arrays)
 			if _in_sector and note_reach == 0 and not _sector_rect.has_point(Vector2(bounds.get_center().x, bounds.get_center().z)):
 				return
 			if whole_bay:
@@ -12454,16 +12511,18 @@ func _build_district_facades(facades: Array, occupied: Array[AABB]) -> void:
 				bounds.size.y = top - bounds.position.y
 			if FacadeKit.relief_blocked(bounds, occupied):
 				return
-			var part := MeshInstance3D.new()
-			part.mesh = mesh
-			part.material_override = building_material
-			part.set_meta(&"wall_bounds", bounds)
-			holder.add_child(part)
+			parts.append([bounds, arrays])
 		FacadeKit.new().callv(&"district_wall", [null] + args + [emit])
-	if holder.get_child_count() > 0:
-		_out.add_child(holder)
-	else:
-		holder.free()
+	var merged := FacadeKit.relief_merge(parts)
+	if merged.is_empty():
+		return
+	var node := MeshInstance3D.new()
+	node.name = "DistrictRelief"
+	node.mesh = merged["mesh"]
+	node.material_override = building_material
+	node.set_meta(&"relief_parts", merged["parts"])
+	node.set_meta(&"relief_arrays", merged["arrays"])
+	_out.add_child(node)
 
 
 ## RF4: the gable ends of an OsmRoofs.shape standing on the eave at `eave` (wall triangles, so
