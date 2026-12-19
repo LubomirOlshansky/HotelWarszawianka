@@ -27,5 +27,5 @@ L3 at the front, triangle budget 4000. Shots: the street front from Aleje Ujazdo
 | front | slab | 30.8 x 21 m | street face | M_STONE | stone |
 | windows | boxes | 9 bays, 4 storeys | front | M_STONE | rhythm |
 | balcony | slab, iron rail | 7 bays | y 9.2 | M_STONE | long balcony |
-| giants | block figures | 4 m | gate | M_STONE | giants |
+| giants | two marble atlantes, arms up under a stone block, uplit at night | 3.4 m | gate | M_STONE (floodlit) | giants |
 | cornice | boxes | full front | y 20.6 | M_STONE | cornice |
