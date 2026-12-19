@@ -2454,7 +2454,8 @@ func natural_bank(p: Vector2, reach := 8.0) -> bool:
 
 ## Heights of the deck pieces whose corridor holds the point (usually none). With `feet`, also
 ## whether each one is on a ramp's foot there (G6: `_index_deck_feet`), in the same order.
-func _decks_at(x: float, z: float, feet = null) -> PackedFloat32Array:
+## `skip_rail` leaves out the railway's own decks (kind "rail"): what stands over or under a track.
+func _decks_at(x: float, z: float, feet = null, skip_rail := false) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	if _decks.is_empty():
 		return out
@@ -2479,6 +2480,8 @@ func _decks_at(x: float, z: float, feet = null) -> PackedFloat32Array:
 			near[i] = [d2, k, u]
 	for i: int in near:
 		var d: Dictionary = _decks[i]
+		if skip_rail and str(d.get("k", "road")) == "rail":
+			continue
 		var k: int = near[i][1]
 		var u: float = near[i][2]
 		var pts: PackedVector2Array = d["pts"]
