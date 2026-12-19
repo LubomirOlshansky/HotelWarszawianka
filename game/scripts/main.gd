@@ -2196,7 +2196,14 @@ func _set_quality(choice: int, save_now := true) -> void:
 	quality_choice = clampi(choice, Tiers.AUTO, Tiers.EXPERIMENTAL)
 	if quality_choice == Tiers.AUTO and settings.quality != Tiers.AUTO and _started: _keep.rejoin(self)  # code review 13 Dec: back to Auto starts from the saved level
 	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
-	Tiers.level = quality  # the drift stadium reads its tiers on each run (tiers.gd DRIFT)
+	# A change that crosses the detail threshold (Settings or Auto's live steps) asks the car for
+	# its other body; the car swaps it when it next stands still (car.gd `detail_pending`), so a
+	# rebuild never lands mid-drive (audit 18 Dec, PR #1687).
+	var detail_changed := (Tiers.level >= Tiers.HIGH) != (quality >= Tiers.HIGH)
+	Tiers.level = quality
+	Models.rich_road = quality >= Tiers.HIGH
+	if detail_changed and car != null and Models.has_rich_body(str(Models.PLAYER_BODIES.get(car.model, ""))):
+		car.detail_pending = true
 	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
 	tod.shadows_allowed = bool(Tiers.value(quality, "shadows"))
 	tod.glow_allowed = bool(Tiers.value(quality, "glow"))
