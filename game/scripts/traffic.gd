@@ -1248,7 +1248,8 @@ func _process(dt: float) -> void:
 				and (d.pass_t > 0.0 or absf(d.off - graph.lane_offset(d.edge, d.lane)) > OUT_OFF))):
 			_racers_out.append(d)
 	# The people index is read only by drivers that take shortcuts (the cut look, backing out of
-	# a refused one): the crazy town drivers race but know none (Mac bench #1573 r3: +0.06 ms).
+	# a refused one). The crazy town drivers do (crazy_route gives them a cut table), so outside
+	# races it is on while one is out (Mac bench #1573 r5: people +0.05 ms, the walker check's cost).
 	walker_index.wanted = false
 	for d in _racers:
 		if not d.cuts.is_empty() or d.on_cut or d.cut_reversing:
