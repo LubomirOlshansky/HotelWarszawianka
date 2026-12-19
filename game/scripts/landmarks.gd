@@ -3055,7 +3055,7 @@ func _find_sites() -> void:
 	# Aleje Ujazdowskie 47 (F's photos, 2026-11-06): no landmark, LoD2's mass, the front is ours.
 	_add_site("ujazdowskie47", [_pts(U47_OUTLINE)])
 	if not sites.is_empty() and sites[-1]["key"] == "ujazdowskie47":
-		sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": U47_WALL, "roof": Color("#5f6264")}
+		sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": U47_WALL, "roof": Color("#6d6f70")}
 		sites[-1]["quiet"] = true
 	# Centrum Marszałkowska (F's photos, 2026-11-08): the stepped glass office on the corner.
 	_run(&"_find_cmarsz", [])
