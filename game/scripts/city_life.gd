@@ -2775,8 +2775,9 @@ func _advance(m: Mover, dt: float) -> void:
 func _publish_walkers() -> void:
 	if _walker_index != null:
 		_walker_index.clear(WalkerIndex.Layer.CITY_LIFE)
-		_index_walkers(_dogs)
-		_index_walkers(_runners)
+		if _walker_index.wanted:
+			_index_walkers(_dogs)
+			_index_walkers(_runners)
 
 
 func _index_walkers(people: Array[Mover]) -> void:

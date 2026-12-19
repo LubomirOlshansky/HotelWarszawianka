@@ -754,7 +754,7 @@ func _process(dt: float) -> void:
 		else:
 			_try_spawn(centre, right, ahead, half, not _filled)
 	_filled = true
-	var publish := _walker_index != null and is_visible_in_tree()
+	var publish := _walker_index != null and _walker_index.wanted and is_visible_in_tree()
 	if _walker_index != null:
 		_walker_index.clear(WalkerIndex.Layer.PAVEMENT)
 	for n in MAX:

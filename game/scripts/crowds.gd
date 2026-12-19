@@ -695,6 +695,7 @@ var walkers: Array[Dictionary] = []
 var _walker_index: WalkerIndex
 var _cut_corridor: Callable
 var _site_index_dirty := false
+var _sites_wanted := true
 var _walkers_restarted := false
 var dawn_on := false
 ## The office crowd (2026-11-02): its routes, whether it is out, and which crowd the walkers are
@@ -2837,11 +2838,16 @@ func _place_site_figures(s: Dictionary, near: bool) -> void:
 
 
 func _publish_sites() -> void:
+	if _walker_index != null and _walker_index.wanted != _sites_wanted:
+		_sites_wanted = _walker_index.wanted
+		_site_index_dirty = true  # a racer came out (or all went): publish (or clear) now
 	if not _site_index_dirty:
 		return
 	_site_index_dirty = false
 	if _walker_index != null:
 		_walker_index.clear(WalkerIndex.Layer.CROWD_SITES)
+		if not _walker_index.wanted:
+			return
 		for s in sites:
 			for f: Array in s["inst"]:
 				_walker_index.add(WalkerIndex.Layer.CROWD_SITES, f[0])
@@ -3738,7 +3744,7 @@ func _move_walkers() -> void:
 		var r: Dictionary = _walk_routes()[int(w["r"])]
 		var k := int(w["k"])
 		var dir: Vector2 = (r["pts"][k + 1] - r["pts"][k]).normalized()
-		if _walker_index != null:
+		if _walker_index != null and _walker_index.wanted:
 			var velocity := Vector3(dir.x, 0.0, dir.y) * float(w["v"])
 			_walker_index.add(WalkerIndex.Layer.CROWD_WALKERS, p, velocity)
 		put(_walk_buf, i, p, atan2(-dir.x, -dir.y), STAND, w["shirt"], float(w["tr"]))

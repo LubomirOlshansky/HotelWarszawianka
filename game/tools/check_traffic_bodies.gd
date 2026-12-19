@@ -439,8 +439,15 @@ func _check_cut_clearance(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 			problems.append("R0b retarget: a cut refresh was left half done after a retarget")
 	else:
 		problems.append("R0b retarget: the fixture's open cut was not chosen")
+	# The people index is wanted while a racer is out, and only then (its publishers skip adds).
+	traffic._process(1.0 / 60.0)
+	if not traffic.walker_index.wanted:
+		problems.append("R0b: the people index was not wanted with a racer out")
 	again.end()
 	traffic.remove(rd)
+	traffic._process(1.0 / 60.0)
+	if traffic.walker_index.wanted:
+		problems.append("R0b: the people index stayed wanted with no racer out")
 
 	var clear_race := RaceSession.new()
 	clear_race.setup(g, traffic, planner, cuts)

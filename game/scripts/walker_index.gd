@@ -20,6 +20,11 @@ class Buckets:
 	var walkers := 0
 	var entries := 0
 
+## Whether anybody reads the index now (traffic.gd sets it each frame: a racer is out). The
+## publishers skip their adds while nobody does (Mac bench #1573: people +0.09 ms a frame
+## outside races); they still clear, and publish again the frame a racer comes out.
+var wanted := true
+
 var _layers: Array[Buckets] = [Buckets.new(), Buckets.new(), Buckets.new(), Buckets.new()]
 
 

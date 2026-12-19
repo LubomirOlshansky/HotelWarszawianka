@@ -1247,6 +1247,7 @@ func _process(dt: float) -> void:
 		if not d.ghost and (d.v < 1.0 or (not d.in_conn \
 				and (d.pass_t > 0.0 or absf(d.off - graph.lane_offset(d.edge, d.lane)) > OUT_OFF))):
 			_racers_out.append(d)
+	walker_index.wanted = not _racers.is_empty()
 	var i := 0
 	visible_count = 0
 	_tick += 1
