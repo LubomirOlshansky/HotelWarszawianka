@@ -5,12 +5,12 @@ Site key `ujazdowskie47`, builder `_build_ujazdowskie47` in `game/scripts/landma
 panorama of June 2026 (`refs/ujazdowskie47/streetview/`, three aimed shots plus one at pitch 24 for
 the whole front) and eight Google 3D Tiles orbits plus the top view (`refs/ujazdowskie47/3dtiles/`);
 reference only, gitignored, never copied. Earlier version came from F's photos of 2026-11-06. The
-old spec called the front dark grey: the 2026 panorama shows pale cream plaster over grey stone, so
-the colours are redone.
+old spec called the front dark grey and F's photo shows grey-green plaster; the 2026 panorama reads paler,
+the colours follow F's photo (decision of the reel plan, 19 Dec).
 
 ## Identity
 
-1. A seven-storey Warsaw tenement front, 19.1 m and six bays, pale cream plaster over two storeys of
+1. A seven-storey Warsaw tenement front, 19.1 m and six bays, grey-green plaster over two storeys of
    grey stone between flat piers, a heavy cornice over the second storey, a balustraded attic.
 2. Street level is six round arches: a red-brown double door at the south end, three glazed arches,
    and the pharmacy in the last three.
@@ -54,8 +54,8 @@ LoD2's roof behind the attic, a dark grey #6d6f70 pitched roof (3D view): not se
 
 ## Colour and material
 
-Upper plaster #cbc6b8 (the skin's wall), ground stone #a6a194 (two storeys), piers and surrounds
-#d3cebf, window frames #e8e4d8, glass #2b343c, iron #222426, door #5e2a20, steps #8f8a7e, pharmacy
+Upper plaster #85887f (the skin's wall), ground stone #686c69 (two storeys), piers and surrounds
+#9c9e98, window frames #d2d3cd, glass #2b343c, iron #222426, door #5e2a20, steps #7a7d79, pharmacy
 green #12904c, white lamp #f4fff4. All M_STONE; the arches' glass M_STONE with `_lit` (the three
 dim ones) or M_PAVILION cool (the pharmacy); signs M_LAMP. No new material, light or node.
 
@@ -79,7 +79,7 @@ Profile: flats_warm
 | lobby | the two glazed arches next to the door | dark, a few panes warm | by the hour | `_lit` |
 | stairwells | the red-brown door's transom and the upper window columns | warm | evening to late | `_lit` panes |
 
-By day and in rain: the cream plaster takes the low sun on the east front and the grey ground storeys
+By day and in rain: the grey-green plaster takes the low sun on the east front and the grey ground storeys
 stay a step darker; the wet avenue mirrors the green cross and the white pharmacy glass. The bus
 shelter in front is the street's, not this site's.
 
@@ -93,7 +93,7 @@ street at day and night.
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| front | two slabs | 19.1 x 9.4 and 14.0 m | street face | M_STONE | cream plaster over grey stone |
+| front | two slabs | 19.1 x 9.4 and 14.0 m | street face | M_STONE | grey-green plaster over grey stone |
 | piers | seven boxes | 9.3 m | bay lines | M_STONE | piers |
 | arches | six arch panels, surround and infill | 2 m wide, 4.3 m | ground floor | M_STONE / M_PAVILION | round arches |
 | door | arch infill, transom and glazing bars | 2 m | bay 1 | M_STONE | red-brown door |

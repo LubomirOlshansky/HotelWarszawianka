@@ -852,14 +852,14 @@ func _build_lawrynowicz(site: Dictionary) -> void:
 		_lbox(5.2 + k * (width - 10.4) / 13.0, -0.5, 0.03, 0.03, g + LW_EAVE + 0.1, g + LW_EAVE + 1.0, LW_IRON)
 const U47_S := Vector2(-60.0, 788.5)
 const U47_N := Vector2(-63.4, 769.7)
-const U47_BASE := Color("#a6a194")  ## the two lower storeys' grey stone
-const U47_TRIM := Color("#d3cebf")
-const U47_FRAME := Color("#e8e4d8")
+const U47_BASE := Color("#686c69")  ## the two lower storeys' grey stone
+const U47_TRIM := Color("#9c9e98")
+const U47_FRAME := Color("#d2d3cd")
 const U47_GLASS := Color("#2b343c")
 const U47_IRON := Color("#222426")
 const U47_GREEN := Color("#12904c")  ## the pharmacy's lit green: cross, roundel, fascia
 const U47_DOOR := Color("#5e2a20")  ## the red-brown double door in the first arch
-const U47_STONE := Color("#8f8a7e")  ## the granite steps
+const U47_STONE := Color("#7a7d79")  ## the granite steps
 
 
 ## A tall window at bay centre u, sill y: the pane (lit by chance at night), a head and two jambs in
