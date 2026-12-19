@@ -448,7 +448,7 @@ def paint_shop_spill(warm, w, h, x0, z0, blocked):
 # map 1.2 m out from a wall (building.gdshader), so the same spill lights the ground floor itself.
 # No lamp, no node, no draw call: one more pattern in the texture the ground already reads.
 # street -> share of shop units lit (Aleje Ujazdowskie is mostly villas and embassies: fewer).
-SHOP_STREETS = {"Marszałkowska": 0.8, "Aleje Jerozolimskie": 0.75, "Aleje Ujazdowskie": 0.4}
+SHOP_STREETS = {"Marszałkowska": 0.8, "Aleje Jerozolimskie": 0.75, "Aleje Ujazdowskie": 0.4, "Nowy Świat": 0.7}
 SHOP_UNIT = 6.5       # metres of frontage a shop unit
 SHOP_WIDE = 4.6       # ...of which the lit window (the rest is pier, doorway, a dark unit's edge)
 SHOP_REACH = 24.0     # the building line is looked for up to this far past the kerb (wide pavements)

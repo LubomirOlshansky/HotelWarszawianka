@@ -354,6 +354,13 @@ func _check_sites(c: Crowds) -> void:
 			and Crowds.pub_level(10.0, 5, 7, false) == 0.0 and Crowds.pub_level(23.5, 2, 7, false) < 0.5
 			and Crowds.pub_level(23.5, 5, 1, false) >= 0.6 and Crowds.pub_level(23.5, 5, 7, true) <= Crowds.RAIN_OUT,
 			"Nowogrodzka: the pub crowd by hour, night, month and rain")
+	# Nowy Świat at night (F, 2026-12-18): the pavement crowds outside the Pijalnia front are sites, kept in
+	# muted clothes (the Warsaw way), none of the party palette's colours.
+	_expect(Crowds.NOWY_SWIAT_NIGHT.size() >= 3 and Crowds.NOWY_SWIAT_NIGHT.keys().all(func(id: String) -> bool:
+			return c.by_id.has(id) and bool(c.sites[c.by_id[id]].get("muted", false)) and bool(c.sites[c.by_id[id]].get("pub", false))),
+			"Nowy Świat night: %d pub spots are muted sites" % Crowds.NOWY_SWIAT_NIGHT.size())
+	_expect(Crowds.MUTED.size() >= 8 and Crowds.MUTED.all(func(col: String) -> bool: return not Crowds.BRIGHT.has(col)),
+			"Nowy Świat night: the muted palette shares nothing with the bright one")
 	_expect(Crowds.WILCZA.size() >= 5 and Crowds.WILCZA.keys().all(func(id: String) -> bool: return c.by_id.has(id)),
 			"Wilcza: %d pub spots are sites" % Crowds.WILCZA.size())
 	_expect(Crowds.PRAGA.size() >= 5 and Crowds.PRAGA.keys().all(func(id: String) -> bool: return c.by_id.has(id)),
