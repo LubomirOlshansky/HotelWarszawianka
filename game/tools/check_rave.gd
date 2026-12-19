@@ -36,6 +36,9 @@ extends SceneTree
 
 const GameTime := preload("res://scripts/game_time.gd")
 const Rave := preload("res://scripts/rave.gd")
+const Hud := preload("res://scripts/hud.gd")
+const Radio := preload("res://scripts/radio.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Club := preload("res://scripts/club.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Activity := preload("res://scripts/activity.gd")
@@ -44,6 +47,7 @@ const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Story := preload("res://scripts/story_quests.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 const BUBBLE := 90
 const DT := 1.0 / 60.0
 
@@ -106,9 +110,60 @@ func _run() -> void:
 		quit(0)
 	else:
 		for p in problems:
-			print("  PROBLEM " + p)
+			print("FAIL: " + p)
 		print("check_rave: %d problems" % problems.size())
 		quit(1)
+
+
+## A lost teaser still needs a boarding caption. Drive the real radio and HUD through placement.
+func _check_muted_password() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(2532, 1170)
+	root.add_child(vp)
+	var screen := Hud.new()
+	var station := Radio.new()
+	vp.add_child(screen)
+	vp.add_child(station)
+	station.connect_hud(screen)
+	_rv.radio = station
+	_rv._mordor = station.station_index("mordor_fm")
+	station.tune(_rv._mordor, true)
+	var muted := AudioServer.is_bus_mute(0)
+	AudioServer.set_bus_mute(0, true)
+	screen.set_hush(true)
+	_ok(_rv.tease() and not _rv.heard, "a suppressed teaser was counted as heard")
+	station.tune(-1, true)  # boarding has to switch stations as well
+	screen.set_hush(false)
+	screen.show_status("MATI", "", "100 m", "", 0.0, Rave.COLOUR)
+	_ok(screen.context_now() == Messages.QUEST and _rv.meet_in_person("rave"), "muted boarding in a quest")
+	_ok(not _rv.heard, "password marked heard before its first visible frame")
+	screen._layout()
+	paused = true
+	screen._frame(DT)
+	_ok(not _rv.heard, "a covered password counted as heard")
+	paused = false
+	screen._frame(0.5)
+	_ok(screen._ticker_label.is_visible_in_tree() and screen._ticker.modulate.a > 0.0
+			and _rv.password.to_lower() in screen._ticker_label.text.to_lower() and _rv.heard,
+			"muted boarding did not display and confirm this night's password")
+	var item := screen._ticker_item
+	_ok(item.moving and item.text_pl == item.short[0] and item.text_en == item.short[1]
+			and not item.text_pl.begins_with("108,8") and item.full_pl.begins_with("108,8 MORDOR FM")
+			and _rv.password in item.full_pl and _rv.password in item.full_en
+			and _rv.password in item.text_en and not "{pw}" in str(item.short),
+			"boarding lost LEKTI's short, the full invite or the password")
+	_hud.abort_pressed.emit()
+	screen.set_hush(true)
+	_ok(_rv.meet_in_person("rave") and not _rv.heard, "a blocked boarding line marked a fresh word heard")
+	_rv._door()
+	for question: Array in _rv.quiz:
+		_ok(not "Password?" in question[0], "the door asked for a word never shown")
+	_answer_all(true)
+	_hud.press(1)
+	AudioServer.set_bus_mute(0, muted)
+	_rv.radio = _radio
+	_rv._mordor = _radio.station_index("mordor_fm")
+	vp.free()
 
 
 func _check_meshes(digest: PackedStringArray) -> void:
@@ -347,6 +402,34 @@ func _check_door(digest: PackedStringArray) -> void:
 	digest.append("door 80 quizzes, room and patio lights inside")
 
 
+## F 2026-12-18: the secret rave is parked in the real game. A second Rave built without the dev flag
+## finds no secret spots, so no entry point (LEKTI's teaser, Mati's call, meeting him at his block,
+## the rig and its crowd sound) can start it, while Smoła (the main line) is still found and rings.
+func _check_parked(live: Rave, g: LaneGraph, origin: Array) -> void:
+	_ok(Rave.secret_parked(false) and not Rave.secret_parked(true), "the secret rave is parked unless --secret-rave")
+	var p := Rave.new()
+	for field: String in ["hud", "dialogue", "wallet", "invites", "map", "graph", "radio", "origin"]:
+		p.set(field, live.get(field))
+	p.vehicle = live.vehicle
+	p.focus = live.focus
+	p.calendar = live.calendar
+	var pw := Node3D.new()
+	root.add_child(pw)
+	pw.add_child(p)
+	p.city_sounds = Fakes.CitySounds.new()
+	pw.add_child(p.city_sounds)  # in the tree, so pw.free() frees it (no leaked instance)
+	p.setup(pw, 7)
+	p.set_process(false)
+	_ok(p.spots.is_empty() and not p.smola.is_empty(), "parked: no secret spots, Smoła still found")
+	_ok(p.city_sounds.crowds.is_empty(), "parked: no secret rave crowd sound")
+	_ok(not p.tease() and not p.waiting, "parked: LEKTI never teases (no MORDOR FM invite, no rumour)")
+	_ok(not p.ring() and not p.ring_again(""), "parked: Mati's secret-rave call never rings (nor a missed one called back)")
+	_ok(not p.meet_in_person("rave"), "parked: Mati at his block starts nothing")
+	_ok(p.active < 0 and p.next_kind != "", "parked: no rig")
+	_ok(p._free() == (p.free_now.is_valid() and bool(p.free_now.call())), "parked: Smoła keeps the director's free test")
+	pw.free()
+
+
 func _check_map(g: LaneGraph, map: Node3D, origin: Array, digest: PackedStringArray, spawn: Vector2) -> void:
 	var spots := Rave.find_spots(g, map, origin)
 	if spots.size() != Rave.SPOTS.size():
@@ -457,6 +540,7 @@ func _make(g: LaneGraph, origin: Array) -> void:
 	_rv.hud = _hud
 	_rv.dialogue = _talk
 	_rv.wallet = _wallet
+	_rv.invites = {"smola": ["Smoła", "Smoła"], "rave": ["Sekretny rave", "Secret rave"]}
 	_rv.map = map
 	_rv.graph = g
 	_rv.radio = _radio
@@ -467,9 +551,11 @@ func _make(g: LaneGraph, origin: Array) -> void:
 	_rv.calendar = func() -> Dictionary: return {"hour": _hour, "weekday": _weekday}
 	_rv.enter_club = func(pl: String, en: String) -> void: _entered.append([pl, en])
 	world.add_child(_rv)
+	_rv.secret_on = true  # the secret rave is parked in the game (`Rave.secret_parked`); this check plays it
 	_rv.setup(world, 7)
 	_rv.set_process(false)
 	_director = Activities.new()
+	_director.wallet = _wallet
 	_director.world_free = func() -> bool: return _world_free
 	_director.add(_rv)
 	_other = Activity.new()
@@ -530,6 +616,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	var c := _rv
 	var b: Node3D = c._beacon
 	var passwords := PackedStringArray(Rave.PASSWORDS)
+	_check_parked(c, g, origin)
 
 	# At rest: the real map gives the places; nothing is on.
 	_ok(c.spots.size() == Rave.SPOTS.size() and not c.smola.is_empty() and not c.home.is_empty(), "the real graph gives the spots, Smoła and Mati's block")
@@ -568,18 +655,28 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(c.tease_in < t0 - 1.5 and c.tease_in > t0 - 2.5, "on a rave night with the world free the timer counts (%.2f of %.2f)" % [c.tease_in, t0])
 	GameTime.BY_DAY = 1.0  # pacing.json's (check_game_time)
 
-	# Mati's nights take turns: Smoła first, he rings straight away.
+	# Once its turn arrives in the story, Mati rings about Smoła ahead of the optional night.
+	_ok(not c.automatic_story("smola"), "Smoła cannot ring during earlier chapters")
+	for id: String in StoryArc.ids():
+		if id == "smola":
+			break
+		_wallet.intro[StoryArc.DONE_KEY + id] = 1
 	c.tease_in = 0.3
 	_frames(0.6)
 	_ok(c.phase == Activity.Phase.RING and c.kind == "smola" and c.next_kind == "rave" and "MATI" in _hud.card and _hud.card_is(c), "the first night is Smoła's: Mati rings at once (%s)" % _hud.card)
 	_ok(not c.busy() and not _director.busy() and not c.idle(), "a ringing phone is not busy, and not idle either")
 	_ok(not c.ring() and not c.tease() and not c.meet_in_person("smola"), "no second call, tease or meeting while it rings")
 	_frames(Rave.RING_LIFE + 0.5)
-	_ok(c.phase == Activity.Phase.IDLE and _hud.card == "" and _toast("Nieodebrane połączenie: Mati"), "a call nobody answers goes, with the missed call's words")
+	var missed := _director.inbox()
+	_ok(c.idle() and _hud.card == "" and missed.size() == 1 and missed[0].story == "smola",
+			"an unanswered Smoła call creates a chapter miss")
+	_ok(StoryArc.presented(_wallet.intro, "smola") and not c.automatic_story("smola") and not _toast("Nieodebrane połączenie: Mati"),
+			"Smoła keeps the SMS and does not use the optional rave toast or ring again")
 	_ok(c.tease_in >= Rave.NEXT_TEASE.x and c.tease_in <= Rave.NEXT_TEASE.y and c.kind == "" and c.password == "" and c.quest_spot == -1, "and LEKTI is 15 to 25 minutes away again, the night forgotten (%.0f s)" % c.tease_in)
 
-	# Then a secret rave: LEKTI on MORDOR FM.
+	# A deferred Smoła leaves the secret rave free to call. The timer can still select Smoła first.
 	_radio.station = 3
+	c.next_kind = "smola"
 	c.tease_in = 0.3
 	_frames(0.6)
 	var pw: String = c.password
@@ -631,7 +728,17 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_hud.press(0)
 	_hud.toasts.clear()
 	_frames(Rave.RING_LIFE + 0.5)
-	_ok(c.idle() and _hud.card == "" and _toast("Nieodebrane połączenie"), "an offer nobody answers goes too")
+	_ok(c.idle() and _hud.card == "" and _hud.toasts.is_empty() and _director.inbox() == missed,
+			"an expired rave offer closes quietly and keeps only the unrelated Smoła miss")
+	c.ring()
+	_frames(Rave.RING_LIFE + 0.5)
+	var both := _director.inbox()
+	_ok(_toast("Nieodebrane połączenie: Mati") and both.size() == 2 and both[0].story == "smola" and both[1].story == "rave",
+			"an unanswered rave ring has its own miss alongside Smoła")
+	_ok(_director.take_from_inbox(c.tag, "smola") and c.kind == "smola", "calling back Smoła selects its invitation")
+	_hud.press(1)
+	var remaining := _director.inbox()
+	_ok(remaining.size() == 1 and remaining[0].story == "rave", "a Smoła callback leaves the optional rave miss intact")
 	_pos = Vector3(1.0e6, 0.0, 1.0e6)
 	c.ring()
 	_hud.press(0)
@@ -662,6 +769,12 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_frames(1.6)
 	_ok(_is(Rave.Stage.PICKUP), "stopped a metre outside the ring is not at Mati's")
 	_park()
+	_frames(Rave.TICK)
+	_ok(c._hold_t > 0.0, "stopping in the ring starts the hold before take-off")
+	c.vehicle = func() -> Array: return [_pos + Vector3(0.0, 4.0, 0.0), 0.0, true]
+	_frames(Rave.HOLD * 2.0)
+	_ok(_is(Rave.Stage.PICKUP) and is_zero_approx(c._hold_t), "hovering over Mati resets the stop hold and leaves him at the kerb")
+	c.vehicle = func() -> Array: return [_pos, _kmh, false]
 	_frames(1.2)
 	_ok(_is(Rave.Stage.MEET) and _radio.station == 3 and _calls._held(), "stopped in the ring: Mati is in, the radio on MORDOR FM, the calls still held")
 
@@ -911,6 +1024,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_reach(Rave.Stage.PICKUP)
 	_ok(not _director.may_start(_other) and not _other.free_now.call(), "under way: no other activity may start")
 	_hud.abort_pressed.emit()
+	_check_muted_password()
 	_other.free()
 	digest.append("the play: %d nights, %d checks" % [_nights, _plays])
 

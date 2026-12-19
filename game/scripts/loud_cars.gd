@@ -191,7 +191,7 @@ func _build_meet() -> void:
 	var beam := MultiMesh.new()
 	beam.transform_format = MultiMesh.TRANSFORM_3D
 	beam.use_custom_data = true
-	beam.mesh = Models.headlight_pools(size.z * 0.5, 0.6, 11.0)
+	beam.mesh = Models.headlight_pools(size.z * 0.5, 0.6, 11.0, true, 0.42, null, true)
 	beam.instance_count = cars.size()
 	for i in cars.size():
 		beam.set_instance_transform(i, mm.get_instance_transform(i))
@@ -200,6 +200,7 @@ func _build_meet() -> void:
 	bmi.name = "CarMeetLights"
 	bmi.multimesh = beam
 	bmi.material_override = Models.glow_material()
+	bmi.set_instance_shader_parameter(&"soft_fan", true)
 	bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	bmi.visible = false
@@ -313,7 +314,7 @@ func _announce() -> void:
 		return
 	_radio_wait = RADIO_GAP
 	radio_lines += 1
-	radio.announce(String(l[0]), String(l[1]))
+	dialogue.broadcast(radio, l)
 	_log("radio: %s" % l[0])
 
 

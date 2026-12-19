@@ -13,18 +13,12 @@ const Settings := preload("res://scripts/settings.gd")
 const Main := preload("res://scripts/main.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const Hud := preload("res://scripts/hud.gd")
 
 
 class LookGame extends Main:
 	func _ready() -> void:
 		pass
-
-
-class LookHud extends CanvasLayer:
-	var gas := false
-
-	func stick_active() -> bool:
-		return false
 
 
 var _problems := 0
@@ -138,24 +132,114 @@ func _init() -> void:
 	_expect(FollowCamera.camera_row(FollowCamera.VIEW_NORMAL, 45.0) == -1, "a DEV test angle lights none")
 	_expect(FollowCamera.camera_row(FollowCamera.VIEW_TOP_DOWN, 30.0) == -1, "the top-down lights none")
 
+	_shadow_coverage()
 	_saves()
 	_wiring()
+	_lead_trial()
 	_finish.call_deferred(size)
 
 
+func _shadow_coverage() -> void:
+	var cam := FollowCamera.new()
+	cam.set_mode(FollowCamera.VIEW_RISING)
+	var distance := Main.CAMERA_DISTANCE
+	var margin := Main.FAR_MARGIN
+	for view in FollowCamera.VIEWS:
+		var widest := cam.widest(view, false)
+		for aspect: float in [16.0 / 9.0, 2400.0 / 1080.0]:
+			var fitted := _shadow_span(cam, view, widest, aspect, -FollowCamera.RISE_LOW, margin)
+			for pitch: float in [30.0, 35.0, 40.0, 45.0, 50.0]:
+				for height: float in [view, 0.5 * (view + widest), widest]:
+					var depth := cam.shadow_depth(height, widest, aspect, -pitch, distance, distance, margin, true)
+					var span := Vector3(height * aspect, height, depth).length()
+					_expect(is_equal_approx(span, fitted),
+							"shadow coverage changed at %.0f m and %.0f degrees" % [height, pitch])
+					_expect(depth + 0.001 >= distance + margin + 0.5 * height / tan(deg_to_rad(pitch)),
+							"far plane clipped the ground")
+	# A changing required fit crosses the next boundary once. A small reversal must keep it there.
+	var fitted := _shadow_span(cam, 80.0, 80.0, 2.0, -30.0, margin)
+	var grown := fitted
+	var clearance := margin
+	while is_equal_approx(grown, fitted) and clearance < margin + 50.0:
+		clearance += 0.25
+		grown = _shadow_span(cam, 80.0, 80.0, 2.0, -30.0, clearance)
+	_expect(grown > fitted, "shadow coverage did not grow with the view's needs")
+	_expect(is_equal_approx(grown, _shadow_span(cam, 80.0, 80.0, 2.0, -30.0, clearance - 0.25)),
+			"shadow coverage oscillates across a fit boundary")
+	_expect(_shadow_span(cam, 80.0, 80.0, 2.0, -30.0, margin - 50.0) < grown,
+			"shadow coverage did not release after the view shrank")
+	var independent := cam.shadow_depth(80.0, 80.0, 2.0, -50.0, distance, distance, margin, false)
+	var steep_need := distance + margin + 40.0 / tan(deg_to_rad(50.0))
+	_expect(independent + 0.001 >= steep_need and independent < distance + margin + 40.0 / tan(deg_to_rad(30.0)),
+			"flight or cinematic depth lost its own pitch")
+	cam.set_mode(FollowCamera.VIEW_NORMAL)
+	var steep := _shadow_span(cam, 80.0, 80.0, 2.0, -50.0, margin)
+	_expect(steep < _shadow_span(cam, 80.0, 80.0, 2.0, -30.0, margin), "Classic lost its own pitch")
+
+
+func _shadow_span(cam: FollowCamera, height: float, widest: float, aspect: float, pitch: float, clearance: float) -> float:
+	var distance := Main.CAMERA_DISTANCE
+	var depth := cam.shadow_depth(height, widest, aspect, pitch, distance, distance, clearance, true)
+	return Vector3(height * aspect, height, depth).length()
+
+
+## DEV „Czucie jazdy" ahead (F 2026-12-13, FollowCamera.TRIAL_LEAD_RATE): the stock hatch's launch on
+## the 6 s curve at the start view; the trial's look-ahead is ahead of today's from 70 km/h (Astra's
+## 3-4 m), never past LEAD_MAX, and braking hard from 90 km/h the view never slides back (focus
+## along the road never falls).
+func _lead_trial() -> void:
+	var PullCurve: GDScript = load("res://scripts/pull_curve.gd")
+	var size := float(FollowCamera.START_VIEW)
+	var top := 30.0 * float(PullCurve.TOP)
+	var fwd := Vector3(0, 0, -1)
+	var dt := 1.0 / 60.0
+	var at := {}
+	for rate: float in [FollowCamera.LEAD_RATE, FollowCamera.TRIAL_LEAD_RATE]:
+		var cam := FollowCamera.new()
+		cam.lead_rate = rate
+		var v := 0.0
+		var marks := {}
+		var most := 0.0
+		for k in 600:
+			v += float(PullCurve.pull(float(PullCurve.A0), float(PullCurve.P), v, top)) * dt
+			var lead: Vector3 = cam.lead_step(fwd * v, top, size, dt, fwd)
+			most = maxf(most, lead.length())
+			for kmh: int in [50, 70, 90]:
+				if not marks.has(kmh) and v * 3.6 >= kmh:
+					marks[kmh] = lead.dot(fwd)
+		_expect(most <= FollowCamera.LEAD_MAX * size + 0.001, "lead trial %.3f: look-ahead %.1f m stays inside LEAD_MAX" % [rate, most])
+		var pos := 0.0
+		var focus := pos + cam.lead.dot(fwd)
+		var back := 0.0
+		while v > 0.0:
+			v = maxf(v - 9.0 * dt, 0.0)
+			pos += v * dt
+			var lead2: Vector3 = cam.lead_step(fwd * v, top, size, dt, fwd)
+			var f2 := pos + lead2.dot(fwd)
+			back = maxf(back, focus - f2)
+			focus = maxf(focus, f2)
+		_expect(back <= 0.5, "lead trial %.3f: braking from top the view slides back %.2f m (at most 0.5)" % [rate, back])
+		at[rate] = marks
+	var game: Dictionary = at[FollowCamera.LEAD_RATE]
+	var trial: Dictionary = at[FollowCamera.TRIAL_LEAD_RATE]
+	print("check_camera: launch look-ahead at 50/70/90 km/h: game %.1f/%.1f/%.1f m, trial %.1f/%.1f/%.1f m" % [
+			game[50], game[70], game[90], trial[50], trial[70], trial[90]])
+	_expect(trial[70] >= game[70] + 1.0 and trial[90] >= game[90] + 1.0, "lead trial: more road ahead at 70 and 90 km/h than today")
+
+
 func _finish(size: float) -> void:
-	_cancel_look()
+	await _cancel_look()
 	if _problems == 0:
 		print("check_camera: OK (30-50 degrees, %.0f m wide at 100 km/h, sight rule, rates, Obraz row, saves)" % size)
 	quit(0 if _problems == 0 else 1)
 
 
-## A pedal pressed during a queued look releases the sector priorities that look requested.
+## A held pedal prevents a new look, cancels a queued look, and skips only a playing look.
 func _cancel_look() -> void:
 	var game := LookGame.new()
 	game.process_mode = Node.PROCESS_MODE_DISABLED
 	root.add_child(game)
-	game.hud = LookHud.new()
+	game.hud = Hud.new()
 	game.add_child(game.hud)
 	game.streamer = SectorStreamer.new()
 	game.add_child(game.streamer)
@@ -166,13 +250,60 @@ func _cancel_look() -> void:
 	game.streamer._state[key] = {"s": SectorStreamer.QUEUED}
 	var other := Vector2i(-5, -5)
 	game.streamer._add_expect({other: 0.0}, 10.0, 0)
-	game._queue_look(Vector3.ZERO, Vector3(1720, 0, 200))
-	_expect(game.streamer.expected_keys().has(key), "D12 the queued look requested its target sector")
-	game.hud.gas = true
-	game._look_frame()
+	Main.Gamepad.install()
+	var rt := InputEventJoypadMotion.new()
+	rt.axis = JOY_AXIS_TRIGGER_RIGHT
+	for use_pad in [false, true]:
+		game._queue_look(Vector3.ZERO, Vector3(1720, 0, 200))
+		_expect(game.streamer.expected_keys().has(key), "D12 the queued look requested its target sector")
+		if use_pad:
+			rt.axis_value = 1.0
+			Input.parse_input_event(rt)
+			Input.flush_buffered_events()
+		else:
+			game.hud.gas = true
+		game._look_frame()
+		_expect(game._look_queued.is_empty() and not game.streamer.expected_keys().has(key),
+				"D12 / S3-51 pressing gas cancels the queued look and releases its sector requests")
+		_expect(game.streamer.expected_keys().has(other), "D12 cancelling a look preserves unrelated requests")
+		game.hud.gas = false
+	game.moments = Main.CameraShots.new()
+	game.add_child(game.moments)
+	game.car = Main.Car.new()
+	game.add_child(game.car)
+	game.cam = Camera3D.new()
+	game.add_child(game.cam)
+	var world := Node3D.new()
+	game.add_child(world)
+	game.moments.setup(game.cam, world)
+	await process_frame
+	game.flags.m = game
+	game.flags.parse_with(PackedStringArray(["--cinematic=look"]))
+	var target := Vector3(1720, 0, 200)
+	game._new_target("job", target)
 	_expect(game._look_queued.is_empty() and not game.streamer.expected_keys().has(key),
-			"D12 pressing gas cancelled the look but kept its sector requests alive")
-	_expect(game.streamer.expected_keys().has(other), "D12 cancelling a look preserves unrelated requests")
+			"S3-51 held pad gas prevents scheduling the look and its sector requests")
+	game.moments.opening(Vector3.ZERO, 0.0, -30.0)
+	for frame in 3:
+		game.moments.frame(Transform3D.IDENTITY, 100.0, 0.1)
+	game._look_frame()
+	_expect(game.moments.moment == "opening" and not game.moments._skipped,
+			"held pad gas leaves the opening flyover playing past the skip grace")
+	game.moments.stop()
+	game.moments.fly_in(Vector3.ZERO, Vector3.FORWARD, 0.0, -30.0, 100.0)
+	game.moments.frame(Transform3D.IDENTITY, 100.0, 0.3)
+	game._look_frame()
+	_expect(game.moments.moment == "fly-in" and not game.moments._skipped,
+			"held pad gas leaves the post-title fly-in playing past the skip grace")
+	game.moments.stop()
+	game.moments.look_at_target(Vector3.ZERO, target, 0.0, -30.0, 100.0, 1.0)
+	game.moments.frame(Transform3D.IDENTITY, 100.0, 0.3)
+	game._look_frame()
+	_expect(game.moments._skipped, "S3-51 pad gas skips a look that has entered the camera")
+	var release := rt.duplicate() as InputEventJoypadMotion
+	release.axis_value = 0.0
+	Input.parse_input_event(release)
+	Input.flush_buffered_events()
 	game.free()
 
 

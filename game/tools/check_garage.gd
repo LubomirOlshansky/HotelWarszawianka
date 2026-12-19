@@ -22,6 +22,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_garage.gd
 
 const Garage := preload("res://scripts/garage.gd")
+const UiKit := preload("res://scripts/ui_kit.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
 ## The bottle's head start over 12 s of full gas from a stand (m), on the shared speed curve.
@@ -69,7 +70,7 @@ func _run() -> void:
 	_check_call()
 	_check_forecourt_during_opening()
 	_check_missed_call()
-	_check_discovery()
+	await _check_discovery()
 	_check_card_language()
 	_check_buying()
 	for seed_value in 10:
@@ -91,7 +92,7 @@ func _run() -> void:
 		quit(0)
 	else:
 		for p in problems:
-			print("  PROBLEM " + p)
+			print("FAIL: " + p)
 		print("check_garage: %d problems" % problems.size())
 		quit(1)
 
@@ -219,8 +220,18 @@ func _check_call() -> void:
 	m.setup(world)
 	m.set_process(false)
 	_expect("call: not due with nothing earned", m.due(), false)
-	w.zl = 40
-	_expect("call: due once something is earned", m.due(), true)
+	g.at = Vector3(Garage.SPOT.x, 0, Garage.SPOT.y)
+	for cash in [0, 100, 120, 299, 300]:
+		w.zl = cash
+		_expect("shop promotion at %d" % cash, m.due(), cash >= 300)
+	g.story_pending = func() -> bool: return true
+	_expect("story before workshop", m.due(), false)
+	g.story_pending = Callable()
+	w.cars["bolonez"] = 1
+	w.tune = {"tyres": 3, "engine": 3}
+	_expect("owned, locked and cosmetic items cannot trigger a call", m.due(), false)
+	w.tune.clear()
+	_expect("a part still qualifies", m.due(), true)
 	at[0] = Vector3(Garage.SPOT.x + 40.0, 0.0, Garage.SPOT.y)
 	_expect("call: not due by the forecourt (found it already)", m.due(), false)
 	at[0] = Vector3(Garage.SPOT.x + 900.0, 0.0, Garage.SPOT.y)
@@ -228,7 +239,12 @@ func _check_call() -> void:
 	var toasts: int = hud.toasts.size()
 	g._refresh()
 	_expect("call: no first-earnings toast when the call tells", hud.toasts.size(), toasts)
+	var director := Activities.new()
+	director.add(m)
 	_expect("call: rings", m.ring(), true)
+	m._process(m.card_life + 0.1)
+	_expect("call: a real timeout puts Mirek in the inbox", director.inbox().size(), 1)
+	_expect("call: still affordable, the callback rings", director.take_from_inbox(m.tag), true)
 	hud.press(0)
 	_expect("call: ODBIERZ starts the drive, no second card", int(m.phase), int(m.Phase.RUN))
 	_expect("call: answering settles the introduction", bool(w.keep.get("mirek_called", false)), true)
@@ -244,9 +260,9 @@ func _check_call() -> void:
 	m.vehicle = func() -> Array: return [at[0], 0.0, false, 0.0]
 	m._run_tick(0.1)
 	_expect("call: the drive ends at the forecourt, the arrow down", m.idle() and not m.has_target(), true)
-	# The game joins it beside the garage, and draws the spanner (not the fallback square).
+	# The game joins the introduction and draws the spanner.
 	if not FileAccess.get_file_as_string("res://scripts/main.gd").contains("_join(MirekCall.new(garage), world)"):
-		problems.append("call: main.gd `_build_garage` no longer joins Mirek's call")
+		problems.append("call: main.gd no longer joins Mirek's call")
 	if not FileAccess.get_file_as_string("res://scripts/hud.gd").contains("MapIcons.POI_WRENCH:"):
 		problems.append("map: hud.gd `poi_mark` has no spanner drawing (it falls back to a square)")
 	# CO TERAZ?'s garage suggestion (garage.gd `best_buy`): something the wallet pays for now, none when broke.
@@ -256,6 +272,7 @@ func _check_call() -> void:
 	_expect("best buy: a thing named with 5000 zł", g.best_buy().size() == 2 and str(g.best_buy()[0]) != "", true)
 	# CO TERAZ?'s garage row pins this entry (garage.gd `quest_entry`), also when QUESTS lists only the next stand;
 	# the radio host's ad for Mirek's (dialogue.gd `garage_ad`) is wired by the same setup and follows best_buy.
+	g.at = Vector3.INF
 	_expect("quest entry: none before setup", g.quest_entry().is_empty(), true)
 	var d := Dialogue.new()
 	g.dialogue = d
@@ -289,8 +306,24 @@ func _check_forecourt_during_opening() -> void:
 	game._build_garage(world)
 	var car: CharacterBody3D = Car.new()
 	world.add_child(car)
+	game.car = car
+	game._pause = Main.PauseReasons.new(self)
 	game.garage.car = car
-	car.global_position = game.garage.at
+	var apron: Vector3 = game.garage.at
+	car.global_position = apron + Vector3(Garage.RING + 2.0, 0, 0)
+	game._open_my_car()
+	_expect("AS04: MOJE AUTO opens outside the forecourt", game.garage.is_open(), true)
+	game.garage.close_card()
+	car.global_position = apron
+	game.garage.tick()
+	_expect("AS04: closing MOJE AUTO leaves the workshop available", game.hud.card_is(game.garage), true)
+	game.garage.card_pressed(0)
+	game.garage.close_card()
+	game.garage.tick()
+	_expect("AS04: closing the workshop cools its invitation", game.hud.card_is(game.garage), false)
+	car.global_position = apron + Vector3(Garage.COOL + 1.0, 0, 0)
+	game.garage.tick()
+	car.global_position = apron
 	game.tajny = preload("res://scripts/tajny_klient.gd").new()
 	world.add_child(game.tajny)
 	game.activities.add(game.tajny)
@@ -318,19 +351,26 @@ func _check_missed_call() -> void:
 	ctx.world = world
 	var w := Wallet.new()
 	w.path = PATH
-	w.zl = 40
+	w.zl = 300
 	w.save()
 	ctx.wallet = w
-	var m := TimedMirek.new()
+	var shop := _garage(w) as Garage
+	shop.at = Vector3(Garage.SPOT.x, 0, Garage.SPOT.y)
+	world.add_child(shop)
+	var m := TimedMirek.new(shop)
 	var director := Activities.new()
 	_expect("missed call: an earned introduction installs", m.install(ctx), true)
 	world.add_child(m)
 	m.setup_in(ctx)
 	director.add(m)
+	_expect("missed call: the purchase qualifies", m.due(), true)
 	m.ring()
 	m._process(m.card_life + 0.1)
 	_expect("missed call: it starts in the inbox", director.inbox().size(), 1)
 	_expect("missed call: it doesn't also ring by itself", m.due(), false)
+	w.zl = 299
+	_expect("missed call: spending before callback blocks the route", director.take_from_inbox(m.tag), false)
+	_expect("missed call: stale entry removed without ringing", m.idle() and director.inbox().is_empty(), true)
 	m.free()
 	w.free()
 
@@ -338,7 +378,8 @@ func _check_missed_call() -> void:
 	reloaded.path = PATH
 	reloaded.load_save()
 	ctx.wallet = reloaded
-	var resumed := TimedMirek.new()
+	shop.wallet = reloaded
+	var resumed := TimedMirek.new(shop)
 	resumed.wall_time += OfferSlot.INBOX_LIFE - 10.0
 	var fresh := Activities.new()
 	var uptime := [0.0]
@@ -348,6 +389,12 @@ func _check_missed_call() -> void:
 	if installed:
 		world.add_child(resumed)
 		resumed.setup_in(ctx)
+		shop.story_pending = func() -> bool: return true
+		_expect("missed call: a waiting chapter blocks restoration", resumed.missed_call_age(), -1.0)
+		shop.story_pending = Callable()
+		reloaded.zl = 299
+		_expect("missed call: an unaffordable shop blocks restoration", resumed.missed_call_age(), -1.0)
+		reloaded.zl = 300
 		fresh.add(resumed)
 		_expect("missed call: restored to the fresh director's inbox", fresh.inbox().size(), 1)
 		uptime[0] = 10.1
@@ -375,10 +422,17 @@ func _check_missed_call() -> void:
 
 ## The workshop is discovered while the tree is paused. Opening MOJE AUTO does not discover it.
 func _check_discovery() -> void:
+	# A call only rings out once its card is really laid out (hidden rings retry), so the HUD gets a
+	# sized viewport (the phone's, like check_call_cards).
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1266, 585)
+	vp.disable_3d = true
+	root.add_child(vp)
 	var hud: CanvasLayer = load("res://scripts/hud.gd").new()
-	root.add_child(hud)
-	var w := _wallet(40)
+	vp.add_child(hud)
+	var w := _wallet(300)
 	var g := Garage.new()
+	g.at = Vector3.ZERO
 	g.wallet = w
 	g.hud = hud
 	g.opened.connect(func() -> void: paused = true)
@@ -392,14 +446,29 @@ func _check_discovery() -> void:
 	g.open_card("parts", "mine")
 	g.close_card()
 	_expect("discovery: MOJE AUTO leaves the introduction due", m.due(), true)
+	var director := Activities.new()
+	m._beacon = Node3D.new()
+	m.add_child(m._beacon)
+	director.add(m)
+	m.ring()
+	for i in 3:
+		await process_frame
+	m._process(m.card_life + 0.1)
+	_expect("discovery: missed call before visiting", director.inbox().size(), 1)
+	# PT-91: the First Steps reward lands on `opened`, after the card drew; the header follows it.
+	var reward := func() -> void: w.pay(50)
+	g.opened.connect(reward)
 	g.open_card()
+	g.opened.disconnect(reward)
+	_expect("PT-91: the garage header shows money paid on opening", g.card._money.text, w.money(350))
 	_expect("discovery: the forecourt open is recorded synchronously", paused and bool(w.keep.get("mirek_called", false)), true)
+	_expect("discovery: visiting retires the missed invitation", director.inbox().is_empty() and not w.keep.has(MirekCall.MISSED_UNTIL), true)
 	g.close_card()
 	_expect("discovery: the introduction stays quiet after driving away", m.due(), false)
 	m.free()
 	g.free()
 	w.free()
-	hud.free()
+	vp.queue_free()
 
 
 func _check_buying() -> void:
@@ -473,12 +542,18 @@ func _check_save() -> void:
 	w.persistent = true
 	w.path = SCRATCH
 	var g := _garage(w)
+	var before: int = w.write_count()
 	g.choose("green")
-	g.choose("blue")
-	w.save()
+	_expect("green purchase writes once", w.write_count() - before, 1)
 	var back := _wallet(0)
 	back.persistent = true
 	back.path = SCRATCH
+	back.load_save()
+	_expect("green purchase reloads equipped and owned", back.paint == "green" and back.paints.has("green"), true)
+	_expect("green purchase reloads the debit", int(back.zl), 500 - int(Garage.find("green")["price"]))
+	before = w.write_count()
+	g.choose("blue")
+	_expect("blue purchase writes once", w.write_count() - before, 1)
 	back.load_save()
 	_expect("saved paint", str(back.paint), "blue")
 	_expect("saved owned", back.paints.keys().size(), 2)
@@ -790,12 +865,10 @@ func _check_shop_save() -> void:
 	w.persistent = true
 	w.path = SCRATCH
 	var g := _garage(w)
-	g.choose_item("mjata")
-	g.choose_item("nitro")
-	g.choose_item("tyres")
-	g.choose_item("tyres")
-	g.choose_item("engine")
-	w.save()
+	for id: String in ["mjata", "nitro", "tyres", "tyres", "engine"]:
+		var before: int = w.write_count()
+		_expect("buy %s" % id, g.choose_item(id), "buy")
+		_expect("%s purchase writes once" % id, w.write_count() - before, 1)
 	var back := _wallet(0)
 	back.persistent = true
 	back.path = SCRATCH
@@ -1075,14 +1148,14 @@ func _check_card_language() -> void:
 	var before: String = lang.code
 	lang.set_code("pl")
 	garage.open_card()
-	_expect("A24 the Polish garage opens with Polish tabs", garage.card._tab_buttons["paint"].text, "LAKIER")
+	_expect("A24 the Polish garage opens with Polish tabs", UiKit.pill_text(garage.card._tab_buttons["paint"]), "LAKIER")
 	garage.close_card()
 	lang.set_code("en")
 	garage.open_card()
 	var paint: Button = garage.card._swatches["red"]
-	var paint_name: Label = paint.get_child(0).get_child(2)
-	_expect("A24 reopened garage tab after switching to English", garage.card._tab_buttons["paint"].text, "PAINT")
-	_expect("A24 reopened garage paint after switching to English", paint_name.text, Garage.PAINTS[0]["name"][1])
+	var paint_name: Label = paint.find_child("name", true, false)
+	_expect("A24 reopened garage tab after switching to English", UiKit.pill_text(garage.card._tab_buttons["paint"]), "PAINT")
+	_expect("A24 reopened garage paint after switching to English", paint_name.text, str(Garage.PAINTS[0]["name"][1]).get_slice(" ", 0))  # screens v3: the tile shows the first word
 	garage.close_card()
 	lang.set_code(before)
 	garage.wallet.free()

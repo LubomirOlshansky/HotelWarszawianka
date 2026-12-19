@@ -3,7 +3,7 @@ extends RefCounted
 ## button opens phone_hub.gd with phone_rules.gd's `model` of the game's facts. QUESTS opens the big
 ## QUESTS screen (`full_map.open_screen`); ŁUBER and GŁODNO search inside the phone, then offer:
 ## ŁUBER the next passenger (`rides.peek`, TAKE = `rides.take_peeked`), GŁODNO the nearest kebab
-## place from the side jobs (jobs.gd `offer_places`; TAKE pins it, the map arrow). ŁUBER is the one
+## place from the side jobs (jobs.gd `stand_trips`; TAKE pins it, the map arrow). ŁUBER is the one
 ## way to ask for a ride (F 2026-12-03): the ZADANIA row opens it (`open_app`), the top row has no
 ## ŁUBER button. The game pauses
 ## under the card (PauseReasons.PHONE). It reads the game through `m` (main.gd) when it is used, so it
@@ -11,11 +11,9 @@ extends RefCounted
 ## Add-ons: Beehave and Dialogue Manager not used (a menu, no behaviour and no conversation).
 
 const Rules := preload("res://scripts/phone_rules.gd")
+const PhoneHub := preload("res://scripts/phone_hub.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const Jobs := preload("res://scripts/jobs.gd")
-const Wallet := preload("res://scripts/wallet.gd")
-const Tajny := preload("res://scripts/tajny_klient.gd")
-const EvTow := preload("res://scripts/ev_tow.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Feedback := preload("res://scripts/feedback.gd")
@@ -24,9 +22,15 @@ var m: Node
 var hud: CanvasLayer
 ## The food offer on screen (phone_rules.gd `food_offer`), taken by TAKE.
 var _food := {}
+var _ride := {}
+## Keep the row the player saw across close, including the exact part or stand.
+var _suggestion := {}
 var _offer_owner: Object
+var _flight_pin: Dictionary = {}
 ## COTAM's card (feedback.gd, the same one Settings opens), built on first use under the phone.
 var _feedback: Feedback
+var _skip_id := ""
+var _skip_attempt := -1
 
 
 func _init(main: Node) -> void:
@@ -52,42 +56,97 @@ func wire(h: CanvasLayer) -> void:
 	hub.missed_pressed.connect(_call_back)
 
 
-## The facts phone_rules.gd `model` draws from.
-func facts() -> Dictionary:
+## The facts phone_rules.gd `model` draws from. Pause can read them without replacing the shown row.
+func facts(remember := true) -> Dictionary:
 	var wallet: Variant = m.get("wallet")
 	var jobs_done := 0
 	if wallet != null:
 		for k: Variant in wallet.jobs:
 			jobs_done += int(wallet.jobs[k])
 	var rides: Variant = m.get("rides")
-	return {"can_ride": rides != null and rides.can_request() and not bool(m.get("flying")),
-			"busy": busy(), "jobs_done": jobs_done, "story": _story_next(wallet), "garage_buy": _garage_buy(),
-			"missed": _missed()}
+	var f := {"can_ride": rides != null and rides.can_request() and not bool(m.get("flying")),
+			"busy": busy(), "jobs_done": jobs_done, "missed": _missed() if remember else []}
+	f["story"] = _story_next(wallet, f.missed)
+	var status: Dictionary = hud.status_now() if hud.has_method("status_now") else {}
+	if not status.is_empty():
+		var active: Array = status.get("action", [])
+		if active.is_empty() or (str(active[0]).is_empty() and str(active[1]).is_empty()):
+			var objective := str(status.get("objective", status.get("title", "")))
+			active = [objective, objective]
+		if f.story.get("action") == "route":
+			f.story["text"] = active
+		elif f.busy:
+			f["active"] = active
+	if f.story.get("action") == "route" and (f.story.get("text", []) as Array).is_empty():
+		f.story["text"] = Rules.words("story_underway")
+	var pin := current_pin()
+	if not pin.is_empty():
+		var pos: Vector3 = m.call("_vehicle_position")
+		var at := Vector2(pos.x, pos.z)
+		pin["far"] = [Lines.far_text(at, pin["at"], true), Lines.far_text(at, pin["at"], false)]
+		f["pin"] = pin
+	elif not f.busy:
+		if f.story.get("action") in ["complete", null]:
+			f["garage_buy"] = _garage_buy()
+		var jobs := m.get("jobs") as Jobs
+		if not f.has("garage_buy") or (f.garage_buy as Array).is_empty():
+			if jobs != null and not bool(m.get("flying")) and jobs.places_available():
+				f["trip"] = jobs.preview_stand()
+	if remember:
+		_suggestion = f
+	return f
 
 
-## The story's next chapter, for CO TERAZ?'s suggestion ({} when all are done or there is no story).
-func _story_next(wallet: Variant) -> Dictionary:
-	if wallet == null or m.get("stories") == null or not ("intro" in wallet):
+## The map pin and an accepted delivery pointer both count as an explicit choice.
+func current_pin() -> Dictionary:
+	var pin: Dictionary = m.get("quest_pin")
+	if pin.get("order", false) and not m.get("tracking").order_on(pin):
 		return {}
-	var nid := StoryArc.next_id(wallet.intro, wallet.jobs)
-	if nid == StoryArc.TAJNY_KEY and Tajny.calls_stopped(wallet.intro):
-		# A suggestion only. Keep the opening's place in QUESTS and never lend a helicopter.
-		nid = EvTow.STORY_ID
-		if not Wallet.first_success(wallet) or StoryArc.is_done(nid, wallet.intro, wallet.jobs):
-			return {}
-	var c := StoryArc.chapter(nid)
-	var f10: Variant = m.get("first10")
-	if c.is_empty() or not bool(m.get("stories").playable(nid)) or (f10 != null and bool(f10.friends_wait())):
+	if not pin.is_empty() and Lines.pin_shows(pin, bool(m.get("flying"))):
+		# A coordinate pin can have no QUESTS labels.
+		var label := Rules.words("map_pin")
+		return pin.merged({"pl": label[0], "en": label[1]})
+	var jobs := m.get("jobs") as Jobs
+	return jobs.stand_entry(jobs.next_stand) if jobs != null and jobs.pointing() else {}
+
+
+## Pause uses the map's chapter location and visibility for its informational preview.
+func story_guidance() -> Dictionary:
+	var stories: Variant = m.get("stories")
+	var guide: Variant = m.get("first10")
+	return stories.next_guidance(null, guide != null and bool(guide.friends_wait())) if stories != null else {}
+
+
+## The director supplies the chapter, temporary blocker and current miss.
+func _story_next(wallet: Variant, missed: Array = []) -> Dictionary:
+	var stories: Variant = m.get("stories")
+	if wallet == null or stories == null or not ("intro" in wallet):
 		return {}
-	var title: Array = Rules.words("next_tow") if nid == EvTow.STORY_ID else c["title"]
-	return {"id": nid, "title": title, "friend": c.get("friend", ["", ""]),
-			"n": StoryArc.number(nid), "of": StoryArc.ids().size()}
+	var reason: Array = m.call("_teleport_refusal")
+	var guide: Variant = m.get("first10")
+	if reason.is_empty() and (hud.call_showing() or stories.talking() or (guide != null and guide.friends_wait())):
+		reason = Rules.words("busy")
+	return stories.phone_story(reason, missed)
 
 
-## An upgrade Mirek can sell now ([] none): garage.gd `best_buy`.
+## Open NOW for a pickup, or the selected chapter even when it has no map position.
+func _open_quests(id: String, pickup := false) -> bool:
+	m.call("_open_full_map")
+	if not hud.full_map_open():
+		return false
+	if pickup:
+		hud.full_map.open_screen("jobs")
+	else:
+		hud.full_map.open_screen("story", "arc_" + id if id != "" else "")
+	return true
+
+
+## A meaningful purchase after the workshop milestone.
 func _garage_buy() -> Array:
 	var garage: Variant = m.get("garage")
-	return garage.best_buy() if garage != null and garage.has_method("best_buy") else []
+	if garage == null or not garage.has_method("recommendation"):
+		return []
+	return garage.recommendation().duplicate()
 
 
 ## The calls nobody answered (the director's inbox).
@@ -107,6 +166,8 @@ func busy() -> bool:
 func open() -> void:
 	if not bool(m.get("_started")) or m.get("title") != null or hud.settings_open() or hud.full_map_open() or hud.phone_open():
 		return
+	if hud.get("vehicle_shown") == false and not bool(m.get("_phone_bench")):
+		return  # Astra round 2 R04: the phone is locked until the first success, by every way in (the map's JOBS too)
 	if bool(m.get("_phone_bench")):
 		m.call("_end_phone_bench", false)
 	print("phone: open (paused)")
@@ -115,6 +176,7 @@ func open() -> void:
 	var f := facts()
 	hud.set_phone_badge((f["missed"] as Array).size())  # the inbox read now: one gone stale leaves the badge
 	hud.open_phone(Rules.model(f))
+	_home_shown()
 
 
 ## The phone opened straight on one app (F 2026-12-03: the ZADANIA row "ask for a ride" opens ŁUBER
@@ -124,7 +186,7 @@ func open_app(key: String) -> void:
 	open()
 	if not hud.phone_open():
 		return
-	for a: Dictionary in Rules.model(facts())["apps"]:
+	for a: Dictionary in Rules.model(_suggestion)["apps"]:
 		if str(a["key"]) == key and bool(a["enabled"]):
 			_app(key)
 			return
@@ -146,6 +208,7 @@ func _phone_decision(decision: String) -> void:
 
 
 func _closed() -> void:
+	_cancel_skip()
 	_phone_decision("displaced")
 	var pause := m.get("_pause") as PauseReasons
 	pause.release(PauseReasons.PHONE)
@@ -153,14 +216,24 @@ func _closed() -> void:
 	if rides != null:
 		rides.peeked = {}  # a passenger looked at and not taken is gone
 	_food = {}
+	_ride = {}
+	_suggestion = {}
 	if _feedback != null and _feedback.visible:
 		_feedback.close()  # puts the keyboard away too
 	print("phone: closed%s" % pause.still())
 
 
 func _home() -> void:
+	_cancel_skip()
 	_phone_decision("displaced")
 	hud.phone_hub.show_home(Rules.model(facts()))
+	_home_shown()
+
+
+func _home_shown() -> void:
+	if not _suggestion.get("trip", {}).is_empty() and hud.phone_hub.visible:
+		_offer_owner = m.get("jobs")
+		_phone_decision("shown")
 
 
 func _app_def(key: String) -> Array:
@@ -175,13 +248,12 @@ func _app(key: String) -> void:
 	print("phone: app %s" % key)
 	match Rules.kind(key):
 		"offer":
+			_phone_decision("displaced")
 			var def := _app_def(key)
 			hud.phone_hub.show_search(key, Rules.words("app_" + key), def[1])
 		"screen":
 			hud.phone_hub.close()
-			m.call("_open_full_map")
-			if hud.full_map_open():
-				hud.full_map.open_screen("stories")
+			_open_quests(str(_story_next(m.get("wallet")).get("id", "")))
 		"form":
 			_open_feedback()
 
@@ -216,18 +288,20 @@ func _searched(key: String) -> void:
 	var colour: Color = def[1]
 	var offer := {}
 	_food = {}
+	_ride = {}
 	match key:
 		"luber":
 			var rides: Variant = m.get("rides")
 			var r: Dictionary = rides.peek() if rides != null else {}
 			if not r.is_empty():
+				_ride = rides.peeked.duplicate(true)
 				offer = {"who": r["who"], "title": r["title"], "body": r["body"]}
 		"glodno":
 			var jobs := m.get("jobs") as Jobs
-			if jobs != null and not busy():
+			if jobs != null and not busy() and not current_pin().get("order", false) and jobs.places_available():
 				var pos: Vector3 = m.call("_vehicle_position")
-				var entries := jobs.offer_places(true).map(Lines.place_entry)
-				_food = Rules.food_offer(entries, Vector2(pos.x, pos.z))
+				var at := Vector2(pos.x, pos.z)
+				_food = Rules.food_offer(jobs.stand_trips(at, bool(m.get("flying"))), at)
 				offer = _food
 	if offer.is_empty():
 		hub.show_none(key, title, colour)
@@ -245,60 +319,185 @@ func _searched(key: String) -> void:
 func _taken(key: String) -> void:
 	print("phone: took %s" % key)
 	var rides: Variant = m.get("rides")
-	var ride: Dictionary = rides.peeked.duplicate() if rides != null else {}
+	var ride := _ride
 	var owner := _offer_owner
 	_offer_owner = null
 	var food := _food.duplicate()
 	hud.phone_hub.close()
 	match key:
 		"luber":
-			if rides == null or not rides.take_peeked(ride):
-				hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
-		"glodno":
-			if not food.is_empty() and not busy():
-				if owner != null:
-					owner.offer_step("pin", "accepted", "phone")
-				# A taken order (F's playtest 2026-12-10): it holds the race offers and calls on the
-				# way (map_track.gd `order_on`), as a run does.
-				var order: Dictionary = (food["entry"] as Dictionary).duplicate()
-				order["order"] = true
-				var jobs := m.get("jobs") as Jobs
-				if jobs != null:
-					jobs.clear_next_stand()
-				m.set("quest_pin", order)
+			if rides == null or ride.is_empty() or not rides.take_peeked(ride):
+				_stale()
 			else:
-				if owner != null:
-					owner.offer_step("pin", "blocked", "phone")
-				hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
+				m.set("quest_pin", {})  # the passenger is the target now; a preview alone keeps the pin (S3-54)
+		"glodno":
+			var ok := not food.is_empty() and _pin_food(food["entry"], true)
+			if owner != null:
+				owner.offer_step("pin", "accepted" if ok else "blocked", "phone")
+			if not ok:
+				_stale()
 
 
-## CO TERAZ?'s suggestion tapped: the story's next chapter starts (its friend, at once: story_quests.gd
-## `play`, the handoff's GRAJ), or the garage is pinned on the map (the arrow leads there).
+## An app order holds offers. A suggestion is only directions, like ROUTE on the map.
+func _pin_food(entry: Dictionary, order: bool) -> bool:
+	var jobs := m.get("jobs") as Jobs
+	if jobs == null or busy() or current_pin().get("order", false) or not jobs.places_available():
+		return false
+	var pos: Vector3 = m.call("_vehicle_position")
+	if not jobs.stand_available(entry, Vector2(pos.x, pos.z), bool(m.get("flying"))):
+		return false
+	var pin := entry.duplicate()
+	if order:
+		pin["order"] = true
+	m.set("quest_pin", pin)
+	return true
+
+
+func _stale() -> void:
+	var line := Rules.words("stale")
+	hud.toast(line[0], line[1])
+
+
+## Read the displayed row before close. A changed pin, chapter, purchase or pickup cannot
+## silently turn a tap into a different choice.
 func _next(kind: String, id: String) -> void:
-	print("phone: next %s %s" % [kind, id])
+	if kind in ["chapters", "replay", "skip_open", "skip_confirm"]:
+		_story_action(kind, id)
+		return
+	var shown := _suggestion
+	var row := Rules.next_of(shown)
+	var owner := _offer_owner
+	_offer_owner = null
 	hud.phone_hub.close()
+	if kind == "story":
+		var current := _story_next(m.get("wallet"), _missed())
+		var old: Dictionary = shown.get("story", {})
+		if current.get("id") == id and old.get("id") == id and current.action == old.action:
+			match str(current.action):
+				"route":
+					return  # Closing the phone reveals the existing activity route.
+				"call", "callback", "retry", "resume":
+					if m.get("stories").callback(id):
+						return
+		_stale()
+		return
+	if kind == "active":
+		return
+	var pin := current_pin()
+	var valid: bool = row.get("kind") == kind and row.get("id") == id
 	var ok := false
-	match kind:
-		"story":
-			var stories: Variant = m.get("stories")
-			ok = stories != null and not busy() and _story_next(m.get("wallet")).get("id") == id and bool(stories.play(id))
-		"garage":
-			var garage: Variant = m.get("garage")
-			var e: Dictionary = garage.quest_entry() if garage != null else {}
-			if not e.is_empty():  # not from `_quest_entries`: after a delivery it lists only the next stand
-				m.set("quest_pin", e)
-				ok = true
+	if valid and kind == "pickup":
+		ok = not busy() and pin.get("order", false) and pin.id == id and pin.at == shown.pin.at and _open_quests("", true)
+	elif valid and kind == "pin":
+		# Closing the phone reveals the existing route. Re-pinning would renew an order hold.
+		ok = not pin.get("order", false) and pin.get("id") == id and pin.get("at") == shown.pin.at
+	elif valid and pin.is_empty() and not busy():
+		match kind:
+			"garage":
+				var garage: Variant = m.get("garage")
+				var e: Dictionary = garage.quest_entry() if garage != null else {}
+				if not e.is_empty() and _garage_buy() == shown.garage_buy:
+					m.set("quest_pin", e)
+					ok = true
+			"trip":
+				ok = _pin_food(shown.trip, false)
+	if owner != null and row.get("kind") == "trip":
+		owner.offer_step("pin", "accepted" if ok else "blocked", "phone")
 	if not ok:
-		hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
+		_stale()
 
 
-## A missed call tapped: its activity's phone rings again now (the director's `take_from_inbox`).
-func _call_back(tag: String) -> void:
-	print("phone: call back %s" % tag)
+func _story_action(kind: String, id: String) -> void:
+	var story: Variant = m.get("stories")
+	if story == null:
+		return
+	var hub := hud.phone_hub as PhoneHub
+	if hub == null or not hub.is_open():
+		return
+	match kind:
+		"chapters":
+			if hub.app() != "":
+				return
+			_phone_decision("displaced")
+			hub.show_chapters(story.replay_rows())
+		"replay":
+			if hub.app() != "chapters":
+				return
+			hub.close()
+			if not story.replay(id):
+				_stale()
+		"skip_open":
+			var row: Dictionary = _suggestion.get("story", {})
+			if hub.app() != "" or row.get("id") != id or int(row.get("skip_attempt", -1)) < 0:
+				return
+			_phone_decision("displaced")
+			_skip_id = id
+			_skip_attempt = int(row.skip_attempt)
+			hub.show_skip_confirmation(id, id == StoryArc.TAJNY_KEY)
+		"skip_confirm":
+			if hub.app() != "skip" or _skip_id != id:
+				return
+			if story.skip_current(id, _skip_attempt):
+				_skip_id = ""
+				_skip_attempt = -1
+				hub.close()
+			else:
+				hub.show_skip_confirmation(id, id == StoryArc.TAJNY_KEY, true)
+
+
+func _cancel_skip() -> void:
+	if _skip_id == "":
+		return
+	var story: Variant = m.get("stories")
+	if story != null:
+		story.skip_decision(_skip_id, "cancel", "phone")
+	_skip_id = ""
+	_skip_attempt = -1
+
+
+## An optional missed call still uses the director's inbox.
+func _call_back(tag: String, chapter := "") -> void:
 	hud.phone_hub.close()
 	var acts: Variant = m.get("activities")
-	if acts == null or not bool(acts.take_from_inbox(tag)):
+	if acts == null or not bool(acts.take_from_inbox(tag, chapter)):
 		hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
+
+
+## First free flight offers a pin. The phone's STORY ticket stays independent.
+func first_flight() -> void:
+	var wallet: Variant = m.get("wallet")
+	if wallet == null or wallet.intro.has(StoryArc.FLIGHT_HOOK_KEY) or m.get("flags").autopilot or busy() \
+			or hud.card_showing() or not current_pin().is_empty():
+		return
+	var notes: Variant = m.get("notes")
+	var id := "rynek_starego_miasta"
+	if notes == null or not notes.by_id.has(id):
+		return
+	var place: Dictionary = notes.places[notes.by_id[id]]
+	var at: Vector2 = place.at
+	if not at.is_finite():
+		return
+	var pin := Lines.entry(id, "places", Lines.Line.HELI, str(place.name_pl), str(place.name_en), at, Rules.STORY_COLOUR)
+	wallet.mark_intro(StoryArc.FLIGHT_HOOK_KEY)
+	_flight_pin = pin
+	var line := StoryArc.words("heli_old_town")
+	var show := Rules.button("story_show")
+	var skip := Rules.button("story_ignore")
+	hud.show_side_card(str(pin.pl), str(line[0]), PackedStringArray([show, skip]), pin.colour, str(pin.en), str(line[1]))
+	hud.own_card(self)
+	hud.set_card_close(1)
+
+
+func card_pressed(index: int) -> void:
+	if index == 0 and not _flight_pin.is_empty() and bool(m.get("flying")) and not busy() and current_pin().is_empty():
+		m.set("quest_pin", _flight_pin)
+	close_flight_hook()
+
+
+func close_flight_hook() -> void:
+	if hud.card_is(self):
+		hud.hide_card()
+	_flight_pin = {}
 
 
 ## SKIP: dismiss the food offer or look for the next passenger.

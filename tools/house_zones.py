@@ -87,6 +87,13 @@ for k in FACADE:
 for k, t in TYPES.items():
 	t["facade"] = FACADE[k]
 
+# Houses whose look from before the house types F keeps (house_types.gd keeps_look): a point inside
+# the OpenStreetMap house in map metres; the zones leave it its R4 rhythm and the bake's own colour.
+KEEP_LOOK = [
+ ([-126.0, 171.0], "Smolna 23 (OSM apartments, 24 m, the new house by the Aleje tram stop before Rondo de Gaulle'a): "
+                   "its cool grey look from before the house types, F 2026-12-13"),
+]
+
 out = {
  "_about": "House types (docs/design/house-types.md, PR 1). zones: first match wins; mix = type weights inside the zone. "
            "Zone outlines are boxes drawn from Warsaw's building history (lat/lon to map metres like tools/bake_osm.py), "
@@ -97,6 +104,7 @@ out = {
  "floor_prewar": 3.6, "floor_postwar": 3.05,
  "default_mix": {"1": 5, "9": 3, "13": 2},
  "family_default": {"prewar": "1", "postwar": "9", "office": "11"},
+ "keep_look": [{"at": at, "about": a} for at, a in KEEP_LOOK],
  "types": TYPES,
  "zones": [{"id": i, "about": a, "p": p, "mix": m, "grey_override": True, "parked": PARKED.get(i, 1.0)} for i, a, p, m in Z],
 }

@@ -123,6 +123,15 @@ Each add-on lives in `game/addons/<name>/` with its own licence file, unchanged.
   only, unchanged). It sends the beta's anonymous play stats (`game/scripts/play_stats.gd`,
   docs/STATS.md); the editor plugin and its autoload are off.
 
+## Game fonts
+
+- IBM Plex Sans (Regular, Medium, SemiBold), Copyright 2017 IBM Corp., SIL Open Font License 1.1,
+  <https://github.com/IBM/plex> (`game/fonts/ui/`, licence beside it). The interface font of
+  design system v2; until each screen moves onto it, those screens keep the engine's font.
+
+- Inter (variable, v4.1), Copyright 2016 The Inter Project Authors, SIL Open Font License 1.1,
+  <https://github.com/rsms/inter> (`game/fonts/padel3d/`, licence beside it). The 3D padel match only.
+
 ## Website fonts (aroundwarsaw.app only, not in the game)
 
 - Pixelify Sans, The Pixelify Sans Project Authors, SIL Open Font License 1.1,

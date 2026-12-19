@@ -43,6 +43,10 @@ cassettes            quick
 centralnataxis       smoke
 centralnyramp        quick
 chainfronts          quick
+chair3dclock         quick
+chair3dflow          quick
+chair3dpack          quick
+chair3dsim           quick
 chairrace            quick
 chairs-door          smokelong slow
 chairs-invite        runs      slow
@@ -107,6 +111,7 @@ fixes                quick
 footroad             quick
 fountainshow         quick
 freecam              quick
+frontbodies          smoke     slow
 fronts               quick
 gamepad              quick
 gametime             quick
@@ -119,6 +124,8 @@ graftproof           quick
 ground               ground    slow
 grounded             quick
 groundlook           quick
+groundmix            smoke
+groundmix-slice      quick
 handling             quick
 heights              quick
 heightthreads        smoke
@@ -151,13 +158,16 @@ life-soak            local     slow
 limbridge            smoke
 loadmemory           quick
 lod2                 roads     slow
+lots                 smoke
 loud                 quick
 mainline             quick
 map                  smoke
 maptrack             quick
 markers              quick
 meet                 quick
-meshq                quick
+meshq1               quick
+meshq2               quick
+meshq3               quick
 messages             quick
 metropol             quick
 mixer                quick
@@ -173,12 +183,20 @@ oldtowndrive         smoke
 oldtownroofs         smoke
 oldtram              quick
 opening              quick
+opening-drive         local     slow
 osmroofs             quick
 outline              roads
 overrides            quick
 pacing               quick
 packs                quick
 padel                quick
+padel3dathletes      quick
+padel3dcamera        quick
+padel3dcontrols      quick
+padel3dflow          quick
+padel3dmenus         quick
+padel3dsim           quick    slow
+padeldoor            quick
 palacelights         quick
 palmtasting          quick
 panelrule            quick
@@ -229,6 +247,7 @@ rain                 local     slow
 ram                  runs
 ratuszhub            quick
 rave                 quick
+realcarbench         quick
 refs-store           quick
 rescueplay           quick
 rescues              quick
@@ -305,6 +324,7 @@ trafficsounds        quick
 trains               quick
 tramfleet            quick
 tramstops            quick
+treepaths            smoke
 trees                quick
 trendjob             quick
 trzy-mosty           local     slow

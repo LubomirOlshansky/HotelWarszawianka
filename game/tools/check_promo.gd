@@ -366,6 +366,12 @@ func _promo() -> void:
 
 	# Off: the game's camera, speed and car back (and the screen landscape).
 	var cuts := g.cuts
+	# Promo Mode's buttons need the taps: the HUD's first-drive lesson swallows every non-pedal tap,
+	# so it must stand down while Promo Mode is open (F 2026-12-17, VERTICAL did nothing).
+	var hud_src := FileAccess.get_file_as_string("res://scripts/hud.gd")
+	var allowed_at := hud_src.find("func lesson_allowed()")
+	if allowed_at < 0 or not hud_src.substr(allowed_at, 400).contains("promo_up"):
+		_fails.append("hud.gd lesson_allowed() ignores promo_up: the lesson swallows the promo buttons' taps")
 	p.set_on(false)
 	_expect(not p.frame(0.016) and not p.holds_car() and g.cuts == cuts + 1, "off did not give the camera back")
 	_expect(is_equal_approx(g.tod.speed, Pacer.num("time", "speed")), "off left the clock at %.0fx" % g.tod.speed)

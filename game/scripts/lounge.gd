@@ -42,6 +42,7 @@ const PixelFont := preload("res://scripts/pixel_font.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Shisha := preload("res://scripts/shisha.gd")
+const Gamepad := preload("res://scripts/gamepad.gd")
 
 ## Where it stands: far past the map's edge, away from the club (9000, 9000).
 const PLACE := Vector3(-9000.0, 0.0, 9000.0)
@@ -258,6 +259,7 @@ var _buttons: HBoxContainer
 var _smoke_btn: Button
 var _terrace_btn: Button
 var _out_btn: Button
+var _pad_ui := false
 
 
 # --- the rules (static: check_shisha.gd runs them) --------------------------------------------
@@ -1172,6 +1174,7 @@ func _build_ui() -> void:
 		var id := String(jar["id"])
 		var short: Array = JAR_SHORT.get(id, [jar["pl"], jar["en"]])
 		var b := _button(_jar_box, String(short[0]), String(short[1]), JAR_COLOURS.get(id, GOLD), pt, JAR_BTN)
+		b.name = "jar_" + id
 		b.pressed.connect(func() -> void: _on_jar(id))
 		_jar_btns[id] = b
 	# The three answers of a choice (Shisha.vote_card), one under the other, full width, a thumb
@@ -1201,6 +1204,7 @@ func _build_ui() -> void:
 	_terrace_btn = _button(_buttons, "TARAS", "TERRACE", GOLD, pt, Vector2(96, 52))
 	_terrace_btn.pressed.connect(func() -> void: _start_smoke("terrace"))
 	_out_btn = _button(_buttons, "WYJDŹ", "LEAVE", Color("#e0e0e0"), pt, Vector2(96, 52))
+	_out_btn.name = "leave"
 	_out_btn.pressed.connect(leave)
 	_layout()
 
@@ -1248,7 +1252,15 @@ func _layout() -> void:
 	var pt: float = hud.pt if hud != null else 1.0
 	var vp := get_viewport().get_visible_rect().size
 	_buttons.reset_size()
-	var room := clampf(vp.x - _buttons.size.x - 48 * pt, 220 * pt, 360 * pt)
+	_game.reset_size()
+	# PT-102 (Autopilot 14 Dec, 1266x585): the mix card (top right) reached down over WYJDŹ, so a tap
+	# meant for the RUGPULL jar walked out of the lounge. The buttons' row stands bottom right while
+	# the card ends above it, else left of the card.
+	var bx := vp.x - _buttons.size.x - 16 * pt
+	var by := vp.y - _buttons.size.y - 16 * pt
+	if _game.visible and 16 * pt + _game.size.y + 8 * pt > by:
+		bx = vp.x - _game.size.x - 16 * pt - 10 * pt - _buttons.size.x
+	var room := clampf(minf(vp.x - _buttons.size.x - 48 * pt, bx - 32 * pt), 220 * pt, 360 * pt)
 	_talk.custom_minimum_size.x = room
 	_line.custom_minimum_size.x = room - 20 * pt - ((FACE_PT + FACE_GAP_PT) * pt if _face.visible else 0.0)
 	_talk.size.x = room
@@ -1257,7 +1269,18 @@ func _layout() -> void:
 	_game.reset_size()
 	_game.position = Vector2(vp.x - _game.size.x - 16 * pt, 16 * pt)
 	_buttons.reset_size()
-	_buttons.position = vp - _buttons.size - Vector2(16, 16) * pt
+	_buttons.position = Vector2(bx, by)
+
+
+## For tools/check_hud.gd: the lounge's tappable things on screen, by name (the jars, the answers,
+## the action and the bottom row), as screen rects.
+func ui_rects() -> Dictionary:
+	var out := {}
+	var all: Array = _jar_btns.values() + _choice_btns + [_act, _smoke_btn, _terrace_btn, _out_btn]
+	for b: Button in all:
+		if b != null and b.is_visible_in_tree():
+			out[String(b.name) if b.name != "" else str(b.get_instance_id())] = b.get_global_rect()
+	return out
 
 
 ## The chart: sweet → across, cool ↑ up; the friends' pins, the jars, the mix and the hearts.
@@ -1325,6 +1348,7 @@ func enter(world: Node3D, v: Dictionary) -> void:
 	door_misses = 0
 	strength = int(v.get("strength", 3))
 	picked = []
+	_holding = false
 	hearts_now = Vector2i.ZERO
 	coal_pts = 0
 	ringed = false
@@ -1604,7 +1628,7 @@ func _process(dt: float) -> void:
 				_title.text = Lang.pick("SENATOREK · 38. piętro", "SENATOREK · 38th floor")
 				_queue("ring")
 				_queue("finale")
-			elif _step_t > SMOKE_S and _lines.is_empty():
+			elif _step_t > SMOKE_S and _lines.is_empty() and _line_t <= 0.0:
 				_finish(how)
 
 
@@ -2001,8 +2025,45 @@ func _pose_lights() -> void:
 
 # --- taps -------------------------------------------------------------------------------------
 
+## Give Godot's menu actions the live panel's buttons, including A held and released for DRAW.
+func _input(event: InputEvent) -> void:
+	if not inside:
+		return
+	if Gamepad.closes(event):
+		get_viewport().set_input_as_handled()
+		leave()
+		return
+	if (event is InputEventScreenTouch or event is InputEventMouseButton) and event.is_pressed() and _pad_ui:
+		_pad_ui = false
+		Gamepad.focus_none(_ui)
+	var pad := Gamepad.command(event) != "" or (event is InputEventJoypadMotion and Gamepad.stick() != Vector2.ZERO)
+	if not pad:
+		return
+	if not _pad_ui:
+		_pad_ui = true
+		Gamepad.focus_all(_ui, hud.pt if hud != null else 1.0)
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused != null and _ui.is_ancestor_of(focused):
+		return
+	var first := _out_btn
+	if _choice_box.is_visible_in_tree():
+		first = _choice_btns[0]
+	elif _jar_box.is_visible_in_tree():
+		first = _jar_box.get_child(0) as Button
+	elif _act.is_visible_in_tree():
+		first = _act
+	elif _smoke_btn.is_visible_in_tree():
+		first = _smoke_btn
+	first.grab_focus()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not inside or cam == null:
+	if not inside:
+		return
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		get_viewport().set_input_as_handled()
+		return
+	if cam == null:
 		return
 	var at := Vector2.INF
 	if event is InputEventScreenTouch and event.pressed:

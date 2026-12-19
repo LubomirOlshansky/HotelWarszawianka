@@ -13,6 +13,11 @@ extends Node
 ##   SKINS  PR 3b: YOUR CHAIR, the player's chairs side by side (riders.png's office chair, skins.png's
 ##          others), the locked ones dark with what opens them, the picked one framed; a tap on an open one
 ##          picks it (`skin_picked`), BACK to the lobby.
+##   PANEL  Circle Back (the `chairs_3d` setting, `state.floors`): RACE first opens the lift's panel, two lit
+##          buttons with a preview each, "45 · PIXEL · OPEN SPACE GRAND PRIX" (six seats) and "38 · 3D ·
+##          CIRCLE BACK" (eight seats), the last one picked lit (`state.floor`). A tap on a button picks its
+##          floor (`floor_pressed`, before any money moves); arrows move the light, Enter takes it, Esc
+##          goes back. The lift then counts to the picked floor.
 ## PR 3b, after hours: with `state.night` the RACE button is AFTER HOURS (chair_race.gd's words) and the
 ## bonus chip shows the picked league's medals; the CHAIR button between LEAVE and RACE opens SKINS.
 ##
@@ -26,6 +31,8 @@ signal leave_pressed
 signal lift_done
 signal bye_done
 signal skin_picked(id: String)
+## The lift panel's pick (Circle Back): 45 the pixel race, 38 the 3D one; then chair_race.gd pays and lifts.
+signal floor_pressed(floor_no: int, league: String)
 
 const Kit := preload("res://scripts/pixel_kit.gd")
 const Lang := preload("res://scripts/lang.gd")
@@ -33,8 +40,9 @@ const Sim := preload("res://scripts/chair_sim.gd")
 const Match := preload("res://scripts/chair_match.gd")
 const Art := preload("res://scripts/chair_art.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
+const Gamepad := preload("res://scripts/gamepad.gd")
 
-enum Screen { NONE, LOBBY, LIFT, BYE, SKINS }
+enum Screen { NONE, LOBBY, LIFT, BYE, SKINS, PANEL }
 
 const H := 216
 const LIFT_S := 1.2
@@ -70,6 +78,11 @@ var _leave_rect := Rect2()
 var _chip_rects: Array[Rect2] = []
 var _chair_rect := Rect2()
 var _skin_rects: Array[Rect2] = []
+## The lift panel's two buttons (floor 45, floor 38) and the lit one.
+var _floor_rects: Array[Rect2] = []
+var _lit := 45
+## The floor the lift is going to.
+var _to := 45
 
 
 func _ready() -> void:
@@ -156,9 +169,32 @@ func show_lobby(st: Dictionary) -> void:
 			str(st.get("race", "")), str(st.get("bonus", []))])
 
 
-## The lift up to floor 45 (LIFT_S s, then `lift_done`).
-func show_lift() -> void:
+## The lift up to `floor_no` (LIFT_S s, then `lift_done`).
+func show_lift(floor_no := 45) -> void:
+	_to = floor_no
 	_open(Screen.LIFT)
+
+
+## Circle Back: the lift's panel, the last floor lit.
+func show_panel() -> void:
+	_lit = 38 if int(state.get("floor", 45)) == 38 else 45
+	_open(Screen.PANEL)
+	_log("panel: floor %d lit" % _lit)
+
+
+## The panel's floor `floor_no` taken (a tap, Enter, the pad, a check).
+func press_floor(floor_no: int) -> void:
+	if screen != Screen.PANEL or not floor_no in [38, 45]:
+		return
+	_lit = floor_no
+	state["floor"] = floor_no
+	_log("floor picked: %d" % floor_no)
+	floor_pressed.emit(floor_no, str(state.get("league", "staz")))
+
+
+func floor_at(floor_no: int) -> Vector2:
+	var i := 0 if floor_no == 45 else 1
+	return _floor_rects[i].get_center() if i < _floor_rects.size() else Vector2.INF
 
 
 ## The goodbye: Zenek's `line`, then TO THE CAR.
@@ -203,6 +239,36 @@ func _bye() -> void:
 func _input(event: InputEvent) -> void:
 	if screen == Screen.NONE:
 		return
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		get_viewport().set_input_as_handled()
+		var command := Gamepad.command(event)
+		var back := Gamepad.closes(event)
+		match screen:
+			Screen.LOBBY:
+				if command == "primary":
+					press_race()
+				elif back:
+					press_leave()
+				elif command in ["flash", "radio"]:
+					var leagues: PackedStringArray = state.get("open", PackedStringArray())
+					if not leagues.is_empty():
+						var i := leagues.find(str(state.get("league", "")))
+						pick(leagues[wrapi(i + (-1 if command == "flash" else 1), 0, leagues.size())])
+			Screen.SKINS:
+				if back or command == "primary":
+					show_skins(false)
+			Screen.PANEL:
+				if command == "primary":
+					press_floor(_lit)
+				elif back:
+					_open(Screen.LOBBY)
+				elif command in ["flash", "radio"]:
+					_lit = 38 if _lit == 45 else 45
+					_redraw()
+			Screen.BYE:
+				if back or command == "primary":
+					_bye()
+		return
 	var at := Vector2.INF
 	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
 		at = (event as InputEventScreenTouch).position
@@ -216,6 +282,16 @@ func _input(event: InputEvent) -> void:
 		if screen == Screen.SKINS:
 			if k in [KEY_ESCAPE, KEY_ENTER]:
 				show_skins(false)
+			return
+		if screen == Screen.PANEL:
+			match k:
+				KEY_ENTER, KEY_SPACE:
+					press_floor(_lit)
+				KEY_ESCAPE:
+					_open(Screen.LOBBY)
+				KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_TAB:
+					_lit = 38 if _lit == 45 else 45
+					_redraw()
 			return
 		if screen != Screen.LOBBY:
 			return
@@ -243,6 +319,13 @@ func tap(c: Vector2) -> void:
 		Screen.BYE:
 			if _t >= BYE_ARM:
 				_bye()
+		Screen.PANEL:
+			if _leave_rect.grow(3.0).has_point(c):
+				_open(Screen.LOBBY)
+				return
+			for i in _floor_rects.size():
+				if _floor_rects[i].grow(2.0).has_point(c):
+					press_floor(45 if i == 0 else 38)
 		Screen.SKINS:
 			if _leave_rect.grow(3.0).has_point(c):
 				show_skins(false)
@@ -265,6 +348,9 @@ func tap(c: Vector2) -> void:
 
 func press_race() -> void:
 	if screen != Screen.LOBBY:
+		return
+	if bool(state.get("floors", false)):
+		show_panel()
 		return
 	race_pressed.emit(str(state.get("league", "staz")))
 
@@ -367,6 +453,9 @@ func _draw() -> void:
 	_draw_room()
 	if screen == Screen.SKINS:
 		_draw_skins()
+		return
+	if screen == Screen.PANEL:
+		_draw_panel()
 		return
 	_draw_guard(W * 0.34, 150.0)
 	var line := str(state.get("line", ""))
@@ -542,13 +631,74 @@ func _draw_guard(cx: float, y: float) -> void:
 	p.rect(cx + 22, y - 12, 10, 4, Kit.GO if _sky() == Kit.SKY_NIGHT else Kit.STEEL)
 
 
-## The lift: steel doors closed, the floor counter running 0 to 45.
+## Circle Back: the lift's panel over the lobby, a steel plate with two lit buttons and their previews.
+func _draw_panel() -> void:
+	var p := _pen
+	var safe := _safe()
+	p.rect(0, 0, W, H, Color(Kit.VOID, 0.55))
+	var pw := minf(W - safe.x - safe.y - 16.0, 330.0)
+	var px := roundf((W - pw) * 0.5)
+	p.rect(px, 14, pw, H - 52, Kit.STEEL_D)
+	p.frame(px, 14, pw, H - 52, Kit.CHROME)
+	p.text(_w("lift_pick"), W * 0.5, 20, Kit.CHROME, 1, true)
+	_floor_rects.clear()
+	var bw := roundf((pw - 18.0) * 0.5)
+	for i in 2:
+		var no := 45 if i == 0 else 38
+		var r := Rect2(px + 6 + i * (bw + 6), 34, bw, H - 82)
+		_floor_rects.append(r)
+		var lit := no == _lit
+		p.rect(r.position.x, r.position.y, r.size.x, r.size.y, Kit.SLATE_D)
+		p.frame(r.position.x, r.position.y, r.size.x, r.size.y, Kit.GOLD if lit else Kit.SLATE_L)
+		if lit:
+			p.frame(r.position.x - 1, r.position.y - 1, r.size.x + 2, r.size.y + 2, Kit.GOLD)
+		# The button: a round lamp with the floor number, lit gold or dark steel.
+		var cx := r.get_center().x
+		p.rect(cx - 13, r.position.y + 5, 26, 18, Kit.GOLD if lit else Kit.STEEL)
+		p.text(str(no), cx, r.position.y + 9, Kit.INK, 1, true)
+		_preview(no, Rect2(r.position.x + 5, r.position.y + 27, r.size.x - 10, r.size.y - 58))
+		p.text(_w("floor45" if no == 45 else "floor38"), cx, r.end.y - 28, Kit.GOLD if lit else Kit.LINE, 1, true)
+		p.text(_w("floor45_name" if no == 45 else "floor38_name"), cx, r.end.y - 19, Kit.LINE, 1, true)
+		p.text(_w("seats") % (6 if no == 45 else 8), cx, r.end.y - 10, Kit.CHALK_D, 1, true)
+	_leave_rect = Rect2(safe.x + 8, H - BTN_H - 6, BTN_W * 0.7, BTN_H)
+	p.button(_leave_rect.position.x, _leave_rect.position.y, _leave_rect.size.x, _w("back"), false, BTN_H)
+
+
+## A floor's preview: 45 the pixel race's desks from above, 38 Circle Back's marble floor with the gold
+## clock rings under the cream ceiling, as small pictures drawn with the pen.
+func _preview(no: int, r: Rect2) -> void:
+	var p := _pen
+	if no == 45:
+		p.rect(r.position.x, r.position.y, r.size.x, r.size.y, Kit.COURT)
+		for row in 3:
+			for col in 4:
+				p.rect(r.position.x + 6 + col * (r.size.x - 12) / 4.0, r.position.y + 6 + row * (r.size.y - 10) / 3.0, 10, 6, Kit.WOOD_L)
+		var chairs := [Kit.US, Kit.THEM, Kit.GOLD, Kit.CUP_L, Kit.PURPLE, Kit.LINE]
+		for i in 6:
+			p.rect(r.position.x + 8 + i * 9, r.end.y - 9, 5, 5, chairs[i])
+		return
+	var cream := Color("#fff9e8")
+	var green := Color("#07392f")
+	p.rect(r.position.x, r.position.y, r.size.x, r.size.y * 0.42, cream)
+	p.rect(r.position.x, r.position.y + r.size.y * 0.42, r.size.x, r.size.y * 0.58, Color("#e8e2d8"))
+	for i in 5:
+		p.rect(r.position.x + 4 + i * (r.size.x - 8) / 5.0, r.position.y + 4, (r.size.x - 8) / 5.0 - 4, 2, Color("#d9c7a2"))
+	var c := Vector2(r.get_center().x, r.position.y + r.size.y * 0.3)
+	p.frame(c.x - 14, c.y - 6, 28, 12, Color("#ffd07e"))
+	p.frame(c.x - 9, c.y - 9, 18, 18, Color("#c9a24a"))
+	p.rect(c.x - 4, c.y - 3, 8, 6, green)
+	for i in 8:
+		var x := r.position.x + 6 + i * (r.size.x - 12) / 8.0
+		p.rect(x, r.end.y - 12 - (i % 2) * 5, 4, 6, green if i == 0 else Color("#ff965c"))
+
+
+## The lift: steel doors closed, the floor counter running 0 to the picked floor (45, or 38 for Circle Back).
 func _draw_lift() -> void:
 	var p := _pen
 	p.rect(0, 0, W, H, Kit.STEEL_D)
 	p.rect(W * 0.5 - 70, 30, 140, H - 30, Kit.CHROME)
 	p.rect(W * 0.5 - 1, 30, 2, H - 30, Kit.STEEL_D)
 	p.rect(W * 0.5 - 30, 8, 60, 18, Kit.INK)
-	var f := clampi(int(round(45.0 * clampf(_t / LIFT_S, 0.0, 1.0))), 0, 45)
+	var f := clampi(int(round(float(_to) * clampf(_t / LIFT_S, 0.0, 1.0))), 0, _to)
 	p.text("%d" % f, W * 0.5, 10, Kit.GO, 2, true)
 	p.text(_w("floor") % f, W * 0.5, H - 20, Kit.INK, 1, true)

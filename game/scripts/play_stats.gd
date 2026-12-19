@@ -30,6 +30,7 @@ extends Node
 const PostHogScript := preload("res://addons/posthog/posthog.gd")
 const PostHogConfigScript := preload("res://addons/posthog/posthog_config.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Thermal := preload("res://scripts/thermal.gd")
@@ -73,24 +74,35 @@ const CLOCK := {"schema": TYPE_INT, "launch": TYPE_INT, "stretch": TYPE_INT, "fo
 const DRIVE := {"first_move_ms": TYPE_INT, "moving_s": TYPE_INT, "pin": TYPE_BOOL, "offer": TYPE_BOOL}
 const ATTEMPT_ROWS := ["offer_decision", "run_commit", "run_bank", "handoff", "first_drop"]
 const DRIVE_ROWS := ["session_start", "session_end", "leg_end", "still_playing"]
+## `ui_tap`: the buttons counted (hud.gd signal -> name), the play window and the cap a button.
+const UI_TAPS := {"map_pressed": "map", "phone_pressed": "phone", "settings_pressed": "settings", "vehicle_pressed": "heli"}
+const UI_TAP_S := 600.0
+const UI_TAP_MAX := 3
 ## One metre between the existing 1 Hz car samples rules out stationary physics jitter.
 const MOVING_M := 1.0
 
 ## The white list: event -> {property: type}. Anything else is dropped (`clean`).
 const EVENTS := {
-	"offer_decision": {"activity": TYPE_STRING, "run": TYPE_INT, "phase": TYPE_STRING, "decision": TYPE_STRING,
-			"source": TYPE_STRING, "deliberate": TYPE_BOOL},
-	"run_commit": {"activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "source": TYPE_STRING,
+	"offer_decision": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "phase": TYPE_STRING, "decision": TYPE_STRING,
+			"source": TYPE_STRING, "deliberate": TYPE_BOOL, "chapter": TYPE_STRING, "origin": TYPE_STRING},
+	"run_commit": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "source": TYPE_STRING,
 			"deliberate": TYPE_BOOL, "origin_launch": TYPE_INT, "origin_run": TYPE_INT},
-	"run_bank": {"activity": TYPE_STRING, "run": TYPE_INT, "outcome": TYPE_STRING, "zl": TYPE_INT,
+	"run_bank": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "outcome": TYPE_STRING, "zl": TYPE_INT,
 			"bonus": TYPE_INT, "medal": TYPE_STRING, "origin_launch": TYPE_INT, "origin_run": TYPE_INT},
-	"handoff": {"activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "action": TYPE_STRING, "next_run": TYPE_INT},
+	"handoff": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "action": TYPE_STRING,
+			"next_run": TYPE_INT, "origin": TYPE_STRING},
 	"stand_approach": {"distance_band": TYPE_STRING, "speed_band": TYPE_STRING, "assist": TYPE_BOOL,
 			"seen": TYPE_BOOL, "outcome": TYPE_STRING},
-	"first_drop": {"activity": TYPE_STRING, "run": TYPE_INT, "reason": TYPE_STRING},
+	"first_drop": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "reason": TYPE_STRING},
 	"launch_stage": {"stage": TYPE_STRING, "ms": TYPE_INT, "cap_hit": TYPE_BOOL},
 	"control_ready": {"fresh_save": TYPE_BOOL},
-	"first_input": {"ms": TYPE_INT},
+	"first_input": {"ms": TYPE_INT, "kind": TYPE_STRING},
+	## Build 21 first minutes (F 13 Dec): a HUD button pressed (`what` UI_TAPS' names; `locked` a
+	## HELI press refused before the first paid job), only in the first UI_TAP_S s of play of a run and
+	## at most UI_TAP_MAX times a button; and each hint (hints.gd) going up and down (`how` shown,
+	## done, timeout, cut).
+	"ui_tap": {"what": TYPE_STRING, "locked": TYPE_BOOL, "t_play_s": TYPE_INT},
+	"hint": {"id": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT},
 	"session_start": {"fresh_save": TYPE_BOOL, "resumed": TYPE_BOOL, "zl": TYPE_INT, "load_ms": TYPE_INT,
 			"title_ms": TYPE_INT, "quality": TYPE_STRING, "crashed_before": TYPE_BOOL},
 	## A `how=lost` end (a session killed or crashed in the foreground, `_recover`) also carries the
@@ -119,7 +131,7 @@ const EVENTS := {
 	## struggling session, or the live steps) or by the player (`choice` the level picked). `why`
 	## (build 20 T5): live_down / live_up (quality_keep.gd's live steps), resume, player.
 	"quality_change": {"from": TYPE_STRING, "to": TYPE_STRING, "choice": TYPE_STRING, "t_play_s": TYPE_INT, "why": TYPE_STRING},
-	"guide_beat": {"beat": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT},
+	"guide_beat": {"beat": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT, "origin": TYPE_STRING},
 	## First 10 minutes plan row 10 (2026-12-10): the session is still being played at `minute` 2, 5
 	## and 10 of play (once each per launch), so "still playing 2 min after the title" needs no
 	## session_end, which a killed app sends only at its next launch.
@@ -142,11 +154,16 @@ const EVENTS := {
 	## chapters done before it, `result` silver or gold). A run that ends with no result (bounced,
 	## out, quit) shows in activity_end only, so the friend's next call is the retry.
 	"call": {"id": TYPE_STRING, "activity": TYPE_STRING, "choice": TYPE_STRING, "t_play_s": TYPE_INT},
-	"chapter_start": {"id": TYPE_STRING, "n": TYPE_INT, "order": TYPE_INT, "replay": TYPE_BOOL, "t_play_s": TYPE_INT},
+	"chapter_start": {"id": TYPE_STRING, "n": TYPE_INT, "order": TYPE_INT, "replay": TYPE_BOOL, "t_play_s": TYPE_INT,
+			"previously_skipped": TYPE_BOOL, "earned": TYPE_INT},
 	"chapter_done": {"id": TYPE_STRING, "n": TYPE_INT, "order": TYPE_INT, "result": TYPE_STRING, "replay": TYPE_BOOL,
-			"duration_s": TYPE_INT, "t_play_s": TYPE_INT},
+			"duration_s": TYPE_INT, "t_play_s": TYPE_INT, "previously_skipped": TYPE_BOOL, "earned": TYPE_INT},
+	"chapter_attempt_failed": {"id": TYPE_STRING, "phase": TYPE_STRING, "reason": TYPE_STRING, "failures": TYPE_INT, "active_s": TYPE_INT},
+	"chapter_skip_offered": {"id": TYPE_STRING, "reason": TYPE_STRING, "failures": TYPE_INT, "stalled_s": TYPE_INT},
+	"chapter_skip_decision": {"id": TYPE_STRING, "decision": TYPE_STRING, "surface": TYPE_STRING},
+	"chapter_skipped": {"id": TYPE_STRING, "successor": TYPE_STRING, "cleared": TYPE_INT},
 	"discover": {"kind": TYPE_STRING, "id": TYPE_STRING, "t_play_s": TYPE_INT},
-	"garage": {"action": TYPE_STRING, "id": TYPE_STRING},
+	"garage": {"mode": TYPE_STRING, "action": TYPE_STRING, "id": TYPE_STRING, "price": TYPE_INT},
 	## Build 20 T5 (A4): the heli's outings. `heli_takeoff` where it went up (`district`, the
 	## `activity` running, "" for free flight); `heli_landed` where it came down (`district`, `spot`
 	## roof or ground) and the flight's `seconds`; `heli_end` a flight that ended any other way
@@ -394,11 +411,24 @@ static func clean(event: String, props: Dictionary) -> Dictionary:
 		return {}
 	if event == "offer_decision" and props.get("decision") not in ["shown", "accepted", "refused", "expired", "displaced", "blocked"]:
 		return {}
-	if event == "handoff" and props.get("action") not in ["shown", "play", "later", "expired", "blocked", "started"]:
+	if event == "handoff" and props.get("action") not in ["shown", "play", "later", "expired", "blocked", "started", "interrupted"]:
+		return {}
+	if event in ["chapter_attempt_failed", "chapter_skip_offered", "chapter_skip_decision", "chapter_skipped"] \
+			and StoryArc.number(str(props.get("id", ""))) == 0:
+		return {}
+	if event == "chapter_attempt_failed" and props.get("reason") != "eliminated":
+		return {}
+	if event == "chapter_skip_offered" and props.get("reason") not in ["failures", "stalled"]:
+		return {}
+	if event == "chapter_skip_decision" and (props.get("decision") not in ["retry", "cancel", "confirm", "blocked"] \
+			or props.get("surface") not in ["phone", "result"]):
+		return {}
+	if event == "chapter_skipped" and str(props.get("successor", "")) != "none" \
+			and StoryArc.number(str(props.get("successor"))) == 0:
 		return {}
 	if event == "stand_approach" and props.get("outcome") not in ["entered", "passed", "turned"]:
 		return {}
-	if event == "first_drop" and props.get("reason") not in ["x", "stuck", "not_now", "drove_off"]:
+	if event == "first_drop" and props.get("reason") not in ["x", "stuck", "not_now", "drove_off", "expired"]:
 		return {}
 	if event == "run_bank" and props.get("outcome") not in ["done", "won", "lost"]:
 		return {}
@@ -562,8 +592,19 @@ func watch(ctx: Dictionary) -> void:
 	car = ctx.get("car")
 	_hud = ctx.get("hud")
 	_pinned = ctx.get("pinned", Callable())
+	var stories: Object = ctx.get("stories")
+	if stories != null:
+		stories.track = track
 	if _hud != null:
 		_hud.first_drive_input.connect(_on_drive_input)
+		for sig: String in UI_TAPS:
+			if _hud.has_signal(sig):
+				_hud.connect(sig, _ui_tap.bind(str(UI_TAPS[sig]), false))
+		if _hud.has_signal("heli_refused"):
+			_hud.heli_refused.connect(_ui_tap.bind("heli", true))
+	var hints: Object = ctx.get("hints")
+	if hints != null and hints.has_signal("changed"):
+		hints.changed.connect(_on_hint)
 	var title: Object = ctx.get("title")
 	if title != null:
 		title.prompt_ready.connect(_on_prompt_ready)
@@ -603,6 +644,8 @@ func watch(ctx: Dictionary) -> void:
 	var first10: Object = ctx.get("first10")
 	_first10 = first10
 	if first10 != null:
+		if first10.has_signal("lesson_hint"):
+			first10.lesson_hint.connect(_on_hint)
 		if first10.has_signal("stand_approach"):
 			first10.stand_approach.connect(func(facts: Dictionary) -> void:
 				facts["assist"] = settings != null and bool(settings.stop_assist)
@@ -613,7 +656,10 @@ func watch(ctx: Dictionary) -> void:
 	var tajny: Object = ctx.get("tajny")  # the Tajny klient opening's beats ("tk_*"), in the guide's funnel
 	if tajny != null:
 		tajny.beat.connect(func(id: String, how: String, at: float) -> void:
-			track("guide_beat", {"beat": id, "how": how, "t_play_s": at}))
+			var fields := {"beat": id, "how": how, "t_play_s": at}
+			if id in ["tk_call", "tk_declined"]:
+				fields["origin"] = str(Messages.CallOrigin.keys()[tajny.call_origin]).to_lower()
+			track("guide_beat", fields))
 	var districts: Object = ctx.get("districts")
 	if districts != null:
 		districts.discovered.connect(func(id: String, _card: bool) -> void:
@@ -626,9 +672,11 @@ func watch(ctx: Dictionary) -> void:
 		napkin.ticked.connect(func(id: String) -> void: track("discover", {"kind": "napkin", "id": id, "t_play_s": _play}))
 	var garage: Object = ctx.get("garage")
 	if garage != null:
-		garage.opened.connect(func() -> void: track("garage", {"action": "visit"}))
-		garage.painted.connect(func(id: String) -> void: track("garage", {"action": "paint", "id": id}))
-		garage.upgraded.connect(func(id: String) -> void: track("garage", {"action": "upgrade", "id": id}))
+		garage.opened.connect(func() -> void:
+			var place: String = garage.mode
+			track("garage", {"mode": place, "action": "visit" if place == "garage" else "open", "price": 0}))
+		garage.shop_action.connect(func(action: String, id: String, price: int) -> void:
+			track("garage", {"mode": garage.mode, "action": action, "id": id, "price": price}))
 	var heli: Object = ctx.get("heli")
 	if heli != null:
 		_heli = heli as Node3D
@@ -692,11 +740,27 @@ func _control_ready(now: int) -> void:
 		_hud.await_drive_input = _launch.input_pending
 
 
+func _on_hint(id: String, how: String) -> void:
+	if _begun:
+		track("hint", {"id": id, "how": how, "t_play_s": int(_play)})
+
+
 func _on_drive_input() -> void:
 	if mode == Mode.OFF or _ended or not _launch.input_pending:
 		return
 	_launch.input_pending = false
-	track("first_input", {"ms": _foreground_ms()})
+	track("first_input", {"ms": _foreground_ms(), "kind": str(_hud.input_kind) if _hud != null and "input_kind" in _hud else ""})
+
+
+## `ui_tap`'s presses so far this run, by name.
+var _taps := {}
+
+
+func _ui_tap(what: String, locked: bool) -> void:
+	if not _begun or _play >= UI_TAP_S or int(_taps.get(what, 0)) >= UI_TAP_MAX:
+		return
+	_taps[what] = int(_taps.get(what, 0)) + 1
+	track("ui_tap", {"what": what, "locked": locked, "t_play_s": int(_play)})
 
 
 func _foreground_ms() -> int:
@@ -1028,6 +1092,8 @@ func _new_attempt(a: Object) -> Dictionary:
 	_launch.run += 1
 	var activity := str(a.attempt_name()) if a.has_method("attempt_name") else str(a.tag)
 	var row := {"activity": activity, "run": _launch.run}
+	if a.has_method("first_on") and bool(a.call("first_on")):
+		row["guided"] = true  # onboarding phase 2: the first-win path's guided order, its own funnel
 	_attempts[a] = row
 	return row
 
@@ -1037,7 +1103,7 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 		return
 	var row: Dictionary = _attempts.get(a, {})
 	var source := str(facts.get("source", ""))
-	var deliberate := source in ["tap", "phone", "quests", "inbox", "meet", "retry", "handoff", "craft", "courier"]
+	var deliberate := source in ["tap", "phone", "quests", "inbox", "meet", "retry", "handoff", "replay", "craft", "courier"]
 	match step:
 		"offer":
 			var decision: String = facts.decision
@@ -1051,6 +1117,8 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 				row = _new_attempt(a)
 			facts["deliberate"] = deliberate and decision in ["accepted", "refused", "blocked"]
 			track("offer_decision", row.merged(facts))
+			if source == "handoff" and facts.phase == "pin" and decision == "accepted":
+				_handoff = {}  # directions only, no run to join
 			if decision not in ["shown", "accepted"] or (facts.phase == "pin" and decision == "accepted"):
 				_attempts.erase(a)
 		"commit":
@@ -1069,9 +1137,14 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 			if chapter == "":
 				facts.chapter = "none"
 			track("run_commit", row.merged(facts))
-			if source == "handoff" and _handoff.get("chapter") == chapter:
+			# Another fare is a direct handoff within the same activity, with no story chapter.
+			var ride: bool = chapter == "" and _handoff.get("chapter") == "ride" and _handoff.get("activity") == row.activity
+			if source == "handoff" and (_handoff.get("chapter") == chapter or ride):
 				track("handoff", _handoff.merged({"action": "started", "next_run": row.run}, true))
 				_handoff = {}
+		"rebank":
+			# A rematch inside one activity run (the drag's REWANŻ): its next verified result banks again.
+			row.erase("banked")
 		"bank":
 			if not row.has("committed") or row.has("banked"):
 				return
@@ -1130,8 +1203,11 @@ func _on_run_started(a: Object) -> void:
 		id = str(a.call("stats_chapter"))
 	var n := StoryArc.number(id)
 	if n > 0:
-		_chapter_replay = _chapter_done(id)
-		track("chapter_start", {"id": id, "n": n, "order": _chapters_done(), "replay": _chapter_replay, "t_play_s": _play})
+		_chapter_was_skipped = wallet != null and StoryArc.is_skipped(id, wallet.intro)
+		_chapter_replay = bool(a.get("replay_run")) or _chapter_done(id) or _chapter_was_skipped
+		var earned := _chapters_done()
+		track("chapter_start", {"id": id, "n": n, "order": earned, "replay": _chapter_replay, "t_play_s": _play,
+				"previously_skipped": _chapter_was_skipped, "earned": earned})
 
 
 func _on_run_ended(a: Object, how: String, seconds: float) -> void:
@@ -1155,8 +1231,11 @@ func _on_run_ended(a: Object, how: String, seconds: float) -> void:
 	var n := StoryArc.number(id)
 	if how == "done" and n > 0 and res > 0:
 		# `order`: the chapters done before this one (it is already counted in the save by now).
-		track("chapter_done", {"id": id, "n": n, "order": maxi(0, _chapters_done() - (0 if _chapter_replay else 1)),
-				"result": result_name(res), "replay": _chapter_replay, "duration_s": seconds, "t_play_s": _play})
+		var earned := _chapters_done()
+		var new_finish := not _chapter_replay or _chapter_was_skipped
+		track("chapter_done", {"id": id, "n": n, "order": maxi(0, earned - int(new_finish)),
+				"result": result_name(res), "replay": _chapter_replay, "duration_s": seconds, "t_play_s": _play,
+				"previously_skipped": _chapter_was_skipped, "earned": earned})
 
 
 ## A new leg starts, coming from `from`.
@@ -1193,6 +1272,7 @@ func _on_call(a: Object, choice: String) -> void:
 
 ## The chapter under way was done before it started (a replay by the player's choice).
 var _chapter_replay := false
+var _chapter_was_skipped := false
 
 
 func _chapter_done(id: String) -> bool:

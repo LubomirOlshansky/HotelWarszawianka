@@ -77,6 +77,8 @@ var _writes := {}
 var version := 0
 ## The navigation destination and its start generation, even while the main star stands for its pin.
 var destination := Vector2.INF
+var target_height := INF
+var _destination_colour := Color.WHITE
 var target_generation := 0
 var _target_source := ""
 
@@ -123,16 +125,36 @@ func put_all(owner: String, marks: Array) -> void:
 	_changed(owner)
 
 
-## Publish the destination every frame. A moving target keeps its generation as its pin moves.
-func set_target(xz: Vector2, colour: Color, source := "", moving := false, show_pin := true) -> void:
-	if xz.is_finite() and (not destination.is_finite() or source != _target_source or (not moving and xz != destination)):
-		target_generation += 1
+## Publish the destination and its road level (INF when unknown). A moving target keeps its generation.
+func set_target(xz: Vector2, colour: Color, source := "", moving := false, show_pin := true, height: float = INF) -> void:
+	if xz.is_finite():
+		target_generation = generation_for(Vector3(xz.x, height, xz.y), source, moving)
 	destination = xz
+	_destination_colour = colour
+	target_height = Vector3(0.0, height, 0.0).y  # R17-G2: a Vector3's y is 32-bit; compare like with like
 	_target_source = source
 	if not show_pin or xz == Vector2.INF:
 		remove(ACTIVE_TARGET)
 	else:
 		put(ACTIVE_TARGET, Layer.TARGET, xz, colour, 0, "target")
+
+
+## Activities can publish geometry just before main publishes their destination.
+func generation_for(goal: Vector3, source: String, moving := false) -> int:
+	var same := destination.is_finite() and source == _target_source \
+			and (moving or (Vector2(goal.x, goal.z) == destination and goal.y == target_height))
+	return target_generation if same else target_generation + 1
+
+
+## Both identity and generation must match, even when different destinations share a map point.
+func matches_leg(generation: int, goal := Vector3.INF, source := "") -> bool:
+	return destination.is_finite() and target_generation == generation \
+			and (goal == Vector3.INF or (_target_source == source and Vector2(goal.x, goal.z) == destination and goal.y == target_height))
+
+
+## Colour of the published destination, including a goal represented by the main star.
+func destination_colour() -> Color:
+	return _destination_colour
 
 
 ## Where main.gd `_put_target` puts the active target's pin: none (INF) while the main line's

@@ -696,6 +696,40 @@ const FL_BRICK := Color("#a4472e")
 ## in the order of landmarks.gd's `extends` chain), so code here may use this file, common.gd and
 ## the facade kit, never another area: a helper two areas need goes to common.gd.
 # --- the low-rise landmarks (the landmarks loop) -----------------------------------------------
+## Plain LoD2 houses that need a paint of their own, not a landmark's skin (a skin covers a whole LoD2
+## run, these are single houses inside one): `ring` the house's plan, `roof` the colour of its roof
+## faces (red tile, or silver zinc), `wall` (optional) the colour of its walls. F's Krakowskie above
+## check, 2026-12-13, against 3D Tiles. map_builder.gd `_paint_zones`.
+const PAINT_ZONES := [
+	# the courtyard block behind the Res Sacra Miser church: cream walls, red tile
+	{"roof": "#b5553c", "wall": "#e4d6aa", "ring": [Vector2(-635.7, -1240.6), Vector2(-638.4, -1248.9), Vector2(-632.7, -1250.6),
+		Vector2(-596.7, -1262.7), Vector2(-593.3, -1254.0), Vector2(-586.5, -1248.0), Vector2(-583.9, -1240.6),
+		Vector2(-581.0, -1233.1), Vector2(-577.9, -1231.2), Vector2(-576.8, -1229.4), Vector2(-582.6, -1226.1),
+		Vector2(-581.9, -1224.2), Vector2(-588.4, -1222.3), Vector2(-584.2, -1211.0), Vector2(-588.7, -1208.0),
+		Vector2(-585.8, -1200.1), Vector2(-606.8, -1193.6), Vector2(-624.5, -1192.8), Vector2(-623.4, -1188.9),
+		Vector2(-630.3, -1186.9), Vector2(-631.9, -1185.9), Vector2(-640.9, -1209.2), Vector2(-645.7, -1219.7),
+		Vector2(-652.1, -1235.3), Vector2(-641.0, -1238.9)]},
+	# the courtyard block behind Pałac Wesslów: it was dark navy; cream walls, silver pitched roofs
+	{"roof": "#a9b3bf", "wall": "#e6dcc2", "ring": [Vector2(-787.8, -1048.7), Vector2(-785.4, -1050.1), Vector2(-772.8, -1053.9),
+		Vector2(-775.1, -1056.3), Vector2(-782.1, -1078.2), Vector2(-769.7, -1081.7), Vector2(-762.8, -1059.8),
+		Vector2(-760.0, -1058.2), Vector2(-742.8, -1063.5), Vector2(-741.3, -1066.5), Vector2(-748.3, -1089.3),
+		Vector2(-736.0, -1093.4), Vector2(-729.2, -1070.6), Vector2(-729.2, -1068.0), Vector2(-714.4, -1072.5),
+		Vector2(-709.6, -1057.1), Vector2(-737.7, -1048.9), Vector2(-755.2, -1042.7), Vector2(-778.0, -1036.3),
+		Vector2(-783.0, -1033.9), Vector2(-784.6, -1037.8)]},
+	# the long ranges south of it: red tile, cream-ochre walls
+	{"roof": "#b5553c", "wall": "#e2d3a8", "ring": [Vector2(-725.5, -1185.2), Vector2(-714.1, -1147.2), Vector2(-707.7, -1121.7),
+		Vector2(-701.6, -1106.0), Vector2(-736.0, -1093.4), Vector2(-769.0, -1081.1), Vector2(-774.1, -1086.1),
+		Vector2(-718.1, -1105.4), Vector2(-720.4, -1111.6), Vector2(-776.0, -1092.9), Vector2(-780.0, -1105.0),
+		Vector2(-717.7, -1126.6), Vector2(-726.3, -1167.7), Vector2(-735.4, -1178.0)]},
+	{"roof": "#b5553c", "wall": "#e0d2ac", "ring": [Vector2(-731.9, -1156.3), Vector2(-780.7, -1127.4), Vector2(-787.1, -1137.8),
+		Vector2(-738.0, -1167.0)]},
+]
+
+
+func paint_zones() -> Array:
+	return PAINT_ZONES
+
+
 const SKINS := [
 	{"key": "teatr", "osm": "Teatr Wielki", "mode": M_MONUMENT, "wall": "#ddd2b6", "roof": "#7fa894"},
 	# F's look check (2026-11-03): LoD2's steep roof slopes in the roof's tile (`steep`), and its
@@ -728,7 +762,7 @@ const SKINS := [
 	# OSM blocks (the square and the octagon on it, both centred there).
 	{"key": "sw_anna", "osm": "Kościół pw. Świętej Anny", "model": true, "runs": [[-689.2, -1379.6]], "mode": M_MONUMENT,
 			"wall": "#e6dcc4", "roof": "#6f9f8a"},
-	{"key": "sw_krzyz", "osm": "Kościół pw. Świętego Krzyża", "mode": M_MONUMENT, "wall": "#e3d9c0", "roof": "#5d6e64"},
+	{"key": "sw_krzyz", "osm": "Kościół pw. Świętego Krzyża", "model": true, "mode": M_MONUMENT, "wall": "#ebe4d2", "roof": "#6fa892"},
 	{"key": "staszic", "osm": "Pałac Staszica", "mode": M_MONUMENT, "wall": "#e6dcc4", "roof": "#6a8f80"},
 	{"key": "wszystkich", "osm": "Kościół Wszystkich Świętych", "model": true, "mode": M_MONUMENT, "wall": "#c6b186", "roof": "#96b8a4"},
 	{"key": "wizytki", "osm": "Kościół Wizytek", "model": true, "mode": M_MONUMENT, "wall": "#ecdfc0", "roof": "#6d8f7f"},
@@ -738,21 +772,24 @@ const SKINS := [
 	{"key": "mikulski53", "osm": "Kamienica Mikulskiego przy Nowym Świecie 53", "mode": M_MONUMENT, "wall": "#d8cfb6", "roof": "#6d625a"},
 	{"key": "burger", "osm": "Kamienica Bürgera", "mode": M_MONUMENT, "wall": "#e8d7a8", "roof": "#6f655d"},
 	{"key": "jasinski", "osm": "Kamienica Jasińskiego", "mode": M_MONUMENT, "wall": "#e5b9a0", "roof": "#6b6059"},
-	{"key": "kossakowski", "osm": "Pałac Kossakowskich", "mode": M_MONUMENT, "wall": "#efe3c4", "roof": "#6e6a64"},
 	# The LoD2 run for the whole U is centred in the open court, outside the mapped walls. A map-space
 	# point: re-check it after a LoD2 re-bake (the court must show grass, no LoD2 mass, in a city shot).
 	{"key": "potocki", "osm": "Pałac Potockich", "model": true, "run": [-669.55, -944.90],
 			"mode": M_MONUMENT, "wall": "#ede8dc", "roof": "#d0643a"},
 	{"key": "bristol", "osm": "Hotel Bristol", "mode": M_MONUMENT, "wall": "#e9e1c8", "roof": "#a9adb0", "model": true},
-	# Plac Bankowy (2026-11-02): the palaces round the square in their real colours.
-	# The Mac photo report (ratusz.md, 2026-11-02): pale ochre-cream walls under green copper;
-	# the colonnades, the portico and the rotunda are models (_build_ratusz, _build_gielda).
-	{"key": "ratusz", "osm": "Urząd Miasta Stołecznego Warszawy", "mode": M_MONUMENT, "wall": "#e6d6ae", "roof": "#7da894"},
-	{"key": "wojewodzki", "osm": "Mazowiecki Urząd Wojewódzki", "mode": M_MONUMENT, "wall": "#e6d6ae", "roof": "#7da894"},
-	{"key": "gielda", "osm": "Gmach Giełdy i Banku Polskiego", "mode": M_MONUMENT, "wall": "#e6d6ae", "roof": "#7da894"},
+	# Plac Bankowy (2026-12-15): Corazzi's west palace ensemble rebuilt as full L3 models
+	# (docs/landmarks/specs/bankowy.md): ratusz + wojewodzki replace merged LoD2[3100] (run),
+	# gielda replaces LoD2[3646]. Wojewodzki has a dark grey sheet roof, ratusz and gielda green copper.
+	{"key": "ratusz", "osm": "Urząd Miasta Stołecznego Warszawy", "model": true, "run": [-1556.2, -987.8],
+			"mode": M_MONUMENT, "wall": "#e6d8b8", "roof": "#74a08d"},
+	{"key": "wojewodzki", "osm": "Mazowiecki Urząd Wojewódzki", "model": true,
+			"mode": M_MONUMENT, "wall": "#e6d8b8", "roof": "#565c62"},
+	{"key": "gielda", "osm": "Gmach Giełdy i Banku Polskiego", "model": true, "run": [-1494.35, -892.80],
+			"mode": M_MONUMENT, "wall": "#e6d8b8", "roof": "#74a08d"},
 	{"key": "arsenal", "osm": "Arsenał", "mode": M_MONUMENT, "wall": "#e8dfc6", "roof": "#8b5a44"},
 	{"key": "mniszchow", "osm": "Pałac Mniszchów", "mode": M_MONUMENT, "wall": "#e2cdb6", "roof": "#7a6a62"},
-	{"key": "landau", "osm": "Dom Bankowy Landaua", "mode": M_MONUMENT, "wall": "#d9b99e", "roof": "#6e6660"},
+	# "Dom Bankowy Landaua" (key landau) had no building of its own: its outline holds the unnamed east block,
+	# which is now the bankowy_east site (old_town.gd, 2026-12-16), so that row is gone.
 	{"key": "kazimierzowski", "osm": "Pałac Kazimierzowski", "mode": M_MONUMENT, "wall": "#e2c77a", "roof": "#b5503a"},
 	# The University's campus (F's photos, 2026-11-15, docs/landmarks/specs/uw_kampus.md): the
 	# buildings in their real plaster under their real roofs; the Old Library's and Pałac Uruskich's
@@ -761,9 +798,17 @@ const SKINS := [
 	# outline (`run`): the three take the cream (the Tyszkiewicz palace is pale stone, close enough)
 	# and the green copper roof F's photos 8047 and 8049 show behind Uruski's sculpture group.
 	{"key": "uruski", "osm": "Wydział Geografii i Studiów Regionalnych UW", "mode": M_MONUMENT, "wall": "#ebdcb6", "roof": "#86a894",
-			"run": [-469.4, -712.7]},
+			"run": [-469.4, -712.7],
+			# the Oficyna Pałacu Potockich (Archiwum UW) inside the same LoD2 run: red tile, not copper
+			"roof_zones": [{"ring": [Vector2(-484.5, -757.5), Vector2(-465.7, -767.0), Vector2(-448.9, -775.5),
+				Vector2(-446.1, -769.5), Vector2(-444.7, -766.5), Vector2(-451.8, -763.0), Vector2(-469.9, -753.9),
+				Vector2(-480.4, -748.8), Vector2(-484.3, -746.8), Vector2(-488.2, -755.8), Vector2(-486.5, -756.6)],
+				"roof": "#b5553c"}]},
 	{"key": "stara_buw", "osm": "Stary BUW", "mode": M_MONUMENT, "wall": "#ede4c9", "roof": "#7aa08e"},
-	{"key": "uw_roch", "osm": "Instytut Kultury Polskiej UW", "mode": M_MONUMENT, "wall": "#eeebe2", "roof": "#8e908d"},
+	{"key": "uw_roch", "osm": "Instytut Kultury Polskiej UW", "mode": M_MONUMENT, "wall": "#eeebe2", "roof": "#b5553c", "steep": 0.3,
+			# red tile on the north, east and south ranges; the west range stays blue-grey zinc (3D Tiles 2026-12-13)
+			"roof_zones": [{"ring": [Vector2(-462.0, -641.0), Vector2(-438.0, -641.0), Vector2(-438.0, -592.0), Vector2(-462.0, -592.0)],
+				"roof": "#8b929a"}]},
 	{"key": "uw_jezyki", "osm": "Centrum Nauczania Języków Obcych UW", "mode": M_MONUMENT, "wall": "#e9e9e3", "roof": "#9a9c9a"},
 	{"key": "uw_pomuzealny", "osm": "Wydział Historii UW", "mode": M_MONUMENT, "wall": "#e8e0c9", "roof": "#8a8d8a"},
 	{"key": "uw_szkola_glowna", "osm": "Wydział Archeologii UW", "mode": M_MONUMENT, "wall": "#e2c77e", "roof": "#b5553c"},
@@ -1611,7 +1656,7 @@ const KRAS_AXIS := Vector2(0.5592, 0.8290)
 
 # --- from landmarks/plac.gd -------------------------------------------------------------------------
 
-const MUZEUM_STONE := Color("#cdbfa1")  # photos 1-4: warm sandstone, a little yellower than before
+const MUZEUM_STONE := Color("#dbd0b2")  # F's day photo (2026-12-14): pale cream sandstone
 
 
 ## The reel's era (1930, 2026 or 2030), set by dev_flags.gd's --era=YEAR on the runtime
@@ -1738,6 +1783,7 @@ var embankment: Array[PackedVector2Array] = []
 
 # --- from landmarks/railway.gd ----------------------------------------------------------------------
 
+const POW_CUT_LIGHT := Color("#ddeeff")   # the stair soffit and platform lip at the upper pavilion
 const POW_LOW_C := Vector2(401.3, -8.8)   # the round pavilion's true circle centre (OSM fit r=8.56 m, RMSE 0.08 m, confirmed on 3D Tiles top)
 
 ## Selects the filmed terrace layout before the runtime landmark meshes are built.

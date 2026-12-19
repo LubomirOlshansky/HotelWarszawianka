@@ -40,10 +40,10 @@ const NAMES := ["Low", "Medium", "High", "Ultra", "Max"]
 const QUALITY := [
 	{"name": "Low", "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
 		"reflect": 0, "reflect_refine": 0, "streaks": 64, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
-		"cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4},
+		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4},
 	{"name": "Medium", "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
 		"reflect": 6, "reflect_refine": 0, "streaks": 160, "traffic": 0.8, "people": 40, "small_shadows": false, "panel_holes": true,
-		"drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8},
+		"simple_snow": true, "drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8},
 	{"name": "High", "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
 		"reflect": 10, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true},
 	{"name": "Ultra", "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0,
@@ -67,13 +67,14 @@ const QUALITY := [
 ## The extras (msaa, soft, aniso, lod, fine_trees) apply only on the rows that name them; missing
 ## keys take EXTRA_DEFAULTS.
 ## Perf thread (2026-11-19): `fine_trees` true (Max only; missing means false) draws the cut
-## 80-face crowns (map_builder.gd set_tree_detail), the others the 20-face crown with its limbs.
+## 80-face crowns (map_builder.gd set_tree_detail), the others the 20-face crown.
 ## THE TAPCZAN (2026-11-24, perf audit): `screen_fx` false (Low, so also Auto's Low on an old Adreno)
 ## skips the full-screen passes that read the screen back (tipsy.gdshader's hint_screen_texture: on
 ## a tile-based GPU it ends the pass and copies the frame); the effect keeps what costs nothing
 ## (tipsy.gd: the camera's sway, the thoughts, the car's pull). Missing means true.
-## Trees thread (2026-11-15): `tree_limbs` false (Low) hides the crowns' limbs (foliage.gdshader
-## `limbs`): a bare tree is its haze and trunk, 36 fewer triangles a crown. Missing means true.
+## Low omits the limbs from the shared crown (36 fewer triangles). `street_props` keeps
+## ordinary benches at 1, adds racks at 2 and bins at 3 (default). The governor can trim more.
+## `simple_snow` keeps two flake layers and one scale of surface noise on Low and Medium.
 ## House types 2b (docs/design/house-types.md): `house_clutter` false (Low) drops the painted
 ## air conditioners, flower boxes, laundry and dishes on ordinary houses (building.gdshader
 ## `clutter`); the stairwells and televisions stay. Missing means true.
@@ -111,6 +112,9 @@ const EXTRA_DEFAULTS := {"full": false, "msaa": Viewport.MSAA_DISABLED, "lod": 1
 ## A level's value for one of Experimental's extras (EXTRA_DEFAULTS on the others; "aniso" has
 ## no default here: main.gd keeps the SubViewport's own).
 static func extra(quality: int, key: String) -> Variant:
+	# Phone trial only. A direct soft override still wins for isolated filter tests.
+	if key == "soft" and (quality == MEDIUM or quality == HIGH) and not overrides.has(key) and overrides.get("pcf", false):
+		return RenderingServer.SHADOW_QUALITY_SOFT_LOW
 	if mac and key == "msaa" and quality >= HIGH and not overrides.has(key):
 		return maxi(int(value(quality, key, EXTRA_DEFAULTS[key])), MAC_MSAA)
 	return value(quality, key, EXTRA_DEFAULTS.get(key))
@@ -135,7 +139,8 @@ static func value(quality: int, key: String, fallback: Variant = null) -> Varian
 
 ## The --gfx= flag's text, "key=value,key=value", as overrides: true/false/on/off as bools,
 ## numbers as int or float, msaa as 0/2/4/8 (Viewport.MSAA_*), soft as 0 (hard) to 5
-## (RenderingServer.SHADOW_QUALITY_*), aniso as 0/2/4/8/16. A pair without "=" is dropped.
+## (RenderingServer.SHADOW_QUALITY_*), aniso as 0/2/4/8/16. --gfx=pcf=on trials
+## Soft Low only on Medium and High. A pair without "=" is dropped.
 const MSAA_BY_SAMPLES := {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X, 8: Viewport.MSAA_8X}
 const ANISO_BY_TAPS := {0: Viewport.ANISOTROPY_DISABLED, 2: Viewport.ANISOTROPY_2X, 4: Viewport.ANISOTROPY_4X,
 		8: Viewport.ANISOTROPY_8X, 16: Viewport.ANISOTROPY_16X}
@@ -158,7 +163,9 @@ static func parse_overrides(text: String) -> Dictionary:
 			v = int(raw)
 		elif raw.is_valid_float():
 			v = float(raw)
-		if key == "msaa" and v is int:
+		if key == "pcf":
+			v = raw in ["true", "on", "yes", "1"]
+		elif key == "msaa" and v is int:
 			v = MSAA_BY_SAMPLES.get(v, Viewport.MSAA_DISABLED)
 		elif key == "aniso" and v is int:
 			v = ANISO_BY_TAPS.get(v, Viewport.ANISOTROPY_DISABLED)

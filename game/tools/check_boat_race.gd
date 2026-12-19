@@ -34,6 +34,8 @@ const BoatStreaks := preload("res://scripts/boat_streaks.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
+const StoryQuests := preload("res://scripts/story_quests.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 
 const MIN_LEN := 2800.0
 const SHORE_MIN := 14.0
@@ -121,6 +123,7 @@ func _initialize() -> void:
 	var race := _race(map, hud)
 	_fail_path(race, hud)
 	_free(race, map)
+	_skip_after_again(map, hud)
 	_lines()
 	await _play(map)
 	if _fails.is_empty():
@@ -340,6 +343,47 @@ func _fail_path(race: Node, hud: Fakes.Hud) -> void:
 	hud.abort_pressed.emit()
 	if race.phase != Activity.Phase.IDLE or race.boating():
 		_fail("WYJDŹ did not end the race")
+
+
+func _skip_after_again(map: WaterMap, hud: Fakes.Hud) -> void:
+	var career := Wallet.new()
+	career.persistent = false
+	for id: String in QuestBook.StoryArc.ids():
+		if id != "boat":
+			QuestBook.mark_done(career.intro, id)
+	var story := StoryQuests.new()
+	story.wallet = career
+	story.hud = hud
+	var race := _make_race(map, hud) as BoatRace
+	race.autopilot = false
+	race.wallet = career
+	race.invites = {"boat": ["Szprotka", "Sprat"]}
+	story.add({"id": "boat", "call": race.ring})
+	race.board()
+	for round_number in StoryQuests.BOAT_FAILURES:
+		race.stage = BoatRace.Stage.RACE
+		for ring in BoatRace.MISSES:
+			race._miss(0, ring)
+		race._out()  # repeated detection after elimination contributes nothing
+		if int(career.intro.get("qfail_boat", 0)) != round_number + 1:
+			_fail("one elimination must count as one unsuccessful round")
+		if round_number < StoryQuests.BOAT_FAILURES - 1:
+			hud.press(0)  # AGAIN, inside the same activity
+	if hud.buttons != 3:
+		_fail("the third unsuccessful round must offer retry, quit and skip")
+	else:
+		hud.press(2)
+		hud.press(0)
+		if QuestBook.StoryArc.is_skipped("boat", career.intro) or race.stage != BoatRace.Stage.OUT:
+			_fail("BACK on the skip confirmation must restore the elimination")
+		hud.press(2)
+		hud.press(1)
+		if not QuestBook.StoryArc.is_skipped("boat", career.intro) or not race.idle() or race.boating() \
+				or career.zl != 0 or career.respect != 0 or not career.jobs.is_empty():
+			_fail("confirmed skip must restore the vehicle and clear the finale without a payout")
+	race.free()
+	story.free()
+	career.free()
 
 
 func _free(race: Node, map: WaterMap) -> void:
@@ -796,7 +840,7 @@ func _p_chain() -> void:
 	_ok(_r.target_position().is_equal_approx(Vector3(float(nr["x"]), -2.0, float(nr["z"]))), "the target is the next ring at the water's -2.0 m")
 	_ok(_r.target_colour() == BoatRace.RING_NEXT and not _r.target_arrow(), "the race target is RING_NEXT, no arrow")
 	_ok(_h.status_title == BoatRace.NAME and _h.tint == BoatRace.COLOUR, "the status line: NAME in COLOUR")
-	_ok(_h.badge == ["1ST", "2ND", "3RD", "4TH"][_r.place_now() - 1], "the badge is the place_now() (%s)" % _h.badge)
+	_ok(_h.badge.begins_with("%d/" % _r.place_now()), "the badge is the place_now() (%s)" % _h.badge)
 	_ok(_h.mini_dots == 3, "three rivals on the minimap")
 	# 6. Out.
 	var ok_out := _to_out()

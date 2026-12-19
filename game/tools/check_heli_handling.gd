@@ -14,7 +14,9 @@ extends SceneTree
 ##  9. with `auto_lift` off (check_landmarks.gd's flights) the tower still stops it: the roof grid
 ##     stays a wall to prove;
 ##  8. the camera (follow_camera.gd `heli_yaw`) holds still while the stick is held, so a held way
-##     stays where the thumb is on the screen, and turns to the heading after the release.
+##     stays where the thumb is on the screen, and turns to the heading after the release; the
+##     body faces the stick within FACE_LIMIT s and keeps its heading once the stick is let go.
+## 10. a disabled searchlight skips the ground query while the navigation lights keep working.
 ## Prints "check_heli_handling: OK" or the problems.
 ##   godot --headless --path game --script res://tools/check_heli_handling.gd
 const Heli := preload("res://scripts/heli.gd")
@@ -26,6 +28,7 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const STOP_LIMIT := 0.4
 const LOADED_STOP := 0.69
 const EASE_LIMIT := 1.2
+const FACE_LIMIT := 0.4
 const TURN_LIMIT := 1.8
 const BACK_LIMIT := 10.0
 ## The tower: x 200..230, z -15..15, TOWER m tall; a low roof (LOW m) at x 120..150.
@@ -70,6 +73,7 @@ func _run() -> void:
 	await _push_into_wall()
 	await _no_lift()
 	_camera()
+	_check_searchlight()
 	if bad.is_empty():
 		print("check_heli_handling: OK")
 		quit(0)
@@ -77,6 +81,28 @@ func _run() -> void:
 		for b in bad:
 			print("check_heli_handling: " + b)
 		quit(1)
+
+
+## Count surface queries at night to keep the hidden beam from costing work each frame.
+func _check_searchlight() -> void:
+	var h := _heli()
+	var queries: Array[Vector2] = []
+	h.top_height = func(x: float, z: float, _r: float) -> float:
+		queries.append(Vector2(x, z))
+		return 0.0
+	h.add_nav_lights()
+	h.lights = 1.0
+	h.searchlight = false
+	h._update_lights(DT, 0.0, 0.0)
+	if not queries.is_empty() or h._search.visible or h._search_beam.visible:
+		bad.append("the disabled searchlight queried the surface or showed its beam")
+	if h._nav[0].emission_energy_multiplier <= 0.0 or h._beacon.emission_energy_multiplier <= 0.0:
+		bad.append("the navigation lights went out with the searchlight")
+	h.searchlight = true
+	h._update_lights(DT, 0.0, 0.0)
+	if queries.is_empty() or not h._search.visible or not h._search_beam.visible:
+		bad.append("the enabled searchlight must follow the surface and show its beam")
+	h.free()
 
 
 func _cruise(h: Heli, at: Vector3, speed: float) -> void:
@@ -176,6 +202,29 @@ func _quarter_and_turn() -> void:
 	print("check_heli_handling: a 90 degree turn to within 10 degrees: %.2f s" % t)
 	if t > EASE_LIMIT:
 		bad.append("a 90 degree turn took %.2f s (limit %.2f)" % [t, EASE_LIMIT])
+	# F 2026-12-14: the body points where the stick does at once (within FACE_LIMIT s to 10°, was ~1 s),
+	# and let go it holds that heading while it slows (it used to keep turning after the velocity).
+	await _cruise(h, Vector3(-1000, Heli.CRUISE, 500), Heli.MAX_SPEED)
+	h.input_dir = Vector3(0, 0, 1)
+	t = 0.0
+	while absf(angle_difference(h.rotation.y, atan2(0.0, -1.0))) > deg_to_rad(10.0) and t < 5.0:
+		h._physics_process(DT)
+		t += DT
+	print("check_heli_handling: the body faces a 90 degree stick within 10 degrees in %.2f s" % t)
+	if t > FACE_LIMIT:
+		bad.append("the body took %.2f s to face a 90 degree stick (limit %.2f)" % [t, FACE_LIMIT])
+	for i in 60:
+		h._physics_process(DT)
+	var settled := h.rotation.y
+	h.input_dir = Vector3(1, 0, 0)
+	for i in 6:  # a 0.1 s flick of the stick, then let go
+		h._physics_process(DT)
+	h.input_dir = Vector3.ZERO
+	var at_release := h.rotation.y
+	for i in 180:
+		h._physics_process(DT)
+	if absf(angle_difference(h.rotation.y, at_release)) > deg_to_rad(1.0) or is_equal_approx(settled, at_release):
+		bad.append("let go, the body kept turning %.0f degrees (or a flick didn't turn it)" % rad_to_deg(absf(angle_difference(h.rotation.y, at_release))))
 	h.free()
 
 
@@ -252,7 +301,8 @@ func _push_into_wall() -> void:
 	h.free()
 
 
-## 8: the camera 90° off the heading: held 3 s it stays; let go, it is round within 4 s.
+## 8: the camera 90° off the heading: held 3 s it stays; let go, it is round within 4 s (F 2026-12-14
+## kept this swing: "view still swings").
 func _camera() -> void:
 	var cam := FollowCamera.new()
 	var yaw := 0.0

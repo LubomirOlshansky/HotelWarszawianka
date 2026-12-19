@@ -25,6 +25,24 @@ rendered by Chromium; F chose that look on 2026-11-19 over a separate synthwave 
 - **Cut and encode (cloud or Mac):** `docs/<piece>/cut.sh`, ffmpeg only. Re-timing a cut never
   needs a re-render: clips are shot 2-3 s long and the cut picks its second.
 
+## Before any shoot: the place-first rule (F, 2026-12-18)
+
+A reel with more than one place follows `docs/WORKFLOW.md` "Reels: model the place first, then
+shoot": brief and shot ledger, one scout still per shot, owner threads model and merge, then shoot
+READY places only. In short:
+- **Never build or patch a model for a shot**, not even "reel-only" or "for now": no stand-in shop
+  front, sign, box, light or facade, on the Mac or in the cloud. A weak place goes to its owner
+  modelling thread, and its shots wait for that thread's "place ready: <sha>". (The night-drive reel
+  lost two rounds to a film-only pharmacy box on the wrong house.)
+- **Shoot from main or a merged sha.** Rig code (camera keys, clock holds, posed cars, actor
+  switches) is committed as a `promo_*` rig behind a flag, merged to main like `promo_powisle.gd`.
+  A reel-only branch is a last resort, and it must not change the city.
+- **The shot ledger** (`/mnt/project-files/<reel>/shots.md`) holds every shot's number, place,
+  x,z, status, owner, sha and F's verdict. Update it in the turn F answers. Every take video uses its
+  numbers.
+- **What F rejects every time:** wide stills or takes without the car, a car standing still, labels
+  missing from the take video, picks that don't come back as their own labelled set.
+
 ## Shoot a clip
 
 ```zsh

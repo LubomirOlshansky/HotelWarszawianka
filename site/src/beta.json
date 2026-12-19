@@ -1,9 +1,9 @@
 {
   "_note": "The unlisted beta guide (/beta/, /pl/beta/): not linked from the site, not in the sitemap, noindex. Built by tools/site_build.py with site/src/beta.html. Short on purpose (F 2026-11-23: nobody reads manuals).",
-  "hero": "jarmark-night",
+  "hero": "centrum-new",
   "hero_w": 1920,
   "hero_h": 884,
-  "fb_bg": "city-night",
+  "fb_bg": "join-night",
   "testing_url": "https://play.google.com/apps/testing/com.olshanskysoft.nocnawarszawa",
   "email": "aroundwarsaw@gmail.com",
   "en": {

@@ -48,6 +48,7 @@ func _run() -> void:
 	_check_service(digest)
 	_check_horn(digest)
 	_check_eggs(digest)
+	await _check_stuck(data, digest)
 	_map_jump(g)
 	if problems.is_empty():
 		print("check_buses: OK (%s)" % " · ".join(digest))
@@ -272,6 +273,80 @@ func _check_service(digest: PackedStringArray) -> void:
 	digest.append("service: stands %.1f-%.1f s, %d-%d step off, ≤ %d board" % [lo, hi, Buses.ALIGHT.x, Buses.ALIGHT.y, Buses.BOARD_MAX])
 
 
+## F 2026-12-17 (buses "stuck in the middle of the road"), on the real lane graph with a stalled car:
+##   1. a bus (any town car) that has stood KNOT_STILL s behind a car that never moves, with no red
+##      ahead and in view, drives through it (`knots_broken`), and not before: a queue is a queue;
+##   2. a bus sent to a stop that cannot get into the street's kerb lane does not stand in an inner
+##      lane: it gives the stop up (traffic.gd BUS_LANE_LAST).
+func _check_stuck(data: Dictionary, digest: PackedStringArray) -> void:
+	var map := Fakes.FlatMap.new()
+	root.add_child(map)
+	var g := LaneGraph.new(data["graph"], map)
+	var e := -1
+	for k in g.e_a.size():
+		if g.e_class[k] == 0 and g.e_lanes[k] >= 2 and g.e_len[k] > 160.0 and g.e_stops[k].is_empty() and not g.e_access[k]:
+			e = k
+			break
+	if e < 0:
+		problems.append("stuck bus: no long street with two lanes and no light")
+		return
+	var at := g.point_at(e, g.e_s0[e] + 70.0, 0.0)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 80.0
+	root.add_child(cam)
+	var basis := Basis(Vector3.UP, deg_to_rad(45.0)) * Basis(Vector3.RIGHT, deg_to_rad(-45.0))
+	cam.global_transform = Transform3D(basis, Vector3(at.x, 0.0, at.y) + basis.z * 80.0)
+	var t := Traffic.new()
+	root.add_child(t)
+	await t.setup(g, map, cam, {})
+	t.set_process(false)
+	t.set_physics_process(false)
+	t.spawning = false
+	t.player_on_road = false
+	t.player_pos = Vector3(at.x + 9000.0, 0.0, at.y)
+	var lane := g.e_lanes[e] - 1
+	var wall := t.add_car(e, lane, g.e_s0[e] + 70.0, 0, Color.WHITE)
+	wall.held = true
+	var bus := t.add_bus(e, lane, g.e_s0[e] + 40.0)
+	if wall == null or bus == null:
+		problems.append("stuck bus: no car or bus from the pools")
+		return
+	var early := false
+	var through := -1.0
+	var clock := 0.0
+	while clock < 100.0:
+		t._process(1.0 / 30.0)
+		clock += 1.0 / 30.0
+		if clock < Traffic.KNOT_STILL and bus.s > wall.s:
+			early = true
+		if through < 0.0 and bus.s > wall.s + 6.0 and bus.edge == e:
+			through = clock
+	if early:
+		problems.append("stuck bus: went through the car in front before %.0f s" % Traffic.KNOT_STILL)
+	if through < 0.0 or t.knots_broken < 1:
+		problems.append("stuck bus: still behind a stalled car after 100 s (knots broken %d)" % t.knots_broken)
+	# 2. a stop the bus cannot reach the kerb lane for.
+	for k in 6:
+		var side := t.add_car(e, lane, g.e_s0[e] + 108.0 + 9.0 * k, 0, Color.WHITE)
+		side.held = true
+	var inner := t.add_bus(e, 0, g.e_s0[e] + 95.0)
+	var line := g.e_s0[e] + 140.0
+	var seen_halting := false
+	t.send_to_stop(inner, e, line, g.distances_to(g.e_b[e], 400.0), 10.0, 0.9)
+	clock = 0.0
+	while clock < 40.0 and inner.edge == e:
+		t._process(1.0 / 30.0)
+		clock += 1.0 / 30.0
+		if inner.halting and inner.lane < g.e_lanes[e] - 1:
+			seen_halting = true
+	if seen_halting:
+		problems.append("stuck bus: stood at a stop in lane %d of %d" % [inner.lane, g.e_lanes[e]])
+	digest.append("a stalled car in view is driven through after %.0f s (%.0f s here), no stop stood in an inner lane" % [Traffic.KNOT_STILL, through])
+	for n: Node in [t, cam, map]:
+		n.free()
+
+
 ## Move the car to the Palm during a real bus race, with a water tow still pending.
 func _map_jump(graph: LaneGraph) -> void:
 	var game := JumpGame.new()
@@ -298,12 +373,12 @@ func _map_jump(graph: LaneGraph) -> void:
 	bus.in_conn = true
 	b._start_race(bus)
 	game.car.in_water = true
-	game._tow_wait = Main.TOW_DELAY
+	game.car.water_tow_wait = Main.TOW_DELAY
 	game._teleport_from_map(b._palm)
 	b._race_tick(Vector2(game.car.global_position.x, game.car.global_position.z), false)
 	if wallets.respect != 0 or bus.persistent or not b.race.is_empty():
 		problems.append("B-15 jumping to the Palm awards the night-bus race (+%d respect)" % wallets.respect)
-	if game.car.in_water or game._tow_wait >= 0.0:
+	if game.car.in_water or game.car.water_tow_wait >= 0.0:
 		problems.append("B-16 a successful map jump leaves the car sunk or the water tow armed")
 	for node: Node in [b.traffic, b, book, wallets, game.car, game.map, game]:
 		node.free()

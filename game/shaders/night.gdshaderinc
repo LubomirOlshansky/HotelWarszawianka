@@ -72,9 +72,11 @@ vec4 pool_bands(vec2 lm, vec2 frag, float soft, float wet) {
 	float band = min(dot(above, vec4(1.0)), 4.0);
 	float level = band < 0.5 ? 0.0 : (band < 1.5 ? POOL_LEVELS.x : (band < 2.5 ? POOL_LEVELS.y : (band < 3.5 ? POOL_LEVELS.z : POOL_LEVELS.w)));
 	// Dry (wet 0) the smooth pool is fuller and brighter, as bright as the bands' middle, so a
-	// dry street keeps its circles of light; wet (1) it is the reel's look (ADR-0029/0033).
+	// dry street keeps its circles of light; wet (1) the centre stays restrained (the reel's look,
+	// ADR-0029/0033) but the edge keeps half the dry curve's reach: a plain `fall` edge left the road
+	// between two lamps near-black in rain (lighting review 2026-12-13: ~8% of the dry pool).
 	float fall = smoothstep(0.03, 1.0, s);
-	float smooth_level = POOL_LEVELS.w * mix(sqrt(fall), fall * 0.8, wet);
+	float smooth_level = POOL_LEVELS.w * mix(sqrt(fall), mix(fall, sqrt(fall), 0.5) * 0.85, wet);
 	return vec4((lm.r * STREET_WARM_POOL + lm.g * LED) / max(s, 1e-4), mix(level, smooth_level, soft));
 }
 

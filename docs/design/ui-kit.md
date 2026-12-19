@@ -44,7 +44,8 @@ kept their own copy of those colours, though, and the edges had drifted:
 | `NEON_PINK` | `#ff4fd8` | brand: KEBAB FM, stars and respect, portrait rings, the title's glow |
 | `NEON_CYAN` | `#5fd4ff` | brand: the title's lines, photo mode's frame, sliders |
 
-The type sizes, in points, are `T_BANNER` 44, `T_CLOCK` 22, `T_TITLE` 17, `T_BODY` 15,
+The type sizes, in points, are `T_BANNER` 44, `T_CLOCK` 22, `T_HINT` 18 for moving tickers,
+`T_TITLE` 17, `T_BODY` 15,
 `T_SUB` 13 and `T_LABEL` 11. These are hud.gd's scale from loop 2e, now named in the kit.
 
 There are three corner sizes: `R_SMALL` 6 for chips, tiles and rows, `R_CARD` 12 for cards and
@@ -93,3 +94,73 @@ is 12, and a touch target is at least 44 pt.
 
 F decided on 2026-11-19 that the plates over the full map use the dark card too, the legend
 included, so there is no paper variant.
+
+## 6. Design system v2, "Night ticket" (F 2026-12-13)
+
+The plan, mock-ups and two Astra critique rounds are on F's plan page (the interface plan
+artifact) and in the project files under `ui-redesign/`. In short: hierarchy first, then text
+size, then behaviour, then identity. The November colours stay. Phase 1 adds these tokens and the
+font before any screen moves onto them. Each screen's own PR then swaps its literals and sizes.
+
+| Token | Value | Job |
+| --- | --- | --- |
+| `ALERT_TEXT` | `#ff8094` | alert words on a card (the saturated `ALERT` stays for fills and icons) |
+| `POLICE_TEXT` | `#8fb0ff` | police words on a card |
+| `ON_ALERT` | `#1a1622` | text on an `ALERT` fill: dark ink, never white |
+| `RAIL` / `CUT` | 2 pt / 9 pt | the ticket: a pink to cyan rail on top and one clipped corner, only on mission, call, offer and reward cards |
+| `NAV_TIP` | `#ffbf47` | the turn tip at a street entrance |
+| `NAV_CAR` | `#ff4f6d` | the car's arrow on the minimap |
+
+The route's `NAV_AMBER` `#ffb83e`, `NAV_OUTLINE` `#211b29` and `NAV_WHITE` come with the
+navigation PR (#1566), which owns them.
+
+Type in points: `T_META` 14 is the floor for any reading text. `T_LABEL` 11 stays only for caps
+labels of one to three words. `T_NAME` 17 is for item and place names, `T_HINT` 18 for anything
+read while driving, `T_SCREEN` 20 for screen titles and `T_SPEED` 26 for the speed.
+
+Geometry in points: `HIT_MIN` 44 is the smallest hit area, a button is `BUTTON_H` 48 and the one
+main action is `PRIMARY_H` 52.
+
+Layout rules in v2 (F 18 Dec, after the build 21 playtest):
+
+- A screen that is a menu of actions (the phone's home, Pause) is one page on every supported phone
+  (iPhone 11 landscape, 393 pt safe height, and up): its main buttons are always in view, never
+  behind a scroll. When rows crowd it, the screen gives way in a fixed order it owns (the phone:
+  lower app tiles down to `HIT_MIN`, a shorter SMS, the home bar (a tap outside, the phone button
+  and Back replace it), another friend's missed call folding into a CALL BACK chip in the title's
+  place, a one-line SMS, and last the next suggestion; work under way never gives way). Under the
+  STORY ticket there is one row: work under way, or else the next suggestion (Kebabulo plan E);
+  the chapter's own missed call is a mark on the STORY kicker. Supported down to the 339 pt mini. Long reading (a call's words, How to Play) may scroll; actions may not.
+  A give-way step is taken only for want of room, and a continuous step (tile height) takes back
+  what a later whole-line step freed, so no room is left empty. `check_phone_hub` `_one_page`
+  asserts both.
+- A layout decision that reads minimum sizes (fit, give way, clamp) calls `UiKit.layout_now(top)`
+  first. Godot sorts containers on a deferred call and a wrapped Label reshapes only when asked, so
+  measured right after building, wrapped text reports the height of a narrower box (the phone's SMS
+  read 3 lines where 2 fit).
+- A button in a row (a card's TAKE and NOT NOW) keeps the share of the row the row gives it while
+  its words change: relabelling one (a countdown) lays the row out again, so it never falls back to
+  its minimum. `check_hud` `_check_order_take` asserts it through a countdown and a stop-start.
+- The D-pad moves along a row of tiles by explicit neighbours, not the nearest edge.
+
+Colour rules in v2:
+
+- Solid gold is the one primary action in the current decision. A gold outline or tint marks the
+  selected object, row or tab. Titles, money, prices and distances are ink.
+- Amber with the dark casing is navigation only.
+- A meaning colour always comes with a symbol: ! alert, ✓ done, ◆ police, ⏱ heat.
+- Text never sits on glass over the city. Navigation's outlined street names are the one
+  exception (F rejected a plate, 13 Dec).
+
+The UI font is IBM Plex Sans (OFL) in `game/fonts/ui/` with its licence. It has every Polish and
+Ukrainian letter. Read it with `UiKit.font_for(weight)` and measure text only with
+`UiKit.measure_text`, so a layout measures what it draws. It must stay out of `addons/`, because
+`addons/autopilot` is left out of every export. Pixelify Sans is planned only for short caps
+titles and the big speed number, never for numbers inside text (its 5 reads as S).
+`tools/check_ui_kit.py` checks the tokens, the font files, licence, import, letters and export
+filter.
+
+The ticket is drawn by `UiKit.draw_ticket(ci, size, pt, rail, fill)` from the card's own draw
+callback. The title screen (title.gd `_draw_card`) is the first user: the reel logo, a tip card
+with the topic's picture (tips.json `kind`, `icon`), and one bar that fills while the city loads
+and turns into the gold button.

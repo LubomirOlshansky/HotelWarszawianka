@@ -24,6 +24,9 @@ extends SceneTree
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
 const Hud := preload("res://scripts/hud.gd")
+const FullMap := preload("res://scripts/full_map.gd")
+const MapArt := preload("res://scripts/map_art.gd")
+const Settings := preload("res://scripts/settings.gd")
 const StoryQuests := preload("res://scripts/story_quests.gd")
 const MainLine := preload("res://scripts/main_line.gd")
 const Main := preload("res://scripts/main.gd")
@@ -199,6 +202,9 @@ func _hud() -> void:
 	await process_frame
 	hud.setup_minimap({"areas": [], "roads": [{"p": [-200.0, 0.0, 200.0, 0.0], "k": "primary", "w": 12.0}],
 			"bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
+	var settings := Settings.new()
+	settings.path = "user://map_look_check.cfg"
+	hud.bind_map_settings(settings)
 	await process_frame
 	await process_frame
 	var markers: MapMarkers = hud.markers
@@ -282,6 +288,38 @@ func _hud() -> void:
 	await process_frame
 	var fm: Control = hud.full_map
 	_expect(fm != null and is_same(fm.get("markers"), markers), "the full map reads the HUD's registry")
+	_expect(not settings.map_night, "a fresh map starts on paper")
+	_check_look(hud, false)
+	# Unchosen (audit 13 Dec): the lamps darken the minimap as before; the full map stays light.
+	hud.set_clock_night(1.0)
+	_expect(is_equal_approx(float(hud.get("_night")), 1.0) and not bool(fm.get("night_look")),
+			"no look chosen: the minimap follows the lamps, the full map stays light")
+	hud.set_clock_night(0.0)
+	_check_look(hud, false)
+	paused = true
+	fm._looks[1].pressed.emit()
+	await create_timer(0.35).timeout
+	_check_look(hud, true)
+	var loaded := Settings.new()
+	loaded.path = settings.path
+	loaded.load_file()
+	_expect(settings.last_save_ok and loaded.map_night and loaded.map_look_chosen, "night survives a settings round trip")
+	hud.set_clock_night(0.0)
+	_expect(is_equal_approx(float(hud.get("_night")), 1.0), "a chosen night look ignores the lamps")
+	fm._looks[0].pressed.emit()
+	loaded.load_file()
+	_expect(not loaded.map_night and loaded.map_look_chosen, "day survives a settings round trip")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.path))
+	await create_timer(0.35).timeout
+	_check_look(hud, false)
+	# F 2026-12-17: the snowflake on the map flips Lato / Zima and tells main.gd.
+	var winters: Array = []
+	fm.season_toggled.connect(func(w: bool) -> void: winters.append(w))
+	fm._season_icon.pressed.emit()
+	_expect(winters == [true] and bool(fm.get("winter_on")), "the map's snowflake asks for winter")
+	fm._season_icon.pressed.emit()
+	_expect(winters == [true, false] and not bool(fm.get("winter_on")), "the snowflake again asks for summer")
+	paused = false
 	markers.put_all("jobs", [{"layer": L.JOB, "at": Vector2(70, 0), "colour": Color.ORANGE}])
 	_expect(fm != null and (fm.get("markers") as MapMarkers).marks_of(L.JOB)["at"] == PackedVector2Array([Vector2(70, 0)]),
 			"a write while the map is open is what it draws next (no copy)")
@@ -329,6 +367,23 @@ func _hud() -> void:
 	_hud_done = true
 
 
+## The pause must allow the full map's fade to finish. Check the materials actually drawn.
+func _check_look(hud: Hud, night: bool) -> void:
+	var fm := hud.full_map as FullMap
+	var weight := 1.0 if night else 0.0
+	for layer: Node2D in [hud._mini_content, fm._land, fm._content]:
+		var mat := layer.material as ShaderMaterial
+		_expect(mat != null and mat.get_shader_parameter("night") == weight,
+				"%s night weight should be %s" % [layer.get_path(), weight])
+	_expect(fm._paper.color.is_equal_approx(MapArt.OFF_MAP_NIGHT if night else MapArt.OFF_MAP), "paper follows the map setting")
+	var ink := fm._place_ink().srgb_to_linear().get_luminance()
+	var rim := fm._place_outline().srgb_to_linear().get_luminance()
+	_expect(ink > rim if night else ink < rim, "place name and outline reverse on night paper")
+	if night:
+		var land := MapArt.LAND_NIGHT.srgb_to_linear().get_luminance()
+		_expect((ink + 0.05) / (land + 0.05) >= 4.5, "night names need 4.5:1 contrast against land")
+
+
 ## A ground chapter keeps focus in the helicopter even though its destination is filtered out.
 func _passive_pin_during_flight(hud: CanvasLayer, world: Node) -> void:
 	var game := Main.new()
@@ -360,6 +415,33 @@ func _passive_pin_during_flight(hud: CanvasLayer, world: Node) -> void:
 	hud.set_quest_focus(false)
 	game._show_target()
 	_expect(hud.markers.where(MapMarkers.ACTIVE_TARGET) == pin, "free flight shows the tracked pin again after the chapter")
+	# One actual target update for the 265 m door with a 343 m road.
+	var arrow_was := Main.Access.arrow
+	Main.Access.arrow = Main.Access.ARROW_ROUTE
+	game.flying = false
+	game.car = Main.Car.new()
+	world.add_child(game.car)
+	game.car.set_physics_process(false)
+	chapter.hud = hud
+	chapter.phase = Activity.Phase.RUN
+	chapter._target = game.car.global_position + Vector3.FORWARD * 265.0
+	var route := preload("res://scripts/target_route.gd").new(hud)
+	game.add_child(route)
+	game._show_target()
+	route._measured_leg = hud.markers.target_generation
+	route._measured_goal = hud.markers.destination
+	route.road_m = 342.6
+	route._to_hud(hud.minimap_car(), hud.markers.destination, 0.0)
+	chapter.status("Door", "", "265 m", ["", ""], 0.0)
+	_expect(hud._target_label == "343 m" and hud._status_distance.text == "343 m" and hud.status_now().distance == "343 m",
+			"pointer, mission and Pause must use the same measured distance")
+	chapter._target += Vector3.FORWARD * 10.0
+	chapter.status("Next", "", "275 m", ["", ""], 0.0)
+	game._show_target()
+	_expect(hud._target_label == "275 m" and hud.status_now().distance == "275 m", "handover uses current proximity")
+	chapter.hide_status()
+	Main.Access.arrow = arrow_was
+	game.car.free()
 	game.view.free()
 	game.free()
 

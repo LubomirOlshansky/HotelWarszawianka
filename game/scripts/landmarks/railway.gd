@@ -766,7 +766,7 @@ const POW_MOUTH_H := 6.4                       # map_builder RAIL_MOUTH
 const POW_CLAD := Color("#a3a49f")
 const POW_SIGN := Color("#24489a")
 const POW_NEON := Color(1.0, 0.82, 0.22)   # the round pavilion's yellow tube letters
-const POW_BLUE := Color(0.2, 0.5, 1.0)     # the upper pavilion's letters over the doors
+const POW_BLUE := Color("#3380ff")         # the upper pavilion's letters over the doors
 # The round pavilion remodelled from 3D Tiles, Mapillary, Street View and F's photos (2026-12-11):
 # razor-thin silver-white knife edge, smooth dark weathered roofing dish (no radial spokes),
 # rooftop drain & technical core, NW concrete embankment wing & stair, two-tone channel letters
@@ -1007,6 +1007,12 @@ func _pow_portal() -> void:
 		var y: float = deck + (head - deck) * (k + 1) / steps
 		var o := 1.2 + (steps - 1 - k) * run
 		_lbox(pm, o + run * 0.5, 1.0, run * 0.5, deck, y, POW_GRANITE.darkened(0.08 if k % 2 == 0 else 0.0), M_STONE)
+	# A pair of bars on the front and underside of the lip above the stair landing.
+	_mode = M_LAMP
+	for u: float in [pm - 0.52, pm + 0.52]:
+		_soffit(_rect(u, 1.28, 0.41, 0.07), band - 0.41, POW_CUT_LIGHT)
+		_wall(_w(u - 0.41, 1.36), _w(u + 0.41, 1.36), band - 0.41, band - 0.26, _b, POW_CUT_LIGHT)
+	_mode = M_STONE
 
 
 func _pow_upper(f: Array) -> void:
@@ -1058,7 +1064,8 @@ func _pow_upper(f: Array) -> void:
 			var p1 := a.lerp(b, float(k + 1) / n)
 			var t0 := g + _pow_roof(l0.x, l0.y, hu, hv) - 0.2
 			var t1 := g + _pow_roof(l1.x, l1.y, hu, hv) - 0.2
-			_mode = M_PAVILION
+			# Profile: glass_lantern. The shared amber hall glass is the closest tone to #ffe2af.
+			_mode = M_PAVILION + 0.75
 			_quad(Vector3(p0.x, g, p0.y), Vector3(p1.x, g, p1.y), Vector3(p1.x, t1, p1.y), Vector3(p0.x, t0, p0.y), nrm, POW_GLASS,
 					Vector2(0.0, 0.0), Vector2(1.8, 0.0), Vector2(1.8, t1 - g), Vector2(0.0, t0 - g), maxf(t0, t1) - g)
 			_mode = M_STONE
@@ -1385,6 +1392,9 @@ func _pow_front(c: Vector2, g: float) -> void:
 	var nee := Vector2(-ne.y, ne.x)
 	var wing_p := c + ne * (POW_DRUM_R + 1.1)
 	_pow_box(wing_p, ne, 1.05, 1.15, g, g + 3.05, POW_GLASS.darkened(0.08), POW_DARK, M_PAVILION)
+	# Code review 13 Dec: the glazed wing stands outside the drum's collider, so it stops a car too.
+	_collide(PackedVector2Array([wing_p + ne * 1.15 + nee * 1.15, wing_p + ne * 1.15 - nee * 1.15,
+			wing_p - ne * 1.15 - nee * 1.15, wing_p - ne * 1.15 + nee * 1.15]))
 	_pow_box(wing_p + ne * 1.06, ne, 0.04, 1.18, g, g + 0.35, POW_DARK, POW_DARK)
 	_pow_box(wing_p + ne * 1.06, ne, 0.04, 1.18, g + 2.85, g + 3.08, POW_DARK, POW_DARK)
 	for s: float in [-1.0, 0.0, 1.0]:

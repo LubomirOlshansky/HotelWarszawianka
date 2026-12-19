@@ -15,8 +15,11 @@ extends SceneTree
 ## (Sport to 1, Cruise to the default, Grounded to Realnie, the sensitivity's offset halved). Deletes its scratch files.
 ##   godot --headless --path game --script res://tools/check_settings.gd
 
+const Lang := preload("res://scripts/lang.gd")
+const Gamepad := preload("res://scripts/gamepad.gd")
 const Main := preload("res://scripts/main.gd")
 const Settings := preload("res://scripts/settings.gd")
+const Access := preload("res://scripts/access.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const SettingsPanel := preload("res://scripts/settings_panel.gd")
@@ -27,6 +30,12 @@ const SCRATCH_OLD := "user://settings_check_old.cfg"
 
 func _initialize() -> void:
 	var ok := true
+	# TD-19: the nav hints row's words come from dialogue.json group "settings", never code.
+	for key in ["nav_hints", "nav_quiet", "nav_balanced", "nav_clear"]:
+		var w: Array = preload("res://scripts/dialogue.gd").words("settings", key)
+		if w.size() != 2 or str(w[0]) == key or str(w[1]) == key:
+			print("  settings: dialogue.json group settings has no words for %s" % key)
+			ok = false
 	var fresh := Settings.new()
 	fresh.path = "user://settings_check_missing.cfg"
 	fresh.load_file()
@@ -36,7 +45,8 @@ func _initialize() -> void:
 			and not fresh.text_large and not fresh.calm and not fresh.color_safe and fresh.vibration and fresh.stop_assist \
 			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_RISING \
 			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT and fresh.arrow == 0 \
-			and fresh.rivals == 1 and int(fresh.player_defaults()["rivals"]) == 1
+			and fresh.rivals == 1 and int(fresh.player_defaults()["rivals"]) == 1 \
+			and fresh.nav_hints == Access.Hints.BALANCED
 	print("defaults from a missing file: %s (%s)" % ["OK" if defaults else "WRONG", fresh.summary()])
 	ok = ok and defaults
 
@@ -118,18 +128,21 @@ func _initialize() -> void:
 	a.left_handed = true
 	a.auto_pour = true
 	a.arrow = 2  # the mission arrow off by choice (Trasa, the road route, is the default; 2026-12-03)
+	a.nav_hints = Access.Hints.CLEAR
 	a.lane_assist = true  # on by choice (off is the default since 2026-12-03, PT-81) survives the round trip
 	a.pads = Settings.PADS_ARROWS  # the arrows by choice (the slider is the default since 2026-11-14) survive
 	a.view = 40.0
 	a.pitch = 50.0
 	a.camera_view = 2
 	a.rivals = 2  # Ostro (race-difficulty.md) survives the round trip
+	a.season = 1  # Zima by choice (Lato is the default, F 2026-12-14) survives the round trip
 	a.save()
 	var b := Settings.new()
 	b.path = SCRATCH
 	b.load_file()
 	var same := a.summary() == b.summary() and b.classic_follow == a.classic_follow and b.view == 40.0 and b.pitch == 50.0 and b.camera_view == 2 \
-			and b.lane_assist and b.pads == Settings.PADS_ARROWS and b.collide == 3 and not b.soft_fences and b.grade == 1 and b.auto_pour and b.arrow == 2 and b.rivals == 2
+			and b.lane_assist and b.pads == Settings.PADS_ARROWS and b.collide == 3 and not b.soft_fences and b.grade == 1 and b.auto_pour and b.arrow == 2 and b.rivals == 2 and b.season == 1 \
+			and b.nav_hints == Access.Hints.CLEAR
 	# The rivals level (race-difficulty.md): a value out of range loads clamped.
 	var bad := ConfigFile.new()
 	bad.set_value("game", "rivals", 9)
@@ -174,6 +187,7 @@ func _initialize() -> void:
 	var cfg_pd := ConfigFile.new()
 	cfg_pd.set_value("controls", "pads", Settings.PADS_ARROWS)
 	cfg_pd.set_value("game", "lane_assist_default", 1)
+	cfg_pd.set_value("access", "arrow", Access.ARROW_DIRECTION)
 	cfg_pd.save(SCRATCH_OLD)
 	var pd := Settings.new()
 	pd.path = SCRATCH_OLD
@@ -181,6 +195,9 @@ func _initialize() -> void:
 	var pd_ok := pd.pads == Settings.PADS_SLIDER
 	print("a 2026-11-13 save's pads: %s (pads %d)" % ["OK" if pd_ok else "WRONG", pd.pads])
 	ok = ok and pd_ok
+	var hints_ok := pd.arrow == Access.ARROW_DIRECTION and pd.nav_hints == Access.Hints.BALANCED
+	print("older Direction setting loads with Balanced hints: %s" % ("OK" if hints_ok else "WRONG"))
+	ok = ok and hints_ok
 	# F (2026-11-07): a hand-edited angle that isn't one of the choices loads as the default.
 	var cfg_p := ConfigFile.new()
 	cfg_p.set_value("display", "pitch", 33.0)
@@ -280,6 +297,9 @@ func _initialize() -> void:
 	await process_frame
 	ok = _restore_defaults() and ok
 	ok = await _check_retap() and ok
+	ok = await _check_confirms() and ok
+	ok = await _check_howto() and ok
+	ok = _check_padel_3d() and ok
 	print("settings: %s" % ("OK" if ok else "PROBLEM"))
 	quit(0 if ok else 1)
 
@@ -384,6 +404,7 @@ func _restore_defaults() -> bool:
 	var settings := CountingSettings.new()
 	settings.quality = Tiers.LOW
 	settings.character = 1.0
+	settings.nav_hints = Access.Hints.QUIET
 	game.settings = settings
 	game.top_down = game.fcam.set_mode(Main.FollowCamera.VIEW_TOP_DOWN)
 	settings.camera_view = Main.FollowCamera.VIEW_TOP_DOWN
@@ -403,7 +424,8 @@ func _restore_defaults() -> bool:
 	game._on_setting("defaults", 1)
 	var ok := settings.writes == 1 and game.blips == 1 and settings.quality == Settings.AUTO \
 			and not game.top_down and settings.camera_view == Settings.new().camera_view \
-			and is_equal_approx(settings.character, Settings.CHARACTER_DEFAULT)
+			and is_equal_approx(settings.character, Settings.CHARACTER_DEFAULT) \
+			and settings.nav_hints == Access.Hints.BALANCED and Access.nav_hints == Access.Hints.BALANCED
 	if not ok:
 		print("A27 Restore Defaults called save %d times and played %d blips" % [settings.writes, game.blips])
 	if settings.grade != Settings.new().grade or game.tod.grade != "moon":
@@ -476,6 +498,132 @@ func _check_retap() -> bool:
 	return good
 
 
+## Onboarding phase 2 (13 Dec, P3): JAK GRAĆ? opens from the first tab, its sections fit the controls
+## in use (Classic's GAS, arrows vs slider, Point's finger, keys, the pad) in both languages, and its
+## tips buttons ask "tips" off / on and "tips_replay" (first10.gd acts on them).
+func _check_howto() -> bool:
+	var good := true
+	for c: Array in [[1, true, true, false, false, "GAS"], [1, false, true, false, false, "Slide"], [0, false, true, false, false, "finger"],
+			[1, true, false, false, true, "W is gas"], [1, true, false, true, false, "Left stick"]]:
+		var secs: Array = SettingsPanel.howto_sections(c[0], c[1], c[2], c[3], c[4])
+		var all := ""
+		for sec: Array in secs:
+			for line: Array in sec:
+				good = good and line.size() == 2 and str(line[0]) != "" and str(line[1]) != "" and str(line[1]).length() <= 90
+				all += str(line[1]) + " "
+		good = good and secs.size() == 4 and all.contains(str(c[5])) and all.contains("QUESTS") and all.contains("HELI")
+	var vp := SubViewport.new()
+	vp.size = Vector2i(2532, 1170)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var panel: Control = SettingsPanel.new()
+	panel.pt = 3.0
+	vp.add_child(panel)
+	panel.open({"controls": 1, "follow": true, "pads": 1})
+	await process_frame
+	var on := [true]
+	panel.tips_on = func() -> bool: return on[0]
+	var asked := []
+	panel.changed.connect(func(k: String, v: Variant) -> void: asked.append([k, v]))
+	panel.set_page("general")
+	await process_frame
+	var b: Button = panel.find_child("howto", true, false)
+	good = good and b != null and b.is_visible_in_tree()
+	if b != null:
+		b.pressed.emit()
+	await process_frame
+	good = good and panel.page() == "howto"
+	var toggle: Button = panel.find_child("tips_toggle", true, false)
+	if toggle != null:
+		toggle.pressed.emit()
+	good = good and int(panel._lit.get("tips_row", -1)) == 0  # K17-5: General's tips switch follows How to Play
+	var replay: Button = panel.find_child("tips_replay", true, false)
+	if replay != null:
+		replay.pressed.emit()
+	good = good and asked == [["tips", 0], ["tips_replay", 1]]
+	panel.open({"controls": 1, "pads": 1})  # replay closes the card
+	var old_lang := Lang.code
+	var old_pad := Gamepad.last_pad
+	for pad: bool in [true, false]:
+		Lang.code = Lang.EN if pad else Lang.PL
+		Gamepad.last_pad = Gamepad.last_other + int(pad)
+		var state := {"controls": 0 if pad else 1, "pads": 0, "follow": true}
+		panel.rebuild(state)
+		await process_frame
+		for reopen: bool in [false, true]:
+			if reopen:
+				panel.close()
+				panel.open(state)
+				await process_frame
+			var scroll := panel._howto.get_parent() as ScrollContainer
+			var words := SettingsPanel.howto_word("pad_point" if pad else ("gas" if DisplayServer.is_touchscreen_available() else "keys"))
+			var line := panel._howto.get_child(1) as Label
+			good = good and panel.page() == "howto" and line.is_visible_in_tree() and line.text == Lang.pick(words[0], words[1])
+			good = good and panel._howto.find_children("tips_replay", "Button", true, false).size() == 1
+			good = good and scroll.scroll_vertical == 0 and (not pad or panel.focus_target().has_focus())
+			scroll.scroll_vertical = 100
+	Lang.code = old_lang
+	Gamepad.last_pad = old_pad
+	print("how to play: %s (page %s, asked %s)" % ["OK" if good else "WRONG", panel.page(), asked])
+	vp.queue_free()
+	await process_frame
+	return good
+
+
+## UI-F01/F02/F03 (13 Dec): the two-tap NOWA GRA and PRZYWRÓĆ DOMYŚLNE never stay armed past a
+## close or a rebuild (a language change), an old 4 s timer never disarms a newer arm, and a new
+## game that fails leaves the panel open with the reason and the button back to NOWA GRA.
+func _check_confirms() -> bool:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(2532, 1170)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var panel: Control = SettingsPanel.new()
+	panel.pt = 3.0
+	vp.add_child(panel)
+	var state := {"controls": 1, "follow": true, "traffic": 1, "quality": 0, "auto": "High", "master": 1.0, "music": 1.0,
+			"effects": 1.0, "fps": 0, "weather": 0, "time": 0}
+	panel.open(state)
+	await process_frame
+	var asked := []
+	panel.changed.connect(func(k: String, v: Variant) -> void: asked.append(k))
+	var ng: Button = panel._new_game_button
+	var df: Button = panel._defaults_button
+	var problems: Array[String] = []
+	ng.pressed.emit()
+	panel.close()
+	panel.open(state)
+	ng.pressed.emit()
+	if asked.has("new_game") or not panel._new_game_armed:
+		problems.append("NOWA GRA armed before a close still wiped on the first tap after it")
+	panel.close()
+	panel.open(state)
+	df.pressed.emit()
+	panel.rebuild(state)
+	await process_frame
+	if panel._defaults_armed:
+		problems.append("PRZYWRÓĆ DOMYŚLNE stays armed after a rebuild")
+	ng = panel._new_game_button
+	ng.pressed.emit()
+	panel.set_tab(panel._tab + 1 if panel._tab == 0 else 0)
+	if panel._new_game_armed:
+		problems.append("NOWA GRA stays armed on another page")
+	panel.set_tab(0 if panel._tab != 0 else 1)
+	ng = panel._new_game_button
+	ng.pressed.emit()
+	panel._disarm_new_game(panel._confirm_gen - 1)  # a stale timer from an older arm
+	if not panel._new_game_armed:
+		problems.append("an old arm's timer disarmed the new one")
+	ng.pressed.emit()
+	panel.new_game_failed()  # main.gd calls this when the save could not be wiped
+	if not asked.has("new_game") or not panel.visible or panel._new_game_armed:
+		problems.append("a failed new game: asked %s, panel visible %s, armed %s" % [asked, panel.visible, panel._new_game_armed])
+	print("settings confirms: %s%s" % ["OK" if problems.is_empty() else "WRONG", "" if problems.is_empty() else " " + str(problems)])
+	vp.queue_free()
+	await process_frame
+	return problems.is_empty()
+
+
 class CountingSettings extends Settings:
 	var writes := 0
 
@@ -494,3 +642,39 @@ class DefaultsGame extends Main:
 
 	func _apply_extras() -> void:
 		pass
+
+
+## 3D padel for Saturday's testers (release, 2026-12-18): a missing file is Auto; the old on/off key's
+## on still means on and its off (the old default) loads as Auto; Auto, off and on round-trip; Auto
+## offers the 3D court from High graphics up and keeps the pixel match alone on Low and Medium.
+func _check_padel_3d() -> bool:
+	const Door := preload("res://scripts/padel_door.gd")
+	var good := true
+	var fresh := Settings.new()
+	fresh.path = "user://settings_check_missing.cfg"
+	fresh.load_file()
+	if fresh.padel_3d != Settings.AUTO:
+		print("  padel 3D: a missing file gives %d, not Auto" % fresh.padel_3d)
+		good = false
+	for c: Array in [[{"padel_3d": true}, 1], [{"padel_3d": false}, Settings.AUTO], [{"padel_3d_mode": 0}, 0],
+			[{"padel_3d_mode": 1}, 1], [{"padel_3d_mode": Settings.AUTO}, Settings.AUTO], [{"padel_3d_mode": 7}, 1]]:
+		var cfg := ConfigFile.new()
+		for k: String in (c[0] as Dictionary):
+			cfg.set_value("debug", k, c[0][k])
+		cfg.save(SCRATCH_OLD)
+		var s := Settings.new()
+		s.path = SCRATCH_OLD
+		s.load_file()
+		if s.padel_3d != int(c[1]):
+			print("  padel 3D: %s loads as %d, wanted %d" % [c[0], s.padel_3d, c[1]])
+			good = false
+	if FileAccess.file_exists(SCRATCH_OLD):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_OLD))
+	for q in range(Tiers.NAMES.size()):
+		if Door.offers_3d(Settings.AUTO, q) != (q >= Door.AUTO_3D_FROM) or Door.offers_3d(0, q) or not Door.offers_3d(1, q):
+			print("  padel 3D: graphics level %s offers the wrong courts" % Tiers.NAMES[q])
+			good = false
+	if SettingsPanel.AUTO_OFF_ON.size() != 3:
+		print("  padel 3D: the switch is not Auto, Off, On")
+		good = false
+	return good

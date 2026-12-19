@@ -75,57 +75,84 @@ func clear() -> void:
 	_dist = PackedFloat32Array()
 	_ends = {}
 	points = PackedVector2Array()
+	ids = PackedInt32Array()
 
 
 func active() -> bool:
 	return _node >= 0
 
 
+## Where the line ends (the ring it was asked for; INF: the lane point). Lets a caller check that the
+## line is for its own goal before it trusts `road_left`.
+func goal_tail() -> Vector2:
+	return _tail
+
+
 ## Walks the line again from the car every REFRESH s; true when `points` changed (send it to the hud).
-func update(car_at: Vector2, heading: Vector2, dt: float) -> bool:
+func update(car_at: Vector2, heading: Vector2, dt: float, height := INF) -> bool:
 	if _node < 0:
 		return false
 	_t += dt
 	if _t < REFRESH:
 		return false
 	_t = 0.0
-	points = candidate(car_at, heading)
+	points = candidate(car_at, heading, height)
 	return true
 
 
 ## The line from the car now (no timer, no search): from the lane the car is on, looked for first a
 ## lane running along `heading` (the road arrow, 2026-12-03: a re-plan starts on the lane in the
 ## travel direction, never the one the other way), then AHEAD m on, then round the car.
-func candidate(car_at: Vector2, heading: Vector2) -> PackedVector2Array:
-	var hit: Array = []
-	heading = heading.normalized()
-	if heading != Vector2.ZERO:
-		hit = graph.snap(car_at, SNAP, heading, true)
-		if hit.is_empty():
-			hit = graph.snap(car_at + heading * AHEAD, SNAP, heading, true)
+func candidate(car_at: Vector2, heading: Vector2, height := INF) -> PackedVector2Array:
+	var hit := snap_car(car_at, heading, height)
 	if hit.is_empty():
-		hit = graph.snap(car_at, SNAP * 1.5, Vector2.ZERO, true)
-	if hit.is_empty():
-		# Off the roads (a plaza, the helicopter's landing): the straight line to the goal.
+		# Off the roads: leave the line at the car until there is a lane to follow.
 		return from_lane(-1, 0.0, PackedVector2Array([car_at]))
 	return from_lane(int(hit[0]), float(hit[2]))
 
 
+## The lane point under the car (the lookup `candidate` uses), or empty off the roads.
+func snap_car(car_at: Vector2, heading: Vector2, height := INF) -> Array:
+	var hit: Array = []
+	heading = heading.normalized()
+	if heading != Vector2.ZERO:
+		hit = graph.snap(car_at, SNAP, heading, true, false, false, false, height)
+		if hit.is_empty():
+			hit = graph.snap(car_at + heading * AHEAD, SNAP, heading, true, false, false, false, height)
+	if hit.is_empty():
+		hit = graph.snap(car_at, SNAP * 1.5, Vector2.ZERO, true, false, false, false, height)
+	return hit
+
+
+## The road metres left to the goal from where the car is (INF: no route, or the car is off the
+## roads). The drop rules measure progress by this, not by the straight line: a one-way detour
+## that leads away from the door in a straight line is still progress (PT-87).
+func road_left(car_at: Vector2, heading: Vector2) -> float:
+	if _node < 0:
+		return INF
+	var hit := snap_car(car_at, heading)
+	if hit.is_empty():
+		return INF
+	return remaining(int(hit[0]), float(hit[2]))
+
+
 ## The line from lane point (e, s) (e -1: none) after the points `lead` (the car's spot off the
 ## roads), to the goal; `ids` gets each point's edge.
-## `uturn`: walk's cost of turning back (a walk that loops is made again without it).
-func from_lane(e: int, s: float, lead := PackedVector2Array(), uturn := 0.0) -> PackedVector2Array:
+## `uturn`: walk's cost of turning back (a walk that loops is made again without it). A supplied
+## `clear_link` checks the tail from the actual endpoint. Without it only a completed walk can use
+## the caller's planned tail.
+func from_lane(e: int, s: float, lead := PackedVector2Array(), uturn := 0.0, clear_link := Callable()) -> PackedVector2Array:
 	var out := lead.duplicate()
 	ids = PackedInt32Array()
-	for k in lead.size():
-		ids.append(-1)
-	if e >= 0 and not walk(e, s, out, ids, uturn) and uturn > 0.0:
-		out = lead.duplicate()
-		ids = PackedInt32Array()
-		for k in lead.size():
-			ids.append(-1)
-		walk(e, s, out, ids)
-	if _tail != Vector2.INF:
+	ids.resize(lead.size())
+	ids.fill(-1)
+	var reached := e >= 0 and walk(e, s, out, ids, uturn)
+	if not reached and e >= 0 and uturn > 0.0:
+		out.resize(lead.size())
+		ids.resize(lead.size())
+		reached = walk(e, s, out, ids)
+	if _tail.is_finite() and not out.is_empty() and out[-1] != _tail \
+			and (bool(clear_link.call(out[-1], _tail)) if clear_link.is_valid() else reached):
 		out.append(_tail)
 		ids.append(-1)
 	return out

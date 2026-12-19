@@ -186,148 +186,477 @@ func _build_trojca(_site: Dictionary) -> void:
 
 # --- Filharmonia Narodowa and Teatr Polski ----------------------------------------------------
 
-## The Church of the Holy Cross (Kościół Świętego Krzyża; Bellotti's baroque facade, 1679-1696) on
-## Krakowskie Przedmieście: the nave stays LoD2's (a kept skin); the model adds the street
-## front, a central block with four giant columns and statues on the entablature, an upper
-## storey and a pediment, between two square towers with belfries and copper onion helms
-## with lanterns and crosses. Spec docs/landmarks/specs/krzyz.md.
-## Frame: origin at the front's south end on the outline, u north along the front (31 m),
-## +v out of it to the street (east); the towers reach back to v -8.7.
-const KRZYZ := Vector2(-456.1, -510.0)
-const KRZYZ_AXIS := Vector2(-0.323, -0.946)
-const KRZYZ_MID := 15.65
-const KRZYZ_WALL := Color("#eee7d3")   # F's photo T09-02: whiter than first guessed
-const KRZYZ_TRIM := Color("#f1ebdc")
-const KRZYZ_BASE := Color("#bdb39c")
-const KRZYZ_COPPER := Color("#5a8a78")
-const KRZYZ_GOLD := Color("#c9a24a")
-const KRZYZ_DOOR := Color("#3a3d40")
-const KRZYZ_DOOR_WOOD := Color("#6e4228")   # photo 2: the oak doors
-const KRZYZ_PORTAL := Color("#b9ad94")     # the portal columns (photo 1: grey stone)
-const KRZYZ_BLACK := Color("#1f2226")      # the Sursum corda plinth
-const KRZYZ_BRONZE := Color("#3d3f3b")
+## The Church of the Holy Cross (Kościół Świętego Krzyża; Józef Szymon Bellotti, 1679-1696,
+## rebuilt after 1944) on Krakowskie Przedmieście: the whole cruciform church as one L3 model
+## replacing the LoD2 mass (SKINS `"model": true`). Rebuilt 2026-12-14 from Google 3D Tiles
+## (refs/swkrzyz13/3dtiles/, refs/kp_f/3dtiles/) and Street View (refs/swkrzyz13/streetview/),
+## spec docs/landmarks/specs/krzyz.md:
+## - two massive 3-stage square towers (u 0..9.0 and 30.8..39.8, cornice 33.5 m) crowned by fat,
+##   bright verdigris-green baroque copper helms (skirt, chamfered arched lantern, overhanging
+##   cornice, bulbous ogee bell with 4 oculi, upper collar and small bell, spire, gilt ball and
+##   cross to 57.8 m);
+## - a recessed 2-storey cream-white baroque east facade (u 9.0..30.8) with paired giant pilasters,
+##   central Corinthian portal, flanking statue niches, large arched upper window, triangular
+##   pediment and stepped baroque attic with gilt cross (no dome between the towers);
+## - street-level stone terrace with balustrade, side stairs, central black rusticated "SVRSUM
+##   CORDA" lower-church portal with oak doors and the bronze Christ carrying the cross on top;
+## - cruciform nave (two-pitch roof), hipped transepts and hipped choir under bright verdigris
+##   copper roofs (ridge 29.0 m), plus the SW polygonal domed chapel and stepped NW sacristy wings.
+## Frame: origin at the south-east corner of the south tower, u NNW along Krakowskie (39.8 m,
+## mirror axis u = 19.9), +v ENE out into Krakowskie Przedmieście.
+const KRZYZ := Vector2(-456.0, -510.1)
+const KRZYZ_AXIS := Vector2(-0.280, -0.960)
+const KRZYZ_W := 39.8
+const KRZYZ_MID := 19.9
+const KRZYZ_WALL := Color("#ebe4d2")         ## Street View 4i9dA6_h240/300: warm cream-white plaster
+const KRZYZ_TRIM := Color("#f3eee0")         ## bright cornices, capitals, window surrounds
+const KRZYZ_PILASTER := Color("#dfd2b4")     ## 4i9dA6_h240: warmer cream-sandstone pilaster relief
+const KRZYZ_BASE := Color("#cfc5b0")         ## 4i9dA6_h240/270: pale sandstone terrace and plinths
+const KRZYZ_COPPER := Color("#6fa892")       ## 3D Tiles top/h315: bright verdigris green copper
+const KRZYZ_COPPER_DARK := Color("#538874")  ## deeper verdigris for lantern drums and shaded copper
+const KRZYZ_CHAPEL_ROOF := Color("#5e6a66")  ## 3D Tiles h045: weathered dark-grey-green SW chapel dome
+const KRZYZ_GOLD := PAL_GOLD
+const KRZYZ_DOOR_WOOD := Color("#9a6c3e")    ## 4i9dA6_h270: warm golden-oak panelled church doors
+const KRZYZ_BLACK := Color("#232528")        ## 4i9dA6_h270: black rusticated SVRSUM CORDA portal
+const KRZYZ_BRONZE := Color("#444743")       ## 4i9dA6_h270/300: patinated bronze statue and cross
 
 
-func _build_krzyz(_site: Dictionary) -> void:
-	_o = KRZYZ
-	_a = KRZYZ_AXIS.normalized()
-	_b = Vector2(-_a.y, _a.x)  # (0.946, -0.323): out of the front, to the street
+## An 8-point chamfered-square ring in local (u, v) centred on (cu, cv), aligned with the church's
+## cardinal axes: matches the square-with-chamfered-corners plan of Holy Cross's baroque helms.
+func _krzyz_chamfer(cu: float, cv: float, r: float, cut: float) -> PackedVector2Array:
+	var c := r * cut
+	return PackedVector2Array([
+		_w(cu - r + c, cv - r), _w(cu + r - c, cv - r),
+		_w(cu + r, cv - r + c), _w(cu + r, cv + r - c),
+		_w(cu + r - c, cv + r), _w(cu - r + c, cv + r),
+		_w(cu - r, cv + r - c), _w(cu - r, cv - r + c),
+	])
+
+
+## Emits one outward-facing roof quad or triangle in local (u, v, y_abs) coordinates with top UVs
+## (`uv.x < 0` so the building shader treats it as a roof slope, never a wall).
+func _krzyz_slope(pts: Array, col: Color) -> void:
+	var vs: Array[Vector3] = []
+	for p: Array in pts:
+		var w := _w(float(p[0]), float(p[1]))
+		vs.append(Vector3(w.x, float(p[2]), w.y))
+	var n := (vs[1] - vs[0]).cross(vs[2] - vs[0]).normalized()
+	if n.y < 0.0:
+		n = -n
+	if vs.size() == 3:
+		_tri(vs[0], vs[1], vs[2], n, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	else:
+		_quad(vs[0], vs[1], vs[2], vs[3], n, col)
+
+
+func _build_krzyz(site: Dictionary) -> void:
+	kit_front(KRZYZ, KRZYZ + KRZYZ_AXIS * KRZYZ_W)
+	kit_flood(FLOOD_CREAM)
+	kit_night("public_dark")
 	var m := KRZYZ_MID
-	_g = map.terrain_height(_w(m, 1.0).x, _w(m, 1.0).y)
+	var fp := _w(m, 3.0)
+	_g = map.terrain_height(fp.x, fp.y)
 	var g := _g
+	var bot := g - 2.2  # deeper than the 1.7 m site terrain drop so no corner ever floats
+	var none := Color(0, 0, 0, 0)
 	_mode = M_STONE
-	for cu: float in [4.4, 2.0 * m - 4.4]:
-		_krzyz_tower(cu)
-	# From the photos (refs/sw_krzyz 1-2): NO giant portico. The front between the towers is a flat
-	# two-storey baroque wall with paired pilasters; a small portal under a pediment on two
-	# columns in the middle, pedimented windows in the lower storey, a very tall round-headed
-	# window and capped windows in the upper one, a cornice, and a curved, stepped attic with the
-	# gilt cross. In front a stone balustrade the whole width with the steps in the middle, and the
-	# black "Sursum corda" plinth with the bronze Christ carrying the cross beside the portal.
-	_lbox(m, 0.125, 6.75, 0.225, g - 0.6, g + 10.0, KRZYZ_WALL, M_STONE, KRZYZ_WALL)
-	_lbox(m, 0.3, 6.95, 0.35, g + 10.0, g + 11.0, KRZYZ_TRIM, M_STONE, KRZYZ_TRIM)
-	_lbox(m, 0.3, 6.75, 0.3, g + 11.0, g + 19.0, KRZYZ_WALL, M_MONUMENT, KRZYZ_WALL)
-	_lbox(m, 0.3, 7.0, 0.5, g - 0.6, g + 1.6, KRZYZ_BASE, M_STONE, KRZYZ_BASE.lightened(0.05))
-	_lbox(m, 0.5, 7.2, 0.7, g + 19.0, g + 20.0, KRZYZ_TRIM, M_STONE, KRZYZ_TRIM)
-	# paired pilasters
-	for pu: float in [-6.4, -5.5, -2.9, 2.9, 5.5, 6.4]:
-		_lbox(m + pu, 0.5, 0.32, 0.3, g + 1.6, g + 19.0, KRZYZ_TRIM, M_STONE, KRZYZ_TRIM)
-	# windows: lower pedimented pair, upper capped pair, the great round-headed one
-	_mode = M_GLASS
-	for wu: float in [-4.2, 4.2]:
-		_wall(_w(m + wu - 0.8, 0.42), _w(m + wu + 0.8, 0.42), g + 3.0, g + 7.0, _b, KRZYZ_DOOR)
-		_wall(_w(m + wu - 0.8, 0.42), _w(m + wu + 0.8, 0.42), g + 12.4, g + 16.6, _b, KRZYZ_DOOR)
-	_arch_panel(_w(m, 0.42), _a, _b, 1.5, g + 11.8, g + 15.6, KRZYZ_DOOR, 0.03, M_GLASS)
-	for u: float in [-5.8, 5.8]:
-		_wall(_w(m + u - 0.6, 0.42), _w(m + u + 0.6, 0.42), g + 1.8, g + 5.0, _b, KRZYZ_DOOR_WOOD)
-	_mode = M_STONE
-	for wu: float in [-4.2, 4.2]:
-		_lbox(m + wu, 0.5, 1.1, 0.2, g + 7.0, g + 7.4, KRZYZ_TRIM, M_STONE, KRZYZ_TRIM)
-		_lbox(m + wu, 0.5, 0.7, 0.2, g + 7.4, g + 7.9, KRZYZ_TRIM, M_STONE, KRZYZ_TRIM)
-		_lbox(m + wu, 0.5, 1.1, 0.2, g + 16.6, g + 17.1, KRZYZ_TRIM, M_STONE, KRZYZ_TRIM)
-	# the portal: the great door, two columns, entablature and a small pediment
-	_mode = M_GLASS
-	_wall(_w(m - 1.3, 0.4), _w(m + 1.3, 0.4), g + 1.6, g + 6.0, _b, KRZYZ_DOOR_WOOD)
-	_mode = M_STONE
-	for pu: float in [-1.9, 1.9]:
-		_column(m + pu, 1.9, 0.38, g + 1.2, g + 6.2, KRZYZ_PORTAL)
-	_lbox(m, 1.5, 2.7, 1.5, g + 6.2, g + 7.0, KRZYZ_WALL, M_STONE, KRZYZ_TRIM)
-	var kp := _a
-	var kq := _b
-	_a = kq
-	_b = kp
-	_gable(2.9, 0.6, m, 2.9, g + 7.0, 1.5, KRZYZ_WALL, KRZYZ_PORTAL)
-	_a = kp
-	_b = kq
-	_lbox(m, 1.6, 2.7, 1.6, g - 0.6, g + 1.2, KRZYZ_BASE, M_STONE, KRZYZ_BASE.lightened(0.05))
-	for k in 2:
-		_lbox(m, 3.7 + 0.5 * k, 3.0 - 0.3 * k, 0.4 + 0.5 * k, g - 0.6, g + 0.8 - 0.4 * k, KRZYZ_BASE, M_STONE,
-				KRZYZ_BASE.lightened(0.04))
-	# the balustrade across the front, open at the steps
-	for side: float in [-1.0, 1.0]:
-		_lbox(m + side * (m + 2.1) * 0.5, 4.8, (m - 2.7) * 0.5, 0.22, g, g + 1.0, KRZYZ_BASE.lightened(0.05), M_STONE, KRZYZ_TRIM)
-	# the curved, stepped attic and the gilt cross
-	var ka := _a
-	var kb := _b
-	_lbox(m, 0.4, 4.2, 0.6, g + 20.0, g + 21.0, KRZYZ_WALL, M_STONE, KRZYZ_TRIM)
-	_lbox(m, 0.4, 3.0, 0.6, g + 21.0, g + 22.0, KRZYZ_WALL, M_STONE, KRZYZ_TRIM)
-	_lbox(m, 0.4, 1.6, 0.6, g + 22.0, g + 22.9, KRZYZ_WALL, M_STONE, KRZYZ_TRIM)
-	for su: float in [-1.0, 1.0]:
-		_lbox(m + su * 5.3, 0.4, 0.6, 0.5, g + 20.0, g + 21.6, KRZYZ_TRIM, M_STONE, KRZYZ_TRIM)
-	_lbox(m, 0.4, 0.15, 0.15, g + 22.9, g + 25.8, KRZYZ_GOLD, M_STONE, KRZYZ_GOLD)
-	_lbox(m, 0.4, 0.7, 0.15, g + 24.2, g + 24.6, KRZYZ_GOLD, M_STONE, KRZYZ_GOLD)
-	_a = ka
-	_b = kb
-	# "Sursum corda": the black plinth and the bronze Christ with the cross (photo 1)
-	_lbox(m - 5.2, 5.6, 0.9, 0.9, g - 0.3, g + 2.4, KRZYZ_BLACK, M_STONE, KRZYZ_BLACK.lightened(0.04))
-	_lbox(m - 5.2, 5.6, 0.4, 0.3, g + 2.4, g + 5.0, KRZYZ_BRONZE, M_STONE, KRZYZ_BRONZE.lightened(0.05))
-	var x0 := _w(m - 5.7, 5.5)
-	var x1 := _w(m - 4.6, 5.9)
-	_beam(Vector3(x0.x, g + 2.6, x0.y), Vector3(x1.x, g + 5.9, x1.y), 0.28, KRZYZ_BRONZE)
-	_collide(_rect(m - 5.2, 5.6, 0.9, 0.9))
-	# the car meets the stylobate and the columns
-	_collide(_rect(m, 1.5, 6.9, 1.4))
+	# --- 1. Main cruciform masonry body: nave, transepts, choir, SW chapel and NW sacristy ---
+	# Nave and aisles (u 5.9..33.8, v -9.0..-27.5, aisle eaves 20.4 m)
+	_prism(_rect(19.85, -18.25, 13.95, 9.25), bot, g + 20.4, KRZYZ_WALL, none, M_STONE)
+	# Upper nave stub behind east facade between the two towers (u 9.0..30.8, v -1.4..-9.0)
+	_prism(_rect(m, -5.2, 10.9, 3.8), bot, g + 21.8, KRZYZ_WALL, none, M_STONE)
+	# Transepts + choir as one continuous T-shaped cruciform masonry volume (eaves 23.2 m)
+	var t_ring := _lpoly([
+		[2.0, -42.0], [12.6, -42.0], [12.6, -63.8], [27.2, -63.8],
+		[27.2, -42.0], [37.6, -42.0], [37.6, -27.5], [2.0, -27.5],
+	])
+	_prism(t_ring, bot, g + 23.2, KRZYZ_WALL, none, M_STONE)
+	# Eaves cornices around the nave and the continuous transept+choir perimeter (inside roof eaves)
+	kit_ledge_ring(_rect(19.85, -18.25, 13.95, 9.25), g + 19.85, 0.5, KRZYZ_TRIM, 0.25)
+	kit_ledge_ring(t_ring, g + 22.55, 0.6, KRZYZ_TRIM, 0.25)
+	# SW lower sacristy (u 8.0..12.6, v -42.0..-55.2) + polygonal SW domed chapel (u 6.3..12.6, v -55.2..-63.2)
+	_prism(_rect(10.3, -48.6, 2.3, 6.6), bot, g + 10.6, KRZYZ_WALL, none, M_STONE)
+	_krzyz_slope([[7.8, -42.0, g + 10.6], [7.8, -55.4, g + 10.6], [12.6, -55.4, g + 12.8], [12.6, -42.0, g + 12.8]], KRZYZ_COPPER)
+	var chap_c := Vector2(9.6, -59.0)
+	_prism(_krzyz_chamfer(chap_c.x, chap_c.y, 3.3, 0.35), bot, g + 12.4, KRZYZ_WALL, none, M_STONE)
+	kit_ledge_ring(_krzyz_chamfer(chap_c.x, chap_c.y, 3.3, 0.35), g + 12.0, 0.4, KRZYZ_TRIM, 0.18)
+	_frustum(_krzyz_chamfer(chap_c.x, chap_c.y, 3.45, 0.35), g + 12.4,
+			_krzyz_chamfer(chap_c.x, chap_c.y, 2.4, 0.36), g + 14.3, KRZYZ_CHAPEL_ROOF)
+	_frustum(_krzyz_chamfer(chap_c.x, chap_c.y, 2.4, 0.36), g + 14.3,
+			_krzyz_chamfer(chap_c.x, chap_c.y, 0.6, 0.36), g + 15.6, KRZYZ_CHAPEL_ROOF.lightened(0.05), KRZYZ_CHAPEL_ROOF)
+	# NW stepped sacristy annexes (u 27.2..37.5, v -42.0..-63.5; 3D Tiles h090/h135)
+	_prism(_rect(32.35, -45.25, 5.15, 3.25), bot, g + 14.2, KRZYZ_WALL, KRZYZ_COPPER_DARK, M_STONE, M_STONE)
+	_prism(_rect(32.35, -52.5, 5.15, 4.0), bot, g + 19.2, KRZYZ_WALL, none, M_STONE)
+	kit_ledge_ring(_rect(32.35, -52.5, 5.15, 4.0), g + 18.8, 0.4, KRZYZ_TRIM, 0.22)
+	_gable(37.65, 27.2, -52.5, 4.15, g + 19.2, 2.8, KRZYZ_WALL, KRZYZ_COPPER, false)
+	_prism(_rect(32.35, -60.0, 5.15, 3.5), bot, g + 14.4, KRZYZ_WALL, none, M_STONE)
+	kit_ledge_ring(_rect(32.35, -60.0, 5.15, 3.5), g + 14.0, 0.4, KRZYZ_TRIM, 0.22)
+	_krzyz_slope([[27.2, -56.5, g + 16.4], [37.65, -56.5, g + 16.4], [37.65, -63.65, g + 14.4], [27.2, -63.65, g + 14.4]], KRZYZ_COPPER_DARK)
+	# --- 2. Cruciform bright-verdigris copper roof ---
+	_krzyz_roof(g)
+	# --- 3. Twin 3-stage baroque towers and fat verdigris helms ---
+	for cu: float in [4.5, KRZYZ_W - 4.5]:
+		_krzyz_tower(cu, g)
+	# --- 4. East baroque facade (between towers, u 9.0..30.8, v -1.1) ---
+	_krzyz_east_front(g)
+	# --- 5. Street terrace, balustrades, side stairs and central Sursum Corda ---
+	_krzyz_terrace(g)
+	# --- 6. Side and rear fenestration (south, north, west, NW sacristy) ---
+	_krzyz_sides(g)
+	# --- 7. Car collision: solid church footprint and street terrace ---
+	kit_front(KRZYZ, KRZYZ + KRZYZ_AXIS * KRZYZ_W)
+	var outline: PackedVector2Array = site["zone"][0]
+	_collide(outline)
+	_collide(_rect(m, 2.6, 18.9, 2.7))
 
 
-## One of the two towers: plinth, shaft with a window band, cornice, belfry between corner
-## piers, then the copper helm: an octagonal drum, the onion swell, the lantern, a cap and a
-## gilt ball and cross (48.5 m to the tip).
-func _krzyz_tower(cu: float) -> void:
-	var g := _g
-	var cv := -4.2
-	_lbox(cu, cv, 4.55, 4.75, g - 0.6, g + 1.6, KRZYZ_BASE, M_STONE, KRZYZ_BASE.lightened(0.05))
-	_lbox(cu, cv, 4.3, 4.5, g + 1.6, g + 13.0, KRZYZ_WALL, M_STONE, KRZYZ_WALL)
-	_lbox(cu, cv, 4.55, 4.75, g + 13.0, g + 13.8, KRZYZ_TRIM, M_STONE, KRZYZ_TRIM)
-	_lbox(cu, cv, 4.3, 4.5, g + 13.8, g + 22.0, KRZYZ_WALL, M_STONE, KRZYZ_WALL)
-	for qu: float in [-1.0, 1.0]:  # corner pilasters up both stages (photo 2)
+## Watertight cruciform verdigris copper roof (3D Tiles swkrzyz13_top.png): two-pitch nave + aisle
+## skirts, crisp 45-degree crossing valleys at (19.9, -34.75, +29.0 m), hipped transepts and hipped
+## west choir. Zero overlapping faces, no crossing dome, no ridge turret.
+func _krzyz_roof(g: float) -> void:
+	_mode = M_STONE
+	var m := KRZYZ_MID
+	var hw := 7.6
+	var u_s := m - hw      # 12.3
+	var u_n := m + hw      # 27.5
+	var u_as := 5.55       # south aisle outer eave
+	var u_an := 34.25      # north aisle outer eave
+	var u_ts := 1.65       # south transept outer eave
+	var u_tn := 37.95      # north transept outer eave
+	var vc := -34.75       # crossing v centre
+	var v_e := vc + hw     # -27.15 (transept east eave)
+	var v_w := vc - hw     # -42.35 (transept west eave)
+	var v_f := -1.4        # east roof end behind facade attic
+	var v_west := -64.15   # choir west eave
+	var yr := g + 29.0     # continuous main ridge height
+	var ye := g + 23.2     # upper nave, transept and choir eaves
+	var ya := g + 20.4     # lower nave-aisle eaves
+	var y_tow := g + 21.85 # aisle slope height where it meets inner tower walls (u 9.0 / 30.8)
+	var col := KRZYZ_COPPER
+	var aisle_col := KRZYZ_COPPER.darkened(0.03)
+	# Nave upper roof slopes (steep, v_f to crossing) + east gable end behind facade
+	_krzyz_slope([[u_s, v_f, ye], [u_s, v_e, ye], [m, vc, yr], [m, v_f, yr]], col)
+	_krzyz_slope([[u_n, v_e, ye], [u_n, v_f, ye], [m, v_f, yr], [m, vc, yr]], col)
+	var p_es := _w(u_s, v_f)
+	var p_en := _w(u_n, v_f)
+	var p_er := _w(m, v_f)
+	_tri(Vector3(p_es.x, ye, p_es.y), Vector3(p_en.x, ye, p_en.y), Vector3(p_er.x, yr, p_er.y),
+			Vector3(_b.x, 0.0, _b.y), KRZYZ_WALL, Vector2(0, 23.2), Vector2(hw * 2.0, 23.2), Vector2(hw, 29.0), 29.0)
+	# Aisle shallower copper skirts between towers (v -1.4..-9.0) and along nave (v -9.0..v_e)
+	_krzyz_slope([[9.0, v_f, y_tow], [9.0, -9.0, y_tow], [u_s, -9.0, ye], [u_s, v_f, ye]], aisle_col)
+	_krzyz_slope([[u_n, v_f, ye], [u_n, -9.0, ye], [30.8, -9.0, y_tow], [30.8, v_f, y_tow]], aisle_col)
+	_krzyz_slope([[u_as, -9.0, ya], [u_as, v_e, ya], [u_s, v_e, ye], [u_s, -9.0, ye]], aisle_col)
+	_krzyz_slope([[u_n, -9.0, ye], [u_n, v_e, ye], [u_an, v_e, ya], [u_an, -9.0, ya]], aisle_col)
+	# South transept arm (hipped at u_ts)
+	var r_ts := u_ts + hw
+	_krzyz_slope([[u_s, v_e, ye], [u_ts, v_e, ye], [r_ts, vc, yr], [m, vc, yr]], col)
+	_krzyz_slope([[u_ts, v_w, ye], [u_s, v_w, ye], [m, vc, yr], [r_ts, vc, yr]], col)
+	_krzyz_slope([[u_ts, v_e, ye], [u_ts, v_w, ye], [r_ts, vc, yr]], col)
+	# North transept arm (hipped at u_tn)
+	var r_tn := u_tn - hw
+	_krzyz_slope([[u_tn, v_e, ye], [u_n, v_e, ye], [m, vc, yr], [r_tn, vc, yr]], col)
+	_krzyz_slope([[u_n, v_w, ye], [u_tn, v_w, ye], [r_tn, vc, yr], [m, vc, yr]], col)
+	_krzyz_slope([[u_tn, v_w, ye], [u_tn, v_e, ye], [r_tn, vc, yr]], col)
+	# West choir arm (hipped at v_west)
+	var r_w := v_west + hw
+	_krzyz_slope([[u_s, v_w, ye], [u_s, v_west, ye], [m, r_w, yr], [m, vc, yr]], col)
+	_krzyz_slope([[u_n, v_west, ye], [u_n, v_w, ye], [m, vc, yr], [m, r_w, yr]], col)
+	_krzyz_slope([[u_s, v_west, ye], [u_n, v_west, ye], [m, r_w, yr]], col)
+
+
+## One of the two 3-stage baroque towers (9.0 x 9.0 m, cornice at 33.4 m) and its fat verdigris
+## copper helm (to 57.8 m).
+func _krzyz_tower(cu: float, g: float) -> void:
+	var cv := -4.5
+	var bot := g - 2.2
+	_mode = M_STONE
+	var base_ring := _rect(cu, cv, 4.5, 4.5)
+	# Stage 1 (g..11.4) and Stage 2 (11.4..22.2) with plinth (2.55 m, proud of terrace), mid cornice & main cornice
+	_prism(base_ring, bot, g + 22.4, KRZYZ_WALL, KRZYZ_TRIM, M_STONE, M_STONE)
+	kit_ledge_ring(base_ring, bot, 4.75, KRZYZ_BASE, 0.16)
+	kit_ledge_ring(base_ring, g + 11.1, 0.9, KRZYZ_TRIM, 0.34)
+	kit_cornice_ring(base_ring, g + 22.0, KRZYZ_TRIM, 0.65, 0.55)
+	# Corner paired pilasters on all 4 corners of stages 1 and 2
+	for qu: float in [-1.0, 1.0]:
 		for qv: float in [-1.0, 1.0]:
-			_lbox(cu + qu * 4.0, cv + qv * 4.2, 0.55, 0.55, g + 1.6, g + 22.0, KRZYZ_TRIM, M_STONE, KRZYZ_TRIM)
-	_mode = M_GLASS
-	_wall(_w(cu - 0.8, 0.33), _w(cu + 0.8, 0.33), g + 16.4, g + 20.4, _b, KRZYZ_DOOR)
-	_wall(_w(cu - 0.8, -8.73), _w(cu + 0.8, -8.73), g + 16.4, g + 20.4, -_b, KRZYZ_DOOR)
+			_lbox(cu + qu * 4.25, cv + qv * 4.25, 0.55, 0.55, g + 2.55, g + 22.0, KRZYZ_PILASTER, M_STONE, KRZYZ_TRIM)
+	# East face windows on Stage 1 (pedimented, Street View 4i9dA6_h240/300) and Stage 2 (arched, CAoSF0_h311)
+	kit_face(0.0)
+	kit_tenement_window(cu, g + 4.3, 3.8, 0.9, PAL_IRON, KRZYZ_TRIM, Head.GABLE, PAL_GLASS_DARK, Bars.GRID)
+	kit_tenement_window(cu, g + 13.8, 4.4, 1.0, PAL_IRON, KRZYZ_TRIM, Head.ARCH_HOOD, PAL_GLASS_DARK, Bars.GRID)
+	# Outer side face arched window on Stage 2 (south face of south tower, north face of north tower)
+	var is_south := cu < KRZYZ_MID
+	var side_u := cu - 4.5 if is_south else cu + 4.5
+	var side_out := -_a if is_south else _a
+	var side_along := _b if is_south else -_b
+	kit_round_window(_w(side_u, cv), side_along, side_out, g + 14.0, g + 18.2, 0.95, KRZYZ_TRIM, PAL_GLASS_DARK)
+	# Stage 3 belfry (22.4..33.4, slightly stepped in to 8.2 x 8.2 m) with arched belfry openings
+	var bel_ring := _rect(cu, cv, 4.1, 4.1)
+	_prism(bel_ring, g + 22.4, g + 33.4, KRZYZ_WALL, KRZYZ_COPPER_DARK, M_STONE, M_STONE)
+	for qu: float in [-1.0, 1.0]:
+		for qv: float in [-1.0, 1.0]:
+			_lbox(cu + qu * 3.85, cv + qv * 3.85, 0.52, 0.52, g + 22.4, g + 32.6, KRZYZ_PILASTER, M_STONE, KRZYZ_TRIM)
+	# Tall arched dark belfry openings on all 4 cardinal faces with stone sills
+	var dirs: Array = [
+		[_w(cu, cv + 4.1), _a, _b],
+		[_w(cu, cv - 4.1), -_a, -_b],
+		[_w(cu + 4.1, cv), -_b, _a],
+		[_w(cu - 4.1, cv), _b, -_a],
+	]
+	for d: Array in dirs:
+		_arch_panel(d[0], d[1], d[2], 1.48, g + 24.3, g + 29.2, KRZYZ_TRIM, 0.04, M_STONE)
+		_arch_panel(d[0], d[1], d[2], 1.16, g + 24.5, g + 29.2, PAL_GLASS_DARK, 0.09, M_STONE)
+	kit_cornice_ring(bel_ring, g + 32.8, KRZYZ_TRIM, 0.65, 0.6)
+	# Fat verdigris baroque helm (33.4..57.8 m)
+	_krzyz_helm(cu, cv, g)
+
+
+## Fat bright-verdigris baroque copper helm (3D Tiles swkrzyz13_h270/h315/h180/top and dusk Street
+## View CAoSF0..._h311): wide sloping base skirt covering the tower top, chamfered-square copper
+## lantern with 4 arched openings, overhanging cornice, bulbous ogee bell (6.8 m wide) with 4 dark
+## oculi, upper collar + smaller bell bulb, tapered spire, gilt ball and cross to 57.8 m.
+func _krzyz_helm(cu: float, cv: float, g: float) -> void:
 	_mode = M_STONE
-	_lbox(cu, cv, 4.7, 4.9, g + 22.0, g + 22.8, KRZYZ_TRIM, M_STONE, KRZYZ_TRIM)
-	_lbox(cu, cv, 4.5, 4.7, g + 22.8, g + 23.4, KRZYZ_TRIM, M_STONE, KRZYZ_TRIM)
-	# the belfry: open arches (the monument shader's windows) between four corner piers
-	_lbox(cu, cv, 3.6, 3.8, g + 23.4, g + 31.4, KRZYZ_WALL, M_MONUMENT, KRZYZ_WALL)
-	for su: float in [-1.0, 1.0]:
-		for sv: float in [-1.0, 1.0]:
-			_lbox(cu + su * 3.5, cv + sv * 3.7, 0.55, 0.55, g + 23.4, g + 31.4, KRZYZ_TRIM, M_STONE, KRZYZ_TRIM)
-	_lbox(cu, cv, 4.1, 4.3, g + 31.4, g + 32.3, KRZYZ_TRIM, M_STONE, KRZYZ_TRIM)
-	# the helm
-	var c := _w(cu, cv)
+	# 1. Wide square-chamfered copper skirt covering the tower roof (33.4..35.8)
+	_frustum(_krzyz_chamfer(cu, cv, 4.25, 0.12), g + 33.4, _krzyz_chamfer(cu, cv, 3.35, 0.18), g + 34.6, KRZYZ_COPPER)
+	_frustum(_krzyz_chamfer(cu, cv, 3.35, 0.18), g + 34.6, _krzyz_chamfer(cu, cv, 2.8, 0.22), g + 35.8, KRZYZ_COPPER.lightened(0.03), KRZYZ_COPPER_DARK)
+	# Four corner urn finials on the tower roof corners
+	for qu: float in [-1.0, 1.0]:
+		for qv: float in [-1.0, 1.0]:
+			_pinnacle(cu + qu * 3.7, cv + qv * 3.7, 0.65, g + 33.4, 1.9, KRZYZ_COPPER)
+	# 2. Chamfered-square copper lantern drum (35.8..41.4) with arched dark openings on 4 sides
+	var lan := _krzyz_chamfer(cu, cv, 2.65, 0.22)
+	_prism(lan, g + 35.8, g + 41.4, KRZYZ_COPPER_DARK, Color(0, 0, 0, 0), M_STONE)
+	var ldirs: Array = [
+		[_w(cu, cv + 2.65), _a, _b],
+		[_w(cu, cv - 2.65), -_a, -_b],
+		[_w(cu + 2.65, cv), -_b, _a],
+		[_w(cu - 2.65, cv), _b, -_a],
+	]
+	for d: Array in ldirs:
+		_arch_panel(d[0], d[1], d[2], 1.1, g + 36.3, g + 39.5, KRZYZ_COPPER.lightened(0.09), 0.04, M_STONE)
+		_arch_panel(d[0], d[1], d[2], 0.82, g + 36.5, g + 39.5, PAL_GLASS_DARK, 0.09, M_STONE)
+	# 3. Overhanging baroque bell cornice (41.4..42.35)
+	_frustum(_krzyz_chamfer(cu, cv, 2.75, 0.22), g + 41.4, _krzyz_chamfer(cu, cv, 3.4, 0.24), g + 41.95, KRZYZ_COPPER_DARK)
+	_prism(_krzyz_chamfer(cu, cv, 3.4, 0.24), g + 41.95, g + 42.35, KRZYZ_COPPER.lightened(0.06), KRZYZ_COPPER, M_STONE, M_STONE)
+	# 4. Fat bulbous ogee bell cupola (42.35..48.0, swells to 6.9 m wide!)
+	var bell := [[3.15, 42.35], [3.46, 43.45], [3.26, 44.85], [2.58, 46.2], [1.68, 47.2], [1.22, 48.0]]
+	for k in bell.size() - 1:
+		var r0: float = bell[k][0]
+		var y0: float = bell[k][1]
+		var r1: float = bell[k + 1][0]
+		var y1: float = bell[k + 1][1]
+		var col := KRZYZ_COPPER.lightened(0.02 * k)
+		_frustum(_krzyz_chamfer(cu, cv, r0, 0.34), g + y0, _krzyz_chamfer(cu, cv, r1, 0.34), g + y1, col)
+	# Four prominent dark framed round oculi on the fat bell's cardinal faces (y = 44.2)
+	var odirs: Array = [
+		[_w(cu, cv + 3.4), _b],
+		[_w(cu, cv - 3.4), -_b],
+		[_w(cu + 3.4, cv), _a],
+		[_w(cu - 3.4, cv), -_a],
+	]
+	for od: Array in odirs:
+		var p: Vector2 = od[0]
+		var out2: Vector2 = od[1]
+		var n3 := Vector3(out2.x, 0.0, out2.y)
+		var c3 := Vector3(p.x, g + 44.2, p.y)
+		_disc(c3 + n3 * 0.04, n3, 0.88, 8, KRZYZ_COPPER.lightened(0.14))
+		_disc(c3 + n3 * 0.09, n3, 0.6, 8, PAL_GLASS_DARK)
+	# 5. Upper neck collar + smaller baroque bell bulb (48.0..51.8)
+	_prism(_krzyz_chamfer(cu, cv, 1.3, 0.36), g + 48.0, g + 48.9, KRZYZ_COPPER_DARK, Color(0, 0, 0, 0), M_STONE)
+	_prism(_krzyz_chamfer(cu, cv, 1.55, 0.36), g + 48.9, g + 49.2, KRZYZ_COPPER.lightened(0.06), KRZYZ_COPPER, M_STONE, M_STONE)
+	var top_bell := [[1.45, 49.2], [1.82, 50.0], [1.32, 50.9], [0.48, 51.8]]
+	for k in top_bell.size() - 1:
+		var r0: float = top_bell[k][0]
+		var y0: float = top_bell[k][1]
+		var r1: float = top_bell[k + 1][0]
+		var y1: float = top_bell[k + 1][1]
+		_frustum(_krzyz_chamfer(cu, cv, r0, 0.38), g + y0, _krzyz_chamfer(cu, cv, r1, 0.38), g + y1, KRZYZ_COPPER.lightened(0.06))
+	# 6. Tapered green copper finial spire + gilt ball + tall gilt cross (51.8..57.8)
+	_frustum(_krzyz_chamfer(cu, cv, 0.45, 0.38), g + 51.8, _krzyz_chamfer(cu, cv, 0.14, 0.38), g + 54.5, KRZYZ_COPPER.lightened(0.08), KRZYZ_COPPER)
+	var c_w := _w(cu, cv)
+	_frustum(_circle(c_w, 0.2, 8), g + 54.5, _circle(c_w, 0.44, 8), g + 54.9, KRZYZ_GOLD)
+	_frustum(_circle(c_w, 0.44, 8), g + 54.9, _circle(c_w, 0.18, 8), g + 55.3, KRZYZ_GOLD, KRZYZ_GOLD)
+	_lbox(cu, cv, 0.13, 0.13, g + 55.3, g + 57.8, KRZYZ_GOLD, M_STONE, KRZYZ_GOLD)
+	_lbox(cu, cv, 0.85, 0.13, g + 56.45, g + 56.78, KRZYZ_GOLD, M_STONE, KRZYZ_GOLD)
+
+
+## Two-storey cream-white baroque east facade between the twin towers (u 9.0..30.8, v -1.1),
+## matched against Street View 4i9dA6_h240/270/300 and CAoSF0..._h311: paired giant pilasters,
+## central twin Corinthian column portal under a pediment, flanking arched statue niches, grand
+## upper central arched window, flanking pedimented windows, main cornice, triangular pediment
+## and stepped baroque attic with gilt cross.
+func _krzyz_east_front(g: float) -> void:
+	var m := KRZYZ_MID
+	var bot := g - 2.2
 	_mode = M_STONE
-	# F's front photo (T09-02, 2026-11-08): no big onion but an octagonal copper lantern with
-	# arched openings, a bell roof, a small bulb and a slim needle to the gilt ball and cross
-	_prism(_circle(c, 3.0, 8), g + 32.3, g + 36.5, KRZYZ_COPPER, KRZYZ_COPPER, M_MONUMENT, M_STONE)
-	var prof := [[3.4, 36.5], [3.2, 37.2], [2.0, 38.4], [0.7, 39.2], [1.1, 39.9], [0.3, 40.8]]
-	for k in prof.size() - 1:
-		_frustum(_circle(c, float(prof[k][0]), 8), g + float(prof[k][1]), _circle(c, float(prof[k + 1][0]), 8),
-				g + float(prof[k + 1][1]), KRZYZ_COPPER.lightened(0.03 * k), KRZYZ_COPPER)
-	_frustum(_circle(c, 0.22, 6), g + 40.8, _circle(c, 0.06, 6), g + 45.0, KRZYZ_COPPER, KRZYZ_COPPER)
-	_lbox(cu, cv, 0.3, 0.3, g + 45.0, g + 45.6, KRZYZ_GOLD, M_STONE, KRZYZ_GOLD)
-	_lbox(cu, cv, 0.18, 0.18, g + 45.6, g + 48.6, KRZYZ_GOLD, M_STONE, KRZYZ_GOLD)
-	_lbox(cu, cv, 0.7, 0.18, g + 47.2, g + 47.6, KRZYZ_GOLD, M_STONE, KRZYZ_GOLD)
+	_prism(_rect(m, -1.5, 10.9, 0.4), bot, g + 22.6, KRZYZ_WALL, KRZYZ_TRIM, M_STONE, M_STONE)
+	kit_face(-1.1)
+	# Plinth on terrace, mid entablature (continuous with towers), main top cornice
+	kit_ledge(9.2, 30.6, g + 2.4, 0.35, KRZYZ_BASE, 0.14)
+	kit_ledge(9.2, 30.6, g + 10.6, 0.5, KRZYZ_PILASTER, 0.16)
+	kit_ledge(9.38, 30.42, g + 11.1, 0.9, KRZYZ_TRIM, 0.42)
+	kit_shade(9.2, 30.6, g + 10.6, 0.32, KRZYZ_WALL)
+	kit_cornice(10.08, 29.72, g + 22.0, KRZYZ_TRIM, 0.65, 0.65)
+	kit_shade(9.2, 30.6, g + 21.6, 0.38, KRZYZ_WALL)
+	# Paired giant pilasters across both storeys (outer pairs and inner portal-bay pairs)
+	for du: float in [-10.0, -8.9, -4.9, -3.7, 3.7, 4.9, 8.9, 10.0]:
+		kit_pilaster(m + du, g + 2.75, g + 10.6, KRZYZ_PILASTER, 0.68, 0.24)
+		kit_pilaster(m + du, g + 12.0, g + 21.6, KRZYZ_PILASTER, 0.68, 0.24)
+	# Central upper-church portal (4i9dA6_h240/270): oak door, dark tablet, twin Corinthian columns, pediment
+	kit_door(m, g + 2.4, 4.5, 1.45, KRZYZ_TRIM, KRZYZ_DOOR_WOOD, false)
+	_kbox(m - 1.9, m + 1.9, -1.12, -1.01, g + 7.15, g + 8.75, KRZYZ_TRIM)
+	_kbox(m - 1.72, m + 1.72, -1.01, -0.92, g + 7.28, g + 8.62, KRZYZ_BLACK)
+	for s: float in [-1.0, 1.0]:
+		kit_column(m + s * 2.35, 0.12, g + 2.4, g + 9.2, KRZYZ_BASE.lightened(0.06), 0.4, Order.CORINTHIAN)
+	_kbox(m - 3.05, m + 3.05, -1.12, 0.72, g + 9.2, g + 9.85, KRZYZ_TRIM)
+	_kbox(m - 3.28, m + 3.28, -1.12, 0.92, g + 9.85, g + 10.22, KRZYZ_TRIM.lightened(0.04))
+	kit_pediment(m, 3.2, g + 10.22, 1.45, KRZYZ_WALL, KRZYZ_BASE.darkened(0.08), 2.02, KRZYZ_PILASTER)
+	# Flanking lower-storey arched statue niches with pale stone statues and upper panels (4i9dA6_h240/300)
+	for s: float in [-1.0, 1.0]:
+		var nu := m + s * 6.9
+		var nat := _w(nu, -1.1)
+		_arch_panel(nat, _a, _b, 1.22, g + 3.8, g + 7.1, KRZYZ_TRIM, 0.04, M_STONE)
+		_arch_panel(nat, _a, _b, 0.94, g + 4.0, g + 7.1, KRZYZ_WALL.darkened(0.26), 0.08, M_STONE)
+		_kbox(nu - 0.85, nu + 0.85, -1.1, -0.78, g + 3.65, g + 4.0, KRZYZ_TRIM)
+		# Sculpted stone statue silhouette inside each niche
+		_lbox(nu, -0.9, 0.34, 0.2, g + 4.0, g + 6.25, KRZYZ_TRIM.lightened(0.04), M_STONE, KRZYZ_TRIM)
+		_lbox(nu, -0.9, 0.22, 0.18, g + 6.25, g + 6.8, KRZYZ_TRIM.lightened(0.05), M_STONE, KRZYZ_TRIM)
+		# Decorative framed relief panel above each niche
+		_kbox(nu - 1.15, nu + 1.15, -1.1, -0.98, g + 8.65, g + 9.85, KRZYZ_PILASTER)
+	# Upper storey windows (CAoSF0..._h311): grand central round-arched window + flanking pedimented windows
+	kit_tenement_window(m, g + 13.0, 5.1, 1.8, PAL_IRON, KRZYZ_TRIM, Head.ARCH_HOOD, PAL_GLASS_DARK, Bars.GRID)
+	_kbox(m - 2.1, m + 2.1, -1.1, -0.82, g + 12.6, g + 12.88, KRZYZ_TRIM)
+	for s: float in [-1.0, 1.0]:
+		kit_tenement_window(m + s * 6.9, g + 13.5, 4.4, 1.0, PAL_IRON, KRZYZ_TRIM, Head.GABLE, PAL_GLASS_DARK, Bars.GRID)
+	# Crown: triangular pediment, stepped baroque attic, side volute piers, urns and gilt cross
+	kit_pediment(m, 6.4, g + 22.65, 3.25, KRZYZ_WALL, KRZYZ_COPPER, 0.55, KRZYZ_PILASTER)
+	_lbox(m, -1.48, 4.6, 0.44, g + 22.65, g + 26.7, KRZYZ_WALL, M_STONE, KRZYZ_TRIM)
+	_lbox(m, -1.48, 4.85, 0.52, g + 26.7, g + 27.0, KRZYZ_TRIM, M_STONE, KRZYZ_TRIM)
+	_lbox(m, -1.48, 2.5, 0.44, g + 27.0, g + 28.5, KRZYZ_WALL, M_STONE, KRZYZ_TRIM)
+	_lbox(m, -1.48, 2.75, 0.52, g + 28.5, g + 28.8, KRZYZ_TRIM, M_STONE, KRZYZ_TRIM)
+	for s: float in [-1.0, 1.0]:
+		_lbox(m + s * 6.2, -1.45, 1.3, 0.4, g + 22.65, g + 24.5, KRZYZ_WALL, M_STONE, KRZYZ_TRIM)
+		_pinnacle(m + s * 8.1, -1.35, 0.65, g + 22.65, 2.1, KRZYZ_TRIM)
+		_pinnacle(m + s * 4.5, -1.35, 0.58, g + 27.0, 1.8, KRZYZ_TRIM)
+	_lbox(m, -1.48, 0.16, 0.16, g + 28.8, g + 31.3, KRZYZ_GOLD, M_STONE, KRZYZ_GOLD)
+	_lbox(m, -1.48, 0.8, 0.16, g + 29.95, g + 30.3, KRZYZ_GOLD, M_STONE, KRZYZ_GOLD)
+
+
+## Street-level stone terrace, rusticated retaining wall, stone balustrade, flanking side stairs
+## and the central black rusticated "SVRSUM CORDA" lower-church portal topped by the bronze statue
+## of Christ carrying the cross (Street View 4i9dA6_h240/270/300 and 3D Tiles h270/h225).
+func _krzyz_terrace(g: float) -> void:
+	var m := KRZYZ_MID
+	var bot := g - 2.2
+	_mode = M_STONE
+	# Main raised stone terrace (u 1.2..38.6, v 0.0..4.8, top at g + 2.4)
+	_prism(_rect(m, 2.4, 18.7, 2.4), bot, g + 2.4, KRZYZ_BASE, KRZYZ_BASE.lightened(0.06), M_STONE, M_STONE)
+	# Retaining wall face at v = 4.8: rusticated outer wings, stone coping ledge, balustrades
+	kit_face(4.8)
+	kit_bands(1.2, 11.2, g - 0.2, g + 2.1, 0.55, KRZYZ_BASE)
+	kit_bands(28.6, 38.6, g - 0.2, g + 2.1, 0.55, KRZYZ_BASE)
+	kit_ledge(1.2, 38.6, g + 2.16, 0.24, KRZYZ_TRIM, 0.14)
+	# Stone balustrade runs flanking the central black portal, leaving outer ends open for side stairs
+	kit_attic(4.8, 17.9, g + 2.4, KRZYZ_BASE.lightened(0.05), 1.05, Attic.BALUSTRADE)
+	kit_attic(21.9, 35.0, g + 2.4, KRZYZ_BASE.lightened(0.05), 1.05, Attic.BALUSTRADE)
+	# Flanking side flights of stairs climbing from street level onto the terrace at both ends
+	for s: float in [-1.0, 1.0]:
+		var su := 3.0 if s < 0.0 else 36.8
+		for k in 6:
+			var step_top := g + 0.4 * float(k + 1)
+			var dv := 0.38 * float(6 - k)
+			_kbox(su - 1.8, su + 1.8, 4.8, 4.8 + dv, bot, step_top, KRZYZ_BASE.lightened(0.02 * k))
+	# Central black rusticated "SVRSUM CORDA" lower-church portal (u = m = 19.9, v = 4.2..5.25)
+	_kbox(m - 1.78, m + 1.78, 4.25, 5.25, bot, g + 3.85, KRZYZ_BLACK)
+	_kbox(m - 1.92, m + 1.92, 4.15, 5.38, g + 3.85, g + 4.15, KRZYZ_BLACK.lightened(0.05))
+	_frustum(_rect(m, 4.78, 1.82, 0.56), g + 4.15, _rect(m, 4.78, 1.42, 0.4), g + 4.55,
+			KRZYZ_BLACK.lightened(0.08), KRZYZ_BLACK.lightened(0.06))
+	kit_face(5.25)
+	# Arched warm golden-oak lower-church double door + gold SVRSUM CORDA inscription (clear of keystone)
+	kit_door(m, g - 0.35, 3.1, 0.94, KRZYZ_BLACK.lightened(0.1), KRZYZ_DOOR_WOOD, true)
+	kit_letters("SVRSUM CORDA", m, g + 3.36, 0.25, KRZYZ_GOLD)
+	# Bronze statue of Christ carrying the cross on top of the black portal (g + 4.55..7.3)
+	_lbox(m, 4.8, 0.42, 0.34, g + 4.55, g + 5.75, KRZYZ_BRONZE, M_STONE, KRZYZ_BRONZE.lightened(0.05))
+	var p_hip := _w(m, 4.8)
+	var p_sh := _w(m + 0.32, 4.92)
+	var p_hand := _w(m + 1.22, 5.18)
+	_beam(Vector3(p_hip.x, g + 5.65, p_hip.y), Vector3(p_sh.x, g + 6.35, p_sh.y), 0.36, KRZYZ_BRONZE)
+	_lbox(m + 0.38, 4.94, 0.18, 0.18, g + 6.32, g + 6.72, KRZYZ_BRONZE, M_STONE, KRZYZ_BRONZE.lightened(0.06))
+	# Raised left arm pointing skyward ("Sursum Corda")
+	_beam(Vector3(p_sh.x, g + 6.25, p_sh.y), Vector3(p_hand.x, g + 7.12, p_hand.y), 0.14, KRZYZ_BRONZE)
+	# Heavy diagonal bronze cross resting across Christ's shoulder
+	var x0 := _w(m - 1.38, 4.62)
+	var x1 := _w(m + 0.62, 4.96)
+	var xb0 := _w(m - 0.42, 4.78)
+	var xb1 := _w(m + 0.62, 4.84)
+	_beam(Vector3(x0.x, g + 4.58, x0.y), Vector3(x1.x, g + 7.28, x1.y), 0.24, KRZYZ_BRONZE)
+	_beam(Vector3(xb0.x, g + 6.82, xb0.y), Vector3(xb1.x, g + 6.08, xb1.y), 0.22, KRZYZ_BRONZE)
+
+
+## Side and rear wall articulation (3D Tiles face344, face164, face074, h315, h135, h090):
+## buttress pilasters and tall arched windows on the nave, transepts and choir, blind framed west
+## choir end, and two rows of casement windows on the stepped NW sacristy annexes.
+func _krzyz_sides(g: float) -> void:
+	var base_o := KRZYZ
+	var base_a := KRZYZ_AXIS.normalized()
+	var base_b := Vector2(-base_a.y, base_a.x)
+	var pw := func(u: float, v: float) -> Vector2:
+		return base_o + base_a * u + base_b * v
+	# --- South nave flank (u = 5.9, v -9.0..-27.5, facing -base_a) ---
+	kit_front_out(pw.call(5.9, -9.0), pw.call(5.9, -27.5), -base_a)
+	kit_night("public_dark")
+	for pu: float in [0.5, 9.25, 18.0]:
+		kit_pilaster(pu, g + 0.5, g + 19.8, KRZYZ_PILASTER, 0.7, 0.16)
+	for wu: float in [4.8, 13.7]:
+		kit_tenement_window(wu, g + 14.3, 3.2, 1.0, PAL_IRON, KRZYZ_TRIM, Head.ARCH_HOOD, PAL_GLASS_DARK, Bars.GRID)
+	# --- South transept end (u = 2.0, v -27.5..-42.0, facing -base_a) ---
+	kit_front_out(pw.call(2.0, -27.5), pw.call(2.0, -42.0), -base_a)
+	kit_night("public_dark")
+	for pu: float in [0.6, 13.9]:
+		kit_pilaster(pu, g + 0.5, g + 22.5, KRZYZ_PILASTER, 0.75, 0.18)
+	kit_tenement_window(7.25, g + 15.2, 4.3, 1.3, PAL_IRON, KRZYZ_TRIM, Head.ARCH_HOOD, PAL_GLASS_DARK, Bars.GRID)
+	# --- South choir flank (u = 12.6, v -42.0..-63.8, facing -base_a) ---
+	kit_front_out(pw.call(12.6, -42.0), pw.call(12.6, -63.8), -base_a)
+	kit_night("public_dark")
+	for pu: float in [0.8, 10.9, 21.0]:
+		kit_pilaster(pu, g + 12.8, g + 22.5, KRZYZ_PILASTER, 0.7, 0.16)
+	for wu: float in [5.8, 16.0]:
+		kit_tenement_window(wu, g + 15.6, 3.6, 1.1, PAL_IRON, KRZYZ_TRIM, Head.ARCH_HOOD, PAL_GLASS_DARK, Bars.GRID)
+	# --- North nave flank (u = 33.8, v -9.0..-27.5, facing +base_a) ---
+	kit_front_out(pw.call(33.8, -9.0), pw.call(33.8, -27.5), base_a)
+	kit_night("public_dark")
+	for pu: float in [0.5, 9.25, 18.0]:
+		kit_pilaster(pu, g + 0.5, g + 19.8, KRZYZ_PILASTER, 0.7, 0.16)
+	for wu: float in [4.8, 13.7]:
+		kit_tenement_window(wu, g + 14.3, 3.2, 1.0, PAL_IRON, KRZYZ_TRIM, Head.ARCH_HOOD, PAL_GLASS_DARK, Bars.GRID)
+	# --- North transept end (u = 37.6, v -27.5..-42.0, facing +base_a) ---
+	kit_front_out(pw.call(37.6, -27.5), pw.call(37.6, -42.0), base_a)
+	kit_night("public_dark")
+	for pu: float in [0.6, 13.9]:
+		kit_pilaster(pu, g + 0.5, g + 22.5, KRZYZ_PILASTER, 0.75, 0.18)
+	kit_tenement_window(7.25, g + 15.2, 4.3, 1.3, PAL_IRON, KRZYZ_TRIM, Head.ARCH_HOOD, PAL_GLASS_DARK, Bars.GRID)
+	# --- North choir clerestory bay (u = 27.2, v -42.0..-48.5, facing +base_a) ---
+	kit_front_out(pw.call(27.2, -42.0), pw.call(27.2, -48.5), base_a)
+	kit_night("public_dark")
+	kit_tenement_window(3.3, g + 15.8, 3.5, 1.1, PAL_IRON, KRZYZ_TRIM, Head.ARCH_HOOD, PAL_GLASS_DARK, Bars.GRID)
+	# --- West choir end (v = -63.8, u 12.6..27.2, facing -base_b; 3D Tiles face074) ---
+	kit_front_out(pw.call(12.6, -63.8), pw.call(27.2, -63.8), -base_b)
+	kit_night("public_dark")
+	for pu: float in [0.7, 13.9]:
+		kit_pilaster(pu, g + 0.5, g + 22.5, KRZYZ_PILASTER, 0.8, 0.18)
+	_kbox(4.8, 9.8, -0.02, 0.14, g + 11.2, g + 16.5, KRZYZ_PILASTER)
+	_kbox(5.2, 9.4, 0.14, 0.18, g + 11.6, g + 16.1, KRZYZ_WALL)
+	# --- NW sacristy annexes: small casement windows on north and west faces (3D Tiles face074/164) ---
+	kit_front_out(pw.call(37.5, -48.5), pw.call(37.5, -56.5), base_a)
+	kit_night("public_dark")
+	kit_casements([2.6, 5.4], [g + 15.4], 1.7, 0.55, PAL_IRON, PAL_GLASS_DARK, Bars.CROSS, true, KRZYZ_TRIM)
+	kit_front_out(pw.call(27.2, -56.5), pw.call(37.5, -56.5), -base_b)
+	kit_night("public_dark")
+	kit_casements([3.2, 6.8], [g + 16.85], 1.6, 0.55, PAL_IRON, PAL_GLASS_DARK, Bars.CROSS, true, KRZYZ_TRIM)
+	kit_front_out(pw.call(27.2, -63.5), pw.call(37.5, -63.5), -base_b)
+	kit_night("public_dark")
+	kit_casements([2.5, 5.2, 7.9], [g + 7.2, g + 10.6], 1.6, 0.52, PAL_IRON, PAL_GLASS_DARK, Bars.CROSS, true, KRZYZ_TRIM)
 
 
 ## The Jesuit church (Sanktuarium Matki Bożej Łaskawej, Świętojańska 10, next to the Cathedral):
@@ -7924,32 +8253,21 @@ func _karm_group(cu: float, cv: float, y0: float, r: float, h: float, pedestal :
 ## plinth, square drum with round openings on front, outer side and back, projecting cornice,
 ## curved green copper Baroque bell cap and a compact gilt orb finial.
 func _karm_turret(cu: float, cv: float, y0: float, sd: float) -> void:
+	# Small corner lanterns (3D Tiles 2026-12-13: narrow, ~1.2 m, round openings, a low copper cap),
+	# not domes: the one big copper globe on the front is the church's crown.
 	var none := Color(0, 0, 0, 0)
-	_lbox(cu, cv, 1.95, 1.85, y0, y0 + 0.85, KARM_TRIM.darkened(0.04), M_STONE, KARM_TRIM)
-	_lbox(cu, cv, 1.75, 1.65, y0 + 0.85, y0 + 4.8, KARM_SAND, M_STONE, KARM_SAND)
-	# bold round lantern openings framed by trim rings on front (+v), outer side (sd * u), and back (-v)
-	var oy := y0 + 2.85
+	_lbox(cu, cv, 1.3, 1.25, y0, y0 + 0.5, KARM_TRIM.darkened(0.04), M_STONE, KARM_TRIM)
+	_lbox(cu, cv, 1.1, 1.05, y0 + 0.5, y0 + 2.9, KARM_SAND, M_STONE, KARM_SAND)
+	var oy := y0 + 1.8
 	var nb := Vector3(_b.x, 0.0, _b.y)
-	var na := Vector3(_a.x, 0.0, _a.y) * sd
-	var pf := _w(cu, cv + 1.65)
-	_disc(Vector3(pf.x, oy, pf.y) + nb * 0.03, nb, 0.92, 8, KARM_TRIM)
-	_disc(Vector3(pf.x, oy, pf.y) + nb * 0.07, nb, 0.74, 8, KP_DARK)
-	var pb := _w(cu, cv - 1.65)
-	_disc(Vector3(pb.x, oy, pb.y) - nb * 0.03, -nb, 0.92, 8, KARM_TRIM)
-	_disc(Vector3(pb.x, oy, pb.y) - nb * 0.07, -nb, 0.74, 8, KP_DARK)
-	var po := _w(cu + sd * 1.75, cv)
-	_disc(Vector3(po.x, oy, po.y) + na * 0.03, na, 0.92, 8, KARM_TRIM)
-	_disc(Vector3(po.x, oy, po.y) + na * 0.07, na, 0.74, 8, KP_DARK)
-	# projecting cornice and curved green copper bell-dome cap
-	_lbox(cu, cv, 2.0, 1.9, y0 + 4.8, y0 + 5.35, KARM_TRIM.lightened(0.04), M_STONE, KARM_TRIM.lightened(0.06))
+	var pf := _w(cu, cv + 1.05)
+	_disc(Vector3(pf.x, oy, pf.y) + nb * 0.03, nb, 0.46, 8, KARM_TRIM)
+	_disc(Vector3(pf.x, oy, pf.y) + nb * 0.07, nb, 0.34, 8, KP_DARK)
+	_lbox(cu, cv, 1.25, 1.2, y0 + 2.9, y0 + 3.2, KARM_TRIM.lightened(0.04), M_STONE, KARM_TRIM.lightened(0.06))
 	var tc := _w(cu, cv)
-	_frustum(_circle(tc, 1.75, 8), y0 + 5.35, _circle(tc, 1.48, 8), y0 + 6.15, KARM_GLOBE, none)
-	_frustum(_circle(tc, 1.48, 8), y0 + 6.15, _circle(tc, 0.88, 8), y0 + 7.05, KARM_GLOBE, none)
-	_frustum(_circle(tc, 0.88, 8), y0 + 7.05, _circle(tc, 0.30, 8), y0 + 7.65, KARM_GLOBE, KARM_GLOBE)
-	# compact gilt orb and finial
-	_frustum(_circle(tc, 0.24, 6), y0 + 7.65, _circle(tc, 0.32, 6), y0 + 7.95, KP_GOLD, none)
-	_frustum(_circle(tc, 0.32, 6), y0 + 7.95, _circle(tc, 0.14, 6), y0 + 8.20, KP_GOLD, KP_GOLD)
-	_lbox(cu, cv, 0.10, 0.10, y0 + 8.20, y0 + 8.70, KP_GOLD, M_STONE, KP_GOLD)
+	_frustum(_circle(tc, 0.95, 8), y0 + 3.2, _circle(tc, 0.62, 8), y0 + 3.85, KARM_GLOBE, none)
+	_frustum(_circle(tc, 0.62, 8), y0 + 3.85, _circle(tc, 0.12, 8), y0 + 4.35, KARM_GLOBE, KARM_GLOBE)
+	_lbox(cu, cv, 0.08, 0.08, y0 + 4.35, y0 + 4.85, KP_GOLD, M_STONE, KP_GOLD)
 
 
 ## The church's iconic green copper globe/cupola on its pedestal and waisted drum, crowned by a

@@ -16,6 +16,7 @@ extends RefCounted
 ## - RIVAL: a rival who wants to race (an activity says so with its own `offer_kind`).
 
 const Pacer := preload("res://scripts/pacer.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 
 enum Kind { STORY, FRIEND, RESCUE, REQUEST, RIVAL }
 
@@ -41,14 +42,14 @@ static func before(a: Kind, b: Kind) -> bool:
 	return int(a) < int(b)
 
 
-## The inbox after `entry` ({"tag", "who", "about": [pl, en], "at"}) came in at `now`: one entry per
-## activity (a newer miss replaces the older), stale ones gone, at most INBOX_MAX, newest last.
+## The inbox after `entry` came in at `now`: one entry per activity and invitation, stale ones
+## gone, at most INBOX_MAX, newest last. One caller can miss for more than one invitation.
 ## A restored call already has an age.
 static func inbox_add(box: Array, entry: Dictionary, now: float, age := 0.0) -> Array:
-	var out: Array = []
-	for e: Dictionary in inbox_live(box, now):
-		if str(e.get("tag", "")) != str(entry.get("tag", "")):
-			out.append(e)
+	var id := str(entry.get("story", ""))
+	var live := inbox_live(box, now)
+	var out := live.filter(func(e: Dictionary) -> bool: return e.get("story") != id) if StoryArc.number(id) > 0 \
+			else inbox_drop(live, str(entry.get("tag", "")), id)
 	var e2 := entry.duplicate()
 	e2["at"] = now - age
 	out.append(e2)
@@ -68,10 +69,10 @@ static func inbox_live(box: Array, now: float) -> Array:
 	return out
 
 
-## The inbox without `tag`'s entry (its activity rang again, started, or was taken from the inbox).
-static func inbox_drop(box: Array, tag: String) -> Array:
+## Drop the matching call. One activity can offer several chapters or a plain job.
+static func inbox_drop(box: Array, tag: String, story: String) -> Array:
 	var out: Array = []
 	for e: Dictionary in box:
-		if str(e.get("tag", "")) != tag:
+		if str(e.get("tag", "")) != tag or str(e.get("story", "")) != story:
 			out.append(e)
 	return out

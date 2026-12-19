@@ -95,6 +95,9 @@ var map: Node3D
 var traffic: Node3D
 var player_pos := Vector3.ZERO
 var player_on_road := true
+## The player's heading (car yaw) and box (width, length), for the same swept test the road cars get.
+var player_yaw := 0.0
+var player_size := Vector2(1.8, 4.0)
 var trams: Array[Tram] = []
 ## How long the last update took, for --bench.
 var last_usec := 0
@@ -151,7 +154,8 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, data: Dictionary) -> void:
 	await _find_halts(data)
 	await LoadYield.tick("trams halts")
 	# Night: headlight cones ahead of the first car, a red glow behind the last.
-	var cones := Models.headlight_pools(CAR * 0.5 + 0.2, 0.75, 16.0, false)
+	# The same smooth twin-lobe fan as traffic's (soft_fan below), a tram wide (F 15 Dec: "like the cars").
+	var cones := Models.headlight_pools(CAR * 0.5 + 0.2, 0.9, 17.0, false, 0.5, null, true)
 	var taken := PackedVector2Array()
 	for n in COUNT:
 		await LoadYield.tick("tram %d" % n)
@@ -174,6 +178,8 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, data: Dictionary) -> void:
 				glow.material_override = Models.glow_material()
 				glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				glow.visible = false
+				if k == 0:
+					glow.set_instance_shader_parameter(&"soft_fan", true)
 				glow.add_to_group("night_lights")
 				body.add_child(glow)
 				if k == 0:
@@ -493,16 +499,20 @@ func _move(tram: Tram, dt: float) -> void:
 				continue
 			var df := Vector2(-sin(d.yaw), -cos(d.yaw))
 			crossing_gap = minf(crossing_gap, sweep_gap(tram, d.pos, df, d.size.x, d.length) - STOP_SHORT)
+	# Code review 13 Dec: the player's whole box against the sweep, like a road car's, and only near the tram. The
+	# old 2.6 m band round the centre both missed a car across the rails (centre 2.8 m off) and stopped a tram for a
+	# car parked alongside (2.42 m off); the sweep clears the one and holds the other.
+	var player_gap := INF
+	if player_on_road and Vector2(player_pos.x, player_pos.z).distance_squared_to(here) <= SWEEP_REACH_SQ:
+		var pf := Vector2(-sin(player_yaw), -cos(player_yaw))
+		player_gap = sweep_gap(tram, player_pos, pf, player_size.x, player_size.y)
+		crossing_gap = minf(crossing_gap, player_gap - STOP_SHORT)
 	gap = minf(gap, crossing_gap)
-	if player_on_road:
-		var rel := Vector2(player_pos.x, player_pos.z) - here
-		var along := rel.dot(fwd)
-		if along > 0.0 and along < 40.0 and absf(rel.cross(fwd)) < 2.6 \
-				and absf(player_pos.y - _ahead_height(tram, head, along)) <= LaneGraph.ROAD_LEVEL_GAP:
-			gap = minf(gap, along - 4.0)
-			if tram.bell_wait <= 0.0 and along < 30.0 and tram.v > 2.0:
-				tram.bell_wait = 8.0
-				_ring(tram)
+	if player_gap < INF:
+		gap = minf(gap, player_gap - 4.0)
+		if tram.bell_wait <= 0.0 and player_gap < 30.0 and tram.v > 2.0:
+			tram.bell_wait = 8.0
+			_ring(tram)
 	tram.bell_wait -= dt
 	var want := tram.cruise
 	if gap < INF:
@@ -617,6 +627,45 @@ func crossing_footprint(tram: Tram) -> void:
 		tram.crossing_at[k] = Vector3(mid.x, y, mid.y)
 		tram.crossing_axis[k] = (front - rear).normalized()
 		tram.crossing_half[k] = (b1 - b0) * 0.5
+
+
+## True when a car box (pose, size as BoxShape3D) lies on a tram's simulated footprint, for car placement
+## (a heli landing): the tram bodies are off or far away, so the physics query cannot see them.
+func overlaps_car_box(pose: Transform3D, size: Vector3) -> bool:
+	var fwd := Vector2(pose.basis.z.x, pose.basis.z.z)
+	var side := Vector2(pose.basis.x.x, pose.basis.x.z)
+	var here := Vector2(pose.origin.x, pose.origin.z)
+	var radius := Vector2(size.x, size.z).length() * 0.5
+	for tram in trams:
+		if tram.pos.distance_squared_to(pose.origin) > 400.0 * 400.0:
+			continue
+		crossing_footprint(tram)
+		for k in tram.cars.size():
+			if k >= tram.n_cars:
+				continue  # a car of a shorter set: the footprint holds n_cars entries only (teleport run, 14 Dec)
+			var half: float = tram.crossing_half[k]
+			if half <= 0.0:
+				continue
+			var at: Vector3 = tram.crossing_at[k]
+			if absf(at.y - pose.origin.y) > 3.0:
+				continue
+			var axis: Vector2 = tram.crossing_axis[k]
+			var rel := Vector2(at.x, at.z) - here
+			if rel.length_squared() > (radius + half + HALF_WIDTH) * (radius + half + HALF_WIDTH):
+				continue
+			# separating axes: the car's two, the tram car's two
+			var perp := Vector2(-axis.y, axis.x)
+			var ok := true
+			for ax in [fwd, side, axis, perp]:
+				var d: Vector2 = ax
+				var reach := absf(fwd.dot(d)) * size.z * 0.5 + absf(side.dot(d)) * size.x * 0.5 \
+						+ absf(axis.dot(d)) * half + absf(perp.dot(d)) * HALF_WIDTH
+				if absf(rel.dot(d)) > reach:
+					ok = false
+					break
+			if ok:
+				return true
+	return false
 
 
 func _pose(tram: Tram, centre := Vector2.ZERO, reach_squared := INF) -> void:

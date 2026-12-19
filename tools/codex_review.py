@@ -4,7 +4,8 @@ Usage:
   python3 -I tools/codex_review.py --checkpoint=FILE        # main since the sha in FILE (the daily run)
   python3 -I tools/codex_review.py --range=A..B             # the first-parent commits in a git range
   python3 -I tools/codex_review.py --since=24h              # main's commits of the last 24 hours (ad hoc)
-  python3 -I tools/codex_review.py --pr=1509 [--pr=1508]    # named pull requests (merged or open)
+  python3 -I tools/codex_review.py --pr=1509                # one pull request (merged or open)
+  python3 -I tools/codex_review.py --accept --checkpoint=FILE   # after verifying and logging: mark it accepted
   options: --dry-run (write the briefs, run nothing)  --out=DIR (default build/review/<stamp>)
            --effort=high  --model=NAME (default MODEL)  --only=gameplay,render,map,platform,tools
            --jobs=N (parallel runs, default 4)  --timeout=MIN (per run, default 45)
@@ -20,11 +21,14 @@ over MAX_PER_RUN commits into parts, and runs `codex exec -s read-only` on a det
 the reviewed sha (build/review/<stamp>/tree), at most --jobs at once. A part passes only when its
 `out-<part>.md` holds the `REVIEW-DONE:` line the brief asks for. `manifest.json` records each
 part's status; with --checkpoint the file is moved to the reviewed sha only when every part
-passed, so a missed or failed day is caught up by the next run. Codex logs in from env
-CODEX_AUTH_JSON_B64 when ~/.codex/auth.json is missing (written there only, never in the repo).
-Codex reads and writes nothing in the repo; acting on findings is the thread's job (the skill).
+passed, so a missed or failed day is caught up by the next run. That sha is only *collected*:
+after the thread has verified and logged the findings it runs `--accept`, which copies it to the
+`-accepted` file beside the checkpoint (checkpoint.txt -> checkpoint-accepted.txt). A store build
+waits until the accepted sha covers it (Astra, 2026-12-13: the checkpoint used to move before Claude
+had verified anything). The login comes from tools/codex_auth.py (newest of the env var, the live
+copy on the project mount and ~/.codex/auth.json; a refresh is written back). Codex reads and
+writes nothing in the repo; acting on findings is the thread's job (the skill `codex`).
 """
-import base64
 import json
 import os
 import pathlib
@@ -33,8 +37,11 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import codex_auth  # noqa: E402
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-BRIEF = ROOT / ".claude/skills/codex-review/brief.md"
+BRIEF = ROOT / ".claude/skills/codex/review-brief.md"
 MODEL = "gpt-6.2-sol"
 MAX_PER_RUN = 15
 DONE = "REVIEW-DONE:"
@@ -64,8 +71,8 @@ AREAS: dict[str, tuple[tuple[str, ...], str]] = {
         "missing or left behind (car falls through or sticks), worker-thread safety.",
     ),
     "platform": (
-        ("game/project.godot", "game/export_presets.cfg", "tools/export_", ".github/", "tools/ci_",
-         "tools/verify.sh"),
+        ("game/project.godot", "game/export_presets.cfg", "game/addons/nw_android_export", "tools/export_", ".github/",
+         "tools/ci_", "tools/verify.sh"),
         "Export and platform settings (iOS/Android), project settings that change every device, "
         "CI and gate rules that could skip a check or pass on failure.",
     ),
@@ -76,7 +83,7 @@ AREAS: dict[str, tuple[tuple[str, ...], str]] = {
     ),
 }
 # Paths no review needs (docs, art, sound); anything else unmatched is reported.
-QUIET = ("docs/", "CLAUDE.md", "site/", "game/art/", "game/audio/", ".claude/", "README", "CONTRIBUTING", "LICENSE")
+QUIET = ("docs/", ".gitignore", "CLAUDE.md", "CREDITS.md", "game/fonts/", "site/", "game/art/", "game/audio/", ".claude/", "README", "CONTRIBUTING", "LICENSE")
 
 
 def git(*args: str) -> str:
@@ -140,16 +147,30 @@ def areas_of(files: list[str]) -> list[str]:
     return hit
 
 
-def ensure_login() -> None:
-    auth = pathlib.Path.home() / ".codex/auth.json"
-    if auth.exists():
-        return
-    blob = os.environ.get("CODEX_AUTH_JSON_B64", "")
-    if not blob:
-        sys.exit("codex_review: no ~/.codex/auth.json and no CODEX_AUTH_JSON_B64 (see the codex-review skill)")
-    auth.parent.mkdir(parents=True, exist_ok=True)
-    auth.write_bytes(base64.b64decode(blob))
-    auth.chmod(0o600)
+def accepted_path(checkpoint: pathlib.Path) -> pathlib.Path:
+    """checkpoint.txt -> checkpoint-accepted.txt: the sha whose findings were verified and logged."""
+    return checkpoint.with_name(f"{checkpoint.stem}-accepted{checkpoint.suffix}")
+
+
+def accept(checkpoint: pathlib.Path) -> int:
+    """Mark the collected sha accepted (run after the findings are verified, logged and S1 handled)."""
+    if not checkpoint.exists():
+        sys.exit(f"codex_review: no checkpoint {checkpoint}")
+    sha = checkpoint.read_text(encoding="utf-8").strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        sys.exit(f"codex_review: checkpoint {checkpoint} does not hold a full commit sha: {sha!r}")
+    write_checkpoint(accepted_path(checkpoint), sha)
+    print(f"codex_review: accepted {sha[:12]} -> {accepted_path(checkpoint)}")
+    return 0
+
+
+def check_opts(opts: dict[str, list[str]]) -> None:
+    """Refuse a bad option combination before anything else (code review 13 Dec: a failed fetch made
+    the refusal tests pass for the wrong reason)."""
+    if "checkpoint" in opts and "only" in opts:
+        sys.exit("codex_review: --only cannot be used with --checkpoint (a part left out would be skipped for good)")
+    if "pr" in opts and len(opts["pr"]) != 1:
+        sys.exit("codex_review: one --pr per run (each PR is read in its own tree)")
 
 
 def main(argv: list[str]) -> int:
@@ -157,6 +178,11 @@ def main(argv: list[str]) -> int:
     for a in argv:
         key, _, val = a.lstrip("-").partition("=")
         opts.setdefault(key, []).append(val)
+    check_opts(opts)
+    if "accept" in opts:
+        if "checkpoint" not in opts:
+            sys.exit("codex_review: --accept needs --checkpoint=FILE")
+        return accept(pathlib.Path(opts["checkpoint"][0]))
     if subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=ROOT).returncode != 0:
         sys.exit("codex_review: git fetch origin main failed: not reviewing a stale main")
     if git("rev-parse", "--is-shallow-repository").strip() == "true":
@@ -230,7 +256,7 @@ def main(argv: list[str]) -> int:
     manifest = {"target": target, "commits": len(shas), "parts": {p: "pending" for p in parts}}
     if "dry-run" in opts:
         return 0
-    ensure_login()
+    codex_auth.ensure()
     tree = out / "tree"
     if tree.exists():
         if git("-C", str(tree), "rev-parse", "HEAD").strip() != target:
@@ -254,6 +280,7 @@ def main(argv: list[str]) -> int:
             running.append((part, subprocess.Popen(cmd, stdin=open(path, encoding="utf-8"), stdout=log,
                 stderr=subprocess.STDOUT), time.time()))
         time.sleep(5)
+        codex_auth.sync_out(codex_auth.shared_path())  # a refresh here reaches the other threads at once
         for item in list(running):
             part, p, t0 = item
             if p.poll() is None and time.time() - t0 < limit:
@@ -271,9 +298,13 @@ def main(argv: list[str]) -> int:
     if made_tree:
         git("worktree", "remove", "--force", str(tree))
     failed = [p for p, s in manifest["parts"].items() if s != "done"]
+    if unmatched and checkpoint is not None:
+        # A path no area reviewed must not slip past the checkpoint (code review 13 Dec: the Android export plugin).
+        failed.append("unmatched paths (add them to AREAS or QUIET)")
     if checkpoint is not None and not failed:
         write_checkpoint(checkpoint, target)
-        print(f"codex_review: checkpoint {checkpoint} -> {target[:12]}")
+        print(f"codex_review: checkpoint {checkpoint} -> {target[:12]} (collected; verify and log the "
+            "findings, then run --accept)")
     elif failed:
         print(f"codex_review: FAILED parts {', '.join(failed)}: re-run; the checkpoint stays")
     return 1 if failed else 0

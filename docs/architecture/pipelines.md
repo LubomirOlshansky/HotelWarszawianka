@@ -128,6 +128,7 @@ preloads is loaded before the title can show (`check_boot` holds the list).
 | --- | --- | --- |
 | Map data | invariants and counts | `python3 -I tools/check_map_data.py`, `check_roads.py`, `check_streets.py`, `road_truth.py` (lanes, turns, roundabouts) ...; `pocket_finder.py` lists the dead-end traps off the road |
 | Warszawa Centralna ground | asphalt, granite, parking paint and lamps | `python3 -I tools/centralna_ground.py [MAP_DIR] [--check]` runs as the final `bake_osm.py` pass and can also run on the finished map |
+| Plac Bankowy ground | the car park's bay paint, hatched borders, edge lines and 11 turn arrows | `python3 -I tools/bankowy_ground.py [MAP_DIR] [--check]` runs in `bake_osm.py` before lane_links (which reads the arrows as turn codes) and in `check_post_passes` |
 | Quay water | the river up to the Bella Wiślana quay wall and the Patton steps | `python3 -I tools/quay_water.py [MAP] [--check]` runs in `bake_osm.py` after powisle_ground and on the finished map (`check_post_passes`); SUNKEN `quay_water_*` hold the ground under it |
 | Rules | pure scripts, no map | `game/tools/check_*.gd` (about 200), each prints `<name>: OK` |
 | Headless runs | the game for N seconds with flags; `boot-run` starts it as a player's launch does (the title first, the game loaded behind it) | `tools/verify.sh` steps `plain`, `prebuilt`, `boot-run`, `police-runs` ... |

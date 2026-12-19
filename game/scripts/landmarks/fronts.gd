@@ -52,6 +52,13 @@ func _find_skins() -> void:
 				sites[-1]["skin"]["upper"] = {"over": float(t["upper"][0]), "wall": Color(t["upper"][1])}
 			if t.has("keep"):
 				sites[-1]["skin"]["keep"] = PackedVector2Array(t["keep"])
+			if t.has("roof_zones"):
+				# `roof_zones`: [{ring: [Vector2], roof: "#hex"}]: plan polygons whose roof faces take their
+				# own colour (the Archiwum UW's red tile wing inside Uruski's green LoD2 run)
+				var rz: Array = []
+				for z: Dictionary in t["roof_zones"]:
+					rz.append({"ring": PackedVector2Array(z["ring"]), "roof": Color(z["roof"])})
+				sites[-1]["skin"]["roof_zones"] = rz
 
 
 # --- Domy Towarowe Centrum (the Eastern Wall) ----------------------------------------------
@@ -89,6 +96,11 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"27568844",  # Nowy Świat 15/17: both wings and the connector take the place of this block.
+	"27568846",  # Pałac Kossakowskich: the built palace takes the place of this block.
+	"28126427",  # Al. Jerozolimskie 28: the avenue range and east return are built whole.
+	"28513084", "28251553", "28923906",  # Pałac Branickich at Nowy Świat and its two pavilions.
+	"2983925",  # Smolna 30 now owns the school quadrangle and its roof.
 	"30302024", "30302026",  # Kamienica Johna and Kamienica Prażmowskich: rebuilt whole (old_town fronts fix, 2026-12-05).
 	"30302033",  # Kamienica Roeslera i Hurtiga: rebuilt whole.
 	"389854111",  # Prime Corporate Center is rebuilt from its shaft, wing and crown.

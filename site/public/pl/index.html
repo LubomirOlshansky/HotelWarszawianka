@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Around Warsaw · gra z małym autem o życiu w Warszawie</title>
-<meta name="description" content="Gra zręcznościowa na iPhone&#x27;a i Androida w prawdziwym centrum Warszawy: małe auto, kebab o trzeciej, ratunek i miejska historia. Otwarta beta wkrótce.">
+<meta name="description" content="Gra zręcznościowa na iPhone&#x27;a i Androida w prawdziwym centrum Warszawy: małe auto, kebab o trzeciej, ratunek i miejska historia. Zapisz się do bety.">
 <meta name="theme-color" content="#0b0d24">
 <meta name="color-scheme" content="dark">
 <link rel="canonical" href="https://aroundwarsaw.app/pl/">
@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Around Warsaw">
 <meta property="og:url" content="https://aroundwarsaw.app/pl/">
 <meta property="og:title" content="Around Warsaw · gra z małym autem o życiu w Warszawie">
-<meta property="og:description" content="Gra zręcznościowa na iPhone&#x27;a i Androida w prawdziwym centrum Warszawy: małe auto, kebab o trzeciej, ratunek i miejska historia. Otwarta beta wkrótce.">
+<meta property="og:description" content="Gra zręcznościowa na iPhone&#x27;a i Androida w prawdziwym centrum Warszawy: małe auto, kebab o trzeciej, ratunek i miejska historia. Zapisz się do bety.">
 <meta property="og:locale" content="pl_PL">
 <meta property="og:image" content="https://aroundwarsaw.app/img/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -49,7 +49,7 @@
       <a class="wide" href="#quests">Co robisz</a>
       <a class="wide" href="/progress/">Postępy</a>
       <a class="lang" href="/" hreflang="en" lang="en" aria-label="English version">EN</a>
-      <a class="nav-beta" href="#beta">Beta wkrótce</a>
+      <a class="nav-beta" href="#signup">Zapisz się</a>
     </nav>
   </div>
 </header>
@@ -58,14 +58,35 @@
 
 <section class="hero" aria-labelledby="title">
   <div class="hero-media">
-    <img src="/img/game/hero-rotunda-exp.webp" srcset="/img/game/hero-rotunda-exp-960.webp 960w, /img/game/hero-rotunda-exp.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Rondo Dmowskiego w deszczu nocą w grze: świecąca Rotunda, reflektory na mokrym asfalcie" width="1920" height="884" fetchpriority="high">
+    <img src="/img/game/hero-rotunda.webp" srcset="/img/game/hero-rotunda-960.webp 960w, /img/game/hero-rotunda.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Rondo Dmowskiego w deszczu nocą w grze: świecąca Rotunda, reflektory na mokrym asfalcie" width="1920" height="884" fetchpriority="high">
 
   </div>
   <div class="hero-in wrap">
     <h1 id="title">Around<br>Warsaw</h1>
     <p class="hook">Prawdziwe centrum Warszawy, małe auto i kebab, który stygnie.</p>
-    <div class="cta">
-      <a class="btn btn-primary" href="#beta">Otwarta beta wkrótce: daj znać</a>
+    <div class="cta-form" id="signup">
+      <form class="notify hero-form" id="notify" action="/api/signup" method="POST" novalidate data-need="email">
+        <fieldset class="topics platform">
+          <legend class="vh">Twój telefon</legend>
+          <label><input type="radio" name="platform" value="iPhone" checked><span>iPhone</span></label>
+          <label><input type="radio" name="platform" value="Android"><span>Android</span></label>
+        </fieldset>
+        <label class="vh" for="n-email">E-mail</label>
+        <div class="notify-row"><input id="n-email" name="email" type="email" required autocomplete="email" inputmode="email" placeholder="Twój e-mail" aria-describedby="n-email-err"><button class="btn btn-primary send" type="submit">Chcę zaproszenie do bety</button></div>
+        <p class="err" id="n-email-err" aria-live="polite"></p>
+        <input type="hidden" name="_subject" value="Around Warsaw: open beta, notify me">
+        <input type="hidden" name="source" value="aroundwarsaw.app (pl) beta notify">
+        <div class="hp" aria-hidden="true"><label for="n-gotcha">Leave empty</label><input id="n-gotcha" type="text" name="_gotcha" tabindex="-1" autocomplete="off"></div>
+        <p class="status" role="status" aria-live="polite" data-ok="Jesteś na liście." data-fail="Nie udało się wysłać. Spróbuj jeszcze raz za chwilę." data-need-email="Dodaj e-mail, żebym mógł odpisać." data-bad-email="Ten e-mail wygląda na niepoprawny." data-sending="Wysyłam…"></p>
+        <p class="small">Jeden e-mail z zaproszeniem i nic więcej. <a href="/privacy/">Prywatność</a>.</p>
+      </form>
+      <div class="shared" id="shared" hidden tabindex="-1" aria-labelledby="shared-t" data-text="Ktoś zrobił grę o Warszawie, w której jako tajny klient testujesz kebaby, grasz w padla i gubisz policję. Zapisujemy się do bety?" data-url="https://aroundwarsaw.app/pl/?src=share" data-copied="Link skopiowany." data-manual="Skopiuj ten link:">
+        <h3 class="shared-t" id="shared-t">Jesteś na liście!</h3>
+        <p>Napiszę, gdy zaproszenie do bety będzie gotowe.</p>
+        <p class="shared-q">Z kim pościgasz się po Warszawie?</p>
+        <div class="shared-b"><button class="btn btn-primary" type="button" data-share>Wyślij znajomym</button><button class="btn btn-ghost" type="button" data-copy>Kopiuj link</button></div>
+        <p class="status ok" role="status" aria-live="polite"></p>
+      </div>
     </div>
   </div>
 
@@ -79,24 +100,39 @@
 <section class="city" id="city" aria-labelledby="city-title">
   <div class="wrap head">
     <h2 id="city-title">Prawdziwe centrum Warszawy.</h2>
-    <p class="lede">Około 21 km² od Arkadii po Stadion Narodowy, z otwartych danych map. Jeśli tu mieszkasz, dojedziesz do domu.</p>
+    <p class="lede">Około 24 km², od Arkadii po Stadion Narodowy. Jeśli tu mieszkasz, dojedziesz do domu.</p>
   </div>
   <article class="chap chap-left" id="centrum" aria-labelledby="h-centrum">
-    <div class="chap-media"><img src="/img/game/palace-dusk-exp.webp" srcset="/img/game/palace-dusk-exp-960.webp 960w, /img/game/palace-dusk-exp.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Pałac Kultury o zmierzchu w grze, z góry, z białym Muzeum Sztuki Nowoczesnej, kopułami Złotych Tarasów i wieżowcami Śródmieścia" width="1920" height="884" loading="lazy" decoding="async"></div>
+    <div class="chap-media"><img src="/img/game/centrum-new.webp" srcset="/img/game/centrum-new-960.webp 960w, /img/game/centrum-new.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Pałac Kultury o zmierzchu w grze, z góry, z jarmarkiem świątecznym na placu Defilad i wieżowcami Śródmieścia" width="1920" height="884" loading="lazy" decoding="async"></div>
     <div class="chap-in wrap"><h3 id="h-centrum">Centrum</h3><p class="chap-line">Pałac, Rotunda, Marszałkowska. Korek w komplecie, jak zawsze.</p><p class="chap-where">Plac Defilad</p></div>
   </article>
+  <figure class="map wrap">
+    <div class="map-img"><img src="/img/game/map-centrum.webp" srcset="/img/game/map-centrum-960.webp 960w, /img/game/map-centrum.webp 1600w" sizes="(max-width: 700px) 100vw, 1180px" alt="Cała mapa gry z góry: około 24 km² centrum Warszawy od Woli po Stadion Narodowy, budynki na bursztynowo, parki na zielono, Wisła na niebiesko, tramwaje na różowo" width="1600" height="1357" loading="lazy" decoding="async"><span class="pin pin-0">Stare Miasto</span><span class="pin pin-1">PKiN</span><span class="pin pin-2">Wola</span><span class="pin pin-3">Powiśle</span><span class="pin pin-4">Narodowy</span></div>
+    <ul class="stats"><li><b>24</b><span>km²</span></li><li><b>13 932</b><span>budynków</span></li><li><b>51 497</b><span>drzew</span></li><li><b>624</b><span>modeli zrobionych ręcznie</span></li></ul>
+    <figcaption>Każdy budynek, drzewo i tramwaj z otwartych danych. Policzone z mapy gry.</figcaption>
+  </figure>
+  <figure class="dn" id="seasons">
+    <div class="dn-stage">
+      <img src="/img/game/powisle-winter.webp" srcset="/img/game/powisle-winter-960.webp 960w, /img/game/powisle-winter.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Ten sam widok Powiśla zimą: śnieg na dachach, białe drzewa i czerwony pociąg" width="1920" height="884" loading="lazy" decoding="async">
+      <div class="dn-day"><img src="/img/game/powisle-summer.webp" srcset="/img/game/powisle-summer-960.webp 960w, /img/game/powisle-summer.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Stacja Warszawa Powiśle latem w grze: okrągły pawilon z ogródkiem, zielone drzewa i czerwony pociąg" width="1920" height="884" loading="lazy" decoding="async"></div>
+      <span class="dn-tag dn-tag-l" aria-hidden="true">Lato</span><span class="dn-tag dn-tag-r" aria-hidden="true">Zima · zapowiedź</span>
+      <span class="dn-knob" aria-hidden="true"><svg><use href="#i-drag"/></svg></span>
+      <input class="dn-range" type="range" min="0" max="100" value="50" aria-label="Pora roku: przeciągnij, żeby przełączyć lato i zimę">
+    </div>
+    <figcaption class="wrap"><h3>Powiśle latem i zimą</h3><p>Ten sam wiadukt, ten sam pociąg, dwie pory roku. Przeciągnij po śnieg.</p></figcaption>
+  </figure>
   <article class="chap chap-right" id="stare-miasto" aria-labelledby="h-stare-miasto">
-    <div class="chap-media"><img src="/img/game/plac-zamkowy-dusk.webp" srcset="/img/game/plac-zamkowy-dusk-960.webp 960w, /img/game/plac-zamkowy-dusk.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Plac Zamkowy o zmierzchu w grze: wieża zegarowa Zamku Królewskiego, Kolumna Zygmunta i ludzie na placu, a wśród nich auto" width="1920" height="884" loading="lazy" decoding="async"></div>
+    <div class="chap-media"><img src="/img/game/oldtown-krakowskie.webp" srcset="/img/game/oldtown-krakowskie-960.webp 960w, /img/game/oldtown-krakowskie.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Zamek Królewski i plac Zamkowy o zmierzchu w grze, z Kolumną Zygmunta i ludźmi na placu" width="1920" height="884" loading="lazy" decoding="async"></div>
     <div class="chap-in wrap"><h3 id="h-stare-miasto">Stare Miasto</h3><p class="chap-line">Kolumna Zygmunta, Zamek, kocie łby. Uważaj, gdzie parkujesz: straż miejska patrzy.</p><p class="chap-where">Plac Zamkowy</p></div>
   </article>
   <article class="chap chap-left" id="wisla" aria-labelledby="h-wisla">
-    <div class="chap-media"><img src="/img/game/wisla-heli-day.webp" srcset="/img/game/wisla-heli-day-960.webp 960w, /img/game/wisla-heli-day.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Śmigłowiec nad Mostem Poniatowskiego i Wisłą w dzień, w grze, z łachą i czerwonymi przęsłami mostu" width="1920" height="884" loading="lazy" decoding="async"></div>
-    <div class="chap-in wrap"><h3 id="h-wisla">Wisła</h3><p class="chap-line">Przeleć nad nią, przepłyń ją albo przejedź o świcie. Przeciągnij, żeby zmienić porę; deszcz w gratisie.</p><p class="chap-where">Most Poniatowskiego</p></div>
+    <div class="chap-media"><img src="/img/game/wisla-new.webp" srcset="/img/game/wisla-new-960.webp 960w, /img/game/wisla-new.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Most Świętokrzyski, Centrum Nauki Kopernik i Wisła z góry w dzień w grze" width="1920" height="884" loading="lazy" decoding="async"></div>
+    <div class="chap-in wrap"><h3 id="h-wisla">Wisła</h3><p class="chap-line">Przeleć nad nią, przepłyń ją albo przejedź o świcie. Przeciągnij, żeby zmienić porę; deszcz w gratisie.</p><p class="chap-where">Most Świętokrzyski</p></div>
   </article>
   <figure class="dn" id="daynight">
     <div class="dn-stage">
-      <img src="/img/game/narodowy-night-exp.webp" srcset="/img/game/narodowy-night-exp-960.webp 960w, /img/game/narodowy-night-exp.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Stadion Narodowy nocą w grze, latarnie mostu odbite w Wiśle" width="1920" height="884" loading="lazy" decoding="async">
-      <div class="dn-day"><img src="/img/game/narodowy-day-exp.webp" srcset="/img/game/narodowy-day-exp-960.webp 960w, /img/game/narodowy-day-exp.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Stadion Narodowy w dzień w grze, z Mostem Poniatowskiego i Wisłą" width="1920" height="884" loading="lazy" decoding="async"></div>
+      <img src="/img/game/narodowy-night.webp" srcset="/img/game/narodowy-night-960.webp 960w, /img/game/narodowy-night.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Stadion Narodowy nocą w grze, latarnie mostu odbite w Wiśle" width="1920" height="884" loading="lazy" decoding="async">
+      <div class="dn-day"><img src="/img/game/narodowy-day.webp" srcset="/img/game/narodowy-day-960.webp 960w, /img/game/narodowy-day.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Stadion Narodowy w dzień w grze, z Mostem Poniatowskiego i Wisłą" width="1920" height="884" loading="lazy" decoding="async"></div>
       <span class="dn-tag dn-tag-l" aria-hidden="true">Dzień</span><span class="dn-tag dn-tag-r" aria-hidden="true">Noc</span>
       <span class="dn-knob" aria-hidden="true"><svg><use href="#i-drag"/></svg></span>
       <input class="dn-range" type="range" min="0" max="100" value="50" aria-label="Pora dnia: przeciągnij, żeby przełączyć dzień i noc">
@@ -104,7 +140,7 @@
     <figcaption class="wrap"><h3>Stadion Narodowy, dzień i noc</h3><p>To samo miejsce, ta sama rzeka, inne miasto.</p></figcaption>
   </figure>
   <article class="chap chap-right" id="wola" aria-labelledby="h-wola">
-    <div class="chap-media"><img src="/img/game/wola-rondo-day.webp" srcset="/img/game/wola-rondo-day-960.webp 960w, /img/game/wola-rondo-day.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Rondo Daszyńskiego z helikoptera w grze: okrągła wieża z napisem, granatowe szklane wieżowce Woli i dwie smukłe wieże w paski wokół ronda" width="1920" height="884" loading="lazy" decoding="async"></div>
+    <div class="chap-media"><img src="/img/game/wola-new.webp" srcset="/img/game/wola-new-960.webp 960w, /img/game/wola-new.webp 1920w" sizes="(max-width: 700px) 163vw, 100vw" alt="Rondo Daszyńskiego z helikoptera w grze: okrągła wieża z napisem, granatowe szklane wieżowce Woli i dwie smukłe wieże w paski wokół ronda" width="1920" height="884" loading="lazy" decoding="async"></div>
     <div class="chap-in wrap"><h3 id="h-wola">Wola</h3><p class="chap-line">Szklane wieże wokół Ronda Daszyńskiego. Tu mówią na to Mordor Zachodni.</p><p class="chap-where">Rondo Daszyńskiego</p></div>
   </article>
 </section>
@@ -112,66 +148,72 @@
 <section class="quests" id="quests" aria-labelledby="quests-title">
   <div class="wrap quests-grid">
     <div class="quests-head">
-      <h2 id="quests-title">Do zrobienia tej nocy.</h2>
-      <p class="lede">Gra prowadzi listę. Ty też zaczniesz.</p>
-      <figure class="quests-frame">
-        <img src="/img/game/quests-screen-new.webp" srcset="/img/game/quests-screen-new-960.webp 960w, /img/game/quests-screen-new.webp 1920w" sizes="(max-width: 900px) 100vw, 45vw" alt="Ekran ZADANIA w grze: Pierwsze kroki 0 z 7, wybrane Dostarcz kebab, z nagrodą i odległością" width="1920" height="884" loading="lazy" decoding="async">
-        <figcaption>Ekran ZADANIA: co dalej.</figcaption>
-      </figure>
+      <h2 id="quests-title">Gra o Warszawie, takiej, jaką znają miejscowi.</h2>
+      <p class="lede">Bierzesz zlecenie i zaczyna się zabawa. Warszawskie żarty stają się twoimi misjami.</p>
     </div>
     <ul class="rows" aria-label="Co jest na liście">
-      <li class="row"><img src="/img/game/card-steps.webp" srcset="/img/game/card-steps-960.webp 960w, /img/game/card-steps.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="Nocne zlecenie z kebabem w grze: wrap dla studenta z czwartego piętra, winda nie działa" width="1920" height="884" loading="lazy" decoding="async"><div><h3>Pierwsze kroki</h3><p>Siedem małych zadań, żeby poznać miasto. Pierwsze: kebab.</p></div></li>
-      <li class="row row-l"><img src="/img/game/story-smola-lit.webp" srcset="/img/game/story-smola-lit-960.webp 960w, /img/game/story-smola-lit.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="Wnętrze klubu Smoła w grze: tancerze w światłach, konsola DJ-a i jego tekst w dymku" width="1920" height="884" loading="lazy" decoding="async"><div><h3>Historie</h3><p>Noc w klubie, znajomi na telefonie, policja, która chce pogadać, pasażerowie czekający na podwózkę.</p></div></li>
-      <li class="row row-r"><img src="/img/game/card-jobs.webp" srcset="/img/game/card-jobs-960.webp 960w, /img/game/card-jobs.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="Dostawa kebaba nocą w grze: zamówienie gorące w 99%, zostało 442 m" width="1920" height="884" loading="lazy" decoding="async"><div><h3>Zlecenia</h3><p>Kebab o trzeciej, wezwania ratunkowe, eskorty. Prawdziwe adresy, krótkie trasy.</p></div></li>
-      <li class="row row-r"><img src="/img/game/card-rivals-start.webp" srcset="/img/game/card-rivals-start-960.webp 960w, /img/game/card-rivals-start.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="Start wyścigu ulicznego do Pałacu o zmierzchu w grze: małe pomarańczowe auto obok fioletowego rywala, napis START!, mówi Seba z Pragi, do mety 467 m" width="1920" height="884" loading="lazy" decoding="async"><div><h3>Rywale</h3><p>Sześciu ulicznych rywali i wyścig łodzi pod czterema mostami, z jednym skuterem wodnym.</p></div></li>
-      <li class="row"><img src="/img/game/card-collection.webp" srcset="/img/game/card-collection-960.webp 960w, /img/game/card-collection.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="Zeszyt MOJA WARSZAWA otwarty w grze: rozdział Noc i techno z klubami i godzinami otwarcia" width="1920" height="884" loading="lazy" decoding="async"><div><h3>Kolekcja</h3><p>Ponad 70 prawdziwych miejsc, każde z prawdziwą ciekawostką i lokalnym żartem.</p></div></li>
+      <li class="row row-r"><picture class="row-pic"><source media="(max-width: 700px)" srcset="/img/game/m-tajny-pl-m.webp"><img src="/img/game/m-tajny-pl.webp" srcset="/img/game/m-tajny-pl-960.webp 960w, /img/game/m-tajny-pl.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="Degustacja kebaba pod Palmą na rondzie de Gaulle&#x27;a w grze" width="1920" height="884" loading="lazy" decoding="async"></picture><div><h3>Zostań tajnym klientem</h3><p class="quote">„Mnie znają wszędzie, ciebie nikt. To komplement.”</p><p>Pomóż Kebabulo ocenić nowe kebaby w mieście. Kup jak cywil i dawaj pod Palmę.</p></div></li>
+      <li class="row row-l"><video class="row-video" data-row muted playsinline loop preload="none" poster="/img/game/m-smola-inside-en-960.webp" width="1920" height="884" aria-label="Wnętrze klubu Smoła w grze: raverzy tańczą w światłach, konsola DJ-a">      <source data-set="desktop" data-src="/video/row-smola.webm" type="video/webm">
+      <source data-set="desktop" data-src="/video/row-smola.mp4" type="video/mp4"></video><div><h3>Dostań się do Smoły</h3><p class="quote">„Uśmiechasz się. Tu się nie uśmiechamy. Następny.”</p><p>Przejdź przez bramkę i stań za deckami. Czarne okulary, techno do rana, zero zdjęć.</p></div></li>
+      <li class="row row-l"><picture class="row-pic"><source media="(max-width: 700px)" srcset="/img/game/m-chairs-pl-m.webp"><img src="/img/game/m-chairs-pl.webp" srcset="/img/game/m-chairs-pl-960.webp 960w, /img/game/m-chairs-pl.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="Wyścig biurowych krzeseł na 45. piętrze w grze, okrzyk z dymka" width="1920" height="884" loading="lazy" decoding="async"></picture><div><h3>Ścigaj się z każdym</h3><p class="quote">„Mordo, pod Pałac. Kto ostatni, ten stawia kebaba.”</p><p>Sześciu rywali, wyścig łodzi po Wiśle i Grand Prix biurowych krzeseł na 45. piętrze.</p></div></li>
+      <li class="row row-full"><picture class="row-pic"><source media="(max-width: 700px)" srcset="/img/game/m-police-pl-m.webp"><img src="/img/game/m-police-pl.webp" srcset="/img/game/m-police-pl-960.webp 960w, /img/game/m-police-pl.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="Kontrola drogowa o zmierzchu w grze: sierżant pyta, czy wiesz, czemu cię zatrzymał" width="1920" height="884" loading="lazy" decoding="async"></picture><div><h3>Zgub pościg</h3><p class="quote">„Centrala, prosimy o wsparcie. I o kawę.”</p><p>Pościgi, suszarki i blokady z pachołków pożyczonych od remontu.</p></div></li>
+      <li class="row row-full"><picture class="row-pic"><source media="(max-width: 700px)" srcset="/img/game/m-padel-pl-m.webp"><img src="/img/game/m-padel-pl.webp" srcset="/img/game/m-padel-pl-960.webp 960w, /img/game/m-padel-pl.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="Mecz padla w krytej hali w grze" width="1920" height="884" loading="lazy" decoding="async"></picture><div><h3>Zagraj w padla</h3><p class="quote">„Rezerwacja za trzy tygodnie. Ale mam bluzę klubową.”</p><p>Parkujesz, wchodzisz do hali i grasz prawdziwy mecz.</p></div></li>
+      <li class="row row-r"><picture class="row-pic"><source media="(max-width: 700px)" srcset="/img/game/m-tow-pl-m.webp"><img src="/img/game/m-tow-pl.webp" srcset="/img/game/m-tow-pl-960.webp 960w, /img/game/m-tow-pl.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="Śmigłowiec niesie na linie rozładowany samochód elektryczny nad miastem w grze" width="1920" height="884" loading="lazy" decoding="async"></picture><div><h3>Wsiądź do helikoptera</h3><p class="quote">„Tylko delikatnie. Sama szyba w dachu kosztuje jak twój samochód.”</p><p>Lecisz nad korkami, ratujesz ludzi z dachów, przewozisz rozładowane TESŁO.</p></div></li>
+      <li class="row row-l"><picture class="row-pic"><source media="(max-width: 700px)" srcset="/img/game/m-ride-pl-m.webp"><img src="/img/game/m-ride-pl.webp" srcset="/img/game/m-ride-pl-960.webp 960w, /img/game/m-ride-pl.webp 1920w" sizes="(max-width: 700px) 136vw, 320px" alt="Nocny kurs przez centrum w grze, tekst pasażera w dymku" width="1920" height="884" loading="lazy" decoding="async"></picture><div><h3>Odkrywaj prawdziwą Warszawę</h3><p class="quote">„Pracuję w Mordorze. Dziś zdalnie. Z taksówki.”</p><p>Pasażerowie ŁUBERA z historiami, Wisła nocą, twoja ulica. Jeśli tu mieszkasz, dojedziesz do domu.</p></div></li>
     </ul>
   </div>
 </section>
 
 <section class="grow" id="grow" aria-labelledby="grow-title">
   <div class="wrap grow-in">
-    <h2 id="grow-title">Nowe codziennie.</h2>
-    <p class="lede">Around Warsaw powstało 27 października 2026 i zmienia się codziennie. Oto najnowsze (po angielsku):</p>
-    <p class="grow-date">Ostatnia zmiana: <time datetime="2026-12-10">10 grudnia 2026</time></p>
-    <ul class="grow-list" lang="en">
-      <li>Rainy nights look properly wet: the street goes dark, water stands in the gutters and dips.</li>
-      <li>Rainy nights look moodier: the wet road is darker and shines mainly in its puddles, every car&#x27;s headlights spread softly on the wet asphalt.</li>
-      <li>On rainy nights every car&#x27;s rear lights now leave short red reflections on the wet road, not only yours.</li>
-    </ul>
+    <h2 id="grow-title">Jeden człowiek. Cała Warszawa.</h2>
+    <p class="lede">Robię Around Warsaw sam, od listopada, i zmienia się codziennie.</p>
+  </div>
+  <figure class="tn wrap" id="thennow">
+    <div class="tn-pair">
+      <div class="tn-a"><img src="/img/game/castle-then.webp" srcset="/img/game/castle-then-960.webp 960w, /img/game/castle-then.webp 1440w" sizes="(max-width: 700px) 50vw, 560px" alt="Zamek Królewski i Stare Miasto z góry w grze na początku: płaskie dachy i pusty plac" width="1440" height="1080" loading="lazy" decoding="async"><span class="dn-tag">W październiku</span></div>
+      <div class="tn-b"><img src="/img/game/castle-now.webp" srcset="/img/game/castle-now-960.webp 960w, /img/game/castle-now.webp 1440w" sizes="(max-width: 700px) 50vw, 560px" alt="Ten sam widok dziś: czerwone dachy, wieża zegarowa, plac z choinką" width="1440" height="1080" loading="lazy" decoding="async"><span class="dn-tag tn-now">Teraz</span></div>
+    </div>
+    <figcaption><h3>Zamek Królewski, kiedyś i teraz</h3><p>Dachy, wieże, plac pełen ludzi: dzień po dniu.</p></figcaption>
+  </figure>
+  <div class="wrap grow-in">
+    <p class="grow-date">Ostatnia zmiana: <time datetime="2026-12-13">13 grudnia 2026</time></p>
     <p><a class="more" href="/progress/">Zobacz wszystko, co się zmieniło<svg aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
   </div>
 </section>
 
 <section class="join" id="beta" aria-labelledby="join-title">
   <div class="join-bg" aria-hidden="true">
-    <img src="/img/game/palace-night-exp.webp" srcset="/img/game/palace-night-exp-960.webp 960w, /img/game/palace-night-exp.webp 1920w" sizes="100vw" alt="" width="1920" height="884" loading="lazy" decoding="async">
+    <img src="/img/game/join-night.webp" srcset="/img/game/join-night-960.webp 960w, /img/game/join-night.webp 1920w" sizes="100vw" alt="" width="1920" height="884" loading="lazy" decoding="async">
   </div>
   <div class="wrap join-in">
-    <h2 id="join-title">Chcesz pomóc go zrobić?</h2>
-    <p class="lede">Masz pomysły albo chcesz przetestować jako pierwszy? Otwarta beta już wkrótce. Zostaw e-mail, a napiszę raz: w dniu otwarcia.</p>
-    <div class="plat soon-wrap">
-    <div class="plat-card soon" id="soon">
-        <h3>Otwarta beta wkrótce</h3>
-        <p>Zajedź jako jeden z pierwszych. Jeden e-mail, w dniu otwarcia.</p>
-        <form class="notify" id="notify" action="/api/signup" method="POST" novalidate data-need="email">
-          <fieldset class="topics platform">
-            <legend>Twój telefon</legend>
-            <label><input type="radio" name="platform" value="iPhone" checked><span>iPhone</span></label>
-            <label><input type="radio" name="platform" value="Android"><span>Android</span></label>
-          </fieldset>
-          <label for="n-email">E-mail</label>
-          <div class="notify-row"><input id="n-email" name="email" type="email" required autocomplete="email" inputmode="email" aria-describedby="n-email-err"><button class="btn btn-primary send" type="submit">Powiadom mnie</button></div>
-          <p class="err" id="n-email-err" aria-live="polite"></p>
-          <input type="hidden" name="_subject" value="Around Warsaw: open beta, notify me">
-          <input type="hidden" name="source" value="aroundwarsaw.app (pl) beta notify">
-          <div class="hp" aria-hidden="true"><label for="n-gotcha">Leave empty</label><input id="n-gotcha" type="text" name="_gotcha" tabindex="-1" autocomplete="off"></div>
-          <p class="status" role="status" aria-live="polite" data-ok="Mam. Jeden e-mail, w dniu otwarcia bety." data-fail="Nie udało się wysłać. Spróbuj jeszcze raz za chwilę." data-need-email="Dodaj e-mail, żebym mógł odpisać." data-bad-email="Ten e-mail wygląda na niepoprawny." data-sending="Wysyłam…"></p>
-          <p class="small">E-mail posłuży tylko do tego, by dać znać o otwarciu bety, potem go usuwam. <a href="/privacy/">Prywatność</a>.</p>
-        </form>
+    <h2 id="join-title">Wsiadasz za kółko?</h2>
+    <p class="lede">Zapisz się do bety na iPhone&#x27;a lub Androida.</p>
+    <div class="cta-form join-form">
+      <form class="notify hero-form" id="notify-2" action="/api/signup" method="POST" novalidate data-need="email">
+        <fieldset class="topics platform">
+          <legend class="vh">Twój telefon</legend>
+          <label><input type="radio" name="platform" value="iPhone" checked><span>iPhone</span></label>
+          <label><input type="radio" name="platform" value="Android"><span>Android</span></label>
+        </fieldset>
+        <label class="vh" for="n-email-2">E-mail</label>
+        <div class="notify-row"><input id="n-email-2" name="email" type="email" required autocomplete="email" inputmode="email" placeholder="Twój e-mail" aria-describedby="n-email-2-err"><button class="btn btn-primary send" type="submit">Chcę zaproszenie do bety</button></div>
+        <p class="err" id="n-email-2-err" aria-live="polite"></p>
+        <input type="hidden" name="_subject" value="Around Warsaw: open beta, notify me">
+        <input type="hidden" name="source" value="aroundwarsaw.app (pl) beta notify bottom">
+        <div class="hp" aria-hidden="true"><label for="n-gotcha-2">Leave empty</label><input id="n-gotcha-2" type="text" name="_gotcha" tabindex="-1" autocomplete="off"></div>
+        <p class="status" role="status" aria-live="polite" data-ok="Jesteś na liście." data-fail="Nie udało się wysłać. Spróbuj jeszcze raz za chwilę." data-need-email="Dodaj e-mail, żebym mógł odpisać." data-bad-email="Ten e-mail wygląda na niepoprawny." data-sending="Wysyłam…"></p>
+        <p class="small">Jeden e-mail z zaproszeniem i nic więcej. <a href="/privacy/">Prywatność</a>.</p>
+      </form>
+      <div class="shared" id="shared-2" hidden tabindex="-1" aria-labelledby="shared-2-t" data-text="Ktoś zrobił grę o Warszawie, w której jako tajny klient testujesz kebaby, grasz w padla i gubisz policję. Zapisujemy się do bety?" data-url="https://aroundwarsaw.app/pl/?src=share" data-copied="Link skopiowany." data-manual="Skopiuj ten link:">
+        <h3 class="shared-t" id="shared-2-t">Jesteś na liście!</h3>
+        <p>Napiszę, gdy zaproszenie do bety będzie gotowe.</p>
+        <p class="shared-q">Z kim pościgasz się po Warszawie?</p>
+        <div class="shared-b"><button class="btn btn-primary" type="button" data-share>Wyślij znajomym</button><button class="btn btn-ghost" type="button" data-copy>Kopiuj link</button></div>
+        <p class="status ok" role="status" aria-live="polite"></p>
       </div>
     </div>
-    <details class="write" open>
+    <details class="write">
       <summary>Masz pomysł, co dodać, albo co naprawić? Napisz</summary>
       <form class="form" id="form" action="/api/feedback" method="POST" novalidate data-need="message">
         <fieldset class="topics">
@@ -212,7 +254,7 @@
   <div class="wrap author-grid">
     <h2 id="author-title">O autorze</h2>
     <div class="author-text">
-      <p>Cześć, jestem Lubomir Olshansky. Na co dzień tworzę aplikacje na iOS i w Kotlin Multiplatform w banku w Polsce, a w Warszawie mieszkam od dwunastu lat.</p>
+      <p>Cześć, jestem Lubomir Olshansky. Na co dzień robię aplikacje mobilne w banku. Tę grę robię sam, z miłości do miasta, w którym mieszkam od dwunastu lat.</p>
       <p>Jako dziecko marzyłem o grze w mieście, w którym mieszkam. Gdy zobaczyłem <a href="https://bedirhanyildirim.com/pixel-art-map-of-warsaw/">Isometric Warsaw</a> i to, co daje generatywna AI, wreszcie wyglądało to na wykonalne. Chcę, żeby było w niej to, jak się tu żyje, a nie sama mapa.</p>
       <p class="facts">Zrobione w Godot z otwartych danych OpenStreetMap i GUGiK. Każda marka w grze to parodia.</p>
     </div>
@@ -237,8 +279,8 @@
 </footer>
 
 <div class="stk" hidden>
-  <p>Otwarta beta wkrótce</p>
-  <a class="btn btn-primary" href="#beta">Daj znać</a>
+  <p>Zapisy do bety</p>
+  <a class="btn btn-primary" href="#signup">Chcę zaproszenie</a>
 </div>
 </body>
 </html>

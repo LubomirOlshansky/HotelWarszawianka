@@ -40,6 +40,8 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_police.gd [-- --verbose]
 
 const Police := preload("res://scripts/police.gd")
+const Hud := preload("res://scripts/hud.gd")
+const Radio := preload("res://scripts/radio.gd")
 const Unit := preload("res://scripts/police/police_unit.gd")
 const Rivals := preload("res://scripts/rivals.gd")
 const PedZones := preload("res://scripts/ped_zones.gd")
@@ -100,6 +102,7 @@ class FakeDriver extends RefCounted:
 	var route := PackedFloat32Array()
 	var finish := -1
 	var arrived := false
+	var edge_failed := false
 	var edge := 0
 	var lane := 0
 	var s := 0.0
@@ -252,6 +255,8 @@ class FakeMap extends "res://scripts/map_builder.gd":
 
 class FakeCar extends CharacterBody3D:
 	var vel := Vector3.ZERO
+	var forward_speed := 0.0
+	var in_water := false  # as car.gd: Fotka (main._open_fotka) skips a submerged car
 	var max_speed := 30.0
 	var top_mult := 1.0
 	var throttle := 0.0
@@ -260,10 +265,19 @@ class FakeCar extends CharacterBody3D:
 	var parked := false
 	var target_dir := Vector3.ZERO
 
+	## As car.gd: the one teleport (main.gd moves the car through it).
+	func relocate(to: Transform3D) -> void:
+		vel = Vector3.ZERO
+		velocity = Vector3.ZERO
+		forward_speed = 0.0
+		global_transform = to
+
 
 class FakeHud extends CanvasLayer:
 	var pt := 1.0
 	var toasts: Array = []
+	func safe_rect() -> Rect2:
+		return Rect2(0, 0, 640, 480)
 	func add_panel(c: Control, _spot: String) -> void:
 		add_child(c)
 	func show_panel(_c: Control, _on: bool) -> void:
@@ -285,7 +299,7 @@ class FakeHud extends CanvasLayer:
 
 
 class FakeBubbles extends Control:
-	func say(_anchor: Variant, _speaker: String, _line: String, _sub := "", _s := 4.0, _a := Color.WHITE, _h := 2.6, _k := 0, _key := "", _small := false) -> bool:
+	func say(_anchor: Variant, _speaker: String, _line: String, _sub := "", _s := 4.0, _a := Color.WHITE, _h := 2.6, _k := 0, _key := "", _small := false, _objective_id := "", _short := []) -> bool:
 		return true
 	func allows(_k: int, _key := "") -> bool:
 		return true
@@ -340,6 +354,15 @@ class FakeMissions extends Node:
 		added += seconds
 
 
+class InputWorld extends Node3D:
+	const Gamepad := preload("res://scripts/gamepad.gd")
+	var primary_fallbacks := 0
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if Gamepad.command(event) == "primary":
+			primary_fallbacks += 1
+
+
 class FakeRivals extends Node:
 	var racing := false
 	var did_race := false
@@ -366,8 +389,10 @@ class FakeRadio extends Node:
 	var station := 0
 	var duck_db := 0.0
 	var said: Array = []
-	func announce(text: String, sub := "", _city := false) -> void:
+	func announce(text: String, sub := "", _priority := 1, on_shown := Callable(), _host := false, _short := []) -> void:
 		said.append([text, sub])
+		if on_shown.is_valid():
+			on_shown.call()
 
 
 class FakeSfx extends Node3D:
@@ -389,9 +414,11 @@ func _run() -> void:
 	_lines()
 	_flow()
 	_sources()
+	_check_report()
 	await _machine()
 	await _chase_regressions()
 	await _second_reply()
+	await _primary_reply()
 	_caution_date()
 	await _part_two()
 	if _cases == 0:
@@ -404,6 +431,68 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_police: %d problems" % problems.size())
 		quit(1)
+
+
+## Use tune itself so the host and the track really do compete in the same frame.
+func _check_report() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(2532, 1170)
+	root.add_child(vp)
+	var screen := Hud.new()
+	var station := Radio.new()
+	var host := Dialogue.new()
+	vp.add_child(screen)
+	vp.add_child(station)
+	vp.add_child(host)
+	var patrol := Police.new()
+	patrol.dialogue = host
+	patrol.radio = station
+	patrol.clock = 125.0
+	var trap := {"known": false, "radio": ["Testowa", "Testowa"]}
+	patrol.traps = [trap]
+	station.connect_hud(screen)
+	station.station_changed.connect(patrol._on_station)
+	# The full report needs the stopped reading budget, even when the player chose the station.
+	screen._messages_tick(screen.Messages.STOP_TIME)
+	var before := patrol._traps_announced
+	screen.show_status("MATI", "", "100 m", "", 0.0, Color.WHITE)
+	screen.radio_touched()
+	station.tune(0)
+	screen._layout()
+	screen._frame(0.5)
+	_case("report rejected", patrol._traps_announced == before and not trap["known"] and not "Testowa" in screen._ticker_label.text,
+			"a radio touch promoted the report in a quest or spent the cooldown")
+	screen.hide_status()
+	screen.messages.set_nav_turn_busy(true)
+	station.tune(1)
+	screen._frame(0.5)
+	_case("report waiting", patrol._traps_announced == before and not trap["known"], "a turn spent the cooldown")
+	screen.messages.set_nav_turn_busy(false)
+	screen._frame(0.1)
+	_case("report placement", patrol._traps_announced == before and not trap["known"], "the old caption's placement counted as delivery")
+	screen._layout()
+	patrol.clock += 1.0
+	screen._frame(0.5)
+	var report := screen._ticker_label.text
+	_case("report visible", "Testowa" in report and screen._ticker_label.is_visible_in_tree() and screen._ticker.modulate.a > 0.0
+			and trap["known"] and patrol._traps_announced == patrol.clock, "report '%s', visible %s, alpha %.2f, known %s, cooldown %.1f vs %.1f" % [
+					report, screen._ticker_label.is_visible_in_tree(), screen._ticker.modulate.a, trap["known"], patrol._traps_announced, patrol.clock])
+	station.next_track()
+	screen._frame(screen._ticker_left * 0.8)
+	station.tune(0)
+	_case("report reading", screen._ticker_left > 0.0 and screen._ticker_label.text == report, "a track cut the report short")
+	screen._frame(screen._ticker_left + 0.1)
+	station.tune(1)
+	_case("report finished", not "Testowa" in screen._ticker_label.text, "the report repeated during cooldown or blocked later tracks")
+	patrol.clock += 3601.0
+	screen.radio_touched()
+	station.tune(0)
+	screen._layout()
+	screen._frame(0.5)
+	_case("report on tune", "Testowa" in screen._ticker_label.text and screen._ticker.visible and patrol._traps_announced == patrol.clock,
+			"a synchronous track caption erased the report on a clear road")
+	patrol.free()
+	vp.free()
 
 
 func _lines() -> void:
@@ -501,7 +590,7 @@ func _fresh(now := false, test_road: Dictionary = {}, city: Dictionary = {}) -> 
 	seed(FRESH_SEED)
 	if _world != null:
 		_world.free()
-	_world = Node3D.new()
+	_world = InputWorld.new()
 	root.add_child(_world)
 	map = FakeMap.new()
 	_world.add_child(map)
@@ -993,7 +1082,99 @@ func _raid_during_search() -> void:
 	_case("R10a raid survives old deadline", p.phase == Police.Phase.CHASE and p.raid_chase
 			and p.chases_started == started and p.chases_ended == ended,
 			"the old deadline must not end the raid or count a new chase")
+	_check_joined_raid("SEARCH")
+
+
+func _raid_during_chase() -> void:
+	_fresh(true)
+	p._start_chase(1, _patrol(470.0), "check")
+	var sent: int = p.raid(car.global_position, 3, 2, 0.0)
+	_case("S4-4 raid joins CHASE", sent > 0 and p.phase == Police.Phase.CHASE and p.chases_started == 1,
+			"the raid must reinforce the running chase")
+	_check_joined_raid("CHASE")
+
+
+func _check_joined_raid(origin: String) -> void:
+	var ended: int = p.chases_ended
 	p.stand_down()
+	_case("S4-4 stand down after " + origin, p.phase == Police.Phase.CHASE and p.chases_ended == ended,
+			"quitting the meet must leave the chase that was already on")
+	for u: Unit in p._engaged:
+		u.dist = 110.0
+		u.sees = true
+	p._chase_frame(DT)
+	_case("S4-4 raid distance after " + origin, p.phase == Police.Phase.CHASE,
+			"a reinforced chase must stay active at 110 m")
+	for u: Unit in p._engaged:
+		u.dist = Police.RAID_ESCAPE
+	p._chase_frame(DT)
+	_case("S4-4 raid search after " + origin, p.phase == Police.Phase.SEARCH,
+			"the raid must enter SEARCH at 160 m")
+
+
+func _drag_pull_over() -> void:
+	_fresh(true)
+	var u: Unit = _patrol(493.0)
+	p._start_chase(1, u, "check")
+	u.dist = 7.0
+	u.sees = true
+	p._chase_frame(Police.PULL_HOLD * 0.9)
+	p.drag_active = true
+	p._chase_frame(Police.PULL_HOLD)
+	_case("S3-33 live drag", p.chasing() and not p.control_car(car, DT),
+			"a chaser at the line cannot hold the car once the drag takes control")
+	if p.chasing():
+		p.drag_active = false
+		p._chase_frame(Police.PULL_HOLD * 0.5)
+		_case("S3-33 stop timer reset", p.chasing(),
+				"the stop timer starts fresh when the drag releases control")
+		p._chase_frame(Police.PULL_HOLD)
+		_case("S3-33 after drag", p.phase == Police.Phase.PULLOVER,
+				"an ordinary stop works again once the drag releases control")
+
+
+func _lizak_after_relocation() -> void:
+	for mode: String in ["map jump", "Fotka", "drive past"]:
+		_fresh(true)
+		var u: Unit = _patrol(530.0)
+		u.set_role("trap")
+		var trap := {"id": 1, "unit": u, "officer": Vector2(530.0, 6.5), "dir": Vector2.RIGHT, "limit": 13.9}
+		p._lizak(trap, 30.0, 30.0)
+		if mode == "map jump":
+			car.global_position = Vector3(700.0, 0.0, 40.0)
+			car.vel = Vector3.ZERO
+			car.reset_physics_interpolation()  # The normal map jump does this after moving the car.
+			p._step(DT)
+			_case("S3-46 map jump", p.calm() and not trap["waving"] and p.chases_started == 0,
+					"relocating the car clears the wave without starting a chase")
+			continue
+		if mode == "Fotka":
+			var game: Node = load("res://scripts/main.gd").new()
+			game.car = car
+			game.hud = hud
+			game.follow = false
+			game._started = true
+			game.cam = Camera3D.new()
+			game.fotka = load("res://scripts/fotka.gd").new()
+			_world.add_child(game.cam)
+			_world.add_child(game.fotka)
+			game.fotka.closed.connect(game._on_fotka_closed)
+			var parked: Transform3D = car.global_transform
+			game._open_fotka()
+			var opened: bool = game.fotka.is_open()
+			for i in roundi(2.0 / DT):
+				p._step(DT)
+			game.fotka.close()
+			_case("S3-46 Fotka stationary reset", opened and car.global_transform == parked
+					and p.phase == Police.Phase.LIZAK and trap["waving"],
+					"opening and closing Fotka at the same position must leave the wave active")
+			game.free()
+		car.vel = Vector3.RIGHT * 30.0
+		for i in 130:
+			car.global_position += car.vel * DT
+			p._step(DT)
+		_case("S3-46 wave after " + mode, p.chases_started == 1 and not trap["waving"],
+				"driving past an officer's wave can still start a chase")
 
 
 ## Put two visible patrols in the same perception pass and exercise both hold windows.
@@ -1236,13 +1417,38 @@ func _chase_regressions() -> void:
 	_roadblock()
 	await _occluded_pull_over()
 	_interrupted_pull_over()
+	_drag_pull_over()
 	_occluded_lizak()
+	_lizak_after_relocation()
 	_raid_during_lizak()
 	_raid_during_search()
+	_raid_during_chase()
 	await _chase_eligibility()
 	_scripted_ram()
 	_search_distance_log()
+	_autopilot_objective()
 	_world.free()
+
+
+## A failed test ghost stays stopped for this chase, then the next objective can use a new one.
+func _autopilot_objective() -> void:
+	_fresh()
+	p.auto = "hold"
+	p.phase = Police.Phase.CHASE
+	_case("autopilot ghost starts", p.control_car(car, DT) and p._ghost != null, "a hold objective gets a ghost")
+	if p._ghost == null:
+		return
+	var stalled = p._ghost
+	stalled.edge_failed = true
+	_case("autopilot ghost fails", not p.control_car(car, DT) and p._ghost == null and car.collision_mask != 0,
+			"the blocked test ghost is dropped and the car's collisions restored")
+	p.phase = Police.Phase.SEARCH
+	p.phase = Police.Phase.CHASE
+	_case("autopilot same objective", not p.control_car(car, DT), "reacquiring does not restart the failed objective")
+	p.phase = Police.Phase.CALM
+	p.phase = Police.Phase.CHASE
+	_case("autopilot new objective", p.control_car(car, DT) and p._ghost != null and p._ghost != stalled,
+			"a later chase gets a new ghost")
 
 
 ## Cross an actual red stop line during a rescue, then let a nearby patrol see the player.
@@ -1486,9 +1692,26 @@ func _part_two() -> void:
 	p.guards.test_clamp(false)
 	await _steps(10.1)
 	var on_again: bool = p.guards.clamp == "on"
+	var reply: Node = p._balloon._replies.get_child(0)
+	p.guards._clamp_frame(DT)
+	_case("S3-44 clamp frame", reply == p._balloon._replies.get_child(0),
+			"the Sorry button stays mounted across frames")
+	p.guards._clamp_frame(1.0)
+	_case("S3-44 clamp timer", reply == p._balloon._replies.get_child(0),
+			"updating the seconds keeps a held Sorry button alive")
 	p.guards.sorry()
 	_case("clamp sorry", on_again and p.guards.clamp == "" and not p.guards.holds(), "Przepraszam: %s" % ("off at once" if p.guards.clamp == "" else p.guards.clamp))
 	_case("clamp no police", p.strikes == 0 and p.chases_started == 0, "strikes %d, chases %d" % [p.strikes, p.chases_started])
+	p.guards.test_clamp(false)
+	missions.state = 3
+	missions.accepted.emit()
+	await _steps(Guards.CLAMP_COUNT + 0.1)
+	_case("S3-45 rescue during countdown", p.guards.clamp == "" and not p.guards.holds(),
+			"accepting a rescue drops an active clamp countdown")
+	car.global_position.x += Guards.CLAMP_MOVE + 1.0
+	await _steps(Guards.CLAMP_PARK + Guards.CLAMP_COUNT + 0.5)
+	_case("S3-45 parked on rescue", p.guards.clamp == "" and p.guards.park_t == 0.0,
+			"parking by a guard during a rescue cannot arm another clamp")
 	# The first contact: armed after the first race, once per save.
 	_fresh()
 	rivals.did_race = true
@@ -1528,6 +1751,35 @@ func _second_reply() -> void:
 	_case("B-13", not second[0].is_empty() and lines.any(func(line: String) -> bool: return line.contains(str(second[0]) + " (frame")),
 			"gamepad X cannot select the second police reply")
 	game.free()
+
+
+func _primary_reply() -> void:
+	_fresh(true)
+	var press := InputEventJoypadButton.new()
+	press.button_index = JOY_BUTTON_A
+	press.pressed = true
+	var input_world := _world as InputWorld
+	root.push_input(press)
+	_case("S3-43 ordinary primary", input_world.primary_fallbacks == 1,
+			"free driving still passes A through to the regular action")
+	p.phase = Police.Phase.PULLOVER
+	var lines: Array[String] = []
+	p.log_sink = lines
+	p._start_talk("trap")
+	var expected := ""
+	for i in roundi(12.0 / DT):
+		p._step(DT)
+		if p._line == null:
+			continue
+		var allowed: Array = p._line.responses.filter(func(r) -> bool: return r.is_allowed)
+		if allowed.size() >= 2:
+			expected = "reply: " + str(allowed[0].text) + " (frame"
+			root.push_input(press)
+			break
+	_case("S3-43 police primary", not expected.is_empty() and input_world.primary_fallbacks == 1
+			and lines.any(func(line: String) -> bool: return line.contains(expected)),
+			"gamepad A selects the first reply without falling through to the rescue action")
+	await process_frame
 
 
 ## The launch-day trap seed can be stale when the next caution is taken.

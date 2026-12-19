@@ -266,6 +266,13 @@ def main(map_dir):
     for s in data.get("surfaces", []):
         if s["k"] in ("paving", "granite"):
             g.fill(kind, ring(s["p"]), PAVING)
+    # Car parks (tools/bake_lots.py) darken in rain like the street, so they hold puddles too:
+    # asphalt reflects as a road, pavers and gravel as paving (Astra review 2026-12-13: 313 of
+    # 359 Powiśle bay centres had no wet mask). Before roads, so a drive through a lot keeps ROAD.
+    lots_path = os.path.join(map_dir, "lots.json")
+    if os.path.exists(lots_path):
+        for lot in json.load(open(lots_path))["lots"]:
+            g.fill(kind, ring(lot["p"]), ROAD if lot.get("s", "asphalt") == "asphalt" else PAVING)
     for p in data["paths"]:
         if p["k"] in ("foot", "cycle"):
             g.strip(kind, ring(p["p"]), float(p["w"]) * 0.5, PAVING)

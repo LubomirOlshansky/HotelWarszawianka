@@ -23,7 +23,6 @@ extends Node
 ##   line over the tram. The then card T13 waits (the cards start in 2010: BACKLOG).
 ## Nothing runs per frame but a timer: one tick every TICK s.
 
-const Trams := preload("res://scripts/trams.gd")
 const Models := preload("res://scripts/models.gd")
 
 const TICK := 0.5
@@ -57,7 +56,8 @@ const DOOR := Color("#5a2a26")
 ## The T on the destination plate, three by five.
 const T_GLYPH := ["###", ".#.", ".#.", ".#.", ".#."]
 
-var trams: Trams
+## The live tram system builds the fleet meshes with this script's geometry helpers.
+var trams: Node
 var sfx: Node
 var dialogue: Node
 var egg_book: Node
@@ -73,7 +73,7 @@ var log_on := false
 ## Microseconds spent in the ticks, for --bench.
 var spent_usec := 0
 ## The set out now (null: none), the metres followed this run, runs started.
-var tram: Trams.Tram
+var tram: RefCounted
 var followed := 0.0
 var runs := 0
 ## E39 moments seen this session (a find or, found already, the count reached).
@@ -100,10 +100,11 @@ func force(at: Vector2) -> void:
 		return
 	if tram == null:
 		# The tram farthest from the player (the ones nearby keep running).
-		var pick: Trams.Tram = trams.trams[0]
+		var pick: RefCounted = trams.trams[0]
 		var far := -1.0
-		for t in trams.trams:
-			var d := trams.body_point(t, 0.0).distance_to(at)
+		for t: RefCounted in trams.trams:
+			var head: Vector2 = trams.body_point(t, 0.0)
+			var d := head.distance_to(at)
 			if d > far:
 				far = d
 				pick = t
@@ -111,7 +112,7 @@ func force(at: Vector2) -> void:
 	trams.place_near(tram, at)
 	_last_head = Vector2.INF
 	if log_on:
-		var h := trams.body_point(tram, 0.0)
+		var h: Vector2 = trams.body_point(tram, 0.0)
 		print("old tram: --old-tram: the set at %.0f, %.0f (tram %d)" % [h.x, h.y, trams.trams.find(tram)])
 
 
@@ -182,11 +183,11 @@ func tick(dt: float) -> void:
 	var car := Vector2(car3.x, car3.z)
 	var want := _forced or scheduled()
 	if want and tram == null:
-		var free := trams.out_of_sight(car)
+		var free: Array = trams.out_of_sight(car)
 		if not free.is_empty():
 			_take(free[0])
 			if log_on:
-				var h := trams.body_point(tram, 0.0)
+				var h: Vector2 = trams.body_point(tram, 0.0)
 				print("old tram: run %d starts out of sight at %.0f, %.0f (%.0f m from the car)" % [runs, h.x, h.y, h.distance_to(car)])
 	elif not want and tram != null and not trams.in_sight(tram):
 		if log_on:
@@ -211,7 +212,7 @@ func scheduled() -> bool:
 	return run_on(key, hour)
 
 
-func _take(t: Trams.Tram) -> void:
+func _take(t: RefCounted) -> void:
 	tram = t
 	trams.set_vintage(t, true, _meshes, CRUISE)
 	followed = 0.0
@@ -226,7 +227,7 @@ func _drop() -> void:
 
 
 func _follow(car: Vector2, flying: bool, dt: float) -> void:
-	var head := trams.body_point(tram, 0.0)
+	var head: Vector2 = trams.body_point(tram, 0.0)
 	var moved := 0.0
 	if _last_head != Vector2.INF:
 		# A jump (the set came back in elsewhere, or --old-tram put it down) is no travel.
@@ -234,7 +235,7 @@ func _follow(car: Vector2, flying: bool, dt: float) -> void:
 		if moved > CRUISE * dt * 2.0 + 1.0:
 			moved = 0.0
 	_last_head = head
-	var length := Trams.length_of(tram)
+	var length: float = trams.length_of(tram)
 	var pts := PackedVector2Array([head, trams.body_point(tram, length * 0.5), trams.body_point(tram, length)])
 	var gap := body_gap(car, pts)
 	var ahead := (car - head).dot(tram.dir)
@@ -275,7 +276,7 @@ func _creak(dt: float) -> void:
 	if tram.v < 1.5:
 		return
 	var f3: Vector3 = focus.call() if focus.is_valid() else Vector3.ZERO
-	var mid := trams.body_point(tram, Trams.length_of(tram) * 0.5)
+	var mid: Vector2 = trams.body_point(tram, trams.length_of(tram) * 0.5)
 	if mid.distance_to(Vector2(f3.x, f3.z)) > EARSHOT:
 		return
 	sfx.play_at("tram_creak", Vector3(mid.x, tram.pos.y + 0.6, mid.y), _rng.randf_range(-3.0, 0.0))
@@ -285,7 +286,7 @@ func _creak(dt: float) -> void:
 func summary() -> String:
 	if tram == null:
 		return "old tram: none out (%d runs)" % runs
-	var h := trams.body_point(tram, 0.0)
+	var h: Vector2 = trams.body_point(tram, 0.0)
 	return "old tram: at %.0f, %.0f, %.1f m/s, %.0f m followed (%d runs)" % [h.x, h.y, tram.v, followed, runs]
 
 

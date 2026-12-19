@@ -21,14 +21,16 @@ extends Node
 ## FM otherwise. --radio-log prints the tunes, tracks, host lines, unlocks and air changes.
 
 const Lang := preload("res://scripts/lang.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
 signal station_changed(index: int, station: Dictionary)
-## A line for the now-playing ticker: a station change, a new track, or a host's line with
-## its English subtitle (held longer).
-signal ticker(text: String, colour: Color, subtitle: String)
-## The host's line about what is on in the city now: shown in a quest too (hud.gd ticker_city).
-signal city_ticker(text: String, colour: Color)
+## Only station and track feedback can inherit a player's radio press.
+signal ticker(text: String, colour: Color, subtitle: String, picked: bool, title: String, tuned: bool)
+## A broadcast keeps its own priority. The HUD acknowledges delivery after placement.
+signal announcement(text: String, colour: Color, priority: int, on_shown: Callable, host: bool, english: String, short: Array)
+## Invalidate pending commentary before the new station's listeners submit their own reports.
+signal retuning
 ## A track has started on the tuned station. `natural` is true when the last one ran out on
 ## its own (not a tune or a skip): dialogue.gd's host may speak between the two.
 signal track_changed(info: Dictionary, track: Dictionary, natural: bool)
@@ -277,6 +279,7 @@ func current_track() -> Dictionary:
 
 ## Tunes to a station (-1 = off). `quiet` skips the static and the ticker.
 func tune(index: int, quiet := false) -> void:
+	retuning.emit()
 	station = index if index >= 0 and index < stations.size() else -1
 	_stop_jingle()
 	_settle()
@@ -290,9 +293,9 @@ func tune(index: int, quiet := false) -> void:
 	station_changed.emit(station, info)
 	if not quiet:
 		if station >= 0:
-			ticker.emit(caption(), info["colour"], caption_sub())
+			_track_caption(true, true)
 		else:
-			ticker.emit("RADIO OFF", Color("#c9c4d8"), "")
+			ticker.emit("RADIO OFF", Color("#c9c4d8"), "", true, "", true)
 	if station >= 0 and not current_track().is_empty():
 		track_changed.emit(info, current_track(), false)
 
@@ -410,7 +413,7 @@ func _advance(natural: bool) -> void:
 	var info: Dictionary = stations[station]
 	if log_on:
 		_log("%s %s" % ["next" if natural else "skip", _track_note()])
-	ticker.emit(caption(), info["colour"], caption_sub())
+	_track_caption(not natural)
 	track_changed.emit(info, current_track(), natural)
 
 
@@ -472,7 +475,11 @@ func caption() -> String:
 ## Puts the current station on the ticker (when the game starts).
 func now_playing() -> void:
 	if station >= 0:
-		ticker.emit(caption(), stations[station]["colour"], caption_sub())
+		_track_caption(false)
+
+
+func _track_caption(manual: bool, tuned := false) -> void:
+	ticker.emit(caption(), stations[station]["colour"], caption_sub(), manual, current_track().get("title", ""), tuned)
 
 
 ## The next station, after the last one Off, then the first again. Loop MW-5: the player's
@@ -500,9 +507,22 @@ func label() -> String:
 	return stations[station]["name"] if station >= 0 else "OFF"
 
 
-## Puts a line on the ticker in the current station's colour, with an optional
-## English subtitle: the radio host between the tracks (dialogue.gd).
-func announce(text: String, subtitle := "", city := false) -> void:
+## Keep station feedback and announcements separate all the way to the display.
+func connect_hud(hud: CanvasLayer) -> void:
+	retuning.connect(hud.messages.discard_channel.bind("ticker"))
+	ticker.connect(hud.track_caption)
+	announcement.connect(hud.announcement)
+
+
+## While moving the caption has no station head: the ticker wears the station's colour, and the
+## head's words ("87,3 KEBAB FM:") pushed most short lines past the 8-word, 42-character budget.
+## (Kept as a function so the length check measures what the HUD shows.)
+static func moving_head(_info: Dictionary) -> String:
+	return ""
+
+
+## Preserve both languages while a broadcast waits for room.
+func announce(text: String, subtitle := "", priority := Messages.RADIO, on_shown := Callable(), host := false, short := []) -> void:
 	var info: Dictionary = stations[station] if station >= 0 else {}
 	if log_on:
 		var gap := "first" if _last_host_s < 0.0 else "+%.1f s" % (_play_s - _last_host_s)
@@ -510,10 +530,10 @@ func announce(text: String, subtitle := "", city := false) -> void:
 		_log("host (%s, %s): %s" % [gap, info.get("name", "off"), text])
 	var head := "%s %s:  " % [info["freq"], info["name"]] if station >= 0 else ""
 	var colour: Color = info["colour"] if station >= 0 else Color("#c9c4d8")
-	if city:
-		city_ticker.emit(head + Lang.pick(text, subtitle), colour)
-	else:
-		ticker.emit(head + Lang.pick(text, subtitle), colour, "")
+	var compact := moving_head(info)
+	var pair := [text, subtitle] if short.is_empty() else short
+	announcement.emit(head + text, colour, priority, on_shown, host, head + subtitle if subtitle != "" else "",
+			[compact + pair[0], compact + pair[1] if pair[1] != "" else ""])
 
 
 # --- loop MW-5: PÓŁNOC FM, the clock and the locked tracks --------------------------------

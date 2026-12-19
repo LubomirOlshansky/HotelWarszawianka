@@ -776,7 +776,11 @@ func _process(dt: float) -> void:
 		_buf.append_array(_stop_buf)
 		_buf.append_array(_scene_buf)
 	InstanceBuffers.send(_mm.get_rid(), _buf)
-	Models.rain_sync(_umb, _mmi, weather != null and int(weather.get("state")) == 1, _buf)
+	var wet := weather != null and int(weather.get("state")) == 1
+	if wet:
+		Models.rain_sync(_umb, _mmi, true, _buf)
+	elif _umb.visible:
+		Models.rain_sync(_umb, _mmi, false)
 	last_usec = Time.get_ticks_usec() - t0
 
 

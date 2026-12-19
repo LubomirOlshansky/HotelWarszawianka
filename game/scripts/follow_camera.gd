@@ -194,6 +194,11 @@ const LEAD_TIME_FAST := 0.25
 const LEAD_MAX := 0.2
 const LEAD_TAU := 0.7
 const LEAD_RATE := 0.035
+## DEV „Czucie jazdy" ahead (feel_tune.gd TRIAL, F 2026-12-13): the Classic car's lead may grow this
+## fast instead (the launch outran LEAD_RATE: at 70-90 km/h 3-4 m more road ahead); main.gd sets
+## `lead_rate` each frame, LEAD_RATE for the helicopter and the other schemes.
+const TRIAL_LEAD_RATE := 0.065
+var lead_rate := LEAD_RATE
 const LEAD_KEEP := 0.5
 ## The dead zone's radius, a share of the view height (0.4 m at 80 m: ~7 px of 1320 lines).
 const DEAD_ZONE := 0.005
@@ -290,6 +295,33 @@ func widest(view: float, top_down: bool) -> float:
 	return view + (sight_cap(view, FAST_TO) if sighted() else SPEED_ZOOM * view)
 
 
+## Godot fits the whole orthographic box to the directional shadow map.
+## Quantize its diagonal, keeping a spare slice before shrinking so a view near a boundary
+## can grow and shrink without changing the shadow grid. The far plane compensates for changes
+## in view height and still reaches the ground.
+const SHADOW_SPAN_STEP := 8.0
+var _shadow_span := 0.0
+
+
+func shadow_depth(height: float, widest_height: float, aspect: float, pitch: float,
+		distance: float, base_distance: float, clearance: float, driving: bool) -> float:
+	var slope := 1.0 / tan(deg_to_rad(maxf(absf(pitch), 5.0)))
+	var envelope := 1.0 / tan(deg_to_rad(RISE_LOW)) if driving and mode == VIEW_RISING else slope
+	var reach := maxf(base_distance, widest_height * 1.6) + 0.5 * widest_height * envelope + clearance
+	var need := distance + 0.5 * height * slope + clearance
+	var cross_section := aspect * aspect + 1.0
+	var height_sq := height * height * cross_section
+	var span_sq := maxf(reach * reach + widest_height * widest_height * cross_section, need * need + height_sq)
+	if driving:
+		var span := sqrt(span_sq)
+		if span > _shadow_span or span <= _shadow_span - 2.0 * SHADOW_SPAN_STEP:
+			_shadow_span = ceilf(span / SHADOW_SPAN_STEP) * SHADOW_SPAN_STEP
+		span_sq = _shadow_span * _shadow_span
+	else:
+		_shadow_span = 0.0
+	return sqrt(maxf(span_sq - height_sq, need * need))
+
+
 ## The follow camera's next yaw (degrees, main.gd's cam_yaw) for a vehicle with `heading`
 ## (degrees, its rotation.y) going `speed` m/s. `waits` (Point, the helicopter): it holds still
 ## while `held` and HOLD_DELAY after `since_release`, then comes round; otherwise (Classic) it turns
@@ -374,14 +406,14 @@ func lead_step(vel: Vector3, top: float, size: float, dt: float, forward := Vect
 		# One length along the camera's forward (behind when reversing).
 		var now := lead.dot(forward)
 		var goal := want.dot(forward)
-		var step := clampf((goal - now) * (1.0 - exp(-dt / LEAD_TAU)), -LEAD_RATE * size * dt, LEAD_RATE * size * dt)
+		var step := clampf((goal - now) * (1.0 - exp(-dt / LEAD_TAU)), -lead_rate * size * dt, lead_rate * size * dt)
 		var keep_back := LEAD_KEEP * speed * dt * absf(dir.dot(forward))
 		if signf(now) == signf(dir.dot(forward)) and absf(now + step) < absf(now) - keep_back:
 			step = signf(now) * (absf(now) - keep_back) - now
 		lead = forward * clampf(now + step, -most, most)
 		return lead
 	var step := (want - lead) * (1.0 - exp(-dt / LEAD_TAU))
-	var next := lead + step.limit_length(LEAD_RATE * size * dt)
+	var next := lead + step.limit_length(lead_rate * size * dt)
 	# Braking: along the way the car goes, give back at most LEAD_KEEP of its speed.
 	var floor_along := lead.dot(dir) - LEAD_KEEP * speed * dt
 	var along := next.dot(dir)

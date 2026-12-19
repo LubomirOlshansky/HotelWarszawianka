@@ -15,6 +15,7 @@ shader_type spatial;
 #include "res://shaders/night.gdshaderinc"
 #include "res://shaders/tunnel_cut.gdshaderinc"
 
+global uniform float rain;
 uniform float clouds = 0.18;
 // Crowns lean a little in the wind; parked cars use the same shader with sway = 0.
 uniform float sway = 1.0;
@@ -129,7 +130,8 @@ vec3 conifer_shape(vec3 v, int kind) {
 float leaves_left(int kind, float fall, float seed) {
 	vec4 f = texelFetch(tree_look, ivec2(kind, 2), 0);
 	float gone = clamp((fall + (seed - 0.5) * 0.2 - f.x) / max(f.y, 0.05), 0.0, 1.0);
-	return 1.0 - gone * (1.0 - f.z);
+	// Winter: in the snow (tree_season.w) no kind keeps its brown leaves.
+	return 1.0 - gone * (1.0 - f.z * (1.0 - step(0.001, tree_season.w)));
 }
 
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -253,7 +255,21 @@ void fragment() {
 		// Volume without noise: the underside darker, the top lighter.
 		col *= mix(0.88, 1.06, smoothstep(2.0, 6.5, lift_h));
 	}
-	ALBEDO = col * (1.0 - clouds * daylight * cloud_shadow(world_pos.xz, TIME));
+	// Winter (tree_season.w): white on the upper side of each facet,
+	// limb and conifer tier; a bare crown's twig haze greys towards the snow.
+	if (tree_season.w > 0.001) {
+		// Powiśle snow reel (F 12 Dec): no crown stays summer green under the snow; evergreen
+		// kinds fade to a dull, frosted tone like the rest.
+		float lum = dot(col, vec3(0.3, 0.59, 0.11));
+		col = mix(col, vec3(lum) * vec3(1.06, 1.0, 0.92), clamp(tree_season.w * 1.3, 0.0, 0.8));
+		vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		fn = fn.z < 0.0 ? -fn : fn;
+		float f_up = smoothstep(0.15, 0.6, (INV_VIEW_MATRIX * vec4(fn, 0.0)).y);
+		float f_cell = hash12(floor(world_pos.xz / 0.35) + floor(world_pos.y / 0.35) * 7.7);
+		float f_on = tree_season.w * f_up * step(0.35 - tree_season.w * 0.3, f_cell);
+		col = mix(col, vec3(0.78, 0.82, 0.88), clamp(f_on + holes * tree_season.w * 0.22, 0.0, 1.0));
+	}
+	ALBEDO = col * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.15;
 	if (lights_on > 0.001) {

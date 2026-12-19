@@ -25,6 +25,13 @@ const TAGS := ["hello", "hello_note", "menu", "sauce", "who", "build", "hot", "v
 		"setting_auto_pour", "hello_back", "pay_tab", "paid_tab", "blip_tab", "ticket_head",
 		"hello_back_crew", "pay_tab_crew", "paid_tab_crew", "blip_tab_crew", "ticket_head_crew"]
 
+## A HUD that notes `release_all` (the held GAS must be let go when the counter takes the world).
+class StubHud extends Node:
+	var released := false
+	func release_all() -> void:
+		released = true
+
+
 var problems: Array[String] = []
 var checks := 0
 var _view: StandUi
@@ -33,6 +40,10 @@ var _steps := 0
 
 
 func _initialize() -> void:
+	var sh := StubHud.new()
+	StandUi.hold_world(true, null, sh, Callable())
+	_expect(sh.released, "B01 hunt 14 Dec: the counter holding the world lets go of the HUD's held GAS")
+	sh.free()
 	_data()
 	_pour()
 	_orders()
@@ -93,7 +104,18 @@ func _pad_and_viewport() -> void:
 	view._input(a)
 	view._process(1.0 / 30.0)
 	_expect(view.stand.level > 0.0 and view.stand.pour != "", "C08: holding and releasing A did not pour sauce")
+	var balance := [10]
+	view.pay_tip = func() -> bool:
+		balance[0] -= Stand.TIP
+		return true
 	view.stand.phase = Stand.Phase.DONE
+	for i in 3:
+		view._tap("tip", 0)
+	_expect(balance[0] == 10 and not view.stand.tipped, "AS01: the paid screen must never charge for a tip")
+	view._hits = [[Rect2(10, 10, 14, 18), -1, "tip"]]
+	view._press_t = 0.0
+	view._down(Vector2(15, 15))
+	_expect(view._press_t == 0.0, "AS01: a jar hit from the previous draw is already disabled")
 	var back := InputEventJoypadButton.new()
 	back.button_index = JOY_BUTTON_B
 	back.pressed = true
@@ -104,6 +126,9 @@ func _pad_and_viewport() -> void:
 	_expect(view._vp.render_target_update_mode == SubViewport.UPDATE_DISABLED, "C25: the hidden stand's viewport is still rendering")
 	view.open("kemal", true)
 	_expect(view._vp.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "C25: the reused stand's viewport did not restart")
+	view._tap("tip", 0)
+	view._tap("tip", 0)
+	_expect(balance[0] == 10 - Stand.TIP and view.stand.tipped, "AS01: an open order can still tip once")
 	view.free()
 
 
