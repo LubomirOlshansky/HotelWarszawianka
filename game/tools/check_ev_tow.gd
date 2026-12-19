@@ -624,7 +624,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 			"the pickup ring: dashed, amber, Bartek waving beside his car")
 	_ok(t.has_target() and _director.targeted() == t and t.target_position() == car and t.target_colour() == EvTow.PICK_COLOUR
 			and t.stop_spot() == Vector3.INF, "the arrow leads to the car; no stop assist for a ring that is flown to")
-	_ok(_toasted("Do śmigłowca"), "the toast sends the player up")
+	_ok(_toasted("W górę! Leć do") and not _toasted("Do śmigłowca"), "lifted by LECĘ!: the toast says fly to the car, not go find the helicopter")
 	_flying = false
 	_frames(0.5)
 	_ok("Do śmigłowca" in _hud.status and _hud.tint == EvTow.PICK_COLOUR, "landed again: the status line says take the helicopter")

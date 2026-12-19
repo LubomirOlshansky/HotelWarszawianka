@@ -1283,6 +1283,7 @@ func _settlement() -> void:
 		_expect(banks.size() == 1 and banks[0].props.medal == medal and banks[0].props.zl == Tajny.PAY
 				and banks[0].props.origin_run == 5 and not reloaded.keep.has("run_origin"), "opening bank on receipt")
 		_expect(t.step == "next" and hud.card_showing(), "CO DALEJ waits for a tap")
+		_expect(str(hud.body).ends_with("HELI ODBLOKOWANY"), "the first clear's CO DALEJ says the helicopter is open: %s" % hud.body)
 		_expect(StoryArc.presented(reloaded.intro, "tesla") and not StoryArc.may_invite(reloaded, "tesla"),
 				"restarting at JUST DRIVE preserves Bartek's SMS and suppresses his own clock")
 		_expect(not Tajny.is_due(reloaded) and not Tajny.resumes(int(saved_intro.get(Tajny.STAGE_KEY, 0)))
@@ -1482,6 +1483,11 @@ func _stops() -> void:
 		_expect((t5.window_spec()["leak"] as Array).is_empty() == (b != 1), "the receipt's leak line only for a taken bribe (%d)" % b)
 	_expect(ends.size() == 3, "taken, shown and ignored bribes end the verdict three ways (%d)" % ends.size())
 	t5.free()
+	# Onboarding pass 19 Dec: CO DALEJ says HELI ODBLOKOWANY only on the clear that opens it.
+	_expect(Tajny.flight_opens(false, {}, {}) and not Tajny.flight_opens(true, {}, {})
+			and not Tajny.flight_opens(false, {Wallet.LEGACY_FLIGHT: 1}, {})
+			and not Tajny.flight_opens(false, {StoryArc.DONE_KEY + StoryArc.TAJNY_KEY: 1, Tajny.STAGE_KEY: Tajny.Saved.DONE}, {}),
+			"the helicopter line: a first clear only, never a replay or an older save's flight")
 	# CO DALEJ previews Bartek only while his chapter is the next one.
 	var body := ["%d/%d %s %s", "%d/%d %s %s"]
 	_expect(Tajny.next_body(body, ["F", "F"], {"tajny": 3}, {})[0].contains("Bartek"), "Bartek is named when TESŁO is next")
@@ -1514,16 +1520,25 @@ func _race_words() -> void:
 		if l.size() >= 3:
 			lines[str((l[2] as Dictionary).get("only", ""))] = l
 	var via := Tajny.race_hint(false, false, 1, 20.0)
-	var en_via := str(lines[via][1]) if lines.has(via) else ""
-	_expect(via == "st_via" and en_via.find("church") >= 0 and en_via.find("church") < en_via.find("Kemal"),
-			"the race names the church, then Kemal: %s" % str(lines.get(via)))
+	_expect(via == "st_via" and lines.has(via) and str(lines[via][1]).to_lower().contains("church"),
+			"before the church the mission line names the church: %s" % str(lines.get(via)))
+	var brief := Tajny.race_note(false, false, 1, 0.0)
+	var en_brief := str(lines[brief][1]) if lines.has(brief) else ""
+	_expect(brief == "via_brief" and en_brief.find("church") >= 0 and en_brief.find("church") < en_brief.find("Kemal"),
+			"at START the toast names the church, then Kemal: %s" % str(lines.get(brief)))
 	var missed := Tajny.race_hint(false, true, 1, 20.0)
-	_expect(missed == "race_missed" and lines.has(missed) and str(lines[missed][1]).to_lower().contains("church"), "at Kemal's without the church the hint points back to it")
-	var behind := Tajny.race_hint(true, false, 2, Tajny.AHEAD_AT + 1.0)
-	_expect(behind == "race_silver" and lines.has(behind) and str(lines[behind][1]).to_lower().contains("silver"), "behind the Porsza the hint says silver still sticks")
-	_expect(Tajny.race_hint(true, false, 1, Tajny.RACE_CHAT_AT + 1.0) == "race_chat" and Tajny.race_hint(true, false, 1, 1.0) == "st_race",
-			"ahead: the chat, or the race's line at the start")
+	_expect(missed == "st_missed" and lines.has(missed) and str(lines[missed][1]).to_lower().contains("church")
+			and Tajny.race_note(false, true, 1, 20.0) == "race_missed" and str(lines.get("race_missed", ["", ""])[1]).to_lower().contains("church"),
+			"at Kemal's without the church the line and the toast point back to it")
+	_expect(Tajny.race_hint(true, false, 2, Tajny.AHEAD_AT + 1.0) == "st_race" and Tajny.race_note(true, false, 2, Tajny.AHEAD_AT + 1.0) == "race_silver"
+			and str(lines.get("race_silver", ["", ""])[1]).to_lower().contains("silver"),
+			"behind the Porsza the line stays on Kemal's and a toast says silver still sticks")
+	_expect(Tajny.race_hint(true, false, 1, Tajny.RACE_CHAT_AT + 1.0) == "st_race" and Tajny.race_note(true, false, 1, Tajny.RACE_CHAT_AT + 1.0) == "race_chat"
+			and Tajny.race_note(true, false, 1, 1.0) == "",
+			"ahead: the chat is a toast, never the mission line")
 	_expect(lines.has("race_chat") and lines.has("st_race"), "the race's hint lines are in dialogue.json")
+	# Onboarding pass 19 Dec: the mission line showed "2/2  The church on…" on a phone. That the short
+	# lines fit whole next to the badge at every screen and text size is check_hud's (`_race_lines`).
 	_expect(Tajny.result_due(true, true) and not Tajny.result_due(false, true) and not Tajny.result_due(true, false),
 			"only the player's own arrival after the church gives the result")
 	_expect(lines.has("race_card") and lines.has("race_call"), "the race call: on the RECENZJA card and Kebabulo's briefing")
