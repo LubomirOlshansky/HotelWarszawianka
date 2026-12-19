@@ -393,7 +393,9 @@ func _show_ring() -> void:
 	state = State.RINGING
 	card_life = _offer_life
 	var c := _call_card()
-	hud.show_call(str(c["who"]), str(c["about"][0]), PICKUP_COLOUR, str(c["about"][1]))
+	# The dispatcher's line (CallOrigin.LINE): its unanswered calls never count as a friend refused.
+	hud.show_call(str(c["who"]), str(c["about"][0]), PICKUP_COLOUR, str(c["about"][1]), "",
+			PackedStringArray(CALL_BUTTONS), CallOrigin.LINE)
 	_own_card()
 	hud.ticker_out()
 	# Sweep 2: the buzz is timed so the phone's log shows the call's hitch is gone (it was

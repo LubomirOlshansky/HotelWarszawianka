@@ -159,6 +159,7 @@ func _physics_process(_delta: float) -> bool:
 		t = Time.get_ticks_msec()
 		jumps += _entries()
 		print("check_drive: entries in %d ms" % (Time.get_ticks_msec() - t))
+		jumps += _roof_drive()
 		if not dump_path.is_empty():
 			var f := FileAccess.open(dump_path, FileAccess.WRITE)
 			f.store_string("\n".join(_dump) + "\n")
@@ -619,3 +620,36 @@ func _drive(path: Array[int], first_lane := 0) -> Array:
 		below = under
 		y = ny
 	return [pts.size(), jumps, unders]
+
+# --- 4. the grass roof of Pawilon 512 (PR 1688 audit) -------------------------------------------
+
+## The roof is flush with the park's lawn, so a car may drive onto it from the park and along it. In outline
+## coordinates d = x - z (the inland edge is d 1256, the river face 1264) and t = x + z (the roof runs from
+## t -402 to -310). The car box (as the player's, CAR) is stepped along the roof's centre line (d 1260) and
+## across the inland edge (d 1254 .. 1258, three places along it; further out, d 1253 and less, the park's service trench with its visible concrete walls stands, which is a real wall and a car does not cross it); any overlap with a static
+## collider is a finding: an invisible wall at the lawn. The ends and the river face are left out (real walls).
+func _roof_drive() -> int:
+	var bad := 0
+	var tests: Array = []
+	var t := -392.0
+	while t <= -320.0:
+		tests.append([t, 1260.0, Vector2(0.7071, 0.7071)])
+		t += 3.0
+	for tt in [-380.0, -360.0, -340.0]:
+		var d := 1254.0
+		while d <= 1258.0:
+			tests.append([tt, d, Vector2(-0.7071, 0.7071)])
+			d += 1.0
+	for row in tests:
+		var d: float = row[1]
+		var x: float = (float(row[0]) + d) * 0.5
+		var z: float = (float(row[0]) - d) * 0.5
+		var dir: Vector2 = row[2]
+		var y: float = map.terrain_height(x, z)
+		var q := _query_car
+		q.transform = Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.y)), Vector3(x, y + LIFT + CAR.y * 0.5, z))
+		if not space.intersect_shape(q, 1).is_empty():
+			bad += 1
+			print("  FINDING roof at (%.1f, %.1f) d %.0f: a car box meets a collider on Pawilon 512's roof  [--at=%.0f,%.0f]" % [x, z, d, x, z])
+	print("check_drive: roof: %d car boxes on and across Pawilon 512's roof, %d in collision" % [tests.size(), bad])
+	return bad

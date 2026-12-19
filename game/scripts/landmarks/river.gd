@@ -5073,3 +5073,578 @@ func _pw_dress(floor_y: float) -> void:
 				q - PW_U * 0.3 + PW_V * 0.07])
 		_cap_piece(dot, y, PW_LED)
 	_mode = M_STONE
+
+
+# --- Pawilon 512 (Centrum Nauki Kopernik, Bulwary Wiślane; 2026-12-18) ---------------------------
+
+## Spec docs/landmarks/specs/pawilon_512.md (Google 3D Tiles refs/pawilon_512/3dtiles, park-side
+## Street View refs/pawilon_512/streetview, Mapillary and Panoramax refs/pawilon_512/photos, night
+## refs/pawilon_512/night). The 83.4 m banded rammed-earth riverside pavilion between Kopernik and
+## Most Świętokrzyski: six horizontal ochre and red-brown earth courses under a concrete coping cap,
+## ten tall dark glass door slots (with stainless clips and pull bars) and one central grey roller
+## shutter bay, a flush smooth grey concrete NW end wall with `512 ←`, backlit notice case and steel
+## `PAWILON 512` sign, a wide 14-tread dark-timber flight climbing SW beside it, a grassed roof deck
+## flush with the park edged by an inland skylight parapet and two vent benches, and the smooth grey
+## concrete retaining walls of the upper walkway and SE ramp trench. All in the shared city surface.
+const PAV_AT := Vector2(444.0, -817.0)
+const PAV_FALLBACK := [
+	Vector2(473.0, -783.0), Vector2(414.0, -842.0), Vector2(418.0, -846.0),
+	Vector2(420.0, -844.0), Vector2(431.0, -833.0), Vector2(477.0, -787.0),
+	Vector2(475.0, -785.0),
+]
+## Pavilion plan axes: PAV_SE runs NW -> SE along the wall, PAV_NE points outward toward the river.
+const PAV_SE := Vector2(0.70710678, 0.70710678)
+const PAV_NE := Vector2(0.70710678, -0.70710678)
+## Colours sampled from Panoramax and Mapillary daylight frames (refs/pawilon_512/photos/).
+const PAV_OCHRE := Color("#b8965f")      # lower ochre rammed-earth course
+const PAV_OCHRE_HI := Color("#c09f6b")   # upper ochre rammed-earth course
+const PAV_DARK := Color("#744d3d")       # dark red-brown earth bands (foot, middle, broad top)
+const PAV_DARK_HI := Color("#6a4536")    # upper layer of the broad top band (horizontal course line)
+const PAV_CONCRETE := Color("#a9a8a3")   # smooth grey concrete end wall, parapet, coping, trench walls
+const PAV_GLASS := Color("#2c3a3a")      # dark glass door slots (kit_panes)
+const PAV_GLASS_WARM := Color("#363a35") # active door slots: dark by day, warm M_PAVILION at night (r >= b)
+const PAV_GRASS := Color("#5d7d3f")      # grassed roof deck matching the park lawn
+const PAV_TREAD := Color("#5a3d2c")      # dark timber stair treads
+const PAV_NOSING := Color("#e0b830")     # yellow anti-slip stair nosings
+const PAV_SHUTTER := Color("#7c7e82")    # central grey metal slatted roller shutter bay
+const PAV_COVE := Color("#cfe4ff")       # faint cool-white roof edge cove line (M_NIGHT_LAMP)
+const PAV_SIGN_LIT := Color("#fff6e4")   # warm-white PAWILON 512 steel sign glow at night
+const PAV_CASE_LIT := Color("#dce8ff")   # cool-white backlit poster notice case (pawilon_512_night_1.jpg)
+const PAV_STEP_LIT := Color("#f2dcb0")   # warm-white recessed parapet & trench step lights
+const PAV_H := 4.45                      # total wall height above promenade (4.25 m earth + 0.20 m cap)
+## NE river-face openings counted from pan_8409e139, pan_9a1b8419, pan_f7e6c29e, map_894477759778595,
+## map_1826589124993984, map_1135069448460440 and map_887449400385615: [u from SE corner (m), width (m), kind].
+## kind: 0 = dark glass slot (kit_panes), 1 = active warm-lit glass door (kit_lobby), 2 = grey roller shutter.
+const PAV_OPENINGS := [
+	[3.2, 1.8, 1],   # SE pair #1: wide glazed double door (warm-lit in map_2272342883598526)
+	[6.9, 1.4, 0],   # SE pair #2
+	[13.0, 1.4, 0],  # single slot
+	[21.0, 1.5, 0],  # single slot
+	[31.2, 1.1, 0],  # central pair: narrow glazed door (SE side)
+	[33.4, 1.7, 2],  # central pair: grey horizontal-slatted roller shutter (map_894477759778595)
+	[45.4, 1.4, 0],  # single slot
+	[56.9, 1.4, 0],  # single slot
+	[67.6, 1.4, 0],  # NW pair #1 (pan_9a1b8419)
+	[71.4, 1.8, 1],  # NW pair #2 (wide glazed door)
+	[81.2, 1.5, 1],  # NW entrance door next to backlit notice case (pan_8409e139)
+]
+
+
+func _find_pawilon_512() -> void:
+	var ring := _outline_at(PAV_AT)
+	if ring.size() < 3:
+		ring = PackedVector2Array(PAV_FALLBACK)
+	ring = kit_ccw(ring)
+	_add_site("pawilon_512", [ring])
+	if not sites.is_empty() and sites[-1]["key"] == "pawilon_512":
+		sites[-1]["ring"] = ring
+
+
+func _build_pawilon_512(site: Dictionary) -> void:
+	var ring: PackedVector2Array = site["ring"]
+	if ring.size() < 3:
+		return
+	_walls.clear()
+	_caps.clear()
+	_no_roof = false
+	_mode = M_STONE
+	var s_min := INF
+	var s_max := -INF
+	var t_min := INF
+	var t_max := -INF
+	for q in ring:
+		s_min = minf(s_min, q.dot(PAV_SE))
+		s_max = maxf(s_max, q.dot(PAV_SE))
+		t_min = minf(t_min, q.dot(PAV_NE))
+		t_max = maxf(t_max, q.dot(PAV_NE))
+	var nw_i := PAV_SE * s_min + PAV_NE * t_min
+	var nw_r := PAV_SE * s_min + PAV_NE * t_max
+	var se_i := PAV_SE * s_max + PAV_NE * t_min
+	var se_r := PAV_SE * s_max + PAV_NE * t_max
+	var pav_len := s_max - s_min
+	var pav_dep := t_max - t_min
+	var foot_sum := 0.0
+	var park_sum := 0.0
+	for k in 9:
+		var frac := float(k) / 8.0
+		var fp := se_r.lerp(nw_r, frac) + PAV_NE * 0.4
+		var pp := se_i.lerp(nw_i, frac) - PAV_NE * 6.0
+		foot_sum += map.terrain_height(fp.x, fp.y)
+		park_sum += map.terrain_height(pp.x, pp.y)
+	var foot_avg := foot_sum / 9.0
+	var park_avg := park_sum / 9.0
+	var roof_y := maxf(park_avg, foot_avg + PAV_H)
+	_g = foot_avg
+	# Collision along the river face and the two ends only (the promenade stays open): the inland edge is
+	# flush with the park's lawn and the roof is a lawn a car may drive onto, so no wall stands there
+	# (PR 1688 audit: a closed ring made an invisible wall along the roof's inland edge).
+	_collide(PackedVector2Array([nw_i, nw_r, se_r, se_i]), false)
+	var st_a := nw_r - PAV_NE * 0.9
+	var st_b := nw_i - PAV_NE * 2.4
+	_collide(kit_ccw(PackedVector2Array([st_a, st_b, st_b - PAV_SE * 7.5, st_a - PAV_SE * 7.5])))
+	var geom := {
+		"nw_i": nw_i, "nw_r": nw_r, "se_i": se_i, "se_r": se_r,
+		"len": pav_len, "dep": pav_dep, "roof_y": roof_y, "foot": foot_avg,
+	}
+	_pav_wall(geom)
+	_pav_slots(geom)
+	_pav_roof(geom)
+	_pav_end(geom)
+	_pav_flight(geom)
+	_pav_trench_walls(geom)
+	_mode = M_STONE
+	_no_roof = false
+
+
+## Vertical banded courses between plan points a -> b facing horizontal normal `n`, with the foot
+## band following `map.terrain_height` at each end and all upper earth courses kept dead level.
+func _pav_courses(a: Vector2, b: Vector2, roof_y: float, n: Vector3) -> void:
+	var g0: float = map.terrain_height(a.x, a.y)
+	var g1: float = map.terrain_height(b.x, b.y)
+	var y1 := roof_y - 3.85
+	var y2 := roof_y - 2.80
+	var y3 := roof_y - 2.45
+	var y4 := roof_y - 1.40
+	var y5 := roof_y - 0.80
+	var y6 := roof_y - 0.20
+	var f0 := minf(g0 - 0.15, y1 - 0.15)
+	var f1 := minf(g1 - 0.15, y1 - 0.15)
+	_quad(Vector3(a.x, f0, a.y), Vector3(b.x, f1, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), n, PAV_DARK)
+	var bands := [
+		[y1, y2, PAV_OCHRE],
+		[y2, y3, PAV_DARK],
+		[y3, y4, PAV_OCHRE_HI],
+		[y4, y5, PAV_DARK],
+		[y5, y6, PAV_DARK_HI],
+	]
+	for bd: Array in bands:
+		var ya: float = float(bd[0])
+		var yb: float = float(bd[1])
+		var col: Color = bd[2]
+		_quad(Vector3(a.x, ya, a.y), Vector3(b.x, ya, b.y), Vector3(b.x, yb, b.y), Vector3(a.x, yb, a.y), n, col)
+
+
+## The banded rammed-earth river wall (per 4 m ground-following piece), concrete coping cap, and
+## SE end wrap with its slatted metal service door and plaques.
+func _pav_wall(geom: Dictionary) -> void:
+	var se_r: Vector2 = geom["se_r"]
+	var nw_r: Vector2 = geom["nw_r"]
+	var se_i: Vector2 = geom["se_i"]
+	var pav_len: float = float(geom["len"])
+	var pav_dep: float = float(geom["dep"])
+	var roof_y: float = float(geom["roof_y"])
+	_mode = M_STONE
+	kit_front(se_r, nw_r)
+	var n_ne := Vector3(_b.x, 0.0, _b.y)
+	var chunks := maxi(1, ceili(pav_len / 4.0))
+	for k in chunks:
+		var u0 := pav_len * float(k) / float(chunks)
+		var u1 := pav_len * float(k + 1) / float(chunks)
+		_pav_courses(_w(u0, 0.0), _w(u1, 0.0), roof_y, n_ne)
+	# Concrete coping cap along the NE river edge (7 cm proud of the earth courses, 5 cm over the grass).
+	_kbox(0.0, pav_len, -0.25, 0.07, roof_y - 0.20, roof_y + 0.05, PAV_CONCRETE)
+	# SE end wall: banded earth courses wrap cleanly across the return from the SW parapet to the river corner.
+	kit_front(se_i, se_r)
+	var n_se := Vector3(_b.x, 0.0, _b.y)
+	_pav_courses(_w(0.25, 0.0), _w(pav_dep, 0.0), roof_y, n_se)
+	_kbox(0.25, pav_dep - 0.25, -0.25, 0.07, roof_y - 0.20, roof_y + 0.05, PAV_CONCRETE)
+	var g_door: float = map.terrain_height(_w(2.1, 0.0).x, _w(2.1, 0.0).y)
+	var d_top := minf(g_door + 2.85, roof_y - 1.2)
+	_kquad(1.12, 3.08, g_door, d_top + 0.08, 0.03, PAL_IRON)
+	_kquad(1.20, 3.00, g_door + 0.04, d_top, 0.06, PAV_SHUTTER.darkened(0.18))
+	for k in 5:
+		var ly := lerpf(g_door + 0.45, d_top - 0.35, float(k) / 4.0)
+		_kquad(1.25, 2.95, ly, ly + 0.06, 0.085, PAL_IRON)
+	# Two small dark plaques near the SE river corner (map_887449400385615).
+	var g_plq: float = map.terrain_height(_w(4.6, 0.0).x, _w(4.6, 0.0).y)
+	_kquad(4.15, 4.50, g_plq + 1.15, g_plq + 1.42, 0.03, PAL_IRON)
+	_kquad(4.80, 5.15, g_plq + 1.15, g_plq + 1.42, 0.03, PAL_IRON)
+
+
+## Ten tall dark glass door slots (stainless patch clips, steel sills and horizontal pull bars) and
+## the central grey horizontal-slatted roller shutter bay along the NE river front.
+func _pav_slots(geom: Dictionary) -> void:
+	var se_r: Vector2 = geom["se_r"]
+	var nw_r: Vector2 = geom["nw_r"]
+	var pav_len: float = float(geom["len"])
+	var roof_y: float = float(geom["roof_y"])
+	kit_front(se_r, nw_r)
+	kit_flat(0.0)  # Profile: public_dark
+	kit_night("public_dark", PAV_H)
+	for op: Array in PAV_OPENINGS:
+		var u: float = float(op[0])
+		var w: float = float(op[1])
+		var kind: int = int(op[2])
+		if u > pav_len - 1.2:
+			continue
+		var p := _w(u, 0.0)
+		var gs: float = map.terrain_height(p.x, p.y)
+		var top_y := minf(gs + 3.25, roof_y - 0.95)
+		var sh := maxf(top_y - gs, 2.2)
+		var hw := w * 0.5
+		_g = gs
+		if kind == 2:
+			# Central grey slatted roller shutter bay (map_894477759778595).
+			_kquad(u - hw - 0.08, u + hw + 0.08, gs, gs + sh + 0.08, 0.03, PAL_IRON)
+			_kquad(u - hw, u + hw, gs + 0.04, gs + sh, 0.06, PAV_SHUTTER)
+			for k in 6:
+				var sy := lerpf(gs + 0.42, gs + sh - 0.36, float(k) / 5.0)
+				_kquad(u - hw + 0.04, u + hw - 0.04, sy, sy + 0.055, 0.085, PAV_SHUTTER.darkened(0.28))
+			continue
+		# Dark steel reveal frame, then kit glass (kit_lobby for active warm-lit doors, kit_panes for dark).
+		_kquad(u - hw - 0.07, u + hw + 0.07, gs, gs + sh + 0.07, 0.03, PAL_IRON)
+		var pane_v := 0.06
+		if kind == 1:
+			kit_lobby(u - hw, u + hw, sh, PAV_GLASS_WARM)
+			pane_v = 0.12
+		else:
+			kit_panes([u], [gs + 0.06], w, sh - 0.06, PAV_GLASS, 0.06, true)
+		var trim_v := pane_v + 0.025
+		# Steel foot sill, horizontal pull bar at 1.05 m, and 4 corner spider clips.
+		_kquad(u - hw - 0.07, u + hw + 0.07, gs, gs + 0.08, trim_v, PAL_DARK_STEEL)
+		_kquad(u - hw * 0.82, u + hw * 0.82, gs + 1.02, gs + 1.09, trim_v, PAL_ALUMINIUM)
+		for sx: float in [-1.0, 1.0]:
+			var cx := u + sx * (hw - 0.14)
+			for cy: float in [gs + 0.32, gs + sh - 0.30]:
+				_kquad(cx - 0.055, cx + 0.055, cy - 0.055, cy + 0.055, trim_v, PAL_ALUMINIUM)
+	_g = float(geom["foot"])
+
+
+## Grassed roof deck flush with the park, inland SW concrete walkway parapet with sloped brushed-steel
+## flashing, narrow tilted glass skylight strip and recessed step lights, two concrete-and-timber roof
+## ventilation benches, and the night-only cool-white cove line along the river coping.
+func _pav_roof(geom: Dictionary) -> void:
+	var nw_i: Vector2 = geom["nw_i"]
+	var se_i: Vector2 = geom["se_i"]
+	var se_r: Vector2 = geom["se_r"]
+	var nw_r: Vector2 = geom["nw_r"]
+	var pav_len: float = float(geom["len"])
+	var pav_dep: float = float(geom["dep"])
+	var roof_y: float = float(geom["roof_y"])
+	_mode = M_STONE
+	kit_front(nw_i, se_i)
+	# Grass roof deck (disjoint from NW end wall at u = 0.25, SE cap at pav_len - 0.25, NE coping and SW parapet).
+	var ga := _w(0.25, -pav_dep + 0.25)
+	var gb := _w(pav_len - 0.25, -pav_dep + 0.25)
+	var gc := _w(pav_len - 0.25, -0.25)
+	var gd := _w(0.25, -0.25)
+	_quad(Vector3(ga.x, roof_y, ga.y), Vector3(gb.x, roof_y, gb.y),
+			Vector3(gc.x, roof_y, gc.y), Vector3(gd.x, roof_y, gd.y), Vector3.UP, PAV_GRASS)
+	# SW inland concrete parapet/retaining wall (u = 0.25..pav_len, v = -0.25..+0.35), grounded per 4 m chunk.
+	var n_sw := Vector3(_b.x, 0.0, _b.y)
+	var top_p := roof_y + 0.05
+	var sw_u0 := 0.25
+	var chunks := maxi(1, ceili((pav_len - sw_u0) / 4.0))
+	for k in chunks:
+		var u0 := lerpf(sw_u0, pav_len, float(k) / float(chunks))
+		var u1 := lerpf(sw_u0, pav_len, float(k + 1) / float(chunks))
+		var p0 := _w(u0, 0.35)
+		var p1 := _w(u1, 0.35)
+		var b0 := minf(map.terrain_height(p0.x, p0.y) - 0.15, roof_y - 1.15)
+		var b1 := minf(map.terrain_height(p1.x, p1.y) - 0.15, roof_y - 1.15)
+		_quad(Vector3(p0.x, b0, p0.y), Vector3(p1.x, b1, p1.y),
+				Vector3(p1.x, top_p, p1.y), Vector3(p0.x, top_p, p0.y), n_sw, PAV_CONCRETE)
+	var pi0 := _w(sw_u0, -0.25)
+	var pi1 := _w(pav_len, -0.25)
+	var po0 := _w(sw_u0, 0.35)
+	var po1 := _w(pav_len, 0.35)
+	_quad(Vector3(pi0.x, roof_y, pi0.y), Vector3(pi1.x, roof_y, pi1.y),
+			Vector3(pi1.x, top_p, pi1.y), Vector3(pi0.x, top_p, pi0.y), -n_sw, PAV_CONCRETE.darkened(0.08))
+	_quad(Vector3(pi0.x, top_p, pi0.y), Vector3(pi1.x, top_p, pi1.y),
+			Vector3(po1.x, top_p, po1.y), Vector3(po0.x, top_p, po0.y), Vector3.UP, PAV_CONCRETE.lightened(0.04))
+	# SE end cap of the SW parapet (the NW end butts cleanly against _pav_end's concrete wall at u = 0.25).
+	var se_b := minf(map.terrain_height(po1.x, po1.y) - 0.15, roof_y - 1.15)
+	_quad(Vector3(pi1.x, se_b, pi1.y), Vector3(po1.x, se_b, po1.y),
+			Vector3(po1.x, top_p, po1.y), Vector3(pi1.x, top_p, pi1.y), Vector3(_a.x, 0.0, _a.y), PAV_CONCRETE.darkened(0.06))
+	# Sloped brushed-steel flashing + narrow tilted glass skylight strip on the SW parapet (Street View).
+	var s_lo := Vector3(_w(0.30, 0.38).x, roof_y + 0.08, _w(0.30, 0.38).y)
+	var s_lo1 := Vector3(_w(pav_len - 0.2, 0.38).x, roof_y + 0.08, _w(pav_len - 0.2, 0.38).y)
+	var s_mid := Vector3(_w(0.30, 0.08).x, roof_y + 0.16, _w(0.30, 0.08).y)
+	var s_mid1 := Vector3(_w(pav_len - 0.2, 0.08).x, roof_y + 0.16, _w(pav_len - 0.2, 0.08).y)
+	var s_in := Vector3(_w(0.30, -0.26).x, roof_y + 0.08, _w(0.30, -0.26).y)
+	var s_in1 := Vector3(_w(pav_len - 0.2, -0.26).x, roof_y + 0.08, _w(pav_len - 0.2, -0.26).y)
+	var n_st := (s_lo1 - s_lo).cross(s_mid - s_lo).normalized()
+	if n_st.y < 0.0:
+		n_st = -n_st
+	var n_gl := (s_mid1 - s_mid).cross(s_in - s_mid).normalized()
+	if n_gl.y < 0.0:
+		n_gl = -n_gl
+	_quad(s_lo, s_lo1, s_mid1, s_mid, n_st, PAL_ALUMINIUM)
+	_quad(s_mid, s_mid1, s_in1, s_in, n_gl, PAL_GLASS_STEEL)
+	# Recessed rectangular step lights along the SW parapet walkway face (aJAb8FJrLY9Ixf9Bj449dQ_h138).
+	var step_u := 6.0
+	while step_u < pav_len - 4.0:
+		var ly := roof_y - 0.65
+		_kquad(step_u - 0.18, step_u + 0.18, ly - 0.09, ly + 0.09, 0.38, PAL_DARK_STEEL)
+		_kquad(step_u - 0.13, step_u + 0.13, ly - 0.05, ly + 0.05, 0.405, PAV_STEP_LIT, M_LAMP)
+		step_u += 8.0
+	# Two concrete-base, timber-topped ventilation/bench boxes on the grass roof (top.png & Street View).
+	for vu: float in [24.0, 55.0]:
+		if vu > pav_len - 6.0:
+			continue
+		_lbox(vu, -2.8, 1.10, 0.42, roof_y, roof_y + 0.68, PAV_CONCRETE.darkened(0.06))
+		_lbox(vu, -2.8, 1.05, 0.38, roof_y + 0.68, roof_y + 0.78, PAL_IRON)
+		_lbox(vu, -2.8, 1.25, 0.52, roof_y + 0.78, roof_y + 0.90, PAL_TIMBER, M_STONE, PAL_TIMBER.lightened(0.08))
+	# Night-only faint cool-white roof edge cove line under the river-side concrete cap.
+	kit_front(se_r, nw_r)
+	kit_edge_line(Vector2(0.4, roof_y - 0.22), Vector2(pav_len - 0.4, roof_y - 0.22), PAV_COVE, 0.10, M_NIGHT_LAMP)
+
+
+## Flush NW end face (banded river corner return + smooth grey concrete wall carrying `512 ←`),
+## plus the backlit poster notice case and brushed-steel `PAWILON 512` sign on the NE entrance bay.
+func _pav_end(geom: Dictionary) -> void:
+	var nw_r: Vector2 = geom["nw_r"]
+	var nw_i: Vector2 = geom["nw_i"]
+	var se_r: Vector2 = geom["se_r"]
+	var pav_len: float = float(geom["len"])
+	var pav_dep: float = float(geom["dep"])
+	var roof_y: float = float(geom["roof_y"])
+	_mode = M_STONE
+	# NW end face: u = 0 at river corner, u = pav_dep at inland corner; +_b faces NW toward Kopernik.
+	kit_front(nw_r, nw_i)
+	var n_nw := Vector3(_b.x, 0.0, _b.y)
+	# Narrow 0.9 m banded rammed-earth wrap at the river corner (pan_8409e139).
+	_pav_courses(_w(0.0, 0.0), _w(0.90, 0.0), roof_y, n_nw)
+	_kbox(0.25, 0.90, -0.25, 0.07, roof_y - 0.20, roof_y + 0.05, PAV_CONCRETE)
+	# Smooth grey concrete end wall flush with roof height (u = 0.90..pav_dep + 0.35 to close the SW parapet).
+	var g0: float = map.terrain_height(_w(0.90, 0.0).x, _w(0.90, 0.0).y)
+	var g1: float = map.terrain_height(_w(pav_dep + 0.35, 0.0).x, _w(pav_dep + 0.35, 0.0).y)
+	var f_nw := minf(minf(g0, g1) - 0.15, roof_y - 4.0)
+	_kbox(0.90, pav_dep + 0.35, -0.25, 0.0, f_nw, roof_y + 0.05, PAV_CONCRETE)
+	# Dark `512` numeral and left-pointing arrow `←` directing toward the promenade entrance.
+	kit_letters("512", 2.55, roof_y - 1.10, 0.56, PAL_IRON, M_STONE)
+	kit_letters("←", 2.25, roof_y - 1.52, 0.30, PAL_IRON, M_STONE)
+	# NE river-face NW entrance signage: backlit notice case and steel `PAWILON 512` letters.
+	kit_front(se_r, nw_r)
+	var cu := pav_len - 4.8
+	var g_case: float = map.terrain_height(_w(cu, 0.0).x, _w(cu, 0.0).y)
+	var c_bot := minf(g_case + 0.95, roof_y - 2.9)
+	var c_top := c_bot + 1.65
+	_kbox(cu - 0.60, cu + 0.60, 0.0, 0.12, c_bot, c_top, PAL_IRON)
+	_kquad(cu - 0.50, cu + 0.50, c_bot + 0.10, c_top - 0.10, 0.145, PAV_CASE_LIT, M_LAMP)
+	kit_letters("PAWILON 512", pav_len - 5.0, roof_y - 0.92, 0.42, PAV_SIGN_LIT, M_LAMP)
+
+
+## Wide dark-timber staircase immediately NW of the `512` concrete end wall, climbing SW from the
+## Kopernik plaza to the upper park walkway: 14 treads split by a mid-landing, yellow safety nosings,
+## sloped grey concrete NW cheek wall, three brushed-steel handrails, and the black info monolith.
+func _pav_flight(geom: Dictionary) -> void:
+	var nw_r: Vector2 = geom["nw_r"]
+	var nw_i: Vector2 = geom["nw_i"]
+	var roof_y: float = float(geom["roof_y"])
+	var foot_avg: float = float(geom["foot"])
+	_mode = M_STONE
+	# NW end frame: u runs SW (up the stairs), v runs NW (across the 7 m width of the flight).
+	kit_front(nw_r, nw_i)
+	var v0 := 0.04   # 4 cm clear of the 512 concrete wall (no z-fight, within TOUCH = 10 cm)
+	var v1 := 7.04   # 7.0 m wide stair flight
+	var p_foot := _w(0.9, 3.5)
+	var y_bot := minf(map.terrain_height(p_foot.x, p_foot.y), foot_avg)
+	var y_top := roof_y
+	var y_mid := lerpf(y_bot, y_top, 0.5)
+	var y_base := y_bot - 0.15
+	var n_back := Vector3(-_a.x, 0.0, -_a.y)  # faces NE (down the stairs)
+	var n_up := Vector3(_a.x, 0.0, _a.y)      # faces SW (back of top landing)
+	var n_se := Vector3(-_b.x, 0.0, -_b.y)    # faces SE (toward 512 wall)
+	var n_nw := Vector3(_b.x, 0.0, _b.y)      # faces NW (toward cheek wall)
+	# Solid stepped substructure sides and back so the flight is closed and grounded from every angle.
+	var profile := [
+		[0.90, y_bot], [3.70, y_mid], [5.10, y_mid], [7.90, y_top], [8.70, y_top],
+	]
+	for k in profile.size() - 1:
+		var ua: float = float(profile[k][0])
+		var ya: float = float(profile[k][1])
+		var ub: float = float(profile[k + 1][0])
+		var yb: float = float(profile[k + 1][1])
+		for sd: Array in [[v0, n_se], [v1, n_nw]]:
+			var vv: float = float(sd[0])
+			var nn: Vector3 = sd[1]
+			var pa := _w(ua, vv)
+			var pb := _w(ub, vv)
+			_quad(Vector3(pa.x, y_base, pa.y), Vector3(pb.x, y_base, pb.y),
+					Vector3(pb.x, yb, pb.y), Vector3(pa.x, ya, pa.y), nn, PAV_CONCRETE.darkened(0.12))
+	var bk0 := _w(8.70, v0)
+	var bk1 := _w(8.70, v1)
+	_quad(Vector3(bk0.x, y_base, bk0.y), Vector3(bk1.x, y_base, bk1.y),
+			Vector3(bk1.x, y_top, bk1.y), Vector3(bk0.x, y_top, bk0.y), n_up, PAV_CONCRETE.darkened(0.10))
+	# 14 dark timber treads (7 lower, 1.4 m mid-landing, 7 upper, 0.8 m top landing) with yellow nosings.
+	for step_i in 14:
+		var lower := step_i < 7
+		var idx := step_i if lower else step_i - 7
+		var u_f := (0.90 if lower else 5.10) + float(idx) * 0.40
+		var u_b := u_f + 0.40
+		var y_lo := lerpf(y_bot, y_top, float(step_i) / 14.0)
+		var y_hi := lerpf(y_bot, y_top, float(step_i + 1) / 14.0)
+		var y_nos := y_hi - 0.035
+		var f0 := _w(u_f, v0)
+		var f1 := _w(u_f, v1)
+		var n0 := _w(u_f + 0.07, v0)
+		var n1 := _w(u_f + 0.07, v1)
+		var b0 := _w(u_b, v0)
+		var b1 := _w(u_b, v1)
+		_quad(Vector3(f0.x, y_lo, f0.y), Vector3(f1.x, y_lo, f1.y),
+				Vector3(f1.x, y_nos, f1.y), Vector3(f0.x, y_nos, f0.y), n_back, PAV_TREAD.darkened(0.20))
+		_quad(Vector3(f0.x, y_nos, f0.y), Vector3(f1.x, y_nos, f1.y),
+				Vector3(f1.x, y_hi, f1.y), Vector3(f0.x, y_hi, f0.y), n_back, PAV_NOSING)
+		_quad(Vector3(f0.x, y_hi, f0.y), Vector3(f1.x, y_hi, f1.y),
+				Vector3(n1.x, y_hi, n1.y), Vector3(n0.x, y_hi, n0.y), Vector3.UP, PAV_NOSING)
+		_quad(Vector3(n0.x, y_hi, n0.y), Vector3(n1.x, y_hi, n1.y),
+				Vector3(b1.x, y_hi, b1.y), Vector3(b0.x, y_hi, b0.y), Vector3.UP, PAV_TREAD)
+	for land: Array in [[3.70, 5.10, y_mid], [7.90, 8.70, y_top]]:
+		var lu0: float = float(land[0])
+		var lu1: float = float(land[1])
+		var ly: float = float(land[2])
+		var a0 := _w(lu0, v0)
+		var a1 := _w(lu0, v1)
+		var c0 := _w(lu1, v0)
+		var c1 := _w(lu1, v1)
+		_quad(Vector3(a0.x, ly, a0.y), Vector3(a1.x, ly, a1.y),
+				Vector3(c1.x, ly, c1.y), Vector3(c0.x, ly, c0.y), Vector3.UP, PAV_TREAD.darkened(0.06))
+	# Sloped smooth grey concrete NW cheek wall (v = 7.04..7.49) flanking the stairs.
+	var cw0 := v1
+	var cw1 := v1 + 0.45
+	var c_prof := [
+		[0.70, y_bot + 1.05], [3.70, y_mid + 0.85], [5.10, y_mid + 0.85], [7.90, y_top + 0.25], [8.70, y_top + 0.15],
+	]
+	for k in c_prof.size() - 1:
+		var ua: float = float(c_prof[k][0])
+		var ya: float = float(c_prof[k][1])
+		var ub: float = float(c_prof[k + 1][0])
+		var yb: float = float(c_prof[k + 1][1])
+		var ia := _w(ua, cw0)
+		var ib := _w(ub, cw0)
+		var oa := _w(ua, cw1)
+		var ob := _w(ub, cw1)
+		_quad(Vector3(ia.x, y_base, ia.y), Vector3(ib.x, y_base, ib.y),
+				Vector3(ib.x, yb, ib.y), Vector3(ia.x, ya, ia.y), n_se, PAV_CONCRETE.darkened(0.06))
+		_quad(Vector3(oa.x, y_base, oa.y), Vector3(ob.x, y_base, ob.y),
+				Vector3(ob.x, yb, ob.y), Vector3(oa.x, ya, oa.y), n_nw, PAV_CONCRETE)
+		var t0 := Vector3(ia.x, ya, ia.y)
+		var t1 := Vector3(ib.x, yb, ib.y)
+		var t2 := Vector3(ob.x, yb, ob.y)
+		var t3 := Vector3(oa.x, ya, oa.y)
+		var nt := (t1 - t0).cross(t3 - t0).normalized()
+		if nt.y < 0.0:
+			nt = -nt
+		_quad(t0, t1, t2, t3, nt, PAV_CONCRETE.lightened(0.05))
+	var cf0 := _w(0.70, cw0)
+	var cf1 := _w(0.70, cw1)
+	_quad(Vector3(cf0.x, y_base, cf0.y), Vector3(cf1.x, y_base, cf1.y),
+			Vector3(cf1.x, y_bot + 1.05, cf1.y), Vector3(cf0.x, y_bot + 1.05, cf0.y), n_back, PAV_CONCRETE.darkened(0.08))
+	var cb0 := _w(8.70, cw0)
+	var cb1 := _w(8.70, cw1)
+	_quad(Vector3(cb0.x, y_base, cb0.y), Vector3(cb1.x, y_base, cb1.y),
+			Vector3(cb1.x, y_top + 0.15, cb1.y), Vector3(cb0.x, y_top + 0.15, cb0.y), n_up, PAV_CONCRETE.darkened(0.08))
+	# Three brushed-steel handrails (SE side, centre divider, NW side) on dark steel posts (pan_8409e139).
+	var r_nodes := [
+		[1.05, y_bot + 0.15], [3.70, y_mid], [5.10, y_mid], [8.10, y_top],
+	]
+	for rv: float in [v0 + 0.16, (v0 + v1) * 0.5, v1 - 0.16]:
+		for k in r_nodes.size():
+			var p2 := _w(float(r_nodes[k][0]), rv)
+			var py: float = float(r_nodes[k][1])
+			_beam(Vector3(p2.x, py - 0.04, p2.y), Vector3(p2.x, py + 0.96, p2.y), 0.05, PAL_DARK_STEEL, false)
+		for k in r_nodes.size() - 1:
+			var a2 := _w(float(r_nodes[k][0]), rv)
+			var b2 := _w(float(r_nodes[k + 1][0]), rv)
+			var ay: float = float(r_nodes[k][1])
+			var by: float = float(r_nodes[k + 1][1])
+			_beam(Vector3(a2.x, ay + 0.95, a2.y), Vector3(b2.x, by + 0.95, b2.y), 0.055, PAL_ALUMINIUM, false)
+			_beam(Vector3(a2.x, ay + 0.50, a2.y), Vector3(b2.x, by + 0.50, b2.y), 0.032, PAL_ALUMINIUM, false)
+	# Slim black information monolith standing beside the NW cheek wall (pan_8409e139 foreground right).
+	var mp := _w(3.6, 8.35)
+	var mg: float = map.terrain_height(mp.x, mp.y)
+	_lbox(3.6, 8.35, 0.34, 0.08, mg - 0.15, mg + 2.25, PAL_IRON)
+
+
+## Continuous terrain-following smooth concrete ribbon wall along `pts`, `thick` wide, height tapering
+## from `h0` to `h1` over `map.terrain_height`, with zero internal faces between chunks.
+func _pav_ribbon_wall(pts: PackedVector2Array, thick: float, h0: float, h1: float, col: Color) -> void:
+	var n := pts.size() - 1
+	if n < 1:
+		return
+	var half := thick * 0.5
+	var left: Array[Vector2] = []
+	var right: Array[Vector2] = []
+	var yb: Array[float] = []
+	var yt: Array[float] = []
+	for k in n + 1:
+		var dir: Vector2
+		if k == 0:
+			dir = (pts[1] - pts[0]).normalized()
+		elif k == n:
+			dir = (pts[n] - pts[n - 1]).normalized()
+		else:
+			dir = ((pts[k] - pts[k - 1]).normalized() + (pts[k + 1] - pts[k]).normalized()).normalized()
+		var side := Vector2(-dir.y, dir.x)
+		left.append(pts[k] + side * half)
+		right.append(pts[k] - side * half)
+		var g: float = map.terrain_height(pts[k].x, pts[k].y)
+		yb.append(g - 0.15)
+		yt.append(g + lerpf(h0, h1, float(k) / float(n)))
+	for k in n:
+		var d := (pts[k + 1] - pts[k]).normalized()
+		var nl := Vector3(-d.y, 0.0, d.x)
+		var nr := -nl
+		var l0 := left[k]
+		var l1 := left[k + 1]
+		var r0 := right[k]
+		var r1 := right[k + 1]
+		_quad(Vector3(l0.x, yb[k], l0.y), Vector3(l1.x, yb[k + 1], l1.y),
+				Vector3(l1.x, yt[k + 1], l1.y), Vector3(l0.x, yt[k], l0.y), nl, col)
+		_quad(Vector3(r1.x, yb[k + 1], r1.y), Vector3(r0.x, yb[k], r0.y),
+				Vector3(r0.x, yt[k], r0.y), Vector3(r1.x, yt[k + 1], r1.y), nr, col.darkened(0.05))
+		var t0 := Vector3(l0.x, yt[k], l0.y)
+		var t1 := Vector3(l1.x, yt[k + 1], l1.y)
+		var t2 := Vector3(r1.x, yt[k + 1], r1.y)
+		var t3 := Vector3(r0.x, yt[k], r0.y)
+		var nt := (t1 - t0).cross(t3 - t0).normalized()
+		if nt.y < 0.0:
+			nt = -nt
+		_quad(t0, t1, t2, t3, nt, col.lightened(0.06))
+	var d0 := (pts[1] - pts[0]).normalized()
+	_quad(Vector3(right[0].x, yb[0], right[0].y), Vector3(left[0].x, yb[0], left[0].y),
+			Vector3(left[0].x, yt[0], left[0].y), Vector3(right[0].x, yt[0], right[0].y),
+			Vector3(-d0.x, 0.0, -d0.y), col.darkened(0.08))
+	var d1 := (pts[n] - pts[n - 1]).normalized()
+	_quad(Vector3(left[n].x, yb[n], left[n].y), Vector3(right[n].x, yb[n], right[n].y),
+			Vector3(right[n].x, yt[n], right[n].y), Vector3(left[n].x, yt[n], left[n].y),
+			Vector3(d1.x, 0.0, d1.y), col.darkened(0.08))
+
+
+## Smooth grey concrete retaining walls SW of the roof: the park-side walkway retaining wall between
+## the two glass stair heads, the twin retaining walls of the SE ramp trench descending toward Most
+## Świętokrzyski, the SE plaza stair cheek wall, and square recessed wall sconces along the trench.
+func _pav_trench_walls(geom: Dictionary) -> void:
+	var nw_i: Vector2 = geom["nw_i"]
+	var pav_len: float = float(geom["len"])
+	_mode = M_STONE
+	var line_pts := func(u0: float, u1: float, sw_off: float, segs: int) -> PackedVector2Array:
+		var out := PackedVector2Array()
+		for k in segs + 1:
+			var u := lerpf(u0, u1, float(k) / float(segs))
+			out.append(nw_i + PAV_SE * u - PAV_NE * sw_off)
+		return out
+	# 1. Park-side low concrete retaining wall along the upper walkway (between the two glass stair heads).
+	_pav_ribbon_wall(line_pts.call(18.0, minf(62.0, pav_len - 18.0), 4.0, 6), 0.35, 1.05, 1.05, PAV_CONCRETE)
+	# 2. SE ramp trench NE wall (running SE from the SE end of the walkway toward the bridge underpass).
+	var t0 := pav_len - 0.5
+	var t1 := pav_len + 28.5
+	_pav_ribbon_wall(line_pts.call(t0, t1, 6.0, 6), 0.35, 1.15, 1.85, PAV_CONCRETE)
+	# 3. SE ramp trench SW wall (parallel, 3.8 m further SW).
+	_pav_ribbon_wall(line_pts.call(t0, t1, 9.8, 6), 0.35, 1.05, 1.85, PAV_CONCRETE)
+	# 4. SE plaza connector stair retaining wall and cross return (map_887449400385615 & FVz3Zc9mti5bx8HfZHd82Q_h138).
+	_pav_ribbon_wall(line_pts.call(pav_len + 0.2, pav_len + 11.6, 1.2, 3), 0.35, 1.80, 1.10, PAV_CONCRETE)
+	var ret := PackedVector2Array([
+		nw_i + PAV_SE * (pav_len + 0.4) - PAV_NE * 1.45,
+		nw_i + PAV_SE * (pav_len + 0.4) - PAV_NE * 5.75,
+	])
+	_pav_ribbon_wall(ret, 0.35, 1.45, 1.25, PAV_CONCRETE)
+	# 5. Square concrete wall sconces along the inner SW face of the SE trench NE wall (map_1284690418957106).
+	kit_front(nw_i + PAV_SE * t0 - PAV_NE * 6.175, nw_i + PAV_SE * t1 - PAV_NE * 6.175)
+	for k in 4:
+		var su := 4.0 + float(k) * 6.8
+		var sp := _w(su, 0.0)
+		var sy: float = map.terrain_height(sp.x, sp.y) + 0.72
+		_kquad(su - 0.14, su + 0.14, sy - 0.14, sy + 0.14, 0.03, PAL_PALE_CONCRETE)
+		_kquad(su - 0.09, su + 0.09, sy - 0.09, sy + 0.09, 0.055, PAV_STEP_LIT, M_LAMP)

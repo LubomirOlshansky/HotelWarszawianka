@@ -66,6 +66,8 @@ OUTSIDE = {
     "padel3d/match_hud.gd": "the 3D padel's own look",
     "padel3d/menus.gd": "the 3D padel's own look",
     "padel3d/menu_icons.gd": "the 3D padel's own look",
+    # Circle Back keeps the web game's Goldmen Snacks look (the restyle waits for F, 2026-12-17).
+    "chair3d/appeal_sheet.gd": "Circle Back's own look (Form 38A's text fields)",
 }
 
 # tokens the design doc names; the kit must keep them.
