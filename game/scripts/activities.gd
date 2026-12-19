@@ -57,6 +57,7 @@ const NAPKIN_PAPER := Color("#f3e2b8")
 
 ## A run of the kit started (play_stats.gd counts it).
 signal run_started(a: Activity)
+signal race_committed
 signal attempt(step: String, facts: Dictionary, a: Activity)
 ## A run of the kit ended: `how` is the activity's `end_how`, `seconds` its time in the run.
 signal run_ended(a: Activity, how: String, seconds: float)
@@ -144,6 +145,7 @@ func add(a: Activity, world := Callable()) -> void:
 	a.outranked = _outranked_as.bind(a)
 	a.on_start = _started.bind(a)
 	a.attempt.connect(attempt.emit.bind(a))
+	a.race_committed.connect(race_committed.emit)
 	a.on_end = _ended.bind(a)
 	a.on_ring = _rang.bind(a)
 	if a.has_signal(&"direct_offer"):

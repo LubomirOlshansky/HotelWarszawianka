@@ -44,6 +44,7 @@ signal save_failed(error: int)
 
 const SafeFile := preload("res://scripts/safe_file.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const LessonSteps := preload("res://scripts/lesson_steps.gd")
 
 const PATH := "user://save.cfg"
 ## A lost drag's pending payout, cashed on reload if the player leaves on the result.
@@ -827,7 +828,7 @@ func previous_path() -> String:
 func has_progress() -> bool:
 	# Astra bug hunt 2026-12-07 S2-9 (A16): opening setup can be saved before any play.
 	var setup_marks := int(intro.has(StoryArc.TAJNY_OWED)) + int(intro.has("opened")) + int(intro.has(StoryArc.OPENING_RULES)) \
-			+ int(intro.has("lesson_done"))  # first10.gd LESSON_KEY: the control lesson alone is no progress
+			+ int(intro.has(LessonSteps.DONE_KEY)) + int(intro.has(LessonSteps.STEP_KEY))
 	return zl != 0 or respect != 0 or not (jobs.is_empty() and eggs.is_empty() and notes.is_empty()
 			and districts.is_empty() and syrenki.is_empty() and ladder.is_empty() and intro.size() == setup_marks
 			and paints.is_empty() and cars.is_empty() and tune.is_empty() and not nitro and kadr.is_empty() and tapes.is_empty() and (session.is_empty() or session.keys() == [SEEN_AT]))  # the stamp alone is no progress
@@ -962,6 +963,19 @@ func mark_intro(key: String) -> void:
 	if not intro.has(key):
 		intro[key] = 1
 		save()
+
+
+## Save the next unfinished driving step, or its completion when the lesson retires.
+func save_lesson_step(step: int) -> void:
+	if step >= 0:
+		intro.erase(LessonSteps.DONE_KEY)
+		intro[LessonSteps.STEP_KEY] = step
+		save()
+	else:
+		var had_step := intro.erase(LessonSteps.STEP_KEY)
+		if had_step or not intro.has(LessonSteps.DONE_KEY):
+			intro[LessonSteps.DONE_KEY] = 1
+			save()
 
 
 func count_chapter_failure(id: String) -> int:

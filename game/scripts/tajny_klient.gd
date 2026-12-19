@@ -1404,6 +1404,7 @@ func _start_race() -> void:
 	_race_dist = _race.distances(_racer, _race.legs.size() - 1)
 	_race_t = 0.0
 	_rank_t = 0.0
+	race_committed.emit()
 	_count = COUNT_S
 	_count_said = 0
 	_race_said = {}
