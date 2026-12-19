@@ -4574,10 +4574,14 @@ const SPIRE_PAVE_RING := [
 	# SSW entrance forecourt along Towarowa & Łucka kerbs
 	Vector2(-2765.0, 218.0),
 	Vector2(-2757.0, 238.0),
-	Vector2(-2750.0, 252.0),
-	Vector2(-2733.0, 255.0),
-	Vector2(-2695.0, 243.5),
-	Vector2(-2658.0, 232.0),
+	Vector2(-2750.0, 250.0),
+	# then along the north edge of the service road and its parking bays by Łucka (the bays and
+	# the lay-by stay asphalt: the paving stops at the service road, 2026-12-19 top-shot check)
+	Vector2(-2736.0, 247.5),
+	Vector2(-2729.8, 242.0),
+	Vector2(-2694.7, 232.0),
+	Vector2(-2686.0, 240.5),
+	Vector2(-2660.0, 233.5),
 	# East flank along Spire B & east service edge
 	Vector2(-2652.0, 218.0),
 	Vector2(-2654.0, 185.0),
@@ -4694,9 +4698,11 @@ func _spire_plaza() -> void:
 		_spire_shrub_ellipse(bed[0], float(bed[1]), float(bed[2]), float(bed[3]))
 	# 4. Black bollards along Towarowa and Łucka street edges (WriVKoastzZ_h031/071, efkRyOR_*).
 	_spire_bollard_row(Vector2(-2764.0, 220.0), Vector2(-2750.5, 251.0), 5)
-	_spire_bollard_row(Vector2(-2747.5, 252.5), Vector2(-2733.0, 254.2), 3)
-	_spire_bollard_row(Vector2(-2730.0, 253.5), Vector2(-2695.0, 242.5), 5)
-	_spire_bollard_row(Vector2(-2692.0, 241.5), Vector2(-2660.0, 231.5), 4)
+	# along the paving's edge by the service road (its bays stay asphalt) and clear of the two
+	# service stubs at x -2672 and -2660
+	_spire_bollard_row(Vector2(-2747.5, 249.2), Vector2(-2737.0, 246.8), 3)
+	_spire_bollard_row(Vector2(-2729.0, 241.0), Vector2(-2696.0, 231.6), 5)
+	_spire_bollard_row(Vector2(-2685.0, 239.2), Vector2(-2677.0, 237.0), 3)
 	# 5. Bike/scooter stand hoops near the SW forecourt corner (WriVKoastzZ_h031).
 	for k in 4:
 		var bp := Vector2(-2753.0, 241.0) + Vector2(1.1, 2.2).normalized() * (k * 1.4)

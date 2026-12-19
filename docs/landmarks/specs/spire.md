@@ -106,7 +106,7 @@ By day and in rain: at golden hour the west face and mirrored SSW canopy catch w
 
 ## 8. Detail level and budget
 
-L3. Mesh budget 8900 triangles (exception: L3 hero tower group with two 55 m crescent wings and full Plac Europejski ground, white glass pavilion, three kerbed pools, pebble channel, round grass mound and NE round garden; measured 8,233 triangles in `check_mesh_quality.gd`, +8.1 % headroom, 0 z-fights, 0 degenerate, 0 bad normals, 0 floating, +0 new materials or draw calls).
+L3. Mesh budget 8900 triangles (exception: L3 hero tower group with two 55 m crescent wings and full Plac Europejski ground, white glass pavilion, three kerbed pools, pebble channel, round grass mound and NE round garden; measured 8,217 triangles in `check_mesh_quality.gd`, +8.1 % headroom, 0 z-fights, 0 degenerate, 0 bad normals, 0 floating, +0 new materials or draw calls).
 
 ## 9. Parts table
 
