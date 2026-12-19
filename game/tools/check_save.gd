@@ -50,6 +50,7 @@ const QuestBook := preload("res://scripts/quest_book.gd")
 const Tajny := preload("res://scripts/tajny_klient.gd")
 const Settings := preload("res://scripts/settings.gd")
 const First10 := preload("res://scripts/first10.gd")
+const LessonSteps := preload("res://scripts/lesson_steps.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Title := preload("res://scripts/title.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -74,6 +75,7 @@ func _initialize() -> void:
 		return
 	_old_save()
 	_opening_migration()
+	_paid_opening_without_result()
 	_malformed_foreground()
 	_round_trip()
 	_seen_after_downgrade()
@@ -236,6 +238,28 @@ func _opening_migration() -> void:
 			w.free()
 	_expect(not round_trip_input.is_empty() and _bytes(_scratch) == round_trip_input,
 			"opening migration preserves the legacy fixture for the round trip")
+
+
+## Diagnostic for the reported paid opening with its result and pending call missing.
+func _paid_opening_without_result() -> void:
+	var path := _scratch_dir.path_join("opening-without-result.cfg")
+	var cfg := ConfigFile.new()
+	cfg.set_value("save", "version", Wallet.VERSION)
+	cfg.set_value("wallet", "zl", 82)
+	cfg.set_value("jobs", "kebab", 1)
+	cfg.set_value("intro", StoryArc.OPENING_RULES, 1)
+	cfg.set_value("intro", StoryArc.TAJNY_OWED, 1)
+	cfg.set_value("intro", First10.LESSON_KEY, 1)
+	_expect(cfg.save(path) == OK, "the paid opening diagnostic fixture writes")
+	var w := Wallet.new()
+	w.path = path
+	w.load_save()
+	_expect(w.zl == 82 and w.jobs.get("kebab") == 1 and First10.governed(w)
+			and w.intro.get(StoryArc.TAJNY_OWED) == 1 and w.intro.get(First10.LESSON_KEY) == 1
+			and not w.intro.has(Wallet.FIRST_WIN_KEY) and not w.intro.has("fs_kebab")
+			and not w.keep.has(Tajny.WIN_CALL_KEY), "the diagnostic reproduces the reported save facts")
+	_expect(not First10.phone_available(w), "a governed paid kebab save without first_win still has its phone locked")
+	w.free()
 
 
 ## Invalid foreground time in a structurally valid record falls back to zero after loading.
@@ -735,9 +759,17 @@ func _resume() -> void:
 	w.reset()
 	w.played()  # in play: saves stamp seen_at (first10.gd `begin`)
 	_expect(not w.has_progress() and w.resume_spot().is_empty(), "a wiped save has progress: %s" % w.summary())
-	w.intro["lesson_done"] = 1  # the first-drive control lesson alone is no progress (audit note, PR 1661)
+	w.intro[LessonSteps.DONE_KEY] = 1
 	_expect(not w.has_progress(), "the control lesson alone counted as progress: %s" % w.summary())
-	w.intro.erase("lesson_done")
+	w.intro.erase(LessonSteps.DONE_KEY)
+	w.intro[LessonSteps.STEP_KEY] = LessonSteps.LessonStep.REVERSE
+	w.save()
+	var lesson := Wallet.new()
+	lesson.path = _scratch
+	lesson.load_save()
+	_expect(lesson.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.REVERSE and not lesson.has_progress(),
+			"the next lesson step round-trips without counting as career progress")
+	lesson.free()
 	_expect(w.remember_spot(Vector3(-696.0, 31.2, -1279.0), 1.25, false, 1793000000), "the first spot not written")
 	_expect(not w.remember_spot(Vector3(-693.0, 31.2, -1279.0), 0.5, false, 1793000005), "a spot 3 m away was written")
 	_expect(w.remember_spot(Vector3(-693.0, 31.2, -1279.0), 0.5, true, 1793000006), "into a tunnel (same place) not written")
@@ -780,6 +812,8 @@ func _resume() -> void:
 			and repaired.resume_spot()[0] == next, "A23 a legacy session with x but no z cannot be repaired")
 	repaired.free()
 	b.pay(40, 2, "kebab")
+	b.intro[LessonSteps.STEP_KEY] = LessonSteps.LessonStep.REVERSE
+	b.save()
 	# Exercise the spawn-height choice before it is handed to the lane snap.
 	var main: Node = load("res://scripts/main.gd").new()
 	var flyover := Flyover.new()
@@ -800,14 +834,15 @@ func _resume() -> void:
 	var c := Wallet.new()
 	c.path = _scratch
 	c.load_save()
-	_expect(c.zl == 40 and c.has_progress(), "before the new game: %s" % c.summary())
+	_expect(c.zl == 40 and c.has_progress() and c.intro.has(LessonSteps.STEP_KEY), "before the new game: %s" % c.summary())
 	_expect(c.start_over(), "start_over refused")
 	_expect(FileAccess.get_file_as_string(c.previous_path()) == before, "the old save not kept as %s" % c.previous_path())
 	_expect(c.zl == 0 and not c.has_progress(), "start_over left %s" % c.summary())
 	var d := Wallet.new()
 	d.path = _scratch
 	d.load_save()
-	_expect(d.zl == 0 and d.resume_spot().is_empty() and d.jobs.is_empty(), "after a new game the file has %s" % d.summary())
+	_expect(d.zl == 0 and d.resume_spot().is_empty() and d.jobs.is_empty() and d.intro.is_empty(),
+			"after a new game the file has %s" % d.summary())
 	c.free()
 	d.free()
 	# A newer build's file: never wiped.

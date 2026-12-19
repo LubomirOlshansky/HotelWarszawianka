@@ -235,16 +235,11 @@ var _rng := RandomNumberGenerator.new()
 ## Loop 3h slice 4: the stand whose next order is the guided first order (first10.gd `pin_first`;
 ## -1: none). Cleared once that order is made.
 var pinned := -1
-## First minute v3 (F 2026-12-14): while first10.gd's first minute teaches the controls and lets the
-## player drive (steps 1-2), no stand or station takes the car and the pinned stand's ring is hidden;
-## step 3 lets go (first10.gd `_phase_tick`). Off everywhere else.
-## First minute v3: the guided first order is handed over with no ticket (`_first_handover`). Set by
-## first10.gd while its first minute runs; a skip or a let-go first win turns it off (Astra review 14 Dec
-## F05: a later slow pass must not start the lesson the player skipped: the short order then asks).
+## First10 sets ticketless handover for the opening order (`_first_handover`).
 var first_guided := false
-## First minute v3, step 3 (Astra review F03): only the pinned first stand takes the car; the other stands
-## and the stations wait, so no other ticket asks while the arrow points at the first one.
+## From GO to pickup, only the pinned stand takes the car.
 var first_only := false
+## The controls card holds pickups and hides the pinned stand's ring.
 var first_hold := false:
 	set(on):
 		if on == first_hold:
@@ -937,7 +932,7 @@ func _look_for_work() -> void:
 			clear_next_stand()
 		return
 	if first_hold:
-		return  # first minute v3: steps 1-2 take no pickups
+		return  # the controls card holds pickups
 	var p := car.global_position
 	var speed: float = car.vel.length()
 	var slow: bool = speed < PULL_IN_SPEED
@@ -1774,10 +1769,10 @@ func stuck_s() -> float:
 	return _stuck if stage == Stage.DELIVER else 0.0
 
 
-## First hour, step 1: the guided first order goes back to its stand with one toast and no card;
-## the stand keeps the short order for the next pull-in (`pinned`), and waits until the car has
-## driven off (`cool`). `reason`: "x", "not_now" or "stuck".
+## End the first order and require a fresh approach to its stand. Governed careers retire it.
+## The legacy opening keeps the short order and gives one toast.
 func drop_quiet(reason: String) -> void:
+	var opening_career: bool = wallet.intro.has(StoryArc.OPENING_RULES)
 	attempt.emit("drop", {"reason": reason})
 	if reason == "expired":
 		close_offer("expired", "timer")  # the asking ticket ran out unanswered (P2)
@@ -1791,13 +1786,17 @@ func drop_quiet(reason: String) -> void:
 	if i >= 0 and i < _stands.size():
 		bubbles.hush(_stands[i]["node"])
 		_stands[i]["cool"] = true
-		pinned = i
+		if not opening_career:
+			pinned = i
 	first_gone = true
 	_delivered = false
-	hud.toast(QUIET_WORDS[0], QUIET_WORDS[1])
-	print("jobs: the first order went back to stand %d quietly (%s, %.0f s after GO)" % [i, reason, _clock])
-	first_dropped.emit(reason)
+	print("jobs: the first order at stand %d ended quietly (%s, %.0f s after GO)" % [i, reason, _clock])
 	finish("failed" if reason == "stuck" else "quit")  # not a delivered order (Astra fix 1b)
+	if opening_career:
+		retire_first()
+	first_dropped.emit(reason)
+	if not opening_career:
+		hud.toast(QUIET_WORDS[0], QUIET_WORDS[1])
 
 
 ## Beta values (2026-11-04): the kebab's clock in words [pl, en]: how long it stays hot (the tip's

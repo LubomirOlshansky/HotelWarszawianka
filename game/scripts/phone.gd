@@ -376,7 +376,7 @@ func _next(kind: String, id: String) -> void:
 			match str(current.action):
 				"route":
 					return  # Closing the phone reveals the existing activity route.
-				"call", "retry", "resume":
+				"call", "callback", "retry", "resume":
 					if m.get("stories").callback(id):
 						return
 		_stale()

@@ -29,7 +29,7 @@ const ROAD := Color("#4f535a")
 const LANDMARK := {"palace": Color("#d8c49c"), "tarasy": Color("#8fb4cb"), "rotunda": Color("#bcc2c6"),
 		"varso": Color("#5f7f9f"), "stadium": Color("#c9473b"), "centralna": Color("#a9adb0"),
 		"poniatowski": Color("#b9b09a"), "muzeum": Color("#c9bfa9"),
-		"mdm": Color("#cdbfa3")}
+		"mdm": Color("#cdbfa3"), "mdm_wyzwolenia": Color("#a8523e")}
 ## Past this many metres from the camera a proxy is dropped (beyond the farthest view).
 const RANGE_END := 2400.0
 

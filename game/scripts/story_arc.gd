@@ -23,6 +23,7 @@ extends RefCounted
 ## - seen: `qseen_<id>`, so a chapter found done on an old save is counted once, quietly.
 
 const MISSED_KEY := "story_miss"
+const RERING_KEY := "qrering_"
 const PRESENTED_KEY := "qinvite_"
 const STARTED_KEY := "qtried_"
 const FLIGHT_HOOK_KEY := "heli_old_town_seen"
@@ -226,6 +227,12 @@ static func next_id(intro: Dictionary, jobs: Dictionary) -> String:
 		if not is_cleared(id, intro, jobs):
 			return id
 	return ""
+
+
+static func admits(id: String, intro: Dictionary, jobs: Dictionary, replaying := false) -> bool:
+	if number(id) == 0:
+		return not replaying
+	return is_cleared(id, intro, jobs) if replaying else next_id(intro, jobs) == id
 
 
 ## The chapter's line on Kebabulo's napkin, in its friend's hand ([pl, en]; ["", ""] for none).

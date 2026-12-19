@@ -139,7 +139,6 @@ galeria_wilenska.md
 gbc.md
 generation_park_xz.md
 gfk_polonia.md
-gigantami.md
 gis.md
 gmach_chemii.md
 gmach_technologii_chemicznej.md
@@ -548,7 +547,6 @@ tyszkiewicz_potocki.md
 uczennice_boskiego_mistrza.md
 ufficio_primo.md
 ujazdowski.md
-ujazdowskie47.md
 ujazdowskie_row1.md
 ujazdowskie_row2.md
 underpass-emilii-plater.md

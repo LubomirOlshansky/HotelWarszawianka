@@ -28,6 +28,7 @@ const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Main := preload("res://scripts/main.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
+const UiKit := preload("res://scripts/ui_kit.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 
@@ -140,7 +141,7 @@ func _co_teraz_view() -> void:
 			"missed": [{"tag": "rave", "story": "rave", "who": "Mati"}]})
 	hub.open(m)
 	await process_frame
-	_buttons(hub, 4 + 1 + 3, "CO TERAZ? home")  # four apps, the close bar, the suggestion (PROWADŹ + ZADANIA), one missed call
+	_buttons(hub, 4 + 1 + 2, "CO TERAZ? home")  # four apps, the close bar, the suggestion (PROWADŹ; ZADANIA is its tile), one missed call
 	(hub.find_child("next", true, false) as Button).pressed.emit()
 	(hub.find_child("missed_rave", true, false) as Button).pressed.emit()
 	_expect(got == ["next:garage:garage", "missed:rave:rave"], "CO TERAZ? presses came back as %s" % [got])
@@ -158,6 +159,7 @@ func _co_teraz_view() -> void:
 	hub.close()
 	hub.queue_free()
 	await _tiles_fit()
+	await _one_page()
 
 
 ## Every suggestion puts its real action verb on the button in both languages.
@@ -271,6 +273,89 @@ func _story_ticket() -> void:
 	hub.close()
 	hub.queue_free()
 	Lang.set_code(old_language)
+
+
+## F 18 Dec (iPhone 16 Pro Max, landscape): CO TERAZ? with a story and a trip was cut off at the
+## bottom and did not scroll. The home is one page: on the 16 Pro Max (419 pt) and the iPhone 11
+## (393 pt) safe heights, in both languages, with the story SMS, a trip and a missed call, the whole
+## content fits the handset (nothing to scroll) and every button is inside it, CALL and the trip's go
+## button included.
+func _one_page() -> void:
+	var lang_was := Lang.code
+	var story := {"id": "tajny", "n": 1, "of": 7, "friend": ["Kebabulo", "Kebabulo"], "face": "kebabulo",
+			"title": ["Tajny klient", "The secret customer"], "text": Phone.StoryArc.hook("tajny", "sms")}
+	var pin := Lines.entry("kebab", "jobs", Lines.Line.CAR, "Kebab · Aleja Jana Pawła II", "Kebab · Aleja Jana Pawła II", Vector2.ONE, Color.RED)
+	# The tallest homes (Kebabulo plan E): the story with its own missed call, plus a pin and five other
+	# missed calls; or work under way with a pin (one row: the work wins).
+	var five := []
+	for i in 5:
+		five.append({"tag": "rave%d" % i, "who": "Mati"})
+	var story_missed := story.duplicate()
+	story_missed["missed"] = true
+	var models := [Rules.model({"story": story, "pin": pin}),
+			Rules.model({"story": story_missed, "pin": pin, "missed": five}),
+			Rules.model({"story": story, "pin": pin, "active": ["Dowieź kebab", "Deliver the kebab"], "busy": true})]
+	# Review E1: the skip-eligible and the blocked chapter in the same crowd.
+	var skip := story_missed.duplicate()
+	skip["skip_attempt"] = 2
+	var blocked := story_missed.duplicate()
+	blocked["action"] = "blocked"
+	blocked["reason_key"] = "chapter_blocked"
+	models.append(Rules.model({"story": skip, "pin": pin, "missed": five}))
+	models.append(Rules.model({"story": blocked, "pin": pin, "missed": five}))
+	_expect(models[2]["next"].is_empty(), "work under way and a suggestion both on the home (one row under STORY)")
+	_expect(models[1]["missed"].size() == 1, "missed calls are one callback row, not a list")
+	for code in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		for px: float in [3.0, 2.0]:
+			for h_pt: float in [419.0, 393.0, 390.0, 339.0]:
+				for mi in models.size():
+					var hub := PhoneHub.new()
+					hub.pt = px
+					hub.safe = Rect2(0, 0, 844.0 * px, h_pt * px)
+					root.add_child(hub)
+					hub.open(models[mi])
+					await process_frame
+					await process_frame
+					var at := "%s %.0fx %.0f pt model %d" % [code, px, h_pt, mi]
+					var frame := hub.find_child("Handset", true, false) as Control
+					var scroll := frame.get_child(0) as ScrollContainer
+					var content := scroll.get_child(0) as Control
+					_expect(content.get_combined_minimum_size().y <= scroll.size.y + 0.5,
+							"%s: the phone needs a scroll (%.0f px of content in %.0f px)" % [at, content.get_combined_minimum_size().y, scroll.size.y])
+					# The give-way steps are taken only for want of room (F 18 Dec renders: measured before
+					# layout, the SMS read 3 lines where 2 fit and the bar went with 100+ px still free).
+					var free := scroll.size.y - content.get_combined_minimum_size().y
+					var sms := hub.find_child("story_sms", true, false) as Label
+					_expect(hub.find_child("close", true, false) != null or free < UiKit.TOUCH * px,
+							"%s: the home bar gave way with %.0f px free" % [at, free])
+					_expect(sms == null or sms.max_lines_visible > 2 or free < sms.get_line_height() + 1.0,
+							"%s: the SMS lost a line with %.0f px free" % [at, free])
+					var tile := hub.find_child("app_*", true, false) as Control
+					_expect(tile == null or tile.size.y >= PhoneHub.TILE_H_ROWS * px - 0.5 or free < 8.0 * px,
+							"%s: the tiles got lower with %.0f px free" % [at, free])
+					var mark := hub.find_child("story_missed", true, false) as Label
+					_expect(mi not in [1, 3, 4] or (mark != null and mark.size.x >= mark.get_theme_font("font").get_string_size(mark.text, HORIZONTAL_ALIGNMENT_LEFT, -1, mark.get_theme_font_size("font_size")).x - 1.0),
+							"%s: the chapter's missed-call mark is missing or cut" % at)
+					var must: Array[String] = ["story_chapters", "active_route" if mi == 2 else "next"]
+					if mi != 2 and hub.find_child("next", true, false) == null:
+						# The suggestion is the last thing to give way, only when a 60 pt ticket has no room.
+						_expect(free < 60.0 * px, "%s: the next suggestion gave way with %.0f px free" % [at, free])
+						must.erase("next")
+					if mi != 4:
+						must.append("story_action")
+					if mi == 3:
+						must.append("story_skip")
+					if mi in [1, 3, 4]:
+						must.append("missed_rave4")  # the newest other friend's call keeps its CALL BACK (review E2)
+					for name_: String in must:
+						var b := hub.find_child(name_, true, false) as Control
+						_expect(b != null and scroll.get_global_rect().grow(0.5).encloses(b.get_global_rect()), "%s: %s is cut off" % [at, name_])
+						_expect(b == null or b.size.y >= 44.0 * px - 0.5, "%s: %s is under 44 pt" % [at, name_])
+					hub.close()
+					hub.queue_free()
+					await process_frame
+	Lang.set_code(lang_was)
 
 
 ## PT-94 (Autopilot 14 Dec, 1266x585): at 1.5 and 3 px a point, 390 and 339 pt tall, in both
@@ -685,7 +770,7 @@ func _co_teraz_facts() -> void:
 			"Bartek appears as a callable STORY chapter and leaves the optional route row empty")
 	wallet.mark_story_invitation("tesla", false)
 	model = Rules.model(phone.facts())
-	_expect(model.story.get("text") == Phone.StoryArc.hook("tesla", "sms") and model.story.get("action") == "call"
+	_expect(model.story.get("text") == Phone.StoryArc.hook("tesla", "sms") and model.story.get("action") == "callback"
 			and not model.story.get("missed", true), "the exposed Bartek row keeps the callable SMS without a missed indicator")
 	wallet.intro.erase("tajny")
 	var toasts_before: int = hud.toasts.size()

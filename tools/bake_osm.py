@@ -651,6 +651,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # code runs on a baked map).
     import varso_lot
     print("varso_lot: " + varso_lot.apply(out))
+    # WTS DESKA's garden (F 2026-12-18): the striped lawn, walk, hedges, the pale car park, thujas and
+    # its parked cars (tools/deska_ground.py); before barrier_gates, which reads the hedges.
+    import deska_ground
+    print(deska_ground.apply(out))
     # Walls look W8 (2026-11-20): gates and gaps. Where a path or a service drive crosses a fence, wall
     # or hedge, a gap (`g`) on the line; where the bake already cut one (clear_carriageways, object_fixes
     # L4), gate posts and a drive's open leaves at the line ends facing it (`ge`); last, on the lines'

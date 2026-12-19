@@ -155,7 +155,7 @@ class Hud extends CanvasLayer:
 		card_en = te
 		body_en = be
 
-	func show_call(who: String, about: String, a: Color, be := "", f := "", btn := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"])) -> void:
+	func show_call(who: String, about: String, a: Color, be := "", f := "", btn := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"]), _origin := 0) -> void:
 		_up("📞 %s DZWONI" % who.to_upper(), about, btn)
 		accent = a
 		side = true
@@ -223,7 +223,8 @@ class Hud extends CanvasLayer:
 	func refuse_locked() -> bool:
 		return vehicle_locked
 
-	func toast(a: String, b := "", _priority := 2, _objective_id := "") -> void:  # 2 is Messages.INFO, hud.gd's default
+	# 2 is Messages.INFO, hud.gd's default.
+	func toast(a: String, b := "", _priority := 2, _objective_id := "", _resume_reading := false) -> void:
 		toasts.append(a)
 		toasts_en.append(b)
 
@@ -457,6 +458,9 @@ class Hud extends CanvasLayer:
 
 	func card_showing() -> bool:
 		return card != ""
+
+	func call_visible() -> bool:
+		return card_showing()
 
 	## hud.gd's `cards_up`: true while a card is up (a job asks before it offers).
 	func cards_up() -> bool:

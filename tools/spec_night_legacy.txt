@@ -65,7 +65,6 @@ forest.md
 franciszkanki_piwna.md
 gbc.md
 generation_park_xz.md
-gigantami.md
 gmach_chemii.md
 gwardii.md
 harczyk.md
@@ -231,7 +230,6 @@ trojca_solec.md
 uczennice_boskiego_mistrza.md
 ufficio_primo.md
 ujazdowski.md
-ujazdowskie47.md
 ujazdowskie_row1.md
 ujazdowskie_row2.md
 underpass-emilii-plater.md
