@@ -57,7 +57,7 @@ the spec.
 | --- | --- | --- |
 | `kit_wall(u0, u1, y0, y1, col)` | the wall slab of a front, 0.4 m thick, its front on the face | 10 |
 | `kit_bands(u0, u1, y0, y1, step, col)` | rustication: a 3 cm groove line every `step` m between y0 and y1 | 10 each |
-| `kit_ledge(u0, u1, y, h, col, proud := 0.08)` | a string course or sill band: a box `proud` out of the face, h tall, its foot at y | 10 |
+| `kit_ledge(u0, u1, y, h, col, proud := 0.08, flash := none)` | a string course or sill band: a box `proud` out of the face, h tall, its foot at y; `flash` lays a dark metal flashing 7 cm thick on its top (renovated plaster cornices) | 10, 20 with `flash` |
 | `kit_cornice(u0, u1, y, col, h := 0.5, proud := 1.0)` | the main cornice: a frieze band 0.14 m proud under y, the slab `proud` out and h tall on it, running 0.5 m past each end | 20 |
 | `kit_ledge_ring(ring, y, h, col, proud := 0.08)` / `kit_cornice_ring(ring, y, col, h, proud)` | the same round a whole plan ring (free-standing blocks) | by edges |
 | `kit_attic(u0, u1, y, col, h := 1.0, kind := Attic.BALUSTRADE)` | what stands on the cornice: `WALL` a plain parapet with a coping; `BALUSTRADE` plinth, shaded baluster field, rail, a pier every 3 m or so | 30 + 10 a pier |
