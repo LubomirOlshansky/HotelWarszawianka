@@ -197,6 +197,11 @@ def drive_lesson_problems() -> list:
         arrow_words = hints.get("lesson_steer_arrows", {}).get(lang, "")
         if arrows not in arrow_words:
             problems.append(f"tips.json the STEER Arrows cue must name its buttons ({lang})")
+    for key in ("lesson_steer_gas", "lesson_steer_arrows", "lesson_steer_key", "lesson_steer_pad", "lesson_steer_point"):
+        for lang in ("pl", "en"):
+            words = hints.get(key, {}).get(lang, "")
+            if any(x in words for x in ("GAZ", "GAS", "Hold", "Trzymaj", "{rt}")):
+                problems.append(f"tips.json {key}.{lang} must not demand GAS: STEER counts the wheel alone")
     return problems
 
 

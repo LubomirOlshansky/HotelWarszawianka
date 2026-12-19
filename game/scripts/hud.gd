@@ -6748,16 +6748,18 @@ func _draw_lesson() -> void:
 	if not hole.has_area():
 		return
 	var radius := minf(12.0 * pt, minf(hole.size.x, hole.size.y) * 0.5)
-	# Steering works from anywhere on the screen: nothing is greyed for it, only the swipe glyph shows.
-	var dim := Color(Color.BLACK, 0.0 if _spot == "steer" else 0.5)
+	# STEER greys nothing (F 2026-12-19: the dimmed screen looked disabled); the glyph marks the left
+	# steering zone where the swipe starts.
+	var dim := Color(Color.BLACK, 0.5)
+	var dimmed := _spot != "steer"
 	var a := hole.position
 	var b := hole.end
 	for band: Rect2 in [Rect2(0, 0, _screen.x, a.y), Rect2(0, b.y, _screen.x, _screen.y - b.y),
 			Rect2(0, a.y, a.x, hole.size.y), Rect2(b.x, a.y, _screen.x - b.x, hole.size.y)]:
-		if band.has_area():
+		if dimmed and band.has_area():
 			_lesson_fx.draw_rect(band, dim)
 	# Fill the four corners between the rectangular cutout and its rounded inner edge.
-	for i in 4:
+	for i in (4 if dimmed else 0):
 		var edge := Vector2.from_angle(i * PI * 0.5)
 		var next := Vector2.from_angle((i + 1) * PI * 0.5)
 		var corner := hole.get_center() + (edge + next) * hole.size * 0.5
