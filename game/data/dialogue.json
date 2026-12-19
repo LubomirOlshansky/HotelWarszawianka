@@ -8019,6 +8019,7 @@
     ["Odbierz kebaba u Zdzicha.", "Grab the kebab at Zdzich's.", {"only": "fm_pickup"}],
     ["Z czosnkowym, na szczęście!", "Garlic sauce, for luck!", {"only": "fm_handover"}],
     ["KURS #001 · %s, %s", "JOB #001 · %s, %s", {"only": "fm_ticket"}],
+    ["Gorący, bez pośpiechu", "Hot, no rush", {"only": "fm_hot"}],
     ["Jeszcze ciepły!", "Still warm!", {"only": "fm_door"}],
     ["Zimny, ale dzięki!", "Cold, but thanks!", {"only": "fm_door_cold"}],
     ["Miasto twoje.", "The city is yours.", {"only": "fm_city"}],
