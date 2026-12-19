@@ -657,7 +657,7 @@ const BUDGET := {
 	"mansjonaria": 2700,  # 2026-11-26: the buttressed house by the oak modelled whole (measured 2458)
 	"nikidw": 2400,  # 2026-11-26: the Institute modelled whole: 12-bay two-storey arcade, wings, hipped roofs (measured 2268)
 	"arkady": 2600,
-	"kino_muranow": 11000,  # 2026-11-27 v2 whole complex: both 4-storey blocks, arch block, arcaded podium, square
+	"kino_muranow": 16000,  # 2026-12-18 full rebuild: 170 m complex (stepped arcaded podium, 2 stairs, 2 corner pavilions, 2 4-storey 18-bay blocks, open vaulted arch, columns, fountain)
 	"zbawiciela": 3400,
 	"zbawiciela_plac": 12000,  # Arcades, Plan C, the retained street shells, the NW corner house and the yard walls (2026-12-11).
 	"tarasy": 12380,  # 2026-11-28 3D Tiles detail & ads pass: 10320 measured + 20 % (spec tarasy.md, same number): calmer wave, grey-beige and pink stone fronts, entrances, Skylight hood/plant, drum rings, egg, teal ridge-hip, skylights, parody billboards; +0 draw calls (was 9400 for 8695)

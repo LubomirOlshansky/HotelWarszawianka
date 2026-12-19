@@ -220,7 +220,6 @@ kazimierz_sakramentki.md
 kazimierzowski.md
 kemal.md
 kiersnowska.md
-kino_muranow.md
 kladka.md
 klif.md
 klinika_dermatologiczna.md
