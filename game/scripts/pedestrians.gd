@@ -8,6 +8,7 @@ const Models := preload("res://scripts/models.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const MapBuilderStatic := preload("res://scripts/map_builder.gd")
+const WalkerIndex := preload("res://scripts/walker_index.gd")
 
 const MAX := 60
 ## Loop 3g-1: people who stand still at a spot (the speed traps' officers), in the same MultiMesh
@@ -41,6 +42,9 @@ var cam: Camera3D
 ## The weather (main.gd's Weather): in the rain everybody carries an umbrella (Models.umbrella_twin).
 var weather: Node
 var traffic: Node3D
+var _walker_index: WalkerIndex
+## Whether the PAVEMENT layer holds this frame's walkers (cleared once when nobody reads it).
+var _published := false
 ## Quality (v0.9): at most this many people (High: MAX).
 var limit := MAX
 ## How long the last update took, for --bench.
@@ -178,6 +182,8 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 	var has_islands := map != null and map.has_method("is_island_footway")
 	cam = camera
 	traffic = traffic_node
+	if traffic != null and "walker_index" in traffic:
+		_walker_index = traffic.walker_index
 	_rng.seed = 1611
 	var water: Array[PackedVector2Array] = []
 	for a in data.get("areas", []):
@@ -754,7 +760,8 @@ func _dive_walk(n: int, dt: float) -> void:
 
 func _process(dt: float) -> void:
 	# setup() awaits between the footways; _alive is sized only after them (PT-58).
-	if dt <= 0.0 or _first.is_empty() or _alive.size() < MAX:
+	# Keep the last walker publication on paused frames and divide only by a finite positive dt.
+	if not is_finite(dt) or dt <= 0.0 or _first.is_empty() or _alive.size() < MAX:
 		return
 	var t0 := Time.get_ticks_usec()
 	# Use the traffic's view of the ground (centre, axes, half size).
@@ -765,9 +772,27 @@ func _process(dt: float) -> void:
 	_cull_far(centre, right, ahead, half)
 	# Advance existing walkers before placing births. Each birth writes its validated pose directly
 	# to this frame's buffer, even at a join where walking can change the offset and elevation.
-	for n in MAX:
-		if _alive[n] == 1:
-			_walk(n, dt)
+	# Births join the people index on their next frame (the cut look covers the gap).
+	var publish := _walker_index != null and _walker_index.wanted and is_visible_in_tree()
+	if publish:
+		_walker_index.clear(WalkerIndex.Layer.PAVEMENT)
+		_published = true
+		for n in MAX:
+			if _alive[n] == 1:
+				var before := _pos[n]
+				_walk(n, dt)
+				if _alive[n] == 1:
+					var step := (_pos[n] - before) / dt
+					_walker_index.add(WalkerIndex.Layer.PAVEMENT, _pos[n], step.limit_length(4.0))
+	else:
+		# Nobody reads the index (no shortcut-taking racer out): main's plain loop, no per-walker
+		# bookkeeping (Mac bench #1573 r4: people +0.06 ms with it), and one clear on the flip.
+		if _published:
+			_walker_index.clear(WalkerIndex.Layer.PAVEMENT)
+			_published = false
+		for n in MAX:
+			if _alive[n] == 1:
+				_walk(n, dt)
 	var busy := cam.size < 160.0 and busy_now()
 	var target := _target(busy)
 	if _filled and target > 0 and _alive_count == target:
@@ -862,6 +887,11 @@ func _rear_walker(car: Vector2, forward: Vector2) -> int:
 			retire = n
 			furthest = behind
 	return retire
+
+
+func _exit_tree() -> void:
+	if _walker_index != null:
+		_walker_index.clear(WalkerIndex.Layer.PAVEMENT)
 
 
 ## The ground under a walker at `s` along footway `i` (at `q`): the terrain, or the deck's

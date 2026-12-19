@@ -215,6 +215,15 @@ func _ready() -> void:
 	keep_copy()
 
 
+## A number read from a save file: ints, floats and bools count, anything else (an array, a string, null from
+## a hand-edited or foreign file) is the default. A bare int(...) on such a value raises and aborts load_save,
+## which drops every section after it (daily review R19-S1).
+static func _num(v: Variant, default: Variant) -> Variant:
+	if typeof(v) in [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]:
+		return type_convert(v, typeof(default))
+	return default
+
+
 func load_save() -> void:
 	if not persistent or not FileAccess.file_exists(path):
 		return
@@ -224,7 +233,7 @@ func load_save() -> void:
 		cfg = _recover(why)
 		if cfg == null:
 			return
-	loaded_version = int(cfg.get_value("save", "version", 1))
+	loaded_version = _num(cfg.get_value("save", "version", 1), 1)
 	newer = loaded_version > VERSION
 	if newer:
 		# Astra bug hunt 2026-12-07 A05: the title dismissal shows why this session is read-only.
@@ -245,72 +254,76 @@ func load_save() -> void:
 			_extra[section] = {}
 			for key in cfg.get_section_keys(section):
 				_extra[section][key] = cfg.get_value(section, key)
-	zl = int(cfg.get_value("wallet", "zl", 0))
-	respect = int(cfg.get_value("wallet", "respect", 0))
+	zl = _num(cfg.get_value("wallet", "zl", 0), 0)
+	respect = _num(cfg.get_value("wallet", "respect", 0), 0)
 	for key in (cfg.get_section_keys("jobs") if cfg.has_section("jobs") else PackedStringArray()):
-		jobs[key] = int(cfg.get_value("jobs", key, 0))
+		jobs[key] = _num(cfg.get_value("jobs", key, 0), 0)
 	for key in (cfg.get_section_keys("best") if cfg.has_section("best") else PackedStringArray()):
-		best[key] = float(cfg.get_value("best", key, 0.0))
+		best[key] = _num(cfg.get_value("best", key, 0.0), 0.0)
 	for key in (cfg.get_section_keys("eggs") if cfg.has_section("eggs") else PackedStringArray()):
 		var v: Variant = cfg.get_value("eggs", key, false)
 		if v is int and int(v) > 0:
 			eggs[key] = int(v)
 		elif v is bool and v:
 			eggs[key] = 1
-	cautions_today = int(cfg.get_value("police", "cautions_today", 0))
-	cautions_day = int(cfg.get_value("police", "cautions_day", 0))
-	escapes_total = int(cfg.get_value("police", "escapes_total", 0))
+	cautions_today = _num(cfg.get_value("police", "cautions_today", 0), 0)
+	cautions_day = _num(cfg.get_value("police", "cautions_day", 0), 0)
+	escapes_total = _num(cfg.get_value("police", "escapes_total", 0), 0)
 	for key in (cfg.get_section_keys("keep") if cfg.has_section("keep") else PackedStringArray()):
 		if key != SEEN_CAREER_KEY:
 			keep[key] = cfg.get_value("keep", key)
 	for key in (cfg.get_section_keys("notes") if cfg.has_section("notes") else PackedStringArray()):
-		notes[key] = int(cfg.get_value("notes", key, 0))
+		notes[key] = _num(cfg.get_value("notes", key, 0), 0)
 	for key in (cfg.get_section_keys("notes_chapters") if cfg.has_section("notes_chapters") else PackedStringArray()):
-		chapters_done[key] = int(cfg.get_value("notes_chapters", key, 0))
+		chapters_done[key] = _num(cfg.get_value("notes_chapters", key, 0), 0)
 	for key in (cfg.get_section_keys("polnoc") if cfg.has_section("polnoc") else PackedStringArray()):
 		if key.begins_with("track_"):
-			tracks[int(key.trim_prefix("track_"))] = int(cfg.get_value("polnoc", key, 0))
-	track_chapters = int(cfg.get_value("polnoc", "chapters", 0))
+			tracks[int(key.trim_prefix("track_"))] = _num(cfg.get_value("polnoc", key, 0), 0)
+	track_chapters = _num(cfg.get_value("polnoc", "chapters", 0), 0)
 	for key in (cfg.get_section_keys("tapes") if cfg.has_section("tapes") else PackedStringArray()):
-		tapes[key] = int(cfg.get_value("tapes", key, 0))
+		tapes[key] = _num(cfg.get_value("tapes", key, 0), 0)
 	for key in (cfg.get_section_keys("kadr") if cfg.has_section("kadr") else PackedStringArray()):
-		kadr[key] = int(cfg.get_value("kadr", key, 0))
+		kadr[key] = _num(cfg.get_value("kadr", key, 0), 0)
 	for key in (cfg.get_section_keys("kadr_photos") if cfg.has_section("kadr_photos") else PackedStringArray()):
 		kadr_photos[key] = str(cfg.get_value("kadr_photos", key, ""))
 	paint = str(cfg.get_value("garage", "paint", "red"))
 	for key in (cfg.get_section_keys("garage") if cfg.has_section("garage") else PackedStringArray()):
 		if key.begins_with("own_"):
-			paints[key.trim_prefix("own_")] = int(cfg.get_value("garage", key, 1))
+			paints[key.trim_prefix("own_")] = _num(cfg.get_value("garage", key, 1), 1)
 		elif key.begins_with("ownc_"):
-			cars[key.trim_prefix("ownc_")] = int(cfg.get_value("garage", key, 1))
+			cars[key.trim_prefix("ownc_")] = _num(cfg.get_value("garage", key, 1), 1)
 		elif key.begins_with("tune_"):
-			tune[key.trim_prefix("tune_")] = clampi(int(cfg.get_value("garage", key, 0)), 0, 3)
+			tune[key.trim_prefix("tune_")] = clampi(_num(cfg.get_value("garage", key, 0), 0), 0, 3)
 	car = str(cfg.get_value("garage", "car", "hatch"))
 	if car != "hatch" and not cars.has(car):
 		car = "hatch"  # a car not owned (an edited file): back to the hatch
 	nitro = bool(cfg.get_value("garage", "nitro", false))
 	for key in (cfg.get_section_keys("districts") if cfg.has_section("districts") else PackedStringArray()):
-		districts[key] = int(cfg.get_value("districts", key, 1))
+		districts[key] = _num(cfg.get_value("districts", key, 1), 1)
 	for key in (cfg.get_section_keys("district_jobs") if cfg.has_section("district_jobs") else PackedStringArray()):
-		district_jobs[key] = int(cfg.get_value("district_jobs", key, 0))
+		district_jobs[key] = _num(cfg.get_value("district_jobs", key, 0), 0)
 	for key in (cfg.get_section_keys("syrenki") if cfg.has_section("syrenki") else PackedStringArray()):
-		syrenki[key] = int(cfg.get_value("syrenki", key, 1))
+		syrenki[key] = _num(cfg.get_value("syrenki", key, 1), 1)
 	for key in (cfg.get_section_keys("ladder") if cfg.has_section("ladder") else PackedStringArray()):
-		ladder[key] = int(cfg.get_value("ladder", key, 1))
+		ladder[key] = _num(cfg.get_value("ladder", key, 1), 1)
 	for key in (cfg.get_section_keys("intro") if cfg.has_section("intro") else PackedStringArray()):
 		if key == OWED_CHAPTER_ID_KEY:
 			# Migrate the first string IDs. Older v2 builds cast every intro value to int.
 			if not keep.has(key):
 				set_owed_chapter(str(cfg.get_value("intro", key)))
 		else:
-			intro[key] = int(cfg.get_value("intro", key, 1))
+			# A hand-edited or foreign value (an array, a dictionary) must not abort the load and drop
+			# every later section: keep only numbers, skip the rest.
+			var raw: Variant = cfg.get_value("intro", key, 1)
+			if typeof(raw) in [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]:
+				intro[key] = int(raw)
 	for key in (cfg.get_section_keys("cassettes") if cfg.has_section("cassettes") else PackedStringArray()):
-		cassettes[key] = int(cfg.get_value("cassettes", key, 1))
+		cassettes[key] = _num(cfg.get_value("cassettes", key, 1), 1)
 	for key in (cfg.get_section_keys("napkin") if cfg.has_section("napkin") else PackedStringArray()):
-		napkin[key] = int(cfg.get_value("napkin", key, 1))
+		napkin[key] = _num(cfg.get_value("napkin", key, 1), 1)
 	for key in (cfg.get_section_keys("session") if cfg.has_section("session") else PackedStringArray()):
 		session[key] = cfg.get_value("session", key)
-	_away = away_from(int(session.get(SEEN_AT, -1)), int(Time.get_unix_time_from_system()))
+	_away = away_from(_num(session.get(SEEN_AT, -1), -1), int(Time.get_unix_time_from_system()))
 	_seen = PackedByteArray()
 	if cfg.has_section("seen") and (not cfg.has_section_key("seen", "career")
 			or cfg.get_value("seen", "career") == cfg.get_value("keep", SEEN_CAREER_KEY, false)):
@@ -339,7 +352,7 @@ func load_save() -> void:
 			clear_owed_chapter()
 	# Astra bug hunt 2026-12-07 A08, E06: loading ends the night. Clear and credit the pot in one save.
 	if not newer and keep.has(MEET_POT_KEY):
-		zl += maxi(0, int(keep[MEET_POT_KEY]))
+		zl += maxi(0, _num(keep[MEET_POT_KEY], 0))
 		clear_pending_meet_pot()
 		save()
 

@@ -5,7 +5,7 @@ extends SceneTree
 ##   ... --fixed-fps 60 ... -- --nosave --out=DIR --view [--at=...] [--touch] [--menu] [--lang=en] [--hold] [--clean] [--promo]: the whole floor view (--menu: the lobby menu, no pilot) (floor.gd: HUD,
 ##   countdown, card) in wall time from its start, the pilot on slot 0; --touch shows the touch pads;
 ##   --mode=trial|appeal the web game's solo modes (trial: --ghost=FILE races a ghost.gd stream saved by
-##   --save-ghost=FILE of an earlier run); with --menu, --sheet=appeal|garage|board opens a sheet; --pause pauses the race just before the shot (--code=CB1-… in Form 38A).
+##   --save-ghost=FILE of an earlier run); with --menu, --sheet=appeal|garage|board opens a sheet; --pause pauses the race just before the shot; --standings opens the card's Final standings; --incident plays its replay (--code=CB1-… in Form 38A).
 ## Prints `shot_chair3d: <file>` for each frame and `shot_chair3d: OK`.
 
 const Race := preload("res://scripts/chair3d/race.gd")
@@ -96,6 +96,10 @@ func _process(dt: float) -> bool:
 		if _clock + 1e-6 < float(_times[_next]):
 			if "--pause" in OS.get_cmdline_user_args() and _clock + .2 >= float(_times[_next]) and _floor.phase == _floor.Phase.RACE:
 				_floor.pause()  # the pause sheet for its shot
+			if "--standings" in OS.get_cmdline_user_args() and _floor.phase == _floor.Phase.CARD and not _floor.standings:
+				_floor.press("standings")  # the card's Final standings sheet
+			if "--incident" in OS.get_cmdline_user_args() and _floor.phase == _floor.Phase.CARD and _floor.replay_t == 0.0:
+				_floor.press("incident")  # View incident
 			return false
 		_save(float(_times[_next]))
 		return false
