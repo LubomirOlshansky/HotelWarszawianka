@@ -58,6 +58,8 @@ var auto := ""
 var off := PackedStringArray()
 ## A scripted card stays up (shots) instead of waiting for a button.
 var hold_card := false
+## The HUD's reel frame (hud.gd `clean`), set before the floor is built.
+var clean := false
 
 var race: RefCounted
 var clock: RefCounted
@@ -128,6 +130,7 @@ func _build() -> void:
 	sound_fx.caption = func(text: String, who: String, t: float) -> void: hud.caption(text, who, t)
 	hud = Hud.new()
 	hud.view = self
+	hud.clean = clean
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(hud)
 	menu = Menu.new()
