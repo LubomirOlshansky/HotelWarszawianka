@@ -7,13 +7,15 @@ The opening teaches driving through an optional short delivery. Payment or lesso
 | State | Entry and next action | Restart |
 | --- | --- | --- |
 | Controls | A new career owes chapter one. Choose GO or SKIP TOUR. Phone and flight are locked. | Show the controls again. |
-| Driving, pickup, unpaid delivery | Follow the current guided objective. Skip or abandon to open the phone. | Restart the unpaid lesson at its approach. |
+| Driving, pickup, unpaid delivery | GO lights the stand pin or edge pointer and minimap route. Pickup text follows during the approach. Driving 400 m from the ring, driving 90 eligible seconds before pickup, or cancelling or stalling the delivery ends the tour. | Restart an unfinished lesson at its approach. |
 | First receipt | Credit the delivery once and open the phone. Read or dismiss the receipt. | Preserve the wallet credit and pending invitation. |
-| Skipped or receipt closed | Call Kebabulo manually or wait for his invitation. Flight is locked. | Preserve phone access and the pending call. |
+| Skipped or receipt closed | Call Kebabulo manually or wait for his invitation. Flight is locked. A skipped tour retires the guided short order and leaves the regular stand open for normal orders. | Preserve phone access and the pending call. A skipped save has no first-stand objective. |
 | Unseen invitation | Wait for eligible presentation or call manually. | Restore remaining eligible delay. |
-| Ring or answered offer | Answer and choose whether to accept. STORY keeps the invitation after it has been shown. | Restore the invitation as a manual callback in STORY. |
-| Missed ring | Show one silent SMS in STORY and one live missed-call badge. | Recover the original five-minute expiry. The SMS stays. |
-| Decline, expired offer or interrupted ring | Show the same SMS without a missed-call badge. The player can call back and accept at any time the start is available. | Keep the chapter available manually. |
+| Ring or answered offer | Answer and choose whether to accept. STORY keeps the invitation after it has been shown. | Keep CALL BACK in STORY and resume any saved re-ring delay. A ring already shown consumes its attempt. |
+| Missed ring | Keep the SMS and CALL BACK at the top of STORY, with one live missed-call badge for the chapter. | Restore the badge with its original five-minute expiry and resume the remaining re-ring delay. |
+| Decline, expired offer or interrupted ring | Keep CALL BACK available and resume counting eligible time for any remaining re-ring. | Restore the remaining delay and the same SMS. |
+| Player-placed ring | ANSWER opens the offer. After six seconds the card stays actionable and the ringtone stops. | Keep the exposed SMS and any existing re-ring delay. |
+| Re-rings exhausted | The SMS and CALL BACK stay at the top of STORY. | Keep manual access. |
 | DALEJ or PÓŹNIEJ | A shown result introduces its successor. DALEJ starts it and PÓŹNIEJ or JUST DRIVE leaves its SMS. | Preserve the successor and manual access. An unseen successor may still receive one initial call. |
 | Chapter accepted or checkpoint saved | Follow the chapter objective. The advance pays once. Leaving the chapter keeps a manual RESUME action in STORY. | Resume the checkpoint before considering any guide spawn. |
 | Failed or stalled | Retry, resume or confirm an eligible chapter skip. | Restore failure count and eligibility. |
@@ -29,12 +31,12 @@ An automatic story call waits for ground play, a free offer slot and ring admiss
 | --- | --- |
 | `first10.gd` | Establishes the opening obligation before any first payment. Owns lesson phases and derives phone and flight eligibility from Wallet and StoryArc. |
 | `story_arc.gd` | Distinguishes earned completion from clearance and resolves the earliest uncleared chapter. |
-| `story_quests.gd` | Owns invitation policy, first-clear admission, skip eligibility, replay identity and successor handoffs. |
-| `activities.gd`, `offer_slot.gd` | Admit automatic callers and competing activities. Kebabulo first. Bartek requires chapter 1 clearance. Automatic 112 also requires 600 foreground seconds. |
+| `story_quests.gd` | Owns invitation policy, the eligible re-ring clock, first-clear admission, skip eligibility, replay identity and successor handoffs. |
+| `activities.gd`, `offer_slot.gd` | Admit automatic callers and competing activities. Kebabulo’s due re-ring keeps STORY priority over waiting friends and rivals. Bartek requires chapter 1 clearance. Automatic 112 also requires 600 foreground seconds. |
 | `tajny_klient.gd` | Owns opening gameplay, advance consumption, checkpoints, earned settlement and replay cleanup. |
 | `phone.gd`, `phone_rules.gd`, `phone_hub.gd` | Render the first STORY ticket and dispatch its action, followed by the current side job, chosen destination and optional work. The first free takeoff can offer one optional Old Town pin. |
-| `jobs.gd` | Owns guided order arrival, payment and receipt lifetime. The end of the job closes the receipt on button press, timeout or drive-off. |
-| `messages.gd` | Owns ring and reading admission, phase cleanup and automatic broadcast quiet. |
+| `jobs.gd` | Owns guided order arrival, retirement, payment and receipt lifetime. The end of the job closes the receipt on button press, timeout or drive-off. |
+| `activity.gd`, HUD, `messages.gd` | Carry call origin from the caller through the card and message director. Messages owns ring and reading admission, phase cleanup and automatic broadcast quiet. |
 | `hints.gd` and the HUD | Choose eligible teaching cues and record actual display. Route, distance, heat and cancellation remain usable while a caption holds the explanatory line. |
 | `wallet.gd` | Serializes career facts and commits payments, progress and migrations. |
 | `main.gd` | Wires the owners and routes driver inputs through the flight rule. Landing remains available. |
@@ -49,15 +51,16 @@ The states above as one picture. Every arrow is an owner's decision (`first10.gd
 
 ```mermaid
 flowchart TD
-    A[New career: controls shown] -->|GO| B[Drive, pick up, deliver]
+    A[New career: controls shown] -->|GO| B[Stand objective, pickup, delivery]
     A -->|SKIP TOUR| P
-    B -->|paid or abandoned| P[Phone opens, flight still locked]
+    B -->|paid or guided order retired| P[Phone opens, flight still locked]
     P --> K{Kebabulo: 10 eligible seconds}
     K -->|rings| R[Ring and offer]
     K -->|calls manually from STORY| R
     R -->|accept| C[Chapter run, checkpoint saved]
-    R -->|decline, expire, interrupt| S[One silent SMS in STORY, manual callback]
-    S --> R
+    R -->|decline, miss, expire, interrupt| S[SMS and CALL BACK at the top of STORY]
+    S -->|CALL BACK or QUESTS CALL| R
+    S -->|Kebabulo after 90 eligible seconds, up to two re-rings| R
     C -->|win| D[Chapter cleared, result card]
     C -->|leave| RES[RESUME in STORY]
     RES --> C
@@ -69,7 +72,7 @@ flowchart TD
     D -->|PÓŹNIEJ or JUST DRIVE| S2[Successor SMS, one initial call allowed]
     H --> N
     N --> R
-    S2 --> R
+    S2 -->|CALL BACK| R
     D -->|from QUESTS| RP[Replay, no new credit]
 ```
 
@@ -84,7 +87,11 @@ flowchart TD
 
 The opening contract lives in `intro.opening_rules`. The lesson result is `intro.first_win`, with `1` for paid and `2` for skipped. Migration resolves ambiguous historical result markers using payment facts, preserves chapter credit and records `intro.legacy_flight` for earned flight. First payout and its pending invitation share a transaction, as do chapter settlement and its payment.
 
-Wallet keeps exposed chapters in `intro.qinvite_<id>`, attempts in `intro.qtried_<id>` and the once-only Old Town suggestion in `intro.heli_old_town_seen`. The remaining eligible delay travels with normal saves under `keep.tajny_win_call` and `keep.qowed_time`. Inherited refusals, unfinished run marks and saved PÓŹNIEJ states migrate to manual access. A legacy `keep.tajny_invitation` can supply an original miss timestamp. `keep.story_miss` carries the chapter ID and wall time for the live badge. It expires after five minutes and is cleared by callback, start or inbox eviction. The SMS keeps its own lifetime as part of the current chapter. `keep.opening_foreground_s` caps at 600 and falls back to zero for malformed values. It seeds radio grace and rescue admission after restart and is written with normal saves and background flushes. HUD widgets and caption timers are session-local.
+Wallet keeps exposed chapters in `intro.qinvite_<id>`, attempts in `intro.qtried_<id>` and the once-only Old Town suggestion in `intro.heli_old_town_seen`. The initial eligible delay travels with normal saves under `keep.tajny_win_call` and `keep.qowed_time`. The first visible automatic Kebabulo ring saves exposure and `keep.qrering_<id>` together. Its `left` is the remaining eligible seconds and its `n` counts visible re-rings. Normal saves and background flushes carry the remaining time. Each visible re-ring advances the count. The second re-ring, chapter acceptance, clearance or confirmed skip erase the record. The scheduler discards invalid records and records for chapters already started or no longer current. Existing exposure without a retry record retains manual access.
+
+Call origin is session-local. Activity passes AUTO, RETRY or PLAYER to the HUD and message director. RETRY and PLAYER closures preserve the ordinary decline streak. Only a genuine unanswered timed ring creates a miss.
+
+Inherited refusals, unfinished run marks and saved PÓŹNIEJ states migrate to manual access. A legacy `keep.tajny_invitation` can supply an original miss timestamp. `keep.story_miss` carries the chapter ID and wall time for the live badge. A live miss replaces any restored miss with the same chapter ID. It expires after five minutes and is cleared on visible callback, start or inbox eviction. The SMS keeps its own lifetime as part of the current chapter. `keep.opening_foreground_s` caps at 600 and falls back to zero for malformed values. It seeds radio grace and rescue admission after restart and is written with normal saves and background flushes. HUD widgets and caption timers are session-local.
 
 Wallet v4 persists chapter skips in `intro.qskip_<id>` and keeps attempt eligibility, consumed advances and replay identity. Historical job counts supply completion credit during migration only.
 
@@ -95,8 +102,16 @@ Wallet v4 persists chapter skips in `intro.qskip_<id>` and keeps attempt eligibi
 | New production careers owe chapter one before payment, including after resetting with a retained DEV setting | `check_first10`, `check_story_arc`, `check_tajny` |
 | Phone opens on lesson exit or payment. Flight opens on chapter 1 clearance or preserved historical entitlement | `check_first10`, `check_save`, `check_heli_switch` |
 | Older careers retain chapter credit, earned flight and unfinished lessons where applicable | `check_save` |
+| A governed save containing a kebab payment but missing the first-win result still has its phone locked when it has no chapter progress or flight entitlement | `check_save` |
+| GO publishes the stand objective in four headings and while parked. Pickup text arrives with the pickup phase | `check_first10` |
+| Reaching 400 m during the lesson or driving 90 seconds while the lesson is inactive retires the order and queues Kebabulo. A skipped save keeps the objective retired on restart | `check_first10` |
+| Production cancellation and stall retire the guided order without a wait toast. Revisiting the vendor gives a normal order | `check_job_play` |
 | Kebabulo has priority when automatic callers compete. Bartek and Dispatch wait for their milestones. Voluntary work uses the manual gate | `check_activity`, `check_ev_tow`, `check_rescue_play` |
 | The first payout and refusals keep Kebabulo next. A stale Bartek tap cannot start the tow | `check_story_quests`, `check_phone_hub` |
+| Declines and misses allow two re-rings at 90 eligible seconds each. A restart during the wait or on a visible card preserves the remaining entitlement | `check_tajny`, `check_call_cards` |
+| Runs, orders and background pause the retry clock. A waiting friend or rival yields to a due re-ring. Accepting the offer clears the retry with the opening checkpoint | `check_story_quests` |
+| A live chapter miss replaces its restored entry before inbox eviction | `check_activity`, `check_tajny` |
+| QUESTS CALL and STORY CALL BACK show the same ringing card. The tone stops after six seconds, the card survives the ordinary timeout, and ANSWER opens the offer with its chapter-time hook. RETRY and PLAYER preserve the refusal streak | `check_call_cards`, `check_hud`, `check_story_quests` |
 | A long receipt holds the initial invitation. A manual return resumes an unfinished checkpoint. Restart preserves manual access and genuine miss expiry. Invalid or incomplete legacy invitation records fall back to ordinary timing | `check_tajny` |
 | After the paid receipt closes, Kebabulo rings with a visible card and saves presentation while the HUD measures 50 km/h or more and tips are in use | `check_tajny`, `opening-drive` (production opening on the prebuilt city) |
 | A spent reading budget and an active caption allow an otherwise eligible call. The live turn, opening grace, guided lesson, receipt and decision holds still apply | `check_messages`, `check_first10` |
@@ -108,12 +123,12 @@ Wallet v4 persists chapter skips in `intro.qskip_<id>` and keeps attempt eligibi
 
 **Adopt F’s retained spawn, Astra’s seven-chapter order, the later call-plus-SMS proposal and F’s 15 Dec skip/replay requirement.** The architecture document becomes the normative contract. The other documents describe content, implementation or historical diagnosis.
 
-1. **Opening.** GO or SKIP TOUR. Keep `First10.START`, heading 339.8°, kiosk approximately 35 m ahead and ticketless slow pickup. Left at the crossing, no reversal. Świętokrzyska 30 is a candidate pending lane validation. Target payment in 50–75 seconds. One receipt with actual credit and PHONE UNLOCKED.
-2. **Access.** Payment, explicit lesson skip or abandonment opens PHONE. Unpaid exits grant nothing. Chapter 1 remains due. HELI and LISTA open on chapter 1 clearance, including an eligible confirmed chapter skip. Landing always works.
+1. **Opening.** GO or SKIP TOUR. Keep `First10.START`, heading 339.8°, kiosk approximately 35 m ahead and ticketless slow pickup. GO makes the stand ring, pin or edge pointer, and minimap route live in any heading, respecting the edge-arrow setting. The objective stays while parked and the pickup text waits for the pickup phase. Left at the crossing, no reversal. Świętokrzyska 30 is a candidate pending lane validation. Target payment in 50–75 seconds. One receipt with actual credit and PHONE UNLOCKED.
+2. **Access.** Payment, SKIP TOUR or abandonment opens PHONE and queues Kebabulo’s invitation. Before pickup, reaching 400 m from the stand ring ends the tour even during the controls lesson. The 90-second driving timeout counts only while the live lesson is inactive. Cancellation or a stall after pickup also ends the tour. Each unpaid exit saves SKIPPED, retires the guided order without a wait toast, leaves the stand open for ordinary orders and prevents the objective from returning on restart. Unpaid exits grant nothing. Chapter 1 remains due. HELI and LISTA open on chapter 1 clearance, including an eligible confirmed chapter skip. Landing always works.
 3. **Order.** Kebabulo → Bartek → Kuba → Aga → Mati → Darek → Szymek. Chapters 1–7 have fixed first-clear order. Optional jobs, exploration and hidden stories remain independent. Calls, QUESTS, map, walk-ups, greetings, PLAY and handoffs share eligibility.
-4. **Invitations.** Kebabulo owns the first automatic invitation after ten eligible seconds, including eligible parked time. Retain his 20-second ring. A visible successor handoff consumes that friend’s invitation. Without a handoff, allow one call after six eligible seconds. Release an undeliverable successor’s priority after 300 free seconds into manual access.
-5. **Deferral.** Decline, unanswered ring, answered-offer expiry, PÓŹNIEJ, JUST DRIVE or interruption after presentation leaves one silent SMS. No rerings or refusal-triggered Janusz. Only genuine missed rings contribute to the existing five-entry, 300-wall-second inbox. SMS survives badge expiry.
+4. **Invitations.** Kebabulo owns the first automatic invitation after ten eligible seconds, including eligible parked time. His automatic rings each wait up to 20 seconds for an answer. A visible successor handoff consumes that friend’s invitation. Without a handoff, allow one call after six eligible seconds. Release an undeliverable successor’s priority after 300 free seconds into manual access.
+5. **Deferral.** Decline, unanswered ring, answered-offer expiry, PÓŹNIEJ, JUST DRIVE or interruption after presentation leaves one SMS in STORY. After the first visible automatic invitation, Kebabulo re-rings at most twice, after 90 eligible seconds each. The clock requires ground play, ring admission and a free slot, and pauses for runs and order holds. Due re-rings keep STORY priority and use their own pacing. A refusal leaves Janusz independent. Genuine missed rings share the five-entry, 300-wall-second inbox, with one badge entry per chapter. The SMS stays after badge expiry and after both re-rings.
 6. **Admission.** Ring admission requires free play and at least 20 playable seconds. It holds during a live navigation turn (up to six seconds), a decision, the guided lesson and the first receipt. Speed, the reading budget and active captions leave ring eligibility unchanged. Callers apply their own ground and offer rules. Kebabulo counts ten eligible seconds after the receipt closes or the lesson is skipped, subject to the opening grace. Other automatic calls using the shared offer gate also wait for settle, spacing, post-finish quiet and the call gap. Clocks do not catch up from pause, flight, chase, competing activity or background. Story priority precedes friend, rescue, request and rival. Manual rescue follows chapter 1 clearance and ordinary gates. Automatic 112 additionally requires 600 accumulated foreground seconds.
-7. **Phone and navigation.** STORY first, active commitment and cancellation second, voluntary destination next, optional work below. CALL opens the offer directly. ACCEPT commits. DALEJ starts directly after validation. Only successful affirmative story starts change authored time. Chapter 1 retains current time. Story boat time is 06:30, ordinary opening 07:00. One current gold star and one active navigation arrow.
+7. **Phone and navigation.** STORY first, active commitment and cancellation second, voluntary destination next, optional work below. QUESTS CALL and STORY CALL BACK show the ringing phone with ANSWER and DECLINE. The player-placed ringtone stops after six seconds and the card stays available while it owns the slot. These calls leave the decline streak and missed-call inbox alone, except that a visible callback clears its matching miss. ANSWER opens the offer and ACCEPT commits. RETRY, RESUME and replay keep their existing entry paths. DALEJ starts directly after validation. Only successful affirmative story starts change authored time. Chapter 1 retains current time. Story boat time is 06:30, ordinary opening 07:00. One current gold star and one active navigation arrow.
 8. **Attention.** Safety → decision/receipt → necessary driving cue → objective/reaction → optional teaching → flavour. Apply while moving and stopped. The speed-based reading budget applies to captions. A visible ringing card takes decision priority and retires non-safety reading during chapter 1. Remove obsolete phase messages. Keep distance, heat and cancellation accessible. Suppress automatic host speech and track captions for the first 20 playable seconds across launches and through the lesson and receipt. Preserve the longer 30 driven-second host hold. Music, pre-control narration and deliberate station changes remain available.
 9. **Collection.** LISTA holds experiences separately from seven earned friend inscriptions. First uncommitted flight offers Starówka z góry once. Retire cassette acquisition and guidance together while preserving historical rewards.

@@ -16,6 +16,7 @@ extends RefCounted
 ## - RIVAL: a rival who wants to race (an activity says so with its own `offer_kind`).
 
 const Pacer := preload("res://scripts/pacer.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 
 enum Kind { STORY, FRIEND, RESCUE, REQUEST, RIVAL }
 
@@ -45,7 +46,10 @@ static func before(a: Kind, b: Kind) -> bool:
 ## gone, at most INBOX_MAX, newest last. One caller can miss for more than one invitation.
 ## A restored call already has an age.
 static func inbox_add(box: Array, entry: Dictionary, now: float, age := 0.0) -> Array:
-	var out := inbox_drop(inbox_live(box, now), str(entry.get("tag", "")), str(entry.get("story", "")))
+	var id := str(entry.get("story", ""))
+	var live := inbox_live(box, now)
+	var out := live.filter(func(e: Dictionary) -> bool: return e.get("story") != id) if StoryArc.number(id) > 0 \
+			else inbox_drop(live, str(entry.get("tag", "")), id)
 	var e2 := entry.duplicate()
 	e2["at"] = now - age
 	out.append(e2)
