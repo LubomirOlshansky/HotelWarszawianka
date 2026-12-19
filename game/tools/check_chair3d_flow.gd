@@ -52,6 +52,10 @@ var _results: Array = []
 var _ghost_seen := false
 
 
+## Set once the visits are over: _finish waits a few frames (the floor freed) before it quits.
+var _finishing := false
+
+
 func _initialize() -> void:
 	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_chair3d_flow")
 
@@ -193,6 +197,8 @@ func _process(dt: float) -> bool:
 		_compose()
 		_fogless()
 		_baked()
+	if _finishing:
+		return false
 	if _floor.phase == Floor.Phase.MENU and _finished > 0:
 		_saw_menu_after = true
 	if _floor.stage != null and _floor.stage.get("_ghost_rider") != null and _floor.stage._ghost_rider.visible:
@@ -206,9 +212,9 @@ func _process(dt: float) -> bool:
 			_floor.ghost_t = float(_results[1].get("time", INF))
 		_floor.open()
 		return false
-	if _closed >= VISITS.size() or _t > LIMIT_S:
+	if (_closed >= VISITS.size() or _t > LIMIT_S) and not _finishing:
+		_finishing = true
 		_finish()
-		return true
 	return false
 
 
@@ -352,6 +358,13 @@ func _finish() -> void:
 		var pair: Variant = (JSON.parse_string(FileAccess.get_file_as_string("res://data/chair3d_ui.json")) as Dictionary)["words"].get(k)
 		if not (pair is Array and (pair as Array).size() == 2 and str(pair[0]) != "" and str(pair[1]) != ""):
 			_fails.append("the result card's %s has no Polish and English line" % k)
+	# The Appeal started above is left before the quit, and the audio thread gets real time to drop the
+	# stopped streams (--fixed-fps runs frames faster than it mixes): a playback still on the server when
+	# the engine exits is reported as leaked, which CI read as a failure (#1692).
+	_floor.leave()
+	for i in 3:
+		await process_frame
+		OS.delay_msec(100)
 	if _fails.is_empty():
 		print("check_chair3d_flow: OK (visits %.1f s, cup P%d %.3f s, trial %.3f s with a ghost of %d samples, then %.3f s, appeal %.3f s)" % [_t,
 				int(_result.get("place", 0)), float(_result.get("time", 0.0)), float(_results[1].get("time", 0.0)),
