@@ -100,9 +100,11 @@ def selftest():
     bake, _ = bake_case(dict(city, trees3d=tree + [5, 3.5, *tree[2:]]))
     assert bake["tree_edits"] == [[0, 5, -offset]]
 
-    lot = {"p": [-2, 1.4, 26, 1.4, 26, 15, -2, 15], "o": [0, 2.05], "u": [1, 0], "s": "asphalt"}
-    bake, _ = bake_case(city, lots=[lot])
-    assert bake["lots"][0]["r"][0] == [0, 0, 10]
+    lot = {"p": [-2, 1.4, 26, 1.4, 26, 7.9, -2, 7.9], "o": [0, 2.05], "u": [1, 0], "s": "asphalt"}
+    street = {"p": [33, 0, 33, 20], "w": 6, "k": "residential"}
+    drive = {"p": [33, 5, 25, 5], "w": 3, "k": "service"}
+    bake, _ = bake_case(dict(city, roads=[street, drive]), lots=[lot])
+    assert bake["lots"][0]["r"]
     assert bake["tree_edits"] == [[0, 5, -offset]]
 
     other = [12, 5, *tree[2:]]

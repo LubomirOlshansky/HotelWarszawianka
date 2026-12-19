@@ -373,6 +373,7 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 		var lot_bake: Variant = JSON.parse_string(FileAccess.get_file_as_string(LOTS_FILE))
 		if lot_bake is Dictionary:
 			data["lots"] = lot_bake["lots"]
+			_append_kerb_cuts(lot_bake.get("lot_entries", []))
 			var pits: Array = []
 			for pit: Array in lot_bake.get("tree_pits", []):
 				pits.append_array(pit)
@@ -9046,14 +9047,31 @@ func _build_lots(st) -> void:
 		for ring: Array in lot.get("h", []):
 			var hole := _pts(ring)
 			holes.append([_ground_outline_bounds(hole), hole])
+		for ring: Array in lot.get("q", []):
+			var cut := _pts(ring)
+			holes.append([_ground_outline_bounds(cut), cut])
 		for piece in _cut_out(outline, holes):
 			_fill_on_grid(st, piece, Y_AREA + 0.003, colour)
 		if surface != "asphalt":
 			continue
 		_layer = L_LOT_BAY
+		var frames: Array = lot.get("frames", [])
+		var row_index := -1
+		var pitch := 2.5
+		var depth_scale := 1.0
 		for line: Array in lot.get("m", []):
-			var a := origin + along * float(line[0] * 2.5) + across * float(line[1])
-			var b := origin + along * float(line[2] * 2.5) + across * float(line[3])
+			# Each aisle can have its own heading. Parallel parking exchanges
+			# the 2.5 m and 5 m sides of the same closed paint pattern.
+			if line.size() == 5 and row_index != int(line[4]):
+				row_index = int(line[4])
+				var frame: Array = frames[row_index]
+				origin = Vector2(frame[0], frame[1])
+				along = Vector2(frame[2], frame[3])
+				across = Vector2(-along.y, along.x)
+				pitch = 5.0 if frame[4] else 2.5
+				depth_scale = 0.5 if frame[4] else 1.0
+			var a := origin + along * (float(line[0]) * pitch) + across * (float(line[1]) * depth_scale)
+			var b := origin + along * (float(line[2]) * pitch) + across * (float(line[3]) * depth_scale)
 			var rim: bool = line[1] == line[3]
 			_axis = along if rim else across
 			_axis_origin = a
@@ -9083,6 +9101,7 @@ var ground_detail_box := Rect2()
 var _ground_beds: Array[PackedVector2Array] = []
 var _ground_walks: Array[Dictionary] = []
 var _ground_entries: Array[PackedVector2Array] = []
+var _ground_kerb_cuts: Array = []
 
 
 func _load_ground_details() -> void:
@@ -9090,6 +9109,8 @@ func _load_ground_details() -> void:
 	_ground_beds.clear()
 	_ground_walks.clear()
 	_ground_entries.clear()
+	_ground_kerb_cuts.clear()
+	_append_kerb_cuts(data.get("lot_entries", []))
 	if not FileAccess.file_exists(GROUND_POC_FILE):
 		return
 	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(GROUND_POC_FILE))
@@ -9122,6 +9143,15 @@ func _load_ground_details() -> void:
 		var b := p + dir * (width * 1.5)
 		var apron := PackedVector2Array([a + side, b + side, b - side, a - side])
 		_ground_entries.append_array(Geometry2D.intersect_polygons(apron, _rect_polygon(ground_detail_box)))
+	for apron in _ground_entries:
+		_ground_kerb_cuts.append([_ground_outline_bounds(apron), apron])
+
+
+func _append_kerb_cuts(entries: Array) -> void:
+	for entry: Array in entries:
+		var poly := _pts(entry)
+		if poly.size() >= 3:
+			_ground_kerb_cuts.append([_ground_outline_bounds(poly), poly])
 
 
 static func _ground_detail_points(pairs: Array) -> PackedVector2Array:
@@ -9183,14 +9213,14 @@ func _road_kerb_runs(line: PackedVector2Array) -> Array[PackedVector2Array]:
 	if line.size() < 2:
 		return []
 	var runs: Array[PackedVector2Array] = [line]
-	if _ground_entries.is_empty():
+	if _ground_kerb_cuts.is_empty():
 		return runs
 	var box := _ground_outline_bounds(line).grow(0.01)
-	if not ground_detail_box.intersects(box):
-		return runs
-	for entry in _ground_entries:
-		if not _ground_outline_bounds(entry).intersects(box):
+	for cut: Array in _ground_kerb_cuts:
+		var cut_box: Rect2 = cut[0]
+		if not cut_box.intersects(box):
 			continue
+		var entry: PackedVector2Array = cut[1]
 		var keep: Array[PackedVector2Array] = []
 		for run in runs:
 			keep.append_array(Geometry2D.clip_polyline_with_polygon(run, entry))

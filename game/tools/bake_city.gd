@@ -28,7 +28,7 @@ const Solidity := preload("res://scripts/solidity.gd")
 const SHARED := "res://map/shared/"
 ## index.json's keys only the map builder reads (the game's systems never do).
 const BUILDER_ONLY := ["site_parts", "kerbs", "medians", "islands", "shore", "fills", "aprons", "lod2_cuts",
-		"lod2_open", "towers", "garages", "dips"]
+		"lod2_open", "towers", "garages", "dips", "lot_entries"]
 
 ## Loop 3d-1: what the prebuilt sectors are built from besides the split (index.json and the
 ## sector files, covered by split.stamp's digest): the baked maps and the scripts the builder
