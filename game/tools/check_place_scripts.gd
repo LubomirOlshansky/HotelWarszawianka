@@ -12,6 +12,8 @@ extends SceneTree
 ##   - `--solo=KEY` builds a place that does not name the site;
 ##   - a mesh defect of the mesh check's kinds (ZFIGHT, DEGENERATE, BADNORMAL, FLOAT) is found
 ##     beyond the KNOWN ratchet below (per place and kind; below it the check says so: lower it).
+##   - the MDM square's parked cars stand on a baked lot's bays or on a baked car, or the pub's walls
+##     let a ray in from outside (a place's cars have ONE layout owner: the lot bake, review 2026-12-19);
 ##   - a place builds other triangles or parts on the phone's map (Fakes.PhoneMap: only the prebuilt
 ##     city's index, as the iPhone has it) than on the whole map: it reads something the phone's city
 ##     does not keep, as the Spire's lights and Tamka's bollards did until 2026-11-15 (PHONE_SHORT
@@ -64,6 +66,12 @@ const PHONE_SHORT := {
 
 var problems: Array[String] = []
 var notes: Array[String] = []
+## What a place hands to `ctx["parked"]` (SoftThings.add_parked) in `_mdm_square`.
+var grabbed: Array[Transform3D] = []
+
+
+func _grab_parked(spots: Array[Transform3D], _mesh: Mesh, _material: Material, _paints: Array[Color] = []) -> void:
+	grabbed.append_array(spots)
 
 
 ## Stands in for places.gd while the defect pass builds each place alone: keeps the poured meshes.
@@ -92,6 +100,7 @@ func _initialize() -> void:
 	_phone(data, places.facts)
 	_solo(map, ctx)
 	_defects(map, ctx, MeshProbe.new(data))
+	_mdm_square(map, ctx)
 	map.free()
 	places.free()
 	for n in notes:
@@ -358,3 +367,120 @@ func _mesh_nodes(n: Node) -> int:
 
 func _tris(mesh: Mesh) -> int:
 	return preload("res://scripts/place.gd").mesh_triangles(mesh)
+
+
+## A parked car's ground footprint (yaw about Y: its long axis runs along (sin yaw, cos yaw)).
+func _car_foot(x: float, z: float, yaw: float) -> PackedVector2Array:
+	var along := Vector2(sin(yaw), cos(yaw)) * 2.0
+	var across := Vector2(cos(yaw), -sin(yaw)) * 0.85
+	var c := Vector2(x, z)
+	return PackedVector2Array([c + along + across, c + along - across, c - along - across, c - along + across])
+
+
+## The MDM square (review 2026-12-19): its cars against the final baked layout and its pub walls
+## against rays from outside. The baked layout is centrum.json's `parked` with the lot bake's own
+## edits applied (dropped and moved cars, as map_builder.gd `_apply_lot_edits` does), and lots.json's
+## polygons: the lots own their bays, so no place car may stand in one.
+func _mdm_square(map: Node3D, ctx: Dictionary) -> void:
+	var lots_doc: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/lots.json"))
+	if not lots_doc is Dictionary:
+		problems.append("mdm_square: map/lots.json missing or unreadable")
+		return
+	var drops := {}
+	var moves := {}
+	var polys: Array[PackedVector2Array] = []
+	for lot: Dictionary in (lots_doc as Dictionary).get("lots", []):
+		for row: Variant in lot.get("c", []):
+			drops[int(row)] = true
+		for edit: Array in lot.get("cm", []):
+			moves[int(edit[0])] = edit
+		var flat: Array = lot.get("p", [])
+		var ring := PackedVector2Array()
+		for i in range(0, flat.size() - 1, 2):
+			ring.append(Vector2(float(flat[i]), float(flat[i + 1])))
+		polys.append(ring)
+	var cars: Array = (ctx["data"] as Dictionary).get("parked", [])
+	var baked: Array[PackedVector2Array] = []
+	var baked_at: Array[Vector2] = []
+	for i in range(0, cars.size() - 3, 4):
+		var row := i / 4
+		if drops.has(row):
+			continue
+		var x := float(cars[i])
+		var z := float(cars[i + 1])
+		var yaw := float(cars[i + 2])
+		if moves.has(row):
+			var edit: Array = moves[row]
+			x = float(edit[1])
+			z = float(edit[2])
+			yaw = float(edit[3])
+		if x < -600.0 or x > -400.0 or z < 1200.0 or z > 1450.0:
+			continue
+		baked.append(_car_foot(x, z, yaw))
+		baked_at.append(Vector2(x, z))
+	var c2 := ctx.duplicate()
+	c2["parked"] = Callable(self, "_grab_parked")
+	grabbed.clear()
+	var place := (load("res://scripts/mdm_square.gd") as GDScript).new() as Node3D
+	var col := Collector.new()
+	place.set("map", map)
+	place.set("ctx", c2)
+	place.set("hub", col)
+	place.call("build")
+	if grabbed.is_empty():
+		problems.append("mdm_square: handed no parked cars to ctx[\"parked\"] (the check could not see its layout)")
+	var hits := 0
+	for t in grabbed:
+		var foot := _car_foot(t.origin.x, t.origin.z, t.basis.get_euler().y)
+		var here := Vector2(t.origin.x, t.origin.z)
+		for ring in polys:
+			for p in foot:
+				if Geometry2D.is_point_in_polygon(p, ring):
+					hits += 1
+					problems.append("mdm_square: a car at (%.2f, %.2f) stands in a baked lot (the lot bake owns those bays)" % [here.x, here.y])
+					break
+		for k in baked.size():
+			if baked_at[k].distance_to(here) < 6.0 and not Geometry2D.intersect_polygons(foot, baked[k]).is_empty():
+				hits += 1
+				problems.append("mdm_square: a car at (%.2f, %.2f) overlaps the baked car at (%.2f, %.2f)" % [
+						here.x, here.y, baked_at[k].x, baked_at[k].y])
+	# The pub: rays in from 2 m outside every wing wall must hit a face on the wall, and the shape
+	# must collide from both sides (the wings are wound opposite ways).
+	var body := place.get_node_or_null("MdmPavilionCollider") as StaticBody3D
+	if body == null:
+		problems.append("mdm_square: no MdmPavilionCollider")
+	else:
+		var shape := (body.get_child(0) as CollisionShape3D).shape as ConcavePolygonShape3D
+		if not shape.backface_collision:
+			problems.append("mdm_square: the pub's collider is one-sided (backface_collision off): a car goes through the wall from outside")
+		var faces := shape.get_faces()
+		var wings: Array = (load("res://scripts/mdm_square.gd") as GDScript).get_script_constant_map()["PAVILION_WINGS"]
+		for w: Array in wings:
+			var a: Vector2 = (w[1] as Vector2).normalized()
+			var b: Vector2 = (w[2] as Vector2).normalized()
+			var o: Vector2 = w[0]
+			var length: float = w[3]
+			var depth: float = w[4]
+			# Sides: front (b out, at v=0), back (v=-depth), the two ends.
+			var sides := [
+				[o + a * (length * 0.5), b], [o + a * (length * 0.5) - b * depth, -b],
+				[o - b * (depth * 0.5), -a], [o + a * length - b * (depth * 0.5), a]]
+			for side: Array in sides:
+				var wall_at: Vector2 = side[0]
+				var out: Vector2 = side[1]
+				for off: float in [-0.3, 0.0, 0.3]:
+					var along: Vector2 = Vector2(-out.y, out.x) * off * (length if absf(out.dot(a)) < 0.5 else depth)
+					var start: Vector2 = wall_at + along + out * 2.0
+					var from := Vector3(start.x, 1.0, start.y)
+					var dir := Vector3(-out.x, 0.0, -out.y)
+					var best := INF
+					for i in range(0, faces.size() - 2, 3):
+						var hit: Variant = Geometry3D.ray_intersects_triangle(from, dir, faces[i], faces[i + 1], faces[i + 2])
+						if hit != null:
+							best = minf(best, from.distance_to(hit as Vector3))
+					if best > 2.15:
+						problems.append("mdm_square: a ray in at (%.2f, %.2f) from outside the pub finds no wall" % [start.x, start.y])
+	col.free()
+	place.free()
+	print("check_place_scripts: mdm_square layout: %d place cars, %d baked cars near, %d conflicts" % [
+			grabbed.size(), baked.size(), hits])

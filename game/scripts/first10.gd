@@ -144,8 +144,9 @@ const TIPS_OFF_KEY := "tips_off"
 const LESSON_KEY := LessonSteps.DONE_KEY
 const LESSON_STEPS := ["lesson_gas", "lesson_steer", "lesson_brake", "lesson_reverse"]
 const LESSON_TARGETS := ["gas", "steer", "brake", "brake"]
-const LESSON_DONE_HOLD := 1.2
-const LESSON_STEER_SPEED := 3.0
+## How long each step's success stays up before the next (F 2026-12-19: GAS and STEER felt slow, BRAKE
+## vanished at once on build 21): short for the first taps, longer for the stop and the reverse.
+const LESSON_DONE_HOLDS := [0.5, 0.7, 0.9, 1.1]
 const LESSON_REVERSE_CONFIRM := 0.2
 signal lesson_hint(id: String, how: String)
 var _lesson_step := -1
@@ -1307,8 +1308,8 @@ func _lesson_frame(dt: float) -> void:
 		LessonSteps.LessonStep.GAS:
 			done = car.throttle > 0.0 and not car.braking
 		LessonSteps.LessonStep.STEER:
-			if car.throttle > 0.0 and not car.braking and car.forward_speed > LESSON_STEER_SPEED:
-				done = _lesson_steer_changed()
+			# The wheel input alone counts: a player who has not pressed GAS yet can still learn to steer.
+			done = _lesson_steer_changed()
 		LessonSteps.LessonStep.BRAKE:
 			done = car.braking
 		LessonSteps.LessonStep.REVERSE:
@@ -1318,7 +1319,7 @@ func _lesson_frame(dt: float) -> void:
 			hud.set_lesson_reverse(_lesson_hold / Car.REVERSE_PAUSE)
 			done = _lesson_hold >= Car.REVERSE_PAUSE + LESSON_REVERSE_CONFIRM and car.forward_speed < -0.3
 	if done:
-		_lesson_done_left = LESSON_DONE_HOLD
+		_lesson_done_left = float(LESSON_DONE_HOLDS[_lesson_step])
 		hud.lesson_coach(_lesson_step, target, title, words, true)
 
 

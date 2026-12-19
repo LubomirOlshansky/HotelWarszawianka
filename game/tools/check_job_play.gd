@@ -1418,10 +1418,10 @@ func _s_d_drive() -> void:
 	_ok(r.hud.status == "Zimny: bez napiwku, kurs się liczy" and r.hud.hint_en == "Cold: no tip, the fare still counts", "D: the cold hint")
 	_by(ring, 30.0, 10.0)
 	_f()
-	_ok(r.hud.status == "Stań w kręgu" and r.hud.hint_en == "Pull up inside the ring", "D: 30 m: pull up inside the ring")
+	_ok(r.hud.status == "Stań w kręgu" and r.hud.hint_en == "Stop in the ring", "D: 30 m: stop in the ring")
 	_by(ring, 10.0, 6.5)
 	_f()
-	_ok(r.hud.status == "Stań pod drzwiami" and r.hud.hint_en == "Stop at the door" and _stage() == 2, "D: inside rolling: stop at the door")
+	_ok(r.hud.status == "Hamuj w kręgu" and r.hud.hint_en == "Brake in the ring" and _stage() == 2, "D: inside rolling: brake in the ring (the coach's words)")
 	_fly = true
 	_by(ring, 300.0, 10.0)
 	_f()
@@ -1989,7 +1989,7 @@ func o_check_go(q: Node, k0: int) -> void:
 	_ok(r.hud.status == "Spokojnie! Słoiki dzwonią", "G: the rattle's hint within 40 m")
 	_by(ring, 10.0, 6.5)
 	_f()
-	_ok(r.hud.status == "Stań pod drzwiami" and _stage() == 2, "G: inside the ring rolling: the door, not the rattle")
+	_ok(r.hud.status == "Hamuj w kręgu" and _stage() == 2, "G: inside the ring rolling: brake, not the rattle")
 	q._stress = 0.0
 	_fly = true
 	_by(ring, 300.0, 10.0)
@@ -2688,7 +2688,7 @@ func _s_h_courier() -> void:
 	_fly = false
 	_by(ring, 10.0, 6.5)
 	_f()
-	_ok(r.hud.status == "Stań pod drzwiami" and r.hud.hint_en == "Stop at the door" and _stage() == 2, "H3: inside the ring rolling: stop at the door, not the courier's")
+	_ok(r.hud.status == "Hamuj w kręgu" and r.hud.hint_en == "Brake in the ring" and _stage() == 2, "H3: inside the ring rolling: brake in the ring, not the courier's")
 	# won
 	_by(ring, 250.0, 10.0)
 	_f(5)

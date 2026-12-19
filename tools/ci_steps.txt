@@ -122,6 +122,7 @@ grades               quick
 graftgraph           quick
 graftproof           quick
 ground               ground    slow
+groundclasses        quick
 grounded             quick
 groundlook           quick
 groundmix            smoke
