@@ -2464,6 +2464,11 @@ func _find_sites() -> void:
 			_add_site(t["key"], zone)
 			if not sites.is_empty() and sites[-1]["key"] == t["key"]:
 				sites[-1]["tower"] = t
+				if t["key"] == "spire":
+					# Plac Europejski extends north to the white glass pavilion and round garden,
+					# and south to the SSW entrance forecourt along Towarowa/Łucka: expand the site's
+					# box (not its building zone) so sectors and check_sites keep all plaza ground.
+					sites[-1]["box"] = (sites[-1]["box"] as Rect2).merge(Rect2(-2784.0, 54.0, 152.0, 206.0))
 				if t.has("terraces"):
 					sites[-1]["terraces"] = _run(&"_find_terraces", [t["terraces"]])
 	_run(&"_find_muzeum", [])
