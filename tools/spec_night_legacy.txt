@@ -88,7 +88,6 @@ karowa18a.md
 kaskada.md
 katedra_polowa.md
 kazimierzowski.md
-kino_muranow.md
 kladka.md
 klopotowskiego_18.md
 kopernik.md

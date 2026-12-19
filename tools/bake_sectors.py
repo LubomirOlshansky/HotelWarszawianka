@@ -444,8 +444,9 @@ SITE_AREAS = [
     (-718.0, 605.0, -676.0, 643.0),
     # Marszałkowska 99 (landmarks.gd _find_marszalkowska99): OSM building 5505 under M99_AT
     (-756.0, 566.0, -726.0, 650.0),
-    # Kino Muranów (landmarks.gd _find_kino_muranow): the cinema pavilion's outline under KM_AT
-    (-1700.0, -1240.0, -1640.0, -1170.0),
+    # Kino Muranów (landmarks.gd _find_kino_muranow): podium (2018), north/south blocks (2014, 2904),
+    # and both corner pavilions (north 10102 unnamed at -1704,-1273; south 7281 named at -1631,-1137)
+    (-1725.0, -1290.0, -1620.0, -1125.0),
     # The 14 unnamed Jana Pawła II retail partitions and the Nowolipie 17B slab.
     (-2119.0, -1033.0, -2074.0, -966.0),
     (-2217.0, -1047.0, -2214.0, -1043.0),  # Pasaż Muranów: unnamed south retail outline
