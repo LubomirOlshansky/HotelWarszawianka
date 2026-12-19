@@ -51,6 +51,7 @@ func _go() -> void:
 		"indoor": "--hall" in OS.get_cmdline_user_args()})
 	await _wait(1.0)
 	_is("title", &"title", &"title")
+	_a13_samplers()
 	await _shot("1-title")
 	_fingers("title")
 	# The side screens of the club: each opens, shows only fingertip-sized buttons and closes again.
@@ -202,6 +203,41 @@ func _until(ready: Callable, seconds: float) -> void:
 		await process_frame
 		end -= root.get_process_delta_time()
 	_want(end > 0.0, "waited %d s for nothing" % int(seconds))
+
+
+## No surface of the built court samples anisotropically with repeat: the iPhone 11's GPU has no
+## sampler slot for it, and its pipelines then fail to build and draw black (check_shader_budget.gd
+## `aniso_repeat` has the why).
+func _a13_samplers() -> void:
+	var budget := preload("res://tools/check_shader_budget.gd")
+	var seen := 0
+	for g: Node in _m.find_children("*", "GeometryInstance3D", true, false):
+		var mats: Array[Material] = [(g as GeometryInstance3D).material_override]
+		if g is MeshInstance3D and (g as MeshInstance3D).mesh != null:
+			var mi := g as MeshInstance3D
+			for i in mi.mesh.get_surface_count():
+				mats.append(mi.get_surface_override_material(i))
+				mats.append(mi.mesh.surface_get_material(i))
+		for mat in mats:
+			var bad := ""
+			if mat is BaseMaterial3D:
+				var b := mat as BaseMaterial3D
+				var aniso := b.texture_filter in [BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC, BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC]
+				if aniso and b.texture_repeat:
+					bad = "a material with an anisotropic filter and texture_repeat"
+			elif mat is ShaderMaterial and (mat as ShaderMaterial).shader != null:
+				var u: String = budget.aniso_repeat((mat as ShaderMaterial).shader.code)
+				if u != "":
+					bad = "shader %s's %s, anisotropic with repeat_enable" % [(mat as ShaderMaterial).shader.resource_path, u]
+			if mat != null:
+				seen += 1
+			if bad != "":
+				print("padel3d flow: FAIL %s on %s (the A13 has no sampler slot for it)" % [bad, g.get_path()])
+				_bad += 1
+				return
+	if seen < 20:
+		print("padel3d flow: FAIL the sampler walk saw only %d materials" % seen)
+		_bad += 1
 
 
 func _is(what: String, stage: StringName, screen: StringName) -> void:
