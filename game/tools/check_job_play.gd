@@ -2190,8 +2190,16 @@ func _s_j_names() -> void:
 	# first10.gd `_on_job_paid` opens HELI inside the pay, before the receipt is written (Codex 13 Dec #1).
 	var opens := func(_k: String) -> void: r.hud.vehicle_shown = true
 	q.wallet.job_paid.connect(opens)
-	_deliver()
+	# F 2026-12-19: the guided first kebab never cools (Jobs.keeps_hot), so it always pays three
+	# stars; its hint says so instead of counting down. 30 s on the road cools an ordinary one ~30 %.
+	_press(0)
+	_drive_far(1800)
+	_ok(q.keeps_hot() and is_equal_approx(float(q._heat), q.start_heat) and q.heat_hint() == Jobs.FirstSteps.words("fm_hot"),
+			"J: the guided first kebab stays hot on the road (heat %.2f, hint %s)" % [float(q._heat), q.heat_hint()])
+	_arrive_now()
 	q.wallet.job_paid.disconnect(opens)
+	_ok(float(q._heat) >= 0.7 and q._receipt_ticket(true, 0, 0, 1.0, 1.0, 0, false, 0.0)["stars"] == "★★★",
+			"J: the guided first delivery pays three stars (heat %.2f)" % float(q._heat))
 	_ok(q.unlock_told and r.hud.body_en.ends_with("HELI · PHONE: UNLOCKED\nThe city is yours.") and r.hud.body.ends_with("HELI · TELEFON: ODBLOKOWANE\nMiasto twoje."),
 			"J: the first receipt says the unlock, and marks it told (first10.gd then skips its HELI toast)")
 	r.hud.vehicle_shown = true
