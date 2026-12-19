@@ -13,7 +13,6 @@ extends Node3D
 const Track := preload("res://scripts/chair3d/track.gd")
 const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
 const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
-const ART := "res://art/chair3d/"
 
 ## Reference look: background, fog, light colours and intensities (three.js units).
 const BACKGROUND := Color("#ffdcae")
@@ -68,23 +67,31 @@ var _mode := ""
 
 
 ## Loads the floor, office, props and skyline, and the riders of `race` (ids and chairs).
+## Logs each build step (floor.gd sets it for the test pilot).
+var trace := false
+## Art parts left out (floor.gd `off`: floor, office, city, dynamic, props), to find what a phone chokes on.
+var skip := PackedStringArray()
+
+
 func build(race: RefCounted) -> void:
 	_environment()
 	for part in ["floor", "office", "city"]:
-		var scene: PackedScene = load(ART + part + ".scn")
+		if part in skip:
+			continue
+		_trace("load " + part)
+		var scene := SharedArt.scene(part)
 		if scene == null:
 			continue
 		var node := scene.instantiate()
+		_trace("bake " + part)
 		SharedArt.bake(node)  # the repeated pieces, kept once in the download
+		_trace("add " + part)
 		add_child(node)
-		if part == "city":
-			# The skyline is kilometres out: like the reference's city it ignores the office fog.
-			for m: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
-				for i in m.mesh.get_surface_count():
-					var mat := m.mesh.surface_get_material(i) as BaseMaterial3D
-					if mat != null:
-						mat.disable_fog = true
-	var ds: PackedScene = load(ART + "dynamic.scn")
+		# The skyline ignores the office fog like the reference's city: its materials are packed with
+		# fog off (pack_chair3d_art.gd), never switched here, as a switch makes a new shader on the main
+		# thread (shared_art.gd `request_all`).
+	_trace("dynamic")
+	var ds: PackedScene = null if "dynamic" in skip else SharedArt.scene("dynamic")
 	if ds != null:
 		var root := ds.instantiate()
 		SharedArt.textures(root)
@@ -98,7 +105,8 @@ func build(race: RefCounted) -> void:
 				_lamp = (mesh[0] as MeshInstance3D).get_active_material(0)
 				_lamp = _lamp.duplicate() if _lamp != null else StandardMaterial3D.new()
 				(mesh[0] as MeshInstance3D).material_override = _lamp
-	var ps: PackedScene = load(ART + "props.scn")
+	_trace("props")
+	var ps: PackedScene = null if "props" in skip else SharedArt.scene("props")
 	if ps != null:
 		var root := ps.instantiate()
 		SharedArt.textures(root)
@@ -106,6 +114,7 @@ func build(race: RefCounted) -> void:
 		for i in 24:
 			var n := root.find_child("prop_%d" % i, true, false) as Node3D
 			props.append(n)
+	_trace("riders")
 	for r: RefCounted in race.riders:
 		var node: Node3D = RiderRig.compose(int(r.id), int(r.chair))
 		add_child(node)
@@ -115,6 +124,7 @@ func build(race: RefCounted) -> void:
 		_rigs.append(rig)
 		_meshes.append(node.find_children("*", "GeometryInstance3D", true, false))
 		_prev.append([r.s, r.x, r.y, r.yaw])
+	_trace("camera")
 	camera = Camera3D.new()
 	# The project interpolates physics; this camera is placed every drawn frame, so it must not be.
 	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -123,6 +133,12 @@ func build(race: RefCounted) -> void:
 	camera.fov = FOV
 	add_child(camera)
 	camera.current = true
+
+
+## The build's steps in the log, only with `trace` on (the test pilot's runs: a phone that hangs shows where).
+func _trace(what: String) -> void:
+	if trace:
+		print("chairs3d: build %s at %d ms" % [what, Time.get_ticks_msec()])
 
 
 func _environment() -> void:

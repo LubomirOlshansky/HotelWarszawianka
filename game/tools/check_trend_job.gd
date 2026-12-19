@@ -390,8 +390,10 @@ func _story_calls() -> void:
 	_ok(director.take_from_inbox(tj.tag) and real_hud.card_is(tj) and real_hud.messages.call_open(),
 			"calling back from the inbox rings Kuba again")
 	real_hud.messages.declines = 1
-	_ok(director.primary() and _is_phase(Activity.Phase.OFFER) and not real_hud.messages.call_open() and real_hud.messages.declines == 0,
-			"pad A answers Kuba without a decline or a longer delay before the next call")
+	# The inbox callback is player-placed (CallOrigin.PLAYER, plan v3 section 8): answering it
+	# neither adds to nor clears the automatic refusal streak (check_hud _check_call_origin).
+	_ok(director.primary() and _is_phase(Activity.Phase.OFFER) and not real_hud.messages.call_open() and real_hud.messages.declines == 1,
+			"pad A answers Kuba's player-placed callback without adding a decline or touching the automatic streak")
 	_ok(tj.invite_id() == "padel" and tj.order.get("door_ring") == _terrain(GATE),
 			"Kuba's callback offers the DESKA match after the unrelated order")
 	_ok(director.inbox().is_empty() and not wallet.keep.has(StoryArc.MISSED_KEY), "the callback clears Kuba's saved missed indicator")
@@ -3611,6 +3613,25 @@ func _q_courts() -> void:
 			"finishing PALETY preserves DESKA's own score and seed")
 	tj.arcade_done(1, 1, {"quit": true})
 	_ok(tj.palety_meet() and not court.has("games"), "finishing PALETY clears its score")
+	# Back from the choice of pixel or 3D (padel_door.gd): no pay, no loss, the open games stay.
+	_rig({"palety_games": [1, 0, indoor_seed]})
+	tj.enter_padel = func(d: Dictionary) -> void: court.assign(d)
+	var before_back := wallet.money
+	_ok(tj.palety_meet(), "PALETY again, to back out")
+	tj.arcade_done(0, 0, {"quit": true, "cancelled": true})
+	_ok(wallet.keep.get("palety_games") == [1, 0, indoor_seed] and wallet.money == before_back and tj.idle(),
+			"backing out of the choice keeps the open games and ends the visit")
+	var back: Array = tj._padel_words("back")
+	_ok(not str(back[0]).is_empty() and _toast(str(back[0]), str(back[1])), "backing out: the court will wait")
+	# The app was closed on the 3D result screen: the match is settled once, without playing it again.
+	_rig({"palety_games": [2, 1, indoor_seed]})
+	var entered := [0]
+	tj.enter_padel = func(_d: Dictionary) -> void: entered[0] += 1
+	before_back = wallet.money
+	_ok(tj.palety_meet() and entered[0] == 0 and wallet.money > before_back and not wallet.keep.has("palety_games"),
+			"a decided match from a closed app is paid at once and forgotten")
+	tj.arcade_done(2, 1, {})
+	_press(0)
 	_rig({"padel_games": legacy, "palety_games": [0, 1, indoor_seed]})
 	tj.enter_padel = enter
 	_ok(tj.padel_ring(), "Kuba calls after a game checkpoint was saved")

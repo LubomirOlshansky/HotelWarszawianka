@@ -20,7 +20,6 @@ const AT_RING := [-.164, -.14, -.095, -.032, .068, .25, .49, .62, .7, .76, 0, .2
 ## The rider's own joints under the seat; everything else under the seat is the chair.
 const OCCUPANT := ["torso", "bag", "briefcase", "fabric", "thighL", "shinL", "footL", "armL", "elbowL", "handL",
 	"thighR", "shinR", "footR", "armR", "elbowR", "handR"]
-const ART := "res://art/chair3d/"
 const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 
 ## Beyond this many metres (with a little hysteresis) the one-batch stand-in is drawn instead.
@@ -28,6 +27,8 @@ const NEAR := 17.0
 ## The cloth is re-swept only for riders this close; farther ones keep the last sweep.
 const CLOTH_NEAR := 9.0
 
+## The `off:cloth` dev flag (floor.gd `off`): the sleeves keep their first shape and never update.
+static var cloth_off := false
 var id := 0
 var mail := false
 var width := 1.0
@@ -95,12 +96,12 @@ var _frame := 0
 ## (rider_N, stored without the chair by pack_chair3d_art.gd) and each chair empty (chair_M); the employee's
 ## joints move onto the chair's seat, so ten employees and six chairs need sixteen small files, not sixty.
 static func compose(rider_id: int, chair: int) -> Node3D:
-	var person: PackedScene = load(ART + "rider_%d.scn" % rider_id)
+	var person := SharedArt.scene("rider_%d" % rider_id)
 	if person == null:
 		return Node3D.new()
 	var node: Node3D = person.instantiate()
 	SharedArt.textures(node)
-	var seat_scene: PackedScene = load(ART + "chair_%d.scn" % chair)
+	var seat_scene := SharedArt.scene("chair_%d" % chair)
 	if seat_scene == null:
 		return node
 	var host: Node3D = seat_scene.instantiate()
@@ -488,6 +489,8 @@ func _rest_pose() -> void:
 
 
 func _upload(full := false) -> void:
+	if cloth_off and _gpu_ready and not full:
+		return
 	if _gpu_ready and not full:
 		var rid := _mesh.get_rid()
 		RenderingServer.mesh_surface_update_vertex_region(rid, 0, 0, _pos.to_byte_array())
@@ -503,25 +506,36 @@ func _upload(full := false) -> void:
 	arrays[Mesh.ARRAY_COLOR] = _col
 	arrays[Mesh.ARRAY_INDEX] = _idx
 	_mesh.clear_surfaces()
-	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
+	# A plain vertex buffer, never ARRAY_FLAG_USE_DYNAMIC_UPDATE, and nothing read back from the GPU:
+	# on the A56 (Xclipse, Vulkan) the dynamic buffer froze the game's loop on the first update
+	# (2026-12-18). The normal and tangent bytes are packed here on the CPU (`_pack_normals`).
+	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var format := _mesh.surface_get_format(0)
 	_nor_at = RenderingServer.mesh_surface_get_format_offset(format, _pos.size(), Mesh.ARRAY_NORMAL)
 	if full:
-		var vb: PackedByteArray = RenderingServer.mesh_get_surface(_mesh.get_rid(), 0)["vertex_data"]
-		_nb = vb.slice(_nor_at)  # the normals and tangents, read back once
-		_gpu_ready = _nb.size() == _pos.size() * 8
+		_nb = PackedByteArray()
+		_nb.resize(_pos.size() * 8)
+		_pack_normals(true)  # the normals and the engine's default tangents, packed here
+		_gpu_ready = _nor_at > 0 and (format & Mesh.ARRAY_FORMAT_NORMAL) != 0
 	if _material != null:
 		_mesh.surface_set_material(0, _material)
 	_mesh.custom_aabb = AABB(Vector3(-1050, -850, -1190), Vector3(2100, 2100, 2100))
 
 
 ## The normals as the vertex buffer holds them: after the positions, each vertex's normal and tangent
-## interleaved (8 bytes), the normal octahedral as two 16-bit unorm values (`Vector3.octahedron_encode`);
-## `_nb` keeps the tangents the full upload wrote and only the normals are rewritten.
-func _pack_normals() -> void:
+## interleaved (8 bytes), the normal octahedral as two 16-bit unorm values (`Vector3.octahedron_encode`).
+## `tangents` (the full upload) also writes the tangent the engine makes when a mesh has none (an axis
+## crossed with the normal, octahedral with the sign in y); the sleeves have no normal map, so later
+## frames rewrite only the normals.
+func _pack_normals(tangents := false) -> void:
 	for i in _nor.size():
-		var e := _nor[i].octahedron_encode()
+		var n := _nor[i]
+		var e := n.octahedron_encode()
 		_nb.encode_u32(i * 8, clampi(int(e.x * 65535.0), 0, 65535) | (clampi(int(e.y * 65535.0), 0, 65535) << 16))
+		if tangents:
+			var t := Vector3(n.z, -n.x, n.y).cross(n).normalized().octahedron_encode()
+			t.y = t.y * 0.5 + 0.5
+			_nb.encode_u32(i * 8 + 4, clampi(int(t.x * 65535.0), 0, 65535) | (clampi(int(t.y * 65535.0), 0, 65535) << 16))
 
 
 ## A rider standing still, for the rest pose.

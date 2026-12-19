@@ -561,8 +561,7 @@ func _idle_tick(dt: float) -> void:
 	if _drove < _due:
 		return
 	if _ring_turn(""):
-		if ring():
-			_beat("call", "resume" if saved > Saved.NONE else "")
+		ring()
 
 
 ## Include the pending invitation in the first win’s write.
@@ -601,8 +600,7 @@ func win_call_tick() -> bool:
 			return true
 	elif _played < _win_ring_at:
 		return true
-	if ring():
-		_beat("call", "after_win")
+	ring()
 	return true
 
 
@@ -613,6 +611,14 @@ func offer_step(at: String, decision: String, source: String) -> void:
 		wallet.hold_save()
 	super.offer_step(at, decision, source)
 	if presenting and _offered_phase == at:
+		if at == "ring":
+			var how := "after_win" if _win_ring_at != INF else ""
+			match call_origin:
+				CallOrigin.RETRY:
+					how = "retry"
+				CallOrigin.PLAYER:
+					how = "list"
+			_beat("call", how)
 		_due = INF
 		_clear_win_call()
 	if presenting:
@@ -648,10 +654,7 @@ func call_now() -> bool:
 		_free_t = RESUME_SETTLE
 		_opening_resume()
 		return phase == Phase.RUN
-	if not ring():
-		return false
-	_beat("call", "list")
-	return true
+	return ring()
 
 
 ## Replay setup stays in memory. A restart returns to STORY with spent and earned money intact.
@@ -680,9 +683,9 @@ func chapter_skipped() -> void:
 	opening_skipped.emit()
 
 
-## The initial call uses the reading and attention gate.
+## The first-win clock uses ring admission because its delay and offer priority are owned here.
 func _call_gate() -> bool:
-	return hud == null or not hud.has_method("call_attention_ok") or bool(hud.call_attention_ok())
+	return hud == null or not hud.has_method("ring_ok") or bool(hud.ring_ok())
 
 
 ## The chapter left mid-way resumes once the player has been free RESUME_SETTLE s (twice a second
@@ -733,12 +736,18 @@ func _offer_card() -> Dictionary:
 
 ## Genuine timeout and explicit refusal have separate telemetry.
 func _refused(timed_out: bool) -> void:
-	if timed_out:
-		_beat("declined", "missed" if phase == Phase.RING else "expired")
-	elif wallet != null and declines == 0:
+	if not timed_out and call_origin == CallOrigin.AUTO and wallet != null and declines == 0:
 		wallet.intro[NO_KEY] = 1
 		wallet.save()
-		_beat("declined", "button")
+	_record_refusal(timed_out)
+
+
+func _player_refused(timed_out: bool) -> void:
+	_record_refusal(timed_out)
+
+
+func _record_refusal(timed_out: bool) -> void:
+	_beat("declined", ("missed" if phase == Phase.RING else "expired") if timed_out else "button")
 
 
 func _ended() -> void:

@@ -22,9 +22,11 @@ const Sfx := preload("res://scripts/sfx.gd")
 const Access := preload("res://scripts/access.gd")
 const Sound := preload("res://scripts/chair3d/sound.gd")
 const LobbyRoom := preload("res://scripts/chair3d/lobby_room.gd")
+const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
+const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
 const Menu := preload("res://scripts/chair3d/menu.gd")
 
-enum Phase {OFF, MENU, COUNT, RACE, COAST, CARD, PAUSED}
+enum Phase {OFF, MENU, COUNT, RACE, COAST, CARD, PAUSED, PROMO}
 
 ## The countdown before GO (main.js `count`: three).
 const COUNT_S := 3.0
@@ -32,6 +34,9 @@ const COUNT_S := 3.0
 const COAST_S := 1.12
 ## A test pilot's card stays this long before LIFT DOWN.
 const AUTO_CARD_S := 2.0
+## The promotion (ui.js `promote`, F 2026-12-18): after the line the lobby comes back with the player's
+## manager in the front chair, and the decision card says who got promoted. A test pilot's stays this long.
+const AUTO_PROMO_S := 3.0
 ## A test pilot waits this long on the menu before it presses RACE (or leaves after its race).
 const AUTO_MENU_S := 1.5
 ## Denis Litvinov, the player's own colleague on the menu (people[8]).
@@ -48,6 +53,9 @@ var chair := 0
 var kit := 0
 ## A test pilot for slot 0 (pilots.gd mode: "fast", "drift", "ordinary"); "" the player's hands.
 var auto := ""
+## Features turned off by the `--chairs=...:off:a+b` dev flag, to find what a phone's GPU driver chokes on
+## (the A56 freeze, 2026-12-18): msaa, shadow, fog, cloth, anim (the lobby stands still), view (no 3D drawn).
+var off := PackedStringArray()
 ## A scripted card stays up (shots) instead of waiting for a button.
 var hold_card := false
 
@@ -67,6 +75,12 @@ var menu: Control
 ## A race has run since the lift came up: the next one from the menu is a rematch.
 var _raced := false
 var _menu_t := 0.0
+var _menu_frames := 0
+## The art is loading on worker threads (open); the lobby and races wait for it.
+var _loading := false
+## A start asked for while the art loaded: [seed, again].
+var _start_after := []
+var _beat := 0
 ## Frame times (ms) and draw calls of the race's frames, for the result's `frames` (the bench line).
 var _frame_ms := PackedFloat32Array()
 var _draws := 0
@@ -76,6 +90,8 @@ var _view: SubViewportContainer
 var _vp: SubViewport
 var _pilot: RefCounted
 var _coast := 0.0
+## Seconds since the promotion came up (hud.gd draws the stamp and the punch line on it).
+var promo_t := 0.0
 var _was: Phase = Phase.OFF
 var _again := false
 ## Keyboard and gamepad state as last stamped into the clock.
@@ -121,17 +137,26 @@ func _build() -> void:
 	_root.add_child(menu)
 
 
+## Starts loading the art while the lift panel offers floor 38 (chair_race.gd), so the lobby is usually
+## ready when the lift arrives.
+func warm() -> void:
+	SharedArt.request_all()
+	if phase == Phase.OFF and not SharedArt.ready():
+		set_process(true)
+
+
 ## The lift opens on floor 38: the lobby with the menu, where RACE starts a race and LIFT DOWN leaves.
+## The first visit loads the art on worker threads first (shared_art.gd `request_all`: on the main thread
+## Godot 4.7.2 can deadlock); the menu shows the loading and RACE waits for it.
 func open() -> void:
 	if _root == null:
 		_build()
 	_drop_race()
-	if lobby == null:
-		lobby = LobbyRoom.new()
-		_vp.add_child(lobby)
-	lobby.t = 0.0
-	lobby.opening = 0.0
-	lobby.seat(rider_id, chair)
+	SharedArt.request_all()
+	_loading = not SharedArt.ready()
+	menu.loading = SharedArt.poll() if _loading else -1.0
+	if not _loading:
+		_show_lobby()
 	menu.rider_id = rider_id
 	menu.chair = chair
 	menu.best_lap = best_lap
@@ -145,9 +170,39 @@ func open() -> void:
 	visible = true
 	phase = Phase.MENU
 	_menu_t = 0.0
+	_menu_frames = 0
 	_release()
 	set_process(true)
 	menu.queue_redraw()
+
+
+## The `off` flag's features, applied to what the viewport holds now (the lobby, or the race's stage).
+func _apply_off() -> void:
+	if off.is_empty():
+		return
+	if "msaa" in off:
+		_vp.msaa_3d = Viewport.MSAA_DISABLED
+	if "view" in off:
+		_view.visible = false
+	for n: Node in _vp.find_children("*", "Light3D", true, false):
+		if "shadow" in off:
+			(n as Light3D).shadow_enabled = false
+	for n: Node in _vp.find_children("*", "WorldEnvironment", true, false):
+		if "fog" in off and (n as WorldEnvironment).environment != null:
+			(n as WorldEnvironment).environment.fog_enabled = false
+	RiderRig.cloth_off = "cloth" in off
+	print("chairs3d: off %s" % ",".join(off))
+
+
+## The lobby's room, built once the art is held.
+func _show_lobby() -> void:
+	if lobby == null:
+		lobby = LobbyRoom.new()
+		_vp.add_child(lobby)
+	lobby.t = 0.0
+	lobby.opening = 0.0
+	lobby.seat(rider_id, chair)
+	_apply_off()
 
 
 func _drop_race() -> void:
@@ -172,6 +227,12 @@ func _drop_lobby() -> void:
 func start(seed_value := 0, again := false) -> void:
 	if _root == null:
 		_build()
+	if not SharedArt.ready():
+		# The art is still loading (open): the race starts when it is in.
+		if phase == Phase.OFF:
+			open()
+		_start_after = [seed_value, again]
+		return
 	seed = seed_value if seed_value != 0 else randi() % 1000000 + 1
 	_again = again or _raced
 	_raced = true
@@ -187,7 +248,13 @@ func start(seed_value := 0, again := false) -> void:
 		stage.queue_free()
 	stage = Stage.new()
 	_vp.add_child(stage)
+	_apply_off()
+	var t0 := Time.get_ticks_msec()
+	stage.trace = auto != ""
+	stage.skip = off
 	stage.build(race)
+	if auto != "":
+		print("chairs3d: stage built in %d ms" % (Time.get_ticks_msec() - t0))
 	result = {}
 	slip = {}
 	if DisplayServer.is_touchscreen_available():
@@ -217,6 +284,8 @@ func leave() -> void:
 
 
 func _close() -> void:
+	_loading = false
+	_start_after = []
 	_drop_lobby()
 	Sfx.release("chairs3d")
 	Sfx.scene_hold("chairs3d", false)
@@ -257,6 +326,16 @@ func again() -> void:
 
 
 func _process(dt: float) -> void:
+	if phase == Phase.OFF:
+		# Warming (`warm`): the art loads while the lift panel is up.
+		SharedArt.poll()
+		if SharedArt.ready():
+			set_process(false)
+		return
+	if auto != "":
+		_beat += 1
+		if _beat % 120 == 0:
+			print("chairs3d: frame %d, phase %d, %.1f ms" % [_beat, phase, dt * 1000.0])  # the test pilot's heartbeat
 	if phase == Phase.MENU:
 		_menu_step(dt)
 		return
@@ -284,9 +363,17 @@ func _process(dt: float) -> void:
 			_advance(dt)
 			_coast += dt
 			if _coast >= COAST_S:
-				phase = Phase.CARD
-				_release()
 				_cue("verdict")
+				_promote()
+				return  # the stage has left the viewport: no draw this frame (look_at needs the tree)
+		Phase.PROMO:
+			promo_t += dt
+			if lobby != null and not "anim" in off:
+				lobby.step(dt, _vp.size.x / maxf(1.0, float(_vp.size.y)))
+			if _pilot != null and not hold_card and promo_t >= AUTO_PROMO_S:
+				end_promotion()
+			hud.queue_redraw()
+			return
 		Phase.CARD:
 			# A test pilot's card closes by itself (the visit's goodbye follows), unless it is held for shots.
 			_coast += dt
@@ -301,10 +388,63 @@ func _process(dt: float) -> void:
 	hud.queue_redraw()
 
 
+## The player's manager (ui.js `promote`: Martin Hale, or Bea Costa when the player rides as Martin).
+func manager_id() -> int:
+	return 4 if rider_id == 3 else 3
+
+
+## The promotion: the race's stage leaves the viewport (kept, the review card is drawn over it next) and
+## the lobby stands with the manager in the front chair.
+func _promote() -> void:
+	phase = Phase.PROMO
+	promo_t = 0.0
+	_release()
+	if stage != null and stage.get_parent() == _vp:
+		_vp.remove_child(stage)
+	_show_lobby()
+	lobby.seat(manager_id(), 4)  # Partner Reserve, the boss's chair
+	lobby.t = 2.0  # no intro sweep: the room is already there
+	hud.queue_redraw()
+
+
+## A tap on the promotion (or its time for a test pilot): the stage comes back and the review card shows.
+func end_promotion() -> void:
+	if phase != Phase.PROMO:
+		return
+	if lobby != null:
+		lobby.queue_free()
+		lobby = null
+	if stage != null and stage.get_parent() == null:
+		_vp.add_child(stage)
+		stage.camera.current = true
+	phase = Phase.CARD
+	_release()
+	hud.queue_redraw()
+
+
 ## The lobby turns while the menu waits; a test pilot races once from it, then takes the lift down.
 func _menu_step(dt: float) -> void:
+	if _loading:
+		_menu_t += dt
+		menu.loading = SharedArt.poll()
+		menu.queue_redraw()
+		if not SharedArt.ready():
+			return
+		_loading = false
+		menu.loading = -1.0
+		if auto != "":
+			print("chairs3d: art in after %d ms in the lobby" % roundi(_menu_t * 1000.0))
+		_show_lobby()
+		_menu_t = 0.0
+		if not _start_after.is_empty():
+			start(_start_after[0], _start_after[1])
+			_start_after = []
+			return
 	_menu_t += dt
-	if lobby != null:
+	_menu_frames += 1
+	if auto != "" and _menu_frames <= 5:
+		print("chairs3d: menu frame %d" % _menu_frames)  # a test pilot's heartbeat (a phone that hangs stops here)
+	if lobby != null and not "anim" in off:
 		var aspect := _vp.size.x / maxf(1.0, float(_vp.size.y))
 		lobby.step(dt, aspect)
 	if auto != "" and _menu_t >= AUTO_MENU_S:
@@ -418,6 +558,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 			else:
 				pause()
 			return
+		if phase == Phase.PROMO:
+			if k.pressed:
+				get_viewport().set_input_as_handled()
+				end_promotion()
+			return
 		if phase == Phase.CARD and k.pressed and (code == KEY_ENTER or code == KEY_SPACE):
 			get_viewport().set_input_as_handled()
 			again()
@@ -512,11 +657,15 @@ func press(what: String) -> void:
 				leave()
 			"prev", "next":
 				rider_id = posmod(rider_id + (1 if what == "next" else -1), 10)
-				lobby.seat(rider_id, chair)
+				if lobby != null:
+					lobby.seat(rider_id, chair)
 				menu.rider_id = rider_id
 				menu.queue_redraw()
 		return
 	device = "touch"
+	if what == "promo":
+		end_promotion()
+		return
 	if what == "menu":
 		if phase == Phase.CARD:
 			open()

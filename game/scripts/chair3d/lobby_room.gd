@@ -6,7 +6,6 @@ extends Node3D
 
 const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
 const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
-const ART := "res://art/chair3d/"
 ## [employee, x, z] at the desks (lift.js `staff`).
 const STAFF := [[3, -1.83, -.79], [4, 1.86, -.77], [5, 4.54, -.54], [1, -4.2, -.81], [6, 1.15, -5.24]]
 const FOV := 41.0
@@ -63,7 +62,7 @@ func _ready() -> void:
 		o.omni_range = 6.5
 		o.position = Vector3(x, 3.0, -.17)
 		add_child(o)
-	var room: PackedScene = load(ART + "lobby.scn")
+	var room := SharedArt.scene("lobby")
 	if room != null:
 		var node := room.instantiate()
 		SharedArt.textures(node)  # WebP in the download
@@ -94,6 +93,8 @@ func _ready() -> void:
 func seat(id: int, chair_no: int) -> void:
 	rider_id = id
 	chair = chair_no
+	for st: Array in _staff:
+		(st[0] as Node3D).visible = int(st[2]) != id  # nobody sits at a desk and in the front chair at once
 	if _me_key == Vector2i(id, chair_no):
 		return
 	_me_key = Vector2i(id, chair_no)

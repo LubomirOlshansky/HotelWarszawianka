@@ -74,6 +74,7 @@ func _initialize() -> void:
 		return
 	_old_save()
 	_opening_migration()
+	_paid_opening_without_result()
 	_malformed_foreground()
 	_round_trip()
 	_seen_after_downgrade()
@@ -236,6 +237,28 @@ func _opening_migration() -> void:
 			w.free()
 	_expect(not round_trip_input.is_empty() and _bytes(_scratch) == round_trip_input,
 			"opening migration preserves the legacy fixture for the round trip")
+
+
+## Diagnostic for the reported paid opening with its result and pending call missing.
+func _paid_opening_without_result() -> void:
+	var path := _scratch_dir.path_join("opening-without-result.cfg")
+	var cfg := ConfigFile.new()
+	cfg.set_value("save", "version", Wallet.VERSION)
+	cfg.set_value("wallet", "zl", 82)
+	cfg.set_value("jobs", "kebab", 1)
+	cfg.set_value("intro", StoryArc.OPENING_RULES, 1)
+	cfg.set_value("intro", StoryArc.TAJNY_OWED, 1)
+	cfg.set_value("intro", First10.LESSON_KEY, 1)
+	_expect(cfg.save(path) == OK, "the paid opening diagnostic fixture writes")
+	var w := Wallet.new()
+	w.path = path
+	w.load_save()
+	_expect(w.zl == 82 and w.jobs.get("kebab") == 1 and First10.governed(w)
+			and w.intro.get(StoryArc.TAJNY_OWED) == 1 and w.intro.get(First10.LESSON_KEY) == 1
+			and not w.intro.has(Wallet.FIRST_WIN_KEY) and not w.intro.has("fs_kebab")
+			and not w.keep.has(Tajny.WIN_CALL_KEY), "the diagnostic reproduces the reported save facts")
+	_expect(not First10.phone_available(w), "a governed paid kebab save without first_win still has its phone locked")
+	w.free()
 
 
 ## Invalid foreground time in a structurally valid record falls back to zero after loading.

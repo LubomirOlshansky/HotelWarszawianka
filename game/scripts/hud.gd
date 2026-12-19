@@ -168,6 +168,7 @@ const CALL_STEPS := [260.0, 300.0, 320.0, 340.0]
 const CALL_FACE := 56.0
 const CALL_FACE_SHORT := 40.0  # the caller's face on a phone under 400 pt tall
 ## The ringtone (tools/make_ui_sounds.py `ring`), again every RING_EVERY s while it rings.
+const PLAYER_RING_S := 6.0
 const RING_EVERY := 2.6
 const CARD_FACE := 40.0
 const NOTE_W := 236.0
@@ -401,6 +402,7 @@ var _call_w := CALL_W
 var _call_about_full := ""
 ## The ringtone is sounding (sfx.gd UI "ring"), so it is stopped once when the call view goes.
 var _ringing := false
+var _call_origin := Messages.CallOrigin.AUTO
 var _ring_wait := 0.0
 var _call_face: Control
 var _call_name: Label
@@ -1106,6 +1108,11 @@ func _set_chip(b: Button, pl: String, en: String, min_width := 64.0) -> void:
 			font.get_string_size(en.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_LABEL)).x)
 	b.custom_minimum_size = Vector2(maxf(w + 24.0 * pt, min_width * pt), (UiKit.BUTTON_H * LEAD_TALL if b.has_meta("lead") else TOUCH) * pt)
 	b.size = b.custom_minimum_size
+	# F 18 Dec ("AKE"): a card's button sits in a row that stretches it; shrinking it to its minimum
+	# with the same minimum as before queues no re-sort, so the row must lay it out again itself.
+	var row := b.get_parent() as Container
+	if row != null:
+		row.queue_sort()
 	_mark()
 
 
@@ -3390,7 +3397,8 @@ func _set_call_width(w := 0.0) -> void:
 ## the card's 0 and 1 (card_pressed), so a caller only swaps show_side_card for this. `face`
 ## names the portrait (Portraits.face; default: `who`); without art, the initial on a disc.
 func show_call(who: String, about: String, accent: Color, about_en := "", face := "",
-		buttons := PackedStringArray(["ODBIERZ|ANSWER", "NIE TERAZ|NOT NOW"])) -> void:
+		buttons := PackedStringArray(["ODBIERZ|ANSWER", "NIE TERAZ|NOT NOW"]),
+		origin := Messages.CallOrigin.AUTO) -> void:
 	_leave_welcome()
 	coach_off(DRIVE_LESSON)
 	_close_history()
@@ -3402,7 +3410,8 @@ func show_call(who: String, about: String, accent: Color, about_en := "", face :
 	_card_optional = false
 	_card_pad_index = -1
 	_set_card_x(-1)
-	messages.call_rang()  # the message director spaces the next call from this one
+	_call_origin = origin
+	messages.call_rang(true, origin)
 	about = Lang.pick(about, about_en)
 	if "|" in who:
 		who = Lang.pick(who.get_slice("|", 0), who.get_slice("|", 1))
@@ -3788,7 +3797,7 @@ func _frame(dt: float) -> void:
 	# The ringtone while the phone view rings (and not a moment after it is answered or gone).
 	# Not under a paused screen (the map, settings, the garage card): the call waits there unseen,
 	# its ring-out timer stopped, so it would ring every 2.6 s for as long as the screen stays open.
-	if ring_visible:
+	if ring_visible and (_call_origin != Messages.CallOrigin.PLAYER or _call_t < PLAYER_RING_S):
 		_ringing = true
 		_ring_wait -= dt
 		if _ring_wait <= 0.0:
@@ -8115,10 +8124,10 @@ func call_ok() -> bool:
 	return messages.call_ok()
 
 
-## The opening keeps its own retry times but still waits for a safe moment to ring.
-func call_attention_ok() -> bool:
+## Callers with their own timing use the current driving context for ring admission.
+func ring_ok() -> bool:
 	messages.tick(0.0, context_now(), _kmh)
-	return messages.attention_ok()
+	return messages.ring_ok()
 
 
 ## The quiet time after a finish is on (messages.gd `quiet`), or the last card is under OFFER_SPACING s

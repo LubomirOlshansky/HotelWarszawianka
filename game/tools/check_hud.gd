@@ -213,6 +213,38 @@ func _check_stand_alone() -> void:
 	hud.free()
 
 
+## F 18 Dec ("AKE"): the order's TAKE kept its countdown ring but shrank to its minimum as the
+## seconds ticked (a same-size relabel queued no re-sort of the button row) and as the car moved
+## and stopped, cutting the word. Through a countdown and a stop-start, the primary button stays at
+## least as wide as NOT NOW and holds its word and its ring.
+func _check_order_take(hud: CanvasLayer, pt: float, tag: String) -> void:
+	hud.clear_all()
+	hud.set_speed(0)
+	hud.show_card("ZAMÓWIENIE · KEBAB · 873 m", "", PackedStringArray(["BIORĘ|TAKE", "NIE TERAZ|NOT NOW"]), Color("#ff8a3d"), true)
+	hud.set_card_ticket({"headline": ["Ania · Tytusa Chałubińskiego 3A", "Ania · Tytusa Chałubińskiego 3A"], "sum": "+53",
+			"chips": [["870 m", "870 m"], ["~2 min", "~2 min"]], "body": false})
+	var bs := hud.get("_card_buttons") as Control
+	for step in [[9, 0], [8, 30], [7, 30], [6, 0], [5, 0]]:
+		hud.set_speed(step[1])
+		hud.set_card_button(0, "BIORĘ · %d" % step[0], "TAKE · %d" % step[0])
+		await process_frame
+		await process_frame
+		var take := bs.get_node_or_null("button0") as Button
+		var other := bs.get_node_or_null("button1") as Button
+		if take == null or other == null or not take.visible:
+			continue
+		var where := "%s order TAKE · %d at %d km/h" % [tag, step[0], step[1]]
+		var word := take.get_child(0).get_child(0) as Label
+		var ring := take.get_node_or_null("countdown") as Control
+		var need := word.get_combined_minimum_size().x + (ring.size.x if ring != null else 0.0) + 16.0 * pt
+		if take.size.x + 0.5 < other.size.x:
+			problems.append("%s: TAKE %.0f pt is narrower than NOT NOW %.0f pt" % [where, take.size.x / pt, other.size.x / pt])
+		if take.size.x + 0.5 < need:
+			problems.append("%s: TAKE %.0f pt cannot hold its word and ring (%.0f pt)" % [where, take.size.x / pt, need / pt])
+	hud.set_speed(0)
+	hud.clear_all()
+
+
 ## PT-90: every shown paint tile's name fits whole (no "…") and its price or lock words show every line.
 ## PT-98 (Autopilot 14 Dec, 1266x585): Bartek's EV tow call (the longest offer words, both languages)
 ## standing still, at the normal and the large text: the card stays in the safe area with every button
@@ -1046,7 +1078,7 @@ func _check_compact_drive_lesson() -> void:
 			hud._frame(1.0 / 60.0)
 			hud.lesson_coach(3, "brake", title, words)
 			hud._relayout()
-		if hud.coach_up() != "" or hud.lesson_step() != -1 or not hud.call_attention_ok() or hud.layouts != layouts:
+		if hud.coach_up() != "" or hud.lesson_step() != -1 or not hud.ring_ok() or not hud.messages.attention_ok() or hud.layouts != layouts:
 			problems.append("drive lesson: a failed fit must release its slot and stop laying out")
 		vp.size = screen
 		if not hud.lesson_coach(3, "brake", title, words):
@@ -1055,7 +1087,7 @@ func _check_compact_drive_lesson() -> void:
 		hud._layout()
 		hud._relayout()
 		var blocked_layouts := hud.layouts
-		if hud.lesson_step() != -1 or not hud.call_attention_ok():
+		if hud.lesson_step() != -1 or not hud.ring_ok() or not hud.messages.attention_ok():
 			problems.append("drive lesson: temporary obstacles must release the reading slot")
 		for frame in 60:
 			hud.obstacles.reverse()
@@ -1071,6 +1103,26 @@ func _check_compact_drive_lesson() -> void:
 		vp.free()
 	Access.text_scale = old_scale
 	Lang.set_code(old_lang)
+
+
+## Both retry and player rings leave the ordinary decline streak across answers and refusals.
+func _check_call_origin() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	hud.messages.declines = 2
+	var buttons := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"])
+	for origin in [1, 2]:
+		for answer in [0, 1]:
+			if "_call_origin" in hud:
+				hud.callv("show_call", ["Kebabulo", "", Color.WHITE, "", "", buttons, origin])
+			else:
+				hud.show_call("Kebabulo", "", Color.WHITE, "", "", buttons)
+			hud._press_card(answer)
+			hud.hide_card()
+			if hud.messages.declines != 2:
+				problems.append("call origin %d: button %d changed the ordinary decline streak" % [origin, answer])
+			hud.messages.declines = 2
+	hud.free()
 
 
 func _run() -> void:
@@ -1090,6 +1142,7 @@ func _run() -> void:
 	_check_coach()
 	_check_drive_lesson_input()
 	await _check_compact_drive_lesson()
+	_check_call_origin()
 	_check_faces()
 	_check_people_have_faces()
 	_check_abort_asks_once()
@@ -1652,6 +1705,7 @@ func _check_screen(screen: Vector2i) -> int:
 			count += 1
 	hud.set_touch_off(false)
 	await _check_long_card(hud, safe, pt, tag)
+	await _check_order_take(hud, pt, tag)
 	if screen in [Vector2i(1266, 585), Vector2i(1280, 720)]:
 		await _check_first_receipt(hud, safe, tag)
 	await _check_lounge(hud, safe, pt, tag)
