@@ -75,9 +75,9 @@ func _init() -> void:
 	_floor.auto = "fast"
 	_floor.pause_on_focus = false
 	root.add_child(_floor)
-	_floor.started.connect(func(again: bool) -> void:
-		if not again:  # the pause's Restart (_restart) starts the same race again: not a new visit
-			_started += 1)
+	# Every `started` counts, a Restart's too: the host takes a paid Cup slot on each, so the pause's
+	# Restart 4 s after GO (_restart) must emit none (build 21 review E2: it booked a second slot).
+	_floor.started.connect(func(_again: bool) -> void: _started += 1)
 	_floor.finished.connect(func(r: Dictionary) -> void:
 		_finished += 1
 		_result = r
@@ -459,7 +459,7 @@ func _finish() -> void:
 		_fails.append("the visit did not end within %d s (phase %d)" % [int(LIMIT_S), _floor.phase])
 	_results.append(_result)
 	if _started != VISITS.size():
-		_fails.append("started fired %d times (once at GO of each of %d visits)" % [_started, VISITS.size()])
+		_fails.append("started fired %d times (once at GO of each of %d visits; the pause's Restart after GO must not fire it again)" % [_started, VISITS.size()])
 	if _finished != VISITS.size():
 		_fails.append("finished fired %d times (once per race)" % _finished)
 	elif not bool(_results[0].get("finished", false)) or int(_results[0].get("place", 0)) < 1:
