@@ -265,18 +265,31 @@ func _draw() -> void:
 	var race: RefCounted = view.race
 	var me: RefCounted = race.player()
 	var phase: int = view.phase
+	if phase == view.Phase.REPLAY:
+		_replay_strip()
+		return
 	if size.x < size.y:
 		_k = size.x / 460.0  # portrait (a vertical reel): the layout scales by width (broadcast.js portraitMode)
 	if phase == view.Phase.PROMO:
 		_promotion(race, me)
 		return
 	var portrait := size.x < size.y
+	var intro: bool = phase == view.Phase.COUNT and view.stage != null and not view.stage.skip_intro and not view.stage.reduced
 	if not clean:
 		_card_standing(race, me)
 		_floor_plan(race, me)
-		if not race.trial:  # broadcast.js: no inbox alone on the floor (no trays)
+		if not race.trial and not intro:  # broadcast.js: no inbox alone on the floor (no trays); the intro has Skip there
 			_inbox(me)
-		_pad_rect("pause", Rect2(size.x - 55 * _k, 11 * _k, 44 * _k, 44 * _k), "Ⅱ", INK, PAPER, 22)
+		if intro:
+			# broadcast.js intro: Skip in the pause's place, the floor's line, and the nearest rival's memo.
+			_pad_rect("skip", Rect2(size.x - 99 * _k, 11 * _k, 88 * _k, 44 * _k), Words.w("skip") + "  ›", INK, PAPER, 16)
+			var line: String = Words.w("intro_floor_line") if view.count > 2.0 else Words.w("intro_nitro_line")
+			var lw := 267.0 * _k
+			draw_rect(Rect2(size.x * .5 - lw * .5, 13 * _k, lw, 30 * _k), INK)
+			_text_centre(line, Vector2(size.x * .5, 33 * _k), 12, GOLD, lw - 12 * _k)
+			_rival_memo(race, me)
+		else:
+			_pad_rect("pause", Rect2(size.x - 55 * _k, 11 * _k, 44 * _k, 44 * _k), "Ⅱ", INK, PAPER, 22)
 		_speed(me)
 	# Portrait: the banners go under the standing card, as wide as the screen allows.
 	var top := (13.0 if not portrait else (90.0 if clean else 150.0)) * _k
@@ -309,8 +322,49 @@ func _draw() -> void:
 		_centre("GO!", size.y * .5, 110, GOLD, INK)
 	elif phase == view.Phase.PAUSED:
 		_pause_sheet()
+	elif phase == view.Phase.CARD and view.standings:
+		_standings(race, me)
 	elif phase == view.Phase.CARD:
 		_result_card(race, me)
+		if not race.trial:
+			# ui.js: the review's "Final standings" and "View incident" (the card itself is the reel thread's).
+			var has_clip: bool = view.tape != null and view.tape.clip() != Vector2.ZERO
+			var sx := size.x * .5 - (184 if has_clip else 90) * _k
+			_pad_rect("standings", Rect2(sx, 362 * _k, 180 * _k, 24 * _k), Words.w("final_standings") + "  ›", PAPER, INK, 12)
+			if has_clip:
+				_pad_rect("incident", Rect2(size.x * .5 + 4 * _k, 362 * _k, 180 * _k, 24 * _k), "▶  " + Words.w("view_incident"), INK, GOLD, 12)
+
+
+## The countdown's rival memo (broadcast.js): the nearest rival and what to watch for, while count > 1.1.
+func _rival_memo(race: RefCounted, me: RefCounted) -> void:
+	if view.count <= 1.1 or race.riders.size() < 2:
+		return
+	var rival: RefCounted = null
+	var best := INF
+	for k: RefCounted in race.riders:
+		if k == me:
+			continue
+		var d := Vector2(k.x - me.x, k.s - me.s).length()
+		if d < best:
+			best = d
+			rival = k
+	var key := "memo_default"
+	var cands: Array = race.candidates
+	if rival.slot in cands:
+		key = "memo_nitro"
+	elif rival.id == 3:
+		key = "memo_line"
+	elif rival.id == 6:
+		key = "memo_slip"
+	elif rival.id == 0:
+		key = "memo_quick"
+	elif rival.id == 8:
+		key = "memo_drift"
+	var r := Rect2(size.x * .5 - 140 * _k, 52 * _k, 280 * _k, 58 * _k)
+	draw_rect(r, PAPER)
+	draw_rect(Rect2(r.position, Vector2(4 * _k, r.size.y)), RED)
+	_text(str(PEOPLE[rival.id][0]), r.position + Vector2(16, 24) * _k, 16, INK, _bold)
+	_text(Words.w(key), r.position + Vector2(16, 44) * _k, 12, MUTED, _font)
 
 
 func _card_standing(race: RefCounted, me: RefCounted) -> void:
@@ -440,6 +494,12 @@ func _pause_sheet() -> void:
 	_centre(view.pl("PAUZA", "PAUSED"), 62 * _k, 40, PAPER, INK)
 	var w := 170 * _k
 	var top := 96 * _k
+	# ui.js pause: Restart, and the floor's own preference, the station (volumes, subtitles, reduced motion
+	# and controls are the game's settings, not a copy here).
+	_pad_rect("restart", Rect2(size.x * .5 - w - 8 * _k, top, w, 32 * _k), Words.w("restart"), PAPER, INK, 14)
+	var station: String = Words.list("stations")[clampi(int(view.sound_fx.radio), 0, 2)] if view.sound_fx != null else ""
+	_pad_rect("station", Rect2(size.x * .5 + 8 * _k, top, w, 32 * _k), "♪  " + station + "  ›", PAPER, INK, 14)
+	top += 40 * _k
 	_pad_rect("resume", Rect2(size.x * .5 - w - 8 * _k, top, w, 46 * _k), Words.w("resume"), INK, GOLD, 18)
 	_pad_rect("leave", Rect2(size.x * .5 + 8 * _k, top, w, 46 * _k), Words.w("lift_down"), PAPER, INK, 18)
 	_nitro_guide(Rect2(size.x * .5 - w - 8 * _k, top + 58 * _k, 2 * w + 16 * _k, 122 * _k))
@@ -508,6 +568,39 @@ func _result_card(race: RefCounted, me: RefCounted) -> void:
 	_pad_rect("menu", Rect2(r.end.x - 22 * _k - bw, r.end.y - 58 * _k, bw, 44 * _k), view.pl("Do lobby", "To the lobby"), PAPER, INK, 17)
 
 
+## The trial card's slip rows (medals, the after-hours lines): their baselines from `top` down, one 13 pt
+## line plus air apart at scale `k`, so no two rows share a line.
+static func slip_row_ys(n: int, top: float, k: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for i in n:
+		out.append(top + i * SLIP_ROW * k)
+	return out
+
+
+## The trial card's slip rows' spacing (pt): a 13 pt line and its air.
+const SLIP_ROW := 19.0
+## The trial card's stamp: its tilt (rad) and its box around the anchor (pt).
+const STAMP_TILT := -0.16
+const STAMP_BOX := Rect2(-6, -24, 142, 34)
+
+
+## The stamp's anchor height: `rest` unless the slip rows reach down to it; then low enough that the tilted
+## box's highest corner clears the last row's line (review R19-G6, the audit's max-rows case).
+static func stamp_y(rows: int, top: float, rest: float, k: float) -> float:
+	if rows <= 0:
+		return rest
+	var last: float = slip_row_ys(rows, top, k)[rows - 1]
+	return maxf(rest, last + 6.0 * k - stamp_top(k))
+
+
+## The tilted stamp box's highest point relative to its anchor (negative: above it).
+static func stamp_top(k: float) -> float:
+	var hi := INF
+	for c: Vector2 in [STAMP_BOX.position, Vector2(STAMP_BOX.end.x, STAMP_BOX.position.y)]:
+		hi = minf(hi, (c * k).rotated(STAMP_TILT).y)
+	return hi
+
+
 ## The Time Trial's and the Appeal's report (broadcast.js `review` for `race.trial`): the time against the
 ## ghost or the colleague's benchmark, the laps or the splits, the stamp, and the host's slip lines.
 func _trial_card(race: RefCounted, me: RefCounted) -> void:
@@ -543,14 +636,17 @@ func _trial_card(race: RefCounted, me: RefCounted) -> void:
 	if line == "":
 		line = Appeal.verdict(roundi(me.finish * 1000.0), goal) if race.appeal else Words.w("trial_new" if approved else "trial_kept")
 	_text(line, Vector2(x, r.end.y - 72 * _k), 13, RED, _bold)
-	for row: Array in view.slip.get("rows", []):
+	var slip: Array = view.slip.get("rows", [])
+	var ys := slip_row_ys(slip.size(), r.position.y + 36 * _k, _k)
+	for i in slip.size():  # the after-hours medal rows, one under another (review R19-G6)
+		var row: Array = slip[i]
 		var words: Array = Sim.ui(str(row[0]))
 		_text_right((view.pl(str(words[0]), str(words[1])) if words.size() >= 2 else str(row[0])) + "  %+d " % int(row[row.size() - 1]) + Words.w("zl"),
-				Vector2(r.end.x - 22 * _k, r.position.y + 36 * _k), 13, INK)
+				Vector2(r.end.x - 22 * _k, ys[i]), 13, INK)
 	var stamp := Words.w(("stamp_approved" if approved else ("stamp_retry" if not goal.is_empty() else "stamp_filed")) if race.appeal
 			else ("stamp_new_record" if approved else "stamp_on_file"))
-	var sp := Vector2(r.end.x - 150 * _k, r.position.y + 120 * _k)
-	draw_set_transform(sp, -0.16, Vector2.ONE)
+	var sp := Vector2(r.end.x - 150 * _k, stamp_y(slip.size(), r.position.y + 36 * _k, r.position.y + 120 * _k, _k))
+	draw_set_transform(sp, STAMP_TILT, Vector2.ONE)
 	draw_rect(Rect2(Vector2(-6, -24) * _k, Vector2(142, 34) * _k), Color(RED, .12))
 	draw_rect(Rect2(Vector2(-6, -24) * _k, Vector2(142, 34) * _k), RED, false, 2.0 * _k)
 	_text(stamp, Vector2(2, 0) * _k, 18, RED, _bold)
@@ -669,6 +765,65 @@ func _portrait(id: int) -> Texture2D:
 		var path := "res://art/chair3d/portraits/p%d.jpg" % id
 		_faces[id] = load(path) if ResourceLoader.exists(path) else null
 	return _faces[id]
+
+
+## The replay's frame (main.js replay, the 9:16 export's plate): the floor's line, the incident's title for
+## its first two seconds, the progress bar and Close.
+func _replay_strip() -> void:
+	var tape: RefCounted = view.tape
+	var clip: Vector2 = tape.clip()
+	draw_rect(Rect2(Vector2(13, 13) * _k, Vector2(300, 30) * _k), PAPER)
+	_text(Words.w("replay_plate"), Vector2(26, 33) * _k, 12, INK, _bold)
+	var key := str(tape.best.get("key", ""))
+	var title := Words.w(key)
+	if title.contains("%s"):
+		var who := int(tape.best.get("who", -1))
+		title = title % (str(PEOPLE[who][0]).split(" ")[0] if who >= 0 and who < PEOPLE.size() else "")
+	elif title.contains("%d"):
+		title = title % int(tape.best.get("kmh", 0))
+	if view.replay_t - clip.x < 2.1:
+		var a := clampf((2.1 - (view.replay_t - clip.x)) * 4.0, 0.0, 1.0)
+		draw_rect(Rect2(Vector2(13, 43) * _k, Vector2(420, 40) * _k), Color(INK, a))
+		_text(title, Vector2(26, 70) * _k, 20, Color(PAPER, a), _bold)
+	_pad_rect("incident", Rect2(size.x - 99 * _k, 11 * _k, 88 * _k, 44 * _k), Words.w("close"), INK, PAPER, 16)
+	var bar := Rect2(13 * _k, size.y - 10 * _k, size.x - 26 * _k, 4 * _k)
+	draw_rect(bar, Color(PAPER, .35))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf((view.replay_t - clip.x) / maxf(.01, clip.y - clip.x), 0.0, 1.0), bar.size.y)), GOLD)
+
+
+## Final standings (ui.js `standings`): your laps, every finisher in order with their time, the external
+## consultants marked, and the annual bonus by feat.
+func _standings(race: RefCounted, me: RefCounted) -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, .5))
+	var r := Rect2(size.x * .5 - 230 * _k, 22 * _k, 460 * _k, 346 * _k)
+	draw_rect(r, PAPER)
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 5 * _k)), INK)
+	var x := r.position.x + 22 * _k
+	var y := r.position.y + 34 * _k
+	_text(Words.w("final_standings"), Vector2(x, y), 18, INK, _bold)
+	y += 22 * _k
+	_text("  ·  ".join(Array(me.laps).map(func(t: float) -> String: return clock_text(t))), Vector2(x, y), 12, MUTED, _font)
+	y += 22 * _k
+	var rows: Array = race.order if not race.order.is_empty() else race.riders
+	for i in rows.size():
+		var k: RefCounted = rows[i]
+		if k == me:
+			draw_rect(Rect2(x - 8 * _k, y - 15 * _k, r.size.x - 28 * _k, 20 * _k), Color(GOLD, .45))
+		_text("%d.  %s" % [i + 1, str(PEOPLE[k.id][0])], Vector2(x, y), 13, INK, _bold)
+		if k != me:
+			_text(Words.w("external_consultant"), Vector2(x + 170 * _k, y), 10, MUTED, _font)
+		_text_right(clock_text(k.finish) if k.finish > 0.0 else "—", Vector2(r.end.x - 22 * _k, y), 13, INK)
+		y += 20 * _k
+	y += 8 * _k
+	_text(Words.w("annual_bonus"), Vector2(x, y), 13, INK, _bold)
+	y += 18 * _k
+	var feats: Array = []
+	var awards: Dictionary = me.stats.get("awards", {})
+	for feat: String in awards:
+		feats.append("%s +%d %s" % [Words.named("awards", feat), int(awards[feat]), Words.w("pln")])
+	draw_multiline_string(_font, Vector2(x, y), "  ·  ".join(feats) if not feats.is_empty() else "—", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 44 * _k, int(11 * _k), 2, INK)
+	var bw := 200 * _k
+	_pad_rect("standings", Rect2(r.get_center().x - bw * .5, r.end.y - 52 * _k, bw, 40 * _k), Words.w("return_to_review"), INK, GOLD, 15)
 
 
 func _pad_rect(pad: String, r: Rect2, label: String, fg: Color, bg: Color, px: int) -> void:
