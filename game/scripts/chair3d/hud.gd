@@ -610,7 +610,11 @@ func _promotion(race: RefCounted, me: RefCounted) -> void:
 	var y := card.position.y + 28 * _k
 	_text(Words.w("promo_header"), Vector2(x, y), 9, INK, _bold)
 	y += 40 * _k
-	_text(Words.w("promo_won" if won else "promo_review"), Vector2(x, y), 28, INK, _serif())
+	var title: String = Words.w("promo_won" if won else "promo_review")
+	var title_px := 28  # shrinks until the title fits inside the card (EN "Performance review" ran past it)
+	while title_px > 16 and _serif().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, int(title_px * _k)).x > right - x:
+		title_px -= 1
+	_text(title, Vector2(x, y), title_px, INK, _serif())
 	y += 30 * _k
 	var best := INF
 	for lap: float in me.laps:
