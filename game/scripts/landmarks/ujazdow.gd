@@ -457,10 +457,20 @@ func _deski_club_facades(club: PackedVector2Array, ground: float) -> void:
 		kit_flat(0.0)
 		kit_shade(0.0, width, ground + DESKI_CLUB_H, 0.42, DESKI_TIMBER)
 		var entry := out.dot(Vector2(0.48, 0.88)) > 0.85
-		# the grey rendered ground floor under the timber (F's photo)
-		_kquad(0.0, width, ground + 0.04, ground + 3.55, 0.025, DESKI_RENDER)
 		var rhythm := [1, 2, 2, -1, 1] if entry else [1, 1, -2, 2]
 		var cols := kit_rhythm(0.4, width - 0.4, rhythm)
+		# the grey rendered ground floor under the timber (F's photo), 0.025 off the wall; on the
+		# entry side it stops at the shopfronts, whose frames and fascias sit at 0.03 (a band across
+		# them would share their plane: check_mesh_quality's z-fight probe)
+		var gaps: Array[float] = [0.0]
+		if entry:
+			for j in cols.size():
+				var hw0 := 1.7 if j == 1 or j == 2 else 0.94
+				gaps.append_array([cols[j] - hw0 - 0.1, cols[j] + hw0 + 0.1])
+		gaps.append(width)
+		for k in range(0, gaps.size(), 2):
+			if gaps[k + 1] - gaps[k] > 0.05:
+				_kquad(gaps[k], gaps[k + 1], ground + 0.04, ground + 3.55, 0.025, DESKI_RENDER)
 		kit_joints(0.18, width - 0.18, ground + 3.64, ground + 8.93, 0.68, 10.0, DESKI_TIMBER)
 		kit_casements(cols, [ground + 5.05], 2.37, 1.18, DESKI_FRAME,
 				Color("#6f8793"), Bars.TEE, false)
@@ -793,7 +803,7 @@ func _deski_padel(g: float, footing: float, idx: int) -> void:
 		for k in 6:
 			var v := -5.0 + k * 2.0
 			_lbox(su * 10.1, v, 0.035, 0.035, g, g + 4.0, DESKI_FRAME, M_STONE)
-			if k % 2 == 1:
+			if k == 1 or k == 3:
 				_lbox(su * 10.12, v + 0.55, 0.012, 0.05, g + 0.5, g + 2.6, glint, M_STONE)
 		_lbox(su * 10.1, 0.0, 0.05, 5.25, g + 2.96, g + 3.04, DESKI_FRAME, M_STONE)
 		for y: float in [3.5, 4.0]:
