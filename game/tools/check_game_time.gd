@@ -244,6 +244,12 @@ func _solar_motion() -> void:
 	var end := _angles(t._look_for(t._solar_at(t.now_utc() + tick * t.speed)))
 	var frames := 64
 	var hold := rad_to_deg(t.hold_angle())
+	var map_size := t.shadow_map_size
+	for size: int in [1024, 2048, 4096, 8192]:
+		t.shadow_map_size = size
+		_expect(rad_to_deg(t.hold_angle()) <= TimeOfDay.SUN_HOLD_MAX_DEG + 0.0001,
+				"the sun's hold on a %d map lets a shadow edge hop more than the ceiling" % size)
+	t.shadow_map_size = map_size
 	var frame_motion := start.distance_to(end) / frames
 	var moved := 0
 	var biggest_step := 0.0

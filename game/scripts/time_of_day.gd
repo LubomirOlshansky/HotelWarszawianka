@@ -53,6 +53,10 @@ const LIVE_PITCH := Vector2(20.0, 55.0)
 ## shadows twitch: 1 texel twitched ~6 times a second at the 30x clock; 4 is ~1.5 a second, the
 ## mean shimmer 4.3x under a per-frame turn, and a shadow edge still steps under a screen pixel.
 const SUN_HOLD_TEXELS := 4.0
+## The hold's ceiling in degrees (4 texels of Ultra's 4096 map). A shadow edge hops by the angle,
+## not the texel count, so the coarse 1024 and 2048 maps (Medium, High) turn after one or two of
+## their texels instead of four: 0.45 degrees on Medium's hard map would be a visible hop.
+const SUN_HOLD_MAX_DEG := 0.112
 ## Loop MW-3 (vision.md 4.5): the Dawn look is Dusk's palette with the sun in the east-north-east
 ## (azimuth 67.5 degrees: yaw = 180 - azimuth, as in Live), no new shader.
 const DAWN_SUN_YAW := 112.5
@@ -656,7 +660,7 @@ func _turn_sun() -> void:
 
 ## The angle (radians) the sun may lag its interpolated direction before `_turn_sun` turns it.
 func hold_angle() -> float:
-	return SUN_HOLD_TEXELS * 2.0 / float(maxi(shadow_map_size, 1024))
+	return minf(SUN_HOLD_TEXELS * 2.0 / float(maxi(shadow_map_size, 1024)), deg_to_rad(SUN_HOLD_MAX_DEG))
 
 
 func _look_for(sp: Vector2) -> Dictionary:
