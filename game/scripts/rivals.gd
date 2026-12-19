@@ -1152,7 +1152,7 @@ func _run_tick(dt: float) -> void:
 			_track(dt)
 			if state == State.RACE:
 				_route_tick(dt)
-				if final_on:
+				if final_on or (_racer != null and not _racer.no_cut.is_empty()):
 					_plan_tick()
 
 

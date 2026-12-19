@@ -56,6 +56,11 @@ sectors/weights.json                   (each sector's nodes, pieces, bytes)
   ways out under 9 m together), ranked by distance to the story lines; `build/pocket_finder.json`,
   `.csv` and, with `--sheet=20`, a contact sheet. A finder, not a gate (its `--selftest` is a small
   synthetic map); the game's own notch walls are `map_builder.gd` `_bridge_pockets`.
+- Race cuts (R0b, 2026-12-13): `game/data/race_cuts.json` carries a fingerprint of the
+  centrum.json inputs it was classified against (graph edges, footways, pedestrian zones, plazas,
+  kerbs and kerb drops, steps). A re-bake that changes any of them fails `check_race_cuts` as
+  stale until `python3 -I tools/race_cuts.py --classify` is re-run on top (intended: a cut must
+  never be trusted against footways it was not checked on). Map-bake PRs add that step.
 
 ### 1b. A landmark from Blender (trial, 2026-11-13: the Palace only)
 
