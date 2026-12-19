@@ -5,11 +5,18 @@ render_mode diffuse_lambert, specular_schlick_ggx;
 
 uniform vec3 turf : source_color = vec3(0.07, 0.29, 0.52);
 uniform vec3 line : source_color = vec3(0.93, 0.95, 0.92);
-uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
+// Anisotropic with clamp, wrapped by hand (`tile`): Godot 4.7.2 gives the anisotropic repeat sampler
+// slot 17 of the fragment stage, and the iPhone 11's GPU (A13, no argument buffers) has 16, so a
+// repeat_enable here made Metal reject the court's pipelines (black court, 2026-12-18).
+uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_disable;
 varying vec2 at;
 
 void vertex() {
 	at = VERTEX.xz;
+}
+
+vec3 tile(vec2 uv) {
+	return textureGrad(grain, fract(uv), dFdx(uv), dFdy(uv)).rgb;
 }
 
 float stripe(float d, float half_width) {
@@ -18,14 +25,14 @@ float stripe(float d, float half_width) {
 }
 
 void fragment() {
-	vec3 fine = texture(grain, at * 0.42).rgb;
-	vec3 wide = texture(grain, at * 0.11 + 0.37).rgb;
+	vec3 fine = tile(at * 0.42);
+	vec3 wide = tile(at * 0.11 + 0.37);
 	float near = 1.0 - smoothstep(0.01, 0.06, fwidth(at.y));
 	float patches = mix(0.72, 1.12, wide.g);
 	float fibre = mix(1.0, mix(0.5, 1.5, fine.r), 0.5 + 0.5 * near);
 	vec3 c = turf * patches * fibre;
 	// Single grains of sand catch the light close to the camera.
-	float sand = smoothstep(0.80, 0.92, texture(grain, at * 1.7 + 0.11).b);
+	float sand = smoothstep(0.80, 0.92, tile(at * 1.7 + 0.11).b);
 	c = mix(c, vec3(0.42, 0.52, 0.56), sand * 0.35 * near);
 	// Service lines, and the centre line that runs 20 cm past them.
 	float l = stripe(abs(at.y) - 6.95, 0.025);

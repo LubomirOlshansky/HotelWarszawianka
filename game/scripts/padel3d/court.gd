@@ -233,6 +233,8 @@ func _boards() -> void:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = v.get_texture()
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	# Anisotropic only with clamp: the anisotropic repeat sampler is past the A13's 16 (black court).
+	m.texture_repeat = false
 	m.roughness = 0.6
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var sides := SurfaceTool.new()
@@ -251,14 +253,23 @@ func _boards() -> void:
 		_add_boards(back, m, _backs[i])
 
 
+## One board strip from a to b, the sign once per 3.2 m piece (U 0..1 from b's end, the piece at a cut
+## short): the sign material clamps (anisotropic repeat is past the A13's samplers), so the repeat is
+## in the geometry, not the sampler.
 func _strip(t: SurfaceTool, a: Vector3, b: Vector3) -> void:
 	var up := Vector3(0.0, BOARD_H, 0.0)
 	var n := (b - a).cross(up).normalized()
 	var reps := a.distance_to(b) / (BOARD_H * 16.0)
-	for q: Array in [[a, reps, 1.0], [a + up, reps, 0.0], [b + up, 0.0, 0.0], [a, reps, 1.0], [b + up, 0.0, 0.0], [b, 0.0, 1.0]]:
-		t.set_normal(n)
-		t.set_uv(Vector2(q[1], q[2]))
-		t.add_vertex(q[0])
+	var u := 0.0
+	while u < reps - 0.001:
+		var w := minf(1.0, reps - u)
+		var p := b.lerp(a, u / reps)
+		var q := b.lerp(a, (u + w) / reps)
+		for v: Array in [[q, w, 1.0], [q + up, w, 0.0], [p + up, 0.0, 0.0], [q, w, 1.0], [p + up, 0.0, 0.0], [p, 0.0, 1.0]]:
+			t.set_normal(n)
+			t.set_uv(Vector2(v[1], v[2]))
+			t.add_vertex(v[0])
+		u += w
 
 
 func _add_boards(t: SurfaceTool, m: Material, parent: Node3D) -> void:

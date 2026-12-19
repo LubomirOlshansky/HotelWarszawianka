@@ -37,11 +37,11 @@ var log_on := false
 var auto_play := false
 ## The 3D court is on offer (offers_3d, --padel-3d); off: straight to the pixel match.
 var offer_3d := false
-## Settings "Padel 3D" on Auto offers the 3D court from this graphics level up (tiers.gd ULTRA): the
-## phones that run the city below Ultra keep the pixel match alone. It was HIGH (release, 2026-12-18)
-## until the iPhone 11, which runs High, drew the court black (Metal could not build 19 of its
-## pipelines on the A13); back to HIGH once that is fixed and phone row 22zzpadelfont1 passes.
-const AUTO_3D_FROM: int = preload("res://scripts/tiers.gd").ULTRA
+## Settings "Padel 3D" on Auto offers the 3D court from this graphics level up (tiers.gd HIGH): the
+## phones that run the city at Low or Medium keep the pixel match alone (release, 2026-12-18). It was
+## ULTRA for an evening while the iPhone 11 drew the court black (the A13's sampler slots,
+## check_shader_budget.gd `aniso_repeat`).
+const AUTO_3D_FROM: int = preload("res://scripts/tiers.gd").HIGH
 
 
 ## Whether the Pixel/3D choice is offered: `mode` is settings.gd padel_3d (-1 Auto, 0 off, 1 on),

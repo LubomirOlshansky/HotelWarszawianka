@@ -459,6 +459,8 @@ func _heavy_sign(text: String, small: String, size: Vector2, back: Color, ink: C
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = v.get_texture()
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	# Anisotropic only with clamp: the anisotropic repeat sampler is past the A13's 16 (black court).
+	m.texture_repeat = false
 	m.roughness = 0.7
 	var n := MeshInstance3D.new()
 	n.mesh = q
