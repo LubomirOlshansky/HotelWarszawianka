@@ -16,12 +16,13 @@ from classify_ground import (CLASSES, CONFIDENCE, EPS, LABELS, MAP, MIN_AREA, OU
                              read, rectangle, ring_area, ring_key, ring_pairs, score, shape_area, valid_shape,
                              smooth_ring, validate_samples)
 
-# Native bare m² and round 2 classified m², after subtracting holes.
-# Smoothing may change coverage by at most two percentage points per pilot.
+# Native bare m² and classified m², after subtracting holes, measured with map pack 3's LoD2
+# (2026-12-13; the first numbers came from a stale LoD2 pack). Coverage may move by at most two
+# percentage points per pilot.
 COVERAGE = {
-    "konopnickiej": (4071.67, 2817.02),
-    "wojtowska": (10961.32, 9199.21),
-    "praga": (13035.26, 8491.76),
+    "konopnickiej": (4071.67, 2800.94),
+    "wojtowska": (10395.81, 8685.24),
+    "praga": (12893.65, 8301.04),
 }
 MAX_STAIRCASE = 0.05
 
