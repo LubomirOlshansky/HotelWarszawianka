@@ -298,6 +298,7 @@ func _initialize() -> void:
 	_check_aleje_pick_join(marks, map)
 	for key: String in BUDGET:
 		_check_site(marks, map, key)
+	_check_wyzwolenia_piers(marks, map)
 	_check_skins(marks, data)
 	_check_block_overlaps(marks)
 	_check_boats(marks, data)
@@ -3245,3 +3246,78 @@ func _check_skins(marks, data: Dictionary) -> void:
 			_check_card(key, card)
 		print("check_sites: %-12s skin %s, mode %.2f, %s" % [key, (site["skin"]["wall"] as Color).to_html(false),
 				float(site["skin"]["mode"]), "no card" if card.is_empty() else "card"])
+
+
+## The Wyzwolenia arcade's front piers are at street level in front of the recessed ground wall
+## (review 2026-12-19: a car clipped through a pier before it reached the wall). Builds the site
+## and probes its car walls along the same frame the kit draws in: a probe 2 m out in front of
+## each pier's face must hit a wall within 2.15 m (the pier's own footprint), and one into the
+## middle of each opening, down to 20 cm short of the recessed wall, must hit nothing.
+func _check_wyzwolenia_piers(marks, map: Fakes.BuilderMap) -> void:
+	var k := -1
+	for i in marks.sites.size():
+		if marks.sites[i]["key"] == "mdm_wyzwolenia":
+			k = i
+	if k < 0:
+		problems.append("mdm_wyzwolenia: site not found (pier probe)")
+		return
+	var rec := Recorder.new()
+	marks.st = rec
+	marks._pick.resize(map._roof_nx * map._roof_nz * 2)
+	marks._pick.fill(0)
+	marks._id = k + 1
+	var walls0 := map._wall_faces.size()
+	marks._run(&"_build_mdm_wyzwolenia", [marks.sites[k]])
+	marks._id = 0
+	var segs: Array[PackedVector2Array] = []
+	var faces := map._wall_faces
+	for i in range(walls0, faces.size() - 5, 6):
+		segs.append(PackedVector2Array([Vector2(faces[i].x, faces[i].z), Vector2(faces[i + 1].x, faces[i + 1].z)]))
+	var consts: Dictionary = (load("res://scripts/landmarks/srodmiescie.gd") as GDScript).get_script_constant_map()
+	var wings: Dictionary = consts["WYZW_WINGS"]
+	var depth: float = consts["WYZW_ARCADE_D"]
+	var probed := 0
+	for name: String in wings:
+		var cfg: Dictionary = wings[name]
+		var ring := PackedVector2Array(cfg["ring"])
+		var ti: int = cfg["throat"]
+		var a := ring[ti]
+		var b := ring[(ti + 1) % ring.size()]
+		var dir := (b - a).normalized()
+		var left := Vector2(-dir.y, dir.x)
+		# The wing's outward side of the throat edge: away from the ring's centre.
+		var c := Vector2.ZERO
+		for p in ring:
+			c += p
+		c /= ring.size()
+		var out := left if left.dot((a + b) * 0.5 - c) > 0.0 else -left
+		var o := a
+		var u := dir
+		if left.dot(out) < 0.0:
+			o = b
+			u = -dir
+		var tw := a.distance_to(b)
+		var piers: Array[Vector4] = marks.kit_arcade_piers(0.35, tw - 0.35, 3, depth, 0.90)
+		for j in piers.size():
+			var uc := (piers[j].x + piers[j].y) * 0.5
+			if _probe_walls(segs, o + u * uc + out * 2.0, o + u * uc - out * 0.2) > 2.15:
+				problems.append("mdm_wyzwolenia %s: no car wall at front pier %d (a car clips through it)" % [name, j])
+			probed += 1
+			if j + 1 < piers.size():
+				var oc := (piers[j].y + piers[j + 1].x) * 0.5
+				var gap := _probe_walls(segs, o + u * oc + out * 2.0, o + u * oc - out * (depth - 0.2))
+				if gap < INF:
+					problems.append("mdm_wyzwolenia %s: a car wall blocks arcade opening %d (%.2f m from the front)" % [name, j, gap])
+	if probed == 0:
+		problems.append("mdm_wyzwolenia: the pier probe found no arcade")
+	print("check_sites: mdm_wyzwolenia piers: %d probed" % probed)
+
+
+## Distance along from -> to to the first wall segment crossed (INF when none).
+func _probe_walls(segs: Array[PackedVector2Array], from: Vector2, to: Vector2) -> float:
+	var best := INF
+	for sg in segs:
+		var hit: Variant = Geometry2D.segment_intersects_segment(from, to, sg[0], sg[1])
+		if hit != null:
+			best = minf(best, from.distance_to(hit as Vector2))
+	return best

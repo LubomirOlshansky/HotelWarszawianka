@@ -4,10 +4,11 @@ extends "res://scripts/place.gd"
 ##     Hotel MDM's SW/W corner per ZTXz_h135/h180 and mdm_h090/h135/h180): dark-green dado and
 ##     framing, warm-lit pub windows (LIT_WINDOW), green-and-white striped sloped awning with
 ##     valance, pale flat roof deck, under-awning warm bulbs (LIT_SIGN) and a solid collider.
-##  2. Plac Konstytucji central car park, east parking pocket and Hotel MDM forecourt bays:
-##     warm granite-paver bay pads, crisp white painted bay dividers, low cylindrical stone
-##     bollards along the central island kerbs, two parking meters (parkomaty), and ~60 varied
-##     pushable parked cars through `SoftThings.add_parked`.
+##  2. The east parking pocket and the Hotel MDM forecourt bays (the central island is the baked
+##     lot way/5477501: its bays and cars are the lot bake's, the place adds none there): warm
+##     granite-paver bay pads, white painted dividers and varied pushable parked cars through
+##     `SoftThings.add_parked`; low stone bollards along the central island kerbs and two
+##     parking meters (parkomaty).
 ## Poured static geometry joins the sector's Places mesh (0 own draw calls); parked cars share
 ## one MultiMesh through SoftThings on both runtime and prebuilt city paths.
 
@@ -43,21 +44,12 @@ const PAVILION_WINGS := [
 ]
 
 ## Parking bay rows: [p0, p1, step, off_normal, count, car_mask_seed, draw_pad].
-## Every bay is verified clear of all main carriageways, service aisles (road 744/2824/2825/287),
-## tram tracks, candelabra plinths, buildings and existing baked parked cars.
+## ONE layout owner (review 2026-12-19): the central island is the baked lot way/5477501, whose
+## bays, paint and cars come from tools/bake_lots.py, so the place draws nothing there. The place
+## owns only what lies outside every baked lot: the east car park pocket and the Hotel MDM
+## forecourt. Every bay is clear of carriageways, tram tracks, candelabra plinths and buildings;
+## check_place_scripts.gd tests the rows against lots.json and the final baked cars.
 const BAY_ROWS := [
-	# Central island east-north long row (facing west onto aisle road[744])
-	[Vector2(-554.0, 1237.3), Vector2(-538.4, 1281.0), 2.65, 4.9, 18, 11, true],
-	# Central island east-mid bays (south of existing cars at z=1291..1303)
-	[Vector2(-532.9, 1307.6), Vector2(-532.4, 1313.0), 2.65, 4.9, 3, 29, true],
-	# Central island west row (z=1291..1321, facing east onto aisle road[744])
-	[Vector2(-535.6, 1291.2), Vector2(-532.7, 1320.6), 2.65, -4.9, 12, 47, true],
-	# Central island middle-east back-to-back rows (between road[2824] and road[2825])
-	[Vector2(-529.0, 1321.6), Vector2(-515.0, 1316.7), 2.65, -4.9, 6, 61, true],
-	[Vector2(-527.0, 1337.9), Vector2(-511.0, 1332.4), 2.65, 4.9, 6, 73, true],
-	# Central island south pockets (north of west and centre candelabras, ZTXz_h090/h135)
-	[Vector2(-526.0, 1337.5), Vector2(-516.8, 1334.3), 2.65, -4.9, 4, 83, true],
-	[Vector2(-544.5, 1344.3), Vector2(-533.0, 1340.1), 2.65, -4.9, 5, 97, true],
 	# East car park pocket (south of east_square and flanking service loop road[287])
 	[Vector2(-465.5, 1296.8), Vector2(-450.5, 1291.3), 2.65, -3.5, 6, 109, true],
 	[Vector2(-469.2, 1321.2), Vector2(-464.5, 1334.0), 2.65, 5.6, 5, 127, true],
@@ -66,8 +58,9 @@ const BAY_ROWS := [
 	[Vector2(-534.0, 1390.5), Vector2(-522.0, 1386.0), 3.0, 2.5, 4, 151, false],
 ]
 
-## Painted-only bay block under the existing baked cars on the central island (z=1290..1304).
-const EXISTING_BAY_ROW := [Vector2(-535.3, 1290.6), Vector2(-533.2, 1303.8), 2.65, 4.9, 6]
+## Bays left empty by seed: [seed] -> bay indexes. The first bay of the 139 row would stand on a
+## baked car of the east pocket ((-472.10, 1329.20) after the lot edits).
+const BAY_SKIP := {139: [0]}
 
 ## Chunky cylindrical stone bollards along the central island's west & south kerbs (ZTXz_h045..h180).
 const BOLLARD_SPANS := [
@@ -107,10 +100,6 @@ func build() -> void:
 		var draw_pad: bool = bool(row[6])
 		_build_bay_row(st, car_spots, car_paints, p0, p1, step, off_n, n_bays, seed_k, draw_pad, paint_idx)
 		paint_idx += n_bays
-
-	# Painted bay lines under the already-baked cars on the central island.
-	_build_bay_paint_only(st, EXISTING_BAY_ROW[0], EXISTING_BAY_ROW[1],
-			float(EXISTING_BAY_ROW[2]), float(EXISTING_BAY_ROW[3]), int(EXISTING_BAY_ROW[4]))
 
 	# 3. Chunky low stone bollards & parking meters on the central island.
 	for span: Array in BOLLARD_SPANS:
@@ -211,6 +200,9 @@ func _add_collider(faces: PackedVector3Array) -> void:
 	var cs := CollisionShape3D.new()
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
+	# The wings' walls are wound one way each (one wing's outside is the back of its faces), so both
+	# sides collide: a car nose cannot go through from the wrong side.
+	shape.backface_collision = true
 	cs.shape = shape
 	body.add_child(cs)
 	part(body)
@@ -258,7 +250,7 @@ func _build_bay_row(st: SurfaceTool, car_spots: Array[Transform3D], car_paints: 
 	var yaw := atan2(-face.x, -face.y)
 	for k in n_bays:
 		# Deterministic realistic gaps (~1 in 5 bays open).
-		if (seed_k + k * 7) % 5 == 0:
+		if (seed_k + k * 7) % 5 == 0 or (BAY_SKIP.get(seed_k, []) as Array).has(k):
 			continue
 		var s := float(k) * step
 		var c := p0 + t * s + n * off_n
@@ -266,31 +258,6 @@ func _build_bay_row(st: SurfaceTool, car_spots: Array[Transform3D], car_paints: 
 		var gy: float = map.terrain_height(c.x, c.y)
 		car_spots.append(Transform3D(Basis(Vector3.UP, cyaw), Vector3(c.x, gy, c.y)))
 		car_paints.append(CAR_PAINTS[(paint_offset + k * 3 + seed_k) % CAR_PAINTS.size()])
-
-
-func _build_bay_paint_only(st: SurfaceTool, p0: Vector2, p1: Vector2, step: float, off_n: float, n_bays: int) -> void:
-	var diff := p1 - p0
-	var length := diff.length()
-	if length < 0.5:
-		return
-	var t := diff / length
-	var n := Vector2(t.y, -t.x)
-	var bay_d := 4.8
-	var sgn := 1.0 if off_n >= 0.0 else -1.0
-	var front_off := off_n - sgn * (bay_d * 0.5)
-	var back_off := off_n + sgn * (bay_d * 0.5)
-	var row_len := float(n_bays) * step
-	var start_s := -step * 0.5
-	_ground_quad(st,
-			p0 + t * (start_s - 0.25) + n * front_off,
-			p0 + t * (start_s + row_len + 0.25) + n * front_off,
-			p0 + t * (start_s + row_len + 0.25) + n * (back_off + sgn * 0.25),
-			p0 + t * (start_s - 0.25) + n * (back_off + sgn * 0.25),
-			0.025, PAVER_PAD)
-	_paint_strip(st, p0 + t * start_s + n * back_off, p0 + t * (start_s + row_len) + n * back_off, 0.12, 0.055, BAY_PAINT)
-	for i in n_bays + 1:
-		var s := start_s + float(i) * step
-		_paint_strip(st, p0 + t * s + n * front_off, p0 + t * s + n * (back_off - sgn * 0.07), 0.12, 0.055, BAY_PAINT)
 
 
 func _add_stone_bollard(st: SurfaceTool, at: Vector2) -> void:
