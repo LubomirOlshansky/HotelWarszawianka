@@ -87,6 +87,8 @@ const DUCKS := {
 	# Floor 45's office-chair race (chair_match.gd, chair-race.md 13.2 F): the pub's values, the station a
 	# bed under the kicks, the crowd and the lift's ding.
 	"chairs": ["radio", -18.0, 0.6, 1.5],
+	# Circle Back's floor 38 (chair3d/floor.gd): its own music plays, the radio is off.
+	"chairs3d": ["radio", -60.0, 0.3, 1.5],
 	# Fix 4 (2026-12-10, F: the city, the engine and the radio played under Kemal's tasting): a scene
 	# holds the world (`scene_hold`: a kebab stand's counter, the Palm tasting, Kemal's window, the
 	# padel court) and these four fade it out together: the radio, then the engine, tyres, rotor,
@@ -594,6 +596,24 @@ static func world_hold(on: bool) -> void:
 		var i := AudioServer.get_bus_index(bus)
 		if i >= 0:
 			AudioServer.set_bus_mute(i, on or user_db[str(bus)] <= linear_to_db(0.001) + 0.01)
+
+
+## A bus of a scene's own (the 3D padel court's: one a side of the court, the hall's echo), sending
+## to `to` with `effects` on it; `drop_scene_bus` takes it away again when the scene ends.
+static func add_scene_bus(called: StringName, to: StringName, effects: Array[AudioEffect] = []) -> void:
+	drop_scene_bus(called)
+	AudioServer.add_bus()
+	var i := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(i, called)
+	AudioServer.set_bus_send(i, to)
+	for e in effects:
+		AudioServer.add_bus_effect(i, e)
+
+
+static func drop_scene_bus(called: StringName) -> void:
+	var i := AudioServer.get_bus_index(called)
+	if i > 0 and not BUSES.has(String(called)):
+		AudioServer.remove_bus(i)
 
 
 static func set_levels(master: float, music: float, effects: float) -> void:

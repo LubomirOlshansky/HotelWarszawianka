@@ -53,6 +53,13 @@ enum {FREE, QUEST, CHASE, FOCUS}
 enum {AMBIENT, RADIO, INFO, QUEST_LINE, ALERT}
 enum {SHOW, DEFER, DROP}
 
+## Who placed a call: a friend's call by its own clock (AUTO), a story re-ring (RETRY), one the
+## player asked for (PLAYER), or the 112 dispatcher's line (LINE). Only AUTO changes the refusal
+## streak (`declines`): the dispatcher's calls space the next call, but an unanswered one is not the
+## player turning a friend down (release gate 19 Dec: hands-off, two unanswered dispatcher calls
+## grew the gap to 600 s and no friend rang in 15 minutes; tools/verify.sh `calls-soak`).
+enum CallOrigin { AUTO, RETRY, PLAYER, LINE }
+
 const CONTEXT_NAMES := ["free", "quest", "chase", "focus"]
 const PRIORITY_NAMES := ["ambient", "radio", "info", "quest", "alert"]
 const CHANNELS := ["ticker", "toast", "note", "find", "bubble", "panel", "coach", "call"]
@@ -179,6 +186,7 @@ var _done_at := -INF
 var _card_at := -INF
 ## A call's card is up and not answered or turned down yet (`call_closed`).
 var _call_open := false
+var _call_origin := CallOrigin.AUTO
 ## Calls turned down or rung out in a row (`gap_now`); an answered one resets it.
 var declines := 0
 var calls := 0
@@ -475,11 +483,18 @@ func _update_attention() -> void:
 				_missed(q)
 
 
-## An automatic caller with its own spacing (the opening) still needs a free reading slot.
+## Reading admission combines the opening's single slot with the current caption budget.
 func attention_ok() -> bool:
 	if _exclusive_opening() and (_decision_up or not _active.is_empty()):
 		return false
 	return attention == STOPPED or spent + _reserved < int(BUDGET[attention])
+
+
+## A ringing card waits for free play outside the opening holds and live turns. Callers own
+## their pacing and ground rules, and the caption budget stays available for reading decisions.
+func ring_ok() -> bool:
+	return context == FREE and not nav_turn_waiting() and not _decision_up \
+			and not _opening_receipt and not guided and _control_s >= OPENING_CONTROL_S
 
 
 ## Status meters and navigation stay visible. A competing caption takes the explanatory line.
@@ -522,9 +537,12 @@ static func moving_time(words: int) -> float:
 	return maxf(2.5, 0.5 + words / 3.5) * Access.text_scale
 
 
-## Persistent instructions have no reading timeout. Their owner retires them on success.
+## Objectives normally stay up until their owner retires them. A timed objective keeps its
+## renderer's remaining display time if a higher-priority caption interrupts it.
 static func hold(q: Dictionary, parked: float, fades: float) -> float:
-	if q.persistent:
+	if q.has("reading_left"):
+		return float(q.reading_left)
+	if q.persistent and not q.get("resume_reading", false):
 		return INF
 	return moving_time(q.words) + fades if q.moving else parked
 
@@ -563,7 +581,7 @@ func request(req: Dictionary) -> int:
 	_sync_opening_decision()
 	var channel: String = req.get("channel", "")
 	if channel == "call":
-		return SHOW if attention_ok() and offer_ok() and clock - _call_at >= gap_now() else DEFER
+		return SHOW if ring_ok() and offer_ok() and clock - _call_at >= gap_now() else DEFER
 	if not EXPIRY.has(channel):
 		push_warning("messages.gd: unknown caption channel " + channel)
 		return DROP
@@ -1023,24 +1041,25 @@ func gap_now() -> float:
 	return maxf(CALL_GAP, minf(DECLINE_MAX, DECLINE_GAP * float(declines)))
 
 
-## A call rang just now (any caller). `card`: its card waits for an answer (`call_closed`); the
-## rescue line's pill (false) counts from its ring.
-func call_rang(card := true) -> void:
+## A call rang just now. Its origin remains attached until the card closes.
+## The rescue line's pill (card false) counts from its ring.
+func call_rang(card := true, origin := CallOrigin.AUTO) -> void:
+	_call_origin = origin
 	_call_at = clock
 	_card_at = clock
 	_call_open = card
 	calls += 1
 
 
-## The call's card went: answered (the gap again, the no's forgotten) or not (turned down, rung
-## out, taken away: the next call waits longer). The gap counts from now.
+## Closing a call starts the gap. Only an ordinary automatic call changes the refusal streak.
 func call_closed(answered: bool) -> void:
 	if not _call_open:
 		return
 	_call_open = false
 	_call_at = clock
 	_card_at = clock
-	declines = 0 if answered else declines + 1
+	if _call_origin == CallOrigin.AUTO:
+		declines = 0 if answered else declines + 1
 
 
 ## Displacement still observes card spacing, without recording a decline.
@@ -1069,6 +1088,15 @@ func finished() -> void:
 ## The quiet time after a finish is on: no offer comes by itself for CALL_QUIET s after a run ended.
 func quiet() -> bool:
 	return clock - _done_at < CALL_QUIET
+
+
+## A line can still be waiting for placement or finishing its visible reading time.
+func has_request(id: String) -> bool:
+	for list: Array[Dictionary] in [_active, _queue]:
+		for q: Dictionary in list:
+			if q.id == id:
+				return true
+	return false
 
 
 func queued(channel := "") -> int:
