@@ -528,6 +528,12 @@ func retarget(junction: int, most := INF, send := true) -> void:
 		r.after = PackedFloat32Array()
 		r.refresh_leg = -1
 		r.distance_search = null
+		if r.d != null:
+			# A cut refusal's road-only spell ends with the leg it was for: nothing would clear
+			# it once refresh_leg is gone (_refresh_cut_step skips it), and the racer would drive
+			# roads only for the rest of the race (audit, #1573).
+			r.d.cut_pending = false
+			r.d.cut_road_edge = -1
 	if not send:
 		return
 	for r in racers:

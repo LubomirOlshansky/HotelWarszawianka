@@ -416,6 +416,32 @@ func _check_cut_clearance(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		traffic.remove(d)
 		traffic.walker_index.clear(group)
 
+	# A retarget in the middle of a refusal's road-only spell ends it (it is for the old leg).
+	var again := RaceSession.new()
+	again.setup(g, traffic, planner, cuts)
+	again.course(PackedInt32Array([g.e_b[edges.y], g.e_b[edges.y]]))
+	var rd := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), edges.x, 0, g.e_s1[edges.x] - 6.0)
+	rd.v = 8.0
+	var rr := again.add(rd, "Crossing fixture", profile, Vector2.ONE, {"cuts_of": {"cuts": 1.0}, "plan": true})
+	again.prepare()
+	again.start(rr)
+	if rd.on_cut:
+		var spot := _walker_on_cut(traffic, rd, pair, crossing)
+		traffic.walker_index.add(group, Vector3(spot.x, 0.0, spot.y))
+		traffic._drive(rd, 1.0 / 60.0)
+		traffic.walker_index.clear(group)
+		if not rd.cut_pending:
+			problems.append("R0b retarget: the occupied cut was not refused")
+		again.retarget(g.e_b[edges.y])
+		if rd.cut_pending or rd.cut_road_edge >= 0 or rr.refresh_leg >= 0:
+			problems.append("R0b retarget: the racer stayed on roads only after a retarget")
+		elif not again._refresh_cut_step():
+			problems.append("R0b retarget: a cut refresh was left half done after a retarget")
+	else:
+		problems.append("R0b retarget: the fixture's open cut was not chosen")
+	again.end()
+	traffic.remove(rd)
+
 	var clear_race := RaceSession.new()
 	clear_race.setup(g, traffic, planner, cuts)
 	clear_race.course(PackedInt32Array([g.e_b[edges.y]]))
