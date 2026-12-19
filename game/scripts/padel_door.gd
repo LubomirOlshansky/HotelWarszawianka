@@ -1,0 +1,388 @@
+extends Node
+## The way onto a padel court and back: owns the choice between the pixel match (padel_match.gd) and the
+## 3D one (padel3d/match3d.gd), and hands either one's end to main.gd in the same words, so
+## trend_job.gd pays and saves the same way for both. The 3D court is loaded when it is chosen and
+## freed when the player leaves; a player who stays with the pixels never loads any of it.
+##
+## Saved under its own key (KEY), away from the games of an open match (`padel_games`,
+## `palety_games`, trend_job.gd): the mode last played, the 3D match's settings and records, and the
+## open 3D match of each court. A save without it is a pixel player's.
+
+signal done(games_us: int, games_them: int, stats: Dictionary)
+## The court covers the screen (true: the city need not be drawn) or the city shows again.
+signal covered(on: bool)
+
+const PadelMatch := preload("res://scripts/padel_match.gd")
+const Pick := preload("res://scripts/padel_pick.gd")
+const Sfx := preload("res://scripts/sfx.gd")
+const Lang := preload("res://scripts/lang.gd")
+const COURT3D := "res://scripts/padel3d/match3d.gd"
+const Art := preload("res://scripts/threaded_art.gd")
+## What the 3D court loads, each on a worker thread (threaded_art.gd: Godot 4.7.2's main-thread scene load
+## can deadlock on the phone): the court's script with everything it preloads (the crowd, the leaves), then
+## the four athletes. The script itself is never loaded before the player picks 3D.
+const ART_3D: PackedStringArray = [COURT3D, "res://art/padel3d/athletes/alex.glb", "res://art/padel3d/athletes/ines.glb",
+	"res://art/padel3d/athletes/leo.glb", "res://art/padel3d/athletes/mia.glb"]
+const KEY := "padel3d"
+## Never paid and never a loss, however they end.
+const PRACTICE: Array[StringName] = [&"practice", &"target", &"training", &"lesson"]
+## The modes whose games can be picked up again after the app was closed in the middle.
+const RESUMES: Array[StringName] = [&"story", &"quick", &"full"]
+
+var inside := false
+var hud: Node
+var radio: Node
+var wallet: Node
+var log_on := false
+var auto_play := false
+## The 3D court is on offer (offers_3d, --padel-3d); off: straight to the pixel match.
+var offer_3d := false
+## Settings "Padel 3D" on Auto offers the 3D court from this graphics level up (tiers.gd HIGH): the
+## phones that run the city at Low or Medium keep the pixel match alone (release, 2026-12-18). It was
+## ULTRA for an evening while the iPhone 11 drew the court black (the A13's sampler slots,
+## check_shader_budget.gd `aniso_repeat`).
+const AUTO_3D_FROM: int = preload("res://scripts/tiers.gd").HIGH
+
+
+## Whether the Pixel/3D choice is offered: `mode` is settings.gd padel_3d (-1 Auto, 0 off, 1 on),
+## `quality` the graphics level the city runs at.
+static func offers_3d(mode: int, quality: int) -> bool:
+	return mode == 1 or (mode < 0 and quality >= AUTO_3D_FROM)
+## The graphics level the city runs at (tiers.gd).
+var quality := 2
+## Straight to the 3D court without asking (--padel-match with --padel-3d).
+var straight_3d := false
+## --padel-reel: no menus, lesson, intro or HUD; the bots play (a clean frame for shooting a Reel).
+var reel := false
+## --padel-bench=S (with --padel-match --padel-3d): S seconds of 3D play are timed, then one line
+## "padel3d bench: ..." (frame rate, 1 % low, draws, memory) and the game quits. For the phones.
+var bench := 0.0
+## The run's dev flags (dev_flags.gd, untyped: it preloads main.gd), or null in the checks: the door reads
+## its own test flags at each visit (--padel-bench, --padel-reel, --padel-cycles).
+var flags: Variant
+## --padel-cycles=N: the enter/leave test runs N visits (`_cycles`) before the one `done`.
+var cycles := 0
+var _cycling := false
+var _frames: PackedFloat32Array = []
+var _draws: PackedInt32Array = []
+
+var pixel: PadelMatch
+var court: CanvasLayer
+var pick: Pick
+var _info := {}
+## The visit's first finished 3D match: [ours, theirs, stats]. It is the one that counts.
+var _booked: Array = []
+var _begun := false
+var _mode: StringName = &""
+var _resuming := false
+## Counts visits: a court still loading for a visit that was backed out of never opens in a later one.
+var _visit := 0
+
+
+func enter(info: Dictionary) -> void:
+	if inside:
+		return
+	if flags != null:
+		bench = flags.padel_bench
+		reel = flags.padel_reel
+		cycles = flags.padel_cycles
+	if cycles > 0 and not _cycling:
+		_cycles(info)
+		return
+	inside = true
+	_visit += 1
+	_info = info
+	_booked = []
+	_begun = false
+	var open: Dictionary = _saved().get(_open_key(), {})
+	if not offer_3d:
+		_play_pixel()
+	elif straight_3d:
+		_play_3d({})
+	elif info.has("games"):
+		# An open match goes on in the mode it was played in; one saved before there was a choice is pixel.
+		if bool(info.get("story", false)) and not open.is_empty():
+			_play_3d(open)
+		else:
+			_play_pixel()
+	elif not bool(info.get("story", false)) and not open.is_empty():
+		_play_3d(open)
+	elif auto_play:
+		_play_pixel()
+	else:
+		_ask()
+
+
+func _ask() -> void:
+	pick = Pick.new()
+	pick.venue = _venue()
+	pick.last = StringName(str(_saved().get("play", "pixel")))
+	pick.picked.connect(_on_picked)
+	pick.cancelled.connect(_on_cancel)
+	add_child(pick)
+
+
+## Back on the pick, before the choice or while the 3D court loads: out, nothing played.
+func _on_cancel() -> void:
+	_end(0, 0, {"quit": true, "cancelled": true})
+
+
+func _on_picked(mode: StringName) -> void:
+	_save("play", str(mode))
+	if mode == &"3d":
+		_play_3d({})
+	else:
+		_drop_pick()
+		_play_pixel()
+
+
+func _play_pixel() -> void:
+	if pixel == null:
+		pixel = PadelMatch.new()
+		pixel.name = "PadelMatch"
+		pixel.hud = hud
+		pixel.radio = radio
+		add_child(pixel)
+		pixel.done.connect(_end)
+	pixel.log_on = log_on
+	pixel.auto_play = auto_play
+	_save(_open_key(), null)
+	pixel.enter(_info)
+	covered.emit(true)
+
+
+func _play_3d(open: Dictionary) -> void:
+	if pick == null:
+		pick = Pick.new()
+		pick.venue = _venue()
+		add_child(pick)
+	pick.wait_for_court()
+	if not pick.cancelled.is_connected(_on_cancel):
+		pick.cancelled.connect(_on_cancel)
+	Sfx.duck("padel")
+	Sfx.scene_hold("padel", true)
+	covered.emit(true)
+	# The art loads on worker threads while the pick's words are up (the first visit only; then it is held).
+	Art.request(ART_3D)
+	var visit := _visit
+	await get_tree().process_frame
+	while not Art.ready(ART_3D):
+		Art.poll(ART_3D)
+		await get_tree().process_frame
+		if not inside or visit != _visit:
+			return
+	if not inside or visit != _visit:
+		return
+	var script := Art.take(COURT3D) as GDScript
+	if script == null or not script.can_instantiate():
+		push_error("padel: the 3D court did not load")
+		_end(0, 0, {"quit": true, "cancelled": true, "broken": true})
+		return
+	var kept := _saved()
+	var story := bool(_info.get("story", false))
+	var first: Dictionary = {"menus": not story and bench <= 0.0 and not reel, "reel": reel, "story": story, "fixed_venue": true, "indoor": _info.get("indoor", false),
+		"quality": quality, "seed": int(_info.get("seed", 1)), "auto_play": auto_play, "level": int(open.get("level", 0)),
+		"settings": kept.get("settings", {}), "streaks": kept.get("streaks", [0, 0, 0]), "best_target": int(kept.get("best", 0))}
+	if story:
+		var them: Array = _info["rivals"]
+		first.merge({"mode": &"story", "partner": _info["partner"], "names_us": "%s / %s" % [Lang.pick("Ty", "You"), _info["partner"]],
+				"names_them": "%s / %s" % them, "players": ["alex", "kuba", "prezes", "zbyszek"]})
+	if not open.is_empty():
+		first["resume"] = {"mode": str(open["mode"]), "games": _info.get("games", open.get("games", [0, 0])), "sets": open.get("sets", [0, 0]),
+			"served": open.get("served", -1), "ends": open.get("ends", 0), "tally": open.get("tally", {})}
+	_resuming = not open.is_empty()
+	court = script.new()
+	court.name = "Padel3D"
+	court.connect("began", _on_began)
+	court.connect("game", _on_game)
+	court.connect("finished", _on_finished)
+	court.connect("keep", _on_keep)
+	court.connect("done", func(_us: int, _them: int, _stats: Dictionary) -> void: _leave_3d())
+	add_child(court)
+	court.call("enter", first)
+	_drop_pick()
+	if log_on:
+		print("padel3d: in, %s, %s%s" % [_venue(), "story" if story else "free play", "" if open.is_empty() else ", resumed"])
+
+
+func _on_began(mode: StringName, _level: int) -> void:
+	_mode = mode
+	_begun = _begun or not mode in PRACTICE
+	# A match picked up again stays marked as open until its next game or its end.
+	if not _resuming:
+		_save(_open_key(), null)
+	_resuming = false
+
+
+## A game ended and the match goes on: kept, so a match the phone closed comes back here.
+func _on_game(state: Dictionary) -> void:
+	if not StringName(str(state["mode"])) in RESUMES or not _booked.is_empty():
+		return
+	_save(_open_key(), state)
+	if state["mode"] == "story":
+		_tell(int(state["games"][0]), int(state["games"][1]))
+
+
+## Only the visit's first match counts; it is written down at once as the decided first-to-two it is
+## worth, so the pay is not lost if the app is closed on the result screen (trend_job.gd settles it).
+func _on_finished(us: int, them: int, stats: Dictionary) -> void:
+	_save(_open_key(), null)
+	if not _booked.is_empty() or _mode in PRACTICE:
+		return
+	_booked = [us, them, stats]
+	_tell(us, them)
+
+
+func _on_keep(key: String, value: Variant) -> void:
+	match key:
+		"streaks":
+			_save("streaks", value)
+		"best_target":
+			_save("best", value)
+		_:
+			var all: Dictionary = (_saved().get("settings", {}) as Dictionary).duplicate()
+			all[key] = value
+			_save("settings", all)
+
+
+func _leave_3d() -> void:
+	_save(_open_key(), null)
+	if _booked.is_empty():
+		_end(0, 0, {"quit": true, "cancelled": not _begun})
+	else:
+		_end(int(_booked[0]), int(_booked[1]), _booked[2])
+
+
+func _end(us: int, them: int, stats: Dictionary) -> void:
+	if not inside:
+		return
+	inside = false
+	_drop_pick()
+	if court != null:
+		court.queue_free()
+		court = null
+	Sfx.release("padel")
+	Sfx.scene_hold("padel", false)
+	covered.emit(false)
+	if log_on:
+		print("padel: out %d:%d, %s" % [us, them, stats])
+	if not _cycling:
+		done.emit(us, them, stats)
+
+
+## --padel-cycles=N (the phones' enter/leave test): N visits to the 3D court, the courts in turn. The first
+## is backed out of while the court loads, the second left the frame the court opens, the rest play 4 s
+## and leave by the menu. One `padel cycle:` line a visit (growth counted from the third), then
+## `padel cycles: done` and the one `done` (main.gd quits on it, as after --padel-match).
+func _cycles(info: Dictionary) -> void:
+	_cycling = true
+	var base := [0, 0, 0.0]
+	for i in cycles:
+		var t0 := Time.get_ticks_msec()
+		var d := info.duplicate()
+		d["indoor"] = i % 2 == 1
+		d["seed"] = int(info.get("seed", 1)) + i
+		enter(d)
+		var how := "played"
+		var to_court := -1
+		var worst := 0.0
+		if i == 0:
+			await get_tree().process_frame
+			var loading := court == null and pick != null
+			if loading:
+				pick._back()
+			how = "backed out while loading" if loading else "no load to back out of"
+		else:
+			while court == null and inside and Time.get_ticks_msec() - t0 < 60000:
+				await get_tree().process_frame
+			to_court = Time.get_ticks_msec() - t0
+			if court == null:
+				print("padel cycle: %d FAIL no court in 60 s" % i)
+				break
+			if i == 1:
+				how = "left the frame it opened"
+				court.call("_on_menu", &"leave", {})
+			else:
+				court.call("_begin", &"quick", 0)
+				var played := 0.0
+				while played < 4.0 and court != null:
+					await get_tree().process_frame
+					var dt := get_process_delta_time()
+					played += dt
+					worst = maxf(worst, dt)
+				if court != null:
+					court.call("_on_menu", &"leave", {})
+		for f in 20:
+			await get_tree().process_frame
+		var now := [int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+				Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0]
+		if i == 2:
+			base = now
+		print("padel cycle: %d %s, %s, court in %d ms, worst frame %.0f ms, inside %s, door %d nodes, %d nodes (%+d), %d objects (%+d), orphans %d, static %.0f MB (%+.1f), video %.0f MB" % [
+				i, _venue(), how, to_court, worst * 1000.0, inside, find_children("*", "", true, false).size(), now[0], now[0] - base[0] if i > 2 else 0,
+				now[1], now[1] - base[1] if i > 2 else 0, int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), now[2],
+				now[2] - base[2] if i > 2 else 0.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+	print("padel cycles: done on %s" % OS.get_model_name())
+	_cycling = false
+	done.emit(0, 0, {"quit": true, "cancelled": true})
+
+
+func _drop_pick() -> void:
+	if pick != null:
+		pick.queue_free()
+		pick = null
+
+
+func _tell(us: int, them: int) -> void:
+	var on_game: Callable = _info.get("on_game", Callable())
+	if on_game.is_valid():
+		on_game.call([us, them])
+
+
+func _venue() -> String:
+	return "palety" if _info.get("indoor", false) else "deska"
+
+
+## Each court keeps its own open match, and Kuba's match is apart from a free one on the same court.
+func _open_key() -> String:
+	return "open_%s%s" % [_venue(), "_story" if bool(_info.get("story", false)) else ""]
+
+
+func _saved() -> Dictionary:
+	var v: Variant = wallet.keep.get(KEY) if wallet != null else null
+	return v if v is Dictionary else {}
+
+
+func _save(key: String, value: Variant) -> void:
+	if wallet == null or _saved().get(key) == value:
+		return
+	var all := _saved().duplicate()
+	if value == null:
+		all.erase(key)
+	else:
+		all[key] = value
+	wallet.keep_set(KEY, all)
+
+
+func _process(delta: float) -> void:
+	if bench <= 0.0 or court == null or StringName(court.get("stage")) != &"play":
+		return
+	_frames.append(delta)
+	_draws.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+	var played := 0.0
+	for f in _frames:
+		played += f
+	if played < bench:
+		return
+	var sorted := _frames.duplicate()
+	sorted.sort()
+	var low: float = sorted[mini(sorted.size() - 1, int(sorted.size() * 0.99))]
+	var draws := _draws.duplicate()
+	draws.sort()
+	print("padel3d bench: %s %s quality %d, %d frames in %.0f s, fps %.1f, 1%% low %.1f, worst %.1f ms, draws median %d max %d, static %.0f MB, video %.0f MB" % [
+		OS.get_model_name(), "hall" if bool(_info.get("indoor", false)) else "deska", quality, _frames.size(), played,
+		_frames.size() / played, 1.0 / maxf(low, 0.0001), sorted[-1] * 1000.0, draws[draws.size() / 2], draws[-1],
+		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+	get_viewport().get_texture().get_image().save_png("user://padel3d_bench.png")
+	bench = 0.0
+	get_tree().quit()

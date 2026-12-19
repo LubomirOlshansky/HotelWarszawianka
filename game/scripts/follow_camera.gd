@@ -296,16 +296,30 @@ func widest(view: float, top_down: bool) -> float:
 
 
 ## Godot fits the whole orthographic box to the directional shadow map.
-## Hold its diagonal at the widest, shallowest driving view. The current
-## camera still gets enough depth for the ground, even outside that range.
+## Quantize its diagonal, keeping a spare slice before shrinking so a view near a boundary
+## can grow and shrink without changing the shadow grid. The far plane compensates for changes
+## in view height and still reaches the ground.
+const SHADOW_SPAN_STEP := 8.0
+var _shadow_span := 0.0
+
+
 func shadow_depth(height: float, widest_height: float, aspect: float, pitch: float,
 		distance: float, base_distance: float, clearance: float, driving: bool) -> float:
 	var slope := 1.0 / tan(deg_to_rad(maxf(absf(pitch), 5.0)))
 	var envelope := 1.0 / tan(deg_to_rad(RISE_LOW)) if driving and mode == VIEW_RISING else slope
 	var reach := maxf(base_distance, widest_height * 1.6) + 0.5 * widest_height * envelope + clearance
 	var need := distance + 0.5 * height * slope + clearance
-	var spare := (widest_height * widest_height - height * height) * (aspect * aspect + 1.0)
-	return sqrt(maxf(reach * reach + spare, need * need))
+	var cross_section := aspect * aspect + 1.0
+	var height_sq := height * height * cross_section
+	var span_sq := maxf(reach * reach + widest_height * widest_height * cross_section, need * need + height_sq)
+	if driving:
+		var span := sqrt(span_sq)
+		if span > _shadow_span or span <= _shadow_span - 2.0 * SHADOW_SPAN_STEP:
+			_shadow_span = ceilf(span / SHADOW_SPAN_STEP) * SHADOW_SPAN_STEP
+		span_sq = _shadow_span * _shadow_span
+	else:
+		_shadow_span = 0.0
+	return sqrt(maxf(span_sq - height_sq, need * need))
 
 
 ## The follow camera's next yaw (degrees, main.gd's cam_yaw) for a vehicle with `heading`

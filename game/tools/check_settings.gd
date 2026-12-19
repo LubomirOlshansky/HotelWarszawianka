@@ -299,6 +299,7 @@ func _initialize() -> void:
 	ok = await _check_retap() and ok
 	ok = await _check_confirms() and ok
 	ok = await _check_howto() and ok
+	ok = _check_padel_3d() and ok
 	print("settings: %s" % ("OK" if ok else "PROBLEM"))
 	quit(0 if ok else 1)
 
@@ -641,3 +642,39 @@ class DefaultsGame extends Main:
 
 	func _apply_extras() -> void:
 		pass
+
+
+## 3D padel for Saturday's testers (release, 2026-12-18): a missing file is Auto; the old on/off key's
+## on still means on and its off (the old default) loads as Auto; Auto, off and on round-trip; Auto
+## offers the 3D court from High graphics up and keeps the pixel match alone on Low and Medium.
+func _check_padel_3d() -> bool:
+	const Door := preload("res://scripts/padel_door.gd")
+	var good := true
+	var fresh := Settings.new()
+	fresh.path = "user://settings_check_missing.cfg"
+	fresh.load_file()
+	if fresh.padel_3d != Settings.AUTO:
+		print("  padel 3D: a missing file gives %d, not Auto" % fresh.padel_3d)
+		good = false
+	for c: Array in [[{"padel_3d": true}, 1], [{"padel_3d": false}, Settings.AUTO], [{"padel_3d_mode": 0}, 0],
+			[{"padel_3d_mode": 1}, 1], [{"padel_3d_mode": Settings.AUTO}, Settings.AUTO], [{"padel_3d_mode": 7}, 1]]:
+		var cfg := ConfigFile.new()
+		for k: String in (c[0] as Dictionary):
+			cfg.set_value("debug", k, c[0][k])
+		cfg.save(SCRATCH_OLD)
+		var s := Settings.new()
+		s.path = SCRATCH_OLD
+		s.load_file()
+		if s.padel_3d != int(c[1]):
+			print("  padel 3D: %s loads as %d, wanted %d" % [c[0], s.padel_3d, c[1]])
+			good = false
+	if FileAccess.file_exists(SCRATCH_OLD):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_OLD))
+	for q in range(Tiers.NAMES.size()):
+		if Door.offers_3d(Settings.AUTO, q) != (q >= Door.AUTO_3D_FROM) or Door.offers_3d(0, q) or not Door.offers_3d(1, q):
+			print("  padel 3D: graphics level %s offers the wrong courts" % Tiers.NAMES[q])
+			good = false
+	if SettingsPanel.AUTO_OFF_ON.size() != 3:
+		print("  padel 3D: the switch is not Auto, Off, On")
+		good = false
+	return good

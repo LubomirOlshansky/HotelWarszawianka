@@ -138,6 +138,8 @@ func set_on(value: bool) -> void:
 	if value == on:
 		return
 	on = value
+	if game.hud != null:
+		game.hud.promo_up = on  # the first-drive lesson must not swallow the promo buttons' taps
 	# The night clock pins Evening while Promo Mode is open (night build plan section 1).
 	if game.tod != null:
 		game.tod.pin_evening = on

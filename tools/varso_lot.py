@@ -47,7 +47,7 @@ import json
 import math
 import sys
 
-VERSION = 4
+VERSION = 5
 # A point inside the railway land's outline (OSM way 1064841724) and inside no other ballast.
 RAIL_LAND = (-1700.0, 680.0)
 # OSM ways (amenity=parking), projected as bake_osm.py does; the order of the outline kept.
@@ -98,6 +98,43 @@ SLOT_PATH_POINTS = {
 }
 # The bake's retaining walls along the west bridge's old approach, down in the slot now.
 SLOT_WALL_ZONE = ((-1724.0, 737.0), (-1716.0, 750.0))
+
+
+# The WKD's two tracks by the east tunnel mouth (F, 2026-12-17: "a crooked tunnel" at the car park).
+# OSM ends the northern track 18 m short of the southern one, in the open slot, while both run on into
+# the tunnel under the hall; the mouth (map_builder.gd `_build_rail_portals`) averages every track end
+# near it, so the headwall came out 17 m wide, off-square, over one track and a gap. The short track
+# is run on along its own direction to the line square to the southern track at its end.
+# TRACK_FROM: the short track's end as OSM has it; TRACK_REF: the southern track's last point inside
+# the tunnel polygon (trains.gd TUNNEL_WKD_EAST) and the direction it runs in there.
+TRACK_FROM = (-1629.1, 702.2)
+TRACK_REF = (-1611.1, 697.0)
+TRACK_REF_DIR = (0.89, -0.45)
+
+
+def _track_goal():
+    """Where the short track ends: on its own line, on the plane through TRACK_REF square to the
+    southern track."""
+    ex, ez = TRACK_FROM
+    ax, az = (TRACK_FROM[0] - (-1631.4), TRACK_FROM[1] - 703.0)
+    n = math.hypot(ax, az)
+    ax, az = ax / n, az / n
+    t = ((TRACK_REF[0] - ex) * TRACK_REF_DIR[0] + (TRACK_REF[1] - ez) * TRACK_REF_DIR[1]) / (ax * TRACK_REF_DIR[0] + az * TRACK_REF_DIR[1])
+    return (round(ex + ax * t, 2), round(ez + az * t, 2))
+
+
+def join_tracks(out):
+    """Runs the short WKD track on to the mouth's line (TRACK_FROM). Idempotent: a track that already
+    ends at the goal is left. Returns the metres added."""
+    goal = _track_goal()
+    for r in out.get("rails", []):
+        p = r["p"]
+        if _near((p[0], p[1]), goal, 0.05):
+            return 0.0
+        if _near((p[0], p[1]), TRACK_FROM, 0.05):
+            r["p"] = [goal[0], goal[1]] + p
+            return math.hypot(goal[0] - TRACK_FROM[0], goal[1] - TRACK_FROM[1])
+    return 0.0
 
 
 def _near(a, b, r=0.6):
@@ -393,11 +430,12 @@ def apply(out):
     out["surfaces"] = surfaces[:at_s] + new_s + surfaces[at_s:]
     out["markings"] = markings[:at_m] + new_m + markings[at_m:]
     spanned = span_slot(out)
+    joined = join_tracks(out)
     # (No `paved` count in the stamp: a re-run finds nothing left to pave, and the stamp stays a fixed
     # point, tools/check_post_passes.py.)
     out["varso_lot"] = {"v": VERSION, "lots": len(LOTS), "lines": lines, "cars": cars, "bridges": spanned}
     return (f"{len(LOTS)} lots as asphalt, {lines} bay lines, {cars} cars in their bays, {paved} railway land outline as paving, "
-            f"{spanned} slot bridges rim to rim (v{VERSION})")
+            f"{spanned} slot bridges rim to rim, {joined:.1f} m of WKD track joined to the mouth (v{VERSION})")
 
 
 def check(out):
@@ -440,6 +478,11 @@ def check(out):
     for end, _back in SLOT_DEAD_ENDS:
         if any(_near((r["p"][0], r["p"][1]), end, 0.05) or _near((r["p"][-2], r["p"][-1]), end, 0.05) for r in out.get("roads", [])):
             problems.append(f"a service way still ends in the WKD slot at ({end[0]:.0f}, {end[1]:.0f})")
+    goal = _track_goal()
+    if not any(_near((r["p"][0], r["p"][1]), goal, 0.05) for r in out.get("rails", [])):
+        problems.append(f"the short WKD track does not reach the mouth's line at ({goal[0]:.0f}, {goal[1]:.0f}) (TRACK_FROM)")
+    if any(_near((r["p"][0], r["p"][1]), TRACK_FROM, 0.05) for r in out.get("rails", [])):
+        problems.append("a WKD track still ends in the open slot 18 m short of the mouth (TRACK_FROM)")
     lines = sum(1 for m in out.get("markings", []) if m.get("lot"))
     if lines < 100:
         problems.append(f"only {lines} bay lines")

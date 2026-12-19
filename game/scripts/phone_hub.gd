@@ -39,6 +39,8 @@ const EDGE_GAP := 20.0
 ## A handset this much shorter than PHONE_H (the iPhone mini's 339 pt safe area) draws CO TERAZ?
 ## tighter: smaller title, closer rows, the suggestion's pad and buttons lower (still >= 40 pt).
 const SHORT_BY := 30.0
+## The story SMS on the home: at most this many lines, so the whole phone fits one screen.
+const SMS_LINES := 3
 ## The generated app icons, one per app key (a missing file falls back to the drawn glyph).
 const ICON_DIR := "res://art/phone_icons/%s.png"
 
@@ -152,14 +154,19 @@ func show_home(model: Dictionary) -> void:
 	_clear()
 	_status_strip()
 	var short := _frame_size().y < (PHONE_H - SHORT_BY) * pt
-	_body.add_theme_constant_override("separation", UiKit.px(5.0 if short else 8.0, pt))
-	# STORY stays above active work, the route ticket and the remaining v3 home controls.
+	_body.add_theme_constant_override("separation", UiKit.px(5.0 if short else 7.0, pt))
+	# STORY stays above active work, the route ticket and the remaining v3 home controls. F 18 Dec (one
+	# page, no scroll): the title sits in the status row, between the clock and the signal.
 	var head := _label(model.get("title", ["", ""]), "title")
 	head.name = "title"
 	head.add_theme_font_override("font", UiKit.title_font())
-	head.add_theme_font_size_override("font_size", UiKit.px(16.0 if short else 20.0, pt))
+	head.add_theme_font_size_override("font_size", UiKit.px(16.0, pt))
 	head.add_theme_color_override("font_color", UiKit.INK)
-	_body.add_child(head)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var strip := _body.get_node("status")
+	strip.add_child(head)
+	strip.move_child(head, 1)
 	var story: Dictionary = model.get("story", {})
 	var nx: Dictionary = model.get("next", {})
 	var rows := 0
@@ -191,20 +198,79 @@ func show_home(model: Dictionary) -> void:
 	for a: Dictionary in model.get("apps", []):
 		tiles.add_child(_tile(a))
 	_body.add_child(tiles)
-	_fit_tiles(tiles, model.get("apps", []))
-	_home_bar()
+	_home_bar(false)
+	_fit_home(tiles, model.get("apps", []))
+	_tile_neighbours(tiles)
+	if Gamepad.in_use():
+		_focus_pad()  # after the fit: it makes the tiles again
 
 
-## The handset taller than its frame (CO TERAZ?'s rows on a short safe area, the iPhone mini's 339 pt):
-## the app tiles are made again lower, never under 44 pt (Codex review of the one offer PR 5).
-func _fit_tiles(tiles: GridContainer, apps: Array) -> void:
+## The D-pad walks the app tiles along their row (C09): left and right are the tile beside, never
+## the wide home bar under the row, which the nearest-edge search can pick on a compact home.
+func _tile_neighbours(tiles: GridContainer) -> void:
+	var row := tiles.get_children()
+	for i in row.size():
+		var t := row[i] as Control
+		var col := i % tiles.columns
+		if col > 0:
+			t.focus_neighbor_left = t.get_path_to(row[i - 1])
+		if col + 1 < tiles.columns and i + 1 < row.size():
+			t.focus_neighbor_right = t.get_path_to(row[i + 1])
+
+
+## How far the home's content is taller than the handset's inside (> 0: it would need a scroll).
+func _over() -> float:
+	UiKit.layout_now(_frame)  # wrapped lines (story SMS) measure at their real width, not a stale one
 	var bezel := _frame.get_theme_stylebox("panel").get_minimum_size().y
-	var home_bar := UiKit.TOUCH * pt + _body.get_theme_constant("separation")
-	var over := _body.get_combined_minimum_size().y + home_bar + bezel - _frame_size().y
+	return _body.get_combined_minimum_size().y + bezel - _frame_size().y
+
+
+## F 18 Dec: the home is one page, never a scroll. When the rows (story, trip, missed calls) leave no
+## room, in this order: the app tiles get lower (never under 44 pt; Codex review of the one offer PR 5),
+## the story SMS keeps two lines, the home bar goes (a tap outside, the phone button or Back puts
+## the phone away as well), another friend's missed call folds into a CALL BACK chip in the status
+## row (in the title's place), the SMS keeps one line, and last the next suggestion goes (ZADANIA
+## stays on its tile; work under way never gives way). A later step frees whole lines, so the tiles then take back what is left:
+## no step is taken, and no room is left empty, while the page has space (check_phone_hub).
+func _fit_home(tiles: GridContainer, apps: Array) -> void:
 	var lines := ceili(apps.size() / 4.0)
-	if over <= 0.0 or lines == 0:
+	if lines == 0:
 		return
-	_tile_h = maxf(44.0, _tile_h - over / pt / lines)
+	var top := _tile_h
+	_tile_rows(tiles, apps, minf(top, _tile_h - _over() / pt / lines))
+	var sms := _body.find_child("story_sms", true, false) as Label
+	if _over() > 0.0 and sms != null:
+		sms.max_lines_visible = 2
+	var bar := _body.get_node_or_null("close")
+	if _over() > 0.0 and bar != null:
+		_body.remove_child(bar)
+		bar.queue_free()
+	var missed := _body.find_children("missed_*", "Button", false, false)
+	if _over() > 0.0 and not missed.is_empty():
+		_missed_chip(missed[0] as Button)
+	if _over() > 0.0 and sms != null:
+		sms.max_lines_visible = 1
+	var nx := _body.get_node_or_null("next_ticket")
+	if _over() > 0.0 and nx != null:
+		_body.remove_child(nx)
+		nx.queue_free()
+		# The ticket freed more than a line: the SMS takes back the lines that fit again.
+		if sms != null:
+			var had := sms.max_lines_visible
+			for n in range(SMS_LINES, had, -1):
+				sms.max_lines_visible = n
+				if _over() <= 0.0:
+					break
+				sms.max_lines_visible = had
+	_tile_rows(tiles, apps, minf(top, _tile_h - _over() / pt / lines))
+
+
+## Makes the app tiles again at `h` points tall, never under 44 pt (no-op if unchanged).
+func _tile_rows(tiles: GridContainer, apps: Array, h: float) -> void:
+	h = maxf(floorf(h), 44.0)
+	if is_equal_approx(h, _tile_h):
+		return
+	_tile_h = h
 	for c in tiles.get_children():
 		tiles.remove_child(c)
 		c.queue_free()
@@ -388,7 +454,7 @@ func _header(title: Array, colour: Color, back_words := []) -> void:
 
 
 ## The home bar along the bottom (a 44 pt button, drawn as the phone's grey bar): puts the phone away.
-func _home_bar() -> void:
+func _home_bar(focus := true) -> void:
 	var x := Button.new()
 	x.name = "close"
 	x.focus_mode = Control.FOCUS_NONE
@@ -400,7 +466,7 @@ func _home_bar() -> void:
 		var w := x.size.x * 0.4
 		x.draw_rect(Rect2((x.size.x - w) * 0.5, x.size.y * 0.5 - 2.0 * pt, w, 4.0 * pt), UiKit.FAINT))
 	_body.add_child(x)
-	if Gamepad.in_use():
+	if focus and Gamepad.in_use():
 		_focus_pad()
 
 
@@ -469,43 +535,82 @@ func _story_panel(name_: String) -> VBoxContainer:
 	return stack
 
 
-## The story's SMS and blocker can grow vertically at narrow widths.
+## The story's ticket on one screen with the rest of the phone (F 18 Dec: no scroll): the face beside
+## the kicker and the chapter's name on one line each, the SMS in at most three lines, and CALL beside
+## CHAPTERS in one row. The blocker reason replaces CALL.
 func _story_ticket(story: Dictionary) -> void:
 	var stack := _story_panel("story_ticket")
-	var heading := _wrap(story.head, "label")
-	heading.add_theme_color_override("font_color", UiKit.GOLD)
-	stack.add_child(heading)
-	if story.get("missed", false):
-		stack.add_child(_wrap(Rules.words("story_missed"), "label"))
 	var byline := HBoxContainer.new()
+	byline.add_theme_constant_override("separation", UiKit.px(8.0, pt))
+	byline.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(byline)
 	var who := str(story.get("face", ""))
 	if who != "" and Portraits.face(who) != null:
 		var face := Portraits.badge(32.0 * pt)
 		Portraits.set_badge(face, who, UiKit.GOLD)
+		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		byline.add_child(face)
-	byline.add_child(_wrap(story.title, "body"))
+	var names := VBoxContainer.new()
+	names.add_theme_constant_override("separation", 0)
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	names.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	byline.add_child(names)
+	var kicker := HBoxContainer.new()
+	kicker.add_theme_constant_override("separation", UiKit.px(UiKit.GAP, pt))
+	kicker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	names.add_child(kicker)
+	var heading := _line(story.head, "label")
+	heading.add_theme_color_override("font_color", UiKit.GOLD)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kicker.add_child(heading)
+	# Kebabulo plan E: the chapter's own missed call is a mark on the kicker, not a line of its own.
+	if story.get("missed", false):
+		var miss := _line(Rules.words("story_missed"), "label")
+		miss.name = "story_missed"
+		miss.add_theme_color_override("font_color", UiKit.ALERT)
+		miss.size_flags_horizontal = Control.SIZE_SHRINK_END
+		miss.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		miss.clip_text = false  # _line clips to a zero minimum width; the mark keeps its words
+		kicker.add_child(miss)
+	names.add_child(_line(story.title, "body"))
 	var body: Array = story.get("text", [])
 	if not body.is_empty():
-		stack.add_child(_wrap(body, "body"))
+		var sms := _wrap(body, "body")
+		sms.name = "story_sms"
+		sms.max_lines_visible = SMS_LINES
+		sms.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		stack.add_child(sms)
 	var action := str(story.action)
 	if action == "blocked":
 		stack.add_child(_wrap(story.reason, "body"))
-	elif action != "complete":
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", UiKit.px(UiKit.GAP, pt))
+	stack.add_child(row)
+	if action != "blocked" and action != "complete":
 		var go := _button("story_action", Rules.words("story_" + action), UiKit.Kind.PRIMARY, 0.0)
 		go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		go.size_flags_stretch_ratio = 1.3
 		go.pressed.connect(func() -> void: next_pressed.emit("story", str(story.id)))
-		stack.add_child(go)
+		row.add_child(go)
 	var chapters := _button("story_chapters", Rules.words("story_look" if action == "complete" else "story_chapters"),
 			UiKit.Kind.PRIMARY if action == "complete" else UiKit.Kind.SECONDARY, 0.0)
 	chapters.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chapters.pressed.connect(func() -> void: next_pressed.emit("chapters", ""))
-	stack.add_child(chapters)
+	row.add_child(chapters)
 	if int(story.get("skip_attempt", -1)) >= 0:
 		var skip := _button("story_skip", Rules.words("story_skip_trouble"), UiKit.Kind.SECONDARY, 0.0)
 		skip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		skip.pressed.connect(func() -> void: next_pressed.emit("skip_open", str(story.id)))
 		stack.add_child(skip)
+
+
+## One line, cut with "…" when it is longer than the ticket.
+func _line(words: Array, role: String) -> Label:
+	var l := _label(words, role)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.clip_text = true
+	return l
 
 
 func show_chapters(rows: Array[Dictionary]) -> void:
@@ -568,53 +673,44 @@ func _wrap(words: Array, role: String) -> Label:
 ## Screens v3: CO TERAZ?'s suggestion as a small ticket: the kind's kicker, the friend's face, the
 ## title and where, then PROWADŹ (the same press as the old row) and ZADANIA (the quests app).
 func _next_ticket(nx: Dictionary, short := false) -> void:
+	# F 18 Dec (one screen, no scroll): one row, the face, the kind with the title and where, and the
+	# go button on the right; ZADANIA stays on its app tile below.
 	var t := PanelContainer.new()
 	t.name = "next_ticket"
 	var pad := StyleBoxEmpty.new()
-	var p := 8.0 if short else 12.0
+	var p := 6.0 if short else 8.0
 	pad.content_margin_left = 12.0 * pt
-	pad.content_margin_right = 12.0 * pt
+	pad.content_margin_right = 10.0 * pt
 	pad.content_margin_top = p * pt
 	pad.content_margin_bottom = p * pt
 	t.add_theme_stylebox_override("panel", pad)
 	t.draw.connect(func() -> void: UiKit.draw_ticket_v3(t, t.size, pt, true, UiKit.RAISED))
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", UiKit.px(4.0 if short else 7.0, pt))
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	t.add_child(col)
-	var k := _label(Rules.words("k_" + str(nx["kind"])), "label")
-	k.add_theme_font_override("font", UiKit.caps_font(600, 1.3, pt))
-	k.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_LABEL, pt))
-	k.add_theme_color_override("font_color", UiKit.GOLD)
-	col.add_child(k)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", UiKit.px(10.0, pt))
+	row.add_theme_constant_override("separation", UiKit.px(8.0, pt))
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(row)
+	t.add_child(row)
 	var who := str(nx.get("face", ""))
 	if who != "":
-		var face := Portraits.badge(40.0 * pt)
+		var face := Portraits.badge(32.0 * pt)
 		Portraits.set_badge(face, who, nx.get("colour", UiKit.GOLD))
 		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(face)
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override("separation", 0)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(words)
-	var ti := _label(nx["title"], "body")
+	var k := _line(Rules.words("k_" + str(nx["kind"])), "label")
+	k.add_theme_font_override("font", UiKit.caps_font(600, 1.3, pt))
+	k.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_LABEL, pt))
+	k.add_theme_color_override("font_color", UiKit.GOLD)
+	words.add_child(k)
+	var ti := _line(nx["title"], "body")
 	ti.add_theme_font_override("font", UiKit.font_for(600))
 	ti.add_theme_font_size_override("font_size", UiKit.px(15.0, pt))
-	ti.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	ti.clip_text = true
 	words.add_child(ti)
-	var su := _label(nx["sub"], "sub")
-	su.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	su.clip_text = true
-	words.add_child(su)
-	var bt := HBoxContainer.new()
-	bt.add_theme_constant_override("separation", UiKit.px(6.0, pt))
-	col.add_child(bt)
+	words.add_child(_line(nx["sub"], "sub"))
 	var go := _button("next", ["", ""], UiKit.Kind.PRIMARY, 0.0)
 	var verb := _label(Rules.words(nx["verb"]), "label")
 	verb.name = "verb"
@@ -626,22 +722,40 @@ func _next_ticket(nx: Dictionary, short := false) -> void:
 	verb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	verb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	go.accessibility_name = verb.text
-	go.custom_minimum_size.x = verb_font.get_string_size(verb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, verb_size).x + 8.0 * pt
+	go.custom_minimum_size = Vector2(verb_font.get_string_size(verb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, verb_size).x + 24.0 * pt, UiKit.TOUCH * pt)
+	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	go.add_child(verb)
 	verb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	go.size_flags_stretch_ratio = 1.3
 	go.pressed.connect(func() -> void: next_pressed.emit(str(nx["kind"]), str(nx["id"])))
-	bt.add_child(go)
-	var qs := _button("next_quests", Rules.words("app_quests"), UiKit.Kind.SECONDARY, 0.0)
-	qs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	qs.pressed.connect(func() -> void: app_pressed.emit("quests"))
-	bt.add_child(qs)
-	for b: Button in [go, qs]:
-		b.custom_minimum_size.y = (40.0 if short else 44.0) * pt
-	qs.add_theme_font_override("font", verb_font)
-	qs.add_theme_font_size_override("font_size", verb_size)
+	row.add_child(go)
 	_body.add_child(t)
+
+
+## The crowded home's missed call (Kebabulo plan E, review E2): the row folds into a red "☎ CALL BACK ›"
+## chip in the status row, in the title's place, at a full touch height; it presses like the row.
+func _missed_chip(row: Button) -> void:
+	var strip := _body.get_node("status") as HBoxContainer
+	var head := strip.get_node_or_null("title")
+	var chip := Button.new()
+	chip.name = row.name
+	chip.focus_mode = Control.FOCUS_NONE
+	chip.text = "☎ " + _pick(Rules.words("b_callback"))
+	chip.custom_minimum_size = Vector2(0.0, UiKit.HIT_MIN * pt)
+	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER | Control.SIZE_EXPAND
+	UiKit.style_button(chip, UiKit.Kind.SECONDARY, pt)
+	chip.add_theme_font_override("font", UiKit.caps_font(600, 0.8, pt))
+	chip.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_LABEL, pt))
+	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+		chip.add_theme_color_override(c, UiKit.ALERT)
+	for c in row.pressed.get_connections():
+		chip.pressed.connect(c["callable"])
+	strip.add_child(chip)
+	strip.move_child(chip, 1)
+	if head != null:
+		strip.remove_child(head)
+		head.queue_free()
+	_body.remove_child(row)
+	row.queue_free()
 
 
 ## Screens v3: a missed call: the caller's face, "Nieodebrane: Mati" in red, ODDZWOŃ › on the right.

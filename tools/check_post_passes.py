@@ -29,7 +29,7 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, powisle_ground, quay_water, roof_parts, bankowy_ground
+    import road_fixes, lane_tapers, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground
     return [
         ("road_fixes", lambda d: road_fixes.apply(d)),
         ("lane_tapers", lambda d: lane_tapers.apply(d)),
@@ -48,6 +48,8 @@ def passes(map_dir):
         ("object_types", lambda d: object_types.apply(d, map_dir)),
         ("parked_thin", lambda d: parked_thin.apply(d, map_dir)),
         ("varso_lot", lambda d: varso_lot.apply(d)),
+        # WTS DESKA's garden, lawn and car park (2026-12-18), before barrier_gates (it reads the hedges)
+        ("deska_ground", lambda d: deska_ground.apply(d)),
         ("powisle_ground", lambda d: powisle_ground.apply(d)),
         # The river up to the Bella Wiślana quay wall and the Patton steps (2026-12-11)
         ("quay_water", lambda d: quay_water.apply(d)),

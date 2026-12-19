@@ -373,6 +373,7 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 		var lot_bake: Variant = JSON.parse_string(FileAccess.get_file_as_string(LOTS_FILE))
 		if lot_bake is Dictionary:
 			data["lots"] = lot_bake["lots"]
+			_append_kerb_cuts(lot_bake.get("lot_entries", []))
 			var pits: Array = []
 			for pit: Array in lot_bake.get("tree_pits", []):
 				pits.append_array(pit)
@@ -4306,10 +4307,24 @@ func _cut_street_cells() -> Dictionary:
 	return cells
 
 
-func _cut_by_street(cells: Dictionary, p: Vector2) -> bool:
+## Whether a street or footway meets the cutting's wall top at p. `run` is the wall's direction there
+## (ZERO: any street counts). In the WKD slot's box (F, 2026-12-17: the car drove over the slot's
+## north wall by the Varso car park and fell 6.4 m: the car park's service aisles and the footway run
+## along the rim, within a street's width of the wall top, so its parapet was left off) a street that
+## runs along the wall (under WALL_PARALLEL_COS off its line) does not count: only one that crosses it
+## or ends on it, a bridge or a stair, leaves the gap.
+const WALL_PARALLEL_COS := 0.8
+
+
+func _cut_by_street(cells: Dictionary, p: Vector2, run := Vector2.ZERO) -> bool:
+	var slot := run != Vector2.ZERO and RailCut.WKD_BOX.has_point(p)
 	for seg: Array in cells.get(Vector2i(floori(p.x / 16.0), floori(p.y / 16.0)), []):
 		var q := Geometry2D.get_closest_point_to_segment(p, seg[0], seg[1])
 		if q.distance_to(p) < float(seg[2]) + 1.5:
+			if slot:
+				var sd: Vector2 = (seg[1] - seg[0]).normalized()
+				if absf(sd.dot(run)) > WALL_PARALLEL_COS:
+					continue
 			return true
 	return false
 
@@ -4330,7 +4345,8 @@ func _build_cutting(st) -> void:
 		var fence := PackedVector2Array()
 		var along := 0.0
 		for k in toe.size():
-			var free := not _cut_by_street(streets, top[k])
+			var wdir := (top[k + 1] - top[k]).normalized() if k + 1 < toe.size() else Vector2.ZERO
+			var free := not _cut_by_street(streets, top[k], wdir)
 			var mine := not _in_sector or _sector_rect.has_point(top[k])
 			# The fence along a bank's top, in runs between the streets and the walls.
 			if wall[k] == 0 and free and mine:
@@ -4351,7 +4367,7 @@ func _build_cutting(st) -> void:
 						# Set back (rail_cut.gd SETBACK_MIN): the face stands on the grass's top.
 						_cut_wall_piece(st, toe[k] + outs[k] * setb[k], toe[k + 1] + outs[k + 1] * setb[k + 1], outs[k], outs[k + 1],
 								RailCut.wall_foot(fh[k], rh[k], setb[k]), RailCut.wall_foot(fh[k + 1], rh[k + 1], setb[k + 1]),
-								rh[k], rh[k + 1], free and not _cut_by_street(streets, top[k + 1]), along)
+								rh[k], rh[k + 1], free and not _cut_by_street(streets, top[k + 1], (top[k + 1] - top[k]).normalized()), along)
 			along += seg
 		if fence.size() >= 2:
 			barriers.railing_along(st, fence, 1.7, 0.0, CUT_FENCE, CUT_FENCE.darkened(0.2), true, &"railing")
@@ -4934,6 +4950,16 @@ func _build_rail_portals(st) -> void:
 			var p: Vector2 = head + side * sgn * (w * 0.5 + 0.6)
 			_box_oriented(st, Vector3(p.x, (y - 0.5 + top) * 0.5, p.y), basis, Vector3(1.2, top - y + 0.5, 1.2),
 					PORTAL_CONCRETE.darkened(0.06))
+		# The WKD slot's mouths (F, 2026-12-17: a car came off the car park's edge into the open floor
+		# beside the headwall and fell 6.4 m): the floor runs on under the roof box, past the last wall
+		# piece, with the street 6 m over it and nothing standing at its sides. Solid flanks along the
+		# roof box, the height of the posts and a car's reach over the street.
+		if RailCut.WKD_BOX.has_point(q):
+			for sgn in [-1.0, 1.0]:
+				var fa: Vector2 = head + side * sgn * (w * 0.5 + 0.6)
+				var fb: Vector2 = fa + d * RAIL_MOUTH_DEEP
+				_solid(&"portal", [Vector3(fa.x, y - 0.3, fa.y), Vector3(fb.x, y - 0.3, fb.y), Vector3(fb.x, top + 1.5, fb.y),
+						Vector3(fa.x, y - 0.3, fa.y), Vector3(fb.x, top + 1.5, fb.y), Vector3(fa.x, top + 1.5, fa.y)])
 		var back := mid + d * 3.5
 		var l0 := back - side * w * 0.5
 		var r0 := back + side * w * 0.5
@@ -8987,11 +9013,13 @@ func _build_areas(st) -> void:
 			var y := Y_AREA + (green_y if group == "green" else 0.0) + (0.01 if group == "water" else 0.0)
 			_layer = L_GREEN if group == "green" else (L_WATER if group == "water" else L_PLAZA)
 			var poly := _pts(a["p"])
+			# A place's own green (tools/deska_ground.py: a club lawn's mowing stripes).
+			var col: Color = Color(a["tone"]) if a.has("tone") else COL[k]
 			if group == "green" and traced_box_drops(k) and ground_detail_box.has_area():
 				for piece in _outside_ground_details(poly):
-					_fill_on_grid(st, piece, y, COL[k])
+					_fill_on_grid(st, piece, y, col)
 			else:
-				_fill_on_grid(st, poly, y, COL[k])
+				_fill_on_grid(st, poly, y, col)
 	_layer = L_GROUND
 
 
@@ -9021,14 +9049,31 @@ func _build_lots(st) -> void:
 		for ring: Array in lot.get("h", []):
 			var hole := _pts(ring)
 			holes.append([_ground_outline_bounds(hole), hole])
+		for ring: Array in lot.get("q", []):
+			var cut := _pts(ring)
+			holes.append([_ground_outline_bounds(cut), cut])
 		for piece in _cut_out(outline, holes):
 			_fill_on_grid(st, piece, Y_AREA + 0.003, colour)
 		if surface != "asphalt":
 			continue
 		_layer = L_LOT_BAY
+		var frames: Array = lot.get("frames", [])
+		var row_index := -1
+		var pitch := 2.5
+		var depth_scale := 1.0
 		for line: Array in lot.get("m", []):
-			var a := origin + along * float(line[0] * 2.5) + across * float(line[1])
-			var b := origin + along * float(line[2] * 2.5) + across * float(line[3])
+			# Each aisle can have its own heading. Parallel parking exchanges
+			# the 2.5 m and 5 m sides of the same closed paint pattern.
+			if line.size() == 5 and row_index != int(line[4]):
+				row_index = int(line[4])
+				var frame: Array = frames[row_index]
+				origin = Vector2(frame[0], frame[1])
+				along = Vector2(frame[2], frame[3])
+				across = Vector2(-along.y, along.x)
+				pitch = 5.0 if frame[4] else 2.5
+				depth_scale = 0.5 if frame[4] else 1.0
+			var a := origin + along * (float(line[0]) * pitch) + across * (float(line[1]) * depth_scale)
+			var b := origin + along * (float(line[2]) * pitch) + across * (float(line[3]) * depth_scale)
 			var rim: bool = line[1] == line[3]
 			_axis = along if rim else across
 			_axis_origin = a
@@ -9058,6 +9103,7 @@ var ground_detail_box := Rect2()
 var _ground_beds: Array[PackedVector2Array] = []
 var _ground_walks: Array[Dictionary] = []
 var _ground_entries: Array[PackedVector2Array] = []
+var _ground_kerb_cuts: Array = []
 
 
 func _load_ground_details() -> void:
@@ -9065,6 +9111,8 @@ func _load_ground_details() -> void:
 	_ground_beds.clear()
 	_ground_walks.clear()
 	_ground_entries.clear()
+	_ground_kerb_cuts.clear()
+	_append_kerb_cuts(data.get("lot_entries", []))
 	if not FileAccess.file_exists(GROUND_POC_FILE):
 		return
 	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(GROUND_POC_FILE))
@@ -9097,6 +9145,15 @@ func _load_ground_details() -> void:
 		var b := p + dir * (width * 1.5)
 		var apron := PackedVector2Array([a + side, b + side, b - side, a - side])
 		_ground_entries.append_array(Geometry2D.intersect_polygons(apron, _rect_polygon(ground_detail_box)))
+	for apron in _ground_entries:
+		_ground_kerb_cuts.append([_ground_outline_bounds(apron), apron])
+
+
+func _append_kerb_cuts(entries: Array) -> void:
+	for entry: Array in entries:
+		var poly := _pts(entry)
+		if poly.size() >= 3:
+			_ground_kerb_cuts.append([_ground_outline_bounds(poly), poly])
 
 
 static func _ground_detail_points(pairs: Array) -> PackedVector2Array:
@@ -9158,14 +9215,14 @@ func _road_kerb_runs(line: PackedVector2Array) -> Array[PackedVector2Array]:
 	if line.size() < 2:
 		return []
 	var runs: Array[PackedVector2Array] = [line]
-	if _ground_entries.is_empty():
+	if _ground_kerb_cuts.is_empty():
 		return runs
 	var box := _ground_outline_bounds(line).grow(0.01)
-	if not ground_detail_box.intersects(box):
-		return runs
-	for entry in _ground_entries:
-		if not _ground_outline_bounds(entry).intersects(box):
+	for cut: Array in _ground_kerb_cuts:
+		var cut_box: Rect2 = cut[0]
+		if not cut_box.intersects(box):
 			continue
+		var entry: PackedVector2Array = cut[1]
 		var keep: Array[PackedVector2Array] = []
 		for run in runs:
 			keep.append_array(Geometry2D.clip_polyline_with_polygon(run, entry))
@@ -14093,35 +14150,39 @@ func _place_mdm_candelabras(heads: Array[Transform3D], glows: Array[Color]) -> v
 func _mdm_candelabra_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stone := Color("#a59b88")
-	var iron := Color("#34483f")
+	# Warm Radków sandstone plinth & fluted shaft with darker granite lower steps and patinated
+	# verdigris-green iron crown + 8 tall cylindrical lanterns (ZTXz_h090/h135/h180, F's night photo).
+	var step_stone := Color("#9d9074")
+	var stone := Color("#c6b692")
+	var shaft := Color("#cfc09d")
+	var iron := Color("#2f5946")
 	var o := Vector3.ZERO
-	_fixture_course(st, o, -0.16, 0.18, CANDELABRA_PLINTH, CANDELABRA_PLINTH, 8, stone, true)
-	_fixture_course(st, o, 0.18, 0.38, 2.31, 2.31, 8, stone, true)
-	_fixture_course(st, o, 0.38, 0.64, 1.98, 1.98, 8, stone, true)
-	_fixture_course(st, o, 0.64, 1.16, 1.67, 1.49, 8, stone, true)
-	_fixture_course(st, o, 1.16, 3.2, 1.28, 0.96, 8, stone, true)
-	_fixture_course(st, o, 3.2, 3.63, 0.83, 0.70, 8, stone, true)
-	_fixture_course(st, o, 3.63, 14.55, 0.61, 0.42, 8, stone)
-	_fixture_course(st, o, 14.55, 15.05, 0.42, 0.61, 8, stone)
-	_fixture_course(st, o, 15.05, 15.33, 0.61, 0.33, 8, iron)
-	_fixture_course(st, o, 15.33, 18.9, 0.20, 0.025, 6, iron)
+	_fixture_course(st, o, -0.16, 0.20, CANDELABRA_PLINTH, CANDELABRA_PLINTH, 8, step_stone, true)
+	_fixture_course(st, o, 0.20, 0.42, 2.34, 2.34, 8, step_stone, true)
+	_fixture_course(st, o, 0.42, 0.68, 2.02, 1.98, 8, stone, true)
+	_fixture_course(st, o, 0.68, 1.24, 1.70, 1.50, 8, stone, true)
+	_fixture_course(st, o, 1.24, 3.25, 1.32, 0.98, 8, stone, true)
+	_fixture_course(st, o, 3.25, 3.68, 0.88, 0.72, 8, step_stone, true)
+	_fixture_course(st, o, 3.68, 14.55, 0.62, 0.43, 8, shaft)
+	_fixture_course(st, o, 14.55, 15.05, 0.43, 0.64, 8, stone)
+	_fixture_course(st, o, 15.05, 15.36, 0.64, 0.34, 8, iron)
+	_fixture_course(st, o, 15.36, 18.95, 0.22, 0.025, 6, iron)
 	for arm in CANDELABRA_ARMS:
 		var head := _mdm_lantern_centre(arm)
 		var radial := Vector3(head.x, 0.0, head.z).normalized()
 		var side := radial.cross(Vector3.UP)
 		var points := [radial * 0.31 + Vector3.UP * 15.1,
 			radial * 0.91 + Vector3.UP * 15.19, radial * 1.49 + Vector3.UP * 15.44,
-			head - Vector3.UP * 0.53]
+			head - Vector3.UP * 0.56]
 		for i in points.size() - 1:
 			var a: Vector3 = points[i]
 			var b: Vector3 = points[i + 1]
-			var up := side.cross(b - a).normalized() * 0.065
+			var up := side.cross(b - a).normalized() * 0.070
 			_quad(st, a - up, b - up, b + up, a + up, side, iron)
 			_quad(st, a - up, b - up, b + up, a + up, -side, iron)
-		_fixture_course(st, head, -0.50, -0.35, 0.10, 0.22, 6, iron)
-		_fixture_course(st, head, -0.35, 0.34, 0.22, 0.27, 6, LAMP_HEAD)
-		_fixture_course(st, head, 0.34, 0.58, 0.30, 0.045, 6, iron)
+		_fixture_course(st, head, -0.54, -0.38, 0.11, 0.24, 6, iron)
+		_fixture_course(st, head, -0.38, 0.40, 0.24, 0.29, 6, LAMP_HEAD)
+		_fixture_course(st, head, 0.40, 0.66, 0.32, 0.045, 6, iron)
 	return _mark_head(st.commit())
 
 
@@ -14426,10 +14487,11 @@ const ROYAL_STREETS := ["Krakowskie Przedmieście", "Nowy Świat", "Senatorska",
 		"Kozia", "Brzozowa"]
 const ROYAL_REACH := 8.0
 const OLD_TOWN := Vector3(-760.0, -1680.0, 190.0)
-## Plac Konstytucji: the Radków sandstone plinth and the cool-white iron crown.
+## Plac Konstytucji: the Radków sandstone plinth and the verdigris iron crown with green lanterns.
 const CANDELABRA_PLINTH := 2.64
 const CANDELABRA_ARMS := 8
-const CANDELABRA_GLOW := Color(0.67, 0.94, 0.92)
+## Teal-green, measured on F's night photo (2026-12-18, halo colour about #55ad93).
+const CANDELABRA_GLOW := Color("#55ad93")
 
 ## The landmarks loop (Old Town): the historic districts (x, z, radius), the Old Town and the
 ## New Town, where GUGiK models a whole block of tenements as one building (Rynek's sides are

@@ -51,6 +51,7 @@ const ScreenPoints := preload("res://scripts/screen_points.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")  # Mac step 1: keys mode
 const Messages := preload("res://scripts/messages.gd")  # the message director (docs/design/hud-messages.md)
 const DriveControls := preload("res://scripts/drive_controls.gd")
+const LessonSteps := preload("res://scripts/lesson_steps.gd")
 const CLASSIC := DriveControls.CLASSIC
 
 ## Loop 2e: the HUD's type scale, in points. Body text is 13 pt or more, labels 11 pt.
@@ -167,6 +168,7 @@ const CALL_STEPS := [260.0, 300.0, 320.0, 340.0]
 const CALL_FACE := 56.0
 const CALL_FACE_SHORT := 40.0  # the caller's face on a phone under 400 pt tall
 ## The ringtone (tools/make_ui_sounds.py `ring`), again every RING_EVERY s while it rings.
+const PLAYER_RING_S := 6.0
 const RING_EVERY := 2.6
 const CARD_FACE := 40.0
 const NOTE_W := 236.0
@@ -400,6 +402,7 @@ var _call_w := CALL_W
 var _call_about_full := ""
 ## The ringtone is sounding (sfx.gd UI "ring"), so it is stopped once when the call view goes.
 var _ringing := false
+var _call_origin := Messages.CallOrigin.AUTO
 var _ring_wait := 0.0
 var _call_face: Control
 var _call_name: Label
@@ -709,17 +712,26 @@ var _spot_words := ""
 ## "tips_off", first10.gd keeps it); no cue, hint or ghost finger shows then.
 var _coach_id := ""
 var tips_off := false
+## Promo Mode is open (promo_mode.gd `set_on`): its buttons need the taps, so the first-drive lesson
+## stands down (`lesson_allowed`; its `_lesson_input` swallowed every non-pedal tap).
+var promo_up := false
 ## Pause → POWTÓRZ WSKAZÓWKI: hints.gd shows its hints again (it clears this once it has).
 var tips_replay := false
 signal tips_skipped
 signal lesson_tapped(step: int)
 const DRIVE_LESSON := "drive_lesson"
+const LESSON_BAR_WIDTH := LessonSteps.LessonStep.COUNT * 10.0 + 6.0
 var _lesson_index := -1
 var _lesson_fill := 0.0
+var _lesson_done := false
 var _lesson_fx: Control
 var _lesson_title: Label
 var _lesson_next: Label
 var _lesson_touches := {}
+var _lesson_failed_geometry: Array = []
+var _lesson_size_failed := false
+var _lesson_failed_blocks: Array[Rect2] = []
+var _lesson_taken: Array[Rect2] = []
 var _spot_t := 0.0
 var _spot_life := 0.0
 var _coach_ticket: Control
@@ -1096,6 +1108,11 @@ func _set_chip(b: Button, pl: String, en: String, min_width := 64.0) -> void:
 			font.get_string_size(en.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_LABEL)).x)
 	b.custom_minimum_size = Vector2(maxf(w + 24.0 * pt, min_width * pt), (UiKit.BUTTON_H * LEAD_TALL if b.has_meta("lead") else TOUCH) * pt)
 	b.size = b.custom_minimum_size
+	# F 18 Dec ("AKE"): a card's button sits in a row that stretches it; shrinking it to its minimum
+	# with the same minimum as before queues no re-sort, so the row must lay it out again itself.
+	var row := b.get_parent() as Container
+	if row != null:
+		row.queue_sort()
 	_mark()
 
 
@@ -1214,7 +1231,7 @@ func _layout() -> void:
 	_layout_fixed()
 	if not _card_wide.is_empty():
 		_card_back_wide()  # a moving car's narrowed card (`_force_card`) tries its own width first
-	if _card_clamped:
+	if _card_clamped and (not _card_ticket_w or _call_mode):
 		_card_unclamp()  # the whole words first: they scroll only if the card must be shorter
 	for c: Control in _fit_scale:
 		_scale_text(c, Access.text_scale)  # full size again: it shrinks below only if it must
@@ -1240,6 +1257,8 @@ func _layout() -> void:
 		# PT-26 (2026-11-07): the ghost finger's two-line hint is room taken too, so a bubble
 		# (the Marszałkowska roadworks sign by the start) keeps off the words that teach steering.
 		_taken.append(finger_hint_rect())
+	if not _lesson_failed_blocks.is_empty():
+		_lesson_taken = _taken.duplicate()
 	if _spot != "":
 		_layout_coach()
 		if _coach_box.has_area():
@@ -1261,7 +1280,7 @@ func _layout() -> void:
 			_placed[c] = c.get_rect()
 			_taken.append(c.get_rect())
 			continue
-		var s := c.get_combined_minimum_size()
+		var s := _ticket_size() if c == _card and _card_ticket_w and not _call_mode else c.get_combined_minimum_size()
 		var at := _place(c, s, _spots(c, s))
 		if at < 0 and c == _perf and not _perf_compact:
 			# No room for the whole overlay: its first two lines (fps and draw calls).
@@ -1300,6 +1319,8 @@ func _layout() -> void:
 			_unplaced.append(c.name)
 	if _wants.get(_missed_button, false):
 		_layout_missed()
+	if call_visible() and is_instance_valid(_card_owner) and _card_owner.has_method("ring_shown"):
+		_card_owner.ring_shown()
 
 
 ## Large text (2026-11-02): a panel that must show (cards and banners) and found
@@ -1312,7 +1333,7 @@ func _fit_text(c: Control) -> int:
 		k = maxf(1.0, k - FIT_STEP)
 		_scale_text(c, k)
 		_fit_scale[c] = k
-		var s := c.get_combined_minimum_size()
+		var s := _ticket_size() if c == _card and _card_ticket_w and not _call_mode else c.get_combined_minimum_size()
 		var at := _place(c, s, _spots(c, s))
 		if at >= 0:
 			return at
@@ -1350,7 +1371,7 @@ func _widen_call() -> int:
 ## back when the card goes), then any spot clear of the controls, the car's included, and at the very
 ## last its own spot over whatever is there. Always placed: returns 0.
 func _force_card() -> int:
-	if _kmh >= KEEP_CLEAR_KMH and not _card_side and not _call_mode:
+	if _kmh >= KEEP_CLEAR_KMH and not _card_side and not _call_mode and not _card_ticket_w:
 		# HUD messages PR 2 (critique S2 "cards cover the car"): moving, a centred card with no clear
 		# spot narrows to the side card's width and stands beside the car, as a ride's card does;
 		# it is the full width again at the next layout (`_card_narrow`).
@@ -1380,7 +1401,7 @@ func _force_card() -> int:
 			return 0
 		_card_back_wide()
 	_forced.append(String(_card.name))
-	var s := _clamp_card_height(_card.get_combined_minimum_size())
+	var s := _ticket_size() if _card_ticket_w and not _call_mode else _clamp_card_height(_card.get_combined_minimum_size())
 	if _placed.has(_status):
 		_taken.erase(_placed[_status])
 		_placed.erase(_status)
@@ -1417,6 +1438,28 @@ func _force_card() -> int:
 	return 0
 
 
+## The receipt's final width can wrap more of its body after the payout row is added.
+## Measure at that width and give the body the room left by the header and action rows.
+func _ticket_size() -> Vector2:
+	var width := _card.get_combined_minimum_size().x
+	var margins := _card_style.get_minimum_size()
+	_card_body.size.x = width - margins.x
+	var body_height := _card_body.get_minimum_size().y if _card_body.visible else 0.0
+	var fixed_height := margins.y
+	var gap := _card_rows.get_theme_constant("separation")
+	for row: Control in _card_rows.get_children():
+		if row.visible and row != _card_scroll:
+			fixed_height += row.get_combined_minimum_size().y + gap
+	var room := maxf(_bounds.size.y - fixed_height, 1.0)
+	if body_height > room:
+		_card_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+		_card_scroll.custom_minimum_size.y = room
+		_card_clamped = true
+	elif _card_clamped:
+		_card_unclamp()
+	return Vector2(width, fixed_height + minf(body_height, room))
+
+
 ## PT-98 / PT-89 (Autopilot 14 Dec): one rule for a card taller than the room under the top bar
 ## (a long call on a small phone, large text): its words scroll in their own box, so the card is no
 ## taller than the room and its head and buttons stay on screen. Returns the card's new size.
@@ -1435,6 +1478,7 @@ func _clamp_card_height(s: Vector2) -> Vector2:
 
 func _card_unclamp() -> void:
 	_card_clamped = false
+	_card_scroll.scroll_vertical = 0
 	_card_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_card_scroll.custom_minimum_size.y = 0.0
 	_card.reset_size()
@@ -2353,10 +2397,11 @@ func find_toast(text: String, gloss := "") -> void:
 
 
 ## The original pair stays with the request so a language switch cannot strand an old direction.
-func toast(text: String, gloss := "", priority := Messages.INFO, objective_id := "") -> void:
+## A resumable objective toast spends its display time only while visible.
+func toast(text: String, gloss := "", priority := Messages.INFO, objective_id := "", resume_reading := false) -> void:
 	_sync_messages()
 	messages.request({"id": "toast:" + text + "\n" + gloss, "channel": "toast", "priority": priority,
-			"text_pl": text, "text_en": gloss, "objective_id": objective_id})
+			"text_pl": text, "text_en": gloss, "objective_id": objective_id, "resume_reading": resume_reading})
 
 
 ## Activities retire the instruction and the dialogue of a completed stage together.
@@ -2386,7 +2431,7 @@ func _toast_now(item: Dictionary) -> void:
 	_toast_gloss.text = gloss
 	_toast_gloss.visible = gloss != ""
 	_toast_left = _hint_left if item.id == "status_hint" else Messages.hold(item, Chatter.read_time(text), Messages.TOAST_FADE)
-	_toast_box.modulate.a = 1.0
+	_toast_box.modulate.a = clampf(_toast_left / Messages.TOAST_FADE, 0.0, 1.0) if item.has("reading_left") else 1.0
 	_toast_box.reset_size()
 	_show(_toast_box, true)
 	_mark()
@@ -2843,6 +2888,8 @@ func _clear_card_ticket() -> void:
 	_card_big_row.visible = false
 	_card_scrim.set_meta("on", false)
 	_card_scrim.visible = false
+	if _card_clamped:
+		_card_unclamp()
 	if _card_ticket_w:
 		_card_ticket_w = false
 		if not _card_side:
@@ -3350,15 +3397,21 @@ func _set_call_width(w := 0.0) -> void:
 ## the card's 0 and 1 (card_pressed), so a caller only swaps show_side_card for this. `face`
 ## names the portrait (Portraits.face; default: `who`); without art, the initial on a disc.
 func show_call(who: String, about: String, accent: Color, about_en := "", face := "",
-		buttons := PackedStringArray(["ODBIERZ|ANSWER", "NIE TERAZ|NOT NOW"])) -> void:
+		buttons := PackedStringArray(["ODBIERZ|ANSWER", "NIE TERAZ|NOT NOW"]),
+		origin := Messages.CallOrigin.AUTO) -> void:
 	_leave_welcome()
 	coach_off(DRIVE_LESSON)
 	_close_history()
 	accent = Access.tint(accent)  # colour-safe (access.gd)
+	_card.hide()  # the previous card's placement cannot expose a new call
+	_card_scrim.set_meta("on", false)  # a dimmed receipt's flag must not dim the call (code review 18 Dec)
+	_card_scrim.visible = false
 	_card_owner = null  # as show_card: a new call is nobody's until own_card
+	_card_optional = false
 	_card_pad_index = -1
 	_set_card_x(-1)
-	messages.call_rang()  # the message director spaces the next call from this one
+	_call_origin = origin
+	messages.call_rang(true, origin)
 	about = Lang.pick(about, about_en)
 	if "|" in who:
 		who = Lang.pick(who.get_slice("|", 0), who.get_slice("|", 1))
@@ -3412,6 +3465,11 @@ func _clock_text() -> String:
 ## True while the phone view is the card showing (the checks and the shots read it).
 func call_showing() -> bool:
 	return _call_mode and bool(_wants.get(_card, false))
+
+
+## The requested phone view has been placed and is available to the player.
+func call_visible() -> bool:
+	return call_showing() and _card_actionable() and not alone_now()
 
 
 ## Screens v3: one kit button on the call ticket, 48 pt tall: the answer gold and wider (1.4:1).
@@ -3720,7 +3778,7 @@ func _frame(dt: float) -> void:
 		var ticket := _coach_box if _coach_box.has_area() else _card.get_rect()
 		var clearance := ticket.grow((_coach_gap if _coach_box.has_area() else GAP) * pt)
 		if keep_clear_rects().any(func(r: Rect2) -> bool: return clearance.intersects(r)) \
-				or (_lesson_index == 2 and clearance.intersects(_lesson_reverse_rect())):
+				or (_lesson_index == LessonSteps.LessonStep.REVERSE and clearance.intersects(_lesson_reverse_rect())):
 			_mark()
 	if _stick_index != -1 and Time.get_ticks_msec() - _stick_down_ms <= int(STRIP_KNOB_GROW) + 20:
 		_pad.queue_redraw()  # the slider loop: the knob grows over its first frames
@@ -3732,13 +3790,14 @@ func _frame(dt: float) -> void:
 		_auto_gas = false
 		gas = _gas_index >= 0
 	radio_hold_tick(Time.get_ticks_msec())
-	if _call_mode and _card.visible:
+	var ring_visible := call_visible()
+	if ring_visible:
 		_call_t += dt
 		_call_face.queue_redraw()
 	# The ringtone while the phone view rings (and not a moment after it is answered or gone).
 	# Not under a paused screen (the map, settings, the garage card): the call waits there unseen,
 	# its ring-out timer stopped, so it would ring every 2.6 s for as long as the screen stays open.
-	if call_showing() and not get_tree().paused:
+	if ring_visible and (_call_origin != Messages.CallOrigin.PLAYER or _call_t < PLAYER_RING_S):
 		_ringing = true
 		_ring_wait -= dt
 		if _ring_wait <= 0.0:
@@ -3977,14 +4036,17 @@ func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int,
 
 ## The tickets and target overlay can need a vehicle projection before a route exists.
 func needs_nav_car_screen() -> bool:
-	return _target_visible or _spot != "" or (_card_optional and card_showing())
+	return _target_visible or _spot != "" or not _lesson_failed_blocks.is_empty() or (_card_optional and card_showing())
 
 
 ## Track real vehicle clearance even between routes and in flight.
 func set_nav_car_screen(at: Vector2) -> void:
 	var previous := _car_screen
 	_car_screen = at
-	if _spot != "" and (not previous.is_finite() or at.distance_to(previous) > 4.0 * pt \
+	if _lesson_index >= 0:
+		if _coach_box.has_area() and _coach_box.grow(_coach_gap * pt).intersects(_cue_car_zone()):
+			_mark()
+	elif _spot != "" and (not previous.is_finite() or at.distance_to(previous) > 4.0 * pt \
 			or _coach_box.intersects(_cue_car_zone())):
 		_mark()
 	elif _card_optional and _card.visible and _card.get_rect().grow(GAP * pt).intersects(_cue_car_zone()):
@@ -5647,7 +5709,8 @@ func _input(event: InputEvent) -> void:
 				perf_gesture.emit()
 		else:
 			_fingers.erase(touch.index)
-		_track_tap(touch)
+		if not _lesson_touches.has(touch.index):
+			_track_tap(touch)
 		if touch.pressed:
 			if _over_panel(touch.position):
 				pass  # a button takes it
@@ -5811,6 +5874,8 @@ func _input(event: InputEvent) -> void:
 				brake = true
 				_pad.queue_redraw()
 	if not flying and _drive_input(event):
+		if event is InputEventScreenDrag and _lesson_touches.has(event.index):
+			_lesson_touches[event.index][2] = -1
 		# 13 Dec (onboarding quick fixes): only a steer or gas takes the ghost finger away and counts
 		# as the guide's "finger met"; a tap on a toast, a menu or Skip no longer does.
 		input_ms = maxi(1, Time.get_ticks_msec())
@@ -5823,8 +5888,11 @@ func _input(event: InputEvent) -> void:
 
 
 func _stick_start(p: Vector2) -> bool:
-	return p.y > _row_bottom() and (_stick_side(p.x, _screen.x) \
-			or (_lesson_index == 0 and _spot == "car" and not touch_off and _cue_car_zone().has_point(p)))
+	return p.y > _row_bottom() and (_stick_side(p.x, _screen.x) or _lesson_car_control(p))
+
+
+func _lesson_car_control(p: Vector2) -> bool:
+	return _lesson_index >= 0 and scheme != CLASSIC and not touch_off and _cue_car_zone().has_point(p)
 
 
 ## Only a steering or gas action accepted by the current scheme. A resting thumb can
@@ -6123,7 +6191,7 @@ func _show_coach(item: Dictionary) -> void:
 	(_coach_skip_button.get_child(0) as Label).text = _skip_tips_word()
 	_coach_ticket.modulate.a = 0.0
 	if item.has("lesson"):
-		_set_lesson_ticket(item.lesson, _spot, item.title, _spot_words)
+		_set_lesson_ticket(item.lesson, _spot, item.title, _spot_words, item.done)
 	_layout()  # Publish the ticket and its action on admission, before any frame or tap.
 
 
@@ -6138,6 +6206,8 @@ func _end_coach() -> void:
 	_coach_id = ""
 	_lesson_index = -1
 	_lesson_fill = 0.0
+	_lesson_done = false
+	_coach_words.add_theme_color_override("font_color", UiKit.INK)
 	_lesson_fx.hide()
 	_lesson_title.hide()
 	_lesson_next.hide()
@@ -6159,7 +6229,7 @@ func coach(id: String, words: String, target: String, life := 6.0) -> bool:
 
 
 func lesson_allowed() -> bool:
-	return visible and not away and not flying and not _pedals_hidden and not tips_off \
+	return visible and not away and not flying and not _pedals_hidden and not tips_off and not promo_up \
 			and not get_tree().paused and not cards_up() and not call_showing() and not phone_open() \
 			and not settings_open() and not pause_open() and _history_panel == null \
 			and not alone_now() and not bool(_wants.get(_info_card, false)) and context_now() < Messages.CHASE
@@ -6169,12 +6239,31 @@ func lesson_step() -> int:
 	return _lesson_index if _lesson_index >= 0 and _coach_ticket.is_visible_in_tree() and lesson_allowed() else -1
 
 
-func lesson_coach(step: int, target: String, title: String, words: String) -> bool:
+## An earned confirmation contributes to the lesson's hold only while its ticket is visible.
+func lesson_success_visible(step: int) -> bool:
+	return _lesson_done and lesson_step() == step
+
+
+func lesson_coach(step: int, target: String, title: String, words: String, done := false) -> bool:
 	if not lesson_allowed():
 		return false
+	if done:
+		words = HintWords.words_of("lesson_done_word")
+	if not _lesson_failed_geometry.is_empty():
+		if _lesson_failed_geometry == _lesson_geometry(step, target, title, words):
+			if _lesson_size_failed:
+				return false
+			_relayout()
+			var car := _cue_car_zone()
+			var focus := _lesson_focus(target, car)
+			var blocks := _lesson_blocks(_lesson_taken, focus, car, step)
+			if blocks == _lesson_failed_blocks or (_lesson_clearance_matches(blocks, _lesson_failed_blocks) \
+					and _lesson_clearance_matches(_lesson_failed_blocks, blocks)):
+				return false
+		clear_lesson_fit()
 	if _lesson_index >= 0:
-		if step != _lesson_index or target != _spot or words != _spot_words or title != _lesson_title.text:
-			_set_lesson_ticket(step, target, title, words)
+		if step != _lesson_index or target != _spot or words != _spot_words or title != _lesson_title.text or done != _lesson_done:
+			_set_lesson_ticket(step, target, title, words, done)
 			_layout()
 		else:
 			_relayout()
@@ -6186,20 +6275,41 @@ func lesson_coach(step: int, target: String, title: String, words: String) -> bo
 			return false
 		messages.request({"id": "spotlight", "channel": "coach", "priority": Messages.QUEST_LINE,
 				"coach_id": DRIVE_LESSON, "target": target, "text_pl": words, "text_en": words,
-				"lesson": step, "title": title, "life": INF, "expires": INF})
+				"lesson": step, "title": title, "done": done, "life": INF, "expires": INF})
 	return lesson_step() == step
 
 
-func _set_lesson_ticket(step: int, target: String, title: String, words: String) -> void:
+func clear_lesson_fit() -> void:
+	_lesson_failed_geometry.clear()
+	_lesson_size_failed = false
+	_lesson_failed_blocks.clear()
+	_lesson_taken.clear()
+
+
+func _lesson_geometry(step: int, target: String, title: String, words: String) -> Array:
+	return [_screen, _safe, pt, scheme, Access.text_scale, left_handed, touch_off, arrows_layout,
+			Lang.code, step, target, title, words]
+
+
+func _lesson_clearance_matches(blocks: Array[Rect2], previous: Array[Rect2]) -> bool:
+	var tolerance := 4.0 * pt
+	return blocks.all(func(block: Rect2) -> bool:
+		return previous.any(func(old: Rect2) -> bool:
+			return block.position.distance_to(old.position) <= tolerance and block.end.distance_to(old.end) <= tolerance))
+
+
+func _set_lesson_ticket(step: int, target: String, title: String, words: String, done: bool) -> void:
 	if step != _lesson_index:
 		_lesson_fill = 0.0
 	_lesson_index = step
+	_lesson_done = done
 	_spot = target
 	_spot_words = words
 	_coach_kicker.text = HintWords.words_of("lesson_kicker") % (step + 1)
 	_lesson_title.text = title
 	_lesson_next.text = HintWords.words_of("lesson_next")
 	_coach_words.text = words
+	_coach_words.add_theme_color_override("font_color", UiKit.GO if done else UiKit.INK)
 	_lesson_title.show()
 	_lesson_next.show()
 	_coach_ticket.z_index = 2
@@ -6211,8 +6321,7 @@ func set_lesson_reverse(fill: float) -> void:
 	_lesson_fill = clampf(fill, 0.0, 1.0)
 
 
-## Claim outside taps for their entire gesture. Pedals use the normal hit tests and keep their
-## finger indices, so holding or rolling from one to the other still drives under the ticket.
+## Track outside taps until release. A floating stick can start on the same press.
 func _lesson_input(event: InputEvent) -> bool:
 	# The project emulates mouse clicks as screen touches. Leave the emulated touch to
 	# the pedal path, and keep the original click out of the buttons under the lesson.
@@ -6223,7 +6332,7 @@ func _lesson_input(event: InputEvent) -> bool:
 			var gesture: Array = _lesson_touches[event.index]
 			if event.position.distance_to(gesture[0]) > 10.0 * pt:
 				gesture[2] = -1
-			return true
+			return not gesture[3]
 		return false
 	if not event is InputEventScreenTouch:
 		return false
@@ -6236,21 +6345,21 @@ func _lesson_input(event: InputEvent) -> bool:
 				and Time.get_ticks_msec() - int(gesture[1]) <= 350 and lesson_step() == int(gesture[2]) \
 				and int(gesture[2]) >= 0:
 			lesson_tapped.emit(_lesson_index)
-		return true
+		return not gesture[3]
 	_lesson_touches.erase(event.index)
 	if lesson_step() < 0:
 		return false
 	var p: Vector2 = event.position
-	if _on_pedals(p):
+	if _on_pedals(p) or _lesson_car_control(p) \
+			or (scheme == CLASSIC and not touch_off and not _arrows_on() and _on_strip_hint(p)):
 		return false
-	if _lesson_index == 0 and _spot == "car" and not touch_off and _cue_car_zone().has_point(p):
-		return false  # Point starts its aiming gesture at the car.
 	if skip_tips_rect().has_point(p):
-		_lesson_touches[event.index] = [p, 0, -1]
+		_lesson_touches[event.index] = [p, 0, -1, false]
 		skip_tips()
-	else:
-		_lesson_touches[event.index] = [p, Time.get_ticks_msec(), _lesson_index]
-	return true
+		return true
+	var floating_stick := not touch_off and not _arrows_on() and _stick_index == -1 and not _over_panel(p) and _stick_start(p)
+	_lesson_touches[event.index] = [p, Time.get_ticks_msec(), _lesson_index, floating_stick]
+	return not floating_stick
 
 
 ## Takes teaching cue `id` down ("" any): the player did the thing, or it no longer applies.
@@ -6320,6 +6429,16 @@ func spotlight_target_rect(target := "") -> Rect2:
 		"gas":
 			var on := scheme == CLASSIC and not flying and not touch_off and not _pedals_hidden and not _gas_on_pill()
 			return _gas_plate_rect() if on else Rect2()
+		"steer":
+			if touch_off or pad_mode:
+				return Rect2()
+			var at := _side(_safe.position + _safe.size * Vector2(0.23, 0.55))
+			var half := Vector2(47.0, 22.0) * pt
+			return Rect2(at - half, half * 2.0)
+		"steer_arrows":
+			if not _arrows_on() or pad_mode or _pedals_hidden:
+				return Rect2()
+			return disc.call(_arrow_centre(-1), ARROW_R * pt).merge(disc.call(_arrow_centre(1), ARROW_R * pt))
 		"car":
 			return _cue_car_zone()
 	return Rect2()
@@ -6375,6 +6494,27 @@ func _build_coach_ticket() -> void:
 	_lesson_fx.hide()
 
 
+func _lesson_focus(target: String, car: Rect2) -> Rect2:
+	var rect := spotlight_target_rect(target)
+	return rect.grow(7.0 * pt) if rect.has_area() else car
+
+
+func _lesson_blocks(taken: Array[Rect2], target: Rect2, car: Rect2, step: int) -> Array[Rect2]:
+	var blocks := taken.duplicate()
+	blocks.append_array(keep_clear_rects())
+	blocks.append(car)
+	blocks.append(target)
+	if step == LessonSteps.LessonStep.REVERSE:
+		blocks.append(_lesson_reverse_rect())
+	if step >= 0 and not touch_off:
+		var brake_reach := Vector2.ONE * _brake_reach()
+		blocks.append(Rect2(_brake_centre() - brake_reach, brake_reach * 2.0))
+		if scheme == CLASSIC:
+			var gas_reach := Vector2.ONE * GAS_REACH * pt
+			blocks.append(Rect2(_gas_centre() - gas_reach, gas_reach * 2.0))
+	return blocks
+
+
 ## Try the regular and compact ticket at the chosen text size before stepping the type down.
 func _layout_coach() -> void:
 	_pad.queue_redraw()
@@ -6385,25 +6525,14 @@ func _layout_coach() -> void:
 		return
 	var target := spotlight_target_rect()
 	var car := _cue_car_zone()
-	if not target.has_area():
+	if _lesson_index >= 0:
+		target = _lesson_focus(_spot, car)
+	elif not target.has_area():
 		target = car
-	elif _lesson_index >= 0:
-		target = target.grow(7.0 * pt)
 	elif _spot != "car":
 		var radius := Vector2.ONE * _spot_ring(target)
 		target = Rect2(target.get_center() - radius, radius * 2.0)
-	var blocks := _taken.duplicate()
-	blocks.append_array(keep_clear_rects())
-	blocks.append(car)
-	blocks.append(target)
-	if _lesson_index == 2:
-		blocks.append(_lesson_reverse_rect())
-	if _lesson_index >= 0 and not touch_off:
-		var brake_reach := Vector2.ONE * _brake_reach()
-		blocks.append(Rect2(_brake_centre() - brake_reach, brake_reach * 2.0))
-		if scheme == CLASSIC:
-			var gas_reach := Vector2.ONE * GAS_REACH * pt
-			blocks.append(Rect2(_gas_centre() - gas_reach, gas_reach * 2.0))
+	var blocks := _lesson_blocks(_taken, target, car, _lesson_index)
 	var regular_blocks: Array[Rect2] = []
 	var compact_blocks: Array[Rect2] = []
 	for block in blocks:
@@ -6418,11 +6547,19 @@ func _layout_coach() -> void:
 				else _fit_coach(bounds, regular_blocks, target, scale)):
 			_coach_gap = GAP
 			return
-		if (_fit_lesson(compact_bounds, compact_blocks, target, scale) if _lesson_index >= 0 \
+		if (_fit_lesson(compact_bounds, compact_blocks, target, scale, true) if _lesson_index >= 0 \
 				else _fit_coach(compact_bounds, compact_blocks, target, scale, true)):
 			_coach_gap = COACH_COMPACT_GAP
 			return
 		if scale <= 1.0:
+			if _lesson_index >= 0:
+				_lesson_failed_geometry = _lesson_geometry(_lesson_index, _spot, _lesson_title.text, _spot_words)
+				_lesson_size_failed = not (_fit_lesson(bounds, [], target, scale, false, true) \
+						or _fit_lesson(compact_bounds, [], target, scale, true, true))
+				if not _lesson_size_failed:
+					_lesson_failed_blocks = blocks
+					_lesson_taken = _taken.duplicate()
+				coach_off(DRIVE_LESSON)
 			_coach_ticket.hide()
 			_lesson_fx.hide()
 			return
@@ -6503,33 +6640,47 @@ func _fit_coach(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: float
 	return false
 
 
-func _fit_lesson(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: float) -> bool:
-	var pad := ceilf(12.0 * pt)
-	var gap := ceilf(3.0 * pt)
+func _fit_lesson(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: float, compact := false, measure_only := false) -> bool:
+	var pad := ceilf((6.0 if compact else 12.0) * pt)
+	var gap := ceilf((2.0 if compact else 3.0) * pt)
 	var y := pad
 	var width := 0.0
 	_coach_kicker.add_theme_font_override("font", UiKit.caps_font(600, 0.8, pt))
 	_coach_words.add_theme_font_override("font", UiKit.font_for(600))
+	_coach_words.add_theme_constant_override("line_spacing", 0)
 	_coach_words.autowrap_mode = TextServer.AUTOWRAP_OFF
 	for label: Label in [_coach_kicker, _lesson_title, _coach_words, _lesson_next]:
-		label.add_theme_font_size_override("font_size", _px(float(label.get_meta("base_pt")) * scale))
+		var points := float(label.get_meta("base_pt"))
+		if compact and label in [_lesson_title, _coach_words]:
+			points -= 4.0
+		label.add_theme_font_size_override("font_size", _px(points * scale))
 		label.reset_size()
 		var size_ := label.get_combined_minimum_size().ceil()
 		label.position = Vector2(pad, y)
 		label.size = size_
 		y += size_.y + gap
-		width = maxf(width, size_.x + (36.0 * pt if label == _coach_kicker else 0.0))
+		width = maxf(width, size_.x + (LESSON_BAR_WIDTH * pt if label == _coach_kicker else 0.0))
 	var skip_label := _coach_skip_button.get_child(0) as Label
-	skip_label.add_theme_font_size_override("font_size", _px(UiKit.T_META * scale))
-	_coach_skip_button.custom_minimum_size = Vector2(skip_label.get_combined_minimum_size().x + 20.0 * pt, TOUCH * pt).ceil()
+	var skip_fs := _px((UiKit.T_LABEL if compact else UiKit.T_META) * scale)
+	var skip_font := UiKit.caps_font(700, 0.0 if compact else 0.8, pt)
+	skip_label.add_theme_font_override("font", skip_font)
+	skip_label.add_theme_font_size_override("font_size", skip_fs)
+	var skip_w := skip_font.get_string_size(skip_label.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, skip_fs).x
+	_coach_skip_button.custom_minimum_size = Vector2(maxf(TOUCH * pt, skip_w + (8.0 if compact else 20.0) * pt), TOUCH * pt).ceil()
 	var skip := (_coach_skip_button.custom_minimum_size + _coach_skip.get_theme_stylebox("panel").get_minimum_size()).ceil()
-	width = maxf(width, skip.x)
-	var box := _coach_slot(Vector2(width + 2.0 * pad, y + skip.y + pad).ceil(), bounds, blocks, target)
+	var box: Rect2
+	if compact:
+		box = _compact_lesson_slot(bounds, blocks, target, skip, pad, gap)
+	else:
+		width = maxf(width, skip.x)
+		box = _coach_slot(Vector2(width + 2.0 * pad, y + skip.y + pad).ceil(), bounds, blocks, target)
+		_coach_skip.position = Vector2(pad, y)
 	if not box.has_area():
 		return false
+	if measure_only:
+		return true
 	_coach_ticket.position = box.position
 	_coach_ticket.size = box.size
-	_coach_skip.position = Vector2(pad, y)
 	_coach_skip.size = skip
 	_coach_skip.show()
 	_coach_ticket.show()
@@ -6539,14 +6690,52 @@ func _fit_lesson(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: floa
 	return true
 
 
+## Fit one to three lines beside the skip pill, between the step header and the next-tap label.
+func _compact_lesson_slot(bounds: Rect2, blocks: Array[Rect2], target: Rect2, skip: Vector2, pad: float, gap: float) -> Rect2:
+	var by_x := blocks.duplicate()
+	by_x.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.x < b.position.x)
+	var header_w := maxf(_coach_kicker.size.x + LESSON_BAR_WIDTH * pt, _lesson_next.size.x) + 2.0 * pad
+	var row_extra := skip.x + gap + 2.0 * pad
+	var min_w := maxf(header_w, maxf(_lesson_title.size.x, 85.0 * pt) + row_extra)
+	var ideal_w := maxf(min_w, _coach_words.size.x + row_extra)
+	var title_y := pad + _coach_kicker.size.y + gap
+	var words_y := title_y + _lesson_title.size.y + gap
+	var line_h := _coach_words.get_theme_font("font").get_height(_coach_words.get_theme_font_size("font_size"))
+	_coach_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# The regular fit measured this label unwrapped. Refresh its minimum before shrinking it.
+	_coach_words.update_minimum_size()
+	for lines in range(1, 4):
+		var words_h := ceilf(lines * line_h + 2.0)
+		var next_y := maxf(title_y + skip.y, words_y + words_h) + gap
+		var height := next_y + _lesson_next.size.y + pad
+		var width := floorf(_coach_band_width(bounds, by_x, height, ceilf(ideal_w)))
+		if width < ceilf(min_w):
+			continue
+		_coach_words.size = Vector2(width - row_extra, words_h)
+		if _coach_words.get_line_count() > lines:
+			continue
+		var box := _coach_slot(Vector2(width, height), bounds, blocks, target)
+		if box.has_area():
+			_lesson_title.position = Vector2(pad, title_y)
+			_coach_words.position = Vector2(pad, words_y)
+			_lesson_next.position = Vector2(pad, next_y)
+			_coach_skip.position = Vector2(width - pad - skip.x, title_y)
+			return box
+	return Rect2()
+
+
 func _draw_coach_ticket() -> void:
 	UiKit.draw_ticket_v3(_coach_ticket, _coach_ticket.size, pt)
 	if _lesson_index < 0:
 		return
 	var end := Vector2(_coach_ticket.size.x - 12.0 * pt, _coach_kicker.get_rect().get_center().y)
-	for i in 3:
-		var bar := Rect2(end - Vector2((3 - i) * 10.0, 1.5) * pt, Vector2(7, 3) * pt)
-		_coach_ticket.draw_rect(bar, UiKit.NEON_CYAN if i <= _lesson_index else UiKit.FAINT)
+	var count := LessonSteps.LessonStep.COUNT
+	for i in count:
+		var bar := Rect2(end - Vector2((count - i) * 10.0, 1.5) * pt, Vector2(7, 3) * pt)
+		if _lesson_done and i == _lesson_index:
+			_draw_lesson_check(_coach_ticket, bar.get_center(), 0.4 * pt)
+		else:
+			_coach_ticket.draw_rect(bar, UiKit.NEON_CYAN if i <= _lesson_index else UiKit.FAINT)
 
 
 func _draw_lesson() -> void:
@@ -6578,18 +6767,61 @@ func _draw_lesson() -> void:
 		_lesson_fx.draw_colored_polygon(points, dim)
 
 	var at := target.get_center()
+	if _spot == "steer_arrows":
+		_draw_lesson_arrows()
+		return
+	if _spot == "steer":
+		if _lesson_done:
+			_draw_lesson_check(_lesson_fx, at, pt)
+		else:
+			_draw_lesson_swipe(at)
+		return
 	var ring := minf(target.size.x, target.size.y) * 0.32
 	for i in 12:
 		var angle := i * TAU / 12.0
-		_lesson_fx.draw_arc(at, ring, angle, angle + TAU / 20.0, 5, UiKit.NEON_CYAN, 1.5 * pt, true)
+		_lesson_fx.draw_arc(at, ring, angle, angle + TAU / 20.0, 5,
+				UiKit.GO if _lesson_done else UiKit.NEON_CYAN, 1.5 * pt, true)
+	if _lesson_done:
+		_draw_lesson_check(_lesson_fx, at, pt)
+		return
 	if _lesson_fill > 0.0:
 		_lesson_fx.draw_arc(at, ring - 3.0 * pt, -PI / 2.0, TAU * _lesson_fill - PI / 2.0,
 				32, UiKit.NEON_CYAN, 3.0 * pt, true)
 	# The ghost fingertip used by the driving cues.
 	_lesson_fx.draw_circle(at, 8.0 * pt, UiKit.INK, true, -1, true)
 	_lesson_fx.draw_arc(at, 11.0 * pt, 0.0, TAU, 32, UiKit.INK, 1.5 * pt, true)
-	if _lesson_index == 2:
+	if _lesson_index == LessonSteps.LessonStep.REVERSE:
 		_draw_lesson_reverse_arrow()
+
+
+## Highlight each real arrow around its own chevron.
+func _draw_lesson_arrows() -> void:
+	for side: int in [-1, 1]:
+		var at := _arrow_centre(side)
+		_lesson_fx.draw_arc(at, (ARROW_R - 3.0) * pt, 0.0, TAU, 48,
+				UiKit.GO if _lesson_done else UiKit.NEON_CYAN, 2.0 * pt, true)
+	if _lesson_done:
+		_draw_lesson_check(_lesson_fx, spotlight_target_rect().get_center(), pt)
+
+
+func _draw_lesson_swipe(at: Vector2) -> void:
+	for i in range(-3, 4):
+		var start := at + Vector2(i * 8.0 - 2.0, 0.0) * pt
+		_lesson_fx.draw_line(start, start + Vector2.RIGHT * 4.0 * pt, UiKit.NEON_CYAN, 1.5 * pt, true)
+	for side: float in [-1.0, 1.0]:
+		var tip := at + Vector2.RIGHT * side * 41.0 * pt
+		var wing := Vector2(-side * 6.0, 6.0) * pt
+		_lesson_fx.draw_polyline(PackedVector2Array([tip + Vector2(wing.x, -wing.y), tip, tip + wing]),
+				UiKit.NEON_CYAN, 1.5 * pt, true)
+	var finger := at + Vector2.RIGHT * sin(Time.get_ticks_msec() * TAU / 1500.0) * 28.0 * pt
+	_lesson_fx.draw_circle(finger, 8.0 * pt, UiKit.INK, true, -1, true)
+	_lesson_fx.draw_arc(finger, 11.0 * pt, 0.0, TAU, 32, UiKit.NEON_CYAN, 1.5 * pt, true)
+
+
+func _draw_lesson_check(canvas: CanvasItem, at: Vector2, scale: float) -> void:
+	canvas.draw_polyline(PackedVector2Array([at + Vector2(-8.0, 0.0) * scale,
+			at + Vector2(-2.0, 6.0) * scale, at + Vector2(9.0, -6.0) * scale]),
+			UiKit.GO, maxf(1.0, 3.0 * scale), true)
 
 
 func _lesson_back() -> Vector2:
@@ -7914,10 +8146,10 @@ func call_ok() -> bool:
 	return messages.call_ok()
 
 
-## The opening keeps its own retry times but still waits for a safe moment to ring.
-func call_attention_ok() -> bool:
+## Callers with their own timing use the current driving context for ring admission.
+func ring_ok() -> bool:
 	messages.tick(0.0, context_now(), _kmh)
-	return messages.attention_ok()
+	return messages.ring_ok()
 
 
 ## The quiet time after a finish is on (messages.gd `quiet`), or the last card is under OFFER_SPACING s
@@ -7968,6 +8200,8 @@ func _render_message(item: Dictionary) -> void:
 func _end_message(item: Dictionary) -> void:
 	match item.slot:
 		"toast":
+			if item.get("resume_reading", false):
+				item.reading_left = _toast_left
 			_toast_left = 0.0
 			_toast_item = Messages.NOTHING_READY
 			_show(_toast_box, false)

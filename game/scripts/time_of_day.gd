@@ -22,7 +22,7 @@ extends Node
 ## round sunrise and sunset lasts time.golden times longer (2.5x, like GTA's golden hour), taken
 ## from midday and midnight (`solar_shift`). Between the full day and the blue hour a golden look
 ## (the opening's sunrise, the sun turned to its azimuth) holds the low sun and long shadows. The
-## look is worked out every time.look_every real seconds. Only the sun turns between samples.
+## look is worked out every time.look_every real seconds. The sun turns in small steps between samples.
 ## Picking a look (settings, the map's clock, the N key, GameTime.jump) moves the clock
 ## forward to that look's hour (`set_hour`).
 ## Test runs keep the fixed looks unless --game-clock (dev_flags.gd `game_clock`).
@@ -46,6 +46,17 @@ const LAT := 52.23
 const LON := 21.01
 ## The sun's pitch in Live (degrees above the horizon), so shadows stay readable.
 const LIVE_PITCH := Vector2(20.0, 55.0)
+## How far the game clock's sun moves, in shadow-map texels at the fitted sphere's rim, before
+## the light turns. Every turn redraws the sun's shadow map on a new grid, and that resampling
+## costs the same small shimmer in the soft shadows whatever the angle (#1680's Ultra renders:
+## 0.45-0.65 mean frame difference per turn at 1, 4 or 16 texels). So the hold sets how often the
+## shadows twitch: 1 texel twitched ~6 times a second at the 30x clock; 4 is ~1.5 a second, the
+## mean shimmer 4.3x under a per-frame turn, and a shadow edge still steps under a screen pixel.
+const SUN_HOLD_TEXELS := 4.0
+## The hold's ceiling in degrees (4 texels of Ultra's 4096 map). A shadow edge hops by the angle,
+## not the texel count, so the coarse 1024 and 2048 maps (Medium, High) turn after one or two of
+## their texels instead of four: 0.45 degrees on Medium's hard map would be a visible hop.
+const SUN_HOLD_MAX_DEG := 0.112
 ## Loop MW-3 (vision.md 4.5): the Dawn look is Dusk's palette with the sun in the east-north-east
 ## (azimuth 67.5 degrees: yaw = 180 - azimuth, as in Live), no new shader.
 const DAWN_SUN_YAW := 112.5
@@ -130,6 +141,7 @@ var _sunset := 16.0
 ## Quality (main.gd): shadows and the night glow may be switched off.
 var shadows_allowed := true
 var glow_allowed := true
+var shadow_map_size := int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size"))
 ## Live: a fixed Warsaw clock to start from (--clock / --date, as Unix seconds UTC),
 ## else the device's clock; the sun's elevation and azimuth now (degrees).
 var clock_start := -1.0
@@ -189,6 +201,8 @@ var plain_background := Color(0, 0, 0, 0)
 func setup(environment: Environment, light: DirectionalLight3D, post_material: ShaderMaterial, day_pitch: float) -> void:
 	env = environment
 	sun = light
+	# The rendered light must hold its new basis between solar steps, too.
+	sun.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	post = post_material
 	_day_pitch = day_pitch
 	_build_looks()
@@ -461,12 +475,12 @@ static func solar_shift(h: float, sunrise: float, sunset: float, band: Vector2) 
 ## Rain (weather.gd, 0..1): greyer light, softer shadows. Applied on top of the look.
 func set_weather(amount: float) -> void:
 	_rain = amount
-	_apply(_current())
+	refresh()
 
 
 ## Re-applies the current look (after the quality changed).
 func refresh() -> void:
-	_apply(_current())
+	_apply(_current(), false)
 
 
 func _process(dt: float) -> void:
@@ -621,25 +635,32 @@ func _step_sun(dt: float) -> void:
 		# Story holds, promo speed changes and long stalls invalidate the prediction.
 		_to = _live_look()
 		_apply(_to)
-	elif _live_wait <= 0.0:
+		return
+	if _live_wait <= 0.0:
 		_to = _next_look
 		sun_elevation = _next_sun.x
 		sun_azimuth = _next_sun.y
 		_predict(_live_wait + _look_every)
-		_apply(_to)
-	elif _to["sun_pitch"] != _next_look["sun_pitch"] or _to["sun_yaw"] != _next_look["sun_yaw"]:
-		_turn_sun(_to)
+		_apply(_to, false)
+	_turn_sun()
 
 
-## Refreshing weather or quality between ticks must keep the interpolated turn.
-func _turn_sun(look: Dictionary) -> void:
-	var pitch := float(look["sun_pitch"])
-	var yaw := float(look["sun_yaw"])
-	if game_clock and _t >= 1.0 and not waking() and _live_wait < _look_every:
-		var k := 1.0 - _live_wait / _look_every
-		pitch = lerpf(pitch, _next_look["sun_pitch"], k)
-		yaw = rad_to_deg(lerp_angle(deg_to_rad(yaw), deg_to_rad(_next_look["sun_yaw"]), k))
-	sun.rotation_degrees = Vector3(pitch, yaw, 0.0)
+## One texel spans about 2 / map size radians at the radius of the fitted shadow sphere.
+## Keep the light's basis fixed until the interpolated look has moved SUN_HOLD_TEXELS of them.
+func _turn_sun() -> void:
+	var k := 1.0 - _live_wait / _look_every
+	var pitch := deg_to_rad(lerpf(_to["sun_pitch"], _next_look["sun_pitch"], k))
+	var yaw := lerp_angle(deg_to_rad(_to["sun_yaw"]), deg_to_rad(_next_look["sun_yaw"]), k)
+	var shown := sun.rotation
+	var delta := Vector2(pitch - shown.x, angle_difference(shown.y, yaw))
+	var step := hold_angle()
+	if delta.length_squared() >= step * step:
+		sun.rotation = Vector3(pitch, yaw, 0.0)
+
+
+## The angle (radians) the sun may lag its interpolated direction before `_turn_sun` turns it.
+func hold_angle() -> float:
+	return minf(SUN_HOLD_TEXELS * 2.0 / float(maxi(shadow_map_size, 1024)), deg_to_rad(SUN_HOLD_MAX_DEG))
 
 
 func _look_for(sp: Vector2) -> Dictionary:
@@ -772,7 +793,7 @@ static func sun_position(unix_utc: float) -> Vector2:
 	return Vector2(elevation, azimuth)
 
 
-func _apply(look: Dictionary) -> void:
+func _apply(look: Dictionary, turn_sun := true) -> void:
 	var r := _rain
 	var grey := r * float(look["daylight"])
 	env.background_color = (look["background"] as Color).lerp(Color("#8d97a4"), 0.6 * grey)
@@ -785,7 +806,8 @@ func _apply(look: Dictionary) -> void:
 	env.ambient_light_energy = look["ambient_energy"] * (1.0 + 0.18 * r)
 	sun.light_color = look["sun"]
 	sun.light_energy = look["sun_energy"] * (1.0 - 0.45 * r)
-	_turn_sun(look)
+	if turn_sun:
+		sun.rotation_degrees = Vector3(look["sun_pitch"], look["sun_yaw"], 0.0)
 	# The shadows fade in and out with a blend (the opening's sunrise) instead of switching at its
 	# middle; a whole look is 0 or 1 as before.
 	var shade := clampf(float(look["shadows"]), 0.0, 1.0)
