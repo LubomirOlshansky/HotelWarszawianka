@@ -7,7 +7,8 @@
 #                                              "Beta test external" and Play open testing
 #   tools/release.sh --promote --phone-ok="who, which phones"
 #                                              a candidate's own files, not a rebuild, to them later
-# The gate, on the exact commit: CI's `verify` green on main's push, then the `local` steps of
+# The gate, on the exact commit: CI's `verify` green on main's push (off main, a release branch:
+# its newest verify run, a workflow_dispatch), then the `local` steps of
 # tools/ci_steps.txt on this Mac (CI never runs those). The fast gate leaves the longest ones to
 # the night (gate_slow below); --thorough runs all of them. A step that fails or only warns stops
 # the build unless tools/release_known_red.txt names it with a reason.
@@ -217,7 +218,16 @@ fi
 if (( gate )); then
 	step "gate: CI on $sha"
 	slug=${$(git -C $root remote get-url origin)%.git}; slug=${slug#*github.com[:/]}
-	ci=$(gh api "repos/$slug/actions/workflows/verify.yml/runs?head_sha=$full&event=push&branch=main" \
+	# On main: the push run. Off main (a release branch: a cut plus cherry-picked fixes, because
+	# main has moved on): the newest `verify` run of any event for this exact commit, which is a
+	# workflow_dispatch on that branch (gh api -X POST .../workflows/verify.yml/dispatches -f ref=BRANCH).
+	git -C $root fetch -q origin main
+	if git -C $root merge-base --is-ancestor $full origin/main; then
+		runs="head_sha=$full&event=push&branch=main"
+	else
+		runs="head_sha=$full"; print "not on main: taking the newest verify run of any event for $sha"
+	fi
+	ci=$(gh api "repos/$slug/actions/workflows/verify.yml/runs?$runs" \
 		--jq '.workflow_runs[0] | "\(.status) \(.conclusion)"' 2>/dev/null) || ci="no answer"
 	[[ $ci == "completed success" ]] || { echo "refused: CI verify on $sha is '$ci', not green" >&2; exit 1 }
 	print "CI verify: green"
