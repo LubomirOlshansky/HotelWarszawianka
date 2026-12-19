@@ -490,6 +490,16 @@ func _finish() -> void:
 		var pair: Variant = (JSON.parse_string(FileAccess.get_file_as_string("res://data/chair3d_ui.json")) as Dictionary)["words"].get(k)
 		if not (pair is Array and (pair as Array).size() == 2 and str(pair[0]) != "" and str(pair[1]) != ""):
 			_fails.append("the result card's %s has no Polish and English line" % k)
+	# The promotion card's title shrinks to fit the card (hud.gd _promotion, 260 units inside at any scale):
+	# even at its smallest size each language's title must fit, or it runs off the paper.
+	var serif := SystemFont.new()
+	serif.font_names = PackedStringArray(["Georgia", "Noto Serif", "Times New Roman", "serif"])
+	serif.font_weight = 700
+	var ui_words: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/chair3d_ui.json")) as Dictionary)["words"]
+	for k in ["promo_won", "promo_review"]:
+		for line: Variant in ui_words.get(k, []):
+			if serif.get_string_size(str(line), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x > 260.0:
+				_fails.append("the promotion card's title \"%s\" does not fit the card even at its smallest size" % str(line))
 	# The Appeal started above is left before the quit, and the audio thread gets real time to drop the
 	# stopped streams (--fixed-fps runs frames faster than it mixes): a playback still on the server when
 	# the engine exits is reported as leaked, which CI read as a failure (#1692).
