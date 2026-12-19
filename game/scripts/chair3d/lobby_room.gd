@@ -138,3 +138,7 @@ func step(dt: float, aspect: float, reduced := false) -> void:
 	var size := 2.0 * NEAR * tan(deg_to_rad(FOV) * .5)
 	camera.size = size
 	camera.frustum_offset = Vector2(-.143 * size * aspect, .016 * size)
+	if aspect < 1.0:  # portrait (a vertical reel's promotion): further back, the employee high in the frame
+		camera.position.z += .9
+		camera.look_at(Vector3(0.0, .83, 0.0), Vector3.UP)
+		camera.frustum_offset = Vector2(0.0, -.27 * size)

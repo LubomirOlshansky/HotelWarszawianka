@@ -50,6 +50,9 @@ var _split_at := -99.0
 var _outpaced := ""
 var _outpaced_at := -99.0
 var _plan: PackedVector2Array = PackedVector2Array()
+## A clean frame for a reel (shot_chair3d.gd `--clean`): no standing card, plan, inbox, pause, speed or
+## pads; the banners, the status note, the captions, the countdown and the cards stay.
+var clean := false
 var _plan_box := Rect2()
 
 
@@ -203,34 +206,41 @@ func _draw() -> void:
 	var race: RefCounted = view.race
 	var me: RefCounted = race.player()
 	var phase: int = view.phase
+	if size.x < size.y:
+		_k = size.x / 460.0  # portrait (a vertical reel): the layout scales by width (broadcast.js portraitMode)
 	if phase == view.Phase.PROMO:
 		_promotion(race, me)
 		return
-	_card_standing(race, me)
-	_floor_plan(race, me)
-	_inbox(me)
-	_pad_rect("pause", Rect2(size.x - 55 * _k, 11 * _k, 44 * _k, 44 * _k), "Ⅱ", INK, PAPER, 22)
-	_speed(me)
+	var portrait := size.x < size.y
+	if not clean:
+		_card_standing(race, me)
+		_floor_plan(race, me)
+		_inbox(me)
+		_pad_rect("pause", Rect2(size.x - 55 * _k, 11 * _k, 44 * _k, 44 * _k), "Ⅱ", INK, PAPER, 22)
+		_speed(me)
+	# Portrait: the banners go under the standing card, as wide as the screen allows.
+	var top := (13.0 if not portrait else (90.0 if clean else 150.0)) * _k
+	var cap_w := size.x - (40.0 if portrait else 440.0) * _k
 	if _msg_t > 0.0:
-		var w := _bold.get_string_size(_msg, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * _k)).x + 30 * _k
-		var r := Rect2(size.x * .5 - w * .5, 13 * _k, w, 28 * _k)
+		var w := minf(cap_w, _bold.get_string_size(_msg, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * _k)).x + 30 * _k)
+		var r := Rect2(size.x * .5 - w * .5, top, w, 28 * _k)
 		draw_rect(r, PAPER)
 		draw_rect(Rect2(r.position, Vector2(4 * _k, r.size.y)), RED)
 		_text(_msg, r.position + Vector2(17 * _k, 20 * _k), 17, INK, _bold)
 	var note := status_note(race, me) if phase == view.Phase.RACE and me.finish <= 0.0 else ""
 	if note != "":
-		var nw := minf(size.x - 440 * _k, _bold.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * _k)).x + 36 * _k)
-		var nr := Rect2(size.x * .5 - nw * .5, 46 * _k, nw, 34 * _k)
+		var nw := minf(cap_w, _bold.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * _k)).x + 36 * _k)
+		var nr := Rect2(size.x * .5 - nw * .5, top + 33 * _k, nw, 34 * _k)
 		draw_rect(nr, PAPER)
 		draw_rect(Rect2(nr.position, Vector2(4 * _k, nr.size.y)), RED)
 		_text_centre(note, nr.get_center() + Vector2(2 * _k, 5.5 * _k), 15, INK, nw - 16 * _k)
 	if _cap_t > 0.0 and _cap != "":
 		var line := "%s  ·  %s" % [_cap_who, _cap]
-		var cw := minf(size.x - 440 * _k, _bold.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * _k)).x + 28 * _k)
+		var cw := minf(cap_w, _bold.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * _k)).x + 28 * _k)
 		var cr := Rect2(size.x * .5 - cw * .5, size.y - 120 * _k, cw, 30 * _k)
 		draw_rect(cr, Color(INK, .86))
 		_text_centre(line, cr.get_center() + Vector2(0, 5 * _k), 14, PAPER, cw - 12 * _k)
-	if view.device == "touch" and (phase == view.Phase.RACE or phase == view.Phase.COUNT):
+	if not clean and view.device == "touch" and (phase == view.Phase.RACE or phase == view.Phase.COUNT):
 		_touch_pads(me)
 	if phase == view.Phase.COUNT:
 		var n := ceili(view.count)
@@ -427,6 +437,9 @@ func _promotion(race: RefCounted, me: RefCounted) -> void:
 	var reduced: bool = "anim" in view.off
 	var shown := 1.0 if reduced else clampf(t / .3, 0.0, 1.0)  # the card fades in (`deliver`, .36 s)
 	var card := Rect2(20 * _k, 22 * _k, 300 * _k, 344 * _k)
+	if size.x < size.y:  # portrait: the card fills the width, low, with the manager above it
+		_k = size.x / 360.0
+		card = Rect2(30 * _k, size.y - 372 * _k, 300 * _k, 344 * _k)
 	draw_rect(Rect2(card.position + Vector2(6, 6) * _k, card.size), Color("#bdc5b0", shown))
 	draw_rect(card, Color(PAPER, shown))
 	if shown < 1.0:
