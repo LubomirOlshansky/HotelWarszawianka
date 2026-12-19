@@ -696,6 +696,8 @@ var _walker_index: WalkerIndex
 var _cut_corridor: Callable
 var _site_index_dirty := false
 var _sites_wanted := true
+## The sites holding a slot for a committed racer ({site id: true}); the tick re-places only them.
+var _held_sites := {}
 var _walkers_restarted := false
 var dawn_on := false
 ## The office crowd (2026-11-02): its routes, whether it is out, and which crowd the walkers are
@@ -2826,6 +2828,7 @@ func _figures(s: Dictionary) -> Array:
 func _place_site_figures(s: Dictionary, near: bool) -> void:
 	var figures := _figures(s) if near else []
 	s["cut_held"] = false
+	_held_sites.erase(s["id"])
 	if not (_cut_corridor.is_valid() and _walker_index != null and _walker_index.wanted):
 		# No racer out (Mac bench #1573): main's plain path, no corridor test, no array compare.
 		s["inst"] = figures
@@ -2836,6 +2839,7 @@ func _place_site_figures(s: Dictionary, near: bool) -> void:
 		if _cut_corridor.call(figures[i][0]):
 			figures.remove_at(i)
 			s["cut_held"] = true
+			_held_sites[s["id"]] = true
 	if figures != s["inst"]:
 		s["inst"] = figures
 		_site_index_dirty = true
@@ -3002,6 +3006,7 @@ func tick(step: float) -> void:
 	police_on = police_time(hour, weekday)
 	var steps_lvl := 0.0
 	var plan_lvl := 0.0
+	var any_held := not _held_sites.is_empty()
 	for s in sites:
 		var kind := str(s["kind"])
 		var want := 0
@@ -3120,7 +3125,7 @@ func tick(step: float) -> void:
 			s["active"] = near
 			s["dirty"] = true
 		_police_site(s, eye2)
-		if bool(s["dirty"]) or bool(s.get("cut_held", false)):
+		if bool(s["dirty"]) or (any_held and _held_sites.has(s["id"])):
 			s["dirty"] = false
 			_place_site_figures(s, near)
 			if kind == "steps":

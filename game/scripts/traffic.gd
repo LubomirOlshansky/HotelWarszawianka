@@ -1247,7 +1247,13 @@ func _process(dt: float) -> void:
 		if not d.ghost and (d.v < 1.0 or (not d.in_conn \
 				and (d.pass_t > 0.0 or absf(d.off - graph.lane_offset(d.edge, d.lane)) > OUT_OFF))):
 			_racers_out.append(d)
-	walker_index.wanted = not _racers.is_empty()
+	# The people index is read only by drivers that take shortcuts (the cut look, backing out of
+	# one): the crazy town drivers race but know none (Mac bench #1573 r3: people +0.06 ms).
+	walker_index.wanted = false
+	for d in _racers:
+		if not d.cuts.is_empty() or d.on_cut:
+			walker_index.wanted = true
+			break
 	var i := 0
 	visible_count = 0
 	_tick += 1
