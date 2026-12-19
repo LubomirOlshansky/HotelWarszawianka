@@ -39,7 +39,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP = os.path.join(ROOT, "game", "map", "centrum.json")
 STAMP = "deska_ground"
-VERSION = 1
+VERSION = 2
 TAG = "deska"   # not "dk": that key is a surface's bridge deck index (map_builder _build_surfaces)
 TREES_KEY = "deska_trees"
 CARS_KEY = "deska_cars"
@@ -71,14 +71,23 @@ ISLANDS = [(5.9, 84.0, 2.2), (-11.6, 70.6, 2.0), (24.7, 67.6, 1.8)]
 ISLAND_TONE = "#6d9443"
 HEDGE_H = 2.6
 HEDGES = [[(-1.4, 65.0), (11.8, 65.0)], [(14.6, 65.0), (73.5, 65.0), (73.5, 41.5)]]
-# Thujas against the hall wall, between the poplars (u along the wall).
-CONIFERS = [6.0, 14.5, 25.5, 41.0, 50.5, 56.5, 62.5, 68.5]
+# Thujas against the hall wall, between the poplars (u along the wall). ujazdow.gd keeps trees
+# COURT_CLEAR m off the court's middle (tree_free), so none may stand nearer (it would be baked and
+# then dropped by the city: review 2026-12-19 R19-S3).
+COURT_MID = (27.0, 53.0)
+COURT_CLEAR = 11.0
+CONIFERS = [6.0, 14.5, 34.0, 41.0, 50.5, 56.5, 62.5, 68.5]
 CONIFER_V = 43.0
 # Nose-in cars: [u, v, paint]; every one with its axis along u.
 CARS = [(-5.2, 84.0, 3), (-5.2, 86.6, 0), (-5.2, 91.8, 6), (-5.2, 94.4, 9), (3.2, 70.6, 2),
         (3.2, 73.2, 1), (3.2, 78.4, 4), (3.2, 87.0, 5), (19.0, 73.2, 8), (19.0, 75.8, 0),
         (19.0, 78.4, 3)]
-YAW_U = round(math.atan2(-AXIS_U[0], AXIS_U[1]), 3)   # parked rows' yaw (bankowy_ground's rule)
+# A parked car's length runs along its local z (map_builder.gd PARKED_FOOT) and Basis(UP, yaw) turns z
+# to (sin yaw, cos yaw), so a car along axis a has yaw atan2(-ax, -az) (bake_lots.py's rule). The first
+# cut had atan2(-ax, az), a mirror that set the cars across their row into each other (R19-M1).
+YAW_U = round(math.atan2(-AXIS_U[0], -AXIS_U[1]), 3)
+# PARKED_FOOT: half width and half length.
+CAR_HALF = (0.9, 2.1)
 
 
 def w(u, v):
@@ -225,7 +234,45 @@ def check(out):
     for x, z in out.get(CARS_KEY, []):
         if not _inside(flat(YARD), x, z):
             return f"the car at ({x}, {z}) is off the yard"
+    for x, z in out.get(TREES_KEY, []):
+        dx, dz = x - ORIGIN[0], z - ORIGIN[1]
+        u, v = dx * AXIS_U[0] + dz * AXIS_U[1], dx * AXIS_V[0] + dz * AXIS_V[1]
+        if math.dist((u, v), COURT_MID) < COURT_CLEAR:
+            return f"the thuja at ({x}, {z}) is inside the court's tree-free circle (the city drops it)"
+    # The yard's cars, as built (map_builder.gd PARKED_FOOT turned by each row's own yaw), stand
+    # clear of each other and of every other parked car near them.
+    mine = {(round(x, 2), round(z, 2)) for x, z in out.get(CARS_KEY, [])}
+    boxes = [(p[i], p[i + 1], p[i + 2]) for i in range(0, len(p) - 3, 4)
+             if math.dist((p[i], p[i + 1]), w(*COURT_MID)) < 90.0]
+    for i, a in enumerate(boxes):
+        for b in boxes[i + 1:]:
+            if ((round(a[0], 2), round(a[1], 2)) in mine or (round(b[0], 2), round(b[1], 2)) in mine) \
+                    and _boxes_meet(a, b):
+                return f"the parked cars at ({a[0]}, {a[1]}) and ({b[0]}, {b[1]}) overlap"
     return None
+
+
+def _corners(car):
+    x, z, yaw = car
+    s, c = math.sin(yaw), math.cos(yaw)
+    # local (lx, lz) -> world: Basis(UP, yaw) * (lx, 0, lz) = (lx*cos + lz*sin, -lx*sin + lz*cos)
+    return [(x + lx * c + lz * s, z - lx * s + lz * c)
+            for lx, lz in ((-CAR_HALF[0], -CAR_HALF[1]), (CAR_HALF[0], -CAR_HALF[1]),
+                           (CAR_HALF[0], CAR_HALF[1]), (-CAR_HALF[0], CAR_HALF[1]))]
+
+
+def _boxes_meet(a, b):
+    """Two parked cars' footprints overlap (separating axis test on the two rectangles)."""
+    ca, cb = _corners(a), _corners(b)
+    for q in (ca, cb):
+        for k in range(2):
+            ex, ez = q[k + 1][0] - q[k][0], q[k + 1][1] - q[k][1]
+            nx, nz = -ez, ex
+            pa = [px * nx + pz * nz for px, pz in ca]
+            pb = [px * nx + pz * nz for px, pz in cb]
+            if max(pa) <= min(pb) or max(pb) <= min(pa):
+                return False
+    return True
 
 
 def _inside(q, x, z):
