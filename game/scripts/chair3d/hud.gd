@@ -579,6 +579,26 @@ static func slip_row_ys(n: int, top: float, k: float) -> PackedFloat32Array:
 
 ## The trial card's slip rows' spacing (pt): a 13 pt line and its air.
 const SLIP_ROW := 19.0
+## The trial card's stamp: its tilt (rad) and its box around the anchor (pt).
+const STAMP_TILT := -0.16
+const STAMP_BOX := Rect2(-6, -24, 142, 34)
+
+
+## The stamp's anchor height: `rest` unless the slip rows reach down to it; then low enough that the tilted
+## box's highest corner clears the last row's line (review R19-G6, the audit's max-rows case).
+static func stamp_y(rows: int, top: float, rest: float, k: float) -> float:
+	if rows <= 0:
+		return rest
+	var last: float = slip_row_ys(rows, top, k)[rows - 1]
+	return maxf(rest, last + 6.0 * k - stamp_top(k))
+
+
+## The tilted stamp box's highest point relative to its anchor (negative: above it).
+static func stamp_top(k: float) -> float:
+	var hi := INF
+	for c: Vector2 in [STAMP_BOX.position, Vector2(STAMP_BOX.end.x, STAMP_BOX.position.y)]:
+		hi = minf(hi, (c * k).rotated(STAMP_TILT).y)
+	return hi
 
 
 ## The Time Trial's and the Appeal's report (broadcast.js `review` for `race.trial`): the time against the
@@ -625,8 +645,8 @@ func _trial_card(race: RefCounted, me: RefCounted) -> void:
 				Vector2(r.end.x - 22 * _k, ys[i]), 13, INK)
 	var stamp := Words.w(("stamp_approved" if approved else ("stamp_retry" if not goal.is_empty() else "stamp_filed")) if race.appeal
 			else ("stamp_new_record" if approved else "stamp_on_file"))
-	var sp := Vector2(r.end.x - 150 * _k, r.position.y + 120 * _k)
-	draw_set_transform(sp, -0.16, Vector2.ONE)
+	var sp := Vector2(r.end.x - 150 * _k, stamp_y(slip.size(), r.position.y + 36 * _k, r.position.y + 120 * _k, _k))
+	draw_set_transform(sp, STAMP_TILT, Vector2.ONE)
 	draw_rect(Rect2(Vector2(-6, -24) * _k, Vector2(142, 34) * _k), Color(RED, .12))
 	draw_rect(Rect2(Vector2(-6, -24) * _k, Vector2(142, 34) * _k), RED, false, 2.0 * _k)
 	_text(stamp, Vector2(2, 0) * _k, 18, RED, _bold)

@@ -276,10 +276,15 @@ func _pad_over_sheet() -> void:
 ## two closer than a 13 pt line (review R19-G6: they were all drawn at one height).
 func _slip_rows() -> void:
 	for k: float in [1.0, 1.9]:
-		var ys: PackedFloat32Array = Hud.slip_row_ys(4, 40.0 * k, k)
+		var ys: PackedFloat32Array = Hud.slip_row_ys(ChairRace.MEDALS + 1, 40.0 * k, k)
 		for i in range(1, ys.size()):
 			if ys[i] - ys[i - 1] < 13.0 * k:
 				_fails.append("the trial card's slip rows %d and %d overlap at scale %.1f" % [i - 1, i, k])
+		# The most rows a slip can hold (every after-hours medal at once, plus one) stay above the stamp.
+		for n in ChairRace.MEDALS + 2:
+			var y := Hud.stamp_y(n, 36.0 * k, 120.0 * k, k)
+			if n > 0 and y + Hud.stamp_top(k) < Hud.slip_row_ys(n, 36.0 * k, k)[n - 1] + 4.0 * k:
+				_fails.append("the trial card's stamp covers slip row %d at scale %.1f" % [n, k])
 
 
 ## The pause's Restart (ui.js `restart`): the same race from the grid, its clock at 0, a fresh incident
