@@ -139,6 +139,11 @@ draw calls). The Rynek rink, canopy net, stalls and tree (rynek_swieta, 53k tria
 Plac Zamkowy maze and legends (zamkowy_swieta, 11k) join the sector's landmark meshes, each
 inside its check_mesh_quality budget.
 
+2026-12-19, houses pilot (PR #1642): s_-2_1 recorded at 56 pieces (up from 50, +12 %; nodes and bytes
+within the record). The Hoża-Poznańska block's relief, flat-roof coping and courtyard window pieces
+are saved meshes of the existing building tiles; measured by CI's prebuilt bake. Draw calls are to be
+re-measured on the Mac (round 3), the Mac probe of round 2 showed none added.
+
 2026-12-13, empty ground lots and lawns (PR #1343): 18 sectors recorded in bytes only, +3.0 MB
 in all (+11 to +18 % each; s_-3_-2 2115334 -> 2477749 and s_-3_3 780169 -> 918369 the largest),
 nodes and pieces unchanged or fewer (no new draw calls). The car parks' asphalt lies on the
