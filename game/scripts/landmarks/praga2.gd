@@ -10,21 +10,28 @@ extends "res://scripts/landmarks/shared.gd"
 
 const SOBOR_ORIGIN := Vector2(630.6, -2301.0)
 const SOBOR_AXIS := Vector2(0.850, -0.527)  # Porch to apse, along the OSM axis.
-const SOBOR_WALL := Color("#dbc9a4")
-const SOBOR_BASE := Color("#775b4f")
-const SOBOR_FRAME := Color("#403631")
+# The 2024 renovation's colours (refs photos 2024 and 2025): saturated warm yellow ochre walls,
+# paler yellow cornices, columns and mouldings, a grey granite plinth and steps, dark wood frames.
+const SOBOR_WALL := Color("#e2b45a")
+const SOBOR_TRIM := Color("#f0d08a")
+const SOBOR_ORNAMENT := Color("#c08e3e")  # the drum's kokoshnik peaks, read as a deeper ochre relief
+const SOBOR_BASE := Color("#9d9b95")      # granite plinth
+const SOBOR_FRAME := Color("#3a2e28")
 const SOBOR_GLASS := Color("#3b464e")
+const SOBOR_DOOR := Color("#4a3022")
 const SOBOR_ROOF := Color("#45545e")
-const SOBOR_PATINA := Color("#3b6266")
-const SOBOR_CROSS := Color("#c6a357")
-const SOBOR_STEP := Color("#a49f96")
+# F's decision (2026-12-19, a Praga tester's wish): all five bulbs gilded. The real ones are dark
+# patinated scaled copper; crosses and orbs are gold in the photos.
+const SOBOR_GOLD := Color("#d6a943")
+const SOBOR_STEP := Color("#96938a")
 const SOBOR_EAVE := 11.2
+const SOBOR_PLINTH := 1.7
 const SOBOR_DRUM_RADIUS := 4.57
 const SOBOR_TOWER_RADIUS := 2.17
 const SOBOR_TOWERS := [
 	Vector2(-8.75, -8.4), Vector2(-8.75, 8.4), Vector2(8.55, -8.4), Vector2(8.55, 8.4),
 ]
-# Height and radius fractions, from the neck through the bulb to the foot of the cross.
+# Height and radius fractions, from the neck through the bulb to the foot of the orb.
 const SOBOR_ONION := [
 	Vector2(0.00, 0.73), Vector2(0.10, 0.91), Vector2(0.25, 1.00),
 	Vector2(0.37, 0.96), Vector2(0.51, 0.73), Vector2(0.66, 0.43),
@@ -41,8 +48,8 @@ func _build_sobor_magdaleny(site: Dictionary) -> void:
 		[-5.6, -10.9], [-5.6, -14.0], [5.6, -14.0], [5.6, -10.9], [11.2, -10.9],
 		[11.2, 10.9], [5.6, 10.9], [5.6, 14.0], [-5.6, 14.0], [-5.6, 10.9],
 		[-11.2, 10.9], [-11.2, 5.2], [-15.55, 5.2]])
-	_prism(shell, _g - 0.85, _g + 1.0, SOBOR_BASE, Color.TRANSPARENT)
-	_prism(shell, _g + 1.0, _g + SOBOR_EAVE, SOBOR_WALL, SOBOR_ROOF)
+	_prism(shell, _g - 0.85, _g + SOBOR_PLINTH, SOBOR_BASE, Color.TRANSPARENT)
+	_prism(shell, _g + SOBOR_PLINTH, _g + SOBOR_EAVE, SOBOR_WALL, SOBOR_ROOF)
 	_collide(shell)
 	var apse := _sobor_apse()
 
@@ -54,15 +61,11 @@ func _build_sobor_magdaleny(site: Dictionary) -> void:
 	_frustum(_rect(0.0, 0.0, 8.5, 8.5), _g + SOBOR_EAVE,
 			_rect(0.0, 0.0, 4.25, 4.25), _g + 18.3, SOBOR_ROOF, SOBOR_ROOF)
 
-	# The short entrance hood projects below the west gable.
-	var porch := _lrect(Rect2(-16.8, -3.1, 1.3, 6.2))
-	_prism(porch, _g - 0.85, _g + 4.25, SOBOR_WALL, Color.TRANSPARENT)
+	# The entrance frontispiece (2024 and 2025 photos): two granite-footed pylons under the column
+	# pairs, the door recessed between them under a flat entablature, the full width of the west arm.
+	var porch := _lrect(Rect2(-16.8, -5.2, 1.3, 10.4))
 	_collide(porch)
-	_sobor_vault(_w(-16.83, 0.0), _a, 1.33, 3.1, 4.25, 1.65)
-	for tread in 3:
-		var y := _g + tread * 0.20
-		_lbox(-17.9 + tread * 0.31, 0.0, 1.18 - tread * 0.31, 3.1 - tread * 0.08,
-				y - (0.25 if tread == 0 else 0.0), y + 0.20, SOBOR_STEP)
+	var kiot := _w(-11.2, -8.05)  # the small chapel porch before the north-west side bay
 
 	var towers: Array[Vector2] = []
 	for position: Vector2 in SOBOR_TOWERS:
@@ -74,15 +77,17 @@ func _build_sobor_magdaleny(site: Dictionary) -> void:
 				_circle(at, SOBOR_TOWER_RADIUS, 8), _g + 15.35, SOBOR_ROOF)
 		_sobor_drum(at, 15.35, drum_top, SOBOR_TOWER_RADIUS)
 		_sobor_onion(at, drum_top, 2.20 if west else 2.06, 3.85, 12)
-		_sobor_cross(at, drum_top + 3.85, 1.28)
+		_sobor_orb(at, drum_top + 3.85 + 0.2, 0.3)
+		_sobor_cross(at, drum_top + 3.85 + 0.45, 1.28)
 
 	_sobor_drum(SOBOR_ORIGIN, 18.3, 27.7, SOBOR_DRUM_RADIUS)
-	_sobor_onion(SOBOR_ORIGIN, 27.7, 5.35, 7.75, 24)
-	_sobor_cross(SOBOR_ORIGIN, 35.45, 1.75)
-	_sobor_facades(shell, porch, apse)
+	_sobor_onion(SOBOR_ORIGIN, 27.7, 5.35, 7.3, 24)
+	_sobor_orb(SOBOR_ORIGIN, 35.0 + 0.36, 0.46)
+	_sobor_cross(SOBOR_ORIGIN, 35.75, 1.75)
+	_sobor_facades(shell, apse, kiot)
 	_sobor_drum_register(SOBOR_ORIGIN, SOBOR_DRUM_RADIUS, true)
-	for at in towers:
-		_sobor_drum_register(at, SOBOR_TOWER_RADIUS, false)
+	for i in towers.size():
+		_sobor_drum_register(towers[i], SOBOR_TOWER_RADIUS, false, SOBOR_TOWERS[i].x < 0.0)
 
 
 ## Rounded end gable and cylindrical metal roof. The inboard end meets the crossing.
@@ -102,9 +107,9 @@ func _sobor_vault(front: Vector2, inward: Vector2, depth: float, half: float,
 		_tri(foot, previous, next, out, SOBOR_WALL, Vector2(0.0, spring),
 				Vector2(0.0, previous.y - _g), Vector2(0.0, next.y - _g), spring + rise)
 		var rim := out * 0.035
-		var inset := 0.92 if rise > 2.0 else 0.89
+		var inset := 0.92 if rise > 2.0 else 0.86
 		_quad(foot.lerp(previous, 0.99) + rim, foot.lerp(next, 0.99) + rim, foot.lerp(next, inset) + rim,
-				foot.lerp(previous, inset) + rim, out, SOBOR_BASE.lightened(0.28))
+				foot.lerp(previous, inset) + rim, out, SOBOR_TRIM)
 		previous = next
 
 
@@ -115,8 +120,8 @@ func _sobor_apse() -> PackedVector2Array:
 	for i in range(9):
 		var angle := -PI * 0.5 + PI * i / 8.0
 		base.append(centre + _a * (5.25 * cos(angle)) + _b * (5.1 * sin(angle)))
-	_prism(base, _g - 0.85, _g + 1.0, SOBOR_BASE, Color.TRANSPARENT)
-	_prism(base, _g + 1.0, _g + 9.7, SOBOR_WALL, Color.TRANSPARENT)
+	_prism(base, _g - 0.85, _g + SOBOR_PLINTH, SOBOR_BASE, Color.TRANSPARENT)
+	_prism(base, _g + SOBOR_PLINTH, _g + 9.7, SOBOR_WALL, Color.TRANSPARENT)
 	_collide(base)
 	var ring := base
 	var y := _g + 9.7
@@ -140,54 +145,102 @@ func _sobor_drum(at: Vector2, foot: float, spring: float, radius: float) -> void
 	_frustum(ring, shoulder, cap, _g + spring, SOBOR_ROOF)
 
 
+## A gilded onion (M_GOLD: it shines by day and glows warm at night, like the Palace's spire).
 func _sobor_onion(at: Vector2, spring: float, radius: float, rise: float, sides: int) -> void:
-	var flood := _flood
-	_flood = false  # The masonry takes the wash. The patinated bulbs above it stay dark.
+	var keep := _mode
+	_mode = M_GOLD
 	var ring := _circle(at, radius * SOBOR_ONION[0].y, sides)
 	var y := _g + spring
 	for i in range(1, SOBOR_ONION.size()):
 		var sample: Vector2 = SOBOR_ONION[i]
 		var upper := _circle(at, radius * sample.y, sides)
 		var next := _g + spring + rise * sample.x
-		_frustum(ring, y, upper, next, SOBOR_PATINA)
+		_frustum(ring, y, upper, next, SOBOR_GOLD)
 		ring = upper
 		y = next
-	_pyramid(ring, y, _g + spring + rise, SOBOR_PATINA)
-	_flood = flood
+	_pyramid(ring, y, _g + spring + rise, SOBOR_GOLD)
+	_mode = keep
+
+
+## The gilt ball on the onion's tip that carries each cross (2025 west front photo).
+func _sobor_orb(at: Vector2, centre: float, radius: float) -> void:
+	var keep := _mode
+	_mode = M_GOLD
+	var ring := _circle(at, radius * 0.25, 8)
+	var y := _g + centre - radius * 0.97
+	for angle: float in [PI * 0.25, PI * 0.5, PI * 0.75]:
+		var upper := _circle(at, radius * sin(angle), 8)
+		var next := _g + centre - radius * cos(angle)
+		_frustum(ring, y, upper, next, SOBOR_GOLD)
+		ring = upper
+		y = next
+	_pyramid(ring, y, _g + centre + radius, SOBOR_GOLD)
+	_mode = keep
 
 
 ## Three crossbars at different depths from the upright prevent coplanar faces.
 func _sobor_cross(at: Vector2, foot: float, height: float) -> void:
 	var p := _local(at)
 	var y := _g + foot
-	_lbox(p.x, p.y, height * 0.065, height * 0.068, y - 0.19, y + height, SOBOR_CROSS)
+	_lbox(p.x, p.y, height * 0.065, height * 0.068, y - 0.19, y + height, SOBOR_GOLD, M_GOLD)
 	for bar: Vector2 in [Vector2(0.30, 0.18), Vector2(0.57, 0.32), Vector2(0.80, 0.15)]:
 		var mid := y + height * bar.x
-		_lbox(p.x, p.y, height * 0.043, height * bar.y, mid - 0.055, mid + 0.055, SOBOR_CROSS)
+		_lbox(p.x, p.y, height * 0.043, height * bar.y, mid - 0.055, mid + 0.055, SOBOR_GOLD, M_GOLD)
+
+
+## A flat half ring (an archivolt, a zakomara's moulding) on the current front at v, its foot at
+## the spring (absolute): outer half axes `outer`, inner `inner` (x across, y up). `inner` zero
+## fills it as a half disc (a tympanum).
+func _sobor_arch(u: float, spring: float, outer: Vector2, inner: Vector2, v: float, col: Color, segments := 8) -> void:
+	for k in segments:
+		var a0 := PI * k / segments
+		var a1 := PI * (k + 1) / segments
+		var o0 := Vector2(u + cos(a0) * outer.x, spring + sin(a0) * outer.y)
+		var o1 := Vector2(u + cos(a1) * outer.x, spring + sin(a1) * outer.y)
+		var i0 := Vector2(u + cos(a0) * inner.x, spring + sin(a0) * inner.y)
+		var i1 := Vector2(u + cos(a1) * inner.x, spring + sin(a1) * inner.y)
+		_ktri(i0.x, i0.y, o0.x, o0.y, o1.x, o1.y, v, col)
+		if inner.x > 0.0:
+			_ktri(i0.x, i0.y, o1.x, o1.y, i1.x, i1.y, v, col)
+
+
+## A round medallion on the current front at u, centre height y (absolute): a pale ring round a
+## wall-coloured boss (the gables' roundels in the 2024 photo).
+func _sobor_roundel(u: float, y: float, r: float, v: float) -> void:
+	var at := _w(u, v)
+	var n := Vector3(_b.x, 0.0, _b.y)
+	_disc(Vector3(at.x, y, at.y), n, r, 10, SOBOR_TRIM)
+	_disc(Vector3(at.x, y, at.y) + n * 0.03, n, r * 0.62, 10, SOBOR_WALL)
 
 
 ## The paired nave bays and the single shoulder bays follow the exposed cross-plan faces.
-func _sobor_facades(shell: PackedVector2Array, porch: PackedVector2Array, apse: PackedVector2Array) -> void:
-	var trim := SOBOR_BASE.lightened(0.24)
+func _sobor_facades(shell: PackedVector2Array, apse: PackedVector2Array, kiot: Vector2) -> void:
 	for i: int in [1, 2, 4, 6, 7, 8, 10, 12, 13, 15]:
 		var a := shell[i]
 		var b := shell[(i + 1) % shell.size()]
 		var width := kit_front_out(a, b, _out(shell, a, b))
-		kit_night("public_dark")
+		kit_night("public_dark")  # Profile: public_dark (spec "Night and hours")
+		if i == 15:
+			_sobor_west_front(width)
+			continue
+		if i == 1 or i == 13:
+			_sobor_side_bay(width, kiot if i == 1 else Vector2.INF)
+			continue
 		if i == 7:
 			var bays := kit_rhythm(0.65, width - 0.65, [1, -2, 1])
-			kit_casements(bays, [_g + 5.05], 3.7, 0.62, SOBOR_FRAME, SOBOR_GLASS, Bars.TEE, true, trim)
+			kit_casements(bays, [_g + 5.05], 3.7, 0.62, SOBOR_FRAME, SOBOR_GLASS, Bars.TEE, true, SOBOR_TRIM)
 			continue
-		var paired := i in [4, 10, 15]
+		var paired := i in [4, 10]
 		var bays := kit_rhythm(0.45, width - 0.45, [-1, 1, 1, -1] if paired else [-1.25, 1, -1.25])
 		for u in bays:
 			kit_tenement_window(u, _g + (5.5 if paired else 4.8), 4.2 if paired else 3.6,
-					0.73 if paired else 0.59, SOBOR_FRAME, trim, Head.ARCH, SOBOR_GLASS)
+					0.73 if paired else 0.59, SOBOR_FRAME, SOBOR_TRIM, Head.ARCH, SOBOR_GLASS)
+		kit_ledge(0.0, width, _g + SOBOR_PLINTH, 0.22, SOBOR_BASE.lightened(0.08), 0.1)
 		kit_shade(0.23, width - 0.23, _g + 11.12, 0.26, SOBOR_WALL)
 		if paired:
-			kit_lesenes(0.34, width - 0.34, _g + 1.15, _g + 10.75, 2, trim, 0.42)
+			kit_lesenes(0.34, width - 0.34, _g + SOBOR_PLINTH, _g + 10.75, 2, SOBOR_TRIM, 0.42)
 			kit_lesenes(width * 0.5 - 0.16, width * 0.5 + 0.16,
-					_g + 5.30, _g + 10.68, 1, trim, 0.32)
+					_g + 5.30, _g + 10.68, 1, SOBOR_TRIM, 0.32)
 
 	# Two narrow curved flank bays, with a blind span across the centre of the apse.
 	for i: int in [1, 6]:
@@ -196,17 +249,103 @@ func _sobor_facades(shell: PackedVector2Array, porch: PackedVector2Array, apse: 
 		var width := kit_front_out(a, b, _out(apse, a, b))
 		kit_night("public_dark")
 		kit_casements(kit_rhythm(0.0, width, [-1, 2, -1]), [_g + 4.75],
-				2.9, 0.43, SOBOR_FRAME, SOBOR_GLASS, Bars.TEE, true, trim)
-
-	var width := kit_front_out(porch[3], porch[0], _out(porch, porch[3], porch[0]))
-	var portal := kit_rhythm(0.0, width, [-1, 2, -1])
-	kit_gateway(portal[0], _g + 0.60, 2.25, 1.25, trim)
-	kit_lesenes(0.42, width - 0.42, _g + 0.60, _g + 4.10, 2, trim, 0.53)
+				2.9, 0.43, SOBOR_FRAME, SOBOR_GLASS, Bars.TEE, true, SOBOR_TRIM)
 
 
-## One tall arched register around the middle drum, four bays on each corner drum.
-func _sobor_drum_register(at: Vector2, radius: float, central: bool) -> void:
-	var trim := SOBOR_BASE.lightened(0.19)
+## The west front (2024 photo straight on, 2025 photo close): pylons with paired Corinthian columns,
+## the recessed door between small columns under a flat entablature, the broad granite steps, the
+## portal arch with its roundel, two tall arched windows, and the roundel in the big zakomara gable.
+func _sobor_west_front(width: float) -> void:
+	var c := width * 0.5
+	var deep := 1.25        # the pylons' and entablature's depth out of the wall
+	var recess := 2.4       # half width of the door recess
+	var sill := _g + 1.2    # the door's threshold, the top of the steps
+	var beam := _g + 3.9    # the entablature over the door
+	var deck := _g + 4.7    # its top, where the column pairs stand
+	for s: float in [-1.0, 1.0]:
+		var u0 := 0.0 if s < 0.0 else c + recess
+		var u1 := c - recess if s < 0.0 else width
+		_kbox(u0, u1, 0.0, deep, _g - 0.85, _g + SOBOR_PLINTH, SOBOR_BASE)
+		_kbox(u0, u1, 0.0, deep, _g + SOBOR_PLINTH, beam, SOBOR_WALL)
+	_lbox(c, deep * 0.5, c, deep * 0.5, beam, deck, SOBOR_TRIM, M_STONE, SOBOR_ROOF)
+	kit_face(deep)
+	kit_shade(0.05, width - 0.05, beam - 0.02, 0.2, SOBOR_WALL)
+	for s: float in [-1.0, 1.0]:
+		var mid := c + s * (recess + (c - recess) * 0.5)
+		_kbox(mid - 0.55, mid + 0.55, deep, deep + 0.04, _g + SOBOR_PLINTH + 0.3, beam - 0.45, SOBOR_WALL.darkened(0.08))
+
+	# The broad granite steps climb into the recess.
+	for tread in 7:
+		var top := _g + 0.17 * (tread + 1)
+		var out := 0.9 + (6 - tread) * 0.32
+		var hw := recess - 0.02 - tread * 0.03
+		_kbox(c - hw, c + hw, 0.0, out, _g - 0.25, top, SOBOR_STEP)
+
+	# The door and its two small columns a side, on the wall at the back of the recess.
+	kit_face(0.0)
+	kit_door(c, sill, 2.55, 1.05, SOBOR_TRIM, SOBOR_DOOR)
+	for s: float in [-1.0, 1.0]:
+		_kbox(c + s * 0.52 - 0.05, c + s * 0.52 + 0.05, 0.05, 0.09, sill + 1.2, sill + 1.75, SOBOR_GOLD, M_GOLD)
+		_kbox(c + s * 0.52 - 0.2, c + s * 0.52 + 0.2, 0.05, 0.09, sill + 1.53, sill + 1.61, SOBOR_GOLD, M_GOLD)
+		for k in 2:
+			kit_column(c + s * (1.5 + 0.48 * k), 0.4, sill, beam, SOBOR_TRIM, 0.13, Order.CORINTHIAN)
+
+	# The portal arch over the entablature, and the window pair above it.
+	_sobor_arch(c, deck, Vector2(2.5, 2.4), Vector2(2.15, 2.05), 0.05, SOBOR_TRIM)
+	_sobor_arch(c, deck, Vector2(2.15, 2.05), Vector2.ZERO, 0.02, SOBOR_WALL.darkened(0.06))
+	_sobor_roundel(c, deck + 0.95, 0.55, 0.06)
+	kit_ledge(c - recess, c + recess, _g + 7.0, 0.22, SOBOR_TRIM, 0.28)
+	for s: float in [-1.0, 1.0]:
+		kit_tenement_window(c + s * 1.12, _g + 7.3, 2.55, 0.66, SOBOR_FRAME, SOBOR_TRIM, Head.ARCH,
+				SOBOR_GLASS, Bars.GRID)
+	kit_column(c, 0.2, _g + 7.22, _g + 10.35, SOBOR_TRIM, 0.15, Order.CORINTHIAN)
+
+	# The paired columns on the pylons, each pair under its own break of the entablature.
+	for s: float in [-1.0, 1.0]:
+		var mid := c + s * (recess + (c - recess) * 0.5)
+		for k: float in [-0.55, 0.55]:
+			kit_column(mid + k, 0.62, deck, _g + 10.5, SOBOR_TRIM, 0.33, Order.CORINTHIAN)
+		_kbox(mid - 1.15, mid + 1.15, -0.02, 1.1, _g + 10.5, _g + 11.15, SOBOR_TRIM)
+	kit_ledge(0.0, width, _g + 10.85, 0.3, SOBOR_TRIM, 0.45)
+
+	# The zakomara's inner moulding and roundel (the barrel's own rim draws the outer one).
+	_sobor_arch(c, _g + SOBOR_EAVE, Vector2(4.15, 4.4), Vector2(3.9, 4.15), 0.07, SOBOR_TRIM, 10)
+	_sobor_roundel(c, _g + SOBOR_EAVE + 2.25, 0.95, 0.08)
+
+
+## A west side bay under a belfry (2024 photo, Street View at the porch): a granite plinth, one
+## tall arched window between pilasters, a cornice and a small zakomara with its roundel above.
+## `kiot` (plan point, or INF) is where the small chapel porch stands before it.
+func _sobor_side_bay(width: float, kiot: Vector2) -> void:
+	var c := width * 0.5
+	kit_ledge(0.0, width, _g + SOBOR_PLINTH, 0.22, SOBOR_BASE.lightened(0.08), 0.1)
+	for u: float in [0.4, width - 0.4]:
+		kit_pilaster(u, _g + SOBOR_PLINTH + 0.22, _g + 8.3, SOBOR_TRIM, 0.62, 0.16)
+	kit_tenement_window(c, _g + 3.1, 2.7, 0.6, SOBOR_FRAME, SOBOR_TRIM, Head.ARCH, SOBOR_GLASS, Bars.GRID)
+	kit_ledge(0.0, width, _g + 8.3, 0.3, SOBOR_TRIM, 0.32)
+	kit_shade(0.05, width - 0.05, _g + 8.28, 0.16, SOBOR_WALL)
+	_sobor_arch(c, _g + 8.6, Vector2(2.55, 2.45), Vector2(2.3, 2.2), 0.05, SOBOR_TRIM)
+	_sobor_roundel(c, _g + 9.75, 0.5, 0.06)
+	if kiot == Vector2.INF:
+		return
+	# The small chapel porch (Street View at the porch, the night photo): an arched opening between
+	# two columns under a dark curved hood with a gilt cross.
+	var u := _local(kiot).x
+	var deep := 1.9
+	_kbox(u - 1.45, u + 1.45, 0.0, deep, _g - 0.3, _g + 0.55, SOBOR_BASE)
+	_kbox(u - 1.45, u + 1.45, 0.0, deep, _g + 0.55, _g + 3.1, SOBOR_WALL)
+	kit_face(deep)
+	kit_gateway(u, _g + 0.55, 1.55, 0.72, SOBOR_TRIM)
+	for s: float in [-1.0, 1.0]:
+		kit_column(u + s * 1.12, deep + 0.16, _g + 0.55, _g + 2.85, SOBOR_TRIM, 0.13)
+	kit_face(0.0)
+	_sobor_vault(_w(u, deep + 0.12), -_b, deep + 0.12, 1.55, 3.1, 1.3)
+	_sobor_cross(_w(u, deep * 0.5), 4.3, 0.7)
+
+
+## One tall arched register around the middle drum, four bays on each corner drum. The west
+## pair are belfries: their arches are open onto the bells (dark, 2025 photo).
+func _sobor_drum_register(at: Vector2, radius: float, central: bool, belfry := false) -> void:
 	var ring := _circle(at, radius, 8)
 	var radial := (at - SOBOR_ORIGIN).normalized()
 	for i in ring.size():
@@ -219,23 +358,25 @@ func _sobor_drum_register(at: Vector2, radius: float, central: bool) -> void:
 		kit_night("public_dark")
 		var bays := kit_rhythm(0.0, width, [-1, 2, -1])
 		if central:
-			kit_tenement_window(bays[0], _g + 19.9, 4.08, 0.92, SOBOR_FRAME, trim, Head.ARCH, SOBOR_GLASS)
+			kit_tenement_window(bays[0], _g + 19.9, 4.08, 0.92, SOBOR_FRAME, SOBOR_TRIM, Head.ARCH, SOBOR_GLASS)
 			_sobor_frieze(width)
 		else:
 			kit_tenement_window(bays[0], _g + 16.1, 3.54, 0.55, SOBOR_FRAME,
-					trim, Head.ARCH, SOBOR_GLASS, Bars.MULLION)
+					SOBOR_TRIM, Head.ARCH, KIT_SHADE if belfry else SOBOR_GLASS, Bars.MULLION)
 
 
-## The alternating red-brown band under the central onion follows the eight drum faces.
+## The pointed kokoshnik peaks under the central onion, two to each of the eight drum faces.
 func _sobor_frieze(width: float) -> void:
 	for segment in 4:
 		var u0 := width * segment * 0.25
 		var u1 := width * (segment + 1) * 0.25
 		var y0 := _g + (25.55 if segment % 2 == 0 else 26.38)
 		var y1 := _g + (26.38 if segment % 2 == 0 else 25.55)
-		_ktri(u0, y0, u1, y1, u1, y1 + 0.27, 0.065, SOBOR_BASE)
-		_ktri(u0, y0, u1, y1 + 0.27, u0, y0 + 0.27, 0.065, SOBOR_BASE)
+		_ktri(u0, y0, u1, y1, u1, y1 + 0.27, 0.065, SOBOR_ORNAMENT)
+		_ktri(u0, y0, u1, y1 + 0.27, u0, y0 + 0.27, 0.065, SOBOR_ORNAMENT)
 	kit_shade(0.05, width - 0.05, _g + 27.02, 0.18, SOBOR_WALL)
+
+
 # --- Dworzec Wileński (docs/landmarks/specs/galeria_wilenska.md) ----------------------------
 
 const WILENSKA_ORIGIN := Vector2(801.0, -2283.0)

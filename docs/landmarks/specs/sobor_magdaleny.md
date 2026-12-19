@@ -2,13 +2,21 @@
 
 ## 1. Identity
 
-The Orthodox metropolitan cathedral at al. Solidarności 52 in Praga, built in
-1867–69 to Nikołaj Syczew's Byzantine-Russian Revival design. The street and
-roof views read the compact cross plan, the tall central drum and four corner
-towers, the five swept onion silhouettes with Orthodox crosses, and the
-round-ended roofs above pale plaster. The bell-tower mass is in the western
-corner pair flanking the entrance porch. [National Heritage Institute](https://zabytek.pl/pl/obiekty/cerkiew-prawoslawna-pw-sw-marii-magdaleny-warszawa)
+Sobór metropolitalny św. Marii Magdaleny, the Orthodox metropolitan cathedral at
+al. Solidarności 52, Praga Północ; game x,z of the footprint centre (630.6, −2301.0). It stands
+in its fenced garden on the north side of al. Solidarności by Targowa; the entrance front
+(liturgical west) faces south-west onto the square and the street. Built 1867–69 to Nikołaj
+Syczew's Byzantine-Russian Revival design; the facade renovation finished in 2024. The street
+photos (refs/sobor_magdaleny/photos/web_2024_after_renovation_dpa.jpg, straight on to the west
+front through the garden fence on al. Solidarności) show the building itself: the compact cross
+plan, the tall central drum and four corner towers (the west pair belfries), five onions with
+crosses on gilt orbs, saturated yellow ochre walls on a grey granite plinth. [National Heritage Institute](https://zabytek.pl/pl/obiekty/cerkiew-prawoslawna-pw-sw-marii-magdaleny-warszawa)
 and [architectural overview](https://en.wikipedia.org/wiki/Cathedral_of_St._Mary_Magdalene,_Warsaw#Architecture).
+
+**Gold domes (F, 2026-12-19).** The real five bulbs are dark patinated scaled copper (the 2024
+and 2025 photos) and green in the older 3D Tiles imagery. A Praga beta tester asked for golden
+domes ("Można jeszcze dać złote kopuły do cerkwi") and F decided: all five bulbs are gilded in the
+game (`M_GOLD`, the Palace spire's gold). This is the one deliberate departure from the photos.
 
 ## 2. Massing
 
@@ -23,18 +31,18 @@ drums are distinct tiers above the nave roofs.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| Named cathedral shell at 632, −2302 | 120 corners, 34 × 29 m oriented bounds, 665 m², tagged 4.3 m. LoD2 roof bands near 17, 19, 26 and 35 m | Compact cross with reentrant shoulders and a long west arm. One tall nave storey, plus lower crypt and upper window register | fixed: use the outline to replace the mapped shell and LoD2. Rebuild a pale cross-plan base to an 11.2 m spring line |
-| West entrance arm | Part of named shell; no separate height | Long west projection between the two bell towers, with a pale semicircular gable and blue-grey barrel roof to about 16.7 m | fixed: extend the west arm and give it its own curved roof |
-| West porch | Within the end of the west arm | Lower rounded entrance projection below the facade, with a small blue-grey metal hood about 6 m up | fixed: use a shallow curved porch mass beneath the gable |
+| Named cathedral shell at 632, −2302 | 120 corners, 34 × 29 m oriented bounds, 665 m², tagged 4.3 m. LoD2 roof bands near 17, 19, 26 and 35 m | Compact cross with reentrant shoulders and a long west arm. One tall nave storey, plus lower crypt and upper window register | fixed: use the outline to replace the mapped shell and LoD2. Rebuild the cross-plan base to an 11.2 m spring line on a 1.7 m granite plinth |
+| West entrance arm | Part of named shell; no separate height | Long west projection between the two bell towers, with a semicircular gable and blue-grey barrel roof to about 16.7 m | fixed: extend the west arm and give it its own curved roof |
+| West porch | Within the end of the west arm | Entrance frontispiece across the whole arm: two pylons and a flat entablature about 4.7 m up (the 2024 photo; the 3D view blurs it into a rounded projection) | fixed: pylons, recessed door and flat entablature 10.4 m wide, 1.25 m deep |
 | North transept | Part of named shell | Short transverse arm between the tower shoulders, with a half-round gable and blue-grey roof about 16.8 m | fixed: build the northwest-facing arm with its own barrel |
 | South transept | Part of named shell | Corresponding southeast-facing short arm, with a semicircular gable and blue-grey roof about 16.8 m | fixed: build the matching southeast barrel |
 | East arm and sanctuary apse | East bulge of named shell | Dark blue-grey roof facing the apse. The lower rounded sanctuary end projects beyond the taller end wall. Trees hide the bottom | fixed: continue the east barrel behind a stepped, round-ended apse with a lower half-dome roof |
-| Crossing and drum | Coarse 17, 19 and 26 m bands under centre | Blue-grey sloping shoulders rise into a pale octagonal drum. One tall arched register reads above the crossing, with its cap line near 28 m | fixed: carry the crossing roof to 18.3 m and taper the 9 m-wide drum slightly at its top |
-| Central onion and finial | Coarse top LoD2 band around 35 m | Approximately 10.7 m wide. Shoulders swell out from the neck, then pull in to a narrow gold finial above a blue-green bulb, roughly 36–37 m overall | fixed: keep blue-green patina on all five bulbs and gold on the crosses. Lengthen the swept neck while keeping the central cross just over 37 m |
-| Northwest liturgical corner tower | Shared north-west shoulder of named shell | West bell-tower drum over the northwest shoulder, about 2 m radius and one tall register. Patinated onion with a narrow gold cross | fixed: shoulder roof, stockier octagonal drum, blue-green onion and cross to about 27 m |
-| Southwest liturgical corner tower | Shared south-west shoulder of named shell | Matching western bell-tower drum south of the porch axis. Blue-green onion and cross | fixed: mirror the west pair's footprint and height across the porch axis |
-| Northeast liturgical corner tower | Shared north-east shoulder of named shell | Set back toward the apse and smaller-looking in the orbit. A tall pale drum with a blue-green onion and cross | fixed: match the setback and use a slightly smaller roof than the west pair |
-| Southeast liturgical corner tower | Shared south-east shoulder of named shell | Matching setback toward the apse. Blue-green onion on a pale drum above the south roof and an independent cross | fixed: match its northeast partner's stepped shoulder, drum and crown |
+| Crossing and drum | Coarse 17, 19 and 26 m bands under centre | Blue-grey sloping shoulders rise into a yellow octagonal drum. One tall arched register reads above the crossing, with its cap line near 28 m | fixed: carry the crossing roof to 18.3 m and taper the 9 m-wide drum slightly at its top |
+| Central onion and finial | Coarse top LoD2 band around 35 m | Approximately 10.7 m wide. Shoulders swell out from the neck, then pull in to a narrow finial above the bulb (green in the older 3D imagery, dark patinated copper in the 2024 photos), roughly 36–37 m overall | fixed: profile kept; all five bulbs gilded (F's decision), gilt orb and cross on top, central cross about 37.5 m |
+| Northwest liturgical corner tower | Shared north-west shoulder of named shell | West bell-tower drum over the northwest shoulder, about 2 m radius and one tall register. Patinated onion with a narrow gold cross | fixed: shoulder roof, stockier octagonal drum, gilt onion, orb and cross to about 27.6 m |
+| Southwest liturgical corner tower | Shared south-west shoulder of named shell | Matching western bell-tower drum south of the porch axis. Onion and cross | fixed: mirror the west pair's footprint and height across the porch axis |
+| Northeast liturgical corner tower | Shared north-east shoulder of named shell | Set back toward the apse and smaller-looking in the orbit. A tall drum with an onion and cross | fixed: match the setback and use a slightly smaller roof than the west pair |
+| Southeast liturgical corner tower | Shared south-east shoulder of named shell | Matching setback toward the apse. Onion on a drum above the south roof and an independent cross | fixed: match its northeast partner's stepped shoulder, drum and crown |
 | Part at 595, −2321 | h 17.5 m, LoD2 levels at 7 and 18 m, 20 corners, 70 × 17 m | Long multi-storey pale block with a broad grey roof across the garden lane | not ours: freestanding northwest block |
 | Part at 688, −2299 | h 4.5 m, OSM only, 6 corners, 4 × 3 m | Small structure east of the grounds. Tree cover and the view edge obscure its profile | not ours: separate mapped part beyond the cathedral footprint |
 | Part at 595, −2300 | h 4.3 m, OSM only, 6 corners, 24 × 8 m | Low roof west of the forecourt, with a separate footprint | not ours: west-side low building |
@@ -42,114 +50,129 @@ drums are distinct tiers above the nave roofs.
 
 Local plan uses u toward the apse and v toward the southeast transept. The
 four small drums sit 8.4–8.75 m off each axis. The crossing is at u/v 0/0, the
-west gable is at u −15.55 m, the porch reaches u −16.8 m, the east apse reaches
+west gable is at u −15.55 m, the frontispiece reaches u −16.8 m, the east apse reaches
 about u +16 m, and the transept ends
 are about 14 m from the crossing. The heights are review estimates.
 
 ## 3. Facade
 
-The four 3D face images establish the facade bay patterns.
-Mapillary photos in `refs/sobor_magdaleny/photos/` corroborate the southeast
-base and the small dome colours. Use `kit_front_out` and
-`kit_rhythm` on each exposed wall run. The lists read from left to right as
-seen facing the elevation, with negative units marking blind wall or piers.
+Sides, read from the photos (refs/sobor_magdaleny/photos/, refs/sobor_sv/streetview/,
+refs/sobor_sv2/streetview/); the view column is the turntable yaw that looks at the side.
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| west front (entrance arm and both side bays) | the square and al. Solidarności by Targowa | 315 | refs/sobor_magdaleny/photos/web_2024_after_renovation_dpa.jpg, refs/sobor_magdaleny/photos/web_2025_west_front_tipio.jpg, refs/sobor_sv/streetview/CAoSF0NJSE0wb2dLRUlDQWdJQ01vcWlDdkFF_h000.jpg | yes | arm: two pylons with two Corinthian column pairs each (4 + 4), door recessed between them with two small columns a side under a flat entablature, broad granite steps (7 risers), portal arch with roundel above the entablature, two tall arched windows with a colonnette between, cornice, big zakomara gable with an inner moulding and a roundel; each side bay: granite plinth, one tall arched window between pilasters, cornice, a small zakomara with roundel; the belfries above with open arches; a small chapel porch (arched opening, two columns, dark curved hood, gilt cross) before the left (north-west) side bay |
+| south transept and south flank | al. Solidarności through the garden trees | 45 | refs/sobor_magdaleny/photos/web_winter_snow_south_square_woldanski.jpg, refs/sobor_sv2/streetview/pIUCpPwSch0SiqZgKLYU_Q_h330.jpg | yes | round gable over a pair of tall arched windows, single arched windows on the tower shoulders, yellow walls on the grey plinth, the south-east tower and drum above; the lower register mostly behind trees |
+| north transept | the garden and the block to the north-west | 225 | none (garden side, no street photo; 3D Tiles face148 only) | no | 3D view: round gable, a pair of arched windows, one window on each shoulder; built as the south transept |
+| east apse | the garden and the street behind | 135 | none (trees hide it in the Mapillary set refs/sobor_magdaleny/street/) | no | 3D view: half-domed apse with narrow flank windows; kept as before |
+| drums and towers | every side, above the trees | 0 | refs/sobor_magdaleny/photos/web_2025_west_front_tipio.jpg | yes | central octagonal drum: one tall arched window per face, pointed kokoshnik peaks under the onion; west belfries open-arched; gilt orbs under the five crosses |
+
+Counted rhythms (`kit_rhythm`, left to right facing the elevation; negative is blind wall):
 
 | Elevation | Counted rhythm and storeys |
 | --- | --- |
-| West approach, face058 | The barrel gable has paired tall arches `[-1, 1, 1, -1]` above the single broad arched portal `[-1, 2, -1]`. Each flanking tower has one narrow lower arched bay `[-1, 1, -1]`. |
-| North transept, face148 | The broad gable has two close vertical openings `[-1, 1, 1, -1]` with a single lower narrow arched opening on each returned shoulder `[-1, 1, -1]`. |
-| South transept, face328 | Pair the narrow central openings `[-1, 1, 1, -1]` beneath the round gable and use one narrow opening on each tower shoulder `[-1, 1, -1]`. The trees mask parts of the lower register. |
-| East sanctuary, face238 | The rounded apse interrupts the centre. Use a wider blind end bay between the two narrow visible reveals `[1, -2, 1]`, with a single narrow bay on each returned shoulder. Avoid copying a street window grid across the curved face. |
-| Drums | Eight arched bays, one per facet, in a single tall central register. Each small drum has two outward arched bays and two corresponding inward bays. Two zigzag peaks cross each central drum facet above the arches. |
+| West arm | Pylons 0–2.8 m and 7.6–10.4 m with column pairs at their middles; door recess 4.8 m; window pair at ±1.12 m from the axis, sill 7.3 m; portal arch spring 4.7 m, 2.5 m radius; cornice 10.85–11.15 m. Built in `_sobor_west_front`. |
+| West side bays | One bay `[c]`, sill 3.1 m; pilasters at both edges 1.9–8.3 m; cornice at 8.3 m; zakomara spring 8.6 m. Built in `_sobor_side_bay`. |
+| North and south transepts | `[-1, 1, 1, -1]` arched pair at 5.5 m between lesenes. Shoulders `[-1.25, 1, -1.25]` at 4.8 m. |
+| East end | `[1, -2, 1]` dressed casements at 5.05 m; apse flanks `[-1, 2, -1]`. |
+| Drums | Central: eight arched bays at 19.9 m and the kokoshnik zigzag 25.55–26.65 m. Corner drums: two outward bays each at 16.1 m (west pair dark open belfry arches). |
 
-The main arched pairs start at 5.5 m, the crossing register at 19.9 m
-and the four side drum registers at 16.1 m. Use
-`kit_tenement_window(Head.ARCH)` on the axial pairs, six lower shoulder bays
-and all drum arches. Use dressed `kit_casement`s on the four less exposed
-east return and apse bays. The rounded arch mouldings frame the barrel
-ends. Place the zigzag frieze from 25.55 to 26.65 m, between the main
-drum window crowns and the onion shoulder. Use the arched `kit_gateway`
-under the west porch, with restrained `kit_lesenes` and `kit_shade`
-at the main returns and below the roof lips. Trees obscure the lower apse
-in the reference, so the curved flank opening positions are approximate.
+Kit parts: `kit_column` (Corinthian) for the column pairs, the door and window colonnettes and
+the chapel porch, `kit_tenement_window(Head.ARCH)` for every arched window (west front and side
+bays `Bars.GRID`), `kit_door`, `kit_gateway`, `kit_ledge`, `kit_pilaster`, `kit_lesenes`,
+`kit_shade`, `kit_casements`. The zakomara mouldings and the portal arch are half rings
+(`_sobor_arch`, `_ktri`); the roundels are `_disc` pairs.
 
 ## 4. Roof
 
-`refs/sobor_magdaleny/3dtiles/sobor_magdaleny_top.png` shows four blue-grey
-barrel ends around the centre, the shorter rounded apse roof and five separate
-metal bulbs. The centre is about 2.5 times the width of a small onion. Revolve
-a profile with a fitted neck, a convex lower overhang, then an inward sweep
-and a narrow tip. Use 24 sides for the centre and 12 for each corner bulb.
-Place one thin gold Orthodox cross above each tip. All five bulbs use dark
-blue-green patina. The taller profiles pull inward to a long pointed neck,
-above stockier corner drums. The main roofs use dark blue-grey metal. The dark spring lines and
-pale drum walls make the roofs legible from driving height.
+`refs/sobor_magdaleny/3dtiles/sobor_magdaleny_top.png` shows four blue-grey barrel ends around
+the centre, the shorter rounded apse roof and five separate bulbs. The centre is about 2.5 times
+the width of a small onion. Each bulb is a revolved profile with a fitted neck, a convex lower
+overhang, an inward sweep and a narrow tip: 24 sides for the centre, 12 for each corner bulb.
+**All five bulbs are gold** (F's decision, see Identity): `M_GOLD` in `SOBOR_GOLD`, so they
+shine by day and glow warm at night like the Palace spire. On every tip a gilt orb (8 sides; 0.46 m
+radius on the centre, 0.3 m on the corners, the 2025 photo) carries a gold Orthodox cross with
+three bars, also `M_GOLD`. Central cross top about 37.5 m. The barrels, crossing, shoulders, drum
+caps and apse stay dark blue-grey metal; the chapel porch has its own small dark curved hood.
 
 ## 5. Colour and material
 
-- Wall: pale warm plaster `#dbc9a4`, shared `M_STONE`.
-- Accent: muted dark red-brown `#775b4f` on the plinth and masonry trim, shared `M_STONE`.
-- Window frame: dark walnut `#403631`, with cool subdued glazing `#3b464e` in `M_PANE`.
-- Barrel and apse metal: dark blue-grey `#45545e`. All onions: dark
-  blue-green `#3b6266`. Crosses: gold `#c6a357`. Roofs and crosses use
-  the shared `M_STONE` surface.
+Sampled from the 2024 photo (overcast, straight on): wall `#e4b45b`; granite plinth from Street
+View `#a4a39f`; the steps `#8e8b7c`. The game's day render of the side bay reads `#e5ba60`.
+
+- Wall: saturated warm yellow ochre `#e2b45a`, shared `M_STONE` (floodlit warm at night).
+- Trim (cornices, columns, mouldings, roundels): paler yellow `#f0d08a`; the drum's kokoshnik
+  peaks a deeper ochre `#c08e3e` so the relief reads.
+- Accent: grey granite plinth `#9d9b95` to 1.7 m and steps `#96938a`.
+- Window frame: dark wood `#3a2e28`, glazing `#3b464e` in the kit panes; door leaves `#4a3022`
+  with two small gilt crosses. West belfry arches dark (`KIT_SHADE`).
+- Roofs: dark blue-grey metal `#45545e`.
+- Domes, orbs and crosses: gold `#d6a943`, `M_GOLD`.
 
 ## 6. Ground
 
-The broad front steps rise off the west paved approach, with a low masonry
-base beneath iron garden railings. Street photos show the iron line continuing
-toward Targowa. Preserve the garden and paths as map features. The facade kit
-has a wall-opening gateway and no standalone kit part for the garden gate and
-its matching iron fence. Three broad masonry treads carry the entrance down to the west approach.
+Broad granite steps, seven risers of 0.17 m, climb from the west approach into the door recess
+between the pylons (Street View at the porch, the 2024 photo). The garden, its paths and the
+iron fence on the granite kerb along al. Solidarności stay map features (no kit fence part).
+The small chapel porch stands on its own granite foot before the north-west side bay; it has no
+collider of its own (it is inside the fenced garden). The porch collider now covers the whole
+width of the entrance frontispiece (10.4 m by 1.3 m), the same call as before.
 
 ## 7. Night and hours
 
-Night check: no night photo (image hosts deny local downloads), family default
+Night check: refs/sobor_magdaleny/photos/web_night_winter_west_dreamstime.jpg 2026-12-19
 
 Family: floodlit stone
 
 Profile: public_dark
 
-Two reference listings describe a warm outdoor wash. [NWR night ride](https://nwr.bike/Night-Patrol-Warszawa-po-zmroku)
-and [Dissolve cathedral exterior](https://dissolve.com/stock-photo/1869-Metropolitan-Cathedral-Saint-Mary-Magdalene-Orthodox-church-royalty-free-image/101-D4688-57-006).
-Closing time for the exterior lights is unverified. Use the church family
-default schedule. Keep the ordinary nave and drum windows quiet after hours.
+The January night photo from the square: warm floodlight from the ground on the yellow walls,
+brightest on the west front and the gables, fading up the drum; the bulbs catch the light; the
+windows are dark; no signs. In the game the gilt bulbs glow warm (`M_GOLD`), above the floodlit
+walls. Closing time of the exterior lights is unverified: all night, church family default.
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| flood | west entrance and pale exterior walls, catching the drum masonry | soft warm amber | all night | kit_flood(FLOOD_WARM) |
+| flood | all the yellow masonry, strongest on the west front and gables | warm amber | all night | kit_flood(FLOOD_WARM) |
+| crown | the five gilt onions, orbs and crosses | warm gold | all night | M_GOLD (building.gdshader gilt glow) |
 
-By day and in rain: Low western sun warms the porch front and upper drum.
-Arched glass takes subdued blue sky. In rain the wet approach stays dark
-below the warm walls, with brighter highlights under nearby street lamps.
+By day and in rain: Low western sun turns the west front and the gold bulbs bright; the arched
+glass takes the sky. In rain the granite steps and approach go dark under the warm walls, and
+the street lamps give highlights on the wet paving.
 
 ## 8. Detail level and budget
 
-L2 triangle budget 2950. The Phase 2 facade plan allows 2080 triangles
-for massing, gable mouldings, the zigzag and front steps. The calculator
-uses a nominal 20-triangle window and the site mesh check measures the
-actual arch styles. The cap stays at the Phase 1 figure.
+L3 (hero landmark, gold refit 2026-12-19). Triangle budget 4600: measured 4348 by
+`check_mesh_quality.gd --site=sobor_magdaleny`, plus a little headroom. The massing with the
+gilt lathes and orbs, 21 Corinthian columns, the steps, the mouldings and the chapel porch take
+about 3600; the facade parts the rest.
 
 ```sh
-python3 -I tools/facade_budget.py tenement_window:36 casement_dressed:4 gateway:1 lesenes:1:11 shade:17 --base=2080 --budget=2950
+python3 -I tools/facade_budget.py tenement_window:30 casement_dressed:6 gateway:2 lesenes:1:11 shade:13 --base=3600 --budget=4600
 ```
 
-Review the turntable, top and orbit comparison, and driving-zoom closeups
-in day, dusk, night and dead of night.
+Review the turntable, top and orbit comparison, and driving-zoom closeups in day, dusk, night
+and dead of night.
 
 ## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| shell | cross-plan prism and plinth | roughly 32 × 28 m oriented, 11.2 m spring height | cathedral footprint | M_STONE plaster and brown stone | low cross-plan mass |
-| porch | projecting curved entrance hood | about 6 m wide and 6 m high | west axis | M_STONE plaster and blue-grey metal | lower entrance volume |
-| barrels | four half-round roofs | about 10–12 m wide, ridge around 17 m | axial ends | M_STONE blue-grey metal | short round gables facing out |
-| apse | round-ended wall and half-dome | 5 m east projection, top around 14 m | east end | M_STONE plaster and blue-grey metal | lower sanctuary butt |
-| crossing | hipped shoulder and octagonal drum | roof to 18.3 m, drum to about 28 m | crossing | M_STONE plaster and blue-grey metal | tall central drum |
-| towers | four roof shoulders and octagonal drums | drum feet around 15 m, caps around 22 m | four corners | M_STONE plaster and blue-grey metal | western belfry pair and east counterparts |
-| onions | five lathes with finials and crosses | central 10.7 m diameter, corner bulbs about 4 m | on the drums | M_STONE patinated blue-green and gold crosses | five crowns |
-| arches | kit_tenement_window Head.ARCH and kit_casements | tall nave openings and smaller drum recesses | front rhythms and drum faces | M_STONE and M_PANE | arched register |
-| frieze | stepped chevron band | two peaks per drum facet | under the central onion | M_STONE red-brown trim | zigzag above the arched register |
-| steps | three broad masonry treads | 6 m wide, 0.6 m total rise | west approach | M_STONE worn grey stone `#a49f96` | entrance base |
-| portal | kit_gateway arched with shade | one broad doorway under the porch | west approach | M_STONE dark timber and trim | shadow at the entrance |
-| wash | kit_flood FLOOD_WARM | whole masonry surface | cathedral walls | shared floodlit M_STONE | warm diffuse night light |
+| shell | cross-plan prism on a granite plinth | roughly 32 × 28 m oriented, 11.2 m spring height, plinth 1.7 m | cathedral footprint | M_STONE yellow ochre and grey granite | low cross-plan mass |
+| frontispiece | two pylons and a flat entablature | 10.4 m wide, 1.25 m deep, 4.7 m high | west arm front | M_STONE yellow, granite foot, dark metal top | entrance front |
+| columns | Corinthian kit_column pairs | 0.33 m radius, 4.7–10.5 m | on the two pylons | M_STONE pale yellow | paired columns |
+| steps | seven granite treads | 4.8 m wide, 1.2 m rise | in and before the door recess | M_STONE granite `#96938a` | entrance base |
+| portal | kit_door, two small columns a side, gilt crosses | 2.1 m door, columns 1.2–3.9 m | back of the recess | M_STONE dark wood, M_GOLD | the door |
+| portal arch | half ring and tympanum with roundel | 2.5 m radius from 4.7 m | over the entablature | M_STONE pale and deeper yellow | arched panel |
+| barrels | four half-round roofs with zakomara rims | about 10–12 m wide, ridge around 17 m | axial ends | M_STONE blue-grey metal, pale rim | short round gables |
+| west gable | inner moulding and roundel | 4.4 m half ring, 0.95 m roundel | west zakomara | M_STONE pale yellow | gable ornament |
+| side bays | window, pilasters, cornice, small zakomara with roundel | 5.7 m wide | both west side bays | M_STONE | belfry bases |
+| chapel porch | box, arched opening, two columns, curved hood, cross | 2.9 × 1.9 m, 4.4 m high | before the north-west side bay | M_STONE yellow, blue-grey hood, M_GOLD cross | small kiot |
+| apse | round-ended wall and half-dome | 5 m east projection, top around 14 m | east end | M_STONE yellow and blue-grey metal | sanctuary |
+| crossing | hipped shoulder and octagonal drum | roof to 18.3 m, drum to about 28 m | crossing | M_STONE yellow and blue-grey metal | tall central drum |
+| towers | four roof shoulders and octagonal drums | drum feet around 15 m, caps around 22 m | four corners | M_STONE yellow and blue-grey metal | west belfries open-arched |
+| onions | five gilt lathes | central 10.7 m diameter, corner bulbs about 4 m | on the drums | M_GOLD `#d6a943` | five gold crowns |
+| orbs and crosses | gilt balls and three-bar crosses | orb 0.46 / 0.3 m radius, cross 1.75 / 1.28 m | on the onion tips | M_GOLD | gold finials |
+| arches | kit_tenement_window Head.ARCH and kit_casements | tall nave openings and drum windows | front rhythms and drum faces | M_STONE and panes | arched register |
+| frieze | pointed kokoshnik zigzag | two peaks per drum facet | under the central onion | M_STONE deeper ochre | crown band |
+| wash | kit_flood FLOOD_WARM | whole masonry surface | cathedral walls | floodlit M_STONE | warm night light |
