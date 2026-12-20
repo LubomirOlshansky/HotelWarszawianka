@@ -740,6 +740,9 @@ const INFO := {
 	"filharmonia": ["Filharmonia Narodowa",
 			"Sala koncertowa przy Jasnej, otwarta w 1901 roku, odbudowana w 1955. Tu odbywa się Konkurs Chopinowski.",
 			"The concert hall on Jasna, opened in 1901, rebuilt in 1955. The Chopin Competition is played here."],
+	"teatr_narodowy": ["Teatr Narodowy",
+		"Jasny gmach teatru przy Placu Teatralnym, z wysokimi otworami parteru i ramowymi oknami pięter.",
+		"The pale National Theatre block on Plac Teatralny, tall openings below and framed windows above."],
 	"teatr_polski": ["Teatr Polski",
 			"Teatr Arnolda Szyfmana przy Karasia, otwarty w 1913 roku.",
 			"Arnold Szyfman's theatre on Karasia, opened in 1913."],
@@ -2828,6 +2831,7 @@ func _find_sites() -> void:
 	_run(&"_find_port_praski", [])
 	_add_site("pracownia_sztuk", [_landmark("Pracownia Sztuk Plastycznych")])
 	_add_site("usc_praga", [_landmark("Urząd Stanu Cywilnego Warszawa Praga-Północ")])
+	_run(&"_find_teatr_narodowy", [])
 	_add_site("sobor_magdaleny", [_landmark("Cerkiew metropolitalna Świętej Równej Apostołom Marii Magdaleny")])
 	_run(&"_find_kosciuszkowcy", [])
 	_run(&"_find_filtry", [])
@@ -3848,6 +3852,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"filharmonia":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the Jasna front is ours
 				_run(&"_build_filharmonia", [s])
+			"teatr_narodowy":
+				_mark_zone(s)  # the mass stays LoD2's, in its pale stone; the faces and windows are ours
+				_run(&"_build_teatr_narodowy", [s])
 			"teatr_polski":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the Karasia front is ours
 				_run(&"_build_teatr_polski", [s])
