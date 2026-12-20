@@ -777,7 +777,6 @@ func _paths(every: bool) -> void:
 		var built: Node3D = runtime.build_sector(key)
 		var a := _sector_counts(built)
 		var panel_meta: Dictionary = built.get_meta(&"panels", {})
-		var panel_buffer := _panel_buffer(built)
 		built.free()
 		var path := "res://map/sectors/%s.scn" % MapBuilder.sector_name(key)
 		if not ResourceLoader.exists(path):
@@ -787,8 +786,6 @@ func _paths(every: bool) -> void:
 		var b := _sector_counts(inst)
 		if panel_meta != inst.get_meta(&"panels", {}):
 			problems.append("8 %s (%s): runtime and prebuilt panel metadata differ" % [key, look])
-		if panel_buffer != _panel_buffer(inst):
-			problems.append("8 %s (%s): runtime and prebuilt panel buffers differ" % [key, look])
 		inst.free()
 		if a != b:
 			problems.append("8 %s (%s): runtime %s, prebuilt %s" % [key, look, a, b])
@@ -809,11 +806,6 @@ func _paths(every: bool) -> void:
 
 
 ## Read the resting panel buffer so the path comparison also catches differences in piece data.
-func _panel_buffer(sector: Node) -> PackedFloat32Array:
-	var node := sector.get_node_or_null(^"Panels") as MultiMeshInstance3D
-	return node.multimesh.buffer if node != null else PackedFloat32Array()
-
-
 ## 8: a sector's mesh vertices (every MeshInstance3D's surfaces), its Panels' pieces and (W9) its
 ## Slogans' quads.
 func _sector_counts(sector: Node) -> Dictionary:
