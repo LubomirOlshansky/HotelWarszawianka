@@ -2,7 +2,7 @@
 
 - Status: proposed (lands with #1744)
 - Date: 2026-12-20
-- PRs: #1732, #1744
+- PRs: #1732, #1744, #1759
 - Area: city
 - Owner: game/scripts/traffic_manners.gd (decisions, temperament tables), game/scripts/traffic.gd (hooks and Driver fields only), docs/architecture/city-ai.md section 2a (the seam)
 - Guards: verify step `trafficbodies` (temperament shares and eligibility, teleport keeps the profile, one clock per obstruction, the race-traffic restore); `racebench`, `raceplanner`, `rivals` (street races unchanged)
@@ -26,6 +26,12 @@ changes and 0 overtakes today. Without one owner, each manner would add its own 
   listed (the two-wheelers) get no profile. A street race keeps the plain town pace from lead-in to
   finish (`use_race_traffic`), so race tuning does not move with town manners.
 - Manners run only for cars on screen, within about 60 m of the player, on the player's level.
+- Where a lane change or pass is ALLOWED is road data, owned by `lane_graph.gd` (S5m, #1759): bus
+  lane mask `bm`, per-edge move exclusions (crossings, junction approaches, solid lines, stop lines),
+  merge links and opposing-pass intervals, built lazily per edge, read through pure queries
+  (`lateral_move_allowed`, `lane_available_for`, `next_restriction`, `merge_target`,
+  `opposing_interval`). traffic_manners.gd decides WHETHER a driver wants a move; it never keeps its
+  own copy of road rules.
 
 ## Consequences
 - Median town speed is about 1.8 % lower and a six-car queue clears 5-7 % slower (by design).
@@ -41,3 +47,4 @@ changes and 0 overtakes today. Without one owner, each manner would add its own 
 
 ## History
 - 2026-12-20: proposed with #1744.
+- 2026-12-20: lane-graph rule tables added (#1759).
