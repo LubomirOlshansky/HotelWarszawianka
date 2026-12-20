@@ -8,8 +8,8 @@ const LEVELS := ["intern", "specialist", "director"]
 const DEFAULT_LEVEL := "specialist"
 const DIFFICULTY := {
 	"intern": {
-		"delay": [.44, .59], "free": 16.8, "variation": .20,
-		"bend": 14.3, "drift_bend": 15.7, "boost": 21.4, "boost_bend": 18.4,
+		"delay": [.44, .59], "free": 16.5, "variation": .20,
+		"bend": 14.05, "drift_bend": 15.45, "boost": 21.4, "boost_bend": 18.4,
 		"preview": .32, "lateral_error": .45, "plan_hold": .65,
 		"kick": .45, "drift": .55, "release_charge": .43,
 		"mistake": .17, "mistake_duration": .55, "brake_error": 3.2,
