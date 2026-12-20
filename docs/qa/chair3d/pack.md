@@ -22,7 +22,7 @@ godot --headless --path game --quit-after 30000 --script res://tools/check_chair
 | Holdout | 64–191 standard, 64–127 challenger | 1,152 standard, 576 challenger |
 | Stress | 192–199 | 240 standard with the Drift pilot, ten drivers and rotating chairs and kits |
 
-V2 seed index `i` maps to `1 + ((17011 + 104729*i) % 1000000)`. Freeze the controller and level values after Tune. Holdout checks the standard win shares against [v2-targets.json](../../../tools/fixtures/chair3d/v2-targets.json), the intended pairings' pack metrics, contacts and adjacent-level drops. The paired challenger report compares identical seeds. It checks for a drop of at most 15 points in each intended pairing and uses the Wilson lower bound on discordant pairs to detect a systematic challenger advantage.
+V2 seed index `i` maps to `1 + ((17011 + 104729*i) % 1000000)`. Freeze the controller and level values after Tune. Holdout checks the standard win shares against [v2-targets.json](../../../tools/fixtures/chair3d/v2-targets.json), the intended pairings' pack metrics, contacts and adjacent-level drops. The paired challenger report compares identical seeds. It checks for a player win-rate drop of at most 15 points in each intended pairing and uses the Wilson lower bound on discordant pairs to flag systematically more player wins against challengers.
 
 - `--rules=reference|v2` defaults to reference, with `standard` as an alias. Reference Quick uses the 96 frozen races across seeds 2001–2016. The six group tolerances are 2 percentage points alone, 0.30 s finish and 0.25 rank.
 - `--level=intern|specialist|director|all` defaults to Specialist. Use `all` for the full v2 matrices.
@@ -105,6 +105,82 @@ The frozen candidate completed indices 64–191 in each pairing. All three win s
 | Drift / Specialist | 1.30 / 4 | 8 at 621633 | 0.54 / 2 | 4 at 128435, 689221 |
 | Fast / Director | 0.50 / 3 | 5 at 108137 | 0.23 / 1 | 3 at 422324 |
 
-All measured fields passed the finish and rider state checks. Quick completed 24 reference Cups and 48 v2 Cups. Equipment stress sampled index 192 with all ten drivers and three levels. The 128-seed standard off-diagonal cells, 64-seed challenger matrix, remaining equipment seeds and six-person play check remain open. The reference rules stay the default.
+All measured fields passed the finish and rider state checks. Quick completed 24 reference Cups and 48 v2 Cups. Equipment stress sampled index 192 with all ten drivers and three levels. The first pass ended before the full off-diagonal and challenger matrices, the remaining equipment seeds and the six-person play check. The reference rules stay the default.
 
 The clock check passed determinism and the 1.50 ms p99.9 guard on a repeat after the pack jobs finished. Whole-tick p50 / p99.9 / max were 0.503 / 0.706 / 1.248 ms for reference and 0.520 / 1.371 / 2.415 ms for v2. V2 bots and snapshot measured 0.195 / 0.506 / 1.977 ms. During concurrent calibration, reported p99.9 was 1.298 ms for reference and 1.965 ms for v2, failing the unchanged v2 guard in that run.
+
+## Second B8 calibration
+
+The second pass sampled Tune indices from zero. It first narrowed the reaction windows and seeded free-speed variation, then adjusted Intern's free-speed target by −0.10 m/s and Specialist's base bend target by −0.15 m/s. Opponents match a nearby chair's pace when setting up a tow and brake if they are closing too quickly. The draft still has to be earned through the normal race rules.
+
+| Level | Launch delay, s | Seeded free-speed variation, m/s |
+|---|---:|---:|
+| Intern | 0.44–0.59 | ±0.20 |
+| Specialist | 0.22–0.36 | ±0.17 |
+| Director | 0.13–0.20 | ±0.12 |
+
+Director values the inside arc in the pantry approach, anticipates clearance at the crossing, carries more speed through bends, and can time nitro for the predicted path of a committed pass. Steering and item use still go through the normal command path. All traffic decisions use the shared snapshot and local gaps. The launch and pace settings use the existing per-slot streams.
+
+In the four slot-1 Tune traces used for the first pass, mean Director lap time fell from 17.39 s to 16.80 s. The 180–220 m section fell from 1.87 s to 1.69 s per lap, and braking fell from 1.84 s to 1.68 s per lap. Nitro taps rose from 4.58 to 4.75 per lap.
+
+| Intended Tune pairing | Wins | Wilson 95% | Lap-two alone p90 |
+|---|---:|---:|---:|
+| Ordinary / Intern | 17/32 (53.13%) | 36.45–69.13% | 10.97 s |
+| Drift / Specialist | 15/32 (46.88%) | 30.87–63.55% | 9.10 s |
+| Fast / Director | 11/24 (45.83%) | 27.89–64.93% | 16.84 s |
+
+The Tune win shares were inside their target bands. The p90 alone streak was over 9 s in all three Tune samples. The second-pass controller and level values were frozen here.
+
+On the same Godot build, all 24 reference Quick reports matched the reports from the starting commit. Both runs reported the same two informational differences against the original capture fixture. The simulation probes and the 2D chair-race check passed.
+
+### Frozen Holdout
+
+The standard matrix completed 128 Cups per cell. Two Challengers completed 64 per cell. Four workers ran disjoint cases through the same simulation and state checks, then the pack harness applied the acceptance gates to the combined results. The fixture records the second-pass measurements alongside the original win bands.
+
+| Pilot | Level | Standard target | Standard wins (Wilson 95%) | Challenger wins (Wilson 95%) | Paired gained / lost | Paired change |
+|---|---|---:|---:|---:|---:|---:|
+| Ordinary | Intern | 45–70% | 43/128 (33.59%, 26.00–42.15) | 18/64 (28.12%, 18.59–40.13) | 3 / 5 | -3.12 pp |
+| Ordinary | Specialist | 0–12% | 0/128 (0.00%, 0.00–2.91) | 0/64 (0.00%, 0.00–5.66) | 0 / 0 | +0.00 pp |
+| Ordinary | Director | 0–3% | 0/128 (0.00%, 0.00–2.91) | 0/64 (0.00%, 0.00–5.66) | 0 / 0 | +0.00 pp |
+| Drift | Intern | 80–100% | 128/128 (100.00%, 97.09–100.00) | 64/64 (100.00%, 94.34–100.00) | 0 / 0 | +0.00 pp |
+| Drift | Specialist | 35–60% | 63/128 (49.22%, 40.71–57.78) | 29/64 (45.31%, 33.73–57.43) | 0 / 2 | -3.12 pp |
+| Drift | Director | 0–15% | 0/128 (0.00%, 0.00–2.91) | 0/64 (0.00%, 0.00–5.66) | 0 / 0 | +0.00 pp |
+| Fast | Intern | 95–100% | 128/128 (100.00%, 97.09–100.00) | 64/64 (100.00%, 94.34–100.00) | 0 / 0 | +0.00 pp |
+| Fast | Specialist | 75–100% | 128/128 (100.00%, 97.09–100.00) | 64/64 (100.00%, 94.34–100.00) | 0 / 0 | +0.00 pp |
+| Fast | Director | 30–55% | 71/128 (55.47%, 46.82–63.79) | 39/64 (60.94%, 48.69–71.94) | 2 / 2 | +0.00 pp |
+
+Each contact and spin cell gives mean / p95. The alone streak is the p90 of the longest lap-two stretch per Cup.
+
+| Pilot | Level | Alone p90, standard / challenger | Lap-two bumps, standard | Lap-two bumps, challenger | Spins, standard | Spins, challenger |
+|---|---|---:|---:|---:|---:|---:|
+| Ordinary | Intern | 13.70 / 12.59 s | 1.14 / 5 | 1.27 / 6 | 0.20 / 1 | 0.19 / 1 |
+| Ordinary | Specialist | 22.89 / 22.93 s | 1.16 / 5 | 1.14 / 4 | 0.65 / 2 | 0.70 / 2 |
+| Ordinary | Director | 22.95 / 22.94 s | 0.00 / 0 | 0.00 / 0 | 0.27 / 1 | 0.25 / 1 |
+| Drift | Intern | 20.19 / 20.19 s | 0.00 / 0 | 0.00 / 0 | 0.00 / 0 | 0.00 / 0 |
+| Drift | Specialist | 12.71 / 13.60 s | 1.37 / 5 | 1.58 / 5 | 0.39 / 2 | 0.41 / 1 |
+| Drift | Director | 20.27 / 20.27 s | 0.01 / 0 | 0.02 / 0 | 0.31 / 1 | 0.28 / 1 |
+| Fast | Intern | 17.27 / 17.26 s | 0.00 / 0 | 0.00 / 0 | 0.20 / 1 | 0.17 / 1 |
+| Fast | Specialist | 17.27 / 17.29 s | 0.00 / 0 | 0.00 / 0 | 0.00 / 0 | 0.00 / 0 |
+| Fast | Director | 16.48 / 16.60 s | 0.59 / 3 | 0.67 / 3 | 0.20 / 1 | 0.25 / 1 |
+
+| Intended standard pairing | Podiums | Mean place | Alone mean / median | Median finish gap |
+|---|---:|---:|---:|---:|
+| Ordinary / Intern | 98.44% | 1.87 | 33.4% / 32.7% | 0.53 s |
+| Drift / Specialist | 96.09% | 1.70 | 40.5% / 33.4% | 0.54 s |
+| Fast / Director | 96.09% | 1.64 | 69.2% / 71.3% | 0.53 s |
+
+The Holdout gate failed. Ordinary/Intern fell to 33.59% wins from 43.75% in the first pass, and Fast/Director fell to 55.47% from 71.09%. One fewer Fast/Director win would have put it inside its band. Drift/Specialist rose to 49.22% from 34.38% and passed its win band. All six off-diagonal win bands and the adjacent-level drop checks passed.
+
+All three intended pairings exceeded both the 9 s alone-streak cap and the 95% podium ceiling. Ordinary/Intern and Drift/Specialist had longer p90 alone streaks than in the first pass. Fast/Director shortened its p90 by 0.42 s, and still exceeded the mean and median alone-share caps. Drift/Specialist exceeded the mean alone-share cap. All intended mean places and median finish gaps passed.
+
+Every field finished within the cap and passed the rider-state checks. All 18 cells passed the mean contact and spin gates. The highest means were 1.58 lap-two rider bumps in Drift/Specialist with Two Challengers and 0.70 player spins in Ordinary/Specialist with Two Challengers. The paired challenger gates passed in all cells. The controller stayed frozen after these results.
+
+### Clock
+
+All clock runs agreed across frame schedules and pauses. The first isolated candidate run exceeded the 1.50 ms v2 p99.9 budget. The starting commit passed on the same engine, then the isolated candidate repeat passed. The concurrent candidate run had p99.9 values of 5.076 ms for reference and 4.585 ms for v2.
+
+| Isolated run | Reference tick p50 / p99.9 / max | V2 tick p50 / p99.9 / max | V2 bots and snapshot p50 / p99.9 / max |
+|---|---:|---:|---:|
+| Candidate, first | 0.507 / 0.859 / 1.059 ms | 0.587 / 1.643 / 2.793 ms | 0.218 / 0.580 / 1.194 ms |
+| Starting commit | 0.510 / 0.926 / 2.080 ms | 0.514 / 0.944 / 2.384 ms | 0.189 / 0.514 / 2.030 ms |
+| Candidate, repeat | 0.516 / 1.094 / 3.386 ms | 0.524 / 0.988 / 1.592 ms | 0.193 / 0.458 / 0.572 ms |

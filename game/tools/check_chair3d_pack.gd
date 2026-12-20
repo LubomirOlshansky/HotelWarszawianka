@@ -214,11 +214,12 @@ func _reference() -> Dictionary:
 
 func _read_targets() -> void:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(TARGETS))
-	if not parsed is Dictionary or parsed.size() != POLICIES.size():
+	var win_bands: Variant = parsed.get("win_bands") if parsed is Dictionary else null
+	if not win_bands is Dictionary or win_bands.size() != POLICIES.size():
 		_fail.append("invalid tools/fixtures/chair3d/v2-targets.json")
 		return
 	for policy: String in POLICIES:
-		var bands: Variant = parsed.get(policy)
+		var bands: Variant = win_bands.get(policy)
 		if not bands is Array or bands.size() != CupRules.LEVELS.size():
 			_fail.append("missing v2 bands for " + policy)
 			return
@@ -227,7 +228,7 @@ func _read_targets() -> void:
 					or band[0] < 0.0 or band[1] > 100.0 or band[0] > band[1]:
 				_fail.append("invalid v2 band for " + policy)
 				return
-	_targets = parsed
+	_targets = win_bands
 
 
 static func _valid_reference_row(row: Dictionary) -> bool:

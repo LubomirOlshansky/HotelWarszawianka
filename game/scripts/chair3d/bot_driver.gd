@@ -184,13 +184,12 @@ func _sense(view: Snapshot, me: Pose, props: Array) -> void:
 				right = dx
 				_right = i
 		var progress := p.s - me.s
-		if absf(dx) < 1.35:
-			if progress > 1.0 and progress < race_front:
-				race_front = progress
-				_race_front = i
-			elif progress <= -2.0 and -progress < race_rear:
-				race_rear = -progress
-				_race_rear = i
+		if progress > 1.0 and progress < race_front and absf(dx) < 1.65:
+			race_front = progress
+			_race_front = i
+		elif progress <= -2.0 and -progress < race_rear and absf(dx) < 1.35:
+			race_rear = -progress
+			_race_rear = i
 	for p: Furniture.Body in props:
 		if p.fixed:
 			continue
@@ -328,6 +327,11 @@ func _score(id: int, lap: int, s: float, me: Pose, view: Snapshot, race: RefCoun
 	var ramp := id == RIGHT and next >= Rules.RAMP_START and s < Rules.RAMP_END
 	var meeting := id == RIGHT and next >= Rules.BOARD_DOOR and s < Rules.BOARD_END and _board_open(view, me, s)
 	var outside_pantry := id == RIGHT and s < Rules.PANTRY_S and next >= Rules.PANTRY_S - 8.0
+	if _director and s >= 168.0 and s < Rules.PANTRY_S - 15.0:
+		# Price the shorter inside arc as soon as it enters the preview.
+		var apex := 192.0
+		var bend := _track.bend(apex)
+		score -= 10.0 * bend * _goal(id, lap, apex, me.x)
 	return score - 2.0 * int(wood) - 3.0 * int(ramp or meeting) + 3.5 * int(outside_pantry)
 
 
@@ -396,7 +400,9 @@ func _pass_requested(me: Pose, r: RefCounted, view: Snapshot) -> bool:
 		return false
 	var p := view.poses[_race_front]
 	var gap := p.s - me.s
-	return gap >= 1.5 and gap <= 8.0 and (me.v - p.v >= .65 or r.slingshot > 0.0)
+	var closing_speed := me.v - p.v
+	return gap >= 1.5 and gap <= 8.0 and absf(p.x - me.x) < 1.35 \
+		and (closing_speed >= .65 or r.slingshot > 0.0)
 
 
 func _clear_side(p: Pose, lap: int, s: float, me: Pose, view: Snapshot, race: RefCounted, width := PASS_GAP) -> float:
@@ -714,7 +720,9 @@ func _steer(lap: int, s: float, me: Pose, view: Snapshot, race: RefCounted, r: R
 		var slot: int = _file_slot if aligning else draft
 		if slot >= 0:
 			var front := view.poses[slot]
-			target = minf(target, maxf(0.0, front.v + (front.s - me.s - 3.0)))
+			var gap := front.s - me.s
+			target = minf(target, maxf(0.0, front.v + (gap - 3.5) * 1.4))
+			brake = brake or _needs_brake(me.v, target, maxf(0.0, gap - 2.0))
 	command.brake = not coasting and me.v > 0.0 and brake
 	_gas = safe and not command.brake and not lift and me.v < target + (.30 if _gas else -.30)
 	command.gas = _gas
@@ -832,8 +840,17 @@ func _safe_goal(lap: int, s: float, me: Pose, goal: float) -> float:
 	if s >= Rules.PANTRY_S - 15.0 and s <= Rules.PANTRY_S + Lines.PANTRY_CLEAR:
 		var side := 1.0 if line == RIGHT else -1.0
 		var clearance := Lines.PANTRY_CLEAR + .30
+		var gap := Rules.PANTRY_S - s
+		var crossing_x := projected
+		var required := 2.35
+		if _director:
+			# Set up the crossing early and allow the line to unwind around the circular hazard.
+			crossing_x = me.x + me.vx * clampf(gap / maxf(10.0, me.v), 0.0, .25)
+			var past := minf(gap, 0.0)
+			required = sqrt(maxf(0.0, required * required - past * past))
+			clearance = lerpf(clearance + .45, clearance, clampf((s - 193.0) / 5.0, 0.0, 1.0))
 		goal = Rules.PANTRY_X + side * maxf(clearance, side * (goal - Rules.PANTRY_X))
-		if s >= Rules.PANTRY_S - 5.0 and side * (projected - Rules.PANTRY_X) < 2.35:
+		if gap <= 5.0 and side * (crossing_x - Rules.PANTRY_X) < required:
 			_speed_limit = minf(_speed_limit, 11.0)
 	if s >= Rules.BOARD_DOOR - 4.0 and s < Rules.BOARD_DOOR:
 		if (_board < 0 and projected > Lines.BOARD_LEFT) or (_board > 0 and projected < Lines.BOARD_RIGHT):
@@ -883,7 +900,15 @@ func _boost_clear(lap: int, s: float, distance: float, me: Pose, view: Snapshot,
 		if gap < -1.35 or gap > distance + 1.35:
 			continue
 		var t := maxf(gap, 0.0) / speed
-		if absf(_prediction(p, t) - _path_x(lap, s, gap, me)) < 1.35:
+		var path := _path_x(lap, s, gap, me)
+		if _director and state == OVERTAKE:
+			# With the pass already committed, check where the chairs can converge.
+			t = clampf(gap / maxf(3.0, speed - p.v), 0.0, distance / speed)
+			var target := view.poses[target_slot]
+			var station := _lines.station(s + speed * t)
+			var side := _lines.clamp_road(station, _prediction(target, t) + _pass_gap * pass_side)
+			path = move_toward(me.x, side, 5.0 * t)
+		if absf(_prediction(p, t) - path) < 1.35:
 			return false
 	for p: Furniture.Body in _obstacles:
 		var gap := _track.diff(p.s, me.s)
@@ -899,14 +924,16 @@ func _boost_clear(lap: int, s: float, distance: float, me: Pose, view: Snapshot,
 
 
 func _nitro(lap: int, s: float, me: Pose, view: Snapshot, race: RefCounted, r: RefCounted, strategy: bool, safe: bool) -> void:
-	if not safe or me.v <= 10.0 or absf(command.steer) >= .30 or r.nitro < 1.0 \
+	var steer_limit := .37 if _director else .30
+	if not safe or me.v <= 10.0 or absf(command.steer) >= steer_limit or r.nitro < 1.0 \
 			or r.spin > 0.0 or r.wall > 0.0 or r.impact > 0.0:
 		return
 	if r.nitro_time > 0.0:
 		command.sustain = _level.double and r.nitro_gate > 0.0 and view.time < _nitro_at + .38 \
 			and _boost_clear(lap, s, 30.0, me, view, race)
 		return
-	if not strategy or view.time < _nitro_at + 1.8:
+	var cooldown := 1.55 if _director else 1.8
+	if not strategy or view.time < _nitro_at + cooldown:
 		return
 	var window := 0
 	if _challenger:
@@ -915,7 +942,8 @@ func _nitro(lap: int, s: float, me: Pose, view: Snapshot, race: RefCounted, r: R
 		elif s >= 245.0 and s <= 266.0:
 			window = 2
 	var extra := window != 0 and (_extra_windows & window) == 0
-	if not extra and (_nitro_used >= _level.nitro or (r.boost > .38 and r.nitro < 1.95)):
+	var boost_left := .24 if _director else .38
+	if not extra and (_nitro_used >= _level.nitro or (r.boost > boost_left and r.nitro < 1.95)):
 		return
 	if not _boost_clear(lap, s, 18.0, me, view, race):
 		return
@@ -939,8 +967,10 @@ func _draft_target(r: RefCounted, me: Pose, view: Snapshot) -> int:
 		return -1
 	var p := view.poses[_race_front]
 	var gap := p.s - me.s
-	if p.active and same_branch(me, p) and gap > 1.0 and gap < 6.2 and absf(p.x - me.x) < .76 \
-			and gap - maxf(0.0, me.v - p.v) * maxf(.1, (.54 - r.draft) * .5) > 1.35:
+	var closing_speed := me.v - p.v
+	if p.active and not p.disrupted and same_branch(me, p) and gap > 2.0 and gap < 7.5 \
+			and absf(_prediction(p, .25) - me.x) < 1.35 and closing_speed < 3.0 \
+			and gap - maxf(0.0, closing_speed) * maxf(.15, (.54 - r.draft) * .5) > 1.7:
 		return _race_front
 	return -1
 
