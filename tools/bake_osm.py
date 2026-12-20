@@ -655,12 +655,6 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # its parked cars (tools/deska_ground.py); before barrier_gates, which reads the hedges.
     import deska_ground
     print(deska_ground.apply(out))
-    # Walls look W8 (2026-11-20): gates and gaps. Where a path or a service drive crosses a fence, wall
-    # or hedge, a gap (`g`) on the line; where the bake already cut one (clear_carriageways, object_fixes
-    # L4), gate posts and a drive's open leaves at the line ends facing it (`ge`); last, on the lines'
-    # final classes, as on main's map (tools/barrier_gates.py; drawn only under typed and panels).
-    import barrier_gates
-    print("barrier_gates: " + barrier_gates.apply(out, map_dir))
     if corner_rules is not None:
         # The ordinary road fixes can extend zebras to the kerbs or copy them across a median.
         paths = []
@@ -689,6 +683,12 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     authored = object_fixes.apply_point_fixes(out)
     if authored:
         print("object_fixes: " + authored)
+    # Audit the finished lines, terrain and shore. Candidate answers stay under fv2.
+    import barrier_tiers
+    print("barrier_tiers: " + barrier_tiers.apply(out, map_dir))
+    # Plan shipping gaps and posts after the final path and line edits, as on main's map.
+    import barrier_gates
+    print("barrier_gates: " + barrier_gates.apply(out, map_dir))
     with open(dst, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print(f"tunnels: {len(tunnel_roads)} tunnel roads, {len(out['tunnels']['pieces'])} pieces, "

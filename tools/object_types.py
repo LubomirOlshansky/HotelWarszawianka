@@ -554,6 +554,7 @@ class Evidence:
     def __init__(self, d, terrain=None, ctx=(), points=()):
         self.tram, self.rail, self.road, self.step, self.bld = Segs(), Segs(), Segs(), Segs(), Segs()
         self.path, self.guard, self.deck, self.shore, self.retain, self.fill = Segs(), Segs(), Segs(), Segs(), Segs(), Segs()
+        self.large_shore = Segs()
         self.lines = Segs()
         for t in d.get("trams", []):
             self.tram.add(pairs(t["p"]), "tram")
@@ -598,7 +599,11 @@ class Evidence:
                 self.areas.add(pairs(a["p"]), a["k"])
             elif a.get("k") == "water":
                 # the river, the ports and the big ponds: a fountain's or a small pond's rim is no hazard
-                self.areas.add(pairs(a["p"]), "water" if poly_area(pairs(a["p"])) >= WATER_MIN else "pond")
+                ring = pairs(a["p"])
+                large = poly_area(ring) >= WATER_MIN
+                self.areas.add(ring, "water" if large else "pond")
+                if large:
+                    self.large_shore.add(ring, "water", closed=True)
         for s in d.get("surfaces", []):
             k = {"construction": "construction", "playground": "playground", "garden": "park"}.get(s.get("k"))
             if k:
@@ -702,8 +707,11 @@ def measure(i, l, ev):
             if d is not None and d < w + 1.5:
                 v["hz_deck"] += 1
         wat = [(q[0] + nrm[0] * HZ_WATER, q[1] + nrm[1] * HZ_WATER), (q[0] - nrm[0] * HZ_WATER, q[1] - nrm[1] * HZ_WATER)]
-        if ev.shore.near(q, HZ_WATER)[1] or any(ev.water_at(s) for s in wat):
+        large_water = any(ev.water_at(s) for s in wat)
+        if ev.shore.near(q, HZ_WATER)[1] or large_water:
             v["hz_water"] += 1
+        if large_water or ev.large_shore.near(q, HZ_WATER)[1]:
+            v["hz_water_large"] += 1
         drop = False
         if ev.retain.near(q, HZ_WALL_R)[1]:
             drop = True
@@ -901,49 +909,63 @@ def hazard(m):
     return None
 
 
+def hazard_reason(l, m=None):
+    """Keep recorded protection and require large-water evidence for a new water reason."""
+    if l.get("hz") or m is None:
+        return l.get("hz")
+    share = dict(m["share"], hz_water=m["share"].get("hz_water_large", 0))
+    return hazard({"share": share})
+
+
 # The heavy look of a fence a hazard makes hard (walls doc 4.2). Not at a railway: the 20-sample check
 # (2026-11-14) found the fences there steel mesh and railings, so the type stays what was identified.
 HAZARD_LOOK = {"deck": "deck_railing", "water": "rail_waterfront", "drop": "parapet_concrete"}
 
 
-def classify(l, m, rule, ty, hs):
+def hazard_fence_type(m, rule, ty, reason):
+    if rule in ("override", "site"):
+        return ty
+    if reason in ("drop", "deck") and m["share"].get("road_any", 0) > SHARE:
+        return "guard_rail"
+    return HAZARD_LOOK.get(reason, ty)
+
+
+def classify(l, m, rule, ty, hs, *, legacy=False):
     """(sc, hz, ty, hs) from the type, the height and the hazards."""
     k = l["k"]
     fam = TYPES[ty][0]
     h = l.get("h")
     height = h if h is not None else (hs if hs is not None else TYPES[ty][1])
-    hz = None
     if fam == "ghost":
         return "G", None, ty, None
+    reason = hazard(m) if legacy else hazard_reason(l, m)
     if k == "wall":
         if ty in ("balustrade", "balustrade_rail", "balustrade_white", "parapet_concrete"):
             sc = "H"
         else:
             sc = "R" if height < RIDE_BELOW else ("S" if height < SMASH_BELOW else "H")
-        reason = hazard(m)
         if reason and sc != "H" and ty not in ("island_edge", "basin_rim"):
-            sc, hz = "H", reason
+            sc = "H"
             if ty in ("low_wall",):
                 ty = "parapet_concrete"
                 hs = None if h is not None else 1.1
-        return sc, hz, ty, hs
+        elif legacy:
+            reason = None
+        elif reason:
+            sc = "H"
+        return sc, reason, ty, hs
     sc = FAMILY_CLASS[fam]
     if fam == "low":
         sc = "R" if height < RIDE_BELOW else "S"
     if ty in ("rail_tram", "balustrade_rail", "balustrade", "balustrade_white"):
         sc = "H"   # build plan item 3: tram railings and stair balustrades keep H (a track bed, a stair hole);
         #            v7's soft_low then breaks the low ones with no hazard behind (F, 2026-12-03)
-    reason = hazard(m)
     if reason:
-        hz = reason
         if sc != "H":
             sc = "H"
-            if k == "fence" and rule not in ("override", "site"):
-                if reason in ("drop", "deck") and m["share"].get("road_any", 0) > SHARE:
-                    ty = "guard_rail"
-                elif reason in HAZARD_LOOK:
-                    ty = HAZARD_LOOK[reason]
-    return sc, hz, ty, hs
+            if k == "fence":
+                ty = hazard_fence_type(m, rule, ty, reason)
+    return sc, reason, ty, hs
 
 
 def type_height(k, ty, m, rule):
@@ -1098,9 +1120,9 @@ def fix_decide(l, ev, types):
     return None
 
 
-def fix_class(l, ty, height):
+def fix_class(l, ty, height, m=None):
     """The class of a line v2 retyped: a hazard keeps it hard; a wall by its height; else the family's."""
-    if l.get("hz"):
+    if hazard_reason(l, m):
         return "H"
     fam = TYPES[ty][0]
     if l["k"] == "wall" and fam in ("low", "heavy") and ty not in ("balustrade", "balustrade_rail", "balustrade_white", "parapet_concrete"):
@@ -1171,7 +1193,7 @@ def fix_types(d, rows=None, types=None):
 # plastered walls (7.1 km: the build plan's item 8 put 1.2 m on the hard side), the stairs'
 # balustrades (3.8 km) and the hazard lines (5.7 km). A line of class H whose `hs` is SOFT_LOW_H m
 # or lower becomes S (it breaks: city_barriers.gd `_is_soft`, soft_things.gd), unless
-#   - its hazard `hz` is in SOFT_LOW_KEEP_HZ: it guards a fall, the water, a deck's edge or the tracks
+#   - its recorded hazard `hz` guards a fall, the water, a deck's edge or the tracks
 #     (railway: none of the 927 today; kept hard as build plan item 3 has it);
 #   - its type is in SOFT_LOW_KEEP_TYPES: a guard rail, a parapet, a deck's or the waterfront's railing
 #     stands only where something is behind it, so one with no hazard measured is a hazard the 10 m
@@ -1183,7 +1205,6 @@ def fix_types(d, rows=None, types=None):
 # OpenStreetMap's own height `h` is not read: a line OSM maps at 1.2 m or lower keeps its class (42 H
 # lines today, QUESTIONS 2026-12-03). The line keeps its type, height and look; only `sc` changes.
 SOFT_LOW_H = 1.2
-SOFT_LOW_KEEP_HZ = ("drop", "water", "deck", "railway")
 SOFT_LOW_KEEP_TYPES = ("guard_rail", "parapet_concrete", "deck_railing", "rail_waterfront")
 # x0, z0, x1, z1: Plac Defilad's south-west corner by Emilii Plater and Jerozolimskie (the rotunda's
 # and the station's ramps and walls), another thread's (2026-12-03): no line touching it changes.
@@ -1218,10 +1239,11 @@ def in_box(flat, box):
     return False
 
 
-def soft_low_keep(l):
+def soft_low_keep(l, m=None):
     """Why low hard line `l` stays hard under v7 (a short reason), or None when it breaks."""
-    if l.get("hz") in SOFT_LOW_KEEP_HZ:
-        return "hz_" + l["hz"]
+    reason = hazard_reason(l, m)
+    if reason:
+        return "hz_" + reason
     if l.get("ty") in SOFT_LOW_KEEP_TYPES:
         return "type_" + l["ty"]
     first = (l["p"][0], l["p"][1])
@@ -1328,7 +1350,8 @@ def type_all(d, map_dir=None, osm=None, rows=None, overrides=None):
         n_osm += tags is not None
         m = measure(i, l, ev)
         rule, ty, hs = decide(l, m, tags, overrides.get(stable_id(l["k"], l["p"])))
-        sc, hz, ty, hs = classify(l, m, rule, ty, hs)
+        # The established bake writes the legacy answer. barrier_tiers audits its finished lines.
+        sc, hz, ty, hs = classify(l, m, rule, ty, hs, legacy=True)
         if hs is None and sc != "G":
             hs = type_height(l["k"], ty, m, rule)
         l["ty"] = ty
@@ -1435,6 +1458,26 @@ def selftest():
         cases[0] += 1
         if got != want:
             fails.append("%s: got %r, want %r" % (name, got, want))
+
+    balustrade = {"k": "wall", "ty": "balustrade", "sc": "H", "p": [0, 0, 20, 0], "hs": 1.0}
+    drop = {"share": {"hz_drop": 1.0}}
+    check("already hard balustrade retains measured drop",
+          classify(balustrade, drop, "structure", "balustrade", 1.0)[:2], ("H", "drop"))
+    check("exact hazard threshold", hazard({"share": {"hz_drop": 0.30}}), None)
+    check("above hazard threshold", hazard({"share": {"hz_drop": 0.31}}), "drop")
+    check("hazard priority", hazard({"share": {"hz_deck": 0.31, "hz_railway": 1,
+                                               "hz_water": 1, "hz_drop": 1}}), "deck")
+    known = dict(balustrade, hz="railway")
+    check("existing hard reason wins over new measurement",
+          classify(known, drop, "structure", "balustrade", 1.0)[:2], ("H", "railway"))
+    fountain = dict(balustrade, ty="basin_rim", sc="R", hs=0.4)
+    park = {"lines": [fountain], "areas": [{"k": "water", "p": [0, 0, 20, 0, 20, 8, 0, 8]}],
+            "shore": [{"p": [0, 0, 20, 0]}]}
+    measured = measure(0, fountain, Evidence(park))
+    check("fountain has raw shore evidence", hazard(measured), "water")
+    check("fountain water is harmless", hazard_reason(fountain, measured), None)
+    check("measured drop survives a retype", fix_class(balustrade, "low_wall", 0.5, drop), "H")
+    check("measured drop prevents softening", soft_low_keep(balustrade, drop), "hz_drop")
 
     # the OSM reader: `out geom` and `out body`, a multipolygon joined from two ways
     def ll(x, z):

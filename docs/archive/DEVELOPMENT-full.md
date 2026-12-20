@@ -5753,6 +5753,13 @@ taller than the line at each gap's edge and each `ge` end, inside the line, no o
 collider holds them and the openings keep their width), and not on the stadium's railing (#808, its own
 gates) or a line drawn by a placed style. Classic ignores both keys: its per-sector hashes are main's.
 
+**Fence hazards trial (2026-12-20)**. Gate stamp v3 covers crossing ways as well as line
+eligibility and geometry. The shipping map held 854 gated lines, 372 gaps over 951.3 m and 611
+decorated ends after a fresh replan. The terrain-backed `barrier_tiers` pass records trial answers
+on 486 lines under `fv2`. That projection has 479 protected lines, 370 gaps and 571 decorated ends.
+It also stores separate structural heights for the protective rails and parapets whose source
+heights differ. The builder continues to read the shipping fields.
+
 **Trees and fences off the water and the roads (F, 2026-11-08)**: `tools/object_audit.py` rules T1 (a
 scanned tree's trunk in a water area, a sandbar excepted), T2 (on the drawn asphalt at grade, check_streets
 S1's test, not on an island or a median) and L6 (a fence or hedge more than `WET_IN` 0.6 m inside a water
