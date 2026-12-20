@@ -5,6 +5,8 @@ extends SceneTree
 ## makes it from the browser measurements); a missing fixture or recording fails the check.
 ##   godot --headless --path game --script res://tools/check_padel3d_camera.gd
 
+const Court := preload("res://scripts/padel3d/court.gd")
+const Show := preload("res://scripts/padel3d/show_camera.gd")
 const Follow := preload("res://scripts/padel3d/follow_camera.gd")
 const SCREEN := Vector2(1440.0, 810.0)
 const MAX_PX := 5.0
@@ -16,7 +18,12 @@ var _bad: PackedStringArray = []
 
 
 func _init() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
 	_rates()
+	_outside_replay()
 	for file: Array in [["Follow-844", Follow.View.FOLLOW], ["Follow-1440", Follow.View.FOLLOW],
 			["Broadcast-844", Follow.View.BROADCAST], ["Competitive-844", Follow.View.COMPETITIVE]]:
 		_replay(file[0], file[1])
@@ -25,6 +32,47 @@ func _init() -> void:
 	if _bad.is_empty():
 		print("padel3d camera: OK")
 	quit(0 if _bad.is_empty() else 1)
+
+
+## A mirrored camera-to-ball ray goes through the frame post at |x| 5.04, z 2.
+func _outside_replay() -> void:
+	var court := Court.new()
+	root.add_child(court)
+	var show := Show.new()
+	var ball := Vector3(0.0, 1.0, 1.348)
+	for view in 2:
+		var near_side := court.get_node_or_null("SidePositiveX" if view == 0 else "SideNegativeX") as Node3D
+		var far_side := court.get_node_or_null("SideNegativeX" if view == 0 else "SidePositiveX") as Node3D
+		if near_side == null or far_side == null:
+			_bad.append("replay %d needs an independently hideable assembly on both sides" % view)
+			continue
+		show.cut()
+		var eye := show.replay(view, 0.5, ball, 0.0).origin
+		court.watch_from(eye)
+		if not _frame_hits(near_side, eye, ball):
+			_bad.append("replay %d did not reproduce the side-post obstruction" % view)
+		court.call("watch_from", eye, true)
+		if _frame_hits(near_side, eye, ball) or near_side.visible or not far_side.visible:
+			_bad.append("replay %d must clear only its near side" % view)
+		if not court.get_node("NetFrame").is_visible_in_tree():
+			_bad.append("replay %d hid the net" % view)
+		var rear := show.replay(2, 0.5, ball, 0.0).origin
+		court.watch_from(rear)
+		if not near_side.visible or not far_side.visible or court.get_node("BackPositiveZ").visible:
+			_bad.append("rear replay did not restore both sides and clear its back wall")
+	court.free()
+
+
+func _frame_hits(side: Node3D, eye: Vector3, ball: Vector3) -> bool:
+	var frame := side.get_node("Frame") as MeshInstance3D
+	if not frame.is_visible_in_tree():
+		return false
+	var faces := frame.mesh.get_faces()
+	for i in range(0, faces.size(), 3):
+		if Geometry3D.segment_intersects_triangle(frame.to_local(eye), frame.to_local(ball),
+				faces[i], faces[i + 1], faces[i + 2]) != null:
+			return true
+	return false
 
 
 ## The same second of play at 30, 60 and 120 fps ends in the same place.

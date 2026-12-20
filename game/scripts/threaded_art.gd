@@ -15,7 +15,7 @@ extends RefCounted
 static var _queue := PackedStringArray()
 ## The file loading now on a worker thread ("" when none).
 static var _asked := ""
-## Path -> the loaded resource (null when it could not load or is missing).
+## Path -> the loaded resource (possibly null) and any generated resources it owns.
 static var _held := {}
 ## Loads that ran on the main thread because a mode asked for a file before it was in (`take`): checks want none.
 static var main_loads := 0
@@ -41,7 +41,7 @@ static func poll(paths: PackedStringArray) -> float:
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			part = float(progress[0]) if not progress.is_empty() and paths.has(_asked) else 0.0
 		else:
-			_held[_asked] = ResourceLoader.load_threaded_get(_asked) if status == ResourceLoader.THREAD_LOAD_LOADED else null
+			_hold(_asked, ResourceLoader.load_threaded_get(_asked) if status == ResourceLoader.THREAD_LOAD_LOADED else null)
 			_asked = ""
 	_next()
 	if ready(paths):
@@ -65,15 +65,28 @@ static func ready(paths: PackedStringArray) -> bool:
 ## above), so a mode waits for `ready` first.
 static func take(path: String) -> Resource:
 	if _held.has(path):
-		return _held[path]
+		return _held[path].resource
 	if not ResourceLoader.exists(path):
 		return null
 	main_loads += 1
 	push_warning("threaded_art: %s loaded on the main thread before it was in" % path)
 	if _queue.has(path):
 		_queue.remove_at(_queue.find(path))
-	_held[path] = load(path)
-	return _held[path]
+	var resource := load(path)
+	_hold(path, resource)
+	return resource
+
+
+## Generated resources have the same lifetime as their threaded owner. An unheld owner gets
+## a temporary dictionary, so isolated scenes can still build without retaining their art.
+static func generated_for(path: String) -> Dictionary:
+	if _held.has(path) and _held[path].resource != null:
+		return _held[path].generated
+	return {}
+
+
+static func _hold(path: String, resource: Resource) -> void:
+	_held[path] = {"resource": resource, "generated": {}}
 
 
 static func _next() -> void:
@@ -85,4 +98,4 @@ static func _next() -> void:
 		if ResourceLoader.exists(p) and ResourceLoader.load_threaded_request(p, "", false) == OK:
 			_asked = p
 		else:
-			_held[p] = null
+			_hold(p, null)

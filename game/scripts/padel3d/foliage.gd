@@ -5,7 +5,7 @@ extends RefCounted
 
 const MeshKit := preload("res://scripts/padel3d/mesh_kit.gd")
 const SHADER := preload("res://shaders/padel3d_leaves.gdshader")
-const CLUSTER := preload("res://art/padel3d/leaves.png")
+const CLUSTER := preload("res://art/padel3d/leaves.dds")
 
 var _r: RandomNumberGenerator
 var _st := PackedVector3Array()
@@ -64,7 +64,7 @@ static func trunk(kit: MeshKit, at: Vector3, height: float, radius: float, col :
 	kit.tube(at - Vector3(0.0, 0.1, 0.0), at + Vector3(0.0, height, 0.0), radius, radius * 0.4, 7, col, false)
 
 
-func done(shadows := true) -> MeshInstance3D:
+func done(shadows := true, label := "") -> MeshInstance3D:
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = _st
@@ -74,6 +74,8 @@ func done(shadows := true) -> MeshInstance3D:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	var n := MeshInstance3D.new()
+	if not label.is_empty():
+		n.name = label
 	n.mesh = m
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER

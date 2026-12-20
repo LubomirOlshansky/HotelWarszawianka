@@ -17,6 +17,7 @@ const Pick := preload("res://scripts/padel_pick.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Lang := preload("res://scripts/lang.gd")
 const COURT3D := "res://scripts/padel3d/match3d.gd"
+const Metrics := preload("res://scripts/padel3d/metrics.gd")
 const Art := preload("res://scripts/threaded_art.gd")
 ## What the 3D court loads, each on a worker thread (threaded_art.gd: Godot 4.7.2's main-thread scene load
 ## can deadlock on the phone): the court's script with everything it preloads (the crowd, the leaves), then
@@ -55,7 +56,7 @@ var straight_3d := false
 ## --padel-reel: no menus, lesson, intro or HUD; the bots play (a clean frame for shooting a Reel).
 var reel := false
 ## --padel-bench=S (with --padel-match --padel-3d): S seconds of 3D play are timed, then one line
-## "padel3d bench: ..." (frame rate, 1 % low, draws, memory) and the game quits. For the phones.
+## "padel3d bench: ..." summarizes the run and the game quits. For the phones.
 var bench := 0.0
 ## The run's dev flags (dev_flags.gd, untyped: it preloads main.gd), or null in the checks: the door reads
 ## its own test flags at each visit (--padel-bench, --padel-reel, --padel-cycles).
@@ -65,6 +66,14 @@ var cycles := 0
 var _cycling := false
 var _frames: PackedFloat32Array = []
 var _draws: PackedInt32Array = []
+var _bench_played := 0.0
+var _bench_started := 0
+var _bench_sampling_us := 0
+var _entry_started := 0
+var _entry_pipelines := PackedInt64Array()
+var _first_play := 0
+var _render_windows := {}
+var _first_draw_pending := false
 
 var pixel: PadelMatch
 var court: CanvasLayer
@@ -162,6 +171,14 @@ func _play_3d(open: Dictionary) -> void:
 	Sfx.duck("padel")
 	Sfx.scene_hold("padel", true)
 	covered.emit(true)
+	var measure := bench > 0.0 or _cycling
+	var construction_pipelines := PackedInt64Array()
+	if measure:
+		_entry_started = Time.get_ticks_usec()
+		_entry_pipelines = Metrics.pipelines()
+		_render_windows.clear()
+		_first_play = 0
+		_first_draw_pending = true
 	# The art loads on worker threads while the pick's words are up (the first visit only; then it is held).
 	Art.request(ART_3D)
 	var visit := _visit
@@ -173,6 +190,10 @@ func _play_3d(open: Dictionary) -> void:
 			return
 	if not inside or visit != _visit:
 		return
+	if measure:
+		print("padel3d entry: %s/%d art %.3f ms pipelines %s" % [
+			_venue(), quality, (Time.get_ticks_usec() - _entry_started) / 1000.0, Metrics.pipeline_delta(_entry_pipelines)])
+		construction_pipelines = Metrics.pipelines()
 	var script := Art.take(COURT3D) as GDScript
 	if script == null or not script.can_instantiate():
 		push_error("padel: the 3D court did not load")
@@ -184,7 +205,7 @@ func _play_3d(open: Dictionary) -> void:
 	var preferred: Variant = kept.get("preferred_level")
 	var preferred_level: int = clampi(int(preferred), 0, 2) if preferred is int or preferred is float else 0
 	var first: Dictionary = {"menus": not story and bench <= 0.0 and not reel, "reel": reel, "story": story, "fixed_venue": true, "indoor": _info.get("indoor", false),
-		"quality": quality, "seed": int(_info.get("seed", 1)), "auto_play": auto_play,
+		"quality": quality, "measure": measure, "seed": int(_info.get("seed", 1)), "auto_play": auto_play,
 		"story_picker": story and interactive and open.is_empty(), "preferred_level": preferred_level if interactive else 0,
 		"settings": kept.get("settings", {}), "streaks": kept.get("streaks", [0, 0, 0]), "best_target": int(kept.get("best", 0))}
 	if story:
@@ -205,7 +226,12 @@ func _play_3d(open: Dictionary) -> void:
 	court.connect("done", func(_us: int, _them: int, _stats: Dictionary) -> void: _leave_3d())
 	add_child(court)
 	court.call("enter", first)
+	if measure:
+		print("padel3d entry: %s/%d construction_ms %s pipelines %s" % [
+			_venue(), quality, court.get("metrics").stages, Metrics.pipeline_delta(construction_pipelines)])
 	_drop_pick()
+	if measure and DisplayServer.get_name() != "headless" and not RenderingServer.frame_post_draw.is_connected(_first_court_frame):
+		RenderingServer.frame_post_draw.connect(_first_court_frame)
 	if log_on:
 		print("padel3d: in, %s, %s%s" % [_venue(), "story" if story else "free play", "" if open.is_empty() else ", resumed"])
 
@@ -280,7 +306,7 @@ func _end(us: int, them: int, stats: Dictionary) -> void:
 
 ## --padel-cycles=N (the phones' enter/leave test): N visits to the 3D court, the courts in turn. The first
 ## is backed out of while the court loads, the second left the frame the court opens, the rest play 4 s
-## and leave by the menu. One `padel cycle:` line a visit (growth counted from the third), then
+## and sample pause and replay before leaving. One `padel cycle:` line a visit (growth counted from the third), then
 ## `padel cycles: done` and the one `done` (main.gd quits on it, as after --padel-match).
 func _cycles(info: Dictionary) -> void:
 	_cycling = true
@@ -319,9 +345,29 @@ func _cycles(info: Dictionary) -> void:
 					played += dt
 					worst = maxf(worst, dt)
 				if court != null:
+					court.call("toggle_pause")
+					for f in 4:
+						await get_tree().process_frame
+				if court != null and court.get("stage") == &"pause":
+					court.call("_on_menu", &"replay", {})
+					for f in 4:
+						await get_tree().process_frame
+				if court != null:
 					court.call("_on_menu", &"leave", {})
+		var returned := Time.get_ticks_usec()
 		for f in 20:
 			await get_tree().process_frame
+		if i > 0:
+			_print_render_windows()
+			var render: Variant = "unavailable"
+			if DisplayServer.get_name() != "headless":
+				render = {"canvas_draws": get_viewport().get_render_info(Metrics.CANVAS, Metrics.DRAW),
+					"global_draws": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+					"global_primitives": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))}
+			if _first_draw_pending:
+				print("padel3d entry: no submitted court frame observed on this visit")
+			print("padel3d return: %s %.3f ms after 20 frames, render %s, pipelines %s" % [
+				_venue(), (Time.get_ticks_usec() - returned) / 1000.0, render, Metrics.pipeline_delta(_entry_pipelines)])
 		var now := [int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_COUNT)),
 				Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0]
 		if i == 2:
@@ -330,7 +376,8 @@ func _cycles(info: Dictionary) -> void:
 				i, _venue(), how, to_court, worst * 1000.0, inside, find_children("*", "", true, false).size(), now[0], now[0] - base[0] if i > 2 else 0,
 				now[1], now[1] - base[1] if i > 2 else 0, int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), now[2],
 				now[2] - base[2] if i > 2 else 0.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
-	print("padel cycles: done on %s" % OS.get_model_name())
+	await _wait_for_bench_audio()
+	print("padel cycles: done")
 	_cycling = false
 	done.emit(0, 0, {"quit": true, "cancelled": true})
 
@@ -372,25 +419,93 @@ func _save(key: String, value: Variant) -> void:
 	wallet.keep_set(KEY, all)
 
 
+func _first_court_frame() -> void:
+	if court != null:
+		var sample: Dictionary = court.call("render_sample")
+		if sample.get("court_draws", 0) <= 0:
+			return
+		# The picker is dropped before the first court frame is submitted.
+		print("padel3d entry: first submitted and uncovered court frame observed by %.3f ms, render %s, pipelines %s" % [
+			(Time.get_ticks_usec() - _entry_started) / 1000.0, sample, Metrics.pipeline_delta(_entry_pipelines)])
+		_first_draw_pending = false
+	RenderingServer.frame_post_draw.disconnect(_first_court_frame)
+
+
+## One snapshot of the last submitted frame. Compatibility can supply counts and CPU timing.
+func _sample_render(now: int, stage: StringName, delta: float) -> Dictionary:
+	var sample: Dictionary = court.call("render_sample")
+	if _first_draw_pending:
+		if sample.is_empty():
+			print("padel3d entry: first court frame unavailable in headless mode")
+			_first_draw_pending = false
+		return {}
+	if stage == &"play":
+		if _first_play == 0:
+			_first_play = now
+		stage = &"opening" if now - _first_play < 2000000 else &"steady"
+	if not _render_windows.has(stage):
+		_render_windows[stage] = {"frames": 0, "worst_game_frame_ms": 0.0, "sums": {}, "samples": {},
+			"pipeline_start": Metrics.pipelines(), "pipelines": {}}
+	var window: Dictionary = _render_windows[stage]
+	window.frames += 1
+	window.worst_game_frame_ms = maxf(window.worst_game_frame_ms, delta * 1000.0)
+	for key: String in sample:
+		window.sums[key] = window.sums.get(key, 0.0) + sample[key]
+		window.samples[key] = window.samples.get(key, 0) + 1
+	window.pipelines = Metrics.pipeline_delta(window.pipeline_start)
+	return sample
+
+
+func _print_render_windows() -> void:
+	for stage: StringName in _render_windows:
+		var w: Dictionary = _render_windows[stage]
+		var means := {}
+		for key: String in w.sums:
+			means[key] = snappedf(w.sums[key] / w.samples[key], 0.01)
+		print("padel3d frame window: %s %d frames, means %s, worst game frame %.2f ms, pipelines since window start %s" % [
+			stage, w.frames, means if not means.is_empty() else "unavailable", w.worst_game_frame_ms, w.pipelines])
+
+
 func _process(delta: float) -> void:
-	if bench <= 0.0 or court == null or StringName(court.get("stage")) != &"play":
+	if (bench <= 0.0 and not _cycling) or court == null:
 		return
+	var now := Time.get_ticks_usec()
+	var stage := StringName(court.get("stage"))
+	var sample := _sample_render(now, stage, delta)
+	if bench <= 0.0 or stage != &"play":
+		return
+	if _bench_started == 0:
+		_bench_started = now
 	_frames.append(delta)
-	_draws.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
-	var played := 0.0
-	for f in _frames:
-		played += f
-	if played < bench:
+	if sample.has("global_draws"):
+		_draws.append(sample.global_draws)
+	_bench_played += delta
+	_bench_sampling_us += Time.get_ticks_usec() - now
+	if _bench_played < bench:
 		return
 	var sorted := _frames.duplicate()
 	sorted.sort()
 	var low: float = sorted[mini(sorted.size() - 1, int(sorted.size() * 0.99))]
 	var draws := _draws.duplicate()
 	draws.sort()
-	print("padel3d bench: %s %s quality %d, %d frames in %.0f s, fps %.1f, 1%% low %.1f, worst %.1f ms, draws median %d max %d, static %.0f MB, video %.0f MB" % [
-		OS.get_model_name(), "hall" if bool(_info.get("indoor", false)) else "deska", quality, _frames.size(), played,
-		_frames.size() / played, 1.0 / maxf(low, 0.0001), sorted[-1] * 1000.0, draws[draws.size() / 2], draws[-1],
+	var draw_summary := "unavailable" if draws.is_empty() else "median %d max %d" % [draws[draws.size() / 2], draws[-1]]
+	_print_render_windows()
+	print("padel3d bench: %s quality %d, %d frames in %.2f game s / %.2f wall s, fps %.1f, 1%% low %.1f, worst %.1f ms, draws %s, sampling %.3f ms/frame, static %.0f MB, video %.0f MB" % [
+		_venue(), quality, _frames.size(), _bench_played, (now - _bench_started) / 1e6,
+		_frames.size() / _bench_played, 1.0 / maxf(low, 0.0001), sorted[-1] * 1000.0, draw_summary, _bench_sampling_us / (1000.0 * _frames.size()),
 		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
-	get_viewport().get_texture().get_image().save_png("user://padel3d_bench.png")
+	if "--nosave" not in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+		get_viewport().get_texture().get_image().save_png("user://padel3d_bench.png")
 	bench = 0.0
+	court.queue_free()
+	court = null
+	await _wait_for_bench_audio()
 	get_tree().quit()
+
+
+## The audio mixer releases the last voices on its own clock, even in a fixed-fps bench.
+func _wait_for_bench_audio() -> void:
+	await get_tree().process_frame
+	var until := Time.get_ticks_msec() + 300
+	while Time.get_ticks_msec() < until:
+		await get_tree().process_frame

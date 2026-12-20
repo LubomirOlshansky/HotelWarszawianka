@@ -279,7 +279,7 @@
 # 3D padel (2026-12-17): `padeldoor` runs game/tools/check_padel_door.gd: the choice of pixel or 3D, one
 # result a visit, an open match back in its own mode, ten visits that leave nothing behind. `padel3dsim`
 # (rules, glass, seeded matches), `padel3dathletes` (feet, reach), `padel3dcamera` (the measured anchors),
-# `padel3dcontrols`, `padel3dmenus` and `padel3dflow` (a whole evening tapped through) run
+# `padel3dbudget`, `padel3dcontrols`, `padel3dmenus` and `padel3dflow` (a whole evening tapped through) run
 # game/tools/check_padel3d_*.gd; no map (CI too). `padel3dbalance` runs the fast competitive matrix.
 # Boat race (2026-11-06): `boatrace` runs game/tools/check_boat_race.gd: the course from water.bin
 # (every ring in open water, in order, the finish last), the boat's pull, turn and banks, a whole race
@@ -2019,16 +2019,17 @@ for s in $want; do
 		rave) check rave '^check_rave:' --script res://tools/check_rave.gd ;;
 		# Bitok po 200: the shisha night's lines, votes, door quiz, ticker, pay, the mini-game's rules, the lounge mesh, the places on the real graph.
 		shisha) check shisha '^check_shisha:' --script res://tools/check_shisha.gd ;;
-		padel) check padel '^check_padel:' --script res://tools/check_padel.gd ;;
-		# The 3D court's script comes in through threaded_art.gd's threaded load: 11 engine tokens (TD-22).
-		padeldoor) ENGINE_TOKENS=11 check padeldoor '^padel door:' --script res://tools/check_padel_door.gd ;;
-		padel3dathletes) check padel3dathletes '^padel3d athletes:' --script res://tools/check_padel3d_athletes.gd ;;
-		padel3dcamera) check padel3dcamera '^padel3d camera:' --script res://tools/check_padel3d_camera.gd ;;
-		padel3dcontrols) check padel3dcontrols '^padel3d controls:' --script res://tools/check_padel3d_controls.gd ;;
-		padel3dflow) check padel3dflow '^padel3d flow:' --fixed-fps 30 --script res://tools/check_padel3d_flow.gd ;;
-		padel3dmenus) check padel3dmenus '^padel3d menus:' --script res://tools/check_padel3d_menus.gd ;;
+		padel) check padel '^check_padel:' --quit-after 60000 --script res://tools/check_padel.gd -- --nosave ;;
+		# TD-22 covers the padel worker’s 11 original dependency tokens plus 10 signs, 2 shaders and 34 audio clips.
+		padeldoor) ENGINE_TOKENS=57 check padeldoor '^padel door:' --quit-after 60000 --script res://tools/check_padel_door.gd -- --nosave ;;
+		padel3dathletes) check padel3dathletes '^padel3d athletes:' --quit-after 60000 --script res://tools/check_padel3d_athletes.gd -- --nosave ;;
 		padel3dbalance) check padel3dbalance '^padel3d balance:' --quit-after 12000 --script res://tools/check_padel3d_balance.gd -- --nosave ;;
-		padel3dsim) check padel3dsim '^padel3d sim:' --script res://tools/check_padel3d_sim.gd ;;
+		padel3dbudget) check padel3dbudget '^padel3d budget:' --quit-after 30000 --script res://tools/check_padel3d_budget.gd -- --nosave ;;
+		padel3dcamera) check padel3dcamera '^padel3d camera:' --quit-after 60000 --script res://tools/check_padel3d_camera.gd -- --nosave ;;
+		padel3dcontrols) check padel3dcontrols '^padel3d controls:' --quit-after 60000 --script res://tools/check_padel3d_controls.gd -- --nosave ;;
+		padel3dflow) check padel3dflow '^padel3d flow:' --fixed-fps 30 --quit-after 60000 --script res://tools/check_padel3d_flow.gd -- --nosave ;;
+		padel3dmenus) check padel3dmenus '^padel3d menus:' --quit-after 60000 --script res://tools/check_padel3d_menus.gd -- --nosave ;;
+		padel3dsim) check padel3dsim '^padel3d sim:' --quit-after 60000 --script res://tools/check_padel3d_sim.gd -- --nosave ;;
 		# Nocny spot: the club's cars, lines, clock, pay, the drag's times, the meets and the strip on the real graph.
 		# Fixed step (2026-12-06): every check run here with --fixed-fps 60 calls Fakes.require_fixed_fps
 		# in _initialize (tools/check_fixed_fps.py and its selftest), and two of them, one driven by

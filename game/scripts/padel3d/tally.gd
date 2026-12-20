@@ -2,7 +2,7 @@ extends RefCounted
 ## The numbers of one match, counted from the simulation's events: what the result screen shows and
 ## what the padel job keeps. Every pair of numbers is (your pair, the other pair).
 
-const CLEAN := 0.34
+const Stroke := preload("res://scripts/padel3d/stroke.gd")
 const OVERHEADS: Array[StringName] = [&"smash", &"bandeja", &"vibora"]
 
 var your_hits := 0
@@ -24,7 +24,7 @@ var fed := 0
 var returned := 0
 
 var _off_glass := false
-var _dead := false
+var _dead := true
 const KEPT: Array[String] = ["your_hits", "smashes", "longest"]
 const PAIRS: Array[String] = ["points", "winners", "faults", "clean", "volleys", "lobs", "overheads", "glass", "fastest"]
 
@@ -53,10 +53,11 @@ func take(e: Dictionary, practice: bool, rally_hits: int) -> void:
 	var team := 0 if who < 2 else 1
 	match e["type"]:
 		&"hit":
+			var pending_return := _off_glass and not _dead
+			_off_glass = false
 			_dead = false
 			if practice and who != 0:
 				fed += 1
-				_off_glass = false
 				return
 			var stroke: StringName = e["stroke"]
 			if who == 0:
@@ -65,17 +66,22 @@ func take(e: Dictionary, practice: bool, rally_hits: int) -> void:
 			longest = maxi(longest, rally_hits)
 			fastest[team] = maxi(fastest[team], roundi((e["velocity"] as Vector3).length() * 3.6))
 			if stroke != &"serve":
-				clean[team] += int(absf(float(e.get("timing", 1.0))) < CLEAN)
+				clean[team] += int(Stroke.is_clean(float(e.get("timing", 1.0))))
 			volleys[team] += int(stroke == &"volley")
 			lobs[team] += int(stroke == &"lob")
 			overheads[team] += int(stroke in OVERHEADS)
-			glass[team] += int(_off_glass)
-			_off_glass = false
+			glass[team] += int(pending_return and stroke != &"serve" and stroke != &"feed")
 		&"glass":
 			# A dead ball rolling into the glass after the point is nobody's return.
 			_off_glass = not _dead
 		&"fault":
 			faults[team] += 1
+			_off_glass = false
+			_dead = true
+		&"call":
+			if e.get("reason") == &"let":
+				_off_glass = false
+				_dead = true
 		&"point":
 			_off_glass = false
 			_dead = true

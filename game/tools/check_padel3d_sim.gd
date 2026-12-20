@@ -6,6 +6,8 @@ const Match := preload("res://scripts/padel3d/match_sim.gd")
 const Score := preload("res://scripts/padel3d/score.gd")
 const Lesson := preload("res://scripts/padel3d/lesson.gd")
 const Player := preload("res://scripts/padel3d/player.gd")
+const Lesson := preload("res://scripts/padel3d/lesson.gd")
+const Tally := preload("res://scripts/padel3d/tally.gd")
 const Stroke := preload("res://scripts/padel3d/stroke.gd")
 const Ball := preload("res://scripts/padel3d/ball.gd")
 ## The original's recorded shots, packed by tools/padel3d_fixtures.py; a missing one fails the check.
@@ -20,6 +22,8 @@ var failures: PackedStringArray = []
 
 
 func _initialize() -> void:
+	_tally_sequences()
+	_timing_boundaries()
 	_flights()
 	_strikes("feeds")
 	_strikes("rallies")
@@ -266,6 +270,51 @@ func _visible_ai_mistake() -> void:
 	var event_count: int = sim._events.size()
 	sim._try_return(sim.ball.position)
 	_expect(sim._events.size() == event_count, "A single service misread produced repeated swings")
+
+func _tally_sequences() -> void:
+	var serve := {"type": &"hit", "stroke": &"serve", "player": 0, "velocity": Vector3.ONE}
+	var drive := {"type": &"hit", "stroke": &"drive", "player": 2, "velocity": Vector3.ONE}
+	var feed := {"type": &"hit", "stroke": &"feed", "player": 0, "velocity": Vector3.ONE}
+	var glass := {"type": &"glass"}
+	var fault := {"type": &"fault", "player": 0}
+	var let := {"type": &"call", "reason": &"let"}
+	var point := {"type": &"point", "player": 0, "team": 1, "reason": &"Double bounce"}
+	var sequences: Array = [
+		["first fault", [serve, glass, fault, serve], Vector2i.ZERO],
+		["let", [serve, {"type": &"floor"}, glass, let, serve], Vector2i.ZERO],
+		["two panes, one return", [drive, glass, glass, drive], Vector2i(0, 1)],
+		["dead ball after point", [drive, glass, point, glass, serve], Vector2i.ZERO],
+		["fence", [drive, {"type": &"fence"}, drive], Vector2i.ZERO],
+		["fault clears pending", [serve, glass, fault, drive], Vector2i.ZERO],
+		["let dead ball", [serve, glass, let, glass, drive], Vector2i.ZERO],
+		["feed", [drive, glass, feed, drive], Vector2i.ZERO],
+		["serve", [drive, glass, serve, drive], Vector2i.ZERO],
+		["dead ball before first hit", [glass, drive], Vector2i.ZERO],
+		["ordinary call", [drive, glass, {"type": &"call", "reason": &"receiver"}, drive], Vector2i(0, 1)],
+	]
+	for row: Array in sequences:
+		var tally := Tally.new()
+		for event: Dictionary in row[1]:
+			tally.take(event, false, 1)
+		_expect(tally.glass == row[2], "glass tally %s got %s, expected %s" % [row[0], tally.glass, row[2]])
+
+
+func _timing_boundaries() -> void:
+	# Test volley, bounced drive and overhead releases against their actual ideal lead.
+	for kind: Array in [[14, 1.0, false], [17, 1.0, true], [21, 1.55, false]]:
+		for test: Array in [[-7, 0.35, false], [-6, 0.30, true], [8, -8.0 / 28.0, true],
+				[9, -9.0 / 28.0, true], [10, -10.0 / 28.0, false]]:
+			var timing := Stroke.timing_for(kind[0] + test[0], kind[1], kind[2])
+			var tag := "ideal %d, offset %+d" % [kind[0], test[0]]
+			_expect(is_equal_approx(timing, test[1]), "timing error at " + tag)
+			_expect(Stroke.is_clean(timing) == test[2], "feedback threshold at " + tag)
+			var tally := Tally.new()
+			tally.take({"type": &"hit", "player": 0, "stroke": &"drive", "velocity": Vector3.ONE, "timing": timing}, false, 1)
+			_expect((tally.clean.x == 1) == test[2], "clean tally at " + tag)
+			var lesson := Lesson.new()
+			lesson.walked(Lesson.WALK)
+			lesson.struck(&"drive", timing, {})
+			_expect((lesson.count == 1) == test[2], "timing lesson at " + tag)
 
 
 func _trace_json(filename: String) -> Variant:

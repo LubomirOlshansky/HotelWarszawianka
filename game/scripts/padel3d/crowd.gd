@@ -16,6 +16,8 @@ var tops: Array[Color] = TOPS
 var shadows := true
 ## How far these people sink into the shade of the stand (0 to 1).
 var hush := 0.0
+## Built pose -> accumulated instances, instance-weighted triangles, and main-pass batches.
+var batches := {}
 var _places := {}
 
 
@@ -31,6 +33,8 @@ func stand(at: Vector3, toward: Vector3, rng: RandomNumberGenerator, cheering :=
 
 func count() -> int:
 	var n := 0
+	for built: Vector3i in batches.values():
+		n += built.x
 	for pose: String in _places:
 		n += (_places[pose] as Array).size()
 	return n
@@ -64,7 +68,15 @@ func finish() -> void:
 			mm.set_instance_transform(i, people[i][0])
 			mm.set_instance_color(i, (people[i][1] as Color).srgb_to_linear())
 			mm.set_instance_custom_data(i, people[i][2])
+		var triangles := 0
+		for i in mm.mesh.get_surface_count():
+			var arrays := mm.mesh.surface_get_arrays(i)
+			var indices: Variant = arrays[Mesh.ARRAY_INDEX]
+			triangles += (indices.size() if indices != null and not indices.is_empty() else arrays[Mesh.ARRAY_VERTEX].size()) / 3
+		var built: Vector3i = batches.get(pose, Vector3i.ZERO)
+		batches[pose] = built + Vector3i(mm.instance_count, triangles * mm.instance_count, mm.mesh.get_surface_count())
 		var n := MultiMeshInstance3D.new()
+		n.name = pose if not has_node(NodePath(pose)) else "%s_%d" % [pose, get_child_count()]
 		n.multimesh = mm
 		n.material_override = mat
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows and not pose.begins_with("far") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

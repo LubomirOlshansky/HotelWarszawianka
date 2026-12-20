@@ -193,6 +193,7 @@ packs                quick
 padel                quick
 padel3dathletes      quick
 padel3dbalance       quick
+padel3dbudget        quick
 padel3dcamera        quick
 padel3dcontrols      quick
 padel3dflow          quick

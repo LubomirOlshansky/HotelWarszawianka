@@ -25,6 +25,7 @@ const Lang := preload("res://scripts/lang.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const WORDS_PATH: String = "res://data/dialogue.json"
 const GROUP: String = "padel3d"
+const READING_SIZE := 14
 
 ## The game's own kit (docs/design/ui-kit.md) in Costa's places and sizes: gold is the one main
 ## action and what is chosen, the cards are the game's dark violet, words on buttons in capitals.
@@ -83,7 +84,8 @@ var ui_scale: float = 0.0
 ## True on a phone or tablet: the UI scale follows the height (390 logical px high).
 var touch_ui: bool = DisplayServer.is_touchscreen_available()
 
-static var _words: Dictionary = {}
+# Parse the small padel group when the threaded match script loads the menu.
+static var _words: Dictionary = _load_words()
 
 var _info: Dictionary = {}
 var _venue: StringName = &"deska"
@@ -333,21 +335,20 @@ func words(key: String, repl: Dictionary = {}) -> String:
 
 # --- words -------------------------------------------------------------------------------------
 
-static func _load_words() -> void:
-	if not _words.is_empty():
-		return
+static func _load_words() -> Dictionary:
+	var words := {}
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(WORDS_PATH))
 	if d is Dictionary:
 		for l: Variant in (d as Dictionary).get(GROUP, []):
 			if l is Array and (l as Array).size() >= 3 and (l as Array)[2] is Dictionary:
 				var k: String = str(((l as Array)[2] as Dictionary).get("only", ""))
-				if not _words.has(k):
-					_words[k] = []
-				(_words[k] as Array).append([str((l as Array)[0]), str((l as Array)[1])])
+				if not words.has(k):
+					words[k] = []
+				(words[k] as Array).append([str((l as Array)[0]), str((l as Array)[1])])
+	return words
 
 
 func _w(key: String, repl: Dictionary = {}, index: int = 0) -> String:
-	_load_words()
 	var row: Array = _words.get(key, [])
 	if row.is_empty():
 		return key
@@ -405,20 +406,22 @@ func _tw(text: String, size: float, weight: int, ls: float = 0.0) -> float:
 	return _font(weight, ls * size, size).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(size)).x
 
 
+func _fit_text_size(text: String, size: float, weight: int, ls: float, maxw: float) -> int:
+	var fs := maxi(READING_SIZE, roundi(size))
+	if maxw > 0.0:
+		while fs > READING_SIZE and _tw(text, fs, weight, ls) > maxw:
+			fs -= 1
+	return fs
+
+
 ## Draws one line with its em box centred on `cy`. align 0 = `x` is the left edge, 1 = the centre,
 ## 2 = the right edge. Shrinks to `maxw` when given. Returns the width drawn.
 func _put(ci: CanvasItem, text: String, x: float, cy: float, size: float, weight: int, col: Color,
 		align: int = 0, ls: float = 0.0, maxw: float = -1.0) -> float:
 	if text.is_empty():
 		return 0.0
-	var fs: int = maxi(1, roundi(size))
-	var width: float = _tw(text, fs, weight, ls)
-	if maxw > 0.0 and width > maxw:
-		fs = maxi(1, floori(fs * maxw / width))
-		width = _tw(text, fs, weight, ls)
-		while fs > 1 and width > maxw:
-			fs -= 1
-			width = _tw(text, fs, weight, ls)
+	var fs := _fit_text_size(text, size, weight, ls, maxw)
+	var width := _tw(text, fs, weight, ls)
 	var left: float = x
 	if align == 1:
 		left = x - width * 0.5
@@ -792,15 +795,15 @@ func _cap(ci: CanvasItem, text: String, x: float, cy: float, size: float, weight
 	if text.is_empty():
 		return 0.0
 	var up: String = text.to_upper()
-	var fs: int = maxi(1, roundi(size))
-	var f: Font = UiKit.caps_font(weight, track, 1.0)
-	var width: float = f.get_string_size(up, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	if maxw > 0.0 and width > maxw:
-		fs = maxi(1, floori(fs * maxw / width))
-		width = f.get_string_size(up, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		while fs > 1 and width > maxw:
+	# T_LABEL is reserved for short uppercase metadata. Button actions keep T_META (14).
+	var minimum := mini(READING_SIZE, roundi(size))
+	var fs := roundi(size)
+	var f := UiKit.caps_font(weight, track, 1.0)
+	var width := _cap_w(up, fs, weight, track)
+	if maxw > 0.0:
+		while fs > minimum and width > maxw:
 			fs -= 1
-			width = f.get_string_size(up, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			width = _cap_w(up, fs, weight, track)
 	var left: float = x
 	if align == 1:
 		left = x - width * 0.5
@@ -1275,17 +1278,25 @@ func _build_result() -> void:
 			var t: W = _btn(b[3], b[0], _w(str(b[1])), Rect2(PAD_X + float(i) * (tw + 8.0), fy + 2.0, tw, UiKit.BUTTON_H), b[2], true)
 			t.align = 1
 		fy += UiKit.BUTTON_H + 8.0
-	var flex: float = 0.0
+	var room := iw - 8.0 * (bottom.size() - 1)
+	var labels: PackedStringArray = []
+	var minimums := PackedFloat32Array()
+	var minimum_total := 0.0
+	var flex := 0.0
 	for b: Array in bottom:
+		var label := _w(str(b[1]), {"level": _w("lvl%d" % clampi(lvl + 1, 0, 2))})
+		labels.append(label)
+		var minimum := _cap_w(label, UiKit.T_META, 700, UiKit.BUTTON_TRACKING) + 24.0
+		minimums.append(minimum)
+		minimum_total += minimum
 		flex += 1.4 if b[3] == &"primary" else 1.1
 	var bx: float = PAD_X
 	for i: int in bottom.size():
 		var b2: Array = bottom[i]
 		var prim: bool = b2[3] == &"primary"
-		var bw2: float = (iw - 8.0 * float(bottom.size() - 1)) * (1.4 if prim else 1.1) / flex
-		var txt: String = _w(str(b2[1]), {"level": _w("lvl%d" % clampi(lvl + 1, 0, 2))})
+		var bw2 := minimums[i] + (room - minimum_total) * (1.4 if prim else 1.1) / flex
 		var h: float = UiKit.PRIMARY_H if prim else UiKit.BUTTON_H
-		var bt: W = _btn(b2[3], b2[0], txt, Rect2(bx, fy + (UiKit.PRIMARY_H - h) * 0.5, bw2, h),
+		var bt: W = _btn(b2[3], b2[0], labels[i], Rect2(bx, fy + (UiKit.PRIMARY_H - h) * 0.5, bw2, h),
 				b2[2] if bottom.size() == 1 else &"", true)
 		bt.align = 1
 		bx += bw2 + 8.0
@@ -1394,16 +1405,16 @@ func _button_face(w: W, ink: Color, weight: int = 700) -> void:
 	var isz: float = 20.0
 	var tw: float = _cap_w(w.text, w.fs, weight, UiKit.BUTTON_TRACKING)
 	var room: float = r.size.x - 24.0
-	var with_icon: bool = w.icon != &"" and tw + isz + 10.0 <= room
-	var gw: float = tw + (isz + 10.0 if with_icon else 0.0)
-	var shown: float = minf(gw, room)
-	var gx: float = (r.size.x - shown) * 0.5
+	if w.icon == &"" or tw + isz + 10.0 > room:
+		_cap(w, w.text, r.size.x * 0.5, cy, w.fs, weight, ink, 1, UiKit.BUTTON_TRACKING, room)
+		return
+	var gx: float = (r.size.x - tw - isz - 10.0) * 0.5
 	var after: bool = w.icon == &"arrow"
-	if with_icon and not after:
+	if not after:
 		Icons.draw(w, w.icon, Vector2(gx + isz * 0.5, cy), isz, ink, 1.8)
 		gx += isz + 10.0
-	var drawn: float = _cap(w, w.text, gx, cy, w.fs, weight, ink, 0, UiKit.BUTTON_TRACKING, room - (isz + 10.0 if with_icon else 0.0))
-	if with_icon and after:
+	var drawn: float = _cap(w, w.text, gx, cy, w.fs, weight, ink, 0, UiKit.BUTTON_TRACKING, room - isz - 10.0)
+	if after:
 		Icons.draw(w, w.icon, Vector2(gx + drawn + 10.0 + isz * 0.5, cy), isz, ink, 2.0)
 
 

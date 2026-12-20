@@ -10,6 +10,7 @@ extends SceneTree
 ## With --shots=DIR (and a window) it saves a picture of every stage instead of hurrying.
 
 const Match := preload("res://scripts/padel3d/match3d.gd")
+const Stroke := preload("res://scripts/padel3d/stroke.gd")
 const Lang := preload("res://scripts/lang.gd")
 
 var _m: Match
@@ -93,18 +94,22 @@ func _go() -> void:
 	await _wait(1.5)
 	await _tap(&"freeze")
 	var held := _m._take_t
+	_replay_walls(false, true)
 	await _shot("8-replay")
 	_want(held > 0.5 and _m._take_t == held, "the replay did not hold still")
 	await _tap(&"replay_cam")
 	await _wait(0.5)
+	_replay_walls(true, false)
 	await _shot("9-replay-2")
 	await _tap(&"replay_cam")
 	await _wait(0.5)
+	_replay_walls(false, false)
 	await _shot("10-replay-3")
 	await _tap(&"exit")
 	_is("after the replay", &"pause", &"pause")
 	_want(_m.sim.tick == tick and _m.sim.ball.position == ball, "the match moved while it was paused")
 	await _wait(0.3)
+	_replay_walls(false, false)
 	await _shot("11-back")
 	await _tap(&"resume")
 	_is("resumed", &"play", &"none")
@@ -147,6 +152,13 @@ func _go() -> void:
 		OS.delay_msec(25)
 		await process_frame
 	quit(0 if _bad == 0 else 1)
+
+
+func _replay_walls(hide_left: bool, hide_right: bool) -> void:
+	var left := _m._court.get_node_or_null("SideNegativeX") as Node3D
+	var right := _m._court.get_node_or_null("SidePositiveX") as Node3D
+	_want(left != null and right != null and left.visible != hide_left and right.visible != hide_right,
+		"replay or pause has the wrong side-wall visibility")
 
 
 func _practice(kind: StringName, shot: String, balls: int) -> void:
@@ -301,6 +313,11 @@ func _score_feedback() -> void:
 	_m = Match.new()
 	root.add_child(_m)
 	_m.enter({"mode": &"full", "stay_on": true, "settings": {"intro": false}})
+	for sample: Array in [[-7, "late"], [-6, "perfect"], [8, "perfect"], [9, "perfect"], [10, "early"]]:
+		var timing := Stroke.timing_for(17 + sample[0], 1.0, true)
+		_m._show_shot({"velocity": Vector3.ONE, "stroke": &"drive", "timing": timing})
+		var caption := _m._menus.words("w_" + sample[1])
+		_want(_m._hud._shot.begins_with(caption + " · "), "wrong HUD timing feedback at offset %d" % sample[0])
 	_m.sim.resume(Vector2i(5, 0), Vector2i.ZERO, 5, -1)
 	_m.sim.score.points = Vector2i(3, 0)
 	_score_point(0)
