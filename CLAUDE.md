@@ -49,7 +49,8 @@ delegate file dumps, logs and shot sets and keep the summary. Say which model ea
   Wait on CI with one foreground wait of up to ~9.5 min and post only on a change.
 - **Merge your own PR** once `gate` is green on the PR's head sha (the run for that exact commit,
   not an older one). Merge main into the PR only for a real conflict.
-- **Release train** (week review, 2026-12-20; docs/build-train.md): store builds are cut at fixed
+- **Release train** (week review, 2026-12-20; docs/build-train.md; a default under test until F
+  answers docs/questions/2026-12-20-release-train.md): store builds are cut at fixed
   times from main's newest reviewed commit; a PR that misses the cut takes the next train; after
   the cut only S1 fixes, cherry-picked onto the release branch. `tools/release.sh` needs CI
   evidence on the exact commit (`tools/release_evidence.py`). Something red on main gets an owner

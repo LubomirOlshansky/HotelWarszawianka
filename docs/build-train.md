@@ -5,6 +5,10 @@ meant to start on 12–13 Dec, had about 14 "final" commits and 5 scope reversal
 not uploaded on 20 Dec. Every addition restarted a 3–5 hour cut (re-bake, review, CI, phones).
 The train makes "the next build" close enough that nothing has to squeeze into this one.
 
+**Status:** a default under test until F answers `docs/questions/2026-12-20-release-train.md`.
+Build 21 keeps the scope F set (candidate `cadc09ce`, uploaded on F's word). The train starts with
+build 22. Before the first cut, run `python3 -I tools/release_evidence.py --selftest` once on the Mac.
+
 ## 1. The schedule
 
 - **Cut times are fixed**: Tuesday and Friday at 16:00 Warsaw (F's choice is parked in
