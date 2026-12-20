@@ -2,6 +2,7 @@ extends RefCounted
 ## Circle Back's on-screen words in Polish and English (data/chair3d_ui.json; TD-19: words live in data,
 ## not in code): `w(key)` in the player's language, `list(name)` for the item, room, role and chair names.
 
+const CupRules := preload("res://scripts/chair3d/cup_rules.gd")
 const Lang := preload("res://scripts/lang.gd")
 const PATH := "res://data/chair3d_ui.json"
 
@@ -21,6 +22,14 @@ static func w(key: String) -> String:
 	if pair is Array and (pair as Array).size() >= 2:
 		return Lang.pick(str(pair[0]), str(pair[1]))
 	return key
+
+
+static func cup_level(level: String) -> String:
+	return w("cup_" + level)
+
+
+static func cup_label(config: Dictionary) -> String:
+	return cup_level(config.level) + " · " + w("two_challengers" if config.duel else "standard")
 
 
 ## The list `name` ([[Polish, English], ...]) in the player's language.

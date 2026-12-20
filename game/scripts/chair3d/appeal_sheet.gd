@@ -19,6 +19,7 @@ var from := "menu"
 var lap := {}
 var alias := ""
 var duel := false
+var cup_controls := true
 var layout := Layout.new()
 var _name: LineEdit
 var _code: LineEdit
@@ -54,11 +55,12 @@ func _field(max_len: int) -> LineEdit:
 
 
 ## Opens over the menu (`lap` empty) or an Appeal's card (`lap` = its time, splits and goal).
-func show_for(name: String, with_lap: Dictionary, alias_name: String, duel_on: bool) -> void:
+func show_for(name: String, with_lap: Dictionary, alias_name: String, duel_on: bool, show_cup_controls := true) -> void:
 	lap = with_lap
 	from = "review" if not lap.is_empty() else "menu"
 	alias = alias_name
 	duel = duel_on
+	cup_controls = show_cup_controls
 	_name.text = name
 	_name.placeholder_text = alias
 	_code.editable = from == "menu"
@@ -118,7 +120,7 @@ func _draw() -> void:
 	_button(g, "go", label, true, not (bad or invalid))
 	if review:
 		_button(g, "copy", Words.w("copy_challenge_code"))
-	else:
+	elif cup_controls:
 		_button(g, "duel", Words.w("cup_rivals") + " · " + Words.w("two_challengers" if duel else "standard"))
 
 
@@ -201,6 +203,8 @@ func press(action: String) -> void:
 			if view != null:
 				view.sheet_closed()
 		"duel":
+			if from != "menu" or not cup_controls:
+				return
 			duel = not duel
 			if view != null:
 				view.set_duel(duel)

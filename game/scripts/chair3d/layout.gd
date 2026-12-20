@@ -7,6 +7,8 @@ const ScreenPoints := preload("res://scripts/screen_points.gd")
 const Access := preload("res://scripts/access.gd")
 const Lang := preload("res://scripts/lang.gd")
 
+const CupRules := preload("res://scripts/chair3d/cup_rules.gd")
+
 const MARGIN := UiKit.GAP
 const PAD := UiKit.PAD
 const SECONDARY := UiKit.BUTTON_H
@@ -123,10 +125,9 @@ func menu(after_hours := false) -> Dictionary[String, Rect2]:
 	var picker_x := clampf(employee_x - .5 * picker_w, picker_left, points.x - MARGIN - picker_w)
 	var cell := (w - 2.0 * PAD - MARGIN) * .5
 	var sx := x + PAD
-	var row := y + h - 218.0
+	var row := y + (h - 218.0 if after_hours else minf(136.0, h - 202.0))
 	var g: Dictionary[String, Rect2] = {
 		"card": rect(x, y, w, h),
-		"difficulty": rect(sx, row - 30, w - 2.0 * PAD, 28),
 		"race": rect(sx, row, w - 2.0 * PAD, PRIMARY),
 		"trial": rect(sx, row + 56, cell, SECONDARY),
 		"appeal": rect(sx + cell + MARGIN, row + 56, cell, SECONDARY),
@@ -135,13 +136,21 @@ func menu(after_hours := false) -> Dictionary[String, Rect2]:
 		"picker": rect(picker_x, picker_y, picker_w, 56),
 		"prev": rect(picker_x + 4, picker_y + 4, SECONDARY, SECONDARY),
 		"next": rect(picker_x + picker_w - 4 - SECONDARY, picker_y + 4, SECONDARY, SECONDARY),
-		"leave": rect(sx, row + 160, w - 2.0 * PAD, SECONDARY),
+		"leave": rect(sx, row + (160 if after_hours else 156), w - 2.0 * PAD, 48 if after_hours else 44),
 	}
 	if after_hours:
 		g.erase("trial")
 		g["appeal"] = rect(sx, row + 56, cell, SECONDARY)
 		g["garage"] = rect(sx + cell + MARGIN, row + 56, cell, SECONDARY)
 		g["board"] = rect(sx, row + 108, w - 2.0 * PAD, SECONDARY)
+	else:
+		var track_w := w - 2.0 * PAD
+		# Room under the wordmark when the card is tall enough; compact cards keep the tight stack.
+		var dy := 58.0 if h - 202.0 >= 136.0 else 50.0
+		g["difficulty"] = rect(sx, y + dy, track_w, 48)
+		g["description"] = rect(sx, y + dy + 48, track_w, 21)
+		for i in CupRules.LEVELS.size():
+			g[CupRules.LEVELS[i]] = rect(sx + track_w * i / 3.0, y + dy, track_w / 3.0, 48)
 	_geometry[key] = g
 	return g
 
@@ -184,18 +193,29 @@ func board() -> Dictionary[String, Rect2]:
 	if _geometry.has(key):
 		return _geometry[key]
 	var w := minf(696.0, points.x - 2.0 * MARGIN)
-	var h := minf(560.0, points.y - 2.0 * MARGIN)
+	var h := minf(538.0, points.y - 2.0 * MARGIN)
 	var x := (points.x - w) * .5
 	var y := (points.y - h) * .5
-	var action_y := y + h - PAD - PRIMARY
-	var middle := x + 0.5 * w
+	var left := x + PAD
+	var inner := w - 2.0 * PAD
+	var action_y := y + h - PAD - SECONDARY
+	var modifier_w := minf(190.0, inner * .46)
 	var g: Dictionary[String, Rect2] = {
 		"sheet": rect(x, y, w, h),
-		"prev": rect(x + PAD, action_y, SECONDARY, SECONDARY),
-		"next": rect(x + w - PAD - SECONDARY, action_y, SECONDARY, SECONDARY),
-		"close": rect(middle - 85, action_y, 170, PRIMARY),
-		"rows": rect(x + PAD, y + 67, w - 2.0 * PAD, action_y - y - 75),
+		"heading": rect(left, y + 6, inner - modifier_w - 8, 44),
+		"modifier": rect(left + inner - modifier_w, y + 6, modifier_w, 44),
+		"summary": rect(left, y + 102, inner, 24),
+		"rows": rect(left, y + 128, inner, action_y - y - 132),
+		"prev": rect(left, action_y, SECONDARY, SECONDARY),
+		"next": rect(left + SECONDARY + 4, action_y, SECONDARY, SECONDARY),
+		"range": rect(left + 2 * SECONDARY + 8, action_y, inner - 2 * SECONDARY - 8 - 108, SECONDARY),
+		"close": rect(left + inner - 104, action_y, 104, SECONDARY),
 	}
+	var filter_x := left
+	var cell := (inner - 12) / 4.0
+	for filter: String in CupRules.LEVELS + ["previous"]:
+		g[filter] = rect(filter_x, y + 54, cell, 44)
+		filter_x += cell + 4
 	_geometry[key] = g
 	return g
 

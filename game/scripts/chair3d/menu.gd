@@ -10,8 +10,6 @@ const Layout := preload("res://scripts/chair3d/layout.gd")
 var view: Node
 var layout := Layout.new()
 var rider_id := 8
-var best_lap := INF
-var laps: Array = []
 var trial_best := INF
 var after_hours := false
 ## Art loaded so far, or -1 once the lobby is ready.
@@ -63,7 +61,7 @@ func _process(dt: float) -> void:
 
 
 func activate(action: String) -> void:
-	if action in ["prev", "next"] or art_failed or preparing or view.motion_reduced():
+	if action in ["prev", "next"] or action in Words.CupRules.LEVELS or art_failed or preparing or view.motion_reduced():
 		view.press(action)
 	else:
 		motion.exit(action)
@@ -80,13 +78,17 @@ func _draw_file(g: Dictionary[String, Rect2]) -> void:
 	var bg := Layout.snap(Rect2(card.position + Vector2(0, pose.x * pt), card.size))
 	if pose.y > 0.0:
 		layout.panel(self, bg, Color(UiKit.CARD, UiKit.CARD.a * pose.y), UiKit.R_SHEET, Color(UiKit.EDGE, pose.y), pose.y == 1.0)
-	layout.label(self, Rect2(x, y + 5 * pt, w, 20 * pt),
+	layout.label(self, Rect2(x, y + 6 * pt, w, 16 * pt),
 		Words.w("lobby_memo"), UiKit.T_LABEL, Color(UiKit.SUB, pose.y))
 	var title := Words.w("wordmark_circle") + " " + Words.w("wordmark_back")
 	var role := UiKit.T_WORDMARK
-	while role > UiKit.T_LABEL and layout.text(title, role, w, 1, 700, true)["shortened"]:
+	while role > UiKit.T_LABEL:
+		var measured := layout.text(title, role, w, 1, 700, true)
+		var ink: Vector2 = measured["actual"]
+		if not measured["shortened"] and ink.y - ink.x <= 30 * pt:
+			break
 		role -= 1.0
-	layout.label(self, Rect2(x, y + 25 * pt, w, 46 * pt), title, role,
+	layout.label(self, Rect2(x, y + 22 * pt, w, 31 * pt), title, role,
 		Color(UiKit.INK, pose.y), HORIZONTAL_ALIGNMENT_LEFT, 1, 700, true, 0, true)
 	var enabled := loading < 0.0
 	if enabled:
@@ -100,14 +102,45 @@ func _draw_file(g: Dictionary[String, Rect2]) -> void:
 		layout.label(self, layout.inset(g["race"]), Words.w("loading_floor") % roundi(loading * 100),
 			UiKit.T_BODY, UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER)
 	if not after_hours:
+		_draw_difficulty(g, enabled, pose.y)
 		_button(g, "trial", Words.w("time_trial"), false, enabled,
 			_clock(trial_best) if is_finite(trial_best) else "", pose.y)
 	_button(g, "appeal", Words.w("appeal"), false, enabled, "", pose.y)
 	_button(g, "garage", Words.w("procurement"), false, enabled, "", pose.y)
-	var lap := best_lap if laps.is_empty() else float(laps[0]["lap"]) / 1000.0
+	var board_key: String = view.cup_board_key(view.cup_level, view.duel)
+	var boards: Dictionary = view.prefs.get("chair3d_laps_v2", {})
+	var rows: Array = boards.get(board_key, [])
+	var lap := float(view.cup_bests.get(board_key, [INF, INF])[0]) if rows.is_empty() else float(rows[0].lap) / 1000.0
 	_button(g, "board", Words.w("leaderboard" if after_hours else "promotion_list"), false, enabled,
 		_clock(lap) if is_finite(lap) else "", pose.y)
 	_button(g, "leave", Words.w("floor_exit"), false, true, "", pose.y, true)
+
+
+func _draw_difficulty(g: Dictionary[String, Rect2], enabled: bool, alpha: float) -> void:
+	layout.panel(self, g["difficulty"], Color(UiKit.WELL, alpha), 24.0, Color(UiKit.EDGE, alpha))
+	var level: String = view.cup_level
+	var choices := Words.CupRules.LEVELS
+	var role := UiKit.T_META
+	var label_w := layout.inset(g[choices[0]], 2).size.x
+	for choice: String in choices:
+		while role > UiKit.T_LABEL and layout.text(Words.cup_level(choice), role, label_w, 1)["shortened"]:
+			role -= 1.0
+	for choice: String in choices:
+		var r := g[choice]
+		var selected := level == choice
+		var focused_here := enabled and focused == choice
+		if selected or focused_here:
+			var fill := UiKit.GOLD_TINT if selected else UiKit.WELL
+			var edge := UiKit.GOLD if focused_here else fill
+			var inset := 3.0 + motion.inset(choice, view.motion_reduced())
+			layout.panel(self, layout.inset(r, inset), Color(fill, fill.a * alpha), 22.0, Color(edge, edge.a * alpha))
+		var ink := (UiKit.GOLD if selected else UiKit.INK) if enabled else UiKit.FAINT
+		layout.label(self, layout.inset(r, 2), Words.cup_level(choice), role,
+			Color(ink, alpha), HORIZONTAL_ALIGNMENT_CENTER, 1, 600, false, 0, true)
+		if enabled:
+			_hits[choice] = r
+	layout.label(self, g["description"], Words.w("cup_description_" + level), UiKit.T_META,
+		Color(UiKit.SUB, alpha), HORIZONTAL_ALIGNMENT_CENTER, 1, 500, false, 0, true)
 
 
 func _button(g: Dictionary[String, Rect2], action: String, label: String, primary: bool,

@@ -398,6 +398,17 @@ func _racing(race: RefCounted, me: Race.Rider) -> void:
 			layout.label(self, layout.safe, cue, 94, Color(UiKit.INK if counting else UiKit.GOLD, pose.y),
 				HORIZONTAL_ALIGNMENT_CENTER, 1, 600, false, UiKit.px(4, pt))
 
+			if not race.trial:
+				var label := Words.cup_label(race.cup_config)
+				var max_w := minf(360.0 * pt, layout.safe.size.x - 16 * pt)
+				var text := layout.text(label, UiKit.T_META, max_w - 16 * pt, 1)
+				var badge_w: float = text["widths"][0] + 16 * pt
+				var badge := Layout.snap(Rect2(bg.get_center().x - badge_w * .5, bg.end.y - 12 * pt,
+					badge_w, 26 * pt))
+				layout.panel(self, badge, Color(UiKit.CARD_SOLID, pose.y))
+				layout.label(self, badge, label, UiKit.T_META,
+					Color(UiKit.GOLD, pose.y), HORIZONTAL_ALIGNMENT_CENTER, 1, 600, false, 0, true)
+
 
 ## True while the countdown numerals or the GO cue hold the screen centre.
 func _cue_window(race: RefCounted) -> bool:
@@ -545,7 +556,14 @@ func _result_card(race: RefCounted, me: RefCounted) -> void:
 		title = Words.w("annual_review")
 		stamp = _cup_card(body, race, me)
 	_sheet(g["sheet"])
-	layout.label(self, g["header"], title, UiKit.T_SCREEN, Color(UiKit.INK, _sheet_alpha),
+	var header := g["header"]
+	if not race.trial:
+		var chip := Rect2(header.position, Vector2(header.size.x, 21 * layout.pt))
+		layout.label(self, chip, Words.cup_label(race.cup_config), UiKit.T_META,
+			Color(UiKit.GOLD, _sheet_alpha), HORIZONTAL_ALIGNMENT_LEFT, 1, 600, false, 0, true)
+		header.position.y += chip.size.y
+		header.size.y -= chip.size.y
+	layout.label(self, header, title, UiKit.T_SCREEN, Color(UiKit.INK, _sheet_alpha),
 		HORIZONTAL_ALIGNMENT_LEFT, 2, 600, false, 0, true)
 	_stamp(stamp, g["stamp"], 1.0, _sheet_alpha)
 	_pad_rect("again", g["again"], Words.w("race_again"), true)
@@ -560,6 +578,8 @@ func _result_card(race: RefCounted, me: RefCounted) -> void:
 
 
 func _cup_card(body: Array, race: RefCounted, me: RefCounted) -> String:
+	if view.result.get("try_director", false):
+		body.append([[Words.w("cup_try_director"), ""]])
 	body.append([[Words.w(verdict_key(me.rank, race.riders.size())), ""]])
 	var values: Array = []
 	_value(values, "result_time", clock_text(me.finish))

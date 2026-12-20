@@ -74,8 +74,8 @@ func _setup() -> void:
 			for i in 14:
 				var names: Array[String] = ["Denis Litvinov", "Kolega z HR", "Lunch Fairy", "Bea Costa"]
 				rows.append({"name": names[i % 4] + ("" if i < 4 else " %d" % i),
-					"lap": 16000 + i * 377, "chair": i % 6})
-			_floor.prefs["chair3d_laps"] = rows
+					"lap": 16000 + i * 377, "chair": i % 6, "driver": i % 10, "kit": 0})
+			_floor.prefs["chair3d_laps_v2"] = {"specialist_0": rows}
 		var ghost_path := _value("--ghost")
 		if not ghost_path.is_empty():
 			_floor.ghost = FileAccess.get_file_as_bytes(ghost_path)
