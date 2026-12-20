@@ -3743,6 +3743,20 @@ func set_quest_dots(points: PackedVector2Array, colours: PackedColorArray) -> vo
 	_quest_dot_colours = colours
 
 
+## Smallest dot radius of a quest racer on the minimap, in points (playtest 20 Dec: 2.7 pt was lost
+## among the other dots). check_hud asserts the mark never gets smaller.
+const QUEST_DOT := 4.2
+
+## Where a quest racer's mark goes on a minimap of `radius` (r = offset from the centre, already
+## rotated, in pixels): inside the reach as is, else pinned inside the rim with `pinned` true and
+## `dir` the way on to the racer (the arrow). `radius` is the dot's own size in pixels.
+static func quest_mark(r: Vector2, radius: float, pt: float) -> Dictionary:
+	var reach := radius - 11.0 * pt
+	var pinned := r.length() > reach
+	var dir := r.normalized() if r.length() > 0.001 else Vector2.UP
+	return {"at": r.limit_length(reach), "pinned": pinned, "dir": dir, "radius": QUEST_DOT * pt}
+
+
 # --- every frame -----------------------------------------------------------------------------
 
 ## RADIO held RADIO_HOLD s skips once per press (called every frame with the time; a check can
@@ -4413,16 +4427,33 @@ func _paint_minimap_overlay() -> void:
 				_tri_diamond(centre + g, 4.6 * pt, (service["colour"] as PackedColorArray)[i])
 	_tri_fade(faded, fade)
 	# Loop 3h slice 3's diamond at the final's start is the main line's star now (main_line.gd).
-	for i in _mini_dots.size():
-		# Rivals within the minimap's reach; the rest would crowd the rim.
-		var r := ((_mini_dots[i] - _mini_car) * s).rotated(_mini_yaw)
-		if r.length() < _mini_radius - 4.0 * pt:
-			_tri_fan(centre + r, 2.8 * pt, 0.0, TAU, OUTLINE)
-			_tri_fan(centre + r, 2.0 * pt, 0.0, TAU, _mini_dot_colours[i])
+	# While a quest shows its own racers the other rivals' dots stay off, so the one you race is the
+	# only car mark on the map (playtest 20 Dec, point 5: "unclear where the rival is").
+	if _quest_dots.is_empty():
+		for i in _mini_dots.size():
+			# Rivals within the minimap's reach; the rest would crowd the rim.
+			var r := ((_mini_dots[i] - _mini_car) * s).rotated(_mini_yaw)
+			if r.length() < _mini_radius - 4.0 * pt:
+				_tri_fan(centre + r, 2.8 * pt, 0.0, TAU, OUTLINE)
+				_tri_fan(centre + r, 2.0 * pt, 0.0, TAU, _mini_dot_colours[i])
+	var qpulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006)
 	for i in _quest_dots.size():
-		var r := ((_quest_dots[i] - _mini_car) * s).rotated(_mini_yaw).limit_length(_mini_radius - 5.0 * pt)
-		_tri_fan(centre + r, 3.6 * pt, 0.0, TAU, OUTLINE)
-		_tri_fan(centre + r, 2.7 * pt, 0.0, TAU, _quest_dot_colours[i] if i < _quest_dot_colours.size() else Color.WHITE)
+		var mark := quest_mark(((_quest_dots[i] - _mini_car) * s).rotated(_mini_yaw), _mini_radius, pt)
+		var at: Vector2 = centre + (mark["at"] as Vector2)
+		var qcol: Color = _quest_dot_colours[i] if i < _quest_dot_colours.size() else Color.WHITE
+		var rad: float = mark["radius"]
+		_tri_ring(at, rad + (1.5 + 2.5 * qpulse) * pt, rad + (2.6 + 2.5 * qpulse) * pt, 0.0, TAU,
+				Color(qcol, 0.75 * (1.0 - qpulse)))
+		_tri_fan(at, rad + 1.4 * pt, 0.0, TAU, Color.WHITE)
+		_tri_fan(at, rad, 0.0, TAU, qcol)
+		if mark["pinned"]:
+			# Out of reach: an arrow on the rim pointing on towards the racer.
+			var d: Vector2 = mark["dir"]
+			var tip := at + d * (rad + 5.5 * pt)
+			var side := d.orthogonal() * 3.6 * pt
+			var base := at + d * (rad + 1.2 * pt)
+			_tri(tip + d * 1.2 * pt, base + side * 1.35, base - side * 1.35, OUTLINE, OUTLINE, OUTLINE)
+			_tri(tip, base + side, base - side, Color.WHITE, Color.WHITE, Color.WHITE)
 	# Loop 3g-1: known speed traps (a small hair dryer in police blue) and the chasers (blue and
 	# red in turns, a white outline), within the minimap's reach.
 	for q in _trap_marks:
