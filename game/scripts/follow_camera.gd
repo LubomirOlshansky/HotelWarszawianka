@@ -45,12 +45,15 @@ const START_VIEW := 40.0
 ## × 1.79, so a 40 m start would have flown a 71 m view and shown even less city from the air. Now
 ## it starts at HELI_START (65 m × 1.79: what a new player flew before build 20) and the zoom
 ## buttons and pinch step HELI_VIEWS while flying (`heli_step`, kept for the session, not saved).
+## F 2026-12-20 playtest ("it zoomed me super far out, the helicopter is tiny, why can't I zoom"):
+## the start is the closest step (90 m, was 116) and the − / + buttons stay up in flight (hud.gd).
 const HELI_VIEWS: Array[float] = [90.0, 116.0, 150.0]
-const HELI_START := 116.0
+const HELI_START := 90.0
 ## The helicopter's view widens by this share at its top speed (was 0.2), and its look-ahead may lead
 ## by HELI_LEAD of the view (the car's LEAD_MAX 0.2): flying straight showed the helicopter and its
 ## shadow and little of where it went (F 2026-12-08, B20-22: "flying ahead you see nothing").
-const HELI_SPEED_ZOOM := 0.3
+## F 2026-12-20: 0.2 (was 0.3), with the smaller widening by height (main.gd `heli_widen`).
+const HELI_SPEED_ZOOM := 0.2
 const HELI_LEAD := 0.3
 ## The helicopter's stick, held into the top of the screen within AHEAD_CONE degrees of straight up,
 ## is flying ahead: the camera comes round behind it as it turns (`heli_yaw`). B20-14 (F: "flying
