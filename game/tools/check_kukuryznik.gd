@@ -25,6 +25,7 @@ extends SceneTree
 ## Prints "check_kukuryznik: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_kukuryznik.gd [-- --verbose]
 
+const Models := preload("res://scripts/models.gd")
 const CityLife := preload("res://scripts/city_life.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
@@ -146,8 +147,47 @@ func _check_rules() -> void:
 			var roll := CityLife.bump_roll(CityLife.WOBBLE_T + CityLife.FALL_T + 0.05) * CityLife.roll_away(Vector2.ZERO, car2, fwd)
 			var head := (Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, roll)) * Vector3.UP
 			_expect(Vector2(head.x, head.z).dot(car2) < -0.1, "a bumped rider (yaw %.1f) tips towards the car on his %s" % [yaw, "right" if car_side > 0.0 else "left"])
-	_expect(Pedestrians.dive_pitch(0.0) == 0.0 and Pedestrians.dive_pitch(Pedestrians.DIVE_T + 0.1) == Pedestrians.DIVE_PITCH
-			and Pedestrians.dive_pitch(Pedestrians.DIVE_ALL) == 0.0, "the dive's pitch: up, down, up")
+	# The dive (F 20 Dec "they just lie down"): each kind leaves and ends on its feet; the theatrical
+	# one leaps (hips and head at least 0.40 m over standing), lands on its seat, springs up; no
+	# point of the figure ever under the ground; the alpha shows the right shape, keeps the trousers.
+	for kind in 4:
+		_expect(Pedestrians.dive_sample(0.0, kind)[0] == Pedestrians.POSE_STILL and Pedestrians.dive_sample(Pedestrians.DIVE_ALL - 0.01, kind)[0] == Pedestrians.POSE_STILL,
+				"dive kind %d does not start and end standing" % kind)
+		var peak := -INF
+		var stand := -INF
+		for q: Vector3 in Models.person_shape().pos:
+			stand = maxf(stand, q.y)
+		var shapes := [Models.person_shape().pos, Models.person_shape().pos, Models.person_shape(Models.PERSON_LEAP).pos, Models.person_shape(Models.PERSON_CATCH).pos]
+		var at_e := 0.0
+		while at_e < Pedestrians.DIVE_ALL:
+			var look: Array = Pedestrians.dive_sample(at_e, kind)
+			var x := Pedestrians.dive_place(look, 0.7)
+			var low := INF
+			for q: Vector3 in shapes[look[0]]:
+				var w := x * q
+				low = minf(low, w.y)
+				peak = maxf(peak, w.y - stand)
+			_expect(low >= -0.001, "dive kind %d at %.2f s: the figure %.2f m into the ground" % [kind, at_e, -low])
+			at_e += 1.0 / 60.0
+		if kind == Pedestrians.DiveKind.THEATRICAL:
+			_expect(peak >= 0.4, "the theatrical dive's head rises only %.2f m over standing (want 0.40)" % peak)
+	_expect(Pedestrians.dive_sample(0.3, Pedestrians.DiveKind.THEATRICAL)[0] == Pedestrians.POSE_LEAP
+			and Pedestrians.dive_sample(0.7, Pedestrians.DiveKind.THEATRICAL)[0] == Pedestrians.POSE_CATCH, "the theatrical dive: leap, then catch")
+	_expect(Pedestrians.dive_kind(3, 9, true) == Pedestrians.DiveKind.CAREFUL, "a walker with an umbrella sits down in a dive")
+	var kinds := {}
+	for slot in 40:
+		kinds[Pedestrians.dive_kind(slot, slot % 7, false)] = true
+	_expect(kinds.size() == 4, "only %d dive kinds among 40 walkers" % kinds.size())
+	for tr: float in [0.0, 0.2, 0.49, 0.5, 0.7, 0.99]:
+		for shape in 4:
+			var a := Pedestrians.pose_alpha(tr, shape)
+			var picked := int(a - floorf((a + 0.5) / 4.0) * 4.0 + 0.5)  # actor.gdshader's family pick
+			_expect(picked == shape and a >= 2.0 and absf(fposmod(a, 1.0) - tr) < 0.0001 and absf(Pedestrians.walk_alpha(a) - tr) < 0.0001,
+					"pose_alpha(%.2f, %d) = %.3f: shape %d, trousers %.3f" % [tr, shape, a, picked, fposmod(a, 1.0)])
+		var own := int(tr - floorf((tr + 0.5) / 4.0) * 4.0 + 0.5)
+		_expect(own <= 1, "a walking walker (alpha %.2f) shows dive shape %d" % [tr, own])
+	# The walkers' family is the pedestrian figure (one builder): its walking shape is person_mesh's box.
+	_expect(Models.walker_family().get_aabb().is_equal_approx(Models.person_mesh().get_aabb()), "walker_family's walking figure differs from person_mesh")
 	CityLife.put_scoot(buf, 0, Vector3(3, 1, 4), 0.7, Color.WHITE, CityLife.SC_DUO, false)
 	_expect(absf(buf[7] - 1.0) < 0.001 and absf(buf[15] - CityLife.SC_DUO) < 0.001, "an upright one's height and shape")
 

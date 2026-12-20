@@ -1864,6 +1864,58 @@ static func rain_sync(twin: MultiMeshInstance3D, src: MultiMeshInstance3D, raini
 		twin.visible = on
 
 
+## The pedestrian figure as one table (person_mesh's boxes): name, centre, size, colour, part, leg mark
+## (actor.gdshader swings marked legs), the joint it turns about, and whether the upper body carries it.
+## person_shape() poses it; walker_family() makes the walkers' dive poses from it, so a change of the
+## figure here changes every pose with it (shared with the livelier-places thread's people pilot).
+const PERSON := [
+	["leg_l", Vector3(-0.11, 0.43, 0), Vector3(0.17, 0.86, 0.22), Color.WHITE, TROUSERS, -1.0, Vector3(-0.11, 0.86, 0), false],
+	["leg_r", Vector3(0.11, 0.43, 0), Vector3(0.17, 0.86, 0.22), Color.WHITE, TROUSERS, 1.0, Vector3(0.11, 0.86, 0), false],
+	["torso", Vector3(0, 1.15, 0), Vector3(0.46, 0.62, 0.28), Color.WHITE, PAINT, 0.0, Vector3(0, 0.86, 0), true],
+	["arm_l", Vector3(-0.29, 1.12, 0), Vector3(0.12, 0.56, 0.16), Color.WHITE, PAINT, 0.0, Vector3(-0.29, 1.4, 0), true],
+	["arm_r", Vector3(0.29, 1.12, 0), Vector3(0.12, 0.56, 0.16), Color.WHITE, PAINT, 0.0, Vector3(0.29, 1.4, 0), true],
+	["head", Vector3(0, 1.58, 0), Vector3(0.26, 0.26, 0.26), Color("#e2b48c"), FIXED, 0.0, Vector3(0, 1.46, 0), true],
+	["hair", Vector3(0, 1.72, 0.02), Vector3(0.28, 0.08, 0.3), Color("#4a3426"), FIXED, 0.0, Vector3(0, 1.46, 0), true],
+]
+## Hip height (the upper body turns about it).
+const PERSON_HIP := Vector3(0, 0.86, 0)
+## The walkers' dive poses (Astra 6.3 reactions plan 2.2, Opus review: discrete poses, no shader
+## blend): per part [x, y, z] degrees about its joint; "upper" leans the whole upper body about the
+## hip, "drop" lowers the whole figure (m). Feet stay the origin for an upright figure.
+const PERSON_LEAP := {"leg_r": Vector3(80, 0, 0), "leg_l": Vector3(-40, 0, 0), "arm_l": Vector3(40, 0, -115),
+		"arm_r": Vector3(55, 0, 100), "upper": Vector3(-25, 0, 0)}
+const PERSON_CATCH := {"leg_l": Vector3(84, 0, 6), "leg_r": Vector3(70, 0, -8), "arm_l": Vector3(-55, 0, -12),
+		"arm_r": Vector3(105, 0, 25), "upper": Vector3(8, 0, 0), "drop": 0.68}
+
+
+## The figure (PERSON) in `pose` (see PERSON_LEAP) as a Shape.
+static func person_shape(pose := {}) -> Shape:
+	var s := Shape.new()
+	var drop := Transform3D(Basis.IDENTITY, Vector3(0, -float(pose.get("drop", 0.0)), 0))
+	var upper := _about(PERSON_HIP, pose.get("upper", Vector3.ZERO))
+	for p: Array in PERSON:
+		var x := drop * (upper if p[7] else Transform3D.IDENTITY) * _about(p[6], pose.get(p[0], Vector3.ZERO))
+		s.xform = x
+		s.box(p[1], p[2], fin(p[3], p[4], p[5]), true)
+	s.xform = Transform3D.IDENTITY
+	return s
+
+
+## A turn of `deg` (x, then y, then z degrees) about point `at`.
+static func _about(at: Vector3, deg: Vector3) -> Transform3D:
+	if deg == Vector3.ZERO:
+		return Transform3D.IDENTITY
+	var b := Basis.from_euler(Vector3(deg_to_rad(deg.x), deg_to_rad(deg.y), deg_to_rad(deg.z)), EULER_ORDER_XYZ)
+	return Transform3D(Basis.IDENTITY, at) * Transform3D(b, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -at)
+
+
+## The walkers' mesh (pedestrians.gd): a family of the figure walking (shapes 0 and 1: a walker's
+## own alpha 0..1 rounds to either), leaping and catching his fall (shapes 2, 3; pedestrians.gd
+## pose_alpha picks them during a dive). The same look as person_mesh by construction.
+static func walker_family() -> ArrayMesh:
+	return family([person_shape(), person_shape(), person_shape(PERSON_LEAP), person_shape(PERSON_CATCH)])
+
+
 static func person_mesh() -> ArrayMesh:
 	var st := _begin()
 	for side in [-1.0, 1.0]:
