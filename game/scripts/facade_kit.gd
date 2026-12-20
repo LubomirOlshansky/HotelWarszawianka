@@ -90,6 +90,9 @@ var st  # the city's building surface (chunked_surface.gd)
 var _mode := M_STONE
 var _no_roof := false  # true: triangles go into the mesh but not the roof grid (glass the cassette must not pick)
 var _g := 0.0          # the landmark's ground height
+## World-space beacon centres for map_builder's halo and automatic placement pass.
+## Landmarks clears this with the other per-build state.
+var aviation := PackedVector3Array()
 var _flood := false    # the current site is floodlit at night (landmarks.gd FLOODLIT_SITES, `kit_flood`)
 var _flood_frac := 0.75  # its preset (FLOOD_*): the M_STONE fraction its stone walls take
 var _id := 0           # landmark id for the picking grid (0: none)
@@ -921,13 +924,24 @@ func kit_lobby(u0: float, u1: float, h: float, colour: Color, closes := false, b
 	_kquad(u0, u1, _g + 0.1, _g + h, _face + 0.12, colour, mode)
 
 
-## Steady red aviation lamps at `points` (world, Vector3): small cubes in red LED (M_LAMP + 0.75),
-## out of the roof grid. A tower's own; the city-wide tops get theirs from the lamp halos (C1).
+## Register a beacon once so the city puts its halo at the drawn centre and skips automatic lamps.
+func _register_aviation(at: Vector3) -> bool:
+	for p in aviation:
+		if p.distance_to(at) < 1.0:
+			return false
+	aviation.append(at)
+	return true
+
+
+## Steady red aviation lamps at `points` (world, Vector3), out of the roof grid. The shared
+## registry keeps these LEDs and their halos paired.
 func kit_aviation(points: Array, size := 0.5) -> void:
 	var keep := _no_roof
 	_no_roof = true
 	var h := size * 0.5
 	for q: Vector3 in points:
+		if not _register_aviation(q):
+			continue
 		var ring := PackedVector2Array([Vector2(q.x - h, q.z - h), Vector2(q.x + h, q.z - h), Vector2(q.x + h, q.z + h), Vector2(q.x - h, q.z + h)])
 		_prism(ring, q.y - h, q.y + h, Color("#b3202a"), Color("#b3202a"), M_LAMP + 0.75, M_LAMP + 0.75)
 	_no_roof = keep
