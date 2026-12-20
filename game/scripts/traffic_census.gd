@@ -33,12 +33,19 @@ var _walkers_on_road := 0
 var _brake_samples := 0
 var _hard_brakes := 0
 var _hard_braking: Dictionary[Traffic.Driver, int] = {}
+var _conflicting_gaps := 0
+var _stale_reservations := 0
+var _protected_moves := 0
+var _route_rerolls_at_start := 0
+var _stale_at_start := 0
 
 
 func _init(traffic: Traffic, walkers: Pedestrians = null, trams: Trams = null) -> void:
 	_traffic = traffic
 	_walkers = walkers
 	_trams = trams
+	_route_rerolls_at_start = traffic.route_rerolls_from_lane_change
+	_stale_at_start = traffic._lane_moves.stale_records
 
 
 func advance(dt: float) -> void:
@@ -70,6 +77,15 @@ func lane_changed(d: Traffic.Driver, siren: bool) -> void:
 	# The box includes the connector and the first metres of the road it enters.
 	if d.in_conn or d.s - _traffic.graph.e_s0[d.edge] < Traffic.PATH_EXIT:
 		_box_changes += 1
+
+
+## Count protected sweeps at admission even if the driver later cancels its move.
+func reservation_accepted(d: Traffic.Driver) -> void:
+	if not _traffic._lane_moves.claims_clear(d.move_edge, d.move_from_lane, d.move_to_lane, d.move_span, d):
+		_conflicting_gaps += 1
+	if not _traffic.graph.lateral_move_allowed(d.move_edge, d.move_from_lane, d.move_to_lane,
+			d.move_span.x, d.move_span.y, Manners.LaneMoves.vehicle_class(d)):
+		_protected_moves += 1
 
 
 func horn(at: Vector3, reason: int, admitted: bool, played: bool) -> void:
@@ -108,7 +124,25 @@ func _in_view(at: Vector3, height: float) -> bool:
 
 func _sample() -> void:
 	var graph := _traffic.graph
+	var moves := _traffic._lane_moves
+	for i in moves.owner_count:
+		var d := moves.owners[i]
+		if not d.active or d.parked or d.in_conn or d.move_generation != d.generation \
+				or d.move_edge != d.edge or d.move_reservation != i or d.move_state == Manners.Move.IDLE \
+				or d.reg != graph.e_lane0[d.edge] + d.lane or not _traffic._lane_cars[d.reg].has(d):
+			_stale_reservations += 1
+		if d.move_state != Manners.Move.MOVING:
+			continue
+		for j in range(i + 1, moves.owner_count):
+			var o := moves.owners[j]
+			if o.move_state == Manners.Move.MOVING and o.move_edge == d.move_edge \
+					and d.move_span.x <= o.move_span.y and d.move_span.y >= o.move_span.x \
+					and moves.lanes_conflict(o, d.move_from_lane if d.move_source_held else d.move_to_lane, d.move_to_lane):
+				_conflicting_gaps += 1
 	for d in _traffic.drivers():
+		if d.move_state != Manners.Move.IDLE and (d.move_reservation < 0 or d.move_reservation >= moves.owner_count \
+				or moves.owners[d.move_reservation] != d):
+			_stale_reservations += 1
 		if _traffic._race_traffic_owner == null and _brake_visible(d):
 			_brake_samples += 1
 		if not _town(d) or not _in_view(d.pos, d.size.y):
@@ -168,6 +202,10 @@ func _emit_window(seconds: float) -> void:
 		"hard_brakes_per_car_minute": _hard_brakes / brake_minutes if brake_minutes > 0.0 else null,
 		"speed_ratio": {"p10": _percentile(0.1), "p50": _percentile(0.5), "p90": _percentile(0.9)},
 		"lane_changes": _lane_changes, "siren_lane_changes": _siren_lane_changes,
+		"multiple_owners_of_one_gap": _conflicting_gaps,
+		"stale_reservations": _stale_reservations + _traffic._lane_moves.stale_records - _stale_at_start,
+		"route_rerolls_from_lane_change": _traffic.route_rerolls_from_lane_change - _route_rerolls_at_start,
+		"accepted_moves_crossing_protected_intervals": _protected_moves,
 		"lane_changes_per_car_minute": (_lane_changes + _siren_lane_changes) / car_minutes if n > 0 else null,
 		"town_overtakes": 0,  # Ordinary traffic has no slower-town-car pass policy yet.
 		"horn_requests": _horns, "horns_per_minute": _horns * 60.0 / seconds,
@@ -188,6 +226,11 @@ func _emit_window(seconds: float) -> void:
 	_hard_brakes = 0
 	_held_trams.clear()
 	_lane_changes = 0
+	_conflicting_gaps = 0
+	_stale_reservations = 0
+	_stale_at_start = _traffic._lane_moves.stale_records
+	_protected_moves = 0
+	_route_rerolls_at_start = _traffic.route_rerolls_from_lane_change
 	_siren_lane_changes = 0
 	_box_changes = 0
 	_horns = 0

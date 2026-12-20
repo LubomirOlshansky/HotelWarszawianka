@@ -88,42 +88,48 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
   the full longitudinal sweep from the earliest tail to the latest nose and use edge `-1` on a
   connector. Zebra and cycle-crossing intervals include 5 m of clearance on either side.
   `next_restriction` returns distance and type, `merge_target` returns a landing lane or `-1`,
-  and `opposing_interval` returns the verified span or `(-1, -1)`. Later traffic phases can
-  call these queries from the town-driver seam.
+  and `opposing_interval` returns the verified span or `(-1, -1)`. The town-driver seam uses
+  the adjacent-lane rules when admitting a reservation.
 
 ## 2a. The seam inside traffic.gd
 
-Line numbers refer to `traffic.gd` at `82652f0753da`. One `Driver` (571) can change modes during its
-lifetime. `racing_mode` (3316) requires `race_accel > 0` plus a `route` or `crazy > 0`. A racing line
-also requires a plan, route and grip on a non-ghost driver (`lined`, 5583). Buses with
-stop orders and other route-only drivers can use the IDM too. The snow-specific `_town_car` filter
-(2650) excludes buses, police and capped cars. The temperament hook gives ordinary buses their own profile.
+One `Driver` can change modes during its lifetime. `racing_mode` requires `race_accel > 0` plus
+a route or a crazy driver. A racing line also requires a plan, route and grip on a non-ghost
+driver. Buses with stop orders and other route-only drivers can use the town gap solver.
 
-| Path | Functions and Driver state |
+| Path | Owner and state |
 | --- | --- |
-| **Town lane cursor** | `_try_spawn` (1557) and `_start` (1783) establish per-car `speed_factor`, `accel_factor`, `dress` and transient state. `_drive` (3337, lane lead at 3524; IDM at 3727) follows `_lane_cars`. `_choose_way` (2662, weighted wander at 2777) picks a legal continuation and uses turn arrows as weights. `_change_lane` (4908) selects a neighbour and commits it immediately. The standing-player and parked-lead branches (3675–3694) use `blocked`. For the player, `blocked_by_player` goes through `main.gd` to the horn and dialogue. `_give_way_to_sirens` (2310) sets `yield_t`, and `_change_lane_to` (2324) can send a car to the kerb lane. `still` (621) tracks a standing wanderer for gridlock recovery. Bus stop state `halt_*` / `halting` (858–864) belongs to the bus path. |
-| **Line and race** | `race_to`, `reroute` and `stop_racing` (1992–2059) set the objective and own `finish_zone`, `plan`, `plan_edge`, `end_from` and `way*`. `_line_sync`, `_line_build` (5679, 5751) own `line*`. Racer pull and grip use `race_*` (684–756). `_cut_to`, `_hop_look` and `_cut_look` (2884, 2919, 3012) own `cuts`, `on_cut`, `cut_*`, `no_cut`, `hop_go` and refusal state. `_race_overtake` (4155), `_pass_plan` / `_pass_start` / `_pass_drive` (4723, 4804, 4829) own `pass_*`, `lane_hold`, `off_v`, `shoulder*`, `swerve*` and race blockage state. `_turn_back` and `_drive_back` (4976, 5333) own `back*`. Police supplies `chase`, `v_cap`, `keep_gap` and `goal` (849–852), read by `_drive` and `_choose_way`. Legacy route-only `_overtake` (4048) also calls `_change_lane`. |
-| **Shared cursor and world state** | Both read and change `edge`, `lane`, `s`, `ls`, `seg`, `off`, `off_target`, `reg` / `next_reg`, `next_edge` / `next_lane`, `in_conn`, `cu`, `conn*`, `v_turn` and `v` (587–611). `_enter_edge`, `_register`, `_choose_next` (2537, 2638, 2655) own lane membership and curve handoff. Both use `speed_factor`, `still`, `yield_t`, `held`, `stun`, `squeeze`, `cross_gap` / `cross_v`, `cross_wait` / `cross_ignore` and `tram_gap`, and write `accel_now` (3774). Scripted IDM routes also use `route`, `finish` and `arrived` (e.g. `send_to_stop`, 6068). `on_player_bump` / `_shove` (1368, 1392) feed shared `daze`, `slide`, `v` and lateral recovery (3698–3721). `_place` / `_write` (5540, 5883) turn shared `pos`, `yaw`, `clip` and visibility into the actor pose. |
+| Town lane cursor | `traffic.gd` owns spawning, lane lists, the binding traffic gap and the lane cursor. `traffic_manners.gd` owns temperament, obstruction episodes, braking and civilian lane intentions. Buses supply the stop and kerb-lane request through `halt_*`. |
+| Line and race | `traffic.gd` owns the race objective, plan and wrong-turn memory, racing line, cut clearance, `_race_overtake` and `_pass_plan`. The race policy reads shared physical clearance when considering a gap. |
+| Shared position | `_register` maintains one primary `d.reg`. `_choose_way` chooses the next road, then `_bind_next_lane` binds the connector. A lane change rebinds its existing exit, keeping the destination, red-light permission and plan. `_place` and `_write` use the resulting offset and indicator. |
 
-Town manners live in **`game/scripts/traffic_manners.gd`**. Use static functions
-or a RefCounted helper owned by `traffic.gd`, with no new Node. `traffic.gd` gains hook calls and
-`Driver` fields. Run the new decisions only on screen, within about 60 m of the player and on the
-same road level. Keep them inside the archive's [Performance budgets](../archive/DEVELOPMENT-full.md#performance-budgets)
-(all scripts ≤1.3 ms/frame at High on the Mac spawn, 60 fps with ≥55 fps 1% low on the iPhone).
-The [street sprint](../design/chases-and-living-street.md#6-phone-budget) shares +0.25 ms mean and
-+0.75 ms p95 script time per frame on iPhone 11. S5 lights add zero draws.
+Town manners live in **`game/scripts/traffic_manners.gd`** under [ADR-0047](decisions/0047-town-manners-owner.md).
+Traffic owns its `LaneMoves` helper. Town admission runs in view, within about 60 m of the player
+and on the same road level. The [performance budgets](../archive/DEVELOPMENT-full.md#performance-budgets)
+allow all scripts 1.3 ms/frame at High on the Mac spawn. The [street sprint](../design/chases-and-living-street.md#6-phone-budget)
+shares +0.25 ms mean and +0.75 ms p95 on iPhone 11. Indicators use the existing instance buffer.
 
 | Phase | Hook and ownership |
 | --- | --- |
-| S5a temperament | Draw each ambient driver's profile from a dedicated RNG after kind and dress are known. Explicit ordinary buses receive the patient profile. Teleport preserves the profile and starts a fresh episode with a new generation. Desired pace and IDM headway follow the profile. Obstruction decisions use the binding gap and the leader's latest stop reason. The episode clock resets when the obstruction clears or its reason, generation, edge or lane changes. Horn and lane-move cooldowns are per driver. The race kit uses the original traffic factors and driving policy through a street race, starting with its lead-in. |
-| S5b predictive brake | Preserve physical lead identity and bumper gap at the lane look (3524–3570). Add same-level cut-in candidates from a swept corridor, including the player look (3609–3647). Compute TTC as bumper gap divided by positive closing speed for candidates on that corridor, before red, stop and tram gaps can hide the physical cause. Cap requested acceleration before integration (3745–3751), at −5 m/s² for TTC 1.2–2 s and −8 below 1.2 s. Derive brake lamp and 2–3° nose dip from the resulting brake state near `accel_now`; `_write` supplies the visual basis and the brake bit in custom alpha. Keep the lane cursor and body pose independent of the dip. |
-| S5c adjacent pass and indicator | At the blockage/lead decision (3667–3697), request a lane change if a town lead is slower than the driver's uncapped desired pace by `X` (initial tuning proposal 2 m/s). Store target lane, lead generation and reservation in the manoeuvre state. Set a `Driver.indicator` left/right state `N` seconds before `_change_lane` commits (initial proposal 1 s), recheck swept clearance and reservation at commit, and clear on completion or cancellation. Count an overtake when the tail clears the tracked lead. Send the indicator bits through `_write` slot `b + 15` to `actor.gdshader`, using the existing family mesh and emissive parts. Keep the current shape and siren/dress/hazard encoding decodable. |
-| S5d oncoming pass, back-up and flash | Extend the same blocked/closing-vehicle hook and town reservation with an oncoming sweep, at least 15 m from a junction, and one back-up up to 4 m at 1–1.5 m/s. A wrong-way approach can brake, flash and edge kerbward. A tailgated car can move aside or flash at night. Send the flash bit through the same custom alpha and emissive shader path. Town manoeuvres own their own clearance rules. Racer `_pass_plan`, `_oncoming_clear` and `_drive_back` stay with the race path. |
+| S5a temperament | Eligible ambient drivers roll a profile on a dedicated RNG. The profile sets their desired pace, headway and obstruction timing. Teleport keeps the profile and starts a fresh episode with a new generation. Street races use the original town pace and driving policy through their lead-in and finish. |
+| S5b predictive brake | The lane look supplies the physical leader and bumper gap. The crossing look sweeps the lane or connector against nearby traffic and the player's pose. TTC can cap acceleration at −5 or −8 m/s² before integration. The resulting brake state drives the brake bit and visual nose dip. |
+| S5c1 reservation and indicator | Existing civilian callers submit adjacent-lane intentions. Before the next drive step, traffic resolves them against a common snapshot, giving existing owners precedence and sorting new requests by reason, waiting time and generation. A cold S5m edge defers the request. The helper warms at most one queued edge around the player per frame. |
+| S5c2 and S5c3 | Future phases can use the same reservation for discretionary adjacent passes and their return, and count a pass when the tail clears its tracked lead. |
+| S5d | Future phases can extend town clearance to a verified opposing corridor and add back-up and flash decisions. |
 
-The seam crosses two immediate committers and one shared acceleration accumulator. S5 needs to
-agree whether siren yields get advance signalling, where a pending reservation is released on
-`_enter_edge`, `_release`, `teleport` or mode changes, and how to extend custom alpha while the
-same transform buffer also feeds the night headlight pools (`_write`, 5937–5939).
+`LaneMoves` keeps an edge-local longitudinal claim for each signal and a physical lateral interval
+for each crossing body. Ordinary neighbours come from lane lists. The off-rail footprint API accepts
+position, yaw, length, width and velocity. Parked scene vehicles register when parked and release at
+unpark or removal. The player's live oriented footprint goes through the same sweep. A future bike
+can keep its own lane policy, register its footprint with `add_near_occupant`, update it before the
+traffic step, read `lateral_occupancy_clear`, and release its handle when removed.
+
+The target gap is checked during signalling and again as the driver starts to cross. The centre
+crossing changes `d.reg` and the connector. Followers in the source lane still see the tail until
+it clears. A shove cancels the claim and keeps the displaced body visible to clearance during
+recovery. A relocation, park or release removes the claim before the driver slot can be reused.
+`lane_free` and spawns include the shared claim. Temporary lane state never adds a second primary
+registration.
 
 ## 3. Racers (`rivals.gd`, design in docs/design/race-ai.md, tuning in docs/design/race-ai-tuning.md)
 

@@ -312,6 +312,7 @@ func _frame(dt: float) -> void:
 			_traffic_census = TrafficCensus.new(m.traffic, m.walkers, m.trams)
 			_traffic_census.window_ready.connect(_traffic_census_row)
 			m.traffic.census_lane_change = _traffic_census.lane_changed
+			m.traffic.census_reservation = _traffic_census.reservation_accepted
 			m.traffic.census_brake = _traffic_census.brake
 			if m.trams != null:
 				m.trams.census_road_holds = true

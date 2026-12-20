@@ -604,6 +604,33 @@ class Driver:
 	var next_lane := 0
 	var next_reg := -1
 	var reg := -1
+	## Primary registration changes at the centreline. The reservation owns the sweep;
+	## the physical interval stays live while any part of the body overlaps a second lane.
+	var move_state := Manners.Move.IDLE
+	var move_reason := Manners.MoveReason.BLOCKED
+	var move_from_lane := -1
+	var move_to_lane := -1
+	var move_edge := -1
+	var move_next_edge := -1
+	var move_from_off := 0.0
+	var move_to_off := 0.0
+	var move_started_at := 0.0
+	var move_duration := 0.0
+	var move_span := Vector2.ZERO
+	var move_side := Vector2.ZERO
+	var move_source_held := false
+	var move_blocked := false
+	var move_reservation := -1
+	var move_generation := -1
+	var move_retry := 0.0
+	var move_wait_since := -1.0
+	var move_requested_at := -INF
+	var move_request := -1
+	var move_request_lane := -1
+	var move_request_room := 0.0
+	var move_request_near := 0.0
+	var move_signal_lead := 0.0
+	var near_occupant := -1
 	## Position in the registered lane; negative of the lane start on the way in.
 	var ls := 0.0
 	var in_conn := false
@@ -1023,6 +1050,7 @@ var _sirens: Array[Driver] = []
 var _active: Array[Driver] = []
 var _free: Array[Driver] = []
 var _lane_cars: Array = []
+var _lane_moves := Manners.LaneMoves.new()
 var _mm: Array[MultiMesh] = []
 ## Headlight pools for each kind, drawn from the same instance buffer (night only).
 var _beam_mm: Array[MultiMesh] = []
@@ -1089,6 +1117,8 @@ var _ov_tram_spots := {}
 var _ov_tram_still := 0
 ## Optional debug observer of successful lane changes. The second argument marks a siren yield.
 var census_lane_change: Callable
+var census_reservation: Callable
+var route_rerolls_from_lane_change := 0
 var census_brake: Callable:
 	set(observer):
 		census_brake = observer
@@ -1193,6 +1223,7 @@ static func lanes_box(g: LaneGraph) -> AABB:
 
 func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dictionary) -> void:
 	graph = lane_graph
+	_lane_moves.setup(graph)
 	map = map_node
 	cam = camera
 	_line = RaceLine.new(graph)
@@ -1338,6 +1369,7 @@ func _process(dt: float) -> void:
 				want = true
 				break
 	walker_index.set_wanted(want)
+	_lane_moves.step(self)
 	var i := 0
 	visible_count = 0
 	_tick += 1
@@ -1472,6 +1504,7 @@ func on_player_bump(collider: Object, speed := 0.0) -> void:
 func _shove(d: Driver) -> void:
 	if d.parked or d.ghost:
 		return
+	_lane_moves.interrupt(self, d)
 	var pv := Vector2(player_vel.x, player_vel.z)
 	var along := pv.dot(Vector2(-sin(d.yaw), -cos(d.yaw)))
 	var closing := maxf(along - d.v, 0.0)
@@ -1703,6 +1736,8 @@ func _try_spawn(anywhere: bool) -> bool:
 	for o in _lane_cars[lane_id]:
 		if absf((o as Driver).ls - s) < size.z + 12.0:
 			return false
+	if _lane_moves.owner_count > 0 and not _lane_moves.claims_clear(e, lane, lane, Vector2(s - size.z, s + size.z)):
+		return false
 	if Vector2(player_pos.x, player_pos.z).distance_to(q) < 14.0:
 		return false
 	# A clear start (F 2026-12-14, build 21): nor in the lane behind a standing player's car.
@@ -1863,6 +1898,7 @@ var _spawn_generation := 0
 
 ## Puts a driver on a lane and clears transient state so a pooled driver starts fresh.
 func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, relocating := false) -> void:
+	_lane_moves.detach(d)
 	_committed_cuts.erase(d)
 	d.cut_reversing = false
 	d.cut_wait = 0.0
@@ -1973,6 +2009,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 
 
 func _release(d: Driver) -> void:
+	_lane_moves.detach(d)
 	_committed_cuts.erase(d)
 	_reset_cut_refusals(d)
 	if d.manner_profile:
@@ -2079,6 +2116,8 @@ func teleport(d: Driver, e: int, lane: int, s: float) -> void:
 ## A resend in the same police chase carries on paying delay and finishing a turn-back.
 func race_to(d: Driver, finish: int, dist: PackedFloat32Array, plan = null, same_chase := false,
 		finish_zone := Vector4.ZERO) -> void:
+	if d.move_reservation >= 0 or d.move_request >= 0:
+		_lane_moves.interrupt(self, d)
 	if not same_chase or d.finish != finish:
 		d.edge_visits.clear()
 	if not same_chase:
@@ -2113,11 +2152,15 @@ func reroute(d: Driver, dist: PackedFloat32Array, reconsider := false) -> void:
 	if not d.route.is_empty():
 		d.route = dist
 		if reconsider and d.back == BACK_NONE and not d.in_conn:
+			if d.move_reservation >= 0 or d.move_request >= 0:
+				_lane_moves.interrupt(self, d)
 			_choose_next(d)
 
 
 ## Returns a racer to traffic and drops its avoidance state so normal yielding resumes.
 func stop_racing(d: Driver) -> void:
+	if d.move_reservation >= 0 or d.move_request >= 0:
+		_lane_moves.interrupt(self, d)
 	d.route = PackedFloat32Array()
 	d.finish = -1
 	d.finish_zone = Vector4.ZERO
@@ -2152,6 +2195,8 @@ func stop_racing(d: Driver) -> void:
 func turn_next(d: Driver, f: int) -> bool:
 	if not d.active or d.in_conn or f < 0 or not f in graph.node_out[graph.e_b[d.edge]]:
 		return false
+	if d.move_reservation >= 0 or d.move_request >= 0:
+		_lane_moves.interrupt(self, d)
 	var e := d.edge
 	d.next_edge = f
 	d.next_lane = graph.next_lane(e, d.lane, f)
@@ -2302,6 +2347,7 @@ func add_police(e: int, lane: int, s: float, shape := 0) -> Driver:
 ## never driven and keeps its body near the player (it is solid). It leaves every lane, or with
 ## `block_lane` (a lane of e) stands in that one at s, so the traffic there stops behind it.
 func park(d: Driver, e: int, s: float, at: Vector3, yaw: float, block_lane := -1) -> void:
+	_lane_moves.detach(d)
 	if d.obstruction_reason != Manners.Obstruction.NONE:
 		Manners.clear_obstruction(d)
 	if d.manner_profile:
@@ -2330,6 +2376,8 @@ func park(d: Driver, e: int, s: float, at: Vector3, yaw: float, block_lane := -1
 	d.park_yaw = yaw
 	d.clip = 1.0
 	d.visible = on_screen(d.pos, d.size.y)
+	d.near_occupant = _lane_moves.add_near(d)
+	update_near_occupant(d.near_occupant, at, Vector3.ZERO, yaw, Vector2(d.length, d.size.x))
 
 
 ## The crash scenes (crash_scenes.gd): a traffic car of shape `shape` (models.gd TRAFFIC[kind],
@@ -2375,7 +2423,32 @@ func lane_free(e: int, lane: int, s0: float, s1: float, room: float) -> bool:
 		var ls: float = (o as Driver).ls
 		if ls > s0 - room and ls < s1 + room:
 			return false
-	return true
+	return _lane_moves.claims_clear(e, lane, lane, Vector2(s0 - room, s1 + room))
+
+
+## An off-rail actor owns a handle for its lifetime and supplies its live footprint
+## before the traffic step. Dimensions are longitudinal length and lateral width.
+func add_near_occupant(at: Vector3, velocity: Vector3, yaw: float, size: Vector2) -> int:
+	var slot := _lane_moves.add_near()
+	update_near_occupant(slot, at, velocity, yaw, size)
+	return slot
+
+
+func update_near_occupant(slot: int, at: Vector3, velocity: Vector3, yaw: float, size: Vector2) -> void:
+	_lane_moves.update_near(slot, at, velocity, yaw, size)
+
+
+func remove_near_occupant(slot: int) -> void:
+	_lane_moves.drop_near(slot)
+
+
+## A read-only look for other driving policies. The caller supplies its prospective
+## offset and travel time. It keeps ownership of its lane filtering and movement.
+func lateral_occupancy_clear(d: Driver, lane: int, to: float, horizon: float, include_player := true) -> bool:
+	var half := d.length * 0.5 + Manners.LaneMoves.BODY
+	var span := Vector2(d.s - half, d.s + d.v * horizon + half)
+	return _lane_moves.claims_clear(d.edge, d.lane, lane, span, d) \
+			and _lane_moves.non_lane_clear(self, d, to, 0.0, horizon, horizon, include_player)
 
 
 ## Loop 3g-1: a parked police car pulls out onto lane (e, lane) at s, the traffic's way.
@@ -2420,24 +2493,25 @@ func _give_way_to_sirens() -> void:
 
 
 ## Loop 3g-1: moves to lane `k` of its road if it is free alongside (giving way).
-func _change_lane_to(d: Driver, k: int) -> void:
+func _change_lane_to(d: Driver, k: int, reason := Manners.MoveReason.SIREN) -> void:
 	if steady_buses and d.kind == Kind.BUS and not d.lights:
 		return
 	var e := d.edge
-	if graph.e_s1[e] - d.s < 18.0 or _line_busy(d):
+	if k == d.lane or d.in_conn or graph.e_s1[e] - d.s < 18.0 or _line_busy(d):
+		return
+	if Manners.LaneMoves.uses_lane_reservation(self, d):
+		var lead := 0.0 if reason == Manners.MoveReason.SIREN else Manners.LaneMoves.LEAD
+		_lane_moves.request(self, d, reason, k, 0.0, 18.0, lead)
+		return
+	if not Manners.known_kind(d.kind) or d.move_state != Manners.Move.IDLE:
 		return
 	for o in _lane_cars[graph.e_lane0[e] + k]:
 		if o != d and absf(o.ls - d.ls) < (o.length + d.length) * 0.5 + 3.0:
 			return
-	if d.obstruction_reason != Manners.Obstruction.NONE:
-		Manners.clear_obstruction(d)
-	d.lane = k
-	_register(d, graph.e_lane0[e] + k)
-	d.off_target = graph.lane_offset(e, k)
-	Manners.note_lane_mover(self, d)
-	_choose_next(d)
-	if census_lane_change.is_valid():
-		census_lane_change.call(d, true)
+	var target := graph.lane_offset(e, k)
+	if lateral_occupancy_clear(d, k, target, absf(d.off - target) / TOWN_LANE_SPEED):
+		d.off_target = target
+		_commit_lane(d, k, reason == Manners.MoveReason.SIREN)
 
 
 ## Loop 3g-1: gap to the first stop line ahead showing red or amber, whatever the driver runs.
@@ -2669,6 +2743,8 @@ func _exit_tree() -> void:
 
 
 func _enter_edge(d: Driver, e: int, lane: int, s: float, replacing := false) -> void:
+	if d.move_request >= 0 or d.move_reservation >= 0 or d.near_occupant >= 0:
+		_lane_moves.detach(d)
 	if d.obstruction_reason != Manners.Obstruction.NONE:
 		Manners.clear_obstruction(d)
 	var boundary_back := d.edge_wait >= 0.0 and (d.back == BACK_CURVE or d.back == BACK_UTURN)
@@ -2941,9 +3017,46 @@ func _choose_way(d: Driver, road_only := false) -> void:
 					break
 		elif rev >= 0 and not d.edge_exits.has(rev):
 			best = rev
+	_bind_next_lane(d, best)
+	if best < 0:
+		return
+	var turn := absf(here.angle_to(graph.direction(best, graph.e_s0[best])))
+	var hairpin := best != rev and turn > RACE_HAIRPIN and d.race_accel > 0.0 \
+			and not d.route.is_empty() and (not (d.chase or d.crazy > 0) or d.plan != null)
+	if not hairpin and d.race_accel > 0.0 and best != rev and not d.route.is_empty() and d.crazy == 0:
+		if d.race_mistake > 0.0 and turn > 0.6 \
+				and (d.race_rng != null or Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z).length() < MISTAKE_NEAR) \
+				and _race_roll(d) < d.race_mistake:
+			# Human rivals: too fast into this one; out wide on the far side (_enter_edge).
+			d.v_turn *= MISTAKE_FAST
+			d.mistake_side = _outside(e, best)
+	if d.crazy > 0 and best != rev and not hairpin:
+		if d.race_mistake > 0.0 and turn > 0.6 and Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z).length() < MISTAKE_NEAR \
+				and _crazy_rng.randf() < d.race_mistake:
+			d.v_turn *= MISTAKE_FAST
+			d.mistake_side = _outside(e, best)
+	if snow > 0.0 and best != rev and turn > 0.6 and d.mistake_side == 0.0 and _town_car(d, racing_mode(d)) \
+			and _snow_rng.randf() < SNOW_SLIP * snow:
+		d.mistake_side = _outside(e, best)
+		d.snow_slip = true
+	# Scripted routes may risk a red. Buses and wedding cars keep to the lights.
+	d.run_red = not d.route.is_empty() and (d.kind != Kind.BUS or d.lights) and d.dress != DRESS_WEDDING \
+			and (d.race_top > 0.0 or _rng.randf() < 0.6)
+	if d.crazy > 0:
+		d.run_red = _crazy_rng.randf() < CRAZY_RED[d.crazy]
+
+
+## Rebuild the lane and connector for an already chosen road. A lateral move uses
+## this without rolling the route, corner errors or red-light permission again.
+func _bind_next_lane(d: Driver, best: int) -> void:
 	if best < 0:
 		d.next_edge = -1
 		d.next_reg = -1
+		return
+	var e := d.edge
+	var rev := graph.e_reverse[e]
+	if d.on_cut:
+		_bind_cut_lane(d, e, best)
 		return
 	d.next_edge = best
 	# (A racer on a line goes straight on into the lane ahead of its own: race_line.gd `lane_on`.)
@@ -2952,7 +3065,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 	d.conn_len = LaneGraph.bezier_length(d.conn)
 	d.conn_y0 = graph.height(e, graph.e_s1[e])
 	d.conn_y1 = graph.height(best, graph.e_s0[best])
-	var turn := absf(here.angle_to(graph.direction(best, graph.e_s0[best])))
+	var turn := absf(graph.direction(e, graph.e_s1[e]).angle_to(graph.direction(best, graph.e_s0[best])))
 	d.v_turn = UTURN_SPEED if best == rev else lerpf(16.0, 5.5, clampf(turn / 1.6, 0.0, 1.0))
 	d.conn_pace = 1.0
 	var arc := d.conn_len
@@ -2971,35 +3084,11 @@ func _choose_way(d: Driver, road_only := false) -> void:
 		# Effort works on grip too: behind, it takes the corners harder (F: "catch up by driving
 		# better, not by a speed boost").
 		d.v_turn = race_turn_speed(arc, turn, d.race_lat * clampf(d.race_corner, GRIP_EFFORT_LEAST, GRIP_EFFORT_MOST))
-		if d.race_mistake > 0.0 and turn > 0.6 \
-				and (d.race_rng != null or Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z).length() < MISTAKE_NEAR) \
-				and _race_roll(d) < d.race_mistake:
-			# Human rivals: too fast into this one; out wide on the far side (_enter_edge).
-			d.v_turn *= MISTAKE_FAST
-			d.mistake_side = _outside(e, best)
 	if d.crazy > 0 and best != rev and not hairpin:
 		# Crazy drivers: racer corners, and the Pasatini now and then too fast into one (seen). (The
 		# curve as it is without a plan, `arc` is its length; with one, the arc a car can turn.)
 		d.v_turn = race_turn_speed(arc, turn, d.race_lat)
-		if d.race_mistake > 0.0 and turn > 0.6 and Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z).length() < MISTAKE_NEAR \
-				and _crazy_rng.randf() < d.race_mistake:
-			d.v_turn *= MISTAKE_FAST
-			d.mistake_side = _outside(e, best)
-	if snow > 0.0 and best != rev and turn > 0.6 and d.mistake_side == 0.0 and _town_car(d, racing_mode(d)) \
-			and _snow_rng.randf() < SNOW_SLIP * snow:
-		# Snow: a town car will slide wide out of this corner (the mistake's slide), if the player
-		# sees it as it comes out (checked then: `snow_slip`).
-		d.mistake_side = _outside(e, best)
-		d.snow_slip = true
 	d.next_reg = graph.e_lane0[best] + d.next_lane
-	# A racing rival chances some reds.
-	# The night-buses loop: a bus on a route (to a stop, the race to the Palm) never does.
-	# (Road life stage 3: the fire engine, a BUS with its lights on, does.)
-	# (Road life 2026-11-26: a wedding convoy's car keeps to the lights, its column re-forms after.)
-	d.run_red = not d.route.is_empty() and (d.kind != Kind.BUS or d.lights) and d.dress != DRESS_WEDDING \
-			and (d.race_top > 0.0 or _rng.randf() < 0.6)
-	if d.crazy > 0:
-		d.run_red = _crazy_rng.randf() < CRAZY_RED[d.crazy]  # crazy drivers: a fresh red now and then
 
 
 ## Racer mode: the speed (m/s) a racer takes a junction curve of `length` m turning `turn` rad at
@@ -3018,6 +3107,18 @@ static func race_turn_length(length: float, turn: float) -> float:
 ## Human rivals: takes the shortcut from the junction ahead (the end of edge e) that joins edge g
 ## (chosen by its plan, or by `best_cut` on the metres). Sets up the curve like _choose_next.
 func _cut_to(d: Driver, e: int, g: int) -> void:
+	_bind_cut_lane(d, e, g)
+	d.run_red = true
+	d.on_cut = true
+	if d.cut_edge != e:
+		d.cut_edge = e
+		d.cuts_taken += 1
+		if RaceCuts.is_link(d.conn):
+			d.links_taken += 1
+
+
+## The shortcut selected by the racer can also be rebound without a new route decision.
+func _bind_cut_lane(d: Driver, e: int, g: int) -> void:
 	d.next_edge = g
 	d.next_lane = mini(d.lane, graph.e_lanes[g] - 1)
 	d.conn = cut_curve(e, d.lane, g)
@@ -3038,13 +3139,6 @@ func _cut_to(d: Driver, e: int, g: int) -> void:
 		var turn := maxf(absf(graph.direction(e, graph.e_s1[e]).angle_to(chord)), absf(chord.angle_to(graph.direction(g, graph.e_s0[g]))))
 		d.v_turn = minf(CUT_TOP, race_turn_speed(d.conn_len, turn * 2.0, d.race_lat))
 	d.next_reg = graph.e_lane0[g] + d.next_lane
-	d.run_red = true
-	d.on_cut = true
-	if d.cut_edge != e:
-		d.cut_edge = e
-		d.cuts_taken += 1
-		if RaceCuts.is_link(d.conn):
-			d.links_taken += 1
 
 
 ## Step 5b: racer d, with a wrong-way hop ahead (`on_cut`, a link that drives against a one-way
@@ -3686,6 +3780,28 @@ func _drive(d: Driver, dt: float) -> void:
 						if manners:
 							physical_lead = o
 							physical_gap = g
+			if _lane_moves.owner_count > 0:
+				var mover := _lane_moves.physical_lead(self, d, lane_id, gap)
+				if mover != null:
+					gap = mover.s - d.ls - (mover.length + d.length) * 0.5
+					lead_v = mover.v
+					lead_parked = false
+					if watch_lead:
+						lead = mover
+					if manners:
+						physical_lead = mover
+						physical_gap = gap
+			if d.move_state == Manners.Move.MOVING and d.move_source_held and d.lane == d.move_to_lane:
+				# There is still car in the source lane, so its lead also sets the speed.
+				for o: Driver in _lane_cars[graph.e_lane0[e] + d.move_from_lane]:
+					var room := o.ls - d.ls - (o.length + d.length) * 0.5
+					if o.ls > d.ls and room < gap:
+						gap = room
+						lead_v = o.v
+						lead_parked = o.parked
+						lead = o
+						physical_lead = o
+						physical_gap = room
 		if not d.ghost and d.cross_ignore <= 0.0:
 			# ... and any car sees a racer that is out of its lane, or stands, by where it is
 			# (and waits for it no longer than for a crossing car: `cross_wait`).
@@ -3852,13 +3968,13 @@ func _drive(d: Driver, dt: float) -> void:
 		_race_overtake(d, leader_gap, player_gap, dt)
 		if d.race_block > 0.0:
 			_race_block(d, dt)
-	elif not d.route.is_empty() and d.halt_e < 0:
+	elif not d.route.is_empty() and d.halt_e < 0 and Manners.known_kind(d.kind):
 		_overtake(d, leader_gap, dt)
 	elif not manners and not d.ghost and d.v >= 0.5 and player_gap < 30.0 and player_gap <= gap + 0.01 \
 			and Vector2(player_vel.x, player_vel.z).length_squared() < STANDING_V * STANDING_V:
 		# A clear start (F 2026-12-14): rolling up to the player's standing car, it moves over
 		# while it still rolls, as a driver does on seeing a parked car, not after a stop behind it.
-		_change_lane(d, 14.0)
+		_change_lane(d, 14.0, 18.0, Manners.LaneMoves.ROLLING_LEAD)
 	elif not manners and not d.ghost and player_gap < 10.0 and player_gap <= gap + 0.01 and d.v < 0.5:
 		# The player's car stands in the lane: go round it when the next lane is free.
 		var was := d.blocked
@@ -3866,14 +3982,14 @@ func _drive(d: Driver, dt: float) -> void:
 		# Held up for 2 s, and every 10 s after that: the driver loses patience.
 		if floori((d.blocked + 8.0) / 10.0) != floori((was + 8.0) / 10.0) and d.kind != Kind.POLICE:
 			blocked_by_player.emit(d)
-		if d.blocked > 2.5 and _change_lane(d, 14.0 if d.blocked < 6.0 else 9.0):  # less choosy after a while
-			d.blocked = 0.0
+		if d.blocked > 2.5:  # less choosy after a while
+			_change_lane(d, 14.0 if d.blocked < 6.0 else 9.0)
 	elif not manners and not d.ghost and lead_parked and leader_gap < PARKED_LOOK and leader_gap <= gap + 0.01 and d.v < 0.5:
 		# The crash scenes: a wreck or the scene's car stands in the lane: queue, then go round it
 		# when the next lane has room (every waiting car in turn, PARKED_WAIT s after it stopped).
 		d.blocked += dt
-		if d.blocked > PARKED_WAIT and _change_lane(d, 12.0):
-			d.blocked = 0.0
+		if d.blocked > PARKED_WAIT:
+			_change_lane(d, 12.0)
 	if d.yield_t > 0.0 and d.route.is_empty() and not d.in_conn and not recovering and d.lane < graph.e_lanes[e] - 1:
 		# Loop 3g-1: over to the kerb lane for the police car behind.
 		_change_lane_to(d, graph.e_lanes[e] - 1)
@@ -3898,9 +4014,14 @@ func _drive(d: Driver, dt: float) -> void:
 			d.off = _side_step(d, d.off, _side_room(d, lat, side_to), dt)
 			d.swerve_now = d.off - to if d.pass_t <= 0.0 and d.block_t <= 0.0 and (d.swerve != 0.0 or d.swerve_now != 0.0) else 0.0
 		else:
-			d.off = move_toward(d.off, to, (4.0 if racer else TOWN_LANE_SPEED) * dt)
+			if not d.move_blocked:
+				d.off = move_toward(d.off, to, (4.0 if racer else TOWN_LANE_SPEED) * dt)
 			if d.line == null:
 				d.off_v = 0.0  # (on its line through a junction it moves over by `line_dyn`)
+	if d.move_state == Manners.Move.MOVING and d.lane == d.move_from_lane:
+		var centre := (d.move_from_off + d.move_to_off) * 0.5
+		if (d.off >= centre if d.move_to_off > d.move_from_off else d.off <= centre):
+			_commit_lane(d, d.move_to_lane, d.move_reason == Manners.MoveReason.SIREN)
 	if d.held or d.stun > 0.0 or d.arrived:
 		gap = minf(gap, 0.0)
 		lead_v = 0.0
@@ -3926,6 +4047,8 @@ func _drive(d: Driver, dt: float) -> void:
 		a -= (amax if racer else ACCEL) * q * q
 	if dazed or recovering:
 		a = minf(a, -DAZE_DECEL)
+	if d.move_blocked:
+		a = minf(a, -8.0)
 	if d.back == BACK_STOP:
 		# Turning back: on the brakes from where it saw the block, and round where it stops.
 		a = minf(a, -(d.race_brake if d.race_brake > 0.0 else RACE_DECEL * 0.7) * d.race_boost)
@@ -4037,6 +4160,10 @@ func _drive(d: Driver, dt: float) -> void:
 		else:
 			d.ls = end_s - (d.conn_len - d.cu)
 	else:
+		if d.move_state == Manners.Move.SIGNAL or d.move_state == Manners.Move.MOVING:
+			# The owner stays inside its approved sweep through the signal and crossing.
+			var nose := Vector2(d.length, d.size.x).length() * 0.5 + Manners.LaneMoves.BODY
+			along = minf(along, maxf(0.0, d.move_span.y - nose - d.s))
 		# Evaluate the final trajectory after lane changes, once per frame even at commitment.
 		if d.on_cut and not d.ghost and d.next_edge >= 0 and d.conn.size() == 4:
 			var left := maxf(graph.e_s1[e] - d.s, 0.0)
@@ -4065,6 +4192,8 @@ func _drive(d: Driver, dt: float) -> void:
 				return
 		if d.s >= graph.e_s1[e]:
 			if d.next_edge >= 0:
+				if d.move_reservation >= 0 or d.move_request >= 0:
+					_lane_moves.detach(d)
 				_line_settle(d)
 				d.in_conn = true
 				if d.on_cut and not d.ghost and d.conn.size() == 4:
@@ -4078,6 +4207,8 @@ func _drive(d: Driver, dt: float) -> void:
 		else:
 			d.ls = d.s
 	_place(d)
+	if d.move_state == Manners.Move.MOVING or d.move_state == Manners.Move.RECOVER:
+		_lane_moves.placed(self, d)
 
 
 ## Retry off-screen landings at a bounded rate and turn back physically if the hold persists.
@@ -5009,8 +5140,19 @@ func _pass_start(d: Driver, tight: bool) -> bool:
 		return false
 	if not _pass_plan(d, tight) or not _oncoming_clear(d, _pp_x, _pp_t, PASS_MARGIN * d.race_dare):
 		return false
+	var pass_off := graph.lane_offset(e, 0) - graph.e_lw[e] * 0.9
+	if _lane_moves.owner_count > 0:
+		var rev := graph.e_reverse[e]
+		var end := graph.e_len[e] - d.s
+		var margin := d.length * 0.5 + PASS_MARGIN
+		if not _lane_moves.claims_clear(e, 0, 0, Vector2(d.s - margin, d.s + _pp_x + margin), d) \
+				or not _lane_moves.claims_clear(rev, 0, 0, Vector2(end - _pp_x - margin, end + margin), d):
+			return false
+	if _lane_moves.has_near_occupants() and not _lane_moves.non_lane_clear(self, d, pass_off,
+			0.0, absf(d.off - pass_off) / SIDE_SPEED, _pp_t + RACE_PASS_BACK, false):
+		return false
 	d.pass_t = _pp_t
-	d.pass_off = graph.lane_offset(e, 0) - graph.e_lw[e] * 0.9
+	d.pass_off = pass_off
 	d.pass_tight = tight
 	d.pass_by = false
 	d.pass_back = false
@@ -5101,16 +5243,20 @@ func _pass_lanes(e: int, rev: int, s: float, out: float) -> PackedByteArray:
 
 ## Moves to the neighbouring lane with the most room ahead (more than `room`
 ## metres, nobody alongside), if the road has one. The car slides across.
-func _change_lane(d: Driver, room_needed: float, near := 18.0) -> bool:
+func _change_lane(d: Driver, room_needed: float, near := 18.0, lead := Manners.LaneMoves.LEAD) -> bool:
 	if steady_buses and d.kind == Kind.BUS and not d.lights:
 		return false
 	var e := d.edge
 	if d.in_conn or graph.e_s1[e] - d.s < near or _line_busy(d):
 		return false
+	if Manners.LaneMoves.uses_lane_reservation(self, d):
+		return _lane_moves.request(self, d, Manners.MoveReason.BLOCKED, -1, room_needed, near, lead)
+	if not Manners.known_kind(d.kind) or d.move_state != Manners.Move.IDLE:
+		return false
 	var best := -1
 	var best_room := room_needed
-	for k in [d.lane - 1, d.lane + 1]:
-		if k < 0 or k >= graph.e_lanes[e]:
+	for k in range(maxi(d.lane - 1, 0), mini(d.lane + 1, graph.e_lanes[e] - 1) + 1):
+		if k == d.lane:
 			continue
 		var room := 60.0
 		for o in _lane_cars[graph.e_lane0[e] + k]:
@@ -5128,22 +5274,38 @@ func _change_lane(d: Driver, room_needed: float, near := 18.0) -> bool:
 					room = minf(room, al - (PLAYER_LONG + d.length) * 0.5)
 					if Vector2(player_vel.x, player_vel.z).length_squared() < STANDING_V * STANDING_V and al < BEHIND_CLEAR:
 						room = 0.0  # nor into the lane of a standing car not far ahead
-		if room > best_room:
+		var off := graph.lane_offset(e, k)
+		if room > best_room and lateral_occupancy_clear(d, k, off, absf(d.off - off) / TOWN_LANE_SPEED, false):
 			best_room = room
 			best = k
 	if best < 0:
 		return false
+	d.off_target = graph.lane_offset(e, best)
+	_commit_lane(d, best, false)
+	return true
+
+
+## Both policies keep the chosen road. The reservation calls this at centre crossing.
+func _commit_lane(d: Driver, lane: int, siren: bool) -> void:
+	var chosen_exit := d.next_edge
+	var chosen_turn_speed := d.v_turn
 	if d.obstruction_reason != Manners.Obstruction.NONE:
 		Manners.clear_obstruction(d)
-	d.lane = best
-	if not d.ghost:
-		_register(d, graph.e_lane0[e] + best)
-	d.off_target = graph.lane_offset(e, best)
-	Manners.note_lane_mover(self, d)
-	_choose_next(d)
+	else:
+		d.blocked = 0.0
+	d.lane = lane
+	_register(d, graph.e_lane0[d.edge] + lane)
+	if d.move_reservation < 0:
+		Manners.note_lane_mover(self, d)
+	_bind_next_lane(d, chosen_exit)
+	if racing_mode(d) and not d.on_cut:
+		d.v_turn = chosen_turn_speed
+	if lined(d) and not d.cut_pending:
+		_line_build(d)
+	if d.next_edge != chosen_exit:
+		route_rerolls_from_lane_change += 1
 	if census_lane_change.is_valid():
-		census_lane_change.call(d, false)
-	return true
+		census_lane_change.call(d, siren)
 
 
 # --- turning back at a blocked street (BACK_* above) ---------------------------------------------
@@ -5770,6 +5932,12 @@ func _place(d: Driver) -> void:
 	# (Round the player's car at a standstill it edges sideways: its nose stays where it points.)
 	if moved.length_squared() > 0.000001 and not (d.shoulder != 0.0 and d.v < 1.0):
 		d.yaw = lerp_angle(d.yaw, atan2(-moved.x, -moved.y), 0.35)
+	if d.move_state == Manners.Move.MOVING or d.move_state == Manners.Move.RECOVER:
+		var fwd := graph.direction(e, d.s)
+		var road_yaw := atan2(-fwd.x, -fwd.y)
+		if d.off == d.off_target:
+			d.yaw = lerp_angle(d.yaw, road_yaw, 0.35)
+		d.yaw = road_yaw + clampf(angle_difference(road_yaw, d.yaw), -Manners.LaneMoves.YAW, Manners.LaneMoves.YAW)
 	d.pos = Vector3(p.x, y, p.y)
 	if not d.ghost:
 		d.visible = on_screen(d.pos, d.size.y)
@@ -6315,6 +6483,8 @@ func add_fire_engine(e: int, lane: int, s: float) -> Driver:
 ## edge's end), pulled `pull` m towards the kerb, for `wait` s (INF: until let_go). It keeps out
 ## of the band's thinning while on its way (persistent) and runs no reds.
 func send_to_stop(d: Driver, e: int, s: float, dist: PackedFloat32Array, wait: float, pull: float) -> void:
+	if d.move_reservation >= 0 or d.move_request >= 0:
+		_lane_moves.interrupt(self, d)
 	d.halt_e = e
 	d.halt_s = s
 	d.halt_wait = wait
@@ -6367,7 +6537,7 @@ func _halt_gap(d: Driver, dt: float) -> float:
 	var g := INF
 	if not d.in_conn and e == d.halt_e:
 		if d.lane < graph.e_lanes[e] - 1:
-			_change_lane_to(d, graph.e_lanes[e] - 1)
+			_change_lane_to(d, graph.e_lanes[e] - 1, Manners.MoveReason.BUS_STOP)
 		g = d.halt_s - (d.s + d.length * 0.5)
 	elif d.next_edge == d.halt_e and d.next_edge >= 0:
 		# The stop is just past the junction ahead (a short edge): look through it.
@@ -6380,6 +6550,8 @@ func _halt_gap(d: Driver, dt: float) -> float:
 		let_go(d)
 		return INF
 	if not d.in_conn and e == d.halt_e and d.lane < graph.e_lanes[e] - 1 and g < BUS_LANE_LAST:
+		if d.move_state == Manners.Move.SIGNAL or d.move_state == Manners.Move.MOVING:
+			return maxf(g + MIN_GAP, 0.0)
 		# F 2026-12-17 (buses "stand in the middle of the road"): the kerb lane was never free
 		# alongside, and a bus does not stand in an inner lane of a street, blocking it: it drives on.
 		let_go(d)

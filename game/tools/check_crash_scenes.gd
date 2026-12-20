@@ -696,8 +696,14 @@ func _check_startup(map: Node3D) -> void:
 func _check_traffic(map: Node3D, digest: PackedStringArray) -> void:
 	var made := _road(map)
 	var g: LaneGraph = made[0]
-	var traffic: Node3D = made[1]
+	var traffic: Traffic = made[1]
+	var cam: Camera3D = made[2]
 	await process_frame
+	var focus := Vector3(500.0, 0.0, 0.0)
+	cam.size = 120.0
+	cam.global_transform = Transform3D(Basis.IDENTITY, focus + Vector3(0.0, 90.0, 65.0)).looking_at(focus, Vector3.UP)
+	traffic.player_pos = focus + Vector3(0.0, 0.0, 14.0)
+	traffic.player_on_road = true
 	var cs := _scenes(g, traffic, map)
 	cs.setup(5)
 	var cars0: int = traffic.get("_counts")[0]
@@ -711,15 +717,10 @@ func _check_traffic(map: Node3D, digest: PackedStringArray) -> void:
 			wrecks.append(traffic.add_parked_car(0, s, c[1], c[2], 1, 0, Color.RED))
 	cs.scene = {"e": 0, "lane": 1, "s0": 500.0, "mid": lay["mid"], "drivers": wrecks, "people": lay["people"],
 			"age": 0.0, "life": 100.0, "talk": 1.0, "turn": 0, "street": "Testowa"}
-	# Six cars in the kerb lane behind it, 25 m apart, driving on (node drivers: they come back in
-	# at the start when they leave the far end).
-	var cars: Array = []
+	# Six town cars in the kerb lane behind it, 25 m apart.
+	var cars: Array[Traffic.Driver] = []
 	for i in 6:
-		var n := Node3D.new()
-		root.add_child(n)
-		var d = traffic.add_node_driver(n, Vector3(1.8, 1.5, 4.4), 0, 1, 330.0 + i * 25.0)
-		d.speed_factor = 1.0
-		cars.append(d)
+		cars.append(traffic.add_car(0, 1, 330.0 + i * 25.0, 0, Color.WHITE))
 	var passed := {}
 	var inside := 0
 	var lane_changes := 0
@@ -748,8 +749,8 @@ func _check_traffic(map: Node3D, digest: PackedStringArray) -> void:
 		problems.append("traffic: %d lane changes for %d cars" % [lane_changes, cars.size()])
 	cs.clear()
 	var cars1: int = traffic.get("_counts")[0]
-	if cars1 != cars0:
-		problems.append("traffic: %d cars in the pool's count after clear() (was %d)" % [cars1, cars0])
+	if cars1 != cars0 + cars.size():
+		problems.append("traffic: %d cars in the pool's count after clear() (expected %d)" % [cars1, cars0 + cars.size()])
 	for w in wrecks:
 		if w.active:
 			problems.append("traffic: a wreck still out after clear()")

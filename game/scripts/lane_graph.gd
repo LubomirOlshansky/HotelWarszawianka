@@ -781,6 +781,16 @@ func lane_allows(e: int, k: int, f: int) -> bool:
 
 # --- road rules -------------------------------------------------------------------
 
+## Traffic can defer cold manoeuvre queries and build one nearby edge per frame.
+func road_rules_ready(e: int) -> bool:
+	return _move_first.is_empty() or _move_first[e] >= 0
+
+
+func warm_road_rules(e: int) -> void:
+	if not road_rules_ready(e):
+		_build_edge_road_rules(e)
+
+
 ## Whether this class can use a valid edge lane. An absent bus mask leaves access unrestricted.
 func lane_available_for(e: int, lane: int, vehicle_class: VehicleClass) -> bool:
 	if e < 0 or e >= e_lanes.size() or lane < 0 or lane >= e_lanes[e] or e_cf[e] != 0:
