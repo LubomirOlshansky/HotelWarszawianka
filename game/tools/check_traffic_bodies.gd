@@ -17,7 +17,8 @@ extends SceneTree
 ## Prints "check_traffic_bodies: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_traffic_bodies.gd [-- --verbose]
 
-const DevHarness := preload("res://scripts/dev_harness.gd")
+## The lineup layout lives in dev_harness.gd, loaded at run time (check_dev_flags: never preloaded).
+const HARNESS_PATH := "res://scripts/dev_harness.gd"
 const Traffic := preload("res://scripts/traffic.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Trams := preload("res://scripts/trams.gd")
@@ -303,7 +304,8 @@ func _check_accessories(detail: String, visible: Dictionary, cases: Array) -> vo
 func _check_lineup(rich: bool) -> void:
 	var old_detail := Models.rich_road
 	Models.rich_road = rich
-	var entries := DevHarness._lineup_layout()
+	var harness: GDScript = load(HARNESS_PATH)
+	var entries: Array = harness._lineup_layout()
 	var names := {}
 	for i in entries.size():
 		var entry: Array = entries[i]
@@ -321,7 +323,7 @@ func _check_lineup(rich: bool) -> void:
 		for name in ["taxi", "panel van", "bus", "solo bus, night sign"]:
 			for entry: Array in entries:
 				if entry[5] == name:
-					counts.append(DevHarness._triangles(entry[0]))
+					counts.append(harness._triangles(entry[0]))
 					break
 		print("other traffic body budgets, both levels: TAXI %d, VAN %d, BUS day %d, BUS night %d triangles" % counts)
 	Models.rich_road = old_detail
