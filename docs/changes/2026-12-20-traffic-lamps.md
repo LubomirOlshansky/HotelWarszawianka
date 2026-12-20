@@ -2,6 +2,10 @@
 
 - added: "Traffic lamp rendering for turn signals, hazards, brakes and headlight flashes (S5v)"
 
+## Decisions
+
+- ADR-0044
+
 ## Evidence
 
 S5v adds rendering requests to traffic drivers. `indicator` requests left, right or both. Each request starts lit and runs at 1.5 Hz on its own CPU phase. `brake_lamp` and `flash` represent the current illuminated state. S5b and S5c will decide when to request the lights.
