@@ -756,6 +756,9 @@ static func find_meets(g: LaneGraph, m: Node3D, org: Array) -> Array[Dictionary]
 		out.append(found)
 	if out.size() == MEETS.size():
 		out[1]["finish"] = _stadium_finish(g, m, out[1]["at"], out[0]["door"]["e"])
+		if (out[1]["finish"] as Dictionary).is_empty():
+			# The meet is offered only with a finish (`ready_to_offer`): say why it never rings.
+			push_warning("street_meet: no race finish on %s by the Ryszarda Siwca merge; the night meet is off" % FINISH_STREET)
 	return out
 
 
