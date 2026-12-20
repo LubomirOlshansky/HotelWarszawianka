@@ -494,7 +494,6 @@ slominskiego7.md
 sluzki_dom_generalny.md
 smolna38.md
 sobieski.md
-sobor_magdaleny.md
 socjologii.md
 solec_dom.md
 solec_residence.md
