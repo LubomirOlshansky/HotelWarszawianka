@@ -9,3 +9,6 @@
 
 ## Roadmap
 - added: "Praga: Sobór św. Marii Magdaleny gold refit (L3) and Targowa 74 railway directorate modelled"
+
+## Decisions
+- none: two landmarks' own models and the Targowa 74 site-parts row; `office_late` is one more row in the existing night-profile table, gold domes reuse `M_GOLD`.
