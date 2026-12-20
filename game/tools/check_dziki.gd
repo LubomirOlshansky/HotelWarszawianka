@@ -21,20 +21,17 @@ extends SceneTree
 const Rules := preload("res://scripts/dziki_rules.gd")
 const Dziki := preload("res://scripts/dziki.gd")
 const CityLife := preload("res://scripts/city_life.gd")
+const Fakes := preload("res://tools/fakes.gd")
 
 var problems: Array[String] = []
 var _summary := ""
 
 
 ## A flat map with no water and no decks.
-class FlatMap:
-	extends Node
+## The shared flat map, dry everywhere (map_builder's shore_distance: positive in the water).
+class FlatMap extends Fakes.FlatMap:
 	func shore_distance(_x: float, _z: float) -> float:
 		return -50.0
-	func ground_height(_x: float, _z: float) -> float:
-		return 0.0
-	func deck_height(_g: int, _x: float, _z: float, _lanes := false) -> float:
-		return 0.0
 
 
 func _initialize() -> void:
