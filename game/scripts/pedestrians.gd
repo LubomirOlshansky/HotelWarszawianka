@@ -184,6 +184,7 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 	traffic = traffic_node
 	if traffic != null and "walker_index" in traffic:
 		_walker_index = traffic.walker_index
+		_walker_index.add_publisher(_publish_now)
 	_rng.seed = 1611
 	var water: Array[PackedVector2Array] = []
 	for a in data.get("areas", []):
@@ -756,6 +757,19 @@ func _dive_walk(n: int, dt: float) -> void:
 	_buf[b + 3] = q.x
 	_buf[b + 7] = y
 	_buf[b + 11] = q.y
+
+
+## The people index's flip to wanted (walker_index.gd set_wanted): today's walkers where they
+## stand, before this frame's walk. Their step joins at the next _process (one frame unpredicted).
+func _publish_now() -> void:
+	_walker_index.clear(WalkerIndex.Layer.PAVEMENT)
+	_published = false
+	if _alive.size() < MAX or not is_visible_in_tree():
+		return
+	_published = true
+	for n in MAX:
+		if _alive[n] == 1:
+			_walker_index.add(WalkerIndex.Layer.PAVEMENT, _pos[n])
 
 
 func _process(dt: float) -> void:
