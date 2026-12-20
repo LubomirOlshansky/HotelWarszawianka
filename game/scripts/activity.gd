@@ -154,6 +154,12 @@ var commit_on_start := true
 var before_accept: Callable
 var _offered_phase := ""
 var _handoff_pending := ""
+## F 2026-12-20 playtest ("and maybe an option: all quests"): the handoff card's third button, WSZYSTKIE
+## ZADANIA, leaves the next chapter for later (like PÓŹNIEJ) and opens the quests list (`handoff_quests`,
+## story_quests.gd wires the phone's). `_handoff_card`: the chapter on the card up now ("" none).
+const HANDOFF_ALL := 2
+var handoff_quests: Callable
+var _handoff_card := ""
 var _first_story_run := false
 var replay_run := false
 var run_serial := 0
@@ -839,6 +845,7 @@ func handoff_offer(nid: String) -> Dictionary:
 		handoff_step(nid, "blocked")
 		return {"id": "", "line": handoff_unavailable(nid), "buttons": PackedStringArray(["OK"])}
 	_handoff_pending = nid
+	_handoff_card = nid
 	var close: Array = []
 	if QuestBook.StoryArc.number(nid) == QuestBook.StoryArc.number(run_story) + 1:
 		close = QuestBook.StoryArc.hook(run_story, "closing")
@@ -858,11 +865,12 @@ static func handoff_line(nid: String) -> Array:
 			QuestBook.words("how_" + str(c.get("vehicle", ""))), at])
 
 
-## The handoff's buttons: GRAJ n/6 and PÓŹNIEJ.
+## The handoff's buttons: GRAJ n/7, PÓŹNIEJ and WSZYSTKIE ZADANIA (HANDOFF_ALL).
 static func handoff_buttons(nid: String) -> PackedStringArray:
 	var play := QuestBook.fmt("handoff_play", [QuestBook.StoryArc.number(nid), QuestBook.StoryArc.ids().size()])
 	var later := QuestBook.words("handoff_later")
-	return PackedStringArray(["%s|%s" % play, "%s|%s" % later])
+	var all := QuestBook.words("handoff_all")
+	return PackedStringArray(["%s|%s" % play, "%s|%s" % later, "%s|%s" % all])
 
 
 ## The handoff card answered (`now`: GRAJ): the run ends done, then the next chapter starts or waits.
@@ -1134,7 +1142,11 @@ func card_pressed(index: int) -> void:
 			if _card_up:
 				_card_up = false
 				_hide_own_card()
+				var all := _handoff_card if index == HANDOFF_ALL else ""
+				_handoff_card = ""
 				_card_pressed(index)
+				if all != "" and handoff_quests.is_valid():
+					handoff_quests.call(all)
 
 
 ## The status line at the top while the run is on, in the activity's colour or in `tint`. `badge`:

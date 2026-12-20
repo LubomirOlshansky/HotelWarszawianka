@@ -381,6 +381,9 @@ func _attempt_log() -> void:
 	var offer := a.handoff_offer("chairs")
 	a.show_card(["Test", "Test"], ["", ""], offer.buttons)
 	a.hand_off("chairs", true)
+	# F 2026-12-20: PLAY opens the next friend's call card first; its TAKE starts the run.
+	_expect(b.phase == Activity.Phase.OFFER, "handoff PLAY opens the next friend's call card")
+	hud.press(0)
 	var steps := _rows(stats, "handoff")
 	_expect(steps.size() == 3 and steps[0].action == "shown" and steps[1].action == "play" and steps[2].action == "started"
 			and steps[2].next_run == _rows(stats, "run_commit").back().run, "handoff links the old and new run")
@@ -388,6 +391,14 @@ func _attempt_log() -> void:
 	a.start()
 	_expect(_rows(stats, "run_commit").back().source == "world" and not _rows(stats, "run_commit").back().deliberate,
 			"the next world trigger cannot inherit a phone tap")
+	# F 2026-12-20: the handoff's third button, WSZYSTKIE ZADANIA, opens the quests list at the next chapter.
+	var listed: Array[String] = []
+	a.handoff_quests = func(id: String) -> void: listed.append(id)
+	var all_offer := a.handoff_offer("chairs")
+	a.show_card(["Test", "Test"], ["", ""], all_offer.buttons)
+	hud.press(Activity.HANDOFF_ALL)
+	_expect(all_offer.buttons.size() == 3 and "ALL QUESTS" in str(all_offer.buttons[2]) and listed == ["chairs"],
+			"ALL QUESTS on the handoff opens the quests list at the next chapter (%s, %s)" % [all_offer.buttons, listed])
 	a.drop(true)
 	stories.free()
 	b.free()

@@ -3117,6 +3117,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.free_now = func() -> bool: return _free_block(true, true) == ""  # Walk-ups allow a ringing rescue and the opening guide.
 	stories.why_blocked = _free_block.bind(true, true)
 	stories.skip_to = _story_skip_to
+	stories.open_quests = func(id: String) -> void: (func() -> void: phone._open_quests(id)).call_deferred()
 	stories.wallet = wallet
 	if jobs != null: jobs.story_line = stories.receipt_line.bind(jobs)
 	if rides != null: rides.story_line = stories.receipt_line.bind(rides)
@@ -7177,12 +7178,16 @@ const FAR_MARGIN := 130.0
 ## so the old fixed half put it at the top edge from ~250 m (12 % from the top at 330 m).
 ## Build 20: 40 m (was 50): the helicopter's own 116 m start view, narrower than the 143 m this
 ## was set at, put it 30 % from the top at 65-70 m up.
-const AIM_LOW_TOP := 40.0
-const AIM_HIGH_FROM := 140.0
+## F 2026-12-20: 10 and 120 (were 40 and 140) with the closer 90 m start, which put the helicopter
+## 25 % from the top at 60-80 m up (check_heli_view.gd keeps it in 30-50 % at every zoom step).
+const AIM_LOW_TOP := 10.0
+const AIM_HIGH_FROM := 120.0
 const AIM_HIGH := 0.1
-## The view widens 0.8 m a metre over cruise height, never more than this (m): wider showed the
-## map's edge and the sky past it from mid-map.
-const HELI_WIDEN_MAX := 140.0
+## The view widens HELI_WIDEN_RATE m a metre over cruise height, never more than this (m): wider showed
+## the map's edge and the sky past it from mid-map. F 2026-12-20 playtest: 0.8 m a metre up to 140 m
+## flew a ~220 m view at 130 m up with a tiny helicopter; now 0.4 up to 70 m (~150 m there).
+const HELI_WIDEN_RATE := 0.4
+const HELI_WIDEN_MAX := 70.0
 
 
 static func heli_aim_share(above_ground: float) -> float:
@@ -7190,7 +7195,7 @@ static func heli_aim_share(above_ground: float) -> float:
 
 
 static func heli_widen(above_ground: float) -> float:
-	return minf(maxf(above_ground - Heli.CRUISE, 0.0) * 0.8, HELI_WIDEN_MAX)
+	return minf(maxf(above_ground - Heli.CRUISE, 0.0) * HELI_WIDEN_RATE, HELI_WIDEN_MAX)
 
 
 var _boat_look := Vector2.ZERO  ## boat_race.gd `look` this frame: (degrees lower, degrees of roll)

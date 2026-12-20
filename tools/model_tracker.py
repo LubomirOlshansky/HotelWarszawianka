@@ -7,6 +7,7 @@ Usage:
           [--bins=DIR] [--blocks] [--prs] [--only=a,b] [--text-packs] [--map=CENTRUM.json]
           (--map draws another map under the dots, such as one still in a pull request)
     python3 -I tools/model_tracker.py --guard[=DIR]    # exit 1 when the built site holds refs/, keys or home paths
+    python3 -I tools/model_tracker.py --shader         # compile the viewer's port of building.gdshader (glslang)
     any of them takes --sites=PATH (a list export_sites.gd --list wrote) instead of running Godot for it
 
 F (2026-12-03): "a centralized place: what we modelled, what we planned, the priority, to see the
@@ -907,7 +908,10 @@ def game_shader():
             continue
         out.append(ln)
     glsl = ('#define TIME uTime\n#define PI 3.14159265359\n#define TAU 6.28318530718\n' + NIGHT_UNIFORMS
-            + '\n'.join(vin) + '\nvec3 nW;\nvec3 ALBEDO;\nvec3 EMISSION;\nfloat ROUGHNESS;\nfloat SPECULAR;\nfloat METALLIC;\n'
+            + '\n'.join(vin) + '\nvec3 nW;\n'
+            # The game's world-normal varying is the viewer's nW everywhere, helper functions too (palace_night
+            # reads it outside fragment(), #1622: the viewer shader stopped compiling on 16 Dec).
+            + '#define world_n nW\nvec3 ALBEDO;\nvec3 EMISSION;\nfloat ROUGHNESS;\nfloat SPECULAR;\nfloat METALLIC;\n'
             + 'vec2 city_light_at(vec2 xz) { return vec2(0.0); }\n'
             + '\n'.join(out) + '\nvoid game_surface() {\n\tEMISSION = vec3(0.0);' + frag_body + '\n}\n')
     # Names Godot's shader language allows but GLSL ES reserves.
@@ -915,6 +919,16 @@ def game_shader():
                   r'double|class|union|enum|this|interface|external|template|cast|namespace|using|goto|typedef|sizeof|asm|'
                   r'inline|noinline|volatile|public|static|extern|superp|unsigned|subroutine)\b', r'\1_', glsl)
     return {'frag': re.sub(r'\n\s*\n', '\n', glsl), 'vout': '\n'.join(vout), 'vset': ' '.join(vset)}
+
+
+def viewer_html():
+    """tools/model_viewer.html with the ported building shader filled in (no Godot needed)."""
+    with open(os.path.join(ROOT, 'tools', 'model_viewer.html'), encoding='utf-8') as f:
+        html = f.read()
+    gs = game_shader()
+    for mark, text in (('/*GAME_SHADER*/', gs['frag']), ('/*GAME_VARYINGS*/', gs['vout']), ('/*GAME_VARYINGS_SET*/', gs['vset'])):
+        html = html.replace(mark, text.replace('\\', '\\\\').replace('`', ''))
+    return html
 
 
 def check_viewer_shader(html):
@@ -1059,11 +1073,7 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
         r['area'] = round(sum(sites[k]['w'] * sites[k]['d'] for k in r['keys'] if k in sites))
     with open(os.path.join(out_dir, 'data.json'), 'w', encoding='utf-8') as f:
         json.dump(payload, f, ensure_ascii=False, separators=(',', ':'))
-    with open(os.path.join(ROOT, 'tools', 'model_viewer.html'), encoding='utf-8') as f:
-        html = f.read()
-    gs = game_shader()
-    for mark, text in (('/*GAME_SHADER*/', gs['frag']), ('/*GAME_VARYINGS*/', gs['vout']), ('/*GAME_VARYINGS_SET*/', gs['vset'])):
-        html = html.replace(mark, text.replace('\\', '\\\\').replace('`', ''))
+    html = viewer_html()
     bad = check_viewer_shader(html)
     if bad:
         raise SystemExit('model_tracker: the viewer\'s port of building.gdshader does not compile as WebGL2:\n' + bad)
@@ -1091,6 +1101,15 @@ def main(argv):
             print('  ' + x)
         print('model_tracker guard: %s' % ('%d leak(s)' % len(leaks) if leaks else 'OK'))
         return 1 if leaks else 0
+    if 'shader' in opts:
+        # The viewer's shader port alone (no Godot, ~1 s): a building.gdshader edit the port cannot carry
+        # fails the pull request's quick job, not the nightly deploy days later (week review, 20 Dec).
+        bad = check_viewer_shader(viewer_html())
+        if bad is None:
+            print('viewer shader: SKIP (glslangValidator missing: apt-get install glslang-tools)')
+            return 1 if os.environ.get('CI') else 0
+        print('viewer shader: ' + ('FAIL\n' + bad if bad else 'OK (building.gdshader port compiles as WebGL2)'))
+        return 1 if bad else 0
     t = build(opts.get('sites'))
     text = write_md(t)
     probs = coverage(t)
