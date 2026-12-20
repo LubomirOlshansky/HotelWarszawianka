@@ -1311,6 +1311,11 @@ func _bench_frame() -> void:
 		var median := (_game_loop_usec[floori((n - 1.0) * 0.5)] + _game_loop_usec[floori(n * 0.5)]) * 0.5
 		var p95 := _game_loop_usec[ceili(n * 0.95) - 1]
 		print("probe game loop: %.3f ms median, %.3f ms p95" % [median / 1000.0, p95 / 1000.0])
+		if m.barrier_cull != null and not m.barrier_cull.spent_usec.is_empty():
+			var c := m.barrier_cull.spent_usec.duplicate()
+			c.sort()
+			print("probe barrier cull: %.0f µs median, %.0f µs p95 over %d tests (%d frames)" % [
+					c[c.size() / 2], c[ceili(c.size() * 0.95) - 1], c.size(), n])
 		print("probe view: %s" % _view_census())
 	m._write_bench_result(text)
 	print("bench audio peaks, mean / loudest dBFS (-200 = silent or no audio device): Master %.1f / %.1f · Music (radio) %.1f / %.1f · SFX %.1f / %.1f · Ambience %.1f / %.1f" % [

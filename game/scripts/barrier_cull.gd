@@ -3,7 +3,13 @@ extends RefCounted
 
 const META := &"barrier_bounds"
 const CELL_SIZE := 64.0
-const PLANE_TOLERANCE := 0.01
+## A camera that slid less than this since the last test keeps its answer (audit of #1753: the
+## per-frame cost); the planes are widened by the same amount so a skipped frame never hides a
+## batch that is in view (orthographic: a slide of d m moves each plane at most d m).
+const MOVE_SKIP := 1.0
+const PLANE_TOLERANCE := 0.01 + MOVE_SKIP
+## The cost of each update that ran a test, in µs (the last 600, for --probe).
+var spent_usec := PackedFloat32Array()
 
 
 ## Filled in the city build, including on the worker. Pack the parent and each occupied cell as
@@ -78,9 +84,11 @@ func update(camera: Camera3D) -> void:
 	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		show_all()
 		return
-	if not _dirty and _view_valid and camera == _camera and xf == _transform \
+	if not _dirty and _view_valid and camera == _camera and xf.basis == _transform.basis \
+			and xf.origin.distance_squared_to(_transform.origin) < MOVE_SKIP * MOVE_SKIP \
 			and projection == _projection and viewport_size == _viewport_size:
 		return
+	var t0 := Time.get_ticks_usec()
 	var planes := camera.get_frustum()
 	if planes.size() != 6:
 		show_all()
@@ -96,6 +104,9 @@ func update(camera: Camera3D) -> void:
 		abs_normals.append(plane.normal.abs())
 	for batch: GeometryInstance3D in _batches:
 		batch.visible = _intersects(_batches[batch], planes, abs_normals)
+	if spent_usec.size() >= 600:
+		spent_usec.remove_at(0)
+	spent_usec.append(float(Time.get_ticks_usec() - t0))
 
 
 func show_all() -> void:
