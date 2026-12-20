@@ -1145,6 +1145,7 @@ func _scripted() -> void:
 	_expect(ways.get("order") == "fired" and absf(_at(done, "order") - First10.ORDER_AT) < 0.3, "the replay's order at 15 s: %.1f" % _at(done, "order"))
 	var bad := First10.judge(done, ways)
 	_expect(bad.is_empty(), "the replay toy (no touch, the order scripted, RACE): %s" % [bad])
+	_expect(ways.get("garage") == "fired", "the replay toy (it earns) still gets the garage intro: %s" % ways.get("garage"))
 	var heli := Toy.new()
 	heli.input_at = 1.0
 	heli.heli_call_at = 100.0

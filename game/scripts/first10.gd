@@ -626,20 +626,20 @@ static func due(_now: float, f: Dictionary, done: Dictionary) -> Array[String]:
 
 
 ## [problems] for a run's triggers against WINDOWS: a beat missing, late, or fired before its window.
-## `due` (beat -> second): when a DUE_ON beat became due; the run was judged at `done["done"]`.
-static func judge(done: Dictionary, ways: Dictionary, due := {}) -> Array[String]:
+## `due_s` (beat -> second): when a DUE_ON beat became due; the run was judged at `done["done"]`.
+static func judge(done: Dictionary, ways: Dictionary, due_s := {}) -> Array[String]:
 	var out: Array[String] = []
 	var judged := float(done.get("done", INF))
 	for id: String in BEATS:
 		var w: Vector2 = WINDOWS[id]
 		var until := w.y
-		if DUE_ON.has(id) and due.has(id):
-			until = maxf(w.y, float(due[id]) + DUE_GRACE)
+		if DUE_ON.has(id) and due_s.has(id):
+			until = maxf(w.y, float(due_s[id]) + DUE_GRACE)
 		if not done.has(id):
 			if not DUE_ON.has(id):
 				out.append("%s never triggered (window %.0f-%.0f s)" % [id, w.x, w.y])
-			elif due.has(id) and judged >= float(due[id]) + DUE_GRACE:
-				out.append("%s never triggered (due at %.1f s: %s)" % [id, float(due[id]), DUE_ON[id]])
+			elif due_s.has(id) and judged >= float(due_s[id]) + DUE_GRACE:
+				out.append("%s never triggered (due at %.1f s: %s)" % [id, float(due_s[id]), DUE_ON[id]])
 			continue
 		var at := float(done[id])
 		if at > until + 0.5:
@@ -2243,7 +2243,7 @@ func _what_next_tick(f: Dictionary) -> void:
 	# Only this optional hint pass can inspect the live shop. Keep the guide's pacing gates.
 	if guide_on() and fired.has("choice") and not fired.has("garage") and garage != null:
 		f["garage_ready"] = not garage.recommendation().is_empty()
-		if f["garage_ready"] and not due_at.has("garage"):
+		if f["garage_ready"] and not due_at.has("garage") and not "garage" in f.get("steps", []):
 			due_at["garage"] = snappedf(t, 0.1)
 		if next_intro(t, f, fired) == "garage":
 			_fire("garage")
@@ -2452,6 +2452,11 @@ func _script(f: Dictionary) -> void:
 	if fired.has("done") and _done_t >= 0.0 and t > _done_t + 1.0:
 		_done_t = -1.0
 		var bad := judge(fired, how, due_at)
+		# The judge trusts `due_at`: if the workshop sells a car now yet the guide never saw it due,
+		# the recording broke (a silent pass otherwise).
+		if garage != null and not fired.has("garage") and not due_at.has("garage") \
+				and not "garage" in f.get("steps", []) and not garage.recommendation().is_empty():
+			bad.append("garage sells a car at the verdict (%d zł) but the guide never made it due" % int(wallet.zl))
 		for b in bad:
 			push_error("first10: %s" % b)
 		var parts := PackedStringArray()
