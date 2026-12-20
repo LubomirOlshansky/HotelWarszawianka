@@ -67,6 +67,7 @@ coffee               local     slow
 coffeerun            quick
 colliders            smoke     slow
 colliderules         quick
+collisionbench       quick
 cornerrules          quick
 cost                 smoke
 couriers             quick

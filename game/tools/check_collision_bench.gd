@@ -105,6 +105,7 @@ func _run() -> void:
 	var ticks := TICKS * PASSES
 	hit_times.sort()
 	var p99 := hit_times[ceili(hit_times.size() * 0.99) - 1] if not hit_times.is_empty() else 0
-	print("check_collision_bench: %d ticks, car %.2f us/tick, traffic bodies %.2f us/tick, hit-frame p99 %d us, %d hit frames, %d contacts, %d pressure, %d bumps, %d impacts, %d junction passes" % [
+	var ok := contacts >= 20 and junction_passes > 0 and car.nan_recoveries == 0
+	print("check_collision_bench: %s (%d ticks, car %.2f us/tick, traffic bodies %.2f us/tick, hit-frame p99 %d us, %d hit frames, %d contacts, %d pressure, %d bumps, %d impacts, %d junction passes)" % ["OK" if ok else "FAIL",
 			ticks, float(car_us) / ticks, float(bodies_us) / ticks, p99, hit_times.size(), contacts, _pressure, _bumps, _impacts, junction_passes])
-	quit(0 if contacts >= 20 and junction_passes > 0 and car.nan_recoveries == 0 else 1)
+	quit(0 if ok else 1)
