@@ -78,7 +78,7 @@ func _draw_file(g: Dictionary[String, Rect2]) -> void:
 	var bg := Layout.snap(Rect2(card.position + Vector2(0, pose.x * pt), card.size))
 	if pose.y > 0.0:
 		layout.panel(self, bg, Color(UiKit.CARD, UiKit.CARD.a * pose.y), UiKit.R_SHEET, Color(UiKit.EDGE, pose.y), pose.y == 1.0)
-	layout.label(self, Rect2(x, y + 3 * pt, w, 16 * pt),
+	layout.label(self, Rect2(x, y + 6 * pt, w, 16 * pt),
 		Words.w("lobby_memo"), UiKit.T_LABEL, Color(UiKit.SUB, pose.y))
 	var title := Words.w("wordmark_circle") + " " + Words.w("wordmark_back")
 	var role := UiKit.T_WORDMARK
@@ -88,7 +88,7 @@ func _draw_file(g: Dictionary[String, Rect2]) -> void:
 		if not measured["shortened"] and ink.y - ink.x <= 30 * pt:
 			break
 		role -= 1.0
-	layout.label(self, Rect2(x, y + 19 * pt, w, 31 * pt), title, role,
+	layout.label(self, Rect2(x, y + 22 * pt, w, 31 * pt), title, role,
 		Color(UiKit.INK, pose.y), HORIZONTAL_ALIGNMENT_LEFT, 1, 700, true, 0, true)
 	var enabled := loading < 0.0
 	if enabled:
@@ -133,7 +133,7 @@ func _draw_difficulty(g: Dictionary[String, Rect2], enabled: bool, alpha: float)
 			var fill := UiKit.GOLD_TINT if selected else UiKit.WELL
 			var edge := UiKit.GOLD if focused_here else fill
 			var inset := 3.0 + motion.inset(choice, view.motion_reduced())
-			layout.panel(self, layout.inset(r, inset), Color(fill, alpha), 22.0, Color(edge, alpha))
+			layout.panel(self, layout.inset(r, inset), Color(fill, fill.a * alpha), 22.0, Color(edge, edge.a * alpha))
 		var ink := (UiKit.GOLD if selected else UiKit.INK) if enabled else UiKit.FAINT
 		layout.label(self, layout.inset(r, 2), Words.cup_level(choice), role,
 			Color(ink, alpha), HORIZONTAL_ALIGNMENT_CENTER, 1, 600, false, 0, true)

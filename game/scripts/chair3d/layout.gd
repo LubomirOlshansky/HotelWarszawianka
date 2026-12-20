@@ -145,10 +145,12 @@ func menu(after_hours := false) -> Dictionary[String, Rect2]:
 		g["board"] = rect(sx, row + 108, w - 2.0 * PAD, SECONDARY)
 	else:
 		var track_w := w - 2.0 * PAD
-		g["difficulty"] = rect(sx, y + 50, track_w, 48)
-		g["description"] = rect(sx, y + 98, track_w, 21)
+		# Room under the wordmark when the card is tall enough; compact cards keep the tight stack.
+		var dy := 58.0 if h - 202.0 >= 136.0 else 50.0
+		g["difficulty"] = rect(sx, y + dy, track_w, 48)
+		g["description"] = rect(sx, y + dy + 48, track_w, 21)
 		for i in CupRules.LEVELS.size():
-			g[CupRules.LEVELS[i]] = rect(sx + track_w * i / 3.0, y + 50, track_w / 3.0, 48)
+			g[CupRules.LEVELS[i]] = rect(sx + track_w * i / 3.0, y + dy, track_w / 3.0, 48)
 	_geometry[key] = g
 	return g
 
