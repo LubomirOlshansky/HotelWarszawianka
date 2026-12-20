@@ -18,7 +18,9 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_traffic_bodies.gd [-- --verbose]
 
 const Traffic := preload("res://scripts/traffic.gd")
+const Manners := preload("res://scripts/traffic_manners.gd")
 const TrafficCensus := preload("res://scripts/traffic_census.gd")
+const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Trams := preload("res://scripts/trams.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -78,6 +80,7 @@ func _run() -> void:
 	traffic.set_physics_process(false)
 	await _check_startup(traffic, g, map, cam)
 	_check_avoidance_reset(traffic)
+	_check_manner_profiles()
 	var focus := Vector3(AT.x, 0.0, AT.y)
 	cam.global_transform = Transform3D(Basis.IDENTITY, focus + Vector3(0.0, 80.0, 60.0)).looking_at(focus, Vector3.UP)
 	traffic.player_on_road = true
@@ -383,6 +386,101 @@ func _check_avoidance_reset(traffic: Traffic) -> void:
 	if reused != d or reused.squeeze != 0.0 or reused.pass_t != 0.0 or reused.cross_ignore != 0.0 or reused.cross_wait != 0.0:
 		problems.append("CH-10: a reused driver kept its avoidance timers")
 	traffic.remove(reused)
+
+
+func _check_manner_profiles() -> void:
+	const DRAWS := 10000
+	var rng := RandomNumberGenerator.new()
+	var repeat := RandomNumberGenerator.new()
+	rng.seed = Manners.SEED
+	repeat.seed = Manners.SEED
+	var d := Traffic.Driver.new()
+	var same := Traffic.Driver.new()
+	var car_speeds := PackedFloat32Array()
+	for row: Array in [
+		[Traffic.Kind.CAR, 0, [0.25, 0.50, 0.15, 0.10]],
+		[Traffic.Kind.TAXI, 0, [0.12, 0.46, 0.37, 0.05]],
+		[Traffic.Kind.VAN, 0, [0.18, 0.48, 0.28, 0.06]],
+		[Traffic.Kind.VAN, Models.VAN_TOW, [0.65, 0.35, 0.0, 0.0]],
+		[Traffic.Kind.VAN, Models.VAN_TOW_LOADED, [0.65, 0.35, 0.0, 0.0]],
+		[Traffic.Kind.CAR, 0, [0.0, 0.0, 0.0, 1.0], Traffic.DRESS_ELKA],
+		[Traffic.Kind.BUS, 0, [1.0, 0.0, 0.0, 0.0]],
+	]:
+		d.kind = row[0]
+		d.shape = row[1]
+		d.dress = row[3] if row.size() > 3 else Traffic.DRESS_NONE
+		same.kind = d.kind
+		same.shape = d.shape
+		same.dress = d.dress
+		var counts := [0, 0, 0, 0]
+		var fixed_pace := d.kind == Traffic.Kind.BUS or d.dress == Traffic.DRESS_ELKA
+		var laweta := d.kind == Traffic.Kind.VAN and d.shape in [Models.VAN_TOW, Models.VAN_TOW_LOADED]
+		d.speed_factor = 0.85 if d.kind == Traffic.Kind.BUS else Traffic.ELKA_PACE
+		d.accel_factor = 0.7 if d.kind == Traffic.Kind.BUS else Traffic.ELKA_ACCEL
+		same.speed_factor = d.speed_factor
+		same.accel_factor = d.accel_factor
+		for i in DRAWS:
+			Manners.assign(d, rng)
+			Manners.assign(same, repeat)
+			var profile := d.temperament
+			if not d.manner_profile or profile != same.temperament or d.speed_factor != same.speed_factor \
+					or d.accel_factor != same.accel_factor or d.decision_phase != same.decision_phase:
+				problems.append("manners: fixed seed did not reproduce pace and profile")
+				return
+			counts[profile] += 1
+			if fixed_pace:
+				var speed := 0.85 if d.kind == Traffic.Kind.BUS else Traffic.ELKA_PACE
+				var accel := 0.7 if d.kind == Traffic.Kind.BUS else Traffic.ELKA_ACCEL
+				if d.speed_factor != speed or d.accel_factor != accel:
+					problems.append("manners: a bus or learner lost its existing pace")
+					return
+				continue
+			var speed: Vector2 = Manners.SPEED[profile]
+			var accel: Vector2 = Manners.ACCEL[profile]
+			var speed_max := minf(speed.y, 1.0) if laweta else speed.y
+			if d.speed_factor < speed.x - 0.000001 or d.speed_factor > speed_max + 0.000001 \
+					or d.accel_factor < accel.x - 0.000001 or d.accel_factor > accel.y + 0.000001:
+				problems.append("manners: kind %d shape %d profile %d rolled factors out of bounds" % [d.kind, d.shape, profile])
+				return
+			if d.kind == Traffic.Kind.CAR:
+				car_speeds.append(d.speed_factor)
+		for profile in counts.size():
+			var share: float = row[2][profile]
+			var tolerance := 0.0 if share <= 0.0 or share >= 1.0 else 0.015
+			if absf(float(counts[profile]) / DRAWS - share) > tolerance:
+				problems.append("manners: kind %d shape %d got %s profiles, expected shares %s" % [d.kind, d.shape, counts, row[2]])
+	car_speeds.sort()
+	var spread := car_speeds[8999] - car_speeds[999]
+	if spread < 0.28 or spread > 0.32:
+		problems.append("manners: ordinary CAR desired speed spread %.3f is outside 0.28–0.32" % spread)
+	if verbose:
+		print("manners: %d ordinary CAR desired factors p10/p50/p90 %.3f/%.3f/%.3f" % [
+			DRAWS, car_speeds[999], car_speeds[4999], car_speeds[8999]])
+	d.speed_factor = 1.22
+	if not is_equal_approx(Manners.speed_factor(d, 2), 1.10) or not is_equal_approx(Manners.speed_factor(d, 3), 1.00):
+		problems.append("manners: an impatient driver exceeded a residential or living-street cap")
+
+	# This checkout has no BIKE enum yet. Use the actual value when it lands.
+	for spec: Dictionary in [
+		{"kind": Traffic.Kind.get("BIKE", 100)},
+		{"kind": Traffic.Kind.POLICE},
+		{"kind": Traffic.Kind.NODE},
+		{"ghost": true},
+		{"loud": true},
+		{"crazy": 1},
+		{"race_accel": 1.0},
+		{"dress": Traffic.DRESS_WEDDING},
+		{"kind": Traffic.Kind.BUS, "shape": Models.BUS_FIRE},
+	]:
+		d = Traffic.Driver.new()
+		d.speed_factor = 1.31
+		d.accel_factor = 1.42
+		for key: String in spec:
+			d.set(key, spec[key])
+		var before := rng.state
+		Manners.assign(d, rng)
+		if d.manner_profile or d.speed_factor != 1.31 or d.accel_factor != 1.42 or rng.state != before:
+			problems.append("manners: an excluded driver changed its profile, pace, or RNG %s" % spec)
 
 
 ## Drive the same approach with and without a person. Use a retained central cut with an
@@ -1316,11 +1414,150 @@ func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 	cam.global_transform = Transform3D(Basis.IDENTITY, to + Vector3(0.0, 80.0, 60.0)).looking_at(to, Vector3.UP)
 	traffic._update_view()
 	await process_frame
+	_check_manner_spawn(traffic)
+	_check_manner_episodes(traffic)
 	_check_tram_crossing(traffic, car)
 	_check_moving_tram(traffic, car)
 	_check_player_level(traffic, car)
 	traffic.queue_free()
 	await process_frame
+
+
+## The real ambient and dedicated bus spawn paths preserve their special pace.
+func _check_manner_spawn(traffic: Traffic) -> void:
+	traffic._slot_e.append(0)
+	traffic._slot_s.append(100.0)
+	traffic._slot_sum.append(1.0)
+	traffic.elka_share = 1.0
+	traffic.player_pos = Vector3(185.0, 0.0, 0.0)
+	var learner: Traffic.Driver
+	for i in 24:
+		if not traffic._try_spawn(true):
+			continue
+		var d := traffic.drivers().back() as Traffic.Driver
+		if d.kind == Traffic.Kind.CAR:
+			learner = d
+			break
+		traffic.remove(d)
+	if learner == null:
+		problems.append("manners: the seeded ambient fixture never spawned a learner")
+	else:
+		var phase := learner.decision_phase
+		var generation := learner.generation
+		learner.reverse_used = true
+		learner.horn_ready_at = 20.0
+		traffic.teleport(learner, 0, 0, 100.0)
+		if not learner.manner_profile or learner.temperament != Manners.Temperament.NERVOUS \
+				or learner.dress != Traffic.DRESS_ELKA or learner.speed_factor != Traffic.ELKA_PACE \
+				or learner.accel_factor != Traffic.ELKA_ACCEL or learner.decision_phase != phase:
+			problems.append("manners: relocation changed a learner's profile, dress or pace")
+		if learner.generation == generation or learner.reverse_used or learner.horn_ready_at != 0.0:
+			problems.append("manners: relocation kept transient decisions or the old generation")
+		traffic.remove(learner)
+	traffic.elka_share = 0.0
+	traffic._slot_e.clear()
+	traffic._slot_s.clear()
+	traffic._slot_sum.clear()
+	var bus := traffic.add_bus(0, 0, 100.0)
+	if not bus.manner_profile or bus.temperament != Manners.Temperament.PATIENT \
+			or bus.speed_factor != 0.85 or bus.accel_factor != 0.7:
+		problems.append("manners: an explicit bus lost its patient profile or original factors")
+	traffic.remove(bus)
+	var wedding := traffic.add_car(0, 0, 100.0, 0, Color.WHITE, Traffic.DRESS_WEDDING)
+	if wedding.manner_profile or wedding.speed_factor != 1.0 or wedding.accel_factor != 1.0:
+		problems.append("manners: the owner's wedding pace was overridden")
+	traffic.remove(wedding)
+
+
+## Hold a normal driver behind two successively parked cars on the same lane.
+func _check_manner_episodes(traffic: Traffic) -> void:
+	var g := traffic.graph
+	var clock_was := g.clock
+	var d := traffic.add_car(0, 0, 178.0, 0, Color.WHITE)
+	d.manner_profile = true
+	var horns: Array[int] = []
+	var watch := func(who: Traffic.Driver) -> void:
+		if who == d:
+			horns.append(who.obstruction_generation)
+	traffic.obstruction_horn.connect(watch)
+	var lead := _park_for_manners(traffic, 183.0, 0)
+	var beside := _park_for_manners(traffic, 178.0, 1)
+	_manner_frames(traffic, d, 108)
+	if not is_equal_approx(d.blocked, 1.8) or d.obstruction_generation != lead.generation:
+		problems.append("manners: first parked leader did not accumulate 1.8 s")
+	traffic.drop_parked(lead)
+	var replacement := _park_for_manners(traffic, 183.0, 0)
+	_manner_frames(traffic, d, 42)
+	if not is_equal_approx(d.blocked, 0.7) or not horns.is_empty() or d.obstruction_generation != replacement.generation:
+		problems.append("manners: a new parked generation inherited the previous obstruction time")
+	_manner_frames(traffic, d, 110)
+	if d.horn_count != 1 or horns != [replacement.generation]:
+		problems.append("manners: a normal driver did not honk after waiting 2.5 s on the same blockage")
+	_manner_frames(traffic, d, 2 * 60)
+	if d.horn_count != 1 or horns.size() != 1:
+		problems.append("manners: a horn repeated before the driver's cooldown")
+
+	# The signal stop line is nearer than the parked leader, then the tram and the junction take over.
+	g.ctrl_groups.append(2)
+	g.ctrl_offset.append(0.0)
+	g.e_stops[0] = PackedFloat32Array([180.8, 0.0, 0.0])
+	g.clock = LaneGraph.GREEN_TIME + LaneGraph.AMBER_TIME + 0.5
+	_manner_frames(traffic, d, 60)
+	if d.blocked != 0.0 or d.obstruction_reason != Manners.Obstruction.NONE or d.manner_stop_reason != Manners.Stop.CONTROL:
+		problems.append("manners: red-light waiting advanced the obstruction episode")
+	g.e_stops[0] = PackedFloat32Array()
+	g.ctrl_groups.resize(0)
+	g.ctrl_offset.resize(0)
+	d.tram_gap = 0.0
+	_manner_frames(traffic, d, 60)
+	if d.blocked != 0.0 or d.manner_stop_reason != Manners.Stop.CONTROL:
+		problems.append("manners: tram waiting advanced the obstruction episode")
+	d.tram_gap = INF
+	d.cross_gap = 0.0
+	_manner_frames(traffic, d, 60)
+	if d.blocked != 0.0 or d.manner_stop_reason != Manners.Stop.CONTROL:
+		problems.append("manners: junction waiting advanced the obstruction episode")
+	d.cross_gap = INF
+
+	# Replace the wreck with a slow learner. A queue stop propagates to the follower,
+	# while the same leader stationary on a free road starts a new stall episode.
+	traffic.drop_parked(replacement)
+	var learner := traffic.add_car(0, 0, 183.0, 0, Color.WHITE)
+	learner.manner_profile = true
+	learner.still = 1.0
+	learner.manner_stop_reason = Manners.Stop.TRAFFIC
+	_manner_frames(traffic, d, 30)
+	if d.blocked != 0.0:
+		problems.append("manners: a queued learner was treated as a free stall")
+	learner.manner_stop_reason = Manners.Stop.FREE
+	_manner_frames(traffic, d, 30)
+	if not is_equal_approx(d.blocked, 0.5) or d.obstruction_reason != Manners.Obstruction.STALL:
+		problems.append("manners: a stationary, free-to-move learner did not start a stall episode")
+
+	d.reverse_used = true
+	d.persistent = false
+	traffic.remove(d)
+	var reused := traffic.add_bus(0, 0, 100.0)
+	if reused != d or reused.blocked != 0.0 or reused.obstruction_reason != Manners.Obstruction.NONE \
+			or reused.obstruction_generation != -1 or reused.obstruction_edge != -1 or reused.obstruction_lane != -1 \
+			or reused.horn_count != 0 or reused.horn_ready_at != 0.0 or reused.attempt_ready_at != 0.0 or reused.reverse_used:
+		problems.append("manners: a released and reused driver kept obstruction state")
+	traffic.remove(reused)
+	traffic.remove(learner)
+	traffic.drop_parked(beside)
+	traffic.obstruction_horn.disconnect(watch)
+	g.clock = clock_was
+
+
+func _park_for_manners(traffic: Traffic, s: float, lane: int) -> Traffic.Driver:
+	var p := traffic.graph.point_at(0, s, traffic.graph.lane_offset(0, lane))
+	return traffic.add_parked_car(0, s, Vector3(p.x, 0.0, p.y), -PI * 0.5, lane, 0, Color.WHITE)
+
+
+func _manner_frames(traffic: Traffic, d: Traffic.Driver, frames: int) -> void:
+	for i in frames:
+		traffic.graph.clock += 1.0 / 60.0
+		traffic._drive(d, 1.0 / 60.0)
 
 
 ## A tram perpendicular to the road holds a racer even when the road-car look finds open space.

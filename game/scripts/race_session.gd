@@ -240,6 +240,10 @@ func add(d, name: String, profile: Dictionary, pace: Vector2, opts := {}) -> Rac
 	r.dists.resize(legs.size())
 	r.plans.resize(legs.size())
 	racers.append(r)
+	# Street races retain their traffic conditions from the lead-in. Chase and fare
+	# sessions still use the surrounding town's current driving policy.
+	if traffic is Traffic and (round_robin or (d is Traffic.Driver and d.kind == Traffic.Kind.NODE and not d.ghost)):
+		traffic.use_race_traffic(self, true)
 	return r
 
 
@@ -770,6 +774,8 @@ func end() -> void:
 			traffic.stop_racing(r.d)
 		r.plans.fill(null)
 		r.refresh_leg = -1
+	if traffic is Traffic:
+		traffic.use_race_traffic(self, false)
 
 
 # --- the race core, static: the bench and the checks drive these without a session ----------------

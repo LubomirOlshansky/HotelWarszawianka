@@ -2164,6 +2164,7 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 		trams.bell.connect(sfx.tram_bell)
 	if traffic != null:
 		traffic.blocked_by_player.connect(func(d): sfx.horn(d.pos))
+		traffic.obstruction_horn.connect(func(d): sfx.horn(d.pos))
 		traffic.bumped_driver.connect(func(d): sfx.horn(d.pos))
 	if eggs != null:
 		eggs.flushed.connect(sfx.pigeons)
@@ -3786,6 +3787,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 		life.view = traffic  # loop MW-4's cost cut: its view rectangle for who is on screen
 		# The player has no horn yet (BACKLOG): the AI cars' horns at the player make the dogs bark.
 		traffic.blocked_by_player.connect(func(d): life.horn(d.pos))
+		traffic.obstruction_horn.connect(func(d): life.horn(d.pos))
 		traffic.bumped_driver.connect(func(d): life.horn(d.pos))
 	# Sessions played: the trend cycle's day without Live (saved like the rest of the keep).
 	life.session = int(wallet.keep.get("life_sessions", 0))
