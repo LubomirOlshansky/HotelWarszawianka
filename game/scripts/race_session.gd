@@ -232,7 +232,8 @@ func add(d, name: String, profile: Dictionary, pace: Vector2, opts := {}) -> Rac
 	r.dice = int(opts.get("dice", 0))
 	r.knows_cuts = bool(opts.get("cuts", true))
 	r.planned = bool(opts.get("plan", true))
-	if chase_memory:
+	if chase_memory or (traffic is Traffic and traffic.active_recovery and r.planned \
+			and (d == null or (not d.ghost and d.crazy == 0))):
 		r.road_memory = RacePlanner.RoadMemory.new()
 	r.from_e = int(opts.get("from", -1))
 	if r.knows_cuts:
@@ -393,7 +394,7 @@ func plan_tick(may_remake: bool) -> void:
 			continue
 		if may_remake and r.plans[r.leg] != null and _stale(r.plans[r.leg]):
 			r.plans.fill(null)
-		if plan(r, r.leg).step(r.d.edge, Traffic.PLAN_SLICE) and r.leg + 1 < legs.size():
+		if plan(r, r.leg).step(_planning_edge(r.d), Traffic.PLAN_SLICE) and r.leg + 1 < legs.size():
 			plan(r, r.leg + 1).work(Traffic.PLAN_SLICE)
 
 
@@ -408,7 +409,7 @@ func _plan_round() -> void:
 		var r := racers[k]
 		if not r.planned or r.home or r.refresh_leg >= 0:
 			continue
-		var e: int = r.from_e if not r.started and r.from_e >= 0 else (r.d.edge if r.d != null else -1)
+		var e: int = r.from_e if not r.started and r.from_e >= 0 else (_planning_edge(r.d) if r.d != null else -1)
 		if e < 0:
 			continue
 		var p := plan(r, r.leg)
@@ -417,6 +418,13 @@ func _plan_round() -> void:
 		p.step(e, Traffic.PLAN_SLICE)
 		_turn = k + 1
 		return
+
+
+## Spend the existing slice where the car will actually resume forward driving.
+func _planning_edge(d) -> int:
+	if d is Traffic.Driver and d.in_conn and d.conn_end >= 0.0:
+		return d.next_edge
+	return d.edge
 
 
 ## Plan `p` was made for another traffic than the town has now (PLAN_STALE).
@@ -448,6 +456,8 @@ func next_leg(r: Racer) -> void:
 func arrived(r: Racer) -> bool:
 	if r.d.arrived:
 		return true
+	if r.d is Traffic.Driver and r.d.recovery != null and r.d.recovery.blocks_finish(r.d):
+		return false
 	if home_within > 0.0 and r.leg == legs.size() - 1 and traffic.remaining(r.d) < home_within:
 		return true
 	return home_circle and r.leg == legs.size() - 1 and radius > 0.0 \
@@ -557,9 +567,9 @@ func _send(r: Racer, same_chase := false) -> void:
 	var dist := distances(r, r.leg)
 	var next_plan := plan(r, r.leg)
 	if traffic is Traffic:
+		if next_plan != null and r.road_memory != null and not next_plan.roads_reopened.is_connected(_roads_reopened):
+			next_plan.roads_reopened.connect(_roads_reopened)
 		if chase_memory and next_plan != null:
-			if not next_plan.roads_reopened.is_connected(_roads_reopened):
-				next_plan.roads_reopened.connect(_roads_reopened)
 			_expire_exits(r, next_plan)
 			_queue_chase_distances(r, next_plan)
 		var zone := Vector4.ZERO

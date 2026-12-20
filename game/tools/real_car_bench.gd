@@ -153,6 +153,7 @@ func run(spec: Dictionary, trace: bool) -> Dictionary:
 
 	graph.clock = 0.0
 	var traffic := Traffic.new()
+	traffic.active_recovery = OS.get_environment("NW_ACTIVE_RECOVERY") != "off"
 	traffic.collide = COLLISION_PRESET
 	_tree.root.add_child(traffic)
 	traffic.set_process(false)
@@ -312,6 +313,9 @@ func _route(course: Dictionary, session: RaceSession, car: Car, pro: bool, densi
 			var next := -1
 			var cut := false
 			if plan != null:
+				# Build the bot route before the race clock starts.
+				while not plan.step(edge, Traffic.PLAN_SLICE):
+					pass
 				next = plan.choose(edge, s, car.top_speed())
 				cut = plan.chosen_cut
 			else:

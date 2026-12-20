@@ -1029,6 +1029,7 @@ func race(spec: Dictionary) -> Dictionary:
 	cam.size = FollowCamera.DEFAULT_SIZE
 	_root.add_child(cam)
 	var traffic: Node3D = Traffic.new()
+	traffic.active_recovery = OS.get_environment("NW_ACTIVE_RECOVERY") != "off"
 	_root.add_child(traffic)
 	traffic.setup(graph, _map, cam, {})
 	traffic.set_process(false)
@@ -1148,6 +1149,7 @@ func race(spec: Dictionary) -> Dictionary:
 			# the town's traffic as it is; then it is armed and sets off (`start`).
 			for k in legs.size():
 				session.plan(r, k)
+			_warm_bench_plan(session.plan(r, r.leg), d.edge)
 			session.start(r)
 			plan_s = _plan_time(d)
 			# F 2026-11-16: in the first race she no longer waits at the line for the player.
@@ -1168,6 +1170,9 @@ func race(spec: Dictionary) -> Dictionary:
 						own = planner.plan(fin["node"], stats, PLAYER_TOP, table if kind == "follower" else {}, 0.0, PackedInt32Array(), fin["at"], RaceSession.FINISH_RADIUS)
 					_arm_player(traffic, ghost, kind, fin["node"], plain, dist, table, own)
 		if started:
+			session.plan_tick(false)
+			if ghost != null and ghost.plan != null and not ghost.cut_pending:
+				ghost.plan.step(ghost.edge, Traffic.PLAN_SLICE)
 			if hold and Rivals.first_start_step(t, ghost.v) == "release":
 				hold = false
 				d.held = false
@@ -1306,6 +1311,7 @@ func _pack_race(spec: Dictionary) -> Array:
 	cam.size = FollowCamera.DEFAULT_SIZE
 	_root.add_child(cam)
 	var traffic: Node3D = Traffic.new()
+	traffic.active_recovery = OS.get_environment("NW_ACTIVE_RECOVERY") != "off"
 	_root.add_child(traffic)
 	traffic.setup(graph, _map, cam, {})
 	traffic.set_process(false)
@@ -1532,6 +1538,7 @@ func chase(spec: Dictionary) -> Array:
 	cam.size = FollowCamera.DEFAULT_SIZE
 	_root.add_child(cam)
 	var traffic: Node3D = Traffic.new()
+	traffic.active_recovery = OS.get_environment("NW_ACTIVE_RECOVERY") != "off"
 	_root.add_child(traffic)
 	traffic.setup(graph, _map, cam, {})
 	traffic.set_process(false)
@@ -1730,6 +1737,7 @@ func crazy(spec: Dictionary) -> Dictionary:
 	cam.size = FollowCamera.DEFAULT_SIZE
 	_root.add_child(cam)
 	var traffic: Node3D = Traffic.new()
+	traffic.active_recovery = OS.get_environment("NW_ACTIVE_RECOVERY") != "off"
 	_root.add_child(traffic)
 	traffic.setup(graph, _map, cam, {})
 	traffic.set_process(false)
@@ -1936,6 +1944,13 @@ func _look(cam: Camera3D, focus: Vector3) -> void:
 	cam.global_transform = Transform3D(basis, focus + basis.z * VIEW_BACK)
 
 
+## Explicit preparation for bench fixtures that arm and time a driver in the same tick.
+func _warm_bench_plan(plan: RacePlanner.Plan, edge: int) -> void:
+	if plan != null:
+		while not plan.step(edge, Traffic.PLAN_SLICE):
+			pass
+
+
 ## The test player sets off (rivals.gd `_start_ghost`): the roads only, at its pace; the follower
 ## takes the rival's own way (its shortcuts too) so it can stay behind it.
 func _arm_player(traffic: Node3D, ghost, kind: String, node: int, plain: PackedFloat32Array, dist: PackedFloat32Array, table: Dictionary,
@@ -1952,6 +1967,7 @@ func _arm_player(traffic: Node3D, ghost, kind: String, node: int, plain: PackedF
 		ghost.race_accel = PullCurve.racer_a0(12.0, 1.0, PLAYER_TOP)
 		ghost.race_p = PullCurve.P
 		ghost.race_lat = 8.5
+	_warm_bench_plan(plan, ghost.edge)
 	if kind == "follower":
 		ghost.cuts = table
 		traffic.race_to(ghost, node, dist, plan)
@@ -1971,6 +1987,7 @@ static func pro_skill() -> Dictionary:
 ## The pro sets off (PRO above): armed as a racer (RaceSession.arm_racer, the car's own top), its
 ## plan `plan` and the shortcuts of `table`; never boosted (the catch-up is the rivals').
 func _arm_pro(traffic: Node3D, ghost, node: int, plain: PackedFloat32Array, table: Dictionary, plan) -> void:
+	_warm_bench_plan(plan, ghost.edge)
 	RaceSession.arm_racer(ghost, pro_skill(), Ladder.pace(Ladder.RUNGS.size() - 1), PLAYER_TOP, table, 7)
 	traffic.race_to(ghost, node, plain, plan)
 	ghost.held = false

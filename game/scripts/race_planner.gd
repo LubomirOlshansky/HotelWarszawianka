@@ -415,6 +415,7 @@ class Plan:
 	var wrong := -1
 	var wrong_time := INF
 	var chosen_cut := false
+	var _last_left: Dictionary[int, float] = {}
 
 	## Starts the search again from the finish (after `shut` changed).
 	func restart() -> void:
@@ -645,7 +646,7 @@ class Plan:
 	## Searches on until the ways on from the end of edge e are final: its best one, and every
 	## other within REACH s of it. With `most` it stops after that many states (a slice of the
 	## search for one frame: `step`).
-	func _reach(e: int, most := -1) -> void:
+	func _reach(e: int, most: int) -> void:
 		var until := _best_at(e) + REACH if e >= 0 else INF
 		while not _heap_y.is_empty():
 			var t := _heap_t[0]
@@ -734,7 +735,6 @@ class Plan:
 	## another saves SWITCH_GAIN s. Also sets `chosen_time` (s to the finish that way) and `wrong`
 	## / `wrong_time` (the road a wrong turn takes from this junction; -1: none).
 	func choose(e: int, s: float, v: float, held := -1, held_cut := false) -> int:
-		_expire_road_memory()
 		chosen_time = INF
 		chosen_cut = false
 		wrong = -1
@@ -748,7 +748,13 @@ class Plan:
 		if cut_restart_pending:
 			return -1
 		if not _known(e):
-			_reach(e)
+			if held >= 0 and not shut.has(held) and graph.e_shut[held] == INF \
+					and (not held_cut or (not no_cut.has(Vector2i(graph.e_b[e], graph.e_a[held])) \
+					and not no_hop.has(RaceCuts.hop(graph.e_b[e], graph.e_a[held])))):
+				chosen_cut = held_cut
+				chosen_time = _last_left.get(e, INF)
+				return held
+			return -1
 		var rest := maxf(graph.e_s1[e] - s, 0.0)
 		var top_v := speed(e)
 		var best := -1
@@ -807,6 +813,7 @@ class Plan:
 				wrong = outs[k]
 				wrong_time = times[k]
 		chosen_time = best_time
+		_last_left[e] = best_time
 		chosen_cut = best_cut
 		return best
 
@@ -863,12 +870,12 @@ class Plan:
 			return maxf(ends[e].x - s, 0.0)
 		return graph.remaining(dist, e, s)
 
-	## Seconds to the finish from edge e at s, doing v m/s (INF: no way known). Leaves the last
-	## `choose` as it was.
+	## Seconds from a ready plan, or the last answer for this edge (INF before the first).
+	## Like `choose`, this leaves search work to `step` and `work`.
 	func left(e: int, s: float, v: float) -> float:
 		var keep := [chosen_time, chosen_cut, wrong, wrong_time]
 		choose(e, s, v)
-		var out := chosen_time
+		var out: float = _last_left.get(e, INF) if not ends_on(e, s) and not _known(e) else chosen_time
 		chosen_time = keep[0]
 		chosen_cut = keep[1]
 		wrong = keep[2]

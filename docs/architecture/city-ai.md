@@ -100,7 +100,7 @@ driver. Buses with stop orders and other route-only drivers can use the town gap
 | Path | Owner and state |
 | --- | --- |
 | Town lane cursor | `traffic.gd` owns spawning, lane lists, the binding traffic gap and the lane cursor. `traffic_manners.gd` owns temperament, obstruction episodes, braking and civilian lane intentions. Buses supply the stop and kerb-lane request through `halt_*`. |
-| Line and race | `traffic.gd` owns the race objective, plan and wrong-turn memory, racing line, cut clearance, `_race_overtake` and `_pass_plan`. The race policy reads shared physical clearance when considering a gap. |
+| Line and race | `traffic.gd` owns the physical cursor, racing line and cut clearance. `race_recovery.gd` tracks actual forward metres and decides when to request a horn, bounded reverse, adjacent lane or fresh route. It uses the S5 sound and lane reservation owner and the plan’s RoadMemory. |
 | Shared position | `_register` maintains one primary `d.reg`. `_choose_way` chooses the next road, then `_bind_next_lane` binds the connector. A lane change rebinds its existing exit, keeping the destination, red-light permission and plan. `_place` and `_write` use the resulting offset and indicator. |
 
 Town manners live in **`game/scripts/traffic_manners.gd`** under [ADR-0047](decisions/0047-town-manners-owner.md).

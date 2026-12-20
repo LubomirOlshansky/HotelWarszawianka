@@ -111,6 +111,7 @@ func _run() -> void:
 		return
 	_graph = _bench.graph
 	_delay()
+	_live_reads()
 	_plans()
 	_wrong_and_tight()
 	_retarget_memory()
@@ -189,23 +190,45 @@ func _delay() -> void:
 	_notes.append("traffic delay %.1f s on %d m with no way past in Busy traffic" % [Traffic.race_delay(_graph, alone, v, 1.0), roundi(_graph.e_s1[alone] - _graph.e_s0[alone])])
 
 
+## Test setup can explicitly settle the whole map when comparing offline answers.
+func _settle(plan: RacePlanner.Plan) -> void:
+	while not plan.work(5000):
+		pass
+
+
+func _live_reads() -> void:
+	var at := _start(JANUSZ)
+	for read: String in ["choose", "left"]:
+		var plan := _plan(JANUSZ)
+		var before := plan.settled
+		if read == "choose":
+			plan.choose(at[0], at[2], 0.0)
+		else:
+			plan.left(at[0], at[2], 0.0)
+		_expect(plan.settled == before, "%s must leave a cold search to the slice budget" % read)
+
+
 func _plans() -> void:
 	var at := _start(JANUSZ)
 	var e: int = at[0]
 	var s: float = at[2]
 	var plan := _plan(JANUSZ)
+	_settle(plan)
 	var clock := plan.left(e, s, 0.0)
 	_expect(clock < INF and clock > 30.0, "Janusz's plan knows a way from Tamka (%.1f s)" % clock)
 	var route := plan.route(e, s)
 	_expect(_graph.e_b[route[route.size() - 1]] == at[3], "the plan's way ends at the finish")
 	var mike := _plan(MIKE)
 	var mike_at := _start(MIKE)
+	_settle(mike)
 	_expect(mike.left(mike_at[0], mike_at[2], 0.0) < clock * 0.85, "Mike's plan is quicker than Janusz's (%.1f s, %.1f s)" % [mike.left(mike_at[0], mike_at[2], 0.0), clock])
 
 	# The town's traffic in the plan.
 	var blind := _plan(JANUSZ, 1.0, {"knows": 0.0})
+	_settle(blind)
 	_expect(absf(blind.left(e, s, 0.0) - clock) < 0.001, "a racer that knows nothing of the traffic plans as on clear roads (%.2f s, %.2f s)" % [blind.left(e, s, 0.0), clock])
 	var busy := _plan(JANUSZ, 1.0, {"knows": 1.0, "caution": 0.0})
+	_settle(busy)
 	var busy_clock := busy.left(e, s, 0.0)
 	# Its clear way's cost in that traffic: the clock on clear roads and each street's delay.
 	var same_way := clock
@@ -214,8 +237,10 @@ func _plans() -> void:
 	_expect(busy_clock > clock + 5.0, "a racer that knows the traffic gives the race more seconds in Busy traffic (%.1f s, clear %.1f s)" % [busy_clock, clock])
 	_expect(busy_clock <= same_way + 0.5, "... and never more than its clear way costs in that traffic (%.1f s, %.1f s)" % [busy_clock, same_way])
 	var careful := _plan(JANUSZ, 1.0, {"knows": 1.0, "caution": 1.0})
+	_settle(careful)
 	_expect(careful.left(e, s, 0.0) >= busy_clock - 0.001, "caution never makes a plan quicker (%.1f s, %.1f s)" % [careful.left(e, s, 0.0), busy_clock])
 	var low := _plan(JANUSZ, 0.22, {"knows": 1.0, "caution": 0.0})
+	_settle(low)
 	_expect(low.left(e, s, 0.0) > clock and low.left(e, s, 0.0) < busy_clock, "Low traffic costs the plan less than Busy (%.1f s)" % low.left(e, s, 0.0))
 
 	# A street shut: news once, the new way round it, no quicker.
@@ -229,6 +254,7 @@ func _plans() -> void:
 		var other := _plan(JANUSZ)
 		_expect(other.block(PackedInt32Array([shut])), "shutting a street is news to the plan")
 		_expect(not other.block(PackedInt32Array([shut])), "... once")
+		_settle(other)
 		var round := other.route(e, s)
 		_expect(not shut in round, "the new way goes round the shut street")
 		_expect(_graph.e_b[round[round.size() - 1]] == at[3], "... to the finish")
@@ -255,6 +281,7 @@ func _wrong_and_tight() -> void:
 	# Słoik's wrong turns: along his way, every road the plan offers for one.
 	var at := _start(SLOIK)
 	var plan := _plan(SLOIK)
+	_settle(plan)
 	var route := plan.route(at[0], at[2])
 	var offered := 0
 	for k in route.size() - 1:
@@ -331,6 +358,23 @@ func _races() -> void:
 	_expect(two >= 0, "her way has a two-way street of %d m to wall" % roundi(UTURN_STREET))
 	if two >= 0:
 		var rev := _graph.e_reverse[two]
+		var traffic := Traffic.new()
+		traffic.graph = _graph
+		var d := Traffic.Driver.new()
+		d.edge = two
+		d.route = _graph.distances_to(_graph.e_b[rev])
+		d.in_conn = true
+		d.next_edge = rev
+		d.conn_end = _graph.e_s0[rev] + 40.0
+		d.conn_len = 8.0
+		d.cu = 7.9
+		var in_turn := traffic.remaining(d)
+		d.edge = rev
+		d.s = d.conn_end
+		d.in_conn = false
+		_expect(absf(in_turn - traffic.remaining(d) - 0.1) < 0.25,
+				"the distance at a U-turn exit changes only by the remaining connector travel")
+		traffic.free()
 		var here := {"edge": two, "s": (_graph.e_s0[two] + _graph.e_s1[two]) * 0.5, "street": _graph.e_name[two],
 				"base_m": float(clear["route_m"]), "alt_m": float(clear["route_m"]), "turn_m": float(clear["route_m"])}
 		var r := _race(JANUSZ, {"situation": "blocked", "wall": here})
@@ -702,6 +746,8 @@ func _circle() -> void:
 	var at := _start(JANUSZ)
 	var plain := _plan(JANUSZ)
 	var same: RacePlanner.Plan = planner.plan(at[3], _stats(JANUSZ), top, _bench.links_of(JANUSZ)[0], 0.0, PackedInt32Array(), home["at"], radius)
+	_settle(same)
+	_settle(plain)
 	_expect(same.left(at[0], at[2], 0.0) == plain.left(at[0], at[2], 0.0) and same.settled == plain.settled,
 			"... so the plan to its circle is the plan to its junction (%.3f s in %d states, %.3f s in %d)" % [same.left(at[0], at[2], 0.0), same.settled, plain.left(at[0], at[2], 0.0), plain.settled])
 
@@ -751,6 +797,8 @@ func _circle() -> void:
 	var s0: float = places["rival"][2]
 	var circle: RacePlanner.Plan = planner.plan(node, _stats(JANUSZ), top, {}, 0.0, PackedInt32Array(), fin["at"], radius)
 	var junction: RacePlanner.Plan = planner.plan(node, _stats(JANUSZ), top)
+	_settle(circle)
+	_settle(junction)
 	var t_c := circle.left(e0, s0, 0.0)
 	var t_j := junction.left(e0, s0, 0.0)
 	_expect(t_c < t_j - CIRCLE_GAIN, "from Marszałkowska the plan to the Palace's circle is the quicker by %d s or more (%.1f s, %.1f s to the junction)" % [roundi(CIRCLE_GAIN), t_c, t_j])
@@ -809,6 +857,7 @@ func _circle() -> void:
 	var shut: RacePlanner.Plan = planner.plan(node, _stats(JANUSZ), top, {}, 0.0, PackedInt32Array(), fin["at"], radius)
 	_expect(shut.block(PackedInt32Array([f])), "shutting the road through the circle is news to the plan")
 	_expect(not shut.ends_on(f, before) and shut.end_of(f).x == INF, "... and it is no finish for that racer")
+	_settle(shut)
 	_expect(shut.left(e0, s0, 0.0) >= t_c - 0.001, "... whose plan is no quicker for it (%.1f s, %.1f s)" % [shut.left(e0, s0, 0.0), t_c])
 	_expect(planner.links(node, ends, {}, shut.shut).get(node, PackedFloat32Array()).size() == 2 * ends.size() - 2, "... and whose metres go round it")
 
@@ -877,6 +926,8 @@ func _circle() -> void:
 		var seba := RaceSession.race_stats(Ladder.FINAL)
 		var leg_c: RacePlanner.Plan = planner.plan(last["node"], seba, top, {}, 0.0, PackedInt32Array(), last["at"], radius)
 		var leg_j: RacePlanner.Plan = planner.plan(last["node"], seba, top)
+		_settle(leg_c)
+		_settle(leg_j)
 		var best_c := INF
 		var best_j := INF
 		for e: int in _graph.node_in[last["from"]]:
