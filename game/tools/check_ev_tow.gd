@@ -346,6 +346,10 @@ func _check_map(g: LaneGraph, map: Node3D, digest: PackedStringArray) -> void:
 			problems.append("story: the charger is %.0f m from padel's gate (want 700 m or less)" % sb.distance_to(gate))
 		if not st.is_empty():
 			var sp: Vector3 = EvTow.pose(g, st)[0]
+			# F 2026-12-20: in the open middle of the square in front of MDM, not by the houses.
+			if Vector2(sp.x, sp.z).distance_to(EvTow.STORY_CAR) > EvTow.STORY_REACH:
+				problems.append("story: Bartek's car stands %.0f m from the square's middle (want %.0f m or less)" % [
+						Vector2(sp.x, sp.z).distance_to(EvTow.STORY_CAR), EvTow.STORY_REACH])
 			digest.append("story: car %s %d,%d, carry %.0f m, bay %.0f m from DESKA" % [g.e_name[st["e"]], roundi(sp.x), roundi(sp.z),
 					Vector2(sp.x, sp.z).distance_to(sb), sb.distance_to(gate)])
 	digest.append("%d chargers, car spots %d/40 (charger 600 m+ away for %d)" % [found.size(), ok, far])
@@ -624,7 +628,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 			"the pickup ring: dashed, amber, Bartek waving beside his car")
 	_ok(t.has_target() and _director.targeted() == t and t.target_position() == car and t.target_colour() == EvTow.PICK_COLOUR
 			and t.stop_spot() == Vector3.INF, "the arrow leads to the car; no stop assist for a ring that is flown to")
-	_ok(_toasted("Do śmigłowca"), "the toast sends the player up")
+	_ok(_toasted("W górę! Leć do") and not _toasted("Do śmigłowca"), "lifted by LECĘ!: the toast says fly to the car, not go find the helicopter")
 	_flying = false
 	_frames(0.5)
 	_ok("Do śmigłowca" in _hud.status and _hud.tint == EvTow.PICK_COLOUR, "landed again: the status line says take the helicopter")

@@ -40,9 +40,11 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		"KOKA-KOLKA", "ORANŻADA",
 		# The tower75 crown from F's photos (2026-11-05): the appliance maker as a parody.
 		"PRALKA PLUS",
-		# MDM's roofs (F's Street View shots, 2026-11-05): the red MDM, a parody of the phone maker
-		# and of the car maker, and the hotel's own sign on the corner block.
-		"MDM", "XIAOMY", "BYDŁO", "HOTEL MDM",
+		# MDM's roofs (F's Street View shots, 2026-11-05; 2026-12-18 pass A): warm-orange MDM,
+		# vertical HOTEL letters on the corner block ("H" joins "O", "T", "E", "L" above), parodies
+		# of the phone/car makers, the hotel entry sign, and the SW corner pub parody ("U SZWAGRA"
+		# — "At the Brother-in-Law's", parody of U Szwejka).
+		"MDM", "XIAOMY", "BYDŁO", "HOTEL MDM", "H", "U SZWAGRA",
 		# Flisac's shops on Tamka (F's photos, 2026-11-13): parodies of a coffee chain, a grocer and a wine shop.
 		"KAWOBIURKO", "KAROLEK", "WINOSTORY",
 		# The Jerozolimskie row (F's photos, 2026-11-15): a lounge and a coffee house, invented names.
@@ -73,6 +75,8 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		# Its arcade's cafés and bars (parodies, F 2026-11-19): the bakery-bistro, the cocktail
 		# bar (its neon Z is the "Z" below) and the craft-beer bar.
 		"SZARLOTKA", "ZAMIESZAJ", "OLDTWICE", "CUDA NA PATYKU",
+		# Pałac Kossakowskich's bar front on Nowy Świat (a parody of the vodka-and-beer chain, 2026-12-18).
+		"PIJALNIA", "WÓDKI", "I PIANY",
 		# The power company's red roof sign on Wybrzeże Kościuszkowskie 41 (F's photos, 2026-11-13).
 		"ELEKTRON",
 		# HOTEL PIURE's rooftop date bar (G3).

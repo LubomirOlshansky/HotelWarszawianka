@@ -2231,7 +2231,8 @@ func _set_quality(choice: int, save_now := true) -> void:
 		life.amount = float(flags.life_flag) * (0.5 if quality == Tiers.LOW else 1.0)
 	if tapczan != null and tapczan.tipsy != null:
 		tapczan.tipsy.set_level(quality)  # the tipsy drive's screen pass is off at Low (tiers.gd screen_fx)
-	RenderingServer.directional_shadow_atlas_set_size(int(Tiers.value(quality, "shadow_size")), true)
+	tod.shadow_map_size = int(Tiers.value(quality, "shadow_size"))
+	RenderingServer.directional_shadow_atlas_set_size(tod.shadow_map_size, true)
 	_apply_experimental()
 	_keep.applied(quality)
 	tod.refresh()
@@ -3510,8 +3511,7 @@ func _enter_padel(info: Dictionary, auto_play := false) -> void:
 	padel.auto_play = auto_play or flags.autopilot
 	padel.offer_3d = flags.padel_3d or PadelDoor.offers_3d(settings.padel_3d, quality)
 	padel.straight_3d = flags.padel_3d and flags.padel_flag >= 0.0
-	padel.bench = flags.padel_bench
-	padel.reel = flags.padel_reel
+	padel.flags = flags
 	padel.quality = quality
 	hud.visible = false
 	padel.enter(info)
@@ -5930,16 +5930,20 @@ func _process(dt: float) -> void:
 	# F 2026-12-07: the window opens under a deck too, and reaches ahead to the street the car drives
 	# into (follow_camera.gd PEEK_*: the forward peek).
 	var peek := fcam.peek_point(pos, Vector3.ZERO if flying else car.vel, flying, dt)
-	var hole := clampf(cam.size * 0.11, 7.0, 20.0) * (0.55 if flying else 1.0) * fcam.ghost_gate(map, cam.global_transform.basis, pos, flying, flags.ghost_debug > 0, dt, _deck_hid, peek)
+	var hole_size := clampf(cam.size * 0.11, 7.0, 20.0) * (0.55 if flying else 1.0)
+	var hole := hole_size * fcam.ghost_gate(map, cam.global_transform.basis, pos, flying, flags.ghost_debug > 0, dt, _deck_hid, peek)
+	# F 2026-12-19: a tree crown over the car opens the leaves' hole alone (follow_camera.gd `crowned`).
+	var leaf_hole := hole_size * fcam.crown_shown()
 	if flags.no_ghost or top_down:
 		hole = 0.0  # --no-ghost: the see-through hole is off too
+		leaf_hole = 0.0
 	building_mat.set_shader_parameter("fade_radius", hole)
 	for m: ShaderMaterial in _wall_marks_material():  # W9: the words on walls go with their wall
 		m.set_shader_parameter("fade_radius", hole)
 	_update_ghost(pos, car_view, peek)
 	for m in map.fade_materials:
 		m.set_shader_parameter("car_view", car_view)
-		m.set_shader_parameter("fade_radius", hole * 0.8)
+		m.set_shader_parameter("fade_radius", (leaf_hole if m == map.leaf_material else hole) * 0.8)
 	# Loop MW-6: Fotka's photo shows the city whole (no see-through hole, no ghost).
 	if fotka != null and fotka.is_open():
 		building_mat.set_shader_parameter("fade_radius", 0.0)
@@ -6180,7 +6184,8 @@ func _apply_experiments() -> void:
 				if e.begins_with("shadowdist="):
 					sun.directional_shadow_max_distance = float(e.trim_prefix("shadowdist="))
 				elif e.begins_with("shadowsize="):
-					RenderingServer.directional_shadow_atlas_set_size(int(e.trim_prefix("shadowsize=")), true)
+					tod.shadow_map_size = int(e.trim_prefix("shadowsize="))
+					RenderingServer.directional_shadow_atlas_set_size(tod.shadow_map_size, true)
 		print("experiment: ", e)
 
 
@@ -7163,7 +7168,8 @@ func _snap_to_pixels(p: Vector3, basis: Basis, size: float) -> Vector3:
 ## drawing every caster in it (the shadow pass had twice the main pass's draw calls) at
 ## ~0.5 m a texel. The depth is also chosen so the shadow's bounding sphere (Godot fits the
 ## near-far box's diagonal) keeps one size while the view widens with speed: texels that
-## change size make the shadows' pixel edges crawl. It changes only when the player zooms.
+## change size make the shadows' pixel edges crawl. Driving keeps that diagonal in steps with
+## hysteresis, and the far plane moves as needed to keep the fit as the view widens.
 const FAR_MARGIN := 130.0
 
 ## The helicopter's framing (GAMEPLAY_PLAN 3.1, 2026-11-03). The camera aims this share of the
@@ -7172,12 +7178,16 @@ const FAR_MARGIN := 130.0
 ## so the old fixed half put it at the top edge from ~250 m (12 % from the top at 330 m).
 ## Build 20: 40 m (was 50): the helicopter's own 116 m start view, narrower than the 143 m this
 ## was set at, put it 30 % from the top at 65-70 m up.
-const AIM_LOW_TOP := 40.0
-const AIM_HIGH_FROM := 140.0
+## F 2026-12-20: 10 and 120 (were 40 and 140) with the closer 90 m start, which put the helicopter
+## 25 % from the top at 60-80 m up (check_heli_view.gd keeps it in 30-50 % at every zoom step).
+const AIM_LOW_TOP := 10.0
+const AIM_HIGH_FROM := 120.0
 const AIM_HIGH := 0.1
-## The view widens 0.8 m a metre over cruise height, never more than this (m): wider showed the
-## map's edge and the sky past it from mid-map.
-const HELI_WIDEN_MAX := 140.0
+## The view widens HELI_WIDEN_RATE m a metre over cruise height, never more than this (m): wider showed
+## the map's edge and the sky past it from mid-map. F 2026-12-20 playtest: 0.8 m a metre up to 140 m
+## flew a ~220 m view at 130 m up with a tiny helicopter; now 0.4 up to 70 m (~150 m there).
+const HELI_WIDEN_RATE := 0.4
+const HELI_WIDEN_MAX := 70.0
 
 
 static func heli_aim_share(above_ground: float) -> float:
@@ -7185,7 +7195,7 @@ static func heli_aim_share(above_ground: float) -> float:
 
 
 static func heli_widen(above_ground: float) -> float:
-	return minf(maxf(above_ground - Heli.CRUISE, 0.0) * 0.8, HELI_WIDEN_MAX)
+	return minf(maxf(above_ground - Heli.CRUISE, 0.0) * HELI_WIDEN_RATE, HELI_WIDEN_MAX)
 
 
 var _boat_look := Vector2.ZERO  ## boat_race.gd `look` this frame: (degrees lower, degrees of roll)

@@ -148,6 +148,11 @@ Then the whole record re-taken with --record (fd32b2ac + this, map pack 3 instal
 local bake above had a stale LoD2 pack): the north-east sectors s_-3..3_-5/-6 grow 12-21 % in
 bytes now that their car parks get bays (nodes and pieces as recorded), the rest as recorded.
 
+2026-12-14, empty ground PR 2 (car-park aisles and turn-ins): re-taken with --record on a fresh
+bake of the head (map pack 3): 240.4 MB (+1.5 MB), 6238 nodes and 4371 pieces (+1 each, a lot
+whose bays now fill a sector's marking mesh). 7,721 painted bays in 259 lots (was ~2,800 in 107)
+join the existing marking meshes.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record

@@ -11,6 +11,12 @@ extends CanvasLayer
 signal started(again: bool)
 signal finished(result: Dictionary)
 signal closed
+## A choice to keep (the nickname, the garage's picks): the host writes it to wallet.gd's [keep] under `key`
+## (always "chair3d_..."), and hands the kept values back in `prefs` on the next open.
+signal remember(key: String, value: Variant)
+## Several choices that must land in one save (a purchase and its debit, review R19-G4): the host writes
+## every key of `values` before it saves once.
+signal remember_all(values: Dictionary)
 
 const Race := preload("res://scripts/chair3d/race.gd")
 const Clock := preload("res://scripts/chair3d/clock.gd")
@@ -25,8 +31,15 @@ const LobbyRoom := preload("res://scripts/chair3d/lobby_room.gd")
 const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
 const Menu := preload("res://scripts/chair3d/menu.gd")
+const Ghost := preload("res://scripts/chair3d/ghost.gd")
+const Replay := preload("res://scripts/chair3d/replay.gd")
+const Words := preload("res://scripts/chair3d/words.gd")
+const AppealSheet := preload("res://scripts/chair3d/appeal_sheet.gd")
+const Appeal := preload("res://scripts/chair3d/appeal.gd")
+const Garage := preload("res://scripts/chair3d/garage.gd")
+const BoardSheet := preload("res://scripts/chair3d/board_sheet.gd")
 
-enum Phase {OFF, MENU, COUNT, RACE, COAST, CARD, PAUSED, PROMO}
+enum Phase {OFF, MENU, COUNT, RACE, COAST, CARD, PAUSED, PROMO, REPLAY}
 
 ## The countdown before GO (main.js `count`: three).
 const COUNT_S := 3.0
@@ -41,6 +54,10 @@ const AUTO_PROMO_S := 3.0
 const AUTO_MENU_S := 1.5
 ## Denis Litvinov, the player's own colleague on the menu (people[8]).
 const DENIS := 8
+## The Appeal's fixed course (appeal.js `appealSetup`: seed 5071, June Bell's standing start).
+const APPEAL_SEED := 5071
+## The Appeal's sector lines (appeal.js `sectors`, metres).
+const SECTORS := [132.0, 270.0, 316.0]
 
 var inside := false
 ## A visit through the staff door (the host's payslip on the card) rather than a DEV race.
@@ -51,6 +68,33 @@ var slip: Dictionary = {}
 var rider_id := DENIS
 var chair := 0
 var kit := 0
+## The race the next `start` runs (the web game's modes, multiplayer left out): "cup" the eight-chair
+## cup, "trial" the Time Trial (three laps alone on the Mesh task, Factory kit, no trays, against `ghost`:
+## also floor 38's after hours), "appeal" one lap from the standing start (appeal.js `appealSetup`).
+var mode := "cup"
+## The Time Trial's ghost to race (ghost.gd bytes, the host's saved best; empty none) and its time.
+var ghost := PackedByteArray()
+var ghost_t := INF
+## A test pilot's races in one visit (`--chairs=...:trial` runs two: the second races the first's ghost, the
+## phone bench with the ghost off then on); `_auto_done` counts the starts.
+var auto_runs := 1
+var _auto_done := 0
+## Form 38A (appeal_sheet.gd), over the menu or an Appeal's card.
+var sheet: Control
+## Procurement (garage.gd), over the lobby.
+var garage: Control
+## The Promotion List (board_sheet.gd), over the menu.
+var board: Control
+## The garage look a test drive rides ({} none): its 18 s end back in Procurement (main.js `testSetup`).
+var _testing := {}
+## The kept choices from the host ([keep] "chair3d_*": name, alias, duel, the garage's picks).
+var prefs := {}
+## The cup's rivals: Two challengers (sim `duel`) instead of the standard field.
+var duel := false
+## After hours (21:00 on, chair_race.gd): RACE is the Time Trial against the ghost, the floor empty.
+var after_hours := false
+## The Appeal's colleague benchmark ({name, ms, splits} from a CB1 code, appeal.js `readCode`; {} the first).
+var goal := {}
 ## A test pilot for slot 0 (pilots.gd mode: "fast", "drift", "ordinary"); "" the player's hands.
 var auto := ""
 ## Features turned off by the `--chairs=...:off:a+b` dev flag, to find what a phone's GPU driver chokes on
@@ -58,6 +102,8 @@ var auto := ""
 var off := PackedStringArray()
 ## A scripted card stays up (shots) instead of waiting for a button.
 var hold_card := false
+## The HUD's reel frame (hud.gd `clean`), set before the floor is built.
+var clean := false
 
 var race: RefCounted
 var clock: RefCounted
@@ -68,6 +114,10 @@ var phase := Phase.OFF
 var count := 0.0
 var seed := 0
 var result: Dictionary = {}
+## A test drive's time ran out inside a clock tick; _advance ends it once the clock has returned.
+var _test_over := false
+## The card's Final standings sheet is up (ui.js `standings`).
+var standings := false
 ## The fastest floor 38 lap on this phone (the host's records), shown on the menu's board.
 var best_lap := INF
 var lobby: Node3D
@@ -81,6 +131,14 @@ var _loading := false
 ## A start asked for while the art loaded: [seed, again].
 var _start_after := []
 var _beat := 0
+var _recorder: RefCounted
+## The cup's incident tape (replay.gd) and, while one plays, its race of poses and its clock.
+var tape: RefCounted
+var _replay_race: RefCounted
+var replay_t := 0.0
+var _replay_i := -1
+var _last_s := 0.0
+var _ghost_r: RefCounted
 ## Frame times (ms) and draw calls of the race's frames, for the result's `frames` (the bench line).
 var _frame_ms := PackedFloat32Array()
 var _draws := 0
@@ -94,6 +152,11 @@ var _coast := 0.0
 var promo_t := 0.0
 var _was: Phase = Phase.OFF
 var _again := false
+## This race already went (GO emitted `started`, the host took the day's slot there). The pause's Restart
+## runs the same race again (`_restarting`), so its GO emits nothing: a restart never books a second slot
+## (build 21 review E2: two Restarts after GO spent the day's three Cup slots).
+var _went := false
+var _restarting := false
 ## Keyboard and gamepad state as last stamped into the clock.
 var _sent := {}
 var _keys := {}
@@ -128,13 +191,29 @@ func _build() -> void:
 	sound_fx.caption = func(text: String, who: String, t: float) -> void: hud.caption(text, who, t)
 	hud = Hud.new()
 	hud.view = self
+	hud.clean = clean
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(hud)
+	garage = Garage.new()
+	garage.view = self
+	garage.set_anchors_preset(Control.PRESET_FULL_RECT)
+	garage.visible = false
+	board = BoardSheet.new()
+	board.view = self
+	board.set_anchors_preset(Control.PRESET_FULL_RECT)
+	board.visible = false
+	sheet = AppealSheet.new()
+	sheet.view = self
+	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sheet.visible = false
 	menu = Menu.new()
 	menu.view = self
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu.visible = false
 	_root.add_child(menu)
+	_root.add_child(sheet)
+	_root.add_child(garage)
+	_root.add_child(board)
 
 
 ## Starts loading the art while the lift panel offers floor 38 (chair_race.gd), so the lobby is usually
@@ -149,17 +228,30 @@ func warm() -> void:
 ## The first visit loads the art on worker threads first (shared_art.gd `request_all`: on the main thread
 ## Godot 4.7.2 can deadlock); the menu shows the loading and RACE waits for it.
 func open() -> void:
+	prefs = clean_prefs(prefs)
+	tape = null  # the card's incident goes with the card
+	_replay_race = null
 	if _root == null:
 		_build()
 	_drop_race()
 	SharedArt.request_all()
 	_loading = not SharedArt.ready()
 	menu.loading = SharedArt.poll() if _loading else -1.0
+	var setup := Garage.equipped(_wallet())
+	rider_id = int(setup["id"])
+	chair = int(setup["chair"])
+	kit = int(setup["kit"])
 	if not _loading:
 		_show_lobby()
 	menu.rider_id = rider_id
 	menu.chair = chair
 	menu.best_lap = best_lap
+	menu.laps = prefs.get("chair3d_laps", [])
+	menu.trial_best = ghost_t
+	duel = bool(prefs.get("chair3d_duel", false))
+	if sound_fx != null:
+		sound_fx.radio = int(prefs.get("chair3d_radio", sound_fx.radio))
+	menu.after_hours = after_hours
 	menu.visible = true
 	hud.visible = false
 	if not inside:
@@ -221,10 +313,19 @@ func _drop_lobby() -> void:
 		lobby = null
 	if menu != null:
 		menu.visible = false
+	if sheet != null:
+		sheet.visible = false
+	if garage != null:
+		garage.visible = false
+	if board != null:
+		board.visible = false
 
 
 ## A race begins: a fresh grid, the countdown, then GO. `again` is a rematch from the card.
 func start(seed_value := 0, again := false) -> void:
+	standings = false
+	replay_t = 0.0
+	_test_over = false
 	if _root == null:
 		_build()
 	if not SharedArt.ready():
@@ -234,12 +335,30 @@ func start(seed_value := 0, again := false) -> void:
 		_start_after = [seed_value, again]
 		return
 	seed = seed_value if seed_value != 0 else randi() % 1000000 + 1
+	_auto_done += 1
 	_again = again or _raced
 	_raced = true
+	if not _restarting:
+		_went = false
 	_drop_lobby()
 	hud.visible = true
-	race = Race.new({"id": rider_id, "chair": chair, "kit": kit, "seed": seed})
+	hud.new_race()
+	var trial := mode != "cup"
+	if mode == "appeal":
+		race = Race.new({"id": 0, "chair": 0, "kit": 0, "seed": APPEAL_SEED, "trial": true, "appeal": true})
+	elif mode == "test":
+		race = Race.new({"id": int(_testing["id"]), "chair": int(_testing["chair"]), "kit": int(_testing["kit"]),
+				"seed": int(Garage.data().get("test_seed", 2008)), "trial": true, "cupHandling": true})
+	else:
+		race = Race.new({"id": rider_id, "chair": 0 if trial else chair, "kit": 0 if trial else kit,
+				"seed": seed, "trial": trial, "duel": duel and not trial})
 	clock = Clock.new(race)
+	_recorder = Ghost.new(rider_id, 0) if mode == "trial" else null
+	tape = Replay.new() if mode == "cup" and not "tape" in off else null  # `:off:tape`, the bench without the recorder
+	_replay_race = null
+	_ghost_r = null
+	_last_s = race.player().s
+	clock.on_tick = func(_cmd: RefCounted) -> void: _tick()
 	if auto != "":
 		_pilot = Pilots.new(auto)
 		clock.pilot = _pilot.command
@@ -252,6 +371,11 @@ func start(seed_value := 0, again := false) -> void:
 	var t0 := Time.get_ticks_msec()
 	stage.trace = auto != ""
 	stage.skip = off
+	if mode == "trial" and Ghost.count(ghost) > 0:
+		var w := Ghost.who(ghost)
+		stage.ghost_who = Vector2i(int(w[0]), int(w[1]))
+	stage.intro_t = 0.0
+	stage.skip_intro = _again or mode == "test"  # main.js: a rematch and a test drive skip the caster shot
 	stage.build(race)
 	if auto != "":
 		print("chairs3d: stage built in %d ms" % (Time.get_ticks_msec() - t0))
@@ -284,6 +408,8 @@ func leave() -> void:
 
 
 func _close() -> void:
+	tape = null
+	_replay_race = null
 	_loading = false
 	_start_after = []
 	_drop_lobby()
@@ -345,11 +471,14 @@ func _process(dt: float) -> void:
 		Phase.COUNT:
 			var before := ceili(count)
 			count -= dt
+			stage.intro_t = COUNT_S - count
 			if count <= 0.0:
 				count = 0.0
 				phase = Phase.RACE
 				_cue("go")
-				started.emit(_again)
+				if not _went:  # a Restart of a race that already went is the same booked race
+					_went = true
+					started.emit(_again)
 			elif ceili(count) < before:
 				_cue("count", {"n": ceili(count)})
 		Phase.RACE:
@@ -357,6 +486,8 @@ func _process(dt: float) -> void:
 			_draws = maxi(_draws, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 			_controls()
 			_advance(dt)
+			if race == null or phase != Phase.RACE:
+				return  # the test drive ended in this frame's ticks: the menu is up
 			if race.done:
 				_finished()
 		Phase.COAST:
@@ -380,9 +511,17 @@ func _process(dt: float) -> void:
 			if _pilot != null and not hold_card and _coast >= COAST_S + AUTO_CARD_S:
 				open()
 				return
+		Phase.REPLAY:
+			_replay_step(dt)
+			hud.queue_redraw()
+			return
 	var alpha: float = clock.alpha() if phase == Phase.RACE or phase == Phase.COAST else 1.0
-	var mode := "count" if phase == Phase.COUNT else "race"
-	stage.draw(race, alpha, dt if phase != Phase.PAUSED else 0.0, mode)
+	var view_mode := "count" if phase == Phase.COUNT else "race"
+	stage.draw(race, alpha, dt if phase != Phase.PAUSED else 0.0, view_mode)
+	if mode == "trial":
+		var shown := phase == Phase.RACE or phase == Phase.COAST
+		_ghost_r = Ghost.rider_at(ghost, race.time, _ghost_r) if shown else null
+		stage.draw_ghost(_ghost_r, dt if phase != Phase.PAUSED else 0.0)
 	if phase != Phase.PAUSED:
 		sound_fx.update(race, dt)
 	hud.queue_redraw()
@@ -448,7 +587,7 @@ func _menu_step(dt: float) -> void:
 		var aspect := _vp.size.x / maxf(1.0, float(_vp.size.y))
 		lobby.step(dt, aspect)
 	if auto != "" and _menu_t >= AUTO_MENU_S:
-		if _raced:
+		if _raced and _auto_done >= auto_runs:
 			leave()
 		else:
 			start(0, false)
@@ -456,11 +595,93 @@ func _menu_step(dt: float) -> void:
 
 func _advance(dt: float) -> void:
 	clock.advance(dt)
+	if _test_over:
+		# The test drive's time ran out inside a tick: end it here, after the clock has returned, since
+		# _end_test frees the race and the clock the running advance still uses (review R19-G2).
+		_test_over = false
+		_end_test()
+		return
 	for e: Dictionary in race.events:
 		hud.event(e)
 		sound_fx.event(e, race)
 		_event(e)
+		if tape != null:
+			tape.note(e, race)
 	race.events.clear()
+
+
+## After each tick: the ghost's sample (a Time Trial) and the Appeal's sector lines (main.js: the split's
+## exact time between the ticks, and its gap to the colleague's split).
+func _tick() -> void:
+	var me: RefCounted = race.player()
+	if _test_over:
+		return
+	if mode == "test" and race.time >= float(Garage.data().get("test_s", 18.0)) and phase == Phase.RACE:
+		_test_over = true
+		return
+	if tape != null:
+		tape.capture(race)
+	if _recorder != null and me.finish <= 0.0:
+		_recorder.add(me, race.time)
+	if race.appeal and me.splits.size() < SECTORS.size():
+		var line: float = SECTORS[me.splits.size()]
+		if _last_s < line and me.s >= line:
+			var t: float = race.time - Clock.TICK * (me.s - line) / (me.s - _last_s)
+			me.splits.append(t)
+			var gs: Array = goal.get("splits", [])
+			var text := Words.w("split_d") % me.splits.size() + "  ·  "
+			if gs.size() >= me.splits.size():
+				var d := roundi(t * 1000.0) - int(gs[me.splits.size() - 1])
+				text += "%s%.3f s" % ["+" if d > 0 else "", d / 1000.0]
+			else:
+				text += Hud.clock_text(t)
+			hud.event({"type": "split", "slot": 0, "text": text})
+	_last_s = me.s
+
+
+## View incident (main.js `replay`): the best moment of the cup, played from its poses on a race of the
+## same riders and furniture, then back to the card.
+func _replay_start() -> void:
+	if tape == null or tape.clip() == Vector2.ZERO:
+		return
+	_replay_race = Race.new({"id": rider_id, "chair": chair, "kit": kit, "seed": seed, "duel": duel})
+	replay_t = tape.clip().x
+	_replay_i = -1
+	sound_fx.reset()
+	_release()
+	phase = Phase.REPLAY
+	_replay_step(0.0)
+
+
+func _replay_step(dt: float) -> void:
+	var clip: Vector2 = tape.clip()
+	replay_t += dt * tape.speed(replay_t, stage.reduced)
+	if replay_t >= clip.y:
+		_replay_end()
+		return
+	var i: int = tape.index_at(replay_t)
+	if i != _replay_i:
+		tape.apply(i, _replay_race)
+		stage.remember(_replay_race)
+		tape.apply(i + 1, _replay_race)
+		for e: Array in tape.events:
+			var t: float = e[0]
+			if t > float(tape.frames[maxi(0, _replay_i)][0]) and t <= float(tape.frames[i][0]) and _replay_i >= 0:
+				sound_fx.event(e[1], _replay_race)
+		_replay_i = i
+	var t0: float = tape.frames[i][0]
+	var t1: float = tape.frames[mini(i + 1, tape.frames.size() - 1)][0]
+	var alpha := clampf((replay_t - t0) / maxf(1e-4, t1 - t0), 0.0, 1.0)
+	stage.draw(_replay_race, alpha, dt, "race")
+	sound_fx.update(_replay_race, dt)
+
+
+func _replay_end() -> void:
+	phase = Phase.CARD
+	_replay_race = null
+	sound_fx.reset()
+	stage.remember(race)
+	_release()
 
 
 ## The player crossed the line: the result goes to the host once, before the card, and the race
@@ -472,7 +693,15 @@ func _finished() -> void:
 		best = minf(best, t)
 	result = {"place": me.rank, "finished": me.finish > 0.0, "time": me.finish, "best_lap": best,
 			"track": "floor38", "floor": 38, "n": race.riders.size(), "seed": seed, "again": _again,
-			"bonus": int(me.stats.get("bonus", 0)), "passes": int(me.stats.get("passes", 0)), "frames": frames()}
+			"bonus": int(me.stats.get("bonus", 0)), "passes": int(me.stats.get("passes", 0)), "frames": frames(),
+			"mode": mode, "laps": me.laps.duplicate(), "splits": me.splits.duplicate(), "goal": goal}
+	if mode == "cup" and me.finish > 0.0 and me.laps.size() == 3 and _post_lap(roundi(best * 1000.0), int(me.chair)):
+		# Kept by the host with the race's own settlement, one save (audit, #1692).
+		result["keep"] = {"chair3d_laps": prefs["chair3d_laps"]}
+	if _recorder != null:
+		_recorder.add(me, race.time)
+		result["ghost"] = _recorder.encode()
+		result["ghost_was"] = ghost_t
 	phase = Phase.COAST
 	_coast = 0.0
 	_release()
@@ -541,6 +770,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if k.echo:
 			return
 		var code := k.physical_keycode if k.physical_keycode != 0 else k.keycode
+		if sheet_open():
+			return  # Form 38A's fields take the keys
 		if phase == Phase.MENU:
 			if k.pressed:
 				var what := {KEY_ENTER: "race", KEY_SPACE: "race", KEY_ESCAPE: "leave", KEY_LEFT: "prev", KEY_A: "prev",
@@ -553,6 +784,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			if phase == Phase.PAUSED:
 				resume()
+			elif phase == Phase.REPLAY:
+				_replay_end()
 			elif phase == Phase.CARD:
 				open()
 			else:
@@ -576,12 +809,18 @@ func _unhandled_input(ev: InputEvent) -> void:
 				clock.push(act, true)
 	elif ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
 		device = "pad"
-		if phase == Phase.MENU and ev is InputEventJoypadButton and ev.pressed:
+		if phase == Phase.MENU and ev is InputEventJoypadButton and ev.pressed and not sheet_open():  # a sheet keeps A/B (R19-G5)
 			var what := {JOY_BUTTON_A: "race", JOY_BUTTON_START: "race", JOY_BUTTON_B: "leave",
 				JOY_BUTTON_DPAD_LEFT: "prev", JOY_BUTTON_DPAD_RIGHT: "next"}.get((ev as InputEventJoypadButton).button_index, "") as String
 			if what != "":
 				get_viewport().set_input_as_handled()
 				press(what)
+
+
+## Form 38A, Procurement or the Promotion List is up over the menu: it owns the keys and the pad's A and B,
+## so they never start a Cup or leave the floor behind it.
+func sheet_open() -> bool:
+	return (sheet != null and sheet.visible) or (garage != null and garage.visible) or (board != null and board.visible)
 
 
 ## The held state from every hand this frame, stamped into the clock where it changed.
@@ -647,20 +886,226 @@ func _poll_pad() -> void:
 			clock.push(k, true)
 
 
+## A sheet over the menu or the card: "appeal" (Form 38A: the name and a colleague's code, or the code of
+## the Appeal just run to send), "garage" (Procurement), "board" (the Promotion List).
+func _sheet(what: String) -> void:
+	match what:
+		"board":
+			board.show_rows(prefs.get("chair3d_laps", []), _my_name())
+		"garage":
+			menu.visible = false  # Procurement takes the menu's place, the lobby's figure shows the look
+			garage.open(_wallet())
+		"appeal":
+			var lap := {}
+			if phase == Phase.CARD and race != null and race.appeal:
+				lap = {"time": race.player().finish, "splits": race.player().splits.duplicate(), "goal": goal}
+			sheet.show_for(str(prefs.get("chair3d_name", "")), lap, alias(), duel)
+
+
+## The office alias an empty nickname rides under (nickname.js `officeAlias`), fixed per save.
+func alias() -> String:
+	if not prefs.has("chair3d_alias"):
+		prefs["chair3d_alias"] = Appeal.office_alias(randf())
+		remember.emit("chair3d_alias", prefs["chair3d_alias"])
+	return str(prefs["chair3d_alias"])
+
+
+## Form 38A's APPEAL NOW / SET MY TIME (appeal_sheet.gd): the nickname kept, one lap from the standing start.
+func appeal_go(name: String, benchmark: Dictionary) -> void:
+	if name != str(prefs.get("chair3d_name", "")) and name != alias():
+		prefs["chair3d_name"] = name
+		remember.emit("chair3d_name", name)
+	goal = benchmark
+	mode = "appeal"
+	if phase == Phase.CARD:
+		start(seed, true)
+	else:
+		start(0, false)
+
+
+## Form 38A's rivals switch: the cup races Two challengers (sim `duel`) or the standard field.
+func set_duel(on: bool) -> void:
+	duel = on
+	prefs["chair3d_duel"] = on
+	remember.emit("chair3d_duel", on)
+
+
+## The kept "chair3d_" values as the floor may trust them (audit, #1692): each key checked by type and range,
+## anything else dropped, so a damaged or hand-edited save opens the lobby with defaults instead of an error.
+static func clean_prefs(raw: Variant) -> Dictionary:
+	var out := {}
+	if not raw is Dictionary:
+		return out
+	var d: Dictionary = raw
+	var name: Variant = d.get("chair3d_name")
+	if name is String and Appeal.nickname(name) == name:
+		out["chair3d_name"] = name
+	var alias_v: Variant = d.get("chair3d_alias")
+	if alias_v is String and (alias_v as String).length() in range(1, 41):
+		out["chair3d_alias"] = alias_v
+	var radio_v: Variant = d.get("chair3d_radio")
+	if (radio_v is int or radio_v is float) and int(radio_v) in range(3):
+		out["chair3d_radio"] = int(radio_v)
+	if d.get("chair3d_duel") is bool:
+		out["chair3d_duel"] = d["chair3d_duel"]
+	var bal: Variant = d.get("chair3d_balance")
+	if bal is int or bal is float:
+		out["chair3d_balance"] = clampi(int(bal), 0, 10000000)
+	var setup: Variant = d.get("chair3d_setup")
+	if setup is Dictionary:
+		var kits := {}
+		var kits_v: Variant = (setup as Dictionary).get("kits", {})
+		if kits_v is Dictionary:
+			for c: Variant in kits_v:
+				var kv: Variant = (kits_v as Dictionary)[c]
+				if str(c).is_valid_int() and int(str(c)) in range(6) and (kv is int or kv is float):
+					kits[str(int(str(c)))] = clampi(int(kv), 0, 3)
+		var owned: Array = [0, 1, 2]
+		var owned_v: Variant = (setup as Dictionary).get("owned", [])
+		if owned_v is Array:
+			for c: Variant in owned_v:
+				if (c is int or c is float) and int(c) in range(6) and not int(c) in owned:
+					owned.append(int(c))
+		var ch := _int_in((setup as Dictionary).get("chair"), 6, 0)
+		out["chair3d_setup"] = {"id": _int_in((setup as Dictionary).get("id"), 10, DENIS),
+				"chair": ch if ch in owned else 0, "kits": kits, "owned": owned}
+	var laps_v: Variant = d.get("chair3d_laps")
+	if laps_v is Array:
+		var rows: Array = []
+		for row: Variant in laps_v:
+			if not row is Dictionary:
+				continue
+			var nm: Variant = (row as Dictionary).get("name")
+			var lap: Variant = (row as Dictionary).get("lap")
+			if nm is String and (nm as String).length() in range(1, 41) and (lap is int or lap is float) and int(lap) >= 1000 and int(lap) <= 3600000:
+				rows.append({"name": nm, "lap": int(lap), "chair": _int_in((row as Dictionary).get("chair"), 6, 0)})
+		rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["lap"]) < int(b["lap"]))
+		out["chair3d_laps"] = rows.slice(0, BoardSheet.LIMIT)
+	return out
+
+
+## `v` as an int in 0..n-1, else `fallback`.
+static func _int_in(v: Variant, n: int, fallback: int) -> int:
+	return int(v) if (v is int or v is float) and int(v) >= 0 and int(v) < n else fallback
+
+
+## The name the Promotion List knows you by: the nickname (Form 38A) or the driver.
+func _my_name() -> String:
+	var n := str(prefs.get("chair3d_name", ""))
+	return n if n != "" else str(Menu.NAMES[rider_id])
+
+
+## A finished cup's best lap onto the Promotion List (main.js `postLap`, `appeal.laps`): one row per name,
+## kept only when faster than that name's row, fastest first, the top 25.
+## Returns whether the list changed (the caller keeps it).
+func _post_lap(lap_ms: int, chair_no: int) -> bool:
+	var name := _my_name()
+	var rows: Array = (prefs.get("chair3d_laps", []) as Array).duplicate(true)
+	for row: Dictionary in rows:
+		if str(row.get("name", "")) == name and int(row.get("lap", 0)) <= lap_ms:
+			return false
+	rows = rows.filter(func(row: Dictionary) -> bool: return str(row.get("name", "")) != name)
+	rows.append({"name": name, "lap": lap_ms, "chair": chair_no})
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["lap"]) < int(b["lap"]))
+	rows = rows.slice(0, BoardSheet.LIMIT)
+	prefs["chair3d_laps"] = rows
+	return true
+
+
+## The kept setup and wallet (Procurement): {id, chair, kits {chair: kit}, owned, balance}.
+func _wallet() -> Dictionary:
+	var w: Dictionary = (prefs.get("chair3d_setup", {}) as Dictionary).duplicate(true)
+	w["id"] = int(w.get("id", DENIS))
+	w["chair"] = int(w.get("chair", 0))
+	if not w.has("kits"):
+		w["kits"] = {}
+	var owned: Array = []
+	for c: Variant in w.get("owned", Garage.data().get("owned", [0, 1, 2])):
+		owned.append(int(c))
+	w["owned"] = owned
+	w["balance"] = int(prefs.get("chair3d_balance", 0))
+	return w
+
+
+## Procurement's look shown on the lobby's figure (garage.gd `inspect`).
+func look_at(id: int, chair_no: int) -> void:
+	if lobby != null:
+		lobby.seat(id, chair_no)
+
+
+## Procurement's EQUIP / BUY & EQUIP (allocation.js `equip`): one coherent record, the cost paid from the
+## race bonus balance; the menu's tag and the next cup race use it.
+func equip(id: int, chair_no: int, kit_no: int, cost: int) -> void:
+	var w := _wallet()
+	var balance := int(w["balance"]) - cost
+	if balance < 0:
+		return
+	var owned: Array = w["owned"]
+	if not chair_no in owned:
+		owned.append(chair_no)
+	(w["kits"] as Dictionary)[str(chair_no)] = kit_no
+	var setup := {"id": id, "chair": chair_no, "kits": w["kits"], "owned": owned}
+	prefs["chair3d_setup"] = setup
+	if cost > 0:
+		prefs["chair3d_balance"] = balance
+		remember_all.emit({"chair3d_setup": setup, "chair3d_balance": balance})  # the chair and its price together
+	else:
+		remember.emit("chair3d_setup", setup)
+	rider_id = id
+	chair = chair_no
+	kit = kit_no
+	sheet_closed()
+	if lobby != null:
+		lobby.seat(rider_id, chair)
+	if menu != null:
+		menu.rider_id = rider_id
+		menu.chair = chair
+		menu.queue_redraw()
+
+
+## Procurement's TEST DRIVE: 18 s alone with the look (cup handling, the web game's seed), then back.
+func test_drive(id: int, chair_no: int, kit_no: int) -> void:
+	_testing = {"id": id, "chair": chair_no, "kit": kit_no}
+	mode = "test"
+	start(0, false)
+
+
+## The test drive's end (its 18 s, or LEAVE from its pause): back to the menu with Procurement open on it.
+func _end_test() -> void:
+	mode = "cup"
+	var look := _testing
+	open()
+	_testing = {}
+	_sheet("garage")
+	if not look.is_empty():
+		garage.look = look.duplicate()
+		garage.pinned = look.duplicate()
+		garage._show()
+
+
+func sheet_closed() -> void:
+	if menu != null and phase == Phase.MENU:
+		menu.visible = true
+		menu.queue_redraw()
+
+
 ## The touch HUD's edge buttons (item, recover, nitro) arrive here as presses.
 func press(what: String) -> void:
 	if phase == Phase.MENU:
 		match what:
 			"race":
+				mode = "trial" if after_hours else "cup"
 				start(0, false)
+			"trial":
+				mode = "trial"
+				start(0, false)
+			"appeal", "garage", "board":
+				_sheet(what)
 			"leave":
 				leave()
 			"prev", "next":
-				rider_id = posmod(rider_id + (1 if what == "next" else -1), 10)
-				if lobby != null:
-					lobby.seat(rider_id, chair)
-				menu.rider_id = rider_id
-				menu.queue_redraw()
+				# The tag's arrows cycle the driver: Procurement's Driver tab in one step (allocation.js `cycle`).
+				equip(posmod(rider_id + (1 if what == "next" else -1), 10), chair, kit, 0)
 		return
 	device = "touch"
 	if what == "promo":
@@ -669,6 +1114,29 @@ func press(what: String) -> void:
 	if what == "menu":
 		if phase == Phase.CARD:
 			open()
+		return
+	if what == "incident" and phase == Phase.CARD:
+		_replay_start()
+		return
+	if what in ["incident", "menu"] and phase == Phase.REPLAY:
+		_replay_end()
+		return
+	if what == "standings" and phase == Phase.CARD:
+		standings = not standings
+		return
+	if what == "restart" and phase == Phase.PAUSED:
+		_restarting = true
+		start(seed, true)  # ui.js `restart`: the same race again (its slot stays the one taken at the first GO)
+		_restarting = false
+		return
+	if what == "station" and phase == Phase.PAUSED and sound_fx != null:
+		sound_fx.radio = posmod(int(sound_fx.radio) + 1, 3)
+		prefs["chair3d_radio"] = sound_fx.radio
+		remember.emit("chair3d_radio", sound_fx.radio)
+		return
+	if what == "skip":
+		if stage != null:
+			stage.skip_intro = true
 		return
 	if phase == Phase.RACE and what in ["item", "recover", "nitro"]:
 		clock.push(what, true)
@@ -679,10 +1147,14 @@ func press(what: String) -> void:
 			pause()
 	elif what == "resume":
 		resume()
+	elif what == "leave" and mode == "test":
+		_end_test()
 	elif what == "leave":
 		leave()
 	elif what == "again":
 		again()
+	elif what == "copy" and phase == Phase.CARD and race != null and race.appeal:
+		_sheet("appeal")
 
 
 func pl(p: String, e: String) -> String:

@@ -1254,12 +1254,15 @@ for s in $want; do
 		# row, next-100 row and spec has a row in tools/model_tracker.py's table (map data only, ~10 s).
 		tracker)
 			t0=$EPOCHREALTIME
-			GODOT=$GODOT python3 -I $ROOT/tools/model_tracker.py --check > $logs/tracker.log 2>&1
+			# And the viewer's WebGL2 port of building.gdshader (glslang, ~1 s): it broke on 16 Dec and only the
+			# nightly deploy showed it, red for 4 days (week review, 20 Dec).
+			{ GODOT=$GODOT python3 -I $ROOT/tools/model_tracker.py --check \
+				&& python3 -I $ROOT/tools/model_tracker.py --shader; } > $logs/tracker.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
 				0) row PASS "tracker" $secs "$(grep -m1 '^tracker:' $logs/tracker.log)" ;;
-				*) row FAIL "tracker" $secs "$(grep -m1 -A1 '^tracker:' $logs/tracker.log | tr '\n' ' ') ($logs/tracker.log)" ;;
+				*) row FAIL "tracker" $secs "$(grep -m1 -A1 -E '^(tracker|viewer shader):' $logs/tracker.log | tr '\n' ' ') ($logs/tracker.log)" ;;
 			esac ;;
 		# Per-PR rows for the phone check and the questions (2026-12-03): docs/phone-check/ and docs/questions/
 		# are well formed, phone-check ids unique (also against docs/PHONE-CHECK.md), the fold works (no map; CI too).
@@ -1754,6 +1757,16 @@ for s in $want; do
 			case $code in
 				0) row PASS "cityinputs" $secs "$(grep -m1 '^check_map_data: OK' $logs/cityinputs.log)" ;;
 				*) row FAIL "cityinputs" $secs "$(grep -m1 '^check_map_data: FAIL' $logs/cityinputs.log | cut -c1-200) ($logs/cityinputs.log)" ;;
+			esac ;;
+		# Photo-ground pilot: protected geometry, inner rings and held-out precision.
+		groundclasses)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/check_ground_classes.py --selftest > $logs/groundclasses.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "groundclasses" $secs "$(grep -m1 '^check_ground_classes: OK' $logs/groundclasses.log)" ;;
+				*) row FAIL "groundclasses" $secs "$(grep -m1 '^check_ground_classes: FAIL' $logs/groundclasses.log | cut -c1-200) ($logs/groundclasses.log)" ;;
 			esac ;;
 		# The empty ground (F, 2026-12-03): bare ground (layer -1) is grey pavement, not the old flat
 		# beige, near and far alike, wet in the rain (tools/check_ground.py; ~0.1 s).

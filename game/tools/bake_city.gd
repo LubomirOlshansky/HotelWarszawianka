@@ -28,7 +28,7 @@ const Solidity := preload("res://scripts/solidity.gd")
 const SHARED := "res://map/shared/"
 ## index.json's keys only the map builder reads (the game's systems never do).
 const BUILDER_ONLY := ["site_parts", "kerbs", "medians", "islands", "shore", "fills", "aprons", "lod2_cuts",
-		"lod2_open", "towers", "garages", "dips"]
+		"lod2_open", "towers", "garages", "dips", "lot_entries"]
 
 ## Loop 3d-1: what the prebuilt sectors are built from besides the split (index.json and the
 ## sector files, covered by split.stamp's digest): the baked maps and the scripts the builder
@@ -49,7 +49,7 @@ const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/gro
 		"scripts/roof_dress.gd", "scripts/sector_streamer.gd", "scripts/small_buildings.gd", "scripts/spire_motion.gd",
 		"scripts/station_lines.gd", "scripts/tamka.gd", "scripts/tarasy_screen.gd", "scripts/tenement_trim.gd",
 		"scripts/trains.gd", "scripts/wall_marks.gd", "data/eastern_wall_shops.json", "data/photo_fronts.json",
-		"data/ground_poc.json", "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json"]
+		"data/ground_poc.json", "data/ground_classes.json", "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json"]
 ## TD-10 (2026-11-15): and every file of landmarks.gd's base chain (`scripts/landmarks/*.gd`, by name).
 const CITY_INPUT_DIRS := ["scripts/landmarks", "data/street_fronts", "data/street_blocks"]
 
@@ -304,7 +304,7 @@ func _same_heights(map: Node3D) -> bool:
 	# and pass): what a 10 m grid can step over (a platform's lift, a joint).
 	for v: StringName in [&"_sunk", &"_sunk_box", &"_deck_cells", &"_deck_any", &"_deck_joints", &"_deck_feet",
 			&"_cut_deck_cells", &"_cut_landings", &"_fine_cells", &"_fine_ready", &"_library_ring", &"_buw_looked",
-			&"_plat_index", &"_plat_polys", &"_plat_tops", &"_plat_ready", &"_seams", &"_seam_cells", &"_lid_from", &"heights_version", &"_rail_state"]:
+			&"_plat_index", &"_plat_polys", &"_plat_tops", &"_plat_ready", &"_seams", &"_seam_cells", &"_lid_from", &"heights_version", &"_rail_state", &"_crown"]:
 		# JSON text, not var_to_str: a saved typed Array comes back untyped (the same values).
 		if JSON.stringify(map.get(v), "", true, true) != JSON.stringify(pre.get(v), "", true, true):
 			push_error("bake_city: the prebuilt index's %s is not the map's (TD-31: saved with @export_storage, made in _freeze_heights)" % v)

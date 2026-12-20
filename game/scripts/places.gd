@@ -55,7 +55,7 @@ const TABLE: Array[Dictionary] = [
 	{"key": "light_garden", "script": "res://scripts/light_garden.gd", "node": "LightGarden", "tris": 25000, "own": 1},
 	{"key": "pkin_hoardings", "script": "res://scripts/pkin_hoardings.gd", "node": "PkinHoardings", "tris": 6000, "own": 0},
 	{"key": "tamka", "script": "res://scripts/tamka.gd", "node": "Tamka", "tris": 138300, "own": 1},
-	{"key": "bulwar_food", "script": "res://scripts/bulwar_food.gd", "node": "BulwarFood", "tris": 1900, "own": 0},
+	{"key": "bulwar_food", "script": "res://scripts/bulwar_food.gd", "node": "BulwarFood", "tris": 2950, "own": 0},
 	{"key": "jarmark_rides", "script": "res://scripts/jarmark_rides.gd", "node": "JarmarkRides", "tris": 4500, "own": 1,
 			"solo": ["jarmark"]},
 	{"key": "syrenka_plaza", "script": "res://scripts/syrenka_plaza.gd", "node": "SyrenkaPlaza", "tris": 4000, "own": 0},
@@ -69,6 +69,10 @@ const TABLE: Array[Dictionary] = [
 			"solo": ["bankowy_east"]},
 	{"key": "blekitny_plaza", "script": "res://scripts/blekitny_plaza.gd", "node": "BlekitnyPlaza", "tris": 6400, "own": 0,
 			"solo": ["blekitny"]},
+	{"key": "mdm_square", "script": "res://scripts/mdm_square.gd", "node": "MdmSquare", "tris": 2400, "own": 0,
+			"solo": ["mdm"]},
+	{"key": "deska_garden", "script": "res://scripts/deska_garden.gd", "node": "DeskaGarden", "tris": 1230, "own": 0,
+			"solo": ["deski"]},
 ]
 
 ## Per place key: {"tris": triangles (poured and own), "own": draw items of its own, "ms": build ms}.

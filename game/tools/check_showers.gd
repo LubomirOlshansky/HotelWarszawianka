@@ -337,8 +337,8 @@ func _season() -> void:
 	w.set_mode(Weather.M_CLEAR)
 	for i in 100:
 		w._frame(DT)
-	if fall.call() <= 0.0 or fall.call() >= 0.99:
-		problems.append("a dry Zima day has no light snowfall (%.2f)" % fall.call())
+	if fall.call() > 0.0:
+		problems.append("a dry Zima day shows snowfall under a clear sun (%.2f)" % fall.call())
 	w.set_season(Weather.SEASON_SUMMER)
 	if cover.call() > 0.0 or w.snow > 0.0 or fall.call() > 0.0 or w.trees_now != base:
 		problems.append("back to Lato left snow behind or did not give the trees their look back")

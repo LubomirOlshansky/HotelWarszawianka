@@ -207,6 +207,12 @@ traffic Driver because the campus paths are not in the lane graph.
   `set_scene` (crash scenes). The slot ranges are agreed by hand today (tech-debt TD-6).
 - **Crowds, packs, fans, wellness** draw still or looping figures in the same person mesh and
   material. They switch on by the game clock and place (`hours`, weekdays).
+- Traffic owns `walker_index.gd` for the live shortcut check. Pavement walkers, active crowds
+  and city-life dog walkers and runners publish their positions on their existing updates.
+  Reusable eight-metre buckets and sweep storage hold one second of predicted movement. Owners
+  update membership as figures appear or leave. Traffic checks each driver's approach at
+  staggered 10 Hz, on a new trajectory and at entry. Forward and reverse motion in a cut check
+  the index every update. Crowds defer stationary figures whose slots overlap a committed cut.
 - **The leap** (`leap`, F's scooter chaos): walkers ahead of a Kukuryźnik hop to the far side of their
   footway; the shout is city_life.gd's, through the chatter budget.
 - **Schodki nad Wisłą life** (`boulevard_life.gd`, 2026-11-19): pure closed-form poses (a function

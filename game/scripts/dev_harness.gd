@@ -28,6 +28,8 @@ const Tajny := preload("res://scripts/tajny_klient.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 
 const Exposure := preload("res://scripts/street_exposure.gd")
+const Pedestrians := preload("res://scripts/pedestrians.gd")
+const FirstScene := preload("res://scripts/first_scene.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 const RouteTrack := preload("res://scripts/route_track.gd")
 ## Baked road coordinates (start, goal, compass headings, km/h). One continuous traversal.
@@ -46,8 +48,11 @@ var _street_started := false
 var _street_written := false
 var _street_people_t := 0.0
 var _street_config := {}
-var _street_people := {"pedestrians": Vector2i.ZERO, "crowds": Vector2i.ZERO}
+var _street_people := {"pedestrians": Vector2i.ZERO, "ordinary_walkers": Vector2i.ZERO, "crowds": Vector2i.ZERO}
 var _street_people_samples := 0
+var _street_walker_usec := PackedInt32Array()
+var _street_walker_neighbours := PackedFloat32Array()
+var _street_pavements := [Vector3i.ZERO, Vector3i.ZERO]
 
 ## The game (main.gd).
 var m: Main:
@@ -484,6 +489,8 @@ func _street_frame(dt: float) -> void:
 		return
 	var v: Vector3 = m.car.vel
 	_street.advance(dt, Vector2(v.x, v.z).length() * 3.6 if not m.flying and not (m.boat_race != null and m.boat_race.boating()) else 0.0)
+	if _street_track != null and _street.moving >= 10.0 and m.walkers != null and m.walkers.last_usec > 0:
+		_street_walker_usec.append(m.walkers.last_usec)
 	if DisplayServer.get_name() == "headless":
 		m.bubbles.exposure_layout()
 	var sample := _street.sample_due()
@@ -558,7 +565,9 @@ func _street_census(player: Vector3, rect: Rect2) -> void:
 	var f := -m.car.global_transform.basis.z
 	var ahead := Vector2(f.x, f.z).normalized()
 	if m.walkers != null and m.walkers.visible:
-		_street_people["pedestrians"] += _street_count_people(m.walkers._buf, -1, player, ahead, rect)
+		var ordinary := _street_count_walkers(player, ahead, rect)
+		_street_people["ordinary_walkers"] += ordinary
+		_street_people["pedestrians"] += ordinary + _street_count_people(m.walkers._buf, -1, player, ahead, rect, Pedestrians.MAX)
 	if m.crowds != null and m.crowds.visible:
 		var counts := Vector2i.ZERO
 		for cell: Dictionary in m.crowds._cells.values():
@@ -568,10 +577,58 @@ func _street_census(player: Vector3, rect: Rect2) -> void:
 	_street_people_samples += 1
 
 
-func _street_count_people(buf: PackedFloat32Array, count: int, player: Vector3, ahead: Vector2, rect: Rect2) -> Vector2i:
+func _street_count_walkers(player: Vector3, ahead: Vector2, rect: Rect2) -> Vector2i:
+	var totals := Vector2i.ZERO
+	var visible_walkers := PackedVector3Array()
+	var buf := m.walkers._buf
+	for i in range(0, mini(Pedestrians.MAX * 16, buf.size()), 16):
+		if is_zero_approx(absf(buf[i]) + absf(buf[i + 1]) + absf(buf[i + 2])):
+			continue
+		var p := Vector3(buf[i + 3], buf[i + 7], buf[i + 11])
+		if not Exposure.on_level(p, player.y):
+			continue
+		var seen := Exposure.projected(p, m.cam, rect, player.y)
+		var delta := Vector2(p.x - player.x, p.z - player.z)
+		var ahead_30m := delta.dot(ahead) > 0.0 and delta.length_squared() <= 900.0
+		var counts := Vector2i(int(seen), int(ahead_30m))
+		totals += counts
+		if seen:
+			visible_walkers.append(p)
+		var nearby := delta.length_squared() <= 3600.0
+		if _street_track != null and (nearby or seen):
+			var side := _street_pavement(Vector2(p.x, p.z), delta, ahead)
+			if side >= 0:
+				_street_pavements[side] += Vector3i(counts.x, counts.y, int(nearby))
+	for i in visible_walkers.size():
+		var nearest := INF
+		for j in visible_walkers.size():
+			if i != j:
+				nearest = minf(nearest, visible_walkers[i].distance_squared_to(visible_walkers[j]))
+		if is_finite(nearest):
+			_street_walker_neighbours.append(sqrt(nearest))
+	return totals
+
+
+func _street_pavement(p: Vector2, delta: Vector2, ahead: Vector2) -> int:
+	if m.flags.street_route == "marszalkowska":
+		var local := p - FirstScene.FRAME_O
+		var s := local.dot(FirstScene.FRAME_S)
+		var t := local.dot(FirstScene.FRAME_T)
+		for i in FirstScene.BUSY_BANDS.size():
+			var band: Array = FirstScene.BUSY_BANDS[i]
+			if s >= band[0] and s <= band[1] and t >= band[2] and t <= band[3]:
+				return i
+		return -1
+	# Side of the driven lane is a pavement proxy on routes without mapped bands.
+	var lateral := delta.dot(Vector2(-ahead.y, ahead.x))
+	return int(lateral > 0.0) if absf(lateral) >= 2.0 and absf(lateral) <= 42.0 else -1
+
+
+func _street_count_people(buf: PackedFloat32Array, count: int, player: Vector3, ahead: Vector2,
+		rect: Rect2, first := 0) -> Vector2i:
 	var totals := Vector2i.ZERO
 	var end := buf.size() if count < 0 else mini(count * 16, buf.size())
-	for i in range(0, end, 16):
+	for i in range(first * 16, end, 16):
 		if is_zero_approx(absf(buf[i]) + absf(buf[i + 1]) + absf(buf[i + 2])):
 			continue # An unused or hidden instance has zero scale.
 		var p := Vector3(buf[i + 3], buf[i + 7], buf[i + 11])
@@ -675,6 +732,31 @@ func _street_finish() -> void:
 		var mean: Vector2 = Vector2(_street_people[owner]) / maxf(_street_people_samples, 1)
 		people[owner] = {"mean_in_view": mean.x, "mean_ahead_30m": mean.y}
 	out["people"] = people
+	if _street_track != null:
+		var sides := ["west", "east"] if m.flags.street_route == "marszalkowska" else ["left", "right"]
+		var pavements := {}
+		for i in sides.size():
+			var mean := Vector3(_street_pavements[i]) / maxf(_street_people_samples, 1)
+			pavements[sides[i]] = {"mean_in_view": mean.x, "mean_ahead_30m": mean.y, "mean_nearby_60m": mean.z}
+		out["walker_pavements"] = pavements
+	if not _street_walker_neighbours.is_empty():
+		_street_walker_neighbours.sort()
+		var samples := _street_walker_neighbours.size()
+		var total := 0.0
+		for metres in _street_walker_neighbours:
+			total += metres
+		out["walker_nearest_m"] = {"samples": samples, "mean": total / samples,
+				"p10": _street_walker_neighbours[ceili(samples * 0.10) - 1],
+				"p50": _street_walker_neighbours[ceili(samples * 0.50) - 1],
+				"under_1_2_share": float(_street_walker_neighbours.bsearch(1.2)) / samples}
+	if not _street_walker_usec.is_empty():
+		var total := 0
+		for usec in _street_walker_usec:
+			total += usec
+		_street_walker_usec.sort()
+		var samples := _street_walker_usec.size()
+		out["pedestrians_usec"] = {"samples": samples, "mean": float(total) / samples,
+				"p95": _street_walker_usec[ceili(samples * 0.95) - 1]}
 	# A stdout-only report still carries both snapshots.
 	var line := out.duplicate()
 	line.erase("instances")

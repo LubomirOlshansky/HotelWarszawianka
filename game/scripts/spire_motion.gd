@@ -221,7 +221,7 @@ static func on_glass(base: PackedVector2Array, h: float, out := 0.0) -> PackedVe
 	return r
 
 
-## The tower's long axis, pointing to its north end (the entrance).
+## The tower's long axis, pointing to its NNE (plaza) end; -axis points to the SSW entrance canopy.
 static func axis_of(base: PackedVector2Array) -> Vector2:
 	var c := centre(base)
 	var axis := Vector2.ZERO
@@ -330,13 +330,15 @@ func _build_ticker(base: PackedVector2Array, g: float) -> void:
 	for q in top:
 		drum.append(c + (q - c) * 0.74 + (q - c).normalized() * 0.12)
 	_loop_line(st, drum, c, g + ROOF + 5.6, g + ROOF + 6.6, LINE_DRUM, 1.0)
-	# The fins' lit edges.
+	# The fins' lit edges: SSW (-axis) starts above the entrance canopy (FIN_FROM), NNE (+axis,
+	# plaza side, no canopy) runs down to the bottom of the shaft (10 m).
 	var axis := axis_of(base)
 	for d: Vector2 in [axis, -axis]:
 		var side := Vector2(-d.y, d.x) * 0.3
-		var hs: Array[float] = [FIN_FROM]
+		var y_from := 10.0 if d == axis else FIN_FROM
+		var hs: Array[float] = [y_from]
 		for r: float in RINGS:
-			if r > FIN_FROM:
+			if r > y_from:
 				hs.append(r)
 		hs.append(FIN_TOP)
 		for k in hs.size() - 1:

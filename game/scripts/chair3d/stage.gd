@@ -64,6 +64,10 @@ var _bounce := 0.0
 var _base_fov := FOV
 var _target := Vector3.ZERO
 var _mode := ""
+var _ghost_rider: Node3D
+var _ghost_rig: RefCounted
+## The ghost's one flat material (stage.js `model(r, ghost)`: 0x7affed at 23.5 %, no depth write).
+const GHOST := Color(0.478, 1.0, 0.929, 0.235)
 
 
 ## Loads the floor, office, props and skyline, and the riders of `race` (ids and chairs).
@@ -125,6 +129,9 @@ func build(race: RefCounted) -> void:
 		_meshes.append(node.find_children("*", "GeometryInstance3D", true, false))
 		_prev.append([r.s, r.x, r.y, r.yaw])
 	_trace("camera")
+	_ghost_rider = null
+	if ghost_who.x >= 0:
+		_make_ghost(ghost_who.x, ghost_who.y)
 	camera = Camera3D.new()
 	# The project interpolates physics; this camera is placed every drawn frame, so it must not be.
 	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -133,6 +140,70 @@ func build(race: RefCounted) -> void:
 	camera.fov = FOV
 	add_child(camera)
 	camera.current = true
+
+
+## The Time Trial's ghost (ghost.gd): the run's rider in one flat see-through mint, without a shadow, built once on the
+## first frame it shows (the web game's `model(r, ghost)`), hidden when `r` is null (no ghost, or past its end).
+## The countdown's caster shot (stage.js `frame`, intro): from beside the front caster the camera swings out
+## past the heel and up to the chase view in INTRO_S; `intro_t` is the seconds since the countdown began
+## (floor.gd), `skip_intro` Skip's press (hud.gd).
+const INTRO_S := 1.02
+var intro_t := -1.0
+var skip_intro := false
+
+
+func _caster(s: float, x: float) -> void:
+	var a: PackedFloat64Array = track.at(s, x)
+	var f := clampf((intro_t - .23) / .65, 0.0, 1.0)
+	var e := f * f * (3.0 - 2.0 * f)
+	var arc := 2.0 * e - e * e
+	var vp := get_viewport().get_visible_rect().size
+	var aspect := vp.x / maxf(1.0, vp.y)
+	var narrow := clampf((1.0 - aspect) / .54, 0.0, 1.0)
+	camera.position = Vector3(a[0] + .145 + .525 * arc, .056 + .154 * arc, a[1] - .266 - .844 * e * e)
+	_target = Vector3(a[0] + .042, .042, a[1] - .346).lerp(Vector3(a[0] + .175, .113, a[1] - .48), arc)
+	camera.fov = 29.0 + 18.0 * e + narrow * (26.0 - 13.0 * e)
+	_base_fov = camera.fov
+	camera.look_at(_target, Vector3.UP)
+	_mode = "caster"
+
+
+## The ghost a Time Trial will race ([id, chair]; x < 0 none), set by floor.gd before `build`.
+var ghost_who := Vector2i(-1, -1)
+
+
+func draw_ghost(r: RefCounted, dt: float) -> void:
+	if r == null:
+		if _ghost_rider != null:
+			_ghost_rider.visible = false
+		return
+	if _ghost_rider == null:
+		_make_ghost(int(r.id), int(r.chair))
+	_ghost_rider.visible = true
+	var a: PackedFloat64Array = track.at(r.s, r.x)
+	_ghost_rider.position = Vector3(a[0], r.y, a[1])
+	_ghost_rider.rotation = Vector3(0.0, a[4] + r.yaw, 0.0)
+	_ghost_rig.update(r, _time, dt, 0.0)
+
+
+## The ghost rider and its see-through material, made hidden while the stage builds (`ghost_who`), never on a
+## racing frame: a new material compiles its shaders, and on the main thread mid-race Godot 4.7.2 can stall
+## (audit, #1692). Its cloth is not swept (`setup(low)` and the sweep off): a flat mint shape needs no folds.
+func _make_ghost(id: int, chair: int) -> void:
+	_ghost_rider = RiderRig.compose(clampi(id, 0, 9), clampi(chair, 0, 5))
+	add_child(_ghost_rider)
+	_ghost_rider.visible = false
+	_ghost_rig = RiderRig.new()
+	_ghost_rig.setup(_ghost_rider, clampi(id, 0, 9), clampi(chair, 0, 5), true)
+	_ghost_rig.set("_cloth_on", false)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.albedo_color = GHOST
+	for m: Node in _ghost_rider.find_children("*", "GeometryInstance3D", true, false):
+		(m as GeometryInstance3D).material_override = mat
+		(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## The build's steps in the log, only with `trace` on (the test pilot's runs: a phone that hangs shows where).
@@ -336,20 +407,26 @@ static func impact(r: RefCounted) -> float:
 	return minf(1.0, minf(1.0, age / .069) * minf(1.0, r.surge / .19) * gain + .21 * minf(1.0, maxf(r.nitro_time, r.boost) / .25))
 
 
-## The landscape follow camera (stage.js `frame`, race and count states).
+## The follow camera (stage.js `frame`, race and count states); a portrait view (the original's 720 × 1280
+## recording, a vertical reel) sits further back with a taller view (`vertical`: 4.06 m, fov 65).
 func _camera(r: RefCounted, s: float, x: float, y_ride: float, dt: float, state: String) -> void:
+	if state == "count" and not skip_intro and not reduced and intro_t >= 0.0 and intro_t < INTRO_S:
+		_caster(s, x)
+		return
 	var speed := clampf(r.v / 22.0, 0.0, 1.39)
 	var requested := 0.0 if reduced else impact(r)
 	_pulse = requested if _mode != state or reduced else _pulse + (requested - _pulse) * (1.0 - exp(-dt * 12.0))
 	var turn: float = track.curve_at(s + 4.0, 7.0)
-	var d := FOLLOW + (0.0 if reduced else speed * .28 + _pulse * .15)
+	var size := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(16, 9)
+	var vertical := size.x < size.y
+	var d := (4.06 if vertical else FOLLOW) + (0.0 if reduced else speed * .28 + _pulse * .15)
 	var y := HEIGHT + (.09 if reduced else -.095 * speed) + _lift
 	var lane := clampf(x, -4.18, 4.18)
 	var base: PackedFloat64Array = track.at(s - d, lane)
 	var eye := Vector3(base[0], y + y_ride * .36, base[1])
 	var q: PackedFloat64Array = track.at(s + AIM, clampf(x * .94 + turn * 5.0, -4.2, 4.2))
 	var target := Vector3(q[0], .43 + y_ride * .24, q[1])
-	var fov := FOV + (2.0 if reduced else FOV_SPEED * speed)
+	var fov := (65.0 if vertical else FOV) + (2.0 if reduced else FOV_SPEED * speed)
 	var change := _mode != state or camera.position.distance_to(eye) > 3.0
 	var follow := 1.0 if change else 1.0 - exp(-dt * 21.0)
 	camera.position = camera.position.lerp(eye, follow)

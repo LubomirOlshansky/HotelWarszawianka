@@ -39,6 +39,8 @@ extends SceneTree
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Railway := preload("res://scripts/landmarks/railway.gd")
+const Praga2 := preload("res://scripts/landmarks/praga2.gd")
+const Muranow := preload("res://scripts/landmarks/muranow.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 
 ## check_solids.gd's six (the stadium's grounds, Marszałkowska and the spawn, Poniatowski's
@@ -51,6 +53,8 @@ const VARSO_SECTOR := Vector2i(-4, 1)
 const PATTON_SECTOR := Vector2i(0, -3)
 const ANNEX_SECTOR := Vector2i(0, -1)  # the Powiśle club's glazed annex (railway.gd)
 const RINK_SECTOR := Vector2i(-2, -4)  # the Rynek's ice rink (old_town_xmas.gd)
+const TARGOWA_SECTOR := Vector2i(1, -5)  # Targowa 74's portico gates (praga2.gd), R20-M1
+const MURANOW_SECTOR := Vector2i(-4, -3)  # Kino Muranów's granite stairs (muranow.gd), R20-M2
 const GIELDA_SECTOR := Vector2i(-3, -2)  # the Giełda rotunda (old_town.gd BANK_ROT), R17-M1
 ## The Kruczkowskiego gate towers by Poniatowski's viaduct (river.gd kruczk_towers): the street
 ## doors at the south-east tower's foot are drawn on whole stone (Street View: no passage
@@ -241,7 +245,7 @@ func _physics_process(_delta: float) -> bool:
 
 ## Sweep the actual landmark collision faces in the runtime sector and its saved counterpart.
 func _check_landmark_sweeps(key: Vector2i) -> void:
-	if key not in [WKD_OCHOTA_SECTOR, RESORT_SECTOR, KRT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, ANNEX_SECTOR, GIELDA_SECTOR]:
+	if key not in [WKD_OCHOTA_SECTOR, RESORT_SECTOR, KRT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, ANNEX_SECTOR, GIELDA_SECTOR, TARGOWA_SECTOR, MURANOW_SECTOR]:
 		return
 	_landmark_sweeps(_built, key, "runtime")
 	if not test_prebuilt:
@@ -316,6 +320,19 @@ func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 			var gy: float = runtime.terrain_height(face.x, face.y) + 1.0
 			if not _landmark_hit(sector, face, dir * 1.0, gy):
 				problems.append("%s Giełda: no collision at the rotunda drum, %d deg" % [source, int(deg)])
+	elif key == TARGOWA_SECTOR:
+		# R20-M1: the gate between the middle columns of the portico is closed iron, so a car coming
+		# in along the service approach (the portico's axis) is stopped there.
+		var gate := Praga2.T74_ORIGIN + Praga2.T74_AXIS * 5.9 + Vector2(-Praga2.T74_AXIS.y, Praga2.T74_AXIS.x) * 30.0
+		var gy: float = runtime.terrain_height(gate.x, gate.y) + 1.0
+		if not _landmark_hit(sector, gate, Praga2.T74_AXIS * 1.5, gy):
+			problems.append("%s Targowa 74: no collision across the portico's middle gate" % source)
+	elif key == MURANOW_SECTOR:
+		# R20-M2: the granite flights are solid; a car at the foot of the south flight stops at it.
+		var foot := Muranow.KM_O + Muranow.KM_U * 23.44 + Muranow.KM_V * -7.0
+		var my: float = runtime.terrain_height(foot.x, foot.y) + 1.0
+		if not _landmark_hit(sector, foot, Muranow.KM_U * 1.0, my):
+			problems.append("%s Muranów: no collision at the foot of the south stairs" % source)
 	elif key == VARSO_SECTOR:
 		var post := Vector2(-1561.2, 683.6)
 		var bay := Vector2(-1562.4, 683.0)

@@ -86,6 +86,9 @@ var verbose := false
 
 class FakeDriver extends RefCounted:
 	var active := true
+	## R0b: a race retarget ends a cut refusal's road-only spell (race_session.gd retarget).
+	var cut_pending := false
+	var cut_road_edge := -1
 	var kind := 4
 	var slot := 0
 	var pos := Vector3.ZERO
