@@ -41,7 +41,7 @@ extends SceneTree
 
 const TOD := preload("res://scripts/time_of_day.gd")
 const Models := preload("res://scripts/models.gd")
-const Main := preload("res://scripts/main.gd")
+const Access := preload("res://scripts/access.gd")
 const SELF := "res://tools/check_night_sync.gd"
 const GLOBALS := ["lights_on", "daylight", "sky_colour", "night_share", "night_hours", "night_sky"]
 const BUILDING := "res://shaders/building.gdshader"
@@ -142,27 +142,35 @@ func _check_beacon(scripts: Dictionary, actor: String) -> void:
 	if not actor.contains("global uniform vec4 emergency_lights") or not actor.contains("emergency_lights.x : emergency_lights.y") \
 			or not scripts["res://scripts/police.gd"].contains("Models.emergency_lights"):
 		_fails.append("lenses and pools must consume the same sampled beacon channels")
-	var main := Main.new()
 	for pattern: int in Models.Beacon.values():
 		_check_beacon_pattern(pattern)
 		Models.set_emergency_pattern(pattern)
 		for fps in [30, 40, 60]:
-			main._beacon_time = 0.0
+			var clock := Models.new()
 			var dt := 1.0 / float(fps)
 			for frame in range(1, fps * 8 + 1):
-				main._beacon_frame(dt)
+				clock.advance_beacon(dt)
 				var sample := Models.emergency_sample(float(frame) / fps, pattern, false)
 				if not Models.emergency_lights.is_equal_approx(sample):
 					_fails.append("beacon %d differs at %d FPS, frame %d" % [pattern, fps, frame])
 					break
-		main._beacon_time = Models.BEACON_WRAP - 0.01
-		main._beacon_frame(0.02)
-		var wrapped := Models.emergency_lights
-		main._beacon_frame(0.0)
-		if not is_equal_approx(main._beacon_time, 0.01) or not wrapped.is_equal_approx(Models.emergency_lights):
-			_fails.append("beacon clock drifted at wrap or during a zero-delta frame")
-	main.wet_streaks.free()
-	main.free()
+	var paused_clock := Models.new()
+	paused_clock.advance_beacon(Models.BEACON_WRAP - 0.01)
+	paused_clock.advance_beacon(0.02)
+	var wrapped := Models.emergency_lights
+	paused_clock.advance_beacon(0.0)
+	if not is_equal_approx(paused_clock._beacon_time, 0.01) or not wrapped.is_equal_approx(Models.emergency_lights):
+		_fails.append("beacon clock drifted at wrap or during a zero-delta frame")
+	Access.calm = true
+	Access.push_lights()
+	if not paused_clock.refresh_beacon_access() or not Models.emergency_lights.is_equal_approx(Vector4(0.5, 0.5, 0.5, 0.65)) \
+			or paused_clock.refresh_beacon_access():
+		_fails.append("paused beacon needs one refresh when Calm changes")
+	Access.calm = false
+	Access.push_lights()
+	if not paused_clock.refresh_beacon_access() or not wrapped.is_equal_approx(Models.emergency_lights) \
+			or not is_equal_approx(paused_clock._beacon_time, 0.01):
+		_fails.append("paused beacon must resume the same flash phase after Calm")
 	Models.set_emergency_pattern(Models.PRODUCTION_BEACON)
 
 
