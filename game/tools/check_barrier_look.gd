@@ -251,10 +251,10 @@ func _hard_looks(map: Node3D, lines: Array) -> void:
 	for mode: StringName in [&"typed", &"panels"]:
 		for ty: String in ["chain_link", "hedge_low", "bars_pier"]:
 			var line := _line("hedge" if ty == "hedge_low" else "fence", p, {"ty": ty, "sc": "S"})
-			var soft := _build(map, [line], mode)[0]
+			var soft: int = int(_build(map, [line], mode)[0])
 			line["fv2"] = {"hz": "drop", "bt": "HAZARD", "sc": "H"}
 			var surface := Chunked.new()
-			var hard := _build(map, [line], mode, surface)[0]
+			var hard: int = int(_build(map, [line], mode, surface)[0])
 			if int(hard) <= int(soft):
 				problems.append("F08: %s %s needs a visible hard sill or beam" % [mode, ty])
 			if ty == "bars_pier" and _surface_spans_any_ray(surface, Vector2(3001, 3000), Vector2.RIGHT, 1.5):
