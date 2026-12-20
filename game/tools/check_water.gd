@@ -640,6 +640,8 @@ func _check_game() -> int:
 				for o in [0.0, 3.0, -3.0]:
 					var q: Vector2 = p + n * o
 					var at: Vector3 = game._free_car_spot(Vector3(q.x, map.terrain_height(q.x, q.y), q.y), 0.0)
+					if at == Vector3.INF:
+						continue
 					spots += 1
 					if map.in_water(at.x, at.z, at.y):
 						wet_spots += 1
@@ -670,8 +672,13 @@ func _check_game() -> int:
 				continue
 			for from in [Vector3.INF, _bank(Vector2(x, z))]:
 				var spot: Array = game._water_tow_spot(Vector3(x, g, z), from, 0.0)
-				var at: Vector3 = spot[0]
 				tows += 1
+				if spot.is_empty():
+					bad_tows += 1
+					if bad_tows <= 10:
+						print("   water tow at %s: no clear spot" % Vector2(x, z))
+					continue
+				var at: Vector3 = spot[0]
 				# On a lane, or beside one when the lane point itself was taken (a parked car, a wall:
 				# the free spot moves it up to a few metres), on the car's level.
 				var off := _lane_distance(game, at)

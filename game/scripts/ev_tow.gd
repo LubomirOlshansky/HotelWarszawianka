@@ -309,6 +309,7 @@ func _node(parent: Node, mesh: Mesh) -> MeshInstance3D:
 ## The car's box for the player's car to bump into (layer 1, as the walls), off while it hangs.
 func _collider(parent: Node3D) -> StaticBody3D:
 	var b := StaticBody3D.new()
+	b.set_meta(&"solid", &"parked")
 	var s := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = SIZE

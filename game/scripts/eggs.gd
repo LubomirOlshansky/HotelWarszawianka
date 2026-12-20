@@ -938,6 +938,7 @@ func _build_mermaid(at: Vector3, yaw: float) -> void:
 	# The statue itself is the "syrenka_powisle" landmark (landmarks.gd), on a plinth at this
 	# spot; the egg keeps only the trigger and the night floodlight.
 	var body := StaticBody3D.new()
+	body.set_meta(&"solid", &"landmark")
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(2.2, 2.0, 2.2)

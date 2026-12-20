@@ -187,6 +187,8 @@ func run(spec: Dictionary, trace: bool) -> Dictionary:
 	car.set_process(false)
 	car.set_physics_process(false)
 	car.bumped.connect(traffic.on_player_bump)
+	car.bump_pressure.connect(traffic.on_player_bump_pressure)
+	traffic.body_released.connect(car.release_traffic_body)
 	var direction := graph.direction(edge, start_s)
 	car.global_position = _point(p)
 	car.rotation.y = atan2(-direction.x, -direction.y)

@@ -122,6 +122,7 @@ func _initialize() -> void:
 	_p5_lanes()
 	_p6_bay()
 	_p7_settings()
+	_placement_occupancy()
 	var cases_ms := Time.get_ticks_msec() - t0
 	var map_note := "no map part (--cases)" if cases_only else _map_part(all, only)
 	if not cases_only:
@@ -679,6 +680,30 @@ func _p7_settings() -> void:
 	_soft = null
 	_car.free()
 	_car = null
+
+
+## Occupancy uses the full rotated box and its current position and height.
+func _placement_occupancy() -> void:
+	var half := SoftThings.CAR_HALF
+	var yaw := atan2(half.y, half.x)
+	_setup_cars([[8.04, 4.0, yaw]], Vector3.ZERO, 0.0)
+	var size := Vector3(0.03, 1.0, 0.1)
+	var corner := Transform3D(Basis.IDENTITY, Vector3(5.8, 0.9, 4.0))
+	_expect(_soft.overlaps_car_box(corner, size), "C08 the corner of a rotated bay car crosses the grid boundary")
+	var p := _parked(8.04, 4.0)
+	p.state = SoftThings.MOVED
+	p.xf.origin.x += 8.0
+	_soft._off_bay.append(p)
+	_expect(not _soft.overlaps_car_box(corner, size), "C04 a moved car leaves its bay free")
+	corner.origin.x += 8.0
+	_expect(_soft.overlaps_car_box(corner, size), "C08 the rotated corner of an off-bay car is found")
+	corner.origin.y += 4.0
+	_expect(not _soft.overlaps_car_box(corner, size), "C04 the deck above a parked car is free")
+	corner.origin.y -= 4.0
+	p.state = SoftThings.TOWED
+	_expect(_soft.overlaps_car_box(corner, size), "C04 a towed car still in view occupies its spot")
+	p.hidden = true
+	_expect(not _soft.overlaps_car_box(corner, size), "C04 a hidden towed car leaves its spot free")
 
 
 ## Every `parked` collider face under `node`, as sorted byte keys.

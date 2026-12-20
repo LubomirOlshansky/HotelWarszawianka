@@ -1,0 +1,3 @@
+- A light touch against a patrol car counts as one bump while you stay in contact.
+- A fence or parked car can slow you down just after a wall graze. Moving the car to a new spot clears the old collision's speed.
+- Tows and helicopter landings look for room clear of parked cars. Squeezing through a jam no longer lets you drive through a newly arrived car.

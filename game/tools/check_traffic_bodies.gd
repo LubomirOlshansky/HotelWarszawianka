@@ -153,6 +153,7 @@ func _run() -> void:
 			problems.append("4: a body keeps its layer with the player off the road")
 			break
 	_landing_spot(traffic)
+	_ghosted_body_reuse(traffic)
 	await _blocked_tow()
 	_stacked_roads(traffic)
 	await _check_driver_clearance(map, cam)
@@ -934,9 +935,56 @@ func _landing_spot(traffic: Traffic) -> void:
 	var spot: Vector3 = game._free_car_spot(landing, 0.0)
 	if not spot.is_equal_approx(landing + Vector3(4.0, 0.0, 0.0)):
 		problems.append("B-08 landing with traffic bodies off picked %s beside a queued car at %s" % [spot, landing])
+	traffic.drivers().clear()
+	var soft := Main.SoftThings.new()
+	var sector := Node3D.new()
+	sector.name = "s_0_0"
+	sector.set_meta(&"soft_cars", {"cars": PackedFloat64Array([AT.x, AT.y, 0.4, 0.0, 1.0, 0.0, 0.0, -1.0])})
+	soft.add_sector(sector)
+	game.soft_things = soft
+	spot = game._free_car_spot(landing, 0.0)
+	if spot == landing or spot == Vector3.INF:
+		problems.append("C04 landing did not find a clear spot around a parked car with no solid layer")
+	soft.free()
+	sector.free()
 	game.car.free()
 	game.map.free()
 	game.free()
+
+
+## A traffic collider is reused while the old driver's ghost timer is still running.
+func _ghosted_body_reuse(traffic: Traffic) -> void:
+	var car := Main.Car.new()
+	root.add_child(car)
+	traffic.body_released.connect(car.release_traffic_body)
+	var old := Traffic.Driver.new()
+	old.pos = traffic.player_pos
+	traffic.player_on_road = true
+	traffic.drivers().assign([old])
+	traffic._bodies_step(0.0)
+	var slot := traffic._body_driver.find(old)
+	if slot < 0:
+		problems.append("C02 fixture did not assign the old driver a body")
+	else:
+		var body := traffic._bodies[slot]
+		car.add_collision_exception_with(body)
+		car._ghosted[body] = car.GHOST_TIME
+		car._bump_episodes[body.get_instance_id()] = 1.0
+		traffic._bodies_step(0.0)
+		if not car.get_collision_exceptions().has(body):
+			problems.append("C02 a driver keeping its collider lost its ghost exception")
+		var next := Traffic.Driver.new()
+		next.pos = old.pos + Vector3.RIGHT
+		old.pos.x += Traffic.BODY_RANGE * 2.0
+		traffic.drivers().append(next)
+		traffic._bodies_step(0.0)
+		if traffic._body_driver[slot] != next or car.get_collision_exceptions().has(body) \
+				or car._ghosted.has(body) or car._bump_episodes.has(body.get_instance_id()):
+			problems.append("C02 recycled traffic body kept the previous driver's contact state")
+	traffic.player_on_road = false
+	traffic._bodies_step(0.0)
+	traffic.drivers().clear()
+	car.free()
 
 
 ## Spokojna has a progress-neutral portal, and a shorter portal which would award progress.
@@ -1644,7 +1692,30 @@ func _blocked_tow() -> void:
 	game._tow_to_lane("check")
 	if game.car.global_position.distance_to(Vector3(40.0, 0.0, 0.0)) > 0.01:
 		problems.append("B-22 roadside assistance reports success at the original blocked spot")
-	for node: Node in [obstacle, game.car, game.hud, game.map, game]:
+	obstacle.global_position.x = 40.0
+	box.size = Vector3(110.0, 2.0, 54.0)
+	await physics_frame
+	await physics_frame
+	var before := game.car.global_transform
+	if game._free_car_spot(before.origin, 0.0) != Vector3.INF:
+		problems.append("C04 exhausted placement search returned an occupied spot")
+	game._tow_to_lane("check")
+	if game.car.global_transform != before:
+		problems.append("C04 roadside assistance moved the car with no clear candidate")
+	game.car.in_water = true
+	game._last_dry = before.origin
+	game._tow_out_of_water()
+	if game.car.global_transform != before or not game.car.in_water or game.car.water_tow_wait <= 0.0:
+		problems.append("C04 water recovery failed to wait for a clear candidate")
+	game.heli = Main.Heli.new()
+	root.add_child(game.heli)
+	game.heli.set_physics_process(false)
+	game.heli.global_position = before.origin
+	game.flying = true
+	game._on_heli_landed()
+	if not game.flying or game.car.global_transform != before or game.heli.alt_target < Main.Heli.CRUISE:
+		problems.append("C04 blocked landing did not return the helicopter to flight")
+	for node: Node in [obstacle, game.heli, game.car, game.hud, game.map, game]:
 		node.free()
 
 

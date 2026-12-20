@@ -2026,6 +2026,8 @@ func _build_life(data: Dictionary, world: Node3D) -> void:
 	await LoadYield.tick("traffic.setup")
 	traffic.player_pos = car.global_position
 	car.bumped.connect(traffic.on_player_bump)
+	car.bump_pressure.connect(traffic.on_player_bump_pressure)
+	traffic.body_released.connect(car.release_traffic_body)
 	trams = Trams.new()
 	world.add_child(trams)
 	await PromoMode.setup_trams(flags, trams, graph, map, data)
@@ -2828,6 +2830,8 @@ func _build_event_day(data: Dictionary, world: Node3D) -> void:
 		return [car.global_position, car.vel.length() * 3.6, false]
 	event_day.kick = func(at: Vector3, yaw: float) -> void:
 		var spot := _free_car_spot(at, yaw)
+		if spot == Vector3.INF:
+			return
 		car.relocate(Transform3D(Basis(Vector3.UP, yaw), spot))
 		car.reset_stall()
 		hud.toast("Święto: tędy dziś nie przejedziesz. Spróbuj helikopterem!", "A holiday: closed to cars today. Try the helicopter!")
@@ -5083,6 +5087,9 @@ func _teleport_from_map(p: Vector2) -> void:
 	# GAMEPLAY_PLAN 0.1: the lane point, or the nearest spot to it where the car's box is free
 	# (a parked car, a shelter, a tunnel portal's wall), as the tow does.
 	var to := _free_car_spot(spot[0], spot[1])
+	if to == Vector3.INF:
+		print("teleport: no clear spot near %.0f, %.0f" % [p.x, p.y])
+		return
 	if buses != null:
 		buses.cancel_race()  # Astra bug hunt 2026-12-07 B-15
 	car.relocate(Transform3D(Basis(Vector3.UP, spot[1]), to + Vector3(0, 0.05, 0)))
@@ -5517,16 +5524,16 @@ func _tow_to_lane(why: String) -> void:
 	var at := car.global_position
 	var lane := _lane_spot(at, car.rotation.y)
 	var yaw: float = car.rotation.y if lane.is_empty() else lane[1]
-	var spot := _free_car_spot(at if lane.is_empty() else lane[0], yaw, true)
+	var spot := _free_car_spot(at if lane.is_empty() else lane[0], yaw)
 	# Astra bug hunt 2026-12-07 B-22: a blocked lane is not a successful tow.
 	if spot == Vector3.INF:
 		var junction := _node_spot(at)
 		if not junction.is_empty():
 			yaw = junction[1]
-			spot = _free_car_spot(junction[0], yaw, true)
+			spot = _free_car_spot(junction[0], yaw)
 	if spot == Vector3.INF and _last_dry != Vector3.INF:
 		yaw = _last_dry_yaw
-		spot = _free_car_spot(_last_dry, yaw, true)
+		spot = _free_car_spot(_last_dry, yaw)
 	if spot == Vector3.INF:
 		car.reset_stall()
 		hud.toast("Pomoc drogowa: brak wolnego miejsca", "Roadside assistance: no clear spot")
@@ -5649,11 +5656,14 @@ func _on_car_splashed(speed: float) -> void:
 ## on the level it came from), with a line from the tow crew. Nothing else changes: no money,
 ## no fail; a rescue, a delivery or a race carries on.
 func _tow_out_of_water() -> void:
-	if _contacts != null:
-		_contacts.mark("tow")
 	var at := car.global_position
 	var under: float = car.drowned()
 	var spot := _water_tow_spot(at, _last_dry, _last_dry_yaw)
+	if spot.is_empty():
+		car.water_tow_wait = TOW_DELAY
+		return
+	if _contacts != null:
+		_contacts.mark("tow")
 	var where: Vector3 = spot[0]
 	car.relocate(Transform3D(Basis(Vector3.UP, spot[1]), where))
 	cam_focus = where
@@ -5678,7 +5688,7 @@ func _tow_out_of_water() -> void:
 ## Loop 10a: where the tow puts a car that is in the water at `at`: the nearest lane to where it
 ## last was on dry land or a deck (`from`, on that level) or to the nearest dry land, else (a wide
 ## beach, 2026-12-05) back on the bank it went in from (map.beach_spot), else the nearest junction;
-## then the free spot there (never in the water). [position, yaw].
+## then the free spot there (never in the water). [position, yaw], or [] to retry later.
 func _water_tow_spot(at: Vector3, from: Vector3, yaw: float) -> Array:
 	var ref := from
 	if ref == Vector3.INF or Vector2(ref.x, ref.z).distance_to(Vector2(at.x, at.z)) > 150.0:
@@ -5688,7 +5698,14 @@ func _water_tow_spot(at: Vector3, from: Vector3, yaw: float) -> Array:
 	if spot.is_empty(): spot = map.beach_spot(from, at)
 	if spot.is_empty(): spot = _node_spot(ref)
 	if spot.is_empty(): spot = [ref, yaw]
-	return [_free_car_spot(spot[0], spot[1]), spot[1]]
+	var where := _free_car_spot(spot[0], spot[1])
+	if where != Vector3.INF:
+		return [where, spot[1]]
+	if ref != spot[0]:
+		where = _free_car_spot(ref, yaw)
+		if where != Vector3.INF:
+			return [where, yaw]
+	return []
 
 
 ## Loop 10a: "river" or "pond" (which tow lines fit).
@@ -6677,12 +6694,12 @@ func _toggle_vehicle() -> void:
 
 
 ## Why the helicopter can't come down at `p` to give the car back: [] if it can, else the toast
-## [text, gloss, "roof" | "water"]. Over a roof (v0.5), or, loop 10a, over the water (the car would come back in
+## [text, gloss, "roof" | "water" | "occupied"]. Over a roof (v0.5), or, loop 10a, over the water (the car would come back in
 ## the river; a bridge deck over it is fine, and so is the shallow first metres by the bank:
 ## the car is put on dry ground next to it).
-func _landing_problem(p: Vector3) -> Array:
-	if map.top_height(p.x, p.z, Heli.RADIUS) > map.ground_height(p.x, p.z) + 1.0:
-		return ["Wyląduj na otwartym terenie, żeby wziąć auto.", "Land on open ground to take the car.", "roof"]
+func _landing_problem(p: Vector3, clear_spot := true) -> Array:
+	if not clear_spot or map.top_height(p.x, p.z, Heli.RADIUS) > map.ground_height(p.x, p.z) + 1.0:
+		return ["Wyląduj na otwartym terenie, żeby wziąć auto.", "Land on open ground to take the car.", "roof" if clear_spot else "occupied"]
 	if map.in_water(p.x, p.z, map.ground_height(p.x, p.z)):
 		return ["Tu nie wylądujesz: to woda. Szukaj brzegu.", "No landing on the water: find the bank.", "water"]
 	return []
@@ -6701,11 +6718,15 @@ func _take_off(height: float) -> void:
 func _on_heli_landed() -> void:
 	var p: Vector3 = heli.global_position
 	var why := _landing_problem(p)
+	var spot := Vector3.INF
+	if why.is_empty():
+		spot = _free_car_spot(p, heli.rotation.y)
+		if spot == Vector3.INF:
+			why = _landing_problem(p, false)
 	if not why.is_empty():
 		heli.place(p, heli.rotation.y, maxf(Heli.CRUISE, p.y - map.ground_height(p.x, p.z) + Heli.LIFT_CLEAR))
 		hud.toast(why[0], why[1])
 		return
-	var spot := _free_car_spot(p, heli.rotation.y)
 	car.relocate(Transform3D(Basis(Vector3.UP, heli.rotation.y), spot))
 	_set_flying(false)
 	if phone != null: phone.close_flight_hook()
@@ -6723,18 +6744,28 @@ func _set_flying(on: bool) -> void:
 
 ## The nearest spot to `p` where the car's box touches no wall, parked car or
 ## prop: rings of candidates 4 m apart, checked with one shape query each. Loop 10a: on the
-## level of `p` (it was the top deck over each candidate: a tow under a bridge put the car up
-## on it), and never in the water. A tow can ask for INF when none of the candidates is free.
-func _free_car_spot(p: Vector3, yaw: float, require_free := false) -> Vector3:
+## level of `p` and never in the water. Try the nearest dry ground once, then return INF.
+func _free_car_spot(p: Vector3, yaw: float) -> Vector3:
+	var spot := _search_car_spots(p, yaw)
+	if spot != Vector3.INF:
+		return spot
+	var dry: Vector2 = map.nearest_dry(p.x, p.z)
+	if dry != Vector2(p.x, p.z):
+		return _search_car_spots(Vector3(dry.x, map.terrain_height(dry.x, dry.y), dry.y), yaw)
+	return Vector3.INF
+
+
+## Search the candidate rings around one origin.
+func _search_car_spots(p: Vector3, yaw: float) -> Vector3:
 	var space := car.get_world_3d().direct_space_state
 	var query := PhysicsShapeQueryParameters3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(2.2, 1.0, 4.4)
+	box.size = Car.CollideRules.PLACEMENT_BOX
 	query.shape = box
 	query.exclude = [car.get_rid()]
 	var r := 0.0
-	while r <= 24.0:
-		var steps := 1 if r == 0.0 else 12
+	while r <= Car.CollideRules.PLACEMENT_REACH:
+		var steps := 1 if r == 0.0 else Car.CollideRules.PLACEMENT_SAMPLES
 		for k in steps:
 			var a := TAU * k / steps
 			var x := p.x + cos(a) * r
@@ -6742,18 +6773,15 @@ func _free_car_spot(p: Vector3, yaw: float, require_free := false) -> Vector3:
 			var y: float = map.drive_height(x, z, p.y + 0.5)
 			if map.in_water(x, z, y) or (map.shore_distance(x, z) > 0.0 and y < map.terrain_height(x, z) + 0.5):  # nor the shallows (a beach tow)
 				continue
-			query.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y + 0.9, z))
-			# Astra bug hunt 2026-12-07 B-08: traffic can be here with its physics bodies off.
+			query.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y + Car.CollideRules.PLACEMENT_Y, z))
+			# Traffic and soft parked cars can be here with their physics bodies off.
 			if space.intersect_shape(query, 1).is_empty() \
 					and (traffic == null or not traffic.overlaps_car_box(query.transform, box.size)) \
+					and (soft_things == null or not soft_things.overlaps_car_box(query.transform, box.size)) \
 					and (trams == null or not trams.overlaps_car_box(query.transform, box.size)):
 				return Vector3(x, y, z)
-		r += 4.0
-	# Nothing free and dry within 24 m (out in the water): once more round the nearest dry ground.
-	var dry: Vector2 = map.nearest_dry(p.x, p.z)
-	if dry != Vector2(p.x, p.z):
-		return _free_car_spot(Vector3(dry.x, map.terrain_height(dry.x, dry.y), dry.y), yaw, require_free)
-	return Vector3.INF if require_free else Vector3(p.x, map.drive_height(p.x, p.z, p.y + 0.5), p.z)
+		r += Car.CollideRules.PLACEMENT_STEP
+	return Vector3.INF
 
 
 ## v0.8: a tap (or click) on a landmark shows its info card. The ray from the tapped

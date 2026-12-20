@@ -102,7 +102,7 @@ class PlayMap extends WaterMap:
 
 ## The roadside path with no city colliders or lane graph on the race rig.
 class RoadsideMain extends Main:
-	func _free_car_spot(p: Vector3, _yaw: float, _require_free := false) -> Vector3:
+	func _free_car_spot(p: Vector3, _yaw: float) -> Vector3:
 		return p
 
 

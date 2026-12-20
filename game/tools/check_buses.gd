@@ -389,7 +389,7 @@ class JumpGame extends Main:
 	func _lane_spot(at: Vector3, yaw: float) -> Array:
 		return [at, yaw]
 
-	func _free_car_spot(at: Vector3, _yaw: float, _require_free := false) -> Vector3:
+	func _free_car_spot(at: Vector3, _yaw: float) -> Vector3:
 		return at
 
 

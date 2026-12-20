@@ -83,6 +83,7 @@ const Solidity := preload("res://scripts/solidity.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const CollideRules := preload("res://scripts/collide_rules.gd")
 
 ## The cell hash's cell (m).
 const CELL := 8.0
@@ -1019,24 +1020,40 @@ static func push_answer(v: Vector2, n: Vector2, offset: float) -> Vector2:
 ## sector and its neighbours, or the whole city's) and every car off its bay, not hidden.
 func parked_near(lo: Vector2, hi: Vector2) -> Array:
 	var out := _bays_near(lo, hi)
-	var r := Rect2(lo, hi - lo).grow(CAR_HALF.y)
+	var r := Rect2(lo, hi - lo).grow(CAR_HALF.length() + CollideRules.PARKED_SEARCH_TOLERANCE)
 	for p: Parked in _off_bay:
 		if not p.hidden and r.has_point(Vector2(p.xf.origin.x, p.xf.origin.z)):
 			out.append(p)
 	return out
 
 
+## Tests visible parked cars on the box's level, including cars whose physics layer is off.
+func overlaps_car_box(pose: Transform3D, size: Vector3) -> bool:
+	var hull := box_of(pose, Vector2(size.x, size.z) * 0.5)
+	var bounds := Rect2(hull[0], Vector2.ZERO)
+	for corner: Vector2 in hull:
+		bounds = bounds.expand(corner)
+	var bottom := pose.origin.y - size.y * 0.5
+	var top := pose.origin.y + size.y * 0.5
+	for p: Parked in parked_near(bounds.position, bounds.end):
+		var y := p.xf.origin.y
+		if bottom <= y + CAR_HIGH and top >= y and polys_meet(hull, box_of(p.xf, CAR_HALF)):
+			return true
+	return false
+
+
 ## The parked cars in their bays in the cells round `lo`..`hi` (this sector's and its neighbours', or
 ## the whole city's).
 func _bays_near(lo: Vector2, hi: Vector2) -> Array:
 	var out: Array = []
-	var c0 := Vector2i(floori((lo.x - CAR_HALF.y) / CELL), floori((lo.y - CAR_HALF.y) / CELL))
-	var c1 := Vector2i(floori((hi.x + CAR_HALF.y) / CELL), floori((hi.y + CAR_HALF.y) / CELL))
+	var r := Rect2(lo, hi - lo).grow(CAR_HALF.length() + CollideRules.PARKED_SEARCH_TOLERANCE)
+	var c0 := Vector2i((r.position / CELL).floor())
+	var c1 := Vector2i((r.end / CELL).floor())
 	# The sectors the box reaches (a car is filed under its bay's sector), and the whole city's (--monolithic).
 	var keys: Array[Vector2i] = [WHOLE]
 	keys.append_array(_placed_parked_keys)
-	for sz in range(floori((lo.y - CAR_HALF.y) / SECTOR), floori((hi.y + CAR_HALF.y) / SECTOR) + 1):
-		for sx in range(floori((lo.x - CAR_HALF.y) / SECTOR), floori((hi.x + CAR_HALF.y) / SECTOR) + 1):
+	for sz in range(floori(r.position.y / SECTOR), floori(r.end.y / SECTOR) + 1):
+		for sx in range(floori(r.position.x / SECTOR), floori(r.end.x / SECTOR) + 1):
 			keys.append(Vector2i(sx, sz))
 	for k in keys:
 		var sec: Variant = _car_sectors.get(k)
