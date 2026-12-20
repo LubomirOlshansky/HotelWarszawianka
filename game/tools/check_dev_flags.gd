@@ -65,6 +65,7 @@ const HARNESS_LISTS := [
 	["--nosave", "--shots=300"], ["--nosave", "--ram-test"], ["--nosave", "--egg={EGG}"],
 	["--nosave", "--street-report"], ["--nosave", "--street-report=x.json"],
 	["--nosave", "--traffic-census"],
+	["--nosave", "--traffic-lamps"], ["--nosave", "--traffic-lamps=steady"],
 	["--nosave", "--street-sample"], ["--nosave", "--street-route=hoza"],
 	["--nosave", "--opening-drive"],
 ]

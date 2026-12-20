@@ -1027,11 +1027,13 @@ func _check_dress_shapes(digest: PackedStringArray) -> void:
 	var hazards: Array = []
 	for i in 4:
 		var v := Models._van(i)
-		var lamps := 0
+		# S5v: the hazards are the van's four amber corners (TRAFFIC_SIGNAL, negative ids -1..-4,
+		# so the old mode-2 beat still flashes them): one lamp per distinct id.
+		var ids := {}
 		for k in v.uv.size():
-			if roundi(v.uv[k].x) == roundi(Models.BLINK) and v.uv[k].y > 9.5:
-				lamps += 1
-		hazards.append(lamps / 30)  # a box is 30 vertices (five faces, no bottom)
+			if roundi(v.uv[k].x) == roundi(Models.TRAFFIC_SIGNAL) and v.uv[k].y < -0.5:
+				ids[roundi(v.uv[k].y)] = true
+		hazards.append(ids.size())
 	if hazards != [4, 4, 4, 4]:
 		problems.append("dress: the vans' hazard lamps per shape %s (want 4 each)" % [hazards])
 	digest.append("dress: CAR shapes %d vertices with the L box and the ribbons, vans 4 hazard lamps" % cars[0])

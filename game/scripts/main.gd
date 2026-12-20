@@ -1966,6 +1966,8 @@ func _build_world() -> void:
 		cam_yaw_target = start_yaw
 	fcam.reset_lead()
 	_update_camera(1.0)
+	if flags.traffic_lamps != "":
+		if harness != null: harness._build_traffic_lamps()
 	if flags.cinematic_flyin and title == null and cam_test == "":
 		_fly_in()
 	# Loop 2a: the frame count and screenshots go on while the game is paused (settings).
@@ -2022,6 +2024,8 @@ func _build_life(data: Dictionary, world: Node3D) -> void:
 	traffic.race_debug = flags.race_debug
 	traffic.collide = _collide_preset()
 	traffic.count_overlaps = flags._traffic_overlaps
+	if flags.traffic_lamps != "":
+		traffic.spawning = false
 	world.add_child(traffic)
 	await traffic.setup(graph, map, cam, data)
 	await LoadYield.tick("traffic.setup")

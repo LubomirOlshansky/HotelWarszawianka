@@ -55,6 +55,10 @@ var _street_walker_usec := PackedInt32Array()
 var _street_walker_neighbours := PackedFloat32Array()
 var _street_pavements := [Vector3i.ZERO, Vector3i.ZERO]
 var _traffic_census: TrafficCensus
+var _lamp_cars: Array[Traffic.Driver] = []
+var _lamp_time := 0.0
+
+const LAMP_DIRECTIONS := [Traffic.Indicator.LEFT, Traffic.Indicator.RIGHT, Traffic.Indicator.HAZARDS]
 
 ## The game (main.gd).
 var m: Main:
@@ -316,6 +320,8 @@ func _frame(dt: float) -> void:
 			_traffic_census.advance(dt)
 	if m.flags.street_report and not _street_written:
 		_street_frame(dt)
+	if m.flags.traffic_lamps != "" and _lamp_cars.size() == 5:
+		_traffic_lamps_frame(dt)
 
 
 func _traffic_census_row(row: Dictionary) -> void:
@@ -944,6 +950,49 @@ func _contact_street(x: float, z: float) -> Array:
 		return ["(off the lanes)", 0.0]
 	var e: int = hit[0]
 	return [_contact_names[e] if e < _contact_names.size() else m.graph.e_name[e], m.graph.e_speed[e]]
+
+
+## --traffic-lamps: five parked vehicles through the same slots, buffer and material as traffic.
+## Take the row's heading from the player's start heading. The flash car faces the other way
+## so that both the brake and flash lenses can face the camera in one shot.
+func _build_traffic_lamps() -> void:
+	if m.traffic == null:
+		push_error("--traffic-lamps needs a city with traffic pools")
+		return
+	var origin := m.car.global_position
+	var hit := m.graph.snap(Vector2(origin.x, origin.z), 80.0)
+	if hit.is_empty():
+		push_error("--traffic-lamps needs a start within 80 m of a lane")
+		return
+	var right := m.cam.global_transform.basis.x
+	var depth := Vector3.UP.cross(right)
+	for i in 5:
+		var q := origin + right * (float(i - 2) * 5.5) + depth * 6.0
+		q.y = m.map.ground_height(q.x, q.z) + 0.025
+		var yaw := m.car.rotation.y + (PI if i == 4 else 0.0)
+		var d := m.traffic.add_parked_car(hit[0], hit[2], q, yaw, hit[1], 0, Color("#a9b5bf"))
+		if d == null:
+			push_error("--traffic-lamps could not reserve a car")
+			return
+		# The cars are posed beside the player, so leave their registration lane clear.
+		m.traffic.park(d, hit[0], hit[2], q, yaw)
+		_lamp_cars.append(d)
+	for i in LAMP_DIRECTIONS.size():
+		_lamp_cars[i].indicator = LAMP_DIRECTIONS[i]
+	_lamp_cars[3].brake_lamp = true
+	_lamp_cars[4].flash = true
+	print("traffic lamps: left, right, hazards, brake, flash (screen left to right)")
+
+
+func _traffic_lamps_frame(dt: float) -> void:
+	if m.flags.traffic_lamps == "steady":
+		for i in LAMP_DIRECTIONS.size():
+			_lamp_cars[i].indicator = Traffic.Indicator.OFF
+			_lamp_cars[i].indicator = LAMP_DIRECTIONS[i]
+		return
+	_lamp_time = fposmod(_lamp_time + dt, 2.0)
+	_lamp_cars[3].brake_lamp = _lamp_time < 1.0
+	_lamp_cars[4].flash = _lamp_time < 0.22
 
 
 ## Loop 2c, --lineup: every vehicle model standing round the car, all facing its way: beside it

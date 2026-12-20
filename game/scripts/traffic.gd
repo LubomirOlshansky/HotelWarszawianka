@@ -46,6 +46,13 @@ const MapBuilder := preload("res://scripts/map_builder.gd")
 const Manners := preload("res://scripts/traffic_manners.gd")
 
 enum Kind { CAR, TAXI, VAN, BUS, POLICE, NODE }
+## Direction from the driver's seat. Hazards request both sides on the same local beat.
+enum Indicator { OFF, LEFT, RIGHT, HAZARDS }
+const INDICATOR_PERIOD := 1.0 / 1.5
+const BRAKE_BIT := 32
+const INDICATOR_SHIFT := 6
+const INDICATOR_MASK := 3 << INDICATOR_SHIFT
+const FLASH_BIT := 256
 ## Loop 3g-1: POLICE's pool is 8 (patrols, the traps' cars, the blocker and the roadblock).
 const POOL := [112, 16, 16, 8, 8]
 ## The kinds the band fills by its density (POLICE is spawned by its own count) and that throw
@@ -886,6 +893,23 @@ class Driver:
 	## Elka, a wedding car), and a VAN standing on its hazard lights (the dostawczak, crash_scenes.gd).
 	var dress := 0
 	var hazard := false
+	## Rendering requests only. The indicator starts lit each time its direction changes.
+	var indicator := Indicator.OFF:
+		set(value):
+			if value != indicator:
+				indicator = value
+				_indicator_age = 0.0
+				_lamp_bits = (_lamp_bits & ~INDICATOR_MASK) | (int(value) << INDICATOR_SHIFT)
+	var brake_lamp := false:
+		set(value):
+			brake_lamp = value
+			_lamp_bits = (_lamp_bits | BRAKE_BIT) if value else (_lamp_bits & ~BRAKE_BIT)
+	var flash := false:
+		set(value):
+			flash = value
+			_lamp_bits = (_lamp_bits | FLASH_BIT) if value else (_lamp_bits & ~FLASH_BIT)
+	var _lamp_bits := 0
+	var _indicator_age := 0.0
 	## Crazy drivers (CRAZY_* above): 0 a town car, 1 a Szkoda Oktawia taxi, 2 a Szprynter
 	## courier, 3 the Pasatini.
 	var crazy := 0
@@ -1306,7 +1330,7 @@ func _process(dt: float) -> void:
 		if d.visible:
 			visible_count += 1
 		i += 1
-	_write()
+	_write(dt)
 	if count_overlaps:
 		_count_overlaps()
 	last_usec = Time.get_ticks_usec() - t0
@@ -1935,6 +1959,9 @@ func _release(d: Driver) -> void:
 		elka_count -= 1
 	d.dress = DRESS_NONE
 	d.hazard = false
+	d.indicator = Indicator.OFF
+	d.brake_lamp = false
+	d.flash = false
 	if d.crazy > 0:
 		crazy_released.emit(d)
 		crazy_count -= 1
@@ -5965,7 +5992,7 @@ func _line_ahead(d: Driver, dt: float) -> float:
 	return d.line.speed(to, i) * sqrt(minf(_line_share(d, i), 1.0))
 
 
-func _write() -> void:
+func _write(dt := 0.0) -> void:
 	for d in _active:
 		if d.kind >= Kind.NODE or d.slot < 0:
 			continue
@@ -5999,14 +6026,20 @@ func _write() -> void:
 		var bar := d.kind == Kind.POLICE or (d.kind == Kind.BUS and d.shape == Models.BUS_FIRE)
 		# Road life (2026-11-26): a dressed car's mode shows its dressing (+ 12 the Elka, + 16 the
 		# wedding), a van's + 8 flashes its hazard lamps.
-		var mode := 0.0
+		var mode := 0
 		if bar:
-			mode = 8.0 if d.lights else 4.0
+			mode = 8 if d.lights else 4
 		elif d.kind == Kind.CAR and d.dress != DRESS_NONE:
-			mode = 4.0 * float(d.dress + 2)
+			mode = (d.dress + 2) << 2
 		elif d.kind == Kind.VAN and d.hazard:
-			mode = 8.0
-		buf[b + 15] = float(d.shape) + mode
+			mode = 8
+		# Shape and mode occupy bits 0–4. The lens requests occupy 5–8, with bit 9 reserved.
+		var packed := d.shape | mode | d._lamp_bits
+		if packed & INDICATOR_MASK:
+			if d._indicator_age >= INDICATOR_PERIOD * 0.5:
+				packed &= ~INDICATOR_MASK
+			d._indicator_age = fposmod(d._indicator_age + dt, INDICATOR_PERIOD)
+		buf[b + 15] = float(packed)
 		_top[d.kind] = maxi(_top[d.kind], d.slot + 1)
 	for k in POOL.size():
 		# Loop 2c: draw only up to the highest slot in use (a freed slot is the next one taken,
@@ -6021,6 +6054,7 @@ func _write() -> void:
 			continue  # loop 3g-1: no police car out, nothing to send
 		InstanceBuffers.send(_mm[k].get_rid(), _buf[k])
 		if k < TRAFFIC_KINDS and _beam_mmi[k].visible:
+			# The pool material reads the transform and ignores custom alpha.
 			InstanceBuffers.send(_beam_mm[k].get_rid(), _buf[k])
 
 

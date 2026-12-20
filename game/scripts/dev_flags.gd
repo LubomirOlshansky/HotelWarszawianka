@@ -583,6 +583,8 @@ var tram_watch := -1
 ## Loop 2c, --lineup (testing aid): every vehicle model standing round the car, no traffic, for
 ## close-up screenshots (with --size=25 or so).
 var lineup := false
+## Five parked cars in the live traffic pool, cycling their lamps or holding them lit for a shot.
+var traffic_lamps := ""
 var cam_log := false
 var title_choice := ""
 var resume_flag: Array = []
@@ -637,14 +639,15 @@ static func _is_wednesday(ymd: int) -> bool:
 ## The test flags whose runs call the test harness (TD-4 a2, dev_harness.gd), by the value each sets:
 ## --bench, --probe, --cam-log, --cam-test=, --lineup, --teleport-test, --quest-quit=, --contacts=,
 ## --tram-watch=, --drive-into-water=, --clicks=, --drag=, --stops=, --spots=, --stream-pass=,
-## --stream-soak=, --shots=, --ram-test, --egg=, --push-parked=, --smash-fence= and --opening-drive.
+## --stream-soak=, --shots=, --ram-test, --egg=, --push-parked=, --smash-fence=, --traffic-lamps
+## and --opening-drive.
 ## main.gd loads the harness once both parsers
 ## have run (`parse()`, then `parse_stream()`), only when one of them is on. --nosave, --notitle,
 ## --clock=, --autopilot and every other flag set none of them, so those runs play with no harness,
 ## as a release build always does (its list is empty, release.gd). `check_dev_flags` checks this
 ## list against every harness call's tests in main.gd.
 func wants_harness() -> bool:
-	return opening_drive or street_report or traffic_census or bench or probe or cam_log or lineup or teleport_test or quest_quit_flag >= 0.0 \
+	return opening_drive or street_report or traffic_census or bench or probe or cam_log or lineup or traffic_lamps != "" or teleport_test or quest_quit_flag >= 0.0 \
 			or contacts_to != "" or tram_watch >= 0 or _water_test_at != Vector2.INF \
 			or not clicks.is_empty() or not drags.is_empty() or not stops.is_empty() or not _spots.is_empty() \
 			or _pass_kind != "" or m._soak_minutes > 0.0 or not m.shots.is_empty() or m.cam_test != "" \
@@ -881,6 +884,10 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--lineup":
 			lineup = true
 			no_traffic = true
+			free_roam = true
+		elif arg in ["--traffic-lamps", "--traffic-lamps=steady"]:
+			traffic_lamps = "steady" if arg.ends_with("=steady") else "cycle"
+			show_title = false
 			free_roam = true
 		elif arg.begins_with("--race="):
 			start_race = maxi(1, int(arg.trim_prefix("--race=")))

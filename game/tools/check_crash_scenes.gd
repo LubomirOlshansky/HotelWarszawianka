@@ -221,14 +221,60 @@ func _check_bubble_exposure() -> void:
 
 
 func _check_mesh(digest: PackedStringArray) -> void:
-	var m := Models.police_mesh()
-	var n := (m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-	if m.get_surface_count() != 1:
-		problems.append("police family: %d surfaces (want 1)" % m.get_surface_count())
-	# family() falls back to the first shape's own mesh (no custom channels) if the shapes differ.
-	if m.surface_get_format(0) & Mesh.ARRAY_FORMAT_CUSTOM0 == 0:
-		problems.append("police family: not a morphing family (the shapes' vertex counts differ?)")
-	digest.append("police family 4 shapes, 1 surface, %d vertices" % n)
+	for kind in [Traffic.Kind.CAR, Traffic.Kind.TAXI, Traffic.Kind.VAN, Traffic.Kind.BUS]:
+		_check_lamp_mesh(Models.traffic_mesh(kind), Models.TRAFFIC[kind].size(), kind)
+	_check_lamp_mesh(Models.police_mesh(), 4, Traffic.Kind.POLICE)
+	_check_lamp_mesh(Traffic.night_bus_mesh(), Models.TRAFFIC[Traffic.Kind.BUS].size(), Traffic.Kind.BUS)
+	digest.append("traffic lamp families: one morph surface, four wraparound corners and head/tail lenses on every shape")
+
+
+func _check_lamp_mesh(mesh: ArrayMesh, shapes: int, kind: int) -> void:
+	if mesh.get_surface_count() != 1:
+		problems.append("traffic family %d lost its single surface" % kind)
+		return
+	# family() falls back to the base mesh without custom arrays when vertex counts differ.
+	var arrays := mesh.surface_get_arrays(0)
+	var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	for shape in shapes:
+		var at := pos
+		if shape > 0:
+			var custom: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0 + shape - 1]
+			if custom.size() != pos.size() * 4:
+				problems.append("traffic family %d shape %d has mismatched morph positions" % [kind, shape])
+				return
+			at = PackedVector3Array()
+			at.resize(pos.size())
+			for j in pos.size():
+				at[j] = Vector3(custom[j * 4], custom[j * 4 + 1], custom[j * 4 + 2])
+		var top_corners := 0
+		var side_corners := 0
+		var top_lamps := 0
+		for j in range(0, indices.size(), 3):
+			var i := indices[j]
+			var n := (at[indices[j + 2]] - at[i]).cross(at[indices[j + 1]] - at[i])
+			if n.length_squared() < 1e-10:
+				continue
+			var part := uv[i].x - Models.MORPH
+			if part == Models.TRAFFIC_SIGNAL:
+				var corner := int(absf(uv[i].y)) - 1
+				var centre := (at[i] + at[indices[j + 1]] + at[indices[j + 2]]) / 3.0
+				if corner < 0 or corner > 3 or (uv[i].y < 0.0) != (kind == Traffic.Kind.VAN) \
+						or (centre.x < 0.0) != (corner % 2 == 0) or (centre.z < 0.0) != (corner < 2):
+					problems.append("traffic family %d shape %d has a mislabelled corner" % [kind, shape])
+					return
+				if n.y > 0.01:
+					top_corners |= 1 << corner
+				if absf(n.x) > 0.01:
+					side_corners |= 1 << corner
+			elif uv[i].y == 1.0 and n.y > 0.01:
+				if part == Models.HEAD_LAMP:
+					top_lamps |= 1
+				elif part == Models.TAIL_LAMP:
+					top_lamps |= 2
+		if top_corners != 15 or side_corners != 15 or top_lamps != 3:
+			problems.append("traffic family %d shape %d lacks top/side lamp faces (%d/%d/%d)" % [kind, shape, top_corners, side_corners, top_lamps])
 
 
 func _check_lines(digest: PackedStringArray) -> void:

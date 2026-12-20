@@ -18,6 +18,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_traffic_bodies.gd [-- --verbose]
 
 const Traffic := preload("res://scripts/traffic.gd")
+const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Manners := preload("res://scripts/traffic_manners.gd")
 const TrafficCensus := preload("res://scripts/traffic_census.gd")
 const Models := preload("res://scripts/models.gd")
@@ -81,6 +82,7 @@ func _run() -> void:
 	traffic.set_physics_process(false)
 	await _check_startup(traffic, g, map, cam)
 	_check_avoidance_reset(traffic)
+	_check_lamp_contract(traffic)
 	_check_manner_profiles()
 	var focus := Vector3(AT.x, 0.0, AT.y)
 	cam.global_transform = Transform3D(Basis.IDENTITY, focus + Vector3(0.0, 80.0, 60.0)).looking_at(focus, Vector3.UP)
@@ -176,7 +178,7 @@ func _run() -> void:
 		c.queue_free()
 	await process_frame
 	if problems.is_empty():
-		print("check_traffic_bodies: OK (PT-66 setup stayed idle; %d s at %s: most %d cars in %.0f m, %d crowded steps, the %d nearest bodied every step, no body handed over; %.1f µs a step)" % [
+		print("check_traffic_bodies: OK (lamp buffer round-trips; PT-66 setup stayed idle; %d s at %s: most %d cars in %.0f m, %d crowded steps, the %d nearest bodied every step, no body handed over; %.1f µs a step)" % [
 				SECONDS, AT, most, Traffic.BODY_RANGE, crowded, Traffic.BODIES, float(usec) / (60 * SECONDS)])
 		quit(0)
 	else:
@@ -184,6 +186,104 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_traffic_bodies: %d problems" % problems.size())
 		quit(1)
+
+
+## Exercise the real writer and evaluate the shader's shape and mode expressions on its output.
+func _check_lamp_contract(traffic: Traffic) -> void:
+	var shader := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
+	var raw_decode := _shader_expression(shader.replace("INSTANCE_CUSTOM.a", "alpha"), "instance_bits", "alpha")
+	var shape_decode := _shader_expression(shader, "shape")
+	var mode_decode := _shader_expression(shader, "siren_mode")
+	if raw_decode == null or shape_decode == null or mode_decode == null:
+		return
+	for mask: String in ["instance_bits & 32", "instance_bits & 256", "side == 1 ? 64 : 128"]:
+		if not shader.contains(mask):
+			problems.append("traffic lamp shader lost " + mask)
+	var d := Traffic.Driver.new()
+	d.slot = 0
+	var dirs := [Traffic.Indicator.OFF, Traffic.Indicator.LEFT, Traffic.Indicator.RIGHT, Traffic.Indicator.HAZARDS]
+	traffic._active.append(d)
+	# Mode 5–7 are reserved. Use synthetic dress modes to exercise those low bits as well.
+	for mode in 8:
+		d.kind = Traffic.Kind.POLICE if mode in [1, 2] else Traffic.Kind.CAR
+		d.lights = mode == 2
+		d.dress = mode - 2 if mode >= 3 else Traffic.DRESS_NONE
+		for shape in 4:
+			d.shape = shape
+			for flags in 16:
+				d.brake_lamp = (flags & 1) != 0
+				d.indicator = dirs[(flags >> 1) & 3]
+				d.flash = (flags & 8) != 0
+				traffic._write()
+				var alpha := traffic._buf[d.kind][15]
+				var packed: int = raw_decode.execute([alpha], null, false)
+				if packed != alpha or packed != shape + 4 * mode + 32 * flags \
+						or shape_decode.execute([packed], null, false) != shape \
+						or mode_decode.execute([packed], null, false) != mode:
+					problems.append("lamp round-trip failed at shape %d mode %d flags %d (alpha %d)" % [shape, mode, flags, packed])
+	# Exercise the other legacy mode-2 senders with the new flags overlaid.
+	for kind: int in [Traffic.Kind.VAN, Traffic.Kind.BUS]:
+		d.kind = kind
+		d.hazard = kind == Traffic.Kind.VAN
+		d.lights = kind == Traffic.Kind.BUS
+		for shape in Models.TRAFFIC[kind].size():
+			d.shape = shape
+			var mode := 2 if d.hazard or shape == Models.BUS_FIRE else 0
+			traffic._write()
+			if int(traffic._buf[kind][15]) != shape + 4 * mode + 480:
+				problems.append("legacy hazard or fire mode changed at kind %d shape %d" % [kind, shape])
+	d.kind = Traffic.Kind.CAR
+	d.shape = 0
+	d.dress = Traffic.DRESS_NONE
+	d.indicator = Traffic.Indicator.LEFT
+	traffic._write(Traffic.INDICATOR_PERIOD * 0.55)
+	if int(traffic._buf[d.kind][15]) != 352:
+		problems.append("a new indicator did not start lit")
+	traffic._write(Traffic.INDICATOR_PERIOD * 0.5)
+	if int(traffic._buf[d.kind][15]) != 288:
+		problems.append("indicator off beat changed the brake/flash flags")
+	traffic._write()
+	if int(traffic._buf[d.kind][15]) != 352:
+		problems.append("the CPU indicator did not complete its 1.5 Hz beat")
+	# Compatibility inserts white instance colour before RGB and the packed alpha.
+	var widen := InstanceBuffers.widen
+	InstanceBuffers.widen = true
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	InstanceBuffers.prepare(mm)
+	mm.instance_count = 1
+	var buf := traffic._buf[d.kind].slice(0, 16)
+	InstanceBuffers.send(mm.get_rid(), buf)
+	var expected := buf.slice(0, 12)
+	expected.append_array(PackedFloat32Array([1, 1, 1, 1]))
+	expected.append_array(buf.slice(12, 16))
+	if InstanceBuffers._wide != expected:
+		problems.append("Compatibility moved a transform, paint channel or packed alpha")
+	InstanceBuffers.widen = widen
+	for child in traffic.find_children("*", "MultiMeshInstance3D", true, false):
+		var batch := child as MultiMeshInstance3D
+		if batch.multimesh in traffic._mm:
+			if batch.material_override != Models.material():
+				problems.append("traffic family lost its shared actor material")
+		elif batch.multimesh not in traffic._beam_mm and batch.multimesh not in [traffic._lamps, traffic._halos]:
+			problems.append("unexpected traffic batch outside the vehicles, beams and junction signals")
+	if not traffic.find_children("*", "Light3D", true, false).is_empty():
+		problems.append("traffic lamp rendering added a light node")
+	traffic._active.erase(d)
+	for k in traffic._buf.size():
+		for i in 16:
+			traffic._buf[k][i] = 0.0
+	traffic._write()
+
+
+func _shader_expression(source: String, name: String, argument := "instance_bits") -> Expression:
+	var assignment := RegEx.create_from_string("\\b%s = ([^;]+);" % name).search_all(source)
+	var expr := Expression.new()
+	if assignment.size() < 2 or expr.parse(assignment[1].get_string(1), [argument]) != OK:
+		problems.append("could not read the actor shader's %s decoder" % name)
+		return null
+	return expr
 
 
 ## Watch real successful lane mutations in a short seeded drive, including one rejected request.
@@ -389,10 +489,15 @@ func _check_avoidance_reset(traffic: Traffic) -> void:
 	d.pass_t = 2.0
 	d.cross_ignore = 2.0
 	d.cross_wait = 2.0
+	d.indicator = Traffic.Indicator.HAZARDS
+	d.brake_lamp = true
+	d.flash = true
 	traffic.remove(d)
 	var reused := traffic.add_police(0, 0, traffic.graph.e_s0[0])
 	if reused != d or reused.squeeze != 0.0 or reused.pass_t != 0.0 or reused.cross_ignore != 0.0 or reused.cross_wait != 0.0:
 		problems.append("CH-10: a reused driver kept its avoidance timers")
+	if reused.indicator != Traffic.Indicator.OFF or reused.brake_lamp or reused.flash or reused._lamp_bits != 0:
+		problems.append("a reused driver kept its lamp requests")
 	traffic.remove(reused)
 
 
