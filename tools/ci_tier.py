@@ -356,8 +356,6 @@ NIGHTLY_MINUTES: dict[str, float] = {
 # Rows of the nightly known to be red on main, each with the fix thread that owns it: the summary
 # marks them "known red" and they still fail the night. Remove the line with the fix.
 NIGHTLY_KNOWN_RED: dict[str, str] = {
-    "run: first10-run": "the first race never starts (\"race could not be made in 15 tries\"); fix thread "
-                        "\"Fix the first race starting too late\" (cmsg_01Wpeh8EWgTuMb2pLZqwgbx2GdubHVmuveckS5ifmywav9)",
     "sectororder": "sectors 0_-3, 0_-2, 3_-2 differ by build order; fix thread "
                    "\"Make sector builds order-independent\" (cmsg_01Wpeh8EWgTuMb2pLZqwgbx2CqBCBK4hVX1SHUSx8WG4d8)",
 }
