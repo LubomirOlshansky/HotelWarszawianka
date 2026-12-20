@@ -8,8 +8,8 @@ extends Node3D
 ## models.gd TRAFFIC[Kind.BIKE]. This script holds their meshes and the crash: when the player's car
 ## hits a bike, traffic.gd takes it out of the lanes and calls `throw`; the rider is launched over
 ## the car's line, tumbles, lands, slides, lies a moment, sits up, gets up shaking his fist (the
-## `rider_up` signal: main.gd gives him his line, dialogue.json "bike_rider") and stands by while the
-## bike slides off on its side. Two small MultiMeshes (bikes, riders) drawn only while a crash is on.
+## `rider_up` signal: main.gd gives him his line, dialogue.json "bike_rider") and, once his bike lies
+## still, runs a few metres back to it when the way is clear (`_run_step`). Two small MultiMeshes (bikes, riders) drawn only while a crash is on.
 ## No reward for it (the fun-drives tone rule): the bump is the joke.
 
 const Models := preload("res://scripts/models.gd")
@@ -61,6 +61,25 @@ const WALL_KEEP := 0.25
 const SIT_T := 0.3
 const LIFE := 14.0
 const SEEN_AFTER := 6.0
+## Back on his feet he goes for his bike (Astra's plan 4.7, Road Rash's run back): RUN_AFTER s after
+## standing, if the bike lies still and the way is clear (no wall, same deck, no water, no car crossing
+## it: `way_clear`), he runs at RUN_V m/s, at most RUN_MOST m or RUN_T s, and stops RUN_STOP m short of
+## it. The way is asked again every RUN_LOOK s; blocked, he just turns to his bike and waits (RUN_GIVE_UP
+## s at most). Running he leans RUN_LEAN forward and bobs RUN_BOB m at RUN_STEPS steps a second.
+const RUN_AFTER := 0.7
+const RUN_V := 3.4
+const RUN_MOST := 4.0
+const RUN_T := 1.3
+const RUN_STOP := 0.8
+const RUN_LOOK := 0.2
+const RUN_GIVE_UP := 3.0
+const RUN_LEAN := 0.2
+const RUN_BOB := 0.08
+const RUN_STEPS := 2.6
+## A run's states: not yet, running, over (stopped by the bike, out of way or time, or given up).
+const RUN_NOT := 0
+const RUN_GO := 1
+const RUN_OVER := 2
 
 ## The rider poses (`rider_mesh` shapes, POSES): spread in the air, tucked, sitting, standing with a
 ## raised fist.
@@ -153,6 +172,11 @@ class Crash:
 	var b_up := 0.0
 	## Its bike has stopped (bike_down sent).
 	var b_down := false
+	## The run back to the bike: state (RUN_*), time and metres run, the next look at the way.
+	var run := RUN_NOT
+	var run_t := 0.0
+	var run_m := 0.0
+	var run_look := 0.0
 
 var crashes: Array[Crash] = []
 ## Every crash thrown (for the checks and the bench).
@@ -160,6 +184,11 @@ var thrown := 0
 var risen := 0
 ## Off for headless checks with no world (no wall rays).
 var rays := true
+## Whether a rider may run from `from` to `to` now (traffic.gd: no car or the player crossing that line
+## soon). Unset: only walls, decks and water are asked.
+var way_clear: Callable
+## Runs to the bike started (the checks).
+var ran := 0
 var cam: Camera3D
 ## The map (map_builder.gd: `drive_height` for the road under each, `in_water`); null: flat.
 var map: Node3D
@@ -287,6 +316,10 @@ func throw(shape: int, paint: Color, at: Vector3, yaw: float, bike_v: Vector3, c
 	c.said = false
 	c.r_down = false
 	c.r_still = -1.0
+	c.run = RUN_NOT
+	c.run_t = 0.0
+	c.run_m = 0.0
+	c.run_look = 0.0
 	var flat_bike := Vector3(bike_v.x, 0.0, bike_v.z)
 	var common := Vector3(car_v.x, 0.0, car_v.z) * CARRY_CAR + flat_bike * CARRY_BIKE
 	if common.length() > COMMON_MOST:
@@ -474,6 +507,8 @@ func _rider_step(c: Crash, dt: float) -> void:
 				c.said = true
 				risen += 1
 				rider_up.emit(Vector3(c.rp.x, c.ground, c.rp.z), c.shape)
+		if c.pose == POSE_UP:
+			_run_step(c, dt)
 		return
 	var from := c.rp
 	if not c.r_down:
@@ -518,6 +553,66 @@ func _rider_step(c: Crash, dt: float) -> void:
 			c.r_still = 0.0
 			c.r_basis = target
 		c.rp.y = c.ground + low_reach(c.r_basis, c.pose)
+
+
+## Up and his bike lying still: run to it if the way is clear, else turn to it and wait.
+func _run_step(c: Crash, dt: float) -> void:
+	if c.run == RUN_OVER or c.r_still - SIT_T < RUN_AFTER or not c.b_down:
+		return
+	var to := Vector2(c.bp.x - c.rp.x, c.bp.z - c.rp.z)
+	var left := to.length() - RUN_STOP
+	var face := atan2(-to.x, -to.y)
+	if left <= 0.0:
+		_run_end(c, face)
+		return
+	c.run_look -= dt
+	if c.run_look <= 0.0:
+		c.run_look = RUN_LOOK
+		var goal := Vector3(c.rp.x, c.ground, c.rp.z) + Vector3(to.x, 0.0, to.y).normalized() * minf(left, RUN_MOST - c.run_m)
+		if not _way_ok(c, goal):
+			if c.run == RUN_GO or c.r_still - SIT_T > RUN_AFTER + RUN_GIVE_UP:
+				_run_end(c, face)
+			else:
+				c.r_basis = Basis(Vector3.UP, face)  # blocked: he turns to his bike and waits
+			return
+		if c.run == RUN_NOT:
+			c.run = RUN_GO
+			ran += 1
+	if c.run != RUN_GO:
+		return
+	var step := minf(RUN_V * dt, minf(left, RUN_MOST - c.run_m))
+	c.run_t += dt
+	if step <= 0.0 or c.run_t > RUN_T:
+		_run_end(c, face)
+		return
+	var dir := to / to.length()
+	c.rp.x += dir.x * step
+	c.rp.z += dir.y * step
+	c.run_m += step
+	c.ground = _ground(c.rp.x, c.rp.z, c.ground)
+	c.r_basis = Basis(Vector3.UP, face) * Basis(Vector3.RIGHT, -RUN_LEAN)
+	c.rp.y = c.ground + low_reach(c.r_basis, POSE_UP) + RUN_BOB * absf(sin(c.run_t * PI * RUN_STEPS))
+
+
+func _run_end(c: Crash, face: float) -> void:
+	c.run = RUN_OVER
+	c.r_basis = Basis(Vector3.UP, face)
+	c.rp.y = c.ground + low_reach(c.r_basis, POSE_UP)
+
+
+## The way from the rider to `goal`: no wall, the same deck, dry, and (traffic) no car crossing it.
+func _way_ok(c: Crash, goal: Vector3) -> bool:
+	var from := Vector3(c.rp.x, c.ground, c.rp.z)
+	if absf(_ground(goal.x, goal.z, c.ground) - c.ground) > 0.4:
+		return false
+	if map != null and is_instance_valid(map) and map.has_method("in_water") and map.in_water(goal.x, goal.z, c.ground + 0.1):
+		return false
+	if rays and is_inside_tree():
+		var lift := Vector3(0.0, 0.5, 0.0)
+		var q := PhysicsRayQueryParameters3D.create(from + lift, goal + lift, 1)
+		if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			return false
+	return not way_clear.is_valid() or bool(way_clear.call(from, goal))
 
 
 ## The bike: a short hop, the spin, onto its side, the slide.

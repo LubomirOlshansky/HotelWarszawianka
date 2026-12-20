@@ -128,6 +128,7 @@ func _run() -> void:
 	_check_throw_matrix(traffic)
 	_check_rest(traffic)
 	_check_wreck(traffic)
+	_check_run(traffic)
 	await _check_wall(traffic)
 	if problems.is_empty():
 		print("check_bike_riders: OK (%d bikes at once, %d kinds, hit kept %.2f, throws %d; matrix %s)" % [most, shapes.size(),
@@ -473,6 +474,87 @@ func _check_wreck(traffic: Traffic) -> void:
 		t += 1.0 / 60.0
 	_expect(traffic.wreck_count() == 0, "7: the wreck stayed after its crash")
 	_expect(w == null or (not w.active and w.reg < 0), "7: the cleared wreck still holds its lane")
+
+
+## 8 (phase B): up again, the rider runs back to his lying bike: only once it lies still, at most
+## RUN_MOST m, never closer than RUN_STOP, never under the road; with the way blocked he stays where
+## he stood. Traffic's answer: the player or a moving car across the line blocks it, open road not.
+func _check_run(traffic: Traffic) -> void:
+	var bikes: BikeRiders = traffic.bikes
+	bikes.rays = false
+	var real := bikes.way_clear
+	_expect(real.is_valid(), "8: traffic gave the bikes no way_clear")
+	for clear in [true, false]:
+		for c0 in bikes.crashes:
+			if c0.on and c0.b_down:
+				bikes.bike_cleared.emit(bikes.crashes.find(c0))
+			c0.on = false
+			c0.b_down = false
+		bikes.way_clear = func(_a: Vector3, _b: Vector3) -> bool: return clear
+		var ran0 := bikes.ran
+		var at := Vector3(0.0, 2.0, 0.0)
+		bikes.throw(BikeRiders.DOSTAWA, Color.WHITE, at, 0.0, Vector3(0, 0, -6), Vector3(0, 0, -14), at + Vector3(0, 0, 2.5), 10.0)
+		var c: BikeRiders.Crash = null
+		for k in bikes.crashes:
+			if k.on:
+				c = k
+		var stood := Vector3.INF
+		var start := 0.0
+		var far := 0.0
+		var low := INF
+		var t := 0.0
+		var ran_early := false
+		while c.on and t < BikeRiders.LIFE + 1.0:
+			bikes.step(1.0 / 60.0)
+			t += 1.0 / 60.0
+			if c.pose == BikeRiders.POSE_UP and stood == Vector3.INF:
+				stood = c.rp
+				start = Vector2(c.bp.x - c.rp.x, c.bp.z - c.rp.z).length()
+			if stood != Vector3.INF:
+				far = maxf(far, Vector2(c.rp.x - stood.x, c.rp.z - stood.z).length())
+				low = minf(low, lowest_corner(c) - c.ground)
+				if c.run == BikeRiders.RUN_GO and not c.b_down:
+					ran_early = true
+			if c.run == BikeRiders.RUN_OVER:
+				break
+		var label := "way %s" % ("clear" if clear else "blocked")
+		_expect(stood != Vector3.INF, "8: %s: the rider never stood up" % label)
+		_expect(not ran_early, "8: %s: he ran before his bike lay still" % label)
+		_expect(low >= -0.02, "8: %s: a corner %.2f m under the road while up" % [label, -low])
+		var end := Vector2(c.bp.x - c.rp.x, c.bp.z - c.rp.z).length()
+		if clear:
+			_expect(bikes.ran == ran0 + 1, "8: way clear: he never ran (%.1f m from his bike)" % start)
+			_expect(far <= BikeRiders.RUN_MOST + 0.01, "8: way clear: he ran %.2f m (most %.1f)" % [far, BikeRiders.RUN_MOST])
+			_expect(end >= BikeRiders.RUN_STOP - 0.01, "8: way clear: he ended %.2f m from his bike (stops %.1f short)" % [end, BikeRiders.RUN_STOP])
+			_expect(start <= BikeRiders.RUN_STOP or end < start - 0.5, "8: way clear: %.1f m to the bike before, %.1f after" % [start, end])
+		else:
+			_expect(bikes.ran == ran0, "8: way blocked: he ran anyway")
+			_expect(far < 0.01, "8: way blocked: he moved %.2f m" % far)
+	bikes.way_clear = real
+	for c0 in bikes.crashes:
+		if c0.on and c0.b_down:
+			bikes.bike_cleared.emit(bikes.crashes.find(c0))
+		c0.on = false
+		c0.b_down = false
+	# Traffic's own answer.
+	var keep_pos := traffic.player_pos
+	var keep_vel := traffic.player_vel
+	var away := Vector3(AT.x + 4000.0, 0.0, AT.y + 4000.0)
+	traffic.player_pos = away + Vector3(300, 0, 0)
+	traffic.player_vel = Vector3.ZERO
+	_expect(traffic.bike_way_clear(away, away + Vector3(3, 0, 0)), "8: an empty road reads blocked")
+	traffic.player_pos = away + Vector3(1.5, 0, 0.5)
+	_expect(not traffic.bike_way_clear(away, away + Vector3(3, 0, 0)), "8: the player standing on the way reads clear")
+	traffic.player_pos = away + Vector3(1.5, 0, 20)
+	traffic.player_vel = Vector3(0, 0, -14)
+	_expect(not traffic.bike_way_clear(away, away + Vector3(3, 0, 0)), "8: the player driving across the way reads clear")
+	traffic.player_pos = keep_pos
+	traffic.player_vel = keep_vel
+	for d in traffic.drivers():
+		if d.active and not d.parked and d.v > 2.0:
+			var p := d.pos + Vector3(-sin(d.yaw), 0.0, -cos(d.yaw)) * d.v * 0.5
+			_expect(not traffic.bike_way_clear(p + Vector3(-1.5, 0, 0), p + Vector3(1.5, 0, 0)), "8: a car about to cross the way reads clear")
+			break
 
 
 ## 5: one throw on open ground, stepped to its end.
