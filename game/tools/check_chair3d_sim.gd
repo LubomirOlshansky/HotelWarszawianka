@@ -15,6 +15,8 @@ extends SceneTree
 
 const Race := preload("res://scripts/chair3d/race.gd")
 const CupRules := preload("res://scripts/chair3d/cup_rules.gd")
+const BotLines := preload("res://scripts/chair3d/bot_lines.gd")
+const BotDriver := preload("res://scripts/chair3d/bot_driver.gd")
 const PROBES := ["launch-brake", "nitro-tap", "nitro-hold", "kick-early", "kick-good", "pad-centre", "pad-miss"]
 const POS_TOL := 0.05
 const SPEED_TOL := 0.1
@@ -47,6 +49,8 @@ func _init() -> void:
 	_spec_probes()
 	_documents_probe()
 	_cup_streams()
+	_bot_lines()
+	_bot_tactics()
 	if _fail.is_empty():
 		print("chair3d sim: OK")
 		quit(0)
@@ -90,7 +94,7 @@ func _cup_streams() -> void:
 		var start_rng := solo._rng
 		solo.step(Race.TICK, null, [null])
 		if not solo.cup_config.is_empty() or solo.riders.size() != 1 or not solo.trays.is_empty() \
-				or not solo._streams.is_empty() or solo._rng != start_rng:
+				or not solo._streams.is_empty() or solo._rng != start_rng or not solo._bots.is_empty():
 			_fail.append("solo race acquired Cup state or consumed a bot draw")
 	_tray_streams()
 
@@ -99,7 +103,8 @@ func _tray_streams() -> void:
 	var base := Race.new({"seed": 2008, "rules": "v2"})
 	var extra := Race.new({"seed": 2008, "rules": "v2"})
 	extra.time = 10.0
-	var bot: Race.Rider = extra.riders[1]
+	extra.tick = 11
+	var bot: BotDriver = extra._bots[1]
 	var me := extra.player()
 	var first_items := [5, 7, 2, 6, 3, 4, 0, 5]
 	var last_items := [0, 7, 2, 6, 0, 5, 8, 5]
@@ -108,8 +113,10 @@ func _tray_streams() -> void:
 		base.trays[0].respawn = Race.TICK
 		base._documents(Race.TICK)
 		for j in i + 1:
-			bot.decision = 0.0
-			extra._bot_v2(bot)
+			extra.tick += 12
+			extra.time += 2.0
+			extra._bot_view.capture(extra)
+			bot.drive(extra._bot_view, extra)
 		var last: Race.Tray = extra.trays.back()
 		me.s = last.s
 		me.x = last.x
@@ -126,6 +133,255 @@ func _tray_streams() -> void:
 			_fail.append("tray respawn %d changed after extra decisions or a different tray pickup" % (i + 1))
 	if base._streams[1] == extra._streams[1] or base._streams[2] != extra._streams[2]:
 		_fail.append("slot 1 bot did not consume its own decision stream")
+
+
+func _expect(ok: bool, message: String) -> void:
+	if not ok:
+		_fail.append(message)
+
+
+func _bot_lines() -> void:
+	var race := Race.new({"rules": "v2"})
+	var lines: RefCounted = BotLines.get_shared()
+	_expect(lines.static_bytes() <= 65536, "bot line cache exceeds 64 KiB")
+	var error: String = lines.validation_error()
+	_expect(error.is_empty(), error)
+	var boundaries := [0.0, CupRules.OPENING_END, CupRules.OPENING_PANEL, CupRules.WOOD_START, 76.0,
+		109.0, CupRules.WOOD_END, CupRules.COPIER_FIRST, CupRules.COPIER_SECOND,
+		CupRules.RAMP_START, CupRules.RAMP_PANEL, CupRules.RAMP_END,
+		CupRules.PANTRY_S - BotLines.PANTRY_CLEAR, CupRules.PANTRY_S, CupRules.PANTRY_S + BotLines.PANTRY_CLEAR,
+		CupRules.BOARD_CHOICE, CupRules.BOARD_DOOR, CupRules.BOARD_END,
+		CupRules.INSPECTION_CHOICE, CupRules.INSPECTION_COAST, CupRules.INSPECTION_END, race.L]
+	for lap in range(1, 4):
+		for id in 3:
+			for boundary: float in boundaries:
+				for direction: float in [-1.0, 1.0]:
+					var s := (lap - 1) * race.L + boundary
+					var before: float = lines.lane(id, lap, lines.station(s - direction * .01))
+					var after: float = lines.lane(id, lap, lines.station(s + direction * .01))
+					_expect(absf(before - after) <= .0061, "line %d lap %d jumps at %.3f m" % [id, lap, boundary])
+					_check_feature_lane(boundary, after, lap, id)
+			var wood: float = lines.lane(id, lap, lines.station(86.0))
+			if id == 0:
+				_expect(wood < CupRules.WOOD_EDGE, "wood should be accessible between the benches")
+			if lap < 3:
+				var end: float = lines.lane(id, lap, lines.station(race.L - .01))
+				var start: float = lines.lane(id, lap + 1, lines.station(.01))
+				_expect(absf(start - end) < .0061, "lap change jumps across finish")
+	var bot: BotDriver = race._bots[1]
+	_expect(bot._goal(0, 1, 4.99, 1.05) > 0.0 and bot._goal(0, 1, 5.01, 1.05) < 0.0,
+		"opening does not preserve grid side through 5 m")
+	print("chair3d sim: bot line cache %d bytes, three laps of bidirectional feature probes" % lines.static_bytes())
+
+
+func _check_feature_lane(boundary: float, x: float, lap: int, id: int) -> void:
+	match boundary:
+		CupRules.COPIER_FIRST:
+			_expect(absf(x - CupRules.COPIER_FIRST_X) >= 1.30, "first copier intersects bot line")
+		CupRules.COPIER_SECOND:
+			_expect(lap == 1 or absf(x - CupRules.COPIER_SECOND_X) >= 1.30, "second copier intersects bot line")
+		CupRules.RAMP_START, CupRules.RAMP_PANEL, CupRules.RAMP_END:
+			_expect(id != 2 or (x >= 2.85 and absf(x - BotLines.RAMP_LANE) < .02), "ramp approach misses its panel")
+		CupRules.PANTRY_S:
+			_expect(absf(x - CupRules.PANTRY_X) >= BotLines.PANTRY_CLEAR - .00001, "pantry intersects bot line")
+		CupRules.BOARD_DOOR, CupRules.BOARD_END:
+			_expect(x >= BotLines.BOARD_RIGHT if id == 2 else x <= BotLines.BOARD_LEFT, "boardroom line crosses divider")
+		CupRules.INSPECTION_COAST, CupRules.INSPECTION_END:
+			_expect(lap == 1 or id != 0 or x <= BotLines.INSPECTION_OUTSIDE, "outside inspection line cuts inside")
+
+
+func _traffic_fixture() -> Race:
+	var race := Race.new({"rules": "v2", "seed": 2008})
+	race.time = 2.0
+	race.props.clear()
+	for r: Race.Rider in race.riders:
+		r.finish = 1.0
+		r.delay = 0.0
+	return race
+
+
+func _place(race: Race, slot: int, s: float, x: float, v: float) -> Race.Rider:
+	var r: Race.Rider = race.riders[slot]
+	r.finish = 0.0
+	r.s = s
+	r.x = x
+	r.v = v
+	r.lap = maxi(1, floori(s / race.L) + 1)
+	return r
+
+
+func _drive(race: Race, slot: int, tick: int, time: float) -> BotDriver:
+	race.tick = tick
+	race.time = time
+	race._bot_view.capture(race)
+	var bot: BotDriver = race._bots[slot]
+	bot.drive(race._bot_view, race)
+	return bot
+
+
+func _bot_tactics() -> void:
+	var race := _traffic_fixture()
+	_place(race, 1, 20.0, 0.0, 15.0)
+	var front := _place(race, 0, 25.0, 0.0, 10.0)
+	var blocker := _place(race, 7, 20.2, -1.45, 15.0)
+	var bot := _drive(race, 1, 11, 2.0)
+	_expect(bot.state == BotDriver.OVERTAKE and bot.pass_side == 1.0, "blocked left lane should pass on right")
+	blocker.finish = 1.0
+	front.s = 18.0
+	_drive(race, 1, 23, 2.34)
+	_expect(bot.state == BotDriver.OVERTAKE and bot.pass_side == 1.0, "pass switched side or exited before .55 s")
+	_drive(race, 1, 35, 2.56)
+	_expect(bot.state == BotDriver.CRUISE, "pass did not exit after .20 s clear and .55 s hold")
+
+	race = _traffic_fixture()
+	var me := _place(race, 1, 20.0, 0.0, 14.0)
+	front = _place(race, 0, 25.0, 0.0, 14.0)
+	bot = _drive(race, 1, 11, 2.0)
+	_expect(bot.state == BotDriver.CRUISE, "pass entered without a closing gap")
+	me.v = 14.66
+	_drive(race, 1, 23, 2.1)
+	_expect(bot.state == BotDriver.OVERTAKE, "closing gap did not trigger a pass")
+	front.s = 31.01
+	_drive(race, 1, 24, 2.11)
+	_expect(bot.state == BotDriver.CRUISE and is_equal_approx(bot._pass_after, 3.91), "escaped target should abort with cooldown")
+
+	race = _traffic_fixture()
+	me = _place(race, 1, 20.0, 0.0, 14.0)
+	_place(race, 0, 25.0, 0.0, 14.0)
+	me.draft_cue = .5
+	bot = _drive(race, 1, 11, 2.0)
+	_expect(bot.state == BotDriver.OVERTAKE and bot.target_slot == 0, "successful tow did not authorize a pass")
+	_place(race, 2, 46.0, 0.0, 15.0)
+	_place(race, 3, 52.0, 0.0, 13.0)
+	var other := _drive(race, 2, 22, 2.09)
+	var side := bot.pass_side
+	_drive(race, 1, 23, 2.1)
+	_expect(other.state == BotDriver.OVERTAKE and bot.state == BotDriver.OVERTAKE and bot.pass_side == side,
+		"simultaneous passes did not retain independent commitments")
+
+	race = _traffic_fixture()
+	me = _place(race, 1, race.L + 20.0, 0.0, 16.0)
+	_place(race, 0, 22.0, 0.0, 12.0)
+	bot = _drive(race, 1, 11, 2.0)
+	_expect(bot._front == 0 and bot._race_front == -1 and bot._attack == -1 and bot.state == BotDriver.CRUISE,
+		"lapped rider must be physical traffic only")
+	race = _traffic_fixture()
+	me = _place(race, 1, 231.0, 1.7, 15.0)
+	me.meeting = true
+	_place(race, 0, 233.0, .12, 13.0)
+	bot = _drive(race, 1, 11, 2.0)
+	_expect(bot._near.is_empty() and bot.line == 2 and bot.state == BotDriver.CRUISE, "split boardroom branches see each other")
+	me = _place(race, 1, 210.0, 1.7, 16.0)
+	me.meeting = false
+	race._bot_view.capture(race)
+	var pose := race._bot_view.poses[1]
+	race._bot_view.time = 1.85
+	_expect(not bot._board_open(race._bot_view, pose, 210.0), "door route lacked .25 s open margin")
+	race._bot_view.badge_until = 3.11
+	_expect(bot._board_open(race._bot_view, pose, 210.0), "badge with open margin failed to allow door route")
+	race._bot_view.time = 37.81
+	pose.v = 14.8
+	_expect(not bot._board_open(race._bot_view, pose, 223.12), "inner line could arrive before the next opening")
+
+	race = _traffic_fixture()
+	me = _place(race, 1, 20.0, 0.0, 13.0)
+	var rear := _place(race, 0, 16.0, 0.0, 14.2)
+	bot = _drive(race, 1, 11, 2.0)
+	_expect(bot.state == BotDriver.DEFEND and absf(bot._defend_x - me.x) <= .65, "closing rear did not enter bounded defence")
+	_place(race, 2, 20.5, 1.5, 13.0)
+	rear.s = 18.5
+	_drive(race, 1, 12, 2.01)
+	_expect(bot.state == BotDriver.CRUISE and is_equal_approx(bot._defend_after, 5.51),
+		"defence continued with an alongside rider")
+
+	race = _traffic_fixture()
+	me = _place(race, 1, 20.0, 0.0, 8.0)
+	me.snag = .4
+	me.snag_dir = -1.0
+	bot = _drive(race, 1, 11, 2.0)
+	_expect(bot.state == BotDriver.RECOVER and bot.command.steer == .62 and not bot.command.drift
+		and bot.command.back == 0 and not bot.command.recover, "snag did not countersteer into recovery")
+	me.snag = 0.0
+	me.s += .8
+	_drive(race, 1, 12, 2.01)
+	me.s += 2.9
+	_drive(race, 1, 54, 2.37)
+	_expect(bot.state == BotDriver.CRUISE, "recovery did not exit after .35 s stable")
+
+	race = _traffic_fixture()
+	me = _place(race, 1, 20.0, 0.0, 0.0)
+	bot = _drive(race, 1, 11, 2.0)
+	_drive(race, 1, 23, 2.75)
+	_expect(bot.state == BotDriver.RECOVER and not bot.command.recover, "stopped chair did not wait for 1.25 s")
+	blocker = _place(race, 0, 20.0, 0.0, 0.0)
+	_drive(race, 1, 24, 3.25)
+	_expect(not bot.command.recover, "reset into occupied location")
+	blocker.finish = 1.0
+	_drive(race, 1, 25, 3.26)
+	_expect(bot.command.recover and me.stats.recoveries == 0, "stopped chair needs one legal Recover command")
+	_drive(race, 1, 26, 3.27)
+	_expect(not bot.command.recover and is_equal_approx(bot._recover_after, 9.26), "Recover edge repeated within cooldown")
+	_inspection_commands()
+	_bot_isolation()
+	print("chair3d sim: shared snapshot, tactical states and slot overrides probed")
+
+
+func _inspection_commands() -> void:
+	var race := _traffic_fixture()
+	var r := _place(race, 1, race.L + CupRules.INSPECTION_CHOICE, -2.8, 14.0)
+	var bot: BotDriver = race._bots[1]
+	bot.line = 0
+	_drive(race, 1, 11, 2.0)
+	r.s = race.L + CupRules.INSPECTION_COAST + .01
+	_drive(race, 1, 12, 2.01)
+	_expect(bot._outside and bot.command.gas, "committed outside route should keep the gas")
+	r.x = -2.5
+	_drive(race, 1, 13, 2.02)
+	r.x = -2.8
+	r.s = race.L + CupRules.INSPECTION_END - .01
+	_drive(race, 1, 14, 2.03)
+	_expect(not bot.command.gas and not bot.command.drift and bot.command.back == 0 and not bot.command.brake,
+		"inspection fallback should coast through the exit")
+	r.s += .02
+	_drive(race, 1, 15, 2.04)
+	_expect(bot.command.gas, "inspection coasting continued after the exit")
+
+
+func _script_state(objects: Array) -> Array:
+	var values := []
+	for obj: RefCounted in objects:
+		for prop: Dictionary in obj.get_property_list():
+			if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				var value: Variant = obj.get(prop.name)
+				values.append(value.duplicate(true) if value is Dictionary or value is Array else value)
+	return values
+
+
+func _bot_isolation() -> void:
+	var race := _traffic_fixture()
+	var me := _place(race, 1, 20.0, 0.0, 14.0)
+	_place(race, 0, 25.0, 0.0, 10.0)
+	_place(race, 2, 35.0, 0.0, 14.0)
+	var others := race.riders + race.props + race.trays + [race._bots[2], race._bots[2].command]
+	var before := _script_state(others)
+	var cmd: Race.Cmd = race._bots[1].command
+	var streams := race._streams.duplicate()
+	var bot := _drive(race, 1, 11, 2.0)
+	_expect(before == _script_state(others) and race.events.is_empty() and bot.command == cmd,
+		"controller changed shared state or replaced its command")
+	streams[1] = CupRules.advance(CupRules.advance(streams[1]))
+	_expect(streams == race._streams, "controller used a different slot's stream")
+	var before_bot := _script_state([bot, cmd])
+	var old_s := me.s
+	var driver := Race.Cmd.new()
+	driver.brake = true
+	var human := Race.Cmd.new()
+	human.gas = true
+	race.tick = 9
+	race.step(Race.TICK, human, [null, driver])
+	_expect(me.brake and _script_state([bot, cmd]) == before_bot, "by_slot did not bypass the selected bot")
+	_expect(race._bot_view.poses[1].s == old_s and me.s > old_s and race._bots[2].command.gas and race.player().gas,
+		"by_slot bypassed a different bot or exposed a mid-tick pose")
 
 
 ## Cases from the unpacked reference folder: manifest + inputs/state/events CSVs.

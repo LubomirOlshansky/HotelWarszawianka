@@ -1,5 +1,5 @@
 extends RefCounted
-## Independent compatibility revisions. Cup field 2 uses the reference controller until B4/B5.
+## Independent compatibility revisions, streams and course features shared with the Cup controllers.
 
 const REFERENCE := "reference"
 const V2 := "v2"
@@ -19,6 +19,43 @@ const UINT32_SIZE := 4294967296.0
 const FIRST_TRAY_STREAM := 8
 const FIRST_PICKUP_WAIT_STREAM := 38
 const LAST_STREAM := 45
+
+
+const TRAY_S := [24, 62, 81, 108, 129, 179, 213, 265, 312, 341]
+const PANEL_LEN := 2.77
+const PANEL_W := 1.98
+const PANEL_PAIR_W := 2.10
+## AB panels: s, lane (spec §5.7). The first two are the start pair.
+const PANELS := [[12.0, -1.05], [12.0, 1.05], [73.0, 1.55], [115.0, 1.05], [157.0, 3.54], [207.0, -2.36], [253.0, .18],
+	[320.0, -.5], [367.0, 1.62]]
+const OPENING_END := 5.0
+const OPENING_PANEL := 12.0
+const WOOD_START := 69.0
+const WOOD_END := 122.0
+const WOOD_EDGE := -2.7
+const COPIER_FIRST := 145.0
+const COPIER_SECOND := 151.0
+const COPIER_FIRST_X := -.6
+const COPIER_SECOND_X := -2.5
+const RAMP_START := 154.0
+const RAMP_PANEL := 157.0
+const RAMP_END := 159.0
+const PANTRY_S := 199.0
+const PANTRY_X := .6
+const BOARD_CHOICE := 210.0
+const BOARD_DOOR := 226.0
+const BOARD_END := 247.0
+const BOARD_PERIOD := 8.0
+const BOARD_PHASE := 2.0
+const INSPECTION_CHOICE := 292.0
+const INSPECTION_COAST := 301.0
+const INSPECTION_END := 313.6
+
+
+## The boardroom door opens five seconds in every eight.
+static func door_open(t: float, margin := 0.0) -> bool:
+	var phase := fmod(t + BOARD_PHASE, BOARD_PERIOD)
+	return phase < 5.0 and phase + margin <= 5.0
 
 
 static func rules_name(value: String) -> String:
