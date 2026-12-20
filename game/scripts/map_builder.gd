@@ -13784,7 +13784,7 @@ func _make_shared() -> void:
 	# looks, as the trees' look texture is) and box; made under every look, used under panels.
 	panel_material = ShaderMaterial.new()
 	panel_material.shader = load("res://shaders/panel.gdshader")
-	panel_material.set_shader_parameter("rows", PanelRule.rows_texture())
+	panel_material.set_shader_parameter("rows", PanelRule.rows_texture(CityBarriers.fence_v2))
 	_shared["panel"] = panel_material
 	_shared["panel_box"] = panel_box()
 	fade_materials.append(panel_material)

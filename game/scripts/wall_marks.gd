@@ -201,10 +201,12 @@ static func _uv(r: Rect2i, img: Image) -> Rect2:
 ## The marks of line `l` drawn by `look` (city_barriers.gd `_typed`: a heavy `slab` row, or the
 ## hoarding), its points `pts`: colour quads into the city mesh `st`, slogan and banner quads into
 ## `cb.mark_tiles`; what was made counted in `cb.mark_counts`. `cb` is the CityBarriers.
-static func draw(cb, st, l: Dictionary, pts: PackedVector2Array, look: Dictionary) -> void:
+static func draw(cb, st, l: Dictionary, pts: PackedVector2Array, look: Dictionary,
+		record := {}, cut_gaps: Array[Vector2] = []) -> void:
 	var row: Dictionary = look["row"]
 	var marks: Array = row.get("marks", [])
-	if marks.is_empty() or pts.size() < 2:
+	var yielding := record.get("response") == "S"
+	if marks.is_empty() or pts.size() < 2 or (yielding and record.get("material") == "stone"):
 		return
 	var tab := Solidity.marks_table()
 	var ty := str(row["id"])
@@ -228,6 +230,9 @@ static func draw(cb, st, l: Dictionary, pts: PackedVector2Array, look: Dictionar
 		return
 	var total: float = segs[segs.size() - 1]["e"]
 	var gaps: Array = _blocks(cb, l, pts, row)
+	if not record.is_empty():
+		for gap: Vector2 in cut_gaps:
+			gaps.append([gap.x, gap.y])
 	var guarded := false
 	if "graffiti" in marks or "poster" in marks:
 		guarded = cb.near_landmark(l["p"])
@@ -242,7 +247,7 @@ static func draw(cb, st, l: Dictionary, pts: PackedVector2Array, look: Dictionar
 		_ivy(ctx)
 	if "poster" in marks and not guarded:
 		_slogans(ctx)
-	if "banner" in marks and not look.has("panel"):
+	if "banner" in marks and not yielding and not look.has("panel"):
 		_banners(ctx)
 
 

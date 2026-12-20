@@ -153,13 +153,16 @@ static func is_panel(ty: StringName) -> bool:
 ##   3 foot colour, foot h 4 post every, post width, rails, bar spacing
 ##   5 post colour, ribs   6 top (TOPS), thick, h, panel (1)   7 leaf colour, has leaves (1)
 ## (W5: a row whose posts are `in_mesh` gets post width 0: the city mesh stands them.)
-static func rows_image() -> Image:
+static func rows_image(fence_v2 := false) -> Image:
 	var img := Image.create_empty(ROW_TEXELS, MAX_ROWS, false, Image.FORMAT_RGBAF)
 	var ids := Solidity.looks()
 	if ids.size() > MAX_ROWS:
 		push_error("panel_rule: %d look rows, the rows texture holds %d" % [ids.size(), MAX_ROWS])
 	for r in mini(ids.size(), MAX_ROWS):
-		var t := row_texels(Solidity.look_row(ids[r]))
+		var row := Solidity.look_row(ids[r])
+		if not fence_v2 and bool(row.get("fv2_panel", false)):
+			continue
+		var t := row_texels(row)
 		for k in ROW_TEXELS:
 			img.set_pixel(k, r, t[k])
 	return img
@@ -205,8 +208,8 @@ static func _colour(v: Variant) -> Color:
 
 
 ## The rows texture (an ImageTexture of rows_image).
-static func rows_texture() -> ImageTexture:
-	return ImageTexture.create_from_image(rows_image())
+static func rows_texture(fence_v2 := false) -> ImageTexture:
+	return ImageTexture.create_from_image(rows_image(fence_v2))
 
 
 ## What the shader draws at a point of a panel, in GDScript for the check: `u` metres along the

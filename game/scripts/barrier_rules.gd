@@ -19,7 +19,7 @@ static func stamp_matches(stamp: Variant, enabled: bool) -> bool:
 	return (baked is float or baked is int) and baked == version(enabled)
 
 
-static func read(line: Dictionary, protected: bool, placed_height := 0.0) -> Dictionary:
+static func read(line: Dictionary, protected: bool, placed_height := 0.0, placed_style := &"", mapped_posts := false) -> Dictionary:
 	var patch: Dictionary = line.get("fv2", {})
 	var id := StringName(str(patch.get("ty", line.get("ty", ""))))
 	var row := Solidity.look_row(id)
@@ -28,10 +28,19 @@ static func read(line: Dictionary, protected: bool, placed_height := 0.0) -> Dic
 	if tier != Tier.GHOST and (protected or tier == Tier.HAZARD):
 		tier = Tier.HAZARD
 		response = "H"
+	var break_row := id
+	var damage := row
+	if response == "S":
+		var style := Solidity.type_row(placed_style)
+		var placed_row: Variant = style.get("fv2_break_row")
+		if mapped_posts:
+			placed_row = style.get("fv2_break_row_mapped", placed_row)
+		break_row = StringName(str(placed_row if placed_row != null else row.get("break_row", id)))
+		damage = Solidity.look_row(break_row)
 	return {
 		"known": not row.is_empty(), "type": id, "row": row, "tier": tier, "response": response,
-		"height": _height([patch.get("bh"), placed_height, line.get("h"), line.get("hs"), row.get("h")]),
-		"material": str(row.get("debris", "")), "break_row": StringName(str(row.get("break_row", id) if response == "S" else id)),
+		"height": _height([patch.get("bh"), placed_height, line.get("h"), line.get("hs"), row.get("h"), damage.get("h")]),
+		"material": str(damage.get("debris", row.get("debris", ""))), "break_row": break_row,
 		"hz": str(patch.get("hz", line.get("hz", ""))),
 		"g": patch.get("g", line.get("g", [])), "ge": patch.get("ge", line.get("ge", [])),
 	}

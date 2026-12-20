@@ -136,6 +136,7 @@ func _initialize() -> void:
 	_panels(map)
 	await _cull_trial()
 	_gates(map)
+	_visible_smashes(map)
 	_hard_looks(map, data.get("lines", []) if data is Dictionary else [])
 	var marks_out := _marks(map)
 	if data is Dictionary:
@@ -174,7 +175,8 @@ func _rows() -> void:
 				problems.append("2 %s (%s): no %s" % [id, draw, key])
 		if row.has("post"):
 			var post: Dictionary = row["post"]
-			if not float(post.get("every", 0.0)) in PANEL_RHYTHMS and draw != "keep":
+			var every := float(post.get("every", 0.0))
+			if not every in PANEL_RHYTHMS and draw != "keep" and not (row.get("fv2_panel", false) and every == 3.0):
 				problems.append("2 %s: post.every %s is not 2 or 4" % [id, post.get("every")])
 			if draw == "rail" and not float(post.get("w", 0.0)) > 0.0:
 				problems.append("2 %s: no post width" % id)
@@ -921,6 +923,77 @@ func _stadium(map: Node3D) -> void:
 
 
 ## 7: the whole map under panels on the flat map: typed's faces, every panel row's line as panels.
+func _visible_smashes(map: MapBuilder) -> void:
+	if not GpuQuirks.panels():
+		return
+	var saved := CityBarriers.fence_v2
+	var saved_soft := CityBarriers.soft_off
+	CityBarriers.fence_v2 = true
+	CityBarriers.soft_off = false
+	var cases := [
+		["wall", "wall_plaster", 0.5, "", PanelStates.GAP, 0.30, "#cfc8b8", 0],
+		["wall", "wall_precast", 0.6, "", PanelStates.GAP, 0.12, "#a9a69f", 0],
+		["wall", "wall_stone", 0.7, "", PanelStates.GAP, 0.45, "#b9b2a5", 0],
+		["wall", "basin_rim", 0.45, "", PanelStates.GAP, 0.35, "#cfc9bd", 0],
+		["wall", "balustrade_rail", 1.0, "balustrade_rail", PanelStates.DOWN, 0.20, "#2a2e33", 2],
+		["fence", "rail_tram", 1.1, "tram_railing", PanelStates.DOWN, 0.06, "#22262a", 2],
+	]
+	var ps := PanelStates.new()
+	for c: Array in cases:
+		var line := _line(c[0], [3061.0, 3000.0, 3063.02, 3000.0, 3072.0, 3000.0, 3081.0, 3000.0],
+				{"ty": c[1], "h": c[2], "fv2": {"bt": "LOW" if c[4] == PanelStates.GAP else "LIGHT", "sc": "S",
+				"g": [[3.5, 3.0, 0]]}})
+		if c[3] != "":
+			line["st"] = c[3]
+		if c[1] == "rail_tram":
+			line["ft"] = "railing"
+		var typed := _build(map, [line], &"typed")
+		var soft := map.barriers.soft_data()
+		var panels := _build(map, [line], &"panels")
+		if typed[1] != panels[1] or soft != map.barriers.soft_data():
+			problems.append("F04 %s typed and panel collider output differs" % c[1])
+		var material := "stone" if c[4] == PanelStates.GAP else "metal"
+		if soft.get("mats") != PackedStringArray([material]):
+			problems.append("F04 %s does not use %s debris" % [c[1], material])
+		var runs: Array[Vector2] = []
+		for key: Vector2i in map.barriers.panel_tiles:
+			var t: CityBarriers.PanelTile = map.barriers.panel_tiles[key]
+			for off in range(0, t.buf.size(), CityBarriers.PANEL_FLOATS):
+				var run := t.buf[off + 13]
+				var length := t.buf[off]
+				var row_id: StringName = Solidity.looks()[int(t.buf[off + 12])]
+				var row := Solidity.look_row(row_id)
+				var state := ps._state_of_row(int(t.buf[off + 12]))
+				var post: Dictionary = row.get("post", {})
+				if state != c[4] or not is_equal_approx(t.buf[off + 5] - PanelRule.SINK, float(c[2])) \
+						or not is_equal_approx(t.buf[off + 10], float(c[5])) or row.get("colour") != c[6] \
+						or int(row.get("rails", 0)) != int(c[7]) or absf(t.buf[off + 3] - 3061.0 - run) > 0.001 \
+						or t.panel[off / CityBarriers.PANEL_FLOATS] != floori(run / CityBarriers.PANEL):
+					problems.append("F04 %s panel at %.2f has the wrong state, style or original run" % [c[1], run])
+				if c[1] == "rail_tram" and post.get("every") != 3.0:
+					problems.append("F04 mapped tram railing lost its 3 m post rhythm")
+				runs.append(Vector2(run, run + length))
+		runs.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		var cursor := 0.0
+		for span: Vector2 in runs:
+			if is_equal_approx(cursor, 3.5):
+				cursor = 6.5
+			if not is_equal_approx(span.x, cursor):
+				problems.append("F04 %s coverage at %.2f should resume at %.2f" % [c[1], span.x, cursor])
+			cursor = span.y
+		if not is_equal_approx(cursor, 20.0) or map.barriers.panel_tiles.size() != 2:
+			problems.append("F04 %s has incomplete coverage across the gate and tile boundary" % c[1])
+		CityBarriers.soft_off = true
+		var hard_typed := _build(map, [line], &"typed")
+		var hard_panels := _build(map, [line], &"panels")
+		CityBarriers.soft_off = false
+		var hard_faces := CityBarriers.soft_hard_faces(soft, Rect2())
+		if hard_typed[1] != hard_panels[1] or hard_typed[1] != hard_faces or hard_faces.is_empty():
+			problems.append("F04 %s changed actual collider faces between looks or with soft switched off" % c[1])
+	CityBarriers.soft_off = saved_soft
+	CityBarriers.fence_v2 = saved
+
+
 func _whole_panels(map: MapBuilder, data: Dictionary) -> Dictionary:
 	Solidity.set_barrier_look(&"typed")
 	map.data = data
@@ -1011,6 +1084,8 @@ func _whole_hard(map: MapBuilder, data: Dictionary, mode: StringName) -> Diction
 	counts["emitted gates"] = b.gate_counts.duplicate()
 	if faces != map._solids or soft != b.soft_data() or gates != b.gate_counts:
 		problems.append("F08: %s hard appearance changed faces, soft data or gates" % mode)
+	if mode == &"panels" and GpuQuirks.panels():
+		_check_smash_rows(b)
 	for part: String in ["beam", "sill", "kit"]:
 		if int((counts["components"] as Dictionary).get(part, 0)) == 0:
 			problems.append("F08: %s whole-map audit emitted no %s pieces" % [mode, part])
@@ -1020,6 +1095,26 @@ func _whole_hard(map: MapBuilder, data: Dictionary, mode: StringName) -> Diction
 	map.data = previous_data
 	CityBarriers.fence_v2 = previous_trial
 	return counts
+
+
+## Every line with a sweep segment in the whole map must have a supported panel state.
+func _check_smash_rows(b: CityBarriers) -> void:
+	var ps := PanelStates.new()
+	var visible := {}
+	for key: Vector2i in b.panel_tiles:
+		var tile: CityBarriers.PanelTile = b.panel_tiles[key]
+		for i in tile.ids.size():
+			var row := int(tile.buf[tile.first[i] * CityBarriers.PANEL_FLOATS + 12])
+			if ps._state_of_row(row) != PanelStates.WHOLE:
+				visible[tile.ids[i]] = true
+	var missing := {}
+	for o in range(0, b.soft_segs.size(), CityBarriers.SOFT_STRIDE):
+		var id: String = b.soft_ids[int(b.soft_segs[o])]
+		if not visible.has(id):
+			missing[id] = true
+	if not missing.is_empty():
+		problems.append("F04: %d swept lines have no supported panel state, first IDs %s" % [
+				missing.size(), missing.keys().slice(0, 10)])
 
 
 ## 8: the two city paths against each other, in the look the prebuilt city was baked in.
@@ -1058,10 +1153,14 @@ func _paths(every: bool) -> void:
 	var pieces := 0
 	var verts := 0
 	var quads := 0
+	var panel_tiles := {}
 	for key in keys:
 		var built: Node3D = runtime.build_sector(key)
 		var a := _sector_counts(built)
 		var panel_meta: Dictionary = built.get_meta(&"panels", {})
+		if every and int(a["panel nodes"]) > 0:
+			var count := int(a["panel pieces"])
+			panel_tiles[key] = [count, count * CityBarriers.PANEL_FLOATS * 4 + var_to_bytes(panel_meta).size()]
 		var bounds := _barrier_bounds(built)
 		var payload := _sector_payload(built) if CityBarriers.fence_v2 else {}
 		built.free()
@@ -1092,6 +1191,8 @@ func _paths(every: bool) -> void:
 			print("check_barrier_look: whole-map fence v2 %s: %s" % [look, _whole_hard(runtime, whole, look)])
 		else:
 			problems.append("F08: no whole-map data for the fence v2 appearance audit")
+	if every and look == &"panels":
+		print("check_barrier_look: panel tiles [pieces, instance and metadata bytes]: ", panel_tiles)
 	runtime.free()
 	Solidity.set_barrier_look(&"classic")
 	if problems.is_empty():

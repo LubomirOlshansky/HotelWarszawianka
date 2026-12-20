@@ -41,6 +41,9 @@ const GATE_WIDTH := 1.0
 const W4_ROWS: Array[StringName] = [&"fence_plain", &"bars_black", &"mesh_panel", &"chain_link", &"rail_street", &"hedge_low"]
 const W5_ROWS: Array[StringName] = [&"green_fence", &"low_lawn", &"ball_net", &"wood", &"hoarding", &"hedge_tall",
 		&"chain_posts", &"post_row", &"stadium_fence", &"bars_pier", &"rail_tram"]
+const F04_ROWS: Array[StringName] = [&"plaster_low_panel", &"precast_low_panel", &"stone_low_panel", &"low_wall_panel",
+		&"basin_rim_panel", &"island_edge_panel", &"garden_ring_panel", &"pkin_wall_panel",
+		&"balustrade_panel", &"balustrade_mapped_panel", &"tram_panel", &"tram_mapped_panel"]
 
 var problems: Array[String] = []
 
@@ -158,7 +161,8 @@ func _shader() -> void:
 
 ## 4: the rows texture.
 func _texture(rows: Array[StringName]) -> void:
-	var img := PanelRule.rows_image()
+	var img := PanelRule.rows_image(true)
+	var default_img := PanelRule.rows_image()
 	if img.get_width() != PanelRule.ROW_TEXELS or img.get_height() != PanelRule.MAX_ROWS:
 		problems.append("4 the rows texture is %dx%d" % [img.get_width(), img.get_height()])
 		return
@@ -167,6 +171,17 @@ func _texture(rows: Array[StringName]) -> void:
 		problems.append("4 %d look rows, the texture holds %d" % [ids.size(), PanelRule.MAX_ROWS])
 	for r in mini(ids.size(), PanelRule.MAX_ROWS):
 		var row := Solidity.look_row(ids[r])
+		for x in PanelRule.ROW_TEXELS:
+			var old_texel := default_img.get_pixel(x, r)
+			var want_texel := Color(0, 0, 0, 0) if ids[r] in F04_ROWS else img.get_pixel(x, r)
+			if old_texel != want_texel:
+				problems.append("4 %s: texel %d changed in the default texture" % [ids[r], x])
+		if ids[r] in F04_ROWS:
+			var stone := row.get("debris") == "stone"
+			if stone and (row.get("broken") != "gap" or row.get("open") != 0 or row.get("bars") != 2.0):
+				problems.append("4 %s: expected opaque masonry with 2 m joints and a broken gap" % ids[r])
+			if not stone and (row.get("broken") != "down" or row.get("rails") != 2):
+				problems.append("4 %s: expected two steel rails that fall down" % ids[r])
 		if PanelRule.row_of(ids[r]) != r:
 			problems.append("4 %s: row %d, row_of says %d" % [ids[r], r, PanelRule.row_of(ids[r])])
 		var flagged := img.get_pixel(6, r).a > 0.5
@@ -178,11 +193,14 @@ func _texture(rows: Array[StringName]) -> void:
 			if absf(got.r - want.r) + absf(got.g - want.g) + absf(got.b - want.b) > 1e-4:
 				problems.append("4 %s: colour %s in the texture, %s in the palette" % [ids[r], got, want])
 	var want: Array[StringName] = []
+	for id: StringName in F04_ROWS:
+		if not id in ids:
+			problems.append("4 %s: missing fence v2 panel row" % id)
 	for id in Solidity.looks():
-		if id in W4_ROWS or id in W5_ROWS:
+		if id in W4_ROWS or id in W5_ROWS or id in F04_ROWS:
 			want.append(id)
 	if rows != want:
-		problems.append("4 the palette's panel rows are %s, the walls doc's W4 and W5 rows %s" % [rows, want])
+		problems.append("4 the palette's panel rows are %s, expected %s" % [rows, want])
 	for id in Solidity.looks():
 		var row := Solidity.look_row(id)
 		if str(row.get("family", "")) == "light" and not PanelRule.is_panel(id):

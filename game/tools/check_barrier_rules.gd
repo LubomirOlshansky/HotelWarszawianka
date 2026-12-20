@@ -4,8 +4,12 @@ extends SceneTree
 const Rules := preload("res://scripts/barrier_rules.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
-const MapBuilder := preload("res://scripts/map_builder.gd")
 const Solidity := preload("res://scripts/solidity.gd")
+const WallMarks := preload("res://scripts/wall_marks.gd")
+
+class FlatMap extends "res://scripts/map_builder.gd":
+	func terrain_height(_x: float, _z: float) -> float:
+		return 0.0
 
 var problems: Array[String] = []
 
@@ -47,6 +51,7 @@ func _builder_cases() -> void:
 		if var_to_bytes(legacy) != var_to_bytes(decorated) or (legacy["soft"] as Dictionary).has("tiers"):
 			problems.append("Default %s output depends on candidate fields" % look)
 		_default_hard_look(look, p)
+		_visible_paths(look, p)
 		var rail := {"k": "fence", "ty": "bars_black", "ft": "railing", "p": p, "h": 0.25,
 				"sc": "H", "fv2": {"bt": "LOW", "sc": "R"}}
 		for hard in [false, true]:
@@ -112,14 +117,102 @@ func _default_hard_look(look: StringName, p: Array) -> void:
 			problems.append("Default %s %s output depends on candidate shape or height" % [look, id])
 
 
-func _build(line: Dictionary, trial: bool, hard := false, protected := false) -> Dictionary:
+## Check the legacy payload alongside original-distance runs in the opt-in paths.
+func _visible_paths(look: StringName, p: Array) -> void:
+	for c: Array in [["wall", "balustrade_rail", "balustrade_rail"], ["fence", "rail_tram", "tram_railing"]]:
+		var line := {"k": c[0], "ty": c[1], "st": c[2], "sc": "S", "p": p}
+		var legacy_rail := _build(line, false)
+		line["fv2"] = {"sc": "S", "bt": "LIGHT", "g": [[3.5, 3.0, 0]]}
+		var decorated_rail := _build(line, false)
+		if var_to_bytes(legacy_rail) != var_to_bytes(decorated_rail) or not (legacy_rail["panels"] as Dictionary).is_empty():
+			problems.append("Default %s placed %s changed geometry or began drawing panels" % [look, c[2]])
+	var wall := {"k": "wall", "ty": "wall_precast", "sc": "S", "h": 0.55, "p": p}
+	for cut: String in ["stair", "sunken"]:
+		if cut == "sunken":
+			wall["p"] = [2990.0, 3000.0, 2997.5, 3000.0, 3002.5, 3000.0, 3010.0, 3000.0]
+		var patch := {"fv2": {"sc": "S", "bt": "LOW"}}
+		var legacy := _build(wall, false, false, false, cut)
+		var decorated := _build(wall.merged(patch), false, false, false, cut)
+		var candidate := _build(wall.merged(patch), true, false, false, cut)
+		var before := _runs(legacy)
+		var after := _runs(candidate)
+		var legacy_end := 8.75 if cut == "stair" else 7.5
+		var original_start := 20.0 - legacy_end
+		if var_to_bytes(legacy) != var_to_bytes(decorated) or before != PackedFloat64Array([0.0, legacy_end]):
+			problems.append("Default %s %s changed legacy geometry, marks or sweep runs" % [look, cut])
+		if after != PackedFloat64Array([0.0, original_start]):
+			problems.append("F04 %s %s sweep resumes at %s, expected %.2f" % [look, cut, after, original_start])
+		if look == &"panels" and GpuQuirks.panels():
+			var tiles: Dictionary = candidate["panels"]
+			var buf: PackedFloat32Array = tiles.get(Vector2i(5, 5), [PackedFloat32Array()])[0]
+			var saw_resume := false
+			for o in range(0, buf.size(), CityBarriers.PANEL_FLOATS):
+				var x := buf[o + 3] - 2990.0
+				if x >= original_start:
+					saw_resume = saw_resume or is_equal_approx(x, original_start)
+					if not is_equal_approx(x, buf[o + 13]):
+						problems.append("F04 %s panel run %.2f at %.2f" % [cut, buf[o + 13], x])
+			if not saw_resume:
+				problems.append("F04 %s missing first panel piece after the cut" % cut)
+
+	var hoarding := {"k": "fence", "ty": "hoarding", "h": 2.0, "sc": "S", "p": p}
+	var legacy := _build(hoarding, false)
+	hoarding["fv2"] = {"sc": "S", "bt": "LIGHT"}
+	var decorated := _build(hoarding, false)
+	var trial := _build(hoarding, true)
+	var counts: Dictionary = legacy["marks"]
+	if var_to_bytes(legacy) != var_to_bytes(decorated) or (look == &"typed" and not counts.has("banner")):
+		problems.append("Default %s hoarding changed when given a candidate record" % look)
+	if (trial["marks"] as Dictionary).has("banner"):
+		problems.append("F04 %s put a static banner on a yielding hoarding" % look)
+
+	var masonry := {"k": "wall", "ty": "wall_precast", "h": 0.8, "sc": "S",
+			"p": [2680.0, 2900.0, 3050.0, 2900.0]}
+	legacy = _build(masonry, false)
+	masonry["fv2"] = {"sc": "S", "bt": "LOW"}
+	decorated = _build(masonry, false)
+	trial = _build(masonry, true)
+	if var_to_bytes(legacy) != var_to_bytes(decorated) or (look == &"typed" and (legacy["marks"] as Dictionary).is_empty()):
+		problems.append("Default %s precast marks changed when given a candidate record" % look)
+	if not (trial["marks"] as Dictionary).is_empty():
+		problems.append("F04 %s put static marks on yielding precast" % look)
+	if look == &"typed":
+		masonry.erase("fv2")
+		masonry["h"] = 1.8
+		masonry["sc"] = "H"
+		legacy = _build(masonry, false, false, false, "ramp")
+		trial = _build(masonry, true, false, false, "ramp")
+		if (legacy["marks"] as Dictionary).is_empty() or not (trial["marks"] as Dictionary).is_empty():
+			problems.append("F04 marks for the omitted ramp wall must be suppressed only in the test mode")
+
+
+static func _runs(result: Dictionary) -> PackedFloat64Array:
+	var soft: Dictionary = result["soft"]
+	var segs: PackedFloat64Array = soft.get("segs", PackedFloat64Array())
+	var runs := PackedFloat64Array()
+	for i in range(0, segs.size(), CityBarriers.SOFT_STRIDE):
+		runs.append(segs[i + 9])
+	return runs
+
+
+func _build(line: Dictionary, trial: bool, hard := false, protected := false, cut := "") -> Dictionary:
 	CityBarriers.fence_v2 = trial
 	CityBarriers.soft_off = hard
-	var map := MapBuilder.new()
+	var map := FlatMap.new()
 	map._in_sector = true
 	map._sector = Vector2i(5, 5)
 	map._sector_rect = Rect2(2560.0, 2560.0, 512.0, 512.0)
 	map.data = {"lines": [line]}
+	if cut == "stair":
+		map.data["steps"] = [{"p": [3000.0, 2996.0, 3000.0, 3004.0], "w": 2.0}]
+	elif cut == "sunken":
+		map._sunk_box = Rect2(2997.5, 2996.0, 5.0, 4.0)
+		map._sunk.append({"wide": PackedVector2Array(), "ring": PackedVector2Array([
+				Vector2(2997.5, 3000.0), Vector2(3002.5, 3000.0), Vector2(3002.5, 2996.0), Vector2(2997.5, 2996.0)])})
+	elif cut == "ramp":
+		map._sunk_box = Rect2(2679.0, 2899.0, 372.0, 2.0)
+		var ring := PackedVector2Array([Vector2(2679, 2899), Vector2(3051, 2899), Vector2(3051, 2901), Vector2(2679, 2901)])
+		map._sunk.append({"wide": ring, "ring": ring})
 	if protected:
 		map.barriers._guards_made = true
 		map.barriers._guard_boxes.append(Rect2(2980, 2990, 40, 20))
@@ -142,7 +235,12 @@ func _build(line: Dictionary, trial: bool, hard := false, protected := false) ->
 		var existing: PackedVector3Array = faces.get(cls, PackedVector3Array())
 		existing.append_array(restored[cls])
 		faces[cls] = existing
+	var marks := {}
+	for tile: Vector2i in map.barriers.mark_tiles:
+		var mark: WallMarks.Tile = map.barriers.mark_tiles[tile]
+		marks[tile] = [mark.verts, mark.norms, mark.uvs, mark.quads]
 	var out := {"meshes": meshes, "panels": panels, "faces": faces, "soft": soft,
+			"marks": map.barriers.mark_counts, "mark tiles": marks, "slogans": map.barriers.slogan_log,
 			"diamonds": map.barriers.kit_diamonds, "gaps": map.barriers.gate_counts["gaps"]}
 	map.free()
 	return out
