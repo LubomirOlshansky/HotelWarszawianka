@@ -351,12 +351,19 @@ func _check_mac() -> void:
 	for row: Array in [
 			["iOS", "arm64", "Apple M4 Pro", true], ["iOS", "MacBookPro18,3", "", true], ["iOS", "x86_64", "", true],
 			["iOS", "iPhone17,2", "Apple A18 Pro GPU", false], ["iOS", "iPad16,3", "Apple M4", false],
+			# Mac review 2026-12-20: what F's M4 Pro really sent (iPad8,6) with Godot's Metal name, an
+			# A12X iPad Pro with that same id, M-chip iPads (iPad13,4 the first) with the suffix.
+			["iOS", "iPad8,6", "Apple M4 Pro (Apple9)", true], ["iOS", "iPad8,6", "Apple A12X GPU (Apple5)", false],
+			["iOS", "iPad13,4", "Apple M1 (Apple7)", false], ["iOS", "iPad14,5", "Apple M2 (Apple8)", false],
+			["iOS", "iPhone14,7", "Apple M1 (Apple7)", true], ["iOS", "iPad99,1", "", true],
+			["iOS", "iPhone17,2", "Apple A18 Pro GPU (Apple9)", false],
 			["macOS", "MacBookPro18,3", "Apple M4 Pro", false], ["Android", "A063", "Adreno (TM) 642L", false]]:
 		if MacMode.detect(row[0], row[1], row[2]) != row[3]:
 			problems.append("mac detect %s / %s / %s: wanted %s" % row)
 	Tiers.mac = true
 	for pair: Array in [["Apple M4 Pro", Tiers.ULTRA], ["Apple M2", Tiers.HIGH], ["Apple M1", Tiers.HIGH],
-			["Apple M3", Tiers.ULTRA], ["Apple M2 Max", Tiers.ULTRA]]:
+			["Apple M3", Tiers.ULTRA], ["Apple M2 Max", Tiers.ULTRA], ["Apple M1 (Apple7)", Tiers.HIGH],
+			["Apple M2 (Apple8)", Tiers.HIGH], ["Apple M2 Pro (Apple8)", Tiers.ULTRA], ["Apple M4 Pro (Apple9)", Tiers.ULTRA]]:
 		if Tiers.for_device("arm64", pair[0]) != pair[1]:
 			problems.append("mac Auto on %s: %s, wanted %s" % [pair[0], Tiers.NAMES[Tiers.for_device("arm64", pair[0])], Tiers.NAMES[pair[1]]])
 	# A 14" MacBook full screen, a 16", a 4K screen, a phone-sized window.
