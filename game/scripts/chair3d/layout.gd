@@ -1,7 +1,6 @@
 extends RefCounted
 ## Floor 38's pixel geometry and measured text. One instance is shared by the full-viewport
-## controls. Sheet coordinates are safe-local points. The legacy driving controls use their
-## original viewport anchors until the control redesign.
+## controls. Sheets and driving controls are laid out in safe-local points.
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
@@ -21,7 +20,7 @@ var safe := Rect2()
 var points := Vector2.ZERO
 var pt := 1.0
 var text_scale := 1.0
-var race_scale := 1.0
+var _left_handed := false
 var race_hits: Dictionary[String, Rect2] = {}
 
 ## When set by the headless flow check, collect bounds violations from actual draw calls.
@@ -42,18 +41,20 @@ var _ink_metrics: Dictionary = {}
 func update(size: Vector2, measured: Dictionary = {}) -> bool:
 	var resized := viewport != size or not measured.is_empty()
 	var scaled := text_scale != Access.text_scale
-	if not resized and not scaled and _language == Lang.code:
+	var mirrored := _left_handed != Access.left_handed
+	if not resized and not scaled and not mirrored and _language == Lang.code:
 		return false
-	if resized or scaled:
+	if resized:
 		var geometry := ScreenPoints.measure(size) if measured.is_empty() else measured
 		viewport = size
 		pt = float(geometry["pt"])
 		safe = geometry["safe"]
 		points = safe.size / pt
-		race_scale = size.x / 460.0 if size.x < size.y else size.y / 390.0
 		_boxes.clear()
 		_geometry.clear()
 		_ink_metrics.clear()
+	if resized or mirrored:
+		_left_handed = Access.left_handed
 		_place_race_hits()
 	text_scale = Access.text_scale
 	_language = Lang.code
@@ -77,30 +78,37 @@ func inset(r: Rect2, n: float = PAD) -> Rect2:
 
 
 func _place_race_hits() -> void:
-	var k := maxf(race_scale, 0.001)
-	var w := viewport.x / k
-	var h := viewport.y / k
-	## Reference coordinates from the current driving HUD, including its edge anchors.
-	var reference: Dictionary[String, Rect2] = {
-		"stick": Rect2(14, h - 74, 186, 67),
-		"back": Rect2(14, h - 134, 186, 46),
-		"nitro": Rect2(w - 243, h - 75, 72, 68),
-		"brake": Rect2(w - 164, h - 75, 72, 68),
-		"drift": Rect2(w - 86, h - 75, 72, 68),
-		"item": Rect2(w - 86, h - 127, 72, 46),
-		"recover": Rect2(w - 164, h - 127, 72, 46),
-		"item_card": Rect2(w - 219, 13, 160, 46),
-		"pause": Rect2(w - 55, 11, 44, 44),
-		"skip": Rect2(w - 99, 11, 88, 44),
+	var w := points.x
+	var h := points.y
+	var compact := h < 356.0
+	var ticker_w := minf(320.0, w - 432.0)
+	var geometry: Dictionary[String, Rect2] = {
+		"pause": Rect2(8, 8, 48, 48),
+		"standing": Rect2(64, 8, 144, 52),
+		"map": Rect2(8, 64, 64, 64) if compact else Rect2(8, 68, 88, 88),
+		"ticker": Rect2((w - ticker_w) * .5, 8, ticker_w, 48),
+		"back": Rect2(12, h - (184.0 if compact else 192.0), 128, 52),
+		"stick": Rect2(8, h - (120.0 if compact else 128.0), 236, 120),
+		"stick_face": Rect2(20, h - 64, 212, 48),
+		"item": Rect2(w - 104, h - 268, 96, 56),
+		"nitro": Rect2(w - 96, h - 200, 88, 84),
+		"drift": Rect2(w - 96, h - 104, 88, 96),
+		"brake": Rect2(w - 196, h - 80, 88, 72),
+		"recover": Rect2(w - 196, h - 140, 48, 48),
+		"recover_wide": Rect2(w - 196, h - 140, 88, 48),
+		"speed": Rect2((w - 104) * .5, h - 52, 104, 44),
+		"skip": Rect2(w - 96, 8, 88, 48),
 	}
-	for key: String in reference:
-		var r := reference[key]
-		race_hits[key] = snap(Rect2(r.position * k, r.size * k))
+	for key: String in geometry:
+		var r := geometry[key]
+		if _left_handed and key in ["stick", "stick_face", "back", "item", "nitro", "drift", "brake", "recover", "recover_wide"]:
+			r.position.x = w - r.end.x
+		race_hits[key] = rect(r.position.x, r.position.y, r.size.x, r.size.y)
 
 
 ## The employee has the right of the lobby, or the upper part of the portrait reel.
-func menu() -> Dictionary[String, Rect2]:
-	var key := "menu"
+func menu(after_hours := false) -> Dictionary[String, Rect2]:
+	var key := ["menu", after_hours]
 	if _geometry.has(key):
 		return _geometry[key]
 	var portrait := viewport.x < viewport.y
@@ -130,6 +138,11 @@ func menu() -> Dictionary[String, Rect2]:
 		"next": rect(picker_x + picker_w - 4 - SECONDARY, picker_y + 4, SECONDARY, SECONDARY),
 		"leave": rect(sx, row + 166, w - 2.0 * PAD, SECONDARY),
 	}
+	if after_hours:
+		g.erase("trial")
+		g["appeal"] = rect(sx, row + 58, cell, SECONDARY)
+		g["garage"] = rect(sx + cell + MARGIN, row + 58, cell, SECONDARY)
+		g["board"] = rect(sx, row + 112, w - 2.0 * PAD, SECONDARY)
 	_geometry[key] = g
 	return g
 

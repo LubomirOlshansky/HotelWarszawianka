@@ -29,7 +29,7 @@ func _ready() -> void:
 
 func _draw() -> void:
 	layout.update(size)
-	var g := layout.menu()
+	var g := layout.menu(after_hours)
 	var covered: Rect2 = view.menu_sheet_rect() if view != null else Rect2()
 	_hits.clear()
 	if art_failed or preparing:
@@ -62,7 +62,10 @@ func _draw_file(g: Dictionary[String, Rect2]) -> void:
 		Words.w("one_promotion_eight_applicants"), UiKit.T_LABEL, UiKit.SUB, HORIZONTAL_ALIGNMENT_LEFT, 1)
 	var enabled := loading < 0.0
 	if enabled:
-		layout.button(self, g["race"], Words.w("time_trial" if after_hours else "race"), true)
+		var primary := Words.w("time_trial" if after_hours else "race")
+		if after_hours and not is_inf(trial_best):
+			primary += "\n" + _clock(trial_best)
+		layout.button(self, g["race"], primary, true)
 		_hits["race"] = g["race"]
 	else:
 		layout.panel(self, g["race"], UiKit.RAISED)
@@ -74,9 +77,12 @@ func _draw_file(g: Dictionary[String, Rect2]) -> void:
 	var trial := Words.w("time_trial")
 	if not is_inf(trial_best):
 		trial += "\n" + _clock(trial_best)
-	for action: String in ["trial", "appeal", "garage", "board"]:
-		var words: String = {"trial": trial, "appeal": Words.w("appeal"), "garage": Words.w("procurement"),
-			"board": Words.w("promotion_list")}[action]
+	var labels := {"trial": trial, "appeal": Words.w("appeal"), "garage": Words.w("procurement"),
+		"board": Words.w("leaderboard" if after_hours else "promotion_list")}
+	for action: String in labels:
+		if not g.has(action):
+			continue
+		var words: String = labels[action]
 		layout.button(self, g[action], words, false, enabled)
 		if enabled:
 			_hits[action] = g[action]
@@ -95,7 +101,7 @@ func _draw_leaderboard(card: Rect2) -> void:
 	var record := Words.w("set_the_first_lap_record") if is_inf(lap) else _clock(lap)
 	layout.label(self, Rect2(x, y + 32 * pt, w, 18 * pt), record, UiKit.T_LABEL,
 		UiKit.SUB, HORIZONTAL_ALIGNMENT_LEFT, 1, 500, false, 0, true)
-	if loading < 0.0:
+	if loading < 0.0 and not after_hours:
 		_hits["board_preview"] = card
 
 

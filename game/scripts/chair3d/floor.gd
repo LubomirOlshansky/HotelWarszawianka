@@ -179,6 +179,8 @@ var _restarting := false
 var _sent := {}
 var _keys := {}
 var _pad := {}
+var _pad_id := -1
+var _touch_available := false
 ## Which hands the player uses now ("touch", "keyboard", "pad"): touch rides with the gas on.
 var device := "keyboard"
 ## Losing focus pauses the race (a phone call, the app switcher); off for tools that render unfocused.
@@ -187,6 +189,10 @@ var pause_on_focus := true
 
 func _ready() -> void:
 	layer = 40
+	_touch_available = DisplayServer.is_touchscreen_available()
+	if _touch_available:
+		device = "touch"
+	Input.joy_connection_changed.connect(_joy_connection_changed)
 
 
 func _build() -> void:
@@ -297,7 +303,7 @@ func open() -> void:
 	phase = Phase.MENU
 	_menu_t = 0.0
 	_menu_frames = 0
-	_release()
+	_release(true)
 	set_process(true)
 	menu.queue_redraw()
 
@@ -421,7 +427,6 @@ func start(seed_value := 0, again := false) -> void:
 		_went = false
 	_drop_lobby()
 	hud.visible = true
-	hud.new_race()
 	var trial := mode != "cup"
 	if mode == "appeal":
 		race = Race.new({"id": 0, "chair": 0, "kit": 0, "seed": APPEAL_SEED, "trial": true, "appeal": true})
@@ -472,8 +477,6 @@ func start(seed_value := 0, again := false) -> void:
 		print("chairs3d: stage built in %.1f ms" % (stage_build_usec / 1000.0))
 	result = {}
 	slip = {}
-	if DisplayServer.is_touchscreen_available():
-		device = "touch"
 	count = COUNT_S
 	_coast = 0.0
 	_release()
@@ -511,7 +514,7 @@ func _close() -> void:
 	inside = false
 	phase = Phase.OFF
 	set_process(false)
-	_release()
+	_release(true)
 	_drop_race()
 	_baked_meshes = {}
 	visible = false
@@ -608,7 +611,7 @@ func _process(dt: float) -> void:
 			hud.queue_redraw()
 			return
 	var alpha: float = clock.alpha() if phase == Phase.RACE or phase == Phase.COAST else 1.0
-	var view_mode := "count" if phase == Phase.COUNT else "race"
+	var view_mode := "count" if phase == Phase.COUNT or (phase == Phase.PAUSED and _was == Phase.COUNT) else "race"
 	stage.draw(race, alpha, dt if phase != Phase.PAUSED else 0.0, view_mode)
 	if mode == "trial":
 		var shown := phase == Phase.RACE or phase == Phase.COAST
@@ -714,8 +717,6 @@ func _advance(dt: float) -> void:
 		_end_test()
 		return
 	for e: Dictionary in race.events:
-		if e["type"] != "warning":
-			hud.event(e)
 		sound_fx.event(e, race)
 		_event(e)
 	race.events.clear()
@@ -732,8 +733,7 @@ func _tick() -> void:
 		return
 	for i in range(_tapped_events, race.events.size()):
 		var e: Dictionary = race.events[i]
-		if e["type"] == "warning":
-			hud.event(e)
+		hud.event(e)
 		if tape != null:
 			tape.note(e, race)
 	_tapped_events = race.events.size()
@@ -862,12 +862,12 @@ func _cue(type: String, extra := {}) -> void:
 # --- input -------------------------------------------------------------------------------------------
 
 ## Every held control off, stamped and local (screen changes, pause, focus loss).
-func _release() -> void:
+func _release(forget_pointers := false) -> void:
 	_keys.clear()
 	_pad.clear()
 	_sent.clear()
 	if hud != null:
-		hud.release()
+		hud.release(forget_pointers)
 	if clock != null:
 		clock.release_all()
 
@@ -876,7 +876,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		if pause_on_focus and (phase == Phase.RACE or phase == Phase.COUNT):
 			pause()
-		_release()
+		_release(true)
 
 
 const KEYS := {
@@ -886,7 +886,8 @@ const KEYS := {
 }
 
 
-func _unhandled_input(ev: InputEvent) -> void:
+## The floor owns gameplay keys and pad events while its local sheets are closed.
+func _input(ev: InputEvent) -> void:
 	if not inside:
 		return
 	if ev is InputEventKey:
@@ -901,6 +902,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 				var what := {KEY_ENTER: "race", KEY_SPACE: "race", KEY_ESCAPE: "leave", KEY_LEFT: "prev", KEY_A: "prev",
 					KEY_RIGHT: "next", KEY_D: "next"}.get(code, "") as String
 				if what != "":
+					_use_device("keyboard")
 					get_viewport().set_input_as_handled()
 					press(what)
 			return
@@ -924,21 +926,95 @@ func _unhandled_input(ev: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			again()
 			return
-		if KEYS.has(code):
+		if KEYS.has(code) and phase in [Phase.COUNT, Phase.RACE]:
 			get_viewport().set_input_as_handled()
-			device = "keyboard"
+			if k.pressed:
+				_use_device("keyboard")
+			if device != "keyboard":
+				return
 			var act: String = KEYS[code]
+			var was_down := bool(_keys.get(act, false))
 			_keys[act] = k.pressed
-			if k.pressed and phase == Phase.RACE and act in ["item", "recover", "nitro"]:
+			if k.pressed and not was_down and _edge_available(act):
 				clock.push(act, true)
 	elif ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
-		device = "pad"
-		if phase == Phase.MENU and ev is InputEventJoypadButton and ev.pressed and not sheet_open():  # a sheet keeps A/B (R19-G5)
+		_pad_input(ev)
+
+
+func _use_device(next: String, pad_id := -1) -> void:
+	if device == next and _pad_id == pad_id:
+		return
+	_release()
+	device = next
+	_pad_id = pad_id
+
+
+func touch_input() -> void:
+	_touch_available = true
+	_use_device("touch")
+
+
+func _joy_connection_changed(id: int, connected: bool) -> void:
+	if not connected and device == "pad" and _pad_id == id:
+		_use_device("touch" if _touch_available else "keyboard")
+
+
+const PAD_BUTTONS := {
+	JOY_BUTTON_A: "a_gas", JOY_BUTTON_B: "b_brake", JOY_BUTTON_DPAD_LEFT: "left", JOY_BUTTON_DPAD_RIGHT: "right",
+	JOY_BUTTON_RIGHT_SHOULDER: "drift", JOY_BUTTON_X: "back", JOY_BUTTON_Y: "nitro",
+	JOY_BUTTON_LEFT_SHOULDER: "item", JOY_BUTTON_BACK: "recover", JOY_BUTTON_START: "pause",
+}
+const PAD_AXES := {
+	JOY_AXIS_LEFT_X: "steer", JOY_AXIS_TRIGGER_RIGHT: "gas", JOY_AXIS_TRIGGER_LEFT: "brake",
+}
+
+
+func _edge_available(action: String) -> bool:
+	return phase == Phase.RACE and action in Clock.EDGES and (action != "item" or not race.trial)
+
+
+## Meaningful new input selects the controller. Neutral events only clear that controller's state.
+func _pad_input(ev: InputEvent) -> void:
+	if sheet_open():
+		return
+	if phase == Phase.MENU:
+		if ev is InputEventJoypadButton and ev.pressed:
 			var what := {JOY_BUTTON_A: "race", JOY_BUTTON_START: "race", JOY_BUTTON_B: "leave",
-				JOY_BUTTON_DPAD_LEFT: "prev", JOY_BUTTON_DPAD_RIGHT: "next"}.get((ev as InputEventJoypadButton).button_index, "") as String
+				JOY_BUTTON_DPAD_LEFT: "prev", JOY_BUTTON_DPAD_RIGHT: "next"}.get(ev.button_index, "") as String
 			if what != "":
+				_use_device("pad", ev.device)
 				get_viewport().set_input_as_handled()
 				press(what)
+				if phase == Phase.COUNT and ev.button_index == JOY_BUTTON_A:
+					_pad["a_gas"] = 1.0
+		return
+	if phase not in [Phase.COUNT, Phase.RACE]:
+		return
+	var act := ""
+	var value := 0.0
+	if ev is InputEventJoypadMotion:
+		act = PAD_AXES.get(ev.axis, "")
+		if act == "steer":
+			value = ev.axis_value if absf(ev.axis_value) > .13 else 0.0
+		elif ev.axis_value > .23:
+			value = 1.0
+	else:
+		act = PAD_BUTTONS.get(ev.button_index, "")
+		value = float(ev.pressed)
+	if act.is_empty():
+		return
+	if value != 0.0:
+		_use_device("pad", ev.device)
+	if device != "pad" or ev.device != _pad_id:
+		return
+	get_viewport().set_input_as_handled()
+	var pressed := value != 0.0 and not bool(_pad.get(act, false))
+	_pad[act] = value
+	if pressed:
+		if act == "pause":
+			pause()
+		elif _edge_available(act):
+			clock.push(act, true)
 
 
 ## Form 38A, Procurement or the Promotion List is up over the menu: it owns the keys and the pad's A and B,
@@ -949,20 +1025,19 @@ func sheet_open() -> bool:
 
 ## The held state from every hand this frame, stamped into the clock where it changed.
 func _controls() -> void:
-	_poll_pad()
 	var touch := device == "touch"
-	var h: Dictionary = hud.held() if hud != null else {}
-	var steer := 0.0
-	if touch:
-		steer = float(h.get("steer", 0.0))
-	elif device == "pad":
+	var h: Dictionary = hud.held() if touch else {}
+	var steer := float(h.get("steer", 0.0))
+	if device == "pad":
 		steer = float(_pad.get("steer", 0.0))
-	else:
+		if is_zero_approx(steer):
+			steer = float(_pad.get("right", 0.0)) - float(_pad.get("left", 0.0))
+	elif device == "keyboard":
 		steer = float(int(bool(_keys.get("right", false)))) - float(int(bool(_keys.get("left", false))))
 	var want := {
 		"steer": steer,
-		"gas": touch or bool(_keys.get("gas", false)) or bool(_pad.get("gas", false)),
-		"brake": bool(_keys.get("brake", false)) or bool(_pad.get("brake", false)),
+		"gas": touch or bool(_keys.get("gas", false)) or bool(_pad.get("gas", false)) or bool(_pad.get("a_gas", false)),
+		"brake": bool(_keys.get("brake", false)) or bool(_pad.get("brake", false)) or bool(_pad.get("b_brake", false)),
 		"drift": bool(_keys.get("drift", false)) or bool(_pad.get("drift", false)) or bool(h.get("drift", false)),
 		"back": bool(_keys.get("back", false)) or bool(_pad.get("back", false)) or bool(h.get("back", false)),
 		"sustain": bool(_keys.get("nitro", false)) or bool(_pad.get("nitro", false)) or bool(h.get("nitro", false)),
@@ -972,43 +1047,6 @@ func _controls() -> void:
 		if not _sent.has(k) or _sent[k] != want[k]:
 			_sent[k] = want[k]
 			clock.push(k, want[k])
-
-
-func _poll_pad() -> void:
-	var pads := Input.get_connected_joypads()
-	if pads.is_empty():
-		_pad.clear()
-		return
-	var p: int = pads[0]
-	var ax := Input.get_joy_axis(p, JOY_AXIS_LEFT_X)
-	var dpad := float(int(Input.is_joy_button_pressed(p, JOY_BUTTON_DPAD_RIGHT))) - float(int(Input.is_joy_button_pressed(p, JOY_BUTTON_DPAD_LEFT)))
-	var was := _pad.duplicate()
-	var now := {
-		"steer": ax if absf(ax) > .13 else dpad,
-		"gas": Input.get_joy_axis(p, JOY_AXIS_TRIGGER_RIGHT) > .23 or Input.is_joy_button_pressed(p, JOY_BUTTON_A),
-		"brake": Input.get_joy_axis(p, JOY_AXIS_TRIGGER_LEFT) > .23 or Input.is_joy_button_pressed(p, JOY_BUTTON_B),
-		"drift": Input.is_joy_button_pressed(p, JOY_BUTTON_RIGHT_SHOULDER),
-		"back": Input.is_joy_button_pressed(p, JOY_BUTTON_X),
-		"nitro": Input.is_joy_button_pressed(p, JOY_BUTTON_Y),
-		"item": Input.is_joy_button_pressed(p, JOY_BUTTON_LEFT_SHOULDER),
-		"recover": Input.is_joy_button_pressed(p, JOY_BUTTON_BACK),
-		"pause": Input.is_joy_button_pressed(p, JOY_BUTTON_START),
-	}
-	var any := false
-	for k: String in now:
-		if k == "steer":
-			any = any or absf(float(now[k])) > 0.0
-		else:
-			any = any or bool(now[k])
-	if any:
-		device = "pad"
-	_pad = now
-	if bool(now["pause"]) and not bool(was.get("pause", false)):
-		pause()
-	for k in ["item", "recover", "nitro"]:
-		if bool(now[k]) and not bool(was.get(k, false)):
-			clock.push(k, true)
-
 
 ## A sheet over the menu or the card: "appeal" (Form 38A: the name and a colleague's code, or the code of
 ## the Appeal just run to send), "garage" (Procurement), "board" (the Promotion List).
@@ -1252,7 +1290,6 @@ func press(what: String) -> void:
 				# The tag's arrows cycle the driver: Procurement's Driver tab in one step (allocation.js `cycle`).
 				equip(posmod(rider_id + (1 if what == "next" else -1), 10), chair, kit, 0)
 		return
-	device = "touch"
 	if what == "promo":
 		end_promotion()
 		return
@@ -1283,7 +1320,7 @@ func press(what: String) -> void:
 		if stage != null:
 			stage.skip_intro = true
 		return
-	if phase == Phase.RACE and what in ["item", "recover", "nitro"]:
+	if _edge_available(what):
 		clock.push(what, true)
 	elif what == "pause":
 		if phase == Phase.PAUSED:

@@ -228,6 +228,7 @@ func _process(dt: float) -> bool:
 		_render_switches()
 		_profiles()
 		_missing_art()
+		_control_inputs()
 	if _finishing:
 		return false
 	if _floor.phase == Floor.Phase.MENU and _finished > 0:
@@ -605,12 +606,21 @@ func _hud_item_feedback(floor: Floor) -> void:
 	me.target = 8
 	if floor.hud.status_note(race, me) != Words.w("note_hr_file") % Words.w("note_pending"):
 		_fails.append("HR target status trusts a slot containing the wrong driver")
+	me.lock = 0.0
 	floor.hud.event({"type": "spin", "slot": 0})
-	if floor.hud._msg != Words.w("spinout"):
+	if floor.hud.status_note(race, me) != Words.w("spinout"):
 		_fails.append("the collision spin does not say Spinout")
+	floor.hud.reset()
 	floor.hud.event({"type": "circle", "slot": 0})
-	if floor.hud._msg != Words.w("full_circle"):
-		_fails.append("the kick release does not say Full Circle")
+	floor.hud.event({"type": "nitroGain", "slot": 0, "source": "spin", "gain": 26})
+	if floor.hud.status_note(race, me) != Words.w("full_circle"):
+		_fails.append("the kick release does not say Full Circle over nitro feedback")
+	floor.hud.event({"type": "split", "slot": 0, "text": "split"})
+	floor.hud.event({"type": "pay", "slot": 0, "key": "Full Circle", "value": 150})
+	if floor.hud.status_note(race, me) != "split":
+		_fails.append("a split lost priority to an award")
+	if Hud.nitro_cells(1.0) != Vector2(1, 0) or Hud.nitro_cells(1.5) != Vector2(1, .5) or Hud.nitro_cells(2.0) != Vector2.ONE:
+		_fails.append("the second nitro cell does not fill from one to two charges")
 	var mail := Race.Hazard.new()
 	mail.owner = 9
 	mail.s = race.track.wrap_s(me.s + 3.0)
@@ -624,7 +634,7 @@ func _hud_item_feedback(floor: Floor) -> void:
 	warning["slot"] = 0
 	floor.hud.event(warning)
 	floor.hud.event({"type": "pay", "slot": 0, "key": "", "value": 5})
-	if floor.hud._msg_t != 0.0 or floor.hud.status_note(race, me) != "%s · %s" % [Words.list("items")[1], Words.w("warning_left")]:
+	if floor.hud.status_note(race, me) != "✉ ←  %s · %s" % [Words.list("items")[1], Words.w("warning_left")]:
 		_fails.append("slot 0's left-hand mail warning lost priority to a pay stamp")
 	race.time = race.tick * Race.TICK + .549
 	if not floor.hud._warning_active(race):
@@ -632,6 +642,157 @@ func _hud_item_feedback(floor: Floor) -> void:
 	race.time += .002
 	if floor.hud._warning_active(race):
 		_fails.append("the warning lasted past 0.55 seconds")
+
+
+func _touch(hud: Hud, index: int, at: Vector2, down := true) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = index
+	e.position = at
+	e.pressed = down
+	hud._input(e)
+
+
+func _drag(hud: Hud, index: int, at: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = index
+	e.position = at
+	hud._input(e)
+
+
+func _axis(floor: Floor, axis: JoyAxis, value: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = 1
+	e.axis = axis
+	e.axis_value = value
+	floor._input(e)
+
+
+func _control_inputs() -> void:
+	var floor := Floor.new()
+	root.add_child(floor)
+	floor.start(2008)
+	floor.set_process(false)
+	var hud: Hud = floor.hud
+	hud.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	hud.size = Vector2(1792, 828)
+	hud.layout.update(hud.size)
+	var hits := hud.layout.race_hits
+	var stick := hits["stick"]
+	var outside := Vector2(-100, -100)
+	var used: Array[Race.Cmd] = []
+	floor.clock.on_tick = func(cmd: Race.Cmd) -> void: used.append(cmd)
+
+	# Neutral, unused-axis and sub-threshold input must preserve touch auto gas.
+	floor.touch_input()
+	_axis(floor, JOY_AXIS_LEFT_X, .07)
+	_axis(floor, JOY_AXIS_RIGHT_X, 1.0)
+	_axis(floor, JOY_AXIS_TRIGGER_RIGHT, .1)
+	if floor.device != "touch":
+		_fails.append("controller noise disabled touch")
+	_axis(floor, JOY_AXIS_LEFT_X, .8)
+	if floor.device != "pad":
+		_fails.append("meaningful controller steering failed to take over")
+	floor._joy_connection_changed(1, false)
+	if floor.device != "touch":
+		_fails.append("disconnect did not restore touch")
+	_axis(floor, JOY_AXIS_TRIGGER_RIGHT, .8)
+	_touch(hud, 9, stick.get_center() + Vector2(stick.size.x * .02, 0))
+	if floor.device != "touch" or hud.held()["steer"] != 0.0:
+		_fails.append("first real touch did not take over or entered the .09 dead zone")
+	_drag(hud, 9, stick.end)
+	_touch(hud, 10, hits["item"].get_center())
+	_touch(hud, 11, hits["nitro"].get_center())
+	_touch(hud, 12, hits["recover"].get_center())
+	_touch(hud, 13, hits["drift"].get_center())
+	floor.count = Race.TICK
+	floor._process(Race.TICK)
+	if floor.phase != Floor.Phase.RACE or floor.clock.ticks != 0:
+		_fails.append("countdown did not reach GO without advancing the race clock")
+	floor._process(2 * Race.TICK)
+	if used.size() != 2 or used[0].steer != 1.0 or not used[0].gas or not used[0].drift or used[0].back != 0:
+		_fails.append("GO lost held countdown steering, drift or touch gas")
+	for cmd: Race.Cmd in used:
+		if cmd.item or cmd.recover or cmd.nitro:
+			_fails.append("an edge pressed before GO was spent on GO")
+	for i in [10, 11, 12]:
+		_touch(hud, i, outside, false)
+
+	# A second index cannot steal steering or Drift. Dragging over Kick keeps steering.
+	_touch(hud, 15, stick.get_center())
+	_touch(hud, 16, hits["drift"].get_center())
+	_touch(hud, 15, hits["back"].get_center())
+	_drag(hud, 9, hits["back"].get_center())
+	_touch(hud, 15, outside, false)
+	_touch(hud, 16, outside, false)
+	floor._controls()
+	floor.clock.advance(Race.TICK)
+	if used[-1].steer >= 0.0 or not used[-1].drift or used[-1].back != 0:
+		_fails.append("drag over Kick or duplicate fingers changed ownership")
+	_touch(hud, 9, outside, false)
+	_touch(hud, 13, outside, false)
+	_touch(hud, 14, hits["back"].get_center())
+	floor._controls()
+	floor.clock.advance(Race.TICK)
+	if used[-1].steer != 0.0 or used[-1].drift or used[-1].back != 1:
+		_fails.append("release outside stuck, or Kick was mapped to Drift")
+	_touch(hud, 14, outside, false)
+
+	# Count the edges delivered by one physical press and its duplicate events.
+	used.clear()
+	for action in ["item", "recover", "nitro"]:
+		var at: Vector2 = hits[action].get_center()
+		_touch(hud, 0, at)
+		var mouse := InputEventMouseButton.new()
+		mouse.device = InputEvent.DEVICE_ID_EMULATION
+		mouse.button_index = MOUSE_BUTTON_LEFT
+		mouse.position = at
+		mouse.pressed = true
+		hud._input(mouse)
+		_touch(hud, 0, at)
+		_touch(hud, 1, at)
+		_touch(hud, 0, outside, false)
+		hud._input(mouse)
+		_touch(hud, 1, at)
+		_touch(hud, 1, outside, false)
+	floor._controls()
+	floor.clock.advance(4 * Race.TICK)
+	for action: String in Clock.EDGES:
+		var count := 0
+		for cmd: Race.Cmd in used:
+			count += int(cmd.get(action))
+		if count != 1:
+			_fails.append("%s fired %d times for one touch and its duplicates" % [action, count])
+
+	hud.caption("line", "staff", 2.0)
+	hud.event({"type": "split", "slot": 0, "text": "split"})
+	var remaining: float = hud._ticker.until - floor.race.time
+	_touch(hud, 0, hits["recover"].get_center())
+	_touch(hud, 1, stick.end)
+	floor.pause()
+	hud._process(5.0)
+	floor.clock.advance(5.0)
+	if hud._cap_t != 2.0 or not is_equal_approx(hud._ticker.until - floor.race.time, remaining):
+		_fails.append("pause spent caption or ticker time")
+	floor.resume()
+	_drag(hud, 1, stick.end)
+	floor._controls()
+	floor.clock.advance(Race.TICK)
+	if used[-1].recover or used[-1].steer != 0.0:
+		_fails.append("pause retained a pending edge or held steering")
+	_touch(hud, 0, outside, false)
+	_touch(hud, 1, outside, false)
+	_touch(hud, 0, hits["item"].get_center())
+	_touch(hud, 1, hits["drift"].get_center())
+	floor._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	if floor.phase != Floor.Phase.PAUSED:
+		_fails.append("focus loss failed to pause")
+	floor.resume()
+	floor._controls()
+	floor.clock.advance(Race.TICK)
+	if used[-1].drift or used[-1].item:
+		_fails.append("focus loss retained a held pad or pending edge")
+	floor.leave()
+	floor.queue_free()
 
 
 ## Packed float payload and separately retained sound event records for the actual Cup.
@@ -670,7 +831,7 @@ func _pad_over_sheet() -> void:
 		var ev := InputEventJoypadButton.new()
 		ev.button_index = b as JoyButton
 		ev.pressed = true
-		_floor._unhandled_input(ev)
+		_floor._input(ev)
 	if _floor.phase != Floor.Phase.MENU or not _floor.inside or not _floor.board.visible:
 		_fails.append("the pad's A, B or Start acted through the open Promotion List (phase %d, inside %s)" % [_floor.phase, _floor.inside])
 	_floor.board.visible = false
@@ -698,6 +859,11 @@ func _restart() -> void:
 	if int(_floor.race.seed) != _floor.auto_seed:
 		_fails.append("the automatic Cup ignored the pinned seed %d" % _floor.auto_seed)
 	var old: RefCounted = _floor.tape
+	_floor.hud.layout.update(_floor.hud.size)
+	_floor.touch_input()
+	var old_hits: Dictionary[String, Rect2] = _floor.hud.layout.race_hits
+	_touch(_floor.hud, 0, old_hits["recover"].get_center())
+	_touch(_floor.hud, 1, old_hits["stick"].end - Vector2.ONE)
 	_floor.pause()
 	if _floor.phase != Floor.Phase.PAUSED:
 		_fails.append("the cup did not pause at %.1f s" % _floor.race.time)
@@ -710,6 +876,12 @@ func _restart() -> void:
 		_fails.append("Restart did not start a fresh incident tape")
 	if _floor.standings or _floor._replay_race != null or _floor.replay_t != 0.0:
 		_fails.append("Restart left the standings or the replay's state behind")
+
+	_drag(_floor.hud, 1, old_hits["stick"].position)
+	if not _floor.clock._queue.is_empty() or _floor.hud.held() != {"steer": 0.0}:
+		_fails.append("Restart retained a pressed edge or the old steering finger")
+	_touch(_floor.hud, 0, Vector2.ZERO, false)
+	_touch(_floor.hud, 1, Vector2.ZERO, false)
 
 
 ## The solo modes' results: the trial's ghost, the ghost raced, the Appeal's lap and splits, the codes.
@@ -1019,6 +1191,17 @@ func _layout_views(floor: CanvasLayer, layout: RefCounted, rows: Array, controls
 	_layout_hits(floor.menu._hits, layout, tag + " menu.gd")
 	if floor.menu._hits.size() != 9:
 		_fails.append(tag + " lobby menu is missing actions")
+	floor.menu.after_hours = true
+	floor.menu.queue_redraw()
+	await process_frame
+	await process_frame
+	_layout_hits(floor.menu._hits, layout, tag + " after-hours menu")
+	if not floor.menu._hits.has("race") or not floor.menu._hits.has("board") or floor.menu._hits.has("trial"):
+		_fails.append(tag + " after-hours Trial and Leaderboard actions are missing or duplicated")
+	floor.menu.after_hours = false
+	floor.menu.queue_redraw()
+	await process_frame
+	await process_frame
 	layout.sheet_audit.clear()
 	floor.board.show_rows([], "")
 	await process_frame
@@ -1101,13 +1284,19 @@ func _layout_views(floor: CanvasLayer, layout: RefCounted, rows: Array, controls
 	floor.hud.queue_redraw()
 	await process_frame
 	await process_frame
-	## A04 owns the legacy driving targets' insets and size. Lock their paint and hit geometry
-	## to the same rects and verify they stay distinct and on the viewport here.
-	_layout_hits(floor.hud._pads, layout, tag + " driving", false, true)
-	var expected: Dictionary = layout.race_hits.duplicate()
-	expected.erase("skip")
+	_layout_hits(floor.hud._pads, layout, tag + " driving")
+	_race_layout(layout, tag)
+	var expected: Dictionary[String, Rect2] = {}
+	for key in ["pause", "stick", "back", "item", "nitro", "drift", "brake", "recover"]:
+		expected[key] = layout.race_hits[key]
 	if floor.hud._pads != expected:
 		_fails.append(tag + " driving hits differ from their layout rectangles")
+	floor.race.player().snag = 1.0
+	floor.hud.queue_redraw()
+	await process_frame
+	await process_frame
+	if floor.hud._pads.get("recover") != layout.race_hits["recover_wide"]:
+		_fails.append(tag + " a snag did not expand the Recover action")
 	floor.hud.clean = true
 	floor.hud.queue_redraw()
 	await process_frame
@@ -1116,6 +1305,8 @@ func _layout_views(floor: CanvasLayer, layout: RefCounted, rows: Array, controls
 		_fails.append(tag + " clean reel retained driving hits")
 	floor.hud.clean = false
 	floor.race = Race.new({"trial": true, "appeal": true})
+	if floor.hud._race_actions(floor.race.player(), true).has("item"):
+		_fails.append(tag + " solo mode kept an item hit area")
 	floor.race.player().finish = 59.999
 	floor.race.player().splits.assign([12.0, 20.0, 44.0])
 	floor.slip = {}
@@ -1126,6 +1317,31 @@ func _layout_views(floor: CanvasLayer, layout: RefCounted, rows: Array, controls
 	await process_frame
 	await process_frame
 	_layout_hits(floor.hud._pads, layout, tag + " Appeal review")
+
+
+func _race_layout(layout: Layout, tag: String) -> void:
+	var w := layout.points.x
+	var h := layout.points.y
+	var compact := h < 356.0
+	var wide := minf(320.0, w - 432.0)
+	var expected := {
+		"pause": Rect2(8, 8, 48, 48), "standing": Rect2(64, 8, 144, 52),
+		"map": Rect2(8, 64, 64, 64) if compact else Rect2(8, 68, 88, 88),
+		"ticker": Rect2((w - wide) * .5, 8, wide, 48),
+		"back": Rect2(12, h - (184.0 if compact else 192.0), 128, 52),
+		"stick": Rect2(8, h - (120.0 if compact else 128.0), 236, 120),
+		"stick_face": Rect2(20, h - 64, 212, 48),
+		"item": Rect2(w - 104, h - 268, 96, 56), "nitro": Rect2(w - 96, h - 200, 88, 84),
+		"drift": Rect2(w - 96, h - 104, 88, 96), "brake": Rect2(w - 196, h - 80, 88, 72),
+		"recover": Rect2(w - 196, h - 140, 48, 48),
+		"speed": Rect2((w - 104) * .5, h - 52, 104, 44),
+	}
+	for key: String in expected:
+		var r: Rect2 = expected[key]
+		if Access.left_handed and key in ["back", "stick", "stick_face", "item", "nitro", "drift", "brake", "recover"]:
+			r.position.x = w - r.end.x
+		if layout.race_hits[key] != layout.rect(r.position.x, r.position.y, r.size.x, r.size.y):
+			_fails.append(tag + " %s differs from the A04 point geometry" % key)
 
 
 func _layout_lobby(floor: CanvasLayer, layout: RefCounted, fixture: String) -> void:
@@ -1170,10 +1386,10 @@ func _project_employee(employee: Node3D, camera: Camera3D) -> Rect2:
 	return Rect2(low, high - low) if low.is_finite() and high.is_finite() else Rect2()
 
 
-func _layout_hits(hits: Dictionary, layout: RefCounted, at: String, size_check := true, legacy := false) -> void:
+func _layout_hits(hits: Dictionary, layout: RefCounted, at: String, size_check := true) -> void:
 	if hits.is_empty():
 		_fails.append(at + " produced no hit rectangles")
-	var area: Rect2 = Rect2(Vector2.ZERO, layout.viewport) if legacy else layout.safe
+	var area: Rect2 = layout.safe
 	var names := hits.keys()
 	for i in names.size():
 		var hit: Rect2 = hits[names[i]]

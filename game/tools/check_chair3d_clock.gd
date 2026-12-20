@@ -5,7 +5,7 @@ extends SceneTree
 ## every bot's state, and the same events on the same ticks. A press is used once; a release across a
 ## pause never comes back as a press. Also times one eight-chair tick (p99.9 under the budget).
 ##
-##   godot --headless --path game --script res://tools/check_chair3d_clock.gd -- --nosave
+##   godot --headless --path game --quit-after 600 --script res://tools/check_chair3d_clock.gd -- --nosave
 ## Prints `chair3d clock: OK` and exits 0, or the failures and exits 1.
 
 const Race := preload("res://scripts/chair3d/race.gd")
@@ -111,22 +111,8 @@ func _init() -> void:
 		_fail.append("pause: the race depends on how long the pause lasted or the frame rate")
 	else:
 		print("chair3d clock: pause    same race after 3 s and 0.5 s pauses")
-	# a press is used by exactly one tick
-	var race: RefCounted = Race.new({"id": 0, "chair": 0, "seed": 2008, "trial": true})
-	var clock: RefCounted = Clock.new(race)
-	clock.push("gas", true, 0.0)
-	clock.advance(2.0 * Clock.MAX_FRAME)
-	var nitros := [0]
-	clock.on_tick = func(c: RefCounted) -> void:
-		if c.nitro:
-			nitros[0] += 1
-	clock.push("nitro", true)
-	clock.advance(1.0 / 30.0)
-	clock.advance(1.0 / 30.0)
-	if nitros[0] != 1:
-		_fail.append("one nitro press was used by %d ticks" % nitros[0])
-	# step cost
 	_cost()
+	_touch_commands()
 	if _fail.is_empty():
 		print("chair3d clock: OK")
 		quit(0)
@@ -134,6 +120,47 @@ func _init() -> void:
 		for f in _fail:
 			print("chair3d clock: FAIL ", f)
 		quit(1)
+
+
+## Floor-flow tests the finger events. The clock must preserve both hands and each stamped
+## edge across different display frames, then discard pending presses when input is interrupted.
+func _touch_commands() -> void:
+	for frame_ticks in [1, 2, 4]:
+		var race := Race.new({"seed": 2008, "trial": true})
+		var clock := Clock.new(race)
+		var commands: Array = []
+		clock.on_tick = func(c: Race.Cmd) -> void:
+			commands.append([c.steer, c.drift, c.back, c.item, c.recover, c.nitro])
+		clock.push("steer", -.8, 0.0)
+		clock.push("drift", true, 0.0)
+		clock.push("steer", 0.0, 3 * Clock.TICK)
+		clock.push("drift", false, 4 * Clock.TICK)
+		clock.push("back", true, 5 * Clock.TICK)
+		clock.push("back", false, 6 * Clock.TICK)
+		for edge: String in Clock.EDGES:
+			clock.push(edge, true, 7 * Clock.TICK)
+			clock.push(edge, false, 7 * Clock.TICK)
+			clock.push(edge, true, 7 * Clock.TICK)
+		for i in 8 / frame_ticks:
+			clock.advance(frame_ticks * Clock.TICK)
+		var expected := [
+			[-.8, true, 0, false, false, false], [-.8, true, 0, false, false, false],
+			[0.0, true, 0, false, false, false], [0.0, false, 0, false, false, false],
+			[0.0, false, 1, false, false, false], [0.0, false, 0, false, false, false],
+			[0.0, false, 0, true, true, true], [0.0, false, 0, true, true, true],
+		]
+		if commands != expected:
+			_fail.append("touch command sequence changed at %d ticks per frame: %s" % [frame_ticks, commands])
+		for edge: String in Clock.EDGES:
+			clock.push(edge, true)
+		clock.push("steer", .8)
+		clock.push("drift", true)
+		clock.pause()
+		var paused_ticks := clock.advance(3.0)
+		clock.resume()
+		clock.advance(Clock.TICK)
+		if paused_ticks != 0 or commands.back() != expected[5]:
+			_fail.append("pause retained touch steering, drift or pending presses")
 
 
 func _cost() -> void:

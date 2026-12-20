@@ -16,6 +16,18 @@
    "ładunku",
    "charge"
   ],
+  "recover": [
+   "Wróć na tor",
+   "Recover"
+  ],
+  "finish_line": [
+   "Meta",
+   "Finish"
+  ],
+  "note_passed": [
+   "Wyprzedzasz: %s",
+   "Passed %s"
+  ],
   "full_circle": [
    "Pełne kółko",
    "Full Circle"

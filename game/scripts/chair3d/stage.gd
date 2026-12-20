@@ -15,6 +15,7 @@ const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
 const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Race := preload("res://scripts/chair3d/race.gd")
+const Access := preload("res://scripts/access.gd")
 
 ## Each batch contributes one opaque surface. The tray batches share the same fixed locations.
 const HAZARD_CAPACITY := 32
@@ -649,30 +650,31 @@ static func impact(r: RefCounted) -> float:
 ## The follow camera (stage.js `frame`, race and count states); a portrait view (the original's 720 × 1280
 ## recording, a vertical reel) sits further back with a taller view (`vertical`: 4.06 m, fov 65).
 func _camera(r: RefCounted, s: float, x: float, y_ride: float, dt: float, state: String) -> void:
-	if state == "count" and not skip_intro and not reduced and intro_t >= 0.0 and intro_t < INTRO_S:
+	var calm := Access.calm
+	if state == "count" and not skip_intro and not calm and intro_t >= 0.0 and intro_t < INTRO_S:
 		_caster(s, x)
 		return
 	var speed := clampf(r.v / 22.0, 0.0, 1.39)
-	var requested := 0.0 if reduced else impact(r)
-	_pulse = requested if _mode != state or reduced else _pulse + (requested - _pulse) * (1.0 - exp(-dt * 12.0))
+	var requested := 0.0 if calm else impact(r)
+	_pulse = requested if _mode != state or calm else _pulse + (requested - _pulse) * (1.0 - exp(-dt * 12.0))
 	var turn: float = track.curve_at(s + 4.0, 7.0)
 	var size := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(16, 9)
 	var vertical := size.x < size.y
-	var d := (4.06 if vertical else FOLLOW) + (0.0 if reduced else speed * .28 + _pulse * .15)
-	var y := HEIGHT + (.09 if reduced else -.095 * speed) + _lift
+	var d := (4.06 if vertical else FOLLOW) + (0.0 if calm else speed * .28 + _pulse * .15)
+	var y := HEIGHT + (.09 if calm else -.095 * speed) + _lift
 	var lane := clampf(x, -4.18, 4.18)
 	var base: PackedFloat64Array = track.at(s - d, lane)
 	var eye := Vector3(base[0], y + y_ride * .36, base[1])
 	var q: PackedFloat64Array = track.at(s + AIM, clampf(x * .94 + turn * 5.0, -4.2, 4.2))
 	var target := Vector3(q[0], .43 + y_ride * .24, q[1])
-	var fov := (65.0 if vertical else FOV) + (2.0 if reduced else FOV_SPEED * speed)
-	var change := _mode != state or camera.position.distance_to(eye) > 3.0
+	var fov := (65.0 if vertical else FOV) + (2.0 if calm else FOV_SPEED * speed)
+	var change := (calm and not is_equal_approx(_base_fov, fov)) or _mode != state or camera.position.distance_to(eye) > 3.0
 	var follow := 1.0 if change else 1.0 - exp(-dt * 21.0)
 	camera.position = camera.position.lerp(eye, follow)
 	_target = _target.lerp(target, follow)
 	_base_fov = fov if change else _base_fov + (fov - _base_fov) * (1.0 - exp(-dt * 6.0))
 	var zoom := _base_fov + _pulse * FOV_PULSE
-	camera.fov = zoom if change or reduced else camera.fov + clampf((zoom - camera.fov) * (1.0 - exp(-dt * 33.0)), -dt * FOV_RATE, dt * FOV_RATE)
+	camera.fov = zoom if change or calm else camera.fov + clampf((zoom - camera.fov) * (1.0 - exp(-dt * 33.0)), -dt * FOV_RATE, dt * FOV_RATE)
 	camera.look_at(_target, Vector3.UP)
 	_mode = state
 

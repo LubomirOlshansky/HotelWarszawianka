@@ -1,9 +1,6 @@
 extends Control
-## Circle Back's race HUD and touch controls (floor.gd's overlay): the standing card (place, lap, time), the floor plan with the room's
-## name, the inbox (the document held), pause, the speed and overtime charge, and the touch pads: a steering
-## strip and BACK KICK bottom left, NITRO, COAST and DRIFT bottom right with ↻ and ITEM above. Every pad
-## tracks its own finger (multitouch); a finger that slides off keeps its pad until it lifts, as in the
-## original. The pause sheet and the result card are drawn here too, with their buttons.
+## Floor 38's race readouts, ticker, captions and sheets. Each driving pad owns its initiating
+## finger until release or interruption. The layout supplies the painted and interactive bounds.
 
 const Words := preload("res://scripts/chair3d/words.gd")
 const Appeal := preload("res://scripts/chair3d/appeal.gd")
@@ -15,34 +12,29 @@ const Sim := preload("res://scripts/chair_sim.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Layout := preload("res://scripts/chair3d/layout.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Access := preload("res://scripts/access.gd")
+const Ticker := preload("res://scripts/messages.gd").RaceTicker
 
 ## floor.gd, the owner of the race this HUD reads.
 var view: CanvasLayer
 var layout := Layout.new()
 var _pads: Dictionary[String, Rect2] = {}
+var _painted_phase := -1
 ## Finger index → pad name (-1 the mouse).
 var _fingers := {}
 var _steer := 0.0
 var _steer_finger := -99
-var _msg := ""
-var _msg_t := 0.0
+var _downs := {}
+var _ticker := Ticker.new()
+var captions := true
 var _cap := ""
 var _cap_who := ""
 var _cap_t := 0.0
-## Where the last nitro came from and when it was spent (ui.js `nitroFeedback`, 6f1aa06), in race time.
-var _nitro_last := {}
-var _nitro_spent := {}
-## The original's status note (broadcast.js `status`): the last lap's split and who just passed the
-## player, with the race time they happened at.
-var _split := ""
-var _split_at := -99.0
-var _outpaced := ""
-var _outpaced_at := -99.0
+var _nitro_double := false
 ## Incoming item cue, dated in the current race so pauses and race changes are handled by the HUD.
 var _warning: Dictionary = {}
 var _plan: PackedVector2Array = PackedVector2Array()
-## A clean frame for a reel (shot_chair3d.gd `--clean`): no standing card, plan, inbox, pause, speed or
-## pads; the banners, the status note, the captions, the countdown and the cards stay.
+## The clean reel keeps the ticker, captions, countdown and review cards.
 var clean := false
 var _plan_box := Rect2()
 
@@ -67,16 +59,17 @@ func _ready() -> void:
 
 
 func reset() -> void:
-	_msg = ""
-	_msg_t = 0.0
-	_split = ""
-	_split_at = -99.0
-	_outpaced = ""
-	_outpaced_at = -99.0
+	_pads.clear()
+	_ticker = Ticker.new()
+	_warning.clear()
+	_cap = ""
+	_cap_t = 0.0
+	_nitro_double = false
 	release()
 
-
-func release() -> void:
+func release(forget_pointers := false) -> void:
+	if forget_pointers:
+		_downs.clear()
 	_fingers.clear()
 	_steer = 0.0
 	_steer_finger = -99
@@ -85,55 +78,52 @@ func release() -> void:
 ## The held touch controls, read by floor.gd every frame.
 func held() -> Dictionary:
 	var out := {"steer": _steer}
-	for f: int in _fingers:
-		out[_fingers[f]] = true
+	for pad: String in _fingers.values():
+		out[pad] = true
 	return out
 
 
-## A race event worth a line at the top (the original's AB banner and pay stamps).
+## Transient notices share the race ticker and take their time from the originating tick.
 func event(e: Dictionary) -> void:
-	var t: float = view.race.time if view != null and view.race != null else 0.0
-	if str(e["type"]) == "pass" and int(e.get("slot", -1)) != 0 and int(e.get("seat", -1)) == 0:
-		for r: RefCounted in view.race.riders:  # main.js: a colleague passed the player
-			if r.slot == int(e["slot"]):
-				_outpaced = _first_name(r.id)
-				_outpaced_at = t
-	if int(e.get("slot", -1)) != 0:
-		return
+	var race: RefCounted = view.race
+	var at := int(e.get("tick", race.tick)) * Race.TICK
 	var type := str(e["type"])
-	if type == "lap" and float(e.get("time", 0.0)) > 0.0:
-		_split = _lap_split(int(e["lap"]), float(e["time"]))
-		_split_at = t
-	if type == "warning":
-		_warn_item(e)
+	var slot := int(e.get("slot", -1))
+	if type == "pass" and slot > 0 and int(e.get("seat", -1)) == 0:
+		_ticker.offer(Words.w("note_took_spot") % _first_name(race.riders[slot].id), Ticker.PASS, at, 1.4)
+	if slot != 0:
 		return
-	if type in ["pay", "lap", "stage1", "stage2", "pickup"] and view != null and view.race != null:
-		if _warning_active(view.race) or view.race.player().lock_alert > 0.0:
-			return
 	match type:
 		"pay":
 			var chain := int(e.get("chain", 1))
 			var award: String = Words.named("awards", str(e["key"]))
-			_say("%s%s  ·  %d %s" % [award, " ×%d" % chain if chain > 1 else "", int(e["value"]), Words.w("pln")])
+			_ticker.offer("%s%s  ·  %d %s" % [award, " ×%d" % chain if chain > 1 else "", int(e["value"]), Words.w("pln")], Ticker.AWARD, at)
 		"lap":
-			_say(Words.w("lap_d_3") % int(e["lap"]))
-		"stage1", "stage2":
-			_say("AB  ·  +%.2f %s" % [float(e.get("charge", 0.0)), Words.w("charge")])
-		"pickup":
-			_say(Words.w("new_document"))
+			_ticker.offer(_lap_split(int(e["lap"]), float(e["time"])), Ticker.RESULT, at, 2.0)
+		"finish":
+			_ticker.offer("%s  ·  %s" % [Words.w("finish_line"), clock_text(race.player().finish)], Ticker.RESULT, at, 2.0)
+		"split":
+			_ticker.offer(str(e["text"]), Ticker.RESULT, at, 2.0)
+		"warning":
+			_warn_item(e)
 		"spin":
-			_say(Words.w("spinout"))
+			_ticker.offer(Words.w("spinout"), Ticker.ALERT, at)
 		"circle":
-			_say(Words.w("full_circle"))
-		"split":  # the Appeal's sector lines (floor.gd `_split`)
-			_say(str(e.get("text", "")))
-		"approved":
-			_nitro_last = {"at": _now(), "source": "pad", "gain": int(e.get("gain", 0))}
-		"nitroGain":
-			_nitro_last = {"at": _now(), "source": str(e.get("source", "")), "gain": int(e.get("gain", 0))}
+			_ticker.offer(Words.w("full_circle"), Ticker.AWARD, at)
+		"pass":
+			_ticker.offer(Words.w("note_passed") % _first_name(int(e["other"])), Ticker.PASS, at, 1.4)
+		"stage1", "stage2":
+			_ticker.offer("AB  ·  +%.2f %s" % [float(e["charge"]), Words.w("charge")], Ticker.CHARGE, at)
+		"approved", "nitroGain":
+			var source := Words.w("nitro_" + str(e.get("source", "pad")))
+			var gain := int(e["gain"])
+			var value := "+%d%%" % gain if gain > 0 else (Words.w("nitro_full") if race.player().nitro >= 2.0 else "<1%")
+			_ticker.offer("%s · %s · %s" % [Words.w("nitro"), source, value], Ticker.CHARGE, at, 1.35)
 		"boost":
-			if str(e.get("cause", "")) in ["nitro", "double"]:
-				_nitro_spent = {"at": _now(), "double": str(e["cause"]) == "double"}
+			if str(e["cause"]) in ["nitro", "double"]:
+				_nitro_double = e["cause"] == "double"
+		"pickup":
+			_ticker.offer(Words.w("new_document"), Ticker.FLAVOUR, at)
 
 
 ## Side of the sender for HR, or of the nearest matching document already seen by this rider.
@@ -164,65 +154,16 @@ func _warn_item(e: Dictionary) -> void:
 	var symbol: String = {"left": "←", "right": "→", "behind": "↓", "ahead": "↑"}[direction]
 	var name := Words.w("warning_hr") if item == 4 else Words.list("items")[item]
 	var icon := "▣" if item == 4 else ("✉" if item == 1 else "▲")
-	_warning = {"race": race.get_instance_id(), "until": int(e["tick"]) * Race.TICK + .55, "item": item,
-			"text": "%s · %s" % [name, Words.w("warning_" + direction)], "symbol": icon + " " + symbol}
-	if not draw.is_connected(_draw_warning_icon):
-		draw.connect(_draw_warning_icon)
-	_msg_t = 0.0
+	_warning = {"until": int(e["tick"]) * Race.TICK + .55, "item": item,
+			"text": "%s %s  %s · %s" % [icon, symbol, name, Words.w("warning_" + direction)]}
 
 
 func _warning_active(race: RefCounted) -> bool:
-	return int(_warning.get("race", 0)) == race.get_instance_id() and race.time < float(_warning["until"])
+	return race.time < float(_warning.get("until", 0.0))
 
 
-## Draw over the race view, independently of the layout of the status and subtitle strips.
-func _draw_warning_icon() -> void:
-	if view.race == null or view.phase != view.Phase.RACE or not _warning_active(view.race) or view.race.player().finish > 0.0:
-		return
-	var pt: float = layout.pt
-	var center := size * Vector2(.5, .39)
-	var badge := Layout.snap(Rect2(center - Vector2(35.0, 17.0) * pt, Vector2(70.0, 34.0) * pt))
-	layout.panel(self, badge, UiKit.CARD, UiKit.R_SMALL)
-	layout.label(self, badge, str(_warning["symbol"]), UiKit.T_SPEED, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-
-
-func _now() -> float:
-	return float(view.race.time) if view != null and view.race != null else 0.0
-
-
-## Clears the nitro feedback at a new race (ui.js: on menu and count).
-func new_race() -> void:
-	_nitro_last = {}
-	_nitro_spent = {}
-
-
-## What the nitro meter says now (nitro.js `nitroInfo`): {ready, active, source, value, gain, first, second}.
-func nitro_info(me: RefCounted, t: float) -> Dictionary:
-	var amount: float = me.nitro
-	var ready := floori(amount)
-	var active: bool = me.nitro_time > 0.0
-	var spent_at := float(_nitro_spent.get("at", -10.0))
-	var gain := not _nitro_last.is_empty() and t >= float(_nitro_last["at"]) - .1 and t - float(_nitro_last["at"]) < 1.35 \
-			and float(_nitro_last["at"]) >= float(_nitro_spent.get("at", -1.0))
-	var source := ""
-	var value := ""
-	if gain:
-		source = Words.w("nitro_" + str(_nitro_last["source"]))
-		var g := int(_nitro_last["gain"])
-		value = "+%d%%" % g if g > 0 else (Words.w("nitro_full") if ready == 2 else "<1%")
-	elif active:
-		var dbl := bool(_nitro_spent.get("double", false))
-		source = Words.w("nitro_double" if dbl else "nitro_active")
-		value = "×2" if dbl else "×1"
-	elif ready == 2:
-		source = Words.w("nitro_double_ready")
-	elif me.nitro_time <= 0.0 and me.wall <= 0.0 and me.impact <= 0.0 and me.spin <= 0.0 and me.v > 5.0:
-		source = Words.w("nitro_clean")
-		value = "+%s%%/s" % str(snappedf((.133 if me.kit == 3 else .11) * 100.0, .1)).trim_suffix(".0")
-	else:
-		source = Words.w("nitro_paused") if (me.wall > 0.0 or me.spin > 0.0 or me.impact > 0.0) else Words.w("nitro_drive_18")
-	return {"ready": ready, "active": active, "source": source, "value": value, "gain": gain,
-			"first": clampf(amount, 0.0, 1.0), "second": clampf(amount - 1.0, 0.0, 1.0)}
+static func nitro_cells(amount: float) -> Vector2:
+	return Vector2(clampf(amount, 0.0, 1.0), clampf(amount - 1.0, 0.0, 1.0))
 
 
 static func _pct(x: float) -> int:
@@ -253,12 +194,8 @@ func _first_name(id: int) -> String:
 	return str(Words.employee(id)["name"]).get_slice(" ", 0) if id >= 0 else ""
 
 
-## The original's one status note at the top (broadcast.js `status`), first match wins: the HR file
-## (out of office, fired, rehired, the lock), the lap split, the tray trade, the route bonus (bypass,
-## slide deck), the promotion, and who just took the player's spot.
-func status_note(race: RefCounted, me: RefCounted) -> String:
-	if _warning_active(race):
-		return str(_warning["text"])
+## Persistent alerts take their lifetime from the simulation.
+func _alert(race: RefCounted, me: RefCounted) -> String:
 	if me.defense > 0.0:
 		return Words.w("note_out_of_office")
 	if me.filed > 0.0:
@@ -277,39 +214,41 @@ func status_note(race: RefCounted, me: RefCounted) -> String:
 			if target.id == me.target and target.id >= 0:
 				who = str(Words.employee(target.id)["name"])
 		return Words.w("note_hr_file") % (who if who != "" else Words.w("note_pending"))
-	if _split != "" and race.time - _split_at < 2.0:
-		return _split
-	if me.traded > 0.0:
-		return Words.w("note_traded")
-	var s: float = Track.get_shared().wrap_s(me.s)
-	if me.escaped > 0 and s > 313.0 and s < 329.0:
-		return Words.w("note_bypass")
-	if me.deck > 0 and s > 84.0 and s < 102.0:
-		return Words.w("note_deck")
-	if me.grade_time > 0.0:
-		return Words.w("note_promoted") % Words.list("grades")[clampi(me.grade, 0, 4)]
-	if _outpaced != "" and race.time - _outpaced_at < 1.4:
-		return Words.w("note_took_spot") % _outpaced
 	return ""
 
 
-func _say(t: String) -> void:
-	_msg = t
-	_msg_t = 1.6
+func status_note(race: RefCounted, me: RefCounted) -> String:
+	if _warning_active(race):
+		return _ticker.current(race.time, str(_warning["text"]), Ticker.HAZARD)
+	var alert := _alert(race, me)
+	if not alert.is_empty():
+		return _ticker.current(race.time, alert, Ticker.ALERT)
+	if me.grade_time > 0.0:
+		return _ticker.current(race.time, Words.w("note_promoted") % Words.list("grades")[clampi(me.grade, 0, 4)], Ticker.AWARD)
+	var flavour := ""
+	var s: float = race.track.wrap_s(me.s)
+	if me.traded > 0.0:
+		flavour = Words.w("note_traded")
+	elif me.escaped > 0 and s > 313.0 and s < 329.0:
+		flavour = Words.w("note_bypass")
+	elif me.deck > 0 and s > 84.0 and s < 102.0:
+		flavour = Words.w("note_deck")
+	var line: String = _ticker.current(race.time)
+	return flavour if line.is_empty() else line
 
 
 func _process(dt: float) -> void:
-	_msg_t = maxf(0.0, _msg_t - dt)
-	_cap_t = maxf(0.0, _cap_t - dt)
-
+	if view != null and view.phase != view.Phase.PAUSED:
+		_cap_t = maxf(0.0, _cap_t - dt)
 
 # --- drawing -----------------------------------------------------------------------------------------
 
 func _draw() -> void:
-	_pads.clear()
+	_pads = {}
 	if view == null or view.race == null:
 		return
 	layout.update(size)
+	_painted_phase = view.phase
 	var race: RefCounted = view.race
 	var me: RefCounted = race.player()
 	match view.phase:
@@ -328,39 +267,66 @@ func _draw() -> void:
 			_racing(race, me)
 
 
-func _racing(race: RefCounted, me: RefCounted) -> void:
-	var intro: bool = view.phase == view.Phase.COUNT and view.stage != null and not view.stage.skip_intro and not view.stage.reduced
-	var portrait := size.x < size.y
+func _count_intro() -> bool:
+	return view.phase == view.Phase.COUNT and view.stage != null and not view.stage.skip_intro and not Access.calm
+
+
+func _driving() -> bool:
+	return view.phase in [view.Phase.RACE, view.Phase.COUNT]
+
+
+func _race_actions(me: Race.Rider, touch: bool) -> Dictionary[String, Rect2]:
+	var hits := layout.race_hits
+	var actions: Dictionary[String, Rect2] = {}
+	if clean or not _driving():
+		return actions
+	actions["pause"] = hits["pause"]
+	if _count_intro():
+		actions["skip"] = hits["skip"]
+	if touch:
+		for name in ["stick", "back", "nitro", "drift", "brake"]:
+			actions[name] = hits[name]
+		if not view.race.trial:
+			actions["item"] = hits["item"]
+		actions["recover"] = hits["recover_wide" if me.spin > 0.0 or me.snag > 0.0 else "recover"]
+	return actions
+
+
+func _racing(race: RefCounted, me: Race.Rider) -> void:
 	var pt := layout.pt
 	var hits := layout.race_hits
+	var touch: bool = view.device == "touch"
 	if not clean:
+		_pads = _race_actions(me, touch)
 		_card_standing(race, me)
 		_floor_plan(race, me)
-		if not race.trial and not intro:
-			_inbox(me)
-		if intro:
-			_pad_rect("skip", hits["skip"], Words.w("skip") + " ›")
-			var line := Words.w("intro_floor_line" if view.count > 2.0 else "intro_nitro_line")
-			_banner(line, 12 if not portrait else 150, UiKit.GOLD, portrait)
-			_rival_memo(race, me)
-		else:
-			_pad_rect("pause", hits["pause"], "Ⅱ")
 		_speed(me)
+		_nitro_meter(me)
+		if not race.trial:
+			_use_panel(me, view.device == "keyboard")
+		if _pads.has("pause"):
+			_pad_rect("pause", hits["pause"], "Ⅱ")
+		if _pads.has("skip"):
+			_pad_rect("skip", hits["skip"], Words.w("skip") + " ›")
+		if _pads.has("stick"):
+			_touch_pads(me)
 
-	var top := 12.0 if not portrait else (90.0 if clean else 150.0)
-	if _msg_t > 0.0:
-		_banner(_msg, top, UiKit.INK, portrait)
-	var note := status_note(race, me) if view.phase == view.Phase.RACE and me.finish <= 0.0 else ""
+	var note := Words.w("intro_floor_line" if view.count > 2.0 else "intro_nitro_line") if _count_intro() else status_note(race, me)
 	if not note.is_empty():
-		_banner(note, top + 38, UiKit.SUB, portrait)
-	if _cap_t > 0.0 and not _cap.is_empty():
+		var r := hits["ticker"]
+		layout.panel(self, r)
+		var ink := UiKit.GOLD if _warning_active(race) else UiKit.INK
+		layout.label(self, layout.inset(r, 5), note, UiKit.T_META, ink, HORIZONTAL_ALIGNMENT_CENTER)
+	if captions and _cap_t > 0.0 and not _cap.is_empty():
 		var w := minf(460.0, layout.points.x - 24.0)
-		var cap := layout.rect((layout.points.x - w) * .5, layout.points.y - 130, w, 54)
+		var y := layout.points.y - 110.0
+		if touch:
+			y = layout.points.y - 226.0
+			w = minf(w, layout.points.x - 296.0)
+		var cap := layout.rect((layout.points.x - w) * .5, y, w, 50)
 		layout.panel(self, cap)
-		layout.label(self, layout.inset(cap, 6), "%s · %s" % [_cap_who, _cap], UiKit.T_META,
+		layout.label(self, layout.inset(cap, 5), "%s · %s" % [_cap_who, _cap], UiKit.T_META,
 			UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, 2, 500)
-	if not clean and view.device == "touch" and view.phase in [view.Phase.RACE, view.Phase.COUNT]:
-		_touch_pads(me)
 	if view.phase == view.Phase.COUNT or (view.phase == view.Phase.RACE and race.time < 0.6):
 		var counting: bool = view.phase == view.Phase.COUNT
 		var cue := str(ceili(view.count)) if counting else Words.w("go_signal")
@@ -368,74 +334,30 @@ func _racing(race: RefCounted, me: RefCounted) -> void:
 			HORIZONTAL_ALIGNMENT_CENTER, 1, 600, false, UiKit.px(5, pt))
 
 
-func _banner(t: String, y: float, ink: Color, portrait: bool) -> void:
-	var w := minf(440.0, layout.points.x - (24.0 if portrait else 418.0))
-	var r := layout.rect((layout.points.x - w) * .5, y, w, 35)
-	layout.panel(self, r)
-	layout.label(self, layout.inset(r, 4), t, UiKit.T_NAME, ink, HORIZONTAL_ALIGNMENT_CENTER)
-
-
-## The nearest rival's memo during the opening fly-by.
-func _rival_memo(race: RefCounted, me: RefCounted) -> void:
-	if view.count <= 1.1 or race.riders.size() < 2:
-		return
-	var rival: RefCounted = null
-	var best := INF
-	for k: RefCounted in race.riders:
-		if k == me:
-			continue
-		var d := Vector2(k.x - me.x, k.s - me.s).length()
-		if d < best:
-			best = d
-			rival = k
-	var key := "memo_default"
-	var cands: Array = race.candidates
-	if rival.slot in cands:
-		key = "memo_nitro"
-	elif rival.id == 3:
-		key = "memo_line"
-	elif rival.id == 6:
-		key = "memo_slip"
-	elif rival.id == 0:
-		key = "memo_quick"
-	elif rival.id == 8:
-		key = "memo_drift"
-	var y := 190.0 if size.x < size.y else 52.0
-	var r := layout.rect(layout.points.x * .5 - 140, y, 280, 78)
-	layout.panel(self, r)
-	_line(r, 10, 4, 24, str(Words.employee(rival.id)["name"]), UiKit.T_NAME)
-	_line(r, 10, 30, 45, Words.w(key), UiKit.T_META, UiKit.SUB, 2, 500)
-
-
-func _card_standing(race: RefCounted, me: RefCounted) -> void:
-	var r := layout.rect(8, 8, 199, 65)
-	var face := layout.rect(14, 15, 48, 51)
-	var employee := Words.employee(me.id)
-	layout.panel(self, r)
-	layout.panel(self, face, Color(employee["colour"]), UiKit.R_SMALL)
-	layout.label(self, face, str(employee["initials"]), UiKit.T_SCREEN, UiKit.ON_GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+func _card_standing(race: RefCounted, me: Race.Rider) -> void:
+	var r := layout.race_hits["standing"]
 	var rank := Words.w("trial_short") if race.trial else "%d/%d" % [me.rank, race.riders.size()]
-	layout.label(self, layout.rect(65, 15, 53, 51), rank, UiKit.T_NAME, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	var laps := 1 if race.appeal else 3
-	layout.label(self, layout.rect(122, 13, 82, 24), Words.w("lap_count") % [mini(me.lap, laps), laps], UiKit.T_LABEL, UiKit.SUB)
-	layout.label(self, layout.rect(122, 37, 82, 29), clock_text(race.time if me.finish <= 0.0 else me.finish), UiKit.T_META)
-
-
-func _floor_plan(race: RefCounted, me: RefCounted) -> void:
-	var r := layout.rect(8, 81, 104, 96)
-	var inner := layout.rect(16, 87, 88, 61)
 	layout.panel(self, r)
+	_line(r, 8, 0, 24, "%s · %d/%d" % [rank, mini(me.lap, laps), laps], UiKit.T_META, UiKit.GOLD)
+	_line(r, 8, 24, 25, clock_text(race.time if me.finish <= 0.0 else me.finish), UiKit.T_META)
+
+
+func _floor_plan(race: RefCounted, me: Race.Rider) -> void:
+	var r := layout.race_hits["map"]
+	var inner := layout.inset(r, 7)
+	layout.panel(self, r, UiKit.CARD, UiKit.R_SMALL)
 	var sc := minf(inner.size.x / _plan_box.size.x, inner.size.y / _plan_box.size.y)
 	var off := inner.position + (inner.size - _plan_box.size * sc) * .5
 	var pts := PackedVector2Array()
 	for p in _plan:
 		pts.append(off + (p - _plan_box.position) * sc)
 	pts.append(pts[0])
-	draw_polyline(pts, UiKit.SUB, 2.4 * layout.pt, true)
+	draw_polyline(pts, UiKit.SUB, 2 * layout.pt, true)
 	for rider: RefCounted in race.riders:
 		var at: Array = race.track.at(rider.s, rider.x)
 		var q := off + (Vector2(float(at[0]), float(at[1])) - _plan_box.position) * sc
-		if rider.slot == 0:
+		if rider == me:
 			draw_rect(Layout.snap(Rect2(q - Vector2.ONE * 3 * layout.pt, Vector2.ONE * 6 * layout.pt)), UiKit.GOLD)
 		else:
 			draw_circle(q, 2.4 * layout.pt, Color(Words.employee(rider.id)["colour"]))
@@ -444,82 +366,63 @@ func _floor_plan(race: RefCounted, me: RefCounted) -> void:
 		var at: Array = race.track.at(g.s, g.x)
 		var q := off + (Vector2(float(at[0]), float(at[1])) - _plan_box.position) * sc
 		draw_arc(q, 3 * layout.pt, 0, TAU, 12, UiKit.OFFICE, layout.pt, true)
-	var room := zone(race.track.wrap_s(me.s))
-	layout.label(self, layout.rect(11, 148, 98, 26), Words.list("rooms")[room].to_upper(),
-		UiKit.T_LABEL, UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER, 2)
 
 
-func _inbox(me: RefCounted) -> void:
-	var r := layout.race_hits["item_card"]
+func _use_panel(me: Race.Rider, keyboard: bool) -> void:
+	var r := layout.race_hits["item"]
+	var has := me.item >= 0
+	layout.panel(self, r, UiKit.RAISED if _fingers.values().has("item") else UiKit.PEDAL)
+	var title := Words.w("e_use" if keyboard else "item")
+	_line(r, 6, 0, 20, title, UiKit.T_LABEL, UiKit.GOLD)
+	var item := "%s ×%d" % [Words.list("items")[me.item], me.charges] if has else Words.w("inbox_empty")
+	_line(r, 6, 20, 34, item, UiKit.T_META, UiKit.INK, 2)
+
+
+func _speed(me: Race.Rider) -> void:
+	var r := layout.race_hits["speed"]
 	layout.panel(self, r)
-	var has: bool = me.item >= 0
-	var t := Words.list("items")[me.item] if has else Words.w("inbox")
-	if has and me.charges > 1:
-		t += " ×%d" % me.charges
-	var half := r.size.y * .5 / layout.pt
-	_line(r, 8, 0, half, t, UiKit.T_META)
-	_line(r, 8, half - 2, half, Words.w("e_use" if has else "inbox_empty"), UiKit.T_LABEL, UiKit.SUB)
-	_pads["item_card"] = r
+	layout.label(self, layout.inset(r, 4), "%d %s" % [roundi(me.v * 3.6), Words.w("speed_unit")],
+		UiKit.T_META, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-func _speed(me: RefCounted) -> void:
-	var x := layout.points.x - 197
-	var r := layout.rect(x, 185, 189, 65)
-	layout.panel(self, r)
-	layout.label(self, layout.rect(x + 4, 186, 66, 42), str(roundi(me.v * 3.6)), UiKit.T_SPEED,
-		UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
-	layout.label(self, layout.rect(x + 4, 228, 66, 18), Words.w("speed_unit"), UiKit.T_LABEL,
-		UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER)
-	layout.label(self, layout.rect(x + 76, 189, 107, 26), Words.w("overtime"), UiKit.T_LABEL, UiKit.SUB)
+func _nitro_meter(me: Race.Rider) -> void:
+	var r := layout.race_hits["nitro"]
+	var pt := layout.pt
+	var cells := nitro_cells(me.nitro)
+	layout.panel(self, r, UiKit.PEDAL, UiKit.R_CARD, UiKit.PEDAL_EDGE)
+	var title := Words.w("nitro")
+	if me.nitro_time > 0.0:
+		title += " ×%d" % (2 if _nitro_double else 1)
+	layout.label(self, Rect2(r.position, Vector2(r.size.x, 24 * pt)), title, UiKit.T_LABEL, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	for i in 2:
-		var cell := layout.rect(x + 76 + i * 54, 220, 48, 20)
-		var full := clampf(me.charge - i, 0.0, 1.0) if me.stage > i or me.drifting else 0.0
+		var y := 27 + 17 * i
+		var cell := Layout.snap(Rect2(r.position + Vector2(8, y) * pt, Vector2(r.size.x - 16 * pt, 12 * pt)))
 		layout.panel(self, cell, UiKit.RAISED, UiKit.R_SMALL)
-		if full > 0.0:
-			draw_rect(Layout.snap(Rect2(cell.position, Vector2(cell.size.x * full, cell.size.y))), UiKit.OFFICE)
+		var fill := Layout.snap(Rect2(cell.position, Vector2(cell.size.x * cells[i], cell.size.y)))
+		if fill.has_area():
+			draw_rect(fill, UiKit.OFFICE)
+	var cue := Words.w("nitro_hold" if cells.y >= 1.0 else "nitro_tap") if cells.x >= 1.0 else "%d%%" % _pct(cells.x)
+	layout.label(self, Rect2(r.position + Vector2(0, 58) * pt, Vector2(r.size.x, 23 * pt)), cue,
+		UiKit.T_LABEL, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-func _touch_pads(me: RefCounted) -> void:
-	var hits := layout.race_hits
-	var stick := hits["stick"]
-	_pads["stick"] = stick
+func _touch_pads(me: Race.Rider) -> void:
+	var stick := layout.race_hits["stick_face"]
+	var pt := layout.pt
 	layout.panel(self, stick, UiKit.PEDAL, UiKit.R_CARD, UiKit.PEDAL_EDGE)
-	var k := layout.race_scale
-	var thumb_w := 46 * k
+	var thumb_w := 46 * pt
 	var cx := stick.get_center().x + _steer * stick.size.x * .34 * .85
-	layout.panel(self, Layout.snap(Rect2(cx - thumb_w * .5, stick.position.y + 6 * k,
-		thumb_w, stick.size.y - 12 * k)), UiKit.RAISED_HI, UiKit.R_SMALL)
+	layout.panel(self, Layout.snap(Rect2(cx - thumb_w * .5, stick.position.y + 6 * pt,
+		thumb_w, stick.size.y - 12 * pt)), UiKit.RAISED_HI, UiKit.R_SMALL)
 	for i in 2:
-		var r := Rect2(stick.position + Vector2((stick.size.x - 28 * k) * i, 0), Vector2(28 * k, stick.size.y))
+		var r := Rect2(stick.position + Vector2((stick.size.x - 28 * pt) * i, 0), Vector2(28 * pt, stick.size.y))
 		layout.label(self, r, "‹" if i == 0 else "›", UiKit.T_SCREEN, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
-	var back_lit: bool = me.ready_spin
-	_pad_rect("back", hits["back"], Words.w("release_360" if back_lit else ("kick_hold" if me.kick else "back_kick")), back_lit)
-	var nitro := hits["nitro"]
-	_pads["nitro"] = nitro
-	layout.panel(self, nitro, UiKit.PEDAL, UiKit.R_CARD, UiKit.PEDAL_EDGE)
-	var n := nitro_info(me, view.race.time)
-	var half := nitro.size.y * .5
-	for i in 2:
-		var fraction: float = n["second"] if i == 0 else n["first"]
-		if fraction > 0.0:
-			var cell := Rect2(nitro.position + Vector2(2 * k, half * i + k),
-				Vector2((nitro.size.x - 4 * k) * fraction, half - 2 * k))
-			layout.panel(self, Layout.snap(cell), UiKit.OFFICE, UiKit.R_SMALL)
-	var nt := Words.w("go_signal") if n["active"] else (Words.w("nitro_hold") if n["ready"] == 2
-		else (Words.w("nitro_tap") if n["ready"] == 1 else "%d%%" % _pct(n["first"])))
-	layout.label(self, layout.inset(nitro, 2), nt, UiKit.T_META, UiKit.INK,
-		HORIZONTAL_ALIGNMENT_CENTER, 2, 600, false, UiKit.px(2, layout.pt))
-	var sx := maxf(208 * k, size.x - 451 * k)
-	var strip := Layout.snap(Rect2(sx, size.y - 36 * k, size.x - 251 * k - sx, 29 * k))
-	if strip.size.x < 90 * layout.pt:
-		strip = layout.rect(layout.points.x * .5 - 110, layout.points.y - 202, 220, 29)
-	layout.panel(self, strip, UiKit.OFFICE if n["gain"] else UiKit.CARD, UiKit.R_SMALL)
-	layout.label(self, layout.inset(strip, 2), " · ".join([Words.w("nitro"), str(n["source"]), str(n["value"])]).trim_suffix(" · "),
-		UiKit.T_LABEL, UiKit.ON_GOLD if n["gain"] else UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
-	_pad_rect("brake", hits["brake"], Words.w("coast"))
-	_pad_rect("drift", hits["drift"], Words.w("release" if me.stage > 0 else "drift"), true)
-	_pad_rect("item", hits["item"], Words.w("item"))
-	_pad_rect("recover", hits["recover"], "↻")
+	var back_lit := me.ready_spin
+	_pad_rect("back", _pads["back"], Words.w("release_360" if back_lit else ("kick_hold" if me.kick else "back_kick")), back_lit)
+	_pad_rect("brake", _pads["brake"], Words.w("coast"))
+	_pad_rect("drift", _pads["drift"], Words.w("release" if me.stage > 0 else "drift"), true)
+	var recovering := me.spin > 0.0 or me.snag > 0.0
+	_pad_rect("recover", _pads["recover"], Words.w("recover") if recovering else "↻", recovering)
 
 
 ## Pause, review and standings use safe-area sheets and native point sizes.
@@ -706,7 +609,7 @@ func _stamp(word: String, at: Vector2, drop: float, alpha: float) -> void:
 func _promotion(me: RefCounted) -> void:
 	var t: float = view.promo_t
 	var won: bool = me.rank <= 1
-	var reduced: bool = "anim" in view.off
+	var reduced: bool = Access.calm or "anim" in view.off
 	var shown := 1.0 if reduced else clampf(t / .3, 0.0, 1.0)
 	var card := layout.promotion()
 	layout.panel(self, card, Color(UiKit.CARD, UiKit.CARD.a * shown), UiKit.R_SHEET, Color(UiKit.EDGE, UiKit.EDGE.a * shown))
@@ -832,21 +735,6 @@ func _pad_rect(pad: String, r: Rect2, title: String, primary := false) -> void:
 	layout.button(self, r, title, primary, true, _fingers.values().has(pad))
 
 
-## The original's room by track position (data.js `zone`).
-static func zone(s: float) -> int:
-	if s < 55.0 or s >= 365.0:
-		return 0
-	if s < 132.0:
-		return 1
-	if s < 182.0:
-		return 2
-	if s < 218.0:
-		return 3
-	if s < 270.0:
-		return 4
-	return 5
-
-
 ## Race time as the original prints it: 0:02.217.
 static func clock_text(t: float) -> String:
 	if t >= INF or t <= 0.0:
@@ -858,67 +746,74 @@ static func clock_text(t: float) -> String:
 # --- touch -------------------------------------------------------------------------------------------
 
 func _input(ev: InputEvent) -> void:
-	if view == null or not view.inside or view.phase == view.Phase.MENU or view.sheet.visible:
+	if view == null or not view.inside or ev.device == InputEvent.DEVICE_ID_EMULATION:
 		return
-	var idx := -2
+	var idx := -1
 	var pos := Vector2.ZERO
 	var down := false
 	var moved := false
+	var real_touch := ev is InputEventScreenTouch
 	if ev is InputEventScreenTouch:
-		idx = (ev as InputEventScreenTouch).index
-		pos = (ev as InputEventScreenTouch).position
-		down = (ev as InputEventScreenTouch).pressed
+		idx = ev.index
+		pos = ev.position
+		down = ev.pressed and not ev.canceled
 	elif ev is InputEventScreenDrag:
-		idx = (ev as InputEventScreenDrag).index
-		pos = (ev as InputEventScreenDrag).position
+		idx = ev.index
+		pos = ev.position
 		moved = true
-	elif ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-		idx = -1
-		pos = (ev as InputEventMouseButton).position
-		down = (ev as InputEventMouseButton).pressed
+	elif ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+		pos = ev.position
+		down = ev.pressed
 	elif ev is InputEventMouseMotion and _fingers.has(-1):
-		idx = -1
-		pos = (ev as InputEventMouseMotion).position
+		pos = ev.position
 		moved = true
 	else:
+		return
+	if not moved and not down:
+		_downs.erase(idx)
+		_fingers.erase(idx)
+		if idx == _steer_finger:
+			_steer_finger = -99
+			_steer = 0.0
+		return
+	if down and _downs.has(idx):
+		get_viewport().set_input_as_handled()
+		return
+	if real_touch and down:
+		view.touch_input()
+	if view.phase == view.Phase.MENU or view.sheet_open():
 		return
 	pos = get_global_transform_with_canvas().affine_inverse() * pos
 	if moved:
 		if idx == _steer_finger:
 			_steer_at(pos)
 		return
-	if down:
-		for pad: String in _pads:
-			if (_pads[pad] as Rect2).has_point(pos):
-				get_viewport().set_input_as_handled()
-				_finger_down(idx, pad, pos)
-				return
-	else:
-		if idx == _steer_finger:
-			_steer_finger = -99
-			_steer = 0.0
-		_fingers.erase(idx)
+	_downs[idx] = true
+	var actions := _pads
+	if _driving():
+		layout.update(size)
+		actions = _race_actions(view.race.player(), view.device == "touch")
+	elif _painted_phase != view.phase:
+		return
+	for pad: String in actions:
+		if actions[pad].has_point(pos):
+			get_viewport().set_input_as_handled()
+			_finger_down(idx, pad, pos)
+			return
 
 
 func _finger_down(idx: int, pad: String, pos: Vector2) -> void:
-	if pad == "item_card":
-		pad = "item"
-	view.device = "touch"
-	if pad == "stick":
-		if _steer_finger == -99:
-			_steer_finger = idx
-			_steer_at(pos)
-		return
 	if _fingers.values().has(pad):
 		return
-	if pad in ["back", "drift", "brake", "nitro"]:
-		_fingers[idx] = pad
-	view.press(pad)
+	_fingers[idx] = pad
+	if pad == "stick":
+		_steer_finger = idx
+		_steer_at(pos)
+	else:
+		view.press(pad)
 
 
 func _steer_at(pos: Vector2) -> void:
-	var r: Rect2 = _pads.get("stick", Rect2())
-	if r.size.x <= 0.0:
-		return
-	var d := clampf((pos.x - r.position.x - r.size.x * .5) / (r.size.x * .34), -1.0, 1.0)
+	var r: Rect2 = layout.race_hits["stick"]
+	var d := clampf((pos.x - r.get_center().x) / (r.size.x * .34), -1.0, 1.0)
 	_steer = 0.0 if absf(d) < .09 else d
