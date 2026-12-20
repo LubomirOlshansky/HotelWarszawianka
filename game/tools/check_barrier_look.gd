@@ -988,7 +988,9 @@ func _visible_smashes(map: MapBuilder) -> void:
 		var hard_panels := _build(map, [line], &"panels")
 		CityBarriers.soft_off = false
 		var hard_faces := CityBarriers.soft_hard_faces(soft, Rect2())
-		if hard_typed[1] != hard_panels[1] or hard_typed[1] != hard_faces or hard_faces.is_empty():
+		# The soft build still files the faces round the line (the test map's pocket hedges): with soft
+		# off the line's own faces join them, and nothing else changes.
+		if hard_typed[1] != hard_panels[1] or hard_faces.is_empty() or not _faces_joined(typed[1], hard_faces, hard_typed[1]):
 			problems.append("F04 %s changed actual collider faces between looks or with soft switched off" % c[1])
 	CityBarriers.soft_off = saved_soft
 	CityBarriers.fence_v2 = saved
@@ -1476,3 +1478,22 @@ func _whole_marks(map: Node3D, data: Dictionary) -> Dictionary:
 	map.data = {}
 	map._solids = {}
 	return out
+
+
+## True when `whole` holds, class by class, the faces of `rest` and of `line` and nothing more
+## (either one first: a class only one of them files keeps that one's faces).
+func _faces_joined(rest: Dictionary, line: Dictionary, whole: Dictionary) -> bool:
+	var keys := {}
+	for k: Variant in rest:
+		keys[k] = true
+	for k: Variant in line:
+		keys[k] = true
+	if keys.size() != whole.size():
+		return false
+	for k: Variant in keys:
+		var a: PackedVector3Array = rest.get(k, PackedVector3Array())
+		var b: PackedVector3Array = line.get(k, PackedVector3Array())
+		var w: PackedVector3Array = whole.get(k, PackedVector3Array())
+		if w != a + b and w != b + a:
+			return false
+	return true
