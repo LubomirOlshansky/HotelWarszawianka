@@ -25,6 +25,7 @@ const RoadLife := preload("res://scripts/road_life.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Manners := preload("res://scripts/traffic_manners.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
@@ -74,6 +75,8 @@ func _run() -> void:
 	await _check_startup(map)
 	await _check_owner_exposure(map)
 	await _check_traffic(map, digest)
+	await _check_bypass_drivers(map, digest, true)
+	await _check_bypass_drivers(map, digest, false)
 	await _check_timer(map, digest)
 	if problems.is_empty():
 		print("check_crash_scenes: OK (%s)" % " · ".join(digest))
@@ -760,6 +763,75 @@ func _check_traffic(map: Node3D, digest: PackedStringArray) -> void:
 	cs.queue_free()
 	traffic.queue_free()
 	(made[2] as Node).queue_free()
+	await process_frame
+
+
+## Exercise actual NODE drivers and the production town profiles on the same wrecks
+## as the original add_car regression, with the same deadline and blocked corridor.
+func _check_bypass_drivers(map: Node3D, digest: PackedStringArray, town: bool) -> void:
+	var made := _road(map)
+	var graph: LaneGraph = made[0]
+	var traffic: Traffic = made[1]
+	var cam: Camera3D = made[2]
+	await process_frame
+	var focus := Vector3(500.0, 0.0, 0.0)
+	cam.size = 120.0
+	cam.global_transform = Transform3D(Basis.IDENTITY, focus + Vector3(0.0, 90.0, 65.0)).looking_at(focus, Vector3.UP)
+	traffic.player_pos = focus + Vector3(0.0, 0.0, 14.0)
+	traffic.player_on_road = true
+	var layout := CrashScenes.layout(graph, {"e": 0, "lane": 1, "s0": 500.0})
+	for c: Array in layout["cars"]:
+		if c[0] in ["hitter", "hit"]:
+			var s: float = 500.0 + (CrashScenes.AT_HITTER if c[0] == "hitter" else CrashScenes.AT_HIT)
+			traffic.add_parked_car(0, s, c[1], c[2], 1, 0, Color.RED)
+	var cars: Array[Traffic.Driver] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = Manners.SEED
+	for i in 6:
+		var s := 330.0 + i * 25.0
+		if town:
+			var d := traffic.add_car(0, 1, s, 0, Color.WHITE)
+			Manners.assign(d, rng)
+			cars.append(d)
+		else:
+			var actor := Node3D.new()
+			traffic.add_child(actor)
+			cars.append(traffic.add_node_driver(actor, Vector3(1.8, 1.5, 4.2), 0, 1, s))
+	var passed: Dictionary[Traffic.Driver, bool] = {}
+	var signal_leads: Array[float] = []
+	traffic.census_move_start = func(d: Traffic.Driver) -> void:
+		if d.indicator != Traffic.Indicator.OFF and graph.clock > d.move_signalled_at:
+			signal_leads.append(graph.clock - d.move_signalled_at)
+	var inside := 0
+	var elapsed := 0.0
+	var wreck_lo := 500.0 + CrashScenes.AT_HITTER - 2.6
+	var wreck_hi := 500.0 + CrashScenes.AT_HIT + 2.6
+	for i in 60 * 90:
+		traffic._process(1.0 / 60.0)
+		for d in cars:
+			if d.s > wreck_hi + 5.0 and d.s < 700.0 and d.lane == 0:
+				passed[d] = true
+			if d.s + d.length * 0.5 > wreck_lo and d.s - d.length * 0.5 < wreck_hi \
+					and absf(d.off - graph.lane_offset(0, 1)) < 1.2:
+				inside += 1
+		elapsed = (i + 1) / 60.0
+		if passed.size() == cars.size():
+			break
+	var label := "profiled town" if town else "NODE"
+	if passed.size() != cars.size() or inside > 0 or (town and signal_leads.size() != cars.size()):
+		problems.append("%s bypass: %d/6 past in %.1f s, %d signalled, %d incursions" %
+				[label, passed.size(), elapsed, signal_leads.size(), inside])
+	var summary := "%s bypass: %d/6 in %.1f s, %d signalled, %d incursions" % \
+			[label, passed.size(), elapsed, signal_leads.size(), inside]
+	if town and signal_leads.size() == cars.size():
+		signal_leads.sort()
+		var median := (signal_leads[2] + signal_leads[3]) * 0.5
+		if median < 1.2 or median > 1.5:
+			problems.append("profiled town bypass: median signal lead %.3f s" % median)
+		summary += ", median lead %.3f s" % median
+	digest.append(summary)
+	traffic.queue_free()
+	cam.queue_free()
 	await process_frame
 
 

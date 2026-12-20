@@ -28,7 +28,7 @@ const HORN_COOLDOWN := [15.0, 12.0, 8.0, 14.0]
 const STALL_HORN_CHANCE := [0.18, 0.42, 0.80, 0.12]
 const PLAYER_HORN_CHANCE := [0.40, 0.65, 0.90, 0.30]
 const MOVE_COOLDOWN := [7.0, 5.0, 3.5, 9.0]
-## The signal and opposing-lane manoeuvre have their own hooks in S5c and S5d.
+## Town lane moves use the profile lead. Opposing-lane negotiation is reserved for S5d.
 const SIGNAL_LEAD := [1.5, 1.3, 1.1, 1.6]
 const OPPOSING_WAIT := [7.0, 5.0, 3.5, INF]
 
@@ -103,7 +103,7 @@ static func race_traffic(traffic: Traffic, session: RefCounted, on: bool) -> voi
 		traffic._race_traffic_owner = null
 	for d in traffic.drivers():
 		if on and (d.move_request >= 0 or d.move_reservation >= 0):
-			traffic._lane_moves.interrupt(traffic, d)
+			traffic._lane_moves.interrupt(traffic, d, true)
 		if d.manner_profile:
 			reset(d, true)
 
@@ -144,36 +144,36 @@ static func clear_obstruction(d: Traffic.Driver) -> void:
 
 ## The gap inputs are from the same look that feeds IDM.
 static func observe(traffic: Traffic, d: Traffic.Driver, lead: Traffic.Driver, gap: float,
-		leader_gap: float, player_gap: float, controlled: bool, dt: float) -> void:
+		leader_gap: float, player_gap: float, controlled: bool, dt: float) -> float:
 	if controlled or d.held or d.stun > 0.0 or d.daze > 0.0 or d.arrived or d.halting \
 			or d.yield_t > 0.0 or d.in_conn or d.back != Traffic.BACK_NONE \
 			or not d.visible or d.clip <= 0.0 or d.pos.distance_squared_to(traffic.player_pos) > VIEW_RANGE_SQ \
 			or absf(d.pos.y - traffic.player_pos.y) > Traffic.BODY_LEVEL_GAP:
 		if d.obstruction_reason != Obstruction.NONE:
 			clear_obstruction(d)
-		return
+		return gap
 
 	var player_blocks := player_gap < 30.0 and player_gap == gap and player_gap < leader_gap \
 			and Vector2(traffic.player_vel.x, traffic.player_vel.z).length_squared() < STOPPED_V * STOPPED_V
 	if d.v >= STOPPED_V and player_blocks:
-		# Keep the clear-start lane change while a car is still rolling up to a standing player.
-		if _try_lane(traffic, d, 14.0, false):
-			return
+		_try_bypass(traffic, d, player_gap, 14.0)
 	var reason := Obstruction.NONE
 	var generation := -1
 	if player_blocks and player_gap < 10.0:
 		reason = Obstruction.PLAYER
-	elif lead != null and leader_gap == gap and gap < Traffic.PARKED_LOOK and lead.edge == d.edge \
-			and lead.lane == d.lane and not lead.in_conn:
-		if lead.parked:
+	elif lead != null and leader_gap == gap and lead.edge == d.edge and lead.lane == d.lane and not lead.in_conn:
+		if lead.parked and gap < 30.0:
 			reason = Obstruction.PARKED
-		elif _free_stall(lead):
+			if d.v >= STOPPED_V:
+				_try_bypass(traffic, d, leader_gap, 12.0)
+		elif gap < Traffic.PARKED_LOOK and _free_stall(lead):
 			reason = Obstruction.STALL
 		generation = lead.generation
+	var approach := _bypass_gap(d, gap) if player_blocks or reason == Obstruction.PARKED else gap
 	if reason == Obstruction.NONE:
 		if d.obstruction_reason != Obstruction.NONE:
 			clear_obstruction(d)
-		return
+		return approach
 	if reason != d.obstruction_reason or generation != d.obstruction_generation \
 			or d.edge != d.obstruction_edge or d.lane != d.obstruction_lane:
 		clear_obstruction(d)
@@ -182,17 +182,19 @@ static func observe(traffic: Traffic, d: Traffic.Driver, lead: Traffic.Driver, g
 		d.obstruction_edge = d.edge
 		d.obstruction_lane = d.lane
 	if d.v >= STOPPED_V:
-		return
+		return approach
 	d.blocked += dt
 	var profile := d.temperament
 	if d.obstruction_horn_state == Horn.UNCHECKED and d.blocked >= HORN_WAIT[profile]:
 		_obstruction_horn(traffic, d, lead if reason != Obstruction.PLAYER else null)
-	var wait: float = Traffic.PARKED_WAIT if reason == Obstruction.PARKED else PASS_WAIT[profile]
+	var wait: float = PASS_WAIT[profile]
 	if d.blocked >= wait:
 		var room := 12.0
 		if reason == Obstruction.PLAYER:
 			room = 14.0 if d.blocked < 6.0 else 9.0
-		_try_lane(traffic, d, room, true)
+		_try_bypass(traffic, d, gap, room)
+		approach = _bypass_gap(d, gap)
+	return approach
 
 
 ## The first chance to honk spends this episode's decision, including during a
@@ -250,16 +252,47 @@ static func _free_stall(lead: Traffic.Driver) -> bool:
 			and lead.route.is_empty() and lead.race_accel <= 0.0 and not lead.chase
 
 
-static func _try_lane(traffic: Traffic, d: Traffic.Driver, room: float, wait_on_failure: bool) -> bool:
-	var now := traffic.graph.clock
-	if now < d.attempt_ready_at or not d.route.is_empty():
-		return false
-	var lead := LaneMoves.LEAD if wait_on_failure else LaneMoves.ROLLING_LEAD
-	if traffic._change_lane(d, room, 18.0, lead):
-		return true
-	if wait_on_failure:
-		d.attempt_ready_at = now + 0.25 + 0.15 * d.decision_phase
-	return false
+## The rolling approach and the stopped negotiation use the same intention.
+static func _try_bypass(traffic: Traffic, d: Traffic.Driver, gap: float, room: float) -> void:
+	if traffic.graph.clock >= d.attempt_ready_at and d.route.is_empty():
+		traffic._lane_moves.request(traffic, d, MoveReason.OBSTACLE, -1, room, gap)
+
+
+## A scripted civilian without a profile can still negotiate a stopped obstacle.
+## The legacy driver keeps its own decisions when this returns -INF.
+static func plain_bypass(traffic: Traffic, d: Traffic.Driver, parked: bool, leader_gap: float,
+		player_gap: float, gap: float, controlled: bool, dt: float) -> float:
+	if not LaneMoves.uses_lane_reservation(traffic, d):
+		return -INF
+	if controlled or d.in_conn or d.yield_t > 0.0:
+		return gap
+	var player := player_gap == gap and Vector2(traffic.player_vel.x, traffic.player_vel.z).length_squared() \
+			< STOPPED_V * STOPPED_V
+	if player or (parked and leader_gap == gap):
+		if d.v < STOPPED_V:
+			d.blocked += dt
+		if d.v >= STOPPED_V or d.blocked >= PASS_WAIT[d.temperament]:
+			_try_bypass(traffic, d, gap, 14.0 if player else 12.0)
+		return _bypass_gap(d, gap)
+	d.blocked = 0.0
+	return gap
+
+
+## An available arc can close temporarily while the driver is approaching.
+## Keep the steering room while its recorded obstacle still binds the gap.
+static func _bypass_gap(d: Traffic.Driver, gap: float) -> float:
+	if d.move_state < Move.COMMIT and absf(d.s + gap - d.move_obstacle_at) < 1.5:
+		return maxf(0.0, gap - LaneMoves.APPROACH_GAP + Traffic.MIN_GAP)
+	return gap
+
+
+## Once the driver starts the verified arc, let it use the room reserved
+## for steering. The committed step still checks the actual body clearance.
+static func bypass_minimum(d: Traffic.Driver, gap: float) -> float:
+	if d.move_source_held and d.move_state == Move.CROSS and d.move_reason == MoveReason.OBSTACLE \
+			and absf(d.s + gap - d.move_obstacle_at) < 1.5:
+		return LaneMoves.MIN_BYPASS_GAP
+	return Traffic.MIN_GAP
 
 
 ## Visit a bounded number of slots in rotation. A car entering the registered
@@ -335,7 +368,7 @@ static func _look_crossing(traffic: Traffic, d: Traffic.Driver, player_speed: fl
 			var moves := traffic._lane_moves
 			for i in moves.owner_count:
 				var other := moves.owners[i]
-				if other.edge == e and other.lane != d.lane and other.move_state != Move.SIGNAL:
+				if other.edge == e and other.lane != d.lane and other.move_state >= Move.CROSS:
 					var ttc := _neighbor_ttc(traffic, d, other)
 					if ttc < best:
 						best = ttc
@@ -484,7 +517,11 @@ static func _road_position(g: LaneGraph, d: Traffic.Driver, t: float) -> Vector3
 		var drift := signf(d.slide) * sliding * (speed - Traffic.SLIDE_DECEL * sliding * 0.5)
 		off = clampf(off + drift, minf(off, d.off_target - Traffic.SHOVE_ACROSS),
 				maxf(off, d.off_target + Traffic.SHOVE_ACROSS))
-	off = move_toward(off, d.off_target, Traffic.TOWN_LANE_SPEED * maxf(t - maxf(d.daze, 0.0), 0.0))
+	if d.move_state == Move.CROSS or d.move_state == Move.RECOVER:
+		var progress := minf(1.0, d.move_progress + minf(t / d.move_duration, d.v * t / maxf(8.0, d.move_distance)))
+		off = lerpf(d.move_curve_from, d.off_target, LaneMoves.quintic(progress))
+	else:
+		off = move_toward(off, d.off_target, Traffic.TOWN_LANE_SPEED * maxf(t - maxf(d.daze, 0.0), 0.0))
 	if d.in_conn or (d.next_edge >= 0 and s >= g.e_s1[e]):
 		var cu := d.cu + d.v * t * d.conn_pace if d.in_conn \
 				else (s - g.e_s1[e]) * d.conn_pace
@@ -562,16 +599,20 @@ static func bump(traffic: Traffic, d: Traffic.Driver, speed: float) -> void:
 
 ## A queued intention owns no space. A signal owns a gap, a move owns that gap
 ## and its swept body, and a recovery keeps the body visible until it is back in lane.
-enum Move { IDLE, SIGNAL, MOVING, RECOVER }
+enum Move { FOLLOW, PREPARE, SIGNAL_AND_CHECK, COMMIT, CROSS, SETTLE, RECOVER, DISPLACED }
 ## Higher values win. A committed owner is checked before any of these intentions.
-enum MoveReason { BLOCKED, BUS_STOP, SIREN }
+enum MoveReason { BLOCKED, OBSTACLE, MERGE, BUS_STOP, SIREN }
 
 
 class LaneMoves:
 	const CAPACITY := 192
-	const LEAD := 1.0
-	const ROLLING_LEAD := 0.35
 	const TAIL := 0.35
+	const JUNCTION_BUFFER := 6.0
+	const APPROACH_GAP := 9.7
+	const MIN_BYPASS_GAP := 0.85
+	const BYPASS_SPEED := 4.5
+	const PEAK_SLOPE := 1.875
+	const CLOSE_ARC := 0.78
 	const SLICE := 0.25
 	const SIDE := 0.30
 	const BODY := 0.50
@@ -655,11 +696,12 @@ class LaneMoves:
 
 	## Existing call sites submit intentions during their drive step. All are tested
 	## against the next frame's poses, before any driver advances on that frame.
-	func request(traffic: Traffic, d: Traffic.Driver, reason: MoveReason, lane: int, room: float, near: float, lead: float) -> bool:
+	func request(traffic: Traffic, d: Traffic.Driver, reason: MoveReason, lane: int, room: float,
+			obstacle_gap := INF) -> bool:
 		var now := traffic.graph.clock
-		if d.move_state != Move.IDLE:
-			return d.move_reason == reason and d.move_state != Move.RECOVER
-		if now < d.move_retry or not _eligible(traffic, d, near):
+		if d.move_state >= Move.SIGNAL_AND_CHECK:
+			return d.move_reason == reason and d.move_state <= Move.SETTLE
+		if now < d.move_retry or not _eligible(traffic, d):
 			return false
 		if d.move_request >= 0:
 			if reason < d.move_reason:
@@ -670,22 +712,55 @@ class LaneMoves:
 			d.move_request = request_count
 			requests[request_count] = d
 			request_count += 1
-		if now - d.move_requested_at > 0.5 or d.move_reason != reason:
+		# Keep the waiting age across the longest gap retry.
+		if now - d.move_requested_at > 2.3 or d.move_reason != reason or d.move_request_lane != lane:
 			d.move_wait_since = now - maxf(d.blocked, d.still)
 		d.move_requested_at = now
 		d.move_reason = reason
 		d.move_request_lane = lane
 		d.move_request_room = room
-		d.move_request_near = near
-		d.move_signal_lead = lead
+		d.move_obstacle_at = d.s + obstacle_gap
+		d.move_state = Move.PREPARE
 		return true
 
-	func _eligible(traffic: Traffic, d: Traffic.Driver, near: float) -> bool:
+	func _eligible(traffic: Traffic, d: Traffic.Driver) -> bool:
 		return d.active and d.reg >= 0 and not d.parked and not d.in_conn and not d.on_cut and not d.held \
 				and not d.arrived and not d.halting and d.back == Traffic.BACK_NONE and d.daze <= 0.0 \
 				and d.stun <= 0.0 and d.nervous_stop_until <= traffic.graph.clock \
-				and traffic.graph.e_lanes[d.edge] > 1 and traffic.graph.e_s1[d.edge] - d.s >= near \
-				and in_brake_view(traffic, d) and absf(d.off - d.off_target) < 0.04
+				and traffic.graph.e_lanes[d.edge] > 1 and in_brake_view(traffic, d) \
+				and absf(d.off - d.off_target) < 0.04
+
+	## S5m supplies the verified outgoing landing. Use the aligned adjacent lane
+	## which feeds that same landing and leave the selected road to the connector.
+	func offer_merge(traffic: Traffic, d: Traffic.Driver) -> void:
+		var g := traffic.graph
+		var e := d.edge
+		var next := d.next_edge
+		if next < 0 or d.in_conn or d.move_state != Move.FOLLOW or g.clock < d.move_retry \
+				or g.e_s1[e] - d.s > maxf(60.0, d.v * 5.0 + 15.0) or not uses_lane_reservation(traffic, d):
+			return
+		if not g.road_rules_ready(e):
+			if _wanted_edge < 0 and _eligible(traffic, d):
+				_wanted_edge = e
+			return
+		var landing := g.merge_target(e, d.lane, next)
+		if landing < 0:
+			d.move_merge_possible = false
+			return
+		if not _eligible(traffic, d):
+			return
+		var target := g.point_at(next, 0.0, g.lane_offset(next, landing))
+		var best := -1
+		var error := 0.4 * minf(g.e_lw[e], g.e_lw[next])
+		for lane in range(maxi(0, d.lane - 1), mini(g.e_lanes[e] - 1, d.lane + 1) + 1):
+			if lane == d.lane or not g.lane_allows(e, lane, next) or g.next_lane(e, lane, next) != landing:
+				continue
+			var distance := g.point_at(e, g.e_len[e], g.lane_offset(e, lane)).distance_to(target)
+			if distance <= error:
+				error = distance
+				best = lane
+		if best >= 0:
+			request(traffic, d, MoveReason.MERGE, best, 0.0)
 
 	func _remove_request(d: Traffic.Driver) -> void:
 		var i := d.move_request
@@ -697,6 +772,7 @@ class LaneMoves:
 		last.move_request = i
 		requests[request_count] = null
 		d.move_request = -1
+		d.move_state = Move.FOLLOW
 
 	## A relocation and release remove claims synchronously, before the slot can be reused.
 	func detach(d: Traffic.Driver) -> void:
@@ -707,6 +783,7 @@ class LaneMoves:
 		d.move_retry = 0.0
 		d.move_requested_at = -INF
 		d.move_wait_since = -1.0
+		d.move_obstacle_at = INF
 
 	func _drop(d: Traffic.Driver) -> void:
 		var i := d.move_reservation
@@ -719,23 +796,24 @@ class LaneMoves:
 		owners[owner_count] = null
 		d.move_reservation = -1
 		d.move_generation = -1
-		d.move_state = Move.IDLE
-		d.move_blocked = false
+		d.move_state = Move.FOLLOW
 		d.move_source_held = false
 		d.indicator = Traffic.Indicator.OFF
 
-	## After a shove or a cancelled start, keep the actual body indexed during its
-	## return to the primary lane. There is no longer a claim to the destination gap.
-	func interrupt(traffic: Traffic, d: Traffic.Driver) -> void:
+	## Shoves retain their existing physical recovery. Pre-commit invalidation
+	## releases the intention immediately, including the indicator.
+	func interrupt(traffic: Traffic, d: Traffic.Driver, displaced := false) -> void:
 		_remove_request(d)
-		if d.move_state == Move.SIGNAL:
-			_drop(d)
-		elif d.move_state == Move.MOVING:
-			d.move_state = Move.RECOVER
-			d.move_blocked = false
+		if d.move_state == Move.SIGNAL_AND_CHECK or d.move_state == Move.COMMIT:
+			_cancel(traffic, d)
+		elif displaced and d.move_state >= Move.CROSS:
+			d.move_state = Move.DISPLACED
 			d.off_target = traffic.graph.lane_offset(d.edge, d.lane)
 			d.indicator = Traffic.Indicator.OFF
-		d.move_retry = traffic.graph.clock + 0.5
+
+	func _cancel(traffic: Traffic, d: Traffic.Driver) -> void:
+		_drop(d)
+		d.move_retry = traffic.graph.clock + lerpf(1.0, 2.2, d.decision_phase)
 
 	## Call before the drive loop. Resolve a common snapshot in priority, waiting
 	## time and generation order, independent of driver array order.
@@ -753,14 +831,14 @@ class LaneMoves:
 						or (d.move_wait_since == first.move_wait_since and d.generation < first.generation))):
 					first = d
 			_remove_request(first)
-			if not uses_lane_reservation(traffic, first) or not _eligible(traffic, first, first.move_request_near):
+			if not uses_lane_reservation(traffic, first) or not _eligible(traffic, first):
 				continue
-			# Failures retry in different frames. Waiting age survives each refresh of the same intention.
-			first.move_retry = traffic.graph.clock + 0.18 + (first.generation & 7) * 0.017
+			# Cold tables get one warmup frame. Rejected intentions get a staggered retry.
 			if not traffic.graph.road_rules_ready(first.edge):
 				if _wanted_edge < 0:
 					_wanted_edge = first.edge
 				continue
+			_cancel(traffic, first)
 			_admit(traffic, first)
 
 	func _warm(graph: LaneGraph, at: Vector2) -> void:
@@ -809,92 +887,144 @@ class LaneMoves:
 		var best_room := maxf(0.0, d.move_request_room)
 		var best_span := Vector2.ZERO
 		var best_duration := 0.0
-		var lead := d.move_signal_lead
+		var can_steer := false
+		var lead: float = SIGNAL_LEAD[d.temperament]
+		var distance := lerpf(8.0, 12.0, d.decision_phase) if d.move_reason == MoveReason.OBSTACLE else 0.0
+		# An already stopped driver needs enough road to steer forward and clear
+		# the blocker. Leave a close, infeasible start for reverse recovery in S5d.
+		if distance > 0.0:
+			var runway := minf(d.move_obstacle_at - d.s, APPROACH_GAP)
+			distance = minf(distance, (runway - MIN_BYPASS_GAP) / CLOSE_ARC)
+			if distance < 8.0:
+				d.move_obstacle_at = INF
+				return
 		for lane in range(maxi(0, start), mini(graph.e_lanes[e] - 1, end) + 1):
 			if lane == d.lane or (d.next_edge >= 0 and not graph.lane_allows(e, lane, d.next_edge)):
 				continue
 			var target_off := graph.lane_offset(e, lane)
-			var duration := absf(d.off - target_off) / Traffic.TOWN_LANE_SPEED
-			var horizon := lead + duration + TAIL
-			var half := Vector2(d.length, d.size.x).length() * 0.5 + BODY
-			var span := Vector2(d.s - half, d.s + _civilian_travel(graph, d, horizon) + half)
-			if not _legal(graph, d, lane, span) or not claims_clear(e, d.lane, lane, span, d):
+			var duration := _duration(d, absf(d.off - target_off))
+			var forecast := maxf(duration, distance / BYPASS_SPEED)
+			var horizon := lead + forecast
+			var span := _span(graph, d, lead, forecast, distance)
+			if not _legal(graph, d, d.lane, lane, span) or traffic._red_gap(d) + d.length * 0.5 <= span.y - d.s:
 				continue
-			var room := _target_room(traffic, d, lane, horizon)
-			if room <= best_room or not non_lane_clear(traffic, d, target_off, lead, duration, horizon):
+			can_steer = true
+			if not claims_clear(e, d.lane, lane, span, d):
+				continue
+			var room := _target_room(traffic, d, lane, horizon, span.y - _nose(d))
+			if room <= best_room or not non_lane_clear(traffic, d, target_off, lead, forecast, horizon, true, span.y - _nose(d)):
 				continue
 			best = lane
 			best_room = room
 			best_span = span
 			best_duration = duration
 		if best < 0:
+			if not can_steer:
+				d.move_obstacle_at = INF
 			return
 		d.move_from_lane = d.lane
 		d.move_to_lane = best
 		d.move_from_off = graph.lane_offset(e, d.lane)
 		d.move_to_off = graph.lane_offset(e, best)
+		d.move_curve_from = d.off
 		d.move_edge = e
 		d.move_next_edge = d.next_edge
 		d.move_generation = d.generation
 		d.move_span = best_span
 		d.move_side = Vector2(d.off, d.off)
 		d.move_duration = best_duration
+		d.move_distance = distance
+		d.move_progress = 0.0
+		d.move_signalled_at = graph.clock
 		d.move_started_at = graph.clock + lead
 		d.move_source_held = true
-		d.move_state = Move.SIGNAL
+		d.move_state = Move.SIGNAL_AND_CHECK
 		d.move_reservation = owner_count
 		owners[owner_count] = d
 		owner_count += 1
 		d.indicator = Traffic.Indicator.LEFT if best < d.lane else Traffic.Indicator.RIGHT
 		if traffic.census_reservation.is_valid():
 			traffic.census_reservation.call(d)
-		if lead == 0.0:
-			_start(d)
 
-	func _start(d: Traffic.Driver) -> void:
-		d.move_state = Move.MOVING
-		d.off_target = d.move_to_off
+	## Widen the duration if the quintic peak would exceed the lateral speed cap.
+	static func _duration(d: Traffic.Driver, width: float) -> float:
+		var bounds := Vector2(2.2, 2.7)
+		var cap := 2.6
+		if d.kind == Traffic.Kind.BUS:
+			bounds = Vector2(3.0, 3.8)
+			cap = 1.7
+		elif d.kind == Traffic.Kind.VAN:
+			bounds = Vector2(2.6, 3.2)
+			cap = 2.3
+		elif d.temperament == Temperament.NERVOUS:
+			bounds = Vector2(2.6, 3.1)
+		elif d.temperament == Temperament.IMPATIENT:
+			cap = 3.0
+			if d.kind == Traffic.Kind.TAXI:
+				bounds = Vector2(1.9, 2.3)
+		return maxf(lerpf(bounds.x, bounds.y, d.decision_phase), width * PEAK_SLOPE / cap)
+
+	static func _nose(d: Traffic.Driver) -> float:
+		return Vector2(d.length, d.size.x).length() * 0.5 + BODY
+
+	static func _span(graph: LaneGraph, d: Traffic.Driver, lead: float, duration: float, distance: float) -> Vector2:
+		var nose := _nose(d)
+		var forward := maxf(_civilian_travel(graph, d, lead + duration), _civilian_travel(graph, d, lead) + 8.1)
+		if distance > 0.0:
+			var approach := minf(_civilian_travel(graph, d, lead), maxf(d.move_obstacle_at - APPROACH_GAP - d.s, 0.0))
+			forward = approach + maxf(distance, BYPASS_SPEED * duration)
+		return Vector2(d.s - nose, d.s + nose + forward)
+
+	static func quintic(u: float) -> float:
+		return u * u * u * (10.0 + u * (-15.0 + 6.0 * u))
 
 	func _refresh(traffic: Traffic, d: Traffic.Driver) -> void:
-		var now := traffic.graph.clock
+		var graph := traffic.graph
 		if not d.active or d.generation != d.move_generation or d.parked or d.in_conn or d.edge != d.move_edge:
 			stale_records += 1
 			_drop(d)
 			return
-		if d.move_state == Move.RECOVER:
+		if d.move_state == Move.DISPLACED:
 			return
-		if not uses_lane_reservation(traffic, d) or d.next_edge != d.move_next_edge or d.daze > 0.0 \
-				or d.stun > 0.0 or d.held or d.halting or d.arrived or d.back != Traffic.BACK_NONE:
-			interrupt(traffic, d)
+		if not uses_lane_reservation(traffic, d) or d.daze > 0.0 or d.back != Traffic.BACK_NONE:
+			interrupt(traffic, d, true)
 			return
-		var lead := maxf(0.0, d.move_started_at - now)
-		var duration := absf(d.move_to_off - d.off) / Traffic.TOWN_LANE_SPEED
-		var horizon := lead + duration + TAIL
-		if d.lane != d.move_to_lane and _target_room(traffic, d, d.move_to_lane, horizon) <= 0.0:
-			interrupt(traffic, d)
+		if d.move_state != Move.SIGNAL_AND_CHECK:
 			return
-		var clear := non_lane_clear(traffic, d, d.move_to_off, lead, duration, horizon)
-		if d.lane == d.move_to_lane:
-			d.move_blocked = not clear
-			return  # the committed driver follows the target lane's lead
-		if not clear:
-			interrupt(traffic, d)
-		elif d.move_state == Move.SIGNAL and lead == 0.0:
-			_start(d)
+		var lead := maxf(0.0, d.move_started_at - graph.clock)
+		var duration := maxf(d.move_duration, d.move_distance / BYPASS_SPEED)
+		var horizon := lead + duration
+		var span := _span(graph, d, lead, duration, d.move_distance)
+		if d.next_edge != d.move_next_edge or not _legal(graph, d, d.move_from_lane, d.move_to_lane, span) \
+				or traffic._red_gap(d) + d.length * 0.5 <= span.y - d.s:
+			d.move_obstacle_at = INF
+			_cancel(traffic, d)
+			return
+		if d.stun > 0.0 or d.held or d.halting or d.arrived \
+				or not claims_clear(d.edge, d.move_from_lane, d.move_to_lane, span, d) \
+				or _target_room(traffic, d, d.move_to_lane, horizon, span.y - _nose(d)) <= 0.0 \
+				or not non_lane_clear(traffic, d, d.move_to_off, lead, duration, horizon, true, span.y - _nose(d)):
+			_cancel(traffic, d)
+		else:
+			d.move_span = span
+			if lead == 0.0:
+				d.move_state = Move.COMMIT
 
-	## Check the graph's approach rule and exact lateral boundary over the full sweep.
-	func _legal(graph: LaneGraph, d: Traffic.Driver, lane: int, span: Vector2) -> bool:
-		var kind := vehicle_class(d)
-		if not graph.lane_available_for(d.edge, lane, kind):
+	## Check the complete body span against the box margins and the graph's lane rules.
+	static func _legal(graph: LaneGraph, d: Traffic.Driver, from: int, to: int, span: Vector2) -> bool:
+		if in_junction(graph, d.edge, span):
 			return false
-		var ahead := graph.next_restriction(d.edge, d.lane, span.x)
+		var ahead := graph.next_restriction(d.edge, from, span.x)
 		if ahead.x <= span.y - span.x and ahead.y == LaneGraph.Restriction.JUNCTION_APPROACH:
 			return false
-		return graph.lateral_move_allowed(d.edge, d.lane, lane, span.x, span.y, kind)
+		return graph.lateral_move_allowed(d.edge, from, to, span.x, span.y, vehicle_class(d))
+
+	static func in_junction(graph: LaneGraph, e: int, span: Vector2) -> bool:
+		return e < 0 or span.x <= graph.e_s0[e] + JUNCTION_BUFFER or span.y >= graph.e_s1[e] - JUNCTION_BUFFER
 
 	## Target lane lists supply the leader and follower. The second interval includes
 	## acceleration from the follower and hard braking from the lead during signalling.
-	func _target_room(traffic: Traffic, d: Traffic.Driver, lane: int, horizon: float) -> float:
+	func _target_room(traffic: Traffic, d: Traffic.Driver, lane: int, horizon: float, front: float) -> float:
 		var room := 60.0
 		var lane_id := traffic.graph.e_lane0[d.edge] + lane
 		for o: Traffic.Driver in traffic._lane_cars[lane_id]:
@@ -904,18 +1034,28 @@ class LaneMoves:
 			var half := (d.length + o.length) * 0.5 + BODY
 			if delta >= 0.0:
 				room = minf(room, delta - half)
-				if delta < half + _max_travel(d, horizon) - _min_travel(o, horizon):
+				if delta < half + front - d.s - _min_travel(o, horizon):
 					return 0.0
-			elif -delta < half + maxf(0.0, _max_travel(o, horizon) - _min_travel(d, horizon)):
-				return 0.0
+			else:
+				var catch_up := _max_travel(o, horizon) if o.race_accel > 0.0 else _civilian_travel(traffic.graph, o, horizon)
+				if -delta < half + maxf(0.0, catch_up - _min_travel(d, horizon)):
+					return 0.0
 		var graph := traffic.graph
 		var off := graph.lane_offset(d.edge, lane)
-		var front := d.s + _max_travel(d, horizon)
 		for o in traffic.brake_lane_movers:
 			if o == d or o.reg == lane_id or o.edge != d.edge or o.in_conn:
 				continue
 			if _side_conflict(d, o, off, front, horizon, o.s, o.off, o.off_target, false):
 				return 0.0
+		var opposite := graph.e_reverse[d.edge]
+		if opposite >= 0 and mini(d.lane, lane) == 0:
+			for o: Traffic.Driver in traffic._lane_cars[graph.e_lane0[opposite]]:
+				if o.in_conn or o.ghost:
+					continue
+				var station := graph.e_len[d.edge] - o.s
+				var lat := traffic._lat_at(d.edge, station, Vector2(o.pos.x, o.pos.z))
+				if _side_conflict(d, o, graph.lane_offset(d.edge, 0), front, horizon, station, lat, lat + o.off - o.off_target, true):
+					return 0.0
 		# Racers can be off their registered rail during a pass, including on the
 		# reverse edge. This list comes from the traffic snapshot, not a town search.
 		for o in traffic._racers_out:
@@ -946,7 +1086,9 @@ class LaneMoves:
 	## The owner holds to this longitudinal limit during signalling and crossing.
 	## Its free-road pull falls with speed, so use the initial pull and the pace
 	## ceiling to bound the plan. Keep the wider envelope for other road users.
-	func _civilian_travel(graph: LaneGraph, d: Traffic.Driver, seconds: float) -> float:
+	static func _civilian_travel(graph: LaneGraph, d: Traffic.Driver, seconds: float) -> float:
+		if d.parked:
+			return 0.0
 		var desired := d.v_cap if d.v_cap > 0.0 else graph.e_speed[d.edge] * d.speed_factor
 		var ratio := minf(d.v / maxf(desired, 0.1), 1.0)
 		var pull := Traffic.ACCEL * d.accel_factor * (1.0 - ratio * ratio * ratio * ratio)
@@ -971,7 +1113,7 @@ class LaneMoves:
 			if o == ignore or o.move_edge != e:
 				continue
 			var s := o.move_span
-			if o.move_state == Move.RECOVER:
+			if o.move_state == Move.DISPLACED:
 				var half := o.length * 0.5 + BODY
 				s = Vector2(o.s - half, o.s + half)
 			if s.x <= span.y and s.y >= span.x and lanes_conflict(o, from, to):
@@ -979,7 +1121,7 @@ class LaneMoves:
 		return true
 
 	func lanes_conflict(o: Traffic.Driver, from: int, to: int) -> bool:
-		var a := o.move_from_lane if o.move_source_held else o.move_to_lane
+		var a := o.move_from_lane if o.move_source_held or o.move_state == Move.RECOVER else o.move_to_lane
 		return mini(a, o.move_to_lane) <= maxi(from, to) and maxi(a, o.move_to_lane) >= mini(from, to)
 
 	## A follower in the other lane sees a body as soon as it overlaps that lane,
@@ -992,7 +1134,7 @@ class LaneMoves:
 		var off := graph.lane_offset(e, lane)
 		for i in owner_count:
 			var o := owners[i]
-			if o == d or o.move_edge != e or o.reg == lane_id or o.move_state == Move.SIGNAL or o.s <= d.ls:
+			if o == d or o.move_edge != e or o.reg == lane_id or o.move_state < Move.CROSS or o.s <= d.ls:
 				continue
 			if o.move_side.x >= off + graph.e_lw[e] * 0.5 or o.move_side.y <= off - graph.e_lw[e] * 0.5:
 				continue
@@ -1010,27 +1152,163 @@ class LaneMoves:
 		d.move_side = Vector2(d.off - half, d.off + half)
 		var mid := (d.move_from_off + d.move_to_off) * 0.5
 		var right := d.move_to_off > d.move_from_off
-		if d.move_state == Move.MOVING:
+		if d.move_state < Move.DISPLACED:
 			d.move_source_held = d.move_side.x < mid if right else d.move_side.y > mid
-			if d.off == d.off_target and not d.move_source_held:
-				# Siren and stop orders may require another adjacent step to the kerb.
-				var cooldown := float(MOVE_COOLDOWN[d.temperament]) if d.move_reason == MoveReason.BLOCKED else TAIL
-				d.move_retry = traffic.graph.clock + cooldown
-				_drop(d)
-		elif d.move_state == Move.RECOVER and d.off == d.off_target and d.daze <= 0.0:
+			if d.move_state == Move.SETTLE:
+				if d.lane == d.move_from_lane:
+					var boundary := traffic.graph.e_lw[d.edge] * 0.5
+					if d.move_side.x < d.move_from_off - boundary or d.move_side.y > d.move_from_off + boundary:
+						return
+				elif d.move_source_held:
+					return
+				if d.lane == d.move_from_lane:
+					_cancel(traffic, d)
+				else:
+					var cooldown := float(MOVE_COOLDOWN[d.temperament]) if d.move_reason <= MoveReason.OBSTACLE else TAIL
+					d.move_retry = traffic.graph.clock + cooldown
+					d.move_obstacle_at = INF
+					_drop(d)
+		elif d.off == d.off_target and d.daze <= 0.0:
 			var offset := traffic.graph.lane_offset(d.edge, d.lane)
 			var edge := traffic.graph.e_lw[d.edge] * 0.5
 			if d.move_side.x >= offset - edge and d.move_side.y <= offset + edge:
 				_drop(d)
 
+	## Keep the longitudinal advance inside the reserved space. A bypass holds
+	## room in front of its obstacle during the signal so there is a steering arc left.
+	func advance(traffic: Traffic, d: Traffic.Driver, step: float, dt: float) -> float:
+		var limit := d.move_span.y - _nose(d)
+		if d.move_state == Move.SIGNAL_AND_CHECK:
+			limit = minf(limit, d.move_obstacle_at - APPROACH_GAP)
+			return minf(step, maxf(0.0, limit - d.s))
+		if d.move_state == Move.COMMIT:
+			d.move_state = Move.CROSS
+			d.off_target = d.move_to_off
+		if d.move_state == Move.SETTLE:
+			return minf(step, maxf(0.0, limit - d.s))
+		if d.move_state == Move.CROSS and d.next_edge != d.move_next_edge:
+			if d.next_edge >= 0 and not traffic.graph.lane_allows(d.edge, d.move_to_lane, d.next_edge):
+				_offer_return(traffic, d)
+				return 0.0
+			d.move_next_edge = d.next_edge
+		if step <= 0.0:
+			return 0.0
+		var remaining := 1.0 - d.move_progress
+		var timed := minf(minf(dt, 0.10) / d.move_duration, remaining)
+		var along := minf(step, maxf(0.0, limit - d.s) * timed / remaining)
+		var progress := minf(1.0, d.move_progress + minf(timed, along / maxf(8.0, d.move_distance)))
+		var off := lerpf(d.move_curve_from, d.off_target, quintic(progress))
+		var span := Vector2(d.s - _nose(d), d.s + along + _nose(d))
+		var legal := _legal(traffic.graph, d, d.move_from_lane, d.move_to_lane, span)
+		if not legal or not _immediate_clear(traffic, d, along, off, dt):
+			if legal and d.move_state == Move.CROSS:
+				_offer_return(traffic, d)
+			return 0.0
+		if d.move_progress == 0.0 and progress > 0.0 and d.move_state == Move.CROSS and traffic.census_move_start.is_valid():
+			traffic.census_move_start.call(d)
+		d.move_progress = progress
+		if traffic.census_move_step.is_valid():
+			traffic.census_move_step.call(d, along, off)
+		d.off = off
+		var centre := (d.move_from_off + d.move_to_off) * 0.5
+		var target := d.move_to_lane if (d.off >= centre) == (d.move_to_off > d.move_from_off) else d.move_from_lane
+		if d.lane != target:
+			traffic._commit_lane(d, target, d.move_reason == MoveReason.SIREN)
+		if progress >= 1.0:
+			d.move_state = Move.SETTLE
+		return along
+
+	## Only a physical hazard during CROSS can trigger a return. Verify the full
+	## arc back to the source before releasing any forward motion on that arc.
+	func _offer_return(traffic: Traffic, d: Traffic.Driver) -> void:
+		var width := absf(d.off - d.move_from_off)
+		if width == 0.0:
+			_cancel(traffic, d)
+			d.off_target = d.move_from_off
+			return
+		var g := traffic.graph
+		var duration := _duration(d, width)
+		var span := _span(g, d, 0.0, duration, 0.0)
+		if not _legal(g, d, d.move_to_lane, d.move_from_lane, span) \
+				or not claims_clear(d.edge, d.move_to_lane, d.move_from_lane, span, d) \
+				or _target_room(traffic, d, d.move_from_lane, duration, span.y - _nose(d)) <= 0.0 \
+				or not non_lane_clear(traffic, d, d.move_from_off, 0.0, duration, duration, true, span.y - _nose(d), false):
+			return
+		d.move_span = span
+		d.move_state = Move.RECOVER
+		d.move_curve_from = d.off
+		d.off_target = d.move_from_off
+		d.move_duration = duration
+		d.move_progress = 0.0
+		d.move_distance = 0.0
+		d.indicator = Traffic.Indicator.OFF
+
+	## The committed step uses the actual station and offset delta, including
+	## actors already crossing out of either lane. A blocked step advances neither axis.
+	func _immediate_clear(traffic: Traffic, d: Traffic.Driver, along: float, off: float, dt: float) -> bool:
+		var g := traffic.graph
+		var axis := g.direction(d.edge, d.s)
+		var at := g.point_at(d.edge, d.s + along, off)
+		var delta := at - Vector2(d.pos.x, d.pos.z)
+		if traffic.player_on_road:
+			var heading := Vector2(-sin(traffic.player_yaw), -cos(traffic.player_yaw))
+			if _step_hits(d, axis, delta, dt, traffic.player_pos, traffic.player_vel, heading,
+					Vector2(Traffic.PLAYER_LONG, Traffic.PLAYER_WIDE) * 0.5):
+				return false
+		for i in _near_count:
+			var slot := _near_slots[i]
+			if _near_driver[slot] != d and _step_hits(d, axis, delta, dt, _near_at[slot], _near_velocity[slot],
+					_near_axis[slot], _near_half[slot]):
+				return false
+		var base := g.e_lane0[d.edge]
+		for lane in range(mini(d.move_from_lane, d.move_to_lane), maxi(d.move_from_lane, d.move_to_lane) + 1):
+			for o: Traffic.Driver in traffic._lane_cars[base + lane]:
+				if o != d and o.near_occupant < 0 and _step_hits_driver(d, o, axis, delta, dt):
+					return false
+		var reverse := g.e_reverse[d.edge]
+		if reverse >= 0 and mini(d.move_from_lane, d.move_to_lane) == 0:
+			for o: Traffic.Driver in traffic._lane_cars[g.e_lane0[reverse]]:
+				if _step_hits_driver(d, o, axis, delta, dt):
+					return false
+		for o in traffic.brake_lane_movers:
+			if o != d and o.edge == d.edge and (o.lane < mini(d.move_from_lane, d.move_to_lane) \
+					or o.lane > maxi(d.move_from_lane, d.move_to_lane)) and _step_hits_driver(d, o, axis, delta, dt):
+				return false
+		for o in traffic._racers_out:
+			if o != d and _step_hits_driver(d, o, axis, delta, dt):
+				return false
+		return true
+
+	static func _step_hits_driver(d: Traffic.Driver, o: Traffic.Driver, axis: Vector2, delta: Vector2, dt: float) -> bool:
+		if o.ghost or absf(o.pos.y - d.pos.y) > Traffic.BODY_LEVEL_GAP:
+			return false
+		var fwd := Vector2(-sin(o.yaw), -cos(o.yaw))
+		var speed := -o.back_v if o.back_v > 0.0 else o.v
+		var velocity := Vector3(fwd.x, 0.0, fwd.y) * speed + Vector3(-fwd.y, 0.0, fwd.x) * o.slide
+		return _step_hits(d, axis, delta, dt, o.pos, velocity, fwd, Vector2(o.length, o.size.x) * 0.5)
+
+	static func _step_hits(d: Traffic.Driver, axis: Vector2, delta: Vector2, dt: float,
+			at: Vector3, velocity: Vector3, heading: Vector2, half: Vector2) -> bool:
+		if absf(at.y - d.pos.y) > Traffic.BODY_LEVEL_GAP + absf(velocity.y) * dt:
+			return false
+		var rel := Vector2(at.x - d.pos.x, at.z - d.pos.z)
+		var travel := Vector2(velocity.x, velocity.z) * dt - delta
+		var reach := d.length * 0.5 + half.length() + travel.length() + BODY
+		if rel.length_squared() > reach * reach:
+			return false
+		var box := Vector2(d.length * 0.5 + d.size.x * 0.5 * sin(YAW),
+				d.size.x * 0.5 + d.length * 0.5 * sin(YAW))
+		return _overlap_time(rel, travel, axis, heading, box, half, 0.0, 0.0) < INF
+
 	## Non-lane bodies provide their own pose, size and velocity. A continuous SAT
 	## sweep in each time slice catches actors that cross it completely between frames.
 	func non_lane_clear(traffic: Traffic, d: Traffic.Driver, to: float, lead: float, duration: float,
-			horizon: float, include_player := true) -> bool:
+			horizon: float, include_player := true, front := INF, source_can_brake := true) -> bool:
 		if include_player and traffic.player_on_road:
 			var axis := Vector2(-sin(traffic.player_yaw), -cos(traffic.player_yaw))
 			var half := Vector2(Traffic.PLAYER_LONG, Traffic.PLAYER_WIDE) * 0.5
-			if _crosses(traffic.graph, d, to, lead, duration, horizon, traffic.player_pos, traffic.player_vel, axis, half, true):
+			if _crosses(traffic.graph, d, to, lead, duration, horizon, traffic.player_pos, traffic.player_vel,
+					axis, half, source_can_brake, front):
 				return false
 		for i in _near_count:
 			var slot := _near_slots[i]
@@ -1038,19 +1316,21 @@ class LaneMoves:
 			if actor == d:
 				continue
 			var source := d.reg
-			if d.move_state == Move.MOVING and d.move_source_held:
+			if d.move_state >= Move.CROSS and d.move_state < Move.DISPLACED and d.move_source_held:
 				source = traffic.graph.e_lane0[d.edge] + d.move_from_lane
 			if _crosses(traffic.graph, d, to, lead, duration, horizon, _near_at[slot], _near_velocity[slot],
-					_near_axis[slot], _near_half[slot], actor != null and actor.reg == source):
+					_near_axis[slot], _near_half[slot], source_can_brake and actor != null and actor.reg == source, front):
 				return false
 		return true
 
 	func _crosses(graph: LaneGraph, d: Traffic.Driver, to: float, lead: float, duration: float, horizon: float,
-			at: Vector3, velocity: Vector3, axis: Vector2, half: Vector2, source_lead: bool) -> bool:
-		var reach := _max_travel(d, horizon) + velocity.length() * horizon + d.length + half.length() + 6.0
+			at: Vector3, velocity: Vector3, axis: Vector2, half: Vector2, source_lead: bool, front: float) -> bool:
+		var reach := minf(front - d.s, _max_travel(d, horizon)) + velocity.length() * horizon + d.length + half.length() + 6.0
 		if Vector2(at.x - d.pos.x, at.z - d.pos.z).length_squared() > reach * reach:
 			return false
 		var e := d.edge
+		var last_s := minf(front, graph.e_s1[e])
+		var smooth := front < INF
 		var park_limit := INF
 		var side_clear := INF
 		var toward := signf(to - d.off)
@@ -1066,7 +1346,8 @@ class LaneMoves:
 			var boundary := toward * (graph.lane_offset(e, d.lane) - d.off) + graph.e_lw[e] * 0.5
 			if toward != 0.0 and other_side + SIDE < boundary:
 				return false
-			if s > d.s:
+			if s > d.s and (not smooth \
+					or absf(forward.cross(rel) + d.off - graph.lane_offset(e, d.lane)) < graph.e_lw[e] * 0.5):
 				# The existing source-lane gap solver brakes for this blocker. Model
 				# that stop until the lateral part of the sweep has cleared its side.
 				var nose := absf(forward.dot(axis)) * half.x + absf(forward.cross(axis)) * half.y
@@ -1077,9 +1358,13 @@ class LaneMoves:
 		while t < horizon:
 			var next := minf(t + SLICE, horizon)
 			var lo := d.s + _min_travel(d, t)
-			var hi := minf(graph.e_s1[e], d.s + _max_travel(d, next))
-			var off0 := lerpf(d.off, to, clampf((t - lead) / maxf(duration, 0.001), 0.0, 1.0))
-			var off1 := lerpf(d.off, to, clampf((next - lead) / maxf(duration, 0.001), 0.0, 1.0))
+			var hi := minf(last_s, d.s + _max_travel(d, next))
+			if smooth:
+				lo = minf(lo, hi)
+			var u0 := clampf((t - lead) / maxf(duration, 0.001), 0.0, 1.0)
+			var u1 := clampf((next - lead) / maxf(duration, 0.001), 0.0, 1.0)
+			var off0 := lerpf(d.off, to, quintic(u0) if smooth else u0)
+			var off1 := lerpf(d.off, to, quintic(u1) if smooth else u1)
 			if (off0 - d.off) * toward < side_clear:
 				hi = minf(hi, park_limit)
 				lo = minf(lo, hi)

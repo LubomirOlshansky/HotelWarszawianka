@@ -49,8 +49,8 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
 | Street measurement | Owner and interface |
 | --- | --- |
 | `street_exposure.gd` | Debug registry owned by `dev_harness.gd`. Crash scenes, road life, city life, pedestrians, crowds, packs and police report their own lifecycle transitions. The report polls physical actions at up to 5 Hz against the HUD-inset camera view and road level. Dialogue exposure follows the bubble owner’s displayed layout. See [the street plan](../design/chases-and-living-street.md). |
-| `traffic_census.gd` | [T0 minute census](#t0-census) owned by `dev_harness.gd`. Samples the traffic view at 2 Hz and records lane commits and horn requests from their owners. |
-| `traffic_manners.gd` | Town driver profiles, headway and obstruction episodes. Static rules called by `traffic.gd` at spawn, relocation and after the driving gaps are known. |
+| `traffic_census.gd` | [T0 minute census](#t0-census) owned by `dev_harness.gd`. Samples the traffic view at 2 Hz and records manoeuvre starts, lateral steps, lane commits and horn requests from their owners. |
+| `traffic_manners.gd` | Town driver profiles, headway, obstruction episodes and lateral manoeuvres. Traffic supplies the lane cursor, driving gaps and reservation hooks. |
 
 ## 2. Traffic (`traffic.gd`, `lane_graph.gd`)
 
@@ -89,7 +89,7 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
   connector. Zebra and cycle-crossing intervals include 5 m of clearance on either side.
   `next_restriction` returns distance and type, `merge_target` returns a landing lane or `-1`,
   and `opposing_interval` returns the verified span or `(-1, -1)`. The town-driver seam uses
-  the adjacent-lane rules when admitting a reservation.
+  the adjacent-lane rules for the signal, full crossing and any return arc.
 
 ## 2a. The seam inside traffic.gd
 
@@ -114,7 +114,8 @@ shares +0.25 ms mean and +0.75 ms p95 on iPhone 11. Indicators use the existing 
 | S5a temperament | Eligible ambient drivers roll a profile on a dedicated RNG. The profile sets their desired pace, headway and obstruction timing. Teleport keeps the profile and starts a fresh episode with a new generation. Street races use the original town pace and driving policy through their lead-in and finish. |
 | S5b predictive brake | The lane look supplies the physical leader and bumper gap. The crossing look sweeps the lane or connector against nearby traffic and the player's pose. TTC can cap acceleration at −5 or −8 m/s² before integration. The resulting brake state drives the brake bit and visual nose dip. |
 | S5c1 reservation and indicator | Existing civilian callers submit adjacent-lane intentions. Before the next drive step, traffic resolves them against a common snapshot, giving existing owners precedence and sorting new requests by reason, waiting time and generation. A cold S5m edge defers the request. The helper warms at most one queued edge around the player per frame. |
-| S5c2 and S5c3 | Future phases can use the same reservation for discretionary adjacent passes and their return, and count a pass when the tail clears its tracked lead. |
+| S5c2 smooth movement | Follow → Prepare → Signal and check → Commit → Cross → Settle. Existing civilian requests and S5m lane reductions use this state machine. A quintic curve sets the offset. Kind, temperament and width bound lateral speed, and the low-speed bypass uses travelled metres. |
+| S5c3 | Discretionary passes of slow leads can reuse the reservation and count a pass when the tail clears its tracked lead. |
 | S5d | Future phases can extend town clearance to a verified opposing corridor and add back-up and flash decisions. |
 
 `LaneMoves` keeps an edge-local longitudinal claim for each signal and a physical lateral interval
@@ -124,12 +125,18 @@ unpark or removal. The player's live oriented footprint goes through the same sw
 can keep its own lane policy, register its footprint with `add_near_occupant`, update it before the
 traffic step, read `lateral_occupancy_clear`, and release its handle when removed.
 
-The target gap is checked during signalling and again as the driver starts to cross. The centre
-crossing changes `d.reg` and the connector. Followers in the source lane still see the tail until
-it clears. A shove cancels the claim and keeps the displaced body visible to clearance during
-recovery. A relocation, park or release removes the claim before the driver slot can be reused.
-`lane_free` and spawns include the shared claim. Temporary lane state never adds a second primary
-registration.
+The signal holds the target gap while the driver rechecks the follower, road restrictions and
+off-rail footprints. The planned sweep includes signal travel, the crossing and the full vehicle
+footprint, with 6 m of extra room at either end of the junction connector. A rolling driver
+can reserve a bypass on sight of a stationary obstacle and holds room to steer forward while it signals.
+A pre-commit rejection clears the indicator and delays the next attempt.
+
+Each committed step sweeps the actual forward and lateral delta. The driver holds its corridor
+when clearance is lost and attempts a return only with a clear, legal sweep to the original lane.
+The centre crossing changes `d.reg` and rebinds the selected connector. Followers in the source lane
+still see the tail until it clears. A shove releases the target gap and keeps the displaced body
+visible to clearance. Relocation, parking and release remove the claim before the slot can be reused.
+`lane_free` and spawns include the shared claim. The driver has one primary registration throughout.
 
 ## 3. Racers (`rivals.gd`, design in docs/design/race-ai.md, tuning in docs/design/race-ai-tuning.md)
 

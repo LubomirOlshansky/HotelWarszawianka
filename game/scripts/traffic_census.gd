@@ -27,6 +27,10 @@ var _held_trams: Dictionary[Trams.Tram, bool] = {}
 var _lane_changes := 0
 var _siren_lane_changes := 0
 var _box_changes := 0
+var _move_starts := 0
+var _signal_leads := PackedFloat32Array()
+var _junction_moves: Dictionary[int, float] = {}
+var _stationary_slides: Dictionary[int, float] = {}
 var _horns := 0
 var _horns_by_reason: Dictionary[int, Vector3i] = {}
 var _walkers_on_road := 0
@@ -79,6 +83,27 @@ func lane_changed(d: Traffic.Driver, siren: bool) -> void:
 		_box_changes += 1
 
 
+## Observe the first actual lateral step, including moves that never cross the centreline.
+func move_started(d: Traffic.Driver) -> void:
+	if not _in_view(d.pos, d.size.y):
+		return
+	_move_starts += 1
+	var lead := _traffic.graph.clock - d.move_signalled_at
+	if lead > EPS and d.indicator != Traffic.Indicator.OFF:
+		_signal_leads.append(lead)
+
+
+## Measure actual lateral travel. One manoeuvre can contribute at most once per window.
+func move_step(d: Traffic.Driver, along: float, off: float) -> void:
+	if absf(off - d.off) <= EPS or not _in_view(d.pos, d.size.y):
+		return
+	if along <= EPS:
+		_stationary_slides[d.generation] = d.move_signalled_at
+	var half := Manners.LaneMoves._nose(d)
+	if d.in_conn or Manners.LaneMoves.in_junction(_traffic.graph, d.edge, Vector2(d.s - half, d.s + along + half)):
+		_junction_moves[d.generation] = d.move_signalled_at
+
+
 ## Count protected sweeps at admission even if the driver later cancels its move.
 func reservation_accepted(d: Traffic.Driver) -> void:
 	if not _traffic._lane_moves.claims_clear(d.move_edge, d.move_from_lane, d.move_to_lane, d.move_span, d):
@@ -128,19 +153,19 @@ func _sample() -> void:
 	for i in moves.owner_count:
 		var d := moves.owners[i]
 		if not d.active or d.parked or d.in_conn or d.move_generation != d.generation \
-				or d.move_edge != d.edge or d.move_reservation != i or d.move_state == Manners.Move.IDLE \
+				or d.move_edge != d.edge or d.move_reservation != i or d.move_state < Manners.Move.SIGNAL_AND_CHECK \
 				or d.reg != graph.e_lane0[d.edge] + d.lane or not _traffic._lane_cars[d.reg].has(d):
 			_stale_reservations += 1
-		if d.move_state != Manners.Move.MOVING:
+		if d.move_state != Manners.Move.CROSS:
 			continue
 		for j in range(i + 1, moves.owner_count):
 			var o := moves.owners[j]
-			if o.move_state == Manners.Move.MOVING and o.move_edge == d.move_edge \
+			if o.move_state == Manners.Move.CROSS and o.move_edge == d.move_edge \
 					and d.move_span.x <= o.move_span.y and d.move_span.y >= o.move_span.x \
 					and moves.lanes_conflict(o, d.move_from_lane if d.move_source_held else d.move_to_lane, d.move_to_lane):
 				_conflicting_gaps += 1
 	for d in _traffic.drivers():
-		if d.move_state != Manners.Move.IDLE and (d.move_reservation < 0 or d.move_reservation >= moves.owner_count \
+		if d.move_state >= Manners.Move.SIGNAL_AND_CHECK and (d.move_reservation < 0 or d.move_reservation >= moves.owner_count \
 				or moves.owners[d.move_reservation] != d):
 			_stale_reservations += 1
 		if _traffic._race_traffic_owner == null and _brake_visible(d):
@@ -180,6 +205,8 @@ func _sample_walkers(graph: LaneGraph) -> void:
 
 func _emit_window(seconds: float) -> void:
 	_speed.sort()
+	_signal_leads.sort()
+	var signals := _signal_leads.size()
 	var n := _speed.size()
 	var car_minutes := n * SAMPLE_SECONDS / 60.0
 	var brake_minutes := _brake_samples * SAMPLE_SECONDS / 60.0
@@ -202,6 +229,11 @@ func _emit_window(seconds: float) -> void:
 		"hard_brakes_per_car_minute": _hard_brakes / brake_minutes if brake_minutes > 0.0 else null,
 		"speed_ratio": {"p10": _percentile(0.1), "p50": _percentile(0.5), "p90": _percentile(0.9)},
 		"lane_changes": _lane_changes, "siren_lane_changes": _siren_lane_changes,
+		"ordinary_move_starts": _move_starts, "signalled_ordinary_moves": signals,
+		"signalled_ordinary_share": float(signals) / _move_starts if _move_starts > 0 else null,
+		"signal_lead_median_s": (_signal_leads[(signals - 1) >> 1] + _signal_leads[signals >> 1]) * 0.5 if signals > 0 else null,
+		"junction_box_lateral_moves": _junction_moves.size(),
+		"stationary_sideways_slides": _stationary_slides.size(),
 		"multiple_owners_of_one_gap": _conflicting_gaps,
 		"stale_reservations": _stale_reservations + _traffic._lane_moves.stale_records - _stale_at_start,
 		"route_rerolls_from_lane_change": _traffic.route_rerolls_from_lane_change - _route_rerolls_at_start,
@@ -233,6 +265,10 @@ func _emit_window(seconds: float) -> void:
 	_route_rerolls_at_start = _traffic.route_rerolls_from_lane_change
 	_siren_lane_changes = 0
 	_box_changes = 0
+	_move_starts = 0
+	_signal_leads.clear()
+	_junction_moves.clear()
+	_stationary_slides.clear()
 	_horns = 0
 	_horns_by_reason.clear()
 	_walkers_on_road = 0

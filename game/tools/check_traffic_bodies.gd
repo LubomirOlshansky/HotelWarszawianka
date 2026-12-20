@@ -630,7 +630,7 @@ func _check_census(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 	census.horn(d.pos, Sfx.HornReason.BUMP, true, true)
 	traffic._change_lane(d, 1000.0)
 	traffic._lane_moves.step(traffic)
-	if d.move_state != Manners.Move.IDLE:
+	if d.move_state != Manners.Move.FOLLOW:
 		problems.append("traffic census: a request with impossible room was accepted")
 	d.move_retry = 0.0
 	traffic._change_lane(d, 12.0)
@@ -1889,7 +1889,7 @@ func _check_lane_reservations(map: Node3D, cam: Camera3D) -> void:
 		for d: Traffic.Driver in ([b, a] if reverse else [a, b]):
 			traffic._change_lane_to(d, 1, Manners.MoveReason.BLOCKED)
 		moves.step(traffic)
-		if a.move_state != Manners.Move.SIGNAL or b.move_state != Manners.Move.IDLE or moves.owner_count != 1:
+		if a.move_state != Manners.Move.SIGNAL_AND_CHECK or b.move_state != Manners.Move.FOLLOW or moves.owner_count != 1:
 			problems.append("reservations: opposing requests did not give the middle gap to the same generation")
 		if a.indicator != Traffic.Indicator.RIGHT or traffic.lane_free(0, 1, 63.0, 67.0, 0.0) \
 				or not traffic.lane_free(0, 1, 210.0, 215.0, 0.0) or a.lane != 0:
@@ -1913,30 +1913,30 @@ func _check_lane_reservations(map: Node3D, cam: Camera3D) -> void:
 	traffic.teleport(a, 0, 0, 70.0)
 	traffic._change_lane_to(a, 1, Manners.MoveReason.BLOCKED)
 	moves.step(traffic)
-	if a.move_state != Manners.Move.SIGNAL or b.near_occupant >= 0:
+	if a.move_state != Manners.Move.SIGNAL_AND_CHECK or b.near_occupant >= 0:
 		problems.append("reservations: a clear gap was refused or unpark kept the parked footprint")
 	b.v = 16.0
 	traffic.graph.clock += 0.20
 	moves.step(traffic)
-	if a.move_state != Manners.Move.IDLE or a.indicator != Traffic.Indicator.OFF:
+	if a.move_state != Manners.Move.FOLLOW or a.indicator != Traffic.Indicator.OFF:
 		problems.append("reservations: an accelerating target follower did not cancel signalling")
 	traffic.teleport(a, 0, 0, 70.0)
 	traffic.teleport(b, 0, 1, 70.0)
-	traffic._change_lane_to(a, 1)  # a siren yield starts crossing on the admission frame
+	traffic._change_lane_to(a, 1)  # a siren yield also reserves and signals first
 	moves.step(traffic)
-	if a.move_state != Manners.Move.IDLE:
+	if a.move_state != Manners.Move.FOLLOW:
 		problems.append("reservations: a siren yield started into an occupied target")
 	# The same follower has now gone past. Its old presence must not poison the gap.
 	traffic.teleport(b, 0, 1, 101.0)
 	traffic.teleport(a, 0, 0, 70.0)
 	traffic._change_lane_to(a, 1, Manners.MoveReason.BLOCKED)
 	moves.step(traffic)
-	if a.move_state != Manners.Move.SIGNAL:
+	if a.move_state != Manners.Move.SIGNAL_AND_CHECK:
 		problems.append("reservations: the passed car could not reserve the lane after the other car cleared")
 	traffic.player_pos = Vector3(71.0, 0.0, g.lane_offset(0, 1))
 	traffic.player_yaw = -PI * 0.5
 	moves.step(traffic)
-	if a.move_state != Manners.Move.IDLE or a.lane != 0:
+	if a.move_state != Manners.Move.FOLLOW or a.lane != 0:
 		problems.append("reservations: the player's oriented footprint entering the target did not cancel signalling")
 	traffic.remove(b)
 	traffic.player_pos = focus + Vector3(0.0, 0.0, 19.0)
@@ -1949,26 +1949,26 @@ func _check_lane_reservations(map: Node3D, cam: Camera3D) -> void:
 	traffic._change_lane_to(a, 1)
 	traffic._change_lane_to(right, 1)
 	moves.step(traffic)
-	if a.move_state != Manners.Move.IDLE or right.move_state != Manners.Move.IDLE:
+	if a.move_state != Manners.Move.FOLLOW or right.move_state != Manners.Move.FOLLOW:
 		problems.append("reservations: a narrow actor crossing between sweep samples was missed")
 	traffic.remove_near_occupant(bike)
 	traffic.remove(right)
 	traffic.teleport(a, 0, 0, 104.0)
 	traffic._change_lane_to(a, 1)
 	moves.step(traffic)
-	if a.move_state != Manners.Move.IDLE:
+	if a.move_state != Manners.Move.FOLLOW:
 		problems.append("reservations: a stop-line interval was reserved")
 	# A car already at its desired pace has room to cross before the line. A
 	# constant 3 m/s² forecast covered the line and rejected this viable bypass.
-	traffic.teleport(a, 0, 0, 80.0)
+	traffic.teleport(a, 0, 0, 72.0)
 	a.v = 8.0
 	a.speed_factor = a.v / g.e_speed[0]
 	traffic._change_lane_to(a, 1, Manners.MoveReason.BLOCKED)
 	moves.step(traffic)
 	var line := a.s + g.next_restriction(0, 0, a.s).x
-	if a.move_state != Manners.Move.SIGNAL or a.move_span.y >= line:
+	if a.move_state != Manners.Move.SIGNAL_AND_CHECK or a.move_span.y >= line:
 		problems.append("reservations: the at-pace bypass before the stop line was refused or reached the line")
-	for i in 180:
+	for i in 360:
 		traffic._process(1.0 / 60.0)
 		if a.move_reservation < 0:
 			break
@@ -1980,21 +1980,33 @@ func _check_lane_reservations(map: Node3D, cam: Camera3D) -> void:
 	traffic._bind_next_lane(a, 1)
 	traffic._change_lane_to(a, 1)
 	moves.step(traffic)
-	if a.move_state != Manners.Move.IDLE:
+	if a.move_state != Manners.Move.FOLLOW:
 		problems.append("reservations: a lane arrow incompatible with the chosen exit was accepted")
 	g._turn_codes.erase(0)
 	g.bus_mask[0] = 2
 	traffic.teleport(a, 0, 0, 70.0)
 	traffic._change_lane_to(a, 1)
 	moves.step(traffic)
-	if a.move_state != Manners.Move.IDLE:
+	if a.move_state != Manners.Move.FOLLOW:
 		problems.append("reservations: a car reserved a marked bus lane")
 	var bus := traffic.add_bus(0, 0, 70.0)
 	bus.visible = true
+	bus.v = 5.0
+	bus.v_cap = 5.0
 	traffic._change_lane_to(bus, 1, Manners.MoveReason.BUS_STOP)
 	moves.step(traffic)
-	if bus.move_state != Manners.Move.SIGNAL:
+	if bus.move_state != Manners.Move.SIGNAL_AND_CHECK:
 		problems.append("reservations: a bus could not reserve its marked lane")
+	for i in 180:
+		traffic._process(1.0 / 60.0)
+		if bus.move_progress > 0.10:
+			break
+	if bus.move_state != Manners.Move.CROSS or bus.lane != 0:
+		problems.append("reservations: bus release fixture did not reach the first half of its arc")
+	var kerb := bus.off_target
+	traffic.let_go(bus)
+	if bus.off_target != kerb or bus.move_state != Manners.Move.CROSS:
+		problems.append("reservations: releasing a bus order reversed its committed steering")
 	traffic.remove(bus)
 	g.bus_mask[0] = 0
 
@@ -2008,17 +2020,20 @@ func _check_lane_reservations(map: Node3D, cam: Camera3D) -> void:
 	traffic._change_lane_to(a, 1, Manners.MoveReason.BLOCKED)
 	moves.step(traffic)
 	var saw_tail := false
+	var follower := Traffic.Driver.new()
+	follower.edge = 0
+	follower.lane = 0
 	var bad_registration := false
-	for i in 180:
+	for i in 360:
 		traffic._process(1.0 / 60.0)
 		if a.reg != g.e_lane0[0] + a.lane or not traffic._lane_cars[a.reg].has(a) \
 				or traffic._lane_cars[g.e_lane0[0] + (1 - a.lane)].has(a):
 			bad_registration = true
 		if a.lane == 1 and a.move_source_held:
 			saw_tail = saw_tail or not traffic.lane_free(0, 0, a.s, a.s, 0.1)
-		if a.lane == 1 and a.move_state == Manners.Move.IDLE:
+		if a.lane == 1 and a.move_state == Manners.Move.FOLLOW:
 			break
-	if bad_registration or not saw_tail or a.lane != 1 or a.move_state != Manners.Move.IDLE \
+	if bad_registration or not saw_tail or a.lane != 1 or a.move_state != Manners.Move.FOLLOW \
 			or not traffic.lane_free(0, 0, a.s, a.s, 0.1):
 		problems.append("reservations: centre crossing or keeping and releasing the old lane's tail was incorrect")
 	if a.next_edge != 2 or a.finish != 3 or not a.run_red or a.wrong_edge != 0 \
@@ -2028,7 +2043,11 @@ func _check_lane_reservations(map: Node3D, cam: Camera3D) -> void:
 	traffic.teleport(a, 0, 0, 70.0)
 	traffic._change_lane_to(a, 1)
 	moves.step(traffic)
-	if a.move_state != Manners.Move.MOVING:
+	for i in 100:
+		traffic._process(1.0 / 60.0)
+		if a.move_state == Manners.Move.CROSS:
+			break
+	if a.move_state != Manners.Move.CROSS:
 		problems.append("reservations: release fixture failed to start a move")
 	var generation := a.generation
 	a.persistent = false
@@ -2037,6 +2056,146 @@ func _check_lane_reservations(map: Node3D, cam: Camera3D) -> void:
 	if reuse != a or reuse.generation == generation or reuse.move_reservation >= 0 \
 			or reuse.indicator != Traffic.Indicator.OFF or moves.owner_count != 0:
 		problems.append("reservations: a new generation inherited the released slot's move")
+	_check_smooth_move(traffic, reuse, focus)
+	traffic.queue_free()
+	await process_frame
+	await _check_smooth_merge(map, cam)
+
+
+## The actual town drive step observes lead time and trajectory on every update.
+func _check_smooth_move(traffic: Traffic, d: Traffic.Driver, focus: Vector3) -> void:
+	var g := traffic.graph
+	var moves := traffic._lane_moves
+	var dt := 1.0 / 60.0
+	traffic.player_pos = Vector3(212.0, 0.0, 19.0)
+	_edge_view(traffic, Vector3(212.0, 0.0, 0.0))
+	traffic.teleport(d, 0, 0, 209.0)
+	d.v = 10.0
+	traffic._change_lane_to(d, 1)
+	moves.step(traffic)
+	if d.move_state != Manners.Move.FOLLOW or d.indicator != Traffic.Indicator.OFF:
+		problems.append("smooth move: projected nose entered a junction approach")
+	traffic.player_pos = Vector3(10.0, 0.0, 19.0)
+	_edge_view(traffic, Vector3(10.0, 0.0, 0.0))
+	traffic.teleport(d, 0, 0, g.e_s0[0] + 5.0)
+	traffic._change_lane_to(d, 1)
+	moves.step(traffic)
+	if d.move_state != Manners.Move.FOLLOW or d.indicator != Traffic.Indicator.OFF:
+		problems.append("smooth move: the rear was still inside the departure buffer")
+
+	traffic.player_pos = focus + Vector3(0.0, 0.0, 19.0)
+	_edge_view(traffic, focus)
+	traffic.teleport(d, 0, 0, 43.0)
+	d.v = 5.0
+	d.v_cap = 5.0
+	traffic._change_lane_to(d, 1, Manners.MoveReason.BLOCKED)
+	moves.step(traffic)
+	var first_side := false
+	var paused := false
+	var protected := false
+	var first_lamp := g.clock if d.indicator != Traffic.Indicator.OFF else INF
+	for i in 360:
+		var s := d.s
+		var off := d.off
+		traffic._process(dt)
+		var lateral := absf(d.off - off)
+		if lateral > 0.000001:
+			if not first_side and (g.clock - first_lamp < Manners.SIGNAL_LEAD[d.temperament] - 0.001 \
+					or d.indicator == Traffic.Indicator.OFF):
+				problems.append("smooth move: lateral motion began before the signal lead")
+			first_side = true
+			if lateral > 2.6 * dt + 0.0001 or d.s <= s:
+				problems.append("smooth move: stationary slide or a step above the lateral speed cap")
+				break
+		if not paused and d.move_progress > 0.15:
+			paused = true
+			d.held = true
+			d.v = 0.0
+			off = d.off
+			s = d.s
+			for j in 5:
+				traffic._process(dt)
+			d.held = false
+			if d.off != off or d.s != s:
+				problems.append("smooth move: an already committed car continued sideways while held")
+		if not protected and d.move_progress > 0.25:
+			protected = true
+			var end := g.e_s1[0]
+			g.e_s1[0] = d.s + d.length * 0.5 + 6.0
+			off = d.off
+			traffic._process(dt)
+			g.e_s1[0] = end
+			if d.off != off:
+				problems.append("smooth move: an already committed car crossed a newly prohibited box")
+			var source_player := g.point_at(0, d.s + 8.0, d.move_from_off)
+			traffic.player_pos = Vector3(source_player.x, 0.0, source_player.y)
+			traffic.player_yaw = -PI * 0.5
+			moves._offer_return(traffic, d)
+			traffic.player_pos = focus + Vector3(0.0, 0.0, 19.0)
+			if d.move_state != Manners.Move.CROSS:
+				problems.append("smooth move: returning to the source treated the standing player as clear")
+		if d.move_state == Manners.Move.FOLLOW:
+			break
+	if not first_side or not paused or not protected or d.lane != 1 or d.move_state != Manners.Move.FOLLOW:
+		problems.append("smooth move: the stationary and box fixture did not finish after both cleared")
+
+	traffic.teleport(d, 0, 0, 43.0)
+	d.v = 5.0
+	traffic._change_lane_to(d, 1, Manners.MoveReason.BLOCKED)
+	moves.step(traffic)
+	for i in 180:
+		traffic._process(dt)
+		if d.move_progress > 0.47:
+			break
+	# Park the player's footprint just clear of the front of the crossing body.
+	# Keep it across the target while the driver brakes or finds a clear return.
+	var player_s := d.s + (d.length + Traffic.PLAYER_LONG) * 0.5 + 0.3
+	var player_off := g.lane_offset(0, 1)
+	var p := g.point_at(0, player_s, player_off)
+	traffic.player_pos = Vector3(p.x, 0.0, p.y)
+	traffic.player_yaw = -PI * 0.5
+	var clear := true
+	for i in 180:
+		traffic._process(dt)
+		if absf(d.s - player_s) < (d.length + Traffic.PLAYER_LONG) * 0.5 \
+				and absf(d.off - player_off) < (d.size.x + Traffic.PLAYER_WIDE) * 0.5:
+			clear = false
+			break
+	if not clear or d.s > player_s and d.lane == 1:
+		problems.append("smooth move: committed corridor advanced through the player's footprint")
+
+
+## An S5m lane ending feeds the same adjacent reservation while keeping its exit.
+func _check_smooth_merge(map: Node3D, cam: Camera3D) -> void:
+	var data := {"nodes": [0, 0, 200, 0, 400, 0], "scc": [1, 1, 1], "ctrl": [], "edges": [
+		{"a": 0, "b": 1, "p": [0, 0, 200, 0], "k": "secondary", "name": "Test", "n": 3,
+			"lw": 3.0, "o": 0.0, "s0": 2.0, "s1": 198.0, "v": 10.0},
+		{"a": 1, "b": 2, "p": [200, 0, 400, 0], "k": "secondary", "name": "Test", "n": 2,
+			"lw": 3.0, "o": 0.0, "s0": 2.0, "s1": 198.0, "v": 10.0},
+	]}
+	var g := LaneGraph.new(data, map, {"graph": data})
+	var traffic := Traffic.new()
+	root.add_child(traffic)
+	traffic.set_process(false)
+	traffic.set_physics_process(false)
+	await traffic.setup(g, map, cam, {})
+	traffic.spawning = false
+	traffic.player_pos = Vector3(155.0, 0.0, 18.0)
+	traffic.player_on_road = true
+	_edge_view(traffic, Vector3(155.0, 0.0, 0.0))
+	var d := _brake_driver(traffic, 137.0, 2)
+	d.v = 7.0
+	d.v_cap = 7.0
+	traffic._bind_next_lane(d, 1)
+	var saw_signal := false
+	for i in 360:
+		traffic._process(1.0 / 60.0)
+		saw_signal = saw_signal or (d.move_reason == Manners.MoveReason.MERGE \
+				and d.move_state == Manners.Move.SIGNAL_AND_CHECK and d.indicator == Traffic.Indicator.LEFT)
+		if d.lane == 1 and d.move_state == Manners.Move.FOLLOW:
+			break
+	if not saw_signal or d.edge != 0 or d.in_conn or d.lane != 1 or d.next_edge != 1 or d.next_lane != 1:
+		problems.append("smooth merge: the ending lane failed to signal and merge before its existing exit")
 	traffic.queue_free()
 	await process_frame
 
@@ -2647,11 +2806,13 @@ func _check_bump_recovery(traffic: Traffic) -> void:
 	traffic.graph.warm_road_rules(0)
 	traffic._change_lane_to(d, 0)
 	traffic._lane_moves.step(traffic)
-	for i in 60:
+	for i in 360:
+		traffic.graph.clock += 1.0 / 60.0
+		traffic._lane_moves.step(traffic)
 		traffic._drive(d, 1.0 / 60.0)
 		if d.lane == 0:
 			break
-	if d.lane != 0 or d.move_state != Manners.Move.MOVING or not d.move_source_held:
+	if d.lane != 0 or d.move_state != Manners.Move.CROSS or not d.move_source_held:
 		problems.append("bump: the reserved move did not reach centre crossing")
 	d.v = 7.0
 	traffic.player_pos = d.pos + Vector3(-4.0, 0.0, 0.0)
@@ -2667,16 +2828,17 @@ func _check_bump_recovery(traffic: Traffic) -> void:
 	var reaction := func(who: Traffic.Driver) -> void: requests.append(who.generation)
 	traffic.bumped_driver.connect(reaction)
 	var body := traffic._bodies[body_id]
+	var bump_clock := traffic.graph.clock
 	traffic.on_player_bump(body, Traffic.FULL_HIT)
 	var recover := d.nervous_stop_until
-	if d.move_state != Manners.Move.RECOVER or d.move_reservation < 0 or d.indicator != Traffic.Indicator.OFF:
+	if d.move_state != Manners.Move.DISPLACED or d.move_reservation < 0 or d.indicator != Traffic.Indicator.OFF:
 		problems.append("bump: a shove did not interrupt a committed move and retain the physical occupancy")
 	traffic.on_player_bump(body, Traffic.BRUSH_HIT)
 	traffic.on_player_bump(body, Traffic.FULL_HIT)
 	var b := d.slot * 16
 	traffic._write()
 	if not (int(traffic._buf[d.kind][b + 15]) & Traffic.INDICATOR_MASK) \
-			or not is_equal_approx(d.hazard_lamp_until - saved_clock, 2.5) \
+			or not is_equal_approx(d.hazard_lamp_until - bump_clock, 2.5) \
 			or d.daze < Traffic.DAZE or recover != d.nervous_stop_until \
 			or requests != [d.generation, d.generation, d.generation]:
 		problems.append("bump: hazard lamps, daze, capped recovery or existing bump signals failed")
