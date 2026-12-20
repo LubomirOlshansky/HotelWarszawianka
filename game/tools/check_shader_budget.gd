@@ -23,7 +23,8 @@ const UNSHADED_BUDGET := 320
 const BUDGETS := {"building.gdshader": 505}
 ## W4 of the walls look (docs/design/walls-true-to-life.md 6.4): panel.gdshader keeps well under the
 ## lit budget (the panels are the one light fence; a fence that fails to link draws nothing).
-const CAPS := {"panel.gdshader": 200}
+## Świętokrzyski's profile uses the branch freed by the membrane gain. Keep the 418 baseline.
+const CAPS := {"building.gdshader": 419, "panel.gdshader": 200}
 
 var _func := RegEx.create_from_string("(?m)^[a-z][A-Za-z0-9_]*\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\([^;{]*\\)\\s*\\{")
 var _flow := RegEx.create_from_string("\\bif\\s*\\(|\\bfor\\s*\\(|\\bwhile\\s*\\(|\\breturn\\b|\\?|&&|\\|\\|")

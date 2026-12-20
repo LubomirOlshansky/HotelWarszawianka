@@ -15,6 +15,7 @@ extends SceneTree
 ##   4. on wet roads the lamp pools blend smooth and dim (ADR-0029, ADR-0036); dry roads keep
 ##      the pixel bands; the land's lamp streaks are wet_streaks.gdshader's cards, which draw
 ##      nothing on a deck (A > 0) or water (R > 0), not the old light-map copy (ADR-0036).
+##   5. both Świętokrzyski stay fans fade toward the shaft, which is lit from deck level.
 ## Source only, no map, no renderer (CI quick).
 ## Prints `check_deck_surface: OK`, else what failed, and exits 0 / 1.
 ##   godot --headless --path game --script res://tools/check_deck_surface.gd
@@ -92,12 +93,37 @@ func _init() -> void:
 		_fail("ground.gdshader's wet pool dimming is gone or no longer depends on a streak standing there (ADR-0029, ADR-0036)")
 	if not night.contains("mix(sqrt(fall), mix(fall, sqrt(fall), 0.5) * 0.85, wet)"):
 		_fail("night.gdshaderinc's wet pool edge fell back to the dark curve (lighting review 2026-12-13)")
-	# 5. Most Świętokrzyski's stays are a soft floodlit membrane, not M_LAMP's 2.4 glow: that blew
-	# them into white-hot bars with a bloom halo (F's night reel, 2026-12-17).
-	var river := FileAccess.get_file_as_string("res://scripts/landmarks/river.gd")
-	if not river.contains("const SWIETO_STAY_MODE := M_MEMBRANE") or river.contains("SWIETO_STAY, false, M_LAMP"):
-		_fail("river.gd's Most Świętokrzyski stays glow as M_LAMP again (white-hot bars at night)")
+	_check_swieto_lighting()
 	_finish()
+
+
+## Keep the two cable fans on the graded membrane path and the shaft on its own stone profile.
+func _check_swieto_lighting() -> void:
+	var river := FileAccess.get_file_as_string("res://scripts/landmarks/river.gd")
+	var swieto := river.get_slice("func _build_swieto(", 1).get_slice("\n\n# ---", 0)
+	var west := swieto.get_slice("\tfor k in 12:\n", 1).get_slice("\tfor k in 9:\n", 0)
+	var east := swieto.get_slice("\tfor k in 9:\n", 1)
+	if not river.contains("const SWIETO_STAY_MODE := M_MEMBRANE + 0.75\n") or swieto.count("_beam(") != 2:
+		_fail("Świętokrzyski needs the graded membrane mode and two stay families")
+	for family: String in [west, east]:
+		if family.count("_beam(") != 1 or not family.contains("SWIETO_STAY, false, SWIETO_STAY_MODE, true)"):
+			_fail("Świętokrzyski's 12 west and 9 east stays must use profiled membrane beams (no M_LAMP)")
+	var kit := FileAccess.get_file_as_string("res://scripts/facade_kit.gd")
+	var beam := kit.get_slice("func _beam(", 1).get_slice("\n\n\n##", 0)
+	if not beam.contains("profiled := false") or not beam.contains("Vector2(-1, -2 if profiled else -1)") \
+			or not beam.contains("var uv_b := Vector2(-1, -1)") \
+			or not beam.contains("uv_a, uv_a, uv_b, -1.0, solid)") \
+			or not beam.contains("uv_a, uv_b, uv_b, -1.0, solid)"):
+		_fail("_beam must encode profiled stays from shaft UV (-1, -2) to deck UV (-1, -1)")
+	var building := FileAccess.get_file_as_string("res://shaders/building.gdshader")
+	var membrane := building.get_slice("mode == M_MEMBRANE) {", 1).get_slice("\n\t}\n", 0)
+	if not membrane.contains("clamp(-uv.y - 1.0, 0.0, 1.0)") or not membrane.contains("1.0 - smoothstep(0.0, 0.95, t)") \
+			or not membrane.contains("* gain, float(abs(param - 0.75) < 0.01)"):
+		_fail("building.gdshader's 0.75 membrane must fade from deck to shaft")
+	var shaft := swieto.get_slice("\t_g = deck\n", 1).get_slice("\t_g = ground\n", 0)
+	if not river.contains("const SWIETO_PYLON_MODE := M_STONE + 0.375\n") or swieto.contains("kit_flood(") \
+			or not shaft.contains("_mode = SWIETO_PYLON_MODE\n\t_frustum(") or not swieto.contains("\t_g = ground\n"):
+		_fail("Świętokrzyski's shaft must use deck-relative uplight (stone fraction 0.375)")
 
 
 func _fail(msg: String) -> void:

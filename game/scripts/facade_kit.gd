@@ -1046,7 +1046,9 @@ func _bays(ring: PackedVector2Array, h0: float, h1: float, step: float, w: float
 
 
 ## A square beam from a to b, `w` wide (masts, cables). Cables stay out of the roof grid.
-func _beam(a: Vector3, b: Vector3, w: float, col: Color, solid := true, mode := M_STONE) -> void:
+## `profiled` encodes the distance along a cable in UV.y, below the wall shading range.
+func _beam(a: Vector3, b: Vector3, w: float, col: Color, solid := true, mode := M_STONE,
+		profiled := false) -> void:
 	var z := (b - a).normalized()
 	var x := Vector3.UP.cross(z)
 	if x.length_squared() < 0.001:
@@ -1056,6 +1058,8 @@ func _beam(a: Vector3, b: Vector3, w: float, col: Color, solid := true, mode := 
 	var keep := _mode
 	_mode = mode
 	var corners := [x + y, -x + y, -x - y, x - y]
+	var uv_a := Vector2(-1, -2 if profiled else -1)
+	var uv_b := Vector2(-1, -1)
 	for k in 4:
 		var c0: Vector3 = corners[k]
 		var c1: Vector3 = corners[(k + 1) % 4]
@@ -1064,8 +1068,8 @@ func _beam(a: Vector3, b: Vector3, w: float, col: Color, solid := true, mode := 
 		var p1 := a + c1
 		var p2 := b + c1
 		var p3 := b + c0
-		_tri(p0, p1, p2, nrm, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0, solid)
-		_tri(p0, p2, p3, nrm, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0, solid)
+		_tri(p0, p1, p2, nrm, col, uv_a, uv_a, uv_b, -1.0, solid)
+		_tri(p0, p2, p3, nrm, col, uv_a, uv_b, uv_b, -1.0, solid)
 	_mode = keep
 
 
