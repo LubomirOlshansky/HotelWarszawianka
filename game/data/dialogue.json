@@ -7273,6 +7273,13 @@
     ["W skoku dotknij błyskawicy", "Tap the lightning in the air", {"only": "hud_v2_air_tap"}],
     ["Salto szprotki!", "Sprat spin!", {"only": "hud_v2_trick"}],
     ["Rakietowy start! +25", "Rocket start! +25", {"only": "hud_v2_rocket"}],
+    ["SKRÓT!", "SHORTCUT!", {"only": "hud_v2_shortcut"}],
+    ["Szymek: Ostatnia prosta! Dawaj!", "Final stretch! Come on!", {"only": "hud_v2_duel"}],
+    ["Pojedynek: wygrywasz o %.2f s.", "Duel: you win by %.2f s.", {"only": "card_v2_duel_win"}],
+    ["Pojedynek: Szymek wygrywa o %.2f s.", "Duel: Szymek wins by %.2f s.", {"only": "card_v2_duel_loss"}],
+    ["Pojedynek: remis!", "Duel: a tie!", {"only": "card_v2_duel_tie"}],
+    ["Pojedynek: wygrywasz. Szymkowi zostało %.0f m.", "Duel: you win. Szymek has %.0f m to go.", {"only": "card_v2_duel_pending"}],
+    ["Pojedynek: wygrywasz, Szymek odpadł.", "Duel: you win, Szymek is out.", {"only": "card_v2_duel_out"}],
     ["No, szprotko, ładnie! Jeszcze cię złapię pod mostem.", "Nice one, sprat! I'll catch you under the bridge.", {"only": "szymek_v2_passed"}],
     ["Opla, jestem z przodu! Dawaj, Wisły starczy dla nas dwojga.", "Oop, I'm ahead! Come on, there's plenty of Vistula for both of us.", {"only": "szymek_v2_passes"}],
     [

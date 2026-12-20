@@ -7001,7 +7001,8 @@ func _update_camera(dt: float) -> void:
 	if flags.solo_site != "" and not flags._free_cam_car:
 		car.visible = false  # a landmark alone (--solo): no car, nothing but the model
 	var vehicle: Node3D = heli if flying else car
-	var speed: float = heli.speed() if flying else absf(car.forward_speed)
+	var boat_view := not flying and boat_race != null and boat_race.v2_camera()
+	var speed: float = boat_race.player.speed() if boat_view else (heli.speed() if flying else absf(car.forward_speed))
 	if top_down:
 		fcam.stop_turning()
 		cam_yaw = 0.0
@@ -7043,7 +7044,8 @@ func _update_camera(dt: float) -> void:
 		# by zoom_step like the speed zoom, and back out when the car returns.
 		var bike: bool = car.model == "bike"
 		var view := base_size * (CoffeeRun.BIKE_VIEW if bike else 1.0) * shot.w
-		var zoom := fcam.speed_zoom(view, speed, car.top_speed() if bike else car.max_speed * car.top_mult, top_down, dt)  # and the rising chase's angle
+		var top: float = float(boat_race.player.spec["top"]) if boat_view else (car.top_speed() if bike else car.max_speed * car.top_mult)
+		var zoom := fcam.speed_zoom(view, minf(speed, top) if boat_view else speed, top, top_down, dt)
 		if boat_race != null and boat_race.boating():
 			var share := boat_race.view_share(speed)  # boat_race.gd: the rings stay readable, flat out it opens up
 			view *= share.x
@@ -7054,11 +7056,14 @@ func _update_camera(dt: float) -> void:
 	var forward := Vector3(-basis.z.x, 0.0, -basis.z.z).normalized() \
 			if follow and not flying and not top_down and controls.scheme == Controls.CLASSIC else Vector3.ZERO
 	fcam.lead_rate = FollowCamera.TRIAL_LEAD_RATE if forward != Vector3.ZERO and FeelTune.trial.has("ahead") else FollowCamera.LEAD_RATE
-	var lead := fcam.lead_step(heli.vel if flying else car.vel, Heli.MAX_SPEED if flying else car.max_speed * car.top_mult,
+	var lead := boat_race.camera_lead(fcam, _view_size, dt) if boat_view else fcam.lead_step(
+			heli.vel if flying else car.vel, Heli.MAX_SPEED if flying else car.max_speed * car.top_mult,
 			_view_size, dt, forward, FollowCamera.HELI_LEAD if flying else FollowCamera.LEAD_MAX)
 	cam_focus = fcam.focus_step(cam_focus, focus + lead, basis, _view_size, focus_rate, dt)
 
 	var vsize := _view_size * (boat_race.view_k(dt) if boat_race != null and not flying else 1.0)  # the nitro's wider view
+	if boat_view:
+		cam_focus = boat_race.frame_focus(cam_focus, focus, basis, vsize)
 	var distance := maxf(CAMERA_DISTANCE, vsize * 1.6)
 	var view_xf := Transform3D(basis, _snap_to_pixels(cam_focus, basis, vsize) + basis.z * distance)
 	var cinematic := moments != null and moments.frame(view_xf, _view_size, dt)

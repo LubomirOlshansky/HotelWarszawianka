@@ -4,6 +4,7 @@ extends Control
 ## edges towards its middle once the boat runs past 80 % of its top speed (alpha up to MAX_A at
 ## 120 %, NITRO_A while the nitro burns), drawn in one `_draw` of this one Control under the
 ## HUD's panels; and one outlined Label over the boat just ahead ("2/4", Lang.place_badge), placed from the camera.
+## V2 also projects the next gate here, with an edge arrow and distance when covered or off-screen.
 ## Hidden while there is nothing to draw: no cost off the water. View only.
 
 const LINES := 14
@@ -21,6 +22,7 @@ var _t := 0.0
 var _angle := PackedFloat32Array()
 var _phase := PackedFloat32Array()
 var _tag: Label
+var _guide: Array[Dictionary] = []
 
 
 func _init() -> void:
@@ -55,7 +57,7 @@ func set_speed(share: float, nitro: bool, dt: float) -> void:
 	if amount < 0.01 and want == 0.0:
 		amount = 0.0
 	_t += dt
-	visible = amount > 0.0 or _tag.visible
+	visible = amount > 0.0 or _tag.visible or not _guide.is_empty()
 	if amount > 0.0:
 		queue_redraw()
 
@@ -64,7 +66,7 @@ func set_speed(share: float, nitro: bool, dt: float) -> void:
 func set_tag(text: String, at: Vector2, colour := Color.WHITE) -> void:
 	_tag.visible = text != ""
 	if text == "":
-		visible = amount > 0.0
+		visible = amount > 0.0 or not _guide.is_empty()
 		return
 	if _tag.text != text:
 		_tag.text = text
@@ -78,10 +80,107 @@ func set_tag(text: String, at: Vector2, colour := Color.WHITE) -> void:
 func off() -> void:
 	amount = 0.0
 	_tag.visible = false
+	_guide.clear()
 	visible = false
 
 
+## Each target is a projected opening centre, in HUD points, with its world distance.
+func set_guide(targets: Array[Dictionary], safe: Rect2, panels: Array[Rect2]) -> void:
+	var had_guide := not _guide.is_empty()
+	_guide.clear()
+	var inside := safe.grow(-18.0 * pt)
+	if not targets.is_empty() and inside.has_area():
+		for target: Dictionary in targets:
+			var at: Vector2 = target["at"]
+			var marker := at - Vector2(0.0, 12.0 * pt)
+			var box := Rect2(marker - Vector2(11.0, 8.0) * pt, Vector2(22.0, 16.0) * pt)
+			if target["in_front"] and _guide_fits(box.expand(at), inside, panels):
+				_guide.append({"at": marker, "dir": Vector2.DOWN, "ink": target["ink"], "metres": ""})
+		if _guide.is_empty():
+			var target := targets[0]
+			var metres := "%d m" % roundi(float(target["distance"]))
+			var font := ThemeDB.fallback_font
+			var fs := _guide_font_size()
+			var width := font.get_string_size(metres, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var half := Vector2(maxf(13.0 * pt, width * 0.5 + 3.0 * pt), 13.0 * pt + font.get_height(fs) * 0.5)
+			var at := edge_guide(target["at"], inside, panels, half)
+			var dir: Vector2 = (target["at"] - inside.get_center()).normalized()
+			if dir.is_zero_approx():
+				dir = Vector2.UP
+			_guide.append({"at": at, "dir": dir, "ink": target["ink"], "metres": metres})
+	visible = amount > 0.0 or _tag.visible or not _guide.is_empty()
+	if had_guide or not _guide.is_empty():
+		queue_redraw()
+
+
+## Try the edge the ray hits, then its neighbours. The whole outlined marker
+## and distance fit in the inset, including on a narrow viewport.
+static func edge_guide(aim: Vector2, inside: Rect2, panels: Array[Rect2], half: Vector2) -> Vector2:
+	var limits := Rect2(inside.position + half, (inside.size - half * 2.0).max(Vector2.ZERO))
+	var centre := limits.get_center()
+	var d := (aim - centre).normalized()
+	if d.is_zero_approx():
+		d = Vector2.UP
+	var t := minf(limits.size.x * 0.5 / maxf(absf(d.x), 0.001), limits.size.y * 0.5 / maxf(absf(d.y), 0.001))
+	var desired := centre + d * t
+	if _guide_fits(Rect2(desired - half, half * 2.0), inside, panels):
+		return desired
+	var best := desired
+	var nearest := INF
+	for x: float in [limits.position.x, limits.end.x]:
+		var edge := Rect2(Vector2(x, limits.position.y), Vector2(0.0, limits.size.y))
+		var p := _edge_clear(desired, edge, inside, panels, half, Vector2.DOWN)
+		if p.distance_squared_to(desired) < nearest:
+			best = p
+			nearest = p.distance_squared_to(desired)
+	for y: float in [limits.position.y, limits.end.y]:
+		var edge := Rect2(Vector2(limits.position.x, y), Vector2(limits.size.x, 0.0))
+		var p := _edge_clear(desired, edge, inside, panels, half, Vector2.RIGHT)
+		if p.distance_squared_to(desired) < nearest:
+			best = p
+			nearest = p.distance_squared_to(desired)
+	if nearest == INF:
+		# Large-text panels can occupy all four edges. Find the closest clear row inside.
+		for panel: Rect2 in panels:
+			for y: float in [panel.position.y - half.y - 1.0, panel.end.y + half.y + 1.0]:
+				if y < limits.position.y or y > limits.end.y:
+					continue
+				var row := Rect2(Vector2(limits.position.x, y), Vector2(limits.size.x, 0.0))
+				var p := _edge_clear(desired, row, inside, panels, half, Vector2.RIGHT)
+				if p.distance_squared_to(desired) < nearest:
+					best = p
+					nearest = p.distance_squared_to(desired)
+	return best
+
+
+static func _edge_clear(desired: Vector2, edge: Rect2, inside: Rect2, panels: Array[Rect2],
+		half: Vector2, along: Vector2) -> Vector2:
+	var nearest := Vector2.INF
+	var candidates := PackedVector2Array([desired.clamp(edge.position, edge.end)])
+	# A clear span can start just beyond any panel, even when it is shorter than a fixed scan step.
+	for panel: Rect2 in panels:
+		var shadow := panel.grow_individual(half.x + 1.0, half.y + 1.0, half.x + 1.0, half.y + 1.0)
+		for end: Vector2 in [shadow.position, shadow.end]:
+			var p := edge.position + along * (end - edge.position).dot(along)
+			candidates.append(p.clamp(edge.position, edge.end))
+	for p: Vector2 in candidates:
+		if p.distance_squared_to(desired) < nearest.distance_squared_to(desired) \
+				and _guide_fits(Rect2(p - half, half * 2.0), inside, panels):
+			nearest = p
+	return nearest
+
+
+static func _guide_fits(box: Rect2, inside: Rect2, panels: Array[Rect2]) -> bool:
+	return inside.grow(0.01).encloses(box) and not panels.any(func(panel: Rect2) -> bool: return panel.intersects(box))
+
+
+func _guide_font_size() -> int:
+	return maxi(10, roundi(15.0 * pt))
+
+
 func _draw() -> void:
+	if not _guide.is_empty():
+		_draw_guide()
 	if amount <= 0.0:
 		return
 	var s := size
@@ -96,3 +195,24 @@ func _draw() -> void:
 		var r1 := r0 - half * LONG
 		var a := amount * sin(PI * f)
 		draw_line(c + dir * r0, c + dir * r1, Color(1.0, 1.0, 1.0, a), w)
+
+
+func _draw_guide() -> void:
+	var font := ThemeDB.fallback_font
+	var fs := _guide_font_size()
+	var outline := Color(0.05, 0.06, 0.08)
+	for guide: Dictionary in _guide:
+		var at: Vector2 = guide["at"]
+		var dir: Vector2 = guide["dir"]
+		var metres: String = guide["metres"]
+		var icon := at if metres.is_empty() else at - Vector2(0.0, 2.0 * pt + font.get_height(fs) * 0.5)
+		var side := dir.orthogonal() * 7.0 * pt
+		var back := icon - dir * 4.0 * pt
+		var points := PackedVector2Array([back + side, icon + dir * 4.0 * pt, back - side])
+		draw_polyline(points, outline, 5.0 * pt, true)
+		draw_polyline(points, guide["ink"], 2.5 * pt, true)
+		if not metres.is_empty():
+			var width := font.get_string_size(metres, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var baseline := at + Vector2(-width * 0.5, 10.0 * pt + font.get_height(fs) * 0.5 - font.get_descent(fs))
+			draw_string_outline(font, baseline, metres, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, roundi(3.0 * pt)), outline)
+			draw_string(font, baseline, metres, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)

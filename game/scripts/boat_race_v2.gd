@@ -1,11 +1,13 @@
 class_name BoatRaceV2
 extends RefCounted
 ## Flagged Szprotka rules. BoatRace owns the course, activity lifecycle and shared simulation.
-## This script owns v2 input, charge, race handling, passes, tricks and their feedback.
+## This script owns the course overlay, v2 race rules and camera framing.
 
 const Boat := preload("res://scripts/boat.gd")
 const Models := preload("res://scripts/models.gd")
 const Access := preload("res://scripts/access.gd")
+const FollowCamera := preload("res://scripts/follow_camera.gd")
+const BoatStreaks := preload("res://scripts/boat_streaks.gd")
 const CHARGE := 100
 const CAPACITY := 200
 const BURN_TIME := 1.65
@@ -17,6 +19,14 @@ const PASS_COOLDOWN := 30.0
 const WEDGE_WIDTH := 5.0
 const GATE_INSET := 0.4
 const WEDGE_COLOUR := Color("#ffd23f")
+const TRAINING_LINE := 34
+const FORK_LINE := 100
+const FORK_ORIGIN := Vector2(1036.0, -171.0)
+const FORK_ACROSS := Vector2(0.949, -0.316)
+const FORK_DOWN := Vector2(-0.316, -0.949)
+const NITRO_VIEW := 1.05
+const DUEL_SETUP := 260.0
+const DUEL_START := 288.0
 
 
 ## State belongs to one grid entry and is rebuilt on every rematch.
@@ -49,6 +59,9 @@ class Racer:
 	var key_down := false
 	var pad_down := false
 	var ramp_hint := false
+	var narrow_route := false
+	var duel_started := false
+	var duel_burns := 0
 
 
 ## Apply the race handling profile once. Matching hulls retain their existing speed ratios.
@@ -73,14 +86,126 @@ static func configure_boats(race: Node) -> void:
 	race.v2_stern_mesh = Boat.runabout_mesh(paint, deck, shirt, hair, 0.3, Color("#ffdc74"), true)
 
 
-## Remove the optional legacy gold hoops and line up Szymek abreast of the player.
+## The overlay keeps the baked progress line and replaces the gates around the new features.
 static func configure_course(race: Node) -> void:
 	race.rings = race.rings.filter(func(g: Dictionary) -> bool: return not bool(g["gold"]))
+	var line: PackedVector2Array = race.line
+	var training := _gate(line[TRAINING_LINE], line[TRAINING_LINE + 1] - line[TRAINING_LINE - 1], 18.0)
+	training.merge({"len": 8.0, "training": true})
+	race.ramps.push_front(training)
+	# The original ramp under the bridge pulls the driver out of the narrow opening.
+	race.ramps = race.ramps.filter(func(rp: Dictionary) -> bool:
+		return absf((centre(rp) - FORK_ORIGIN).dot(FORK_DOWN)) > 20.0)
+
+	var wide := _gate(_bridge_point(26.0, 0.0), FORK_DOWN, 26.0)
+	var narrow := _gate(_bridge_point(-24.0, 0.0), FORK_DOWN, 12.0)
+	wide.merge({"i": FORK_LINE, "gold": false, "finish": false, "narrow": narrow,
+			"narrow_offset": (centre(narrow) - centre(wide)).dot(across(wide))})
+	var overlaid: Array = []
+	for g: Dictionary in race.rings:
+		var i := int(g["i"])
+		match i:
+			22:
+				g.merge(_gate(centre(g).lerp(line[i], 0.68), line[30] - centre(race.rings[0]), 24.0), true)
+			30, 38, 46:
+				g.merge(_gate(line[i], line[i + 3] - line[i - 3], 24.0), true)
+			88:
+				g.merge(_gate(_bridge_point(-8.0, -100.0), FORK_DOWN, 24.0), true)
+			96:
+				g = wide
+			104:
+				continue
+			112:
+				g.merge(_gate(_bridge_point(-8.0, 110.0), FORK_DOWN, 24.0), true)
+		overlaid.append(g)
+	for i in range(overlaid.size() - 1):
+		var g: Dictionary = overlaid[i]
+		g["in"] = 1.0 if (centre(overlaid[i + 1]) - centre(g)).dot(across(g)) >= 0.0 else -1.0
+	race.rings = overlaid
 	var p := Vector2(float(race.grid[0][0]), float(race.grid[0][1]))
 	var o := Vector2(float(race.grid[1][0]), float(race.grid[1][1]))
 	var f: Vector2 = race.flow_dir.normalized()
 	o -= f * (o - p).dot(f)
 	race.grid[1] = [o.x, o.y]
+
+
+static func _bridge_point(side: float, down: float) -> Vector2:
+	return FORK_ORIGIN + FORK_ACROSS * side + FORK_DOWN * down
+
+
+static func _gate(at: Vector2, forward: Vector2, width: float) -> Dictionary:
+	return {"x": at.x, "z": at.y, "yaw": atan2(forward.x, forward.y), "w": width}
+
+
+static func centre(g: Dictionary) -> Vector2:
+	return Vector2(float(g["x"]), float(g["z"]))
+
+
+static func across(g: Dictionary) -> Vector2:
+	var yaw := float(g["yaw"])
+	return Vector2(cos(yaw), -sin(yaw))
+
+
+## Reuse the wide gate's plane intersection. Two lateral intervals resolve one crossing.
+static func fork_hit(g: Dictionary, offset: float) -> int:
+	if absf(offset - float(g["narrow_offset"])) <= float(g["narrow"]["w"]) * 0.5 - GATE_INSET:
+		return 2
+	return 1 if absf(offset) <= float(g["w"]) * 0.5 - GATE_INSET else -1
+
+
+static func fork_aim(race: Node, k: int, g: Dictionary) -> Vector2:
+	var r: Racer = race.v2_states[k]
+	return centre(g["narrow"] if r.narrow_route else g)
+
+
+## Bake both striped hoops into the same surface, with the wide opening as mesh origin.
+static func fork_mesh(wide: ArrayMesh, narrow: ArrayMesh, offset: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.append_from(wide, 0, Transform3D.IDENTITY)
+	st.append_from(narrow, 0, Transform3D(Basis.IDENTITY, Vector3(offset, 0.0, 0.0)))
+	return st.commit()
+
+
+## Keep only the nearest upcoming pad visible. Leave a pad up as the player jumps it.
+static func show_ramp(race: Node) -> void:
+	var b: Boat = race.boats[0]
+	var selected := -1
+	var closest := 160.0 * 160.0
+	for i in race.ramps.size():
+		var offset := centre(race.ramps[i]) - b.pos
+		if offset.dot(b.forward()) >= -8.0 and offset.length_squared() < closest:
+			selected = i
+			closest = offset.length_squared()
+	for i in race._ramp_nodes.size():
+		race._ramp_nodes[i].visible = i == selected
+
+
+## The race ticks after main.gd places and shakes the city's camera for this frame.
+static func guide_tick(race: Node, overlay: BoatStreaks, camera: Camera3D) -> void:
+	var i := int(race.racers[0]["next"])
+	if camera == null or i >= race.rings.size():
+		overlay.off()
+		return
+	var g: Dictionary = race.rings[i]
+	var openings: Array[Dictionary] = [g]
+	if g.has("narrow"):
+		openings.append(g["narrow"])
+	var container := camera.get_viewport().get_parent() as SubViewportContainer
+	var scale := float(container.stretch_shrink) if container != null and container.stretch else 1.0
+	var targets: Array[Dictionary] = []
+	for opening: Dictionary in openings:
+		var p := centre(opening)
+		var world := Vector3(p.x, race.water_y, p.y)
+		targets.append({"at": camera.unproject_position(world) * scale,
+				"in_front": not camera.is_position_behind(world),
+				"distance": p.distance_to(race.boats[0].pos),
+				"ink": race.RING_NEXT if opening == g else WEDGE_COLOUR})
+	var panels: Array[Rect2] = race.hud.panel_rects().duplicate()
+	var status: Rect2 = race.hud.status_rect()
+	if status.has_area():
+		panels.append(status)
+	overlay.set_guide(targets, race.hud.safe_rect(), panels)
 
 
 ## Add the painted band to the gate's existing surface. Its five metres on the
@@ -104,6 +229,8 @@ static func reset(race: Node) -> void:
 	for k in race.boats.size():
 		race.v2_states.append(Racer.new())
 		_project_progress(race, k, race.boats[k].pos)
+	race.v2_states[1].narrow_route = race._rng.randf() < 0.6
+	race.v2_states[3].narrow_route = true
 	race.boats[1].set_mesh(race.v2_stern_normal)
 	race.hud.consume_nitro_taps()
 	_sync_disc(race)
@@ -162,7 +289,8 @@ static func before_boat(race: Node, k: int, dt: float, active: bool) -> void:
 	var b: Boat = race.boats[k]
 	if active:
 		if k == 0:
-			if r.taps > 0:
+			if r.taps > 0 or (race.autopilot and r.burn <= 0.000001 and r.energy >= CHARGE
+					and race.clock_t >= 7.0 and r.ramp_hint and _straight(race, 0)):
 				_use_tap(race, r, b)
 			r.taps = 0
 			if r.burn <= 0.000001 and r.buffered:
@@ -180,6 +308,8 @@ static func before_boat(race: Node, k: int, dt: float, active: bool) -> void:
 	b.boost = 1.30 if burning else 1.0
 	b.surge = 1.8 if burning else 1.0
 	b.turn_mult = 0.94 if burning else 1.0
+	if k == 1 and active:
+		_duel_rubber(race, b, r)
 	if k == 0:
 		_player_burn(race, burning, r.fired)
 	elif k == 1:
@@ -213,26 +343,41 @@ static func _ignite(r: Racer) -> void:
 
 static func _rival_burn(race: Node, k: int, dt: float) -> void:
 	var r: Racer = race.v2_states[k]
-	var b: Boat = race.boats[k]
 	if r.burn > 0.000001 or r.energy < CHARGE:
 		return
-	var g: Dictionary = race.rings[mini(int(race.racers[k]["next"]), race.rings.size() - 1)]
-	var ahead := Vector2(float(g["x"]), float(g["z"])) - b.pos
-	var straight := not b.air and not b.braking and b.throttle > 0.8 and absf(b.steer) < 0.22 \
-			and b.forward_speed() > 23.0 and ahead.length_squared() > 55.0 * 55.0 \
-			and b.forward().dot(ahead.normalized()) > 0.98
-	if not straight or race.clock_t < 7.0:
+	if k == 1 and r.duel_started:
+		if r.duel_burns < 2 and _tell(r, dt):
+			r.duel_burns += 1
+		return
+	if not _straight(race, k) or race.clock_t < 7.0:
 		r.tell = 0.0
 		return
 	if k != 1:
 		_ignite(r)
-	elif r.tell <= 0.0:
-		r.tell = TELL_TIME
 	else:
-		r.tell = maxf(0.0, r.tell - dt)
-		if r.tell <= 0.000001:
-			r.tell = 0.0
-			_ignite(r)
+		_tell(r, dt)
+
+
+static func _straight(race: Node, k: int) -> bool:
+	var b: Boat = race.boats[k]
+	var g: Dictionary = race.rings[mini(int(race.racers[k]["next"]), race.rings.size() - 1)]
+	var aim := fork_aim(race, k, g) if g.has("narrow") else centre(g)
+	var ahead := aim - b.pos
+	return not b.air and not b.braking and b.throttle > 0.8 and absf(b.steer) < 0.22 \
+			and b.forward_speed() > 23.0 and ahead.length_squared() > 55.0 * 55.0 \
+			and b.forward().dot(ahead.normalized()) > 0.98
+
+
+static func _tell(r: Racer, dt: float) -> bool:
+	if r.tell <= 0.0:
+		r.tell = TELL_TIME
+		return false
+	r.tell -= dt
+	if r.tell > 0.000001:
+		return false
+	r.tell = 0.0
+	_ignite(r)
+	return true
 
 
 static func _player_burn(race: Node, burning: bool, fired: bool) -> void:
@@ -243,7 +388,7 @@ static func _player_burn(race: Node, burning: bool, fired: bool) -> void:
 		race._play("nitro_whoosh")
 		Access.buzz(65, 0.7)
 		if not Access.calm:
-			race._view_k = race.NITRO_VIEW
+			race._view_k = NITRO_VIEW
 			race.shake = maxf(race.shake, 0.45)
 	if race._flame != null:
 		race._flame.visible = burning
@@ -266,15 +411,17 @@ static func _draft(race: Node, k: int, dt: float) -> void:
 
 
 ## Resolve a regular gate or wedge for every racer, with a rising player gate tick.
-static func gate(race: Node, k: int, g: Dictionary, across: float) -> void:
+static func gate(race: Node, k: int, g: Dictionary, offset: float, shortcut := false) -> void:
 	var r: Racer = race.v2_states[k]
-	var wedge := across * float(g["in"]) >= float(g["w"]) * 0.5 - GATE_INSET - WEDGE_WIDTH
-	_gain(race, k, 35 if wedge else 12)
+	var wedge := not g.has("narrow") and offset * float(g["in"]) >= float(g["w"]) * 0.5 - GATE_INSET - WEDGE_WIDTH
+	_gain(race, k, CHARGE if shortcut else (35 if wedge else 12))
 	r.clean_gates += 1
 	r.draft_awarded = false
 	r.draft_time = 0.0
 	if k == 0:
 		race._play("boat_gate_tick", 1.0 + 0.045 * mini(r.clean_gates - 1, 10))
+		if shortcut:
+			race._toast_words("hud_v2_shortcut")
 		if wedge:
 			Access.buzz(45, 0.55)
 
@@ -363,11 +510,84 @@ static func _project_progress(race: Node, k: int, pos: Vector2) -> void:
 ## Finish the simulation frame only after every hull has moved. Test the swept
 ## relative pass on the local course heading and defer payment through the clean window.
 static func end_frame(race: Node, previous_place: int) -> void:
+	_start_duel(race)
 	var place: int = race.place_now()
 	for k in race.boats.size():
 		if not race.racers[k]["out"] and not race.racers[k]["finished"]:
 			_passes(race, k, previous_place, place)
 	_sync_disc(race)
+
+
+## Positive gap means Szymek is ahead. Baked line samples are ten metres apart.
+static func duel_gap(race: Node) -> float:
+	return (float(race.racers[1]["li"]) - float(race.racers[0]["li"])) * 10.0
+
+
+static func _duel_rubber(race: Node, b: Boat, r: Racer) -> void:
+	var player_li := float(race.racers[0]["li"])
+	if r.duel_started or player_li < DUEL_SETUP or player_li >= DUEL_START or race.seen.call(b.global_position):
+		return
+	var gap := duel_gap(race)
+	var error := gap - clampf(gap, -10.0, 15.0)
+	if error > 0.0:
+		# Slow through the propulsion curve, even if the player lifts off.
+		b.boost *= clampf(1.0 - error * 0.035, 0.25, 1.0)
+	elif error < 0.0:
+		b.boost *= clampf(1.0 - error * 0.025, 1.0, 1.65)
+		b.surge *= clampf(1.0 - error * 0.05, 1.0, 2.0)
+
+
+static func _start_duel(race: Node) -> void:
+	var szymek: Racer = race.v2_states[1]
+	if szymek.duel_started or float(race.racers[0]["li"]) < DUEL_START or race.racers[0]["out"]:
+		return
+	szymek.duel_started = true
+	szymek.tell = 0.0
+	szymek.energy = CAPACITY
+	if race.v2_states[0].energy < CHARGE:
+		_gain(race, 0, CHARGE)
+	race._toast_words("hud_v2_duel")
+
+
+static func duel_words(race: Node) -> Array:
+	var szymek: Dictionary = race.racers[1]
+	if szymek["out"]:
+		return race.words("card_v2_duel_out")
+	if szymek["finished"]:
+		var time := float(szymek["time"]) - float(race.racers[0]["time"])
+		if absf(time) < 0.005:
+			return race.words("card_v2_duel_tie")
+		return _duel_margin(race, "card_v2_duel_win" if time > 0.0 else "card_v2_duel_loss", absf(time))
+	var finish: Dictionary = race.rings.back()
+	var side := across(finish)
+	var down := Vector2(-side.y, side.x)
+	var left := maxf(0.0, (centre(finish) - race.boats[1].pos).dot(down))
+	return _duel_margin(race, "card_v2_duel_pending", left)
+
+
+static func _duel_margin(race: Node, key: String, margin: float) -> Array:
+	var words: Array = race.words(key)
+	return [str(words[0]) % margin, str(words[1]) % margin]
+
+
+## Use actual travel on screen, including with a fixed camera.
+static func camera_lead(b: Boat, camera: FollowCamera, size: float, dt: float) -> Vector3:
+	var v := Vector3(b.vel.x, 0.0, b.vel.y)
+	var distance := clampf(12.0 + 0.65 * v.length(), 16.0, 45.0)
+	return camera.lead_step(v, float(b.spec["top"]), size, dt, Vector3.ZERO, 1.0, distance)
+
+
+## The normal dead zone and focus easing lag the hull at race speed. Constrain
+## the final projection when travelling up-screen, easing in through a turn.
+static func frame_focus(b: Boat, tracked: Vector3, hull: Vector3, basis: Basis, size: float) -> Vector3:
+	var v := Vector3(b.vel.x, 0.0, b.vel.y)
+	var screen := Vector2(v.dot(basis.x), v.dot(basis.y))
+	var up := screen.normalized().y
+	var weight := smoothstep(0.65, 0.95, up) * smoothstep(0.3, 0.75, v.length() / float(b.spec["top"]))
+	var offset := (tracked - hull).dot(basis.y)
+	# Leave room for pixel snapping and the impact shake.
+	var framed := clampf(offset, 0.13 * size, 0.17 * size)
+	return tracked + basis.y * (framed - offset) * weight
 
 
 static func _passes(race: Node, k: int, old_place: int, place: int) -> void:

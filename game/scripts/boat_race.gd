@@ -43,6 +43,7 @@ const V2 := preload("res://scripts/boat_race_v2.gd")
 const Boat := preload("res://scripts/boat.gd")
 const BoatSpray := preload("res://scripts/boat_spray.gd")
 const BoatStreaks := preload("res://scripts/boat_streaks.gd")
+const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Lang := preload("res://scripts/lang.gd")
@@ -260,6 +261,7 @@ var v2 := false
 var v2_states: Array[V2.Racer] = []
 var v2_stern_normal: ArrayMesh
 var v2_stern_mesh: ArrayMesh
+var _v2_duel_card_base: Array = []
 ## A stop at the pontoon hands the race the controls; leaving hands them back (main.gd).
 signal boarded
 signal left_boat
@@ -841,6 +843,7 @@ func _start_grid() -> void:
 				"stunt_t": 0.0, "stunts": 0, "inside_t": 0.0}
 		racers.append(r)
 	if v2:
+		_v2_duel_card_base.clear()
 		V2.reset(self)
 	_place_barge()
 	_reset_ducks()
@@ -873,7 +876,8 @@ func _countdown_tick(dt: float) -> void:
 	_gas_was = gas_hold
 	_hold_boats(dt)
 	_draw_crates()
-	_streaks_tick(dt)
+	if not v2:
+		_streaks_tick(dt)
 	_status()
 	var n := ceili(_count - 0.6)
 	if n >= 1:
@@ -899,6 +903,8 @@ func _countdown_tick(dt: float) -> void:
 			boats[0].vel = Vector2.ZERO
 			_toast_words("hud_false_start")
 			_log("false start")
+	if v2:
+		_streaks_tick(dt)
 
 
 ## Before the start: the boats sit on the grid, bobbing.
@@ -941,6 +947,11 @@ func _idle_boats(dt: float) -> void:
 			b.spin_body(0.0)
 		b.step(dt)
 	_rank_finishers(first_finisher)
+	if v2 and not _v2_duel_card_base.is_empty() and (racers[1]["finished"] or racers[1]["out"]):
+		_card_args[1] = _v2_duel_card_body(_v2_duel_card_base)
+		if hud.card_is(self):
+			_put_card()
+		_v2_duel_card_base.clear()
 	_spray_tick(dt)
 	_draw_crates()
 	_draw_foam()
@@ -1067,6 +1078,25 @@ func _build_free_boat() -> void:
 # --- the race --------------------------------------------------------------------------------------
 
 func _race_tick(dt: float) -> void:
+	_step_race(dt)
+	_update_rings()
+	_spray_tick(dt)
+	if not v2:
+		_streaks_tick(dt)
+	_draw_crates()
+	_draw_foam()
+	if not v2 or stage == Stage.RACE:
+		_status()
+	if v2:
+		_streaks_tick(dt)
+	else:
+		_chatter(dt)
+	if bool(racers[0]["finished"]) and stage == Stage.RACE:
+		_finish()
+
+
+## The shared race simulation, without rebuilding HUD and wake meshes.
+func _step_race(dt: float) -> void:
 	clock_t += dt
 	shake = maxf(0.0, shake - dt * 2.2)
 	if _stage_t > 1.0:
@@ -1080,16 +1110,6 @@ func _race_tick(dt: float) -> void:
 		_start_tick()
 		_nitro_tick(dt)
 		_step_race_boats(dt, float(RIVALS[0]["delay"]), _before_legacy_boat, _after_legacy_boat)
-	_update_rings()
-	_spray_tick(dt)
-	_streaks_tick(dt)
-	_draw_crates()
-	_draw_foam()
-	_status()
-	if not v2:
-		_chatter(dt)
-	if bool(racers[0]["finished"]) and stage == Stage.RACE:
-		_finish()
 
 
 ## Shared drive, collision, ramp, gate and result sequencing for both rule sets.
@@ -1220,7 +1240,7 @@ func _check_rings(k: int, dt := 0.0) -> void:
 					Access.buzz(30, 0.5)
 					hud.cue("checkpoint")
 			elif v2:
-				V2.gate(self, k, g, _last_across)
+				V2.gate(self, k, g, _last_across, hit == 2)
 			else:
 				r["rhythm"] = int(r["rhythm"]) + 1
 				if k == 0:
@@ -1244,7 +1264,7 @@ func _check_rings(k: int, dt := 0.0) -> void:
 				var w: Array = FirstSteps.words("finish_arch")
 				hud.toast(str(w[0]), str(w[1]))
 			return
-		elif not bool(g["gold"]) and _last_across * float(g["in"]) > 0.0 \
+		elif not bool(g["gold"]) and not (v2 and g.has("narrow")) and _last_across * float(g["in"]) > 0.0 \
 				and _last_across * float(g["in"]) <= float(g["w"]) * 0.5 - 0.4 + CLIP_W:
 			# Clipped the inside buoy: not a miss, a scrape.
 			if v2:
@@ -1270,7 +1290,7 @@ var _last_across := 0.0  ## the last `_crossing`'s offset from the ring's middle
 var shake := 0.0
 
 
-## +1 through the opening, -1 over the ring's line but outside the opening, 0 not crossed.
+## 1 through the regular opening, 2 through the shortcut, -1 outside, 0 not crossed.
 func _crossing(g: Dictionary, p0: Vector2, p1: Vector2) -> int:
 	var c := Vector2(float(g["x"]), float(g["z"]))
 	var yaw := float(g["yaw"])
@@ -1285,6 +1305,8 @@ func _crossing(g: Dictionary, p0: Vector2, p1: Vector2) -> int:
 	var across := absf(_last_across)
 	if across > 260.0:
 		return 0
+	if v2 and g.has("narrow"):
+		return V2.fork_hit(g, _last_across)
 	return 1 if across <= float(g["w"]) * 0.5 - 0.4 else -1
 
 
@@ -1389,13 +1411,22 @@ func _finish() -> void:
 		duck_en = "  " + str(dw[1]) % ducks_scared
 	var tins_pl := "  Szprotki %d/%d" % [sprats, crates.size()]
 	var tins_en := "  Sprats %d/%d" % [sprats, crates.size()]
-	show_card(["META! %d. miejsce · %s" % [place, t], "FINISH! Place %d · %s" % [place, t]],
-			["%s%s%s%s%s" % [words[w], "  +%d zł  +%d szacunu" % [cash, int(pay[1])] if cash > 0 else "", tins_pl, rec_pl, duck_pl],
-			"%s%s%s%s%s" % [words_en[w], "  +%d zł  +%d respect" % [cash, int(pay[1])] if cash > 0 else "", tins_en, rec_en, duck_en]],
+	var body := ["%s%s%s%s%s" % [words[w], "  +%d zł  +%d szacunu" % [cash, int(pay[1])] if cash > 0 else "", "" if v2 else tins_pl, rec_pl, duck_pl],
+		"%s%s%s%s%s" % [words_en[w], "  +%d zł  +%d respect" % [cash, int(pay[1])] if cash > 0 else "", "" if v2 else tins_en, rec_en, duck_en]]
+	if v2:
+		if not racers[1]["finished"] and not racers[1]["out"]:
+			_v2_duel_card_base = body
+		body = _v2_duel_card_body(body)
+	show_card(["META! %d. miejsce · %s" % [place, t], "FINISH! Place %d · %s" % [place, t]], body,
 			PackedStringArray(["REWANŻ|REMATCH", "WYJDŹ|QUIT"]))
 	_result = {"place": place, "time": float(racers[0]["time"]), "misses": int(racers[0]["misses"]), "sprats": sprats,
 			"cash": cash, "nitro_burns": nitro_burns}
 	_log("player finishes %d. in %.1f s, %d misses" % [place, float(racers[0]["time"]), int(racers[0]["misses"])])
+
+
+func _v2_duel_card_body(body: Array) -> Array:
+	var words := V2.duel_words(self)
+	return [str(body[0]) + "\n" + str(words[0]), str(body[1]) + "\n" + str(words[1])]
 
 
 func last_result() -> Dictionary:
@@ -1423,13 +1454,14 @@ func _drive_rival(k: int, dt: float) -> void:
 	var d := to.length()
 	# Look past the ring once close: the line from this ring to the next.
 	var want := aim
+	var aim2 := Vector2.ZERO
 	if i + 1 < rings.size():
-		var aim2 := _ring_aim(k, i + 1, cfg)
+		aim2 = _ring_aim(k, i + 1, cfg)
 		var look := 6.0 + b.speed() * 0.55
-		if d < look:
+		if d < look and not (v2 and g.has("narrow")):
 			want = aim.lerp(aim2, clampf((look - d) / look, 0.0, 0.6))
 	# A jump ramp on the way to the ring: through it (PT-53: lines passed beside the pads).
-	var rp := _ramp_ahead(b.pos, aim)
+	var rp := Vector2.INF if v2 and g.has("narrow") else _ramp_ahead(b.pos, aim)
 	if rp != Vector2.INF:
 		want = rp
 	# Keep clear of a boat just ahead; block a boat close behind. Both fade out in the last
@@ -1455,7 +1487,7 @@ func _drive_rival(k: int, dt: float) -> void:
 	# The turn at this ring: slow before a sharp one.
 	var turn := 0.0
 	if i + 1 < rings.size():
-		var nxt := Vector2(float(rings[i + 1]["x"]), float(rings[i + 1]["z"]))
+		var nxt := aim2 if v2 else Vector2(float(rings[i + 1]["x"]), float(rings[i + 1]["z"]))
 		var a1 := (aim - b.pos)
 		var a2 := (nxt - aim)
 		if a1.length() > 1.0 and a2.length() > 1.0:
@@ -1591,7 +1623,8 @@ func _ramp_ahead(from: Vector2, to: Vector2) -> Vector2:
 	for r: Dictionary in ramps:
 		var c := Vector2(float(r["x"]), float(r["z"]))
 		var along := (c - from).dot(u)
-		if along > 3.0 and along < l and absf((c - from).dot(Vector2(u.y, -u.x))) < RAMP_PULL:
+		var pull := 12.0 if v2 and r.get("training", false) else RAMP_PULL
+		if along > 3.0 and along < l and absf((c - from).dot(Vector2(u.y, -u.x))) < pull:
 			return c
 	return Vector2.INF
 
@@ -1600,6 +1633,8 @@ func _ramp_ahead(from: Vector2, to: Vector2) -> Vector2:
 ## race, `aim`), or past the opening when this ring is its mistake.
 func _ring_aim(k: int, i: int, cfg: Dictionary) -> Vector2:
 	var g: Dictionary = rings[i]
+	if v2 and g.has("narrow"):
+		return V2.fork_aim(self, k, g)
 	var c := Vector2(float(g["x"]), float(g["z"]))
 	var yaw := float(g["yaw"])
 	var across := Vector2(cos(yaw), -sin(yaw))
@@ -1612,7 +1647,7 @@ func _ring_aim(k: int, i: int, cfg: Dictionary) -> Vector2:
 	# A gold ring is a detour: the careful skip it when it is off their line.
 	var key := "m%d" % i
 	if not r.has(key):
-		r[key] = _rng.randf() < float(cfg["miss"]) and not bool(g["finish"])
+		r[key] = _rng.randf() < float(cfg["miss"]) and not bool(g["finish"]) and not (v2 and k == 1)
 	if bool(r[key]):
 		off = (half + 4.0 + float(g["w"]) * 0.3) * (1.0 if float(r["aim"]) >= 0.0 else -1.0)
 	return c + across * off
@@ -1833,6 +1868,18 @@ const AUTO_GAS := true
 const FREE_VIEW := 0.7
 
 
+func v2_camera() -> bool:
+	return v2 and boating() and stage != Stage.FREE and player != null
+
+
+func camera_lead(camera: FollowCamera, size: float, dt: float) -> Vector3:
+	return V2.camera_lead(player, camera, size, dt)
+
+
+func frame_focus(tracked: Vector3, hull: Vector3, basis: Basis, size: float) -> Vector3:
+	return V2.frame_focus(player, tracked, hull, basis, size)
+
+
 ## main.gd `_update_camera` on the water: (share of the base view, share of the speed zoom) at
 ## `speed` m/s; the zoom opens from ZOOM to ZOOM_FAST flat out, a free ride closes in to FREE_VIEW.
 func view_share(speed: float) -> Vector2:
@@ -1860,6 +1907,8 @@ func view_k(dt: float) -> float:
 	if v2 and stage != Stage.FREE and Access.calm:
 		_view_k = 1.0
 		return _view_k
+	if v2 and stage != Stage.FREE:
+		want = minf(want, V2.NITRO_VIEW)
 	_view_k = lerpf(_view_k, want, 1.0 - exp(-(NITRO_VIEW_IN if want > _view_k else NITRO_VIEW_OUT) * dt))
 	return _view_k
 
@@ -1877,9 +1926,15 @@ func _streaks_tick(dt: float) -> void:
 		_streaks.pt = float(hud.get("pt"))
 		hud.add_child(_streaks)
 		hud.move_child(_streaks, 0)
-	if v2 and Access.calm:
-		_streaks.off()
-		return
+	if v2:
+		if stage not in [Stage.COUNTDOWN, Stage.RACE]:
+			_streaks.off()
+			return
+		if Access.calm:
+			_streaks.off()
+		V2.guide_tick(self, _streaks, get_viewport().get_camera_3d())
+		if Access.calm:
+			return
 	var me: Boat = boats[0]
 	_streaks.set_speed(me.forward_speed() / maxf(float(me.spec["top"]), 1.0), nitro_on, dt)
 	var k := rival_ahead()
@@ -2617,6 +2672,9 @@ func _build_rings() -> void:
 			mi.mesh = ring_mesh(w, Color("#f4f2ea"), Color("#c8202c"))
 		elif bool(g["gold"]):
 			mi.mesh = ring_mesh(w, GOLD, Color("#fff6c8"))
+		elif v2 and g.has("narrow"):
+			mi.mesh = V2.fork_mesh(ring_mesh(w, RING, Color("#fff4ea")),
+					ring_mesh(float(g["narrow"]["w"]), GOLD, Color("#fff6c8")), float(g["narrow_offset"]))
 		else:
 			mi.mesh = ring_mesh(w, RING, Color("#fff4ea"), float(g["in"]), v2)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2717,6 +2775,8 @@ func _update_rings() -> void:
 		var tint := Color(1, 1, 1) if i == nxt else Color(0.72, 0.72, 0.72)
 		if not m.albedo_color.is_equal_approx(tint):
 			m.albedo_color = tint
+	if v2 and stage in [Stage.COUNTDOWN, Stage.RACE]:
+		V2.show_ramp(self)
 
 
 func _build_boats() -> void:
@@ -2906,7 +2966,7 @@ func _show_race(on: bool) -> void:
 	for b: Boat in boats:
 		b.visible = on
 	for mi in _ramp_nodes:
-		mi.visible = on
+		mi.visible = on and not v2
 	if _crate_mm != null:
 		_crate_mm.visible = on
 	if not on:

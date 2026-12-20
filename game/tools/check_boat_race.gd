@@ -713,6 +713,8 @@ func _play(_water: WaterMap) -> void:
 	_p_arcade()
 	await _p_breaks()
 	_p_v2()
+	_p_v2_course()
+	_p_v2_autopilot()
 	if OS.get_environment("BOAT_DEBUG") != "":
 		print("check_boat_race: the play took %.1f s" % (float(Time.get_ticks_msec() - t0) / 1000.0))
 
@@ -1646,6 +1648,154 @@ func _p_v2() -> void:
 	_fr(0.16)
 	_ok(tank.energy == 0 and not tank.buffered and _r.nitro_burns == 2 and _r.nitro_on, "v2: the buffered press spends one charge at the end of the first burn")
 	_h.abort_pressed.emit()
+
+
+func _p_v2_course() -> void:
+	_rig(7, true)
+	_r.board()
+	_fr(BoatRace.COUNT + STEP)
+	var forks: Array[int] = []
+	for i in _r.rings.size():
+		if _r.rings[i].has("narrow"):
+			forks.append(i)
+	_ok(forks.size() == 1 and _r.rings[forks[0]]["i"] == V2.FORK_LINE, "v2: Poniatowski has a single shared fork gate")
+	if forks.size() != 1:
+		return
+	var fork_i := forks[0]
+	var gate: Dictionary = _r.rings[fork_i]
+	var narrow: Dictionary = gate["narrow"]
+	var tank: V2.Racer = _r.v2_states[0]
+	var right := V2.across(gate)
+	var forward := Vector2(-right.y, right.x)
+	var wide_at := V2.centre(gate)
+	var short_at := V2.centre(narrow)
+	var racer: Dictionary = _r.racers[0]
+	var r: Boat = _r.boats[0]
+	for test: Array in [[wide_at, 12, 0], [short_at, 100, 0],
+			[wide_at.lerp(short_at, 0.5), 0, 1], [wide_at + right * 13.2, 0, 1]]:
+		var at: Vector2 = test[0]
+		racer["next"] = fork_i
+		racer["misses"] = 0
+		racer["prev"] = at - forward * 2.0
+		r.pos = at + forward * 2.0
+		tank.energy = 0
+		_r._check_rings(0, STEP)
+		_r._check_rings(0, STEP)
+		_ok(racer["next"] == fork_i + 1 and tank.energy == test[1] and racer["misses"] == test[2],
+				"v2: fork crossing at %s advances once, pays %d, misses %d" % test)
+	_ok(_toast("SKRÓT!"), "v2: narrow opening shows the shortcut toast")
+	_ok(_r._crossing(gate, short_at + forward, short_at - forward) == 0, "v2: a reverse crossing cannot score")
+	_ok(_r._ring_aim(2, fork_i, _r.RIVALS[1]).is_equal_approx(wide_at)
+			and _r._ring_aim(3, fork_i, _r.RIVALS[2]).is_equal_approx(short_at), "v2: rival drivers take their own opening")
+
+	for opening: Dictionary in [gate, narrow]:
+		var c := V2.centre(opening)
+		var width := float(opening["w"])
+		var a := c - right * width * 0.5
+		var b := c + right * width * 0.5
+		var pier_gap := INF
+		for cell: Array in _r._piers.values():
+			for pier: Vector3 in cell:
+				var p := Vector2(pier.x, pier.y)
+				pier_gap = minf(pier_gap, p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) - pier.z)
+		var shore_gap := INF
+		var samples := ceili(width / 0.25)
+		for i in samples + 1:
+			var p := a.lerp(b, float(i) / samples)
+			shore_gap = minf(shore_gap, _pm.shore_distance(p.x, p.y))
+		_ok(pier_gap >= 7.0 and shore_gap >= 11.0, "v2: %g m opening clears piers by %.2f m and shore by %.2f m" % [width, pier_gap, shore_gap])
+
+	var training: Dictionary = _r.ramps[0]
+	_ok(training.get("training", false) and V2.centre(training).is_equal_approx(_r.line[V2.TRAINING_LINE]),
+			"v2: the training ramp is centred on baked line sample %d" % V2.TRAINING_LINE)
+	var landing_gap := INF
+	for i in range(V2.TRAINING_LINE + 1, V2.TRAINING_LINE + 7):
+		var p: Vector2 = _r.line[i]
+		for side: float in [-1.0, 0.0, 1.0]:
+			var sample := p + V2.across(training) * side * float(training["w"]) * 0.5
+			landing_gap = minf(landing_gap, _pm.shore_distance(sample.x, sample.y))
+	_ok(landing_gap >= 11.0, "v2: the training ramp has a clear landing as wide as the pad")
+
+	# PT-31/PT-32: both a covered and an off-screen opening need room for the edge marker.
+	var inside := Rect2(18, 18, 624, 330)
+	var panels: Array[Rect2] = [Rect2(160, 0, 360, 105)]
+	var half := Vector2(26, 22)
+	for aim: Vector2 in [Vector2(340, 55), Vector2(340, -80)]:
+		var edge := BoatStreaks.edge_guide(aim, inside, panels, half)
+		var box := Rect2(edge - half, half * 2.0)
+		_ok(inside.encloses(box) and not panels[0].intersects(box), "v2: edge guide fits clear of the race panel")
+
+	var camera := BoatRace.FollowCamera.new()
+	var basis := Basis(Vector3.RIGHT, -PI / 6.0)
+	r.vel = Vector2(0, -40)
+	var lead := V2.camera_lead(r, camera, 80.0, 3.0)
+	var tracked := V2.frame_focus(r, lead, Vector3.ZERO, basis, 80.0)
+	var screen_y := 0.5 + tracked.dot(basis.y) / 80.0
+	_ok(lead.distance_to(Vector3(0, 0, -38)) < 0.01 and screen_y >= 0.62 and screen_y <= 0.68,
+			"v2: boat velocity leads 38 m at 40 m/s and frames the hull low on screen")
+	_r.nitro_on = true
+	_ok(_r.view_k(1.0) <= 1.05, "v2: nitro widening stays within 1.05x")
+	_r.nitro_on = false
+
+	var szymek: V2.Racer = _r.v2_states[1]
+	var rival: Boat = _r.boats[1]
+	racer["li"] = V2.DUEL_SETUP
+	_r.racers[1]["li"] = V2.DUEL_SETUP - 4.0
+	_r.seen = func(_p: Vector3) -> bool: return true
+	V2.before_boat(_r, 1, STEP, true)
+	_ok(rival.boost == 1.0, "v2: the finale gives no catch-up while Szymek is on screen")
+	_r.seen = func(_p: Vector3) -> bool: return false
+	V2.before_boat(_r, 1, STEP, true)
+	_ok(rival.boost > 1.0, "v2: the finale helps a trailing Szymek off screen")
+	racer["li"] = V2.DUEL_START
+	tank.energy = 50
+	V2._start_duel(_r)
+	_ok(szymek.duel_started and szymek.energy == 200 and tank.energy == 150 and _toast("Szymek: Ostatnia prosta! Dawaj!"),
+			"v2: the finale starts once and charges both boats")
+	for i in roundi(2.0 * (V2.TELL_TIME + V2.BURN_TIME) / STEP) + 4:
+		V2.before_boat(_r, 1, STEP, true)
+		if i == 0:
+			_ok(is_equal_approx(szymek.tell, V2.TELL_TIME) and szymek.energy == 200
+					and _r.boats[1]._mesh.mesh == _r.v2_stern_mesh, "v2: stern lights warn before the first charge")
+	_ok(szymek.duel_burns == 2 and szymek.energy == 0 and szymek.tell == 0.0, "v2: Szymek signals and uses two charges")
+	V2._start_duel(_r)
+	_ok(tank.energy == 150 and szymek.energy == 0, "v2: crossing the sprint trigger again cannot refill either boat")
+	_h.abort_pressed.emit()
+
+
+func _p_v2_autopilot() -> void:
+	var start := OS.get_environment("BOAT_SEED")
+	var first_seed := int(start) if not start.is_empty() else 1
+	var close := 0
+	var gaps: Array[String] = []
+	for seed_value in range(first_seed, first_seed + 10):
+		_rig(seed_value, true)
+		_r.autopilot = true
+		_r.board()
+		var gap := INF
+		var frames := roundi(165.0 / STEP)
+		for i in frames:
+			if seed_value == first_seed or _r.stage != BoatRace.Stage.RACE:
+				_r._process(STEP)
+			else:
+				# Same movement and rules, without rebuilding effects during the nine gap probes.
+				_r._step_race(STEP)
+			if gap == INF and _r.v2_states[1].duel_started:
+				gap = _r.boats[0].pos.distance_to(_r.boats[1].pos) if not _r.racers[1]["out"] else INF
+				if seed_value != first_seed:
+					break
+			if _r.stage not in [BoatRace.Stage.COUNTDOWN, BoatRace.Stage.RACE]:
+				break
+		close += int(gap <= 20.0)
+		gaps.append("%d:%.1f" % [seed_value, gap])
+		if seed_value == first_seed:
+			var tank: V2.Racer = _r.v2_states[0]
+			_ok(_r.stage == BoatRace.Stage.DONE and _r.nitro_burns > 0, "v2: the player autopilot burns a charge and finishes (seed %d, line %.1f)"
+					% [seed_value, float(_r.racers[0]["li"])])
+			_ok(tank.ramps_paid.has(0), "v2: the player autopilot takes and lands the training ramp")
+		_h.abort_pressed.emit()
+	print("check_boat_race: v2 duel at line 288, %d/10 within 20 m (%s)" % [close, ", ".join(gaps)])
+	_ok(close >= 8, "v2: Szymek is within 20 m at line 288 in at least eight of ten seeds")
 
 
 # What the deliberate breaks found missing above: 119 changes made on purpose to boat_race.gd
