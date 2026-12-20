@@ -1257,12 +1257,15 @@ for s in $want; do
 		# row, next-100 row and spec has a row in tools/model_tracker.py's table (map data only, ~10 s).
 		tracker)
 			t0=$EPOCHREALTIME
-			GODOT=$GODOT python3 -I $ROOT/tools/model_tracker.py --check > $logs/tracker.log 2>&1
+			# And the viewer's WebGL2 port of building.gdshader (glslang, ~1 s): it broke on 16 Dec and only the
+			# nightly deploy showed it, red for 4 days (week review, 20 Dec).
+			{ GODOT=$GODOT python3 -I $ROOT/tools/model_tracker.py --check \
+				&& python3 -I $ROOT/tools/model_tracker.py --shader; } > $logs/tracker.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
 				0) row PASS "tracker" $secs "$(grep -m1 '^tracker:' $logs/tracker.log)" ;;
-				*) row FAIL "tracker" $secs "$(grep -m1 -A1 '^tracker:' $logs/tracker.log | tr '\n' ' ') ($logs/tracker.log)" ;;
+				*) row FAIL "tracker" $secs "$(grep -m1 -A1 -E '^(tracker|viewer shader):' $logs/tracker.log | tr '\n' ' ') ($logs/tracker.log)" ;;
 			esac ;;
 		# Per-PR rows for the phone check and the questions (2026-12-03): docs/phone-check/ and docs/questions/
 		# are well formed, phone-check ids unique (also against docs/PHONE-CHECK.md), the fold works (no map; CI too).
