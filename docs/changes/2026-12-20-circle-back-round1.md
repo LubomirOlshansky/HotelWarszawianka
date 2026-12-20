@@ -17,3 +17,4 @@
 
 ## Decisions
 - ADR-0046
+- none: bots v2, the levels and their saves are floor 38's own feature inside its owners (race.gd, cup_rules.gd, chair_race.gd records via wallet.record); no cross-system pattern
