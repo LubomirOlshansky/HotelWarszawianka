@@ -41,6 +41,7 @@ extends SceneTree
 
 const RealCarBench := preload("res://tools/real_car_bench.gd")
 const RaceBench := preload("res://tools/race_bench.gd")
+const Models := preload("res://scripts/models.gd")
 const BASELINE := "res://data/race_bench.json"
 const JANUSZ := "Janusz z Paszatem"
 const SEBA := "Seba z Pragi"
@@ -121,6 +122,8 @@ func _run() -> void:
 		return
 	var t0 := Time.get_ticks_msec()
 	if merge.is_empty():
+		if only == "" and part < 0:
+			_sporting_replay()
 		for s: Dictionary in specs:
 			s["trace"] = "--trace" in args
 			if not _race(s):
@@ -216,6 +219,23 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_race_bench: %d problems" % _problems.size())
 		quit(1)
+
+
+func _sporting_replay() -> void:
+	var spec := _spec("Janusz z Paszatem", "ladder", "tamka", "clear", "none")
+	var reference := _bench.race(spec)
+	if not reference.get("finished", false):
+		_problems.append("Janusz's reference sporting replay did not finish")
+	spec["sporting_body"] = true
+	var before := Models.rich_road
+	for rich: bool in [false, true]:
+		Models.rich_road = rich
+		var replay := _bench.race(spec)
+		for key: String in ["finished", "time", "top_kmh", "edges", "edge_s", "winner"]:
+			if not reference.has(key) or not replay.has(key) or reference[key] != replay[key]:
+				_problems.append("Janusz sporting replay differs at %s (%s detail)" % [key, "rich" if rich else "lean"])
+	Models.rich_road = before
+	print("racebench: Janusz replay compared with lean and rich sporting bodies")
 
 
 ## The races to run. Quick: the prototype race from Tamka (where F raced) with Janusz z Paszatem: a

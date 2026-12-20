@@ -529,7 +529,8 @@ func setup(world: Node3D, data := {}) -> void:
 		body.name = "body"
 		node.add_child(body)
 		var mi := MeshInstance3D.new()
-		mi.mesh = Models.rival_mesh(r["style"])
+		var style: int = r["style"]
+		traffic.bind_body_detail(mi, func(rich: bool) -> ArrayMesh: return Models.rival_mesh(style, rich))
 		mi.material_override = Models.material()
 		body.add_child(mi)
 		if r["style"] == 0:

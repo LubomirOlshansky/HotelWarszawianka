@@ -686,7 +686,8 @@ func _check_lineup(rich: bool) -> void:
 				problems.append("lineup: %s overlaps %s" % [entry[5], entries[j][5]])
 	for name in ["supercar", "pasatini", "tow truck", "tow truck loaded", "fire engine",
 			"compact hatch", "city car", "small crossover", "pilot saloon", "liftback", "2000s saloon",
-			"modern estate", "older wagon", "utility pickup", "compact SUV", "coupé crossover", "MPV"]:
+			"modern estate", "older wagon", "utility pickup", "compact SUV", "coupé crossover", "MPV",
+			"meet bawarka", "meet porsze", "meet skajlajner", "meet show_a", "meet show_b", "quest porsze"]:
 		if not names.has(name):
 			problems.append("lineup: missing " + name)
 	print("lineup %s: checked %d vehicle footprints" % ["rich" if rich else "lean", entries.size()])

@@ -40,6 +40,7 @@ const Traffic := preload("res://scripts/traffic.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Rivals := preload("res://scripts/rivals.gd")
+const Models := preload("res://scripts/models.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -1423,8 +1424,73 @@ func _lamps_out() -> bool:
 
 # --- I. the kit's fields and what setup connects ---------------------------------------------------------
 
+func _check_sporting_bodies() -> void:
+	var caps := [228, 204, 224, 288, 228, 224]
+	var counts := PackedStringArray()
+	_traffic.request_body_detail(false)
+	_traffic.request_body_detail(true)
+	_traffic.refresh_body_detail(false)
+	_ok(_traffic.body_upgrade_pending, "a moving upgrade waits")
+	for i in Rivals.RIVALS.size():
+		var r: Dictionary = Rivals.RIVALS[i]
+		var style: int = r["style"]
+		var visual: MeshInstance3D = _rv._nodes[i].get_node("body").get_child(0)
+		var lean := Models.rival_mesh(style, false)
+		var rich := Models.rival_mesh(style, true)
+		_eq(visual.mesh, lean, "%s's body waits at lean" % r["name"])
+		_eq(lean, Models.rival_mesh(style, false), "lean mesh cache")
+		_eq(rich, Models.rival_mesh(style, true), "rich mesh cache")
+		_ok(rich != lean and rich.surface_get_array_index_len(0) - lean.surface_get_array_index_len(0) <= 80 * 3,
+				"%s's rich geometry adds at most 80 triangles" % r["name"])
+		var tris := PackedStringArray()
+		for m: ArrayMesh in [lean, rich]:
+			var count := m.surface_get_array_index_len(0) / 3
+			var limit: int = caps[style] + (80 if m == rich else 0)
+			tris.append(str(count))
+			_ok(m.get_surface_count() == 1 and count > 0 and count <= limit,
+					"%s's one-surface budget: %d/%d triangles" % [r["name"], count, limit])
+			var arr := m.surface_get_arrays(0)
+			var pos: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			var indices: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			var winding := true
+			for j in range(0, indices.size(), 3):
+				var cross := (pos[indices[j + 1]] - pos[indices[j]]).cross(pos[indices[j + 2]] - pos[indices[j]])
+				winding = winding and normals[indices[j]].is_finite() and cross.dot(normals[indices[j]]) < 0.0
+			_ok(winding, "%s's body has finite outward normals" % r["name"])
+			if style == 2:
+				var size: Vector3 = r["size"]
+				var bounds := AABB(Vector3(-size.x * 0.5, 0, -size.z * 0.5), size).grow(0.001)
+				var grounded := {}
+				var in_bounds := true
+				for v: Vector3 in pos:
+					in_bounds = in_bounds and bounds.has_point(v)
+					if absf(v.y) < 0.001:
+						grounded[Vector2(signf(v.x), signf(v.z))] = true
+				_ok(in_bounds, "Janusz's body, roof, glass and tyres fit the driver box")
+				_eq(grounded.size(), 4, "Janusz's four tyres reach the road")
+		counts.append("%s %s" % [r["name"], "/".join(tris)])
+	_traffic.refresh_body_detail(true)
+	_ok(not _traffic.body_upgrade_pending, "a stopped upgrade completes")
+	for i in Rivals.RIVALS.size():
+		var r: Dictionary = Rivals.RIVALS[i]
+		var body: Node3D = _rv._nodes[i].get_node("body")
+		var visual: MeshInstance3D = body.get_child(0)
+		_eq(visual.mesh, Models.rival_mesh(r["style"], true), "%s's body upgrades in place" % r["name"])
+		_eq(_rv._drivers[i].size, r["size"], "%s's driver size survives the upgrade" % r["name"])
+		_eq(body.get_child_count(), 5 if r["style"] == 0 else 3, "%s's existing body and lighting only" % r["name"])
+	_traffic.request_body_detail(false)
+	for i in Rivals.RIVALS.size():
+		var visual: MeshInstance3D = _rv._nodes[i].get_node("body").get_child(0)
+		_eq(visual.mesh, Models.rival_mesh(Rivals.RIVALS[i]["style"], false), "a downgrade is immediate")
+	_traffic.request_body_detail(Models.rich_road)
+	_traffic.refresh_body_detail(true)
+	print("rival bodies, lean/rich triangles: " + ", ".join(counts))
+
+
 func _i_setup() -> void:
 	_new_world(true, WIN_PACE)
+	_check_sporting_bodies()
 	_old_ladder()
 	_eq(_rv.colour, PINK, "the race's colour is pink")
 	_eq(_rv.dark, Color("#2b2c2f"), "the flag's dark is the race's")

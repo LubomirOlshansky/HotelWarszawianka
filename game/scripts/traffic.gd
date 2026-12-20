@@ -974,6 +974,7 @@ var _lane_cars: Array = []
 var _mm: Array[MultiMesh] = []
 var _rich_bodies := false
 var _want_rich_bodies := false
+var _fixed_body_builders: Dictionary[int, Callable] = {}
 var body_upgrade_pending := false
 ## Headlight pools for each kind, drawn from the same instance buffer (night only).
 var _beam_mm: Array[MultiMesh] = []
@@ -1245,6 +1246,13 @@ static func beam_half_lengths(kind: int) -> Vector4:
 	return lengths
 
 
+## Prewarm the fallback and attach a fixed-colour body to the moving pools' swap.
+func bind_body_detail(body: MeshInstance3D, build: Callable) -> void:
+	var lean: ArrayMesh = build.call(false)
+	body.mesh = build.call(true) if _rich_bodies else lean
+	_fixed_body_builders[body.get_instance_id()] = build
+
+
 func request_body_detail(rich: bool) -> void:
 	_want_rich_bodies = rich
 	body_upgrade_pending = rich and not _rich_bodies
@@ -1258,6 +1266,12 @@ func refresh_body_detail(stopped: bool) -> void:
 		return
 	for k in DETAIL_KINDS:
 		_mm[k].mesh = _pilot_mesh(k, _want_rich_bodies)
+	for id: int in _fixed_body_builders.keys():
+		var body := instance_from_id(id) as MeshInstance3D
+		if body == null:
+			_fixed_body_builders.erase(id)
+		else:
+			body.mesh = _fixed_body_builders[id].call(_want_rich_bodies)
 	_rich_bodies = _want_rich_bodies
 	body_upgrade_pending = false
 

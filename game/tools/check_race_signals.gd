@@ -21,6 +21,8 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_race_signals.gd
 
 const RaceSignals := preload("res://scripts/race_signals.gd")
+const Models := preload("res://scripts/models.gd")
+const Rivals := preload("res://scripts/rivals.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const DT := 1.0 / 60.0
 
@@ -77,12 +79,13 @@ func _initialize() -> void:
 	_flashes()
 	_body()
 	_lamps()
+	_sporting_anchors()
 	_traits()
 	if _problems > 0:
 		print("race_signals: %d problems" % _problems)
 		quit(1)
 	else:
-		print("race_signals: OK (brake lights, indicators, hazards, headlight flash, wobble, lamps, the racers' own numbers)")
+		print("race_signals: OK (brake lights, indicators, hazards, headlight flash, wobble, lamps, six body anchor sets, the racers' own numbers)")
 		quit(0)
 
 
@@ -358,6 +361,50 @@ func _lamps() -> void:
 		for c in node.get_children():
 			_expect(not c.visible, "show(null) leaves the %s lamp lit" % c.name)
 		node.free()
+
+
+func _sporting_anchors() -> void:
+	for r: Dictionary in Rivals.RIVALS:
+		var node := RaceSignals.build(r["size"])
+		for child: MeshInstance3D in node.get_children():
+			var vertices: PackedVector3Array = child.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			# Lamp boxes follow the flat road pools. Each has six faces of six vertices.
+			var boxes := 2 if child.name == "flash" else 3
+			var first := vertices.size() - boxes * 36
+			for i in boxes:
+				var start := first + i * 36
+				var box := AABB(vertices[start], Vector3.ZERO)
+				for j in range(start + 1, start + 36):
+					box = box.expand(vertices[j])
+				for rich: bool in [false, true]:
+					var mesh := Models.rival_mesh(r["style"], rich)
+					_expect(_near_body(box, mesh.get_faces()), "%s: %s box %d within 10 cm of %s body"
+							% [r["name"], child.name, i, "rich" if rich else "lean"])
+		node.free()
+
+
+func _near_body(lamp: AABB, faces: PackedVector3Array) -> bool:
+	const REACH := 0.10
+	var box := lamp.grow(REACH)
+	for v: Vector3 in faces:
+		if v.distance_squared_to(v.clamp(lamp.position, lamp.end)) <= REACH * REACH:
+			return true
+	# Test along each axis through the middle and edges of the expanded lamp box.
+	for axis in 3:
+		var u := (axis + 1) % 3
+		var v := (axis + 2) % 3
+		for s: float in [0, 0.125, 0.25, 0.5, 0.75, 0.875, 1]:
+			for t: float in [0, 0.125, 0.25, 0.5, 0.75, 0.875, 1]:
+				var a := box.position
+				a[u] += box.size[u] * s
+				a[v] += box.size[v] * t
+				var b := a
+				b[axis] = box.end[axis]
+				for j in range(0, faces.size(), 3):
+					var at: Variant = Geometry3D.segment_intersects_triangle(a, b, faces[j], faces[j + 1], faces[j + 2])
+					if at != null and at.distance_squared_to(at.clamp(lamp.position, lamp.end)) <= REACH * REACH:
+						return true
+	return false
 
 
 func _traits() -> void:

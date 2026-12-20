@@ -11,6 +11,7 @@ const Heli := preload("res://scripts/heli.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Trams := preload("res://scripts/trams.gd")
 const Rivals := preload("res://scripts/rivals.gd")
+const StreetMeet := preload("res://scripts/street_meet.gd")
 const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Models := preload("res://scripts/models.gd")
 const Police := preload("res://scripts/police.gd")
@@ -1107,6 +1108,11 @@ static func _lineup_layout() -> Array:
 		var rival: Dictionary = Rivals.RIVALS[i]
 		rival_row.append([Models.rival_mesh(rival["style"]), -1, Color.WHITE, (i - 2.5) * 3.6, 0.0,
 				"rival " + str(rival["name"])])
+	var meet_row: Array = []
+	for i in StreetMeet.SHOW_MODELS.size():
+		var kind: String = StreetMeet.SHOW_MODELS[i]
+		meet_row.append([StreetMeet.car_mesh(kind), -1, Color.WHITE, (i - 2.5) * 3.6, 0.0, "meet " + kind])
+	meet_row.append([StreetMeet.car_mesh("porsze"), -1, Color.WHITE, 9.0, PI, "quest porsze"])
 	var bus_row := [
 		[buses, Models.BUS_ARTIC, Color.WHITE, -7.2, 0.0, "bus"],
 		[buses, Models.BUS_SOLO, Color.WHITE, -3.6, 0.0, "solo bus"],
@@ -1145,7 +1151,7 @@ static func _lineup_layout() -> Array:
 				paint, x, 0.0, str(look["name"]) + ", wedding"])
 
 	# Reserve each row's deepest body plus a gap. The tram gets its own column in the bus row.
-	var rows := [bus_row, rival_row, service_row, player_row, plain_row, cabin_b_row, cabin_c_row, learner_row, wedding_row]
+	var rows := [bus_row, rival_row, meet_row, service_row, player_row, plain_row, cabin_b_row, cabin_c_row, learner_row, wedding_row]
 	var next_edge := 0.0
 	var player_z := 0.0
 	var entries: Array = []

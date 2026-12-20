@@ -2227,74 +2227,202 @@ static func player_bike_meshes(paint: Array, stripes: Array) -> Array[ArrayMesh]
 	return [body, heads.mesh(), tails.mesh()]
 
 
-## The rivals' cars, one look each (style 0..5), all colours fixed (loop 2c: built from the
-## same shapes as the traffic, none of them saturated red).
-static func rival_mesh(style: int) -> ArrayMesh:
+static var _rival_meshes: Dictionary[int, ArrayMesh] = {}
+
+
+static func rival_mesh(style: int, rich: bool = rich_road) -> ArrayMesh:
+	var key := style * 2 + int(rich)
+	if not _rival_meshes.has(key):
+		_rival_meshes[key] = _build_rival(style, rich)
+	return _rival_meshes[key]
+
+
+static func _build_rival(style: int, rich: bool) -> ArrayMesh:
 	var s := Shape.new()
 	match style:
-		0:  # Seba z Pragi: lowered purple coupe, a big wing, pink stripes
-			var purple := fin(Color("#7b2fbf"))
+		0:  # Seba's flared coupé
 			var p := spec("coupe")
-			_vehicle(s, p, purple)
-			var lower := _lower(p)
-			var lw := _widths(lower, p["W"])
-			var pink := fin(Color("#ff4fd8"))
-			for face: Array in [s.edge_face(lower, lw, 2)]:
-				for u: Vector2 in [Vector2(0.36, 0.45), Vector2(0.55, 0.64)]:
-					s.pane(face, u.x, u.y, 0.0, 1.0, pink, 0.01)
-			var tail_z: float = p["L"] * 0.5 - 0.3
-			for x: float in [-0.7, 0.7]:
-				s.box(Vector3(x, 1.02, tail_z), Vector3(0.08, 0.26, 0.1), fin(TYRE))
-			s.box(Vector3(0.0, 1.16, tail_z + 0.04), Vector3(1.96, 0.06, 0.46), fin(Color("#1c1c1e")))
-		1:  # Mordor Mike: grey company estate, dark glass, roof box
-			var grey := fin(Color("#6d7480"))
+			p.merge({"W": 0.95, "front_inset": 0.045, "rear_inset": 0.025, "gw1": 0.63,
+					"roof_y": 1.19, "cowl_z": -0.62, "r": 0.34}, true)
+			var purple := fin(Color("#823fd0"))
+			sport_body(s, p, purple, fin(Color("#512a79")), fin(GLASS), rich)
+			var pink := fin(Color("#ff63dc"))
+			for i in [2, 4]:
+				var face := s.edge_face(_lower(p), _body_widths(_lower(p), p), i)
+				for u: Vector2 in [Vector2(0.33, 0.44), Vector2(0.56, 0.67)]:
+					s.pane(face, u.x, u.y, 0.02, 0.98, pink)
+			var z := 1.95
+			sport_wing(s, z, 0.90, 1.15, 1.9, fin(TRIM), 0.16)
+		1:  # Mike's graphite estate and broad roof pod
 			var p := spec("estate")
-			_vehicle(s, p, grey, [], fin(Color("#1e2530")))
-			s.box(Vector3(0.0, p["roof_y"] + 0.26, 0.55), Vector3(0.95, 0.36, 1.9), fin(Color("#202124")))
-		2:  # Janusz z Paszatem: lime-green lowered Paszat estate (ex-taxi), a sub in the boot
+			p.merge({"L": 4.7, "W": 0.945, "gw0": 0.89, "gw1": 0.78, "roof_z1": 2.04}, true)
+			var graphite := fin(Color("#535965"))
+			sport_body(s, p, graphite, graphite, fin(Color("#141922")), rich)
+			s.loft(PackedVector2Array([Vector2(-0.12, 1.47), Vector2(0.22, 1.77),
+					Vector2(1.59, 1.77), Vector2(1.91, 1.47)]),
+					PackedFloat32Array([0.56, 0.68, 0.68, 0.56]),
+					[fin(TRIM), fin(Color("#292d34")), fin(TRIM), null], fin(TRIM))
+		2:  # Janusz's short ex-taxi wagon
 			var p := spec("estate")
-			p.merge({"L": 3.4, "axle_f": -1.05, "axle_r": 1.05}, true)  # a short Paszat: the rival's box stays 3.4 m (rivals.gd; the race bench is sensitive to it)
-			_vehicle(s, p, fin(Color("#9ad84a")), [], fin(Color("#1e2530")))
-			var roof_y: float = p["roof_y"]
-			s.box(Vector3(0.0, roof_y + 0.07, -0.4), Vector3(0.1, 0.08, 1.7), fin(Color("#f4f4ee")))  # roof rails, the taxi light's old spot
-			s.box(Vector3(0.0, roof_y + 0.16, 0.2), Vector3(0.5, 0.1, 0.22), fin(Color("#f2c230")))  # the old taxi sign, kept for the style
-			var tail_z: float = p["L"] * 0.5 - 0.3
-			s.box(Vector3(0.0, 1.0, tail_z), Vector3(1.2, 0.34, 0.1), fin(Color("#1c1c1e")))  # the subwoofer box through the tailgate glass
-
-		3:  # Słoik z Radomia: white van, a pickle-green stripe, mum's jars on the roof rack
+			p.merge({"L": 3.4, "W": 0.785, "gw0": 0.745, "gw1": 0.64, "cowl_z": -0.68,
+					"roof_z0": -0.20, "roof_z1": 1.42, "belt_z": 1.60, "tail_y": 0.99,
+					"axle_f": -1.05, "axle_r": 1.05, "r": 0.29}, true)
+			var lime := fin(Color("#a9df43"))
+			sport_body(s, p, lime, lime, fin(Color("#253328")), rich)
+			s.box(Vector3(0, 1.535, 0.10), Vector3(0.57, 0.13, 0.29), fin(Color("#e8bd56")))
+			# Set the speaker into the sloped rear glass, tilted towards the overhead camera.
+			sport_disc(s, Vector3(0, 1.254, 1.545), Vector3(0, 0.35, 0.94).normalized(),
+					0.22, 0.025, fin(Color("#85917f")), fin(TRIM))
+		3:  # Słoik's pickle van
 			var p := spec("panel van")
-			_vehicle(s, p, fin(Color("#f2f2ee")))
-			var W: float = p["W"]
-			for sgn: float in [-1.0, 1.0]:
-				s.side_rect(sgn * (W + 0.01), sgn, 0.8, 1.0, -1.0, 2.5, fin(Color("#5a8f3c")))
-			s.box(Vector3(0.0, 2.48, 0.6), Vector3(1.6, 0.06, 2.6), fin(TRIM))
+			p.merge({"W": 0.99, "belt_z": 2.54, "roof_z1": 2.51, "tail_in": 0.035}, true)
+			var white := fin(Color("#f4f3e8"))
+			sport_body(s, p, white, white, fin(GLASS), rich)
+			var green := fin(Color("#6c9e2d"))
+			for side: float in [-1, 1]:
+				var face := s.side_face(PackedVector2Array([Vector2(p["cowl_z"], p["cowl_y"]),
+						Vector2(p["roof_z0"], p["roof_y"]), Vector2(p["roof_z1"], p["roof_y"]),
+						Vector2(p["belt_z"], p["belt_y"])]),
+						PackedFloat32Array([p["gw0"], p["gw1"], p["gw1"], p["gw0"]]), side)
+				s.pane_quad(face, Vector2(0.19, 0.10), Vector2(0.82, 0.58),
+						Vector2(0.82, 0.85), Vector2(0.19, 0.30), green)
+			s.box(Vector3(0, 2.46, 0.73), Vector3(1.65, 0.08, 1.90), fin(TRIM))
 			for k in 4:
-				var jar := Vector3(-0.55 + k * 0.37, 2.67, 0.2 + (k % 2) * 0.6)
-				s.box(jar, Vector3(0.24, 0.32, 0.24), fin(Color("#d9a441")))
-				s.box(jar + Vector3(0, 0.19, 0), Vector3(0.26, 0.06, 0.26), fin(Color("#f0f0ea")))
-		4:  # Taksiarz Zbyszek: long black saloon, yellow sign and chequer band
+				var x := -0.56 + k * 0.373
+				var z := 0.68 + (k % 2) * 0.43
+				var jar := fin(Color("#839e32") if k % 2 == 0 else Color("#b8a34b"))
+				s.box(Vector3(x, 2.65, z), Vector3(0.29, 0.30, 0.29), jar)
+				s.box(Vector3(x, 2.82, z), Vector3(0.31, 0.04, 0.31), fin(Color("#e8e6cf")))
+		4:  # Zbyszek's gold-checkered taxi
 			var p := spec("saloon")
-			p.merge({"L": 4.8, "axle_f": -1.5, "axle_r": 1.48}, true)
-			_vehicle(s, p, fin(Color("#232428")))
-			var W: float = p["W"]
-			s.box(Vector3(0.0, p["roof_y"] + 0.13, 0.2), Vector3(0.8, 0.24, 0.34), fin(Color("#f3c72b"), LIT_SIGN))
-			var y0: float = p["belt_y"] - 0.3
-			var z0: float = p["axle_f"] + 0.42
-			var z1: float = p["axle_r"] - 0.42
-			for sgn: float in [-1.0, 1.0]:
-				s.side_rect(sgn * (W + 0.01), sgn, y0, y0 + 0.17, z0, z1, fin(Color("#e8e4d8")))
-				for k in 10:
-					if k % 2 == 0:
-						s.side_rect(sgn * (W + 0.018), sgn, y0 + 0.02, y0 + 0.15, lerpf(z0, z1, k / 10.0),
-								lerpf(z0, z1, (k + 1) / 10.0), fin(Color("#f3c72b")))
-		_:  # Bulwar Bartek: neon-green hatch, magenta wing, a speaker on the roof
+			p.merge({"L": 4.8, "W": 0.945, "axle_f": -1.5, "axle_r": 1.48, "belt_z": 1.29,
+					"roof_z1": 0.76, "belt_y": 1.14, "tail_y": 1.22, "bump_r": 0.66, "roof_y": 1.51}, true)
+			var black := fin(Color("#24252a"))
+			sport_body(s, p, black, black, fin(GLASS), rich)
+			var gold := fin(Color("#f6bf36"))
+			s.box(Vector3(0, float(p["roof_y"]) + 0.12, 0.20), Vector3(0.85, 0.24, 0.35), fin(Color("#ffcd42"), LIT_SIGN))
+			for side: float in [-1, 1]:
+				var x := side * 0.95
+				s.side_rect(x, side, 0.60, 0.84, -1.03, 1.03, fin(Color("#8f6930")))
+				for k in 8:
+					var y := 0.60 + 0.12 * (k % 2)
+					s.side_rect(x + side * 0.003, side, y, y + 0.12, -1.03 + k * 0.2575,
+							-1.03 + (k + 1) * 0.2575, gold)
+		_:  # Bartek's bright hatch and roof speaker
 			var p := spec("hatch")
-			_vehicle(s, p, fin(Color("#7cff3a")))
-			var roof_y: float = p["roof_y"]
-			s.box(Vector3(0.0, roof_y + 0.18, 0.4), Vector3(0.7, 0.36, 0.5), fin(Color("#1c1c1e")))
-			s.box(Vector3(0.0, roof_y + 0.18, 0.14), Vector3(0.36, 0.24, 0.02), fin(Color("#ff4fd8")))
-			s.box(Vector3(0.0, roof_y + 0.01, p["roof_z1"] + 0.12), Vector3(1.6, 0.06, 0.36), fin(Color("#ff4fd8")))
-	return s.mesh()
+			p.merge({"L": 3.9, "W": 0.895, "roof_z1": 1.38, "belt_z": 1.64,
+					"roof_y": 1.49, "gw1": 0.72}, true)
+			var green := fin(Color("#69e747"))
+			var pink := fin(Color("#e738b9"))
+			sport_body(s, p, green, green, fin(GLASS), rich)
+			s.box(Vector3(0, 1.58, 0.59), Vector3(0.79, 0.18, 0.69), fin(TRIM))
+			sport_disc(s, Vector3(0, 1.73, 0.59), Vector3.UP, 0.31, 0.05, pink, fin(Color("#333041")))
+			sport_wing(s, 1.53, 1.03, 1.47, 1.78, pink)
+	return s.mesh(true)
+
+
+## A fixed-colour sporting shell. Keep the bumpers and arches inside the body surface
+## budget so the details that change the silhouette fit in the same draw.
+static func sport_body(s: Shape, p: Dictionary, paint: Array, roof: Array, glass: Array,
+		rich: bool, custom_heads := false, custom_tails := false) -> void:
+	var trim := fin(TRIM)
+	var lower := _lower(p)
+	var widths := _body_widths(lower, p)
+	s.loft(lower, widths, [trim, paint, paint, paint, paint, paint, trim, null], [])
+	_road_lower_sides(s, lower, widths, paint, true, trim)
+	var house := PackedVector2Array([Vector2(p["cowl_z"], p["cowl_y"]), Vector2(p["roof_z0"], p["roof_y"]),
+			Vector2(p["roof_z1"], p["roof_y"]), Vector2(p["belt_z"], p["belt_y"])])
+	var hw := PackedFloat32Array([p["gw0"], p["gw1"], p["gw1"], p["gw0"]])
+	s.loft(house, hw, [paint, roof, paint, null], paint)
+	var ws: Vector2 = p["ws_v"]
+	s.pane(s.edge_face(house, hw, 0), 0.045, 0.955, ws.x, ws.y, glass, 0.006)
+	if p["rear_pane"]:
+		s.pane(s.edge_face(house, hw, 2), 0.06, 0.94, 0.06, 0.94, glass, 0.006)
+	for side: float in [-1, 1]:
+		var face := s.side_face(house, hw, side)
+		var split: float = p["bp"]
+		var sill: Vector2 = p["sp_v"]
+		s.pane(face, 0.04, split - 0.025, sill.x, sill.y, glass, 0.006)
+		if p["rear_pane"]:
+			s.pane(face, split + 0.025, 0.95, sill.x, sill.y, glass, 0.006)
+		var sides := 8 if rich else 6
+		var r: float = p["r"]
+		var w: float = p["W"]
+		for z: float in [p["axle_f"], p["axle_r"]]:
+			var y := r * cos(PI / sides)
+			if rich:
+				s.arch(side * (w + 0.001), side, z, y, r + 0.045, p["sill"], fin(WELL))
+			s.wheel(Vector3(side * (w - 0.127), y, z), r, 0.23, sides, side,
+					fin(TYRE), fin(HUB), 0, true, 0.62)
+	var nose := s.edge_face(lower, widths, 1)
+	var back := s.edge_face(lower, widths, 5)
+	s.pane(nose, 0.32, 0.68, 0.22, 0.73, fin(GRILLE))
+	if not custom_heads:
+		for u: Vector2 in [Vector2(0.04, 0.27), Vector2(0.73, 0.96)]:
+			s.pane(nose, u.x, u.y, 0.34, 0.84, fin(HEADLIGHT, HEAD_LAMP))
+	if not custom_tails:
+		for u: Vector2 in [Vector2(0.04, 0.28), Vector2(0.72, 0.96)]:
+			s.pane(back, u.x, u.y, 0.18, 0.56, fin(TAIL, TAIL_LAMP))
+	if rich:
+		s.pane(back, 0.38, 0.62, 0.56, 0.78, fin(PLATE))
+		for u: Vector2 in [Vector2(0.08, 0.26), Vector2(0.74, 0.92)]:
+			s.pane(nose, u.x, u.y, 0.08, 0.20, trim)
+
+
+## Two open-ended uprights meet the deck and blade. A raised middle makes an arched profile.
+static func sport_wing(s: Shape, z: float, foot: float, blade: float, span: float,
+		finish: Array, arch := 0.0) -> void:
+	var half := span * 0.5
+	var support := half * 0.58
+	for side: float in [-1, 1]:
+		var x := side * support
+		s.side_rect(x - 0.052, -1, foot, blade, z - 0.08, z + 0.08, finish)
+		s.side_rect(x + 0.052, 1, foot, blade, z - 0.08, z + 0.08, finish)
+		for end: float in [-1, 1]:
+			var edge := z + end * 0.08
+			s.quad(Vector3(x - 0.052, foot, edge), Vector3(x + 0.052, foot, edge),
+					Vector3(x + 0.052, blade, edge), Vector3(x - 0.052, blade, edge),
+					finish, Vector3(0, 0, end))
+	var stations := [-half, -support, support, half] if arch > 0.0 else [-half, half]
+	for i in stations.size() - 1:
+		var a := Vector3(stations[i], blade, z)
+		var b := Vector3(stations[i + 1], blade, z)
+		var front := Vector3(0, 0, -0.20)
+		var rear := Vector3(0, 0, 0.20)
+		var top := Vector3.UP * 0.055
+		if arch > 0.0 and i == 0:
+			a.y -= arch
+		elif i == 2:
+			b.y -= arch
+		s.quad(a + front + top, b + front + top, b + rear + top, a + rear + top, finish, Vector3.UP)
+		s.quad(a + front, b + front, b + front + top, a + front + top, finish, Vector3.FORWARD)
+		s.quad(a + rear, b + rear, b + rear + top, a + rear + top, finish, Vector3.BACK)
+		s.quad(a + front, b + front, b + rear, a + rear, finish, Vector3.DOWN)
+		if i == 0:
+			s.quad(a + rear, a + front, a + front + top, a + rear + top, finish, Vector3.LEFT)
+		if i == stations.size() - 2:
+			s.quad(b + front, b + rear, b + rear + top, b + front + top, finish, Vector3.RIGHT)
+
+
+## An octagonal rim with an inset face, used for lamps and speaker cones.
+static func sport_disc(s: Shape, centre: Vector3, out: Vector3, radius: float, recess: float,
+		rim: Array, inset: Array, inner := 0.62) -> void:
+	var right := Vector3.RIGHT
+	var up := out.cross(right)
+	var ring: Array[Vector3] = []
+	for i in 8:
+		var a := TAU * i / 8.0
+		ring.append((right * cos(a) + up * sin(a)) * radius)
+	var back := centre - out * recess
+	if rim.is_empty():
+		inner = 1.0
+	else:
+		for i in 8:
+			var a := ring[i]
+			var b := ring[(i + 1) % 8]
+			s.quad(centre + a, centre + b, back + b * inner, back + a * inner, rim, out)
+	for i in range(1, 7):
+		s.tri(back + ring[0] * inner, back + ring[i] * inner, back + ring[i + 1] * inner, inset, out)
 
 
 ## The lower-body profile _vehicle() lofts for spec p (for laying panes on it).

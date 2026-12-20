@@ -33,3 +33,31 @@ The parent lean CAR measured 242 triangles and 520 unique vertices. Centralna's 
 - Validate Mobile and Compatibility shader rendering and paint readback. Run the white instance-colour assertion in `check_loud_cars` with a renderer. Measure matched parent and candidate main and shadow draw calls, vertex cost, and CPU and GPU frame times on target phones.
 - Run renderer-backed `bake_city` when validating the later prebuilt-map work. The checks here used the existing map.
 - Re-run the manners integration checks with PRs #1744–#1756 present.
+
+## Batch 5 — Rivals, street meet and quest coupé
+
+- Janusz’s 3.40 m wagon fits its existing driver box, including the roof, rear glass and grounded wheels. The meet beam roots use the same lengths as their bodies, including the 3.95 m Show A and the 4.60 m Show B. Two uprights join Show B’s deck to its wing.
+- The rivals, meet cars and quest Porsze each use one cached body surface. Traffic’s detail change swaps their existing meshes in place. Lean downgrades apply immediately and rich upgrades wait until stopped. The quest Porsze uses the same mesh resource as Lena’s car at either detail.
+- The six race-signal sets retain their anchors within 10 cm of the bodywork. The existing Seba neon and meet underglow stay on their original nodes and slots. The campus cart holds at 362 triangles. The developer lineup includes all six rivals, the five meet designs and a rear view of the quest Porsze.
+
+| Body | Lean triangles | Rich triangles |
+|---|---:|---:|
+| Seba | 186 | 236 |
+| Mike | 142 | 192 |
+| Janusz | 164 | 214 |
+| Słoik | 222 | 272 |
+| Zbyszek | 180 | 230 |
+| Bartek | 192 | 242 |
+| Bawarka | 148 | 198 |
+| Porsze, meet and quest | 184 | 234 |
+| Skajlajner | 184 | 234 |
+| Show A | 146 | 196 |
+| Show B | 162 | 212 |
+| Campus cart | 362 | 362 |
+
+`check_rivals`, `check_street_meet`, `check_race_signals`, `check_campus` and `check_race_bench` cover body budgets and winding, live swaps, beam roots, wing contact, lamp placement, the fixed cart and race replay parity. The 44-race quick matrix passed with its recorded Honest car failure. Janusz’s route, finish time, top speed and result matched at both detail levels. `check_traffic_bodies` verified all 54 lineup footprints at both levels. `check_tajny`, `check_quality_keep`, `check_shader_budget` and `check_architecture` also passed.
+
+### Left for Claude
+
+- Capture front and rear lineup shots, turntables and closeups, plus the six-rival start, the meet and the quest Porsze at 15–30 px. Check daylight and wet-night readability at Low and High.
+- Measure main and shadow submissions and matched frame times on target devices. Renderer-backed `bake_city` remains part of the later prebuilt-map gate.

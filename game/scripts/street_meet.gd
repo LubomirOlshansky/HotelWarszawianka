@@ -70,6 +70,7 @@ extends "res://scripts/activity.gd"
 
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Models := preload("res://scripts/models.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Messages := preload("res://scripts/messages.gd")
@@ -830,50 +831,96 @@ func _show_gate(on: bool) -> void:
 
 # --- the meshes -------------------------------------------------------------------------------
 
-## The quest's own cars: "bawarka" Darek's dark saloon (a two-part grille, M-ish stripes), "porsze"
-## Lena's silver coupe (round lamps, a duck tail), "skajlajner" Tadek's black coupe (tinted glass,
-## a tall wing, violet stripes), "show_a"/"show_b" the exhibition pair's (lime hatch, orange saloon).
-static func car_mesh(kind: String) -> ArrayMesh:
-	var s := Models.Shape.new()
+const SHOW_MODELS := ["bawarka", "porsze", "skajlajner", "show_a", "show_b"]
+static var _car_meshes: Dictionary[String, ArrayMesh] = {}
+
+
+static func car_profile(kind: String) -> Dictionary:
+	var p: Dictionary
 	match kind:
 		"bawarka":
-			var p := Models.spec("saloon")
-			Models._vehicle(s, p, Models.fin(Color("#1d2a44")), [], Models.fin(Color("#151a24")))
-			var hl: float = -float(p["L"]) * 0.5
-			for x: float in [-0.17, 0.17]:
-				s.box(Vector3(x, 0.66, hl + 0.02), Vector3(0.24, 0.16, 0.05), Models.fin(Color("#c9ced6")))
-			var stripes := [Color("#2e7fd6"), Color("#1d2a6b"), Color("#e2342c")]
-			for k in 3:
-				s.box(Vector3(-0.12 + 0.12 * k, float(p["roof_y"]) + 0.012, 0.2), Vector3(0.1, 0.02, 1.0), Models.fin(stripes[k]))
+			p = Models.spec("saloon")
+			p.merge({"W": 0.91, "gw1": 0.77, "roof_z0": -0.32, "roof_z1": 0.76,
+					"cowl_z": -0.86, "nose_in": 0.075}, true)
 		"porsze":
-			var p := Models.spec("coupe")
-			p.merge({"roof_z1": 1.2, "tail_y": 0.86}, true)
-			Models._vehicle(s, p, Models.fin(Color("#c8ccd2")))
-			var tail: float = float(p["L"]) * 0.5
-			s.box(Vector3(0.0, 0.98, tail - 0.25), Vector3(1.5, 0.06, 0.3), Models.fin(Color("#a9aeb6")))
-			for x: float in [-0.62, 0.62]:
-				s.box(Vector3(x, 0.78, -tail + 0.35), Vector3(0.22, 0.2, 0.22), Models.fin(Color("#fff6d8"), Models.LIT_SIGN))
+			p = Models.spec("coupe")
+			p.merge({"W": 0.94, "front_inset": 0.23, "rear_inset": 0.14, "nose_in": 0.32,
+					"nose": 0.76, "roof_z0": -0.02, "roof_z1": 0.84, "belt_z": 1.84,
+					"tail_y": 0.9, "gw1": 0.61}, true)
 		"skajlajner":
-			var p := Models.spec("coupe")
-			p.merge({"L": 4.6, "roof_y": 1.28}, true)
-			Models._vehicle(s, p, Models.fin(Color("#111114")), [], Models.fin(Color("#07070a")))
-			var tail: float = float(p["L"]) * 0.5 - 0.3
-			for x: float in [-0.72, 0.72]:
-				s.box(Vector3(x, 1.08, tail), Vector3(0.08, 0.34, 0.1), Models.fin(Color("#1c1c1e")))
-			s.box(Vector3(0.0, 1.27, tail + 0.04), Vector3(2.0, 0.06, 0.48), Models.fin(Color("#1c1c1e")))
-			var w: float = p["W"]
-			for sg: float in [-1.0, 1.0]:
-				s.side_rect(sg * (w + 0.012), sg, 0.55, 0.7, -1.6, 1.6, Models.fin(Color("#9b4cff")))
+			p = Models.spec("coupe")
+			p.merge({"L": 4.6, "roof_y": 1.27, "belt_z": 1.58, "roof_z1": 0.72,
+					"nose_in": 0.08, "tail_in": 0.06, "bump_r": 0.53}, true)
 		"show_a":
-			var p := Models.spec("hatch")
-			Models._vehicle(s, p, Models.fin(Color("#9cff3a")))
-			s.box(Vector3(0.0, float(p["roof_y"]) + 0.02, float(p["roof_z1"]) + 0.1), Vector3(1.6, 0.06, 0.34), Models.fin(Color("#1c1c1e")))
+			p = Models.spec("hatch")
+			p.merge({"roof_z1": 1.32, "belt_z": 1.56, "front_inset": 0.10, "rear_inset": 0.06}, true)
 		_:
-			var p := Models.spec("saloon")
-			Models._vehicle(s, p, Models.fin(Color("#ff8a1e")))
-			var tail: float = float(p["L"]) * 0.5 - 0.3
-			s.box(Vector3(0.0, 1.2, tail), Vector3(1.9, 0.05, 0.4), Models.fin(Color("#1c1c1e")))
-	return s.mesh()
+			p = Models.spec("saloon")
+	return p
+
+
+static func car_mesh(kind: String, rich: bool = Models.rich_road) -> ArrayMesh:
+	if kind not in SHOW_MODELS:
+		kind = "show_b"
+	var key := kind + ("_rich" if rich else "_lean")
+	if not _car_meshes.has(key):
+		_car_meshes[key] = _build_car(kind, rich)
+	return _car_meshes[key]
+
+
+static func _build_car(kind: String, rich: bool) -> ArrayMesh:
+	var s := Models.Shape.new()
+	var p := car_profile(kind)
+	var dark := Models.fin(Color("#22232d"))
+	match kind:
+		"bawarka":
+			Models.sport_body(s, p, Models.fin(Color("#273b61")), Models.fin(Color("#151e36")),
+					Models.fin(Color("#101624")), rich)
+			var lower := Models._lower(p)
+			var widths := Models._body_widths(lower, p)
+			var nose := s.edge_face(lower, widths, 1)
+			for u: Vector2 in [Vector2(0.31, 0.474), Vector2(0.526, 0.69)]:
+				s.pane(nose, u.x, u.y, 0.28, 0.79, Models.fin(Color("#a3abb9")), 0.023)
+				s.pane(nose, u.x + 0.018, u.y - 0.018, 0.38, 0.69, dark, 0.026)
+			var bonnet := s.edge_face(lower, widths, 2)
+			var stripes := [Color("#39a6e7"), Color("#525eef"), Color("#f45b70")]
+			for i in 3:
+				var u := 0.13 + i * 0.081
+				s.pane_quad(bonnet, Vector2(u, 0.04 + i * 0.13), Vector2(u + 0.061, 0.04 + i * 0.13),
+						Vector2(u + 0.133, 0.87 + i * 0.06), Vector2(u + 0.072, 0.87 + i * 0.06),
+						Models.fin(stripes[i]))
+		"porsze":
+			var silver := Models.fin(Color("#d1d8df"))
+			Models.sport_body(s, p, silver, silver, Models.fin(Color("#293944")), rich, true)
+			s.loft(PackedVector2Array([Vector2(1.93, 0.90), Vector2(2.06, 1.05), Vector2(2.14, 1.05),
+					Vector2(2.14, 0.90)]), PackedFloat32Array([0.64, 0.78, 0.78, 0.75]),
+					[silver, silver, silver, null], silver)
+			var out := Vector3(0, 0.69, -0.72).normalized()
+			for x: float in [-0.62, 0.62]:
+				Models.sport_disc(s, Vector3(x, 0.699, -2.003), out, 0.202, 0.018,
+						Models.fin(Color("#909ca9")), Models.fin(Color("#fff6d8"), Models.HEAD_LAMP), 0.76)
+		"skajlajner":
+			var steel := Models.fin(Color("#383145"))
+			var violet := Models.fin(Color("#a76bfa"))
+			Models.sport_body(s, p, steel, dark, Models.fin(Color("#161322")), rich, false, true)
+			for side: float in [-1, 1]:
+				s.side_rect(side * 0.925, side, 0.27, 0.50, -1.11, 1.10, violet)
+			for x: float in [-0.72, -0.43, 0.43, 0.72]:
+				var tail := Vector3(x, 0.717, 2.286)
+				Models.sport_disc(s, tail, Vector3(0, 0.16, 1).normalized(), 0.116, 0.0,
+						[], Models.fin(Color("#ff5f64"), Models.TAIL_LAMP))
+			Models.sport_wing(s, 2.03, 0.9, 1.37, 1.88, violet)
+		"show_a":
+			var lime := Models.fin(Color("#c5fa3f"))
+			Models.sport_body(s, p, lime, dark, Models.fin(Color("#283727")), rich)
+			s.loft(PackedVector2Array([Vector2(1.19, 1.48), Vector2(1.39, 1.55), Vector2(1.64, 1.55),
+					Vector2(1.57, 1.48)]), PackedFloat32Array([0.68, 0.77, 0.83, 0.78]),
+					[dark, dark, lime, dark], dark)
+		_:
+			var orange := Models.fin(Color("#ff8a22"))
+			Models.sport_body(s, p, orange, orange, Models.fin(Color("#332b31")), rich)
+			Models.sport_wing(s, float(p["L"]) * 0.5 - 0.32, p["tail_y"], 1.29, 1.76, dark)
+	return s.mesh(true)
 
 
 ## The drag's start gate (F 2026-11-08), `width` m across the two lanes, the line at z 0, the cars
@@ -932,16 +979,19 @@ static func marks_mesh() -> ArrayMesh:
 	return st.commit()
 
 
-func _car_node(kind: String, size_z: float) -> Node3D:
+func _car_node(kind: String) -> Node3D:
 	var node := Node3D.new()
 	node.name = kind
 	var mi := MeshInstance3D.new()
-	mi.mesh = car_mesh(kind)
+	if traffic is Traffic:
+		traffic.bind_body_detail(mi, func(rich: bool) -> ArrayMesh: return car_mesh(kind, rich))
+	else:
+		mi.mesh = car_mesh(kind)
 	mi.material_override = Models.material()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(mi)
 	var beams := MeshInstance3D.new()
-	beams.mesh = Models.headlight_pools(size_z * 0.5, 0.6, 13.0, true, 0.42, null, true)
+	beams.mesh = Models.headlight_pools(float(car_profile(kind)["L"]) * 0.5, 0.6, 13.0, true, 0.42, null, true)
 	beams.material_override = Models.glow_material()
 	beams.set_instance_shader_parameter(&"soft_fan", true)
 	beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1027,11 +1077,11 @@ func _build_scene() -> void:
 	_crowd.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_scene.add_child(_crowd)
 	var world := _scene.get_parent()
-	_bawarka = _car_node("bawarka", 4.6)
-	_porsze = _car_node("porsze", 4.4)
-	_skajlajner = _car_node("skajlajner", 4.6)
+	_bawarka = _car_node("bawarka")
+	_porsze = _car_node("porsze")
+	_skajlajner = _car_node("skajlajner")
 	for k: String in ["show_a", "show_b", "show_a", "show_b"]:
-		var n := _car_node(k, 4.4)
+		var n := _car_node(k)
 		_show_cars.append(n)
 	for n: Node3D in [_bawarka, _porsze, _skajlajner] + _show_cars:
 		world.add_child(n)
