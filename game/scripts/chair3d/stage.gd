@@ -7,12 +7,13 @@ extends Node3D
 ## Light units: three.js lights of intensity I light like Godot energy I/π (Godot multiplies energy by π and
 ## divides the Lambert term by π; three only divides), so the reference's 2.98 sun is 0.95 here.
 ##
-## Cost per frame: one pose per chair (8 nodes), 24 furniture transforms, one camera; the art is static and
-## culled in 24 m chunks.
+## Cost per frame: one pose per chair (8 nodes), 24 furniture transforms, the live documents and
+## hazards in four batches, and one camera. The office art is static and culled in 24 m chunks.
 
 const Track := preload("res://scripts/chair3d/track.gd")
 const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
 const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
+const RaceItems := preload("res://scripts/chair3d/race_items.gd")
 
 ## Reference look: background, fog, light colours and intensities (three.js units).
 const BACKGROUND := Color("#ffdcae")
@@ -58,6 +59,7 @@ var _rigs: Array = []
 var _time := 0.0
 var _state := "race"
 var props: Array[Node3D] = []
+var _items: RaceItems
 var _pulse := 0.0
 var _lift := 0.0
 var _bounce := 0.0
@@ -118,6 +120,7 @@ func build(race: RefCounted) -> void:
 		for i in 24:
 			var n := root.find_child("prop_%d" % i, true, false) as Node3D
 			props.append(n)
+	_items = RaceItems.new(self, race)
 	_trace("riders")
 	for r: RefCounted in race.riders:
 		var node: Node3D = RiderRig.compose(int(r.id), int(r.chair))
@@ -277,7 +280,7 @@ func remember(race: RefCounted) -> void:
 
 
 ## Draws `race` at blend `alpha` between the last two ticks; `dt` the frame's wall time.
-func draw(race: RefCounted, alpha: float, dt: float, state := "race") -> void:
+func draw(race: RefCounted, alpha: float, dt: float, state := "race", show_items := true) -> void:
 	_state = state
 	for i in riders.size():
 		var r: RefCounted = race.riders[i]
@@ -296,6 +299,7 @@ func draw(race: RefCounted, alpha: float, dt: float, state := "race") -> void:
 		_rigs[i].update(k, _time, dt, absf(track.diff(k.s, me0.s)))
 	_draw_world(race)
 	_draw_props(race)
+	_items.draw(race, show_items)
 	var me: RefCounted = race.riders[0]
 	_obstruction(race, dt)
 	var p0: Array = _prev[0]
