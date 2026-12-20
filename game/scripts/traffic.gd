@@ -2950,6 +2950,16 @@ func _hop_look(d: Driver) -> bool:
 	return false
 
 
+## Release an abandoned hop before later drivers look at the street this frame.
+func _release_hop(d: Driver) -> void:
+	if not d.hop_go:
+		return
+	var hop := RaceCuts.hop(graph.e_b[d.edge], graph.e_a[d.next_edge])
+	if _hop_held.get(hop) == d:
+		_hop_held.erase(hop)
+	d.hop_go = false
+
+
 ## Step 5b: whether one-way street `hop` is empty for racer d to drive the wrong way (HOP_* above).
 func _hop_clear(d: Driver, hop: int) -> bool:
 	if _hop_held.has(hop) and _hop_held[hop] != d:
@@ -3025,11 +3035,7 @@ func _cut_look(d: Driver, commit := false) -> bool:
 	if _cut_clear(d, cut, commit):
 		return true
 	_refuse_cut(d)
-	if d.hop_go:
-		var hop := RaceCuts.hop(cut.x, cut.y)
-		if _hop_held.get(hop) == d:
-			_hop_held.erase(hop)
-		d.hop_go = false
+	_release_hop(d)
 	d.on_cut = false
 	_way_clear(d)
 	_choose_next(d, true)
@@ -3220,6 +3226,7 @@ func _drive_cut_back(d: Driver, dt: float) -> void:
 	if d.cu <= 0.0 and step > 0.0:
 		d.cu = 0.0
 		_place(d)
+		_release_hop(d)
 		_enter_edge(d, d.edge, d.lane, maxf(graph.e_s0[d.edge], graph.e_s1[d.edge] - 0.1))
 	else:
 		d.ls = graph.e_s0[d.next_edge] - (d.conn_len - d.cu)

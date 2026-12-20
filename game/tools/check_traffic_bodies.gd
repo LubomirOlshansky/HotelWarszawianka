@@ -13,7 +13,7 @@ extends SceneTree
 ## CH-02/CH-10: ending a race and reusing a pooled driver clear its transient avoidance.
 ## R0b: walkers on a retained cut's footway span make planned and planless racers refuse it.
 ## A clear crossing is taken, with braking for late entrants and clearance by level and direction.
-## RA-B01: yard links refuse walkers before entry and reserve and watch the corridor once entered.
+## RA-B01: links watch for walkers before and after entry. A hop holds its street until backed out.
 ## CH-07: a racer at the map edge waits for a safe landing and keeps its race.
 ## Prints "check_traffic_bodies: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_traffic_bodies.gd [-- --verbose]
@@ -558,7 +558,8 @@ func _check_cut_clearance(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 	_check_cut_retreat(traffic, planner, cuts, car, pair, edges)
 	_check_retreat_resume(traffic, planner, cuts, car, pair, edges)
 	await _check_cut_demand(traffic, planner, cuts, car, pair, edges, crossing, map, cam)
-	_check_link_walkers(traffic, planner, cuts, car)
+	_check_link_walkers(traffic, planner, cuts, car, "yard", {"cuts": 0.0, "yards": 1.0, "narrow": 0.0})
+	_check_link_walkers(traffic, planner, cuts, car, "wrong", {"cuts": 0.0, "hops": 1.0})
 	if "--cut-pack-profile" in OS.get_cmdline_user_args():
 		_profile_cut_pack(traffic, planner, cuts, car, pair, edges, crossing)
 
@@ -577,18 +578,22 @@ func _check_cut_clearance(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 	await process_frame
 
 
-func _check_link_walkers(traffic: Traffic, planner: RacePlanner, cuts: RaceCuts, car: Node3D) -> void:
+func _check_link_walkers(traffic: Traffic, planner: RacePlanner, cuts: RaceCuts, car: Node3D, kind: String, knowledge: Dictionary) -> void:
 	var g := traffic.graph
 	var profile := Ladder.racer(4)
-	var table: Dictionary = cuts.links(0.0, 0, 1.0, 0.0)[0]
+	var table: Dictionary = cuts.links(knowledge["cuts"], 0, knowledge.get("yards", 0.0),
+			knowledge.get("narrow", 99.0), knowledge.get("hops", 0.0))[0]
 	var edges := Vector2i(-1, -1)
 	for i in range(cuts.first_link, cuts.a.size()):
-		if cuts.kind[i] != "yard" or cuts.length[i] < 25.0:
+		if cuts.kind[i] != kind or cuts.length[i] < 25.0:
+			continue
+		var street := RaceCuts.hop(cuts.a[i], cuts.b[i])
+		if kind == "wrong" and street < 0:
 			continue
 		for f: int in cuts.exits_ab[i]:
 			var plan := planner.plan(g.e_b[f], profile, 30.0, table, 0.0)
 			for e: int in g.node_in[cuts.a[i]]:
-				if g.e_s1[e] - g.e_s0[e] >= 20.0 and g.e_tn[e] < 0 and g.e_bridge[e] == 0 \
+				if e != street and g.e_s1[e] - g.e_s0[e] >= 20.0 and g.e_tn[e] < 0 and g.e_bridge[e] == 0 \
 						and plan.choose(e, g.e_s1[e] - 6.0, 8.0) == f and plan.chosen_cut:
 					edges = Vector2i(e, f)
 					break
@@ -597,10 +602,11 @@ func _check_link_walkers(traffic: Traffic, planner: RacePlanner, cuts: RaceCuts,
 		if edges.x >= 0:
 			break
 	if edges.x < 0:
-		problems.append("RA-B01: no viable mapped yard link for the runtime fixture")
+		problems.append("RA-B01: no viable mapped %s link for the runtime fixture" % kind)
 		return
 
 	var pair := Vector2i(g.e_b[edges.x], g.e_a[edges.y])
+	var hop := RaceCuts.hop(pair.x, pair.y)
 	var index := traffic.walker_index
 	var layer := WalkerIndex.Layer.CROWD_SITES
 	for late: bool in [false, true]:
@@ -609,7 +615,7 @@ func _check_link_walkers(traffic: Traffic, planner: RacePlanner, cuts: RaceCuts,
 		race.course(PackedInt32Array([g.e_b[edges.y]]))
 		var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), edges.x, 0, g.e_s1[edges.x] - 6.0)
 		d.v = 8.0
-		race.start(race.add(d, "Yard link", profile, Vector2.ONE, {"cuts_of": {"cuts": 0.0, "yards": 1.0, "narrow": 0.0}}))
+		race.start(race.add(d, "%s link" % kind, profile, Vector2.ONE, {"cuts_of": knowledge}))
 		if not d.on_cut or d.next_edge != edges.y or not RaceCuts.is_link(d.conn) or not RaceCuts.footways(pair).is_empty():
 			problems.append("RA-B01: the fixture did not choose a chained link without footway spans")
 		elif not late:
@@ -641,6 +647,18 @@ func _check_link_walkers(traffic: Traffic, planner: RacePlanner, cuts: RaceCuts,
 						break
 				if not d.cut_reversing or d.cu >= s or d.pos.distance_to(walker) < d.length * 0.5:
 					problems.append("RA-B01: the racer passed or failed to retreat from a walker on the link")
+				elif hop >= 0:
+					for frame in 360:
+						if not d.hop_go or traffic._hop_held.get(hop) != d:
+							problems.append("RA-B01: the street was released while the racer was still reversing inside the hop")
+							break
+						traffic._process(1.0 / 60.0)
+						if not d.cut_reversing:
+							break
+					if d.in_conn or d.cut_reversing or d.edge != edges.x:
+						problems.append("RA-B01: the racer did not back out of the hop onto its approach edge")
+					elif d.hop_go or traffic._hop_held.has(hop):
+						problems.append("RA-B01: the street stayed held after the racer backed out of the hop")
 		index.clear(layer)
 		race.end()
 		traffic.remove(d)
