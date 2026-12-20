@@ -2171,7 +2171,7 @@ func _night() -> bool:
 
 
 func _rain() -> bool:
-	return weather != null and weather.state == 1
+	return weather != null and weather.raining()
 
 
 ## The job's log (--parody-log): `ride: ...`, in place of the kit's `tag: ...`.
