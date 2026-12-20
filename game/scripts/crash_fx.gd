@@ -99,6 +99,18 @@ func _pool(n: int, colour: Color, part: float) -> MultiMeshInstance3D:
 	return mmi
 
 
+## A car, a tram, a parked car, a railing or a guard rail is metal (more sparks, less dust); an
+## unclassed body counts as metal when a rail is near the contact (sfx.gd knows the rails).
+static func is_metal(collider: Object, point: Vector3, sfx: Node) -> bool:
+	var valid := is_instance_valid(collider)
+	if valid and collider is AnimatableBody3D:
+		return true
+	var solid: StringName = collider.get_meta(&"solid", &"") if valid else &""
+	if solid in [&"parked", &"railing", &"guard_deck", &"guard_ground"]:
+		return true
+	return solid == &"" and sfx != null and sfx.near_rail(point)
+
+
 ## A hit at `at` (world), the contact normal `normal` (out of what was hit), the car moving
 ## `car_vel` before it and the road at `ground_y`. Metal throws sparks, other surfaces raise dust.
 func crash(at: Vector3, normal: Vector3, car_vel: Vector3, tier: CollideRules.Feedback, ground_y: float, metal: bool) -> void:

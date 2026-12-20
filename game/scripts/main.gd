@@ -5642,17 +5642,11 @@ func _water_frame(dt: float) -> void:
 		_last_dry_yaw = car.rotation.y
 
 
-## All cues share the tier chosen on the first hit of the contact episode.
+## All cues share the tier of the contact episode's first hit (crash_fx.gd says what is metal).
 func _on_collision_feedback(collider: Object, tier: Car.CollideRules.Feedback, point: Vector3, normal: Vector3, incoming: Vector3) -> void:
-	var valid := is_instance_valid(collider)
-	var solid: StringName = collider.get_meta(&"solid", &"") if valid else &""
-	var metal := (valid and collider is AnimatableBody3D) or solid in [&"parked", &"railing", &"guard_deck", &"guard_ground"]
-	if not metal and solid == &"" and sfx != null:
-		metal = sfx.near_rail(point)
 	crash_fx.dust_k = 0.4 if hud.race_view else 1.0
-	crash_fx.crash(point, normal, incoming, tier, car.global_position.y, metal)
-	if sfx != null:
-		sfx.impact(tier)
+	crash_fx.crash(point, normal, incoming, tier, car.global_position.y, CrashFx.is_metal(collider, point, sfx))
+	if sfx != null: sfx.impact(tier)
 	Haptics.knock(tier)
 	fcam.start_impact(tier, normal)
 
@@ -7112,8 +7106,7 @@ func _update_camera(dt: float) -> void:
 		cam.global_transform = view_xf if tapczan == null else tapczan.sway(view_xf)
 		if boat_race != null:
 			boat_race.shake_cam(cam, vsize)
-		if not flying and (boat_race == null or not boat_race.boating()):
-			fcam.shake_impact(cam, vsize)
+		if not flying and (boat_race == null or not boat_race.boating()): fcam.shake_impact(cam, vsize)
 	var driving := not cinematic and not flying and not top_down and (boat_race == null or not boat_race.boating())
 	cam.far = _camera_far(maxf(CAMERA_DISTANCE, cam.size * 1.6), size, driving)
 	if driving and lens:
