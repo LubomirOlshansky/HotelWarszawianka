@@ -8860,7 +8860,10 @@ func _find_churches() -> void:
 		var outline := _outline_at(ch["at"])
 		if outline.size() < 3:
 			continue
-		var zone: Array = [_largest(Geometry2D.offset_polygon(outline, 3.0, Geometry2D.JOIN_MITER))]
+		# Radna 14 shares party walls with Browarna 6 (2.17 m off) and the yard garages behind (2.52 m);
+		# a tight 0.5 m pad keeps both on the map while still replacing Radna 14's front and chapel LoD2 parts.
+		var pad := 0.5 if ch["key"] == "church_misjonarze_radna" else 3.0
+		var zone: Array = [_largest(Geometry2D.offset_polygon(outline, pad, Geometry2D.JOIN_MITER))]
 		# The Community's wing east of the Nożyk Synagogue reaches into the zone: keep it the map's.
 		_add_site(ch["key"], zone, [_nz_wing_ring()] if ch["key"] == "church_nozykow" else [])
 		if not sites.is_empty() and sites[-1]["key"] == ch["key"]:
