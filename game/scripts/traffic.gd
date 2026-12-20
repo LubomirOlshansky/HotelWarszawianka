@@ -1859,6 +1859,7 @@ func _bodies_step(_dt: float) -> void:
 			k = _body_driver.find(null)
 			_body_driver[k] = d
 			d.body_slot = k
+			_bodies[k].feedback_mass = CollideRules.FeedbackMass.HEAVY if d.kind == Kind.BUS else CollideRules.FeedbackMass.STANDARD
 		var body := _bodies[k]
 		var box := body.box
 		var cab: CollisionShape3D = body.get_child(1)

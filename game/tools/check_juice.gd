@@ -4,18 +4,19 @@ extends SceneTree
 ##   J1 every buzz in scripts/ goes through access.gd / haptics.gd (no other Input.vibrate_handheld);
 ##   J2 a buzz is raised to the floor a hand feels and capped; a weaker one inside the gap or
 ##      while one plays is dropped, a stronger one goes; Settings' switch off sends nothing;
-##      a scrape (under 4 m/s) doesn't buzz, a hard crash buzzes long and full; with the pad in
+##      a tap stays silent, and knock through big each have a stronger pulse; with the pad in
 ##      use (and plugged in) the buzz rumbles the pad instead of the phone, a touch brings it back
 ##      to the phone, Vibration off rumbles nothing;
-##   J3 a crash throws sparks out of the wall (along the normal) and dust, shows both pools,
+##   J3 metal throws sparks along the contact normal, other surfaces raise dust,
 ##      and everything is gone and hidden (no draw call, no script) within 2 s;
-##   J4 a slow knock throws nothing; a long scrape reuses the ring (no growth);
+##   J4 50 hits and 200 scrapes keep the two single-surface pools and their shared material;
 ##   J5 the sparks bounce on the road, never under it.
 ##   J6 a money pop reads "+54 zł" / "+1 250 zł", grows with the pay, floats up over the vehicle
 ##      and is gone (hidden, no script) within 1.6 s; a second pop comes in higher; a payment of
 ##      0 or less shows nothing; calm mode keeps it still;
 ##   J7 every district bed in sfx.gd names a real district and a loop that sfx.gd plays.
-##   godot --headless --path game --script res://tools/check_juice.gd
+##   J8 tier sweeps, one burst per episode, Calm camera, and no global time-scale writes.
+##   godot --headless --path game --fixed-fps 60 --quit-after 2000 --script res://tools/check_juice.gd -- --nosave
 
 const Haptics := preload("res://scripts/haptics.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
@@ -23,6 +24,11 @@ const Access := preload("res://scripts/access.gd")
 const CrashFx := preload("res://scripts/crash_fx.gd")
 const MoneyPop := preload("res://scripts/money_pop.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Car := preload("res://scripts/car.gd")
+const CollideRules := Car.CollideRules
+const FollowCamera := preload("res://scripts/follow_camera.gd")
+const Feedback := CollideRules.Feedback
+const DT := 1.0 / 60.0
 
 
 func _initialize() -> void:
@@ -51,20 +57,28 @@ func _initialize() -> void:
 		fails.append("J2 a stronger buzz was dropped or not capped (%d ms)" % Haptics.last_ms)
 	Access.vibration = false
 	Haptics.buzz(200, 1.0)
-	Haptics.knock(20.0)
+	Haptics.knock(Feedback.BIG)
 	if Haptics.count != n0 + 2:
 		fails.append("J2 buzzes went out with Vibration off")
 	Access.vibration = true
 	var n1 := Haptics.count
-	Haptics.knock(3.0)
+	Haptics.knock(Feedback.TAP)
 	if Haptics.count != n1:
-		fails.append("J2 a 3 m/s scrape buzzed")
-	Haptics._last_end_usec = 0
-	Haptics._last_usec = -Haptics.GAP_USEC
-	Haptics.last_amp = 0.0
-	Haptics.knock(18.0)
-	if Haptics.count != n1 + 1 or Haptics.last_ms < 150 or Haptics.last_amp < 0.99:
-		fails.append("J2 a hard crash buzzed %d ms / %.2f" % [Haptics.last_ms, Haptics.last_amp])
+		fails.append("J2 a tap buzzed")
+	var pulse_ms := 0
+	var pulse_amp := 0.0
+	for tier: Feedback in [Feedback.KNOCK, Feedback.CRASH, Feedback.BIG]:
+		Haptics._last_end_usec = 0
+		Haptics._last_usec = -Haptics.GAP_USEC
+		var pulse: Vector2 = CollideRules.FEEDBACK[tier]["buzz"]
+		Haptics.knock(tier)
+		if Haptics.last_ms != int(pulse.x) or not is_equal_approx(Haptics.last_amp, pulse.y) \
+				or Haptics.last_ms <= pulse_ms or Haptics.last_amp <= pulse_amp:
+			fails.append("J2 tier %d buzzed %d ms / %.2f" % [tier, Haptics.last_ms, Haptics.last_amp])
+		pulse_ms = Haptics.last_ms
+		pulse_amp = Haptics.last_amp
+	if Haptics.count != n1 + 3:
+		fails.append("J2 expected one buzz for each of knock, crash and big")
 	# J2, the pad's rumble.
 	var press := InputEventJoypadButton.new()
 	press.button_index = JOY_BUTTON_A
@@ -76,13 +90,13 @@ func _initialize() -> void:
 	Haptics._last_end_usec = 0
 	Haptics._last_usec = -Haptics.GAP_USEC
 	Haptics.last_amp = 0.0
-	Haptics.knock(18.0)
+	Haptics.knock(Feedback.BIG)
 	if Haptics.rumbles != r0 + 1 or Haptics.count != c0 + 1:
 		fails.append("J2 a crash with the pad in use didn't rumble the pad (%d rumbles)" % (Haptics.rumbles - r0))
 	Access.vibration = false
 	Haptics._last_end_usec = 0
 	Haptics.last_amp = 0.0
-	Haptics.knock(18.0)
+	Haptics.knock(Feedback.BIG)
 	if Haptics.rumbles != r0 + 1:
 		fails.append("J2 the pad rumbled with Vibration off")
 	Access.vibration = true
@@ -92,20 +106,23 @@ func _initialize() -> void:
 	Haptics._last_end_usec = 0
 	Haptics._last_usec = -Haptics.GAP_USEC
 	Haptics.last_amp = 0.0
-	Haptics.knock(18.0)
+	Haptics.knock(Feedback.BIG)
 	if Haptics.rumbles != r0 + 1 or Haptics.count != c0 + 2:
 		fails.append("J2 after a touch the buzz didn't go back to the phone")
 	Gamepad.fake_connected = false
 	print("haptics: floor %d ms / %.2f, cap %d ms, a hard crash %d ms / %.2f" % [
 			Haptics.FLOOR_MS, Haptics.FLOOR_AMP, Haptics.CEIL_MS, Haptics.last_ms, Haptics.last_amp])
 
-	# J3: a crash into a wall facing +X, at 14 m/s, the road at y = 0.
+	# J3: use the same contact facing +X for metal and masonry.
 	var fx := CrashFx.new()
 	root.add_child.call_deferred(fx)
 	await process_frame
 	var at := Vector3(10.0, 0.6, -5.0)
 	var normal := Vector3(1.0, 0.0, 0.0)
-	fx.crash(at, normal, Vector3(-8.0, 0.0, -11.0), 14.0, 0.0, false)
+	fx.crash(at, normal, Vector3(-8.0, 0.0, -11.0), Feedback.CRASH, 0.0, true)
+	if not fx._sparks.visible or fx._dust.visible or fx._du_next != 0:
+		fails.append("J3 metal should activate only the sparks pool")
+	fx.crash(at, normal, Vector3(-8.0, 0.0, -11.0), Feedback.CRASH, 0.0, false)
 	var sparks := 0
 	for k in CrashFx.SPARKS:
 		if fx._sp_age[k] < fx._sp_life[k]:
@@ -114,7 +131,7 @@ func _initialize() -> void:
 	for k in CrashFx.DUST:
 		if fx._du_age[k] < fx._du_life[k]:
 			dust += 1
-	if fx.bursts != 1 or sparks < 6 or dust < 3:
+	if fx.bursts != 2 or sparks != 20 or dust != 13:
 		fails.append("J3 a 14 m/s crash threw %d sparks and %d dust" % [sparks, dust])
 	if not (fx._sparks.visible and fx._dust.visible and fx.is_processing()):
 		fails.append("J3 the pools didn't show")
@@ -143,10 +160,25 @@ func _initialize() -> void:
 	if lowest < -0.001:
 		fails.append("J5 a spark went %.2f m under the road" % lowest)
 
-	# J4: a knock under 3 m/s throws nothing; 200 scrapes keep the ring's size.
-	fx.crash(at, normal, Vector3.ZERO, 2.5, 0.0, true)
-	if fx.bursts != 1 or fx.is_processing():
-		fails.append("J4 a 2.5 m/s knock threw something")
+	# J4: none leaves the pools idle. Fifty hits preserve nodes, meshes and materials.
+	fx.crash(at, normal, Vector3.ZERO, Feedback.NONE, 0.0, true)
+	if fx.bursts != 2 or fx.is_processing():
+		fails.append("J4 a hit below tap woke the pools")
+	var nodes := fx.get_children()
+	var material := fx._sparks.material_override
+	var spark_mesh := fx._sparks.multimesh
+	var dust_mesh := fx._dust.multimesh
+	for i in 50:
+		fx.crash(at, normal, Vector3.ZERO, Feedback.BIG, 0.0, i % 2 == 0)
+	if nodes.size() != 2 or fx.get_children() != nodes or spark_mesh != fx._sparks.multimesh \
+			or dust_mesh != fx._dust.multimesh or fx._dust.material_override != material \
+			or fx._sparks.material_override != material or fx.bursts != 52:
+		fails.append("J4 50 hits changed the particle nodes, meshes or materials")
+	for pool: MultiMeshInstance3D in nodes:
+		if pool.multimesh.mesh.get_surface_count() != 1 or pool.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			fails.append("J4 a pool added surfaces or shadow draws")
+	print("particle pools after 50 hits: %d MultiMeshes, %d/%d slots, one surface each, shadows off" % [
+		fx.get_child_count(), spark_mesh.instance_count, dust_mesh.instance_count])
 	var thrown := fx.sparks_thrown
 	for i in 200:
 		fx.scrape(at + Vector3(0.0, 0.0, -0.5 * i), normal, Vector3(0.0, 0.0, -12.0), 12.0, 0.0)
@@ -154,14 +186,15 @@ func _initialize() -> void:
 	if fx._sp_pos.size() != CrashFx.SPARKS or fx._sp_buf.size() != CrashFx.SPARKS * 16 or fx.sparks_thrown - thrown < 400:
 		fails.append("J4 the scrape ring grew or threw too few (%d, %d)" % [fx._sp_pos.size(), fx.sparks_thrown - thrown])
 	fx.scrape(at, normal, Vector3.ZERO, 3.0, 0.0)
+	print("scrape: %d sparks over 200 calls, ring %d" % [fx.sparks_thrown - thrown, fx._sp_pos.size()])
 	# The cost of a frame with every slot alive (the worst case: a hard crash during a scrape).
-	fx.crash(at, normal, Vector3(0.0, 0.0, -20.0), 20.0, 0.0, true)
-	fx.crash(at, normal, Vector3(0.0, 0.0, -20.0), 20.0, 0.0, false)
+	fx.crash(at, normal, Vector3(0.0, 0.0, -20.0), Feedback.BIG, 0.0, true)
+	fx.crash(at, normal, Vector3(0.0, 0.0, -20.0), Feedback.BIG, 0.0, false)
+	fx.crash(at, normal, Vector3(0.0, 0.0, -20.0), Feedback.BIG, 0.0, false)
 	var t0 := Time.get_ticks_usec()
 	for i in 10:
 		fx._process(1.0 / 600.0)
 	print("crash fx frame, all %d slots alive: %.0f µs of script" % [CrashFx.SPARKS + CrashFx.DUST, (Time.get_ticks_usec() - t0) / 10.0])
-	print("scrape: %d sparks over 200 calls, ring %d" % [fx.sparks_thrown - thrown, fx._sp_pos.size()])
 	fx.queue_free()
 
 	# J6: the money pop.
@@ -223,7 +256,108 @@ func _initialize() -> void:
 		fails.append("J7 sfx.gd has no coin")
 	print("district beds: %d districts, %d beds" % [Sfx.DISTRICT_BEDS.size(), Sfx.LOOPS.size()])
 
+	_check_tiers(fails)
+	_check_shake(fails)
+	_check_time_scale("res://scripts", fails)
+	await _check_episodes(fails)
+
 	for f in fails:
 		print("  " + f)
 	print("check_juice: %s" % ("OK" if fails.is_empty() else "%d FAILED" % fails.size()))
 	quit(0 if fails.is_empty() else 1)
+
+
+## Closing speed can only raise the tier, for each mass class.
+func _check_tiers(fails: Array[String]) -> void:
+	for mass: CollideRules.FeedbackMass in CollideRules.FeedbackMass.values():
+		var last := Feedback.NONE
+		var seen: Array[Feedback] = []
+		for sample in 401:
+			var tier := CollideRules.feedback_tier(sample * 0.1, mass)
+			if tier < last:
+				fails.append("J8 mass %d went down a tier at %.1f m/s" % [mass, sample * 0.1])
+			if tier not in seen:
+				seen.append(tier)
+			last = tier
+		if seen.size() != CollideRules.FEEDBACK.size():
+			fails.append("J8 mass %d missed some feedback tiers: %s" % [mass, seen])
+	if CollideRules.feedback_tier(16.0, CollideRules.FeedbackMass.HEAVY) != Feedback.BIG \
+			or CollideRules.feedback_tier(12.0, CollideRules.FeedbackMass.LIGHT) != Feedback.KNOCK:
+		fails.append("J8 mass class failed to change the tier")
+
+
+## Check the production camera calculation at the start, halfway through and after a pulse.
+func _check_shake(fails: Array[String]) -> void:
+	Access.calm = false
+	if FollowCamera.impact_share(Feedback.TAP, Vector2.RIGHT, 0.0) != Vector2.ZERO:
+		fails.append("J8 a tap moved the camera")
+	for tier: Feedback in [Feedback.KNOCK, Feedback.CRASH, Feedback.BIG]:
+		var row: Dictionary = CollideRules.FEEDBACK[tier]
+		var start := FollowCamera.impact_share(tier, Vector2.RIGHT, 0.0)
+		var half := FollowCamera.impact_share(tier, Vector2.RIGHT, float(row["shake"]) * 0.5)
+		if start.x <= 0.0 or absf(half.x) > start.x * 0.25 \
+				or FollowCamera.impact_share(tier, Vector2.RIGHT, row["shake"]) != Vector2.ZERO:
+			fails.append("J8 tier %d camera shake did not decay on schedule" % tier)
+		Access.calm = true
+		if FollowCamera.impact_share(tier, Vector2.RIGHT, 0.0) != Vector2.ZERO:
+			fails.append("J8 Calm moved the camera at tier %d" % tier)
+		Access.calm = false
+	if CollideRules.FEEDBACK_PUNCH_TIME > 0.05 or CollideRules.FEEDBACK[Feedback.KNOCK]["punch"] != 0.0:
+		fails.append("J8 the accent exceeded 50 ms or played below crash")
+
+
+## Detect assignments and explicit setter calls in game scripts.
+func _check_time_scale(path: String, fails: Array[String]) -> void:
+	var write := RegEx.create_from_string(r"Engine\s*\.\s*(time_scale\s*(\+=|-=|\*=|/=|=(?!=))|set_time_scale\s*\(|set\s*\(\s*[&]?[\x22\x27]time_scale)")
+	var dir := DirAccess.open(path)
+	for file in dir.get_files():
+		if file.ends_with(".gd"):
+			for line in FileAccess.get_file_as_string(path.path_join(file)).split("\n"):
+				if not line.strip_edges().begins_with("#") and write.search(line) != null:
+					fails.append("J8 %s writes Engine.time_scale" % file)
+	for folder in dir.get_directories():
+		_check_time_scale(path.path_join(folder), fails)
+
+
+## Use the real contact path, keeping the collider pressed for longer than the episode gap.
+func _check_episodes(fails: Array[String]) -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(20.0, 2.0, 1.0)
+	shape.shape = box
+	wall.position = Vector3(0.0, 1.0, -2.55)
+	wall.add_child(shape)
+	world.add_child(wall)
+	var car := Car.new()
+	world.add_child(car)
+	car.set_physics_process(false)
+	var recorded: Array[Feedback] = []
+	car.collision_feedback.connect(func(_body: Object, tier: Feedback, _point: Vector3,
+			_normal: Vector3, _incoming: Vector3) -> void: recorded.append(tier))
+	for preset in CollideRules.PRESETS:
+		car.collide = preset
+		car.relocate(Transform3D.IDENTITY)
+		recorded.clear()
+		for i in 24:
+			await physics_frame
+			car.global_transform = Transform3D.IDENTITY
+			car.vel = Vector3.FORWARD * (8.0 if i == 0 else 22.0)
+			car._step(DT)
+		if recorded != [Feedback.KNOCK]:
+			fails.append("J8 %s: held contact wanted one knock, got %s" % [preset, recorded])
+		car.global_position = Vector3.BACK * 5.0
+		for i in 18:
+			await physics_frame
+			car.vel = Vector3.ZERO
+			car._step(DT)
+		await physics_frame
+		car.global_transform = Transform3D.IDENTITY
+		car.vel = Vector3.FORWARD * 22.0
+		car._step(DT)
+		if recorded != [Feedback.KNOCK, Feedback.BIG]:
+			fails.append("J8 %s: separated contact wanted a fresh big hit, got %s" % [preset, recorded])
+	print("collision feedback: held and re-armed contacts checked across %d presets" % CollideRules.PRESETS.size())
+	world.free()

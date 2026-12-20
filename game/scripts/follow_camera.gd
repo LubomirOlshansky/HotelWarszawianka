@@ -30,6 +30,9 @@ extends RefCounted
 ## the helicopter 0.6 s after a release), the lead shrank with the speed (the view slid 8 m back
 ## after a hard stop from 90 km/h) and the speed zoom came back in at once.
 
+const Access := preload("res://scripts/access.gd")
+const CollideRules := preload("res://scripts/collide_rules.gd")
+
 ## The default view height in metres while driving (was 110 before loop 2a): the car is
 ## ~58 px long side-on on an iPhone's 1170 lines; still ~3 s of road ahead at 90 km/h.
 const DEFAULT_SIZE := 80.0
@@ -267,6 +270,50 @@ var mode := VIEW_NORMAL
 ## The rising chase's felt speed (km/h) and angle now (degrees over the ground).
 var felt := 0.0
 var rise := RISE_LOW
+
+var _impact_tier := CollideRules.Feedback.NONE
+var _impact_normal := Vector3.ZERO
+var _impact_usec := 0
+
+
+## Start a camera-only impulse, with a wall-clock lifetime even across camera cuts.
+func start_impact(tier: CollideRules.Feedback, normal: Vector3) -> void:
+	if tier < CollideRules.Feedback.KNOCK or Access.shake() == 0.0:
+		return
+	_impact_tier = tier
+	_impact_normal = normal
+	_impact_usec = Time.get_ticks_usec()
+
+
+## Apply the collision shake after the usual camera placement.
+func shake_impact(cam: Camera3D, view_size: float) -> void:
+	if _impact_tier == CollideRules.Feedback.NONE:
+		return
+	var age := (Time.get_ticks_usec() - _impact_usec) * 0.000001
+	if age >= float(CollideRules.FEEDBACK[_impact_tier]["shake"]):
+		_impact_tier = CollideRules.Feedback.NONE
+		return
+	var basis := cam.global_transform.basis
+	var direction := Vector2(basis.x.dot(_impact_normal), basis.y.dot(_impact_normal))
+	translate_view(cam, impact_share(_impact_tier, direction, age) * view_size)
+
+
+## Signed offset as a fraction of the view. The initial crash/big punch falls to zero in 40 ms.
+static func impact_share(tier: CollideRules.Feedback, direction: Vector2, age: float) -> Vector2:
+	var shake := Access.shake()
+	if tier < CollideRules.Feedback.KNOCK or shake == 0.0:
+		return Vector2.ZERO
+	var row: Dictionary = CollideRules.FEEDBACK[tier]
+	var trauma := maxf(0.0, 1.0 - age / float(row["shake"]))
+	var punch := float(row["punch"]) * maxf(0.0, 1.0 - age / CollideRules.FEEDBACK_PUNCH_TIME)
+	var amplitude := float(row["view"]) * trauma * trauma * cos(TAU * 13.0 * age) + punch
+	return direction.limit_length() * amplitude * shake
+
+
+## Apply an offset in the camera plane, shared by driving and boating.
+static func translate_view(cam: Camera3D, offset: Vector2) -> void:
+	var basis := cam.global_transform.basis
+	cam.global_translate(basis.x * offset.x + basis.y * offset.y)
 
 
 ## main.gd's camera view changed (Settings, DEV, the bench): keeps the mode and answers whether it

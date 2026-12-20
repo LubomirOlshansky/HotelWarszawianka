@@ -36,7 +36,6 @@ extends CharacterBody3D
 var spent_usec := 0
 
 const Access := preload("res://scripts/access.gd")
-const Haptics := preload("res://scripts/haptics.gd")
 const StopAssist := preload("res://scripts/stop_assist.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneAssist := preload("res://scripts/lane_assist.gd")
@@ -44,8 +43,8 @@ const CollideRules := preload("res://scripts/collide_rules.gd")
 const PullCurve := preload("res://scripts/pull_curve.gd")
 
 ## Collision listeners (all three signal speeds are closing m/s, with corner-slip attenuation):
-##   Closing   | jobs/jars, rides, tours, bar crawl, VIPKAC, chatter, horns, SFX/FX, haptics,
-##             | Tajny delivery.
+##   Closing   | jobs/jars, rides, tours, bar crawl, VIPKAC, chatter, horns, collision feedback
+##             | and Tajny delivery.
 ##   Own share | police bumps/ram, road-life fault and race blame (rivals and Tajny).
 ##   Response  | Mid2 uses measured closing and the incoming velocity. Older presets use the
 ##             | first-slide legacy speed and traffic's player_vel sample.
@@ -60,14 +59,13 @@ signal bump_pressure(collider: Object, speed: float)
 signal traffic_contact(collider: Object, speed: float)
 ## Mid2 forward contact constraint and episode onset, with the pre-move velocity and best point.
 signal mover_contact(collider: Object, closing: float, incoming: Vector3, normal: Vector3, point: Vector3, began: bool)
-## A hit worth a sound (v0.9, sfx.gd): fired where the haptics are, once per knock.
+## The legacy strongest-hit event, used by Tajny's gameplay.
 signal impact(collider: Object, speed: float)
+## The strongest new episode this tick, ranked by tier and then closing speed.
+signal collision_feedback(collider: Object, tier: CollideRules.Feedback, point: Vector3, normal: Vector3, incoming: Vector3)
 ## v1.0 juice: sliding along something fixed at `speed` m/s, at most SCRAPE_EVERY s apart
 ## (crash_fx.gd throws a few sparks from `at`, the contact, out along `normal`).
 signal scraped(at: Vector3, normal: Vector3, speed: float)
-## v1.0 juice: where the last `impact` touched and the contact's normal (crash_fx.gd's sparks).
-var hit_point := Vector3.ZERO
-var hit_normal := Vector3.BACK
 const SCRAPE_EVERY := 0.07
 var _scrape_wait := 0.0
 ## Loop 2a: pinned twice within a few seconds; the game moves the car to a free spot.
@@ -536,8 +534,7 @@ var _snow_tail := 1.0
 ## gas; 0 on a dry road, on the brake, coasting or at a speed cap). Set anew every step; sfx.gd revs the
 ## engine by it.
 var spin := 0.0
-var _bump_cooldown := 0.0
-var _sound_cooldown := 0.0
+var _impact_cooldown := 0.0
 var _turn_side := 0.0
 var _contact := 0.0
 ## Collider IDs that have emitted bumped, with the time their contact episode expires.
@@ -1134,8 +1131,7 @@ func _step(dt: float) -> void:
 		_contact = 0.25
 	else:
 		vel = velocity
-		_bump_cooldown = 0.0
-		_sound_cooldown = 0.0
+		_impact_cooldown = 0.0
 		if _slide_floor > 0.0:
 			# Step 6 (v2 only sets it): just off the wall, the nose still turning, the speed the hit
 			# gave is kept (less the light scrape) until the episode ends; braking lets it go.
@@ -1248,6 +1244,8 @@ class Contact:
 func _report_contacts(hits: int, first: KinematicCollision3D, incoming: Vector3, lost: float, slipped: bool, dt: float) -> int:
 	var used := 0
 	var strongest: Contact
+	var feedback: Contact
+	var feedback_tier := CollideRules.Feedback.NONE
 	var scale := 1.0
 	if slipped:
 		scale = SLIP_HIT if _contact <= 0.0 else 0.0
@@ -1303,21 +1301,21 @@ func _report_contacts(hits: int, first: KinematicCollision3D, incoming: Vector3,
 			mover_contact.emit(contact.collider, contact.closing, incoming, contact.normal, contact.position, began)
 		if began:
 			_bump_episodes[id] = _clock + CollideRules.BUMP_EPISODE_GAP
+			var tier := CollideRules.feedback_tier(contact.closing, CollideRules.feedback_mass(contact.collider))
+			if tier > feedback_tier or (feedback != null and tier == feedback_tier and contact.closing > feedback.closing):
+				feedback = contact
+				feedback_tier = tier
 			bumped.emit(contact.collider, contact.closing)
 
-	_bump_cooldown -= dt
-	_sound_cooldown -= dt
+	if feedback != null:
+		collision_feedback.emit(feedback.collider, feedback_tier, feedback.position, feedback.normal, incoming)
+	_impact_cooldown -= dt
 	if strongest == null:
 		return used
-	if strongest.closing > CollideRules.IMPACT_SPEED and _sound_cooldown <= 0.0:
-		hit_point = strongest.position
-		hit_normal = strongest.normal
+	if strongest.closing > CollideRules.IMPACT_SPEED and _impact_cooldown <= 0.0:
 		last_hit_own = strongest.own
 		impact.emit(strongest.collider, strongest.closing)
-		_sound_cooldown = 0.35
-	if strongest.closing > CollideRules.HAPTIC_SPEED and _bump_cooldown <= 0.0:
-		Haptics.knock(strongest.closing)
-		_bump_cooldown = 0.35
+		_impact_cooldown = 0.35
 	return used
 
 
@@ -1759,8 +1757,7 @@ func _clear_contact_state() -> void:
 	_pivoted = false
 	_ep_angle = -1.0
 	_bump_episodes.clear()
-	_bump_cooldown = 0.0
-	_sound_cooldown = 0.0
+	_impact_cooldown = 0.0
 	_scrape_wait = 0.0
 	_car_push = 0.0
 	_car_hold = 0.0

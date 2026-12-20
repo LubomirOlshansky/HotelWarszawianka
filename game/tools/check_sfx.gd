@@ -22,6 +22,8 @@ extends SceneTree
 ## (traffic_sounds.gd).
 const Sfx := preload("res://scripts/sfx.gd")
 const StreetMeet := preload("res://scripts/street_meet.gd")
+const CollideRules := preload("res://scripts/collide_rules.gd")
+const Feedback := CollideRules.Feedback
 const KebabStandUi := preload("res://scripts/kebab_stand_ui.gd")
 const PadelMatch := preload("res://scripts/padel_match.gd")
 ## The padel court of `_scene_hold`, freed at the very end.
@@ -85,7 +87,9 @@ func _initialize() -> void:
 			if got != exp:
 				ok = false
 				print("mode %s%s: speaks %s, want %s  <-- wrong loops" % [m, " (heli)" if heli else "", got, exp])
-	for line in _door() + _scene_hold() + _drive_feel() + _varied() + _stone() + _traffic_brake():
+	var problems := _door() + _scene_hold() + _drive_feel() + _varied() + _stone() + _traffic_brake()
+	await process_frame  # QuietQuit is installed deferred by Sfx.setup().
+	for line in problems + _impact_voice():
 		ok = false
 		print("  PROBLEM: " + line)
 	if _court != null:
@@ -123,6 +127,35 @@ func _traffic_brake() -> Array[String]:
 	if not sfx.try_traffic_brake(Vector3(3.0, 0.0, 0.0)):
 		out.append("traffic skid: the shared cooldown lasted more than three seconds")
 	sfx.free()
+	return out
+
+
+## The real pooled player must replace its preceding impact even when the sample changes.
+func _impact_voice() -> Array[String]:
+	var out: Array[String] = []
+	var sfx := Sfx.new()
+	root.add_child(sfx)
+	sfx.setup({})
+	sfx._silent = false
+	var sounds: Array[String] = ["thump_soft", "thump_hard", "crash", "crash"]
+	var last_db := -INF
+	for tier: Feedback in [Feedback.TAP, Feedback.KNOCK, Feedback.CRASH, Feedback.BIG]:
+		sfx.impact(tier)
+		var voice := sfx._impact_voice
+		if voice < 0:
+			out.append("impact tier %d took no voice" % tier)
+			continue
+		var player := sfx._pool2[voice]
+		var row: Dictionary = CollideRules.FEEDBACK[tier]
+		var sound := sounds[tier - 1]
+		var spread: float = Sfx.rule_of(sound)[2]
+		if sfx._voice2[voice] != sound or not is_equal_approx(player.volume_db, float(Sfx.SHOTS[sound]) + float(row["db"])) \
+				or absf(player.pitch_scale / float(row["pitch"]) - 1.0) > spread + 0.001 or player.volume_db <= last_db:
+			out.append("impact tier %d used unexpected sample, gain or pitch" % tier)
+		last_db = player.volume_db
+		if sfx.voices() != 1:
+			out.append("impact tier %d left %d voices playing" % [tier, sfx.voices()])
+	# QuietQuit drains the dummy audio mixer at tree exit.
 	return out
 
 
