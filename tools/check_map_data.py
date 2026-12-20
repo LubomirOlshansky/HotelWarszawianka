@@ -32,6 +32,7 @@ props.gd say, left the prebuilt city "fresh"). A change to a city input needs th
 Prints one line per check: OK / WARN / FAIL. Exits 1 if any check fails.
 Reads only; writes nothing.
 """
+import ast
 import hashlib
 import json
 import math
@@ -44,6 +45,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 MAP = os.path.join(ROOT, "game", "map")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from bake_sectors import apply_lot_edits
+from bake_water import DRY_FOUNTAINS, inside, ring
 
 # The counts after the last full bake (loop 1, 2026-10-28): trees3d holds 6 values per
 # tree (12,554 trees), pois are hospitals, beaches, parks, kebab stands, addresses, etc.
@@ -270,6 +272,7 @@ def main() -> int:
     roof_parts_check(data, report)
     deska_check(data, report)
     bankowy_routes(data, report)
+    dry_fountains(data, report)
 
     if gugik_missing():
         report("WARN", "GUGiK outputs", "missing: %s: run tools/setup_map.sh --full (it needs GUGiK's raw data in "
@@ -277,6 +280,29 @@ def main() -> int:
     sectors(data, expected, report)
     print("map data: " + ("OK" if failures == 0 else f"{failures} FAILED"))
     return 0 if failures == 0 else 1
+
+
+def dry_fountains(data, report):
+    """The ground renderer and water bake must agree on which mapped rings are dry."""
+    path = os.path.join(ROOT, "game", "scripts", "map_builder.gd")
+    with open(path, encoding="utf-8") as f:
+        declaration = re.search(r"^const DRY_FOUNTAINS: Array\[Vector2\] = (\[[^\]]*\])",
+                                f.read(), re.MULTILINE)
+    try:
+        renderer = ast.literal_eval(declaration[1].replace("Vector2(", "(")) if declaration else None
+    except (ValueError, SyntaxError):
+        renderer = None
+    if renderer is None or set(renderer) != set(DRY_FOUNTAINS):
+        report("FAIL", "dry fountain parity", "map_builder.gd and bake_water.py disagree")
+    else:
+        report("OK", "dry fountain parity", "renderer and water bake agree")
+
+    fountains = [ring(s["p"]) for s in data["surfaces"] if s["k"] == "fountain"]
+    markowska = (1316.55, -2289.175)
+    dry_markowska = any(inside(markowska, poly) and any(inside(q, poly) for q in DRY_FOUNTAINS)
+                        for poly in fountains)
+    report("OK" if dry_markowska else "FAIL", "Markowska fountain",
+           "mapped ring is dry" if dry_markowska else "mapped ring needs a DRY_FOUNTAINS point")
 
 
 def barrier_types(data, report):

@@ -9915,9 +9915,11 @@ const SURFACE_STYLE := {
 
 ## Fountains that are a water mirror, not a basin: a film of water on flush granite with mist jets
 ## (a point inside each ring). Drawn as dark slabs, no shore and no water (tools/bake_water.py
-## keeps the same list): the Syrenka's "Fontanna" on the upper Vistula boulevard (F, 2026-11-21;
-## its jets and lights are syrenka_plaza.gd's).
-const DRY_FOUNTAINS: Array[Vector2] = [Vector2(515.0, -660.5)]
+## keeps the same list). The Syrenka's "Fontanna" has jets and lights in syrenka_plaza.gd.
+const DRY_FOUNTAINS: Array[Vector2] = [
+	Vector2(515.0, -660.5),  # upper Vistula boulevard
+	Vector2(1316.55, -2289.18),  # Skwer Markowska pavement fountain
+]
 
 
 ## Whether fountain ring `p` (flat x, z pairs) is one of DRY_FOUNTAINS.
