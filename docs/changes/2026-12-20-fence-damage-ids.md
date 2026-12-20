@@ -7,4 +7,4 @@
 - found: fence plan v2 (Astra, 20 Dec) F01, F03, F04, F07-F10 queued as PRs 2-10
 
 ## Decisions
-- ADR-0045
+- ADR-0048
