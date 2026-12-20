@@ -41,6 +41,7 @@ extends SceneTree
 
 const TOD := preload("res://scripts/time_of_day.gd")
 const Models := preload("res://scripts/models.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 const Access := preload("res://scripts/access.gd")
 const SELF := "res://tools/check_night_sync.gd"
 const GLOBALS := ["lights_on", "daylight", "sky_colour", "night_share", "night_hours", "night_sky"]
@@ -120,6 +121,7 @@ func _init() -> void:
 	_check_glass_roof(shaders[BUILDING.get_file()])
 	_check_cloud_shade(shaders, incs)
 	_check_beacon(scripts, shaders["actor.gdshader"])
+	_check_fire_lights()
 	for n in _notes:
 		print("  note: " + n)
 	if _fails.is_empty():
@@ -172,6 +174,25 @@ func _check_beacon(scripts: Dictionary, actor: String) -> void:
 			or not is_equal_approx(paused_clock._beacon_time, 0.01):
 		_fails.append("paused beacon must resume the same flash phase after Calm")
 	Models.set_emergency_pattern(Models.PRODUCTION_BEACON)
+
+
+func _check_fire_lights() -> void:
+	var expected := {0.0: 10, 0.5: 10, 2.0: 4, 2.5: 4, 4.0: 6, 4.5: 6, 6.0: 2, 6.5: 2}
+	for rich in [false, true]:
+		var fire := Traffic._night_bus_shape(Models.BUS_FIRE, rich)
+		var phases := {}
+		for i in range(0, fire.pos.size(), 3):
+			if fire.pos[i] == fire.pos[i + 1]:
+				continue
+			var uv := fire.uv[i]
+			if uv.x == Models.LIT_SIGN:
+				_fails.append("fire engine submitted a destination sign")
+			if uv.x == Models.BLINK:
+				if uv.y < 6.0 and fire.col[i] != Models.BEACON_BLUE:
+					_fails.append("fire engine's emergency lenses must stay blue")
+				phases[uv.y] = int(phases.get(uv.y, 0)) + 1
+		if phases != expected or Traffic.body_alpha(Traffic.Kind.BUS, Models.BUS_FIRE, true) != Models.BUS_FIRE + 8:
+			_fails.append("fire engine lost a roof, auxiliary or reflective light channel")
 
 
 func _check_beacon_pattern(pattern: int) -> void:

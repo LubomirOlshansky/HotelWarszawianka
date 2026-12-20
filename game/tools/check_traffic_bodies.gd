@@ -208,17 +208,43 @@ func _check_road_meshes() -> void:
 		var level := "rich" if rich else "lean"
 		_check_family("CAR " + level, Models.traffic_mesh(Traffic.Kind.CAR, rich), 320 if rich else 224, 772 if rich else 520)
 		_check_family("TAXI " + level, Models.traffic_mesh(Traffic.Kind.TAXI, rich), 468 if rich else 384, 0x7fffffff)
-		_check_family("POLICE " + level, Models.police_mesh(rich), 800 if rich else 700, 2163 if rich else 1731)
-		for family in [["VAN", Models.traffic_mesh(Traffic.Kind.VAN, rich)],
-				["BUS day", Models.traffic_mesh(Traffic.Kind.BUS, rich)], ["BUS night", Traffic.night_bus_mesh()]]:
-			var mesh: ArrayMesh = family[1]
-			print("%s %s body budget: %d triangles, %d unique vertices" % [
-					family[0], level, mesh.surface_get_array_index_len(0) / 3, mesh.surface_get_array_len(0)])
+		_check_family("POLICE " + level, Models.police_mesh(rich), 780 if rich else 698, 2163 if rich else 1366)
+		_check_family("VAN " + level, Models.traffic_mesh(Traffic.Kind.VAN, rich), 560 if rich else 452, 1400 if rich else 1049, Traffic.Kind.VAN)
+		_check_family("BUS day " + level, Models.bus_mesh(rich), 780 if rich else 700, 1600 if rich else 1528, Traffic.Kind.BUS)
+		_check_family("BUS night " + level, Traffic.night_bus_mesh(rich), 820 if rich else 740, 1750 if rich else 1723, Traffic.Kind.BUS)
+		var vans: Array[Models.Shape] = []
+		var buses: Array[Models.Shape] = []
+		var night_buses: Array[Models.Shape] = []
+		for shape in 4:
+			vans.append(Models._van(shape, rich))
+		for shape in 3:
+			buses.append(Models.bus_shape(shape, rich))
+			night_buses.append(Traffic._night_bus_shape(shape, rich))
+		_check_service_streams("VAN " + level, vans)
+		_check_service_streams("BUS day " + level, buses)
+		_check_service_streams("BUS night " + level, night_buses)
 	for shape in 4:
 		if Traffic.body_alpha(Traffic.Kind.CAR, shape) != shape \
 				or Traffic.body_alpha(Traffic.Kind.CAR, shape, false, Traffic.DRESS_ELKA) != shape + 12 \
 				or Traffic.body_alpha(Traffic.Kind.CAR, shape, false, Traffic.DRESS_WEDDING) != shape + 16:
 			problems.append("CAR %d: packed dress mode changed" % shape)
+
+
+func _check_service_streams(label: String, shapes: Array[Models.Shape]) -> void:
+	var base := shapes[0]
+	var winding := {}
+	for shape in shapes:
+		if shape.uv != base.uv or shape.col != base.col:
+			problems.append(label + ": raw colour or UV stream differs from shape zero")
+			return
+		for t in shape.flip.size():
+			var i := t * 3
+			var cross := (shape.pos[i + 1] - shape.pos[i]).cross(shape.pos[i + 2] - shape.pos[i])
+			if cross.length_squared() <= 1e-12:
+				continue
+			if winding.has(t) and winding[t] != shape.flip[t]:
+				problems.append("%s: triangle %d winding differs across shapes" % [label, t])
+			winding[t] = shape.flip[t]
 
 
 ## family() takes UV and colour from shape zero, so compare each source before packing.
@@ -262,10 +288,12 @@ func _check_raw_family(label: String, shapes: Array, rich: bool) -> void:
 			["patrol checks", Models.FIXED, Color("#e5ebf2"), 0.0, 16 if pilot else 0],
 			["quarter glass", Models.FIXED, Color("#232e3c"), 0.0, 4 if pilot else 0],
 			["patrol shoulders", Models.FIXED, Color("#aebac9"), 0.0, 4 if pilot else 0],
-			["guard band", Models.FIXED, Color("#7a2430"), 0.0, 4 if i == 1 else 0],
+			["guard band", Models.FIXED, Color("#7a2430"), 0.0, 6 if i == 1 else 0],
 			["ambulance band", Models.FIXED, Color("#c52429"), 0.0, 4 if i == 2 else 0],
+			["ambulance side glazing", Models.FIXED, Color("#3c4651"), 0.0, 4 if i == 2 else 0],
+			["ambulance roof stripe", Models.FIXED, Color("#bd2529"), 0.0, 4 if i == 2 else 0],
 			["ambulance lettering", Models.FIXED, Models.AMBULANCE_RED, 0.0, 136 if i == 2 else 0],
-			["van checks", Models.FIXED, Color("#1a45bd"), 0.0, 48 if i == 3 else 0],
+			["van checks", Models.FIXED, Color("#1a45bd"), 0.0, 24 if i == 3 else 0],
 			["van skirt", Models.FIXED, Color("#2a2d33"), 0.0, 4 if i == 3 else 0],
 			["van windows", Models.FIXED, Color("#1d2025"), 0.0, 4 if i == 3 else 0],
 		])
@@ -572,6 +600,7 @@ func _check_custom_packing() -> void:
 
 
 const PARENT_SPAWN_DIGEST := "81dcf6952fe276e04798f285cb0301c547ad784eed78d7897c3dbc85477da916"
+const PARENT_PAINT_DIGEST := "bf717947146aba701ad83292420eec5ea7337ac785e94ca4ec062c0bf14c7167"
 
 
 func _check_spawn_contract(data: Dictionary, map: Node3D, cam: Camera3D) -> void:
@@ -588,6 +617,8 @@ func _check_spawn_contract(data: Dictionary, map: Node3D, cam: Camera3D) -> void
 			_check_pooled_looks(traffic)
 		if digests[0] != PARENT_SPAWN_DIGEST:
 			problems.append("spawn digest differs from the parent " + digests[0])
+		if digests[1] != PARENT_PAINT_DIGEST:
+			problems.append("spawn paint digest differs from the parent " + digests[1])
 		if repeat == 0:
 			first = digests[1]
 		elif digests[1] != first:
@@ -694,7 +725,7 @@ func _check_lineup(rich: bool) -> void:
 	Models.rich_road = old_detail
 
 
-func _check_family(label: String, mesh: ArrayMesh, tri_cap: int, vert_cap: int) -> void:
+func _check_family(label: String, mesh: ArrayMesh, tri_cap: int, vert_cap: int, kind := -1) -> void:
 	if mesh.get_surface_count() != 1:
 		problems.append(label + ": expected one body surface")
 		return
@@ -720,7 +751,7 @@ func _check_family(label: String, mesh: ArrayMesh, tri_cap: int, vert_cap: int) 
 			for i in vertices.size():
 				pos.append(Vector3(packed[4 * i], packed[4 * i + 1], packed[4 * i + 2]))
 				nrm.append(_unpack_normal(packed[4 * i + 3]))
-		_check_shape(label, shape, pos, nrm, indices)
+		_check_shape(label, shape, pos, nrm, indices, kind)
 
 
 func _unpack_normal(packed: float) -> Vector3:
@@ -734,7 +765,7 @@ func _unpack_normal(packed: float) -> Vector3:
 
 
 func _check_shape(label: String, shape: int, pos: PackedVector3Array, nrm: PackedVector3Array,
-		idx: PackedInt32Array) -> void:
+		idx: PackedInt32Array, kind: int) -> void:
 	var bounds := AABB(pos[0], Vector3.ZERO)
 	for i in pos.size():
 		if not pos[i].is_finite() or not nrm[i].is_finite():
@@ -742,8 +773,17 @@ func _check_shape(label: String, shape: int, pos: PackedVector3Array, nrm: Packe
 			return
 		bounds = bounds.expand(pos[i])
 	var min_height := 1.10 if label.begins_with("TAXI") and shape == Models.TAXI_SUPERCAR else 1.2
-	if absf(bounds.position.y) > 0.002 or bounds.size.x < 1.5 or bounds.size.x > 2.4 \
-			or bounds.size.y < min_height or bounds.size.y > 3.0 or bounds.size.z < 3.8 or bounds.size.z > 5.5:
+	var minimum := Vector3(1.5, min_height, 3.8)
+	var maximum := Vector3(2.4, 3.0, 5.5)
+	if kind in [Traffic.Kind.VAN, Traffic.Kind.BUS]:
+		var looks: Array = Models.TRAFFIC[kind]
+		var size: Vector3 = looks[shape % looks.size()]["size"]
+		minimum = size - Vector3(0.10, 0.30, 0.05)
+		# Mirrors and the laweta's ramp extend beyond the chassis. Bus trim has shorter overhangs.
+		maximum = size + (Vector3(0.30, 0.15, 0.68) if kind == Traffic.Kind.VAN else Vector3(0.10, 0.10, 0.30))
+	if absf(bounds.position.y) > 0.002 \
+			or bounds.size.x < minimum.x or bounds.size.y < minimum.y or bounds.size.z < minimum.z \
+			or bounds.size.x > maximum.x or bounds.size.y > maximum.y or bounds.size.z > maximum.z:
 		problems.append("%s %d: bad body bounds %s" % [label, shape, bounds])
 	var count := idx.size() if not idx.is_empty() else pos.size()
 	for i in range(0, count, 3):
@@ -920,7 +960,7 @@ func _check_startup(traffic: Traffic, g: LaneGraph, map: Node3D, cam: Camera3D) 
 	traffic.night_sign = true
 	LoadYield.finish()
 	await process_frame
-	if traffic._mm[Traffic.Kind.BUS].mesh != Traffic.night_bus_mesh():
+	if traffic._mm[Traffic.Kind.BUS].mesh != Traffic.night_bus_mesh(traffic._rich_bodies):
 		problems.append("PT-66: the bus sign requested during setup was not applied")
 	traffic.night_sign = false
 

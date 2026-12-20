@@ -149,6 +149,8 @@ static var _glow_material: ShaderMaterial
 static var _umbrella: ArrayMesh
 static var _car_bodies: Dictionary[bool, ArrayMesh] = {}
 static var _taxi_bodies: Dictionary[bool, ArrayMesh] = {}
+static var _van_bodies: Dictionary[bool, ArrayMesh] = {}
+static var _bus_bodies: Dictionary[bool, ArrayMesh] = {}
 static var _police_bodies: Dictionary[bool, ArrayMesh] = {}
 
 
@@ -1036,8 +1038,11 @@ static func traffic_mesh(kind: int, rich: bool = rich_road) -> ArrayMesh:
 				_taxi_bodies[rich] = family(shapes)
 			return _taxi_bodies[rich]
 		2:
-			return family([_van(VAN_PANEL), _van(VAN_BOX), _van(VAN_TOW), _van(VAN_TOW_LOADED)])
-	return bus_mesh()
+			if not _van_bodies.has(rich):
+				_van_bodies[rich] = family([_van(VAN_PANEL, rich), _van(VAN_BOX, rich),
+						_van(VAN_TOW, rich), _van(VAN_TOW_LOADED, rich)])
+			return _van_bodies[rich]
+	return bus_mesh(rich)
 
 
 static func _road_cars(rich: bool) -> Array:
@@ -1447,8 +1452,7 @@ static func parked_taxi_mesh() -> ArrayMesh:
 ## (lit at night), empty or with a car on the platform (a hatch in TOW_LOAD_PAINT, the paint of the
 ## car crash_scenes.gd's "Odholowanie" loads, so the loaded truck takes over from that car without
 ## a jump). Every shape adds the same parts in the same order (family()); the box van's box and the
-## tow's platform hide where they don't belong, and the car on the platform shrinks to a point
-## (Shape.xform scaled to zero: _vehicle() shows its own parts again on its way).
+## tow's platform hide where they don't belong. The fixed hatch folds into the deck when empty.
 const VAN_PANEL := 0
 const VAN_BOX := 1
 const VAN_TOW := 2
@@ -1458,18 +1462,22 @@ const TOW_LOAD_PAINT := Color("#5d6f8a")
 const TOW_LOAD_AT := Vector3(0.0, 1.27, 1.3)
 const TOW_PLATFORM := Color("#a3a8ae")
 const TOW_BEACON := Color("#ffc21a")
-static func _van(which: int) -> Shape:
+static func _van(which: int, rich := false) -> Shape:
 	var s := Shape.new()
 	var boxed := which == VAN_BOX
 	var tow := which >= VAN_TOW
 	var p := spec("tow truck" if tow else "box van" if boxed else "panel van")
 	var paint := fin(Color.WHITE, PAINT)
-	_vehicle(s, p, paint)
+	if rich:
+		p["sides"] = 8
+	_vehicle(s, p, paint, [], [], true, 0, false)
 	var L: float = p["L"]
-	s.keep_if(boxed, Vector3(0.0, 1.0, 0.0))
-	s.box(Vector3(0.0, 1.9, (-0.36 + L * 0.5) * 0.5), Vector3(2.08, 1.72, L * 0.5 + 0.36), paint, true)
-	s.box(Vector3(0.0, 2.43, -0.8), Vector3(2.04, 0.66, 0.9), paint, true)
-	s.box(Vector3(0.0, 1.03, (-0.36 + L * 0.5) * 0.5), Vector3(2.0, 0.06, L * 0.5 + 0.3), fin(TRIM))
+	var roof_y: float = p["roof_y"]
+	var trim := fin(TRIM)
+	# The mirrors replace the shell's unused roof-rail slots.
+	for side: float in [-1.0, 1.0]:
+		s.box(Vector3(side * 1.035, 1.21, float(p["cowl_z"]) + 0.17), Vector3(0.22, 0.15, 0.17), trim)
+	_van_delivery(s, which, p, rich)
 	# The laweta's kit (spec("tow truck") is 6.6 m: the cab ends at z -1.0, the platform runs to
 	# the tail and a little past it).
 	s.keep_if(tow, Vector3(0.0, 1.1, 1.0))
@@ -1494,17 +1502,13 @@ static func _van(which: int) -> Shape:
 	s.box(Vector3(0.0, top + 0.97, z0 + 0.05), Vector3(2.08, 0.08, 0.09), dark)
 	s.box(Vector3(0.0, top + 0.55, z0 + 0.05), Vector3(2.08, 0.06, 0.06), dark)
 	# The beacon bar on the cab's roof.
-	var roof_y: float = p["roof_y"]
 	var roof_mid := (float(p["roof_z0"]) + float(p["roof_z1"])) * 0.5
 	s.box(Vector3(0.0, roof_y + 0.04, roof_mid), Vector3(1.3, 0.06, 0.24), dark)
 	s.box(Vector3(0.0, roof_y + 0.12, roof_mid), Vector3(1.16, 0.12, 0.2), fin(TOW_BEACON, LIT_SIGN))
 	s.show()
-	# The car on the platform (shrunk to a point unless loaded).
-	if which == VAN_TOW_LOADED:
-		s.xform = Transform3D(Basis.IDENTITY, TOW_LOAD_AT)
-	else:
-		s.xform = Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0.0, 1.1, 1.0))
-	_vehicle(s, spec("hatch"), fin(TOW_LOAD_PAINT), [], [], true, 0, true, false)
+	s.keep_if(which == VAN_TOW_LOADED, TOW_LOAD_AT)
+	s.xform = Transform3D(Basis.IDENTITY, TOW_LOAD_AT)
+	_tow_cargo(s, rich)
 	s.xform = Transform3D.IDENTITY
 	s.show()
 	# Road life (2026-11-26): the hazard lamps at the four corners (traffic.gd Driver.hazard: the
@@ -1515,6 +1519,77 @@ static func _van(which: int) -> Shape:
 		for sgn: float in [-1.0, 1.0]:
 			s.box(Vector3(sgn * (W - 0.02), float(p["sill"]) + 0.42, e * (L * 0.5 + 0.02)), Vector3(0.16, 0.14, 0.14), lamp)
 	return s
+
+
+## The stepped box shares one roof and side shell across the overhang and main cargo bay.
+static func _van_delivery(s: Shape, which: int, p: Dictionary, rich: bool) -> void:
+	var boxed := which == VAN_BOX
+	var end: float = p["L"] * 0.5
+	var anchor := Vector3(0.0, 1.4, 0.4)
+	var paint := fin(Color.WHITE, PAINT)
+	s.keep_if(boxed, anchor)
+	var box_profile := PackedVector2Array([Vector2(end, 2.76), Vector2(end, 1.04),
+			Vector2(-0.36, 1.04), Vector2(-0.36, 2.10), Vector2(-1.25, 2.10), Vector2(-1.25, 2.76)])
+	s.loft(box_profile, PackedFloat32Array([1.04, 1.04, 1.04, 1.04, 1.04, 1.04]),
+			[paint, paint, paint, null, paint, paint], paint)
+	s.quad(Vector3(-1.04, 2.10, -1.25), Vector3(1.04, 2.10, -1.25),
+			Vector3(1.04, 2.10, -0.36), Vector3(-1.04, 2.10, -0.36), paint, Vector3.DOWN)
+	s.keep_if(which < VAN_TOW, anchor)
+	var seam := fin(Color("#353940"))
+	var diagonal := fin(Color("#b8c4ce"), PAINT)
+	var house := PackedVector2Array([Vector2(p["cowl_z"], p["cowl_y"]), Vector2(p["roof_z0"], p["roof_y"]),
+			Vector2(p["roof_z1"], p["roof_y"]), Vector2(p["belt_z"], p["belt_y"])])
+	var widths := PackedFloat32Array([p["gw0"], p["gw1"], p["gw1"], p["gw0"]])
+	var rear := [Vector3(-1.04, 2.76, end), Vector3(1.04, 2.76, end), Vector3(1.04, 1.04, end),
+			Vector3(-1.04, 1.04, end), Vector3.BACK] if boxed else s.edge_face(house, widths, 2)
+	s.pane(rear, 0.493, 0.507, 0.07, 0.93, seam)
+	for side: float in [-1.0, 1.0]:
+		var flank := [Vector3(side * 1.04, 1.04, -0.36), Vector3(side * 1.04, 1.04, end),
+				Vector3(side * 1.04, 2.76, end), Vector3(side * 1.04, 2.76, -0.36),
+				Vector3(side, 0, 0)] if boxed else s.side_face(house, widths, side)
+		s.pane(flank, 0.48, 0.94, 0.25, 0.276, seam)
+		s.pane(flank, 0.445, 0.454, 0.07, 0.91, seam)
+		s.pane_quad(flank, Vector2(0.57, 0.08), Vector2(0.69, 0.08),
+				Vector2(0.91, 0.87), Vector2(0.79, 0.87), diagonal, 0.008)
+		if rich:
+			s.pane(flank, 0.415, 0.46, 0.21, 0.245, seam, 0.016)
+			s.pane(flank, 0.46, 0.94, 0.056, 0.071, seam)
+	if rich:
+		for x: float in [0.44, 0.56]:
+			s.pane(rear, x - 0.018, x + 0.018, 0.53, 0.565, seam, 0.016)
+	s.show()
+
+
+## The hitched car keeps the hatch's wheelbase, roof height and footprint at the end
+## of the lift. Every lamp is a fixed lens because the truck supplies the lighting.
+static func _tow_cargo(s: Shape, rich: bool) -> void:
+	var p := spec("hatch")
+	var L: float = p["L"]
+	var W: float = p["W"]
+	var paint := fin(TOW_LOAD_PAINT)
+	var lo := PackedVector2Array([Vector2(-L * 0.5, 0.34), Vector2(-L * 0.5, 0.82),
+			Vector2(L * 0.5, 0.96), Vector2(L * 0.5, 0.34)])
+	var lw := PackedFloat32Array([W - 0.10, W - 0.10, W - 0.04, W - 0.04])
+	s.loft(lo, lw, [paint, paint, paint, null], paint)
+	var house := PackedVector2Array([Vector2(-0.8, 0.87), Vector2(-0.15, p["roof_y"]),
+			Vector2(1.50, p["roof_y"]), Vector2(1.7, 0.95)])
+	var hw := PackedFloat32Array([0.76, 0.70, 0.70, 0.76])
+	var glass := fin(GLASS)
+	s.loft(house, hw, [glass, paint, glass, null], glass)
+	for span: Vector2 in [Vector2(0.05, 0.22), Vector2(0.78, 0.95)]:
+		s.pane(s.edge_face(lo, lw, 0), span.x, span.y, 0.52, 0.78, fin(HEADLIGHT))
+		s.pane(s.edge_face(lo, lw, 2), span.x, span.y, 0.25, 0.52, fin(TAIL))
+	var sides := 7 if rich else 5
+	var r: float = p["r"]
+	for axle: float in [p["axle_f"], p["axle_r"]]:
+		for side: float in [-1.0, 1.0]:
+			s.wheel(Vector3(side * (W - 0.10), r * cos(PI / sides), axle), r, 0.22, sides, side,
+					fin(TYRE), fin(HUB), 0, true)
+	if rich:
+		for side: float in [-1.0, 1.0]:
+			var flank := s.side_face(house, hw, side)
+			s.pane(flank, 0.0, 1.0, 0.0, 0.17, paint)
+			s.pane(flank, 0.48, 0.54, 0.17, 1.0, paint)
 
 
 ## Warsaw's city buses, red below the windows and yellow above (the Rondo night photos,
@@ -1528,8 +1603,10 @@ static func _van(which: int) -> Shape:
 ## them, a third door behind the rear axle, its own tail lamps and back window; the rear section's
 ## and the bellows' parts collapse out of sight. Its length is TRAFFIC's size.z (traffic.gd's
 ## LENGTH keeps the longest).
-static func bus_mesh() -> ArrayMesh:
-	return family([bus_shape(BUS_ARTIC), bus_shape(BUS_SOLO), bus_shape(BUS_FIRE)])
+static func bus_mesh(rich: bool = rich_road) -> ArrayMesh:
+	if not _bus_bodies.has(rich):
+		_bus_bodies[rich] = family([bus_shape(BUS_ARTIC, rich), bus_shape(BUS_SOLO, rich), bus_shape(BUS_FIRE, rich)])
+	return _bus_bodies[rich]
 
 
 ## The BUS family's shapes: the articulated bus, the solo bus and (road life stage 3) the fire
@@ -1545,7 +1622,7 @@ static func gone(at: Vector3) -> Transform3D:
 
 
 ## One of the buses (bus_mesh) as a Shape, so traffic.gd's night signs can join it.
-static func bus_shape(which: int) -> Shape:
+static func bus_shape(which: int, rich := false) -> Shape:
 	var solo := which == BUS_SOLO
 	var fire := which == BUS_FIRE
 	# The fire engine has none of the bus: every bus part goes to one point.
@@ -1572,7 +1649,7 @@ static func bus_shape(which: int) -> Shape:
 			s.pane(side, b.x, b.y, 0.28, 0.82, glass)
 	# Doors on the right (+x): the front one ahead of the front axle and one mid-section.
 	for z: float in [-5.0, -0.6]:
-		s.side_rect(W + 0.014, 1.0, 0.42, 2.6, z - 0.6, z + 0.6, fin(Color("#2d3640")))
+		_bus_door(s, z, rich)
 	s.box(Vector3(0.0, 3.12, 1.0), Vector3(1.7, 0.28, 3.2), fin(Color("#d9d4c8")))
 	var nose := s.edge_face(lower, lw, 1)
 	s.pane(nose, 0.05, 0.22, 0.25, 0.85, fin(HEADLIGHT, HEAD_LAMP))
@@ -1585,16 +1662,16 @@ static func bus_shape(which: int) -> Shape:
 	s.pane(tail, 0.82, 0.96, 0.1, 0.9, fin(TAIL, TAIL_LAMP))
 	s.pane(s.edge_face(house, hw, 2), 0.1, 0.9, 0.12, 0.5, fin(GLASS))
 	var r := 0.48
-	var wc := r * cos(PI / 6.0)
+	var sides := 8 if rich else 6
+	var wc := r * cos(PI / sides)
 	# A 12 m bus's axles: 2.7 m behind its front, 3.4 m ahead of its back.
 	for z: float in ([-3.3, 2.6] if solo else [-3.9, 3.4]):
 		for sgn: float in [-1.0, 1.0]:
 			s.arch(sgn * (W + 0.006), sgn, z, wc, r + 0.08, 0.36, fin(WELL))
-			s.wheel(Vector3(sgn * (W + 0.02 - 0.15), wc, z), r, 0.3, 6, sgn, fin(TYRE), fin(HUB))
+			s.wheel(Vector3(sgn * (W + 0.02 - 0.15), wc, z), r, 0.3, sides, sgn, fin(TYRE), fin(HUB))
 	# The third door: behind the solo bus's rear axle, or behind the articulated bus's bellows.
 	s.xform = none
-	var d3 := 4.25 if solo else 4.8
-	s.side_rect(W + 0.014, 1.0, 0.42, 2.6, d3 - 0.6, d3 + 0.6, fin(Color("#2d3640")))
+	_bus_door(s, 4.25 if solo else 4.8, rich)
 	# The rear section: its own lower and upper bodies with square ends, an axle.
 	s.keep_if(not solo, Vector3(0.0, 1.5, 0.0))
 	var rl := PackedVector2Array([Vector2(3.7, 0.36), Vector2(3.7, 1.15), Vector2(8.97, 1.15), Vector2(9.0, 0.6),
@@ -1616,17 +1693,28 @@ static func bus_shape(which: int) -> Shape:
 	s.box(Vector3(0.0, 0.3, 8.92), Vector3(2.54, 0.2, 0.2), fin(TRIM))
 	for sgn: float in [-1.0, 1.0]:
 		s.arch(sgn * (W + 0.006), sgn, 7.4, wc, r + 0.08, 0.36, fin(WELL))
-		s.wheel(Vector3(sgn * (W + 0.02 - 0.15), wc, 7.4), r, 0.3, 6, sgn, fin(TYRE), fin(HUB))
+		s.wheel(Vector3(sgn * (W + 0.02 - 0.15), wc, 7.4), r, 0.3, sides, sgn, fin(TYRE), fin(HUB))
 	# The articulation: black bellows, a turntable plate and a roof cover across the gap.
 	var bellows := fin(Color("#1c1d20"))
 	s.box(Vector3(0.0, 1.95, 3.35), Vector3(2.3, 2.1, 0.8), bellows)
 	s.box(Vector3(0.0, 0.62, 3.35), Vector3(2.3, 0.5, 0.8), fin(TRIM))
+	for side: float in [-1.0, 1.0]:
+		for z: float in [3.2, 3.5]:
+			s.side_rect(side * 1.152, side, 0.88, 2.99, z, z + 0.045, fin(Color("#34363b")))
 	s.show()
 	s.xform = Transform3D.IDENTITY if fire else gone(Vector3(0.0, 1.5, 0.0))
-	_fire_engine(s)
+	_fire_engine(s, rich)
 	s.xform = Transform3D.IDENTITY
 	s.show()
 	return s
+
+
+static func _bus_door(s: Shape, z: float, rich: bool) -> void:
+	s.side_rect(1.264, 1.0, 0.42, 2.6, z - 0.6, z + 0.6, fin(Color("#2d3640")))
+	if rich:
+		for offset: float in [-0.27, 0.27]:
+			var pane_z := z + offset
+			s.side_rect(1.268, 1.0, 1.17, 2.51, pane_z - 0.24, pane_z + 0.24, fin(GLASS, LIT_WINDOW))
 
 
 ## The fire engine (straż pożarna; a Polish GBA-style truck, no badge): 8.4 m, a red cab with a big
@@ -1634,7 +1722,7 @@ static func bus_shape(which: int) -> Shape:
 ## ladder on the roof, a blue light bar on the cab and blue grille and rear strips (BLINK: with
 ## traffic.gd's lights on they flash as the police's do), headlamps, tail lamps, six wheels.
 ## Its front is -z.
-static func _fire_engine(s: Shape) -> void:
+static func _fire_engine(s: Shape, rich: bool) -> void:
 	var red := fin(FIRE_RED)
 	var white := fin(Color("#f2f2ee"))
 	var W := 1.25
@@ -1660,12 +1748,17 @@ static func _fire_engine(s: Shape) -> void:
 			s.side_rect(sgn * (W + 0.012), sgn, 1.48, 3.0, z.x, z.y, shutter)
 			for y: float in [1.9, 2.3, 2.7]:
 				s.side_rect(sgn * (W + 0.018), sgn, y, y + 0.04, z.x, z.y, line)
+			if rich:
+				var centre := (z.x + z.y) * 0.5
+				s.side_rect(sgn * (W + 0.022), sgn, 1.58, 1.65, centre - 0.19, centre + 0.19, fin(TRIM))
 	# The ladder: two rails and rungs on the roof, on two low stands.
 	var alu := fin(Color("#c9ccd1"))
 	for x: float in [-0.45, 0.45]:
 		s.box(Vector3(x, 3.36, 1.0), Vector3(0.08, 0.08, 5.8), alu)
 	for k in 9:
-		s.box(Vector3(0.0, 3.36, -1.8 + k * 0.7), Vector3(0.9, 0.05, 0.06), alu)
+		var z := -1.8 + k * 0.7
+		s.quad(Vector3(-0.45, 3.385, z - 0.03), Vector3(0.45, 3.385, z - 0.03),
+				Vector3(0.45, 3.385, z + 0.03), Vector3(-0.45, 3.385, z + 0.03), alu, Vector3.UP)
 	for z: float in [-1.4, 3.4]:
 		s.box(Vector3(0.0, 3.26, z), Vector3(1.1, 0.12, 0.14), fin(TRIM))
 	# The cab's roof bar and the grille and rear strips share the blue groups.
@@ -1704,10 +1797,9 @@ static func _fire_engine(s: Shape) -> void:
 ## in Polish livery: a blue band on the doors with "POLICJA" in the pixel
 ## font (readable only zoomed in), white checks, fluorescent accents, a blue
 ## bonnet panel and a light bar whose blue and red lamps blink in turns (BLINK); shape 1 the
-## guards' car, the same estate at 0.88 scale, mustard (GUARD_MUSTARD) with a dark red band and
+## guards' compact wagon at 0.88 scale, mustard (GUARD_MUSTARD) with a dark red band and
 ## two amber lamps; shape 3 the patrol van, a silver VW-Crafter-style panel van (the "suka") with
-## the same band over a dark skirt, a black mesh window behind the cab, a low front bar and two
-## rear beacons.
+## the same band over a dark skirt, a black mesh window behind the cab and grille and rear strips.
 ## The crash scenes (crash_scenes.gd, 2026-11-01): shape 2 the ambulance (karetka), the panel
 ## van in AMBULANCE_YELLOW with a red band, "AMBULANS" in red above it and two blue lamps, so the
 ## scene's ambulance rides in the POLICE MultiMesh with the patrol car (+0 draw calls).
@@ -1737,6 +1829,12 @@ static func _police(which: int, rich: bool) -> Shape:
 				"roof_z0": -0.04, "roof_z1": 1.93, "gw1": 0.69, "roof_y": 1.46,
 				"belt_z": 2.18, "belt_y": 0.96, "tail_in": 0.10, "rw_v": Vector2(0.08, 0.94),
 				"rear_side": Vector2(0.73, 0.74), "quarter_glass": true}, true)
+	elif guard:
+		p.merge({"roof_y": 1.54, "roof_z0": -0.38, "roof_z1": 1.66, "gw1": 0.77,
+				"belt_z": 2.12, "bp": 0.47}, true)
+	elif amb:
+		p.merge({"roof_y": 2.48, "roof_z0": -0.76, "gw1": 0.96,
+				"bp": 0.20, "rw_v": Vector2(0.22, 0.72)}, true)
 	_road_vehicle(s, p, rich, false)
 	var W: float = p["W"]
 	var L: float = p["L"]
@@ -1762,10 +1860,7 @@ static func _police(which: int, rich: bool) -> Shape:
 	s.keep_if(van, mid)
 	for sgn: float in [-1.0, 1.0]:
 		s.side_rect(sgn * (W + 0.008), sgn, 0.44, 0.8, z0 + 0.2, z1 - 0.1, fin(Color("#2a2d33")))
-		s.side_rect(sgn * (W + 0.008), sgn, 1.5, 2.08, -0.15, 1.75, fin(Color("#1d2025")))
-	# The van retains its two blue checker strips.
-	s.keep_if(van, mid)
-	var squares := 12
+	var squares := 6
 	for sgn: float in [-1.0, 1.0]:
 		for ys: Vector2 in [Vector2(y1 + 0.02, y1 + 0.08), Vector2(y0 - 0.08, y0 - 0.02)]:
 			for k in squares:
@@ -1791,6 +1886,10 @@ static func _police(which: int, rich: bool) -> Shape:
 	var house := PackedVector2Array([Vector2(p["cowl_z"], p["cowl_y"]), Vector2(p["roof_z0"], roof_y),
 			Vector2(p["roof_z1"], roof_y), Vector2(p["belt_z"], p["belt_y"])])
 	var hw := PackedFloat32Array([p["gw0"], p["gw1"], p["gw1"], p["gw0"]])
+	s.keep_if(van, mid)
+	for sgn: float in [-1.0, 1.0]:
+		s.pane(s.side_face(house, hw, sgn), 0.42, 0.86, 0.29, 0.73, fin(Color("#1d2025")))
+	s.keep_if(patrol, mid)
 	for sgn: float in [-1.0, 1.0]:
 		var side := s.side_face(house, hw, sgn)
 		s.pane_quad(side, Vector2(0.78, 0.12), Vector2(0.95, 0.18),
@@ -1809,6 +1908,17 @@ static func _police(which: int, rich: bool) -> Shape:
 	s.keep_if(amb, mid)
 	for sgn: float in [-1.0, 1.0]:
 		s.side_rect(sgn * (W + 0.01), sgn, 0.46, 0.6, z0 - 0.3, z1 + 0.3, fin(Color("#c52429")))
+	# The service bodies use the slots recovered from the checker strips.
+	for sgn: float in [-1.0, 1.0]:
+		var side := s.side_face(house, hw, sgn)
+		s.keep_if(amb, mid)
+		s.pane(side, 0.48, 0.74, 0.35, 0.72, fin(Color("#3c4651")))
+		s.pane(side, 0.25, 0.96, 0.83, 0.90, fin(Color("#bd2529")))
+	var widths := _body_widths(lower, p)
+	s.keep_if(guard, mid)
+	s.pane(s.edge_face(lower, widths, 5), 0.15, 0.85, 0.74, 0.94, fin(Color("#7a2430")))
+	s.keep_if(van, mid)
+	s.pane(s.edge_face(lower, widths, 1), 0.31, 0.69, 0.08, 0.27, fin(TRIM), 0.018)
 	# Each shade uses its own family slots; the blue left lens is shared across emergency roles.
 	s.show()
 	_beacon_housing(s, bar)
@@ -1823,7 +1933,6 @@ static func _police(which: int, rich: bool) -> Shape:
 	s.keep_if(guard, mid)
 	_beacon_lens(s, left, BEACON_AMBER, 0.0)
 	_beacon_lens(s, right, BEACON_AMBER, 0.0)
-	var widths := _body_widths(lower, p)
 	for face: Array in [s.edge_face(lower, widths, 1), s.edge_face(lower, widths, 5)]:
 		s.keep_if(not guard, mid)
 		s.pane(face, 0.35, 0.47, 0.45, 0.63, fin(BEACON_BLUE, BLINK, 2.0), 0.022)

@@ -794,33 +794,37 @@ func _check_tow_shapes(digest: PackedStringArray) -> void:
 		share += float(l["share"])
 	if absf(share - 1.0) > 0.001:
 		problems.append("laweta: the VAN shares add up to %.2f" % share)
-	var counts: Array = []
-	for i in 4:
-		counts.append(Models._van(i).pos.size())
-	if counts.count(counts[0]) != 4:
-		problems.append("laweta: the VAN family's shapes have %s vertices (want the same)" % [counts])
 	if float(looks[2]["share"]) != 0.0 or float(looks[3]["share"]) != 0.0:
 		problems.append("laweta: a random van share for the laweta (traffic.gd TOW_CHANCE picks them)")
-	var loaded := Models._van(Models.VAN_TOW_LOADED)
-	var base := Models._van(Models.VAN_PANEL)
-	var truck_lamps := {}
-	var cargo_lamps := {}
-	for i in range(0, loaded.pos.size(), 3):
-		if (loaded.pos[i + 1] - loaded.pos[i]).cross(loaded.pos[i + 2] - loaded.pos[i]).length_squared() < 1e-12:
-			continue
-		var colour := loaded.col[i]
-		if colour != Models.HEADLIGHT and colour != Models.TAIL and colour != Models.TOW_BEACON:
-			continue
-		var part := base.uv[i].x  # family() takes shared finish from shape 0.
-		if loaded.pos[i].y > Models.TOW_LOAD_AT.y and colour != Models.TOW_BEACON:
-			cargo_lamps[colour] = true
-			_want(part == Models.FIXED, "laweta: the carried car's lenses must be unpowered")
-		else:
-			truck_lamps[part] = true
-	_want(cargo_lamps.has(Models.HEADLIGHT) and cargo_lamps.has(Models.TAIL) \
-			and truck_lamps.has(Models.HEAD_LAMP) and truck_lamps.has(Models.TAIL_LAMP) \
-			and truck_lamps.has(Models.LIT_SIGN), "laweta: truck head/tail and steady amber, with fixed cargo lenses")
-	digest.append("laweta: VAN family 4 shapes of %d vertices, tow trucks %.0f %% of vans" % [counts[0], 100.0 * Traffic.TOW_CHANCE])
+	for rich in [false, true]:
+		var loaded := Models._van(Models.VAN_TOW_LOADED, rich)
+		var empty := Models._van(Models.VAN_TOW, rich)
+		var truck_lamps := {}
+		var cargo_lamps := {}
+		var contact := {}
+		for i in range(0, loaded.pos.size(), 3):
+			if loaded.pos[i] == loaded.pos[i + 1]:
+				continue
+			var colour := loaded.col[i]
+			var part := loaded.uv[i].x
+			if loaded.pos[i] != empty.pos[i]:
+				_want(empty.pos[i] == empty.pos[i + 1] and part == Models.FIXED,
+						"laweta: cargo must collapse on the empty deck and carry no powered parts")
+				if colour == Models.HEADLIGHT or colour == Models.TAIL:
+					cargo_lamps[colour] = true
+				if colour == Models.TYRE:
+					for j in range(i, i + 3):
+						var v := loaded.pos[j] - Models.TOW_LOAD_AT
+						var wheel := Vector2i(int(signf(v.x)), int(signf(v.z)))
+						contact[wheel] = minf(float(contact.get(wheel, INF)), v.y)
+			elif colour == Models.HEADLIGHT or colour == Models.TAIL or colour == Models.TOW_BEACON:
+				truck_lamps[part] = true
+		_want(contact.size() == 4 and absf(float(contact.values().min())) < 0.001
+				and absf(float(contact.values().max())) < 0.001, "laweta: all four cargo tyres must sit on the deck")
+		_want(cargo_lamps.has(Models.HEADLIGHT) and cargo_lamps.has(Models.TAIL)
+				and truck_lamps.has(Models.HEAD_LAMP) and truck_lamps.has(Models.TAIL_LAMP)
+				and truck_lamps.has(Models.LIT_SIGN), "laweta: truck head/tail and steady amber, with fixed cargo lenses")
+	digest.append("laweta: grounded cargo at both details, tow trucks %.0f %% of vans" % (100.0 * Traffic.TOW_CHANCE))
 
 
 func _check_tow_spots(g: LaneGraph, digest: PackedStringArray) -> void:

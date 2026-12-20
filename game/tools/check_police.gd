@@ -485,6 +485,17 @@ func _check_halos() -> void:
 					good = good and _pool_color(police, i).is_equal_approx(pools[i])
 				_case("beacon pools", good, "pattern %d, access %d, t %.2f match the published gain and palette" % [pattern, mode, t])
 	Models.set_emergency_sample(Vector4(0.5, 0.5, 0.5, 0.65))
+	Models.set_emergency_pattern(Models.PRODUCTION_BEACON)
+	Access.calm = true
+	driver.shape = 3
+	for safe in [false, true]:
+		Access.color_safe = safe
+		police._halos_frame()
+		var right := Police.HALO_SAFE if safe else Police.HALO_RED
+		_case("patrol van pools", police._halo_mm.visible_instance_count == 2
+				and _pool_color(police, 0).is_equal_approx(Color(Police.HALO_BLUE, 0.5))
+				and _pool_color(police, 1).is_equal_approx(Color(right, right.a * 0.5)),
+				"Calm patrol van keeps its steady blue and %s pools" % ("ivory" if safe else "red"))
 	driver.shape = 2
 	police._halos_frame()
 	_case("ambulance pools", _pool_color(police, 1).is_equal_approx(Color(Police.HALO_BLUE, 0.5)), "right side stays blue")

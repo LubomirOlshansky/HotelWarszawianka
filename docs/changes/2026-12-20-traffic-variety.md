@@ -61,3 +61,34 @@ The parent lean CAR measured 242 triangles and 520 unique vertices. Centralna's 
 
 - Capture front and rear lineup shots, turntables and closeups, plus the six-rival start, the meet and the quest Porsze at 15–30 px. Check daylight and wet-night readability at Low and High.
 - Measure main and shadow submissions and matched frame times on target devices. Renderer-backed `bake_city` remains part of the later prebuilt-map gate.
+
+## Batches 4A and 4B — delivery and service traffic
+
+- The tall panel van and short-cab box van have split rear doors, side seams and a paint-tinted courier diagonal. The 60/40 shape split, V0/V1 swatch weights and scripted paints follow the existing seeded selection. The laweta uses a fixed hatch with four tyres on the deck at `TOW_LOAD_AT`. The truck supplies the powered lighting, and the separate lift and exit paths still use the same anchors. All four hazard corners keep their phase tag.
+- The compact guard wagon has a squarer cabin and rear band. The ambulance has a raised cabin, patient-side glass and an upper red stripe. The patrol van’s dark rear window follows its flanks. The estate pilot, pixel lettering, bar housing and production blue/red patrol pattern carry across detail levels. The guard keeps amber and the ambulance and fire engine keep blue, with Calm and colour-safe handling through the shared lighting path.
+- The 18 m articulated bus retains its bellows and the 12 m solo bus and articulated bus each have three right-side doors. The 8.4 m fire engine has nine single-quad ladder rungs. Each N sign uses two bars and two pixels above its plate. The articulated bus’s rear plate now clears the body. Four displays add 40 submitted triangles, and their slots collapse on the fire engine. The clock switches the bus mesh at 22:30 and 05:00.
+- VAN and both BUS meshes join the existing detail cache. Loading warms the lean fallback. Manual and Auto quality drops swap the mesh in place and upgrades wait until stopped. The five moving body pools each use one surface and retain their existing instances, buffers, materials and caster flags.
+
+Indexed triangles include folded parts. Full-pool totals count one body pass across 160 slots.
+
+| Family | Lean triangles / vertices | Rich triangles / vertices |
+|---|---:|---:|
+| CAR | 224 / 516 | 316 / 712 |
+| TAXI | 372 / 800 | 442 / 940 |
+| VAN | 452 / 937 | 536 / 1,099 |
+| POLICE | 686 / 1,358 | 746 / 1,486 |
+| BUS day | 700 / 1,400 | 772 / 1,520 |
+| BUS night | 740 / 1,493 | 812 / 1,613 |
+| Full moving pool, day | 49,360 / 107,648 | 63,184 / 136,416 |
+| Full moving pool, night | 49,680 / 108,392 | 63,504 / 137,160 |
+
+### Headless verification
+
+- `check_traffic_bodies` covers indexed ceilings, raw colour and UV parity, decoded winding, lineup footprints and submitted slots at First10, Centralna and Książęca through Ultra. The 400-attempt spawn and paint digests match the parent.
+- `check_road_life` covers the grounded cargo and both tow handoffs. `check_crash_scenes` checks four tagged hazard corners per VAN shape and the live delivery van’s packed mode. `check_buses` checks the sign mask, exterior faces, bus lengths, doors, bellows and ladder. `check_police`, `check_night_sync` and `check_settings` exercise legacy, Calm and colour-safe channels, including the patrol van and fire engine.
+- `check_quality_keep` exercises both N transitions on an occupied bus, a moving downgrade, a cancelled upgrade and a stopped upgrade with all five pools occupied. `check_tiers` verifies saved detail selection. `check_shader_budget`, `check_tail_streaks` and `check_architecture` also pass.
+
+### Left for Claude
+
+- Capture lineup and driving-distance shots, turntables and closeups of the vans, tow handoff, service vehicles and Centralna’s day-to-N transition. Check the legacy, Calm and colour-safe lamps at night.
+- Measure matched main and shadow submissions and CPU/GPU frame times on target devices. Run renderer-backed `bake_city` when verifying the prebuilt map.

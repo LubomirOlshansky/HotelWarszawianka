@@ -331,22 +331,31 @@ func _road_body_swaps(main: TestGame) -> void:
 	var patrol := traffic.add_police(0, 1, 40.0)
 	patrol.lights = true
 	var bus_driver := traffic.add_bus(0, 0, 80.0)
+	var van_driver := traffic.add_crazy(0, 0, 104.0, 2)
+	van_driver.hazard = true
+	var clock := [22.49]
+	var buses := Main.Buses.new()
+	buses.traffic = traffic
+	buses.clock = func() -> Dictionary: return {"hour": clock[0], "weekday": 1}
+	buses.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]
+	buses.focus = func() -> Vector3: return Vector3.ZERO
 	var bodies := traffic._mm.duplicate()
 	var bus := bodies[Main.Traffic.Kind.BUS] as MultiMesh
 	var day_mesh := bus.mesh
+	var van_mm := bodies[Main.Traffic.Kind.VAN] as MultiMesh
+	var rich_van := van_mm.mesh
 	var car_mm := bodies[Main.Traffic.Kind.CAR] as MultiMesh
 	var taxi_mm := bodies[Main.Traffic.Kind.TAXI] as MultiMesh
 	var patrol_mm := bodies[Main.Traffic.Kind.POLICE] as MultiMesh
 	var rich_car := car_mm.mesh
 	var rich_taxi := taxi_mm.mesh
 	var rich_patrol := patrol_mm.mesh
-	var car_bounds := car_mm.custom_aabb
-	var taxi_bounds := taxi_mm.custom_aabb
-	var police_bounds := patrol_mm.custom_aabb
-	var instance_counts := Vector3i(car_mm.instance_count, taxi_mm.instance_count, patrol_mm.instance_count)
-	var count_before := traffic.get_child_count()
+	var layout := _pool_layout(traffic)
 	_expect(traffic._rich_bodies and Main.Models._car_bodies.has(false) and Main.Models._taxi_bodies.has(false)
-			and Main.Models._police_bodies.has(false), "a rich launch prewarms all lean fallbacks")
+			and Main.Models._police_bodies.has(false) and Main.Models._van_bodies.has(false)
+			and Main.Models._bus_bodies.has(false) and Main.Traffic._bus_night.has(false)
+			and Main.Traffic._bus_night.has(true), "a rich launch prewarms all lean fallbacks and both night signs")
+	var lean_van := Main.Models.traffic_mesh(Main.Traffic.Kind.VAN, false)
 	for choice in [Tiers.MEDIUM, Tiers.AUTO]:
 		var upgrade: int = Tiers.HIGH if choice != Tiers.AUTO else Tiers.AUTO
 		main.car.forward_speed = -5.0
@@ -356,8 +365,10 @@ func _road_body_swaps(main: TestGame) -> void:
 		var lean_taxi := taxi_mm.mesh
 		var lean_patrol := patrol_mm.mesh
 		_expect(lean_car != rich_car and lean_taxi != rich_taxi and lean_patrol != rich_patrol
-				and lean_taxi == Main.Models.traffic_mesh(Main.Traffic.Kind.TAXI, false) and not traffic._rich_bodies,
-				"%s drops all three body meshes immediately" % Tiers.NAMES[main.quality])
+				and lean_taxi == Main.Models.traffic_mesh(Main.Traffic.Kind.TAXI, false) and not traffic._rich_bodies
+				and van_mm.mesh == lean_van and van_mm.mesh != rich_van
+				and bus.mesh == Main.Models.bus_mesh(false) and bus.mesh != day_mesh,
+				"%s drops all five body meshes immediately" % Tiers.NAMES[main.quality])
 		main.auto_quality = Tiers.HIGH
 		main._set_quality(upgrade, false)
 		car.v = 8.0
@@ -372,13 +383,13 @@ func _road_body_swaps(main: TestGame) -> void:
 				"the fixture's CAR and TAXI move during the queued upgrade")
 		_expect(traffic.body_upgrade_pending and car_mm.mesh == lean_car and taxi_mm.mesh == lean_taxi and patrol_mm.mesh == lean_patrol,
 				"a queued upgrade waits while the player reverses")
-		traffic.night_sign = true
-		var night_mesh := bus.mesh
 		var before := (traffic._buf[Main.Traffic.Kind.BUS] as PackedFloat32Array).duplicate()
+		clock[0] = 22.5
+		buses.tick(0.0)
 		main._feed_life(main.car.global_position)
-		_expect(traffic.body_upgrade_pending and bus.mesh == Main.Traffic.night_bus_mesh() and bus.mesh != day_mesh
-				and bus.visible_instance_count == 1 and bus_driver.active
-				and traffic._buf[Main.Traffic.Kind.BUS] == before, "an occupied BUS takes its night sign during the pending upgrade")
+		_expect(traffic.body_upgrade_pending and bus.mesh == Main.Traffic.night_bus_mesh(false)
+				and bus.visible_instance_count == 1 and bus_driver.active and van_driver.active and van_mm.mesh == lean_van
+				and traffic._buf[Main.Traffic.Kind.BUS] == before, "at 22:30 the occupied BUS takes its lean night sign during the pending upgrade")
 		main.auto_quality = Tiers.MEDIUM
 		main._set_quality(choice, false)
 		main.car.forward_speed = 0.0
@@ -394,28 +405,40 @@ func _road_body_swaps(main: TestGame) -> void:
 		var before_car := [car.pos, car.paint, car.shape, car.dress]
 		var before_taxi := [taxi.pos, taxi.paint, taxi.shape, taxi.slot]
 		var before_patrol := [patrol.pos, patrol.paint, patrol.shape, patrol.lights]
+		var before_van := [van_driver.pos, van_driver.paint, van_driver.shape, van_driver.slot, van_driver.hazard]
 		var buffers: Array[PackedFloat32Array] = []
 		for buffer in traffic._buf:
 			buffers.append(buffer.duplicate())
 		main.car.forward_speed = Main.Car.DETAIL_SWAP_SPEED - 0.01
 		main._feed_life(main.car.global_position)
-		_expect(not traffic.body_upgrade_pending and car_mm.mesh == rich_car and taxi_mm.mesh == rich_taxi and patrol_mm.mesh == rich_patrol,
+		_expect(not traffic.body_upgrade_pending and car_mm.mesh == rich_car and taxi_mm.mesh == rich_taxi
+				and patrol_mm.mesh == rich_patrol and van_mm.mesh == rich_van and bus.mesh == Main.Traffic.night_bus_mesh(true),
 				"dropping below the speed threshold restores all cached rich meshes")
-		_expect(traffic._mm == bodies and traffic._buf == buffers and traffic.get_child_count() == count_before
-				and Vector3i(car_mm.instance_count, taxi_mm.instance_count, patrol_mm.instance_count) == instance_counts
-				and car_mm.visible_instance_count == 1 and taxi_mm.visible_instance_count == 1 and patrol_mm.visible_instance_count == 1
-				and car_mm.custom_aabb == car_bounds and taxi_mm.custom_aabb == taxi_bounds and patrol_mm.custom_aabb == police_bounds
+		_expect(traffic._mm == bodies and traffic._buf == buffers and _pool_layout(traffic) == layout
+				and bodies.all(func(mm: MultiMesh) -> bool: return mm.visible_instance_count == 1)
 				and before_car == [car.pos, car.paint, car.shape, car.dress]
 				and taxi.active and before_taxi == [taxi.pos, taxi.paint, taxi.shape, taxi.slot]
 				and before_patrol == [patrol.pos, patrol.paint, patrol.shape, patrol.lights]
-				and traffic.night_sign and bus.mesh == night_mesh,
-				"manual and Auto swaps keep the drivers, buffers, bounds, counts and night bus sign")
-		traffic.night_sign = false
-		_expect(bus.mesh == day_mesh, "the bus returns to its day mesh")
+				and before_van == [van_driver.pos, van_driver.paint, van_driver.shape, van_driver.slot, van_driver.hazard]
+				and traffic.night_sign,
+				"manual and Auto swaps keep the drivers, buffers, bounds, counts, materials, shadows and night bus sign")
+		clock[0] = 5.0
+		buses.tick(0.0)
+		_expect(bus.mesh == day_mesh, "at 05:00 the bus returns to its rich day mesh")
+	buses.free()
 	main.trams.free()
 	main.rivals.free()
 	map.remove_child(traffic)
 	map.free()
+
+
+func _pool_layout(traffic: Main.Traffic) -> Array:
+	var layout := [traffic.get_child_count()]
+	for child in traffic.get_children():
+		if child is MultiMeshInstance3D:
+			var mm: MultiMesh = child.multimesh
+			layout.append([mm, mm.instance_count, mm.custom_aabb, child.material_override, child.cast_shadow])
+	return layout
 
 
 func _initialize() -> void:

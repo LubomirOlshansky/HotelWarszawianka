@@ -70,6 +70,7 @@ func _run() -> void:
 	var g := LaneGraph.new(data["graph"], map)
 	_check_route_heading()
 	_check_hazard_lines()
+	_check_hazard_geometry()
 	_check_spots(g, digest)
 	await _check_startup(map)
 	await _check_owner_exposure(map)
@@ -229,7 +230,7 @@ func _check_mesh(digest: PackedStringArray) -> void:
 			continue
 		var index_count := m.surface_get_array_index_len(0)
 		var count := index_count if index_count > 0 else m.surface_get_array_len(0)
-		var cap := 800 if rich else 700
+		var cap := 780 if rich else 698
 		if count <= 0 or count % 3 != 0 or count / 3 > cap:
 			problems.append("police family: %d triangles (cap %d)" % [count / 3, cap])
 		var custom := Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_FORMAT_CUSTOM1 | Mesh.ARRAY_FORMAT_CUSTOM2
@@ -349,6 +350,21 @@ func _check_hazard_lines() -> void:
 			var tag := CrashScenes.hazard_tag(turn, night)
 			if not have.has(tag):
 				problems.append("hazard_driver has no line for tag %s" % tag)
+
+
+func _check_hazard_geometry() -> void:
+	for rich in [false, true]:
+		for shape in 4:
+			var van := Models._van(shape, rich)
+			var corners := {}
+			for i in range(0, van.pos.size(), 3):
+				if van.uv[i] != Vector2(Models.BLINK, Models.HAZARD_BEAT) or van.pos[i] == van.pos[i + 1]:
+					continue
+				var at := van.pos[i]
+				var corner := Vector2i(int(signf(at.x)), int(signf(at.z)))
+				corners[corner] = int(corners.get(corner, 0)) + 1
+			if corners.size() != 4 or corners.values().count(10) != 4:
+				problems.append("VAN shape %d: expected a tagged hazard lamp at each corner" % shape)
 
 
 func _check_spots(g: LaneGraph, digest: PackedStringArray) -> void:
@@ -964,3 +980,9 @@ func _van_steps(cs: CrashScenes, guide: TargetRoute, hud: Fakes.Hud, pos: Array,
 func _expect_van(cs: CrashScenes, detail: String) -> void:
 	if cs.scene.get("kind", "") != "delivery":
 		problems.append("%s, got %s" % [detail, cs.scene.get("kind", "no scene")])
+		return
+	var traffic := cs.traffic as Traffic
+	var van := cs.scene["drivers"][0] as Traffic.Driver
+	traffic._write()
+	if van.kind != Traffic.Kind.VAN or not van.hazard or not van.active 			or traffic._buf[Traffic.Kind.VAN][van.slot * 16 + 15] != van.shape + 8:
+		problems.append(detail + ": the live delivery van lost its hazard mode")

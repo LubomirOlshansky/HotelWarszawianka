@@ -46,7 +46,6 @@ const CollideRules := preload("res://scripts/collide_rules.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 
 enum Kind { CAR, TAXI, VAN, BUS, POLICE, NODE }
-const DETAIL_KINDS := [Kind.CAR, Kind.TAXI, Kind.POLICE]
 ## Loop 3g-1: POLICE's pool is 8 (patrols, the traps' cars, the blocker and the roadblock).
 const POOL := [112, 16, 16, 8, 8]
 ## The kinds the band fills by its density (POLICE is spawned by its own count) and that throw
@@ -962,9 +961,7 @@ var night_sign := false:
 		night_sign = value
 		if _ready_done:
 			_apply_bus_sign()
-## The day bus (kept while the night one is on).
-var _bus_day: Mesh
-static var _bus_night: ArrayMesh
+static var _bus_night: Dictionary[bool, ArrayMesh] = {}
 ## Police cars with their lights on this frame (traffic ahead gives way to them).
 var _sirens: Array[Driver] = []
 
@@ -1158,14 +1155,17 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		InstanceBuffers.prepare(mm)
-		if k in DETAIL_KINDS:
-			# Prewarm the lean fallback during rich loading, so an Auto drop can swap at once.
-			mm.mesh = _pilot_mesh(k, false)
-			if _rich_bodies:
-				await LoadYield.tick("traffic rich body %d" % k)
-				mm.mesh = _pilot_mesh(k, true)
-		else:
-			mm.mesh = Models.traffic_mesh(k)
+		# Prewarm the lean fallback during rich loading, so an Auto drop can swap at once.
+		mm.mesh = _pilot_mesh(k, false)
+		if k == Kind.BUS:
+			await LoadYield.tick("traffic lean night bus")
+			night_bus_mesh(false)
+		if _rich_bodies:
+			await LoadYield.tick("traffic rich body %d" % k)
+			mm.mesh = _pilot_mesh(k, true)
+			if k == Kind.BUS:
+				await LoadYield.tick("traffic rich night bus")
+				night_bus_mesh(true)
 		mm.instance_count = POOL[k]
 		mm.visible_instance_count = 0
 		# Instances move all over the map; never cull the whole set. The box is the lane graph's
@@ -1264,15 +1264,20 @@ func request_body_detail(rich: bool) -> void:
 func refresh_body_detail(stopped: bool) -> void:
 	if not _ready_done or _want_rich_bodies == _rich_bodies or (_want_rich_bodies and not stopped):
 		return
-	for k in DETAIL_KINDS:
-		_mm[k].mesh = _pilot_mesh(k, _want_rich_bodies)
+	_rich_bodies = _want_rich_bodies
+	for k in POOL.size():
+		if k == Kind.BUS:
+			# Warm both signs on a stopped upgrade, even if the clock currently wants day.
+			night_bus_mesh(_rich_bodies)
+			_apply_bus_sign()
+		else:
+			_mm[k].mesh = _pilot_mesh(k, _rich_bodies)
 	for id: int in _fixed_body_builders.keys():
 		var body := instance_from_id(id) as MeshInstance3D
 		if body == null:
 			_fixed_body_builders.erase(id)
 		else:
 			body.mesh = _fixed_body_builders[id].call(_want_rich_bodies)
-	_rich_bodies = _want_rich_bodies
 	body_upgrade_pending = false
 
 
@@ -6025,41 +6030,40 @@ static func body_alpha(kind: int, shape: int, lights := false, dress := DRESS_NO
 
 ## Apply the requested sign once the bus mesh exists, including requests made during setup.
 func _apply_bus_sign() -> void:
-	if _bus_day == null:
-		_bus_day = _mm[Kind.BUS].mesh
-	_mm[Kind.BUS].mesh = night_bus_mesh() if night_sign else _bus_day
+	var day := Models.bus_mesh(_rich_bodies)
+	_mm[Kind.BUS].mesh = night_bus_mesh(_rich_bodies) if night_sign else day
 
 
-## The N, four by five (the route sign's letter; no operator's name or number).
-const N_GLYPH := ["#..#", "##.#", "#.##", "#..#", "#..#"]
+## The four-by-five N, with contiguous pixels merged into two vertical bars.
+const N_GLYPH := [Rect2i(0, 0, 1, 5), Rect2i(3, 0, 1, 5), Rect2i(1, 1, 1, 1), Rect2i(2, 2, 1, 1)]
 
 
 ## The bus with its night route sign: models.gd's bus plus a dark display with an amber N
 ## (LIT_SIGN: it glows with the city's lights) on both sides by the front door, the back and
 ## over the windscreen, merged into the bus's one surface (one mesh, made once).
-static func night_bus_mesh() -> ArrayMesh:
-	if _bus_night != null:
-		return _bus_night
+static func night_bus_mesh(rich: bool = Models.rich_road) -> ArrayMesh:
+	if _bus_night.has(rich):
+		return _bus_night[rich]
+	_bus_night[rich] = Models.family([_night_bus_shape(Models.BUS_ARTIC, rich),
+			_night_bus_shape(Models.BUS_SOLO, rich), _night_bus_shape(Models.BUS_FIRE, rich)])
+	return _bus_night[rich]
+
+
+static func _night_bus_shape(which: int, rich: bool) -> Models.Shape:
+	var s := Models.bus_shape(which, rich)
+	if which == Models.BUS_FIRE:
+		s.xform = Models.gone(Vector3(0.0, 1.5, 0.0))
 	var plate := Models.fin(Color("#16171b"))
 	var lit := Models.fin(Color("#ffb21e"), Models.LIT_SIGN)
-	# One shape per bus (models.gd bus_mesh: the articulated and the solo bus; the fire engine gets none), the signs placed
-	# by its front (-9 or -6) and back (9 or 6).
-	var shapes: Array = []
-	for which in [Models.BUS_ARTIC, Models.BUS_SOLO, Models.BUS_FIRE]:
-		var solo: bool = which == Models.BUS_SOLO
-		var s := Models.bus_shape(which)
-		if which == Models.BUS_FIRE:
-			s.xform = Models.gone(Vector3(0.0, 1.5, 0.0))  # no N signs on the fire engine
-		var front := -6.0 if solo else -9.0
-		var back := 6.0 if solo else 9.0
-		# A side's "right" as seen from outside it: -z on the +x side, +z on the -x side.
-		for sgn: float in [-1.0, 1.0]:
-			_n_sign(s, Vector3(sgn * 1.262, 2.12, front + 2.45), Vector3(0, 0, -sgn), Vector3(sgn, 0, 0), Vector2(1.2, 1.0), 0.19, plate, lit)
-		_n_sign(s, Vector3(0.0, 2.44, back - 0.005), Vector3.RIGHT, Vector3.BACK, Vector2(1.0, 0.8), 0.15, plate, lit)
-		_n_sign(s, Vector3(0.0, 2.56, front + 0.1), Vector3.LEFT, Vector3.FORWARD, Vector2(0.9, 0.72), 0.13, plate, lit)
-		shapes.append(s)
-	_bus_night = Models.family(shapes)
-	return _bus_night
+	var back := 6.0 if which == Models.BUS_SOLO else 9.0
+	var front := -back
+	# A side's right as seen from outside it: -z on the +x side, +z on the -x side.
+	for sgn: float in [-1.0, 1.0]:
+		_n_sign(s, Vector3(sgn * 1.262, 2.12, front + 2.45), Vector3(0, 0, -sgn), Vector3(sgn, 0, 0),
+				Vector2(1.2, 1.0), 0.19, plate, lit)
+	_n_sign(s, Vector3(0.0, 2.44, back + 0.016), Vector3.RIGHT, Vector3.BACK, Vector2(1.0, 0.8), 0.15, plate, lit)
+	_n_sign(s, Vector3(0.0, 2.56, front + 0.1), Vector3.LEFT, Vector3.FORWARD, Vector2(0.9, 0.72), 0.13, plate, lit)
+	return s
 
 
 ## A dark plate `size` (w, h) at `centre` facing `out`, with N_GLYPH on it in `px` m pixels.
@@ -6070,13 +6074,11 @@ static func _n_sign(s: Models.Shape, centre: Vector3, right: Vector3, out: Vecto
 	var hh := up * size.y * 0.5
 	s.quad(centre - hw - hh, centre + hw - hh, centre + hw + hh, centre - hw + hh, plate, out)
 	var o := centre - right * px * 2.0 + up * px * 2.5 + out * 0.006
-	for r in N_GLYPH.size():
-		var row: String = N_GLYPH[r]
-		for c in row.length():
-			if row[c] != "#":
-				continue
-			var a := o + right * px * c - up * px * r
-			s.quad(a, a + right * px, a + right * px - up * px, a - up * px, lit, out)
+	for rect: Rect2i in N_GLYPH:
+		var a := o + right * px * rect.position.x - up * px * rect.position.y
+		var width := right * px * rect.size.x
+		var height := up * px * rect.size.y
+		s.quad(a, a + width, a + width - height, a - height, lit, out)
 
 
 ## The buses out now (traffic and buses.gd's).

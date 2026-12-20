@@ -186,6 +186,13 @@ func _check_road_detail() -> void:
 				or Main.Models.rich_road != (c[2] >= Tiers.HIGH):
 			problems.append("cold saved %s: expected %s road detail with Auto at Medium" % [
 					Tiers.NAMES[c[0]] if c[0] != Tiers.AUTO else "Auto", Tiers.NAMES[c[2]]])
+		var rich: bool = c[2] >= Tiers.HIGH
+		var van := Main.Models.traffic_mesh(Main.Traffic.Kind.VAN)
+		var day := Main.Models.bus_mesh()
+		var night := Main.Traffic.night_bus_mesh()
+		if van != Main.Models.traffic_mesh(Main.Traffic.Kind.VAN, rich) or day != Main.Models.bus_mesh(rich) \
+				or night != Main.Traffic.night_bus_mesh(rich) or night == Main.Traffic.night_bus_mesh(not rich):
+			problems.append("cold saved %s: VAN and both BUS signs must resolve to the saved detail" % Tiers.NAMES[c[2]])
 		main.wet_streaks.free()
 		main.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))

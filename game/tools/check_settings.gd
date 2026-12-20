@@ -341,13 +341,24 @@ func _check_tint() -> bool:
 func _check_emergency_lenses() -> bool:
 	var A := preload("res://scripts/access.gd")
 	var was := [A.calm, A.color_safe]
-	var good := true
+	const Models := preload("res://scripts/models.gd")
+	var clock := Models.new()
+	var previous_pattern := Models.emergency_pattern
+	Models.set_emergency_pattern(Models.PRODUCTION_BEACON)
+	var good := Models.PRODUCTION_BEACON == Models.Beacon.LEGACY
+	var phase := 0.49
+	clock.advance_beacon(phase)
 	for mode in [0, 1, 3, 2, 0]:
 		var settings := Settings.new()
 		settings.calm = bool(mode & 1)
 		settings.color_safe = bool(mode & 2)
 		A.apply(settings)
-		good = good and A.lights_pushed == Vector2(float(settings.calm), float(settings.color_safe))
+		clock.refresh_beacon_access()
+		good = good and A.lights_pushed == Vector2(float(settings.calm), float(settings.color_safe)) \
+				and is_equal_approx(clock._beacon_time, phase) \
+				and Models.emergency_lights.is_equal_approx(Models.emergency_sample(phase, Models.Beacon.LEGACY, settings.calm))
+	Models.set_emergency_pattern(previous_pattern)
+	Models.set_emergency_sample(Vector4.ZERO)
 	# The dummy renderer cannot shade a frame. Check that both sources of emission use the
 	# resolved lens and that the exact ivory branch bypasses the normal contrast reduction.
 	var src := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
