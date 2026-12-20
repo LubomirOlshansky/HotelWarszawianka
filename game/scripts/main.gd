@@ -1538,6 +1538,8 @@ func _build_world() -> void:
 		data = map.build(MAP_PATH, building_mat, flat_mat)
 		map.open_maps_whole()  # loop 3d-2b: every sector's map slices on the GPU at once
 		_add_sector_lists(map)  # the whole city's soft lines, panels and lamp heads
+	if flags.solo_site.begins_with("furniture:"):
+		if harness != null: harness._build_furniture_specimen(world)
 	await _load_mark(0.1)
 	_ctx.world = world
 	_ctx.data = data
@@ -7105,10 +7107,13 @@ func _update_free_camera() -> void:
 	# edge started below the ground, so the ground nearest the screen's foot lay behind the near
 	# plane and the sky's colour showed. Back far enough that the bottom edge stays FREE_CAM_CLEAR m
 	# over the focus (an orthographic view looks the same from any distance).
-	var sp := sin(deg_to_rad(maxf(absf(_view_pitch()), 5.0)))
-	var cp := cos(deg_to_rad(_view_pitch()))
+	var pitch := _view_pitch()
+	if flags.has_furniture_pitch():
+		pitch = minf(camera_pitch, 35.0)  # Use the specimen camera's requested angle, including upward views.
+	var sp := sin(deg_to_rad(maxf(absf(pitch), 5.0)))
+	var cp := cos(deg_to_rad(pitch))
 	var dist := maxf(CAMERA_DISTANCE, (0.5 * _view_size * cp + FREE_CAM_CLEAR) / sp)
-	var xf := FollowCamera.free_view(focus, cam_yaw, _view_pitch(), _view_size, dist)
+	var xf := FollowCamera.free_view(focus, cam_yaw, pitch, _view_size, dist)
 	cam.size = _view_size
 	cam.global_transform = Transform3D(xf.basis, _snap_to_pixels(xf.origin, xf.basis, _view_size))
 	cam.far = _camera_far(maxf(dist, cam.size * 1.6), _view_size)

@@ -113,6 +113,7 @@ fountainshow         quick
 freecam              quick
 frontbodies          smoke     slow
 fronts               quick
+furniture            quick
 gamepad              quick
 gametime             quick
 garage               quick

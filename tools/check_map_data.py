@@ -187,7 +187,7 @@ SCC_SHARE = 0.95
 # split.stamp's digest). Shaders are referenced by path, so they need no rebuild.
 SPLIT_INPUTS = ["centrum.json", "lots.json", "lod2.bin", "lod2.json"]
 CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lots.json", "map/lights.bin", "map/water.bin",
-               "scripts/map_builder.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd",
+               "scripts/map_builder.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/chunked_surface.gd", "scripts/neon_signs.gd",
                "scripts/landmarks.gd", "scripts/sector_proxies.gd", "scripts/models.gd",
                "scripts/pixel_font.gd", "scripts/index_pack.gd", "scripts/city_maps.gd",
                "tools/bake_city.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
