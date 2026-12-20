@@ -754,8 +754,8 @@ func _arch_cap(c: Vector3, n: Vector3, r: float, sides: int, col: Color) -> void
 
 ## A pane's material: its night rank from where it stands (the current `kit_night` profile), so
 ## night lights each window whole, by the hour (building.gdshader typed_pane, night build plan B1).
-func _lit(u: float, y: float) -> float:
-	return _night_pane(u, y, _hash01(u, y))
+func _lit(u: float, y: float, bay_width := 1.6, storey := NIGHT_STOREY) -> float:
+	return _night_pane(u, y, _hash01(u, y), bay_width, storey)
 
 
 ## A pane's material from a place on the wall (a pane is lit whole at night), the homes' hours.
@@ -782,6 +782,7 @@ const PANE_OFFICE := 1
 const PANE_HOTEL := 2
 const PANE_RETAIL := 3
 const PANE_LOBBY := 4
+const PANE_OFFICE_ROOM := 5
 const PANE_RANKS := 32
 const PANE_PICKS := 64
 ## The profiles `kit_night` takes; each only says how the ranks are dealt.
@@ -792,32 +793,42 @@ const NIGHT_STOREY := 3.5
 var _night := ""
 var _night_top := 0.0
 var _night_use := Use.LEGACY
+var _legacy_night_panes := false
+var _night_site := Vector2.INF
 var _front_w := 0.0
 
 
 ## The M_PANE material for a PANE_* class, night rank `rank` (0..1: 0 lit
 ## whenever any light is on, 1 never) and room colour pick `pick` (0..1).
 static func pack_pane(cls: int, rank: float, pick: float) -> float:
-	var r := clampi(int(rank * PANE_RANKS), 0, PANE_RANKS - 1)
-	var p := clampi(int(pick * PANE_PICKS), 0, PANE_PICKS - 1)
-	# Legacy home/work bins keep their centres. Other uses select an offset inside
-	# the same bin, leaving the original rank and colour pick intact.
-	var offset: float = [0.5, 0.5, 0.25, 0.75, 0.125][cls]
-	var work := int(cls == PANE_OFFICE)
-	return M_PANE + (float(work * PANE_RANKS * PANE_PICKS + r * PANE_PICKS + p) + offset) / float(2 * PANE_RANKS * PANE_PICKS)
+	# Office runs trade one colour bit for finer ranks, so Saturday Evening is
+	# distinguishable from Dawn. The exact subcode identifies the layout.
+	var ranks := PANE_RANKS * (2 if cls == PANE_OFFICE_ROOM else 1)
+	var picks := PANE_RANKS * PANE_PICKS / ranks
+	var r := clampi(int(rank * ranks), 0, ranks - 1)
+	var p := clampi(int(pick * picks), 0, picks - 1)
+	# Older home/work bins retain their centres and existing colour picks.
+	var offset: float = [0.5, 0.5, 0.25, 0.75, 0.125, 0.375][cls]
+	var work := int(cls in [PANE_OFFICE, PANE_OFFICE_ROOM])
+	return M_PANE + (float(work * PANE_RANKS * PANE_PICKS + r * picks + p) + offset) / float(2 * PANE_RANKS * PANE_PICKS)
 
 
 ## The other way: Vector3(class, rank as the shader compares it, pick) from an M_PANE material.
 static func unpack_pane(m: float) -> Vector3:
 	var f := m - M_PANE
 	var cls := 1.0 if f >= 0.5 else 0.0
-	var r := fposmod(f * 2.0, 1.0)
-	var pick := fposmod(r * PANE_RANKS, 1.0) * PANE_PICKS
-	match fposmod(pick, 1.0):
+	var ranks := PANE_RANKS
+	match fposmod(f * float(2 * PANE_RANKS * PANE_PICKS), 1.0):
 		0.25: cls = PANE_HOTEL
 		0.75: cls = PANE_RETAIL
 		0.125: cls = PANE_LOBBY
-	return Vector3(cls, (floorf(r * PANE_RANKS) + 0.5) / PANE_RANKS, (floorf(pick) + 0.5) / PANE_PICKS)
+		0.375:
+			cls = PANE_OFFICE_ROOM
+			ranks *= 2
+	var pick_bins := PANE_RANKS * PANE_PICKS / ranks
+	var r := fposmod(f * 2.0, 1.0) * ranks
+	var pick := fposmod(r, 1.0) * pick_bins
+	return Vector3(cls, (floorf(r) + 0.5) / ranks, (floorf(pick) + 0.5) / pick_bins)
 
 
 ## Sets the pane pattern until the next profile or site: one of
@@ -963,31 +974,44 @@ func kit_lobby(u0: float, u1: float, h: float, colour: Color, closes := false, b
 	_kquad(u0, u1, _g + 0.1, _g + h, _face + 0.12, colour, mode)
 
 
-## Register a beacon once so the city puts its halo at the drawn centre and skips automatic lamps.
-func _register_aviation(at: Vector3) -> bool:
-	for p in aviation:
-		if p.distance_to(at) < 1.0:
-			return false
-	aviation.append(at)
+## Steady red aviation heads at world `points`, drawn with the merged lamp material. Each head
+## goes through `_register_aviation` first: the landmark base (common.gd) overrides it so every
+## head enters one registry (halos, roof-lamp exclusion) and a head already placed is skipped.
+func kit_aviation(points: Array, size := 0.5) -> void:
+	for at: Vector3 in points:
+		if _register_aviation(at):
+			_draw_aviation_head(at, size)
+
+
+## The kit alone keeps no registry: every head is drawn. common.gd overrides this.
+func _register_aviation(_at: Vector3) -> bool:
 	return true
 
 
-## Steady red aviation lamps at `points` (world, Vector3), out of the roof grid. The shared
-## registry keeps these LEDs and their halos paired.
-func kit_aviation(points: Array, size := 0.5) -> void:
+## Draw a registered head using the merged landmark lamp material.
+func _draw_aviation_head(at: Vector3, size: float) -> void:
 	var keep := _no_roof
 	_no_roof = true
 	var h := size * 0.5
-	for q: Vector3 in points:
-		if not _register_aviation(q):
-			continue
-		var ring := PackedVector2Array([Vector2(q.x - h, q.z - h), Vector2(q.x + h, q.z - h), Vector2(q.x + h, q.z + h), Vector2(q.x - h, q.z + h)])
-		_prism(ring, q.y - h, q.y + h, Color("#b3202a"), Color("#b3202a"), M_LAMP + 0.75, M_LAMP + 0.75)
+	var ring := PackedVector2Array([Vector2(at.x - h, at.z - h), Vector2(at.x + h, at.z - h),
+			Vector2(at.x + h, at.z + h), Vector2(at.x - h, at.z + h)])
+	_prism(ring, at.y - h, at.y + h, Color("#b3202a"), Color("#b3202a"), M_LAMP + 0.75, M_LAMP + 0.75)
 	_no_roof = keep
 
 
+## Stable ranks for an office floor and an independent run of three to seven bays.
+func _office_pane(bay: float, level: float) -> float:
+	var seed := _o.y * 0.831
+	var building := _night_site if _night_site.is_finite() else _o
+	var whole := fposmod(sin(building.dot(Vector2(7.31, 2.17)) + level * 12.9898) * 437.585, 1.0)
+	var span := 3.0 + floorf(5.0 * _hash01(level + seed, 2.0))
+	var run := floorf((bay + floorf(span * _hash01(level + seed, 5.1))) / span)
+	var rank := minf(whole / 0.4, _hash01(run + seed + 11.7, level) / 0.6)
+	return pack_pane(PANE_OFFICE_ROOM, rank, _hash01(run + seed + 3.3, level))
+
+
 ## A pane's material at (u, y) on the current front under the current profile; `h` its own hash.
-func _night_pane(u: float, y: float, h: float) -> float:
+func _night_pane(u: float, y: float, h: float, bay_width: float, storey: float) -> float:
 	var floor_i := floorf((y - _g) / NIGHT_STOREY)
 	var h2 := _hash01(floor_i + 7.3, u * 0.37 + 1.9)
 	match _night:
@@ -996,6 +1020,8 @@ func _night_pane(u: float, y: float, h: float) -> float:
 			var high := _night_top > 0.0 and y - _g > _night_top - 2.0 * NIGHT_STOREY
 			return pack_pane(0, (1.0 - (1.0 - h) * 0.8) if high else h, h2)
 		"office_rows":
+			if not _legacy_night_panes:
+				return _office_pane(floorf(u / bay_width), floorf((y - _g + 0.01) / storey))
 			# a floor shares one rank; a run of three bays breaks out of it, one low floor is the cleaners'
 			var whole := _hash01(floor_i * 3.7 + 11.0, 5.3)
 			var run := floorf(u / 4.5)
@@ -1005,10 +1031,17 @@ func _night_pane(u: float, y: float, h: float) -> float:
 				rank = 0.05
 			return pack_pane(1, rank, 0.2 + 0.5 * h2)
 		"hotel_grid":
-			# an even spread by room, pale warm only (typed_pane's WARM_PALE band)
-			var room := floorf(u / 3.6) + floor_i * 17.0
-			var cls := PANE_HOTEL if _night_use == Use.HOTEL else PANE_HOME
-			return pack_pane(cls, fposmod(room * 0.618034 + _hash01(0.3, 0.7), 1.0), 0.7)
+			var bay := floorf(u / bay_width)
+			var seed := _o.y * 0.831
+			var pair := floorf(bay * 0.5)
+			var level := floorf((y - _g + 0.01) / storey)
+			var room := pair + 991.0 if _hash01(pair + seed, level + 2.0) < 0.23 else bay
+			return pack_pane(PANE_HOTEL, _hash01(room + seed, level + 7.7),
+					_hash01(room + seed, level + 3.3))
+		"flats_warm":
+			if _flat <= 0.0 and not _legacy_night_panes:
+				var pair := floorf(u / (2.0 * bay_width)) + _o.y * 0.831
+				return pack_pane(PANE_HOME, _hash01(pair, floor_i + 7.7), 0.76 * _hash01(pair, floor_i + 3.3))
 		"retail":
 			return pack_pane(PANE_RETAIL, h, 0.75)
 		"lobby":
@@ -1022,9 +1055,10 @@ func _night_pane(u: float, y: float, h: float) -> float:
 			# someone works late, scattered over the floors (Targowa 74, 2026-12-19)
 			var late := floorf(u / 5.0)
 			if _hash01(late * 1.3 + 3.1, floor_i * 2.3 + 0.7) > 0.86:
-				return pack_pane(1, _hash01(late + 0.9, floor_i) * 0.45, 0.2 + 0.5 * h2)
+				return pack_pane(PANE_OFFICE_ROOM, _hash01(late + 0.9, floor_i) * 0.45, h2)
 			return pack_pane(1, 0.99, 0.2 + 0.5 * h2)
 		"retail_podium":
+			# Legacy podium panes retain their authored lower rows. Shop curtains select Use.RETAIL.
 			return pack_pane(1, 0.0 if y - _g < 2.0 * NIGHT_STOREY else 0.99, 0.75)
 		"glass_lantern":
 			return pack_pane(0, 0.0, h2)
@@ -2068,9 +2102,9 @@ func kit_flat(width: float, warm_only := false) -> void:
 
 
 ## A pane's material at u, y on the current front, by flat when `kit_flat` is set.
-func _lit_flat(u: float, y: float) -> float:
+func _lit_flat(u: float, y: float, bay_width := 1.6) -> float:
 	if _flat <= 0.0:
-		return _lit(u, y)
+		return _lit(u, y, bay_width)
 	var mode := _lit(floorf(u / _flat) * _flat + 0.37, floorf((y - _g) / 2.6) * 2.6)
 	if not _flat_warm or int(mode) != int(M_PANE):
 		return mode
@@ -2897,7 +2931,7 @@ func kit_ribbon(u0: float, u1: float, y: float, h: float, step: float, frame: Co
 	var bay := (u1 - u0) / float(n)
 	for k in n:
 		var c := u0 + bay * (float(k) + 0.5)
-		_kquad(c - bay * 0.5 + 0.04, c + bay * 0.5 - 0.04, y, y + h, f + 0.055, glass, _lit_flat(c, y))
+		_kquad(c - bay * 0.5 + 0.04, c + bay * 0.5 - 0.04, y, y + h, f + 0.055, glass, _lit_flat(c, y, maxf(step, 0.5)))
 	_kquad(u0, u1, y + h - minf(0.12, h * 0.1), y + h, f + 0.08, KIT_SHADE)
 
 
@@ -2921,7 +2955,7 @@ func kit_curtain(u0: float, u1: float, y0: float, y1: float, bay: float, floor: 
 		var y := y0 + fh * r
 		for k in nb:
 			var c := u0 + w * (float(k) + 0.5)
-			var mode := M_PAVILION if r == 0 and k in display_bays else _lit(c, y)
+			var mode := M_PAVILION if r == 0 and k in display_bays else _lit(c, y, w, fh)
 			_kquad(c - w * 0.5, c + w * 0.5, y + fh * 0.3, y + fh, f + 0.055, glass, mode)
 	for k in nb + 1:
 		var c := u0 + w * k

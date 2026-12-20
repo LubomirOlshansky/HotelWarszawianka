@@ -277,7 +277,7 @@ func _build_block(site: Dictionary) -> void:
 		_prism(_largest(Geometry2D.offset_polygon(site["raw"], -0.4, Geometry2D.JOIN_MITER)), _g + float(site["cap"]) - 0.4, _g + float(site["cap"]), slate, slate, M_STONE, M_STONE)
 	var keep := _mode
 	var office: bool = site.get("use", "") == "office"
-	var pane_class := PANE_OFFICE if office else PANE_HOME
+	var pane_class := PANE_OFFICE_ROOM if office else PANE_HOME
 	var ox: float = d["ox"]
 	var oz: float = d["oz"]
 	var top: float = d["top"]

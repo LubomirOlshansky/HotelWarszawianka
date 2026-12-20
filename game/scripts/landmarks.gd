@@ -3153,6 +3153,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_night = ""
 		_night_top = 0.0
 		_night_use = Use.LEGACY
+		_legacy_night_panes = false
+		_night_site = Vector2.INF
 		_walls.clear()
 		_caps.clear()
 		_holes = [] as Array[PackedVector2Array]
@@ -3191,6 +3193,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_night = ""
 		_night_top = 0.0
 		_night_use = Use.LEGACY
+		_legacy_night_panes = key in ["palace", "zlota44", "warsaw_towers", "asbud"]
+		_night_site = (s["box"] as Rect2).get_center()
 		_flood = FLOODLIT_SITES.has(key)
 		_flood_frac = FLOOD_CREAM
 		built += 1

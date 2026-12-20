@@ -17,6 +17,13 @@ const MeshProbe := preload("res://tools/mesh_probe.gd")
 const SHADER := "res://shaders/building.gdshader"
 ## Window rules that stay on all night by design (plan section 1, Q2): a post-war stairwell.
 const ALL_NIGHT := ["0.85 * lights_on"]
+## Position, normal, colour, UV and material stream at 5c100c1.
+const KEEP_MESH := {
+	"palace": "cf93d9b88cc70379a32f64df467147b72c7e551309999b31fd775992eaec465e",
+	"zlota44": "9dabe07841aebe53e54e207d2fbcbd42c9f1339d4e93d7550fe3e7ab17d5b698",
+	"warsaw_towers": "dd645540f0c544f1099468685089fd0767c8c5c9aed0e6a7ccdd97597efdb851",
+	"asbud": "ae2b989080b5be5acfa6f1661694ab3ea4fb24230c3ce9661bb17ce60c73bde6",
+}
 
 var _fails: PackedStringArray = []
 
@@ -78,6 +85,7 @@ func _initialize() -> void:
 	if not code.contains("#define HOUR_SHARE"):
 		_fails.append("building.gdshader has no HOUR_SHARE")
 	_check_kit()
+	_check_occupancy(code, sunset)
 	_check_houses()
 	_check_crowns()
 	_check_tall_fallback()
@@ -94,12 +102,14 @@ func _initialize() -> void:
 ## B1 and B2: the pane packer round-trips; each profile's lit share at the Evening, Late and Dead phases
 ## is in its range; two builds deal the same ranks; every profile a landmark script names exists.
 func _check_kit() -> void:
-	for cls in range(KIT.PANE_HOME, KIT.PANE_LOBBY + 1):
+	for cls in range(KIT.PANE_HOME, KIT.PANE_OFFICE_ROOM + 1):
+		var rank_step := 1.0 / (2 * KIT.PANE_RANKS if cls == KIT.PANE_OFFICE_ROOM else KIT.PANE_RANKS)
+		var pick_step := 1.0 / (KIT.PANE_PICKS / 2 if cls == KIT.PANE_OFFICE_ROOM else KIT.PANE_PICKS)
 		for r in [0.0, 0.03, 0.5, 0.97, 0.999]:
 			for p in [0.0, 0.2, 0.71, 0.99]:
 				var m := KIT.pack_pane(cls, r, p)
 				var back := KIT.unpack_pane(m)
-				if int(back.x) != cls or absf(back.y - r) > 0.5 / KIT.PANE_RANKS + 0.001 or absf(back.z - p) > 1.0 / KIT.PANE_PICKS:
+				if int(back.x) != cls or absf(back.y - r) > 0.5 * rank_step + 0.001 or absf(back.z - p) > pick_step:
 					_fails.append("pack_pane(%d, %.3f, %.2f) comes back as %s" % [cls, r, p, back])
 				if int(m) != int(KIT.M_PANE):
 					_fails.append("pack_pane(%d, %.3f, %.2f) leaves M_PANE: %f" % [cls, r, p, m])
@@ -108,8 +118,6 @@ func _check_kit() -> void:
 	var want := {
 		"flats_warm": {"tol": 0.06},
 		"panel_estate": {"tol": 0.1},
-		"office_rows": {"tol": 0.16},
-		"hotel_grid": {"tol": 0.05},
 		"public_dark": {"evening": [0.0, 0.08], "dead": [0.0, 0.03]},
 		"retail_podium": {"evening": [0.04, 0.07], "dead": [0.04, 0.07]},
 		"glass_lantern": {"evening": [0.99, 1.0], "dead": [0.99, 1.0]},
@@ -131,8 +139,7 @@ func _check_kit() -> void:
 			var lo := 0.0
 			var hi := 1.0
 			if rule.has("tol"):
-				var cls := 1 if prof == "office_rows" else 0
-				var s: float = share.y if cls == 1 else share.x
+				var s: float = share.x
 				lo = s - rule["tol"]
 				hi = s + rule["tol"]
 			elif rule.has(ph):
@@ -176,6 +183,86 @@ func _deal(prof: String) -> Array:
 	return out
 
 
+## A3: sample both procedural rooms and actual facade-kit pane ranks before geometry masking.
+func _check_occupancy(shader: String, sunset: float) -> void:
+	var weights := RegEx.create_from_string("OFFICE_FLOOR_RUN = vec2\\(([0-9.]+), ([0-9.]+)\\)").search(shader)
+	if weights == null or not shader.contains("min(hash12(floor_key + 9.1) / OFFICE_FLOOR_RUN.x,") \
+			or not shader.contains("hash12(run_key + 11.7) / OFFICE_FLOOR_RUN.y)") \
+			or not shader.contains("float(rank < p)"):
+		_fails.append("building shader must union independent floor and run ranks")
+		return
+	var whole := float(weights.get_string(1))
+	var run := float(weights.get_string(2))
+	if not is_equal_approx(whole, 0.4) or not is_equal_approx(run, 0.6):
+		_fails.append("office floor and run weights must be 0.4 and 0.6")
+		return
+	var office := PackedFloat64Array()
+	var kit_office := PackedFloat64Array()
+	var hotels := PackedFloat64Array()
+	var flats := PackedFloat64Array()
+	var shops := PackedFloat64Array()
+	var kit := KIT.new()
+	for site in 48:
+		var seed := fposmod((1000 + site) * 0.618034, 1.0)
+		var origin := Vector2(site * 13.4, site * 19.1)
+		kit.kit_front(origin, origin + Vector2(64.0, 0.0))
+		for level in 40:
+			var floor_key := Vector2(level, seed * 71.0)
+			var span := 3.0 + floorf(5.0 * _shader_hash(floor_key + Vector2.ONE * 2.0))
+			var shift := floorf(span * _shader_hash(floor_key + Vector2.ONE * 5.1))
+			var floor_rank := _shader_hash(floor_key + Vector2.ONE * 9.1) / whole
+			for bay in 40:
+				var run_key := Vector2(floorf((bay + shift) / span), level) + Vector2.ONE * seed * 53.0
+				office.append(minf(floor_rank, _shader_hash(run_key + Vector2.ONE * 11.7) / run))
+				var u := bay * 1.6 + 0.8
+				var y := level * KIT.NIGHT_STOREY + 1.0
+				kit.kit_night("office_rows")
+				kit_office.append(KIT.unpack_pane(kit._lit(u, y)).y)
+				kit.kit_night("hotel_grid")
+				hotels.append(KIT.unpack_pane(kit._lit(u, y)).y)
+				kit.kit_night("flats_warm")
+				flats.append(KIT.unpack_pane(kit._lit(u, y)).y)
+				kit.kit_use(KIT.Use.RETAIL)
+				shops.append(KIT.unpack_pane(kit._lit(u, y)).y)
+	var cases := [
+		["Dusk blend", 15.8, 5, 0.55, -1.0],
+		["Weekday Evening", 20.0, 5, 1.0, 0.278],
+		["Saturday Evening", 20.0, 6, 1.0, 0.078],
+		["Weekday Late blend", 22.15, 5, 1.0, -1.0],
+		["Weekday Late after midnight", 0.5, 6, 1.0, -1.0],
+		["Saturday Late after midnight", 0.5, 7, 1.0, -1.0],
+		["Weekday Dead", 3.0, 6, 1.0, 0.062],
+		["Saturday Dead", 3.0, 7, 1.0, 0.062],
+		["Dawn blend", 5.15, 6, 1.0, -1.0],
+		["Weekday Dawn", 5.5, 6, 1.0, -1.0],
+		["Saturday Dawn", 5.5, 7, 1.0, -1.0],
+	]
+	for row in cases:
+		var share := TOD.night_share_at(row[1], row[2], sunset) * float(row[3])
+		var expected: float = row[4] if row[4] >= 0.0 else 1.0 - (1.0 - whole * share.y) * (1.0 - run * share.y)
+		var measured := _share_below(office, share.y)
+		var packed := _share_below(kit_office, share.y)
+		print("office %s: %.1f%% procedural, %.1f%% modelled" % [row[0], measured * 100.0, packed * 100.0])
+		for check in [[measured, expected, "procedural offices"], [packed, expected, "modelled offices"],
+				[_share_below(hotels, share.x), share.x, "hotels"], [_share_below(flats, share.x), share.x, "flats"],
+				[_share_below(shops, share.z), share.z, "retail"]]:
+			if absf(check[0] - check[1]) > 0.02:
+				_fails.append("%s %s: %.3f outside %.3f ± .02" % [row[0], check[2], check[0], check[1]])
+
+
+func _shader_hash(p: Vector2) -> float:
+	var f := Vector3(fposmod(p.x * 0.1031, 1.0), fposmod(p.y * 0.1031, 1.0), fposmod(p.x * 0.1031, 1.0))
+	var d := f.dot(Vector3(f.y, f.z, f.x) + Vector3.ONE * 33.33)
+	return fposmod((f.x + f.y + 2.0 * d) * (f.z + d), 1.0)
+
+
+func _share_below(ranks: PackedFloat64Array, threshold: float) -> float:
+	var occupied := 0
+	for rank in ranks:
+		occupied += int(rank < threshold)
+	return float(occupied) / ranks.size()
+
+
 ## B3: every house type carries a night row (HOUSE_N): class 0 or 1, a share in (0, 1.2]; the office
 ## family's types follow the office hours, every other type the flats'.
 func _check_houses() -> void:
@@ -199,12 +286,19 @@ class CrownRecorder extends MeshProbe.Recorder:
 	var colours := PackedColorArray()
 	var _colour := Color.WHITE
 
+	var uvs := PackedVector2Array()
+	var _uv := Vector2.ZERO
+
+	func set_uv(uv: Vector2) -> void:
+		_uv = uv
+
 	func set_color(colour: Color) -> void:
 		_colour = colour
 
 	func add_vertex(p: Vector3) -> void:
 		super.add_vertex(p)
 		colours.append(_colour)
+		uvs.append(_uv)
 
 
 ## Inspect emitted wall materials. The swatches identify which faces the builders clad as crowns
@@ -249,7 +343,24 @@ func _check_crowns() -> void:
 		if key == "wtt" and not glazing:
 			_fails.append("wtt has no ribbon glazing above 162 m")
 	_check_tower_uses(marks, marks_script.get_script_constant_map()["TOWERS"])
+	_check_keep(marks)
 	map.free()
+
+
+## KEEP fingerprints the emitted geometry, colour and facade codes on the flat test map.
+func _check_keep(marks: RefCounted) -> void:
+	for key: String in KEEP_MESH:
+		var rec := CrownRecorder.new()
+		marks.build(rec, Rect2(), key)
+		var digest := HashingContext.new()
+		digest.start(HashingContext.HASH_SHA256)
+		digest.update(rec.pos.to_byte_array())
+		digest.update(rec.norms.to_byte_array())
+		digest.update(rec.colours.to_byte_array())
+		digest.update(rec.uvs.to_byte_array())
+		digest.update(rec.codes.to_byte_array())
+		if digest.finish().hex_encode() != KEEP_MESH[key]:
+			_fails.append("%s KEEP geometry, colour, UV or materials changed" % key)
 
 
 ## Inspect actual emitted UV2 codes on the sites with procedural and physical window streams.
@@ -262,7 +373,7 @@ func _check_tower_uses(marks: RefCounted, towers: Array) -> void:
 	kit.kit_front(Vector2.ZERO, Vector2.RIGHT)
 	kit.kit_night("office_rows")
 	kit.kit_front(Vector2.RIGHT, Vector2.ONE)
-	if KIT.unpack_pane(kit._lit(0.5, 6.0)).x != KIT.PANE_OFFICE:
+	if KIT.unpack_pane(kit._lit(0.5, 6.0)).x != KIT.PANE_OFFICE_ROOM:
 		_fails.append("kit_front lost the office profile on the return")
 
 	var offices := ["gpxz", "v_tower", "prosta_office", "gbc", "intraco", "intraco_prime",
@@ -303,7 +414,7 @@ func _check_tower_uses(marks: RefCounted, towers: Array) -> void:
 				var cls := int(KIT.unpack_pane(mode).x)
 				if cls == KIT.PANE_HOME:
 					seen["home-class panes on office faces"] = true
-				found_office = found_office or cls == KIT.PANE_OFFICE
+				found_office = found_office or cls in [KIT.PANE_OFFICE, KIT.PANE_OFFICE_ROOM]
 			elif key in seeded and mode < 0.0:
 				found_office = true
 			elif key == "unique" and int(mode) == int(KIT.M_PANE):

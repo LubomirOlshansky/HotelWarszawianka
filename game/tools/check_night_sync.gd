@@ -123,6 +123,7 @@ func _init() -> void:
 	_fails.append_array(predicate_problems(game_scripts, PREDICATES))
 	_check_glass_roof(shaders[BUILDING.get_file()])
 	_check_cloud_shade(shaders, incs)
+	_check_room_colour(shaders[BUILDING.get_file()])
 	_check_glass_sky(shaders[BUILDING.get_file()], incs[NIGHT_INC])
 	for n in _notes:
 		print("  note: " + n)
@@ -232,6 +233,37 @@ func _check_glass_sky(shader: String, inc: String) -> void:
 			var low := minf(base_max, minf(base.dot(luma), (endpoints[0] * 0.45).dot(luma)) * 0.9 * 0.97)
 			if low < 0.025 or not (base.z > base.y and base.y > base.x):
 				_fails.append("%s/%s: clear-day navy pane Y or B > G > R is out of range" % [grade, key])
+
+
+## The emitted office colour has headroom at its brightest ceiling for both lamp temperatures.
+func _check_room_colour(shader: String) -> void:
+	var code := _shader_code(shader)
+	var gain := RegEx.create_from_string("const float ROOM_GAIN = ([0-9.]+);").search(code)
+	var cool := RegEx.create_from_string("TOWER_COOL = vec3\\(([^)]*)\\)").search(code)
+	var warm := RegEx.create_from_string("WARM_PALE = vec3\\(([^)]*)\\)").search(code)
+	if gain == null or cool == null or warm == null \
+			or not code.contains("mix(TOWER_COOL, WARM_PALE, step(0.8, pick))") \
+			or not code.contains("ROOM_GAIN * mix(0.78, 1.12, intensity) * ceiling") \
+			or not code.contains("float ceiling = mix(0.60, 1.0, smoothstep(0.15, 0.95, y));"):
+		_fails.append("building.gdshader: office rooms need the 80/20 tones, run variation and ceiling gradient")
+		return
+	var c := _floats(cool.get_string(1))
+	var w := _floats(warm.get_string(1))
+	if c.size() != 3 or w.size() != 3:
+		_fails.append("building.gdshader: invalid office room palette")
+		return
+	var peak := float(gain.get_string(1)) * 1.12
+	if peak <= 0.0 or peak * maxf(c[2], w[0]) > 0.60:
+		_fails.append("building.gdshader: office room emission needs at least 0.4 linear headroom")
+	if not (c[0] < c[1] and c[1] < c[2] and w[0] > w[1] and w[1] > w[2]):
+		_fails.append("building.gdshader: keep distinct cool and warm office pane colours")
+	for binding in ["float office_run = float(subcode == 0.375);", "float ranks = mix(32.0, 64.0, office_run);",
+			"max(office_run, float(subcode == 0.25))) * on;",
+			"glow = mix(TOWER_DARK_GLOW * lights_on, occupied_colour", "ncol = mix(occupied_colour(", "room_col = occupied_colour(occupied.y, occupied.z, 1.0, 1.0, 0.0);",
+			"+ occupied_colour(room.y, room.z, fy, office, hotel) * room.x * (glass + spill);"]:
+		if not code.contains(binding):
+			_fails.append("building.gdshader: a refined room path lost its colour or occupancy mask")
+			break
 
 
 ## a. Every call that sets one of the night globals outside `owner` ("file: name"), and every one of

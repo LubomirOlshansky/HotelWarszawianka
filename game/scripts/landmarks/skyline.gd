@@ -4262,7 +4262,7 @@ func _spire(outline: PackedVector2Array, g: float, glass: Color, roof: Color, sk
 	var lobby := PackedVector2Array()
 	for q in foot:
 		lobby.append(c + (q - c) * 0.9)
-	_prism(lobby, g - 0.4, g + SPIRE_LOBBY, SPIRE_LOBBY_GLASS, Color(0, 0, 0, 0), M_PAVILION + 0.5, M_STONE)
+	_prism(lobby, g - 0.4, g + SPIRE_LOBBY, SPIRE_LOBBY_GLASS, Color(0, 0, 0, 0), M_PAVILION, M_STONE)
 	## Reference the base perimeter at every ring so windows and their night ranks line up.
 	var perimeter := PackedFloat32Array([0.0])
 	for i in base.size():
