@@ -10,7 +10,7 @@
 
 ## Evidence
 
-- `_change_lane_to` no longer has its own 18 m early-out on the reserved path: the request enforces the same room through `LaneMoves._legal`/`in_junction` (whole body span against the box margins plus S5m `next_restriction` JUNCTION_APPROACH and `lateral_move_allowed`). Guarded by `check_traffic_bodies` `_check_smooth_move` (a car at s=209 on a 220 m edge asking to move must stay in FOLLOW with the indicator off). The legacy non-reserved path keeps the 18 m test.
+- `_change_lane_to` no longer has its own 18 m early-out on the reserved path: the request enforces the same room through `LaneMoves._legal`/`in_junction` (whole body span against the box margins plus S5m `next_restriction` JUNCTION_APPROACH and `lateral_move_allowed`). Guarded by `check_traffic_bodies` `_check_smooth_move` (a car near the end of the fixture edge, s=209, asking to move must stay in FOLLOW with the indicator off). The legacy non-reserved path keeps the 18 m test.
 - A rolling driver can signal before reaching a stopped car and leave room to steer around it. A car at a standstill waits for forward room before moving sideways.
 - A driver drops its signal when the gap closes before it commits. During the crossing it checks each step and can steer back when its original lane is clear.
 - Drivers reserve room for the whole manoeuvre outside the junction. The old lane remains occupied until the tail clears, and the driver keeps its chosen exit.
