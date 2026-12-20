@@ -10304,7 +10304,7 @@ func _the_form_ground(gf_ring: PackedVector2Array, outer_ring: PackedVector2Arra
 			var p1 := w * 0.52 + 2.6
 			kit_shop_band(0.4, p0 - 0.4, _g + 0.12, y1 - 0.25, 3.0, FORM_RETAIL_GLASS, 0.75)
 			kit_shop_band(p1 + 0.4, w - 0.4, _g + 0.12, y1 - 0.25, 3.0, FORM_RETAIL_GLASS, 0.75)
-			_kquad(p0, p1, _g + 0.08, y1 - 0.18, 0.04, FORM_METAL.darkened(0.55))
+			_kquad(p0, p1, _g + 0.08, y1 - 0.25, 0.04, FORM_METAL.darkened(0.55))  # stops under the fascia (4.18-4.38 m): a taller dark quad lay in its plane and z-fought
 			kit_edge_line(Vector2(p0 + 0.3, y1 - 0.32), Vector2(p1 - 0.3, y1 - 0.32), Color("#fff1d6"), 0.14)
 		elif side_i == 3:
 			# SE-S front: 5.2 m south through-passage into the inner court + glazed base.
@@ -10312,7 +10312,7 @@ func _the_form_ground(gf_ring: PackedVector2Array, outer_ring: PackedVector2Arra
 			var p1 := w * 0.58 + 2.6
 			kit_shop_band(0.4, p0 - 0.4, _g + 0.12, y1 - 0.25, 3.6, FORM_RETAIL_GLASS, 0.55)
 			kit_shop_band(p1 + 0.4, w - 0.4, _g + 0.12, y1 - 0.25, 3.6, FORM_RETAIL_GLASS, 0.55)
-			_kquad(p0, p1, _g + 0.08, y1 - 0.18, 0.04, FORM_METAL.darkened(0.55))
+			_kquad(p0, p1, _g + 0.08, y1 - 0.25, 0.04, FORM_METAL.darkened(0.55))  # stops under the fascia (4.18-4.38 m): a taller dark quad lay in its plane and z-fought
 			kit_edge_line(Vector2(p0 + 0.3, y1 - 0.32), Vector2(p1 - 0.3, y1 - 0.32), Color("#fff1d6"), 0.14)
 		else:
 			var share := 0.75 if side_i in [1, 4] else 0.45
