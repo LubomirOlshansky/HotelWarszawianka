@@ -37,3 +37,19 @@ static func named(name: String, key: String) -> String:
 	_load()
 	var table: Dictionary = (_data.get("tables", {}) as Dictionary).get(name, {})
 	return Lang.pick(str(table.get(key, key)), key)
+
+
+## Employee identities in stable race/portrait order. Initials accompany their colour in the UI.
+static func employee(id: int) -> Dictionary:
+	_load()
+	var employees: Array = _data["employees"]
+	return employees[clampi(id, 0, employees.size() - 1)]
+
+
+## The named speaker of a recording. Reused voice clips retain their credited speaker.
+static func speaker(voice: String) -> String:
+	_load()
+	for person: Dictionary in _data["employees"]:
+		if person.get("voice", "") == voice:
+			return str(person["name"])
+	return voice

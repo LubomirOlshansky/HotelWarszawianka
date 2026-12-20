@@ -30,6 +30,7 @@ const Sound := preload("res://scripts/chair3d/sound.gd")
 const LobbyRoom := preload("res://scripts/chair3d/lobby_room.gd")
 const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
+const Layout := preload("res://scripts/chair3d/layout.gd")
 const Menu := preload("res://scripts/chair3d/menu.gd")
 const Ghost := preload("res://scripts/chair3d/ghost.gd")
 const Replay := preload("res://scripts/chair3d/replay.gd")
@@ -189,25 +190,31 @@ func _build() -> void:
 	sound_fx = Sound.new()
 	add_child(sound_fx)
 	sound_fx.caption = func(text: String, who: String, t: float) -> void: hud.caption(text, who, t)
+	var layout := Layout.new()
 	hud = Hud.new()
 	hud.view = self
+	hud.layout = layout
 	hud.clean = clean
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(hud)
 	garage = Garage.new()
 	garage.view = self
+	garage.layout = layout
 	garage.set_anchors_preset(Control.PRESET_FULL_RECT)
 	garage.visible = false
 	board = BoardSheet.new()
 	board.view = self
+	board.layout = layout
 	board.set_anchors_preset(Control.PRESET_FULL_RECT)
 	board.visible = false
 	sheet = AppealSheet.new()
 	sheet.view = self
+	sheet.layout = layout
 	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
 	sheet.visible = false
 	menu = Menu.new()
 	menu.view = self
+	menu.layout = layout
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu.visible = false
 	_root.add_child(menu)
@@ -462,6 +469,10 @@ func _process(dt: float) -> void:
 		_beat += 1
 		if _beat % 120 == 0:
 			print("chairs3d: frame %d, phase %d, %.1f ms" % [_beat, phase, dt * 1000.0])  # the test pilot's heartbeat
+	if hud.layout.update(_root.size):
+		for control: Control in [hud, menu, garage, board, sheet]:
+			if control.visible:
+				control.queue_redraw()
 	if phase == Phase.MENU:
 		_menu_step(dt)
 		return
@@ -992,7 +1003,7 @@ static func _int_in(v: Variant, n: int, fallback: int) -> int:
 ## The name the Promotion List knows you by: the nickname (Form 38A) or the driver.
 func _my_name() -> String:
 	var n := str(prefs.get("chair3d_name", ""))
-	return n if n != "" else str(Menu.NAMES[rider_id])
+	return n if n != "" else str(Words.employee(rider_id)["name"])
 
 
 ## A finished cup's best lap onto the Promotion List (main.js `postLap`, `appeal.laps`): one row per name,

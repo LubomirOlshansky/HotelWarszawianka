@@ -221,8 +221,8 @@
    "Set a time and challenge a colleague."
   ],
   "appeal_rules": [
-   "Jedno okrążenie · Siatkowy roboczy · Fabryczny · Start z miejsca. Zwolnij przy dyrektorze albo trzymaj się lewej. Tylko trening.",
-   "One lap · Mesh task · Factory · Standing start. Coast for the director or stay left. Practice only."
+   "Jedno okrążenie z miejsca · Siatkowy roboczy · Fabryczny. Przy dyrektorze zwolnij lub jedź lewą. Trening.",
+   "One lap from rest · Mesh task · Factory. Coast for the director or stay left. Practice only."
   ],
   "your_nickname": [
    "Twój pseudonim",
@@ -771,6 +771,154 @@
   "skip": [
    "Pomiń",
    "Skip"
+  ],
+  "wordmark_circle": [
+   "CIRCLE",
+   "CIRCLE"
+  ],
+  "wordmark_back": [
+   "BACK",
+   "BACK"
+  ],
+  "goldmen_snacks": [
+   "Goldmen Snacks",
+   "Goldmen Snacks"
+  ],
+  "loading_floor": [
+   "Wchodzimy na piętro… %d %%",
+   "Stepping in… %d %%"
+  ],
+  "leaderboard": [
+   "Tablica",
+   "Leaderboard"
+  ],
+  "form_code_placeholder": [
+   "CB1-…",
+   "CB1-…"
+  ],
+  "form_benchmark": [
+   "Warszawa · 396 m",
+   "Warsaw · 396 m"
+  ],
+  "new_document": [
+   "Nowy dokument",
+   "New document"
+  ],
+  "lap_short": [
+   "Okr.",
+   "Lap"
+  ],
+  "lap_count": [
+   "OKR %d / %d",
+   "LAP %d / %d"
+  ],
+  "inbox": [
+   "Skrzynka",
+   "Inbox"
+  ],
+  "inbox_empty": [
+   "PUSTA",
+   "EMPTY"
+  ],
+  "overtime": [
+   "NADGODZINY",
+   "OVERTIME"
+  ],
+  "kick_hold": [
+   "Trzymaj…",
+   "Hold…"
+  ],
+  "nitro_hold": [
+   "Trzymaj ×2",
+   "Hold ×2"
+  ],
+  "nitro_tap": [
+   "Stuknij",
+   "Tap · 1/2"
+  ],
+  "coast": [
+   "Luz",
+   "Coast"
+  ],
+  "drift": [
+   "Drift",
+   "Drift"
+  ],
+  "paused": [
+   "Pauza",
+   "Paused"
+  ],
+  "annual_review": [
+   "Roczna ocena pracownicza",
+   "Annual Performance Review"
+  ],
+  "total": [
+   "Razem",
+   "Total"
+  ],
+  "to_lobby": [
+   "Do lobby",
+   "To the lobby"
+  ],
+  "lap_number": [
+   "Okrążenie %d",
+   "Lap %d"
+  ],
+  "go_signal": [
+   "START!",
+   "GO!"
+  ],
+  "trial_short": [
+   "TT",
+   "TT"
+  ],
+  "nitro": [
+   "NITRO",
+   "NITRO"
+  ],
+  "speed_unit": [
+   "KM/H",
+   "KM/H"
+  ],
+  "hr_speaker": [
+   "HR · Elaine Park",
+   "HR · Elaine Park"
+  ],
+  "board_page": [
+   "%d / %d",
+   "%d / %d"
+  ],
+  "promo_place_1": [
+   "1",
+   "1st"
+  ],
+  "promo_place_2": [
+   "2",
+   "2nd"
+  ],
+  "promo_place_3": [
+   "3",
+   "3rd"
+  ],
+  "promo_place_4": [
+   "4",
+   "4th"
+  ],
+  "promo_place_5": [
+   "5",
+   "5th"
+  ],
+  "promo_place_6": [
+   "6",
+   "6th"
+  ],
+  "promo_place_7": [
+   "7",
+   "7th"
+  ],
+  "promo_place_8": [
+   "8",
+   "8th"
   ]
  },
  "lists": {
@@ -1251,5 +1399,65 @@
    "Transfer": "Przelew"
   }
  },
- "_note": "Circle Back (scripts/chair3d/): on-screen words [Polish, English]; read by scripts/chair3d/words.gd"
+ "_note": "Circle Back (scripts/chair3d/): on-screen words [Polish, English]; read by scripts/chair3d/words.gd",
+ "employees": [
+  {
+   "name": "June Bell",
+   "colour": "#f9b851",
+   "initials": "JB",
+   "voice": "intern"
+  },
+  {
+   "name": "Nina Ford",
+   "colour": "#ee755d",
+   "initials": "NF",
+   "voice": "ma"
+  },
+  {
+   "name": "Omar Shah",
+   "colour": "#91bdec",
+   "initials": "OS",
+   "voice": "risk"
+  },
+  {
+   "name": "Martin Hale",
+   "colour": "#ccc0f4",
+   "initials": "MH",
+   "voice": "md"
+  },
+  {
+   "name": "Bea Costa",
+   "colour": "#e9a1ca",
+   "initials": "BC",
+   "voice": "legal"
+  },
+  {
+   "name": "Elijah Brooks",
+   "colour": "#82d3c4",
+   "initials": "EB",
+   "voice": "it"
+  },
+  {
+   "name": "Priya Lane",
+   "colour": "#b4d383",
+   "initials": "PL",
+   "voice": "trading"
+  },
+  {
+   "name": "Leo Vega",
+   "colour": "#ddb987",
+   "initials": "LV",
+   "voice": "ops"
+  },
+  {
+   "name": "Denis Litvinov",
+   "colour": "#ff965c",
+   "initials": "DL"
+  },
+  {
+   "name": "Arjun Mehta",
+   "colour": "#62e0de",
+   "initials": "AM"
+  }
+ ]
 }

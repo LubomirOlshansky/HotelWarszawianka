@@ -8,43 +8,36 @@ extends Control
 
 const Words := preload("res://scripts/chair3d/words.gd")
 const Appeal := preload("res://scripts/chair3d/appeal.gd")
-const INK := Color("#07392f")
-const DEEP := Color("#062c25")
-const MUTED := Color("#48665b")
-const PAPER := Color("#fff9e8")
-const RED := Color("#b1382d")
-const REF_H := 390.0
+const UiKit := preload("res://scripts/ui_kit.gd")
+const Layout := preload("res://scripts/chair3d/layout.gd")
 
 var view: Node
 ## "menu" (enter a code, set a time) or "review" (an Appeal's card: the code to send).
 var from := "menu"
 ## The finished Appeal: {time, splits, goal}; {} from the menu.
 var lap := {}
-var alias := "Applicant"
+var alias := ""
 var duel := false
+var layout := Layout.new()
 var _name: LineEdit
 var _code: LineEdit
 var _notice := ""
-var _hits := {}
-var _k := 1.0
-var _serif: SystemFont
-var _sans: Font
-var _bold: Font
+var _hits: Dictionary[String, Rect2] = {}
+var _field_pt := 0.0
+var _field_scale := 0.0
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_serif = SystemFont.new()
-	_serif.font_names = PackedStringArray(["Georgia", "Noto Serif", "Times New Roman", "serif"])
-	_serif.font_weight = 700
-	_sans = load("res://fonts/ui/IBMPlexSans-Medium.ttf")
-	_bold = load("res://fonts/ui/IBMPlexSans-SemiBold.ttf")
 	_name = _field(36)
 	_code = _field(240)
-	_code.placeholder_text = "CB1-…"
 	_name.text_changed.connect(func(_t: String) -> void: queue_redraw())
 	_code.text_changed.connect(func(_t: String) -> void: queue_redraw())
 	resized.connect(queue_redraw)
+
+
+func _ready() -> void:
+	UiKit.warm_fonts(self, [500, 600])
 
 
 func _field(max_len: int) -> LineEdit:
@@ -52,15 +45,6 @@ func _field(max_len: int) -> LineEdit:
 	e.max_length = max_len
 	e.context_menu_enabled = true
 	e.virtual_keyboard_enabled = true
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color.WHITE
-	box.border_color = Color(INK, .5)
-	box.set_border_width_all(1)
-	box.set_content_margin_all(6)
-	e.add_theme_stylebox_override("normal", box)
-	e.add_theme_stylebox_override("focus", box)
-	e.add_theme_color_override("font_color", INK)
-	e.add_theme_color_override("font_placeholder_color", Color(MUTED, .7))
 	add_child(e)
 	return e
 
@@ -85,101 +69,107 @@ func _rival() -> Dictionary:
 
 
 func _draw() -> void:
-	_k = size.y / REF_H
-	_hits.clear()
-	var k := _k
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.13, 0.11, .55))
-	var sheet := Rect2(size.x * .5 - 190 * k, 16 * k, 380 * k, 340 * k)
-	draw_rect(sheet, PAPER)
-	draw_rect(Rect2(sheet.position, Vector2(sheet.size.x, 4 * k)), DEEP)
-	var x := sheet.position.x + 18 * k
-	var right := sheet.end.x - 18 * k
-	var w := right - x
-	var y := sheet.position.y + 22 * k
-	_text("GOLDMEN SNACKS  /  " + Words.w("form_38a"), Vector2(x, y), 8, MUTED, _bold)
-	var close := Rect2(right - 22 * k, sheet.position.y + 8 * k, 22 * k, 22 * k)
-	_text("×", close.position + Vector2(5, 17) * k, 18, INK, _bold)
-	_hits["close"] = close
-	var rival := _rival()
+	layout.update(size)
 	var review := from == "review"
+	var g := layout.appeal(review)
+	var sheet := g["sheet"]
+	var summary := g["summary"]
+	var pt := layout.pt
+	draw_rect(Rect2(Vector2.ZERO, size), UiKit.SCRIM)
+	layout.panel(self, sheet, UiKit.CARD, UiKit.R_SHEET, UiKit.EDGE, true)
+	_hits.clear()
+	var heading := Rect2(summary.position.x, sheet.position.y + 10 * pt,
+		g["close"].position.x - summary.position.x - 8 * pt, 48 * pt)
+	layout.label(self, heading, Words.w("goldmen_snacks").to_upper() + " / " + Words.w("form_38a"),
+		UiKit.T_LABEL, UiKit.SUB)
+	_button(g, "close", "×")
+	var rival := _rival()
 	var bad := not review and _code.text.strip_edges() != "" and rival.is_empty()
 	var invalid := not review and _name.text.strip_edges() != "" and Appeal.nickname(_name.text) == ""
-	y += 30 * k
-	var head := (Words.w("appeal_reviewed") if not rival.is_empty() else Words.w("benchmark_filed")) if review \
-		else (Words.w("s_got_your_promotion") % str(rival["name"]) if not rival.is_empty() else Words.w("one_lap_to_appeal"))
-	_text(head, Vector2(x, y), 19, INK, _serif, w)
-	y += 20 * k
+	var head := Words.w("one_lap_to_appeal")
+	if review:
+		head = Words.w("benchmark_filed" if rival.is_empty() else "appeal_reviewed")
+	elif not rival.is_empty():
+		head = Words.w("s_got_your_promotion") % str(rival["name"])
 	var reason := Appeal.verdict(roundi(float(lap.get("time", 0.0)) * 1000.0), rival) if review \
 		else Words.w("beat_the_benchmark" if not rival.is_empty() else "set_a_time_and_challenge")
-	_text(reason, Vector2(x, y), 10, INK, _sans, w)
-	y += 34 * k
-	var bench := _clock(float(lap.get("time", 0.0))) if review else (_clock(int(rival["ms"]) / 1000.0) if not rival.is_empty() else "WARSZAWA  /  396 M")
-	_text(bench, Vector2(x, y), 24, DEEP, _bold, w)
-	y += 16 * k
-	draw_multiline_string(_sans, Vector2(x, y), Words.w("appeal_rules"), HORIZONTAL_ALIGNMENT_LEFT, w, int(8 * k), 2, MUTED)
-	y += 26 * k
+	var bench := Words.w("form_benchmark")
+	if review or not rival.is_empty():
+		bench = _clock(float(lap["time"]) if review else int(rival["ms"]) / 1000.0)
+	_summary_line(summary, 0, 52, head, UiKit.T_SCREEN, 2)
+	_summary_line(summary, 52, 45, reason, UiKit.T_META, 2)
+	_summary_line(summary, 96, 26, bench, UiKit.T_SCREEN, 1)
+	_summary_line(summary, 122, 73, Words.w("appeal_rules"), UiKit.T_META, 4, UiKit.SUB)
+
+	_style_fields()
+	_name.visible = not review
 	if not review:
-		_text(Words.w("your_nickname"), Vector2(x, y), 8, INK, _bold)
-		_place(_name, Rect2(x, y + 4 * k, w, 24 * k))
-		y += 40 * k
-	else:
-		_name.visible = false
-	_text(Words.w("code_for_a_colleague") if review else Words.w("have_a_challenge_code"), Vector2(x, y), 8, INK, _bold)
-	_place(_code, Rect2(x, y + 4 * k, w, 24 * k))
-	y += 40 * k
+		_place(_name, g["name"], Words.w("your_nickname"))
+	_code.placeholder_text = Words.w("form_code_placeholder")
+	_place(_code, g["code"], Words.w("code_for_a_colleague" if review else "have_a_challenge_code"))
 	var notice := _notice
-	if notice == "":
+	if notice.is_empty():
 		notice = Words.w("use_a_nickname") if invalid else (Words.w("code_does_not_match") if bad else (Words.w("share_only_with") if review else ""))
-	_text(notice, Vector2(x, y), 9, RED, _bold, w)
-	y += 10 * k
-	var go := Rect2(x, y, w * (.5 if review else 1.0) - (3 * k if review else 0.0), 34 * k)
-	var label := Words.w("race_again") if review else (Words.w("appeal_now") if not rival.is_empty() else Words.w("set_my_time"))
-	_button(go, label + "  ›", DEEP if not (bad or invalid) else Color(DEEP, .35), PAPER, "go" if not (bad or invalid) else "")
+	layout.label(self, g["notice"], notice, UiKit.T_META, UiKit.ALERT_TEXT, HORIZONTAL_ALIGNMENT_LEFT, 2)
+	var label := Words.w("race_again") if review else Words.w("set_my_time" if rival.is_empty() else "appeal_now")
+	_button(g, "go", label, true, not (bad or invalid))
 	if review:
-		_button(Rect2(x + w * .5 + 3 * k, y, w * .5 - 3 * k, 34 * k), Words.w("copy_challenge_code"), PAPER, INK, "copy", true)
+		_button(g, "copy", Words.w("copy_challenge_code"))
 	else:
-		var rules := Rect2(x, y + 40 * k, w, 22 * k)
-		_text(Words.w("cup_rivals") + "   ·   " + Words.w("two_challengers" if duel else "standard") + "   ↔",
-				Vector2(rules.position.x, rules.position.y + 15 * k), 9, INK, _bold, w)
-		_hits["duel"] = rules
+		_button(g, "duel", Words.w("cup_rivals") + " · " + Words.w("two_challengers" if duel else "standard"))
 
 
-func _place(e: LineEdit, r: Rect2) -> void:
-	e.visible = true
+func _summary_line(r: Rect2, y: float, h: float, t: String, role: float, lines: int, ink := UiKit.INK) -> void:
+	var pt := layout.pt
+	layout.label(self, Rect2(r.position + Vector2(0, y * pt), Vector2(r.size.x, h * pt)),
+		t, role, ink, HORIZONTAL_ALIGNMENT_LEFT, lines)
+
+
+func _style_fields() -> void:
+	if _field_pt == layout.pt and _field_scale == layout.text_scale:
+		return
+	_field_pt = layout.pt
+	_field_scale = layout.text_scale
+	for e: LineEdit in [_name, _code]:
+		var box := UiKit.box(UiKit.RAISED, UiKit.EDGE, layout.pt, UiKit.R_SMALL)
+		var focus := UiKit.box(UiKit.RAISED, UiKit.GOLD, layout.pt, UiKit.R_SMALL)
+		focus.draw_center = false
+		e.add_theme_stylebox_override("normal", box)
+		e.add_theme_stylebox_override("read_only", box)
+		e.add_theme_stylebox_override("focus", focus)
+		e.add_theme_color_override("font_color", UiKit.INK)
+		e.add_theme_color_override("font_uneditable_color", UiKit.SUB)
+		e.add_theme_color_override("font_placeholder_color", UiKit.SUB)
+		e.add_theme_font_override("font", UiKit.font_for())
+		e.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_META, layout.pt * layout.text_scale))
+
+
+func _place(e: LineEdit, r: Rect2, title: String) -> void:
+	var pt := layout.pt
+	layout.label(self, Rect2(r.position - Vector2(0, 23 * pt), Vector2(r.size.x, 21 * pt)),
+		title, UiKit.T_META, UiKit.SUB)
 	e.position = r.position
 	e.size = r.size
-	e.add_theme_font_size_override("font_size", int(11 * _k))
 
 
-func _button(r: Rect2, label: String, bg: Color, fg: Color, action: String, line := false) -> void:
-	draw_rect(r, bg)
-	if line:
-		draw_rect(r, Color(INK, .45), false, maxf(1.0, _k))
-	draw_string(_bold, Vector2(r.position.x, r.get_center().y + 5 * _k), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(12 * _k), fg)
-	if action != "":
-		_hits[action] = r
-
-
-func _text(t: String, at: Vector2, px: int, c: Color, f: Font, width := -1.0) -> void:
-	draw_string(f, at, t, HORIZONTAL_ALIGNMENT_LEFT, width, int(px * _k), c)
+func _button(g: Dictionary[String, Rect2], action: String, label: String, primary := false, enabled := true) -> void:
+	layout.button(self, g[action], label, primary, enabled)
+	if enabled:
+		_hits[action] = g[action]
 
 
 static func _clock(t: float) -> String:
-	var ms := int(round(t * 1000.0))
+	var ms := roundi(t * 1000.0)
 	return "%d:%02d.%03d" % [ms / 60000, (ms / 1000) % 60, ms % 1000]
 
 
 func _gui_input(ev: InputEvent) -> void:
-	var at := Vector2.INF
-	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		at = ev.position
-	elif ev is InputEventScreenTouch and ev.pressed and not ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", true):
-		at = ev.position
+	var at := Layout.press_at(ev)
 	if at == Vector2.INF:
 		return
+	accept_event()
 	for action: String in _hits:
-		if (_hits[action] as Rect2).has_point(at):
-			accept_event()
+		if _hits[action].has_point(at):
 			press(action)
 			return
 

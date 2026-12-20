@@ -1,0 +1,444 @@
+extends RefCounted
+## Floor 38's pixel geometry and measured text. One instance is shared by the full-viewport
+## controls. Sheet coordinates are safe-local points. The legacy driving controls use their
+## original viewport anchors until the control redesign.
+
+const UiKit := preload("res://scripts/ui_kit.gd")
+const ScreenPoints := preload("res://scripts/screen_points.gd")
+const Access := preload("res://scripts/access.gd")
+const Lang := preload("res://scripts/lang.gd")
+
+const MARGIN := UiKit.GAP
+const PAD := UiKit.PAD
+const SECONDARY := UiKit.BUTTON_H
+const PRIMARY := UiKit.PRIMARY_H
+const PAD_SEPARATION := 12.0
+## Ink for the rubber stamp, independent of alert and outcome colours.
+const STAMP := Color("#ff7967")
+
+var viewport := Vector2.ZERO
+var safe := Rect2()
+var points := Vector2.ZERO
+var pt := 1.0
+var text_scale := 1.0
+var race_scale := 1.0
+var race_hits: Dictionary[String, Rect2] = {}
+
+## When set by the headless flow check, collect bounds violations from actual draw calls.
+var text_audit: Array[String] = []
+var audit_text := false
+
+var _language := ""
+var _text_cache: Dictionary = {}
+var _boxes: Dictionary = {}
+var _geometry: Dictionary = {}
+var _fonts: Dictionary[int, Font] = {}
+var _ink_metrics: Dictionary = {}
+
+
+## Called by the controls before use. An optional measured geometry lets the flow check
+## exercise a device's insets and density without a DisplayServer or a render target.
+func update(size: Vector2, measured: Dictionary = {}) -> bool:
+	var resized := viewport != size or not measured.is_empty()
+	var scaled := text_scale != Access.text_scale
+	if not resized and not scaled and _language == Lang.code:
+		return false
+	if resized or scaled:
+		var geometry := ScreenPoints.measure(size) if measured.is_empty() else measured
+		viewport = size
+		pt = float(geometry["pt"])
+		safe = geometry["safe"]
+		points = safe.size / pt
+		race_scale = size.x / 460.0 if size.x < size.y else size.y / 390.0
+		_boxes.clear()
+		_geometry.clear()
+		_ink_metrics.clear()
+		_place_race_hits()
+	text_scale = Access.text_scale
+	_language = Lang.code
+	_text_cache.clear()
+	return true
+
+
+## Snap both final edges so adjacent rectangles share their pixel boundary.
+static func snap(rect: Rect2) -> Rect2:
+	return Rect2(rect.position.round(), rect.end.round() - rect.position.round())
+
+
+## Safe-local point rectangle to full viewport pixels.
+func rect(x: float, y: float, w: float, h: float) -> Rect2:
+	return snap(Rect2(safe.position + Vector2(x, y) * pt, Vector2(w, h) * pt))
+
+
+## Inset of a pixel rectangle expressed in points.
+func inset(r: Rect2, n: float = PAD) -> Rect2:
+	return snap(r.grow(-n * pt))
+
+
+func _place_race_hits() -> void:
+	var k := maxf(race_scale, 0.001)
+	var w := viewport.x / k
+	var h := viewport.y / k
+	## Reference coordinates from the current driving HUD, including its edge anchors.
+	var reference: Dictionary[String, Rect2] = {
+		"stick": Rect2(14, h - 74, 186, 67),
+		"back": Rect2(14, h - 134, 186, 46),
+		"nitro": Rect2(w - 243, h - 75, 72, 68),
+		"brake": Rect2(w - 164, h - 75, 72, 68),
+		"drift": Rect2(w - 86, h - 75, 72, 68),
+		"item": Rect2(w - 86, h - 127, 72, 46),
+		"recover": Rect2(w - 164, h - 127, 72, 46),
+		"item_card": Rect2(w - 219, 13, 160, 46),
+		"pause": Rect2(w - 55, 11, 44, 44),
+		"skip": Rect2(w - 99, 11, 88, 44),
+	}
+	for key: String in reference:
+		var r := reference[key]
+		race_hits[key] = snap(Rect2(r.position * k, r.size * k))
+
+
+## Two lobby cards leave a gap for the lobby camera. On a narrow viewport the side card
+## moves below the main card.
+func menu() -> Dictionary[String, Rect2]:
+	var key := "menu"
+	if _geometry.has(key):
+		return _geometry[key]
+	var stacked := points.x < 630.0
+	var w := minf(334.0, points.x - 2.0 * MARGIN)
+	var side := minf(278.0, points.x - 2.0 * MARGIN)
+	var x := MARGIN
+	var y := MARGIN
+	var bx := x if stacked else points.x - MARGIN - side
+	var by := y + 330.0 if stacked else y
+	var cell := (w - 2.0 * PAD - MARGIN) * .5
+	var sx := x + PAD
+	var row := y + 156.0
+	var g: Dictionary[String, Rect2] = {
+		"card": rect(x, y, w, 320),
+		"race": rect(sx, row, w - 2.0 * PAD, PRIMARY),
+		"trial": rect(sx, row + 58, cell, SECONDARY),
+		"appeal": rect(sx + cell + MARGIN, row + 58, cell, SECONDARY),
+		"garage": rect(sx, row + 112, cell, SECONDARY),
+		"board": rect(sx + cell + MARGIN, row + 112, cell, SECONDARY),
+		"side": rect(bx, by, side, 320),
+		"board_preview": rect(bx + PAD, by + 8, side - 2.0 * PAD, 178),
+		"prev": rect(bx + PAD, by + 188, SECONDARY, SECONDARY),
+		"next": rect(bx + side - PAD - SECONDARY, by + 188, SECONDARY, SECONDARY),
+		"leave": rect(bx + PAD, by + 260, side - 2.0 * PAD, SECONDARY),
+	}
+	_geometry[key] = g
+	return g
+
+
+## Procurement keeps the full employee rack available with 48 pt cells.
+func garage(count: int, driver: bool) -> Dictionary[String, Rect2]:
+	var key := ["garage", count, driver]
+	if _geometry.has(key):
+		return _geometry[key]
+	var w := minf(592.0 if driver else 520.0, points.x - 2.0 * MARGIN)
+	var x := MARGIN
+	var y := MARGIN
+	var left := x + PAD
+	var right := x + w - PAD
+	var inner := right - left
+	var tab := (inner - 2.0 * MARGIN) / 3.0
+	var cell := (inner - (count - 1) * 4.0) / count
+	var action := (inner - MARGIN) * .5
+	var out: Dictionary[String, Rect2] = {
+		"sheet": rect(x, y, w, 323),
+		"close": rect(right - SECONDARY, y + 8, SECONDARY, SECONDARY),
+		"prev": rect(right - 2.0 * SECONDARY - MARGIN, y + 112, SECONDARY, SECONDARY),
+		"next": rect(right - SECONDARY, y + 112, SECONDARY, SECONDARY),
+		"test": rect(left, y + 259, action, SECONDARY),
+		"equip": rect(right - action, y + 259, action, PRIMARY),
+	}
+	if driver:
+		out["people"] = rect(right - SECONDARY - MARGIN - 168, y + 8, 168, SECONDARY)
+	for i in 3:
+		out["tab%d" % i] = rect(left + i * (tab + MARGIN), y + 60, tab, SECONDARY)
+	for i in count:
+		out["cell%d" % i] = rect(left + i * (cell + 4.0), y + 164, cell, SECONDARY)
+	_geometry[key] = out
+	return out
+
+
+## Promotion List shows as many complete rows per page as the safe height allows.
+func board() -> Dictionary[String, Rect2]:
+	var key := "board"
+	if _geometry.has(key):
+		return _geometry[key]
+	var w := minf(696.0, points.x - 2.0 * MARGIN)
+	var h := minf(560.0, points.y - 2.0 * MARGIN)
+	var x := (points.x - w) * .5
+	var y := (points.y - h) * .5
+	var action_y := y + h - PAD - PRIMARY
+	var middle := x + 0.5 * w
+	var g: Dictionary[String, Rect2] = {
+		"sheet": rect(x, y, w, h),
+		"prev": rect(x + PAD, action_y, SECONDARY, SECONDARY),
+		"next": rect(x + w - PAD - SECONDARY, action_y, SECONDARY, SECONDARY),
+		"close": rect(middle - 85, action_y, 170, PRIMARY),
+		"rows": rect(x + PAD, y + 67, w - 2.0 * PAD, action_y - y - 75),
+	}
+	_geometry[key] = g
+	return g
+
+
+## Form 38A uses a reading column and a keyboard column even at the compact height.
+func appeal(review: bool) -> Dictionary[String, Rect2]:
+	var key := ["appeal", review]
+	if _geometry.has(key):
+		return _geometry[key]
+	var w := minf(640.0, points.x - 2.0 * MARGIN)
+	var h := 322.0
+	var x := (points.x - w) * .5
+	var y := (points.y - h) * .5
+	var inner := w - 2.0 * PAD
+	var column := (inner - 2.0 * PAD) * .45
+	var summary_w := inner - 2.0 * PAD - column
+	var right := x + w - PAD
+	var edit := right - column
+	var out: Dictionary[String, Rect2] = {
+		"sheet": rect(x, y, w, h),
+		"summary": rect(x + PAD, y + 63, summary_w, 193),
+		"close": rect(right - SECONDARY, y + 8, SECONDARY, SECONDARY),
+		"code": rect(edit, y + (92 if review else 160), column, SECONDARY),
+		"notice": rect(edit, y + (148 if review else 213), column, 42),
+		"go": rect(edit, y + 258, column, PRIMARY),
+	}
+	if review:
+		out["copy"] = rect(x + PAD, y + 258, summary_w, SECONDARY)
+	else:
+		out["name"] = rect(edit, y + 82, column, SECONDARY)
+		out["duel"] = rect(x + PAD, y + 258, summary_w, SECONDARY)
+	_geometry[key] = out
+	return out
+
+
+func font(weight: int = 600, wordmark := false) -> Font:
+	var key := 700 if wordmark else weight
+	if not _fonts.has(key):
+		_fonts[key] = UiKit.font_for(weight, wordmark)
+	return _fonts[key]
+
+
+## Text is wrapped at measured word boundaries. Dynamic content can be shortened explicitly.
+## Each line carries its measured width in pixels, at the exact size used by draw_string.
+func text(t: String, role: float, width: float, lines := 1, weight := 600, wordmark := false) -> Dictionary:
+	var key := [_language, t, role, width, text_scale, lines, weight, wordmark]
+	if _text_cache.has(key):
+		return _text_cache[key]
+	var f := font(weight, wordmark)
+	var scale := pt * text_scale
+	var pixels := UiKit.px(role, scale)
+
+	var rows := PackedStringArray()
+	var shortened := false
+	if _width(t, role, scale, f) <= width and not t.contains("\n"):
+		rows.append(t)
+	else:
+		for paragraph: String in t.split("\n"):
+			var current := ""
+			for word: String in paragraph.split(" ", false):
+				var candidate := word if current.is_empty() else current + " " + word
+				if not current.is_empty() and _width(candidate, role, scale, f) > width:
+					rows.append(current)
+					current = word
+				else:
+					current = candidate
+			rows.append(current)
+		shortened = rows.size() > lines
+		rows.resize(mini(rows.size(), lines))
+		for i in rows.size():
+			var ellipsis := shortened and i == rows.size() - 1
+			var line := rows[i]
+			if _width(line, role, scale, f) > width or ellipsis:
+				shortened = true
+				while not line.is_empty() and _width(line + "…", role, scale, f) > width:
+					line = line.left(-1)
+				rows[i] = line.strip_edges() + "…" if _width("…", role, scale, f) <= width else ""
+	var widths := PackedFloat32Array()
+	for line: String in rows:
+		widths.append(_width(line, role, scale, f))
+	var metric_key := [f, pixels]
+	if not _ink_metrics.has(metric_key):
+		## One common baseline for labels of a given role, including changing numbers.
+		_ink_metrics[metric_key] = _ink_bounds("HgjŁĄź", f, pixels)
+	var ink: Vector2 = _ink_metrics[metric_key]
+	var advance := ceilf(maxf(float(pixels), ink.y - ink.x) + pt * 1.5)
+	var actual := Vector2(INF, -INF)
+	for i in rows.size():
+		var bounds := _ink_bounds(rows[i], f, pixels) + Vector2.ONE * advance * i
+		actual.x = minf(actual.x, bounds.x)
+		actual.y = maxf(actual.y, bounds.y)
+	var result := {"font": f, "size": pixels, "lines": rows, "widths": widths,
+		"ink": ink, "actual": actual, "advance": advance, "shortened": shortened}
+	if _text_cache.size() >= 512:
+		_text_cache.clear()
+	_text_cache[key] = result
+	return result
+
+
+static func _width(t: String, role: float, scale: float, f: Font) -> float:
+	return UiKit.measure_text(t, role, scale, f).x
+
+
+## The ink above and below the baseline, including glyph offsets and fallback faces.
+static func _ink_bounds(t: String, f: Font, pixels: int) -> Vector2:
+	var server := TextServerManager.get_primary_interface()
+	var line := TextLine.new()
+	line.add_string(t, f, pixels)
+	var bounds := Vector2.ZERO
+	for glyph: Dictionary in server.shaped_text_get_glyphs(line.get_rid()):
+		var face: RID = glyph["font_rid"]
+		if not face.is_valid():
+			continue
+		var index: int = glyph["index"]
+		var key := Vector2i(int(glyph["font_size"]), 0)
+		var offset := server.font_get_glyph_offset(face, key, index).y + float(glyph["offset"].y)
+		var h := server.font_get_glyph_size(face, key, index).y
+		if h > 0.0:
+			bounds.x = minf(bounds.x, offset)
+			bounds.y = maxf(bounds.y, offset + h)
+	return bounds
+
+
+## Paint the measured lines within their final pixel bounds. Use ink metrics so that the
+## font's built-in leading does not push tight one-line labels off their shared baseline.
+func label(ci: CanvasItem, r: Rect2, t: String, role: float, ink := UiKit.INK,
+		align := HORIZONTAL_ALIGNMENT_LEFT, lines := 1, weight := 600, wordmark := false,
+		outline := 0, fit_required := false) -> void:
+	if t.is_empty():
+		return
+	if not r.has_area():
+		if audit_text:
+			text_audit.append("%s: %s has empty text bounds %s" % [ci.get_script().resource_path.get_file(), t, r])
+		return
+	var m := text(t, role, maxf(0.0, floorf(r.size.x)), lines, weight, wordmark)
+	if audit_text and fit_required and m["shortened"]:
+		var issue := "%s: %s is shortened in %s" % [ci.get_script().resource_path.get_file(), t, r]
+		if issue not in text_audit:
+			text_audit.append(issue)
+	var rows: PackedStringArray = m["lines"]
+	var widths: PackedFloat32Array = m["widths"]
+	var f: Font = m["font"]
+	var pixels: int = m["size"]
+	var span: Vector2 = m["ink"]
+	var advance: float = m["advance"]
+	var block := span.y - span.x + advance * (rows.size() - 1)
+	var y := r.position.y + (r.size.y - block) * .5 - span.x
+	var actual: Vector2 = m["actual"]
+	var top := ceilf(r.position.y - actual.x)
+	var bottom := floorf(r.end.y - actual.y)
+	if top <= bottom:
+		y = clampf(roundf(y), top, bottom)
+	if audit_text and (roundf(y) + actual.x < r.position.y - 1 or roundf(y) + actual.y > r.end.y + 1):
+		var issue := "%s: %s at %s exceeds %s (%s)" % [ci.get_script().resource_path.get_file(), t, y, r, actual]
+		if issue not in text_audit:
+			text_audit.append(issue)
+	for i in rows.size():
+		var x := r.position.x
+		if align == HORIZONTAL_ALIGNMENT_CENTER:
+			x += (r.size.x - widths[i]) * .5
+		elif align == HORIZONTAL_ALIGNMENT_RIGHT:
+			x += r.size.x - widths[i]
+		var at := Vector2(x, y).round()
+
+		if outline > 0:
+			ci.draw_string_outline(f, at, rows[i], HORIZONTAL_ALIGNMENT_LEFT, -1, pixels, outline, UiKit.OUTLINE)
+		ci.draw_string(f, at, rows[i], HORIZONTAL_ALIGNMENT_LEFT, -1, pixels, ink)
+		y += advance
+
+
+func panel(ci: CanvasItem, r: Rect2, fill := UiKit.CARD, radius := UiKit.R_CARD,
+		edge := UiKit.EDGE, rail := false) -> void:
+	var key := [fill, radius, edge]
+	if not _boxes.has(key):
+		_boxes[key] = UiKit.box(fill, edge, pt, radius)
+	ci.draw_style_box(_boxes[key], r)
+	if rail:
+		var rail_r := UiKit.rail_rect(r.size, pt, radius)
+		rail_r.position += r.position
+		UiKit.draw_rail(ci, snap(rail_r))
+
+
+func button(ci: CanvasItem, r: Rect2, title: String, primary := false,
+		enabled := true, selected := false) -> void:
+	var fill := UiKit.GOLD if primary and enabled else (UiKit.GOLD_TINT if selected else UiKit.RAISED)
+	panel(ci, r, fill, UiKit.R_CARD, UiKit.GOLD if selected else UiKit.EDGE)
+	label(ci, snap(Rect2(r.position + Vector2(4 * pt, 0), r.size - Vector2(8 * pt, 0))), title, UiKit.T_BODY, UiKit.ON_GOLD if primary and enabled
+		else (UiKit.INK if enabled else UiKit.FAINT), HORIZONTAL_ALIGNMENT_CENTER, 2, 600, false, 0, true)
+
+
+## A primary press in local pixels, with emulated touch handled by the mouse branch.
+static func press_at(ev: InputEvent) -> Vector2:
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		return ev.position
+	if ev is InputEventScreenTouch and ev.pressed and not ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", true):
+		return ev.position
+	return Vector2.INF
+
+
+## Pause spreads the charging guide under two rows of safe-sized actions.
+func pause() -> Dictionary[String, Rect2]:
+	var key := "pause"
+	if _geometry.has(key):
+		return _geometry[key]
+	var w := minf(620.0, points.x - 2.0 * MARGIN)
+	var x := (points.x - w) * .5
+	var y := (points.y - 322.0) * .5
+	var cw := (w - 2.0 * PAD - MARGIN) * .5
+	var g: Dictionary[String, Rect2] = {
+		"sheet": rect(x, y, w, 322),
+		"restart": rect(x + PAD, y + 47, cw, SECONDARY),
+		"station": rect(x + PAD + cw + MARGIN, y + 47, cw, SECONDARY),
+		"resume": rect(x + PAD, y + 103, cw, PRIMARY),
+		"leave": rect(x + PAD + cw + MARGIN, y + 103, cw, SECONDARY),
+	}
+	_geometry[key] = g
+	return g
+
+
+## Cup, Trial and Appeal reviews share the sheet, with mode-specific action slots.
+func review(trial: bool, is_appeal: bool, incident: bool) -> Dictionary[String, Rect2]:
+	var key := ["review", trial, is_appeal, incident]
+	if _geometry.has(key):
+		return _geometry[key]
+	var w := minf(646.0, points.x - 2 * MARGIN)
+	var x := (points.x - w) * .5
+	var y := (points.y - 323.0) * .5
+	var keys: Array[String] = ["again", "menu"]
+	if trial and is_appeal:
+		keys.insert(1, "copy")
+	elif not trial:
+		keys.append("standings")
+		if incident:
+			keys.append("incident")
+	var cw := (w - 2 * PAD - (keys.size() - 1) * MARGIN) / keys.size()
+	var g: Dictionary[String, Rect2] = {"sheet": rect(x, y, w, 323)}
+	for i in keys.size():
+		g[keys[i]] = rect(x + PAD + i * (cw + MARGIN), y + 264, cw, PRIMARY if i == 0 else SECONDARY)
+	_geometry[key] = g
+	return g
+
+
+func standings() -> Dictionary[String, Rect2]:
+	var key := "standings"
+	if _geometry.has(key):
+		return _geometry[key]
+	var w := minf(646.0, points.x - 2 * MARGIN)
+	var y := (points.y - 323.0) * .5
+	var g: Dictionary[String, Rect2] = {
+		"sheet": rect((points.x - w) * .5, y, w, 323),
+		"standings": rect(points.x * .5 - 116, y + 264, 232, PRIMARY),
+	}
+	_geometry[key] = g
+	return g
+
+
+## The portrait reel leaves the manager above the file.
+func promotion() -> Rect2:
+	var w := minf(344, points.x - 2 * MARGIN)
+	var x := (points.x - w) * .5 if viewport.x < viewport.y else MARGIN
+	var y := points.y - 323 - MARGIN if viewport.x < viewport.y else (points.y - 323) * .5
+	return rect(x, y, w, 323)

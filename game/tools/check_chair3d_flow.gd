@@ -29,6 +29,11 @@ const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 const Ghost := preload("res://scripts/chair3d/ghost.gd")
 const Appeal := preload("res://scripts/chair3d/appeal.gd")
 const Garage := preload("res://scripts/chair3d/garage.gd")
+const Layout := preload("res://scripts/chair3d/layout.gd")
+const ScreenPoints := preload("res://scripts/screen_points.gd")
+const Access := preload("res://scripts/access.gd")
+const Lang := preload("res://scripts/lang.gd")
+const Race := preload("res://scripts/chair3d/race.gd")
 const Hud := preload("res://scripts/chair3d/hud.gd")
 ## The visits, one after another: the cup, then the solo modes.
 const VISITS := ["cup", "trial", "trial", "appeal"]
@@ -202,14 +207,14 @@ func _compose() -> void:
 
 
 func _process(dt: float) -> bool:
+	if _finishing:
+		return false
 	_t += dt
 	if not _composed and SharedArt.ready():
 		_composed = true
 		_compose()
 		_fogless()
 		_baked()
-	if _finishing:
-		return false
 	if _floor.phase == Floor.Phase.MENU and _finished > 0:
 		_saw_menu_after = true
 	_replay()
@@ -490,20 +495,12 @@ func _finish() -> void:
 		var pair: Variant = (JSON.parse_string(FileAccess.get_file_as_string("res://data/chair3d_ui.json")) as Dictionary)["words"].get(k)
 		if not (pair is Array and (pair as Array).size() == 2 and str(pair[0]) != "" and str(pair[1]) != ""):
 			_fails.append("the result card's %s has no Polish and English line" % k)
-	# The promotion card's title shrinks to fit the card (hud.gd _promotion, 260 units inside at any scale):
-	# even at its smallest size each language's title must fit, or it runs off the paper.
-	var serif := SystemFont.new()
-	serif.font_names = PackedStringArray(["Georgia", "Noto Serif", "Times New Roman", "serif"])
-	serif.font_weight = 700
-	var ui_words: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/chair3d_ui.json")) as Dictionary)["words"]
-	for k in ["promo_won", "promo_review"]:
-		for line: Variant in ui_words.get(k, []):
-			if serif.get_string_size(str(line), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x > 260.0:
-				_fails.append("the promotion card's title \"%s\" does not fit the card even at its smallest size" % str(line))
+
 	# The Appeal started above is left before the quit, and the audio thread gets real time to drop the
 	# stopped streams (--fixed-fps runs frames faster than it mixes): a playback still on the server when
 	# the engine exits is reported as leaked, which CI read as a failure (#1692).
 	_floor.leave()
+	await _layout_matrix()
 	for i in 3:
 		await process_frame
 		OS.delay_msec(100)
@@ -516,3 +513,179 @@ func _finish() -> void:
 		for f in _fails:
 			print("check_chair3d_flow: FAIL ", f)
 		quit(1)
+
+
+## Full pixel resolutions exercise ScreenPoints' known-phone rows. Android injections use
+## representative density and insets. Physical A56 and Nothing measurements belong to the device pass.
+func _layout_matrix() -> void:
+	var floor := Floor.new()
+	root.add_child(floor)
+	floor._build()
+	floor.set_process(false)
+	var controls: Array[Control] = [floor.menu, floor.garage, floor.board, floor.sheet, floor.hud]
+	var layout: RefCounted = floor.menu.layout
+	layout.audit_text = true
+	var saved := [Lang.code, Access.text_scale, Access.left_handed, Access.calm]
+	var fixtures := {
+		"iPhone 11": [Vector2(1792, 828), Vector2(800, 393)],
+		"6.1 inch": [Vector2(2532, 1170), Vector2(750, 369)],
+		"iPhone 16 Pro": [Vector2(2622, 1206), Vector2(750, 381)],
+		"Compact": [Vector2(2340, 1080), Vector2(680, 339)],
+		"SE": [Vector2(1334, 750), Vector2(667, 375)],
+		"4:3 tablet": [Vector2(2732, 2048), Vector2(1366, 1004)],
+		"portrait reel": [Vector2(1080, 1920), Vector2.ZERO],
+		"A56 proxy": [Vector2(2340, 1080), Vector2.ZERO, 450, Rect2(88, 0, 2196, 1032)],
+		"Nothing proxy": [Vector2(2400, 1080), Vector2.ZERO, 400, Rect2(96, 0, 2236, 1036)],
+	}
+	var rows: Array = []
+	for i in 25:
+		rows.append({"name": "Zażółć Ja" if i == 24 else "Ł Ż ź ą ę %d" % i, "lap": 59999 + i, "chair": i % 6})
+	floor.menu.laps = rows
+	floor.menu.trial_best = 59.999
+	floor.menu.rider_id = 9
+	floor.menu.chair = 5
+	floor.promo_t = 3.0
+	floor.device = "touch"
+	var cases := 0
+	for fixture: String in fixtures:
+		var spec: Array = fixtures[fixture]
+		var pixels: Vector2 = spec[0]
+		var measured := ScreenPoints.measure(pixels)
+		if spec.size() == 4:
+			measured["pt"] = ScreenPoints.android_pt(int(spec[2]), 1.0)
+			measured["safe"] = spec[3]
+		var expected: Vector2 = spec[1]
+		for control: Control in controls:
+			control.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			control.position = Vector2.ZERO
+			control.size = pixels
+			control.show()
+		for lang: String in ["pl", "en"]:
+			Lang.set_code(lang)
+			for scale: float in [1.0, Access.LARGE_TEXT]:
+				Access.text_scale = scale
+				for handed: bool in [false, true]:
+					Access.left_handed = handed
+					for calm: bool in [false, true]:
+						Access.calm = calm
+						cases += 1
+						layout.update(pixels, measured)
+						if expected != Vector2.ZERO and layout.points != expected:
+							_fails.append("%s measured %s safe points, expected %s" % [fixture, layout.points, expected])
+						var tag := "%s %s %.2f handed=%s calm=%s" % [fixture, lang, scale, handed, calm]
+						await _layout_views(floor, layout, rows, controls, tag)
+	Lang.set_code(saved[0])
+	Access.text_scale = saved[1]
+	Access.left_handed = saved[2]
+	Access.calm = saved[3]
+	for failure: String in layout.text_audit:
+		_fails.append("layout text " + failure)
+	floor.queue_free()
+	await process_frame
+	print("check_chair3d_flow: layout matrix %d variants across %d fixtures" % [cases, fixtures.size()])
+
+
+func _layout_views(floor: CanvasLayer, layout: RefCounted, rows: Array, controls: Array[Control], tag: String) -> void:
+	floor.garage.open({"id": 9, "chair": 0, "owned": [0, 1, 2], "balance": 2500}, 0)
+	floor.board.show_rows(rows, "Zażółć Ja")
+	floor.sheet.show_for("Zażółć Ja", {}, "Applicant", true)
+	floor.race = Race.new()
+	floor.race.player().finish = 59.999
+	floor.race.player().laps.assign([20.0, 19.0, 20.999])
+	floor.phase = Floor.Phase.PAUSED
+	for control: Control in controls:
+		control.queue_redraw()
+	await process_frame
+	await process_frame
+	for control: Control in controls:
+		var hits: Dictionary = control._pads if control == floor.hud else control._hits
+		_layout_hits(hits, layout, tag + " " + control.get_script().resource_path.get_file())
+	var form: Dictionary = floor.sheet._hits.duplicate()
+	form["name"] = Rect2(floor.sheet._name.position, floor.sheet._name.size)
+	form["code"] = Rect2(floor.sheet._code.position, floor.sheet._code.size)
+	_layout_hits(form, layout, tag + " Form 38A with fields")
+	for i in range(1, floor.board._pages):
+		floor.board.press("next")
+		await process_frame
+		await process_frame
+	if floor.board._page != floor.board._pages - 1:
+		_fails.append(tag + " Promotion List cannot reach its last page")
+	floor.garage.press("tab1")
+	floor.garage.press("opt3")
+	floor.garage.press("equip")
+	floor.sheet.show_for("Zażółć Ja", {"time": 59.999, "splits": [12.0, 20.0, 44.0],
+		"goal": {}}, "Applicant", false)
+	floor.phase = Floor.Phase.CARD
+	floor.standings = false
+	floor.slip = {"rows": [["slip_base", 1], ["slip_bonus", 2], ["slip_league", 3], ["slip_fund", -1]],
+		"total": 5, "record": "0:59.999"}
+	floor.hud.queue_redraw()
+	await process_frame
+	await process_frame
+	_layout_hits(floor.hud._pads, layout, tag + " Cup review")
+	_layout_hits(floor.garage._hits, layout, tag + " chair confirmation")
+	floor.garage.press("tab2")
+	var review_form: Dictionary = floor.sheet._hits.duplicate()
+	review_form["code"] = Rect2(floor.sheet._code.position, floor.sheet._code.size)
+	_layout_hits(review_form, layout, tag + " Form 38A review")
+	floor.standings = true
+	floor.hud.queue_redraw()
+	await process_frame
+	await process_frame
+	_layout_hits(floor.hud._pads, layout, tag + " standings")
+	_layout_hits(floor.garage._hits, layout, tag + " kit")
+	floor.phase = Floor.Phase.PROMO
+	for rank in [1, 8]:
+		floor.race.player().rank = rank
+		floor.hud.queue_redraw()
+		await process_frame
+		await process_frame
+		_layout_hits(floor.hud._pads, layout, tag + " promotion", false)
+
+	floor.clean = false
+	floor.hud.clean = false
+	floor.phase = Floor.Phase.RACE
+	floor.hud.queue_redraw()
+	await process_frame
+	await process_frame
+	## A04 owns the legacy driving targets' insets and size. Lock their paint and hit geometry
+	## to the same rects and verify they stay distinct and on the viewport here.
+	_layout_hits(floor.hud._pads, layout, tag + " driving", false, true)
+	var expected: Dictionary = layout.race_hits.duplicate()
+	expected.erase("skip")
+	if floor.hud._pads != expected:
+		_fails.append(tag + " driving hits differ from their layout rectangles")
+	floor.hud.clean = true
+	floor.hud.queue_redraw()
+	await process_frame
+	await process_frame
+	if not floor.hud._pads.is_empty():
+		_fails.append(tag + " clean reel retained driving hits")
+	floor.hud.clean = false
+	floor.race = Race.new({"trial": true, "appeal": true})
+	floor.race.player().finish = 59.999
+	floor.race.player().splits.assign([12.0, 20.0, 44.0])
+	floor.slip = {}
+	floor.result = {"goal": Appeal.read_code(WEB_CODE)}
+	floor.phase = Floor.Phase.CARD
+	floor.standings = false
+	floor.hud.queue_redraw()
+	await process_frame
+	await process_frame
+	_layout_hits(floor.hud._pads, layout, tag + " Appeal review")
+
+
+func _layout_hits(hits: Dictionary, layout: RefCounted, at: String, size_check := true, legacy := false) -> void:
+	if hits.is_empty():
+		_fails.append(at + " produced no hit rectangles")
+	var area: Rect2 = Rect2(Vector2.ZERO, layout.viewport) if legacy else layout.safe
+	var names := hits.keys()
+	for i in names.size():
+		var hit: Rect2 = hits[names[i]]
+		if not hit.has_area() or not area.grow(0.51).encloses(hit) or hit != Layout.snap(hit):
+			_fails.append("%s %s has invalid bounds %s in %s" % [at, names[i], hit, area])
+		if size_check and minf(hit.size.x, hit.size.y) < floorf(Layout.SECONDARY * layout.pt) - 1.0:
+			_fails.append("%s %s is smaller than 48 pt: %s" % [at, names[i], hit])
+		for j in range(i):
+			if hit.intersects(hits[names[j]]):
+				_fails.append("%s %s overlaps %s" % [at, names[i], names[j]])

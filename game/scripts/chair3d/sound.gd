@@ -67,7 +67,6 @@ var _score := 1.0
 var _room := 1.0
 var _foley := 1.0
 var _text: Array = []
-var _names := {}
 var _rng := RandomNumberGenerator.new()
 
 
@@ -85,7 +84,6 @@ func _init() -> void:
 		var d: Variant = JSON.parse_string(f.get_as_text())
 		if d is Dictionary:
 			_text = (d as Dictionary).get("dialogue", [])
-			_names = (d as Dictionary).get("voices", {})
 
 
 ## A new race: every voice and loop stopped, the limits cleared.
@@ -339,7 +337,7 @@ func say(no: int, r: RefCounted, priority := false) -> void:
 	if dt <= 0.0:
 		dt = maxf(1.6, str(line.get("text", "")).length() * .06)
 	_ends = _t + dt
-	var name := "HR · Elaine Park" if who == "hr" else str(_names.get(who, who))
+	var name := Words.w("hr_speaker") if who == "hr" else Words.speaker(who)
 	if caption.is_valid():
 		caption.call(Lang.pick(str(line.get("pl", line.get("text", ""))), str(line.get("text", ""))), name, maxf(1.8, dt + .25))
 	if no == 17:
