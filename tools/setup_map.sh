@@ -21,9 +21,10 @@
 #   2. godot --path game --resolution 320x180 --script res://tools/bake_city.gd (WITH a renderer:
 #      --headless drops MultiMesh and texture data) → sectors/s_<i>_<j>.scn, proxies.scn,
 #      index.res, shared/*.res, sectors/city.stamp
+#   3. python3 -I tools/race_widths.py → game/map/race_widths.bin
 # then checks them (tools/check_map_data.py). On a clone Godot has never opened, it imports the
 # project first (.godot/ is missing; a minute or so). tools/verify.sh runs this with --if-needed
-# when the files are missing; tools/export_ios.sh runs steps 1 and 2 every time.
+# when the files are missing; the mobile exports also bake race widths.
 emulate -L zsh
 set -e
 ROOT=${0:A:h:h}
@@ -39,6 +40,7 @@ fi
 full=0
 if [[ $1 == --if-needed ]]; then
 	if python3 -I $ROOT/tools/check_map_data.py --fresh; then
+		python3 -I $ROOT/tools/race_widths.py --if-needed
 		exit 0
 	fi
 elif [[ $1 == --full ]]; then
@@ -88,4 +90,5 @@ if ! $GODOT --path . --resolution 320x180 --script res://tools/bake_city.gd >> $
 	print -r -- "setup_map: bake_city failed (log: $log)"; exit 1
 fi
 grep -E '^bake_city' $log
+python3 -I ../tools/race_widths.py --if-needed
 python3 -I ../tools/check_map_data.py --fresh

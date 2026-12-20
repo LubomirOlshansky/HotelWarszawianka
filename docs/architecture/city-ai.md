@@ -200,6 +200,7 @@ locally). Every race change reports `tools/race_bench.sh` before and after (`che
 | Tool | Responsibility |
 | --- | --- |
 | `lane_driver.gd` | Shares sampled lane and connector routes and Point steering between `check_lane_drive.gd` and the real-car bench. The faster bots use `race_line.gd` for curvature and braking speeds based on the player car's limits. |
+| `race_widths.gd` | Queries the baked same-direction corridor in signed metres right of the directed edge centreline. Sweeps require a contiguous interval in every touched slab, with 25 cm clearance per side. The graph supplies deck and tunnel identity and height. Missing or stale data uses the chosen lane band. `wide_lines` defaults to false. |
 | `real_car_bench.gd` | Graph-only race scenarios for `check_race_bench.gd`. Each process runs one fixed 60 Hz draw with a real `Car`, collision-enabled `Traffic` and the production race sessions. |
 
 ## 4. Police (`police.gd`, `police/`)

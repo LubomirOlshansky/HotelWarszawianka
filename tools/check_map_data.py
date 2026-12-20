@@ -44,6 +44,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 MAP = os.path.join(ROOT, "game", "map")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from bake_sectors import apply_lot_edits
+from race_widths import sidecar_state
 
 # The counts after the last full bake (loop 1, 2026-10-28): trees3d holds 6 values per
 # tree (12,554 trees), pois are hospitals, beaches, parks, kebab stands, addresses, etc.
@@ -275,6 +276,8 @@ def main() -> int:
         report("WARN", "GUGiK outputs", "missing: %s: run tools/setup_map.sh --full (it needs GUGiK's raw data in "
                "data/raw: tools/fetch_demo.py, docs/DEVELOPMENT.md \"Map data\")" % ", ".join(gugik_missing()))
     sectors(data, expected, report)
+    state, detail = sidecar_state()
+    report("OK" if state == "OK" else "WARN", "race widths", detail)
     print("map data: " + ("OK" if failures == 0 else f"{failures} FAILED"))
     return 0 if failures == 0 else 1
 

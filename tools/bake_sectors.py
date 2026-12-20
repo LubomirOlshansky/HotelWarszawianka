@@ -780,8 +780,11 @@ def _near_cut(flat):
 
 
 def main(map_dir):
-    with open(os.path.join(map_dir, "centrum.json"), encoding="utf-8") as fh:
-        data = json.load(fh)
+    with open(os.path.join(map_dir, "centrum.json"), "rb") as fh:
+        source = fh.read()
+    centrum_digest = hashlib.sha256(source).hexdigest()
+    data = json.loads(source)
+    del source
     with open(os.path.join(map_dir, "lots.json"), encoding="utf-8") as fh:
         lot_bake = json.load(fh)
     data["lots"] = lot_records(lot_bake)
@@ -930,7 +933,9 @@ def main(map_dir):
             json.dump(s, fh, separators=(",", ":"), ensure_ascii=False)
         sizes[k] = os.path.getsize(path)
 
+    stamp = split_stamp(map_dir, centrum_digest)
     index = {key: value for key, value in data.items() if key not in SECTOR_ONLY}
+    index["graph"]["source_fingerprint"] = stamp["inputs"]["centrum.json"]
     # Dry-weather mirrors still include fountains. Their surface geometry stays in each sector.
     index["reflection_fountains"] = [a["p"] for a in data.get("surfaces", []) if a["k"] == "fountain"]
     # The parts landmarks.gd finds its sites in (see SITE_AREAS).
@@ -970,7 +975,7 @@ def main(map_dir):
         json.dump(index, fh, separators=(",", ":"), ensure_ascii=False)
 
     with open(os.path.join(out_dir, "split.stamp"), "w", encoding="utf-8") as fh:
-        json.dump(split_stamp(map_dir), fh, indent=1, sort_keys=True)
+        json.dump(stamp, fh, indent=1, sort_keys=True)
 
     total = sum(sizes.values())
     print("bake_sectors: %d sectors of %d m (i %d..%d, j %d..%d), margin %d m (points %d m)" % (
@@ -994,10 +999,11 @@ def sha256_file(path):
     return h.hexdigest()
 
 
-def split_stamp(map_dir):
+def split_stamp(map_dir, centrum_digest):
     """Loop 3d-1: the inputs' hashes and one digest over them (the prebuilt city's stamp
     records the digest, so a new split makes the prebuilt sectors stale too)."""
-    inputs = {f: sha256_file(os.path.join(map_dir, f)) for f in SPLIT_INPUTS}
+    inputs = {f: sha256_file(os.path.join(map_dir, f)) for f in SPLIT_INPUTS if f != "centrum.json"}
+    inputs["centrum.json"] = centrum_digest
     inputs["bake_sectors.py"] = sha256_file(os.path.abspath(__file__))
     digest = hashlib.sha256("".join("%s=%s\n" % kv for kv in sorted(inputs.items())).encode()).hexdigest()
     return {"inputs": inputs, "digest": digest}

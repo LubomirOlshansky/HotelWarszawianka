@@ -15,11 +15,12 @@ extends SceneTree
 ##   for in time, a racer of less grip is nowhere the faster, and a mistake's stretch is faster
 ##   but held by the car's own grip;
 ## - driving the way on by `advance` comes to its end in its driven metres.
-##   godot --headless --path game --script res://tools/check_race_line.gd
+##   godot --headless --path game --script res://tools/check_race_line.gd --quit-after 100000 -- --nosave
 ## Prints "race_line: OK (...)" or the problems (exit 1).
 
 const RaceBench := preload("res://tools/race_bench.gd")
 const RaceLine := preload("res://scripts/race_line.gd")
+const RaceWidths := preload("res://scripts/race_widths.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Ladder := preload("res://scripts/ladder.gd")
@@ -183,6 +184,7 @@ func _measure(st: RaceLine.Stretch) -> Dictionary:
 
 ## Every stretch the game can build between two long streets, in every lane.
 func _map() -> void:
+	_width_map()
 	var g := _graph
 	var count := 0
 	var off_lane := 0
@@ -232,6 +234,152 @@ func _map() -> void:
 	_notes.append("%d stretches in every lane: %.2f m beside a lane's room at most, %.2f m off a junction's curve, %d steps back, %d arcs (%d tight), %d as the lane graph has them" % [
 			count, worst_lane, worst_junction, backs, arcs, tight, plain])
 	_notes.append("built in %.2f ms each, %.1f ms the slowest" % [_line.built_usec / 1000.0 / maxf(_line.built, 1), _line.built_most / 1000.0])
+
+
+## Fixture stations are graph metres. Verify the fixture identities before the widths.
+func _width_map() -> void:
+	var g := _graph
+	var widths := RaceWidths.new(g)
+	const ALEJE := 2389
+	const PLATER := 2848
+	const ANDERSA := 2537
+	const MEDIAN_EDGE := 107
+	if g.e_a.size() <= PLATER:
+		_expect(false, "width fixture IDs exist in centrum.json")
+		return
+	_expect(g.e_name[ALEJE] == "Aleje Jerozolimskie" and g.e_lanes[ALEJE] == 4, "edge 2389 is the four-lane Aleje Jerozolimskie fixture")
+	_expect(g.e_name[PLATER] == "Emilii Plater" and g.e_lanes[PLATER] == 3, "edge 2848 is the three-lane Emilii Plater fixture")
+	_expect(g.e_name[ANDERSA].ends_with("Andersa") and g.e_bridge[ANDERSA] == 1 \
+			and widths.level(ANDERSA) == Vector2i(5, -1), "edge 2537 is the Andersa bridge on deck 5")
+	_expect(g.e_name[MEDIAN_EDGE] == "Aleje Jerozolimskie" and g.e_lanes[MEDIAN_EDGE] == 3 \
+			and widths.level(MEDIAN_EDGE) == Vector2i(-1, -1), "edge 107 is the surface median fixture")
+	var first := g.lane_offset(ALEJE, 0)
+	var last := g.lane_offset(ALEJE, 3)
+	var sweep := Vector2(first - 0.6, last + 0.6)
+	_expect(not widths.wide_lines, "wide_lines defaults off")
+	widths.wide_lines = true
+	_expect(not widths.load("res://map/race_widths.absent") \
+			and widths.contains_sweep(ALEJE, Vector2(78.0, 82.0), Vector2(first - 0.6, first + 0.6)) \
+			and not widths.contains_sweep(ALEJE, Vector2(78.0, 82.0), sweep), "missing sidecar falls back to one lane")
+	if not FileAccess.file_exists(RaceWidths.PATH):
+		_notes.append("mapped width fixtures skipped (bake tools/race_widths.py)")
+		return
+	var t := Time.get_ticks_usec()
+	var loaded := widths.load()
+	var source_ms := (Time.get_ticks_usec() - t) / 1000.0
+	_expect(loaded, "race_widths.bin loads for today's map")
+	if not loaded:
+		return
+	var source_fingerprint := g.source_fingerprint
+	g.source_fingerprint = FileAccess.get_sha256(RaceWidths.SOURCE)
+	t = Time.get_ticks_usec()
+	loaded = widths.load()
+	var index_ms := (Time.get_ticks_usec() - t) / 1000.0
+	g.source_fingerprint = source_fingerprint
+	_expect(loaded, "race_widths.bin accepts the digest carried by the streamed index")
+	if not loaded:
+		return
+	_measure_widths(widths)
+	print("race_widths: loaded in %.2f ms from source digest check / %.2f ms with index digest" % [source_ms, index_ms])
+	widths.wide_lines = false
+	_expect(not widths.contains_sweep(ALEJE, Vector2(78.0, 82.0), sweep), "the switch overrides loaded widths")
+	widths.wide_lines = true
+	var aleje := widths.section(ALEJE, 80.0)
+	_expect(aleje.x < first and aleje.y > last and widths.lane_mask(ALEJE, 80.0) == 0b1111 \
+			and widths.contains_sweep(ALEJE, Vector2(78.0, 82.0), sweep), "mapped Aleje Jerozolimskie covers four lane centres and their clearance")
+	for lane in 3:
+		var c := g.lane_offset(PLATER, lane)
+		var plater := widths.section(PLATER, 60.0, lane)
+		_expect(plater.x <= c and c <= plater.y and plater.y - plater.x <= g.e_lw[PLATER] + 0.01 \
+				and widths.lane_mask(PLATER, 60.0, lane) == 1 << lane, \
+				"each Emilii Plater lane falls back separately where carriageway mapping is absent")
+	_expect(not widths.contains_sweep(PLATER, Vector2(58.0, 62.0), Vector2(g.lane_offset(PLATER, 0), g.lane_offset(PLATER, 2))), \
+			"an unmapped three-lane cross-section cannot prove a cross-lane sweep")
+	_expect(g.e_b[ANDERSA] == g.e_a[8] and widths.level(8) == Vector2i(-1, -1) \
+			and widths.section(ANDERSA, 20.0) != RaceWidths.EMPTY \
+			and widths.connector_section(ANDERSA, 0, 8, 0.0) == RaceWidths.EMPTY, "the bridge keeps its deck identity at its ground exit")
+	_expect(g.e_b[ALEJE] == g.e_a[1655] and not g.lane_allows(ALEJE, 0, 1655) \
+			and widths.connector_section(ALEJE, 0, 1655, 0.0) == RaceWidths.EMPTY, "a turn-only lane cannot use the straight connector")
+	_expect(widths.connector_section(ALEJE, 1, 1655, 8.0) != RaceWidths.EMPTY \
+			and widths.contains_connector_sweep(ALEJE, 1, 1655, Vector2(6.0, 10.0), Vector2(-0.8, 0.8)) \
+			and not widths.contains_connector_sweep(ALEJE, 1, 1655, Vector2(6.0, 10.0), Vector2(-1.5, 1.5)) \
+			and not widths.contains_connector_sweep(ALEJE, 1, 1655, Vector2(6.0, 25.0), Vector2(-0.8, 0.8)), \
+			"the connector admits its legal sweep and refuses the same sweep across a side or end")
+	_median_width(widths, MEDIAN_EDGE)
+	g.source_fingerprint = "stale"
+	_expect(not widths.load() and widths.bytes_used() == 0 \
+			and widths.contains_sweep(ALEJE, Vector2(78.0, 82.0), Vector2(first - 0.6, first + 0.6)), "stale reload drops cached widths and falls back silently")
+	g.source_fingerprint = source_fingerprint
+
+
+## Check the boundary against the source independently of the baker. Median 23 is a
+## paired strip; at 58 m its edge cuts inside the graph's nominal driving band.
+func _median_width(widths: RaceWidths, edge: int) -> void:
+	const S := 58.0
+	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(RaceWidths.SOURCE))
+	var strip: Array = map["medians"][23]["s"]
+	var p := _graph.point_at(edge, S)
+	var n := _graph.point_at(edge, S, 1.0) - p
+	var cut := -INF
+	for i in range(0, strip.size() - 4, 4):
+		for side in [0, 2]:
+			var a := Vector2(strip[i + side], strip[i + side + 1])
+			var b := Vector2(strip[i + side + 4], strip[i + side + 5])
+			var ds := a - b
+			var cross := n.cross(ds)
+			if absf(cross) < 0.0001:
+				continue
+			var t := (a - p).cross(n) / -cross
+			if t >= 0.0 and t <= 1.0:
+				cut = maxf(cut, (a - p).cross(ds) / cross)
+	var nominal_left := _graph.lane_offset(edge, 0) - _graph.e_lw[edge] * 0.5
+	var band := widths.section(edge, S)
+	_expect(is_finite(cut) and cut > nominal_left + 0.5 and band.x >= cut and band.x < cut + 0.4, \
+			"the measured interval stops at mapped median 23 (limit %.2f m, median %.2f m)" % [band.x, cut])
+	_expect(not widths.contains_sweep(edge, Vector2(S - 0.25, S + 0.25), Vector2(cut, cut + 1.0)), "a footprint crossing the median is refused")
+	_expect(widths.contains_sweep(edge, Vector2(S - 0.25, S + 0.25), Vector2(cut + 0.65, cut + 2.25)), "a footprint on the road side of the median fits")
+
+
+## Check the packed sections against the nominal graph bounds and the sweep query.
+func _measure_widths(widths: RaceWidths) -> void:
+	var violations := 0
+	var mapped_m := 0.0
+	var intervals := 0
+	var gaps := 0
+	var g := _graph
+	for edge in g.e_a.size():
+		var runs := widths._edge_runs(edge)
+		var first := g.lane_offset(edge, 0) - g.e_lw[edge] * 0.5
+		var last := g.lane_offset(edge, g.e_lanes[edge] - 1) + g.e_lw[edge] * 0.5
+		var start := 0
+		for run in range(runs.x, runs.y):
+			var end := widths._end_mm(run)
+			var previous := -INF
+			var bands := widths._bands(run, Vector2(first, last))
+			for band in bands:
+				if band.x < first - 0.001 or band.y > last + 0.001 or band.x <= previous:
+					violations += 1
+				if previous != -INF and end > start + 1:
+					gaps += 1
+					var mid := (start + end) / 2000.0
+					if widths.contains_sweep(edge, Vector2(mid, mid), Vector2(previous, band.x)):
+						violations += 1
+				previous = band.y
+			intervals += bands.size()
+			var set_at := widths._set_base + widths._data.decode_u32(widths._run_base + run * RaceWidths.RUN_SIZE + 4)
+			if not bands.is_empty() and (widths._data[set_at] & RaceWidths.FALLBACK) == 0:
+				mapped_m += (end - start) / 1000.0
+			if end < start or (end == start and run > runs.x):
+				violations += 1
+			start = end
+		if absf(start / 1000.0 - g.e_len[edge]) > 0.01:
+			violations += 1
+		if g.e_cf[edge] == 0 and widths.contains_sweep(edge, Vector2(0.0, g.e_len[edge]), Vector2(first - 0.1, last)):
+			violations += 1
+	_expect(violations == 0 and mapped_m > 1000.0 and gaps > 0, "graph-wide width invariants (%d violations, %d checked gaps)" % [violations, gaps])
+	_expect(widths.bytes_used() <= 4 * 1024 * 1024, "sidecar payload fits in 4 MiB")
+	print("race_widths: %.2f km mapped; %d stored edge intervals, %d gaps checked; %d bytes on disk / %.2f MiB resident payload" % [
+			mapped_m / 1000.0, intervals, gaps, widths.bytes_used(), widths.bytes_used() / 1048576.0])
 
 
 ## A racer's way of several stretches: from the first long street WAY long streets on, always

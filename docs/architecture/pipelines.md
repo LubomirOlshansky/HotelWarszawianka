@@ -19,6 +19,9 @@ game/map/index.json + sectors/<i>_<j>.json             (derived, gitignored)
    ▼
 sectors/s_<i>_<j>.scn, proxies.scn, index.res, shared/*.res   (the prebuilt city)
 sectors/weights.json                   (each sector's nodes, pieces, bytes)
+   │ tools/race_widths.py (reads the committed centrum.json)
+   ▼
+game/map/race_widths.bin               (derived, gitignored, included on mobile)
 ```
 
 - A fresh clone runs `tools/setup_map.sh` once (`--full` with the GUGiK raw data).
@@ -61,6 +64,15 @@ sectors/weights.json                   (each sector's nodes, pieces, bytes)
   kerbs and kerb drops, steps). A re-bake that changes any of them fails `check_race_cuts` as
   stale until `python3 -I tools/race_cuts.py --classify` is re-run on top (intended: a cut must
   never be trusted against footways it was not checked on). Map-bake PRs add that step.
+- Run `python3 -I tools/race_widths.py` to bake the C8a-1 road widths from the committed map.
+  Setup and both mobile exports run it after the city bake and reuse a current sidecar.
+  It takes cross-sections at 2 m on edges and 0.5 m on legal lane connectors, with extra
+  cuts at source vertices. Positive intervals are limited to the graph's same-direction
+  lanes and mapped carriageways. Kerbs, median strips, islands, guard rails, parking,
+  opposing lanes and labelled prohibited surfaces cut the intervals. Unmapped spans
+  fall back to the selected lane, with known cuts still applied. The prebuilt index
+  carries the same `centrum.json` digest so a phone can verify the sidecar. The normal
+  map-data check reports missing or stale widths as a warning.
 
 ### 1b. A landmark from Blender (trial, 2026-11-13: the Palace only)
 
