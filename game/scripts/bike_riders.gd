@@ -25,43 +25,86 @@ const CHOPPER := 3
 const MOST := 4
 ## The fall (m/s²: a little over g, so the flight reads quick and arcade-like at 40 m).
 const FALL := 14.0
-## The rider's launch: up speed at no closing speed and per m/s of it, its most; and the share of
-## the car's speed and of the bike's own he carries.
-const UP_BASE := 4.0
-const UP_PER := 0.22
-const UP_MOST := 8.5
-const CARRY_CAR := 0.5
-const CARRY_BIKE := 0.4
-## Ground slide braking (m/s²) of the rider and of the bike on its side, the bounce kept.
-const RIDER_SLIP := 11.0
+## The rider's launch (Astra 6.3 reactions plan 20 Dec, section 4, Opus-reviewed): his pelvis starts
+## LAUNCH_Y up; up speed at no closing speed, per m/s of it, its most; the shares of the car's and the
+## bike's speed both carry (COMMON_MOST at most); SIDE_V m/s sideways away from the car, the bike
+## BIKE_SIDE_V the other way, so the two part at once.
+const LAUNCH_Y := 0.93
+const UP_BASE := 4.2
+const UP_PER := 0.18
+const UP_MOST := 7.8
+const CARRY_CAR := 0.42
+const CARRY_BIKE := 0.35
+const COMMON_MOST := 13.5
+const SIDE_V := 2.2
+const BIKE_SIDE_V := 0.9
+## The planned turn: under TUMBLE_FROM m/s closing a backward quarter-turn into a seated skid; from it
+## a forward three-quarter tumble that lands on his back (one bounce); past HARD_FROM a corkscrew of up
+## to 45 degrees on top. The turn is done by TURN_DONE of the flight, the rest holds for the landing.
+## LAND_Y: his pelvis over the road when he lands on his back (the flight's planned length).
+const TUMBLE_FROM := 6.0
+const HARD_FROM := 16.0
+const TURN_DONE := 0.84
+const LAND_Y := 0.18
+## The first touch keeps this share of his speed along; the one bounce goes up at BOUNCE_UP m/s.
+const KEEP_FIRST := 0.55
+const BOUNCE_UP := 2.4
+## Ground slide braking (m/s²) of the rider and of the bike on its side; under SIT_SPEED m/s he sits up.
+const RIDER_SLIP := 15.0
 const BIKE_SLIP := 5.0
-const BOUNCE := 0.3
+const SIT_SPEED := 3.0
 ## A wall met on the way keeps this share of the speed, turned back.
 const WALL_KEEP := 0.25
-## After he stops: lying, sitting up, then up (his line), then standing until he is out of view
-## or LIFE has passed.
-const LIE_T := 1.3
-const SIT_T := 1.0
-const FIST_T := 2.6
+## Stopped: SIT_T s sitting (a hand to his helmet), then up (his line), standing until out of view or
+## LIFE has passed.
+const SIT_T := 0.3
 const LIFE := 14.0
 const SEEN_AFTER := 6.0
 
-## The rider poses (`rider_mesh` shapes).
-const POSE_FLY := 0
-const POSE_SIT := 1
-const POSE_FIST := 2
-const POSE_HIPS := 3
+## The rider poses (`rider_mesh` shapes, POSES): spread in the air, tucked, sitting, standing with a
+## raised fist.
+const POSE_STAR := 0
+const POSE_TUCK := 1
+const POSE_SIT := 2
+const POSE_UP := 3
 ## Each shape's tag for its rider's lines (dialogue.json "bike_rider").
 const TAGS := ["skuter", "dostawa", "scigacz", "chopper"]
 ## Clothes of each bike's rider in a crash (the riding mesh has them in the bike's own slots; the
 ## sport rider's suit is his bike's paint).
 const SUIT := [Color("#c9b48f"), Color("#20b2a0"), Color.WHITE, Color("#2b2c2f")]
-## The flying pose's boxes (rider_mesh POSE_FLY, about his centre) for his lowest point when turned.
-const FLY_BOXES := [[Vector3(-0.2, -0.52, 0), Vector3(0.15, 0.82, 0.16)], [Vector3(0.2, -0.52, 0), Vector3(0.15, 0.82, 0.16)],
-		[Vector3(-0.26, -0.98, -0.04), Vector3(0.13, 0.12, 0.24)], [Vector3(0.26, -0.98, -0.04), Vector3(0.13, 0.12, 0.24)],
-		[Vector3(0, 0.05, 0), Vector3(0.42, 0.58, 0.26)], [Vector3(-0.46, 0.26, 0), Vector3(0.52, 0.11, 0.12)],
-		[Vector3(0.46, 0.26, 0), Vector3(0.52, 0.11, 0.12)], [Vector3(0, 0.48, 0), Vector3(0.22, 0.22, 0.22)],
-		[Vector3(0, 0.55, 0.01), Vector3(0.28, 0.2, 0.3)]]
+## The one table of the thrown rider's boxes (metres about his pelvis, facing -Z; Astra's plan 4.4):
+## per pose [centre, size] of thigh L R, shin L R, boot L R, torso, face, helmet, upper arm L, forearm
+## L, upper arm R, forearm R. rider_mesh draws it, low_reach reads it: the two never disagree.
+const POSES := [
+	[[Vector3(-0.21, -0.15, -0.10), Vector3(0.17, 0.40, 0.18)], [Vector3(0.22, -0.19, 0.09), Vector3(0.17, 0.43, 0.18)],
+		[Vector3(-0.34, -0.45, -0.03), Vector3(0.14, 0.38, 0.15)], [Vector3(0.33, -0.54, 0.17), Vector3(0.14, 0.41, 0.15)],
+		[Vector3(-0.36, -0.65, -0.06), Vector3(0.16, 0.13, 0.25)], [Vector3(0.37, -0.76, 0.13), Vector3(0.16, 0.13, 0.25)],
+		[Vector3(0, 0.27, 0), Vector3(0.44, 0.56, 0.28)], [Vector3(0, 0.68, -0.02), Vector3(0.23, 0.24, 0.23)],
+		[Vector3(0, 0.77, 0), Vector3(0.32, 0.18, 0.34)],
+		[Vector3(-0.36, 0.46, 0), Vector3(0.31, 0.13, 0.15)], [Vector3(-0.64, 0.55, -0.03), Vector3(0.30, 0.12, 0.14)],
+		[Vector3(0.36, 0.40, 0), Vector3(0.31, 0.13, 0.15)], [Vector3(0.64, 0.29, 0.09), Vector3(0.30, 0.12, 0.14)]],
+	[[Vector3(-0.14, 0.02, -0.19), Vector3(0.16, 0.17, 0.42)], [Vector3(0.14, 0.02, -0.19), Vector3(0.16, 0.17, 0.42)],
+		[Vector3(-0.14, -0.15, -0.36), Vector3(0.14, 0.35, 0.15)], [Vector3(0.14, -0.15, -0.36), Vector3(0.14, 0.35, 0.15)],
+		[Vector3(-0.14, -0.33, -0.40), Vector3(0.16, 0.13, 0.24)], [Vector3(0.14, -0.33, -0.40), Vector3(0.16, 0.13, 0.24)],
+		[Vector3(0, 0.24, -0.03), Vector3(0.46, 0.49, 0.31)], [Vector3(0, 0.57, -0.14), Vector3(0.23, 0.24, 0.23)],
+		[Vector3(0, 0.66, -0.12), Vector3(0.32, 0.18, 0.34)],
+		[Vector3(-0.25, 0.36, -0.13), Vector3(0.13, 0.15, 0.33)], [Vector3(-0.20, 0.53, -0.27), Vector3(0.13, 0.30, 0.14)],
+		[Vector3(0.25, 0.36, -0.13), Vector3(0.13, 0.15, 0.33)], [Vector3(0.20, 0.53, -0.27), Vector3(0.13, 0.30, 0.14)]],
+	[[Vector3(-0.13, -0.02, -0.21), Vector3(0.16, 0.16, 0.44)], [Vector3(0.13, -0.02, -0.21), Vector3(0.16, 0.16, 0.44)],
+		[Vector3(-0.13, -0.05, -0.61), Vector3(0.14, 0.14, 0.38)], [Vector3(0.13, -0.05, -0.61), Vector3(0.14, 0.14, 0.38)],
+		[Vector3(-0.13, 0, -0.81), Vector3(0.16, 0.23, 0.14)], [Vector3(0.13, 0, -0.81), Vector3(0.16, 0.23, 0.14)],
+		[Vector3(0, 0.27, 0.04), Vector3(0.43, 0.54, 0.28)], [Vector3(0, 0.67, 0.03), Vector3(0.23, 0.24, 0.23)],
+		[Vector3(0, 0.76, 0.05), Vector3(0.32, 0.18, 0.34)],
+		[Vector3(-0.27, 0.32, 0.11), Vector3(0.13, 0.31, 0.14)], [Vector3(-0.31, 0.07, 0.16), Vector3(0.13, 0.28, 0.14)],
+		[Vector3(0.27, 0.46, -0.07), Vector3(0.13, 0.31, 0.14)], [Vector3(0.20, 0.67, -0.09), Vector3(0.12, 0.27, 0.14)]],
+	[[Vector3(-0.11, -0.21, 0), Vector3(0.16, 0.44, 0.18)], [Vector3(0.11, -0.21, 0), Vector3(0.16, 0.44, 0.18)],
+		[Vector3(-0.11, -0.62, 0), Vector3(0.14, 0.42, 0.16)], [Vector3(0.11, -0.62, 0), Vector3(0.14, 0.42, 0.16)],
+		[Vector3(-0.11, -0.85, -0.05), Vector3(0.16, 0.13, 0.25)], [Vector3(0.11, -0.85, -0.05), Vector3(0.16, 0.13, 0.25)],
+		[Vector3(0, 0.28, 0), Vector3(0.44, 0.57, 0.28)], [Vector3(0, 0.69, -0.01), Vector3(0.23, 0.24, 0.23)],
+		[Vector3(0, 0.78, 0.01), Vector3(0.32, 0.18, 0.34)],
+		[Vector3(-0.28, 0.35, 0), Vector3(0.13, 0.32, 0.15)], [Vector3(-0.29, 0.09, -0.05), Vector3(0.12, 0.28, 0.14)],
+		[Vector3(0.28, 0.48, -0.03), Vector3(0.13, 0.32, 0.15)], [Vector3(0.31, 0.76, -0.04), Vector3(0.13, 0.31, 0.15)]],
+]
 ## Swept reach ahead of the centre for the wall rays: the rider's half span, a bike's half length.
 const RIDER_REACH := 0.5
 const BIKE_REACH := 1.2
@@ -77,12 +120,20 @@ class Crash:
 	var ground := 0.0
 	## The road under the bike (its own: it slides elsewhere).
 	var b_ground := 0.0
-	## The rider: centre, speed, tumble (axis, rate, the turn so far as a basis), on the ground.
+	## The rider: pelvis, speed, his turn as drawn and his pose, on the ground.
 	var rp := Vector3.ZERO
 	var rv := Vector3.ZERO
-	var r_axis := Vector3.RIGHT
-	var r_rate := 0.0
 	var r_basis := Basis.IDENTITY
+	var pose := POSE_TUCK
+	## The planned flight: its length (s), time in the air, the turn and corkscrew it ends with, and
+	## whether it touched, bounces, bounced.
+	var flight := 1.0
+	var air := 0.0
+	var turn := 0.0
+	var cork := 0.0
+	var touched := false
+	var bounce := false
+	var bounced := false
 	var r_down := false
 	var r_still := -1.0
 	var said := false
@@ -194,20 +245,33 @@ func throw(shape: int, paint: Color, at: Vector3, yaw: float, bike_v: Vector3, c
 	c.said = false
 	c.r_down = false
 	c.r_still = -1.0
-	var away := Vector3(at.x - car_at.x, 0.0, at.z - car_at.z)
-	away = away.normalized() if away.length() > 0.05 else Vector3(-sin(yaw), 0.0, -cos(yaw))
-	var flat_car := Vector3(car_v.x, 0.0, car_v.z)
+	var flat_bike := Vector3(bike_v.x, 0.0, bike_v.z)
+	var common := Vector3(car_v.x, 0.0, car_v.z) * CARRY_CAR + flat_bike * CARRY_BIKE
+	if common.length() > COMMON_MOST:
+		common = common.normalized() * COMMON_MOST
+	var fwd := common.normalized() if common.length() > 0.5 else Vector3(-sin(yaw), 0.0, -cos(yaw))
+	# Sideways away from the car; a hit dead behind or ahead picks a side by the bike's kind.
+	var side := Vector3(-fwd.z, 0.0, fwd.x)
+	var lean := side.dot(Vector3(at.x - car_at.x, 0.0, at.z - car_at.z))
+	if lean < 0.0 or (absf(lean) < 0.05 and shape % 2 == 1):
+		side = -side
 	var up := minf(UP_BASE + closing * UP_PER, UP_MOST)
-	c.rp = at + Vector3(0.0, 1.1, 0.0)
-	c.rv = flat_car * CARRY_CAR + Vector3(bike_v.x, 0.0, bike_v.z) * CARRY_BIKE + away * (1.0 + closing * 0.08) + Vector3(0.0, up, 0.0)
-	var hv := Vector3(c.rv.x, 0.0, c.rv.z)
-	# He tumbles head over heels about the axis across his flight, faster the harder the hit.
-	c.r_axis = hv.cross(Vector3.UP).normalized() if hv.length() > 0.3 else Vector3.RIGHT
-	c.r_rate = -(5.0 + closing * 0.35)
-	c.r_basis = Basis(Vector3.UP, yaw)
-	c.face = atan2(-hv.x, -hv.z) if hv.length() > 0.3 else yaw
+	c.rp = at + Vector3(0.0, LAUNCH_Y, 0.0)
+	var hv := common + side * SIDE_V
+	c.rv = hv + Vector3(0.0, up, 0.0)
+	c.face = atan2(-hv.x, -hv.z)
+	c.flight = flight_time(up)
+	c.air = 0.0
+	c.turn = PI * 0.5 if closing < TUMBLE_FROM else -PI * 1.5
+	c.cork = clampf((closing - HARD_FROM) / HARD_FROM, 0.0, 1.0) * PI * 0.25 * (1.0 if lean >= 0.0 else -1.0)
+	c.bounce = closing >= TUMBLE_FROM
+	c.touched = false
+	c.bounced = false
+	c.pose = POSE_TUCK
+	c.r_basis = flight_basis(c.face, c.turn, c.cork, 0.0, c.flight)
 	c.bp = at
-	c.bv = flat_car * 0.5 + Vector3(bike_v.x, 0.0, bike_v.z) * 0.4 + away * 1.5 + Vector3(0.0, minf(1.0 + closing * 0.05, 2.5), 0.0)
+	var away := -side
+	c.bv = common + away * BIKE_SIDE_V + Vector3(0.0, minf(1.0 + closing * 0.05, 2.5), 0.0)
 	c.b_yaw = yaw
 	c.b_spin = (2.0 + closing * 0.15) * (1.0 if away.cross(Vector3(-sin(yaw), 0.0, -cos(yaw))).y > 0.0 else -1.0)
 	c.b_roll = 0.0
@@ -277,15 +341,45 @@ func _ground(x: float, z: float, near: float) -> float:
 	return near
 
 
-## How far below his centre the turned flying rider reaches (his lowest box corner).
-static func low_reach(bas: Basis) -> float:
+## How far below his pelvis the rider in `pose`, turned by `bas`, reaches (his lowest box corner).
+static func low_reach(bas: Basis, pose := POSE_STAR) -> float:
 	var most := 0.0
-	for b: Array in FLY_BOXES:
+	for b: Array in POSES[pose]:
 		var c: Vector3 = bas * (b[0] as Vector3)
 		var h: Vector3 = (b[1] as Vector3) * 0.5
 		var reach := absf(bas.x.y) * h.x + absf(bas.y.y) * h.y + absf(bas.z.y) * h.z - c.y
 		most = maxf(most, reach)
 	return most
+
+
+## The planned flight's length (s) for up speed `up`: from LAUNCH_Y down to LAND_Y on level ground.
+static func flight_time(up: float) -> float:
+	return (up + sqrt(up * up + 2.0 * FALL * (LAUNCH_Y - LAND_Y))) / FALL
+
+
+## The thrown rider's turn `air` s into a `flight` s flight: facing `face`, turned about his own across
+## axis to `turn` by TURN_DONE of the flight (a tumble opens fast, holds its spread pose a moment, then
+## tucks round onto his back; a quarter-turn just eases), with the corkscrew there and back.
+static func flight_basis(face: float, turn: float, cork: float, air: float, flight: float) -> Basis:
+	var u := clampf(air / (TURN_DONE * flight), 0.0, 1.0)
+	var p := smoothstep(0.0, 1.0, u)
+	if turn < 0.0:
+		if u < 0.37:
+			p = 0.28 * u / 0.37
+		elif u < 0.65:
+			p = 0.28 + 0.15 * (u - 0.37) / 0.28
+		else:
+			p = 0.43 + 0.57 * smoothstep(0.65, 1.0, u)
+	return Basis(Vector3.UP, face) * Basis(Vector3.RIGHT, turn * p) * Basis(Vector3.BACK, cork * sin(PI * u))
+
+
+## His pose `air` s into a `flight` s flight: tucked as he leaves the seat, spread at the top, tucked
+## again for the landing (the beats scale with the flight; the plan's reference flight is 1.01 s).
+static func flight_pose(air: float, flight: float) -> int:
+	var k := flight / 1.01
+	if air < 0.07 * k or air >= 0.55 * k:
+		return POSE_TUCK
+	return POSE_STAR
 
 
 func _seen(c: Crash) -> bool:
@@ -294,35 +388,44 @@ func _seen(c: Crash) -> bool:
 	return cam.is_position_in_frustum(c.rp) or cam.is_position_in_frustum(c.bp)
 
 
-## The rider: the flight and its tumble, the bounce, the slide on his back, then lying, sitting, up.
+## The rider: the planned flight, one bounce, the slide on his back, sitting up as it slows; stopped,
+## a hand to his helmet, then up facing the car's way back (his line).
 func _rider_step(c: Crash, dt: float) -> void:
 	if c.r_still >= 0.0:
 		c.r_still += dt
-		if not c.said and c.r_still >= LIE_T + SIT_T:
-			c.said = true
-			risen += 1
-			rider_up.emit(Vector3(c.rp.x, c.ground, c.rp.z), c.shape)
+		if c.r_still >= SIT_T and c.pose != POSE_UP:
+			c.pose = POSE_UP
+			c.r_basis = Basis(Vector3.UP, c.face + PI)
+			c.rp.y = c.ground + low_reach(c.r_basis, POSE_UP)
+			if not c.said:
+				c.said = true
+				risen += 1
+				rider_up.emit(Vector3(c.rp.x, c.ground, c.rp.z), c.shape)
 		return
 	var from := c.rp
 	if not c.r_down:
 		c.rv.y -= FALL * dt
-		c.r_basis = Basis(c.r_axis, c.r_rate * dt) * c.r_basis
+		c.air += dt
+		c.r_basis = flight_basis(c.face, c.turn, c.cork, c.air, c.flight)
+		if not c.bounced:
+			c.pose = flight_pose(c.air, c.flight)
 	c.rp += c.rv * dt
 	_wall(from, c.rp, c, true)
 	c.ground = _ground(c.rp.x, c.rp.z, c.ground)
 	if map != null and is_instance_valid(map) and map.has_method("in_water") and map.in_water(c.rp.x, c.rp.z, c.ground + 0.1):
 		c.t = LIFE + 1.0  # into the river: gone (no swimming rider)
 		return
-	# Contact by his lowest point as turned (a helmet or a boot), not his centre.
-	var lie := low_reach(c.r_basis)
-	if c.rp.y <= c.ground + lie:
+	# Contact by his lowest point as turned and posed (a shoulder, a boot), not his pelvis.
+	var lie := low_reach(c.r_basis, c.pose)
+	if not c.r_down and c.rp.y <= c.ground + lie:
 		c.rp.y = c.ground + lie
-		if not c.r_down and c.rv.y < -3.0:
-			# The bounce: up a little, slower along, the tumble slows.
-			c.rv.y = -c.rv.y * BOUNCE
-			c.rv.x *= 0.6
-			c.rv.z *= 0.6
-			c.r_rate *= 0.5
+		if not c.touched:
+			c.touched = true
+			c.rv.x *= KEEP_FIRST
+			c.rv.z *= KEEP_FIRST
+		if c.bounce and not c.bounced and c.air >= TURN_DONE * c.flight and c.rv.y < -3.0:
+			c.bounced = true
+			c.rv.y = BOUNCE_UP
 		else:
 			c.r_down = true
 			c.rv.y = 0.0
@@ -331,13 +434,17 @@ func _rider_step(c: Crash, dt: float) -> void:
 		var sp := maxf(hv.length() - RIDER_SLIP * dt, 0.0)
 		hv = hv.normalized() * sp if sp > 0.0 else Vector2.ZERO
 		c.rv = Vector3(hv.x, 0.0, hv.y)
-		# Settling onto his back, head first along the slide.
-		var lying := Basis(Vector3.UP, c.face) * Basis(Vector3.RIGHT, PI * 0.5)
-		c.r_basis = c.r_basis.slerp(lying, minf(1.0, dt * 8.0)).orthonormalized()
+		# On his back feet first along the slide, sitting up (facing on) once it slows.
+		var target := Basis(Vector3.UP, c.face) * Basis(Vector3.RIGHT, PI * 0.5)
+		c.pose = POSE_TUCK
+		if sp < SIT_SPEED:
+			target = Basis(Vector3.UP, c.face)
+			c.pose = POSE_SIT
+		c.r_basis = c.r_basis.slerp(target, minf(1.0, dt * 10.0)).orthonormalized()
 		if sp <= 0.0:
 			c.r_still = 0.0
-			c.r_basis = lying
-			c.rp.y = c.ground + low_reach(lying)
+			c.r_basis = target
+		c.rp.y = c.ground + low_reach(c.r_basis, c.pose)
 
 
 ## The bike: a short hop, the spin, onto its side, the slide.
@@ -399,17 +506,7 @@ func _put_bike(c: Crash, i: int) -> void:
 
 
 func _put_rider(c: Crash, i: int) -> void:
-	var pose := POSE_FLY
-	var bas := c.r_basis
-	var at := c.rp
-	if c.r_still >= LIE_T:
-		# Up from his back: sitting, then on his feet facing the car's way back (the fist).
-		bas = Basis(Vector3.UP, c.face + PI)
-		at = Vector3(c.rp.x, c.ground, c.rp.z)
-		pose = POSE_SIT
-		if c.r_still >= LIE_T + SIT_T:
-			pose = POSE_FIST if c.r_still < LIE_T + SIT_T + FIST_T else POSE_HIPS
-	put(_rider_buf, i, bas, at, c.paint if c.shape == SCIGACZ else SUIT[c.shape], pose)
+	put(_rider_buf, i, c.r_basis, c.rp, c.paint if c.shape == SCIGACZ else SUIT[c.shape], c.pose)
 
 
 ## One instance into `buf` at `i`: the basis's columns in the rows, its paint, its shape.
@@ -553,32 +650,15 @@ static func bike_mesh(rider := true) -> ArrayMesh:
 	return Models.family(out)
 
 
-## A thrown rider (his clothes the instance colour): spread out flying (his centre at the origin;
-## lying on his back it is the same shape turned), sitting up on the ground rubbing his helmet,
-## standing with a raised fist, standing hands on hips (both from the ground at y 0), facing -z.
+## A thrown rider (his clothes the instance colour), the four POSES about his pelvis, facing -z:
+## spread in the air, tucked (also lying on his back, turned), sitting with a hand to his helmet,
+## standing with a raised fist. 13 boxes, 156 triangles.
 static func rider_mesh() -> ArrayMesh:
 	var clothes := [Color.WHITE, Models.PAINT]
-	var parts := [COLOURS["legs"], COLOURS["legs"], COLOURS["boots"], COLOURS["boots"], clothes, COLOURS["sleeve"],
-			COLOURS["sleeve"], COLOURS["skin"], COLOURS["helmet"]]
-	var fly := [[Vector3(-0.2, -0.52, 0), Vector3(0.15, 0.82, 0.16)], [Vector3(0.2, -0.52, 0), Vector3(0.15, 0.82, 0.16)],
-			[Vector3(-0.26, -0.98, -0.04), Vector3(0.13, 0.12, 0.24)], [Vector3(0.26, -0.98, -0.04), Vector3(0.13, 0.12, 0.24)],
-			[Vector3(0, 0.05, 0), Vector3(0.42, 0.58, 0.26)], [Vector3(-0.46, 0.26, 0), Vector3(0.52, 0.11, 0.12)],
-			[Vector3(0.46, 0.26, 0), Vector3(0.52, 0.11, 0.12)], [Vector3(0, 0.48, 0), Vector3(0.22, 0.22, 0.22)],
-			[Vector3(0, 0.55, 0.01), Vector3(0.28, 0.2, 0.3)]]
-	var sit := [[Vector3(-0.12, 0.09, -0.3), Vector3(0.14, 0.14, 0.52)], [Vector3(0.12, 0.09, -0.3), Vector3(0.14, 0.14, 0.52)],
-			[Vector3(-0.12, 0.12, -0.6), Vector3(0.12, 0.18, 0.12)], [Vector3(0.12, 0.12, -0.6), Vector3(0.12, 0.18, 0.12)],
-			[Vector3(0, 0.44, 0.04), Vector3(0.42, 0.56, 0.26)], [Vector3(-0.28, 0.26, 0.22), Vector3(0.1, 0.46, 0.1)],
-			[Vector3(0.18, 0.86, -0.08), Vector3(0.1, 0.1, 0.34)], [Vector3(0, 0.88, 0.03), Vector3(0.22, 0.22, 0.22)],
-			[Vector3(0, 0.95, 0.04), Vector3(0.28, 0.2, 0.3)]]
-	var legs := [[Vector3(-0.11, 0.47, 0), Vector3(0.15, 0.86, 0.17)], [Vector3(0.11, 0.47, 0), Vector3(0.15, 0.86, 0.17)],
-			[Vector3(-0.11, 0.06, -0.04), Vector3(0.13, 0.12, 0.24)], [Vector3(0.11, 0.06, -0.04), Vector3(0.13, 0.12, 0.24)],
-			[Vector3(0, 1.18, 0), Vector3(0.44, 0.58, 0.27)]]
-	var fist := legs + [[Vector3(-0.29, 1.12, 0), Vector3(0.11, 0.56, 0.13)], [Vector3(0.3, 1.7, -0.02), Vector3(0.12, 0.62, 0.13)],
-			[Vector3(0, 1.6, 0), Vector3(0.22, 0.22, 0.22)], [Vector3(0, 1.68, 0.01), Vector3(0.28, 0.2, 0.3)]]
-	var hips := legs + [[Vector3(-0.31, 1.12, 0.02), Vector3(0.12, 0.32, 0.13)], [Vector3(0.31, 1.12, 0.02), Vector3(0.12, 0.32, 0.13)],
-			[Vector3(0, 1.6, 0), Vector3(0.22, 0.22, 0.22)], [Vector3(0, 1.68, 0.01), Vector3(0.28, 0.2, 0.3)]]
+	var parts := [COLOURS["legs"], COLOURS["legs"], COLOURS["legs"], COLOURS["legs"], COLOURS["boots"], COLOURS["boots"],
+			clothes, COLOURS["skin"], COLOURS["helmet"], COLOURS["sleeve"], COLOURS["sleeve"], COLOURS["sleeve"], COLOURS["sleeve"]]
 	var out: Array = []
-	for pose: Array in [fly, sit, fist, hips]:
+	for pose: Array in POSES:
 		var s := Models.Shape.new()
 		for k in parts.size():
 			s.box(pose[k][0], pose[k][1], Models.fin(parts[k][0], parts[k][1]), true)

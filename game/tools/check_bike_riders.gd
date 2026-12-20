@@ -49,6 +49,8 @@ var problems: Array[String] = []
 var verbose := false
 var _hits: Array = []
 var _ups: Array = []
+## The throw matrix's line for the OK print.
+var _matrix := ""
 
 
 func _initialize() -> void:
@@ -123,10 +125,11 @@ func _run() -> void:
 	_expect(bodied == 0, "3: a bike got a body %d times (the car would stop dead on it)" % bodied)
 	_check_hit(traffic)
 	_check_throw(traffic)
+	_check_throw_matrix(traffic)
 	await _check_wall(traffic)
 	if problems.is_empty():
-		print("check_bike_riders: OK (%d bikes at once, %d kinds, hit kept %.2f, throws %d)" % [most, shapes.size(),
-				float(_hits[0][2]) if not _hits.is_empty() else 0.0, traffic.bikes.thrown])
+		print("check_bike_riders: OK (%d bikes at once, %d kinds, hit kept %.2f, throws %d; matrix %s)" % [most, shapes.size(),
+				float(_hits[0][2]) if not _hits.is_empty() else 0.0, traffic.bikes.thrown, _matrix])
 		quit(0)
 	else:
 		for p in problems:
@@ -295,6 +298,73 @@ func _hit_case(traffic: Traffic, _d, was: Vector3, now: Vector3, yaw: float, vel
 	traffic.call("_bike_hits")
 
 
+## The lowest corner of the rider's boxes as drawn (every corner turned: not low_reach's own sum).
+static func lowest_corner(c: BikeRiders.Crash) -> float:
+	var low := INF
+	for b: Array in BikeRiders.POSES[c.pose]:
+		var centre: Vector3 = b[0]
+		var h: Vector3 = (b[1] as Vector3) * 0.5
+		for k in 8:
+			var corner := centre + Vector3(h.x if k & 1 else -h.x, h.y if k & 2 else -h.y, h.z if k & 4 else -h.z)
+			low = minf(low, (c.r_basis * corner).y + c.rp.y)
+	return low
+
+
+## 5: every kind at closing speeds 2.5-40 m/s from either side and at 30, 60 and 120 steps a second
+## (and an uneven one): one rise each, never a corner under the road, a tumble lands on the back
+## (chest up, not the helmet first), at most one bounce, all over and finite.
+func _check_throw_matrix(traffic: Traffic) -> void:
+	var bikes: BikeRiders = traffic.bikes
+	bikes.rays = false
+	var cases := 0
+	var worst := INF
+	for shape in BikeRiders.TAGS.size():
+		for closing: float in [2.5, 5.0, 12.0, 20.0, 40.0]:
+			for rate: float in [30.0, 60.0, 120.0, 0.0]:
+				for c0 in bikes.crashes:
+					c0.on = false
+				_ups.clear()
+				var side := 1.0 if (cases % 2) == 0 else -1.0
+				var at := Vector3(0.0, 1.0, 0.0)
+				bikes.throw(shape, Color.WHITE, at, 0.0, Vector3(0, 0, -8), Vector3(side * 0.3 * closing, 0, -8.0 - closing), at + Vector3(side * 1.2, 0, 2.5), closing)
+				var c: BikeRiders.Crash = null
+				for k in bikes.crashes:
+					if k.on:
+						c = k
+				var t := 0.0
+				var f := 0
+				var bounces := 0
+				var was_bounced := false
+				var first_touch := true
+				var label := "%s at %.1f m/s, %s Hz" % [BikeRiders.TAGS[shape], closing, str(rate) if rate > 0.0 else "uneven"]
+				while c.on and t < BikeRiders.LIFE + 1.0:
+					var dt: float = 1.0 / rate if rate > 0.0 else [1.0 / 60.0, 1.0 / 24.0, 1.0 / 90.0][f % 3]
+					bikes.step(dt)
+					t += dt
+					f += 1
+					if not (c.rp.is_finite() and c.r_basis.is_finite()):
+						problems.append("5: %s: the rider went non-finite" % label)
+						break
+					if c.r_still < 0.0:
+						worst = minf(worst, lowest_corner(c) - c.ground)
+						if lowest_corner(c) < c.ground - 0.02:
+							problems.append("5: %s: a corner %.2f m under the road at %.2f s" % [label, c.ground - lowest_corner(c), t])
+							break
+					if c.bounced and not was_bounced:
+						bounces += 1
+					was_bounced = c.bounced
+					if c.touched and first_touch:
+						first_touch = false
+						if closing >= BikeRiders.TUMBLE_FROM:
+							var chest := (c.r_basis * Vector3.FORWARD).y
+							_expect(chest > 0.6, "5: %s: lands chest %.2f up (want on his back)" % [label, chest])
+				_expect(_ups.size() == 1, "5: %s: rose %d times" % [label, _ups.size()])
+				_expect(bounces <= 1, "5: %s: %d bounces" % [label, bounces])
+				_expect(not c.on, "5: %s: still on after %.0f s" % [label, t])
+				cases += 1
+	_matrix = "%d throws, lowest corner %.2f m over the road" % [cases, worst]
+
+
 ## 5: one throw on open ground, stepped to its end.
 func _check_throw(traffic: Traffic) -> void:
 	var bikes: BikeRiders = traffic.bikes
@@ -319,7 +389,7 @@ func _check_throw(traffic: Traffic) -> void:
 		bikes.step(1.0 / 60.0)
 		t += 1.0 / 60.0
 		top = maxf(top, c.rp.y - at.y)
-		if c.r_still < 0.0 and c.rp.y - BikeRiders.low_reach(c.r_basis) < c.ground - 0.02:
+		if c.r_still < 0.0 and c.rp.y - BikeRiders.low_reach(c.r_basis, c.pose) < c.ground - 0.02:
 			under += 1
 		if landed < 0.0 and c.r_still >= 0.0:
 			landed = t
@@ -329,6 +399,10 @@ func _check_throw(traffic: Traffic) -> void:
 	_expect(flown > 4.0 and flown < 35.0, "5: the rider ended %.1f m away" % flown)
 	_expect(under == 0, "5: a part of the tumbling rider was under the road %d frames" % under)
 	_expect(_ups.size() == 1, "5: the rider rose %d times" % _ups.size())
+	# The plan's reference hit (Astra 20 Dec, 4.1): a top of 2.1-2.7 m, at rest by 2.1 s, 10-19 m on.
+	_expect(top >= 2.1 and top <= 2.7, "5: the reference throw's top %.2f m (want 2.1-2.7)" % top)
+	_expect(landed <= 2.1, "5: the reference rider at rest only after %.2f s (want 2.1)" % landed)
+	_expect(flown >= 10.0 and flown <= 19.0, "5: the reference rider ended %.1f m away (want 10-19)" % flown)
 	_expect(absf(absf(c.b_roll) - 1.42) < 0.05, "5: the bike did not end on its side (roll %.2f)" % c.b_roll)
 	_expect(not c.on, "5: the crash was still on after %.0f s" % t)
 	if verbose:
@@ -346,7 +420,7 @@ func _check_throw(traffic: Traffic) -> void:
 	for f in 60 * 3:
 		bikes.step(1.0 / 60.0)
 		off = maxf(off, absf(s.bp.y - s.bp.x * 0.1))
-	var lie := absf(s.rp.y - BikeRiders.low_reach(s.r_basis) - s.rp.x * 0.1)
+	var lie := absf(s.rp.y - BikeRiders.low_reach(s.r_basis, s.pose) - s.rp.x * 0.1)
 	_expect(off < 0.05, "5: on a slope the bike left the road by %.2f m" % off)
 	_expect(s.r_still < 0.0 or lie < 0.05, "5: on a slope the rider lies %.2f m off the road" % lie)
 	bikes.map = null
