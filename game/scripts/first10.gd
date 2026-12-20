@@ -2456,14 +2456,14 @@ func _script(f: Dictionary) -> void:
 		# the recording broke (a silent pass otherwise).
 		if garage != null and not fired.has("garage") and not due_at.has("garage") \
 				and not "garage" in f.get("steps", []) and not garage.recommendation().is_empty():
-			bad.append("garage sells a car at the verdict (%d zł) but the guide never made it due" % int(wallet.zl))
+			bad.append("garage sells a car at the verdict (%d PLN) but the guide never made it due" % int(wallet.zl))
 		for b in bad:
 			push_error("first10: %s" % b)
 		var parts := PackedStringArray()
 		for id: String in BEATS:
 			parts.append("%s %s %.0f" % [id, how.get(id, "-"), float(fired.get(id, -1.0))])
 		for id: String in DUE_ON:
-			parts.append("%s due %.0f%s" % [id, float(due_at.get(id, -1.0)), "" if wallet == null else " (%d zł)" % int(wallet.zl)])
+			parts.append("%s due %.0f%s" % [id, float(due_at.get(id, -1.0)), "" if wallet == null else " (%d PLN)" % int(wallet.zl)])
 		if bad.is_empty():
 			print("first10: OK (%s)" % ", ".join(parts))
 		else:
