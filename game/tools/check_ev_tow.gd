@@ -897,7 +897,7 @@ func _check_airborne_handoff(world: Node3D, map: Node3D, bank: Wallet) -> void:
 	padel.flying = _flying
 	_carry_home()
 	_ok(_is(EvTow.Stage.RESULT) and _flying and _hud.card_is(_tow)
-			and _hud.buttons == 2 and "PLAY" in _hud.button_words[0],
+			and _hud.buttons == 3 and "PLAY" in _hud.button_words[0] and "ALL QUESTS" in _hud.button_words[2],
 			"the airborne tow result offers PLAY for DESKA")
 	game.car.in_water = true
 	_ok(not game.stories.playable("padel", _tow), "airborne PLAY still waits for the car's water tow")
@@ -905,6 +905,7 @@ func _check_airborne_handoff(world: Node3D, map: Node3D, bank: Wallet) -> void:
 	var shown := _hud.shown
 	_hud.press(0)
 	await process_frame
+	# F 2026-12-20: in flight DESKA's call can't ring, so PLAY still starts it straight (story_quests.gd `_handoff`).
 	_ok(_tow.idle() and game.flying and padel.padel_busy() and padel.stage == TrendJob.Stage.DELIVER
 			and padel.run_story == "padel" and _director.targeted(true) == padel
 			and _hud.shown == shown and not game.stories.owes(),

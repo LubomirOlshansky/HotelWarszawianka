@@ -3103,6 +3103,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.free_now = func() -> bool: return _free_block(true, true) == ""  # Walk-ups allow a ringing rescue and the opening guide.
 	stories.why_blocked = _free_block.bind(true, true)
 	stories.skip_to = _story_skip_to
+	stories.open_quests = func(id: String) -> void: (func() -> void: phone._open_quests(id)).call_deferred()
 	stories.wallet = wallet
 	if jobs != null: jobs.story_line = stories.receipt_line.bind(jobs)
 	if rides != null: rides.story_line = stories.receipt_line.bind(rides)
