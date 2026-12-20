@@ -70,7 +70,7 @@ func _initialize() -> void:
 			if got != exp:
 				ok = false
 				print("mode %s%s: speaks %s, want %s  <-- wrong loops" % [m, " (heli)" if heli else "", got, exp])
-	for line in _door() + _scene_hold() + _drive_feel():
+	for line in _door() + _scene_hold() + _drive_feel() + _traffic_brake():
 		ok = false
 		print("  PROBLEM: " + line)
 	if _court != null:
@@ -78,6 +78,34 @@ func _initialize() -> void:
 	await process_frame
 	print("sfx: %d files, %s" % [names.size(), "OK" if ok else "PROBLEM"])
 	quit(0 if ok else 1)
+
+
+func _traffic_brake() -> Array[String]:
+	var out: Array[String] = []
+	var sfx := Sfx.new()
+	root.add_child(sfx)
+	sfx.setup({})
+	var name := "traffic_brake_short"
+	var stream: AudioStreamWAV = sfx._streams[name]
+	if stream == null or stream.get_length() < 0.18 or stream.get_length() > 0.30 \
+			or stream.loop_mode != AudioStreamWAV.LOOP_DISABLED or Sfx.SHOTS[name] != -20.0 \
+			or Sfx.rule_of(name)[1] != 1:
+		out.append("traffic skid: expected one 0.18–0.30 s one-shot at -20 dB")
+	sfx._silent = false  # Exercise the shared positional voices with the dummy driver.
+	if sfx.try_traffic_brake(Vector3(0.0, 6.0, 0.0)) or not sfx.try_traffic_brake(Vector3.ZERO):
+		out.append("traffic skid: a different deck played or spent the shared cooldown")
+	sfx._t += 2.99
+	if sfx.try_traffic_brake(Vector3(3.0, 0.0, 0.0)):
+		out.append("traffic skid: another driver bypassed the shared cooldown")
+	sfx._t += 0.02
+	if sfx.try_traffic_brake(Vector3(3.0, 0.0, 0.0)):
+		out.append("traffic skid: overlapping positional voices bypassed the one-voice cap")
+	for voice in sfx._pool3:
+		voice.stop()
+	if not sfx.try_traffic_brake(Vector3(3.0, 0.0, 0.0)):
+		out.append("traffic skid: the shared cooldown lasted more than three seconds")
+	sfx.free()
+	return out
 
 
 ## Fix 4: each world bus's level (dB) as the mixer sets it, less its own and the player's.

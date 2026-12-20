@@ -2,6 +2,7 @@ extends RefCounted
 ## T0, owned by the debug harness. Sample occupancy at 2 Hz and count discrete events at source.
 
 const Traffic := preload("res://scripts/traffic.gd")
+const Manners := preload("res://scripts/traffic_manners.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Trams := preload("res://scripts/trams.gd")
@@ -29,6 +30,9 @@ var _box_changes := 0
 var _horns := 0
 var _horns_by_reason: Dictionary[int, Vector3i] = {}
 var _walkers_on_road := 0
+var _brake_samples := 0
+var _hard_brakes := 0
+var _hard_braking: Dictionary[Traffic.Driver, int] = {}
 
 
 func _init(traffic: Traffic, walkers: Pedestrians = null, trams: Trams = null) -> void:
@@ -76,6 +80,23 @@ func horn(at: Vector3, reason: int, admitted: bool, played: bool) -> void:
 	_horns_by_reason[reason] = counts + Vector3i(1, int(admitted), int(played))
 
 
+## Count the onset of braking harder than 7.5 m/s² above 9 m/s, including by IDM.
+## A car braking down below 9 m/s stays in the same episode until it eases off.
+func brake(d: Traffic.Driver, speed_before: float) -> void:
+	if d.accel_now >= Manners.HARD_BRAKE or not _brake_visible(d):
+		_hard_braking.erase(d)
+	elif speed_before > Manners.SKID_SPEED and _hard_braking.get(d, -1) != d.generation:
+		_hard_braking[d] = d.generation
+		_hard_brakes += 1
+
+
+func _brake_visible(d: Traffic.Driver) -> bool:
+	return d.manner_profile and not d.parked and d.clip > 0.0 and _traffic.player_on_road \
+			and d.pos.distance_squared_to(_traffic.player_pos) <= Manners.VIEW_RANGE_SQ \
+			and absf(d.pos.y - _traffic.player_pos.y) <= Traffic.BODY_LEVEL_GAP \
+			and _traffic.on_screen(d.pos, d.size.y)
+
+
 func _town(d: Traffic.Driver) -> bool:
 	return d.kind <= Traffic.Kind.VAN and not d.parked and d.clip > 0.0 \
 			and _traffic._town_car(d, Traffic.racing_mode(d))
@@ -88,6 +109,8 @@ func _in_view(at: Vector3, height: float) -> bool:
 func _sample() -> void:
 	var graph := _traffic.graph
 	for d in _traffic.drivers():
+		if _traffic._race_traffic_owner == null and _brake_visible(d):
+			_brake_samples += 1
 		if not _town(d) or not _in_view(d.pos, d.size.y):
 			continue
 		_seen[d.generation] = true
@@ -125,6 +148,7 @@ func _emit_window(seconds: float) -> void:
 	_speed.sort()
 	var n := _speed.size()
 	var car_minutes := n * SAMPLE_SECONDS / 60.0
+	var brake_minutes := _brake_samples * SAMPLE_SECONDS / 60.0
 	var samples := _samples - (_window - 1) * roundi(WINDOW_SECONDS / SAMPLE_SECONDS)
 	var horns := {}
 	for reason: int in Sfx.HornReason.values():
@@ -140,6 +164,8 @@ func _emit_window(seconds: float) -> void:
 		"minute": _window, "seconds": seconds, "samples": samples,
 		"moving_seconds": _moving,
 		"town_cars_seen": _seen.size(), "car_minutes": car_minutes, "speed_samples": n,
+		"brake_car_minutes": brake_minutes, "hard_brakes": _hard_brakes,
+		"hard_brakes_per_car_minute": _hard_brakes / brake_minutes if brake_minutes > 0.0 else null,
 		"speed_ratio": {"p10": _percentile(0.1), "p50": _percentile(0.5), "p90": _percentile(0.9)},
 		"lane_changes": _lane_changes, "siren_lane_changes": _siren_lane_changes,
 		"lane_changes_per_car_minute": (_lane_changes + _siren_lane_changes) / car_minutes if n > 0 else null,
@@ -158,6 +184,8 @@ func _emit_window(seconds: float) -> void:
 	_speed.clear()
 	_seen.clear()
 	_stopped.clear()
+	_brake_samples = 0
+	_hard_brakes = 0
 	_held_trams.clear()
 	_lane_changes = 0
 	_siren_lane_changes = 0

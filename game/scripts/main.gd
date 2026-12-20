@@ -2168,6 +2168,7 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 	if trams != null:
 		trams.bell.connect(sfx.tram_bell)
 	if traffic != null:
+		traffic.hard_braked.connect(sfx.try_traffic_brake)
 		traffic.blocked_by_player.connect(func(d: Traffic.Driver) -> void:
 			if d.obstruction_reason == TrafficManners.Obstruction.PLAYER:
 				sfx.try_traffic_horn(d.pos, d.temperament == TrafficManners.Temperament.IMPATIENT,
@@ -6117,6 +6118,7 @@ func _feed_life(pos: Vector3) -> void:
 	var ground: Vector3 = car.global_position if not flying else Vector3(pos.x, map.ground_height(pos.x, pos.z), pos.z)
 	traffic.player_pos = ground
 	traffic.player_vel = car.vel if not flying else Vector3.ZERO
+	traffic.player_yaw = car.rotation.y
 	# Astra bug hunt 2026-12-07 B-20: the car proxy follows the boat under bridges.
 	var on_road := not flying and (boat_race == null or not boat_race.boating())
 	traffic.player_on_road = on_road

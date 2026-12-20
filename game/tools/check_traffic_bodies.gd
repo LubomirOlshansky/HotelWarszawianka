@@ -168,8 +168,9 @@ func _run() -> void:
 	await _check_census(g, map, cam)
 	# The level cases need real ramp, deck and terrain heights: the sector split (verify step
 	# trafficlevels, CI group smoke). The quick tier has only centrum.json.
-	if ResourceLoader.exists("res://map/index.res"):
-		await _check_map_clearance(data, cam)
+	var runtime_levels := "--runtime-levels" in OS.get_cmdline_user_args()
+	if runtime_levels or ResourceLoader.exists("res://map/index.res"):
+		await _check_map_clearance(cam, runtime_levels)
 	else:
 		print("traffic bodies: level cases skipped (no game/map/index.res; step trafficlevels runs them)")
 	if verbose:
@@ -333,6 +334,18 @@ func _check_census(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 	for i in 6 * 60:
 		traffic._process(1.0 / 60.0)
 		census.advance(1.0 / 60.0)
+	d.manner_profile = true
+	traffic.player_on_road = true
+	traffic.player_pos = d.pos
+	_edge_view(traffic, d.pos)
+	d.accel_now = -8.0
+	census.brake(d, 12.0)
+	census.brake(d, 11.0)
+	d.accel_now = 0.0
+	census.brake(d, 10.0)
+	d.accel_now = -8.0
+	census.brake(d, 9.0)
+	census.advance(TrafficCensus.SAMPLE_SECONDS)
 	census.finish()
 	if rows.size() != 1 or rows[0]["samples"] <= 0 or rows[0]["speed_samples"] <= 0 or rows[0]["town_cars_seen"] <= 0:
 		problems.append("traffic census: a short seeded window produced no car data")
@@ -340,6 +353,9 @@ func _check_census(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		var row := rows[0]
 		if row["lane_changes"] != expected:
 			problems.append("traffic census: counted %d lane changes, observed %d commits" % [row["lane_changes"], expected])
+		if row["hard_brakes"] != 1 or row["brake_car_minutes"] <= 0.0 \
+				or not is_equal_approx(row["hard_brakes_per_car_minute"], 1.0 / row["brake_car_minutes"]):
+			problems.append("traffic census: the hard-brake episode or exposure was counted incorrectly")
 		var horns: Dictionary = row["horns_by_reason"]
 		if horns["npc_stall"] != {"requested": 2, "admitted": 1, "played": 0} \
 				or horns["bump"] != {"requested": 1, "admitted": 1, "played": 1}:
@@ -492,12 +508,25 @@ func _check_avoidance_reset(traffic: Traffic) -> void:
 	d.indicator = Traffic.Indicator.HAZARDS
 	d.brake_lamp = true
 	d.flash = true
+	d.hazard_ttc = 0.9
+	d.hazard_generation = 37
+	d.hazard_until = 2.0
+	d.brake_lamp_hold = 0.25
+	d.brake_pitch = deg_to_rad(2.4)
+	d.hard_brake_active = true
+	d.skid_ready_at = 8.0
+	d.hazard_lamp_until = 2.5
+	d.nervous_stop_until = 3.0
 	traffic.remove(d)
 	var reused := traffic.add_police(0, 0, traffic.graph.e_s0[0])
 	if reused != d or reused.squeeze != 0.0 or reused.pass_t != 0.0 or reused.cross_ignore != 0.0 or reused.cross_wait != 0.0:
 		problems.append("CH-10: a reused driver kept its avoidance timers")
 	if reused.indicator != Traffic.Indicator.OFF or reused.brake_lamp or reused.flash or reused._lamp_bits != 0:
 		problems.append("a reused driver kept its lamp requests")
+	if reused.hazard_ttc != INF or reused.hazard_generation != -1 or reused.hazard_until != 0.0 \
+			or reused.brake_lamp_hold != 0.0 or reused.brake_pitch != 0.0 or reused.hard_brake_active \
+			or reused.skid_ready_at != 0.0 or reused.hazard_lamp_until != 0.0 or reused.nervous_stop_until != 0.0:
+		problems.append("a reused driver kept its brake or bump state")
 	traffic.remove(reused)
 
 
@@ -1513,6 +1542,8 @@ func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 				"lw": 3.2, "o": 1.6, "v": 13.9, "s0": 1.0, "s1": 199.0},
 			{"a": 1, "b": 2, "p": [200.0, 0.0, 400.0, 0.0], "k": "primary", "n": 2,
 				"lw": 3.2, "o": 1.6, "v": 13.9, "s0": 1.0, "s1": 199.0},
+			{"a": 1, "b": 0, "p": [200.0, 0.0, 0.0, 0.0], "k": "primary", "n": 1,
+				"lw": 3.2, "o": 1.6, "v": 13.9, "s0": 1.0, "s1": 199.0},
 		]}
 	var g := LaneGraph.new(data, map)
 	var traffic := Traffic.new()
@@ -1530,6 +1561,12 @@ func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 	_check_manner_spawn(traffic)
 	_check_manner_episodes(traffic)
 	_check_horn_causes(traffic)
+	_check_predictive_brake(traffic)
+	_check_brake_contacts(traffic)
+	_check_crossing_budget(traffic)
+	_check_skid_cooldown(traffic)
+	_check_bump_recovery(traffic)
+	_check_junction_sweep(traffic)
 	_check_tram_crossing(traffic, car)
 	_check_moving_tram(traffic, car)
 	_check_player_level(traffic, car)
@@ -1793,6 +1830,373 @@ func _manner_frames(traffic: Traffic, d: Traffic.Driver, frames: int) -> void:
 		traffic._drive(d, 1.0 / 60.0)
 
 
+## A pooled car with the town policy and repeatable pull on the straight fixture.
+func _brake_driver(traffic: Traffic, s: float, lane := 0, edge := 0) -> Traffic.Driver:
+	var d := traffic.add_car(edge, lane, s, 0, Color.WHITE)
+	d.manner_profile = true
+	d.manner_headway = 1.12
+	d.visible = true
+	return d
+
+
+func _step_brake(traffic: Traffic, d: Traffic.Driver, dt: float) -> void:
+	traffic.graph.clock += dt
+	if traffic._race_traffic_owner == null and traffic.player_on_road:
+		Manners.look_crossings(traffic)
+	traffic._drive(d, dt)
+
+
+## Put the player's across-the-road rectangle at the requested future overlap.
+func _brake_crossing(traffic: Traffic, d: Traffic.Driver, ttc: float, speed: float, y := 0.0) -> void:
+	traffic.player_on_road = true
+	traffic.player_yaw = 0.0
+	traffic.player_vel = Vector3(0.0, 0.0, -speed)
+	var nose_gap := ttc * d.v + (d.length + Traffic.PLAYER_WIDE) * 0.5
+	traffic.player_pos = d.pos + Vector3(nose_gap, y, ttc * speed + 0.15)
+
+
+func _check_predictive_brake(traffic: Traffic) -> void:
+	var g := traffic.graph
+	var clock_was := g.clock
+	for dt: float in [1.0 / 60.0, 1.0 / 30.0, 0.12]:
+		var d := _brake_driver(traffic, 140.0)
+		for ttc: float in [1.5, 1.1, 0.9, 2.25]:
+			traffic.teleport(d, 0, 0, 140.0)
+			d.visible = true
+			d.v = 13.0
+			_brake_crossing(traffic, d, ttc, 5.0)
+			_step_brake(traffic, d, dt)
+			var want := -8.0 if ttc < 1.2 else -5.0 if ttc <= 2.0 else 0.0
+			if (want == 0.0 and (d.hazard_ttc < INF or d.accel_now < -0.01 or d.brake_lamp)) \
+					or (want != 0.0 and (absf(d.accel_now - want) > 0.05 or not d.brake_lamp \
+					or absf(d.hazard_ttc - ttc) > 0.03 or d.brake_pitch <= 0.0)):
+				problems.append("predictive %.2fs at %.3fs step: TTC %.2f, acceleration %.2f, lamp %s" % [
+						ttc, dt, d.hazard_ttc, d.accel_now, d.brake_lamp])
+		traffic.teleport(d, 0, 0, 140.0)
+		d.visible = true
+		d.v = 13.0
+		_brake_crossing(traffic, d, 0.9, 5.0)
+		_step_brake(traffic, d, dt)
+		traffic.player_vel = Vector3.ZERO
+		traffic.player_pos.z += 20.0
+		_step_brake(traffic, d, dt)
+		if d.hazard_ttc >= INF or d.accel_now > -7.9:
+			problems.append("predictive: an established hazard did not survive a brief clear look")
+		# Hold expires before the lamp hold. Dip follows actual deceleration, then returns to zero.
+		var peak := rad_to_deg(d.brake_pitch)
+		var lamp_held := false
+		for i in ceili(0.9 / dt):
+			_step_brake(traffic, d, dt)
+			peak = maxf(peak, rad_to_deg(d.brake_pitch))
+			lamp_held = lamp_held or (d.hazard_ttc == INF and d.accel_now > -2.0 and d.brake_lamp)
+		if peak < 2.0 or peak > 2.41 or not lamp_held or d.brake_lamp or d.brake_pitch != 0.0:
+			problems.append("predictive: peak pitch %.2f°, lamp hold %s or recovery failed" % [peak, lamp_held])
+		traffic.teleport(d, 0, 0, 140.0)
+		d.visible = true
+		d.v = 13.0
+		_brake_crossing(traffic, d, 2.01, 5.0)
+		var response := INF
+		for i in ceili(0.25 / dt):
+			_step_brake(traffic, d, dt)
+			if d.hazard_ttc < INF:
+				# The first update is the look with TTC still above the horizon.
+				response = i * dt
+				break
+			traffic.player_pos += traffic.player_vel * dt
+		if response < dt or response > 0.15:
+			problems.append("predictive: entering the horizon after a clear look took %.3f s" % response)
+		traffic.remove(d)
+
+	var follower := _brake_driver(traffic, 140.0)
+	var leader := _brake_driver(traffic, 166.0)
+	traffic.player_pos = follower.pos + Vector3(0.0, 0.0, -20.0)
+	traffic.player_vel = Vector3.ZERO
+	follower.v = 13.0
+	_step_brake(traffic, follower, 1.0 / 60.0)
+	if follower.hazard_generation != leader.generation or follower.accel_now > -5.0:
+		problems.append("predictive: a stationary leader 26 m ahead did not bind")
+	traffic.teleport(follower, 0, 0, 140.0)
+	follower.visible = true
+	traffic.teleport(leader, 0, 0, follower.s + 20.0 + (leader.length + follower.length) * 0.5)
+	follower.v = 13.0
+	leader.v = 12.0
+	_step_brake(traffic, follower, 1.0 / 60.0)
+	if follower.hazard_ttc < INF:
+		problems.append("predictive: matched following speed caused a false trigger")
+	leader.v = 2.5
+	_step_brake(traffic, follower, 1.0 / 60.0)
+	if follower.hazard_ttc > 2.0 or follower.accel_now > -5.0:
+		problems.append("predictive: a slowing leader did not bind after its speed changed")
+	traffic.remove(leader)
+
+	for intruding: bool in [false, true]:
+		traffic.teleport(follower, 0, 0, 140.0)
+		follower.visible = true
+		follower.v = 13.0
+		leader = _brake_driver(traffic, 33.0, 0, 2)
+		leader.v = 7.0
+		if intruding:
+			leader.off = -follower.off
+			leader.off_target = leader.off
+			traffic._place(leader)
+		_step_brake(traffic, follower, 1.0 / 60.0)
+		if (follower.hazard_generation == leader.generation) != intruding:
+			problems.append("predictive: oncoming traffic with corridor entry %s had the wrong result" % intruding)
+		traffic.remove(leader)
+
+	traffic.teleport(follower, 0, 0, 140.0)
+	follower.visible = true
+	follower.v = 13.0
+	leader = _brake_driver(traffic, 140.0 + 13.0 * 1.5 + follower.length, 1)
+	_step_brake(traffic, follower, 1.0 / 60.0)
+	traffic._change_lane_to(leader, 0)
+	_step_brake(traffic, follower, 1.0 / 60.0)
+	if follower.hazard_generation != leader.generation or follower.accel_now > -5.0:
+		problems.append("predictive: a committed adjacent car was missed while moving across")
+	for i in 120:
+		traffic._drive(leader, 1.0 / 60.0)
+		_step_brake(traffic, follower, 1.0 / 60.0)
+		var rel := Vector2(leader.pos.x - follower.pos.x, leader.pos.z - follower.pos.z)
+		if traffic._boxes_overlap(follower, leader, rel):
+			problems.append("predictive: the two town bodies overlapped during a committed lane change")
+			break
+	traffic.remove(leader)
+
+	traffic.teleport(follower, 0, 0, 140.0)
+	follower.visible = true
+	follower.v = 8.0
+	leader = _brake_driver(traffic, 160.0)
+	leader.manner_stop_reason = Manners.Stop.CONTROL
+	_step_brake(traffic, follower, 1.0 / 60.0)
+	if follower.hazard_ttc < INF:
+		problems.append("predictive: a controlled stationary queue with room to brake caused a TTC intervention")
+	traffic.remove(leader)
+
+	traffic.teleport(follower, 0, 0, 140.0)
+	follower.visible = true
+	follower.v = 13.0
+	# At x overlap the player has already left the road. The broad phase still sees it.
+	_brake_crossing(traffic, follower, 1.5, 4.0)
+	traffic.player_pos.z = follower.pos.z + 4.0
+	traffic.player_vel.z = -12.0
+	_step_brake(traffic, follower, 1.0 / 60.0)
+	if follower.hazard_ttc < INF or follower.accel_now < -0.01:
+		problems.append("predictive: crossing paths at different times caused braking")
+
+	var race := RefCounted.new()
+	traffic.use_race_traffic(race, true)
+	traffic.teleport(follower, 0, 0, 140.0)
+	follower.visible = true
+	follower.v = 13.0
+	_brake_crossing(traffic, follower, 0.9, 5.0)
+	_step_brake(traffic, follower, 1.0 / 60.0)
+	if follower.hazard_ttc < INF or follower.brake_lamp or follower.brake_pitch != 0.0 or follower.accel_now < -0.01:
+		problems.append("predictive: race-owned town traffic inherited the new braking")
+	traffic.use_race_traffic(race, false)
+
+	traffic.teleport(follower, 0, 0, 172.0)
+	follower.visible = true
+	traffic.player_pos = follower.pos + Vector3(0.0, 0.0, -12.0)
+	traffic.player_vel = Vector3.ZERO
+	g.ctrl_groups.append(2)
+	g.ctrl_offset.append(0.0)
+	g.e_stops[0] = PackedFloat32Array([follower.s + follower.length * 0.5 + 1.2, 0.0, 0.0])
+	g.clock = LaneGraph.GREEN_TIME + LaneGraph.AMBER_TIME + 0.5
+	leader = _brake_driver(traffic, 175.0, 1)
+	leader.v = 8.0
+	_step_brake(traffic, follower, 1.0 / 60.0)
+	if not follower.brake_lamp or follower.hazard_ttc < INF or follower.brake_pitch != 0.0:
+		problems.append("predictive: a red with an adjacent moving queue got the wrong brake feedback")
+	traffic.remove(leader)
+	traffic.remove(follower)
+	g.e_stops[0] = PackedFloat32Array()
+	g.ctrl_groups.resize(0)
+	g.ctrl_offset.resize(0)
+	g.clock = clock_was
+	traffic.player_on_road = false
+
+
+## Compare the same cut-ins with the predictive look enabled and with the town driver
+## just outside its candidate view. Count geometric contacts using the real lane integrator.
+func _check_brake_contacts(traffic: Traffic) -> void:
+	var saved_clock := traffic.graph.clock
+	var contacts := Vector2i.ZERO
+	var late := 0
+	var new_contacts := 0
+	for dt: float in [1.0 / 60.0, 1.0 / 30.0, 0.12]:
+		for conflict: float in [0.9, 1.1, 1.3, 1.5]:
+			var baseline_hit := false
+			for enabled: bool in [false, true]:
+				var d := _brake_driver(traffic, 140.0)
+				d.v = 13.0
+				_brake_crossing(traffic, d, conflict, 1.3)
+				# The front corner reaches the lane before the player's centre
+				# enters the old centreline look.
+				traffic.player_pos.z += 2.45
+				for frame in ceili(4.0 / dt):
+					d.visible = enabled
+					_step_brake(traffic, d, dt)
+					var rel := traffic.player_pos - d.pos
+					if absf(rel.x) < (d.length + Traffic.PLAYER_WIDE) * 0.5 \
+							and absf(rel.z) < (d.size.x + Traffic.PLAYER_LONG) * 0.5:
+						contacts[int(enabled)] += 1
+						if enabled and not baseline_hit:
+							new_contacts += 1
+						baseline_hit = true
+						break
+					traffic.player_pos += traffic.player_vel * dt
+					if enabled and frame == 0 and d.hazard_ttc == INF:
+						late += 1
+				traffic.remove(d)
+	if contacts.x == 0 or contacts.y > contacts.x * 0.7 or late > 0 or new_contacts > 0:
+		problems.append("predictive contacts: %d baseline, %d with braking, %d new, %d late" % [
+				contacts.x, contacts.y, new_contacts, late])
+	else:
+		print("traffic brakes: %d baseline contacts, %d with prediction, all recognized in the first step" % [contacts.x, contacts.y])
+	traffic.graph.clock = saved_clock
+	traffic.player_on_road = false
+
+
+## All these probes can see the same conflict. The scan must advance through
+## them in batches even when every slot can consume a crossing look.
+func _check_crossing_budget(traffic: Traffic) -> void:
+	var cars: Array[Traffic.Driver] = []
+	var cursor := traffic.brake_look_cursor
+	traffic.brake_look_cursor = 0
+	for i in 14:
+		var d := _brake_driver(traffic, 140.0)
+		d.v = 13.0
+		cars.append(d)
+	_brake_crossing(traffic, cars[0], 1.5, 5.0)
+	for frame in 4:
+		Manners.look_crossings(traffic)
+		var seen := 0
+		for d in cars:
+			if d.hazard_ttc < INF:
+				seen += 1
+		if seen != mini(4 * (frame + 1), cars.size()):
+			problems.append("predictive: crossing look budget or round robin failed on frame %d" % frame)
+			break
+	for d in cars:
+		traffic.remove(d)
+	traffic.brake_look_cursor = cursor
+	traffic.player_on_road = false
+	traffic.player_vel = Vector3.ZERO
+
+
+func _check_skid_cooldown(traffic: Traffic) -> void:
+	var saved_clock := traffic.graph.clock
+	var d := _brake_driver(traffic, 140.0)
+	d.v = 12.0
+	var requests: Array[Vector3] = []
+	var skid := func(at: Vector3) -> void: requests.append(at)
+	traffic.hard_braked.connect(skid)
+	d.accel_now = -8.0
+	Manners.brake_feedback(traffic, d, 9.0, false, 0.1)
+	if not requests.is_empty():
+		problems.append("predictive skid: played at the speed threshold")
+	for t: float in [0.0, 1.0, 7.99, 8.01]:
+		traffic.graph.clock = saved_clock + t
+		d.accel_now = 0.0
+		Manners.brake_feedback(traffic, d, 12.0, false, 0.1)
+		d.accel_now = -8.0
+		Manners.brake_feedback(traffic, d, 12.0, false, 0.1)
+		Manners.brake_feedback(traffic, d, 12.0, false, 0.1)
+	if requests.size() != 2:
+		problems.append("predictive skid: expected two hard-brake onsets separated by the local cooldown")
+	traffic.hard_braked.disconnect(skid)
+	traffic.remove(d)
+	traffic.graph.clock = saved_clock
+
+
+## Bump a real collision body halfway through a lane change and check the render buffer.
+func _check_bump_recovery(traffic: Traffic) -> void:
+	var saved_clock := traffic.graph.clock
+	var d := _brake_driver(traffic, 140.0, 1)
+	d.temperament = Manners.Temperament.NERVOUS
+	traffic._change_lane_to(d, 0)
+	d.off = lerpf(d.off, d.off_target, 0.5)
+	traffic._place(d)
+	d.v = 7.0
+	traffic.player_pos = d.pos + Vector3(-4.0, 0.0, 0.0)
+	traffic.player_vel = Vector3(12.0, 0.0, 0.0)
+	traffic.player_on_road = true
+	traffic._bodies_step(0.0)
+	var body_id := traffic._body_driver.find(d)
+	if body_id < 0:
+		problems.append("bump: the mid-lane-change car had no collision body")
+		traffic.remove(d)
+		return
+	var requests: Array[int] = []
+	var reaction := func(who: Traffic.Driver) -> void: requests.append(who.generation)
+	traffic.bumped_driver.connect(reaction)
+	var body := traffic._bodies[body_id]
+	traffic.on_player_bump(body, Traffic.FULL_HIT)
+	var recover := d.nervous_stop_until
+	traffic.on_player_bump(body, Traffic.BRUSH_HIT)
+	traffic.on_player_bump(body, Traffic.FULL_HIT)
+	var b := d.slot * 16
+	traffic._write()
+	if not (int(traffic._buf[d.kind][b + 15]) & Traffic.INDICATOR_MASK) \
+			or not is_equal_approx(d.hazard_lamp_until - saved_clock, 2.5) \
+			or d.daze < Traffic.DAZE or recover != d.nervous_stop_until \
+			or requests != [d.generation, d.generation, d.generation]:
+		problems.append("bump: hazard lamps, daze, capped recovery or existing bump signals failed")
+	var braking_dt := 0.1
+	_step_brake(traffic, d, braking_dt)
+	traffic._bodies_step(0.0)
+	traffic._write(braking_dt)
+	var render := traffic._buf[d.kind]
+	if absf(render[b + 6]) < 0.001 or render[b + 7] <= d.pos.y or absf(body.global_transform.basis.z.y) > 0.001:
+		problems.append("bump: the nose dip did not stay in the visual transform")
+	while traffic.graph.clock < recover - 0.05:
+		_step_brake(traffic, d, 0.05)
+	if d.v > 0.01 or d.lane != 0:
+		problems.append("bump: the car abandoned the committed lane or failed to stop to recover")
+	for i in 20:
+		_step_brake(traffic, d, 0.05)
+	traffic._write()
+	if int(traffic._buf[d.kind][b + 15]) & Traffic.INDICATOR_MASK or d.v <= 0.1 or absf(d.off - d.off_target) > 0.12:
+		problems.append("bump: hazards or stationary recovery outlived the episode")
+	traffic.bumped_driver.disconnect(reaction)
+	traffic.remove(d)
+	traffic.player_on_road = false
+	traffic.player_vel = Vector3.ZERO
+	traffic.graph.clock = saved_clock
+
+
+## Compare the projected rejections and early return with every original metre
+## sample. Include short end steps and cars approaching in both directions.
+func _check_junction_sweep(traffic: Traffic) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4357
+	var p := Traffic.Driver.new()
+	var q := Traffic.Driver.new()
+	for i in 2000:
+		p.length = rng.randf_range(2.5, 8.0)
+		q.length = rng.randf_range(2.5, 8.0)
+		q.v = rng.randf_range(0.0, 20.0)
+		var pf := Vector2.from_angle(rng.randf_range(-PI, PI))
+		var qf := Vector2.from_angle(rng.randf_range(-PI, PI))
+		var rel := Vector2(rng.randf_range(-14.0, 14.0), rng.randf_range(-14.0, 14.0))
+		var want := INF
+		var front := p.length * 0.5
+		var reach := (p.size.x + q.size.x) * 0.5 + Traffic.PATH_MARGIN
+		var offset := -q.length * 0.5
+		var last := q.length * 0.5 + q.v * Traffic.PATH_LOOK
+		while true:
+			var point := rel + qf * minf(offset, last)
+			var along := point.dot(pf) - front
+			if along > -front and along < Traffic.PATH_AHEAD and absf(point.cross(pf)) < reach:
+				want = minf(want, along - q.size.x * 0.5)
+			if offset >= last:
+				break
+			offset += 1.0
+		if traffic._path_gap(p, pf, q, qf, rel) != want:
+			problems.append("junction sweep: candidate %d changed the legacy sampled clearance" % i)
+			return
+
+
 ## A tram perpendicular to the road holds a racer even when the road-car look finds open space.
 func _check_tram_crossing(traffic: Traffic, car: Node3D) -> void:
 	var trams := _crossing_tram(traffic, Vector2(194.25, 1.6), Vector2.UP, 0.0)
@@ -1826,6 +2230,18 @@ func _check_tram_crossing(traffic: Traffic, car: Node3D) -> void:
 		if d.v <= 0.01:
 			problems.append("CH-01 %s: the racer still waited after the tram cleared" % mode)
 		traffic.remove(d)
+	var town := _brake_driver(traffic, 190.0)
+	town.v = 8.0
+	traffic.player_pos = town.pos + Vector3(0.0, 0.0, -10.0)
+	traffic.player_on_road = true
+	tram.s = 1005.25
+	trams._pose(tram)
+	traffic._junction_conflicts()
+	_step_brake(traffic, town, 1.0 / 60.0)
+	if town.tram_gap == INF or town.s > 190.16 or town.v > 0.01 or not town.brake_lamp:
+		problems.append("CH-01: town braking disturbed the tram stop or missed its brake lamps")
+	traffic.remove(town)
+	traffic.player_on_road = false
 	# Code review 13 Dec: a stopped player across the rails, centre 2.8 m off the track but the 4 m box reaching
 	# 0.8 m from it (inside the tram's half width), stops the tram like a road car does.
 	trams.player_on_road = true
@@ -1902,7 +2318,16 @@ func _check_player_level(traffic: Traffic, car: Node3D) -> void:
 			problems.append("CH-06 y=%+.0f: wrong player level for braking" % y)
 		traffic.teleport(d, 0, 0, 100.0)
 	traffic.remove(d)
+	for y: float in [-6.0, 0.0, 6.0]:
+		d = _brake_driver(traffic, 145.0)
+		d.v = 13.0
+		_brake_crossing(traffic, d, 1.1, 5.0, y)
+		_step_brake(traffic, d, 1.0 / 30.0)
+		if (d.hazard_ttc < INF) != (y == 0.0) or d.brake_lamp != (y == 0.0):
+			problems.append("predictive: player cut-in on deck y=%+.0f affected the wrong level" % y)
+		traffic.remove(d)
 	traffic.player_on_road = false
+	traffic.player_vel = Vector3.ZERO
 
 
 ## Run the actual tram integrator on a long track through the road fixture.
@@ -1991,15 +2416,19 @@ func _check_moving_tram(traffic: Traffic, car: Node3D) -> void:
 	traffic.view_centre = home
 
 
-func _check_map_clearance(data: Dictionary, cam: Camera3D) -> void:
+func _check_map_clearance(cam: Camera3D, runtime: bool) -> void:
 	var map: Node3D
-	if ResourceLoader.exists("res://map/index.res"):
+	if not runtime:
 		map = (load("res://map/index.res") as PackedScene).instantiate()
 		map.data = map.index_data
 		map.hydrate_heights()
 	else:
+		var index: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/index.json"))
+		if not index is Dictionary:
+			problems.append("traffic levels: runtime index is missing, run tools/bake_sectors.py")
+			return
 		map = Main.MapBuilder.new()
-		map.setup_streamed(data, ShaderMaterial.new(), ShaderMaterial.new())
+		map.setup_streamed(index, ShaderMaterial.new(), ShaderMaterial.new())
 	root.add_child(map)
 	var g := LaneGraph.new(map.data["graph"], map)
 	var traffic := Traffic.new()
@@ -2030,6 +2459,14 @@ func _check_ramp(traffic: Traffic, car: Node3D) -> void:
 	if rise < 3.0 or d.v >= 12.0:
 		problems.append("CH-06a ramp 742: %.2f m uphill and 29 m ahead, driver went from 12 to %.3f m/s" % [rise, d.v])
 	traffic.remove(d)
+	d = _brake_driver(traffic, 2.0, 0, 742)
+	d.v = 17.0
+	traffic.player_yaw = d.yaw
+	traffic.player_vel = Vector3.ZERO
+	_step_brake(traffic, d, 1.0 / 30.0)
+	if d.hazard_ttc == INF or not d.brake_lamp:
+		problems.append("predictive: the stationary player on the same uphill lane was missed")
+	traffic.remove(d)
 	traffic.player_on_road = false
 
 
@@ -2056,6 +2493,13 @@ func _check_ramp_pass(traffic: Traffic, car: Node3D) -> void:
 		traffic._drive(d, 1.0 / 60.0)
 		if (d.pass_t > 0.0) == same_level:
 			problems.append("CH-06b edge 4027: wrong passing decision with same lane level = %s" % same_level)
+		traffic.remove(d)
+		d = _brake_driver(traffic, 25.0, 0, EDGE)
+		d.v = 18.0
+		traffic.player_yaw = d.yaw
+		_step_brake(traffic, d, 1.0 / 30.0)
+		if (d.hazard_generation == lead.generation and d.brake_lamp) != same_level:
+			problems.append("predictive: stationary downhill leader, wrong player level scope")
 		traffic.remove(d)
 	traffic.remove(lead)
 	traffic.player_on_road = false

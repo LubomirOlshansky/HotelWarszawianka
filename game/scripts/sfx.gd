@@ -156,6 +156,7 @@ const BED_RATE := 0.8
 const SHOTS := {
 	"thump_soft": -8.0, "thump_hard": -6.0, "crash": -4.0, "clang": -9.0, "jar_clink": -12.0, "jar_break": -6.0,
 	"tram_bell": -8.0, "horn": -16.0, "horn_double": -16.0, "pigeons": -6.0,
+	"traffic_brake_short": -20.0,
 	"birds_a": -13.0, "birds_b": -15.0, "siren_far": -20.0, "dog_far": -10.0,
 	# The opening's morning (opening_audio.gd CUES, 2026-11-16): one church bell at first light, under
 	# the host's voice (the street's bells are city_sounds.gd's, positional).
@@ -235,6 +236,7 @@ const SHOT_RULES := {
 	"door_swish": [NORMAL, 1, 0.0], "lift_ding": [NORMAL, 1, 0.0],
 	"birds_a": [LOW, 1, 0.06], "birds_b": [LOW, 1, 0.06], "siren_far": [LOW, 1, 0.0], "dog_far": [LOW, 1, 0.08],
 	"horn": [NORMAL, 2, 0.05], "horn_double": [NORMAL, 2, 0.05], "pigeons": [NORMAL, 1, 0.06],
+	"traffic_brake_short": [LOW, 1, 0.04],
 	"bark_small": [LOW, 1, 0.1], "bark_mid": [LOW, 1, 0.1], "bark_big": [LOW, 1, 0.1], "bike_bell": [LOW, 1, 0.03],
 	"cafe_bell": [LOW, 1, 0.03], "frog_chime": [LOW, 1, 0.0], "phone_shutter": [LOW, 1, 0.0], "watch_beep": [LOW, 1, 0.0],
 	"loud_rev": [NORMAL, 1, 0.06], "tram_bell": [NORMAL, 2, 0.0], "old_tram_bell": [NORMAL, 1, 0.0], "tram_creak": [LOW, 1, 0.05],
@@ -328,6 +330,8 @@ var _hit_wait := 0.0
 var _horn_ready_at := 0.0
 var _last_npc_horn := -INF
 var _previous_npc_horn := -INF
+const TRAFFIC_BRAKE_GAP := 3.0
+var _traffic_brake_ready := 0.0
 ## Optional debug observer of each request and its admission/playback results.
 var census_horn: Callable
 ## Seconds until a tram bell may ring again anywhere (trams.gd already spaces each tram by 8 s).
@@ -1048,6 +1052,22 @@ func _admit_traffic_horn(at: Vector3, reason: int) -> bool:
 	return true
 
 
+## Only spend the shared skid cooldown on a voice that starts. The cooldown is
+## longer than the one-shot, so two civilian skids cannot play together.
+func try_traffic_brake(at: Vector3) -> bool:
+	var level := car.global_position.y if car != null else focus.y
+	if flying or _t < _traffic_brake_ready or absf(at.y - level) > LaneGraph.ROAD_LEVEL_GAP:
+		return false
+	var stream: AudioStream = _streams.get("traffic_brake_short")
+	for voice in _pool3:
+		if voice.playing and voice.stream == stream:
+			return false
+	if not _play3("traffic_brake_short", at, 0.0):
+		return false
+	_traffic_brake_ready = _t + TRAFFIC_BRAKE_GAP
+	return true
+
+
 func pigeons(at: Vector3) -> void:
 	_play3("pigeons", at, 0.0)
 
@@ -1202,7 +1222,7 @@ func sound_check() -> void:
 	await _meter("(beds and engine idling)", 2.0)
 	for n in SHOTS:
 		var at := focus + Vector3(15.0, 0.0, 0.0)
-		if n in ["tram_bell", "horn", "horn_double", "pigeons", "tram_creak", "old_tram_bell", "loud_rev",
+		if n in ["tram_bell", "horn", "horn_double", "traffic_brake_short", "pigeons", "tram_creak", "old_tram_bell", "loud_rev",
 				"train_rumble", "train_bridge", "train_horn", "station_gong"]:
 			_play3(n, at, 0.0)
 		elif n in ["birds_a", "birds_b", "siren_far", "dog_far", "church_bell"]:
