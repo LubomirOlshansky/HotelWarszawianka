@@ -6,4 +6,4 @@
 
 ## Decisions
 
-- ADR-0045
+- none: the fence rule version in city.stamp follows the existing walls-look stamp check (check_map_data look_mismatch), and the tier contract stays opt-in; its record is written with the default switch (fence plan PR9), when it becomes global. Damage memory keeps ADR-0048's damage id.

@@ -1,4 +1,4 @@
-# ADR-0045: A fence's damage id is its own geometry digest, never the street id
+# ADR-0048: A fence's damage id is its own geometry digest, never the street id
 
 - Status: proposed (lands with #1748)
 - Date: 2026-12-20
