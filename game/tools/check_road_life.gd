@@ -910,7 +910,7 @@ func _check_wreck_tow_spots(g: LaneGraph, digest: PackedStringArray) -> void:
 func _check_tow_traffic(map: Node3D, digest: PackedStringArray, kind := "tow") -> void:
 	var made := _road(map)
 	var g: LaneGraph = made[0]
-	var traffic: Node3D = made[1]
+	var traffic: Traffic = made[1]
 	await process_frame
 	var cs := CrashScenes.new()
 	cs.traffic = traffic
@@ -933,8 +933,8 @@ func _check_tow_traffic(map: Node3D, digest: PackedStringArray, kind := "tow") -
 	if cs.scene.get("kind", "") != kind or drivers.size() != (2 if kind == "tow" else 3) or cs.scene.get("tow_truck") == null:
 		problems.append("%s traffic: the scene is %s with %d vehicles" % [kind, cs.scene.get("kind", ""), drivers.size()])
 		return
-	var car = cs.scene["tow_car"]
-	var tow = cs.scene["tow_truck"]
+	var car: Traffic.Driver = cs.scene["tow_car"]
+	var tow: Traffic.Driver = cs.scene["tow_truck"]
 	if car.kind != 0 or car.paint != Models.TOW_LOAD_PAINT or tow.kind != 2 or tow.shape != Models.VAN_TOW:
 		problems.append(kind + " traffic: car kind %d paint %s, laweta kind %d shape %d" % [car.kind, car.paint.to_html(false), tow.kind, tow.shape])
 	if (cs.walkers as Fakes.Walkers).scenes.size() != CrashScenes.people_of(kind).size():
@@ -945,6 +945,11 @@ func _check_tow_traffic(map: Node3D, digest: PackedStringArray, kind := "tow") -
 	var loaded_at := -1.0
 	var left_at := -1.0
 	var jump := 0.0
+	# Enable the night beam pool so each tick sends the same live slot to both meshes.
+	traffic._beam_mmi[Traffic.Kind.CAR].visible = true
+	var car_base := car.slot * 16
+	var last_frames := 0
+	var bad_light_frames := 0
 	for f in 60 * 40:
 		var t := f * dt
 		if t > 6.0:
@@ -954,11 +959,24 @@ func _check_tow_traffic(map: Node3D, digest: PackedStringArray, kind := "tow") -
 		traffic.call("_process", dt)
 		if car.active and loaded_at < 0.0:
 			jump = maxf(jump, before.distance_to(car.pos))
-		if t < 6.0 and cs.scene.get("tow_stage", 0) != 0:
+		var stage: int = cs.scene.get("tow_stage", 0)
+		if t < 6.0 and stage != 0:
 			problems.append(kind + " traffic: the lift started with the player %.0f m away" % player[0].distance_to(tow.pos))
 			break
-		if loaded_at < 0.0 and cs.scene.get("tow_stage", 0) >= 2:
+		if car.active and stage <= 1:
+			var packed := traffic._buf[Traffic.Kind.CAR][car_base + 15]
+			var expected := float(car.shape) if stage == 0 else -1.0 - float(car.shape)
+			if packed != expected:
+				bad_light_frames += 1
+			if stage == 1 and float(cs.scene["load_t"]) >= CrashScenes.TOW_LOAD_TIME - 0.1:
+				last_frames += 1
+		if loaded_at < 0.0 and stage >= 2:
 			loaded_at = t
+			var van_packed := traffic._buf[Traffic.Kind.VAN][tow.slot * 16 + 15]
+			_want(van_packed >= 0.0 and int(van_packed) % 4 == Models.VAN_TOW_LOADED,
+					kind + " traffic: handoff must keep the laweta's road lights")
+			_want(traffic._buf[Traffic.Kind.CAR][car_base + 5] == 0.0,
+					kind + " traffic: handoff left the separate CAR slot visible")
 		if left_at < 0.0 and cs.towed > 0:
 			left_at = t
 		if left_at > 0.0 and t > left_at + 8.0:
@@ -967,6 +985,8 @@ func _check_tow_traffic(map: Node3D, digest: PackedStringArray, kind := "tow") -
 		problems.append(kind + " traffic: the car never got onto the laweta")
 	elif car.active or tow.shape != Models.VAN_TOW_LOADED:
 		problems.append(kind + " traffic: loaded, but the car is %s and the laweta's shape %d" % ["still out" if car.active else "back", tow.shape])
+	_want(last_frames >= 5 and bad_light_frames == 0,
+			"%s traffic: checked %d final lift frames, wrong lamp/beam mode on %d frames" % [kind, last_frames, bad_light_frames])
 	if jump > 0.5:
 		problems.append(kind + " traffic: the lifted car jumped %.2f m in a frame" % jump)
 	if left_at < 0.0:
@@ -979,7 +999,8 @@ func _check_tow_traffic(map: Node3D, digest: PackedStringArray, kind := "tow") -
 	var counts1: Array = traffic.get("_counts")
 	if counts1[0] != counts0[0] or counts1[2] != counts0[2]:
 		problems.append(kind + " traffic: pools CAR %d → %d, VAN %d → %d after the scene" % [counts0[0], counts1[0], counts0[2], counts1[2]])
-	digest.append("%s: loaded %.1f s in, left %.1f s later, %.0f m on" % ["Odholowanie" if kind == "tow" else "wreck towed", loaded_at, left_at - loaded_at, tow.s - start_s])
+	digest.append("%s: %d final lift frames, loaded %.1f s in, left %.1f s later, %.0f m on" % [
+			"Odholowanie" if kind == "tow" else "wreck towed", last_frames, loaded_at, left_at - loaded_at, tow.s - start_s])
 	cs.queue_free()
 	traffic.queue_free()
 	(made[2] as Node).queue_free()

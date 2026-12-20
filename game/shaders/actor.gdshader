@@ -71,10 +71,14 @@ void vertex() {
 	float code = UV.x;
 	float siren_mode = 0.0;
 	int shape = 0;
+	bool road_lights_off = false;
 	if (code > 15.5) {
 		code -= 16.0;
-		siren_mode = floor((INSTANCE_CUSTOM.a + 0.5) / 4.0);
-		shape = int(INSTANCE_CUSTOM.a - siren_mode * 4.0 + 0.5);
+		// A lifted car stores -1 minus the usual shape and mode (traffic.gd).
+		road_lights_off = INSTANCE_CUSTOM.a < 0.0;
+		float shape_mode = abs(INSTANCE_CUSTOM.a + 0.5) - 0.5;
+		siren_mode = floor((shape_mode + 0.5) / 4.0);
+		shape = int(shape_mode - siren_mode * 4.0 + 0.5);
 		if (shape > 0) {
 			vec4 m = shape == 1 ? CUSTOM0 : (shape == 2 ? CUSTOM1 : CUSTOM2);
 			VERTEX = m.xyz;
@@ -122,9 +126,9 @@ void vertex() {
 		c *= srgb_to_linear(paint);
 	} else if (part == 2) {
 		c = srgb_to_linear(TROUSERS[int(clamp(fract(INSTANCE_CUSTOM.a) * 4.0, 0.0, 3.0))]);
-	} else if (part == 3) {
+	} else if (part == 3 && !road_lights_off) {
 		glow = vec3(1.0, 0.9, 0.7) * 3.0;
-	} else if (part == 4) {
+	} else if (part == 4 && !road_lights_off) {
 		glow = vec3(1.0, 0.06, 0.04) * 2.2;
 	} else if (part == 5) {
 		glow = vec3(1.0, 0.82, 0.55) * 0.75;

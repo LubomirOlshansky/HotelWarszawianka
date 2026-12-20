@@ -223,11 +223,40 @@ func _check_road_meshes() -> void:
 		_check_service_streams("VAN " + level, vans)
 		_check_service_streams("BUS day " + level, buses)
 		_check_service_streams("BUS night " + level, night_buses)
+		_check_delivery_geometry(vans[Models.VAN_PANEL], vans[Models.VAN_BOX])
 	for shape in 4:
 		if Traffic.body_alpha(Traffic.Kind.CAR, shape) != shape \
 				or Traffic.body_alpha(Traffic.Kind.CAR, shape, false, Traffic.DRESS_ELKA) != shape + 12 \
 				or Traffic.body_alpha(Traffic.Kind.CAR, shape, false, Traffic.DRESS_WEDDING) != shape + 16:
 			problems.append("CAR %d: packed dress mode changed" % shape)
+
+
+func _check_delivery_geometry(panel: Models.Shape, box: Models.Shape) -> void:
+	var seam_z := INF
+	var glass_z := -INF
+	for i in range(0, panel.pos.size(), 3):
+		if panel.pos[i] == panel.pos[i + 1] or panel.nrm[i].z < 0.99:
+			continue
+		if panel.col[i] == Color("#353940"):
+			seam_z = minf(seam_z, panel.pos[i].z)
+		elif panel.col[i] == Models.GLASS:
+			glass_z = maxf(glass_z, panel.pos[i].z)
+	if seam_z == INF or glass_z == -INF or seam_z - glass_z < 0.003:
+		problems.append("panel van: split-door seam lacks clearance over the rear glass")
+
+	var end: float = Models.TRAFFIC[Traffic.Kind.VAN][Models.VAN_BOX]["size"].z * 0.5
+	var box_bottom := INF
+	var chassis_top := -INF
+	for i in box.pos.size():
+		var v := box.pos[i]
+		if not is_equal_approx(v.z, end):
+			continue
+		if is_equal_approx(absf(v.x), 1.04):
+			box_bottom = minf(box_bottom, v.y)
+		elif is_equal_approx(absf(v.x), 0.99):
+			chassis_top = maxf(chassis_top, v.y)
+	if absf(box_bottom - chassis_top) > 0.001:
+		problems.append("box van: cargo base height %s misses chassis height %s at the tail" % [box_bottom, chassis_top])
 
 
 func _check_service_streams(label: String, shapes: Array[Models.Shape]) -> void:
@@ -271,8 +300,8 @@ func _check_raw_family(label: String, shapes: Array, rich: bool) -> void:
 		var pilot := i == 0
 		var pilot_rich := pilot and rich
 		_check_accessories(detail, visible, [
-			["tyres", Models.FIXED, Models.TYRE, 0.0, 88 if pilot_rich else 64],
-			["hubs", Models.FIXED, Models.HUB, 0.0, 24 if pilot_rich else 16],
+			["tyres", Models.FIXED, Models.TYRE, 0.0, 88 if rich else 64],
+			["hubs", Models.FIXED, Models.HUB, 0.0, 24 if rich else 16],
 			["plate strips", Models.FIXED, Models.L_BLUE, 0.0, 4 if pilot else 0],
 			["DRLs", Models.HEAD_LAMP, Color("#e0edff"), 0.0, 4 if pilot_rich else 0],
 			["secondary tails", Models.TAIL_LAMP, Color("#e34c42"), 0.0, 4 if pilot_rich else 0],

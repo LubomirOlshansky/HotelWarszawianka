@@ -985,10 +985,10 @@ static func _bumper_plates(s: Shape, lower: PackedVector2Array, widths: PackedFl
 
 
 ## Moving POLICE uses the stock shell builder. The additional parts collapse on
-## siblings; rich wheel fans reserve the same slots even where the six-sided wheel stays.
+## siblings, and all four bodies share the same wheel slots at each detail.
 static func _road_vehicle(s: Shape, p: Dictionary, rich: bool, roof_rails := true) -> void:
 	var pilot: bool = p.get("road_pilot", false)
-	if pilot and rich:
+	if rich:
 		p["sides"] = 8
 	_vehicle(s, p, fin(Color.WHITE, PAINT), [], [], true, 8 if rich else 6, roof_rails)
 	var W: float = p["W"]
@@ -1535,8 +1535,11 @@ static func _van_delivery(s: Shape, which: int, p: Dictionary, rich: bool) -> vo
 	var anchor := Vector3(0.0, 1.4, 0.4)
 	var paint := fin(Color.WHITE, PAINT)
 	s.keep_if(boxed, anchor)
-	var box_profile := PackedVector2Array([Vector2(end, 2.76), Vector2(end, 1.04),
-			Vector2(-0.36, 1.04), Vector2(-0.36, 2.10), Vector2(-1.25, 2.10), Vector2(-1.25, 2.76)])
+	var tail_y: float = p["tail_y"]
+	var base_z := -0.36
+	var base_y := lerpf(p["belt_y"], tail_y, inverse_lerp(p["belt_z"], end, base_z)) if boxed else tail_y
+	var box_profile := PackedVector2Array([Vector2(end, 2.76), Vector2(end, tail_y),
+			Vector2(base_z, base_y), Vector2(base_z, 2.10), Vector2(-1.25, 2.10), Vector2(-1.25, 2.76)])
 	s.loft(box_profile, PackedFloat32Array([1.04, 1.04, 1.04, 1.04, 1.04, 1.04]),
 			[paint, paint, paint, null, paint, paint], paint)
 	s.quad(Vector3(-1.04, 2.10, -1.25), Vector3(1.04, 2.10, -1.25),
@@ -1547,12 +1550,11 @@ static func _van_delivery(s: Shape, which: int, p: Dictionary, rich: bool) -> vo
 	var house := PackedVector2Array([Vector2(p["cowl_z"], p["cowl_y"]), Vector2(p["roof_z0"], p["roof_y"]),
 			Vector2(p["roof_z1"], p["roof_y"]), Vector2(p["belt_z"], p["belt_y"])])
 	var widths := PackedFloat32Array([p["gw0"], p["gw1"], p["gw1"], p["gw0"]])
-	var rear := [Vector3(-1.04, 2.76, end), Vector3(1.04, 2.76, end), Vector3(1.04, 1.04, end),
-			Vector3(-1.04, 1.04, end), Vector3.BACK] if boxed else s.edge_face(house, widths, 2)
-	s.pane(rear, 0.493, 0.507, 0.07, 0.93, seam)
+	var rear := s.edge_face(box_profile, _widths(box_profile, 1.04), 0) if boxed else s.edge_face(house, widths, 2)
+	s.pane(rear, 0.493, 0.507, 0.07, 0.93, seam, 0.018)
 	for side: float in [-1.0, 1.0]:
-		var flank := [Vector3(side * 1.04, 1.04, -0.36), Vector3(side * 1.04, 1.04, end),
-				Vector3(side * 1.04, 2.76, end), Vector3(side * 1.04, 2.76, -0.36),
+		var flank := [Vector3(side * 1.04, base_y, base_z), Vector3(side * 1.04, tail_y, end),
+				Vector3(side * 1.04, 2.76, end), Vector3(side * 1.04, 2.76, base_z),
 				Vector3(side, 0, 0)] if boxed else s.side_face(house, widths, side)
 		s.pane(flank, 0.48, 0.94, 0.25, 0.276, seam)
 		s.pane(flank, 0.445, 0.454, 0.07, 0.91, seam)
@@ -1564,6 +1566,10 @@ static func _van_delivery(s: Shape, which: int, p: Dictionary, rich: bool) -> vo
 	if rich:
 		for x: float in [0.44, 0.56]:
 			s.pane(rear, x - 0.018, x + 0.018, 0.53, 0.565, seam, 0.016)
+		var hinge := fin(Color("#6b7178"))
+		for x: float in [0.11, 0.89]:
+			for v: float in [0.10, 0.78]:
+				s.pane(rear, x - 0.032, x + 0.032, v, v + 0.035, hinge, 0.018)
 	s.show()
 
 
@@ -1578,8 +1584,10 @@ static func _tow_cargo(s: Shape, rich: bool) -> void:
 			Vector2(L * 0.5, 0.96), Vector2(L * 0.5, 0.34)])
 	var lw := PackedFloat32Array([W - 0.10, W - 0.10, W - 0.04, W - 0.04])
 	s.loft(lo, lw, [paint, paint, paint, null], paint)
-	var house := PackedVector2Array([Vector2(-0.8, 0.87), Vector2(-0.15, p["roof_y"]),
-			Vector2(1.50, p["roof_y"]), Vector2(1.7, 0.95)])
+	var glass_front_y := lerpf(lo[1].y, lo[2].y, inverse_lerp(lo[1].x, lo[2].x, -0.8))
+	var glass_rear_y := lerpf(lo[1].y, lo[2].y, inverse_lerp(lo[1].x, lo[2].x, 1.7))
+	var house := PackedVector2Array([Vector2(-0.8, glass_front_y), Vector2(-0.15, p["roof_y"]),
+			Vector2(1.50, p["roof_y"]), Vector2(1.7, glass_rear_y)])
 	var hw := PackedFloat32Array([0.76, 0.70, 0.70, 0.76])
 	var glass := fin(GLASS)
 	s.loft(house, hw, [glass, paint, glass, null], glass)
@@ -1722,6 +1730,7 @@ static func _bus_door(s: Shape, z: float, rich: bool) -> void:
 		for offset: float in [-0.27, 0.27]:
 			var pane_z := z + offset
 			s.side_rect(1.268, 1.0, 1.17, 2.51, pane_z - 0.24, pane_z + 0.24, fin(GLASS, LIT_WINDOW))
+		s.side_rect(1.268, 1.0, 0.44, 2.58, z - 0.022, z + 0.022, fin(Color("#677079")))
 
 
 ## The fire engine (straż pożarna; a Polish GBA-style truck, no badge): 8.4 m, a red cab with a big
@@ -1867,15 +1876,11 @@ static func _police(which: int, rich: bool) -> Shape:
 	s.keep_if(van, mid)
 	for sgn: float in [-1.0, 1.0]:
 		s.side_rect(sgn * (W + 0.008), sgn, 0.44, 0.8, z0 + 0.2, z1 - 0.1, fin(Color("#2a2d33")))
-	var squares := 6
 	for sgn: float in [-1.0, 1.0]:
 		for ys: Vector2 in [Vector2(y1 + 0.02, y1 + 0.08), Vector2(y0 - 0.08, y0 - 0.02)]:
-			for k in squares:
-				if k % 2 == 1:
-					continue
-				var za := lerpf(z0, z1, float(k) / squares)
-				var zb := lerpf(z0, z1, float(k + 1) / squares)
-				s.side_rect(sgn * (W + 0.012), sgn, ys.x, ys.y, za, zb, fin(Color("#1a45bd")))
+			for k in 3:
+				var z := lerpf(z0, z1, (float(k) + 0.5) / 3.0)
+				s.side_rect(sgn * (W + 0.012), sgn, ys.x, ys.y, z - 0.16, z + 0.16, fin(Color("#1a45bd")))
 	# The estate's blue bonnet field and white bonnet lettering.
 	var lower := _lower(p)
 	var bonnet := s.edge_face(lower, _body_widths(lower, p), 2)

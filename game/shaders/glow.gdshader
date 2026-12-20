@@ -42,17 +42,22 @@ void vertex() {
 	// streak. Shorten it to 1.4 m while cruising, with the base held at the lamp.
 	float player = float(player_beams);
 	float tail = max(player, float(soft_fan)) * step(0.0, VERTEX.z);
-	if (fleet_template_half > 0.0) {
-		int shape = int(round(INSTANCE_CUSTOM.a)) % 4;
-		float offset = fleet_template_half - fleet_half[shape];
-		VERTEX.z += mix(offset, -offset, tail);
-	}
 	float wet = smoothstep(0.1, 0.6, wetness);
 	// Every car's headlight fan is smooth on every night, dry too (F, 2026-12-10: "always, not
 	// only in rain"); only the red tail streaks stay wet-only, as a reflection in water.
 	smooth_beam = max(player, float(soft_fan));
 	VERTEX.z -= tail * UV.y * 0.9 * (1.0 - braking);
 	COLOR.a *= mix(1.0, wet * (1.0 + 0.65 * braking), tail);
+	if (fleet_template_half > 0.0) {
+		if (INSTANCE_CUSTOM.a < 0.0) {
+			// The same flag that switches off the lifted car's lenses collapses its road pools.
+			VERTEX = vec3(0.0);
+		} else {
+			int shape = int(round(INSTANCE_CUSTOM.a)) % 4;
+			float offset = fleet_template_half - fleet_half[shape];
+			VERTEX.z += mix(offset, -offset, tail);
+		}
+	}
 	// The tunnel cutaway (tunnel_cut.gdshaderinc): a lamp's halo over the opened ground goes with it.
 	VERTEX = tunnel_hide(VERTEX, MODEL_MATRIX[3].xyz);
 	if (billboard) {

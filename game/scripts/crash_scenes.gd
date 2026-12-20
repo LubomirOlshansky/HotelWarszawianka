@@ -972,6 +972,7 @@ func _start_load() -> void:
 	scene["tow_stage"] = 1
 	scene["load_t"] = 0.0
 	scene["load_from"] = [car.pos, car.yaw]
+	car.road_lights_off = true
 	_exposure(Exposure.Stage.ACTION)
 	_log("the laweta starts loading")
 

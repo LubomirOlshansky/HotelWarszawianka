@@ -876,6 +876,8 @@ class Driver:
 	## Elka, a wedding car), and a VAN standing on its hazard lights (the dostawczak, crash_scenes.gd).
 	var dress := 0
 	var hazard := false
+	## The car going onto a laweta keeps its lenses but switches off its road lights.
+	var road_lights_off := false
 	## Crazy drivers (CRAZY_* above): 0 a town car, 1 a Szkoda Oktawia taxi, 2 a Szprynter
 	## courier, 3 the Pasatini.
 	var crazy := 0
@@ -1943,6 +1945,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false) ->
 	d.tag = ""
 	d.dress = DRESS_NONE
 	d.hazard = false
+	d.road_lights_off = false
 	d.parked = false
 	d.line = null
 	d.line_was = null
@@ -1976,6 +1979,7 @@ func _release(d: Driver) -> void:
 		elka_count -= 1
 	d.dress = DRESS_NONE
 	d.hazard = false
+	d.road_lights_off = false
 	if d.crazy > 0:
 		crazy_released.emit(d)
 		crazy_count -= 1
@@ -5997,7 +6001,9 @@ func _write() -> void:
 			mode = 4.0 * float(d.dress + 2)
 		elif d.kind == Kind.VAN and d.hazard:
 			mode = 8.0
-		buf[b + 15] = float(d.shape) + mode
+		var packed := float(d.shape) + mode
+		# Both the body and beam shaders read this flag from the shared buffer.
+		buf[b + 15] = -1.0 - packed if d.road_lights_off else packed
 		_top[d.kind] = maxi(_top[d.kind], d.slot + 1)
 	for k in POOL.size():
 		# Loop 2c: draw only up to the highest slot in use (a freed slot is the next one taken,
