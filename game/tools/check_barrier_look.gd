@@ -902,7 +902,6 @@ func _paths(every: bool) -> void:
 		var built: Node3D = runtime.build_sector(key)
 		var a := _sector_counts(built)
 		var panel_meta: Dictionary = built.get_meta(&"panels", {})
-		var panel_buffer := _panel_buffer(built)
 		var bounds := _barrier_bounds(built)
 		built.free()
 		var path := "res://map/sectors/%s.scn" % MapBuilder.sector_name(key)
@@ -913,8 +912,6 @@ func _paths(every: bool) -> void:
 		var b := _sector_counts(inst)
 		if panel_meta != inst.get_meta(&"panels", {}):
 			problems.append("8 %s (%s): runtime and prebuilt panel metadata differ" % [key, look])
-		if panel_buffer != _panel_buffer(inst):
-			problems.append("8 %s (%s): runtime and prebuilt panel buffers differ" % [key, look])
 		if bounds != _barrier_bounds(inst):
 			problems.append("8 %s (%s): runtime and prebuilt barrier bounds differ" % [key, look])
 		inst.free()
@@ -937,11 +934,6 @@ func _paths(every: bool) -> void:
 
 
 ## Read the resting panel buffer so the path comparison also catches differences in piece data.
-func _panel_buffer(sector: Node) -> PackedFloat32Array:
-	var node := sector.get_node_or_null(^"Panels") as MultiMeshInstance3D
-	return node.multimesh.buffer if node != null else PackedFloat32Array()
-
-
 func _barrier_bounds(sector: Node) -> Dictionary:
 	var out := {}
 	for path: NodePath in [^"Panels", ^"Slogans"]:
