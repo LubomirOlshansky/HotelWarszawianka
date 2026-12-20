@@ -51,6 +51,15 @@ const SMASH_CAP_TIME := 0.5
 const GRIND_ANGLE := 15.0
 const GRIND_COST := 0.03
 const GRIND_NUDGE := 0.3
+## Fence v2 profiles for LOW/S and LIGHT/S. Only S rows enter the soft data.
+const SOFT_LOW := {"price": 0.02, "grind": 0.01, "nudge": 0.10, "gain": -4.0,
+		"particles": 8, "buzz_ms": 15, "buzz_strength": 0.15}
+const SOFT_LIGHT := {"price": 0.06, "grind": 0.03, "nudge": 0.30, "gain": 0.0,
+		"particles": 18, "buzz_ms": 25, "buzz_strength": 0.25}
+const SOFT_LIGHT_PRICE := {"leaf": 0.08}
+const SOFT_SOUNDS := {"metal": "smash_fence_metal", "sheet": "smash_fence_metal",
+		"wood": "smash_fence_wood", "leaf": "smash_hedge", "stone": "smash_stone"}
+const SOFT_CREEP := {"gain": -8.0, "particles": 8, "buzz_ms": 0, "buzz_strength": 0.0}
 ## Step 8a (drivable-city-build.md item 4): a parked car pushed, read by soft_things.gd. The player
 ## keeps 1 - PUSH_LOSS × |cos θ| of the speed going into it (θ between the car's way and the face's
 ## normal: a quarter lost head-on into its end or square into its side, almost nothing brushing it);

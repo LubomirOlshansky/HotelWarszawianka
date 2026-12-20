@@ -5410,6 +5410,7 @@ func _build_soft_things(world: Node3D) -> void:
 	soft_things.no_soft = not _soft_on()
 	world.add_child(soft_things)
 	soft_things.broke.connect(_on_soft_broke)
+	soft_things.impact.connect(_on_soft_impact)
 	soft_things.pushed.connect(_on_car_pushed)
 	panel_states.attach(soft_things)
 	print("soft things: fences, hedges and parked cars %s (%s)" % ["breakable" if _soft_on() else "hard",
@@ -5492,23 +5493,32 @@ func _on_car_pushed(_id: String, at: Vector3, _dir: Vector3, speed: float) -> vo
 			_push_said_t = now
 
 
-## Step 7: a panel broke: its sound (a voice limit of 2 in Sfx), a light buzz, the wallet's counter,
-## and now and then a bubble from someone who saw it (dialogue.json "smash", inside the chatter
-## budget). The debris is soft_things' own.
+## Every panel counts for the wallet and rides. Tiered feedback comes through _on_soft_impact.
 func _on_soft_broke(id: String, _panel: int, kind: StringName, at: Vector3, _dir: Vector3, speed: float) -> void:
 	if wallet != null:
 		wallet.count_smash(String(kind))
 	if rides != null:
 		rides.smashed(speed)  # the taxi passenger's quip (F 2026-11-20)
+	if soft_things.has_tier(id):
+		return
 	var now := _clock_s()
 	if now - _smash_sound_t < SMASH_SOUND_GAP:
 		return
 	_smash_sound_t = now
 	var mat := soft_things.material_of(id)  # W6: the looks row's debris (metal, wood, sheet, leaf)
+	var sound := "smash_hedge" if mat == "leaf" else ("smash_fence_wood" if mat == "wood" else "smash_fence_metal")
+	_on_soft_impact(sound, kind, at, clampf((speed - 12.0) * 0.25, -4.0, 2.0), 25, 0.25, now)
+
+
+## SoftThings releases this signal and the burst together on its 120 ms cooldown.
+func _on_soft_impact(sound: String, kind: StringName, at: Vector3, gain_db: float, buzz_ms: int, buzz_strength: float, now := -1.0) -> void:
 	if sfx != null:
-		sfx.play_at("smash_hedge" if mat == "leaf" else ("smash_fence_wood" if mat == "wood" else "smash_fence_metal"), at,
-				clampf((speed - 12.0) * 0.25, -4.0, 2.0))
-	Access.buzz(25, 0.25)
+		sfx.play_at(sound, at, gain_db)
+	if buzz_ms <= 0:
+		return
+	Access.buzz(buzz_ms, buzz_strength)
+	if now < 0.0:
+		now = _clock_s()
 	if dialogue != null and now - _smash_said_t > SMASH_SAY_GAP and randf() < SMASH_SAY_CHANCE:
 		var said := dialogue.say_reaction(func() -> Vector3: return at, "", "smash", "hedge" if kind == &"hedge" else "fence",
 				3.5, SMASH_BUBBLE, 2.2, false, "smash")

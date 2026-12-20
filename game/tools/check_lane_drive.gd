@@ -64,6 +64,7 @@ extends SceneTree
 ## limits it; --write=FILE writes every test as a TSV. It reports and exits 0 (a survey, not a gate).
 ## --dry lists the routes and their length and drives nothing. --spent prints the car script's time
 ## a physics frame (the collision preset's cost).
+## --fence-recovery drives the 300 ms soft/hard fixtures and reports sweep times without loading a map.
 ## The city objects plan, step 6: --collide=v1|soft|mid|firm drives the car with that collision answer
 ## (collide_rules.gd; v1, today's, by default: the output and the contact log do not move with it).
 ##
@@ -248,12 +249,42 @@ var _w_counts := {}
 var _w_seen := {}
 var _w_t0 := 0
 
+## --fence-recovery uses live car physics on a straight line from both sides and an open corner.
+const RECOVERY_LIMIT := 0.30
+const RECOVERY_MOVE := 0.15
+
+class RecoverySoft extends SoftThings:
+	var samples := PackedInt64Array()
+
+	func _sweep(from: Transform3D, to: Transform3D, v: Vector2, dt: float, speed: float, tiered_motion: bool) -> void:
+		var start := Time.get_ticks_usec()
+		super._sweep(from, to, v, dt, speed, tiered_motion)
+		samples.append(Time.get_ticks_usec() - start)
+
+var _recovery := false
+var _recovery_case := 0
+var _recovery_root: Node3D
+var _recovery_soft: RecoverySoft
+var _recovery_lines := PackedVector2Array()
+var _recovery_samples := PackedInt64Array()
+var _recovery_age := 0.0
+var _recovery_contact := -1
+var _recovery_damage := -1
+var _recovery_contact_age := 0.0
+var _recovery_contact_pos := Vector3.ZERO
+var _recovery_prev := Transform3D.IDENTITY
+var _recovery_hold := 0.0
+var _recovery_worst := 0.0
+var _recovery_release := INF
+var _recovery_crossed := false
+
 
 func _initialize() -> void:
 	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_lane_drive")
 	# W2 of the walls look: --barriers=classic|typed builds the city in that look (the palette's by default).
 	Solidity.barrier_look_from(OS.get_cmdline_user_args())
 	CityBarriers.fence_v2 = "--fence-v2" in OS.get_cmdline_user_args()
+	_recovery = "--fence-recovery" in OS.get_cmdline_user_args()
 	for a in OS.get_cmdline_user_args():
 		if a == "--prebuilt":
 			prebuilt = true
@@ -298,6 +329,8 @@ func _initialize() -> void:
 		elif a.begins_with("--box="):
 			var b := a.trim_prefix("--box=").split_floats(",")
 			box = Rect2(minf(b[0], b[2]), minf(b[1], b[3]), absf(b[2] - b[0]), absf(b[3] - b[1]))
+	if _recovery:
+		return
 	if prebuilt:
 		var issue := CityBarriers.prebuilt_rules_issue()
 		if issue != "":
@@ -597,6 +630,9 @@ func _physics_process(dt: float) -> bool:
 	_frames += 1
 	if _frames < 3 or _over:
 		return false
+	if _recovery:
+		_recovery_step(dt)
+		return false
 	if wander:
 		_wander_step(dt)
 		return false
@@ -686,6 +722,144 @@ func _physics_process(dt: float) -> bool:
 
 ## The contact log's street: the route's own edge at the car's progress (its name and limit), so the
 ## km and the contacts of a street count the same metres.
+func _recovery_start(hard: bool, side: float, corner: bool) -> void:
+	_recovery_root = Node3D.new()
+	root.add_child(_recovery_root)
+	var end := 1.0 if corner else 20.0
+	_recovery_lines = PackedVector2Array([Vector2(-20, 0), Vector2(end, 0)])
+	if corner:
+		_recovery_lines.append_array(PackedVector2Array([Vector2(end, 0), Vector2(end, -6)]))
+	var segments := PackedFloat64Array()
+	var ids := PackedStringArray()
+	var kinds := PackedStringArray()
+	var mats := PackedStringArray()
+	var panels := PackedInt32Array()
+	var tiers := PackedByteArray()
+	for i in range(0, _recovery_lines.size(), 2):
+		var a: Vector2 = _recovery_lines[i]
+		var b: Vector2 = _recovery_lines[i + 1]
+		var length := a.distance_to(b)
+		if hard:
+			var wall := StaticBody3D.new()
+			wall.set_meta(&"solid", &"wall")
+			var shape := CollisionShape3D.new()
+			var box_shape := BoxShape3D.new()
+			box_shape.size = Vector3(length, 1.6, 0.10)
+			shape.shape = box_shape
+			wall.add_child(shape)
+			var mid := (a + b) * 0.5
+			wall.position = Vector3(mid.x, 0.8, mid.y)
+			wall.rotation.y = -(b - a).angle()
+			_recovery_root.add_child(wall)
+		else:
+			segments.append_array(PackedFloat64Array([ids.size(), a.x, a.y, b.x, b.y, 0, 0, 0.05, 1.6, 0, 1]))
+			ids.append("recovery-%d" % i)
+			kinds.append("fence")
+			mats.append("metal")
+			panels.append(ceili(length / CityBarriers.PANEL))
+			tiers.append(CityBarriers.BarrierRules.Tier.LIGHT)
+	_recovery_soft = RecoverySoft.new()
+	_recovery_root.add_child(_recovery_soft)
+	if not hard:
+		_recovery_root.set_meta(&"soft", {"ids": ids, "kinds": kinds, "mats": mats, "panels": panels,
+				"segs": segments, "tiers": tiers})
+		_recovery_soft.add_sector(_recovery_root)
+		_recovery_soft.broke.connect(func(_id: String, _panel: int, _kind: StringName, _at: Vector3, _dir: Vector3, _speed: float) -> void:
+			if _recovery_damage < 0:
+				_recovery_damage = _frames)
+	car = Car.new()
+	car.collide = collide
+	if handling >= 0:
+		car.set_handling(handling)
+	var dir := Vector3(0.8, 0, -0.6 * side)
+	car.position = Vector3(-6.0 if corner else 0.0, 0.0, 3.5 * side)
+	car.rotation.y = atan2(-dir.x, -dir.z)
+	car.vel = dir * 9.0
+	car.target_dir = dir
+	car.throttle = 0.5
+	_recovery_root.add_child(car)
+	_recovery_soft.car = car
+	_recovery_prev = car.global_transform
+	_recovery_age = 0.0
+	_recovery_contact = -1
+	_recovery_damage = -1
+	_recovery_hold = 0.0
+	_recovery_worst = 0.0
+	_recovery_release = INF
+	_recovery_crossed = false
+
+
+func _recovery_step(dt: float) -> void:
+	var hard := _recovery_case % 2 == 1
+	var side := -1.0 if _recovery_case in [2, 3] else 1.0
+	var corner := _recovery_case >= 4
+	if car == null:
+		_recovery_start(hard, side, corner)
+		return
+	# SceneTree observes the car and the priority-100 soft sweep from the preceding physics tick.
+	_recovery_age += dt
+	var p := car.global_position
+	var previous := _recovery_prev.origin
+	if _recovery_contact < 0:
+		var contact := hard and car.get_slide_collision_count() > 0
+		if not hard:
+			var hull := SoftThings.swept_hull(_recovery_prev, car.global_transform, SoftThings.HALF)
+			for i in range(0, _recovery_lines.size(), 2):
+				if SoftThings.clip(_recovery_lines[i], _recovery_lines[i + 1], hull).x >= 0.0:
+					contact = true
+					break
+		if contact:
+			_recovery_contact = _frames - 1
+			_recovery_contact_age = _recovery_age
+			_recovery_contact_pos = p
+			if hard:
+				car.target_dir = Vector3(1, 0, 0.18 * side).normalized()
+	_recovery_prev = car.global_transform
+	if _recovery_contact >= 0:
+		var elapsed := _recovery_age - _recovery_contact_age
+		var moved := Vector2(p.x - previous.x, p.z - previous.z).length()
+		_recovery_hold = _recovery_hold + dt if moved < 0.001 else 0.0
+		_recovery_worst = maxf(_recovery_worst, _recovery_hold)
+		if hard:
+			if absf(p.x - _recovery_contact_pos.x) >= RECOVERY_MOVE or (p.z - _recovery_contact_pos.z) * side >= RECOVERY_MOVE:
+				_recovery_release = minf(_recovery_release, elapsed)
+	var end: Vector2 = _recovery_lines[1]
+	var on_line := p.x >= -20.0 and p.x <= end.x
+	if on_line and p.z * side < -0.05:
+		_recovery_crossed = true
+	if hard and corner and (previous.x - 1.0) * (p.x - 1.0) < 0.0:
+		var cross_z := lerpf(previous.z, p.z, (1.0 - previous.x) / (p.x - previous.x))
+		if cross_z > -6.0 and cross_z < 0.0:
+			_recovery_crossed = true
+	if _recovery_age < 1.6:
+		return
+	var delay := _recovery_damage - _recovery_contact
+	var ok := _recovery_contact >= 0
+	if hard:
+		ok = ok and not _recovery_crossed and _recovery_release <= RECOVERY_LIMIT + 0.000001 and _recovery_damage < 0
+	else:
+		ok = ok and _recovery_crossed and delay >= 0 and delay <= 1 and _recovery_worst <= RECOVERY_LIMIT + 0.000001
+	var name := "corner" if corner else "straight side %+d" % int(side)
+	print("fence recovery %s %s: %s, contact %d, crossed %s, damage delay %s, worst hold %.1f ms, hard recovery %.1f ms"
+			% [name, "hard" if hard else "soft", "OK" if ok else "FAIL", _recovery_contact,
+			str(_recovery_crossed), str(delay) if _recovery_damage >= 0 else "none", _recovery_worst * 1000.0,
+			_recovery_release * 1000.0])
+	if not ok:
+		_failures += 1
+	_recovery_samples.append_array(_recovery_soft.samples)
+	_recovery_root.queue_free()
+	car = null
+	_recovery_case += 1
+	if _recovery_case == 6:
+		_recovery_samples.sort()
+		var n := _recovery_samples.size()
+		if n > 0:
+			print("fence recovery: %d sweeps, median %d us, p95 %d us" % [n,
+					_recovery_samples[ceili(n * 0.50) - 1], _recovery_samples[ceili(n * 0.95) - 1]])
+		_over = true
+		quit(0 if _failures == 0 else 1)
+
+
 func _street_at(_x: float, _z: float) -> Array:
 	if _edges.is_empty():
 		return ["", 0.0]

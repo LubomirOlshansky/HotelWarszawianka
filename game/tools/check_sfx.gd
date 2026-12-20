@@ -236,6 +236,12 @@ func _door() -> Array[String]:
 			out.append("SHOT_RULES has %s, which is not in SHOTS" % n)
 		if r.size() != 3 or int(r[0]) < Sfx.LOW or int(r[0]) > Sfx.HIGH or int(r[1]) < 1 or float(r[2]) < 0.0 or float(r[2]) > 0.2:
 			out.append("SHOT_RULES %s is %s (want [priority, voices >= 1, spread 0..0.2])" % [n, r])
+	if Sfx.SHOTS.get("smash_stone") != -12.0 or Sfx.SHOT_RULES.get("smash_stone") != [Sfx.NORMAL, 2, 0.08]:
+		out.append("smash_stone needs -12 dB, NORMAL priority, two voices and 0.08 pitch spread")
+	elif ResourceLoader.exists(Sfx.DIR + "smash_stone.wav"):
+		var stone: AudioStreamWAV = load(Sfx.DIR + "smash_stone.wav")
+		if stone.stereo or stone.get_length() <= 0.0 or stone.get_length() > 0.4:
+			out.append("smash_stone needs a short mono crack and grit tail")
 	# Six voices: a free one first; full of scribbles a crash takes the oldest; full of crashes and
 	# knocks a scribble gets none; a second crash starts the first again (its limit is one voice).
 	var free: Array[String] = ["coin", "", "", "", "", ""]

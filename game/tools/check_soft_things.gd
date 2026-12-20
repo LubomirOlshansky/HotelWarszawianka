@@ -64,10 +64,10 @@ const BarrierRules := preload("res://scripts/barrier_rules.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const ContactLog := preload("res://scripts/contact_log.gd")
 const Car := preload("res://scripts/car.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
-const Fakes := preload("res://tools/fakes.gd")
 
 ## The stadium's grounds (3,-1: 127 hedges and 35 fences), Marszałkowska and the spawn (-2,0),
 ## Powiśle and the river (0,-1), the Old Town (-2,-3).
@@ -80,6 +80,8 @@ var verbose := false
 var _m3_usec := 0
 var _m3_hardens := 0
 var _broke: Array = []
+var _impacts: Array = []
+var _impact_sfx: Fakes.Sfx
 var _repaired: Array = []
 var _car: Car
 var _soft: SoftThings
@@ -118,6 +120,7 @@ func _initialize() -> void:
 	_t4_twice()
 	_t5_grind()
 	_t6_skips()
+	_t9_fence_feel()
 	_t7_rule_b()
 	_t8_log()
 	_p1_end_on()
@@ -189,6 +192,7 @@ func _setup(soft: Dictionary, at: Vector3, yaw: float) -> void:
 	_car.rotation.y = yaw
 	_soft.car = _car
 	_broke.clear()
+	_impacts.clear()
 	_repaired.clear()
 	_soft.broke.connect(func(id: String, panel: int, kind: StringName, _at: Vector3, _d: Vector3, _s: float) -> void: _broke.append([id, panel, kind]))
 	_soft.repaired.connect(func(id: String, panel: int) -> void: _repaired.append([id, panel]))
@@ -218,6 +222,156 @@ func _t1_clip() -> void:
 	# The swept part counts: the box moved 3 m in one frame covers a segment it jumped over.
 	var jump := SoftThings.swept_hull(still, Transform3D(Basis(), Vector3(0, 0, -3)), Vector2(0.9, 2.0))
 	_expect(SoftThings.clip(Vector2(-5, -2.5), Vector2(5, -2.5), jump).x >= 0.0, "T1 the hull covers the frame's motion")
+
+
+func _feel_line(kind: String, tier: int, material := "metal", z := 0.0) -> Dictionary:
+	var data := _line(kind, -3.0, 3.0, z, 0.0, 0.6, kind)
+	data["mats"] = PackedStringArray([material])
+	if tier >= 0:
+		data["tiers"] = PackedByteArray([tier])
+	return data
+
+
+func _capture_impacts() -> void:
+	_impact_sfx = Fakes.Sfx.new()
+	_soft.add_child(_impact_sfx)
+	_soft.connect("impact", func(sound: String, _kind: StringName, at: Vector3, gain: float, ms: int, strength: float) -> void:
+		_impact_sfx.play_at(sound, at, gain)
+		_impacts.append([sound, gain, ms, strength]))
+
+
+func _t9_fence_feel() -> void:
+	var low := CityBarriers.BarrierRules.Tier.LOW
+	var light := CityBarriers.BarrierRules.Tier.LIGHT
+	var start := Vector3(0, 0, 2)
+	# The same one-panel iron crossing keeps the original class prices without tier data.
+	for kind: String in ["wall", "fence"]:
+		var keep: float = 0.88 if kind == "wall" else 0.94
+		_setup(_feel_line(kind, -1), start, 0.0)
+		_drive(Vector3(0, 0, -15), 1)
+		_expect(_broke.size() == 1 and _car.vel.is_equal_approx(Vector3(0, 0, -15 * keep)),
+				"T9 default unchanged: %s keeps its original velocity after one iron panel" % kind)
+		for speed: float in [0.0, 0.2, 1.99, 2.0, 5.0, 15.0, 30.0]:
+			_setup(_feel_line(kind, light), start, 0.0)
+			_capture_impacts()
+			_drive(Vector3(0, 0, -speed), 1)
+			var label := "T9 LIGHT iron %s at %.2f m/s" % [kind, speed]
+			_expect(_broke.size() == int(speed > 0.0), label + " folds on the first moving tick")
+			_expect(_car.vel.is_equal_approx(Vector3(0, 0, -speed * (1.0 if speed < 2.0 else 0.94))),
+					label + " keeps the expected velocity")
+			_expect(_impact_sfx.played.size() == int(speed > 0.0), label + " plays one sound per impact")
+			if speed > 0.0:
+				var gain := -8.0 if speed < 2.0 else clampf((speed - 12.0) * 0.25, -4.0, 2.0)
+				var want := [["smash_fence_metal", gain, 0 if speed < 2.0 else 25, 0.0 if speed < 2.0 else 0.25]]
+				_expect(_impacts == want, label + " uses the expected gain and buzz")
+	var materials: Array[Array] = [[low, "stone", 0.02, "smash_stone", -4.0, 15, 0.15],
+			[low, "leaf", 0.02, "smash_hedge", -4.0, 15, 0.15],
+			[light, "leaf", 0.08, "smash_hedge", 0.0, 25, 0.25],
+			[light, "wood", 0.06, "smash_fence_wood", 0.0, 25, 0.25],
+			[light, "sheet", 0.06, "smash_fence_metal", 0.0, 25, 0.25]]
+	for row: Array in materials:
+		var tier: int = row[0]
+		var material: String = row[1]
+		var price: float = row[2]
+		_setup(_feel_line("wall", tier, material), start, PI)
+		_capture_impacts()
+		_drive(Vector3(0, 0, -12), 1)
+		_expect(_car.vel.is_equal_approx(Vector3(0, 0, -12 * (1.0 - price))) and _broke.size() == 1,
+				"T9 reverse %s crossing charges the tier and material price" % material)
+		_expect(_impacts == [[row[3], row[4], row[5], row[6]]], "T9 %s selects its material sound and tier feedback" % material)
+	_t9_grind(low, light)
+	_t9_budget(low, light)
+	_t9_creep(light)
+
+
+func _t9_grind(low: int, light: int) -> void:
+	for tier: int in [low, light]:
+		for angle: float in [14.9, 15.0]:
+			var way := Vector3(cos(deg_to_rad(angle)), 0, -sin(deg_to_rad(angle)))
+			var velocity := way * 12.0
+			var start := Vector3(0, 0, 0.1)
+			_setup(_feel_line("wall", tier), start, atan2(-way.x, -way.z))
+			_drive(velocity, 1)
+			if angle < 15.0:
+				var rate := 0.01 if tier == low else 0.03
+				var target := 0.10 if tier == low else 0.30
+				_expect(is_equal_approx(_car.vel.x, velocity.x * (1.0 - rate * DT))
+						and is_equal_approx(_car.vel.z, velocity.z * (1.0 - rate * DT) + target)
+						and _car.vel.dot(way) > 0.0 and _broke.size() > 0,
+						"T9 tier %d at 14.9 degrees pays one grind and a clamped outward impulse" % tier)
+			else:
+				var price := 0.02 if tier == low else 0.06
+				var window: Array[Vector2] = []
+				var keep := 1.0
+				for _panel in _broke.size():
+					keep *= 1.0 - SoftThings.cap_take(window, 0.0, price)
+				_expect(_broke.size() > 0 and _car.vel.is_equal_approx(velocity * keep),
+						"T9 tier %d at 15 degrees crosses without a nudge" % tier)
+			_broke.clear()
+			_car.global_position = start
+			_soft.reset_motion()
+			_drive(velocity, 1)
+			_expect(_broke.is_empty() and _car.vel.is_equal_approx(velocity), "T9 an immediate second pass is free")
+
+
+func _t9_budget(low: int, light: int) -> void:
+	var data := _feel_line("wall", low, "stone")
+	data["ids"] = PackedStringArray(["wall", "fence", "hedge"])
+	data["kinds"] = PackedStringArray(["wall", "fence", "hedge"])
+	data["mats"] = PackedStringArray(["stone", "metal", "leaf"])
+	data["tiers"] = PackedByteArray([low, light, light])
+	data["panels"] = PackedInt32Array([3, 3, 3])
+	data["segs"] = PackedFloat64Array([0, -3, 0, 3, 0, 0, 0, 0.05, 0.6, 0, 1,
+			1, -3, 0, 3, 0, 0, 0, 0.05, 0.6, 0, 1, 2, -3, 0, 3, 0, 0, 0, 0.05, 0.6, 0, 1])
+	_setup(data, Vector3(0, 0, 2), 0.0)
+	_capture_impacts()
+	_drive(Vector3(0, 0, -15), 1)
+	_expect(_broke.size() == 3 and is_equal_approx(_car.vel.z, -15 * 0.98 * 0.94 * 0.93),
+			"T9 overlapping lines keep per-panel damage and share the 15% cap")
+	_expect(_impact_sfx.played.size() == 1 and _impacts == [["smash_hedge", 0.75, 25, 0.25]],
+			"T9 the strongest overlapping impact gets one sound and buzz")
+	var debris := _soft.get_node_or_null(^"SmashDebris") as GPUParticles3D
+	_expect(debris != null and debris.amount == 18, "T9 the strongest hit gets the LIGHT burst")
+	_settle(7)
+	_expect(_soft.smash_near(Vector2(-2.0, 0), Vector2.UP, 1.0) == 1 and _impact_sfx.played.size() == 1,
+			"T9 debug smash breaks another panel inside the shared feedback window")
+	_expect(debris != null and debris.amount == 18, "T9 the suppressed debug hit also skips its burst")
+	_settle(1)
+	_expect(_soft.smash_near(Vector2(2.0, 0), Vector2.UP, 1.0) == 1 and _impact_sfx.played.size() == 2,
+			"T9 debug smash can give feedback again after 120 ms")
+	_expect(debris != null and debris.amount == 8, "T9 the LOW burst reuses the LIGHT emitter")
+	var segs: PackedFloat64Array = data["segs"]
+	for o: int in [11, 22]:
+		segs[o + 2] = 0.6
+		segs[o + 4] = 0.6
+	data["segs"] = segs
+	_setup(data, Vector3(0, 0, 0.2), -PI * 0.5)
+	_drive(Vector3(12, 0, 0), 1)
+	_expect(is_equal_approx(_car.vel.x, 12 * (1.0 - 0.03 * DT)), "T9 overlapping grinds pay the greatest rate once")
+	_expect(is_equal_approx(_car.vel.z, 0.10), "T9 the nearest intact panel supplies the one outward nudge")
+
+
+func _t9_creep(light: int) -> void:
+	var data := _feel_line("wall", light)
+	_setup(data, Vector3(0, 0, 1.5), PI * 0.5)
+	_soft.step(DT)
+	_car.vel = Vector3(0, 0, -5)
+	_car.rotate_y(-PI * 0.5)
+	_soft.step(DT)
+	_expect(_broke.is_empty(), "T9 steering in place does not fold a panel")
+	_car.vel = Vector3.ZERO
+	_car.global_position.z -= 0.01
+	_soft.step(DT)
+	_expect(_broke.size() == 1 and _car.vel == Vector3.ZERO, "T9 displacement alone establishes creep")
+	for skip: String in ["parked", "mask", "jump", "deck"]:
+		_setup(data, Vector3(0, 4.0 if skip == "deck" else 0.0, 2.0), 0.0)
+		_car.parked = skip == "parked"
+		if skip == "mask":
+			_car.collision_mask = 0
+		_soft.step(DT)
+		_car.global_position.z -= 4.1 if skip == "jump" else 0.01
+		_soft.step(DT)
+		_expect(_broke.is_empty(), "T9 creep skips " + skip)
 
 
 ## Check the crossing cost from each side and the builder's IDs for lines sharing a centroid.
