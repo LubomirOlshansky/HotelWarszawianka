@@ -10,6 +10,7 @@ const Words := preload("res://scripts/chair3d/words.gd")
 const Appeal := preload("res://scripts/chair3d/appeal.gd")
 const Track := preload("res://scripts/chair3d/track.gd")
 const Race := preload("res://scripts/chair3d/race.gd")
+const ScreenPoints := preload("res://scripts/screen_points.gd")
 ## The host's words (chair_race.json `ui`): the payslip's rows arrive as [key, zł].
 const Sim := preload("res://scripts/chair_sim.gd")
 
@@ -36,6 +37,7 @@ var view: CanvasLayer
 var _font: Font
 var _bold: Font
 var _k := 1.0
+var _safe := Rect2()
 ## Pad name → Rect2 in pixels, rebuilt every draw.
 var _pads := {}
 ## Finger index → pad name (-1 the mouse).
@@ -126,15 +128,25 @@ func event(e: Dictionary) -> void:
 		"lap":
 			_say(Words.w("lap_d_3") % int(e["lap"]))
 		"stage1", "stage2":
-			_say("AB  ·  +%.2f %s" % [float(e.get("charge", 0.0)), Words.w("charge")])
+			_say(Words.w("overtime_stage") % (1 if e["type"] == "stage1" else 2))
 		"pickup":
 			_say(view.pl("Nowy dokument", "New document"))
+		"circle":
+			var stunt: String = Words.w("full_circle")
+			# The pay event precedes the stunt when it earns a bonus. Keep the amount visible.
+			if _msg_t <= 0.0 or not _msg.begins_with(stunt + " "):
+				_say(stunt)
 		"spin":
-			_say(Words.w("full_circle"))
+			_say(Words.w("lost_control"))
+		"warning":
+			var item := int(e.get("item", -1))
+			if item == 1 or item == 2:
+				_say(Words.w("hazard_ahead") % Words.list("items")[item])
 		"split":  # the Appeal's sector lines (floor.gd `_split`)
 			_say(str(e.get("text", "")))
 		"approved":
 			_nitro_last = {"at": _now(), "source": "pad", "gain": int(e.get("gain", 0))}
+			_say("AB  ·  %s" % Words.w("nitro_pad"))
 		"nitroGain":
 			_nitro_last = {"at": _now(), "source": str(e.get("source", "")), "gain": int(e.get("gain", 0))}
 		"boost":
@@ -226,8 +238,9 @@ func status_note(race: RefCounted, me: RefCounted) -> String:
 	if me.lock > 0.0:
 		var who := ""
 		for r: RefCounted in race.riders:
-			if r.slot == me.target:
+			if r.slot == me.file_seat:
 				who = str(PEOPLE[r.id][0])
+				break
 		return Words.w("note_hr_file") % (who if who != "" else Words.w("note_pending"))
 	if _split != "" and race.time - _split_at < 2.0:
 		return _split
@@ -258,10 +271,13 @@ func _process(dt: float) -> void:
 # --- drawing -----------------------------------------------------------------------------------------
 
 func _draw() -> void:
+	_pads.clear()
 	if view == null or view.race == null:
 		return
-	_k = size.y / REF_H
-	_pads.clear()
+	_safe = ScreenPoints.measure(size)["safe"]
+	_k = minf(_safe.size.y / REF_H, _safe.size.x / 500.0)
+	if _k <= 0.0:
+		return
 	var race: RefCounted = view.race
 	var me: RefCounted = race.player()
 	var phase: int = view.phase
@@ -269,7 +285,7 @@ func _draw() -> void:
 		_replay_strip()
 		return
 	if size.x < size.y:
-		_k = size.x / 460.0  # portrait (a vertical reel): the layout scales by width (broadcast.js portraitMode)
+		_k = _safe.size.x / 460.0  # portrait (a vertical reel): the layout scales by width (broadcast.js portraitMode)
 	if phase == view.Phase.PROMO:
 		_promotion(race, me)
 		return
@@ -282,44 +298,44 @@ func _draw() -> void:
 			_inbox(me)
 		if intro:
 			# broadcast.js intro: Skip in the pause's place, the floor's line, and the nearest rival's memo.
-			_pad_rect("skip", Rect2(size.x - 99 * _k, 11 * _k, 88 * _k, 44 * _k), Words.w("skip") + "  ›", INK, PAPER, 16)
+			_pad_rect("skip", Rect2(_safe.end.x - 99 * _k, _safe.position.y + 11 * _k, 88 * _k, 44 * _k), Words.w("skip") + "  ›", INK, PAPER, 16)
 			var line: String = Words.w("intro_floor_line") if view.count > 2.0 else Words.w("intro_nitro_line")
 			var lw := 267.0 * _k
-			draw_rect(Rect2(size.x * .5 - lw * .5, 13 * _k, lw, 30 * _k), INK)
-			_text_centre(line, Vector2(size.x * .5, 33 * _k), 12, GOLD, lw - 12 * _k)
+			draw_rect(Rect2(_safe.get_center().x - lw * .5, _safe.position.y + 13 * _k, lw, 30 * _k), INK)
+			_text_centre(line, Vector2(_safe.get_center().x, _safe.position.y + 33 * _k), 12, GOLD, lw - 12 * _k)
 			_rival_memo(race, me)
 		else:
-			_pad_rect("pause", Rect2(size.x - 55 * _k, 11 * _k, 44 * _k, 44 * _k), "Ⅱ", INK, PAPER, 22)
+			_pad_rect("pause", Rect2(_safe.end.x - 55 * _k, _safe.position.y + 11 * _k, 44 * _k, 44 * _k), "Ⅱ", INK, PAPER, 22)
 		_speed(me)
 	# Portrait: the banners go under the standing card, as wide as the screen allows.
-	var top := (13.0 if not portrait else (90.0 if clean else 150.0)) * _k
-	var cap_w := size.x - (40.0 if portrait else 440.0) * _k
+	var top := _safe.position.y + (13.0 if not portrait else (90.0 if clean else 150.0)) * _k
+	var cap_w := _safe.size.x - (40.0 if portrait else 440.0) * _k
 	if _msg_t > 0.0:
-		var w := minf(cap_w, _bold.get_string_size(_msg, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * _k)).x + 30 * _k)
-		var r := Rect2(size.x * .5 - w * .5, top, w, 28 * _k)
+		var w := minf(cap_w, _bold.get_string_size(_msg, HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size(17)).x + 30 * _k)
+		var r := Rect2(_safe.get_center().x - w * .5, top, w, 28 * _k)
 		draw_rect(r, PAPER)
 		draw_rect(Rect2(r.position, Vector2(4 * _k, r.size.y)), RED)
-		_text(_msg, r.position + Vector2(17 * _k, 20 * _k), 17, INK, _bold)
+		_text_centre(_msg, r.get_center() + Vector2(2, 6) * _k, 17, INK, w - 18 * _k)
 	var note := status_note(race, me) if phase == view.Phase.RACE and me.finish <= 0.0 else ""
 	if note != "":
-		var nw := minf(cap_w, _bold.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * _k)).x + 36 * _k)
-		var nr := Rect2(size.x * .5 - nw * .5, top + 33 * _k, nw, 34 * _k)
+		var nw := minf(cap_w, _bold.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size(15)).x + 36 * _k)
+		var nr := Rect2(_safe.get_center().x - nw * .5, top + 33 * _k, nw, 34 * _k)
 		draw_rect(nr, PAPER)
 		draw_rect(Rect2(nr.position, Vector2(4 * _k, nr.size.y)), RED)
 		_text_centre(note, nr.get_center() + Vector2(2 * _k, 5.5 * _k), 15, INK, nw - 16 * _k)
 	if _cap_t > 0.0 and _cap != "":
 		var line := "%s  ·  %s" % [_cap_who, _cap]
-		var cw := minf(cap_w, _bold.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * _k)).x + 28 * _k)
-		var cr := Rect2(size.x * .5 - cw * .5, size.y - 120 * _k, cw, 30 * _k)
+		var cw := minf(cap_w, _bold.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size(14)).x + 28 * _k)
+		var cr := Rect2(_safe.get_center().x - cw * .5, _safe.end.y - 120 * _k, cw, 30 * _k)
 		draw_rect(cr, Color(INK, .86))
 		_text_centre(line, cr.get_center() + Vector2(0, 5 * _k), 14, PAPER, cw - 12 * _k)
 	if not clean and view.device == "touch" and (phase == view.Phase.RACE or phase == view.Phase.COUNT):
 		_touch_pads(me)
 	if phase == view.Phase.COUNT:
 		var n := ceili(view.count)
-		_centre(str(n), size.y * .5, 110, PAPER, INK)
+		_centre(str(n), _safe.get_center().y, 110, PAPER, INK)
 	elif phase == view.Phase.RACE and race.time < 0.6:
-		_centre("GO!", size.y * .5, 110, GOLD, INK)
+		_centre("GO!", _safe.get_center().y, 110, GOLD, INK)
 	elif phase == view.Phase.PAUSED:
 		_pause_sheet()
 	elif phase == view.Phase.CARD and view.standings:
@@ -329,10 +345,10 @@ func _draw() -> void:
 		if not race.trial:
 			# ui.js: the review's "Final standings" and "View incident" (the card itself is the reel thread's).
 			var has_clip: bool = view.tape != null and view.tape.clip() != Vector2.ZERO
-			var sx := size.x * .5 - (184 if has_clip else 90) * _k
-			_pad_rect("standings", Rect2(sx, 362 * _k, 180 * _k, 24 * _k), Words.w("final_standings") + "  ›", PAPER, INK, 12)
+			var sx := _safe.get_center().x - (184 if has_clip else 90) * _k
+			_pad_rect("standings", Rect2(sx, _safe.position.y + 362 * _k, 180 * _k, 24 * _k), Words.w("final_standings") + "  ›", PAPER, INK, 12)
 			if has_clip:
-				_pad_rect("incident", Rect2(size.x * .5 + 4 * _k, 362 * _k, 180 * _k, 24 * _k), "▶  " + Words.w("view_incident"), INK, GOLD, 12)
+				_pad_rect("incident", Rect2(_safe.get_center().x + 4 * _k, _safe.position.y + 362 * _k, 180 * _k, 24 * _k), "▶  " + Words.w("view_incident"), INK, GOLD, 12)
 
 
 ## The countdown's rival memo (broadcast.js): the nearest rival and what to watch for, while count > 1.1.
@@ -360,7 +376,7 @@ func _rival_memo(race: RefCounted, me: RefCounted) -> void:
 		key = "memo_quick"
 	elif rival.id == 8:
 		key = "memo_drift"
-	var r := Rect2(size.x * .5 - 140 * _k, 52 * _k, 280 * _k, 58 * _k)
+	var r := Rect2(_safe.get_center().x - 140 * _k, _safe.position.y + 52 * _k, 280 * _k, 58 * _k)
 	draw_rect(r, PAPER)
 	draw_rect(Rect2(r.position, Vector2(4 * _k, r.size.y)), RED)
 	_text(str(PEOPLE[rival.id][0]), r.position + Vector2(16, 24) * _k, 16, INK, _bold)
@@ -368,7 +384,7 @@ func _rival_memo(race: RefCounted, me: RefCounted) -> void:
 
 
 func _card_standing(race: RefCounted, me: RefCounted) -> void:
-	var r := Rect2(13 * _k, 13 * _k, 195 * _k, 65 * _k)
+	var r := Rect2(_safe.position + Vector2(13, 13) * _k, Vector2(195, 65) * _k)
 	draw_rect(r, PAPER)
 	draw_rect(Rect2(r.position, Vector2(r.size.x, 3 * _k)), INK)
 	var face := Rect2(r.position + Vector2(6 * _k, 8 * _k), Vector2(48 * _k, 50 * _k))
@@ -386,7 +402,7 @@ func _card_standing(race: RefCounted, me: RefCounted) -> void:
 
 
 func _floor_plan(race: RefCounted, me: RefCounted) -> void:
-	var r := Rect2(13 * _k, 86 * _k, 90 * _k, 91 * _k)
+	var r := Rect2(_safe.position + Vector2(13, 86) * _k, Vector2(90, 91) * _k)
 	draw_rect(r, PAPER)
 	var inner := Rect2(r.position + Vector2(8, 6) * _k, Vector2(74, 62) * _k)
 	var sc := minf(inner.size.x / _plan_box.size.x, inner.size.y / _plan_box.size.y)
@@ -412,7 +428,7 @@ func _floor_plan(race: RefCounted, me: RefCounted) -> void:
 
 
 func _inbox(me: RefCounted) -> void:
-	var r := Rect2(size.x - 219 * _k, 13 * _k, 160 * _k, 46 * _k)
+	var r := Rect2(_safe.end.x - 219 * _k, _safe.position.y + 13 * _k, 160 * _k, 46 * _k)
 	draw_rect(r, PAPER)
 	draw_rect(Rect2(r.position, Vector2(3 * _k, r.size.y)), INK)
 	var has: bool = me.item >= 0
@@ -427,23 +443,32 @@ func _inbox(me: RefCounted) -> void:
 
 
 func _speed(me: RefCounted) -> void:
-	var r := Rect2(size.x - 202 * _k, 190 * _k, 189 * _k, 63 * _k)
+	var r := Rect2(_safe.end.x - 202 * _k, _safe.position.y + 190 * _k, 189 * _k, 63 * _k)
 	var num := Rect2(r.position, Vector2(66 * _k, r.size.y))
 	draw_rect(num, INK)
 	draw_rect(Rect2(num.end.x, r.position.y, r.size.x - num.size.x, r.size.y), PAPER)
 	_text_centre(str(roundi(me.v * 3.6)), num.position + Vector2(num.size.x * .5, 34 * _k), 28, PAPER, num.size.x)
 	_text_centre("KM/H", num.position + Vector2(num.size.x * .5, 52 * _k), 9, GOLD, num.size.x)
-	_text(view.pl("NADGODZINY", "OVERTIME"), Vector2(num.end.x + 9 * _k, r.position.y + 20 * _k), 12, INK, _bold)
+	var release: String = Words.w("overtime_release") if me.perfect else view.pl("NADGODZINY", "OVERTIME")
+	_text_centre(release, Vector2(num.end.x + 61.5 * _k, r.position.y + 20 * _k), 12, INK, 111 * _k)
 	for i in 2:
 		var cell := Rect2(num.end.x + (9 + i * 56) * _k, r.position.y + 29 * _k, 50 * _k, 22 * _k)
-		var full := clampf(me.charge - i, 0.0, 1.0) if me.stage > i or me.drifting else (1.0 if me.stage > i else 0.0)
+		var full := drift_fill(me, i)
 		if full > 0.0:
 			draw_rect(Rect2(cell.position, Vector2(cell.size.x * full, cell.size.y)), GOLD)
-		draw_rect(cell, INK, false, 1.2)
+		var ready: bool = i == 1 and me.perfect
+		draw_rect(cell, GREEN if ready else INK, false, 2.5 * _k if ready else 1.2)
+
+
+## Fraction of the indexed Overtime cell to draw.
+static func drift_fill(me: Race.Rider, cell: int) -> float:
+	if not me.drifting:
+		return 0.0
+	return clampf(me.charge / .36 if cell == 0 else (me.charge - .36) / .39, 0.0, 1.0)
 
 
 func _touch_pads(me: RefCounted) -> void:
-	var stick := Rect2(14 * _k, size.y - 74 * _k, 186 * _k, 67 * _k)
+	var stick := Rect2(_safe.position.x + 14 * _k, _safe.end.y - 74 * _k, 186 * _k, 67 * _k)
 	_pads["stick"] = stick
 	draw_rect(stick, INK)
 	var thumb_w := 46 * _k
@@ -452,10 +477,10 @@ func _touch_pads(me: RefCounted) -> void:
 	_text("‹", stick.position + Vector2(10 * _k, 42 * _k), 22, PAPER, _bold)
 	_text("›", Vector2(stick.end.x - 22 * _k, stick.position.y + 42 * _k), 22, PAPER, _bold)
 	var back_lit: bool = me.ready_spin
-	_pad_rect("back", Rect2(14 * _k, size.y - 134 * _k, 186 * _k, 46 * _k),
+	_pad_rect("back", Rect2(_safe.position.x + 14 * _k, _safe.end.y - 134 * _k, 186 * _k, 46 * _k),
 			Words.w("release_360") if back_lit else (view.pl("Trzymaj…", "Hold…") if me.kick else Words.w("back_kick")),
 			PAPER, GOLD if back_lit else INK, 15)
-	var nitro_r := Rect2(size.x - 243 * _k, size.y - 75 * _k, 72 * _k, 68 * _k)
+	var nitro_r := Rect2(_safe.end.x - 243 * _k, _safe.end.y - 75 * _k, 72 * _k, 68 * _k)
 	_pads["nitro"] = nitro_r
 	draw_rect(nitro_r, INK)
 	var n := nitro_info(me, view.race.time)
@@ -469,40 +494,40 @@ func _touch_pads(me: RefCounted) -> void:
 	var nt: String = "GO!" if n["active"] else (view.pl("Trzymaj ×2", "Hold ×2") if n["ready"] == 2 else (view.pl("Tap · 1/2", "Tap · 1/2") if n["ready"] == 1 else "%d%%" % _pct(n["first"])))
 	# The source strip above the pads (broadcast.js `nitroPanel` on touch): where the last charge came from.
 	# Left of the nitro pad on the bottom row, clear of the steering strip (ends at 200 reference px).
-	var sx := maxf(208.0 * _k, size.x - 451.0 * _k)
-	var strip := Rect2(sx, size.y - 29 * _k, size.x - 251.0 * _k - sx, 22 * _k)
+	var sx := maxf(_safe.position.x + 208.0 * _k, _safe.end.x - 451.0 * _k)
+	var strip := Rect2(sx, _safe.end.y - 29 * _k, _safe.end.x - 251.0 * _k - sx, 22 * _k)
 	draw_rect(strip, MINT if n["gain"] else Color("#032b26"))
 	var type_c: Color = INK if n["gain"] else PAPER
 	_text("NITRO  ·  " + str(n["source"]), strip.position + Vector2(8, 14) * _k, 10, type_c, _bold)
 	if str(n["value"]) != "":
-		var vw := _bold.get_string_size(str(n["value"]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * _k)).x
+		var vw := _bold.get_string_size(str(n["value"]), HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size(11)).x
 		_text(str(n["value"]), Vector2(strip.end.x - 8 * _k - vw, strip.position.y + 14 * _k), 11, type_c if n["gain"] else MINT, _bold)
-	var fs := int(13 * _k)
+	var fs := _font_size(13)
 	var at := nitro_r.get_center() + Vector2(-nitro_r.size.x * .5, 6 * _k)
-	draw_string_outline(_bold, at, nt, HORIZONTAL_ALIGNMENT_CENTER, nitro_r.size.x, fs, int(5 * _k), INK)
+	draw_string_outline(_bold, at, nt, HORIZONTAL_ALIGNMENT_CENTER, nitro_r.size.x, fs, _font_size(5), INK)
 	draw_string(_bold, at, nt, HORIZONTAL_ALIGNMENT_CENTER, nitro_r.size.x, fs, PAPER)
-	_pad_rect("brake", Rect2(size.x - 164 * _k, size.y - 75 * _k, 72 * _k, 68 * _k), view.pl("Luz", "Coast"), PAPER, INK, 15)
-	_pad_rect("drift", Rect2(size.x - 86 * _k, size.y - 75 * _k, 72 * _k, 68 * _k),
+	_pad_rect("brake", Rect2(_safe.end.x - 164 * _k, _safe.end.y - 75 * _k, 72 * _k, 68 * _k), view.pl("Luz", "Coast"), PAPER, INK, 15)
+	_pad_rect("drift", Rect2(_safe.end.x - 86 * _k, _safe.end.y - 75 * _k, 72 * _k, 68 * _k),
 			Words.w("release") if me.stage > 0 else view.pl("Drift", "Drift"), INK, GOLD, 16)
-	_pad_rect("item", Rect2(size.x - 86 * _k, size.y - 127 * _k, 72 * _k, 46 * _k), Words.w("item"),
+	_pad_rect("item", Rect2(_safe.end.x - 86 * _k, _safe.end.y - 127 * _k, 72 * _k, 46 * _k), Words.w("item"),
 			PAPER, INK if me.item >= 0 else Color(MUTED, .8), 15)
-	_pad_rect("recover", Rect2(size.x - 164 * _k, size.y - 127 * _k, 72 * _k, 46 * _k), "↻", PAPER, INK, 20)
+	_pad_rect("recover", Rect2(_safe.end.x - 164 * _k, _safe.end.y - 127 * _k, 72 * _k, 46 * _k), "↻", PAPER, INK, 20)
 
 
 func _pause_sheet() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), SHADE)
-	_centre(view.pl("PAUZA", "PAUSED"), 62 * _k, 40, PAPER, INK)
+	_centre(view.pl("PAUZA", "PAUSED"), _safe.position.y + 62 * _k, 40, PAPER, INK)
 	var w := 170 * _k
-	var top := 96 * _k
+	var top := _safe.position.y + 96 * _k
 	# ui.js pause: Restart, and the floor's own preference, the station (volumes, subtitles, reduced motion
 	# and controls are the game's settings, not a copy here).
-	_pad_rect("restart", Rect2(size.x * .5 - w - 8 * _k, top, w, 32 * _k), Words.w("restart"), PAPER, INK, 14)
+	_pad_rect("restart", Rect2(_safe.get_center().x - w - 8 * _k, top, w, 32 * _k), Words.w("restart"), PAPER, INK, 14)
 	var station: String = Words.list("stations")[clampi(int(view.sound_fx.radio), 0, 2)] if view.sound_fx != null else ""
-	_pad_rect("station", Rect2(size.x * .5 + 8 * _k, top, w, 32 * _k), "♪  " + station + "  ›", PAPER, INK, 14)
+	_pad_rect("station", Rect2(_safe.get_center().x + 8 * _k, top, w, 32 * _k), "♪  " + station + "  ›", PAPER, INK, 14)
 	top += 40 * _k
-	_pad_rect("resume", Rect2(size.x * .5 - w - 8 * _k, top, w, 46 * _k), Words.w("resume"), INK, GOLD, 18)
-	_pad_rect("leave", Rect2(size.x * .5 + 8 * _k, top, w, 46 * _k), Words.w("lift_down"), PAPER, INK, 18)
-	_nitro_guide(Rect2(size.x * .5 - w - 8 * _k, top + 58 * _k, 2 * w + 16 * _k, 122 * _k))
+	_pad_rect("resume", Rect2(_safe.get_center().x - w - 8 * _k, top, w, 46 * _k), Words.w("resume"), INK, GOLD, 18)
+	_pad_rect("leave", Rect2(_safe.get_center().x + 8 * _k, top, w, 46 * _k), Words.w("lift_down"), PAPER, INK, 18)
+	_nitro_guide(Rect2(_safe.get_center().x - w - 8 * _k, top + 58 * _k, 2 * w + 16 * _k, 122 * _k))
 
 
 ## How to charge nitro (ui.js pause `nitroGuide`, 6f1aa06): every source and its share of a bar, one row each
@@ -514,13 +539,13 @@ func _nitro_guide(g: Rect2) -> void:
 	var lw := g.size.x - 64 * _k
 	for i in rows.size():
 		var at := g.position + Vector2(10 * _k, (31 + 12 * i) * _k)
-		draw_string(_font, at, Words.w(rows[i][0]), HORIZONTAL_ALIGNMENT_LEFT, lw, int(9 * _k), INK)
+		draw_string(_font, at, Words.w(rows[i][0]), HORIZONTAL_ALIGNMENT_LEFT, lw, _font_size(9), INK)
 		var v := "+%d%%" % roundi(100.0 * float(Race.CHARGE[rows[i][1]]))
-		var vw := _bold.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, int(9 * _k)).x
+		var vw := _bold.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size(9)).x
 		_text(v, Vector2(g.end.x - 10 * _k - vw, at.y), 9, INK, _bold)
 	var rw := g.size.x - 20 * _k
-	draw_string(_font, g.position + Vector2(10, 105) * _k, Words.w("nitro_rule"), HORIZONTAL_ALIGNMENT_LEFT, rw, int(7.5 * _k), MUTED)
-	draw_string(_font, g.position + Vector2(10, 116) * _k, Words.w("nitro_rule_2"), HORIZONTAL_ALIGNMENT_LEFT, rw, int(7.5 * _k), MUTED)
+	draw_string(_font, g.position + Vector2(10, 105) * _k, Words.w("nitro_rule"), HORIZONTAL_ALIGNMENT_LEFT, rw, _font_size(7.5), MUTED)
+	draw_string(_font, g.position + Vector2(10, 116) * _k, Words.w("nitro_rule_2"), HORIZONTAL_ALIGNMENT_LEFT, rw, _font_size(7.5), MUTED)
 
 
 func _result_card(race: RefCounted, me: RefCounted) -> void:
@@ -528,7 +553,7 @@ func _result_card(race: RefCounted, me: RefCounted) -> void:
 		_trial_card(race, me)
 		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, .35))
-	var r := Rect2(size.x * .5 - 230 * _k, 40 * _k, 460 * _k, 318 * _k)
+	var r := Rect2(_safe.get_center().x - 230 * _k, _safe.position.y + 40 * _k, 460 * _k, 318 * _k)
 	draw_rect(r, PAPER)
 	draw_rect(Rect2(r.position, Vector2(r.size.x, 5 * _k)), INK)
 	var x := r.position.x + 22 * _k
@@ -605,7 +630,7 @@ static func stamp_top(k: float) -> float:
 ## ghost or the colleague's benchmark, the laps or the splits, the stamp, and the host's slip lines.
 func _trial_card(race: RefCounted, me: RefCounted) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, .35))
-	var r := Rect2(size.x * .5 - 230 * _k, 40 * _k, 460 * _k, 318 * _k)
+	var r := Rect2(_safe.get_center().x - 230 * _k, _safe.position.y + 40 * _k, 460 * _k, 318 * _k)
 	draw_rect(r, PAPER)
 	draw_rect(Rect2(r.position, Vector2(r.size.x, 5 * _k)), INK)
 	var x := r.position.x + 22 * _k
@@ -674,7 +699,7 @@ static func verdict_key(rank: int, riders: int) -> String:
 func _stamp(word: String, at: Vector2, drop: float, alpha: float) -> void:
 	var ink := Color("#90631a", alpha)
 	var px := 17
-	var w := _bold.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, int(px * _k)).x + 20 * _k
+	var w := _bold.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size(px)).x + 20 * _k
 	var sc := lerpf(2.2, 1.0, drop)
 	draw_set_transform(at, -0.105, Vector2(sc, sc))
 	var box := Rect2(Vector2(-w * .5, -18 * _k), Vector2(w, 30 * _k))
@@ -693,10 +718,10 @@ func _promotion(race: RefCounted, me: RefCounted) -> void:
 	var won: bool = me.rank <= 1
 	var reduced: bool = "anim" in view.off
 	var shown := 1.0 if reduced else clampf(t / .3, 0.0, 1.0)  # the card fades in (`deliver`, .36 s)
-	var card := Rect2(20 * _k, 22 * _k, 300 * _k, 344 * _k)
+	var card := Rect2(_safe.position + Vector2(20, 22) * _k, Vector2(300, 344) * _k)
 	if size.x < size.y:  # portrait: the card fills the width, low, with the manager above it
-		_k = size.x / 360.0
-		card = Rect2(30 * _k, size.y - 372 * _k, 300 * _k, 344 * _k)
+		_k = _safe.size.x / 360.0
+		card = Rect2(_safe.position.x + 30 * _k, _safe.end.y - 372 * _k, 300 * _k, 344 * _k)
 	draw_rect(Rect2(card.position + Vector2(6, 6) * _k, card.size), Color("#bdc5b0", shown))
 	draw_rect(card, Color(PAPER, shown))
 	if shown < 1.0:
@@ -708,7 +733,7 @@ func _promotion(race: RefCounted, me: RefCounted) -> void:
 	y += 40 * _k
 	var title: String = Words.w("promo_won" if won else "promo_review")
 	var title_px := 28  # shrinks until the title fits inside the card (EN "Performance review" ran past it)
-	while title_px > 16 and _serif().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, int(title_px * _k)).x > right - x:
+	while title_px > 16 and _serif().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size(title_px)).x > right - x:
 		title_px -= 1
 	_text(title, Vector2(x, y), title_px, INK, _serif())
 	y += 30 * _k
@@ -736,13 +761,13 @@ func _promotion(race: RefCounted, me: RefCounted) -> void:
 	# The punch line appears once the stamp is down (revealHR at 1.85 s).
 	if not won or reduced or t >= 1.85:
 		var punch := Words.w("promo_punch_won") if won else Words.w("promo_punch_d") % _ordinal(me.rank)
-		draw_multiline_string(_serif(), Vector2(x, y), punch, HORIZONTAL_ALIGNMENT_LEFT, right - x, int(17 * _k), 2, RED)
+		draw_multiline_string(_serif(), Vector2(x, y), punch, HORIZONTAL_ALIGNMENT_LEFT, right - x, _font_size(17), 2, RED)
 	y += 50 * _k
 	_text(Words.w("promo_earnings_d") % int(me.stats.get("bonus", 0)), Vector2(x, y), 8, INK, _bold, right - x)
 	y += 16 * _k
 	_text(Words.list("grades")[clampi(me.grade, 0, 4)], Vector2(x, y), 8, INK, _bold, right - x)
 	_text(Words.w("promo_tap"), Vector2(x, card.end.y - 16 * _k), 10, MUTED, _font, right - x)
-	_pads["promo"] = Rect2(Vector2.ZERO, size)
+	_pads["promo"] = _safe
 
 
 func _ordinal(n: int) -> String:
@@ -776,8 +801,8 @@ func _portrait(id: int) -> Texture2D:
 func _replay_strip() -> void:
 	var tape: RefCounted = view.tape
 	var clip: Vector2 = tape.clip()
-	draw_rect(Rect2(Vector2(13, 13) * _k, Vector2(300, 30) * _k), PAPER)
-	_text(Words.w("replay_plate"), Vector2(26, 33) * _k, 12, INK, _bold)
+	draw_rect(Rect2(_safe.position + Vector2(13, 13) * _k, Vector2(300, 30) * _k), PAPER)
+	_text(Words.w("replay_plate"), _safe.position + Vector2(26, 33) * _k, 12, INK, _bold)
 	var key := str(tape.best.get("key", ""))
 	var title := Words.w(key)
 	if title.contains("%s"):
@@ -787,10 +812,10 @@ func _replay_strip() -> void:
 		title = title % int(tape.best.get("kmh", 0))
 	if view.replay_t - clip.x < 2.1:
 		var a := clampf((2.1 - (view.replay_t - clip.x)) * 4.0, 0.0, 1.0)
-		draw_rect(Rect2(Vector2(13, 43) * _k, Vector2(420, 40) * _k), Color(INK, a))
-		_text(title, Vector2(26, 70) * _k, 20, Color(PAPER, a), _bold)
-	_pad_rect("incident", Rect2(size.x - 99 * _k, 11 * _k, 88 * _k, 44 * _k), Words.w("close"), INK, PAPER, 16)
-	var bar := Rect2(13 * _k, size.y - 10 * _k, size.x - 26 * _k, 4 * _k)
+		draw_rect(Rect2(_safe.position + Vector2(13, 43) * _k, Vector2(420, 40) * _k), Color(INK, a))
+		_text(title, _safe.position + Vector2(26, 70) * _k, 20, Color(PAPER, a), _bold)
+	_pad_rect("incident", Rect2(_safe.end.x - 99 * _k, _safe.position.y + 11 * _k, 88 * _k, 44 * _k), Words.w("close"), INK, PAPER, 16)
+	var bar := Rect2(_safe.position.x + 13 * _k, _safe.end.y - 10 * _k, _safe.size.x - 26 * _k, 4 * _k)
 	draw_rect(bar, Color(PAPER, .35))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf((view.replay_t - clip.x) / maxf(.01, clip.y - clip.x), 0.0, 1.0), bar.size.y)), GOLD)
 
@@ -799,7 +824,7 @@ func _replay_strip() -> void:
 ## consultants marked, and the annual bonus by feat.
 func _standings(race: RefCounted, me: RefCounted) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, .5))
-	var r := Rect2(size.x * .5 - 230 * _k, 22 * _k, 460 * _k, 346 * _k)
+	var r := Rect2(_safe.get_center().x - 230 * _k, _safe.position.y + 22 * _k, 460 * _k, 346 * _k)
 	draw_rect(r, PAPER)
 	draw_rect(Rect2(r.position, Vector2(r.size.x, 5 * _k)), INK)
 	var x := r.position.x + 22 * _k
@@ -825,7 +850,7 @@ func _standings(race: RefCounted, me: RefCounted) -> void:
 	var awards: Dictionary = me.stats.get("awards", {})
 	for feat: String in awards:
 		feats.append("%s +%d %s" % [Words.named("awards", feat), int(awards[feat]), Words.w("pln")])
-	draw_multiline_string(_font, Vector2(x, y), "  ·  ".join(feats) if not feats.is_empty() else "—", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 44 * _k, int(11 * _k), 2, INK)
+	draw_multiline_string(_font, Vector2(x, y), "  ·  ".join(feats) if not feats.is_empty() else "—", HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 44 * _k, _font_size(11), 2, INK)
 	var bw := 200 * _k
 	_pad_rect("standings", Rect2(r.get_center().x - bw * .5, r.end.y - 52 * _k, bw, 40 * _k), Words.w("return_to_review"), INK, GOLD, 15)
 
@@ -837,26 +862,30 @@ func _pad_rect(pad: String, r: Rect2, label: String, fg: Color, bg: Color, px: i
 	_text_centre(label, r.get_center() + Vector2(0, px * .36 * _k), px, fg, r.size.x - 6 * _k)
 
 
+func _font_size(px: float) -> int:
+	return maxi(1, int(px * _k))
+
+
 func _text(t: String, at: Vector2, px: int, c: Color, f: Font = null, width := -1.0) -> void:
-	draw_string(f if f != null else _bold, at, t, HORIZONTAL_ALIGNMENT_LEFT, width, int(px * _k), c)
+	draw_string(f if f != null else _bold, at, t, HORIZONTAL_ALIGNMENT_LEFT, width, _font_size(px), c)
 
 
 func _text_right(t: String, at: Vector2, px: int, c: Color) -> void:
-	var w := _bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(px * _k)).x
-	draw_string(_bold, at - Vector2(w, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(px * _k), c)
+	var w := _bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size(px)).x
+	draw_string(_bold, at - Vector2(w, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size(px), c)
 
 
 func _text_centre(t: String, at: Vector2, px: int, c: Color, width: float) -> void:
-	var fs := int(px * _k)
+	var fs := _font_size(px)
 	while fs > 8 and _bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width:
 		fs -= 1
 	draw_string(_bold, at - Vector2(width * .5, 0), t, HORIZONTAL_ALIGNMENT_CENTER, width, fs, c)
 
 
 func _centre(t: String, y: float, px: int, fg: Color, outline: Color) -> void:
-	var fs := int(px * _k)
-	draw_string_outline(_bold, Vector2(0, y + fs * .35), t, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, int(10 * _k), outline)
-	draw_string(_bold, Vector2(0, y + fs * .35), t, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, fg)
+	var fs := _font_size(px)
+	draw_string_outline(_bold, Vector2(_safe.position.x, y + fs * .35), t, HORIZONTAL_ALIGNMENT_CENTER, _safe.size.x, fs, _font_size(10), outline)
+	draw_string(_bold, Vector2(_safe.position.x, y + fs * .35), t, HORIZONTAL_ALIGNMENT_CENTER, _safe.size.x, fs, fg)
 
 
 static func _initials(n: String) -> String:

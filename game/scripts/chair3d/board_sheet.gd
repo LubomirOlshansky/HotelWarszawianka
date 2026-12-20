@@ -4,6 +4,7 @@ extends Control
 ## driver) marked. No online scopes: floor 38 has no server. Presses go to `view` (floor.gd): `sheet_closed()`.
 
 const Words := preload("res://scripts/chair3d/words.gd")
+const ScreenPoints := preload("res://scripts/screen_points.gd")
 const INK := Color("#07392f")
 const DEEP := Color("#062c25")
 const MUTED := Color("#48665b")
@@ -42,11 +43,14 @@ func show_rows(list: Array, me: String) -> void:
 
 
 func _draw() -> void:
-	_k = size.y / REF_H
+	var safe: Rect2 = ScreenPoints.measure(size)["safe"]
+	_k = minf(safe.size.y / REF_H, safe.size.x / 360.0)
 	_hits.clear()
+	if _k <= 0.0:
+		return
 	var k := _k
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.13, 0.11, .55))
-	var sheet := Rect2(size.x * .5 - 170 * k, 14 * k, 340 * k, 362 * k)
+	var sheet := Rect2(safe.get_center().x - 170 * k, safe.position.y + 14 * k, 340 * k, 362 * k)
 	draw_rect(sheet, PAPER)
 	draw_rect(Rect2(sheet.position, Vector2(sheet.size.x, 4 * k)), DEEP)
 	var x := sheet.position.x + 18 * k

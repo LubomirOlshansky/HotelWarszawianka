@@ -128,7 +128,8 @@ func diff(a: float, b: float) -> float:
 
 
 ## The floor point `lane` metres right of the centre at `s`: [x, z, dx, dz, yaw].
-func at(s: float, lane := 0.0) -> PackedFloat64Array:
+## A caller sampling many points can pass a five-element scratch array to reuse.
+func at(s: float, lane := 0.0, sample := PackedFloat64Array()) -> PackedFloat64Array:
 	var f: float = wrap_s(s) * STATIONS / length
 	var i := int(floor(f))
 	var a: float = f - i
@@ -136,7 +137,14 @@ func at(s: float, lane := 0.0) -> PackedFloat64Array:
 	var dz: float = _sdz[i] + (_sdz[i + 1] - _sdz[i]) * a
 	var x: float = _sx[i] + (_sx[i + 1] - _sx[i]) * a - lane * dz
 	var z: float = _sz[i] + (_sz[i + 1] - _sz[i]) * a + lane * dx
-	return PackedFloat64Array([x, z, dx, dz, atan2(-dx, -dz)])
+	if sample.is_empty():
+		return PackedFloat64Array([x, z, dx, dz, atan2(-dx, -dz)])
+	sample[0] = x
+	sample[1] = z
+	sample[2] = dx
+	sample[3] = dz
+	sample[4] = atan2(-dx, -dz)
+	return sample
 
 
 ## Signed curvature at s from the tangents d metres either side (1/m, positive turning right in the
