@@ -1,12 +1,13 @@
 extends SceneTree
 ## The night lighting's layers agree with its one clock (night system audit 2026-11-30, PR 1;
 ## docs/architecture/night.md). time_of_day.gd alone writes the shader globals `lights_on`,
-## `daylight`, `sky_colour`, `night_share`, `night_hours` and `night_sky`; the night's numbers live
+## `daylight`, `sky_colour`, `night_share`, `night_hours`, `night_sky` and the glass sky endpoints;
+## the night's numbers live
 ## in night_look.gd (NightLook, PR 2). The layers below the clock (shaders, the builder, the sheet
 ## tools) may still copy a few of them, and this check holds every copy to the table's own value,
 ## read from NightLook or parsed from the files rather than written here, so a retune of the table
 ## fails the check until the copies follow it. No map, no renderer.
-##   a. one writer: `global_shader_parameter_set` of the six globals only in time_of_day.gd, and
+##   a. one writer: `global_shader_parameter_set` of the globals only in time_of_day.gd, and
 ##      time_of_day.gd sets each of them
 ##   b. the Evening base has no copies: building.gdshader defines HOUR_SHARE as `night_hours`, no
 ##      shader divides `night_share` by a number or writes the Evening's three shares in a row,
@@ -18,7 +19,7 @@ extends SceneTree
 ##      `dusk` row passes `dusk` and its `dead` row `dead`; and a fixed look started without
 ##      --clock= pins its own phase (time_of_day.gd fixed_phase: Dusk the dusk, Dawn the dawn, Night
 ##      and Day the Evening)
-##   d. a .gdshader that uses one of the six names includes night.gdshaderinc (directly or through
+##   d. a .gdshader that uses one of these names includes night.gdshaderinc (directly or through
 ##      another include) or declares that name `global uniform`, never a plain `uniform`
 ##   e. a shader that rolls lit windows reads the night clock: `night_share`, or `night_hours`
 ##      (time_of_day.gd, the one writer, derives it from night_share; map_edge.gdshader reads it
@@ -35,13 +36,18 @@ extends SceneTree
 ##      Gameplay also uses `is_night()` in place of testing the clock's fixed Night mode.
 ##   i. every glass roof's albedo fades with the clock's light level through sunset.
 ##   j. buildings, actors and foliage fade their cloud shade in rain and skip it at night.
+##   k. A2 glass uses the graded linear sky, caps the added pane luminance and keeps navy in range.
 ## The clock rules' helpers read text only; `_selftest` feeds them broken text first and fails the check
 ## when a rule would not fire. Prints `check_night_sync: OK`, else what failed, and exits 0 / 1.
 ##   godot --headless --path game --script res://tools/check_night_sync.gd
 
 const TOD := preload("res://scripts/time_of_day.gd")
+const LANDMARKS := preload("res://scripts/landmarks.gd")
+const SKYLINE := preload("res://scripts/landmarks/skyline.gd")
 const SELF := "res://tools/check_night_sync.gd"
-const GLOBALS := ["lights_on", "daylight", "sky_colour", "night_share", "night_hours", "night_sky"]
+const GLASS_SKY := ["glass_sky_top", "glass_sky_bottom"]
+const GLOBALS := ["lights_on", "daylight", "sky_colour", "night_share", "night_hours", "night_sky",
+		"glass_sky_top", "glass_sky_bottom"]
 const BUILDING := "res://shaders/building.gdshader"
 const NIGHT_INC := "res://shaders/night.gdshaderinc"
 const BUILDER := "res://scripts/map_builder.gd"
@@ -117,6 +123,7 @@ func _init() -> void:
 	_fails.append_array(predicate_problems(game_scripts, PREDICATES))
 	_check_glass_roof(shaders[BUILDING.get_file()])
 	_check_cloud_shade(shaders, incs)
+	_check_glass_sky(shaders[BUILDING.get_file()], incs[NIGHT_INC])
 	for n in _notes:
 		print("  note: " + n)
 	if _fails.is_empty():
@@ -154,6 +161,77 @@ func _check_cloud_shade(shaders: Dictionary, incs: Dictionary) -> void:
 		"(?s)amount \\* sun \\* \\(1\\.0 - rain_amount\\).*?if \\(weight <= 0\\.0\\)\\s*\\{\\s*return 1\\.0;\\s*\\}").search(helper)
 	if gate == null or helper.find("cloud_shadow(") < gate.get_end():
 		_fails.append("common.gdshaderinc: cloud shade must fade with rain and return before sampling when its weight is zero")
+
+
+func _check_glass_sky(shader: String, inc: String) -> void:
+	var day := TOD.glass_sky_gradient(TOD.LOOKS[TOD.DAY])
+	for i in GLASS_SKY.size():
+		var name: String = GLASS_SKY[i]
+		if not _near3(day[i], _project_global(name, TYPE_VECTOR3)):
+			_fails.append("project.godot %s must match the linear daytime glass sky" % name)
+		if not _shader_code(inc).contains("global uniform vec3 %s;" % name):
+			_fails.append("night.gdshaderinc must declare %s as a global vec3" % name)
+	var src := _shader_code(shader)
+	var pane_lift := RegEx.create_from_string("const float GLASS_PANE_LIFT = ([0-9.]+);").search(src)
+	var base_at := src.find("float base_pane_y = dot(c, LUMA);")
+	var limit_at := src.find("float max_pane_lift = base_pane_y * GLASS_PANE_LIFT;\n"
+			+ "\t\tfloat lift_limit = clamp(base_pane_y + max_pane_lift - dot(c, LUMA), 0.0, max_pane_lift);")
+	var cap_at := src.find("float reflection_y = dot(reflection, LUMA);\n"
+			+ "\t\treflection *= lift_limit * inversesqrt(max(lift_limit * lift_limit + reflection_y * reflection_y, 0.00000001));")
+	var split_at := src.find("vec3 reflected_albedo = reflection * (1.0 - share);")
+	# Check the bound before the albedo/emission split. The rendered face average also
+	# depends on lighting, grading and the subpixel coverage of the metal trim.
+	var caps_before_split := base_at >= 0 and base_at < limit_at and limit_at < cap_at and cap_at < split_at
+	if pane_lift == null or float(pane_lift.get_string(1)) <= 0.0 or float(pane_lift.get_string(1)) > 0.15 or not caps_before_split:
+		_fails.append("building.gdshader: A2 must cap the total linear pane lift at 15% before splitting it")
+	var optics_row := RegEx.create_from_string("GLASS_OPTICS\\[4\\]\\s*=\\s*vec4\\[4\\]\\(\\s*vec4\\(([^)]*)\\)").search(src)
+	var tint_rows := RegEx.create_from_string(
+		"GLASS_TINT\\[4\\]\\s*=\\s*vec3\\[4\\]\\(\\s*vec3\\(([^)]*)\\),\\s*vec3\\(([^)]*)\\)").search(src)
+	var limits := RegEx.create_from_string(
+		"GLASS_NAVY_BASE_Y = ([0-9.]+);\\s*const float GLASS_NAVY_REFLECTION_Y = ([0-9.]+);").search(src)
+	if optics_row == null or tint_rows == null or limits == null:
+		_fails.append("building.gdshader: missing pilot glass optics, tints or navy luminance limits")
+		return
+	var optics := _floats(optics_row.get_string(1))
+	var navy_tint := _floats(tint_rows.get_string(1))
+	var q22_tint := _floats(tint_rows.get_string(2))
+	if navy_tint.size() != 3 or q22_tint.size() != 3:
+		_fails.append("building.gdshader: invalid pilot glass tints")
+		return
+	if optics.size() != 4 or not (0.0 < optics[0] and optics[0] <= optics[1] and optics[1] <= 1.0) \
+			or optics[2] < 0.0 or optics[2] > 1.0 or optics[3] < 0.0 or optics[3] > 1.0:
+		_fails.append("building.gdshader: invalid navy facing, grazing, skyline or emission weights")
+	var base_max := float(limits.get_string(1))
+	var reflection_max := float(limits.get_string(2))
+	if reflection_max <= 0.0 or base_max + reflection_max > 0.140001:
+		_fails.append("building.gdshader: add the navy reflection within the clear-day pane luminance limit")
+	var base_colours := {"cosmopolitan": SKYLINE.CS_GLASS}
+	for spec: Dictionary in LANDMARKS.TOWERS:
+		if spec["key"] in ["spire", "unit", "skyliner"]:
+			base_colours[spec["key"]] = Color(spec["glass"])
+	for grade: String in Grades.SETTING:
+		var looks := TOD.build_looks(grade, -35.0)
+		for mode: int in [TOD.DUSK, TOD.NIGHT]:
+			var sky := TOD.glass_sky_gradient(looks[mode])
+			if not _near3(sky[0], TOD._linear3(looks[mode]["sky_top"])) \
+					or not _near3(sky[1], TOD._linear3(looks[mode]["sky_bottom"])):
+				_fails.append("%s: glass sky must reach the graded %s endpoints" % [grade, TOD.NAMES[mode]])
+		var endpoints := TOD.glass_sky_gradient(looks[TOD.DAY])
+		var luma := Vector3(0.2126, 0.7152, 0.0722)
+		for endpoint: Vector3 in endpoints:
+			var navy_sky := endpoint * Vector3(navy_tint[0], navy_tint[1], navy_tint[2])
+			var q22_sky := endpoint * Vector3(q22_tint[0], q22_tint[1], q22_tint[2])
+			if not (navy_sky.z > navy_sky.y and navy_sky.y > navy_sky.x):
+				_fails.append("%s: the navy sky contribution must keep B > G > R" % grade)
+			if not (q22_sky.z > q22_sky.y and q22_sky.y > q22_sky.x):
+				_fails.append("%s: Q22's sky contribution must support the blue-grey base" % grade)
+		for key: String in base_colours:
+			var base := TOD._linear3(base_colours[key])
+			# Before lighting, the pane mixes with the legacy sky, then takes the worst
+			# mirror ripple (0.9) and panel variation (0.97). Its A2 lift is non-negative.
+			var low := minf(base_max, minf(base.dot(luma), (endpoints[0] * 0.45).dot(luma)) * 0.9 * 0.97)
+			if low < 0.025 or not (base.z > base.y and base.y > base.x):
+				_fails.append("%s/%s: clear-day navy pane Y or B > G > R is out of range" % [grade, key])
 
 
 ## a. Every call that sets one of the night globals outside `owner` ("file: name"), and every one of

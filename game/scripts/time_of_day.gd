@@ -1,8 +1,8 @@
 extends Node
 ## Day, Dusk and Night (and loop MW-3's Dawn): the sun (or moon), the ambient light, the sky behind the
 ## diorama, the colour grade and the city's lights, blended over 1.5 s when the
-## mode changes. The city's shaders read three global uniforms (project.godot
-## [shader_globals]): lights_on, daylight and sky_colour. The values below are the "classic"
+## mode changes. The city's shaders share the clock's globals through night.gdshaderinc
+## and project.godot [shader_globals]. The values below are the "classic"
 ## look (by day: lights off, no grade, no sky gradient, no glow); the look the player picked
 ## (grades.gd, "warsaw" by default) lays its overrides on top.
 ##
@@ -819,6 +819,9 @@ func _apply(look: Dictionary, turn_sun := true) -> void:
 	RenderingServer.global_shader_parameter_set("moon_path", look["moon_path"])
 	RenderingServer.global_shader_parameter_set("daylight", look["daylight"])
 	RenderingServer.global_shader_parameter_set("sky_colour", look["sky_colour"])
+	var glass_sky := glass_sky_gradient(look)
+	RenderingServer.global_shader_parameter_set("glass_sky_top", glass_sky[0])
+	RenderingServer.global_shader_parameter_set("glass_sky_bottom", glass_sky[1])
 	update_night_share()
 	post.set_shader_parameter("tone_amount", look["tone_amount"])
 	post.set_shader_parameter("tone_shadow", look["tone_shadow"])
@@ -965,7 +968,19 @@ static func night_share_at(hour: float, weekday: int, sunset: float) -> Vector4:
 	return Vector4(v.x, v.w if weekend else v.y, v.z, 0.0)
 
 
-## A vec3 uniform takes a Vector3: an sRGB colour, made linear for the post pass.
+## Day's post background has no gradient. Give the glass a subdued one, which yields
+## gradually to the graded sky endpoints as the post sky becomes visible.
+static func glass_sky_gradient(look: Dictionary) -> Array[Vector3]:
+	var sky: Vector3 = look["sky_colour"]
+	var linear_sky := _linear3(Color(sky.x, sky.y, sky.z))
+	var amount: float = look["sky_amount"]
+	return [
+		(linear_sky * 0.72).lerp(_linear3(look["sky_top"]), amount),
+		(linear_sky * 1.03).lerp(_linear3(look["sky_bottom"]), amount),
+	]
+
+
+## A vec3 uniform takes a Vector3: an sRGB colour, made linear for the shader.
 static func _linear3(c: Color) -> Vector3:
 	var l := c.srgb_to_linear()
 	return Vector3(l.r, l.g, l.b)

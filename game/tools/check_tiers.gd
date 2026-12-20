@@ -426,6 +426,11 @@ func _check_glass_mode() -> void:
 	Tiers.overrides = {"glass_mode": 2}
 	if Tiers.glass_mode(Tiers.LOW) != 0:
 		problems.append("an override enabled profile glass at Low")
+	if not GpuQuirks.lite():
+		for quality in [Tiers.HIGH, Tiers.MEDIUM, Tiers.LOW, Tiers.MEDIUM, Tiers.HIGH]:
+			var want := 0 if quality == Tiers.LOW else 2
+			if Tiers.glass_mode(quality) != want:
+				problems.append("glass_mode did not follow a change to %s with an override" % Tiers.NAMES[quality])
 	GpuQuirks.forced = true
 	for quality in expected.size():
 		if Tiers.glass_mode(quality) != 0:

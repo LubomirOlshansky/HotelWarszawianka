@@ -91,6 +91,14 @@ sky_colour={
 "type": "vec3",
 "value": Vector3(0.66, 0.8, 0.91)
 }
+glass_sky_top={
+"type": "vec3",
+"value": Vector3(0.28304865, 0.43475568, 0.58128905)
+}
+glass_sky_bottom={
+"type": "vec3",
+"value": Vector3(0.40491682, 0.62194216, 0.83156629)
+}
 wetness={
 "type": "float",
 "value": 0.0

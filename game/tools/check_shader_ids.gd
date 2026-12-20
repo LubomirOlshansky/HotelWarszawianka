@@ -10,6 +10,7 @@ extends SceneTree
 ## fills from UV2 and the fragment stage passes to int() must be declared `flat`. `-- --selftest`
 ## runs the rule on the old building.gdshader lines (must fail) and on the fixed ones (must pass).
 ## Curtain IDs also pass through the city surface, a compressed scene and main.gd's lite swap.
+## Both building sources must compile in the headless shader parser with the same material inputs.
 ## Prints `check_shader_ids: OK`, else the offending shader and varying, exit 1.
 ##   godot --headless --path game --script res://tools/check_shader_ids.gd
 
@@ -80,6 +81,10 @@ func _check_glass_transport() -> PackedStringArray:
 	var instance := MeshInstance3D.new()
 	var material := ShaderMaterial.new()
 	material.shader = load(GpuQuirks.BUILDING) as Shader
+	var full_uniforms := material.shader.get_shader_uniform_list()
+	if full_uniforms.is_empty():
+		instance.free()
+		return ["full building shader did not compile in the headless shader parser"]
 	mesh.surface_set_material(0, material)
 	instance.mesh = mesh
 	var packed := PackedScene.new()
@@ -100,7 +105,10 @@ func _check_glass_transport() -> PackedStringArray:
 	GpuQuirks.forced = forced
 	var baked := loaded.mesh.surface_get_arrays(0)
 	var swapped := baked_mat.shader.code.contains(GpuQuirks.BUILDING_LITE_MODE)
+	var lite_uniforms := baked_mat.shader.get_shader_uniform_list()
 	loaded.free()
+	if lite_uniforms != full_uniforms:
+		return ["lite building shader did not compile with the full shader's material inputs"]
 	if not swapped or baked != arrays or not _glass_ids_match(baked):
 		return ["curtain tags, UVs or normals changed through the saved scene and lite swap"]
 	print("check_shader_ids: curtain tags 0–63 survived the city mesh, compressed scene and lite swap")

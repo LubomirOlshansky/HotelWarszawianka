@@ -35,7 +35,9 @@ global uniform vec4 tree_light;
 global uniform float snow_cover;
 global uniform float simple_snow;
 global uniform float rain;
+#ifndef BUILDING_LITE
 global uniform int glass_mode;
+#endif
 uniform float clouds = 0.18;
 uniform float fade_radius = 7.5;
 // The share of the ghost's pixels that stay in its core (a thin ghost keeps the tower's
@@ -977,15 +979,102 @@ const int GLASS_PILOT_SKIN[64] = int[64](
 );
 // GLASS_PROFILES_END
 
-vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top, out vec3 glow, out bool cut) {
+#ifndef BUILDING_LITE
+// Facing weight, grazing weight, skyline darkening, and the emission share (linear).
+const vec4 GLASS_OPTICS[4] = vec4[4](
+	vec4(0.055, 0.20, 0.45, 0.25), // navy
+	vec4(0.070, 0.24, 0.40, 0.25), // green / charcoal
+	vec4(0.120, 0.34, 0.35, 0.35), // silver-blue
+	vec4(0.150, 0.39, 0.30, 0.35) // Błękitny mirror
+);
+const vec3 GLASS_TINT[4] = vec3[4](
+	vec3(0.40, 0.53, 0.71),
+	vec3(0.54, 0.56, 0.70), // Q22's added sky keeps its blue-grey read
+	vec3(0.80, 0.88, 0.96),
+	vec3(0.77, 0.88, 1.00)
+);
+const float GLASS_NAVY_BASE_Y = 0.105;
+const float GLASS_NAVY_REFLECTION_Y = 0.035;
+const float GLASS_PANE_LIFT = 0.15;
+
+vec3 glass_reflection(int profile, vec3 wn, vec3 eye, float h, float detail) {
+	vec3 v = normalize(eye);
+	vec3 n = normalize(wn);
+	float mu = clamp(dot(n, v), 0.0, 1.0);
+	vec3 ray = reflect(-v, n);
+	float q = length(ray.xz);
+	vec2 r = ray.xz / max(q, 0.001);
+	vec2 tangent = vec2(-r.y, r.x);
+	vec4 site = GLASS_SITE[profile];
+	float distance_m = max(site.z, 1.0);
+	float steep = 1.0 - smoothstep(0.8660, 0.9848, abs(v.y));
+	vec2 az_dir = mix(r, vec2(1.0, 0.0), float(q < 0.001));
+	float az = atan(az_dir.y, az_dir.x + 0.000001 * float(az_dir.x == 0.0));
+	float shift = clamp(dot(world_pos.xz - site.xy, tangent) / distance_m, -0.70, 0.70);
+	// The pilots share one Warsaw skyline. The stable site seed shifts it by at most 3.6°.
+	float seed = (GLASS_AZIMUTH_OFFSET[profile] - 0.5) * 0.02;
+	float cells = mix(12.0, 20.0, detail);
+	float cell_pos = fract((az + shift * steep) / TAU + seed) * cells;
+	float cell = mod(floor(cell_pos), cells);
+	float z = h + distance_m * clamp(ray.y / max(q, 0.5), -1.732, 1.732);
+	const float district_seed = 17.0;
+	float roof = 20.0 + 135.0 * hash12(vec2(cell, district_seed));
+	float half_width = 0.5 * mix(0.55, 0.90, hash12(vec2(cell, district_seed + 1.0)));
+	// Keep a gap even at maximum blur so adjacent cells meet at zero, including at north.
+	float edge = mix(0.025, 0.05, rain);
+	float blur = 0.5 * (mix(3.0, 5.0, detail) + 2.0 * rain);
+	float skyline = (1.0 - smoothstep(half_width - edge, half_width + edge, abs(fract(cell_pos) - 0.5)))
+			* (1.0 - smoothstep(roof - blur, roof + blur, z));
+	// Expected coverage for a uniformly distributed width and roof height at this z.
+	float mean = 0.725 * clamp((155.0 - z) / 135.0, 0.0, 1.0);
+	skyline = mix(mean, skyline, steep * smoothstep(0.001, 0.04, q));
+
+	float x = 1.0 - mu;
+	float fresnel = 0.04 + 0.96 * x*x*x*x*x;
+	float angle = clamp(0.65 * x + 0.35 * (fresnel - 0.04) / 0.96, 0.0, 1.0);
+	int family = GLASS_FAMILY[profile] - GLASS_FAMILY_NAVY;
+	vec4 optics = GLASS_OPTICS[family];
+	float elevation = 0.5 + 0.5 * ray.y;
+	vec3 mean_sky = (glass_sky_bottom + glass_sky_top) * 0.5;
+	vec3 sky = mix(mix(glass_sky_bottom, glass_sky_top, elevation), mean_sky, 0.55 * rain);
+	sky = mix(sky, vec3(dot(sky, LUMA)), 0.18 * rain);
+	sky *= (1.0 - skyline * optics.z * (1.0 - 0.45 * rain)) * GLASS_TINT[family];
+	// Upper panes see more open sky. The silhouette takes light out of this lift
+	// alone, so the lower skyline never darkens the underlying glass. Use height above
+	// grade so the lift stays continuous where a shaft is split into different parts.
+	vec3 added = sky * mix(optics.x, optics.y, angle) * mix(0.35, 1.0, smoothstep(0.0, 180.0, h));
+	float limit = mix(GLASS_NAVY_REFLECTION_Y, 0.10, float(family != 0));
+	float relative_y = dot(added, LUMA) / limit;
+	return added * inversesqrt(1.0 + relative_y * relative_y);
+}
+
+// Average each periodic strip over the pixel footprint, including where it crosses a seam.
+// At distance give the main lines a near-pixel footprint while their spacing can still
+// resolve. Keep the original colour contrast. Zero-width bars stay absent at physical fins.
+vec3 glass_lines(vec3 at, vec3 period, vec3 width, vec3 pixel) {
+	vec3 aa = max(pixel, vec3(0.001));
+	vec3 visible_width = max(width, min(aa * vec3(1.0, 1.45, 1.0), period * 0.45));
+	visible_width *= step(vec3(0.001), width);
+	vec3 centre_shift = 0.5 * (visible_width - width);
+	vec3 start = (at + centre_shift - 0.5 * aa) / period;
+	vec3 end = (at + centre_shift + 0.5 * aa) / period;
+	vec3 covered = (floor(end) - floor(start)) * visible_width
+			+ min(fract(end) * period, visible_width) - min(fract(start) * period, visible_width);
+	vec3 subpixel = 1.0 - smoothstep(vec3(0.75), vec3(1.0), width / aa);
+	vec3 resolved = 1.0 - subpixel * (1.0 - smoothstep(vec3(1.0), vec3(1.6), period / aa));
+	return mix(width / period, clamp(covered / aa, vec3(0.0), vec3(1.0)),
+			resolved);
+}
+#endif
+
+vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
+		vec2 pixel, vec3 wn, vec3 eye, inout vec3 reflection_emission, out vec3 glow, out bool cut) {
 	glow = vec3(0.0);
 	cut = false;
 	vec3 sky = srgb_to_linear(sky_colour);
 	vec3 white = srgb_to_linear(vec3(0.93, 0.94, 0.95)) * mix(0.3, 1.0, daylight);
 	vec3 silver = srgb_to_linear(vec3(0.74, 0.77, 0.8)) * mix(0.3, 1.0, daylight);
 	float fh = mix(mix(3.8, 3.2, float(s == S_RIBBON)), 2.7, float(s == S_EASTWALL));
-	// The glass: its own tint, a little sky towards the top (less than the plain curtain walls,
-	// so the tint carries), a slow ripple of reflections.
 	float refl_height = clamp(h / max(top, 1.0), 0.0, 1.0);
 	float refl_noise = value_noise(vec2(u * 0.05, h * 0.03));
 	float refl = refl_height * 0.18 + 0.12 * refl_noise;
@@ -996,6 +1085,15 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top, ou
 	float home_hours = mix(HOUR_SHARE.x, HOUR_SHARE.y, float(use == GLASS_USE_OFFICE));
 	home_hours = mix(home_hours, sqrt(HOUR_SHARE.x), float(use == GLASS_USE_HOTEL));
 	home_hours *= float(use != GLASS_USE_SERVICE);
+	float pane_x = u / 3.0;
+	float floor_y = h / fh;
+	float seed = 0.0;
+	float phase = top;
+	float pane_visibility = 1.0;
+	float pane_detail = 1.0;
+	float ceiling_depth = 0.0;
+	float frame_spill = 0.0;
+	vec3 frame_layer = vec3(0.0);
 	if (s == S_SAIL) {
 		// Złota 44 (3D Tiles rebuild 2026-11-28): two skins in one code, picked by the wall colour
 		// (like S_TILE): blue - red > 0.10 = the straight back block (mid sky-reflecting blue-grey
@@ -1318,11 +1416,6 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top, ou
 	// standing dark in it and the frame catching the spill; not single white panes on black. So: whole
 	// floors or runs of 7-17 m, one tone and brightness per run, a fall-off down the storey, the frame
 	// lit a little on a lit floor, and the dark glass keeps a faint glow of the city instead of black.
-	float pane_x = u / 3.0;
-	float floor_y = h / fh;
-	float in_spandrel = 0.0;
-	float seed = 0.0;
-	float phase = top;
 	float hours = mix(mix(HOUR_SHARE.y, HOUR_SHARE.x, float(s == S_GRID)), HOUR_SHARE.z, float(s == S_EASTWALL));
 	// JM Tower's podium is below the 7 m shaft datum. Rooms occupy floors 18–27.
 	float jm_floor = floor((h - 7.0) / 3.3) + 2.0;
@@ -1333,20 +1426,63 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top, ou
 	use_hours += HOUR_SHARE.z * HOUR_SHARE.x * float(use == GLASS_USE_LOBBY);
 	use_hours += jm_hours * float(use == GLASS_USE_MIXED);
 	hours = mix(hours, use_hours, float(use != 0));
+#ifndef BUILDING_LITE
+	// Keep the A1a pane and frame colours, using the profile's measured spacing and datum.
 	if (profile > 0) {
 		vec4 module = GLASS_MODULE[profile];
 		vec2 bars = GLASS_FRAME[profile];
-		floor_y = (h - module.z) / module.y;
+		float y = h - module.z;
+		floor_y = y / module.y;
 		pane_x = u / module.x;
-		in_spandrel = float(fract(floor_y) < module.w);
-		float slab = float(fract(floor_y) * module.y < bars.y);
-		frame = any(bvec3(in_spandrel > 0.0, slab > 0.0, fract(pane_x) * module.x < bars.x));
-		// The navy walls have darker spandrels. Keep the existing glass and frame tints.
-		float dark_spandrel = in_spandrel * (1.0 - slab) * float(GLASS_FAMILY[profile] == GLASS_FAMILY_NAVY);
-		frame_col = mix(frame_col, c * 0.65, dark_spandrel);
 		seed = GLASS_SITE[profile].w;
 		phase = seed;
+		frame = false;
+		float detail = float(glass_mode >= 2);
+		float pane_px = (module.x - bars.x) / max(pixel.x, 0.001);
+		pane_detail = smoothstep(2.0, 4.0, pane_px);
+		float variation = hash12(floor(vec2(pane_x, floor_y)) + seed) * 2.0 - 1.0;
+		ceiling_depth = detail * pane_detail;
+		vec3 strips = glass_lines(vec3(u, y, y), module.xyy,
+				vec3(bars.x, module.w * module.y, bars.y), pixel.xyy);
+		float floor_coverage = max(strips.y, strips.z);
+		float spandrel = floor_coverage - strips.z;
+		frame_spill = (1.0 - floor_coverage) * strips.x;
+		float trim = strips.z + frame_spill;
+		pane_visibility = (1.0 - floor_coverage) * (1.0 - strips.x);
+
+		int family = GLASS_FAMILY[profile] - GLASS_FAMILY_NAVY;
+		float navy = float(family == 0);
+		float charcoal_bands = float(all(bvec2(family == 1, s == S_BANDS)));
+		float base_pane_y = dot(c, LUMA);
+		// Q22's legacy tint can lean green between reflections. Move a little green to
+		// blue at the same luminance so even the unreflected pane reads blue-grey.
+		float blue_shift = charcoal_bands * max(1.03 * c.g - c.b, 0.0) / (LUMA.g + 1.03 * LUMA.b);
+		c += blue_shift * vec3(0.0, -LUMA.b, LUMA.g);
+		c *= 1.0 + mix(0.015, 0.03, detail) * pane_detail * variation;
+		// Leave headroom for the added reflection while keeping navy panes in their value band.
+		c *= mix(1.0, min(1.0, GLASS_NAVY_BASE_Y / max(dot(c, LUMA), 0.001)), navy);
+		vec3 reflection = glass_reflection(profile, wn, eye, h, detail);
+		// A smooth shoulder caps both the reflection and the finished pane against pre-A2
+		// luminance. Keep the sky and silhouette changes visible as they approach the cap.
+		float max_pane_lift = base_pane_y * GLASS_PANE_LIFT;
+		float lift_limit = clamp(base_pane_y + max_pane_lift - dot(c, LUMA), 0.0, max_pane_lift);
+		float reflection_y = dot(reflection, LUMA);
+		reflection *= lift_limit * inversesqrt(max(lift_limit * lift_limit + reflection_y * reflection_y, 0.00000001));
+		float share = GLASS_OPTICS[family].w * mix(0.35, 1.0, daylight) * (1.0 - 0.6 * rain);
+		// At turntable distance the lift stays in ordinary lighting, including shadow.
+		share *= 1.0 - smoothstep(0.30, 0.55, max(pixel.x, pixel.y));
+		vec3 reflected_albedo = reflection * (1.0 - share);
+		// Q22 keeps the continuous grid with muted blue-grey metal and dark spandrels.
+		// The other bright trims share the pane's lift to retain their contrast.
+		float dark_spandrel = max(navy, charcoal_bands);
+		frame_col = mix(frame_col, c * 1.40, charcoal_bands);
+		float trim_lift = (1.0 - charcoal_bands) * trim + (1.0 - dark_spandrel) * spandrel;
+		frame_layer = frame_col * trim + mix(frame_col, c * 0.65, dark_spandrel) * spandrel
+				+ reflected_albedo * trim_lift;
+		reflection_emission = reflection * share * (pane_visibility + trim_lift);
+		c += reflected_albedo;
 	}
+#endif
 	float level = floor(floor_y);
 	float nlit = 0.0;
 	vec3 ncol = vec3(0.0);
@@ -1361,29 +1497,32 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top, ou
 		ncol = mix(TOWER_COOL, WARM_PALE, step(0.8, hash12(vec2(level, 3.3)))) * (0.78 + 0.34 * tone);
 	}
 	if (frame) {
-		glow = ncol * nlit * 0.12 * (1.0 - in_spandrel);
+		glow = ncol * nlit * 0.12;
 		return frame_col;
 	}
 	if (h < 4.5) {
 		// The lobby: tall clear glass, lit warm at night.
 		if (all(bvec2(lights_on > 0.001, use != GLASS_USE_SERVICE))) {
 			float lobby_hours = mix(1.0, clamp(use_hours, 0.0, 1.0), float(any(bvec2(use == GLASS_USE_LOBBY, use == GLASS_USE_RETAIL))));
-			glow = WARM_PALE * 0.9 * lobby_hours;
-			return mix(c, c * 0.5, lobby_hours);
+			glow = WARM_PALE * 0.9 * lobby_hours * pane_visibility;
+			return mix(c, c * 0.5, lobby_hours) * pane_visibility + frame_layer;
 		}
-		return mix(c, srgb_to_linear(vec3(0.2, 0.24, 0.28)), 0.5);
+		return mix(c, srgb_to_linear(vec3(0.2, 0.24, 0.28)), 0.5) * pane_visibility + frame_layer;
 	}
 	if (nlit > 0.5) {
 		float fy = fract(floor_y);
-		// Subdivide the lit run on the same rhythm as the profile's curtain.
-		float pane = (0.78 + 0.22 * hash12(vec2(floor(pane_x), level))) * mix(0.5, 1.0, step(0.07, fract(pane_x)));
-		glow = ncol * mix(0.6, 1.0, smoothstep(0.15, 0.95, fy)) * pane;
-		return c * 0.45;
+		float pane = mix(0.89, 0.78 + 0.22 * hash12(vec2(floor(pane_x), level)), pane_detail);
+		// Existing night rhythm on legacy skins. The pilot geometry uses the filtered mask.
+		pane *= mix(mix(0.5, 1.0, step(0.07, fract(pane_x))), pane_visibility, float(profile > 0));
+		float ceiling = mix(0.6, 1.0, smoothstep(0.15, 0.95, fy));
+		ceiling *= mix(1.0, mix(0.85, 1.0, smoothstep(0.55, 0.95, fy)), ceiling_depth);
+		glow = ncol * (ceiling * pane + 0.12 * frame_spill);
+		return c * 0.45 * pane_visibility + frame_layer;
 	}
 	if (lights_on > 0.001) {
-		glow = TOWER_DARK_GLOW * lights_on;
+		glow = TOWER_DARK_GLOW * lights_on * pane_visibility;
 	}
-	return c;
+	return c * pane_visibility + frame_layer;
 }
 
 // The Palace of Culture's walls: tall windows between stone piers, a pilaster every
@@ -1624,7 +1763,8 @@ vec3 palace_flood(float h, float top) {
 	return warm * (low + edge);
 }
 
-vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, bool wall, vec3 wp, out vec3 glow, out bool cut) {
+vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, bool wall, vec3 wp,
+		vec2 pixel, vec3 wn, vec3 eye, inout vec3 reflection_emission, out vec3 glow, out bool cut) {
 	glow = vec3(0.0);
 	cut = false;
 	if (mode == M_MONUMENT) {
@@ -1805,7 +1945,8 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		if (!wall) {
 			return col * (0.94 + 0.08 * value_noise(wp.xz * 1.7));
 		}
-		return skin(int(param * 16.0), int(fract(param * 16.0) * 8.0), profile, col, uv.x, uv.y, top, glow, cut);
+		return skin(int(param * 16.0), int(fract(param * 16.0) * 8.0), profile, col, uv.x, uv.y, top,
+				pixel, wn, eye, reflection_emission, glow, cut);
 	} else if (mode == M_LAMP) {
 		// Night-only tubes/letters (0.125), projected lines (0.140625) and a soft pool (0.1875).
 		if (all(bvec2(param > 0.10, param < 0.20))) {
@@ -2047,12 +2188,20 @@ void fragment() {
 	// roofs (no windows, no shop band, solid navy at night); their UV.y (metres up) never is.
 	bool walls = any(bvec2(UV.x >= 0.0, UV.y > -0.5));
 	// Metres per pixel along the wall, taken here in uniform control flow (house_facade's fade).
-	float px = max(fwidth(UV.x), fwidth(UV.y));
+	vec2 pixel = vec2(fwidth(UV.x), fwidth(UV.y));
+	float px = max(pixel.x, pixel.y);
 	int mode = style_x >= 2.0 ? int(style_x) : 0;
 	// The lamp-light map a step out from the wall, read once for the lamp wash below and the lit
 	// shop fronts: tools/bake_lights.py SHOP_STREETS bakes the shop windows' spill on the high
 	// streets' pavements, so a ground floor standing in it lights every shop window (night only).
 	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	vec3 reflection_emission = vec3(0.0);
+	vec3 eye = vec3(0.0);
+#ifndef BUILDING_LITE
+	// Parallel rays for the game camera, per-fragment rays for perspective tool cameras.
+	eye = mix((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, INV_VIEW_MATRIX[2].xyz,
+			step(0.5, abs(PROJECTION_MATRIX[3].w)));
+#endif
 	vec2 out_dir = wn.xz / max(length(wn.xz), 0.001);
 	vec2 lm = vec2(0.0);
 	if (lights_on > 0.001) {
@@ -2071,14 +2220,17 @@ void fragment() {
 				if (pilot_skin >= 0) {
 					mode = M_SKIN;
 					param = float(pilot_skin * 8 + GLASS_USE[id]) / 128.0;
+#ifndef BUILDING_LITE
 					profile = glass_mode > 0 ? id : 0;
+#endif
 				} else {
 					profile = id * int(pilot_skin == -2);
 				}
 			}
 		}
 		bool cut;
-		col = landmark(mode, param, profile, col, UV, style.y, walls, world_pos, glow, cut);
+		col = landmark(mode, param, profile, col, UV, style.y, walls, world_pos,
+				pixel, wn, eye, reflection_emission, glow, cut);
 		if (cut) {
 			discard;
 		}
@@ -2148,6 +2300,9 @@ void fragment() {
 		}
 		EMISSION = glow * lights_on;
 	}
+#ifndef BUILDING_LITE
+	EMISSION += reflection_emission;
+#endif
 
 	if (!IN_SHADOW_PASS) {
 		if (ghost_debug == 1) {

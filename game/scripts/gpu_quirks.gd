@@ -61,9 +61,10 @@ static func building_shader() -> Shader:
 	return _building
 
 
-## building.gdshader's code with the lite render mode (unchanged, with an error, when the anchor is gone).
+## Keep the lite render mode and strip the full-only glass blocks before shader compilation.
 static func lite_code(code: String) -> String:
 	if not code.contains(BUILDING_MODE):
 		push_error("gpu_quirks: no \"%s\" in %s" % [BUILDING_MODE, BUILDING])
 		return code
-	return code.replace(BUILDING_MODE, BUILDING_LITE_MODE)
+	var full_glass := RegEx.create_from_string("(?ms)^#ifndef BUILDING_LITE\\n.*?^#endif\\n")
+	return full_glass.sub(code.replace(BUILDING_MODE, BUILDING_LITE_MODE), "", true)
