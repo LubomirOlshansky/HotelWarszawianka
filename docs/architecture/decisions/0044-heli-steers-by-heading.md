@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-20
-- PRs: pending
+- PRs: #1731 (on #1729)
 - Area: gameplay
 - Owner: game/scripts/main.gd (`_read_heli_input`), game/scripts/heli.gd, game/scripts/follow_camera.gd (`follow_heli`)
 - Guards: game/tools/check_heli_handling.gd, game/tools/check_heli_view.gd, game/tools/check_ev_tow.gd
