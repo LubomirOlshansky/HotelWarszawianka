@@ -37,8 +37,10 @@ const MeshProbe := preload("res://tools/mesh_probe.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Kit := preload("res://scripts/facade_kit.gd")
 const Profiles := Kit.GlassProfiles
-const PILOT := {"spire": Profiles.SPIRE_SHAFT, "unit": Profiles.UNIT, "skyliner": Profiles.SKYLINER,
-		"q22": Profiles.Q22, "cosmopolitan": Profiles.COSMOPOLITAN_SHAFT, "plater49": Profiles.PLATER49}
+const CURTAIN_PROFILES := {"spire": Profiles.SPIRE_SHAFT, "unit": Profiles.UNIT, "skyliner": Profiles.SKYLINER,
+		"q22": Profiles.Q22, "cosmopolitan": Profiles.COSMOPOLITAN_SHAFT, "plater49": Profiles.PLATER49,
+		"varso": Profiles.VARSO_SHAFT, "lim": Profiles.LIM_OFFICES, "spektrum": Profiles.SPEKTRUM_FIN,
+		"forest": Profiles.FOREST_WINGS, "cedet": Profiles.CEDET_UPPER}
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
@@ -1028,10 +1030,10 @@ func _where(f: Dictionary, kind: String) -> String:
 	return " e.g. at " + ", ".join(parts)
 
 
-## Only the pilot curtains may use M_GLASS's fraction. This includes the four KEEP
-## sites in the ordinary per-site mesh pass.
+## A tagged curtain must belong to a ledger entry approved for its site. This also
+## checks that the four KEEP sites stay on their original curtain codes.
 func _check_profile(key: String, rec: MeshProbe.Recorder) -> void:
-	var expected: int = PILOT.get(key, Profiles.LEGACY)
+	var expected: int = CURTAIN_PROFILES.get(key, Profiles.LEGACY)
 	var tag := Kit.kit_glass_mode(expected)
 	var found := false
 	for code in rec.codes:
@@ -1042,4 +1044,4 @@ func _check_profile(key: String, rec: MeshProbe.Recorder) -> void:
 			return
 		found = true
 	if expected != Profiles.LEGACY and not found:
-		problems.append("%s: pilot curtain profile %d is missing" % [key, expected])
+		problems.append("%s: curtain profile %d is missing" % [key, expected])

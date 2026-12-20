@@ -484,7 +484,8 @@ func _build_unique(_site: Dictionary) -> void:
 	_unique_plant()
 	_unique_crown(tower)
 	_unique_podium(podium)
-	_unique_blocks(shoulder, UNIQUE_PODIUM_TOP, UNIQUE_SHOULDER_TOP, 12, UNIQUE_NORTH_BAYS, true)
+	# Royal Tulip operates the lower floors of the main tower through level 16.
+	_unique_blocks(shoulder, UNIQUE_PODIUM_TOP, UNIQUE_SHOULDER_TOP, 12, UNIQUE_NORTH_BAYS, true, Use.HOTEL)
 	_unique_blocks(tower, UNIQUE_SHOULDER_TOP, UNIQUE_TOWER_TOP, 11, UNIQUE_TOWER_BAYS, true)
 	_unique_blocks(south, UNIQUE_PODIUM_TOP, UNIQUE_SOUTH_TOP, 12, UNIQUE_SOUTH_BAYS, false)
 	_collide(podium)
@@ -492,6 +493,7 @@ func _build_unique(_site: Dictionary) -> void:
 
 ## Set tall lobby glazing between stone piers, under the four levels tying the blocks together.
 func _unique_podium(ring: PackedVector2Array) -> void:
+	kit_use(Use.RETAIL)
 	var lobby_top := _g + 5.0
 	_prism(ring, _g - 0.65, lobby_top, PAL_WARM_GRANITE, Color.TRANSPARENT, M_STONE)
 	_prism(ring, lobby_top, _g + UNIQUE_PODIUM_TOP, UNIQUE_BODY, UNIQUE_ROOF, M_STONE, M_STONE)
@@ -510,7 +512,7 @@ func _unique_podium(ring: PackedVector2Array) -> void:
 			skip.append(Vector2i(door, 0))
 			var u := places[door]
 			kit_door(u, _g - 0.05, 3.4, minf(1.05, half), UNIQUE_BRONZE, UNIQUE_BODY)
-			_kquad(u - 0.68, u + 0.68, _g + 0.34, _g + 3.05, 0.10, UNIQUE_GLASS, M_PAVILION)
+			_kquad(u - 0.68, u + 0.68, _g + 0.34, _g + 3.05, 0.10, UNIQUE_GLASS, pack_pane(PANE_LOBBY, 0.25, 0.75))
 		if i in [5, 8, 14, 18]:
 			kit_casements(places, [_g + 0.53], 3.75, half, UNIQUE_FRAME, UNIQUE_GLASS, Bars.MULLION,
 					false, Color.TRANSPARENT, skip)
@@ -523,10 +525,11 @@ func _unique_podium(ring: PackedVector2Array) -> void:
 
 
 ## Layer a glazed residential block over the roof supporting it.
-func _unique_blocks(ring: PackedVector2Array, bottom: float, top: float, floors: int, rhythms: Array, rounded: bool) -> void:
+func _unique_blocks(ring: PackedVector2Array, bottom: float, top: float, floors: int, rhythms: Array, rounded: bool, use := Use.FLAT) -> void:
 	_prism(ring, _g + bottom, _g + top, UNIQUE_BODY, UNIQUE_ROOF, M_STONE, M_STONE)
 	var step := (top - bottom) / floors
 	_unique_bands(ring, bottom, step, floors, rounded)
+	kit_use(use)
 	_unique_glazing(ring, bottom, step, floors, rhythms)
 
 
@@ -552,7 +555,7 @@ func _unique_bands(ring: PackedVector2Array, bottom: float, step: float, floors:
 				_kquad(0.0, width, y + 0.025, y + UNIQUE_BAND, 0.055, UNIQUE_WHITE)
 			if residential and out.dot(UNIQUE_AXIS) < 0.48:
 				var width := kit_front_out(guard[i], guard[j], out)
-				_kquad(0.0, width, y + UNIQUE_BAND, y + UNIQUE_BAND + 0.83, 0.0, UNIQUE_GUARD, M_GLASS)
+				_kquad(0.0, width, y + UNIQUE_BAND, y + UNIQUE_BAND + 0.83, 0.0, UNIQUE_GUARD, M_PAVILION + 0.96875)
 			if rounded and i < UNIQUE_BEND_EDGES and floor_index % 2 == 0:
 				var width := kit_front_out(trim[i], trim[j], out)
 				_kquad(0.0, width, y + 0.13, y + 0.50, 0.0, UNIQUE_BRONZE)
@@ -568,7 +571,6 @@ func _unique_glazing(ring: PackedVector2Array, bottom: float, step: float, floor
 		var rhythm: Array = rhythms[i]
 		if rhythm.is_empty():
 			continue
-		kit_night("office_rows")
 		var places := kit_rhythm(0.0, width, rhythm)
 		var half := minf(1.18, width / rhythm.size() * 0.30)
 		var dressed := (bottom == 5.0 and i in [5, 8, 14, 18]) \
@@ -2698,7 +2700,7 @@ func _asbud_tower(raw: PackedVector2Array, g: float, y1: float) -> void:
 	var none := Color(0, 0, 0, 0)
 	_prism(ring, g - 0.3, g + 5.4, D19_SHOP, none, M_GLASS)
 	_prism(ring, g + 5.4, g + 7.6, ASBUD_ORANGE, none, M_STONE)
-	_prism(ring, g + 7.6, y1, ASBUD_GLASS, Color("#4a4d52"), M_SKIN + float(S_DARK) / 16.0, M_STONE)
+	_prism(ring, g + 7.6, y1, ASBUD_GLASS, Color("#4a4d52"), skin_use(S_DARK, Use.FLAT), M_STONE)
 	var longest := 0
 	for i in ring.size():
 		if ring[i].distance_to(ring[(i + 1) % ring.size()]) > ring[longest].distance_to(ring[(longest + 1) % ring.size()]):
@@ -4013,18 +4015,18 @@ func _gpxz_word(word: String, u_mid: float, y_base: float, h: float, col: Color,
 	_mode = keep
 
 
-## Draws a glazed shop bay using kit_shop_bay plus an M_PAVILION glass face 3 cm proud so the
-## ground floor and lobby glow warmly at night while staying on the facade kit.
+## Draws a shop bay and its scheduled glass face 3 cm in front.
 func _gpxz_shop(u: float, y0: float, y1: float, hw: float, trim: Color, glass: Color) -> void:
 	kit_shop_bay(u, y0, y1, hw, trim, glass)
 	var keep := _mode
-	_mode = M_PAVILION
+	_mode = _retail_glass(u, y0)
 	_wall(_w(u - hw + 0.04, _face + 0.08), _w(u + hw - 0.04, _face + 0.08), y0 + 0.04, y1 - 0.02, _b, glass)
 	_mode = keep
 
 
 ## Main builder for Generation Park X and Z (`gpxz`).
 func _build_gpxz(site: Dictionary) -> void:
+	kit_use(Use.OFFICE)
 	var x_raw: PackedVector2Array = site.get("x_raw", PackedVector2Array())
 	var z_raw: PackedVector2Array = site.get("z_raw", PackedVector2Array())
 	var z_top_raw: PackedVector2Array = site.get("z_top_raw", PackedVector2Array())
@@ -4863,6 +4865,7 @@ const CROWN_POINT_WEST := [[-34.3, 12.1], [-34.3, 7.3], [-37.5, 7.3], [-37.5, -1
 
 ## Crown Square steps back over the lane wings while retaining the tall Przyokopowa frontage.
 func _build_crown_square(site: Dictionary) -> void:
+	kit_use(Use.OFFICE)
 	var outline: PackedVector2Array = site["zone"][0]
 	_g = _ground_under(outline)
 	_mode = M_STONE
@@ -4948,6 +4951,7 @@ func _crown_square_roof(high: PackedVector2Array) -> void:
 
 ## Crown Tower rises from a low court platform, a curved wing and the stepped stone shoulder.
 func _build_crown_tower(site: Dictionary) -> void:
+	kit_use(Use.OFFICE)
 	var outline: PackedVector2Array = site["zone"][0]
 	_g = _ground_under(outline)
 	_mode = M_STONE
@@ -5032,6 +5036,7 @@ func _crown_tower_roof(top: PackedVector2Array) -> void:
 
 ## Crown Point wraps a long recessed north side and a rounded, glazed prow at Prosta.
 func _build_crown_point(site: Dictionary) -> void:
+	kit_use(Use.OFFICE)
 	var outline: PackedVector2Array = site["zone"][0]
 	_g = _ground_under(outline)
 	_mode = M_STONE
@@ -5415,7 +5420,7 @@ func _build_v_tower(site: Dictionary) -> void:
 	_prism(north_link, _g - 0.7, _g + 19.8, V_TOWER_FRAME, V_TOWER_GLASS)
 	_prism(south_link, _g - 0.7, _g + 12.4, V_TOWER_FRAME, V_TOWER_ROOF)
 	_prism(shaft, _g - 0.7, _g + V_TOWER_SKIN_START, V_TOWER_FRAME, Color.TRANSPARENT)
-	var mirror := M_SKIN + float(S_MIRROR) / 16.0
+	var mirror := skin_use(S_MIRROR, Use.OFFICE)
 	_prism(shaft, _g + V_TOWER_SKIN_START, _g + V_TOWER_SHOULDER, V_TOWER_GLASS, V_TOWER_ROOF, mirror, M_STONE)
 	_v_tower_roofs()
 	_v_tower_podium_fronts(podium)
@@ -5426,13 +5431,14 @@ func _build_v_tower(site: Dictionary) -> void:
 
 ## Model the stepped mechanical enclosure and the four smaller podium plant banks.
 func _v_tower_roofs() -> void:
+	kit_use(Use.SERVICE)
 	var shoulder := _g + V_TOWER_SHOULDER
 	var crown := _g + V_TOWER_CROWN
 	var top := _g + V_TOWER_TOP
 	var deck := _rect(-0.65, -0.35, 15.0, 12.95)
 	var screen := _rect(-0.7, -0.55, 12.35, 9.85)
 	_prism(deck, shoulder, crown, V_TOWER_GLASS, V_TOWER_ROOF,
-			M_SKIN + float(S_DARK) / 16.0, M_STONE)
+			skin_use(S_DARK, Use.SERVICE), M_STONE)
 	_prism(screen, crown, top - 1.05, V_TOWER_FRAME, V_TOWER_ROOF)
 	_parapet(screen, top - 1.05, 1.05, V_TOWER_FRAME)
 	_lbox(-3.4, -0.5, 4.3, 4.6, top - 1.05, top - 0.17, V_TOWER_ROOF)
@@ -5451,12 +5457,12 @@ func _v_tower_roofs() -> void:
 
 ## Carry the closely spaced tall slots around the stone ring and simplify the inner returns.
 func _v_tower_podium_fronts(podium: PackedVector2Array) -> void:
+	kit_use(Use.OFFICE)
 	var pitch := (V_TOWER_DECK - 5.1) / 5.0
 	for i in podium.size():
 		var a := podium[i]
 		var b := podium[(i + 1) % podium.size()]
 		var width := kit_front_out(a, b, _out(podium, a, b))
-		kit_flat(width + 1.0)
 		if i in [23, 24, 25, 26, 27]:
 			var fields := 2 if i in [24, 25, 26] else 1
 			var field := width / fields
@@ -5498,6 +5504,7 @@ func _v_tower_podium_fronts(podium: PackedVector2Array) -> void:
 
 ## Dress the first four levels in the courts, where the shaft is visible below its mirror skin.
 func _v_tower_lower_glass(shaft: PackedVector2Array) -> void:
+	kit_use(Use.OFFICE)
 	for i in shaft.size():
 		var a := shaft[i]
 		var b := shaft[(i + 1) % shaft.size()]
@@ -5505,7 +5512,6 @@ func _v_tower_lower_glass(shaft: PackedVector2Array) -> void:
 		if width < 3.0:
 			continue
 		var count := 12 if width > 25.0 else 3
-		kit_flat(width + 1.0)
 		for row in 4:
 			kit_ribbon(0.20, width - 0.20, _g + 0.70 + row * 3.85, 3.02,
 					(width - 0.40) / count, V_TOWER_FRAME, V_TOWER_GLASS.lightened(0.21))
@@ -5513,6 +5519,7 @@ func _v_tower_lower_glass(shaft: PackedVector2Array) -> void:
 
 ## Frame the public approaches on their own walls and light the central door glass.
 func _v_tower_lobbies(north: PackedVector2Array, south: PackedVector2Array, podium: PackedVector2Array) -> void:
+	kit_use(Use.LOBBY)
 	var width := kit_front_out(north[0], north[1], _out(north, north[0], north[1]))
 	kit_curtain(0.28, width - 0.28, _g + 5.5, _g + 19.55, 1.47, 3.5,
 			V_TOWER_GLASS.lightened(0.36), V_TOWER_FRAME, V_TOWER_ACCENT)
@@ -6051,6 +6058,7 @@ func _prosta_office_vertex(u: float, v: float, y: float) -> Vector3:
 
 ## Wrap the high slab with office bands and darker glazing in the vertical joints.
 func _prosta_office_elevations(slab: PackedVector2Array) -> void:
+	kit_use(Use.OFFICE)
 	var step := 3.46
 	for side in 2:
 		if side == 1:
@@ -6067,7 +6075,6 @@ func _prosta_office_elevations(slab: PackedVector2Array) -> void:
 				u1 = PROSTA_OFFICE_SLAB[i * 4 + 1][0] - PROSTA_OFFICE_SLAB[0][0]
 				modules = PROSTA_OFFICE_SOUTH_MODULES[i]
 				first_row = 4
-			kit_flat(6.0)
 			for row in range(first_row, 8):
 				kit_ribbon(u0 + 0.24, u1 - 0.24, _g + 10.02 + row * step, 2.72,
 						(u1 - u0 - 0.48) / modules, PROSTA_OFFICE_FRAME, PROSTA_OFFICE_GLASS)
@@ -6115,6 +6122,7 @@ func _prosta_office_elevations(slab: PackedVector2Array) -> void:
 
 ## Stone piers frame the Prosta lobby and glazed tall bays at pavement level.
 func _prosta_office_ground(base: PackedVector2Array) -> void:
+	kit_use(Use.LOBBY)
 	var north_glass := PROSTA_OFFICE_GLASS.darkened(0.08)
 	for edge in [0, 4]:
 		var width := kit_front(base[edge + 1], base[edge])

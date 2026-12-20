@@ -12390,6 +12390,17 @@ func _build_buildings(st, keep: Array, marks) -> void:
 		elif skin.is_empty() and not glass and _powisle_house(bld, poly, plan.get_center()):
 			wall = Color(POWISLE_PASTELS[(hsh / 7) % POWISLE_PASTELS.size()]).lerp(wall, 0.25)
 
+		var wall_style := _uv2
+		if glass and skin.is_empty():
+			# The seeded glass keeps its optical treatment. These offsets carry the
+			# schedule for explicitly mapped homes, hotels and service parts.
+			match str(bld["kind"]):
+				"apartments", "residential":
+					wall_style.x = -1.0 - _uv2.x
+				"hotel":
+					wall_style.x = -2.0 - _uv2.x
+				"service":
+					wall_style.x = -3.0 - _uv2.x
 		var run := 0.0
 		for i in poly.size():
 			var a := poly[i]
@@ -12412,7 +12423,7 @@ func _build_buildings(st, keep: Array, marks) -> void:
 			var u3 := Vector2(run, wall_h)
 			# Drawn after every building's walls are known (_emit_osm_walls): a wall in the plane
 			# of a taller part's wall leaves that stretch to it (PT-82, the flicker by Kemal's).
-			walls.append(OsmWall.new(a, b, n, p0.y, p2.y, base_col, wall, u0, u2, _uv2))
+			walls.append(OsmWall.new(a, b, n, p0.y, p2.y, base_col, wall, u0, u2, wall_style))
 			run += length
 			if mh < 2.0 and not _open_wall((a + b) * 0.5, open):
 				var g0 := ground - 1.0

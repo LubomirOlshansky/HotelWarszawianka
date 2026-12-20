@@ -770,28 +770,41 @@ func _hash01(a: float, b: float) -> float:
 
 # --- the night kit (docs/design/night-build-plan.md B1) ---
 
-## A pane's night, packed into the M_PANE fraction: 1 class bit (0 homes, 1 work: which column of
-## the night clock `night_share` it follows), 5 rank bits (lit while rank < the share now), 6 bits
-## of room colour (typed_pane's pick). 4096 steps, each value in the middle of its step, so a
-## varying a hair off never crosses a bit (UV2 is float32: 15 + 12 bits is exact).
+## Use values agree with the profile ledger. Mixed sites resolve their occupied parts in the builder
+## or by storey when office and hotel floors share one unbroken wall.
+enum Use { LEGACY, FLAT, OFFICE, RETAIL, SERVICE, HOTEL, LOBBY, MIXED }
+const USES := ["", "flat", "office", "retail", "service", "hotel", "lobby", "mixed"]
+## A pane's night in M_PANE's fraction: 1 home/work bit, 5 rank bits and 6 room-colour
+## bits. Each of the 4096 bins uses its midpoint for legacy panes. Other uses take exact
+## binary offsets within those same bins. The shader reads the value from flat UV2.x.
+const PANE_HOME := 0
+const PANE_OFFICE := 1
+const PANE_HOTEL := 2
+const PANE_RETAIL := 3
+const PANE_LOBBY := 4
 const PANE_RANKS := 32
 const PANE_PICKS := 64
 ## The profiles `kit_night` takes; each only says how the ranks are dealt.
 const NIGHT_PROFILES := ["flats_warm", "panel_estate", "office_rows", "hotel_grid", "public_dark",
-		"retail_podium", "glass_lantern", "industrial", "palace_warm", "office_late"]
+		"retail_podium", "glass_lantern", "industrial", "palace_warm", "office_late", "service", "retail", "lobby"]
 ## Storey height the profiles count floors by (metres).
 const NIGHT_STOREY := 3.5
 var _night := ""
 var _night_top := 0.0
+var _night_use := Use.LEGACY
 var _front_w := 0.0
 
 
-## The M_PANE material for a pane of class `cls` (0 homes, 1 work), night rank `rank` (0..1: 0 lit
+## The M_PANE material for a PANE_* class, night rank `rank` (0..1: 0 lit
 ## whenever any light is on, 1 never) and room colour pick `pick` (0..1).
 static func pack_pane(cls: int, rank: float, pick: float) -> float:
 	var r := clampi(int(rank * PANE_RANKS), 0, PANE_RANKS - 1)
 	var p := clampi(int(pick * PANE_PICKS), 0, PANE_PICKS - 1)
-	return M_PANE + (float(cls * PANE_RANKS * PANE_PICKS + r * PANE_PICKS + p) + 0.5) / float(2 * PANE_RANKS * PANE_PICKS)
+	# Legacy home/work bins keep their centres. Other uses select an offset inside
+	# the same bin, leaving the original rank and colour pick intact.
+	var offset: float = [0.5, 0.5, 0.25, 0.75, 0.125][cls]
+	var work := int(cls == PANE_OFFICE)
+	return M_PANE + (float(work * PANE_RANKS * PANE_PICKS + r * PANE_PICKS + p) + offset) / float(2 * PANE_RANKS * PANE_PICKS)
 
 
 ## The other way: Vector3(class, rank as the shader compares it, pick) from an M_PANE material.
@@ -799,16 +812,35 @@ static func unpack_pane(m: float) -> Vector3:
 	var f := m - M_PANE
 	var cls := 1.0 if f >= 0.5 else 0.0
 	var r := fposmod(f * 2.0, 1.0)
-	return Vector3(cls, (floorf(r * PANE_RANKS) + 0.5) / PANE_RANKS, fposmod(r * PANE_RANKS, 1.0))
+	var pick := fposmod(r * PANE_RANKS, 1.0) * PANE_PICKS
+	match fposmod(pick, 1.0):
+		0.25: cls = PANE_HOTEL
+		0.75: cls = PANE_RETAIL
+		0.125: cls = PANE_LOBBY
+	return Vector3(cls, (floorf(r * PANE_RANKS) + 0.5) / PANE_RANKS, (floorf(pick) + 0.5) / PANE_PICKS)
 
 
-## Says how the panes placed from here to the next `kit_front` light up at night: one of
+## Sets the pane pattern until the next profile or site: one of
 ## NIGHT_PROFILES (the spec's "Profile:" line). `top` is the front's top over the ground, for the
 ## profiles that treat the top floors apart (panel_estate); 0 = not known. Costs nothing.
 func kit_night(profile: String, top := 0.0) -> void:
 	assert(profile in NIGHT_PROFILES, "kit_night: no profile %s" % profile)
 	_night = profile
 	_night_top = top
+	_night_use = Use.LEGACY
+
+
+## Set the use of a group of already modelled fronts. Each face can still set its own pattern.
+func kit_use(use: int) -> void:
+	assert(use > Use.LEGACY and use < Use.MIXED)
+	kit_night(["", "flats_warm", "office_rows", "retail", "service", "hotel_grid", "lobby"][use])
+	_night_use = use
+
+
+## The low three bits inside each legacy skin's 1/16 slot carry its use.
+static func skin_use(skin: int, use: int) -> float:
+	assert(use >= Use.LEGACY and use <= Use.MIXED)
+	return M_SKIN + float(skin * 8 + use) / 128.0
 
 
 # --- light parts (night build plan B2): existing material codes, merged into the site's mesh ---
@@ -925,7 +957,7 @@ func kit_lobby(u0: float, u1: float, h: float, colour: Color, closes := false, b
 	var cool := colour.b > colour.r
 	var mode := M_PAVILION + (0.5 if cool else 0.0)
 	if closes:
-		mode = pack_pane(0, 0.25, 0.8 if cool else 0.7)
+		mode = pack_pane(PANE_LOBBY if _night_use != Use.LEGACY else PANE_HOME, 0.25, 0.8 if cool else 0.7)
 	elif bright:
 		mode = _retail_glass((u0 + u1) * 0.5, _g + h)
 	_kquad(u0, u1, _g + 0.1, _g + h, _face + 0.12, colour, mode)
@@ -975,7 +1007,14 @@ func _night_pane(u: float, y: float, h: float) -> float:
 		"hotel_grid":
 			# an even spread by room, pale warm only (typed_pane's WARM_PALE band)
 			var room := floorf(u / 3.6) + floor_i * 17.0
-			return pack_pane(0, fposmod(room * 0.618034 + _hash01(0.3, 0.7), 1.0), 0.7)
+			var cls := PANE_HOTEL if _night_use == Use.HOTEL else PANE_HOME
+			return pack_pane(cls, fposmod(room * 0.618034 + _hash01(0.3, 0.7), 1.0), 0.7)
+		"retail":
+			return pack_pane(PANE_RETAIL, h, 0.75)
+		"lobby":
+			return pack_pane(PANE_LOBBY, h * 0.45, 0.75)
+		"service":
+			return M_STONE
 		"public_dark":
 			return pack_pane(1, h * 0.3 if y - _g < 4.5 else 0.99, 0.75)
 		"office_late":
@@ -1236,8 +1275,6 @@ func kit_front(from: Vector2, to: Vector2) -> float:
 	_face = 0.0
 	_flat = 0.0
 	_flat_warm = false
-	_night = ""
-	_night_top = 0.0
 	_front_w = from.distance_to(to)
 	return _front_w
 
@@ -2035,7 +2072,10 @@ func _lit_flat(u: float, y: float) -> float:
 	if _flat <= 0.0:
 		return _lit(u, y)
 	var mode := _lit(floorf(u / _flat) * _flat + 0.37, floorf((y - _g) / 2.6) * 2.6)
-	return pack_pane(0, unpack_pane(mode).y, 0.70) if _flat_warm else mode
+	if not _flat_warm or int(mode) != int(M_PANE):
+		return mode
+	var pane := unpack_pane(mode)
+	return pack_pane(int(pane.x), pane.y, 0.70)
 
 
 ## One flat quad on the current front from u0 to u1 and y0 to y1 (absolute), `v` metres out of
@@ -2292,7 +2332,7 @@ func kit_shop_band(u0: float, u1: float, y0: float, y1: float, step: float, glas
 		var c := u0 + bay * (float(k) + 0.5)
 		var pane: float
 		if late_share < 0.0:
-			pane = _lit(c, y0)
+			pane = _lit(c, y0) if _night_use == Use.LEGACY or _night_use == Use.SERVICE else _retail_glass(c, y0)
 		else:
 			# Distribute closed bays through the run without losing the seed from this front.
 			var rank := fposmod(float(k) * 0.618034 + _hash01(u0, y0), 1.0)
@@ -2302,10 +2342,12 @@ func kit_shop_band(u0: float, u1: float, y0: float, y1: float, step: float, glas
 	_kquad(u0, u1, y1 - 0.12, y1, _face + 0.055, KIT_SHADE)
 
 
-## Bright shop glass in the existing pavilion mode. Seed the amber, warm and cool panes
-## independently of the number of shops that keep their lights on.
+## Shop glass. Classified fronts use the shared retail clock, while older architectural
+## displays retain their palette of pavilion glass.
 func _retail_glass(u: float, y: float) -> float:
 	var tone := _hash01(u, y)
+	if _night_use != Use.LEGACY:
+		return pack_pane(PANE_RETAIL, tone * 0.5, 0.68 + tone * 0.12)
 	return M_PAVILION + (0.875 if tone < 0.29 else (0.90625 if tone < 0.92 else 0.9375))
 
 
@@ -2924,6 +2966,8 @@ func kit_shopfront(u: float, y0: float, y1: float, hw: float, frame: Color, glas
 		awning := Color(0, 0, 0, 0)) -> void:
 	var f := _face
 	var lit := _lit(u, y0)
+	if _night_use != Use.LEGACY and _night_use != Use.SERVICE:
+		lit = _retail_glass(u, y0)
 	_kquad(u - hw, u + hw, y0, y1, f + 0.03, frame)
 	_kquad(u - hw + 0.08, u + hw * 0.4 - 0.04, y0 + 0.45, y1 - 0.08, f + 0.055, glass, lit)
 	_kquad(u + hw * 0.4 + 0.04, u + hw - 0.08, y0 + 0.05, y1 - 0.08, f + 0.055, glass, lit)

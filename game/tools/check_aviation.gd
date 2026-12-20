@@ -21,7 +21,7 @@ class KitProbe extends "res://scripts/facade_kit.gd":
 
 	## Read the actual lamp geometry passed to the prism emitter.
 	func _prism(poly: PackedVector2Array, y0: float, y1: float, _wall: Color, _roof: Color,
-			_wall_mode := -1.0, _roof_mode := -1.0) -> void:
+			_wall_mode := -1.0, _roof_mode := -1.0, _run := 0.0) -> void:
 		var centre := (poly[0] + poly[2]) * 0.5
 		drawn.append(Vector3(centre.x, (y0 + y1) * 0.5, centre.y))
 

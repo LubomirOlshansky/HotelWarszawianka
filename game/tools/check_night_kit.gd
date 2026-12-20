@@ -94,7 +94,7 @@ func _initialize() -> void:
 ## B1 and B2: the pane packer round-trips; each profile's lit share at the Evening, Late and Dead phases
 ## is in its range; two builds deal the same ranks; every profile a landmark script names exists.
 func _check_kit() -> void:
-	for cls in 2:
+	for cls in range(KIT.PANE_HOME, KIT.PANE_LOBBY + 1):
 		for r in [0.0, 0.03, 0.5, 0.97, 0.999]:
 			for p in [0.0, 0.2, 0.71, 0.99]:
 				var m := KIT.pack_pane(cls, r, p)
@@ -215,10 +215,11 @@ func _check_crowns() -> void:
 		_fails.append("missing map/centrum.json for the crown materials")
 		return
 	var map := Fakes.BuilderMap.new()
-	var marks: RefCounted = (load("res://scripts/landmarks.gd") as GDScript).new(map, data)
+	var marks_script: GDScript = load("res://scripts/landmarks.gd")
+	var marks: RefCounted = marks_script.new(map, data)
 	var stone := KIT.M_STONE
 	var tile := KIT.M_SKIN + float(KIT.S_TILE) / 16.0
-	var ribbon := KIT.M_SKIN + float(KIT.S_RIBBON) / 16.0
+	var ribbon := KIT.skin_use(KIT.S_RIBBON, KIT.Use.OFFICE)
 	var walls := {
 		"q22": {Color("#40464b"): stone},
 		"rondo1": {Color("#3b4147"): stone},
@@ -247,7 +248,91 @@ func _check_crowns() -> void:
 			_fails.append("%s is missing crown or strip walls in %s" % [key, missing.keys()])
 		if key == "wtt" and not glazing:
 			_fails.append("wtt has no ribbon glazing above 162 m")
+	_check_tower_uses(marks, marks_script.get_script_constant_map()["TOWERS"])
 	map.free()
+
+
+## Inspect actual emitted UV2 codes on the sites with procedural and physical window streams.
+## Loads landmarks.gd at run time (a const preload here kept script cycles alive and leaked at exit).
+func _check_tower_uses(marks: RefCounted, towers: Array) -> void:
+	for tower: Dictionary in towers:
+		if KIT.USES.find(tower.get("use", "")) <= KIT.Use.LEGACY:
+			_fails.append("%s has no valid use" % tower["key"])
+	var kit := KIT.new()
+	kit.kit_front(Vector2.ZERO, Vector2.RIGHT)
+	kit.kit_night("office_rows")
+	kit.kit_front(Vector2.RIGHT, Vector2.ONE)
+	if KIT.unpack_pane(kit._lit(0.5, 6.0)).x != KIT.PANE_OFFICE:
+		_fails.append("kit_front lost the office profile on the return")
+
+	var offices := ["gpxz", "v_tower", "prosta_office", "gbc", "intraco", "intraco_prime",
+			"central_point", "blk_238169923", "blk_238772839", "blk_105154470",
+			"blk_947207791", "blk_947207792"]
+	var seeded := ["blk_31002630", "blk_305521858"]
+	var service := {
+		"skyliner": [Color("#c9a24a")],
+		"bridge": [Color("#24282c")],
+		"central_point": [Color("#536f83").darkened(0.27)],
+		"cosmopolitan": [Color("#1d2630"), Color("#8d7a58"), Color("#58564f"), Color("#a9c4c4").lightened(0.15)],
+		"spektrum": [Color("#9cc6c2"), Color("#a8cbcb")],
+		"v_tower": [Color("#253b58").darkened(0.16)],
+		"lim": [Color("#1b1d20")],
+		"forest": [Color("#2b2d2f")],
+		"metropolitan": [Color("#aab5ba").lightened(0.08)],
+	}
+	var sites := {}
+	for key: String in offices + seeded + service.keys():
+		sites[key] = true
+	sites["unique"] = true
+	for key: String in sites:
+		var rec := CrownRecorder.new()
+		marks.build(rec, Rect2(), key)
+		if rec.pos.is_empty():
+			_fails.append("%s emitted no faces for the use check" % key)
+			continue
+		var found_office := false
+		var found_service := false
+		var found_hotel := false
+		var found_flat := false
+		var seen := {}
+		for i in range(0, rec.pos.size(), 3):
+			if absf(rec.norms[i].y) > 0.5:
+				continue
+			var mode := rec.codes[i]
+			if key in offices and int(mode) == int(KIT.M_PANE):
+				var cls := int(KIT.unpack_pane(mode).x)
+				if cls == KIT.PANE_HOME:
+					seen["home-class panes on office faces"] = true
+				found_office = found_office or cls == KIT.PANE_OFFICE
+			elif key in seeded and mode < 0.0:
+				found_office = true
+			elif key == "unique" and int(mode) == int(KIT.M_PANE):
+				var cls := int(KIT.unpack_pane(mode).x)
+				found_hotel = found_hotel or cls == KIT.PANE_HOTEL
+				found_flat = found_flat or cls == KIT.PANE_HOME
+			var swatches: Array = service.get(key, [])
+			var deck := key == "v_tower" and rec.colours[i] == Color("#253b58") \
+					and minf(rec.pos[i].y, minf(rec.pos[i + 1].y, rec.pos[i + 2].y)) >= 74.39
+			if rec.colours[i] in swatches or deck:
+				found_service = true
+				if not _service_material(mode):
+					seen["occupied service faces"] = true
+		if (key in offices or key in seeded) and not found_office:
+			seen["no office glazing detected"] = true
+		if service.has(key) and not found_service:
+			seen["no service faces detected"] = true
+		if key == "unique" and not (found_hotel and found_flat):
+			seen["missing hotel or residential glazing"] = true
+		for problem: String in seen:
+			_fails.append("%s has %s" % [key, problem])
+
+
+func _service_material(mode: float) -> bool:
+	if int(mode) == int(KIT.M_SKIN):
+		return roundi((mode - KIT.M_SKIN) * 128.0) % 8 == KIT.Use.SERVICE
+	if int(mode) == int(KIT.M_GLASS):
+		return mode == KIT.kit_glass_mode(KIT.GlassProfiles.SPEKTRUM_FIN)
+	return int(mode) == int(KIT.M_STONE) or mode == KIT.M_PAVILION + 0.96875
 
 
 ## Limit lightness and saturation of unmapped tall-wall colours to keep the fallback subdued.

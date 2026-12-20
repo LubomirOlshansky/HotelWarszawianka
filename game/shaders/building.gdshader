@@ -134,7 +134,11 @@ vec3 room(float pick, bool office, vec2 cell) {
 }
 
 // The wall's colour at (u along, h up); `glow` gets what it gives off at night.
-vec3 facade(vec3 col, float u, float h, float seed, float top, bool glass, float sf, out vec3 glow) {
+vec3 facade(vec3 col, float u, float h, float tagged_seed, float top, bool glass, float sf, out vec3 glow) {
+	// Negative seed bands carry office, flat, hotel or service. The fractional
+	// seed is the same one used for reflections, pane ranks and shade.
+	float tag = floor(abs(tagged_seed)) * float(tagged_seed < 0.0);
+	float seed = abs(tagged_seed) - tag;
 	glow = vec3(0.0);
 	bool night = lights_on > 0.001;
 	// Some buildings are mostly dark, some nearly all lit.
@@ -155,7 +159,9 @@ vec3 facade(vec3 col, float u, float h, float seed, float top, bool glass, float
 			float whole = hash12(vec2(level, seed * 91.0));
 			// Bays light in runs of three, like one office's worth of desks.
 			float bay = hash12(vec2(floor(u / 4.8), level) + seed * 53.0);
-			float hw = HOUR_SHARE.y * busy * lights_on;
+			float hours = HOUR_SHARE.y * float(tag == 0.0) + HOUR_SHARE.x * float(tag == 1.0);
+			hours += sqrt(HOUR_SHARE.x) * float(tag == 2.0);
+			float hw = hours * busy * lights_on;
 			if (any(bvec2(whole < 0.18 * hw, bay < 0.12 * hw))) {
 				float tone = hash12(vec2(level, 3.3) + seed);
 				glow = (tone < 0.75 ? COOL : WARM_PALE) * (0.95 + 0.3 * bay);
@@ -202,7 +208,7 @@ vec3 facade(vec3 col, float u, float h, float seed, float top, bool glass, float
 		float pane = hash12(cell + seed * 31.0);
 		vec3 glass_col = mix(srgb_to_linear(vec3(0.24, 0.29, 0.36)), srgb_to_linear(vec3(0.56, 0.67, 0.78)), pane * pane);
 		if (night) {
-			bool office = top > 35.0;
+			bool office = any(bvec2(tagged_seed < 0.0, top > 35.0));
 			float share = (office ? 0.42 * HOUR_SHARE.y : 0.34 * HOUR_SHARE.x) * busy;
 			if (hash12(cell * 1.37 + seed * 59.0 + 7.7) < share * lights_on) {
 				glow = room(hash12(cell + seed * 13.0), office, cell) * (1.05 + 0.5 * hash12(cell + 2.2));
@@ -234,11 +240,12 @@ const vec4 HOUSE_N[16] = vec4[16](vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1,
 // HOUSE_TYPES_END
 
 // A pane's colour by day, and a lit room at night (night build plan B1). The M_PANE fraction `p`
-// packs the pane's night (facade_kit.gd pack_pane): 1 class bit (homes or work: which column of
-// the night clock it follows), 5 rank bits (lit while rank < the share now, so a profile's ranks
-// decide which windows wake first and go to bed last), then the room colour pick.
+// packs the pane's night (facade_kit.gd pack_pane): a home/work bit, 5 rank bits and 6
+// colour bits. Hotel, retail and lobby use offsets inside the same bins.
 vec3 typed_pane(vec3 col, float p, out vec3 glow) {
 	glow = vec3(0.0);
+	float subcode = fract(p * 4096.0);
+	p = (floor(p * 4096.0) + 0.5) / 4096.0;
 	vec2 cell = vec2(floor(p * 97.0), floor(p * 311.0));
 	float pane = hash12(cell + p * 31.0);
 	vec3 glass_col = mix(srgb_to_linear(vec3(0.22, 0.27, 0.34)), srgb_to_linear(vec3(0.55, 0.66, 0.77)), pane * pane);
@@ -246,7 +253,11 @@ vec3 typed_pane(vec3 col, float p, out vec3 glow) {
 	float r = fract(p * 2.0);
 	float rank = (floor(r * 32.0) + 0.5) / 32.0;
 	float pick = fract(r * 32.0);
-	float on = step(0.001, lights_on) * step(rank, mix(night_share.x, night_share.y, work) * lights_on);
+	float share = mix(night_share.x, night_share.y, work);
+	share = mix(share, night_share.x / max(sqrt(night_hours.x), 0.0001), float(subcode == 0.25));
+	share = mix(share, night_share.z, float(subcode == 0.75));
+	share = mix(share, night_share.z * night_hours.x, float(subcode == 0.125));
+	float on = step(0.001, lights_on) * step(rank, share * lights_on);
 	// room()'s colours written flat: an office cool white or pale warm, a home warm, pale, cool or a TV
 	vec3 home = mix(mix(WARM, WARM_PALE, step(0.62, pick)), COOL, step(0.76, pick));
 	home = mix(home, TV * (0.65 + 0.35 * value_noise(vec2(TIME * 3.1 + cell.x * 7.0, cell.y * 3.0))), step(0.86, pick));
@@ -495,7 +506,12 @@ const int GLASS_FAMILY_NAVY = 1;
 const int GLASS_USE_FLAT = 1;
 const int GLASS_USE_OFFICE = 2;
 const int GLASS_USE_RETAIL = 3;
+const int GLASS_USE_SERVICE = 4;
 const int GLASS_USE_HOTEL = 5;
+const int GLASS_USE_LOBBY = 6;
+const int GLASS_USE_MIXED = 7;
+const int GLASS_LIM_OFFICES = 36;
+const int GLASS_LIM_HOTEL = 37;
 const vec4 GLASS_MODULE[64] = vec4[64](
 	vec4(1.0, 1.0, 0.0, 0.0), // 0 LEGACY
 	vec4(1.6, 3.3, 0.0, 0.16), // 1 HILTON
@@ -533,9 +549,9 @@ const vec4 GLASS_MODULE[64] = vec4[64](
 	vec4(1.5, 3.7, 0.4, 0.18), // 33 Q22
 	vec4(3.0, 3.6, 0.0, 0.18), // 34 WCF_TEAL_SLAB
 	vec4(1.6, 3.35, 0.0, 0.18), // 35 WCF_PODIUM
-	vec4(1.35, 3.25, 0.0, 0.18), // 36 LIM_OFFICES
-	vec4(1.35, 3.25, 0.0, 0.18), // 37 LIM_HOTEL
-	vec4(1.5333333333333332, 4.15, 0.0, 0.18), // 38 VARSO_SHAFT
+	vec4(1.35, 3.25, 21.25, 0.18), // 36 LIM_OFFICES
+	vec4(1.35, 3.25, 21.25, 0.18), // 37 LIM_HOTEL
+	vec4(1.5333333333333332, 4.15, 12.0, 0.0), // 38 VARSO_SHAFT
 	vec4(3.3, 3.9, 0.0, 0.16), // 39 VARSO_I_WING
 	vec4(3.3, 3.9, 0.0, 0.16), // 40 VARSO_II_WING
 	vec4(1.5, 4.0, 0.0, 0.18), // 41 VARSO_I_OFFICES
@@ -551,10 +567,10 @@ const vec4 GLASS_MODULE[64] = vec4[64](
 	vec4(1.5, 3.49, 0.0, 0.16), // 51 NORTH_GATE_SHAFT
 	vec4(1.5, 3.63, 0.0, 0.16), // 52 NORTH_GATE_WING
 	vec4(1.25, 3.91, 0.0, 0.18), // 53 FOREST_SHAFT
-	vec4(1.5, 3.83, 0.0, 0.18), // 54 FOREST_WINGS
+	vec4(1.5, 3.83, 4.0, 0.18), // 54 FOREST_WINGS
 	vec4(1.5, 3.7, 0.0, 0.18), // 55 CENTRAL_POINT
 	vec4(1.5, 3.8, 0.0, 0.18), // 56 GBC_TOWER
-	vec4(1.8, 3.7, 0.0, 0.16), // 57 CEDET_UPPER
+	vec4(1.8, 3.7, 6.7, 0.16), // 57 CEDET_UPPER
 	vec4(1.2, 3.6, 0.0, 0.18), // 58 NORBLIN_PLATER
 	vec4(1.2, 3.6, 0.0, 0.18), // 59 NORBLIN_GALWAN
 	vec4(1.35, 3.7, 0.0, 0.16), // 60 CENTRUM_MARSZALKOWSKA
@@ -601,7 +617,7 @@ const vec2 GLASS_FRAME[64] = vec2[64](
 	vec2(0.1, 0.1), // 35 WCF_PODIUM
 	vec2(0.1, 0.1), // 36 LIM_OFFICES
 	vec2(0.1, 0.1), // 37 LIM_HOTEL
-	vec2(0.075, 0.1), // 38 VARSO_SHAFT
+	vec2(0.0, 0.0), // 38 VARSO_SHAFT
 	vec2(0.16, 0.1), // 39 VARSO_I_WING
 	vec2(0.16, 0.1), // 40 VARSO_II_WING
 	vec2(0.075, 0.1), // 41 VARSO_I_OFFICES
@@ -617,10 +633,10 @@ const vec2 GLASS_FRAME[64] = vec2[64](
 	vec2(0.16, 0.1), // 51 NORTH_GATE_SHAFT
 	vec2(0.16, 0.1), // 52 NORTH_GATE_WING
 	vec2(0.1, 0.1), // 53 FOREST_SHAFT
-	vec2(0.1, 0.1), // 54 FOREST_WINGS
+	vec2(0.0, 0.1), // 54 FOREST_WINGS
 	vec2(0.1, 0.1), // 55 CENTRAL_POINT
 	vec2(0.1, 0.1), // 56 GBC_TOWER
-	vec2(0.16, 0.1), // 57 CEDET_UPPER
+	vec2(0.16, 0.0), // 57 CEDET_UPPER
 	vec2(0.1, 0.1), // 58 NORBLIN_PLATER
 	vec2(0.1, 0.1), // 59 NORBLIN_GALWAN
 	vec2(0.16, 0.1), // 60 CENTRUM_MARSZALKOWSKA
@@ -929,9 +945,9 @@ const int GLASS_PILOT_SKIN[64] = int[64](
 	S_BANDS, // 33 Q22
 	-1, // 34 WCF_TEAL_SLAB
 	-1, // 35 WCF_PODIUM
-	-1, // 36 LIM_OFFICES
-	-1, // 37 LIM_HOTEL
-	-1, // 38 VARSO_SHAFT
+	-2, // 36 LIM_OFFICES
+	-2, // 37 LIM_HOTEL
+	-2, // 38 VARSO_SHAFT
 	-1, // 39 VARSO_I_WING
 	-1, // 40 VARSO_II_WING
 	-1, // 41 VARSO_I_OFFICES
@@ -939,7 +955,7 @@ const int GLASS_PILOT_SKIN[64] = int[64](
 	-1, // 43 VARSO_II_OFFICES
 	-1, // 44 SPEKTRUM_DRUM
 	-1, // 45 SPEKTRUM_SLABS
-	-1, // 46 SPEKTRUM_FIN
+	-2, // 46 SPEKTRUM_FIN
 	-1, // 47 SKYLIGHT_BELT
 	-1, // 48 BLEKITNY_SHAFT
 	-1, // 49 BLEKITNY_WINGS
@@ -947,10 +963,10 @@ const int GLASS_PILOT_SKIN[64] = int[64](
 	-1, // 51 NORTH_GATE_SHAFT
 	-1, // 52 NORTH_GATE_WING
 	-1, // 53 FOREST_SHAFT
-	-1, // 54 FOREST_WINGS
+	-2, // 54 FOREST_WINGS
 	-1, // 55 CENTRAL_POINT
 	-1, // 56 GBC_TOWER
-	-1, // 57 CEDET_UPPER
+	-2, // 57 CEDET_UPPER
 	-1, // 58 NORBLIN_PLATER
 	-1, // 59 NORBLIN_GALWAN
 	-1, // 60 CENTRUM_MARSZALKOWSKA
@@ -960,7 +976,7 @@ const int GLASS_PILOT_SKIN[64] = int[64](
 );
 // GLASS_PROFILES_END
 
-vec3 skin(int s, int profile, vec3 col, float u, float h, float top, out vec3 glow, out bool cut) {
+vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top, out vec3 glow, out bool cut) {
 	glow = vec3(0.0);
 	cut = false;
 	vec3 sky = srgb_to_linear(sky_colour);
@@ -976,6 +992,9 @@ vec3 skin(int s, int profile, vec3 col, float u, float h, float top, out vec3 gl
 	bool frame = false;
 	vec3 frame_col = silver;
 	float lit = 0.3;
+	float home_hours = mix(HOUR_SHARE.x, HOUR_SHARE.y, float(use == GLASS_USE_OFFICE));
+	home_hours = mix(home_hours, sqrt(HOUR_SHARE.x), float(use == GLASS_USE_HOTEL));
+	home_hours *= float(use != GLASS_USE_SERVICE);
 	if (s == S_SAIL) {
 		// Złota 44 (3D Tiles rebuild 2026-11-28): two skins in one code, picked by the wall colour
 		// (like S_TILE): blue - red > 0.10 = the straight back block (mid sky-reflecting blue-grey
@@ -1084,7 +1103,7 @@ vec3 skin(int s, int profile, vec3 col, float u, float h, float top, out vec3 gl
 			if (lights_on > 0.001) {
 				vec3 wash = srgb_to_linear(vec3(0.62, 0.66, 0.74)) * mix(0.62, 0.3, seam) * lights_on;
 				float slit = float(all(bvec4(gx > 0.3, gx < 0.62, gy > 0.35, gy < 0.62)));
-				float on = float(hash12(vec2(floor(u / 3.4), floor(h / fh)) + 7.7) < 0.12 * HOUR_SHARE.x * lights_on);
+				float on = float(hash12(vec2(floor(u / 3.4), floor(h / fh)) + 7.7) < 0.12 * home_hours * lights_on);
 				glow = mix(wash, WARM_PALE * 0.9, slit * on);
 			}
 			return tile;
@@ -1106,7 +1125,7 @@ vec3 skin(int s, int profile, vec3 col, float u, float h, float top, out vec3 gl
 			glow = srgb_to_linear(vec3(0.6, 0.68, 0.82)) * mix(0.6, 0.3, seam) * lights_on * (1.0 - reveal);
 			if (window > 0.0) {
 				vec2 cell = vec2(floor(u / 3.1), lvl);
-				float on = float(hash12(cell + 5.3) < 0.3 * HOUR_SHARE.x * lights_on);
+				float on = float(hash12(cell + 5.3) < 0.3 * home_hours * lights_on);
 				glow = WARM_PALE * (0.8 + 0.3 * hash12(cell + 1.1)) * on;
 				glass = mix(glass, c * 0.3, on);
 			}
@@ -1133,7 +1152,7 @@ vec3 skin(int s, int profile, vec3 col, float u, float h, float top, out vec3 gl
 		float rim = float(all(bvec3(abs(wx - 0.5) < 0.345, wy > 0.27, wy < 0.805)));
 		vec3 glass = mix(srgb_to_linear(vec3(0.16, 0.19, 0.23)), sky * 0.5, refl) * mix(0.35, 1.0, daylight);
 		if (all(bvec2(lights_on > 0.001, win > 0.0))) {
-			float on = float(hash12(vec2(floor(u / 3.2), lvl) + 2.9) < 0.42 * HOUR_SHARE.x * lights_on);
+			float on = float(hash12(vec2(floor(u / 3.2), lvl) + 2.9) < 0.42 * home_hours * lights_on);
 			glow = WARM_PALE * 0.95 * on;
 			glass = mix(glass, c * 0.3, on);
 		}
@@ -1157,7 +1176,7 @@ vec3 skin(int s, int profile, vec3 col, float u, float h, float top, out vec3 gl
 		vec3 glass = mix(srgb_to_linear(vec3(0.17, 0.19, 0.22)), sky * 0.4, 0.3) * mix(0.35, 1.0, daylight);
 		if (all(bvec2(lights_on > 0.001, max(pier, max(rail, cap)) == 0.0))) {
 			float rank = hash12(vec2(bay, lvl) + mix(8.3, 4.1, win));
-			float on = float(rank < mix(0.1, 0.45, win) * HOUR_SHARE.x * lights_on);
+			float on = float(rank < mix(0.1, 0.45, win) * home_hours * lights_on);
 			glow = mix(WARM * 0.5, WARM_PALE * 0.9, win) * on;
 			glass = mix(glass, glass * 0.3, on);
 		}
@@ -1230,7 +1249,7 @@ vec3 skin(int s, int profile, vec3 col, float u, float h, float top, out vec3 gl
 		float top_late = step(top - 6.0, h) * 0.12;
 		float fl_h = hash12(vec2(flat_id, lvl) + 3.7);
 		float any_glass = clamp(w_glass + p_glass, 0.0, 1.0) * (1.0 - is_grd) * (1.0 - is_att_sh) * (1.0 - is_att_top);
-		float n_lit = any_glass * step(0.001, lights_on) * step(fl_h, (0.36 + top_late) * HOUR_SHARE.x * lights_on);
+		float n_lit = any_glass * step(0.001, lights_on) * step(fl_h, (0.36 + top_late) * home_hours * lights_on);
 		vec3 rm_col = mix(WARM, WARM_PALE, hash12(vec2(flat_id, lvl) + 9.1));
 		glow = rm_col * 0.88 * n_lit;
 		return mix(fc, fc * 0.35, n_lit);
@@ -1254,7 +1273,7 @@ vec3 skin(int s, int profile, vec3 col, float u, float h, float top, out vec3 gl
 		vec3 key = mix(srgb_to_linear(vec3(0.07, 0.075, 0.085)), sky * 0.3, refl) * mix(0.35, 1.0, daylight);
 		float on = 0.0;
 		if (all(bvec3(night > 0.0, black > 0.0, max(joint, max(cap, lobby)) == 0.0))) {
-			on = float(hash12(vec2(floor(u / kw), lvl) + 6.7) < 0.4 * HOUR_SHARE.x * lights_on);
+			on = float(hash12(vec2(floor(u / kw), lvl) + 6.7) < 0.4 * home_hours * lights_on);
 		}
 		glow = WARM_PALE * mix(0.9 * on, 0.8 * night, lobby);
 		vec3 face = mix(plaster, plaster * 0.86, seam);
@@ -1304,6 +1323,15 @@ vec3 skin(int s, int profile, vec3 col, float u, float h, float top, out vec3 gl
 	float seed = 0.0;
 	float phase = top;
 	float hours = mix(mix(HOUR_SHARE.y, HOUR_SHARE.x, float(s == S_GRID)), HOUR_SHARE.z, float(s == S_EASTWALL));
+	// JM Tower's podium is below the 7 m shaft datum. Rooms occupy floors 18–27.
+	float jm_floor = floor((h - 7.0) / 3.3) + 2.0;
+	float jm_hotel = step(18.0, jm_floor) * (1.0 - step(28.0, jm_floor));
+	float jm_hours = mix(HOUR_SHARE.y, sqrt(HOUR_SHARE.x), jm_hotel);
+	float use_hours = dot(HOUR_SHARE.xyz, vec3(float(use == GLASS_USE_FLAT), float(use == GLASS_USE_OFFICE), float(use == GLASS_USE_RETAIL)));
+	use_hours += sqrt(HOUR_SHARE.x) * float(use == GLASS_USE_HOTEL);
+	use_hours += HOUR_SHARE.z * HOUR_SHARE.x * float(use == GLASS_USE_LOBBY);
+	use_hours += jm_hours * float(use == GLASS_USE_MIXED);
+	hours = mix(hours, use_hours, float(use != 0));
 	if (profile > 0) {
 		vec4 module = GLASS_MODULE[profile];
 		vec2 bars = GLASS_FRAME[profile];
@@ -1315,9 +1343,6 @@ vec3 skin(int s, int profile, vec3 col, float u, float h, float top, out vec3 gl
 		// The navy walls have darker spandrels. Keep the existing glass and frame tints.
 		float dark_spandrel = in_spandrel * (1.0 - slab) * float(GLASS_FAMILY[profile] == GLASS_FAMILY_NAVY);
 		frame_col = mix(frame_col, c * 0.65, dark_spandrel);
-		int room_use = GLASS_USE[profile];
-		float homes = float(any(bvec2(room_use == GLASS_USE_FLAT, room_use == GLASS_USE_HOTEL)));
-		hours = dot(HOUR_SHARE.xyz, vec3(homes, float(room_use == GLASS_USE_OFFICE), float(room_use == GLASS_USE_RETAIL)));
 		seed = GLASS_SITE[profile].w;
 		phase = seed;
 	}
@@ -1340,9 +1365,10 @@ vec3 skin(int s, int profile, vec3 col, float u, float h, float top, out vec3 gl
 	}
 	if (h < 4.5) {
 		// The lobby: tall clear glass, lit warm at night.
-		if (lights_on > 0.001) {
-			glow = WARM_PALE * 0.9;
-			return c * 0.5;
+		if (all(bvec2(lights_on > 0.001, use != GLASS_USE_SERVICE))) {
+			float lobby_hours = mix(1.0, clamp(use_hours, 0.0, 1.0), float(any(bvec2(use == GLASS_USE_LOBBY, use == GLASS_USE_RETAIL))));
+			glow = WARM_PALE * 0.9 * lobby_hours;
+			return mix(c, c * 0.5, lobby_hours);
 		}
 		return mix(c, srgb_to_linear(vec3(0.2, 0.24, 0.28)), 0.5);
 	}
@@ -1424,20 +1450,22 @@ vec3 court_grid(vec3 plaster, vec2 uv, float top, out vec3 glow) {
 
 // Glass with mullions every `sp` metres and a transom band every `fh`; `lit` is the
 // share of the bays glowing at night, and `sky_mix` the strength of the sky reflection.
-vec3 glass_wall(vec3 col, float u, float h, float top, float sp, float fh, float lit, float sky_mix, out vec3 glow) {
+vec3 glass_wall(vec3 col, float u, float h, float top, vec4 module, vec2 bars, float lit, float sky_mix, out vec3 glow) {
 	glow = vec3(0.0);
 	vec3 sky = srgb_to_linear(sky_colour);
 	vec3 deep = srgb_to_linear(vec3(0.16, 0.24, 0.33)) * mix(0.35, 1.0, daylight);
 	float refl = clamp(h / max(top, 1.0), 0.0, 1.0) * 0.5 + 0.25 * value_noise(vec2(u * 0.05, h * 0.03));
 	vec3 c = mix(col * mix(0.35, 0.75, daylight), mix(deep, sky, refl), sky_mix);
+	float sp = module.x;
+	float floor_y = (h - module.z) / module.y;
 	float mullion = abs(fract(u / sp) - 0.5) * sp;
-	if (any(bvec2(mullion > sp * 0.5 - 0.12, fract(h / fh) < 0.05))) {
+	if (any(bvec2(mullion > sp * 0.5 - bars.x, fract(floor_y) * module.y < bars.y))) {
 		return c * 0.6 + srgb_to_linear(vec3(0.75, 0.77, 0.8)) * 0.25 * daylight;
 	}
 	if (all(bvec2(lights_on > 0.001, h > 0.6))) {
-		float level = floor(h / fh);
+		float level = floor(floor_y);
 		float b = hash12(vec2(floor(u / (sp * 3.0)), level) + 41.0);
-		if (b < lit * HOUR_SHARE.y * lights_on) {
+		if (b < lit * lights_on) {
 			glow = mix(COOL, WARM_PALE, step(0.6, hash12(vec2(level, 7.0)))) * 1.05;
 			c *= 0.45;
 		}
@@ -1715,9 +1743,24 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		float is_pavilion = float(pavilion);
 		float spacing = mix(1.5, 1.6, is_pavilion);
 		float storey = mix(4.0, 4.2, is_pavilion);
-		float lit = mix(0.34, 0.0, is_pavilion);
+		vec4 module = vec4(spacing, storey, 0.0, 0.0);
+		vec2 bars = vec2(0.12, storey * 0.05);
+		float hours = HOUR_SHARE.y;
+		if (profile > 0) {
+			// At LIM the owner's listed level +20 is about 70 m. Keep the grid in
+			// phase across that floor, and darken the service belt at the top.
+			float hotel_floor = GLASS_MODULE[GLASS_LIM_OFFICES].z + 15.0 * GLASS_MODULE[GLASS_LIM_OFFICES].y;
+			bool lim = profile == GLASS_LIM_OFFICES;
+			int room_id = all(bvec2(lim, uv.y >= hotel_floor)) ? GLASS_LIM_HOTEL : profile;
+			module = GLASS_MODULE[room_id];
+			bars = GLASS_FRAME[room_id];
+			int use = GLASS_USE[room_id];
+			hours = HOUR_SHARE.y * float(use == GLASS_USE_OFFICE) + sqrt(HOUR_SHARE.x) * float(use == GLASS_USE_HOTEL);
+			hours *= 1.0 - float(all(bvec2(lim, uv.y >= top - 7.0)));
+		}
+		float lit = mix(0.34, 0.0, is_pavilion) * hours;
 		float sky_mix = mix(0.34, 0.62, is_pavilion);
-		vec3 c = glass_wall(col, uv.x, uv.y, top, spacing, storey, lit, sky_mix, glow);
+		vec3 c = glass_wall(col, uv.x, uv.y, top, module, bars, lit, sky_mix, glow);
 		if (all(bvec2(pavilion, all(bvec4(lights_on > 0.001, fract(uv.x / 1.6) > 0.1, fract(uv.x / 1.6) < 0.9, fract(uv.y / 4.2) > 0.06))))) {
 			// param 0: warm (the Rotunda), 0.5: cool white (Varso's crown), 0.375: the neon club's
 			// pink (SOWA CLUB's glass box, landmarks.gd SOWA_LIT).
@@ -1761,7 +1804,7 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		if (!wall) {
 			return col * (0.94 + 0.08 * value_noise(wp.xz * 1.7));
 		}
-		return skin(int(param * 16.0 + 0.5), profile, col, uv.x, uv.y, top, glow, cut);
+		return skin(int(param * 16.0), int(fract(param * 16.0) * 8.0), profile, col, uv.x, uv.y, top, glow, cut);
 	} else if (mode == M_LAMP) {
 		// Night-only tubes/letters (0.125), projected lines (0.140625) and a soft pool (0.1875).
 		if (all(bvec2(param > 0.10, param < 0.20))) {
@@ -2026,8 +2069,10 @@ void fragment() {
 				int pilot_skin = GLASS_PILOT_SKIN[id];
 				if (pilot_skin >= 0) {
 					mode = M_SKIN;
-					param = float(pilot_skin) / 16.0;
+					param = float(pilot_skin * 8 + GLASS_USE[id]) / 128.0;
 					profile = glass_mode > 0 ? id : 0;
+				} else {
+					profile = id * int(pilot_skin == -2);
 				}
 			}
 		}

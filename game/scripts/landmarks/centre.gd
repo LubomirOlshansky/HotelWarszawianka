@@ -1894,8 +1894,8 @@ const SKY_GLASS := Color("#548294")
 func _tarasy_skylight(poly: PackedVector2Array, y0: float, g: float) -> void:
 	var none := Color(0, 0, 0, 0)
 	var c := _centre(poly)
-	var clad := M_SKIN + float(S_PUNCHED) / 16.0
-	var belt := M_SKIN + float(S_RIBBON) / 16.0
+	var clad := skin_use(S_PUNCHED, Use.OFFICE)
+	var belt := skin_use(S_RIBBON, Use.OFFICE)
 	# Foot: dark lobby glass between the piers, a canopy slab at 5 m.
 	var foot := _largest(Geometry2D.offset_polygon(poly, -1.0, Geometry2D.JOIN_MITER))
 	if foot.size() < 3:
@@ -6776,7 +6776,7 @@ func _build_central_point(site: Dictionary) -> void:
 		var h: float = part["h"]
 		if h > 60.0:
 			_prism(ring, _g + CENTRAL_POINT_PODIUM, _g + CENTRAL_POINT_DECK, CENTRAL_POINT_BLUE, CENTRAL_POINT_ROOF,
-					M_SKIN + float(S_FINS) / 16.0)
+					skin_use(S_FINS, Use.OFFICE))
 			# The dark screen continues the shaft's exterior plane to the architectural top.
 			_parapet(ring, _g + CENTRAL_POINT_DECK, 86.0 - CENTRAL_POINT_DECK, CENTRAL_POINT_GRILLE)
 			_central_point_shaft(ring)
@@ -6958,13 +6958,13 @@ const CENTRAL_POINT_LIGHT := Color("#f5dfbd")
 
 
 func _central_point_shaft(ring: PackedVector2Array) -> void:
+	kit_use(Use.SERVICE)
 	for i in ring.size():
 		var b := ring[(i + 1) % ring.size()]
 		var width := ring[i].distance_to(b)
 		if width < 3.0:
 			continue
 		kit_front_out(ring[i], b, _out(ring, ring[i], b))
-		kit_night("office_rows")
 		kit_curtain(0.1, width - 0.1, _g + 81.62, _g + 85.86, 2.15, 2.2,
 				CENTRAL_POINT_BLUE.darkened(0.27), CENTRAL_POINT_GRILLE, CENTRAL_POINT_SILVER.darkened(0.46))
 		kit_face(0.13)
@@ -7002,6 +7002,7 @@ func _central_point_podium_face(a: Vector2, b: Vector2, ring: PackedVector2Array
 
 
 func _central_point_ground(ring: PackedVector2Array) -> void:
+	kit_use(Use.RETAIL)
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
@@ -7010,7 +7011,6 @@ func _central_point_ground(ring: PackedVector2Array) -> void:
 		if width < 2.9 or out.y < -0.6:
 			continue
 		kit_front_out(a, b, out)
-		kit_night("office_rows")
 		var count := maxi(1, roundi(width / 3.8))
 		var step := width / float(count)
 		for j in count:
