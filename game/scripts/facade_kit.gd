@@ -2296,6 +2296,35 @@ func kit_loggia(u: float, y: float, h: float, hw: float, kind: Rail, rail: Color
 	_kquad(u - hw, u + hw, y + 0.94, y + 1.0, f + 0.13, PAL_ALUMINIUM if kind == Rail.GLASS else body.lightened(0.18))
 
 
+## A warm-lined recessed loggia at u on the storey whose floor is at y (absolute), 2 * `hw` wide
+## and `h` tall: a recess backing in `lining` with a shaded top soffit, floor-to-ceiling glazing in
+## a `frame` split into `panes` leaves (lit by flat after `kit_flat`), and a flush 1.02 m
+## balustrade (`GLASS`, `SOLID` or `SCREEN`) with its top rail. 12 triangles + 2 per mullion
+## (`panes - 1`); flat layers 2.5 cm apart, never cut into the wall (19. Dzielnica, 2026-12-20).
+func kit_framed_loggia(u: float, y: float, h: float, hw: float, lining: Color, frame: Color,
+		rail: Color, glass := PAL_GLASS_DARK, panes := 2, kind := Rail.GLASS, lights := true) -> void:
+	var f := _face
+	var soffit_h := clampf(h * 0.16, 0.24, 0.42)
+	var win_top := y + h - soffit_h
+	var win_hw := maxf(hw - clampf(hw * 0.16, 0.16, 0.34), hw * 0.65)
+	var frame_t := 0.07
+	_kquad(u - hw, u + hw, y, y + h, f + 0.03, lining)
+	_kquad(u - hw, u + hw, win_top, y + h, f + 0.055, lining.darkened(0.32))
+	_kquad(u - win_hw, u + win_hw, y + 0.04, win_top, f + 0.055, frame)
+	var pane := _lit_flat(u, y) if lights else pack_pane(1, 0.99, 0.5)
+	var g_hw := maxf(win_hw - frame_t, 0.15)
+	_kquad(u - g_hw, u + g_hw, y + 0.04 + frame_t, win_top - frame_t, f + 0.08, glass, pane)
+	var n := maxi(panes, 1)
+	for k in range(1, n):
+		var mu := lerpf(u - g_hw, u + g_hw, float(k) / float(n))
+		_kquad(mu - 0.03, mu + 0.03, y + 0.04 + frame_t, win_top - frame_t, f + 0.105, frame)
+	var rail_h := minf(1.02, h * 0.44)
+	var body := rail.lerp(Color.WHITE, 0.22) if kind == Rail.GLASS else (rail.lerp(lining, 0.35) if kind == Rail.SCREEN else rail)
+	_kquad(u - hw, u + hw, y, y + rail_h, f + 0.13, body)
+	var top_col := PAL_ALUMINIUM if kind == Rail.GLASS else body.lightened(0.18)
+	_kquad(u - hw, u + hw, y + rail_h - 0.07, y + rail_h, f + 0.155, top_col)
+
+
 # --- lean parts II (2026-11-28): Warsaw's building types in flat layers --------------------------
 # The tenement, the socialist-realist block, the PRL panel block, the curtain-wall office, the
 # shop floor and the roof each get the few parts that say which they are, by the rules of the
@@ -3187,11 +3216,12 @@ func kit_sampler() -> void:
 	for k in cols.size():
 		kit_casement(cols[k], g + 1.2, 1.7, 0.8, PAL_DARK_STEEL, glass, styles[k], true, PAL_GREY_STONE)
 	kit_casements(cols, floors, 1.5, 0.75, PAL_WHITE_STONE, glass, Bars.CROSS, true, Color(0, 0, 0, 0),
-			[Vector2i(0, 1), Vector2i(0, 2), Vector2i(7, 1), Vector2i(7, 2), Vector2i(3, 3), Vector2i(4, 3)])
+			[Vector2i(0, 1), Vector2i(0, 2), Vector2i(3, 1), Vector2i(7, 1), Vector2i(7, 2), Vector2i(3, 3), Vector2i(4, 3)])
 	kit_loggia(cols[0], g + 6.5, 2.5, 1.5, Rail.SOLID, PAL_OCHRE, plaster, glass)
 	kit_loggia(cols[0], g + 9.4, 2.5, 1.5, Rail.GLASS, PAL_GLASS_PALE, plaster, glass)
 	kit_loggia(cols[7], g + 6.5, 2.5, 1.5, Rail.SCREEN, PAL_IRON, plaster, glass)
 	kit_loggia(cols[7], g + 9.4, 2.5, 1.5, Rail.SOLID, PAL_SIGNAL_RED, plaster, glass)
+	kit_framed_loggia(cols[3], g + 6.5, 2.5, 1.4, PAL_SANDSTONE, PAL_OAK, PAL_GLASS_PALE, glass, 2)
 	kit_balcony_run(cols[3] - 1.4, cols[4] + 1.4, g + 12.3, Rail.GLASS, PAL_GLASS_PALE, PAL_PALE_CONCRETE, 1.2, plaster)
 	kit_balcony_run(cols[1] - 1.0, cols[2] + 1.0, g + 9.4, Rail.SCREEN, PAL_IRON, PAL_PALE_CONCRETE, 1.0, plaster)
 	kit_balcony_run(cols[5] - 1.0, cols[6] + 1.0, g + 6.5, Rail.SOLID, PAL_CREAM_STONE, PAL_PALE_CONCRETE, 1.0, plaster)

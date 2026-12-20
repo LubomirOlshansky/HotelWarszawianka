@@ -2019,6 +2019,18 @@ const NOHO_CAR_COLS := ["#e9ebed", "#2b2d31", "#8e9499", "#3b5f8f", "#a33a32", "
 const D19_ESTATE := [Vector2(-3082.0, 775.0), Vector2(-2995.0, 770.0), Vector2(-2870.0, 714.0), Vector2(-2805.0, 690.0),
 		Vector2(-2790.0, 705.0), Vector2(-2770.0, 760.0), Vector2(-2745.0, 800.0), Vector2(-2752.0, 840.0),
 		Vector2(-2880.0, 882.0), Vector2(-3000.0, 915.0), Vector2(-3045.0, 905.0), Vector2(-3045.0, 830.0), Vector2(-3085.0, 815.0)]
+## Kolejowa 43 (spec kolejowa43.md): southern wing of 19. Dzielnica (OSM parts 11992 and 12863).
+const K43_ZONE := [Vector2(-2980.4, 925.2), Vector2(-2936.3, 909.5), Vector2(-2942.2, 893.2), Vector2(-2990.5, 910.4)]
+const K43_ORIGIN := Vector2(-2980.0, 924.4)
+const K43_AXIS := Vector2(0.9419, -0.3359)
+## Colours sampled from Street View UM8SUyhcWyXsxlCE0cUgzQ_h301.jpg and 5o4lZ4wEpQunFAyl4-Up2w_h003.jpg.
+const K43_STONE := Color("#dfdcd2")
+const K43_LINING := Color("#b58c62")
+const K43_FRAME := Color("#8f7354")
+const K43_RAIL := Color("#829994")
+const K43_GLASS := Color("#34444a")
+const K43_TERRACE := Color("#6b6258")
+const K43_GREEN_SIGN := Color("#3c6e54")
 ## The dark grid look: blocks whose middle lies east of this x and south of this z (the east green).
 const D19_GRID_FROM := Vector2(-2880.0, 735.0)
 const D19_CREAM := Color("#dfcdb0")
@@ -2073,6 +2085,8 @@ func _find_dzielnica19() -> void:
 	# The laser scan's self-sown trees on the cleared plot stay out of the yard and the frames.
 	for r: PackedVector2Array in [plot, strip]:
 		tree_free.append([r, 0.0, _box_of([r])])
+	var k43_zone := PackedVector2Array(K43_ZONE)
+	var k43_box := _box_of([k43_zone])
 	for spec: Array in [["d19", D19_ESTATE], ["asbud", ASBUD_ZONE]]:
 		var zone := PackedVector2Array(spec[1])
 		var parts: Array = []
@@ -2081,6 +2095,8 @@ func _find_dzielnica19() -> void:
 			if q.size() < 3:
 				continue
 			var c := _centre(q)
+			if spec[0] == "d19" and k43_box.has_point(c) and Geometry2D.is_point_in_polygon(c, k43_zone):
+				continue
 			if not _box_of([zone]).has_point(c) or not Geometry2D.is_point_in_polygon(c, zone):
 				continue
 			parts.append([q, float(bld["h"]), float(bld["mh"]), str(bld["kind"])])
@@ -2089,6 +2105,231 @@ func _find_dzielnica19() -> void:
 		_add_site(spec[0], [zone])
 		if not sites.is_empty() and sites[-1]["key"] == spec[0]:
 			sites[-1]["parts"] = parts
+
+
+func _find_kolejowa43() -> void:
+	_add_site("kolejowa43", [PackedVector2Array(K43_ZONE)])
+
+
+## Kolejowa 43 (spec kolejowa43.md): 8-storey southern wing of 19. Dzielnica (pilot house).
+## Recessed ground retail base (proud of estate podium 11995), 7 upper loggia floors with staggered
+## double-wide bays, Floor-7 open terrace notch, raised west attic parapet (cap 12863), blank
+## panelled east wall, and plain north courtyard panes.
+func _build_kolejowa43(_site: Dictionary) -> void:
+	_o = K43_ORIGIN
+	_a = K43_AXIS.normalized()
+	_b = Vector2(-_a.y, _a.x)
+	_mode = M_STONE
+	# Outer trapezoid offset +0.12 m on S, E and N to clear shared d19 podium 11995 cleanly.
+	var outer := kit_ccw(_lpoly([[0.0, 0.12], [45.67, 0.12], [45.67, -16.28], [-4.44, -16.28]]))
+	_g = _ground_under(outer)
+	var g := _g
+	var y_shop := g + 4.35
+	var y_fl6 := g + 22.48
+	var y_deck := g + 25.56
+	var y_east_top := g + 26.20
+	var y_west_top := g + 27.40
+	# Ground floor core matching Street View and clearing podium 11995 (+0.12 m to +0.75 m proud):
+	#   - East 6 bays (u = 26.35..45.67): deep cantilevered arcade (shop wall at v = -2.40)
+	#   - West-central (u = 3.20..26.35): flush piers at v = +0.08 with 2 recessed lobby niches
+	#   - SW corner & SW face: cantilevered arcade (recessed 2.30 m parallel to SW edge)
+	var core := kit_ccw(_lpoly([
+		[2.50, 0.08], [13.80, 0.08], [13.80, -1.45], [15.80, -1.45], [15.80, 0.08],
+		[20.10, 0.08], [20.10, -1.05], [22.20, -1.05], [22.20, 0.08], [26.35, 0.08],
+		[26.35, -2.40], [45.67, -2.40], [45.67, -16.28], [-1.94, -16.28],
+	]))
+	_prism(core, g - 0.4, y_shop, K43_STONE.darkened(0.06), Color.TRANSPARENT, M_STONE)
+	# Overhang soffits at y_shop closing the cantilevered east arcade, SW arcade, and lobby niches.
+	_soffit(kit_ccw(_lpoly([[26.35, 0.12], [45.67, 0.12], [45.67, -2.40], [26.35, -2.40]])),
+			y_shop, K43_STONE.darkened(0.22))
+	_soffit(kit_ccw(_lpoly([[0.0, 0.12], [2.50, 0.12], [-1.94, -16.28], [-4.44, -16.28]])),
+			y_shop, K43_STONE.darkened(0.22))
+	_soffit(kit_ccw(_lpoly([[13.80, 0.12], [15.80, 0.12], [15.80, -1.45], [13.80, -1.45]])),
+			y_shop, K43_STONE.darkened(0.22))
+	_soffit(kit_ccw(_lpoly([[20.10, 0.12], [22.20, 0.12], [22.20, -1.05], [20.10, -1.05]])),
+			y_shop, K43_STONE.darkened(0.22))
+	# Floors 1..6 full trapezoid, plus Floor-7 terrace deck in the central 2-bay notch.
+	_prism(outer, y_shop, y_fl6, K43_STONE, Color.TRANSPARENT, M_STONE)
+	var notch_deck := kit_ccw(_lpoly([[19.96, 0.12], [26.35, 0.12], [26.35, -3.50], [19.96, -3.50]]))
+	_cap(notch_deck, y_fl6, K43_TERRACE)
+	# Floor 7 notched polygon (steps back 3.62 m at u = 19.96..26.35).
+	var fl7 := kit_ccw(_lpoly([[0.0, 0.12], [19.96, 0.12], [19.96, -3.50], [26.35, -3.50],
+			[26.35, 0.12], [45.67, 0.12], [45.67, -16.28], [-4.44, -16.28]]))
+	_prism(fl7, y_fl6, y_deck, K43_STONE, Color.TRANSPARENT, M_STONE)
+	# West roof deck (dark membrane) and raised stone parapet (cap 12863: 25.56..27.40 m).
+	var west_outer := kit_ccw(_lpoly([[0.0, 0.12], [19.96, 0.12], [19.96, -16.28], [-4.44, -16.28]]))
+	var west_inner := kit_ccw(_lpoly([[0.42, -0.43], [19.41, -0.43], [19.41, -15.73], [-3.72, -15.73]]))
+	_cap(west_inner, y_deck, PAL_ROOF_GREY)
+	_prism(west_outer, y_deck, y_west_top, K43_STONE, Color.TRANSPARENT, M_STONE)
+	for i in west_inner.size():
+		var a := west_inner[i]
+		var b := west_inner[(i + 1) % west_inner.size()]
+		_wall(a, b, y_deck, y_west_top, -_out(west_inner, a, b), K43_STONE.darkened(0.24))
+	_strip(west_inner, west_outer, y_west_top, PAL_PALE_CONCRETE)
+	# East roof deck and lower parapet (25.56..26.20 m), meeting the west dividing parapet cleanly.
+	var east_outer := kit_ccw(_lpoly([[19.99, -3.50], [26.35, -3.50], [26.35, 0.12],
+			[45.67, 0.12], [45.67, -16.28], [19.99, -16.28]]))
+	var east_inner := kit_ccw(_lpoly([[19.99, -3.95], [26.80, -3.95], [26.80, -0.33],
+			[45.22, -0.33], [45.22, -15.83], [19.99, -15.83]]))
+	_cap(east_inner, y_deck, PAL_ROOF_GRAVEL)
+	for i in east_outer.size():
+		var j := (i + 1) % east_outer.size()
+		var a := east_outer[i]
+		var b := east_outer[j]
+		if absf(_local(a).x - 19.99) < 0.05 and absf(_local(b).x - 19.99) < 0.05:
+			continue
+		_wall(a, b, y_deck, y_east_top, _out(east_outer, a, b), K43_STONE)
+		_wall(east_inner[i], east_inner[j], y_deck, y_east_top, -_out(east_inner, east_inner[i], east_inner[j]),
+				K43_STONE.darkened(0.24))
+		var ia := east_inner[i]
+		var ib := east_inner[j]
+		_quad(Vector3(ia.x, y_east_top, ia.y), Vector3(ib.x, y_east_top, ib.y),
+				Vector3(b.x, y_east_top, b.y), Vector3(a.x, y_east_top, a.y), Vector3.UP, PAL_PALE_CONCRETE)
+	# Roof plant enclosures counted on kolejowa43_top.png.
+	_lbox(7.2, -8.6, 3.2, 1.8, y_deck, y_deck + 1.7, PAL_GREY_STONE, M_STONE, PAL_ROOF_DARK)
+	_lbox(14.2, -10.0, 2.0, 1.5, y_deck, y_deck + 1.4, PAL_GREY_STONE, M_STONE, PAL_ROOF_DARK)
+	_lbox(1.8, -11.4, 1.5, 1.1, y_deck, y_deck + 1.1, PAL_GREY_STONE, M_STONE, PAL_ROOF_PALE)
+	_lbox(29.0, -10.4, 4.2, 2.1, y_deck, y_deck + 1.8, PAL_GREY_STONE, M_STONE, PAL_ROOF_DARK)
+	_lbox(38.0, -10.6, 1.2, 0.9, y_deck, y_deck + 1.0, PAL_GREY_STONE, M_STONE, PAL_ROOF_PALE)
+	_lbox(41.8, -12.4, 1.1, 0.8, y_deck, y_deck + 0.9, PAL_GREY_STONE, M_STONE, PAL_ROOF_PALE)
+	_collide(outer)
+	_k43_south_front(g, y_shop, y_fl6)
+	_k43_west_front(g, y_shop)
+	_k43_east_and_north(g, y_shop, y_east_top)
+	_mode = M_STONE
+
+
+## South frontage on ul. Kolejowa: 14 modules of staggered warm-lined loggias over recessed shops
+## (flush piers on west-central bays with two lobby niches, deep cantilevered arcade on east 6 bays).
+func _k43_south_front(g: float, y_shop: float, y_fl6: float) -> void:
+	_o = K43_ORIGIN
+	_a = K43_AXIS.normalized()
+	_b = Vector2(-_a.y, _a.x)
+	var p_sw := _w(0.0, 0.12)
+	var p_se := _w(45.67, 0.12)
+	kit_front_out(p_sw, p_se, _b)
+	kit_night("flats_warm", 27.4)
+	kit_flat(6.4, true)  # Profile: flats_warm
+	var mods := kit_rhythm(0.45, 45.22, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+	var merges := [[4, 12], [8], [3, 10], [12], [4], [6, 12], [3]]
+	for fl in 7:
+		var y := y_shop + fl * 3.02 + 0.05
+		var row_merges: Array = merges[fl]
+		var m := 0
+		while m < 14:
+			if fl == 6 and (m == 6 or m == 7):
+				m += 1
+				continue
+			if m in row_merges:
+				var cu := (mods[m] + mods[m + 1]) * 0.5
+				kit_framed_loggia(cu, y, 2.48, 2.86, K43_LINING, K43_FRAME, K43_RAIL, K43_GLASS, 4)
+				m += 2
+			else:
+				kit_framed_loggia(mods[m], y, 2.48, 1.27, K43_LINING, K43_FRAME, K43_RAIL, K43_GLASS, 2)
+				m += 1
+	# Floor-7 middle terrace notch: flush glass rail at v = 0 and recessed glazed doors at v = -3.62.
+	var rail_body := K43_RAIL.lerp(Color.WHITE, 0.22)
+	_kquad(20.02, 26.29, y_fl6, y_fl6 + 1.05, -0.04, rail_body)
+	_kquad(20.02, 26.29, y_fl6 + 0.98, y_fl6 + 1.05, -0.01, PAL_ALUMINIUM)
+	kit_face(-3.62)
+	kit_casement(21.55, y_fl6 + 0.08, 2.40, 0.96, K43_FRAME, K43_GLASS, Bars.MULLION, false)
+	kit_casement(24.75, y_fl6 + 0.08, 2.40, 0.96, K43_FRAME, K43_GLASS, Bars.MULLION, false)
+	# Ground floor west-central flush bays (u = 3.20..26.35, wall at local v = -0.04 = world v +0.08).
+	kit_face(-0.04)
+	kit_pier_slots([3.52, 6.84, 10.04, 13.45, 16.15, 19.75, 22.55, 26.05], g - 0.3, y_shop, 0.52, 0.14, K43_STONE, false)
+	for m: int in [1, 2, 3, 5, 7]:
+		var lit: bool = m in [1, 3, 5]
+		var door: bool = m in [2, 5]
+		kit_display_window(mods[m], g + 0.05, y_shop - 0.45, 1.16, PAL_DARK_STEEL, K43_GLASS, lit, door)
+	# Parody salon fascia on west bay 1 (5o4lZ4w...h003.jpg).
+	_kquad(mods[1] - 1.16, mods[1] + 1.16, y_shop - 1.05, y_shop - 0.50, 0.06, PAL_DARK_GRANITE)
+	kit_face(0.10)
+	kit_letters("STRZYŻ", mods[1], y_shop - 0.92, 0.30, Color("#f2efe6"), M_LAMP)
+	# Two recessed residential entrance lobbies (u = 13.8..15.8 at v = -1.57, u = 20.1..22.2 at v = -1.17).
+	kit_face(-1.57)
+	kit_lobby(14.0, 15.6, 3.65, Color("#d4b483"), false)
+	kit_face(-1.17)
+	kit_lobby(20.3, 22.0, 3.65, Color("#d4b483"), false)
+	# East 6-bay cantilevered shop arcade (u = 26.35..45.67, recessed shop wall at local v = -2.52).
+	kit_face(-2.52)
+	kit_pier_slots([28.88, 32.08, 35.28, 38.48, 41.68], g - 0.3, y_shop, 0.48, 0.38, K43_STONE.darkened(0.04), false)
+	for m in range(8, 14):
+		var lit := m in [8, 10, 12, 13]
+		var door := m in [9, 11, 13]
+		kit_display_window(mods[m], g + 0.05, y_shop - 0.45, 1.16, PAL_DARK_STEEL, K43_GLASS, lit, door)
+	# Parody green veterinary sign in east arcade bay 12 (visible below soffit, UM8SUyhc...h301.jpg).
+	_kquad(mods[12] - 1.16, mods[12] + 1.16, y_shop - 1.32, y_shop - 0.78, -2.42, K43_GREEN_SIGN)
+	kit_face(-2.38)
+	kit_letters("KOTERYNARZ", mods[12], y_shop - 1.18, 0.24, Color("#f2efe6"), M_LAMP)
+	kit_face(0.0)
+
+
+## Angled SW face (16.99 m): 5 staggered loggia modules x 7 floors over cantilevered ground arcade.
+func _k43_west_front(g: float, y_shop: float) -> void:
+	_o = K43_ORIGIN
+	_a = K43_AXIS.normalized()
+	_b = Vector2(-_a.y, _a.x)
+	var p_nw := _w(-4.44, -16.28)
+	var p_sw := _w(0.0, 0.12)
+	# Explicit outward WSW normal (avoids kit_ccw vertex reversal flipping _out inward).
+	var sw_out := (-16.40 * _a + 4.44 * _b).normalized()
+	var fw := kit_front_out(p_nw, p_sw, sw_out)
+	kit_night("flats_warm", 27.4)
+	kit_flat(6.4, true)  # Profile: flats_warm
+	var wmods := kit_rhythm(0.45, fw - 0.45, [1, 1, 1, 1, 1])
+	var wmerges := [[], [1], [], [2], [], [1], []]
+	for fl in 7:
+		var y := y_shop + fl * 3.02 + 0.05
+		var row_merges: Array = wmerges[fl]
+		var m := 0
+		while m < 5:
+			if m in row_merges:
+				var cu := (wmods[m] + wmods[m + 1]) * 0.5
+				kit_framed_loggia(cu, y, 2.48, 2.86, K43_LINING, K43_FRAME, K43_RAIL, K43_GLASS, 4)
+				m += 2
+			else:
+				kit_framed_loggia(wmods[m], y, 2.48, 1.24, K43_LINING, K43_FRAME, K43_RAIL, K43_GLASS, 2)
+				m += 1
+	# Cantilevered SW shop arcade (shop wall recessed 2.41 m parallel to SW face).
+	var recess := 2.41
+	kit_face(-recess)
+	var sw_shops := kit_rhythm(1.15, fw - 0.35, [1, 1, 1, 1, 1])
+	kit_pier_slots([1.10, 4.15, 7.25, 10.35, 13.45], g - 0.3, y_shop, 0.50, 0.42, K43_STONE.darkened(0.04), false)
+	for k in sw_shops.size():
+		kit_display_window(sw_shops[k], g + 0.05, y_shop - 0.45, 1.06, PAL_DARK_STEEL, K43_GLASS,
+				k in [0, 2, 4], k in [1, 3])
+	_kquad(sw_shops[4] - 1.06, sw_shops[4] + 1.06, y_shop - 1.32, y_shop - 0.78, -recess + 0.10, PAL_DARK_GRANITE)
+	kit_face(-recess + 0.14)
+	kit_letters("KAWA", sw_shops[4], y_shop - 1.18, 0.28, Color("#f2efe6"), M_LAMP)
+	kit_face(0.0)
+
+
+## Blank large-panel stone east end wall (UM8SUyhc...h301.jpg) and plain north courtyard face.
+func _k43_east_and_north(g: float, y_shop: float, y_east_top: float) -> void:
+	_o = K43_ORIGIN
+	_a = K43_AXIS.normalized()
+	_b = Vector2(-_a.y, _a.x)
+	var k43_east := _a
+	var k43_north := -_b
+	var p_se := _w(45.67, 0.12)
+	var p_ne := _w(45.67, -16.28)
+	var p_nw := _w(-4.44, -16.28)
+	# East end wall (16.40 m): completely blank pale stone with large-panel joint lines.
+	var ew := kit_front_out(p_se, p_ne, k43_east)
+	kit_joints(0.0, ew, y_shop, y_east_top - 0.1, 2.70, 3.02, K43_STONE)
+	kit_joints(2.55, ew, g, y_shop, 2.70, 2.10, K43_STONE.darkened(0.06))
+	# North courtyard wall (50.11 m, no public photo): plain panes from 3D view.
+	var nw := kit_front_out(p_ne, p_nw, k43_north)
+	kit_night("flats_warm", 26.2)
+	kit_flat(6.4, true)  # Profile: flats_warm
+	var east_cols := kit_rhythm(0.8, 33.2, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+	var court_rows: Array[float] = []
+	for fl in 7:
+		court_rows.append(y_shop + fl * 3.02 + 0.65)
+	kit_panes(east_cols, court_rows, 1.85, 1.82, K43_GLASS)
+	# Western 16.7 m abuts 5-storey link 11986 (h = 17.5 m): plain panes only on Floors 6..7 above it.
+	var west_cols := kit_rhythm(34.0, nw - 0.8, [1, 1, 1, 1, 1])
+	kit_panes(west_cols, [court_rows[5], court_rows[6]], 1.85, 1.82, K43_GLASS)
 
 
 # --- the building site ---
