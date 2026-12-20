@@ -42,13 +42,14 @@ static func feedback_mass(collider: Object) -> FeedbackMass:
 	if collider.has_meta(CONTACT_VELOCITY):
 		return FeedbackMass.HEAVY
 	var solid: StringName = collider.get_meta(&"solid", &"")
-	return FeedbackMass.LIGHT if solid in [&"hedge", &"prop"] else FeedbackMass.STANDARD
+	return FeedbackMass.LIGHT if solid == &"hedge" or solid == &"prop" else FeedbackMass.STANDARD
 
 
 ## Classify the measured closing speed once, at the start of a contact episode.
 static func feedback_tier(closing: float, mass: FeedbackMass) -> Feedback:
 	var effective := closing * FEEDBACK_MASS_SCALE[mass]
-	for tier in range(Feedback.BIG, Feedback.NONE, -1):
+	for i in Feedback.BIG:
+		var tier := Feedback.BIG - i
 		if effective >= float(FEEDBACK[tier]["speed"]):
 			return tier as Feedback
 	return Feedback.NONE
@@ -173,12 +174,12 @@ const HIT_ROOM_RETRY := 0.05
 const HIT_LONG_SHARE := 0.4
 enum Vehicle { CAR, VAN, RACER, POLICE, HEAVY }
 ## Mass, lateral displacement multiplier, daze cap.
-const HIT_CLASS := {
-	Vehicle.CAR: Vector3(1.0, 1.0, 2.0),
-	Vehicle.VAN: Vector3(1.4, 0.7, 2.0),
-	Vehicle.RACER: Vector3(1.3, 0.8, 0.9),
-	Vehicle.POLICE: Vector3(1.5, 0.65, 1.0),
-}
+const HIT_CLASS: Array[Vector3] = [
+	Vector3(1.0, 1.0, 2.0),  # Car
+	Vector3(1.4, 0.7, 2.0),  # Van
+	Vector3(1.3, 0.8, 0.9),  # Racer
+	Vector3(1.5, 0.65, 1.0),  # Police
+]
 ## Upper closing speed, daze range, lateral displacement cap.
 const HIT_TIERS: Array[Vector4] = [
 	Vector4(5.0, 0.20, 0.40, 0.45),
@@ -189,8 +190,8 @@ const HIT_TIERS: Array[Vector4] = [
 
 
 ## Returns (closing, own, angle): XZ speeds in m/s and incidence in radians from the tangent.
-## The normal points from the other body toward the player.
-static func measure(v_player: Vector3, v_other: Vector3, normal: Vector3) -> Vector3:
+## The normal points from the other body toward the player. Speed-only callers get zero in Z.
+static func measure(v_player: Vector3, v_other: Vector3, normal: Vector3, include_angle := true) -> Vector3:
 	var n := Vector2(normal.x, normal.z)
 	if n.length_squared() <= 0.0001 or not n.is_finite():
 		return Vector3.ZERO
@@ -199,7 +200,7 @@ static func measure(v_player: Vector3, v_other: Vector3, normal: Vector3) -> Vec
 	var relative := player - Vector2(v_other.x, v_other.z)
 	var closing := maxf(0.0, -relative.dot(n))
 	var own := clampf(-player.dot(n), 0.0, closing)
-	return Vector3(closing, own, atan2(closing, absf(relative.cross(n))))
+	return Vector3(closing, own, atan2(closing, absf(relative.cross(n))) if include_angle else 0.0)
 
 
 ## The preset named by `word` (`--collide=`), or V1 for anything else.
@@ -328,17 +329,19 @@ static func traffic_hit(closing: float, vehicle: Vehicle, incoming: Vector3, nor
 	var reach := (absf(cross) * size.z + absf(along) * size.x) * 0.5
 	var lever := clampf(arm.cross(-n).y / reach, -1.0, 1.0) if reach > 0.0 else 0.0
 	var yaw := clampf(HIT_YAW_RATE * closing * lever, -HIT_YAW_SPEED, HIT_YAW_SPEED)
-	var side_share := shove_side(MID2, cross_angle(incoming, -heading.z))
-	var side := -cross * minf(absf(incoming.dot(heading.x)), closing) * side_share / limits.x
-	return Vector4(hit_forward(closing, along, vehicle),
+	var side := -cross * minf(absf(incoming.dot(heading.x)), closing)
+	if side != 0.0:
+		side = side * shove_side(MID2, cross_angle(incoming, -heading.z)) / limits.x
+	return Vector4(closing * along * HIT_LONG_SHARE / limits.x,
 		clampf(side, -HIT_SLIDE_SPEED, HIT_SLIDE_SPEED), yaw, minf(_hit_tier(closing).x, limits.z))
 
 
 ## Daze in X and available lateral displacement in Y for the measured closing speed.
 static func _hit_tier(closing: float) -> Vector2:
 	var lower := BUMP_SPEED
-	for tier: Vector4 in HIT_TIERS:
-		if closing < tier.x or tier == HIT_TIERS.back():
+	for i in HIT_TIERS.size():
+		var tier := HIT_TIERS[i]
+		if closing < tier.x or i == HIT_TIERS.size() - 1:
 			return Vector2(lerpf(tier.y, tier.z, clampf(inverse_lerp(lower, tier.x, closing), 0.0, 1.0)), tier.w)
 		lower = tier.x
 	return Vector2.ZERO
@@ -353,7 +356,7 @@ static func hit_yaw_step(yaw: float, rate: float, dt: float, dazed: bool) -> Vec
 	var decay := exp(-HIT_YAW_DECAY * dt)
 	var next := clampf(yaw + rate * (1.0 - decay) / HIT_YAW_DECAY, -HIT_YAW_CAP, HIT_YAW_CAP)
 	if not dazed:
-		next *= exp(-HIT_YAW_DECAY * dt)
+		next *= decay
 	return Vector2(next, rate * decay)
 
 

@@ -542,6 +542,8 @@ var _bump_episodes: Dictionary[int, float] = {}
 var _expired_episodes: Array[int] = []
 var _expired_ghosts: Array[PhysicsBody3D] = []
 var _contacts: Array[Contact] = [Contact.new(), Contact.new(), Contact.new(), Contact.new()]
+## The active prefix is refreshed after move_and_slide for each pass over the slide results.
+var _slide_hits: Array[KinematicCollision3D] = []
 ## Phase 0.2: trying to drive this frame (gas, brake or the stick), for struggling().
 var _trying := false
 ## Seconds left of the last touch of something fixed (a wall, a kiosk, a parked car), not a
@@ -1003,15 +1005,19 @@ func _step(dt: float) -> void:
 			expired += 1
 	for i in expired:
 		_bump_episodes.erase(_expired_episodes[i])
-	var slipped := hits > 0 and _corner_slip(speed, dt)
 	if hits > 0:
+		if _slide_hits.size() < hits:
+			_slide_hits.resize(hits)
+		for k in hits:
+			_slide_hits[k] = get_slide_collision(k)
+		var slipped := _corner_slip(speed, dt, hits)
 		# Keep the original lost-speed calculation for the physical push back.
 		var lost := (vel - velocity).length()
-		var hit := get_slide_collision(0)
+		var hit := _slide_hits[0]
 		lost = maxf(lost, -vel.dot(hit.get_normal()))
 		if slipped:
 			lost = lost * SLIP_HIT if _contact <= 0.0 else 0.0
-		var contact_count := _report_contacts(hits, hit, incoming, lost, slipped, dt)
+		var contact_count := _report_contacts(hits, incoming, lost, slipped, dt)
 		var n := Vector3.ZERO
 		var slid := vel
 		var fixed := false
@@ -1024,7 +1030,7 @@ func _step(dt: float) -> void:
 		var cls := &""
 		for k in hits:
 			# (An AnimatableBody3D, traffic's and the trams' bodies, is a StaticBody3D too: not fixed.)
-			var contact := get_slide_collision(k)
+			var contact := _slide_hits[k]
 			var other := contact.get_collider()
 			if other is StaticBody3D and not other is AnimatableBody3D:
 				_fixed_contact = 0.25
@@ -1063,7 +1069,8 @@ func _step(dt: float) -> void:
 			_car_push = 0.0
 		# G17: held among traffic cars (touching only them, under 1.5 m from where it began),
 		# however much it jiggles between them: the speed alone flips above and below 2 m/s.
-		var here_xz := Vector2(global_position.x, global_position.z)
+		var here_pos := global_position
+		var here_xz := Vector2(here_pos.x, here_pos.z)
 		if not fixed and not parked and (gas > 0.1 or target_dir != Vector3.ZERO):
 			if _car_hold <= 0.0 or here_xz.distance_to(_hold_at) > 1.5:
 				_hold_at = here_xz
@@ -1075,7 +1082,7 @@ func _step(dt: float) -> void:
 		if _car_hold > (CollideRules.ghost_push_time(collide, handling) if v2 else GHOST_PUSH_TIME):
 			# G17: held against traffic this long: pass through those cars for a moment.
 			for k in hits:
-				var body := get_slide_collision(k).get_collider() as PhysicsBody3D
+				var body := _slide_hits[k].get_collider() as PhysicsBody3D
 				if body != null:
 					if not _ghosted.has(body):
 						add_collision_exception_with(body)
@@ -1119,8 +1126,9 @@ func _step(dt: float) -> void:
 			_wall_answer(v_in, n, fwd, first, brake_now, cls, dt)
 		elif n != Vector3.ZERO:
 			var f := _forward()
-			var into := -f.dot(n)
-			var along := f - n * f.dot(n)
+			var nose_dot := f.dot(n)
+			var into := -nose_dot
+			var along := f - n * nose_dot
 			if into > 0.05 and into < 0.9 and along.length() > 0.05 and speed > 0.0:
 				# A glancing hit: turn the nose along the wall so it slides on.
 				var a := f.signed_angle_to(along.normalized(), Vector3.UP)
@@ -1150,11 +1158,13 @@ func _step(dt: float) -> void:
 			_slide_floor = 0.0
 			_n_hist.clear()
 	vel.y = 0.0
-	global_position.y = ground_height.call(global_position.x, global_position.z, global_position.y)
+	var pose_pos := global_position
+	global_position.y = ground_height.call(pose_pos.x, pose_pos.z, pose_pos.y)
 	_feel_kerbs(dt)
 	forward_speed = vel.dot(_forward())
 	_fixed_contact -= dt
-	if not parked and collision_mask != 0 and water_at.call(global_position.x, global_position.z, global_position.y):
+	pose_pos = global_position
+	if not parked and collision_mask != 0 and water_at.call(pose_pos.x, pose_pos.z, pose_pos.y):
 		in_water = true
 		_sink = 0.0
 		_pinned = 0.0
@@ -1241,7 +1251,7 @@ class Contact:
 
 
 ## Measure every slide point before dispatch, since pressure can change a mover's speed.
-func _report_contacts(hits: int, first: KinematicCollision3D, incoming: Vector3, lost: float, slipped: bool, dt: float) -> int:
+func _report_contacts(hits: int, incoming: Vector3, lost: float, slipped: bool, dt: float) -> int:
 	var used := 0
 	var strongest: Contact
 	var feedback: Contact
@@ -1250,9 +1260,10 @@ func _report_contacts(hits: int, first: KinematicCollision3D, incoming: Vector3,
 	if slipped:
 		scale = SLIP_HIT if _contact <= 0.0 else 0.0
 	for k in hits:
-		var hit := first if k == 0 else get_slide_collision(k)
+		var hit := _slide_hits[k]
 		for i in hit.get_collision_count():
 			var id := hit.get_collider_id(i)
+			var normal := hit.get_normal(i)
 			var slot := 0
 			while slot < used and _contacts[slot].id != id:
 				slot += 1
@@ -1264,16 +1275,16 @@ func _report_contacts(hits: int, first: KinematicCollision3D, incoming: Vector3,
 				entry.collider = hit.get_collider(i)
 				entry.velocity = Vector3.ZERO
 				entry.closing = 0.0
-				entry.normal = hit.get_normal(i)
-				if entry.collider is CollideRules.ContactBody:
-					entry.velocity = entry.collider.contact_velocity
+				entry.normal = normal
+				var mover := entry.collider as CollideRules.ContactBody
+				if mover != null:
+					entry.velocity = mover.contact_velocity
 				elif entry.collider is AnimatableBody3D and entry.collider.has_meta(CollideRules.CONTACT_VELOCITY):
 					var query: Callable = entry.collider.get_meta(CollideRules.CONTACT_VELOCITY)
 					entry.velocity = query.call()
 				used += 1
 			var contact := _contacts[slot]
-			var normal := hit.get_normal(i)
-			var measured := CollideRules.measure(incoming, contact.velocity, normal)
+			var measured := CollideRules.measure(incoming, contact.velocity, normal, false)
 			var closing := measured.x * scale
 			if closing > contact.closing:
 				contact.closing = closing
@@ -2506,23 +2517,24 @@ func _fits(step: Vector3, face: Vector3) -> bool:
 ## side-stepped spot, the smallest step that clears): step the car sideways that way (at most
 ## SLIP_RATE m/s) and say so; the caller keeps its speed. A touch along the flank, both corners
 ## at once, a face met at an angle (the glancing hit turns along it) or no way past don't slip.
-func _corner_slip(speed: float, dt: float) -> bool:
+func _corner_slip(speed: float, dt: float, hits: int) -> bool:
 	if speed < 1.0 or parked:
 		return false
 	var f := _forward()
 	var right := f.cross(Vector3.UP)
+	var pose := global_transform
 	var half := Vector2(0.9, 2.0)  # the collision box's half width and half length
 	var side := 0.0
 	var reach := SLIP_REACH
 	var wide := false
 	var rub := 0.0
-	for k in get_slide_collision_count():
-		var hit := get_slide_collision(k)
-		var rel := hit.get_position() - global_position
-		var lat := rel.dot(right)
-		var n := hit.get_normal()
+	for k in hits:
+		var hit := _slide_hits[k]
+		var rel := hit.get_position() - pose.origin
 		if rel.dot(f) < half.y - 0.8:
 			return false
+		var lat := rel.dot(right)
+		var n := hit.get_normal()
 		# Met nose on (within ~37°): a wall met at an angle is the glancing hit's to turn along.
 		if Vector2(n.x, n.z).normalized().dot(Vector2(f.x, f.z)) > -0.8:
 			# PT-18 (2026-12-13): the same front corner rubbing along a rail while it meets the
@@ -2558,12 +2570,13 @@ func _corner_slip(speed: float, dt: float) -> bool:
 			side = 1.0 if rub == 0.0 else rub
 	if side == 0.0:
 		return false
+	var motion := f * 0.6
 	var need := 0.15
 	while need < reach + 0.149:
 		var step := minf(need, reach)
-		for s: float in ([side, -side] if wide else [side]):
-			var away := right * s
-			if not test_move(global_transform.translated(away * step), f * 0.6):
+		for i in (2 if wide else 1):
+			var away := right * (side if i == 0 else -side)
+			if not test_move(pose.translated(away * step), motion):
 				move_and_collide(away * minf(step, SLIP_RATE * dt))
 				return true
 		need += 0.15

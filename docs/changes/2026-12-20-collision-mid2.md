@@ -134,3 +134,60 @@ the original PR 3 control tape. Mid2 recorded 104 hit frames, 152 contacts and f
 junction passes. `tools/verify.sh --only=collisionbench` ran the Mid2 tape on the committed
 lane graph and passed its contact and traversal checks. The timing targets are evaluated
 with the paired runs.
+
+### Hit-frame cost follow-up
+
+Temporary step timers on HEAD measured 254 µs in the car and 126 µs in traffic at the
+instrumented Mid2 p99. The car spent 78 µs on corner slip, 16 µs measuring and grouping
+contacts, 58 µs dispatching them, and 2 µs on the final velocity response. Traffic spent
+51 µs stepping hit aftermath, including 39 µs in clearance. The road and walker checks
+took 11 µs, lane occupants took 6 µs, and the motion query and its setup took 19 µs.
+Across all 2,700 ticks, aftermath averaged 4.4 µs per tick. Clearance ran on 429 ticks
+and averaged 17.8 µs on those ticks. A second instrumented pass split contact grouping
+and reads (7.5 µs per hit frame) from the closing-speed calculation (3.2 µs). The relative
+mover calculation averaged 6.8 µs on the 94 hit frames that took that branch.
+
+The car reuses each slide result across corner slip, contact grouping, and response.
+It reads each measured normal once and omits the incidence angle when dispatch only
+needs closing speed and own approach. The corner search reuses the pose and probe motion
+across candidate steps. Traffic skips sustained transfer before classifying the vehicle
+when it cannot move or the contact points away from forward transfer. It skips yaw
+integration at zero yaw and spin, and skips route geometry when neither shift nor yaw can
+change. Each body slot reuses a motion query with its exclusion already set. The body
+pool reuses the basis when yaw is unchanged, refreshes heavy metadata when it changes,
+and still refreshes collision layers and body poses in the original order.
+
+Both presets matched HEAD byte for byte in a temporary 2,700-tick junction trace of player
+motion, slide contacts, traffic driver and body poses, aftermath state, and feedback events.
+The two real-car guards passed with identical result JSON, including player finishes at
+2,343 / 2,977 / 2,343 / 8,948 ticks for Mid2 and 2,513 / 3,066 / 2,513 / 8,623 ticks for
+Medium. The outcomes of `check_collide_rules`, `check_handling`, `check_stuck_offer`,
+`check_police`, `check_traffic_bodies`, and `check_juice` matched HEAD. The temporary
+trace and timers were removed.
+
+The final `check_collision_bench` series ran five pairs for each revision on Godot 4.7.2
+headless Linux, pinned to CPU 3, with the other Godot checks idle. The order of presets
+and revisions alternated. HEAD was `1fb79d4f6966`. The traffic delta is Mid2 minus Medium
+within each pair.
+
+| Revision | Pair | Medium car µs/tick | Mid2 car µs/tick | Medium traffic µs/tick | Mid2 traffic µs/tick | Traffic Δ µs/tick | Medium p99 µs | Mid2 p99 µs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| HEAD | 1 | 54.83 | 54.82 | 49.67 | 58.03 | 8.36 | 339 | 354 |
+| HEAD | 2 | 51.76 | 54.90 | 49.97 | 59.90 | 9.93 | 309 | 378 |
+| HEAD | 3 | 36.81 | 50.84 | 38.12 | 55.18 | 17.06 | 221 | 413 |
+| HEAD | 4 | 55.88 | 66.25 | 52.65 | 69.80 | 17.15 | 263 | 509 |
+| HEAD | 5 | 52.11 | 37.55 | 49.00 | 43.89 | −5.11 | 285 | 338 |
+| HEAD median | | 52.11 | 54.82 | 49.67 | 58.03 | 9.93 | 285 | 378 |
+| Tree | 1 | 58.39 | 46.24 | 51.31 | 50.62 | −0.69 | 315 | 444 |
+| Tree | 2 | 52.61 | 37.96 | 49.33 | 44.02 | −5.31 | 287 | 309 |
+| Tree | 3 | 49.70 | 47.30 | 48.78 | 50.07 | 1.29 | 307 | 334 |
+| Tree | 4 | 50.42 | 57.07 | 45.92 | 60.97 | 15.05 | 281 | 385 |
+| Tree | 5 | 46.29 | 47.16 | 44.14 | 49.58 | 5.44 | 259 | 300 |
+| Tree median | | 50.42 | 47.16 | 48.78 | 50.07 | 1.29 | 287 | 334 |
+
+Mid2's median p99 fell by 44 µs to 334 µs, leaving 34 µs above the gate. The median
+paired traffic overhead fell from 9.93 to 1.29 µs/tick and met the +5 µs/tick gate.
+One of five tree runs reached 300 µs. The earlier five-pair series on CPU 3, with
+correctness checks on other cores, put Mid2 at 377 → 309 µs and the median paired
+traffic overhead at 0.62 → 2.04 µs/tick. Timing varied across runs in both series.
+The p99 gate remains open and Mid2 stays a DEV preset.
