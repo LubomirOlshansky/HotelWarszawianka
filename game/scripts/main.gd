@@ -678,13 +678,8 @@ const TELEPORT_TESTS := [
 	[-387.0, -187.0, "Nowy Świat"],
 	[-700.0, 900.0, "PT-19: the hold that twice left the car in place"],
 ]
-## The helicopter's stick or keys are held (the follow camera waits, like Point).
+## The helicopter's stick or keys are steering (for target looks and camera logs).
 var _heli_held := false
-var _heli_ahead := false
-var _heli_release := 99.0
-## The held stick's screen direction and the camera's yaw when it was set (as drive_controls.gd's).
-var _heli_set_aim := Vector2.ZERO
-var _heli_set_yaw := 0.0
 var _perf_wait := 0.0
 var _clock_minute := -1
 ## Loop 10a: the river is off-limits. The car that still gets into the water (a glitch, a gap
@@ -4481,6 +4476,7 @@ func _load_settings() -> void:
 		Access.left_handed = true
 	if flags._flag_color_safe:
 		Access.color_safe = true
+		Access.push_lights()
 	if not flags._flag_size:
 		base_size = FollowCamera.AERIAL_VIEW if settings.camera_view == FollowCamera.VIEW_AERIAL else settings.view
 	if not flags._flag_pitch:
@@ -6439,6 +6435,7 @@ func _read_input(dt: float) -> void:
 		car.braking = true
 		car.parked = true
 		controls.release()
+		_heli_held = false
 		heli.input_dir = Vector3.ZERO
 		heli.climb = 0.0
 		# Astra bug hunt 2026-12-07 B-10: the race can coast while Fotka is open.
@@ -6485,7 +6482,7 @@ func _read_input(dt: float) -> void:
 		car.throttle = 0.0
 		car.braking = true
 		controls.release()
-		_read_heli_input(left, right, gas, down, dt)
+		_read_heli_input(left, right, gas, down)
 		return
 
 	if cam_test != "":
@@ -6537,35 +6534,19 @@ func _read_input(dt: float) -> void:
 		_old_tram_follow_frame()  # the vintage-tram loop
 
 
-## The stick and W A S D both point in screen space (W is up the screen); Space /
-## Shift (or F) or the ▲ ▼ pads climb and sink.
-func _read_heli_input(left: bool, right: bool, up: bool, down: bool, dt: float) -> void:
+## The stick and WASD turn and fly by heading. Space, Shift (or F) and the ▲ ▼ pads set height.
+## ADR-0026 used a held screen-relative direction until heading steering replaced it.
+func _read_heli_input(left: bool, right: bool, up: bool, down: bool) -> void:
 	var stick: Vector2 = hud.stick
 	var pad_stick := Gamepad.stick()  # the gamepad loop
 	if not hud.stick_active() and pad_stick != Vector2.ZERO:
 		stick = pad_stick
-	var aim := Vector2(float(right) - float(left), float(down) - float(up))
-	if stick.length() > 0.2:
-		aim = stick.normalized() * clampf((stick.length() - 0.2) / 0.8, 0.0, 1.0)
-	elif aim != Vector2.ZERO:
-		aim = aim.normalized()
-	# Held is the aim that steers (build 20, Astra B-12: a thumb resting in the stick's dead zone held
-	# the camera still for the whole flight); `_heli_ahead`: it points into the screen's top half.
-	_heli_held = aim != Vector2.ZERO
-	_heli_ahead = FollowCamera.aims_ahead(aim)
-	_heli_release = 0.0 if _heli_held else _heli_release + dt
-	# The camera follows the helicopter while the stick is held (as the car's Point does), so a
-	# held direction keeps the world direction it meant when it was set; pointing REAIM° or more
-	# away means the screen as it is now.
-	var yaw := cam_yaw
-	if aim == Vector2.ZERO:
-		_heli_set_aim = Vector2.ZERO
-	else:
-		if _heli_set_aim == Vector2.ZERO or absf(rad_to_deg(aim.angle_to(_heli_set_aim))) >= Controls.REAIM:
-			_heli_set_aim = aim
-			_heli_set_yaw = cam_yaw
-		yaw = _heli_set_yaw
-	heli.input_dir = Controls.screen_to_world(aim, yaw) if aim != Vector2.ZERO else Vector3.ZERO
+	var flight_stick := Vector2(float(right) - float(left), float(down) - float(up))
+	var length := stick.length()
+	if length > 0.2:
+		flight_stick = stick / length * clampf((length - 0.2) / 0.8, 0.0, 1.0)
+	_heli_held = flight_stick != Vector2.ZERO
+	heli.steer(flight_stick)
 	var climb := float(Input.is_physical_key_pressed(KEY_SPACE)) \
 			- float(Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_F))
 	heli.climb = clampf(climb + hud.climb + Gamepad.climb(), -1.0, 1.0)  # the pad: RT up, LT down
@@ -6729,6 +6710,7 @@ func _set_flying(on: bool) -> void:
 	_fotka_car = Transform3D.IDENTITY
 	heli.visible = on
 	heli.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+	_heli_held = false
 	heli.input_dir = Vector3.ZERO
 	heli.climb = 0.0
 	hud.set_flying(on)
@@ -7037,19 +7019,14 @@ func _update_camera(dt: float) -> void:
 		fcam.stop_turning()
 		cam_yaw = 0.0
 		cam_yaw_target = 0.0
+	elif flying and follow:
+		cam_yaw = fcam.follow_heli(cam_yaw, rad_to_deg(heli.rotation.y), rad_to_deg(heli.yaw_rate), dt)
+		cam_yaw_target = cam_yaw
 	elif follow:
-		# Camera loop (follow_camera.gd): the helicopter waits while the stick is held and 0.6 s
-		# after, then eases round; Classic turns with the car; never faster than 64°/s. The
-		# follow-camera loop: Point turns with the car too, finger down or not, more gently
-		# (drive_controls.gd FOLLOW_HELD keeps a held direction from turning with it).
-		var heading := rad_to_deg(vehicle.rotation.y)
-		if flying:
-			cam_yaw = fcam.heli_yaw(cam_yaw, heading, _heli_held, _heli_release, dt, _heli_ahead)
-		else:
-			var classic := controls.scheme == Controls.CLASSIC
-			cam_yaw = fcam.follow_yaw(cam_yaw, heading, speed, controls.camera_waits(), controls.held,
-					controls.since_release, FollowCamera.FULL_SPEED if classic else FollowCamera.FULL_SPEED_POINT, dt,
-					FollowCamera.TURN_GAIN if classic else FollowCamera.RETURN_GAIN)
+		var classic := controls.scheme == Controls.CLASSIC
+		cam_yaw = fcam.follow_yaw(cam_yaw, rad_to_deg(car.rotation.y), speed, controls.camera_waits(), controls.held,
+				controls.since_release, FollowCamera.FULL_SPEED if classic else FollowCamera.FULL_SPEED_POINT, dt,
+				FollowCamera.TURN_GAIN if classic else FollowCamera.RETURN_GAIN)
 		cam_yaw_target = cam_yaw
 	else:
 		fcam.stop_turning()

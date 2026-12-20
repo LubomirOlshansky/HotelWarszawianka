@@ -221,6 +221,19 @@ const SPOTS := [
 	[-1619.2, 688.3, -129.0, 8.0, 3.0, 0.0, "WKD slot's east end, west-south-west over the plaza above the tunnel", null, false, 99.0, 11.0],
 	[-1623.0, 694.0, -120.0, 8.0, 3.0, 0.0, "WKD slot's east end, from the plaza along the tunnel's roof", null, false, 99.0, 11.0],
 	[-1612.0, 692.0, -150.0, 8.0, 3.0, 0.0, "WKD slot's east end, from the car park's edge towards the slot's mouth", null, false, 99.0, 11.0],
+	# Kino Muranów's forecourt (F, 2026-12-20: the doors were buried two thirds deep by the grid's ramp,
+	# the side stairs a sloped slab). The forecourt is now a flat floor at the sill (8.10) with its own
+	# rings along the wings (map_builder.gd SUNKEN km_*), the flights are the site's (muranow.gd
+	# _km_stairs, solid). Gas held at the doors, at each side flight's foot and along both arcade
+	# fronts: the car must neither climb (the old ramp ran it 1.4 m up the doors, a flight would lift it
+	# to the terrace) nor sink under the floor. On the old ground the doors line climbed the 1.4 m ramp
+	# (check_site_ground --without=km_ measures it). The arcade lines stop short of the pavilions' ends:
+	# past the south one the real ground rises to the mound by al. Solidarności.
+	[-1647.4, -1215.5, 241.0, 6.0, 3.0, 0.0, "Kino Muranów, the square into the cinema doors", 241.0, false, 9.1, 7.8],
+	[-1671.4, -1233.1, 151.0, 6.0, 3.0, 0.0, "Kino Muranów, into the north side flight's foot", 151.0, false, 9.7, 8.4],
+	[-1646.2, -1185.3, 331.0, 6.0, 3.0, 0.0, "Kino Muranów, into the south side flight's foot", 331.0, false, 9.9, 8.6],
+	[-1678.0, -1244.3, 331.0, 8.0, 2.2, 0.0, "Kino Muranów, along the north wing's arcade front", 331.0, false, 9.6, 8.5],
+	[-1639.5, -1174.2, 151.0, 8.0, 2.2, 0.0, "Kino Muranów, along the south wing's arcade front", 151.0, false, 10.3, 8.65],
 ]
 ## PT-41: [x, z, the level a car drives at there, what]: drive_height must give it within SEAM_TOL m.
 const SEAMS := [
