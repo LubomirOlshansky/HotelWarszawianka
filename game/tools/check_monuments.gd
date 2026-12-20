@@ -70,6 +70,7 @@ func _check_ownership(items: Array) -> void:
 			if prop[0] == "egg":
 				var egg := Vector2(float(prop[1]), float(prop[2]))
 				_expect(p.distance_to(egg) > 1.0, "%s at %s overlaps the Pięciu Rogów egg" % [item[5], p])
+	map.free()  # a Node3D stand-in (fakes.gd BuilderMap), not in the tree: free it or the run leaks 3 objects
 
 
 func _initialize() -> void:
