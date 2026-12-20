@@ -1,6 +1,6 @@
 ## Backlog
 
-- found: overtaking passes its fixtures but completes 0 passes on Busy Marszałkowska and Aleje Jerozolimskie (6 of 9 traced vetoes were the player car); rate tuning parked in `docs/questions/2026-12-20-overtake-tuning.md`.
+- found: overtaking passes its fixtures but completes 0 passes on Busy Marszałkowska and Aleje Jerozolimskie (6 of 9 traced vetoes were the player car); F chose (20 Dec) to tune for visible overtakes in a follow-up PR with every safety counter kept at zero.
 
 ## Roadmap
 
@@ -12,7 +12,7 @@
 
 ## Evidence
 
-- **Dormant on streets for now.** The overtaking reason works in its fixtures, but six Busy 300 s runs on Marszałkowska and Aleje gave 0 completed passes, so this change makes no player-visible promise yet. The rate tuning follow-up is parked in `docs/questions/2026-12-20-overtake-tuning.md`.
+- **Dormant on streets for now.** The overtaking reason works in its fixtures, but six Busy 300 s runs on Marszałkowska and Aleje gave 0 completed passes, so this change makes no player-visible promise yet. F chose to tune the rate in a follow-up PR (safety counters stay at zero).
 - The `rejected_candidates` reason list in `_road_rejections` is built only when the census is active (`audit` and a valid `census_overtake_road`), never on a game path.
 The traffic-body guard uses Marszałkowska edges 1793 and 4965 and the synthetic Testowa road.
 The runtime census counts opportunities, completed passes and lane changes, return opportunities,
