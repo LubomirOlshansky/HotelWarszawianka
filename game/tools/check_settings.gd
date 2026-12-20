@@ -238,10 +238,12 @@ func _initialize() -> void:
 	var sc := Settings.new()
 	sc.path = SCRATCH_OLD
 	sc.load_file()
-	# The row's choices are collide_rules.gd's presets, v1 first (the panel's COLLIDE, main.gd's index).
+	# The DEV row appends the session-only trial after the saved choices.
 	var collide_ok := sc.collide == Settings.COLLIDE_PRESETS - 1 and not sc.soft_fences \
-			and CollideRules.PRESETS.size() == Settings.COLLIDE_PRESETS and CollideRules.PRESETS[0] == CollideRules.V1 \
-			and SettingsPanel.COLLIDE.size() == Settings.COLLIDE_PRESETS
+			and CollideRules.PRESETS[0] == CollideRules.V1 \
+			and CollideRules.PRESETS.find(CollideRules.MID2) == Settings.COLLIDE_PRESETS \
+			and SettingsPanel.COLLIDE.size() == CollideRules.PRESETS.size() \
+			and CollideRules.PRESETS[Settings.DEFAULT_COLLIDE] == CollideRules.MID
 	print("collision preset from a hand-edited file: %s (%d, fences %s)" % ["OK" if collide_ok else "WRONG", sc.collide,
 			"breakable" if sc.soft_fences else "hard"])
 	ok = ok and collide_ok
@@ -516,8 +518,24 @@ func _restore_defaults() -> bool:
 		print("Restore Defaults should reset Colours and keep the session's Moon override")
 		ok = false
 	ok = _check_night_picker(game) and ok
+	ok = _check_collision_picker(game) and ok
 	for node: Node in [game.car, game.hud, game.sv, game.weather, game.tod.sun, game.tod, game]:
 		node.free()
+	return ok
+
+
+## The DEV trial changes the live car and leaves the saved chooser index on Medium.
+func _check_collision_picker(game: DefaultsGame) -> bool:
+	var panel: Control = game.hud.settings_panel
+	panel.set_page("dev")
+	panel.show_dev_group(0)
+	var trial := CollideRules.PRESETS.find(CollideRules.MID2)
+	panel._groups["collide"][trial].pressed.emit()
+	var ok: bool = game.car.collide == CollideRules.MID2 and game.settings.collide == Settings.DEFAULT_COLLIDE \
+			and game._collide_preset() == CollideRules.MID
+	panel._groups["collide"][Settings.DEFAULT_COLLIDE].pressed.emit()
+	ok = ok and game.car.collide == CollideRules.MID
+	print("DEV collision picker: %s" % ("Mid2 live, Medium saved and selectable" if ok else "WRONG"))
 	return ok
 
 

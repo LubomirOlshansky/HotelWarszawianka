@@ -2057,6 +2057,7 @@ func _build_life(data: Dictionary, world: Node3D) -> void:
 	_first_scene_trams()
 	PromoMode.traffic_on_cue(flags, get_tree(), trams, traffic, graph)  # --promo-at (videos)
 	trains = Trains.new()
+	trains.heavy = _collide_preset() == Car.CollideRules.MID2
 	world.add_child(trains)
 	trains.setup(map, data)
 	await LoadYield.tick("trains.setup")
@@ -5293,9 +5294,10 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			settings.handling = clampi(int(value), 0, 1)
 			car.set_character(settings.character, settings.handling == 1)
 		"collide":
-			# Settings rows (F 2026-11-14): the collision answer, live (the car reads it each contact).
-			settings.collide = clampi(int(value), 0, Settings.COLLIDE_PRESETS - 1)
-			_apply_collide(Car.CollideRules.PRESETS[settings.collide])
+			var trial := int(value) == Settings.COLLIDE_PRESETS
+			if not trial:
+				settings.collide = clampi(int(value), 0, Settings.COLLIDE_PRESETS - 1)
+			_apply_collide(Car.CollideRules.MID2 if trial else Car.CollideRules.PRESETS[settings.collide])
 		"soft_fences":
 			settings.soft_fences = int(value) == 1
 			_apply_soft_fences(settings.soft_fences)
@@ -5464,7 +5466,7 @@ func _collide_preset() -> StringName:
 		return flags._flag_collide
 	if not settings.persistent:
 		return Car.CollideRules.V1
-	return Car.CollideRules.PRESETS[clampi(settings.collide, 0, Car.CollideRules.PRESETS.size() - 1)]
+	return Car.CollideRules.PRESETS[clampi(settings.collide, 0, Settings.COLLIDE_PRESETS - 1)]
 
 
 ## Settings rows, applied live: the collision answer to the car and traffic.
@@ -5473,6 +5475,8 @@ func _apply_collide(preset: StringName) -> void:
 		car.collide = preset
 	if traffic != null:
 		traffic.collide = preset
+	if trains != null:
+		trains.heavy = preset == Car.CollideRules.MID2
 	print("collide: %s" % preset)
 
 

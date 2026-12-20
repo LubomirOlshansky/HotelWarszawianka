@@ -594,9 +594,8 @@ var _flag_controls := -1
 var _flag_pads := -1
 ## --handling=cruise|sport|grounded (or 0..2): the run drives that profile whatever the settings say.
 var _flag_handling := -1
-## The city objects plan, step 6: --collide=v1|soft|mid|firm, the car's collision answer
-## (collide_rules.gd; the car and traffic get it) for the run, over Settings → Świat → Zderzenia
-## (settings.gd `collide`, v1 by default); &"" when not given.
+## --collide=v1|soft|mid|firm|mid2 picks the collision answer for the run. The saved default
+## is Medium (settings.gd). DEV → Driving can change the running preset; &"" when no flag is given.
 var _flag_collide := &""
 ## Beta values: --lane-assist=on|off overrides Settings → Jazda → Asysta pasa for the run; the
 ## lane's direction is looked up every LANE_EVERY s (lane_assist.gd).

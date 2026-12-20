@@ -47,8 +47,8 @@ const PullCurve := preload("res://scripts/pull_curve.gd")
 ##   Closing   | jobs/jars, rides, tours, bar crawl, VIPKAC, chatter, horns, SFX/FX, haptics,
 ##             | Tajny delivery.
 ##   Own share | police bumps/ram, road-life fault and race blame (rivals and Tajny).
-##   Response  | traffic/racer daze and shove keep the legacy first-slide gate until PR 3.
-##             | Daze uses the legacy response speed. Shove uses traffic's player_vel sample.
+##   Response  | Mid2 uses measured closing and the incoming velocity. Older presets use the
+##             | first-slide legacy speed and traffic's player_vel sample.
 ## Read last_hit_own synchronously inside the signal callback for that collider's own approach.
 var last_hit_own := 0.0
 
@@ -58,6 +58,8 @@ signal bumped(collider: Object, speed: float)
 signal bump_pressure(collider: Object, speed: float)
 ## The first slide's legacy response speed for traffic shove and daze.
 signal traffic_contact(collider: Object, speed: float)
+## Mid2 forward contact constraint and episode onset, with the pre-move velocity and best point.
+signal mover_contact(collider: Object, closing: float, incoming: Vector3, normal: Vector3, point: Vector3, began: bool)
 ## A hit worth a sound (v0.9, sfx.gd): fired where the haptics are, once per knock.
 signal impact(collider: Object, speed: float)
 ## v1.0 juice: sliding along something fixed at `speed` m/s, at most SCRAPE_EVERY s apart
@@ -1000,7 +1002,7 @@ func _step(dt: float) -> void:
 		lost = maxf(lost, -vel.dot(hit.get_normal()))
 		if slipped:
 			lost = lost * SLIP_HIT if _contact <= 0.0 else 0.0
-		_report_contacts(hits, hit, incoming, lost, slipped, dt)
+		var contact_count := _report_contacts(hits, hit, incoming, lost, slipped, dt)
 		var n := Vector3.ZERO
 		var slid := vel
 		var fixed := false
@@ -1081,15 +1083,24 @@ func _step(dt: float) -> void:
 		vel = slid * exp(-SCRAPE * clampf(press / SCRAPE_PRESS, SCRAPE_MIN, 1.0) * dt)
 		# Step 6: the v2 answer for something fixed (or a tram, a bus), going forward, not parked.
 		var wall_v2 := v2 and (fixed or heavy) and not slipped and not parked and speed > 0.0
+		var relative_mover := collide == CollideRules.MID2 and mover != null and not heavy and not parked
 		if not fixed and not slipped and not wall_v2:
 			# A car or a tram gives way (traffic is shoved): keep CAR_KEEP of what went into it,
 			# not a dead stop; something that doesn't move takes the rest on the next frames.
 			# (Step 6, v2: the share by how it was hit, collide_rules.gd car_keep.)
-			var keep_car := CAR_KEEP
-			if v2 and mover != null and n.length() > 0.01 and v_in.length() > 0.1:
-				var into_deg := rad_to_deg(asin(clampf(-v_in.normalized().dot(n), 0.0, 1.0)))
-				keep_car = CollideRules.car_keep(collide, into_deg, CollideRules.cross_angle(v_in, -mover.global_transform.basis.z))
-			vel += (fwd * speed + lateral - slid) * keep_car
+			if relative_mover:
+				for i in contact_count:
+					var contact := _contacts[i]
+					if contact.collider == mover:
+						vel = CollideRules.mover_velocity(incoming, contact.velocity, contact.normal,
+							-mover.global_transform.basis.z, CollideRules.stopped_mover_push(first, lost))
+						break
+			else:
+				var keep_car := CAR_KEEP
+				if v2 and mover != null and n.length() > 0.01 and v_in.length() > 0.1:
+					var into_deg := rad_to_deg(asin(clampf(-v_in.normalized().dot(n), 0.0, 1.0)))
+					keep_car = CollideRules.car_keep(collide, into_deg, CollideRules.cross_angle(v_in, -mover.global_transform.basis.z))
+				vel += (fwd * speed + lateral - slid) * keep_car
 		if slipped:
 			# Slipping past a clipped corner: it keeps its speed (the next frames carry it past).
 			vel = fwd * speed * (SLIP_KEEP if first else 1.0) + lateral
@@ -1105,7 +1116,7 @@ func _step(dt: float) -> void:
 				# A glancing hit: turn the nose along the wall so it slides on.
 				var a := f.signed_angle_to(along.normalized(), Vector3.UP)
 				rotate_y(clampf(a, -WALL_TURN * dt, WALL_TURN * dt))
-			if first and lost > 1.0:
+			if first and lost > 1.0 and not (relative_mover and not fixed and not slipped):
 				# A small push back off the wall (out of corners too).
 				vel += n * minf(lost * WALL_PUSH, 1.2)
 		_contact = 0.25
@@ -1222,7 +1233,7 @@ class Contact:
 
 
 ## Measure every slide point before dispatch, since pressure can change a mover's speed.
-func _report_contacts(hits: int, first: KinematicCollision3D, incoming: Vector3, lost: float, slipped: bool, dt: float) -> void:
+func _report_contacts(hits: int, first: KinematicCollision3D, incoming: Vector3, lost: float, slipped: bool, dt: float) -> int:
 	var used := 0
 	var strongest: Contact
 	var scale := 1.0
@@ -1243,6 +1254,7 @@ func _report_contacts(hits: int, first: KinematicCollision3D, incoming: Vector3,
 				entry.collider = hit.get_collider(i)
 				entry.velocity = Vector3.ZERO
 				entry.closing = 0.0
+				entry.normal = hit.get_normal(i)
 				if entry.collider is CollideRules.ContactBody:
 					entry.velocity = entry.collider.contact_velocity
 				elif entry.collider is AnimatableBody3D and entry.collider.has_meta(CollideRules.CONTACT_VELOCITY):
@@ -1261,25 +1273,30 @@ func _report_contacts(hits: int, first: KinematicCollision3D, incoming: Vector3,
 				if strongest == null or closing > strongest.closing:
 					strongest = contact
 
-	if lost > CollideRules.BUMP_SPEED and used > 0 and _contacts[0].collider is CollideRules.ContactBody:
+	var trial := collide == CollideRules.MID2
+	if not trial and lost > CollideRules.BUMP_SPEED and used > 0 and _contacts[0].collider is CollideRules.ContactBody:
 		traffic_contact.emit(_contacts[0].collider, lost)
 	for i in used:
 		var contact := _contacts[i]
 		var id := contact.id
 		if _bump_episodes.has(id):
 			_bump_episodes[id] = _clock + CollideRules.BUMP_EPISODE_GAP
-		if contact.closing <= CollideRules.BUMP_SPEED:
-			continue
-		last_hit_own = contact.own
-		bump_pressure.emit(contact.collider, contact.closing)
-		if not _bump_episodes.has(id):
+		var trial_mover := trial and contact.collider is CollideRules.ContactBody
+		var at_impact_speed := contact.closing > CollideRules.BUMP_SPEED or (trial_mover and contact.closing == CollideRules.BUMP_SPEED)
+		if at_impact_speed:
+			last_hit_own = contact.own
+			bump_pressure.emit(contact.collider, contact.closing)
+		var began := at_impact_speed and not _bump_episodes.has(id)
+		if trial_mover and contact.closing > 0.0:
+			mover_contact.emit(contact.collider, contact.closing, incoming, contact.normal, contact.position, began)
+		if began:
 			_bump_episodes[id] = _clock + CollideRules.BUMP_EPISODE_GAP
 			bumped.emit(contact.collider, contact.closing)
 
 	_bump_cooldown -= dt
 	_sound_cooldown -= dt
 	if strongest == null:
-		return
+		return used
 	if strongest.closing > CollideRules.IMPACT_SPEED and _sound_cooldown <= 0.0:
 		hit_point = strongest.position
 		hit_normal = strongest.normal
@@ -1289,6 +1306,7 @@ func _report_contacts(hits: int, first: KinematicCollision3D, incoming: Vector3,
 	if strongest.closing > CollideRules.HAPTIC_SPEED and _bump_cooldown <= 0.0:
 		Haptics.knock(strongest.closing)
 		_bump_cooldown = 0.35
+	return used
 
 
 ## Step 6 (drivable-city-build.md item 2, the v2 presets): the answer to something fixed, a tram or

@@ -36,7 +36,7 @@ extends SceneTree
 ##   --merge=A,B,..  run no race: judge the races of these --part files together, as one run
 ## With Godot's own --verbose (before the --) every car driven through is printed where it happens.
 ## --real-car runs the graph-only Car harness at --fixed-fps 60. See tools/race_bench.sh for
-## cohort, catch and run-count filters, --jobs=N and --guard.
+## cohort, catch and run-count filters, --jobs=N, --guard and --collide=PRESET.
 ## Prints "check_race_bench: OK (...)" or the problems (exit 1).
 
 const RealCarBench := preload("res://tools/real_car_bench.gd")
@@ -522,6 +522,10 @@ func _run_real_draw(draw: String, trace: bool) -> void:
 func _run_real(args: PackedStringArray) -> void:
 	var guard := "--guard" in args
 	var specs := _real_matrix(args)
+	var preset := RealCarBench.Car.CollideRules.parse(_option(args, "collide", String(RealCarBench.COLLISION_PRESET)))
+	if preset != RealCarBench.COLLISION_PRESET:
+		for spec: Dictionary in specs:
+			spec["collide"] = String(preset)
 	var jobs := _option(args, "jobs", "1")
 	if specs.is_empty() or not jobs.is_valid_int() or int(jobs) < 1:
 		print("check_race_bench: FAIL invalid real-car filters, traffic level, run count or worker count")
@@ -541,7 +545,7 @@ func _run_real(args: PackedStringArray) -> void:
 		if row.has("error"):
 			_problems.append("%s · %s" % [row["id"], row["error"]])
 	if guard and _problems.is_empty():
-		_guard_real(rows)
+		_guard_real(rows, preset)
 		# Reverse two different draws and dispatch them on two workers. Compare by draw, including
 		# the nonzero seed that previously changed with its position in the batch.
 		var replay := _real_draws([specs[1], specs[0]], 2, trace)
@@ -555,7 +559,7 @@ func _run_real(args: PackedStringArray) -> void:
 	var traffic_name: String = Settings.TRAFFIC_NAMES[int(specs[0]["traffic_level"])]
 	if json_path != "":
 		_write_json(json_path, {"map": "graph-only", "traffic": traffic_name, "physics_hz": 60,
-				"collision_preset": String(RealCarBench.COLLISION_PRESET),
+				"collision_preset": String(preset),
 				"races": rows, "summary": summary})
 	if md_path != "":
 		var file := FileAccess.open(md_path, FileAccess.WRITE)
@@ -572,14 +576,14 @@ func _run_real(args: PackedStringArray) -> void:
 
 
 ## The guard gates physical validity and the requested bench settings.
-func _guard_real(rows: Array[Dictionary]) -> void:
+func _guard_real(rows: Array[Dictionary], preset: StringName) -> void:
 	for r: Dictionary in rows:
 		if r["player_dnf"] or r["rival_dnfs"] != 0 or not r["finite"] or r["player_jumps"] != 0 or r["rival_jumps"] != 0 or r["unsticks"] != 0:
 			_problems.append("%s · expected two finite finishes without a jump or unstick" % r["id"])
 		elif float(r["player_s"]) <= 0.0 or float(r["rival_s"]) <= 0.0:
 			_problems.append("%s · nonpositive crossing time" % r["id"])
-		if r["player_collision_preset"] != "mid" or r["traffic_collision_preset"] != "mid":
-			_problems.append("%s · player and traffic must both use Mid" % r["id"])
+		if r["player_collision_preset"] != preset or r["traffic_collision_preset"] != preset:
+			_problems.append("%s · player and traffic must both use %s" % [r["id"], preset])
 		var boost := float(r["max_boost"])
 		var cap := float(r["opponents"][0]["catch_cap"])
 		if (r["catch"] == "off" and (boost != 1.0 or cap != 1.0)) or (r["catch"] == "on" and (boost > 1.6 or cap > 1.6)):
@@ -589,6 +593,13 @@ func _guard_real(rows: Array[Dictionary]) -> void:
 			_problems.append("%s · expected a 5 Hz trace for each rival" % r["id"])
 	if rows[3]["phone_s"] == null:
 		_problems.append("Mike's phone event did not fire")
+	if preset == RealCarBench.Car.CollideRules.MID2:
+		# Medium's guided finishes in physics ticks, in the order of the three guard draws.
+		var medium_ticks: Array[int] = [2513, 3066, 2513]
+		for k in medium_ticks.size():
+			var player: Variant = rows[k]["player_s"]
+			if player != null and roundi(float(player) * 60.0) > medium_ticks[k] + 60:
+				_problems.append("%s · Mid2 finished more than 1 s behind Medium" % rows[k]["id"])
 	_guard_final_finish()
 
 

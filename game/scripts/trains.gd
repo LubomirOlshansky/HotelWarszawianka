@@ -119,6 +119,14 @@ var map: Node3D
 var player_pos := Vector3.ZERO
 var player_on_road := true
 var trains: Array[Train] = []
+## Mid2 treats the whole train as a heavy mover (main.gd sets it from the collision preset; a bool,
+## so this script needs no collide_rules.gd, which stays out of the city inputs). Live bodies follow.
+var heavy := false:
+	set(value):
+		heavy = value
+		for train in trains:
+			for body in train.cars:
+				body.set_meta(&"heavy", value)
 ## The view centre and reach (main.gd sets them from the traffic's view each frame).
 var view_at := Vector2.ZERO
 var view_reach := 700.0
@@ -569,6 +577,7 @@ func _make_trains() -> void:
 		t.kind = _pick_kind()
 		for k in most:
 			var body := AnimatableBody3D.new()
+			body.set_meta(&"heavy", heavy)
 			body.set_meta(CONTACT_VELOCITY, _contact_velocity.bind(t, k))
 			body.sync_to_physics = false
 			body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
