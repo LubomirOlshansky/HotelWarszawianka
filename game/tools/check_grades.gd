@@ -77,6 +77,14 @@ func _initialize() -> void:
 	if taco[0] != warsaw[0] or taco[1] != warsaw[1] or taco[2]["g_sat"] >= 1.0 or taco[2]["g_mist"] <= 0.0 \
 			or "taco" not in Grades.SETTING:
 		problems.append("taco is not Natural by day and dusk with the reel's night grade, or is not in Settings")
+	var keys: Array = Grades.TACO_NIGHT.keys()
+	keys.sort()
+	if keys != ["g_contrast", "g_gain", "g_grain", "g_halation", "g_lift", "g_mist", "g_pivot", "g_rod", "g_sat",
+			"g_shoulder", "g_vignette", "tone_amount", "tone_light", "tone_shadow"]:
+		problems.append("TACO_NIGHT's key set changed: %s" % str(keys))
+	for key: String in Grades.TACO_NIGHT:
+		if Grades.NIGHT_LOOKS["film_rain"][key] != Grades.TACO_NIGHT[key]:
+			problems.append("taco's %s is not the reel's grade B (film_rain)" % key)
 	if Grades.SETTING[0] != "warsaw":
 		problems.append("the default look (SETTING[0]) is %s, not warsaw" % Grades.SETTING[0])
 	_check_moon_rain(problems)
