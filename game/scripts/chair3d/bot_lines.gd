@@ -27,6 +27,7 @@ var _spacing: float
 var _apex := PackedFloat32Array()
 var _straight := PackedByteArray()
 var _clear_straight := PackedByteArray()
+var _bend_ahead := PackedFloat32Array()
 var _left := PackedFloat32Array()
 var _right := PackedFloat32Array()
 var _routes: Array[PackedFloat32Array] = []
@@ -44,6 +45,7 @@ func _init() -> void:
 	_apex.resize(COUNT)
 	_straight.resize(COUNT)
 	_clear_straight.resize(COUNT)
+	_bend_ahead.resize(COUNT)
 	_left.resize(COUNT)
 	_right.resize(COUNT)
 	_left.fill(-EDGE)
@@ -76,6 +78,11 @@ func _init() -> void:
 				clear = false
 				break
 		_clear_straight[i] = int(clear)
+	var distance := INF
+	for i in range(COUNT * 2 - 1, -1, -1):
+		var n := i & MASK
+		distance = 0.0 if absf(_track.bend(n * _spacing)) > .034 else distance + _spacing
+		_bend_ahead[n] = distance
 	_routes.make_read_only()
 	var error := validation_error()
 	assert(error.is_empty(), error)
@@ -195,8 +202,13 @@ func kick_clear(f: float) -> bool:
 	return _clear_straight[floori(f) & MASK] != 0
 
 
+func bend_ahead(f: float) -> float:
+	var next := ceili(f)
+	return _bend_ahead[next & MASK] + (next - f) * _spacing
+
+
 func static_bytes() -> int:
-	return COUNT * (4 * (3 + _routes.size()) + 2)
+	return COUNT * (4 * (4 + _routes.size()) + 2)
 
 
 ## The same swept geometry used by the race, including the last-to-first segment.

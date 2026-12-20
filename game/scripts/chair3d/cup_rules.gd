@@ -6,6 +6,32 @@ const V2 := "v2"
 const FIELD_REVISIONS := {REFERENCE: 1, V2: 2}
 const LEVELS := ["intern", "specialist", "director"]
 const DEFAULT_LEVEL := "specialist"
+const DIFFICULTY := {
+	"intern": {
+		"delay": [.32, .60], "free": 15.3, "variation": .35,
+		"bend": 12.8, "drift_bend": 14.2, "boost": 20.0,
+		"preview": .32, "lateral_error": .45, "plan_hold": .65,
+		"kick": .45, "drift": .55, "release_charge": .43,
+		"mistake": .18, "mistake_duration": .55, "brake_error": 3.2,
+		"defence": 0.0, "reaction": .85, "nitro": 1, "double": false,
+	},
+	"specialist": {
+		"delay": [.16, .38], "free": 16.9, "variation": .25,
+		"bend": 14.4, "drift_bend": 16.5, "boost": 24.5,
+		"preview": .40, "lateral_error": .24, "plan_hold": .50,
+		"kick": .95, "drift": 1.10, "release_charge": .69,
+		"mistake": .08, "mistake_duration": .38, "brake_error": 1.8,
+		"defence": .30, "reaction": .55, "nitro": 3, "double": false,
+	},
+	"director": {
+		"delay": [.08, .24], "free": 17.8, "variation": .20,
+		"bend": 15.7, "drift_bend": 18.2, "boost": 30.25,
+		"preview": .48, "lateral_error": .10, "plan_hold": .40,
+		"kick": 1.25, "drift": 1.55, "release_charge": .82,
+		"mistake": .025, "mistake_duration": .22, "brake_error": .8,
+		"defence": .55, "reaction": .35, "nitro": 5, "double": true,
+	},
+}
 const REVISIONS := {
 	"physics_course": 1,
 	"solo_rules": 1,

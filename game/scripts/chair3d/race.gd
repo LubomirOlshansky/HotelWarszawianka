@@ -378,8 +378,11 @@ func _init(opts: Dictionary = {}) -> void:
 				_streams[i] = CupRules.stream_state(seed, i)
 			_bot_view = BotDriver.Snapshot.new()
 			_bots.resize(riders.size())
+			var level: Dictionary = CupRules.DIFFICULTY.get(_cup_config.level, CupRules.DIFFICULTY[CupRules.DEFAULT_LEVEL])
 			for slot in range(1, riders.size()):
-				_bots[slot] = BotDriver.new(slot, self, Cmd.new(), _stream_random.bind(slot))
+				var delay: Array = level.delay
+				riders[slot].delay = lerpf(delay[0], delay[1], _stream_random(slot))
+				_bots[slot] = BotDriver.new(slot, self, Cmd.new(), _stream_random.bind(slot), level)
 	order = riders.duplicate()
 
 
