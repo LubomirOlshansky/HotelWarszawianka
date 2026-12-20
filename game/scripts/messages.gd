@@ -43,6 +43,8 @@ const Access := preload("res://scripts/access.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Chatter := preload("res://scripts/chatter.gd")
 
+signal caption_displayed(item: Dictionary)
+signal caption_discarded(item: Dictionary)
 signal started(item: Dictionary)
 signal ended(item: Dictionary)
 signal attention_changed
@@ -283,6 +285,8 @@ func _record(q: Dictionary, seen: bool) -> void:
 func _missed(q: Dictionary) -> void:
 	if not q.seen and q.get("held_for_reading", false):
 		_record(q, false)
+	if not q.seen and caption_discarded.has_connections():
+		caption_discarded.emit(q)
 
 
 ## Works out the context from what runs now: a scripted moment (`focus`), a race, a police chase
@@ -604,7 +608,7 @@ func request(req: Dictionary) -> int:
 	_words(q)
 	if req.get("probe", false):
 		var rule := _rule(q)
-		if rule == SHOW and req.occupied:
+		if rule == SHOW and req.get("occupied", false):
 			rule = DEFER
 		return DROP if rule == DEFER and rank == AMBIENT else rule
 	var result := _submit(q)
@@ -741,6 +745,8 @@ func _fits(q: Dictionary, words: int) -> bool:
 ## One moving caption. At a stop the independent rectangles may be used together. A protected
 ## broadcast keeps its whole reading window even when tune emits a synchronous station label.
 func _rule(q: Dictionary) -> int:
+	if q.has("availability") and not q.availability.call():
+		return DROP
 	# A queued caption may cross a stop or a language switch. Reprice it
 	# only on those changes, before testing the burst and minute limits.
 	if q.get("language", Lang.code) != Lang.code or (q.has("compact") and q.compact != (attention != STOPPED)):
@@ -950,6 +956,8 @@ func _start(q: Dictionary) -> void:
 func displayed(q: Dictionary) -> void:
 	if q.is_empty() or q.seen or _index_same(_active, q) < 0:
 		return
+	if q.has("availability") and not q.availability.call():
+		return
 	q.seen = true
 	_record(q, true)
 	q.visible_at = clock
@@ -959,6 +967,9 @@ func displayed(q: Dictionary) -> void:
 		spent += int(q.cost)
 		_charges.append({"until": clock + WINDOW, "words": q.cost})
 		_expires_at = minf(_expires_at, clock + WINDOW)
+
+	if caption_displayed.has_connections():
+		caption_displayed.emit(q)
 
 
 func _retire(q: Dictionary, gap := true) -> void:

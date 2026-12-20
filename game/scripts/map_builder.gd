@@ -13687,14 +13687,26 @@ func _mark_crowns() -> void:
 				_crown[at + 1] = maxi(_crown[at + 1], hi)
 
 
-## Whether a tree crown fills the point (x, y, z) (the crown grid, `_mark_crowns`): its cell lies under
-## a crown whose band (base to top) holds y. follow_camera.gd `covered` asks it along the view ray.
-func crown_covers(x: float, y: float, z: float) -> bool:
+func _crown_cell(x: float, z: float) -> int:
 	var i := floori((x - _roof_x0) / ROOF_CELL)
 	var j := floori((z - _roof_z0) / ROOF_CELL)
 	if i < 0 or j < 0 or i >= _roof_nx or j >= _roof_nz or _crown.is_empty():
+		return -1
+	return (j * _roof_nx + i) * 2
+
+
+## The highest crown above this point, including the open space underneath its branches.
+func crown_top(x: float, z: float) -> float:
+	var at := _crown_cell(x, z)
+	return CROWN_Y0 + _crown[at + 1] * CROWN_STEP if at >= 0 and _crown[at] > 0 else -INF
+
+
+## Whether a tree crown fills the point (x, y, z) (the crown grid, `_mark_crowns`): its cell lies under
+## a crown whose band (base to top) holds y. follow_camera.gd `covered` asks it along the view ray.
+func crown_covers(x: float, y: float, z: float) -> bool:
+	var at := _crown_cell(x, z)
+	if at < 0:
 		return false
-	var at := (j * _roof_nx + i) * 2
 	var lo := _crown[at]
 	return lo != 0 and y >= CROWN_Y0 + lo * CROWN_STEP and y <= CROWN_Y0 + _crown[at + 1] * CROWN_STEP
 
@@ -14708,6 +14720,8 @@ func _build_street_furniture() -> void:
 
 ## Street-lamp heads, and the light they give off at night (linear; alpha = halo brightness).
 const LAMP_HEAD := Color("#d9d4c3")
+## Street shelter roof in the prop's local X/Z plane.
+const SHELTER_FOOTPRINT := Rect2(-2.15, -0.90, 4.3, 1.95)
 ## The landmarks loop: the shelter's poster box faces (an orange poster over a cream band),
 ## lit at night in SHELTER_GLOW through the street lamps' fixture.gdshader.
 const SHELTER_POSTER := [Color("#e8603f"), Color("#f1e7cf")]

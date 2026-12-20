@@ -402,6 +402,8 @@ func wire(m: Node) -> void:
 		systems["crowds"] = [m.crowds, "spent_usec", true]  # loop MW-3
 	if m.life != null:
 		systems["city life"] = [m.life, "spent_usec", true]  # loop MW-4
+	if m.street_records != null:
+		systems["street records"] = [m.street_records, "spent_usec", true]
 	if m.buses != null:
 		systems["buses"] = [m.buses, "spent_usec", true]  # the night-buses loop
 	if m.crazy_drivers != null:

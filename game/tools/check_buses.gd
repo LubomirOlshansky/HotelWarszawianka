@@ -47,6 +47,7 @@ func _run() -> void:
 	_check_people(digest)
 	_check_service(digest)
 	_check_horn(digest)
+	await _check_horn_reaction()
 	_check_eggs(digest)
 	await _check_stuck(data, digest)
 	_map_jump(g)
@@ -203,6 +204,32 @@ func _check_horn(digest: PackedStringArray) -> void:
 	b.free()
 	w.free()
 	digest.append("horn once per %.1f s" % Buses.HORN_GAP)
+
+
+func _check_horn_reaction() -> void:
+	var walkers := preload("res://scripts/pedestrians.gd").new()
+	var map := Fakes.FlatMap.new()
+	root.add_child(map)
+	root.add_child(walkers)
+	walkers.set_process(false)
+	await walkers.setup(map, null, null, {"paths":[{"k":"foot", "p":[0,0,100,0], "w":3.0}]})
+	walkers._spawn_on(0, 8.0, Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2(100, 100), true, 1.0)
+	var slot := walkers._alive.find(1)
+	if slot < 0:
+		problems.append("horn reaction fixture has no walker")
+	else:
+		walkers._dir[slot] = -1
+		var reactions := [0]
+		walkers.person_disturbed.connect(func(): reactions[0] += 1)
+		var bus := Buses.new()
+		bus.walkers = walkers
+		bus.vehicle = func(): return [Vector3.ZERO, 15.0, false]
+		bus.honk()
+		if reactions[0] != 1 or walkers._dir[slot] != 1:
+			problems.append("an actual horn startle did not reach the road safety observer")
+		bus.free()
+	walkers.free()
+	map.free()
 
 
 func _check_eggs(digest: PackedStringArray) -> void:

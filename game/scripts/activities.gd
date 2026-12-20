@@ -245,6 +245,12 @@ func may_start(a: Activity, retry := false) -> bool:
 	return bool(world.call())
 
 
+## Passive challenges share offer protection without reserving the slot.
+func passive_admitted() -> bool:
+	return opening_settled() and not automatic_offers_held() and slot_blocker() == null \
+			and not offering() and bool(world_free.call())
+
+
 ## PT-72: the player-start gate returns the blocker for queue feedback, or "" when free.
 ## It shares the kit gate with `may_start` and uses the player world gate for manual starts.
 ## A chapter preview ignores only the activity whose result is closing. A chapter the player

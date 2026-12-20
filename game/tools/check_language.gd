@@ -126,6 +126,14 @@ func _fail(msg: String) -> void:
 
 ## lang.gd's rules.
 func _check_resolve() -> void:
+	var roads := preload("res://scripts/street_records.gd")
+	var times: Array = roads.format_time("time", 16230)
+	if times != ["Czas · 16,2 s", "Time · 16.2 s"]:
+		_fail("road times do not use their language's decimal marker")
+	for band: String in ["slow", "mid", "fast"]:
+		var pair: Array = roads.words("photo_" + band)
+		if pair.size() != 2 or pair[0] == pair[1] or (pair[0] % 400).length() > 24 or (pair[1] % 400).length() > 24:
+			_fail("road photo captions exceed their bilingual bounds for " + band)
 	if Lang.resolve("pl") != "pl" or Lang.resolve("en") != "en":
 		_fail("a saved choice must win over the phone's language")
 	if not Lang.resolve("") in Lang.CODES or not Lang.resolve("xx") in Lang.CODES:

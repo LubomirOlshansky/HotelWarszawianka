@@ -42,6 +42,17 @@ const STREET_ROUTES := {
 const STREET_MOVING_SECONDS := 120.0
 const STREET_HEADLESS_SIZE := Vector2i(960, 540)
 
+const RECORD_CAMERAS := {"tamka":"tamka_e", "marsz":"marsz_n", "swiet":"swiet_w", "aleje":"aleje_e"}
+
+enum RecordPhase { START, WARMUP, APPROACH, DRIVE, WAIT, DONE }
+
+var _record_at := 0.0
+var _record_phase := RecordPhase.START
+var _record_scan := 0.0
+var _record_speed := 0.0
+var _record_attempts := 0
+var _record_hits: Array[String] = []
+
 var _street: Exposure
 var _street_track: RouteTrack
 var _street_distance := 0.0
@@ -316,6 +327,173 @@ func _frame(dt: float) -> void:
 			_traffic_census.advance(dt)
 	if m.flags.street_report and not _street_written:
 		_street_frame(dt)
+	if m.flags.record_drive != "" and _record_phase != RecordPhase.DONE:
+		_record_drive(dt)
+
+
+func _record_drive(dt: float) -> void:
+	var roads: Node = m.street_records
+	var camera: Dictionary = {} if roads == null else roads.cameras.get(RECORD_CAMERAS[m.flags.record_drive], {})
+	if camera.is_empty():
+		_record_finish("camera unavailable")
+		return
+	var e: int = camera.edge
+	var start: float = m.graph.e_s0[e]
+	var finish: float = m.graph.e_s1[e]
+	var pos: Vector3 = m.car.global_position
+	var p := Vector2(pos.x, pos.z)
+	var s: float = m.graph.project(e, p)
+	_record_at += dt
+	match _record_phase:
+		RecordPhase.START:
+			if not m.activities.opening_settled() or m.first10.guide_on() or m.first10.guided():
+				_record_finish("admission blocked")
+				return
+			roads.exposure.connect(_record_event)
+			m.hud.messages.caption_displayed.connect(_record_caption)
+			_record_spawn(e, start + 3.0)
+			_record_phase = RecordPhase.WARMUP
+		RecordPhase.WARMUP:
+			# Let the normal moving-play and offer clocks run before measuring the pass.
+			if roads._can_show():
+				_record_phase = RecordPhase.APPROACH
+				_record_at = 0.0
+			elif _record_at > 95.0:
+				_record_finish("admission blocked")
+			else:
+				_record_follow(e, s, minf(1.6, maxf(0.0, float(camera.s) - 17.0 - s)), dt)
+		RecordPhase.APPROACH:
+			if not roads._can_show():
+				if _record_at > 35.0:
+					_record_finish("admission blocked")
+				return
+			_record_attempts += 1
+			_record_hits.clear()
+			_record_spawn(e, start - 5.0)
+			_record_phase = RecordPhase.DRIVE
+			_record_at = 0.0
+		RecordPhase.DRIVE:
+			var exit: float = Main.StreetRecords.Rules.signed_distance(m.graph, e, finish, p)
+			if exit > 3.5 and s >= finish - 2.0:
+				_record_phase = RecordPhase.WAIT
+				_record_at = 0.0
+				return
+			if _record_at > 75.0 or not roads._clean():
+				_record_retry("person reaction" if not roads._clean() else "drive timed out")
+				return
+			var cruise := 9.0 if s > float(camera.s) + 3.0 else 13.0
+			_record_follow(e, s, cruise, dt)
+		RecordPhase.WAIT:
+			_record_follow(e, s, 0.0, dt)
+			if _record_hits.has("street") and _record_hits.has("radar") and _record_at >= 3.0:
+				_record_finish("finished")
+			elif _record_at >= 5.0:
+				_record_retry("crossing suppressed or incomplete")
+
+
+## Only setup restarts the car. During a pass it uses the ordinary steering, pedals and collisions.
+func _record_spawn(e: int, s: float) -> void:
+	var d: Vector2 = m.graph.direction(e, s)
+	var at: Vector2 = m.graph.point_at(e, s, _record_offset(e))
+	var y: float = m.map.drive_height(at.x, at.y, m.graph.height(e, s))
+	m.car.relocate(Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y)), Vector3(at.x, y, at.y)))
+	m._cut_camera()
+	_record_scan = 0.0
+
+
+func _record_offset(e: int) -> float:
+	return m.graph.lane_offset(e, 0)
+
+
+func _record_follow(e: int, s: float, cruise: float, dt: float) -> void:
+	var car: Main.Car = m.car
+	var p := Vector2(car.global_position.x, car.global_position.z)
+	var speed := maxf(0.0, car.forward_speed)
+	_record_scan -= dt
+	if _record_scan <= 0.0:
+		_record_scan = 0.1
+		_record_speed = _record_safe_speed(e, s, p, car.global_position.y, speed, cruise)
+	var aim_s := s + 5.0 + speed * 0.45
+	var d: Vector2 = m.graph.direction(e, aim_s)
+	var aim: Vector2 = m.graph.point_at(e, aim_s, _record_offset(e))
+	aim += d * maxf(0.0, aim_s - m.graph.e_len[e])
+	var delta := (aim - p).normalized()
+	var wanted := minf(cruise, _record_speed)
+	car.target_dir = Vector3(delta.x, 0.0, delta.y) if wanted > 0.0 else Vector3.ZERO
+	car.braking = speed > maxf(0.7, wanted + 1.0)
+	car.throttle = wanted / car.top_speed() if not car.braking else 0.0
+
+
+func _record_safe_speed(e: int, s: float, p: Vector2, y: float, speed: float, cruise: float) -> float:
+	var wanted := cruise
+	var d: Vector2 = m.graph.direction(e, s)
+	var stops: PackedFloat32Array = m.graph.e_stops[e]
+	for i in range(0, stops.size(), 3):
+		var gap := stops[i] - s - 2.6
+		if gap >= -0.5 and m.graph.light(int(stops[i + 1]), int(stops[i + 2])) != Traffic.LaneGraph.GREEN:
+			wanted = minf(wanted, sqrt(6.0 * maxf(0.0, gap)))
+	if m.traffic != null:
+		for other in m.traffic.drivers():
+			if not other.ghost:
+				var v := Vector2(-sin(other.yaw), -cos(other.yaw)) * other.v
+				wanted = _record_yield(p, y, d, other.pos, v, speed, wanted, 2.2, 7.0)
+	if m.life != null:
+		for group: Array in [m.life._pedziks, m.life._kerbers, m.life._scoots, m.life._mob, m.life._riders, m.life._dogs, m.life._runners]:
+			for person in group:
+				var v: Vector2 = person.udir * person.dir * person.v
+				wanted = _record_yield(p, y, d, person.p3, v, speed, wanted, 4.3, 6.5)
+	if m.walkers != null:
+		for i in m.walkers._alive.size():
+			if m.walkers._alive[i] != 0:
+				wanted = _record_yield(p, y, d, m.walkers._pos[i], Vector2.ZERO, speed, wanted, 1.5, 5.0)
+	return wanted
+
+
+func _record_yield(p: Vector2, y: float, d: Vector2, at: Vector3, v: Vector2,
+		speed: float, wanted: float, clearance: float, headway: float) -> float:
+	var rel := Vector2(at.x, at.z) - p
+	var along := rel.dot(d)
+	if along < -1.0 or along > 40.0 or absf(at.y - y) > 1.5:
+		return wanted
+	var side := Vector2(-d.y, d.x)
+	var lat := rel.dot(side)
+	var later := lat + v.dot(side) * minf(2.0, maxf(0.0, along) / maxf(speed, 3.0))
+	if signf(lat) == signf(later) and minf(absf(lat), absf(later)) > clearance:
+		return wanted
+	var lead := maxf(0.0, v.dot(d))
+	return minf(wanted, lead + sqrt(5.0 * maxf(0.0, along - headway - speed * 0.6)))
+
+
+func _record_retry(why: String) -> void:
+	if _record_attempts >= 4:
+		_record_finish(why)
+		return
+	print("record drive: retry after ", why)
+	_record_phase = RecordPhase.APPROACH
+	_record_at = 0.0
+
+
+func _record_event(stage: String, row: Dictionary) -> void:
+	if _record_phase not in [RecordPhase.DRIVE, RecordPhase.WAIT]:
+		return
+	if stage == "completed":
+		_record_hits.append(row.kind)
+		print("record drive: ", JSON.stringify(row))
+	elif stage == "shown":
+		print("record drive: feedback shown")
+
+
+func _record_caption(item: Dictionary) -> void:
+	if item.id == Main.StreetRecords.RECEIPT_ID:
+		print("record drive: caption ", item.text_en)
+
+
+func _record_finish(why: String) -> void:
+	_record_phase = RecordPhase.DONE
+	m.play_stats.pause()
+	print("record drive: %s %s (%d completions)" % [m.flags.record_drive, why, _record_hits.size()])
+	m.get_tree().quit()
+
 
 
 func _traffic_census_row(row: Dictionary) -> void:

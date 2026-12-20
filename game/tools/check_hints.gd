@@ -168,6 +168,23 @@ func _dropped_coach() -> void:
 
 func _decide() -> void:
 	_dropped_coach()
+	var road := Hints.new()
+	var road_hud := StubHud.new()
+	var ready := _free({"street_record":true, "street_record_running":true})
+	_expect(road.tick(Hints.GAP, ready, road_hud) == "street_record" and not road.seen.has("street_record"),
+			"road hint counts only after placement")
+	road_hud.shown = true
+	road.tick(0.2, _free({"street_record_running":true}), road_hud)
+	_expect(road.current == "street_record", "the visible road hint keeps its slot during the attempt")
+	road.tick(0.2, _free(), road_hud)
+	_expect(road.current == "", "ending the attempt clears the road hint")
+	var intro := {}
+	road.save_to(intro)
+	var loaded := Hints.new()
+	loaded.load_from(intro)
+	_expect(loaded.seen.get("street_record") == 1 and loaded.tick(Hints.GAP, ready, null) == "", "road hint survives reload")
+	loaded.load_from({"tips_off":1})
+	_expect(loaded.tick(Hints.GAP, ready, null) == "", "SKIP TIPS suppresses the road hint")
 	var h := Hints.new()
 	# Nothing in a chase or a scripted moment, nor under a card.
 	for ctx in [Messages.CHASE, Messages.FOCUS]:

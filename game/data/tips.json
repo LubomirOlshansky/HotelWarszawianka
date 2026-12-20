@@ -22,6 +22,7 @@
 		{"tag": "", "pl": "Nocą miasto żyje inaczej. Porę dnia przestawisz zegarem na mapie.", "en": "The city feels different at night. The map clock changes the hour.", "kind": ["Noc", "Night"]}
 	],
 	"hints": {
+		"street_record": {"pl": "Przejedź cały odcinek. Pobij swój czas!", "en": "Drive the whole block. Beat your time!"},
 		"stop": {"pl": "Zwolnij i stań w kole", "en": "Slow down and stop in the ring"},
 		"reverse": {"pl": "Trzymaj HAMULEC, żeby cofnąć", "en": "Hold BRAKE to reverse"},
 		"minimap": {"pl": "Dotknij mapy: zadania i miejsca", "en": "Tap the map: quests and places"},

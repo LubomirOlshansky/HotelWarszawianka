@@ -30,6 +30,8 @@ extends Node
 ## --clicks=X:Y:F,... clicks and --drag=X:Y:F:DX:DY:F2 drags a finger through the real input path.
 ## Loop 10a: --drive-into-water=X,Z starts the car there and drives it flat out into the nearest
 ## water as if it had jumped the edge (the splash and the tow, printed as `water:` lines).
+## --street-records=off disables FOTORADAR and street timing. --record-drive=tamka|marsz|swiet|aleje
+## drives the block and prints the outcomes. --street-records=log prints camera positions.
 ## The driving-feel loop: --ram-test drives the car into the back of a traffic car and logs the
 ## hit, the shove and how soon it gets past (`ram test:` lines).
 ## Loop 2e: --call-in=S brings the first rescue call after S seconds of play, --settings-tab=NAME
@@ -197,6 +199,7 @@ const Hints := preload("res://scripts/hints.gd")
 const StuckOffer := preload("res://scripts/stuck_offer.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const MapTrack := preload("res://scripts/map_track.gd")
+const StreetRecords := preload("res://scripts/street_records.gd")
 const PlayStats := preload("res://scripts/play_stats.gd")
 const QualityKeep := preload("res://scripts/quality_keep.gd")
 const StopAssist := preload("res://scripts/stop_assist.gd")
@@ -221,7 +224,7 @@ const DEV_HARNESS := "res://scripts/dev_harness.gd"
 ## (settings.gd pitch, follow_camera.gd PITCHES) or --pitch=.
 ## Also written by a command-line flag (dev_flags.gd).
 var camera_pitch := -FollowCamera.DEFAULT_PITCH
-const CAMERA_DISTANCE := 500.0
+const CAMERA_DISTANCE := FollowCamera.CAMERA_DISTANCE
 ## Height of the view in metres (orthographic size): wide enough to read the city.
 ## Also written by a command-line flag (dev_flags.gd).
 var base_size := FollowCamera.DEFAULT_SIZE
@@ -401,6 +404,7 @@ var _stuck_offer: StuckOffer
 var _hints_t := 0.0
 ## The beta's anonymous play stats (play_stats.gd, docs/STATS.md): it listens to the systems' signals.
 var play_stats: PlayStats
+var street_records: Node
 static var _stats_launch := PlayStats.Launch.new()  # New Game reloads this scene in the same process.
 var _keep := QualityKeep.new()  # perf thread: manual levels kept, Experimental saved (quality_keep.gd)
 var tape: Tape
@@ -1926,6 +1930,10 @@ func _build_world() -> void:
 	_build_first10()
 	_build_crash_scenes()
 	await LoadYield.tick("_build_crash_scenes")
+	street_records = StreetRecords.make(_build_ctx(), activities, first10, ped_zones,
+			func() -> bool: return _started and title == null and not _opening_on and _bench_ghost == null and not _phone_bench \
+					and not (fotka != null and fotka.is_open()) and not (promo != null and promo.holds_car()), [walkers, life, fans])
+	await LoadYield.tick("street_records")
 	_build_play_stats()
 	await _load_mark(0.99)
 	_set_quality(quality_choice)
@@ -2907,7 +2915,7 @@ func _build_play_stats() -> void:
 			{"platform": OS.get_name(), "lang": Lang.code, "quality_tier": Tiers.NAMES[auto_quality] if quality_choice == Tiers.AUTO else Tiers.NAMES[quality_choice],
 			"controls": controls.scheme, "test_device": settings.test_device})
 	play_stats.watch({"wallet": wallet, "car": car, "is_flying": func() -> bool: return flying, "activities": activities, "stories": stories,
-			"boot_ms": Boot.title_ms, "title": title, "hud": hud, "hints": hints, "pinned": func() -> bool: return not quest_pin.is_empty(),
+			"street_records": street_records, "boot_ms": Boot.title_ms, "title": title, "hud": hud, "hints": hints, "pinned": func() -> bool: return not quest_pin.is_empty(),
 			"police": police, "first10": first10, "tajny": tajny, "districts": districts, "egg_book": egg_book, "napkin": napkin, "garage": garage,
 			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "governor": governor, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.NAMES[quality], view.stretch_shrink, _cap]})
 
@@ -4701,7 +4709,7 @@ func _fill_map_list(entries: Array) -> void:
 	var f := {"car": here, "entries": entries, "jobs": wallet.jobs if wallet != null else {},
 			"now": entries[0] if not entries.is_empty() and str(entries[0]["action"]) == Lines.NOW else {},
 			"friends": first10 == null or first10.friends_open(), "steps": [], "stories": [],
-			"chairs": chairs.book_facts() if chairs != null else {}}
+			"chairs": chairs.book_facts() if chairs != null else {}, "street_records": street_records.book_facts() if street_records != null else {}}
 	var by_group := {}
 	for e: Dictionary in entries:
 		if str(e["action"]) != Lines.NOW:
@@ -5371,6 +5379,8 @@ func _hints_frame(dt: float) -> void:
 			"tow_call": ev_tow != null and ev_tow.needs_heli(), "tesla_next": activities.opening_settled() and ev_tow != null and ev_tow.story_next(wallet.intro, wallet.jobs),
 			"declined": tajny != null and tajny.declines > 0, "climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
 			"land_near": person != Vector3.INF and Vector2(person.x - heli.global_position.x, person.z - heli.global_position.z).length() < Hints.LAND_NEAR}
+	f["street_record"] = street_records != null and street_records.hint_ready()
+	f["street_record_running"] = street_records != null and street_records.hint_active()
 	hints.tick(_hints_t, f, hud)
 	_hints_t = 0.0
 	if hints.dirty:
@@ -6693,6 +6703,7 @@ func _on_heli_landed() -> void:
 
 
 func _set_flying(on: bool) -> void:
+	if on != flying and street_records != null: street_records._interrupt()
 	flying = on
 	_fotka_car = Transform3D.IDENTITY
 	heli.visible = on

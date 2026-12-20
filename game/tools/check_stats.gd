@@ -672,6 +672,15 @@ func _chapters() -> void:
 	s._leg_s = 95.0
 	s._leg_m = 1800.0
 	s._leg_fly = 20.0
+	s._road_exposure("candidate", {})
+	s._road_exposure("moving", {"dt":4.0, "eligible":true})
+	s._raw_gap = 8.0
+	s._road_exposure("shown", {})
+	s._road_exposure("completed", {"kind":"street", "band":"short", "pb":true, "repeat":true})
+	s._road_exposure("candidate", {})
+	s._road_exposure("suppressed", {})
+	s._road_exposure("moving", {"dt":6.0, "eligible":true})
+	s._raw_gap = 7.0
 	var b := Activity.new()
 	b.tag = "next job"
 	s._on_run_started(b)
@@ -679,6 +688,14 @@ func _chapters() -> void:
 	_expect(lg.size() == 1 and lg[0]["props"]["from"] == "trend_job" and lg[0]["props"]["to"] == "next_job"
 			and int(lg[0]["props"]["seconds"]) == 95 and absf(float(lg[0]["props"]["km"]) - 1.8) < 0.01
 			and int(lg[0]["props"]["fly_s"]) == 20, "leg_end: %s" % [lg])
+	var props: Dictionary = lg[0].props if not lg.is_empty() else {}
+	_expect(props.get("eligible_s") == 10.0 and props.get("max_gap_s") == 6.0 and props.get("raw_max_gap_s") == 8.0,
+			"exposure includes leading and trailing moving gaps")
+	_expect(props.get("candidate_n") == 2 and props.get("shown_n") == 1 and props.get("completed_n") == 1
+			and props.get("repeat_n") == 1 and props.get("suppressed_n") == 1, "leg exposure counters")
+	s._road_exposure("completed", {"kind":"street", "band":"short"})
+	_expect(_events(s, "street_result").size() == 1 and PlayStats.clean("street_result", {"kind":"Tamka", "band":"short"}).is_empty(),
+			"closed legs stay closed and the result schema accepts only defined kinds and bands")
 	s._on_run_started(b)
 	_expect(s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "leg_end").size() == 1, "a second start with no leg between logged leg_end")
 	s._on_run_ended(b, "done", 5.0)
@@ -736,11 +753,19 @@ func _resumed_legs() -> void:
 		s.tracked.clear()
 		for second in before:
 			s._process(1.0)
+		s._road_exposure("moving", {"dt":3.0, "eligible":true})
 		s.pause()
+		s._road_exposure("candidate", {})
 		s.pause()
 		_expect(_names(s).count("leg_end") == (1 if before >= 10 else 0),
 				"a %d s free drive only logs left when it reaches 10 s" % before)
 		s.resume()
+		_expect(s._exposure.eligible_s == 0.0 and s._exposure.candidate_n == 0, "a resumed leg resets its exposure counters")
+		var old_mode := s.mode
+		s.mode = PlayStats.Mode.OFF
+		s._road_exposure("moving", {"dt":3.0, "eligible":true})
+		s.mode = old_mode
+		_expect(s._exposure.eligible_s == 0.0, "disabled stats ignore road exposure")
 		for second in 30:
 			s._process(1.0)
 		s._on_run_started(a)

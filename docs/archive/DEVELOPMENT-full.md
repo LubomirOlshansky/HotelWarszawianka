@@ -6199,6 +6199,9 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--radio-log` | loop MW-5: print `radio:` lines (tunes, track changes, host lines with the gap since the last, unlocks, PÓŁNOC FM on air / reruns) and the city sounds' `sounds:` lines (emitters on and off, chimes, tolls, the 02:00 beat) |
 | `--unlock=all\|N[,N]` | loop MW-5: every PÓŁNOC FM track for this run (nothing saved), or open track N as an egg would (toast, saved unless `--nosave`) |
 
+| `--street-records=off` | Disable road records and the FOTORADAR signs for comparison runs. |
+| `--street-records=log` | Print each placed FOTORADAR camera ID and world position once as a `street_records: camera` line. |
+| `--record-drive=tamka\|marsz\|swiet\|aleje` | Follow the validated camera lane past both block timing planes and print completions, feedback and admission failures. Run with `--nosave --notitle --free`. |
 | `--notitle` | skip the title screen (the testing flags `--demo --shots --autopilot --race --mission --rival --bench` skip it anyway) |
 | `--title` | show the title screen even with those flags (for screenshots) |
 | `--kebab=N` | put the car in a stand's ring and take kebab order N (the same N gives the same order; stand N mod 7) |

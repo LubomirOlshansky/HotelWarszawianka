@@ -109,6 +109,11 @@ func _initialize() -> void:
 	await process_frame
 	_ride_entry()
 	_words()
+	var facts := {"street_records":{"title":["Rekord ulicy", "Street record"],
+			"rows":[[["Tamka","Tamka"],["Rekord · 15,0 s","Best · 15.0 s"]]]}}
+	var records := QuestBook._collection(facts)
+	_expect(records.size() == 1 and records[0].id == "col_street_records" and records[0].facts == facts.street_records.rows
+			and not records[0].has("progress"), "road records add Collection detail without a progression denominator")
 	var f := _facts()
 	_tabs(f)
 	_steps(f)

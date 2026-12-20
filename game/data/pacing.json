@@ -11,6 +11,12 @@
 		"boat_failures": 3,
 		"boat_stall": 180
 	},
+	"street_records": {
+		"_note": "Seconds of unpaused play. Person reactions disqualify scoring. Receipts age from submission to Messages.",
+		"unsafe": 5,
+		"receipt_life": 8,
+		"result_gap": 30
+	},
 	"reading": {
 		"_note": "Optional words in the last minute, by attention state. Fast and quiet allow none. Burst is the most words in a moving caption.",
 		"stopped": 90,

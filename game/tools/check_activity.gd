@@ -1766,7 +1766,12 @@ func _offer_slot() -> void:
 	d._last = null
 	_expect(not d.outranked(b), "slot: nothing waits, nothing outranks the road")
 	# One offer in the slot: a call ringing holds every other activity, its own world test or not.
-	_expect(d.may_start(b), "slot: nothing up, the job may start")
+	_expect(d.may_start(b) and d.passive_admitted(), "slot: nothing up, the job and passive scoring may start")
+	b.offer_busy = false
+	b.phase = Activity.Phase.OFFER
+	_expect(not d.passive_admitted(), "a roadside request suppresses passive scoring")
+	b.phase = Activity.Phase.IDLE
+	b.offer_busy = true
 	a.ring()
 	_expect(not d.may_start(b) and not d.may_start(c), "slot: a call rings: nobody else starts or phones")
 	_expect(d.may_start(a), "slot: the call that rings is not held by itself")

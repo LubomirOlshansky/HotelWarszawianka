@@ -961,6 +961,8 @@ def main(map_dir):
     index["cut_walls"] = [{"k": ln["k"], "ty": ln.get("ty", ""), "p": ln["p"]} for ln in data.get("lines", [])
                           if (ln.get("k") == "wall" or (ln.get("k") == "fence" and str(ln.get("ty", "")).startswith("parapet")))
                           and _near_cut(ln["p"])]
+    # Roadside placement can check the same oriented shelter footprint before loading any sector.
+    index["shelter_footprints"] = data.get("shelters", [])
     # The car parks' outlines, city-wide: props and billboards keep off them (eggs.gd).
     index["lots"] = [{"k": a["k"], "p": a["p"]} for a in data.get("surfaces", []) if a["k"] == "parking"]
     index["sectors"] = {"size": SECTOR, "margin": MARGIN, "point_margin": POINT_MARGIN,

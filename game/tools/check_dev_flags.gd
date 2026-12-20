@@ -47,7 +47,7 @@ const RUN_DECISIONS := ["_governor_on", "_crash_auto", "_rave_auto", "_shisha_au
 ## The lists that must play with no harness: a tester's launch and the whole-game runs of the
 ## proofs and of Autopilot (their flags without a test flag).
 const NO_HARNESS_LISTS := [
-	["--nosave"],
+	["--nosave"], ["--nosave", "--street-records=off"], ["--nosave", "--street-records=log"], ["--nosave", "--record-drive=unknown"],
 	["--nosave", "--notitle", "--prebuilt", "--gps-in=100000", "--parody-log", "--crawl-log", "--rave-log",
 		"--shisha-log", "--padel-log", "--trend-log", "--meet-log", "--boat-log", "--dekalog-log", "--kino-log",
 		"--ev-log", "--stories-log", "--clock=20:30", "--date=20261114", "--call-in=100000"],
@@ -66,12 +66,12 @@ const HARNESS_LISTS := [
 	["--nosave", "--street-report"], ["--nosave", "--street-report=x.json"],
 	["--nosave", "--traffic-census"],
 	["--nosave", "--street-sample"], ["--nosave", "--street-route=hoza"],
-	["--nosave", "--opening-drive"],
+	["--nosave", "--opening-drive"], ["--nosave", "--record-drive=tamka"],
 ]
 ## The harness calls with no test of a value `wants_harness()` reads above them: each reads its
 ## flags itself and does nothing when they are empty (callee -> those flag values, read as
 ## `m.flags.NAME` in its body in dev_harness.gd).
-const TESTS_ITSELF := {"_inject_clicks": ["clicks", "drags"], "_stop_step": ["stops"], "_frame": ["street_report", "traffic_census"]}
+const TESTS_ITSELF := {"_inject_clicks": ["clicks", "drags"], "_stop_step": ["stops"], "_frame": ["street_report", "traffic_census", "record_drive"]}
 ## main.gd's values that only the harness sets to what a call's test looks for (value -> those
 ## values): water_test is 1 or 2 only after `harness._start_water_test()`, which runs under
 ## `flags._water_test_at`.
@@ -103,6 +103,13 @@ func _go() -> void:
 	var calls := _harness(main_src, wants)
 	_street_sample()
 	_opening_drive()
+	var street_game: Node = load("res://scripts/main.gd").new()
+	var street_flags := DevFlags.new()
+	street_flags.m = street_game
+	street_flags.parse_with(PackedStringArray(["--street-records=log"]))
+	if not street_flags.street_records or not street_flags.street_records_log or street_flags.wants_harness():
+		_fails.append("street-records=log must log placement with the feature on, without a drive harness")
+	street_game.free()
 	_barrier_flags()
 	_race_flags_skip_title()
 	_reel_builds_at_runtime()

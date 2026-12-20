@@ -600,26 +600,31 @@ func clear_scene(i: int) -> void:
 
 ## The night-buses loop (the player's horn): walkers within `r` m of `at` walking towards it turn
 ## round. Returns how many did.
-func startle(at: Vector2, r: float) -> int:
+signal person_disturbed
+
+
+func startle(at: Vector2, r: float, level := INF) -> int:
 	var n := 0
 	for k in MAX:
 		if _alive[k] == 0:
 			continue
 		var q := Vector2(_pos[k].x, _pos[k].z)
-		if q.distance_squared_to(at) > r * r:
+		if (is_finite(level) and absf(_pos[k].y - level) > DIVE_LEVEL) or q.distance_squared_to(at) > r * r:
 			continue
 		var i := _path[k]
 		var ahead := _at(i, clampf(_s[k] + _dir[k], _lo[i], _hi[i]))
 		if ahead.distance_squared_to(at) < q.distance_squared_to(at):
 			_dir[k] = -_dir[k]
 			n += 1
+	if n > 0:
+		person_disturbed.emit()
 	return n
 
 
 ## F's scooter chaos (2026-11-19): walkers within `r` m of a Kukuryźnik at `at` heading `dir` (unit)
 ## and ahead of it leap to the far side of their footway (a hop of JUMP_H, JUMP_T s), and the ones
 ## walking into it turn round. Returns how many leapt (the shout's chance is the caller's).
-func leap(at: Vector2, dir: Vector2, r: float) -> int:
+func leap(at: Vector2, dir: Vector2, r: float, related := false, level := INF) -> int:
 	var n := 0
 	var side := Vector2(-dir.y, dir.x)
 	for k in MAX:
@@ -627,7 +632,7 @@ func leap(at: Vector2, dir: Vector2, r: float) -> int:
 			continue
 		var q := Vector2(_pos[k].x, _pos[k].z)
 		var d := q - at
-		if d.length_squared() > r * r or d.dot(dir) < -0.5:
+		if d.length_squared() > r * r or d.dot(dir) < -0.5 or (is_finite(level) and absf(_pos[k].y - level) > DIVE_LEVEL):
 			continue
 		var i := _path[k]
 		var w := _width[i] * 0.45
@@ -641,6 +646,8 @@ func leap(at: Vector2, dir: Vector2, r: float) -> int:
 		if ahead.distance_squared_to(at) < q.distance_squared_to(at):
 			_dir[k] = -_dir[k]
 		n += 1
+	if related and n > 0:
+		person_disturbed.emit()
 	return n
 
 
@@ -670,6 +677,8 @@ func dive(car: Vector3, vel: Vector2, half_w := 0.9) -> Array[Vector3]:
 			out.append(p)
 			if Exposure.active != null:
 				_report_dive(k)
+	if not out.is_empty():
+		person_disturbed.emit()
 	return out
 
 

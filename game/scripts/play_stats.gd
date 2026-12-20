@@ -146,7 +146,10 @@ const EVENTS := {
 	## `how` started (a run began) or left (the app went away on the way; only legs of 10 s or more),
 	## `seconds` of play on the way, `km` driven by car, `fly_s` seconds spent in the heli.
 	"leg_end": {"from": TYPE_STRING, "to": TYPE_STRING, "how": TYPE_STRING, "seconds": TYPE_INT, "km": TYPE_FLOAT,
-			"fly_s": TYPE_INT, "t_play_s": TYPE_INT},
+			"fly_s": TYPE_INT, "t_play_s": TYPE_INT, "eligible_s": TYPE_FLOAT, "candidate_n": TYPE_INT,
+			"shown_n": TYPE_INT, "completed_n": TYPE_INT, "repeat_n": TYPE_INT, "suppressed_n": TYPE_INT,
+			"max_gap_s": TYPE_FLOAT, "raw_max_gap_s": TYPE_FLOAT, "variant": TYPE_STRING},
+	"street_result": {"kind": TYPE_STRING, "pb": TYPE_BOOL, "repeat": TYPE_BOOL, "band": TYPE_STRING, "shown": TYPE_BOOL},
 	"chase_end": {"how": TYPE_STRING, "t_play_s": TYPE_INT},
 	## The story funnel (plan v3 H, fix-plan v2 PR 2; median session 1.8 min): every answer to a
 	## ringing call (`id` the questline it invites to, or the activity's tag for a plain job; `choice`
@@ -307,6 +310,10 @@ var _leg_from := "start"
 var _leg_s := 0.0
 var _leg_m := 0.0
 var _leg_fly := 0.0
+var _road_variant := "off"
+var _exposure := {}
+var _eligible_gap := 0.0
+var _raw_gap := 0.0
 
 
 func _init(launch := Launch.new()) -> void:
@@ -408,6 +415,12 @@ static func platform_for(os_name: String, model: String) -> String:
 ## The white list applied (pure): {} with "event" missing when the event is not on it.
 static func clean(event: String, props: Dictionary) -> Dictionary:
 	if not EVENTS.has(event):
+		return {}
+	if event == "street_result":
+		var bands := {"radar": ["slow", "mid", "fast"], "street": ["short", "medium", "long"]}
+		if props.get("band") not in bands.get(props.get("kind"), []):
+			return {}
+	if event == "leg_end" and props.has("variant") and props.variant not in ["off", "roads", "roads_radio", "slice1"]:
 		return {}
 	if event == "offer_decision" and props.get("decision") not in ["shown", "accepted", "refused", "expired", "displaced", "blocked"]:
 		return {}
@@ -592,6 +605,11 @@ func watch(ctx: Dictionary) -> void:
 	car = ctx.get("car")
 	_hud = ctx.get("hud")
 	_pinned = ctx.get("pinned", Callable())
+	var roads: Object = ctx.get("street_records")
+	if roads != null:
+		_road_variant = "roads"
+		roads.exposure.connect(_road_exposure)
+		roads.measuring = func() -> bool: return mode != Mode.OFF and _begun and not _ended and _leg_open
 	var stories: Object = ctx.get("stories")
 	if stories != null:
 		stories.track = track
@@ -1246,6 +1264,38 @@ func _leg_reset(from: String) -> void:
 	_leg_s = 0.0
 	_leg_m = 0.0
 	_leg_fly = 0.0
+	_exposure = {"eligible_s": 0.0, "candidate_n": 0, "shown_n": 0, "completed_n": 0, "repeat_n": 0,
+			"suppressed_n": 0, "max_gap_s": 0.0, "raw_max_gap_s": 0.0, "variant": _road_variant}
+	_eligible_gap = 0.0
+	_raw_gap = 0.0
+
+
+func _road_exposure(stage: String, row: Dictionary) -> void:
+	if mode == Mode.OFF or not _begun or _ended or not _leg_open:
+		return
+	match stage:
+		"moving":
+			if row.eligible:
+				_exposure.eligible_s += row.dt
+				_eligible_gap += row.dt
+		"shown":
+			_exposure.shown_n += 1
+			_close_exposure_gaps()
+		"completed":
+			_exposure.completed_n += 1
+			_exposure.repeat_n += int(row.repeat)
+			track("street_result", row)
+		"candidate":
+			_exposure.candidate_n += 1
+		"suppressed":
+			_exposure.suppressed_n += 1
+
+
+func _close_exposure_gaps() -> void:
+	_exposure.max_gap_s = maxf(_exposure.max_gap_s, _eligible_gap)
+	_exposure.raw_max_gap_s = maxf(_exposure.raw_max_gap_s, _raw_gap)
+	_eligible_gap = 0.0
+	_raw_gap = 0.0
 
 
 ## The open leg ends: `leg_end` when it was `min_s` seconds or more, then nothing is open.
@@ -1255,8 +1305,11 @@ func _leg_close(how: String, to: String, min_s: float) -> void:
 	_leg_open = false
 	if _leg_s < min_s:
 		return
-	track("leg_end", {"from": _leg_from, "to": to, "how": how, "seconds": int(_leg_s), "km": _leg_m / 1000.0,
-			"fly_s": int(_leg_fly), "t_play_s": _play})
+	_close_exposure_gaps()
+	var props := {"from": _leg_from, "to": to, "how": how, "seconds": int(_leg_s), "km": _leg_m / 1000.0,
+			"fly_s": int(_leg_fly), "t_play_s": _play}
+	props.merge(_exposure)
+	track("leg_end", props)
 
 
 ## activity.gd's Result as the stats' word: 0 none, 1 silver, 2 gold.
@@ -1320,6 +1373,10 @@ func _process(dt: float) -> void:
 	if not _begun or _ended:
 		return
 	_play += dt
+	if _leg_open and _foreground_start >= 0 and car != null and "vel" in car and not is_flying.call() and not car.get("in_water"):
+		var v: Vector3 = car.vel
+		if Vector2(v.x, v.z).length_squared() > pow(3.0 / 3.6, 2.0):
+			_raw_gap += dt
 	_tick += dt
 	var ms := dt * 1000.0
 	_sec_worst = maxf(_sec_worst, ms)
