@@ -82,8 +82,8 @@ const OLD_TOWN_HEART := Vector2(-805.0, -1745.0)
 ## the type a placed palette type, or "" when a landmark site builds the wall itself. Kino
 ## Muranów's square (F, 2026-11-07, with a street photo and the aerial): the fountain basin's ring
 ## is the site's; the metro Ratusz Arsenał stair by the fountain has a granite parapet with a
-## steel rail round it, not walls; the stairs up to the cinema's roof terrace at both ends of the
-## pavilion have the terrace's white balustrade down their sides (photos 2 and 4).
+## steel rail round it, not walls. The stairs up to the cinema's roof at both ends of the pavilion:
+## their parapets are the site's own (2026-12-20, muranow.gd `_km_stairs`; map_builder SITE_FLIGHTS).
 const SITE_WALLS := [
 	# The University's escarpment wall over Powiśle: the site `uw_skarpa` builds it in brick (2026-11-15).
 	[Vector2(-210.5, -650.9), ""],
@@ -91,8 +91,8 @@ const SITE_WALLS := [
 	# The riverside Syrenka's basin wall (F, 2026-11-20): the site `syrenka_powisle` builds the basin and its front wall.
 	[Vector2(552.3, -686.7), ""],
 	[Vector2(-1667.0, -1217.7), "balustrade_white"],
-	[Vector2(-1657.7, -1219.1), "balustrade_white"],
-	[Vector2(-1644.7, -1190.0), "balustrade_white"],
+	[Vector2(-1657.7, -1219.1), ""],  # OSM line 3698: the north side flight's outer parapet
+	[Vector2(-1644.7, -1190.0), ""],  # OSM line 3697: the south side flight's outer parapet
 	[Vector2(-1656.4, -1197.6), "balustrade_white"],
 	[Vector2(-1624.6, -1230.3), "balustrade_rail"],
 	[Vector2(-1621.2, -1219.2), "balustrade_rail"],
@@ -1679,6 +1679,8 @@ func build_barriers(st) -> void:
 		var site_wall: Array = _site_wall(l["p"]) if l["k"] == "wall" or l["k"] == "fence" else []
 		if not site_wall.is_empty() and str(site_wall[1]) == "":
 			continue
+		if l["k"] != "platform" and map.in_site_flight(map._pts(l["p"])):
+			continue  # a landmark builds this flight and its parapets (map_builder SITE_FLIGHTS)
 		if l["k"] != "platform" and map._in_pkin_forecourt(l["p"]):
 			continue
 		if map._in_trybuna(l["p"]):
