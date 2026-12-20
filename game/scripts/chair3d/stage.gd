@@ -13,6 +13,7 @@ extends Node3D
 const Track := preload("res://scripts/chair3d/track.gd")
 const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
 const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const Race := preload("res://scripts/chair3d/race.gd")
 
 ## Each batch contributes one opaque surface. The tray batches share the same fixed locations.
@@ -84,6 +85,14 @@ const GHOST := Color(0.478, 1.0, 0.929, 0.235)
 var trace := false
 ## Features and art parts left out (floor.gd `off`), set before build() creates them.
 var skip := PackedStringArray()
+var profile := Tiers.floor38(Tiers.HIGH)
+var baked_meshes: Dictionary = {}
+var _env: Environment
+var _seat_contacts: MultiMeshInstance3D
+var _office: Node3D
+var _office_layered := false
+var _office_details: Array[MeshInstance3D] = []
+var _skyline: Dictionary[MeshInstance3D, ArrayMesh] = {}
 
 
 func build(race: RefCounted) -> void:
@@ -91,13 +100,21 @@ func build(race: RefCounted) -> void:
 	for part in ["floor", "office", "city"]:
 		if part in skip:
 			continue
+		if part == "office":
+			_build_office(profile.office_close_m > 0.0)
+			continue
 		_trace("load " + part)
 		var scene := SharedArt.scene(part)
 		if scene == null:
 			continue
 		var node := scene.instantiate()
 		_trace("bake " + part)
-		SharedArt.bake(node)  # the repeated pieces, kept once in the download
+		if not baked_meshes.has(part):
+			baked_meshes[part] = {}
+		SharedArt.bake(node, false, baked_meshes[part], baked_meshes)
+		if part == "city":
+			for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+				_skyline[mesh] = mesh.mesh
 		_trace("add " + part)
 		add_child(node)
 		# The skyline ignores the office fog like the reference's city: its materials are packed with
@@ -107,7 +124,7 @@ func build(race: RefCounted) -> void:
 	var ds: PackedScene = null if "dynamic" in skip else SharedArt.scene("dynamic")
 	if ds != null:
 		var root := ds.instantiate()
-		SharedArt.textures(root)
+		SharedArt.textures(root, baked_meshes)
 		add_child(root)
 		for what in ["glassDoor", "lamp", "director", "speaker", "sculpture", "revolve", "flicker", "jammed0", "jammed1"]:
 			_dyn[what] = root.find_child(what, true, false)
@@ -122,18 +139,18 @@ func build(race: RefCounted) -> void:
 	var ps: PackedScene = null if "props" in skip else SharedArt.scene("props")
 	if ps != null:
 		var root := ps.instantiate()
-		SharedArt.textures(root)
+		SharedArt.textures(root, baked_meshes)
 		add_child(root)
 		for i in 24:
 			var n := root.find_child("prop_%d" % i, true, false) as Node3D
 			props.append(n)
 	_trace("riders")
 	for r: RefCounted in race.riders:
-		var node: Node3D = RiderRig.compose(int(r.id), int(r.chair))
+		var node: Node3D = RiderRig.compose(int(r.id), int(r.chair), baked_meshes)
 		add_child(node)
 		riders.append(node)
 		var rig := RiderRig.new()
-		rig.setup(node, int(r.id), int(r.chair), reduced)
+		rig.setup(node, int(r.id), int(r.chair))
 		_rigs.append(rig)
 		_meshes.append(node.find_children("*", "GeometryInstance3D", true, false))
 		_prev.append([r.s, r.x, r.y, r.yaw])
@@ -151,6 +168,7 @@ func build(race: RefCounted) -> void:
 	camera.current = true
 	if not race.trial:
 		_build_documents(race)
+	apply_profile(profile)
 
 
 ## One vertex-coloured mesh per silhouette, with no transparent surfaces or shadow passes.
@@ -337,7 +355,7 @@ func draw_ghost(r: RefCounted, dt: float) -> void:
 ## racing frame: a new material compiles its shaders, and on the main thread mid-race Godot 4.7.2 can stall
 ## (audit, #1692). Its cloth is not swept (`setup(low)` and the sweep off): a flat mint shape needs no folds.
 func _make_ghost(id: int, chair: int) -> void:
-	_ghost_rider = RiderRig.compose(clampi(id, 0, 9), clampi(chair, 0, 5))
+	_ghost_rider = RiderRig.compose(clampi(id, 0, 9), clampi(chair, 0, 5), baked_meshes)
 	add_child(_ghost_rider)
 	_ghost_rider.visible = false
 	_ghost_rig = RiderRig.new()
@@ -361,6 +379,7 @@ func _trace(what: String) -> void:
 
 func _environment() -> void:
 	var env := Environment.new()
+	_env = env
 	# The studio panorama (stage.js `studio`): window bank, marble bounce, ceiling tubes, one warm lamp. It
 	# lights and reflects at the reference's 0.41; the background stays the flat afternoon colour.
 	var sky := Sky.new()
@@ -387,9 +406,6 @@ func _environment() -> void:
 	sun = DirectionalLight3D.new()
 	sun.light_color = SUN
 	sun.light_energy = SUN_I / PI
-	sun.shadow_enabled = not "shadow" in skip
-	sun.directional_shadow_max_distance = 22.0
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.look_at_from_position(Vector3(-23, 19, -9), Vector3.ZERO, Vector3.UP)
 	add_child(sun)
 	var rim := DirectionalLight3D.new()
@@ -397,6 +413,78 @@ func _environment() -> void:
 	rim.light_energy = RIM_I / PI
 	rim.look_at_from_position(Vector3(6, 5, 14), Vector3.ZERO, Vector3.UP)
 	add_child(rim)
+
+
+func _build_office(layered: bool) -> void:
+	if _office != null:
+		remove_child(_office)
+		_office.queue_free()
+	_office_details.clear()
+	_office_layered = layered
+	_trace("load office")
+	var scene := SharedArt.scene("office")
+	if scene == null:
+		_office = null
+		return
+	_office = scene.instantiate()
+	var variants: Dictionary = baked_meshes.get_or_add("office", {})
+	_trace("bake office")
+	SharedArt.bake(_office, layered, variants.get_or_add(layered, {}), baked_meshes)
+	_trace("add office")
+	add_child(_office)
+	if layered:
+		for mesh: MeshInstance3D in _office.find_children("*", "MeshInstance3D", true, false):
+			if mesh.has_meta("office_detail"):
+				_office_details.append(mesh)
+
+
+func apply_profile(next_profile: Dictionary) -> void:
+	profile = next_profile
+	_env.fog_enabled = not "fog" in skip
+	sun.shadow_enabled = profile.shadow_m > 0.0 and not "shadow" in skip
+	sun.directional_shadow_max_distance = maxf(0.1, profile.shadow_m)
+	sun.directional_shadow_mode = profile.shadow_mode
+	if "office" not in skip and _office_layered != (profile.office_close_m > 0.0):
+		_build_office(profile.office_close_m > 0.0)
+	for rig: RiderRig in _rigs:
+		rig.detail_m = profile.detail_m
+		rig.proxy_m = profile.proxy_m
+	for mesh in _office_details:
+		var close: bool = mesh.get_meta("office_detail") == SharedArt.OfficeDetail.CLOSE
+		mesh.visibility_range_end = profile.office_close_m if close else profile.office_mid_m
+	if profile.simple_city and _seat_contacts == null:
+		var mesh := SharedArt.seat_contact(baked_meshes)
+		var batch := _document_batch("SeatContacts", mesh, mesh.surface_get_material(0), riders.size())
+		_seat_contacts = get_node("SeatContacts")
+		batch.visible_instance_count = riders.size()
+	if _seat_contacts != null:
+		_seat_contacts.visible = profile.simple_city
+	for node in _skyline:
+		var original := _skyline[node]
+		var skyline := _simple_skyline(original) if profile.simple_city else original
+		if node.mesh != skyline:
+			var overrides: Array[Material] = []
+			for i in node.get_surface_override_material_count():
+				overrides.append(node.get_surface_override_material(i))
+			node.mesh = skyline
+			for i in overrides.size():
+				node.set_surface_override_material(i, overrides[i])
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _simple_skyline(original: ArrayMesh) -> ArrayMesh:
+	var simple: Dictionary = baked_meshes.get_or_add("simple_city", {})
+	if simple.has(original):
+		return simple[original]
+	var mesh := ArrayMesh.new()
+	for i in original.get_surface_count():
+		var arrays := original.surface_get_arrays(i)
+		if original.surface_get_array_index_len(i) > 600:
+			SharedArt.simplify_indices(arrays, 31.0)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+		mesh.surface_set_material(i, original.surface_get_material(i))
+	simple[original] = mesh
+	return mesh
 
 
 ## stage.js `studio()`: the 256 × 128 linear HDR lat-long the reference lights its materials with, already
@@ -436,6 +524,9 @@ func draw(race: RefCounted, alpha: float, dt: float, state := "race") -> void:
 		var a: PackedFloat64Array = track.at(s, x)
 		riders[i].position = Vector3(a[0], y, a[1])
 		riders[i].rotation = Vector3(0.0, a[4] + yaw, 0.0)
+		if _seat_contacts != null and _seat_contacts.visible:
+			var contact := Transform3D(Basis.IDENTITY, Vector3(a[0], .017, a[1]))
+			_seat_contacts.multimesh.set_instance_transform(i, contact)
 	_time += dt
 	var me0: RefCounted = race.riders[0]
 	for i in riders.size():

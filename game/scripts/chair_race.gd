@@ -87,7 +87,7 @@ extends "res://scripts/activity.gd"
 ## same way. Its records are kept under its own track id ("floor38"). Its Time Trial and Appeal take no slot
 ## and pay nothing by day (`_floor38_solo`); after hours floor 38's RACE is the Time Trial against the ghost
 ## of the best run, with medals paid once each like floor 45's (no fund, no slot). [keep]
-## `chair_floor` remembers the last floor picked.
+## `chair_floor` remembers the last floor picked. `:tier:low|medium|high|ultra` forces only the floor profile.
 ##
 ## Cost idle: a distance test 4 times a second; the ring (one beacon) only within MARK_R m; one map mark;
 ## the invite's countdown (a few compares a frame until it is sent).
@@ -277,6 +277,10 @@ static func parse(flag: String) -> Dictionary:
 				out[k] = v != "0"
 			"floor":
 				out["floor"] = 38 if int(v) == 38 else 45
+			"tier":
+				var tier := Tiers.floor38_flag(v)
+				if tier >= 0:
+					out["tier"] = tier
 			"off":
 				out["off"] = v.split("+", false)
 			_:
@@ -1382,6 +1386,7 @@ func _make_floor3d(parent: Node) -> void:
 	var script: GDScript = load("res://scripts/chair3d/floor.gd")
 	floor3d = script.new()
 	floor3d.name = "ChairFloor38"
+	floor3d.quality = _quality
 	parent.add_child(floor3d)
 	floor3d.visible = false
 	floor3d.finished.connect(_on_finished)
@@ -1409,6 +1414,7 @@ func _on_floor_pressed(floor_no: int, league: String) -> void:
 
 ## Floor 38: Denis on his Mesh task (the garage comes later), a fresh seed unless the flag pins one.
 func _start_floor38() -> void:
+	floor3d.forced_tier = int(_opts.get("tier", Tiers.AUTO))
 	floor3d.visit = _visit
 	floor3d.auto = "fast" if bool(_opts.get("bot", false)) else ""
 	floor3d.auto_seed = int(_opts.get("seed", 0))

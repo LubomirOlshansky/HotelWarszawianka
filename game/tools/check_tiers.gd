@@ -133,6 +133,7 @@ func _initialize() -> void:
 		if Tiers.parse(t[0]) != t[1]:
 			problems.append("--quality=%s parsed as %d, wanted %d" % [t[0], Tiers.parse(t[0]), t[1]])
 
+	_check_floor38()
 	_check_auto_budget()
 	_check_experimental()
 	_check_overrides()
@@ -149,6 +150,28 @@ func _initialize() -> void:
 			print("  PROBLEM " + p)
 		print("check_tiers: %d problems" % problems.size())
 		quit(1)
+
+
+func _check_floor38() -> void:
+	var rows := [
+		[.75, .85, 0, 0.0, 0, 0, 6.0, 12.0, 1],
+		[.85, 1.20, 0, 12.0, 0, 1, 8.0, 15.0, 2],
+		[1.0, 1.65, 1, 18.0, 1, 3, 9.0, 17.0, 4],
+		[1.0, 2.40, 1, 22.0, 1, 3, 9.0, 17.0, 5],
+	]
+	var keys := ["scale", "mp", "msaa", "shadow_m", "shadow_mode", "omnis", "detail_m", "proxy_m", "staff"]
+	for i in rows.size():
+		var profile := Tiers.floor38(i)
+		for j in keys.size():
+			if profile.get(keys[j]) != rows[i][j]:
+				problems.append("floor 38 %s has the wrong %s" % [Tiers.NAMES[i], keys[j]])
+		if not is_equal_approx(Tiers.floor38_scale(profile, Vector2i(800, 600)), rows[i][0]):
+			problems.append("floor 38 %s does not cap 3D scale" % Tiers.NAMES[i])
+		for size in [Vector2i(2560, 1440), Vector2i(1440, 2560)]:
+			if not is_equal_approx(Tiers.floor38_scale(profile, size), sqrt(rows[i][1] / 3.6864)):
+				problems.append("floor 38 %s does not cap internal MP" % Tiers.NAMES[i])
+	if Tiers.floor38(Tiers.EXPERIMENTAL) != Tiers.floor38(Tiers.ULTRA):
+		problems.append("floor 38 Max does not use Ultra")
 
 
 ## iPhone 11 slowdown (2026-12-06): Auto draws the level's own image on every phone, inside its budget.

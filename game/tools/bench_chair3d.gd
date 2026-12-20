@@ -2,15 +2,17 @@ extends SceneTree
 ## One isolated floor 38 Cup, from the lobby through the incident replay when the Cup records one.
 ##   godot --path game --rendering-method mobile --disable-vsync --resolution 1920x1080 --quit-after 1800000 --script res://tools/bench_chair3d.gd -- --nosave
 ## --seed=N (default 2008), --pilot=fast|drift|ordinary (default fast), --off=shadow+fog+… mirror the phone bench.
+## --tier=low|medium|high|ultra selects the floor profile (default high).
 ## --refresh-hz=N overrides the display rate for the cadence estimate. --timeout=SECONDS defaults to 180.
 ## Compare the RACE wall p50 across identical runs. The world and parent viewport timings are reported separately.
 
 const Floor := preload("res://scripts/chair3d/floor.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 
 const PHASES: Array[Floor.Phase] = [Floor.Phase.MENU, Floor.Phase.COUNT, Floor.Phase.RACE,
 	Floor.Phase.PROMO, Floor.Phase.REPLAY]
-const SWITCHES := ["msaa", "shadow", "fog", "cloth", "anim", "view", "tape", "floor", "office", "city", "dynamic", "props"]
+const SWITCHES := ["scale", "msaa", "shadow", "fog", "cloth", "anim", "view", "tape", "floor", "office", "city", "dynamic", "props"]
 ## Give render counters and buffered GPU timestamps time to catch up after a phase transition.
 const RENDER_WARMUP_FRAMES := 3
 
@@ -41,6 +43,7 @@ func _finalize() -> void:
 func _setup() -> void:
 	var seed := 2008
 	var pilot := "fast"
+	var tier := Tiers.HIGH
 	var off := PackedStringArray()
 	var refresh := DisplayServer.screen_get_refresh_rate()
 	var timeout := 180.0
@@ -53,6 +56,11 @@ func _setup() -> void:
 			seed = int(value)
 		elif arg.begins_with("--pilot="):
 			pilot = arg.trim_prefix("--pilot=")
+		elif arg.begins_with("--tier="):
+			tier = Tiers.floor38_flag(arg.trim_prefix("--tier="))
+			if tier < 0:
+				_fail("expected --tier=low|medium|high|ultra")
+				return
 		elif arg.begins_with("--off="):
 			off = arg.trim_prefix("--off=").split("+", false)
 		elif arg.begins_with("--refresh-hz=") or arg.begins_with("--timeout="):
@@ -76,6 +84,7 @@ func _setup() -> void:
 	_floor.auto = pilot
 	_floor.auto_seed = seed
 	_floor.off = off
+	_floor.forced_tier = tier
 	_floor.pause_on_focus = false
 	_floor.hold_card = true
 	root.add_child(_floor)
@@ -100,10 +109,10 @@ func _process(_dt: float) -> bool:
 	if Time.get_ticks_usec() >= _deadline_usec:
 		_report()
 		return _fail("timed out in %s" % Floor.Phase.keys()[_floor.phase])
-	if not _checked_art and SharedArt.ready():
-		for part: String in SharedArt.FILES:
-			if SharedArt.scene(part) == null:
-				return _fail("missing art: %s" % part)
+	if not _checked_art and SharedArt.settled():
+		var failures := SharedArt.failed()
+		if not failures.is_empty():
+			return _fail("missing art: %s" % ", ".join(failures))
 		_checked_art = true
 	if _floor.phase == Floor.Phase.PROMO and _floor.promo_t >= Floor.AUTO_PROMO_S:
 		_floor.end_promotion()
@@ -132,7 +141,7 @@ func _sample() -> void:
 		_phase_frames = 0
 		_last_draw_usec = 0
 		_last_phase = phase
-	if not _phases.has(phase) or _floor._loading:
+	if not _phases.has(phase) or _floor._loading or _floor.menu.preparing:
 		return
 	if phase == Floor.Phase.RACE and _first_playable_usec == 0:
 		_first_playable_usec = now - _opened_usec

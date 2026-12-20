@@ -26,6 +26,7 @@ const Floor := preload("res://scripts/chair3d/floor.gd")
 const ChairRace := preload("res://scripts/chair_race.gd")
 const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
 const Tiers := preload("res://scripts/tiers.gd")
+const ThreadedArt := preload("res://scripts/threaded_art.gd")
 const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 const Ghost := preload("res://scripts/chair3d/ghost.gd")
 const Appeal := preload("res://scripts/chair3d/appeal.gd")
@@ -149,7 +150,7 @@ func _baked() -> void:
 		_fails.append("shared_art.gd bakes with SurfaceTool.append_from: a GPU read-back per placement")
 	for part in ["floor", "office"]:
 		var node: Node = SharedArt.scene(part).instantiate()
-		SharedArt.bake(node)
+		SharedArt.bake(node, part == "office")
 		var tris := 0
 		var away := 0
 		for m: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
@@ -191,8 +192,6 @@ func _fogless() -> void:
 func _compose() -> void:
 	for id in 10:
 		for chair in [0, 1, 2, 3, 4, 5]:
-			if id != 8 and id != chair and chair != 0:
-				continue  # every employee on the stock chair, every chair under someone
 			var n := RiderRig.compose(id, chair)
 			var rig := RiderRig.new()
 			rig.setup(n, id, chair)
@@ -202,6 +201,8 @@ func _compose() -> void:
 					missing.append(what)
 			if rig.pivots.has(null) or rig.pivots.size() != 5:
 				missing.append("casters")
+			if rig.proxy != null and rig.proxy.visible:
+				missing.append("a hidden far proxy")
 			if not rig._cloth_on:
 				missing.append("cloth")
 			# The A56 froze on a dynamic vertex buffer (2026-12-18): the sleeves use a plain one,
@@ -225,6 +226,8 @@ func _process(dt: float) -> bool:
 		_fogless()
 		_baked()
 		_render_switches()
+		_profiles()
+		_missing_art()
 	if _finishing:
 		return false
 	if _floor.phase == Floor.Phase.MENU and _finished > 0:
@@ -247,6 +250,150 @@ func _process(dt: float) -> bool:
 		_finishing = true
 		_finish()
 	return false
+
+
+func _profiles() -> void:
+	var host := ChairRace.new()
+	var active := [Tiers.HIGH]
+	host._quality = func() -> int: return active[0]
+	host._make_floor3d(root)
+	var floor: Floor = host.floor3d
+	floor._build()
+	floor._view.stretch = false
+	floor._vp.size = Vector2i(2560, 1440)
+	for tier: String in ["low", "medium", "high", "ultra"]:
+		host._opts = ChairRace.parse("gp:floor:38:tier:" + tier)
+		host._start_floor38()
+		var expected: int = ["low", "medium", "high", "ultra"].find(tier)
+		if floor.lobby == null or floor._tier != expected:
+			_fails.append("host did not apply forced %s before building the lobby" % tier)
+			break
+		_check_profile(floor, expected)
+		floor.lobby.step(.016, 1.6)
+		var limits := [1, 2, 4, 5]
+		if floor.lobby.animated_staff != limits[expected]:
+			_fails.append("%s updates the wrong number of lobby staff" % tier)
+		floor.start(2008)
+		_check_profile(floor, expected)
+		if expected == Tiers.LOW:
+			_check_distance_profiles(floor)
+	var floor_cache: Array = floor._baked_meshes["floor"].chunks
+	var mesh: Mesh = floor_cache[0][3]
+	for part: String in ["floor", "office", "props", "lobby"]:
+		var packed := SharedArt.scene(part).instantiate()
+		for child: MeshInstance3D in packed.find_children("*", "MeshInstance3D", true, false):
+			if child.mesh == null:
+				continue
+			for i in child.mesh.get_surface_count():
+				var mat := child.mesh.surface_get_material(i) as BaseMaterial3D
+				if mat != null and mat.has_meta("webp") and mat.albedo_texture != null:
+					_fails.append("%s leaves decoded textures in the packed-scene cache" % part)
+		packed.free()
+	floor.forced_tier = Tiers.AUTO
+	active[0] = Tiers.MEDIUM
+	floor.start(2008, true)
+	_check_profile(floor, Tiers.MEDIUM)
+	if not floor.stage.find_children("*", "MeshInstance3D", true, false).any(func(n: MeshInstance3D) -> bool: return n.mesh == mesh):
+		_fails.append("rematch rebuilt the visit's floor meshes")
+	floor._promote()
+	_check_profile(floor, Tiers.MEDIUM)
+	active[0] = Tiers.LOW
+	floor.end_promotion()
+	_check_profile(floor, Tiers.LOW)
+	floor._vp.size = Vector2i(640, 360)
+	if not is_equal_approx(floor._vp.scaling_3d_scale, .75):
+		_fails.append("floor scale did not update when its viewport resized")
+	floor.leave()
+	if not floor._baked_meshes.is_empty() or floor.stage != null or floor.lobby != null:
+		_fails.append("exit kept the assembled floor or its baked meshes")
+	floor.queue_free()
+	host.free()
+
+
+func _check_profile(floor: Floor, level: int) -> void:
+	var profile := Tiers.floor38(level)
+	var scene: Node3D = floor.lobby if floor.phase in [Floor.Phase.MENU, Floor.Phase.PROMO] else floor.stage
+	var key: DirectionalLight3D = scene.find_children("*", "DirectionalLight3D", false, false)[0]
+	var viewport := floor._vp
+	var expected_scale := Tiers.floor38_scale(profile, viewport.size)
+	if (viewport.msaa_3d != profile.msaa
+			or viewport.scaling_3d_mode != Viewport.SCALING_3D_MODE_BILINEAR
+			or floor._view.texture_filter != CanvasItem.TEXTURE_FILTER_LINEAR
+			or not is_equal_approx(viewport.scaling_3d_scale, expected_scale)
+			or floor.hud.get_viewport() == viewport or floor.menu.get_viewport() == viewport):
+		_fails.append("%s viewport or sibling controls use the wrong floor profile" % Tiers.NAMES[level])
+	var shadows: bool = profile.shadow_m > 0.0
+	if (key.shadow_enabled != shadows or key.directional_shadow_mode != profile.shadow_mode
+			or (shadows and not is_equal_approx(key.directional_shadow_max_distance, profile.shadow_m))
+			or not scene.get_world_3d().environment.fog_enabled):
+		_fails.append("%s shadows or fog differ from the profile" % Tiers.NAMES[level])
+	if scene == floor.lobby and scene.find_children("*", "OmniLight3D", false, false).size() != int(profile.omnis):
+		_fails.append("%s lobby built the wrong number of omnis" % Tiers.NAMES[level])
+	if scene == floor.stage:
+		if floor.stage._office_layered != (profile.office_close_m > 0.0):
+			_fails.append("%s race built the wrong office variant" % Tiers.NAMES[level])
+		for rig: RiderRig in floor.stage._rigs:
+			if rig.detail_m != profile.detail_m or rig.proxy_m != profile.proxy_m:
+				_fails.append("%s race rig carries the wrong detail distances" % Tiers.NAMES[level])
+
+
+func _check_distance_profiles(floor: Floor) -> void:
+	var stage := floor.stage
+	var detail := [0, 0, 0]
+	for mesh: MeshInstance3D in stage.find_children("*", "MeshInstance3D", true, false):
+		var role: int = mesh.get_meta("office_detail", SharedArt.OfficeDetail.SHELL)
+		detail[role] += 1
+		if mesh.visibility_range_end != [0.0, 48.0, 24.0][role]:
+			_fails.append("Low office mesh %s uses the wrong distance" % mesh.name)
+	if detail.has(0) or stage.get_node_or_null("SeatContacts") == null:
+		_fails.append("Low office split or seat contacts are missing")
+	for mesh: MeshInstance3D in stage._skyline:
+		for i in mesh.mesh.get_surface_count():
+			var mat := mesh.get_active_material(i) as BaseMaterial3D
+			if mat != null and mat.has_meta("webp") and mat.albedo_texture == null:
+				_fails.append("Low skyline lost an atlas while switching meshes")
+	var rig: RiderRig = stage._rigs[0]
+	var pose := RiderRig.RestRider.new()
+	rig.update(pose, 0.0, .016, 11.0)
+	var intermediate := rig.body.visible and not rig.proxy.visible
+	rig.update(pose, .016, .016, 12.0)
+	if not intermediate or rig.body.visible or not rig.proxy.visible:
+		_fails.append("Low rig did not switch from its body to its far proxy")
+
+
+func _missing_art() -> void:
+	var path := SharedArt.ART + "floor.scn"
+	var held: PackedScene = ThreadedArt.take(path)
+	var lobby_held := SharedArt.scene("lobby")
+	ThreadedArt._held[path] = null
+	var floor := Floor.new()
+	root.add_child(floor)
+	floor.open()
+	floor.start(2008)
+	floor.press("garage")
+	if not floor.menu.art_failed or floor.lobby != null or floor.race != null or floor.garage.visible:
+		_fails.append("missing critical art did not block the lobby, garage and race")
+	floor.press("leave")
+	if floor.inside or floor.phase != Floor.Phase.OFF:
+		_fails.append("the missing art sheet could not leave")
+	floor.open()
+	floor.start(2008)
+	floor.press("retry")
+	if not floor._loading or ThreadedArt._held.has(path) or SharedArt.scene("lobby") != lobby_held:
+		_fails.append("retry did not requeue exactly the failed art")
+	for i in 300:
+		if not floor._loading:
+			break
+		floor._menu_step(.016)
+		OS.delay_msec(1)
+	if floor._launch_frames > 0:
+		floor._menu_step(.016)
+		floor._menu_step(.016)
+	if floor.menu.art_failed or floor.phase != Floor.Phase.COUNT or not SharedArt.ready():
+		_fails.append("retry did not resume the pending race after critical art loaded")
+	floor.leave()
+	floor.queue_free()
+	ThreadedArt._held[path] = held
 
 
 ## Inspect built nodes so a requested feature cut cannot pass without taking effect.
@@ -703,6 +850,11 @@ func _procurement() -> void:
 	if int(kept.get("chair3d_balance", -1)) != 500 or not 3 in (setup.get("owned", []) as Array) or _floor.chair != 3:
 		_fails.append("buying Audit Sprint for 2500 of 3000 did not keep 500, own it and equip it: %s" % kept)
 	_floor.test_drive(2, 5, 3)
+	if _floor._launch_frames > 0:
+		if not _floor.menu.preparing or not _floor.menu.visible:
+			_fails.append("cold test drive did not show its loading card")
+		_floor._menu_step(.016)
+		_floor._menu_step(.016)
 	if _floor.race == null or not _floor.race.trial or _floor.race.player().chair != 5:
 		_fails.append("the test drive does not race the look alone")
 	elif _floor.stage.get_node_or_null("DocumentTrays") != null:

@@ -15,6 +15,9 @@ var trial_best := INF
 var after_hours := false
 ## Art loaded so far, or -1 once the lobby is ready.
 var loading := -1.0
+## The art failed to load (Retry/Leave), or the stage is still being prepared.
+var art_failed := false
+var preparing := false
 var _hits: Dictionary[String, Rect2] = {}
 
 
@@ -29,6 +32,9 @@ func _draw() -> void:
 	var g := layout.menu()
 	var covered: Rect2 = view.menu_sheet_rect() if view != null else Rect2()
 	_hits.clear()
+	if art_failed or preparing:
+		_art_notice()
+		return
 	if not g["card"].intersects(covered):
 		_draw_file(g)
 	if not g["board_preview"].intersects(covered):
@@ -125,3 +131,21 @@ func _gui_input(ev: InputEvent) -> void:
 			if view != null:
 				view.press("board" if action == "board_preview" else action)
 			return
+
+
+## Missing art or a stage still being prepared: one card with Retry (after a failure) and Leave.
+func _art_notice() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), UiKit.SCRIM)
+	var pt := layout.pt
+	var card := Layout.snap(Rect2(size * .5 - Vector2(172, 76) * pt, Vector2(344, 152) * pt))
+	layout.panel(self, card, UiKit.CARD, UiKit.R_SHEET, UiKit.EDGE, true)
+	var status := "art_load_failed" if art_failed else "art_preparing"
+	layout.label(self, Rect2(card.position + Vector2(16, 16) * pt, Vector2(card.size.x - 32 * pt, 48 * pt)),
+		Words.w(status), UiKit.T_META, UiKit.INK, HORIZONTAL_ALIGNMENT_LEFT, 2)
+	var leave := Layout.snap(Rect2(card.position + Vector2(176, 88) * pt, Vector2(152, 48) * pt))
+	if art_failed:
+		var retry := Layout.snap(Rect2(card.position + Vector2(16, 88) * pt, Vector2(152, 48) * pt))
+		layout.button(self, retry, Words.w("art_retry"), true)
+		_hits["retry"] = retry
+	layout.button(self, leave, Words.w("art_leave"))
+	_hits["leave"] = leave

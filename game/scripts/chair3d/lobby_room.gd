@@ -10,6 +10,13 @@ const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 const STAFF := [[3, -1.83, -.79], [4, 1.86, -.77], [5, 4.54, -.54], [1, -4.2, -.81], [6, 1.15, -5.24]]
 const FOV := 41.0
 const NEAR := .04
+const Tiers := preload("res://scripts/tiers.gd")
+
+var profile := Tiers.floor38(Tiers.HIGH)
+var skip := PackedStringArray()
+var baked_meshes: Dictionary = {}
+var key: DirectionalLight3D
+var animated_staff := 0
 
 var camera: Camera3D
 var rider_id := 8
@@ -24,6 +31,7 @@ var _door_x: Array[float] = []
 var _staff: Array = []
 var _me: Node3D
 var _me_rig: RefCounted
+var _contact: MeshInstance3D
 var _me_key := Vector2i(-1, -1)
 
 
@@ -36,18 +44,19 @@ func _ready() -> void:
 	env.ambient_light_energy = 1.46 / PI
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = .85
-	env.fog_enabled = true
+	env.fog_enabled = not "fog" in skip
 	env.fog_light_color = Color("#adcfc9")
 	env.fog_density = .013
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	var key := DirectionalLight3D.new()
+	key = DirectionalLight3D.new()
 	key.light_color = Color("#fff8de")
 	key.light_energy = 2.19 / PI * 1.6
-	key.shadow_enabled = true
-	key.directional_shadow_max_distance = 12.0
+	key.shadow_enabled = profile.shadow_m > 0.0 and not "shadow" in skip
+	key.directional_shadow_max_distance = maxf(0.1, profile.shadow_m)
+	key.directional_shadow_mode = profile.shadow_mode
 	add_child(key)
 	key.look_at_from_position(Vector3(-2.8, 5.5, 3.7), Vector3.ZERO)
 	var fill := DirectionalLight3D.new()
@@ -55,17 +64,18 @@ func _ready() -> void:
 	fill.light_energy = 1.8 / PI * 1.4
 	add_child(fill)
 	fill.look_at_from_position(Vector3(1.7, 3, -4), Vector3.ZERO)
-	for x: float in [-4.0, 0.0, 4.0]:
+	var light_x := [0.0, -4.0, 4.0]
+	for i in int(profile.omnis):
 		var o := OmniLight3D.new()
 		o.light_color = Color("#e6fff9")
 		o.light_energy = .9
 		o.omni_range = 6.5
-		o.position = Vector3(x, 3.0, -.17)
+		o.position = Vector3(light_x[i], 3.0, -.17)
 		add_child(o)
 	var room := SharedArt.scene("lobby")
 	if room != null:
 		var node := room.instantiate()
-		SharedArt.textures(node)  # WebP in the download
+		SharedArt.textures(node, baked_meshes)  # WebP in the download
 		add_child(node)
 		for what in ["doorL", "doorR"]:
 			var d := node.find_child(what, true, false) as Node3D
@@ -74,12 +84,20 @@ func _ready() -> void:
 				_door_x.append(d.position.x)
 	for s: Array in STAFF:
 		var id: int = s[0]
-		var n := RiderRig.compose(id, id % 3)
+		var n := RiderRig.compose(id, id % 3, baked_meshes)
 		add_child(n)
 		n.position = Vector3(s[1], 0.0, s[2])
 		var rig := RiderRig.new()
 		rig.setup(n, id, id % 3, true)
 		_staff.append([n, rig, id, float(s[1])])
+		n.rotation.y = .49 if float(s[1]) > 0.0 else -.49
+		rig.update(RiderRig.RestRider.new(), 0.0, 0.0, 1.0)
+	if profile.simple_city:
+		_contact = MeshInstance3D.new()
+		_contact.name = "SeatContact"
+		_contact.mesh = SharedArt.seat_contact(baked_meshes)
+		_contact.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_contact)
 	camera = Camera3D.new()
 	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	camera.projection = Camera3D.PROJECTION_FRUSTUM
@@ -100,7 +118,7 @@ func seat(id: int, chair_no: int) -> void:
 	_me_key = Vector2i(id, chair_no)
 	if _me != null:
 		_me.queue_free()
-	_me = RiderRig.compose(id, chair_no)
+	_me = RiderRig.compose(id, chair_no, baked_meshes)
 	add_child(_me)
 	_me_rig = RiderRig.new()
 	_me_rig.setup(_me, id, chair_no)
@@ -114,7 +132,11 @@ func step(dt: float, aspect: float, reduced := false, picker_top := 1.0) -> void
 	for i in _doors.size():
 		_doors[i].position.x = _door_x[i] + signf(_door_x[i]) * opening * 1.1
 	var pose := RiderRig.RestRider.new()
+	animated_staff = 0
 	for s: Array in _staff:
+		if not (s[0] as Node3D).visible or animated_staff >= int(profile.staff):
+			continue
+		animated_staff += 1
 		var n: Node3D = s[0]
 		var id: int = s[2]
 		var x: float = s[3]
@@ -129,6 +151,8 @@ func step(dt: float, aspect: float, reduced := false, picker_top := 1.0) -> void
 	me.glance = -1.0
 	me.lean = (0.0 if reduced else sin(t * (.67 + rider_id * .04)) * .084) + sweep * .31
 	_me.position = Vector3(.31 * sweep, 0.0, -intro * (.25 + .08 * rider_id))
+	if _contact != null:
+		_contact.position = _me.position + Vector3(0.0, .017, 0.0)
 	_me.rotation.y = 2.65 + sweep + (0.0 if reduced else .105 * sin(.57 * t))
 	_me_rig.update(me, t, dt, 0.0)
 	# lift.js: fov 41, from (0, 1.04, 3.84) at (0, .83, 0), the view shifted so the employee stands right of

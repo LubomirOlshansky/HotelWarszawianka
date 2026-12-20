@@ -14,6 +14,7 @@ const Race := preload("res://scripts/chair3d/race.gd")
 const Pilots := preload("res://scripts/chair3d/pilots.gd")
 const Stage := preload("res://scripts/chair3d/stage.gd")
 const Floor := preload("res://scripts/chair3d/floor.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 
 const ANCHORS := ["loading", "menu_ready", "count", "go", "promo", "card", "replay"]
@@ -65,6 +66,8 @@ func _setup() -> void:
 		_floor.mode = _value("--mode", "cup")
 		_floor.hold_card = not _anchor.is_empty() or "--hold" in _args
 		_floor.clean = "--clean" in _args
+		if not _value("--tier").is_empty():
+			_floor.forced_tier = Tiers.parse(_value("--tier"))
 		_floor.prefs["chair3d_alias"] = "Lunch Fairy"
 		if "--laps" in _args:
 			var rows: Array[Dictionary] = []

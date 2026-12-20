@@ -18,6 +18,8 @@ extends SceneTree
 ## Allowed difference of a group's mean from the original: alone share (points), finish (s), rank.
 const MARGIN := {"alone": 2.0, "finish": 0.3, "rank": 0.25}
 
+const Stage := preload("res://scripts/chair3d/stage.gd")
+const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 const Race := preload("res://scripts/chair3d/race.gd")
 const Pilots := preload("res://scripts/chair3d/pilots.gd")
 const POLICIES := {"rc": "fast", "drift": "drift", "ordinary": "ordinary"}
@@ -26,6 +28,7 @@ var _fail: Array[String] = []
 
 
 func _init() -> void:
+	_art_budget()
 	var only := ""
 	var seeds := 16
 	var rules := "standard"
@@ -82,6 +85,57 @@ func _init() -> void:
 		for x in _fail:
 			print("chair3d pack: FAIL ", x)
 		quit(1)
+
+
+func _art_budget() -> void:
+	var bytes := 0
+	for part in SharedArt.FILES:
+		bytes += FileAccess.get_file_as_bytes(SharedArt.ART + part + ".scn").size()
+	if bytes > 10 * 1048576:
+		_fail.append("packed floor art exceeds 10 MiB")
+	var props := (load(SharedArt.ART + "props.scn") as PackedScene).instantiate()
+	var total := Vector2i.ZERO
+	for i in 24:
+		var body := props.find_child("prop_%d" % i, true, false) as Node3D
+		if body == null:
+			_fail.append("packed prop body %d is missing" % i)
+			continue
+		var counts := Vector2i.ZERO
+		for child: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+			if child.mesh != null:
+				counts += _surface_counts(child.mesh)
+		if counts.x < 1 or counts.x > 2:
+			_fail.append("packed prop body %d has %d surfaces" % [i, counts.x])
+		total += counts
+	props.free()
+	if total.x > 48 or total.y > 65000:
+		_fail.append("props exceed 48 surfaces or 65,000 stored triangles")
+	var city := (load(SharedArt.ART + "city.scn") as PackedScene).instantiate()
+	var stage := Stage.new()
+	var full := Vector2i.ZERO
+	var low := Vector2i.ZERO
+	for child: MeshInstance3D in city.find_children("*", "MeshInstance3D", true, false):
+		full += _surface_counts(child.mesh)
+		var simple := stage._simple_skyline(child.mesh)
+		low += _surface_counts(simple)
+		for i in simple.get_surface_count():
+			var mat := simple.surface_get_material(i) as BaseMaterial3D
+			if mat == null or not mat.disable_fog or mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+				_fail.append("Low skyline needs fogless opaque surfaces")
+	stage.free()
+	city.free()
+	if full.x > 6 or low.x > 6 or low.y > 10000:
+		_fail.append("skyline exceeds six draws or Low exceeds 10,000 triangles")
+	print("chair3d pack: art %.2f MiB, props %d surfaces/%d triangles, skyline %d/%d full and %d/%d Low" %
+		[bytes / 1048576.0, total.x, total.y, full.x, full.y, low.x, low.y])
+
+
+static func _surface_counts(mesh: ArrayMesh) -> Vector2i:
+	var triangles := 0
+	for i in mesh.get_surface_count():
+		var indices := mesh.surface_get_array_index_len(i)
+		triangles += (indices if indices > 0 else mesh.surface_get_array_len(i)) / 3
+	return Vector2i(mesh.get_surface_count(), triangles)
 
 
 ## One Cup with the player driven by `policy_name`; lap-two measurements.

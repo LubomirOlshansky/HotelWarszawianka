@@ -1,5 +1,9 @@
 {
  "words": {
+    "art_preparing": ["Przygotowujemy tor…", "Preparing the course…"],
+    "art_load_failed": ["Nie udało się wczytać piętra 38.", "Could not load floor 38."],
+    "art_retry": ["Spróbuj ponownie", "Retry"],
+    "art_leave": ["Opuść piętro", "Leave"],
   "pln": [
    "zł",
    "PLN"

@@ -20,6 +20,7 @@ signal remember_all(values: Dictionary)
 
 const Race := preload("res://scripts/chair3d/race.gd")
 const Clock := preload("res://scripts/chair3d/clock.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const Stage := preload("res://scripts/chair3d/stage.gd")
 const Pilots := preload("res://scripts/chair3d/pilots.gd")
 const Hud := preload("res://scripts/chair3d/hud.gd")
@@ -131,6 +132,11 @@ var _menu_t := 0.0
 var _menu_frames := 0
 ## The art is loading on worker threads (open); the lobby and races wait for it.
 var _loading := false
+var quality: Callable
+var forced_tier := Tiers.AUTO
+var _tier := Tiers.HIGH
+var _profile := Tiers.floor38(Tiers.HIGH)
+var _baked_meshes := {}
 ## Wall time spent waiting for the art during this open, excluding lobby construction.
 var art_load_usec := 0
 var _load_started_usec := 0
@@ -138,6 +144,7 @@ var _load_started_usec := 0
 var stage_build_usec := 0
 ## A start asked for while the art loaded: [seed, again].
 var _start_after := []
+var _launch_frames := 0
 var _beat := 0
 var _recorder: RefCounted
 ## The cup's incident tape (replay.gd) and, while one plays, its race of poses and its clock.
@@ -189,14 +196,15 @@ func _build() -> void:
 	add_child(_root)
 	_view = SubViewportContainer.new()
 	_view.stretch = true
+	_view.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_view)
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
-	_vp.msaa_3d = Viewport.MSAA_2X
 	_vp.handle_input_locally = false
 	_view.add_child(_vp)
+	_vp.size_changed.connect(_resize_3d)
 	sound_fx = Sound.new()
 	add_child(sound_fx)
 	sound_fx.caption = func(text: String, who: String, t: float) -> void: hud.caption(text, who, t)
@@ -239,7 +247,7 @@ func _build() -> void:
 ## ready when the lift arrives.
 func warm() -> void:
 	SharedArt.request_all()
-	if phase == Phase.OFF and not SharedArt.ready():
+	if phase == Phase.OFF and not SharedArt.settled():
 		set_process(true)
 
 
@@ -253,16 +261,22 @@ func open() -> void:
 	if _root == null:
 		_build()
 	_drop_race()
+	_launch_frames = 0
+	_start_after.clear()
 	_load_started_usec = Time.get_ticks_usec()
 	art_load_usec = 0
 	SharedArt.request_all()
-	_loading = not SharedArt.ready()
-	menu.loading = SharedArt.poll() if _loading else -1.0
+	menu.preparing = false
+	menu.loading = SharedArt.poll()
+	_loading = not SharedArt.settled()
+	menu.art_failed = not _loading and not SharedArt.ready()
+	if not _loading:
+		menu.loading = -1.0
 	var setup := Garage.equipped(_wallet())
 	rider_id = int(setup["id"])
 	chair = int(setup["chair"])
 	kit = int(setup["kit"])
-	if not _loading:
+	if not _loading and not menu.art_failed:
 		_show_lobby()
 	menu.rider_id = rider_id
 	menu.best_lap = best_lap
@@ -290,39 +304,52 @@ func open() -> void:
 
 ## Configure the shared viewport and rig settings before constructing either scene.
 func _configure_rendering() -> void:
-	_vp.msaa_3d = Viewport.MSAA_DISABLED if "msaa" in off else Viewport.MSAA_2X
+	_tier = forced_tier if forced_tier != Tiers.AUTO else (int(quality.call()) if quality.is_valid() else Tiers.HIGH)
+	_profile = Tiers.floor38(_tier)
+	_vp.msaa_3d = Viewport.MSAA_DISABLED if "msaa" in off else _profile.msaa
+	_vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	_resize_3d()
 	_view.visible = not "view" in off
 	RiderRig.cloth_off = "cloth" in off
+
+
+func _resize_3d() -> void:
+	_vp.scaling_3d_scale = 1.0 if "scale" in off else Tiers.floor38_scale(_profile, _vp.size)
 
 
 ## Read and verify the live lights, environment, viewport and cloth after construction.
 func _verify_rendering(key: DirectionalLight3D, scene: Node3D) -> Dictionary:
 	var env := scene.get_world_3d().environment
 	assert(key != null and env != null, "floor 38 needs its key light and environment")
-	assert(key.shadow_enabled == (not "shadow" in off), "floor 38 shadow override did not apply")
+	assert(key.shadow_enabled == (_profile.shadow_m > 0.0 and not "shadow" in off), "floor 38 shadow override did not apply")
+	assert(key.directional_shadow_mode == _profile.shadow_mode, "floor 38 shadow splits differ from the profile")
 	assert(env.fog_enabled == (not "fog" in off), "floor 38 fog override did not apply")
-	assert(_vp.msaa_3d == (Viewport.MSAA_DISABLED if "msaa" in off else Viewport.MSAA_2X), "floor 38 MSAA override did not apply")
+	assert(_vp.msaa_3d == (Viewport.MSAA_DISABLED if "msaa" in off else _profile.msaa), "floor 38 MSAA override did not apply")
 	assert(_view.visible == (not "view" in off), "floor 38 viewport override did not apply")
 	assert(RiderRig.cloth_off == ("cloth" in off), "floor 38 cloth override did not apply")
-	return {"shadow": key.shadow_enabled, "fog": env.fog_enabled, "msaa_3d": _vp.msaa_3d,
-		"view": _view.visible, "cloth": not RiderRig.cloth_off}
+	return {"tier": Tiers.NAMES[_tier], "shadow": key.shadow_enabled,
+		"shadow_m": key.directional_shadow_max_distance if key.shadow_enabled else 0.0,
+		"shadow_mode": key.directional_shadow_mode, "fog": env.fog_enabled, "msaa_3d": _vp.msaa_3d,
+		"scale_3d": _vp.scaling_3d_scale, "view": _view.visible, "cloth": not RiderRig.cloth_off}
 
 
 ## The lobby's room, built once the art is held.
 func _show_lobby() -> void:
 	_configure_rendering()
+	if lobby != null and (lobby.profile != _profile or lobby.skip != off):
+		_vp.remove_child(lobby)
+		lobby.queue_free()
+		lobby = null
 	if lobby == null:
 		lobby = LobbyRoom.new()
+		lobby.profile = _profile
+		lobby.skip = off.duplicate()
+		lobby.baked_meshes = _baked_meshes
 		_vp.add_child(lobby)
-	## LobbyRoom creates the key first, in _ready(). Set its live properties before the first draw.
-	var key := lobby.find_children("*", "DirectionalLight3D", false, false)[0] as DirectionalLight3D
-	var world := lobby.find_children("*", "WorldEnvironment", false, false)[0] as WorldEnvironment
-	key.shadow_enabled = not "shadow" in off
-	world.environment.fog_enabled = not "fog" in off
 	lobby.t = 0.0
 	lobby.opening = 0.0
 	lobby.seat(rider_id, chair)
-	var config := _verify_rendering(key, lobby)
+	var config := _verify_rendering(lobby.key, lobby)
 	if auto != "" or not off.is_empty():
 		print("chairs3d: lobby config ", JSON.stringify(config))
 
@@ -352,6 +379,25 @@ func _drop_lobby() -> void:
 		garage.visible = false
 	if board != null:
 		board.visible = false
+
+
+## Let the loading card draw before a cold bake. Warm starts rebuild only the scene nodes.
+func _request_start(seed_value: int, again: bool) -> void:
+	var needs_bake := ("floor" not in off and not _baked_meshes.has("floor")) \
+		or ("office" not in off and not _baked_meshes.has("office"))
+	if phase != Phase.MENU or _loading or not needs_bake:
+		start(seed_value, again)
+		return
+	if _launch_frames > 0:
+		return
+	_start_after = [seed_value, again]
+	_launch_frames = 2
+	sheet.visible = false
+	garage.visible = false
+	board.visible = false
+	menu.visible = true
+	menu.preparing = true
+	menu.queue_redraw()
 
 
 ## A race begins: a fresh grid, the countdown, then GO. `again` is a rematch from the card.
@@ -402,14 +448,17 @@ func start(seed_value := 0, again := false) -> void:
 		stage.queue_free()
 	_configure_rendering()
 	stage = Stage.new()
-	_vp.add_child(stage)
 	stage.trace = auto != ""
 	stage.skip = off
+	stage.profile = _profile
+	stage.reduced = Access.calm
+	stage.baked_meshes = _baked_meshes
 	if mode == "trial" and Ghost.count(ghost) > 0:
 		var w := Ghost.who(ghost)
 		stage.ghost_who = Vector2i(int(w[0]), int(w[1]))
 	stage.intro_t = 0.0
 	stage.skip_intro = _again or mode == "test"  # main.js: a rematch and a test drive skip the caster shot
+	_vp.add_child(stage)
 	var build_started := Time.get_ticks_usec()
 	stage.build(race)
 	stage_build_usec = Time.get_ticks_usec() - build_started
@@ -454,6 +503,8 @@ func _close() -> void:
 	_replay_race = null
 	_loading = false
 	_start_after = []
+	_launch_frames = 0
+	menu.preparing = false
 	_drop_lobby()
 	Sfx.release("chairs3d")
 	Sfx.scene_hold("chairs3d", false)
@@ -462,6 +513,7 @@ func _close() -> void:
 	set_process(false)
 	_release()
 	_drop_race()
+	_baked_meshes = {}
 	visible = false
 	closed.emit()
 
@@ -491,7 +543,7 @@ func _process(dt: float) -> void:
 	if phase == Phase.OFF:
 		# Warming (`warm`): the art loads while the lift panel is up.
 		SharedArt.poll()
-		if SharedArt.ready():
+		if SharedArt.settled():
 			set_process(false)
 		return
 	if auto != "":
@@ -540,7 +592,7 @@ func _process(dt: float) -> void:
 		Phase.PROMO:
 			promo_t += dt
 			if lobby != null and not "anim" in off:
-				lobby.step(dt, _vp.size.x / maxf(1.0, float(_vp.size.y)))
+				lobby.step(dt, _vp.size.x / maxf(1.0, float(_vp.size.y)), Access.calm)
 			if _pilot != null and not hold_card and promo_t >= AUTO_PROMO_S:
 				end_promotion()
 			hud.queue_redraw()
@@ -592,8 +644,13 @@ func end_promotion() -> void:
 		return
 	_drop_lobby()
 	if stage != null and stage.get_parent() == null:
+		_configure_rendering()
+		stage.skip = off
+		stage.reduced = Access.calm
+		stage.apply_profile(_profile)
 		_vp.add_child(stage)
 		stage.camera.current = true
+		_verify_rendering(stage.sun, stage)
 	phase = Phase.CARD
 	_release()
 	hud.queue_redraw()
@@ -605,19 +662,32 @@ func _menu_step(dt: float) -> void:
 		_menu_t += dt
 		menu.loading = SharedArt.poll()
 		menu.queue_redraw()
-		if not SharedArt.ready():
+		if not SharedArt.settled():
 			return
 		art_load_usec = Time.get_ticks_usec() - _load_started_usec
 		_loading = false
 		menu.loading = -1.0
+		menu.art_failed = not SharedArt.ready()
+		if menu.art_failed:
+			return
 		if auto != "":
 			print("chairs3d: art in after %d ms in the lobby" % roundi(_menu_t * 1000.0))
 		_show_lobby()
 		_menu_t = 0.0
 		if not _start_after.is_empty():
-			start(_start_after[0], _start_after[1])
-			_start_after = []
+			_request_start(_start_after[0], _start_after[1])
+			if _launch_frames == 0:
+				_start_after.clear()
 			return
+	if _launch_frames > 0:
+		_launch_frames -= 1
+		if _launch_frames == 0:
+			menu.preparing = false
+			start(_start_after[0], _start_after[1])
+			_start_after.clear()
+		return
+	if menu.art_failed:
+		return
 	_menu_t += dt
 	_menu_frames += 1
 	if auto != "" and _menu_frames <= 5:
@@ -626,12 +696,12 @@ func _menu_step(dt: float) -> void:
 		menu.layout.update(menu.size)
 		var picker: Rect2 = menu.layout.menu()["picker"]
 		var aspect := _vp.size.x / maxf(1.0, float(_vp.size.y))
-		lobby.step(dt, aspect, false, picker.position.y / maxf(1.0, menu.size.y))
+		lobby.step(dt, aspect, Access.calm, picker.position.y / maxf(1.0, menu.size.y))
 	if auto != "" and _menu_t >= AUTO_MENU_S:
 		if _raced and _auto_done >= auto_runs:
 			leave()
 		else:
-			start(auto_seed, false)
+			_request_start(auto_seed, false)
 
 
 func _advance(dt: float) -> void:
@@ -983,7 +1053,7 @@ func appeal_go(name: String, benchmark: Dictionary) -> void:
 	if phase == Phase.CARD:
 		start(seed, true)
 	else:
-		start(0, false)
+		_request_start(0, false)
 
 
 ## Form 38A's rivals switch: the cup races Two challengers (sim `duel`) or the standard field.
@@ -1129,7 +1199,7 @@ func equip(id: int, chair_no: int, kit_no: int, cost: int) -> void:
 func test_drive(id: int, chair_no: int, kit_no: int) -> void:
 	_testing = {"id": id, "chair": chair_no, "kit": kit_no}
 	mode = "test"
-	start(0, false)
+	_request_start(0, false)
 
 
 ## The test drive's end (its 18 s, or LEAVE from its pause): back to the menu with Procurement open on it.
@@ -1154,13 +1224,26 @@ func sheet_closed() -> void:
 ## The touch HUD's edge buttons (item, recover, nitro) arrive here as presses.
 func press(what: String) -> void:
 	if phase == Phase.MENU:
+		if menu.art_failed:
+			if what == "leave":
+				leave()
+			elif what in ["retry", "race"]:
+				SharedArt.retry_failed()
+				_load_started_usec = Time.get_ticks_usec()
+				_loading = true
+				menu.loading = 0.0
+				menu.art_failed = false
+				menu.queue_redraw()
+			return
+		if (_launch_frames > 0 and what != "leave") or (_loading and what not in ["race", "trial", "leave"]):
+			return
 		match what:
 			"race":
 				mode = "trial" if after_hours else "cup"
-				start(0, false)
+				_request_start(0, false)
 			"trial":
 				mode = "trial"
-				start(0, false)
+				_request_start(0, false)
 			"appeal", "garage", "board":
 				_sheet(what)
 			"leave":
