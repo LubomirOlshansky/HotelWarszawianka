@@ -231,12 +231,13 @@ vec3 facade(vec3 col, float u, float h, float tagged_seed, float top, bool glass
 // own variation. Untyped walls keep [0, 1) and facade(). One flat facade draws every type from
 // its row; the Old Town and New Town (T 4, F's photos E01-E04) keep their own drawing.
 const int T_OLDTOWN = 4;
+const int T_MODERN_OFFICE = 14;
 // HOUSE_TYPES_BEGIN (written by tools/house_zones.py from FACADE; do not edit by hand)
-const vec4 HOUSE_A[16] = vec4[16](vec4(4, 3.4, 2.8, 0.7), vec4(4.4, 3.7, 2.8, 0.9), vec4(3.8, 3.4, 2.5, 0.6), vec4(3.4, 3.2, 3, 0), vec4(3.6, 3.2, 2.5, 0.8), vec4(6.2, 3.6, 2.6, 1.3), vec4(3, 2.9, 2.6, 0.35), vec4(3, 2.8, 3, 0), vec4(2.8, 2.8, 3.2, 0), vec4(2.8, 2.8, 3.2, 0), vec4(2.8, 2.8, 2.9, 0), vec4(3.8, 3.3, 1.5, 0), vec4(4.2, 3.5, 2.7, 0.3), vec4(3.6, 3, 3.4, 0), vec4(4, 3.4, 2.8, 0.7), vec4(4.5, 4.5, 3.6, 0.5));
-const vec4 HOUSE_B[16] = vec4[16](vec4(0.45, 1.8, 0.85, 0), vec4(0.55, 2.1, 0.85, 0.18), vec4(0.45, 1.9, 0.8, 0.12), vec4(0.75, 1.5, 0.95, 0), vec4(0.45, 1.6, 0.8, 0.15), vec4(0.55, 1.8, 0.9, 0.2), vec4(0.5, 1.5, 0.9, 0.1), vec4(0.75, 1.45, 0.9, 0), vec4(0.8, 1.4, 0.95, 0), vec4(0.8, 1.4, 0.95, 0), vec4(0.7, 1.4, 0.95, 0), vec4(0.7, 1.7, 0.9, 0), vec4(0.8, 1.6, 0.9, 0.08), vec4(1, 1.9, 0.3, 0), vec4(0.45, 1.8, 0.85, 0), vec4(0.9, 2.6, 1, 0.15));
-const vec4 HOUSE_C[16] = vec4[16](vec4(0.6, 0, 0, 0), vec4(0.75, 0, 0, 0), vec4(0.45, 0, 0, 0), vec4(0.4, 0, 0, 0.15), vec4(0.7, 0, 0, 0), vec4(0.9, 0, 0, 0), vec4(0.1, 0, 0, 0), vec4(0.3, 0, 0, 0.15), vec4(0.05, 0, 1, 0.35), vec4(0.05, 0, 0.1, 0.3), vec4(0.05, 0, 0.5, 0.45), vec4(0.9, 1, 0, 0), vec4(0.9, 0, 0, 0), vec4(0.4, 0, 0, 0.5), vec4(0.6, 0, 0, 0), vec4(0, 0, 0, 0));
-const vec4 HOUSE_D[16] = vec4[16](vec4(0, 0, 0.34, 0), vec4(1, 0, 0.34, 0), vec4(0, 0, 0.32, 0), vec4(0, 0, 0.34, 0), vec4(0, 0, 0.34, 0), vec4(1, 0, 0.34, 0), vec4(0, 0, 0.34, 1), vec4(0, 0.1, 0.34, 1), vec4(0, 0.35, 0.34, 1), vec4(0, 0, 0.34, 1), vec4(0, 0.2, 0.34, 1), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.34, 2), vec4(0, 0, 0.34, 0), vec4(0, 0, 0.2, 1));
-const vec4 HOUSE_N[16] = vec4[16](vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 0.8, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 0.9, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(1, 1, 0, 0), vec4(1, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(1, 0.5, 0, 0));
+const vec4 HOUSE_A[16] = vec4[16](vec4(4, 3.4, 2.8, 0.7), vec4(4.4, 3.7, 2.8, 0.9), vec4(3.8, 3.4, 2.5, 0.6), vec4(3.4, 3.2, 3, 0), vec4(3.6, 3.2, 2.5, 0.8), vec4(6.2, 3.6, 2.6, 1.3), vec4(3, 2.9, 2.6, 0.35), vec4(3, 2.8, 3, 0), vec4(2.8, 2.8, 3.2, 0), vec4(2.8, 2.8, 3.2, 0), vec4(2.8, 2.8, 2.9, 0), vec4(3.8, 3.3, 1.5, 0), vec4(4.2, 3.5, 2.7, 0.3), vec4(3.6, 3, 3.4, 0), vec4(4.5, 3.7, 1.5, 0), vec4(4.5, 4.5, 3.6, 0.5));
+const vec4 HOUSE_B[16] = vec4[16](vec4(0.45, 1.8, 0.85, 0), vec4(0.55, 2.1, 0.85, 0.18), vec4(0.45, 1.9, 0.8, 0.12), vec4(0.75, 1.5, 0.95, 0), vec4(0.45, 1.6, 0.8, 0.15), vec4(0.55, 1.8, 0.9, 0.2), vec4(0.5, 1.5, 0.9, 0.1), vec4(0.75, 1.45, 0.9, 0), vec4(0.8, 1.4, 0.95, 0), vec4(0.8, 1.4, 0.95, 0), vec4(0.7, 1.4, 0.95, 0), vec4(0.7, 1.7, 0.9, 0), vec4(0.8, 1.6, 0.9, 0.08), vec4(1, 1.9, 0.3, 0), vec4(0.7, 2.65, 0.65, 0), vec4(0.9, 2.6, 1, 0.15));
+const vec4 HOUSE_C[16] = vec4[16](vec4(0.6, 0, 0, 0), vec4(0.75, 0, 0, 0), vec4(0.45, 0, 0, 0), vec4(0.4, 0, 0, 0.15), vec4(0.7, 0, 0, 0), vec4(0.9, 0, 0, 0), vec4(0.1, 0, 0, 0), vec4(0.3, 0, 0, 0.15), vec4(0.05, 0, 1, 0.35), vec4(0.05, 0, 0.1, 0.3), vec4(0.05, 0, 0.5, 0.45), vec4(0.9, 1, 0, 0), vec4(0.9, 0, 0, 0), vec4(0.4, 0, 0, 0.5), vec4(0.65, 1, 0, 0), vec4(0, 0, 0, 0));
+const vec4 HOUSE_D[16] = vec4[16](vec4(0, 0, 0.34, 0), vec4(1, 0, 0.34, 0), vec4(0, 0, 0.32, 0), vec4(0, 0, 0.34, 0), vec4(0, 0, 0.34, 0), vec4(1, 0, 0.34, 0), vec4(0, 0, 0.34, 1), vec4(0, 0.1, 0.34, 1), vec4(0, 0.35, 0.34, 1), vec4(0, 0, 0.34, 1), vec4(0, 0.2, 0.34, 1), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.34, 2), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.2, 1));
+const vec4 HOUSE_N[16] = vec4[16](vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 0.8, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 0.9, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(1, 1, 0, 0), vec4(1, 1, 0, 0), vec4(0, 1, 0, 0), vec4(1, 1, 0, 0), vec4(1, 0.5, 0, 0));
 // HOUSE_TYPES_END
 
 // A pane's colour by day, and a lit room at night (night build plan B1). The M_PANE fraction `p`
@@ -397,7 +398,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float stair_lit = on * stair_win * step(hash12(vec2(bay, s * 5.0 + 1.3)), 0.85 * lights_on);
 	float win = step(ax, hw) * step(wb, wy) * step(wy, wt) * (1.0 - loggia * step(wy, 0.95)) * (1.0 - stair);
 	float mullion = win * pc.y * step(sp * 0.5 - 0.06, ax);
-	vec3 upper = col;
+	vec3 upper = col * (1.0 - 0.45 * float(t == T_MODERN_OFFICE));                             // dark office spandrels
 	float joint = max(step(wy, 0.05), step(sp * 0.5 - 0.04, ax));
 	upper = mix(upper, col * 0.72, joint * pc.z);                                              // panel joints
 	float frame = step(0.01, pb.w) * step(ax, hw + pb.w) * step(wb - pb.w, wy) * step(wy, wt + pb.w);
