@@ -39,8 +39,8 @@ extends SceneTree
 ##      clear rest under PUSH_WEDGED (a lane at its nose) it cannot move: a wall; its bay in the lanes
 ##      and lanes all the way, it is `towed` and hidden out of view; pushed away from the lane it slides
 ##      as friction stops it;
-##   P6 its sector unloaded and loaded again finds it where it was left; back in its bay by rule B (far,
-##      out of view, 10 min); `reset` puts every car back;
+##   P6 its tile slot follows the shove, unload and reload, return by rule B (far, out of view, 10 min),
+##      and reset. With a renderer, the slot keeps its paint and packed preset throughout;
 ##   P7 settings off (`no_soft`): the cars' colliders are the builder's `Solid_parked`, on, none
 ##      swept; turned on live that body goes off (layer 0) and a push moves a car; off again it is on,
 ##      the car in its bay;
@@ -71,6 +71,19 @@ const Models := preload("res://scripts/models.gd")
 const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(-2, 0), Vector2i(0, -1), Vector2i(-2, -3)]
 const DT := 1.0 / 60.0
 
+## The dummy renderer discards per-slot writes. Capture the arguments sent to the renderer in P6.
+class SlotRecordingSoftThings extends SoftThings:
+	var written_mesh: MultiMesh
+	var written_slot := -1
+	var written_xf := Transform3D()
+
+	func _set_parked_slot_transform(mm: MultiMesh, slot: int, xf: Transform3D) -> void:
+		written_mesh = mm
+		written_slot = slot
+		written_xf = xf
+		super(mm, slot, xf)
+
+
 var problems: Array[String] = []
 var verbose := false
 ## M3: the time the hard restores took (soft_things.gd harden_usec) and how many were made.
@@ -79,7 +92,7 @@ var _m3_hardens := 0
 var _broke: Array = []
 var _repaired: Array = []
 var _car: Car
-var _soft: SoftThings
+var _soft: SlotRecordingSoftThings
 ## Step 8a: the pushes seen ([id, at, dir, speed]) and the cars back in their bays.
 var _pushed: Array = []
 var _returned: Array = []
@@ -169,7 +182,7 @@ func _setup(soft: Dictionary, at: Vector3, yaw: float) -> void:
 		_soft.free()
 	if _car != null:
 		_car.free()
-	_soft = SoftThings.new()
+	_soft = SlotRecordingSoftThings.new()
 	root.add_child(_soft)
 	_soft.set_physics_process(false)
 	if not soft.is_empty():
@@ -384,9 +397,9 @@ static func _cars(list: Array) -> Dictionary:
 	return {"cars": out}
 
 
-## A fresh soft_things whose sector s_0_0 (in the tree when `in_tree`) holds `cars`, a real car
-## (its own physics off) at `at` heading `yaw`. Returns the sector root (freed unless `in_tree`).
-func _setup_cars(cars: Array, at: Vector3, yaw: float, in_tree := false) -> Node3D:
+## A fresh soft_things with a sector s_0_0 holding `cars`, and a real car (its own physics off)
+## at `at` heading `yaw`. The sector stays in the tree when given a `parent`.
+func _setup_cars(cars: Array, at: Vector3, yaw: float, parent: Node3D = null) -> Node3D:
 	_setup({}, at, yaw)
 	_soft.pushed.connect(func(id: String, p: Vector3, d: Vector3, sp: float) -> void: _pushed.append([id, p, d, sp]))
 	_soft.car_returned.connect(func(id: String) -> void: _returned.append(id))
@@ -395,10 +408,10 @@ func _setup_cars(cars: Array, at: Vector3, yaw: float, in_tree := false) -> Node
 	var sec := Node3D.new()
 	sec.name = "s_0_0"
 	sec.set_meta(&"soft_cars", _cars(cars))
-	if in_tree:
-		root.add_child(sec)
+	if parent != null:
+		parent.add_child(sec)
 	_soft.add_sector(sec)
-	if not in_tree:
+	if parent == null:
 		sec.free()
 		return null
 	return sec
@@ -662,7 +675,11 @@ func _p6_bay() -> void:
 	var other := Vector3(20.0, 0.0, 20.0)
 	var start := at + bay.basis.x * 6.0
 	var velocity := -bay.basis.x * 10.0
-	var sec := _setup_cars([[other.x, other.z, 0.0, 0], [at.x, at.z, yaw, 1]], start, yaw + PI * 0.5, true)
+	# Match SectorStreamer: slot writes reach the renderer without waiting for an interpolation frame.
+	var sectors := Node3D.new()
+	sectors.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	root.add_child(sectors)
+	var sec := _setup_cars([[other.x, other.z, 0.0, 0], [at.x, at.z, yaw, 1]], start, yaw + PI * 0.5, sectors)
 	var mesh := Models.parked_mesh()
 	var paint := Models.parked_paint(at.x, at.z, 3)
 	paint.a = (255.0 - paint.a) / 255.0
@@ -673,15 +690,19 @@ func _p6_bay() -> void:
 	mmi.set_meta(MapBuilder.PARKED_TILE, Vector2i.ZERO)
 	var cached := mmi.multimesh
 	sec.add_child(mmi)
+	_expect(not mmi.is_physics_interpolated(), "P6 the tile inherits the streamer's interpolation mode")
 	_drive_to_hit(velocity, 120)
 	_settle(240)
 	var p := _parked(at.x, at.z)
 	var rest := p.xf
-	_p6_slot(p, mmi.multimesh, paint)
+	_expect(p.state == SoftThings.MOVED and not rest.is_equal_approx(bay), "P6 settled away from its bay")
+	_p6_slot(p, cached, paint, "after the shove")
 	# The sector leaves and comes in again: the car lies where it was left.
 	var meta: Dictionary = sec.get_meta(&"soft_cars")
 	sec.free()
 	_expect(_soft.car_count() == 0, "P6 the sector left with its cars (%d)" % _soft.car_count())
+	_expect(p.xf.is_equal_approx(bay), "P6 unload puts the cached car back at its bay")
+	_p6_slot(p, cached, paint, "after unload")
 	var again := Node3D.new()
 	again.name = "s_0_0"
 	again.set_meta(&"soft_cars", meta)
@@ -689,14 +710,14 @@ func _p6_bay() -> void:
 	reload_mmi.multimesh = cached
 	reload_mmi.set_meta(MapBuilder.PARKED_TILE, Vector2i.ZERO)
 	again.add_child(reload_mmi)
-	root.add_child(again)
+	sectors.add_child(again)
 	_soft.add_sector(again)
 	p = _parked(at.x, at.z)
 	_expect(p != null and p.xf.is_equal_approx(rest) and p.state == SoftThings.MOVED, "P6 loaded again: where it was left (%s)" % (p.xf.origin if p != null else Vector3.INF))
 	if p == null:
-		again.free()
+		sectors.free()
 		return
-	_p6_slot(p, reload_mmi.multimesh, paint)
+	_p6_slot(p, cached, paint, "after reload")
 	# Rule B: within REPAIR_FAR it stays; far and out of view, ten minutes on, it is back in its bay.
 	var where := [Vector3(40, 0, 0)]
 	_soft.focus_at = func() -> Vector3: return where[0]
@@ -710,26 +731,33 @@ func _p6_bay() -> void:
 	_soft.step(1.0)
 	_expect(p.state == SoftThings.BAY and p.xf.is_equal_approx(bay) and _returned.size() == 1,
 			"P6 far, out of view, old: back at the drawn bay heading")
-	_p6_slot(p, reload_mmi.multimesh, paint)
+	_p6_slot(p, cached, paint, "after the far return")
 	# reset: every car back.
 	_soft.car = _car
 	_car.global_position = start
 	_soft.reset_motion()
 	_drive_to_hit(velocity, 120)
-	_expect(p.state != SoftThings.BAY, "P6 pushed again")
+	_settle(240)
+	_expect(p.state == SoftThings.MOVED and not p.xf.is_equal_approx(bay), "P6 settled away from its bay again")
+	_p6_slot(p, cached, paint, "after the second shove")
 	_soft.reset()
-	_expect(p.state == SoftThings.BAY and _soft.off_bay_count() == 0, "P6 reset puts it back in its bay")
-	_p6_slot(p, reload_mmi.multimesh, paint)
-	again.free()
+	_expect(p.state == SoftThings.BAY and p.xf.is_equal_approx(bay) and _soft.off_bay_count() == 0,
+			"P6 reset puts it back in its bay")
+	_p6_slot(p, cached, paint, "after reset")
+	sectors.free()
 
 
-func _p6_slot(p: SoftThings.Parked, mm: MultiMesh, paint: Color) -> void:
-	_expect(p.mm == mm and p.slot == 1 and mm.use_colors and not mm.use_custom_data,
-			"P6 shove, reload and return use the same colour slot")
-	if not mm.buffer.is_empty():
-		var stored := mm.get_instance_color(p.slot)
-		_expect(stored.r8 == paint.r8 and stored.g8 == paint.g8 and stored.b8 == paint.b8 and stored.a8 == paint.a8
-				and mm.get_instance_transform(p.slot).is_equal_approx(p.xf), "P6 the moving slot keeps its paint and packed preset")
+func _p6_slot(p: SoftThings.Parked, mm: MultiMesh, paint: Color, phase: String) -> void:
+	_expect(_soft.written_mesh == mm and _soft.written_slot == 1 and mm.use_colors and not mm.use_custom_data,
+			"P6 %s uses colour slot 1" % phase)
+	_expect(_soft.written_xf.is_equal_approx(p.xf),
+			"P6 %s sends the car transform (sent %s, wanted %s)" % [phase, _soft.written_xf, p.xf])
+	if DisplayServer.get_name() != "headless":
+		var stored := mm.get_instance_color(1)
+		var drawn := mm.get_instance_transform(1)
+		_expect(stored.r8 == paint.r8 and stored.g8 == paint.g8 and stored.b8 == paint.b8 and stored.a8 == paint.a8,
+				"P6 %s keeps its paint and packed preset (stored %s, wanted %s)" % [phase, stored, paint])
+		_expect(drawn.is_equal_approx(p.xf), "P6 %s draws the car transform (stored %s, wanted %s)" % [phase, drawn, p.xf])
 
 
 func _p7_settings() -> void:

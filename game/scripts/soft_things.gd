@@ -944,10 +944,14 @@ func _show(p: Parked) -> void:
 	var mm := p.mm
 	if mm == null or p.slot >= mm.instance_count:
 		return
+	var xf := p.xf
 	if p.hidden:
-		mm.set_instance_transform(p.slot, Transform3D(Basis.from_scale(Vector3(0.001, 0.001, 0.001)), p.bay.origin - Vector3(0, 20.0, 0)))
-	else:
-		mm.set_instance_transform(p.slot, p.xf)
+		xf = Transform3D(Basis.from_scale(Vector3(0.001, 0.001, 0.001)), p.bay.origin - Vector3(0, 20.0, 0))
+	_set_parked_slot_transform(mm, p.slot, xf)
+
+
+func _set_parked_slot_transform(mm: MultiMesh, slot: int, xf: Transform3D) -> void:
+	mm.set_instance_transform(slot, xf)
 
 
 ## The MultiMesh drawing `p` (its tile's, under its sector root; null when there is none).
