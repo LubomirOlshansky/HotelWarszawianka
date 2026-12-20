@@ -155,6 +155,17 @@ func _check_table() -> void:
 		if look != scigacz:
 			_expect(float(scigacz["pull"]) > float(look["pull"]), "1: the sport bike pulls no harder than the %s" % look["name"])
 			_expect((scigacz["pace"] as Vector2).x > (look["pace"] as Vector2).y, "1: the sport bike is no quicker than the %s" % look["name"])
+	# Every part of each bike inside its traffic size (width, length) and the riding family under 440.
+	var all_shapes := BikeRiders.shapes()
+	for k in all_shapes.size():
+		var size: Vector3 = looks[k]["size"]
+		for name: String in all_shapes[k]:
+			var b: Array = all_shapes[k][name]
+			var far := (b[0] as Vector3).abs() + (b[1] as Vector3) * 0.5
+			_expect(far.x <= size.x * 0.5 + 0.01 and far.z <= size.z * 0.5 + 0.01 and far.y <= size.y + 0.01,
+					"1: %s's %s sticks out of its %s size" % [looks[k]["name"], name, size])
+	var riding_tris := BikeRiders.bike_mesh().surface_get_array_index_len(0) / 3
+	_expect(riding_tris <= 440, "1: the riding bikes have %d triangles (most 440)" % riding_tris)
 	for m: ArrayMesh in [BikeRiders.bike_mesh(), BikeRiders.bike_mesh(false), BikeRiders.rider_mesh()]:
 		var tris := m.surface_get_array_index_len(0) / 3 if m.get_surface_count() == 1 else -1
 		_expect(tris > 0 and tris <= MAX_TRIS, "1: a bike mesh has %d triangles (most %d)" % [tris, MAX_TRIS])

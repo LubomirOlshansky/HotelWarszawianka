@@ -535,6 +535,10 @@ const PARTS := {
 	"seat": ["seat"], "fork": ["metal"], "bars": ["metal"], "riser": ["metal"],
 	"head": ["lamp"], "tail": ["tail"], "engine": ["engine"], "exhaust": ["chrome"],
 	"screen": ["glass"], "box": ["teal"], "box_lid": ["teal_dark"], "sissy": ["chrome"],
+	# Astra's 40 m silhouette pass (plan 5.2): the skuter's cream shield cheeks and mirrors, the
+	# delivery box's cream band, the sport bike's fairing cheeks, the chopper's second pipe.
+	"trim_l": ["cream"], "trim_r": ["cream"], "mirror_l": ["metal"], "mirror_r": ["metal"],
+	"cheek_l": ["paint"], "cheek_r": ["paint"], "band": ["cream"], "pipe2": ["chrome"],
 	# The rider (the riding mesh only).
 	"thigh_l": ["legs"], "thigh_r": ["legs"], "shin_l": ["boots"], "shin_r": ["boots"],
 	"torso_paint": ["paint"], "torso_coat": ["coat"], "torso_teal": ["teal"], "torso_leather": ["leather"],
@@ -553,6 +557,7 @@ const COLOURS := {
 	"coat": [Color("#c9b48f"), Models.FIXED], "leather": [Color("#1f1f22"), Models.FIXED],
 	"sleeve": [Color("#2b2c2f"), Models.FIXED], "skin": [Color("#e2b48c"), Models.FIXED],
 	"helmet": [Color("#e9e9e6"), Models.FIXED], "beard": [Color("#8a7a66"), Models.FIXED],
+	"cream": [Color("#efe6cf"), Models.FIXED],
 }
 
 ## The four bikes, facing -z, the ground at y 0, [centre, size] per part. Two crossed boxes make a
@@ -568,11 +573,13 @@ static func shapes() -> Array:
 	var rw := _wheel(0.62, 0.22, 0.22, 0.13)
 	var skuter := {
 		"fw_a": fw[0], "fw_b": fw[1], "rw_a": rw[0], "rw_b": rw[1],
-		"front": [Vector3(0, 0.66, -0.44), Vector3(0.42, 0.64, 0.1)], "mid": [Vector3(0, 0.33, -0.08), Vector3(0.34, 0.09, 0.66)],
-		"rear": [Vector3(0, 0.52, 0.44), Vector3(0.5, 0.4, 0.64)], "fender": [Vector3(0, 0.47, -0.62), Vector3(0.16, 0.07, 0.4)],
+		"front": [Vector3(0, 0.68, -0.44), Vector3(0.54, 0.66, 0.13)], "mid": [Vector3(0, 0.32, -0.06), Vector3(0.42, 0.1, 0.7)],
+		"rear": [Vector3(0, 0.54, 0.43), Vector3(0.57, 0.43, 0.65)], "fender": [Vector3(0, 0.47, -0.62), Vector3(0.16, 0.07, 0.4)],
+		"trim_l": [Vector3(-0.24, 0.65, -0.42), Vector3(0.09, 0.48, 0.22)], "trim_r": [Vector3(0.24, 0.65, -0.42), Vector3(0.09, 0.48, 0.22)],
+		"mirror_l": [Vector3(-0.31, 1.2, -0.48), Vector3(0.12, 0.12, 0.12)], "mirror_r": [Vector3(0.31, 1.2, -0.48), Vector3(0.12, 0.12, 0.12)],
 		"seat": [Vector3(0, 0.77, 0.32), Vector3(0.3, 0.09, 0.64)], "fork": [Vector3(0, 0.56, -0.58), Vector3(0.06, 0.62, 0.06)],
 		"bars": [Vector3(0, 1.02, -0.5), Vector3(0.64, 0.05, 0.07)], "riser": [Vector3(0, 1.0, -0.53), Vector3(0.2, 0.12, 0.12)],
-		"head": [Vector3(0, 1.0, -0.6), Vector3(0.14, 0.12, 0.04)], "tail": [Vector3(0, 0.62, 0.77), Vector3(0.18, 0.07, 0.03)],
+		"head": [Vector3(0, 1.01, -0.62), Vector3(0.22, 0.17, 0.07)], "tail": [Vector3(0, 0.62, 0.77), Vector3(0.18, 0.07, 0.03)],
 		"engine": [Vector3(0.13, 0.28, 0.52), Vector3(0.12, 0.15, 0.36)], "exhaust": [Vector3(-0.17, 0.2, 0.55), Vector3(0.07, 0.07, 0.4)],
 		"thigh_l": [Vector3(-0.12, 0.88, 0.08), Vector3(0.14, 0.14, 0.44)], "thigh_r": [Vector3(0.12, 0.88, 0.08), Vector3(0.14, 0.14, 0.44)],
 		"shin_l": [Vector3(-0.12, 0.6, -0.16), Vector3(0.13, 0.5, 0.14)], "shin_r": [Vector3(0.12, 0.6, -0.16), Vector3(0.13, 0.5, 0.14)],
@@ -584,51 +591,56 @@ static func shapes() -> Array:
 	# in the box's teal, leaning in a hurry.
 	var dostawa := skuter.duplicate()
 	dostawa.erase("torso_coat")
-	dostawa["torso_teal"] = [Vector3(0, 1.17, 0.16), Vector3(0.42, 0.56, 0.28)]
-	dostawa["face"] = [Vector3(0, 1.58, 0.08), Vector3(0.22, 0.24, 0.22)]
-	dostawa["helmet"] = [Vector3(0, 1.66, 0.1), Vector3(0.28, 0.16, 0.3)]
-	dostawa["box"] = [Vector3(0, 1.06, 0.66), Vector3(0.5, 0.48, 0.46)]
-	dostawa["box_lid"] = [Vector3(0, 1.32, 0.66), Vector3(0.52, 0.04, 0.48)]
+	dostawa.erase("mirror_l")
+	dostawa.erase("mirror_r")
+	dostawa["torso_teal"] = [Vector3(0, 1.16, 0.11), Vector3(0.44, 0.56, 0.29)]
+	dostawa["face"] = [Vector3(0, 1.55, 0.03), Vector3(0.22, 0.24, 0.22)]
+	dostawa["helmet"] = [Vector3(0, 1.64, 0.01), Vector3(0.32, 0.19, 0.34)]
+	dostawa["box"] = [Vector3(0, 1.08, 0.65), Vector3(0.64, 0.52, 0.55)]
+	dostawa["band"] = [Vector3(0, 1.09, 0.65), Vector3(0.66, 0.11, 0.57)]
+	dostawa["box_lid"] = [Vector3(0, 1.38, 0.65), Vector3(0.66, 0.08, 0.57)]
 	dostawa["seat"] = [Vector3(0, 0.77, 0.24), Vector3(0.3, 0.09, 0.5)]
 	# The ścigacz: a sport bike (nose fairing, fat tank, a high tail), the rider tucked in over the
 	# tank in a suit of the bike's paint, a full-face helmet with a dark visor, a little screen.
 	var sfw := _wheel(-0.7, 0.3, 0.3, 0.12)
-	var srw := _wheel(0.7, 0.3, 0.3, 0.19)
+	var srw := _wheel(0.7, 0.3, 0.3, 0.25)
 	var scigacz := {
 		"fw_a": sfw[0], "fw_b": sfw[1], "rw_a": srw[0], "rw_b": srw[1],
-		"front": [Vector3(0, 0.8, -0.64), Vector3(0.42, 0.42, 0.4)], "mid": [Vector3(0, 0.74, -0.16), Vector3(0.46, 0.46, 0.62)],
-		"rear": [Vector3(0, 0.9, 0.52), Vector3(0.26, 0.18, 0.62)], "fender": [Vector3(0, 0.62, -0.72), Vector3(0.15, 0.05, 0.3)],
+		"front": [Vector3(0, 0.79, -0.63), Vector3(0.56, 0.43, 0.43)], "mid": [Vector3(0, 0.75, -0.13), Vector3(0.51, 0.43, 0.64)],
+		"rear": [Vector3(0, 1.02, 0.55), Vector3(0.3, 0.17, 0.58)],
+		"cheek_l": [Vector3(-0.245, 0.64, -0.36), Vector3(0.12, 0.35, 0.51)], "cheek_r": [Vector3(0.245, 0.64, -0.36), Vector3(0.12, 0.35, 0.51)], "fender": [Vector3(0, 0.62, -0.72), Vector3(0.15, 0.05, 0.3)],
 		"seat": [Vector3(0, 0.93, 0.22), Vector3(0.28, 0.07, 0.34)], "fork": [Vector3(0, 0.58, -0.7), Vector3(0.07, 0.5, 0.07)],
 		"bars": [Vector3(0, 0.94, -0.46), Vector3(0.52, 0.05, 0.06)],
-		"head": [Vector3(0, 0.82, -0.85), Vector3(0.28, 0.08, 0.03)], "tail": [Vector3(0, 0.93, 0.83), Vector3(0.16, 0.05, 0.03)],
+		"head": [Vector3(0, 0.82, -0.85), Vector3(0.28, 0.08, 0.03)], "tail": [Vector3(0, 1.0, 0.84), Vector3(0.16, 0.06, 0.03)],
 		"engine": [Vector3(0, 0.42, 0.0), Vector3(0.32, 0.3, 0.5)], "exhaust": [Vector3(0.14, 0.62, 0.62), Vector3(0.1, 0.1, 0.36)],
 		"screen": [Vector3(0, 1.08, -0.64), Vector3(0.3, 0.2, 0.04)],
 		"thigh_l": [Vector3(-0.15, 0.98, 0.08), Vector3(0.14, 0.15, 0.42)], "thigh_r": [Vector3(0.15, 0.98, 0.08), Vector3(0.14, 0.15, 0.42)],
 		"shin_l": [Vector3(-0.17, 0.72, 0.28), Vector3(0.12, 0.44, 0.13)], "shin_r": [Vector3(0.17, 0.72, 0.28), Vector3(0.12, 0.44, 0.13)],
 		"torso_paint": [Vector3(0, 1.18, -0.06), Vector3(0.4, 0.3, 0.56)],
 		"arm_l": [Vector3(-0.22, 1.03, -0.34), Vector3(0.1, 0.1, 0.36)], "arm_r": [Vector3(0.22, 1.03, -0.34), Vector3(0.1, 0.1, 0.36)],
-		"helmet": [Vector3(0, 1.37, -0.32), Vector3(0.3, 0.3, 0.32)], "visor": [Vector3(0, 1.37, -0.485), Vector3(0.24, 0.1, 0.02)],
+		"helmet": [Vector3(0, 1.34, -0.34), Vector3(0.34, 0.32, 0.36)], "visor": [Vector3(0, 1.34, -0.52), Vector3(0.3, 0.13, 0.05)],
 	}
 	# The chopper: a long low cruiser (raked fork, a teardrop tank, ape-hanger bars, chrome V-twin and
 	# pipes, a sissy bar), its rider laid back in black leather, feet forward, a half helmet and a
 	# grey beard.
-	var cfw := _wheel(-1.0, 0.3, 0.3, 0.1)
+	var cfw := _wheel(-0.92, 0.3, 0.3, 0.1)
 	var crw := _wheel(0.72, 0.3, 0.3, 0.22)
 	var chopper := {
 		"fw_a": cfw[0], "fw_b": cfw[1], "rw_a": crw[0], "rw_b": crw[1],
 		"mid": [Vector3(0, 0.86, -0.32), Vector3(0.32, 0.22, 0.56)], "rear": [Vector3(0, 0.66, 0.72), Vector3(0.32, 0.08, 0.62)],
-		"fender": [Vector3(0, 0.64, -1.0), Vector3(0.14, 0.05, 0.42)],
-		"seat": [Vector3(0, 0.7, 0.16), Vector3(0.38, 0.1, 0.52)], "fork": [Vector3(0, 0.78, -0.84), Vector3(0.08, 0.96, 0.08)],
-		"bars": [Vector3(0, 1.34, -0.58), Vector3(0.82, 0.05, 0.06)], "riser": [Vector3(0, 1.16, -0.62), Vector3(0.06, 0.36, 0.06)],
+		"fender": [Vector3(0, 0.64, -0.95), Vector3(0.14, 0.05, 0.42)],
+		"seat": [Vector3(0, 0.7, 0.16), Vector3(0.38, 0.1, 0.52)], "fork": [Vector3(0, 0.76, -0.82), Vector3(0.11, 1.0, 0.12)],
+		"bars": [Vector3(0, 1.35, -0.58), Vector3(0.92, 0.1, 0.1)], "riser": [Vector3(0, 1.16, -0.62), Vector3(0.06, 0.36, 0.06)],
 		"head": [Vector3(0, 0.98, -0.86), Vector3(0.22, 0.2, 0.06)], "tail": [Vector3(0, 0.74, 1.03), Vector3(0.12, 0.05, 0.03)],
-		"engine": [Vector3(0, 0.5, -0.16), Vector3(0.3, 0.36, 0.42)], "exhaust": [Vector3(0.24, 0.36, 0.36), Vector3(0.08, 0.08, 1.04)],
+		"engine": [Vector3(0, 0.53, -0.16), Vector3(0.43, 0.4, 0.45)], "exhaust": [Vector3(0.25, 0.32, 0.34), Vector3(0.12, 0.12, 1.05)],
+		"pipe2": [Vector3(0.25, 0.47, 0.36), Vector3(0.12, 0.12, 1.05)],
 		"sissy": [Vector3(0, 1.02, 0.48), Vector3(0.3, 0.5, 0.04)],
 		"thigh_l": [Vector3(-0.14, 0.8, -0.1), Vector3(0.14, 0.14, 0.44)], "thigh_r": [Vector3(0.14, 0.8, -0.1), Vector3(0.14, 0.14, 0.44)],
 		"shin_l": [Vector3(-0.17, 0.6, -0.38), Vector3(0.12, 0.42, 0.13)], "shin_r": [Vector3(0.17, 0.6, -0.38), Vector3(0.12, 0.42, 0.13)],
-		"torso_leather": [Vector3(0, 1.1, 0.2), Vector3(0.46, 0.58, 0.3)],
+		"torso_leather": [Vector3(0, 1.09, 0.24), Vector3(0.46, 0.58, 0.3)],
 		"arm_l": [Vector3(-0.3, 1.26, -0.2), Vector3(0.1, 0.1, 0.66)], "arm_r": [Vector3(0.3, 1.26, -0.2), Vector3(0.1, 0.1, 0.66)],
 		"face": [Vector3(0, 1.52, 0.2), Vector3(0.22, 0.24, 0.22)], "helmet": [Vector3(0, 1.62, 0.21), Vector3(0.26, 0.09, 0.28)],
-		"beard": [Vector3(0, 1.43, 0.08), Vector3(0.18, 0.12, 0.04)],
+		"beard": [Vector3(0, 1.41, 0.045), Vector3(0.24, 0.21, 0.12)],
 	}
 	return [skuter, dostawa, scigacz, chopper]
 
@@ -640,9 +652,11 @@ static func bike_mesh(rider := true) -> ArrayMesh:
 	for sh: Dictionary in shapes():
 		var s := Models.Shape.new()
 		for name: String in PARTS:
+			if not rider and RIDER_PARTS.has(name):
+				continue  # the riderless family has no rider slots at all (Astra plan 5.1)
 			var f: Array = COLOURS[PARTS[name][0]]
 			var fin := Models.fin(f[0], f[1])
-			if sh.has(name) and (rider or not RIDER_PARTS.has(name)):
+			if sh.has(name):
 				s.box(sh[name][0], sh[name][1], fin, not rider)
 			else:
 				s.box(Vector3(0, 0.5, 0), Vector3.ZERO, fin, not rider)

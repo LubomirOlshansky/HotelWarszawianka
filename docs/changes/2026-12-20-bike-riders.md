@@ -2,6 +2,7 @@
 
 ## Backlog
 - fixed: the thrown rider's flight is planned (Astra 6.3 plan section 4): he lands on his back, not helmet first after 1.5 turns, and is up in about 2 s instead of 4 (four new poses from one table that also gives his ground contact)
+- fixed: the four bikes read apart at the driving zoom (Astra plan 5.2): the skuter's broad shield with cream cheeks and mirrors, the delivery moped's big teal box with a cream band, the sport bike's wide nose and high tail, the chopper's long bars and twin pipes; the riderless crash bike drops its 14 empty rider slots
 - fixed: a diving walker no longer swings his legs in the air (gait off for the dive, trousers kept); a bumped Kukuryźnik/Pędzik tips away from the car, not towards it (Astra F03/F06)
 - found: walkers' dives pivot on their feet and lie flat ("they just lie down", F 20 Dec); Kukuryźnik/Pędzik bump tips toward the car (Astra out-b B02-B06); reactions plan in progress
 - found: bikes' riding style (lane filtering, wheelies, the delivery rider's hurry) not built yet
