@@ -1023,6 +1023,8 @@ var _ov_tram := 0
 var _ov_tram_moving := 0
 var _ov_tram_spots := {}
 var _ov_tram_still := 0
+## Optional debug observer of successful lane changes. The second argument marks a siren yield.
+var census_lane_change: Callable
 ## Gridlocks broken (KNOT_STILL), for the checks.
 var knots_broken := 0
 ## The trams (trams.gd), set by the game: cars give way to them.
@@ -2334,6 +2336,8 @@ func _change_lane_to(d: Driver, k: int) -> void:
 	_register(d, graph.e_lane0[e] + k)
 	d.off_target = graph.lane_offset(e, k)
 	_choose_next(d)
+	if census_lane_change.is_valid():
+		census_lane_change.call(d, true)
 
 
 ## Loop 3g-1: gap to the first stop line ahead showing red or amber, whatever the driver runs.
@@ -4942,6 +4946,8 @@ func _change_lane(d: Driver, room_needed: float, near := 18.0) -> bool:
 		_register(d, graph.e_lane0[e] + best)
 	d.off_target = graph.lane_offset(e, best)
 	_choose_next(d)
+	if census_lane_change.is_valid():
+		census_lane_change.call(d, false)
 	return true
 
 

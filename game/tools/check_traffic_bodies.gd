@@ -18,6 +18,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_traffic_bodies.gd [-- --verbose]
 
 const Traffic := preload("res://scripts/traffic.gd")
+const TrafficCensus := preload("res://scripts/traffic_census.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Trams := preload("res://scripts/trams.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -158,6 +159,7 @@ func _run() -> void:
 	await _check_cut_clearance(g, map, cam)
 	_check_edge_replacement(g, map, cam)
 	await _check_clear_start(g, map, cam)
+	await _check_census(g, map, cam)
 	# The level cases need real ramp, deck and terrain heights: the sector split (verify step
 	# trafficlevels, CI group smoke). The quick tier has only centrum.json.
 	if ResourceLoader.exists("res://map/index.res"):
@@ -178,6 +180,70 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_traffic_bodies: %d problems" % problems.size())
 		quit(1)
+
+
+## Watch real successful lane mutations in a short seeded drive, including one rejected request.
+func _check_census(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
+	var edge := -1
+	var nearest := INF
+	for e in g.e_len.size():
+		if g.e_lanes[e] < 2 or g.e_class[e] != 0 or g.e_s1[e] - g.e_s0[e] < 50.0:
+			continue
+		var distance := g.point_at(e, (g.e_s0[e] + g.e_s1[e]) * 0.5).distance_squared_to(AT)
+		if distance < nearest:
+			nearest = distance
+			edge = e
+	if edge < 0:
+		problems.append("traffic census: no multi-lane test road")
+		return
+	var old_view := cam.global_transform
+	var old_clock := g.clock
+	var traffic := Traffic.new()
+	root.add_child(traffic)
+	traffic.set_process(false)
+	traffic.set_physics_process(false)
+	await traffic.setup(g, map, cam, {})
+	traffic._rng.seed = 17
+	var at := (g.e_s0[edge] + g.e_s1[edge]) * 0.5
+	var d := traffic.add_car(edge, 0, at, 0, Color.WHITE)
+	traffic.player_pos = d.pos
+	traffic.player_on_road = false
+	_edge_view(traffic, d.pos)
+	var census := TrafficCensus.new(traffic)
+	traffic.census_lane_change = census.lane_changed
+	var rows: Array[Dictionary] = []
+	census.window_ready.connect(func(row: Dictionary) -> void: rows.append(row))
+	var expected := 0
+	for room in [1000.0, 12.0]:
+		var lane := d.lane
+		var accepted := traffic._change_lane(d, room)
+		var committed := d.lane != lane
+		if accepted != committed:
+			problems.append("traffic census: lane-change result disagrees with committed lane")
+		expected += int(committed)
+	if expected == 0:
+		problems.append("traffic census: the free adjacent lane never received a commit")
+	for i in 6 * 60:
+		traffic._process(1.0 / 60.0)
+		census.advance(1.0 / 60.0)
+	census.finish()
+	if rows.size() != 1 or rows[0]["samples"] <= 0 or rows[0]["speed_samples"] <= 0 or rows[0]["town_cars_seen"] <= 0:
+		problems.append("traffic census: a short seeded window produced no car data")
+	else:
+		var row := rows[0]
+		if row["lane_changes"] != expected:
+			problems.append("traffic census: counted %d lane changes, observed %d commits" % [row["lane_changes"], expected])
+		for value: Variant in row.values() + row["speed_ratio"].values():
+			if (value is float or value is int) and (not is_finite(float(value)) or value < 0):
+				problems.append("traffic census: negative or non-finite metric")
+		var speed: Dictionary = row["speed_ratio"]
+		if speed["p10"] == null or speed["p50"] == null or speed["p90"] == null \
+				or speed["p10"] > speed["p50"] or speed["p50"] > speed["p90"]:
+			problems.append("traffic census: missing or unordered speed percentiles")
+	traffic.queue_free()
+	await process_frame
+	cam.global_transform = old_view
+	g.clock = old_clock
 
 
 ## A clear start (F 2026-12-14, Traffic BEHIND_*): a new game's first fill around a standing
