@@ -1,8 +1,15 @@
+## Backlog
+
+- found: B09, the boat story blurb says "three laps" and the lock line says chapter 6 (it is 7); left for the promotion PR so the flag-off path stays unchanged here
+- found: the v2 slice needs F's phone run (22zzszprotka2) before phase B
+
 ## Decisions
 
 - none: dev-flag slice. The redesign's phase B PR will promote it to the default and record any change in ownership.
 
 ## Evidence
+
+- Audit pass (Godot 4.7.2 headless): `check_boat_race: OK (the play: 439 checks)`. The v1 baseline (seed 1, autopilot) matches origin/main e00aada exactly: 83.810015 s and the same 31-sample ring order. 300 race frames add 0 objects in both, and static memory grows 2,552 B in v1 against 6,134 B in v2. A mutation that skipped the cleanup on elimination failed two lifecycle asserts. Draw-call probe (lavapipe, runtime city, 640x296, auto race): v1 108 calls (main 54, 2D 54), v2 115 calls (main 56, 2D 59). Verify: 22 steps PASS plus the architecture WARN that main already has.
 
 - Added a headless v2 regression block to the existing boat-race check. It covers the grid, rocket start, tap duration, held input, the mid-burn trick, the energy cap, rival bonuses and pier contact.
 - Launch the slice with `--boat-race=v2`.
