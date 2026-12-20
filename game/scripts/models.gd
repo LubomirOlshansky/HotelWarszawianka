@@ -134,6 +134,8 @@ const AMBULANCE_RED := Color("#d9262c")
 static var _material: ShaderMaterial
 static var _glow_material: ShaderMaterial
 static var _umbrella: ArrayMesh
+static var _car_bodies: Dictionary[bool, ArrayMesh] = {}
+static var _police_bodies: Dictionary[bool, ArrayMesh] = {}
 
 
 ## Loop 2c: the triangles of a model before they become a mesh, flat-shaded, with each
@@ -315,24 +317,29 @@ class Shape:
 
 	## A pane laid on `face` (edge_face / side_face) over u0..u1, v0..v1, `lift` off it.
 	func pane(face: Array, u0: float, u1: float, v0: float, v1: float, f: Array, lift := 0.012) -> void:
+		pane_quad(face, Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1), f, lift)
+
+	## Like pane(), with independent corners in face coordinates for tapered glass and lamps.
+	func pane_quad(face: Array, a: Vector2, b: Vector2, c: Vector2, d: Vector2, f: Array, lift := 0.012) -> void:
 		var c0: Vector3 = face[0]
 		var c1: Vector3 = face[1]
 		var c2: Vector3 = face[2]
 		var c3: Vector3 = face[3]
 		var out: Vector3 = face[4]
-		var at := func(u: float, v: float) -> Vector3: return c0.lerp(c1, u).lerp(c3.lerp(c2, u), v)
 		var n := (c1 - c0).cross(c3 - c0)
 		if n.length_squared() < 1e-10:
 			n = (c2 - c3).cross(c3 - c0)
 		n = n.normalized() if n.length_squared() > 1e-10 else out.normalized()
 		if n.dot(out) < 0.0:
 			n = -n
-		var o := n * lift
-		quad(at.call(u0, v0) + o, at.call(u1, v0) + o, at.call(u1, v1) + o, at.call(u0, v1) + o, f, out)
+		var at := func(uv_at: Vector2) -> Vector3:
+			return c0.lerp(c1, uv_at.x).lerp(c3.lerp(c2, uv_at.x), uv_at.y) + n * lift
+		quad(at.call(a), at.call(b), at.call(c), at.call(d), f, out)
 
 	## A wheel turning about x, its outer face towards sgn: a `sides`-gon tyre with a flat
 	## bottom on the ground and a hub cap. No inner face (nobody sees it).
-	func wheel(centre: Vector3, r: float, width: float, sides: int, sgn: float, tyre: Array, hub: Array) -> void:
+	func wheel(centre: Vector3, r: float, width: float, sides: int, sgn: float, tyre: Array, hub: Array,
+			slots := 0) -> void:
 		var xo := centre.x + sgn * width * 0.5
 		var xi := centre.x - sgn * width * 0.5
 		var ring: Array[Vector2] = []
@@ -344,13 +351,19 @@ class Shape:
 			return Vector3(x, centre.y + q.y, centre.z + q.x)
 		for k in range(1, sides - 1):
 			tri(at.call(xo, 0, 1.0), at.call(xo, k, 1.0), at.call(xo, k + 1, 1.0), tyre, Vector3(sgn, 0, 0))
+		for k in range(sides, slots):
+			tri(centre, centre, centre, tyre, Vector3(sgn, 0, 0))
 		for k in sides:
 			var q: Vector2 = (ring[k] + ring[(k + 1) % sides]) * 0.5
 			quad(at.call(xi, k, 1.0), at.call(xo, k, 1.0), at.call(xo, k + 1, 1.0), at.call(xi, k + 1, 1.0), tyre,
 					Vector3(0, q.y, q.x))
+		for k in range(sides, slots):
+			quad(centre, centre, centre, centre, tyre, Vector3(sgn, 0, 0))
 		var xh := xo + sgn * 0.012
 		for k in range(1, sides - 1):
 			tri(at.call(xh, 0, 0.55), at.call(xh, k, 0.55), at.call(xh, k + 1, 0.55), hub, Vector3(sgn, 0, 0))
+		for k in range(sides, slots):
+			tri(centre, centre, centre, hub, Vector3(sgn, 0, 0))
 
 	## The dark arch over a wheel on a side (x, facing sgn): the part of a circle round
 	## (zc, yc) above the sill line, in `steps` pieces.
@@ -729,7 +742,8 @@ static func spec(name: String) -> Dictionary:
 ## One body from spec(): the lofted lower body, the glasshouse, its panes, bumpers, plates,
 ## grille, lamps (`lamps` false: the player's car has its own), wheels in arches and roof
 ## rails. `paint` colours the body, `roof` the roof, `glass` the panes.
-static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], glass: Array = [], lamps := true) -> void:
+static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], glass: Array = [],
+		lamps := true, wheel_slots := 0, roof_rails := true) -> void:
 	if roof.is_empty():
 		roof = paint
 	if glass.is_empty():
@@ -737,11 +751,17 @@ static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], gl
 	var trim := fin(TRIM)
 	var L: float = p["L"]
 	var W: float = p["W"]
+	var pilot: bool = p.get("road_pilot", false)
 	var sill: float = p["sill"]
 	var hl := -L * 0.5
 	var lower := _lower(p)
-	var lw := _widths(lower, W)
-	s.loft(lower, lw, [paint, paint, paint, paint, paint, paint, paint, null], paint)
+	var lw := _body_widths(lower, p)
+	var lower_edges := [paint, paint, paint, paint, paint, paint, paint, null]
+	if wheel_slots > 0:
+		s.loft(lower, lw, lower_edges, [])
+		_road_lower_sides(s, lower, lw, paint, pilot)
+	else:
+		s.loft(lower, lw, lower_edges, paint)
 	var gw0: float = p["gw0"]
 	var gw1: float = p["gw1"]
 	var roof_y: float = p["roof_y"]
@@ -762,23 +782,38 @@ static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], gl
 		var side := s.side_face(house, hw, sgn)
 		s.pane(side, 0.05, bp - 0.035, sp.x, sp.y, glass)
 		s.keep_if(p["rear_pane"], mid_house)
-		s.pane(side, bp + 0.035, 0.95, sp.x, sp.y, glass)
+		if pilot:
+			var rear: Vector2 = p["rear_side"]
+			s.pane_quad(side, Vector2(bp + 0.035, sp.x), Vector2(rear.x, sp.x),
+					Vector2(rear.y, sp.y), Vector2(bp + 0.035, sp.y), glass)
+		else:
+			s.pane(side, bp + 0.035, 0.95, sp.x, sp.y, glass)
 		s.show()
 	# Bumpers, plates, the grille.
 	var bump_h := 0.22
 	for e: float in [-1.0, 1.0]:
-		s.box(Vector3(0.0, sill + bump_h * 0.5 - 0.05, -e * (hl + 0.1)), Vector3(W * 2.0 + 0.04, bump_h, 0.34), trim)
+		var bump_width := (lw[1] if e < 0.0 else lw[6]) * 2.0 + (0.0 if pilot else 0.04)
+		s.box(Vector3(0.0, sill + bump_h * 0.5 - 0.05, -e * (hl + 0.1)), Vector3(bump_width, bump_h, 0.34), trim)
 		var z := -e * (hl - 0.07 - 0.004)
 		s.quad(Vector3(-0.26, sill - 0.01, z), Vector3(0.26, sill - 0.01, z), Vector3(0.26, sill + 0.1, z),
 				Vector3(-0.26, sill + 0.1, z), fin(PLATE), Vector3(0, 0, e))
 	var nose := s.edge_face(lower, lw, 1)
-	s.pane(nose, 0.32, 0.68, 0.15, 0.75, fin(GRILLE))
+	s.pane(nose, 0.32, 0.68, 0.26 if pilot else 0.15, 0.68 if pilot else 0.75, fin(GRILLE))
 	if lamps:
-		s.pane(nose, 0.05, 0.27, 0.3, 0.9, fin(HEADLIGHT, HEAD_LAMP))
-		s.pane(nose, 0.73, 0.95, 0.3, 0.9, fin(HEADLIGHT, HEAD_LAMP))
 		var back := s.edge_face(lower, lw, 5)
-		s.pane(back, 0.04, 0.25, 0.08, 0.7, fin(TAIL, TAIL_LAMP))
-		s.pane(back, 0.75, 0.96, 0.08, 0.7, fin(TAIL, TAIL_LAMP))
+		if pilot:
+			# The outer tip rises towards the swept corner, with a darker slot between lamps.
+			_lamp_pair(s, nose, Vector2(0.045, 0.32), Vector2(0.27, 0.40),
+					Vector2(0.31, 0.68), Vector2(0.055, 0.91), fin(HEADLIGHT, HEAD_LAMP))
+			var inner := 0.23 if p.has("quarter_glass") else 0.34
+			var low := 0.13 if p.has("quarter_glass") else 0.30
+			_lamp_pair(s, back, Vector2(0.045, 0.06), Vector2(inner, 0.13),
+					Vector2(inner - 0.025, low + 0.22), Vector2(0.065, 0.55), fin(TAIL, TAIL_LAMP))
+		else:
+			s.pane(nose, 0.05, 0.27, 0.3, 0.9, fin(HEADLIGHT, HEAD_LAMP))
+			s.pane(nose, 0.73, 0.95, 0.3, 0.9, fin(HEADLIGHT, HEAD_LAMP))
+			s.pane(back, 0.04, 0.25, 0.08, 0.7, fin(TAIL, TAIL_LAMP))
+			s.pane(back, 0.75, 0.96, 0.08, 0.7, fin(TAIL, TAIL_LAMP))
 	# Wheels in their arches.
 	var r: float = p["r"]
 	var sides: int = p["sides"]
@@ -787,7 +822,10 @@ static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], gl
 	for z: float in [p["axle_f"], p["axle_r"]]:
 		for sgn: float in [-1.0, 1.0]:
 			s.arch(sgn * (W + 0.006), sgn, z, wc, r + 0.07, sill, fin(WELL))
-			s.wheel(Vector3(sgn * (W + 0.02 - tyre_w * 0.5), wc, z), r, tyre_w, sides, sgn, fin(TYRE), fin(HUB))
+			s.wheel(Vector3(sgn * (W + 0.02 - tyre_w * 0.5), wc, z), r, tyre_w, sides, sgn,
+					fin(TYRE), fin(HUB), wheel_slots)
+	if not roof_rails:
+		return
 	# Roof rails (estates and SUVs).
 	s.keep_if(p["rails"], mid_house)
 	var rail_len: float = p["roof_z1"] - p["roof_z0"] - 0.3
@@ -797,24 +835,114 @@ static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], gl
 	s.show()
 
 
+## Split the lower sides at nose and tail shoulders. The door and both arches sit on
+## the full-width middle section, while each end tapers in its own plane.
+static func _road_lower_sides(s: Shape, lower: PackedVector2Array, lw: PackedFloat32Array,
+		paint: Array, pilot: bool) -> void:
+	for sgn: float in [-1.0, 1.0]:
+		var side := PackedVector3Array()
+		for i in lower.size():
+			side.append(Vector3(sgn * lw[i], lower[i].y, lower[i].x))
+		var out := Vector3(sgn, 0.0, 0.0)
+		if not pilot:
+			for i in range(1, side.size() - 1):
+				s.tri(side[0], side[i], side[i + 1], paint, out)
+			# Reserve the two section triangles while keeping the stock side outline.
+			s.quad(side[0], side[0], side[0], side[0], paint, out)
+			continue
+		var front_sill := Vector3(side[2].x, side[0].y, side[2].z)
+		var rear_sill := Vector3(side[5].x, side[7].y, side[5].z)
+		s.quad(side[0], side[1], side[2], front_sill, paint, out)
+		for i in range(2, 5):
+			s.tri(front_sill, side[i], side[i + 1], paint, out)
+		s.tri(front_sill, side[5], rear_sill, paint, out)
+		s.quad(rear_sill, side[5], side[6], side[7], paint, out)
+
+
+static func _lamp_pair(s: Shape, face: Array, a: Vector2, b: Vector2, c: Vector2, d: Vector2,
+		finish: Array, lift := 0.012) -> void:
+	s.pane_quad(face, a, b, c, d, finish, lift)
+	var flip := Vector2(-1.0, 1.0)
+	s.pane_quad(face, b * flip + Vector2.RIGHT, a * flip + Vector2.RIGHT,
+			d * flip + Vector2.RIGHT, c * flip + Vector2.RIGHT, finish, lift)
+
+
+## Moving CAR and POLICE share the stock shell builder. The additional parts collapse on
+## siblings; rich wheel fans reserve the same slots even where the six-sided wheel stays.
+static func _road_vehicle(s: Shape, p: Dictionary, rich: bool, roof_rails := true) -> void:
+	var pilot: bool = p.get("road_pilot", false)
+	if pilot and rich:
+		p["sides"] = 8
+	_vehicle(s, p, fin(Color.WHITE, PAINT), [], [], true, 8 if rich else 6, roof_rails)
+	var W: float = p["W"]
+	var sill: float = p["sill"]
+	var anchor := Vector3(0.0, sill, 0.0)
+	s.keep_if(pilot, anchor)
+	for e: float in [-1.0, 1.0]:
+		var x := -0.26 * e
+		var z: float = e * (p["L"] * 0.5 + 0.076)
+		s.quad(Vector3(x, sill - 0.01, z), Vector3(x + 0.075 * e, sill - 0.01, z),
+				Vector3(x + 0.075 * e, sill + 0.1, z), Vector3(x, sill + 0.1, z),
+				fin(L_BLUE), Vector3(0.0, 0.0, e))
+	if rich:
+		var lower := _lower(p)
+		var lw := _body_widths(lower, p)
+		# A cool upper DRL, about 8 cm high at the outboard end, set off the warm headlamp.
+		_lamp_pair(s, s.edge_face(lower, lw, 1), Vector2(0.035, 0.60), Vector2(0.29, 0.43),
+				Vector2(0.315, 0.70), Vector2(0.05, 0.98), fin(Color("#e0edff"), HEAD_LAMP), 0.017)
+		var tail_inner := 0.225 if p.has("quarter_glass") else 0.34
+		_lamp_pair(s, s.edge_face(lower, lw, 5), Vector2(0.06, 0.62), Vector2(tail_inner, 0.61),
+				Vector2(tail_inner - 0.035, 0.80), Vector2(0.085, 0.86), fin(Color("#e34c42"), TAIL_LAMP))
+		var r: float = p["r"]
+		for z: float in [p["axle_f"], p["axle_r"]]:
+			for sgn: float in [-1.0, 1.0]:
+				s.arch(sgn * (W + 0.004), sgn, z, r * cos(PI / 8.0), r + 0.105, sill, fin(Color("#262a30")))
+		for sgn: float in [-1.0, 1.0]:
+			var foot := Vector3(sgn * (W - 0.09), p["cowl_y"] + 0.015, p["cowl_z"] + 0.08)
+			var tip := foot + Vector3(sgn * 0.22, 0.055, 0.075)
+			var rear := foot + Vector3(sgn * 0.03, 0.055, 0.18)
+			var crown := foot + Vector3(sgn * 0.11, 0.13, 0.09)
+			s.tri(foot, tip, crown, fin(Color("#30343b")), Vector3.FORWARD)
+			s.tri(tip, rear, crown, fin(Color("#30343b")), Vector3.BACK)
+			s.tri(rear, foot, crown, fin(Color("#30343b")), Vector3.UP)
+		s.keep_if(pilot and not p.has("quarter_glass"), anchor)
+		s.pane(s.edge_face(lower, lw, 5), 0.35, 0.65, 0.015, 0.17, fin(Color("#aeb4bf"), PAINT))
+	s.show()
+
+
 ## Loop 2c: traffic.gd's mesh for a kind (0 cars, 1 taxis, 2 vans, 3 the bus): a family of the
 ## shapes in TRAFFIC[kind], in that order.
-static func traffic_mesh(kind: int) -> ArrayMesh:
-	var paint := fin(Color.WHITE, PAINT)
+static func traffic_mesh(kind: int, rich: bool = rich_road) -> ArrayMesh:
 	match kind:
 		0:
-			var shapes: Array = []
-			for n: String in ["hatch", "saloon", "estate", "suv"]:
-				var s := Shape.new()
-				_vehicle(s, spec(n), paint)
-				_dress(s, spec(n))
-				shapes.append(s)
-			return family(shapes)
+			if _car_bodies.has(rich):
+				return _car_bodies[rich]
+			var mesh := family(_road_cars(rich))
+			_car_bodies[rich] = mesh
+			return mesh
 		1:
 			return family([_taxi(TAXI_CITY), _taxi(TAXI_APP), _taxi(TAXI_SUPERCAR), _taxi(TAXI_PASAT)])
 		2:
 			return family([_van(VAN_PANEL), _van(VAN_BOX), _van(VAN_TOW), _van(VAN_TOW_LOADED)])
 	return bus_mesh()
+
+
+static func _road_cars(rich: bool) -> Array:
+	var shapes: Array = []
+	for n: String in ["hatch", "saloon", "estate", "suv"]:
+		var s := Shape.new()
+		var p := spec(n)
+		if n == "saloon":
+			p.merge({"road_pilot": true, "nose": 0.74, "nose_in": 0.41,
+					"cowl_z": -0.99, "cowl_y": 0.95, "belt_z": 1.27, "belt_y": 0.95,
+					"tail_y": 0.95, "tail_in": 0.17, "roof_y": 1.39,
+					"roof_z0": -0.19, "roof_z1": 0.61, "gw1": 0.65,
+					"rw_v": Vector2(0.17, 0.90), "sp_v": Vector2(0.15, 0.89),
+					"rear_side": Vector2(0.87, 0.74)}, true)
+		_road_vehicle(s, p, rich)
+		_dress(s, p)
+		shapes.append(s)
+	return shapes
 
 
 ## Road life (2026-11-26): a traffic car's two dressings, in every CAR shape (the family's parts
@@ -832,22 +960,42 @@ static func _dress(s: Shape, p: Dictionary) -> void:
 	for e: float in [-1.0, 1.0]:
 		var z := rz + e * 0.215
 		# Looking at that face, the viewer's right is +x * e: the stem on the left, the foot to the right.
-		s.box(Vector3(-e * 0.06, roof_y + 0.18, z), Vector3(0.07, 0.24, 0.012), white)
-		s.box(Vector3(e * 0.01, roof_y + 0.095, z), Vector3(0.21, 0.07, 0.012), white)
+		var out := Vector3(0.0, 0.0, e)
+		s.quad(Vector3(-e * 0.095, roof_y + 0.13, z), Vector3(-e * 0.025, roof_y + 0.13, z),
+				Vector3(-e * 0.025, roof_y + 0.3, z), Vector3(-e * 0.095, roof_y + 0.3, z), white, out)
+		s.quad(Vector3(-e * 0.095, roof_y + 0.06, z), Vector3(e * 0.115, roof_y + 0.06, z),
+				Vector3(e * 0.115, roof_y + 0.13, z), Vector3(-e * 0.095, roof_y + 0.13, z), white, out)
 	var rib := fin(Color("#f8f8f4"), DRESS_WEDDING)
-	var nose_y: float = p["nose"] + 0.03
-	var nose_z := -L * 0.5 + 0.32
+	var pilot: bool = p.get("road_pilot", false)
+	var bonnet_start: float = -L * 0.5 + p["nose_in"]
+	var nose_z := bonnet_start + 0.17 if pilot else -L * 0.5 + 0.32
 	var cowl_z: float = p["cowl_z"]
 	var cowl_y: float = p["cowl_y"] + 0.03
+	var bonnet_y := func(z: float) -> float:
+		return lerpf(p["nose"], p["cowl_y"], inverse_lerp(bonnet_start, cowl_z, z)) + 0.018
+	var nose_y: float = bonnet_y.call(nose_z) if pilot else p["nose"] + 0.03
 	for sgn: float in [-1.0, 1.0]:
-		var a := Vector3(sgn * (W - 0.06), cowl_y, cowl_z + 0.05)
+		var bow := Vector3(sgn * (W + 0.035), cowl_y + 0.045, cowl_z + 0.11)
+		var a := Vector3(sgn * (W - 0.06), cowl_y, cowl_z + (-0.09 if pilot else 0.05))
 		var b := Vector3(sgn * 0.05, nose_y, nose_z)
 		var side := Vector3(0.0, 0.0, 0.09)
-		s.quad(a - side, a + side, b + side, b - side, rib, Vector3.UP)
-		s.box(Vector3(sgn * (W + 0.06), cowl_y + 0.03, cowl_z + 0.12), Vector3(0.14, 0.16, 0.1), rib)
+		var corners := PackedVector3Array([a - side, a + side, b + side, b - side])
+		if pilot:
+			for i in corners.size():
+				corners[i].y = bonnet_y.call(corners[i].z)
+		s.quad(corners[0], corners[1], corners[2], corners[3], rib, Vector3.UP)
+		var bow_white := fin(Color("#f0eee8"), DRESS_WEDDING)
+		var span := Vector3(0.09, 0.0, 0.0)
+		var rise := Vector3(0.0, 0.08, 0.03)
+		s.tri(bow, bow - span - rise, bow - span + rise, bow_white, Vector3.FORWARD)
+		s.tri(bow, bow + span + rise, bow + span - rise, bow_white, Vector3.FORWARD)
 	s.box(Vector3(0.0, nose_y + 0.07, nose_z), Vector3(0.38, 0.16, 0.28), fin(Color("#ffffff"), DRESS_WEDDING))
-	s.box(Vector3(-0.08, nose_y + 0.17, nose_z - 0.03), Vector3(0.12, 0.08, 0.12), fin(Color("#f29bb8"), DRESS_WEDDING))
-	s.box(Vector3(0.09, nose_y + 0.17, nose_z + 0.04), Vector3(0.12, 0.08, 0.12), fin(Color("#f29bb8"), DRESS_WEDDING))
+	for x: float in [-0.09, 0.09]:
+		var c := Vector3(x, nose_y + 0.16, nose_z + x * 0.33)
+		var u := Vector3(0.08, 0.0, 0.0)
+		var v := Vector3(0.0, 0.0, 0.075)
+		var pink := fin(Color("#f29bb8"), DRESS_WEDDING)
+		s.quad(c - u - v, c + u - v, c + u + v, c - u + v, pink, Vector3.UP)
 
 
 ## The city taxi (an invented livery: a white hybrid liftback with a yellow band of dark squares along
@@ -1198,9 +1346,9 @@ static func _fire_engine(s: Shape) -> void:
 
 
 ## Loop 2c, for loop 3g: the police estate and the city guards' car in one family (police.md
-## section 9): shape 0 the patrol car, a silver Toyota-Auris-style estate (its paint,
-## POLICE_SILVER) in the real Polish livery: a blue band on the doors with "POLICJA" in the pixel
-## font (readable only zoomed in), a blue-and-silver checker strip above and below it, a blue
+## section 9): shape 0 the patrol car, an original silver estate (its paint, POLICE_SILVER)
+## in Polish livery: a blue band on the doors with "POLICJA" in the pixel
+## font (readable only zoomed in), white checks, fluorescent accents, a blue
 ## bonnet panel and a light bar whose blue and red lamps blink in turns (BLINK); shape 1 the
 ## guards' car, the same estate at 0.88 scale, mustard (GUARD_MUSTARD) with a dark red band and
 ## two amber lamps; shape 3 the patrol van, a silver VW-Crafter-style panel van (the "suka") with
@@ -1209,25 +1357,33 @@ static func _fire_engine(s: Shape) -> void:
 ## The crash scenes (crash_scenes.gd, 2026-11-01): shape 2 the ambulance (karetka), the panel
 ## van in AMBULANCE_YELLOW with a red band, "AMBULANS" in red above it and two blue lamps, so the
 ## scene's ambulance rides in the POLICE MultiMesh with the patrol car (+0 draw calls).
-static func police_mesh() -> ArrayMesh:
-	return family([_police(0), _police(1), _police(2), _police(3)])
+static func police_mesh(rich: bool = rich_road) -> ArrayMesh:
+	if not _police_bodies.has(rich):
+		_police_bodies[rich] = family([_police(0, rich), _police(1, rich), _police(2, rich), _police(3, rich)])
+	return _police_bodies[rich]
 
 
 ## Shape `which` of the police family: 0 the patrol estate, 1 the guards' car, 2 the ambulance,
 ## 3 the patrol van. Every shape adds the same parts in the same order (family() morphs
 ## between them); a part another shape owns is hidden.
-static func _police(which: int) -> Shape:
+static func _police(which: int, rich: bool) -> Shape:
+	var patrol := which == 0
 	var guard := which == 1
 	var amb := which == 2
 	var van := which == 3
-	var liv := which == 0 or van
+	var liv := patrol or van
 	var s := Shape.new()
 	if guard:
 		s.xform = Transform3D(Basis.from_scale(Vector3.ONE * 0.88), Vector3.ZERO)
 	var p := spec("panel van" if (amb or van) else "estate")
 	if not (amb or van):
 		p.merge({"L": 4.7, "rails": false}, true)
-	_vehicle(s, p, fin(Color.WHITE, PAINT))
+	if patrol:
+		p.merge({"road_pilot": true, "nose_in": 0.29, "cowl_z": -1.06, "cowl_y": 0.96,
+				"roof_z0": -0.04, "roof_z1": 1.93, "gw1": 0.69, "roof_y": 1.46,
+				"belt_z": 2.18, "belt_y": 0.96, "tail_in": 0.10, "rw_v": Vector2(0.08, 0.94),
+				"rear_side": Vector2(0.73, 0.74), "quarter_glass": true}, true)
+	_road_vehicle(s, p, rich, false)
 	var W: float = p["W"]
 	var L: float = p["L"]
 	var roof_y: float = p["roof_y"]
@@ -1253,9 +1409,9 @@ static func _police(which: int) -> Shape:
 	for sgn: float in [-1.0, 1.0]:
 		s.side_rect(sgn * (W + 0.008), sgn, 0.44, 0.8, z0 + 0.2, z1 - 0.1, fin(Color("#2a2d33")))
 		s.side_rect(sgn * (W + 0.008), sgn, 1.5, 2.08, -0.15, 1.75, fin(Color("#1d2025")))
-	# The checker strip (szachownica) above and below the band: every other square blue.
-	s.keep_if(liv, mid)
-	var squares := 16
+	# The van retains its two blue checker strips.
+	s.keep_if(van, mid)
+	var squares := 12
 	for sgn: float in [-1.0, 1.0]:
 		for ys: Vector2 in [Vector2(y1 + 0.02, y1 + 0.08), Vector2(y0 - 0.08, y0 - 0.02)]:
 			for k in squares:
@@ -1263,25 +1419,50 @@ static func _police(which: int) -> Shape:
 					continue
 				var za := lerpf(z0, z1, float(k) / squares)
 				var zb := lerpf(z0, z1, float(k + 1) / squares)
-				s.side_rect(sgn * (W + 0.012), sgn, ys.x, ys.y, za, zb, blue)
-	# The estate's blue bonnet panel (the real car's POLICJA bonnet).
+				s.side_rect(sgn * (W + 0.012), sgn, ys.x, ys.y, za, zb, fin(Color("#1a45bd")))
+	# The estate's blue bonnet field and white bonnet lettering.
 	var lower := _lower(p)
-	var lw := _widths(lower, W)
-	s.keep_if(which == 0, mid)
-	s.pane(s.edge_face(lower, lw, 2), 0.14, 0.86, 0.16, 0.86, blue)
+	var bonnet := s.edge_face(lower, _body_widths(lower, p), 2)
+	s.keep_if(patrol, mid)
+	s.pane(bonnet, 0.14, 0.86, 0.16, 0.86, fin(Color("#2254dd")))
+	var letters := _text_rects("POLICJA")
+	var wide := PixelFont.width("POLICJA") * 0.018
+	for r: Rect2i in letters:
+		var u := 0.5 + wide * 0.5 - r.position.x * 0.018
+		var v := 0.73 - (r.position.y - PixelFont.BODY) * 0.065
+		s.pane(bonnet, u - r.size.x * 0.018, u, v - r.size.y * 0.065, v, fin(Color("#f5f6ef")), 0.018)
+	var fluo := fin(Color("#d4e74a"))
+	for u: Vector2 in [Vector2(0.095, 0.133), Vector2(0.867, 0.905)]:
+		s.pane(bonnet, u.x, u.y, 0.16, 0.86, fluo)
+	var house := PackedVector2Array([Vector2(p["cowl_z"], p["cowl_y"]), Vector2(p["roof_z0"], roof_y),
+			Vector2(p["roof_z1"], roof_y), Vector2(p["belt_z"], p["belt_y"])])
+	var hw := PackedFloat32Array([p["gw0"], p["gw1"], p["gw1"], p["gw0"]])
+	for sgn: float in [-1.0, 1.0]:
+		var side := s.side_face(house, hw, sgn)
+		s.pane_quad(side, Vector2(0.78, 0.12), Vector2(0.95, 0.18),
+				Vector2(0.91, 0.83), Vector2(0.79, 0.9), fin(Color("#232e3c")))
+		# The shoulder stays on the full-width side, above the blue field.
+		s.side_rect(sgn * (W + 0.006), sgn, 0.899, 0.96, p["cowl_z"], p["belt_z"],
+				fin(Color("#aebac9")))
+		for k in [0, 2, 4, 6]:
+			var za := z0 + float(k) * (z1 - z0) / 8.0
+			s.side_rect(sgn * (W + 0.008), sgn, y0 - 0.075, y0 - 0.015,
+					za, za + 0.14, fin(Color("#e5ebf2")))
 	s.keep_if(guard, mid)
 	for sgn: float in [-1.0, 1.0]:
 		s.side_rect(sgn * (W + 0.01), sgn, y0 + 0.08, y1 - 0.08, z0, z1, fin(Color("#7a2430")))
 	# The ambulance's red band, low along the whole side between the arches.
 	s.keep_if(amb, mid)
 	for sgn: float in [-1.0, 1.0]:
-		s.side_rect(sgn * (W + 0.01), sgn, 0.46, 0.6, z0 - 0.3, z1 + 0.3, fin(AMBULANCE_RED))
+		s.side_rect(sgn * (W + 0.01), sgn, 0.46, 0.6, z0 - 0.3, z1 + 0.3, fin(Color("#c52429")))
 	# The light bar: a dark base, then the police's two lenses, the guards' one, the ambulance's.
 	s.show()
-	s.box(bar, Vector3(1.36, 0.07, 0.28), fin(GRILLE))
+	s.box(bar, Vector3(1.50, 0.07, 0.34) if patrol else Vector3(1.36, 0.07, 0.28), fin(GRILLE))
 	s.keep_if(liv, mid)
-	s.box(bar + Vector3(-0.35, 0.08, 0.0), Vector3(0.6, 0.1, 0.24), fin(Color("#3d7bff"), BLINK, 0.0))
-	s.box(bar + Vector3(0.35, 0.08, 0.0), Vector3(0.6, 0.1, 0.24), fin(Color("#ff3b3b"), BLINK, 0.5))
+	var spacing := 0.39 if patrol else 0.35
+	var lens := Vector3(0.66, 0.11, 0.30) if patrol else Vector3(0.6, 0.1, 0.24)
+	s.box(bar + Vector3(-spacing, 0.08, 0.0), lens, fin(Color("#3d7bff"), BLINK, 0.0))
+	s.box(bar + Vector3(spacing, 0.08, 0.0), lens, fin(Color("#ff3b3b"), BLINK, 0.5))
 	# The van's two rear beacons, blue, in turns.
 	s.keep_if(van, mid)
 	for sgn: float in [-1.0, 1.0]:
@@ -1296,31 +1477,63 @@ static func _police(which: int) -> Shape:
 	s.box(bar + Vector3(-0.35, 0.08, 0.0), Vector3(0.6, 0.1, 0.24), fin(Color("#3d7bff"), BLINK, 0.0))
 	s.box(bar + Vector3(0.35, 0.08, 0.0), Vector3(0.6, 0.1, 0.24), fin(Color("#3d7bff"), BLINK, 0.5))
 	# POLICJA on the band, both sides reading from the front of the letters (left side front
-	# to back, right side back to front), 5 cm pixels.
+	# to back, right side back to front). Condense the estate lettering to leave a blue margin.
 	s.keep_if(liv, mid)
-	_side_text(s, "POLICJA", W, (z0 + z1) * 0.5, (y0 + y1) * 0.5, fin(POLICE_WHITE))
+	_side_text(s, letters, PixelFont.width("POLICJA"), W, (z0 + z1) * 0.5, (y0 + y1) * 0.5,
+			fin(POLICE_WHITE), 0.044 if patrol else 0.05)
 	# AMBULANS in red above the ambulance's band, on the box behind the cab.
 	s.keep_if(amb, mid)
-	_side_text(s, "AMBULANS", W, (z0 + z1) * 0.5 + 0.3, 0.84, fin(AMBULANCE_RED))
+	_side_text(s, _text_rects("AMBULANS"), PixelFont.width("AMBULANS"), W,
+			(z0 + z1) * 0.5 + 0.3, 0.84, fin(AMBULANCE_RED))
 	s.show()
 	return s
 
 
-## `text` in the pixel font (5 cm pixels) on both sides of a body of half-width W, centred at
-## (zc, yc), reading from the front of the letters on each side.
-static func _side_text(s: Shape, text: String, W: float, zc: float, yc: float, f: Array) -> void:
-	var px := 0.05
-	var wide := PixelFont.width(text) * px
+## Merge matching vertical runs across columns without changing the font's pixel mask.
+static func _text_rects(label: String) -> Array[Rect2i]:
+	var columns: Array[PackedInt32Array] = []
+	columns.resize(PixelFont.width(label))
+	PixelFont.each_pixel(label, 0, func(col: int, row: int) -> void: columns[col].append(row))
+	var rects: Array[Rect2i] = []
+	var previous := {}
+	for col in columns.size():
+		var rows := columns[col]
+		rows.sort()
+		var current := {}
+		var i := 0
+		while i < rows.size():
+			var first := rows[i]
+			var end := first + 1
+			i += 1
+			while i < rows.size() and rows[i] == end:
+				end += 1
+				i += 1
+			var run := Vector2i(first, end - first)
+			if previous.has(run):
+				var at: int = previous[run]
+				rects[at].size.x += 1
+				current[run] = at
+			else:
+				current[run] = rects.size()
+				rects.append(Rect2i(col, first, 1, run.y))
+		previous = current
+	return rects
+
+
+## Draw the pixel rectangles centred at (zc, yc), reading left to right on both sides.
+static func _side_text(s: Shape, rects: Array[Rect2i], width: int, W: float, zc: float, yc: float,
+		f: Array, px := 0.05) -> void:
+	const ROW_HEIGHT := 0.05
 	for sgn: float in [-1.0, 1.0]:
 		# Seen from +x the text runs towards -z, from -x towards +z.
 		var x := sgn * (W + 0.02)
-		var start := zc + sgn * wide * 0.5
-		var top := yc + 3.5 * px + PixelFont.BODY * px
-		PixelFont.each_pixel(text, 0, func(col: int, row: int) -> void:
-			var za := start - sgn * col * px
-			var zb := za - sgn * px
-			var yt := top - row * px
-			s.side_rect(x, sgn, yt - px, yt, minf(za, zb), maxf(za, zb), f))
+		var start := zc + sgn * width * px * 0.5
+		var top := yc + (3.5 + PixelFont.BODY) * ROW_HEIGHT
+		for r: Rect2i in rects:
+			var za := start - sgn * r.position.x * px
+			var zb := za - sgn * r.size.x * px
+			var yt := top - r.position.y * ROW_HEIGHT
+			s.side_rect(x, sgn, yt - r.size.y * ROW_HEIGHT, yt, minf(za, zb), maxf(za, zb), f)
 
 
 ## Loop 2c: the parked cars' mesh (map_builder.gd, and main.gd for a city.scn baked before
@@ -1707,6 +1920,18 @@ static func _widths(profile: PackedVector2Array, w: float) -> PackedFloat32Array
 	out.resize(profile.size())
 	out.fill(w)
 	return out
+
+
+static func _body_widths(profile: PackedVector2Array, p: Dictionary) -> PackedFloat32Array:
+	var w: float = p["W"]
+	if p.get("road_pilot", false):
+		var front_width := w - 0.25
+		var rear_width := w - 0.13
+		return PackedFloat32Array([
+				lerpf(front_width, w, inverse_lerp(profile[1].x, profile[2].x, profile[0].x)),
+				front_width, w, w, w, w, rear_width,
+				lerpf(rear_width, w, inverse_lerp(profile[6].x, profile[5].x, profile[7].x))])
+	return _widths(profile, w)
 
 
 ## F's ask (2026-11-07): people riding inside the trams and buses. Seated (and now and then

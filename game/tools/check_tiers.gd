@@ -23,6 +23,7 @@ extends SceneTree
 
 const Tiers := preload("res://scripts/tiers.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")
+const Main := preload("res://scripts/main.gd")
 
 ## Model id -> the level Auto picks.
 const MODELS := {
@@ -139,6 +140,7 @@ func _initialize() -> void:
 	_check_shadow_trial()
 	_check_android()
 	_check_mac()
+	_check_road_detail()
 
 	if problems.is_empty():
 		print("check_tiers: OK (%d model ids, %d screens, %d comparisons with loop 2b, %d phones for Auto's budget)" % [
@@ -149,6 +151,43 @@ func _initialize() -> void:
 			print("  PROBLEM " + p)
 		print("check_tiers: %d problems" % problems.size())
 		quit(1)
+
+
+func _check_road_detail() -> void:
+	var main := Main.new()
+	main.flags.no_save = true
+	for level in [Tiers.LOW, Tiers.MEDIUM, Tiers.HIGH, Tiers.ULTRA, Tiers.EXPERIMENTAL]:
+		Main.Models.rich_road = level < Tiers.HIGH
+		main.flags._flag_quality = level
+		main._load_settings()
+		if main.quality != level or Main.Models.rich_road != (level >= Tiers.HIGH):
+			problems.append("cold %s: road detail was not resolved before world setup" % Tiers.NAMES[level])
+	main.wet_streaks.free()
+	main.free()
+
+	# Read a fresh settings file through Main with no --quality flag. The synthetic desktop
+	# model uses High as its Auto base, and the saved drop takes it through the detail threshold.
+	const PATH := "user://check_tiers_road_detail.cfg"
+	for c in [[Tiers.AUTO, 1, Tiers.MEDIUM], [Tiers.HIGH, 1, Tiers.HIGH]]:
+		var cfg := ConfigFile.new()
+		cfg.set_value("world", "quality", c[0])
+		cfg.set_value("world", "tiers", 1)
+		cfg.set_value("world", "auto_drop", c[1])
+		if cfg.save(PATH) != OK:
+			problems.append("cold road detail: could not write the settings fixture")
+			return
+		main = Main.new()
+		main.settings.path = PATH
+		main.flags._flag_model = "desktop-fixture"
+		Main.Models.rich_road = c[2] < Tiers.HIGH
+		main._load_settings()
+		if main.auto_quality != Tiers.MEDIUM or main.quality_choice != c[0] or main.quality != c[2] \
+				or Main.Models.rich_road != (c[2] >= Tiers.HIGH):
+			problems.append("cold saved %s: expected %s road detail with Auto at Medium" % [
+					Tiers.NAMES[c[0]] if c[0] != Tiers.AUTO else "Auto", Tiers.NAMES[c[2]]])
+		main.wet_streaks.free()
+		main.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 
 
 ## iPhone 11 slowdown (2026-12-06): Auto draws the level's own image on every phone, inside its budget.

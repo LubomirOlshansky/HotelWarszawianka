@@ -221,14 +221,36 @@ func _check_bubble_exposure() -> void:
 
 
 func _check_mesh(digest: PackedStringArray) -> void:
-	var m := Models.police_mesh()
-	var n := (m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-	if m.get_surface_count() != 1:
-		problems.append("police family: %d surfaces (want 1)" % m.get_surface_count())
-	# family() falls back to the first shape's own mesh (no custom channels) if the shapes differ.
-	if m.surface_get_format(0) & Mesh.ARRAY_FORMAT_CUSTOM0 == 0:
-		problems.append("police family: not a morphing family (the shapes' vertex counts differ?)")
-	digest.append("police family 4 shapes, 1 surface, %d vertices" % n)
+	var costs := PackedInt32Array()
+	for rich in [false, true]:
+		var m := Models.police_mesh(rich)
+		if m.get_surface_count() != 1:
+			problems.append("police family: %d surfaces (want 1)" % m.get_surface_count())
+			continue
+		var index_count := m.surface_get_array_index_len(0)
+		var count := index_count if index_count > 0 else m.surface_get_array_len(0)
+		var cap := 800 if rich else 700
+		if count <= 0 or count % 3 != 0 or count / 3 > cap:
+			problems.append("police family: %d triangles (cap %d)" % [count / 3, cap])
+		var custom := Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_FORMAT_CUSTOM1 | Mesh.ARRAY_FORMAT_CUSTOM2
+		if m.surface_get_format(0) & custom != custom:
+			problems.append("police family: missing morph channels")
+		costs.append(count / 3)
+	for shape in 4:
+		if Traffic.body_alpha(Traffic.Kind.POLICE, shape, false) != shape + 4 \
+				or Traffic.body_alpha(Traffic.Kind.POLICE, shape, true) != shape + 8:
+			problems.append("police shape %d: packed light mode changed" % shape)
+	for label in ["POLICJA", "AMBULANS"]:
+		var mask := {}
+		Models.PixelFont.each_pixel(label, 0, func(x: int, y: int) -> void: mask[Vector2i(x, y)] = true)
+		for rect in Models._text_rects(label):
+			for x in range(rect.position.x, rect.end.x):
+				for y in range(rect.position.y, rect.end.y):
+					if not mask.erase(Vector2i(x, y)):
+						problems.append("%s lettering: extra or overlapping pixel at %s" % [label, Vector2i(x, y)])
+		if not mask.is_empty():
+			problems.append("%s lettering: %d missing pixels" % [label, mask.size()])
+	digest.append("police family 4 shapes, 1 surface, %s lean/rich triangles" % [costs])
 
 
 func _check_lines(digest: PackedStringArray) -> void:

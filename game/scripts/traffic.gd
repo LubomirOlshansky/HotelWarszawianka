@@ -935,6 +935,9 @@ var _active: Array[Driver] = []
 var _free: Array[Driver] = []
 var _lane_cars: Array = []
 var _mm: Array[MultiMesh] = []
+var _rich_bodies := false
+var _want_rich_bodies := false
+var body_upgrade_pending := false
 ## Headlight pools for each kind, drawn from the same instance buffer (night only).
 var _beam_mm: Array[MultiMesh] = []
 var _beam_mmi: Array[MultiMeshInstance3D] = []
@@ -1109,14 +1112,22 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 	for i in MAX_CARS + 8:
 		_free.append(Driver.new())
 	cars_box = lanes_box(graph)
+	_rich_bodies = Models.rich_road
+	_want_rich_bodies = _rich_bodies
 	for k in POOL.size():
 		await LoadYield.tick("traffic kind %d" % k)  # the loading bar: a frame between the kinds' meshes
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		InstanceBuffers.prepare(mm)
-		# Loop 3g-1: POLICE draws the patrol estate and the guards' car (shapes 0 and 1).
-		mm.mesh = Models.police_mesh() if k == Kind.POLICE else Models.traffic_mesh(k)
+		if k == Kind.CAR or k == Kind.POLICE:
+			# Prewarm the lean fallback during rich loading, so an Auto drop can swap at once.
+			mm.mesh = _pilot_mesh(k, false)
+			if _rich_bodies:
+				await LoadYield.tick("traffic rich body %d" % k)
+				mm.mesh = _pilot_mesh(k, true)
+		else:
+			mm.mesh = Models.traffic_mesh(k)
 		mm.instance_count = POOL[k]
 		mm.visible_instance_count = 0
 		# Instances move all over the map; never cull the whole set. The box is the lane graph's
@@ -1180,6 +1191,28 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 	if night_sign:
 		_apply_bus_sign()
 	_ready_done = true
+	refresh_body_detail(true)
+
+
+static func _pilot_mesh(kind: int, rich: bool) -> ArrayMesh:
+	return Models.police_mesh(rich) if kind == Kind.POLICE else Models.traffic_mesh(kind, rich)
+
+
+func request_body_detail(rich: bool) -> void:
+	_want_rich_bodies = rich
+	body_upgrade_pending = rich and not _rich_bodies
+	refresh_body_detail(false)
+
+
+## Drops use the prewarmed fallback. Coalesce upgrades until stopped, preserving each MultiMesh
+## and its live buffer, bounds, visibility and render settings.
+func refresh_body_detail(stopped: bool) -> void:
+	if not _ready_done or _want_rich_bodies == _rich_bodies or (_want_rich_bodies and not stopped):
+		return
+	for k in [Kind.CAR, Kind.POLICE]:
+		_mm[k].mesh = _pilot_mesh(k, _want_rich_bodies)
+	_rich_bodies = _want_rich_bodies
+	body_upgrade_pending = false
 
 
 # --- the frame ------------------------------------------------------------------
@@ -2110,8 +2143,7 @@ func _take_police(shape: int) -> Driver:
 			Vector3(1.98, 2.56, 5.2)][clampi(shape, 0, 3)]
 	d.length = d.size.z
 	d.shape = shape
-	d.paint = [Models.POLICE_SILVER, Models.GUARD_MUSTARD, Models.AMBULANCE_YELLOW,
-			Models.POLICE_SILVER][clampi(shape, 0, 3)]
+	d.paint = police_paint(shape)
 	d.speed_factor = 0.95
 	d.accel_factor = 1.0
 	d.ghost = false
@@ -2119,6 +2151,11 @@ func _take_police(shape: int) -> Driver:
 	d.core_only = true
 	_police_reset(d)
 	return d
+
+
+static func police_paint(shape: int) -> Color:
+	return [Models.POLICE_SILVER, Models.GUARD_MUSTARD, Models.AMBULANCE_YELLOW,
+			Models.POLICE_SILVER][clampi(shape, 0, 3)]
 
 
 ## Clears a police car's state (on taking it and on releasing it).
@@ -5539,12 +5576,8 @@ func _write() -> void:
 		buf[b + 12] = d.paint.r
 		buf[b + 13] = d.paint.g
 		buf[b + 14] = d.paint.b
-		# Loop 3g-1: a police car's custom alpha also says its light bar's state (actor.gdshader
-		# SIREN: + 4 lights off, + 8 flashing).
-		# (Road life stage 3: so does the fire engine's, models.gd BUS_FIRE.)
+		# Keep the live submission inline. body_alpha() packs the same modes for DEV fixtures.
 		var bar := d.kind == Kind.POLICE or (d.kind == Kind.BUS and d.shape == Models.BUS_FIRE)
-		# Road life (2026-11-26): a dressed car's mode shows its dressing (+ 12 the Elka, + 16 the
-		# wedding), a van's + 8 flashes its hazard lamps.
 		var mode := 0.0
 		if bar:
 			mode = 8.0 if d.lights else 4.0
@@ -5568,6 +5601,17 @@ func _write() -> void:
 		InstanceBuffers.send(_mm[k].get_rid(), _buf[k])
 		if k < TRAFFIC_KINDS and _beam_mmi[k].visible:
 			InstanceBuffers.send(_beam_mm[k].get_rid(), _buf[k])
+
+
+## actor.gdshader reads shape and mode from the same float. The DEV lineup uses this packing too.
+static func body_alpha(kind: int, shape: int, lights := false, dress := DRESS_NONE, hazard := false) -> float:
+	if kind == Kind.POLICE or (kind == Kind.BUS and shape == Models.BUS_FIRE):
+		return float(shape) + (8.0 if lights else 4.0)
+	if kind == Kind.CAR and dress != DRESS_NONE:
+		return float(shape + 4 * (dress + 2))
+	if kind == Kind.VAN and hazard:
+		return float(shape + 8)
+	return float(shape)
 
 
 # --- the night-buses loop: the N sign, stops, extra buses ------------------------------------

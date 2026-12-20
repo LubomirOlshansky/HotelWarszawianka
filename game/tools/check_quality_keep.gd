@@ -32,6 +32,7 @@ const Tiers := preload("res://scripts/tiers.gd")
 const Main := preload("res://scripts/main.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const Thermal := preload("res://scripts/thermal.gd")
+const Fakes := preload("res://tools/fakes.gd")
 
 const PATH := "user://check_quality_keep.cfg"
 
@@ -224,7 +225,7 @@ func _city_sampling() -> void:
 	_expect(is_equal_approx(main._keep._auto_s, sampled + 0.05) and main._keep._sec_t == 0.0,
 			"a short stale sample across a long tick gap earns no verdict time")
 	_blocking_load(main)
-	_population_drop(main)
+	await _population_drop(main)
 	main.free()
 
 
@@ -302,8 +303,107 @@ func _population_drop(main: TestGame) -> void:
 	main._set_quality(Tiers.HIGH, false)
 	_expect(main.governor.cpu == Main.Governor.TOP and main.governor.gpu == Main.Governor.TOP,
 			"a manual High choice restores its own extras")
+	await _road_body_swaps(main)
 	for node: Node in [main.weather, main.tod, main.sun, main.traffic, main.walkers, main.wet_streaks]:
 		node.free()
+
+
+func _road_body_swaps(main: TestGame) -> void:
+	var map := Fakes.FlatMap.new()
+	root.add_child(map)
+	var graph := Main.LaneGraph.new({"nodes": [0.0, 0.0, 1200.0, 0.0], "scc": [1, 1],
+			"ctrl": [], "poles": [], "portals": [],
+			"edges": [{"a": 0, "b": 1, "p": [0.0, 0.0, 1200.0, 0.0], "k": "primary",
+					"n": 2, "lw": 3.25, "o": 1.6, "v": 13.9, "s0": 1.0, "s1": 1199.0}]}, map)
+	var traffic := main.traffic
+	traffic.spawning = false
+	traffic.set_process(false)
+	traffic.set_physics_process(false)
+	map.add_child(traffic)
+	await traffic.setup(graph, map, main.cam, {})
+	main.car = Main.Car.new()
+	main.car.process_mode = Node.PROCESS_MODE_DISABLED
+	map.add_child(main.car)
+	main.trams = Main.Trams.new()
+	main.rivals = Main.Rivals.new()
+	var car := traffic.add_car(0, 0, 30.0, 1, Color.SLATE_GRAY, Main.Traffic.DRESS_WEDDING)
+	var patrol := traffic.add_police(0, 1, 40.0)
+	patrol.lights = true
+	var bus_driver := traffic.add_bus(0, 0, 80.0)
+	var bodies := traffic._mm.duplicate()
+	var bus := bodies[Main.Traffic.Kind.BUS] as MultiMesh
+	var day_mesh := bus.mesh
+	var car_mm := bodies[Main.Traffic.Kind.CAR] as MultiMesh
+	var patrol_mm := bodies[Main.Traffic.Kind.POLICE] as MultiMesh
+	var rich_car := car_mm.mesh
+	var rich_patrol := patrol_mm.mesh
+	var car_bounds := car_mm.custom_aabb
+	var police_bounds := patrol_mm.custom_aabb
+	var instance_counts := Vector2i(car_mm.instance_count, patrol_mm.instance_count)
+	var count_before := traffic.get_child_count()
+	_expect(traffic._rich_bodies and Main.Models._car_bodies.has(false) and Main.Models._police_bodies.has(false),
+			"a rich launch prewarms both lean fallbacks")
+	for choice in [Tiers.MEDIUM, Tiers.AUTO]:
+		var upgrade: int = Tiers.HIGH if choice != Tiers.AUTO else Tiers.AUTO
+		main.car.forward_speed = -5.0
+		main.auto_quality = Tiers.MEDIUM
+		main._set_quality(choice, false)
+		var lean_car := car_mm.mesh
+		var lean_patrol := patrol_mm.mesh
+		_expect(lean_car != rich_car and lean_patrol != rich_patrol and not traffic._rich_bodies,
+				"%s drops both body meshes immediately" % Tiers.NAMES[main.quality])
+		main.auto_quality = Tiers.HIGH
+		main._set_quality(upgrade, false)
+		car.v = 8.0
+		var start := car.pos
+		# The offscreen driver may skip an alternate tick.
+		for i in 4:
+			main._feed_life(main.car.global_position)
+			traffic._process(1.0 / 60.0)
+		_expect(car.pos.distance_to(start) > 0.02, "the fixture's driver moves during the queued upgrade")
+		_expect(traffic.body_upgrade_pending and car_mm.mesh == lean_car and patrol_mm.mesh == lean_patrol,
+				"a queued upgrade waits while the player reverses")
+		traffic.night_sign = true
+		var night_mesh := bus.mesh
+		var before := (traffic._buf[Main.Traffic.Kind.BUS] as PackedFloat32Array).duplicate()
+		main._feed_life(main.car.global_position)
+		_expect(traffic.body_upgrade_pending and bus.mesh == Main.Traffic.night_bus_mesh() and bus.mesh != day_mesh
+				and bus.visible_instance_count == 1 and bus_driver.active
+				and traffic._buf[Main.Traffic.Kind.BUS] == before, "an occupied BUS takes its night sign during the pending upgrade")
+		main.auto_quality = Tiers.MEDIUM
+		main._set_quality(choice, false)
+		main.car.forward_speed = 0.0
+		main._feed_life(main.car.global_position)
+		_expect(not traffic.body_upgrade_pending and car_mm.mesh == lean_car and patrol_mm.mesh == lean_patrol,
+				"a newer downgrade cancels the queued upgrade")
+		main.auto_quality = Tiers.HIGH
+		main._set_quality(upgrade, false)
+		main.car.forward_speed = Main.Car.DETAIL_SWAP_SPEED
+		main._feed_life(main.car.global_position)
+		_expect(traffic.body_upgrade_pending and car_mm.mesh == lean_car, "the upgrade waits at the speed threshold")
+		var before_car := [car.pos, car.paint, car.shape, car.dress]
+		var before_patrol := [patrol.pos, patrol.paint, patrol.shape, patrol.lights]
+		var buffers: Array[PackedFloat32Array] = []
+		for buffer in traffic._buf:
+			buffers.append(buffer.duplicate())
+		main.car.forward_speed = Main.Car.DETAIL_SWAP_SPEED - 0.01
+		main._feed_life(main.car.global_position)
+		_expect(not traffic.body_upgrade_pending and car_mm.mesh == rich_car and patrol_mm.mesh == rich_patrol,
+				"dropping below the speed threshold restores both cached rich meshes")
+		_expect(traffic._mm == bodies and traffic._buf == buffers and traffic.get_child_count() == count_before
+				and Vector2i(car_mm.instance_count, patrol_mm.instance_count) == instance_counts
+				and car_mm.visible_instance_count == 1 and patrol_mm.visible_instance_count == 1
+				and car_mm.custom_aabb == car_bounds and patrol_mm.custom_aabb == police_bounds
+				and before_car == [car.pos, car.paint, car.shape, car.dress]
+				and before_patrol == [patrol.pos, patrol.paint, patrol.shape, patrol.lights]
+				and traffic.night_sign and bus.mesh == night_mesh,
+				"manual and Auto swaps keep the drivers, buffers, bounds, counts and night bus sign")
+		traffic.night_sign = false
+		_expect(bus.mesh == day_mesh, "the bus returns to its day mesh")
+	main.trams.free()
+	main.rivals.free()
+	map.remove_child(traffic)
+	map.free()
 
 
 func _initialize() -> void:

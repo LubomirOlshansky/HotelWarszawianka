@@ -2201,7 +2201,9 @@ func _set_quality(choice: int, save_now := true) -> void:
 	# rebuild never lands mid-drive (audit 18 Dec, PR #1687).
 	var detail_changed := (Tiers.level >= Tiers.HIGH) != (quality >= Tiers.HIGH)
 	Tiers.level = quality
-	Models.rich_road = quality >= Tiers.HIGH
+	_set_road_detail()
+	if detail_changed and traffic != null:
+		traffic.request_body_detail(Models.rich_road)
 	if detail_changed and car != null and Models.has_rich_body(str(Models.PLAYER_BODIES.get(car.model, ""))):
 		car.detail_pending = true
 	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
@@ -2239,6 +2241,10 @@ func _set_quality(choice: int, save_now := true) -> void:
 	_apply_extras()
 	if hud != null:
 		_apply_style()
+
+
+func _set_road_detail() -> void:
+	Models.rich_road = quality >= Tiers.HIGH
 
 
 ## Experimental's extras (tiers.gd, F 2026-11-10: the beta trailer's capture settings), on the 3D
@@ -4486,6 +4492,7 @@ func _load_settings() -> void:
 	auto_quality = _keep.auto_level(self, Tiers.for_device(model_name, RenderingServer.get_video_adapter_name() if flags._flag_model == "" else "", OS.get_name(), Tiers.ram_gib()))
 	quality_choice = flags._flag_quality if flags._flag_quality != -2 else settings.quality
 	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
+	_set_road_detail()
 	_keep.launch(self)
 	Tiers.full_image = settings.image_full
 	print("quality: %s · Auto picks %s for %s" % [Tiers.describe(quality_choice, quality, model_name),
@@ -6104,6 +6111,8 @@ func _set_palace_lights(local: Dictionary) -> void:
 func _feed_life(pos: Vector3) -> void:
 	if traffic == null:
 		return
+	if traffic.body_upgrade_pending and absf(car.forward_speed) < Car.DETAIL_SWAP_SPEED:
+		traffic.refresh_body_detail(true)
 	var ground: Vector3 = car.global_position if not flying else Vector3(pos.x, map.ground_height(pos.x, pos.z), pos.z)
 	traffic.player_pos = ground
 	traffic.player_vel = car.vel if not flying else Vector3.ZERO

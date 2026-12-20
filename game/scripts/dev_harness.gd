@@ -835,12 +835,8 @@ func _contact_street(x: float, z: float) -> Array:
 	return [_contact_names[e] if e < _contact_names.size() else m.graph.e_name[e], m.graph.e_speed[e]]
 
 
-## Loop 2c, --lineup: every vehicle model standing round the car, all facing its way: beside it
-## the taxi, Łuber, the police car, the guards' car and the two vans; a row ahead the cars'
-## four shapes; a row behind the six rivals; further back the articulated and the solo bus (and the
-## solo one with its night sign) and a tram cab car.
-## Family shapes go through a MultiMesh with the shape in the custom alpha, as traffic draws
-## them. Prints each model's triangles.
+## --lineup: the vehicle families and their modes around the player. The saloon and patrol
+## face both ways for front and rear comparisons. Prints each model's submitted triangles.
 func _build_lineup(parent: Node3D) -> void:
 	var b := m.car.global_transform.basis
 	var right := Vector3(b.x.x, 0.0, b.x.z).normalized()
@@ -851,50 +847,42 @@ func _build_lineup(parent: Node3D) -> void:
 		var q := origin + right * x + ahead * z
 		q.y = m.map.ground_height(q.x, q.z)
 		return Transform3D(Basis(Vector3.UP, yaw + turn), q)
-	var cars := Models.traffic_mesh(0)
-	var taxis := Models.traffic_mesh(1)
-	var vans := Models.traffic_mesh(2)
-	var police := Models.police_mesh()
-	# [mesh, shape, paint, x, z, turn, name]
-	var rows := [
-		[taxis, 0, "#f2f2ee", -10.0, 0.0, 0.0, "taxi"], [taxis, 1, "#2b2c2f", -6.6, 0.0, 0.0, "podwozka"],
-		[police, 0, Models.POLICE_WHITE.to_html(false), -3.3, 0.0, 0.0, "police"],
-		[police, 1, Models.GUARD_MUSTARD.to_html(false), 3.3, 0.0, 0.0, "guard"],
-		[police, 2, Models.AMBULANCE_YELLOW.to_html(false), 0.0, -4.7, 0.0, "ambulance"],
-		[vans, 0, "#e9e9e6", 6.7, 0.0, 0.0, "panel van"], [vans, 1, "#d8d2c2", 10.3, 0.0, 0.0, "box van"],
-		[cars, 0, "#b8bcc0", -4.8, 7.5, 0.0, "hatch"], [cars, 1, "#24324a", -1.6, 7.5, 0.0, "saloon"],
-		[cars, 2, "#4c6650", 1.6, 7.5, 0.0, "estate"], [cars, 3, "#2b2c2f", 4.8, 7.5, 0.0, "suv"],
-		[Models.traffic_mesh(3), 0, "#ffffff", -4.0, -17.5, 0.0, "bus"],
-		[Models.traffic_mesh(3), 1, "#ffffff", 0.0, -14.5, 0.0, "solo bus"],
-		[Traffic.night_bus_mesh(), 1, "#ffffff", 4.0, -14.5, 0.0, "solo bus, night sign"],
-	]
-	for r: Array in rows:
+	var by_mesh := {}
+	for r: Array in _lineup_layout():
+		var mesh: Mesh = r[0]
+		if mesh == null:
+			continue  # Reserved for the actual player car.
+		var at: Vector2 = (r[6] as Rect2).get_center()
+		if r[1] < 0:
+			var mi := MeshInstance3D.new()
+			mi.mesh = mesh
+			mi.material_override = Models.material()
+			mi.transform = spot.call(at.x, at.y, r[4])
+			parent.add_child(mi)
+		else:
+			if not by_mesh.has(mesh):
+				by_mesh[mesh] = []
+			by_mesh[mesh].append(r)
+		print("lineup: %s %d triangles" % [r[5], _triangles(mesh)])
+	for mesh: Mesh in by_mesh:
+		var instances: Array = by_mesh[mesh]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
-		mm.mesh = r[0]
-		mm.instance_count = 1
-		mm.set_instance_transform(0, spot.call(r[3], r[4], r[5]))
-		var paint := Color(r[2])
-		mm.set_instance_custom_data(0, Color(paint.r, paint.g, paint.b, float(r[1])))
+		Models.InstanceBuffers.prepare(mm)
+		mm.mesh = mesh
+		mm.instance_count = instances.size()
+		Models.InstanceBuffers.whiten(mm)
+		for i in instances.size():
+			var r: Array = instances[i]
+			var at: Vector2 = (r[6] as Rect2).get_center()
+			mm.set_instance_transform(i, spot.call(at.x, at.y, r[4]))
+			var paint := Color(r[2])
+			mm.set_instance_custom_data(i, Color(paint.r, paint.g, paint.b, float(r[1])))
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.material_override = Models.material()
 		parent.add_child(mmi)
-		print("lineup: %s %d triangles" % [r[6], _triangles(r[0])])
-	for i in Rivals.RIVALS.size():
-		var mi := MeshInstance3D.new()
-		mi.mesh = Models.rival_mesh(Rivals.RIVALS[i]["style"])
-		mi.material_override = Models.material()
-		mi.transform = spot.call(-8.0 + i * 3.2, -8.0, 0.0)
-		parent.add_child(mi)
-		print("lineup: rival %s %d triangles" % [Rivals.RIVALS[i]["name"], _triangles(mi.mesh)])
-	var tram := MeshInstance3D.new()
-	tram.mesh = Models.tram_mesh(true)
-	tram.material_override = Models.material()
-	tram.transform = spot.call(4.0, -17.0, 0.0)
-	parent.add_child(tram)
-	print("lineup: tram cab car %d triangles" % _triangles(tram.mesh))
 	var own := 0
 	for c in m.car.get_children():
 		for m in c.get_children():
@@ -902,6 +890,102 @@ func _build_lineup(parent: Node3D) -> void:
 					and (m as MeshInstance3D).material_override != Models.glow_material():
 				own += _triangles((m as MeshInstance3D).mesh)
 	print("lineup: the player's car %d triangles" % own)
+
+
+## [mesh, packed alpha (-1 for a plain mesh), paint, column x, turn, name, footprint in lineup space].
+static func _lineup_layout() -> Array:
+	var cars := Models.traffic_mesh(Traffic.Kind.CAR)
+	var taxis := Models.traffic_mesh(Traffic.Kind.TAXI)
+	var vans := Models.traffic_mesh(Traffic.Kind.VAN)
+	var buses := Models.traffic_mesh(Traffic.Kind.BUS)
+	var police := Models.police_mesh()
+	var emergency := func(shape: int, lights: bool, x: float, turn: float, label: String) -> Array:
+		return [police, Traffic.body_alpha(Traffic.Kind.POLICE, shape, lights), Traffic.police_paint(shape), x, turn, label]
+	var player_row := [
+		[null, -1, Color.WHITE, 0.0, 0.0, "player space"],
+		emergency.call(0, false, -3.6, 0.0, "patrol, lights off"),
+		emergency.call(0, true, 3.6, 0.0, "patrol, lights on"),
+	]
+	for shape in Models.TRAFFIC[Traffic.Kind.TAXI].size():
+		var look: Dictionary = Models.TRAFFIC[Traffic.Kind.TAXI][shape]
+		var x: float = [-10.8, -7.2, 7.2, 10.8][shape]
+		player_row.append([taxis, shape, look["paint"][0], x, 0.0, look["name"]])
+	var service_row := [
+		emergency.call(1, true, -3.6, 0.0, "guard"),
+		emergency.call(2, true, 0.0, 0.0, "ambulance"),
+		emergency.call(3, true, 3.6, 0.0, "patrol van"),
+	]
+	for shape in Models.TRAFFIC[Traffic.Kind.VAN].size():
+		var look: Dictionary = Models.TRAFFIC[Traffic.Kind.VAN][shape]
+		var x: float = [-10.8, -7.2, 7.2, 10.8][shape]
+		var alpha := Traffic.body_alpha(Traffic.Kind.VAN, shape, false, Traffic.DRESS_NONE, shape >= Models.VAN_TOW)
+		service_row.append([vans, alpha, look["paint"][0], x, 0.0, look["name"]])
+	var rival_row: Array = []
+	for i in Rivals.RIVALS.size():
+		var rival: Dictionary = Rivals.RIVALS[i]
+		rival_row.append([Models.rival_mesh(rival["style"]), -1, Color.WHITE, (i - 2.5) * 3.6, 0.0,
+				"rival " + str(rival["name"])])
+	var bus_row := [
+		[buses, Models.BUS_ARTIC, Color.WHITE, -7.2, 0.0, "bus"],
+		[buses, Models.BUS_SOLO, Color.WHITE, -3.6, 0.0, "solo bus"],
+		[Traffic.night_bus_mesh(), Models.BUS_SOLO, Color.WHITE, 0.0, 0.0, "solo bus, night sign"],
+		[buses, Traffic.body_alpha(Traffic.Kind.BUS, Models.BUS_FIRE, true), Color.WHITE, 3.6, 0.0, "fire engine"],
+		[Models.tram_mesh(true), -1, Color.WHITE, 7.2, 0.0, "tram cab car"],
+	]
+	var plain_row := [
+		[cars, 1, "#24324a", 9.0, PI, "saloon rear"],
+		emergency.call(0, false, -9.0, PI, "patrol rear, lights off"),
+		emergency.call(0, true, -12.6, PI, "patrol rear, lights on"),
+	]
+	var learner_row: Array = []
+	var wedding_row: Array = []
+	var dress_rows := [plain_row, learner_row, wedding_row]
+	for shape in Models.TRAFFIC[Traffic.Kind.CAR].size():
+		var look: Dictionary = Models.TRAFFIC[Traffic.Kind.CAR][shape]
+		var paint: String = ["#b8bcc0", "#24324a", "#4c6650", "#2b2c2f"][shape]
+		for dress in [Traffic.DRESS_NONE, Traffic.DRESS_ELKA, Traffic.DRESS_WEDDING]:
+			var suffix: String = ["", ", learner", ", wedding"][dress]
+			dress_rows[dress].append([cars, Traffic.body_alpha(Traffic.Kind.CAR, shape, false, dress), paint,
+					(shape - 1.5) * 3.6, 0.0, str(look["name"]) + suffix])
+
+	# Reserve each row's deepest body plus a gap. The tram gets its own column in the bus row.
+	var rows := [bus_row, rival_row, service_row, player_row, plain_row, learner_row, wedding_row]
+	var next_edge := 0.0
+	var player_z := 0.0
+	var entries: Array = []
+	for row: Array in rows:
+		var depth := 0.0
+		for entry: Array in row:
+			var half := _lineup_half_extents(entry[0], entry[1])
+			depth = maxf(depth, half.y)
+			entry.append(Rect2(Vector2(entry[3], 0.0) - half, half * 2.0))
+		var z := next_edge + depth
+		if row == player_row:
+			player_z = z
+		for entry: Array in row:
+			entry[6].position.y += z
+			entries.append(entry)
+		next_edge = z + depth + 0.65
+	for entry: Array in entries:
+		entry[6].position.y -= player_z
+	return entries
+
+
+## The selected shape's mesh occupies these half-extents even when turned around.
+static func _lineup_half_extents(mesh: Mesh, alpha: int) -> Vector2:
+	if mesh == null:
+		return Vector2(1.5, 3.0)
+	var arrays := mesh.surface_get_arrays(0)
+	var shape := alpha % 4 if alpha >= 0 else 0
+	var half := Vector2.ZERO
+	if shape == 0:
+		for v: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+			half = half.max(Vector2(absf(v.x), absf(v.z)))
+	else:
+		var data: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0 + shape - 1]
+		for i in range(0, data.size(), 4):
+			half = half.max(Vector2(absf(data[i]), absf(data[i + 2])))
+	return half
 
 
 static func _triangles(mesh: Mesh) -> int:
