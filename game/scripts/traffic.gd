@@ -46,7 +46,7 @@ const CollideRules := preload("res://scripts/collide_rules.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Manners := preload("res://scripts/traffic_manners.gd")
 
-enum Kind { CAR, TAXI, VAN, BUS, POLICE, NODE }
+enum Kind { CAR, TAXI, VAN, BUS, POLICE, NODE, BIKE }
 ## Direction from the driver's seat. Hazards request both sides on the same local beat.
 enum Indicator { OFF, LEFT, RIGHT, HAZARDS }
 const INDICATOR_PERIOD := 1.0 / 1.5
@@ -2068,9 +2068,9 @@ func _release(d: Driver) -> void:
 # --- rivals and the autopilot ------------------------------------------------------
 
 ## A persistent driver that draws itself with `node` (a rival's car).
-func add_node_driver(node: Node3D, size: Vector3, e: int, lane: int, s: float) -> Driver:
+func add_node_driver(node: Node3D, size: Vector3, e: int, lane: int, s: float, kind := Kind.NODE) -> Driver:
 	var d := Driver.new()
-	d.kind = Kind.NODE
+	d.kind = kind
 	d.node = node
 	d.persistent = true
 	d.core_only = true
@@ -3727,7 +3727,8 @@ func _drive(d: Driver, dt: float) -> void:
 						wall_s = o.ls
 				elif o.back == BACK_OUT and o.ls - d.ls < BACK_FOLLOW:
 					backing = true
-		if wall_s >= 0.0 and _walled(e, wall_s) and _turn_back(d, true):
+		# The active ladder waits for a viable landing before a parked wall can start a detour.
+		if not ladder and wall_s >= 0.0 and _walled(e, wall_s) and _turn_back(d, true):
 			gap = wall_gap
 			lead_parked = true
 		elif backing:
@@ -5408,7 +5409,7 @@ func _walled(e: int, s: float) -> bool:
 ## wall): its plan shuts the street and searches again, and it stops to turn round. False when
 ## it has turned back here before (a wall: the knot rule takes it through; boxed by the player's
 ## car: after BACK_TRIES turns in the race).
-func _turn_back(d: Driver, both: bool, boundary := false, retry := false) -> bool:
+func _turn_back(d: Driver, both: bool, boundary := false) -> bool:
 	var e := d.edge
 	var rev := graph.e_reverse[e]
 	var news := false
@@ -5423,19 +5424,28 @@ func _turn_back(d: Driver, both: bool, boundary := false, retry := false) -> boo
 		if both and rev >= 0:
 			shut.append(rev)
 		news = d.plan.block(shut)
-		if not news and (both or (not retry and d.turns_back >= BACK_TRIES)):
+		if not news and (both or d.turns_back >= BACK_TRIES):
 			return false
+	var landing := _back_road(d, rev, boundary)
+	if boundary and landing.x < 0:
+		return false
+	_begin_turn_back(d, landing)
+	if news:
+		turned_back.emit(d)
+	return true
+
+
+func _back_road(d: Driver, rev: int, boundary: bool) -> Vector2i:
 	# Where it comes out: the oncoming road, the road it came by, or the best-aligned road
 	# into the junction behind. A closure can make the oncoming side unavailable.
-	d.back_edge = rev
-	d.back_lane = 0
+	var e := d.edge
+	var landing := Vector2i(rev, 0)
 	if rev < 0:
 		var prev := d.prev_edge
 		if prev >= 0 and prev != e and graph.e_b[prev] == graph.e_a[e] \
 				and (not boundary or _boundary_back_road(d, prev)):
-			d.back_edge = prev
-			d.back_lane = clampi(d.prev_lane, 0, graph.e_lanes[prev] - 1)
-		if d.back_edge < 0:
+			landing = Vector2i(prev, clampi(d.prev_lane, 0, graph.e_lanes[prev] - 1))
+		if landing.x < 0:
 			var best_fit := -INF
 			var here := graph.direction(e, graph.e_s0[e])
 			for f in graph.node_in[graph.e_a[e]]:
@@ -5447,10 +5457,13 @@ func _turn_back(d: Driver, both: bool, boundary := false, retry := false) -> boo
 					fit += 3.0
 				if fit > best_fit:
 					best_fit = fit
-					d.back_edge = f
-					d.back_lane = mini(d.lane, graph.e_lanes[f] - 1)
-	if boundary and d.back_edge < 0:
-		return false
+					landing = Vector2i(f, mini(d.lane, graph.e_lanes[f] - 1))
+	return landing
+
+
+func _begin_turn_back(d: Driver, landing: Vector2i) -> void:
+	d.back_edge = landing.x
+	d.back_lane = landing.y
 	d.back = BACK_STOP
 	d.back_wait = 0.0
 	d.back_v = 0.0
@@ -5462,9 +5475,6 @@ func _turn_back(d: Driver, both: bool, boundary := false, retry := false) -> boo
 	_way_clear(d)
 	_line_drop(d)
 	d.turns_back += 1
-	if news:
-		turned_back.emit(d)
-	return true
 
 
 ## Recovery backs along usable roads and cannot circle through a failed departure again.
@@ -5655,13 +5665,18 @@ func _player_in(d: Driver, curve: PackedVector2Array) -> bool:
 	return false
 
 
+func _uturn_landing(d: Driver) -> float:
+	var rev := graph.e_reverse[d.edge]
+	return clampf(graph.e_len[d.edge] - d.s, graph.e_s0[rev] + 0.5, maxf(graph.e_s1[rev] - 1.0, graph.e_s0[rev] + 0.5))
+
+
 ## Turning back: starts the U-turn in the street, from where it stands across to the oncoming
 ## road's nearest lane. False while a car is in that lane there (or coming: 2 s of its speed),
 ## beside it in a lane it has to cross, or the player's car is in the way.
 func _u_turn(d: Driver) -> bool:
 	var e := d.edge
 	var rev := graph.e_reverse[e]
-	var to_s := clampf(graph.e_len[e] - d.s, graph.e_s0[rev] + 0.5, maxf(graph.e_s1[rev] - 1.0, graph.e_s0[rev] + 0.5))
+	var to_s := _uturn_landing(d)
 	if d.edge_wait >= 0.0 and (to_s < graph.e_open[rev] + d.length * 0.5 or to_s + d.length * 0.5 >= graph.e_shut[rev]):
 		return false
 	for o in _lane_cars[graph.e_lane0[rev]]:

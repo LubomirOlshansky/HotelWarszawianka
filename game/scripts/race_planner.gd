@@ -858,6 +858,11 @@ class Plan:
 	func ends_on(e: int, s: float) -> bool:
 		return _last[e] == 1 or (_last[e] == 2 and s <= ends[e].y)
 
+	## A settled continuation from a physical recovery landing.
+	func has_way_from(e: int, s: float) -> bool:
+		return not cut_restart_pending and not shut.has(e) and graph.e_shut[e] == INF \
+				and (ends_on(e, s) or _best_at(e) < INF)
+
 	## The stretch of edge e inside the finish's circle, Vector2(from, to) along it; (INF, -INF)
 	## when it has none, or the street is shut to this racer.
 	func end_of(e: int) -> Vector2:

@@ -40,6 +40,7 @@ extends SceneTree
 ## Prints "check_race_bench: OK (...)" or the problems (exit 1).
 
 const RealCarBench := preload("res://tools/real_car_bench.gd")
+const Settings := preload("res://scripts/settings.gd")
 const RaceBench := preload("res://tools/race_bench.gd")
 const BASELINE := "res://data/race_bench.json"
 const JANUSZ := "Janusz z Paszatem"
@@ -375,9 +376,13 @@ func _matrix(full: bool) -> Array:
 
 ## Seed indices are shared across catch modes and builds.
 func _real_matrix(args: PackedStringArray) -> Array[Dictionary]:
+	var traffic := _option(args, "traffic", Settings.TRAFFIC_KEYS[Settings.DEFAULT_TRAFFIC])
+	var level := Settings.TRAFFIC_KEYS.find("busy" if traffic == "heavy" else traffic)
+	if level < 0:
+		return []
 	if "--guard" in args:
-		return [_real_spec("guided", "pro", "on", 1), _real_spec("guided", "pro", "on", 2),
-				_real_spec("guided", "pro", "off", 1), _real_spec("mike", "novice", "on", 0)]
+		return [_real_spec("guided", "pro", "on", 1, level), _real_spec("guided", "pro", "on", 2, level),
+				_real_spec("guided", "pro", "off", 1, level), _real_spec("mike", "novice", "on", 0, level)]
 	var only := _option(args, "only", "")
 	var cohort := _option(args, "cohort", "")
 	var catch := _option(args, "catch", "")
@@ -391,16 +396,17 @@ func _real_matrix(args: PackedStringArray) -> Array[Dictionary]:
 		for c: String in RealCarBench.COHORTS if cohort == "" else [cohort]:
 			for mode: String in ["on", "off"] if catch == "" else [catch]:
 				for draw in int(count):
-					var spec := _real_spec(scenario, c, mode, draw, "--stock" in args)
+					var spec := _real_spec(scenario, c, mode, draw, level, "--stock" in args)
 					if only == "" or String(spec["id"]).contains(only):
 						specs.append(spec)
 	return specs
 
 
-static func _real_spec(scenario: String, cohort: String, catch: String, draw: int, stock := false) -> Dictionary:
+static func _real_spec(scenario: String, cohort: String, catch: String, draw: int, traffic_level: int, stock := false) -> Dictionary:
 	var build := "stock" if stock else "class"
 	return {"id": "%s/%s/%s/%s/%d" % [scenario, cohort, catch, build, draw],
-			"scenario": scenario, "cohort": cohort, "catch": catch, "build": build, "seed": draw}
+			"scenario": scenario, "cohort": cohort, "catch": catch, "build": build, "seed": draw,
+			"traffic_level": traffic_level}
 
 
 static func _option(args: PackedStringArray, key: String, fallback: String) -> String:
@@ -439,8 +445,9 @@ static func _real_worker(specs: Array[Dictionary], first: int, stride: int, trac
 		rows.append(row)
 		print("real-car %s · player %s s · rival %s s · boost %.3f · %s" % [
 				row["id"], row.get("player_s"), row.get("rival_s"), float(row.get("max_boost", 0.0)),
-				row.get("error", "finite %s, jumps %d, unsticks %d" % [
-					row.get("finite", false), row.get("player_jumps", -1), row.get("unsticks", -1)])])
+				row.get("error", "rivals %d finished, %d DNF · longest stall %.2f s · %d recovery episodes · finite %s, jumps %d, unsticks %d" % [
+					row.get("rival_finishes", 0), row.get("rival_dnfs", 0), row.get("longest_rival_stall_s", 0.0),
+					row.get("recovery_episodes", 0), row.get("finite", false), row.get("player_jumps", -1), row.get("unsticks", -1)])])
 	return rows
 
 
@@ -488,7 +495,7 @@ func _run_real(args: PackedStringArray) -> void:
 	var specs := _real_matrix(args)
 	var jobs := _option(args, "jobs", "1")
 	if specs.is_empty() or not jobs.is_valid_int() or int(jobs) < 1:
-		print("check_race_bench: FAIL invalid real-car filters, run count or worker count")
+		print("check_race_bench: FAIL invalid real-car filters, traffic level, run count or worker count")
 		quit(2)
 		return
 	if "--list" in args:
@@ -516,8 +523,9 @@ func _run_real(args: PackedStringArray) -> void:
 				if replay[k] != original:
 					_problems.append("%s · replay differs with reversed draws and two workers" % original["id"])
 	var summary := _real_summary(rows)
+	var traffic_name: String = Settings.TRAFFIC_NAMES[int(specs[0]["traffic_level"])]
 	if json_path != "":
-		_write_json(json_path, {"map": "graph-only", "traffic": "Low", "physics_hz": 60,
+		_write_json(json_path, {"map": "graph-only", "traffic": traffic_name, "physics_hz": 60,
 				"collision_preset": String(RealCarBench.COLLISION_PRESET),
 				"races": rows, "summary": summary})
 	if md_path != "":
@@ -525,7 +533,7 @@ func _run_real(args: PackedStringArray) -> void:
 		if file == null:
 			_problems.append("cannot write %s" % md_path)
 		else:
-			file.store_string(_real_markdown(summary))
+			file.store_string(_real_markdown(summary, rows, traffic_name))
 	for problem: String in _problems:
 		print("check_race_bench: FAIL %s" % problem)
 	var result := "OK" if _problems.is_empty() else "FAIL"
@@ -615,9 +623,9 @@ static func _number(value: Variant) -> String:
 	return "—" if value == null else "%.1f" % float(value)
 
 
-static func _real_markdown(summary: Array[Dictionary]) -> String:
+static func _real_markdown(summary: Array[Dictionary], rows: Array[Dictionary], traffic_name: String) -> String:
 	var lines := PackedStringArray([
-		"Graph-only real-car races at 60 Hz in Low traffic with Mid collisions for both player and traffic. Gap is rival minus player in seconds. For the meet, rival time is the first opponent across. Times, gap and place are medians. Reversals, visibility and stalls are means.",
+		"Graph-only real-car races at 60 Hz in %s traffic with Mid collisions for both player and traffic. Gap is rival minus player in seconds. For the meet, rival time is the first opponent across. Times, gap and place are medians. Reversals, visibility and player stalls are means." % traffic_name,
 		"", "| Scenario / cohort / catch / build | Wins / N | Player s | Rival s | Gap s | IQR s | Player / rival DNFs | Close | Place | Lead reversals | Visible s | Stall s |",
 		"|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"])
 	for r: Dictionary in summary:
@@ -625,6 +633,13 @@ static func _real_markdown(summary: Array[Dictionary]) -> String:
 				r["id"], r["wins"], r["runs"], _number(r["player_median_s"]), _number(r["rival_median_s"]),
 				_number(r["gap_median_s"]), _number(r["gap_iqr_s"]), r["player_dnfs"], r["rival_dnfs"], r["close"],
 				_number(r["place_median"]), _number(r["lead_mean"]), _number(r["visible_mean_s"]), _number(r["stall_mean_s"])])
+	lines.append_array(["", "A rival stall counts consecutive racing frames below 0.5 m/s in either direction.",
+			"", "| Race | Rival finishes | Rival DNFs | Longest rival stall (s) | Recovery episodes |",
+			"|---|---:|---:|---:|---:|"])
+	for r: Dictionary in rows:
+		if not r.has("error"):
+			lines.append("| %s | %d | %d | %.2f | %d |" % [r["id"], r["rival_finishes"], r["rival_dnfs"],
+					r["longest_rival_stall_s"], r["recovery_episodes"]])
 	return "\n".join(lines) + "\n"
 
 

@@ -34,6 +34,7 @@ const RacePlanner := preload("res://scripts/race_planner.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const WalkerIndex := preload("res://scripts/walker_index.gd")
+const CityLife := preload("res://scripts/city_life.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const First10 := preload("res://scripts/first10.gd")
@@ -2161,6 +2162,119 @@ func _check_recovery_player(traffic: Traffic, car: Node3D) -> void:
 	traffic.player_on_road = false
 
 
+## A blocker pins the only road to the finish and a rear car prevents any reverse.
+func _check_recovery_dead_end(traffic: Traffic, car: Node3D, parked_wall: bool) -> void:
+	const EDGE := 2
+	const DT := 1.0 / 60.0
+	var g := traffic.graph
+	var rev := g.e_reverse[EDGE]
+	g.e_reverse[EDGE] = -1
+	var plan := RacePlanner.new(g).plan(0, {}, 20.0)
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), EDGE, 0, 60.0)
+	d.race_accel = 4.0
+	traffic.race_to(d, 0, g.distances_to(0), plan)
+	var rear := traffic.add_car(EDGE, 0, 54.0, 0, Color.WHITE)
+	var player := g.point_at(EDGE, 66.0, d.off)
+	traffic.player_pos = Vector3(player.x, d.pos.y, player.y)
+	traffic.player_yaw = d.yaw
+	traffic.player_vel = Vector3.ZERO
+	traffic.player_on_road = not parked_wall
+	var wall: Traffic.Driver
+	if parked_wall:
+		wall = traffic.add_parked_car(EDGE, 66.0, traffic.player_pos, d.yaw, 0, 0, Color.WHITE)
+	_edge_view(traffic, d.pos)
+	var horn_times: Array[float] = []
+	var listen := func(driver: Traffic.Driver) -> void:
+		if driver == d:
+			horn_times.append(g.clock)
+	traffic.obstruction_horn.connect(listen)
+	var last_action := g.clock
+	var longest_idle := 0.0
+	var safe := true
+	var checked_squeeze := false
+	for frame in 3600:
+		var count := horn_times.size()
+		var before := d.s
+		_edge_tick(traffic, d, DT)
+		if d.v > 0.001 or d.s != before or horn_times.size() != count:
+			last_action = g.clock
+		longest_idle = maxf(longest_idle, g.clock - last_action)
+		safe = safe and traffic._edge_on_screen(d, d.pos) and d.edge == EDGE and not d.in_conn \
+				and d.back == Traffic.BACK_NONE and d.squeeze <= 0.0 and d.s >= before
+		if d.recovery.age >= 30.0:
+			checked_squeeze = true
+			safe = safe and not d.recovery.allow_squeeze(traffic, d, 6.0)
+		if not safe:
+			break
+	var cooldown_ok := true
+	for i in range(1, horn_times.size()):
+		cooldown_ok = cooldown_ok and horn_times[i] - horn_times[i - 1] >= Manners.HORN_COOLDOWN[d.temperament] - 0.001
+	if not safe or not checked_squeeze or not cooldown_ok or longest_idle >= 30.0 \
+			or not plan.shut.has(EDGE) or plan.has_way_from(0, g.e_s1[0]):
+		problems.append("C6b seen dead end: safe %s, squeeze checked %s, cooldown %s, %.1f s without action, %d horns" %
+				[safe, checked_squeeze, cooldown_ok, longest_idle, horn_times.size()])
+	else:
+		print("traffic bodies: C6b seen dead end, %.1f s max without action, %d horns in 60 s" % [longest_idle, horn_times.size()])
+	traffic.obstruction_horn.disconnect(listen)
+	traffic.drop_parked(wall)
+	traffic.remove(rear)
+	traffic.remove(d)
+	g.e_reverse[EDGE] = rev
+	traffic.player_on_road = false
+
+
+func _check_recovery_reverse_clearance(traffic: Traffic, car: Node3D) -> void:
+	var g := traffic.graph
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), 0, 0, 60.0)
+	d.race_accel = 4.0
+	traffic.race_to(d, 2, g.distances_to(2))
+	var target := traffic._reverse_point(d, 1.0)
+	var bike_node := Node3D.new()
+	traffic.add_child(bike_node)
+	var bike := traffic.add_node_driver(bike_node, Vector3(0.6, 1.6, 1.8), 0, 0, 54.0, Traffic.Kind.BIKE)
+	bike.v = 5.0
+	if traffic._lane_moves.reverse_clear(traffic, d, target, 1.0):
+		problems.append("C6b reverse: missed an approaching lane bike")
+	bike_node.queue_free()
+	traffic.remove(bike)
+	var fwd := Vector3(-sin(d.yaw), 0.0, -cos(d.yaw))
+	var life := CityLife.new()
+	life.view = traffic
+	var rider := CityLife.Mover.new()
+	rider.p3 = traffic._reverse_point(d, 6.0)
+	rider.yaw = d.yaw
+	rider.udir = Vector2(fwd.x, fwd.z)
+	rider.v = 5.0
+	life._riders.append(rider)
+	life._publish_riders()
+	if traffic._lane_moves.reverse_clear(traffic, d, target, 1.0):
+		problems.append("C6b reverse: missed an approaching bike in the near-occupant index")
+	life._riders.clear()
+	life._publish_riders()
+	if not traffic._lane_moves.reverse_clear(traffic, d, target, 1.0):
+		problems.append("C6b reverse: a removed bike still occupies the reverse path")
+	life.free()
+	var side := fwd.cross(Vector3.UP)
+	var parked := traffic.add_parked_car(0, d.s - 2.0, d.pos - 2.0 * fwd + 2.6 * side,
+			d.yaw + PI * 0.5, 0, 0, Color.WHITE)
+	if parked != null:
+		traffic.park(parked, parked.edge, parked.s, parked.pos, parked.yaw)
+	if parked == null or traffic._room_behind(d).x <= 0.0 or traffic._lane_moves.reverse_clear(traffic, d, target, 1.0):
+		problems.append("C6b reverse: off-lane parked scene car needs the near-occupant sweep")
+	traffic.drop_parked(parked)
+	traffic.walker_index.add(WalkerIndex.Layer.PAVEMENT, traffic._reverse_point(d, 2.2))
+	if d.recovery._reverse_step(traffic, d, 1.0 / 60.0):
+		problems.append("C6b reverse: moved into a walker behind")
+	traffic.walker_index.clear(WalkerIndex.Layer.PAVEMENT)
+	var limit := g.e_s0[d.edge] + d.length * 0.5
+	traffic.teleport(d, d.edge, d.lane, limit + 0.25)
+	traffic.race_to(d, 2, g.distances_to(2))
+	var moved: bool = d.recovery._reverse_step(traffic, d, 1.0)
+	if not moved or absf(d.s - limit) > 0.001 or d.recovery._reverse_step(traffic, d, 1.0) or d.in_conn:
+		problems.append("C6b reverse: did not stop with its tail at the edge start (s %.3f, bound %.3f)" % [d.s, limit])
+	traffic.remove(d)
+
+
 ## The same obstruction becomes eligible only after the controlling wait clears.
 func _check_recovery_yield(traffic: Traffic, car: Node3D, tram: bool) -> void:
 	var g := traffic.graph
@@ -2248,6 +2362,9 @@ func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 	_check_recovery_yield(traffic, car, true)
 	_check_recovery_yield(traffic, car, false)
 	_check_recovery_player(traffic, car)
+	_check_recovery_dead_end(traffic, car, false)
+	_check_recovery_dead_end(traffic, car, true)
+	_check_recovery_reverse_clearance(traffic, car)
 	traffic.queue_free()
 	await process_frame
 

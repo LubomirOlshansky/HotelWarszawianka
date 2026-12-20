@@ -22,6 +22,8 @@
 #                                        real player car, graph-only JSON and Markdown (default 3 draws)
 #                                        --guard runs the quick checks and a reordered two-worker replay
 #                                        --stock uses the starter hatch without garage upgrades
+#                                        --traffic=empty|low|normal|busy (heavy aliases busy, default low)
+#                                        reports rival finishes, DNFs, longest stall and recovery episodes
 #                                        --out=/tmp/NAME writes outside build/ when desired
 # Exit code: the check's (0 when no mark recorded as a pass fails), 2 for a usage error.
 emulate -L zsh
@@ -33,7 +35,7 @@ matrix=full; name=; write=0; partial=0; jobs=1; rest=(); real=0; real_options=0
 for a in "$@"; do
 	case $a in
 		--real-car) real=1 ;;
-		--cohort=pro|--cohort=avg|--cohort=novice|--catch=on|--catch=off|--runs=<1->|--stock|--guard) rest+=("$a"); real_options=1 ;;
+		--cohort=pro|--cohort=avg|--cohort=novice|--catch=on|--catch=off|--runs=<1->|--stock|--guard|--traffic=empty|--traffic=low|--traffic=normal|--traffic=busy|--traffic=heavy) rest+=("$a"); real_options=1 ;;
 		--quick) matrix=quick ;;
 		--write) write=1 ;;
 		--out=*) name=${a#--out=} ;;
@@ -41,11 +43,11 @@ for a in "$@"; do
 		--only=*|--list) rest+=($a); partial=1 ;;
 		--trace) rest+=($a) ;;
 		--jobs=<->) jobs=${a#--jobs=} ;;
-		*) print -r -- "usage: tools/race_bench.sh [--quick] [--out=NAME] [--against=FILE] [--only=TEXT] [--trace] [--list] [--jobs=N] [--write] [--real-car [--cohort=pro|avg|novice] [--catch=on|off] [--runs=N] [--stock] [--guard]]"; exit 2 ;;
+		*) print -r -- "usage: tools/race_bench.sh [--quick] [--out=NAME] [--against=FILE] [--only=TEXT] [--trace] [--list] [--jobs=N] [--write] [--real-car [--cohort=pro|avg|novice] [--catch=on|off] [--runs=N] [--stock] [--guard] [--traffic=empty|low|normal|busy|heavy]]"; exit 2 ;;
 	esac
 done
 if (( jobs < 1 || (! real && real_options) || (real && write) )); then
-	print -r -- "race_bench: use positive --jobs and use --cohort, --catch, --runs, --stock and --guard only with --real-car, without --write"
+	print -r -- "race_bench: use positive --jobs and use --cohort, --catch, --runs, --stock, --guard and --traffic only with --real-car, without --write"
 	exit 2
 fi
 if (( real )); then
@@ -65,7 +67,7 @@ mkdir -p $out || exit 1
 # do not load and no race runs.
 if [[ ! -f $ROOT/game/.godot/global_script_class_cache.cfg ]]; then
 	print -r -- "race_bench: importing the project first (no game/.godot yet)"
-	$GODOT --headless --path $ROOT/game --import --quit -- --nosave > /dev/null 2>&1
+	$GODOT --headless --path $ROOT/game --import --quit-after 200000 -- --nosave > /dev/null 2>&1
 fi
 
 # Both matrices run headless with a quit backstop. The real-car runner starts its own fixed-FPS draws.

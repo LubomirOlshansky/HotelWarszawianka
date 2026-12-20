@@ -1059,7 +1059,7 @@ class LaneMoves:
 				return false
 		return true
 
-	## A short reverse uses the same off-rail footprints and continuous overlap test.
+	## A short reverse sweeps the lane bikes and off-rail footprints against its step.
 	func reverse_clear(traffic: Traffic, d: Traffic.Driver, target: Vector3, dt: float) -> bool:
 		var axis := Vector2(-sin(d.yaw), -cos(d.yaw))
 		var half := Vector2(d.length, d.size.x) * 0.5 + Vector2(0.5, 0.5)
@@ -1071,6 +1071,16 @@ class LaneMoves:
 			if _overlap_time(rel, motion, axis, player_axis, half,
 					Vector2(Traffic.PLAYER_LONG, Traffic.PLAYER_WIDE) * 0.5, 0.0, 0.0) < INF:
 				return false
+		var lane0 := traffic.graph.e_lane0[d.edge]
+		for lane in traffic.graph.e_lanes[d.edge]:
+			for bike: Traffic.Driver in traffic._lane_cars[lane0 + lane]:
+				if bike == d or bike.kind != Traffic.Kind.BIKE or bike.ghost or absf(bike.pos.y - target.y) > Traffic.BODY_LEVEL_GAP:
+					continue
+				var bike_axis := Vector2(-sin(bike.yaw), -cos(bike.yaw))
+				var rel := Vector2(bike.pos.x - d.pos.x, bike.pos.z - d.pos.z)
+				var motion := bike_axis * (bike.v - bike.back_v) * dt - delta
+				if _overlap_time(rel, motion, axis, bike_axis, half, Vector2(bike.length, bike.size.x) * 0.5, 0.0, 0.0) < INF:
+					return false
 		for i in _near_count:
 			var slot := _near_slots[i]
 			var at := _near_at[slot]

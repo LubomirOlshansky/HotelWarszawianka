@@ -304,6 +304,7 @@ func _new_world(auto: bool, pace := WIN_PACE, night := false, at := HOME, direct
 	_traffic = Traffic.new()
 	root.add_child(_traffic)
 	_traffic.setup(_graph, _map, _cam, {})
+	_ok(_traffic.active_recovery, "normal rival sessions use active recovery")
 	_traffic.set_process(false)
 	_traffic.set_physics_process(false)
 	_traffic.spawning = false

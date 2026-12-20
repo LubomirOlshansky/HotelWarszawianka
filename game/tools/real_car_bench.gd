@@ -159,7 +159,7 @@ func run(spec: Dictionary, trace: bool) -> Dictionary:
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
 	await traffic.setup(graph, _bench._map, camera, {})
-	traffic.density = Settings.TRAFFIC[Settings.DEFAULT_TRAFFIC]
+	traffic.density = Settings.TRAFFIC[int(spec.get("traffic_level", Settings.DEFAULT_TRAFFIC))]
 	traffic._rng.seed = 2026 + draw
 
 	var session := RaceSession.new()
@@ -384,6 +384,11 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 	previous.fill(Vector3.INF)
 	var rival_peaks := PackedFloat32Array()
 	rival_peaks.resize(go.size())
+	var rival_stall_frames := PackedInt32Array()
+	rival_stall_frames.resize(go.size())
+	var rival_episodes := PackedInt32Array()
+	rival_episodes.resize(go.size())
+	var longest_rival_stall := 0
 	var finite := true
 	var max_step := 0.0
 	var phone_t := -1.0
@@ -445,6 +450,10 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 			if r.started and not r.home:
 				var pos: Vector3 = r.d.pos
 				rival_peaks[k] = maxf(rival_peaks[k], r.d.v)
+				rival_stall_frames[k] = rival_stall_frames[k] + 1 if maxf(r.d.v, r.d.back_v) < 0.5 else 0
+				longest_rival_stall = maxi(longest_rival_stall, rival_stall_frames[k])
+				if r.d.recovery != null:
+					rival_episodes[k] = r.d.recovery.episodes
 				live_visible = live_visible or traffic.on_screen(pos, r.d.size.y)
 				finite = finite and pos.is_finite() and is_finite(r.d.v) and is_finite(r.d.yaw)
 				if previous[k].is_finite():
@@ -511,8 +520,10 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 
 	var rival_rows: Array[Dictionary] = []
 	var boost := 1.0
+	var recovery_episodes := 0
 	for k in session.racers.size():
 		var r := session.racers[k]
+		recovery_episodes += rival_episodes[k]
 		boost = maxf(boost, r.effort.boost_hi)
 		var player_ahead := player_t >= 0.0 and (player_t < r.home_t or (player_t == r.home_t and player_first))
 		rival_rows.append({"name": r.name, "time_s": r.home_t if r.home else null,
@@ -527,7 +538,9 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 			"player_driven_m": distance, "player_straight_s": section_frames[0] * DT,
 			"player_corner_s": section_frames[1] * DT, "player_straight_m": section_metres[0],
 			"player_corner_m": section_metres[1], "player_dnf": player_t < 0.0,
-			"rival_dnfs": go.size() - rival_home, "checkpoints_s": Array(checkpoints), "phone_s": phone_t if phone_t >= 0.0 else null,
+			"rival_finishes": rival_home, "rival_dnfs": go.size() - rival_home,
+			"longest_rival_stall_s": longest_rival_stall * DT, "recovery_episodes": recovery_episodes,
+			"checkpoints_s": Array(checkpoints), "phone_s": phone_t if phone_t >= 0.0 else null,
 			"max_boost": boost, "finite": finite, "player_jumps": jumped, "rival_jumps": rival_jumps,
 			"unsticks": car.unsticks, "max_player_step_m": max_step})
 

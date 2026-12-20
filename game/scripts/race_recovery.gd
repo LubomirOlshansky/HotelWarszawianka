@@ -172,8 +172,10 @@ func tick(traffic: Traffic, d: Traffic.Driver, dt: float, desired: float, gap: f
 		d.v = 0.0
 		d.accel_now = 0.0
 		return true
-	if age >= next_retry and d.v < 0.5 and gap <= Traffic.HELD_GAP:
-		_retry(traffic, d, dt, crossing, binding_next)
+	if age >= next_retry and d.v < 0.5 and gap <= Traffic.HELD_GAP and _retry(traffic, d, dt, crossing, binding_next):
+		d.v = 0.0
+		d.accel_now = 0.0
+		return true
 	return d.back == Traffic.BACK_CURVE or d.cut_reversing
 
 
@@ -209,32 +211,73 @@ func _reverse_step(traffic: Traffic, d: Traffic.Driver, dt: float) -> bool:
 
 ## Reuses S5's request, clearance and centre-crossing commit. The pending window
 ## lets cold road rules warm and a competing claim resolve before requesting a route.
-func _retry(traffic: Traffic, d: Traffic.Driver, dt: float, crossing: bool, binding_next: bool) -> void:
+## While a route slice is pending, hold the space the short reverse just made.
+func _retry(traffic: Traffic, d: Traffic.Driver, dt: float, crossing: bool, binding_next: bool) -> bool:
 	if d.move_state != Manners.Move.IDLE or d.move_request >= 0 or d.pass_t > 0.0:
-		return
+		return false
 	var now := traffic.graph.clock
 	if not d.in_conn and not d.on_cut and settled_in_lane(traffic, d):
 		if lane_wait_until == 0.0:
 			lane_wait_until = now + 0.8
 		if now < lane_wait_until and _try_lane(traffic, d):
-			return
-	lane_wait_until = 0.0
-	next_retry = age + RETRY_INTERVAL
+			return false
 	if d.plan == null:
-		return
+		_retry_physical()
+		return false
 	if d.in_conn:
 		if d.on_cut and d.conn.size() == 4:
+			_schedule_retry()
 			traffic._retreat_from_cut(d, dt)
-		else:
-			traffic._curve_back(d, true)
+			return false
+		elif d.next_edge >= 0 and d.conn_end < 0.0:
+			_block(traffic, d, d.next_edge)
+			if not d.plan.step(d.edge, Traffic.PLAN_SLICE):
+				return true
+			if d.plan.has_way_from(d.edge, traffic.graph.e_s1[d.edge]) and traffic._curve_back(d, true):
+				_schedule_retry()
+				return false
+		_retry_physical()
 	elif (crossing or binding_next) and d.next_edge >= 0 and d.plan.block(PackedInt32Array([d.next_edge])):
+		_retry_physical()
 		d.plan_edge = -1
 		d.wrong_edge = -1
 		traffic._way_clear(d)
 		traffic.turned_back.emit(d)
 		traffic._choose_next(d)
 	else:
-		traffic._turn_back(d, false, false, true)
+		_block(traffic, d, d.edge)
+		var g := traffic.graph
+		var rev := g.e_reverse[d.edge]
+		var landing := traffic._back_road(d, rev, false)
+		if landing.x >= 0:
+			if not d.plan.step(landing.x, Traffic.PLAN_SLICE):
+				return true
+			var station := traffic._uturn_landing(d) if landing.x == rev else g.e_s1[landing.x] - 0.1
+			if d.plan.has_way_from(landing.x, station):
+				_schedule_retry()
+				traffic._begin_turn_back(d, landing)
+				return false
+		_retry_physical()
+	return false
+
+
+func _block(traffic: Traffic, d: Traffic.Driver, edge: int) -> void:
+	if d.plan.block(PackedInt32Array([edge])):
+		traffic.turned_back.emit(d)
+
+
+## With nowhere to turn back to, keep the episode and try the physical steps again.
+## The shared horn cooldown and every per-step clearance check still apply.
+func _retry_physical() -> void:
+	_schedule_retry()
+	_honked = false
+	reverse_used = false
+	back_metres = 0.0
+
+
+func _schedule_retry() -> void:
+	lane_wait_until = 0.0
+	next_retry = age + RETRY_INTERVAL
 
 
 func _try_lane(traffic: Traffic, d: Traffic.Driver) -> bool:
