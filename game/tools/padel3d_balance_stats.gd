@@ -57,6 +57,8 @@ var net_samples: int = 0
 var arrival_samples: int = 0
 var estimated_slack: float = 0.0
 var actual_slack: float = 0.0
+var review_misses: bool = false
+var worst_misses: Array[Dictionary] = []
 
 var _flight: Dictionary = {}
 var _window_causes: Array[int] = [-1, -1, -1, -1]
@@ -64,6 +66,7 @@ var _comfortable: int = 0
 var _plan_tick: int = -1
 var _planned_slack: float = 0.0
 var _first_windows: Array[int] = [-1, -1, -1, -1]
+var _window_ticks: int = 0
 var _receiver_ticks: Array[int] = []
 var _point_start: int = -1
 var _settled: bool = false
@@ -86,7 +89,8 @@ func observe(sim: Match, before: Vector3) -> void:
 			position_samples += 1
 	if (sim.serving and (sim.bounces == 0 or sim.touched_net)) or ball_outside_window(sim):
 		return
-	for index: int in range(4):
+	var first: int = 2 - 2 * (sim.last_player / 2)
+	for index: int in range(first, first + 2):
 		if sim._service_receiver >= 0 and index != sim._service_receiver:
 			continue
 		if not sim._return_reachable(index, before, true):
@@ -104,6 +108,7 @@ func observe(sim: Match, before: Vector3) -> void:
 		# Preserve the best window seen for each player. Eligibility outranks recovery and ownership.
 		if _window_causes[index] < 0 or cause == 4 or (_window_causes[index] != 4 and cause < _window_causes[index]):
 			_window_causes[index] = cause
+		_window_ticks += 1
 		if _first_windows[index] < 0 and cause != 2 and cause != 3:
 			_first_windows[index] = sim.tick
 		var lateral: float = absf(sim.ball.position.x - athlete.position.x)
@@ -124,6 +129,10 @@ func plan(sim: Match, choice: int, destination: Vector2) -> void:
 	if _flight.receiver >= 0 and choice != _flight.receiver:
 		_receiver_ticks.append(sim.tick)
 	_flight.receiver = choice
+	if not sim._intent.is_empty():
+		_planned_slack = float(sim._intent.slack)
+		_plan_tick = sim.tick if is_finite(_planned_slack) else -1
+		return
 	# Pair the latest live plan with its forecast contact, when one is available.
 	var eta: int = sim.contact_eta(choice)
 	if eta > 0:
@@ -159,7 +168,7 @@ func take(sim: Match, event: Dictionary) -> void:
 			_flight = {"hitter": event.player, "stroke": event.stroke, "tick": event.tick,
 				"side": -sim.side_of(event.player), "receiver": -1, "floor": -1, "walls": [],
 				"glass": false, "fence": false, "attempt": event.get("attempt", 0),
-				"settled": incoming_settled}
+				"settled": incoming_settled, "swung": false, "called": -1, "seed": sim.seed_value}
 			hits_by_player[event.player] += 1
 			launch_count += 1
 			launch_speed += Vector3(event.velocity).length()
@@ -176,9 +185,14 @@ func take(sim: Match, event: Dictionary) -> void:
 					_flight[event.type] = true
 		&"fault":
 			_reset_flight()
+		&"swing":
+			if not _flight.is_empty():
+				_flight.swung = true
 		&"call":
 			if event.reason == &"let":
 				_reset_flight()
+			elif event.reason == &"receiver" and not _flight.is_empty():
+				_flight.called = event.player
 		&"point":
 			var tally: Vector2i = Bench.point_hits(event)
 			samples.append(tally.x)
@@ -192,7 +206,7 @@ func _finish(event: Dictionary, returned: bool) -> void:
 	if not _flight.is_empty():
 		var wall: bool = _flight.glass or _flight.fence
 		var serve: bool = _flight.stroke == &"serve"
-		var called: bool = _flight.receiver >= 0
+		var called: bool = _flight.called >= 0
 		receiver_changes += _receiver_ticks.size()
 		for tick: int in _receiver_ticks:
 			late_changes += int(int(event.tick) - tick <= 24)
@@ -206,8 +220,9 @@ func _finish(event: Dictionary, returned: bool) -> void:
 			_serve_returns += int(serve)
 			if called:
 				called_flights += 1
-				contradicted_calls += int(event.player != _flight.receiver)
-				emergency_saves += int(event.player != _flight.receiver)
+				if not event.get("emergency", false):
+					contradicted_calls += int(event.player != _flight.called)
+			emergency_saves += int(event.get("emergency", false))
 			var first_window: int = _first_windows[event.player]
 			if _plan_tick >= 0 and first_window >= 0 and event.player == _flight.receiver:
 				arrival_samples += 1
@@ -235,7 +250,7 @@ func _classify(event: Dictionary, any_window: bool) -> void:
 	var won: bool = hitter / 2 == int(event.team)
 	var legal_end: bool = won and (event.reason == &"Double bounce" or
 		(event.reason == &"Out of court" and _flight.floor >= 0))
-	if any_window:
+	if any_window and not _flight.swung:
 		no_swing += 1
 		comfortable_no_swing += int(_comfortable != 0)
 		comfortable_ai_no_swing += int((_comfortable & _ai_mask) != 0)
@@ -245,6 +260,8 @@ func _classify(event: Dictionary, any_window: bool) -> void:
 				no_swing_by_player[index] += 1
 				comfortable_no_swing_by_player[index] += int((_comfortable & (1 << index)) != 0)
 				_count(misses, MISS_REASONS[cause])
+		if review_misses:
+			_keep_miss(event)
 	if legal_end and not any_window:
 		clean_winners[hitter] += 1
 		_count(endings, "clean_winner")
@@ -254,6 +271,8 @@ func _classify(event: Dictionary, any_window: bool) -> void:
 		else:
 			forced_errors[hitter] += 1
 		_count(endings, "unforced_error" if _flight.settled else "forced_error")
+	elif _flight.swung:
+		_count(endings, "missed_swing")
 	elif any_window:
 		_count(endings, "returnable_miss")
 	elif body_player >= 0:
@@ -262,12 +281,27 @@ func _classify(event: Dictionary, any_window: bool) -> void:
 		_count(endings, "other")
 
 
+func _keep_miss(event: Dictionary) -> void:
+	var priority: int = _window_ticks + (1000 if (_comfortable & _ai_mask) != 0 else 0)
+	if worst_misses.size() == 20 and priority <= int(worst_misses.back().priority):
+		return
+	var record: Dictionary = {"seed": _flight.seed, "launch_tick": _flight.tick, "end_tick": event.tick,
+		"reason": event.reason, "stroke": _flight.stroke, "receiver": _flight.receiver, "called": _flight.called,
+		"causes": _window_causes.map(func(cause: int) -> String: return MISS_REASONS[cause] if cause >= 0 else ""),
+		"comfortable_ai": (_comfortable & _ai_mask) != 0, "priority": priority}
+	worst_misses.append(record)
+	worst_misses.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.priority > b.priority)
+	if worst_misses.size() > 20:
+		worst_misses.pop_back()
+
+
 func _reset_flight() -> void:
 	_flight = {}
 	body_player = -1
 	_settled = false
 	_window_causes = [-1, -1, -1, -1]
 	_first_windows = [-1, -1, -1, -1]
+	_window_ticks = 0
 	_comfortable = 0
 	_plan_tick = -1
 	_receiver_ticks.clear()
@@ -311,7 +345,8 @@ func summary() -> Dictionary:
 		"seconds_between_hits": Ball.TICK * _rate(contact_ticks, returns + _serve_returns),
 		"launch_speed_mps": _rate(launch_speed, launch_count), "first_serves": first_serves,
 		"first_serve_returns": first_serve_returns, "mean_point_seconds": Ball.TICK * _rate(point_ticks, samples.size()),
-		"uncached_plans": uncached_plans, "sim_ticks": total_ticks, "sim_usec_per_tick": _rate(sim_usec, total_ticks)}
+		"uncached_plans": uncached_plans, "sim_ticks": total_ticks, "sim_usec_per_tick": _rate(sim_usec, total_ticks),
+		"worst_missed_windows": worst_misses}
 
 
 func _quantile(q: float) -> int:

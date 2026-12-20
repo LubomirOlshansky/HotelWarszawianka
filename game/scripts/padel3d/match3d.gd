@@ -1120,6 +1120,10 @@ func _on_event(e: Dictionary) -> void:
 			_show_score()
 		return
 	match e["type"]:
+		&"swing":
+			var who := int(e["player"])
+			var late_contact: Vector3 = e["position"] - Vector3(0.0, 0.0, 0.14 * sim.side_of(who))
+			_athletes[who].strike(e["stroke"], e["tick"], late_contact)
 		&"hit":
 			var who := int(e["player"])
 			var serve := sim.rally_hits <= 1 and who == sim.score.server()

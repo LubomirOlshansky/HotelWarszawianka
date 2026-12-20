@@ -25,6 +25,7 @@ func _initialize() -> void:
 	_strikes("rallies")
 	_movement_and_rules()
 	_gameplay_correctness()
+	_interception_intent()
 	_service_drop()
 	_point_breaks()
 	_serve_returns()
@@ -45,6 +46,226 @@ func _initialize() -> void:
 func _expect(condition: bool, failure: String) -> void:
 	if not condition:
 		failures.append(failure)
+
+
+func _interception_intent() -> void:
+	var accurate: int = 0
+	for direction: Vector2 in [Vector2.RIGHT, Vector2.DOWN, Vector2(0.8, 0.6)]:
+		for speed: float in [-3.2, -1.6, 0.0, 1.6]:
+			for distance: float in [0.75, 1.8]:
+				var runner := Player.new()
+				runner.position = Vector2(0.0, 4.0)
+				runner.velocity = direction * speed
+				runner.effort = 0.25
+				var goal: Vector2 = runner.position + direction * distance
+				var tolerance: float = 0.10
+				var predicted: float = runner.arrival_time(goal, 1, false, runner.top_speed(0.96),
+					1.0, tolerance) / Ball.TICK
+				var elapsed: int = 0
+				while elapsed < 120 and runner.position.distance_to(goal) > tolerance:
+					runner.move(1, goal, false, 0.96)
+					elapsed += 1
+				accurate += int(absf(predicted - elapsed) <= 4.0)
+	_expect(accurate >= 22, "Arrival estimator: only %d/%d unobstructed runs within four ticks" % [accurate, 24])
+	print("Arrival estimate: %d/24 unobstructed runs within four ticks" % accurate)
+
+	var pair := Match.new()
+	pair.ball.position = Vector3(0.0, 0.92, 5.85)
+	pair.ball.velocity = Vector3(0.0, 0.0, 5.5)
+	pair.players[0].position = Vector2(0.62, 6.52)
+	pair.players[1].position = Vector2(-0.62, 6.52)
+	pair.players[0].recovery_until = 80
+	pair.start_rally(2, 1)
+	pair.tick = 1
+	pair._plan()
+	_expect(pair.receiver == 1, "A recovering receiver displaced a teammate with a legal contact")
+	pair._support_lane = -1.0
+	pair._plan_position.x = -0.01
+	var left: Vector2 = pair._support_target(1)
+	pair._plan_position.x = 0.01
+	_expect(left.distance_to(pair._support_target(1)) < 0.25, "A centre contact flipped the support lane")
+	pair.ball.position = Vector3(0.0, 0.80, 6.0)
+	pair.players[0].position = Vector2(0.60, 6.43)
+	pair.players[1].position = Vector2(-0.60, 6.43)
+	pair._set_intent({"receiver": 0, "slack": -3.0, "feet": pair.players[0].position})
+	_expect(pair._return_reachable(1, pair.ball.position), "A reachable partner could not cover an infeasible receiver")
+	pair._service_receiver = 0
+	_expect(not pair._return_reachable(1, pair.ball.position), "Cover intercepted a designated service return")
+	pair._service_receiver = -1
+	pair.players[0].recovery_until = 0
+	pair.players[0].input({"seq": 1, "shot": &"drive"}, pair.tick)
+	_expect(not pair._return_reachable(1, pair.ball.position), "Cover stole a reachable buffered human shot")
+	var rivals := Match.new(&"quick", 42, 1, [false, false, true, false])
+	rivals.ball.position = pair.ball.position
+	rivals.players[0].position = pair.players[0].position
+	rivals.players[1].position = pair.players[1].position
+	rivals.start_rally(2, 1)
+	rivals._set_intent({"receiver": 0, "slack": -3.0, "feet": rivals.players[0].position})
+	_expect(not rivals._return_reachable(1, rivals.ball.position),
+		"Cover displaced the designated rival with a reachable contact")
+
+	var committed := Match.new()
+	committed.ball.position = Vector3(0.0, 0.92, 4.0)
+	committed.ball.velocity = Vector3(0.0, 1.0, 6.0)
+	committed.players[0].position = Vector2(0.60, 6.7)
+	committed.players[1].position = Vector2(-0.60, 5.0)
+	committed.start_rally(2, 1)
+	committed.tick = 1
+	committed._plan()
+	_expect(committed.receiver == 1, "Commitment fixture needs a quicker alternate receiver")
+	committed._set_intent({"receiver": 0, "feet": committed.players[0].position,
+		"tick": 20, "slack": 8.0, "floors": 1, "glass": -1})
+	committed._plan()
+	_expect(committed.receiver == 0, "Replanning displaced a viable receiver inside its commitment window")
+
+	var incoming: Array[Array] = [
+		[&"sprint", Vector3(0.4, 1.25, 3.9), Vector3(4.0, 0.8, 6.0), Vector2(1.7, 6.3), Vector2.ZERO, 0],
+		[&"reverse", Vector3(1.4, 1.28, 4.2), Vector3(-3.0, 0.8, 5.0), Vector2(0.35, 6.8), Vector2(2.5, 0.0), 0],
+		[&"overhead", Vector3(0.7, 2.16, 4.2), Vector3(0.0, -1.0, 6.0), Vector2(1.13, 5.1), Vector2.ZERO, 0],
+		[&"drop", Vector3(0.5, 0.9, 2.1), Vector3(0.0, -1.0, 4.0), Vector2(1.1, 3.2), Vector2.ZERO, 0],
+		[&"lob", Vector3(0.4, 3.5, 4.4), Vector3(0.0, -0.5, 5.0), Vector2(0.82, 6.9), Vector2.ZERO, 0],
+		[&"recovery", Vector3(0.0, 0.92, 5.85), Vector3(0.0, 0.0, 5.5), Vector2(-0.62, 6.52), Vector2.ZERO, 1],
+	]
+	var rebounds: Array[Array] = [
+		[Vector3(1.25, 0.8, 9.65), Vector3(0.0, 0.0, 7.0), Vector2(1.85, 9.18), 1],
+		[Vector3(4.65, 0.8, 7.8), Vector3(8.0, 0.0, -0.5), Vector2(3.75, 8.21), 1],
+		[Vector3(4.65, 0.8, 9.55), Vector3(7.0, 0.0, 11.0), Vector2(3.86, 9.23), 2],
+	]
+	for direction: float in [-1.0, 1.0]:
+		for flight: Array in incoming:
+			for height: float in [-0.1, 0.1]:
+				_interception_case(flight, direction, height)
+		for flight: Array in rebounds:
+			for height: float in [-0.1, 0.0, 0.1]:
+				_glass_intent_case(flight, direction, height)
+	_glass_planning_edges()
+	_visible_ai_mistake()
+
+
+func _interception_case(flight: Array, direction: float, height: float) -> void:
+	var sim := Match.new(&"quick", 42, 1)
+	var mirror := Vector3(direction, 1.0, 1.0)
+	sim.ball.position = Vector3(flight[1]) * mirror + Vector3(0.0, height, 0.0)
+	sim.ball.velocity = Vector3(flight[2]) * mirror
+	sim.players[0].position = Vector2(-3.85 * direction, 4.0)
+	sim.players[0].movement_assist = 0.0
+	sim.players[1].position = Vector2(flight[3]) * Vector2(direction, 1.0)
+	sim.players[1].velocity = Vector2(flight[4]) * Vector2(direction, 1.0)
+	if flight[0] == &"recovery":
+		sim.players[0].position = Vector2(0.62 * direction, 6.52)
+		sim.players[0].recovery_until = 80
+	sim.start_rally(2, flight[5])
+	if flight[0] in [&"lob", &"drop"]:
+		sim.last_stroke = flight[0]
+	sim.step()
+	_expect(sim.receiver == 1, "%s chose an unavailable receiver" % flight[0])
+	for frame: int in range(120):
+		if sim.phase != &"rally" or sim.last_player == 1:
+			break
+		sim.step()
+	_expect(sim.last_player == 1, "%s did not produce a legal interception" % flight[0])
+
+
+func _glass_intent_case(flight: Array, direction: float, height: float) -> void:
+	var sim := Match.new(&"quick", 42, 1)
+	var mirror := Vector3(direction, 1.0, 1.0)
+	sim.ball.position = Vector3(flight[0]) * mirror + Vector3(0.0, height, 0.0)
+	sim.ball.velocity = Vector3(flight[1]) * mirror
+	sim.players[0].position = Vector2(-direction * 3.85, 4.0)
+	sim.players[0].movement_assist = 0.0
+	sim.players[1].position = Vector2(flight[2]) * Vector2(direction, 1.0)
+	sim.start_rally(2, 1)
+	var branch: Match = sim.copy()
+	var wall_count: int = 0
+	var wall_tick: int = -1
+	var return_tick: int = -1
+	for frame: int in range(60):
+		var events: Array[Dictionary] = sim.step()
+		_expect(events == branch.step(), "A copied glass plan changed the return")
+		if frame == 0:
+			branch = sim.copy()
+		for event: Dictionary in events:
+			if event.type == &"glass":
+				wall_tick = event.tick
+				wall_count += 1
+			elif event.type == &"hit" and event.player == 1:
+				return_tick = event.tick
+		if sim.phase != &"rally" or return_tick >= 0:
+			break
+	_expect(wall_count == int(flight[3]) and return_tick >= wall_tick,
+		"Glass return at %s missed its %d-wall sequence (walls %d, return %d)" %
+			[flight[0], flight[3], wall_count, return_tick])
+
+
+func _glass_planning_edges() -> void:
+	var sim := Match.new(&"quick", 42, 1)
+	sim.ball.position = Vector3(0.0, 0.84, 7.0)
+	sim.ball.velocity = Vector3(0.0, 0.0, 6.0)
+	sim.players[1].position = Vector2(-0.60, 7.43)
+	sim.start_rally(2, 1)
+	sim.tick = 1
+	sim._set_intent({"receiver": 1, "feet": sim.players[1].position, "glass": 12,
+		"tick": 20, "slack": 8.0, "floors": 1, "height": 0.84})
+	_expect(sim._return_reachable(1, sim.ball.position) and not sim._try_return(sim.ball.position),
+		"AI struck an available ball before its planned glass")
+	var human: Match = sim.copy()
+	human.players[0].position = Vector2(0.6, 7.43)
+	human.players[0].input({"seq": 1, "shot": &"drive"}, human.tick)
+	human._set_intent({"receiver": 0, "feet": human.players[0].position, "glass": 12,
+		"tick": 20, "slack": 8.0, "floors": 1, "height": 0.84})
+	_expect(human._try_return(human.ball.position) and human.last_player == 0,
+		"Glass intent delayed a legal human release")
+	var fallback: Match = sim.copy()
+	fallback._set_intent({"receiver": 1, "feet": Vector2(-3.95, 8.5), "glass": 12,
+		"tick": 20, "slack": 8.0, "floors": 1, "height": 0.84})
+	_expect(fallback._try_return(fallback.ball.position), "AI let a legal fallback go when the planned slot became unreachable")
+	sim.tick = 17
+	sim._apply_contact({"type": &"glass", "position": Vector3(4.966, 1.0, 7.8)})
+	var fence: Match = sim.copy()
+	fence._set_intent({"receiver": 1, "feet": sim.players[1].position, "glass": 12,
+		"tick": 20, "slack": 8.0, "floors": 1, "walls": 2, "height": 0.84})
+	_expect(not fence._try_return(fence.ball.position), "Glass alone unlocked a glass-then-fence plan")
+	fence._apply_contact({"type": &"fence", "position": Vector3(4.966, 1.0, 5.8)})
+	_expect(fence._try_return(fence.ball.position), "A legal fence after glass did not unlock the planned window")
+	_expect(sim._try_return(sim.ball.position), "A legal side glass did not unlock the planned contact window")
+
+	var illegal := Match.new()
+	illegal.ball.position = Vector3(4.92, 1.0, 8.3)
+	illegal.ball.velocity = Vector3(10.0, 0.0, 0.0)
+	illegal.start_rally(2)
+	var events: Array[Dictionary] = illegal.step()
+	_expect(_has(events, &"point", &"Glass first") and not _has(events, &"hit"),
+		"A first-wall fault allowed a glass return")
+
+
+func _visible_ai_mistake() -> void:
+	var singles := Match.new(&"training", 42, 2)
+	var moved: Match = singles.copy()
+	moved.players[1].position.x = 90.0
+	_expect(singles._open_target(2, &"drive") == moved._open_target(2, &"drive"),
+		"Shot targeting counted the absent singles defender")
+	var targets: Dictionary = {}
+	var elite := Match.new(&"quick", 42, 2)
+	for draw: int in range(24):
+		targets[elite._open_target(2, &"drive")] = true
+	_expect(targets.size() >= 2 and targets.size() <= 3, "Elite did not vary among its ranked targets")
+	var sim := Match.new(&"quick", 42, 0)
+	sim.ball.position = Vector3(4.10, 0.84, 7.0)
+	sim.players[1].position = Vector2(3.50, 7.43)
+	sim.start_rally(2, 1)
+	sim.receiver = 1
+	sim._service_receiver = 1
+	sim.last_stroke = &"serve"
+	sim._serve_placement = 3.9
+	for draw: int in range(1, 100):
+		sim._ai_read = float(draw) / 100.0
+		if sim._misses_serve(1):
+			break
+	_expect(not sim._try_return(sim.ball.position) and _has(sim._events, &"swing") and not _has(sim._events, &"hit"),
+		"A pressured service misread did not produce a visible missed swing")
+	var event_count: int = sim._events.size()
+	sim._try_return(sim.ball.position)
+	_expect(sim._events.size() == event_count, "A single service misread produced repeated swings")
 
 
 func _trace_json(filename: String) -> Variant:

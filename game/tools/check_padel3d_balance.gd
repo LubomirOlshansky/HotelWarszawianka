@@ -1,5 +1,5 @@
 ## Competitive simulator benchmark. Fast mode plays one scored point per seed.
-## --extended finishes every started match. --gate-comfortable also enforces the post-tuning AI target.
+## --extended finishes every started match and gates the full balance ranges.
 extends SceneTree
 
 const Match := preload("res://scripts/padel3d/match_sim.gd")
@@ -12,6 +12,15 @@ const TICK_CAP: int = 400000
 const CELL_ARG := "--balance-cell="
 const CELL_RESULT := "balance cell "
 const COMFORTABLE_AI_MISS_LIMIT: float = 0.01
+const STEADY_HITS := [Vector2(9.3, 12.6), Vector2(13.9, 18.9), Vector2(15.8, 21.4)]
+const STEADY_MEDIAN := [Vector2(7, 11), Vector2(10, 16), Vector2(12, 18)]
+const STEADY_P90 := [Vector2(16, 24), Vector2(24, 36), Vector2(28, 42)]
+const STEADY_WINS := [Vector2(0.66, 0.82), Vector2(0.57, 0.73), Vector2(0.53, 0.70)]
+const WIDE_SERVES := [Vector2(0.46, 0.66), Vector2(0.75, 0.95), Vector2(0.86, 1.0)]
+const ALL_SERVES := [Vector2(0.73, 0.84), Vector2(0.89, 0.99), Vector2(0.94, 1.0)]
+const NEUTRAL_SERVES := [0.95, 0.97, 0.97]
+const COSTA_BOTS := [4.661, 7.299, 9.735]
+const COSTA_HUMAN_SHARE := [0.635, 0.570, 0.548]
 const SEED_VERSION: int = 1
 const SEEDS: Array[int] = [
 	1304797486, 192787458, 1149745061, 2049454160, 204016648, 622763151, 2146365482, 830877061,
@@ -27,6 +36,13 @@ const SEEDS: Array[int] = [
 	206876953, 237155297, 650019721, 1806761218, 249182252, 380075097, 1700720889, 1005643280,
 	594410189, 646618721, 1002977231, 57515777, 490852117, 925808694, 2123538798, 297916033,
 ]
+## Extend the baseline seed order far enough to reach 1,000 points in eight-point story matches.
+const RESERVE_SEEDS: Array[int] = [
+	741295177, 1560328811, 1442485022, 814324028, 1595812283, 179293493, 1058341728, 101554326,
+	1046084941, 1615312799, 59516610, 1824878736, 1294438655, 1978868649, 2001116996, 1576229674,
+	1090508497, 1430412115, 1309945574, 879768164, 1740759235, 364202141, 179287976, 465924158,
+	671408341, 216364423, 752958346, 1944530616, 764029191, 2085620753, 12573836, 596518866,
+]
 
 var failed: bool = false
 var _result_lock := Mutex.new()
@@ -39,10 +55,10 @@ func _initialize() -> void:
 		if arg.begins_with(CELL_ARG):
 			_run_worker(arg.trim_prefix(CELL_ARG))
 			return
-	var gate_comfortable: bool = "--gate-comfortable" in args
-	var extended: bool = "--extended" in args or gate_comfortable
-	var serves: Array = _serve_grid()
-	_check_replay()
+	var extended: bool = "--extended" in args or "--gate-comfortable" in args
+	var serves: Array = _serve_grid(extended)
+	_check_serve_ranges(serves, extended)
+	_check_replay(extended)
 	if failed:
 		quit(1)
 		return
@@ -60,16 +76,25 @@ func _initialize() -> void:
 	if failed:
 		quit(1)
 		return
-	if gate_comfortable:
+	if extended:
 		for row: Dictionary in matrix:
 			_check_comfortable(row)
+		_check_balance_ranges(matrix)
+	else:
+		var total: Dictionary = {"mode": "quick+story", "level": "all", "policy": "human",
+			"comfortable_ai_no_swing": 0, "comfortable_ai_flights": 0}
+		for row: Dictionary in matrix:
+			if row.policy != "bots":
+				total.comfortable_ai_no_swing += row.comfortable_ai_no_swing
+				total.comfortable_ai_flights += row.comfortable_ai_flights
+		_check_comfortable(total)
 	var assistance: Array[Dictionary] = []
 	for level: int in range(3):
 		for assist: float in [0.0, 0.5, 1.0]:
 			assistance.append(_cell(&"quick", level, "timed", assist, false))
 	var summary: Dictionary = {"schema": 1, "seed_version": SEED_VERSION, "seed_list": SEEDS,
 		"extended": extended, "seconds": (Time.get_ticks_usec() - start) / 1000000.0,
-		"matrix": matrix, "assistance": assistance, "serves_by_aim": serves}
+		"matrix": matrix, "assistance": assistance, "serves_by_aim": serves, "reserve_seeds": RESERVE_SEEDS}
 	print("balance summary ", JSON.stringify(summary))
 	if not failed:
 		print("padel3d balance: OK (%.2f s)" % summary.seconds)
@@ -122,12 +147,13 @@ func _run_subprocess(index: int, matrix: Array[Dictionary]) -> void:
 
 func _cell(mode: StringName, level: int, policy: String, assist: float, extended: bool) -> Dictionary:
 	var stats := Stats.new(policy != "bots")
+	stats.review_misses = extended and policy == "steady"
 	var seeds_used: int = 0
 	var raw_tally := Vector2i.ZERO
 	var raw_points: int = 0
-	var fast_seeds: int = 12 if policy in ["bots", "steady"] else 1
+	var fast_seeds: int = (12 if mode == &"quick" else 6) if policy in ["bots", "steady"] else 1
 	var start: int = Time.get_ticks_usec()
-	for seed_value: int in SEEDS:
+	for seed_value: int in SEEDS + RESERVE_SEEDS:
 		var sim := _new_match(mode, seed_value, level, policy)
 		if not extended and mode == &"story":
 			# Exercise a deciding golden point in the one-point smoke sample.
@@ -192,13 +218,16 @@ func _finite(sim: Match) -> bool:
 	return true
 
 
-func _serve_grid() -> Array:
+func _serve_grid(extended: bool = true) -> Array:
 	var trace: Variant = JSON.parse_string(FileAccess.get_file_as_string(Bench.TRACES + "serves.json"))
 	var levels: Array = [{}, {}, {}]
 	if not trace is Array or trace.size() != 648:
 		_fail("Expected all 648 recorded serves")
 		return levels
 	for row: Dictionary in trace:
+		# Fast CI covers every power, depth and aim on two dispersed trace seeds.
+		if not extended and int(row.seed) not in [1, 4]:
+			continue
 		var trial: Dictionary = Bench.serve_trial(row)
 		if not trial.legal or not trial.ended or trial.floor.is_empty():
 			_fail("An illegal or incomplete recorded serve: level %s, aim %s, seed %s" % [row.d, row.ax, row.seed])
@@ -211,18 +240,21 @@ func _serve_grid() -> Array:
 	return levels
 
 
-func _check_replay() -> void:
+func _check_replay(extended: bool) -> void:
 	for config: Array in [[&"quick", 0, "bots"], [&"story", 2, "timed"]]:
 		var seed_value: int = SEEDS[0]
 		var live := _new_match(config[0], seed_value, config[1], config[2])
 		var hand := Bench.new(config[2], seed_value)
 		var recorded: Array[Dictionary] = []
 		var commands: Array[Dictionary] = []
-		while live.phase != &"over" and live.tick < TICK_CAP:
+		var points: int = 0
+		while live.phase != &"over" and live.tick < TICK_CAP and (extended or points < 3):
 			var input: Dictionary = hand.next(live).duplicate(true)
 			commands.append(input)
-			recorded.append_array(live.step(input))
-		if live.phase != &"over":
+			for event: Dictionary in live.step(input):
+				recorded.append(event)
+				points += int(event.type == &"point")
+		if live.phase != &"over" and (extended or points < 3):
 			_fail("Determinism sample timed out")
 			return
 		var reference_stats: Dictionary = {}
@@ -253,6 +285,10 @@ func _same_state(a: Match, b: Match) -> bool:
 			or a.bounces != b.bounces or a.serving != b.serving or a.receiver != b.receiver \
 			or a.rally_hits != b.rally_hits or a.serve_attempt != b.serve_attempt \
 			or a._plans != b._plans or a._service_command != b._service_command \
+			or a._intent != b._intent or a._human_window_owner != b._human_window_owner \
+			or a._receiver_since != b._receiver_since or a._support_lane != b._support_lane \
+			or a._missed_swing != b._missed_swing or a._serve_placement != b._serve_placement \
+			or a._glass_at != b._glass_at or a._wall_contacts != b._wall_contacts \
 			or a.ball.position != b.ball.position or a.ball.velocity != b.ball.velocity or a.ball.spin != b.ball.spin:
 		return false
 	for index: int in range(4):
@@ -271,6 +307,95 @@ func _check_comfortable(row: Dictionary) -> void:
 	if rate > COMFORTABLE_AI_MISS_LIMIT:
 		_fail("%s/%s/%s: %.2f%% of comfortable AI receiving flights ended without a swing (limit %.1f%%)" %
 			[row.mode, row.level, row.policy, rate * 100.0, COMFORTABLE_AI_MISS_LIMIT * 100.0])
+
+
+func _check_serve_ranges(serves: Array, extended: bool) -> void:
+	if failed:
+		return
+	for level: int in range(LEVELS.size()):
+		var bins: Dictionary = serves[level]
+		var neutral: Dictionary = bins["0.0"]
+		var wide: Dictionary = bins["-0.8"]
+		var inside: Dictionary = bins["0.8"]
+		_range(neutral.returns / float(neutral.trials), Vector2(NEUTRAL_SERVES[level], 1.0),
+			LEVELS[level] + " neutral serve returns")
+		var rate: float = wide.returns / float(wide.trials)
+		if extended:
+			_range(rate, WIDE_SERVES[level], LEVELS[level] + " wide serve returns")
+			_range((neutral.returns + wide.returns + inside.returns) /
+				float(neutral.trials + wide.trials + inside.trials), ALL_SERVES[level],
+				LEVELS[level] + " aggregate serve returns")
+		elif level == 0 and rate >= neutral.returns / float(neutral.trials):
+			_fail("Club must be more vulnerable to wide serves than neutral serves")
+
+
+func _check_balance_ranges(matrix: Array[Dictionary]) -> void:
+	var baseline: Variant = JSON.parse_string(FileAccess.get_file_as_string(Bench.TRACES + "balance_baseline.json"))
+	if not baseline is Dictionary or baseline.matrix.size() != matrix.size():
+		_fail("Missing extended balance baseline")
+		return
+	for mode: int in range(MODES.size()):
+		var prior_hits: float = 0.0
+		var prior_wins: float = 1.0
+		var prior_opponent_errors: float = INF
+		var club_partner_error_rate: float = 0.0
+		for level: int in range(LEVELS.size()):
+			var first: int = (mode * LEVELS.size() + level) * POLICIES.size()
+			var bots: Dictionary = matrix[first]
+			var steady: Dictionary = matrix[first + 1]
+			var who: String = "%s/%s" % [steady.mode, steady.level]
+			var wins: float = _near_win_rate(steady)
+			_range(bots.hits_mean / COSTA_BOTS[level], Vector2(0.80, 1.20), who + " bot mean vs Costa")
+			_range(steady.hits_mean, STEADY_HITS[level], who + " steady mean hits")
+			_range(steady.hits_median, STEADY_MEDIAN[level], who + " steady median")
+			_range(steady.hits_p90, STEADY_P90[level], who + " steady p90")
+			_range(wins, STEADY_WINS[level], who + " steady point wins")
+			if steady.hits_mean <= prior_hits or wins >= prior_wins:
+				_fail(who + " steady rallies must lengthen and near-team wins must fall as difficulty increases")
+			prior_hits = steady.hits_mean
+			prior_wins = wins
+			var before: Dictionary = baseline.matrix[first + 1]
+			_range(steady.glass_share, Vector2(float(before.glass_share) + 0.03, 0.25),
+				who + " steady glass share")
+			var near_hits: float = steady.hits_by_player[0] + steady.hits_by_player[1]
+			var share: float = COSTA_HUMAN_SHARE[level]
+			_range(float(steady.hits_by_player[0]) / maxf(1.0, near_hits),
+				Vector2(share - 0.08, share + 0.08), who + " human share of near-team hits")
+			var previous_changes: float = float(before.late_receiver_changes) / float(before.points)
+			_range(float(steady.late_receiver_changes) / float(steady.points),
+				Vector2(0.0, previous_changes * 0.5), who + " late receiver changes per point")
+			_range(float(steady.contradicted_calls) / maxf(1.0, steady.called_returns),
+				Vector2(0.0, 0.02), who + " contradicted receiver calls")
+			var unforced: Array = steady.unforced_errors
+			var contacts: Array = steady.hits_by_player
+			var opponent_error_rate: float = float(unforced[2] + unforced[3]) / maxf(1.0, contacts[2] + contacts[3])
+			var partner_error_rate: float = float(unforced[1]) / maxf(1.0, contacts[1])
+			if opponent_error_rate >= prior_opponent_errors:
+				_fail(who + " opponent unforced errors per contact must fall as difficulty increases")
+			prior_opponent_errors = opponent_error_rate
+			if level == 0:
+				club_partner_error_rate = partner_error_rate
+			if level > 0:
+				_range(partner_error_rate, Vector2(0.0, club_partner_error_rate + 0.005),
+					who + " partner unforced errors per contact")
+				var casual: Dictionary = matrix[first + 3]
+				var old_casual: Dictionary = baseline.matrix[first + 3]
+				_range(_near_win_rate(casual), Vector2(0.0, _near_win_rate(old_casual)),
+					who + " casual point wins vs baseline")
+		for policy_index: int in [1, 2, 3]:
+			var club: int = mode * LEVELS.size() * POLICIES.size() + policy_index
+			var elite: int = club + 2 * POLICIES.size()
+			_range(_near_win_rate(matrix[club]) - _near_win_rate(matrix[elite]), Vector2(0.08, 1.0),
+				"%s/%s Club–Elite separation" % [MODES[mode], POLICIES[policy_index]])
+
+
+func _near_win_rate(row: Dictionary) -> float:
+	return float(row.point_wins[0]) / maxf(1.0, row.points)
+
+
+func _range(value: float, bounds: Vector2, label: String) -> void:
+	if value < bounds.x - 0.000001 or value > bounds.y + 0.000001:
+		_fail("%s %.3f outside %.3f–%.3f" % [label, value, bounds.x, bounds.y])
 
 
 func _fail(message: String) -> void:

@@ -20,6 +20,63 @@ var releases: Array[Dictionary] = []
 var recovery_until: int = 0
 
 
+func top_speed(scale_factor: float) -> float:
+	return TOP_SPEED * scale_factor * (1.0 - 0.13 * effort)
+
+
+## Project the current stick briefly, then estimate the assisted run from that state.
+func arrival_time(target: Vector2, side: int, human: bool, speed: float, available: float,
+		tolerance: float) -> float:
+	var start: Vector2 = position
+	var motion: Vector2 = velocity
+	var elapsed: float = 0.0
+	if human and stick.length_squared() >= STICK_DEADZONE_SQUARED:
+		elapsed = minf(available, 12.0 * Ball.TICK)
+		var desired: Vector2 = stick * speed
+		var rate: float = BRAKING if desired.dot(motion) < motion.length_squared() else ACCELERATION
+		var transition: float = motion.distance_to(desired) / rate
+		var blend: float = minf(elapsed, transition)
+		var steered: Vector2 = motion.move_toward(desired, rate * blend)
+		start += (motion + steered) * (0.5 * blend) + steered * (elapsed - blend)
+		start = start.clamp(Vector2(-4.74, minf(0.38 * side, 9.4 * side)),
+			Vector2(4.74, maxf(0.38 * side, 9.4 * side)))
+		motion = steered
+		if elapsed >= available:
+			return elapsed if target.distance_to(start) <= tolerance else INF
+	if human:
+		speed *= movement_assist
+	var delta: Vector2 = target - start
+	var length: float = delta.length()
+	if length <= tolerance:
+		return elapsed
+	var direction: Vector2 = delta / length
+	var forward: float = motion.dot(direction)
+	if speed <= 0.001:
+		var coast: float = clampf(available - elapsed, 0.0, motion.length() / BRAKING)
+		var rest: Vector2 = start + motion.normalized() * (motion.length() * coast - 0.5 * BRAKING * coast * coast)
+		return elapsed + coast if target.distance_to(rest) <= tolerance else INF
+	var distance: float = length - tolerance
+	if forward < 0.0:
+		elapsed -= forward / BRAKING
+		distance += forward * forward / (2.0 * BRAKING)
+		forward = 0.0
+	elif forward > speed:
+		var slowing: float = (forward - speed) / BRAKING
+		var closing: float = (forward + speed) * 0.5 * slowing
+		if distance <= closing:
+			return elapsed + (forward - sqrt(forward * forward - 2.0 * BRAKING * distance)) / BRAKING
+		elapsed += slowing
+		distance -= closing
+		forward = speed
+	# Lateral motion must also be redirected before the player can settle in the slot.
+	elapsed += (motion - direction * motion.dot(direction)).length() / (2.0 * BRAKING)
+	var ramp: float = maxf(0.0, speed - forward) / ACCELERATION
+	var ramp_distance: float = (forward + speed) * 0.5 * ramp
+	if distance <= ramp_distance:
+		return elapsed + (sqrt(forward * forward + 2.0 * ACCELERATION * distance) - forward) / ACCELERATION
+	return elapsed + ramp + (distance - ramp_distance) / maxf(speed, forward)
+
+
 ## A new sequence number queues a release. Held controls alone only steer.
 func input(command: Dictionary, tick: int, queue_release: bool = true) -> void:
 	stick = Vector2(command.get("stick_x", stick.x), command.get("stick_z", stick.y)).limit_length()
@@ -58,7 +115,7 @@ func valid_release(tick: int) -> Dictionary:
 ## Use a stopping-distance cap so small target corrections do not overshoot.
 func move(side: int, target: Vector2, human: bool, speed_scale: float = 1.0) -> void:
 	var delta: Vector2 = target - position
-	var speed: float = TOP_SPEED * speed_scale * (1.0 - 0.13 * effort)
+	var speed: float = top_speed(speed_scale)
 	var desired: Vector2 = delta.normalized() * minf(speed,
 		sqrt(2.0 * BRAKING * maxf(0.0, delta.length() - 0.018)))
 	if human:
