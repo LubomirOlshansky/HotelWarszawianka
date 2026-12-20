@@ -92,3 +92,14 @@ Indexed triangles include folded parts. Full-pool totals count one body pass acr
 
 - Capture lineup and driving-distance shots, turntables and closeups of the vans, tow handoff, service vehicles and Centralna’s day-to-N transition. Check the legacy, Calm and colour-safe lamps at night.
 - Measure matched main and shadow submissions and CPU/GPU frame times on target devices. Run renderer-backed `bake_city` when verifying the prebuilt map.
+
+## Batch 3C — Parked Warsaw
+
+- Ordinary map and MDM cars share a 32-triangle mesh with hatch, saloon, estate and crossover outlines. A hash of the bay coordinates in centimetres and the existing map paint index or MDM row seed samples the fleet sheet once. Each tile or placed group keeps one MultiMesh and one surface.
+- Map tiles put the sRGB swatch and the preset in instance colour. MDM puts the same swatch and integer preset in custom data. Both shaders use the same outlines, normals, fixed glass and tyre colours and finish palette. For tagged map meshes, opaque instance alpha selects preset zero. Older untagged sectors retain their original appearance until rebaked.
+- Runtime streaming and `bake_city` build their rows through the same code. The bay order, IDs, transforms, collider faces and soft-car records carry through unchanged. The checks cover the packed alpha round trip, geometry and winding, hard and soft slots, a shove through sector unload and return, MDM on both city indexes, and the authored rank, patrol and tow assets.
+- Headless streaming checked 41 bays across two sectors, with nine presets in the runtime builds and matching bay records and transforms in the two legacy tiles. MDM's 15 place cars cover all four outlines and three finishes.
+
+### Left for Claude
+
+- Run renderer-backed `bake_city` and `check_streaming --only=parked` on the refreshed sectors with Mobile and Compatibility. Compare colour and preset readback and capture residential and MDM parking rows in daylight, snow, tunnel cutaway and occlusion fade. Capture outline turntables, finish closeups and a shove and return. Compare main and shadow draw calls with the parent.

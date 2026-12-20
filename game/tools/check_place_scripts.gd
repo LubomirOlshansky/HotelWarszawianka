@@ -70,10 +70,55 @@ var problems: Array[String] = []
 var notes: Array[String] = []
 ## What a place hands to `ctx["parked"]` (SoftThings.add_parked) in `_mdm_square`.
 var grabbed: Array[Transform3D] = []
+var _mdm_rows: Array = []
 
 
-func _grab_parked(spots: Array[Transform3D], _mesh: Mesh, _material: Material, _paints: Array[Color] = []) -> void:
+func _grab_parked(spots: Array[Transform3D], mesh: Mesh, material: Material, paints: Array[Color], fixture: String) -> void:
 	grabbed.append_array(spots)
+	var soft := SoftThings.new()
+	soft.add_parked(spots, mesh, material, paints)
+	var ids := {}
+	var outlines := {}
+	var finishes := {}
+	var rows := []
+	var mm: MultiMesh
+	if soft.get_child_count() == 1:
+		var group := soft.get_child(0)
+		var body := group.get_child(0) as MultiMeshInstance3D
+		mm = body.multimesh if body != null else null
+	if mm == null or mm.instance_count != spots.size() or paints.size() != spots.size() \
+			or not mm.use_custom_data or mm.use_colors != Models.InstanceBuffers.widen \
+			or mesh.get_surface_count() != 1 or mesh.surface_get_array_index_len(0) != 96:
+		problems.append("mdm_square (%s): expected one parked MultiMesh with 32 triangles and one custom paint per bay" % fixture)
+		soft.free()
+		return
+	var read_slots := not mm.buffer.is_empty()
+	for i in spots.size():
+		var at := spots[i].origin
+		var id := SoftThings.car_id(at.x, at.z)
+		var parked := soft.parked(id)
+		var paint := paints[i]
+		var code := roundi(paint.a)
+		if ids.has(id) or parked == null or parked.slot != i or not parked.bay.is_equal_approx(spots[i]) \
+				or code < 0 or code > 15 or float(code) != paint.a:
+			problems.append("mdm_square (%s): invalid bay, slot or preset for %s" % [fixture, id])
+		if read_slots:
+			var stored := mm.get_instance_custom_data(i)
+			if stored.r8 != paint.r8 or stored.g8 != paint.g8 or stored.b8 != paint.b8 or stored.a != paint.a \
+					or not mm.get_instance_transform(i).is_equal_approx(spots[i]) \
+					or (mm.use_colors and not mm.get_instance_color(i).is_equal_approx(Color.WHITE)):
+				problems.append("mdm_square (%s): slot %d did not retain its transform, paint and preset" % [fixture, i])
+		ids[id] = true
+		outlines[code >> 2] = true
+		finishes[code & 3] = true
+		rows.append([id, Vector2(at.x, at.z), spots[i].basis, paint])
+	if outlines.size() != 4 or finishes.size() < 3:
+		problems.append("mdm_square (%s): expected four outlines and at least three finishes in its parking rows" % fixture)
+	if _mdm_rows.is_empty():
+		_mdm_rows = rows
+	elif rows != _mdm_rows:
+		problems.append("mdm_square: runtime and phone index differ in bay IDs, order, headings or packed looks")
+	soft.free()
 
 
 ## Stands in for places.gd while the defect pass builds each place alone: keeps the poured meshes.
@@ -99,10 +144,10 @@ func _initialize() -> void:
 	var places := Places.new()
 	places.name = "Places"
 	_build_and_count(places, map, ctx)
+	_mdm_square(map, ctx)
 	_phone(data, places.facts)
 	_solo(map, ctx)
 	_defects(map, ctx, MeshProbe.new(data))
-	_mdm_square(map, ctx)
 	_zbawiciela_patrol(map, ctx, "whole map")
 	map.free()
 	places.free()
@@ -298,6 +343,11 @@ func _phone(whole: Dictionary, facts: Dictionary) -> void:
 	print("check_place_scripts: the phone's map (the prebuilt index only, %d keys): %d of %d places differ" % [
 			phone.index_data.size(), short, Places.TABLE.size()])
 	_zbawiciela_patrol(phone, ctx, "prebuilt index")
+	var mdm := _make_mdm(phone, ctx, "prebuilt index")
+	if grabbed.is_empty():
+		problems.append("mdm_square: the phone index produced no bays")
+	mdm[0].free()
+	mdm[1].free()
 	places.free()
 	phone.free()
 
@@ -467,15 +517,9 @@ func _mdm_square(map: Node3D, ctx: Dictionary) -> void:
 			continue
 		baked.append(_car_foot(x, z, yaw))
 		baked_at.append(Vector2(x, z))
-	var c2 := ctx.duplicate()
-	c2["parked"] = Callable(self, "_grab_parked")
-	grabbed.clear()
-	var place := (load("res://scripts/mdm_square.gd") as GDScript).new() as Node3D
-	var col := Collector.new()
-	place.set("map", map)
-	place.set("ctx", c2)
-	place.set("hub", col)
-	place.call("build")
+	var mdm := _make_mdm(map, ctx, "whole map")
+	var place: Node3D = mdm[0]
+	var col: Collector = mdm[1]
 	if grabbed.is_empty():
 		problems.append("mdm_square: handed no parked cars to ctx[\"parked\"] (the check could not see its layout)")
 	var hits := 0
@@ -533,3 +577,16 @@ func _mdm_square(map: Node3D, ctx: Dictionary) -> void:
 	place.free()
 	print("check_place_scripts: mdm_square layout: %d place cars, %d baked cars near, %d conflicts" % [
 			grabbed.size(), baked.size(), hits])
+
+
+func _make_mdm(map: Node3D, ctx: Dictionary, fixture: String) -> Array:
+	var c2 := ctx.duplicate()
+	c2["parked"] = _grab_parked.bind(fixture)
+	grabbed.clear()
+	var place: Node3D = (load("res://scripts/mdm_square.gd") as GDScript).new()
+	var col := Collector.new()
+	place.set("map", map)
+	place.set("ctx", c2)
+	place.set("hub", col)
+	place.call("build")
+	return [place, col]

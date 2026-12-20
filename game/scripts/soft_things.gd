@@ -274,6 +274,7 @@ func add_sector(root: Node3D) -> void:
 
 ## Install a place's parked cars after either city path opens. The same parked faces, metadata
 ## and MultiMesh slots drive the settings toggle, pushes and returns as for the map's parked rows.
+## Pass the full custom colour through, including the ordinary parked preset or the patrol's mode.
 func add_parked(spots: Array[Transform3D], mesh: Mesh, material: Material, paints: Array[Color] = []) -> void:
 	if spots.is_empty():
 		return

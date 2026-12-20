@@ -64,6 +64,7 @@ const Car := preload("res://scripts/car.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Models := preload("res://scripts/models.gd")
 
 ## The stadium's grounds (3,-1: 127 hedges and 35 fences), Marszałkowska and the spawn (-2,0),
 ## Powiśle and the river (0,-1), the Old Town (-2,-3).
@@ -120,6 +121,7 @@ func _initialize() -> void:
 	await _p3_wedged()
 	_p4_chain()
 	_p5_lanes()
+	_parked_mesh()
 	_p6_bay()
 	_p7_settings()
 	var cases_ms := Time.get_ticks_msec() - t0
@@ -374,11 +376,11 @@ func _t8_log() -> void:
 
 # --- step 8a: the parked cars ------------------------------------------------------------------
 
-## A "soft_cars" list of cars [x, z, yaw], all owned by sector s_0_0, no instances drawn.
+## A "soft_cars" list of cars [x, z, yaw, optional slot], all owned by sector s_0_0.
 static func _cars(list: Array) -> Dictionary:
 	var out := PackedFloat64Array()
 	for c: Array in list:
-		out.append_array([float(c[0]), float(c[1]), float(c[2]), 0.0, 1.0, 0.0, 0.0, -1.0])
+		out.append_array([float(c[0]), float(c[1]), float(c[2]), 0.0, 1.0, 0.0, 0.0, float(c[3]) if c.size() > 3 else -1.0])
 	return {"cars": out}
 
 
@@ -597,12 +599,81 @@ func _p5_lanes() -> void:
 	flat.free()
 
 
+func _parked_mesh() -> void:
+	var mesh := Models.parked_mesh()
+	var arrays := mesh.surface_get_arrays(0)
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	_expect(mesh.get_surface_count() == 1 and indices.size() == 96, "parked mesh: 32 indexed triangles in one surface")
+	for i in uv.size():
+		_expect(uv[i].x >= -36.0 and uv[i].x <= -32.0 and colours[i].a == 1.0,
+				"parked mesh: reserved UV tag and opaque vertex colour")
+	for outline in 4:
+		var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX].duplicate()
+		var packed: PackedFloat32Array
+		if outline > 0:
+			packed = arrays[Mesh.ARRAY_CUSTOM0 + outline - 1]
+			_expect(packed.size() == pos.size() * 4, "parked mesh: preset %d morph channel" % outline)
+			if packed.size() != pos.size() * 4:
+				continue
+			for i in pos.size():
+				pos[i] = Vector3(packed[4 * i], packed[4 * i + 1], packed[4 * i + 2])
+		var bounds := AABB(pos[0], Vector3.ZERO)
+		var roof_min := INF
+		var roof_max := -INF
+		for i in pos.size():
+			bounds = bounds.expand(pos[i])
+			if uv[i].x == Models.PARKED_ROOF:
+				roof_min = minf(roof_min, pos[i].z)
+				roof_max = maxf(roof_max, pos[i].z)
+		var profile: Array = Models.PARKED_OUTLINES[outline]
+		_expect(bounds.size.x <= 1.8 and bounds.size.z <= 4.2 and bounds.size.y <= 1.5 and bounds.position.y == 0.0
+				and is_equal_approx(roof_min, profile[0]) and is_equal_approx(roof_max, profile[1]),
+				"parked mesh: preset %d fits the collider, with its roof span and wheels on the ground" % outline)
+		var normal_ok := true
+		for i in range(0, indices.size(), 3):
+			var a := indices[i]
+			var b := indices[i + 1]
+			var c := indices[i + 2]
+			var n := (pos[c] - pos[a]).cross(pos[b] - pos[a])
+			normal_ok = normal_ok and n.length_squared() > 1e-8
+			if outline > 0:
+				normal_ok = normal_ok and n.normalized().dot(_parked_normal(packed[4 * a + 3])) > 0.999
+			else:
+				normal_ok = normal_ok and n.normalized().dot(arrays[Mesh.ARRAY_NORMAL][a]) > 0.999
+		_expect(normal_ok, "parked mesh: preset %d has nondegenerate faces with matching normals" % outline)
+
+
+func _parked_normal(packed: float) -> Vector3:
+	var hi := floorf(packed / 4096.0)
+	var e := Vector2(hi, packed - hi * 4096.0) / 4095.0 * 2.0 - Vector2.ONE
+	var n := Vector3(e.x, e.y, 1.0 - absf(e.x) - absf(e.y))
+	if n.z < 0.0:
+		n.x = (1.0 - absf(e.y)) * (1.0 if e.x >= 0.0 else -1.0)
+		n.y = (1.0 - absf(e.x)) * (1.0 if e.y >= 0.0 else -1.0)
+	return n.normalized()
+
+
 func _p6_bay() -> void:
-	var sec := _setup_cars([[0.0, 0.0, 0.0]], Vector3(6.0, 0, 0.0), PI * 0.5, true)
+	var at := Vector3.ZERO
+	var start := at + Vector3(6.0, 0.0, 0.0)
+	var sec := _setup_cars([[at.x, at.z, 0.0, 0]], start, PI * 0.5, true)
+	var mesh := Models.parked_mesh()
+	var paint := Models.parked_paint(at.x, at.z, 3)
+	paint.a = (255.0 - paint.a) / 255.0
+	var mmi := MultiMeshInstance3D.new()
+	var builder := MapBuilder.new()
+	mmi.multimesh = builder._tile_multimesh(mesh, [Transform3D(Basis.IDENTITY, at)], [paint], [], [0])
+	builder.free()
+	mmi.set_meta(MapBuilder.PARKED_TILE, Vector2i.ZERO)
+	var cached := mmi.multimesh
+	sec.add_child(mmi)
 	_drive_to_hit(Vector3(-10.0, 0, 0), 120)
 	_settle(240)
-	var p := _parked(0.0, 0.0)
+	var p := _parked(at.x, at.z)
 	var rest := p.xf
+	_p6_slot(p, mmi.multimesh, paint)
 	# The sector leaves and comes in again: the car lies where it was left.
 	var meta: Dictionary = sec.get_meta(&"soft_cars")
 	sec.free()
@@ -610,13 +681,18 @@ func _p6_bay() -> void:
 	var again := Node3D.new()
 	again.name = "s_0_0"
 	again.set_meta(&"soft_cars", meta)
+	var reload_mmi := MultiMeshInstance3D.new()
+	reload_mmi.multimesh = cached
+	reload_mmi.set_meta(MapBuilder.PARKED_TILE, Vector2i.ZERO)
+	again.add_child(reload_mmi)
 	root.add_child(again)
 	_soft.add_sector(again)
-	p = _parked(0.0, 0.0)
+	p = _parked(at.x, at.z)
 	_expect(p != null and p.xf.is_equal_approx(rest) and p.state == SoftThings.MOVED, "P6 loaded again: where it was left (%s)" % (p.xf.origin if p != null else Vector3.INF))
 	if p == null:
 		again.free()
 		return
+	_p6_slot(p, reload_mmi.multimesh, paint)
 	# Rule B: within REPAIR_FAR it stays; far and out of view, ten minutes on, it is back in its bay.
 	var where := [Vector3(40, 0, 0)]
 	_soft.focus_at = func() -> Vector3: return where[0]
@@ -629,15 +705,26 @@ func _p6_bay() -> void:
 	_soft.step(1.0)
 	_soft.step(1.0)
 	_expect(p.state == SoftThings.BAY and p.xf.is_equal_approx(p.bay) and _returned.size() == 1, "P6 far, out of view, old: back in its bay")
+	_p6_slot(p, reload_mmi.multimesh, paint)
 	# reset: every car back.
 	_soft.car = _car
-	_car.global_position = Vector3(6.0, 0, 0.0)
+	_car.global_position = start
 	_soft.reset_motion()
 	_drive_to_hit(Vector3(-10.0, 0, 0), 120)
 	_expect(p.state != SoftThings.BAY, "P6 pushed again")
 	_soft.reset()
 	_expect(p.state == SoftThings.BAY and _soft.off_bay_count() == 0, "P6 reset puts it back in its bay")
+	_p6_slot(p, reload_mmi.multimesh, paint)
 	again.free()
+
+
+func _p6_slot(p: SoftThings.Parked, mm: MultiMesh, paint: Color) -> void:
+	_expect(p.mm == mm and p.slot == 0 and mm.use_colors and not mm.use_custom_data,
+			"P6 shove, reload and return use the same colour slot")
+	if not mm.buffer.is_empty():
+		var stored := mm.get_instance_color(p.slot)
+		_expect(stored.r8 == paint.r8 and stored.g8 == paint.g8 and stored.b8 == paint.b8 and stored.a8 == paint.a8
+				and mm.get_instance_transform(p.slot).is_equal_approx(p.xf), "P6 the moving slot keeps its paint and packed preset")
 
 
 func _p7_settings() -> void:

@@ -36,13 +36,14 @@ const BUILDER_ONLY := ["site_parts", "kerbs", "medians", "islands", "shore", "fi
 ## CITY_INPUTS is the same list, in the same order (check_map_data.py --inputs checks both).
 const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lots.json", "map/lights.bin", "map/water.bin",
 		"scripts/map_builder.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd", "scripts/landmarks.gd",
-		"scripts/sector_proxies.gd", "scripts/models.gd", "scripts/pixel_font.gd", "scripts/index_pack.gd",
+		"scripts/sector_proxies.gd", "scripts/models.gd", "scripts/fleet_looks.gd", "scripts/pixel_font.gd", "scripts/index_pack.gd",
 		"scripts/city_maps.gd", "tools/bake_city.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
 		"scripts/city_barriers.gd", "scripts/facade_kit.gd", "scripts/panel_rule.gd", "scripts/house_types.gd",
 		"data/house_types.json",
 		# 2026-12-01: the scripts the bake reaches that the list missed, and the data files they
 		# read (tools/check_map_data.py --inputs fails when another one is missing).
 		"scripts/edge_roadworks.gd", "scripts/first_scene.gd", "scripts/fountain_jets.gd", "scripts/gpu_quirks.gd", "scripts/instance_buffers.gd",
+		"scripts/access.gd", "scripts/gamepad.gd", "scripts/haptics.gd",
 		"scripts/lang.gd", "scripts/load_yield.gd", "scripts/map_edge.gd", "scripts/night_look.gd",
 		"scripts/old_town_roofs.gd", "scripts/osm_roofs.gd", "scripts/place.gd", "scripts/powisle_houses.gd",
 		"scripts/props.gd", "scripts/rail_cut.gd", "scripts/rail_yard.gd", "scripts/ratusz_hub.gd",

@@ -21,6 +21,7 @@ extends RefCounted
 
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Access := preload("res://scripts/access.gd")
 
 const PAINT := 0.0
@@ -60,8 +61,7 @@ const WELL := Color("#121214")
 const HUB := Color("#8c8f94")
 const GRILLE := Color("#26282b")
 const PLATE := Color("#eceae2")
-## The parked cars' glass (map_builder.gd's old mesh; foliage.gdshader repaints red parked
-## cars of an old bake by it, so the parked mesh keeps exactly this colour).
+## Fixed glass used by both parked shaders (parked.gdshaderinc).
 const PARKED_GLASS := Color("#5b6573")
 
 ## Loop 2c: traffic.gd's kinds (CAR, TAXI, VAN, BUS: one MultiMesh each) and the shapes each
@@ -120,9 +120,6 @@ const TRAFFIC := [
 		{"name": "fire engine", "share": 0.0, "size": Vector3(2.5, 3.4, 8.4), "paint": ["#ffffff"]},
 	],
 ]
-## Loop 2c: the parked cars' paints (map_builder.gd picks one by the bake's index): traffic's
-## old palette, the red one already slate as in traffic (the look loop).
-const PARKED_PAINT := ["#e9e9e6", "#b8bcc0", "#6f7378", "#2b2c2f", "#2f4566", "#6a7487", "#24324a", "#cdbb9a", "#4c6650", "#f2f2ee"]
 ## Loop 2c, for loop 3g: the police car's and the city guards' paint (police.md section 9).
 const POLICE_WHITE := Color("#f2f2ee")
 ## The patrol car's and van's silver paint (the real radiowozy are silver, not white).
@@ -641,7 +638,7 @@ static func _glow_vertex(st: SurfaceTool, p: Vector3, c: Color) -> void:
 ## Loop 2c: one mesh holding up to four shapes with the same parts (the first is the mesh's
 ## own; the others go in CUSTOM0..2 as position and packed normal, see actor.gdshader). A
 ## shape's triangles keep the winding of the first shape in which they have an area.
-static func family(shapes: Array) -> ArrayMesh:
+static func family(shapes: Array, part_offset := MORPH) -> ArrayMesh:
 	var base: Shape = shapes[0]
 	var count := base.pos.size()
 	var chans: Array[Shape] = []
@@ -673,7 +670,7 @@ static func family(shapes: Array) -> ArrayMesh:
 			var o0 := t * 3 + (k if base.flip[t] == canon or k == 0 else 3 - k)
 			st.set_color(base.col[o0])
 			st.set_normal(base.nrm[o0])
-			st.set_uv(Vector2(base.uv[o0].x + MORPH, base.uv[o0].y))
+			st.set_uv(Vector2(base.uv[o0].x + part_offset, base.uv[o0].y))
 			st.add_vertex(base.pos[o0])
 	st.index()
 	return st.commit()
@@ -2038,59 +2035,68 @@ static func _side_text(s: Shape, rects: Array[Rect2i], width: int, W: float, zc:
 			s.side_rect(x, sgn, yt - r.size.y * ROW_HEIGHT, yt, minf(za, zb), maxf(za, zb), f)
 
 
-## Loop 2c: the parked cars' mesh (map_builder.gd, and main.gd for a city.scn baked before
-## it): a small saloon in the new shape with few triangles (hundreds are in view; ~40 each,
-## today's was 24). Plain vertex colours (foliage.gdshader multiplies them by the instance's
-## paint): a white body, PARKED_GLASS glass, dark wheels.
+## The ordinary parked car is one surface with four outlines inside the existing collider.
+## UV.x identifies the paint roles in parked.gdshaderinc. Older meshes have no parked tags.
+const PARKED_BODY := -32.0
+const PARKED_ROOF := -33.0
+const PARKED_WINDOW := -34.0
+const PARKED_WHEEL := -35.0
+const PARKED_BUMPER := -36.0
+# Roof front Z, roof rear Z, rear glass foot Z, shoulders Y, roof Y.
+const PARKED_OUTLINES := [
+	[-0.20, 1.30, 1.72, 0.91, 1.40],
+	[-0.18, 0.56, 1.18, 0.89, 1.37],
+	[-0.32, 1.72, 1.88, 0.92, 1.44],
+	[-0.44, 0.80, 1.75, 1.00, 1.50],
+]
+# Project each traffic chassis's three cabin banks to hatch, saloon, estate or crossover.
+const PARKED_PROJECTION := [[0, 0, 3], [1, 1, 1], [2, 2, 1], [3, 3, 2]]
+
+
+## RGB is the fleet swatch in sRGB. Alpha is 4 * outline + finish, as used by placed cars.
+## Use the original bay coordinates and seed, so reordering, streaming and shoves keep the look.
+static func parked_paint(x: float, z: float, seed: int) -> Color:
+	var mixed := (roundi(x * 100.0) * 73856093 ^ roundi(z * 100.0) * 19349663 ^ seed * 83492791 ^ 0x9e3779b9) & 0xffffffff
+	for _pass in 2:
+		mixed = ((mixed ^ (mixed >> 16)) * 0x45d9f3b) & 0xffffffff
+	mixed ^= mixed >> 16
+	var roll := mixed % (100 * FleetLooks.TABLE_SIZE)
+	var chassis := FleetLooks.body_shape(TRAFFIC[0], (float(roll) + 0.5) / (100.0 * FleetLooks.TABLE_SIZE))
+	var look := FleetLooks.sample(chassis, roll)
+	var outline: int = PARKED_PROJECTION[chassis][look >> 7]
+	return Color(FleetLooks.SWATCHES[look & 31], float(4 * outline + ((look >> 5) & 3)))
+
+
 static func parked_mesh() -> ArrayMesh:
-	return _parked_saloon(FIXED)
+	var shapes: Array[Shape] = []
+	for profile: Array in PARKED_OUTLINES:
+		shapes.append(_parked_saloon(profile))
+	var mesh := family(shapes, 0.0)
+	# The renderer culls using the base mesh, so cover the taller alternate outlines too.
+	mesh.custom_aabb = AABB(Vector3(-0.9, 0.0, -2.1), Vector3(1.8, 1.5, 4.2))
+	return mesh
 
 
-## Same parked saloon with PAINT on the body so `Models.material()` tints each instance from
-## `INSTANCE_CUSTOM.rgb` (used by place scripts via `SoftThings.add_parked`).
-static func parked_painted_mesh() -> ArrayMesh:
-	return _parked_saloon(PAINT)
-
-
-static func _parked_saloon(body_mode: float) -> ArrayMesh:
+static func _parked_saloon(profile: Array) -> Shape:
 	var s := Shape.new()
-	var body := fin(Color.WHITE, body_mode)
-	var glass := fin(PARKED_GLASS)
-	var lower := PackedVector2Array([Vector2(-2.08, 0.3), Vector2(-2.1, 0.6), Vector2(-1.94, 0.8),
-			Vector2(-0.82, 0.93), Vector2(1.42, 0.96), Vector2(2.04, 0.92), Vector2(2.1, 0.32)])
-	var lw := PackedFloat32Array([0.87, 0.87, 0.87, 0.87, 0.87, 0.87, 0.87])
-	s.loft(lower, lw, [body, body, body, body, body, body, null], body)
-	var house := PackedVector2Array([Vector2(-0.82, 0.93), Vector2(-0.12, 1.4), Vector2(1.18, 1.41), Vector2(1.42, 0.96)])
+	var body := fin(Color.WHITE, PARKED_BODY)
+	var bumper := fin(Color.WHITE, PARKED_BUMPER)
+	var glass := fin(PARKED_GLASS, PARKED_WINDOW)
+	var deck: float = profile[3]
+	var roof: float = profile[4]
+	# Four exposed bands and two three-triangle sides. The canopy sits on the level deck.
+	var lower := PackedVector2Array([Vector2(-2.1, 0.28), Vector2(-2.05, 0.70),
+			Vector2(-0.85, deck), Vector2(2.04, deck), Vector2(2.1, 0.28)])
+	var lw := PackedFloat32Array([0.84, 0.84, 0.87, 0.87, 0.84])
+	s.loft(lower, lw, [bumper, body, body, bumper, null], body)
+	var house := PackedVector2Array([Vector2(-0.85, deck), Vector2(profile[0], roof),
+			Vector2(profile[1], roof), Vector2(profile[2], deck)])
 	var hw := PackedFloat32Array([0.83, 0.68, 0.68, 0.83])
-	s.loft(house, hw, [glass, body, glass, null], glass)
+	s.loft(house, hw, [glass, fin(Color.WHITE, PARKED_ROOF), glass, null], glass)
 	for z: float in [-1.35, 1.3]:
 		for sgn: float in [-1.0, 1.0]:
-			s.side_rect(sgn * 0.885, sgn, 0.0, 0.42, z - 0.32, z + 0.32, fin(TYRE))
-	return s.mesh()
-
-
-## Loop 2c: gives a prebuilt city's parked cars (city.scn, baked before loop 2c) this mesh:
-## they all share one mesh resource, so its surface is replaced in place. Parked cars are
-## the MultiMeshes drawn with the foliage material at sway 0.
-static func renew_parked(nodes: Array[Node]) -> bool:
-	for n in nodes:
-		var mmi := n as MultiMeshInstance3D
-		if mmi == null or mmi.multimesh == null or not mmi.material_override is ShaderMaterial:
-			continue
-		var mat := mmi.material_override as ShaderMaterial
-		if mat.shader == null or not mat.shader.resource_path.ends_with("foliage.gdshader"):
-			continue
-		var sway: Variant = mat.get_shader_parameter("sway")
-		if sway == null or float(sway) != 0.0:
-			continue
-		var old := mmi.multimesh.mesh as ArrayMesh
-		if old == null:
-			continue
-		var fresh := parked_mesh()
-		old.clear_surfaces()
-		old.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, fresh.surface_get_arrays(0))
-		return true
-	return false
+			s.side_rect(sgn * 0.885, sgn, 0.0, 0.42, z - 0.32, z + 0.32, fin(TYRE, PARKED_WHEEL))
+	return s
 
 
 ## Loop 2c: the player's hatchback (car.gd): [body, head lamps, tail lamps] (three draw

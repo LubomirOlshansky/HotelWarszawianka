@@ -31,6 +31,7 @@ shader_type spatial;
 
 #include "res://shaders/common.gdshaderinc"
 #include "res://shaders/night.gdshaderinc"
+#include "res://shaders/parked.gdshaderinc"
 
 global uniform float rain;
 global uniform float snow_cover;
@@ -56,23 +57,19 @@ varying vec3 world_n;
 
 const vec3 TROUSERS[4] = vec3[](vec3(0.18, 0.22, 0.33), vec3(0.12, 0.12, 0.13), vec3(0.42, 0.40, 0.37), vec3(0.55, 0.45, 0.32));
 
-// A unit normal packed by models.gd _pack_normal(): octahedral, 12 bits a coordinate.
-vec3 unpack_normal(float f) {
-	float hi = floor(f / 4096.0);
-	vec2 e = vec2(hi, f - hi * 4096.0) / 4095.0 * 2.0 - 1.0;
-	vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y));
-	if (n.z < 0.0) {
-		n.xy = (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
-	}
-	return normalize(n);
-}
-
 void vertex() {
 	float code = UV.x;
 	float siren_mode = 0.0;
 	int shape = 0;
 	bool road_lights_off = false;
-	if (code > 15.5) {
+	bool parked = parked_part(code);
+	vec3 parked_paint = vec3(0.0);
+	if (parked) {
+		int preset = int(clamp(round(INSTANCE_CUSTOM.a), 0.0, 15.0));
+		parked_shape(VERTEX, NORMAL, preset, CUSTOM0, CUSTOM1, CUSTOM2);
+		parked_paint = parked_color(code, VERTEX.y, preset, INSTANCE_CUSTOM.rgb);
+		code = 1.0;
+	} else if (code > 15.5) {
 		code -= 16.0;
 		// A lifted car stores -1 minus the usual shape and mode (traffic.gd).
 		road_lights_off = INSTANCE_CUSTOM.a < 0.0;
@@ -85,7 +82,7 @@ void vertex() {
 			NORMAL = unpack_normal(m.w);
 		}
 	}
-	vec3 c = srgb_to_linear(COLOR.rgb);
+	vec3 c = srgb_to_linear(parked ? parked_paint : COLOR.rgb);
 	int part = int(code + 0.5);
 	vec3 paint = INSTANCE_CUSTOM.rgb;
 	// Only CAR PAINT/FIXED faces use these negative tags: four roles per cabin group.
@@ -176,7 +173,7 @@ void vertex() {
 	fixed_part = 0.0;
 	if (snow_cover > 0.001) {
 		// winter only: summer pays no vertex work for the shrubs' dulling (audit 2026-12-17)
-		fixed_part = float(part == 1 && shape == 0);
+		fixed_part = float(part == 1 && shape == 0 && (!parked || UV.x == -34.0 || UV.x == -35.0));
 	}
 	// A pedestrian's alpha of 2 or more (trains.gd STAND_A): one waiting on a platform, standing still.
 	if (walk > 0.0 && abs(UV.y) > 0.5 && INSTANCE_CUSTOM.a < 2.0) {

@@ -14222,8 +14222,6 @@ func _conifer_mesh() -> ArrayMesh:
 	return st.commit()
 
 
-## The parked cars' paints, picked by the bake's index (loop 2c: models.gd, the red one slate).
-const CAR_PAINT := Models.PARKED_PAINT
 ## A parked car's collider: the four sides of a 1.8 x 4.2 m box, 1.5 m high, round its spot.
 const PARKED_FOOT: Array[Vector3] = [Vector3(-0.9, 0, -2.1), Vector3(0.9, 0, -2.1), Vector3(0.9, 0, 2.1), Vector3(-0.9, 0, 2.1)]
 const PARKED_HIGH := 1.5
@@ -14554,8 +14552,7 @@ func _build_street_furniture() -> void:
 	for mmi in _tree_multimesh(_shared["signal"], metal, spots, none):
 		mmi.add_to_group(SMALL_CASTERS, true)
 
-	# Parked cars: white body and dark glass, tinted per car by the instance colour (loop 2c:
-	# the shape is models.gd's parked_mesh(), a small saloon like the traffic's).
+	# Parked cars: one mesh per tile, with sRGB paint and a preset packed into colour alpha.
 	spots = []
 	var paints: Array[Color] = []
 	var authored := {}
@@ -14570,7 +14567,9 @@ func _build_street_furniture() -> void:
 		if _parked_blocked(x, z) or (not authored.has(at) and not HouseTypes.keeps_parked(at)):
 			continue  # a landmark's clear spot, or a zone that parks thinner (house types)
 		spots.append(Transform3D(Basis(Vector3.UP, float(list[i + 2])), Vector3(x, terrain_height(x, z), z)))
-		paints.append(Color(CAR_PAINT[int(list[i + 3]) % CAR_PAINT.size()]))
+		var paint := Models.parked_paint(x, z, int(list[i + 3]))
+		paint.a = (255.0 - paint.a) / 255.0
+		paints.append(paint)
 	for mmi in _tree_multimesh(_shared["parked"], _shared["car_paint"], spots, paints, [], null, PARKED_TILE):
 		mmi.add_to_group(SMALL_CASTERS, true)
 	# Parked cars are obstacles too: their colliders filed as ever (`Solid_parked`), so with the soft
