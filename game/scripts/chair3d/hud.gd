@@ -179,12 +179,11 @@ func _warning_active(race: RefCounted) -> bool:
 func _draw_warning_icon() -> void:
 	if view.race == null or view.phase != view.Phase.RACE or not _warning_active(view.race) or view.race.player().finish > 0.0:
 		return
-	var scale_factor := maxf(1.0, _k)
+	var pt: float = layout.pt
 	var center := size * Vector2(.5, .39)
-	var badge := Rect2(center - Vector2(35.0, 17.0) * scale_factor, Vector2(70.0, 34.0) * scale_factor)
-	draw_rect(badge, INK)
-	draw_string(_bold, badge.position + Vector2(0.0, 26.0) * scale_factor, _warning["symbol"],
-			HORIZONTAL_ALIGNMENT_CENTER, badge.size.x, roundi(28.0 * scale_factor), GOLD)
+	var badge := Layout.snap(Rect2(center - Vector2(35.0, 17.0) * pt, Vector2(70.0, 34.0) * pt))
+	layout.panel(self, badge, UiKit.CARD, UiKit.R_SMALL)
+	layout.label(self, badge, str(_warning["symbol"]), UiKit.T_SPEED, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _now() -> float:

@@ -36,7 +36,6 @@ const Access := preload("res://scripts/access.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Race := preload("res://scripts/chair3d/race.gd")
 const Hud := preload("res://scripts/chair3d/hud.gd")
-const Race := preload("res://scripts/chair3d/race.gd")
 const Clock := preload("res://scripts/chair3d/clock.gd")
 const Replay := preload("res://scripts/chair3d/replay.gd")
 const Words := preload("res://scripts/chair3d/words.gd")
@@ -454,7 +453,7 @@ func _hud_item_feedback(floor: Floor) -> void:
 	me.target = 9
 	me.file_seat = 2
 	me.lock = 1.0
-	if floor.hud.status_note(race, me) != Words.w("note_hr_file") % Hud.PEOPLE[9][0]:
+	if floor.hud.status_note(race, me) != Words.w("note_hr_file") % str(Words.employee(9)["name"]):
 		_fails.append("HR target ID 9 in slot 2 is not named")
 	me.target = 8
 	if floor.hud.status_note(race, me) != Words.w("note_hr_file") % Words.w("note_pending"):
