@@ -114,6 +114,15 @@ extends SceneTree
 ## spots drive along and across the median; all fail on the old map (a sweep of 120 lines along
 ## and across it: 47 failed before, none on the median after).
 ##
+## F's recording of build 21 (2026-12-20): near Plac Zamkowy the car drove into a house and sat in it.
+## The three houses at (-740, -1385..-1405) stand over the W-Z tunnel, 10 m down there; the bake opened
+## (made not solid) every wall that crossed a tunnel lane in plan, whatever the depth, and
+## map_builder.gd tests a wall's middle only, so each long wall crossing a lane was open whole.
+## Fixed: a tunnel opens walls only within MOUTH of the ground (tools/bake_structures.py
+## `_tube_near_surface`). The three lines drive at the houses' east walls from the square; the 12th field
+## is a keep-out box the car must never enter (two of the three fail on the old map). The tunnel's own lanes
+## stay clear: the PT-45 spots above run the very same stretch.
+##
 ## Prints one line per spot and `check_stuck_spots: OK`, or the failures and exit 1. ~10 s on the Mac.
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/check_stuck_spots.gd [-- --prebuilt --verbose]
 
@@ -126,6 +135,8 @@ const INDEX_SCENE := "res://map/index.res"
 ## [x, z, compass heading, start speed m/s, seconds, the share of the start speed kept at the end, what,
 ## optional: the compass heading the stick points to (point-to-steer, held; null for none),
 ## optional: true to start on a tunnel's floor,
+## optional (12th): a box [x0, z0, x1, z1] the car must never enter (a house's inside: a wall is to stop it;
+## fields 10 and 11 are then inert, 9999 and -9999),
 ## optional: a level the car must stay under the whole run (a keep-out spot: a wall is to turn it
 ## back, so stalling there is no fault; it fails only by climbing past the level)].
 const SPOTS := [
@@ -234,6 +245,11 @@ const SPOTS := [
 	[-1646.2, -1185.3, 331.0, 6.0, 3.0, 0.0, "Kino Muranów, into the south side flight's foot", 331.0, false, 9.9, 8.6],
 	[-1678.0, -1244.3, 331.0, 8.0, 2.2, 0.0, "Kino Muranów, along the north wing's arcade front", 331.0, false, 9.6, 8.5],
 	[-1639.5, -1174.2, 151.0, 8.0, 2.2, 0.0, "Kino Muranów, along the south wing's arcade front", 151.0, false, 10.3, 8.65],
+	# The houses over the W-Z tunnel by Plac Zamkowy (F's recording, 2026-12-20): from the square west into
+	# each house's east wall. Fields 10 and 11 are inert; the 12th is the house's inside, shrunk 1.5 m.
+	[-724.0, -1404.0, 270.0, 8.0, 3.0, 0.0, "Houses by Plac Zamkowy, west into the south house's east wall", null, false, 9999.0, -9999.0, [-745.0, -1408.0, -735.0, -1400.0]],
+	[-724.0, -1395.0, 270.0, 8.0, 3.0, 0.0, "Houses by Plac Zamkowy, west into the middle house's east wall", null, false, 9999.0, -9999.0, [-746.0, -1399.0, -735.0, -1392.0]],
+	[-724.0, -1386.0, 270.0, 8.0, 3.0, 0.0, "Houses by Plac Zamkowy, west into the north house's east wall", null, false, 9999.0, -9999.0, [-747.0, -1391.0, -735.0, -1382.0]],
 ]
 ## PT-41: [x, z, the level a car drives at there, what]: drive_height must give it within SEAM_TOL m.
 const SEAMS := [
@@ -262,6 +278,7 @@ var _peak := -1e9
 var _low := 1e9
 var _v0 := 0.0
 var _failures := 0
+var _inside := false
 
 
 func _initialize() -> void:
@@ -336,6 +353,7 @@ func _next() -> bool:
 	_worst = 0.0
 	_peak = -1e9
 	_low = 1e9
+	_inside = false
 	return true
 
 
@@ -352,6 +370,10 @@ func _physics_process(dt: float) -> bool:
 	_worst = maxf(_worst, _stalled)
 	_peak = maxf(_peak, car.global_position.y)
 	_low = minf(_low, car.global_position.y)
+	if s.size() > 11:
+		var bx: Array = s[11]
+		var cp := car.global_position
+		_inside = _inside or (cp.x > float(bx[0]) and cp.x < float(bx[2]) and cp.z > float(bx[1]) and cp.z < float(bx[3]))
 	if verbose and _t % 15 == 0:
 		print("   t=%.2f at %.1f, %.1f  y %.1f  %.1f m/s%s" % [_t * dt, car.global_position.x, car.global_position.z, car.global_position.y, v,
 				"  touching" if car.get_slide_collision_count() > 0 else ""])
@@ -363,6 +385,8 @@ func _physics_process(dt: float) -> bool:
 			why.append("climbed to %.1f m, past the keep-out level %.1f" % [_peak, float(s[9])])
 	elif _worst > STALL_TIME:
 		why.append("stalled under %.0f m/s for %.1f s" % [STALL, _worst])
+	if s.size() > 11 and _inside:
+		why.append("drove into the house (inside its box)")
 	if s.size() > 10 and _low < float(s[10]):
 		why.append("fell to %.1f m, under the floor %.1f (an open edge or a missing wall)" % [_low, float(s[10])])
 	if s.size() <= 9 and int(car.unsticks) > 0:
