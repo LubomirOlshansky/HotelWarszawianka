@@ -83,6 +83,7 @@ const Solidity := preload("res://scripts/solidity.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 
 ## The cell hash's cell (m).
 const CELL := 8.0
@@ -286,8 +287,12 @@ func add_parked(spots: Array[Transform3D], mesh: Mesh, material: Material, paint
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = not paints.is_empty()
+	if mm.use_custom_data:
+		InstanceBuffers.prepare(mm)
 	mm.mesh = mesh
 	mm.instance_count = spots.size()
+	if mm.use_custom_data:
+		InstanceBuffers.whiten(mm)
 	var rows := PackedFloat64Array()
 	for i in spots.size():
 		var at := spots[i]

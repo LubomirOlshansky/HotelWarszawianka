@@ -17,7 +17,6 @@ extends SceneTree
 ## Prints "check_traffic_bodies: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_traffic_bodies.gd [-- --verbose]
 
-const DevHarness := preload("res://scripts/dev_harness.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Trams := preload("res://scripts/trams.gd")
@@ -266,11 +265,23 @@ func _check_raw_family(label: String, shapes: Array, rich: bool) -> void:
 				["van checks", Models.FIXED, Color("#1a45bd"), 0.0, 48 if i == 3 else 0],
 				["van skirt", Models.FIXED, Color("#2a2d33"), 0.0, 4 if i == 3 else 0],
 				["van windows", Models.FIXED, Color("#1d2025"), 0.0, 4 if i == 3 else 0],
-				["blue lenses, beat A", Models.BLINK, Color("#3d7bff"), 0.0, [10, 0, 10, 20][i]],
-				["blue lenses, beat B", Models.BLINK, Color("#3d7bff"), 0.5, [0, 0, 10, 10][i]],
-				["red lenses", Models.BLINK, Color("#ff3b3b"), 0.5, 10 if i in [0, 3] else 0],
-				["amber lenses", Models.BLINK, Color("#ffb21e"), 0.0, 20 if i == 1 else 0],
 			])
+			var expected := {0.0: Models.BEACON_AMBER, 4.0: Models.BEACON_AMBER} if i == 1 else {
+				0.0: Models.BEACON_BLUE, 2.0: Models.BEACON_BLUE, 4.0: Models.BEACON_BLUE,
+				0.5: Models.BEACON_BLUE if i == 2 else Models.BEACON_RED,
+				2.5: Models.BEACON_BLUE if i == 2 else Models.BEACON_RED,
+				4.5: Models.BEACON_BLUE if i == 2 else Models.BEACON_RED,
+			}
+			var found := {}
+			for finish: Array in visible:
+				var uv: Vector2 = finish[0]
+				if uv.x != Models.BLINK:
+					continue
+				if expected.get(uv.y) != finish[1]:
+					problems.append("%s: unexpected beacon colour or phase %s" % [detail, finish])
+				found[uv.y] = true
+			if found.size() != expected.size():
+				problems.append("%s: missing beacon phases %s, found %s" % [detail, expected.keys(), found.keys()])
 
 			if pilot:
 				_check_patrol_margin(detail, shape)
@@ -303,7 +314,8 @@ func _check_accessories(detail: String, visible: Dictionary, cases: Array) -> vo
 func _check_lineup(rich: bool) -> void:
 	var old_detail := Models.rich_road
 	Models.rich_road = rich
-	var entries := DevHarness._lineup_layout()
+	var harness := load("res://scripts/dev_harness.gd") as GDScript
+	var entries: Array = harness._lineup_layout()
 	var names := {}
 	for i in entries.size():
 		var entry: Array = entries[i]
@@ -321,7 +333,7 @@ func _check_lineup(rich: bool) -> void:
 		for name in ["taxi", "panel van", "bus", "solo bus, night sign"]:
 			for entry: Array in entries:
 				if entry[5] == name:
-					counts.append(DevHarness._triangles(entry[0]))
+					counts.append(harness._triangles(entry[0]))
 					break
 		print("other traffic body budgets, both levels: TAXI %d, VAN %d, BUS day %d, BUS night %d triangles" % counts)
 	Models.rich_road = old_detail

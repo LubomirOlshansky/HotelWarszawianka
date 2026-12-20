@@ -36,6 +36,9 @@ global uniform float rain;
 global uniform float snow_cover;
 // access.gd push_lights(): x calm (emergency lenses steady and softer), y color_safe (red lens white).
 global uniform vec2 access_lights;
+// Left roof, right roof, guard, and the auxiliary gain relative to its roof side.
+global uniform vec4 emergency_lights;
+uniform bool blue_bar = false;
 uniform float clouds = 0.18;
 // Pedestrians swing their legs; vehicles leave this at 0.
 uniform float walk = 0.0;
@@ -46,8 +49,8 @@ varying vec3 world_pos;
 varying vec3 tint;
 varying vec3 glow;
 varying float blink;
-// Loop 3g-1 SIREN: x 0 none, 1 off, 2 flashing; y the beat's shift; z flashes a second.
-varying vec3 siren;
+// x mode, y shared gain, z lens type (1.4 hazard, 1.5 lens, 1.75 auxiliary, 2 upper core).
+varying flat vec3 siren;
 varying float fixed_part;
 varying vec3 world_n;
 
@@ -107,8 +110,20 @@ void vertex() {
 	} else if (part == 7 && UV.y > 9.5) {
 		// The hazard lamps: off (a dim lens) unless mode 2.
 		siren = vec3(max(siren_mode, 1.0), 0.0, 1.4);
+	} else if (part == 7 && UV.y >= 6.0) {
+		// The fire engine's existing white stripe catches a faint wash from its own bar.
+		float gain = UV.y < 6.25 ? emergency_lights.x : emergency_lights.y;
+		if (siren_mode > 1.5) {
+			glow = vec3(0.06, 0.22, 1.0) * gain * 0.25;
+		}
 	} else if (part == 7 && siren_mode > 0.5) {
-		siren = vec3(siren_mode, UV.y, shape == 1 ? 1.5 : 2.5);
+		bool right = fract(UV.y) > 0.25;
+		float gain = shape == 1 ? emergency_lights.z : (right ? emergency_lights.y : emergency_lights.x);
+		bool aux = UV.y >= 2.0 && UV.y < 3.0;
+		if (aux) {
+			gain *= emergency_lights.w;
+		}
+		siren = vec3(siren_mode, gain, UV.y >= 4.0 ? 2.0 : (aux ? 1.75 : 1.5));
 	} else if (part == 7) {
 		glow = c * 4.0;
 		blink = 1.0 + UV.y;
@@ -171,31 +186,40 @@ void fragment() {
 	ROUGHNESS = 0.7;
 	SPECULAR = 0.3;
 	vec3 em = vec3(0.0);
+	vec3 lens = tint;
+	if (siren.x > 0.5) {
+		// Loop 3g-1 SIREN: a lit lens glows (by day too); an unlit one is dim but keeps its hue.
+		float lit = 0.0;
+		if (siren.z > 1.45) {
+			lit = siren.x > 1.5 ? siren.y : 0.0;
+			if (siren.x > 1.5 && access_lights.x > 0.5) {
+				lit = 0.5 * (siren.z == 1.75 ? emergency_lights.w : 1.0);
+			}
+			bool red_lens = tint.g < 0.4 * tint.r && tint.b < 0.4 * tint.r;
+			if (red_lens && access_lights.y > 0.5 && (!blue_bar || siren.z > 1.75)) {
+				lens = vec3(1.0, 0.97, 0.88);
+			} else {
+				if (red_lens && blue_bar) {
+					lens = srgb_to_linear(vec3(0.2392, 0.4824, 1.0));
+				}
+				// The core keeps the existing peak. Dim the surrounding lens for contrast.
+				if (siren.z <= 1.75 && access_lights.x <= 0.5) {
+					lens *= 0.8;
+				}
+			}
+		} else if (siren.x > 1.5) {
+			lit = step(0.5, fract(TIME * 1.4));
+		}
+		ALBEDO = lens * mix(0.3, 1.0, lit);
+		em = lens * lit * (1.2 + 2.8 * lights_on);
+	}
 	if (lights_on > 0.001) {
 		vec3 g = glow;
 		if (blink > 0.5) {
 			// On a little over half the time, about once a second.
 			g *= step(0.42, fract(TIME * 1.15 + blink - 1.0));
 		}
-		em = (g + tint * lamp_light(world_pos.xz) * 1.4) * lights_on;
-	}
-	if (siren.x > 0.5) {
-		// Loop 3g-1 SIREN: a lit lens glows (by day too); an unlit one is dim but keeps its hue.
-		float lit = siren.x > 1.5 ? step(0.5, fract(TIME * siren.z + siren.y)) : 0.0;
-		// Beacons (police, guard, ambulance, fire: z 1.5 and up), not the van hazards (z 1.4),
-		// obey access.gd: Calm burns every lit lens steady at half strength (police.gd's halos
-		// do the same); colour-safe turns the red lens warm white (the halos' HALO_SAFE).
-		vec3 lens = tint;
-		if (siren.z > 1.45) {
-			if (siren.x > 1.5 && access_lights.x > 0.5) {
-				lit = 0.5;
-			}
-			if (access_lights.y > 0.5 && tint.g < 0.4 * tint.r && tint.b < 0.4 * tint.r) {
-				lens = vec3(1.0, 0.97, 0.88);
-			}
-		}
-		ALBEDO = lens * mix(0.3, 1.0, lit);
-		em += lens * lit * (1.2 + 2.8 * lights_on);
+		em += (g + lens * lamp_light(world_pos.xz) * 1.4) * lights_on;
 	}
 	EMISSION = em;
 }

@@ -53,6 +53,7 @@ const NO_HARNESS_LISTS := [
 		"--ev-log", "--stories-log", "--clock=20:30", "--date=20261114", "--call-in=100000"],
 	["--nosave", "--notitle", "--autopilot", "--clock=12:00", "--date=20261114"],
 	["--nosave", "--free", "--nohud", "--prebuilt", "--no-police", "--no-traffic"],
+	["--nosave", "--fleet=bogus", "--bar-test=bogus", "--fleet-access=bogus", "--fleet-motion=bogus"],
 ]
 ## One list per test flag that runs the harness's code (parse_with's; the three of
 ## `parse_stream()` are set directly). {STOPS} and {EGG} are filled in.
@@ -66,6 +67,8 @@ const HARNESS_LISTS := [
 	["--nosave", "--street-report"], ["--nosave", "--street-report=x.json"],
 	["--nosave", "--street-sample"], ["--nosave", "--street-route=hoza"],
 	["--nosave", "--opening-drive"],
+	["--nosave", "--fleet=emergency"], ["--nosave", "--bar-test=blue"],
+	["--nosave", "--fleet-access=calm"], ["--nosave", "--fleet-motion=hold"],
 ]
 ## The harness calls with no test of a value `wants_harness()` reads above them: each reads its
 ## flags itself and does nothing when they are empty (callee -> those flag values, read as
@@ -105,6 +108,7 @@ func _go() -> void:
 	_barrier_flags()
 	_race_flags_skip_title()
 	_reel_builds_at_runtime()
+	_emergency_fleet()
 	if _fails.is_empty():
 		print("check_dev_flags: OK (%d flag values in dev_flags.gd, written there only; %d of main's own, each documented; an empty list parses in %d µs; the harness loads in one place, after both parsers and only when `wants_harness()` (%d values) is true: false for an empty list and %d lists without a test flag (--nosave alone first), true for %d test flags; %d harness calls, each behind `harness != null`: %d under a test of a value that loads the harness, %d reading their own flags)" % [fields.size(), owned.size(), usec, wants.size(), lists[0], lists[1], calls[0], calls[1], calls[0] - calls[1]])
 		quit(0)
@@ -112,6 +116,79 @@ func _go() -> void:
 		for f in _fails:
 			print("check_dev_flags: FAIL " + f)
 		quit(1)
+
+
+func _emergency_fleet() -> void:
+	var game: Node = load(MAIN).new()
+	var f: DevFlags = game.get("flags")
+	f.m = game
+	f.parse_with(PackedStringArray(["--lineup", "--fleet=emergency"]))
+	if f.bar_test != 0 or f.fleet_motion != "pass" or not f.no_traffic or f.show_title:
+		_fails.append("emergency fleet defaults to a Legacy pass with no traffic or title")
+	f.parse_with(PackedStringArray(["--bar-test=group", "--fleet-access=both", "--fleet-motion=swap"]))
+	if f.bar_test != 2 or f.fleet_access != "both" or f.fleet_motion != "swap":
+		_fails.append("emergency fleet did not select Group, both access options, and reverse pass")
+	var rows: Array = load(HARNESS)._fleet_rows(f.fleet)
+	var roles := {}
+	var moving := 0
+	for row: Dictionary in rows:
+		roles[Vector2i(row.kind, row.shape)] = row.mode
+		moving += int(row.speed > 0.0)
+	var want := {Vector2i(4, 0): 2, Vector2i(4, 1): 2, Vector2i(4, 2): 2, Vector2i(4, 3): 2, Vector2i(3, 2): 2}
+	if roles != want or rows.size() != roles.size() or moving != 2:
+		_fails.append("emergency fleet needs its five active roles and two moving vehicles")
+	_fleet_driving_level(game, f)
+	game.get("wet_streaks").free()
+	game.free()
+
+
+class FleetLevelMap extends Node3D:
+	func ground_height(_x: float, _z: float) -> float:
+		return 8.0
+
+	func drive_height(_x: float, z: float, near_y: float) -> float:
+		if near_y >= 0.0:
+			return 8.0
+		return -5.0 if z > -7.0 or near_y < -4.5 else -4.0
+
+
+func _fleet_driving_level(game: Node, f: DevFlags) -> void:
+	var models := preload("res://scripts/models.gd")
+	var access := preload("res://scripts/access.gd")
+	var world := Node3D.new()
+	root.add_child(world)
+	game.car = CharacterBody3D.new()
+	world.add_child(game.car)
+	game.car.position.y = -4.0
+	game.map = FleetLevelMap.new()
+	world.add_child(game.map)
+	game.tod = preload("res://scripts/time_of_day.gd").new()
+	game.tod.lights_on = 1.0
+	f.parse_with(PackedStringArray(["--fleet=emergency", "--fleet-motion=swap", "--fleet-access=normal"]))
+	var harness: RefCounted = load(HARNESS).new()
+	harness.m = game
+	var saved_access := Vector2i(int(access.calm), int(access.color_safe))
+	var saved_pattern := models.emergency_pattern
+	var saved_sample: Vector4 = models.emergency_lights
+	models.set_emergency_sample(Vector4(0.5, 0.5, 0.5, 0.65))
+	harness._build_fleet(world)
+	var patrol: Dictionary = harness._fleet[0]
+	var began_below := is_equal_approx(patrol.drive_y, -4.0)
+	harness._fleet_frame(1.0)
+	var dropped := is_equal_approx(patrol.drive_y, -5.0)
+	# Return across the same position and verify the lookup carries the lowered driving level.
+	harness._fleet_elapsed = 0.0
+	harness._fleet_frame(0.0)
+	if not began_below or not dropped or not is_equal_approx(patrol.drive_y, -5.0) \
+			or not is_equal_approx(harness._fleet_halos._halo_buf[7], -4.8):
+		_fails.append("emergency fixture driving height did not carry through to the road pool")
+	access.calm = bool(saved_access.x)
+	access.color_safe = bool(saved_access.y)
+	access.push_lights()
+	models.set_emergency_pattern(saved_pattern)
+	models.set_emergency_sample(saved_sample)
+	game.tod.free()
+	world.free()
 
 
 ## The production opening harness takes control from its own driver and starts with a fresh save.

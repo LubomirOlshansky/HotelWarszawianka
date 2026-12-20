@@ -240,6 +240,26 @@ func _check_mesh(digest: PackedStringArray) -> void:
 		if Traffic.body_alpha(Traffic.Kind.POLICE, shape, false) != shape + 4 \
 				or Traffic.body_alpha(Traffic.Kind.POLICE, shape, true) != shape + 8:
 			problems.append("police shape %d: packed light mode changed" % shape)
+		var model := Models._police(shape, false)
+		var lenses := {}
+		var aux_front := false
+		var aux_rear := false
+		for i in range(0, model.pos.size(), 3):
+			if model.uv[i].x != Models.BLINK or model.pos[i] == model.pos[i + 1]:
+				continue
+			var phase := model.uv[i].y
+			lenses[phase] = model.col[i]
+			if phase >= 2.0 and phase < 3.0:
+				aux_front = aux_front or model.pos[i].z < -1.0
+				aux_rear = aux_rear or model.pos[i].z > 1.0
+		if shape == 1:
+			if lenses.get(0.0) != Models.BEACON_AMBER or lenses.get(4.0) != Models.BEACON_AMBER or aux_front or aux_rear:
+				problems.append("guard: expected a single amber beat and no auxiliary strips")
+		else:
+			var right := Models.BEACON_BLUE if shape == 2 else Models.BEACON_RED
+			if lenses.get(0.0) != Models.BEACON_BLUE or lenses.get(0.5) != right or not lenses.has(4.0) \
+					or not lenses.has(4.5) or not (aux_front and aux_rear and lenses.has(2.0) and lenses.has(2.5)):
+				problems.append("police shape %d: missing roof core, grille or rear strip" % shape)
 	for label in ["POLICJA", "AMBULANS"]:
 		var mask := {}
 		Models.PixelFont.each_pixel(label, 0, func(x: int, y: int) -> void: mask[Vector2i(x, y)] = true)

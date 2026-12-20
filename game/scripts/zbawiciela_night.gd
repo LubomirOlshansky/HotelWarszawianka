@@ -34,7 +34,9 @@ func build() -> void:
 	var parked: Callable = ctx.get("parked", Callable())
 	if parked.is_valid():
 		parked.call(taxis, _Models.parked_taxi_mesh(), _Models.material())
-		parked.call([patrol] as Array[Transform3D], _Models.police_mesh(false), _Models.material())
+		var silver := Color(_Models.POLICE_SILVER, 8.0) # Patrol shape 0, active bar mode 2.
+		parked.call([patrol] as Array[Transform3D], _Models.police_mesh(false), _Models.material(),
+				[silver] as Array[Color])
 	count = RANK_LEN + 1
 
 	var st := SurfaceTool.new()

@@ -40,6 +40,8 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_night_sync.gd
 
 const TOD := preload("res://scripts/time_of_day.gd")
+const Models := preload("res://scripts/models.gd")
+const Main := preload("res://scripts/main.gd")
 const SELF := "res://tools/check_night_sync.gd"
 const GLOBALS := ["lights_on", "daylight", "sky_colour", "night_share", "night_hours", "night_sky"]
 const BUILDING := "res://shaders/building.gdshader"
@@ -117,6 +119,7 @@ func _init() -> void:
 	_fails.append_array(predicate_problems(game_scripts, PREDICATES))
 	_check_glass_roof(shaders[BUILDING.get_file()])
 	_check_cloud_shade(shaders, incs)
+	_check_beacon(scripts, shaders["actor.gdshader"])
 	for n in _notes:
 		print("  note: " + n)
 	if _fails.is_empty():
@@ -127,6 +130,79 @@ func _init() -> void:
 			print("  " + f)
 		print("check_night_sync: %d failed" % _fails.size())
 		quit(1)
+
+func _check_beacon(scripts: Dictionary, actor: String) -> void:
+	var writer := RegEx.create_from_string('global_shader_parameter_set\\s*\\(\\s*&?"emergency_lights"')
+	var owners: Array[String] = []
+	for f: String in scripts:
+		for write in writer.search_all(_gd_code(scripts[f])):
+			owners.append(f.get_file())
+	if owners != ["models.gd"] or _project_global("emergency_lights", TYPE_VECTOR4) != Vector4.ZERO:
+		_fails.append("emergency_lights needs one writer and a dark vec4 default")
+	if not actor.contains("global uniform vec4 emergency_lights") or not actor.contains("emergency_lights.x : emergency_lights.y") \
+			or not scripts["res://scripts/police.gd"].contains("Models.emergency_lights"):
+		_fails.append("lenses and pools must consume the same sampled beacon channels")
+	var main := Main.new()
+	for pattern: int in Models.Beacon.values():
+		_check_beacon_pattern(pattern)
+		Models.set_emergency_pattern(pattern)
+		for fps in [30, 40, 60]:
+			main._beacon_time = 0.0
+			var dt := 1.0 / float(fps)
+			for frame in range(1, fps * 8 + 1):
+				main._beacon_frame(dt)
+				var sample := Models.emergency_sample(float(frame) / fps, pattern, false)
+				if not Models.emergency_lights.is_equal_approx(sample):
+					_fails.append("beacon %d differs at %d FPS, frame %d" % [pattern, fps, frame])
+					break
+		main._beacon_time = Models.BEACON_WRAP - 0.01
+		main._beacon_frame(0.02)
+		var wrapped := Models.emergency_lights
+		main._beacon_frame(0.0)
+		if not is_equal_approx(main._beacon_time, 0.01) or not wrapped.is_equal_approx(Models.emergency_lights):
+			_fails.append("beacon clock drifted at wrap or during a zero-delta frame")
+	main.wet_streaks.free()
+	main.free()
+	Models.set_emergency_pattern(Models.PRODUCTION_BEACON)
+
+
+func _check_beacon_pattern(pattern: int) -> void:
+	var starts := Vector3i.ZERO
+	var was := Models.emergency_sample(-1.0 / 240.0, pattern, false)
+	var energy := 0.0
+	for frame in 8 * 240:
+		var t := float(frame) / 240.0
+		var sample := Models.emergency_sample(t, pattern, false)
+		var calm := Models.emergency_sample(t, pattern, true)
+		if not sample.is_finite() or sample.x < 0.0 or sample.y < 0.0 or sample.z < 0.0 or sample.w < 0.0 \
+				or sample.x + sample.y > 1.00001 or sample.z > 1.0 or sample.w > 0.65 \
+				or not calm.is_equal_approx(Vector4(0.5, 0.5, 0.5, 0.65)) \
+				or not sample.is_equal_approx(Models.emergency_sample(t + Models.BEACON_WRAP, pattern, false)):
+			_fails.append("beacon %d violates the gain, Calm or wrap invariant at %.4f s" % [pattern, t])
+			return
+		if pattern == Models.Beacon.BLUE and not is_equal_approx(sample.x + sample.y, 1.0):
+			_fails.append("Blue's combined roof gain dips during the crossfade at %.4f s" % t)
+			return
+		for channel in 3:
+			if sample[channel] > 0.00001 and was[channel] <= 0.00001:
+				starts[channel] += 1
+		energy += sample.x + sample.y
+		was = sample
+	var cycles := [20, 16, 10][pattern] as int
+	if starts != Vector3i(cycles, cycles, 12) or energy / (8 * 240) < 0.55:
+		_fails.append("beacon %d has the wrong group cadence or too little roof illumination" % pattern)
+	if pattern == Models.Beacon.BLUE:
+		var handoff := Models.emergency_sample(0.25, pattern, false)
+		var wrap := Models.emergency_sample(0.0, pattern, false)
+		if not is_equal_approx(handoff.x, 0.5) or not is_equal_approx(wrap.x, 0.5) \
+				or not is_equal_approx(Models.emergency_sample(0.23, pattern, false).x, 1.0) \
+				or not is_zero_approx(Models.emergency_sample(0.27, pattern, false).x):
+			_fails.append("Blue must crossfade over 40 ms at each handoff")
+	if pattern == Models.Beacon.GROUP:
+		var early := Models.emergency_sample(0.10, pattern, false)
+		var late := Models.emergency_sample(0.22, pattern, false)
+		if late.x <= 0.0 or late.x >= early.x or late.w * late.x <= early.w * early.x:
+			_fails.append("Group must shift weight from a continuously lit roof to the auxiliary modules")
 
 
 ## Both roof albedo paths must blend with the live clock, or the glass jumps at sunset.

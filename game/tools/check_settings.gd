@@ -342,25 +342,30 @@ func _check_emergency_lenses() -> bool:
 	var A := preload("res://scripts/access.gd")
 	var was := [A.calm, A.color_safe]
 	var good := true
-	var on := Settings.new()
-	on.calm = true
-	on.color_safe = true
-	A.apply(on)
-	var on_got: Vector2 = A.lights_pushed
-	good = good and on_got == Vector2(1, 1)
-	var off := Settings.new()
-	A.apply(off)
-	var got: Vector2 = A.lights_pushed
-	good = good and got == Vector2(0, 0)
+	for mode in [0, 1, 3, 2, 0]:
+		var settings := Settings.new()
+		settings.calm = bool(mode & 1)
+		settings.color_safe = bool(mode & 2)
+		A.apply(settings)
+		good = good and A.lights_pushed == Vector2(float(settings.calm), float(settings.color_safe))
+	# The dummy renderer cannot shade a frame. Check that both sources of emission use the
+	# resolved lens and that the exact ivory branch bypasses the normal contrast reduction.
 	var src := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
-	var gated := src.contains("global uniform vec2 access_lights") and src.contains("access_lights.x > 0.5") \
-			and src.contains("access_lights.y > 0.5")
-	good = good and gated
+	var fragment := src.get_slice("void fragment()", 1)
+	var ivory := fragment.find("if (red_lens && access_lights.y > 0.5 && (!blue_bar || siren.z > 1.75))")
+	var blue := fragment.find("lens = srgb_to_linear(vec3(0.2392, 0.4824, 1.0));")
+	var street := fragment.find("lens * lamp_light(world_pos.xz)")
+	var exact := RegEx.create_from_string("lens = vec3\\(1\\.0, 0\\.97, 0\\.88\\);\\s*\\} else \\{")
+	var gated := src.contains("global uniform vec2 access_lights") and fragment.contains("access_lights.x > 0.5") \
+			and ivory >= 0 and blue > ivory and street > blue and exact.search(fragment, ivory) != null \
+			and fragment.contains("lens * lit * (1.2 + 2.8 * lights_on)") \
+			and not fragment.contains("tint * lamp_light")
 	A.calm = was[0]
 	A.color_safe = was[1]
 	A.push_lights()
-	print("emergency lenses follow Calm/colour-safe: %s (global on %s then off %s, shader gated %s)" % ["OK" if good else "WRONG", on_got, got, gated])
-	return good
+	print("emergency lenses: four live settings %s, street-light shader paths %s" % [
+			"OK" if good else "WRONG", "OK" if gated else "WRONG"])
+	return good and gated
 
 
 ## Colour-safe's 3D markers (beacon.gd): off, every ring is a full ring in its own colour; on, the

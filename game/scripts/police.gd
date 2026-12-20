@@ -60,6 +60,7 @@ const ChaseRoute := preload("res://scripts/police/chase_route.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const Models := preload("res://scripts/models.gd")
 const SoftThings := preload("res://scripts/soft_things.gd")
 const TRAPS_PATH := "res://data/police_traps.json"
 const DIALOGUE_PATH := "res://dialogue/police.dialogue"
@@ -2365,36 +2366,45 @@ func _build_halos(world: Node3D) -> void:
 
 func _halos_frame() -> void:
 	if tod == null or not tod.lit():
-		_halo_mmi.visible = false
+		_halo_submit(0)
 		return
 	var n := 0
-	var t := Time.get_ticks_msec() * 0.001
-	var left_on := fmod(t * 2.5, 1.0) >= 0.5
-	# Calm (access.gd): both pools burn steady and softer, no alternating flash.
-	var steady := Access.calm
 	for u in _units:
 		var d = u.driver
-		# Loop 3g-2: the guards' amber beacon has no blue and red pools.
-		if d == null or not d.lights or d.clip < 0.5 or d.shape == 1:
+		if d == null or not d.active or not d.lights_drawn or d.clip < 0.5:
 			continue
-		var c := cos(d.yaw)
-		var s := sin(d.yaw)
-		var right := Vector3(c, 0.0, -s)
-		for side in 2:
-			var at: Vector3 = d.pos + right * (1.6 if side == 1 else -1.6) + Vector3(0, 0.2, 0)
-			var col := Color(0, 0, 0, 0)
-			if steady or left_on == (side == 0):
-				# The crash scenes: the ambulance (shape 2) has two blue lamps.
-				col = HALO_BLUE if side == 0 or d.shape == 2 else (HALO_SAFE if Access.color_safe else HALO_RED)
-				if steady:
-					col.a *= 0.5
-			_halo_put(n, at, HALO_SIZE, col)
-			n += 1
+		n = _halo_pair(n, d.pos, d.yaw, d.shape)
 	if level >= 3 and chasing():
 		var p := car.global_position
-		var a := t * TAU * 0.25
+		var a := clock * TAU * 0.25
 		_halo_put(n, p + Vector3(sin(a) * 7.0, 0.3, sin(a * 2.0) * 4.0), SEARCHLIGHT, Color(1.0, 0.97, 0.88, 0.35))
 		n += 1
+	_halo_submit(n)
+
+
+## Shared by live units and the DEV lineup. The guard carries amber lenses only.
+func _halo_pair(n: int, pos: Vector3, yaw: float, shape: int) -> int:
+	if shape == 1:
+		return n
+	var right := Vector3(cos(yaw), 0.0, -sin(yaw)) * 1.6
+	var centre := pos + Vector3(0.0, 0.2, 0.0)
+	var sample := Models.emergency_lights
+	if sample.x > 0.0:
+		_halo_put(n, centre - right, HALO_SIZE, Color(HALO_BLUE, HALO_BLUE.a * sample.x))
+		n += 1
+	if sample.y > 0.0:
+		var col := HALO_BLUE
+		if shape != 2:
+			if Access.color_safe:
+				col = HALO_SAFE
+			elif Models.emergency_pattern == Models.Beacon.LEGACY:
+				col = HALO_RED
+		_halo_put(n, centre + right, HALO_SIZE, Color(col, col.a * sample.y))
+		n += 1
+	return n
+
+
+func _halo_submit(n: int) -> void:
 	if n != _halo_mm.visible_instance_count:
 		_halo_mm.visible_instance_count = n
 	_halo_mmi.visible = n > 0

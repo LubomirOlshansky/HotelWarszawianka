@@ -33,6 +33,8 @@ instance uniform float braking = 0.0;
 // Traffic: the same smooth fan ahead and the same wet tail streaks, always at
 // cruising length (traffic has no per-car brake state on this mesh).
 instance uniform bool soft_fan = false;
+instance uniform vec4 fleet_half = vec4(0.0);
+instance uniform float fleet_template_half = 0.0;
 varying flat float smooth_beam;
 
 void vertex() {
@@ -40,6 +42,11 @@ void vertex() {
 	// streak. Shorten it to 1.4 m while cruising, with the base held at the lamp.
 	float player = float(player_beams);
 	float tail = max(player, float(soft_fan)) * step(0.0, VERTEX.z);
+	if (fleet_template_half > 0.0) {
+		int shape = int(round(INSTANCE_CUSTOM.a)) % 4;
+		float offset = fleet_template_half - fleet_half[shape];
+		VERTEX.z += mix(offset, -offset, tail);
+	}
 	float wet = smoothstep(0.1, 0.6, wetness);
 	// Every car's headlight fan is smooth on every night, dry too (F, 2026-12-10: "always, not
 	// only in rain"); only the red tail streaks stay wet-only, as a reflection in water.

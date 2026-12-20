@@ -25,6 +25,8 @@ const Places := preload("res://scripts/places.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Weather := preload("res://scripts/weather.gd")
+const SoftThings := preload("res://scripts/soft_things.gd")
+const Models := preload("res://scripts/models.gd")
 const PLACE_BASE := "extends \"res://scripts/place.gd\""
 ## The defect pass cuts a mesh of more than TILE_AT triangles into TILE m tiles (see _tiles).
 const TILE := 48.0
@@ -101,6 +103,7 @@ func _initialize() -> void:
 	_solo(map, ctx)
 	_defects(map, ctx, MeshProbe.new(data))
 	_mdm_square(map, ctx)
+	_zbawiciela_patrol(map, ctx, "whole map")
 	map.free()
 	places.free()
 	for n in notes:
@@ -113,6 +116,51 @@ func _initialize() -> void:
 		for p in problems:
 			print("  " + p)
 		quit(1)
+
+
+func _zbawiciela_patrol(map: Node3D, ctx: Dictionary, fixture: String) -> void:
+	var place: Node3D = (load("res://scripts/zbawiciela_night.gd") as GDScript).new()
+	var col := Collector.new()
+	var soft := SoftThings.new()
+	var c2 := ctx.duplicate()
+	var received: Array[Color] = []
+	c2["parked"] = func(spots: Array[Transform3D], mesh: Mesh, mat: Material, paints: Array[Color] = []) -> void:
+		if mesh == Models.police_mesh(false):
+			received.append_array(paints)
+		soft.add_parked(spots, mesh, mat, paints)
+	place.map = map
+	place.ctx = c2
+	place.hub = col
+	place.build()
+	var at: Vector2 = place.PATROL_AT
+	var parked := soft.parked(SoftThings.car_id(at.x, at.y))
+	var expected := Color(Models.POLICE_SILVER, 8.0)
+	var label := "zbawiciela_night (%s)" % fixture
+	if received.size() != 1 or not received[0].is_equal_approx(expected) or parked == null:
+		problems.append(label + ": expected a silver patrol with active bar mode at its parked position")
+	else:
+		var body := parked.root.get_child(0) as MultiMeshInstance3D
+		var mm := body.multimesh
+		if not mm.use_custom_data or mm.use_colors != Models.InstanceBuffers.widen:
+			problems.append(label + ": patrol MultiMesh did not prepare its custom data for this renderer")
+		elif DisplayServer.get_name() == "headless" and mm.buffer.is_empty():
+			# The dummy RenderingServer discards instance data. Keep a headless guard on
+			# the write path and check the stored slot below when a renderer is available.
+			var source := FileAccess.get_file_as_string("res://scripts/soft_things.gd")
+			var writer := source.get_slice("func add_parked(", 1).get_slice("\nfunc ", 0)
+			if not writer.contains("mm.set_instance_custom_data(i, paints[i % paints.size()])") \
+					or not writer.contains("InstanceBuffers.whiten(mm)"):
+				problems.append(label + ": parked custom-data or Compatibility colour write is missing")
+			notes.append(label + ": dummy renderer has no instance colour readback")
+		else:
+			var stored := mm.get_instance_custom_data(0)
+			if stored.r8 != expected.r8 or stored.g8 != expected.g8 or stored.b8 != expected.b8 or stored.a != 8.0:
+				problems.append(label + ": slot zero custom data must be silver RGB with alpha 8")
+			if mm.use_colors and not mm.get_instance_color(0).is_equal_approx(Color.WHITE):
+				problems.append(label + ": Compatibility slot zero instance colour must be white")
+	soft.free()
+	col.free()
+	place.free()
 
 
 ## Every row has a budget and a script that extends place.gd; every script that extends place.gd
@@ -249,6 +297,7 @@ func _phone(whole: Dictionary, facts: Dictionary) -> void:
 			problems.append("PHONE_SHORT names %s, which is no place in the table" % k)
 	print("check_place_scripts: the phone's map (the prebuilt index only, %d keys): %d of %d places differ" % [
 			phone.index_data.size(), short, Places.TABLE.size()])
+	_zbawiciela_patrol(phone, ctx, "prebuilt index")
 	places.free()
 	phone.free()
 

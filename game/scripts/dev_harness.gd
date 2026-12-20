@@ -12,6 +12,8 @@ const Traffic := preload("res://scripts/traffic.gd")
 const Trams := preload("res://scripts/trams.gd")
 const Rivals := preload("res://scripts/rivals.gd")
 const Models := preload("res://scripts/models.gd")
+const Police := preload("res://scripts/police.gd")
+const Access := preload("res://scripts/access.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Crowds := preload("res://scripts/crowds.gd")
@@ -53,6 +55,10 @@ var _street_people_samples := 0
 var _street_walker_usec := PackedInt32Array()
 var _street_walker_neighbours := PackedFloat32Array()
 var _street_pavements := [Vector3i.ZERO, Vector3i.ZERO]
+var _fleet: Array[Dictionary] = []
+var _fleet_origin := Transform3D.IDENTITY
+var _fleet_halos: Police
+var _fleet_elapsed := 0.0
 
 ## The game (main.gd).
 var m: Main:
@@ -297,6 +303,8 @@ func _place_rig_car(at: Vector2, dir: Vector2, speed: float, height: float) -> v
 
 
 func _frame(dt: float) -> void:
+	if m.flags.fleet != "":
+		_fleet_frame(dt)
 	if m.flags.street_report and m.title == null and not _street_written:
 		_street_frame(dt)
 
@@ -920,6 +928,9 @@ func _contact_street(x: float, z: float) -> Array:
 ## --lineup: the vehicle families and their modes around the player. The saloon and patrol
 ## face both ways for front and rear comparisons. Prints each model's submitted triangles.
 func _build_lineup(parent: Node3D) -> void:
+	if m.flags.fleet != "":
+		_build_fleet(parent)
+		return
 	var b := m.car.global_transform.basis
 	var right := Vector3(b.x.x, 0.0, b.x.z).normalized()
 	var ahead := Vector3(-b.z.x, 0.0, -b.z.z).normalized()
@@ -972,6 +983,94 @@ func _build_lineup(parent: Node3D) -> void:
 					and (m as MeshInstance3D).material_override != Models.glow_material():
 				own += _triangles((m as MeshInstance3D).mesh)
 	print("lineup: the player's car %d triangles" % own)
+
+
+static func _fleet_rows(key: String) -> Array[Dictionary]:
+	if key != "emergency":
+		return []
+	return [
+		{"kind": Traffic.Kind.POLICE, "shape": 0, "mode": 2, "paint": Models.POLICE_SILVER,
+			"pos": Vector3(-3.2, 0.0, 7.5), "yaw": 0.0, "speed": 1.25},
+		{"kind": Traffic.Kind.POLICE, "shape": 3, "mode": 2, "paint": Models.POLICE_SILVER,
+			"pos": Vector3(3.2, 0.0, -7.5), "yaw": PI, "speed": 1.25},
+		{"kind": Traffic.Kind.POLICE, "shape": 2, "mode": 2, "paint": Models.AMBULANCE_YELLOW,
+			"pos": Vector3(-7.5, 0.0, -2.0), "yaw": -PI / 8.0, "speed": 0.0},
+		{"kind": Traffic.Kind.POLICE, "shape": 1, "mode": 2, "paint": Models.GUARD_MUSTARD,
+			"pos": Vector3(0.0, 0.0, -5.0), "yaw": PI / 8.0, "speed": 0.0},
+		{"kind": Traffic.Kind.BUS, "shape": Models.BUS_FIRE, "mode": 2, "paint": Color.WHITE,
+			"pos": Vector3(8.0, 0.0, 0.0), "yaw": -PI / 8.0, "speed": 0.0},
+	]
+
+
+func _build_fleet(parent: Node3D) -> void:
+	_fleet = _fleet_rows(m.flags.fleet)
+	_fleet_origin = Transform3D(Basis(Vector3.UP, m.car.rotation.y), m.car.global_position)
+	Models.set_emergency_pattern(m.flags.bar_test)
+	var preset := m.flags.fleet_access
+	if preset != "":
+		Access.calm = preset in ["calm", "both"]
+		Access.color_safe = preset in ["safe", "both"]
+		Access.push_lights()
+	var by_kind := {}
+	for row: Dictionary in _fleet:
+		var kind: int = row.kind
+		if not by_kind.has(kind):
+			by_kind[kind] = []
+		by_kind[kind].append(row)
+	for kind: int in by_kind:
+		var rows: Array = by_kind[kind]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		Models.InstanceBuffers.prepare(mm)
+		mm.mesh = Traffic._pilot_mesh(kind, Models.rich_road)
+		mm.instance_count = rows.size()
+		Models.InstanceBuffers.whiten(mm)
+		for i in rows.size():
+			var row: Dictionary = rows[i]
+			row.mm = mm
+			row.slot = i
+			row.drive_y = _fleet_origin.origin.y
+			mm.set_instance_custom_data(i, Color(row.paint, Traffic.body_alpha(kind, row.shape, row.mode == 2)))
+		var body := MultiMeshInstance3D.new()
+		body.multimesh = mm
+		body.material_override = Models.material()
+		body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		parent.add_child(body)
+		print("fleet: family %d, %d slots, %d triangles per slot" % [kind, rows.size(), _triangles(mm.mesh)])
+	# The lineup skips traffic setup, so put the production halo writer in the fixture's world.
+	_fleet_halos = Police.new()
+	parent.add_child(_fleet_halos)
+	_fleet_halos._build_halos(parent)
+	# With no traffic bounds, cover the formation and pools around the chosen start.
+	_fleet_halos._halo_mm.custom_aabb = AABB(_fleet_origin.origin, Vector3.ZERO).grow(32.0)
+	_fleet_frame(0.0)
+
+
+func _fleet_frame(dt: float) -> void:
+	if _fleet_halos == null:
+		return
+	if m.flags.fleet_motion != "hold":
+		_fleet_elapsed = minf(_fleet_elapsed + dt, 12.0)
+	var swap := m.flags.fleet_motion == "swap"
+	var night := m.tod.lit()
+	var n := 0
+	for row: Dictionary in _fleet:
+		var yaw: float = row.yaw + (PI if swap else 0.0)
+		var facing := Basis(Vector3.UP, yaw)
+		var local: Vector3 = row.pos
+		if swap and row.speed > 0.0:
+			local.z = -local.z
+		local -= facing.z * float(row.speed) * _fleet_elapsed
+		var at := _fleet_origin * local
+		at.y = m.map.drive_height(at.x, at.z, row.drive_y)
+		row.drive_y = at.y
+		var mm: MultiMesh = row.mm
+		mm.set_instance_transform(row.slot, Transform3D(_fleet_origin.basis * facing, at))
+		# The fire engine is lens-only in production too.
+		if night and row.kind == Traffic.Kind.POLICE and row.mode == 2:
+			n = _fleet_halos._halo_pair(n, at, _fleet_origin.basis.get_euler().y + yaw, row.shape)
+	_fleet_halos._halo_submit(n)
 
 
 ## [mesh, packed alpha (-1 for a plain mesh), paint, column x, turn, name, footprint in lineup space].

@@ -155,10 +155,10 @@ func _initialize() -> void:
 
 func _check_road_detail() -> void:
 	var main := Main.new()
-	main.flags.no_save = true
+	main.flags.m = main
 	for level in [Tiers.LOW, Tiers.MEDIUM, Tiers.HIGH, Tiers.ULTRA, Tiers.EXPERIMENTAL]:
 		Main.Models.rich_road = level < Tiers.HIGH
-		main.flags._flag_quality = level
+		main.flags.parse_with(PackedStringArray(["--nosave", "--quality=" + Tiers.NAMES[level]]))
 		main._load_settings()
 		if main.quality != level or Main.Models.rich_road != (level >= Tiers.HIGH):
 			problems.append("cold %s: road detail was not resolved before world setup" % Tiers.NAMES[level])
@@ -178,7 +178,8 @@ func _check_road_detail() -> void:
 			return
 		main = Main.new()
 		main.settings.path = PATH
-		main.flags._flag_model = "desktop-fixture"
+		main.flags.m = main
+		main.flags.parse_with(PackedStringArray(["--model=desktop-fixture"]))
 		Main.Models.rich_road = c[2] < Tiers.HIGH
 		main._load_settings()
 		if main.auto_quality != Tiers.MEDIUM or main.quality_choice != c[0] or main.quality != c[2] \

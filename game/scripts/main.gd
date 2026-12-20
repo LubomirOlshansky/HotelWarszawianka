@@ -749,6 +749,7 @@ func _ready() -> void:
 		harness = load(DEV_HARNESS).new()
 		harness.m = self
 	_load_settings()
+	Models.set_emergency_pattern(Models.PRODUCTION_BEACON)
 	# The audio buses first: the radio plays on Music from the title screen on.
 	Sfx.setup_buses()
 	Sfx.set_levels(settings.master, settings.music, settings.effects)
@@ -878,6 +879,7 @@ func _ready() -> void:
 		radio.now_playing()
 		if first10 != null and not _opening_on: first10.begin()
 		play_stats.begin(false, _opening_on)
+	_beacon_frame(0.0)
 	_started = true
 
 
@@ -5765,6 +5767,12 @@ static func _compass_yaw(yaw: float) -> float:
 func _paused_frame() -> void:
 	if not get_tree().paused or not _started:
 		return
+	if _beacon_access != Access.lights_pushed:
+		_beacon_frame(0.0)
+		if police != null:
+			police._halos_frame()
+		if flags.lineup:
+			if harness != null: harness._fleet_frame(0.0)
 	governor.interrupted = true
 	frame += 1
 	if harness != null: harness._inject_clicks()
@@ -5795,10 +5803,22 @@ func _apply_style() -> void:
 		print("quality: " + line)
 
 
+var _beacon_time := 0.0
+var _beacon_access := Vector2.ZERO
+
+
+func _beacon_frame(dt: float) -> void:
+	_beacon_time = fposmod(_beacon_time + dt, Models.BEACON_WRAP)
+	_beacon_access = Access.lights_pushed
+	Models.set_emergency_sample(Models.emergency_sample(_beacon_time, Models.emergency_pattern, Access.calm))
+
+
 func _process(dt: float) -> void:
 	if not _started:
 		return
 	var t_main := Time.get_ticks_usec()
+	# Main processes before its police child, which submits the road pools from this sample.
+	_beacon_frame(dt)
 	if flags.bench or flags.probe:
 		if harness != null: harness._bench_frame()
 	_read_input(dt)

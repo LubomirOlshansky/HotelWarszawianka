@@ -130,6 +130,16 @@ const GUARD_MUSTARD := Color("#e3b33a")
 ## The crash scenes: the ambulance's paint and its red band and lettering.
 const AMBULANCE_YELLOW := Color("#f2cf1d")
 const AMBULANCE_RED := Color("#d9262c")
+const BEACON_BLUE := Color("#3d7bff")
+const BEACON_RED := Color("#ff3b3b")
+const BEACON_AMBER := Color("#ffb21e")
+
+enum Beacon { LEGACY, BLUE, GROUP }
+## Change this after the matched night clips have been reviewed.
+const PRODUCTION_BEACON := Beacon.LEGACY
+const BEACON_WRAP := 120.0
+static var emergency_pattern := PRODUCTION_BEACON
+static var emergency_lights := Vector4.ZERO
 
 static var _material: ShaderMaterial
 static var _glow_material: ShaderMaterial
@@ -402,6 +412,45 @@ static func material() -> ShaderMaterial:
 		_material = ShaderMaterial.new()
 		_material.shader = load("res://shaders/actor.gdshader")
 	return _material
+
+
+static func set_emergency_pattern(pattern: int) -> void:
+	emergency_pattern = pattern as Beacon
+	material().set_shader_parameter("blue_bar", pattern != Beacon.LEGACY)
+
+
+## Left and right roof gains, guard gain, and auxiliary strength relative to each side.
+## All periods fit exactly into the 120 s clock. The guard always keeps its amber beat.
+static func emergency_sample(t: float, pattern: int, calm: bool) -> Vector4:
+	if calm:
+		return Vector4(0.5, 0.5, 0.5, 0.65)
+	# Sample hard edges consistently when accumulated frame deltas land on the boundary.
+	var guard := float(fposmod(t * 1.5 + 1e-9, 1.0) >= 0.5)
+	match pattern:
+		Beacon.BLUE:
+			# Centre each 40 ms crossfade on the handoff, keeping the total gain at one.
+			var from_left_peak := absf(fposmod(t + 0.125, 0.5) - 0.25)
+			var right := smoothstep(0.125 - 0.02, 0.125 + 0.02, from_left_peak)
+			return Vector4(1.0 - right, right, guard, 0.50)
+		Beacon.GROUP:
+			var phase := fposmod(t * 1.25, 1.0) * 0.8
+			var side_time := phase if phase < 0.4 else phase - 0.4
+			var emphasis := smoothstep(0.14, 0.18, side_time) * (1.0 - smoothstep(0.32, 0.40, side_time))
+			var roof := lerpf(1.0, 0.88, emphasis)
+			return Vector4(roof * _beacon_envelope(phase, 0.32, 0.06),
+					roof * _beacon_envelope(phase - 0.4, 0.32, 0.06), guard,
+					lerpf(0.22, 0.65, emphasis))
+	var left := float(fposmod(t * 2.5 + 1e-9, 1.0) >= 0.5)
+	return Vector4(left, 1.0 - left, guard, 0.50)
+
+
+static func _beacon_envelope(t: float, duration: float, edge: float) -> float:
+	return smoothstep(0.0, edge, t) * (1.0 - smoothstep(duration - edge, duration, t))
+
+
+static func set_emergency_sample(sample: Vector4) -> void:
+	emergency_lights = sample
+	RenderingServer.global_shader_parameter_set("emergency_lights", sample)
 
 
 ## An axis-aligned box with outward faces. `leg` marks pedestrian legs (+1 / -1).
@@ -743,7 +792,7 @@ static func spec(name: String) -> Dictionary:
 ## grille, lamps (`lamps` false: the player's car has its own), wheels in arches and roof
 ## rails. `paint` colours the body, `roof` the roof, `glass` the panes.
 static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], glass: Array = [],
-		lamps := true, wheel_slots := 0, roof_rails := true) -> void:
+		lamps := true, wheel_slots := 0, roof_rails := true, powered_lamps := true) -> void:
 	if roof.is_empty():
 		roof = paint
 	if glass.is_empty():
@@ -801,19 +850,21 @@ static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], gl
 	s.pane(nose, 0.32, 0.68, 0.26 if pilot else 0.15, 0.68 if pilot else 0.75, fin(GRILLE))
 	if lamps:
 		var back := s.edge_face(lower, lw, 5)
+		var head_finish := fin(HEADLIGHT, HEAD_LAMP if powered_lamps else FIXED)
+		var tail_finish := fin(TAIL, TAIL_LAMP if powered_lamps else FIXED)
 		if pilot:
 			# The outer tip rises towards the swept corner, with a darker slot between lamps.
 			_lamp_pair(s, nose, Vector2(0.045, 0.32), Vector2(0.27, 0.40),
-					Vector2(0.31, 0.68), Vector2(0.055, 0.91), fin(HEADLIGHT, HEAD_LAMP))
+					Vector2(0.31, 0.68), Vector2(0.055, 0.91), head_finish)
 			var inner := 0.23 if p.has("quarter_glass") else 0.34
 			var low := 0.13 if p.has("quarter_glass") else 0.30
 			_lamp_pair(s, back, Vector2(0.045, 0.06), Vector2(inner, 0.13),
-					Vector2(inner - 0.025, low + 0.22), Vector2(0.065, 0.55), fin(TAIL, TAIL_LAMP))
+					Vector2(inner - 0.025, low + 0.22), Vector2(0.065, 0.55), tail_finish)
 		else:
-			s.pane(nose, 0.05, 0.27, 0.3, 0.9, fin(HEADLIGHT, HEAD_LAMP))
-			s.pane(nose, 0.73, 0.95, 0.3, 0.9, fin(HEADLIGHT, HEAD_LAMP))
-			s.pane(back, 0.04, 0.25, 0.08, 0.7, fin(TAIL, TAIL_LAMP))
-			s.pane(back, 0.75, 0.96, 0.08, 0.7, fin(TAIL, TAIL_LAMP))
+			s.pane(nose, 0.05, 0.27, 0.3, 0.9, head_finish)
+			s.pane(nose, 0.73, 0.95, 0.3, 0.9, head_finish)
+			s.pane(back, 0.04, 0.25, 0.08, 0.7, tail_finish)
+			s.pane(back, 0.75, 0.96, 0.08, 0.7, tail_finish)
 	# Wheels in their arches.
 	var r: float = p["r"]
 	var sides: int = p["sides"]
@@ -1156,7 +1207,7 @@ static func _van(which: int) -> Shape:
 		s.xform = Transform3D(Basis.IDENTITY, TOW_LOAD_AT)
 	else:
 		s.xform = Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0.0, 1.1, 1.0))
-	_vehicle(s, spec("hatch"), fin(TOW_LOAD_PAINT))
+	_vehicle(s, spec("hatch"), fin(TOW_LOAD_PAINT), [], [], true, 0, true, false)
 	s.xform = Transform3D.IDENTITY
 	s.show()
 	# Road life (2026-11-26): the hazard lamps at the four corners (traffic.gd Driver.hazard: the
@@ -1283,7 +1334,7 @@ static func bus_shape(which: int) -> Shape:
 
 ## The fire engine (straż pożarna; a Polish GBA-style truck, no badge): 8.4 m, a red cab with a big
 ## windscreen and a white band, a red body with grey roller-shutter lockers on both sides, a silver
-## ladder on the roof, a blue light bar on the cab and two blue beacons at the back (BLINK: with
+## ladder on the roof, a blue light bar on the cab and blue grille and rear strips (BLINK: with
 ## traffic.gd's lights on they flash as the police's do), headlamps, tail lamps, six wheels.
 ## Its front is -z.
 static func _fire_engine(s: Shape) -> void:
@@ -1300,7 +1351,8 @@ static func _fire_engine(s: Shape) -> void:
 			Vector3(-1.08, 2.78, -4.206), fin(GLASS), Vector3(0, 0, -1))
 	for sgn: float in [-1.0, 1.0]:
 		s.side_rect(sgn * (W - 0.015), sgn, 1.72, 2.7, -4.05, -3.05, fin(GLASS))
-		s.side_rect(sgn * (W + 0.006), sgn, 1.18, 1.36, -4.18, 4.18, white)
+		var reflected := fin(white[0], BLINK, 6.0 if sgn < 0.0 else 6.5)
+		s.side_rect(sgn * (W + 0.006), sgn, 1.18, 1.36, -4.18, 4.18, reflected)
 	s.quad(Vector3(-1.25, 1.18, -4.21), Vector3(1.25, 1.18, -4.21), Vector3(1.25, 1.36, -4.21),
 			Vector3(-1.25, 1.36, -4.21), white, Vector3(0, 0, -1))
 	# The lockers: three roller shutters a side, darker lines across them.
@@ -1319,16 +1371,21 @@ static func _fire_engine(s: Shape) -> void:
 		s.box(Vector3(0.0, 3.36, -1.8 + k * 0.7), Vector3(0.9, 0.05, 0.06), alu)
 	for z: float in [-1.4, 3.4]:
 		s.box(Vector3(0.0, 3.26, z), Vector3(1.1, 0.12, 0.14), fin(TRIM))
-	# The light bar on the cab's roof and the beacons at the back's top corners (blue, flashing).
-	var blue := Color("#3d7bff")
-	s.box(Vector3(0.0, 3.0, -3.6), Vector3(1.7, 0.08, 0.3), fin(TRIM))
-	s.box(Vector3(-0.45, 3.1, -3.6), Vector3(0.7, 0.12, 0.26), fin(blue, BLINK, 0.0))
-	s.box(Vector3(0.45, 3.1, -3.6), Vector3(0.7, 0.12, 0.26), fin(blue, BLINK, 0.5))
-	for sgn: float in [-1.0, 1.0]:
-		s.box(Vector3(sgn * 1.05, 3.28, 4.05), Vector3(0.2, 0.16, 0.2), fin(blue, BLINK, 0.0 if sgn < 0.0 else 0.5))
+	# The cab's roof bar and the grille and rear strips share the blue groups.
+	_beacon_housing(s, Vector3(0.0, 3.0, -3.6))
+	_beacon_lens(s, Vector3(-0.37, 3.095, -3.6), BEACON_BLUE, 0.0)
+	_beacon_lens(s, Vector3(0.37, 3.095, -3.6), BEACON_BLUE, 0.5)
 	# The front: grille, headlamps, bumper; the back: tail lamps and its bumper.
 	s.quad(Vector3(-0.62, 0.78, -4.208), Vector3(0.62, 0.78, -4.208), Vector3(0.62, 1.1, -4.208),
 			Vector3(-0.62, 1.1, -4.208), fin(GRILLE), Vector3(0, 0, -1))
+	for side: float in [-1.0, 1.0]:
+		var lamp := fin(BEACON_BLUE, BLINK, 2.0 if side < 0.0 else 2.5)
+		var x := side * 0.30
+		s.quad(Vector3(x - 0.13, 0.99, -4.212), Vector3(x + 0.13, 0.99, -4.212),
+				Vector3(x + 0.13, 1.07, -4.212), Vector3(x - 0.13, 1.07, -4.212), lamp, Vector3(0, 0, -1))
+		x = side * 1.02
+		s.quad(Vector3(x - 0.13, 2.89, 4.206), Vector3(x + 0.13, 2.89, 4.206),
+				Vector3(x + 0.13, 2.97, 4.206), Vector3(x - 0.13, 2.97, 4.206), lamp, Vector3(0, 0, 1))
 	for x: float in [-0.95, 0.95]:
 		s.quad(Vector3(x - 0.2, 0.72, -4.209), Vector3(x + 0.2, 0.72, -4.209), Vector3(x + 0.2, 0.95, -4.209),
 				Vector3(x - 0.2, 0.95, -4.209), fin(HEADLIGHT, HEAD_LAMP), Vector3(0, 0, -1))
@@ -1455,27 +1512,28 @@ static func _police(which: int, rich: bool) -> Shape:
 	s.keep_if(amb, mid)
 	for sgn: float in [-1.0, 1.0]:
 		s.side_rect(sgn * (W + 0.01), sgn, 0.46, 0.6, z0 - 0.3, z1 + 0.3, fin(Color("#c52429")))
-	# The light bar: a dark base, then the police's two lenses, the guards' one, the ambulance's.
+	# Each shade uses its own family slots; the blue left lens is shared across emergency roles.
 	s.show()
-	s.box(bar, Vector3(1.50, 0.07, 0.34) if patrol else Vector3(1.36, 0.07, 0.28), fin(GRILLE))
+	_beacon_housing(s, bar)
+	var left := bar + Vector3(-0.37, 0.095, 0.0)
+	var right := bar + Vector3(0.37, 0.095, 0.0)
+	s.keep_if(not guard, mid)
+	_beacon_lens(s, left, BEACON_BLUE, 0.0)
 	s.keep_if(liv, mid)
-	var spacing := 0.39 if patrol else 0.35
-	var lens := Vector3(0.66, 0.11, 0.30) if patrol else Vector3(0.6, 0.1, 0.24)
-	s.box(bar + Vector3(-spacing, 0.08, 0.0), lens, fin(Color("#3d7bff"), BLINK, 0.0))
-	s.box(bar + Vector3(spacing, 0.08, 0.0), lens, fin(Color("#ff3b3b"), BLINK, 0.5))
-	# The van's two rear beacons, blue, in turns.
-	s.keep_if(van, mid)
-	for sgn: float in [-1.0, 1.0]:
-		s.box(Vector3(sgn * 0.8, roof_y + 0.1, 2.3), Vector3(0.14, 0.18, 0.14),
-				fin(Color("#3d7bff"), BLINK, 0.0 if sgn < 0.0 else 0.5))
-	# The guards' bar: two amber lamps, in one beat (a light bar, not a taxi's sign).
-	s.keep_if(guard, mid)
-	s.box(bar + Vector3(-0.35, 0.08, 0.0), Vector3(0.6, 0.1, 0.24), fin(Color("#ffb21e"), BLINK, 0.0))
-	s.box(bar + Vector3(0.35, 0.08, 0.0), Vector3(0.6, 0.1, 0.24), fin(Color("#ffb21e"), BLINK, 0.0))
-	# The ambulance's bar: two blue lamps taking turns.
+	_beacon_lens(s, right, BEACON_RED, 0.5)
 	s.keep_if(amb, mid)
-	s.box(bar + Vector3(-0.35, 0.08, 0.0), Vector3(0.6, 0.1, 0.24), fin(Color("#3d7bff"), BLINK, 0.0))
-	s.box(bar + Vector3(0.35, 0.08, 0.0), Vector3(0.6, 0.1, 0.24), fin(Color("#3d7bff"), BLINK, 0.5))
+	_beacon_lens(s, right, BEACON_BLUE, 0.5)
+	s.keep_if(guard, mid)
+	_beacon_lens(s, left, BEACON_AMBER, 0.0)
+	_beacon_lens(s, right, BEACON_AMBER, 0.0)
+	var widths := _body_widths(lower, p)
+	for face: Array in [s.edge_face(lower, widths, 1), s.edge_face(lower, widths, 5)]:
+		s.keep_if(not guard, mid)
+		s.pane(face, 0.35, 0.47, 0.45, 0.63, fin(BEACON_BLUE, BLINK, 2.0), 0.022)
+		s.keep_if(liv, mid)
+		s.pane(face, 0.53, 0.65, 0.45, 0.63, fin(BEACON_RED, BLINK, 2.5), 0.022)
+		s.keep_if(amb, mid)
+		s.pane(face, 0.53, 0.65, 0.45, 0.63, fin(BEACON_BLUE, BLINK, 2.5), 0.022)
 	# POLICJA on the band, both sides reading from the front of the letters (left side front
 	# to back, right side back to front). Condense the estate lettering to leave a blue margin.
 	s.keep_if(liv, mid)
@@ -1487,6 +1545,32 @@ static func _police(which: int, rich: bool) -> Shape:
 			(z0 + z1) * 0.5 + 0.3, 0.84, fin(AMBULANCE_RED))
 	s.show()
 	return s
+
+
+static func _beacon_housing(s: Shape, at: Vector3) -> void:
+	s.box(at, Vector3(1.50, 0.07, 0.32), fin(GRILLE))
+	# The lenses close the divider's two sides.
+	var dark := fin(WELL)
+	var top := at.y + 0.135
+	for end: float in [-1.0, 1.0]:
+		var z := at.z + end * 0.13
+		s.quad(Vector3(at.x - 0.07, at.y + 0.035, z), Vector3(at.x + 0.07, at.y + 0.035, z),
+				Vector3(at.x + 0.07, top, z), Vector3(at.x - 0.07, top, z), dark, Vector3(0, 0, end))
+	s.quad(Vector3(at.x - 0.07, top, at.z - 0.13), Vector3(at.x + 0.07, top, at.z - 0.13),
+			Vector3(at.x + 0.07, top, at.z + 0.13), Vector3(at.x - 0.07, top, at.z + 0.13), dark, Vector3.UP)
+
+
+static func _beacon_lens(s: Shape, at: Vector3, colour: Color, phase: float) -> void:
+	s.box(at, Vector3(0.60, 0.12, 0.26), fin(colour, BLINK, phase))
+	var core := fin(colour, BLINK, 4.0 + phase)
+	var top := at.y + 0.06
+	for end: float in [-1.0, 1.0]:
+		var z := at.z + end * 0.131
+		s.quad(Vector3(at.x - 0.18, top - 0.04, z), Vector3(at.x + 0.18, top - 0.04, z),
+				Vector3(at.x + 0.18, top, z), Vector3(at.x - 0.18, top, z), core, Vector3(0, 0, end))
+	var y := top + 0.001
+	s.quad(Vector3(at.x - 0.18, y, at.z - 0.13), Vector3(at.x + 0.18, y, at.z - 0.13),
+			Vector3(at.x + 0.18, y, at.z + 0.13), Vector3(at.x - 0.18, y, at.z + 0.13), core, Vector3.UP)
 
 
 ## Merge matching vertical runs across columns without changing the font's pixel mask.

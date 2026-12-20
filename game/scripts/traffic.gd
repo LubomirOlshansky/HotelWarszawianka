@@ -843,6 +843,8 @@ class Driver:
 	## `keep_gap` metres it keeps behind the player's car, and `goal`: where it heads at a
 	## junction its route doesn't reach (distances_to's max_cost).
 	var lights := false
+	## The light mode in the submitted body. Police behaviours run after traffic writes it.
+	var lights_drawn := false
 	var patrol := false
 	var parked := false
 	var park_yaw := 0.0
@@ -1197,6 +1199,8 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		bmi.material_override = Models.glow_material()
 		# Traffic's fans get the two near lobes and the wet smoothing too (F, 2026-12-08: "all cars").
 		bmi.set_instance_shader_parameter(&"soft_fan", true)
+		bmi.set_instance_shader_parameter(&"fleet_half", beam_half_lengths(k))
+		bmi.set_instance_shader_parameter(&"fleet_template_half", LENGTH[k] * 0.5)
 		bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		bmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		bmi.visible = false
@@ -1225,6 +1229,14 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 
 static func _pilot_mesh(kind: int, rich: bool) -> ArrayMesh:
 	return Models.police_mesh(rich) if kind == Kind.POLICE else Models.traffic_mesh(kind, rich)
+
+
+static func beam_half_lengths(kind: int) -> Vector4:
+	var lengths := Vector4.ONE * (float(LENGTH[kind]) * 0.5)
+	for shape in Models.TRAFFIC[kind].size():
+		var size: Vector3 = Models.TRAFFIC[kind][shape]["size"]
+		lengths[shape] = size.z * 0.5
+	return lengths
 
 
 func request_body_detail(rich: bool) -> void:
@@ -2219,6 +2231,7 @@ static func police_paint(shape: int) -> Color:
 ## Clears a police car's state (on taking it and on releasing it).
 func _police_reset(d: Driver) -> void:
 	d.lights = false
+	d.lights_drawn = false
 	d.patrol = false
 	d.parked = false
 	d.chase = false
@@ -5949,7 +5962,8 @@ func _write() -> void:
 		var bar := d.kind == Kind.POLICE or (d.kind == Kind.BUS and d.shape == Models.BUS_FIRE)
 		var mode := 0.0
 		if bar:
-			mode = 8.0 if d.lights else 4.0
+			d.lights_drawn = d.lights
+			mode = 8.0 if d.lights_drawn else 4.0
 		elif d.kind == Kind.CAR and d.dress != DRESS_NONE:
 			mode = 4.0 * float(d.dress + 2)
 		elif d.kind == Kind.VAN and d.hazard:
