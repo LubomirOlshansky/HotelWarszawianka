@@ -7,3 +7,6 @@
 
 ## Roadmap
 - added (done): "Atlas Tower body remodelled from photos (white tile frame, round end, curtain wall)"
+
+## Decisions
+- none: two parts in the facade kit

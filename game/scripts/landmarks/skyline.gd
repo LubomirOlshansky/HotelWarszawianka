@@ -8424,7 +8424,7 @@ func _atlas_podium(pod_ring: PackedVector2Array, g: float) -> void:
 	_kbox(e1 - 0.9, e1, -1.45, 0.75, g - 0.4, fascia_y0, ATLAS_WHITE)
 	# ATLAS TOWER dark steel lettering on the white entrance fascia.
 	kit_face(0.75)
-	kit_letters("ATLAS TOWER", em, fascia_y0 + 0.30, 0.68, ATLAS_STEEL, M_STONE, false)
+	kit_letters("ATLAS TOWER", em, fascia_y0 + 0.25, 0.80, ATLAS_STEEL, M_STONE, true)
 	# Dark triangular peaked glass canopy sitting over the entrance fascia (SV h154, Mapillary).
 	var p_l := _w(e0 + 0.7, 0.75 + 0.45)
 	var p_r := _w(e1 - 0.7, 0.75 + 0.45)
