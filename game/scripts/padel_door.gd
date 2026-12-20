@@ -12,6 +12,7 @@ signal done(games_us: int, games_them: int, stats: Dictionary)
 ## The court covers the screen (true: the city need not be drawn) or the city shows again.
 signal covered(on: bool)
 
+const Release := preload("res://scripts/release.gd")  # flags only in a debug run (check_dev_flags)
 const PadelMatch := preload("res://scripts/padel_match.gd")
 const Pick := preload("res://scripts/padel_pick.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -494,7 +495,7 @@ func _process(delta: float) -> void:
 		_venue(), quality, _frames.size(), _bench_played, (now - _bench_started) / 1e6,
 		_frames.size() / _bench_played, 1.0 / maxf(low, 0.0001), sorted[-1] * 1000.0, draw_summary, _bench_sampling_us / (1000.0 * _frames.size()),
 		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
-	if "--nosave" not in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+	if "--nosave" not in Release.game_args() and DisplayServer.get_name() != "headless":
 		get_viewport().get_texture().get_image().save_png("user://padel3d_bench.png")
 	bench = 0.0
 	court.queue_free()
