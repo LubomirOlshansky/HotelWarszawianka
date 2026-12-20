@@ -2312,6 +2312,42 @@ func kit_french_balcony(u: float, y: float, h: float, hw: float, frame: Color, r
 		_kquad(u + s * hw - 0.025, u + s * hw + 0.025, y + 0.13, y + 0.89, v, rail)
 
 
+## A contemporary projecting glass-and-steel French balcony at u, sill at y (absolute), window `h`
+## tall and 2 * `hw` wide (Nowowiejska 37A Internat, 2026-12-20): a 2-leaf casement in a reveal,
+## a slim steel shoe bar projecting 0.34 m from the face, a pale glass front guard with side glass
+## returns, four horizontal brushed-steel rails and three vertical posts. 38 triangles (40 with trim).
+func kit_french_balcony_glass(u: float, y: float, h: float, hw: float, frame: Color, rail: Color,
+		glass := PAL_GLASS_DARK, guard := PAL_GLASS_PALE, trim := Color(0, 0, 0, 0)) -> void:
+	kit_casement(u, y, h, hw, frame, glass, Bars.MULLION, false, trim)
+	var f := _face
+	var u0 := u - hw - 0.16
+	var u1 := u + hw + 0.16
+	# Slim projecting steel base shoe anchored into the wall face (0.34 m out).
+	_kbox(u0 - 0.02, u1 + 0.02, f, f + 0.34, y - 0.04, y + 0.05, rail)
+	# Glass guard front panel and both outward-facing glass side returns.
+	var v_glass := f + 0.31
+	_kquad(u0, u1, y + 0.07, y + 0.95, v_glass, guard)
+	var p_li := _w(u0, f + 0.02)
+	var p_lo := _w(u0, v_glass)
+	var p_ri := _w(u1, f + 0.02)
+	var p_ro := _w(u1, v_glass)
+	var n_l := Vector3(-_a.x, 0.0, -_a.y)
+	var n_r := Vector3(_a.x, 0.0, _a.y)
+	_quad(Vector3(p_li.x, y + 0.06, p_li.y), Vector3(p_lo.x, y + 0.06, p_lo.y),
+			Vector3(p_lo.x, y + 0.96, p_lo.y), Vector3(p_li.x, y + 0.96, p_li.y), n_l, guard)
+	_quad(Vector3(p_ro.x, y + 0.06, p_ro.y), Vector3(p_ri.x, y + 0.06, p_ri.y),
+			Vector3(p_ri.x, y + 0.96, p_ri.y), Vector3(p_ro.x, y + 0.96, p_ro.y), n_r, guard)
+	# Brushed-steel horizontal rails (v + 2.5 cm) and vertical posts (v + 5 cm) with zero overlap.
+	var v_rail := f + 0.335
+	_kquad(u0 - 0.02, u1 + 0.02, y + 0.94, y + 1.01, v_rail, rail)
+	_kquad(u0 - 0.02, u1 + 0.02, y + 0.66, y + 0.70, v_rail, rail)
+	_kquad(u0 - 0.02, u1 + 0.02, y + 0.38, y + 0.42, v_rail, rail)
+	_kquad(u0 - 0.02, u1 + 0.02, y + 0.06, y + 0.12, v_rail, rail)
+	var v_post := f + 0.36
+	for pu: float in [u0 + 0.03, u, u1 - 0.03]:
+		_kquad(pu - 0.03, pu + 0.03, y + 0.05, y + 1.01, v_post, rail)
+
+
 ## An oriel (wykusz) at u from y0 to y1 (absolute), 2 * `hw` wide and `depth` out of the face:
 ## one box in `wall` with a darker cap, and on its front a `kit_casement` with a mullion on every
 ## floor of `floor` metres. 12 triangles the box + 8 a floor.
@@ -3151,3 +3187,6 @@ func kit_sampler() -> void:
 	kit_face(1.5)
 	kit_railing(0.0, 10.0, g, g + 1.8, PAL_IRON)
 	kit_face(0.0)
+	# Contemporary glass-and-steel French balcony on the interwar block's east return (Nowowiejska 37A).
+	kit_front(Vector2(x0 + 152.0, z0), Vector2(x0 + 152.0, z0 - 6.0))
+	kit_french_balcony_glass(3.0, g + 4.2, 2.2, 0.8, PAL_WHITE_STONE, PAL_ALUMINIUM, glass, PAL_GLASS_PALE)

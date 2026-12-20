@@ -1793,6 +1793,13 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(-68, -933), Vector2(-32, -925), Vector2(-115.0, -837.0)]:
 		if marks.replaces(at):
 			problems.append("bursa_salezjanska: the neighbouring shell or LoD2 run at %s would be dropped" % at)
+	# Nowowiejska 37A replaces the plain map boxes inside the school + Internat zone while leaving outside neighbours untouched.
+	for at: Vector2 in [Vector2(-1449.4, 1618.1), Vector2(-1483.7, 1555.8)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "nowowiejska":
+			problems.append("nowowiejska: plain map box at %s should be replaced by nowowiejska" % at)
+	for at: Vector2 in [Vector2(-1457.4, 1641.0), Vector2(-1392.2, 1556.9), Vector2(-1522.3, 1597.0)]:
+		if marks.replaces(at):
+			problems.append("nowowiejska: neighbouring building at %s should not be dropped" % at)
 	# Row 99 divides one OSM shell and its four LoD2 runs at the passage between the blocks.
 	var graniczna_runs := {
 		"graniczna_a": [Vector2(-1434.52, -395.15), Vector2(-1457.92, -390.88)],
