@@ -24,9 +24,10 @@ extends SceneTree
 ##   whole race on the race's own driver (`_p_race_dice`), and what the deliberate breaks of the
 ##   move found unwatched (`_p_breaks`: the cards' words in both languages, the shirt, the stage's
 ##   clock, the car's spot kept, the wake, a rival pushed off something solid).
-##   godot --headless --path game --script res://tools/check_boat_race.gd
+##   godot --headless --path game --script res://tools/check_boat_race.gd --quit-after 1200 -- --nosave
 
 const BoatRace := preload("res://scripts/boat_race.gd")
+const V2 := preload("res://scripts/boat_race_v2.gd")
 const Main := preload("res://scripts/main.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Boat := preload("res://scripts/boat.gd")
@@ -541,7 +542,7 @@ func _ok(cond: bool, what: String) -> void:
 
 
 ## A fresh race, its hud, wallet, dialogue, car and director; the car far away, idle, noon.
-func _rig(seed_value := 5) -> void:
+func _rig(seed_value := 5, v2 := false) -> void:
 	if _pw != null:
 		_pw.free()
 	_pw = Node3D.new()
@@ -560,6 +561,7 @@ func _rig(seed_value := 5) -> void:
 	_nl = 0
 	_far()
 	_r = BoatRace.new()
+	_r.v2 = v2
 	_r.hud = _h
 	_r.dialogue = _dlg
 	_r.wallet = _wallet
@@ -710,6 +712,7 @@ func _play(_water: WaterMap) -> void:
 	_p_scrub()
 	_p_arcade()
 	await _p_breaks()
+	_p_v2()
 	if OS.get_environment("BOAT_DEBUG") != "":
 		print("check_boat_race: the play took %.1f s" % (float(Time.get_ticks_msec() - t0) / 1000.0))
 
@@ -1542,6 +1545,107 @@ func _p_arcade() -> void:
 		st.set_speed(1.0, true, STEP)
 	_ok(absf(st.amount - BoatStreaks.NITRO_A) < 0.02, "streaks: stronger on nitro (%.2f)" % st.amount)
 	st.free()
+
+
+## V2 uses the normal grid, control frame and race tick with an isolated flight and pier contact.
+func _p_v2() -> void:
+	_rig(7, true)
+	_r.board()
+	var me: Boat = _r.boats[0]
+	var sz: Boat = _r.boats[1]
+	var tank: V2.Racer = _r.v2_states[0]
+	var rival_tank: V2.Racer = _r.v2_states[1]
+	var grid_gap := (sz.pos - me.pos).dot(_r.flow_dir.normalized())
+	_ok(absf(grid_gap) < 0.001 and tank.energy == 100 and rival_tank.energy == 100, "v2: Szymek starts level on the same charge")
+	_ok(_h.nitro_display == [true, 0.5, 2, false] and _r.crates.is_empty(), "v2: two HUD segments and no crates")
+	_r.pad_frame(true, false)
+	_fr(BoatRace.COUNT + STEP)
+	_ok(_r.stage == BoatRace.Stage.RACE and _r._false_t == 0.0 and tank.energy == 100, "v2: held gas at START carries no penalty")
+	_r.pad_frame(false, false)
+	_fr(STEP)
+	_r.pad_frame(true, false)
+	_fr(STEP)
+	_ok(tank.energy == 125, "v2: a fresh gas press in the rocket window adds 25")
+
+	# Latch a touch even though it has already been released when the control frame reads it.
+	_h.nitro_taps = 1
+	var lit_frames := 0
+	for i in roundi(V2.BURN_TIME / STEP) + 2:
+		_r.pad_frame(false, false)
+		_fr(STEP)
+		lit_frames += int(_r.nitro_on)
+	_ok(lit_frames == 99 and tank.energy == 25 and _r.nitro_burns == 1, "v2: a released tap spends exactly 100 for 1.65 s")
+	_ok(_h.nitro_display == [true, 0.125, 2, false], "v2: the disc shows energy and burn state")
+
+	tank.energy = 200
+	_h.nitro_taps = 1
+	_h.nitro_held = true
+	for i in roundi((V2.BURN_TIME + 0.35) / STEP):
+		_r.pad_frame(false, false)
+		_fr(STEP)
+	_ok(tank.energy == 100 and _r.nitro_burns == 2 and not _r.nitro_on, "v2: holding the disc never starts another burn")
+
+	_h.nitro_held = false
+	_h.nitro_taps = 1
+	_r.pad_frame(false, false)
+	_fr(STEP)
+	tank.energy = 100
+	me.wave = func(_x: float, _z: float) -> float: return 0.0
+	me.solid = Callable()
+	me.others = []
+	me.vel = me.forward() * 30.0
+	me.air = true
+	me.y = 1.1
+	me.vy = 6.0
+	_fr(0.20)
+	_h.nitro_taps = 1
+	_r.pad_frame(false, false)
+	_fr(STEP)
+	_ok(tank.energy == 100 and tank.tricks == 1 and tank.trick and _r.nitro_on, "v2: a mid-burn air tap starts one trick for zero energy")
+	_fr(0.8)
+	_ok(not me.air and me.body_spin == 0.0 and tank.energy == 150 and _toast("Salto szprotki!"), "v2: an aligned landing awards 50 and resets the cosmetic spin")
+
+	var gate: Dictionary = _r.rings[0]
+	var centre := Vector2(float(gate["x"]), float(gate["z"]))
+	var heading := Vector2(sin(float(gate["yaw"])), cos(float(gate["yaw"])))
+	var right := Vector2(heading.y, -heading.x)
+	var wedge := centre + right * float(gate["in"]) * (float(gate["w"]) * 0.5 - 1.0)
+	_r.racers[0]["prev"] = wedge - heading
+	me.pos = wedge + heading
+	tank.energy = 190
+	_r._check_rings(0, STEP)
+	_ok(tank.energy == 200, "v2: a gold wedge caps energy at 200")
+
+	_r.racers[1]["prev"] = centre - heading
+	sz.pos = centre + heading
+	rival_tank.energy = 100
+	_r._check_rings(1, STEP)
+	V2.before_boat(_r, 1, STEP, true)
+	_ok(rival_tank.energy == 112 and int(_r.racers[1]["rhythm"]) == 0 and sz.boost == 1.0, "v2: a rival gate pays charge with no rhythm or permanent nitro")
+
+	var pier: Vector3 = _r._piers.values()[0][0]
+	me.solid = _r.solid_at
+	me.pos = Vector2(pier.x + pier.z + me.radius() - 0.5, pier.y)
+	me.vel = Vector2(-32.0, 24.0)
+	me._solids()
+	_ok(me.bumped > 0.0 and me.speed() >= 24.0, "v2: a baked pier hit at 40 m/s leaves at least 24 m/s")
+	_h.abort_pressed.emit()
+
+	_rig(7, true)
+	_r.board()
+	_fr(BoatRace.COUNT + STEP)
+	tank = _r.v2_states[0]
+	tank.energy = 200
+	_h.nitro_taps = 1
+	_r.pad_frame(false, false)
+	_fr(V2.BURN_TIME - 0.15)
+	_h.nitro_taps = 1
+	_r.pad_frame(false, false)
+	_fr(STEP)
+	_ok(tank.energy == 100 and tank.buffered and _r.nitro_burns == 1, "v2: a late press queues without spending yet")
+	_fr(0.16)
+	_ok(tank.energy == 0 and not tank.buffered and _r.nitro_burns == 2 and _r.nitro_on, "v2: the buffered press spends one charge at the end of the first burn")
+	_h.abort_pressed.emit()
 
 
 # What the deliberate breaks found missing above: 119 changes made on purpose to boat_race.gd

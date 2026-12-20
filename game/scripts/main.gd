@@ -3076,7 +3076,7 @@ func _build_crash_scenes() -> void:
 ## thread adds its own block (id, names, friend, words, start spot, colour, hours, call / meet /
 ## busy / idle); nothing else changes.
 const STORY_BLURBS := {
-	"boat": ["Wyścig łodzi po Wiśle, trzy kółka.", "A boat race down the Vistula, three laps."],
+	"boat": ["Wyścig łodzi po Wiśle, od przystani do mety przy Starym Mieście.", "A point-to-point boat race down the Vistula, from the marina to the Old Town."],
 	"rave": ["Mati zna drogę na rave Lektiego.", "Mati knows the way to Lekti's rave."],
 	"smola": ["Smoła na Smolnej: selekcja jak w Berlinie.", "Smoła on Smolna: a Berlin-strict door."],
 	"dekalog": ["Warszawa Kieślowskiego z Claire.", "Kieślowski's Warsaw, with Claire."],

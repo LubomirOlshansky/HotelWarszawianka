@@ -133,6 +133,15 @@ var soft_landing := false
 ## The race's boats on the same water (for the boat-to-boat bumps).
 var others: Array = []
 
+## Race profile coefficients default to the original handling used by the marina.
+var yaw_response := 6.0
+var yaw_release := 6.0
+var rudder_loss := 0.30
+var air_steering := 0.25
+var wall_speed_keep := 0.0
+var wall_contacts := 0
+var body_spin := 0.0
+
 var _body: Node3D
 var _mesh: MeshInstance3D
 
@@ -164,6 +173,20 @@ func set_mesh(mesh: ArrayMesh) -> void:
 	_mesh.mesh = mesh
 
 
+## Turn only the rendered hull. Steering, wake and collision still use the boat heading.
+func spin_body(angle: float) -> void:
+	body_spin = angle
+	if _body != null:
+		_body.rotation.y = angle
+
+
+## Predict the time to land at the local water level under the hull.
+func landing_eta() -> float:
+	var f := forward() * float(spec["len"]) * 0.4
+	var surface := (_water(pos.x + f.x, pos.y + f.y) + _water(pos.x - f.x, pos.y - f.y)) * 0.5
+	return (vy + sqrt(maxf(0.0, vy * vy + 2.0 * GRAVITY * (y - surface)))) / GRAVITY
+
+
 func place(at: Vector2, heading: float) -> void:
 	pos = at
 	yaw = heading
@@ -175,6 +198,8 @@ func place(at: Vector2, heading: float) -> void:
 	vy = 0.0
 	air = false
 	soft_landing = false
+	body_spin = 0.0
+	wall_contacts = 0
 	planing = 0.0
 	boost = 1.0
 	surge = 1.0
@@ -253,7 +278,7 @@ func step(dt: float) -> void:
 		vf -= absf(yaw_rate) * absf(vf) * float(spec.get("bleed", 0.06)) * dt
 	rel = f * vf + right * vr
 	# The rudder.
-	var authority := clampf(absf(vf) / 5.0, 0.0, 1.0) * (1.0 - 0.3 * clampf((absf(vf) - 24.0) / 20.0, 0.0, 1.0))
+	var authority := clampf(absf(vf) / 5.0, 0.0, 1.0) * (1.0 - rudder_loss * clampf((absf(vf) - 24.0) / 20.0, 0.0, 1.0))
 	_contact = maxf(0.0, _contact - dt)
 	if _contact > 0.0 and throttle > 0.1 and on_water:
 		authority = maxf(authority, CONTACT_BITE)
@@ -268,9 +293,10 @@ func step(dt: float) -> void:
 		# turns it even from a standstill.
 		authority = maxf(authority, thr * 0.7) * lerpf(0.2, 1.0, thr)
 	if not on_water:
-		authority *= 0.25
+		authority *= air_steering
 	var want_rate := float(spec["turn"]) * clampf(steer, -1.0, 1.0) * authority * turn_mult * (1.0 if vf >= -0.5 else -1.0)
-	yaw_rate = lerpf(yaw_rate, want_rate, 1.0 - exp(-6.0 * dt))
+	var response := yaw_release if is_zero_approx(steer) else yaw_response
+	yaw_rate = lerpf(yaw_rate, want_rate, 1.0 - exp(-response * dt))
 	yaw = wrapf(yaw + yaw_rate * dt, -PI, PI)
 	vel = rel + flow
 	pos += vel * dt
@@ -371,10 +397,13 @@ func _boats() -> void:
 ## costs 10 % of the speed and the touch goes on as a scrape that bleeds BANK_SCRUB /s, so a brush
 ## along a bank keeps most of the speed (it was 8 % of it after half a second). Piers stay hard.
 func _hit(n: Vector2, scrub := true) -> void:
+	if wall_speed_keep > 0.0:
+		wall_contacts += 1
 	var first := _contact <= 0.0
 	_contact = CONTACT_HOLD
 	_contact_n = n
 	var into := vel.dot(n)
+	var min_speed := speed() * wall_speed_keep if wall_speed_keep > 0.0 else 0.0
 	if into < 0.0:
 		vel -= n * into * (1.0 + PUSH)
 		if not scrub:
@@ -384,13 +413,15 @@ func _hit(n: Vector2, scrub := true) -> void:
 		bumped = maxf(bumped, -into)
 	if scrub and not first:
 		vel *= exp(-BANK_SCRUB * _dt)
+	if min_speed > 0.0 and vel.length_squared() < min_speed * min_speed:
+		vel = vel.normalized() * min_speed
 
 
 func _sync() -> void:
 	position = Vector3(pos.x, water_y + y, pos.y)
 	rotation = Vector3(0.0, yaw, 0.0)
 	if _body != null:
-		_body.rotation = Vector3(pitch, 0.0, roll)
+		_body.rotation = Vector3(pitch, body_spin, roll)
 
 
 # --- models -------------------------------------------------------------------------------------
@@ -478,7 +509,8 @@ static func _nav(st: SurfaceTool, x: float, y0: float, z: float, stern_z: float,
 
 ## The runabout (the player's "Szprotka" and Szymek's): 5.4 m, a deep-V bow, a low windscreen, two
 ## seats, an outboard on the transom, a stripe in `paint` along the sheer.
-static func runabout_mesh(paint: Color, deck: Color, shirt: Color, hair: Color, glow := 0.3) -> ArrayMesh:
+static func runabout_mesh(paint: Color, deck: Color, shirt: Color, hair: Color, glow := 0.3,
+		stern: Color = Color.TRANSPARENT, stern_lit := false) -> ArrayMesh:
 	var st := Models._begin()
 	_part = Models.HERO
 	_glow = glow
@@ -505,6 +537,10 @@ static func runabout_mesh(paint: Color, deck: Color, shirt: Color, hair: Color, 
 	Models.box(st, Vector3(0, 0.2, -2.8), Vector3(0.18, 0.7, 0.22), DARK)
 	Models.box(st, Vector3(0, 1.0, -2.75), Vector3(0.52, 0.1, 0.52), paint)
 	_nav(st, 0.75, 0.85, 1.6, -2.4, 1.15)
+	if stern.a > 0.0:
+		var part := Models.HEAD_LAMP if stern_lit else Models.FIXED
+		for side: float in [-1.0, 1.0]:
+			Models.box(st, Vector3(side * 0.55, 1.12, -2.46), Vector3(0.27, 0.22, 0.15), stern, part)
 	return st.commit()
 
 

@@ -7266,6 +7266,15 @@
     ]
   ],
   "boat_race": [
+    ["SZYMEK: „ŚCIGAMY SIĘ?”", "Szymek: \"Race you?\"", {"only": "card_v2_title"}],
+    ["Z Portu Czerniakowskiego przez kółka. Trzy pudła i odpadasz. Złote brzegi ładują dopalacz.", "Steer through the rings from Port Czerniakowski. Three misses and you're out. The gold edges charge your boost.", {"only": "card_v2_rules"}],
+    ["Pudła %s", "Misses %s", {"only": "hud_v2_misses"}],
+    ["Dotknij błyskawicy", "Tap the lightning", {"only": "hud_v2_tap"}],
+    ["W skoku dotknij błyskawicy", "Tap the lightning in the air", {"only": "hud_v2_air_tap"}],
+    ["Salto szprotki!", "Sprat spin!", {"only": "hud_v2_trick"}],
+    ["Rakietowy start! +25", "Rocket start! +25", {"only": "hud_v2_rocket"}],
+    ["No, szprotko, ładnie! Jeszcze cię złapię pod mostem.", "Nice one, sprat! I'll catch you under the bridge.", {"only": "szymek_v2_passed"}],
+    ["Opla, jestem z przodu! Dawaj, Wisły starczy dla nas dwojga.", "Oop, I'm ahead! Come on, there's plenty of Vistula for both of us.", {"only": "szymek_v2_passes"}],
     [
       "Gaz do dechy! Znaczy… do pokładu!",
       "Pedal to the metal! I mean… to the deck!",
@@ -8310,7 +8319,7 @@
     ["Jak otworzyć", "How to open", {"only": "f_unlock"}],
     ["Przejedź pierwszy nocny zlot (historia, rozdział 4), a Darek zadzwoni z driftem.", "Ride your first night meet (story chapter 4) and Darek calls about drifting.", {"only": "unlock_bokiem"}],
     ["Otwiera się w historii, rozdział 4.", "Opens in the story, chapter 4.", {"only": "unlock_meet"}],
-    ["Otwiera się w historii, rozdział 6.", "Opens in the story, chapter 6.", {"only": "unlock_boat"}],
+    ["Otwiera się w historii, rozdział %d.", "Opens in the story, chapter %d.", {"only": "unlock_boat"}],
     ["+%d zł", "+%d zł", {"only": "r_step"}],
     ["+%d zł i nowy lakier", "+%d zł and a new paint", {"only": "r_step3"}],
     ["+%d zł, drugi lakier i +%d respektu", "+%d zł, another paint and +%d respect", {"only": "r_step7"}],

@@ -620,6 +620,7 @@ var _brake_index := -1
 var nitro_owned := false
 var nitro_charge := 1.0
 var nitro_held := false
+var _nitro_taps := 0
 ## N1: the kit's bottles (the ring's segments) and whether one burns now (the disc lights).
 var nitro_bottles := 2
 var nitro_burning := false
@@ -5450,6 +5451,13 @@ func _on_nitro(p: Vector2) -> bool:
 	return nitro_owned and not touch_off and not flying and not _pedals_hidden and p.distance_to(_nitro_centre()) < NITRO_REACH * pt
 
 
+## Consume touch edges even if the finger was released between game frames.
+func consume_nitro_taps() -> int:
+	var taps := _nitro_taps
+	_nitro_taps = 0
+	return taps
+
+
 ## G13: the nitro's state from the car (main.gd, every frame): owned (the disc shows), the kit's
 ## fill, N1's bottles and whether one burns. The disc redraws only when it would visibly change.
 func set_nitro(owned: bool, charge: float, bottles := 2, burning := false) -> void:
@@ -5459,6 +5467,7 @@ func set_nitro(owned: bool, charge: float, bottles := 2, burning := false) -> vo
 	nitro_bottles = maxi(1, bottles)
 	nitro_burning = burning
 	if not owned:
+		_nitro_taps = 0
 		nitro_held = false
 		_nitro_index = -1
 	nitro_owned = owned
@@ -5589,6 +5598,7 @@ func hold_pedal(which: String) -> void:
 
 ## Lets go of everything held (the settings panel opened over the game).
 func release_all() -> void:
+	_nitro_taps = 0
 	_drop_arrows()
 	_stick_index = -1
 	_strip_anchor = false
@@ -5754,6 +5764,8 @@ func _input(event: InputEvent) -> void:
 				_climb_index = touch.index
 				climb = 1.0 if touch.position.distance_to(_climb_centre(1)) < touch.position.distance_to(_climb_centre(-1)) else -1.0
 			elif _on_nitro(touch.position):
+				if not nitro_held:
+					_nitro_taps += 1
 				_nitro_index = touch.index
 				nitro_held = true
 				_pad.queue_redraw()
@@ -5887,6 +5899,7 @@ func _input(event: InputEvent) -> void:
 				var on_n := _on_nitro(drag.position)
 				if on_n and _nitro_index == -1:
 					_nitro_index = drag.index
+					_nitro_taps += 1
 					nitro_held = true
 					_pad.queue_redraw()
 				elif not on_n and _nitro_index == drag.index:

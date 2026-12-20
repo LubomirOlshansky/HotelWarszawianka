@@ -39,6 +39,7 @@ extends "res://scripts/activity.gd"
 ## kit's now. What stays here is the boats, the course, the rules, the rivals, the water, the
 ## marina's card and the free ride (the run's own `Stage`s), and the result cards' words.
 
+const V2 := preload("res://scripts/boat_race_v2.gd")
 const Boat := preload("res://scripts/boat.gd")
 const BoatSpray := preload("res://scripts/boat_spray.gd")
 const BoatStreaks := preload("res://scripts/boat_streaks.gd")
@@ -255,6 +256,10 @@ var sfx: Node
 ## The player's controls this frame (main.gd): the nitro held, the gas held (the start's timing).
 var nitro_hold := false
 var gas_hold := false
+var v2 := false
+var v2_states: Array[V2.Racer] = []
+var v2_stern_normal: ArrayMesh
+var v2_stern_mesh: ArrayMesh
 ## A stop at the pontoon hands the race the controls; leaving hands them back (main.gd).
 signal boarded
 signal left_boat
@@ -384,6 +389,7 @@ func install(ctx: GameCtx) -> bool:
 	car = ctx.car
 	log_on = ctx.flags.boat_log
 	autopilot = ctx.flags.autopilot or ctx.flags.boat_flag == "auto"
+	v2 = ctx.flags.boat_flag == "v2"
 	force_hours = ctx.flags.boat_flag != ""
 	vehicle = ctx.vehicle
 	seen = ctx.seen
@@ -394,7 +400,7 @@ func install(ctx: GameCtx) -> bool:
 
 ## After the join (main.gd's `_build_boat_race` until TD-4 b5): the free-ride boat's mark among the
 ## jobs' places (the minimap and the full map), and the test starts a second into the drive:
-## --boat-race=race / =auto (the car at the pontoon, aboard), =free[N] / =marina (the car there,
+## --boat-race=race / =auto / =v2 (the car at the pontoon, aboard), =free[N] / =marina (the car there,
 ## a free ride or the marina's card) and =call (Szymek rings).
 func joined(ctx: GameCtx) -> void:
 	var jobs: Node = ctx.jobs
@@ -402,7 +408,7 @@ func joined(ctx: GameCtx) -> void:
 		jobs.boat_spot = fleet_spot(1)
 		jobs._show_places(jobs._places_shown, true)
 	var how: String = ctx.flags.boat_flag
-	if how in ["race", "auto"]:
+	if how in ["race", "auto", "v2"]:
 		get_tree().create_timer(1.0).timeout.connect(func() -> void:
 			var at := CAR_SPOT
 			car.global_position = Vector3(at.x, map.ground_height(at.x, at.y), at.y)
@@ -453,7 +459,10 @@ func setup(world: Node3D) -> void:
 	_build_ramps()
 	_build_barge()
 	_build_ducks()
-	_build_crates()
+	if v2:
+		V2.configure_boats(self)
+	else:
+		_build_crates()
 	_spray = BoatSpray.new()
 	_spray.name = "Spray"
 	add_child(_spray)
@@ -493,6 +502,8 @@ func _load_course() -> void:
 	barge_cfg = data["barge"]
 	ramps = data.get("ramps", [])
 	flow_dir = Vector2(float(data["flow"][0]), float(data["flow"][1]))
+	if v2:
+		V2.configure_course(self)
 	# The bridge piers in the water (tools/boat_course.py, circles): solid whether or not their
 	# sector's colliders are loaded, bucketed by PIER_CELL m.
 	for c: Array in data.get("piers", []):
@@ -529,6 +540,8 @@ func recover_player() -> bool:
 	player.reset_physics_interpolation()
 	r["prev"] = at
 	r["jumping"] = false
+	if v2:
+		V2.recover(self)
 	_toast_words(toast_key)
 	return true
 
@@ -626,6 +639,8 @@ func _call_card() -> Dictionary:
 
 
 func _offer_card() -> Dictionary:
+	if v2:
+		return {"title": words("card_v2_title"), "body": words("card_v2_rules"), "face": "Szymek"}
 	return {"title": ["SZYMEK: „ŚCIGAMY SIĘ?”", "Szymek: \"Race you?\""],
 			"body": ["„%s! Z Portu Czerniakowskiego przez kółka. Trzy pudła i odpadasz. Złote dają dopalacz.”" % NAME,
 			"\"%s! From Port Czerniakowski, steer through the rings. Three misses and you're out. Gold rings give a boost.\"" % NAME], "face": "Szymek"}
@@ -668,7 +683,7 @@ func _marina_card() -> void:
 	start()
 
 
-## --boat-race=race: straight onto the grid (the car is at the pontoon). Only when idle.
+## --boat-race=race or =v2: straight onto the grid (the car is at the pontoon). Only when idle.
 func board() -> void:
 	if phase != Phase.IDLE:
 		return
@@ -825,6 +840,8 @@ func _start_grid() -> void:
 				"draft": 0.0, "draft_said": -99.0, "jump_t": 0.0, "jumping": false, "ramp_cd": 0.0,
 				"stunt_t": 0.0, "stunts": 0, "inside_t": 0.0}
 		racers.append(r)
+	if v2:
+		V2.reset(self)
 	_place_barge()
 	_reset_ducks()
 	for w: Array in _wakes:
@@ -832,6 +849,8 @@ func _start_grid() -> void:
 	for k in _wake_t.size():
 		_wake_t[k] = 0.0
 	_show_race(true)
+	if v2:
+		stage = Stage.COUNTDOWN
 	_update_rings()
 	stage = Stage.COUNTDOWN
 	race_committed.emit()
@@ -871,7 +890,9 @@ func _countdown_tick(dt: float) -> void:
 		_say(1, "start")
 		Access.buzz(80, 0.8)
 		_log("start")
-		if gas_hold and _gas_early:
+		if v2:
+			_toast_words("hud_v2_tap")
+		elif gas_hold and _gas_early:
 			# FALSTART: the boat sits a moment with half its pull.
 			_start_judged = true
 			_false_t = FALSE_T
@@ -905,6 +926,8 @@ func _idle_boats(dt: float) -> void:
 		if k > 0 and not bool(racers[k]["finished"]) and not bool(racers[k]["out"]):
 			racers[k]["prev"] = b.pos
 			_drive_rival(k, dt)
+			if v2:
+				V2.before_boat(self, k, dt, true)
 			b.step(dt)
 			_check_rings(k, dt if stage == Stage.DONE else 0.0)
 			_progress(k)
@@ -913,6 +936,9 @@ func _idle_boats(dt: float) -> void:
 			b.throttle = 0.0
 			b.target_dir = Vector3.ZERO
 			b.braking = b.forward_speed() > 1.0
+		if v2:
+			V2.before_boat(self, k, dt, false)
+			b.spin_body(0.0)
 		b.step(dt)
 	_rank_finishers(first_finisher)
 	_spray_tick(dt)
@@ -1048,8 +1074,26 @@ func _race_tick(dt: float) -> void:
 	_tick_wakes(dt)
 	_barge_tick(dt)
 	_ducks_tick(dt)
-	_start_tick()
-	_nitro_tick(dt)
+	if v2:
+		V2.step_race(self, dt)
+	else:
+		_start_tick()
+		_nitro_tick(dt)
+		_step_race_boats(dt, float(RIVALS[0]["delay"]), _before_legacy_boat, _after_legacy_boat)
+	_update_rings()
+	_spray_tick(dt)
+	_streaks_tick(dt)
+	_draw_crates()
+	_draw_foam()
+	_status()
+	if not v2:
+		_chatter(dt)
+	if bool(racers[0]["finished"]) and stage == Stage.RACE:
+		_finish()
+
+
+## Shared drive, collision, ramp, gate and result sequencing for both rule sets.
+func _step_race_boats(dt: float, szymek_delay: float, before: Callable, after: Callable) -> void:
 	var first_finisher := _finish_order.size()
 	for k in boats.size():
 		var b: Boat = boats[k]
@@ -1059,53 +1103,63 @@ func _race_tick(dt: float) -> void:
 			if bool(r["out"]) or bool(r["finished"]):
 				b.throttle = 0.0
 				b.braking = b.forward_speed() > 1.0
-			elif clock_t < float(RIVALS[k - 1]["delay"]):
+			elif clock_t < (szymek_delay if k == 1 else float(RIVALS[k - 1]["delay"])):
 				b.throttle = 0.0
 			else:
 				_drive_rival(k, dt)
 		elif autopilot or bool(r["finished"]):
 			_drive_rival(0, dt)
-		r["gold_t"] = maxf(0.0, float(r["gold_t"]) - dt)
-		r["jump_t"] = maxf(0.0, float(r["jump_t"]) - dt)
-		r["inside_t"] = maxf(0.0, float(r["inside_t"]) - dt)
-		b.boost = (1.0 + RHYTHM_STEP * mini(int(r["rhythm"]), RHYTHM_MAX)) * (GOLD_BOOST if float(r["gold_t"]) > 0.0 else 1.0)
-		b.boost *= JUMP_BOOST if float(r["jump_t"]) > 0.0 else 1.0
-		b.boost *= INSIDE_BOOST if float(r["inside_t"]) > 0.0 else 1.0
-		var dr := _draft(k, dt)
-		b.boost *= 1.0 + DRAFT * dr
-		if k == 0:
-			if not bool(r["out"]) and not bool(r["finished"]):
-				_fill(FILL_DRAFT * dr * dt)
-			b.boost *= NITRO_BOOST if nitro_on else 1.0
-			b.boost *= HUG_BOOST if hugging else 1.0
-		if k > 0:
-			b.boost *= _rubber(k) * RIVAL_NITRO  # the rivals have a little nitro of their own (the player's is the disc)
+		before.call(k, dt, not bool(r["out"]) and not bool(r["finished"]))
 		b.step(dt)
 		_ramps_tick(k, dt)
 		_check_rings(k, dt)
 		_progress(k)
-		if k == 0:
-			_hug_tick(dt)
-			_crates_tick()
-		if k == 0 and (b.bumped > 2.5 or b.landed > Boat.HARD_LANDING):
-			Access.buzz(40, clampf(maxf(b.bumped, b.landed) / 10.0, 0.3, 0.9))
-			shake = maxf(shake, clampf(maxf(b.bumped, b.landed) / 12.0, 0.25, 1.0))
-			if b.bumped > 2.5:
-				_play("thump_soft", 0.8)
-		if k == 0 and b.landed > 1.5 and not bool(r["jumping"]) and float(r["jump_t"]) <= 0.0:
-			# A hop off a wake: a slap of spray.
-			_play("boat_spray")
-			_spray.burst(Vector3(b.pos.x, water_y + 0.2, b.pos.y), SPRAY_BURST / 2, 0.7)
+		after.call(k, dt)
 	_rank_finishers(first_finisher)
-	_update_rings()
-	_spray_tick(dt)
-	_streaks_tick(dt)
-	_draw_crates()
-	_draw_foam()
-	_status()
-	_chatter(dt)
-	if bool(racers[0]["finished"]) and stage == Stage.RACE:
-		_finish()
+
+
+func _bump_feedback(b: Boat) -> void:
+	if b.bumped <= 2.5 and b.landed <= Boat.HARD_LANDING:
+		return
+	Access.buzz(40, clampf(maxf(b.bumped, b.landed) / 10.0, 0.3, 0.9))
+	shake = maxf(shake, clampf(maxf(b.bumped, b.landed) / 12.0, 0.25, 1.0))
+	if b.bumped > 2.5:
+		_play("thump_soft", 0.8)
+
+
+func _after_legacy_boat(k: int, dt: float) -> void:
+	if k != 0:
+		return
+	_hug_tick(dt)
+	_crates_tick()
+	var b: Boat = boats[k]
+	_bump_feedback(b)
+	var r: Dictionary = racers[k]
+	if b.landed > 1.5 and not bool(r["jumping"]) and float(r["jump_t"]) <= 0.0:
+		# A hop off a wake: a slap of spray.
+		_play("boat_spray")
+		_spray.burst(Vector3(b.pos.x, water_y + 0.2, b.pos.y), SPRAY_BURST / 2, 0.7)
+
+
+## The original arcade multipliers for the v1 race.
+func _before_legacy_boat(k: int, dt: float, _active: bool) -> void:
+	var b: Boat = boats[k]
+	var r: Dictionary = racers[k]
+	r["gold_t"] = maxf(0.0, float(r["gold_t"]) - dt)
+	r["jump_t"] = maxf(0.0, float(r["jump_t"]) - dt)
+	r["inside_t"] = maxf(0.0, float(r["inside_t"]) - dt)
+	b.boost = (1.0 + RHYTHM_STEP * mini(int(r["rhythm"]), RHYTHM_MAX)) * (GOLD_BOOST if float(r["gold_t"]) > 0.0 else 1.0)
+	b.boost *= JUMP_BOOST if float(r["jump_t"]) > 0.0 else 1.0
+	b.boost *= INSIDE_BOOST if float(r["inside_t"]) > 0.0 else 1.0
+	var dr := _draft(k, dt)
+	b.boost *= 1.0 + DRAFT * dr
+	if k == 0:
+		if not bool(r["out"]) and not bool(r["finished"]):
+			_fill(FILL_DRAFT * dr * dt)
+		b.boost *= NITRO_BOOST if nitro_on else 1.0
+		b.boost *= HUG_BOOST if hugging else 1.0
+	if k > 0:
+		b.boost *= _rubber(k) * RIVAL_NITRO  # the rivals have a little nitro of their own (the player's is the disc)
 
 
 ## Astra bug hunt 2026-12-07 B-19: rank this tick's finishers by their crossing times.
@@ -1165,6 +1219,8 @@ func _check_rings(k: int, dt := 0.0) -> void:
 					hud.toast("ZŁOTE KÓŁKO! Dopalacz", "GOLD RING! Boost")
 					Access.buzz(30, 0.5)
 					hud.cue("checkpoint")
+			elif v2:
+				V2.gate(self, k, g, _last_across)
 			else:
 				r["rhythm"] = int(r["rhythm"]) + 1
 				if k == 0:
@@ -1191,8 +1247,12 @@ func _check_rings(k: int, dt := 0.0) -> void:
 		elif not bool(g["gold"]) and _last_across * float(g["in"]) > 0.0 \
 				and _last_across * float(g["in"]) <= float(g["w"]) * 0.5 - 0.4 + CLIP_W:
 			# Clipped the inside buoy: not a miss, a scrape.
-			r["rhythm"] = maxi(0, int(r["rhythm"]) - 1)
-			b.vel *= 0.85
+			if v2:
+				V2.gate_error(self, k, false)
+				b.vel *= 0.92
+			else:
+				r["rhythm"] = maxi(0, int(r["rhythm"]) - 1)
+				b.vel *= 0.85
 			if k == 0:
 				_toast_words("hud_clip")
 				shake = maxf(shake, 0.6)
@@ -1231,7 +1291,10 @@ func _crossing(g: Dictionary, p0: Vector2, p1: Vector2) -> int:
 func _miss(k: int, i: int) -> void:
 	var r: Dictionary = racers[k]
 	r["misses"] = int(r["misses"]) + 1
-	r["rhythm"] = maxi(0, int(r["rhythm"]) - MISS_COST)
+	if v2:
+		V2.gate_error(self, k, true)
+	else:
+		r["rhythm"] = maxi(0, int(r["rhythm"]) - MISS_COST)
 	_log("%s misses ring %d (%d/%d)" % [r["name"], i, int(r["misses"]), MISSES])
 	if k == 0:
 		Access.buzz(90, 0.9)
@@ -1446,25 +1509,9 @@ func _maybe_stunt(k: int) -> void:
 ## heading the same way at speed) it builds over DRAFT_BUILD s; out of it, it fades twice as fast.
 func _draft(k: int, dt: float) -> float:
 	var r: Dictionary = racers[k]
-	var b: Boat = boats[k]
-	var f: Vector2 = b.forward()
-	var right := Vector2(f.y, -f.x)
-	var inside := false
-	var leader := -1
-	if not b.air and b.forward_speed() > 8.0:
-		for j in boats.size():
-			if j == k or bool(racers[j]["finished"]) or bool(racers[j]["out"]):
-				continue
-			var o: Boat = boats[j]
-			var rel: Vector2 = o.pos - b.pos
-			var ahead := rel.dot(f)
-			if ahead > DRAFT_AHEAD.x and ahead < DRAFT_AHEAD.y and absf(rel.dot(right)) < DRAFT_SIDE \
-					and o.forward().dot(f) > 0.85 and o.forward_speed() > 8.0:
-				inside = true
-				leader = j
-				break
+	var leader := _draft_leader(k)
 	var d := float(r["draft"])
-	d = minf(d + dt, DRAFT_BUILD * 2.0) if inside else maxf(0.0, d - dt * 2.0)
+	d = minf(d + dt, DRAFT_BUILD * 2.0) if leader >= 0 else maxf(0.0, d - dt * 2.0)
 	r["draft"] = d
 	var share := clampf((d - DRAFT_BUILD * 0.5) / (DRAFT_BUILD * 0.5), 0.0, 1.0)
 	if k == 0 and share >= 1.0 and leader > 0 and clock_t - float(r["draft_said"]) > 12.0:
@@ -1474,6 +1521,24 @@ func _draft(k: int, dt: float) -> float:
 	return share
 
 
+## The leading hull when the boat is close enough and aligned to draft.
+func _draft_leader(k: int) -> int:
+	var b: Boat = boats[k]
+	var f: Vector2 = b.forward()
+	var right := Vector2(f.y, -f.x)
+	if not b.air and b.forward_speed() > 8.0:
+		for j in boats.size():
+			if j == k or bool(racers[j]["finished"]) or bool(racers[j]["out"]):
+				continue
+			var o: Boat = boats[j]
+			var rel: Vector2 = o.pos - b.pos
+			var ahead := rel.dot(f)
+			if ahead > DRAFT_AHEAD.x and ahead < DRAFT_AHEAD.y and absf(rel.dot(right)) < DRAFT_SIDE \
+					and o.forward().dot(f) > 0.85 and o.forward_speed() > 8.0:
+				return j
+	return -1
+
+
 ## The floating ramps: boat k over one at speed takes off, lands soft with a short boost.
 func _ramps_tick(k: int, dt: float) -> void:
 	var r: Dictionary = racers[k]
@@ -1481,17 +1546,19 @@ func _ramps_tick(k: int, dt: float) -> void:
 	r["ramp_cd"] = maxf(0.0, float(r["ramp_cd"]) - dt)
 	if bool(r["jumping"]) and not b.air:
 		r["jumping"] = false
-		r["jump_t"] = JUMP_TIME
-		if k == 0:
-			hud.ambient_toast("SKOK! Dopalacz", "JUMP! Boost")
-			Access.buzz(30, 0.4)
-			_fill(FILL_JUMP)
-			if sfx != null:
-				sfx.splash(b.forward_speed())
-			_spray.burst(Vector3(b.pos.x, water_y + 0.2, b.pos.y), SPRAY_BURST)
+		if not v2:
+			r["jump_t"] = JUMP_TIME
+			if k == 0:
+				hud.ambient_toast("SKOK! Dopalacz", "JUMP! Boost")
+				Access.buzz(30, 0.4)
+				_fill(FILL_JUMP)
+				if sfx != null:
+					sfx.splash(b.forward_speed())
+				_spray.burst(Vector3(b.pos.x, water_y + 0.2, b.pos.y), SPRAY_BURST)
 	if b.air or float(r["ramp_cd"]) > 0.0 or b.forward_speed() < RAMP_MIN:
 		return
-	for rp: Dictionary in ramps:
+	for i in ramps.size():
+		var rp: Dictionary = ramps[i]
 		var c := Vector2(float(rp["x"]), float(rp["z"]))
 		var yaw := float(rp["yaw"])
 		var f := Vector2(sin(yaw), cos(yaw))
@@ -1506,6 +1573,7 @@ func _ramps_tick(k: int, dt: float) -> void:
 		b.vy = clampf(vf * RAMP_UP, RAMP_VY.x, RAMP_VY.y)
 		b.y = maxf(b.y, RAMP_H)
 		r["jumping"] = true
+		r["ramp_id"] = i
 		r["ramp_cd"] = 1.5
 		jumps += 1
 		_log("%s jumps a ramp at %.0f km/h" % [r["name"], vf * 3.6])
@@ -1616,9 +1684,14 @@ func _status() -> void:
 			if k < next:
 				done += 1
 	var rh := mini(int(r["rhythm"]), RHYTHM_MAX)
-	status(NAME, _clock_text(clock_t), "%d/%d" % [done, total],
-			["Pudła %s · Rytm ×%d · Szprotki %d" % [marks, rh, sprats], "Misses %s · Rhythm ×%d · Sprats %d" % [marks, rh, sprats]],
-			float(r["li"]) / float(line.size() - 1), Color(0, 0, 0, 0), Lang.place_badge(place, boats.size()), {}, true)
+	var hint := ["Pudła %s · Rytm ×%d · Szprotki %d" % [marks, rh, sprats], "Misses %s · Rhythm ×%d · Sprats %d" % [marks, rh, sprats]]
+	var badge := Lang.place_badge(place, boats.size())
+	if v2:
+		var miss_words := words("hud_v2_misses")
+		hint = [str(miss_words[0]) % marks, str(miss_words[1]) % marks]
+		badge = V2.place_pop(self, badge)
+	status(NAME, _clock_text(clock_t), "%d/%d" % [done, total], hint,
+			float(r["li"]) / float(line.size() - 1), Color(0, 0, 0, 0), badge, {}, true)
 	var dots := PackedVector2Array()
 	var cols := PackedColorArray()
 	for k in range(1, boats.size()):
@@ -1732,14 +1805,18 @@ func _toast_words(key: String) -> void:
 ## the Classic scheme) the race's gas stays on unless the brake is held; and the HUD's disc shows
 ## the race's tank on the grid and in the race (the car's own otherwise).
 func pad_frame(gas: bool, auto_gas: bool) -> void:
-	nitro_hold = hud.nitro_held or Input.is_physical_key_pressed(KEY_SHIFT) or Gamepad.nitro()
+	var key := Input.is_physical_key_pressed(KEY_SHIFT)
+	var pad := Gamepad.nitro()
+	nitro_hold = hud.nitro_held or key or pad
 	gas_hold = gas
 	if auto_gas and AUTO_GAS and stage == Stage.RACE and not autopilot and player != null and not player.braking:
 		player.throttle = 1.0
 	var racing := stage in [Stage.COUNTDOWN, Stage.RACE]
-	if racing:
+	if v2:
+		V2.input_frame(self, racing, stage == Stage.RACE, key, pad)
+	if racing and not v2:
 		hud.set_nitro(true, nitro, 1, nitro_on)
-	elif car != null:
+	elif not racing and car != null:
 		hud.set_nitro(car.nitro_owned, car.nitro_charge, car.nitro_bottles, car.nitro_on)
 
 
@@ -1759,7 +1836,10 @@ const FREE_VIEW := 0.7
 ## main.gd `_update_camera` on the water: (share of the base view, share of the speed zoom) at
 ## `speed` m/s; the zoom opens from ZOOM to ZOOM_FAST flat out, a free ride closes in to FREE_VIEW.
 func view_share(speed: float) -> Vector2:
-	var fast := clampf((speed / maxf(player.top(), 1.0) - 0.8) / 0.2, 0.0, 1.0) if player != null else 0.0
+	var top := player.top() if player != null else 1.0
+	if v2 and stage != Stage.FREE and player != null:
+		top = float(player.spec["top"])
+	var fast := clampf((speed / maxf(top, 1.0) - 0.8) / 0.2, 0.0, 1.0) if player != null else 0.0
 	var free := FREE_VIEW if stage == Stage.FREE else 1.0
 	return Vector2(free, lerpf(ZOOM, ZOOM_FAST, fast) * free)
 
@@ -1770,13 +1850,16 @@ func shake_cam(cam: Camera3D, vsize: float) -> void:
 	if shake <= 0.01 or not boating():
 		return
 	var t := Time.get_ticks_msec() * 0.001
-	var amp := shake * shake * vsize * 0.018
+	var amp := shake * shake * vsize * (0.006 * Access.shake() if v2 and stage != Stage.FREE else 0.018)
 	cam.global_translate(cam.global_transform.basis.x * sin(t * 61.0) * amp + cam.global_transform.basis.y * cos(t * 53.0) * amp)
 
 
 ## The camera's share of its size now (1.0 off the water): NITRO_VIEW while the nitro burns, eased.
 func view_k(dt: float) -> float:
 	var want := NITRO_VIEW if nitro_on and boating() else 1.0
+	if v2 and stage != Stage.FREE and Access.calm:
+		_view_k = 1.0
+		return _view_k
 	_view_k = lerpf(_view_k, want, 1.0 - exp(-(NITRO_VIEW_IN if want > _view_k else NITRO_VIEW_OUT) * dt))
 	return _view_k
 
@@ -1794,6 +1877,9 @@ func _streaks_tick(dt: float) -> void:
 		_streaks.pt = float(hud.get("pt"))
 		hud.add_child(_streaks)
 		hud.move_child(_streaks, 0)
+	if v2 and Access.calm:
+		_streaks.off()
+		return
 	var me: Boat = boats[0]
 	_streaks.set_speed(me.forward_speed() / maxf(float(me.spec["top"]), 1.0), nitro_on, dt)
 	var k := rival_ahead()
@@ -1808,7 +1894,8 @@ func _streaks_tick(dt: float) -> void:
 
 ## The tank: + fills, - costs; always 0..1.
 func _fill(amount: float) -> void:
-	nitro = clampf(nitro + amount, 0.0, 1.0)
+	if not v2:
+		nitro = clampf(nitro + amount, 0.0, 1.0)
 
 
 func _play(n: String, pitch := 1.0, gain_db := 0.0) -> void:
@@ -2268,7 +2355,8 @@ func _scare(d: Dictionary, k: int) -> void:
 	var away: Vector2 = ((d["pos"] as Vector2) - b.pos).normalized()
 	d["vx"] = away.x * 9.0
 	d["vz"] = away.y * 9.0
-	b.vel *= DUCK_BRAKE
+	if not v2:
+		b.vel *= DUCK_BRAKE
 	ducks_scared += 1
 	_log("%s scatters the ducks" % racers[k]["name"])
 	if k == 0:
@@ -2296,6 +2384,11 @@ func look(dt: float) -> Vector2:
 		var sp := clampf(player.forward_speed() / top, 0.0, 1.2)
 		want.x = LOOK_PITCH * sp + (LOOK_KICK_NITRO if nitro_on else (LOOK_KICK if boost_now() else 0.0))
 		want.y = clampf(-player.yaw_rate * LOOK_ROLL_PER_RAD, -LOOK_ROLL, LOOK_ROLL) * clampf(sp * 1.5, 0.0, 1.0)
+	if v2 and stage != Stage.FREE:
+		if Access.calm:
+			_look = Vector2.ZERO
+			return _look
+		want = Vector2(minf(want.x, 4.0), clampf(want.y, -2.0, 2.0))
 	_look = _look.lerp(want, 1.0 - exp(-3.2 * dt))
 	return _look
 
@@ -2479,7 +2572,7 @@ func _build_materials() -> void:
 
 ## A ring: an upright half torus standing in the water (the boats go through under its arch),
 ## orange with white bands and a float at each foot. Width w, tube 0.45 m.
-static func ring_mesh(w: float, paint: Color, band: Color, inside := 0.0) -> ArrayMesh:
+static func ring_mesh(w: float, paint: Color, band: Color, inside := 0.0, wedge := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var big := w * 0.5
@@ -2502,7 +2595,9 @@ static func ring_mesh(w: float, paint: Color, band: Color, inside := 0.0) -> Arr
 				st.add_vertex(v)
 	for s: float in [-1.0, 1.0]:
 		Models.box(st, Vector3(s * big, 0.2, 0.0), Vector3(1.6, 0.7, 1.6), paint)
-	if inside != 0.0:
+	if wedge:
+		V2.paint_wedge(st, big, inside)
+	elif inside != 0.0:
 		# The inside buoy: a taller gold cap on the side of the next ring.
 		Models.box(st, Vector3(inside * big, 1.1, 0.0), Vector3(1.9, 1.6, 1.9), GOLD)
 	return st.commit()
@@ -2523,7 +2618,7 @@ func _build_rings() -> void:
 		elif bool(g["gold"]):
 			mi.mesh = ring_mesh(w, GOLD, Color("#fff6c8"))
 		else:
-			mi.mesh = ring_mesh(w, RING, Color("#fff4ea"), float(g["in"]))
+			mi.mesh = ring_mesh(w, RING, Color("#fff4ea"), float(g["in"]), v2)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.position = Vector3(float(g["x"]), water_y, float(g["z"]))
 		# The ring's plane is across the course: its forward (sin, cos)(yaw) is its normal.
@@ -2812,7 +2907,8 @@ func _show_race(on: bool) -> void:
 		b.visible = on
 	for mi in _ramp_nodes:
 		mi.visible = on
-	_crate_mm.visible = on
+	if _crate_mm != null:
+		_crate_mm.visible = on
 	if not on:
 		if _streaks != null:
 			_streaks.off()

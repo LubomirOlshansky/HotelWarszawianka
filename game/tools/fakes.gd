@@ -249,6 +249,18 @@ class Hud extends CanvasLayer:
 		ambient.append(a)
 		ambient_en.append(b)
 
+	var nitro_held := false
+	var nitro_taps := 0
+	var nitro_display: Array = []
+
+	func consume_nitro_taps() -> int:
+		var taps := nitro_taps
+		nitro_taps = 0
+		return taps
+
+	func set_nitro(owned: bool, charge: float, bottles := 2, burning := false) -> void:
+		nitro_display = [owned, charge, bottles, burning]
+
 	func set_minimap_dots(points: PackedVector2Array, _colours: PackedColorArray) -> void:
 		mini_dots = points.size()
 

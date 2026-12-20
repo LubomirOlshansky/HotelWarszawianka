@@ -2329,6 +2329,38 @@ def boat_spray(seed):
     return fade(saturate(mix((1.0, out), (0.6, knock)), 1.2), 0.002, 0.06)
 
 
+def boat_gate_tick():
+    """A short wooden tick with a bright edge. The race raises its pitch on a streak."""
+    out = zeros(int(0.09 * RATE))
+    for i in range(len(out)):
+        t = i / RATE
+        out[i] = (math.sin(TAU * 840 * t) + 0.35 * math.sin(TAU * 1900 * t)) * math.exp(-52 * t)
+    return fade(out, 0.002, 0.02)
+
+
+def boat_charge_ready():
+    """Two rising notes as the lightning disc fills another segment."""
+    out = zeros(int(0.26 * RATE))
+    for start, hz in ((0.0, 784), (0.085, 1175)):
+        for i in range(int(0.17 * RATE)):
+            t = i / RATE
+            env = min(t / 0.006, 1.0) * math.exp(-25 * t)
+            out[int(start * RATE) + i] += env * (math.sin(TAU * hz * t) + 0.2 * math.sin(TAU * 2 * hz * t))
+    return fade(out, 0.002, 0.05)
+
+
+def boat_pass_whoosh(seed):
+    """A hull's wake slipping past, with a falling high hiss."""
+    out = zeros(int(0.28 * RATE))
+    white = noise(len(out), random.Random(seed))
+    bright = biquad(white, "bp", 2300.0, 0.8)
+    dark = biquad(white, "bp", 750.0, 0.9)
+    for i in range(len(out)):
+        t = i / len(out)
+        out[i] = (bright[i] * (1 - t) + dark[i] * t) * math.sin(math.pi * t) ** 2
+    return out
+
+
 def quack(seed):
     """The arcade pass (the ducks scattered): a duck's "kwa", 0.25 s: a buzzy square at 260 Hz
     sliding down to 210 Hz through two nasal formants (1.0 and 2.3 kHz), a quick attack."""
@@ -2400,7 +2432,9 @@ CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chim
         "pong_cup": lambda: [pong_cup(119)], "pong_rim": lambda: [pong_rim(120)],
         # The arcade pass (boat_race.gd): the nitro's roar, the hull's spray, the ducks' quack.
         "boat_nitro_loop": lambda: [boat_nitro_loop(121)], "boat_spray": lambda: [boat_spray(122)],
-        "quack": lambda: [quack(123)]}
+        "quack": lambda: [quack(123)],
+        "boat_gate_tick": lambda: [boat_gate_tick()], "boat_charge_ready": lambda: [boat_charge_ready()],
+        "boat_pass_whoosh": lambda: [boat_pass_whoosh(124)]}
 
 
 def main(out_dir, radio_dir=None, only=None):
