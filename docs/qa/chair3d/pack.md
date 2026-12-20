@@ -184,3 +184,9 @@ All clock runs agreed across frame schedules and pauses. The first isolated cand
 | Candidate, first | 0.507 / 0.859 / 1.059 ms | 0.587 / 1.643 / 2.793 ms | 0.218 / 0.580 / 1.194 ms |
 | Starting commit | 0.510 / 0.926 / 2.080 ms | 0.514 / 0.944 / 2.384 ms | 0.189 / 0.514 / 2.030 ms |
 | Candidate, repeat | 0.516 / 1.094 / 3.386 ms | 0.524 / 0.988 / 1.592 ms | 0.193 / 0.458 / 0.572 ms |
+
+## Intern trim (20 Dec, after pass 2)
+
+Intern `free` 16.8 to 16.5 m/s, `bend` 14.3 to 14.05, `drift_bend` 15.7 to 15.45. Ordinary/Intern on Tune 28/64 to 35/64;
+on Holdout (`--suite=holdout --report-only`, 128 seeds) 69/128 = 53.9 % [45.28, 62.30], in the 45-70 % band.
+Other cells are unchanged by an easier Intern except Drift/Fast vs Intern, which were already 128/128.
