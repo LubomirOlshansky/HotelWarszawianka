@@ -2947,6 +2947,14 @@ func _check_bubble_sweep(hud: CanvasLayer, bubbles: Control, screen: Vector2i, t
 		for k in ["minimap", "zoom_in", "zoom_out", "wallet", "gear"]:
 			if named.has(k):
 				keep.append(named[k])
+		# F 2026-12-20: the zoom buttons fly too, so the card column starts right of them in flight
+		# as on the road (hud.gd `_col_right` skipped their width while flying).
+		for k in ["zoom_in", "zoom_out"]:
+			if not named.has(k):
+				problems.append("%s %s: no %s button" % [tag, "flying" if flying else "driving", k])
+			elif float(hud.get("_col_right")) < (named[k] as Rect2).end.x:
+				problems.append("%s %s: the card column starts at %.0f, over the %s button (ends %.0f)" % [
+						tag, "flying" if flying else "driving", float(hud.get("_col_right")), k, (named[k] as Rect2).end.x])
 		for line in lines:
 			for ix in 41:
 				for iy in 41:
