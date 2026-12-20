@@ -12,6 +12,7 @@
 - found: the shrub bed inside the new kerb east of ul. Andersa is still mown lawn; a hedge_low line (or the area's type) would make it the dense planting of the photo
 - found: the new kerb is the palette's low_wall (a 0.5 m planter edge), solid like every line drawn 0.3 m or higher, so a car slides along it instead of riding over (the `sc R` class is not read by the game yet); island_edge (0.2 m) would ride over
 - found: the bake's OSM flights (`_stair_flight`) and the kit's `kit_stair_flight` are two stair builders (TD-51)
+- found: s_-4_-3's sector weight recorded on purpose in bytes: 3,111,615 (was 2,706,778, +15 %). Its ground piece grew 0.65 to 0.98 MB because the site's 13 floor rings draw the forecourt, the flights' feet and the fountain in 2 m (1 m) ground sub-cells instead of the 10 m grid, which is the fix for the buried doors; nodes 60 and pieces 42 (one fewer each), draw calls unchanged, nothing duplicated
 
 ## Roadmap
 - ticked: "Landmarks: Kino Muranów whole complex" (the surroundings)
