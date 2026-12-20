@@ -106,14 +106,16 @@ var _wet_held := false
 ## The season (Settings → GRA „Pora roku", F 2026-12-14, for testing; the seasons plan,
 ## docs/design/seasons-switch-plan.md, makes it follow the date later): Lato is today's city; Zima
 ## puts snow on roofs, pavements, parks and trees (shader global `snow_cover`), bares the trees
-## (`tree_season`), lets light snow fall (post.gdshader `snowfall`; a shower falls as snow, never
+## (`tree_season`), lets snow fall in showers only (post.gdshader `snowfall`; a shower falls as snow, never
 ## as rain streaks over snow) and makes the road snowy for driving (`snow`). Kept in settings.season;
 ## --season=winter pins it for a run (shots), unsaved.
 const SEASON_SUMMER := 0
 const SEASON_WINTER := 1
-## Winter's cover (0..1) and its dry snowfall; a shower's amount raises the snowfall to 1.
+## Winter's cover (0..1) and its dry snowfall: none (F 2026-12-20: a dry winter day is sunny with snow
+## on the ground only; flakes under a bright sun looked wrong). Snow falls only in a shower, which
+## already greys the light and softens the shadows (time_of_day.gd set_weather).
 const WINTER_COVER := 0.8
-const WINTER_FALL := 0.25
+const WINTER_FALL := 0.0
 ## tree_season in winter: autumn colour, all fallen, no blossom, snow caught on the twigs (w).
 const WINTER_TREES := Vector4(1.0, 1.0, 0.0, 0.6)
 var season := SEASON_SUMMER

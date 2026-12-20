@@ -346,6 +346,10 @@ func _check_map(g: LaneGraph, map: Node3D, digest: PackedStringArray) -> void:
 			problems.append("story: the charger is %.0f m from padel's gate (want 700 m or less)" % sb.distance_to(gate))
 		if not st.is_empty():
 			var sp: Vector3 = EvTow.pose(g, st)[0]
+			# F 2026-12-20: in the open middle of the square in front of MDM, not by the houses.
+			if Vector2(sp.x, sp.z).distance_to(EvTow.STORY_CAR) > EvTow.STORY_REACH:
+				problems.append("story: Bartek's car stands %.0f m from the square's middle (want %.0f m or less)" % [
+						Vector2(sp.x, sp.z).distance_to(EvTow.STORY_CAR), EvTow.STORY_REACH])
 			digest.append("story: car %s %d,%d, carry %.0f m, bay %.0f m from DESKA" % [g.e_name[st["e"]], roundi(sp.x), roundi(sp.z),
 					Vector2(sp.x, sp.z).distance_to(sb), sb.distance_to(gate)])
 	digest.append("%d chargers, car spots %d/40 (charger 600 m+ away for %d)" % [found.size(), ok, far])
@@ -893,7 +897,7 @@ func _check_airborne_handoff(world: Node3D, map: Node3D, bank: Wallet) -> void:
 	padel.flying = _flying
 	_carry_home()
 	_ok(_is(EvTow.Stage.RESULT) and _flying and _hud.card_is(_tow)
-			and _hud.buttons == 2 and "PLAY" in _hud.button_words[0],
+			and _hud.buttons == 3 and "PLAY" in _hud.button_words[0] and "ALL QUESTS" in _hud.button_words[2],
 			"the airborne tow result offers PLAY for DESKA")
 	game.car.in_water = true
 	_ok(not game.stories.playable("padel", _tow), "airborne PLAY still waits for the car's water tow")
@@ -901,6 +905,7 @@ func _check_airborne_handoff(world: Node3D, map: Node3D, bank: Wallet) -> void:
 	var shown := _hud.shown
 	_hud.press(0)
 	await process_frame
+	# F 2026-12-20: in flight DESKA's call can't ring, so PLAY still starts it straight (story_quests.gd `_handoff`).
 	_ok(_tow.idle() and game.flying and padel.padel_busy() and padel.stage == TrendJob.Stage.DELIVER
 			and padel.run_story == "padel" and _director.targeted(true) == padel
 			and _hud.shown == shown and not game.stories.owes(),
