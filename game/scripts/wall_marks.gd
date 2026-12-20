@@ -205,7 +205,7 @@ static func draw(cb, st, l: Dictionary, pts: PackedVector2Array, look: Dictionar
 		record := {}, cut_gaps: Array[Vector2] = []) -> void:
 	var row: Dictionary = look["row"]
 	var marks: Array = row.get("marks", [])
-	var yielding := record.get("response") == "S"
+	var yielding: bool = record.get("response") == "S"
 	if marks.is_empty() or pts.size() < 2 or (yielding and record.get("material") == "stone"):
 		return
 	var tab := Solidity.marks_table()

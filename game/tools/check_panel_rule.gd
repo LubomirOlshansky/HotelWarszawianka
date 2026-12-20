@@ -177,7 +177,7 @@ func _texture(rows: Array[StringName]) -> void:
 			if old_texel != want_texel:
 				problems.append("4 %s: texel %d changed in the default texture" % [ids[r], x])
 		if ids[r] in F04_ROWS:
-			var stone := row.get("debris") == "stone"
+			var stone: bool = row.get("debris") == "stone"
 			if stone and (row.get("broken") != "gap" or row.get("open") != 0 or row.get("bars") != 2.0):
 				problems.append("4 %s: expected opaque masonry with 2 m joints and a broken gap" % ids[r])
 			if not stone and (row.get("broken") != "down" or row.get("rails") != 2):

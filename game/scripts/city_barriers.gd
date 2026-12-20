@@ -2238,10 +2238,9 @@ func _panel_piece(p0: Vector2, p1: Vector2, g0: float, g1: float, dir: Vector2, 
 			t.first.append(t.panel.size())
 			t.count.append(0)
 		t.count[t.count.size() - 1] += 1
-	t.panel.append(panel)
-	elif fence_v2:
-		# Keep the metadata indexed by actual buffer slot when whole panels precede a soft line.
-		t.panel.append(-1)
+	# --fence-v2: a whole (hard) panel's slot carries -1, so a soft line's panels after it map to
+	# their own buffer slots; the shipping city keeps every piece's index as before.
+	t.panel.append(panel if soft or not fence_v2 else -1)
 	panel_pieces += 1
 
 
@@ -2430,7 +2429,7 @@ func _typed(l: Dictionary, generic: bool, record := {}) -> Dictionary:
 	if (not generic and not damage_variant) or l["k"] == "platform":
 		_count_look(&"classic")
 		return {}
-	var row: Dictionary = damage if damage_variant else (record["row"] if not record.is_empty() else Solidity.look_row(StringName(str(l.get("ty", ""))))
+	var row: Dictionary = damage if damage_variant else (record["row"] if not record.is_empty() else Solidity.look_row(StringName(str(l.get("ty", "")))))
 	var draw := StringName(str(row.get("draw", "")))
 	if draw == &"none":
 		_count_look(&"none")
