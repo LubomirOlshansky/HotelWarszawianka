@@ -495,7 +495,7 @@ func _states(what: String, sec: Node3D, baked: PackedFloat32Array, live: PackedF
 	var meta: Dictionary = sec.get_meta(&"panels")
 	var ids: PackedStringArray = meta["ids"]
 	var panel: PackedInt32Array = meta["panel"]
-	var n_inst := live.size() / CityBarriers.PANEL_FLOATS
+	var n_inst := panel.size()  # one meta slot per instance (--fence-v2 marks a whole panel -1)
 	var stride := baked.size() / n_inst
 	var c := stride - 4
 	var owner := PackedStringArray()
