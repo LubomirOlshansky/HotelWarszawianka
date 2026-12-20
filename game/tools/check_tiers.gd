@@ -139,6 +139,7 @@ func _initialize() -> void:
 	_check_shadow_trial()
 	_check_android()
 	_check_mac()
+	_check_glass_mode()
 
 	if problems.is_empty():
 		print("check_tiers: OK (%d model ids, %d screens, %d comparisons with loop 2b, %d phones for Auto's budget)" % [
@@ -403,3 +404,31 @@ func _check_mac() -> void:
 	if not MacMode.is_touch(touch) or not MacMode.is_touch(click) or MacMode.is_touch(wheel):
 		problems.append("mac: a touch or click brings the pads back, the wheel doesn't")
 	print("mac: detection, Auto, x2 inside %.0f MP with MSAA 4x, overrides, keys and touches checked" % Tiers.MAC_BUDGET)
+
+
+func _check_glass_mode() -> void:
+	var setting: Dictionary = ProjectSettings.get_setting("shader_globals/glass_mode", {})
+	if setting.get("type") != "int" or setting.get("value") != 0:
+		problems.append("glass_mode must default to integer zero")
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var set_quality := main_src.get_slice("func _set_quality(", 1).get_slice("\nfunc ", 0)
+	if not set_quality.contains('global_shader_parameter_set("glass_mode", Tiers.glass_mode(quality))'):
+		problems.append("main.gd must write glass_mode from the resolved tier")
+	var forced := GpuQuirks.forced
+	var old_overrides := Tiers.overrides
+	Tiers.overrides = {}
+	GpuQuirks.forced = false
+	var expected := [0, 1, 2, 2, 2]
+	for quality in expected.size():
+		var want: int = 0 if GpuQuirks.lite() else expected[quality]
+		if Tiers.glass_mode(quality) != want:
+			problems.append("wrong glass_mode at %s" % Tiers.NAMES[quality])
+	Tiers.overrides = {"glass_mode": 2}
+	if Tiers.glass_mode(Tiers.LOW) != 0:
+		problems.append("an override enabled profile glass at Low")
+	GpuQuirks.forced = true
+	for quality in expected.size():
+		if Tiers.glass_mode(quality) != 0:
+			problems.append("lite enabled profile glass at %s" % Tiers.NAMES[quality])
+	GpuQuirks.forced = forced
+	Tiers.overrides = old_overrides

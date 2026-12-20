@@ -9,6 +9,7 @@ extends RefCounted
 ## landmarks.gd extends this script, so a site calls all of it without a prefix.
 
 const PixelFont := preload("res://scripts/pixel_font.gd")
+const GlassProfiles := preload("res://scripts/glass_profiles.gd")
 
 # --- material codes ---
 
@@ -479,13 +480,13 @@ func _lpoly(pts: Array) -> PackedVector2Array:
 # --- solids ---
 
 ## Walls round a polygon from y0 to y1, then (if roof_col.a > 0) its flat top.
-func _prism(poly: PackedVector2Array, y0: float, y1: float, wall: Color, roof: Color, wall_mode := -1.0, roof_mode := -1.0) -> void:
+func _prism(poly: PackedVector2Array, y0: float, y1: float, wall: Color, roof: Color,
+		wall_mode := -1.0, roof_mode := -1.0, run := 0.0) -> void:
 	if poly.size() < 3:
 		return
 	var keep := _mode
 	if wall_mode >= 0.0:
 		_mode = wall_mode
-	var run := 0.0
 	for i in poly.size():
 		var a := poly[i]
 		var b := poly[(i + 1) % poly.size()]
@@ -498,9 +499,11 @@ func _prism(poly: PackedVector2Array, y0: float, y1: float, wall: Color, roof: C
 
 
 ## Sides from ring0 (at y0) to ring1 (at y1), same number of corners, then a top.
-func _frustum(ring0: PackedVector2Array, y0: float, ring1: PackedVector2Array, y1: float, col: Color, top_col := Color(0, 0, 0, 0)) -> void:
+func _frustum(ring0: PackedVector2Array, y0: float, ring1: PackedVector2Array, y1: float, col: Color,
+		top_col := Color(0, 0, 0, 0), reference := PackedVector2Array()) -> void:
 	var n := ring0.size()
 	var c0 := _centre(ring0)
+	var run := 0.0
 	for i in n:
 		var a0 := ring0[i]
 		var b0 := ring0[(i + 1) % n]
@@ -516,8 +519,12 @@ func _frustum(ring0: PackedVector2Array, y0: float, ring1: PackedVector2Array, y
 			nrm = -nrm
 		var h0 := y0 - _g
 		var h1 := y1 - _g
-		var l := a0.distance_to(b0)
-		_quad(p0, p1, p2, p3, nrm, col, Vector2(0, h0), Vector2(l, h0), Vector2(l, h1), Vector2(0, h1), h1)
+		# The reference ring keeps one bay phase around a profiled shaft as its rings shrink.
+		var l := a0.distance_to(b0) if reference.is_empty() else reference[i].distance_to(reference[(i + 1) % n])
+		var end := run + l
+		_quad(p0, p1, p2, p3, nrm, col, Vector2(run, h0), Vector2(end, h0), Vector2(end, h1), Vector2(run, h1), h1)
+		if not reference.is_empty():
+			run = end
 	if top_col.a > 0.0:
 		_cap(ring1, y1, top_col)
 
@@ -1026,6 +1033,14 @@ func kit_roof_parapet(rect: Rect2, base_y: float, deck_y: float, top_y: float,
 		_wall(a, b, deck_y, top_y, -_out(inner, a, b), stone.darkened(0.28))
 	_strip(inner, outer, top_y, coping)
 	_mode = keep
+
+
+## UV2.x curtain tag. The zero tag is the ordinary M_GLASS code.
+static func kit_glass_mode(profile_id: int) -> float:
+	if profile_id < 0 or profile_id >= GlassProfiles.COUNT:
+		push_error("facade kit: glass profile ID outside the ledger: %d" % profile_id)
+		return M_GLASS
+	return M_GLASS + float(profile_id) / 128.0
 
 
 ## Tall window bays along a ring's walls: a pane `w` wide every `step` metres (the walls'

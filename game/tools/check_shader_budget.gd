@@ -21,7 +21,7 @@ const GPU_QUIRKS := preload("res://scripts/gpu_quirks.gd")
 const LIT_BUDGET := 260
 const UNSHADED_BUDGET := 320
 ## building.gdshader runs as its lite copy on these GPUs (gpu_quirks.gd).
-const BUDGETS := {"building.gdshader": 505}
+const BUDGETS := {"building.gdshader": 366}
 const BUILDING_SINGLE_CALLS := ["ghost_fade", "glass_wall"]
 ## W4 of the walls look (docs/design/walls-true-to-life.md 6.4): panel.gdshader keeps well under the
 ## lit budget (the panels are the one light fence; a fence that fails to link draws nothing).

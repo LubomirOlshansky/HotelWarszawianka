@@ -35,6 +35,10 @@ const MapBuilderRef := preload("res://scripts/map_builder.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Kit := preload("res://scripts/facade_kit.gd")
+const Profiles := Kit.GlassProfiles
+const PILOT := {"spire": Profiles.SPIRE_SHAFT, "unit": Profiles.UNIT, "skyliner": Profiles.SKYLINER,
+		"q22": Profiles.Q22, "cosmopolitan": Profiles.COSMOPOLITAN_SHAFT, "plater49": Profiles.PLATER49}
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
@@ -823,6 +827,7 @@ func _initialize() -> void:
 		var one := MeshProbe.Recorder.new()
 		var nf: int = marks.kit_flights.size()
 		marks.build(one, Rect2(), only)
+		_check_profile(only, one)
 		var one_found := _probe.examine(only, one)
 		_judge(only, one_found)
 		_judge_flights(only, marks.kit_flights.slice(nf))
@@ -846,6 +851,7 @@ func _initialize() -> void:
 		var nf: int = marks.kit_flights.size()
 		marks.build(rec, Rect2(), key)
 		_judge_flights(key, marks.kit_flights.slice(nf))
+		_check_profile(key, rec)
 		var tris := rec.pos.size() / 3
 		if tris == 0:
 			continue  # a skin site: it builds nothing of its own
@@ -889,6 +895,7 @@ func _initialize() -> void:
 				continue
 			var rec := MeshProbe.Recorder.new()
 			era_marks.build(rec, Rect2(), key)
+			_check_profile(key, rec)
 			if rec.pos.size() == 0:
 				continue
 			var found := _probe.examine(key, rec)
@@ -1019,3 +1026,20 @@ func _where(f: Dictionary, kind: String) -> String:
 	for v in at.slice(0, 3):
 		parts.append("(%.1f, %.1f, %.1f)" % [v.x, v.y, v.z])
 	return " e.g. at " + ", ".join(parts)
+
+
+## Only the pilot curtains may use M_GLASS's fraction. This includes the four KEEP
+## sites in the ordinary per-site mesh pass.
+func _check_profile(key: String, rec: MeshProbe.Recorder) -> void:
+	var expected: int = PILOT.get(key, Profiles.LEGACY)
+	var tag := Kit.kit_glass_mode(expected)
+	var found := false
+	for code in rec.codes:
+		if int(code) != int(Kit.M_GLASS) or code == Kit.M_GLASS:
+			continue
+		if code != tag:
+			problems.append("%s: unexpected curtain profile code %s" % [key, code])
+			return
+		found = true
+	if expected != Profiles.LEGACY and not found:
+		problems.append("%s: pilot curtain profile %d is missing" % [key, expected])

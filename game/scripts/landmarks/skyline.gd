@@ -1053,6 +1053,11 @@ func _build_tower(site: Dictionary) -> void:
 			## WTT's neutral S_TILE keeps its silver wash. Equal red and blue select
 			## the blank tile face, with neither the warm slits nor the cool panes.
 			part_skin = M_SKIN + float(S_TILE) / 16.0 if spec["key"] == "wtt" else M_STONE
+		if not crown and part_skin == skin:
+			if spec["key"] == "skyliner" and h >= 100.0:
+				part_skin = kit_glass_mode(GlassProfiles.SKYLINER)
+			elif spec["key"] == "unit" and mh >= tp.x - 0.5:
+				part_skin = kit_glass_mode(GlassProfiles.UNIT)
 		if crown_candidate:
 			## Keep the existing 6 cm offset where crown-level walls run on from the shaft.
 			var proud := Geometry2D.offset_polygon(poly, 0.06)
@@ -1077,7 +1082,8 @@ func _build_tower(site: Dictionary) -> void:
 				var p1 := _scaled(poly, taper_c, s1)
 				var keep_m := _mode
 				_mode = part_skin
-				_frustum(p0, base, p1, g + h, wall)
+				var reference := poly if part_skin == kit_glass_mode(GlassProfiles.UNIT) else PackedVector2Array()
+				_frustum(p0, base, p1, g + h, wall, Color.TRANSPARENT, reference)
 				_mode = keep_m
 				_cap(p1, g + h, roof)
 				if spec.has("strips") and not crown and h >= 100.0:
@@ -1203,7 +1209,7 @@ func _build_interkonti(zone: PackedVector2Array, spec: Dictionary) -> void:
 	var shaft := _ic_ring(IC_SHAFT)
 	var lower := _ic_ring(IC_LOWER)
 	var column := _ic_ring(IC_COLUMN)
-	var grid := M_SKIN + float(S_GRID) / 16.0
+	var grid := kit_glass_mode(GlassProfiles.PLATER49)
 	var dark := M_SKIN + float(S_DARK) / 16.0
 	# The podium: four storeys of glass in light bands over the whole plot, its roof pale.
 	_prism(zone, g - 0.4, g + IC_PODIUM, IC_PODIUM_GLASS, Color("#b9bec0"), M_SKIN + float(S_BANDS) / 16.0, M_STONE)
@@ -1216,13 +1222,23 @@ func _build_interkonti(zone: PackedVector2Array, spec: Dictionary) -> void:
 	_mode = M_LAMP
 	_wall(cut_a, cut_b, g + IC_PODIUM, g + IC_GAP_TOP, back_out, IC_STONE)
 	_mode = grid
+	# The lower glass starts at the upper shaft's second edge. Keep the same
+	# perimeter origin above and below the gap's ceiling.
+	var run := shaft[0].distance_to(shaft[1])
 	for i in lower.size():
 		var a := lower[i]
 		var b := lower[(i + 1) % lower.size()]
 		if i == 0:
 			continue  # the back wall, done above
-		_wall(a, b, g + IC_PODIUM, g + IC_GAP_TOP, _out(lower, a, b), IC_GLASS)
-	_prism(column, g + IC_PODIUM, g + IC_GAP_TOP, IC_GLASS, none, grid)
+		_wall(a, b, g + IC_PODIUM, g + IC_GAP_TOP, _out(lower, a, b), IC_GLASS, run)
+		run += a.distance_to(b)
+	# The column's long diagonal faces into the gap. Its two outside faces follow the shaft.
+	_wall(column[0], column[1], g + IC_PODIUM, g + IC_GAP_TOP, _out(column, column[0], column[1]), IC_GLASS)
+	_wall(column[1], column[2], g + IC_PODIUM, g + IC_GAP_TOP, _out(column, column[1], column[2]), IC_GLASS,
+			column[0].distance_to(column[1]))
+	run = shaft[0].distance_to(shaft[1]) + shaft[1].distance_to(shaft[2]) + shaft[2].distance_to(shaft[3])
+	run += shaft[3].distance_to(column[2])
+	_wall(column[2], column[0], g + IC_PODIUM, g + IC_GAP_TOP, _out(column, column[2], column[0]), IC_GLASS, run)
 	# The gap's ceiling: the underside of the shaft over the missing half, lit warm.
 	var gap := PackedVector2Array([shaft[0], shaft[1], cut_a])
 	_mode = M_LAMP
@@ -1672,12 +1688,13 @@ func _build_q22(zone: PackedVector2Array, spec: Dictionary) -> void:
 		return
 	# The wing: glass to a roof that slopes away from the shaft (the high side `slope_to`).
 	var to_shaft := (_centre(shaft) - _centre(wing)).normalized()
+	var curtain := kit_glass_mode(GlassProfiles.Q22)
 	_tower_cut(wing, g - 0.4, g + Q22_WING_H, {"slope_to": to_shaft, "cut_drop": Q22_WING_DROP},
-			Q22_GLASS, Q22_WING_ROOF, bands)
+			Q22_GLASS, Q22_WING_ROOF, curtain)
 	_collide(wing)
 	# The shaft: glass to the crown, the crown proud of it, the roof and its parapet.
 	var top := g + Q22_SHAFT_H
-	_prism(shaft, g - 0.4, top - Q22_CROWN, Q22_GLASS, none, bands)
+	_prism(shaft, g - 0.4, top - Q22_CROWN, Q22_GLASS, none, curtain)
 	var proud := Geometry2D.offset_polygon(shaft, 0.15, Geometry2D.JOIN_MITER)
 	var crown: PackedVector2Array = proud[0] if proud.size() == 1 else shaft
 	## The graphite service crown is opaque, so only its sign and lamps light up.
@@ -4232,12 +4249,12 @@ func _spire(outline: PackedVector2Array, g: float, glass: Color, roof: Color, sk
 	var perimeter := PackedFloat32Array([0.0])
 	for i in base.size():
 		perimeter.append(perimeter[i] + base[i].distance_to(base[(i + 1) % base.size()]))
+	_mode = kit_glass_mode(GlassProfiles.SPIRE_SHAFT)
 	for s in SPIRE_RINGS.size() - 1:
 		var h0: float = SPIRE_RINGS[s]
 		var h1: float = SPIRE_RINGS[s + 1]
 		var r0 := SpireMotion.ring(base, h0)
 		var r1 := SpireMotion.ring(base, h1)
-		_mode = skin
 		for i in base.size():
 			var j := (i + 1) % base.size()
 			var a := Vector3(r0[i].x, g + h0, r0[i].y)
@@ -7641,8 +7658,13 @@ func _build_cosmopolitan(zone: PackedVector2Array, spec: Dictionary) -> void:
 	if box.size() == 1:
 		_prism(box[0], g + CS_PODIUM, g + CS_PODIUM + 5.0, Color("#7e9a98"), Color("#b6bbb9"), M_PAVILION + 0.5, M_STONE)
 	# The shaft over the podium and the strip over the street, one glass skin; the strip's red soffit.
-	_prism(shaft, g + CS_PODIUM, g + CS_TOP - CS_CROWN, CS_GLASS, none, ribbon, M_STONE)
-	_prism(strip, g + CS_SOFFIT, g + CS_TOP - CS_CROWN, CS_GLASS, none, ribbon, M_STONE)
+	var curtain := kit_glass_mode(GlassProfiles.COSMOPOLITAN_SHAFT)
+	_prism(shaft, g + CS_PODIUM, g + CS_TOP - CS_CROWN, CS_GLASS, none, curtain, M_STONE)
+	# The strip's first corner is the shaft's fourth. Continue the exterior run there.
+	var strip_run := 0.0
+	for i in range(1, shaft.size()):
+		strip_run += shaft[i - 1].distance_to(shaft[i])
+	_prism(strip, g + CS_SOFFIT, g + CS_TOP - CS_CROWN, CS_GLASS, none, curtain, M_STONE, strip_run)
 	# The shaft and the overhang are solid to the helicopter as well; the collision faces want the same
 	# winding as the mapped outline's.
 	for pair: Array in [[shaft, g], [strip, g + CS_SOFFIT]]:

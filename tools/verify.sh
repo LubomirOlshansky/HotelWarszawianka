@@ -1969,7 +1969,12 @@ for s in $want; do
 		nightsync) check nightsync '^check_night_sync:' --script res://tools/check_night_sync.gd ;;
 		shaderbudget) check shaderbudget '^check_shader_budget:' --script res://tools/check_shader_budget.gd ;;
 		# The castle's street-level shot (2026-12-08): a material id decoded with int() comes through a flat varying, or a perspective camera speckles it (source only; CI too).
-		shaderids) check shaderids '^check_shader_ids:' --script res://tools/check_shader_ids.gd -- --selftest ;;
+		shaderids)
+			if python3 -I "$ROOT/tools/glass_profiles.py" --check; then
+				check shaderids '^check_shader_ids:' --script res://tools/check_shader_ids.gd -- --selftest
+			else
+				row FAIL shaderids 0 "glass profile ledger or generated constants are stale"
+			fi ;;
 		heliview) check heliview '^check_heli_view:' --script res://tools/check_heli_view.gd ;;
 		# Loop 2e: the HUD at phone size: 44 pt controls, 11 / 13 pt text, the safe area, no overlaps.
 		hud) check hud '^check_hud:' --script res://tools/check_hud.gd ;;

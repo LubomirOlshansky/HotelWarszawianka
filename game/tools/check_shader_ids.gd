@@ -6,13 +6,18 @@ extends SceneTree
 ## exactly; a perspective camera's interpolation rounded 5.0 to 4.9999995 on some pixels, int()
 ## took the next mode down and the Clock Tower's dials and the Bazyliszek's gold speckled.
 ##
-## Source only (no map): in every shader under res://shaders, a varying that the vertex stage
+## No map needed. In source, in every shader under res://shaders, a varying that the vertex stage
 ## fills from UV2 and the fragment stage passes to int() must be declared `flat`. `-- --selftest`
 ## runs the rule on the old building.gdshader lines (must fail) and on the fixed ones (must pass).
+## Curtain IDs also pass through the city surface, a compressed scene and main.gd's lite swap.
 ## Prints `check_shader_ids: OK`, else the offending shader and varying, exit 1.
 ##   godot --headless --path game --script res://tools/check_shader_ids.gd
 
 const DIR := "res://shaders/"
+const Kit := preload("res://scripts/facade_kit.gd")
+const ChunkedSurface := preload("res://scripts/chunked_surface.gd")
+const Main := preload("res://scripts/main.gd")
+const SAVED := "user://check_shader_ids_glass.scn"
 
 ## The old building.gdshader (smooth `style`, int(style.x)): the rule must flag it.
 const OLD := "varying vec2 style;\nvoid vertex() {\n\tstyle = UV2;\n}\nvoid fragment() {\n\tint mode = style.x >= 2.0 ? int(style.x) : 0;\n}\n"
@@ -22,7 +27,7 @@ const NEW := "varying vec2 style;\nvarying flat float style_x;\nvoid vertex() {\
 var _varying := RegEx.create_from_string("(?m)^\\s*varying\\s+(flat\\s+|smooth\\s+)?(?:highp\\s+|mediump\\s+|lowp\\s+)?[a-z0-9]+\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*;")
 
 
-func _init() -> void:
+func _initialize() -> void:
 	if "--selftest" in OS.get_cmdline_user_args():
 		var bad := _offenders(OLD)
 		var good := _offenders(NEW)
@@ -39,6 +44,7 @@ func _init() -> void:
 		n += 1
 		for v in _offenders(FileAccess.get_file_as_string(DIR + f)):
 			fails.append("%s: varying `%s` comes from UV2 and goes through int(): declare it `flat`" % [f, v])
+	fails.append_array(_check_glass_transport())
 	if not fails.is_empty():
 		for line in fails:
 			print("check_shader_ids: " + line)
@@ -47,6 +53,72 @@ func _init() -> void:
 		return
 	print("check_shader_ids: OK (%d shaders)" % n)
 	quit(0)
+
+
+func _check_glass_transport() -> PackedStringArray:
+	var code := FileAccess.get_file_as_string(GpuQuirks.BUILDING)
+	if not code.contains("varying flat float style_x;") or not code.contains("style_x = UV2.x;") \
+			or not code.contains("float scaled = fract(style_x) * 128.0;") or not code.contains("int id = int(round(scaled));") \
+			or not code.contains("id > 0, id < GLASS_PROFILE_COUNT, scaled == float(id)"):
+		return ["building.gdshader: glass tags must decode from flat UV2.x in the valid ID range"]
+	var surface := ChunkedSurface.new()
+	var kit := Kit.new()
+	kit.st = surface
+	kit._no_roof = true
+	kit._g = 10.0
+	for id in Kit.GlassProfiles.COUNT:
+		var x := float(id) * 2.0
+		kit._mode = Kit.kit_glass_mode(id)
+		kit._wall(Vector2(x, 0.0), Vector2(x + 1.0, 0.0), 11.0, 14.0, Vector2.DOWN, Color.WHITE)
+	var meshes := surface.meshes()
+	if meshes.size() != 1:
+		return ["glass transport fixture expected one city mesh"]
+	var mesh := meshes[0]
+	var arrays := mesh.surface_get_arrays(0)
+	if not _glass_ids_match(arrays):
+		return ["runtime curtain tags did not round-trip"]
+	var instance := MeshInstance3D.new()
+	var material := ShaderMaterial.new()
+	material.shader = load(GpuQuirks.BUILDING) as Shader
+	mesh.surface_set_material(0, material)
+	instance.mesh = mesh
+	var packed := PackedScene.new()
+	var err := packed.pack(instance)
+	instance.free()
+	if err == OK:
+		err = ResourceSaver.save(packed, SAVED, ResourceSaver.FLAG_COMPRESS)
+	if err != OK:
+		return ["could not save the curtain transport fixture: " + error_string(err)]
+	var saved := ResourceLoader.load(SAVED, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	if saved == null:
+		return ["could not load the curtain transport fixture"]
+	var loaded := saved.instantiate() as MeshInstance3D
+	var baked_mat := loaded.mesh.surface_get_material(0) as ShaderMaterial
+	var forced := GpuQuirks.forced
+	GpuQuirks.forced = true
+	Main._apply_prebuilt_building_shader(baked_mat)
+	GpuQuirks.forced = forced
+	var baked := loaded.mesh.surface_get_arrays(0)
+	var swapped := baked_mat.shader.code.contains(GpuQuirks.BUILDING_LITE_MODE)
+	loaded.free()
+	if not swapped or baked != arrays or not _glass_ids_match(baked):
+		return ["curtain tags, UVs or normals changed through the saved scene and lite swap"]
+	print("check_shader_ids: curtain tags 0–63 survived the city mesh, compressed scene and lite swap")
+	return []
+
+
+func _glass_ids_match(arrays: Array) -> bool:
+	var tags: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	if tags.size() != Kit.GlassProfiles.COUNT * 6:
+		return false
+	for i in tags.size():
+		var tag := tags[i].x
+		var scaled := fposmod(tag, 1.0) * 128.0
+		var id := roundi(scaled)
+		if int(tag) != int(Kit.M_GLASS) or scaled != float(id) or id != floori(positions[i].x / 2.0):
+			return false
+	return true
 
 
 ## The smooth varyings filled from UV2 that the code passes to int() (directly or a component).
