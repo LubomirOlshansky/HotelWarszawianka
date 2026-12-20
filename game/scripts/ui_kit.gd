@@ -350,8 +350,9 @@ static func icon_button(key: String, pt: float, art := ICON, inset := 0.0) -> Bu
 	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	image.texture = load("res://art/ui/heli.png") if key == "heli" else mark(key, px(art, pt))
-	image.modulate = Color.WHITE if key == "heli" else INK
+	var painted := key in ["heli", "car"]
+	image.texture = load("res://art/ui/%s.png" % key) if painted else mark(key, px(art, pt))
+	image.modulate = Color.WHITE if painted else INK
 	b.add_child(image)
 	image.set_anchors_preset(Control.PRESET_CENTER)
 	image.size = Vector2.ONE * px(art, pt)
