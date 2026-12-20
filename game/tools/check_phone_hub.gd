@@ -770,7 +770,7 @@ func _co_teraz_facts() -> void:
 			"Bartek appears as a callable STORY chapter and leaves the optional route row empty")
 	wallet.mark_story_invitation("tesla", false)
 	model = Rules.model(phone.facts())
-	_expect(model.story.get("text") == Phone.StoryArc.hook("tesla", "sms") and model.story.get("action") == "call"
+	_expect(model.story.get("text") == Phone.StoryArc.hook("tesla", "sms") and model.story.get("action") == "callback"
 			and not model.story.get("missed", true), "the exposed Bartek row keeps the callable SMS without a missed indicator")
 	wallet.intro.erase("tajny")
 	var toasts_before: int = hud.toasts.size()

@@ -34,6 +34,8 @@ shader_type spatial;
 
 global uniform float rain;
 global uniform float snow_cover;
+// access.gd push_lights(): x calm (emergency lenses steady and softer), y color_safe (red lens white).
+global uniform vec2 access_lights;
 uniform float clouds = 0.18;
 // Pedestrians swing their legs; vehicles leave this at 0.
 uniform float walk = 0.0;
@@ -180,8 +182,20 @@ void fragment() {
 	if (siren.x > 0.5) {
 		// Loop 3g-1 SIREN: a lit lens glows (by day too); an unlit one is dim but keeps its hue.
 		float lit = siren.x > 1.5 ? step(0.5, fract(TIME * siren.z + siren.y)) : 0.0;
-		ALBEDO = tint * mix(0.3, 1.0, lit);
-		em += tint * lit * (1.2 + 2.8 * lights_on);
+		// Beacons (police, guard, ambulance, fire: z 1.5 and up), not the van hazards (z 1.4),
+		// obey access.gd: Calm burns every lit lens steady at half strength (police.gd's halos
+		// do the same); colour-safe turns the red lens warm white (the halos' HALO_SAFE).
+		vec3 lens = tint;
+		if (siren.z > 1.45) {
+			if (siren.x > 1.5 && access_lights.x > 0.5) {
+				lit = 0.5;
+			}
+			if (access_lights.y > 0.5 && tint.g < 0.4 * tint.r && tint.b < 0.4 * tint.r) {
+				lens = vec3(1.0, 0.97, 0.88);
+			}
+		}
+		ALBEDO = lens * mix(0.3, 1.0, lit);
+		em += lens * lit * (1.2 + 2.8 * lights_on);
 	}
 	EMISSION = em;
 }

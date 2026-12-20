@@ -62,6 +62,7 @@ func _go() -> void:
 	door.done.connect(func(a: int, b: int, s: Dictionary) -> void: ends.append([a, b, s]))
 	door.covered.connect(func(on: bool) -> void: covers.append(on))
 	await _pixels()
+	await _back_while_loading()
 	await _choice()
 	await _counting()
 	await _coming_back()
@@ -128,6 +129,42 @@ func _choice() -> void:
 	await _frames(1)
 	_ok(door.pick.last == &"3d" and door.pick.cards.size() == 2, "the last choice is highlighted, both are on offer")
 	door.pick.close.pressed.emit()
+
+
+## Back while the 3D court loads: out at once, cancelled, nothing saved; going straight in again opens one
+## court, not two (the backed-out visit's load must not open its court in the next visit).
+func _back_while_loading() -> void:
+	door.offer_3d = true
+	_enter(_info(false, false))
+	await _frames(1)
+	door.pick.cards[1].pressed.emit()
+	var loading: bool = door.court == null and not load("res://scripts/threaded_art.gd").ready(Door.ART_3D)
+	print("padel door: backing out with the art %s" % ("still loading" if loading else "already in"))
+	_ok(door.pick != null and door.pick._waiting, "the pick waits for the court")
+	var e := InputEventAction.new()
+	e.action = "ui_cancel"
+	e.pressed = true
+	door.pick._input(e)
+	_ok(ends.size() == 1 and ends[0][2].get("cancelled", false) and not door.inside and door.court == null, "Back while loading: out, cancelled %s" % [ends])
+	_ok(covers == [true, false], "Back while loading: the city shows again %s" % [covers])
+	_ok(purse.keep.get(Door.KEY, {}).get("open_deska") == null, "Back while loading saves no open match")
+	_enter(_info(false, false))
+	await _frames(1)
+	door.pick.cards[1].pressed.emit()
+	for i in 600:
+		if door.court != null:
+			break
+		await process_frame
+	await _frames(10)
+	var courts := door.get_children().filter(func(c: Node) -> bool: return c.get_script() != null and (c.get_script() as Script).resource_path == Door.COURT3D)
+	_ok(door.court != null and courts.size() == 1, "in again after Back: one court (%d)" % courts.size())
+	if door.court != null:
+		door.court._on_menu(&"leave", {})
+	await _frames(2)
+	_ok(not door.inside and door.court == null, "left the court after Back")
+	# The picks above saved "3d" as the last choice; the next tests start from a save from before the choice.
+	purse.keep.clear()
+	ends.clear()
 
 
 ## Goes in by the 3D card and waits for the court.

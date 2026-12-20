@@ -273,7 +273,9 @@ const TOTAL := 43589
 ## Smolna 23 back as its own site and the SOWA, Aleje 6 and Smolna 11 ground floors (same way).
 ## 2026-12-15 the Jarmark's crystal entrance tree (#1623): its eight-sided car ring, 8 edges of two
 ## faces each: 42971 → 42987 (the CI's fresh bake confirms it on the PR).
-const TOTAL_TYPED := 42987
+## 2026-12-19 empty ground PR 2 (car-park aisles, #1590): turn-in mouths cut the kerbs where a lot meets the
+## street, so those kerb colliders split or go: 42987 → 42971, `--record` on a fresh bake of the head merged with main.
+const TOTAL_TYPED := 42971
 
 var problems: Array[String] = []
 var verbose := false

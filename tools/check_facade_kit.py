@@ -64,7 +64,6 @@ ALLOWED = {
     "_lw_window": "Kamienica Ławrynowicza: two trim colours (red arch, stone sill), a sill 10 cm narrower than the kit's",
     "_lw_balcony": "Kamienica Ławrynowicza: three colours (stone slab, brick wall, red coping)",
     "_u47_window": "Ujazdowskie 47: frame bands over and under the pane (four boxes; SILL_HEAD has three)",
-    "_u47_balcony": "Ujazdowskie 47: rail 13 cm lower than the kit's and no side rails",
     "_td_windows": "a whole wall of windows from one width",
     "_sm_window": "Stacja Muzeum: one unlit quad on a face of constant v",
     "_sm_window_v": "Stacja Muzeum: a red-framed quad on a face of constant u",
@@ -79,7 +78,7 @@ ALLOWED = {
 FRAME_HELPER = re.compile(r"^(?:static )?func (_[a-z0-9]+_(?:front_edge|ccw))\(", re.M)
 FRAME_ALLOWED = {
     "_cp_front_edge", "_dp_front_edge",
-    "_gpxz_front_edge", "_km_front_edge",
+    "_gpxz_front_edge",
     "_pp_ccw", "_pp_front_edge", "_pr_front_edge",
     "_tg_front_edge", "_ur1_front_edge", "_ur2_front_edge",
 }

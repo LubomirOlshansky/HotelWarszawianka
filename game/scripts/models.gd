@@ -1541,8 +1541,18 @@ static func _side_text(s: Shape, rects: Array[Rect2i], width: int, W: float, zc:
 ## today's was 24). Plain vertex colours (foliage.gdshader multiplies them by the instance's
 ## paint): a white body, PARKED_GLASS glass, dark wheels.
 static func parked_mesh() -> ArrayMesh:
+	return _parked_saloon(FIXED)
+
+
+## Same parked saloon with PAINT on the body so `Models.material()` tints each instance from
+## `INSTANCE_CUSTOM.rgb` (used by place scripts via `SoftThings.add_parked`).
+static func parked_painted_mesh() -> ArrayMesh:
+	return _parked_saloon(PAINT)
+
+
+static func _parked_saloon(body_mode: float) -> ArrayMesh:
 	var s := Shape.new()
-	var body := fin(Color.WHITE)
+	var body := fin(Color.WHITE, body_mode)
 	var glass := fin(PARKED_GLASS)
 	var lower := PackedVector2Array([Vector2(-2.08, 0.3), Vector2(-2.1, 0.6), Vector2(-1.94, 0.8),
 			Vector2(-0.82, 0.93), Vector2(1.42, 0.96), Vector2(2.04, 0.92), Vector2(2.1, 0.32)])

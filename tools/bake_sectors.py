@@ -161,8 +161,10 @@ SITE_PAD = 12.0
 SITE_KINDS = ("boat", "houseboat")
 # Buildings on the water that landmarks.gd turns into a hull by name (river.gd SAUNA_NAME: the
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
-SITE_BUILDING_NAMES = ("Sauna Wisła",)
+SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    (440.0, -821.0, 448.0, -813.0),  # Pawilon 512 (river.gd PAV_AT, 2026-12-18)
+    (-330.0, 1515.0, -75.0, 1630.0),  # mdm_wyzwolenia: Osiedle Latawiec along Aleja Wyzwolenia (pass B).
     (-277.0, 225.0, -275.0, 227.0),  # Nowy Świat 15/17, unnamed retail outline.
     (-310.0, 245.0, -308.0, 247.0),  # Al. Jerozolimskie 28, unnamed commercial outline.
     (-253.0, 148.0, -218.0, 189.0),  # Pałac Branickich at Nowy Świat and its unnamed pavilions.
@@ -192,6 +194,7 @@ SITE_AREAS = [
     (-2350.0, -2061.0, -2345.0, -2056.0),  # Row 231 M10: Stawki 10.
     (-2285.0, -2049.0, -2280.0, -2044.0),  # Row 231 M10: Stawki 5/7.
     (510, -1910, 605, -1838),      # m11: Praga-Północ district offices
+    (806.0, -2402.0, 811.0, -2398.0),  # targowa74: Targowa 74, the former railway directorate (praga2.gd)
     (-2610, -2025, -2505, -1945),   # m12: printing school
     (252, -631, 281, -581),        # m13: Dobra apartments and Zajęcza office
     (-2923, -521, -2915, -513),    # m14: Leszno 12; Leszno 14 has its own outline
@@ -442,8 +445,9 @@ SITE_AREAS = [
     (-718.0, 605.0, -676.0, 643.0),
     # Marszałkowska 99 (landmarks.gd _find_marszalkowska99): OSM building 5505 under M99_AT
     (-756.0, 566.0, -726.0, 650.0),
-    # Kino Muranów (landmarks.gd _find_kino_muranow): the cinema pavilion's outline under KM_AT
-    (-1700.0, -1240.0, -1640.0, -1170.0),
+    # Kino Muranów (landmarks.gd _find_kino_muranow): podium (2018), north/south blocks (2014, 2904),
+    # and both corner pavilions (north 10102 unnamed at -1704,-1273; south 7281 named at -1631,-1137)
+    (-1725.0, -1290.0, -1620.0, -1125.0),
     # The 14 unnamed Jana Pawła II retail partitions and the Nowolipie 17B slab.
     (-2119.0, -1033.0, -2074.0, -966.0),
     (-2217.0, -1047.0, -2214.0, -1043.0),  # Pasaż Muranów: unnamed south retail outline
@@ -782,6 +786,9 @@ def main(map_dir):
         lot_bake = json.load(fh)
     data["lots"] = lot_records(lot_bake)
     data["tree_pits"] = [value for pit in lot_bake.get("tree_pits", []) for value in pit] if isinstance(lot_bake, dict) else []
+    if isinstance(lot_bake, dict):
+        # The global kerb-feel index and the sector mesh use the same driveway mouths.
+        data["lot_entries"] = lot_bake.get("lot_entries", [])
     # centrum.json is the unchanged source. File the corrected trunks and cars in
     # the sector at their final position, keeping each crown beside its trunk.
     apply_lot_edits(data, lot_bake)

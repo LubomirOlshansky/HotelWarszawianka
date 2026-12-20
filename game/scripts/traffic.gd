@@ -37,6 +37,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Trams := preload("res://scripts/trams.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RaceLine := preload("res://scripts/race_line.gd")
+const WalkerIndex := preload("res://scripts/walker_index.gd")
 const PullCurve := preload("res://scripts/pull_curve.gd")
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
@@ -477,6 +478,15 @@ const STANDING_V := 1.5
 ## none is put down on it. A street not empty is refused for the race (RacePlanner.Plan
 ## `refuse`: its plan is searched again without the hop) and the racer takes its best other way.
 const HOP_DECIDE := 12.0
+## Sample the driven curve in metres. Allow the crossing window to move with a lane offset
+## and with the Bézier's bend away from the chord used by the offline classifier.
+const CUT_WALK_STEP := 2.0
+const CUT_SPAN_PAD := 4.0
+const CUT_WALK_MARGIN := 0.5
+const CUT_LOOK_HZ := 10.0
+const CUT_BLOCK_WAIT := 1.0
+## Seconds a retreat may make no reverse progress before it looks forward again (_resume_cut).
+const CUT_BACK_STALL := 1.5
 const HOP_STOP := 6.0
 ## Look for the player's footprint along the whole hop at roughly this spacing (m).
 const HOP_SAMPLE := 2.0
@@ -756,6 +766,19 @@ class Driver:
 	var block_off := 0.0
 	var block_wait := 0.0
 	var cuts_taken := 0
+	var cuts_refused := 0
+	## Directed cut refusals live for the race, including when its next leg is planned.
+	var no_cut: Dictionary[Vector2i, bool] = {}
+	var cut_refused: Callable
+	var cut_pending := false
+	var cut_roads := PackedFloat32Array()
+	var cut_road_edge := -1
+	var cut_check_slot := -1
+	var cut_check_phase := 0.0
+	var cut_checked := Vector3i(-1, -1, -1)
+	var cut_checked_line: RaceLine.Path
+	var cut_wait := 0.0
+	var cut_reversing := false
 	## Of those, the race links (yards, car parks, alleys: race_cuts.gd), for the race bench.
 	var links_taken := 0
 	## Step 5b: a wrong-way hop it has looked down and is taking (the street is held for it until
@@ -859,6 +882,12 @@ signal turned_back(d: Driver)
 ## its plan has dropped the hop (`plan.no_hop`); the race's owner gives it the metres left without
 ## it (`reroute`).
 signal hop_refused(d: Driver)
+
+## Filled by the owners of the walkers, using their existing movement updates.
+var walker_index := WalkerIndex.new()
+var _cut_refresh: Array[Callable] = []
+var _committed_cuts: Dictionary[Driver, bool] = {}
+var _cut_phase_seed := 0
 ## A car has been held up behind the player's stopped car for a while (it may shout).
 signal blocked_by_player(d: Driver)
 ## Loop 3g-1: the player's car hit a police car at `speed` m/s (police.gd: a warning or a ram).
@@ -1222,6 +1251,10 @@ func _process(dt: float) -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	graph.clock += dt
+	if not _cut_refresh.is_empty():
+		var work: Callable = _cut_refresh.pop_front()
+		if work.is_valid() and not work.call():
+			_cut_refresh.append(work)
 	_update_lamps()
 	_update_view()
 	if spawning:
@@ -1249,6 +1282,18 @@ func _process(dt: float) -> void:
 		if not d.ghost and (d.v < 1.0 or (not d.in_conn \
 				and (d.pass_t > 0.0 or absf(d.off - graph.lane_offset(d.edge, d.lane)) > OUT_OFF))):
 			_racers_out.append(d)
+	# The people index is read only by drivers that take shortcuts (the cut look, backing out of
+	# a refused one). The crazy town drivers do (crazy_route gives them a cut table), so outside
+	# races it is on while one is out (Mac bench #1573 r5: people +0.05 ms, the walker check's cost).
+	# A committed cut keeps it on whoever drives it: a race cancelled mid-cut turns its rival back
+	# into a cruiser (race_accel 0) that still finishes or backs out of the cut (review R20-G2).
+	var want := not _committed_cuts.is_empty()
+	if not want:
+		for d in _racers:
+			if not d.cuts.is_empty() or d.on_cut or d.cut_reversing:
+				want = true
+				break
+	walker_index.set_wanted(want)
 	var i := 0
 	visible_count = 0
 	_tick += 1
@@ -1768,7 +1813,14 @@ var _spawn_generation := 0
 
 
 ## Puts a driver on a lane and clears transient state so a pooled driver starts fresh.
-func _start(d: Driver, e: int, lane: int, s: float) -> void:
+func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false) -> void:
+	_committed_cuts.erase(d)
+	d.cut_reversing = false
+	d.cut_wait = 0.0
+	d.cut_checked = Vector3i(-1, -1, -1)
+	d.cut_checked_line = null
+	d.cut_check_phase = posmod(_cut_phase_seed * 7, 16) / 16.0
+	_cut_phase_seed += 1
 	_spawn_generation += 1
 	d.generation = _spawn_generation
 	d.active = true
@@ -1836,6 +1888,8 @@ func _start(d: Driver, e: int, lane: int, s: float) -> void:
 		d.race_cross_wait = RACE_CROSS_WAIT
 		d.race_rng = null
 	d.on_cut = false
+	if not keep_cut_memory:
+		_reset_cut_refusals(d)
 	d.doubt = false
 	d.hop_go = false
 	d.mistake_side = 0.0
@@ -1869,6 +1923,8 @@ func _start(d: Driver, e: int, lane: int, s: float) -> void:
 
 
 func _release(d: Driver) -> void:
+	_committed_cuts.erase(d)
+	_reset_cut_refusals(d)
 	if d.reg >= 0:
 		_lane_cars[d.reg].erase(d)
 	d.reg = -1
@@ -1947,6 +2003,7 @@ func remove(d: Driver) -> void:
 
 ## Moves a driver to a lane position at once (and its node, if any).
 func teleport(d: Driver, e: int, lane: int, s: float) -> void:
+	var keep_cut_memory := racing_mode(d) and not d.route.is_empty()
 	if d.active and d.kind < Kind.NODE:
 		# Loop 3g-1: a pooled car (a chasing police car off the map's edge) keeps its slot.
 		if d.reg >= 0:
@@ -1954,7 +2011,7 @@ func teleport(d: Driver, e: int, lane: int, s: float) -> void:
 		_active.erase(d)
 	elif d.active:
 		_release(d)
-	_start(d, e, lane, s)
+	_start(d, e, lane, s, keep_cut_memory)
 	d.v = 0.0
 	_place(d)
 
@@ -2018,6 +2075,7 @@ func stop_racing(d: Driver) -> void:
 	d.block_off = 0.0
 	d.block_wait = 0.0
 	d.plan = null
+	_reset_cut_refusals(d)
 	d.edge_visits.clear()
 	d.edge_exits.clear()
 	d.plan_edge = -1
@@ -2188,6 +2246,9 @@ func add_police(e: int, lane: int, s: float, shape := 0) -> Driver:
 ## never driven and keeps its body near the player (it is solid). It leaves every lane, or with
 ## `block_lane` (a lane of e) stands in that one at s, so the traffic there stops behind it.
 func park(d: Driver, e: int, s: float, at: Vector3, yaw: float, block_lane := -1) -> void:
+	_committed_cuts.erase(d)
+	d.cut_reversing = false
+	d.cut_pending = false
 	if d.reg >= 0:
 		_lane_cars[d.reg].erase(d)
 	d.reg = -1
@@ -2512,6 +2573,13 @@ func _exit_tree() -> void:
 
 func _enter_edge(d: Driver, e: int, lane: int, s: float, replacing := false) -> void:
 	var boundary_back := d.edge_wait >= 0.0 and (d.back == BACK_CURVE or d.back == BACK_UTURN)
+	_committed_cuts.erase(d)
+	d.cut_wait = 0.0
+	d.cut_reversing = false
+	d.cut_checked = Vector3i(-1, -1, -1)
+	d.cut_checked_line = null
+	if d.edge != e:
+		d.cut_road_edge = -1
 	# Its racing line goes on along the street it enters, or is dropped here (while its place is
 	# still the end of the curve it came by).
 	_line_settle(d)
@@ -2621,15 +2689,16 @@ func _town_car(d: Driver, racer: bool) -> bool:
 			and d.kind != Kind.BUS and d.kind != Kind.POLICE and d.route.is_empty()
 
 
-func _choose_next(d: Driver) -> void:
-	_choose_way(d)
+func _choose_next(d: Driver, road_only := false) -> void:
+	_choose_way(d, road_only)
 	_line_sync(d)
 
 
 ## Picks the edge after this one: by the race route, or at random with a liking
 ## for bigger roads and going straight; a U-turn only at a dead end.
-func _choose_way(d: Driver) -> void:
+func _choose_way(d: Driver, road_only := false) -> void:
 	var e := d.edge
+	road_only = road_only or d.cut_pending or d.cut_road_edge == e
 	d.end_from = INF
 	if d.plan != null:
 		# A racer on a street through its finish's circle, not past it: home where the street
@@ -2648,7 +2717,8 @@ func _choose_way(d: Driver) -> void:
 	var rev := graph.e_reverse[e]
 	var here := graph.direction(e, graph.e_s1[e])
 	var best := -1
-	if d.plan != null and not d.route.is_empty() and (not (d.chase or d.crazy > 0) or d.plan.step(e, 0)):
+	if not road_only and d.plan != null and not d.route.is_empty() \
+			and (not (d.chase or d.crazy > 0 or not d.no_cut.is_empty()) or d.plan.step(e, 0)):
 		# A racer with a plan: the quickest way on for it (docs/design/race-ai.md 5). It holds the
 		# way it chose for this street unless another saves Plan.SWITCH_GAIN s, and a wrong turn
 		# once taken is taken. (Step 6b part 2: a police chaser's plan is made anew whenever the
@@ -2699,13 +2769,14 @@ func _choose_way(d: Driver) -> void:
 				best = f
 		d.on_cut = false
 	elif not d.route.is_empty():
+		var dist := d.cut_roads if road_only and not d.cut_roads.is_empty() and (d.cut_pending or d.cut_road_edge == e) else d.route
 		var best_d := INF
 		var second := -1
 		var second_d := INF
 		for f in outs:
-			if d.edge_exits.has(f) or (d.plan != null and d.plan.shut.has(f)):
+			if d.edge_exits.has(f) or (d.plan != null and d.plan.shut.has(f)) or (road_only and graph.e_shut[f] < INF):
 				continue
-			var cost: float = graph.e_len[f] + d.route[graph.e_b[f]] + (60.0 if f == rev else 0.0)
+			var cost: float = graph.e_len[f] + dist[graph.e_b[f]] + (60.0 if f == rev else 0.0)
 			if cost < best_d:
 				second = best
 				second_d = best_d
@@ -2715,25 +2786,27 @@ func _choose_way(d: Driver) -> void:
 				second = f
 				second_d = cost
 		if racing_mode(d):
-			if not d.cuts.is_empty() and d.cuts.has(graph.e_b[e]) and best_d < INF:
-				var g := best_cut(graph, d.cuts[graph.e_b[e]], d.route, best_d)
+			var from := graph.e_b[e]
+			if not road_only and d.cuts.has(from) and best_d < INF:
+				var g := best_cut(graph, d.cuts[from], d.route, best_d, d.no_cut, from)
 				if g >= 0 and not d.edge_exits.has(g) and (d.plan == null or not d.plan.shut.has(g)):
 					_cut_to(d, e, g)
 					return
 			d.on_cut = false
-			if d.race_wrong > 0 and second >= 0 and second != rev and second_d < INF and d.route[graph.e_b[e]] > WRONG_FAR \
+			if not road_only and d.race_wrong > 0 and second >= 0 and second != rev and second_d < INF and d.route[graph.e_b[e]] > WRONG_FAR \
 					and _race_roll(d) < WRONG_CHANCE:
 				# Słoik's satnav: the second-best way (the route's distances bring him back).
 				best = second
 				d.race_wrong -= 1
 				d.wrong_turns += 1
-		if best < 0 and d.goal != Vector2.INF:
+		if best < 0 and (road_only or d.goal != Vector2.INF):
 			# Loop 3g-1: beyond the route's reach (distances_to's max_cost): the way whose end
 			# lies nearest the goal; back the way it came only at a dead end.
+			var goal := d.goal if d.goal != Vector2.INF else graph.node_pos[d.finish]
 			for f in outs:
-				if d.edge_exits.has(f) or (d.plan != null and d.plan.shut.has(f)):
+				if d.edge_exits.has(f) or (d.plan != null and d.plan.shut.has(f)) or (road_only and graph.e_shut[f] < INF):
 					continue
-				var cost: float = graph.node_pos[graph.e_b[f]].distance_to(d.goal) + (1000.0 if f == rev else 0.0)
+				var cost: float = graph.node_pos[graph.e_b[f]].distance_to(goal) + (1000.0 if f == rev else 0.0)
 				if cost < best_d:
 					best_d = cost
 					best = f
@@ -2957,6 +3030,259 @@ func _player_in_hop(d: Driver) -> bool:
 	return false
 
 
+func _reset_cut_refusals(d: Driver) -> void:
+	d.no_cut.clear()
+	d.cut_refused = Callable()
+	d.cuts_refused = 0
+	d.cut_pending = false
+	d.cut_roads = PackedFloat32Array()
+	d.cut_road_edge = -1
+
+
+## One shared queue for all race owners, even when several packs refuse on the same frame.
+func queue_cut_refresh(work: Callable) -> void:
+	if not _cut_refresh.has(work):
+		_cut_refresh.append(work)
+
+
+## Stagger approach looks; a new trajectory and the actual entry both require a fresh look.
+func _cut_look(d: Driver, commit := false) -> bool:
+	var slot := floori(graph.clock * CUT_LOOK_HZ + d.cut_check_phase)
+	var trajectory := Vector3i(d.edge, d.lane, d.next_edge)
+	if not commit and slot == d.cut_check_slot and trajectory == d.cut_checked and d.line == d.cut_checked_line:
+		return true
+	d.cut_check_slot = slot
+	d.cut_checked = trajectory
+	d.cut_checked_line = d.line
+	var cut := Vector2i(graph.e_b[d.edge], graph.e_a[d.next_edge])
+	if _cut_clear(d, cut, commit):
+		return true
+	_refuse_cut(d)
+	d.on_cut = false
+	_way_clear(d)
+	_choose_next(d, true)
+	return false
+
+
+func _refuse_cut(d: Driver) -> void:
+	var cut := Vector2i(graph.e_b[d.edge], graph.e_a[d.next_edge])
+	d.no_cut[cut] = true
+	d.cut_road_edge = d.edge
+	d.cuts_refused += 1
+	if d.cut_edge == d.edge:
+		d.cuts_taken -= 1
+		d.cut_edge = -1
+	if d.cut_refused.is_valid():
+		if d.plan != null:
+			d.plan.refuse_cut(cut)
+		d.cut_refused.call(d)
+	elif d.plan != null:
+		d.plan = null
+
+
+## Whether a directed cut's footway crossings are free on the car's actual lane-dependent line.
+func _cut_clear(d: Driver, cut: Vector2i, commit := false) -> bool:
+	var spans := PackedFloat32Array() if commit else RaceCuts.footways(cut)
+	return walker_index.is_empty() or (not commit and spans.is_empty()) or _cut_gap(d, spans, cut) == INF
+
+
+## Clearance in metres to a walker or their next second of movement. Before entry, look
+## through all footway spans. Once in the cut, keep enough of the whole curve in view to brake
+## for a late entrant, including a walker who has left the pavement.
+func _cut_gap(d: Driver, spans: PackedFloat32Array, cut: Vector2i) -> float:
+	var base := -d.cu if d.in_conn else graph.e_s1[d.edge] - d.s
+	var start := d.cu if d.in_conn else 0.0
+	var nose := d.length * 0.5 + CUT_WALK_MARGIN
+	var end := minf(d.conn_len + nose, start + _cut_braking_distance(d) + HOP_DECIDE + nose) if d.in_conn else d.conn_len + nose
+	var origin := graph.node_pos[cut.x]
+	var direction := origin.direction_to(graph.node_pos[cut.y])
+	var radius := d.size.x * 0.5 + CUT_WALK_MARGIN
+	var travelled := 0.0
+	var s := start
+	var a := _cut_point(d, base, s)
+	while s < end:
+		var t := minf(s + CUT_WALK_STEP, end)
+		var b := _cut_point(d, base, t)
+		var metres := a.distance_to(b)
+		if spans.is_empty() or _cut_span_near(spans, (a - origin).dot(direction), (b - origin).dot(direction)):
+			var y0 := lerpf(d.conn_y0, d.conn_y1, minf(s / d.conn_len, 1.0))
+			var y1 := lerpf(d.conn_y0, d.conn_y1, minf(t / d.conn_len, 1.0))
+			var hit := walker_index.first_hit(a, b, y0, y1, radius)
+			if hit < INF:
+				if not d.in_conn:
+					return 0.0
+				return _cut_logical_room(d, start, t, maxf(travelled + metres * hit - nose, 0.0))
+		travelled += metres
+		a = b
+		s = t
+	return INF
+
+
+## The body extends a fixed distance on the ground. Convert that clearance back to the curve's
+## logical metres before clamping the frame's movement.
+func _cut_logical_room(d: Driver, start: float, end: float, room: float) -> float:
+	if room <= 0.0:
+		return 0.0
+	var s := start
+	var a := _cut_point(d, -d.cu, s)
+	while s < end:
+		var t := minf(s + CUT_WALK_STEP, end)
+		var b := _cut_point(d, -d.cu, t)
+		var metres := a.distance_to(b)
+		if metres >= room:
+			return lerpf(s, t, room / metres) - start
+		room -= metres
+		a = b
+		s = t
+	return end - start
+
+
+func _cut_point(d: Driver, base: float, s: float) -> Vector2:
+	if s < 0.0 and d.in_conn and d.line == null:
+		return graph.point_at(d.edge, maxf(graph.e_s0[d.edge], graph.e_s1[d.edge] + s), d.off) + d.line_carry
+	var ahead := base + s
+	return _way_at(d, ahead + 0.001) + d.line_carry.move_toward(Vector2.ZERO, LINE_EASE * maxf(ahead, 0.0))
+
+
+## Stationary crowd placement can run between traffic frames. Committed cuts remain reserved
+## until the racer reaches the road at either end, including while it backs out.
+func cut_corridor_occupied(at: Vector3) -> bool:
+	var point := Vector2(at.x, at.z)
+	for d: Driver in _committed_cuts:
+		var radius := d.size.x * 0.5 + CUT_WALK_MARGIN
+		var nose := d.length * 0.5 + CUT_WALK_MARGIN
+		var box := Rect2(d.conn[0], Vector2.ZERO)
+		for p in d.conn:
+			box = box.expand(p)
+		if not box.grow(radius + nose + absf(d.line_dyn) + d.line_carry.length()).has_point(point):
+			continue
+		var first := -nose
+		var a := _cut_point(d, -d.cu, first)
+		while first < d.conn_len + nose:
+			var s := minf(first + CUT_WALK_STEP, d.conn_len + nose)
+			var b := _cut_point(d, -d.cu, s)
+			var near := Geometry2D.get_closest_point_to_segment(point, a, b)
+			var t := clampf(a.distance_to(near) / maxf(a.distance_to(b), 0.001), 0.0, 1.0)
+			var y := lerpf(d.conn_y0, d.conn_y1, clampf(lerpf(first, s, t) / d.conn_len, 0.0, 1.0))
+			if near.distance_squared_to(point) <= radius * radius and absf(y - at.y) <= WalkerIndex.LEVEL_GAP:
+				return true
+			a = b
+			first = s
+	return false
+
+
+## Clamp reverse motion using the same people index as the forward sweep.
+func _walker_reverse_room(d: Driver, room: float) -> float:
+	if room <= 0.0 or walker_index.is_empty() or d.ghost:
+		return room
+	var tail := d.length * 0.5 + CUT_WALK_MARGIN
+	var radius := d.size.x * 0.5 + CUT_WALK_MARGIN
+	var a := _reverse_point(d, 0.0)
+	# Logical connector metres need not match ground metres on the racing line.
+	var first := _reverse_point(d, room)
+	var pace := Vector2(a.x - first.x, a.z - first.z).length() / room
+	var limit := room + tail / maxf(pace, 0.2)
+	var travelled := 0.0
+	var s := 0.0
+	while s < limit:
+		var end := minf(s + CUT_WALK_STEP, limit)
+		var b := _reverse_point(d, end)
+		var from := Vector2(a.x, a.z)
+		var to := Vector2(b.x, b.z)
+		var length := from.distance_to(to)
+		var hit := walker_index.first_hit(from, to, a.y, b.y, radius)
+		if hit < INF:
+			return clampf((travelled + hit * length - tail) / maxf(pace, 0.001), 0.0, room)
+		travelled += length
+		a = b
+		s = end
+	return room
+
+
+func _reverse_point(d: Driver, behind: float) -> Vector3:
+	var e := d.edge
+	var s := d.s - behind
+	if d.in_conn:
+		var cu := d.cu - behind
+		if cu >= 0.0:
+			var t := cu / d.conn_len
+			var p := _cut_point(d, -d.cu, cu)
+			return Vector3(p.x, lerpf(d.conn_y0, d.conn_y1, t), p.y)
+		e = d.back_edge if not d.cut_reversing and d.back_edge >= 0 else d.edge
+		s = graph.e_s1[e] + cu
+	var lane := d.back_lane if d.in_conn and not d.cut_reversing and d.back_edge >= 0 else d.lane
+	var off := graph.lane_offset(e, lane) if d.in_conn else d.off
+	var q := graph.point_at(e, maxf(s, graph.e_s0[e]), off) + d.line_carry
+	return Vector3(q.x, graph.height(e, maxf(s, graph.e_s0[e])), q.y)
+
+
+func _retreat_from_cut(d: Driver, dt: float) -> void:
+	_refuse_cut(d)
+	d.cut_reversing = true
+	d.back_v = 0.0
+	d.cut_wait = 0.0
+	_drive_cut_back(d, dt)
+
+
+## Backing out of a refused cut. `cut_wait` counts the seconds with no reverse progress: a car,
+## the player or a walker behind can hold it for good, so after CUT_BACK_STALL it looks forward
+## again and drives on through the cut once the way is clear (review R20-G3).
+func _drive_cut_back(d: Driver, dt: float) -> void:
+	d.v = 0.0
+	var room := _room_behind(d).x
+	var speed := minf(d.back_v + ACCEL * dt, BACK_TURN)
+	var step := _walker_reverse_room(d, minf(speed * dt, room))
+	d.back_v = maxf(step, 0.0) / dt
+	d.cut_wait = 0.0 if step > 0.0 else d.cut_wait + dt
+	if d.cut_wait >= CUT_BACK_STALL and _resume_cut(d):
+		_place(d)
+		return
+	d.cu -= maxf(step, 0.0)
+	if d.cu <= 0.0 and step > 0.0:
+		d.cu = 0.0
+		_place(d)
+		_enter_edge(d, d.edge, d.lane, maxf(graph.e_s0[d.edge], graph.e_s1[d.edge] - 0.1))
+	else:
+		d.ls = graph.e_s0[d.next_edge] - (d.conn_len - d.cu)
+	_place(d)
+
+
+## A stalled retreat drives on through the cut when its forward sweep is clear. The cut counts
+## as taken again (the refusal had uncounted it); the race keeps its road-only route from the far
+## end, which the refusal already queued.
+func _resume_cut(d: Driver) -> bool:
+	if not d.in_conn or not d.on_cut or d.next_edge < 0 or d.conn.size() != 4:
+		return false
+	var cut := Vector2i(graph.e_b[d.edge], graph.e_a[d.next_edge])
+	if not walker_index.is_empty() and _cut_gap(d, PackedFloat32Array(), cut) < INF:
+		d.cut_wait = 0.0  # still occupied: look again after another stall
+		return false
+	d.cut_reversing = false
+	d.back_v = 0.0
+	d.cut_wait = 0.0
+	if d.cut_edge != d.edge:
+		d.cut_edge = d.edge
+		d.cuts_taken += 1
+	d.ls = graph.e_s0[d.next_edge] - (d.conn_len - d.cu)
+	return true
+
+
+static func _cut_span_near(spans: PackedFloat32Array, a: float, b: float) -> bool:
+	var lo := minf(a, b) - CUT_SPAN_PAD
+	var hi := maxf(a, b) + CUT_SPAN_PAD
+	for k in range(0, spans.size() - 1, 2):
+		if spans[k] > hi:
+			break
+		if spans[k + 1] >= lo:
+			return true
+	return false
+
+
+static func _cut_braking_distance(d: Driver) -> float:
+	var brake := d.race_brake if d.race_brake > 0.0 else RACE_DECEL * 0.7
+	return d.v * d.v / (2.0 * minf(brake, 10.0))
+
+
 ## Human rivals: the curve of the shortcut (or race link) from the end of edge e, lane `lane`, onto
 ## edge g (into the lane of the same number, or g's last): race_cuts.gd `curve`.
 func cut_curve(e: int, lane: int, g: int) -> PackedVector2Array:
@@ -2967,11 +3293,13 @@ func cut_curve(e: int, lane: int, g: int) -> PackedVector2Array:
 ## the junction ahead, race_cuts.gd), or -1 when none beats `road` (the best road route's metres
 ## from that junction, by `route`). The routing counts a cut exactly so (RaceCuts.cost, with the
 ## CUT_GAIN it must save), so a racer never circles a cut it won't take. Static for check_race_cuts.gd.
-static func best_cut(graph: LaneGraph, cuts: PackedFloat32Array, route: PackedFloat32Array, road: float) -> int:
+static func best_cut(graph: LaneGraph, cuts: PackedFloat32Array, route: PackedFloat32Array, road: float, no_cut := {}, from := -1) -> int:
 	var best_g := -1
 	var best_cost := road
 	for k in range(0, cuts.size(), 2):
 		var g := int(cuts[k])
+		if not no_cut.is_empty() and no_cut.has(Vector2i(from, graph.e_a[g])):
+			continue
 		var cost: float = RaceCuts.cost(cuts[k + 1], graph.e_len[g]) + route[graph.e_b[g]]
 		if cost < best_cost:
 			best_cost = cost
@@ -3044,6 +3372,13 @@ func _player_level_ahead(d: Driver, along: float) -> bool:
 
 
 func _drive(d: Driver, dt: float) -> void:
+	if d.cut_reversing:
+		if not d.held and d.daze <= 0.0 and d.stun <= 0.0:
+			_drive_cut_back(d, dt)
+		else:
+			d.daze -= dt
+			d.stun -= dt
+		return
 	if d.parked:
 		# Loop 3g-1: a police car parked off the lane (a trap, a blocker, a roadblock).
 		d.visible = on_screen(d.pos, d.size.y)
@@ -3060,7 +3395,7 @@ func _drive(d: Driver, dt: float) -> void:
 		d.edge_failed = false
 	if d.back != BACK_NONE:
 		# Turning back: the plan looks for the new way meanwhile; backing up is its own drive.
-		if d.plan != null and d.back_edge >= 0:
+		if d.plan != null and d.back_edge >= 0 and not d.cut_pending:
 			d.plan.step(d.back_edge, PLAN_SLICE)
 		if d.back != BACK_STOP and d.back != BACK_UTURN:
 			var before := Vector2(d.s, d.cu)
@@ -3076,6 +3411,14 @@ func _drive(d: Driver, dt: float) -> void:
 	var e := d.edge
 	var racer := racing_mode(d)
 	var hop_stop := false
+	var walker_gap := INF
+	if d.in_conn and d.on_cut and not d.ghost and d.next_edge >= 0 and d.conn.size() == 4:
+		if not walker_index.is_empty():
+			walker_gap = _cut_gap(d, PackedFloat32Array(), Vector2i(graph.e_b[e], graph.e_a[d.next_edge]))
+		d.cut_wait = d.cut_wait + dt if walker_gap < 0.3 and d.v < 0.3 and not d.held else 0.0
+		if d.cut_wait >= CUT_BLOCK_WAIT:
+			_retreat_from_cut(d, dt)
+			return
 	if racer and d.on_cut and not d.in_conn and not d.hop_go and d.next_edge >= 0 and RaceCuts.is_link(d.conn):
 		hop_stop = _hop_look(d)
 	var v0 := graph.e_speed[e] * d.speed_factor
@@ -3116,11 +3459,16 @@ func _drive(d: Driver, dt: float) -> void:
 	var lead_parked := false
 	# The lane it is in (or curving into); the ghost reads lanes without being in them.
 	var lane_id: int = d.next_reg if d.in_conn else graph.e_lane0[e] + d.lane
-	if d.plan != null and d.back == BACK_NONE and d.in_conn and d.halt_e < 0 and d.conn_end < 0.0:
-		# Turning back: in a junction's curve, with the car ahead backing out of the street it is
-		# turning into: backwards out of the curve, out of that car's way.
+	if d.back == BACK_NONE and d.in_conn and d.halt_e < 0 and d.conn_end < 0.0 and (d.plan != null or d.on_cut):
+		# Leave room for the driver ahead to retreat. On a legacy cut, back out on the same
+		# trajectory and remember the directed refusal.
 		for o in _lane_cars[lane_id]:
-			if o != d and o.ls > d.ls and (o.back == BACK_OUT or o.back == BACK_CURVE) and o.ls - d.ls < BACK_FOLLOW:
+			if o == d or o.ls <= d.ls or o.ls - d.ls >= BACK_FOLLOW:
+				continue
+			if o.cut_reversing and not d.ghost and d.on_cut and d.conn.size() == 4 and o.edge == e:
+				_retreat_from_cut(d, dt)
+				return
+			if d.plan != null and (o.back == BACK_OUT or o.back == BACK_CURVE):
 				if _curve_back(d):
 					_drive_back(d, dt)
 					return
@@ -3334,7 +3682,7 @@ func _drive(d: Driver, dt: float) -> void:
 					if g < gap:
 						gap = g
 						lead_v = maxf(0.0, Vector2(player_vel.x, player_vel.z).dot(fwd))
-		if ((cross and gap == d.cross_gap) or gap == out_gap) and d.v < 0.3 and d.tram_gap == INF:
+		if ((cross and gap == d.cross_gap) or gap == out_gap) and d.v < 0.3 and d.tram_gap == INF and walker_gap == INF:
 			d.cross_wait += dt
 			# A town car stopped in a junction's curve for a racer standing across its way (a rival that
 			# chanced a red into the box: each waits for the other) goes after KNOT_BOX_WAIT, not 8 s
@@ -3348,9 +3696,10 @@ func _drive(d: Driver, dt: float) -> void:
 			d.cross_wait = 0.0
 		d.cross_ignore -= dt
 	# A fresh or cached road-car look, squeezing through traffic, and giving up waiting
-	# can all change the road-car gap. The tram clearance always applies.
-	if d.tram_gap < INF and d.tram_gap <= gap:
-		gap = d.tram_gap
+	# can all change the road-car gap. Clearance for trams and walkers still applies.
+	var yield_gap := minf(d.tram_gap, walker_gap)
+	if yield_gap < INF and yield_gap <= gap:
+		gap = yield_gap
 		lead_v = 0.0
 	if d.back != BACK_NONE:
 		pass  # turning back: no pass, no lane change, no block
@@ -3483,8 +3832,8 @@ func _drive(d: Driver, dt: float) -> void:
 	var step := d.v * dt
 	if d.away_debt > 0.0 or d.away_pace < 1.0:
 		step *= _away_pace(d, dt)
-	if d.tram_gap < INF:
-		step = minf(step, maxf(d.tram_gap, 0.0))
+	if yield_gap < INF:
+		step = minf(step, maxf(yield_gap, 0.0))
 	# The lane graph's metres the step makes: on a racing line by the line's own way.
 	var along := step
 	if d.line != null:
@@ -3501,6 +3850,8 @@ func _drive(d: Driver, dt: float) -> void:
 			d.line_dyn = d.off - graph.lane_offset(e, d.lane)
 	elif d.in_conn:
 		along = step * d.conn_pace
+	# Walker clearance uses the curve's logical metres, including on a racing line.
+	along = minf(along, walker_gap)
 	if d.line_carry != Vector2.ZERO:
 		d.line_carry = d.line_carry.move_toward(Vector2.ZERO, LINE_EASE * step)
 	if d.line_was != null:
@@ -3529,6 +3880,14 @@ func _drive(d: Driver, dt: float) -> void:
 		else:
 			d.ls = end_s - (d.conn_len - d.cu)
 	else:
+		# Evaluate the final trajectory after lane changes, once per frame even at commitment.
+		if d.on_cut and not d.ghost and d.next_edge >= 0 and d.conn.size() == 4:
+			var left := maxf(graph.e_s1[e] - d.s, 0.0)
+			var commit := along >= left
+			if commit:
+				_line_settle(d)
+			if (commit or left <= _cut_braking_distance(d) + HOP_DECIDE) and not _cut_look(d, commit):
+				along = minf(along, left)
 		d.s += minf(along, maxf(boundary - d.s, 0.0))
 		# Checked before the junction curve: a fast car can cross the last metres in a frame.
 		if d.s >= arrive_at:
@@ -3551,6 +3910,8 @@ func _drive(d: Driver, dt: float) -> void:
 			if d.next_edge >= 0:
 				_line_settle(d)
 				d.in_conn = true
+				if d.on_cut and not d.ghost and d.conn.size() == 4:
+					_committed_cuts[d] = true
 				d.cu = d.s - graph.e_s1[e]
 				_register(d, d.next_reg)
 				d.ls = graph.e_s0[d.next_edge] - (d.conn_len - d.cu)
@@ -4786,9 +5147,10 @@ func _room_behind(d: Driver) -> Vector2:
 	for o in _lane_cars[lane_id]:
 		if o != d and o.ls <= d.ls:
 			behind = minf(behind, d.ls - o.ls - (o.length + d.length) * 0.5)
-	if d.in_conn and d.back_edge >= 0:
-		var f := d.back_edge
-		for o in _lane_cars[graph.e_lane0[f] + d.back_lane]:
+	if d.in_conn and (d.back_edge >= 0 or d.cut_reversing):
+		var f := d.edge if d.cut_reversing else d.back_edge
+		var lane := d.lane if d.cut_reversing else d.back_lane
+		for o in _lane_cars[graph.e_lane0[f] + lane]:
 			if o != d:
 				behind = minf(behind, d.cu + graph.e_s1[f] - o.ls - (o.length + d.length) * 0.5)
 	var here := Vector2(d.pos.x, d.pos.z)
@@ -4862,7 +5224,11 @@ func _back_along(d: Driver, dt: float, to: float, v_end: float) -> int:
 	var brake := d.race_brake if d.race_brake > 0.0 else RACE_DECEL * 0.7
 	# (The player's car backs up at 0.6 of its pull, car.gd.)
 	d.back_v = minf(minf(d.back_v + maxf(d.race_accel, ACCEL) * 0.6 * dt, BACK_SPEED), sqrt(v_end * v_end + 2.0 * brake * room))
-	d.s -= minf(d.back_v * dt, room)
+	var step := _walker_reverse_room(d, minf(d.back_v * dt, room))
+	if step <= 0.0:
+		d.back_v = 0.0
+		return 2
+	d.s -= step
 	d.ls = d.s
 	return 0
 
@@ -5084,7 +5450,10 @@ func _drive_back(d: Driver, dt: float) -> void:
 		else:
 			d.back_wait = 0.0
 			d.back_v = minf(minf(d.back_v + maxf(d.race_accel, ACCEL) * 0.6 * dt, BACK_TURN), sqrt(2.0 * RACE_DECEL * free.x) + 0.3)
-			d.cu -= minf(d.back_v * dt, free.x)
+			var step := _walker_reverse_room(d, minf(d.back_v * dt, free.x))
+			if step <= 0.0:
+				d.back_v = 0.0
+			d.cu -= step
 			if d.cu <= 0.0:
 				# Out on the road behind, at its end: the new way on from there; first room for a
 				# car that still has to come out after it.
@@ -5345,7 +5714,7 @@ func _line_drop(d: Driver) -> void:
 ## nothing else has changed). Dropped when d is no racer on a line (any more), has no way on, or
 ## is turning round.
 func _line_sync(d: Driver, more_only := false) -> void:
-	if not lined(d) or d.next_edge < 0 or d.back != BACK_NONE or d.conn_end >= 0.0:
+	if not lined(d) or d.cut_pending or d.next_edge < 0 or d.back != BACK_NONE or d.conn_end >= 0.0:
 		_way_clear(d)
 		_line_drop(d)
 		return

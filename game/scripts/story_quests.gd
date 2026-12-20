@@ -84,6 +84,9 @@ const AIR_OK := ["padel"]
 const GROUND_ONLY_BLOCK := "in the air or in water"
 static var BOAT_FAILURES := int(Pacer.num("story_skip", "boat_failures"))
 static var BOAT_STALL_MS := int(Pacer.num("story_skip", "boat_stall") * 1000.0)
+static var RERING: float = Pacer.num("story", "rering")
+static var RERING_MAX := int(Pacer.num("story", "rering_max"))
+static var RERING_CHAPTERS: Array = Pacer.ids("story", "rering_chapters")
 
 var hud: CanvasLayer
 ## () -> [position: Vector3, km/h, flying: bool]
@@ -149,12 +152,20 @@ var _owed_left := 0.0
 var _seen := -1
 var _skip_successor := ""
 var _foreground := true
+var _retry_dt := 0.0
+var _retry_resumed := false
+var _restore_retries := true
+var _retry_admitted: Callable
+var _retry_turn: Callable
 
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
 		_foreground = false
+		_retry_dt = 0.0
 	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
+		if not _foreground:
+			_retry_resumed = true
 		_foreground = true
 
 
@@ -194,6 +205,9 @@ func bind_opening(call: Callable) -> void:
 
 func bind_director(director: RefCounted, settings: Object, police: Node) -> void:
 	play_block = director.start_blocker
+	_retry_admitted = director.may_start
+	_retry_turn = director.my_turn
+	director.story_retry = retry_chapter
 	clear_skip_miss = director.clear_story_miss
 	tester_skip = func() -> bool: return settings != null and settings.test_device
 	stall_allowed = func() -> bool: return police == null or not police.chasing()
@@ -208,6 +222,7 @@ func bind_director(director: RefCounted, settings: Object, police: Node) -> void
 func _wire_handoff(call: Callable) -> void:
 	var act := call.get_object() as Activity if call.is_valid() else null
 	if act != null:
+		act.story_ring_shown = _ring_shown
 		act.handoff_to = _handoff
 		act.handoff_ready = playable
 		act.offer_empty = _offer_empty
@@ -380,6 +395,9 @@ func _now() -> Array:
 
 func _process(dt: float) -> void:
 	_tick += dt
+	if _foreground and not _retry_resumed:
+		_retry_dt += dt
+	_retry_resumed = false
 	if _skip_successor != "" and not hud.card_is(self):
 		_skip_handoff_step(_skip_successor, "interrupted", "displaced")
 		_skip_successor = ""
@@ -392,7 +410,9 @@ func _process(dt: float) -> void:
 	if _tick < TICK:
 		return
 	_tick = 0.0
-	step()
+	var elapsed := _retry_dt
+	_retry_dt = 0.0
+	step(elapsed)
 
 
 ## The friend's card goes (it ran out, the car left the ring, another card took its place: Astra hunt
@@ -427,6 +447,7 @@ func mark_result(id: String, gold: bool) -> void:
 		return
 	var advances := not gold and StoryArc.next_id(wallet.intro, wallet.jobs) == id
 	if Activity.QuestBook.mark_result(wallet.intro, id, gold):
+		wallet.keep_unset(StoryArc.RERING_KEY + id)
 		if advances:
 			chapter_finished()
 		wallet.save()
@@ -509,9 +530,109 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 		wallet.keep_progress(Wallet.OWED_TIME_KEY, Vector2(maxf(0.0, _owed_in), _owed_left))
 
 
-## The slow part: the beacon at the nearest start, the friend walking up.
-func step() -> void:
-	if not vehicle.is_valid() or defs.is_empty():
+## Save exposure and retry state at the visible ring, once per presentation.
+func _ring_shown(act: Activity) -> void:
+	var id := act.invitation_id()
+	if wallet == null:
+		StoryArc.present(act.wallet, id)
+		return
+	if StoryArc.number(id) == 0:
+		return
+	wallet.hold_save()
+	var key := StoryArc.RERING_KEY + id
+	if act.call_origin == Activity.CallOrigin.AUTO and id in RERING_CHAPTERS \
+			and not StoryArc.presented(wallet.intro, id) and _can_retry(id):
+		wallet.keep_set(key, {"left": RERING, "n": 0})
+	elif act.call_origin == Activity.CallOrigin.RETRY:
+		var state := _retry_state(id)
+		if not state.is_empty():
+			var n := int(state.n) + 1
+			wallet.keep_set(key, {"left": RERING, "n": n} if n < RERING_MAX else null)
+	StoryArc.present(wallet, id)
+	if id == owed:
+		_clear_owed()
+	wallet.release_save()
+
+
+func _can_retry(id: String) -> bool:
+	return StoryArc.next_id(wallet.intro, wallet.jobs) == id and not wallet.intro.has(StoryArc.STARTED_KEY + id) \
+			and int(wallet.intro.get(StoryArc.RUN_KEY + id, 0)) == 0 \
+			and (id != StoryArc.TAJNY_KEY or int(wallet.intro.get(id, 0)) == 0)
+
+
+func _retry_state(id: String) -> Dictionary:
+	var state: Variant = wallet.keep.get(StoryArc.RERING_KEY + id)
+	if state is Dictionary:
+		var left: Variant = state.get("left")
+		var n: Variant = state.get("n")
+		if (left is int or left is float) and is_finite(float(left)) and float(left) >= 0.0 and float(left) <= RERING \
+				and n is int and n >= 0 and n < RERING_MAX:
+			return state
+	return {}
+
+
+## Before competing for the slot, discard stale or malformed saved entitlements.
+func _load_retries() -> void:
+	_restore_retries = false
+	wallet.hold_save()
+	for key: String in wallet.keep.keys():
+		if not key.begins_with(StoryArc.RERING_KEY):
+			continue
+		var id := key.trim_prefix(StoryArc.RERING_KEY)
+		if id not in RERING_CHAPTERS or _retry_state(id).is_empty() or not _can_retry(id) \
+				or not StoryArc.presented(wallet.intro, id):
+			wallet.keep_set(key, null)
+	wallet.release_save()
+
+
+## The director sees due retries in the same slot and priority order as waiting callers.
+func retry_chapter(act: Activity) -> String:
+	if wallet == null or not _foreground or not act.idle():
+		return ""
+	for id: String in RERING_CHAPTERS:
+		var state := _retry_state(id)
+		if state.is_empty() or float(state.left) > 0.0 or act != _chapter_activity(id):
+			continue
+		if _can_retry(id) and StoryArc.presented(wallet.intro, id) and _retry_gate(act) and _resolve(id, false).is_valid():
+			return id
+	return ""
+
+
+func _retry_gate(act: Activity) -> bool:
+	return hud != null and (not hud.has_method("ring_ok") or hud.ring_ok()) \
+			and _retry_admitted.is_valid() and bool(_retry_admitted.call(act, true))
+
+
+## Only eligible foreground time moves the retry clock. Normal wallet writes carry its progress.
+func retry_tick(dt: float, busy: bool, flying: bool) -> void:
+	if wallet == null:
+		return
+	if _restore_retries:
+		_load_retries()
+	if dt <= 0.0 or not _foreground or busy or flying:
+		return
+	for id: String in RERING_CHAPTERS:
+		var state := _retry_state(id)
+		if state.is_empty() or not _can_retry(id):
+			continue
+		var act := _chapter_activity(id)
+		if act == null or not act.idle() or not _retry_gate(act):
+			continue
+		var left := maxf(0.0, float(state.left) - dt)
+		if left != float(state.left):
+			wallet.keep_progress(StoryArc.RERING_KEY + id, {"left": left, "n": state.n})
+		if left > 0.0 or not _retry_turn.is_valid() or not bool(_retry_turn.call(act, id)):
+			continue
+		var call := _resolve(id, false)
+		if call.is_valid():
+			act.call_origin = Activity.CallOrigin.RETRY
+			if not bool(call.call()):
+				act.call_origin = Activity.CallOrigin.AUTO
+
+
+## The slow part: invitation clocks, the beacon at the nearest start, the friend walking up.
+func step(elapsed := TICK) -> void:
+	if not vehicle.is_valid():
 		return
 	var v: Array = vehicle.call()
 	var p: Vector3 = v[0]
@@ -545,6 +666,9 @@ func step() -> void:
 			var r := REARM_R if on or _ended_done(d) else LAPSED_R
 			_greeted[id] = r
 			_log("%s: its run %s, the friend greets again past %.0f m" % [id, "started" if on else "ended", r])
+	retry_tick(elapsed, any_busy, flying)
+	if defs.is_empty():
+		return
 	owed_tick(TICK, any_busy, flying)
 	var locked := {}
 	if wallet != null:
@@ -818,9 +942,11 @@ func start(id: String) -> bool:
 	return callback(id, "quests") if StoryArc.number(id) > 0 else _dispatch(id, false)
 
 
-## CALL presents the offer directly. The chapter clock changes only when the offer is accepted.
+## CALL shows the shared ring card. RETRY and RESUME retain their direct-offer path.
 func callback(id: String, source := "phone") -> bool:
-	return _dispatch(id, false, source, true)
+	var resume: bool = wallet != null and (wallet.intro.has(StoryArc.STARTED_KEY + id) \
+			or Activity.QuestBook.cut_short(wallet.intro, id) or (id == StoryArc.TAJNY_KEY and int(wallet.intro.get(id, 0)) > 0))
+	return _dispatch(id, false, source, true, not resume)
 
 
 func _chapter_time(id: String) -> void:
@@ -837,7 +963,7 @@ func play(id: String, now := true) -> bool:
 
 
 ## PLAY is one tap. A checkpoint that went straight to RUN has already consumed the tap.
-func _dispatch(id: String, playing: bool, source := "quests", offer := false) -> bool:
+func _dispatch(id: String, playing: bool, source := "quests", offer := false, player_ring := false) -> bool:
 	var call := _resolve(id, playing, null, offer, source == "replay")
 	if not call.is_valid():
 		return false
@@ -847,7 +973,8 @@ func _dispatch(id: String, playing: bool, source := "quests", offer := false) ->
 		return false
 	if act != null:
 		act.intent = "" if source == "call" else source
-		act.quiet_ring = playing or offer
+		act.call_origin = Activity.CallOrigin.PLAYER if player_ring else Activity.CallOrigin.AUTO  # RESUME, RETRY and replay keep their own refusal hooks
+		act.quiet_ring = playing or (offer and not player_ring)
 	var ok := bool(call.call())
 	if act != null:
 		act.quiet_ring = false
@@ -855,12 +982,15 @@ func _dispatch(id: String, playing: bool, source := "quests", offer := false) ->
 			if playing:
 				ok = act.answer_now(_chapter_time.bind(id))
 			elif offer:
-				ok = act.open_offer_now()
+				if not player_ring:
+					ok = act.open_offer_now()
 				if ok:
 					act.before_accept = _chapter_time.bind(id)
 		if not ok:
 			act.intent = ""
-	if ok and id == owed:
+			if act.idle():
+				act.call_origin = Activity.CallOrigin.AUTO
+	if ok and id == owed and (act == null or act.phase != Activity.Phase.RING):
 		_clear_owed()
 	return ok and (not playing or act == null or act.phase == Activity.Phase.RUN)
 
@@ -1051,6 +1181,8 @@ func phone_story(reason: Array, missed: Array) -> Dictionary:
 		action = "resume"
 	elif wallet.intro.has(StoryArc.STARTED_KEY + id):
 		action = "retry"
+	elif StoryArc.presented(wallet.intro, id):
+		action = "callback"
 	return {"id": id, "n": StoryArc.number(id), "of": total, "title": chapter.title, "friend": chapter.friend,
 			"text": text, "reason": blocked, "reason_key": reason_key, "action": action,
 			"skip_attempt": skip_attempt(id),

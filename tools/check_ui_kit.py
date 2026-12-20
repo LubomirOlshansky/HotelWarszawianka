@@ -66,6 +66,8 @@ OUTSIDE = {
     "padel3d/match_hud.gd": "the 3D padel's own look",
     "padel3d/menus.gd": "the 3D padel's own look",
     "padel3d/menu_icons.gd": "the 3D padel's own look",
+    # Circle Back keeps the web game's Goldmen Snacks look (the restyle waits for F, 2026-12-17).
+    "chair3d/appeal_sheet.gd": "Circle Back's own look (Form 38A's text fields)",
 }
 
 # tokens the design doc names; the kit must keep them.
@@ -173,19 +175,33 @@ def immediate_font_problems() -> list:
 def drive_lesson_problems() -> list:
     problems = []
     hud = (SCRIPTS / "hud.gd").read_text(encoding="utf-8")
-    for name in ("_draw_coach_ticket", "_draw_lesson", "_draw_lesson_reverse_arrow"):
+    for name in ("_draw_coach_ticket", "_draw_lesson", "_draw_lesson_arrows", "_draw_lesson_swipe",
+                 "_draw_lesson_check", "_draw_lesson_reverse_arrow"):
         body = re.search(rf"^func {name}\([^\n]*\n((?:\t[^\n]*\n|\n)*)", hud, re.M)
         if body is None or IMMEDIATE.search(body[1]):
             problems.append(f"hud.gd {name} must draw lesson geometry only and keep type in Labels")
     hints = json.loads((GAME / "data/tips.json").read_text(encoding="utf-8"))["hints"]
-    for step in ("gas", "brake", "reverse"):
-        fields = {f"lesson_{step}_title": 2}
+    if re.search(r'\b(?:preload|load)\("res://scripts/first10\.gd"\)', hud):
+        problems.append("hud.gd must use the shared lesson steps without loading first10.gd")
+    fields = {"lesson_done_word": 1, "lesson_steer_arrows": 5}
+    for step in ("gas", "steer", "brake", "reverse"):
+        fields[f"lesson_{step}_title"] = 2
         fields.update({f"lesson_{step}_{mode}": 5 for mode in
                        ("gas", "point", "key", "key_point", "pad", "pad_point")})
-        for key, limit in fields.items():
-            for lang in ("pl", "en"):
-                if not 0 < len(hints.get(key, {}).get(lang, "").split()) <= limit:
-                    problems.append(f"tips.json {key}.{lang} must have 1–{limit} words")
+    for key, limit in fields.items():
+        for lang in ("pl", "en"):
+            if not 0 < len(hints.get(key, {}).get(lang, "").split()) <= limit:
+                problems.append(f"tips.json {key}.{lang} must have 1–{limit} words")
+    # STEER counts the wheel input alone (no GAS needed, F 2026-12-19): the Arrows cue names its buttons.
+    for lang, arrows in (("pl", "strzałki"), ("en", "arrows")):
+        arrow_words = hints.get("lesson_steer_arrows", {}).get(lang, "")
+        if arrows not in arrow_words:
+            problems.append(f"tips.json the STEER Arrows cue must name its buttons ({lang})")
+    for key in ("lesson_steer_gas", "lesson_steer_arrows", "lesson_steer_key", "lesson_steer_pad", "lesson_steer_point"):
+        for lang in ("pl", "en"):
+            words = hints.get(key, {}).get(lang, "")
+            if any(x in words for x in ("GAZ", "GAS", "Hold", "Trzymaj", "{rt}")):
+                problems.append(f"tips.json {key}.{lang} must not demand GAS: STEER counts the wheel alone")
     return problems
 
 
