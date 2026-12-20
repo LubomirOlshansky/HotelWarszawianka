@@ -83,7 +83,7 @@ func _draw() -> void:
 	_hits.clear()
 	var heading := Rect2(summary.position.x, sheet.position.y + 10 * pt,
 		g["close"].position.x - summary.position.x - 8 * pt, 48 * pt)
-	layout.label(self, heading, Words.w("goldmen_snacks").to_upper() + " / " + Words.w("form_38a"),
+	layout.label(self, heading, _bank().to_upper() + " / " + Words.w("form_38a"),
 		UiKit.T_LABEL, UiKit.SUB)
 	_button(g, "close", "×")
 	var rival := _rival()
@@ -215,3 +215,9 @@ func press(action: String) -> void:
 			visible = false
 			if view != null:
 				view.appeal_go(name, goal)
+
+
+## The parody bank's name from chair_race.json `bank` (C9: the one place it is written).
+func _bank() -> String:
+	var pair: Array = preload("res://scripts/chair_sim.gd").table().get("bank", ["", ""])
+	return preload("res://scripts/lang.gd").pick(str(pair[0]), str(pair[1]))
