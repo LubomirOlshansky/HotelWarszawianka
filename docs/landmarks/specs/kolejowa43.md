@@ -5,9 +5,9 @@
 Kolejowa 43 is the prominent southern street wing of the 19. Dzielnica residential estate on ul.
 Kolejowa in Wola (2020s, 8 storeys, 27.4 m at its west parapet). It is the pilot house for a
 per-house rebuild of the estate, replacing the generic estate generator's cream-and-rust box with
-its real architecture: a crisp grid of large pale warm-beige limestone panels perforated by
-flush-fronted, deep warm-tan recessed loggias in a staggered 1-bay and 2-bay rhythm behind frosted
-glass balustrades, a split-height skyline with a tall west stone attic parapet and a 2-bay central
+its real architecture: a thin cream-stone lattice whose every bay is a deep loggia (warm stone
+reveals, floor-to-ceiling glazing in pale grey frames, clear glass balustrades with a thin pale
+rail), with merged 2-bay wide loggias staggered floor to floor, a split-height skyline with a tall west stone attic parapet and a 2-bay central
 7th-floor roof terrace notch, a completely blank tiled east end wall, and a cantilevered ground-floor
 shop arcade with flush west-central piers. Site key `kolejowa43`, built in
 `game/scripts/landmarks/wola.gd`.
@@ -42,9 +42,9 @@ attic parapet `+2.2 m` = `27.4 m`; central 2-bay terrace floor at `22.2 m`).
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| south | ul. Kolejowa (driving street) | 0 | refs/kolejowa43/streetview/UM8SUyhcWyXsxlCE0cUgzQ_h301.jpg, refs/kolejowa43/streetview/5o4lZ4wEpQunFAyl4-Up2w_h003.jpg | yes | 14-bay cream stone grid over 7 residential storeys with flush-fronted deep warm-tan recessed loggias (staggered 1-bay and 2-bay wide), frosted glass balustrades with brushed aluminium top rails, 2-bay central 7th-floor roof terrace, tall blank west attic parapet, cantilevered east 6-bay shop arcade (`KOTERYNARZ`), flush west-central shop piers with 2 recessed entrance niches and SW corner cantilever (`STRZYŻ`) |
+| south | ul. Kolejowa (driving street) | 0 | refs/kolejowa43/streetview/UM8SUyhcWyXsxlCE0cUgzQ_h301.jpg, refs/kolejowa43/streetview/5o4lZ4wEpQunFAyl4-Up2w_h003.jpg | yes | 14-module cream stone lattice over 7 residential storeys, every module a deep loggia (warm stone reveal, floor-to-ceiling glazing in pale grey frames, clear glass balustrade with a pale top rail), merged 2-bay wide loggias staggered floor to floor, 2-bay central 7th-floor roof terrace, tall blank west attic parapet, cantilevered east 6-bay shop arcade (`KOTERYNARZ`), flush west-central shop piers with 2 recessed entrance niches and SW corner cantilever (`STRZYŻ`) |
 | east | landscaped passage toward neighbouring block | 90 | refs/kolejowa43/streetview/UM8SUyhcWyXsxlCE0cUgzQ_h301.jpg | yes | completely blank, windowless wall clad in large smooth cream-beige limestone panels with fine horizontal and vertical joints, rising to 25.8 m with the SE ground arcade notch at the south corner |
-| southwest | green lawn and pedestrian path west of Kolejowa | 315 | refs/kolejowa43/streetview/5o4lZ4wEpQunFAyl4-Up2w_h003.jpg | yes | 5 bays across 16.73 m wrapping the identical cream stone cladding and deep warm-tan recessed loggias with glass balustrades around the acute SW corner up to the 27.4 m west parapet, over a cantilevered ground-floor shop arcade (`KAWA`) |
+| southwest | green lawn and pedestrian path west of Kolejowa | 315 | refs/kolejowa43/streetview/5o4lZ4wEpQunFAyl4-Up2w_h003.jpg | yes | 5 bays across 16.73 m wrapping the identical cream stone lattice of deep loggias with clear glass balustrades around the acute SW corner up to the 27.4 m west parapet, over a cantilevered ground-floor shop arcade (`KAWA`) |
 | north | inner estate courtyard | 180 | none (courtyard, no public photo) | no | plain pale cream residential courtyard wall observed only in 3D Tiles (`kolejowa43_top.png`, `d19_estate_h180.png`), dressed with bare `kit_panes` in the 7-storey rhythm east of `11986` and upper 2 storeys above `11986` |
 
 - **Base (ground floor, `y = 0.0..4.2 m`)**:
@@ -61,7 +61,7 @@ attic parapet `+2.2 m` = `27.4 m`; central 2-bay terrace floor at `22.2 m`).
     recessed `2.85 m`, backed by 5 dark-framed shop display bays (`kit_display_window`) between
     cream stone piers (`kit_pier_slots`), with parody café sign `KAWA`.
 - **Middle (7 residential storeys, `y = 4.2..25.2 m`, storey height `3.0 m`)**:
-  - **South front (`45.55 m`, 14 structural bays)**: base rhythm `kit_rhythm(0.35, 45.20, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])` (`3.20 m` centre-to-centre, `0.48 m` stone piers between openings, `0.62 m` horizontal spandrel bands). Adjacent bays merge into 2-bay wide loggias (`kit_framed_loggia`, `panes = 4`, `hw = 2.94 m`) exactly as counted on Street View `h301` and `h003`:
+  - **South front (`45.55 m`, 14 structural bays)**: base rhythm `kit_rhythm(0.35, 45.20, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])` (`3.20 m` centre-to-centre, `0.48 m` stone piers between openings, `0.47 m` slab bands). Every module is an opening: `kit_deep_loggia` (round 2, 2026-12-20), `hw = 1.36 m`, `h = 2.55 m`, 0.3 m reveal cheeks, a soffit band of 0.18 h, 2 leaves; adjacent modules merge into 2-bay wide loggias (`hw = 2.96 m`, 4 leaves). No module is solid stone on either photo; the stone is the lattice, the corners and the attic. Merges as counted on Street View `h301` (east modules 10 to 13 checked on an enlarged crop) and `h003`:
     - Floor 1 (`y = 4.35`): single `0..3, 6..11`, double `[4+5, 12+13]`
     - Floor 2 (`y = 7.35`): single `0..7, 10..13`, double `[8+9]`
     - Floor 3 (`y = 10.35`): single `0..2, 5..9, 12..13`, double `[3+4, 10+11]`
@@ -69,9 +69,9 @@ attic parapet `+2.2 m` = `27.4 m`; central 2-bay terrace floor at `22.2 m`).
     - Floor 5 (`y = 16.35`): single `0..3, 6..13`, double `[4+5]`
     - Floor 6 (`y = 19.35`): single `0..5, 8..11`, double `[6+7, 12+13]`
     - Floor 7 (`y = 22.35`): single `0..2, 5, 8..13`, double `[3+4]`, open roof terrace across `[6+7]`
-  - **SW angled face (`16.73 m`, 5 structural bays)**: `kit_rhythm(0.35, 16.38, [1, 1, 1, 1, 1])` across 7 residential storeys, with staggered 2-bay wide loggias on Floors 2 (`[1+2]`), 4 (`[3+4]`), and 6 (`[1+2]`) matching the 3D orbit views (`kolejowa43_h045.png`, `kolejowa43_h135.png`).
-  - **East blank wall (`16.07 m`)**: windowless limestone cladding with subtle ashlar panel lines (`kit_joints`, `du = 2.6 m`, `dy = 3.0 m`).
-  - **North courtyard face (`49.88 m`)**: plain `kit_panes` in the 7-storey rhythm east of `11986` (`10` bays × `7` floors) and above `11986`'s `17.5 m` roof (`5` bays × `2` floors).
+  - **SW angled face (`16.73 m`, 5 structural bays)**: `kit_rhythm(0.35, 16.38, [1, 1, 1, 1, 1])` across 7 residential storeys, the same `kit_deep_loggia` lattice, with 2-bay wide loggias on Floors 2 (`[1+2]`), 4 (`[2+3]`), and 6 (`[1+2]`), inferred from the 3D orbit views (`kolejowa43_h045.png`, `kolejowa43_h135.png`): the tree in `h003` hides this face above Floor 4.
+  - **East blank wall (`16.07 m`)**: windowless cream stone, the same colour as the front (`K43_STONE`), with the fine panel grid counted on `h301` (`kit_joints`, `du = 1.35 m`, `dy = 0.755 m`: four courses a storey, stack bond). Under the fixed Day look (sun from the SSW) this ENE face is in shade and renders blue-grey; under the game clock's morning sun it renders cream as in the photo.
+  - **North courtyard face (`49.88 m`)**: plain by design (no public photo; the 3D tiles show an ordinary window rhythm and resolve no loggias): the same cream stone with plain `kit_panes` in the 7-storey rhythm east of `11986` (`10` bays × `7` floors) and above `11986`'s `17.5 m` roof (`5` bays × `2` floors).
 - **Top (`y = 22.2..27.4 m`)**:
   - Central 2-bay terrace notch (`u = 19.96..26.35`): open terrace floor at `22.2 m` with flush frosted glass balustrade (`kit_balcony_run` `Rail.GLASS` at `y = 22.25`, shallow depth `0.25 m`) and recessed 7th-floor wall (`v = -3.4`) behind it with two panes.
   - East 6 bays (`u = 26.35..45.55`): crisp low cream-stone parapet (`25.2..25.8 m`) with `kit_shade` under the coping edge.
@@ -99,13 +99,14 @@ colours (wall, accent, frame):
 
 - **Wall (outer limestone panels)**: warm pale cream-beige `#dcd4c5` (`K43_STONE`, `M_STONE`);
   coping `#e5dfd2`.
-- **Accent (loggia interiors & frosted glass rails)**: warm honey-tan recessed loggia cheeks and
-  soffits `#b49066` (`K43_RECESS`, `M_STONE`; top soffit darkened 38% to `#70593f`), paired with
-  cool frosted blue-grey glass balustrades `#89a0ab` (`K43_RAIL`, `M_STONE` via `Rail.GLASS`) and
-  brushed `PAL_ALUMINIUM` top handrails.
-- **Frames & glazing**: warm oak/bronze-tan loggia mullions `#8c6d4a` (`K43_MULLION`, `M_STONE`),
-  dark graphite ground-floor shopfront frames `#454a4f` (`K43_SHOP_FRAME`, `M_STONE`), dark
-  grey-green glazing `#35444d` (`K43_GLASS`, `M_PANE`).
+- **Accent (loggia reveals & clear glass rails)**: a slightly darker warm stone for the loggia
+  cheeks `#c6baa5` (`K43_REVEAL`, `M_STONE`; soffit band 16% darker), not honey-tan; clear glass
+  balustrades read pale grey-green over the room `#b7c2be` (`K43_RAIL`, `M_STONE`) with
+  `PAL_ALUMINIUM` top rails.
+- **Frames & glazing**: pale grey loggia frames and mullions `#d3d6d4` (`K43_FRAME`, `M_STONE`; no
+  orange or tan anywhere at the frame scale), loggia glass `#8a9998` (`K43_LOGGIA_GLASS`, `M_PANE`:
+  the pane shader keeps it darker by day), dark ground-floor shopfront frames (`PAL_DARK_STEEL`),
+  shop and courtyard glazing `#44524f` (`K43_GLASS`, `M_PANE`).
 - **Roof & plant**: warm grey membrane `#8e8a84` (`K43_ROOF`, `M_STONE`), grey plant boxes
   `#a4a39e` (`K43_PLANT`, `M_STONE`).
 - **Signs**: muted emerald green `#3c8a5e` (`KOTERYNARZ`), warm cream `#e8dfc8` (`STRZYŻ`, `KAWA`)
@@ -141,20 +142,20 @@ display glazing and subtle fascia lettering.
 | letters | small parody shop fascia signs (`KOTERYNARZ` in east arcade, `STRZYŻ` on west-central front, `KAWA` on SW arcade) | muted green `#5ad48e` and warm white `#f2e4c4` | all night | kit_letters(..., M_LAMP) |
 
 By day and in rain: The low afternoon sun warms the SW angled face and south limestone piers to
-pale gold while the deep honey-tan loggia soffits fall into crisp geometric shade; at night in
+pale gold while the warm stone loggia soffits fall into shade under each slab; at night in
 rain the wet asphalt of ul. Kolejowa reflects the warm golden strip of ground-floor shop windows
 and staggered residential loggia lights above.
 
 ## 8. Detail level and budget
 
 L2, triangle budget 2950 (within the 3000 L2 cap, no exception). Planned with
-`tools/facade_budget.py` before the build, using `kit_framed_loggia` (`12 + 2 * (panes - 1)`
+`tools/facade_budget.py` before the build, using `kit_deep_loggia` (`12 + 2 * (panes - 1)`
 triangles per loggia: 14 tris for 1-bay, 18 tris for 2-bay wide), `kit_pier_slots` + `kit_display_window`
 for the ground-floor shop arcades, `kit_joints` on the blank east stone wall, and `kit_panes` on the
 unphotographed north courtyard face.
 
 ```sh
-python3 -I tools/facade_budget.py framed_loggia:104:1 framed_loggia:13:3 balcony_run:1 display_window:17 letters:1:65 joints:1:16 panes:80 shade:10 --base=560 --budget=2950
+python3 -I tools/facade_budget.py deep_loggia:103:1 deep_loggia:14:3 balcony_run:1 display_window:17 letters:1:65 joints:1:53 panes:80 shade:10 --base=560 --budget=2950
 ```
 
 ## 9. Parts table
@@ -165,8 +166,8 @@ python3 -I tools/facade_budget.py framed_loggia:104:1 framed_loggia:13:3 balcony
 | east_wing | main prism (`_prism`) + low parapet (`kit_roof_parapet`) | 25.6 x 16.4 m, h 21.6 m (top 25.8 m), notched 2-bay terrace at `u = 19.96..26.35` | `u = 19.96..45.67, v = -16.28..+0.12`, `y = 4.2..25.8` | M_STONE `K43_STONE`, `K43_ROOF` | east 6-bay mass and central 7th-floor terrace notch |
 | west_wing | trapezoidal prism (`_prism`) + tall attic parapet (`kit_roof_parapet`) | 20.0 x 16.4 m (SW angled), h 23.2 m (top 27.4 m) | `u = -4.5..19.96, v = -16.28..+0.12`, `y = 4.2..27.4` | M_STONE `K43_STONE`, `K43_ROOF` | tall west attic parapet (`12863`) and acute SW corner |
 | roof_plant | four mechanical/lift boxes (`_lbox`) | west 9.5x6.5x2.1, 2.4x5.0x1.7; east 10.0x6.7x2.2, 3.4x3.5x1.3, 2.2x2.0x1.1 | recessed on west (`25.5 m`) and east (`25.2 m`) decks | M_STONE `K43_PLANT` | rooftop lift bulkheads and HVAC boxes from top view |
-| south_loggias | `kit_framed_loggia` (76 single + 10 double) + terrace `kit_balcony_run` GLASS | 1-bay 2.72x2.45 m, 2-bay 5.92x2.45 m, 7 storeys | south front `u = 0.35..45.20, v = +0.12`, `y = 4.35..24.8` | M_STONE `K43_RECESS`, `K43_RAIL`, `K43_MULLION`; M_PANE `K43_GLASS` | signature staggered deep warm-tan loggias and glass balustrades |
-| sw_loggias | `kit_framed_loggia` (28 single + 3 double) | 1-bay 2.82x2.45 m, 2-bay 6.16x2.45 m, 7 storeys | SW angled face `16.73 m`, `y = 4.35..24.8` | M_STONE `K43_RECESS`, `K43_RAIL`, `K43_MULLION`; M_PANE `K43_GLASS` | wrapped stone loggia rhythm along SW park edge |
-| east_joints | `kit_joints` | 2.6 x 3.0 m stone panel grid | east blank wall `16.07 m`, `y = 4.2..25.5` | M_STONE `K43_STONE` | smooth limestone panel joints on blank east wall |
+| south_loggias | `kit_deep_loggia` (74 single + 11 double) + terrace glass rail | 1-bay 2.72x2.55 m, 2-bay 5.92x2.55 m, 7 storeys | south front `u = 0.45..45.22, v = +0.12`, `y = 4.40..25.1` | M_STONE `K43_REVEAL`, `K43_RAIL`, `K43_FRAME`; M_PANE `K43_LOGGIA_GLASS` | signature lattice of deep loggias, wide bays staggered, clear glass balustrades |
+| sw_loggias | `kit_deep_loggia` (29 single + 3 double) | 1-bay 2.72x2.55 m, 2-bay 5.92x2.55 m, 7 storeys | SW angled face `16.99 m`, `y = 4.40..25.1` | M_STONE `K43_REVEAL`, `K43_RAIL`, `K43_FRAME`; M_PANE `K43_LOGGIA_GLASS` | the lattice wrapped round the SW corner |
+| east_joints | `kit_joints` | 1.35 x 0.755 m stone panel grid (4 courses a storey) | east blank wall `16.07 m`, `y = 4.2..25.5` | M_STONE `K43_STONE` | smooth limestone panel joints on blank east wall |
 | north_panes | `kit_panes` (80 panes) | 1.9 x 2.1 m, 10 bays x 7 floors + 5 bays x 2 floors | north courtyard face `v = -16.28`, `y = 4.6..24.8` | M_PANE `K43_GLASS` | plain courtyard elevation from 3D view |
 | shop_arcades | `kit_pier_slots`, `kit_display_window`, `kit_lobby`, `kit_letters` | 12 arcade piers, 17 shop windows, 2 lobbies, 3 parody signs (`KOTERYNARZ`, `STRZYŻ`, `KAWA`) | south E arcade (`v = -2.85`), south W flush base (`v = +0.12`), SW arcade (`2.85 m` recess), `y = 0.1..3.8` | M_STONE `K43_STONE`, `K43_SHOP_FRAME`; M_PAVILION `K43_GLASS`; M_LAMP signs | street-level commercial arcades, lobbies and night retail glow |

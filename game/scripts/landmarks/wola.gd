@@ -2023,12 +2023,19 @@ const D19_ESTATE := [Vector2(-3082.0, 775.0), Vector2(-2995.0, 770.0), Vector2(-
 const K43_ZONE := [Vector2(-2980.4, 925.2), Vector2(-2936.3, 909.5), Vector2(-2942.2, 893.2), Vector2(-2990.5, 910.4)]
 const K43_ORIGIN := Vector2(-2980.0, 924.4)
 const K43_AXIS := Vector2(0.9419, -0.3359)
-## Colours sampled from Street View UM8SUyhcWyXsxlCE0cUgzQ_h301.jpg and 5o4lZ4wEpQunFAyl4-Up2w_h003.jpg.
+## Colours sampled from Street View UM8SUyhcWyXsxlCE0cUgzQ_h301.jpg and 5o4lZ4wEpQunFAyl4-Up2w_h003.jpg
+## (round 2, build/kolejowa43/photo_inventory2.md): cream stone face, loggia reveals a slightly
+## darker warm stone (not honey-tan), pale grey frames, clear glass balustrades over dark glazing.
 const K43_STONE := Color("#dfdcd2")
-const K43_LINING := Color("#b58c62")
-const K43_FRAME := Color("#8f7354")
-const K43_RAIL := Color("#829994")
-const K43_GLASS := Color("#34444a")
+const K43_REVEAL := Color("#c6baa5")
+const K43_FRAME := Color("#d3d6d4")
+const K43_RAIL := Color("#b7c2be")
+const K43_GLASS := Color("#44524f")
+## The loggias' floor-to-ceiling glass: lighter than the shop and courtyard panes, it carries the sky.
+const K43_LOGGIA_GLASS := Color("#8a9998")
+## Loggia opening in the lattice: one 3.2 m module leaves 0.48 m stone piers; 2.5 m of the 3.02 m storey.
+const K43_LOGGIA_HW := 1.36
+const K43_LOGGIA_H := 2.55
 const K43_TERRACE := Color("#6b6258")
 const K43_GREEN_SIGN := Color("#3c6e54")
 ## The dark grid look: blocks whose middle lies east of this x and south of this z (the east green).
@@ -2222,10 +2229,10 @@ func _k43_south_front(g: float, y_shop: float, y_fl6: float) -> void:
 				continue
 			if m in row_merges:
 				var cu := (mods[m] + mods[m + 1]) * 0.5
-				kit_framed_loggia(cu, y, 2.48, 2.86, K43_LINING, K43_FRAME, K43_RAIL, K43_GLASS, 4)
+				kit_deep_loggia(cu, y, K43_LOGGIA_H, K43_LOGGIA_HW + 1.6, K43_REVEAL, K43_FRAME, K43_RAIL, K43_LOGGIA_GLASS, 4, 0.3, 0.18)
 				m += 2
 			else:
-				kit_framed_loggia(mods[m], y, 2.48, 1.27, K43_LINING, K43_FRAME, K43_RAIL, K43_GLASS, 2)
+				kit_deep_loggia(mods[m], y, K43_LOGGIA_H, K43_LOGGIA_HW, K43_REVEAL, K43_FRAME, K43_RAIL, K43_LOGGIA_GLASS, 2, 0.3, 0.18)
 				m += 1
 	# Floor-7 middle terrace notch: flush glass rail at v = 0 and recessed glazed doors at v = -3.62.
 	var rail_body := K43_RAIL.lerp(Color.WHITE, 0.22)
@@ -2285,10 +2292,10 @@ func _k43_west_front(g: float, y_shop: float) -> void:
 		while m < 5:
 			if m in row_merges:
 				var cu := (wmods[m] + wmods[m + 1]) * 0.5
-				kit_framed_loggia(cu, y, 2.48, 2.86, K43_LINING, K43_FRAME, K43_RAIL, K43_GLASS, 4)
+				kit_deep_loggia(cu, y, K43_LOGGIA_H, K43_LOGGIA_HW + 1.6, K43_REVEAL, K43_FRAME, K43_RAIL, K43_LOGGIA_GLASS, 4, 0.3, 0.18)
 				m += 2
 			else:
-				kit_framed_loggia(wmods[m], y, 2.48, 1.24, K43_LINING, K43_FRAME, K43_RAIL, K43_GLASS, 2)
+				kit_deep_loggia(wmods[m], y, K43_LOGGIA_H, K43_LOGGIA_HW, K43_REVEAL, K43_FRAME, K43_RAIL, K43_LOGGIA_GLASS, 2, 0.3, 0.18)
 				m += 1
 	# Cantilevered SW shop arcade (shop wall recessed 2.41 m parallel to SW face).
 	var recess := 2.41
@@ -2316,8 +2323,11 @@ func _k43_east_and_north(g: float, y_shop: float, y_east_top: float) -> void:
 	var p_nw := _w(-4.44, -16.28)
 	# East end wall (16.40 m): completely blank pale stone with large-panel joint lines.
 	var ew := kit_front_out(p_se, p_ne, k43_east)
-	kit_joints(0.0, ew, y_shop, y_east_top - 0.1, 2.70, 3.02, K43_STONE)
-	kit_joints(2.55, ew, g, y_shop, 2.70, 2.10, K43_STONE.darkened(0.06))
+	# Panel grid counted on h301: about 1.35 m wide, 4 courses a storey, stack bond. The wall's
+	# colour is the front's: it renders grey under the fixed Day look only because that sun (yaw
+	# -20, from the SSW) never reaches an ENE face (report2.md); the game clock's morning sun does.
+	kit_joints(0.0, ew, y_shop, y_east_top - 0.1, 1.35, 0.755, K43_STONE)
+	kit_joints(2.55, ew, g, y_shop, 1.35, 0.725, K43_STONE.darkened(0.06))
 	# North courtyard wall (50.11 m, no public photo): plain panes from 3D view.
 	var nw := kit_front_out(p_ne, p_nw, k43_north)
 	kit_night("flats_warm", 26.2)

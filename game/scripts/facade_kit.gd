@@ -2325,6 +2325,39 @@ func kit_framed_loggia(u: float, y: float, h: float, hw: float, lining: Color, f
 	_kquad(u - hw, u + hw, y + rail_h - 0.07, y + rail_h, f + 0.155, top_col)
 
 
+## A deep loggia cut into a stone lattice, at u on the storey whose floor is at y (absolute),
+## 2 * `hw` wide and `h` tall (one bay or a merged wide bay): the opening shows its `reveal` stone
+## as cheeks `cheek` m wide at both sides and as a deep soffit band across its top (the `soffit`
+## share of h, a shade darker: the ceiling of a deep recess read from the street), floor-to-
+## ceiling glazing in pale `frame`s between them split into `panes` leaves (lit by flat after
+## `kit_flat`), and a clear glass balustrade the full width (`rail`, pale, the room greyed through
+## it) with a thin aluminium top rail. Unlike `kit_framed_loggia` (a framed window in a lined
+## niche), the opening here is light and warm, so the front reads as a lattice of deep openings,
+## not as dark windows (Kolejowa 43, 2026-12-20). 12 triangles + 2 per mullion (`panes - 1`);
+## flat layers 2.5 cm apart, never cut into the wall.
+func kit_deep_loggia(u: float, y: float, h: float, hw: float, reveal: Color, frame: Color,
+		rail: Color, glass := PAL_GLASS_DARK, panes := 2, cheek := 0.3, soffit := 0.28,
+		lights := true) -> void:
+	var f := _face
+	var c := clampf(cheek, 0.05, hw * 0.4)
+	var top := y + h - clampf(h * soffit, 0.2, h * 0.45)
+	var frame_t := 0.06
+	_kquad(u - hw, u + hw, y, y + h, f + 0.03, reveal)
+	_kquad(u - hw, u + hw, top, y + h, f + 0.055, reveal.darkened(0.16))
+	_kquad(u - hw + c, u + hw - c, y, top, f + 0.055, frame)
+	var pane := _lit_flat(u, y) if lights else pack_pane(1, 0.99, 0.5)
+	var g0 := u - hw + c + frame_t
+	var g1 := u + hw - c - frame_t
+	_kquad(g0, g1, y + frame_t, top - frame_t, f + 0.08, glass, pane)
+	var n := maxi(panes, 1)
+	for k in range(1, n):
+		var mu := lerpf(g0, g1, float(k) / float(n))
+		_kquad(mu - 0.035, mu + 0.035, y + frame_t, top - frame_t, f + 0.105, frame)
+	var rail_h := minf(1.0, h * 0.4)
+	_kquad(u - hw, u + hw, y, y + rail_h, f + 0.13, rail)
+	_kquad(u - hw, u + hw, y + rail_h - 0.06, y + rail_h, f + 0.155, PAL_ALUMINIUM)
+
+
 # --- lean parts II (2026-11-28): Warsaw's building types in flat layers --------------------------
 # The tenement, the socialist-realist block, the PRL panel block, the curtain-wall office, the
 # shop floor and the roof each get the few parts that say which they are, by the rules of the
@@ -3216,12 +3249,13 @@ func kit_sampler() -> void:
 	for k in cols.size():
 		kit_casement(cols[k], g + 1.2, 1.7, 0.8, PAL_DARK_STEEL, glass, styles[k], true, PAL_GREY_STONE)
 	kit_casements(cols, floors, 1.5, 0.75, PAL_WHITE_STONE, glass, Bars.CROSS, true, Color(0, 0, 0, 0),
-			[Vector2i(0, 1), Vector2i(0, 2), Vector2i(3, 1), Vector2i(7, 1), Vector2i(7, 2), Vector2i(3, 3), Vector2i(4, 3)])
+			[Vector2i(0, 1), Vector2i(0, 2), Vector2i(3, 1), Vector2i(4, 1), Vector2i(7, 1), Vector2i(7, 2), Vector2i(3, 3), Vector2i(4, 3)])
 	kit_loggia(cols[0], g + 6.5, 2.5, 1.5, Rail.SOLID, PAL_OCHRE, plaster, glass)
 	kit_loggia(cols[0], g + 9.4, 2.5, 1.5, Rail.GLASS, PAL_GLASS_PALE, plaster, glass)
 	kit_loggia(cols[7], g + 6.5, 2.5, 1.5, Rail.SCREEN, PAL_IRON, plaster, glass)
 	kit_loggia(cols[7], g + 9.4, 2.5, 1.5, Rail.SOLID, PAL_SIGNAL_RED, plaster, glass)
 	kit_framed_loggia(cols[3], g + 6.5, 2.5, 1.4, PAL_SANDSTONE, PAL_OAK, PAL_GLASS_PALE, glass, 2)
+	kit_deep_loggia(cols[4], g + 6.5, 2.5, 1.4, PAL_SANDSTONE, PAL_ALUMINIUM, PAL_GLASS_PALE, glass, 2)
 	kit_balcony_run(cols[3] - 1.4, cols[4] + 1.4, g + 12.3, Rail.GLASS, PAL_GLASS_PALE, PAL_PALE_CONCRETE, 1.2, plaster)
 	kit_balcony_run(cols[1] - 1.0, cols[2] + 1.0, g + 9.4, Rail.SCREEN, PAL_IRON, PAL_PALE_CONCRETE, 1.0, plaster)
 	kit_balcony_run(cols[5] - 1.0, cols[6] + 1.0, g + 6.5, Rail.SOLID, PAL_CREAM_STONE, PAL_PALE_CONCRETE, 1.0, plaster)
