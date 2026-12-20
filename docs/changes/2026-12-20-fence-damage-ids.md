@@ -1,0 +1,2 @@
+- Neighbouring fences break independently, and brushing along panels you’ve already knocked down leaves the car’s speed and direction alone.
+- Breakable fences now work when the city is loaded all at once.

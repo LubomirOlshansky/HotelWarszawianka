@@ -63,7 +63,7 @@ extends SceneTree
 ##   8 with `--paths` (verify step `barrierpaths`, the prebuilt city needed): in each of the
 ##     sectors (check_colliders.gd's ten; `--all` every sector) the runtime build in the look the
 ##     prebuilt city was baked in (map/sectors/city.stamp) has the prebuilt sector's city mesh
-##     vertices and its `Panels` pieces (walls doc 9: the two city paths agree).
+##     vertices and its `Panels` pieces, including their buffers and damage metadata.
 ## Prints `check_barrier_look: OK (...)` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_barrier_look.gd [-- --paths [--all]]
 
@@ -71,6 +71,7 @@ const Solidity := preload("res://scripts/solidity.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const PanelRule := preload("res://scripts/panel_rule.gd")
+const PanelStates := preload("res://scripts/panel_states.gd")
 const WallMarks := preload("res://scripts/wall_marks.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
@@ -483,13 +484,15 @@ func _panels(map: Node3D) -> void:
 			var soft := sc == "S"
 			var meta: Dictionary = t.meta()
 			var ids: PackedStringArray = meta["ids"]
-			if soft and (ids.size() != 1 or ids[0] != CityBarriers.barrier_id(str(case[0]), p) or meta["first"] != PackedInt32Array([0]) \
-					or meta["count"] != PackedInt32Array([n])):
+			if soft and (ids != PackedStringArray([CityBarriers.damage_id(str(case[0]), p)]) \
+					or meta["style_ids"] != PackedStringArray([CityBarriers.barrier_id(str(case[0]), p)]) \
+					or meta["first"] != PackedInt32Array([0]) or meta["count"] != PackedInt32Array([n])):
 				problems.append("6 %s: the soft line's meta %s" % [what, meta])
 			if not soft and not ids.is_empty():
 				problems.append("6 %s: a hard line in the soft meta %s" % [what, ids])
 			if soft and typed_soft.is_empty():
 				problems.append("6 %s: the line is not soft (the case tests nothing)" % what)
+	_panel_owners(map)
 	# W7: a soft pier-and-iron line with the soft switch off: hard, and no pier diamond.
 	CityBarriers.soft_off = true
 	var hard := _build(map, [_line("fence", p, {"ty": "bars_pier", "sc": "S"})], &"typed")
@@ -520,6 +523,31 @@ func _panels(map: Node3D) -> void:
 	map._out = null
 	map._in_sector = false
 	map._sector = Vector2i.ZERO
+
+
+## Two lines with the same street ID must resolve to different pieces when restoring panel 0.
+func _panel_owners(map: Node3D) -> void:
+	var a := [2990.0, 3000.0, 3010.0, 3000.0]
+	var b := [3000.0, 2990.0, 3000.0, 3010.0]
+	var style := {"ty": "chain_link", "sc": "S"}
+	_build(map, [_line("fence", a, style), _line("fence", b, style)], &"panels")
+	var soft: Dictionary = map.barriers.soft_data()
+	var ids: PackedStringArray = soft.get("ids", PackedStringArray())
+	var tile: CityBarriers.PanelTile = map.barriers.panel_tiles.get(Vector2i(5, 5))
+	if tile == null or ids.size() != 2 or tile.ids != ids:
+		problems.append("6 the soft list and panel metadata must name both fences at the shared centroid")
+		return
+	var meta := tile.meta()
+	var first := PanelStates._pieces(meta, ids.find(ids[0]), 0)
+	var second := PanelStates._pieces(meta, ids.find(ids[1]), 0)
+	if first != PackedInt32Array([0]) or second != PackedInt32Array([10]):
+		problems.append("6 restoring panel 0 must select a separate piece on each fence: %s, %s" % [first, second])
+	if tile.style_ids != PackedStringArray([CityBarriers.barrier_id("fence", a), CityBarriers.barrier_id("fence", b)]):
+		problems.append("6 both fences must retain the street ID for their appearance seed")
+	if ids[0] != CityBarriers.damage_id("fence", [2990.001, 3000.0, 3010.0, 3000.0]) \
+			or ids[0] == CityBarriers.damage_id("fence", [3010.0, 3000.0, 2990.0, 3000.0]) \
+			or ids[0] == CityBarriers.damage_id("hedge", a):
+		problems.append("6 the damage ID must round to centimetres and distinguish kind and point order")
 
 
 ## 9 (W8): the gates on a flat synthetic line: see the header.
@@ -748,6 +776,8 @@ func _paths(every: bool) -> void:
 	for key in keys:
 		var built: Node3D = runtime.build_sector(key)
 		var a := _sector_counts(built)
+		var panel_meta: Dictionary = built.get_meta(&"panels", {})
+		var panel_buffer := _panel_buffer(built)
 		built.free()
 		var path := "res://map/sectors/%s.scn" % MapBuilder.sector_name(key)
 		if not ResourceLoader.exists(path):
@@ -755,6 +785,10 @@ func _paths(every: bool) -> void:
 			continue
 		var inst := (ResourceLoader.load(path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene).instantiate()
 		var b := _sector_counts(inst)
+		if panel_meta != inst.get_meta(&"panels", {}):
+			problems.append("8 %s (%s): runtime and prebuilt panel metadata differ" % [key, look])
+		if panel_buffer != _panel_buffer(inst):
+			problems.append("8 %s (%s): runtime and prebuilt panel buffers differ" % [key, look])
 		inst.free()
 		if a != b:
 			problems.append("8 %s (%s): runtime %s, prebuilt %s" % [key, look, a, b])
@@ -772,6 +806,12 @@ func _paths(every: bool) -> void:
 			print("  PROBLEM " + p)
 		print("check_barrier_look: %d problems" % problems.size())
 		quit(1)
+
+
+## Read the resting panel buffer so the path comparison also catches differences in piece data.
+func _panel_buffer(sector: Node) -> PackedFloat32Array:
+	var node := sector.get_node_or_null(^"Panels") as MultiMeshInstance3D
+	return node.multimesh.buffer if node != null else PackedFloat32Array()
 
 
 ## 8: a sector's mesh vertices (every MeshInstance3D's surfaces), its Panels' pieces and (W9) its

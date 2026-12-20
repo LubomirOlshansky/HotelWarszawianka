@@ -125,6 +125,7 @@ func _add_tile(key: Vector2i, node: MultiMeshInstance3D, meta: Dictionary) -> bo
 	var first: PackedInt32Array = meta["first"]
 	var count: PackedInt32Array = meta["count"]
 	var panel: PackedInt32Array = meta["panel"]
+	var style_ids: PackedStringArray = meta.get("style_ids", ids)
 	for k in ids.size():
 		var broken: Variant = _down.get(ids[k])
 		if broken == null:
@@ -132,7 +133,7 @@ func _add_tile(key: Vector2i, node: MultiMeshInstance3D, meta: Dictionary) -> bo
 		for i in range(first[k], first[k] + count[k]):
 			var p := panel[i]
 			if (broken as Dictionary).has(p) and (soft == null or soft.is_broken(ids[k], p)):
-				_show(tile, i, ids[k], p, broken[p])
+				_show(tile, i, style_ids[k], p, broken[p])
 	return true
 
 
@@ -155,8 +156,13 @@ func on_broke(id: String, panel: int, _kind: StringName, at: Vector3, direction:
 		for dx in [-1, 0, 1]:
 			var tile: Variant = _tiles.get(c + Vector2i(dx, dz))
 			if tile != null:
-				for i in _pieces(tile, id, panel):
-					_show(tile, i, id, panel, direction)
+				var meta: Dictionary = tile["meta"]
+				var ids: PackedStringArray = meta["ids"]
+				var k := ids.find(id)
+				if k >= 0:
+					var style_ids: PackedStringArray = meta.get("style_ids", ids)
+					for i in _pieces(meta, k, panel):
+						_show(tile, i, style_ids[k], panel, direction)
 	hits += 1
 	var took := Time.get_ticks_usec() - t0
 	spent_usec += took
@@ -176,7 +182,9 @@ func on_repaired(id: String, panel: int) -> void:
 		var tile: Dictionary = _tiles[key]
 		if not tile["asked"]:
 			continue  # never written: it is as baked
-		for i in _pieces(tile, id, panel):
+		var meta: Dictionary = tile["meta"]
+		var k := (meta["ids"] as PackedStringArray).find(id)
+		for i in _pieces(meta, k, panel):
 			_restore(tile, i)
 	spent_usec += Time.get_ticks_usec() - t0
 
@@ -197,11 +205,9 @@ func pending() -> int:
 	return n
 
 
-## The instances of line `id`'s panel `panel` in `tile`.
-static func _pieces(tile: Dictionary, id: String, panel: int) -> PackedInt32Array:
+## The instances owned by line index `k` for this panel, used for damage and repair writes.
+static func _pieces(meta: Dictionary, k: int, panel: int) -> PackedInt32Array:
 	var out := PackedInt32Array()
-	var meta: Dictionary = tile["meta"]
-	var k := (meta["ids"] as PackedStringArray).find(id)
 	if k < 0:
 		return out
 	var first: int = (meta["first"] as PackedInt32Array)[k]
@@ -212,9 +218,9 @@ static func _pieces(tile: Dictionary, id: String, panel: int) -> PackedInt32Arra
 	return out
 
 
-## Instance `i` of `tile` (line `id`'s panel `panel`) in its row's broken state; `down`, laid flat.
-func _show(tile: Dictionary, i: int, id: String, panel: int, direction: Vector3) -> void:
-	_queue(tile, [i, id, panel, direction])
+## Queue a broken piece with the street ID so its fallen pose keeps the original seed.
+func _show(tile: Dictionary, i: int, style_id: String, panel: int, direction: Vector3) -> void:
+	_queue(tile, [i, style_id, panel, direction])
 
 
 ## Instance `i` of `tile` as baked.
@@ -279,7 +285,7 @@ func _baked(tile: Dictionary, buf: PackedFloat32Array, count: int) -> void:
 		tile["live"] = buf.duplicate()
 
 
-## One write `op` ([i, id, panel, direction]: shown broken; [i]: as baked) into the tile's buffer.
+## One write `op` ([i, style ID, panel, direction]: shown broken; [i]: as baked) into the tile's buffer.
 func _apply(tile: Dictionary, op: Array) -> void:
 	var b: PackedFloat32Array = tile["baked"]
 	var stride: int = tile["stride"]
@@ -333,14 +339,14 @@ static func _transform(b: PackedFloat32Array, o: int) -> Transform3D:
 ## SINK under the ground) laid down: y along the ground on the side `direction` points to (either
 ## side when the hit ran along the line), turned by up to ASKEW_DEG about the piece's start by the
 ## line's and panel's hash, the thickness standing up, the box LIFT over the ground there.
-static func down_transform(xf: Transform3D, direction: Vector3, id: String, panel: int) -> Transform3D:
+static func down_transform(xf: Transform3D, direction: Vector3, style_id: String, panel: int) -> Transform3D:
 	var x := xf.basis.x
 	var tall := xf.basis.y.length()
 	var thick := xf.basis.z.length()
 	var across := Vector3(-x.z, 0.0, x.x).normalized()
 	if Vector2(direction.x, direction.z).dot(Vector2(across.x, across.z)) < 0.0:
 		across = -across
-	var turn := (float(posmod(hash("%s#%d" % [id, panel]), 2001)) / 1000.0 - 1.0) * deg_to_rad(ASKEW_DEG)
+	var turn := (float(posmod(hash("%s#%d" % [style_id, panel]), 2001)) / 1000.0 - 1.0) * deg_to_rad(ASKEW_DEG)
 	var y := across.rotated(Vector3.UP, turn) * tall
 	var z := x.cross(y).normalized() * thick
 	var ground := xf.origin.y + PanelRule.SINK

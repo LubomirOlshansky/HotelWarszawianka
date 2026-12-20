@@ -18,6 +18,7 @@ extends SceneTree
 ##   S5 the script time of a hit (a tile already read; the first sector): HIT_USEC at most, over
 ##      HITS panels (the 95th centile and the median; the most and a tile's first read are reported);
 ##   S6 under `typed` (no Panels) a hit writes nothing.
+##   S7 two fences sharing a centroid restore independently across a sector boundary.
 ## The prebuilt path: the prebuilt sector when the prebuilt city is baked `panels`
 ## (map/sectors/city.stamp), else the runtime sector packed and saved as a scene and loaded back
 ## (the MultiMesh's buffer through a .scn, as bake_city.gd saves it). Runs headless (the renderer's
@@ -32,6 +33,7 @@ const SoftThings := preload("res://scripts/soft_things.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const Chunked := preload("res://scripts/chunked_surface.gd")
 const Car := preload("res://scripts/car.gd")
 const PanelRule := preload("res://scripts/panel_rule.gd")
 
@@ -89,6 +91,7 @@ func _initialize() -> void:
 			await _path("prebuilt %d,%d (stand-in: the runtime sector through a .scn; the prebuilt city is %s)" % [sector.x, sector.y, baked],
 					_load_standin, sector, rows, first)
 		first = false
+	await _independent_restore()
 	_s6_typed()
 	_runtime.free()
 	if problems.is_empty():
@@ -251,6 +254,77 @@ func _path(name: String, make: Callable, sector: Vector2i, rows: Array, timing: 
 	await process_frame
 
 
+## The horizontal fence's panel 5 has one piece on either side of the seam. The vertical fence
+## shares its centroid and has its own panel 5, so a repair or reload can expose an ID collision.
+func _seam_sector(x: int) -> MapBuilder:
+	var sec := MapBuilder.new()
+	sec.name = MapBuilder.sector_name(Vector2i(x, 5))
+	sec._in_sector = true
+	sec._sector = Vector2i(x, 5)
+	sec._sector_rect = Rect2(x * 512.0, 2560.0, 512.0, 512.0)
+	sec.data = {"lines": [
+		{"k": "fence", "p": [3061.0, 3000.0, 3072.0, 3000.0, 3083.0, 3000.0], "ty": "chain_link", "sc": "S"},
+		{"k": "fence", "p": [3072.0, 2989.0, 3072.0, 3011.0], "ty": "chain_link", "sc": "S"},
+	]}
+	sec.barriers.build_barriers(Chunked.new())
+	sec._out = sec
+	sec._build_panels()
+	sec._out = null
+	return sec
+
+
+## Break each owner, repair the cross-sector panel during an unload and check every reloaded float.
+func _independent_restore() -> void:
+	var west := _seam_sector(5)
+	var east := _seam_sector(6)
+	root.add_child(west)
+	root.add_child(east)
+	var west_node := west.get_node_or_null(^"Panels") as MultiMeshInstance3D
+	var east_node := east.get_node_or_null(^"Panels") as MultiMeshInstance3D
+	var east_meta: Dictionary = east.get_meta(&"panels", {})
+	var ids: PackedStringArray = east_meta.get("ids", PackedStringArray())
+	if west_node == null or east_node == null or ids.size() != 2 or ids[0] == ids[1]:
+		problems.append("S7 expected two independent fence IDs in the east tile and pieces in both tiles")
+		west.free()
+		east.free()
+		return
+	var ps := PanelStates.new()
+	ps.keep_live = true
+	ps.add_sector(west)
+	ps.add_sector(east)
+	var west_baked := _gpu(west_node)
+	var east_baked := _gpu(east_node)
+	var at := Vector3(3072, 0, 3000)
+	ps.on_broke(ids[0], 5, &"fence", at, Vector3.BACK, 10.0)
+	var down := _down_of([[ids[0], 5, Vector3.BACK]])
+	await _settle(ps)
+	_expect(_states("S7 west", west, west_baked, _live(ps, west_node), down, ps) == 1,
+			"S7 the first fence breaks one west piece")
+	_expect(_states("S7 east", east, east_baked, _live(ps, east_node), down, ps) == 1,
+			"S7 the first fence breaks one east piece and the second fence stays intact")
+	ps.on_broke(ids[1], 5, &"fence", at, Vector3.RIGHT, 10.0)
+	down = _down_of([[ids[0], 5, Vector3.BACK], [ids[1], 5, Vector3.RIGHT]])
+	await _settle(ps)
+	_expect(_states("S7 both east", east, east_baked, _live(ps, east_node), down, ps) == 2,
+			"S7 both east pieces can be broken independently")
+	east.free()
+	ps.on_repaired(ids[0], 5)
+	east = _seam_sector(6)
+	root.add_child(east)
+	ps.add_sector(east)
+	east_node = east.get_node(^"Panels") as MultiMeshInstance3D
+	down = _down_of([[ids[1], 5, Vector3.RIGHT]])
+	await _settle(ps)
+	_expect(_live(ps, west_node) == west_baked, "S7 the loaded half repairs float for float")
+	_expect(_states("S7 east reload", east, east_baked, _live(ps, east_node), down, ps) == 1,
+			"S7 the east reload restores the first fence and keeps the second fence broken")
+	ps.on_repaired(ids[1], 5)
+	await _settle(ps)
+	_expect(_live(ps, east_node) == east_baked, "S7 the second repair restores the east buffer float for float")
+	west.free()
+	east.free()
+
+
 ## Until no write waits for a tile's read (a RenderingDevice's asynchronous read: two frames), and a
 ## frame more.
 func _settle(ps: PanelStates) -> void:
@@ -350,9 +424,13 @@ func _states(what: String, sec: Node3D, baked: PackedFloat32Array, live: PackedF
 	var c := stride - 4
 	var owner := PackedStringArray()
 	owner.resize(n_inst)
+	var style := PackedStringArray()
+	style.resize(n_inst)
+	var style_ids: PackedStringArray = meta.get("style_ids", ids)
 	for k in ids.size():
 		for i in range((meta["first"] as PackedInt32Array)[k], (meta["first"] as PackedInt32Array)[k] + (meta["count"] as PackedInt32Array)[k]):
 			owner[i] = ids[k]
+			style[i] = style_ids[k]
 	var written := 0
 	var bad := 0
 	var first_bad := ""
@@ -371,7 +449,7 @@ func _states(what: String, sec: Node3D, baked: PackedFloat32Array, live: PackedF
 			var xf := PanelStates._transform(live, o)
 			var want_xf := PanelStates._transform(baked, o)
 			if want == PanelStates.DOWN or want == PanelStates.BOARDS:
-				want_xf = PanelStates.down_transform(want_xf, down[key], owner[i], panel[i])
+				want_xf = PanelStates.down_transform(want_xf, down[key], style[i], panel[i])
 				# On the far side: the laid panel's far end is where the car went.
 				var dir: Vector3 = down[key]
 				var far := xf.origin + xf.basis.y

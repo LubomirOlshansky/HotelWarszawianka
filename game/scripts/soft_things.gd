@@ -9,7 +9,8 @@ extends Node
 ## from the sector file's lines and saved with the prebuilt scene, so both city paths read the same
 ## list when the sector loads; the whole city's map node with --monolithic), fed by the streamer's
 ## `sector_ready` (main.gd `_on_sector_ready`) and dropped when the sector's root leaves the tree.
-## Segments go into an 8 m cell hash per sector.
+## Segments go into an 8 m cell hash per sector, or one hash for the whole city. Break memory uses
+## the builder's damage ID and panel index so nearby lines can break and repair separately.
 ##
 ## Each physics frame, after the car's own step (process_physics_priority), only when the car
 ## moves faster than MIN_SPEED and its collision_mask is not 0 (the boat, the helicopter and the
@@ -20,7 +21,8 @@ extends Node
 ##   Solidity.SMASH_CAP within SMASH_CAP_TIME s however many panels go; a broken panel costs
 ##   nothing again;
 ## - grinding along (the car's way within GRIND_ANGLE deg of the line): GRIND_COST of the speed a
-##   second and a nudge out of the line at GRIND_NUDGE m/s; the panels it touches go down too.
+##   second and a nudge out at GRIND_NUDGE m/s while it touches intact panels or ones it broke in the
+##   last GRIND_FRESH s; a stretch broken on an earlier pass grinds for free.
 ## The cost scales the car's own `vel` (car.gd is not changed: its next step drives on from it).
 ##
 ## Out: `broke(id, panel, kind, at, direction, speed)` and `repaired(id, panel)` (main.gd turns
@@ -93,6 +95,8 @@ const WHOLE := Vector2i(1 << 20, 1 << 20)
 const MIN_SPEED := 2.0
 ## A frame's motion longer than this is a jump (a tow, a teleport): nothing is swept (m).
 const JUMP := 4.0
+## A panel broken less than this ago still grinds (the pass that broke it); older ones are free (s).
+const GRIND_FRESH := 1.0
 ## The car's box, if its shape can't be read: half width, half length (m), and its height band over
 ## the car's origin (car.gd: a 1.8 x 1.2 x 4.0 box 0.8 m up).
 const HALF := Vector2(0.9, 2.0)
@@ -334,8 +338,8 @@ func set_soft(on: bool) -> int:
 	return n
 
 
-## A sector's soft list into the sweep's hash, its fences' bodies off (TD-26: the builder files them
-## on; step 8a: and its parked cars into theirs, their collider off).
+## Index a root's soft segments and damage materials for sweeping, and switch off its hard bodies.
+## The builder ships those bodies on, including the parked cars' colliders.
 func _watch(key: Vector2i, root: Node3D) -> void:
 	fences_hard(root, false)
 	if root.has_meta(&"soft_cars"):
@@ -645,6 +649,7 @@ static func cap_take(window: Array[Vector2], now: float, cost: float) -> float:
 	return take
 
 
+## Sweep the sector neighbourhood or the whole-city hash, charging only for fresh breaks.
 func _sweep(from: Transform3D, to: Transform3D, v: Vector2, dt: float) -> void:
 	var hull := swept_hull(from, to, _half())
 	var lo := hull[0]
@@ -666,44 +671,53 @@ func _sweep(from: Transform3D, to: Transform3D, v: Vector2, dt: float) -> void:
 	var c0 := Vector2i(floori(lo.x / CELL), floori(lo.y / CELL))
 	var c1 := Vector2i(floori(hi.x / CELL), floori(hi.y / CELL))
 	var seen := {}
-	for dz in [-1, 0, 1]:
-		for dx in [-1, 0, 1]:
-			var sec: Variant = _sectors.get(own + Vector2i(dx, dz))
-			if sec == null:
-				continue
-			var cells: Dictionary = sec["cells"]
-			var soft: Dictionary = sec["soft"]
-			var segs: PackedFloat64Array = soft["segs"]
-			for cz in range(c0.y, c1.y + 1):
-				for cx in range(c0.x, c1.x + 1):
-					var list: Variant = cells.get(Vector2i(cx, cz))
-					if list == null:
+	var whole := _sectors.has(WHOLE)
+	for visit in (1 if whole else 9):
+		var sector_key := WHOLE if whole else own + Vector2i(visit % 3 - 1, visit / 3 - 1)
+		var sec: Variant = _sectors.get(sector_key)
+		if sec == null:
+			continue
+		var cells: Dictionary = sec["cells"]
+		var soft: Dictionary = sec["soft"]
+		var segs: PackedFloat64Array = soft["segs"]
+		for cz in range(c0.y, c1.y + 1):
+			for cx in range(c0.x, c1.x + 1):
+				var list: Variant = cells.get(Vector2i(cx, cz))
+				if list == null:
+					continue
+				for s: int in list:
+					# Segment indices are local to a root and can recur in several cells.
+					var tag := Vector2i(visit, s)
+					if seen.has(tag):
 						continue
-					for s: int in list:
-						var tag := Vector2i(dx * 3 + dz, s)
-						if seen.has(tag):
+					seen[tag] = true
+					var o := s * CityBarriers.SOFT_STRIDE
+					var a := Vector2(segs[o + 1], segs[o + 2])
+					var b := Vector2(segs[o + 3], segs[o + 4])
+					var hit := clip(a, b, hull)
+					if hit.x < 0.0:
+						continue
+					var tm := (hit.x + hit.y) * 0.5
+					var foot := lerpf(segs[o + 5], segs[o + 6], tm)
+					if y + BODY_LOW > foot + segs[o + 8] + TOP_SLACK or y + BODY_HIGH < foot - FOOT_SLACK:
+						continue
+					var line := int(segs[o])
+					var id := String((soft["ids"] as PackedStringArray)[line])
+					var kind := StringName((soft["kinds"] as PackedStringArray)[line])
+					var length := a.distance_to(b)
+					var dir := (b - a) / maxf(length, 0.001)
+					var along := absf(way.dot(dir))
+					var is_grind := along > cos(deg_to_rad(Solidity.GRIND_ANGLE))
+					var p0 := floori((segs[o + 9] + hit.x * length) / CityBarriers.PANEL)
+					var p1 := floori((segs[o + 9] + hit.y * length) / CityBarriers.PANEL)
+					p1 = mini(p1, int((soft["panels"] as PackedInt32Array)[line]) - 1)
+					for panel in range(p0, p1 + 1):
+						var key := "%s#%d" % [id, panel]
+						var fresh := not _broken.has(key)
+						# A grind keeps paying along the panels this pass just broke (GRIND_FRESH),
+						# not along a stretch broken on an earlier pass (F06).
+						if not fresh and not (is_grind and _clock - float(_broken[key][0]) < GRIND_FRESH):
 							continue
-						seen[tag] = true
-						var o := s * CityBarriers.SOFT_STRIDE
-						var a := Vector2(segs[o + 1], segs[o + 2])
-						var b := Vector2(segs[o + 3], segs[o + 4])
-						var hit := clip(a, b, hull)
-						if hit.x < 0.0:
-							continue
-						var tm := (hit.x + hit.y) * 0.5
-						var foot := lerpf(segs[o + 5], segs[o + 6], tm)
-						if y + BODY_LOW > foot + segs[o + 8] + TOP_SLACK or y + BODY_HIGH < foot - FOOT_SLACK:
-							continue
-						var line := int(segs[o])
-						var id := String((soft["ids"] as PackedStringArray)[line])
-						var kind := StringName((soft["kinds"] as PackedStringArray)[line])
-						var length := a.distance_to(b)
-						var dir := (b - a) / maxf(length, 0.001)
-						var along := absf(way.dot(dir))
-						var is_grind := along > cos(deg_to_rad(Solidity.GRIND_ANGLE))
-						var p0 := floori((segs[o + 9] + hit.x * length) / CityBarriers.PANEL)
-						var p1 := floori((segs[o + 9] + hit.y * length) / CityBarriers.PANEL)
-						p1 = mini(p1, int((soft["panels"] as PackedInt32Array)[line]) - 1)
 						if is_grind:
 							grind = true
 							var side := Vector2(-dir.y, dir.x)
@@ -711,23 +725,21 @@ func _sweep(from: Transform3D, to: Transform3D, v: Vector2, dt: float) -> void:
 							if side.dot(Vector2(to.origin.x, to.origin.z) - mid) < 0.0:
 								side = -side
 							nudge = side
-						for panel in range(p0, p1 + 1):
-							var key := "%s#%d" % [id, panel]
-							if _broken.has(key):
-								continue
-							var t := clampf(((panel + 0.5) * CityBarriers.PANEL - segs[o + 9]) / maxf(length, 0.001), 0.0, 1.0)
-							var at2 := a.lerp(b, t)
-							var at := Vector3(at2.x, lerpf(segs[o + 5], segs[o + 6], t), at2.y)
-							if not is_grind:
-								keep *= 1.0 - cap_take(_window, _clock, Solidity.smash_cost(kind))
-							_remember(key, id, panel, at)
-							panels_broken += 1
-							touched = String(kind)
-							touched_at = at
-							touched_n += 1
-							angle_seen = rad_to_deg(acos(clampf(along, 0.0, 1.0)))
-							_burst(at, Vector3(way.x, 0.0, way.y), String(_mat_of.get(id, "metal")))
-							broke.emit(id, panel, kind, at, Vector3(way.x, 0.0, way.y), speed)
+						if not fresh:
+							continue
+						var t := clampf(((panel + 0.5) * CityBarriers.PANEL - segs[o + 9]) / maxf(length, 0.001), 0.0, 1.0)
+						var at2 := a.lerp(b, t)
+						var at := Vector3(at2.x, lerpf(segs[o + 5], segs[o + 6], t), at2.y)
+						if not is_grind:
+							keep *= 1.0 - cap_take(_window, _clock, Solidity.smash_cost(kind))
+						_remember(key, id, panel, at)
+						panels_broken += 1
+						touched = String(kind)
+						touched_at = at
+						touched_n += 1
+						angle_seen = rad_to_deg(acos(clampf(along, 0.0, 1.0)))
+						_burst(at, Vector3(way.x, 0.0, way.y), String(_mat_of.get(id, "metal")))
+						broke.emit(id, panel, kind, at, Vector3(way.x, 0.0, way.y), speed)
 	if grind:
 		keep *= 1.0 - cap_take(_window, _clock, Solidity.GRIND_COST * dt)
 	# The smash's cost and the grind's nudge go through the car's own hook (car.gd apply_soft_cost).
