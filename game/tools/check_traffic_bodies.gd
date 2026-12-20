@@ -13,6 +13,7 @@ extends SceneTree
 ## CH-02/CH-10: ending a race and reusing a pooled driver clear its transient avoidance.
 ## R0b: walkers on a retained cut's footway span make planned and planless racers refuse it.
 ## A clear crossing is taken, with braking for late entrants and clearance by level and direction.
+## RA-B01: yard links refuse walkers before entry and reserve and watch the corridor once entered.
 ## CH-07: a racer at the map edge waits for a safe landing and keeps its race.
 ## Prints "check_traffic_bodies: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_traffic_bodies.gd [-- --verbose]
@@ -557,6 +558,7 @@ func _check_cut_clearance(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 	_check_cut_retreat(traffic, planner, cuts, car, pair, edges)
 	_check_retreat_resume(traffic, planner, cuts, car, pair, edges)
 	await _check_cut_demand(traffic, planner, cuts, car, pair, edges, crossing, map, cam)
+	_check_link_walkers(traffic, planner, cuts, car)
 	if "--cut-pack-profile" in OS.get_cmdline_user_args():
 		_profile_cut_pack(traffic, planner, cuts, car, pair, edges, crossing)
 
@@ -573,6 +575,76 @@ func _check_cut_clearance(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 	traffic.remove(rev)
 	traffic.queue_free()
 	await process_frame
+
+
+func _check_link_walkers(traffic: Traffic, planner: RacePlanner, cuts: RaceCuts, car: Node3D) -> void:
+	var g := traffic.graph
+	var profile := Ladder.racer(4)
+	var table: Dictionary = cuts.links(0.0, 0, 1.0, 0.0)[0]
+	var edges := Vector2i(-1, -1)
+	for i in range(cuts.first_link, cuts.a.size()):
+		if cuts.kind[i] != "yard" or cuts.length[i] < 25.0:
+			continue
+		for f: int in cuts.exits_ab[i]:
+			var plan := planner.plan(g.e_b[f], profile, 30.0, table, 0.0)
+			for e: int in g.node_in[cuts.a[i]]:
+				if g.e_s1[e] - g.e_s0[e] >= 20.0 and g.e_tn[e] < 0 and g.e_bridge[e] == 0 \
+						and plan.choose(e, g.e_s1[e] - 6.0, 8.0) == f and plan.chosen_cut:
+					edges = Vector2i(e, f)
+					break
+			if edges.x >= 0:
+				break
+		if edges.x >= 0:
+			break
+	if edges.x < 0:
+		problems.append("RA-B01: no viable mapped yard link for the runtime fixture")
+		return
+
+	var pair := Vector2i(g.e_b[edges.x], g.e_a[edges.y])
+	var index := traffic.walker_index
+	var layer := WalkerIndex.Layer.CROWD_SITES
+	for late: bool in [false, true]:
+		var race := RaceSession.new()
+		race.setup(g, traffic, planner, cuts)
+		race.course(PackedInt32Array([g.e_b[edges.y]]))
+		var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), edges.x, 0, g.e_s1[edges.x] - 6.0)
+		d.v = 8.0
+		race.start(race.add(d, "Yard link", profile, Vector2.ONE, {"cuts_of": {"cuts": 0.0, "yards": 1.0, "narrow": 0.0}}))
+		if not d.on_cut or d.next_edge != edges.y or not RaceCuts.is_link(d.conn) or not RaceCuts.footways(pair).is_empty():
+			problems.append("RA-B01: the fixture did not choose a chained link without footway spans")
+		elif not late:
+			var s := d.conn_len * 0.5
+			var at := traffic._cut_point(d, g.e_s1[d.edge] - d.s, s)
+			index.add(layer, Vector3(at.x, lerpf(d.conn_y0, d.conn_y1, 0.5), at.y))
+			traffic._process(1.0 / 60.0)
+			if not index.wanted:
+				problems.append("RA-B01: a racer that only knows links did not request the walker index")
+			if d.on_cut or d.in_conn or not d.no_cut.has(pair):
+				problems.append("RA-B01: a walker on the link did not cause refusal on approach")
+		else:
+			for frame in 180:
+				traffic._process(1.0 / 60.0)
+				if d.in_conn and d.cu >= 3.0:
+					break
+			if not d.on_cut or not d.in_conn or d.conn_len - d.cu < 8.0:
+				problems.append("RA-B01: the racer did not enter the clear link")
+			else:
+				var s := d.cu + 6.0
+				var at := traffic._cut_point(d, -d.cu, s)
+				var walker := Vector3(at.x, lerpf(d.conn_y0, d.conn_y1, s / d.conn_len), at.y)
+				if not traffic._committed_cuts.has(d) or not traffic.cut_corridor_occupied(walker):
+					problems.append("RA-B01: the committed link did not reserve its crowd corridor")
+				index.add(layer, walker)
+				for frame in 360:
+					traffic._process(1.0 / 60.0)
+					if d.cut_reversing or d.cu >= s or d.edge != edges.x:
+						break
+				if not d.cut_reversing or d.cu >= s or d.pos.distance_to(walker) < d.length * 0.5:
+					problems.append("RA-B01: the racer passed or failed to retreat from a walker on the link")
+		index.clear(layer)
+		race.end()
+		traffic.remove(d)
+		traffic._process(1.0 / 60.0)
 
 
 func _check_walker_index(traffic: Traffic, map: Node3D, cam: Camera3D) -> void:
