@@ -29,7 +29,7 @@ extends Node
 ## | heli | intro | the helicopter's toast; at once when a rescue is done or a call needs the helicopter |
 ## | ride | intro | the first Łuber request (rides.gd `offer_now`) |
 ## | powisle | intro | the arrow to Powiśle, unless districts.gd discovered it |
-## | garage | intro | Mirek's garage (garage.gd `held`), once the wallet pays for a car there (garage.gd `recommendation`, 300 zł since first minute v3 #1617): its toast and an arrow; due only from then (DUE_ON), so a run that never earns 300 zł has no garage beat |
+## | garage | intro | Mirek's garage (garage.gd `held`), once the wallet pays for a car there (300 zł since first minute v3 #1617) and no story chapter waits (garage.gd `can_buy`): its toast and an arrow; due only from then (DUE_ON), so a run that never gets there has no garage beat |
 ## | kebab | intro | the arrow to the stand again, for a player who never delivered one |
 ##
 ## The guide ends when every intro was made or met (or at GUIDE_END s): every hold is let go and
@@ -104,8 +104,10 @@ const WINDOWS := {
 ## while it never became due, a problem once it was due DUE_GRACE s; it may come up to DUE_GRACE s
 ## after becoming due even past its window. Nightlies of 18-20 Dec 2026: since #1617 ("Mirek waits
 ## until you have at least 300 zł") the replay ends its ten minutes on 280-291 zł, so the garage was
-## never due and "garage never triggered" was the judge's mistake, not the guide's.
-const DUE_ON := {"garage": "the wallet pays for a car at Mirek's (garage.gd recommendation)"}
+## never due and "garage never triggered" was the judge's mistake, not the guide's. The garage also
+## yields to a waiting story chapter (garage.gd `story_due`, #1617 "story first"), so it is due only
+## while `can_buy` holds (proof run of 20 Dec: 302 zł at the verdict, a chapter waiting).
+const DUE_ON := {"garage": "Mirek's sells the wallet a car and no story chapter waits (garage.gd can_buy)"}
 ## Seconds a due beat may wait for the guide's pacing (a job since the last intro, NEXT_GAP s free).
 const DUE_GRACE := 120.0
 ## Where a guided run starts (main.gd `_guide_start`): the northbound carriageway of Marszałkowska
@@ -2452,10 +2454,10 @@ func _script(f: Dictionary) -> void:
 	if fired.has("done") and _done_t >= 0.0 and t > _done_t + 1.0:
 		_done_t = -1.0
 		var bad := judge(fired, how, due_at)
-		# The judge trusts `due_at`: if the workshop sells a car now yet the guide never saw it due,
-		# the recording broke (a silent pass otherwise).
+		# The judge trusts `due_at`: if the workshop invites now (a car to sell, no chapter waiting) yet
+		# the guide never saw it due, the recording broke (a silent pass otherwise).
 		if garage != null and not fired.has("garage") and not due_at.has("garage") \
-				and not "garage" in f.get("steps", []) and not garage.recommendation().is_empty():
+				and not "garage" in f.get("steps", []) and garage.can_buy():
 			bad.append("garage sells a car at the verdict (%d PLN) but the guide never made it due" % int(wallet.zl))
 		for b in bad:
 			push_error("first10: %s" % b)
