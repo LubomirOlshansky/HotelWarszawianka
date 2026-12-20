@@ -156,8 +156,8 @@ func _check_floor38() -> void:
 	var rows := [
 		[.75, .85, 0, 0.0, 0, 0, 6.0, 12.0, 1],
 		[.85, 1.20, 0, 12.0, 0, 1, 8.0, 15.0, 2],
-		[1.0, 1.65, 1, 18.0, 1, 3, 9.0, 17.0, 4],
-		[1.0, 2.40, 1, 22.0, 1, 3, 9.0, 17.0, 5],
+		[1.0, 99.0, 1, 22.0, 1, 3, 9.0, 17.0, 4],
+		[1.0, 99.0, 1, 22.0, 1, 3, 9.0, 17.0, 5],
 	]
 	var keys := ["scale", "mp", "msaa", "shadow_m", "shadow_mode", "omnis", "detail_m", "proxy_m", "staff"]
 	for i in rows.size():
@@ -168,8 +168,12 @@ func _check_floor38() -> void:
 		if not is_equal_approx(Tiers.floor38_scale(profile, Vector2i(800, 600)), rows[i][0]):
 			problems.append("floor 38 %s does not cap 3D scale" % Tiers.NAMES[i])
 		for size in [Vector2i(2560, 1440), Vector2i(1440, 2560)]:
-			if not is_equal_approx(Tiers.floor38_scale(profile, size), sqrt(rows[i][1] / 3.6864)):
+			if not is_equal_approx(Tiers.floor38_scale(profile, size), minf(rows[i][0], sqrt(rows[i][1] / 3.6864))):
 				problems.append("floor 38 %s does not cap internal MP" % Tiers.NAMES[i])
+	# ADR-0044: High and Ultra keep the shipped floor (full 3D scale on the largest iPhone) until benches say otherwise.
+	for level in [Tiers.HIGH, Tiers.ULTRA]:
+		if Tiers.floor38_scale(Tiers.floor38(level), Vector2i(2868, 1320)) < 1.0:
+			problems.append("floor 38 %s caps 3D scale on a phone screen" % Tiers.NAMES[level])
 	if Tiers.floor38(Tiers.EXPERIMENTAL) != Tiers.floor38(Tiers.ULTRA):
 		problems.append("floor 38 Max does not use Ultra")
 

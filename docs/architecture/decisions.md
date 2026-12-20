@@ -55,6 +55,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0040](decisions/0040-model-replaces-only-its-zone.md) | A model replaces LoD2 only inside its own zone; a skin house keeps its LoD2 body | map | 2026-12-14 | proposed (lands with #1619) |
 | [ADR-0041](decisions/0041-site-keys-never-lost.md) | A modelled site key never leaves the code unless a record says why | pipeline | 2026-12-14 | proposed (lands with #1604) |
 | [ADR-0043](decisions/0043-no-anisotropic-repeat-sampler.md) | No texture is sampled anisotropic and repeating at once (the A13's 16 samplers) | graphics | 2026-12-19 | proposed (lands with #1695) |
+| [ADR-0044](decisions/0044-floor38-own-quality-profile.md) | Floor 38 (Circle Back) has its own quality profile per tier, separate from the city budget | graphics | 2026-12-20 | proposed (lands with #1757) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 

@@ -12,3 +12,6 @@
 
 ## Roadmap
 - added: "Circle Back: Round 2 smarter bots and three difficulty levels"
+
+## Decisions
+- ADR-0044

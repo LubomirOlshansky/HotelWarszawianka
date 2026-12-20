@@ -28,7 +28,9 @@ const AUTO := -1
 ## Perf thread (F 2026-11-20): the fifth level is Max (it was Experimental), for everyone.
 const NAMES := ["Low", "Medium", "High", "Ultra", "Max"]
 
-## Floor 38 owns a separate 3D viewport. The city budget and overrides do not govern it.
+## Floor 38 owns a separate 3D viewport. The city budget and overrides do not govern it (ADR-0044).
+## High and Ultra keep the shipped look (full scale, 22 m two-split shadow) until phone benches
+## justify a pixel cap; "mp" 99 means no cap.
 const FLOOR38 := [
 	{"scale": .75, "mp": .85, "msaa": Viewport.MSAA_DISABLED, "shadow_m": 0.0,
 		"shadow_mode": DirectionalLight3D.SHADOW_ORTHOGONAL, "omnis": 0, "detail_m": 6.0,
@@ -36,10 +38,10 @@ const FLOOR38 := [
 	{"scale": .85, "mp": 1.20, "msaa": Viewport.MSAA_DISABLED, "shadow_m": 12.0,
 		"shadow_mode": DirectionalLight3D.SHADOW_ORTHOGONAL, "omnis": 1, "detail_m": 8.0,
 		"proxy_m": 15.0, "staff": 2, "office_close_m": 36.0, "office_mid_m": 72.0, "simple_city": false},
-	{"scale": 1.0, "mp": 1.65, "msaa": Viewport.MSAA_2X, "shadow_m": 18.0,
+	{"scale": 1.0, "mp": 99.0, "msaa": Viewport.MSAA_2X, "shadow_m": 22.0,
 		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "omnis": 3, "detail_m": 9.0,
 		"proxy_m": 17.0, "staff": 4, "office_close_m": 0.0, "office_mid_m": 0.0, "simple_city": false},
-	{"scale": 1.0, "mp": 2.40, "msaa": Viewport.MSAA_2X, "shadow_m": 22.0,
+	{"scale": 1.0, "mp": 99.0, "msaa": Viewport.MSAA_2X, "shadow_m": 22.0,
 		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "omnis": 3, "detail_m": 9.0,
 		"proxy_m": 17.0, "staff": 5, "office_close_m": 0.0, "office_mid_m": 0.0, "simple_city": false},
 ]
