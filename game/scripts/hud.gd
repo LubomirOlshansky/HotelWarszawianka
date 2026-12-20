@@ -1210,7 +1210,7 @@ func _layout_fixed() -> void:
 	_wallet.size = Vector2(_wallet_width(), 30.0 * pt)
 	_top_y = y + _px(TOUCH) + ceili(GAP * pt)
 	_col_y = _wallet.position.y + _wallet.size.y + GAP * pt
-	_col_right = maxf(_wallet.position.x + _wallet.size.x, x0 if _minimap == null else _minimap.position.x + _minimap.size.x + (0.0 if flying else ceili(GAP * pt) + _zoom_in_button.size.x)) + GAP * pt
+	_col_right = maxf(_wallet.position.x + _wallet.size.x, x0 if _minimap == null else _minimap.position.x + _minimap.size.x + ceili(GAP * pt) + _zoom_in_button.size.x) + GAP * pt
 	# Loop 3g-1: the koguty beside the wallet, on its row.
 	_koguty.position = Vector2(_wallet.position.x + _wallet.size.x + 6.0 * pt, _wallet.position.y)
 	_koguty.size = Vector2(KOGUTY_W * pt, _wallet.size.y)
