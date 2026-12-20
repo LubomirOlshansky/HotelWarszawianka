@@ -127,6 +127,7 @@ func _run() -> void:
 	_check_throw(traffic)
 	_check_throw_matrix(traffic)
 	_check_rest(traffic)
+	_check_wreck(traffic)
 	await _check_wall(traffic)
 	if problems.is_empty():
 		print("check_bike_riders: OK (%d bikes at once, %d kinds, hit kept %.2f, throws %d; matrix %s)" % [most, shapes.size(),
@@ -405,6 +406,73 @@ func _check_rest(traffic: Traffic) -> void:
 	_expect(bikes.writes == w0 + 1, "5b: a new throw beside a crash at rest was not written")
 	for c0 in bikes.crashes:
 		c0.on = false
+
+
+## 7 (phase B): a bike come to rest on a lane stands in it as a parked, undrawn, bodiless driver
+## until its crash is over, then the lane is free again; a car coming up the lane never drives
+## through it; one wreck per crash, none left behind.
+func _check_wreck(traffic: Traffic) -> void:
+	var bikes: BikeRiders = traffic.bikes
+	bikes.rays = false
+	for c0 in bikes.crashes:
+		if c0.on and c0.b_down:
+			bikes.bike_cleared.emit(bikes.crashes.find(c0))
+		c0.on = false
+		c0.b_down = false
+	_expect(traffic.wreck_count() == 0, "7: %d wrecks left from earlier throws" % traffic.wreck_count())
+	var hit := traffic.graph.snap(AT, 40.0)
+	if hit.is_empty():
+		problems.append("7: no lane near the test spot")
+		return
+	var e: int = hit[0]
+	var lane: int = hit[1]
+	var s: float = hit[2]
+	var q := traffic.graph.point_at(e, s, traffic.graph.lane_offset(e, lane))
+	var y: float = traffic.map.call("drive_height", q.x, q.y, 0.0) if traffic.map != null and traffic.map.has_method("drive_height") else 0.0
+	var at := Vector3(q.x, y, q.y)
+	var dir := traffic.graph.direction(e, s)
+	var yaw := atan2(-dir.x, -dir.y)
+	# A slow knock: the bike barely moves, so it rests in the lane it rode in.
+	bikes.throw(BikeRiders.SKUTER, Color.WHITE, at, yaw, Vector3.ZERO, Vector3(dir.x, 0, dir.y) * 0.5, at - Vector3(dir.x, 0, dir.y) * 2.0, 2.6)
+	var c: BikeRiders.Crash = null
+	for k in bikes.crashes:
+		if k.on:
+			c = k
+	var t := 0.0
+	while t < 3.0 and not c.b_down:
+		bikes.step(1.0 / 60.0)
+		t += 1.0 / 60.0
+	_expect(c.b_down, "7: the bike never came to rest")
+	_expect(traffic.wreck_count() == 1, "7: %d wrecks for one bike at rest" % traffic.wreck_count())
+	var w: Traffic.Driver = traffic._wrecks.values()[0] if traffic.wreck_count() > 0 else null
+	if w != null:
+		_expect(w.parked and w.reg >= 0 and w.slot < 0 and w.kind == Traffic.Kind.BIKE, "7: the wreck is not a parked, slotless bike in a lane")
+		_expect(not traffic.lane_free(w.edge, w.lane, w.s - 0.5, w.s + 0.5, 0.0), "7: the wreck's lane reads free")
+	var ws := traffic.graph.project(e, Vector2(c.bp.x, c.bp.z))
+	var car := traffic.add_car(e, lane, maxf(ws - 20.0, 1.0), 0, Color.WHITE)
+	var through := 0
+	# No stop line on the test edge, so only the wreck can stop the car (a crossing light sits there).
+	var stops: PackedFloat32Array = traffic.graph.e_stops[e]
+	traffic.graph.e_stops[e] = PackedFloat32Array()
+	if car != null:
+		car.persistent = true
+		car.v = 10.0
+		for f in 60 * 4:
+			traffic.call("_process", 1.0 / 60.0)
+			bikes.step(1.0 / 60.0)
+			t += 1.0 / 60.0
+			if car.active and car.edge == e and car.lane == lane and not car.in_conn and car.ls > ws - 1.5:
+				through += 1
+		car.persistent = false
+		traffic.remove(car)
+	traffic.graph.e_stops[e] = stops
+	_expect(car != null, "7: no car to drive up to the wreck")
+	_expect(through == 0, "7: a car drove into the lying bike %d frames" % through)
+	while c.on and t < BikeRiders.LIFE + 1.0:
+		bikes.step(1.0 / 60.0)
+		t += 1.0 / 60.0
+	_expect(traffic.wreck_count() == 0, "7: the wreck stayed after its crash")
+	_expect(w == null or (not w.active and w.reg < 0), "7: the cleared wreck still holds its lane")
 
 
 ## 5: one throw on open ground, stepped to its end.

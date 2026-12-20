@@ -1446,6 +1446,8 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 	bikes = BikeRiders.new()
 	bikes.cam = cam
 	bikes.map = map
+	bikes.bike_down.connect(_on_bike_down)
+	bikes.bike_cleared.connect(_on_bike_cleared)
 	add_child(bikes)
 	await LoadYield.tick("traffic bodies")
 	_build_lamps(data.get("signals", []))
@@ -2715,6 +2717,53 @@ func add_parked_car(e: int, s: float, at: Vector3, yaw: float, block_lane: int, 
 	_start(d, e, block_lane, s)
 	park(d, e, s, at, yaw, block_lane)
 	return d
+
+
+## Phase B of the reactions plan (Opus review, 20 Dec): a thrown rider's bike at rest on the road
+## stands in its lane as a parked BIKE driver with no slot (never drawn: the crash pool draws the
+## bike; no body: bikes have none) until its crash is over, so the cars behind stop or go round it
+## like any parked wreck instead of driving through it. Off the road (no lane within WRECK_SNAP m on
+## its level) it blocks nothing.
+const WRECK_SNAP := 1.6
+const WRECK_SIZE := Vector3(0.9, 0.7, 2.0)
+## Crash id (bike_riders.gd crashes index) -> its blocking driver.
+var _wrecks := {}
+
+
+func _on_bike_down(id: int, at: Vector3, yaw: float) -> void:
+	_on_bike_cleared(id)
+	if not _ready_done or _free.is_empty() or graph == null:
+		return
+	var hit := graph.snap(Vector2(at.x, at.z), WRECK_SNAP, Vector2.ZERO, false, false, false, false, at.y)
+	if hit.is_empty():
+		return
+	var d: Driver = _free.pop_back()
+	d.kind = Kind.BIKE
+	d.slot = -1
+	d.shape = 0
+	d.size = WRECK_SIZE
+	d.length = WRECK_SIZE.z
+	d.speed_factor = 1.0
+	d.accel_factor = 1.0
+	d.persistent = true
+	d.ghost = false
+	d.node = null
+	d.core_only = false
+	_start(d, hit[0], hit[1], hit[2])
+	park(d, hit[0], hit[2], at, yaw, hit[1])
+	_wrecks[id] = d
+
+
+func _on_bike_cleared(id: int) -> void:
+	var d: Driver = _wrecks.get(id)
+	if d != null:
+		_wrecks.erase(id)
+		drop_parked(d)
+
+
+## Wrecks lying in lanes now (the checks).
+func wreck_count() -> int:
+	return _wrecks.size()
 
 
 ## The crash scenes: a wreck from add_parked_car() leaves (back to the pool).

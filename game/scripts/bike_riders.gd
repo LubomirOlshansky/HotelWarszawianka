@@ -112,6 +112,10 @@ const BIKE_REACH := 1.2
 
 ## A thrown rider is back on his feet at `at` (`shape`: his bike, for his line).
 signal rider_up(at: Vector3, shape: int)
+## Crash `id`'s bike has come to rest at `at` facing `yaw` (traffic.gd blocks its lane with it), and
+## crash `id` is over (the lane frees). Phase B of the reactions plan (Opus review: wrecks block).
+signal bike_down(id: int, at: Vector3, yaw: float)
+signal bike_cleared(id: int)
 
 class Crash:
 	var on := false
@@ -147,6 +151,8 @@ class Crash:
 	var b_roll := 0.0
 	var b_side := 1.0
 	var b_up := 0.0
+	## Its bike has stopped (bike_down sent).
+	var b_down := false
 
 var crashes: Array[Crash] = []
 ## Every crash thrown (for the checks and the bench).
@@ -269,6 +275,9 @@ func busy() -> bool:
 ## centre `car_at`.
 func throw(shape: int, paint: Color, at: Vector3, yaw: float, bike_v: Vector3, car_v: Vector3, car_at: Vector3, closing: float) -> void:
 	var c := _free_crash()
+	if c.on and c.b_down:
+		bike_cleared.emit(crashes.find(c))  # the oldest crash taken over: its wreck leaves the lane
+	c.b_down = false
 	c.on = true
 	c.shape = shape
 	c.paint = paint
@@ -345,7 +354,13 @@ func step(dt: float) -> void:
 		if c.t > LIFE or (c.t > SEEN_AFTER and c.r_still >= 0.0 and not _seen(c)):
 			c.on = false
 			_dirty = true
+			if c.b_down:
+				c.b_down = false
+				bike_cleared.emit(crashes.find(c))
 			continue
+		if not c.b_down and c.t > 0.5 and c.b_up <= 0.0 and Vector2(c.bv.x, c.bv.z).length_squared() < 0.01:
+			c.b_down = true
+			bike_down.emit(crashes.find(c), c.bp, c.b_yaw)
 		still = still and at_rest(c)
 		n += 1
 	# Release bench 22 Dec: a rider standing by his bike lying still (most of a crash's 14 s) changes
