@@ -356,8 +356,11 @@ NIGHTLY_MINUTES: dict[str, float] = {
 # Rows of the nightly known to be red on main, each with the fix thread that owns it: the summary
 # marks them "known red" and they still fail the night. Remove the line with the fix.
 NIGHTLY_KNOWN_RED: dict[str, str] = {
-    "sectororder": "sectors 0_-3, 0_-2, 3_-2 differ by build order; fix thread "
-                   "\"Make sector builds order-independent\" (cmsg_01Wpeh8EWgTuMb2pLZqwgbx2CqBCBK4hVX1SHUSx8WG4d8)",
+}
+# The date each known red line runs out (week review, 20 Dec 2026: a known red row had named an old
+# failure and a closed thread for weeks). tools/ci_health.py treats a line past its date as unowned, so
+# the daily red check asks again; renew it only with the owner's new date. At most two weeks ahead.
+KNOWN_RED_UNTIL: dict[str, str] = {
 }
 # Local steps the nightly leaves to the Mac, each with its reason (the summary lists them).
 NIGHTLY_SKIP: dict[str, str] = {
