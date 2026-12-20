@@ -1,6 +1,6 @@
 - Drivers signal before moving around a stopped car or across to a bus stop. They wait for the next lane to clear and keep their turn at the junction.
 
-## Fixed
+## Backlog
 
 - Changing lanes called `_choose_next`, which ran `_choose_way` again and could pick a different road or roll red-light permission again. Lane changes now rebuild the connector for the road the driver already chose.
 - Two cars aiming for the same gap now agree on one owner before either moves. The old lane still sees the tail after the car's centre crosses into the next lane.
