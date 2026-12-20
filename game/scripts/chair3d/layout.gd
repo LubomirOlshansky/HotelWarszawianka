@@ -112,37 +112,36 @@ func menu(after_hours := false) -> Dictionary[String, Rect2]:
 	if _geometry.has(key):
 		return _geometry[key]
 	var portrait := viewport.x < viewport.y
-	var w := minf(clampf(points.x * .42, 296.0, 334.0), points.x - 2.0 * MARGIN)
+	var w := minf(clampf(points.x * .42, 296.0, 352.0), points.x - 2.0 * MARGIN)
 	var h := minf(378.0, points.y - 2.0 * MARGIN)
+	var x := MARGIN
 	var picker_w := minf(264.0, points.x - 2.0 * MARGIN)
 	var picker_y := points.y - MARGIN - 56.0
-	var x := MARGIN
 	var y := picker_y - MARGIN - h if portrait else MARGIN
-	var employee_x := (viewport.x * (.5 if portrait else .643) - safe.position.x) / pt
+	var employee_x := (viewport.x * (.5 if portrait else .68) - safe.position.x) / pt
 	var picker_left := MARGIN if portrait else x + w + MARGIN
 	var picker_x := clampf(employee_x - .5 * picker_w, picker_left, points.x - MARGIN - picker_w)
-	var preview_w := minf(240.0, points.x - 2.0 * MARGIN)
 	var cell := (w - 2.0 * PAD - MARGIN) * .5
 	var sx := x + PAD
-	var row := y + h - 222.0
+	var row := y + h - 218.0
 	var g: Dictionary[String, Rect2] = {
 		"card": rect(x, y, w, h),
+		"difficulty": rect(sx, row - 30, w - 2.0 * PAD, 28),
 		"race": rect(sx, row, w - 2.0 * PAD, PRIMARY),
-		"trial": rect(sx, row + 58, cell, SECONDARY),
-		"appeal": rect(sx + cell + MARGIN, row + 58, cell, SECONDARY),
-		"garage": rect(sx, row + 112, cell, SECONDARY),
-		"board": rect(sx + cell + MARGIN, row + 112, cell, SECONDARY),
-		"board_preview": rect(points.x - MARGIN - preview_w, MARGIN, preview_w, 56),
+		"trial": rect(sx, row + 56, cell, SECONDARY),
+		"appeal": rect(sx + cell + MARGIN, row + 56, cell, SECONDARY),
+		"garage": rect(sx, row + 108, cell, SECONDARY),
+		"board": rect(sx + cell + MARGIN, row + 108, cell, SECONDARY),
 		"picker": rect(picker_x, picker_y, picker_w, 56),
 		"prev": rect(picker_x + 4, picker_y + 4, SECONDARY, SECONDARY),
 		"next": rect(picker_x + picker_w - 4 - SECONDARY, picker_y + 4, SECONDARY, SECONDARY),
-		"leave": rect(sx, row + 166, w - 2.0 * PAD, SECONDARY),
+		"leave": rect(sx, row + 160, w - 2.0 * PAD, SECONDARY),
 	}
 	if after_hours:
 		g.erase("trial")
-		g["appeal"] = rect(sx, row + 58, cell, SECONDARY)
-		g["garage"] = rect(sx + cell + MARGIN, row + 58, cell, SECONDARY)
-		g["board"] = rect(sx, row + 112, w - 2.0 * PAD, SECONDARY)
+		g["appeal"] = rect(sx, row + 56, cell, SECONDARY)
+		g["garage"] = rect(sx + cell + MARGIN, row + 56, cell, SECONDARY)
+		g["board"] = rect(sx, row + 108, w - 2.0 * PAD, SECONDARY)
 	_geometry[key] = g
 	return g
 
@@ -371,6 +370,8 @@ func panel(ci: CanvasItem, r: Rect2, fill := UiKit.CARD, radius := UiKit.R_CARD,
 		edge := UiKit.EDGE, rail := false) -> void:
 	var key := [fill, radius, edge]
 	if not _boxes.has(key):
+		if _boxes.size() >= 256:
+			_boxes.clear()
 		_boxes[key] = UiKit.box(fill, edge, pt, radius)
 	ci.draw_style_box(_boxes[key], r)
 	if rail:
@@ -387,75 +388,89 @@ func menu_sheet(ci: Control, r: Rect2) -> void:
 
 
 func button(ci: CanvasItem, r: Rect2, title: String, primary := false,
-		enabled := true, selected := false) -> void:
+		enabled := true, selected := false, press_inset := 0.0, icon := "", caption := "",
+		alpha := 1.0, quiet := false, role := UiKit.T_BODY) -> void:
 	var fill := UiKit.GOLD if primary and enabled else (UiKit.GOLD_TINT if selected else UiKit.RAISED)
-	panel(ci, r, fill, UiKit.R_CARD, UiKit.GOLD if selected else UiKit.EDGE)
-	label(ci, snap(Rect2(r.position + Vector2(4 * pt, 0), r.size - Vector2(8 * pt, 0))), title, UiKit.T_BODY, UiKit.ON_GOLD if primary and enabled
-		else (UiKit.INK if enabled else UiKit.FAINT), HORIZONTAL_ALIGNMENT_CENTER, 2, 600, false, 0, true)
+	var face := inset(r, press_inset)
+	var ink := UiKit.ON_GOLD if primary and enabled else (UiKit.INK if enabled else UiKit.FAINT)
+	if not quiet or selected or press_inset > 0.0:
+		var edge := UiKit.GOLD if selected else UiKit.EDGE
+		panel(ci, face, Color(fill, fill.a * alpha), UiKit.R_CARD, Color(edge, edge.a * alpha))
+	var title_box := Rect2(r.position + Vector2(4 * pt, 0), r.size - Vector2(8 * pt, 0))
+	if not icon.is_empty():
+		var at := Vector2(r.get_center().x if title.is_empty() else r.position.x + 15 * pt, r.get_center().y).round()
+		var sc := 1.0 - .02 * press_inset
+		ci.draw_set_transform(at, 0.0, Vector2.ONE * sc)
+		label(ci, Rect2(-8 * pt, -12 * pt, 16 * pt, 24 * pt), icon, UiKit.T_BODY,
+			Color(ink, alpha), HORIZONTAL_ALIGNMENT_CENTER)
+		ci.draw_set_transform(Vector2.ZERO)
+		title_box = Rect2(title_box.position + Vector2(22 * pt, 0), title_box.size - Vector2(22 * pt, 0))
+	if not caption.is_empty():
+		var sub := Rect2(title_box.position + Vector2(0, r.size.y - 18 * pt), Vector2(title_box.size.x, 15 * pt))
+		label(ci, sub, caption, UiKit.T_LABEL, Color(ink if primary else UiKit.SUB, alpha),
+			HORIZONTAL_ALIGNMENT_CENTER, 1, 500, false, 0, true)
+		title_box.size.y -= 16 * pt
+	label(ci, snap(title_box), title, role, Color(UiKit.SUB if quiet and not selected else ink, alpha),
+		HORIZONTAL_ALIGNMENT_CENTER, 2, 600, false, 0, true)
 
 
-## A primary press in local pixels, with emulated touch handled by the mouse branch.
-static func press_at(ev: InputEvent) -> Vector2:
-	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		return ev.position
-	if ev is InputEventScreenTouch and ev.pressed and not ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", true):
-		return ev.position
-	return Vector2.INF
-
-
-## Pause spreads the charging guide under two rows of safe-sized actions.
-func pause() -> Dictionary[String, Rect2]:
-	var key := "pause"
+func pause(guide := false) -> Dictionary[String, Rect2]:
+	var key := ["pause", guide]
 	if _geometry.has(key):
 		return _geometry[key]
 	var w := minf(620.0, points.x - 2.0 * MARGIN)
+	var h := 319.0 if guide else 220.0
 	var x := (points.x - w) * .5
-	var y := (points.y - 322.0) * .5
+	var y := (points.y - h) * .5
 	var cw := (w - 2.0 * PAD - MARGIN) * .5
-	var g: Dictionary[String, Rect2] = {
-		"sheet": rect(x, y, w, 322),
-		"restart": rect(x + PAD, y + 47, cw, SECONDARY),
-		"station": rect(x + PAD + cw + MARGIN, y + 47, cw, SECONDARY),
-		"resume": rect(x + PAD, y + 103, cw, PRIMARY),
-		"leave": rect(x + PAD + cw + MARGIN, y + 103, cw, SECONDARY),
-	}
+	var g: Dictionary[String, Rect2] = {"sheet": rect(x, y, w, h)}
+	if guide:
+		g["guide_back"] = rect(x + PAD, y + h - 56, w - 2 * PAD, SECONDARY)
+	else:
+		g["resume"] = rect(x + PAD, y + 48, w - 2 * PAD, SECONDARY)
+		g["restart"] = rect(x + PAD, y + 103, cw, SECONDARY)
+		g["station"] = rect(x + PAD + cw + MARGIN, y + 103, cw, SECONDARY)
+		g["guide"] = rect(x + PAD, y + 158, cw, SECONDARY)
+		g["leave"] = rect(x + PAD + cw + MARGIN, y + 158, cw, SECONDARY)
 	_geometry[key] = g
 	return g
 
 
-## Cup, Trial and Appeal reviews share the sheet, with mode-specific action slots.
-func review(trial: bool, is_appeal: bool, incident: bool) -> Dictionary[String, Rect2]:
-	var key := ["review", trial, is_appeal, incident]
+## The heading and stamp share the header, and the footer stays fixed while the body scrolls.
+func review(trial: bool, is_appeal: bool, incident: bool, standings_open := false) -> Dictionary[String, Rect2]:
+	var key := ["review", trial, is_appeal, incident, standings_open]
 	if _geometry.has(key):
 		return _geometry[key]
 	var w := minf(646.0, points.x - 2 * MARGIN)
+	var h := minf(490.0, points.y - 2 * MARGIN)
 	var x := (points.x - w) * .5
-	var y := (points.y - 323.0) * .5
+	var y := (points.y - h) * .5
+	var left := x + PAD
+	var inner := w - 2 * PAD
+	var header := 47.0 if standings_open else 64.0
+	var stamp_w := minf(205.0, inner * .43)
 	var keys: Array[String] = ["again", "menu"]
-	if trial and is_appeal:
-		keys.insert(1, "copy")
+	if standings_open:
+		keys = ["standings"]
+	elif is_appeal:
+		keys.append("copy")
 	elif not trial:
 		keys.append("standings")
 		if incident:
 			keys.append("incident")
-	var cw := (w - 2 * PAD - (keys.size() - 1) * MARGIN) / keys.size()
-	var g: Dictionary[String, Rect2] = {"sheet": rect(x, y, w, 323)}
-	for i in keys.size():
-		g[keys[i]] = rect(x + PAD + i * (cw + MARGIN), y + 264, cw, PRIMARY if i == 0 else SECONDARY)
-	_geometry[key] = g
-	return g
-
-
-func standings() -> Dictionary[String, Rect2]:
-	var key := "standings"
-	if _geometry.has(key):
-		return _geometry[key]
-	var w := minf(646.0, points.x - 2 * MARGIN)
-	var y := (points.y - 323.0) * .5
+	var rows := ceili(keys.size() / 2.0)
+	var footer := y + h - PAD - (SECONDARY + 6) * rows + 6
 	var g: Dictionary[String, Rect2] = {
-		"sheet": rect((points.x - w) * .5, y, w, 323),
-		"standings": rect(points.x * .5 - 116, y + 264, 232, PRIMARY),
+		"sheet": rect(x, y, w, h),
+		"header": rect(left, y + 5, inner if standings_open else inner - stamp_w - 8, header - 10),
+		"stamp": rect(x + w - PAD - stamp_w, y + 5, stamp_w, header - 10),
+		"body": rect(left, y + header, inner, footer - y - header - 8),
 	}
+	var cw := (inner - MARGIN) * .5
+	for i in keys.size():
+		var wide := i == keys.size() - 1 and i % 2 == 0
+		g[keys[i]] = rect(left + (i % 2) * (cw + MARGIN), footer + (i / 2) * (SECONDARY + 6),
+			inner if wide else cw, SECONDARY)
 	_geometry[key] = g
 	return g
 

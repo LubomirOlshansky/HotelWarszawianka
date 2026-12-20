@@ -53,3 +53,18 @@ static func speaker(voice: String) -> String:
 		if person.get("voice", "") == voice:
 			return str(person["name"])
 	return voice
+
+
+## Split after rounding so the displayed seconds can never reach 60.000.
+static func clock(t: float) -> String:
+	return clock_ms(roundi(t * 1000.0)) if is_finite(t) and t > 0.0 else "–:––.–––"
+
+
+static func clock_ms(ms: int) -> String:
+	return "%d:%02d.%03d" % [ms / 60000, (ms / 1000) % 60, ms % 1000]
+
+
+static func signed_ms(ms: int) -> String:
+	var magnitude := absi(ms)
+	var sign_text := "+" if ms > 0 else ("−" if ms < 0 else "")
+	return "%s%d.%03d s" % [sign_text, magnitude / 1000, magnitude % 1000]

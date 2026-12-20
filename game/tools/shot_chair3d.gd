@@ -225,6 +225,11 @@ func _phase_frame() -> bool:
 	var missed := false
 	match _anchor:
 		"menu_ready":
+			# Wait for the card's entry motion to settle so the still shows the resting lobby.
+			var m: RefCounted = _floor.menu.get("motion") if _floor.menu != null else null
+			if phase == Floor.Phase.MENU and m != null and float(m.get("card_t")) < preload("res://scripts/chair3d/motion.gd").ENTRY:
+				_draw_from = _drawn
+				return false
 			matched = phase == Floor.Phase.MENU
 		"count":
 			matched = phase == Floor.Phase.COUNT
@@ -235,6 +240,11 @@ func _phase_frame() -> bool:
 		"promo":
 			matched = phase == Floor.Phase.PROMO
 		"card":
+			# Same as the lobby: shoot the card at rest, after its entry motion.
+			var cm: RefCounted = _floor.hud.get("motion") if _floor.hud != null else null
+			if phase == Floor.Phase.CARD and cm != null and float(cm.get("card_t")) < preload("res://scripts/chair3d/motion.gd").ENTRY:
+				_draw_from = _drawn
+				return false
 			matched = phase == Floor.Phase.CARD
 		"replay":
 			matched = phase == Floor.Phase.REPLAY

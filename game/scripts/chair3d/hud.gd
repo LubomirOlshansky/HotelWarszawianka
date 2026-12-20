@@ -10,9 +10,9 @@ const Race := preload("res://scripts/chair3d/race.gd")
 const Sim := preload("res://scripts/chair_sim.gd")
 
 const UiKit := preload("res://scripts/ui_kit.gd")
+const Motion := preload("res://scripts/chair3d/motion.gd")
 const Layout := preload("res://scripts/chair3d/layout.gd")
 const Lang := preload("res://scripts/lang.gd")
-const Access := preload("res://scripts/access.gd")
 const Ticker := preload("res://scripts/messages.gd").RaceTicker
 
 ## floor.gd, the owner of the race this HUD reads.
@@ -20,6 +20,14 @@ var view: CanvasLayer
 var layout := Layout.new()
 var _pads: Dictionary[String, Rect2] = {}
 var _painted_phase := -1
+var motion := Motion.new()
+var focused := ""
+var _scroll := 0
+var _scroll_max := 0
+var _scroll_body := Rect2()
+var _scroll_at := Vector2.INF
+var _scroll_source := ""
+var _sheet_alpha := 1.0
 ## Finger index → pad name (-1 the mouse).
 var _fingers := {}
 var _steer := 0.0
@@ -186,7 +194,7 @@ func _lap_split(lap: int, time: float) -> String:
 	var text := "%s %d  ·  %s" % [Words.w("lap_short"), lap - 1, clock_text(time)]
 	if not is_inf(best):
 		var gap := roundi(time * 1000.0) - roundi(best * 1000.0)
-		text += "  ·  %s%.3f s" % ["+" if gap > 0 else "", gap / 1000.0]
+		text += "  ·  " + Words.signed_ms(gap)
 	return text
 
 
@@ -240,11 +248,56 @@ func status_note(race: RefCounted, me: RefCounted) -> String:
 func _process(dt: float) -> void:
 	if view != null and view.phase != view.Phase.PAUSED:
 		_cap_t = maxf(0.0, _cap_t - dt)
+	if view != null and view.inside and not _driving() and view.phase != view.Phase.MENU:
+		var action := motion.step(dt, view.motion_reduced())
+		if not action.is_empty() and not view.sheet_open():
+			view.press(action)
+
+
+func cancel_page_input() -> void:
+	motion.clear()
+	focused = ""
+	_scroll_source = ""
+	_scroll_at = Vector2.INF
+
+
+func page_changed() -> void:
+	cancel_page_input()
+	_painted_phase = -1
+	_scroll = 0
+	_scroll_max = 0
+	_scroll_body = Rect2()
+	motion.enter()
+	queue_redraw()
+
+
+func page_hits() -> Dictionary[String, Rect2]:
+	if _painted_phase == view.phase:
+		return _pads
+	return {}
+
+
+func activate(action: String) -> void:
+	match action:
+		"scroll_up", "scroll_down":
+			scroll_results(-1 if action == "scroll_up" else 1)
+		_:
+			if action in ["station", "promo"] or view.motion_reduced():
+				view.press(action)
+			else:
+				motion.exit(action)
+	queue_redraw()
+
+
+func scroll_results(by: int) -> void:
+	_scroll = clampi(_scroll + by, 0, _scroll_max)
+	queue_redraw()
 
 # --- drawing -----------------------------------------------------------------------------------------
 
 func _draw() -> void:
 	_pads = {}
+	_sheet_alpha = 1.0
 	if view == null or view.race == null:
 		return
 	layout.update(size)
@@ -268,7 +321,8 @@ func _draw() -> void:
 
 
 func _count_intro() -> bool:
-	return view.phase == view.Phase.COUNT and view.stage != null and not view.stage.skip_intro and not Access.calm
+	return view.phase == view.Phase.COUNT and view.stage != null and not view.stage.skip_intro \
+		and not view.motion_reduced() and view.stage.intro_t < view.stage.INTRO_S
 
 
 func _driving() -> bool:
@@ -323,15 +377,32 @@ func _racing(race: RefCounted, me: Race.Rider) -> void:
 		if touch:
 			y = layout.points.y - 226.0
 			w = minf(w, layout.points.x - 296.0)
-		var cap := layout.rect((layout.points.x - w) * .5, y, w, 50)
+		var h := 50.0
+		if _cue_window(race):
+			# The count/GO plate owns the screen centre; the spoken line sits just under the ticker.
+			y = (hits["ticker"].end.y - layout.safe.position.y) / layout.pt + 6.0
+			h = 44.0
+		var cap := layout.rect((layout.points.x - w) * .5, y, w, h)
 		layout.panel(self, cap)
 		layout.label(self, layout.inset(cap, 5), "%s · %s" % [_cap_who, _cap], UiKit.T_META,
 			UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, 2, 500)
-	if view.phase == view.Phase.COUNT or (view.phase == view.Phase.RACE and race.time < 0.6):
-		var counting: bool = view.phase == view.Phase.COUNT
-		var cue := str(ceili(view.count)) if counting else Words.w("go_signal")
-		layout.label(self, layout.safe, cue, 110, UiKit.INK if counting else UiKit.GOLD,
-			HORIZONTAL_ALIGNMENT_CENTER, 1, 600, false, UiKit.px(5, pt))
+	var counting: bool = view.phase == view.Phase.COUNT
+	if _cue_window(race):
+		var age: float = ceili(view.count) - view.count if counting else race.time
+		var pose := Motion.cue_pose(age, counting, view.motion_reduced())
+		if pose.y > 0.0:
+			var cue := str(ceili(view.count)) if counting else Words.w("go_signal")
+			var plate := Vector2(150 if counting else 190, 129) * pt * pose.x
+			var bg := Layout.snap(Rect2(layout.safe.get_center() - plate * .5, plate))
+			layout.panel(self, bg, Color(UiKit.CARD, .76 * pose.y), UiKit.R_SHEET, Color(UiKit.EDGE, pose.y))
+			layout.label(self, layout.safe, cue, 94, Color(UiKit.INK if counting else UiKit.GOLD, pose.y),
+				HORIZONTAL_ALIGNMENT_CENTER, 1, 600, false, UiKit.px(4, pt))
+
+
+## True while the countdown numerals or the GO cue hold the screen centre.
+func _cue_window(race: RefCounted) -> bool:
+	return view.phase == view.Phase.COUNT \
+		or (view.phase == view.Phase.RACE and race.time < Motion.GO_IN + Motion.GO_HOLD + Motion.GO_OUT)
 
 
 func _card_standing(race: RefCounted, me: Race.Rider) -> void:
@@ -425,158 +496,211 @@ func _touch_pads(me: Race.Rider) -> void:
 	_pad_rect("recover", _pads["recover"], Words.w("recover") if recovering else "↻", recovering)
 
 
-## Pause, review and standings use safe-area sheets and native point sizes.
+## The guide replaces the pause actions and reads the same charge table as the sim.
 func _pause_sheet() -> void:
-	var g := layout.pause()
+	var guide: bool = view.nitro_guide
+	var g := layout.pause(guide)
 	var r := g["sheet"]
 	_sheet(r)
-	_line(r, 12, 6, 35, Words.w("paused"), UiKit.T_SCREEN)
-	_pad_rect("restart", g["restart"], Words.w("restart"))
-	var station: String = Words.list("stations")[clampi(int(view.sound_fx.radio), 0, 2)] if view.sound_fx != null else ""
-	_pad_rect("station", g["station"], "♪ " + station)
-	_pad_rect("resume", g["resume"], Words.w("resume"), true)
-	_pad_rect("leave", g["leave"], Words.w("lift_down"))
-	_line(r, 12, 160, 26, Words.w("how_to_charge_nitro"), UiKit.T_NAME)
+	if not guide:
+		_line(r, 12, 6, 35, Words.w("paused"), UiKit.T_SCREEN)
+		_pad_rect("resume", g["resume"], Words.w("resume"), true)
+		_pad_rect("restart", g["restart"], Words.w("restart"))
+		var stations := Words.list("stations")
+		_pad_rect("station", g["station"], Words.w("station") + " · " + stations[clampi(int(view.sound_fx.radio), 0, 2)])
+		_pad_rect("guide", g["guide"], Words.w("nitro_guide"))
+		_pad_rect("leave", g["leave"], Words.w("floor_exit"))
+		return
+	_line(r, 12, 6, 35, Words.w("how_to_charge_nitro"), UiKit.T_SCREEN)
 	var rows := [["guide_pad", "pad"], ["guide_drift", "drift"], ["guide_perfect", "perfect"],
 		["guide_spin", "spin"], ["guide_gap", "gap"], ["guide_pass", "pass"]]
 	var pt := layout.pt
 	var cw := (r.size.x - (2 * Layout.PAD + Layout.PAD_SEPARATION) * pt) * .5
+	var stacked := cw < 200 * pt
 	for i in rows.size():
-		var cx := r.position.x + 12 * pt + (i / 3) * (cw + Layout.PAD_SEPARATION * pt)
-		var cell := Rect2(cx, r.position.y + (188 + (i % 3) * 21) * pt, cw, 21 * pt)
-		var caption_text := Rect2(cell.position, Vector2(cell.size.x - 58 * pt, cell.size.y))
-		layout.label(self, caption_text, Words.w(rows[i][0]), UiKit.T_META, UiKit.SUB)
+		var column := 0 if stacked else i / 3
+		var line := i if stacked else i % 3
+		var cx := r.position.x + (Layout.PAD * pt) + column * (cw + Layout.PAD_SEPARATION * pt)
+		var cell := Rect2(cx, r.position.y + (43 + line * (23 if stacked else 40)) * pt,
+			r.size.x - 2 * Layout.PAD * pt if stacked else cw, (23 if stacked else 36) * pt)
+		var caption_text := Rect2(cell.position, Vector2(cell.size.x - 50 * pt, cell.size.y))
+		layout.label(self, caption_text, Words.w(rows[i][0]), UiKit.T_LABEL, UiKit.SUB,
+			HORIZONTAL_ALIGNMENT_LEFT, 2 if not stacked else 1, 600, false, 0, true)
 		layout.label(self, cell, "+%d%%" % roundi(100.0 * float(Race.CHARGE[rows[i][1]])),
 			UiKit.T_META, UiKit.OFFICE, HORIZONTAL_ALIGNMENT_RIGHT)
-	_line(r, 12, 252, 62, Words.w("nitro_rule") + " " + Words.w("nitro_rule_2"), UiKit.T_META, UiKit.SUB, 3, 500)
+	_line(r, 12, 184, 74, Words.w("nitro_rule") + " " + Words.w("nitro_rule_2"), UiKit.T_LABEL, UiKit.SUB, 5, 500, true)
+	_pad_rect("guide_back", g["guide_back"], Words.w("back"), true)
 
 
 func _result_card(race: RefCounted, me: RefCounted) -> void:
 	var has_clip: bool = not race.trial and view.tape != null and view.tape.clip() != Vector2.ZERO
 	var g := layout.review(race.trial, race.appeal, has_clip)
-	var r := g["sheet"]
-	_sheet(r)
+	var body: Array = []
+	var title: String
+	var stamp: String
 	if race.trial:
-		_trial_card(r, race, me)
+		title = Words.w("promotion_appeal" if race.appeal else "time_trial_report")
+		stamp = _trial_card(body, race, me)
 	else:
-		_cup_card(r, race, me)
+		title = Words.w("annual_review")
+		stamp = _cup_card(body, race, me)
+	_sheet(g["sheet"])
+	layout.label(self, g["header"], title, UiKit.T_SCREEN, Color(UiKit.INK, _sheet_alpha),
+		HORIZONTAL_ALIGNMENT_LEFT, 2, 600, false, 0, true)
+	_stamp(stamp, g["stamp"], 1.0, _sheet_alpha)
+	_pad_rect("again", g["again"], Words.w("race_again"), true)
+	_pad_rect("menu", g["menu"], Words.w("to_lobby"))
+	if not race.trial:
 		_pad_rect("standings", g["standings"], Words.w("final_standings"))
 		if has_clip:
 			_pad_rect("incident", g["incident"], Words.w("view_incident"))
-	_pad_rect("again", g["again"], Words.w("race_again"), true)
 	if race.appeal:
 		_pad_rect("copy", g["copy"], Words.w("send_challenge"))
-	_pad_rect("menu", g["menu"], Words.w("to_lobby"))
+	_results_body(g["body"], body)
 
 
-func _cup_card(r: Rect2, race: RefCounted, me: RefCounted) -> void:
-	var pt := layout.pt
-	var won: bool = me.rank <= 1
-	_line(r, 12, 10, 36, Words.w("annual_review"), UiKit.T_SCREEN)
+func _cup_card(body: Array, race: RefCounted, me: RefCounted) -> String:
+	body.append([[Words.w(verdict_key(me.rank, race.riders.size())), ""]])
+	var values: Array = []
+	_value(values, "result_time", clock_text(me.finish))
 	var best := INF
 	for t: float in me.laps:
 		best = minf(best, t)
-	_line(r, 12, 49, 25, "#%d  ·  %s  ·  %s" % [me.rank, Words.employee(me.id)["name"], clock_text(me.finish)],
-		UiKit.T_NAME)
-	_line(r, 12, 75, 22, Words.w("best_lap_s_bonus_d_pln") % [clock_text(best), int(me.stats.get("bonus", 0))],
-		UiKit.T_META, UiKit.SUB, 1, 500)
-	_line(r, 12, 98, 26, Words.w(verdict_key(me.rank, race.riders.size())), UiKit.T_META, UiKit.INK)
-	_stamp(Words.w("stamp_cup_winner" if won else "stamp_review_filed"),
-		Vector2(r.end.x - 108 * pt, r.position.y + 75 * pt), 1.0, 1.0)
-	var rows: Array = view.slip.get("rows", [])
-	var practice: bool = view.slip.get("practice", false)
-	var y := 132.0
-	if practice:
-		_line(r, 12, y, 22, Words.w("after_hours_practice_unpaid"), UiKit.T_META, UiKit.SUB)
-		y += 22
-	for row: Array in rows:
-		_pay_row(r, y, row)
-		y += 21
-	if view.slip.has("total") and not practice:
-		_pay_line(r, y, Words.w("total"), "%d %s" % [int(view.slip["total"]), Words.w("zl")])
-		y += 22
-	_line(r, 12, y, 23, str(view.slip.get("record", "")), UiKit.T_META, UiKit.GOLD)
-
-
-## Slip rows use the same vertical interval regardless of payout source.
-const SLIP_ROW := 22.0
-const STAMP_TILT := -0.16
-const STAMP_BOX := Rect2(-6, -24, 142, 34)
-
-
-static func slip_row_ys(n: int, top: float, k: float) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
-	for i in n:
-		out.append(top + i * SLIP_ROW * k)
-	return out
-
-
-static func stamp_y(rows: int, top: float, rest: float, k: float) -> float:
-	if rows <= 0:
-		return rest
-	var last := slip_row_ys(rows, top, k)[rows - 1]
-	return maxf(rest, last + 6.0 * k - stamp_top(k))
-
-
-static func stamp_top(k: float) -> float:
-	var hi := INF
-	for c: Vector2 in [STAMP_BOX.position, Vector2(STAMP_BOX.end.x, STAMP_BOX.position.y)]:
-		hi = minf(hi, (c * k).rotated(STAMP_TILT).y)
-	return hi
-
-
-func _trial_card(r: Rect2, race: RefCounted, me: RefCounted) -> void:
-	var pt := layout.pt
-	var res: Dictionary = view.result
-	_line(r, 12, 10, 36, Words.w("promotion_appeal" if race.appeal else "time_trial_report"), UiKit.T_SCREEN)
-	var goal: Dictionary = res.get("goal", {})
-	var was := float(res.get("ghost_was", INF)) if not race.appeal else (float(goal.get("ms", 0)) / 1000.0 if not goal.is_empty() else INF)
-	var approved: bool = me.finish > 0.0 and (is_inf(was) or me.finish < was) if not race.appeal else (not goal.is_empty() and me.finish < was)
-	var half := (r.size.x - 36 * pt) * .5
-	var left := Rect2(r.position + Vector2(12, 49) * pt, Vector2(half, 185 * pt))
-	var right := Rect2(Vector2(r.end.x - 12 * pt - half, left.position.y), left.size)
-	_line(left, 0, 0, 35, clock_text(me.finish), UiKit.T_SPEED)
-	if not is_inf(was):
-		var d: float = me.finish - was
-		_line(left, 0, 38, 23, "%+.3f s" % d, UiKit.T_META, UiKit.ALERT_TEXT if d > 0.0 else UiKit.GO)
-	var y := 62.0
-	if race.appeal:
-		var target := Words.w("first_benchmark") if goal.is_empty() else "%s · %s" % [str(goal.get("name", "")), clock_text(float(goal.get("ms", 0)) / 1000.0)]
-		_line(left, 0, y, 40, Words.w("target") + "  " + target, UiKit.T_META, UiKit.SUB, 2)
-		y += 40
-		for i in mini(me.splits.size(), 3):
-			_line(left, 0, y, 22, Words.w("split_at_d_m") % [132, 270, 316][i] + "  " + clock_text(me.splits[i]), UiKit.T_META)
-			y += 22
+	_value(values, "result_best_lap", clock_text(best))
+	if view.result.has("pb_delta_ms"):
+		_value(values, "result_pb_delta", Words.signed_ms(int(view.result["pb_delta_ms"])))
+	_value(values, "result_bonus", _money(int(me.stats.get("bonus", 0))))
+	_earnings(values)
+	if layout.points.x >= 530:
+		for i in range(0, values.size(), 2):
+			body.append(values[i] + values[i + 1] if i + 1 < values.size() else values[i])
 	else:
+		body.append_array(values)
+	body.append([["#%d · %s" % [me.rank, Words.employee(me.id)["name"]], ""]])
+	_value(body, "result_manager", str(Words.employee(view.manager_id())["name"]))
+	_payout_rows(body)
+	_award_rows(body, me)
+	return Words.w("stamp_cup_winner" if me.rank <= 1 else "stamp_review_filed")
+
+
+func _trial_card(body: Array, race: RefCounted, me: RefCounted) -> String:
+	var goal: Dictionary = view.result.get("goal", {})
+	var was := float(view.result.get("ghost_was", INF))
+	var ms := roundi(me.finish * 1000.0)
+	var previous := int(goal.get("ms", 0)) if race.appeal else (roundi(was * 1000.0) if is_finite(was) else 0)
+	var approved: bool = ms > 0 and (ms < previous or (previous == 0 and not race.appeal))
+	_value(body, "result_time", clock_text(me.finish))
+	if previous > 0 and ms > 0:
+		_value(body, "result_goal_delta" if race.appeal else "result_trial_delta", Words.signed_ms(ms - previous))
+	var record := str(view.slip.get("record", ""))
+	if race.appeal:
+		body.append([[Appeal.verdict(ms, goal), ""]])
+		if goal.is_empty():
+			body.append([[Words.w("first_benchmark"), ""]])
+		else:
+			body.append([[str(goal.get("name", "")), Words.clock_ms(previous)]])
+		for i in mini(me.splits.size(), 3):
+			body.append([[Words.w("split_at_d_m") % [132, 270, 316][i], clock_text(me.splits[i])]])
+	else:
+		body.append([[record if not record.is_empty() else Words.w("trial_new" if approved else "trial_kept"), ""]])
 		for i in me.laps.size():
-			_line(left, 0, y, 22, Words.w("lap_number") % (i + 1) + "  " + clock_text(me.laps[i]), UiKit.T_META)
-			y += 22
-	var line := str(view.slip.get("record", ""))
-	if line.is_empty():
-		line = Appeal.verdict(roundi(me.finish * 1000.0), goal) if race.appeal else Words.w("trial_new" if approved else "trial_kept")
-	_line(r, 12, 223, 32, line, UiKit.T_META, UiKit.GOLD)
-	var slip: Array = view.slip.get("rows", [])
-	var ys := slip_row_ys(slip.size(), 0, 1)
-	for i in slip.size():
-		_pay_row(right, ys[i], slip[i], 0)
-	var stamp := Words.w(("stamp_approved" if approved else ("stamp_retry" if not goal.is_empty() else "stamp_filed")) if race.appeal
-		else ("stamp_new_record" if approved else "stamp_on_file"))
-	var sy := stamp_y(slip.size(), right.position.y + 18 * pt, right.position.y + 56 * pt, pt)
-	_stamp(stamp, Vector2(right.get_center().x, sy), 1.0, 1.0)
+			body.append([[Words.w("lap_number") % (i + 1), clock_text(me.laps[i])]])
+	_earnings(body)
+	_payout_rows(body, race.appeal)
+	if race.appeal:
+		return Words.w(Appeal.stamp_key(ms, goal))
+	return Words.w("stamp_new_record" if approved else "stamp_on_file")
 
 
-func _pay_row(r: Rect2, y: float, row: Array, pad := 12.0) -> void:
-	var words: Array = Sim.ui(str(row[0]))
-	var name := Lang.pick(str(words[0]), str(words[1])) if words.size() >= 2 else str(row[0])
-	_pay_line(r, y, name, "%+d %s" % [int(row[row.size() - 1]), Words.w("zl")], pad)
+static func _money(amount: int) -> String:
+	return "%d %s" % [amount, Words.w("pln")]
 
 
-func _pay_line(r: Rect2, y: float, name: String, value: String, pad := 12.0) -> void:
+func _value(body: Array, key: String, value: String) -> void:
+	body.append([[Words.w(key), value]])
+
+
+func _earnings(body: Array) -> void:
+	if view.slip.get("practice", false):
+		body.append([[Words.w("after_hours_practice_unpaid"), ""]])
+	elif view.slip.has("total"):
+		_value(body, "result_city", _money(int(view.slip["total"])))
+	if view.prefs.has("chair3d_balance"):
+		_value(body, "result_balance", _money(int(view.prefs["chair3d_balance"])))
+
+
+func _payout_rows(body: Array, extra_record := true) -> void:
+	for row: Array in view.slip.get("rows", []):
+		var words: Array = Sim.ui(str(row[0]))
+		var name := Lang.pick(str(words[0]), str(words[1])) if words.size() >= 2 else str(row[0])
+		body.append([[name, "%+d %s" % [int(row[row.size() - 1]), Words.w("pln")]]])
+	var record := str(view.slip.get("record", ""))
+	if extra_record and not record.is_empty():
+		body.append([[record, ""]])
+
+
+func _award_rows(body: Array, me: RefCounted) -> void:
+	var awards: Dictionary = me.stats.get("awards", {})
+	for feat: String in awards:
+		body.append([[Words.named("awards", feat), "%+d %s" % [int(awards[feat]), Words.w("pln")]]])
+
+
+## Scroll whole rows so the next item never paints through the fixed actions.
+const RESULT_ROW := 34.0
+const STAMP_TILT := -0.16
+
+
+func _results_body(area: Rect2, rows: Array) -> void:
 	var pt := layout.pt
-	var line := Rect2(r.position + Vector2(pad, y) * pt, Vector2(r.size.x - 2 * pad * pt, 21 * pt))
-	layout.label(self, Rect2(line.position, Vector2(line.size.x - 82 * pt, line.size.y)),
-		name, UiKit.T_META, UiKit.INK, HORIZONTAL_ALIGNMENT_LEFT, 1, 500)
-	layout.label(self, line, value, UiKit.T_META, UiKit.INK, HORIZONTAL_ALIGNMENT_RIGHT)
+	var row_px := RESULT_ROW * pt
+	var visible_rows := maxi(1, floori((area.size.y + .5) / row_px))
+	_scroll_max = maxi(0, rows.size() - visible_rows)
+	_scroll = clampi(_scroll, 0, _scroll_max)
+	_scroll_body = area
+	var content_w := area.size.x
+	if _scroll_max > 0:
+		var rail := area.end.x - Layout.SECONDARY * pt
+		content_w = rail - area.position.x - 6 * pt
+		_pad_rect("scroll_up", Layout.snap(Rect2(rail, area.position.y, Layout.SECONDARY * pt, Layout.SECONDARY * pt)), "↑",
+			false, _scroll > 0)
+		_pad_rect("scroll_down", Layout.snap(Rect2(rail, area.end.y - Layout.SECONDARY * pt, Layout.SECONDARY * pt, Layout.SECONDARY * pt)), "↓",
+			false, _scroll < _scroll_max)
+		var track := Layout.snap(Rect2(rail + 23 * pt, area.position.y + 51 * pt, 2 * pt, area.size.y - 102 * pt))
+		if track.has_area():
+			draw_rect(track, UiKit.EDGE)
+			var thumb := track
+			thumb.size.y *= float(visible_rows) / rows.size()
+			thumb.position.y += (track.size.y - thumb.size.y) * _scroll / _scroll_max
+			draw_rect(Layout.snap(thumb), UiKit.GOLD)
+	for i in range(_scroll, mini(rows.size(), _scroll + visible_rows)):
+		var items: Array = rows[i]
+		var width := content_w / items.size()
+		for col in items.size():
+			var r := Layout.snap(Rect2(area.position + Vector2(col * width, (i - _scroll) * row_px),
+				Vector2(width - (4 * pt if col < items.size() - 1 else 0.0), row_px - 2 * pt)))
+			var fields: Array = items[col]
+			_result_row(r, str(fields[0]), str(fields[1]), fields.size() > 2 and bool(fields[2]))
+
+
+func _result_row(r: Rect2, title: String, value: String, selected: bool) -> void:
+	var fill := UiKit.GOLD_TINT if selected else UiKit.RAISED
+	layout.panel(self, r, Color(fill, _sheet_alpha), UiKit.R_SMALL, Color(UiKit.EDGE, _sheet_alpha))
+	var content := layout.inset(r, 5)
+	content.position.y = r.position.y
+	content.size.y = r.size.y
+	var value_w := 0.0
+	if not value.is_empty():
+		var m := layout.text(value, UiKit.T_LABEL, content.size.x * .52, 2)
+		var widths: PackedFloat32Array = m["widths"]
+		value_w = minf(content.size.x * .52, ceilf(widths[widths.size() - 1]) + 1.0)
+		for w in widths:
+			value_w = maxf(value_w, ceilf(w) + 1.0)
+		var box := Rect2(Vector2(content.end.x - value_w, content.position.y), Vector2(value_w, content.size.y))
+		layout.label(self, box, value, UiKit.T_LABEL, Color(UiKit.GOLD, _sheet_alpha),
+			HORIZONTAL_ALIGNMENT_RIGHT, 2, 600, false, 0, true)
+		content.size.x -= value_w + 6 * layout.pt
+	layout.label(self, content, title, UiKit.T_LABEL, Color(UiKit.INK, _sheet_alpha),
+		HORIZONTAL_ALIGNMENT_LEFT, 2, 500, false, 0, true)
 
 
 ## The verdict line by place.
@@ -590,63 +714,79 @@ static func verdict_key(rank: int, riders: int) -> String:
 	return "verdict_mid"
 
 
-## The existing rubber stamp drop and reveal use the original timing.
-func _stamp(word: String, at: Vector2, drop: float, alpha: float) -> void:
+## Measure the ink and its rotated envelope before drawing inside the reserved slot.
+func stamp_box(word: String, slot: Rect2, drop: float) -> Dictionary:
 	var pt := layout.pt
-	var m := layout.text(word, UiKit.T_NAME, 240 * pt)
-	var widths: PackedFloat32Array = m["widths"]
-	var w := minf(240 * pt, widths[0] + 17 * pt)
-	var sc := lerpf(2.2, 1.0, drop)
-	draw_set_transform(at.round(), STAMP_TILT, Vector2(sc, sc))
-	var r := Layout.snap(Rect2(-w * .5, -17 * pt, w, 34 * pt))
+	var role := UiKit.T_NAME
+	var max_width := maxf(12.0 * pt, slot.size.x - 16 * pt)
+	var ink := layout.text(word, role, max_width, 2)
+	while ink["shortened"] and role > UiKit.T_LABEL:
+		role -= 1.0
+		ink = layout.text(word, role, max_width, 2)
+	var widths: PackedFloat32Array = ink["widths"]
+	var w := float(Array(widths).max()) + 16 * pt
+	var actual: Vector2 = ink["actual"]
+	var h := maxf(27 * pt, ceilf(actual.y - actual.x) + 10 * pt)
+	var c := cos(STAMP_TILT)
+	var sn := absf(sin(STAMP_TILT))
+	var envelope := Vector2(c * w + sn * h, sn * w + c * h)
+	var fit := minf((slot.size.x - 3 * pt) / envelope.x, (slot.size.y - 3 * pt) / envelope.y)
+	var sc := minf(lerpf(2.2, 1.0, drop), fit)
+	return {"face": Rect2(Vector2(-w, -h) * .5, Vector2(w, h)), "scale": sc,
+		"bounds": Rect2(slot.get_center().round() - envelope * sc * .5, envelope * sc), "role": role}
+
+
+func _stamp(word: String, slot: Rect2, drop: float, alpha: float) -> void:
+	var m := stamp_box(word, slot, drop)
+	var r: Rect2 = m["face"]
+	var pt := layout.pt
+	draw_set_transform(slot.get_center().round(), STAMP_TILT, Vector2.ONE * float(m["scale"]))
 	var ink := Color(Layout.STAMP, alpha)
 	draw_rect(r, ink, false, 2.0 * pt)
-	draw_rect(Layout.snap(r.grow(-3 * pt)), ink, false, pt)
-	layout.label(self, r, word, UiKit.T_NAME, ink, HORIZONTAL_ALIGNMENT_CENTER)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_rect(r.grow(-3 * pt), ink, false, pt)
+	layout.label(self, r, word, m["role"], ink, HORIZONTAL_ALIGNMENT_CENTER, 2, 600, false, 0, true)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _promotion(me: RefCounted) -> void:
 	var t: float = view.promo_t
 	var won: bool = me.rank <= 1
-	var reduced: bool = Access.calm or "anim" in view.off
+	var reduced: bool = view.motion_reduced() or "anim" in view.off
 	var shown := 1.0 if reduced else clampf(t / .3, 0.0, 1.0)
 	var card := layout.promotion()
 	layout.panel(self, card, Color(UiKit.CARD, UiKit.CARD.a * shown), UiKit.R_SHEET, Color(UiKit.EDGE, UiKit.EDGE.a * shown))
 	if shown < 1.0:
 		return
-	_line(card, 16, 9, 22, Words.w("promo_header"), UiKit.T_LABEL, UiKit.SUB)
-	_line(card, 16, 33, 59, Words.w("promo_won" if won else "promo_review"), UiKit.T_SCREEN, UiKit.INK, 2, 600, true)
-	var best := INF
-	for lap: float in me.laps:
-		best = minf(best, lap)
-	_line(card, 16, 94, 24, "#%d  ·  %s  ·  %s" % [me.rank, Words.employee(me.id)["name"], clock_text(best)], UiKit.T_META)
-	_line(card, 16, 119, 22, Words.list("grades")[clampi(me.grade, 0, 4)], UiKit.T_LABEL, UiKit.SUB)
+	_line(card, 16, 6, 20, Words.w("promo_header"), UiKit.T_LABEL, UiKit.SUB)
+	_line(card, 16, 27, 47, Words.w("promo_won" if won else "promo_review"), UiKit.T_SCREEN, UiKit.INK, 2, 600, true)
+	_line(card, 16, 75, 21, "#%d  ·  %s  ·  %s" % [me.rank, Words.employee(me.id)["name"], clock_text(me.finish)],
+		UiKit.T_META, UiKit.INK, 1, 600, true)
+	_line(card, 16, 96, 19, Words.list("grades")[clampi(me.grade, 0, 4)], UiKit.T_LABEL, UiKit.SUB)
 	var pt := layout.pt
-	var file := Layout.snap(Rect2(card.position + Vector2(16, 143) * pt, Vector2(card.size.x - 32 * pt, 68 * pt)))
+	var file := Layout.snap(Rect2(card.position + Vector2(16, 116) * pt, Vector2(card.size.x - 32 * pt, 56 * pt)))
 	layout.panel(self, file, UiKit.RAISED)
 	var boss: int = view.manager_id()
 	var employee := Words.employee(boss)
 	var face := _portrait(boss)
-	var height := 56 * pt
+	var height := 46 * pt
 	var aspect := float(face.get_width()) / face.get_height() if face != null else 184.0 / 220.0
-	var fr := Layout.snap(Rect2(file.position + Vector2(8, 6) * pt, Vector2(height * aspect, height)))
+	var fr := Layout.snap(Rect2(file.position + Vector2(7, 5) * pt, Vector2(height * aspect, height)))
 	if face != null:
 		draw_texture_rect(face, fr, false)
 	else:
 		draw_rect(fr, Color(employee["colour"]))
 		layout.label(self, fr, str(employee["initials"]), UiKit.T_SCREEN, UiKit.ON_GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	_line(file, 64, 11, 24, str(employee["name"]), UiKit.T_NAME)
-	_line(file, 64, 35, 24, Words.w("promo_your_manager"), UiKit.T_LABEL, UiKit.SUB)
+	_line(file, 56, 3, 26, str(employee["name"]), UiKit.T_NAME)
+	_line(file, 56, 29, 23, Words.w("promo_your_manager"), UiKit.T_LABEL, UiKit.SUB, 1, 600, true)
 	var land := 1.0 if reduced or not won else clampf(t / 1.2, 0.0, 1.0)
-	var drop := 1.0 - pow(1.0 - land, 3.0)
-	_stamp(Words.w("stamp_promoted"), Vector2(file.end.x - 72 * pt, file.position.y - 4 * pt), drop, clampf(land * 3.0, 0.0, 1.0))
+	var slot := Rect2(card.position + Vector2(16, 173) * pt, Vector2(card.size.x - 32 * pt, 52 * pt))
+	_stamp(Words.w("stamp_promoted"), slot, Motion.out_cubic(land), clampf(land * 3.0, 0.0, 1.0))
 	if not won or reduced or t >= 1.85:
 		var place := Words.w("promo_place_%d" % clampi(me.rank, 1, 8))
 		var punch := Words.w("promo_punch_won") if won else Words.w("promo_punch_d") % place
-		_line(card, 16, 211, 49, punch, UiKit.T_NAME, Layout.STAMP, 2)
-	_line(card, 16, 260, 34, Words.w("promo_earnings_d") % int(me.stats.get("bonus", 0)), UiKit.T_LABEL, UiKit.INK, 2)
-	_line(card, 16, 297, 21, Words.w("promo_tap"), UiKit.T_LABEL, UiKit.SUB)
+		_line(card, 16, 225, 42, punch, UiKit.T_META, Layout.STAMP, 2, 600, true)
+	_line(card, 16, 267, 34, Words.w("promo_earnings_d") % int(me.stats.get("bonus", 0)), UiKit.T_LABEL, UiKit.INK, 2, 600, true)
+	_line(card, 16, 302, 17, Words.w("promo_tap"), UiKit.T_LABEL, UiKit.SUB)
 	_pads["promo"] = Layout.snap(layout.safe)
 
 
@@ -665,20 +805,23 @@ func _replay_strip() -> void:
 	var tape: RefCounted = view.tape
 	var clip: Vector2 = tape.clip()
 	var w := minf(420.0, layout.points.x - 125.0)
+	var pose := motion.card_pose(view.motion_reduced())
+	_sheet_alpha = pose.y
 	var plate := layout.rect(8, 8, w, 36)
-	layout.panel(self, plate)
-	layout.label(self, layout.inset(plate, 6), Words.w("replay_plate"), UiKit.T_LABEL)
+	var background := Layout.snap(Rect2(plate.position + Vector2(0, pose.x * layout.pt), plate.size))
+	layout.panel(self, background, Color(UiKit.CARD, UiKit.CARD.a * pose.y), UiKit.R_CARD, Color(UiKit.EDGE, UiKit.EDGE.a * pose.y))
+	layout.label(self, layout.inset(plate, 6), Words.w("replay_plate"), UiKit.T_LABEL, Color(UiKit.INK, pose.y))
 	var title := Words.w(str(tape.best.get("key", "")))
 	if title.contains("%s"):
 		title = title % _first_name(int(tape.best.get("who", -1)))
 	elif title.contains("%d"):
 		title = title % int(tape.best.get("kmh", 0))
 	if view.replay_t - clip.x < 2.1:
-		var a := clampf((2.1 - (view.replay_t - clip.x)) * 4.0, 0.0, 1.0)
-		var band := layout.rect(8, 48, w, 53)
+		var a := clampf((2.1 - (view.replay_t - clip.x)) * 4.0, 0.0, 1.0) * pose.y
+		var band := layout.rect(8, 49, w, 82)
 		layout.panel(self, band, Color(UiKit.CARD, a))
 		layout.label(self, layout.inset(band, 6), title, UiKit.T_SCREEN, Color(UiKit.INK, a),
-			HORIZONTAL_ALIGNMENT_LEFT, 2)
+			HORIZONTAL_ALIGNMENT_LEFT, 3, 600, false, 0, true)
 	_pad_rect("incident", layout.rect(layout.points.x - 104, 8, 96, Layout.SECONDARY), Words.w("close"))
 	var bar := layout.rect(8, layout.points.y - 12, layout.points.x - 16, 4)
 	draw_rect(bar, UiKit.DIM)
@@ -687,66 +830,77 @@ func _replay_strip() -> void:
 
 
 func _standings(race: RefCounted, me: RefCounted) -> void:
-	var g := layout.standings()
-	var r := g["sheet"]
-	_sheet(r)
-	_line(r, 12, 8, 34, Words.w("final_standings"), UiKit.T_SCREEN)
-	_line(r, 12, 43, 24, " · ".join(Array(me.laps).map(func(t: float) -> String: return clock_text(t))),
-		UiKit.T_META, UiKit.SUB, 1, 500)
+	var g := layout.review(false, false, false, true)
+	_sheet(g["sheet"])
+	layout.label(self, g["header"], Words.w("final_standings"), UiKit.T_SCREEN, Color(UiKit.INK, _sheet_alpha))
 	var rows: Array = race.order if not race.order.is_empty() else race.riders
-	var pt := layout.pt
-	var cw := (r.size.x - 32 * pt) * .5
+	var leader: RefCounted = rows[0]
+	var two_columns: bool = g["body"].size.x >= 510 * layout.pt
+	var body: Array = []
 	for i in rows.size():
 		var rider: RefCounted = rows[i]
-		var cx := r.position.x + 12 * pt + (i / 4) * (cw + 8 * pt)
-		var row := Layout.snap(Rect2(cx, r.position.y + (72 + (i % 4) * 36) * pt, cw, 34 * pt))
-		layout.panel(self, row, UiKit.GOLD_TINT if rider == me else UiKit.RAISED, UiKit.R_SMALL)
-		var inside := layout.inset(row, 4)
-		var name := Rect2(inside.position, Vector2(inside.size.x - 88 * pt, inside.size.y))
-		layout.label(self, name, "%d. %s" % [i + 1, Words.employee(rider.id)["name"]], UiKit.T_META)
-		layout.label(self, inside, clock_text(rider.finish) if rider.finish > 0.0 else "—",
-			UiKit.T_META, UiKit.INK, HORIZONTAL_ALIGNMENT_RIGHT)
-		if rider != me:
-			draw_circle(Vector2(name.end.x - 4 * pt, name.get_center().y), 2.0 * pt, UiKit.SUB)
-	_line(r, 12, 213, 20, "• " + Words.w("external_consultant"), UiKit.T_LABEL, UiKit.SUB)
-	var feats: Array[String] = []
-	var awards: Dictionary = me.stats.get("awards", {})
-	for feat: String in awards:
-		feats.append("%s +%d %s" % [Words.named("awards", feat), int(awards[feat]), Words.w("pln")])
-	var bonus := Words.w("annual_bonus") + " · " + (" · ".join(feats) if not feats.is_empty() else "—")
-	_line(r, 12, 234, 28, bonus, UiKit.T_LABEL, UiKit.INK, 2, 500)
+		var name := "%d. %s" % [i + 1, Words.employee(rider.id)["name"]]
+		var fields := [name, standing_time(rider, leader, race.appeal), rider == me]
+		if two_columns and i % 2 == 1:
+			body.back().append(fields)
+		else:
+			body.append([fields])
+	var laps := " · ".join(Array(me.laps).map(func(t: float) -> String: return clock_text(t)))
+	if not laps.is_empty():
+		body.append([[Words.w("lap_short") + " · " + laps, ""]])
+	_award_rows(body, me)
 	_pad_rect("standings", g["standings"], Words.w("return_to_review"), true)
+	_results_body(g["body"], body)
+
+
+static func standing_time(rider: RefCounted, leader: RefCounted, appeal: bool) -> String:
+	if rider.finish <= 0.0:
+		var laps := 1 if appeal else 3
+		return Words.w("result_lap") % [clampi(rider.lap, 1, laps), laps]
+	if rider == leader or leader.finish <= 0.0:
+		return clock_text(rider.finish)
+	return Words.signed_ms(roundi(rider.finish * 1000.0) - roundi(leader.finish * 1000.0))
 
 
 func _sheet(r: Rect2) -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), UiKit.SCRIM)
-	layout.panel(self, r, UiKit.CARD, UiKit.R_SHEET, UiKit.EDGE, true)
+	var pose := motion.card_pose(view.motion_reduced())
+	_sheet_alpha = pose.y
+	draw_rect(Rect2(Vector2.ZERO, size), Color(UiKit.SCRIM, UiKit.SCRIM.a * pose.y))
+	if pose.y > 0.0:
+		var bg := Layout.snap(Rect2(r.position + Vector2(0, pose.x * layout.pt), r.size))
+		layout.panel(self, bg, Color(UiKit.CARD, UiKit.CARD.a * pose.y), UiKit.R_SHEET,
+			Color(UiKit.EDGE, pose.y), pose.y == 1.0)
 
 
 func _line(r: Rect2, pad: float, y: float, h: float, title: String, role: float,
 		ink := UiKit.INK, lines := 1, weight := 600, fit_required := false) -> void:
 	var pt := layout.pt
 	layout.label(self, Rect2(r.position + Vector2(pad, y) * pt, Vector2(r.size.x - 2 * pad * pt, h * pt)),
-		title, role, ink, HORIZONTAL_ALIGNMENT_LEFT, lines, weight, false, 0, fit_required)
+		title, role, Color(ink, ink.a * _sheet_alpha), HORIZONTAL_ALIGNMENT_LEFT, lines, weight, false, 0, fit_required)
 
 
-func _pad_rect(pad: String, r: Rect2, title: String, primary := false) -> void:
-	_pads[pad] = r
-	layout.button(self, r, title, primary, true, _fingers.values().has(pad))
+func _pad_rect(pad: String, r: Rect2, title: String, primary := false, enabled := true) -> void:
+	if enabled:
+		_pads[pad] = r
+	var selected := focused == pad or _fingers.values().has(pad)
+	layout.button(self, r, title, primary, enabled, selected, motion.inset(pad, view.motion_reduced()), "", "", _sheet_alpha)
 
 
-## Race time as the original prints it: 0:02.217.
 static func clock_text(t: float) -> String:
-	if t >= INF or t <= 0.0:
-		return "–:––.–––"
-	var m := floori(t / 60.0)
-	return "%d:%06.3f" % [m, t - m * 60.0]
+	return Words.clock(t)
 
 
 # --- touch -------------------------------------------------------------------------------------------
 
 func _input(ev: InputEvent) -> void:
-	if view == null or not view.inside or ev.device == InputEvent.DEVICE_ID_EMULATION:
+	if view == null or not view.inside:
+		return
+	if not _driving():
+		_page_pointer(ev)
+		# Also let a driving finger retire if it was held through Pause or the finish.
+		if ev.is_pressed() and not ev.is_canceled():
+			return
+	if ev.device == InputEvent.DEVICE_ID_EMULATION:
 		return
 	var idx := -1
 	var pos := Vector2.ZERO
@@ -800,6 +954,45 @@ func _input(ev: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_finger_down(idx, pad, pos)
 			return
+
+
+func _page_pointer(ev: InputEvent) -> void:
+	if view.phase == view.Phase.MENU or view.sheet_open() or _painted_phase != view.phase:
+		return
+	if not (ev is InputEventMouseButton or ev is InputEventScreenTouch):
+		return
+	var local := make_input_local(ev)
+	var at: Vector2 = local.position
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if _scroll_body.has_point(at):
+			scroll_results(-1 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+			get_viewport().set_input_as_handled()
+		return
+	var primary: bool = (ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT) \
+		or (ev is InputEventScreenTouch and not ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", true))
+	if not primary:
+		return
+	var source := "mouse" if ev is InputEventMouseButton else "touch%d" % ev.index
+	if not _scroll_source.is_empty() and _scroll_source != source:
+		return
+	var was := motion.source
+	var action := motion.pointer(local, _pads)
+	if not action.is_empty():
+		activate(action)
+	elif _scroll_max > 0 and ev.is_pressed() and _scroll_body.has_point(at) and motion.source.is_empty():
+		_scroll_at = at
+		_scroll_source = source
+		get_viewport().set_input_as_handled()
+	elif not ev.is_pressed() and _scroll_at != Vector2.INF:
+		var distance := (_scroll_at.y - at.y) / layout.pt
+		_scroll_at = Vector2.INF
+		_scroll_source = ""
+		if not ev.is_canceled() and absf(distance) > 15.0:
+			scroll_results(signi(roundi(distance)) * maxi(1, roundi(absf(distance) / RESULT_ROW)))
+			get_viewport().set_input_as_handled()
+	if not was.is_empty() or not motion.source.is_empty():
+		get_viewport().set_input_as_handled()
+		queue_redraw()
 
 
 func _finger_down(idx: int, pad: String, pos: Vector2) -> void:

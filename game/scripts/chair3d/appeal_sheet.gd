@@ -9,6 +9,7 @@ extends Control
 const Words := preload("res://scripts/chair3d/words.gd")
 const Appeal := preload("res://scripts/chair3d/appeal.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
+const Motion := preload("res://scripts/chair3d/motion.gd")
 const Layout := preload("res://scripts/chair3d/layout.gd")
 
 var view: Node
@@ -22,6 +23,8 @@ var layout := Layout.new()
 var _name: LineEdit
 var _code: LineEdit
 var _notice := ""
+var motion := Motion.new()
+var focused := ""
 var _hits: Dictionary[String, Rect2] = {}
 var _field_pt := 0.0
 var _field_scale := 0.0
@@ -34,6 +37,7 @@ func _init() -> void:
 	_name.text_changed.connect(func(_t: String) -> void: queue_redraw())
 	_code.text_changed.connect(func(_t: String) -> void: queue_redraw())
 	resized.connect(queue_redraw)
+	visibility_changed.connect(cancel_motion)
 
 
 func _ready() -> void:
@@ -152,25 +156,41 @@ func _place(e: LineEdit, r: Rect2, title: String) -> void:
 
 
 func _button(g: Dictionary[String, Rect2], action: String, label: String, primary := false, enabled := true) -> void:
-	layout.button(self, g[action], label, primary, enabled)
+	layout.button(self, g[action], label, primary, enabled, focused == action,
+		motion.inset(action, view != null and view.motion_reduced()))
 	if enabled:
 		_hits[action] = g[action]
 
 
 static func _clock(t: float) -> String:
-	var ms := roundi(t * 1000.0)
-	return "%d:%02d.%03d" % [ms / 60000, (ms / 1000) % 60, ms % 1000]
+	return Words.clock(t)
+
+
+func cancel_motion() -> void:
+	motion.clear()
+	focused = ""
+	queue_redraw()
+
+
+func _process(dt: float) -> void:
+	if visible and not motion.button.is_empty():
+		motion.step(dt, view != null and view.motion_reduced())
+		queue_redraw()
 
 
 func _gui_input(ev: InputEvent) -> void:
-	var at := Layout.press_at(ev)
-	if at == Vector2.INF:
-		return
-	accept_event()
-	for action: String in _hits:
-		if _hits[action].has_point(at):
-			press(action)
-			return
+	var was := motion.source
+	var action := motion.pointer(ev, _hits)
+	if not action.is_empty():
+		activate(action)
+	if not was.is_empty() or not motion.source.is_empty():
+		accept_event()
+		queue_redraw()
+
+
+func activate(action: String) -> void:
+	press(action)
+	queue_redraw()
 
 
 ## A press by name (also the tests'): close, go, copy, duel.

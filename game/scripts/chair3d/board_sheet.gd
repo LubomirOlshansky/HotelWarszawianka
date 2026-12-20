@@ -4,6 +4,7 @@ extends Control
 
 const Words := preload("res://scripts/chair3d/words.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
+const Motion := preload("res://scripts/chair3d/motion.gd")
 const Layout := preload("res://scripts/chair3d/layout.gd")
 const LIMIT := 25
 
@@ -13,6 +14,8 @@ var rows: Array = []
 var mine := ""
 var _page := 0
 var _pages := 1
+var motion := Motion.new()
+var focused := ""
 var _hits: Dictionary[String, Rect2] = {}
 
 
@@ -20,6 +23,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	UiKit.warm_fonts(self, [500, 600])
 	resized.connect(queue_redraw)
+	visibility_changed.connect(cancel_motion)
 
 
 func show_rows(list: Array, me: String) -> void:
@@ -43,7 +47,8 @@ func _draw() -> void:
 	layout.label(self, Rect2(x, y + 42 * pt, w, 21 * pt), Words.w("this_device_only"), UiKit.T_LABEL, UiKit.SUB)
 	_hits.clear()
 	_hits["close"] = g["close"]
-	layout.button(self, g["close"], Words.w("back"), true)
+	layout.button(self, g["close"], Words.w("back"), true, true, focused == "close",
+		motion.inset("close", view != null and view.motion_reduced()))
 	if rows.is_empty():
 		layout.label(self, g["rows"], Words.w("finish_a_cup_first"), UiKit.T_META,
 			UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER, 1, 600, false, 0, true)
@@ -73,7 +78,7 @@ func _draw() -> void:
 		var name_rect := Rect2(line.position, Vector2(line.size.x - 88 * pt, line.size.y))
 		layout.label(self, name_rect, "%d. %s" % [i + 1, name], UiKit.T_META)
 		var ms := int(row.get("lap", 0))
-		layout.label(self, line, "%d:%02d.%03d" % [ms / 60000, (ms / 1000) % 60, ms % 1000],
+		layout.label(self, line, Words.clock_ms(ms),
 			UiKit.T_META, UiKit.INK, HORIZONTAL_ALIGNMENT_RIGHT)
 		line.position.y += line.size.y
 		layout.label(self, line, (Words.w("you") + " · " if me else "") + chairs[clampi(int(row.get("chair", 0)), 0, 5)],
@@ -81,7 +86,8 @@ func _draw() -> void:
 	if _pages > 1:
 		for key: String in ["prev", "next"]:
 			var enabled := _page > 0 if key == "prev" else _page < _pages - 1
-			layout.button(self, g[key], "‹" if key == "prev" else "›", false, enabled)
+			layout.button(self, g[key], "‹" if key == "prev" else "›", false, enabled, focused == key,
+				motion.inset(key, view != null and view.motion_reduced()))
 			if enabled:
 				_hits[key] = g[key]
 		var page := Rect2(g["prev"].end.x + 8 * pt, g["prev"].position.y,
@@ -90,15 +96,31 @@ func _draw() -> void:
 			UiKit.T_META, UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER)
 
 
+func cancel_motion() -> void:
+	motion.clear()
+	focused = ""
+	queue_redraw()
+
+
+func _process(dt: float) -> void:
+	if visible and not motion.button.is_empty():
+		motion.step(dt, view != null and view.motion_reduced())
+		queue_redraw()
+
+
 func _gui_input(ev: InputEvent) -> void:
-	var at := Layout.press_at(ev)
-	if at == Vector2.INF:
-		return
-	accept_event()
-	for action: String in _hits:
-		if _hits[action].has_point(at):
-			press(action)
-			return
+	var was := motion.source
+	var action := motion.pointer(ev, _hits)
+	if not action.is_empty():
+		activate(action)
+	if not was.is_empty() or not motion.source.is_empty():
+		accept_event()
+		queue_redraw()
+
+
+func activate(action: String) -> void:
+	press(action)
+	queue_redraw()
 
 
 func press(action: String) -> void:

@@ -310,9 +310,7 @@ func _draw_documents(race: RefCounted) -> void:
 
 ## The Time Trial's ghost (ghost.gd): the run's rider in one flat see-through mint, without a shadow, built once on the
 ## first frame it shows (the web game's `model(r, ghost)`), hidden when `r` is null (no ghost, or past its end).
-## The countdown's caster shot (stage.js `frame`, intro): from beside the front caster the camera swings out
-## past the heel and up to the chase view in INTRO_S; `intro_t` is the seconds since the countdown began
-## (floor.gd), `skip_intro` Skip's press (hud.gd).
+## A full-chair three-quarter shot for the first 1.02 seconds of the countdown.
 const INTRO_S := 1.02
 var intro_t := -1.0
 var skip_intro := false
@@ -320,15 +318,15 @@ var skip_intro := false
 
 func _caster(s: float, x: float) -> void:
 	var a: PackedFloat64Array = track.at(s, x)
-	var f := clampf((intro_t - .23) / .65, 0.0, 1.0)
-	var e := f * f * (3.0 - 2.0 * f)
-	var arc := 2.0 * e - e * e
+	var forward := Vector3(a[2], 0.0, a[3]).normalized()
+	var side := Vector3(-forward.z, 0.0, forward.x)
+	var base := Vector3(a[0], 0.0, a[1])
 	var vp := get_viewport().get_visible_rect().size
 	var aspect := vp.x / maxf(1.0, vp.y)
-	var narrow := clampf((1.0 - aspect) / .54, 0.0, 1.0)
-	camera.position = Vector3(a[0] + .145 + .525 * arc, .056 + .154 * arc, a[1] - .266 - .844 * e * e)
-	_target = Vector3(a[0] + .042, .042, a[1] - .346).lerp(Vector3(a[0] + .175, .113, a[1] - .48), arc)
-	camera.fov = 29.0 + 18.0 * e + narrow * (26.0 - 13.0 * e)
+	var pull := 1.0 + .25 * smoothstep(0.0, INTRO_S, intro_t)
+	camera.position = base + (side * 2.35 + forward * 2.28) * pull + Vector3.UP * 1.48
+	_target = base + Vector3.UP * .77
+	camera.fov = 40.0 if aspect >= 1.0 else 55.0
 	_base_fov = camera.fov
 	camera.look_at(_target, Vector3.UP)
 	_mode = "caster"
@@ -650,7 +648,7 @@ static func impact(r: RefCounted) -> float:
 ## The follow camera (stage.js `frame`, race and count states); a portrait view (the original's 720 × 1280
 ## recording, a vertical reel) sits further back with a taller view (`vertical`: 4.06 m, fov 65).
 func _camera(r: RefCounted, s: float, x: float, y_ride: float, dt: float, state: String) -> void:
-	var calm := Access.calm
+	var calm := reduced or Access.calm
 	if state == "count" and not skip_intro and not calm and intro_t >= 0.0 and intro_t < INTRO_S:
 		_caster(s, x)
 		return

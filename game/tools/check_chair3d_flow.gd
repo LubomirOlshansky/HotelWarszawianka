@@ -31,6 +31,7 @@ const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 const Ghost := preload("res://scripts/chair3d/ghost.gd")
 const Appeal := preload("res://scripts/chair3d/appeal.gd")
 const Garage := preload("res://scripts/chair3d/garage.gd")
+const Motion := preload("res://scripts/chair3d/motion.gd")
 const Layout := preload("res://scripts/chair3d/layout.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 const Access := preload("res://scripts/access.gd")
@@ -837,19 +838,42 @@ func _pad_over_sheet() -> void:
 	_floor.board.visible = false
 
 
-## The trial card's slip rows (three after-hours medals at most, plus a line): each on its own line, no
-## two closer than a 13 pt line (review R19-G6: they were all drawn at one height).
+## Payouts remain separate scroll rows beneath the result's reserved stamp.
 func _slip_rows() -> void:
-	for k: float in [1.0, 1.9]:
-		var ys: PackedFloat32Array = Hud.slip_row_ys(ChairRace.MEDALS + 1, 40.0 * k, k)
-		for i in range(1, ys.size()):
-			if ys[i] - ys[i - 1] < 13.0 * k:
-				_fails.append("the trial card's slip rows %d and %d overlap at scale %.1f" % [i - 1, i, k])
-		# The most rows a slip can hold (every after-hours medal at once, plus one) stay above the stamp.
-		for n in ChairRace.MEDALS + 2:
-			var y := Hud.stamp_y(n, 36.0 * k, 120.0 * k, k)
-			if n > 0 and y + Hud.stamp_top(k) < Hud.slip_row_ys(n, 36.0 * k, k)[n - 1] + 4.0 * k:
-				_fails.append("the trial card's stamp covers slip row %d at scale %.1f" % [n, k])
+	var hud := Hud.new()
+	hud.view = _floor
+	hud.layout.update(Vector2(1334, 750))
+	var slip: Dictionary = _floor.slip
+	_floor.slip = {"rows": [["slip_base", 1], ["slip_bonus", 2], ["slip_league", 3], ["slip_fund", -1]],
+		"total": 5, "record": "0:59.999"}
+	var rows: Array = []
+	hud._payout_rows(rows)
+	if rows.size() != 5:
+		_fails.append("four payout lines and the record did not produce five review rows")
+	else:
+		for i in 4:
+			if rows[i][0][1] != "%+d %s" % [[1, 2, 3, -1][i], Words.w("pln")]:
+				_fails.append("payout %d lost its value or its own row" % i)
+	_floor.slip = slip
+	hud.free()
+
+
+func _time_format() -> void:
+	for fixture: Array in [[59.99949, "0:59.999"], [59.9995, "1:00.000"], [119.9995, "2:00.000"]]:
+		if Hud.clock_text(fixture[0]) != fixture[1] or Words.clock(fixture[0]) != fixture[1]:
+			_fails.append("clock did not carry rounded time %.5f across the minute" % fixture[0])
+	var goal := {"ms": 60000}
+	for fixture: Array in [[59.99949, "stamp_approved", "appeal_approved_by", "−0.001 s"],
+			[59.9995, "stamp_filed", "appeal_dead_heat", "0.000 s"],
+			[60.00049, "stamp_filed", "appeal_dead_heat", "0.000 s"],
+			[60.0005, "stamp_retry", "appeal_denied_by", "+0.001 s"]]:
+		var ms := roundi(float(fixture[0]) * 1000.0)
+		var verdict := Words.w(fixture[2])
+		if verdict.contains("%s"):
+			verdict = verdict % "0.001"
+		if Appeal.stamp_key(ms, goal) != fixture[1] or Appeal.verdict(ms, goal) != verdict \
+				or Words.signed_ms(ms - int(goal["ms"])) != fixture[3]:
+			_fails.append("Appeal stamp, verdict or delta disagreed at %.5f" % fixture[0])
 
 
 ## The pause's Restart (ui.js `restart`): the same race from the grid, its clock at 0, a fresh incident
@@ -1075,6 +1099,7 @@ func _finish() -> void:
 	if _closed != VISITS.size():
 		_fails.append("closed fired %d times (once per visit)" % _closed)
 	_slip_rows()
+	_time_format()
 	if not _restarted:
 		_fails.append("the cup never reached 4 s of racing for the Restart case")
 	if not _composed:
@@ -1091,6 +1116,7 @@ func _finish() -> void:
 	# stopped streams (--fixed-fps runs frames faster than it mixes): a playback still on the server when
 	# the engine exits is reported as leaked, which CI read as a failure (#1692).
 	_floor.leave()
+	await _page_motion()
 	await _layout_matrix()
 	for i in 3:
 		await process_frame
@@ -1104,6 +1130,176 @@ func _finish() -> void:
 		for f in _fails:
 			print("check_chair3d_flow: FAIL ", f)
 		quit(1)
+
+
+func _mouse_action(owner: Control, at: Vector2, down: bool) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = down
+	ev.position = at
+	owner._input(ev)
+
+
+func _menu_key(floor: Floor, code: Key, down: bool) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = code
+	ev.pressed = down
+	floor._input(ev)
+
+
+func _menu_pad(floor: Floor, button: JoyButton, down: bool) -> void:
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = button
+	ev.pressed = down
+	floor._input(ev)
+
+
+func _page_motion() -> void:
+	var saved := Access.calm
+	Access.calm = false
+	var floor := Floor.new()
+	floor.off = PackedStringArray(["floor", "office"])
+	root.add_child(floor)
+	floor.open()
+	floor.set_process(false)
+	floor.menu.set_process(false)
+	floor.hud.set_process(false)
+	await process_frame
+	await process_frame
+	var menu: Control = floor.menu
+	var race_hit: Rect2 = menu._hits["race"]
+	_mouse_action(menu, race_hit.get_center(), true)
+	menu._process(Motion.PRESS)
+	await process_frame
+	if floor.phase != Floor.Phase.MENU or menu.motion.inset("race", false) != 2.0 or menu._hits["race"] != race_hit:
+		_fails.append("press animated the lobby hit or started a race before release")
+	_mouse_action(menu, race_hit.end + Vector2(20, 0), false)
+	menu._process(Motion.RELEASE)
+	if not menu.motion.button.is_empty() or not menu.motion.pending.is_empty():
+		_fails.append("a release outside the lobby button did not return to rest")
+	_mouse_action(menu, race_hit.get_center(), true)
+	_mouse_action(menu, race_hit.get_center(), false)
+	menu._process(Motion.EXIT * .5)
+	if floor.phase != Floor.Phase.MENU or menu.motion.pending != "race":
+		_fails.append("the lobby did not hold its phase through card exit")
+	floor._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	menu._process(Motion.EXIT)
+	if floor.phase != Floor.Phase.MENU or not menu.motion.pending.is_empty():
+		_fails.append("focus loss allowed an interrupted lobby exit to start a race")
+
+	_menu_key(floor, KEY_DOWN, true)
+	if menu.focused != "race":
+		_fails.append("the keyboard did not focus Race first")
+	_menu_key(floor, KEY_ENTER, true)
+	floor._sheet("board")
+	await process_frame
+	await process_frame
+	_menu_key(floor, KEY_ENTER, false)
+	if not floor.board.visible or floor.phase != Floor.Phase.MENU:
+		_fails.append("a held key leaked through an opened modal")
+	_menu_pad(floor, JOY_BUTTON_B, true)
+	_menu_pad(floor, JOY_BUTTON_B, false)
+	if floor.board.visible:
+		_fails.append("the pad could not close the Promotion List")
+	await process_frame
+	await process_frame
+
+	var id := floor.rider_id
+	_menu_pad(floor, JOY_BUTTON_DPAD_RIGHT, true)
+	_menu_pad(floor, JOY_BUTTON_DPAD_RIGHT, false)
+	floor._menu_step(Motion.DRIVER * .25)
+	if floor.rider_id == id or floor.lobby.rider_id != id:
+		_fails.append("the equipped driver or the animated occupant changed at the wrong time")
+	floor._menu_step(Motion.DRIVER * .25)
+	if floor.lobby.rider_id != floor.rider_id or not is_equal_approx(floor.lobby._turn, deg_to_rad(8.0)):
+		_fails.append("the lobby did not change occupant at 90 ms with an 8-degree turn")
+	floor._menu_step(Motion.DRIVER * .5)
+	if floor.lobby._turn != 0.0:
+		_fails.append("the lobby switch did not settle by 180 ms")
+
+	floor._sheet("garage")
+	floor.garage.press("tab2")
+	floor.garage._process(Motion.TAB * .5)
+	if floor.garage._tab_at <= 1.0 or floor.garage._tab_at >= 2.0:
+		_fails.append("Procurement underline did not travel between tab selections")
+	floor.garage._process(Motion.TAB * .5)
+	if floor.garage._tab_at != 2.0:
+		_fails.append("Procurement underline did not settle by 130 ms")
+	floor.garage.press("close")
+	await process_frame
+	await process_frame
+
+	for i in 2:
+		_mouse_action(menu, race_hit.get_center(), true)
+		_mouse_action(menu, race_hit.get_center(), false)
+		floor.leave()
+		menu._process(Motion.EXIT)
+		if floor.inside or floor.stage != null or not menu.motion.pending.is_empty():
+			_fails.append("closing the floor left a scheduled lobby transition")
+		floor.open()
+		floor.set_process(false)
+		await process_frame
+		await process_frame
+	_menu_pad(floor, JOY_BUTTON_A, true)
+	if floor.phase != Floor.Phase.MENU:
+		_fails.append("the pad activated Race on press")
+	_menu_pad(floor, JOY_BUTTON_A, false)
+	menu._process(Motion.EXIT)
+	if floor.phase != Floor.Phase.COUNT:
+		_fails.append("the pad did not start the countdown after release")
+	else:
+		floor._view.stretch = false
+		for pixels: Vector2i in [Vector2i(1792, 828), Vector2i(1080, 1920)]:
+			floor._vp.size = pixels
+			for t: float in [0.0, .51, 1.019]:
+				floor.count = Floor.COUNT_S - t
+				floor._process(0.0)
+				var bounds := _project_employee(floor.stage.riders[0], floor.stage.camera)
+				if floor.stage._mode != "caster" or not Rect2(Vector2.ZERO, Vector2(pixels)).encloses(bounds):
+					_fails.append("caster clipped the full chair at %.3f s in %s" % [t, pixels])
+			floor.count = Floor.COUNT_S - 1.021
+			floor._process(0.0)
+			if floor.stage._mode == "caster":
+				_fails.append("caster survived the 1.02-second handoff")
+		Access.calm = true
+		floor.count = Floor.COUNT_S
+		floor._process(0.0)
+		if floor.stage._mode == "caster" or floor.stage._pulse != 0.0 or RiderRig.cloth_off:
+			_fails.append("calm did not bypass caster and pulse independently of cloth quality")
+
+		_menu_pad(floor, JOY_BUTTON_START, true)
+		_menu_pad(floor, JOY_BUTTON_START, false)
+		await process_frame
+		await process_frame
+		if floor.phase != Floor.Phase.PAUSED or floor.hud._pads.keys() != ["resume", "restart", "station", "guide", "leave"]:
+			_fails.append("pause did not show its five actions")
+		else:
+			var guide_at: Vector2 = floor.hud._pads["guide"].get_center()
+			_mouse_action(floor.hud, guide_at, true)
+			if floor.nitro_guide:
+				_fails.append("Nitro Guide opened on press")
+			_mouse_action(floor.hud, guide_at, false)
+			await process_frame
+			await process_frame
+			if not floor.nitro_guide or floor.hud._pads.keys() != ["guide_back"]:
+				_fails.append("Nitro Guide did not replace the pause actions")
+			_menu_pad(floor, JOY_BUTTON_B, true)
+			_menu_pad(floor, JOY_BUTTON_B, false)
+			await process_frame
+			await process_frame
+			_menu_key(floor, KEY_ESCAPE, true)
+			_menu_key(floor, KEY_ESCAPE, false)
+			if floor.phase != Floor.Phase.COUNT or floor.nitro_guide or floor.count != Floor.COUNT_S:
+				_fails.append("leaving the guide and resuming spent countdown time")
+	if Motion.cue_pose(0.0, true, false) != Vector2(1.12, 1.0) \
+			or Motion.cue_pose(Motion.COUNT, true, false) != Vector2(1.0, 0.0) \
+			or Motion.cue_pose(.28, false, false) != Vector2.ONE \
+			or not is_zero_approx(Motion.cue_pose(.42, false, false).y) \
+			or Motion.cue_pose(.09, true, true) != Vector2.ONE:
+		_fails.append("count or GO motion missed one of its timing anchors")
+	floor.leave()
+	floor.free()
+	Access.calm = saved
 
 
 ## Full pixel resolutions exercise ScreenPoints' known-phone rows. Android injections use
@@ -1189,7 +1385,7 @@ func _layout_views(floor: CanvasLayer, layout: RefCounted, rows: Array, controls
 	await process_frame
 	await process_frame
 	_layout_hits(floor.menu._hits, layout, tag + " menu.gd")
-	if floor.menu._hits.size() != 9:
+	if floor.menu._hits.size() != 8:
 		_fails.append(tag + " lobby menu is missing actions")
 	floor.menu.after_hours = true
 	floor.menu.queue_redraw()
@@ -1236,6 +1432,11 @@ func _layout_views(floor: CanvasLayer, layout: RefCounted, rows: Array, controls
 			continue
 		var hits: Dictionary = control._pads if control == floor.hud else control._hits
 		_layout_hits(hits, layout, tag + " " + control.get_script().resource_path.get_file())
+	floor.press("guide")
+	await process_frame
+	await process_frame
+	_layout_hits(floor.hud._pads, layout, tag + " pause guide")
+	floor.press("guide_back")
 	var form: Dictionary = floor.sheet._hits.duplicate()
 	form["name"] = Rect2(floor.sheet._name.position, floor.sheet._name.size)
 	form["code"] = Rect2(floor.sheet._code.position, floor.sheet._code.size)
@@ -1258,20 +1459,69 @@ func _layout_views(floor: CanvasLayer, layout: RefCounted, rows: Array, controls
 	floor.hud.queue_redraw()
 	await process_frame
 	await process_frame
-	_layout_hits(floor.hud._pads, layout, tag + " Cup review")
+	for rank in [1, 2, 8]:
+		var me: Race.Rider = floor.race.player()
+		me.rank = rank
+		var expected_key := "verdict_1" if rank == 1 else ("verdict_2" if rank == 2 else "verdict_last")
+		if Hud.verdict_key(rank, 8) != expected_key:
+			_fails.append(tag + " wrong Cup verdict for place %d" % rank)
+		floor.prefs = {} if rank == 8 else {"chair3d_balance": 10000000}
+		floor.result = {"pb_delta_ms": -1001}
+		var body: Array = []
+		var stamp: String = floor.hud._cup_card(body, floor.race, me)
+		var data: Dictionary = {}
+		for row: Array in body:
+			for values: Array in row:
+				data[values[0]] = values[1]
+		if data.get(Words.w("result_time")) != "0:59.999" or data.get(Words.w("result_pb_delta")) != "−1.001 s" \
+				or not data.has(Words.w("result_bonus")) or not data.has(Words.w("result_city")) \
+				or data.has(Words.w("result_balance")) != (rank != 8):
+			_fails.append(tag + " result values merged, missing or invented")
+		var g: Dictionary = layout.review(false, false, false)
+		var box: Rect2 = floor.hud.stamp_box(stamp, g["stamp"], 1.0)["bounds"]
+		if not g["stamp"].encloses(box) or box.intersects(g["header"]) or box.intersects(g["body"]):
+			_fails.append(tag + " stamp left its reserved box")
+		floor.hud._scroll = 0
+		floor.hud.queue_redraw()
+		await process_frame
+		await process_frame
+		_layout_hits(floor.hud._pads, layout, tag + " Cup review P%d" % rank)
+		if floor.hud._pads.has("incident") or not floor.hud._pads.has("standings") or floor.hud._pads["again"].position.y == floor.hud._pads["standings"].position.y:
+			_fails.append(tag + " Cup actions misplaced or an unavailable incident appeared")
 	_layout_hits(floor.garage._hits, layout, tag + " chair confirmation")
 	floor.garage.press("tab2")
 	var review_form: Dictionary = floor.sheet._hits.duplicate()
 	review_form["code"] = Rect2(floor.sheet._code.position, floor.sheet._code.size)
 	_layout_hits(review_form, layout, tag + " Form 38A review")
-	floor.standings = true
+	var me: Race.Rider = floor.race.player()
+	me.stats["awards"] = {"Apex": 10, "Back Pay": 20, "Fast Track": 40, "Full Circle": 60,
+		"Handshake": 100, "Landing": 5, "Overtime": 12, "Paper Cut": 15, "Refund": 25, "Transfer": 30,
+		"Zażółć gęślą jaźń podczas ostatniego okrążenia": 110}
+	var rival: Race.Rider = floor.race.riders[1]
+	rival.finish = me.finish + .001
+	rival.lap = 2
+	if Hud.standing_time(rival, me, false) != "+0.001 s":
+		_fails.append(tag + " standings lost a finished rival's gap")
+	floor.race.riders[2].lap = 2
+	if Hud.standing_time(floor.race.riders[2], me, false) != Words.w("result_lap") % [2, 3]:
+		_fails.append(tag + " standings lost an unfinished rival's current lap")
+	floor.press("standings")
 	floor.hud.queue_redraw()
 	await process_frame
 	await process_frame
 	_layout_hits(floor.hud._pads, layout, tag + " standings")
+	if floor.hud._scroll_max <= 0:
+		_fails.append(tag + " standings did not expose scrolling for the long award list")
+	floor.hud.scroll_results(999)
+	await process_frame
+	await process_frame
+	if floor.hud._scroll != floor.hud._scroll_max or floor.hud._pads.has("scroll_down"):
+		_fails.append(tag + " standings could not reach the last award")
+	_layout_hits(floor.hud._pads, layout, tag + " standings last award")
 	_layout_hits(floor.garage._hits, layout, tag + " kit")
 	floor.phase = Floor.Phase.PROMO
-	for rank in [1, 8]:
+	floor.hud.clean = true
+	for rank in [1, 2, 8]:
 		floor.race.player().rank = rank
 		floor.hud.queue_redraw()
 		await process_frame
@@ -1347,7 +1597,7 @@ func _race_layout(layout: Layout, tag: String) -> void:
 func _layout_lobby(floor: CanvasLayer, layout: RefCounted, fixture: String) -> void:
 	floor._vp.size = Vector2i(layout.viewport)
 	var cards: Dictionary = layout.menu()
-	var names := ["card", "board_preview", "picker"]
+	var names := ["card", "picker"]
 	for i in names.size():
 		var card: Rect2 = cards[names[i]]
 		if not layout.safe.encloses(card):

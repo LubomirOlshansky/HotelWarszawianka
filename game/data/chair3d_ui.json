@@ -1,5 +1,19 @@
 {
  "words": {
+  "lobby_memo": ["GOLDMEN SNACKS · MEMO HR", "GOLDMEN SNACKS · HR MEMO"],
+  "floor_exit": ["Wyjdź", "Exit"],
+  "station": ["Stacja", "Station"],
+  "nitro_guide": ["Poradnik nitro", "Nitro guide"],
+  "result_time": ["Czas wyścigu", "Race time"],
+  "result_pb_delta": ["Do rekordu okrążenia", "Best lap vs. PB"],
+  "result_trial_delta": ["Do rekordu czasówki", "Time vs. Trial PB"],
+  "result_goal_delta": ["Do czasu rywala", "Time vs. target"],
+  "result_bonus": ["Premia za osiągnięcia", "Achievement bonus"],
+  "result_city": ["Wypłata miejska", "City earnings"],
+  "result_balance": ["Saldo na fotele", "Chair balance"],
+  "result_lap": ["Okr. %d/%d", "Lap %d/%d"],
+  "result_best_lap": ["Najlepsze okrążenie", "Best lap"],
+  "result_manager": ["Twój szef", "Your manager"],
     "art_preparing": ["Przygotowujemy tor…", "Preparing the course…"],
     "art_load_failed": ["Nie udało się wczytać piętra 38.", "Could not load floor 38."],
     "art_retry": ["Spróbuj ponownie", "Retry"],
@@ -290,7 +304,7 @@
   ],
   "race_again": [
    "Jeszcze raz",
-   "Race again"
+   "Race Again"
   ],
   "appeal_now": [
    "Odwołaj się",
@@ -682,7 +696,7 @@
   ],
   "final_standings": [
    "Wyniki",
-   "Final standings"
+   "Standings"
   ],
   "external_consultant": [
    "Konsultant zewnętrzny",
@@ -698,7 +712,7 @@
   ],
   "view_incident": [
    "Pokaż incydent",
-   "View incident"
+   "View Incident"
   ],
   "replay_plate": [
    "GOLDMEN SNACKS  /  WARSZAWA 38",
@@ -898,7 +912,7 @@
   ],
   "to_lobby": [
    "Do lobby",
-   "To the lobby"
+   "Lobby"
   ],
   "lap_number": [
    "Okrążenie %d",

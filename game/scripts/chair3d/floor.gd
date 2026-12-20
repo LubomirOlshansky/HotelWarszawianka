@@ -114,7 +114,16 @@ var clock: RefCounted
 var stage: Stage
 var hud: Control
 var sound_fx: Node
-var phase := Phase.OFF
+var phase := Phase.OFF:
+	set(value):
+		if phase == value:
+			return
+		phase = value
+		_cancel_ui()
+		nitro_guide = false
+		if hud != null:
+			hud.page_changed()
+var nitro_guide := false
 var count := 0.0
 var seed := 0
 var result: Dictionary = {}
@@ -245,8 +254,8 @@ func _build() -> void:
 	_root.add_child(sheet)
 	_root.add_child(garage)
 	_root.add_child(board)
-	sheet.visibility_changed.connect(menu.queue_redraw)
-	board.visibility_changed.connect(menu.queue_redraw)
+	for panel: Control in [sheet, board, garage]:
+		panel.visibility_changed.connect(_sheet_visibility)
 
 
 ## Starts loading the art while the lift panel offers floor 38 (chair_race.gd), so the lobby is usually
@@ -267,6 +276,8 @@ func open() -> void:
 	if _root == null:
 		_build()
 	_drop_race()
+	for panel: Control in [sheet, garage, board]:
+		panel.hide()
 	_launch_frames = 0
 	_start_after.clear()
 	_load_started_usec = Time.get_ticks_usec()
@@ -303,6 +314,8 @@ func open() -> void:
 	phase = Phase.MENU
 	_menu_t = 0.0
 	_menu_frames = 0
+	_cancel_ui()
+	menu.motion.enter()
 	_release(true)
 	set_process(true)
 	menu.queue_redraw()
@@ -398,6 +411,7 @@ func _request_start(seed_value: int, again: bool) -> void:
 		return
 	_start_after = [seed_value, again]
 	_launch_frames = 2
+	_cancel_ui()
 	sheet.visible = false
 	garage.visible = false
 	board.visible = false
@@ -456,7 +470,7 @@ func start(seed_value := 0, again := false) -> void:
 	stage.trace = auto != ""
 	stage.skip = off
 	stage.profile = _profile
-	stage.reduced = Access.calm
+	stage.reduced = motion_reduced()
 	stage.baked_meshes = _baked_meshes
 	if mode == "trial" and Ghost.count(ghost) > 0:
 		var w := Ghost.who(ghost)
@@ -557,6 +571,8 @@ func _process(dt: float) -> void:
 		for control: Control in [hud, menu, garage, board, sheet]:
 			if control.visible:
 				control.queue_redraw()
+	if stage != null:
+		stage.reduced = motion_reduced()
 	if phase == Phase.MENU:
 		_menu_step(dt)
 		return
@@ -574,6 +590,8 @@ func _process(dt: float) -> void:
 				if not _went:  # a Restart of a race that already went is the same booked race
 					_went = true
 					started.emit(_again)
+					if phase != Phase.RACE or stage == null:
+						return
 			elif ceili(count) < before:
 				_cue("count", {"n": ceili(count)})
 		Phase.RACE:
@@ -594,8 +612,8 @@ func _process(dt: float) -> void:
 				return  # the stage has left the viewport: no draw this frame (look_at needs the tree)
 		Phase.PROMO:
 			promo_t += dt
-			if lobby != null and not "anim" in off:
-				lobby.step(dt, _vp.size.x / maxf(1.0, float(_vp.size.y)), Access.calm)
+			if lobby != null:
+				lobby.step(dt, _vp.size.x / maxf(1.0, float(_vp.size.y)), Access.calm or "anim" in off)
 			if _pilot != null and not hold_card and promo_t >= AUTO_PROMO_S:
 				end_promotion()
 			hud.queue_redraw()
@@ -649,7 +667,7 @@ func end_promotion() -> void:
 	if stage != null and stage.get_parent() == null:
 		_configure_rendering()
 		stage.skip = off
-		stage.reduced = Access.calm
+		stage.reduced = motion_reduced()
 		stage.apply_profile(_profile)
 		_vp.add_child(stage)
 		stage.camera.current = true
@@ -676,6 +694,7 @@ func _menu_step(dt: float) -> void:
 		if auto != "":
 			print("chairs3d: art in after %d ms in the lobby" % roundi(_menu_t * 1000.0))
 		_show_lobby()
+		menu.motion.enter()
 		_menu_t = 0.0
 		if not _start_after.is_empty():
 			_request_start(_start_after[0], _start_after[1])
@@ -695,11 +714,14 @@ func _menu_step(dt: float) -> void:
 	_menu_frames += 1
 	if auto != "" and _menu_frames <= 5:
 		print("chairs3d: menu frame %d" % _menu_frames)  # a test pilot's heartbeat (a phone that hangs stops here)
-	if lobby != null and not "anim" in off:
+	if lobby != null:
 		menu.layout.update(menu.size)
-		var picker: Rect2 = menu.layout.menu()["picker"]
+		var boxes: Dictionary = menu.layout.menu(after_hours)
+		var picker: Rect2 = boxes["picker"]
+		var card: Rect2 = boxes["card"]
 		var aspect := _vp.size.x / maxf(1.0, float(_vp.size.y))
-		lobby.step(dt, aspect, Access.calm, picker.position.y / maxf(1.0, menu.size.y))
+		lobby.step(dt, aspect, Access.calm or "anim" in off, picker.position.y / maxf(1.0, menu.size.y),
+			card.end.x / maxf(1.0, menu.size.x))
 	if auto != "" and _menu_t >= AUTO_MENU_S:
 		if _raced and _auto_done >= auto_runs:
 			leave()
@@ -750,7 +772,7 @@ func _tick() -> void:
 			var text := Words.w("split_d") % me.splits.size() + "  ·  "
 			if gs.size() >= me.splits.size():
 				var d := roundi(t * 1000.0) - int(gs[me.splits.size() - 1])
-				text += "%s%.3f s" % ["+" if d > 0 else "", d / 1000.0]
+				text += Words.signed_ms(d)
 			else:
 				text += Hud.clock_text(t)
 			hud.event({"type": "split", "slot": 0, "text": text})
@@ -819,9 +841,18 @@ func _finished() -> void:
 			"track": "floor38", "floor": 38, "n": race.riders.size(), "seed": seed, "again": _again,
 			"bonus": int(me.stats.get("bonus", 0)), "passes": int(me.stats.get("passes", 0)), "frames": frames(),
 			"mode": mode, "laps": me.laps.duplicate(), "splits": me.splits.duplicate(), "goal": goal}
-	if mode == "cup" and me.finish > 0.0 and me.laps.size() == 3 and _post_lap(roundi(best * 1000.0), int(me.chair)):
-		# Kept by the host with the race's own settlement, one save (audit, #1692).
-		result["keep"] = {"chair3d_laps": prefs["chair3d_laps"]}
+	if mode == "cup" and me.finish > 0.0 and me.laps.size() == 3:
+		var previous := best_lap
+		var name := _my_name()
+		for row: Dictionary in prefs.get("chair3d_laps", []):
+			if str(row.get("name", "")) == name:
+				previous = float(row["lap"]) / 1000.0
+				break
+		if is_finite(previous):
+			result["pb_delta_ms"] = roundi(best * 1000.0) - roundi(previous * 1000.0)
+		if _post_lap(roundi(best * 1000.0), int(me.chair)):
+			# Kept by the host with the race's own settlement, one save (audit, #1692).
+			result["keep"] = {"chair3d_laps": prefs["chair3d_laps"]}
 	if _recorder != null:
 		_recorder.add(me, race.time)
 		result["ghost"] = _recorder.encode()
@@ -872,10 +903,37 @@ func _release(forget_pointers := false) -> void:
 		clock.release_all()
 
 
+func motion_reduced() -> bool:
+	return Access.calm
+
+
+func _cancel_ui() -> void:
+	if menu != null:
+		menu.motion.clear()
+		menu.focused = ""
+		menu.queue_redraw()
+	if hud != null:
+		hud.cancel_page_input()
+	for panel: Control in [sheet, board]:
+		if panel != null:
+			panel.cancel_motion()
+	if garage != null:
+		garage.cancel_motion()
+	if lobby != null:
+		lobby.cancel_switch()
+
+
+func _sheet_visibility() -> void:
+	menu.motion.clear()
+	hud.cancel_page_input()
+	menu.queue_redraw()
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		if pause_on_focus and (phase == Phase.RACE or phase == Phase.COUNT):
 			pause()
+		_cancel_ui()
 		_release(true)
 
 
@@ -895,36 +953,30 @@ func _input(ev: InputEvent) -> void:
 		if k.echo:
 			return
 		var code := k.physical_keycode if k.physical_keycode != 0 else k.keycode
-		if sheet_open():
-			return  # Form 38A's fields take the keys
-		if phase == Phase.MENU:
-			if k.pressed:
-				var what := {KEY_ENTER: "race", KEY_SPACE: "race", KEY_ESCAPE: "leave", KEY_LEFT: "prev", KEY_A: "prev",
-					KEY_RIGHT: "next", KEY_D: "next"}.get(code, "") as String
-				if what != "":
-					_use_device("keyboard")
-					get_viewport().set_input_as_handled()
-					press(what)
+		var modal := _active_sheet()
+		if modal != null:
+			var field := get_viewport().gui_get_focus_owner()
+			if field is LineEdit and code != KEY_ESCAPE:
+				return
+			_page_input("close" if code == KEY_ESCAPE else "", _keyboard_direction(k, code),
+				code in [KEY_ENTER, KEY_SPACE], "key%d" % code, k.pressed)
 			return
-		if k.pressed and (code == KEY_ESCAPE or code == KEY_P):
-			get_viewport().set_input_as_handled()
-			if phase == Phase.PAUSED:
-				resume()
-			elif phase == Phase.REPLAY:
-				_replay_end()
-			elif phase == Phase.CARD:
-				open()
-			else:
-				pause()
-			return
-		if phase == Phase.PROMO:
-			if k.pressed:
+		if _on_page():
+			var action := ""
+			if phase == Phase.MENU:
+				action = {KEY_ESCAPE: "leave", KEY_LEFT: "prev", KEY_A: "prev",
+					KEY_RIGHT: "next", KEY_D: "next"}.get(code, "")
+			elif code in [KEY_ESCAPE, KEY_P]:
+				action = _page_back()
+			var direction := _keyboard_direction(k, code)
+			if code in [KEY_PAGEUP, KEY_PAGEDOWN] and k.pressed and phase == Phase.CARD:
+				hud.scroll_results(-1 if code == KEY_PAGEUP else 1)
 				get_viewport().set_input_as_handled()
-				end_promotion()
+			_page_input(action, direction, code in [KEY_ENTER, KEY_SPACE], "key%d" % code, k.pressed)
 			return
-		if phase == Phase.CARD and k.pressed and (code == KEY_ENTER or code == KEY_SPACE):
+		if k.pressed and code in [KEY_ESCAPE, KEY_P]:
 			get_viewport().set_input_as_handled()
-			again()
+			pause()
 			return
 		if KEYS.has(code) and phase in [Phase.COUNT, Phase.RACE]:
 			get_viewport().set_input_as_handled()
@@ -939,6 +991,12 @@ func _input(ev: InputEvent) -> void:
 				clock.push(act, true)
 	elif ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
 		_pad_input(ev)
+
+
+static func _keyboard_direction(k: InputEventKey, code: int) -> int:
+	if code == KEY_TAB:
+		return -1 if k.shift_pressed else 1
+	return int(code == KEY_DOWN) - int(code == KEY_UP)
 
 
 func _use_device(next: String, pad_id := -1) -> void:
@@ -975,18 +1033,22 @@ func _edge_available(action: String) -> bool:
 
 ## Meaningful new input selects the controller. Neutral events only clear that controller's state.
 func _pad_input(ev: InputEvent) -> void:
-	if sheet_open():
-		return
-	if phase == Phase.MENU:
-		if ev is InputEventJoypadButton and ev.pressed:
-			var what := {JOY_BUTTON_A: "race", JOY_BUTTON_START: "race", JOY_BUTTON_B: "leave",
-				JOY_BUTTON_DPAD_LEFT: "prev", JOY_BUTTON_DPAD_RIGHT: "next"}.get(ev.button_index, "") as String
-			if what != "":
-				_use_device("pad", ev.device)
+	if _on_page() or sheet_open():
+		if ev is InputEventJoypadButton:
+			var action := ""
+			if sheet_open():
+				action = "close" if ev.button_index == JOY_BUTTON_B else ""
+			elif phase == Phase.MENU:
+				action = {JOY_BUTTON_B: "leave", JOY_BUTTON_START: "race", JOY_BUTTON_DPAD_LEFT: "prev",
+					JOY_BUTTON_DPAD_RIGHT: "next"}.get(ev.button_index, "")
+			elif ev.button_index in [JOY_BUTTON_B, JOY_BUTTON_START]:
+				action = _page_back()
+			var direction := int(ev.button_index == JOY_BUTTON_DPAD_DOWN) - int(ev.button_index == JOY_BUTTON_DPAD_UP)
+			if ev.pressed and not sheet_open() and phase == Phase.CARD and ev.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+				hud.scroll_results(-1 if ev.button_index == JOY_BUTTON_LEFT_SHOULDER else 1)
 				get_viewport().set_input_as_handled()
-				press(what)
-				if phase == Phase.COUNT and ev.button_index == JOY_BUTTON_A:
-					_pad["a_gas"] = 1.0
+			_page_input(action, direction, ev.button_index == JOY_BUTTON_A,
+				"pad%d:%d" % [ev.device, ev.button_index], ev.pressed, ev.device)
 		return
 	if phase not in [Phase.COUNT, Phase.RACE]:
 		return
@@ -1017,10 +1079,63 @@ func _pad_input(ev: InputEvent) -> void:
 			clock.push(act, true)
 
 
+func _on_page() -> bool:
+	return phase in [Phase.MENU, Phase.PAUSED, Phase.PROMO, Phase.CARD, Phase.REPLAY]
+
+
+func _page_back() -> String:
+	match phase:
+		Phase.PAUSED:
+			return "guide_back" if nitro_guide else "resume"
+		Phase.CARD:
+			return "standings" if standings else "menu"
+		Phase.REPLAY:
+			return "incident"
+		Phase.PROMO:
+			return "promo"
+	return ""
+
+
+func _page_input(action: String, direction: int, accept: bool, source: String, down: bool, pad_id := -1) -> void:
+	if action.is_empty() and direction == 0 and not accept:
+		return
+	get_viewport().set_input_as_handled()
+	var owner := _active_sheet()
+	if owner == null:
+		owner = menu if phase == Phase.MENU else hud
+	var hits: Dictionary = hud.page_hits() if owner == hud else owner._hits
+	if hits.is_empty():
+		return
+	var actions := hits.keys()
+	if down:
+		_use_device("keyboard" if pad_id < 0 else "pad", pad_id)
+	if direction != 0 and down and owner.motion.source.is_empty() and owner.motion.pending.is_empty():
+		var i := actions.find(owner.focused)
+		owner.focused = actions[posmod((0 if direction < 0 and i < 0 else i) + direction, actions.size())]
+		owner.queue_redraw()
+	elif down and direction == 0:
+		if accept:
+			action = str(owner.focused) if hits.has(owner.focused) else str(actions[0])
+		if hits.has(action) and owner.motion.press(action, source):
+			owner.focused = action
+			owner.queue_redraw()
+	elif not down:
+		var released: String = owner.motion.release(source, hits.has(owner.motion.button))
+		if not released.is_empty():
+			owner.activate(released)
+
+
 ## Form 38A, Procurement or the Promotion List is up over the menu: it owns the keys and the pad's A and B,
 ## so they never start a Cup or leave the floor behind it.
 func sheet_open() -> bool:
-	return (sheet != null and sheet.visible) or (garage != null and garage.visible) or (board != null and board.visible)
+	return _active_sheet() != null
+
+
+func _active_sheet() -> Control:
+	for panel: Control in [sheet, garage, board]:
+		if panel != null and panel.visible:
+			return panel
+	return null
 
 
 ## The held state from every hand this frame, stamped into the clock where it changed.
@@ -1201,7 +1316,7 @@ func _wallet() -> Dictionary:
 ## Procurement's look shown on the lobby's figure (garage.gd `inspect`).
 func look_at(id: int, chair_no: int) -> void:
 	if lobby != null:
-		lobby.seat(id, chair_no)
+		lobby.switch_seat(id, chair_no, Access.calm or "anim" in off)
 
 
 ## Procurement's EQUIP / BUY & EQUIP (allocation.js `equip`): one coherent record, the cost paid from the
@@ -1225,9 +1340,10 @@ func equip(id: int, chair_no: int, kit_no: int, cost: int) -> void:
 	rider_id = id
 	chair = chair_no
 	kit = kit_no
-	sheet_closed()
+	if menu != null and not menu.visible:
+		sheet_closed()
 	if lobby != null:
-		lobby.seat(rider_id, chair)
+		lobby.switch_seat(rider_id, chair, Access.calm or "anim" in off)
 	if menu != null:
 		menu.rider_id = rider_id
 		menu.queue_redraw()
@@ -1256,6 +1372,7 @@ func _end_test() -> void:
 func sheet_closed() -> void:
 	if menu != null and phase == Phase.MENU:
 		menu.visible = true
+		menu.motion.enter()
 		menu.queue_redraw()
 
 
@@ -1305,16 +1422,22 @@ func press(what: String) -> void:
 		return
 	if what == "standings" and phase == Phase.CARD:
 		standings = not standings
+		hud.page_changed()
 		return
 	if what == "restart" and phase == Phase.PAUSED:
 		_restarting = true
 		start(seed, true)  # ui.js `restart`: the same race again (its slot stays the one taken at the first GO)
 		_restarting = false
 		return
+	if what in ["guide", "guide_back"] and phase == Phase.PAUSED:
+		nitro_guide = what == "guide"
+		hud.page_changed()
+		return
 	if what == "station" and phase == Phase.PAUSED and sound_fx != null:
 		sound_fx.radio = posmod(int(sound_fx.radio) + 1, 3)
 		prefs["chair3d_radio"] = sound_fx.radio
 		remember.emit("chair3d_radio", sound_fx.radio)
+		hud.queue_redraw()
 		return
 	if what == "skip":
 		if stage != null:

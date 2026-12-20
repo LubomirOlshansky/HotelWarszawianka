@@ -11,6 +11,7 @@ const Words := preload("res://scripts/chair3d/words.gd")
 const Lang := preload("res://scripts/lang.gd")
 const PATH := "res://data/chair3d_garage.json"
 const UiKit := preload("res://scripts/ui_kit.gd")
+const Motion := preload("res://scripts/chair3d/motion.gd")
 const Layout := preload("res://scripts/chair3d/layout.gd")
 
 static var _data := {}
@@ -19,6 +20,9 @@ var view: Node
 ## The equipped set and the wallet: {id, chair, kits {"chair": kit}, owned [chairs], balance}.
 var s := {"id": 8, "chair": 0, "kits": {}, "owned": [0, 1, 2], "balance": 0}
 var tab := 1
+var _tab_from := 1.0
+var _tab_at := 1.0
+var _tab_t := Motion.TAB
 var all_people := false
 ## The look (what the rack points at) and the pinned look: {id, chair, kit}.
 var look := {}
@@ -26,6 +30,8 @@ var pinned := {}
 ## The look a BUY waits to be confirmed for ({} none).
 var confirm := {}
 var layout := Layout.new()
+var motion := Motion.new()
+var focused := ""
 var _hits: Dictionary[String, Rect2] = {}
 
 
@@ -33,6 +39,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	UiKit.warm_fonts(self, [500, 600])
 	resized.connect(queue_redraw)
+	visibility_changed.connect(cancel_motion)
 
 
 static func data() -> Dictionary:
@@ -73,6 +80,8 @@ func open(state: Dictionary, at_tab := 1) -> void:
 	tab = 0
 	all_people = not int(s.get("id", 8)) in _options()
 	tab = at_tab
+	_tab_at = float(tab)
+	_tab_t = Motion.TAB
 	visible = true
 	_show()
 
@@ -174,7 +183,12 @@ func _draw() -> void:
 	_button(g, "close", "×")
 	var tabs := ["tab_driver", "tab_chair", "tab_kit"]
 	for i in 3:
-		_button(g, "tab%d" % i, Words.w(tabs[i]), false, true, i == tab)
+		_button(g, "tab%d" % i, Words.w(tabs[i]))
+	var tab_rect := g["tab0"]
+	var stride := g["tab1"].position.x - tab_rect.position.x
+	var underline := Rect2(tab_rect.position.x + _tab_at * stride + 6 * pt, tab_rect.end.y - 4 * pt,
+		tab_rect.size.x - 12 * pt, 2 * pt)
+	draw_rect(Layout.snap(underline), UiKit.GOLD)
 
 	var subject_w := g["prev"].position.x - x - 8 * pt
 	layout.label(self, Rect2(x, y + 108 * pt, subject_w, 27 * pt), subjects[tab], UiKit.T_SCREEN)
@@ -242,20 +256,43 @@ func _draw_ratings(r: Rect2, values: Array, ref: Array) -> void:
 
 func _button(g: Dictionary[String, Rect2], action: String, label: String, primary := false,
 		enabled := true, selected := false) -> void:
-	layout.button(self, g[action], label, primary, enabled, selected)
+	layout.button(self, g[action], label, primary, enabled, selected or focused == action,
+		motion.inset(action, view != null and view.motion_reduced()))
 	if enabled:
 		_hits[action] = g[action]
 
 
+func cancel_motion() -> void:
+	motion.clear()
+	focused = ""
+	_tab_at = float(tab)
+	_tab_t = Motion.TAB
+	queue_redraw()
+
+
+func _process(dt: float) -> void:
+	if visible and _tab_t < Motion.TAB:
+		_tab_t += dt
+		_tab_at = float(tab) if view != null and view.motion_reduced() else lerpf(_tab_from, float(tab), Motion.out_cubic(_tab_t / Motion.TAB))
+		queue_redraw()
+	if visible and not motion.button.is_empty():
+		motion.step(dt, view != null and view.motion_reduced())
+		queue_redraw()
+
+
 func _gui_input(ev: InputEvent) -> void:
-	var at := Layout.press_at(ev)
-	if at == Vector2.INF:
-		return
-	accept_event()
-	for action: String in _hits:
-		if _hits[action].has_point(at):
-			press(action)
-			return
+	var was := motion.source
+	var action := motion.pointer(ev, _hits)
+	if not action.is_empty():
+		activate(action)
+	if not was.is_empty() or not motion.source.is_empty():
+		accept_event()
+		queue_redraw()
+
+
+func activate(action: String) -> void:
+	press(action)
+	queue_redraw()
 
 
 ## A press by name (also the tests'): close, tab0..2, people, prev, next, optN, test, equip.
@@ -266,7 +303,13 @@ func press(action: String) -> void:
 			view.look_at(int(s.get("id", 8)), int(s.get("chair", 0)))
 			view.sheet_closed()
 	elif action.begins_with("tab"):
+		_tab_from = _tab_at
 		tab = int(action.substr(3))
+		if view != null and view.motion_reduced():
+			_tab_at = float(tab)
+			_tab_t = Motion.TAB
+		else:
+			_tab_t = 0.0
 		confirm = {}
 		queue_redraw()
 	elif action == "people":

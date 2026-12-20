@@ -4,6 +4,7 @@ extends Control
 
 const Words := preload("res://scripts/chair3d/words.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
+const Motion := preload("res://scripts/chair3d/motion.gd")
 const Layout := preload("res://scripts/chair3d/layout.gd")
 
 var view: Node
@@ -18,6 +19,8 @@ var loading := -1.0
 ## The art failed to load (Retry/Leave), or the stage is still being prepared.
 var art_failed := false
 var preparing := false
+var motion := Motion.new()
+var focused := ""
 var _hits: Dictionary[String, Rect2] = {}
 
 
@@ -25,6 +28,13 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	UiKit.warm_fonts(self, [500, 600], Words.w("wordmark_circle") + Words.w("wordmark_back"))
 	resized.connect(queue_redraw)
+	visibility_changed.connect(func() -> void:
+		if visible:
+			motion.enter()
+		else:
+			motion.clear()
+			focused = ""
+		queue_redraw())
 
 
 func _draw() -> void:
@@ -37,10 +47,27 @@ func _draw() -> void:
 		return
 	if not g["card"].intersects(covered):
 		_draw_file(g)
-	if not g["board_preview"].intersects(covered):
-		_draw_leaderboard(g["board_preview"])
 	if not g["picker"].intersects(covered):
 		_draw_picker(g)
+
+
+func _process(dt: float) -> void:
+	if not is_visible_in_tree():
+		return
+	var animating := motion.card_t < Motion.ENTRY or not motion.button.is_empty()
+	var action := motion.step(dt, view.motion_reduced())
+	if not action.is_empty() and not view.sheet_open():
+		view.press(action)
+	if motion.card_t < Motion.ENTRY or not motion.button.is_empty() or not motion.pending.is_empty() or animating:
+		queue_redraw()
+
+
+func activate(action: String) -> void:
+	if action in ["prev", "next"] or art_failed or preparing or view.motion_reduced():
+		view.press(action)
+	else:
+		motion.exit(action)
+	queue_redraw()
 
 
 func _draw_file(g: Dictionary[String, Rect2]) -> void:
@@ -49,24 +76,22 @@ func _draw_file(g: Dictionary[String, Rect2]) -> void:
 	var x := card.position.x + Layout.PAD * pt
 	var y := card.position.y
 	var w := card.size.x - 2 * Layout.PAD * pt
-	var space := clampf(((g["race"].position.y - y) / pt - 101.0) / 55.0, 0.0, 1.0)
-	layout.panel(self, card, UiKit.CARD, UiKit.R_SHEET, UiKit.EDGE, true)
-	layout.label(self, Rect2(x, y + lerpf(3, 12, space) * pt, w, lerpf(15, 21, space) * pt),
-		Words.w("goldmen_snacks").to_upper(), UiKit.T_LABEL, UiKit.SUB)
-	for i in 2:
-		var word := Words.w("wordmark_circle" if i == 0 else "wordmark_back")
-		var top := lerpf(18 + 34 * i, 29 + 45 * i, space)
-		layout.label(self, Rect2(x, y + top * pt, w, lerpf(34, 53, space) * pt), word, UiKit.T_WORDMARK,
-			UiKit.INK, HORIZONTAL_ALIGNMENT_LEFT, 1, 700, true)
-	layout.label(self, Rect2(x, y + lerpf(86, 124, space) * pt, w, lerpf(15, 28, space) * pt),
-		Words.w("one_promotion_eight_applicants"), UiKit.T_LABEL, UiKit.SUB, HORIZONTAL_ALIGNMENT_LEFT, 1)
+	var pose := motion.card_pose(view.motion_reduced())
+	var bg := Layout.snap(Rect2(card.position + Vector2(0, pose.x * pt), card.size))
+	if pose.y > 0.0:
+		layout.panel(self, bg, Color(UiKit.CARD, UiKit.CARD.a * pose.y), UiKit.R_SHEET, Color(UiKit.EDGE, pose.y), pose.y == 1.0)
+	layout.label(self, Rect2(x, y + 5 * pt, w, 20 * pt),
+		Words.w("lobby_memo"), UiKit.T_LABEL, Color(UiKit.SUB, pose.y))
+	var title := Words.w("wordmark_circle") + " " + Words.w("wordmark_back")
+	var role := UiKit.T_WORDMARK
+	while role > UiKit.T_LABEL and layout.text(title, role, w, 1, 700, true)["shortened"]:
+		role -= 1.0
+	layout.label(self, Rect2(x, y + 25 * pt, w, 46 * pt), title, role,
+		Color(UiKit.INK, pose.y), HORIZONTAL_ALIGNMENT_LEFT, 1, 700, true, 0, true)
 	var enabled := loading < 0.0
 	if enabled:
-		var primary := Words.w("time_trial" if after_hours else "race")
-		if after_hours and not is_inf(trial_best):
-			primary += "\n" + _clock(trial_best)
-		layout.button(self, g["race"], primary, true)
-		_hits["race"] = g["race"]
+		_button(g, "race", Words.w("time_trial" if after_hours else "race"), true, true,
+			_clock(trial_best) if after_hours and is_finite(trial_best) else "", pose.y)
 	else:
 		layout.panel(self, g["race"], UiKit.RAISED)
 		var bar := Rect2(g["race"].position + Vector2(8, 42) * pt,
@@ -74,35 +99,33 @@ func _draw_file(g: Dictionary[String, Rect2]) -> void:
 		draw_rect(Layout.snap(bar), UiKit.OFFICE)
 		layout.label(self, layout.inset(g["race"]), Words.w("loading_floor") % roundi(loading * 100),
 			UiKit.T_BODY, UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER)
-	var trial := Words.w("time_trial")
-	if not is_inf(trial_best):
-		trial += "\n" + _clock(trial_best)
-	var labels := {"trial": trial, "appeal": Words.w("appeal"), "garage": Words.w("procurement"),
-		"board": Words.w("leaderboard" if after_hours else "promotion_list")}
-	for action: String in labels:
-		if not g.has(action):
-			continue
-		var words: String = labels[action]
-		layout.button(self, g[action], words, false, enabled)
-		if enabled:
-			_hits[action] = g[action]
-	layout.label(self, g["leave"], Words.w("lift_down"), UiKit.T_BODY, UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER)
-	_hits["leave"] = g["leave"]
-
-
-func _draw_leaderboard(card: Rect2) -> void:
-	var pt := layout.pt
-	var x := card.position.x + Layout.PAD * pt
-	var y := card.position.y
-	var w := card.size.x - 2 * Layout.PAD * pt
-	layout.panel(self, card)
-	layout.label(self, Rect2(x, y + 6 * pt, w, 26 * pt), Words.w("leaderboard"), UiKit.T_SCREEN)
+	if not after_hours:
+		_button(g, "trial", Words.w("time_trial"), false, enabled,
+			_clock(trial_best) if is_finite(trial_best) else "", pose.y)
+	_button(g, "appeal", Words.w("appeal"), false, enabled, "", pose.y)
+	_button(g, "garage", Words.w("procurement"), false, enabled, "", pose.y)
 	var lap := best_lap if laps.is_empty() else float(laps[0]["lap"]) / 1000.0
-	var record := Words.w("set_the_first_lap_record") if is_inf(lap) else _clock(lap)
-	layout.label(self, Rect2(x, y + 32 * pt, w, 18 * pt), record, UiKit.T_LABEL,
-		UiKit.SUB, HORIZONTAL_ALIGNMENT_LEFT, 1, 500, false, 0, true)
-	if loading < 0.0 and not after_hours:
-		_hits["board_preview"] = card
+	_button(g, "board", Words.w("leaderboard" if after_hours else "promotion_list"), false, enabled,
+		_clock(lap) if is_finite(lap) else "", pose.y)
+	_button(g, "leave", Words.w("floor_exit"), false, true, "", pose.y, true)
+
+
+func _button(g: Dictionary[String, Rect2], action: String, label: String, primary: bool,
+		enabled: bool, caption: String, alpha: float, quiet := false) -> void:
+	var r := g[action]
+	var selected := focused == action
+	var active := selected or motion.button == action
+	var icon := "▶" if primary else ""
+	var caption_w := r.size.x - (8.0 if icon.is_empty() else 30.0) * layout.pt
+	var role := UiKit.T_BODY
+	if not caption.is_empty() and layout.text(label, role, caption_w, 1)["shortened"]:
+		role = UiKit.T_META
+	var fits_caption: bool = not layout.text(label, role, caption_w, 1)["shortened"]
+	var show_caption := fits_caption and (r.size.x >= 146.0 * layout.pt or active or primary)
+	layout.button(self, r, label, primary, enabled, selected, motion.inset(action, view.motion_reduced()),
+		icon, caption if show_caption else "", alpha, quiet, role if show_caption else UiKit.T_BODY)
+	if enabled:
+		_hits[action] = r
 
 
 func _draw_picker(g: Dictionary[String, Rect2]) -> void:
@@ -118,25 +141,27 @@ func _draw_picker(g: Dictionary[String, Rect2]) -> void:
 	layout.label(self, Rect2(tag.position.x, tag.end.y + 3 * pt, tag.size.x, 20 * pt), role,
 		UiKit.T_LABEL, UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER, 1, 600, false, 0, true)
 	for key: String in ["prev", "next"]:
-		layout.button(self, g[key], "‹" if key == "prev" else "›")
+		layout.button(self, g[key], "", false, true, focused == key,
+			motion.inset(key, view.motion_reduced()), "‹" if key == "prev" else "›")
 		_hits[key] = g[key]
 
 
 static func _clock(t: float) -> String:
-	var ms := roundi(t * 1000.0)
-	return "%d:%02d.%03d" % [ms / 60000, (ms / 1000) % 60, ms % 1000]
+	return Words.clock(t)
 
 
-func _gui_input(ev: InputEvent) -> void:
-	var at := Layout.press_at(ev)
-	if at == Vector2.INF:
+func _input(ev: InputEvent) -> void:
+	if not is_visible_in_tree() or view == null or not view.inside or view.sheet_open():
 		return
-	for action: String in _hits:
-		if _hits[action].has_point(at):
-			accept_event()
-			if view != null:
-				view.press("board" if action == "board_preview" else action)
-			return
+	if not (ev is InputEventMouseButton or ev is InputEventScreenTouch):
+		return
+	var was: String = motion.source
+	var action := motion.pointer(make_input_local(ev), _hits)
+	if not action.is_empty():
+		activate(action)
+	if not was.is_empty() or not motion.source.is_empty():
+		get_viewport().set_input_as_handled()
+		queue_redraw()
 
 
 ## Missing art or a stage still being prepared: one card with Retry (after a failure) and Leave.
@@ -151,7 +176,7 @@ func _art_notice() -> void:
 	var leave := Layout.snap(Rect2(card.position + Vector2(176, 88) * pt, Vector2(152, 48) * pt))
 	if art_failed:
 		var retry := Layout.snap(Rect2(card.position + Vector2(16, 88) * pt, Vector2(152, 48) * pt))
-		layout.button(self, retry, Words.w("art_retry"), true)
+		layout.button(self, retry, Words.w("art_retry"), true, true, focused == "retry", motion.inset("retry", view.motion_reduced()))
 		_hits["retry"] = retry
-	layout.button(self, leave, Words.w("art_leave"))
+	layout.button(self, leave, Words.w("art_leave"), false, true, focused == "leave", motion.inset("leave", view.motion_reduced()))
 	_hits["leave"] = leave

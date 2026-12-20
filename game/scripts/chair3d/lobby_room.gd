@@ -4,6 +4,7 @@ extends Node3D
 ## chair in front turning slowly, and the lift doors behind that slide open as a race begins. The room is
 ## the owner's art (art/chair3d/lobby.scn); the riders are posed by rider_rig.gd like on the race floor.
 
+const Motion := preload("res://scripts/chair3d/motion.gd")
 const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
 const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 ## [employee, x, z] at the desks (lift.js `staff`).
@@ -33,6 +34,9 @@ var _me: Node3D
 var _me_rig: RefCounted
 var _contact: MeshInstance3D
 var _me_key := Vector2i(-1, -1)
+var _switch_to := Vector2i(-1, -1)
+var _switch_t := Motion.DRIVER
+var _turn := 0.0
 
 
 func _ready() -> void:
@@ -117,6 +121,7 @@ func seat(id: int, chair_no: int) -> void:
 		return
 	_me_key = Vector2i(id, chair_no)
 	if _me != null:
+		remove_child(_me)
 		_me.queue_free()
 	_me = RiderRig.compose(id, chair_no, baked_meshes)
 	add_child(_me)
@@ -124,14 +129,51 @@ func seat(id: int, chair_no: int) -> void:
 	_me_rig.setup(_me, id, chair_no)
 
 
+func switch_seat(id: int, chair_no: int, reduced: bool) -> void:
+	var next := Vector2i(id, chair_no)
+	if next == _switch_to or (next == _me_key and _switch_to.x < 0):
+		return
+	if reduced:
+		cancel_switch()
+		seat(id, chair_no)
+		return
+	_switch_to = next
+	_switch_t = 0.0
+
+
+func cancel_switch() -> void:
+	if _switch_to.x >= 0:
+		seat(_switch_to.x, _switch_to.y)
+	_switch_to = Vector2i(-1, -1)
+	_switch_t = Motion.DRIVER
+	_turn = 0.0
+
+
+func _turn_chair(dt: float, reduced: bool) -> void:
+	if reduced:
+		cancel_switch()
+	if _switch_to.x < 0:
+		return
+	_switch_t += dt
+	var half := Motion.DRIVER * .5
+	if _switch_t >= half:
+		seat(_switch_to.x, _switch_to.y)
+	if _switch_t >= Motion.DRIVER:
+		cancel_switch()
+	else:
+		_turn = deg_to_rad(8.0) * (1.0 - absf(_switch_t / half - 1.0))
+
+
 ## Advances the room by `dt`: colleagues sway, the player's employee turns, the camera breathes.
-func step(dt: float, aspect: float, reduced := false, picker_top := 1.0) -> void:
+func step(dt: float, aspect: float, reduced := false, picker_top := 1.0, card_right := 0.0) -> void:
 	t += dt
+	_turn_chair(dt, reduced)
 	if _me == null:
 		seat(rider_id, chair)
 	for i in _doors.size():
 		_doors[i].position.x = _door_x[i] + signf(_door_x[i]) * opening * 1.1
 	var pose := RiderRig.RestRider.new()
+	var pose_t := 0.0 if reduced else t
 	animated_staff = 0
 	for s: Array in _staff:
 		if not (s[0] as Node3D).visible or animated_staff >= int(profile.staff):
@@ -140,10 +182,10 @@ func step(dt: float, aspect: float, reduced := false, picker_top := 1.0) -> void
 		var n: Node3D = s[0]
 		var id: int = s[2]
 		var x: float = s[3]
-		pose.lean = .19 * sin(t + id)
-		pose.glance = .3 * sin(t * .4)
-		n.rotation.y = (.49 if x > 0.0 else -.49) + .13 * sin(t * .39 + id)
-		(s[1] as RefCounted).update(pose, t, dt, 1.0)
+		pose.lean = 0.0 if reduced else .19 * sin(t + id)
+		pose.glance = 0.0 if reduced else .3 * sin(t * .4)
+		n.rotation.y = (.49 if x > 0.0 else -.49) + (0.0 if reduced else .13 * sin(t * .39 + id))
+		(s[1] as RefCounted).update(pose, pose_t, dt, 1.0)
 	var progress := minf(1.0, t / 2.0)
 	var intro := 0.0 if reduced else (1.0 - progress) * (1.0 - progress)
 	var sweep := intro * (1.0 if rider_id % 2 == 1 else -1.0) * (.64 + .07 * rider_id)
@@ -153,8 +195,8 @@ func step(dt: float, aspect: float, reduced := false, picker_top := 1.0) -> void
 	_me.position = Vector3(.31 * sweep, 0.0, -intro * (.25 + .08 * rider_id))
 	if _contact != null:
 		_contact.position = _me.position + Vector3(0.0, .017, 0.0)
-	_me.rotation.y = 2.65 + sweep + (0.0 if reduced else .105 * sin(.57 * t))
-	_me_rig.update(me, t, dt, 0.0)
+	_me.rotation.y = 2.65 + sweep + _turn + (0.0 if reduced else .105 * sin(.57 * t))
+	_me_rig.update(me, pose_t, dt, 0.0)
 	# lift.js: fov 41, from (0, 1.04, 3.84) at (0, .83, 0), the view shifted so the employee stands right of
 	# the HR file (setViewOffset by -14.3 % of the width and 1.6 % of the height).
 	camera.position = Vector3(0.0, 1.04, 3.84 + (0.0 if reduced else .09 * cos(.64 * t)) - opening * 1.25)
@@ -166,6 +208,7 @@ func step(dt: float, aspect: float, reduced := false, picker_top := 1.0) -> void
 		camera.frustum_offset = Vector2(0.0, -.27 * size)
 	elif picker_top < 1.0:
 		# Keep the full chair above the picker while the employee turns.
-		camera.position.z += .35
+		camera.position.z += .35 + maxf(0.0, 1.7 - aspect) * .75
+		camera.frustum_offset.x = -maxf(.143, card_right * .5) * size * aspect
 		camera.frustum_offset.y -= maxf(0.0, .89 - picker_top) * size
 	camera.look_at(Vector3(0.0, .83, 0.0), Vector3.UP)
