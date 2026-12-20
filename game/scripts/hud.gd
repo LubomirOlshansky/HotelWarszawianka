@@ -1200,8 +1200,8 @@ func _layout_fixed() -> void:
 		# beside a centred context button on a small phone).
 		var zy := _minimap.position.y
 		var zx := _minimap.position.x + _minimap.size.x + ceili(GAP * pt)
+		# F 2026-12-20 playtest: they stay up in flight too (were hidden: a pinch was the only zoom).
 		for zb: Button in [_zoom_in_button, _zoom_out_button]:
-			zb.visible = not flying
 			zb.size = zb.custom_minimum_size
 			zb.position = Vector2(zx, zy)
 			zy += zb.size.y + ceili(GAP * pt)
