@@ -162,6 +162,7 @@ func run(spec: Dictionary, trace: bool) -> Dictionary:
 	traffic._rng.seed = 2026 + draw
 
 	var session := RaceSession.new()
+	session.trace_enabled = true
 	session.setup(graph, traffic, _bench.planner, _bench.cuts, _bench._roads)
 	var legs: PackedInt32Array = course["legs"]
 	var radius := 0.0 if id == "meet" else RaceSession.FINISH_RADIUS
@@ -356,8 +357,7 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 	var pack: Dictionary = course.get("pack", {})
 	var final: TrzyMosty = course.get("final")
 	var via: Vector3 = course.get("via", Vector3.INF)
-	var player_first := final == null and via == Vector3.INF and pack.is_empty()
-	var meet_frames := roundi(StreetMeet.TICK / DT)
+	var player_first := _player_first(course)
 	var checkpoints := PackedFloat64Array()
 	var player_t := -1.0
 	var first_rival_t := -1.0
@@ -450,14 +450,11 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 		if not finite:
 			break
 		visible += int(live_visible)
-		# Ordinary and guided races check the player before advancing rivals. The final and
-		# Kebabulo advance rivals every frame, as does the meet before its quarter-second tick.
 		var rank_tick := frame % RANK_FRAMES == 0
-		var finish_tick := (final == null or rank_tick) and (pack.is_empty() or (frame + 1) % meet_frames == 0)
-		if player_first and player_t < 0.0 and _player_home(at, goal, final, via, checkpoints, session.ends, false, t):
+		var finish_place := _advance_finishes(session, course, at, checkpoints, frame, t, player_t < 0.0)
+		if finish_place > 0:
 			player_t = t
-			place = session.place_of(0.0)
-		session.advance(t)
+			place = finish_place
 		for r: RaceSession.Racer in session.racers:
 			if not r.home or r.home_t != t:
 				continue
@@ -476,12 +473,9 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 			elif t > 2.0:
 				stalls += 1
 				traffic_stalls += int(car._contact > 0.0 and car._fixed_contact <= 0.0)
-		if player_t < 0.0:
-			if not player_first and finish_tick and _player_home(at, goal, final, via, checkpoints, session.ends, not pack.is_empty(), t):
-				player_t = t
-				place = session.place_of(0.0)
+		var left := INF
 		if rank_tick:
-			var left := _player_left(at, goal, final, via, checkpoints.size(), session) if player_t < 0.0 else 0.0
+			left = _player_left(at, goal, final, via, checkpoints.size(), session) if player_t < 0.0 else 0.0
 			session.rank(left)
 			var rival_left := INF
 			for r: RaceSession.Racer in session.racers:
@@ -498,6 +492,7 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 				phone_at = INF
 				first.d.daze = 1.2
 				first.sig.weave(1.2)
+		session.observe_trace(t, left, player_t >= 0.0)
 		session.signals(DT, not pack.is_empty())
 		if trace and frame % 120 == 0:
 			print("  %6.1f s · at %s · %.1f m/s · sample %d/%d · offset %.1f m · checkpoints %d · rivals %d/%d" %
@@ -515,7 +510,8 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 				"place": r.place + int(player_ahead) if r.home else null, "max_boost": r.effort.boost_hi,
 				"top_mps": r.top, "peak_mps": rival_peaks[k], "cuts": r.d.cuts_taken if r.d != null else 0,
 				"catch_cap": RaceSession.catch_of(r.stats, r.ease)})
-	row.merge({"player_s": player_t if player_t >= 0.0 else null, "rival_s": first_rival_t if first_rival_t >= 0.0 else null,
+	row.merge({"trace": session.trace_summary(),
+			"player_s": player_t if player_t >= 0.0 else null, "rival_s": first_rival_t if first_rival_t >= 0.0 else null,
 			"gap_s": first_rival_t - player_t if player_t >= 0.0 and first_rival_t >= 0.0 else null,
 			"place": place if place > 0 else null, "opponents": rival_rows, "lead_reversals": reversals,
 			"visible_s": visible * DT, "stall_s": stalls * DT, "traffic_contact_stall_s": traffic_stalls * DT,
@@ -526,6 +522,28 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 			"rival_dnfs": go.size() - rival_home, "checkpoints_s": Array(checkpoints), "phone_s": phone_t if phone_t >= 0.0 else null,
 			"max_boost": boost, "finite": finite, "player_jumps": jumped, "rival_jumps": rival_jumps,
 			"unsticks": car.unsticks, "max_player_step_m": max_step})
+
+
+## Advance both sides on the same frame and return the player's place if they cross here.
+func _advance_finishes(session: RaceSession, course: Dictionary, at: Vector3, checkpoints: PackedFloat64Array,
+		frame: int, t: float, player_live: bool) -> int:
+	var goal: Vector3 = course["goal"]
+	var final: TrzyMosty = course.get("final")
+	var via: Vector3 = course.get("via", Vector3.INF)
+	var meet := course.has("pack")
+	var player_first := _player_first(course)
+	var finish_tick := not meet or (frame + 1) % roundi(StreetMeet.TICK / DT) == 0
+	var place := 0
+	if player_first and player_live and _player_home(at, goal, final, via, checkpoints, session.ends, meet, t):
+		place = session.place_of(0.0)
+	session.advance(t)
+	if not player_first and player_live and finish_tick and _player_home(at, goal, final, via, checkpoints, session.ends, meet, t):
+		place = session.place_of(0.0)
+	return place
+
+
+static func _player_first(course: Dictionary) -> bool:
+	return not course.has("via") and not course.has("pack")
 
 
 ## Ordered checkpoints and the same player arrival predicates used by the three activities.

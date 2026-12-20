@@ -28,6 +28,7 @@ extends RefCounted
 
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const RaceTrace := preload("res://scripts/race_trace.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
@@ -188,6 +189,8 @@ var _filtered_distances := {}
 var _safe_roads := {}
 var _refresh_turn := 0
 var racers: Array[Racer] = []
+var trace_enabled := false
+var _trace: RaceTrace
 ## Node -> the roads' own distances to it (the owner's cache, kept across races).
 var _roads := {}
 
@@ -206,6 +209,10 @@ func setup(lane_graph: LaneGraph, traffic_node, race_planner: RacePlanner, race_
 ## the circle of `circle` m round that ground point, for the last leg only (its plan ends on every
 ## road through it). Clears the racers.
 func course(junctions: PackedInt32Array, finish_at := Vector2.INF, circle := 0.0) -> void:
+	if _trace != null:
+		for r in racers:
+			_unwatch_trace(r)
+		_trace = null
 	legs = junctions
 	at = finish_at
 	radius = circle
@@ -429,6 +436,11 @@ func start(r: Racer) -> void:
 	if not r.safe_dists.is_empty():
 		r.d.cut_refused = cut_refused
 	_send(r)
+	if trace_enabled and traffic is Traffic:
+		if _trace == null:
+			_trace = RaceTrace.new()
+			_trace.begin(self)
+		_trace.watch(r)
 
 
 ## Racer `r` on to its next leg (`advance` when it arrives; the bench's forced route by its own rule).
@@ -466,6 +478,7 @@ func advance(now: float) -> void:
 			r.home = true
 			r.home_t = now
 			r.place = homes + 1
+			_unwatch_trace(r)
 
 
 ## The metres of course racer `r` has left (INF: not racing).
@@ -490,6 +503,21 @@ func rank(player_left: float) -> void:
 		pace_tick(r.effort, r.d, float(r.stats.get("mistake", 0.0)), r.left, player_left, catch_of(r.stats, r.ease))
 
 
+## Bench callers supply the post-movement clock and the player distance on rank ticks.
+func observe_trace(clock: float, player_left := INF, player_home := false) -> void:
+	if trace_enabled and _trace != null:
+		_trace.observe(clock, player_left, player_home)
+
+
+func trace_summary() -> Dictionary:
+	return _trace.summary() if _trace != null else {}
+
+
+func _unwatch_trace(r: Racer) -> void:
+	if _trace != null and r.d is Traffic.Driver:
+		_trace.unwatch(r.d)
+
+
 ## The place of a car with `metres` of course left: 1 + the racers home + those with less left.
 func place_of(metres: float) -> int:
 	var n := 1
@@ -502,6 +530,7 @@ func place_of(metres: float) -> int:
 ## Step 6b part 2: racer `r` leaves the race (a police unit that stops chasing): its plans are
 ## dropped here; its Driver is its owner's again.
 func remove(r: Racer) -> void:
+	_unwatch_trace(r)
 	racers.erase(r)
 	r.plans.fill(null)
 	r.distance_search = null
@@ -766,6 +795,7 @@ func signals(dt: float, seen_only := false) -> void:
 ## The race is over: every racer out of racer mode on the traffic, its plans dropped.
 func end() -> void:
 	for r in racers:
+		_unwatch_trace(r)
 		if r.d != null:
 			traffic.stop_racing(r.d)
 		r.plans.fill(null)
@@ -868,7 +898,7 @@ static func arm_racer(d, stats: Dictionary, pace: Vector2, top: float, cuts: Dic
 ## is cut to 1 / share (`d.race_effort`), in a corner it is whole (`d.race_corner`: grip is the
 ## car's to use at any speed, so a rival at the road's full speed still pushes through the bends).
 static func pace_tick(pace: Pace, d, mistake: float, rival_left: float, player_left: float, catch_most := 1.0) -> float:
-	if pace.route_total <= 0.0 and player_left < INF:
+	if pace.route_total <= 0.0 and is_finite(player_left) and is_finite(rival_left):
 		pace.route_total = maxf(player_left, rival_left)
 	var want := 1.0
 	var boost := 1.0
