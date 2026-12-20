@@ -108,6 +108,7 @@ var _kick_segment := false
 var _kick_ready := false
 var _drift_ready := false
 var _drift_release_at := -1.0
+var _next_drift := 0.0
 var _cluster := false
 var _shallow_from := INF
 var _mistake_at := -INF
@@ -139,7 +140,8 @@ func _init(slot: int, race: RefCounted, cmd: RefCounted, draw: Callable, level: 
 	_kick_chance = minf(.95, profile[2] * level.kick)
 	_slide_chance = minf(.95, profile[3] * level.drift)
 	_risk = profile[4]
-	_pace = float(race.CHAIRS[r.chair][1]) * 1.037 - .55 / 2.65
+	# Include the kit and the forward impulse from normal strides in the free-running pace.
+	_pace = float(race.CHAIRS[r.chair][1]) * 1.037 + (.58 if r.kit == 1 else -.23 if r.kit == 2 else 0.0) + .15
 	_variation = lerpf(-level.variation, level.variation, _draw.call())
 	_challenger = slot in race.candidates
 	line = LEFT if r.x < 0.0 else RIGHT
@@ -322,10 +324,11 @@ func _score(id: int, lap: int, s: float, me: Pose, view: Snapshot, race: RefCoun
 				score -= .6
 				break
 	var next := s + horizon
-	var wood := next >= Rules.WOOD_START and next < Rules.WOOD_END and goal < Rules.WOOD_EDGE
+	var wood := id == LEFT and next >= Rules.WOOD_START and s < Rules.WOOD_END
 	var ramp := id == RIGHT and next >= Rules.RAMP_START and s < Rules.RAMP_END
 	var meeting := id == RIGHT and next >= Rules.BOARD_DOOR and s < Rules.BOARD_END and _board_open(view, me, s)
-	return score - .9 * int(wood or ramp or meeting)
+	var outside_pantry := id == RIGHT and s < Rules.PANTRY_S and next >= Rules.PANTRY_S - 8.0
+	return score - 2.0 * int(wood) - 3.0 * int(ramp or meeting) + 3.5 * int(outside_pantry)
 
 
 func _select_line(lap: int, s: float, me: Pose, view: Snapshot, race: RefCounted) -> void:
@@ -472,12 +475,13 @@ func _try_defence(lap: int, s: float, me: Pose, view: Snapshot, race: RefCounted
 	var gap := me.s - p.s
 	if gap < 2.0 or gap > 6.0 or p.v - me.v < 1.0:
 		return false
-	# Outside of the upcoming bend. On a straight choose away from centre.
+	# Give up the defensive move when it would pull the chair off the inside of a bend.
 	var bend: float = _track.bend(me.s + 6.0)
-	var side := -signf(bend) if absf(bend) > .025 else (1.0 if me.x >= 0.0 else -1.0)
-	var x := me.x + .65 * side
-	var offset := x - _goal(line, lap, s + me.v * .55, me.x)
+	if absf(bend) > .025:
+		return false
 	var f := _lines.station(s + me.v * .55)
+	var x := me.x + (.65 if me.x >= 0.0 else -.65)
+	var offset := x - _goal(line, lap, s + me.v * .55, me.x)
 	if absf(_lines.clamp_road(f, x) - x) > .01 or not _world_clear(line, lap, s, me, race, offset):
 		return false
 	if is_inf(_traffic(line, lap, s, me, view, offset)):
@@ -530,7 +534,7 @@ func _recover(lap: int, s: float, me: Pose, view: Snapshot, race: RefCounted) ->
 	if not me.disrupted and me.v > 6.0 and absf(me.vx) < 2.0:
 		if _clear_since < 0.0:
 			_clear_since = view.time
-		elif view.time - _clear_since >= .35:
+		elif view.time - _clear_since >= .18:
 			state = CRUISE
 			_votes = 0
 			return
@@ -679,12 +683,7 @@ func _steer(lap: int, s: float, me: Pose, view: Snapshot, race: RefCounted, r: R
 		if p.active and same_branch(me, p) and d >= 0.0 and d < maxf(2.0, close * .45 + 1.1) \
 				and absf(_prediction(p, .25) - move_toward(me.x, goal, 1.25)) < 1.10:
 			blocked = true
-	if blocked and state == OVERTAKE:
-		_end_pass(view.time, true)
-		goal = _goal(line, lap, s + lead, me.x)
 	var boxed := _boxed and state != RECOVER and _front >= 0
-	if boxed and not tight:
-		goal = _lines.clamp_road(_lines.station(s + lead), me.x)
 	var curv := absf(_track.bend(s))
 	var mistake_safe := state == CRUISE and not aligning and draft < 0 and not boxed and not blocked \
 		and not _route_locked(lap, s - 5.0) and not _route_locked(lap, s + lead)
@@ -695,18 +694,18 @@ func _steer(lap: int, s: float, me: Pose, view: Snapshot, race: RefCounted, r: R
 	goal = _safe_goal(lap, s, me, goal)
 	var turn := clampf(.62 * (goal - me.x - .25 * me.vx) + 4.6 * _track.bend(s + lead), -1.0, 1.0)
 	command.steer = floor(turn * 127.0 + .5) / 127.0 if r.snag <= 0.0 else -.62 * r.snag_dir
-	var safe: bool = not coasting and not blocked and not boxed and not command.recover
-	var clear: bool = safe and not tight and is_inf(_speed_limit) and state == CRUISE and not aligning and draft < 0
+	var safe: bool = not coasting and not blocked and not command.recover
+	var clear: bool = safe and is_inf(_speed_limit) and state != RECOVER and not aligning
 	var station: float = _lines.station(s)
-	_technique(lap, s, curv, station, me, view, r, clear)
-	var bend_target: float = _level.drift_bend if command.drift or r.drifting else _level.bend
+	_technique(lap, s, curv, station, me, view, race, r, clear)
+	var bend_target := _bend_target(r)
 	var target := _speed_target(s, curv, turn, me, r)
 	var brake: bool = _needs_brake(me.v, target, 0.0) if not is_inf(_speed_limit) or state == RECOVER else false
 	var distance := 0.0 if curv > .034 else _lines.bend_ahead(station)
 	if mistake:
 		distance += _brake_error
 	var approach := maxf(0.0, (me.v * me.v - bend_target * bend_target) / 36.0)
-	var lift := me.v > bend_target + .30 and distance < approach + lead
+	var lift := me.v > bend_target + .30 and distance < approach
 	brake = brake or _needs_brake(me.v, bend_target, distance)
 	if blocked and _front >= 0:
 		var front := view.poses[_front]
@@ -727,12 +726,17 @@ func _steer(lap: int, s: float, me: Pose, view: Snapshot, race: RefCounted, r: R
 		_documents(lap, s, curv, me, view, race, r, safe and state != RECOVER)
 
 
+func _bend_target(r: RefCounted) -> float:
+	var target: float = _level.drift_bend if command.drift or r.drifting else _level.bend
+	return maxf(target, _level.boost_bend) if r.boost > 0.0 or r.nitro_time > 0.0 else target
+
+
 func _speed_target(s: float, curv: float, turn: float, me: Pose, r: RefCounted) -> float:
 	var target: float
 	if state == RECOVER:
 		target = 10.0
 	elif curv > .034:
-		target = _level.drift_bend if command.drift or r.drifting else _level.bend
+		target = _bend_target(r)
 	elif r.boost > 0.0 or r.nitro_time > 0.0:
 		target = _level.boost
 	else:
@@ -740,7 +744,7 @@ func _speed_target(s: float, curv: float, turn: float, me: Pose, r: RefCounted) 
 		var surface := 1.1 if wood else (-.95 if s >= 55.0 and s < 132.0 else 0.0)
 		var pace := _pace + surface + 1.35 * int(r.meeting) - absf(turn) * .65
 		var kick := (3.895 if r.id == 4 else 4.1) if command.back == 1 else 0.0
-		target = minf(_level.free + _variation, pace) + kick
+		target = minf(_level.free + _variation, pace + .35) + kick
 	return minf(target, _speed_limit)
 
 
@@ -776,30 +780,36 @@ func _mistake_clear(me: Pose, view: Snapshot) -> bool:
 	return true
 
 
-func _technique(lap: int, s: float, curv: float, station: float, me: Pose, view: Snapshot, r: RefCounted, safe: bool) -> void:
+func _technique(lap: int, s: float, curv: float, station: float, me: Pose, view: Snapshot, race: RefCounted, r: RefCounted, safe: bool) -> void:
 	var straight: bool = _lines.straight(station)
 	if straight != _kick_segment:
 		_kick_segment = straight
 		_kick_ready = straight and _draw.call() < _kick_chance
 	if not r.drifting:
 		_drift_release_at = -1.0
-	if not safe or r.airborne or r.impact > 0.0:
+	if not safe or r.impact > 0.0 or r.spin > 0.0 or r.wall > 0.0 or r.snag > 0.0:
+		return
+	if r.airborne:
+		command.drift = r.drifting and (r.vy >= 0.0 or r.y >= .56)
 		return
 	if r.kick:
-		command.back = int(straight and r.kick_age < 1.12 and (r.kick_age < .70 or not r.ready_spin))
+		command.back = int(straight and r.kick_age < 1.12 and (r.kick_age < .48 or not r.ready_spin))
 	elif r.drifting:
-		if curv < .025:
+		if curv < .017 and (r.charge >= .36 or absf(_track.bend(s + 4.0)) < .023):
 			return
 		if r.charge >= _level.release_charge and _drift_release_at < 0.0:
 			_drift_release_at = view.time
 		command.drift = _drift_release_at < 0.0 or absf(me.vx) >= 5.4 \
 			or (_director and not r.perfect and view.time - _drift_release_at < .18)
-	elif not r.drift_held and _kick_ready and me.v >= 8.0 and r.kick_lock <= 0.0 and absf(command.steer) < .18 \
-			and _lines.kick_clear(station) and _front < 0 and _obstacles.is_empty() and _kick_line_clear(lap, s, me.x):
+	elif not r.drift_held and _kick_ready and me.v >= 8.0 and r.kick_lock <= 0.0 and absf(command.steer) < .23 \
+			and _front < 0 and _world_clear(line, lap, s, me, race) and _kick_line_clear(lap, s, me.x):
 		command.back = 1
 		_kick_ready = false
-	elif not r.drift_held and _cluster and _drift_ready and curv > .034 and me.v > 7.0 and absf(command.steer) > .15:
+	elif not r.drift_held and _cluster and (_drift_ready or _director) \
+			and view.time >= _next_drift and maxf(curv, absf(_track.bend(s + 4.0))) > .034 \
+			and me.v > 7.0 and (absf(command.steer) > .15 or _director):
 		command.drift = true
+		_next_drift = view.time + .75
 		_drift_ready = false
 
 
@@ -819,14 +829,12 @@ func _safe_goal(lap: int, s: float, me: Pose, goal: float) -> float:
 			_speed_limit = 7.5
 	if line == RIGHT and s >= Rules.COPIER_FIRST + 1.0 and s < Rules.RAMP_END:
 		goal = Lines.RAMP_LANE
-		if s < Rules.RAMP_START and (me.x < 2.95 or projected < 3.05):
-			_speed_limit = minf(_speed_limit, 7.5)
 	if s >= Rules.PANTRY_S - 15.0 and s <= Rules.PANTRY_S + Lines.PANTRY_CLEAR:
 		var side := 1.0 if line == RIGHT else -1.0
-		var clearance := Lines.PANTRY_CLEAR + .65
+		var clearance := Lines.PANTRY_CLEAR + .30
 		goal = Rules.PANTRY_X + side * maxf(clearance, side * (goal - Rules.PANTRY_X))
-		if side * (projected - Rules.PANTRY_X) < clearance:
-			_speed_limit = minf(_speed_limit, 6.5 if s > Rules.PANTRY_S - 8.0 else 11.0)
+		if s >= Rules.PANTRY_S - 5.0 and side * (projected - Rules.PANTRY_X) < 2.35:
+			_speed_limit = minf(_speed_limit, 11.0)
 	if s >= Rules.BOARD_DOOR - 4.0 and s < Rules.BOARD_DOOR:
 		if (_board < 0 and projected > Lines.BOARD_LEFT) or (_board > 0 and projected < Lines.BOARD_RIGHT):
 			_speed_limit = minf(_speed_limit, 7.5)
@@ -842,7 +850,7 @@ func _safe_goal(lap: int, s: float, me: Pose, goal: float) -> float:
 
 func _kick_line_clear(lap: int, s: float, x: float) -> bool:
 	for d in [4.0, 8.0, 12.0]:
-		if _route_locked(lap, s + d) or absf(_goal(line, lap, s + d, x) - x) > .65:
+		if _route_locked(lap, s + d) or absf(_goal(line, lap, s + d, x) - x) > .85:
 			return false
 	return true
 
@@ -855,8 +863,8 @@ func _boost_clear(lap: int, s: float, distance: float, me: Pose, view: Snapshot,
 	var end := s + distance
 	if s < Rules.BOARD_DOOR and end >= Rules.BOARD_DOOR and line == RIGHT and not _board_open(view, me, s):
 		return false
-	if lap > 1 and not _outside and s <= Rules.INSPECTION_END and end >= Rules.INSPECTION_COAST:
-		return false
+	# An inspection approach may carry existing boost into the coast. The coast
+	# itself still suppresses throttle, drift, brake and new activations.
 	for d in range(0, ceili(distance) + 1, 2):
 		var x := _path_x(lap, s, d, me)
 		if absf(_lines.clamp_road(_lines.station(s + d), x, .20) - x) > .01:
@@ -907,7 +915,7 @@ func _nitro(lap: int, s: float, me: Pose, view: Snapshot, race: RefCounted, r: R
 		elif s >= 245.0 and s <= 266.0:
 			window = 2
 	var extra := window != 0 and (_extra_windows & window) == 0
-	if not extra and _nitro_used >= _level.nitro:
+	if not extra and (_nitro_used >= _level.nitro or (r.boost > .38 and r.nitro < 1.95)):
 		return
 	if not _boost_clear(lap, s, 18.0, me, view, race):
 		return
@@ -975,7 +983,7 @@ func _documents(lap: int, s: float, curv: float, me: Pose, view: Snapshot, race:
 			command.item = r.lock_alert > 0.0 or (r.shield <= 0.0 and view.time - _item_since >= 2.5) \
 				or _hazard_eta(lap, s, me, race, 0.0, .65, me.v) < INF
 		TRIPLE_SHOT:
-			command.item = safe and view.time >= _shot_at + .62 and _shot_bend_clear(s) \
+			command.item = safe and view.time >= _shot_at + .62 and (_director or _shot_bend_clear(s)) \
 				and _boost_clear(lap, s, 14.0, me, view, race)
 			if command.item:
 				_shot_at = view.time

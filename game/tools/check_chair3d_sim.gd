@@ -735,6 +735,14 @@ func _bot_edges() -> void:
 	_drive(race, 1, 6, 2.05)
 	_expect(not bot.command.brake, "brake commanded through zero")
 
+	race = _traffic_fixture("director")
+	r = _place(race, 1, 51.0, 0.0, 24.0)
+	bot = _drive(race, 1, 1, 2.0)
+	_expect(bot.command.brake, "unboosted Director exceeded the bend target")
+	r.boost = .6
+	_drive(race, 1, 2, 2.01)
+	_expect(bot.command.gas and not bot.command.brake, "Director braked away usable boost in a clear bend")
+
 	for level: String in CupRules.LEVELS:
 		race = _traffic_fixture(level)
 		r = _place(race, 1, 4.0, 1.05, 14.0)
@@ -753,7 +761,7 @@ func _bot_edges() -> void:
 	bot = race._bots[1]
 	bot._kick_chance = 1.0
 	r.nitro = 0.0
-	for i in 90:
+	for i in 72:
 		_bot_step(race, 1 + i, 2.0 + i * Race.TICK)
 	_expect(_event_sequence(race, ["kick", "circle"]) == ["kick", "circle"] and r.kick_lock > 2.0,
 		"kick edge did not release into Full Circle and lock")
@@ -1007,7 +1015,8 @@ func _challenger_windows() -> void:
 	var r := _place(race, 1, 65.0, 0.0, 12.0)
 	var bot: BotDriver = race._bots[1]
 	bot._route_lap = 1
-	bot._nitro_used = 1
+	var allowance: int = CupRules.DIFFICULTY.intern.nitro
+	bot._nitro_used = allowance
 	bot._kick_chance = 0.0
 	_expect(race.candidates == [1, 4], "Two Challengers changed seed-selected slots")
 	for i in 2:
@@ -1018,7 +1027,7 @@ func _challenger_windows() -> void:
 		r.nitro = 1.0
 		r.nitro_time = 0.0
 		_bot_step(race, 11 + i * 48, 2.0 + i * 4.0)
-		_expect(bot.command.nitro and r.nitro < .01 and bot._nitro_used == 1,
+		_expect(bot.command.nitro and r.nitro < .01 and bot._nitro_used == allowance,
 			"Two Challengers window %d failed to spend an extra available charge" % i)
 		_place(race, 1, s, x, 12.0)
 		r.nitro = 1.0

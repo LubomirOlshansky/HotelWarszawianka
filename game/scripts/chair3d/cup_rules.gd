@@ -8,24 +8,24 @@ const LEVELS := ["intern", "specialist", "director"]
 const DEFAULT_LEVEL := "specialist"
 const DIFFICULTY := {
 	"intern": {
-		"delay": [.32, .60], "free": 15.3, "variation": .35,
-		"bend": 12.8, "drift_bend": 14.2, "boost": 20.0,
+		"delay": [.32, .60], "free": 16.9, "variation": .35,
+		"bend": 14.3, "drift_bend": 15.7, "boost": 21.4, "boost_bend": 18.4,
 		"preview": .32, "lateral_error": .45, "plan_hold": .65,
 		"kick": .45, "drift": .55, "release_charge": .43,
-		"mistake": .18, "mistake_duration": .55, "brake_error": 3.2,
-		"defence": 0.0, "reaction": .85, "nitro": 1, "double": false,
+		"mistake": .17, "mistake_duration": .55, "brake_error": 3.2,
+		"defence": 0.0, "reaction": .85, "nitro": 2, "double": false,
 	},
 	"specialist": {
-		"delay": [.16, .38], "free": 16.9, "variation": .25,
-		"bend": 14.4, "drift_bend": 16.5, "boost": 24.5,
+		"delay": [.16, .38], "free": 17.7, "variation": .25,
+		"bend": 15.15, "drift_bend": 17.25, "boost": 27.1, "boost_bend": 24.1,
 		"preview": .40, "lateral_error": .24, "plan_hold": .50,
 		"kick": .95, "drift": 1.10, "release_charge": .69,
-		"mistake": .08, "mistake_duration": .38, "brake_error": 1.8,
+		"mistake": .07, "mistake_duration": .38, "brake_error": 1.8,
 		"defence": .30, "reaction": .55, "nitro": 3, "double": false,
 	},
 	"director": {
 		"delay": [.08, .24], "free": 17.8, "variation": .20,
-		"bend": 15.7, "drift_bend": 18.2, "boost": 30.25,
+		"bend": 16.7, "drift_bend": 19.2, "boost": 30.25, "boost_bend": 27.25,
 		"preview": .48, "lateral_error": .10, "plan_hold": .40,
 		"kick": 1.25, "drift": 1.55, "release_charge": .82,
 		"mistake": .025, "mistake_duration": .22, "brake_error": .8,
