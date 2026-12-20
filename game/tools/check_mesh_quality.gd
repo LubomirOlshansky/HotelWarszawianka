@@ -416,7 +416,8 @@ const BUDGET := {
 	"usc_praga": 1290,
 	"kazimierz_sakramentki": 1600,  # L2 cap in docs/landmarks/specs/kazimierz_sakramentki.md.
 	"nawiedzenia_nmp": 1050,  # L2 cap in docs/landmarks/specs/nawiedzenia_nmp.md.
-	"sobor_magdaleny": 2950,  # L2 cap in docs/landmarks/specs/sobor_magdaleny.md.
+	"sobor_magdaleny": 6000,  # L3 cap in docs/landmarks/specs/sobor_magdaleny.md (gold refit 2026-12-19, fix round 1: 5857 measured).
+	"targowa74": 10400,  # L2 exception (four bars, a spine, a portico, the garden railing): 9946 measured 2026-12-19 fix round 1, docs/landmarks/specs/targowa74.md
 	"galeria_wilenska": 2750,
 	# bazylika_nsj (1,950 tris when built) has no budget here yet: its church stands east of the
 	# map edge (x 2426 > 2182), so the site finds nothing until the map grows east (2026-12-05).
