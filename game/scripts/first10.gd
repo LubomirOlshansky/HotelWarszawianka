@@ -29,7 +29,7 @@ extends Node
 ## | heli | intro | the helicopter's toast; at once when a rescue is done or a call needs the helicopter |
 ## | ride | intro | the first Łuber request (rides.gd `offer_now`) |
 ## | powisle | intro | the arrow to Powiśle, unless districts.gd discovered it |
-## | garage | intro | Mirek's garage (garage.gd `held`), after the first earnings: its toast and an arrow; it comes right after the race (the race's tick toast names it) |
+## | garage | intro | Mirek's garage (garage.gd `held`), once the wallet pays for a car there (garage.gd `recommendation`, 300 zł since first minute v3 #1617): its toast and an arrow; due only from then (DUE_ON), so a run that never earns 300 zł has no garage beat |
 ## | kebab | intro | the arrow to the stand again, for a player who never delivered one |
 ##
 ## The guide ends when every intro was made or met (or at GUIDE_END s): every hold is let go and
@@ -99,6 +99,15 @@ const WINDOWS := {
 	"rescue": Vector2(100.0, 560.0), "heli": Vector2(100.0, 640.0),
 	"ride": Vector2(100.0, 740.0), "powisle": Vector2(100.0, 740.0), "garage": Vector2(100.0, 760.0),
 }
+## Beats that wait on the player's own progress, not the clock: beat -> what makes it due. Such a
+## beat is judged from the second it became due (`due`), not from its window alone: missing is fine
+## while it never became due, a problem once it was due DUE_GRACE s; it may come up to DUE_GRACE s
+## after becoming due even past its window. Nightlies of 18-20 Dec 2026: since #1617 ("Mirek waits
+## until you have at least 300 zł") the replay ends its ten minutes on 280-291 zł, so the garage was
+## never due and "garage never triggered" was the judge's mistake, not the guide's.
+const DUE_ON := {"garage": "the wallet pays for a car at Mirek's (garage.gd recommendation)"}
+## Seconds a due beat may wait for the guide's pacing (a job since the last intro, NEXT_GAP s free).
+const DUE_GRACE := 120.0
 ## Where a guided run starts (main.gd `_guide_start`): the northbound carriageway of Marszałkowska
 ## between Złota and Sienkiewicza, facing north up the street, the first stand (jobs.gd FIRST_STAND)
 ## ~35 m ahead on the right-hand pavement. Build 20 T1 (B20-4, F 2026-12-08: "the first kebab stand
@@ -371,6 +380,8 @@ var t := 0.0
 ## Beat id -> the second it triggered, and how ("fired": the director; "met": the player).
 var fired := {}
 var how := {}
+## DUE_ON beat -> the second it became due in this session (`judge`).
+var due_at := {}
 ## The arrow: the point (INF: none), its word and when it goes.
 var hint_at := Vector3.INF
 var hint_word := ""
@@ -615,15 +626,23 @@ static func due(_now: float, f: Dictionary, done: Dictionary) -> Array[String]:
 
 
 ## [problems] for a run's triggers against WINDOWS: a beat missing, late, or fired before its window.
-static func judge(done: Dictionary, ways: Dictionary) -> Array[String]:
+## `due` (beat -> second): when a DUE_ON beat became due; the run was judged at `done["done"]`.
+static func judge(done: Dictionary, ways: Dictionary, due := {}) -> Array[String]:
 	var out: Array[String] = []
+	var judged := float(done.get("done", INF))
 	for id: String in BEATS:
 		var w: Vector2 = WINDOWS[id]
+		var until := w.y
+		if DUE_ON.has(id) and due.has(id):
+			until = maxf(w.y, float(due[id]) + DUE_GRACE)
 		if not done.has(id):
-			out.append("%s never triggered (window %.0f-%.0f s)" % [id, w.x, w.y])
+			if not DUE_ON.has(id):
+				out.append("%s never triggered (window %.0f-%.0f s)" % [id, w.x, w.y])
+			elif due.has(id) and judged >= float(due[id]) + DUE_GRACE:
+				out.append("%s never triggered (due at %.1f s: %s)" % [id, float(due[id]), DUE_ON[id]])
 			continue
 		var at := float(done[id])
-		if at > w.y + 0.5:
+		if at > until + 0.5:
 			out.append("%s late: %.1f s (window %.0f-%.0f s)" % [id, at, w.x, w.y])
 		elif str(ways.get(id, "")) == "fired" and at < w.x - 0.5:
 			out.append("%s fired early: %.1f s (window %.0f-%.0f s)" % [id, at, w.x, w.y])
@@ -2224,6 +2243,8 @@ func _what_next_tick(f: Dictionary) -> void:
 	# Only this optional hint pass can inspect the live shop. Keep the guide's pacing gates.
 	if guide_on() and fired.has("choice") and not fired.has("garage") and garage != null:
 		f["garage_ready"] = not garage.recommendation().is_empty()
+		if f["garage_ready"] and not due_at.has("garage"):
+			due_at["garage"] = snappedf(t, 0.1)
 		if next_intro(t, f, fired) == "garage":
 			_fire("garage")
 	_next_free = _next_free + TICK if f["free"] and not f.get("flying", false) and not hint_shown() and not guided() else 0.0  # Astra review F04
@@ -2430,12 +2451,14 @@ func _script(f: Dictionary) -> void:
 		_done_t = t - 2.0
 	if fired.has("done") and _done_t >= 0.0 and t > _done_t + 1.0:
 		_done_t = -1.0
-		var bad := judge(fired, how)
+		var bad := judge(fired, how, due_at)
 		for b in bad:
 			push_error("first10: %s" % b)
 		var parts := PackedStringArray()
 		for id: String in BEATS:
 			parts.append("%s %s %.0f" % [id, how.get(id, "-"), float(fired.get(id, -1.0))])
+		for id: String in DUE_ON:
+			parts.append("%s due %.0f%s" % [id, float(due_at.get(id, -1.0)), "" if wallet == null else " (%d zł)" % int(wallet.zl)])
 		if bad.is_empty():
 			print("first10: OK (%s)" % ", ".join(parts))
 		else:
