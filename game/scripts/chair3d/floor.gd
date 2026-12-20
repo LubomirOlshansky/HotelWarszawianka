@@ -91,10 +91,10 @@ var board: Control
 ## The garage look a test drive rides ({} none): its 18 s end back in Procurement (main.js `testSetup`).
 var _testing := {}
 ## The kept choices from the host ([keep] "chair3d_*": name, alias, duel, the garage's picks).
-var prefs := {}
+var prefs := clean_prefs({})
 ## The cup's rivals: Two challengers (sim `duel`) instead of the standard field.
 var duel := false
-var cup_rules := CupRules.REFERENCE
+var cup_rules := CupRules.V2
 var cup_level := CupRules.DEFAULT_LEVEL
 ## After hours (21:00 on, chair_race.gd): RACE is the Time Trial against the ghost, the floor empty.
 var after_hours := false
@@ -135,7 +135,7 @@ var _test_over := false
 ## The card's Final standings sheet is up (ui.js `standings`).
 var standings := false
 ## The fastest floor 38 lap on this phone (the host's records), shown on the menu's board.
-var best_lap := INF
+var cup_bests: Dictionary = {}
 var lobby: LobbyRoom
 var menu: Control
 ## A race has run since the lift came up: the next one from the menu is a rematch.
@@ -200,6 +200,8 @@ var pause_on_focus := true
 
 
 func _ready() -> void:
+	if "--rules=reference" in OS.get_cmdline_user_args():
+		cup_rules = CupRules.REFERENCE
 	layer = 40
 	_touch_available = DisplayServer.is_touchscreen_available()
 	if _touch_available:
@@ -299,8 +301,7 @@ func open() -> void:
 	if not _loading and not menu.art_failed:
 		_show_lobby()
 	menu.rider_id = rider_id
-	menu.best_lap = best_lap
-	menu.laps = prefs.get("chair3d_laps", [])
+	cup_level = prefs["chair3d_level"]
 	menu.trial_best = ghost_t
 	duel = bool(prefs.get("chair3d_duel", false))
 	if sound_fx != null:
@@ -840,6 +841,8 @@ func _replay_end() -> void:
 ## The player crossed the line: the result goes to the host once, before the card, and the race
 ## runs on a moment so the line is seen.
 func _finished() -> void:
+	if phase != Phase.RACE:
+		return
 	var me: RefCounted = race.player()
 	var best := INF
 	for t: float in me.laps:
@@ -850,18 +853,8 @@ func _finished() -> void:
 			"mode": mode, "laps": me.laps.duplicate(), "splits": me.splits.duplicate(), "goal": goal}
 	if mode == "cup":
 		result["cup_config"] = race.cup_config
-	if mode == "cup" and me.finish > 0.0 and me.laps.size() == 3:
-		var previous := best_lap
-		var name := _my_name()
-		for row: Dictionary in prefs.get("chair3d_laps", []):
-			if str(row.get("name", "")) == name:
-				previous = float(row["lap"]) / 1000.0
-				break
-		if is_finite(previous):
-			result["pb_delta_ms"] = roundi(best * 1000.0) - roundi(previous * 1000.0)
-		if _post_lap(roundi(best * 1000.0), int(me.chair)):
-			# Kept by the host with the race's own settlement, one save (audit, #1692).
-			result["keep"] = {"chair3d_laps": prefs["chair3d_laps"]}
+	if mode == "cup" and race.cup_config.rules == CupRules.V2 and me.finish > 0.0 and me.laps.size() == 3:
+		_finish_cup(me, roundi(best * 1000.0))
 	if _recorder != null:
 		_recorder.add(me, race.time)
 		result["ghost"] = _recorder.encode()
@@ -1177,7 +1170,8 @@ func _controls() -> void:
 func _sheet(what: String) -> void:
 	match what:
 		"board":
-			board.show_rows(prefs.get("chair3d_laps", []), _my_name())
+			board.show_boards(prefs.get("chair3d_laps_v2", {}), prefs.get("chair3d_laps", []),
+				_my_name(), cup_level, duel, cup_bests)
 		"garage":
 			menu.visible = false  # Procurement takes the menu's place, the lobby's figure shows the look
 			garage.open(_wallet())
@@ -1185,7 +1179,7 @@ func _sheet(what: String) -> void:
 			var lap := {}
 			if phase == Phase.CARD and race != null and race.appeal:
 				lap = {"time": race.player().finish, "splits": race.player().splits.duplicate(), "goal": goal}
-			sheet.show_for(str(prefs.get("chair3d_name", "")), lap, alias(), duel)
+			sheet.show_for(str(prefs.get("chair3d_name", "")), lap, alias(), duel, not after_hours)
 
 
 ## Keep any lobby card that would be cut by the modal out of its backdrop.
@@ -1220,9 +1214,26 @@ func appeal_go(name: String, benchmark: Dictionary) -> void:
 
 ## Form 38A's rivals switch: the cup races Two challengers (sim `duel`) or the standard field.
 func set_duel(on: bool) -> void:
-	duel = on
-	prefs["chair3d_duel"] = on
-	remember.emit("chair3d_duel", on)
+	if phase == Phase.MENU and not after_hours:
+		duel = on
+		_remember_cup()
+
+
+func _remember_cup() -> void:
+	var choices := {"chair3d_level": cup_level, "chair3d_duel": duel}
+	prefs.merge(choices, true)
+	remember_all.emit(choices)
+	menu.queue_redraw()
+
+
+static func cup_board_key(level: String, with_duel: bool) -> String:
+	return "%s_%d" % [level, int(with_duel)]
+
+
+static func cup_record_keys(board_key: String) -> Array:
+	if board_key == "previous":
+		return ["chair_gp_lap_floor38_r2", "chair_gp_floor38_r2"]
+	return ["chair_gp_lap_floor38_f2_" + board_key, "chair_gp_floor38_f2_" + board_key]
 
 
 ## The kept "chair3d_" values as the floor may trust them (audit, #1692): each key checked by type and range,
@@ -1264,6 +1275,20 @@ static func clean_prefs(raw: Variant) -> Dictionary:
 		var ch := _int_in((setup as Dictionary).get("chair"), 6, 0)
 		out["chair3d_setup"] = {"id": _int_in((setup as Dictionary).get("id"), 10, DENIS),
 				"chair": ch if ch in owned else 0, "kits": kits, "owned": owned}
+	var level: Variant = d.get("chair3d_level")
+	out["chair3d_level"] = level if level is String and level in CupRules.LEVELS else CupRules.DEFAULT_LEVEL
+	var saved_wins: Variant = d.get("chair3d_wins_v2")
+	var saved_boards: Variant = d.get("chair3d_laps_v2")
+	var wins := {}
+	var boards := {}
+	for key: String in CupRules.LEVELS:
+		var count: Variant = saved_wins.get(key) if saved_wins is Dictionary else null
+		wins[key] = int(count) if _whole_between(count, 0, 2147483647) else 0
+		for with_duel: bool in [false, true]:
+			var board_key := cup_board_key(key, with_duel)
+			boards[board_key] = _clean_board(saved_boards.get(board_key) if saved_boards is Dictionary else null)
+	out["chair3d_wins_v2"] = wins
+	out["chair3d_laps_v2"] = boards
 	var laps_v: Variant = d.get("chair3d_laps")
 	if laps_v is Array:
 		var rows: Array = []
@@ -1272,7 +1297,7 @@ static func clean_prefs(raw: Variant) -> Dictionary:
 				continue
 			var nm: Variant = (row as Dictionary).get("name")
 			var lap: Variant = (row as Dictionary).get("lap")
-			if nm is String and (nm as String).length() in range(1, 41) and (lap is int or lap is float) and int(lap) >= 1000 and int(lap) <= 3600000:
+			if nm is String and (nm as String).length() in range(1, 41) and _whole_between(lap, 1000, 3600000):
 				rows.append({"name": nm, "lap": int(lap), "chair": _int_in((row as Dictionary).get("chair"), 6, 0)})
 		rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["lap"]) < int(b["lap"]))
 		out["chair3d_laps"] = rows.slice(0, BoardSheet.LIMIT)
@@ -1284,26 +1309,82 @@ static func _int_in(v: Variant, n: int, fallback: int) -> int:
 	return int(v) if (v is int or v is float) and int(v) >= 0 and int(v) < n else fallback
 
 
+static func _whole_between(value: Variant, lo: int, hi: int) -> bool:
+	return (value is int or value is float) and is_finite(value) \
+		and value >= lo and value <= hi and value == int(value)
+
+
+static func _clean_board(raw: Variant) -> Array:
+	var by_name := {}
+	if raw is Array:
+		for row: Variant in raw:
+			if not row is Dictionary:
+				continue
+			var name: Variant = row.get("name")
+			if not name is String or name.length() not in range(1, 41) or name.strip_edges().is_empty() \
+					or name.contains("\n") or name.contains("\r"):
+				continue
+			if not _whole_between(row.get("lap"), 1000, 3600000) or not _whole_between(row.get("chair"), 0, 5) \
+					or not _whole_between(row.get("driver"), 0, 9) or not _whole_between(row.get("kit"), 0, 3):
+				continue
+			if not by_name.has(name) or row.lap < by_name[name].lap:
+				by_name[name] = {"name": name, "lap": int(row.lap), "chair": int(row.chair),
+					"driver": int(row.driver), "kit": int(row.kit)}
+	return _top_rows(by_name.values())
+
+
+static func _top_rows(rows: Array) -> Array:
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a.name < b.name if a.lap == b.lap else a.lap < b.lap)
+	return rows.slice(0, BoardSheet.LIMIT)
+
+
 ## The name the Promotion List knows you by: the nickname (Form 38A) or the driver.
-func _my_name() -> String:
-	var n := str(prefs.get("chair3d_name", ""))
-	return n if n != "" else str(Words.employee(rider_id)["name"])
+func _my_name(driver := -1) -> String:
+	var name := str(prefs.get("chair3d_name", ""))
+	return name if not name.is_empty() else str(Words.employee(rider_id if driver < 0 else driver)["name"])
 
 
-## A finished cup's best lap onto the Promotion List (main.js `postLap`, `appeal.laps`): one row per name,
-## kept only when faster than that name's row, fastest first, the top 25.
-## Returns whether the list changed (the caller keeps it).
-func _post_lap(lap_ms: int, chair_no: int) -> bool:
-	var name := _my_name()
-	var rows: Array = (prefs.get("chair3d_laps", []) as Array).duplicate(true)
-	for row: Dictionary in rows:
-		if str(row.get("name", "")) == name and int(row.get("lap", 0)) <= lap_ms:
+func _finish_cup(me: Race.Rider, lap_ms: int) -> void:
+	var setup: Dictionary = race.cup_config
+	var board_key := cup_board_key(setup.level, setup.duel)
+	var boards: Dictionary = prefs["chair3d_laps_v2"]
+	var name := _my_name(me.id)
+	var previous := float(cup_bests.get(board_key, [INF, INF])[0])
+	for row: Dictionary in boards[board_key]:
+		if row.name == name:
+			previous = float(row.lap) / 1000.0
+			break
+	if is_finite(previous):
+		result["pb_delta_ms"] = lap_ms - roundi(previous * 1000.0)
+	var kept := {}
+	if _post_lap(board_key, {"name": name, "lap": lap_ms, "chair": me.chair, "driver": me.id, "kit": me.kit}):
+		kept["chair3d_laps_v2"] = prefs["chair3d_laps_v2"]
+	if me.rank == 1:
+		var wins: Dictionary = prefs["chair3d_wins_v2"].duplicate()
+		result["try_director"] = setup.level == CupRules.DEFAULT_LEVEL and wins[setup.level] == 0
+		wins[setup.level] = mini(wins[setup.level] + 1, 2147483647)
+		prefs["chair3d_wins_v2"] = wins
+		kept["chair3d_wins_v2"] = wins
+	result["keep"] = kept
+
+
+## Store a faster lap for the same name. Equal times retain the earlier setup.
+func _post_lap(board_key: String, entry: Dictionary) -> bool:
+	if not _whole_between(entry.lap, 1000, 3600000):
+		return false
+	var boards: Dictionary = prefs["chair3d_laps_v2"]
+	var previous: Array = boards[board_key]
+	for row: Dictionary in previous:
+		if row.name == entry.name and row.lap <= entry.lap:
 			return false
-	rows = rows.filter(func(row: Dictionary) -> bool: return str(row.get("name", "")) != name)
-	rows.append({"name": name, "lap": lap_ms, "chair": chair_no})
-	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["lap"]) < int(b["lap"]))
-	rows = rows.slice(0, BoardSheet.LIMIT)
-	prefs["chair3d_laps"] = rows
+	var rows := previous.filter(func(row: Dictionary) -> bool: return row.name != entry.name)
+	rows.append(entry)
+	rows = _top_rows(rows)
+	if rows == previous:
+		return false
+	prefs["chair3d_laps_v2"] = boards.duplicate()
+	prefs["chair3d_laps_v2"][board_key] = rows
 	return true
 
 
@@ -1388,6 +1469,8 @@ func sheet_closed() -> void:
 ## The touch HUD's edge buttons (item, recover, nitro) arrive here as presses.
 func press(what: String) -> void:
 	if phase == Phase.MENU:
+		if sheet_open():
+			return
 		if menu.art_failed:
 			if what == "leave":
 				leave()
@@ -1400,6 +1483,10 @@ func press(what: String) -> void:
 				menu.queue_redraw()
 			return
 		if (_launch_frames > 0 and what != "leave") or (_loading and what not in ["race", "trial", "leave"]):
+			return
+		if not after_hours and what in CupRules.LEVELS and what != cup_level:
+			cup_level = what
+			_remember_cup()
 			return
 		match what:
 			"race":

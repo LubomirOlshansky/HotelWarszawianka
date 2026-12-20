@@ -1,5 +1,15 @@
 {
  "words": {
+  "cup_intern": ["Stażysta", "Intern"],
+  "cup_specialist": ["Specjalista", "Specialist"],
+  "cup_director": ["Dyrektor", "Director"],
+  "cup_description_intern": ["Więcej miejsca na naukę", "More room to learn"],
+  "cup_description_specialist": ["Wyrównana stawka", "Balanced rivals"],
+  "cup_description_director": ["Szybsza jazda i wyprzedzanie", "Faster lines and passing"],
+  "cup_try_director": ["Spróbuj zagrać jako Dyrektor.", "Try Director."],
+  "cup_previous": ["Poprzednie puchary", "Previous Cups"],
+  "cup_previous_empty": ["Brak wyników z poprzednich pucharów.", "No Previous Cups results."],
+  "cup_board_bests": ["Okrążenie %s · Puchar %s", "Lap %s · Cup %s"],
   "lobby_memo": ["GOLDMEN SNACKS · MEMO HR", "GOLDMEN SNACKS · HR MEMO"],
   "floor_exit": ["Wyjdź", "Exit"],
   "station": ["Stacja", "Station"],

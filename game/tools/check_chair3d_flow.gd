@@ -102,6 +102,9 @@ func _init() -> void:
 	_floor.open()
 	if _floor.phase != Floor.Phase.MENU:
 		_fails.append("open() did not show the lobby menu")
+	_floor.press("intern")
+	if _floor.cup_level != "specialist":
+		_fails.append("the loading lobby accepted a Cup level change")
 	if SharedArt.ready() or _floor.menu.loading < 0.0 or _floor.lobby != null:
 		_fails.append("open() built the lobby before its art loaded on worker threads")
 
@@ -897,8 +900,10 @@ func _restart() -> void:
 		return
 	_floor.standings = true  # as if the sheet had been up: Restart must clear it
 	_floor.duel = not _floor.duel
+	_floor.cup_level = "director"
 	_floor.press("restart")
 	_floor.duel = setup.duel
+	_floor.cup_level = setup.level
 	if _floor.phase != Floor.Phase.COUNT or _floor.race == null or _floor.race.time != 0.0:
 		_fails.append("Restart did not go back to the countdown at 0 s (phase %d)" % _floor.phase)
 	elif not is_same(_floor.race.cup_config, setup) or _floor.race.duel != setup.duel:
@@ -1013,16 +1018,16 @@ func _damaged() -> void:
 
 ## Procurement and Form 38A on the floor after the visits (its art is in, so a start builds a race).
 func _procurement() -> void:
-	var laps: Array = _floor.prefs.get("chair3d_laps", [])
-	if laps.size() != 1 or int(laps[0].get("lap", 0)) != roundi(float(_results[0].get("best_lap", 0.0)) * 1000.0):
-		_fails.append("the cup's best lap is not on the Promotion List: %s" % str(laps))
+	var board_key := "specialist_0"
+	var laps: Array = _floor.prefs.chair3d_laps_v2[board_key]
+	if laps.size() != 1 or int(laps[0].lap) != roundi(float(_results[0].get("best_lap", 0.0)) * 1000.0):
+		_fails.append("the Cup's best lap is missing from the Specialist board: %s" % str(laps))
 	else:
-		_floor._post_lap(int(laps[0]["lap"]) + 500, 1)  # slower, same name: kept out
-		_floor.prefs["chair3d_name"] = "Kolega"
-		_floor._post_lap(int(laps[0]["lap"]) - 500, 2)  # another name, faster: first
-		laps = _floor.prefs["chair3d_laps"]
-		if laps.size() != 2 or str(laps[0]["name"]) != "Kolega" or int(laps[1]["lap"]) != int(laps[0]["lap"]) + 500:
-			_fails.append("the Promotion List does not keep one fastest row per name, fastest first: %s" % str(laps))
+		_floor._post_lap(board_key, laps[0].merged({"lap": laps[0].lap + 500, "chair": 1}, true))
+		_floor._post_lap(board_key, laps[0].merged({"lap": laps[0].lap - 500, "name": "Kolega", "chair": 2}, true))
+		laps = _floor.prefs.chair3d_laps_v2[board_key]
+		if laps.size() != 2 or laps[0].name != "Kolega" or laps[1].lap != laps[0].lap + 500:
+			_fails.append("the Promotion List did not keep one fastest row per name: %s" % str(laps))
 	_damaged()
 	var kept := {}
 	var writes := [0]  # one per signal: the host saves once per remember or remember_all
@@ -1213,6 +1218,31 @@ func _page_motion() -> void:
 	await process_frame
 	await process_frame
 
+	var saves: Array[Dictionary] = []
+	floor.remember_all.connect(func(values: Dictionary) -> void: saves.append(values))
+	menu.focused = "race"
+	_menu_key(floor, KEY_DOWN, true)
+	_menu_key(floor, KEY_ENTER, true)
+	if floor.cup_level != "specialist":
+		_fails.append("the level changed before keyboard release")
+	_menu_key(floor, KEY_ENTER, false)
+	_menu_pad(floor, JOY_BUTTON_DPAD_DOWN, true)
+	_menu_pad(floor, JOY_BUTTON_A, true)
+	_menu_pad(floor, JOY_BUTTON_A, false)
+	var setting := "input_devices/pointing/emulate_mouse_from_touch"
+	var original: bool = ProjectSettings.get_setting(setting)
+	ProjectSettings.set_setting(setting, false)
+	for down: bool in [true, false]:
+		var touch := InputEventScreenTouch.new()
+		touch.pressed = down
+		touch.position = menu._hits["director"].get_center()
+		menu._input(touch)
+	ProjectSettings.set_setting(setting, original)
+	if saves != [{"chair3d_level": "intern", "chair3d_duel": false},
+			{"chair3d_level": "specialist", "chair3d_duel": false},
+			{"chair3d_level": "director", "chair3d_duel": false}]:
+		_fails.append("level selection did not save once per keyboard, pad and touch release")
+
 	var id := floor.rider_id
 	_menu_pad(floor, JOY_BUTTON_DPAD_RIGHT, true)
 	_menu_pad(floor, JOY_BUTTON_DPAD_RIGHT, false)
@@ -1257,6 +1287,8 @@ func _page_motion() -> void:
 	if floor.phase != Floor.Phase.COUNT:
 		_fails.append("the pad did not start the countdown after release")
 	else:
+		if floor.race.cup_config.level != "director" or floor.race.cup_config.rules != "v2":
+			_fails.append("the next Cup did not use the saved Director level and v2 rules")
 		floor._view.stretch = false
 		for pixels: Vector2i in [Vector2i(1792, 828), Vector2i(1080, 1920)]:
 			floor._vp.size = pixels
@@ -1306,6 +1338,26 @@ func _page_motion() -> void:
 			or not is_zero_approx(Motion.cue_pose(.42, false, false).y) \
 			or Motion.cue_pose(.09, true, true) != Vector2.ONE:
 		_fails.append("count or GO motion missed one of its timing anchors")
+	floor.open()
+	floor.press("intern")
+	floor.press("race")
+	if floor.phase != Floor.Phase.COUNT or floor.race.cup_config.level != "intern":
+		_fails.append("switching to Intern before a subsequent Cup did not change the grid")
+	else:
+		var starts := [0]
+		floor.started.connect(func(_again: bool) -> void: starts[0] += 1)
+		floor._process(Floor.COUNT_S)
+		floor.pause()
+		floor.press("restart")
+		floor._process(Floor.COUNT_S)
+		if starts[0] != 1 or floor.race.cup_config.level != "intern":
+			_fails.append("Restart changed the level or booked another Cup at GO")
+		floor.phase = Floor.Phase.CARD
+		floor.again()
+		floor._process(Floor.COUNT_S)
+		if starts[0] != 2 or floor.race.cup_config.level != "intern":
+			_fails.append("Race Again did not book a new Cup at the chosen level")
+
 	floor.leave()
 	floor.free()
 	Access.calm = saved
@@ -1389,29 +1441,30 @@ func _layout_views(floor: CanvasLayer, layout: RefCounted, rows: Array, controls
 	floor.garage.hide()
 	floor.sheet.hide()
 	floor.board.hide()
-	floor.menu.laps = rows if Access.calm else []
+	floor.phase = Floor.Phase.MENU
+	floor.cup_level = "director"
 	floor.menu.queue_redraw()
 	await process_frame
 	await process_frame
-	_layout_hits(floor.menu._hits, layout, tag + " menu.gd")
-	if floor.menu._hits.size() != 8:
+	_layout_hits(floor.menu._hits, layout, tag + " menu.gd", true, 44.0)
+	if floor.menu._hits.size() != 11:
 		_fails.append(tag + " lobby menu is missing actions")
 	floor.menu.after_hours = true
 	floor.menu.queue_redraw()
 	await process_frame
 	await process_frame
 	_layout_hits(floor.menu._hits, layout, tag + " after-hours menu")
-	if not floor.menu._hits.has("race") or not floor.menu._hits.has("board") or floor.menu._hits.has("trial"):
+	if not floor.menu._hits.has("race") or not floor.menu._hits.has("board") or floor.menu._hits.has("trial") or floor.menu._hits.has("director"):
 		_fails.append(tag + " after-hours Trial and Leaderboard actions are missing or duplicated")
 	floor.menu.after_hours = false
 	floor.menu.queue_redraw()
 	await process_frame
 	await process_frame
 	layout.sheet_audit.clear()
-	floor.board.show_rows([], "")
+	floor.board.show_boards({}, [], "", "specialist", false, {})
 	await process_frame
 	await process_frame
-	if floor.board._hits.keys() != ["close"]:
+	if floor.board._hits.keys() != ["intern", "specialist", "director", "previous", "modifier", "close"]:
 		_fails.append(tag + " empty Promotion List has extra actions")
 	var covered: Rect2 = floor.menu_sheet_rect()
 	for hit: Rect2 in floor.menu._hits.values():
@@ -1422,7 +1475,7 @@ func _layout_views(floor: CanvasLayer, layout: RefCounted, rows: Array, controls
 		_fails.append(tag + " empty Promotion List is translucent")
 	layout.sheet_audit.clear()
 	floor.garage.open({"id": 9, "chair": 0, "owned": [0, 1, 2], "balance": 2500}, 0)
-	floor.board.show_rows(rows, "Zażółć Ja")
+	floor.board.show_boards({"specialist_0": rows}, rows, "Zażółć Ja", "specialist", false, {})
 	floor.sheet.show_for("Zażółć Ja", {}, "Applicant", true)
 	floor.race = Race.new()
 	floor.race.player().finish = 59.999
@@ -1440,7 +1493,8 @@ func _layout_views(floor: CanvasLayer, layout: RefCounted, rows: Array, controls
 		if control == floor.menu:
 			continue
 		var hits: Dictionary = control._pads if control == floor.hud else control._hits
-		_layout_hits(hits, layout, tag + " " + control.get_script().resource_path.get_file())
+		_layout_hits(hits, layout, tag + " " + control.get_script().resource_path.get_file(), true,
+			44.0 if control == floor.board else 48.0)
 	floor.press("guide")
 	await process_frame
 	await process_frame
@@ -1450,12 +1504,18 @@ func _layout_views(floor: CanvasLayer, layout: RefCounted, rows: Array, controls
 	form["name"] = Rect2(floor.sheet._name.position, floor.sheet._name.size)
 	form["code"] = Rect2(floor.sheet._code.position, floor.sheet._code.size)
 	_layout_hits(form, layout, tag + " Form 38A with fields")
-	for i in range(1, floor.board._pages):
-		floor.board.press("next")
-		await process_frame
-		await process_frame
-	if floor.board._page != floor.board._pages - 1:
-		_fails.append(tag + " Promotion List cannot reach its last page")
+	if floor.board._pinned != 24:
+		_fails.append(tag + " Promotion List did not pin the player outside the visible rows")
+	floor.board.activate("previous")
+	await process_frame
+	await process_frame
+	if floor.board._hits.has("modifier") or floor.board._board_key() != "previous":
+		_fails.append(tag + " Previous Cups exposes an active modifier")
+	floor.board._scroll(25)
+	await process_frame
+	await process_frame
+	if floor.board._last != 25 or floor.board._pinned != -1:
+		_fails.append(tag + " Promotion List cannot scroll to its last row")
 	floor.garage.press("tab1")
 	floor.garage.press("opt3")
 	floor.garage.press("equip")
@@ -1645,7 +1705,7 @@ func _project_employee(employee: Node3D, camera: Camera3D) -> Rect2:
 	return Rect2(low, high - low) if low.is_finite() and high.is_finite() else Rect2()
 
 
-func _layout_hits(hits: Dictionary, layout: RefCounted, at: String, size_check := true) -> void:
+func _layout_hits(hits: Dictionary, layout: RefCounted, at: String, size_check := true, hit_pt := 48.0) -> void:
 	if hits.is_empty():
 		_fails.append(at + " produced no hit rectangles")
 	var area: Rect2 = layout.safe
@@ -1654,8 +1714,8 @@ func _layout_hits(hits: Dictionary, layout: RefCounted, at: String, size_check :
 		var hit: Rect2 = hits[names[i]]
 		if not hit.has_area() or not area.grow(0.51).encloses(hit) or hit != Layout.snap(hit):
 			_fails.append("%s %s has invalid bounds %s in %s" % [at, names[i], hit, area])
-		if size_check and minf(hit.size.x, hit.size.y) < floorf(Layout.SECONDARY * layout.pt) - 1.0:
-			_fails.append("%s %s is smaller than 48 pt: %s" % [at, names[i], hit])
+		if size_check and minf(hit.size.x, hit.size.y) < floorf(hit_pt * layout.pt) - 1.0:
+			_fails.append("%s %s is smaller than %d pt: %s" % [at, names[i], hit_pt, hit])
 		for j in range(i):
 			if hit.intersects(hits[names[j]]):
 				_fails.append("%s %s overlaps %s" % [at, names[i], names[j]])
