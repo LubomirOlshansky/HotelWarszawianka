@@ -75,8 +75,7 @@ func _draw() -> void:
 	var sheet := g["sheet"]
 	var summary := g["summary"]
 	var pt := layout.pt
-	draw_rect(Rect2(Vector2.ZERO, size), UiKit.SCRIM)
-	layout.panel(self, sheet, UiKit.CARD, UiKit.R_SHEET, UiKit.EDGE, true)
+	layout.menu_sheet(self, sheet)
 	_hits.clear()
 	var heading := Rect2(summary.position.x, sheet.position.y + 10 * pt,
 		g["close"].position.x - summary.position.x - 8 * pt, 48 * pt)

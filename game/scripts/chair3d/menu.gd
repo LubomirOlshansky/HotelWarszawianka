@@ -1,16 +1,14 @@
 extends Control
-## Circle Back's lift lobby. The HR file starts a mode and the side card shows local records
-## and the current employee. Drawing and input use the same layout rectangles.
+## Circle Back's lift lobby. The HR file starts a mode, with separate cards for the record
+## and the employee. Drawing and input use the same layout rectangles.
 
 const Words := preload("res://scripts/chair3d/words.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Layout := preload("res://scripts/chair3d/layout.gd")
-const HOME_LIMIT := 5
 
 var view: Node
 var layout := Layout.new()
 var rider_id := 8
-var chair := 0
 var best_lap := INF
 var laps: Array = []
 var trial_best := INF
@@ -29,20 +27,33 @@ func _ready() -> void:
 func _draw() -> void:
 	layout.update(size)
 	var g := layout.menu()
+	var covered: Rect2 = view.menu_sheet_rect() if view != null else Rect2()
+	_hits.clear()
+	if not g["card"].intersects(covered):
+		_draw_file(g)
+	if not g["board_preview"].intersects(covered):
+		_draw_leaderboard(g["board_preview"])
+	if not g["picker"].intersects(covered):
+		_draw_picker(g)
+
+
+func _draw_file(g: Dictionary[String, Rect2]) -> void:
 	var card := g["card"]
 	var pt := layout.pt
 	var x := card.position.x + Layout.PAD * pt
 	var y := card.position.y
 	var w := card.size.x - 2 * Layout.PAD * pt
+	var space := clampf(((g["race"].position.y - y) / pt - 101.0) / 55.0, 0.0, 1.0)
 	layout.panel(self, card, UiKit.CARD, UiKit.R_SHEET, UiKit.EDGE, true)
-	layout.label(self, Rect2(x, y + 12 * pt, w, 21 * pt), Words.w("goldmen_snacks").to_upper(), UiKit.T_LABEL, UiKit.SUB)
+	layout.label(self, Rect2(x, y + lerpf(3, 12, space) * pt, w, lerpf(15, 21, space) * pt),
+		Words.w("goldmen_snacks").to_upper(), UiKit.T_LABEL, UiKit.SUB)
 	for i in 2:
 		var word := Words.w("wordmark_circle" if i == 0 else "wordmark_back")
-		layout.label(self, Rect2(x, y + (29 + 45 * i) * pt, w, 53 * pt), word, UiKit.T_WORDMARK,
+		var top := lerpf(18 + 34 * i, 29 + 45 * i, space)
+		layout.label(self, Rect2(x, y + top * pt, w, lerpf(34, 53, space) * pt), word, UiKit.T_WORDMARK,
 			UiKit.INK, HORIZONTAL_ALIGNMENT_LEFT, 1, 700, true)
-	layout.label(self, Rect2(x, y + 124 * pt, w, 28 * pt), Words.w("one_promotion_eight_applicants"),
-		UiKit.T_LABEL, UiKit.SUB, HORIZONTAL_ALIGNMENT_LEFT, 2)
-	_hits.clear()
+	layout.label(self, Rect2(x, y + lerpf(86, 124, space) * pt, w, lerpf(15, 28, space) * pt),
+		Words.w("one_promotion_eight_applicants"), UiKit.T_LABEL, UiKit.SUB, HORIZONTAL_ALIGNMENT_LEFT, 1)
 	var enabled := loading < 0.0
 	if enabled:
 		layout.button(self, g["race"], Words.w("time_trial" if after_hours else "race"), true)
@@ -63,48 +74,40 @@ func _draw() -> void:
 		layout.button(self, g[action], words, false, enabled)
 		if enabled:
 			_hits[action] = g[action]
-	_draw_side(g)
+	layout.label(self, g["leave"], Words.w("lift_down"), UiKit.T_BODY, UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER)
+	_hits["leave"] = g["leave"]
 
 
-func _draw_side(g: Dictionary[String, Rect2]) -> void:
-	var side := g["side"]
+func _draw_leaderboard(card: Rect2) -> void:
 	var pt := layout.pt
-	var x := side.position.x + Layout.PAD * pt
-	var y := side.position.y
-	var w := side.size.x - 2 * Layout.PAD * pt
-	layout.panel(self, side)
-	layout.label(self, Rect2(x, y + 8 * pt, w, 30 * pt), Words.w("leaderboard"), UiKit.T_SCREEN)
-	layout.label(self, Rect2(x, y + 37 * pt, w, 19 * pt), Words.w("fastest_lap_on_this_phone"),
-		UiKit.T_LABEL, UiKit.SUB)
+	var x := card.position.x + Layout.PAD * pt
+	var y := card.position.y
+	var w := card.size.x - 2 * Layout.PAD * pt
+	layout.panel(self, card)
+	layout.label(self, Rect2(x, y + 6 * pt, w, 26 * pt), Words.w("leaderboard"), UiKit.T_SCREEN)
+	var lap := best_lap if laps.is_empty() else float(laps[0]["lap"]) / 1000.0
+	var record := Words.w("set_the_first_lap_record") if is_inf(lap) else _clock(lap)
+	layout.label(self, Rect2(x, y + 32 * pt, w, 18 * pt), record, UiKit.T_LABEL,
+		UiKit.SUB, HORIZONTAL_ALIGNMENT_LEFT, 1, 500, false, 0, true)
 	if loading < 0.0:
-		_hits["board_preview"] = g["board_preview"]
-	var shown := mini(laps.size(), HOME_LIMIT)
-	if shown == 0:
-		layout.label(self, Rect2(x, y + 63 * pt, w, 46 * pt),
-			Words.w("set_the_first_lap_record") if is_inf(best_lap) else _clock(best_lap),
-			UiKit.T_META, UiKit.SUB, HORIZONTAL_ALIGNMENT_LEFT, 2, 500)
-	for i in shown:
-		var row: Dictionary = laps[i]
-		var line := Rect2(x, y + (62 + i * 25) * pt, w, 24 * pt)
-		layout.label(self, Rect2(line.position, Vector2(w - 94 * pt, line.size.y)),
-			"%d. %s" % [i + 1, str(row.get("name", ""))], UiKit.T_META, UiKit.INK, HORIZONTAL_ALIGNMENT_LEFT, 1, 500)
-		layout.label(self, line, _clock(float(row.get("lap", 0)) / 1000.0), UiKit.T_META,
-			UiKit.INK, HORIZONTAL_ALIGNMENT_RIGHT)
+		_hits["board_preview"] = card
+
+
+func _draw_picker(g: Dictionary[String, Rect2]) -> void:
+	var pt := layout.pt
+	layout.panel(self, g["picker"])
 	var employee := Words.employee(rider_id)
 	var tag := Rect2(g["prev"].end.x + 4 * pt, g["prev"].position.y,
-		g["next"].position.x - g["prev"].end.x - 8 * pt, g["prev"].size.y)
-	layout.label(self, tag, str(employee["name"]), UiKit.T_META, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, 2)
+		g["next"].position.x - g["prev"].end.x - 8 * pt, 24 * pt)
+	layout.label(self, tag, str(employee["name"]), UiKit.T_META, UiKit.INK,
+		HORIZONTAL_ALIGNMENT_CENTER, 1, 600, false, 0, true)
 	draw_rect(Layout.snap(Rect2(tag.get_center().x - 10 * pt, tag.end.y, 20 * pt, 3 * pt)), Color(employee["colour"]))
 	var role := Words.list("roles")[clampi(rider_id, 0, 9)]
-	var seat := Words.list("chairs")[clampi(chair, 0, 5)]
-	layout.label(self, Rect2(x, tag.end.y + 3 * pt, w, 20 * pt), role + " · " + seat,
-		UiKit.T_LABEL, UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER)
+	layout.label(self, Rect2(tag.position.x, tag.end.y + 3 * pt, tag.size.x, 20 * pt), role,
+		UiKit.T_LABEL, UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER, 1, 600, false, 0, true)
 	for key: String in ["prev", "next"]:
 		layout.button(self, g[key], "‹" if key == "prev" else "›")
 		_hits[key] = g[key]
-	## Draw Leave above the side card's fill.
-	layout.button(self, g["leave"], Words.w("lift_down"))
-	_hits["leave"] = g["leave"]
 
 
 static func _clock(t: float) -> String:

@@ -166,7 +166,7 @@ func _draw() -> void:
 	var title_end: Rect2 = g["people"] if tab == 0 else g["close"]
 
 	_hits.clear()
-	layout.panel(self, sheet, UiKit.CARD, UiKit.R_SHEET, UiKit.EDGE, true)
+	layout.menu_sheet(self, sheet)
 	layout.label(self, Rect2(x, y + 8 * pt, title_end.position.x - x - 8 * pt, 34 * pt),
 		Words.w("equipment_allocation"), UiKit.T_SCREEN, UiKit.INK, HORIZONTAL_ALIGNMENT_LEFT, 2)
 	if tab == 0:

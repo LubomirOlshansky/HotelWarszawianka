@@ -19,7 +19,7 @@ extends SceneTree
 ## - Procurement (garage.gd): a locked chair is bought only after CONFIRM and only with enough credits, the
 ##   balance and the owned chairs are kept, the measured ratings table is whole; the test drive races the look
 ##   and ends back in Procurement; Form 38A turns a colleague's code into the Appeal's benchmark.
-## Usage: godot --headless --path game --fixed-fps 60 --script res://tools/check_chair3d_flow.gd -- --nosave
+## Usage: godot --headless --path game --fixed-fps 60 --quit-after 30000 --script res://tools/check_chair3d_flow.gd -- --nosave
 
 const Floor := preload("res://scripts/chair3d/floor.gd")
 const ChairRace := preload("res://scripts/chair_race.gd")
@@ -522,6 +522,9 @@ func _layout_matrix() -> void:
 	root.add_child(floor)
 	floor._build()
 	floor.set_process(false)
+	floor._view.stretch = false
+	if SharedArt.ready():
+		floor._show_lobby()
 	var controls: Array[Control] = [floor.menu, floor.garage, floor.board, floor.sheet, floor.hud]
 	var layout: RefCounted = floor.menu.layout
 	layout.audit_text = true
@@ -540,10 +543,8 @@ func _layout_matrix() -> void:
 	var rows: Array = []
 	for i in 25:
 		rows.append({"name": "Zażółć Ja" if i == 24 else "Ł Ż ź ą ę %d" % i, "lap": 59999 + i, "chair": i % 6})
-	floor.menu.laps = rows
 	floor.menu.trial_best = 59.999
 	floor.menu.rider_id = 9
-	floor.menu.chair = 5
 	floor.promo_t = 3.0
 	floor.device = "touch"
 	var cases := 0
@@ -560,6 +561,9 @@ func _layout_matrix() -> void:
 			control.position = Vector2.ZERO
 			control.size = pixels
 			control.show()
+		layout.update(pixels, measured)
+		if floor.lobby != null:
+			_layout_lobby(floor, layout, fixture)
 		for lang: String in ["pl", "en"]:
 			Lang.set_code(lang)
 			for scale: float in [1.0, Access.LARGE_TEXT]:
@@ -586,6 +590,30 @@ func _layout_matrix() -> void:
 
 
 func _layout_views(floor: CanvasLayer, layout: RefCounted, rows: Array, controls: Array[Control], tag: String) -> void:
+	floor.garage.hide()
+	floor.sheet.hide()
+	floor.board.hide()
+	floor.menu.laps = rows if Access.calm else []
+	floor.menu.queue_redraw()
+	await process_frame
+	await process_frame
+	_layout_hits(floor.menu._hits, layout, tag + " menu.gd")
+	if floor.menu._hits.size() != 9:
+		_fails.append(tag + " lobby menu is missing actions")
+	layout.sheet_audit.clear()
+	floor.board.show_rows([], "")
+	await process_frame
+	await process_frame
+	if floor.board._hits.keys() != ["close"]:
+		_fails.append(tag + " empty Promotion List has extra actions")
+	var covered: Rect2 = floor.menu_sheet_rect()
+	for hit: Rect2 in floor.menu._hits.values():
+		if hit.intersects(covered):
+			_fails.append(tag + " Promotion List cuts across a visible lobby action")
+	var empty_fill: Color = layout.sheet_audit.get(floor.board, Color.TRANSPARENT)
+	if empty_fill.a != 1.0:
+		_fails.append(tag + " empty Promotion List is translucent")
+	layout.sheet_audit.clear()
 	floor.garage.open({"id": 9, "chair": 0, "owned": [0, 1, 2], "balance": 2500}, 0)
 	floor.board.show_rows(rows, "Zażółć Ja")
 	floor.sheet.show_for("Zażółć Ja", {}, "Applicant", true)
@@ -597,7 +625,13 @@ func _layout_views(floor: CanvasLayer, layout: RefCounted, rows: Array, controls
 		control.queue_redraw()
 	await process_frame
 	await process_frame
+	for sheet: Control in [floor.garage, floor.board, floor.sheet]:
+		var fill: Color = layout.sheet_audit.get(sheet, Color.TRANSPARENT)
+		if fill.a != 1.0:
+			_fails.append(tag + " " + sheet.get_script().resource_path.get_file() + " sheet is translucent")
 	for control: Control in controls:
+		if control == floor.menu:
+			continue
 		var hits: Dictionary = control._pads if control == floor.hud else control._hits
 		_layout_hits(hits, layout, tag + " " + control.get_script().resource_path.get_file())
 	var form: Dictionary = floor.sheet._hits.duplicate()
@@ -673,6 +707,48 @@ func _layout_views(floor: CanvasLayer, layout: RefCounted, rows: Array, controls
 	await process_frame
 	await process_frame
 	_layout_hits(floor.hud._pads, layout, tag + " Appeal review")
+
+
+func _layout_lobby(floor: CanvasLayer, layout: RefCounted, fixture: String) -> void:
+	floor._vp.size = Vector2i(layout.viewport)
+	var cards: Dictionary = layout.menu()
+	var names := ["card", "board_preview", "picker"]
+	for i in names.size():
+		var card: Rect2 = cards[names[i]]
+		if not layout.safe.encloses(card):
+			_fails.append("%s lobby %s is outside the safe area" % [fixture, names[i]])
+		for j in range(i):
+			if card.intersects(cards[names[j]]):
+				_fails.append("%s lobby %s overlaps %s" % [fixture, names[i], names[j]])
+	var lobby: Node3D = floor.lobby
+	for id in 10:
+		for chair in 6:
+			lobby.seat(id, chair)
+			for time: float in [0.0, 0.5, 2.0, 5.0, 9.0]:
+				lobby.t = time
+				floor._menu_step(0.0)
+				var employee := _project_employee(lobby._me, lobby.camera)
+				if not employee.has_area():
+					_fails.append("%s lobby employee %d has no projected bounds" % [fixture, id])
+					continue
+				for key: String in names:
+					if employee.intersects(cards[key]):
+						_fails.append("%s lobby %s %s overlaps employee %d on chair %d %s at %.1f s" %
+							[fixture, key, cards[key], id, chair, employee, time])
+
+
+func _project_employee(employee: Node3D, camera: Camera3D) -> Rect2:
+	var low := Vector2(INF, INF)
+	var high := -low
+	for mesh: MeshInstance3D in employee.find_children("*", "MeshInstance3D", true, false):
+		if mesh.mesh == null or not mesh.is_visible_in_tree():
+			continue
+		var bounds := mesh.get_aabb()
+		for i in 8:
+			var point := camera.unproject_position(mesh.global_transform * bounds.get_endpoint(i))
+			low = low.min(point)
+			high = high.max(point)
+	return Rect2(low, high - low) if low.is_finite() and high.is_finite() else Rect2()
 
 
 func _layout_hits(hits: Dictionary, layout: RefCounted, at: String, size_check := true, legacy := false) -> void:

@@ -38,15 +38,15 @@ func _draw() -> void:
 	var x := sheet.position.x + Layout.PAD * pt
 	var y := sheet.position.y
 	var w := sheet.size.x - 2 * Layout.PAD * pt
-	draw_rect(Rect2(Vector2.ZERO, size), UiKit.SCRIM)
-	layout.panel(self, sheet, UiKit.CARD, UiKit.R_SHEET, UiKit.EDGE, true)
+	layout.menu_sheet(self, sheet)
 	layout.label(self, Rect2(x, y + 8 * pt, w, 33 * pt), Words.w("top_25_fastest_laps"), UiKit.T_SCREEN)
 	layout.label(self, Rect2(x, y + 42 * pt, w, 21 * pt), Words.w("this_device_only"), UiKit.T_LABEL, UiKit.SUB)
 	_hits.clear()
 	_hits["close"] = g["close"]
 	layout.button(self, g["close"], Words.w("back"), true)
 	if rows.is_empty():
-		layout.label(self, g["rows"], Words.w("finish_a_cup_first"), UiKit.T_META, UiKit.SUB)
+		layout.label(self, g["rows"], Words.w("finish_a_cup_first"), UiKit.T_META,
+			UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER, 1, 600, false, 0, true)
 		return
 	var area := g["rows"]
 	var cols := 2 if area.size.x >= 540 * pt else 1

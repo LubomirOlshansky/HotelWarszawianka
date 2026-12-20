@@ -107,7 +107,7 @@ func seat(id: int, chair_no: int) -> void:
 
 
 ## Advances the room by `dt`: colleagues sway, the player's employee turns, the camera breathes.
-func step(dt: float, aspect: float, reduced := false) -> void:
+func step(dt: float, aspect: float, reduced := false, picker_top := 1.0) -> void:
 	t += dt
 	if _me == null:
 		seat(rider_id, chair)
@@ -134,11 +134,14 @@ func step(dt: float, aspect: float, reduced := false) -> void:
 	# lift.js: fov 41, from (0, 1.04, 3.84) at (0, .83, 0), the view shifted so the employee stands right of
 	# the HR file (setViewOffset by -14.3 % of the width and 1.6 % of the height).
 	camera.position = Vector3(0.0, 1.04, 3.84 + (0.0 if reduced else .09 * cos(.64 * t)) - opening * 1.25)
-	camera.look_at(Vector3(0.0, .83, 0.0), Vector3.UP)
 	var size := 2.0 * NEAR * tan(deg_to_rad(FOV) * .5)
 	camera.size = size
 	camera.frustum_offset = Vector2(-.143 * size * aspect, .016 * size)
 	if aspect < 1.0:  # portrait (a vertical reel's promotion): further back, the employee high in the frame
 		camera.position.z += .9
-		camera.look_at(Vector3(0.0, .83, 0.0), Vector3.UP)
 		camera.frustum_offset = Vector2(0.0, -.27 * size)
+	elif picker_top < 1.0:
+		# Keep the full chair above the picker while the employee turns.
+		camera.position.z += .35
+		camera.frustum_offset.y -= maxf(0.0, .89 - picker_top) * size
+	camera.look_at(Vector3(0.0, .83, 0.0), Vector3.UP)

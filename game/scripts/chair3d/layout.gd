@@ -27,6 +27,7 @@ var race_hits: Dictionary[String, Rect2] = {}
 ## When set by the headless flow check, collect bounds violations from actual draw calls.
 var text_audit: Array[String] = []
 var audit_text := false
+var sheet_audit: Dictionary[CanvasItem, Color] = {}
 
 var _language := ""
 var _text_cache: Dictionary = {}
@@ -97,34 +98,37 @@ func _place_race_hits() -> void:
 		race_hits[key] = snap(Rect2(r.position * k, r.size * k))
 
 
-## Two lobby cards leave a gap for the lobby camera. On a narrow viewport the side card
-## moves below the main card.
+## The employee has the right of the lobby, or the upper part of the portrait reel.
 func menu() -> Dictionary[String, Rect2]:
 	var key := "menu"
 	if _geometry.has(key):
 		return _geometry[key]
-	var stacked := points.x < 630.0
-	var w := minf(334.0, points.x - 2.0 * MARGIN)
-	var side := minf(278.0, points.x - 2.0 * MARGIN)
+	var portrait := viewport.x < viewport.y
+	var w := minf(clampf(points.x * .42, 296.0, 334.0), points.x - 2.0 * MARGIN)
+	var h := minf(378.0, points.y - 2.0 * MARGIN)
+	var picker_w := minf(264.0, points.x - 2.0 * MARGIN)
+	var picker_y := points.y - MARGIN - 56.0
 	var x := MARGIN
-	var y := MARGIN
-	var bx := x if stacked else points.x - MARGIN - side
-	var by := y + 330.0 if stacked else y
+	var y := picker_y - MARGIN - h if portrait else MARGIN
+	var employee_x := (viewport.x * (.5 if portrait else .643) - safe.position.x) / pt
+	var picker_left := MARGIN if portrait else x + w + MARGIN
+	var picker_x := clampf(employee_x - .5 * picker_w, picker_left, points.x - MARGIN - picker_w)
+	var preview_w := minf(240.0, points.x - 2.0 * MARGIN)
 	var cell := (w - 2.0 * PAD - MARGIN) * .5
 	var sx := x + PAD
-	var row := y + 156.0
+	var row := y + h - 222.0
 	var g: Dictionary[String, Rect2] = {
-		"card": rect(x, y, w, 320),
+		"card": rect(x, y, w, h),
 		"race": rect(sx, row, w - 2.0 * PAD, PRIMARY),
 		"trial": rect(sx, row + 58, cell, SECONDARY),
 		"appeal": rect(sx + cell + MARGIN, row + 58, cell, SECONDARY),
 		"garage": rect(sx, row + 112, cell, SECONDARY),
 		"board": rect(sx + cell + MARGIN, row + 112, cell, SECONDARY),
-		"side": rect(bx, by, side, 320),
-		"board_preview": rect(bx + PAD, by + 8, side - 2.0 * PAD, 178),
-		"prev": rect(bx + PAD, by + 188, SECONDARY, SECONDARY),
-		"next": rect(bx + side - PAD - SECONDARY, by + 188, SECONDARY, SECONDARY),
-		"leave": rect(bx + PAD, by + 260, side - 2.0 * PAD, SECONDARY),
+		"board_preview": rect(points.x - MARGIN - preview_w, MARGIN, preview_w, 56),
+		"picker": rect(picker_x, picker_y, picker_w, 56),
+		"prev": rect(picker_x + 4, picker_y + 4, SECONDARY, SECONDARY),
+		"next": rect(picker_x + picker_w - 4 - SECONDARY, picker_y + 4, SECONDARY, SECONDARY),
+		"leave": rect(sx, row + 166, w - 2.0 * PAD, SECONDARY),
 	}
 	_geometry[key] = g
 	return g
@@ -360,6 +364,13 @@ func panel(ci: CanvasItem, r: Rect2, fill := UiKit.CARD, radius := UiKit.R_CARD,
 		var rail_r := UiKit.rail_rect(r.size, pt, radius)
 		rail_r.position += r.position
 		UiKit.draw_rail(ci, snap(rail_r))
+
+
+func menu_sheet(ci: Control, r: Rect2) -> void:
+	ci.draw_rect(Rect2(Vector2.ZERO, ci.size), Color(0, 0, 0, .55))
+	panel(ci, r, UiKit.CARD_SOLID, UiKit.R_SHEET, UiKit.EDGE, true)
+	if audit_text:
+		sheet_audit[ci] = _boxes[[UiKit.CARD_SOLID, UiKit.R_SHEET, UiKit.EDGE]].bg_color
 
 
 func button(ci: CanvasItem, r: Rect2, title: String, primary := false,

@@ -221,6 +221,8 @@ func _build() -> void:
 	_root.add_child(sheet)
 	_root.add_child(garage)
 	_root.add_child(board)
+	sheet.visibility_changed.connect(menu.queue_redraw)
+	board.visibility_changed.connect(menu.queue_redraw)
 
 
 ## Starts loading the art while the lift panel offers floor 38 (chair_race.gd), so the lobby is usually
@@ -251,7 +253,6 @@ func open() -> void:
 	if not _loading:
 		_show_lobby()
 	menu.rider_id = rider_id
-	menu.chair = chair
 	menu.best_lap = best_lap
 	menu.laps = prefs.get("chair3d_laps", [])
 	menu.trial_best = ghost_t
@@ -595,8 +596,10 @@ func _menu_step(dt: float) -> void:
 	if auto != "" and _menu_frames <= 5:
 		print("chairs3d: menu frame %d" % _menu_frames)  # a test pilot's heartbeat (a phone that hangs stops here)
 	if lobby != null and not "anim" in off:
+		menu.layout.update(menu.size)
+		var picker: Rect2 = menu.layout.menu()["picker"]
 		var aspect := _vp.size.x / maxf(1.0, float(_vp.size.y))
-		lobby.step(dt, aspect)
+		lobby.step(dt, aspect, false, picker.position.y / maxf(1.0, menu.size.y))
 	if auto != "" and _menu_t >= AUTO_MENU_S:
 		if _raced and _auto_done >= auto_runs:
 			leave()
@@ -913,6 +916,15 @@ func _sheet(what: String) -> void:
 			sheet.show_for(str(prefs.get("chair3d_name", "")), lap, alias(), duel)
 
 
+## Keep any lobby card that would be cut by the modal out of its backdrop.
+func menu_sheet_rect() -> Rect2:
+	if board.visible:
+		return menu.layout.board()["sheet"]
+	if sheet.visible:
+		return menu.layout.appeal(false)["sheet"]
+	return Rect2()
+
+
 ## The office alias an empty nickname rides under (nickname.js `officeAlias`), fixed per save.
 func alias() -> String:
 	if not prefs.has("chair3d_alias"):
@@ -1070,7 +1082,6 @@ func equip(id: int, chair_no: int, kit_no: int, cost: int) -> void:
 		lobby.seat(rider_id, chair)
 	if menu != null:
 		menu.rider_id = rider_id
-		menu.chair = chair
 		menu.queue_redraw()
 
 
