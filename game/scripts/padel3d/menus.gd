@@ -11,7 +11,7 @@
 ## through Godot's focus (focus ring, ui_accept, ui_cancel). A panel's body scrolls inside a clip;
 ## the header (title, close) stays. Nothing runs per frame while idle: panels open with a 0.18 s
 ## fade and rise (a Tween), the court behind is blurred by a screen-texture shader while a panel is
-## open (a dark veil at quality 0).
+## open (a dark veil on Low and Medium).
 extends Control
 
 ## A choice the player made. `what` is &"start" {mode, level, venue}, &"venue" {venue}, &"leave",
@@ -584,7 +584,7 @@ func _build(fade: bool) -> void:
 
 
 func _setup_veil() -> void:
-	if _quality <= 0:
+	if _quality <= 1:
 		_veil.material = null
 		_veil.color = Color(0.02, 0.05, 0.08, 0.64)
 		return

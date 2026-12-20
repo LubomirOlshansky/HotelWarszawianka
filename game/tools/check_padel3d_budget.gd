@@ -6,26 +6,28 @@ extends SceneTree
 const Door := preload("res://scripts/padel_door.gd")
 const Art := preload("res://scripts/threaded_art.gd")
 const Metrics := preload("res://scripts/padel3d/metrics.gd")
+const Crowd := preload("res://scripts/padel3d/crowd.gd")
 
-# Columns correspond to COUNTS. The original round 3a measurements are ceilings.
+# Columns correspond to COUNTS. The side variants reuse the same four scene
+# instances, and the side geometry in play covers both walls.
 const BASELINE := {
 	"deska": [
-		[40, 156107, 32, 146439, 13, 123017, 32, 3, 11, 1653760],
-		[41, 183589, 33, 173921, 14, 149189, 32, 3, 11, 1653760],
-		[41, 183589, 33, 173921, 14, 149189, 32, 3, 11, 1653760],
-		[41, 183589, 33, 173921, 14, 149189, 32, 3, 11, 1653760],
-		[41, 183589, 33, 173921, 14, 149189, 32, 3, 11, 1653760],
+		[40, 149737, 32, 140069, 13, 120723, 32, 0, 9, 1522688],
+		[41, 173075, 33, 163407, 14, 143147, 32, 0, 9, 1522688],
+		[41, 173351, 33, 163683, 14, 143091, 32, 0, 9, 1522688],
+		[41, 173351, 33, 163683, 14, 143091, 32, 0, 9, 1522688],
+		[41, 173351, 33, 163683, 14, 143091, 32, 0, 9, 1522688],
 	],
 	"palety": [
-		[44, 157403, 36, 147735, 10, 90329, 33, 7, 12, 1851392],
-		[45, 196325, 37, 186657, 10, 91097, 33, 7, 12, 1851392],
-		[45, 238125, 37, 228457, 10, 91097, 33, 7, 12, 1851392],
-		[45, 238125, 37, 228457, 10, 91097, 33, 7, 12, 1851392],
-		[45, 238125, 37, 228457, 10, 91097, 33, 7, 12, 1851392],
+		[45, 147483, 37, 137815, 10, 90329, 33, 0, 12, 1851392],
+		[45, 183631, 37, 173963, 10, 91097, 33, 0, 12, 1851392],
+		[45, 211961, 37, 202293, 10, 91097, 33, 0, 12, 1851392],
+		[45, 211961, 37, 202293, 10, 91097, 33, 0, 12, 1851392],
+		[45, 211961, 37, 202293, 10, 91097, 33, 0, 12, 1851392],
 	],
 }
-# The two side assemblies replace one shared batch of frame, glass, wire and boards.
-const SIDE_SPLIT := {"surfaces": 4, "visible_surfaces": 4, "casters": 1, "materials": 1}
+const STATIC_SIGNS := {"deska": 3, "palety": 7}
+const FAR_FOLIAGE_HIGH := 16297 # At least 20% below the 3a 20,372 triangle batch.
 const COUNTS := ["surfaces", "triangles", "visible_surfaces", "visible_triangles",
 	"casters", "caster_triangles", "materials", "sign_viewports", "textures", "texture_texels"]
 
@@ -164,6 +166,8 @@ func _check(view: SubViewport, venue: String, tier: int) -> void:
 	for count: String in COUNTS:
 		_counts[count] = 0
 	_counts.static_signs = 0
+	_counts.crowd_triangles = 0
+	_counts.far_foliage_triangles = 0
 	_walk(view)
 	_counts.materials = _materials.size()
 	_counts.textures = _textures.size()
@@ -173,14 +177,20 @@ func _check(view: SubViewport, venue: String, tier: int) -> void:
 	print("padel3d budget: %s/%d %s" % [venue, tier, actual])
 	var baseline: Array = BASELINE[venue][tier]
 	for i in COUNTS.size():
-		var ceiling: int = baseline[i] + SIDE_SPLIT.get(COUNTS[i], 0)
+		var ceiling: int = baseline[i]
 		if actual[i] > ceiling:
 			_fail("%s/%d %s %d > %d" % [venue, tier, COUNTS[i], actual[i], ceiling])
 	if _counts.surfaces == 0 or _counts.visible_triangles == 0:
 		_fail("%s/%d has no scene geometry" % [venue, tier])
 	if venue == "deska" and not _leaf_checked:
 		_fail("DESKA has no leaf texture")
-	if _counts.sign_viewports > 0 or _counts.static_signs < baseline[COUNTS.find("sign_viewports")]:
+	if venue == "palety":
+		print("padel3d budget: PALETY/%d crowd triangles %d" % [tier, _counts.crowd_triangles])
+		if tier >= 2 and (_counts.crowd_triangles < 85000 or _counts.crowd_triangles > 95000):
+			_fail("PALETY High crowd is outside 85,000–95,000 triangles")
+	if venue == "deska" and tier >= 2 and (_counts.far_foliage_triangles <= 0 or _counts.far_foliage_triangles > FAR_FOLIAGE_HIGH):
+		_fail("DESKA High far foliage must use at most %d triangles" % FAR_FOLIAGE_HIGH)
+	if _counts.sign_viewports > 0 or _counts.static_signs < STATIC_SIGNS[venue]:
 		_fail("%s/%d did not put all fixed signs in static textures" % [venue, tier])
 
 
@@ -230,6 +240,10 @@ func _mesh(node: GeometryInstance3D, mesh: Mesh, instances: int, visible_instanc
 	_material(node.material_overlay)
 	_counts.surfaces += surfaces
 	_counts.triangles += triangles * instances
+	if node.get_parent() is Crowd:
+		_counts.crowd_triangles += triangles * instances
+	if node.name == &"FarFoliage":
+		_counts.far_foliage_triangles += triangles * instances
 	if visible:
 		if node.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
 			_counts.visible_surfaces += surfaces

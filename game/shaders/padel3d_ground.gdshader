@@ -22,7 +22,9 @@ void fragment() {
 	vec3 n1 = texture(noise, p * 0.04).rgb;
 	vec3 n2 = texture(noise, p * 0.37).rgb;
 	vec3 n3 = texture(noise, p * 1.9).rgb;
-	vec3 col = mix(vec3(0.04, 0.07, 0.012), vec3(0.09, 0.14, 0.025), n1.g) * (0.7 + 0.6 * n3.r) * (0.86 + 0.14 * sin(p.y * 2.2) * sin(p.x * 0.35 + 1.0));
+	vec3 col = mix(vec3(0.04, 0.07, 0.012), vec3(0.09, 0.14, 0.025), n1.g) * (0.7 + 0.6 * n3.r);
+	float mowing = sin(dot(p, vec2(0.35, 1.15)) + (n1.g - 0.5) * 0.4);
+	col *= 1.0 + 0.05 * (2.0 * n1.b - 1.0) + 0.04 * mowing;
 	col = mix(col, vec3(0.15, 0.12, 0.035), smoothstep(0.62, 0.9, n1.r) * 0.2);
 	float path = (1.0 - smoothstep(0.5, 0.6, abs(p.y + 20.4))) * (1.0 - smoothstep(30.0, 32.0, abs(p.x)));
 	col = mix(col, vec3(0.36, 0.28, 0.19) * (0.85 + 0.3 * n3.g), path);

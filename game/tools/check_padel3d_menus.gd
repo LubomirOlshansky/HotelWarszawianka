@@ -56,6 +56,12 @@ func _run() -> void:
 				_check_screen(sc, sf, tag)
 	_check_story_and_fixed()
 	_check_back()
+	m.setup({"quality": 1})
+	_open(&"pause")
+	var veil := m.get("_veil") as ColorRect
+	if not veil.visible or veil.material != null:
+		_bad("Medium pause should use the tint veil")
+	m.setup({"quality": 2})
 	_check_reading_size()
 	await _check_scaled_text()
 	if problems == 0:

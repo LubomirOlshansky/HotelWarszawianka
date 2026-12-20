@@ -713,7 +713,8 @@ func _start_replay(take: Replay.Take, back: StringName) -> void:
 func _end_replay() -> void:
 	_shown_phase = &""
 	for i in 4:
-		_athletes[i].put(_athletes[i].place, _side(i))
+		if _athletes[i].visible:
+			_athletes[i].put(_athletes[i].place, _side(i))
 	if _back_to == &"result":
 		_show_result()
 		return
@@ -1050,6 +1051,11 @@ func _side(i: int) -> int:
 
 func _pose_athlete(i: int, at: Vector3, ball: Vector3, dt: float, fresh: bool) -> void:
 	var a := _athletes[i]
+	if not a.visible:
+		for k in 2:
+			_foot_up[i * 2 + k] = false
+			_contacts.set_instance_color(i * 2 + k, Color(0.0, 0.0, 0.0, 0.0))
+		return
 	var side := _side(i)
 	if a.side != side or a.place.distance_to(at) > 0.5 or fresh:
 		a.put(at, side)
@@ -1080,10 +1086,10 @@ func _pose_athlete(i: int, at: Vector3, ball: Vector3, dt: float, fresh: bool) -
 	for k in 2:
 		var foot := a.foot(k)
 		var up := foot.y > 0.035
-		if _foot_up[i * 2 + k] and not up and not paused and a.visible:
+		if _foot_up[i * 2 + k] and not up and not paused:
 			sound.shoe(foot, a.speed.length())
 		_foot_up[i * 2 + k] = up
-		_spot(i * 2 + k, foot, 0.2 + foot.y * 0.5, 0.8 * clampf(1.0 - foot.y * 3.0, 0.0, 1.0) if a.visible else 0.0)
+		_spot(i * 2 + k, foot, 0.2 + foot.y * 0.5, 0.8 * clampf(1.0 - foot.y * 3.0, 0.0, 1.0))
 
 
 func _show_play() -> void:
@@ -1172,7 +1178,7 @@ func _on_event(e: Dictionary) -> void:
 			var serve := sim.rally_hits <= 1 and who == sim.score.server()
 			_athletes[who].strike(&"serve" if serve else e["stroke"], e["tick"], e["position"])
 			for i in 4:
-				if sim.side_of(i) != sim.side_of(who):
+				if _athletes[i].visible and sim.side_of(i) != sim.side_of(who):
 					_athletes[i].split()
 			if int(e["player"]) == 0:
 				_show_shot(e)

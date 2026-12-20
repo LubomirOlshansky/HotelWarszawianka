@@ -2,8 +2,8 @@ extends Node3D
 ## The 3D padel court's fixed geometry: turf, lines, net, glass, mesh and frame, shared by both
 ## venues (a venue passes its colours and adds what stands around it). Metres, y up, the net at
 ## z = 0, the court inside |x| < 5 and |z| < 10: the same frame as the match simulation, so the
-## ball bounces on what you see. There are 19 built surfaces before camera-dependent hiding.
-## Each wall is its own node so watch_from() can clear the camera’s view.
+## ball bounces on what you see. The side walls share a batch per material. Travelling replays
+## swap in the far side alone.
 
 const Art := preload("res://scripts/threaded_art.gd")
 const MATCH_ART := "res://scripts/padel3d/match3d.gd"
@@ -29,8 +29,9 @@ var sheen := Color(1.0, 0.86, 0.68, 0.3)
 var board_texture: Texture2D = DESKA_BOARDS
 ## The back walls by end: [0] at -z, [1] at +z.
 var _backs: Array[Node3D] = []
-## The side assemblies at -x and +x.
-var _sides: Array[Node3D] = []
+# Each batch has three meshes: both sides, negative X only, and positive X only.
+var _side_batches: Dictionary[MeshInstance3D, Array] = {}
+var _side_view := 0
 
 
 func _ready() -> void:
@@ -39,10 +40,6 @@ func _ready() -> void:
 		back.name = ["BackNegativeZ", "BackPositiveZ"][i]
 		add_child(back)
 		_backs.append(back)
-		var side := Node3D.new()
-		side.name = ["SideNegativeX", "SidePositiveX"][i]
-		add_child(side)
-		_sides.append(side)
 	_turf()
 	_net()
 	_frame()
@@ -54,8 +51,24 @@ func _ready() -> void:
 func watch_from(eye: Vector3, outside_replay := false) -> void:
 	_backs[0].visible = eye.z > -HALF_L
 	_backs[1].visible = eye.z < HALF_L
-	_sides[0].visible = not outside_replay or eye.x > -HALF_W
-	_sides[1].visible = not outside_replay or eye.x < HALF_W
+	var side_view := 0
+	if outside_replay and absf(eye.x) >= HALF_W:
+		side_view = 1 if eye.x > 0.0 else 2
+	if side_view != _side_view:
+		for batch: MeshInstance3D in _side_batches:
+			batch.mesh = _side_batches[batch][side_view]
+		_side_view = side_view
+
+
+func _add_side_batch(negative: MeshInstance3D, positive: MeshInstance3D, label: String) -> void:
+	var tool := SurfaceTool.new()
+	tool.append_from(negative.mesh, 0, Transform3D.IDENTITY)
+	tool.append_from(positive.mesh, 0, Transform3D.IDENTITY)
+	var both := tool.commit()
+	_side_batches[negative] = [both, negative.mesh, positive.mesh]
+	negative.mesh = both
+	positive.free()
+	_add_batch(self, negative, label)
 
 
 func _shade(shader: Shader, values: Dictionary) -> ShaderMaterial:
@@ -110,7 +123,7 @@ func _turf() -> void:
 
 
 ## Flat panels sharing one material, with UV in metres.
-func _panels(list: Array[PackedVector3Array], mat: Material, parent: Node3D, label: String) -> void:
+func _panels(list: Array[PackedVector3Array], mat: Material) -> MeshInstance3D:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
@@ -133,7 +146,7 @@ func _panels(list: Array[PackedVector3Array], mat: Material, parent: Node3D, lab
 	node.mesh = m
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_add_batch(parent, node, label)
+	return node
 
 
 func _add_batch(parent: Node3D, node: MeshInstance3D, label: String) -> void:
@@ -162,7 +175,7 @@ func _net() -> void:
 		k.box(Vector3(s * HALF_W, 0.0, -0.07), Vector3(s * (HALF_W + 0.12), 1.05, 0.07), steel)
 		k.tube(Vector3(s * (HALF_W + 0.06), 0.82, 0.07), Vector3(s * (HALF_W + 0.06), 0.82, 0.13), 0.05, 0.05, 8, Color("#3b4650"))
 	_add_batch(self, k.done(), "NetFrame")
-	_panels(cloth, _shade(WIRE, {"wire": Color(0.02, 0.05, 0.09, 0.62), "cell": 0.045, "thick": 0.0045}), self, "NetWire")
+	_add_batch(self, _panels(cloth, _shade(WIRE, {"wire": Color(0.02, 0.05, 0.09, 0.62), "cell": 0.045, "thick": 0.0045})), "NetWire")
 
 
 func _frame() -> void:
@@ -200,8 +213,7 @@ func _frame() -> void:
 							frame.box(Vector3(side * (HALF_W - 0.03), y, s * zz - 0.045), Vector3(side * (HALF_W + 0.01), y + 0.035, s * zz + 0.045), Color("#2b343b"))
 					zz -= 2.0
 				from = to
-	for i in 2:
-		_add_batch(_sides[i], sides[i].done(true, 0.45), "Frame")
+	_add_side_batch(sides[0].done(true, 0.45), sides[1].done(true, 0.45), "SideFrame")
 
 
 func _walls() -> void:
@@ -210,8 +222,10 @@ func _walls() -> void:
 	for s: float in [-1.0, 1.0]:
 		var back := _backs[int(s > 0.0)]
 		var z := s * HALF_L
-		_panels([_wall(-HALF_W, z, HALF_W, z, 0.0, GLASS_H)], clear, back, "Glass")
-		_panels([_wall(-HALF_W, z, HALF_W, z, GLASS_H, MESH_H)], wire, back, "Wire")
+		_add_batch(back, _panels([_wall(-HALF_W, z, HALF_W, z, 0.0, GLASS_H)], clear), "Glass")
+		_add_batch(back, _panels([_wall(-HALF_W, z, HALF_W, z, GLASS_H, MESH_H)], wire), "Wire")
+	var glasses: Array[MeshInstance3D] = []
+	var wires: Array[MeshInstance3D] = []
 	for side: float in [-1.0, 1.0]:
 		var side_glass: Array[PackedVector3Array] = []
 		var side_wire: Array[PackedVector3Array] = []
@@ -224,9 +238,10 @@ func _walls() -> void:
 					side_glass.append(_wall(x, s * from, x, s * to, 0.0, part[1]))
 				side_wire.append(_wall(x, s * from, x, s * to, part[1], part[2]))
 				from = to
-		var parent := _sides[int(side > 0.0)]
-		_panels(side_glass, clear, parent, "Glass")
-		_panels(side_wire, wire, parent, "Wire")
+		glasses.append(_panels(side_glass, clear))
+		wires.append(_panels(side_wire, wire))
+	_add_side_batch(glasses[0], glasses[1], "SideGlass")
+	_add_side_batch(wires[0], wires[1], "SideWire")
 
 
 ## The black boards at the foot of the glass, with the club's name.
@@ -238,6 +253,7 @@ func _boards() -> void:
 	m.texture_repeat = false
 	m.roughness = 0.6
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var sides: Array[MeshInstance3D] = []
 	for side: float in [-1.0, 1.0]:
 		var strip := SurfaceTool.new()
 		strip.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -245,13 +261,14 @@ func _boards() -> void:
 			var a := Vector3(side * (HALF_W - 0.012), 0.0, side * (10.0 if s < 0.0 else -0.9))
 			var b := Vector3(a.x, 0.0, side * (0.9 if s < 0.0 else -10.0))
 			_strip(strip, a, b)
-		_add_boards(strip, m, _sides[int(side > 0.0)])
+		sides.append(_board_mesh(strip, m))
+	_add_side_batch(sides[0], sides[1], "SideBoards")
 	for i in 2:
 		var s := -1.0 if i == 0 else 1.0
 		var back := SurfaceTool.new()
 		back.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_strip(back, Vector3(-s * HALF_W, 0.0, s * (HALF_L - 0.012)), Vector3(s * HALF_W, 0.0, s * (HALF_L - 0.012)))
-		_add_boards(back, m, _backs[i])
+		_add_batch(_backs[i], _board_mesh(back, m), "Boards")
 
 
 ## One board strip from a to b, the sign once per 3.2 m piece (U 0..1 from b's end, the piece at a cut
@@ -273,9 +290,9 @@ func _strip(t: SurfaceTool, a: Vector3, b: Vector3) -> void:
 		u += w
 
 
-func _add_boards(t: SurfaceTool, m: Material, parent: Node3D) -> void:
+func _board_mesh(t: SurfaceTool, m: Material) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
 	n.mesh = t.commit()
 	n.material_override = m
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_add_batch(parent, n, "Boards")
+	return n

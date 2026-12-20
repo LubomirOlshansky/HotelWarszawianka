@@ -108,6 +108,7 @@ func setup(key: String, moves: Motion) -> void:
 		mat.set_shader_parameter("cloth", (m.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture)
 		Cast.dress(key, mat)
 		m.material_override = mat
+		Cast.shape(key, m, _bones)
 		# The bones move far from the rest pose the box was measured in.
 		m.custom_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 4, 4))
 	for i in _bones.get_bone_count():

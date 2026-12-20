@@ -155,9 +155,9 @@ func _go() -> void:
 
 
 func _replay_walls(hide_left: bool, hide_right: bool) -> void:
-	var left := _m._court.get_node_or_null("SideNegativeX") as Node3D
-	var right := _m._court.get_node_or_null("SidePositiveX") as Node3D
-	_want(left != null and right != null and left.visible != hide_left and right.visible != hide_right,
+	var frame := _m._court.get_node("SideFrame") as MeshInstance3D
+	var bounds := frame.mesh.get_aabb()
+	_want((bounds.position.x >= 0.0) == hide_left and (bounds.end.x <= 0.0) == hide_right,
 		"replay or pause has the wrong side-wall visibility")
 
 
@@ -166,9 +166,18 @@ func _practice(kind: StringName, shot: String, balls: int) -> void:
 	await _tap(kind)
 	await _tap(&"start")
 	_is("practice", &"play", &"none")
-	_want(not _m._athletes[1].visible and not _m._athletes[2].visible, "others stand on the practice court")
+	var parked: Array[PackedFloat32Array] = []
+	for i in range(1, 4):
+		_want(not _m._athletes[i].visible, "others stand on the practice court")
+		var pose := PackedFloat32Array()
+		_m._athletes[i].save_pose(pose)
+		parked.append(pose)
 	_want((_m._drill != null) == (kind == &"target") and _m._lesson == null, "%s runs the wrong drill" % kind)
 	await _until(func() -> bool: return _m.tally.fed >= 2, 30.0)
+	for i in range(1, 4):
+		var pose := PackedFloat32Array()
+		_m._athletes[i].save_pose(pose)
+		_want(pose == parked[i - 1], "practice moved an invisible athlete")
 	await _shot(shot)
 	await _until(func() -> bool: return _m.stage == &"result", 300.0)
 	_is("practice over", &"result", &"result")

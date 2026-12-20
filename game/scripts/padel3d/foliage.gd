@@ -49,14 +49,14 @@ func crown(centre: Vector3, size: Vector3, cards: int, col: Color, card_size := 
 
 
 ## Lombardy poplar: a tall flame of leaves from near the ground.
-func poplar(at: Vector3, height: float, col := Color("#55642c"), cards := 190) -> void:
+func poplar(at: Vector3, height: float, col := Color("#55642c"), cards := 190, card_scale := 1.0) -> void:
 	for i in cards:
 		var h := (float(i) + _r.randf()) / cards
 		var wide := height * 0.075 * (0.35 + sin(PI * pow(h, 0.75)) * 0.95)
 		var a := _r.randf() * TAU
 		var deep := pow(_r.randf(), 0.5)
 		var out := Vector3(cos(a), 0.2, sin(a)).normalized()
-		card(at + Vector3(cos(a) * wide * deep, height * (0.1 + 0.88 * h), sin(a) * wide * deep), out, height * 0.1 * _r.randf_range(0.8, 1.25) * (1.15 - 0.5 * h), col, deep)
+		card(at + Vector3(cos(a) * wide * deep, height * (0.1 + 0.88 * h), sin(a) * wide * deep), out, height * 0.1 * card_scale * _r.randf_range(0.8, 1.25) * (1.15 - 0.5 * h), col, deep)
 
 
 ## The trunk of a tree into `kit`.

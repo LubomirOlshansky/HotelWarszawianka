@@ -21,9 +21,10 @@ var batches := {}
 var _places := {}
 
 
-## Someone sitting: `at` is on the seat, `toward` the point they watch. `far` is the cheap model.
-func seat(at: Vector3, toward: Vector3, rng: RandomNumberGenerator, far := false) -> void:
-	_add("far_sit" if far else SITTING[rng.randi() % SITTING.size()], at, toward, rng)
+## Someone sitting: `at` is on the seat, `toward` the point they watch.
+## A seating band may supply a fixed pose instead of picking from the front-row poses.
+func seat(at: Vector3, toward: Vector3, rng: RandomNumberGenerator, pose := "") -> void:
+	_add(SITTING[rng.randi() % SITTING.size()] if pose.is_empty() else pose, at, toward, rng)
 
 
 ## Someone standing on the ground at `at`.

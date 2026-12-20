@@ -40,31 +40,32 @@ func _outside_replay() -> void:
 	root.add_child(court)
 	var show := Show.new()
 	var ball := Vector3(0.0, 1.0, 1.348)
+	var frame := court.get_node("SideFrame") as MeshInstance3D
+	var both := frame.mesh
 	for view in 2:
-		var near_side := court.get_node_or_null("SidePositiveX" if view == 0 else "SideNegativeX") as Node3D
-		var far_side := court.get_node_or_null("SideNegativeX" if view == 0 else "SidePositiveX") as Node3D
-		if near_side == null or far_side == null:
-			_bad.append("replay %d needs an independently hideable assembly on both sides" % view)
-			continue
 		show.cut()
 		var eye := show.replay(view, 0.5, ball, 0.0).origin
 		court.watch_from(eye)
-		if not _frame_hits(near_side, eye, ball):
+		if not _frame_hits(frame, eye, ball):
 			_bad.append("replay %d did not reproduce the side-post obstruction" % view)
 		court.call("watch_from", eye, true)
-		if _frame_hits(near_side, eye, ball) or near_side.visible or not far_side.visible:
+		var sign_x := signf(eye.x)
+		for batch: MeshInstance3D in court._side_batches:
+			var bounds := batch.mesh.get_aabb()
+			if (bounds.end.x if sign_x > 0.0 else -bounds.position.x) >= 0.0:
+				_bad.append("replay %d must only draw the far %s" % [view, batch.name])
+		if _frame_hits(frame, eye, ball):
 			_bad.append("replay %d must clear only its near side" % view)
 		if not court.get_node("NetFrame").is_visible_in_tree():
 			_bad.append("replay %d hid the net" % view)
 		var rear := show.replay(2, 0.5, ball, 0.0).origin
 		court.watch_from(rear)
-		if not near_side.visible or not far_side.visible or court.get_node("BackPositiveZ").visible:
+		if frame.mesh != both or court.get_node("BackPositiveZ").visible:
 			_bad.append("rear replay did not restore both sides and clear its back wall")
 	court.free()
 
 
-func _frame_hits(side: Node3D, eye: Vector3, ball: Vector3) -> bool:
-	var frame := side.get_node("Frame") as MeshInstance3D
+func _frame_hits(frame: MeshInstance3D, eye: Vector3, ball: Vector3) -> bool:
 	if not frame.is_visible_in_tree():
 		return false
 	var faces := frame.mesh.get_faces()

@@ -469,11 +469,13 @@ func _hall(c: Vector3, width: float, length: float) -> void:
 # ---------------------------------------------------------------- trees
 
 ## A tall slim poplar: a pale trunk, columnar canopy of leaf clumps with gaps for the light.
-func _poplar(k: MeshKit, x: float, z: float, h: float, w: float, seed_i: int) -> void:
+func _poplar(k: MeshKit, x: float, z: float, h: float, w: float) -> void:
 	var far := z < -32.0 or absf(x) > 35.0
 	var f := _fol_far if far else _fol
 	var col := Color("#55642c").lerp(Color("#b4783c"), clampf((-z - 28.0) / 220.0, 0.0, 0.5)) if far else Color("#55642c")
-	f.poplar(Vector3(x, 0, z), h, col, 190 if quality > 0 else 90)
+	var full_cards := 190 if quality > 0 else 90
+	var cards: int = [64, 80, 110][quality] if far else full_cards
+	f.poplar(Vector3(x, 0, z), h, col, cards, sqrt(float(full_cards) / cards))
 	Foliage.trunk(k, Vector3(x, 0, z), h * 0.55, 0.2 * w)
 
 
@@ -510,9 +512,8 @@ func _far_end() -> void:
 		[-30.0, -23.0, 19.0, 1.6], [27.0, -23.5, 14.5, 1.3], [-14.0, -33.0, 20.0, 1.7], [4.0, -36.0, 19.0, 1.6],
 		[17.0, -34.0, 18.0, 1.5], [-34.0, -31.0, 17.0, 1.5], [32.0, -32.0, 16.5, 1.5],
 		[-46.0, -24.0, 17.0, 1.5], [-52.0, -28.0, 15.5, 1.4], [46.0, -24.0, 17.0, 1.5], [52.0, -28.0, 16.0, 1.4]]
-	for i in poplars.size():
-		var p: Array = poplars[i]
-		_poplar(k, p[0], p[1], p[2], p[3], 100 + i)
+	for p: Array in poplars:
+		_poplar(k, p[0], p[1], p[2], p[3])
 	_maple(k, Vector3(-16.0, 0, -15.5), 9.0)
 	# a belt of trimmed shrubs and flowering beds along the lawn, then a darker mid-distance tree line
 	var bx := -13.0
@@ -532,7 +533,7 @@ func _far_end() -> void:
 			var tx := -170.0 + t * (340.0 / (int(line[2]) * 2)) + _r.randf_range(-4.0, 4.0)
 			var th := _r.randf_range(5.0, 8.0)
 			_far.tube(Vector3(tx, 0, lz), Vector3(tx, th * 0.6, lz), 0.4, 0.25, 5, _hz("#4a3f34", 0.15), false)
-			_fol_far.crown(Vector3(tx, th * 0.8, lz), Vector3(4.2, 2.6, 4.2), 40, Color(line[1]).lerp(Color("#b4783c"), _r.randf_range(0.0, 0.15)), 2.4)
+			_fol_far.crown(Vector3(tx, th * 0.8, lz), Vector3(4.2, 2.6, 4.2), 24, Color(line[1]).lerp(Color("#b4783c"), _r.randf_range(0.0, 0.15)), 3.05)
 
 
 ## A beige sling deckchair facing +z (rotated by yaw); the cloth with DESKA is added as a quad later.
@@ -598,6 +599,14 @@ func _near_end() -> void:
 	_quado(k, Vector3(-120, 1.02, 27.6), Vector3(120, 1.02, 27.6), Vector3(120, 1.02, 29.0), Vector3(-120, 1.02, 29.0), Vector3.UP, Color("#cfc9ba"))
 	_copse(-17.0, 23.0, 3)
 	_copse(15.0, 25.0, 4)
+	# Reeds sit just above the waterline. Keep their small stems out of the shadow pass.
+	for patch in 7:
+		var x := (patch - 3.0) * 7.0 + _r.randf_range(-1.2, 1.2)
+		for i in (4 if quality > 0 else 2):
+			var z := _r.randf_range(33.3, 34.2)
+			var y := lerpf(-0.3, -0.5, (z - 33.0) / 1.5)
+			var tone := Color("#7c7642").lerp(Color("#465c36"), _r.randf())
+			_grass_tuft(_far, Vector3(x + _r.randf_range(-1.6, 1.6), y, z), _r.randf_range(0.38, 0.9), tone)
 
 
 ## An uneven clump of small trees with low branches and an undergrowth skirt.
@@ -671,7 +680,7 @@ func _horizon() -> void:
 		var x := -330.0
 		while x < 330.0:
 			var hh: float = float(layer[1]) * _r.randf_range(0.6, 1.2)
-			_fol_far.crown(Vector3(x, hh * 0.3, float(layer[0]) + _r.randf_range(-6, 6)), Vector3(_r.randf_range(9, 13), hh * 0.55, 8.0), 26, Color(layer[2]).lerp(Color("#c07a3c"), _r.randf_range(0.0, 0.12)), 6.0)
+			_fol_far.crown(Vector3(x, hh * 0.3, float(layer[0]) + _r.randf_range(-6, 6)), Vector3(_r.randf_range(9, 13), hh * 0.55, 8.0), 22, Color(layer[2]).lerp(Color("#c07a3c"), _r.randf_range(0.0, 0.12)), 6.5)
 			x += _r.randf_range(10.0, 14.0)
 	# Warsaw's skyline, small and hazy near the horizon (scaled and nudged so it sits in the frame)
 	var s := 0.2
@@ -692,7 +701,7 @@ func _horizon() -> void:
 	while x < 300.0:
 		var h := _r.randf_range(7.0, 16.0)
 		var tone := [Color("#6a7048"), Color("#7a7a4a"), Color("#58663c"), Color("#868050")][_r.randi() % 4] as Color
-		_fol_far.crown(Vector3(x, h * 0.5 + 0.6, 332.0 + _r.randf_range(-4, 8)), Vector3(_r.randf_range(6, 11), h * 0.5, 6.0), 26, tone, 5.0)
+		_fol_far.crown(Vector3(x, h * 0.5 + 0.6, 332.0 + _r.randf_range(-4, 8)), Vector3(_r.randf_range(6, 11), h * 0.5, 6.0), 22, tone, 5.4)
 		x += _r.randf_range(7.0, 11.0)
 	_stadium(Vector3(62.0, 0.6, 356.0))
 	_bridge(Vector3(0, 0, 236.0))

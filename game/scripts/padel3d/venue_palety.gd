@@ -397,11 +397,13 @@ func _people(stands: Array[Dictionary]) -> void:
 	var f: float = [0.33, 0.66, 1.0][clampi(quality, 0, 2)]
 	var p_front := 0.26 * f
 	var p_back := 0.86 * f
+	var p_mid := 0.74 * f
 	# One Crowd per band of rows: the nearest get the court's bounce light in full, the top rows 45%.
 	var crowds: Array[Crowd] = []
 	for g in 3:
 		var k := [1.15, 0.95, 0.8][g] as float
 		var c := Crowd.new()
+		c.name = ["FrontSpectators", "MiddleSpectators", "UpperSpectators"][g]
 		c.shadows = false
 		c.hush = [0.0, 0.66, 0.78][g]
 		var tops: Array[Color] = []
@@ -416,7 +418,10 @@ func _people(stands: Array[Dictionary]) -> void:
 		var half: float = s["half"]
 		for row in ROWS + 1:
 			var count := int(floor(2.0 * half / 0.62))
-			var crowd: Crowd = crowds[0 if row < 2 else (1 if row < 4 else 2)]
+			var band := 0 if row < 2 else (1 if row < 4 else 2)
+			var crowd := crowds[band]
+			var seated_pose: String = ["", "mid_sit", "far_sit"][band]
+			var p: float = [p_front, p_mid, p_back][band]
 			for j in count:
 				var x := -half + 0.35 + j * 0.62 + _rng.randf_range(-0.05, 0.05)
 				var edge := lerpf(1.0, 0.8, pow(absf(x) / half, 2.0))
@@ -425,14 +430,13 @@ func _people(stands: Array[Dictionary]) -> void:
 					if _rng.randf() < 0.025 * f * edge:
 						crowd.stand(xf * Vector3(x, DECK, -(ROWS * TREAD + 0.5)), watch, _rng, true, true)
 					continue
-				var p := p_front if row < 2 else p_back
 				if _rng.randf() > p * edge:
 					continue
 				var h := RISE0 + RISE * row
 				if row >= 2 and _rng.randf() < 0.015:
 					crowd.stand(xf * Vector3(x, h, -(row * TREAD + 0.4)), watch, _rng, true, true)
 				else:
-					crowd.seat(xf * Vector3(x, h + 0.47, -(row * TREAD + 0.62)), watch, _rng, row >= 2)
+					crowd.seat(xf * Vector3(x, h + 0.47, -(row * TREAD + 0.62)), watch, _rng, seated_pose)
 	for crowd in crowds:
 		crowd.finish()
 		if metrics != null:
