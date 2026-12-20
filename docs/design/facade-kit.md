@@ -178,6 +178,8 @@ layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
 | `kit_canopy(u, y, hw, depth, col, wall)` | an entrance canopy: one slab and its shade on the wall | 14 |
 | `kit_balcony_cells(u0, u1, y, n, kind, rail, slab, depth, wall)` | a `kit_balcony_run` split into `n` flats' balconies by partition screens (the panel block's gallery) | 20 + 4 a partition |
 | `kit_chimney(u, v, y, h, col, w := 0.9, cap := none)` | a chimney stack on the roof, `v` behind the front's line; an opaque `cap` draws its top 0.35 m in that colour (a brick crown on a rendered stack) | 12 (20 with `cap`) |
+| `kit_depot_bays(u0, u1, y0, y1, n, pier, door, dark, attic_top := 0, plaque := none, open_bays := [])` | a row of `n` tall rectangular tram/locomotive depot portals with folding doors, piers, projecting lintel cornice, optional bay-number plaques, recessed panelled attic parapet up to `attic_top`, and warm night interior glow (`M_PAVILION`) on `open_bays` | 14 + 16 a bay (+6 a bay with attic) |
+| `kit_shed_lantern(cu, cv, hu, hv, y_base, rise, slope_u, slope_v, glass, metal)` | a lean pitched hipped industrial roof skylight lantern standing flush on a flat or sloped roof in the local frame (`_o, _a, _b`), with dark metal curb, glazed slopes and hips (`M_GLASS_ROOF`), and slim glazing ribs | 22 |
 
 One layer rule to know: every lean part's first layer is 3 cm out of the wall (surrounds,
 loggia recesses, shades, shop panes, ribbon and stair frames, lesenes, joints, the curtain
