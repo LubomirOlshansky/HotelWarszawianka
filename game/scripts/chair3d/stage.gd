@@ -73,7 +73,7 @@ const GHOST := Color(0.478, 1.0, 0.929, 0.235)
 ## Loads the floor, office, props and skyline, and the riders of `race` (ids and chairs).
 ## Logs each build step (floor.gd sets it for the test pilot).
 var trace := false
-## Art parts left out (floor.gd `off`: floor, office, city, dynamic, props), to find what a phone chokes on.
+## Features and art parts left out (floor.gd `off`), set before build() creates them.
 var skip := PackedStringArray()
 
 
@@ -229,7 +229,7 @@ func _environment() -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = EXPOSURE
-	env.fog_enabled = true
+	env.fog_enabled = not "fog" in skip
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_light_color = FOG
 	env.fog_density = FOG_DENSITY
@@ -240,7 +240,7 @@ func _environment() -> void:
 	sun = DirectionalLight3D.new()
 	sun.light_color = SUN
 	sun.light_energy = SUN_I / PI
-	sun.shadow_enabled = true
+	sun.shadow_enabled = not "shadow" in skip
 	sun.directional_shadow_max_distance = 22.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.look_at_from_position(Vector3(-23, 19, -9), Vector3.ZERO, Vector3.UP)

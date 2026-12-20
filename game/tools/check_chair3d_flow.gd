@@ -10,6 +10,7 @@ extends SceneTree
 ##   freeze, shared_art.gd `request_all`): the lobby waits for it, nothing is loaded on the main thread, and the
 ##   skyline is packed with fog off (a switch at run time would make new shaders on the main thread);
 ## - the sleeves never use a dynamic vertex buffer;
+## - profiling switches reach the lobby and the race, and reopening restores defaults;
 ## - the rider rig composes each employee on each chair with every joint it poses;
 ## - the web game's solo modes (floor.gd `mode`), each a visit of its own after the cup: a Time Trial alone
 ##   records the ghost of the run (ghost.gd, about HZ samples a second, the decoded run ends at the line),
@@ -78,6 +79,7 @@ func _init() -> void:
 	_gate()
 	_floor = Floor.new()
 	_floor.auto = "fast"
+	_floor.auto_seed = 2008
 	_floor.pause_on_focus = false
 	root.add_child(_floor)
 	# Every `started` counts, a Restart's too: the host takes a paid Cup slot on each, so the pause's
@@ -215,6 +217,9 @@ func _process(dt: float) -> bool:
 		_compose()
 		_fogless()
 		_baked()
+		_render_switches()
+	if _finishing:
+		return false
 	if _floor.phase == Floor.Phase.MENU and _finished > 0:
 		_saw_menu_after = true
 	_replay()
@@ -235,6 +240,43 @@ func _process(dt: float) -> bool:
 		_finishing = true
 		_finish()
 	return false
+
+
+## Inspect built nodes so a requested feature cut cannot pass without taking effect.
+func _render_switches() -> void:
+	var floor: Floor = Floor.new()
+	root.add_child(floor)
+	for option: String in ["shadow", "fog", "msaa", "shadow+fog+msaa+cloth+view"]:
+		floor.off = option.split("+", false)
+		floor.open()
+		_check_render_switches(floor, floor.lobby, "lobby", option)
+		floor.start(2008)
+		_check_render_switches(floor, floor.stage, "race", option)
+	floor.open()
+	floor.off.clear()
+	floor.open()
+	_check_render_switches(floor, floor.lobby, "reopened lobby", "")
+	floor.start(2008)
+	_check_render_switches(floor, floor.stage, "reopened race", "")
+	floor.leave()
+	floor.queue_free()
+
+
+func _check_render_switches(floor: Floor, scene: Node3D, context: String, option: String) -> void:
+	var label := "%s with %s" % [context, option if not option.is_empty() else "defaults"]
+	var light := scene.find_children("*", "DirectionalLight3D", false, false)[0] as DirectionalLight3D
+	var world := scene.find_children("*", "WorldEnvironment", false, false)[0] as WorldEnvironment
+	if floor._vp.find_world_3d().environment != world.environment:
+		_fails.append("%s does not own the active environment" % label)
+	if light.shadow_enabled == ("shadow" in floor.off):
+		_fails.append("%s has shadow_enabled=%s" % [label, light.shadow_enabled])
+	if world.environment.fog_enabled == ("fog" in floor.off):
+		_fails.append("%s has fog_enabled=%s" % [label, world.environment.fog_enabled])
+	var msaa := Viewport.MSAA_DISABLED if "msaa" in floor.off else Viewport.MSAA_2X
+	if floor._vp.msaa_3d != msaa or floor._view.visible == ("view" in floor.off):
+		_fails.append("%s has MSAA=%d and view.visible=%s" % [label, floor._vp.msaa_3d, floor._view.visible])
+	if RiderRig.cloth_off != ("cloth" in floor.off):
+		_fails.append("%s has cloth_off=%s" % [label, RiderRig.cloth_off])
 
 
 ## The cup's card plays its incident once (replay.gd): it runs from the clip's start to its end on the
@@ -296,6 +338,8 @@ func _slip_rows() -> void:
 ## tape, no standings sheet and no replay left over.
 func _restart() -> void:
 	_restarted = true
+	if int(_floor.race.seed) != _floor.auto_seed:
+		_fails.append("the automatic Cup ignored the pinned seed %d" % _floor.auto_seed)
 	var old: RefCounted = _floor.tape
 	_floor.pause()
 	if _floor.phase != Floor.Phase.PAUSED:

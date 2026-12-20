@@ -98,6 +98,8 @@ var after_hours := false
 var goal := {}
 ## A test pilot for slot 0 (pilots.gd mode: "fast", "drift", "ordinary"); "" the player's hands.
 var auto := ""
+## Seed for the automatic benchmark runs. Zero keeps the usual fresh grid.
+var auto_seed := 0
 ## Features turned off by the `--chairs=...:off:a+b` dev flag, to find what a phone's GPU driver chokes on
 ## (the A56 freeze, 2026-12-18): msaa, shadow, fog, cloth, anim (the lobby stands still), view (no 3D drawn).
 var off := PackedStringArray()
@@ -108,7 +110,7 @@ var clean := false
 
 var race: RefCounted
 var clock: RefCounted
-var stage: Node3D
+var stage: Stage
 var hud: Control
 var sound_fx: Node
 var phase := Phase.OFF
@@ -121,7 +123,7 @@ var _test_over := false
 var standings := false
 ## The fastest floor 38 lap on this phone (the host's records), shown on the menu's board.
 var best_lap := INF
-var lobby: Node3D
+var lobby: LobbyRoom
 var menu: Control
 ## A race has run since the lift came up: the next one from the menu is a rematch.
 var _raced := false
@@ -129,6 +131,11 @@ var _menu_t := 0.0
 var _menu_frames := 0
 ## The art is loading on worker threads (open); the lobby and races wait for it.
 var _loading := false
+## Wall time spent waiting for the art during this open, excluding lobby construction.
+var art_load_usec := 0
+var _load_started_usec := 0
+## Wall time spent in the most recent Stage.build().
+var stage_build_usec := 0
 ## A start asked for while the art loaded: [seed, again].
 var _start_after := []
 var _beat := 0
@@ -243,6 +250,8 @@ func open() -> void:
 	if _root == null:
 		_build()
 	_drop_race()
+	_load_started_usec = Time.get_ticks_usec()
+	art_load_usec = 0
 	SharedArt.request_all()
 	_loading = not SharedArt.ready()
 	menu.loading = SharedArt.poll() if _loading else -1.0
@@ -276,37 +285,49 @@ func open() -> void:
 	menu.queue_redraw()
 
 
-## The `off` flag's features, applied to what the viewport holds now (the lobby, or the race's stage).
-func _apply_off() -> void:
-	if off.is_empty():
-		return
-	if "msaa" in off:
-		_vp.msaa_3d = Viewport.MSAA_DISABLED
-	if "view" in off:
-		_view.visible = false
-	for n: Node in _vp.find_children("*", "Light3D", true, false):
-		if "shadow" in off:
-			(n as Light3D).shadow_enabled = false
-	for n: Node in _vp.find_children("*", "WorldEnvironment", true, false):
-		if "fog" in off and (n as WorldEnvironment).environment != null:
-			(n as WorldEnvironment).environment.fog_enabled = false
+## Configure the shared viewport and rig settings before constructing either scene.
+func _configure_rendering() -> void:
+	_vp.msaa_3d = Viewport.MSAA_DISABLED if "msaa" in off else Viewport.MSAA_2X
+	_view.visible = not "view" in off
 	RiderRig.cloth_off = "cloth" in off
-	print("chairs3d: off %s" % ",".join(off))
+
+
+## Read and verify the live lights, environment, viewport and cloth after construction.
+func _verify_rendering(key: DirectionalLight3D, scene: Node3D) -> Dictionary:
+	var env := scene.get_world_3d().environment
+	assert(key != null and env != null, "floor 38 needs its key light and environment")
+	assert(key.shadow_enabled == (not "shadow" in off), "floor 38 shadow override did not apply")
+	assert(env.fog_enabled == (not "fog" in off), "floor 38 fog override did not apply")
+	assert(_vp.msaa_3d == (Viewport.MSAA_DISABLED if "msaa" in off else Viewport.MSAA_2X), "floor 38 MSAA override did not apply")
+	assert(_view.visible == (not "view" in off), "floor 38 viewport override did not apply")
+	assert(RiderRig.cloth_off == ("cloth" in off), "floor 38 cloth override did not apply")
+	return {"shadow": key.shadow_enabled, "fog": env.fog_enabled, "msaa_3d": _vp.msaa_3d,
+		"view": _view.visible, "cloth": not RiderRig.cloth_off}
 
 
 ## The lobby's room, built once the art is held.
 func _show_lobby() -> void:
+	_configure_rendering()
 	if lobby == null:
 		lobby = LobbyRoom.new()
 		_vp.add_child(lobby)
+	## LobbyRoom creates the key first, in _ready(). Set its live properties before the first draw.
+	var key := lobby.find_children("*", "DirectionalLight3D", false, false)[0] as DirectionalLight3D
+	var world := lobby.find_children("*", "WorldEnvironment", false, false)[0] as WorldEnvironment
+	key.shadow_enabled = not "shadow" in off
+	world.environment.fog_enabled = not "fog" in off
 	lobby.t = 0.0
 	lobby.opening = 0.0
 	lobby.seat(rider_id, chair)
-	_apply_off()
+	var config := _verify_rendering(key, lobby)
+	if auto != "" or not off.is_empty():
+		print("chairs3d: lobby config ", JSON.stringify(config))
 
 
 func _drop_race() -> void:
 	if stage != null:
+		if stage.get_parent() == _vp:
+			_vp.remove_child(stage)
 		stage.queue_free()
 		stage = null
 	if sound_fx != null:
@@ -317,6 +338,7 @@ func _drop_race() -> void:
 
 func _drop_lobby() -> void:
 	if lobby != null:
+		_vp.remove_child(lobby)
 		lobby.queue_free()
 		lobby = null
 	if menu != null:
@@ -372,11 +394,12 @@ func start(seed_value := 0, again := false) -> void:
 		clock.pilot = _pilot.command
 	clock.before_tick = func() -> void: stage.remember(race)
 	if stage != null:
+		if stage.get_parent() == _vp:
+			_vp.remove_child(stage)
 		stage.queue_free()
+	_configure_rendering()
 	stage = Stage.new()
 	_vp.add_child(stage)
-	_apply_off()
-	var t0 := Time.get_ticks_msec()
 	stage.trace = auto != ""
 	stage.skip = off
 	if mode == "trial" and Ghost.count(ghost) > 0:
@@ -384,9 +407,17 @@ func start(seed_value := 0, again := false) -> void:
 		stage.ghost_who = Vector2i(int(w[0]), int(w[1]))
 	stage.intro_t = 0.0
 	stage.skip_intro = _again or mode == "test"  # main.js: a rematch and a test drive skip the caster shot
+	var build_started := Time.get_ticks_usec()
 	stage.build(race)
-	if auto != "":
-		print("chairs3d: stage built in %d ms" % (Time.get_ticks_msec() - t0))
+	stage_build_usec = Time.get_ticks_usec() - build_started
+	var config := _verify_rendering(stage.sun, stage)
+	if auto != "" or not off.is_empty():
+		var player: RefCounted = race.player()
+		config.merge({"seed": race.seed, "pilot": auto, "mode": mode, "driver": player.id,
+			"chair": player.chair, "kit": player.kit, "duel": race.duel, "riders": race.riders.size(),
+			"ghost": stage.ghost_who.x >= 0, "off": Array(off)})
+		print("chairs3d: race config ", JSON.stringify(config))
+		print("chairs3d: stage built in %.1f ms" % (stage_build_usec / 1000.0))
 	result = {}
 	slip = {}
 	if DisplayServer.is_touchscreen_available():
@@ -423,17 +454,11 @@ func _close() -> void:
 	_drop_lobby()
 	Sfx.release("chairs3d")
 	Sfx.scene_hold("chairs3d", false)
-	if sound_fx != null:
-		sound_fx.stop()
 	inside = false
 	phase = Phase.OFF
 	set_process(false)
 	_release()
-	if stage != null:
-		stage.queue_free()
-		stage = null
-	race = null
-	clock = null
+	_drop_race()
 	visible = false
 	closed.emit()
 
@@ -562,9 +587,7 @@ func _promote() -> void:
 func end_promotion() -> void:
 	if phase != Phase.PROMO:
 		return
-	if lobby != null:
-		lobby.queue_free()
-		lobby = null
+	_drop_lobby()
 	if stage != null and stage.get_parent() == null:
 		_vp.add_child(stage)
 		stage.camera.current = true
@@ -581,6 +604,7 @@ func _menu_step(dt: float) -> void:
 		menu.queue_redraw()
 		if not SharedArt.ready():
 			return
+		art_load_usec = Time.get_ticks_usec() - _load_started_usec
 		_loading = false
 		menu.loading = -1.0
 		if auto != "":
@@ -604,7 +628,7 @@ func _menu_step(dt: float) -> void:
 		if _raced and _auto_done >= auto_runs:
 			leave()
 		else:
-			start(0, false)
+			start(auto_seed, false)
 
 
 func _advance(dt: float) -> void:

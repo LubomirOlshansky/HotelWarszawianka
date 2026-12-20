@@ -1411,6 +1411,7 @@ func _on_floor_pressed(floor_no: int, league: String) -> void:
 func _start_floor38() -> void:
 	floor3d.visit = _visit
 	floor3d.auto = "fast" if bool(_opts.get("bot", false)) else ""
+	floor3d.auto_seed = int(_opts.get("seed", 0))
 	floor3d.off = PackedStringArray(_opts.get("off", []))
 	floor3d.pause_on_focus = floor3d.auto == ""  # a test pilot's run never waits for the window's focus
 	floor3d.hold_card = bool(_opts.get("hold", false))
