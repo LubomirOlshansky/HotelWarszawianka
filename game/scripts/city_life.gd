@@ -681,8 +681,12 @@ var _guests_used := 0
 var _dog_mm: MultiMesh
 var _dog_mmi: MultiMeshInstance3D
 var _dog_buf := PackedFloat32Array()
+## The boars' rows (dziki.gd's own list, read in place: no copy), their first slot after the last
+## full write's dogs, how many are drawn, and their box apart from the dogs' (`_dbox`).
 var _wild: Array = []
 var _wild0 := 0
+var _wild_n := 0
+var _wbox := AABB()
 var _bike_mm: MultiMesh
 var _bike_mmi: MultiMeshInstance3D
 var _ped_mm: MultiMesh
@@ -2318,6 +2322,7 @@ func _hide_all() -> void:
 	_dog_mmi.visible = false
 	_dn = 0
 	_wild0 = 0
+	_wild_n = 0
 	_bike_mm.visible_instance_count = 0
 	_bike_mmi.visible = false
 	_ped_mm.visible_instance_count = 0
@@ -3163,7 +3168,7 @@ func _write_moved(car2: Vector2) -> void:
 	if _dogs_moved:
 		_dogs_moved = false
 		InstanceBuffers.send(_dog_mm.get_rid(), _dog_buf)
-		_dog_mm.custom_aabb = _dbox.grow(1.5).expand(_dbox.end + Vector3(0, 1.5, 0))
+		_dog_mm.custom_aabb = _dog_aabb()
 	if _bikes_moved:
 		_bikes_moved = false
 		InstanceBuffers.send(_bike_mm.get_rid(), _bike_buf)
@@ -3241,12 +3246,11 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 			_ball_slot = _dn
 		_add_dog(ball, 0.0, Vector3(0.6, 0.6, 0.45), Color("#e8f23a"), SQUAT)
 	_wild0 = _dn
-	for w: Array in _wild:
-		_add_wild(w)
+	_put_wild()
 	_dog_mm.visible_instance_count = _dn
 	if _dn > 0:
 		InstanceBuffers.send(_dog_mm.get_rid(), _dog_buf)
-		_dog_mm.custom_aabb = _dbox.grow(1.5).expand(_dbox.end + Vector3(0, 1.5, 0))
+		_dog_mm.custom_aabb = _dog_aabb()
 	_dog_mmi.visible = _dn > 0
 	# The bikes: the docks' in view (fixed, written when that set changes) first, then the riders.
 	var dock_bikes := 0
@@ -3344,28 +3348,46 @@ func _infl_fixed() -> Vector3:
 
 
 ## The wild boars' instances (dziki.gd `draw`): each [at, yaw, scale, coat], written after the
-## last full write's dogs (`_wild0`) and sent at once; an empty list takes them away.
+## last full write's dogs (`_wild0`) and sent at once; an empty list takes them away (and the
+## Dogs node goes when nothing else is in it). The dogs' own per-step writes go to their slots
+## below `_wild0` (`_step_dogs`, the ball, the steps' dog), so the two never overwrite each other.
 func set_wild(list: Array) -> void:
-	_wild = list.slice(0, WILD_MAX)
+	_wild = list
 	if _dog_mm == null:
 		return
 	_dn = _wild0
-	for w: Array in _wild:
-		_add_wild(w)
+	_put_wild()
 	_dog_mm.visible_instance_count = _dn
 	if _dn > 0:
 		InstanceBuffers.send(_dog_mm.get_rid(), _dog_buf)
-		_dog_mm.custom_aabb = _dbox.grow(1.5).expand(_dbox.end + Vector3(0, 1.5, 0))
+		_dog_mm.custom_aabb = _dog_aabb()
 	_dog_mmi.visible = _dn > 0
 
 
-func _add_wild(w: Array) -> void:
-	if _dn >= DOG_CAP + WILD_MAX:
-		return
-	var at: Vector3 = w[0]
-	put(_dog_buf, _dn, at, float(w[1]), w[2], w[3], SQUAT)
-	_dbox = AABB(at, Vector3.ZERO) if _dn == 0 else _dbox.expand(at)
-	_dn += 1
+## The boars from `_wild0` on, at most WILD_MAX; their own box.
+func _put_wild() -> void:
+	_wild_n = 0
+	for k in mini(_wild.size(), WILD_MAX):
+		var w: Array = _wild[k]
+		var at: Vector3 = w[0]
+		put(_dog_buf, _dn, at, float(w[1]), w[2], w[3], SQUAT)
+		_wbox = AABB(at, Vector3.ZERO) if _wild_n == 0 else _wbox.expand(at)
+		_dn += 1
+		_wild_n += 1
+
+
+## The Dogs MultiMesh's box: the dogs' (`_dbox`, when there are any) and the boars' (`_wbox`, when
+## there are any), grown by the figures' size.
+func dog_box() -> AABB:
+	var b := _dbox
+	if _wild_n > 0:
+		b = _wbox if _wild0 == 0 else _dbox.merge(_wbox)
+	return b
+
+
+func _dog_aabb() -> AABB:
+	var b := dog_box()
+	return b.grow(1.5).expand(b.end + Vector3(0, 1.5, 0))
 
 
 func _add_dog(at: Vector3, yaw: float, sc: Vector3, paint: Color, shape: int) -> void:

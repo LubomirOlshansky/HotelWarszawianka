@@ -115,12 +115,15 @@ func _owner() -> void:
 	var d := Dziki.new()
 	var focus := [Vector3(0, 0, 120)]
 	var car := [Vector3(0, 0, 120), Vector3.ZERO]
+	var fly := [false]
+	var held := [false]
 	var drawn := [[]]
 	var walker_calls := [0]
 	d.map = FlatMap.new()
 	d.mode = Dziki.FORCE
 	d.focus = func() -> Vector3: return focus[0]
-	d.vehicle = func() -> Array: return [car[0], car[1].length() * 3.6, false, 0.0, 0.0, car[1]]
+	d.vehicle = func() -> Array: return [car[0], car[1].length() * 3.6, fly[0], 0.0, 0.0, car[1]]
+	d.hold = func() -> bool: return held[0]
 	d.look = func() -> int: return 3
 	d.on_screen = func(p: Vector3, _h: float) -> bool: return Vector2(p.x, p.z).distance_to(Vector2(focus[0].x, focus[0].z)) < 40.0
 	d.draw = func(list: Array) -> void: drawn[0] = list
@@ -163,6 +166,10 @@ func _owner() -> void:
 	_expect(d.out(), "the family went while the view was on it")
 	_expect(drawn[0].size() == d.animals().size(), "%d drawn for %d animals" % [drawn[0].size(), d.animals().size()])
 	_expect(walker_calls[0] > 0, "the walkers were never asked")
+	# Drawing reuses one list (no per-frame allocation): the same Array from draw to draw.
+	var first: Array = drawn[0]
+	_step(d, 0.2)
+	_expect(d.out() and is_same(first, drawn[0]), "drawing made a new list")
 	if not d.out():
 		d.queue_free()
 		return
@@ -207,6 +214,26 @@ func _owner() -> void:
 	_step(d, 0.2)
 	_expect(not d.out(), "a view jump kept the family")
 	_expect(drawn[0].is_empty(), "the drawing was not cleared")
+	# Quiet (not forced): taking off or the guide holding the city sends an unseen family away,
+	# and none starts meanwhile.
+	focus[0] = Vector3(0, 0, 120)
+	car[0] = focus[0]
+	_step(d, 0.1)
+	d.force_now()
+	_expect(d.out(), "force_now did not start a family for the quiet test")
+	d.mode = Dziki.AUTO
+	fly[0] = true
+	_step(d, 0.5)
+	_expect(not d.out() and drawn[0].is_empty(), "flying kept an unseen family")
+	d._rest = 0.0
+	_step(d, 3.0)
+	_expect(not d.out(), "a family started while flying")
+	fly[0] = false
+	held[0] = true
+	_step(d, 3.0)
+	_expect(not d.out(), "a family started while the guide held the city")
+	held[0] = false
+	d.mode = Dziki.FORCE
 	_summary = "%d touches, %d scares, %d walker calls" % [d.touches, d.scares, walker_calls[0]]
 	d.map.free()
 	d.queue_free()
@@ -236,6 +263,36 @@ func _wild() -> void:
 	_expect(mm.visible_instance_count == CityLife.WILD_MAX, "set_wild went over WILD_MAX")
 	life.set_wild([])
 	_expect(mm.visible_instance_count == 0, "an empty set_wild left %d" % mm.visible_instance_count)
+	_expect(not life._dog_mmi.visible, "an empty set_wild with no dogs left the Dogs node on")
+	# A boar-only view: the box is the boars' own, not the (empty) dogs' box at the origin.
+	var far: Array = [[Vector3(500, 2, 300), 0.0, Rules.SOW_SCALE, Rules.SOW_COAT],
+		[Vector3(504, 2, 303), 0.0, Rules.PIGLET_SCALE, Rules.PIGLET_COATS[0]]]
+	life.set_wild(far)
+	var box: AABB = mm.custom_aabb
+	_expect(box.has_point(Vector3(500, 2.5, 300)) and box.has_point(Vector3(504, 2.5, 303)),
+		"a boar-only view's box %s misses the boars" % str(box))
+	_expect(not box.has_point(Vector3(0, 0.5, 0)), "a boar-only view's box %s still holds the origin" % str(box))
+	_expect(life._dog_mmi.visible, "boars alone did not show the Dogs node")
+	# With dogs: the boars go after the dogs' rows, never over them, and the box holds both.
+	life.set_wild([])
+	for k in 2:
+		CityLife.put(life._dog_buf, k, Vector3(-200 + k, 0, -100), 0.0, Vector3.ONE, Color.WHITE, CityLife.LONG)
+	var dogs := life._dog_buf.slice(0, 32)
+	life._wild0 = 2
+	life._dbox = AABB(Vector3(-200, 0, -100), Vector3(1, 0, 0))
+	life.set_wild(far)
+	_expect(mm.visible_instance_count == 4, "dogs + boars drew %d, not 4" % mm.visible_instance_count)
+	_expect(life._dog_buf.slice(0, 32) == dogs, "set_wild wrote over the dogs' rows")
+	box = mm.custom_aabb
+	_expect(box.has_point(Vector3(-200, 0.5, -100)) and box.has_point(Vector3(504, 2.5, 303)),
+		"the dogs + boars box %s misses one of them" % str(box))
+	# The dogs' own step write after the boars (as _step_dogs does) leaves the boars' rows.
+	var boars := life._dog_buf.slice(32, 64)
+	CityLife.put(life._dog_buf, 1, Vector3(-190, 0, -100), 1.0, Vector3.ONE, Color.RED, CityLife.LONG)
+	_expect(life._dog_buf.slice(32, 64) == boars, "a dog's step write touched the boars' rows")
+	# The family leaves: the dogs stay, the boars go.
+	life.set_wild([])
+	_expect(mm.visible_instance_count == 2 and life._dog_mmi.visible, "the boars leaving took the dogs too")
 	life.free()
 
 

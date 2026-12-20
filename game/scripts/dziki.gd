@@ -118,6 +118,9 @@ var _unseen := 0.0
 var _trail := PackedVector3Array()
 var _trail_last := Vector2.INF
 var _pos := PackedVector2Array()
+## The rows handed to `draw` ([at, yaw, scale, coat] per animal), made once per family and
+## updated in place, so drawing allocates nothing per frame.
+var _rows: Array = []
 var _size := PackedFloat32Array()
 var _hop := PackedVector2Array()
 var _hop_t := PackedFloat32Array()
@@ -346,6 +349,10 @@ func _try_start(f3: Vector3, waited: float) -> void:
 		return
 	if hold.is_valid() and bool(hold.call()) and mode < FORCE:
 		return
+	if mode < FORCE and vehicle.is_valid():
+		var veh: Array = vehicle.call()
+		if veh.size() > 2 and bool(veh[2]):
+			return
 	var f := Vector2(f3.x, f3.z)
 	var cands: Array[int] = []
 	var total := 0.0
@@ -435,7 +442,9 @@ func _start(si: int, f: Vector2, f3: Vector3) -> void:
 		_size = PackedFloat32Array()
 		_hop = PackedVector2Array()
 		_hop_t = PackedFloat32Array()
+		_rows = []
 		for m: Dictionary in _fam:
+			_rows.append([Vector3.ZERO, 0.0, m["scale"], m["coat"]])
 			var tp := Rules.on_trail(_trail, float(m["gap"]))
 			_pos.append(Vector2(tp.x, tp.z) + _side_of(m, 0.0))
 			_size.append((m["scale"] as Vector3).z)
@@ -453,6 +462,7 @@ func _retire(why: String) -> void:
 	if _site >= 0:
 		_site_rest[_sites[_site]["id"]] = _age_clock() + SITE_REST
 	_fam = []
+	_rows = []
 	_site = -1
 	_rest = REST
 	if draw.is_valid():
@@ -499,12 +509,15 @@ func _decide(f3: Vector3, dt: float) -> void:
 			any_seen = true
 	mid /= float(_fam.size())
 	_unseen = 0.0 if any_seen else _unseen + dt
-	if not any_seen and (mid.distance_to(f) > GONE_M or (_age > LIFE and _unseen > 2.0)):
-		_retire("far" if mid.distance_to(f) > GONE_M else "old")
-		return
-	# The car.
 	var veh: Array = vehicle.call() if vehicle.is_valid() else []
 	var flying := veh.size() > 2 and bool(veh[2])
+	# Out of view, the family goes when it is far or old, and also while the player flies or the
+	# first-minutes guide / a mission holds the city quiet (no pop in view; no new family either).
+	var quiet := mode < FORCE and (flying or (hold.is_valid() and bool(hold.call())))
+	if not any_seen and (mid.distance_to(f) > GONE_M or (_age > LIFE and _unseen > 2.0) or quiet):
+		_retire("far" if mid.distance_to(f) > GONE_M else ("quiet" if quiet else "old"))
+		return
+	# The car.
 	if not veh.is_empty() and not flying and veh[0] != Vector3.INF:
 		var c3: Vector3 = veh[0]
 		var c := Vector2(c3.x, c3.z)
@@ -726,14 +739,14 @@ func _y_at(i: int) -> float:
 func _draw() -> void:
 	if not draw.is_valid():
 		return
-	var list: Array = []
 	for i in _fam.size():
 		var m := _fam[i]
 		var mv := float(m.get("moving", 0.0))
 		var bob := absf(sin(_age * (7.0 + mv * 2.0) + float(i) * 1.3)) * minf(mv, 3.0) * 0.025
-		var sc: Vector3 = m["scale"]
-		list.append([Vector3(_pos[i].x, _y_at(i) + bob, _pos[i].y), float(m.get("yaw", 0.0)), sc, m["coat"]])
-	draw.call(list)
+		var row: Array = _rows[i]
+		row[0] = Vector3(_pos[i].x, _y_at(i) + bob, _pos[i].y)
+		row[1] = float(m.get("yaw", 0.0))
+	draw.call(_rows)
 
 
 # --- tests -----------------------------------------------------------------------------------------

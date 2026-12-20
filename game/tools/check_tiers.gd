@@ -139,6 +139,7 @@ func _initialize() -> void:
 	_check_shadow_trial()
 	_check_android()
 	_check_mac()
+	_check_boars()
 
 	if problems.is_empty():
 		print("check_tiers: OK (%d model ids, %d screens, %d comparisons with loop 2b, %d phones for Auto's budget)" % [
@@ -403,3 +404,14 @@ func _check_mac() -> void:
 	if not MacMode.is_touch(touch) or not MacMode.is_touch(click) or MacMode.is_touch(wheel):
 		problems.append("mac: a touch or click brings the pads back, the wheel doesn't")
 	print("mac: detection, Auto, x2 inside %.0f MP with MSAA 4x, overrides, keys and touches checked" % Tiers.MAC_BUDGET)
+
+
+## Wild boars (dziki.gd, 2026-12-20): the family's cap by level (Low 3, Medium 4, High the
+## owner's default 5, Ultra and Max 7), all inside the Dogs MultiMesh's 8 wild slots.
+func _check_boars() -> void:
+	var want := {Tiers.LOW: 3, Tiers.MEDIUM: 4, Tiers.HIGH: 5, Tiers.ULTRA: 7, Tiers.EXPERIMENTAL: 7}
+	for q: int in want:
+		var got := int(Tiers.value(q, "boars", 5))
+		if got != want[q] or got > 8:
+			problems.append("%s: boars %d, wanted %d (at most 8, city_life WILD_MAX)" % [Tiers.NAMES[q], got, want[q]])
+	print("boars: family caps by level checked")
