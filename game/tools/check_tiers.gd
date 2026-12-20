@@ -177,7 +177,7 @@ func _check_road_detail() -> void:
 			return
 		main = Main.new()
 		main.settings.path = PATH
-		main.flags.parse_with(PackedStringArray(["--nosave", "--model=desktop-fixture"]))
+		main.flags.parse_with(PackedStringArray(["--model=desktop-fixture"]))
 		Main.Models.rich_road = c[2] < Tiers.HIGH
 		main._load_settings()
 		if main.auto_quality != Tiers.MEDIUM or main.quality_choice != c[0] or main.quality != c[2] \
