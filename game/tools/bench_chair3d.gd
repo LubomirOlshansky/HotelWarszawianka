@@ -3,12 +3,14 @@ extends SceneTree
 ##   godot --path game --rendering-method mobile --disable-vsync --resolution 1920x1080 --quit-after 1800000 --script res://tools/bench_chair3d.gd -- --nosave
 ## --seed=N (default 2008), --pilot=fast|drift|ordinary (default fast), --off=shadow+fog+… mirror the phone bench.
 ## --tier=low|medium|high|ultra selects the floor profile (default high).
+## --rules=reference|v2 and --level=intern|specialist|director select the Cup setup.
 ## --refresh-hz=N overrides the display rate for the cadence estimate. --timeout=SECONDS defaults to 180.
 ## Compare the RACE wall p50 across identical runs. The world and parent viewport timings are reported separately.
 
 const Floor := preload("res://scripts/chair3d/floor.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
+const CupRules := preload("res://scripts/chair3d/cup_rules.gd")
 
 const PHASES: Array[Floor.Phase] = [Floor.Phase.MENU, Floor.Phase.COUNT, Floor.Phase.RACE,
 	Floor.Phase.PROMO, Floor.Phase.REPLAY]
@@ -43,6 +45,8 @@ func _finalize() -> void:
 func _setup() -> void:
 	var seed := 2008
 	var pilot := "fast"
+	var rules := CupRules.REFERENCE
+	var level := CupRules.DEFAULT_LEVEL
 	var tier := Tiers.HIGH
 	var off := PackedStringArray()
 	var refresh := DisplayServer.screen_get_refresh_rate()
@@ -56,6 +60,10 @@ func _setup() -> void:
 			seed = int(value)
 		elif arg.begins_with("--pilot="):
 			pilot = arg.trim_prefix("--pilot=")
+		elif arg.begins_with("--rules="):
+			rules = CupRules.rules_name(arg.trim_prefix("--rules="))
+		elif arg.begins_with("--level="):
+			level = arg.trim_prefix("--level=")
 		elif arg.begins_with("--tier="):
 			tier = Tiers.floor38_flag(arg.trim_prefix("--tier="))
 			if tier < 0:
@@ -75,6 +83,9 @@ func _setup() -> void:
 	if pilot not in ["fast", "drift", "ordinary"]:
 		_fail("expected --pilot=fast|drift|ordinary")
 		return
+	if rules not in CupRules.FIELD_REVISIONS or level not in CupRules.LEVELS:
+		_fail("expected --rules=reference|v2 and --level=intern|specialist|director")
+		return
 	for feature: String in off:
 		if feature not in SWITCHES:
 			_fail("unknown feature in --off: %s" % feature)
@@ -83,6 +94,8 @@ func _setup() -> void:
 	_floor = Floor.new()
 	_floor.auto = pilot
 	_floor.auto_seed = seed
+	_floor.cup_rules = rules
+	_floor.cup_level = level
 	_floor.off = off
 	_floor.forced_tier = tier
 	_floor.pause_on_focus = false

@@ -35,6 +35,7 @@ const Layout := preload("res://scripts/chair3d/layout.gd")
 const Menu := preload("res://scripts/chair3d/menu.gd")
 const Ghost := preload("res://scripts/chair3d/ghost.gd")
 const Replay := preload("res://scripts/chair3d/replay.gd")
+const CupRules := preload("res://scripts/chair3d/cup_rules.gd")
 const Words := preload("res://scripts/chair3d/words.gd")
 const AppealSheet := preload("res://scripts/chair3d/appeal_sheet.gd")
 const Appeal := preload("res://scripts/chair3d/appeal.gd")
@@ -93,6 +94,8 @@ var _testing := {}
 var prefs := {}
 ## The cup's rivals: Two challengers (sim `duel`) instead of the standard field.
 var duel := false
+var cup_rules := CupRules.REFERENCE
+var cup_level := CupRules.DEFAULT_LEVEL
 ## After hours (21:00 on, chair_race.gd): RACE is the Time Trial against the ghost, the floor empty.
 var after_hours := false
 ## The Appeal's colleague benchmark ({name, ms, splits} from a CB1 code, appeal.js `readCode`; {} the first).
@@ -447,9 +450,11 @@ func start(seed_value := 0, again := false) -> void:
 	elif mode == "test":
 		race = Race.new({"id": int(_testing["id"]), "chair": int(_testing["chair"]), "kit": int(_testing["kit"]),
 				"seed": int(Garage.data().get("test_seed", 2008)), "trial": true, "cupHandling": true})
+	elif _restarting and not trial:
+		race = Race.new({"cup_config": race.cup_config})
 	else:
 		race = Race.new({"id": rider_id, "chair": 0 if trial else chair, "kit": 0 if trial else kit,
-				"seed": seed, "trial": trial, "duel": duel and not trial})
+				"seed": seed, "trial": trial, "duel": duel and not trial, "rules": cup_rules, "level": cup_level})
 	clock = Clock.new(race)
 	_recorder = Ghost.new(rider_id, 0) if mode == "trial" else null
 	tape = Replay.new() if mode == "cup" and not "tape" in off else null  # `:off:tape`, the bench without the recorder
@@ -487,6 +492,8 @@ func start(seed_value := 0, again := false) -> void:
 		config.merge({"seed": race.seed, "pilot": auto, "mode": mode, "driver": player.id,
 			"chair": player.chair, "kit": player.kit, "duel": race.duel, "riders": race.riders.size(),
 			"ghost": stage.ghost_who.x >= 0, "off": Array(off)})
+		if not trial:
+			config["cup_config"] = race.cup_config
 		print("chairs3d: race config ", JSON.stringify(config))
 		print("chairs3d: stage built in %.1f ms" % (stage_build_usec / 1000.0))
 	result = {}
@@ -553,7 +560,7 @@ func resume() -> void:
 
 func again() -> void:
 	if phase == Phase.CARD:
-		start(seed + 1, true)
+		start(CupRules.rematch_seed(race.seed) if mode == "cup" else seed + 1, true)
 
 
 func _process(dt: float) -> void:
@@ -784,7 +791,7 @@ func _tick() -> void:
 func _replay_start() -> void:
 	if tape == null or tape.clip() == Vector2.ZERO:
 		return
-	_replay_race = Race.new({"id": rider_id, "chair": chair, "kit": kit, "seed": seed, "duel": duel})
+	_replay_race = Race.new({"cup_config": race.cup_config})
 	replay_t = tape.clip().x
 	_replay_i = -1
 	_replay_event_i = 0
@@ -838,9 +845,11 @@ func _finished() -> void:
 	for t: float in me.laps:
 		best = minf(best, t)
 	result = {"place": me.rank, "finished": me.finish > 0.0, "time": me.finish, "best_lap": best,
-			"track": "floor38", "floor": 38, "n": race.riders.size(), "seed": seed, "again": _again,
+			"track": "floor38", "floor": 38, "n": race.riders.size(), "seed": race.seed, "again": _again,
 			"bonus": int(me.stats.get("bonus", 0)), "passes": int(me.stats.get("passes", 0)), "frames": frames(),
 			"mode": mode, "laps": me.laps.duplicate(), "splits": me.splits.duplicate(), "goal": goal}
+	if mode == "cup":
+		result["cup_config"] = race.cup_config
 	if mode == "cup" and me.finish > 0.0 and me.laps.size() == 3:
 		var previous := best_lap
 		var name := _my_name()

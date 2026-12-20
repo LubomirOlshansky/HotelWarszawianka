@@ -14,6 +14,7 @@ extends SceneTree
 ## Prints `chair3d sim: OK` and exits 0, or the failures and exits 1.
 
 const Race := preload("res://scripts/chair3d/race.gd")
+const CupRules := preload("res://scripts/chair3d/cup_rules.gd")
 const PROBES := ["launch-brake", "nitro-tap", "nitro-hold", "kick-early", "kick-good", "pad-centre", "pad-miss"]
 const POS_TOL := 0.05
 const SPEED_TOL := 0.1
@@ -45,6 +46,7 @@ func _init() -> void:
 		_run_case(c)
 	_spec_probes()
 	_documents_probe()
+	_cup_streams()
 	if _fail.is_empty():
 		print("chair3d sim: OK")
 		quit(0)
@@ -52,6 +54,78 @@ func _init() -> void:
 		for f in _fail:
 			print("chair3d sim: FAIL ", f)
 		quit(1)
+
+
+func _cup_streams() -> void:
+	# Seed, stream index, warmed state, then the first two draws as uint32s.
+	for vector: Array in [
+		[0, 1, 350025589, 2158830160, 448106863],
+		[2008, 7, 3831704147, 2054171542, 1730473469],
+		[2008, 8, 1313263252, 2563401955, 3802904806],
+		[2008, 37, 1292921329, 151214748, 3773871435],
+		[2008, 38, 3069447730, 660445161, 1551335476],
+		[0xffffffff, 45, 1048791824, 227681071, 2524346050],
+	]:
+		var state := CupRules.stream_state(vector[0], vector[1])
+		for i in range(2, vector.size()):
+			if state != vector[i]:
+				_fail.append("stream vector %d/%d at index %d" % [vector[0], vector[1], i])
+			state = CupRules.advance(state)
+	var ref := Race.new({"id": 8, "seed": 2008, "duel": true})
+	for level: String in CupRules.LEVELS:
+		var race := Race.new({"id": 8, "seed": 2008, "duel": true, "rules": "v2", "level": level})
+		if race.cup_config.level != level or race.candidates != ref.candidates:
+			_fail.append("Cup setup changed for " + level)
+		for slot in ref.riders.size():
+			var r: Race.Rider = race.riders[slot]
+			var want: Race.Rider = ref.riders[slot]
+			if [r.id, r.chair, r.delay, r.s, r.x] != [want.id, want.chair, want.delay, want.s, want.x]:
+				_fail.append("roster or grid changed for %s slot %d" % [level, slot])
+		for i in ref.trays.size():
+			if race.trays[i].item != ref.trays[i].item:
+				_fail.append("initial tray %d changed for %s" % [i, level])
+	for opts: Dictionary in [{"trial": true}, {"trial": true, "appeal": true}, {"trial": true, "cupHandling": true}]:
+		opts["rules"] = "v2"
+		var solo := Race.new(opts)
+		var start_rng := solo._rng
+		solo.step(Race.TICK, null, [null])
+		if not solo.cup_config.is_empty() or solo.riders.size() != 1 or not solo.trays.is_empty() \
+				or not solo._streams.is_empty() or solo._rng != start_rng:
+			_fail.append("solo race acquired Cup state or consumed a bot draw")
+	_tray_streams()
+
+
+func _tray_streams() -> void:
+	var base := Race.new({"seed": 2008, "rules": "v2"})
+	var extra := Race.new({"seed": 2008, "rules": "v2"})
+	extra.time = 10.0
+	var bot: Race.Rider = extra.riders[1]
+	var me := extra.player()
+	var first_items := [5, 7, 2, 6, 3, 4, 0, 5]
+	var last_items := [0, 7, 2, 6, 0, 5, 8, 5]
+	for i in first_items.size():
+		base.trays[0].active = false
+		base.trays[0].respawn = Race.TICK
+		base._documents(Race.TICK)
+		for j in i + 1:
+			bot.decision = 0.0
+			extra._bot_v2(bot)
+		var last: Race.Tray = extra.trays.back()
+		me.s = last.s
+		me.x = last.x
+		me.item = -1
+		extra._trays(me, Race.TICK)
+		var wait := .55 + float(CupRules.advance(CupRules.stream_state(2008, 38))) / CupRules.UINT32_SIZE * .68
+		if last.active or (i == 0 and me.item_wait != wait):
+			_fail.append("pickup wait did not use slot 0's stream")
+		extra._documents(1.25)
+		extra.trays[0].active = false
+		extra.trays[0].respawn = Race.TICK
+		extra._documents(Race.TICK)
+		if base.trays[0].item != first_items[i] or extra.trays[0].item != first_items[i] or last.item != last_items[i]:
+			_fail.append("tray respawn %d changed after extra decisions or a different tray pickup" % (i + 1))
+	if base._streams[1] == extra._streams[1] or base._streams[2] != extra._streams[2]:
+		_fail.append("slot 1 bot did not consume its own decision stream")
 
 
 ## Cases from the unpacked reference folder: manifest + inputs/state/events CSVs.

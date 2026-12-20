@@ -466,6 +466,8 @@ func _replay() -> void:
 			_floor.press("incident")
 			if _floor.phase != Floor.Phase.REPLAY:
 				_fails.append("View incident did not start the replay")
+			elif not is_same(_floor._replay_race.cup_config, _floor.race.cup_config):
+				_fails.append("View incident did not reuse the Cup setup")
 	if _floor.phase == Floor.Phase.REPLAY and _floor.get("_replay_race") != null:
 		_replay_last = _floor.replay_t
 		var s: float = _floor._replay_race.player().s
@@ -883,6 +885,7 @@ func _restart() -> void:
 	if int(_floor.race.seed) != _floor.auto_seed:
 		_fails.append("the automatic Cup ignored the pinned seed %d" % _floor.auto_seed)
 	var old: RefCounted = _floor.tape
+	var setup: Dictionary = _floor.race.cup_config
 	_floor.hud.layout.update(_floor.hud.size)
 	_floor.touch_input()
 	var old_hits: Dictionary[String, Rect2] = _floor.hud.layout.race_hits
@@ -893,9 +896,13 @@ func _restart() -> void:
 		_fails.append("the cup did not pause at %.1f s" % _floor.race.time)
 		return
 	_floor.standings = true  # as if the sheet had been up: Restart must clear it
+	_floor.duel = not _floor.duel
 	_floor.press("restart")
+	_floor.duel = setup.duel
 	if _floor.phase != Floor.Phase.COUNT or _floor.race == null or _floor.race.time != 0.0:
 		_fails.append("Restart did not go back to the countdown at 0 s (phase %d)" % _floor.phase)
+	elif not is_same(_floor.race.cup_config, setup) or _floor.race.duel != setup.duel:
+		_fails.append("Restart did not reuse the Cup setup")
 	if _floor.tape == null or _floor.tape == old or not _floor.tape.frames.is_empty():
 		_fails.append("Restart did not start a fresh incident tape")
 	if _floor.standings or _floor._replay_race != null or _floor.replay_t != 0.0:
@@ -927,6 +934,8 @@ func _modes() -> void:
 	if not _ghost_seen:
 		_fails.append("the second Time Trial never drew the first one's ghost")
 	var ap: Dictionary = _results[3]
+	if ap.get("seed", 0) != Floor.APPEAL_SEED:
+		_fails.append("the Appeal result did not report the effective seed")
 	if str(ap.get("mode", "")) != "appeal" or not bool(ap.get("finished", false)) or (ap.get("laps", []) as Array).size() != 1:
 		_fails.append("the Appeal did not finish one lap: %s" % str(ap).left(200))
 	var sp: Array = ap.get("splits", [])

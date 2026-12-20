@@ -1,7 +1,7 @@
 extends RefCounted
 ## Circle Back's race (docs/design/chair3d-spec.md §3–9): eight office chairs on floor 38, three laps, one
 ## fixed 120 Hz tick. Written natively from the spec, not from the original's code. The race owns its
-## own clock and random stream; it never reads frame time, never moves a rider to a trace, and gives the
+## own clock and random streams; it never reads frame time, never moves a rider to a trace, and gives the
 ## bots only the inputs a person has. `step(h, cmd)` advances one tick and appends what happened to
 ## `events` (drained by the view, the sound and the HUD; the order is part of the rules' contract).
 ##
@@ -10,6 +10,7 @@ extends RefCounted
 
 const Track := preload("res://scripts/chair3d/track.gd")
 const Furniture := preload("res://scripts/chair3d/furniture.gd")
+const CupRules := preload("res://scripts/chair3d/cup_rules.gd")
 const Body := Furniture.Body
 const Contact := Furniture.Contact
 
@@ -57,6 +58,7 @@ class Tray:
 	var item := 0
 	var active := true
 	var respawn := 0.0
+	var stream_index := 0
 
 
 class Hazard:
@@ -315,15 +317,24 @@ var events: Array = []
 var impact_seq := 0
 var file_no := 0
 var _rng := 0
+var _streams := PackedInt64Array()
+var _cup_config := {}
+var cup_config: Dictionary:
+	get: return _cup_config
 var _empty := Cmd.new()
 
 
 func _init(opts: Dictionary = {}) -> void:
 	track = Track.get_shared()
 	L = track.length
-	seed = int(opts.get("seed", 2008)) & 0xFFFFFFFF
 	trial = bool(opts.get("trial", false))
 	appeal = bool(opts.get("appeal", false))
+	if not trial:
+		_cup_config = opts["cup_config"] if opts.has("cup_config") else CupRules.capture(opts)
+		opts = _cup_config
+	else:
+		_cup_config.make_read_only()
+	seed = int(opts.get("seed", 2008)) & CupRules.UINT32_MASK
 	duel = bool(opts.get("duel", false))
 	equalized = trial and not bool(opts.get("cupHandling", false))
 	if duel:
@@ -357,8 +368,13 @@ func _init(opts: Dictionary = {}) -> void:
 					t.item = 5
 				else:
 					t.item = (index + seed) % 9
+				t.stream_index = CupRules.FIRST_TRAY_STREAM + index
 				trays.append(t)
 				index += 1
+		if _cup_config["rules"] == CupRules.V2:
+			_streams.resize(CupRules.LAST_STREAM + 1)
+			for i in range(1, _streams.size()):
+				_streams[i] = CupRules.stream_state(seed, i)
 	order = riders.duplicate()
 
 
@@ -376,8 +392,16 @@ func _spawn(id: int, chair: int, slot: int) -> Rider:
 
 ## The race's own stream (spec §3): an LCG on 32 bits.
 func random() -> float:
-	_rng = (_rng * 1664525 + 1013904223) & 0xFFFFFFFF
-	return float(_rng) / 4294967296.0
+	_rng = CupRules.advance(_rng)
+	return float(_rng) / CupRules.UINT32_SIZE
+
+
+func _stream_random(index: int) -> float:
+	if _streams.is_empty():
+		return random()
+	var state := CupRules.advance(_streams[index])
+	_streams[index] = state
+	return float(state) / CupRules.UINT32_SIZE
 
 
 func player() -> Rider:
@@ -416,7 +440,10 @@ func step(h: float, cmd: Cmd = null, by_slot: Array = []) -> void:
 		else:
 			c = null
 		if c == null:
-			c = _empty if r.finish > 0.0 else _bot(r)
+			if trial or r.finish > 0.0:
+				c = _empty
+			else:
+				c = _bot_reference(r) if _streams.is_empty() else _bot_v2(r)
 		_move(r, h, c)
 	for i in riders.size():
 		for j in range(i + 1, riders.size()):
@@ -675,7 +702,7 @@ func _trays(r: Rider, h: float) -> void:
 				p.respawn = 1.25
 				r.item = p.item
 				r.charges = 3 if r.item == 5 else 1
-				r.item_wait = .55 + random() * .68
+				r.item_wait = .55 + _stream_random(CupRules.FIRST_PICKUP_WAIT_STREAM + r.slot) * .68
 				if exchange:
 					r.traded = 1.3
 				_emit("pickup", r, {"item": p.item, "exchange": exchange})
@@ -719,7 +746,7 @@ func _documents(h: float) -> void:
 			tray.respawn -= h
 			if tray.respawn <= 0.0:
 				tray.active = true
-				tray.item = int(floor(random() * 9))
+				tray.item = int(floor(_stream_random(tray.stream_index) * 9))
 	var i := hazards.size() - 1
 	while i >= 0:
 		var p: Hazard = hazards[i]
@@ -765,7 +792,11 @@ func _bend(s: float) -> float:
 
 
 ## The bots (spec §8): only a person's inputs.
-func _bot(r: Rider) -> Cmd:
+func _bot_v2(r: Rider) -> Cmd:
+	return _bot_reference(r)
+
+
+func _bot_reference(r: Rider) -> Cmd:
 	var c := Cmd.new()
 	if time < r.delay:
 		return c
@@ -780,14 +811,14 @@ func _bot(r: Rider) -> Cmd:
 	var straight := (s > 367.0 or s < 34.0) or (s > 111.0 and s < 135.0) or (s > 291.0 and s < 334.0)
 	if r.decision <= 0.0 or int(straight) != r.was_straight:
 		r.was_straight = int(straight)
-		r.decision = .86 + random() * .94
+		r.decision = .86 + _stream_random(r.slot) * .94
 		if straight:
-			r.plan = 1 if random() < kicking * .83 else 0
+			r.plan = 1 if _stream_random(r.slot) < kicking * .83 else 0
 		else:
-			r.plan = 2 if (abs_k > .025 and random() < slide * .54) else 0
-		if random() < .072 + .035 * risk:
-			r.ai_error = .42 + .65 * random()
-		r.noise = (random() - .5) * .8
+			r.plan = 2 if (abs_k > .025 and _stream_random(r.slot) < slide * .54) else 0
+		if _stream_random(r.slot) < .072 + .035 * risk:
+			r.ai_error = .42 + .65 * _stream_random(r.slot)
+		r.noise = (_stream_random(r.slot) - .5) * .8
 	var lane := base + r.noise
 	if r.s < 5.0:
 		lane = (1.0 if r.slot % 2 == 1 else -1.0) * (.65 + .88 * (r.slot >> 1))

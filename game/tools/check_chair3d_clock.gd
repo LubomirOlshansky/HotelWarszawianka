@@ -10,6 +10,7 @@ extends SceneTree
 
 const Race := preload("res://scripts/chair3d/race.gd")
 const Clock := preload("res://scripts/chair3d/clock.gd")
+const CupRules := preload("res://scripts/chair3d/cup_rules.gd")
 const RACE_SECONDS := 24.0
 ## p99.9 of one eight-chair tick on the Mac, ms (the phone has ~5 ms of game script a frame).
 const TICK_BUDGET_MS := 1.5
@@ -35,8 +36,9 @@ func _script() -> Array:
 
 ## Runs the script with frames from `frames` (a Callable returning the next dt) and optional pause at
 ## race time `pause_at` lasting `pause_wall` seconds of wall time. Returns [race, events].
-func _run(frames: Callable, pause_at := -1.0, pause_wall := 0.0) -> Array:
-	var race: RefCounted = Race.new({"id": 8, "chair": 0, "seed": 2008})
+func _run(frames: Callable, pause_at := -1.0, pause_wall := 0.0, race: Race = null) -> Array:
+	if race == null:
+		race = Race.new({"id": 8, "chair": 0, "seed": 2008})
 	var clock: RefCounted = Clock.new(race)
 	var actions := _script()
 	var i := 0
@@ -74,11 +76,13 @@ func _run(frames: Callable, pause_at := -1.0, pause_wall := 0.0) -> Array:
 	return [race, events]
 
 
-func _signature(race: RefCounted) -> String:
-	var parts: PackedStringArray = []
+func _signature(race: Race) -> Array:
+	var parts := [race.tick, race.time, race._rng, race._streams.duplicate()]
 	for r: RefCounted in race.riders:
-		parts.append("%d:%.12f,%.12f,%.12f,%.12f,%d,%.9f" % [r.slot, r.s, r.x, r.v, r.yaw, r.lap, r.nitro])
-	return ",".join(parts)
+		parts.append([r.id, r.chair, r.kit, r.delay, r.s, r.x, r.v, r.yaw, r.lap, r.nitro, r.item, r.item_wait])
+	for tray: Race.Tray in race.trays:
+		parts.append([tray.active, tray.item, tray.respawn])
+	return parts
 
 
 func _init() -> void:
@@ -111,6 +115,7 @@ func _init() -> void:
 		_fail.append("pause: the race depends on how long the pause lasted or the frame rate")
 	else:
 		print("chair3d clock: pause    same race after 3 s and 0.5 s pauses")
+	_cup_restart(cases)
 	_cost()
 	_touch_commands()
 	if _fail.is_empty():
@@ -120,6 +125,29 @@ func _init() -> void:
 		for f in _fail:
 			print("chair3d clock: FAIL ", f)
 		quit(1)
+
+
+func _cup_restart(frames: Dictionary) -> void:
+	var opts := {"id": 8, "chair": 2, "kit": 3, "seed": 2008, "rules": "v2", "level": "director", "duel": true}
+	var live := Race.new(opts)
+	var config := live.cup_config
+	var initial_streams := live._streams.duplicate()
+	if not config.is_read_only() or not config.revisions.is_read_only() or config.revisions.cup_field != 2:
+		_fail.append("Cup configuration or revisions were not frozen")
+	opts.merge({"seed": 123, "id": 0, "chair": 0, "kit": 0, "level": "intern", "duel": false}, true)
+	var original := _run(frames["60 fps"], -1, 0, live)
+	for name in ["30 fps", "120 fps", "drops"]:
+		var restart := Race.new({"cup_config": config})
+		var got := _run(frames[name], -1, 0, restart)
+		if restart.cup_config != config or _signature(restart) != _signature(live) or got[1] != original[1]:
+			_fail.append("v2 Restart changed state or events at %s" % name)
+	var rematch_opts := config.duplicate()
+	rematch_opts.seed = CupRules.rematch_seed(live.seed)
+	var again := Race.new(rematch_opts)
+	if again.seed != 106737 or again.riders[1].id == live.riders[1].id or again._streams == initial_streams:
+		_fail.append("Race Again did not vary the seed, grid and streams")
+	if CupRules.rematch_seed(1000000) != 104729 or CupRules.rematch_seed(895272) != 1:
+		_fail.append("Race Again did not wrap into the allowed seed range")
 
 
 ## Floor-flow tests the finger events. The clock must preserve both hands and each stamped
