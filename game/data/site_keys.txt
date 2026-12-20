@@ -1256,6 +1256,7 @@ pw_lotniczy
 pw_mechaniki
 pw_nowy_lotniczy
 pwpw
+pwt
 pzu
 q22
 radisson_coll

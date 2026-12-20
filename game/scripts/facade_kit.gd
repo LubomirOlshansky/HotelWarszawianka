@@ -2716,6 +2716,147 @@ func kit_curtain(u0: float, u1: float, y0: float, y1: float, bay: float, floor: 
 		_kquad(c - 0.03, c + 0.03, y0, y1, f + 0.08, mullion)
 
 
+## A contemporary double-skin steel-exoskeleton curtain wall (Pracownia Przewrotu Kopernikańskiego,
+## 2026-12-20): a pale translucent spandrel backing (`spandrel`), vision glazing (`glass`) per bay
+## and floor cut in `cuts` (rows listed in `solid_rows` mix in paler translucent solid interior bays),
+## projecting 3D horizontal steel deck/fascia bands in `cage` at each floor cut, and slim 3D
+## projecting vertical steel fins at every bay edge. Layers stay >= 2.5 cm apart (no z-fighting).
+## 42 + 10 a bay triangles (for 2 storeys).
+func kit_double_skin(u0: float, u1: float, cuts: Array, bay: float, glass: Color, spandrel: Color,
+		cage: Color, solid_rows: Array = [], top_band := true) -> void:
+	if u1 - u0 < 1.0 or cuts.size() < 2:
+		return
+	var f := _face
+	var y_lo := float(cuts[0])
+	var y_hi := float(cuts[cuts.size() - 1])
+	var nb := maxi(1, roundi((u1 - u0) / maxf(bay, 0.8)))
+	var bw := (u1 - u0) / float(nb)
+	var keep := _mode
+	# Continuous pale backing/spandrel veil behind the vision panes.
+	_kquad(u0, u1, y_lo, y_hi, f + 0.03, spandrel)
+	# Vision glazing per floor row and bay (upper 74% of each storey, leaving a crisp pale spandrel
+	# strip at the foot of each floor; rows in solid_rows alternate opaque translucent panels).
+	for r in cuts.size() - 1:
+		var r0 := float(cuts[r])
+		var r1 := float(cuts[r + 1])
+		var fh := r1 - r0
+		var py0 := r0 + fh * 0.24
+		var py1 := r1 - 0.14
+		var has_solid := r in solid_rows
+		for k in nb:
+			var c0 := u0 + bw * float(k) + 0.05
+			var c1 := u0 + bw * float(k + 1) - 0.05
+			var cx := (c0 + c1) * 0.5
+			var hval := absf(sin(float(k) * 1.73 + float(r) * 3.17 + u0 * 0.41))
+			if has_solid and (k % 5 == 1 or k % 5 == 2 or hval > 0.72):
+				_kquad(c0, c1, py0, py1, f + 0.06, spandrel.lerp(glass, 0.34), M_STONE)
+			else:
+				_kquad(c0, c1, py0, py1, f + 0.06, glass, _lit(cx, r0))
+	# Projecting 3D vertical steel fins at every bay edge (front + left/right cheeks = 6 tris each).
+	var fin_y0 := y_lo + 0.125
+	var fin_y1 := y_hi - (0.125 if top_band else 0.02)
+	var v_in := f + 0.09
+	var v_out := f + 0.31
+	var n_front := Vector3(_b.x, 0.0, _b.y)
+	var n_right := Vector3(_a.x, 0.0, _a.y)
+	var fin_front := cage.lightened(0.06)
+	var fin_l := cage.darkened(0.14)
+	var fin_r := cage.darkened(0.24)
+	_mode = M_STONE
+	for k in nb + 1:
+		var cu := u0 + bw * float(k)
+		var fl := maxf(u0, cu - 0.04)
+		var fr := minf(u1, cu + 0.04)
+		var p_lo_l := _w(fl, v_out)
+		var p_lo_r := _w(fr, v_out)
+		var p_in_l := _w(fl, v_in)
+		var p_in_r := _w(fr, v_in)
+		_quad(Vector3(p_lo_l.x, fin_y0, p_lo_l.y), Vector3(p_lo_r.x, fin_y0, p_lo_r.y),
+				Vector3(p_lo_r.x, fin_y1, p_lo_r.y), Vector3(p_lo_l.x, fin_y1, p_lo_l.y),
+				n_front, fin_front)
+		_quad(Vector3(p_in_l.x, fin_y0, p_in_l.y), Vector3(p_lo_l.x, fin_y0, p_lo_l.y),
+				Vector3(p_lo_l.x, fin_y1, p_lo_l.y), Vector3(p_in_l.x, fin_y1, p_in_l.y),
+				-n_right, fin_l)
+		_quad(Vector3(p_lo_r.x, fin_y0, p_lo_r.y), Vector3(p_in_r.x, fin_y0, p_in_r.y),
+				Vector3(p_in_r.x, fin_y1, p_in_r.y), Vector3(p_lo_r.x, fin_y1, p_lo_r.y),
+				n_right, fin_r)
+	# Projecting 3D horizontal steel deck/catwalk fascia bands at every floor cut.
+	for r in cuts.size():
+		if r == cuts.size() - 1 and not top_band:
+			continue
+		var cy := float(cuts[r])
+		var band_v0 := f + (0.335 if r > 0 and r < cuts.size() - 1 else 0.09)
+		var band_col := cage.lightened(0.05) if r == cuts.size() - 1 else cage
+		_kbox(u0, u1, band_v0, f + 0.39, cy - 0.12, cy + 0.12, band_col)
+		if r > 0 and r < cuts.size() - 1:
+			_kquad(u0, u1, cy - 0.24, cy - 0.125, f + 0.085, KIT_SHADE)
+	_mode = keep
+
+
+## A raised open steel roof rack carrying `rows` parallel tilted photovoltaic (solar) panels in the
+## current local frame (`u0..u1` across the rows, `v0..v1` along each panel's depth, standing on `y`
+## up to `y + height`). Panels slope down toward +v (sunward) at `tilt` rise/run inside a slim steel
+## gantry of vertical posts and horizontal rails (Pracownia Przewrotu Kopernikańskiego, 2026-12-20).
+## 88 + 12 a panel triangles.
+func kit_solar_rack(u0: float, u1: float, v0: float, v1: float, y: float, rows: int,
+		panel_col: Color, frame_col: Color, height := 2.25, tilt := 0.45) -> void:
+	var n := maxi(1, rows)
+	var span_u := u1 - u0
+	var span_v := v1 - v0
+	if span_u < 1.0 or span_v < 1.0:
+		return
+	var keep := _mode
+	_mode = M_STONE
+	# Open steel gantry frame: 4 posts along the front (+v) and 4 along the back (-v), plus top and mid rails.
+	var post_n := 4
+	var pr := 0.11
+	var rail_hi := y + height
+	var rail_mid := y + height * 0.42
+	for side_v: float in [v0 + 0.16, v1 - 0.16]:
+		for i in post_n:
+			var pu := lerpf(u0 + 0.16, u1 - 0.16, float(i) / float(post_n - 1))
+			_kbox(pu - pr, pu + pr, side_v - pr, side_v + pr, y, rail_hi - 0.14, frame_col)
+		_kbox(u0 + 0.06, u1 - 0.06, side_v - 0.11, side_v + 0.11, rail_hi - 0.14, rail_hi, frame_col.lightened(0.08))
+		_kbox(u0 + 0.06, u1 - 0.06, side_v - 0.06, side_v + 0.06, rail_mid - 0.06, rail_mid + 0.06, frame_col.darkened(0.06))
+	# `n` parallel tilted dark-slate solar panels sloping down from (v0, y_hi) to (v1, y_lo).
+	var slot_w := span_u / float(n)
+	var pad := minf(slot_w * 0.15, 0.34)
+	var rise := clampf(span_v * tilt, 0.5, height * 0.64)
+	var y_lo := rail_mid + 0.08
+	var y_hi := y_lo + rise
+	var thick := 0.12
+	var n_u := Vector3(_a.x, 0.0, _a.y)
+	var pv_dir := Vector3(_b.x * span_v, y_lo - y_hi, _b.y * span_v).normalized()
+	var n_top := n_u.cross(pv_dir).normalized()
+	if n_top.y < 0.0:
+		n_top = -n_top
+	var rim_col := frame_col.lightened(0.08)
+	var back_col := panel_col.darkened(0.28)
+	for i in n:
+		var su0 := u0 + slot_w * float(i) + pad
+		var su1 := u0 + slot_w * float(i + 1) - pad
+		var p_bl := _w(su0, v0)
+		var p_br := _w(su1, v0)
+		var p_fl := _w(su0, v1)
+		var p_fr := _w(su1, v1)
+		var t_bl := Vector3(p_bl.x, y_hi, p_bl.y)
+		var t_br := Vector3(p_br.x, y_hi, p_br.y)
+		var t_fl := Vector3(p_fl.x, y_lo, p_fl.y)
+		var t_fr := Vector3(p_fr.x, y_lo, p_fr.y)
+		var b_bl := t_bl - Vector3(0.0, thick, 0.0)
+		var b_br := t_br - Vector3(0.0, thick, 0.0)
+		var b_fl := t_fl - Vector3(0.0, thick, 0.0)
+		var b_fr := t_fr - Vector3(0.0, thick, 0.0)
+		# Top photovoltaic face, shaded underside, and 4 thin aluminium rim edges.
+		_quad(t_bl, t_br, t_fr, t_fl, n_top, panel_col)
+		_quad(b_bl, b_fl, b_fr, b_br, -n_top, back_col)
+		_quad(b_fl, b_fr, t_fr, t_fl, Vector3(_b.x, 0.0, _b.y), rim_col)
+		_quad(b_br, b_bl, t_bl, t_br, Vector3(-_b.x, 0.0, -_b.y), rim_col)
+		_quad(b_bl, b_fl, t_fl, t_bl, -n_u, rim_col.darkened(0.12))
+		_quad(b_fr, b_br, t_br, t_fr, n_u, rim_col.darkened(0.12))
+	_mode = keep
+
+
 ## Glazing divided by straight mullions and transoms. Each pair of successive y cuts
 ## bounds a row, with panes indexed (column, row) from the bottom left. The frame is
 ## one backing plane, revealed between the panes. Selected cells can take lit glass.
@@ -3151,3 +3292,9 @@ func kit_sampler() -> void:
 	kit_face(1.5)
 	kit_railing(0.0, 10.0, g, g + 1.8, PAL_IRON)
 	kit_face(0.0)
+	# Contemporary double-skin research front (154 to 164 m) with a rooftop solar array (pwt, 2026-12-20).
+	kit_front(Vector2(x0 + 154.0, z0), Vector2(x0 + 164.0, z0))
+	_kbox(0.0, 10.0, -6.0, 0.0, g, g + 10.0, PAL_DARK_STEEL)
+	kit_double_skin(0.4, 9.6, [g + 3.0, g + 6.5, g + 10.0], 1.5, PAL_GLASS_STEEL, PAL_ROOF_PALE,
+			PAL_ALUMINIUM, [1])
+	kit_solar_rack(1.0, 9.0, -5.0, -1.0, g + 10.0, 4, PAL_GLASS_DARK, PAL_ALUMINIUM, 1.8, 0.4)
