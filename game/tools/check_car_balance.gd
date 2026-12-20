@@ -22,8 +22,10 @@ extends SceneTree
 ##    nitro gains NITRO_GAIN km/h over no nitro in its burn from 60 km/h;
 ##  - snow (car.gd `snow`, F 2026-12-11 "As planned"): less grip and brake than rain, the wheels spin
 ##    only from a stop (the pull is dry's from SPIN_V), a lift-off in a turn swings the tail and it is
-##    caught within SWING_CAUGHT s, held longer on the brake, never on steady gas, in the drag or on
-##    the bike, and a dry road (snow 0) is today's car.
+##    caught within SWING_CAUGHT s, held longer on the brake; gas held through a turn holds a power
+##    slide of at most SNOW_POWER, caught the same way once the wheel is straight, none on a light gas
+##    (F 2026-12-20, driftier snow); never in the drag or on the bike, and a dry road (snow 0) is
+##    today's car.
 ## The table it prints is the PR's numbers (0-50, 60-100, distance to 90 %, top).
 ##   godot --headless --path game --script res://tools/check_car_balance.gd
 
@@ -351,14 +353,29 @@ func _snow() -> void:
 		c._swing_step(1.0, v, 0.0, true, dt)
 		t += dt
 	_expect(stab > kick and absf(c.swing) > 0.25 * stab, "snow: held on the brake the swing is %.2f of %.2f rad/s after %.1f s" % [c.swing, stab, SWING_CAUGHT])
-	# Steady gas through a corner: no swing; nor in the drag, on the bike, under SWING_V or on a dry road.
+	# Steady gas through a corner (F 2026-12-20, driftier snow): a power slide that holds the tail out,
+	# no more than SNOW_POWER, and caught like a kick once the wheel is straight.
 	c.swing = 0.0
 	for i in 120:
 		c._swing_step(1.0, v, 1.0, false, dt)
-	_expect(c.swing == 0.0, "snow: steady gas through a corner swings the tail")
+	var held := c.swing
+	_expect(held > 0.1 and held <= Car.SNOW_POWER + 0.001, "snow: steady gas through a corner holds a power slide of %.2f rad/s (0.1-%.2f)" % [held, Car.SNOW_POWER])
+	c.steer_now = 0.0
+	t = 0.0
+	while t < SWING_CAUGHT:
+		c._swing_step(1.0, v, 1.0, false, dt)
+		t += dt
+	_expect(absf(c.swing) < 0.1 * held, "snow: the power slide is %.2f rad/s %.1f s after the wheel straightened (caught under 10 %%)" % [c.swing, SWING_CAUGHT])
+	# A light touch of gas, or the power slide off the brake, holds nothing.
+	c.steer_now = 0.6
+	c.swing = 0.0
+	for i in 120:
+		c._swing_step(1.0, v, Car.POWER_GAS - 0.05, false, dt)
+	_expect(c.swing == 0.0, "snow: a light gas (under POWER_GAS) through a corner swings the tail")
 	for k in 4:
 		c.swing = 0.0
 		c._swing_step(1.0, v, 1.0, false, dt)
+		c.swing = 0.0  # (that step's power slide; only the lift's peak is wanted)
 		c.drag_fade = 0.6 if k == 0 else -1.0
 		c.model = "bike" if k == 1 else "hatch"
 		c.snow = 0.0 if k == 3 else 1.0
