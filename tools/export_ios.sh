@@ -27,6 +27,7 @@ python3 -I ../tools/bake_sectors.py map > /dev/null
 # Not --headless: the headless renderer discards MultiMesh and texture data, which would
 # leave the prebuilt city without trees, cars or AO. This opens a window for a moment.
 godot --path . --resolution 320x180 --script res://tools/bake_city.gd
+python3 -I ../tools/race_widths.py --if-needed
 mkdir -p ../build/ios
 if (( portrait )); then
 	cp export_presets.cfg ../build/ios/export_presets.cfg.keep

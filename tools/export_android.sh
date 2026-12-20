@@ -66,6 +66,8 @@ else
 	godot --path . --resolution 320x180 --script res://tools/bake_city.gd -- --barriers=typed
 fi
 
+python3 -I ../tools/race_widths.py --if-needed
+
 # Godot installs the Gradle build template (game/android/build, gitignored) on the first run.
 template=()
 [[ -f android/build/build.gradle ]] || template=(--install-android-build-template)

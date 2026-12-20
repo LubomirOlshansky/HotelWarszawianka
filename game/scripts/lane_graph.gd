@@ -76,6 +76,8 @@ var e_reverse := PackedInt32Array()
 ## First lane id of each edge; lane ids index per-lane lists in the traffic.
 var e_lane0 := PackedInt32Array()
 var lane_count := 0
+## Source map digest carried by the streamed index for derived data such as race widths.
+var source_fingerprint := ""
 ## Stop lines: per edge, flat [s, controller, group, ...] sorted by s.
 var e_stops: Array[PackedFloat32Array] = []
 ## RT-2 (TD-23): the bake's lane links (tools/lane_links.py `lk`): Vector2i(e, f) -> the landing
@@ -134,6 +136,7 @@ var _heights: Array[PackedFloat32Array] = []
 
 func _init(graph: Dictionary, map: Node3D) -> void:
 	_map = map
+	source_fingerprint = String(graph.get("source_fingerprint", ""))
 	var flat: Array = graph["nodes"]
 	var scc: Array = graph["scc"]
 	for i in range(0, flat.size() - 1, 2):
