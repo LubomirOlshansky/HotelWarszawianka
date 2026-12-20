@@ -253,6 +253,7 @@ const INFO := {
 		"Kamienny dom i pracownia architekta na skraju skarpy.",
 		"The architect’s stone home and studio on the escarpment."],
 	"targowa74": ["Dawna Dyrekcja Kolei", "Gmach dawnej Dyrekcji Okręgowej Kolei Państwowych (1928–30), z doryckim portykiem od Targowej.", "The former State Railways district directorate (1928–30), its Doric portico facing Targowa."],
+	"dobra55": ["Dobra 55 (UW)", "Gmach Wydziału Neofilologii i Lingwistyki Stosowanej Uniwersytetu Warszawskiego naprzeciwko BUW-u.", "The University of Warsaw’s Faculty of Modern Languages opposite the university library."],
 	"m11": ["Urząd Dzielnicy Praga-Północ", "Jasny gmach urzędu przy Kłopotowskiego 15.", "The pale district offices at Kłopotowskiego 15."],
 	"m12": ["Szkoła Poligraficzna", "Szkoła na Stawkach z zębatym dachem warsztatów.", "The printing school on Stawki, with a sawtooth workshop roof."],
 	"m13": ["Dobra 32", "Grafitowe apartamenty i sąsiedni biurowiec przy Zajęczej.", "Graphite apartments and their office neighbour on Zajęcza."],
@@ -2076,6 +2077,7 @@ const PARTS: Array[String] = [
 	"powisle",
 	"powisle2",
 	"powisle3",
+	"dobra55",
 	"praga",
 	"praga2",
 	"praga3",
@@ -3044,6 +3046,7 @@ func _find_sites() -> void:
 	_run(&"_find_row_236", [])
 	_run(&"_find_row_237", [])
 	_run(&"_find_targowa74", [])
+	_run(&"_find_dobra55", [])
 	_run(&"_find_frascati", [])
 	_run(&"_find_padel_blonia", [])
 	_run(&"_find_zoo_brama", [])
@@ -3552,6 +3555,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_m11", [s])
 			"targowa74":
 				_run(&"_build_targowa74", [s])
+			"dobra55":
+				_run(&"_build_dobra55", [s])
 			"m12":
 				_run(&"_build_m12", [s])
 			"m13":
