@@ -1,29 +1,67 @@
-# The build train
+# The release train
 
-Moved out of docs/WORKFLOW.md on 2026-12-13 (unchanged). Origin: 2026-11-15, docs/design/tech-plans-review-2.md section 8.
+When and how a store build is cut. Rewritten on 2026-12-20 after the week review: build 21 was
+meant to start on 12–13 Dec, had about 14 "final" commits and 5 scope reversals, and was still
+not uploaded on 20 Dec. Every addition restarted a 3–5 hour cut (re-bake, review, CI, phones).
+The train makes "the next build" close enough that nothing has to squeeze into this one.
 
-Every plan ends a stage with "F looks on the phone", so the build has a beat of its own:
+## 1. The schedule
 
-1. **When.** A build is cut when `docs/PHONE-CHECK.md` has 15 open lines or three days have
-   passed since the last build, whichever comes first. The coordinator names the commit.
-   The daily Codex review's accepted sha must cover that commit with no open S1 in its log
-   (skill `codex` section 6); if it does not, run it on the gap first.
-2. **The build gate at that commit**, on the Mac (one thread's run): every `local` step of
-   `tools/ci_steps.txt` (no pull request runs them: the autopilot runs, the soaks, the streaming
-   walk, the race marks, the sector order; the nightly runs them on Linux too, and its last
-   summary goes into the build's note next to the Mac's run), `tools/verify.sh --ios`, the bench on both city paths
-   against the last build's numbers, and one 60-second run of the build exported with the release
-   template (what TestFlight ships), launched with no flags: the title, the city, no error (TD-21:
-   only that template shows how a release build answers a script error; added with TD-4 a2, #798).
-   When `lane_graph.gd`, `traffic.gd`, `race_*.gd` or the map's lane links (`tools/lane_links.py`)
-   changed since the last build, also the full racer bench, `tools/race_bench.sh` (about 4 min),
-   against the Mac marks in `game/data/race_bench.json` (#762; added after RT-2, #841). When `foliage.gdshader` or the trees in `map_builder.gd` changed since the last build, also the bench
-   framed on Pole Mokotowskie (`--at=950,-850 --heading=60 --size=150`, by day, shadows on, High and Low) against
-   the last build (owed by the trees PR #857: park triangles 0.70 M to 1.09 M, the Mac frame time not measured yet). Every build also gets one rival race smoke run with the game's own flag (`godot --path game --quit-after 7200 -- --race=6 --nosave`, about two minutes, Bulwar Bartek put just ahead: the race starts, the finish card shows) and one REWANŻ run (lose that race, press REWANŻ on the card: both cars back on the start line and a fresh countdown); added with The Six, #862. When the build's marketing version (`application/short_version` in `game/export_presets.cfg`) moves, `config/version` in `game/project.godot` moves with it in the same commit: the pause card shows that one under its title ("v0.1", the DEV page's seven taps) and nothing syncs the two (#875). Each step's result goes into the build's note. A red step
-   is fixed, or its feature is switched off for this build; the build does not wait for a
-   redesign.
-3. **F's yes** for each upload, as before. Then one sitting with `docs/PHONE-CHECK.md`, top to
-   bottom; answered lines leave the page.
-4. **No default a player feels changes between builds** without a line on that page.
-5. **At each build the Waiting list of `docs/QUESTIONS.md` is triaged**: an entry older than
-   two builds whose default is built and blocks nothing moves to Answered as "default stands".
+- **Cut times are fixed**: Tuesday and Friday at 16:00 Warsaw (F's choice is parked in
+  `docs/questions/2026-12-20-release-train.md`; the default runs until F says otherwise).
+- **Scope = what is on main at the cut.** Nothing is held open for a PR. A PR that misses the cut
+  goes on the next train, two or three days later.
+- **After the cut, only S1 fixes go in.** S1 means a crash, a lost save, or a blocked first
+  10 minutes. Each one is cherry-picked onto the release branch, never merged from main. A wish
+  or a finished model is not an S1, whoever asks.
+- **Readiness alert, not a trigger:** 15 open phone-check lines, or three days since the last
+  build, means the next train must not be skipped.
+
+## 2. The cut (the release thread, one per train)
+
+1. **The commit:** the newest main commit that the daily review has accepted
+   (`/mnt/project-files/code-review/checkpoint-accepted.txt`), with no open S1 in the log. The
+   cheapest one is last night's nightly commit, because its nightly already ran. Otherwise run
+   one review range from the last accepted sha (skill `codex` section 6). There are no tiny reviews per
+   cherry-pick, unless it touches saves, platform/export or shaders.
+2. **The release branch:** push `claude/release-bNN-<time>` at that commit. Dispatch `verify`
+   and `nightly` on it (the commands are printed by `python3 -I tools/release_evidence.py
+   --sha=FULL --branch=BRANCH`). A dispatched run on its own branch is never cancelled by
+   main's next merge.
+3. **The gate**, on the Mac: `tools/release.sh --ref=origin/BRANCH --notes=DIR`. Before touching
+   the folder it refuses without CI evidence for that exact commit (`release_evidence.py`: the
+   newest completed verify is green, and the nightly on the commit is green or red only on lines F
+   allowed in `tools/release_known_red.txt`). Then it re-bakes and runs the local steps on the Mac
+   (the long ones are already proven by that nightly; `streaming` only with `--thorough`).
+   The Mac-only steps, each result on the release page:
+   - `tools/verify.sh --ios`, and the bench on both city paths against the last build's numbers.
+   - One 60-second run of the build exported with the release template, with no flags: the title,
+     the city, and no error (TD-21, #798).
+   - When `lane_graph.gd`, `traffic.gd`, `race_*.gd` or `tools/lane_links.py` changed since the last
+     build: `tools/race_bench.sh` against `game/data/race_bench.json` (#762, #841).
+   - When `foliage.gdshader` or the trees in `map_builder.gd` changed: the bench framed on Pole
+     Mokotowskie (`--at=950,-850 --heading=60 --size=150`, by day, shadows on, High and Low; #857).
+   - One rival race smoke run (`godot --path game --quit-after 7200 -- --race=6 --nosave`), and one
+     REWANŻ run: lose, press REWANŻ, both cars back on the line (#862).
+   - When `application/short_version` in `game/export_presets.cfg` moves, `config/version` in
+     `game/project.godot` moves in the same commit (#875).
+
+   A red step is fixed with an S1 cherry-pick, or its feature is switched off for this build.
+   The build does not wait for a redesign.
+4. **Phones:** start with `tools/phones_status.sh` (phones, lock state, disk). Install the store
+   build itself (the same export flags) on F's phone and one Android, then do the first-10 hand check.
+5. **Upload:** to the internal tracks (TestFlight internal, Play internal), on F's word for
+   this train. External testers and invites only on F's own word, always.
+6. **The release page:** `docs/releases/bNN.md` (template in `docs/releases/README.md`): commit,
+   evidence, review accept, phones, upload, rows owed. It is the one place other threads read.
+   Status goes there, not into thread messages.
+
+## 3. Between trains
+
+- **The daily red check** (docs/WORKFLOW.md) keeps main green, so a cut never finds a red
+  that is days old.
+- **No default a player feels changes between builds** without a phone-check line.
+- **At each build the Waiting list of `docs/QUESTIONS.md` is triaged.** An entry older than two
+  builds, whose default is built and blocks nothing, moves to Answered as "default stands".
+- After the upload, one sitting with `docs/PHONE-CHECK.md`, top to bottom. Answered lines
+  leave the page.
