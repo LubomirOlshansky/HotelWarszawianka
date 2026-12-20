@@ -326,6 +326,7 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 	_mm.use_custom_data = true
 	InstanceBuffers.prepare(_mm)
 	_mm.mesh = Models.walker_family()
+	pose_low(POSE_STILL, Basis.IDENTITY)  # builds the dive's contact table now, not on the first dive (audit 20 Dec)
 	_mm.instance_count = MAX + FIXED + GUESTS + STOPS + SCENE
 	# Loop MW-4: the whole demo map (the guests stand at Plac Zbawiciela, z 1600, and beyond).
 	_mm.custom_aabb = AABB(Vector3(-6000, -300, -6000), Vector3(12000, 900, 12000))
