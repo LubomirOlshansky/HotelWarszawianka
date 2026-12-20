@@ -1,6 +1,6 @@
 - Groundwork for smarter lane changes: the city's road map now knows where zebras, cycle crossings, junctions, solid lines and bus lanes forbid a car from changing lane or overtaking. Drivers start using it in the next traffic update.
 
-## Fixed
+## Backlog
 
 - Found: the shipped map graph drops its directional bus-lane indices after painting, so nothing could tell a bus lane from an ordinary one. The bake now keeps them as a bit mask (a Mac raw re-bake is owed).
 
