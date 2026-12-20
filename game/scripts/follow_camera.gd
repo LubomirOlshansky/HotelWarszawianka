@@ -421,6 +421,14 @@ func reset_lead() -> void:
 	lead = Vector3.ZERO
 
 
+## Drop the boat's lead, tracking window and speed zoom when the race releases the camera.
+func reset_boat_frame() -> void:
+	reset_lead()
+	_window = Vector3.INF
+	felt = 0.0
+	rise = RISE_LOW
+
+
 ## The view's next centre: `focus` (main.gd's cam_focus) follows a window DEAD_ZONE × `size`
 ## wide on screen (the camera's `basis`) that `target` (the vehicle plus its lead) drags along.
 func focus_step(focus: Vector3, target: Vector3, basis: Basis, size: float, rate: float, dt: float) -> Vector3:

@@ -250,6 +250,7 @@ class Hud extends CanvasLayer:
 		ambient_en.append(b)
 
 	var nitro_held := false
+	var capture_nitro_taps := false
 	var nitro_taps := 0
 	var nitro_display: Array = []
 

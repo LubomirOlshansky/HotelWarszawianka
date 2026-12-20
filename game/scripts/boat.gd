@@ -156,9 +156,17 @@ static func scaled_spec(k: int) -> Dictionary:
 	return sp
 
 
-func setup(k: int, mesh: ArrayMesh, material: Material) -> void:
+func setup(k: int, mesh: ArrayMesh, material: Material, profile: Dictionary = {}) -> void:
 	kind = k
 	spec = scaled_spec(k)
+	for key: String in ["top", "grip1", "bleed", "land_keep"]:
+		if profile.has(key):
+			spec[key] = profile[key]
+	yaw_response = float(profile.get("yaw_response", 6.0))
+	yaw_release = float(profile.get("yaw_release", 6.0))
+	rudder_loss = float(profile.get("rudder_loss", 0.30))
+	air_steering = float(profile.get("air_steering", 0.25))
+	wall_speed_keep = float(profile.get("wall_speed_keep", 0.0))
 	_body = Node3D.new()
 	add_child(_body)
 	_mesh = MeshInstance3D.new()

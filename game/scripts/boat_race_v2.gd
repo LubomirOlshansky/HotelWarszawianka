@@ -59,24 +59,18 @@ class Racer:
 	var key_down := false
 	var pad_down := false
 	var ramp_hint := false
-	var narrow_route := false
 	var duel_started := false
 	var duel_burns := 0
 
 
-## Apply the race handling profile once. Matching hulls retain their existing speed ratios.
-static func configure_boats(race: Node) -> void:
-	var runabout_top := float(Boat.SPECS[Boat.Kind.RUNABOUT]["top"]) * Boat.SPEED_SCALE
-	for b: Boat in race.boats:
-		b.spec["top"] = float(b.spec["top"]) / runabout_top * 40.0
-		b.spec["grip1"] = 4.2
-		b.spec["bleed"] = 0.045
-		b.spec["land_keep"] = 0.96
-		b.yaw_response = 9.0
-		b.yaw_release = 12.0
-		b.rudder_loss = 0.22
-		b.air_steering = 0.32
-		b.wall_speed_keep = 0.60
+## Match the unboosted runabout top at 40 m/s and retain the other hulls' speed ratios.
+static func handling_profile(kind: int) -> Dictionary:
+	return {"top": float(Boat.SPECS[kind]["top"]) / float(Boat.SPECS[Boat.Kind.RUNABOUT]["top"]) * 40.0,
+			"grip1": 4.2, "bleed": 0.045, "land_keep": 0.96, "yaw_response": 9.0,
+			"yaw_release": 12.0, "rudder_loss": 0.22, "air_steering": 0.32, "wall_speed_keep": 0.60}
+
+
+static func build_stern_meshes(race: Node) -> void:
 	var szymek: Dictionary = race.RIVALS[0]
 	var paint := Color(szymek["paint"])
 	var deck := Color("#a0a4aa")
@@ -154,8 +148,7 @@ static func fork_hit(g: Dictionary, offset: float) -> int:
 
 
 static func fork_aim(race: Node, k: int, g: Dictionary) -> Vector2:
-	var r: Racer = race.v2_states[k]
-	return centre(g["narrow"] if r.narrow_route else g)
+	return centre(g["narrow"] if race.racers[k].get("narrow_route", false) else g)
 
 
 ## Bake both striped hoops into the same surface, with the wide opening as mesh origin.
@@ -229,22 +222,12 @@ static func reset(race: Node) -> void:
 	for k in race.boats.size():
 		race.v2_states.append(Racer.new())
 		_project_progress(race, k, race.boats[k].pos)
-	race.v2_states[1].narrow_route = race._rng.randf() < 0.6
-	race.v2_states[3].narrow_route = true
+	race.racers[1]["narrow_route"] = race._rng.randf() < 0.6
+	race.racers[3]["narrow_route"] = true
 	race.boats[1].set_mesh(race.v2_stern_normal)
 	race.hud.consume_nitro_taps()
+	race.hud.capture_nitro_taps = true
 	_sync_disc(race)
-
-
-## Clear interaction state carried by a hull that has just been repositioned.
-static func recover(race: Node) -> void:
-	var r: Racer = race.v2_states[0]
-	r.was_air = false
-	r.trick = false
-	r.spin = 0.0
-	r.pass_pending.clear()
-	for other: Racer in race.v2_states:
-		other.pass_pending.erase(0)
 
 
 ## Sample touch, keyboard and gamepad edges once per control frame.
@@ -263,10 +246,9 @@ static func input_frame(race: Node, racing: bool, started: bool, key: bool, pad:
 static func step_race(race: Node, dt: float) -> void:
 	var previous_place: int = race.place_now()
 	begin_frame(race)
-	race._step_race_boats(dt, 0.0,
-			func(k: int, step: float, active: bool) -> void: before_boat(race, k, step, active),
-			func(k: int, step: float) -> void: after_boat(race, k, step))
-	end_frame(race, previous_place)
+	race._step_race_boats(dt)
+	if not race.v2_states.is_empty():
+		end_frame(race, previous_place)
 
 
 ## At START the charge is already available. A fresh gas press within the window pays once.

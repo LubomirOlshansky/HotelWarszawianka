@@ -620,6 +620,7 @@ var _brake_index := -1
 var nitro_owned := false
 var nitro_charge := 1.0
 var nitro_held := false
+var capture_nitro_taps := false
 var _nitro_taps := 0
 ## N1: the kit's bottles (the ring's segments) and whether one burns now (the disc lights).
 var nitro_bottles := 2
@@ -5764,7 +5765,7 @@ func _input(event: InputEvent) -> void:
 				_climb_index = touch.index
 				climb = 1.0 if touch.position.distance_to(_climb_centre(1)) < touch.position.distance_to(_climb_centre(-1)) else -1.0
 			elif _on_nitro(touch.position):
-				if not nitro_held:
+				if capture_nitro_taps and not nitro_held:
 					_nitro_taps += 1
 				_nitro_index = touch.index
 				nitro_held = true
@@ -5899,7 +5900,8 @@ func _input(event: InputEvent) -> void:
 				var on_n := _on_nitro(drag.position)
 				if on_n and _nitro_index == -1:
 					_nitro_index = drag.index
-					_nitro_taps += 1
+					if capture_nitro_taps:
+						_nitro_taps += 1
 					nitro_held = true
 					_pad.queue_redraw()
 				elif not on_n and _nitro_index == drag.index:

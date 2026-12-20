@@ -46,6 +46,10 @@ const PLAYER_TIME := Vector2(60.0, 150.0)  # 2026-11-10: boats ~1.9x faster (was
 const CAREFUL_MISSES := 1
 const SITUATIONS := ["start", "pass", "passed", "miss", "out", "bump", "finish", "duck"]
 const STEP := 1.0 / 60.0
+const V1_BASE_SEED := 1
+# From the "v1 baseline:" line of this probe run on origin/main e00aada (2026-12-20): v2 must not move v1.
+const V1_BASE_TIME := 83.810015
+const V1_BASE_ORDER: Array[int] = [14, 22, 30, 38, 46, 60, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 199, 222, 230, 238, 246, 254, 270, 288, 296, 304, 315]
 
 
 ## The map's water from water.bin's shore channel; flat ground.
@@ -107,6 +111,17 @@ class RoadsideMain extends Main:
 		return p
 
 
+## Observe successful player crossings without altering the race's simulation.
+class BaselineRace extends BoatRace:
+	var ring_order: Array[int] = []
+
+	func _check_rings(k: int, dt := 0.0) -> void:
+		var previous := _last_passed_ring
+		super._check_rings(k, dt)
+		if k == 0 and _last_passed_ring != previous:
+			ring_order.append(int(rings[_last_passed_ring]["i"]))
+
+
 var _fails: Array[String] = []
 
 
@@ -121,10 +136,12 @@ func _initialize() -> void:
 	_boat(map)
 	var hud := Fakes.Hud.new()
 	root.add_child(hud)
+	_v1_baseline(map, hud)
 	var race := _race(map, hud)
 	_fail_path(race, hud)
 	_free(race, map)
 	_skip_after_again(map, hud)
+	_skip_after_again(map, hud, true)
 	_lines()
 	await _play(map)
 	if _fails.is_empty():
@@ -240,8 +257,38 @@ func _boat(map: WaterMap) -> void:
 	b.queue_free()
 
 
-func _make_race(map: WaterMap, hud: Fakes.Hud) -> Node:
+func _v1_baseline(map: WaterMap, hud: Fakes.Hud) -> void:
+	var race := BaselineRace.new()
+	race.hud = hud
+	race.map = map
+	race.rng_seed = V1_BASE_SEED
+	race.autopilot = true
+	race.seen = func(_p: Vector3) -> bool: return false
+	root.add_child(race)
+	race.setup(map)
+	race.board()
+	for frame in roundi(RACE_MAX / STEP):
+		if race.stage != BoatRace.Stage.COUNTDOWN and race.stage != BoatRace.Stage.RACE:
+			break
+		race._process(STEP)
+	var time := float(race.last_result().get("time", -1.0))
+	print("v1 baseline: %.6f %s" % [time, str(race.ring_order)])
+	if race.stage != BoatRace.Stage.DONE or time <= 0.0:
+		_fail("the fixed-seed v1 baseline did not finish")
+	elif V1_BASE_TIME < 0.0 or V1_BASE_ORDER.is_empty():
+		_fail("fill V1_BASE_TIME and V1_BASE_ORDER with the probe output from origin/main")
+	else:
+		if absf(time - V1_BASE_TIME) > 0.05:
+			_fail("v1 baseline time %.6f differs from %.6f by more than 0.05 s" % [time, V1_BASE_TIME])
+		if race.ring_order != V1_BASE_ORDER:
+			_fail("v1 baseline ring order differs from %s" % str(V1_BASE_ORDER))
+	race.finish("quit")
+	race.free()
+
+
+func _make_race(map: WaterMap, hud: Fakes.Hud, v2 := false) -> Node:
 	var race := BoatRace.new()
+	race.v2 = v2
 	race.hud = hud
 	race.map = map
 	race.autopilot = true
@@ -346,7 +393,7 @@ func _fail_path(race: Node, hud: Fakes.Hud) -> void:
 		_fail("WYJDŹ did not end the race")
 
 
-func _skip_after_again(map: WaterMap, hud: Fakes.Hud) -> void:
+func _skip_after_again(map: WaterMap, hud: Fakes.Hud, v2 := false) -> void:
 	var career := Wallet.new()
 	career.persistent = false
 	for id: String in QuestBook.StoryArc.ids():
@@ -355,7 +402,7 @@ func _skip_after_again(map: WaterMap, hud: Fakes.Hud) -> void:
 	var story := StoryQuests.new()
 	story.wallet = career
 	story.hud = hud
-	var race := _make_race(map, hud) as BoatRace
+	var race := _make_race(map, hud, v2) as BoatRace
 	race.autopilot = false
 	race.wallet = career
 	race.invites = {"boat": ["Szprotka", "Sprat"]}
@@ -378,7 +425,18 @@ func _skip_after_again(map: WaterMap, hud: Fakes.Hud) -> void:
 		if QuestBook.StoryArc.is_skipped("boat", career.intro) or race.stage != BoatRace.Stage.OUT:
 			_fail("BACK on the skip confirmation must restore the elimination")
 		hud.press(2)
+		var main: Main
+		if v2:
+			main = Main.new()
+			main.boat_race = race
+			race.v2_camera_reset.connect(main._reset_boat_camera)
+			main.fcam.lead = Vector3.FORWARD * 12.0
 		hud.press(1)
+		if v2:
+			_ok(not race.v2_camera(main.flying) and main.fcam.lead == Vector3.ZERO
+					and race.v2_states.is_empty() and race._streaks == null and not race.nitro_on,
+					"v2 story skip: cleanup releases the overlay, tanks, nitro and camera")
+			main.free()
 		if not QuestBook.StoryArc.is_skipped("boat", career.intro) or not race.idle() or race.boating() \
 				or career.zl != 0 or career.respect != 0 or not career.jobs.is_empty():
 			_fail("confirmed skip must restore the vehicle and clear the finale without a payout")
@@ -712,6 +770,8 @@ func _play(_water: WaterMap) -> void:
 	_p_scrub()
 	_p_arcade()
 	await _p_breaks()
+	_p_handling_profiles()
+	_p_v2_lifecycle()
 	_p_v2()
 	_p_v2_course()
 	_p_v2_autopilot()
@@ -1550,6 +1610,140 @@ func _p_arcade() -> void:
 
 
 ## V2 uses the normal grid, control frame and race tick with an isolated flight and pier contact.
+func _p_handling_profiles() -> void:
+	# Values at the normal entry points, after the original speed and turn scaling.
+	var expected := {
+		Boat.Kind.RUNABOUT: [39.9, 12.35, 2.17, 1.1, 3.2, 6.0, 6.0, 0.86],
+		Boat.Kind.SKUTER: [38.0, 18.05, 3.5, 0.7, 2.2, 6.0, 6.0, 0.95],
+		Boat.Kind.ELECTRIC: [33.25, 14.25, 2.03, 1.8, 4.2, 6.0, 6.0, 0.86],
+		Boat.Kind.OFFSHORE: [51.3, 5.7, 1.33, 1.4, 3.0, 6.0, 6.0, 0.97],
+	}
+	for flagged in [false, true]:
+		_rig(7, flagged)
+		var runabout: Boat = _r.boats[0]
+		if not flagged:
+			_expect_handling(runabout, expected[Boat.Kind.RUNABOUT])
+		else:
+			_ok(is_equal_approx(runabout.top(), 40.0) and runabout.yaw_response == 9.0
+					and runabout.yaw_release == 12.0 and runabout.wall_speed_keep == 0.60,
+					"v2 handling is installed on the flagged race hull")
+		for b: Boat in _r.fleet:
+			_expect_handling(b, expected[b.kind])
+
+
+func _expect_handling(b: Boat, expected: Array) -> void:
+	var actual := [b.top(), float(b.spec["pull"]), float(b.spec["turn"]), float(b.spec["grip0"]),
+			float(b.spec["grip1"]), b.yaw_response, b.yaw_release, float(b.spec.get("land_keep", 0.86))]
+	for i in expected.size():
+		_ok(is_equal_approx(actual[i], expected[i]), "%s legacy handling field %d = %.2f" %
+				[Boat.Kind.keys()[b.kind], i, expected[i]])
+	_ok(b.rudder_loss == 0.30 and b.air_steering == 0.25 and b.wall_speed_keep == 0.0,
+			"unprofiled hull keeps legacy rudder, air and contact response")
+
+
+func _p_v2_lifecycle() -> void:
+	for exit in ["finish", "abort", "leave", "retry", "recover", "mission close", "destroyed hull", "scene exit"]:
+		_rig(7, true)
+		_r.board()
+		_fr(BoatRace.COUNT + STEP)
+		var main := Main.new()
+		main.boat_race = _r
+		_r.v2_camera_reset.connect(main._reset_boat_camera)
+		var audio := Main.Sfx.new()
+		var loop := AudioStreamPlayer.new()
+		audio.add_child(loop)
+		audio._loops["boat_nitro_loop"] = loop
+		audio._level["boat_nitro_loop"] = 1.0
+		audio._quiet["boat_nitro_loop"] = 0.0
+		_r.sfx = audio
+		_r.nitro_on = true
+		_r._flame.visible = true
+		audio.boat_nitro = true
+		audio.motor_pitch = 1.15
+		_h.nitro_taps = 1
+		var overlay := BoatStreaks.new()
+		_h.add_child(overlay)
+		overlay.show()
+		_r._streaks = overlay
+		var gate: MeshInstance3D = _r._ring_nodes[0]
+		var pad: MeshInstance3D = _r._ramp_nodes[0]
+		_r.player.vel = Vector2(0.0, -40.0)
+		_r.camera_lead(main.fcam, 80.0, 1.0)
+		# Prime the same tracking window and look state the real camera uses.
+		main.fcam.focus_step(Vector3.ZERO, main.fcam.lead, Basis.IDENTITY, 80.0, 8.0, 1.0)
+		main._boat_look = Vector2(4.0, 2.0)
+		_ok(_r.v2_camera(main.flying) and main.fcam.lead.length() > 1.0, exit + ": boat lead was active")
+		main.flying = true
+		_ok(not _r.v2_camera(main.flying), exit + ": helicopter uses its own lead path")
+		main.flying = false
+		var old_tank: V2.Racer = _r.v2_states[0]
+		if exit in ["leave", "retry"]:
+			_r._out()
+			_ok(_r.v2_states.is_empty() and not _r.v2_camera(), exit + ": elimination retired the grid")
+			# The result-card view may build up car lead before its next button is pressed.
+			main.fcam.lead = Vector3.FORWARD
+		match exit:
+			"finish":
+				var goal: Dictionary = _r.rings.back()
+				var at := V2.centre(goal)
+				var right := V2.across(goal)
+				var forward := Vector2(-right.y, right.x)
+				_r.racers[0]["next"] = _r.rings.size() - 1
+				_r.racers[0]["prev"] = at - forward * 2.0
+				_r.player.pos = at + forward * 2.0
+				_r._check_rings(0)
+				_r._race_tick(STEP)
+				_ok(_r.stage == BoatRace.Stage.DONE, "v2 finish crossing opened the result")
+			"abort":
+				_h.abort_pressed.emit()
+			"leave":
+				_h.press(1)
+			"retry":
+				_h.press(0)
+			"recover":
+				_ok(_r.recover_player(), "v2 recovery closes the stuck race")
+			"mission close":
+				_r.run_story = "boat"
+				_r.story_closed = func(_id: String) -> bool: return true
+				_r._process(STEP)
+			"destroyed hull":
+				_r.player.free()
+				_r._process(STEP)
+			"scene exit":
+				_pw.remove_child(_r)
+		_ok(not _r.v2_camera() and main.fcam.lead == Vector3.ZERO
+				and main.fcam._window == Vector3.INF and main._boat_look == Vector2.ZERO,
+				exit + ": car lead path starts with a cleared frame")
+		_ok(not overlay.visible and overlay.is_queued_for_deletion() and _r._streaks == null
+				and not gate.visible and gate.is_queued_for_deletion() and not pad.visible
+				and pad.is_queued_for_deletion(), exit + ": old overlay is hidden and queued for deletion")
+		_ok(not audio.boat_nitro and audio.motor_pitch == 1.0 and audio._level["boat_nitro_loop"] == 0.0
+				and not _r.nitro_on and (not is_instance_valid(_r._flame) or not _r._flame.visible)
+				and _h.nitro_taps == 0, exit + ": nitro loop, flame and touch edges were cleared")
+		if exit == "retry":
+			_ok(_r.stage == BoatRace.Stage.COUNTDOWN and _r.v2_states.size() == 4 and _r.v2_states[0] != old_tank,
+					"retry starts a new grid with new tanks and cleared camera")
+		else:
+			_ok(_r.v2_states.is_empty() and _r._ring_nodes.is_empty() and _r._ramp_nodes.is_empty()
+					and not _h.capture_nitro_taps, exit + ": grid state and touch capture were removed")
+		_r.v2_camera_reset.disconnect(main._reset_boat_camera)
+		_r.sfx = null
+		audio.free()
+		main.free()
+		if exit == "destroyed hull":
+			_r.board()
+			_ok(is_instance_valid(_r.player) and _r.stage == BoatRace.Stage.COUNTDOWN, "v2 can board a replacement hull")
+		if exit == "scene exit":
+			_r.free()
+	_rig(7, true)
+	var main := Main.new()
+	main.boat_race = _r
+	_r.ring()
+	_ok(_r.phase == Activity.Phase.RING and not _r.v2_camera(main.flying) and main.fcam.lead == Vector3.ZERO,
+			"v2 flag leaves the ringing phone on the car camera")
+	main.free()
+
+
 func _p_v2() -> void:
 	_rig(7, true)
 	_r.board()
@@ -1772,6 +1966,7 @@ func _p_v2_autopilot() -> void:
 		_rig(seed_value, true)
 		_r.autopilot = true
 		_r.board()
+		var tank: V2.Racer = _r.v2_states[0]
 		var gap := INF
 		var frames := roundi(165.0 / STEP)
 		for i in frames:
@@ -1780,7 +1975,7 @@ func _p_v2_autopilot() -> void:
 			else:
 				# Same movement and rules, without rebuilding effects during the nine gap probes.
 				_r._step_race(STEP)
-			if gap == INF and _r.v2_states[1].duel_started:
+			if gap == INF and not _r.v2_states.is_empty() and _r.v2_states[1].duel_started:
 				gap = _r.boats[0].pos.distance_to(_r.boats[1].pos) if not _r.racers[1]["out"] else INF
 				if seed_value != first_seed:
 					break
@@ -1789,7 +1984,6 @@ func _p_v2_autopilot() -> void:
 		close += int(gap <= 20.0)
 		gaps.append("%d:%.1f" % [seed_value, gap])
 		if seed_value == first_seed:
-			var tank: V2.Racer = _r.v2_states[0]
 			_ok(_r.stage == BoatRace.Stage.DONE and _r.nitro_burns > 0, "v2: the player autopilot burns a charge and finishes (seed %d, line %.1f)"
 					% [seed_value, float(_r.racers[0]["li"])])
 			_ok(tank.ramps_paid.has(0), "v2: the player autopilot takes and lands the training ramp")

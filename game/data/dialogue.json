@@ -8326,7 +8326,7 @@
     ["Jak otworzyć", "How to open", {"only": "f_unlock"}],
     ["Przejedź pierwszy nocny zlot (historia, rozdział 4), a Darek zadzwoni z driftem.", "Ride your first night meet (story chapter 4) and Darek calls about drifting.", {"only": "unlock_bokiem"}],
     ["Otwiera się w historii, rozdział 4.", "Opens in the story, chapter 4.", {"only": "unlock_meet"}],
-    ["Otwiera się w historii, rozdział %d.", "Opens in the story, chapter %d.", {"only": "unlock_boat"}],
+    ["Otwiera się w historii, rozdział 6.", "Opens in the story, chapter 6.", {"only": "unlock_boat"}],
     ["+%d zł", "+%d zł", {"only": "r_step"}],
     ["+%d zł i nowy lakier", "+%d zł and a new paint", {"only": "r_step3"}],
     ["+%d zł, drugi lakier i +%d respektu", "+%d zł, another paint and +%d respect", {"only": "r_step7"}],

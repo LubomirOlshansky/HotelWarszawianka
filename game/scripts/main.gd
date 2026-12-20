@@ -1864,6 +1864,7 @@ func _build_world() -> void:
 	if boat_race != null:
 		boat_race.boarded.connect(_on_boat_boarded)
 		boat_race.left_boat.connect(_on_boat_left)
+		boat_race.v2_camera_reset.connect(_reset_boat_camera)
 	await LoadYield.tick("boat_race")
 	# The two guided tours, one script (tour.gd: each wires itself from its data file and its flags):
 	# Claire's drive round the Dekalog's places and Wiktor's round the cinemas. None with
@@ -3076,7 +3077,7 @@ func _build_crash_scenes() -> void:
 ## thread adds its own block (id, names, friend, words, start spot, colour, hours, call / meet /
 ## busy / idle); nothing else changes.
 const STORY_BLURBS := {
-	"boat": ["Wyścig łodzi po Wiśle, od przystani do mety przy Starym Mieście.", "A point-to-point boat race down the Vistula, from the marina to the Old Town."],
+	"boat": ["Wyścig łodzi po Wiśle, trzy kółka.", "A boat race down the Vistula, three laps."],
 	"rave": ["Mati zna drogę na rave Lektiego.", "Mati knows the way to Lekti's rave."],
 	"smola": ["Smoła na Smolnej: selekcja jak w Berlinie.", "Smoła on Smolna: a Berlin-strict door."],
 	"dekalog": ["Warszawa Kieślowskiego z Claire.", "Kieślowski's Warsaw, with Claire."],
@@ -3357,6 +3358,15 @@ func _on_boat_boarded() -> void:
 	_boat_frame()
 	car.reset_physics_interpolation()
 	_cut_camera()
+
+
+## The next car or helicopter frame starts from its own focus and zoom history.
+func _reset_boat_camera() -> void:
+	fcam.reset_boat_frame()
+	_boat_look = Vector2.ZERO
+	_view_size = base_size
+	if is_instance_valid(car) and car.is_inside_tree():
+		cam_focus = car.global_position
 
 
 ## Back on the bank where the car was left.
@@ -5337,9 +5347,10 @@ func _unstuck() -> void:
 	if flying or title != null or not _started:
 		return
 	if boat_race != null and boat_race.recover_player():
-		_boat_frame()
-		car.reset_physics_interpolation()
-		_cut_camera()
+		if boat_race.boating():
+			_boat_frame()
+			car.reset_physics_interpolation()
+			_cut_camera()
 		return
 	if car.in_water:
 		_tow_out_of_water()
@@ -7001,7 +7012,7 @@ func _update_camera(dt: float) -> void:
 	if flags.solo_site != "" and not flags._free_cam_car:
 		car.visible = false  # a landmark alone (--solo): no car, nothing but the model
 	var vehicle: Node3D = heli if flying else car
-	var boat_view := not flying and boat_race != null and boat_race.v2_camera()
+	var boat_view := boat_race != null and boat_race.v2_camera(flying)
 	var speed: float = boat_race.player.speed() if boat_view else (heli.speed() if flying else absf(car.forward_speed))
 	if top_down:
 		fcam.stop_turning()

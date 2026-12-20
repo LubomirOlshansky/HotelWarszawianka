@@ -347,6 +347,17 @@ var mode := "car"
 ## motor (the engine loops in mode "boat") runs at `motor_pitch` of its pitch.
 var boat_nitro := false
 var motor_pitch := 1.0
+## A race exit cuts the race-only loop immediately. The shared motor returns to normal pitch.
+func stop_boat_nitro() -> void:
+	boat_nitro = false
+	motor_pitch = 1.0
+	var loop: AudioStreamPlayer = _loops.get("boat_nitro_loop")
+	if loop != null:
+		loop.stop()
+		_level["boat_nitro_loop"] = 0.0
+		_quiet["boat_nitro_loop"] = 0.0
+
+
 ## Loop MW-5: seconds left of the softer engine (the 02:00 beat on Plac Trzech Krzyży).
 var _soft_t := 0.0
 ## Loop MW-5: the engine's level while softened (×0.45, about -7 dB).

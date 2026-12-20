@@ -1,14 +1,12 @@
-- The boat race's story card now says what it is: a race from the marina to the Old Town, chapter 7.
+## Decisions
 
-## Backlog
-
-- fixed: B09, the boat race blurb and its story chapter number.
+- none: dev-flag slice. The redesign's phase B PR will promote it to the default and record any change in ownership.
 
 ## Evidence
 
 - Added a headless v2 regression block to the existing boat-race check. It covers the grid, rocket start, tap duration, held input, the mid-burn trick, the energy cap, rival bonuses and pier contact.
 - Launch the slice with `--boat-race=v2`.
-- Godot 4.7.2 headless: `check_boat_race: OK (the play: 315 checks)`; v1 unchanged (careful line 83.8 s, 0 misses). Duel probe: Szymek within 20 m at line 288 in 9 of 10 seeds. Also green: architecture, boot, callcards, questbook, hud, sfx, sounds, first10, storyarc, stories, uikit, save, fixedfps, juice, messages, hints, settings, activity, camera.
+- Before the audit edits, Godot 4.7.2 headless: `check_boat_race: OK (the play: 315 checks)`; v1 unchanged (careful line 83.8 s, 0 misses). Duel probe: Szymek within 20 m at line 288 in 9 of 10 seeds. Also green: architecture, boot, callcards, questbook, hud, sfx, sounds, first10, storyarc, stories, uikit, save, fixedfps, juice, messages, hints, settings, activity, camera.
 
 ### Part B
 
