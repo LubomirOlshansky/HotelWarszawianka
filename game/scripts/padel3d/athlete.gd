@@ -397,6 +397,12 @@ func _shape(ticks: float) -> void:
 	_cheer = move_toward(_cheer, 1.0 if cheer else 0.0, ticks / 26.0)
 	if _cheer > 0.0:
 		_raise_arm(smoothstep(0.0, 1.0, _cheer))
+	if _struck and _fade > 0.0 and absf(_ticks) < 12.0:
+		# Keep the body transition while the hitting hand meets the ball through a late swing change.
+		var near := exp(-_ticks * _ticks / 81.0)
+		var hand := _contact - _hand_basis(_pose, 12) * (FACE[_hand] as Vector3)
+		for k in 3:
+			_pose[12 + k] = lerpf(_pose[12 + k], hand[k], near)
 
 
 ## The racket sinks to the side and the open hand goes up beside the head, waving a little.
@@ -463,7 +469,7 @@ func _skeleton(ticks: float) -> void:
 	var stretch := _three(_pose, 12) - (root + spine + chest * (_rest[&"arm1"] - _rest[&"chest"]))
 	var over := stretch.length() - (UPPER_ARM + FOREARM) * 0.99
 	if over > 0.0:
-		root += stretch.normalized() * minf(over, 0.45)
+		root += stretch.normalized() * minf(over, 0.52)
 	# ...unless the ball is above them: then both feet leave the court.
 	hop = _short(root, hips, ankles) if over > 0.0 else 0.0
 	ankles[0].y += hop

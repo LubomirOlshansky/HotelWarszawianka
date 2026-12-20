@@ -94,8 +94,6 @@ var settings := {"move_assist": 1.0, "aim_assist": 1.0, "slow_start": false, "ca
 ## The first-time lesson while it runs (lesson.gd), the last shot released for it, and when its
 ## "ready" card gives way to what comes next.
 var _lesson: Lesson = null
-var _last_shot := {}
-var _seen_seq := -1
 var _lesson_ends := -1.0
 ## The match waiting for the lesson. The lesson has its own simulator and difficulty.
 var _requested_mode: StringName
@@ -394,6 +392,7 @@ func _build() -> void:
 	_mark = _torus(0.19, 0.22, Color("#fcfcf4"))
 	_mark.mesh = _two_rings(_mark.mesh, 0.62)
 	_cam = Camera3D.new()
+	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_cam.near = 0.1
 	_cam.far = 400.0
 	_view.add_child(_cam)
@@ -853,9 +852,6 @@ func _process(dt: float) -> void:
 func _advance(dt: float) -> void:
 	# The release is read once a frame and given to the first tick of it.
 	var command := _auto() if auto_play else _turned(_controls.command(dt))
-	if int(command.get("seq", -1)) != _seen_seq:
-		_seen_seq = int(command.get("seq", -1))
-		_last_shot = command.duplicate()
 	var was: Vector2 = sim.players[0].position
 	var eta: int = sim.contact_eta(0) if sim.phase == &"rally" else -1
 	var slow: bool = settings["slow_start"] and _eased < 3 and eta >= 0 and eta < SLOW_TICKS
@@ -1027,8 +1023,9 @@ func _pose_athlete(i: int, at: Vector3, ball: Vector3, dt: float, fresh: bool) -
 	elif sim.phase == &"rally" and eta >= 0 and eta < 60:
 		var reach: Vector3 = sim.contact_reach(i)
 		var asked: StringName = &"drive"
-		if not sim.players[i].releases.is_empty():
-			asked = sim.players[i].releases[0].shot
+		var release: Dictionary = sim.players[i].valid_release(sim.tick)
+		if not release.is_empty():
+			asked = release.shot
 		elif sim.humans[i] and not auto_play:
 			# The racket waits behind until you let go.
 			eta = maxi(eta, 14)
@@ -1058,7 +1055,8 @@ func _show_play() -> void:
 	var mine := eta >= 0 and sim.phase == &"rally"
 	var best := 21 if high else (14 if eta < _bounce_eta(sim.side_of(0)) or _bounce_eta(sim.side_of(0)) < 0 else 17)
 	var title := _word("your_ball", "Your ball")
-	if not sim.players[0].releases.is_empty():
+	var shot_ready: bool = not sim.players[0].valid_release(sim.tick).is_empty()
+	if shot_ready:
 		title = _word("ready", "Shot ready")
 	elif _controls.charge() > 0.0 and eta <= RELEASE_TICKS:
 		title = _word("release", "Release now")
@@ -1073,7 +1071,7 @@ func _show_play() -> void:
 		hint = _word("serve_hint", "") if _hud.touch_ui else _word("serve_key", "")
 	elif _drill != null and sim.phase != &"point":
 		hint = "%s · %s" % [_menus.words("t_" + str(_drill.ring()[1])), _menus.words("t_aim")]
-	elif mine and _hints_left > 0 and sim.players[0].releases.is_empty():
+	elif mine and _hints_left > 0 and not shot_ready:
 		hint = _word("hit_hint", "") if _hud.touch_ui else _word("hit_key", "")
 	_hud.set_hint(hint)
 
@@ -1139,7 +1137,7 @@ func _on_event(e: Dictionary) -> void:
 					_punch_t = 0.0
 				if _drill != null:
 					_drill.struck(e["stroke"], absf(float(e.get("timing", 1.0))) < CLEAN)
-				if _lesson != null and _lesson.struck(e["stroke"], float(e.get("timing", 1.0)), _last_shot):
+				if _lesson != null and _lesson.struck(e["stroke"], float(e.get("timing", 1.0)), e):
 					_lesson_moved_on()
 			_replay.heard(&"hit", &"serve" if serve else e["stroke"], e["position"], fast)
 			sound.hit(&"serve" if serve else e["stroke"], e["position"], fast)

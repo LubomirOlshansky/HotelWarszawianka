@@ -1,8 +1,10 @@
 ## Run the standalone deterministic simulation checks without loading the game.
 extends SceneTree
 
+const Bench := preload("res://tools/padel3d_bench_input.gd")
 const Match := preload("res://scripts/padel3d/match_sim.gd")
 const Score := preload("res://scripts/padel3d/score.gd")
+const Lesson := preload("res://scripts/padel3d/lesson.gd")
 const Player := preload("res://scripts/padel3d/player.gd")
 const Stroke := preload("res://scripts/padel3d/stroke.gd")
 const Ball := preload("res://scripts/padel3d/ball.gd")
@@ -22,6 +24,7 @@ func _initialize() -> void:
 	_strikes("feeds")
 	_strikes("rallies")
 	_movement_and_rules()
+	_gameplay_correctness()
 	_service_drop()
 	_point_breaks()
 	_serve_returns()
@@ -263,8 +266,10 @@ func _movement_and_rules() -> void:
 	manual.input({"stick_x": -1.0, "seq": 0, "shot": &"drive"}, 1)
 	manual.move(1, Vector2(4.0, 3.0), true)
 	_expect(manual.velocity.x < 0 and manual.releases.size() == 1
-		and manual.next_release(2).shot == &"drop", "Stick takeover or sequence deduplication")
-	_expect(manual.next_release(Player.BUFFER_TICKS + 1).is_empty(), "Release buffer did not expire")
+		and manual.valid_release(2).shot == &"drop", "Stick takeover or sequence deduplication")
+	_expect(not manual.valid_release(Player.BUFFER_TICKS).is_empty()
+		and manual.valid_release(Player.BUFFER_TICKS + 1).is_empty() and manual.releases.size() == 1,
+		"PA9: release query must respect the expiry boundary without changing the queue")
 	var reach := Match.new()
 	reach.ball.position = Vector3(3.0, 1.0, 2.3)
 	reach.ball.velocity = Vector3(0, 0, 5)
@@ -334,6 +339,71 @@ func _movement_and_rules() -> void:
 	sim.players[2].position = Vector2(0.05, -5)
 	sim.players[2].movement_assist = 0.0
 	_expect(_has(sim.step(), &"point", &"Body contact"), "Torso contact went uncalled")
+
+
+func _gameplay_correctness() -> void:
+	# The same three overhead slots are in a running human's reach and above an AI's ceiling.
+	for human: bool in [true, false]:
+		var reach := Match.new(&"training", 42, 1, [human, false, false, false])
+		reach.ball.position = Vector3(0.0, 2.36, 4.57)
+		reach.players[0].position = Vector2(1.0 if human else 0.43, 4.845)
+		reach.start_rally(2)
+		for frame: int in range(1, 5):
+			reach._flight.positions.append(reach.ball.position)
+			reach._flight.velocities.append(Vector3.ZERO)
+		reach._flight.contacts[5] = [{"type": &"out"}]
+		reach.tick = 1
+		reach._plan()
+		_expect(reach.receiver == (0 if human else -1),
+			"PA6: overhead planner disagrees with the human or AI contact ceiling")
+		reach.players[0].position.x = 0.43
+		reach.receiver = 0
+		_expect(reach._return_reachable(0, reach.ball.position) == human,
+			"PA6: actual overhead contact disagrees with the actor's height limit")
+
+	for seed_value: int in [7, 31, 918]:
+		var training := Match.new(&"training", seed_value, 1, [false, false, false, false])
+		var moved: Match = training.copy()
+		moved.players[1].position = Vector2(-80.0, -80.0)
+		moved.players[3].position = Vector2(80.0, 80.0)
+		for index: int in [0, 2]:
+			_expect(training._ai_command(index) == moved._ai_command(index),
+				"PA7: an inactive training opponent changed shot choice or aim")
+		var same: bool = true
+		while training.phase != &"over" and training.tick < 400000 and same:
+			same = training.step() == moved.step() and training.ball.position == moved.ball.position
+			moved.players[1].position = Vector2(-80.0, -80.0)
+			moved.players[3].position = Vector2(80.0, 80.0)
+		_expect(same and training.phase == &"over" and training.score.winner == moved.score.winner,
+			"PA7: absent athletes changed a seeded training match")
+
+	var queue := Match.new()
+	queue.phase = &"point"
+	queue._ready_at = 1000
+	queue.players[0].input({"seq": 1, "shot": &"lob"}, 0)
+	queue.tick = Player.BUFFER_TICKS - 1
+	queue.step()
+	_expect(queue.players[0].releases.size() == 1, "PA9: age 58 should still be ready")
+	queue.step()
+	_expect(queue.players[0].releases.is_empty(), "PA9: expired release survived a simulation tick")
+
+	var sim := Match.new()
+	sim.ball.position = Vector3(0.60, 1.0, 4.50)
+	sim.ball.velocity = Vector3(0.0, 0.0, 8.4)
+	sim.players[0].position = Vector2(0.0, 5.0)
+	sim.players[0].movement_assist = 0.0
+	sim.start_rally(2)
+	sim.players[0].input({"seq": 1, "aim_x": -0.6, "power": 0.5}, sim.tick - 13)
+	var lesson := Lesson.new()
+	lesson.step = 3
+	var contact: Dictionary = {}
+	for event: Dictionary in sim.step({0: {"seq": 2, "aim_x": 0.8, "power": 1.0}}):
+		if event.type == &"hit" and event.player == 0:
+			contact = event
+	_expect(contact.get("seq") == 1 and is_equal_approx(float(contact.get("aim_x", 0.0)), -0.6)
+		and contact.get("power") == 0.5, "PA10: hit did not carry the oldest consumed release")
+	_expect(not lesson.struck(contact.get("stroke", &"drive"), float(contact.get("timing", 0)), contact),
+		"PA10: the weak first release advanced the power lesson")
 
 
 func _fixture(sim: Match, position: Vector3, velocity: Vector3) -> void:
@@ -496,35 +566,13 @@ func _serve_returns() -> void:
 	var illegal: int = 0
 	for row: Dictionary in trace:
 		var level: int = int(row.d)
-		# Spread the six recorded repeats across the match RNG for each set of controls.
-		var serve_seed: int = hash([int(row.seed), row.power, row.ax, row.depth])
-		var sim := Match.new(&"quick", serve_seed, level)
-		var command: Dictionary = {0: {"seq": 0, "aim_x": row.ax, "depth": row.depth, "power": row.power}}
-		var struck: Dictionary = {}
-		var floor_event: Dictionary = {}
-		var returned: bool = false
-		var legal: bool = true
-		var ended: bool = false
-		var reason: StringName = &"Timeout"
-		for frame: int in range(600):
-			for event: Dictionary in sim.step(command):
-				if event.type == &"hit":
-					if struck.is_empty() and event.player == 0:
-						struck = event
-					else:
-						returned = event.player == 2
-						ended = true
-				elif event.type == &"floor" and not struck.is_empty() and floor_event.is_empty():
-					floor_event = event
-				elif event.type == &"fault" or (event.type == &"call" and event.reason == &"let"):
-					legal = false
-					reason = event.reason
-					ended = true
-				elif event.type == &"point":
-					reason = event.reason
-					ended = true
-			if ended:
-				break
+		var trial: Dictionary = Bench.serve_trial(row)
+		var struck: Dictionary = trial.struck
+		var floor_event: Dictionary = trial.floor
+		var returned: bool = trial.returned
+		var legal: bool = trial.legal
+		var ended: bool = trial.ended
+		var reason: StringName = trial.reason
 		totals[level] += 1
 		returns[level] += int(returned)
 		var counts: Vector2i = powers[level].get(row.power, Vector2i.ZERO)
@@ -851,20 +899,12 @@ func _with_a_person() -> void:
 		var points: int = 0
 		for seed_value: int in range(1, 13):
 			var sim := Match.new(&"quick", seed_value, level)
-			var seq: int = 0
-			var released: int = -1
+			var hand := Bench.new("steady", seed_value)
 			while sim.phase != &"over" and sim.tick < 400000:
-				if sim.phase == &"ready" and sim.score.server() == 0 and sim.tick % 30 == 0:
-					seq += 1
-				elif sim.phase == &"rally" and sim.receiver == 0 and released < sim._last_hit_tick:
-					var eta: int = sim.contact_eta(0)
-					if eta > 0 and eta <= 17:
-						seq += 1
-						released = sim.tick
-				for event: Dictionary in sim.step({0: {"seq": seq, "shot": &"drive", "aim_x": sin(seq * 7.3) * 0.8, "depth": 0.69, "power": 0.66}}):
+				for event: Dictionary in sim.step(hand.next(sim)):
 					if event.type == &"point":
 						points += 1
-						hits += int(event.hits)
+						hits += Bench.point_hits(event).x
 		var mean: float = float(hits) / points
 		print("With a person, level %d: %d points, %.1f hits a rally (%.1f)" % [level, points, mean, [10.9, 16.4, 18.6][level]])
 		_expect(mean >= [6.5, 9.5, 11.5][level], "Rallies with a person are too short at level %d: %.1f" % [level, mean])

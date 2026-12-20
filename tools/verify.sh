@@ -280,7 +280,7 @@
 # result a visit, an open match back in its own mode, ten visits that leave nothing behind. `padel3dsim`
 # (rules, glass, seeded matches), `padel3dathletes` (feet, reach), `padel3dcamera` (the measured anchors),
 # `padel3dcontrols`, `padel3dmenus` and `padel3dflow` (a whole evening tapped through) run
-# game/tools/check_padel3d_*.gd; no map (CI too).
+# game/tools/check_padel3d_*.gd; no map (CI too). `padel3dbalance` runs the fast competitive matrix.
 # Boat race (2026-11-06): `boatrace` runs game/tools/check_boat_race.gd: the course from water.bin
 # (every ring in open water, in order, the finish last), the boat's pull, turn and banks, a whole race
 # with the four boats driven by the rivals' driver (all finish or drop out, the careful one with no
@@ -2027,6 +2027,7 @@ for s in $want; do
 		padel3dcontrols) check padel3dcontrols '^padel3d controls:' --script res://tools/check_padel3d_controls.gd ;;
 		padel3dflow) check padel3dflow '^padel3d flow:' --fixed-fps 30 --script res://tools/check_padel3d_flow.gd ;;
 		padel3dmenus) check padel3dmenus '^padel3d menus:' --script res://tools/check_padel3d_menus.gd ;;
+		padel3dbalance) check padel3dbalance '^padel3d balance:' --quit-after 12000 --script res://tools/check_padel3d_balance.gd -- --nosave ;;
 		padel3dsim) check padel3dsim '^padel3d sim:' --script res://tools/check_padel3d_sim.gd ;;
 		# Nocny spot: the club's cars, lines, clock, pay, the drag's times, the meets and the strip on the real graph.
 		# Fixed step (2026-12-06): every check run here with --fixed-fps 60 calls Fakes.require_fixed_fps

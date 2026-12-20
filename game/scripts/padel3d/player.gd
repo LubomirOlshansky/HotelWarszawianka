@@ -42,12 +42,17 @@ func input(command: Dictionary, tick: int, queue_release: bool = true) -> void:
 		"power": clampf(float(command.get("power", 0.55)), 0.0, 1.0)})
 
 
-func next_release(tick: int) -> Dictionary:
+func expire_releases(tick: int) -> void:
 	while not releases.is_empty() and tick - int(releases[0].tick) > BUFFER_TICKS:
 		releases.pop_front()
-	if releases.is_empty():
-		return {}
-	return releases[0]
+
+
+## The oldest still-playable release. Presentation can read it without changing the queue.
+func valid_release(tick: int) -> Dictionary:
+	for release: Dictionary in releases:
+		if tick - int(release.tick) <= BUFFER_TICKS:
+			return release
+	return {}
 
 
 ## Use a stopping-distance cap so small target corrections do not overshoot.
