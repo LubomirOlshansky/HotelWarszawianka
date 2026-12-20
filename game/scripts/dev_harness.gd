@@ -38,8 +38,9 @@ const STREET_ROUTES := {
 	"marszalkowska": [Vector2(-756, 713), Vector2(-1302, -757), 340.0, 331.0, 40.0],
 	"hoza": [Vector2(-1303, 1087), Vector2(-105, 668), 70.0, 72.0, 34.0],
 	"powisle": [Vector2(37, -1119), Vector2(595, -432), 138.0, 141.0, 24.0],
+	"aleje": [Vector2(816, -108), Vector2(-3005, 1279), 250.0, 248.0, 40.0],
 }
-const STREET_MOVING_SECONDS := 120.0
+const STREET_LONG_MARSZALKOWSKA := [Vector2(-358, 1707), Vector2(-1720, -1652), 342.0, 352.0, 40.0]
 const STREET_HEADLESS_SIZE := Vector2i(960, 540)
 
 var _street: Exposure
@@ -74,7 +75,7 @@ var m: Main:
 				if DisplayServer.get_name() == "headless":
 					# The headless display ignores the engine's --resolution flag.
 					m.get_window().size = STREET_HEADLESS_SIZE
-				var row: Array = STREET_ROUTES[m.flags.street_route]
+				var row := _street_route_spec()
 				var at: Vector2 = row[0]
 				m.start_at = Vector3(at.x, 0.0, at.y)
 				m.start_heading = float(row[2])
@@ -315,6 +316,13 @@ func _frame(dt: float) -> void:
 			m.traffic.census_reservation = _traffic_census.reservation_accepted
 			m.traffic.census_move_start = _traffic_census.move_started
 			m.traffic.census_move_step = _traffic_census.move_step
+			m.traffic.census_move_completed = _traffic_census.move_completed
+			m.traffic.census_overtake = _traffic_census.overtake_event
+			m.traffic.census_overtake_look = _traffic_census.overtake_look
+			m.traffic.census_overtake_admission = _traffic_census.overtake_admission
+			m.traffic.census_overtake_road = _traffic_census.overtake_road
+			m.traffic.census_overtake_sweep = _traffic_census.overtake_sweep
+			m.traffic.census_overtake_brake = _traffic_census.overtake_brake
 			m.traffic.census_brake = _traffic_census.brake
 			if m.trams != null:
 				m.trams.census_road_holds = true
@@ -338,6 +346,15 @@ func _traffic_census_finish() -> void:
 	if _traffic_census == null:
 		return
 	_traffic_census.finish()
+
+
+## Vary the ambient population across explicit route seeds. Keep the original
+## seed-17 traffic sequence so old runs on that seed remain comparable.
+func seed_street_traffic(traffic: Traffic) -> void:
+	if m.flags.street_report and m.flags.street_route != "" and m.flags.street_seed >= 0:
+		var offset := m.flags.street_seed - 17
+		traffic._rng.seed += offset
+		traffic._manner_rng.seed += offset
 
 
 enum OpeningLeg { CONTROLS, PICKUP, DELIVERY, ROAD, DONE }
@@ -546,20 +563,26 @@ func _street_frame(dt: float) -> void:
 			_street_people_t = 0.0
 			_street_census(player, rect)
 	if _street_track != null:
-		if _street.moving + 0.000001 >= STREET_MOVING_SECONDS:
+		if _street.moving + 0.000001 >= m.flags.street_seconds:
 			_street_finish()
 			m.get_tree().quit()
 		else:
 			_street_drive(dt)
 
 
+func _street_route_spec() -> Array:
+	if m.flags.street_route == "marszalkowska" and m.flags.street_seconds > 120:
+		return STREET_LONG_MARSZALKOWSKA
+	return STREET_ROUTES.get(m.flags.street_route, [])
+
+
 func _street_build_route() -> bool:
-	var row: Array = STREET_ROUTES.get(m.flags.street_route, [])
+	var row := _street_route_spec()
 	if row.is_empty() or m.graph == null:
 		push_error("street report: unknown or unavailable route '%s'" % m.flags.street_route)
 		return false
 	var headings := Vector2(deg_to_rad(float(row[2])), deg_to_rad(float(row[3])))
-	var start := m.graph.snap(row[0], 30.0, Vector2(sin(headings.x), -cos(headings.x)), false, true, true)
+	var start := m.graph.snap(row[0], 30.0, Vector2(sin(headings.x), -cos(headings.x)), false, m.flags.street_route != "aleje", true)
 	var goal := m.graph.snap(row[1], 30.0, Vector2(sin(headings.y), -cos(headings.y)), true, true, true)
 	if start.is_empty() or goal.is_empty():
 		push_error("street report: could not snap the route endpoints")
@@ -577,7 +600,7 @@ func _street_build_route() -> bool:
 		points[i] = m.graph.point_at(e, s, m.graph.lane_offset(e, m.graph.e_lanes[e] - 1))
 	var track := RouteTrack.new(m.graph)
 	track.set_route(points, edges)
-	var needed := STREET_MOVING_SECONDS * float(row[4]) / 3.6
+	var needed := m.flags.street_seconds * float(row[4]) / 3.6
 	if track.total() < needed:
 		push_error("street report: %s is %.0f m, needs %.0f m" % [m.flags.street_route, track.total(), needed])
 		return false
@@ -586,7 +609,7 @@ func _street_build_route() -> bool:
 
 
 func _street_drive(dt: float) -> void:
-	var speed: float = float(STREET_ROUTES[m.flags.street_route][4]) / 3.6
+	var speed: float = float(_street_route_spec()[4]) / 3.6
 	_street_distance += speed * dt
 	var p := _street_track.point_along(_street_distance)
 	var dir := (_street_track.point_along(_street_distance + 2.0) - p).normalized()
@@ -755,7 +778,7 @@ func _street_finish() -> void:
 	if _street_started and m.is_inside_tree():
 		out["effective_end"] = _street_effective_config()
 	out["effective_start"] = _street_config
-	out["completed"] = _street_started and (m.flags.street_route.is_empty() or _street.moving + 0.000001 >= STREET_MOVING_SECONDS)
+	out["completed"] = _street_started and (m.flags.street_route.is_empty() or _street.moving + 0.000001 >= m.flags.street_seconds)
 	out["limits"] = ["Scene visibility uses projection and road level. Dialogue uses the live bubble layout.",
 			"Building occlusion is not tested.",
 			"People ahead are on the same level in a forward half-disc of radius 30 m."]
@@ -763,7 +786,8 @@ func _street_finish() -> void:
 		out["limits"].append("Headless camera projection uses a virtual viewport. Pixels are not rendered.")
 	if m.flags.street_route != "":
 		out["limits"].append("Route rig sets pose and speed directly and bypasses player-car physics and collisions. C4 covers real-car driving.")
-		out["limits"].append("The 120 s window precedes the first automatic ambulance (150 s) and wedding (200 s).")
+		if m.flags.street_seconds <= 120:
+			out["limits"].append("The 120 s window precedes the first automatic ambulance (150 s) and wedding (200 s).")
 	elif m.flags.autopilot or m.flags.bench:
 		out["limits"].append("Autopilot/bench can move the car directly without physics or collision.")
 	var people := {"samples": _street_people_samples}

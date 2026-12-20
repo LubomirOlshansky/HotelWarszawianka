@@ -25,6 +25,19 @@ var _seen: Dictionary[int, bool] = {}
 var _stopped: Dictionary[int, bool] = {}
 var _held_trams: Dictionary[Trams.Tram, bool] = {}
 var _lane_changes := 0
+var _eligible_multilane_samples := 0
+var _completed_moves := 0
+var _reversals := 0
+var _overtake_events := PackedInt32Array([0, 0, 0, 0, 0])
+var _overtake_brakes := 0
+var _overtake_funnel := PackedInt32Array()
+var _overtake_look_details := Vector4i.ZERO
+var _overtake_road_rejections: Dictionary[String, int] = {}
+var _overtake_sweep_rejections: Array[Dictionary] = []
+var _moving_leads: Dictionary[Traffic.Driver, Vector3] = {}
+var _last_moves: Dictionary[Traffic.Driver, Array] = {}
+var _last_move_starts: Dictionary[Traffic.Driver, float] = {}
+var _last_overtake_brake: Dictionary[Traffic.Driver, Array] = {}
 var _siren_lane_changes := 0
 var _box_changes := 0
 var _move_starts := 0
@@ -42,6 +55,7 @@ var _stale_reservations := 0
 var _protected_moves := 0
 var _route_rerolls_at_start := 0
 var _stale_at_start := 0
+var _seams_at_start := 0
 
 
 func _init(traffic: Traffic, walkers: Pedestrians = null, trams: Trams = null) -> void:
@@ -50,6 +64,8 @@ func _init(traffic: Traffic, walkers: Pedestrians = null, trams: Trams = null) -
 	_trams = trams
 	_route_rerolls_at_start = traffic.route_rerolls_from_lane_change
 	_stale_at_start = traffic._lane_moves.stale_records
+	_seams_at_start = traffic._lane_moves.seam_crossings
+	_overtake_funnel.resize(Manners.OvertakeStage.size())
 
 
 func advance(dt: float) -> void:
@@ -85,6 +101,7 @@ func lane_changed(d: Traffic.Driver, siren: bool) -> void:
 
 ## Observe the first actual lateral step, including moves that never cross the centreline.
 func move_started(d: Traffic.Driver) -> void:
+	_last_move_starts[d] = _traffic.graph.clock
 	if not _in_view(d.pos, d.size.y):
 		return
 	_move_starts += 1
@@ -100,17 +117,131 @@ func move_step(d: Traffic.Driver, along: float, off: float) -> void:
 	if along <= EPS:
 		_stationary_slides[d.generation] = d.move_signalled_at
 	var half := Manners.LaneMoves._nose(d)
-	if d.in_conn or Manners.LaneMoves.in_junction(_traffic.graph, d.edge, Vector2(d.s - half, d.s + along + half)):
+	var g := _traffic.graph
+	if d.in_conn or (d.move_before.x < 0 and d.s - half <= g.e_s0[d.edge] + Manners.LaneMoves.JUNCTION_BUFFER) \
+			or (d.move_after.x < 0 and d.s + along + half >= g.e_s1[d.edge] - Manners.LaneMoves.JUNCTION_BUFFER):
 		_junction_moves[d.generation] = d.move_signalled_at
 
 
 ## Count protected sweeps at admission even if the driver later cancels its move.
 func reservation_accepted(d: Traffic.Driver) -> void:
-	if not _traffic._lane_moves.claims_clear(d.move_edge, d.move_from_lane, d.move_to_lane, d.move_span, d):
+	if not _traffic._lane_moves.corridor_claims_clear(_traffic.graph, d, d.move_from_lane, d.move_to_lane,
+			d.move_span, d.move_before, d.move_after):
 		_conflicting_gaps += 1
-	if not _traffic.graph.lateral_move_allowed(d.move_edge, d.move_from_lane, d.move_to_lane,
-			d.move_span.x, d.move_span.y, Manners.LaneMoves.vehicle_class(d)):
+	if not Manners.LaneMoves._corridor_legal(_traffic.graph, d, d.move_from_lane, d.move_to_lane,
+			d.move_span, d.move_before, d.move_after):
 		_protected_moves += 1
+
+
+## A centreline commit can still recover to its source. Count a completed ordinary
+## move when the owner settles, and compare the directions of consecutive moves.
+func move_completed(d: Traffic.Driver) -> void:
+	if d.move_reason == Manners.MoveReason.SIREN or not Manners.LaneMoves.overtake_driver(_traffic, d) \
+			or not _in_view(d.pos, d.size.y):
+		return
+	var now := _traffic.graph.clock
+	if _last_moves.has(d):
+		var previous: Array = _last_moves[d]
+		var started: float = _last_move_starts.get(d, d.move_started_at)
+		if previous[0] == d.generation and started >= previous[4] and started - previous[4] < 2.0:
+			var edge: int = previous[1]
+			var from: int = previous[2]
+			var to: int = previous[3]
+			if edge != d.edge and edge == d.prev_edge:
+				from = _traffic.graph.next_lane(edge, from, d.edge)
+				to = _traffic.graph.next_lane(edge, to, d.edge)
+				edge = d.edge
+			if edge == d.edge and from == d.move_to_lane and to == d.move_from_lane:
+				_reversals += 1
+	_last_moves[d] = [d.generation, d.edge, d.move_from_lane, d.move_to_lane, now, d.move_signalled_at]
+	_completed_moves += 1
+
+
+func overtake_event(d: Traffic.Driver, event: Manners.OvertakeEvent) -> void:
+	if _in_view(d.pos, d.size.y):
+		_overtake_events[event] += 1
+
+
+## Sample the real decision input at its driving phase. Track the moving leader
+## independently of the speed threshold and admission radius so either can be diagnosed.
+func overtake_look(d: Traffic.Driver, lead: Traffic.Driver, gap: float, pace: float, following: bool) -> void:
+	var g := _traffic.graph
+	var stage := Manners.OvertakeStage.ELIGIBLE
+	if not d.visible or d.clip <= 0.0 or d.in_conn or d.parked or d.move_state != Manners.Move.FOLLOW \
+			or d.ovt_leader_id != 0 or g.e_lanes[d.edge] < 2 or not Manners.LaneMoves.overtake_driver(_traffic, d) \
+			or not _in_view(d.pos, d.size.y):
+		_moving_leads.erase(d)
+		return
+	if following and lead != null and lead.edge == d.edge and lead.lane == d.lane and not lead.in_conn \
+			and lead.v >= Manners.STOPPED_V and pace > lead.v and gap <= maxf(28.0, 2.5 * pace) \
+			and Manners.LaneMoves._ordinary_horn_driver(lead):
+		stage = Manners.OvertakeStage.MOVING_SLOWER_LEADER
+		var observed: Vector3 = _moving_leads.get(d, Vector3(-1.0, -1.0, 0.0))
+		if int(observed.x) != d.generation or int(observed.y) != lead.generation:
+			observed = Vector3(d.generation, lead.generation, g.clock)
+			_moving_leads[d] = observed
+		var near := Manners.LaneMoves.in_brake_view(_traffic, d)
+		var advantage: bool = pace - lead.v >= Manners.OVT_ADVANTAGE[d.temperament]
+		_overtake_look_details.x += int(near)
+		_overtake_look_details.y += int(advantage)
+		if g.clock - observed.z >= Manners.OVT_OBSERVE[d.temperament]:
+			stage = Manners.OvertakeStage.OBSERVED
+			_overtake_look_details.z += int(near)
+			if advantage:
+				stage = Manners.OvertakeStage.SPEED_ADVANTAGE
+				_overtake_look_details.w += int(Manners.LaneMoves._obeys_control(_traffic, lead))
+	else:
+		_moving_leads.erase(d)
+	for i in int(stage) + 1:
+		_overtake_funnel[i] += 1
+
+
+## Count each request once at its deepest gate across both adjacent lanes.
+## Acceptance means the reserved gap survived the signal and reached commitment.
+func overtake_admission(stage: Manners.OvertakeStage) -> void:
+	if stage == Manners.OvertakeStage.ACCEPTED:
+		_overtake_funnel[stage] += 1
+	else:
+		for i in range(Manners.OvertakeStage.PERMITTED_LANE, int(stage) + 1):
+			_overtake_funnel[i] += 1
+
+
+## Record overlapping reasons separately so an edge end cannot hide a crossing.
+func overtake_road(reasons: PackedStringArray) -> void:
+	for reason in reasons:
+		_overtake_road_rejections[reason] = _overtake_road_rejections.get(reason, 0) + 1
+
+
+func overtake_sweep(d: Traffic.Driver, actor: Traffic.Driver, term: String, lane: int, values: Dictionary) -> void:
+	values.merge({"time": _traffic.graph.clock, "edge": d.edge, "s": d.s, "speed": d.v,
+			"driver": d.generation, "source_lane": d.lane, "target_lane": lane, "term": term})
+	if actor != null:
+		values.merge({"actor": actor.generation, "kind": actor.kind, "actor_edge": actor.edge,
+				"actor_lane": actor.lane, "actor_s": actor.s, "actor_speed": actor.v,
+				"source_leader": actor.generation == d.ovt_leader_generation})
+	_overtake_sweep_rejections.append(values)
+
+
+## Count a hard brake with the inserter as the binding leader, once per crossing.
+## Keep observing for a second after settle while the follower adjusts its gap.
+func overtake_brake(d: Traffic.Driver, inserter: Traffic.Driver) -> void:
+	if inserter.move_reason > Manners.MoveReason.RETURN or inserter.move_to_lane != d.lane \
+			or inserter.move_edge != d.edge or not _in_view(inserter.pos, inserter.size.y):
+		return
+	var crossing := inserter.move_generation == inserter.generation \
+			and (inserter.move_state == Manners.Move.CROSS or inserter.move_state == Manners.Move.SETTLE)
+	if not crossing:
+		if not _last_moves.has(inserter):
+			return
+		var last: Array = _last_moves[inserter]
+		if last[0] != inserter.generation or last[5] != inserter.move_signalled_at or _traffic.graph.clock - last[4] > 1.0:
+			return
+	if _last_overtake_brake.has(inserter):
+		var last: Array = _last_overtake_brake[inserter]
+		if last[0] == inserter.generation and last[1] == inserter.move_signalled_at:
+			return
+	_last_overtake_brake[inserter] = [inserter.generation, inserter.move_signalled_at]
+	_overtake_brakes += 1
 
 
 func horn(at: Vector3, reason: int, admitted: bool, played: bool) -> void:
@@ -158,18 +289,19 @@ func _sample() -> void:
 			_stale_reservations += 1
 		if d.move_state != Manners.Move.CROSS:
 			continue
-		for j in range(i + 1, moves.owner_count):
-			var o := moves.owners[j]
-			if o.move_state == Manners.Move.CROSS and o.move_edge == d.move_edge \
-					and d.move_span.x <= o.move_span.y and d.move_span.y >= o.move_span.x \
-					and moves.lanes_conflict(o, d.move_from_lane if d.move_source_held else d.move_to_lane, d.move_to_lane):
-				_conflicting_gaps += 1
+		var from := d.move_from_lane if d.move_source_held else d.move_to_lane
+		var before := d.move_before if d.move_source_held else Vector3i(d.move_before.x, d.move_before.z, d.move_before.z)
+		var after := d.move_after if d.move_source_held else Vector3i(d.move_after.x, d.move_after.z, d.move_after.z)
+		if not moves.corridor_claims_clear(graph, d, from, d.move_to_lane, d.move_span, before, after):
+			_conflicting_gaps += 1
 	for d in _traffic.drivers():
 		if d.move_state >= Manners.Move.SIGNAL_AND_CHECK and (d.move_reservation < 0 or d.move_reservation >= moves.owner_count \
 				or moves.owners[d.move_reservation] != d):
 			_stale_reservations += 1
 		if _traffic._race_traffic_owner == null and _brake_visible(d):
 			_brake_samples += 1
+			if not d.in_conn and graph.e_lanes[d.edge] > 1 and Manners.LaneMoves.overtake_driver(_traffic, d):
+				_eligible_multilane_samples += 1
 		if not _town(d) or not _in_view(d.pos, d.size.y):
 			continue
 		_seen[d.generation] = true
@@ -209,6 +341,10 @@ func _emit_window(seconds: float) -> void:
 	var signals := _signal_leads.size()
 	var n := _speed.size()
 	var car_minutes := n * SAMPLE_SECONDS / 60.0
+	var multilane_minutes := _eligible_multilane_samples * SAMPLE_SECONDS / 60.0
+	var passed := _overtake_events[Manners.OvertakeEvent.PASSED]
+	var return_opportunities := _overtake_events[Manners.OvertakeEvent.RETURN_OPPORTUNITY]
+	var returned := _overtake_events[Manners.OvertakeEvent.RETURNED]
 	var brake_minutes := _brake_samples * SAMPLE_SECONDS / 60.0
 	var samples := _samples - (_window - 1) * roundi(WINDOW_SECONDS / SAMPLE_SECONDS)
 	var horns := {}
@@ -221,6 +357,9 @@ func _emit_window(seconds: float) -> void:
 	var player: Vector3i = _horns_by_reason.get(Sfx.HornReason.PLAYER_BLOCK, Vector3i.ZERO)
 	var green: Vector3i = _horns_by_reason.get(Sfx.HornReason.GREEN_WAIT, Vector3i.ZERO)
 	var driver_playbacks := npc.z + player.z + green.z
+	var funnel := {}
+	for label: String in Manners.OvertakeStage.keys():
+		funnel[label.to_lower()] = _overtake_funnel[Manners.OvertakeStage[label]]
 	window_ready.emit({
 		"minute": _window, "seconds": seconds, "samples": samples,
 		"moving_seconds": _moving,
@@ -236,10 +375,28 @@ func _emit_window(seconds: float) -> void:
 		"stationary_sideways_slides": _stationary_slides.size(),
 		"multiple_owners_of_one_gap": _conflicting_gaps,
 		"stale_reservations": _stale_reservations + _traffic._lane_moves.stale_records - _stale_at_start,
+		"moves_across_road_splits": _traffic._lane_moves.seam_crossings - _seams_at_start,
 		"route_rerolls_from_lane_change": _traffic.route_rerolls_from_lane_change - _route_rerolls_at_start,
 		"accepted_moves_crossing_protected_intervals": _protected_moves,
 		"lane_changes_per_car_minute": (_lane_changes + _siren_lane_changes) / car_minutes if n > 0 else null,
-		"town_overtakes": 0,  # Ordinary traffic has no slower-town-car pass policy yet.
+		"eligible_multilane_car_minutes": multilane_minutes,
+		"overtake_opportunities": _overtake_events[Manners.OvertakeEvent.OPPORTUNITY],
+		"overtake_funnel": funnel,
+		"overtake_road_rejections": _overtake_road_rejections.duplicate(),
+		"overtake_sweep_rejections": _overtake_sweep_rejections.duplicate(),
+		"overtake_look_details": {"moving_within_60m": _overtake_look_details.x,
+				"advantage_before_observation_gate": _overtake_look_details.y,
+				"observed_within_60m": _overtake_look_details.z,
+				"observed_with_advantage_under_control": _overtake_look_details.w},
+		"accepted_overtakes": _overtake_events[Manners.OvertakeEvent.ACCEPTED],
+		"town_overtakes": passed,
+		"town_overtakes_per_eligible_multilane_car_minute": passed / multilane_minutes if multilane_minutes > 0.0 else null,
+		"completed_ordinary_lane_changes": _completed_moves,
+		"completed_ordinary_lane_changes_per_eligible_multilane_car_minute": _completed_moves / multilane_minutes if multilane_minutes > 0.0 else null,
+		"return_opportunities": return_opportunities, "safe_returns": returned,
+		"immediate_lane_reversals": _reversals,
+		"immediate_lane_reversal_share": float(_reversals) / _completed_moves if _completed_moves > 0 else null,
+		"overtake_follower_brakes_below_minus_4": _overtake_brakes,
 		"horn_requests": _horns, "horns_per_minute": _horns * 60.0 / seconds,
 		"horns_by_reason": horns,
 		"npc_horn_admissions_per_moving_minute": npc.y * 60.0 / _moving if _moving > EPS else null,
@@ -258,9 +415,19 @@ func _emit_window(seconds: float) -> void:
 	_hard_brakes = 0
 	_held_trams.clear()
 	_lane_changes = 0
+	_eligible_multilane_samples = 0
+	_completed_moves = 0
+	_reversals = 0
+	_overtake_events.fill(0)
+	_overtake_funnel.fill(0)
+	_overtake_road_rejections.clear()
+	_overtake_sweep_rejections.clear()
+	_overtake_look_details = Vector4i.ZERO
+	_overtake_brakes = 0
 	_conflicting_gaps = 0
 	_stale_reservations = 0
 	_stale_at_start = _traffic._lane_moves.stale_records
+	_seams_at_start = _traffic._lane_moves.seam_crossings
 	_protected_moves = 0
 	_route_rerolls_at_start = _traffic.route_rerolls_from_lane_change
 	_siren_lane_changes = 0

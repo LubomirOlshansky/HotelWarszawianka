@@ -115,11 +115,11 @@ shares +0.25 ms mean and +0.75 ms p95 on iPhone 11. Indicators use the existing 
 | S5b predictive brake | The lane look supplies the physical leader and bumper gap. The crossing look sweeps the lane or connector against nearby traffic and the player's pose. TTC can cap acceleration at −5 or −8 m/s² before integration. The resulting brake state drives the brake bit and visual nose dip. |
 | S5c1 reservation and indicator | Existing civilian callers submit adjacent-lane intentions. Before the next drive step, traffic resolves them against a common snapshot, giving existing owners precedence and sorting new requests by reason, waiting time and generation. A cold S5m edge defers the request. The helper warms at most one queued edge around the player per frame. |
 | S5c2 smooth movement | Follow → Prepare → Signal and check → Commit → Cross → Settle. Existing civilian requests and S5m lane reductions use this state machine. A quintic curve sets the offset. Kind, temperament and width bound lateral speed, and the low-speed bypass uses travelled metres. |
-| S5c3 | Discretionary passes of slow leads can reuse the reservation and count a pass when the tail clears its tracked lead. |
+| S5c3 ordinary overtaking | Profiled cars, taxis and vans use their binding IDM lead to time a slower-leader episode. A staggered look compares the acceleration benefit and the braking cost to the new follower, then submits an overtake or return to the same reservation. Buses can be passed in motion or bypassed at a stop. |
 | S5d | Future phases can extend town clearance to a verified opposing corridor and add back-up and flash decisions. |
 
-`LaneMoves` keeps an edge-local longitudinal claim for each signal and a physical lateral interval
-for each crossing body. Ordinary neighbours come from lane lists. The off-rail footprint API accepts
+`LaneMoves` keeps a longitudinal claim for each signal and a physical lateral interval for each
+crossing body. Ordinary neighbours come from lane lists. The off-rail footprint API accepts
 position, yaw, length, width and velocity. Parked scene vehicles register when parked and release at
 unpark or removal. The player's live oriented footprint goes through the same sweep. A future bike
 can keep its own lane policy, register its footprint with `add_near_occupant`, update it before the
@@ -127,7 +127,9 @@ traffic step, read `lateral_occupancy_clear`, and release its handle when remove
 
 The signal holds the target gap while the driver rechecks the follower, road restrictions and
 off-rail footprints. The planned sweep includes signal travel, the crossing and the full vehicle
-footprint, with 6 m of extra room at either end of the junction connector. A rolling driver
+footprint, with 6 m of extra room at a protected junction approach. A moving pass can signal
+while its target-lane leader is rolling. At commitment it must pass the full emergency-braking
+forecast using the gap actually available. A rolling driver
 can reserve a bypass on sight of a stationary obstacle and holds room to steer forward while it signals.
 A pre-commit rejection clears the indicator and delays the next attempt.
 
@@ -137,6 +139,37 @@ The centre crossing changes `d.reg` and rebinds the selected connector. Follower
 still see the tail until it clears. A shove releases the target gap and keeps the displaced body
 visible to clearance. Relocation, parking and release remove the claim before the slot can be reused.
 `lane_free` and spawns include the shared claim. The driver has one primary registration throughout.
+
+Ordinary passing prefers the left lane. The right lane is available for rolling queue balancing
+and bus-stop bypasses. Both directions need a comfortable front and rear gap, three seconds of
+useful travel, a lane that serves the selected exit, and the full S5c2 sweep. Mandatory moves
+take priority over passing and returning. The pass tracks the lead by generation for up to 18
+seconds. A return admitted by then can finish under the usual movement checks. The return
+requires at least 0.8 seconds after the outward move settles, a clear gap behind, and room ahead
+in the home lane. A straight connector can carry the passing objective when both lanes lead
+to adjacent lanes in the same order on the same road level.
+
+A moving pass or return can also carry its active reservation across a degree-two road split.
+Both rails must map in order to adjacent rails with aligned endpoints, at the same level, without a
+protected crossing or lane restriction through the seam. The footprint checks and claims cover
+both edges. At the seam traffic transfers primary registration to the mapped lane and keeps the
+crossing progress, indicator and source-lane claim. Real junction boxes and incompatible seams
+retain their protected approaches. Other manoeuvres use the existing connector rules.
+
+The moving-leader timer runs in view before the driver enters the 60 m admission radius. The
+speed gate compares the driver's desired pace with the leader's measured speed. A rolling pass
+reserves the distance it can travel at the enforced crossing speed. The driver checks whether
+it can clear both vehicles before its intent expires or the chosen roads diverge.
+
+The census uses time spent by eligible town drivers in view on multilane edges. It counts a
+qualifying slower-leader episode once, an overtake when the rear bumper has cleared the original
+lead, and a lane change when the car settles. It records accepted return opportunities, settled
+returns, reversals within two seconds, and hard braking by followers with the inserter as their
+binding lead during the crossing or the second after it settles.
+
+The rejection funnel counts the staggered driver looks through speed advantage, then records
+the furthest gate reached by each actual request. Acceptance counts commitments after the
+signal recheck. A single driver can supply several looks or retry a request in the same minute.
 
 ## 3. Racers (`rivals.gd`, design in docs/design/race-ai.md, tuning in docs/design/race-ai-tuning.md)
 

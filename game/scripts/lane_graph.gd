@@ -805,11 +805,12 @@ func lane_available_for(e: int, lane: int, vehicle_class: VehicleClass) -> bool:
 ## Supply the earliest tail and latest nose positions. Connectors have no edge, and the trimmed
 ## ends of edges belong to the connector space. The default class is for ordinary traffic.
 func lateral_move_allowed(e: int, from_lane: int, to_lane: int, s0: float, s1: float,
-		vehicle_class: VehicleClass = VehicleClass.ORDINARY) -> bool:
+		vehicle_class: VehicleClass = VehicleClass.ORDINARY, open_start := false, open_end := false) -> bool:
 	if not lane_available_for(e, to_lane, vehicle_class) or from_lane < 0 or from_lane >= e_lanes[e] \
 			or absi(to_lane - from_lane) != 1 or not is_finite(s0) or not is_finite(s1) or s0 > s1:
 		return false
-	if s0 <= e_s0[e] or s1 >= e_s1[e] or s0 < e_open[e] or s1 > e_shut[e]:
+	if s0 < 0.0 or s1 > e_len[e] or s0 < e_open[e] or s1 > e_shut[e] \
+			or (not open_start and s0 <= e_s0[e]) or (not open_end and s1 >= e_s1[e]):
 		return false
 	if _move_first.is_empty():
 		return true
@@ -819,9 +820,45 @@ func lateral_move_allowed(e: int, from_lane: int, to_lane: int, s0: float, s1: f
 	for i in range(_move_first[e], _move_first[e] + _move_count[e]):
 		if move_exclusions[2 * i] > s1:
 			break
+		if _move_type[i] == Restriction.JUNCTION_APPROACH:
+			if (open_start and move_exclusions[2 * i + 1] <= e_s0[e]) \
+					or (open_end and move_exclusions[2 * i] >= e_s1[e]) or (open_start and open_end):
+				continue
 		if move_exclusions[2 * i + 1] >= s0 and (_move_boundary[i] == 0 or _move_boundary[i] == boundary):
 			return false
 	return true
+
+
+## Map two rails across a split in the same road. The raw lane endpoints must
+## align so a moving footprint can use the seam in place of a junction connector.
+func lateral_seam(e: int, from: int, to: int, next: int) -> Vector3i:
+	var none := Vector3i(-1, -1, -1)
+	if e < 0 or next < 0 or e_b[e] != e_a[next] or e_a[e] == e_b[next] \
+			or e_bridge[e] != e_bridge[next] or e_dk[e] != e_dk[next] or e_tn[e] != e_tn[next] \
+			or e_lanes[e] != e_lanes[next] or e_cf[e] != 0 or e_cf[next] != 0 \
+			or absf(direction(e, e_len[e]).angle_to(direction(next, 0.0))) >= 0.25 \
+			or absf(height(e, e_len[e]) - height(next, 0.0)) > 0.10 \
+			or not lane_allows(e, from, next) or not lane_allows(e, to, next):
+		return none
+	var node := e_b[e]
+	for edge in node_in[node]:
+		if e_a[edge] != e_a[e] and e_a[edge] != e_b[next]:
+			return none
+	for edge in node_out[node]:
+		if edge != next and e_b[edge] != e_a[e]:
+			return none
+	var a := next_lane(e, from, next)
+	var b := next_lane(e, to, next)
+	if b - a != to - from or not lane_available_for(e, from, VehicleClass.ORDINARY) \
+			or not lane_available_for(next, a, VehicleClass.ORDINARY):
+		return none
+	if point_at(e, e_len[e], lane_offset(e, from)).distance_squared_to(point_at(next, 0.0, lane_offset(next, a))) > 0.04 \
+			or point_at(e, e_len[e], lane_offset(e, to)).distance_squared_to(point_at(next, 0.0, lane_offset(next, b))) > 0.04:
+		return none
+	if not lateral_move_allowed(e, from, to, e_s1[e], e_len[e], VehicleClass.ORDINARY, false, true) \
+			or not lateral_move_allowed(next, a, b, 0.0, e_s0[next], VehicleClass.ORDINARY, true):
+		return none
+	return Vector3i(next, a, b)
 
 
 ## (Metres ahead from s, Restriction) for the first exclusion affecting this lane or either
@@ -968,13 +1005,18 @@ func _road_bounds(e: int) -> Rect2:
 	return bounds.grow(_road_radius(e) + SOLID_TOL)
 
 
-func _road_junction(n: int) -> bool:
+## Count distinct neighboring roads, collapsing opposite directions on the same leg.
+func road_degree(n: int) -> int:
 	var legs: Dictionary[int, bool] = {}
 	for e in node_in[n]:
 		legs[e_a[e]] = true
 	for e in node_out[n]:
 		legs[e_b[e]] = true
-	return legs.size() > 2
+	return legs.size()
+
+
+func _road_junction(n: int) -> bool:
+	return road_degree(n) > 2
 
 
 func _add_edge_rules(e: int, rules: Array, start_junction: bool, end_junction: bool) -> void:

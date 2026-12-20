@@ -72,7 +72,8 @@ const HARNESS_LISTS := [
 ## The harness calls with no test of a value `wants_harness()` reads above them: each reads its
 ## flags itself and does nothing when they are empty (callee -> those flag values, read as
 ## `m.flags.NAME` in its body in dev_harness.gd).
-const TESTS_ITSELF := {"_inject_clicks": ["clicks", "drags"], "_stop_step": ["stops"], "_frame": ["street_report", "traffic_census"]}
+const TESTS_ITSELF := {"_inject_clicks": ["clicks", "drags"], "_stop_step": ["stops"], "_frame": ["street_report", "traffic_census"],
+		"seed_street_traffic": ["street_report"]}
 ## main.gd's values that only the harness sets to what a call's test looks for (value -> those
 ## values): water_test is 1 or 2 only after `harness._start_water_test()`, which runs under
 ## `flags._water_test_at`.
@@ -133,7 +134,7 @@ func _street_sample() -> void:
 	var f: DevFlags = game.get("flags")
 	f.m = game
 	f.parse_with(PackedStringArray(["--street-sample", "--street-route=hoza", "--street-seed=17", "--street-report=x.json"]))
-	if not f.street_report or f.street_report_file != "x.json" or f.street_seed != 17:
+	if not f.street_report or f.street_report_file != "x.json" or f.street_seed != 17 or f.street_seconds != 120:
 		_fails.append("street sample does not preserve the report destination and seed")
 	if f._crash_auto or f.show_title or not f.free_roam:
 		_fails.append("street route does not start a title-free test drive")
@@ -147,6 +148,9 @@ func _street_sample() -> void:
 		_fails.append("street sample does not pin the speed trap and roadworks day")
 	if not f._flag_soft or f._flag_collide != &"mid":
 		_fails.append("street sample does not use soft scenery and mid collisions")
+	f.parse_with(PackedStringArray(["--street-sample", "--street-route=aleje", "--street-seconds=300", "--traffic=busy"]))
+	if f.street_seconds != 300 or f.street_route != "aleje" or f._flag_traffic != 3:
+		_fails.append("street sample lost the long Busy Aleje override")
 	game.free()
 
 

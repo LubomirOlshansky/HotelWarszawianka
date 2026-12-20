@@ -38,6 +38,8 @@ var traffic_census := false
 var street_report_file := ""
 var street_route := ""
 var street_seed := -1
+## Moving seconds in a street census route.
+var street_seconds := 120
 
 ## The game (main.gd), for the values and functions that stay its own.
 var m: Node
@@ -677,6 +679,8 @@ func parse_with(args: PackedStringArray) -> void:
 			show_title = false
 		elif arg.begins_with("--street-seed="):
 			street_seed = maxi(0, int(arg.trim_prefix("--street-seed=")))
+		elif arg.begins_with("--street-seconds="):
+			street_seconds = clampi(int(arg.trim_prefix("--street-seconds=")), 1, 300)
 		elif arg == "--demo":
 			demo = true
 		elif arg.begins_with("--lang="):

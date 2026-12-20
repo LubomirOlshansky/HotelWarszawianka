@@ -191,6 +191,7 @@ func _run() -> void:
 	_stacked_roads(traffic)
 	await _check_driver_clearance(map, cam)
 	await _check_lane_reservations(map, cam)
+	await _check_overtakes(g, map, cam)
 	await _check_cut_clearance(g, map, cam)
 	_check_edge_replacement(g, map, cam)
 	await _check_clear_start(g, map, cam)
@@ -2198,6 +2199,303 @@ func _check_smooth_merge(map: Node3D, cam: Camera3D) -> void:
 		problems.append("smooth merge: the ending lane failed to signal and merge before its existing exit")
 	traffic.queue_free()
 	await process_frame
+
+
+enum OvertakeCase {
+	TAXI, LEARNER, BUS, FAST_REAR, CONTEST, TURN, ARROWS, RED, BOUNDARY, PLAYER, BUS_STOP, STRAIGHT,
+	SEAM, REAL_BOX, MOVING_TARGET_LEAD, BRAKING_TARGET_LEAD,
+}
+
+
+## Exercise the town policy through the normal drive loop on real roads and Testowa.
+func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
+	var gd := {"nodes": [0, 0, 250, 0, 850, 0, 250, -200], "scc": [1, 1, 1, 1], "ctrl": [],
+		"edges": [
+			{"a": 0, "b": 1, "p": [0, 0, 250, 0], "k": "primary", "n": 2, "lw": 3.25, "o": 1.625,
+				"v": 13.9, "s0": 2.0, "s1": 248.0, "name": "Testowa"},
+			{"a": 1, "b": 2, "p": [250, 0, 850, 0], "k": "primary", "n": 2, "lw": 3.25, "o": 1.625,
+				"v": 13.9, "s0": 2.0, "s1": 598.0, "name": "Testowa"},
+			{"a": 1, "b": 3, "p": [250, 0, 250, -200], "k": "primary", "n": 2, "lw": 3.25, "o": 1.625,
+				"v": 13.9, "s0": 2.0, "s1": 198.0, "name": "Boczna"},
+		]}
+	var testowa := LaneGraph.new(gd, map)
+	var split_data := gd.duplicate(true)
+	var split_edges: Array = split_data["edges"]
+	split_edges.pop_back()
+	var split := LaneGraph.new(split_data, map)
+	testowa.ctrl_groups.append(2)
+	testowa.ctrl_offset.append(0.0)
+	var clear_trials := 0
+	var passed := 0
+	var return_trials := 0
+	var returned := 0
+	for fixture: OvertakeCase in OvertakeCase.values():
+		var real := fixture == OvertakeCase.TAXI or fixture == OvertakeCase.ARROWS
+		var g := warsaw if real else split if fixture == OvertakeCase.SEAM else testowa
+		var old_clock := g.clock
+		g.clock = LaneGraph.GREEN_TIME + LaneGraph.AMBER_TIME + 1.0 if fixture == OvertakeCase.RED else 0.0
+		var edge := 1793 if fixture == OvertakeCase.TAXI else (4965 if fixture == OvertakeCase.ARROWS else 0)
+		var home := 1
+		var start := 42.0 if fixture != OvertakeCase.STRAIGHT and fixture != OvertakeCase.TURN else 145.0
+		if fixture == OvertakeCase.SEAM or fixture == OvertakeCase.REAL_BOX:
+			start = 215.0
+		var traffic := Traffic.new()
+		root.add_child(traffic)
+		traffic.set_process(false)
+		traffic.set_physics_process(false)
+		await traffic.setup(g, map, cam, {})
+		traffic.spawning = false
+		var d := _overtake_taxi(traffic, edge, home, start) if fixture == OvertakeCase.TAXI else _brake_driver(traffic, start, home, edge)
+		if d == null:
+			problems.append("overtake taxi: seeded spawn never produced an ordinary taxi")
+			traffic.queue_free()
+			await process_frame
+			continue
+		d.temperament = Manners.Temperament.IMPATIENT
+		d.manner_headway = float(Manners.HEADWAY[d.temperament])
+		d.speed_factor = 1.20
+		d.v = 11.0
+		var lead: Traffic.Driver
+		if fixture == OvertakeCase.BUS or fixture == OvertakeCase.BUS_STOP:
+			lead = traffic.add_bus(edge, home, start + 26.0)
+			if fixture == OvertakeCase.BUS_STOP:
+				traffic.send_to_stop(lead, edge, lead.s + lead.length * 0.5, g.distances_to(g.e_b[edge]), INF, 0.0)
+				lead.halting = true
+		else:
+			var dress := Traffic.DRESS_ELKA if fixture == OvertakeCase.LEARNER else Traffic.DRESS_NONE
+			lead = traffic.add_car(edge, home, start + 18.0, 0, Color.WHITE, dress)
+		lead.speed_factor = Traffic.ELKA_PACE if fixture == OvertakeCase.LEARNER else 0.80
+		if fixture == OvertakeCase.BUS:
+			lead.speed_factor = 0.72
+		lead.v = g.e_speed[edge] * lead.speed_factor if fixture != OvertakeCase.BUS_STOP else 0.0
+		if not real:
+			traffic._bind_next_lane(d, 1)
+			if fixture != OvertakeCase.BUS_STOP:
+				traffic._bind_next_lane(lead, 1)
+		if fixture == OvertakeCase.STRAIGHT or fixture == OvertakeCase.TURN:
+			# The driver has to cross the connector with a live objective.
+			lead.speed_factor = 0.85
+			lead.v = g.e_speed[edge] * lead.speed_factor
+			traffic._bind_next_lane(d, 1)
+			traffic._bind_next_lane(lead, 1)
+		var exit := d.next_edge
+		if fixture == OvertakeCase.ARROWS:
+			exit = 260  # straight on Marszałkowska, with a right-only kerb lane
+			traffic._bind_next_lane(d, exit)
+			traffic._bind_next_lane(lead, exit)
+			var queue_head := _brake_driver(traffic, lead.s + 22.0, home, edge)
+			queue_head.speed_factor = lead.speed_factor
+			queue_head.v = lead.v
+			traffic._bind_next_lane(queue_head, exit)
+			if not g.lane_allows(edge, home, exit) or g.lane_allows(edge, home + 1, exit):
+				problems.append("overtake arrows: fixture lost the through lane or its right-only neighbour")
+		if fixture == OvertakeCase.RED:
+			g.e_stops[0] = PackedFloat32Array([86.0, 0.0, 0.0])
+			if g.light(0, 0) != LaneGraph.RED:
+				problems.append("overtake red: fixture did not begin at a red signal")
+		var rear: Traffic.Driver
+		if fixture == OvertakeCase.FAST_REAR:
+			rear = _brake_driver(traffic, start - 21.0, home - 1)
+			rear.speed_factor = 1.35
+			rear.v = 17.0
+		var target_lead: Traffic.Driver
+		if fixture in [OvertakeCase.MOVING_TARGET_LEAD, OvertakeCase.BRAKING_TARGET_LEAD]:
+			target_lead = _brake_driver(traffic, start + 28.0, home - 1)
+			target_lead.v_cap = 14.7
+			target_lead.v = target_lead.v_cap
+			traffic._bind_next_lane(target_lead, exit)
+		var bike := -1
+		var bike_s := start + 1.0
+		var boundary := (g.lane_offset(edge, home) + g.lane_offset(edge, home - 1)) * 0.5 - 0.3
+		if fixture == OvertakeCase.BOUNDARY:
+			bike = traffic.add_near_occupant(Vector3(bike_s, 0.0, boundary), Vector3(d.v, 0.0, 0.0),
+					-PI * 0.5, Vector2(1.8, 0.45))
+		traffic.player_on_road = true
+		var census := TrafficCensus.new(traffic)
+		traffic.census_reservation = census.reservation_accepted
+		traffic.census_move_start = census.move_started
+		traffic.census_move_completed = census.move_completed
+		traffic.census_overtake = census.overtake_event
+		traffic.census_overtake_look = census.overtake_look
+		traffic.census_overtake_admission = census.overtake_admission
+		traffic.census_overtake_brake = census.overtake_brake
+		var rows: Array[Dictionary] = []
+		census.window_ready.connect(func(row: Dictionary) -> void: rows.append(row))
+		var label := String(OvertakeCase.find_key(fixture)).to_lower()
+		if fixture == OvertakeCase.CONTEST:
+			_check_overtake_contention(traffic, d, lead)
+			traffic.queue_free()
+			await process_frame
+			continue
+		var legal_exit := true
+		var kept_at_join := false
+		var dropped_turn := false
+		var leader_changed_exit := false
+		var saw_early_return := false
+		var last_settled := INF
+		var abrupt_settle := false
+		var crossed_seam := false
+		var crossed_box := false
+		var conditional_signal := false
+		for frame in 24 * 60:
+			var side := g.direction(d.edge, minf(d.s, g.e_len[d.edge])).orthogonal()
+			traffic.player_pos = d.pos + Vector3(side.x, 0.0, side.y) * 18.0
+			if fixture == OvertakeCase.PLAYER or fixture == OvertakeCase.ARROWS:
+				var p := g.point_at(edge, d.s + 2.0, g.lane_offset(edge, home - 1))
+				var heading := g.direction(edge, d.s)
+				traffic.player_pos = Vector3(p.x, 0.0, p.y)
+				traffic.player_yaw = atan2(-heading.x, -heading.y)
+				traffic.player_vel = Vector3(heading.x, 0.0, heading.y) * d.v
+			if bike >= 0:
+				traffic.update_near_occupant(bike, Vector3(bike_s, 0.0, boundary), Vector3(d.v, 0.0, 0.0),
+						-PI * 0.5, Vector2(1.8, 0.45))
+				bike_s += d.v / 60.0
+			_edge_view(traffic, d.pos)
+			var was_crossing := d.move_state == Manners.Move.CROSS
+			var previous_edge := d.edge
+			var generation := d.move_generation
+			var previous_progress := d.move_progress
+			var old_pos := d.pos
+			var speed := d.v
+			traffic._process(1.0 / 60.0)
+			if target_lead != null and not conditional_signal and d.move_state == Manners.Move.SIGNAL_AND_CHECK:
+				var horizon := d.move_started_at - g.clock + d.move_duration
+				var front := d.move_span.y - Manners.LaneMoves._nose(d)
+				# The full forecast would veto this signal. The real gap must pass
+				# that same forecast once the signal has finished.
+				conditional_signal = traffic._lane_moves._target_room(traffic, d, home - 1, horizon, front) <= 0.0
+				if fixture == OvertakeCase.BRAKING_TARGET_LEAD:
+					target_lead.v = 0.0
+					target_lead.held = true
+			if previous_edge == 0 and d.edge == 1 and was_crossing:
+				crossed_seam = d.move_generation == generation and d.move_state == Manners.Move.CROSS \
+						and d.move_progress > previous_progress and d.pos.distance_to(old_pos) < 0.45 \
+						and d.move_before == Vector3i(0, home, home - 1)
+			if d.edge == 0 and d.move_reservation >= 0:
+				crossed_box = crossed_box or d.move_span.y >= g.e_s1[0] - Manners.LaneMoves.JUNCTION_BUFFER
+			if fixture == OvertakeCase.TURN and not leader_changed_exit and d.move_state == Manners.Move.CROSS:
+				traffic._bind_next_lane(lead, 2)
+				leader_changed_exit = true
+			census.advance(1.0 / 60.0)
+			if was_crossing and d.move_state == Manners.Move.FOLLOW and speed - d.v > 1.0:
+				abrupt_settle = true
+			legal_exit = legal_exit and (d.edge != edge or d.next_edge == exit)
+			kept_at_join = kept_at_join or (d.edge == 1 and d.ovt_leader_id != 0 and d.ovt_home_lane == home)
+			dropped_turn = dropped_turn or (lead.in_conn and lead.next_edge == 2 and d.ovt_leader_id == 0)
+			if d.move_state == Manners.Move.FOLLOW and d.lane == home - 1 and last_settled == INF:
+				last_settled = g.clock
+			if d.move_state == Manners.Move.SIGNAL_AND_CHECK and d.move_reason == Manners.MoveReason.RETURN:
+				saw_early_return = saw_early_return or g.clock < last_settled + Manners.OVT_SETTLED_SECONDS
+			if fixture == OvertakeCase.FAST_REAR and (rear.s > d.s or frame == 3 * 60):
+				break
+			if fixture in [OvertakeCase.ARROWS, OvertakeCase.RED, OvertakeCase.BOUNDARY, OvertakeCase.PLAYER] and frame == 4 * 60:
+				break
+			if fixture == OvertakeCase.BRAKING_TARGET_LEAD and frame == 5 * 60:
+				break
+		census.finish()
+		var row := rows[0]
+		print("overtake fixture %s: opportunities %d, accepted %d, passed %d, returns %d/%d" % [
+				label, row["overtake_opportunities"], row["accepted_overtakes"], row["town_overtakes"],
+				row["safe_returns"], row["return_opportunities"]])
+		if not legal_exit or saw_early_return or abrupt_settle or row["overtake_follower_brakes_below_minus_4"] != 0 \
+				or row["route_rerolls_from_lane_change"] != 0 or row["immediate_lane_reversals"] != 0:
+			problems.append("overtake %s: exit, settled travel or follower safety changed" % label)
+		if fixture == OvertakeCase.SEAM and (not crossed_seam or row["accepted_overtakes"] < 1
+				or row["accepted_moves_crossing_protected_intervals"] != 0 or row["junction_box_lateral_moves"] != 0 or row["stale_reservations"] != 0):
+			problems.append("overtake seam: crossing failed to carry a live, legal reservation and continuous progress")
+		if fixture == OvertakeCase.REAL_BOX and (crossed_box or crossed_seam):
+			problems.append("overtake real box: a passing reservation reached the protected junction margin")
+		if target_lead != null:
+			var funnel: Dictionary = row["overtake_funnel"]
+			var expected := int(fixture == OvertakeCase.MOVING_TARGET_LEAD)
+			if not conditional_signal or funnel["accepted"] != expected:
+				problems.append("overtake %s: the conditional signal or its commitment check failed" % label)
+		if fixture in [OvertakeCase.TAXI, OvertakeCase.LEARNER, OvertakeCase.BUS, OvertakeCase.BUS_STOP,
+				OvertakeCase.STRAIGHT, OvertakeCase.SEAM, OvertakeCase.MOVING_TARGET_LEAD]:
+			clear_trials += 1
+			passed += int(row["town_overtakes"] == 1)
+			return_trials += int(row["return_opportunities"])
+			returned += int(row["safe_returns"])
+		elif fixture == OvertakeCase.TURN:
+			if row["accepted_overtakes"] != 1 or not dropped_turn or row["safe_returns"] != 0:
+				problems.append("overtake turn: the abandoned objective survived the leader's turn")
+		elif fixture not in [OvertakeCase.REAL_BOX, OvertakeCase.BRAKING_TARGET_LEAD] and row["accepted_overtakes"] != 0:
+			problems.append("overtake %s: an unsafe or illegal passing gap was accepted" % label)
+		if fixture == OvertakeCase.STRAIGHT and not kept_at_join:
+			problems.append("overtake straight: the objective did not survive a compatible lane link")
+		if fixture in [OvertakeCase.LEARNER, OvertakeCase.BUS]:
+			var funnel: Dictionary = row["overtake_funnel"]
+			if funnel["eligible"] <= 0 or funnel["permitted_lane"] <= 0 or funnel["accepted"] != 1:
+				problems.append("overtake %s: the diagnostic funnel missed the accepted moving pass" % label)
+		if fixture == OvertakeCase.BUS and (lead.move_reason == Manners.MoveReason.OVERTAKE or lead.length != 18.0):
+			problems.append("overtake bus: the fixture lost the articulated bus or made it an overtaker")
+		if bike >= 0:
+			traffic.remove_near_occupant(bike)
+		g.e_stops[edge] = PackedFloat32Array() if fixture == OvertakeCase.RED else g.e_stops[edge]
+		g.clock = old_clock
+		traffic.queue_free()
+		await process_frame
+	print("overtake fixtures: clear passes %d/%d, safe returns %d/%d" % [passed, clear_trials, returned, return_trials])
+	if passed < 0.90 * clear_trials or return_trials == 0 or returned < 0.75 * return_trials:
+		problems.append("overtake fixtures: clear-pass or safe-return gate missed")
+
+
+## Use a real ambient spawn so the taxi keeps its own slot, profile and dimensions.
+func _overtake_taxi(traffic: Traffic, edge: int, home: int, s: float) -> Traffic.Driver:
+	traffic._slot_e = PackedInt32Array([edge])
+	traffic._slot_s = PackedFloat32Array([s])
+	traffic._slot_sum = PackedFloat32Array([1.0])
+	traffic._rng.seed = 17
+	for attempt in 64:
+		if not traffic._try_spawn(true):
+			continue
+		var d := traffic.drivers().back() as Traffic.Driver
+		if d.kind == Traffic.Kind.TAXI and d.manner_profile:
+			traffic.teleport(d, edge, home, s)
+			return d
+		traffic.remove(d)
+	return null
+
+
+## Submit two qualifying observations from one snapshot and check that only one
+## claimant gets the corridor, regardless of their insertion order.
+func _check_overtake_contention(traffic: Traffic, d: Traffic.Driver, lead: Traffic.Driver) -> void:
+	var follower := _brake_driver(traffic, d.s - 8.0, d.lane)
+	follower.temperament = d.temperament
+	follower.speed_factor = d.speed_factor
+	follower.v = d.v
+	lead.v = 6.0
+	var g := traffic.graph
+	g.warm_road_rules(d.edge)
+	_edge_view(traffic, d.pos)
+	var moves := traffic._lane_moves
+	var slow_gap := lead.s - d.s - (lead.length + d.length) * 0.5
+	traffic.player_pos = d.pos + Vector3(0.0, 0.0, 65.0)
+	lead.v = 15.6
+	moves.consider_overtake(traffic, d, lead, slow_gap, 16.0, true)
+	var observed_at := d.slow_leader_since
+	g.clock += float(Manners.OVT_OBSERVE[d.temperament]) + Manners.OVT_LOOK_INTERVAL
+	lead.v = 6.0
+	moves.consider_overtake(traffic, d, lead, slow_gap, 16.0, true)
+	if d.move_request >= 0:
+		problems.append("overtake observation: a moving pass was requested outside the admission radius")
+	traffic.player_pos = d.pos + Vector3(0.0, 0.0, 18.0)
+	g.clock += Manners.OVT_LOOK_INTERVAL + 0.01
+	moves.consider_overtake(traffic, d, lead, slow_gap, 16.0, true)
+	if d.move_request < 0 or d.slow_leader_since != observed_at:
+		problems.append("overtake observation: entering range with enough advantage restarted the same leader's timer")
+	moves.detach(d)
+	for car: Traffic.Driver in [follower, d]:
+		car.slow_leader_generation = lead.generation
+		car.slow_leader_since = g.clock - 2.0
+		car.ovt_check_at = g.clock
+		var gap := lead.s - car.s - (lead.length + car.length) * 0.5
+		moves.consider_overtake(traffic, car, lead, gap, 16.0, true)
+	if moves.request_count != 2:
+		problems.append("overtake contention: the two drivers did not request the same lead's gap")
+	moves.step(traffic)
+	if moves.owner_count != 1 or d.move_reservation < 0 or follower.move_reservation >= 0:
+		problems.append("overtake contention: the shared gap did not get one deterministic owner")
 
 
 ## Twelve closer cars under a viaduct must leave a collider for the car on the player's deck.

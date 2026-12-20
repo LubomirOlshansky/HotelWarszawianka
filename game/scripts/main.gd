@@ -2023,6 +2023,7 @@ func _build_life(data: Dictionary, world: Node3D) -> void:
 		traffic.spawning = false
 	world.add_child(traffic)
 	await traffic.setup(graph, map, cam, data)
+	if harness != null: harness.seed_street_traffic(traffic)
 	await LoadYield.tick("traffic.setup")
 	traffic.player_pos = car.global_position
 	car.bumped.connect(traffic.on_player_bump)

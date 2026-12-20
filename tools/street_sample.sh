@@ -5,6 +5,9 @@
 #   tools/street_sample.sh --headless --runtime --traffic-census
 # --headless collects geometric projections without a renderer, for diagnostics.
 # --runtime uses the JSON sector split. --traffic-census adds minute rows to the route logs.
+# --traffic=busy overrides the Low-traffic street preset.
+# --seconds=300 runs a longer census on Marszałkowska or Aleje Jerozolimskie.
+# NW_STREET_SAMPLE_LIMIT is the wall-clock limit per run, including city startup.
 set -eu
 
 ROOT=${0:A:h:h}
@@ -18,6 +21,9 @@ census_args=()
 mode=rendered
 city=prebuilt
 quality=high
+density=low
+sample_limit=${NW_STREET_SAMPLE_LIMIT:-600}
+seconds=120
 for arg in "$@"; do
 	case $arg in
 		--routes=*) route_list=${arg#--routes=}; routes=(${(s:,:)route_list}) ;;
@@ -26,9 +32,19 @@ for arg in "$@"; do
 		--runtime) map_args=(); city=runtime ;;
 		--traffic-census) census_args=(--traffic-census) ;;
 		--quality=high|--quality=low) quality=${arg#--quality=} ;;
+		--traffic=low|--traffic=normal|--traffic=busy) density=${arg#--traffic=} ;;
+		--seconds=*) seconds=${arg#--seconds=} ;;
 		*) print -u2 -r -- "unknown option: $arg"; exit 2 ;;
 	esac
 done
+if [[ $sample_limit != <1-> ]]; then
+	print -u2 -r -- "street sample: NW_STREET_SAMPLE_LIMIT must be a positive number of seconds"
+	exit 2
+fi
+if [[ $seconds != <1-300> ]]; then
+	print -u2 -r -- "street sample: --seconds must be between 1 and 300"
+	exit 2
+fi
 if ! command -v "$GODOT" >/dev/null; then
 	print -u2 -r -- "street sample: Godot 4.7.2 is required (set GODOT=/path/to/godot)"
 	exit 1
@@ -46,11 +62,11 @@ if (( ${#routes} == 0 || ${#seeds} == 0 )); then
 	exit 2
 fi
 logs=$(mktemp -d "${TMPDIR:-/tmp}/street-sample.XXXXXXXX")
-print -u2 -r -- "street sample: $mode, $city, $quality, logs and JSON in $logs"
+print -u2 -r -- "street sample: $mode, $city, $quality, traffic $density, logs and JSON in $logs"
 reports=()
 for route in $routes; do
 	case $route in
-		marszalkowska|hoza|powisle) ;;
+		marszalkowska|aleje|hoza|powisle) ;;
 		*) print -u2 -r -- "unknown street route: $route"; exit 2 ;;
 	esac
 	for route_seed in $seeds; do
@@ -60,13 +76,14 @@ for route in $routes; do
 		fi
 		stem="$logs/$route-$route_seed"
 		print -u2 -r -- "street sample: $route, seed $route_seed"
-		# Engine quit is a frame cap including load. The route ends itself at 120 moving seconds.
-		if ! XDG_DATA_HOME="$stem-user" perl -e 'alarm shift; exec @ARGV' 600 "$GODOT" \
+		# Runtime loading pumps engine frames while the streaming worker is busy.
+		# The route ends itself at the requested moving time. Both caps cover a stalled run.
+		if ! XDG_DATA_HOME="$stem-user" perl -e 'alarm shift; exec @ARGV' "$sample_limit" "$GODOT" \
 				"${display_args[@]}" --path "$GAME" --audio-driver Dummy --resolution 960x540 \
-				--disable-vsync --fixed-fps 30 --quit-after 7200 -- \
+				--disable-vsync --fixed-fps 30 --quit-after $(( (seconds + 900) * 30 )) -- \
 				--nosave --free --notitle --no-input --street-sample "${map_args[@]}" "${census_args[@]}" \
-				"--quality=$quality" \
-				"--street-route=$route" "--street-seed=$route_seed" "--street-report=$stem.json" \
+				"--quality=$quality" "--traffic=$density" \
+				"--street-route=$route" "--street-seed=$route_seed" "--street-seconds=$seconds" "--street-report=$stem.json" \
 				> "$stem.log" 2>&1; then
 			tail -30 "$stem.log" >&2
 			exit 1
@@ -82,7 +99,7 @@ for route in $routes; do
 		reports+=("$stem.json")
 	done
 done
-python3 -I - "$mode" "$quality" "$city" "${reports[@]}" <<'PY'
+python3 -I - "$mode" "$quality" "$city" "$density" "$seconds" "${reports[@]}" <<'PY'
 """Print the completed runs together, preserving zero counts and absent first events."""
 import json
 import sys
@@ -90,20 +107,24 @@ import sys
 mode = sys.argv[1]
 quality = sys.argv[2]
 city = sys.argv[3]
+density = sys.argv[4]
+seconds = int(sys.argv[5])
 headers = ["Route", "Seed", "Moving s", "Seen", "Ind.", "Prov.", "/min",
            "First s", "Quiet moving s", "Quiet wall s", "People view", "People ahead",
            "Walkers view", "Walkers ahead", "Walker mean µs", "Walker p95 µs"]
 rows = []
-for path in sys.argv[4:]:
+for path in sys.argv[6:]:
     with open(path, encoding="utf-8") as report:
         run = json.load(report)
-    if not run["completed"] or not 119.99 <= run["moving_seconds"] <= 120.04:
-        sys.exit(f"street sample: incomplete 120 s route in {path}")
+    if not run["completed"] or not seconds - 0.01 <= run["moving_seconds"] <= seconds + 0.04:
+        sys.exit(f"street sample: incomplete {seconds} s route in {path}")
     cfg = run["effective_start"]
     end = run["effective_end"]
     for snapshot in (cfg, end):
         if snapshot["quality"].lower() != quality:
             sys.exit(f"street sample: expected {quality} quality in {path}, got {snapshot['quality']}")
+        if snapshot["traffic_level"] != density:
+            sys.exit(f"street sample: expected {density} traffic in {path}, got {snapshot['traffic_level']}")
         owners = snapshot["owners"]
         road = owners["road_life"]["active"]
         if snapshot["prebuilt"] != (city == "prebuilt") or not owners["crash_scenes"]["active"]["scheduler"] or not all(
@@ -127,9 +148,10 @@ for path in sys.argv[4:]:
                  f'{walkers["mean_in_view"]:.1f}', f'{walkers["mean_ahead_30m"]:.1f}',
                  f'{timing["mean"]:.1f}', str(timing["p95"])])
 widths = [max(map(len, column)) for column in zip(headers, *rows)]
-print(f"Street exposure ({mode}, {city}, scenario day 2026-12-11)")
+print(f"Street exposure ({mode}, {city}, {density} traffic, scenario day 2026-12-11)")
 print("Route rig without car physics or collision.")
-print("The 120 s window precedes the first automatic ambulance (150 s) and wedding (200 s).")
+if seconds <= 120:
+    print("The sample ends before the first automatic ambulance (150 s) and wedding (200 s).")
 for row in [headers, ["-" * width for width in widths], *rows]:
     print("  ".join(value.ljust(width) for value, width in zip(row, widths)).rstrip())
 PY

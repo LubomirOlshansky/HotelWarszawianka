@@ -616,7 +616,13 @@ class Driver:
 	var move_to_off := 0.0
 	var move_started_at := 0.0
 	var move_duration := 0.0
+	var move_speed_limit := INF
 	var move_span := Vector2.ZERO
+	## Neighboring slices of the reserved two-lane corridor, as (edge, source, target).
+	var move_before := Vector3i(-1, -1, -1)
+	var move_after := Vector3i(-1, -1, -1)
+	var move_before_length := 0.0
+	var move_edge_length := 0.0
 	var move_side := Vector2.ZERO
 	var move_source_held := false
 	var move_reservation := -1
@@ -660,6 +666,20 @@ class Driver:
 	var politeness := 0.35
 	var decision_phase := 0.0
 	var manner_stop_reason := 0
+	## Ordinary passing intent. Leader identity survives pooled slots and straight connectors.
+	var slow_leader_generation := -1
+	var slow_leader_since := 0.0
+	var ovt_check_at := 0.0
+	var ovt_opportunity_seen := false
+	var ovt_leader_id := 0
+	var ovt_leader_generation := -1
+	var ovt_home_lane := -1
+	var ovt_previous_home_lane := -1
+	var ovt_deadline := 0.0
+	var ovt_return_ready_at := INF
+	var ovt_completed := false
+	var ovt_return_offered := false
+	var ovt_service := false
 	var hazard_ttc := INF
 	var hazard_generation := -1
 	var hazard_until := 0.0
@@ -1124,6 +1144,17 @@ var census_lane_change: Callable
 var census_reservation: Callable
 var census_move_start: Callable
 var census_move_step: Callable
+var census_move_completed: Callable
+var census_overtake: Callable
+var census_overtake_look: Callable
+var census_overtake_admission: Callable
+var census_overtake_road: Callable
+var census_overtake_sweep: Callable
+var census_overtake_brake: Callable:
+	set(observer):
+		census_overtake_brake = observer
+		_census_overtake_brakes = observer.is_valid()
+var _census_overtake_brakes := false
 var route_rerolls_from_lane_change := 0
 var census_brake: Callable:
 	set(observer):
@@ -2748,9 +2779,12 @@ func _exit_tree() -> void:
 			print("  tram overlap spot %d, %d: %d" % [k.x, k.y, int(_ov_tram_spots[k])])
 
 
-func _enter_edge(d: Driver, e: int, lane: int, s: float, replacing := false) -> void:
-	if d.move_request >= 0 or d.move_reservation >= 0 or d.near_occupant >= 0:
+func _enter_edge(d: Driver, e: int, lane: int, s: float, replacing := false, keep_move := false) -> void:
+	if not keep_move and (d.move_request >= 0 or d.move_reservation >= 0 or d.near_occupant >= 0):
 		_lane_moves.detach(d)
+	if not keep_move and d.ovt_leader_id != 0:
+		Manners.LaneMoves.continue_overtake(graph, d, e, lane)
+	d.slow_leader_generation = -1
 	if d.obstruction_reason != Manners.Obstruction.NONE:
 		Manners.clear_obstruction(d)
 	var boundary_back := d.edge_wait >= 0.0 and (d.back == BACK_CURVE or d.back == BACK_UTURN)
@@ -2785,8 +2819,9 @@ func _enter_edge(d: Driver, e: int, lane: int, s: float, replacing := false) -> 
 	d.s = s
 	d.seg = graph.e_first[e]
 	d.in_conn = false
-	d.off = graph.lane_offset(e, lane)
-	d.off_target = d.off
+	if not keep_move:
+		d.off = graph.lane_offset(e, lane)
+		d.off_target = d.off
 	if on_line:
 		# (Beside its line it stays where it was, and comes back to its lane as on any street.)
 		d.line_q += 1
@@ -2841,6 +2876,8 @@ func _enter_edge(d: Driver, e: int, lane: int, s: float, replacing := false) -> 
 		d.daze = maxf(d.daze, WRONG_DAZE)
 		d.wrong_t = WRONG_SHOW
 	_choose_next(d)
+	if keep_move:
+		d.move_next_edge = d.next_edge
 	if boundary_back and d.next_edge < 0 and not d.route.is_empty() and remaining(d) == INF:
 		# The junction behind the barrier can be a dead end too. Continue backing from it.
 		d.edge_wait = EDGE_TURN_WAIT
@@ -3785,18 +3822,18 @@ func _drive(d: Driver, dt: float) -> void:
 						lead_parked = o.parked
 						if watch_lead:
 							lead = o
-						if manners:
+						if manners or _census_overtake_brakes:
 							physical_lead = o
 							physical_gap = g
 			if _lane_moves.owner_count > 0:
 				var mover := _lane_moves.physical_lead(self, d, lane_id, gap)
 				if mover != null:
-					gap = mover.s - d.ls - (mover.length + d.length) * 0.5
+					gap = _lane_moves.mover_station(mover, graph, lane_id) - d.ls - (mover.length + d.length) * 0.5
 					lead_v = mover.v
 					lead_parked = false
 					if watch_lead:
 						lead = mover
-					if manners:
+					if manners or _census_overtake_brakes:
 						physical_lead = mover
 						physical_gap = gap
 			if d.move_reservation >= 0 and d.move_source_held and d.lane == d.move_to_lane:
@@ -3852,7 +3889,7 @@ func _drive(d: Driver, dt: float) -> void:
 						if watch_lead:
 							lead = o
 						controlled = false
-					if manners and g < physical_gap:
+					if (manners or _census_overtake_brakes) and g < physical_gap:
 						physical_lead = o
 						physical_gap = g
 	var leader_gap := gap
@@ -3963,6 +4000,13 @@ func _drive(d: Driver, dt: float) -> void:
 		if slow:
 			d.manner_stop_reason = Manners.Stop.CONTROL if controlled or d.held or d.halting \
 					else Manners.Stop.TRAFFIC if gap <= MIN_GAP + 1.0 else Manners.Stop.FREE
+		var overtake_phase := (_tick + d.generation) % Manners.OVT_LOOK_PHASES == 0
+		if overtake_phase and census_overtake_look.is_valid():
+			census_overtake_look.call(d, physical_lead, physical_gap, v0, not controlled and not recovering and physical_gap == gap)
+		if d.ovt_service or (overtake_phase \
+				and (d.ovt_leader_id != 0 or d.slow_leader_generation >= 0 or (physical_lead != null and d.visible))):
+			gap = _lane_moves.consider_overtake(self, d, physical_lead, gap, v0,
+					not controlled and not recovering and physical_gap == gap)
 		# Only run the town decision when a physical obstruction can bind, or an open
 		# episode may need clearing. Ordinary queue followers take the IDM path below.
 		var lead_waiting := lead_parked or (slow and lead != null and lead.v < Manners.STOPPED_V \
@@ -4099,6 +4143,8 @@ func _drive(d: Driver, dt: float) -> void:
 		Manners.clear_brake_visuals(d)
 	if _census_brakes and manners:
 		census_brake.call(d, v_was)
+	if _census_overtake_brakes and applied_accel < -4.0 and physical_lead != null and gap == physical_gap:
+		census_overtake_brake.call(d, physical_lead)
 	if d.back == BACK_STOP and d.v < 0.3 and not d.in_conn:
 		d.v = 0.0
 		_back_begin(d, minf(leader_gap, player_gap))
@@ -4201,9 +4247,19 @@ func _drive(d: Driver, dt: float) -> void:
 				_release(d)
 				return
 		if d.s >= graph.e_s1[e]:
-			if d.next_edge >= 0:
+			if d.move_reservation >= 0 and d.move_state < Manners.Move.DISPLACED \
+					and d.move_after.x >= 0 and d.move_after.x == d.next_edge:
+				if d.s >= graph.e_len[e]:
+					var trail := d.s - graph.e_len[e]
+					var landing := _lane_moves.cross_seam(graph, d)
+					_enter_edge(d, d.next_edge, landing, trail, false, true)
+				else:
+					d.ls = d.s
+			elif d.next_edge >= 0:
 				if d.move_reservation >= 0 or d.move_request >= 0:
 					_lane_moves.detach(d)
+				if d.ovt_leader_id != 0 and Manners.LaneMoves.overtake_landing(graph, d, d.next_edge, d.next_lane) < 0:
+					Manners.LaneMoves.clear_overtake(d)
 				_line_settle(d)
 				d.in_conn = true
 				if d.on_cut and not d.ghost and d.conn.size() == 4:
