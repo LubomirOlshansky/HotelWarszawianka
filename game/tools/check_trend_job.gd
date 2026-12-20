@@ -3664,7 +3664,7 @@ func _q_handoff() -> void:
 		tj.arcade_done(2, 0, {})
 		_ok(tj.handoff_id() == "chairs" and hud.body.contains("Dalej 4/7: Aga z IT · na krześle, 18:00") and hud.body_en.contains("Next 4/7: Aga from IT · on a chair, 18:00"),
 				"the padel result names the next chapter: Aga from IT, on a chair, 18:00")
-		_ok(hud.button_words == PackedStringArray(["GRAJ 4/7|PLAY 4/7", "PÓŹNIEJ|LATER"]), "GRAJ 4/7 and PÓŹNIEJ (%s)" % [hud.button_words])
+		_ok(hud.button_words == PackedStringArray(["GRAJ 4/7|PLAY 4/7", "PÓŹNIEJ|LATER", "WSZYSTKIE ZADANIA|ALL QUESTS"]), "GRAJ 4/7, PÓŹNIEJ and WSZYSTKIE ZADANIA (%s)" % [hud.button_words])
 		_ok(QuestBook.StoryArc.presented(sw.intro, "chairs"), "Aga’s visible handoff spends her automatic invitation")
 		if int(case[0]) >= 0:
 			_press(int(case[0]))

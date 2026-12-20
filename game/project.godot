@@ -62,6 +62,10 @@ lights_on={
 "type": "float",
 "value": 0.0
 }
+access_lights={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 daylight={
 "type": "float",
 "value": 1.0

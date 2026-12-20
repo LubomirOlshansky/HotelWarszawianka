@@ -121,6 +121,29 @@ func _check_kit_font() -> void:
 		problems.append("UiKit.measure_text %s differs from the drawn size %s" % [a, b])
 
 
+## Playtest 20 Dec point 5 ("unclear where the rival is"): a quest racer's minimap mark is at least
+## QUEST_DOT pt, stays inside the rim with room for its arrow, and once out of reach it is pinned
+## with the arrow pointing on towards the racer.
+func _check_quest_mark() -> void:
+	var pt := 3.0
+	var radius := 60.0 * pt
+	if Hud.QUEST_DOT < 4.0:
+		problems.append("quest racer dot %.1f pt is back to a small dot (< 4 pt)" % Hud.QUEST_DOT)
+	var near: Dictionary = Hud.quest_mark(Vector2(20.0, -10.0) * pt, radius, pt)
+	if near["pinned"] or not (near["at"] as Vector2).is_equal_approx(Vector2(20.0, -10.0) * pt):
+		problems.append("a racer within reach is not drawn where it is: %s" % near)
+	var far_at := Vector2(-400.0, 300.0) * pt
+	var far: Dictionary = Hud.quest_mark(far_at, radius, pt)
+	var at: Vector2 = far["at"]
+	if not far["pinned"]:
+		problems.append("a racer out of reach is not pinned to the rim")
+	if (far["dir"] as Vector2).dot(far_at.normalized()) < 0.999:
+		problems.append("the rim arrow does not point at the racer: %s" % far["dir"])
+	var outer := at.length() + float(far["radius"]) + 6.7 * pt
+	if outer > radius + 0.01:
+		problems.append("the pinned mark and its arrow stick out of the minimap (%.1f > %.1f)" % [outer, radius])
+
+
 ## Perf thread (2026-11-20): an Android phone's points come from its density (dpi / 160), not
 ## Godot's capped screen scale (the Samsung A56's 1.8 made the HUD 40 % smaller than an iPhone's).
 func _check_android_points() -> void:
@@ -891,7 +914,15 @@ func _check_drive_lesson_input() -> void:
 			problems.append("drive lesson: an off-strip drag must leave GAS held and step %d unchanged" % step)
 	for done: bool in [false, true]:
 		hud.lesson_coach(1, "steer", "STEER", "Swipe left/right anywhere.", done)
-		var swipe := hud.spotlight_target_rect().get_center()
+		# F 2026-12-20 playtest: the steering cue was 94 × 44 pt and hard to find; it is STEER_CUE now.
+		var cue: Rect2 = hud.spotlight_target_rect()
+		if cue.size.x < Hud.STEER_CUE.x * hud.pt * 0.95 or cue.size.y < Hud.STEER_CUE.y * hud.pt * 0.95 or Hud.STEER_CUE.x < 180.0:
+			problems.append("drive lesson: the steering cue is %s, smaller than STEER_CUE %s" % [_pts(cue, hud.pt), Hud.STEER_CUE])
+		hud.set_lesson_sides(true, false)
+		if int(hud.get("_lesson_sides")) != 1:
+			problems.append("drive lesson: steering left did not light the left side of the cue")
+		hud.set_lesson_sides(false, false)
+		var swipe := cue.get_center()
 		_press(hud, 1, swipe, true)
 		_slide(hud, 1, swipe + Vector2.RIGHT * 30.0 * hud.pt)
 		var went_right: bool = hud.stick.x > DriveControls.STEER_DEAD
@@ -1151,6 +1182,7 @@ func _run() -> void:
 	await _check_auto_tier()
 	_check_kit_font()
 	_check_android_points()
+	_check_quest_mark()
 	_check_quiet_driving()
 	await _check_stand_alone()
 	_check_offers_wait()
