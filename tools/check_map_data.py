@@ -39,12 +39,15 @@ import os
 import re
 import sys
 from collections import Counter
+from pathlib import Path
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MAP = os.path.join(ROOT, "game", "map")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from bake_sectors import apply_lot_edits
 import signal_bindings
+from bake_furniture import FIELDS
+from check_furniture import verify_map as verify_furniture_map
 
 # The counts after the last full bake (loop 1, 2026-10-28): trees3d holds 6 values per
 # tree (12,554 trees), pois are hospitals, beaches, parks, kebab stands, addresses, etc.
@@ -142,6 +145,10 @@ import signal_bindings
 EXPECTED = {"trees3d": 309030, "pois": 7552, "trees3d_crown": 51505, "parked": 21744,
             "surfaces": 1624, "markings": 13227, "symbols": 3838, "lamps": 11572,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
+# Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
+# and six D-6 boards sharing one payload.
+FURNITURE_EXPECTED = {"furniture": 308, "furniture_heads": 264, "furniture_suppressed": 72,
+                      "furniture_signs": 42, "furniture_payloads": 1}
 # City objects plan step 5 (2026-11-14, tools/object_types.py): the share of fence metres whose type
 # is only the default (`tc: default`) may only go down. The pass run on this map without OSM context
 # (map evidence only, cloud 2026-11-14): 31.4 % of 188.2 km; walls 46.8 %, hedges 32.4 %; class km
@@ -191,7 +198,7 @@ SCC_SHARE = 0.95
 # split.stamp's digest). Shaders are referenced by path, so they need no rebuild.
 SPLIT_INPUTS = ["centrum.json", "lots.json", "lod2.bin", "lod2.json"]
 CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lots.json", "map/lights.bin", "map/water.bin",
-               "scripts/map_builder.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/chunked_surface.gd", "scripts/neon_signs.gd",
+               "scripts/map_builder.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd",
                "scripts/landmarks.gd", "scripts/sector_proxies.gd", "scripts/models.gd",
                "scripts/pixel_font.gd", "scripts/index_pack.gd", "scripts/city_maps.gd",
                "tools/bake_city.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
@@ -226,6 +233,7 @@ def main() -> int:
         state = freshness(look)
         print("derived map files: %s" % state[1])
         return 0 if state[0] == "OK" else 3
+    expected.update(FURNITURE_EXPECTED)
     for arg in sys.argv[1:]:
         key, _, value = arg.lstrip("-").partition("=")
         if key in expected and value.isdigit():
@@ -249,7 +257,8 @@ def main() -> int:
         report("FAIL", "centrum.json", f"can't read {path}: {e}")
         return 1
 
-    for key, want in expected.items():
+    for key in EXPECTED:
+        want = expected[key]
         got = len(data.get(key, []))
         report("OK" if got == want else "FAIL", key, f"{got} values (expected {want})")
 
@@ -287,7 +296,19 @@ def main() -> int:
     if gugik_missing():
         report("WARN", "GUGiK outputs", "missing: %s: run tools/setup_map.sh --full (it needs GUGiK's raw data in "
                "data/raw: tools/fetch_demo.py, docs/DEVELOPMENT.md \"Map data\")" % ", ".join(gugik_missing()))
-    sectors(data, expected, report)
+    layer = {key: data[key] for key in FIELDS if key in data}
+    if not layer:
+        report("FAIL", "furniture", "missing map records: run python3 -I tools/bake_furniture.py")
+    else:
+        for key in FURNITURE_EXPECTED:
+            got = len(layer.get(key, []))
+            report("OK" if got == expected[key] else "FAIL", key, f"{got} values (expected {expected[key]})")
+        try:
+            lamps, signs = verify_furniture_map(Path(MAP))
+            report("OK", "furniture eligibility", f"{lamps} supports and pools, {signs} verified signs")
+        except (OSError, ValueError, KeyError) as error:
+            report("FAIL", "furniture eligibility", str(error))
+    sectors(data, expected, report, layer)
     print("map data: " + ("OK" if failures == 0 else f"{failures} FAILED"))
     return 0 if failures == 0 else 1
 
@@ -537,6 +558,9 @@ def split_state():
     stamp = read_json(os.path.join(MAP, "sectors", "split.stamp"))
     if not isinstance(stamp, dict):
         return "STALE", "no sectors/split.stamp (split before loop 3d-1): run python3 -I tools/bake_sectors.py", ""
+    absent = [f for f in SPLIT_INPUTS if not os.path.isfile(os.path.join(MAP, f))]
+    if absent:
+        return "MISSING", "missing split input: " + ", ".join(absent) + "; " + SETUP, ""
     now = {f: sha256_file(os.path.join(MAP, f)) for f in SPLIT_INPUTS}
     now["bake_sectors.py"] = sha256_file(os.path.join(ROOT, "tools", "bake_sectors.py"))
     changed = [f for f, h in sorted(now.items()) if stamp.get("inputs", {}).get(f) != h]
@@ -680,7 +704,6 @@ def cache_key_gaps(listed):
 
     The derived map files are cached under a key hashed from those patterns; a city input left out
     lets a changed input reuse sectors baked from the old one (an exact key hit is never re-saved)."""
-    import fnmatch
     out = []
     folder = os.path.join(ROOT, ".github", "workflows")
     for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
@@ -765,7 +788,7 @@ def freshness(look=""):
     return state, ("split OK; " if state == "OK" else "") + detail
 
 
-def sectors(data, expected, report):
+def sectors(data, expected, report, layer):
     """Loop 3c: the sector split and the prebuilt sectors (loop 3d-1: derived, maybe missing)."""
     state, detail, digest = split_state()
     if state == "MISSING":
@@ -786,6 +809,13 @@ def sectors(data, expected, report):
     trees, parked = Counter(), Counter()
     crowns = 0
     lamps = 0
+    fixture_rows = Counter()
+    expected_drops = set(zip(layer.get("furniture_suppressed", [])[::2],
+                             layer.get("furniture_suppressed", [])[1::2]))
+    sector_drops_match = True
+    effective_lamps = Counter()
+    head_rows = Counter()
+    heads_match = True
     files, missing = 0, []
     for k in keys:
         s = read_json(os.path.join(MAP, "sectors", "%d_%d.json" % k))
@@ -806,9 +836,33 @@ def sectors(data, expected, report):
             if (math.floor(cars[i] / size), math.floor(cars[i + 1] / size)) == k:
                 parked[tuple(cars[i:i + 4])] += 1
         poles = s.get("lamps", [])
-        for x, z in zip(poles[::2], poles[1::2]):
+        mapped = list(zip(poles[::2], poles[1::2]))
+        flat_drops = s.get("furniture_suppressed", [])
+        drops = list(zip(flat_drops[::2], flat_drops[1::2]))
+        sector_drops_match &= (len(flat_drops) % 2 == 0
+                               and Counter(drops) == Counter(expected_drops.intersection(mapped)))
+        drop_set = set(drops)
+        for x, z in mapped:
             if (math.floor(x / size), math.floor(z / size)) == k:
                 lamps += 1
+                if (x, z) not in drop_set:
+                    effective_lamps[(x, z, "legacy")] += 1
+        fixture_ids = set()
+        owned_ids = set()
+        fixtures = s.get("furniture", [])
+        for i in range(0, len(fixtures), 7):
+            row = tuple(fixtures[i:i + 7])
+            fixture_ids.add(row[6])
+            if (math.floor(row[0] / size), math.floor(row[1] / size)) == k:
+                fixture_rows[row] += 1
+                effective_lamps[(row[0], row[1], "resolved")] += 1
+                owned_ids.add(row[6])
+        heads = s.get("furniture_heads", [])
+        for i in range(0, len(heads), 6):
+            row = tuple(heads[i:i + 6])
+            heads_match &= row[4] in fixture_ids
+            if row[4] in owned_ids:
+                head_rows[row] += 1
     if missing:
         report("WARN", "sectors", "missing: %d sector files (%s): %s" % (len(missing), ", ".join(missing[:4]), SETUP))
         return
@@ -826,6 +880,22 @@ def sectors(data, expected, report):
            f"{parked.total() * 4} values over the sectors (expected {len(cars)} after lot edits, including positions)")
     report("OK" if lamps * 2 == expected["lamps"] else "FAIL", "sectors lamps",
            f"{lamps * 2} values over the sectors (expected {expected['lamps']})")
+    if layer and state == "OK":
+        fixtures = layer["furniture"]
+        heads = layer["furniture_heads"]
+        want_fixtures = Counter(tuple(fixtures[i:i + 7]) for i in range(0, len(fixtures), 7))
+        want_heads = Counter(tuple(heads[i:i + 6]) for i in range(0, len(heads), 6))
+        report("OK" if heads_match and fixture_rows == want_fixtures and head_rows == want_heads else "FAIL",
+               "sector furniture", f"{fixture_rows.total()} supports own {head_rows.total()} head rows")
+        mapped = data["lamps"]
+        want_lamps = Counter((x, z, "legacy") for x, z in zip(mapped[::2], mapped[1::2])
+                             if (x, z) not in expected_drops)
+        want_lamps.update((row[0], row[1], "resolved") for row in want_fixtures.elements())
+        report("OK" if sector_drops_match and effective_lamps == want_lamps else "FAIL",
+               "effective sector lamps", f"{len(expected_drops)} mapped suppressions including sector margins")
+        common_fields = ("furniture_kinds", "furniture_signs", "furniture_payloads")
+        report("OK" if all(index.get(k) == layer.get(k) for k in common_fields) else "FAIL",
+               "index furniture", "shared kind table, signs and payloads")
     pois = len(index.get("pois", []))
     report("OK" if pois == expected["pois"] else "FAIL", "index pois", f"{pois} (expected {expected['pois']})")
     report("OK" if index.get("graph", {}).get("edges") and index.get("palm") else "FAIL", "index graph, palm",
