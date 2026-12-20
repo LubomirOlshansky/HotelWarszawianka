@@ -3369,6 +3369,9 @@
     ["Nic się nie stało! Kukuryźnik ma poduszkę powietrzną. Mnie.", "I'm fine! The Kukuryźnik has an airbag. Me.", {"only": "bump"}],
     ["Stłuczka! Spisujemy się? Ja nie mam dowodu, ty nie masz wstydu.", "A fender bender! Swap details? I've got no ID, you've got no shame.", {"only": "bump"}],
     ["Leżę, bo chciałem. Tak się parkuje kukuryźnika.", "I'm lying down because I wanted to. That's how you park a Kukuryźnik.", {"only": "bump"}],
+    ["Trzymaj się! Nie mnie, kierownicy!", "Hold on! Not to me, to the handlebars!", {"only": "bump_duo"}],
+    ["Spokojnie, we dwóch mamy podwójny balans.", "Relax, two of us means double the balance.", {"only": "bump_duo"}],
+    ["Kuba, nagrałeś? Kuba? Puść mnie, już stoimy.", "Kuba, did you film it? Kuba? Let go, we're standing.", {"only": "bump_duo"}],
     ["Ej, uważaj! Prawie zrobiłeś ze mnie kontent!", "Hey, watch it! You nearly turned me into content!", {"only": "near_miss"}],
     ["Auto na ścieżce? Wrzucam cię do sieci.", "A car on the bike path? You're going online.", {"only": "near_miss"}]
   ],
@@ -3413,8 +3416,8 @@
     ]
 ,
     ["Spokojnie, zupa cała! Klient się nie dowie.", "Relax, the soup's fine! The customer will never know.", {"only": "bump"}],
-    ["Spokojnie, kierowniku. Leżenie wliczone w stawkę.", "Relax, boss. Lying down is included in the rate.", {"only": "bump"}],
-    ["Leżę na trasie! Aplikacja pisze: kurier w drodze.", "I'm lying on the route! The app says: courier on the way.", {"only": "bump"}]
+    ["Torba cała, pierogi całe. Ja prawie cały.", "Bag's fine, the pierogi are fine. I'm mostly fine.", {"only": "bump"}],
+    ["Sprawdzam torbę. Aplikacja pyta, czy jestem w drodze.", "Checking the bag. The app asks if I'm on my way.", {"only": "bump"}]
   ],
   "walker_dive": [
     ["Chodnik! To był chodnik!", "Pavement! That was a pavement!"],
