@@ -12,3 +12,6 @@
 
 ## Decisions
 - ADR-0038
+- map data: pois 7527 -> 7552 against main; 7523 identical apart from the new chain id and OSM id tags; only commerce kinds changed
+- map data: shop: 27 added (chain stores at level -1 or behind a car park), 2 removed (variety shops with no street within reach on today's map), none moved
+- map data: locker: 2 moved (re-posed to today's map), largest move 0.2 m; none added or removed
