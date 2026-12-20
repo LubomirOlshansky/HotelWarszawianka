@@ -28,7 +28,7 @@ const AUTO := -1
 ## Perf thread (F 2026-11-20): the fifth level is Max (it was Experimental), for everyone.
 const NAMES := ["Low", "Medium", "High", "Ultra", "Max"]
 
-## Floor 38 owns a separate 3D viewport. The city budget and overrides do not govern it (ADR-0044).
+## Floor 38 owns a separate 3D viewport. The city budget and overrides do not govern it (ADR-0046).
 ## High and Ultra keep the shipped look (full scale, 22 m two-split shadow) until phone benches
 ## justify a pixel cap; "mp" 99 means no cap.
 const FLOOR38 := [

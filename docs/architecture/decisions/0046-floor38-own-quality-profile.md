@@ -1,4 +1,4 @@
-# ADR-0044: Floor 38 (Circle Back) has its own quality profile per tier, separate from the city budget
+# ADR-0046: Floor 38 (Circle Back) has its own quality profile per tier, separate from the city budget
 
 - Status: proposed (lands with #1757)
 - Date: 2026-12-20
