@@ -809,12 +809,38 @@ func _unhandled_input(ev: InputEvent) -> void:
 				clock.push(act, true)
 	elif ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
 		device = "pad"
-		if phase == Phase.MENU and ev is InputEventJoypadButton and ev.pressed and not sheet_open():  # a sheet keeps A/B (R19-G5)
-			var what := {JOY_BUTTON_A: "race", JOY_BUTTON_START: "race", JOY_BUTTON_B: "leave",
-				JOY_BUTTON_DPAD_LEFT: "prev", JOY_BUTTON_DPAD_RIGHT: "next"}.get((ev as InputEventJoypadButton).button_index, "") as String
-			if what != "":
-				get_viewport().set_input_as_handled()
+		if not ev is InputEventJoypadButton or not ev.pressed or sheet_open():  # a sheet keeps A/B (R19-G5)
+			return
+		var button: JoyButton = ev.button_index
+		match phase:
+			Phase.MENU:
+				var what := {JOY_BUTTON_A: "race", JOY_BUTTON_START: "race", JOY_BUTTON_B: "leave",
+					JOY_BUTTON_DPAD_LEFT: "prev", JOY_BUTTON_DPAD_RIGHT: "next"}.get(button, "") as String
+				if what == "":
+					return
 				press(what)
+			Phase.COUNT, Phase.RACE:
+				if button != JOY_BUTTON_START:
+					return
+				pause()
+			Phase.PAUSED:
+				if button != JOY_BUTTON_START:
+					return
+				resume()
+			Phase.PROMO:
+				if button != JOY_BUTTON_A:
+					return
+				end_promotion()
+			Phase.CARD:
+				if button != JOY_BUTTON_A:
+					return
+				if standings:
+					standings = false
+				else:
+					again()
+			_:
+				return
+		get_viewport().set_input_as_handled()
 
 
 ## Form 38A, Procurement or the Promotion List is up over the menu: it owns the keys and the pad's A and B,
@@ -868,7 +894,6 @@ func _poll_pad() -> void:
 		"nitro": Input.is_joy_button_pressed(p, JOY_BUTTON_Y),
 		"item": Input.is_joy_button_pressed(p, JOY_BUTTON_LEFT_SHOULDER),
 		"recover": Input.is_joy_button_pressed(p, JOY_BUTTON_BACK),
-		"pause": Input.is_joy_button_pressed(p, JOY_BUTTON_START),
 	}
 	var any := false
 	for k: String in now:
@@ -879,8 +904,6 @@ func _poll_pad() -> void:
 	if any:
 		device = "pad"
 	_pad = now
-	if bool(now["pause"]) and not bool(was.get("pause", false)):
-		pause()
 	for k in ["item", "recover", "nitro"]:
 		if bool(now[k]) and not bool(was.get(k, false)):
 			clock.push(k, true)

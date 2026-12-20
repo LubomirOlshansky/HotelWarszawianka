@@ -63,6 +63,8 @@ var _replay_s0 := -1.0
 
 ## Set once the visits are over: _finish waits a few frames (the floor freed) before it quits.
 var _finishing := false
+var _count_pad_checked := false
+var _promo_pad_checked := false
 
 
 func _initialize() -> void:
@@ -210,6 +212,14 @@ func _process(dt: float) -> bool:
 		_baked()
 	if _finishing:
 		return false
+	if not _count_pad_checked and _floor.phase == Floor.Phase.COUNT:
+		_count_pad_checked = true
+		_start_pause(Floor.Phase.COUNT)
+	if not _promo_pad_checked and _floor.phase == Floor.Phase.PROMO:
+		_promo_pad_checked = true
+		_pad_press(JOY_BUTTON_A)
+		if _floor.phase != Floor.Phase.CARD:
+			_fails.append("MAC-3: pad A did not advance the promotion to the result card")
 	if _floor.phase == Floor.Phase.MENU and _finished > 0:
 		_saw_menu_after = true
 	_replay()
@@ -272,6 +282,45 @@ func _pad_over_sheet() -> void:
 	_floor.board.visible = false
 
 
+func _pad_press(button: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = true
+	root.push_input(event, true)
+
+
+func _start_pause(phase: int) -> void:
+	_pad_press(JOY_BUTTON_START)
+	if _floor.phase != Floor.Phase.PAUSED:
+		_fails.append("MAC-3: Start did not pause phase %d" % phase)
+		_floor.pause()
+	_pad_press(JOY_BUTTON_START)
+	if _floor.phase != phase:
+		_fails.append("MAC-3: Start did not resume phase %d" % phase)
+		_floor.resume()
+
+
+func _pointer_pause() -> void:
+	var pads: Dictionary = _floor.hud._pads
+	_floor.hud._pads = {"pause": Rect2(10.0, 10.0, 44.0, 44.0)}
+	var mouse := InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	mouse.position = _floor.hud.get_global_transform_with_canvas() * Vector2(32.0, 32.0)
+	mouse.pressed = true
+	var touch := InputEventScreenTouch.new()
+	touch.position = mouse.position
+	touch.pressed = true
+	for pair: Array in [[touch, mouse], [mouse, touch]]:
+		pair[0].device = 0
+		pair[1].device = InputEvent.DEVICE_ID_EMULATION
+		root.push_input(pair[0], true)
+		root.push_input(pair[1], true)
+		if _floor.phase != Floor.Phase.PAUSED:
+			_fails.append("MAC-3: a pointer press and its emulated copy toggled Pause twice")
+		_floor.resume()
+	_floor.hud._pads = pads
+
+
 ## The trial card's slip rows (three after-hours medals at most, plus a line): each on its own line, no
 ## two closer than a 13 pt line (review R19-G6: they were all drawn at one height).
 func _slip_rows() -> void:
@@ -291,6 +340,8 @@ func _slip_rows() -> void:
 ## tape, no standings sheet and no replay left over.
 func _restart() -> void:
 	_restarted = true
+	_start_pause(Floor.Phase.RACE)
+	_pointer_pause()
 	var old: RefCounted = _floor.tape
 	_floor.pause()
 	if _floor.phase != Floor.Phase.PAUSED:
@@ -452,6 +503,10 @@ func _procurement() -> void:
 	_floor.sheet.press("go")
 	if _floor.mode != "appeal" or int(_floor.goal.get("ms", 0)) != 20000:
 		_fails.append("Form 38A did not start the Appeal against the colleague's code")
+	_floor.phase = Floor.Phase.CARD
+	_pad_press(JOY_BUTTON_A)
+	if _floor.phase != Floor.Phase.COUNT:
+		_fails.append("MAC-3: pad A did not rematch from the result card")
 
 
 func _finish() -> void:

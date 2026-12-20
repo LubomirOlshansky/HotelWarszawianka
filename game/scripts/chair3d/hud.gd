@@ -892,6 +892,8 @@ static func clock_text(t: float) -> String:
 func _input(ev: InputEvent) -> void:
 	if view == null or not view.inside:
 		return
+	if ev.device == InputEvent.DEVICE_ID_EMULATION:
+		return  # the original pointer owns the press and drag
 	var idx := -2
 	var pos := Vector2.ZERO
 	var down := false

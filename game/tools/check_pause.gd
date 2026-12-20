@@ -33,6 +33,8 @@ const Main := preload("res://scripts/main.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const PauseMenu := preload("res://scripts/pause_menu.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
+const ChairRace := preload("res://scripts/chair_race.gd")
+const Floor := preload("res://scripts/chair3d/floor.gd")
 const OWNER := "res://scripts/pause_reasons.gd"
 const MAIN := "res://scripts/main.gd"
 ## Frames the game gets to build the prebuilt city and open the garage card.
@@ -53,9 +55,10 @@ func _initialize() -> void:
 	_scripts()
 	await process_frame
 	await _direct_help()
+	_input_routes()
 	_map_hint()
 	await _menu_snapshot()
-	_finish("pause owners, direct help, map hint, menu geometry and read-only task and chapter snapshots")
+	_finish("pause owners, command routing, direct help, map hint, menu geometry and read-only task and chapter snapshots")
 
 
 func _ok(fact: bool, what: String) -> void:
@@ -195,11 +198,96 @@ func _scripts() -> void:
 
 ## Use Main's guarded Settings entry without loading city data or sound.
 class HelpHost extends Main:
+	var primary_presses := 0
+
+	func _ready() -> void:
+		set_process(false)
+
 	func _settings_state() -> Dictionary:
 		return {"controls": 1, "pads": 1, "follow": true}
 
 	func _blip_sound() -> void:
 		pass
+
+	func _set_perf(on: bool) -> void:
+		show_perf = on
+
+	func _primary() -> void:
+		primary_presses += 1
+
+
+class Foreground extends Node:
+	var received: Array[int] = []
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if event is InputEventKey and event.pressed:
+			received.append(event.physical_keycode)
+		elif event is InputEventJoypadButton and event.pressed:
+			received.append(event.button_index)
+
+
+func _input_routes() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(1280, 720)
+	view.disable_3d = true
+	root.add_child(view)
+	var foreground := Foreground.new()
+	view.add_child(foreground)
+	var floor := Floor.new()
+	view.add_child(floor)
+	var host := HelpHost.new()
+	host._started = true
+	host.settings.persistent = false
+	host._pause = PauseReasons.new(self)
+	view.add_child(host)
+	host.hud = Main.Hud.new()
+	host.hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	view.add_child(host.hud)
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.physical_keycode = KEY_ESCAPE
+	escape.pressed = true
+	var perf := InputEventKey.new()
+	perf.physical_keycode = KEY_P
+	perf.pressed = true
+	var a := InputEventJoypadButton.new()
+	a.button_index = JOY_BUTTON_A
+	a.pressed = true
+	host.hud.visible = false
+	view.push_input(escape, true)
+	_ok(foreground.received == [KEY_ESCAPE] and not paused, "MAC-2 Escape with a hidden HUD must reach the foreground")
+	foreground.received.clear()
+	host.hud.visible = true
+	host.padel = Main.PadelDoor.new()
+	host.add_child(host.padel)
+	host.padel.inside = true
+	view.push_input(perf, true)
+	view.push_input(a, true)
+	_ok(not host.show_perf and not host.settings.perf and host.primary_presses == 0 and foreground.received == [KEY_P, JOY_BUTTON_A],
+			"MAC-2 the padel foreground must receive P and A without changing city performance or triggering its primary command")
+	host.padel.inside = false
+	var chairs := ChairRace.new()
+	host.add_child(chairs)
+	host.venues.join("chairs", chairs)
+	chairs.phase = ChairRace.Phase.RUN
+	chairs.floor3d = floor
+	floor.inside = true
+	floor.phase = Floor.Phase.MENU
+	view.push_input(escape, true)
+	_ok(not floor.inside and not paused, "MAC-2 Escape leaves floor 38's menu without pausing the city")
+	foreground.received.clear()
+	view.push_input(escape, true)
+	_ok(host.hud.pause_open() and host._pause.held(PauseReasons.MENU) and foreground.received.is_empty(),
+			"MAC-2 city Escape opens Pause and consumes the press")
+	view.push_input(escape, true)
+	_ok(not host.hud.pause_open() and not paused, "MAC-2 the next Escape resumes from Pause")
+	for what: int in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_PAUSED]:
+		host.hud.gas = true
+		host.hud.brake = true
+		host.hud.stick = Vector2.RIGHT
+		host.notification(what)
+		_ok(not host.hud.gas and not host.hud.brake and host.hud.stick == Vector2.ZERO, "MAC-5 city holds survived notification %d" % what)
+	view.free()
 
 
 func _direct_help() -> void:

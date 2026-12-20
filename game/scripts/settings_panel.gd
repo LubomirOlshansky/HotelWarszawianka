@@ -94,6 +94,8 @@ const Feedback := preload("res://scripts/feedback.gd")  # the feedback card (F 2
 const PlayStats := preload("res://scripts/play_stats.gd")  # the build name under the title (fix 3a)
 const NotebookPage := preload("res://scripts/notebook_page.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")  # the gamepad loop
+
+var keys_in_use: Callable
 ## Loop 2e: the camera choice, explicit (it was the CAM button, easy to switch off unnoticed):
 ## on, it follows the car (Point; Classic's default), off it stays put (Fixed camera; Classic
 ## with the camera fixed).
@@ -1126,8 +1128,9 @@ func _fill_howto() -> void:
 		_howto.remove_child(c)
 		c.queue_free()
 	var scheme := int(_state.get("controls", 1))
-	var keys := Gamepad.in_use() == false and not DisplayServer.is_touchscreen_available()
-	for sec: Array in howto_sections(scheme, int(_state.get("pads", 0)) == 0, bool(_state.get("follow", scheme != 2)), Gamepad.in_use(), keys):
+	var pad := Gamepad.in_use()
+	var keys := not pad and keys_in_use.is_valid() and bool(keys_in_use.call())
+	for sec: Array in howto_sections(scheme, int(_state.get("pads", 0)) == 0, bool(_state.get("follow", scheme != 2)), pad, keys):
 		_heading(_howto, str(sec[0][0]), str(sec[0][1]))
 		for k in range(1, sec.size()):
 			var l := _text(Lang.pick(str(sec[k][0]), str(sec[k][1])), T_BODY, INK)
