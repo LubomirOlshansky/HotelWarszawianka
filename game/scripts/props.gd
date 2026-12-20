@@ -1447,7 +1447,7 @@ static func _pedzik_pose(pose: int) -> Models.Shape:
 	elif pose == 2:
 		sh.xform = Transform3D(Basis.IDENTITY, Vector3(0.38, 0.0, 0.05))
 	elif pose == 3:
-		sh.xform = Transform3D(Basis.IDENTITY, Vector3(0.7, 0.0, 0.1))
+		sh.xform = Transform3D(Basis.IDENTITY, Vector3(0.45, 0.0, 0.1))
 	for x in [-0.1, 0.1]:
 		if standing or (pose == 2 and x > 0.0):
 			sh.box(Vector3(x, 0.47, 0.0), Vector3(0.14, 0.94, 0.16), legs, true)
