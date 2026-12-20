@@ -416,6 +416,8 @@ func _check_meshes(digest: PackedStringArray) -> void:
 				winding = winding and normals[indices[j]].is_finite() and cross.dot(normals[indices[j]]) < 0.0
 			_ok(m.get_surface_count() == 1 and tris > 0 and tris <= limit, "%s: %d/%d triangles in one surface" % [kind, tris, limit])
 			_ok(m == Meet.car_mesh(kind, rich) and winding, kind + ": cached body with outward winding")
+			_ok(Fakes.sporting_wheel_order(m, Meet.car_profile(kind), rich),
+					"%s: side, well, tyre and hub have outward clearance at both axles (%s)" % [kind, rich])
 			variants.append(str(tris))
 			if kind == "show_b":
 				_check_show_wing(arrays)
@@ -495,15 +497,26 @@ func _check_live_bodies(g: LaneGraph, map: Node3D, digest: PackedStringArray) ->
 	quest.setup(map)
 	var porsze: MeshInstance3D = quest._porsza.get_child(0)
 	_ok(quest._porsza.get_child_count() == 1, "quest Porsze has a single body draw")
+	var driver_sizes := [Meet.BAWARKA_SIZE, Meet.PORSZE_SIZE]
 	traffic.refresh_body_detail(false)
 	for i in nodes.size():
 		_ok(nodes[i].get_child(0).mesh == Meet.car_mesh(Meet.SHOW_MODELS[i], false), "moving upgrade holds meet body")
 	_ok(porsze.mesh == nodes[1].get_child(0).mesh, "quest Porsze shares the live lean meet mesh")
+	for i in driver_sizes.size():
+		var body: Mesh = nodes[i].get_child(0).mesh
+		_ok(Fakes.body_fits_driver(body, driver_sizes[i]), "%s's lean body fits its meet driver box: %s"
+				% [nodes[i].name, body.get_aabb()])
+	_ok(Fakes.body_fits_driver(porsze.mesh, Tajny.PORSZA_SIZE), "lean quest Porsze fits its driver box")
 	traffic.refresh_body_detail(true)
 	for i in nodes.size():
 		_ok(nodes[i].get_child(0).mesh == Meet.car_mesh(Meet.SHOW_MODELS[i], true), "stopped upgrade swaps meet body")
 		_ok(nodes[i].get_child(1).mesh == beams[i], "the original beam survives the body swap")
 	_ok(porsze.mesh == nodes[1].get_child(0).mesh, "quest Porsze shares the live rich meet mesh")
+	for i in driver_sizes.size():
+		var body: Mesh = nodes[i].get_child(0).mesh
+		_ok(Fakes.body_fits_driver(body, driver_sizes[i]), "%s's rich body fits its meet driver box: %s"
+				% [nodes[i].name, body.get_aabb()])
+	_ok(Fakes.body_fits_driver(porsze.mesh, Tajny.PORSZA_SIZE), "rich quest Porsze fits its driver box")
 	traffic.request_body_detail(false)
 	_ok(porsze.mesh == Meet.car_mesh("porsze", false), "quest Porsze downgrades immediately")
 	for i in nodes.size():

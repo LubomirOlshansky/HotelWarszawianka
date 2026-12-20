@@ -832,6 +832,11 @@ func _show_gate(on: bool) -> void:
 # --- the meshes -------------------------------------------------------------------------------
 
 const SHOW_MODELS := ["bawarka", "porsze", "skajlajner", "show_a", "show_b"]
+const BAWARKA_SIZE := Vector3(1.8, 1.45, 4.6)
+const PORSZE_SIZE := Vector3(1.85, 1.3, 4.4)
+const PORSZE_EYE_UV := Vector2(0.85, 0.55)
+const PORSZE_EYE_LIFT := 0.036
+const PORSZE_DUCKTAIL_TIP := Vector2(2.14, 1.05)  # z, y
 static var _car_meshes: Dictionary[String, ArrayMesh] = {}
 
 
@@ -840,11 +845,12 @@ static func car_profile(kind: String) -> Dictionary:
 	match kind:
 		"bawarka":
 			p = Models.spec("saloon")
-			p.merge({"W": 0.91, "gw1": 0.77, "roof_z0": -0.32, "roof_z1": 0.76,
-					"cowl_z": -0.86, "nose_in": 0.075}, true)
+			p.merge({"W": 0.894, "gw0": 0.81, "gw1": 0.75, "roof_z0": -0.32, "roof_z1": 0.76,
+					"cowl_z": -0.86, "nose_in": 0.075, "front_inset": 0.024, "rear_inset": 0.045,
+					"split_grille": true}, true)
 		"porsze":
 			p = Models.spec("coupe")
-			p.merge({"W": 0.94, "front_inset": 0.23, "rear_inset": 0.14, "nose_in": 0.32,
+			p.merge({"W": 0.919, "front_inset": 0.23, "rear_inset": 0.14, "nose_in": 0.32,
 					"nose": 0.76, "roof_z0": -0.02, "roof_z1": 0.84, "belt_z": 1.84,
 					"tail_y": 0.9, "gw1": 0.61}, true)
 		"skajlajner":
@@ -859,6 +865,19 @@ static func car_profile(kind: String) -> Dictionary:
 	return p
 
 
+static func car_signal_anchors(kind: String) -> Dictionary:
+	if kind != "bawarka" and kind != "porsze":
+		return {}
+	var p := car_profile(kind)
+	var anchors := Models.sport_signal_anchors(p)
+	if kind == "porsze":
+		var lower := Models._lower(p)
+		var nose := Models.Shape.new().edge_face(lower, Models.sport_widths(lower, p), 1)
+		anchors["head"] = Models.Shape.face_point(nose, PORSZE_EYE_UV, PORSZE_EYE_LIFT)
+		anchors["high"] = Vector3(0, PORSZE_DUCKTAIL_TIP.y - 0.04, PORSZE_DUCKTAIL_TIP.x + 0.012)
+	return anchors
+
+
 static func car_mesh(kind: String, rich: bool = Models.rich_road) -> ArrayMesh:
 	if kind not in SHOW_MODELS:
 		kind = "show_b"
@@ -871,55 +890,88 @@ static func car_mesh(kind: String, rich: bool = Models.rich_road) -> ArrayMesh:
 static func _build_car(kind: String, rich: bool) -> ArrayMesh:
 	var s := Models.Shape.new()
 	var p := car_profile(kind)
+	var lower := Models._lower(p)
+	var widths := Models.sport_widths(lower, p)
+	var roof := s.edge_face(Models.sport_house(p), Models.sport_house_widths(p), 1)
 	var dark := Models.fin(Color("#22232d"))
 	match kind:
 		"bawarka":
 			Models.sport_body(s, p, Models.fin(Color("#273b61")), Models.fin(Color("#151e36")),
 					Models.fin(Color("#101624")), rich)
-			var lower := Models._lower(p)
-			var widths := Models._body_widths(lower, p)
 			var nose := s.edge_face(lower, widths, 1)
+			var surround := Models.fin(Color("#a3abb9"))
 			for u: Vector2 in [Vector2(0.31, 0.474), Vector2(0.526, 0.69)]:
-				s.pane(nose, u.x, u.y, 0.28, 0.79, Models.fin(Color("#a3abb9")), 0.023)
-				s.pane(nose, u.x + 0.018, u.y - 0.018, 0.38, 0.69, dark, 0.026)
+				s.pane(nose, u.x, u.y, 0.30, 0.79, dark, 0.009)
+				s.pane(nose, u.x, u.y, 0.30, 0.36, surround, 0.021)
+				s.pane(nose, u.x, u.y, 0.72, 0.79, surround, 0.021)
+				s.pane(nose, u.x, u.x + 0.016, 0.36, 0.72, surround, 0.021)
+				s.pane(nose, u.y - 0.016, u.y, 0.36, 0.72, surround, 0.021)
+			s.loft(PackedVector2Array([Vector2(-2.22, 0.26), Vector2(-2.295, 0.35),
+					Vector2(-2.27, 0.42), Vector2(-2.17, 0.34)]),
+					PackedFloat32Array([0.72, 0.77, 0.79, 0.75]),
+					[dark, dark, Models.fin(Color("#455572")), null], dark)
+			for side: float in [-1, 1]:
+				var x := widths[2] * side
+				s.quad(Vector3(x - side * 0.003, 0.74, -1.3), Vector3(x - side * 0.003, 0.74, 1.06),
+						Vector3(x + side * 0.01, 0.91, 1.06), Vector3(x + side * 0.01, 0.91, -1.04),
+						Models.fin(Color("#3a537d")), Vector3.RIGHT * side)
 			var bonnet := s.edge_face(lower, widths, 2)
 			var stripes := [Color("#39a6e7"), Color("#525eef"), Color("#f45b70")]
 			for i in 3:
-				var u := 0.13 + i * 0.081
-				s.pane_quad(bonnet, Vector2(u, 0.04 + i * 0.13), Vector2(u + 0.061, 0.04 + i * 0.13),
-						Vector2(u + 0.133, 0.87 + i * 0.06), Vector2(u + 0.072, 0.87 + i * 0.06),
-						Models.fin(stripes[i]))
+				var u := 0.09 + i * 0.126
+				var v := 0.05 + i * 0.14
+				var stripe := Models.fin(stripes[i])
+				s.pane_quad(bonnet, Vector2(u, v), Vector2(u + 0.106, v),
+						Vector2(u + 0.17, 0.94), Vector2(u + 0.064, 0.94), stripe)
+				s.pane(roof, u + 0.035, u + 0.15, 0.04, 0.95 - i * 0.14, stripe, 0.006)
 		"porsze":
 			var silver := Models.fin(Color("#d1d8df"))
 			Models.sport_body(s, p, silver, silver, Models.fin(Color("#293944")), rich, true)
-			s.loft(PackedVector2Array([Vector2(1.93, 0.90), Vector2(2.06, 1.05), Vector2(2.14, 1.05),
-					Vector2(2.14, 0.90)]), PackedFloat32Array([0.64, 0.78, 0.78, 0.75]),
-					[silver, silver, silver, null], silver)
-			var out := Vector3(0, 0.69, -0.72).normalized()
-			for x: float in [-0.62, 0.62]:
-				Models.sport_disc(s, Vector3(x, 0.699, -2.003), out, 0.202, 0.018,
-						Models.fin(Color("#909ca9")), Models.fin(Color("#fff6d8"), Models.HEAD_LAMP), 0.76)
+			s.loft(PackedVector2Array([Vector2(1.93, 0.90), Vector2(2.06, 1.05), PORSZE_DUCKTAIL_TIP,
+					Vector2(PORSZE_DUCKTAIL_TIP.x, 0.90)]), PackedFloat32Array([0.64, 0.78, 0.78, 0.75]),
+					[silver, silver, silver, dark], silver)
+			var nose := s.edge_face(lower, widths, 1)
+			var out := Models.Shape.face_normal(nose)
+			for u: float in [1.0 - PORSZE_EYE_UV.x, PORSZE_EYE_UV.x]:
+				var eye := Models.Shape.face_point(nose, Vector2(u, PORSZE_EYE_UV.y), PORSZE_EYE_LIFT)
+				Models.sport_disc(s, eye, out, 0.202, 0.018, Models.fin(Color("#909ca9")),
+						Models.fin(Color("#fff6d8"), Models.HEAD_LAMP), 0.76, 0.041)
 		"skajlajner":
 			var steel := Models.fin(Color("#383145"))
 			var violet := Models.fin(Color("#a76bfa"))
 			Models.sport_body(s, p, steel, dark, Models.fin(Color("#161322")), rich, false, true)
 			for side: float in [-1, 1]:
-				s.side_rect(side * 0.925, side, 0.27, 0.50, -1.11, 1.10, violet)
-			for x: float in [-0.72, -0.43, 0.43, 0.72]:
-				var tail := Vector3(x, 0.717, 2.286)
-				Models.sport_disc(s, tail, Vector3(0, 0.16, 1).normalized(), 0.116, 0.0,
+				s.side_rect(side * (widths[2] + 0.004), side, 0.27, 0.50, -1.11, 1.10, violet)
+				var u := Vector2(0.03, 0.20) if side < 0 else Vector2(0.80, 0.97)
+				s.pane(s.edge_face(lower, widths, 4), u.x, u.y, 0.02, 0.94, violet, 0.006)
+			var back := s.edge_face(lower, widths, 5)
+			s.pane(back, 0.02, 0.98, 0.09, 0.95, dark, 0.006)
+			for u: float in [0.10, 0.28, 0.72, 0.90]:
+				var tail := Models.Shape.face_point(back, Vector2(u, 0.53), 0.012)
+				Models.sport_disc(s, tail, Models.Shape.face_normal(back), 0.14, 0.0,
 						[], Models.fin(Color("#ff5f64"), Models.TAIL_LAMP))
-			Models.sport_wing(s, 2.03, 0.9, 1.37, 1.88, violet)
+			Models.sport_wing(s, 2.03, 0.9, 1.37, 1.88, dark)
+			Models.sport_endplates(s, 2.03, 1.37, 1.88, violet)
 		"show_a":
 			var lime := Models.fin(Color("#c5fa3f"))
 			Models.sport_body(s, p, lime, dark, Models.fin(Color("#283727")), rich)
-			s.loft(PackedVector2Array([Vector2(1.19, 1.48), Vector2(1.39, 1.55), Vector2(1.64, 1.55),
+			s.loft(PackedVector2Array([Vector2(1.15, 1.475), Vector2(1.36, 1.60), Vector2(1.68, 1.60),
 					Vector2(1.57, 1.48)]), PackedFloat32Array([0.68, 0.77, 0.83, 0.78]),
-					[dark, dark, lime, dark], dark)
+					[dark, lime, dark, dark], dark)
+			var bonnet := s.edge_face(lower, widths, 2)
+			for u: Vector2 in [Vector2(0.19, 0.37), Vector2(0.63, 0.81)]:
+				s.pane(bonnet, u.x, u.y, 0.28, 0.72, dark, 0.008)
 		_:
 			var orange := Models.fin(Color("#ff8a22"))
 			Models.sport_body(s, p, orange, orange, Models.fin(Color("#332b31")), rich)
-			Models.sport_wing(s, float(p["L"]) * 0.5 - 0.32, p["tail_y"], 1.29, 1.76, dark)
+			var z := float(p["L"]) * 0.5 - 0.32
+			Models.sport_wing(s, z, p["tail_y"], 1.29, 1.76, dark)
+			Models.sport_endplates(s, z, 1.29, 1.76, dark)
+			s.pane([Vector3(-0.88, 1.345, z - 0.20), Vector3(0.88, 1.345, z - 0.20),
+					Vector3(0.88, 1.345, z + 0.20), Vector3(-0.88, 1.345, z + 0.20), Vector3.UP],
+					0.16, 0.84, 0.03, 0.97, orange, 0.002)
+			for side: float in [-1, 1]:
+				s.side_rect(side * (widths[2] + 0.004), side, 0.31, 0.44, -1.08, 1.03, dark)
 	return s.mesh(true)
 
 
@@ -1734,8 +1786,8 @@ func _show_meet(i: int) -> void:
 			traffic.park(d, e, s, at, yaw, -1)
 			_racers.append({"d": d, "node": null, "name": "racer %d" % k, "glide": {}, "glow": k})
 		_put_node(_bawarka, slots[RING_CARS], atan2(slots[RING_CARS].x - c.x, slots[RING_CARS].z - c.z))
-		_racers.append({"d": null, "node": _bawarka, "name": FRIEND, "glide": {}, "glow": 6, "size": Vector3(1.8, 1.45, 4.6)})
-		_racers.append({"d": null, "node": _porsze, "name": DRIFTER, "glide": {}, "glow": 7, "size": Vector3(1.85, 1.3, 4.4)})
+		_racers.append({"d": null, "node": _bawarka, "name": FRIEND, "glide": {}, "glow": 6, "size": BAWARKA_SIZE})
+		_racers.append({"d": null, "node": _porsze, "name": DRIFTER, "glide": {}, "glow": 7, "size": PORSZE_SIZE})
 	_glow_frame()
 	_log("meet %s up: %d racers" % [m["id"], _racers.size()])
 
@@ -2191,7 +2243,9 @@ func _race_off(r: Dictionary) -> void:
 		return
 	_race.start(rr)
 	if not r.has("lamps"):
-		var lamps := RaceSignals.build(rr.d.size if "size" in rr.d else Vector3(1.8, 1.4, 4.4))
+		var kind := String(r["node"].name) if r["node"] != null else ""
+		var lamps := RaceSignals.build(rr.d.size if "size" in rr.d else Vector3(1.8, 1.4, 4.4),
+				car_signal_anchors(kind))
 		if r["node"] != null:
 			(r["node"] as Node3D).add_child(lamps)
 		else:
