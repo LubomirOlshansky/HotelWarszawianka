@@ -3628,6 +3628,23 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 						"text_pl": hint, "text_en": hint_en, "expires": _hint_left})
 
 
+## Szprotka v2 updates the live clock and progress between changes to the status text.
+## A displaced owner must republish its full status.
+func update_boat_status(owner: int, clock: String, progress: float) -> bool:
+	if not is_same(_status_facts.get("owner"), owner):
+		return false
+	if _status_clock.text != clock:
+		_status_clock.text = clock
+		_status_facts["clock"] = clock
+		_status_facts["state"] = clock
+	var fill := clampf(progress, 0.0, 1.0)
+	_status_track.visible = progress > 0.0
+	_status_bar.visible = fill > 0.0
+	_status_bar.size.x = _status_track.size.x * fill
+	_status_facts["progress"] = progress
+	return true
+
+
 ## A copy keeps Pause read-only even while status is covered.
 func status_now() -> Dictionary:
 	if _status_facts.is_empty():

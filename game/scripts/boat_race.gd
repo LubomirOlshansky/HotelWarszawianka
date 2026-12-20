@@ -262,6 +262,24 @@ var v2_states: Array[V2.Racer] = []
 var v2_stern_normal: ArrayMesh
 var v2_stern_mesh: ArrayMesh
 var _v2_duel_card_base: Array = []
+var _v2_mistake_keys: Array[String] = []
+var _v2_dots: PackedVector2Array
+var _v2_dot_colours: PackedColorArray
+var _v2_places: Array[String] = []
+var _v2_clock_tenths := -1
+var _v2_clock := ""
+var _v2_count_text := ""
+var _v2_gates_done := -1
+var _v2_gate_count := -1
+var _v2_gate_text := ""
+var _v2_misses := -1
+var _v2_miss_hint: Array = []
+var _v2_status_badge := ""
+var _v2_status_goal := Vector3.INF
+var _v2_status_lang := ""
+var _v2_status_tint := Color.TRANSPARENT
+var _v2_status_hint_ok := true
+const V2_AUTOPILOT := {"line": 0.1, "miss": 0.0, "block": 0.0, "pace": 1.0}
 ## A stop at the pontoon hands the race the controls; leaving hands them back (main.gd).
 signal boarded
 signal left_boat
@@ -465,6 +483,7 @@ func setup(world: Node3D) -> void:
 	_build_ducks()
 	if v2:
 		V2.build_stern_meshes(self)
+		_prepare_v2_buffers()
 	else:
 		_build_crates()
 	_spray = BoatSpray.new()
@@ -482,6 +501,21 @@ func setup(world: Node3D) -> void:
 		if who == "boat" and phase == Phase.IDLE:
 			hud.hide_pill()
 			_marina_card())
+
+
+func _prepare_v2_buffers() -> void:
+	# Keep both the current ring and the look-ahead ring's keys ready. The driver
+	# still rolls each mistake only when it first aims through that ring.
+	for i in rings.size():
+		_v2_mistake_keys.append("m%d" % i)
+	_v2_dots.resize(boats.size() - 1)
+	_v2_dot_colours.resize(boats.size() - 1)
+	_v2_places.resize(boats.size())
+	for k in boats.size():
+		_v2_places[k] = Lang.place_badge(k + 1, boats.size())
+		if k > 0:
+			_v2_dot_colours[k - 1] = Color(RIVALS[k - 1].get("paint", "#e9dfc4")) if k != 3 else Color("#a6d63a")
+	_v2_miss_hint.resize(2)
 
 
 func _load_course() -> void:
@@ -519,8 +553,10 @@ func _load_course() -> void:
 
 ## The player is in the boat (the game drives it and shadows the car on it).
 func boating() -> bool:
-	return phase == Phase.RUN and stage in [Stage.COUNTDOWN, Stage.RACE, Stage.OUT, Stage.DONE, Stage.FREE] \
-			and (not v2 or is_instance_valid(player) and not player.is_queued_for_deletion())
+	if v2:
+		return phase == Phase.RUN and (_v2_round() or stage == Stage.FREE) \
+				and is_instance_valid(player) and not player.is_queued_for_deletion()
+	return phase == Phase.RUN and stage in [Stage.COUNTDOWN, Stage.RACE, Stage.OUT, Stage.DONE, Stage.FREE]
 
 
 ## Roadside assistance on the race course: put the boat back without changing which rings count.
@@ -955,7 +991,9 @@ func _countdown_tick(dt: float) -> void:
 		if n != _count_said:
 			_count_said = n
 			hud.cue("count")
-		hud.show_banner(str(n), COLOUR)
+			if v2:
+				_v2_count_text = str(n)
+		hud.show_banner(_v2_count_text if v2 else str(n), COLOUR)
 	else:
 		_count_said = 0
 		hud.show_banner("START!", Access.GREEN)
@@ -1544,7 +1582,8 @@ func last_result() -> Dictionary:
 func _drive_rival(k: int, dt: float) -> void:
 	var b: Boat = boats[k]
 	var r: Dictionary = racers[k]
-	var cfg: Dictionary = RIVALS[k - 1] if k > 0 else {"line": 0.1, "miss": 0.0, "block": 0.0, "pace": 1.0}
+	var cfg: Dictionary = RIVALS[k - 1] if k > 0 else (
+			V2_AUTOPILOT if v2 else {"line": 0.1, "miss": 0.0, "block": 0.0, "pace": 1.0})
 	var i := mini(int(r["next"]), rings.size() - 1)
 	if bool(r["finished"]):
 		# Ease off down the river after the line.
@@ -1749,7 +1788,7 @@ func _ring_aim(k: int, i: int, cfg: Dictionary) -> Vector2:
 		# Szymek takes the inside (the buoy's side): a bolder line through every ring.
 		off = clampf(off + float(g["in"]) * half * SZYMEK_INSIDE, -half, half)
 	# A gold ring is a detour: the careful skip it when it is off their line.
-	var key := "m%d" % i
+	var key := _v2_mistake_keys[i] if v2 else "m%d" % i
 	if not r.has(key):
 		r[key] = _rng.randf() < float(cfg["miss"]) and not bool(g["finish"]) and not (v2 and k == 1)
 	if bool(r[key]):
@@ -1809,6 +1848,9 @@ func place_now() -> int:
 
 
 func _status() -> void:
+	if v2:
+		_status_v2()
+		return
 	var r: Dictionary = racers[0]
 	var place := place_now()
 	var marks := ""
@@ -1823,21 +1865,59 @@ func _status() -> void:
 			if k < next:
 				done += 1
 	var rh := mini(int(r["rhythm"]), RHYTHM_MAX)
-	if v2:
-		var miss_words := words("hud_v2_misses")
-		status(NAME, _clock_text(clock_t), "%d/%d" % [done, total],
-				[str(miss_words[0]) % marks, str(miss_words[1]) % marks], float(r["li"]) / float(line.size() - 1),
-				Color.TRANSPARENT, V2.place_pop(self, Lang.place_badge(place, boats.size())), {}, true)
-	else:
-		status(NAME, _clock_text(clock_t), "%d/%d" % [done, total],
-				["Pudła %s · Rytm ×%d · Szprotki %d" % [marks, rh, sprats], "Misses %s · Rhythm ×%d · Sprats %d" % [marks, rh, sprats]],
-				float(r["li"]) / float(line.size() - 1), Color(0, 0, 0, 0), Lang.place_badge(place, boats.size()), {}, true)
+	status(NAME, _clock_text(clock_t), "%d/%d" % [done, total],
+			["Pudła %s · Rytm ×%d · Szprotki %d" % [marks, rh, sprats], "Misses %s · Rhythm ×%d · Sprats %d" % [marks, rh, sprats]],
+			float(r["li"]) / float(line.size() - 1), Color(0, 0, 0, 0), Lang.place_badge(place, boats.size()), {}, true)
 	var dots := PackedVector2Array()
 	var cols := PackedColorArray()
 	for k in range(1, boats.size()):
 		dots.append(boats[k].pos)
 		cols.append(Color(RIVALS[k - 1].get("paint", "#e9dfc4")) if k != 3 else Color("#a6d63a"))
 	hud.set_minimap_dots(dots, cols)
+
+
+func _status_v2() -> void:
+	var r: Dictionary = racers[0]
+	var tenths := int(clock_t * 10.0)
+	if tenths != _v2_clock_tenths:
+		_v2_clock_tenths = tenths
+		_v2_clock = _clock_text(clock_t)
+	# V2 has no gold rings and the finish is last. The counter excludes the finish.
+	var total := rings.size() - 1
+	var done := mini(int(r["next"]), total)
+	var gates_changed := done != _v2_gates_done or total != _v2_gate_count
+	if gates_changed:
+		_v2_gates_done = done
+		_v2_gate_count = total
+		_v2_gate_text = "%d/%d" % [done, total]
+	var misses := int(r["misses"])
+	var misses_changed := misses != _v2_misses
+	if misses_changed:
+		_v2_misses = misses
+		var marks := ""
+		for m in MISSES:
+			marks += "✕" if m < misses else "○"
+		var miss_words := words("hud_v2_misses")
+		_v2_miss_hint[0] = str(miss_words[0]) % marks
+		_v2_miss_hint[1] = str(miss_words[1]) % marks
+	var badge := V2.place_pop(self, _v2_places[place_now() - 1])
+	var goal := target_position() if has_target() else Vector3.INF
+	var tint := Access.tint(colour)
+	var director := hud.get("messages") as MessagesScript
+	var hint_ok := director == null or director.status_instruction_ok()
+	var progress := float(r["li"]) / float(line.size() - 1)
+	if not _status_up or gates_changed or misses_changed or badge != _v2_status_badge \
+			or goal != _v2_status_goal or Lang.code != _v2_status_lang or tint != _v2_status_tint \
+			or hint_ok != _v2_status_hint_ok or not hud.update_boat_status(get_instance_id(), _v2_clock, progress):
+		_v2_status_badge = badge
+		_v2_status_goal = goal
+		_v2_status_lang = Lang.code
+		_v2_status_tint = tint
+		_v2_status_hint_ok = hint_ok
+		status(NAME, _v2_clock, _v2_gate_text, _v2_miss_hint, progress, Color.TRANSPARENT, badge, {}, true)
+	for k in range(1, boats.size()):
+		_v2_dots[k - 1] = boats[k].pos
+	hud.set_minimap_dots(_v2_dots, _v2_dot_colours)
 
 
 static func _clock_text(t: float) -> String:
@@ -2034,10 +2114,12 @@ func _streaks_tick(dt: float) -> void:
 		_streaks = BoatStreaks.new()
 		_streaks.name = "BoatStreaks"
 		_streaks.pt = float(hud.get("pt"))
+		if v2:
+			_streaks.enable_guide()
 		hud.add_child(_streaks)
 		hud.move_child(_streaks, 0)
 	if v2:
-		if stage not in [Stage.COUNTDOWN, Stage.RACE]:
+		if stage != Stage.COUNTDOWN and stage != Stage.RACE:
 			_streaks.off()
 			return
 		if Access.calm:
@@ -2052,7 +2134,9 @@ func _streaks_tick(dt: float) -> void:
 	if k > 0 and stage == Stage.RACE and view != null:
 		var at := boats[k].global_position + Vector3.UP * 3.0
 		if not view.is_position_behind(at):
-			_streaks.set_tag(Lang.place_badge(maxi(place_now() - 1, 1), boats.size()), view.unproject_position(at))
+			var place := maxi(place_now() - 1, 1)
+			var tag := _v2_places[place - 1] if v2 else Lang.place_badge(place, boats.size())
+			_streaks.set_tag(tag, view.unproject_position(at))
 			return
 	_streaks.set_tag("", Vector2.ZERO)
 
@@ -2872,6 +2956,7 @@ static func ramp_mesh(w: float, l: float) -> ArrayMesh:
 func _update_rings() -> void:
 	if racers.is_empty():
 		return
+	var v2_show := v2 and (stage == Stage.COUNTDOWN or stage == Stage.RACE)
 	var nxt := int(racers[0]["next"])
 	var shown := 0
 	for i in _ring_nodes.size():
@@ -2880,12 +2965,12 @@ func _update_rings() -> void:
 		var on: bool = i >= nxt and (shown < 3 or bool(g["finish"]) and boats[0].pos.distance_to(Vector2(float(g["x"]), float(g["z"]))) < 500.0)
 		if on and i >= nxt and not bool(g["finish"]):
 			shown += 1
-		mi.visible = on and stage in [Stage.COUNTDOWN, Stage.RACE]
+		mi.visible = on and (v2_show if v2 else stage in [Stage.COUNTDOWN, Stage.RACE])
 		var m := mi.material_override as StandardMaterial3D
 		var tint := Color(1, 1, 1) if i == nxt else Color(0.72, 0.72, 0.72)
 		if not m.albedo_color.is_equal_approx(tint):
 			m.albedo_color = tint
-	if v2 and stage in [Stage.COUNTDOWN, Stage.RACE]:
+	if v2_show:
 		V2.show_ramp(self)
 
 

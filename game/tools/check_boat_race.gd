@@ -775,6 +775,7 @@ func _play(_water: WaterMap) -> void:
 	_p_v2()
 	_p_v2_course()
 	_p_v2_autopilot()
+	await _p_v2_frame_growth()
 	if OS.get_environment("BOAT_DEBUG") != "":
 		print("check_boat_race: the play took %.1f s" % (float(Time.get_ticks_msec() - t0) / 1000.0))
 
@@ -1662,6 +1663,7 @@ func _p_v2_lifecycle() -> void:
 		audio.motor_pitch = 1.15
 		_h.nitro_taps = 1
 		var overlay := BoatStreaks.new()
+		overlay.enable_guide()
 		_h.add_child(overlay)
 		overlay.show()
 		_r._streaks = overlay
@@ -1990,6 +1992,55 @@ func _p_v2_autopilot() -> void:
 		_h.abort_pressed.emit()
 	print("check_boat_race: v2 duel at line 288, %d/10 within 20 m (%s)" % [close, ", ".join(gaps)])
 	_ok(close >= 8, "v2: Szymek is within 20 m at line 288 in at least eight of ten seeds")
+
+
+func _p_v2_frame_growth() -> void:
+	var old: Vector2 = await _frame_growth(false)
+	var now: Vector2 = await _frame_growth(true)
+	print("check_boat_race: 300 race frames grow v1 %d objects / %.0f B, v2 %d objects / %.0f B" % [old.x, old.y, now.x, now.y])
+	_ok(now.x <= maxf(old.x, 0.0), "v2 frame growth: object count grows %d (v1 %d)" % [now.x, old.x])
+	# MEMORY_STATIC counts live bytes in a debug build, headless too. The shared race code (wakes,
+	# foam, rival driver) grows the same in v1, so v2 is held to v1's growth plus 16 KiB.
+	_ok(now.y <= maxf(old.y, 0.0) + 16 * 1024, "v2 frame growth: static memory grows %.0f B, v1 %.0f B (v1 + 16 KiB allowed)" % [now.y, old.y])
+
+
+## Objects and static memory added over 300 fixed race steps after a warm-up, v1 or v2 on seed 1.
+func _frame_growth(v2: bool) -> Vector2:
+	_rig(1, v2)
+	_r.autopilot = true
+	_r.set_process(false)
+	var hud := Main.Hud.new()
+	_pw.add_child(hud)
+	_r.hud = hud
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 90.0
+	camera.rotation_degrees.x = -60.0
+	_pw.add_child(camera)
+	camera.make_current()
+	_r.board()
+	for i in roundi((BoatRace.COUNT + 12.0) / STEP):
+		camera.position = _r.player.position + Vector3(0.0, 70.0, 40.0)
+		_r._process(STEP)
+	for i in 3:
+		await process_frame
+	if v2:
+		var overlay: BoatStreaks = _r._streaks
+		_ok(_r.stage == BoatRace.Stage.RACE and overlay != null and overlay._guide_count > 0,
+				"v2 frame growth: warm-up reaches live race with an active guide")
+	var start_time: float = _r.clock_t
+	var objects := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	var memory := Performance.get_monitor(Performance.MEMORY_STATIC)
+	for i in 300:
+		camera.position = _r.player.position + Vector3(0.0, 70.0, 40.0)
+		_r._process(STEP)
+	var grown := Vector2(int(Performance.get_monitor(Performance.OBJECT_COUNT)) - objects,
+			Performance.get_monitor(Performance.MEMORY_STATIC) - memory)
+	_ok(_r.stage == BoatRace.Stage.RACE and is_equal_approx(_r.clock_t - start_time, 300 * STEP),
+			"frame growth: all 300 steps ran in the race (v2 %s)" % v2)
+	_pw.free()
+	_pw = null
+	return grown
 
 
 # What the deliberate breaks found missing above: 119 changes made on purpose to boat_race.gd

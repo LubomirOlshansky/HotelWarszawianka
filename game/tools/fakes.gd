@@ -272,9 +272,11 @@ class Hud extends CanvasLayer:
 	var status_chase := false
 	var status_goal := Vector3.INF
 	var status_source := ""
+	var status_owner := 0
 
 	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false, facts := {}) -> void:
 		icons = i
+		status_owner = facts.get("owner", 0)
 		status_goal = facts.get("nav_goal", Vector3.INF)
 		status_source = facts.get("nav_source", "")
 		status_chase = chase
@@ -288,8 +290,16 @@ class Hud extends CanvasLayer:
 		tint = a
 		badge = b
 
+	func update_boat_status(owner: int, clock: String, fill: float) -> bool:
+		if status_owner != owner:
+			return false
+		count = clock
+		progress = fill
+		return true
+
 	func hide_status() -> void:
 		icons = {}
+		status_owner = 0
 		status = ""
 		count = ""
 		distance = ""

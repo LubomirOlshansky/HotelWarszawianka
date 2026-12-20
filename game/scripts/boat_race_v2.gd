@@ -181,24 +181,21 @@ static func guide_tick(race: Node, overlay: BoatStreaks, camera: Camera3D) -> vo
 		overlay.off()
 		return
 	var g: Dictionary = race.rings[i]
-	var openings: Array[Dictionary] = [g]
-	if g.has("narrow"):
-		openings.append(g["narrow"])
+	var count := 2 if g.has("narrow") else 1
 	var container := camera.get_viewport().get_parent() as SubViewportContainer
 	var scale := float(container.stretch_shrink) if container != null and container.stretch else 1.0
-	var targets: Array[Dictionary] = []
-	for opening: Dictionary in openings:
+	var boat_pos: Vector2 = race.boats[0].pos
+	for k in count:
+		var opening: Dictionary = g if k == 0 else g["narrow"]
 		var p := centre(opening)
 		var world := Vector3(p.x, race.water_y, p.y)
-		targets.append({"at": camera.unproject_position(world) * scale,
-				"in_front": not camera.is_position_behind(world),
-				"distance": p.distance_to(race.boats[0].pos),
-				"ink": race.RING_NEXT if opening == g else WEDGE_COLOUR})
-	var panels: Array[Rect2] = race.hud.panel_rects().duplicate()
-	var status: Rect2 = race.hud.status_rect()
-	if status.has_area():
-		panels.append(status)
-	overlay.set_guide(targets, race.hud.safe_rect(), panels)
+		var target: Dictionary = overlay.guide_targets[k]
+		target["at"] = camera.unproject_position(world) * scale
+		target["in_front"] = not camera.is_position_behind(world)
+		target["distance"] = p.distance_to(boat_pos)
+		target["ink"] = race.RING_NEXT if k == 0 else WEDGE_COLOUR
+	var panels: Array[Rect2] = race.hud.panel_rects()
+	overlay.set_guide(count, race.hud.safe_rect(), panels, race.hud.status_rect())
 
 
 ## Add the painted band to the gate's existing surface. Its five metres on the
