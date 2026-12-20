@@ -133,12 +133,12 @@ from bake_sectors import apply_lot_edits
 # (symbols 3827 -> 3838).
 # Chain stores (2026-12-20, chain-shops plan PR 1, tools/bake_street_pois.py --commerce): a chain's
 # shop mapped underground (level -1, its entrance and sign on the street) or behind its car park
-# (door up to 160 m) is kept: +27 shop pois (9 BIEDRONIX, 5 ROSOMAK, 1 HEJ BEJBE, ...), pois 7527 ->
-# 7554; the 229 chained convenience shops carry their OSM id. Before: 7527.
+# (door up to 160 m) is kept: +27 shop pois (9 BIEDRONIX, 5 ROSOMAK, 1 HEJ BEJBE, ...); the fresh re-run on today's map also re-poses lockers and drops 2 shops whose street moved: pois 7527 ->
+# 7552; the 229 chained convenience shops carry their OSM id. Before: 7527.
 # WTS DESKA's garden (2026-12-18, tools/deska_ground.py): 8 thujas against the hall wall (trees3d
 # 308982 -> 309030, trees3d_crown 51497 -> 51505), 11 cars in the club's yard (parked 21700 ->
 # 21744), the yard, the walk, the forecourt and 3 tree islands (surfaces 1618 -> 1624).
-EXPECTED = {"trees3d": 309030, "pois": 7554, "trees3d_crown": 51505, "parked": 21744,
+EXPECTED = {"trees3d": 309030, "pois": 7552, "trees3d_crown": 51505, "parked": 21744,
             "surfaces": 1624, "markings": 13227, "symbols": 3838, "lamps": 11572,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # City objects plan step 5 (2026-11-14, tools/object_types.py): the share of fence metres whose type

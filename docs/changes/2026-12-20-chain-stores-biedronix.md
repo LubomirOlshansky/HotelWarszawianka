@@ -9,3 +9,6 @@
 
 ## Roadmap
 - added: "Chain stores: every real store of the parody chains in its real building (BIEDRONIX done; FROGS, MIDL, ROSOMAK, HEJ BEJBE next)"
+
+## Decisions
+- ADR-0038

@@ -412,6 +412,7 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 	var marks := Landmarks.new(self, data)
 	_marks = marks
 	landmark_info = marks.info
+	_load_chain_stores()   # the whole city (--monolithic, check_streaming's reference) has the chain fronts too
 	_build_parts(marks, false)
 	_build_collision()
 	_index_raised()
