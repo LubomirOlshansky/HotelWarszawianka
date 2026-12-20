@@ -1,4 +1,4 @@
-# ADR-0044: Town drivers' manners live in traffic_manners.gd, with a temperament per driver
+# ADR-0047: Town drivers' manners live in traffic_manners.gd, with a temperament per driver
 
 - Status: proposed (lands with #1744)
 - Date: 2026-12-20
