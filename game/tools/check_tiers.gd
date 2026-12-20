@@ -155,6 +155,7 @@ func _initialize() -> void:
 
 func _check_road_detail() -> void:
 	var main := Main.new()
+	main.flags.m = main
 	for level in [Tiers.LOW, Tiers.MEDIUM, Tiers.HIGH, Tiers.ULTRA, Tiers.EXPERIMENTAL]:
 		Main.Models.rich_road = level < Tiers.HIGH
 		main.flags.parse_with(PackedStringArray(["--nosave", "--quality=%s" % Tiers.NAMES[level].to_lower()]))
@@ -177,6 +178,7 @@ func _check_road_detail() -> void:
 			return
 		main = Main.new()
 		main.settings.path = PATH
+		main.flags.m = main
 		main.flags.parse_with(PackedStringArray(["--model=desktop-fixture"]))
 		Main.Models.rich_road = c[2] < Tiers.HIGH
 		main._load_settings()
