@@ -16,22 +16,6 @@
    "Pełne kółko",
    "Full Circle"
   ],
-  "lost_control": [
-   "Utrata kontroli",
-   "Loss of control"
-  ],
-  "overtime_stage": [
-   "Nadgodziny · poziom %d",
-   "Overtime · stage %d"
-  ],
-  "overtime_release": [
-   "PUŚĆ DRIFT",
-   "RELEASE DRIFT"
-  ],
-  "hazard_ahead": [
-   "Uwaga · %s",
-   "Ahead · %s"
-  ],
   "e_use": [
    "E · UŻYJ",
    "E · USE"

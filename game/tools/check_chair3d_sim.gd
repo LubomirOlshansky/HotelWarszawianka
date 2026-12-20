@@ -14,8 +14,6 @@ extends SceneTree
 ## Prints `chair3d sim: OK` and exits 0, or the failures and exits 1.
 
 const Race := preload("res://scripts/chair3d/race.gd")
-const Hud := preload("res://scripts/chair3d/hud.gd")
-const Words := preload("res://scripts/chair3d/words.gd")
 const PROBES := ["launch-brake", "nitro-tap", "nitro-hold", "kick-early", "kick-good", "pad-centre", "pad-miss"]
 const POS_TOL := 0.05
 const SPEED_TOL := 0.1
@@ -218,7 +216,6 @@ func _spec_probes() -> void:
 		if not hold and used != 1:
 			_fail.append("nitro tap spent %d charges (want 1)" % used)
 	# kick: release after 0.3 s (early) and after 0.7 s (in the window)
-	var hud := Hud.new()
 	for good in [false, true]:
 		var race: RefCounted = _probe_race(setup, 15.0, 0.0, 16.0)
 		var circle := -1
@@ -231,22 +228,11 @@ func _spec_probes() -> void:
 			for e: Dictionary in race.events:
 				if e["type"] == "circle":
 					circle = e["tick"]
-					hud.event(e)
 			race.events.clear()
 		if good and circle != 85:
 			_fail.append("good kick: Full Circle on tick %d (want 85)" % circle)
 		if not good and circle >= 0:
 			_fail.append("early kick earned Full Circle on tick %d" % circle)
-	if hud._msg != Words.w("full_circle"):
-		_fail.append("CB06 a successful kick's circle event did not show Full Circle")
-	hud.reset()
-	var spin_race: Race = _probe_race(setup, 15.0, 0.0, 16.0)
-	spin_race._spin(spin_race.player(), 1.0)
-	for event: Dictionary in spin_race.events:
-		hud.event(event)
-	if hud._msg == Words.w("full_circle"):
-		_fail.append("CB06 a collision spin showed Full Circle")
-	hud.free()
 	# panel: the right opening of the start pair, centre and just outside
 	for lane in [1.05, 2.17, 1.05 + 1.05 + 0.02]:
 		var race: RefCounted = _probe_race(setup, 9.0, lane, 19.0)

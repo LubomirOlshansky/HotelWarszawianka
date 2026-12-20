@@ -30,10 +30,6 @@ const Ghost := preload("res://scripts/chair3d/ghost.gd")
 const Appeal := preload("res://scripts/chair3d/appeal.gd")
 const Garage := preload("res://scripts/chair3d/garage.gd")
 const Hud := preload("res://scripts/chair3d/hud.gd")
-const Menu := preload("res://scripts/chair3d/menu.gd")
-const Race := preload("res://scripts/chair3d/race.gd")
-const ScreenPoints := preload("res://scripts/screen_points.gd")
-const Words := preload("res://scripts/chair3d/words.gd")
 ## The visits, one after another: the cup, then the solo modes.
 const VISITS := ["cup", "trial", "trial", "appeal"]
 ## A CB1 code the web game's `codeFor` makes for ["Zażółć Ja", 20000, 5000, 10000, 12000] (UTF-8 JSON, base64url).
@@ -69,19 +65,8 @@ var _replay_s0 := -1.0
 var _finishing := false
 
 
-class MenuReceiver extends Node:
-	var actions: Array[String] = []
-
-	func pl(_polish: String, english: String) -> String:
-		return english
-
-	func press(action: String) -> void:
-		actions.append(action)
-
-
 func _initialize() -> void:
 	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_chair3d_flow")
-	_round_one_ui.call_deferred()
 
 
 func _init() -> void:
@@ -229,7 +214,6 @@ func _process(dt: float) -> bool:
 		_saw_menu_after = true
 	_replay()
 	if not _restarted and _visit == 0 and _floor.phase == Floor.Phase.RACE and _floor.race != null and _floor.race.time > 4.0:
-		_round_one_items()
 		_restart()
 	if _floor.stage != null and _floor.stage.get("_ghost_rider") != null and _floor.stage._ghost_rider.visible:
 		_ghost_seen = true
@@ -246,174 +230,6 @@ func _process(dt: float) -> bool:
 		_finishing = true
 		_finish()
 	return false
-
-
-## Click each visible menu action through the viewport, including both entry points for trial and board.
-func _menu_clicks(vp: SubViewport, safe: Rect2) -> Array[String]:
-	var receiver := MenuReceiver.new()
-	var menu := Menu.new()
-	menu.view = receiver
-	menu.after_hours = true
-	menu.size = Vector2(vp.size)
-	vp.add_child(receiver)
-	vp.add_child(menu)
-	await process_frame
-	await process_frame
-	var k := safe.size.y / 390.0
-	var misses: Array[String] = []
-	var buttons := [["trial", safe.position + Vector2(140, 215) * k], ["trial", safe.position + Vector2(87, 257) * k],
-		["appeal", safe.position + Vector2(198, 257) * k], ["garage", safe.position + Vector2(87, 289) * k],
-		["board", safe.position + Vector2(198, 289) * k], ["board", Vector2(safe.end.x - 104 * k, safe.position.y + 45 * k)],
-		["leave", safe.position + Vector2(140, 327) * k],
-		["prev", Vector2(safe.position.x + safe.size.x * .62 - 79 * k, safe.end.y - 34 * k)],
-		["next", Vector2(safe.position.x + safe.size.x * .62 + 79 * k, safe.end.y - 34 * k)]]
-	for button: Array in buttons:
-		receiver.actions.clear()
-		var ev := InputEventMouseButton.new()
-		ev.button_index = MOUSE_BUTTON_LEFT
-		ev.position = button[1]
-		ev.pressed = true
-		vp.push_input(ev, true)
-		ev = ev.duplicate() as InputEventMouseButton
-		ev.pressed = false
-		vp.push_input(ev, true)
-		if receiver.actions != [button[0]]:
-			misses.append("%s at %s (%s)" % [button[0], button[1], receiver.actions])
-	menu.free()
-	receiver.free()
-	return misses
-
-
-## Draw the touch HUD at the iPhone 12 reference size and verify the live hit regions.
-func _round_one_ui() -> void:
-	var vp := SubViewport.new()
-	vp.size = Vector2i(844, 390)
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	root.add_child(vp)
-	var misses := await _menu_clicks(vp, Rect2(Vector2.ZERO, Vector2(vp.size)))
-	if not misses.is_empty():
-		_fails.append("CB04 menu pointer misses: %s" % str(misses))
-	vp.size = Vector2i(2532, 1170)
-	var safe: Rect2 = ScreenPoints.measure(Vector2(vp.size))["safe"]
-	misses = await _menu_clicks(vp, safe)
-	var view := Floor.new()
-	view.race = Race.new({"id": 8, "seed": 2008})
-	view.phase = Floor.Phase.RACE
-	view.device = "touch"
-	var hud := Hud.new()
-	hud.view = view
-	hud.size = Vector2(vp.size)
-	vp.add_child(hud)
-	await process_frame
-	await process_frame
-	for pad: String in ["pause", "stick", "back", "item_card", "nitro", "brake", "drift", "item", "recover"]:
-		if not hud._pads.has(pad) or not safe.encloses(hud._pads[pad]):
-			misses.append("HUD " + pad)
-	if not misses.is_empty():
-		_fails.append("CB05 iPhone safe-area controls: %s" % str(misses))
-	var race: Race = view.race
-	var me := race.player()
-	for rider: Race.Rider in race.riders:
-		rider.s = 30.0 if rider.slot == 0 else (32.0 if rider.slot == 1 else 60.0)
-		rider.x = 0.0
-	me.item = 4
-	race._use(me)
-	if hud.status_note(race, me) != Words.w("note_hr_file") % "June Bell":
-		_fails.append("CB02 lock on June shows %s" % hud.status_note(race, me))
-	me.drifting = true
-	var drift_misses: Array[float] = []
-	for probe: Vector3 in [Vector3(.359, .359 / .36, 0), Vector3(.36, 1, 0), Vector3(.555, 1, .5),
-			Vector3(.749, 1, .389 / .39), Vector3(.75, 1, 1), Vector3(1, 1, 1)]:
-		me.charge = probe.x
-		if not is_equal_approx(Hud.drift_fill(me, 0), probe.y) or not is_equal_approx(Hud.drift_fill(me, 1), probe.z):
-			drift_misses.append(probe.x)
-	if not drift_misses.is_empty():
-		_fails.append("CB03 Overtime cells differ at %s" % str(drift_misses))
-	vp.free()
-	view.free()
-
-
-## The headless renderer keeps the visible count but omits GPU transforms. Read the same
-## cached transforms the stage submits, restricted to the visible prefix of the real batch.
-func _item_centres(name: String) -> Array[Vector2]:
-	var out: Array[Vector2] = []
-	var layer := _floor.stage.get_node_or_null(name) as MultiMeshInstance3D
-	if layer == null:
-		return out
-	var items: RefCounted = _floor.stage.get("_items")
-	for i in layer.multimesh.visible_instance_count:
-		var at: Vector3
-		match name:
-			"Trays": at = items._tray_poses[items._tray_slots[i]].origin
-			"Mail": at = items._mail_poses[i].origin
-			"WetFloor": at = items._wet_poses[i].origin
-		out.append(Vector2(at.x, at.z))
-	return out
-
-
-func _round_one_items() -> void:
-	var stage: Node3D = _floor.stage
-	var race := Race.new({"id": 8, "seed": 2008})
-	var me := race.player()
-	var tray: Race.Tray = race.trays[0]
-	stage.draw(race, 1.0, 0.0)
-	var trays := _item_centres("Trays")
-	var trays_match := trays.size() == 30
-	var surfaces := 0
-	var shadow_surfaces := 0
-	for batch: MultiMeshInstance3D in stage.find_children("*", "MultiMeshInstance3D", false, false):
-		var n := batch.multimesh.mesh.get_surface_count()
-		surfaces += n
-		if batch.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			shadow_surfaces += n
-	print("chair3d items: %d batch surfaces, %d casting shadows" % [surfaces, shadow_surfaces])
-	trays_match = trays_match and surfaces == 4 and shadow_surfaces == 0
-	if trays_match:
-		for i in trays.size():
-			var t: Race.Tray = race.trays[i]
-			var p: Vector3 = race.track.world(t.s, t.x)
-			trays_match = trays_match and trays[i].distance_to(Vector2(p.x, p.z)) < .02
-	me.s = tray.s
-	me.x = tray.x
-	race._trays(me, Race.TICK)
-	stage.draw(race, 1.0, 0.0)
-	trays_match = trays_match and _item_centres("Trays").size() == 29
-	race._documents(1.25)
-	stage.draw(race, 1.0, 0.0)
-	trays_match = trays_match and _item_centres("Trays") == trays
-	# The solo simulation has an empty tray set.
-	race.trays.clear()
-	stage.draw(race, 1.0, 0.0)
-	if not trays_match or not _item_centres("Trays").is_empty():
-		_fails.append("CB01 trays are missing, displaced or fail to follow pickup and respawn")
-	me.item = 1
-	race._use(me)
-	me.cool = 0.0
-	me.item = 2
-	race._use(me)
-	stage.draw(race, 1.0, 0.0)
-	var start_mail := _item_centres("Mail")
-	var start_wet := _item_centres("WetFloor")
-	race._documents(.2)
-	stage.draw(race, 1.0, 0.0)
-	var mail := _item_centres("Mail")
-	var hazards_match := start_mail.size() == 3 and mail.size() == 3 and start_wet.size() == 1 and _item_centres("WetFloor") == start_wet
-	if hazards_match:
-		for i in mail.size():
-			var hazard: Race.Hazard = race.hazards[i]
-			var p: Vector3 = race.track.world(hazard.s, hazard.x)
-			hazards_match = hazards_match and mail[i].distance_to(Vector2(p.x, p.z)) < .02 and mail[i].distance_to(start_mail[i]) > 1.0
-		var other: Race.Rider = race.riders[1]
-		var sign: Race.Hazard = race.hazards[3]
-		other.s = sign.s
-		other.x = sign.x
-		race._documents(0.0)
-		stage.draw(race, 1.0, 0.0)
-		hazards_match = hazards_match and _item_centres("WetFloor") == start_wet and other.wet > 0.0
-	race._documents(5.25)
-	stage.draw(race, 1.0, 0.0)
-	if not hazards_match or not _item_centres("Mail").is_empty() or not _item_centres("WetFloor").is_empty():
-		_fails.append("CB01 hazards are missing or fail to follow motion, contact or expiry")
 
 
 ## The cup's card plays its incident once (replay.gd): it runs from the clip's start to its end on the

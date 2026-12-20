@@ -7,7 +7,6 @@ extends Control
 ## `appeal_go(name, goal)`, `set_duel(on)`, `sheet_closed()`.
 
 const Words := preload("res://scripts/chair3d/words.gd")
-const ScreenPoints := preload("res://scripts/screen_points.gd")
 const Appeal := preload("res://scripts/chair3d/appeal.gd")
 const INK := Color("#07392f")
 const DEEP := Color("#062c25")
@@ -86,14 +85,11 @@ func _rival() -> Dictionary:
 
 
 func _draw() -> void:
-	var safe: Rect2 = ScreenPoints.measure(size)["safe"]
-	_k = minf(safe.size.y / REF_H, safe.size.x / 400.0)
+	_k = size.y / REF_H
 	_hits.clear()
-	if _k <= 0.0:
-		return
 	var k := _k
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.13, 0.11, .55))
-	var sheet := Rect2(safe.get_center().x - 190 * k, safe.position.y + 16 * k, 380 * k, 340 * k)
+	var sheet := Rect2(size.x * .5 - 190 * k, 16 * k, 380 * k, 340 * k)
 	draw_rect(sheet, PAPER)
 	draw_rect(Rect2(sheet.position, Vector2(sheet.size.x, 4 * k)), DEEP)
 	var x := sheet.position.x + 18 * k

@@ -672,8 +672,7 @@ func _replay_step(dt: float) -> void:
 	var t0: float = tape.frames[i][0]
 	var t1: float = tape.frames[mini(i + 1, tape.frames.size() - 1)][0]
 	var alpha := clampf((replay_t - t0) / maxf(1e-4, t1 - t0), 0.0, 1.0)
-	# Incident snapshots currently have rider and furniture poses; the new race's document state is fresh.
-	stage.draw(_replay_race, alpha, dt, "race", false)
+	stage.draw(_replay_race, alpha, dt, "race")
 	sound_fx.update(_replay_race, dt)
 
 

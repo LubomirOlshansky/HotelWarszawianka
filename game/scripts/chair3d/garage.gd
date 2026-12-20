@@ -8,7 +8,6 @@ extends Control
 ## `test_drive(id, chair, kit)`, `sheet_closed()`.
 
 const Words := preload("res://scripts/chair3d/words.gd")
-const ScreenPoints := preload("res://scripts/screen_points.gd")
 const Lang := preload("res://scripts/lang.gd")
 const PATH := "res://data/chair3d_garage.json"
 const INK := Color("#07392f")
@@ -155,14 +154,11 @@ func equip() -> void:
 
 
 func _draw() -> void:
-	var safe: Rect2 = ScreenPoints.measure(size)["safe"]
-	_k = minf(safe.size.y / REF_H, safe.size.x / 330.0)
+	_k = size.y / REF_H
 	_hits.clear()
-	if _k <= 0.0:
-		return
 	var k := _k
 	var d := data()
-	var file := Rect2(safe.position + Vector2(14, 10) * k, Vector2(300, 318) * k)
+	var file := Rect2(14 * k, 10 * k, 300 * k, 318 * k)
 	draw_rect(Rect2(file.position + Vector2(4, 5) * k, file.size), Color(0, 0, 0, .18))
 	draw_rect(file, PAPER)
 	draw_rect(Rect2(file.position, Vector2(file.size.x, 4 * k)), DEEP)
