@@ -10,6 +10,7 @@ extends SceneTree
 ## With --shots=DIR (and a window) it saves a picture of every stage instead of hurrying.
 
 const Match := preload("res://scripts/padel3d/match3d.gd")
+const Lang := preload("res://scripts/lang.gd")
 
 var _m: Match
 var _bad := 0
@@ -137,6 +138,7 @@ func _go() -> void:
 	_want(_left == 1, "back to the city was sent %d times" % _left)
 	_m.queue_free()
 	await _wait(0.3)
+	await _score_feedback()
 	await _lesson()
 	_want(AudioServer.bus_count == buses, "audio buses were left behind")
 	print("padel3d flow: ", "OK" if _bad == 0 else "%d FAILED" % _bad)
@@ -274,6 +276,56 @@ func _shot(name: String) -> void:
 	await process_frame
 	RenderingServer.force_draw(false)
 	root.get_texture().get_image().save_png(_shots.path_join(name + ".png"))
+
+
+## Deliver simulator events to the match and check the live score and queued umpire audio.
+func _score_feedback() -> void:
+	var language: String = Lang.code
+	for row: Array in [["en", "Golden point"], ["pl", "Złoty punkt"]]:
+		Lang.code = row[0]
+		_m = Match.new()
+		root.add_child(_m)
+		_m.enter({"mode": &"story", "story": true, "stay_on": true,
+			"settings": {"lesson": true, "intro": false}})
+		_m.sim.score.points = Vector2i(3, 2)
+		_score_point(1)
+		_m.sound.step(2.0)
+		_want(_m._hud._card_title == row[1], "story at 40–40 did not show %s" % row[1])
+		_want(not _m.sound.heard.has("say_deuce"), "story at 40–40 announced deuce in %s" % row[0])
+		_score_point(0)
+		_want(_m.sim.score.games == Vector2i(1, 0), "the golden point did not decide the game")
+		_m.queue_free()
+		await _wait(0.2)
+	Lang.code = language
+
+	_m = Match.new()
+	root.add_child(_m)
+	_m.enter({"mode": &"full", "stay_on": true, "settings": {"intro": false}})
+	_m.sim.resume(Vector2i(5, 0), Vector2i.ZERO, 5, -1)
+	_m.sim.score.points = Vector2i(3, 0)
+	_score_point(0)
+	_want(_m._hud.get("_sets") == Vector2i(1, 0) and _m._hud._games_us == 0,
+		"full scoreboard did not show the set won as games returned to 0–0")
+	_m.queue_free()
+	await _wait(0.2)
+
+	_m = Match.new()
+	root.add_child(_m)
+	_m.enter({"settings": {"intro": false}, "stay_on": true,
+		"resume": {"mode": &"full", "games": [2, 2], "sets": [1, 0]}})
+	_m.toggle_pause()
+	_m.toggle_pause()
+	_want(_m._hud.get("_sets") == Vector2i(1, 0) and _m._hud._games_us == 2 and _m._hud._games_them == 2,
+		"resumed full scoreboard did not show sets 1–0 and games 2–2")
+	_m.queue_free()
+	await _wait(0.2)
+
+
+func _score_point(team: int) -> void:
+	_m.sim._events.clear()
+	_m.sim._point(team, &"Double bounce", Vector3.ZERO)
+	for event: Dictionary in _m.sim._events:
+		_m._on_event(event)
 
 
 func _lesson() -> void:
