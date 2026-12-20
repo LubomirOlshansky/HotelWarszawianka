@@ -2,7 +2,7 @@ extends "res://scripts/place.gd"
 ## The fronts study (living-city phase 2, F 2026-12-11): the generic fronts of front_kit.gd on real
 ## Marszałkowska walls in five situations (a row of plain shops, a corner, a café terrace, MDM's
 ## arcade, a spot with no room), so F sees how they sit in the buildings before any is placed in
-## the city. Built only with `--front-study[=v0|v1|v2|v3|cards|biedronix]` (v2 stands each front on the drawn wall, its "drawn" row from tools/front_walls.gd) (places.gd skips the row otherwise); one poured mesh,
+## the city. Built only with `--front-study[=v0|v1|v2|v3|cards]` (v2 stands each front on the drawn wall, its "drawn" row from tools/front_walls.gd) (places.gd skips the row otherwise); one poured mesh,
 ## nothing solid. The spots are game/data/front_study.json (from tools/front_slots.py).
 
 const FrontKit := preload("res://scripts/front_kit.gd")

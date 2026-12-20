@@ -1,6 +1,6 @@
 ---
 name: chain-fronts
-description: Puts every store of one parody shop chain (BIEDRONIX, FROGS, MIDL, ROSOMAK, HEJ BEJBE...) into its real buildings: a photo card per store, the host's drawn wall and glass, a big readable sign, standalone stores built whole, day and night sheets, checks. Use when asked to place, fix or restyle a chain's stores, or to do "the next chain" after the Biedronka pilot.
+description: "Puts every store of one parody shop chain (BIEDRONIX, FROGS, MIDL, ROSOMAK, HEJ BEJBE...) into its real buildings: a photo card per store, the host's drawn wall and glass, a big readable sign, standalone stores built whole, day and night sheets, checks. Use when asked to place, fix or restyle a chain's stores, or to do 'the next chain' after the Biedronka pilot."
 ---
 
 # Chain fronts

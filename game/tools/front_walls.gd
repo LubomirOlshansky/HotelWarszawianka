@@ -89,7 +89,9 @@ func _collect(n: Node, parent: Transform3D) -> void:
 	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
 		var m := (n as MeshInstance3D).mesh
 		var mat: Material = (n as MeshInstance3D).material_override
-		if mat != null and str(mat).contains("ground.res"):
+		if String(n.name).begins_with("ChainFronts") or (mat != null and mat.resource_path.get_file() == "chain_front.res"):
+			pass   # the chain stores' own fronts (map_builder `_build_chain_fronts`): measure the host, never them
+		elif mat != null and str(mat).contains("ground.res"):
 			_add_ground(m, xf)
 		else:
 			_srcs.append("%s %s" % [n.name, (mat.resource_path.get_file() if mat != null else "surf:" + (str(m.surface_get_material(0).resource_path.get_file()) if m.surface_get_material(0) != null else "none"))])

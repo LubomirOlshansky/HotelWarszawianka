@@ -25,6 +25,7 @@ extends RefCounted
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
+const ChainCatalogue := preload("res://scripts/chain_catalogue.gd")
 
 const FIXED := Models.FIXED
 const LIT_WINDOW := Models.LIT_WINDOW
@@ -329,11 +330,10 @@ static func _terrace(st: SurfaceTool, xf: Transform3D, w: float, depth: float, f
 ## entrance canopy, the sign band along the parapet, and, when `parking` m lie between the wall and
 ## the road, a row of painted bays and a trolley shelter. `foil`: a colour band of window foil.
 static func add_chain_front(st: SurfaceTool, xf: Transform3D, chain: String, w: float, fit: Dictionary) -> Array[String]:
-	var Cat := load("res://scripts/chain_catalogue.gd")
-	var word: String = Cat.sign(chain)
-	var col: Color = Cat.fascia(chain)
+	var word: String = ChainCatalogue.sign(chain)
+	var col: Color = ChainCatalogue.fascia(chain)
 	col.a = 1.0
-	var ink: Color = Cat.tube(chain)
+	var ink: Color = ChainCatalogue.tube(chain)
 	var frame := Color("#2b2d31")
 	var glass := Color("#e4ecef")
 	var built: Array[String] = []
@@ -418,46 +418,17 @@ static func add_chain_front(st: SurfaceTool, xf: Transform3D, chain: String, w: 
 ## A lit sign box centred at c (frame of xf), w wide and h high, with the word as big as fits and,
 ## when `mark`, the chain's badge at its left end: a round plate taller than the box (it stands out
 ## above and below it, F 2026-12-13: the logo must stand out and stick in the memory) with the bug.
-## FRONT_SCHEME (study only, env var) tries the colour schemes: purple (default), yellow, white.
 static func _sign_box(st: SurfaceTool, xf: Transform3D, c: Vector3, w: float, h: float, col: Color, ink: Color,
 		word: String, mark: bool) -> void:
-	var scheme := OS.get_environment("FRONT_SCHEME")
+	# the catalogue's own colours (BIEDRONIX: yellow box, red word, F 2026-12-13) on a white badge
 	var face := col
-	var letters := ink
-	var badge := Color("#ffffff")
+	var letters := ink.lightened(0.15)   # a red word glows weakly at night: a lighter red holds up
+	var badge := Color("#f7f5f0")
 	var bug_body := ink
-	var bug_dots := col
-	match scheme:
-		"yellow":
-			face = ink
-			letters = col
-			badge = col
-			bug_body = ink
-		"real":
-			# F 2026-12-13: "in reality it is a red logo and a yellow sign": yellow box, red word, a red
-			# bug on a white badge (our own pixel bug and name, so not the real mark)
-			face = Color("#ffd21f")
-			letters = Color("#d21f26")
-			badge = Color("#f7f5f0")
-			bug_body = Color("#d21f26")
-			bug_dots = Color("#2a2330")
-		"white":
-			face = Color("#f4f2ee")
-			letters = col
-			badge = col
-			bug_body = ink
-		_:
-			# the catalogue's own colours (BIEDRONIX: yellow box, red word, F 2026-12-13) on a white badge
-			face = col
-			letters = ink.lightened(0.15)   # a red word glows weakly at night: a lighter red holds up
-			badge = Color("#f7f5f0")
-			bug_body = ink
-			bug_dots = Color("#2a2330")
+	var bug_dots := Color("#2a2330")
 	_b(st, xf, c + Vector3(0, 0, 0.12), Vector3(w, h, 0.24), col.darkened(0.55))
 	# the face keeps its colour at night (a lit face washes to white in the night grade), the letters and the mark glow
 	_b(st, xf, c + Vector3(0, 0, 0.245), Vector3(w - 0.12, h - 0.12, 0.02), face)
-	if scheme == "white":
-		_b(st, xf, c + Vector3(0, -h * 0.5 + 0.1, 0.25), Vector3(w - 0.12, 0.14, 0.02), col)
 	var bd := h * 1.45 if mark else 0.0
 	var room := w - 0.6 - bd
 	var px := minf(h * 0.72 / 7.0, room / float(PixelFont.width(word)))

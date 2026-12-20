@@ -7,7 +7,11 @@
   "2548265062": {
    "real": "built-in, older style: big logo over a yellow band, posters in the glass; the data said standalone, the photo shows it built into the block",
    "fit": {
-    "pavilion": false
+    "pavilion": false,
+    "face": [
+     0.307,
+     0.952
+    ]
    }
   },
   "3561370585": {
@@ -17,7 +21,13 @@
    }
   },
   "9922747957": {
-   "real": "built-in, new style: white lettering on a dark band over a black-framed glass front"
+   "real": "built-in, new style: white lettering on a dark band over a black-framed glass front",
+   "fit": {
+    "face": [
+     0.214,
+     0.977
+    ]
+   }
   },
   "8422188661": {
    "real": "built-in at the foot of a tower block: small sign over the door"
@@ -34,7 +44,11 @@
   "302722319": {
    "real": "an office block with an arcade on Al. Jerozolimskie: the store is inside the arcade, the sign goes on the arcade's outer face",
    "fit": {
-    "pavilion": false
+    "pavilion": false,
+    "face": [
+     0.327,
+     0.945
+    ]
    }
   },
   "1282482320": {
