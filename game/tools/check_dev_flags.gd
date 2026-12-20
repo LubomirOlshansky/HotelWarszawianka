@@ -34,6 +34,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_dev_flags.gd
 
 const DevFlags := preload("res://scripts/dev_flags.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
 const DEV := "res://scripts/dev_flags.gd"
 const MAIN := "res://scripts/main.gd"
@@ -142,7 +143,8 @@ func _emergency_fleet() -> void:
 	game.free()
 
 
-class FleetLevelMap extends Node3D:
+## fakes.gd's flat map raised to the fleet deck (8 m), with a lower road under it.
+class FleetLevelMap extends Fakes.FlatMap:
 	func ground_height(_x: float, _z: float) -> float:
 		return 8.0
 
