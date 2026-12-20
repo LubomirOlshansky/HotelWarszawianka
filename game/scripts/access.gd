@@ -56,6 +56,20 @@ static func apply(s: RefCounted) -> void:
 	auto_pour = s.auto_pour
 	arrow = clampi(int(s.arrow), ARROW_ROUTE, ARROW_OFF)
 	nav_hints = clampi(int(s.nav_hints), Hints.QUIET, Hints.CLEAR) as Hints
+	push_lights()
+
+
+## The emergency roof lenses are drawn by actor.gdshader (the SIREN branch), which cannot read the
+## statics here: hand it `calm` and `color_safe` as the shader global `access_lights` (x calm: the
+## lenses burn steady and softer, like police.gd's ground halos; y color_safe: the red lens burns
+## warm white). Call again after anything else changes the two (main.gd's --color-safe flag).
+static func push_lights() -> void:
+	lights_pushed = Vector2(1.0 if calm else 0.0, 1.0 if color_safe else 0.0)
+	RenderingServer.global_shader_parameter_set("access_lights", lights_pushed)
+
+
+## What push_lights last handed the shaders (the headless test server can't read a global back).
+static var lights_pushed := Vector2.ZERO
 
 
 ## The game's success green (missions DROPOFF_COLOUR, rivals WIN_COLOUR, the 1ST badge) and fail
