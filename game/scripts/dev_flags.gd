@@ -34,6 +34,7 @@ const STREET_SAMPLE_FLAGS := ["--game-clock", "--date=20261211", "--barriers=202
 		"--elka=0.025", "--soft", "--collide=mid"]
 
 var street_report := false
+var traffic_census := false
 var street_report_file := ""
 var street_route := ""
 var street_seed := -1
@@ -646,7 +647,7 @@ static func _is_wednesday(ymd: int) -> bool:
 ## as a release build always does (its list is empty, release.gd). `check_dev_flags` checks this
 ## list against every harness call's tests in main.gd.
 func wants_harness() -> bool:
-	return opening_drive or street_report or place_pass != "" or bench or probe or cam_log or lineup or teleport_test or quest_quit_flag >= 0.0 \
+	return opening_drive or street_report or place_pass != "" or traffic_census or bench or probe or cam_log or lineup or teleport_test or quest_quit_flag >= 0.0 \
 			or contacts_to != "" or tram_watch >= 0 or _water_test_at != Vector2.INF \
 			or not clicks.is_empty() or not drags.is_empty() or not stops.is_empty() or not _spots.is_empty() \
 			or _pass_kind != "" or m._soak_minutes > 0.0 or not m.shots.is_empty() or m.cam_test != "" \
@@ -663,7 +664,9 @@ func parse_with(args: PackedStringArray) -> void:
 		expanded.append("--street-report")
 	expanded.append_array(args)
 	for arg in expanded:
-		if arg == "--street-report" or arg.begins_with("--street-report="):
+		if arg == "--traffic-census":
+			traffic_census = true
+		elif arg == "--street-report" or arg.begins_with("--street-report="):
 			street_report = true
 			if arg.begins_with("--street-report="):
 				street_report_file = arg.trim_prefix("--street-report=")

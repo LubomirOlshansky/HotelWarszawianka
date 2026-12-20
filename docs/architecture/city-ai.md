@@ -49,6 +49,7 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
 | Street measurement | Owner and interface |
 | --- | --- |
 | `street_exposure.gd` | Debug registry owned by `dev_harness.gd`. Crash scenes, road life, city life, pedestrians, crowds, packs and police report their own lifecycle transitions. The report polls physical actions at up to 5 Hz against the HUD-inset camera view and road level. Dialogue exposure follows the bubble owner’s displayed layout. A0 uses the same registry for the [destination census](../design/place-census.md). See [the street plan](../design/chases-and-living-street.md). |
+| `traffic_census.gd` | [T0 minute census](#t0-census) owned by `dev_harness.gd`. Samples the traffic view at 2 Hz and records lane commits and horn requests from their owners. |
 
 ## 2. Traffic (`traffic.gd`, `lane_graph.gd`)
 
@@ -74,6 +75,40 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
   every node, then every car just takes the cheapest next edge. `snap(p, reach, heading,
   ground_only=...)` puts a point on a lane; pass `ground_only` for anything on the street level
   (tunnels and decks share x/z with the street).
+
+## 2a. The seam inside traffic.gd
+
+Line numbers refer to `traffic.gd` at `82652f0753da`. One `Driver` (571) can change modes during its
+lifetime. `racing_mode` (3316) requires `race_accel > 0` plus a `route` or `crazy > 0`. A racing line
+also requires a plan, route and grip on a non-ghost driver (`lined`, 5583). Buses with
+stop orders and other route-only drivers can use the IDM too. The snow-specific `_town_car` filter
+(2650) excludes buses, police and capped cars; S5a needs a separate eligibility decision for buses.
+
+| Path | Functions and Driver state |
+| --- | --- |
+| **Town lane cursor** | `_try_spawn` (1557) and `_start` (1783) establish per-car `speed_factor`, `accel_factor`, `dress` and transient state. `_drive` (3337, lane lead at 3524; IDM at 3727) follows `_lane_cars`. `_choose_way` (2662, weighted wander at 2777) picks a legal continuation and uses turn arrows as weights. `_change_lane` (4908) selects a neighbour and commits it immediately. The standing-player and parked-lead branches (3675–3694) use `blocked`. For the player, `blocked_by_player` goes through `main.gd` to the horn and dialogue. `_give_way_to_sirens` (2310) sets `yield_t`, and `_change_lane_to` (2324) can send a car to the kerb lane. `still` (621) tracks a standing wanderer for gridlock recovery. Bus stop state `halt_*` / `halting` (858–864) belongs to the bus path. |
+| **Line and race** | `race_to`, `reroute` and `stop_racing` (1992–2059) set the objective and own `finish_zone`, `plan`, `plan_edge`, `end_from` and `way*`. `_line_sync`, `_line_build` (5679, 5751) own `line*`. Racer pull and grip use `race_*` (684–756). `_cut_to`, `_hop_look` and `_cut_look` (2884, 2919, 3012) own `cuts`, `on_cut`, `cut_*`, `no_cut`, `hop_go` and refusal state. `_race_overtake` (4155), `_pass_plan` / `_pass_start` / `_pass_drive` (4723, 4804, 4829) own `pass_*`, `lane_hold`, `off_v`, `shoulder*`, `swerve*` and race blockage state. `_turn_back` and `_drive_back` (4976, 5333) own `back*`. Police supplies `chase`, `v_cap`, `keep_gap` and `goal` (849–852), read by `_drive` and `_choose_way`. Legacy route-only `_overtake` (4048) also calls `_change_lane`. |
+| **Shared cursor and world state** | Both read and change `edge`, `lane`, `s`, `ls`, `seg`, `off`, `off_target`, `reg` / `next_reg`, `next_edge` / `next_lane`, `in_conn`, `cu`, `conn*`, `v_turn` and `v` (587–611). `_enter_edge`, `_register`, `_choose_next` (2537, 2638, 2655) own lane membership and curve handoff. Both use `speed_factor`, `still`, `yield_t`, `held`, `stun`, `squeeze`, `cross_gap` / `cross_v`, `cross_wait` / `cross_ignore` and `tram_gap`, and write `accel_now` (3774). Scripted IDM routes also use `route`, `finish` and `arrived` (e.g. `send_to_stop`, 6068). `on_player_bump` / `_shove` (1368, 1392) feed shared `daze`, `slide`, `v` and lateral recovery (3698–3721). `_place` / `_write` (5540, 5883) turn shared `pos`, `yaw`, `clip` and visibility into the actor pose. |
+
+New town manners live in **`game/scripts/traffic_manners.gd`** when S5 lands. Use static functions
+or a RefCounted helper owned by `traffic.gd`, with no new Node. `traffic.gd` gains hook calls and
+`Driver` fields. Run the new decisions only on screen, within about 60 m of the player and on the
+same road level. Keep them inside the archive's [Performance budgets](../archive/DEVELOPMENT-full.md#performance-budgets)
+(all scripts ≤1.3 ms/frame at High on the Mac spawn, 60 fps with ≥55 fps 1% low on the iPhone).
+The [street sprint](../design/chases-and-living-street.md#6-phone-budget) shares +0.25 ms mean and
++0.75 ms p95 script time per frame on iPhone 11. S5 lights add zero draws.
+
+| Phase | Hook and ownership |
+| --- | --- |
+| S5a temperament | Reset the two-bit temperament and episode state on the `_start` lifecycle, then roll once on actual spawn after kind and Elka dressing are known (`_try_spawn` 1663–1693 and explicit town spawns). Preserve temperament through repositioning. Scale the `speed_factor` spread feeding `_drive` (3387), IDM headway (3735), and one obstruction's horn, wait and repeat times (3675–3694), using the [section 3.3 table](../design/chases-and-living-street.md#33-traffic-manners-cars-that-react-like-drivers-f-2026-12-12). Taxis and vans lean impatient, Elka nervous and buses patient. Reset waits when the obstruction clears or changes. |
+| S5b predictive brake | Preserve physical lead identity and bumper gap at the lane look (3524–3570). Add same-level cut-in candidates from a swept corridor, including the player look (3609–3647). Compute TTC as bumper gap divided by positive closing speed for candidates on that corridor, before red, stop and tram gaps can hide the physical cause. Cap requested acceleration before integration (3745–3751), at −5 m/s² for TTC 1.2–2 s and −8 below 1.2 s. Derive brake lamp and 2–3° nose dip from the resulting brake state near `accel_now`; `_write` supplies the visual basis and the brake bit in custom alpha. Keep the lane cursor and body pose independent of the dip. |
+| S5c adjacent pass and indicator | At the blockage/lead decision (3667–3697), request a lane change if a town lead is slower than the driver's uncapped desired pace by `X` (initial tuning proposal 2 m/s). Store target lane, lead generation and reservation in the manoeuvre state. Set a `Driver.indicator` left/right state `N` seconds before `_change_lane` commits (initial proposal 1 s), recheck swept clearance and reservation at commit, and clear on completion or cancellation. Count an overtake when the tail clears the tracked lead. Send the indicator bits through `_write` slot `b + 15` to `actor.gdshader`, using the existing family mesh and emissive parts. Keep the current shape and siren/dress/hazard encoding decodable. |
+| S5d oncoming pass, back-up and flash | Extend the same blocked/closing-vehicle hook and town reservation with an oncoming sweep, at least 15 m from a junction, and one back-up up to 4 m at 1–1.5 m/s. A wrong-way approach can brake, flash and edge kerbward. A tailgated car can move aside or flash at night. Send the flash bit through the same custom alpha and emissive shader path. Town manoeuvres own their own clearance rules. Racer `_pass_plan`, `_oncoming_clear` and `_drive_back` stay with the race path. |
+
+The seam crosses two immediate committers and one shared acceleration accumulator. S5 needs to
+agree whether siren yields get advance signalling, where a pending reservation is released on
+`_enter_edge`, `_release`, `teleport` or mode changes, and how to extend custom alpha while the
+same transform buffer also feeds the night headlight pools (`_write`, 5937–5939).
 
 ## 3. Racers (`rivals.gd`, design in docs/design/race-ai.md, tuning in docs/design/race-ai-tuning.md)
 
@@ -249,17 +284,26 @@ traffic Driver because the campus paths are not in the lane graph.
    `check_city_life`, `check_kukuryznik`, `check_buses`, `check_trains`, `check_crash_scenes`, `check_race_bench`,
    `check_race_planner`, `check_race_line`).
 
-## 8. The town: planned, not built
+## 8. The town
 
-Town traffic, walkers, trams and buses have no plan of their own yet; the racers' rebuild is
-complete. A first outline is in docs/design/tech-plans-review-2.md section 7 (2026-11-15): T0 a
-town census (a number for "alive"), T1 lane links from `turn:lanes` (RT-2, parked by F), T2 the
-seam between the rail car and the line car in `traffic.gd` written into this page, T3 walkers
-that answer the car, T4 one population budget (TD-7), T5 trams and buses on a timetable. T0 and
-T2 need no answer from F. No new behaviour goes into `traffic.gd` before T2.
+T2 is done in [section 2a](#2a-the-seam-inside-trafficgd) and T0 is available as the [town census](#t0-census).
+The remaining town outline is in
+[tech plans review 2, section 7](../design/tech-plans-review-2.md): T1 lane links from `turn:lanes`
+(RT-2, parked by F), T3 walkers that answer the car, T4 one population budget (TD-7), and T5 trams
+and buses on a timetable. [Phase 2](../design/chases-and-living-street.md#phase-2-the-street-reacts-about-12-17-d)
+specifies the town manners that follow C1.
 
 Wawa-life (docs/design/wawa-life.md, F 2026-12-05) is how the town feels alive without a city
 director or off-screen agents: each owner of a happening (packs.gd, fans.gd, rave.gd, crowds.gd,
 city_life.gd, event_day.gd) keeps its own hours on the game clock, and `city_now.gd` only asks them
 what is on now, for KEBAB FM's host (step 1). Gatherings, the "what's new" radio, rush hour (after
 T2), closures and road works follow in that page's order.
+
+### T0 census
+
+`--traffic-census` emits JSON rows at each simulated minute and at a partial last window. The
+ordinary car population is distinct pooled generations in the same-level traffic view. Its speed
+percentiles include stopped cars; lane-change rates use car-minutes from the 2 Hz samples. The
+baseline in `docs/changes/2026-12-20-traffic-seam-census.md` uses the existing Marszałkowska, Hoża
+and Powiśle routes (`tools/street_sample.sh --traffic-census`). The runtime diagnostic uses
+`--headless --runtime` on the same runner and reads the JSON sector split.

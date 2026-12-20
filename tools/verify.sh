@@ -1903,6 +1903,9 @@ for s in $want; do
 		# F (2026-12-11, the Bella Wiślana deck "hangs straight down into the water"): the waterfront
 		# railings stand on a quay's flat top, not half way down the grid's slope (SUNKEN `raise`).
 		quaywalls) check quaywalls '^check_quay_walls:' --script res://tools/check_quay_walls.gd ;;
+		# F (2026-12-20, Kino Muranów "the cinema doors are buried"): a site's own floors put the ground at its
+		# doors' sill with no mound or step at their edges, and the site alone builds the flights it claims.
+		siteground) check siteground '^check_site_ground:' --script res://tools/check_site_ground.gd ;;
 		lanedrive) check lanedrive '^check_lane_drive:' --fixed-fps 60 --quit-after 200000 --script res://tools/check_lane_drive.gd -- --nosave ;;
 		lanedrive-grounded) check lanedrive-grounded '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd -- --handling=grounded ;;
 		stuckspots) check stuckspots '^check_stuck_spots:' --fixed-fps 60 --script res://tools/check_stuck_spots.gd ;;
