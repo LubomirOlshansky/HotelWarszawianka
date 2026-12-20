@@ -1812,7 +1812,8 @@ func _offer_slot() -> void:
 	_run(a, a.card_life + 1.0)
 	_expect(d.inbox().size() == 1, "inbox: rang out again, back in it once")
 	clock[0] += OfferSlot.INBOX_LIFE + 1.0
-	_expect(d.inbox().is_empty() and not d.take_from_inbox("friend"), "inbox: gone after INBOX_LIFE")
+	_expect(d.callback_from_inbox("friend") == Activities.Callback.EXPIRED and d.inbox().is_empty(),
+			"inbox: the expired callback is distinct from a temporarily blocked one")
 	_expect(counts.back() == 0, "inbox: the badge hears it go when it expires: %s" % [counts])
 	_expect(FileAccess.get_file_as_string("res://scripts/main.gd").contains("activities.inbox()  # an expired missed call"),
 			"inbox: main.gd no longer reads the inbox on its 4 Hz tick (an expired call's badge stays up)")
@@ -1855,6 +1856,28 @@ func _offer_slot() -> void:
 	_expect(d.take_from_inbox("story") and c.phase == Activity.Phase.RING and c.kind == "padel" and d.inbox().is_empty(),
 			"inbox: called back for the chapter it rang for (kind %s)" % c.kind)
 	hud.press(1)
+	# The activity clears its selection on timeout. A callback uses the missed invitation.
+	var crawl := preload("res://scripts/bar_crawl.gd").new()
+	crawl.hud = hud
+	crawl.groups = [{"id": "ola", "name": ["Ola", "Ola"]}, {"id": "michal", "name": ["Michał", "Michał"]}]
+	crawl.routes = [{"id": "west"}, {"id": "east"}]
+	d.add(crawl)
+	crawl.force_group = "ola"
+	crawl.force_route = "west"
+	crawl.ring()
+	_run(crawl, crawl.card_life + 1.0)
+	crawl.force_group = "michal"
+	crawl.force_route = "east"
+	free_world[0] = false
+	d.world_free = func() -> bool: return free_world[0]
+	_expect(d.callback_from_inbox("crawl") == Activities.Callback.BLOCKED and d.inbox().size() == 1,
+			"PH-08: a blocked callback keeps its live inbox entry")
+	free_world[0] = true
+	_expect(crawl.idle() and d.take_from_inbox("crawl"), "B04: a missed crawl can be called back")
+	_expect(crawl.group == 0 and crawl.route == 0 and crawl._call_card().who == "Ola|Ola",
+			"B04: callback keeps the original group and route when the next call would pick differently")
+	hud.press(1)
+
 	# Łuber joins before the story caller. Its roadside offer can give way to a quest call.
 	var buttons := PackedStringArray(Activity.OFFER_BUTTONS)
 	hud.show_side_card("ŁUBER", "Ride request", buttons, Color.WHITE)
@@ -1889,7 +1912,7 @@ func _offer_slot() -> void:
 	_expect(d.targeted() == b, "arrow: the run that is on leads, not the first activity with a target")
 	b.finish()
 	a.clear_target()
-	for n: Node in [a, b, c, r, ride]:
+	for n: Node in [a, b, c, r, ride, crawl]:
 		n.free()
 
 
