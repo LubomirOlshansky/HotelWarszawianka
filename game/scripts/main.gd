@@ -4434,6 +4434,9 @@ func _build_police(data: Dictionary, world: Node3D) -> void:
 			"level_now": func() -> int: return traffic_level,
 			"project": func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink)}
 	add_child(police)
+	police.chase_started.connect(func() -> void:
+		if activities != null:
+			activities.chase_started())
 	police.setup(nodes, data, world)
 	await LoadYield.tick("police.setup")
 
