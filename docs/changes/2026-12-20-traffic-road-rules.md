@@ -2,7 +2,7 @@
 
 ## Backlog
 
-- Found: the shipped map graph drops its directional bus-lane indices after painting, so nothing could tell a bus lane from an ordinary one. The bake now keeps them as a bit mask (a Mac raw re-bake is owed).
+- found: the shipped map graph drops its directional bus-lane indices after painting, so nothing could tell a bus lane from an ordinary one. The bake now keeps them as a bit mask (a Mac raw re-bake is owed).
 
 ## Roadmap
 

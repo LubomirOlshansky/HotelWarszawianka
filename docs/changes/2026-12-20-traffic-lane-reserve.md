@@ -2,9 +2,7 @@
 
 ## Backlog
 
-- Changing lanes called `_choose_next`, which ran `_choose_way` again and could pick a different road or roll red-light permission again. Lane changes now rebuild the connector for the road the driver already chose.
-- Two cars aiming for the same gap now agree on one owner before either moves. The old lane still sees the tail after the car's centre crosses into the next lane.
-- A civilian reservation uses the driver’s pace and pull to bound its sweep before a stop line, so a driver can use a gap it can clear before the line.
+- fixed: a lane change called `_choose_next`, which ran `_choose_way` again and could pick a different road or roll red-light permission again; lane changes now rebuild the connector for the road the driver already chose
 
 ## Roadmap
 
@@ -15,6 +13,9 @@
 - ADR-0047
 
 ## Evidence
+
+- Two cars aiming for the same gap now agree on one owner before either moves. The old lane still sees the tail after the car's centre crosses into the next lane.
+- A civilian reservation uses the driver’s pace and pull to bound its sweep before a stop line, so a driver can use a gap it can clear before the line.
 
 Traffic Manners resolves civilian requests from one snapshot. A committed move keeps its claim. New requests use reason, waiting time and driver generation to break ties. The road graph checks the destination lane, turn arrows and protected intervals across the full sweep. Traffic amortizes cold rule-table builds over nearby frames. A standing blockage can use a short signal while the car is still rolling. A siren yield can start signalling and moving together.
 
