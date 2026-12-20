@@ -431,6 +431,11 @@ func shown_ids() -> PackedInt32Array:
 	return _shown.ids if _shown != null else PackedInt32Array()
 
 
+## The current estimate for observers such as Packs. Callers only read its polyline and progress.
+func shown_track() -> RouteTrack:
+	return _shown
+
+
 ## The next manoeuvre on the shown route, independent of hint visibility. Distance is measured
 ## along the road and stays at zero from entry to exit for a roundabout. The entrance is on
 ## the outgoing road at lane height (INF when unknown). Empty when there is no manoeuvre.

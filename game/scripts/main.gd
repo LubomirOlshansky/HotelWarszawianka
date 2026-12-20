@@ -57,6 +57,7 @@ const Hud := preload("res://scripts/hud.gd")
 const Missions := preload("res://scripts/missions.gd")
 const Skids := preload("res://scripts/skids.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Trams := preload("res://scripts/trams.gd")
 const Trains := preload("res://scripts/trains.gd")
@@ -526,6 +527,7 @@ var _city_was_visible := true
 ## Packs (packs.gd): running clubs, cycling packs, coffee raves; flags --packs=0 (none), --packs-now
 ## (every club and rave on whatever the clock, the packs near the car timed to pass it), --packs-log.
 var packs: Packs
+var target_route: TargetRoute
 ## City-life satire #1 (loud_cars.gd): the car meet at Browary and the loud supercars in traffic.
 ## --loud=N: at most N loud cars at once (default 3; 0: none, and no meet); --loud-log prints
 ## their revs and lines.
@@ -2546,7 +2548,8 @@ func _end_phone_bench(done: bool) -> void:
 func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
 	# Install deliveries first for the addresses. Join rides first for the director's input order.
 	jobs = _install(Jobs.new(), self) as Jobs
-	add_child(preload("res://scripts/target_route.gd").new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink), cam))
+	target_route = TargetRoute.new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink), cam)
+	add_child(target_route)
 	rides = _install(Rides.new(), self) as Rides
 	jobs.pickup_failed.connect(_on_quest_picked.bind({}))
 	jobs.chosen_pin = phone.current_pin
@@ -2760,6 +2763,12 @@ func _build_packs(data: Dictionary, world: Node3D) -> void:
 		packs.force_near = Vector2(car.global_position.x, car.global_position.z)
 	packs.clock = tod.local_clock
 	packs.focus = func() -> Vector3: return cam_focus
+	packs.roads = graph
+	packs.camera = cam
+	packs.heading = func() -> Vector2: return Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
+	packs.driving = func() -> bool: return not flying and Vector2(car.vel.x, car.vel.z).length_squared() > (3.0 / 3.6) ** 2
+	if target_route != null:
+		packs.navigation = target_route.shown_track
 	packs.vehicle = func() -> Array:
 		if flying:
 			return [heli.global_position, heli.speed() * 3.6, true]

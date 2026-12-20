@@ -39,7 +39,7 @@ pedestrians.gd  walkers on footways in one MultiMesh, plus fixed "slots" other s
      │                   the Kukuryźnik e-scooter riders (docs/design/kukuryznik.md)
      │   ├─ boulevard_life.gd  the Vistula steps' life: police/Straż patrol with a dog, walkers, queues, scooters (closed-form poses)
      │   └─ kladka_life.gd     the footbridge's walkers, cyclists, scooters (closed-form poses on the bridge's line)
-     ├─ packs.gd         running clubs and coffee crowds
+     ├─ packs.gd         running clubs, cycling packs and coffee raves
      ├─ fans.gd          football fans on match evenings
      └─ wellness.gd      sound healing, yoga and other park circles
 plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMeshes, sleeps beyond 190 m, same flush rule as eggs.gd); also the Christmas tree's light-up ramp (shader global tree_light)
@@ -48,7 +48,7 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
 
 | Street measurement | Owner and interface |
 | --- | --- |
-| `street_exposure.gd` | Debug registry owned by `dev_harness.gd`. Crash scenes, road life, city life, pedestrians, crowds, packs and police report their own lifecycle transitions. The report polls physical actions at up to 5 Hz against the HUD-inset camera view and road level. Dialogue exposure follows the bubble owner’s displayed layout. See [the street plan](../design/chases-and-living-street.md). |
+| `street_exposure.gd` | Debug registry owned by `dev_harness.gd`. Crash scenes, road life, city life, pedestrians, crowds, packs and police report their own lifecycle transitions. The report polls physical actions at up to 5 Hz against the HUD-inset camera view and road level. A club action needs three runners or two cyclists visible together. Dialogue exposure follows the bubble owner’s displayed layout. See [the street plan](../design/chases-and-living-street.md). |
 | `traffic_census.gd` | [T0 minute census](#t0-census) owned by `dev_harness.gd`. Samples the traffic view at 2 Hz and records lane commits and horn requests from their owners. |
 
 ## 2. Traffic (`traffic.gd`, `lane_graph.gd`)
@@ -242,6 +242,13 @@ traffic Driver because the campus paths are not in the lane graph.
   `set_scene` (crash scenes). The slot ranges are agreed by hand today (tech-debt TD-6).
 - **Crowds, packs, fans, wellness** draw still or looping figures in the same person mesh and
   material. They switch on by the game clock and place (`hours`, weekdays).
+- **Running clubs and cycling packs** (`packs.gd`, E1a) keep preparation, lunch and evening hours
+  in their club specs. The route worker indexes continuous footway and cycle-path spans once.
+  The owner reads the navigation track or estimates the road ahead from the car's heading, then
+  may phase an unseen group into a roadside warm-up, coach check or narrowing cycle formation.
+  The camera, moving-time and distance locks limit reappearances. All three performances use
+  the existing runner and cyclist MultiMeshes. `tools/street_sample.sh --clubs` reports readable
+  occurrences on the five-minute street rigs.
 - Traffic owns `walker_index.gd` for the live shortcut check. Pavement walkers, active crowds
   and city-life dog walkers and runners publish their positions on their existing updates.
   Reusable eight-metre buckets and sweep storage hold one second of predicted movement. Owners

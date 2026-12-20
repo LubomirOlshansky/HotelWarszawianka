@@ -40,6 +40,15 @@ const STREET_ROUTES := {
 	"powisle": [Vector2(37, -1119), Vector2(595, -432), 138.0, 141.0, 24.0],
 }
 const STREET_MOVING_SECONDS := 120.0
+const CLUB_MOVING_SECONDS := 300.0
+## Continue each rig across another neighbourhood at the end of its original leg.
+const CLUB_ROUTE_END := {
+	"marszalkowska": [Vector2(-1303, 1087)],
+	"hoza": [Vector2(-1302, -757), Vector2(37, -1119)],
+	"powisle": [Vector2(-1303, 1087)],
+}
+## The five-minute Hoża rig leaves its eastbound leg at the next northbound connection.
+const CLUB_HOZA_TURN := Vector2(-682, 863)
 const STREET_HEADLESS_SIZE := Vector2i(960, 540)
 
 var _street: Exposure
@@ -54,6 +63,9 @@ var _street_people_samples := 0
 var _street_walker_usec := PackedInt32Array()
 var _street_walker_neighbours := PackedFloat32Array()
 var _street_pavements := [Vector3i.ZERO, Vector3i.ZERO]
+var _street_pack_usec := PackedInt32Array()
+var _street_pack_last := 0
+var _street_draws := PackedInt32Array()
 var _traffic_census: TrafficCensus
 
 ## The game (main.gd).
@@ -514,10 +526,17 @@ func _street_frame(dt: float) -> void:
 			m.car.set_physics_process(false)
 			_street_drive(0.0)
 			m._cut_camera()
+		if m.packs != null:
+			_street_pack_last = m.packs.spent_usec
 		_street_config = _street_effective_config()
 		return
 	var v: Vector3 = m.car.vel
 	_street.advance(dt, Vector2(v.x, v.z).length() * 3.6 if not m.flying and not (m.boat_race != null and m.boat_race.boating()) else 0.0)
+	if m.packs != null:
+		var spent: int = m.packs.spent_usec
+		if _street.moving >= 10.0:
+			_street_pack_usec.append(spent - _street_pack_last)
+		_street_pack_last = spent
 	if _street_track != null and _street.moving >= 10.0 and m.walkers != null and m.walkers.last_usec > 0:
 		_street_walker_usec.append(m.walkers.last_usec)
 	if DisplayServer.get_name() == "headless":
@@ -532,15 +551,20 @@ func _street_frame(dt: float) -> void:
 		rect = Rect2(rect.position / shrink, rect.size / shrink).intersection(m.cam.get_viewport().get_visible_rect())
 		if sample:
 			_street.sample(func(at: Vector3) -> bool: return Exposure.projected(at, m.cam, rect, player.y))
+			_street_draws.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 		if _street_people_t + 0.000001 >= 0.5:
 			_street_people_t = 0.0
 			_street_census(player, rect)
 	if _street_track != null:
-		if _street.moving + 0.000001 >= STREET_MOVING_SECONDS:
+		if _street.moving + 0.000001 >= _street_duration():
 			_street_finish()
 			m.get_tree().quit()
 		else:
 			_street_drive(dt)
+
+
+func _street_duration() -> float:
+	return CLUB_MOVING_SECONDS if m.flags.street_clubs else STREET_MOVING_SECONDS
 
 
 func _street_build_route() -> bool:
@@ -550,28 +574,47 @@ func _street_build_route() -> bool:
 		return false
 	var headings := Vector2(deg_to_rad(float(row[2])), deg_to_rad(float(row[3])))
 	var start := m.graph.snap(row[0], 30.0, Vector2(sin(headings.x), -cos(headings.x)), false, true, true)
-	var goal := m.graph.snap(row[1], 30.0, Vector2(sin(headings.y), -cos(headings.y)), true, true, true)
+	var first_end: Vector2 = CLUB_HOZA_TURN if m.flags.street_clubs and m.flags.street_route == "hoza" else row[1]
+	var goal := m.graph.snap(first_end, 30.0, Vector2(sin(headings.y), -cos(headings.y)), true, true, true)
 	if start.is_empty() or goal.is_empty():
 		push_error("street report: could not snap the route endpoints")
 		return false
-	var line := RouteLine.new(m.graph)
-	line.to_lane(int(goal[0]), float(goal[2]))
 	var points := PackedVector2Array()
 	var edges := PackedInt32Array()
-	if not line.walk(int(start[0]), float(start[2]), points, edges) or points.size() < 2:
+	if not _street_leg(start, goal, points, edges):
 		push_error("street report: could not build the road route")
 		return false
+	if m.flags.street_clubs:
+		for at: Vector2 in CLUB_ROUTE_END[m.flags.street_route]:
+			var end := m.graph.snap(at, 70.0, Vector2.ZERO, true, true, true)
+			if end.is_empty() or not _street_leg(goal, end, points, edges):
+				push_error("street report: could not build the mixed-route continuation")
+				return false
+			goal = end
 	for i in points.size():
 		var e := edges[i]
 		var s := m.graph.project(e, points[i])
 		points[i] = m.graph.point_at(e, s, m.graph.lane_offset(e, m.graph.e_lanes[e] - 1))
 	var track := RouteTrack.new(m.graph)
 	track.set_route(points, edges)
-	var needed := STREET_MOVING_SECONDS * float(row[4]) / 3.6
+	var needed := _street_duration() * float(row[4]) / 3.6
 	if track.total() < needed:
 		push_error("street report: %s is %.0f m, needs %.0f m" % [m.flags.street_route, track.total(), needed])
 		return false
 	_street_track = track
+	return true
+
+
+func _street_leg(start: Array, goal: Array, points: PackedVector2Array, edges: PackedInt32Array) -> bool:
+	var line := RouteLine.new(m.graph)
+	line.to_lane(int(goal[0]), float(goal[2]))
+	var leg := PackedVector2Array()
+	var ids := PackedInt32Array()
+	if not line.walk(int(start[0]), float(start[2]), leg, ids) or leg.size() < 2:
+		return false
+	for i in range(0 if points.is_empty() else 1, leg.size()):
+		points.append(leg[i])
+		edges.append(ids[i])
 	return true
 
 
@@ -698,6 +741,8 @@ func _street_effective_config() -> Dictionary:
 			"crash_scenes": crash._rng.seed if crash != null else null,
 			"taxi_hail": crash._hail_rng.seed if crash != null else null,
 			"road_life": road._rng.seed if road != null else null, "weather": m.weather.rng.seed}
+	if m.packs != null:
+		seeds["pack_encounters"] = m.packs._encounter_rng.seed
 	if m.traffic != null:
 		seeds["traffic"] = m.traffic._rng.seed
 		seeds["traffic_looks"] = m.traffic._looks.seed
@@ -745,15 +790,21 @@ func _street_finish() -> void:
 	if _street_started and m.is_inside_tree():
 		out["effective_end"] = _street_effective_config()
 	out["effective_start"] = _street_config
-	out["completed"] = _street_started and (m.flags.street_route.is_empty() or _street.moving + 0.000001 >= STREET_MOVING_SECONDS)
+	out["completed"] = _street_started and (m.flags.street_route.is_empty() or _street.moving + 0.000001 >= _street_duration())
+	var families: Dictionary = out["by_owner_family"].get("packs", {})
+	out["clubs"] = {"running": int(families.get("running_club", {}).get("exposed", 0)),
+			"cycling": int(families.get("cycling_pack", {}).get("exposed", 0))}
+	out["packs_usec"] = _street_distribution(_street_pack_usec)
+	out["draw_calls"] = _street_distribution(_street_draws)
 	out["limits"] = ["Scene visibility uses projection and road level. Dialogue uses the live bubble layout.",
-			"Building occlusion is not tested.",
+			"Club actions also check map roofs and decks. Other visual events use projection alone.",
 			"People ahead are on the same level in a forward half-disc of radius 30 m."]
 	if DisplayServer.get_name() == "headless":
 		out["limits"].append("Headless camera projection uses a virtual viewport. Pixels are not rendered.")
 	if m.flags.street_route != "":
 		out["limits"].append("Route rig sets pose and speed directly and bypasses player-car physics and collisions. C4 covers real-car driving.")
-		out["limits"].append("The 120 s window precedes the first automatic ambulance (150 s) and wedding (200 s).")
+		if not m.flags.street_clubs:
+			out["limits"].append("The 120 s window precedes the first automatic ambulance (150 s) and wedding (200 s).")
 	elif m.flags.autopilot or m.flags.bench:
 		out["limits"].append("Autopilot/bench can move the car directly without physics or collision.")
 	var people := {"samples": _street_people_samples}
@@ -779,13 +830,7 @@ func _street_finish() -> void:
 				"p50": _street_walker_neighbours[ceili(samples * 0.50) - 1],
 				"under_1_2_share": float(_street_walker_neighbours.bsearch(1.2)) / samples}
 	if not _street_walker_usec.is_empty():
-		var total := 0
-		for usec in _street_walker_usec:
-			total += usec
-		_street_walker_usec.sort()
-		var samples := _street_walker_usec.size()
-		out["pedestrians_usec"] = {"samples": samples, "mean": float(total) / samples,
-				"p95": _street_walker_usec[ceili(samples * 0.95) - 1]}
+		out["pedestrians_usec"] = _street_distribution(_street_walker_usec)
 	# A stdout-only report still carries both snapshots.
 	var line := out.duplicate()
 	line.erase("instances")
@@ -800,6 +845,17 @@ func _street_finish() -> void:
 			file.store_string(JSON.stringify(out, "	") + "
 ")
 			file.close()
+
+
+static func _street_distribution(values: PackedInt32Array) -> Dictionary:
+	if values.is_empty():
+		return {}
+	var total := 0
+	for value in values:
+		total += value
+	values.sort()
+	var samples := values.size()
+	return {"samples": samples, "mean": float(total) / samples, "p95": values[ceili(samples * 0.95) - 1]}
 
 
 ## --quest-quit: the full map open, its quit button tapped twice (if it shows).

@@ -31,6 +31,8 @@ const Storefronts := preload("res://scripts/storefronts.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const CityLife := preload("res://scripts/city_life.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
+const LaneGraph := preload("res://scripts/lane_graph.gd")
+const RouteTrack := preload("res://scripts/route_track.gd")
 
 const TICK := 0.5
 const MOVE_TICK := 1.0 / 15.0
@@ -47,6 +49,23 @@ const RAVE_KMH := 15.0
 ## The toast's reach: the car this near a pack's member the first time this session.
 const MEET_R := 30.0
 const FORCE_R := 300.0
+## Phase changes have separate screen, moving-time and location locks.
+const UNSEEN_SECONDS := 20.0
+const REPEAT_SECONDS := 120.0
+const REPEAT_METRES := 350.0
+const ARRIVAL_MIN := 7
+const ARRIVAL_MAX := 12
+const ROAD_PREVIEW := ARRIVAL_MAX + 6
+const PLAN_STEP := 2.0
+const SPAN_CELL := 32.0
+const SPAN_STEP := 4.0
+const SPAN_REACH := 24.0
+const ACTION_SECONDS := 4.0
+const SIDE_MARGIN := 0.18
+const RIVER_PREP := [11.0, 12.0]
+const MORDOR_PREP := [10.75, 12.0]
+enum ClubAction { WARMUP, COACH, WATTS }
+const PERFORMANCE_TAGS := ["warmup", "coach", "watts"]
 ## The formation: runners three abreast ROW_RUN m apart, riders two abreast ROW_RIDE m apart.
 const ROW_RUN := 1.15
 const ROW_RIDE := 2.0
@@ -73,10 +92,10 @@ const RUN_CLUBS := {
 			"hours": {"week": [[6.5, 9.5], [17.5, 21.0]], "weekend": [[8.0, 11.0]]}},
 	"kilometry_kruasany": {"name": "KILOMETRY I KRUASANY", "gloss": "KILOMETRES AND CROISSANTS", "colour": "#b48cff", "max": 20, "v": 2.8,
 			"via": [[52.2419, 21.0285], [52.2510, 21.0150]],
-			"hours": {"all": [[7.0, 10.0], [12.0, 14.5], [18.0, 21.0]]}},
+			"hours": {"all": [[7.0, 10.0], [12.0, 14.5], [18.0, 21.0]]}, "prep": RIVER_PREP},
 	"nogi_z_mordoru": {"name": "NOGI Z MORDORU", "gloss": "LEGS FROM MORDOR", "colour": "#3fa7ff", "max": 28, "v": 3.2,
 			"via": [[52.2310, 21.0085], [52.2405, 21.0080], [52.2405, 21.0185]],
-			"hours": {"week": [[12.0, 14.5], [17.0, 20.5]], "weekend": [[9.0, 11.0]]}},
+			"hours": {"week": [[12.0, 14.5], [17.0, 20.5]], "weekend": [[9.0, 11.0]]}, "prep": MORDOR_PREP},
 }
 const RIDE_CLUBS := {
 	"karbonowe_kolana": {"name": "KARBONOWE KOLANA", "gloss": "CARBON KNEES", "colour": "#e8e4d8", "max": 12, "v": 7.0,
@@ -101,6 +120,13 @@ var clock: Callable
 var vehicle: Callable
 ## Is a world point on screen (traffic.gd on_screen), -> bool; unset: always.
 var on_screen: Callable
+## Road estimate inputs from the car, lane graph and the navigation owner.
+var heading: Callable
+## Counts grounded motion on the frame clock so time stopped at lights does not advance recency.
+var driving: Callable
+var navigation: Callable
+var roads: LaneGraph
+var camera: Camera3D
 var map: Node3D
 var dialogue: Node
 var hud: CanvasLayer
@@ -125,6 +151,14 @@ var raves: Array[Dictionary] = []
 var t := 0.0
 
 var _rng := RandomNumberGenerator.new()
+var _encounter_rng := RandomNumberGenerator.new()
+var _moving := 0.0
+var _plan_after := 0.0
+var _occurrence := 0
+var _player := Vector3.INF
+var _phase_view := Rect2()
+var _phase_margin := Rect2()
+var _roadside_view := Rect2()
 var _tick_t := 0.0
 var _move_t := 0.0
 var _dance_t := 0.0
@@ -157,9 +191,15 @@ static func club_on(hours: Dictionary, hour: float, weekday: int) -> bool:
 
 ## How many run with a club now (0 outside its hours; `k` the --crowd scale).
 static func club_count(spec: Dictionary, hour: float, weekday: int, k := 1.0, forced := false) -> int:
-	if not forced and not club_on(spec["hours"], hour, weekday):
-		return 0
-	return roundi(int(spec["max"]) * k)
+	if forced or club_on(spec["hours"], hour, weekday):
+		return roundi(int(spec["max"]) * k)
+	return clampi(roundi(8.0 * k), 6, 10) if k > 0.0 and prep_on(spec, hour, weekday) else 0
+
+
+## Preparation uses the same kit, loop and instance capacity as the named lunch club.
+static func prep_on(spec: Dictionary, hour: float, weekday: int) -> bool:
+	var prep: Array = spec.get("prep", [])
+	return weekday < 6 and not prep.is_empty() and hour >= float(prep[0]) and hour < float(prep[1])
 
 
 ## Today's rave cafés (Storefronts.CAFES' ids in order): one on a weekday, two at a weekend.
@@ -211,6 +251,7 @@ static func build_loop(paths: Array, via: Array) -> Dictionary:
 	var g := build_graph(paths, JOIN)
 	var pts := PackedVector2Array()
 	var dk := PackedInt32Array()
+	var widths := PackedFloat32Array()
 	var far := {}
 	for i in via.size() - 1:
 		var leg := graph_route(g, via[i], via[i + 1])
@@ -222,27 +263,39 @@ static func build_loop(paths: Array, via: Array) -> Dictionary:
 			continue
 		var pos: PackedVector2Array = leg["pos"]
 		var dks: PackedInt32Array = leg["dks"]
+		var space: Dictionary = leg["space"]
+		var prev := -1
 		for n: int in leg["nodes"]:
 			if not pts.is_empty() and pts[pts.size() - 1].distance_to(pos[n]) < 0.05:
+				prev = n
 				continue
+			if not pts.is_empty():
+				widths.append(float(space.get(_edge_key(prev, n), 0.0)))
 			pts.append(pos[n])
 			dk.append(dks[n])
+			prev = n
 	if pts.size() < 2:
 		return {}
 	for k in range(pts.size() - 2, -1, -1):
 		pts.append(pts[k])
 		dk.append(dk[k])
-	return {"pts": pts, "dk": dk}
+		widths.append(widths[k])
+	return {"pts": pts, "dk": dk, "widths": widths}
 
 
-## The paths' graph (pure): {pos, dks, cost (per node: the dearest path through it), adj}; corners
-## shared by position (0.5 m), and any two corners within `join` m joined.
+static func _edge_key(a: int, b: int) -> Vector2i:
+	return Vector2i(mini(a, b), maxi(a, b))
+
+
+## The paths' graph (pure): corners shared by position (0.5 m), with nearby joins up to `join` m.
+## Only source edges carry width. A crossing also rules out any coincident footway edge.
 static func build_graph(paths: Array, join: float) -> Dictionary:
 	var key_of := {}
 	var pos := PackedVector2Array()
 	var dks := PackedInt32Array()
 	var cost := PackedFloat32Array()
 	var adj: Array[PackedInt32Array] = []
+	var space := {}
 	for path: Array in paths:
 		var pp: PackedVector2Array = path[0]
 		var c := float(path[2]) if path.size() > 2 else 1.0
@@ -263,6 +316,11 @@ static func build_graph(paths: Array, join: float) -> Dictionary:
 			if prev >= 0 and prev != n and not n in adj[prev]:
 				adj[prev].append(n)
 				adj[n].append(prev)
+			if prev >= 0 and prev != n and path.size() >= 4 and dks[prev] == dks[n] and dks[n] == int(path[1]):
+				var edge := _edge_key(prev, n)
+				var old := float(space.get(edge, 0.0))
+				var width := float(path[3])
+				space[edge] = -1.0 if minf(old, width) < 0.0 else maxf(old, width)
 			prev = n
 	var grid := {}
 	for i in pos.size():
@@ -298,7 +356,7 @@ static func build_graph(paths: Array, join: float) -> Dictionary:
 					comp[v] = parts
 					stack.append(v)
 		parts += 1
-	return {"pos": pos, "dks": dks, "cost": cost, "adj": adj, "comp": comp}
+	return {"pos": pos, "dks": dks, "cost": cost, "adj": adj, "comp": comp, "space": space}
 
 
 ## A* over a graph from the corner nearest `a` to the one nearest `b` (each within 80 m), the cost
@@ -373,7 +431,7 @@ static func graph_route(g: Dictionary, a: Vector2, b: Vector2) -> Dictionary:
 		nodes.append(c)
 		c = came[c]
 	nodes.reverse()
-	return {"nodes": nodes, "pos": pos, "dks": g["dks"]}
+	return {"nodes": nodes, "pos": pos, "dks": g["dks"], "space": g["space"]}
 
 
 ## The paths a club's routes may use (pure): footways and crossings for runners; for riders the
@@ -407,7 +465,8 @@ static func paths_for(data_paths: Array, kind: String, via: Array) -> Array:
 			pts.append(q)
 			inside = inside or box.has_point(q)
 		if inside:
-			out.append([pts, int(p.get("dk", -1)), c])
+			var width := float(p.get("w", 0.0)) if k in ["foot", "cycle"] else -1.0
+			out.append([pts, int(p.get("dk", -1)), c, width])
 	return out
 
 
@@ -418,6 +477,8 @@ static func paths_for(data_paths: Array, kind: String, via: Array) -> Array:
 ## thread; the raves' slots now.
 func setup(data: Dictionary, venues: Array = [], seed_value := 2611) -> void:
 	_rng.seed = seed_value
+	var sample_seed := Exposure.seed_for(-1, 2639)
+	_encounter_rng.seed = sample_seed if sample_seed >= 0 else seed_value + 2639
 	var origin: Array = data.get("origin", [52.234, 21.024])
 	for kind in ["run", "ride"]:
 		var specs: Dictionary = RUN_CLUBS if kind == "run" else RIDE_CLUBS
@@ -461,15 +522,73 @@ func _new_club(id: String, kind: String, spec: Dictionary, via: Array) -> Dictio
 	return {"id": id, "kind": kind, "name": spec["name"], "gloss": spec["gloss"], "colour": colour, "max": int(spec["max"]),
 			"v": float(spec["v"]), "hours": spec["hours"], "via": via, "phase": _rng.randf_range(0.0, 5000.0), "route": {},
 			"n": 0, "on": false, "near": false, "lat": lat, "back": back, "shirt": shirt, "tr": tr, "pos": pos, "yaw": yaw,
-			"line_t": _rng.randf_range(4.0, 10.0), "met": false, "cap": cap}
+			"line_t": _rng.randf_range(4.0, 10.0), "met": false, "cap": cap, "placed": 0,
+			"shown": false, "seen_t": -INF, "seen_moving": -INF, "seen_at": Vector2.INF,
+			"planned_moving": -INF, "planned_at": Vector2.INF, "action": {}}
 
 
 ## The worker filters the city's paths and builds each club's loop from its [kind, via] job.
 static func _find_loops(all_paths: Array, jobs: Array) -> Array:
 	var out: Array = []
 	for j: Array in jobs:
-		out.append(build_loop(paths_for(all_paths, j[0], j[1]), j[1]))
+		var route := build_loop(paths_for(all_paths, j[0], j[1]), j[1])
+		if not route.is_empty():
+			_index_spans(route)
+		out.append(route)
 	return out
+
+
+static func _span_cell(p: Vector2) -> Vector2i:
+	return Vector2i((p / SPAN_CELL).floor())
+
+
+## Index continuous, compatible strips once in the route worker. An inferred graph join,
+## crossing, deck change or sharp bend ends a strip. Width is the narrowest baked path.
+static func _index_spans(route: Dictionary) -> void:
+	var pts: PackedVector2Array = route["pts"]
+	var widths: PackedFloat32Array = route["widths"]
+	var cum := PackedFloat32Array([0.0])
+	var distance := 0.0
+	for i in range(1, pts.size()):
+		distance += pts[i - 1].distance_to(pts[i])
+		cum.append(distance)
+	var cells := {}
+	var first := 0
+	var width := INF
+	var prev := Vector2.ZERO
+	for i in widths.size() + 1:
+		var w := widths[i] if i < widths.size() else 0.0
+		var dir := (pts[i + 1] - pts[i]).normalized() if w > 0.0 else Vector2.ZERO
+		if w <= 0.0 or dir.dot(prev) < 0.88:
+			if i > first and cum[i] - cum[first] >= 12.0:
+				_index_strip(cells, pts, cum, first, i, width)
+			first = i if w > 0.0 else i + 1
+			width = INF
+		width = minf(width, w) if w > 0.0 else INF
+		prev = dir
+	route["cells"] = cells
+	route["cum"] = cum
+	var bounds := Rect2(pts[0], Vector2.ZERO)
+	for p in pts:
+		bounds = bounds.expand(p)
+	route["bounds"] = bounds.grow(240.0)
+
+
+static func _index_strip(cells: Dictionary, pts: PackedVector2Array, cum: PackedFloat32Array,
+		first: int, end: int, width: float) -> void:
+	var s := cum[first] + 2.0
+	var k := first
+	while s < cum[end] - 1.0:
+		while k + 1 < end and cum[k + 1] < s:
+			k += 1
+		var point := pts[k].lerp(pts[k + 1], inverse_lerp(cum[k], cum[k + 1], s))
+		var key := _span_cell(point)
+		if not cells.has(key):
+			cells[key] = PackedVector4Array()
+		var rows: PackedVector4Array = cells[key]
+		rows.append(Vector4(s, cum[first], cum[end], width * 0.5 - SIDE_MARGIN))
+		cells[key] = rows
+		s += SPAN_STEP
 
 
 func _finish_routes() -> void:
@@ -482,14 +601,11 @@ func _finish_routes() -> void:
 		var pts: PackedVector2Array = r["pts"]
 		var dk: PackedInt32Array = r["dk"]
 		var h := PackedFloat32Array()
-		var cum := PackedFloat32Array()
-		var run := 0.0
+		var cum: PackedFloat32Array = r["cum"]
 		for k in pts.size():
-			if k > 0:
-				run += pts[k].distance_to(pts[k - 1])
-			cum.append(run)
 			h.append(map.deck_height(dk[k], pts[k].x, pts[k].y) if map != null else 0.0)
-		clubs[i]["route"] = {"pts": pts, "h": h, "cum": cum, "len": run}
+		clubs[i]["route"] = {"pts": pts, "h": h, "cum": cum, "len": cum[-1],
+				"cells": r["cells"], "bounds": r["bounds"]}
 		if force and force_near != Vector2.INF:
 			var best := INF
 			var bs := 0.0
@@ -757,6 +873,8 @@ func _process(dt: float) -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	t += dt
+	if not force and driving.is_valid() and driving.call():
+		_moving += dt
 	_tick_t += dt
 	if _route_task >= 0 and WorkerThreadPool.is_task_completed(_route_task):
 		WorkerThreadPool.wait_for_task_completion(_route_task)
@@ -784,9 +902,24 @@ func tick(step: float) -> void:
 	_weekday = int(now["weekday"])
 	var eye3: Vector3 = focus.call() if focus.is_valid() else Vector3.ZERO
 	var eye := Vector2(eye3.x, eye3.z)
+	if camera != null:
+		var rect := camera.get_viewport().get_visible_rect()
+		_phase_view = rect.grow(rect.size.y * 0.06)
+		_phase_margin = _phase_view.grow(45.0 * rect.size.y / maxf(camera.size, 1.0))
+		_roadside_view = Rect2(rect.position + rect.size * Vector2(0.05, 0.13), rect.size * Vector2(0.90, 0.82))
 	var veh: Array = vehicle.call() if vehicle.is_valid() else [Vector3.INF, 0.0, false]
 	var vp: Vector3 = veh[0]
 	var car2 := Vector2(vp.x, vp.z) if vp != Vector3.INF and not bool(veh[2]) else Vector2.INF
+	_player = vp
+	var speed := float(veh[1]) / 3.6
+	if not driving.is_valid() and car2.is_finite() and speed > 3.0 / 3.6:
+		_moving += step
+	var can_plan := not force and speed >= 3.0 and car2.is_finite() and roads != null \
+			and heading.is_valid() and camera != null and t >= _plan_after
+	var ahead := PackedVector3Array()
+	var estimated := false
+	if can_plan:
+		_plan_after = t + PLAN_STEP
 	for c in clubs:
 		var spec: Dictionary = (RUN_CLUBS if c["kind"] == "run" else RIDE_CLUBS)[c["id"]]
 		var n := mini(club_count(spec, _hour, _weekday, amount, force), int(c["cap"]))
@@ -798,9 +931,27 @@ func tick(step: float) -> void:
 			print("packs: %s %s (%d)" % [c["name"], "sets off" if on else "goes home", n])
 		c["on"] = on
 		c["n"] = n
+		var prep := not force and prep_on(spec, _hour, _weekday)
+		var action: Dictionary = c["action"]
+		if not on or (not action.is_empty() and t < float(action["at"]) and n != int(action["n"])):
+			_end_action(c)
+		if can_plan and n >= minimum_visible(c["kind"]) and (route["bounds"] as Rect2).has_point(car2):
+			if recent_clear(c, car2, t, _moving):
+				if not estimated:
+					estimated = true
+					var forward: Vector2 = heading.call()
+					ahead = _road_ahead(_player, forward, speed)
+				if not ahead.is_empty() and not _formation_in_view(c, _head(c), n):
+					_plan_encounter(c, ahead, prep)
+			elif t - float(c["seen_t"]) <= TICK:
+				_perform_in_place(c, prep, car2)
 		c["near"] = on and _club_near(c, eye)
 		if bool(c["near"]):
-			_club_talk(c, step, eye, car2)
+			_update_action(c)
+			if bool(c["shown"]):
+				_club_talk(c, step, eye, car2)
+		else:
+			c["shown"] = false
 	for r in raves:
 		var n := mini(rave_count(str(r["id"]), _hour, _weekday, amount, force), (r["slots"] as Array).size())
 		var on := n > 0
@@ -820,6 +971,286 @@ func tick(step: float) -> void:
 		if _log_t <= 0.0:
 			_log_t = 60.0
 			print("packs: %s" % summary())
+
+
+## A conservative lock survives leaving the camera, stopping, or circling the same block.
+static func recent_clear(c: Dictionary, player: Vector2, elapsed: float, moving: float) -> bool:
+	return elapsed - float(c["seen_t"]) >= UNSEEN_SECONDS \
+			and moving - float(c["seen_moving"]) >= REPEAT_SECONDS \
+			and player.distance_squared_to(c["seen_at"]) >= REPEAT_METRES * REPEAT_METRES \
+			and _performance_clear(c, player, moving)
+
+
+static func _performance_clear(c: Dictionary, player: Vector2, moving: float) -> bool:
+	return moving - float(c["planned_moving"]) >= REPEAT_SECONDS \
+			and player.distance_squared_to(c["planned_at"]) >= REPEAT_METRES * REPEAT_METRES
+
+
+static func minimum_visible(kind: String) -> int:
+	return 3 if kind == "run" else 2
+
+
+## Read an existing navigation track when it still follows the player's heading. Otherwise
+## follow connected road edges by heading and street name, with no route search or worker job.
+func _road_ahead(at: Vector3, forward: Vector2, speed: float) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	var p := Vector2(at.x, at.z)
+	var track: RouteTrack = navigation.call() if navigation.is_valid() else null
+	if track != null and track.pts.size() >= 2 \
+			and track.off_d <= 14.0 and track.way().dot(forward) > 0.5:
+		var level := at.y
+		for sec in range(ARRIVAL_MIN - 1, ROAD_PREVIEW + 1):
+			var d := track.along + speed * sec
+			if d > track.total():
+				return result
+			var point := track.point_along(d)
+			var edge := track.ids[mini(track.cum.bsearch(d), track.ids.size() - 1)] if not track.ids.is_empty() else -1
+			if edge < 0:
+				var lane_hit := roads.snap(point, 10.0, Vector2.ZERO, false, false, false, false, level)
+				if lane_hit.is_empty():
+					return result
+				edge = int(lane_hit[0])
+			level = roads.height(edge, roads.project(edge, point))
+			result.append(Vector3(point.x, level, point.y))
+		return result
+	var hit := roads.snap(p, 14.0, forward, false, false, false, false, at.y)
+	if hit.is_empty():
+		return result
+	var e: int = hit[0]
+	var lane: int = hit[1]
+	var s: float = hit[2]
+	for sec in range(ARRIVAL_MIN - 1, ROAD_PREVIEW + 1):
+		s += speed * float(sec if result.is_empty() else 1)
+		var hops := 0
+		while s > roads.e_len[e]:
+			var next := _straight_edge(e)
+			if next < 0 or hops >= 12 or roads.e_shut[e] < roads.e_len[e]:
+				return result
+			s -= roads.e_len[e]
+			e = next
+			lane = mini(lane, roads.e_lanes[e] - 1)
+			hops += 1
+		if roads.closed_at(e, s):
+			return result
+		var point := roads.point_at(e, s, roads.lane_offset(e, lane))
+		if forward.dot((point - p).normalized()) < 0.45:
+			return result
+		result.append(Vector3(point.x, roads.height(e, s), point.y))
+	return result
+
+
+func _straight_edge(edge: int) -> int:
+	var forward := roads.direction(edge, roads.e_len[edge])
+	var best := 0.35
+	var next := -1
+	for e in roads.node_out[roads.e_b[edge]]:
+		if e == roads.e_reverse[edge]:
+			continue
+		var dot := forward.dot(roads.direction(e, 0.0))
+		var score := dot + (0.2 if roads.e_name[edge] != "" and roads.e_name[e] == roads.e_name[edge] else 0.0)
+		if score > best:
+			best = score
+			next = e
+	return next
+
+
+func _head(c: Dictionary) -> float:
+	return head_at(float(c["route"]["len"]), float(c["v"]), float(c["phase"]), t)
+
+
+func _phase_visible(p: Vector3) -> bool:
+	return not camera.is_position_behind(p) and _phase_view.has_point(camera.unproject_position(p + Vector3.UP))
+
+
+## Relocation checks every slot, including a tail that can still be in view round a bend.
+func _formation_in_view(c: Dictionary, head: float, n: int, view_offset := Vector3.ZERO) -> bool:
+	var route: Dictionary = c["route"]
+	var p := _route_point(route, head) - view_offset
+	if not _phase_margin.has_point(camera.unproject_position(p + Vector3.UP)):
+		return false
+	var back: PackedFloat32Array = c["back"]
+	var lat: PackedFloat32Array = c["lat"]
+	for j in n:
+		var pose := route_pose(route, head - back[j], lat[j])
+		if _phase_visible(Vector3(pose.x, pose.y, pose.z) - view_offset):
+			return true
+	return false
+
+
+static func _visual_family(c: Dictionary) -> StringName:
+	return &"running_club" if c["kind"] == "run" else &"cycling_pack"
+
+
+## Exposure follows the actual drawn members while the formation changes.
+func _action_points(c: Dictionary) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	var action: Dictionary = c["action"]
+	if not bool(c["shown"]) or t - float(action.get("at", -INF)) >= ACTION_SECONDS:
+		return points
+	var pos: PackedVector3Array = c["pos"]
+	var count := int(c["n"]) if c["kind"] == "ride" else mini(int(c["n"]), 6)
+	for j in count:
+		var at := pos[j]
+		if _phase_visible(at) and _action_sight_clear(at):
+			points.append(at)
+	return points
+
+
+## The pack census uses the map's roof sightline and deck occlusion along the ortho camera ray.
+func _action_sight_clear(at: Vector3) -> bool:
+	if map == null or not map.has_method("roof_line_clear"):
+		return true
+	var focus_at := at + Vector3.UP
+	var to_cam := camera.global_basis.z
+	var origin := camera.project_ray_origin(camera.unproject_position(focus_at))
+	return map.roof_line_clear(origin, focus_at) and not map.deck_hides(focus_at, to_cam)
+
+
+func _update_action(c: Dictionary) -> void:
+	var action: Dictionary = c["action"]
+	if action.is_empty() or t < float(action["at"]):
+		return
+	var age := t - float(action["at"])
+	c["planned_moving"] = _moving
+	if age >= ACTION_SECONDS:
+		_end_action(c)
+		return
+	var tag: String = PERFORMANCE_TAGS[int(action["kind"])]
+	if not bool(action["started"]):
+		action["started"] = true
+		Exposure.report(&"packs", _visual_family(c), action["id"], Exposure.Stage.ACTION,
+				_action_points.bind(c), false, tag, minimum_visible(c["kind"]))
+	if not bool(action["said"]) and _phase_visible((c["pos"] as PackedVector3Array)[0]):
+		action["said"] = true
+		if float(c["line_t"]) < 4.0:
+			c["line_t"] = 4.0
+		var anchor := func() -> Vector3:
+			return (c["pos"] as PackedVector3Array)[0] + Vector3.UP * 2.0 if bool(c["shown"]) else Vector3.INF
+		_say(anchor, "", "club_performance", tag, BUBBLE, true)
+
+
+func _end_action(c: Dictionary) -> void:
+	var action: Dictionary = c["action"]
+	if not action.is_empty():
+		Exposure.report(&"packs", _visual_family(c), action["id"], Exposure.Stage.CLEARED)
+		c["action"] = {}
+
+
+static func _action_kind(c: Dictionary, prep: bool) -> ClubAction:
+	return ClubAction.WATTS if c["kind"] == "ride" else ClubAction.WARMUP if prep else ClubAction.COACH
+
+
+static func _space_for(c: Dictionary, span: Vector4, s: float) -> bool:
+	var ride: bool = c["kind"] == "ride"
+	var back: PackedFloat32Array = c["back"]
+	var n := int(c["n"])
+	var tail := back[n - 1] if ride else back[mini(n, 6) - 1]
+	return span.w >= (0.54 if ride else 0.87) and s - tail - 2.0 >= span.y \
+			and s + float(c["v"]) * ACTION_SECONDS + 1.0 <= span.z
+
+
+## A group that naturally arrives can perform on its existing phase. Use the same strip and
+## performance locks as for a planned arrival, even while the player paces it.
+func _perform_in_place(c: Dictionary, prep: bool, car2: Vector2) -> void:
+	if not _performance_clear(c, car2, _moving):
+		return
+	var route: Dictionary = c["route"]
+	var s := _head(c)
+	var p := _route_point(route, s)
+	var at := Vector2(p.x, p.z)
+	if at.distance_squared_to(car2) > 55.0 * 55.0 or not Exposure.on_level(p, _player.y) \
+			or not _phase_visible(p) or not _action_sight_clear(p):
+		return
+	var cells: Dictionary = route["cells"]
+	var spans: PackedVector4Array = cells.get(_span_cell(at), PackedVector4Array())
+	for span in spans:
+		if absf(span.x - s) <= SPAN_STEP and _space_for(c, span, s):
+			_begin_performance(c, p, 0.0, _action_kind(c, prep), span.w)
+			return
+
+
+## A candidate and its action must fit the verified strip. Test predicted camera entry
+## and the current camera separately so both the old and new formations stay offscreen.
+func _plan_encounter(c: Dictionary, ahead: PackedVector3Array, prep: bool) -> void:
+	var route: Dictionary = c["route"]
+	var cells: Dictionary = route["cells"]
+	var n := int(c["n"])
+	var speed := float(c["v"])
+	var ride: bool = c["kind"] == "ride"
+	var arrivals := mini(ahead.size() - 1, ARRIVAL_MAX - ARRIVAL_MIN + 1)
+	if arrivals <= 0:
+		return
+	var first := _encounter_rng.randi_range(0, arrivals - 1)
+	var best := INF
+	var chosen := Vector3.INF
+	var start := 0.0
+	var arrival := 0.0
+	var width := 0.0
+	for k in range(1, ahead.size()):
+		var road := ahead[k]
+		var road2 := Vector2(road.x, road.z)
+		var lo := _span_cell(road2 - Vector2.ONE * SPAN_REACH)
+		var hi := _span_cell(road2 + Vector2.ONE * SPAN_REACH)
+		for x in range(lo.x, hi.x + 1):
+			for y in range(lo.y, hi.y + 1):
+				var spans: PackedVector4Array = cells.get(Vector2i(x, y), PackedVector4Array())
+				for span in spans:
+					if not _space_for(c, span, span.x):
+						continue
+					var p := _route_point(route, span.x)
+					var d := Vector2(p.x, p.z).distance_squared_to(road2)
+					if d >= SPAN_REACH * SPAN_REACH or not Exposure.on_level(p, road.y):
+						continue
+					var score := d + (span.w * 12.0 if ride else 0.0)
+					if score >= best:
+						continue
+					for j in arrivals:
+						var i := 1 + (first + j) % arrivals
+						if i > k or k - i > 6 or not Exposure.on_level(p, ahead[i].y):
+							continue
+						var rank := score + j * 12.0
+						if rank >= best or not _projected_action(p, span.x, route, speed, ahead, i):
+							continue
+						if _formation_in_view(c, span.x - speed * float(i), n, ahead[0] - _player):
+							continue
+						var seconds := float(ARRIVAL_MIN - 1 + i)
+						var now := span.x - speed * seconds
+						if _formation_in_view(c, now, n):
+							continue
+						best = rank
+						chosen = p
+						start = now
+						arrival = seconds
+						width = span.w
+						break
+	if not chosen.is_finite():
+		return
+	c["phase"] = start - speed * t
+	c["placed"] = int(c["placed"]) + 1
+	_begin_performance(c, chosen, arrival, _action_kind(c, prep), width)
+
+
+## Forecast some time inside the HUD margins as the car and formation continue past each other.
+func _projected_action(at: Vector3, s: float, route: Dictionary, speed: float, ahead: PackedVector3Array, i: int) -> bool:
+	var projected := at - (ahead[i] - _player) + Vector3.UP
+	if _roadside_view.has_point(camera.unproject_position(projected)):
+		return true
+	if i + 2 >= ahead.size():
+		return false
+	projected = _route_point(route, s + speed * 2.0) - (ahead[i + 2] - _player) + Vector3.UP
+	return _roadside_view.has_point(camera.unproject_position(projected))
+
+
+func _begin_performance(c: Dictionary, at: Vector3, arrival: float, kind: ClubAction, width: float) -> void:
+	c["planned_moving"] = _moving
+	c["planned_at"] = Vector2(at.x, at.z)
+	_occurrence += 1
+	var id := "%s#%d" % [c["id"], _occurrence]
+	c["action"] = {"id": id, "at": t + arrival, "kind": kind, "n": c["n"], "width": width, "started": false,
+			"said": false}
+	Exposure.report(&"packs", _visual_family(c), id, Exposure.Stage.PLACED)
+	if log_on:
+		print("packs: encounter %s %s in %.0f s" % [id, PERFORMANCE_TAGS[kind], arrival])
 
 
 ## "14:00 day 5 · runs tempo_na_kawe 0, ... · rides ... · raves coffeechair_hoza 14 · lines 3".
@@ -882,14 +1313,51 @@ func _place_club(c: Dictionary) -> void:
 	var lat: PackedFloat32Array = c["lat"]
 	var back: PackedFloat32Array = c["back"]
 	var run: bool = c["kind"] == "run"
+	var action: Dictionary = c["action"]
+	var age := t - float(action.get("at", INF))
+	var progress := age / ACTION_SECONDS
+	var active := progress > 0.0 and progress < 1.0
+	var envelope := sin(PI * progress) if active else 0.0
+	var kind: ClubAction = action.get("kind", ClubAction.COACH)
+	var width := float(action.get("width", INF))
+	var actors := int(action.get("n", 0)) if not run else 6
 	for j in int(c["n"]):
-		var ps := route_pose(route, head - back[j], lat[j])
+		var along := head - back[j]
+		var side := lat[j]
+		var turn := 0.0
+		if active and j < actors:
+			var slot := performance_slot(kind, j, progress, envelope, side)
+			along += slot.x
+			side = lerpf(side, clampf(slot.y, -width, width), minf(envelope * 4.0, 1.0))
+			turn = slot.z
+		var ps := route_pose(route, along, side)
 		# A runner's bounce in the stride.
 		var y := ps.y + (absf(sin(t * 9.0 + j * 1.7)) * 0.06 if run else 0.0)
 		pos[j] = Vector3(ps.x, y, ps.z)
-		yaw[j] = ps.w
+		yaw[j] = ps.w + turn
 	c["pos"] = pos
 	c["yaw"] = yaw
+
+
+## Continuous offsets return to the ordinary formation at each end of the action.
+static func performance_slot(kind: ClubAction, j: int, u: float, envelope: float, side: float) -> Vector3:
+	match kind:
+		ClubAction.WARMUP:
+			# Two rows bunch, take a step to each side and set off.
+			var gather := smoothstep(0.0, 0.38, u) - smoothstep(0.45, 1.0, u)
+			return Vector3((-1.8 + 0.45 * float(j >= 3)) * gather,
+					side * (1.0 - 0.4 * envelope) + 0.48 * sin(TAU * u) * envelope, 0.0)
+		ClubAction.COACH:
+			# The leader checks behind. The front two rows overshoot, then step back in.
+			var overshoot := smoothstep(0.05, 0.35, u) - smoothstep(0.42, 0.62, u)
+			var along := -1.7 * envelope if j == 0 else 1.8 * overshoot
+			return Vector3(along, side * (1.0 - 0.32 * envelope),
+					(0.7 if j == 0 else -0.3) * envelope)
+		_:
+			# Stagger the two wheels before closing the gap sideways, then open out again.
+			var stagger := smoothstep(0.0, 0.75, envelope)
+			var narrow := smoothstep(0.25, 0.95, envelope)
+			return Vector3((0.50 if j % 2 == 0 else -0.50) * stagger, side * (1.0 - 0.78 * narrow), 0.0)
 
 
 ## The packs' figures, 15 times a second while near the view.
@@ -902,6 +1370,9 @@ func move_packs() -> void:
 		if not bool(c["near"]):
 			continue
 		_place_club(c)
+		c["shown"] = true
+		if not force and camera != null and _player.is_finite():
+			_remember_view(c)
 		var run: bool = c["kind"] == "run"
 		var pos: PackedVector3Array = c["pos"]
 		var yaw: PackedFloat32Array = c["yaw"]
@@ -922,6 +1393,19 @@ func move_packs() -> void:
 				nd += 1
 	_send(_run_mm, _run_mmi, _run_buf, nr, rbox)
 	_send(_ride_mm, _ride_mmi, _ride_buf, nd, dbox)
+
+
+## The enlarged frame also covers the interval between 15 Hz pose updates.
+func _remember_view(c: Dictionary) -> void:
+	var pos: PackedVector3Array = c["pos"]
+	if not _phase_margin.has_point(camera.unproject_position(pos[0] + Vector3.UP)):
+		return
+	for j in int(c["n"]):
+		if _phase_visible(pos[j]):
+			c["seen_t"] = t
+			c["seen_moving"] = _moving
+			c["seen_at"] = Vector2(_player.x, _player.z)
+			return
 
 
 ## The dancers, 10 times a second at the raves near the view: a bounce on the beat and a sway.

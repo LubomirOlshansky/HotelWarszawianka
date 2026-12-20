@@ -23,6 +23,11 @@ const Storefronts := preload("res://scripts/storefronts.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Exposure := preload("res://scripts/street_exposure.gd")
+const DevFlags := preload("res://scripts/dev_flags.gd")
+const CityNow := preload("res://scripts/city_now.gd")
+const LaneGraph := preload("res://scripts/lane_graph.gd")
+const RouteTrack := preload("res://scripts/route_track.gd")
 
 
 var problems: Array[String] = []
@@ -52,6 +57,7 @@ func _run() -> void:
 	_check_meshes(digest)
 	_check_lines(digest)
 	await _check_node(data, digest)
+	_check_encounters(digest)
 	_check_big_guys(digest)
 	if problems.is_empty():
 		print("check_packs: OK (%s)" % "; ".join(digest))
@@ -110,8 +116,38 @@ func _check_hours(digest: PackedStringArray) -> void:
 	_expect(Packs.rave_count(mon, 9.0, 1, 0.5) == roundi(Packs.RAVE_WEEK * 0.5), "the Low tier doesn't halve the dancers")
 	_expect(Packs.rave_count(mon, 3.0, 2, 1.0, true) == Packs.RAVE_WEEK, "--packs-now doesn't put every café on at any hour")
 	_expect(Packs.club_count(Packs.RUN_CLUBS["tempo_na_kawe"], 3.0, 2, 1.0, true) == 24, "--packs-now doesn't send a club out at 03:00")
+	_check_club_schedule()
 	digest.append("Day look: %d runs, %d rides, %d rave" % [_on_count(day["hour"], day["weekday"], Packs.RUN_CLUBS),
 			_on_count(day["hour"], day["weekday"], Packs.RIDE_CLUBS), raves])
+
+
+## Quarter-hour samples cover every edge of the five original schedules and the prep windows.
+func _check_club_schedule() -> void:
+	var legacy := {
+		"tempo_na_kawe": [24, [[6.5, 9.5], [17.5, 21.0]], [[8.0, 11.0]]],
+		"kilometry_kruasany": [20, [[7.0, 10.0], [12.0, 14.5], [18.0, 21.0]], [[7.0, 10.0], [12.0, 14.5], [18.0, 21.0]]],
+		"nogi_z_mordoru": [28, [[12.0, 14.5], [17.0, 20.5]], [[9.0, 11.0]]],
+		"karbonowe_kolana": [12, [[13.0, 16.0], [17.5, 20.0]], [[7.0, 11.0]]],
+		"waty_i_latte": [10, [[11.0, 16.0]], [[8.0, 16.0]]],
+	}
+	for specs: Dictionary in [Packs.RUN_CLUBS, Packs.RIDE_CLUBS]:
+		for id: String in specs:
+			var row: Array = legacy[id]
+			for day in [5, 6]:
+				for q in 96:
+					var hour := q * 0.25
+					var want := 0
+					for window: Array in row[1 if day == 5 else 2]:
+						if hour >= float(window[0]) and hour < float(window[1]):
+							want = int(row[0])
+					if day == 5 and ((id == "nogi_z_mordoru" and hour >= 10.75 and hour < 12.0) \
+							or (id == "kilometry_kruasany" and hour >= 11.0 and hour < 12.0)):
+						want = 8
+					_expect(Packs.club_count(specs[id], hour, day) == want, "%s day %d at %.2f expected %d" % [id, day, hour, want])
+	var prep_fact := false
+	for fact in CityNow.facts(10.75, 5):
+		prep_fact = prep_fact or fact["id"] == "run_club:nogi_z_mordoru"
+	_expect(prep_fact, "city_now omits the Mordor preparation run")
 
 
 # 2. -------------------------------------------------------------------------------------------
@@ -224,7 +260,8 @@ func _check_lines(digest: PackedStringArray) -> void:
 	var names: Array = (deny["names"] as Array) + (deny["rejected"] as Array)
 	for n in ["canyon", "strava", "garmin", "cervélo"]:
 		_expect(n in names, "brand_denylist.json lacks '%s'" % n)
-	var want := {"run_club": {"": 10, "car": 3}, "peleton": {"": 10, "car": 3}, "coffee_rave": {"": 10, "dj": 3}, "dog_walkers": {"tiny": 5}}
+	var want := {"run_club": {"": 10, "car": 3}, "peleton": {"": 10, "car": 3}, "coffee_rave": {"": 10, "dj": 3},
+			"dog_walkers": {"tiny": 5}, "club_performance": {"warmup": 1, "coach": 1, "watts": 1}}
 	var all_text := ""
 	for g: String in want:
 		_expect(d.has(g), "dialogue.json has no '%s'" % g)
@@ -270,6 +307,8 @@ func _check_node(data: Dictionary, digest: PackedStringArray) -> void:
 	var scan_at := setup.find("paths_for(")
 	_expect(scan_at < 0 or (worker_at >= 0 and scan_at > worker_at),
 			"D15 Packs.setup scans the city paths before handing work to the worker")
+	_expect(source.count("WorkerThreadPool.add_task(") == 1 and worker_at >= 0,
+			"the pack route build must be submitted only by setup")
 	var start := Time.get_ticks_usec()
 	p.setup(data, [])
 	print("D15 Packs.setup main thread: %.2f ms" % ((Time.get_ticks_usec() - start) / 1000.0))
@@ -281,6 +320,8 @@ func _check_node(data: Dictionary, digest: PackedStringArray) -> void:
 		await process_frame
 		waited += 1
 	_expect(p._route_task < 0, "the routes' thread didn't finish in 600 frames")
+	for c in p.clubs:
+		_expect(not (c["route"]["cells"] as Dictionary).is_empty(), "%s has no verified performance spans" % c["id"])
 	# Far from everything: nothing drawn.
 	eye = Vector3(5000, 0, 5000)
 	p.tick(0.5)
@@ -332,6 +373,119 @@ func _check_node(data: Dictionary, digest: PackedStringArray) -> void:
 	map.queue_free()
 	dlg.queue_free()
 	await process_frame
+
+
+## Real scheduling on a straight road with a parallel footpath. The fake camera follows the car.
+func _check_encounters(digest: PackedStringArray) -> void:
+	var flat := Fakes.FlatMap.new()
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 24.0
+	root.add_child(cam)
+	cam.position = Vector3(0.0, 60.0, 0.0)
+	cam.rotation_degrees.x = -90.0
+	var edge := {"a": 0, "b": 1, "p": [0.0, 0.0, 600.0, 0.0], "s0": 0.0, "s1": 600.0,
+			"n": 1, "o": 0.0, "lw": 3.0, "v": 10.0, "k": "residential"}
+	var graph := LaneGraph.new({"nodes": edge["p"], "scc": [1, 1], "edges": [edge], "ctrl": []}, flat)
+	var p := Packs.new()
+	p.roads = graph
+	p.camera = cam
+	p.clock = func() -> Dictionary: return {"hour": 11.25, "weekday": 5}
+	p.heading = func() -> Vector2: return Vector2.RIGHT
+	p.vehicle = func() -> Array: return [Vector3(cam.position.x, 0.0, 0.0), 36.0, false]
+	var pts := PackedVector2Array([Vector2(0, 8), Vector2(600, 8), Vector2(0, 8)])
+	var route := {"pts": pts, "h": PackedFloat32Array([0.0, 0.0, 0.0]), "len": 1200.0,
+			"widths": PackedFloat32Array([2.6, 2.6])}
+	Packs._index_spans(route)
+	var c := p._new_club("nogi_z_mordoru", "run", Packs.RUN_CLUBS["nogi_z_mordoru"], [])
+	c["route"] = route
+	c["phase"] = 5.0
+	p.clubs.append(c)
+	p.tick(0.5)
+	_expect(int(c["placed"]) == 0, "a pack in the camera changed phase")
+	c["phase"] = 480.0
+	route["h"] = PackedFloat32Array([9.0, 9.0, 9.0])
+	p.t = 3.0
+	p.tick(0.5)
+	_expect(int(c["placed"]) == 0, "a pack on another level changed phase")
+	route["h"] = PackedFloat32Array([0.0, 0.0, 0.0])
+	p.t = 6.0
+	p.tick(0.5)
+	var action: Dictionary = c["action"]
+	var arrival := float(action.get("at", INF)) - p.t
+	_expect(int(c["placed"]) == 1 and arrival >= 7.0 and arrival <= 12.0,
+			"a roadside prep group wasn't placed 7–12 s ahead")
+	var phase := float(c["phase"])
+	p.t = 11.0
+	p.tick(0.5)
+	_expect(float(c["phase"]) == phase, "a pending club was relocated a second time")
+	_expect(not Packs.recent_clear(c, Vector2(500.0, 0.0), 1000.0, 119.0), "120 moving seconds lock failed")
+	_expect(not Packs.recent_clear(c, c["planned_at"], 1000.0, 200.0), "350 m lock failed")
+	c["seen_t"] = 990.0
+	_expect(not Packs.recent_clear(c, Vector2(600.0, 0.0), 1000.0, 200.0), "20 s view lock failed")
+	_expect(Packs.recent_clear(c, Vector2(600.0, 0.0), 1020.0, 200.0), "all elapsed locks must release")
+	if not action.is_empty():
+		p.t = float(action["at"]) + 0.5
+		p._moving = 20.0
+		p._update_action(c)
+		_expect(not Packs._performance_clear(c, Vector2(600.0, 0.0), 138.0),
+				"the club's repeat lock was timed from placement instead of its performance")
+	var nav := RouteTrack.new(graph)
+	nav.set_route(PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(10, 200)]), PackedInt32Array([0, 0, 0]))
+	nav.off_d = 0.0
+	p.navigation = func() -> RouteTrack: return nav
+	var ahead := p._road_ahead(Vector3.ZERO, Vector2.RIGHT, 10.0)
+	_expect(ahead.size() > 7 and ahead[0].z > 40.0 and nav.along == 0.0, "the road estimate must follow navigation read-only")
+	_check_visual_credit()
+	_check_action_geometry()
+	var main: Node = load("res://scripts/main.gd").new()
+	var flags: DevFlags = main.get("flags")
+	flags.m = main
+	flags.parse_with(PackedStringArray(["--packs=0"]))
+	main._build_packs({}, flat)
+	_expect(main.get("packs") == null and flat.get_child_count() == 0, "--packs=0 installed a moving Packs node")
+	main.free()
+	flat.free()
+	cam.free()
+	p.free()
+	digest.append("roadside phase, same-level space, three recency locks, census and packs=0")
+
+
+func _check_visual_credit() -> void:
+	var registry := Exposure.new()
+	var visible := func(at: Vector3) -> bool: return at.y == 0.0
+	var points := PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP])
+	var anchors := {"points": points}
+	registry.record(&"packs", &"running_club", "fixture#1", Exposure.Stage.ACTION,
+			func() -> PackedVector3Array: return anchors["points"], false, "warmup", "", 3)
+	registry.record(&"packs", &"cycling_pack", "fixture#2", Exposure.Stage.ACTION, points, false, "watts", "", 2)
+	for i in 6:
+		registry.advance(0.2, 36.0)
+		registry.sample(visible)
+	_expect(int(registry.summary()["exposed"]) == 1, "two visible actors must count only for cycling")
+	anchors["points"] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.BACK])
+	for i in 6:
+		registry.advance(0.2, 36.0)
+		registry.sample(visible)
+	_expect(int(registry.summary()["exposed"]) == 2, "three readable runners must count exactly once")
+
+
+func _check_action_geometry() -> void:
+	var road := PackedVector2Array([Vector2(0, 0), Vector2(40, 0)])
+	var graph := Packs.build_graph([[road, -1, 1.0, 2.6], [road, -1, 1.0, -1.0]], 4.0)
+	_expect(float(graph["space"][Vector2i(0, 1)]) < 0.0, "a coincident footway masked a crossing")
+	var pts := PackedVector2Array([Vector2(0, 0), Vector2(40, 0), Vector2(50, 0), Vector2(90, 0)])
+	var route := {"pts": pts, "widths": PackedFloat32Array([2.6, 0.0, 2.6])}
+	Packs._index_spans(route)
+	for cell: Vector2i in route["cells"]:
+		for span: Vector4 in route["cells"][cell]:
+			_expect(span.z <= 40.0 or span.y >= 50.0, "a performance span continued through the crossing")
+	for k: Packs.ClubAction in [Packs.ClubAction.WARMUP, Packs.ClubAction.COACH, Packs.ClubAction.WATTS]:
+		for j in 6:
+			var mid := Packs.performance_slot(k, j, 0.5, 1.0, 0.45)
+			var end := Packs.performance_slot(k, j, 1.0, 0.0, 0.45)
+			_expect(absf(mid.x) <= 2.0 and absf(mid.y) <= 0.75 and end == Vector3(0.0, 0.45, 0.0),
+					"performance offsets drifted beyond the strip or persisted after the action")
 
 
 # 8. -------------------------------------------------------------------------------------------

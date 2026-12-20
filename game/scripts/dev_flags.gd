@@ -38,6 +38,8 @@ var traffic_census := false
 var street_report_file := ""
 var street_route := ""
 var street_seed := -1
+## Keep the 120 s street baseline. The club census uses five-minute mixed drives.
+var street_clubs := false
 
 ## The game (main.gd), for the values and functions that stay its own.
 var m: Node
@@ -674,6 +676,9 @@ func parse_with(args: PackedStringArray) -> void:
 			show_title = false
 		elif arg.begins_with("--street-seed="):
 			street_seed = maxi(0, int(arg.trim_prefix("--street-seed=")))
+		elif arg == "--street-clubs":
+			street_clubs = true
+			street_report = true
 		elif arg == "--demo":
 			demo = true
 		elif arg.begins_with("--lang="):
