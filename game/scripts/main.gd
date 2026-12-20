@@ -7045,7 +7045,7 @@ func _update_camera(dt: float) -> void:
 		var bike: bool = car.model == "bike"
 		var view := base_size * (CoffeeRun.BIKE_VIEW if bike else 1.0) * shot.w
 		var top: float = float(boat_race.player.spec["top"]) if boat_view else (car.top_speed() if bike else car.max_speed * car.top_mult)
-		var zoom := fcam.speed_zoom(view, minf(speed, top) if boat_view else speed, top, top_down, dt)
+		var zoom := fcam.speed_zoom(view, speed, top, top_down, dt) if not boat_view else fcam.speed_zoom(view, minf(speed, top), top, top_down, dt)
 		if boat_race != null and boat_race.boating():
 			var share := boat_race.view_share(speed)  # boat_race.gd: the rings stay readable, flat out it opens up
 			view *= share.x

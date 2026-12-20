@@ -390,8 +390,8 @@ func install(ctx: GameCtx) -> bool:
 	dialogue = ctx.dialogue
 	car = ctx.car
 	log_on = ctx.flags.boat_log
-	autopilot = ctx.flags.autopilot or ctx.flags.boat_flag == "auto"
-	v2 = ctx.flags.boat_flag == "v2"
+	autopilot = ctx.flags.autopilot or ctx.flags.boat_flag in ["auto", "v2auto"]
+	v2 = ctx.flags.boat_flag in ["v2", "v2auto"]
 	force_hours = ctx.flags.boat_flag != ""
 	vehicle = ctx.vehicle
 	seen = ctx.seen
@@ -410,7 +410,7 @@ func joined(ctx: GameCtx) -> void:
 		jobs.boat_spot = fleet_spot(1)
 		jobs._show_places(jobs._places_shown, true)
 	var how: String = ctx.flags.boat_flag
-	if how in ["race", "auto", "v2"]:
+	if how in ["race", "auto", "v2", "v2auto"]:
 		get_tree().create_timer(1.0).timeout.connect(func() -> void:
 			var at := CAR_SPOT
 			car.global_position = Vector3(at.x, map.ground_height(at.x, at.y), at.y)

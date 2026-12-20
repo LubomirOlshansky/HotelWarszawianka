@@ -6359,7 +6359,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--road-log` | road life: print `road:` lines: each ambulance (lane, hospital, distance), in its way, blocking, thanks, hits, its end; each "Zielone!" honk |
 | `--boat-race`, `--boat-race=call` | boat race (`boat_race.gd`): Szymek rings now, whatever the time |
 | `--boat-race=race` | boat race: the car at the start pontoon and straight onto the grid (3-2-1) |
-| `--boat-race=v2` | Szprotka v2 slice: the car at the start pontoon and straight onto the grid with charge-based nitro, airborne tricks, and the v2 handling profile |
+| `--boat-race=v2` / `=v2auto` | Szprotka v2 slice: the car at the start pontoon and straight onto the grid with charge-based nitro, airborne tricks, and the v2 handling profile; `v2auto` drives the player with the rivals' driver (shots, bots) |
 | `--boat-race=auto` | boat race: as `race`, with the player's boat driven by the rivals' driver (the shots and the full-race probe) |
 | `--dekalog`, `--dekalog=call` | Kieślowski tour (`tour.gd` with `data/dekalog_tour.json`): Claire rings now, whatever the time |
 | `--dekalog=go` / `=auto` / `=0` | Kieślowski tour: the car at Centralna and the tour started (`auto`: the cards answer themselves; with `--autopilot` the car goes to each stop too, the whole tour by itself); `0`: none |
