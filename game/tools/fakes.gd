@@ -1047,12 +1047,19 @@ class Sfx extends Node3D:
 
 	## sfx.gd's `horn` and road life's `ambulance_siren`: the horns' places, the siren's last place.
 	var horns: Array = []
+	var horn_reasons: Array[int] = []
 	var siren := Vector3.INF
 	## True while the last siren asked for was the fire engine's.
 	var siren_fire := false
 
-	func horn(at: Vector3) -> void:
+	func horn(at: Vector3, reason: int) -> void:
 		horns.append(at)
+		horn_reasons.append(reason)
+
+	func try_traffic_horn(at: Vector3, two_tone: bool, gain_db: float, reason: int) -> bool:
+		horn(at, reason)
+		play_at("horn_double" if two_tone else "horn", at, gain_db)
+		return true
 
 	func ambulance_siren(at: Vector3, fire := false) -> void:
 		siren = at

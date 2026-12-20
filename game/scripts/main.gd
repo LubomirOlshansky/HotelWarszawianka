@@ -58,6 +58,7 @@ const Missions := preload("res://scripts/missions.gd")
 const Skids := preload("res://scripts/skids.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const TrafficManners := preload("res://scripts/traffic_manners.gd")
 const Trams := preload("res://scripts/trams.gd")
 const Trains := preload("res://scripts/trains.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
@@ -2163,9 +2164,16 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 	if trams != null:
 		trams.bell.connect(sfx.tram_bell)
 	if traffic != null:
-		traffic.blocked_by_player.connect(func(d): sfx.horn(d.pos))
-		traffic.obstruction_horn.connect(func(d): sfx.horn(d.pos))
-		traffic.bumped_driver.connect(func(d): sfx.horn(d.pos))
+		traffic.blocked_by_player.connect(func(d: Traffic.Driver) -> void:
+			if d.obstruction_reason == TrafficManners.Obstruction.PLAYER:
+				sfx.try_traffic_horn(d.pos, d.temperament == TrafficManners.Temperament.IMPATIENT,
+						-1.5, Sfx.HornReason.PLAYER_BLOCK)
+			elif TrafficManners.can_horn(traffic, d):
+				sfx.horn(d.pos, Sfx.HornReason.PLAYER_BLOCK))
+		traffic.obstruction_horn.connect(func(d: Traffic.Driver) -> void:
+			var impatient := d.temperament == TrafficManners.Temperament.IMPATIENT
+			sfx.try_traffic_horn(d.pos, impatient, -2.0 if impatient else -4.0, Sfx.HornReason.NPC_STALL))
+		traffic.bumped_driver.connect(func(d): sfx.horn(d.pos, Sfx.HornReason.BUMP))
 	if eggs != null:
 		eggs.flushed.connect(sfx.pigeons)
 	if zamkowy_life != null:
@@ -3785,9 +3793,8 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 	if traffic != null:
 		life.on_screen = traffic.on_screen
 		life.view = traffic  # loop MW-4's cost cut: its view rectangle for who is on screen
-		# The player has no horn yet (BACKLOG): the AI cars' horns at the player make the dogs bark.
+		# Traffic reactions to the player also reach nearby dogs.
 		traffic.blocked_by_player.connect(func(d): life.horn(d.pos))
-		traffic.obstruction_horn.connect(func(d): life.horn(d.pos))
 		traffic.bumped_driver.connect(func(d): life.horn(d.pos))
 	# Sessions played: the trend cycle's day without Live (saved like the rest of the keep).
 	life.session = int(wallet.keep.get("life_sessions", 0))

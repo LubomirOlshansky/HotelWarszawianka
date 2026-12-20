@@ -42,6 +42,8 @@ const Hud := preload("res://scripts/hud.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Manners := preload("res://scripts/traffic_manners.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -120,6 +122,7 @@ func _run() -> void:
 	await _check_blocking_interruptions(map)
 	await _check_tunnel_block(map, g)
 	await _check_tunnel_encounter(map, g)
+	await _check_green_horn(map)
 	await _check_ambulance(map, digest, "fire")
 	await _check_hit(map, digest)
 	await _check_fire_hit(map, digest)
@@ -485,6 +488,49 @@ func _life(map: Node3D, respect: int) -> Array:
 	root.add_child(life)
 	life.setup(7)
 	return [life, traffic, car, ctx.wallet, ctx.hud, ctx.sfx, made[2], speed, radio]
+
+
+func _check_green_horn(map: Node3D) -> void:
+	var bits := _life(map, 0)
+	await process_frame
+	var life: RoadLife = bits[0]
+	var traffic: Traffic = bits[1]
+	var car: Node3D = bits[2]
+	var sfx: Fakes.Sfx = bits[5]
+	var g := life.graph
+	life._honk_wait = 0.0
+	var at := g.point_at(0, 180.0, g.lane_offset(0, 0))
+	car.global_position = Vector3(at.x, 0.0, at.y)
+	car.rotation.y = -PI * 0.5
+	traffic.player_pos = car.global_position
+	var driver := traffic.add_car(0, 0, 173.0, 0, Color.WHITE)
+	driver.manner_profile = true
+	driver.visible = true
+	Manners.observe(traffic, driver, null, 2.0, INF, 2.0, false, 0.1)
+
+	g.ctrl_groups.append(2)
+	g.ctrl_offset.append(0.0)
+	g.e_stops[0] = PackedFloat32Array([185.0, 0.0, 0.0])
+	g.clock = LaneGraph.GREEN_TIME + LaneGraph.AMBER_TIME + 0.5
+	var stopped := [car.global_position, 0.0, false]
+	life._green_step(Rules.GREEN_WAIT, stopped)
+	_want(sfx.horns.is_empty(), "green: a road life horn sounded at red")
+
+	g.clock = LaneGraph.CYCLE
+	# Choose a deterministic successful joke roll, independent of other road life RNG calls.
+	for seed_value in 100:
+		life._rng.seed = seed_value
+		var before := life._rng.state
+		if life._rng.randf() <= RoadLife.HONK_CHANCE:
+			life._rng.state = before
+			break
+	life._green_step(Rules.GREEN_WAIT, stopped)
+	_want(sfx.horn_reasons == [Sfx.HornReason.GREEN_WAIT] and sfx.horns == [driver.pos],
+			"green: road life did not request the direct follower's horn through SFX")
+	_want(driver.obstruction_horn_state == Manners.Horn.REQUESTED,
+			"green: road life left the same obstruction eligible for another horn")
+	_free(bits)
+	await process_frame
 
 
 ## The player drives east at 30 km/h in the lane by the centre line; `mode` "aside": they move to
@@ -1178,6 +1224,8 @@ func _check_wedding(map: Node3D, digest: PackedStringArray) -> void:
 			life.step(0.25)
 	if life.wed_honks < 3 or life.wed_shouts < 1:
 		problems.append("wedding: %d honks and %d shouts in 12 s near the player (want 3+, 1+)" % [life.wed_honks, life.wed_shouts])
+	_want(sfx.horn_reasons.count(Sfx.HornReason.WEDDING) == life.wed_honks,
+			"wedding: a convoy horn bypassed road horn admission")
 	var r0: int = wallet.respect
 	life.honk(car.global_position + Vector3(0.0, 0.0, 200.0))
 	life.honk(cars[cars.size() - 1].pos + Vector3(-8.0, 0.0, 0.0))

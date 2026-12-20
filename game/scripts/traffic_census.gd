@@ -5,6 +5,7 @@ const Traffic := preload("res://scripts/traffic.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Trams := preload("res://scripts/trams.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 const SAMPLE_SECONDS := 0.5
 const WINDOW_SECONDS := 60.0
 const EPS := 0.00001
@@ -15,6 +16,7 @@ var _traffic: Traffic
 var _walkers: Pedestrians
 var _trams: Trams
 var _elapsed := 0.0
+var _moving := 0.0
 var _window := 1
 var _samples := 0
 var _speed := PackedFloat32Array()
@@ -25,6 +27,7 @@ var _lane_changes := 0
 var _siren_lane_changes := 0
 var _box_changes := 0
 var _horns := 0
+var _horns_by_reason: Dictionary[int, Vector3i] = {}
 var _walkers_on_road := 0
 
 
@@ -36,6 +39,9 @@ func _init(traffic: Traffic, walkers: Pedestrians = null, trams: Trams = null) -
 
 func advance(dt: float) -> void:
 	_elapsed += dt
+	var vel := _traffic.player_vel
+	if vel.x * vel.x + vel.z * vel.z > (3.0 / 3.6) ** 2:
+		_moving += dt
 	while _elapsed + EPS >= (_samples + 1) * SAMPLE_SECONDS:
 		_samples += 1
 		_sample()
@@ -62,9 +68,12 @@ func lane_changed(d: Traffic.Driver, siren: bool) -> void:
 		_box_changes += 1
 
 
-func horn(at: Vector3) -> void:
-	if _in_view(at, 0.0):
+func horn(at: Vector3, reason: int, admitted: bool, played: bool) -> void:
+	# Retain the C1 in-view count at the pre-playback admission point.
+	if admitted and _in_view(at, 0.0):
 		_horns += 1
+	var counts: Vector3i = _horns_by_reason.get(reason, Vector3i.ZERO)
+	_horns_by_reason[reason] = counts + Vector3i(1, int(admitted), int(played))
 
 
 func _town(d: Traffic.Driver) -> bool:
@@ -117,19 +126,35 @@ func _emit_window(seconds: float) -> void:
 	var n := _speed.size()
 	var car_minutes := n * SAMPLE_SECONDS / 60.0
 	var samples := _samples - (_window - 1) * roundi(WINDOW_SECONDS / SAMPLE_SECONDS)
+	var horns := {}
+	for reason: int in Sfx.HornReason.values():
+		var counts: Vector3i = _horns_by_reason.get(reason, Vector3i.ZERO)
+		horns[Sfx.HornReason.find_key(reason).to_lower()] = {
+			"requested": counts.x, "admitted": counts.y, "played": counts.z,
+		}
+	var npc: Vector3i = _horns_by_reason.get(Sfx.HornReason.NPC_STALL, Vector3i.ZERO)
+	var player: Vector3i = _horns_by_reason.get(Sfx.HornReason.PLAYER_BLOCK, Vector3i.ZERO)
+	var green: Vector3i = _horns_by_reason.get(Sfx.HornReason.GREEN_WAIT, Vector3i.ZERO)
+	var driver_playbacks := npc.z + player.z + green.z
 	window_ready.emit({
 		"minute": _window, "seconds": seconds, "samples": samples,
+		"moving_seconds": _moving,
 		"town_cars_seen": _seen.size(), "car_minutes": car_minutes, "speed_samples": n,
 		"speed_ratio": {"p10": _percentile(0.1), "p50": _percentile(0.5), "p90": _percentile(0.9)},
 		"lane_changes": _lane_changes, "siren_lane_changes": _siren_lane_changes,
 		"lane_changes_per_car_minute": (_lane_changes + _siren_lane_changes) / car_minutes if n > 0 else null,
 		"town_overtakes": 0,  # Ordinary traffic has no slower-town-car pass policy yet.
 		"horn_requests": _horns, "horns_per_minute": _horns * 60.0 / seconds,
+		"horns_by_reason": horns,
+		"npc_horn_admissions_per_moving_minute": npc.y * 60.0 / _moving if _moving > EPS else null,
+		"npc_horn_playbacks_per_moving_minute": npc.z * 60.0 / _moving if _moving > EPS else null,
+		"npc_horn_share": float(npc.z) / driver_playbacks if driver_playbacks > 0 else null,
 		"cars_stopped_over_cycle": _stopped.size(), "lane_changes_in_junction": _box_changes,
 		"walkers_on_carriageway_mean": float(_walkers_on_road) / samples if samples > 0 else null,
 		"trams_held": _held_trams.size(),
 	})
 	_window += 1
+	_moving = 0.0
 	_speed.clear()
 	_seen.clear()
 	_stopped.clear()
@@ -138,6 +163,7 @@ func _emit_window(seconds: float) -> void:
 	_siren_lane_changes = 0
 	_box_changes = 0
 	_horns = 0
+	_horns_by_reason.clear()
 	_walkers_on_road = 0
 
 

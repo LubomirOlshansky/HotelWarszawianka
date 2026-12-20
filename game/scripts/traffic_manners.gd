@@ -8,8 +8,10 @@ const Models := preload("res://scripts/models.gd")
 enum Temperament { PATIENT, NORMAL, IMPATIENT, NERVOUS }
 enum Obstruction { NONE, PLAYER, PARKED, STALL }
 enum Stop { FREE, TRAFFIC, CONTROL }
+enum Horn { UNCHECKED, DECLINED, REQUESTED }
 
 const SEED := 2033
+const HORN_SEED := 2034
 ## Cumulative shares in Patient, Normal, Impatient, Nervous order.
 const CAR_SHARES := Vector3(0.25, 0.75, 0.90)
 const TAXI_SHARES := Vector3(0.12, 0.58, 0.95)
@@ -22,6 +24,8 @@ const POLITENESS := [0.50, 0.32, 0.12, 0.65]
 const HORN_WAIT := [4.5, 2.5, 1.2, 3.5]
 const PASS_WAIT := [4.0, 2.5, 1.8, 4.5]
 const HORN_COOLDOWN := [15.0, 12.0, 8.0, 14.0]
+const STALL_HORN_CHANCE := [0.18, 0.42, 0.80, 0.12]
+const PLAYER_HORN_CHANCE := [0.40, 0.65, 0.90, 0.30]
 const MOVE_COOLDOWN := [7.0, 5.0, 3.5, 9.0]
 ## The signal and opposing-lane manoeuvre have their own hooks in S5c and S5d.
 const SIGNAL_LEAD := [1.5, 1.3, 1.1, 1.6]
@@ -115,7 +119,7 @@ static func clear_obstruction(d: Traffic.Driver) -> void:
 	d.obstruction_edge = -1
 	d.obstruction_lane = -1
 	d.blocked = 0.0
-	d.horn_count = 0
+	d.obstruction_horn_state = Horn.UNCHECKED
 	d.reverse_used = false
 
 
@@ -161,15 +165,9 @@ static func observe(traffic: Traffic, d: Traffic.Driver, lead: Traffic.Driver, g
 	if d.v >= STOPPED_V:
 		return
 	d.blocked += dt
-	var now := traffic.graph.clock
 	var profile := d.temperament
-	if d.blocked >= HORN_WAIT[profile] and now >= d.horn_ready_at:
-		d.horn_count += 1
-		d.horn_ready_at = now + HORN_COOLDOWN[profile]
-		if reason == Obstruction.PLAYER:
-			traffic.blocked_by_player.emit(d)
-		else:
-			traffic.obstruction_horn.emit(d)
+	if d.obstruction_horn_state == Horn.UNCHECKED and d.blocked >= HORN_WAIT[profile]:
+		_obstruction_horn(traffic, d, lead if reason != Obstruction.PLAYER else null)
 	var wait: float = Traffic.PARKED_WAIT if reason == Obstruction.PARKED else PASS_WAIT[profile]
 	if d.blocked >= wait:
 		var room := 12.0
@@ -178,9 +176,64 @@ static func observe(traffic: Traffic, d: Traffic.Driver, lead: Traffic.Driver, g
 		_try_lane(traffic, d, room, true)
 
 
+## The first chance to honk spends this episode's decision, including during a
+## cooldown. Only a fresh obstruction can make another ordinary request.
+static func _obstruction_horn(traffic: Traffic, d: Traffic.Driver, lead: Traffic.Driver) -> void:
+	d.obstruction_horn_state = Horn.DECLINED
+	var now := traffic.graph.clock
+	if now < d.horn_ready_at or not can_horn(traffic, d):
+		return
+	if lead != null and (not _ordinary_horn_driver(lead) or lead.halting or lead.manner_stop_reason == Stop.CONTROL \
+			or absf(lead.pos.y - d.pos.y) > Traffic.BODY_LEVEL_GAP):
+		return
+	var player := d.obstruction_reason == Obstruction.PLAYER
+	var chances := PLAYER_HORN_CHANCE if player else STALL_HORN_CHANCE
+	if traffic._horn_rng.randf() >= chances[d.temperament]:
+		return
+	_request_horn(d, now)
+	if player:
+		traffic.blocked_by_player.emit(d)
+	else:
+		traffic.obstruction_horn.emit(d)
+
+
+## A red can be just past the binding physical gap, e.g. beyond a stopped player.
+## Check the local approach only when a horn is considered.
+static func can_horn(traffic: Traffic, d: Traffic.Driver) -> bool:
+	return d.edge >= 0 and _ordinary_horn_driver(d) and d.visible and d.clip > 0.0 and not d.parked and not d.in_conn \
+			and not d.held and not d.halting and not d.arrived and d.stun <= 0.0 and d.daze <= 0.0 \
+			and d.yield_t <= 0.0 and d.back == Traffic.BACK_NONE and d.manner_stop_reason != Stop.CONTROL \
+			and absf(d.pos.y - traffic.player_pos.y) <= Traffic.BODY_LEVEL_GAP \
+			and traffic._red_gap(d) > Traffic.PARKED_LOOK + d.length
+
+
+static func _ordinary_horn_driver(d: Traffic.Driver) -> bool:
+	return d.active and d.kind in [Traffic.Kind.CAR, Traffic.Kind.TAXI, Traffic.Kind.VAN, Traffic.Kind.BUS] \
+			and not d.ghost and not d.chase and not d.loud and d.crazy == 0 \
+			and d.race_accel <= 0.0 and d.dress != Traffic.DRESS_WEDDING \
+			and (d.kind != Traffic.Kind.BUS or d.shape != Models.BUS_FIRE)
+
+
+## Road life owns the joke at a green. It can spend the same episode's one request
+## if the driver has not already honked at the player.
+static func claim_green_horn(traffic: Traffic, d: Traffic.Driver) -> bool:
+	var now := traffic.graph.clock
+	if traffic._race_traffic_owner != null or d.v >= STOPPED_V or d.obstruction_reason != Obstruction.PLAYER \
+			or d.obstruction_horn_state == Horn.REQUESTED or now < d.horn_ready_at or not can_horn(traffic, d):
+		return false
+	_request_horn(d, now)
+	return true
+
+
+static func _request_horn(d: Traffic.Driver, now: float) -> void:
+	d.obstruction_horn_state = Horn.REQUESTED
+	d.horn_ready_at = now + HORN_COOLDOWN[d.temperament]
+
+
 static func _free_stall(lead: Traffic.Driver) -> bool:
 	return lead.manner_profile and lead.v < STOPPED_V and lead.still >= STALL_SECONDS \
-			and lead.manner_stop_reason == Stop.FREE and not lead.held and lead.stun <= 0.0 \
+			and lead.manner_stop_reason == Stop.FREE and lead.obstruction_reason == Obstruction.NONE \
+			and not lead.held and lead.stun <= 0.0 \
 			and lead.daze <= 0.0 and not lead.arrived and not lead.halting and lead.yield_t <= 0.0 \
 			and lead.route.is_empty() and lead.race_accel <= 0.0 and not lead.chase
 

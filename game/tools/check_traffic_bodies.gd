@@ -25,6 +25,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Trams := preload("res://scripts/trams.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Main := preload("res://scripts/main.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
@@ -216,6 +217,9 @@ func _check_census(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 	traffic.census_lane_change = census.lane_changed
 	var rows: Array[Dictionary] = []
 	census.window_ready.connect(func(row: Dictionary) -> void: rows.append(row))
+	census.horn(d.pos, Sfx.HornReason.NPC_STALL, false, false)
+	census.horn(d.pos, Sfx.HornReason.NPC_STALL, true, false)
+	census.horn(d.pos, Sfx.HornReason.BUMP, true, true)
 	var expected := 0
 	for room in [1000.0, 12.0]:
 		var lane := d.lane
@@ -236,6 +240,10 @@ func _check_census(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		var row := rows[0]
 		if row["lane_changes"] != expected:
 			problems.append("traffic census: counted %d lane changes, observed %d commits" % [row["lane_changes"], expected])
+		var horns: Dictionary = row["horns_by_reason"]
+		if horns["npc_stall"] != {"requested": 2, "admitted": 1, "played": 0} \
+				or horns["bump"] != {"requested": 1, "admitted": 1, "played": 1}:
+			problems.append("traffic census: the horn counts mixed decisions, playback or causes")
 		for value: Variant in row.values() + row["speed_ratio"].values():
 			if (value is float or value is int) and (not is_finite(float(value)) or value < 0):
 				problems.append("traffic census: negative or non-finite metric")
@@ -1416,6 +1424,7 @@ func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 	await process_frame
 	_check_manner_spawn(traffic)
 	_check_manner_episodes(traffic)
+	_check_horn_causes(traffic)
 	_check_tram_crossing(traffic, car)
 	_check_moving_tram(traffic, car)
 	_check_player_level(traffic, car)
@@ -1473,6 +1482,8 @@ func _check_manner_spawn(traffic: Traffic) -> void:
 func _check_manner_episodes(traffic: Traffic) -> void:
 	var g := traffic.graph
 	var clock_was := g.clock
+	var rng_was := traffic._horn_rng.state
+	_horn_roll(traffic._horn_rng, Manners.STALL_HORN_CHANCE[Manners.Temperament.NORMAL], true)
 	var d := traffic.add_car(0, 0, 178.0, 0, Color.WHITE)
 	d.manner_profile = true
 	var horns: Array[int] = []
@@ -1491,11 +1502,11 @@ func _check_manner_episodes(traffic: Traffic) -> void:
 	if not is_equal_approx(d.blocked, 0.7) or not horns.is_empty() or d.obstruction_generation != replacement.generation:
 		problems.append("manners: a new parked generation inherited the previous obstruction time")
 	_manner_frames(traffic, d, 110)
-	if d.horn_count != 1 or horns != [replacement.generation]:
+	if d.obstruction_horn_state != Manners.Horn.REQUESTED or horns != [replacement.generation]:
 		problems.append("manners: a normal driver did not honk after waiting 2.5 s on the same blockage")
-	_manner_frames(traffic, d, 2 * 60)
-	if d.horn_count != 1 or horns.size() != 1:
-		problems.append("manners: a horn repeated before the driver's cooldown")
+	_manner_frames(traffic, d, 30 * 60)
+	if horns.size() != 1:
+		problems.append("manners: a continuous blockage produced another horn after the cooldown")
 
 	# The signal stop line is nearer than the parked leader, then the tram and the junction take over.
 	g.ctrl_groups.append(2)
@@ -1540,13 +1551,130 @@ func _check_manner_episodes(traffic: Traffic) -> void:
 	var reused := traffic.add_bus(0, 0, 100.0)
 	if reused != d or reused.blocked != 0.0 or reused.obstruction_reason != Manners.Obstruction.NONE \
 			or reused.obstruction_generation != -1 or reused.obstruction_edge != -1 or reused.obstruction_lane != -1 \
-			or reused.horn_count != 0 or reused.horn_ready_at != 0.0 or reused.attempt_ready_at != 0.0 or reused.reverse_used:
+			or reused.obstruction_horn_state != Manners.Horn.UNCHECKED or reused.horn_ready_at != 0.0 \
+			or reused.attempt_ready_at != 0.0 or reused.reverse_used:
 		problems.append("manners: a released and reused driver kept obstruction state")
 	traffic.remove(reused)
 	traffic.remove(learner)
 	traffic.drop_parked(beside)
 	traffic.obstruction_horn.disconnect(watch)
 	g.clock = clock_was
+	traffic._horn_rng.state = rng_was
+
+
+## Exercise the real obstruction decisions with binding gaps and no available passing lane.
+func _check_horn_causes(traffic: Traffic) -> void:
+	var g := traffic.graph
+	var clock_was := g.clock
+	var rng_was := traffic._horn_rng.state
+	var d := traffic.add_car(0, 0, 172.0, 0, Color.WHITE)
+	var lead := traffic.add_car(0, 0, 178.0, 0, Color.WHITE)
+	var tail := traffic.add_car(0, 0, 166.0, 0, Color.WHITE)
+	for who in [d, lead, tail]:
+		who.manner_profile = true
+		who.visible = true
+		who.v = 0.0
+		who.attempt_ready_at = INF
+	lead.still = 2.0
+	var npc: Array[Traffic.Driver] = []
+	var player: Array[Traffic.Driver] = []
+	var npc_watch := func(who: Traffic.Driver) -> void: npc.append(who)
+	var player_watch := func(who: Traffic.Driver) -> void: player.append(who)
+	traffic.obstruction_horn.connect(npc_watch)
+	traffic.blocked_by_player.connect(player_watch)
+	var wait: float = Manners.HORN_WAIT[d.temperament]
+	var stall_chance: float = Manners.STALL_HORN_CHANCE[d.temperament]
+	var player_chance: float = Manners.PLAYER_HORN_CHANCE[d.temperament]
+	_horn_roll(traffic._horn_rng, stall_chance, true)
+	lead.v = 1.0
+	Manners.observe(traffic, d, lead, 2.0, 2.0, INF, false, wait)
+	lead.v = 0.0
+	lead.halting = true
+	lead.parked = true
+	Manners.observe(traffic, d, lead, 2.0, 2.0, INF, false, wait)
+	lead.halting = false
+	Manners.clear_obstruction(d)
+	lead.kind = Traffic.Kind.POLICE
+	Manners.observe(traffic, d, lead, 2.0, 2.0, INF, false, wait)
+	lead.kind = Traffic.Kind.CAR
+	lead.parked = false
+	lead.manner_stop_reason = Manners.Stop.CONTROL
+	Manners.observe(traffic, d, lead, 2.0, 2.0, INF, false, wait)
+	if not npc.is_empty():
+		problems.append("horn: slow traffic, boarding, police or a controlled leader caused a horn")
+	lead.manner_stop_reason = Manners.Stop.FREE
+	Manners.observe(traffic, d, lead, 2.0, 2.0, INF, false, wait)
+	d.still = 2.0
+	Manners.observe(traffic, tail, d, 2.0, 2.0, INF, false, wait)
+	if npc != [d] or not player.is_empty() or tail.horn_ready_at != 0.0:
+		problems.append("horn: a direct stall reaction crossed to the player or spread back through the queue")
+
+	_horn_roll(traffic._horn_rng, stall_chance, false)
+	var stalled := d.horn_ready_at
+	g.clock = stalled + 1.0
+	Manners.clear_obstruction(d)
+	Manners.observe(traffic, d, lead, 2.0, 2.0, INF, false, wait)
+	var after_roll := traffic._horn_rng.state
+	Manners.observe(traffic, d, lead, 2.0, 2.0, INF, false, 30.0)
+	if npc != [d] or d.obstruction_horn_state != Manners.Horn.DECLINED or traffic._horn_rng.state != after_roll:
+		problems.append("horn: an unwilling driver rolled again during the same episode")
+
+	# A player in front of a nearby red binds before the line in IDM. It still cannot cause a horn.
+	Manners.clear_obstruction(d)
+	g.ctrl_groups.append(2)
+	g.ctrl_offset.append(0.0)
+	g.e_stops[0] = PackedFloat32Array([184.0, 0.0, 0.0])
+	g.clock = ceilf(g.clock / LaneGraph.CYCLE) * LaneGraph.CYCLE + LaneGraph.GREEN_TIME + LaneGraph.AMBER_TIME + 0.5
+	_horn_roll(traffic._horn_rng, player_chance, true)
+	Manners.observe(traffic, d, null, 2.0, INF, 2.0, false, wait)
+	if not player.is_empty():
+		problems.append("horn: the binding player drew a horn at a nearby red")
+	g.e_stops[0] = PackedFloat32Array()
+	g.ctrl_groups.resize(0)
+	g.ctrl_offset.resize(0)
+
+	# A green joke and a general player reaction compete for one request in both orders.
+	Manners.clear_obstruction(d)
+	Manners.observe(traffic, d, null, 2.0, INF, 2.0, false, wait)
+	if player != [d] or Manners.claim_green_horn(traffic, d) or npc != [d]:
+		problems.append("horn: a player block did not stay player-directed or allowed a second green horn")
+	g.clock = d.horn_ready_at + 1.0
+	Manners.clear_obstruction(d)
+	Manners.observe(traffic, d, null, 2.0, INF, 2.0, false, 0.1)
+	if not Manners.claim_green_horn(traffic, d):
+		problems.append("horn: a fresh player obstruction could not be claimed by the green joke")
+	g.clock = d.horn_ready_at + 1.0
+	Manners.observe(traffic, d, null, 2.0, INF, 2.0, false, wait)
+	if player != [d]:
+		problems.append("horn: a general player horn followed the green joke during one obstruction")
+
+	Manners.clear_obstruction(d)
+	Manners.observe(traffic, d, null, 2.0, INF, 2.0, false, 0.1)
+	Manners.claim_green_horn(traffic, d)
+	var ready := d.horn_ready_at
+	# A fresh stall appears during d's cooldown. The other driver is also tested
+	# as its direct follower, with an independent clock.
+	_horn_roll(traffic._horn_rng, stall_chance, true)
+	Manners.observe(traffic, d, lead, 2.0, 2.0, INF, false, wait)
+	Manners.observe(traffic, tail, lead, 2.0, 2.0, INF, false, wait)
+	if npc != [d, tail] or d.horn_ready_at != ready or tail.horn_ready_at <= g.clock:
+		problems.append("horn: callers shared a cooldown or a new episode bypassed a driver's cooldown")
+	traffic.obstruction_horn.disconnect(npc_watch)
+	traffic.blocked_by_player.disconnect(player_watch)
+	for who in [d, lead, tail]:
+		traffic.remove(who)
+	g.clock = clock_was
+	traffic._horn_rng.state = rng_was
+
+
+func _horn_roll(rng: RandomNumberGenerator, chance: float, willing: bool) -> void:
+	for seed_value in 100:
+		rng.seed = seed_value
+		var before := rng.state
+		if (rng.randf() < chance) == willing:
+			rng.state = before
+			return
+	problems.append("horn: fixture did not find a seed for the requested chance")
 
 
 func _park_for_manners(traffic: Traffic, s: float, lane: int) -> Traffic.Driver:

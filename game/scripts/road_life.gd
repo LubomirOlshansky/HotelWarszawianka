@@ -28,7 +28,7 @@ extends Node
 ## its lights off and joins the traffic until the band lets it go out of sight.
 ##
 ## **"Zielone!"** The player's car stands at a light that went green GREEN_WAIT s ago with a car
-## behind it: that car honks (sfx.gd `horn`) and its driver shouts (dialogue.json `road_life`
+## behind it: that car honks and its driver shouts (dialogue.json `road_life`
 ## "green"); at most once every HONK_GAP s.
 ##
 ## **The Elka (2026-11-26).** traffic.gd dresses a few of the band's cars as a driving school's
@@ -53,6 +53,8 @@ const Rules := preload("res://scripts/road_rules.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Models := preload("res://scripts/models.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Manners := preload("res://scripts/traffic_manners.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 
 const TICK := 0.25
 ## Seconds to the first ambulance, and from one leaving to the next.
@@ -587,7 +589,7 @@ func _rules(d: Traffic.Driver, amb: Vector2, me: Vector2, v: Array, dt: float) -
 			_toast(_tag("block"), took)
 			_shout(d, _crew("block"))
 			if sfx != null:
-				sfx.horn(d.pos)
+				sfx.horn(d.pos, Sfx.HornReason.EMERGENCY)
 			_log("blocked the %s %.1f s at %.0f km/h: -%d respect" % [_what(), block_t, pv * 3.6, took])
 	else:
 		if bool(run["was_in_way"]) and not bool(run["thanked"]) and not bool(run["blocked"]) and not bool(run["hit"]) \
@@ -693,29 +695,33 @@ func _green_step(dt: float, v: Array) -> void:
 	_green_t += dt
 	if _honk_wait > 0.0 or _green_t < Rules.GREEN_WAIT:
 		return
-	var behind = _car_behind(road["fwd"])
+	var behind := _car_behind(road)
 	if behind == null or not Rules.honk_at_green(_green_t, to_line, Vector2(behind.pos.x, behind.pos.z).distance_to(
 			Vector2(car.global_position.x, car.global_position.z))):
 		return
 	_honk_wait = HONK_GAP
-	if _rng.randf() > HONK_CHANCE:
+	if _rng.randf() > HONK_CHANCE or not Manners.claim_green_horn(traffic, behind):
 		return
 	honks += 1
 	if sfx != null:
-		sfx.horn(behind.pos)
+		sfx.try_traffic_horn(behind.pos, false, -1.5, Sfx.HornReason.GREEN_WAIT)
 	_shout(behind, "green")
 	_log("honked at a green after %.1f s" % _green_t)
 
 
 ## The traffic car standing right behind the player's car in their lane, or null.
-func _car_behind(fwd: Vector2):
-	var me := Vector2(car.global_position.x, car.global_position.z)
-	var best = null
+func _car_behind(road: Dictionary) -> Traffic.Driver:
+	var me := car.global_position
+	var fwd: Vector2 = road["fwd"]
+	var edge: int = road["e"]
+	var lane: int = road["lane"]
+	var best: Traffic.Driver
 	var best_d := Rules.BEHIND_NEAR + 0.001
-	for o in traffic.drivers():
-		if o.kind >= 4 or o.parked or o.v > 1.0 or o.tag == "fire":
+	for o: Traffic.Driver in traffic.drivers():
+		if o.edge != edge or o.lane != lane or o.in_conn or o.ghost \
+				or absf(o.pos.y - me.y) > Traffic.BODY_LEVEL_GAP:
 			continue
-		var rel := Vector2(o.pos.x, o.pos.z) - me
+		var rel := Vector2(o.pos.x - me.x, o.pos.z - me.z)
 		var along := rel.dot(fwd)
 		if along > -2.0 or absf(rel.cross(fwd)) > Rules.WAY_SIDE:
 			continue
@@ -926,7 +932,7 @@ func _convoy_step(dt: float, v: Array) -> void:
 								points.append(d.pos)
 						return points)
 		if sfx != null:
-			sfx.play_at("horn_double" if _rng.randf() < 0.5 else "horn", who.pos, _rng.randf_range(-4.0, -1.0))
+			sfx.try_traffic_horn(who.pos, _rng.randf() < 0.5, _rng.randf_range(-4.0, -1.0), Sfx.HornReason.WEDDING)
 	convoy["shout_t"] = float(convoy["shout_t"]) - dt
 	if int(convoy["shouts"]) < WED_SHOUTS and float(convoy["shout_t"]) <= 0.0:
 		convoy["shout_t"] = WED_SHOUT_GAP

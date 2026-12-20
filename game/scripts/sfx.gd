@@ -23,6 +23,12 @@ extends Node3D
 const DIR := "res://audio/sfx/"
 ## Build 19's gate: every sound is stopped and let go at the quit, so none leaks at exit.
 const QuietQuit := preload("res://scripts/quiet_quit.gd")
+const LaneGraph := preload("res://scripts/lane_graph.gd")
+enum HornReason { PLAYER_BLOCK, NPC_STALL, BUMP, GREEN_WAIT, WEDDING, EMERGENCY, CRAZY, SCRIPTED }
+const HORN_GAP := 2.5
+const NPC_HORN_RANGE := 38.0
+const NPC_HORN_GAP := 4.0
+const NPC_HORN_WINDOW := 20.0
 ## The rpm each engine loop was recorded at (tools/make_sfx.py prints them).
 const ENGINE_RPM := [850.0, 2397.0, 4500.0]
 ## Gearbox: the speed (m/s) where each gear tops out; first gear starts at rest.
@@ -319,8 +325,10 @@ var _rotor := 0.0
 var _lift_on := false
 var _pub_on := false
 var _hit_wait := 0.0
-var _horn_wait := 0.0
-## Optional debug observer of road horn requests, before audio culling or headless muting.
+var _horn_ready_at := 0.0
+var _last_npc_horn := -INF
+var _previous_npc_horn := -INF
+## Optional debug observer of each request and its admission/playback results.
 var census_horn: Callable
 ## Seconds until a tram bell may ring again anywhere (trams.gd already spaces each tram by 8 s).
 var _tram_bell_wait := 0.0
@@ -705,7 +713,6 @@ func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_t += dt
 	_hit_wait -= dt
-	_horn_wait -= dt
 	_tram_bell_wait -= dt
 	_jar_wait -= dt
 	_soft_t = maxf(0.0, _soft_t - dt)
@@ -1006,12 +1013,39 @@ func tram_bell(at: Vector3) -> void:
 	_play3("tram_bell", at, 0.0)
 
 
-## An AI car held up by (or hit by) the player sounds its horn, sometimes.
-func horn(at: Vector3) -> void:
-	if _horn_wait > 0.0 or _rng.randf() > 0.7:
+## The original roll and mix for player reactions and scripted horns.
+func horn(at: Vector3, reason: int) -> void:
+	if _t < _horn_ready_at or _rng.randf() > 0.7:
 		return
-	_horn_wait = 2.5
-	_play3("horn_double" if _rng.randf() < 0.5 else "horn", at, _rng.randf_range(-3.0, 0.0))
+	try_traffic_horn(at, _rng.randf() < 0.5, _rng.randf_range(-3.0, 0.0), reason)
+
+
+## Road horns are decided on arrival, so a refused request leaves nothing to play later.
+## Admission is counted even with a muted audio device or a busy positional voice pool.
+func try_traffic_horn(at: Vector3, two_tone: bool, gain_db: float, reason: int) -> bool:
+	var admitted := _admit_traffic_horn(at, reason)
+	var played := admitted and _play3("horn_double" if two_tone else "horn", at, gain_db)
+	if census_horn.is_valid():
+		census_horn.call(at, reason, admitted, played)
+	return played
+
+
+func _admit_traffic_horn(at: Vector3, reason: int) -> bool:
+	# The wedding cadence and scripted crazy-driver cues belong to their callers.
+	if reason == HornReason.WEDDING or reason == HornReason.CRAZY:
+		return true
+	if _t < _horn_ready_at:
+		return false
+	if reason == HornReason.NPC_STALL:
+		var level := car.global_position.y if car != null else focus.y
+		if flying or absf(at.y - level) > LaneGraph.ROAD_LEVEL_GAP \
+				or at.distance_squared_to(focus + Vector3.UP * LISTENER_UP) > NPC_HORN_RANGE * NPC_HORN_RANGE \
+				or _t - _last_npc_horn < NPC_HORN_GAP or _t - _previous_npc_horn < NPC_HORN_WINDOW:
+			return false
+		_previous_npc_horn = _last_npc_horn
+		_last_npc_horn = _t
+	_horn_ready_at = _t + HORN_GAP
+	return true
 
 
 func pigeons(at: Vector3) -> void:
@@ -1117,15 +1151,13 @@ func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX") -> void:
 
 ## A positional one-shot: skipped out of reach; a free voice, or the farthest busy
 ## one if the new sound is nearer (the cap on voices).
-func _play3(n: String, at: Vector3, gain_db: float) -> void:
-	if census_horn.is_valid() and (n == "horn" or n == "horn_double"):
-		census_horn.call(at)
+func _play3(n: String, at: Vector3, gain_db: float) -> bool:
 	if not _known(n) or _silent:
-		return
+		return false
 	var ear := focus + Vector3.UP * LISTENER_UP
 	var d := at.distance_to(ear)
 	if d > REACH * 0.95:
-		return
+		return false
 	var pick: AudioStreamPlayer3D = null
 	var far := d
 	for p in _pool3:
@@ -1137,13 +1169,17 @@ func _play3(n: String, at: Vector3, gain_db: float) -> void:
 			far = dp
 			pick = p
 	if pick == null:
-		return
+		return false
+	var stream := _take(n)
+	if stream == null:
+		return false
 	pick.stop()
-	pick.stream = _take(n)
+	pick.stream = stream
 	pick.global_position = at
 	pick.volume_db = float(SHOTS[n]) + gain_db
 	pick.pitch_scale = _spread(n, 1.0)
 	pick.play()
+	return true
 
 
 ## The loudest peak (dBFS) of each bus in the last mix, for the meters (--bench,

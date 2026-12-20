@@ -634,7 +634,7 @@ class Driver:
 	var obstruction_generation := -1
 	var obstruction_edge := -1
 	var obstruction_lane := -1
-	var horn_count := 0
+	var obstruction_horn_state := 0
 	var horn_ready_at := 0.0
 	var attempt_ready_at := 0.0
 	var reverse_used := false
@@ -907,7 +907,7 @@ var _committed_cuts: Dictionary[Driver, bool] = {}
 var _cut_phase_seed := 0
 ## A car has been held up behind the player's stopped car for a while (it may shout).
 signal blocked_by_player(d: Driver)
-## A town driver honks at a parked or stalled leader.
+## A town driver requests a horn at a parked or stalled leader.
 signal obstruction_horn(d: Driver)
 ## Loop 3g-1: the player's car hit a police car at `speed` m/s (police.gd: a warning or a ram).
 signal bumped_police(d: Driver, speed: float)
@@ -1006,6 +1006,7 @@ var loud_count := 0
 var loud_target := 3
 var _loud_rng := RandomNumberGenerator.new()
 var _manner_rng := RandomNumberGenerator.new()
+var _horn_rng := RandomNumberGenerator.new()
 var _race_traffic_owner: WeakRef
 ## Crazy drivers: out now, the most at once, the Pasatinis out (one at most), their generator.
 var crazy_count := 0
@@ -1156,6 +1157,7 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 	_tow_rng.seed = 2031
 	_elka_rng.seed = 2032
 	_manner_rng.seed = Manners.SEED
+	_horn_rng.seed = Manners.HORN_SEED
 	_lane_cars.resize(graph.lane_count)
 	for i in graph.lane_count:
 		_lane_cars[i] = []
