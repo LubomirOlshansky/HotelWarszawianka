@@ -8,6 +8,10 @@
 
 - added: "Living street S5a1: driver temperament and one waiting clock per obstruction"
 
+## Decisions
+
+- ADR-0044
+
 ## Evidence
 
 A headless single-lane 50 km/h fixture compared C1 with S5a1 using the real ambient spawn and
