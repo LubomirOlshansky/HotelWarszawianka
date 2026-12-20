@@ -8,8 +8,7 @@ extends "res://scripts/activity.gd"
 ## **Meet 1, Plac Defilad** (MEETS[0], the plaza east of the Palace, north-east of the Christmas market). Six tuned cars parked in a
 ## ring with neon under them, Darek's Bawarka, a ring of people with their phones out, and in the
 ## middle Lena „Bokiem" spinning donuts in her Porszę 912 (a parody of a Stuttgart coupe): tyre
-## smoke and a circle of black marks. Stop in the gap of the ring (the beacon): the club talks
-## (MEET_LINES) for MEET_TALK s.
+## smoke and a circle of black marks. The club talks as you drive in. Stop in the gap to cue the raid.
 ##
 ## **Raid 1.** Sirens: police.gd `raid` sends RAID_CARS patrol cars in from the roads round the
 ## plaza with a chase at koguty 2 on the player. The crowd runs, every car scatters (a glide off the
@@ -21,12 +20,12 @@ extends "res://scripts/activity.gd"
 ## (PLACE_PAY by place). The status shows the place live. The racers who get there park in the
 ## new ring.
 ##
-## **Meet 2 and raid 2.** The club talks again; the police come again; the pin: the drag on Aleja
+## **Meet 2 and raid 2.** The club talks on the way from the finish to the second ring. The next pin leads to
 ## Zieleniecka (STRIP: a straight 900 m, four lanes, by the Stadion station).
 ##
-## **The drag.** Stop at the start (the beacon by the line): two pairs launch in front of you
-## (kinematic cars down the strip), then START DRAG (the context button) puts you on the line next
-## to Tadek's tinted Nisan Skajlajner (a parody of a Japanese GT). The tree (TREE_*): three ambers,
+## **The drag.** On night one an exhibition pair launches as you approach. Drive slowly onto the
+## start marker or use START DRAG (the context button) to stage next to Tadek's tinted Nisan
+## Skajlajner (a parody of a Japanese GT). The tree (TREE_*): three ambers,
 ## green; moving before green is FALSTART (a loss). Four gears (GEARS, a share of the drag top,
 ## DRAG_TOP × the car's): at the top of each the button says BIEG!: on time (PERFECT s) is a burst
 ## (SHIFT_BOOST), late is just a shift, never is an auto-shift after AUTO_SHIFT s. The nitro button
@@ -69,6 +68,7 @@ extends "res://scripts/activity.gd"
 ## --meet-at=raid|race|meet2|drag|stage (jump to that beat), --meet-log.
 
 const FirstSteps := preload("res://scripts/first_steps.gd")
+const DialogueTable := preload("res://scripts/dialogue.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Notebook := preload("res://scripts/notebook.gd")
@@ -120,8 +120,8 @@ const STRIP := {"id": "zieleniecka", "name": ["Aleja Zieleniecka", "Aleja Zielen
 		"a": [52.24683, 21.04752], "b": [52.23900, 21.05132]}
 const START_AT := 80.0
 const QUARTER := 402.0
-## The beacon where you stop to watch: this far before the line, on the kerb lane.
-const WATCH_BACK := 30.0
+## Enable local staging as the player approaches the start line.
+const DRAG_APPROACH_R := 60.0
 
 ## Night: 21:00 to 04:00.
 static var NIGHT_HOURS: Vector2 = Pacer.span("meet", "hours")
@@ -151,9 +151,9 @@ const SMOKE_LIFE := 1.7
 const MEET_R := 9.0
 const STOP_KMH := 9.0
 const HOLD := 0.8
-## The club talks this long at a meet before the sirens (F 2026-11-08: the first meet's drift ran
-## too long at 15 s).
-const MEET_TALK := 9.0
+const MEET_APPROACH_R := 60.0
+const MEET_LINE_S := 2.5
+const MEET_WARNING_IN := 0.75
 ## The raid: patrol cars sent in and the chase's koguty.
 const RAID_CARS := 3
 const RAID_LEVEL := 2
@@ -264,6 +264,7 @@ const FALSE_M := 1.2
 ## LINE_R m) stages the run. GATE_H m tall.
 const GATE_H := 7.0
 const LINE_R := 6.0
+const STAGE_KMH := 18.0
 ## Off the strip sideways by this much: out of the race.
 const STRIP_HALF := 9.0
 ## Tadek: his reaction, and how far between the "ok" run and a perfect one his time sits.
@@ -294,22 +295,18 @@ const TICK := 0.25
 ## is a surprise whatever we do; farther it just goes).
 const CLEAR_AHEAD := 6.0
 
-## What people say, [Polish, English] (each under 90 characters).
+## Approach speakers and their bilingual keys in dialogue.json. Keep the welcome and the drag challenge.
 const MEET_LINES := [
-	[FRIEND, "Jesteś! Stań tu, przy mnie. Tylko nie na krawężniku, Lena go za chwilę potrzebuje.", "You made it! Park here by me. Not on the kerb, Lena needs it in a second."],
-	[DRIFTER, "Kółko numer czterdzieści. Opony mówią, że mają dość. Ja nie.", "Lap forty. The tyres say they've had enough. I haven't."],
-	["Widz", "Ten dym to jej perfumy. Serio, tak mówi.", "That smoke is her perfume. Seriously, that's what she says."],
-	[BOSS, "Nowy? Zobaczymy na Zielenieckiej. Ćwiartka nie kłamie.", "New guy? We'll see on Zieleniecka. The quarter mile doesn't lie."],
+	[FRIEND, "defilad_arrival"],
+	[DRIFTER, "defilad_laps"],
 ]
 const MEET2_LINES := [
-	[FRIEND, "Ty to masz nogę. Psy jeszcze szukają nas na Marszałkowskiej.", "What a right foot. The cops are still looking for us on Marszałkowska."],
-	[DRIFTER, "Darek, trzymaj się mojego zderzaka! Tandem, nie wycieczka!", "Darek, stay on my bumper! It's a tandem, not a sightseeing tour!"],
-	[BOSS, "Dobra, nowy. Po tym wszystkim: ty i ja. Drag.", "Fine, new guy. After all this: you and me. A drag."],
-	["Widz", "Tu jest ciszej. Tylko stadion patrzy.", "It's quieter here. Only the stadium's watching."],
+	[FRIEND, "stadium_race"],
+	[BOSS, "stadium_tadek"],
 ]
 ## The night's pot ("pula", critique 2026-11-25 3.1): the whole night feeds one number and nothing is paid
-## until the drag. Arriving at meet 1 within POT_PUNCTUAL s of the yes +40; leaving the ring before the
-## sirens land is CZYSTO +60; the race pays its place; a caution in the night halves the pot (MANDAT);
+## until the drag. Arriving at meet 1 within POT_PUNCTUAL s of the yes +40; escaping during the
+## warning is CZYSTO +60; the race pays its place; a caution in the night halves the pot (MANDAT);
 ## the drag wins it doubled (and pays it) or loses it halved. The respect is paid as it is earned.
 const POT_PUNCTUAL := 60.0
 ## The limit grows with the way: PUNCT_PER_M s per straight metre from where the yes was said (PT-59: 140 m in a
@@ -317,10 +314,9 @@ const POT_PUNCTUAL := 60.0
 const PUNCT_PER_M := 0.85
 const POT_ON_TIME := 40
 const POT_CLEAN := 60
-## The siren tell (3.3): the sirens are heard this long before NALOT, so a player who was already rolling is
-## out of the ring when the cordon would close (CLEAN_M from the gap).
+## Leave the cordon radius plus clearance around the gap after the warning, before NALOT.
 const RAID_TELL := 2.0
-const CLEAN_M := 16.0
+const CLEAN_M := CORDON_R + 6.5
 ## The night bar's five beats (3.2), shown in the status line: SPOT · NALOT · WYŚCIG · SPOT 2 · DRAG.
 const PIPS := 5
 const RAID_LINES := [
@@ -391,6 +387,8 @@ var _night_t := 0.0
 ## The seconds NA CZAS allows this night (POT_PUNCTUAL, more for a long way).
 var _punctual := POT_PUNCTUAL
 var _tell_t := -1.0
+var _escape_inside := false
+var _escape_crossed := false
 var _cautions_seen := Vector2i.ZERO
 ## Detection pays raid 2's fine up front. Its pursuit owns any caution through the pull-over.
 var _raid2_pursuit := false
@@ -468,10 +466,9 @@ var _flash_t := 0.0
 var _cuts: RaceCuts
 var _planner: RacePlanner
 
-## The drag: the exhibition pairs ({cars: [Node3D, Node3D], t, profile, lanes}), the run.
-var _shows: Array[Dictionary] = []
-## The line's arrow is set once the exhibition pairs are gone (it was tied to START DRAG coming up).
-var _drag_line_set := false
+## The first night's optional exhibition.
+var _show_profile := PackedFloat32Array()
+var _show_t := 0.0
 var _rival_profile := PackedFloat32Array()
 var _rival_k := 1.0
 ## His run\'s time from the line (s): shown on the card when you beat him before he crossed.
@@ -870,7 +867,7 @@ static func find_start(g: LaneGraph, org: Array) -> Dictionary:
 
 ## The drag strip on this map: the line START_AT m from the north end on the southbound lane
 ## nearest the kerb; {} without a road there.
-static func find_strip(g: LaneGraph, m: Node3D, org: Array) -> Dictionary:
+static func find_strip(g: LaneGraph, _m: Node3D, org: Array) -> Dictionary:
 	var a := Notebook.project(org, float(STRIP["a"][0]), float(STRIP["a"][1]))
 	var b := Notebook.project(org, float(STRIP["b"][0]), float(STRIP["b"][1]))
 	var dir := (b - a).normalized()
@@ -888,10 +885,8 @@ static func find_strip(g: LaneGraph, m: Node3D, org: Array) -> Dictionary:
 	if (g.point_at(e, s, kerb + 1.0) - line).dot(right) < 0.0:
 		right = -right
 	var gap := absf(kerb - inner)
-	var w := line - dir * WATCH_BACK
-	var y: float = m.terrain_height(w.x, w.y) if m != null and m.has_method("terrain_height") else 0.0
 	return {"ok": (b - a).length() >= START_AT + QUARTER + 60.0, "a": a, "dir": dir, "right": right, "start": line,
-			"lane_gap": gap, "watch": Vector3(w.x, y, w.y), "e": e, "length": (b - a).length()}
+			"lane_gap": gap, "e": e, "length": (b - a).length()}
 
 
 static func graph_dir_ok(g: LaneGraph, hit: Array, dir: Vector2) -> bool:
@@ -1122,7 +1117,7 @@ func _build_scene() -> void:
 	_bawarka = _car_node("bawarka", 4.6)
 	_porsze = _car_node("porsze", 4.4)
 	_skajlajner = _car_node("skajlajner", 4.6)
-	for k: String in ["show_a", "show_b", "show_a", "show_b"]:
+	for k: String in ["show_a", "show_b"]:
 		var n := _car_node(k, 4.4)
 		_show_cars.append(n)
 	for n: Node3D in [_bawarka, _porsze, _skajlajner] + _show_cars:
@@ -1361,11 +1356,13 @@ func _process(dt: float) -> void:
 		_cordon_frame(dt)
 	if _search_t >= 0.0:
 		_search_frame(dt)
-	if not _shows.is_empty():
-		_shows_frame(dt)
+	if not _show_profile.is_empty():
+		_show_frame(dt)
 	if stage == Stage.LINE or stage == Stage.DRAG:
 		_drag_frame(dt)
 	super._process(dt)
+	if stage == Stage.MEET or stage == Stage.MEET2:
+		_meet_frame(dt)
 	spent_usec += Time.get_ticks_usec() - t0
 
 
@@ -1417,45 +1414,32 @@ func _run_tick(_dt: float) -> void:
 	match stage:
 		Stage.TO_MEET:
 			var m: Dictionary = meets[meet_i]
+			if not _airborne and (meet_i == 1 or _gap_distance(_at) <= MEET_APPROACH_R):
+				_approach_talk()
 			_status("%s · SPOT" % String(m["name"][0]).to_upper(), "Stań w luce między autami", "Park in the gap between the cars",
 					_at, m["gap"], COLOUR)
 			if _arrived(_due, _at, _kmh, m["gap"], MEET_R):
 				if meet_i == 0 and _night_t <= _punctual:
 					_pot_add(POT_ON_TIME, "NA CZAS", "ON TIME")
 				_start_meet(meet_i)
-		Stage.MEET, Stage.MEET2:
-			_talk_t -= _due
-			var lines: Array = MEET_LINES if stage == Stage.MEET else MEET2_LINES
-			if _talk_t <= 0.0 and _talk_i < lines.size():
-				_line(lines[_talk_i])
-				_talk_i += 1
-				_talk_t = MEET_TALK / float(lines.size())
-			elif _talk_t <= 0.0:
-				if _tell_t < 0.0:
-					_tell()
-				else:
-					_tell_t -= _due
-					if _tell_t <= 0.0:
-						_raid()
 		Stage.RAID, Stage.RAID2:
 			_t_raid(_due)
 		Stage.RACE:
 			_race_status()
-		Stage.TO_DRAG:
-			_status("ZIELENIECKA · DRAG", "Zatrzymaj się przy starcie", "Stop by the start line", _at, strip["watch"], COLOUR)
-			if _arrived(_due, _at, _kmh, strip["watch"], MEET_R * 1.6):
+		Stage.TO_DRAG, Stage.WATCH:
+			var line_at := strip_at(0.0)
+			var distance := Vector2(_at.x, _at.z).distance_to(Vector2(line_at.x, line_at.z))
+			if stage == Stage.TO_DRAG and not _airborne and distance <= DRAG_APPROACH_R:
 				_watch()
-		Stage.WATCH:
-			if _shows.is_empty():
-				if not _drag_line_set:
-					_drag_line_set = true
-					var line_at := strip_at(0.0)
-					set_target(Vector2(line_at.x, line_at.z), false, line_at, LINE_R * 0.6)
+			if stage == Stage.WATCH:
 				if _button_needed() and not hud.pill_shown("drag"):
 					hud.show_pill("START DRAG", "START DRAG", "drag")
-				_status("ZIELENIECKA · DRAG", "Stań na linii pod bramą", "Stop on the line under the gate", _at, strip_at(0.0), COLOUR)
-				if _arrived(_due, _at, _kmh, strip_at(0.0), LINE_R):
-					_stage()
+				elif not _button_needed() and hud.pill_shown("drag"):
+					hud.hide_pill()
+			_status("ZIELENIECKA · DRAG", "Wjedź powoli na linię pod bramą", "Drive slowly onto the line under the gate",
+					_at, line_at, COLOUR)
+			if stage == Stage.WATCH and not _airborne and distance <= LINE_R and _kmh <= STAGE_KMH:
+				_stage()
 
 
 func _hour() -> float:
@@ -1486,12 +1470,6 @@ func under_way() -> bool:
 	return phase == Phase.RUN
 
 
-## The arrow to the line shows the moment the last exhibition pair is gone; its ring and START
-## DRAG come on the next step.
-func has_target() -> bool:
-	return super.has_target() or (phase == Phase.RUN and stage == Stage.WATCH and _shows.is_empty())
-
-
 ## The arrow leads to the spot itself (its own height).
 func target_position() -> Vector3:
 	match stage:
@@ -1499,9 +1477,7 @@ func target_position() -> Vector3:
 			return meets[meet_i]["gap"]
 		Stage.RACE:
 			return meets[1]["finish"]["at"]
-		Stage.TO_DRAG:
-			return strip["watch"]
-		Stage.WATCH:
+		Stage.TO_DRAG, Stage.WATCH:
 			return strip_at(0.0)
 	return _target
 
@@ -1699,7 +1675,7 @@ func _button_needed() -> bool:
 
 
 func _on_context(owner: String) -> void:
-	if owner == "drag" and stage == Stage.WATCH:
+	if owner == "drag" and stage == Stage.WATCH and _button_needed():
 		_stage()
 	elif owner == "drag_shift" and stage == Stage.DRAG:
 		_shift_pressed()
@@ -1754,8 +1730,8 @@ func _begin() -> void:
 		# If a stop holds the car, keep its stake and let it stage from the line when free.
 		stage = Stage.WATCH
 		_hold_t = 0.0
-		_drag_line_set = false
 		_show_gate(true)
+		_target_drag_line()
 		_stage()
 		return
 	var g0: Vector3 = meets[0]["gap"]
@@ -1778,6 +1754,8 @@ func _approach_meet() -> void:
 	set_target(Vector2(gap.x, gap.z), false, gap, MEET_R * 0.7)
 	stage = Stage.TO_MEET
 	_hold_t = 0.0
+	_talk_i = 0
+	_talk_t = 0.0
 	var directions := _meet_directions()
 	hud.toast(directions[0], directions[1])
 
@@ -1834,19 +1812,51 @@ func _put_node(n: Node3D, at: Vector3, yaw: float) -> void:
 	n.visible = true
 
 
-## Stopped in the ring: the club talks.
+func _gap_distance(at: Vector3) -> float:
+	var gap: Vector3 = meets[meet_i]["gap"]
+	return Vector2(at.x, at.z).distance_to(Vector2(gap.x, gap.z))
+
+
+func _approach_talk() -> void:
+	var lines: Array = MEET_LINES if meet_i == 0 else MEET2_LINES
+	if _talk_i >= lines.size() or _run_t < _talk_t:
+		return
+	var line: Array = lines[_talk_i]
+	_line([line[0]] + DialogueTable.words("night_meet", line[1]), MEET_LINE_S)
+	_talk_i += 1
+	_talk_t = _run_t + MEET_LINE_S
+
+
+## Stopped in the ring: start the warning clock regardless of the conversation.
 func _start_meet(i: int) -> void:
 	hide_status()
 	clear_target()
 	stage = Stage.MEET if i == 0 else Stage.MEET2
-	_talk_i = 0
-	_talk_t = 0.5 if i == 0 else 1.5
+	_stage_t = 0.0
 	_log("at meet %s" % meets[i]["id"])
 
 
-## Is a player at `at` already clear of the ring (the gap `gap`) when the sirens land?
-static func is_clean(at: Vector3, gap: Vector3) -> bool:
-	return Vector2(at.x, at.z).distance_to(Vector2(gap.x, gap.z)) >= CLEAN_M
+## Sample both sides of the cordon at frame rate so even a quick exit is measured against the cue.
+func _meet_frame(dt: float) -> void:
+	var v: Array = vehicle.call() if vehicle.is_valid() else [_at, _kmh, _airborne]
+	var side := _gap_distance(v[0]) - CLEAN_M
+	var grounded_now := not bool(v[2])
+	var inside := grounded_now and side < 0.0
+	if _tell_t < 0.0:
+		_stage_t += dt
+		if _stage_t >= MEET_WARNING_IN or side >= 0.0:
+			_escape_inside = inside
+			_escape_crossed = false
+			_tell()
+		elif grounded_now:
+			_approach_talk()
+		return
+	if _escape_inside and grounded_now and side >= 0.0:
+		_escape_crossed = true
+	_escape_inside = inside
+	_tell_t -= dt
+	if _tell_t <= 0.0:
+		_raid(_escape_crossed and grounded_now and side >= 0.0)
 
 
 ## The tell (critique 3.3): the sirens are heard RAID_TELL s before NALOT, from the side the cordon will
@@ -1875,12 +1885,10 @@ func _stop_tell() -> void:
 
 
 ## The sirens: police.gd's raid on the meet, the crowd runs, every racer scatters.
-func _raid() -> void:
+func _raid(clean_exit := false) -> void:
 	var m: Dictionary = meets[meet_i]
 	_stop_tell()
-	# CZYSTO: already well away from the ring when the sirens land: no cordon boxes anyone in.
-	var gap: Vector3 = m["gap"]
-	raid_clean = is_clean(_at, gap)
+	raid_clean = clean_exit
 	if raid_clean:
 		_pot_add(POT_CLEAN, "CZYSTO!", "CLEAN!")
 		hud.cue("checkpoint")
@@ -2149,9 +2157,7 @@ func _pin() -> void:
 		_release_racers()
 		_show_gate(true)
 		stage = Stage.TO_DRAG
-		var watch_at: Vector3 = strip["watch"]
-		set_target(Vector2(watch_at.x, watch_at.z), false, watch_at, MEET_R)
-		_hold_t = 0.0
+		_target_drag_line()
 	Access.buzz(40, 0.4)
 	_log("pin: %s" % ("race to %s" % meets[1]["id"] if meet_i == 0 else "the drag"))
 
@@ -2635,45 +2641,48 @@ func _glow_frame() -> void:
 
 # --- the drag ---------------------------------------------------------------------------------
 
-## At the start: two exhibition pairs launch down the strip, then START DRAG comes up.
+func _target_drag_line() -> void:
+	var line_at := strip_at(0.0)
+	set_target(Vector2(line_at.x, line_at.z), false, line_at, LINE_R * 0.6)
+
+
+## On the first night's approach, exhibit one pair while the start line is already available.
 func _watch() -> void:
 	stage = Stage.WATCH
-	_drag_line_set = false
-	hide_status()
-	clear_target()
+	_put_node(_skajlajner, strip_at(-12.0, -float(strip["lane_gap"])), strip_yaw())
+	if _night != 1:
+		return
 	_line(DRAG_LINES["watch"], 4.0)
 	var prof: Array = sim_run(float(car.accel) * float(car.accel_mult), _player_top() * DRAG_TOP, 0.3, 0.5, false)
-	_shows.clear()
-	for k in 2:
-		var cars := [_show_cars[k * 2], _show_cars[k * 2 + 1]]
-		_shows.append({"cars": cars, "t": -2.5 - k * 9.0, "profile": prof[1], "k": [1.0 + 0.04 * k, 0.97 - 0.03 * k]})
-		for j in 2:
-			_put_node(cars[j], strip_at(0.0, -float(strip["lane_gap"]) * j), strip_yaw())
-	_put_node(_skajlajner, strip_at(-12.0, -float(strip["lane_gap"])), strip_yaw())
+	_show_profile = prof[1]
+	_show_t = -2.5
+	for j in _show_cars.size():
+		_put_node(_show_cars[j], strip_at(0.0, -float(strip["lane_gap"]) * j), strip_yaw())
 	var run := run_serial
 	get_tree().create_timer(5.0).timeout.connect(func() -> void:
 		if run == run_serial and stage == Stage.WATCH:
 			_line(DRAG_LINES["boss"], 4.0))
-	_log("watch: two pairs, then START DRAG")
 
 
-func _shows_frame(dt: float) -> void:
-	var done: Array[Dictionary] = []
-	for sh in _shows:
-		sh["t"] = float(sh["t"]) + dt
-		var t: float = sh["t"]
-		var cars: Array = sh["cars"]
-		for j in 2:
-			var s := 0.0 if t < 0.0 else profile_at(sh["profile"], t * float(sh["k"][j]))
-			(cars[j] as Node3D).global_transform = Transform3D(Basis(Vector3.UP, strip_yaw()), strip_at(s, -float(strip["lane_gap"]) * j))
-		if t > -1.4 and t < -1.0 and dialogue != null and dialogue.bubbles != null and not dialogue.bubbles.is_talking(cars[0]):
-			dialogue.bubbles.say(cars[0], "Start", "3… 2… 1…", "", 1.4, BUBBLE)
-		if t > 0.0 and profile_at(sh["profile"], t) > QUARTER + 140.0:
-			done.append(sh)
-	for sh in done:
-		for c: Node3D in sh["cars"]:
-			c.visible = false
-		_shows.erase(sh)
+func _show_frame(dt: float) -> void:
+	var previous := _show_t
+	_show_t += dt
+	if previous < -1.4 and _show_t >= -1.4 and dialogue != null and dialogue.bubbles != null:
+		dialogue.bubbles.say(_show_cars[0], "Start", "3… 2… 1…", "", 1.4, BUBBLE)
+	if _show_t < 0.0:
+		return
+	var leader := profile_at(_show_profile, _show_t)
+	var follower := profile_at(_show_profile, _show_t * 0.97)
+	_show_cars[0].global_transform = Transform3D(Basis(Vector3.UP, strip_yaw()), strip_at(leader))
+	_show_cars[1].global_transform = Transform3D(Basis(Vector3.UP, strip_yaw()), strip_at(follower, -float(strip["lane_gap"])))
+	if leader > QUARTER + 140.0:
+		_stop_show()
+
+
+func _stop_show() -> void:
+	for c in _show_cars:
+		c.visible = false
+	_show_profile.clear()
 
 
 ## START DRAG (and REWANŻ): the car on the line next to Tadek, the tree, drag tune, nitro on loan.
@@ -2686,10 +2695,7 @@ func _stage() -> bool:
 	hud.hide_pill()
 	_hide_meet_banner()
 	_drag_attempt += 1
-	for sh in _shows:
-		for c: Node3D in sh["cars"]:
-			c.visible = false
-	_shows.clear()
+	_stop_show()
 	stage = Stage.LINE
 	race_committed.emit()
 	hide_status()
@@ -3256,9 +3262,12 @@ func _ended() -> void:
 		_tacho.visible = false
 		_quiet(false)
 		_show_gate(false)
-		for n: Node3D in [_bawarka, _porsze, _skajlajner] + _show_cars:
+		for n: Node3D in [_bawarka, _porsze, _skajlajner]:
 			n.visible = false
-		_shows.clear()
+		_stop_show()
+		if dialogue != null and dialogue.bubbles != null:
+			for speaker in [FRIEND, DRIFTER, BOSS, "Widz", "Start"]:
+				dialogue.bubbles.forget(speaker)
 		_cordon_leave(true)
 		_search_end()
 	stage = Stage.NONE
@@ -3309,9 +3318,9 @@ func jump(beat: String) -> void:
 			_release_racers()
 			_scene.visible = false
 			meet_i = 1
-			clear_target()
+			_target_drag_line()
 			if place_car.is_valid():
-				place_car.call(strip["watch"], strip_yaw())
+				place_car.call(strip_at(-30.0), strip_yaw())
 			_show_gate(true)
 			_watch()
 			if beat == "stage":
