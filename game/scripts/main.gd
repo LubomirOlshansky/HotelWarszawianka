@@ -1727,7 +1727,7 @@ func _build_world() -> void:
 		get_tree().create_timer(2.0).timeout.connect(func() -> void: wallet.pay(flags.pop_flag))
 	await _load_mark(0.26)
 	if data.has("graph"):
-		graph = LaneGraph.new(data["graph"], map)
+		graph = LaneGraph.new(data["graph"], map, data)
 		var kerb := graph.kerb_spot(Vector2(start_at.x, start_at.z), 12.0, Vector2(-sin(car.rotation.y), -cos(car.rotation.y))) if _guided_start else []
 		if not kerb.is_empty():  # at spawn: before the traffic, the flyover and the first frame shown
 			car.global_position = Vector3(kerb[0].x, map.drive_height(kerb[0].x, kerb[0].y, car.global_position.y), kerb[0].y)

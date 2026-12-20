@@ -14,6 +14,7 @@ extends SceneTree
 ## R0b: walkers on a retained cut's footway span make planned and planless racers refuse it.
 ## A clear crossing is taken, with braking for late entrants and clearance by level and direction.
 ## CH-07: a racer at the map edge waits for a safe landing and keeps its race.
+## S5m: lane-graph road rules, topology and sector parity, setup size and query cost.
 ## Prints "check_traffic_bodies: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_traffic_bodies.gd [-- --verbose]
 
@@ -23,6 +24,7 @@ const Manners := preload("res://scripts/traffic_manners.gd")
 const TrafficCensus := preload("res://scripts/traffic_census.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const IndexPack := preload("res://scripts/index_pack.gd")
 const Trams := preload("res://scripts/trams.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Main := preload("res://scripts/main.gd")
@@ -72,6 +74,7 @@ func _run() -> void:
 	var map := Fakes.FlatMap.new()
 	root.add_child(map)
 	var g := LaneGraph.new(data["graph"], map)
+	_check_road_rules(data, g, map)
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 90.0
@@ -187,6 +190,272 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_traffic_bodies: %d problems" % problems.size())
 		quit(1)
+
+
+func _check_road_rules(data: Dictionary, original: LaneGraph, map: Node3D) -> void:
+	_check_road_rule_fixture()
+	var rules := _bench_road_rule_setup(data, map)
+	var eager := LaneGraph.new(data["graph"], map)
+	var start := Time.get_ticks_usec()
+	eager._build_road_rules_eager(data["graph"]["edges"], data)
+	var eager_ms := (Time.get_ticks_usec() - start) / 1000.0
+	if not rules.move_exclusions.is_empty() or not rules.merge_links.is_empty() or rules._move_first.count(-1) != rules.e_a.size():
+		problems.append("road rules: setup populated the lazy cache")
+	_bench_cold_road_rules(rules, data, map)
+	if not _same_road_rules(rules, eager):
+		problems.append("road rules differ between lazy and eager construction")
+	else:
+		print("road rules: lazy and eager agree on all %d edges" % rules.e_a.size())
+	if rules.e_lane0 != original.e_lane0 or rules.lane_count != original.lane_count \
+			or rules.e_lanes != original.e_lanes or rules.e_a != original.e_a or rules.e_b != original.e_b \
+			or rules.node_in != original.node_in or rules.node_out != original.node_out or rules.grid != original.grid \
+			or rules.e_reverse != original.e_reverse or rules.pts != original.pts or rules.nrm != original.nrm \
+			or rules.e_len != original.e_len or rules.cum != original.cum \
+			or rules.e_s0 != original.e_s0 or rules.e_s1 != original.e_s1 \
+			or rules.e_off0 != original.e_off0 or rules.e_lw != original.e_lw:
+		problems.append("road rules changed lane IDs, adjacency or distances")
+	var index_path := "res://map/index.json"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--road-rules-index="):
+			index_path = arg.trim_prefix("--road-rules-index=")
+	if FileAccess.file_exists(index_path):
+		var index: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(index_path))
+		if index.has("road_rule_marks"):
+			var runtime := LaneGraph.new(index["graph"], map, index)
+			_warm_road_rules(runtime)
+			IndexPack.pack(index)
+			var packed := LaneGraph.new(index["graph"], map, index)
+			_warm_road_rules(packed)
+			if not _same_road_rules(rules, runtime) or not _same_road_rules(runtime, packed):
+				problems.append("road rules differ between centrum, the sector index and the packed sector index")
+			else:
+				print("road rules: centrum, runtime sector index and packed sector index agree")
+		else:
+			print("road rules: legacy sector index has no global paint; run bake_sectors.py for parity")
+	if ResourceLoader.exists("res://map/index.res"):
+		var prebuilt := (load("res://map/index.res") as PackedScene).instantiate()
+		var index: Dictionary = prebuilt.index_data
+		if index.has("road_rule_marks"):
+			var saved := LaneGraph.new(index["graph"], map, index)
+			_warm_road_rules(saved)
+			if not _same_road_rules(rules, saved):
+				problems.append("road rules differ between centrum and the saved prebuilt index")
+		prebuilt.free()
+	var aleje := 0
+	var aleje_lanes := 0
+	var buses := 0
+	var probes := PackedInt32Array()
+	var counts := PackedInt32Array()
+	counts.resize(LaneGraph.Restriction.size())
+	for kind in rules._move_type:
+		counts[kind] += 1
+	for kind in range(1, counts.size()):
+		if counts[kind] == 0:
+			problems.append("road rules: centrum has no exclusions of type %d" % kind)
+	for e in rules.e_a.size():
+		if rules.bus_mask[e] != 0:
+			buses += 1
+		if rules.e_name[e] == "Aleje Jerozolimskie" and rules.e_cf[e] == 0:
+			aleje_lanes += rules.e_lanes[e]
+			for lane in rules.e_lanes[e]:
+				if not rules.lane_available_for(e, lane, LaneGraph.VehicleClass.ORDINARY):
+					aleje += 1
+					if not rules.lane_available_for(e, lane, LaneGraph.VehicleClass.BUS):
+						problems.append("road rules: an Aleje bus lane rejected a bus")
+				elif (rules.bus_mask[e] & (1 << lane)) != 0:
+					problems.append("road rules: an Aleje bus lane admitted an ordinary car")
+		if rules.e_lanes[e] >= 2 and rules.e_s1[e] - rules.e_s0[e] >= 30.0 and rules.e_cf[e] == 0:
+			probes.append(e)
+		for i in range(rules._move_first[e], rules._move_first[e] + rules._move_count[e]):
+			var first := rules.move_exclusions[2 * i]
+			var last := rules.move_exclusions[2 * i + 1]
+			if first < 0.0 or first > last or last > rules.e_len[e] \
+					or (i > rules._move_first[e] and first < rules.move_exclusions[2 * (i - 1)]):
+				problems.append("road rules: invalid or unsorted exclusion on edge %d" % e)
+				break
+	if aleje_lanes == 0 or (buses > 0 and aleje == 0):
+		problems.append("road rules: expected an ordinary-car exclusion from a bus mask on Aleje")
+	if not rules.opp_pass.is_empty():
+		problems.append("road rules: an opposing corridor was enabled without survey evidence")
+	for e in [2892, 461, 4472, 4473]:
+		var name := "Wilcza" if e == 461 else "Hoża"
+		if e >= rules.e_name.size() or rules.e_name[e] != name \
+				or rules.opposing_interval(e, rules.e_len[e] * 0.5) != LaneGraph.NO_OPPOSING_INTERVAL:
+			problems.append("road rules: missing or enabled opposing-pass fixture %s %d" % [name, e])
+		elif e in [4472, 4473] and (rules.e_reverse[e] != (4473 if e == 4472 else 4472) \
+				or rules.e_lw[e] >= LaneGraph.OPPOSING_MIN_WIDTH or rules._opposing_width_ok(e)):
+			problems.append("road rules: Hoża %d passed the opposing width test" % e)
+	var merge_bytes := 0
+	var merge_lanes := 0
+	for key: Vector2i in rules.merge_links:
+		var landings: PackedInt32Array = rules.merge_links[key]
+		merge_bytes += 8 + landings.size() * 4
+		for lane in landings.size():
+			if landings[lane] >= 0:
+				merge_lanes += 1
+				if landings[lane] != original.next_lane(key.x, lane, key.y):
+					problems.append("road rules: merge disagrees with the existing lane link %s" % key)
+	var cell_bytes := 0
+	for key: Vector3i in rules._road_index.cells:
+		cell_bytes += 12 + rules._road_index.cells[key].size() * 4
+	print("road rules: eager setup +%.3f ms; source %d features/%d cells/%d B of keys and IDs" % [
+		eager_ms, rules._road_index.geometry.size(), rules._road_index.cells.size(), cell_bytes])
+	print("road rules: bus %d B/%d edges/%d Aleje lanes; move %d B/%d (%s); merge %d B/%d links/%d lanes; opposing %d" % [
+		rules.bus_mask.size() * 4, buses, aleje,
+		rules.move_exclusions.size() * 4 + (rules._move_first.size() + rules._move_count.size()) * 4
+				+ rules._move_type.size() + rules._move_boundary.size(),
+		rules._move_type.size(), counts, merge_bytes, rules.merge_links.size(), merge_lanes, rules.opp_pass.size()])
+	_bench_road_rules(rules, probes)
+
+
+## Pair full constructors so the measurement includes launching and joining the source index job.
+func _bench_road_rule_setup(data: Dictionary, map: Node3D) -> LaneGraph:
+	var baseline := PackedInt32Array()
+	var indexed := PackedInt32Array()
+	var added := PackedInt32Array()
+	var sample: LaneGraph
+	for pair in 9:
+		var base_usec := 0
+		var indexed_usec := 0
+		for pass_index in 2:
+			if pass_index == pair % 2:
+				var start := Time.get_ticks_usec()
+				var graph := LaneGraph.new(data["graph"], map)
+				base_usec = Time.get_ticks_usec() - start
+			else:
+				sample = null
+				var start := Time.get_ticks_usec()
+				sample = LaneGraph.new(data["graph"], map, data)
+				indexed_usec = Time.get_ticks_usec() - start
+		baseline.append(base_usec)
+		indexed.append(indexed_usec)
+		added.append(indexed_usec - base_usec)
+	var first := added[0]
+	baseline.sort()
+	indexed.sort()
+	added.sort()
+	print("road rules: baseline construction %.3f ms, lazy construction %.3f ms, paired lazy setup %+.3f ms (first pair %+.3f ms)" % [
+		baseline[4] / 1000.0, indexed[4] / 1000.0, added[4] / 1000.0, first / 1000.0])
+	return sample
+
+
+func _same_road_rules(a: LaneGraph, b: LaneGraph) -> bool:
+	if a.bus_mask != b.bus_mask or a._move_count != b._move_count or a.merge_links != b.merge_links or a.opp_pass != b.opp_pass:
+		return false
+	for e in a.e_a.size():
+		var first_a := a._move_first[e]
+		var first_b := b._move_first[e]
+		if first_a < 0 or first_b < 0:
+			return false
+		for offset in a._move_count[e]:
+			var i := first_a + offset
+			var j := first_b + offset
+			if a.move_exclusions[2 * i] != b.move_exclusions[2 * j] or a.move_exclusions[2 * i + 1] != b.move_exclusions[2 * j + 1] \
+					or a._move_type[i] != b._move_type[j] or a._move_boundary[i] != b._move_boundary[j]:
+				return false
+	return true
+
+
+func _warm_road_rules(graph: LaneGraph) -> void:
+	for e in graph.e_a.size():
+		graph.next_restriction(e, 0, 0.0)
+
+
+## Exercise public first-touch queries in reverse edge order, then time the builder itself.
+func _bench_cold_road_rules(graph: LaneGraph, data: Dictionary, map: Node3D) -> void:
+	var times := PackedInt32Array()
+	var total := 0
+	for e in range(graph.e_a.size() - 1, -1, -1):
+		var start := Time.get_ticks_usec()
+		graph.next_restriction(e, 0, 0.0)
+		var elapsed := Time.get_ticks_usec() - start
+		times.append(elapsed)
+		total += elapsed
+	times.sort()
+	var cold := LaneGraph.new(data["graph"], map, data)
+	var worst_build := -1
+	var worst_edge := -1
+	for e in cold.e_a.size():
+		var start := Time.get_ticks_usec()
+		cold._build_edge_road_rules(e)
+		var elapsed := Time.get_ticks_usec() - start
+		if elapsed > worst_build:
+			worst_build = elapsed
+			worst_edge = e
+	print("road rules: first query mean %.2f µs, p95 %d µs, max %d µs; worst single-edge build %d µs (edge %d)" % [
+		float(total) / times.size(), times[ceili(times.size() * 0.95) - 1], times[-1], worst_build, worst_edge])
+
+
+func _bench_road_rules(rules: LaneGraph, probes: PackedInt32Array) -> void:
+	if probes.is_empty():
+		problems.append("road rules: no edges for the lateral query benchmark")
+		return
+	var runs := PackedFloat32Array()
+	var allowed := 0
+	var total_ms := 0.0
+	for batch in 21:
+		var start := Time.get_ticks_usec()
+		for i in 10000:
+			var e := probes[i % probes.size()]
+			var s := rules.e_s0[e] + 2.0 + i % 20
+			allowed += int(rules.lateral_move_allowed(e, 0, 1, s, s + 5.0))
+		if batch > 0:
+			var elapsed_ms := (Time.get_ticks_usec() - start) / 1000.0
+			runs.append(elapsed_ms)
+			total_ms += elapsed_ms
+	runs.sort()
+	if allowed == 0 or allowed == 210000 or runs[18] > 150.0:
+		problems.append("road rules: lateral benchmark must exercise both outcomes and stay under 150 ms per 10,000 calls")
+	print("road rules: 10,000 lateral queries per batch, mean %.3f ms, p95 %.3f ms (%d allowed across all batches)" % [
+		total_ms / runs.size(), runs[18], allowed])
+
+
+func _check_road_rule_fixture() -> void:
+	var base := {"k": "secondary", "n": 3, "lw": 3.0, "o": 0.0, "s0": 2.0, "s1": 98.0, "name": "Test", "v": 10.0}
+	var graph := {"nodes": [0, 0, 100, 0, 200, 0, 0, 0, 100, 0, 200, 0], "scc": [1, 1, 1, 1, 1, 1], "ctrl": [],
+		"edges": [
+			base.merged({"a": 0, "b": 1, "p": [0, 0, 100, 0], "bm": 4}),
+			base.merged({"a": 1, "b": 2, "p": [100, 0, 200, 0], "n": 2}, true),
+			base.merged({"a": 3, "b": 4, "p": [0, 0, 100, 0], "dk": 7, "br": 1}),
+			base.merged({"a": 4, "b": 5, "p": [100, 0, 200, 0], "dk": 8, "br": 1, "n": 2}, true),
+		]}
+	var city := {"graph": graph, "paths": [
+		{"k": "zebra", "w": 2.0, "p": [40, -4, 40, 10]},
+		{"k": "cyclecross", "w": 2.0, "p": [78, -4, 78, 10]}], "road_rule_marks": [
+		{"k": "solid", "p": [25, 1.5, 70, 1.5]},
+		{"k": "stop", "p": [55, -1, 55, 7], "dk": 7}]}
+	var g := LaneGraph.new(graph, null, city)
+	var cold_merge := g.merge_target(0, 2, 1)
+	var offset := g._move_first[0]
+	if cold_merge != 1 or offset < 0 or g._move_first.count(-1) != 3:
+		problems.append("road rules: a merge query must build and cache only its source edge")
+	if not g.lateral_move_allowed(2, 0, 1, 15.0, 20.0) or g._move_first[2] < 0 or g._move_first.count(-1) != 2:
+		problems.append("road rules: a lateral query must build and cache only its source edge")
+	if g.lane_available_for(0, 2, LaneGraph.VehicleClass.ORDINARY) \
+			or not g.lane_available_for(0, 2, LaneGraph.VehicleClass.BUS) \
+			or not g.lane_available_for(0, 2, LaneGraph.VehicleClass.POLICE) \
+			or not g.lane_available_for(0, 2, LaneGraph.VehicleClass.EMERGENCY) \
+			or not g.lane_available_for(2, 2, LaneGraph.VehicleClass.ORDINARY):
+		problems.append("road rules: bus eligibility or absent-mask fallback")
+	if g.lateral_move_allowed(0, 1, 2, 15.0, 20.0) \
+			or not g.lateral_move_allowed(0, 1, 2, 15.0, 20.0, LaneGraph.VehicleClass.BUS) \
+			or g.lateral_move_allowed(0, 2, 0, 15.0, 20.0) or g.lateral_move_allowed(-1, 0, 1, 15.0, 20.0) \
+			or g.lateral_move_allowed(0, 0, 1, 0.0, 1.0) or g.lateral_move_allowed(0, 0, 1, 99.0, 100.0):
+		problems.append("road rules: bus target, adjacency or connector exclusion")
+	if g.lateral_move_allowed(0, 0, 1, 27.0, 29.0) \
+			or not g.lateral_move_allowed(0, 2, 1, 27.0, 29.0) \
+			or g.lateral_move_allowed(0, 2, 1, 32.0, 48.0) or g.lateral_move_allowed(0, 2, 1, 72.0, 72.0) \
+			or not g.lateral_move_allowed(2, 0, 1, 32.0, 48.0) \
+			or g.lateral_move_allowed(2, 0, 1, 50.0, 60.0) or not g.lateral_move_allowed(0, 2, 1, 50.0, 60.0):
+		problems.append("road rules: solid boundary, swept crossing buffer or stacked paint")
+	if g.next_restriction(0, 2, 31.0) != Vector2(3.0, LaneGraph.Restriction.ZEBRA) \
+			or g.next_restriction(0, 2, 42.0) != Vector2(0.0, LaneGraph.Restriction.ZEBRA) \
+			or g.next_restriction(2, 1, 50.0) != Vector2(4.5, LaneGraph.Restriction.STOP_LINE) \
+			or g.next_restriction(0, 0, 101.0) != Vector2(INF, LaneGraph.Restriction.NONE):
+		problems.append("road rules: next restriction type, distance or sentinel")
+	if g.merge_target(0, 2, 1) != 1 or g.merge_target(0, 1, 1) != -1 or g.merge_target(2, 2, 3) != -1 \
+			or g.merge_target(0, 2, 3) != -1 or g._move_first[0] != offset:
+		problems.append("road rules: lane reduction landing or stacked-deck merge")
 
 
 ## Exercise the real writer and evaluate the shader's shape and mode expressions on its output.

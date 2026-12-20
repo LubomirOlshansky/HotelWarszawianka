@@ -76,6 +76,20 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
   every node, then every car just takes the cheapest next edge. `snap(p, reach, heading,
   ground_only=...)` puts a point on a lane; pass `ground_only` for anything on the street level
   (tunnels and decks share x/z with the street).
+- **Road rules (S5m)** live on the lane graph. City setup reads the directional `bm` field into
+  `bus_mask` and buckets crossings and paint by cell and level alongside the topology build.
+  The first manoeuvre query for an edge caches its sorted `move_exclusions` and derives
+  `merge_links` from the existing lane links, turn arrows and aligned lanes at reductions.
+  `bake_sectors.py` carries the relevant paint into the global index used by both streamed paths.
+  `opp_pass` is empty pending verification of an entire opposing corridor. An older graph with
+  no `bm` has no known bus lane.
+- **Manoeuvre queries** use edge-local lane indices and metres along the edge. Call
+  `lane_available_for` with the vehicle's eligibility class. For `lateral_move_allowed`, supply
+  the full longitudinal sweep from the earliest tail to the latest nose and use edge `-1` on a
+  connector. Zebra and cycle-crossing intervals include 5 m of clearance on either side.
+  `next_restriction` returns distance and type, `merge_target` returns a landing lane or `-1`,
+  and `opposing_interval` returns the verified span or `(-1, -1)`. Later traffic phases can
+  call these queries from the town-driver seam.
 
 ## 2a. The seam inside traffic.gd
 

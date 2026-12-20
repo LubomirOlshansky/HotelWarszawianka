@@ -2481,6 +2481,9 @@ def bake_graph(els, nodes, ways, rect, signal_src, poles, bed=None, levels=None)
     for i, e in enumerate(edges):
         if i in stops:
             e["st"] = sorted(stops[i])
+        mask = sum(1 << lane for lane in e["_bus"] if 0 <= lane < min(e["n"], 32))
+        if mask:
+            e["bm"] = mask
         del e["_len"]
     print(f"graph: {len(node_xz)} nodes ({len(biggest)} connected), {len(edges)} directed edges, "
           f"{len(portals)} off-map links, {len(controllers)} signal controllers "

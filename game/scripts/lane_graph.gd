@@ -34,6 +34,21 @@ const CYCLE := 2.0 * (GREEN_TIME + AMBER_TIME + CLEAR_TIME)
 ## Mid-block pedestrian lights: long green for the cars, a short red.
 const PED_GREEN := 26.0
 const PED_CYCLE := 40.0
+## Eligibility classes. Cars, taxis and vans use ORDINARY.
+enum VehicleClass { ORDINARY, BUS, POLICE, EMERGENCY }
+## Stored in one byte per exclusion. NONE is the query sentinel.
+enum Restriction { NONE, ZEBRA, CYCLE_CROSSING, JUNCTION_APPROACH, SOLID_BOUNDARY, STOP_LINE }
+const CROSSING_PAD := 5.0
+const JUNCTION_PAD := 5.0
+const STOP_PAD := 0.5
+const SOLID_TOL := 0.15
+const ROAD_RULE_CELL := 128.0
+const ROAD_RULE_THREAD_MIN_PATHS := 1024
+const MARK_RESTRICTION := {"solid": Restriction.SOLID_BOUNDARY, "bus": Restriction.SOLID_BOUNDARY,
+	"centre": Restriction.SOLID_BOUNDARY, "stop": Restriction.STOP_LINE}
+## A necessary width per direction for an opposing pass, pending verification of the full sweep.
+const OPPOSING_MIN_WIDTH := 2.5
+const NO_OPPOSING_INTERVAL := Vector2(-1.0, -1.0)
 
 var node_pos := PackedVector2Array()
 var node_scc := PackedByteArray()
@@ -85,6 +100,33 @@ var _links := {}
 ## PackedStringArray, one "L"/"T"/"R"/"TR"/... per lane, "" for a lane that may take anything.
 var _turn_codes := {}
 
+## Directed edge -> dedicated bus lanes, one bit per lane from the left.
+var bus_mask := PackedInt32Array()
+## Pairs of inclusive metres along the edge, sorted by start within each edge's run.
+## Each edge gets an offset and count into the parallel arrays on its first manoeuvre query.
+var move_exclusions := PackedFloat32Array()
+## -1 until this edge's intervals and merge links are cached, including empty results.
+var _move_first := PackedInt32Array()
+var _move_count := PackedInt32Array()
+var _move_type := PackedByteArray()
+## 0 spans all lanes. b > 0 applies between lanes b - 1 and b.
+var _move_boundary := PackedByteArray()
+## (edge, next edge) -> landing lanes for the lanes that end, -1 for the other lanes.
+var merge_links: Dictionary[Vector2i, PackedInt32Array] = {}
+## Edge -> verified opposing pass span. Empty until a corridor has been verified for the full move.
+var opp_pass: Dictionary[int, Vector2] = {}
+## Read-only feature geometry and packed bucket IDs, published after setup joins the worker.
+class RoadRuleIndex:
+	## Cell, deck and tunnel -> packed IDs of the features touching that cell.
+	var cells: Dictionary[Vector3i, PackedInt32Array] = {}
+	var geometry: Array = []
+	var kinds := PackedByteArray()
+	var widths := PackedFloat64Array()
+
+
+var _road_index: RoadRuleIndex
+var _road_reach := 0.0
+
 var pts := PackedVector2Array()
 var cum := PackedFloat32Array()
 ## Right-hand normal at each point, mitred so an offset lane keeps its width round bends.
@@ -132,7 +174,16 @@ const EdgeRoadworks := preload("res://scripts/edge_roadworks.gd")
 var _heights: Array[PackedFloat32Array] = []
 
 
-func _init(graph: Dictionary, map: Node3D) -> void:
+## The optional city index adds road-rule tables. Graph-only tools can build the original topology.
+func _init(graph: Dictionary, map: Node3D, city: Dictionary = {}) -> void:
+	# Bucketing only reads the city inputs, so it can run alongside the original topology build.
+	var rule_job: Thread
+	if not city.is_empty():
+		var paths: Array = city.get("paths", [])
+		if paths.size() > ROAD_RULE_THREAD_MIN_PATHS:
+			rule_job = Thread.new()
+			if rule_job.start(_index_road_features.bind(city)) != OK:
+				rule_job = null
 	_map = map
 	var flat: Array = graph["nodes"]
 	var scc: Array = graph["scc"]
@@ -233,6 +284,12 @@ func _init(graph: Dictionary, map: Node3D) -> void:
 		e_portals[from].append(i)
 		_portal_out[e_b[from]].append_array(PackedFloat32Array([e_a[to], float(link[2])]))
 		_portal_in[e_a[to]].append(portal_from.size() - 1)
+	if not city.is_empty():
+		_init_road_cache(graph["edges"])
+		if rule_job != null:
+			_road_index = rule_job.wait_to_finish() as RoadRuleIndex
+		else:
+			_road_index = _index_road_features(city)
 
 
 ## Where the edge roadworks close each edge (`e_shut`, `e_open`). First every edge whose centreline
@@ -452,19 +509,22 @@ func _build_grid() -> void:
 	for e in e_a.size():
 		if (e_tn[e] >= 0 and not TUNNELS_DRIVEN) or e_cf[e] != 0:
 			continue
-		var seen := {}
-		var i0 := e_first[e]
-		for k in e_count[e] - 1:
-			var a := pts[i0 + k]
-			var b := pts[i0 + k + 1]
-			var steps := maxi(1, ceili(a.distance_to(b) / (CELL * 0.5)))
-			for j in steps + 1:
-				var key := cell_key(a.lerp(b, float(j) / steps))
-				if not seen.has(key):
-					seen[key] = true
-					if not grid.has(key):
-						grid[key] = PackedInt32Array()
-					grid[key].append(e)
+		for key: int in _edge_cells(e):
+			if not grid.has(key):
+				grid[key] = PackedInt32Array()
+			grid[key].append(e)
+
+
+func _edge_cells(e: int) -> Dictionary[int, bool]:
+	var cells: Dictionary[int, bool] = {}
+	var i0 := e_first[e]
+	for k in e_count[e] - 1:
+		var a := pts[i0 + k]
+		var b := pts[i0 + k + 1]
+		var steps := maxi(1, ceili(a.distance_to(b) / (CELL * 0.5)))
+		for j in steps + 1:
+			cells[cell_key(a.lerp(b, float(j) / steps))] = true
+	return cells
 
 
 static func cell_key(p: Vector2) -> int:
@@ -717,6 +777,458 @@ func lane_allows(e: int, k: int, f: int) -> bool:
 	var turn := direction(e, e_s1[e]).angle_to(direction(f, e_s0[f]))
 	return (code.contains("T") and absf(turn) < 0.6) or (code.contains("R") and turn > 0.2) \
 			or (code.contains("L") and turn < -0.2)
+
+
+# --- road rules -------------------------------------------------------------------
+
+## Whether this class can use a valid edge lane. An absent bus mask leaves access unrestricted.
+func lane_available_for(e: int, lane: int, vehicle_class: VehicleClass) -> bool:
+	if e < 0 or e >= e_lanes.size() or lane < 0 or lane >= e_lanes[e] or e_cf[e] != 0:
+		return false
+	if e >= bus_mask.size() or lane >= 32 or (bus_mask[e] & (1 << lane)) == 0:
+		return true
+	return vehicle_class == VehicleClass.BUS or vehicle_class == VehicleClass.POLICE \
+			or vehicle_class == VehicleClass.EMERGENCY
+
+
+## Whether the full swept footprint [s0, s1] may move between adjacent lanes of this edge.
+## Supply the earliest tail and latest nose positions. Connectors have no edge, and the trimmed
+## ends of edges belong to the connector space. The default class is for ordinary traffic.
+func lateral_move_allowed(e: int, from_lane: int, to_lane: int, s0: float, s1: float,
+		vehicle_class: VehicleClass = VehicleClass.ORDINARY) -> bool:
+	if not lane_available_for(e, to_lane, vehicle_class) or from_lane < 0 or from_lane >= e_lanes[e] \
+			or absi(to_lane - from_lane) != 1 or not is_finite(s0) or not is_finite(s1) or s0 > s1:
+		return false
+	if s0 <= e_s0[e] or s1 >= e_s1[e] or s0 < e_open[e] or s1 > e_shut[e]:
+		return false
+	if _move_first.is_empty():
+		return true
+	if _move_first[e] < 0:
+		_build_edge_road_rules(e)
+	var boundary := maxi(from_lane, to_lane)
+	for i in range(_move_first[e], _move_first[e] + _move_count[e]):
+		if move_exclusions[2 * i] > s1:
+			break
+		if move_exclusions[2 * i + 1] >= s0 and (_move_boundary[i] == 0 or _move_boundary[i] == boundary):
+			return false
+	return true
+
+
+## (Metres ahead from s, Restriction) for the first exclusion affecting this lane or either
+## adjacent boundary. Distance is 0 inside an interval, and INF with NONE when none is ahead.
+func next_restriction(e: int, lane: int, s: float) -> Vector2:
+	if e >= 0 and e < _move_first.size() and lane >= 0 and lane < e_lanes[e] and is_finite(s):
+		if _move_first[e] < 0:
+			_build_edge_road_rules(e)
+		for i in range(_move_first[e], _move_first[e] + _move_count[e]):
+			var boundary := _move_boundary[i]
+			if move_exclusions[2 * i + 1] >= s and (boundary == 0 or boundary == lane or boundary == lane + 1):
+				return Vector2(maxf(0.0, move_exclusions[2 * i] - s), _move_type[i])
+	return Vector2(INF, Restriction.NONE)
+
+
+## Verified landing lane on next_edge for a lane ending at a reduction, or -1 if unknown.
+func merge_target(e: int, lane: int, next_edge: int) -> int:
+	if e < 0 or e >= _move_first.size() or lane < 0 or lane >= e_lanes[e] or next_edge < 0 or next_edge >= e_a.size():
+		return -1
+	if _move_first[e] < 0:
+		_build_edge_road_rules(e)
+	var key := Vector2i(e, next_edge)
+	if not merge_links.has(key):
+		return -1
+	var landings: PackedInt32Array = merge_links[key]
+	return landings[lane]
+
+
+## Inclusive metres along e of a verified opposing corridor containing s, or (-1, -1).
+## A caller still needs to keep its entire sweep within the returned interval and check traffic.
+func opposing_interval(e: int, s: float) -> Vector2:
+	var span: Vector2 = opp_pass.get(e, NO_OPPOSING_INTERVAL)
+	if span != NO_OPPOSING_INTERVAL and s >= span.x and s <= span.y and _opposing_width_ok(e):
+		return span
+	return NO_OPPOSING_INTERVAL
+
+
+## A width and structure screen only. Even an edge that passes needs surveyed geometry.
+func _opposing_width_ok(e: int) -> bool:
+	if e < 0 or e >= e_reverse.size():
+		return false
+	var rev := e_reverse[e]
+	return rev >= 0 and rev != e and _opposing_side_ok(e) and _opposing_side_ok(rev)
+
+
+func _opposing_side_ok(e: int) -> bool:
+	return e_lanes[e] == 1 and e_lw[e] >= OPPOSING_MIN_WIDTH and e_bridge[e] == 0 \
+			and e_dk[e] < 0 and e_tn[e] < 0 and e_access[e] == 0 and e_cf[e] == 0 \
+			and e_shut[e] == INF and e_open[e] == -INF
+
+
+## Reserve per-edge slots for the cache without computing exclusions or merges.
+func _init_road_cache(edges: Array) -> void:
+	_move_first.resize(edges.size())
+	_move_first.fill(-1)
+	_move_count.resize(edges.size())
+	for e in edges.size():
+		var edge: Dictionary = edges[e]
+		bus_mask.append(int(edge.get("bm", 0)))
+		if e_cf[e] == 0:
+			var width := e_lw[e]
+			var left := e_off0[e]
+			_road_reach = maxf(_road_reach, maxf(absf(left), absf(left + width * (e_lanes[e] - 1))) + width * 0.5)
+
+
+## Bucket source features by level and cell. The worker owns the index until it returns.
+static func _index_road_features(city: Dictionary) -> RoadRuleIndex:
+	var index := RoadRuleIndex.new()
+	for path in city.get("paths", []):
+		var kind: String = path["k"]
+		if kind == "foot":
+			continue
+		if kind == "zebra":
+			_index_road_feature(index, path, Restriction.ZEBRA, float(path.get("w", 0.0)) * 0.5)
+		elif kind == "cyclecross":
+			_index_road_feature(index, path, Restriction.CYCLE_CROSSING, float(path.get("w", 0.0)) * 0.5)
+	for mark in city.get("road_rule_marks", city.get("markings", [])):
+		var kind: Restriction = MARK_RESTRICTION.get(mark["k"], Restriction.NONE)
+		if kind != Restriction.NONE:
+			_index_road_feature(index, mark, kind, 0.0)
+	return index
+
+
+static func _index_road_feature(index: RoadRuleIndex, feature: Dictionary, kind: Restriction, half_width: float) -> void:
+	var p: Variant = feature["p"]
+	var point_count: int = p.size()
+	if point_count < 4:
+		return
+	var x0: float = p[0]
+	var z0: float = p[1]
+	var x1: float = p[2]
+	var z1: float = p[3]
+	var min_x := minf(x0, x1)
+	var min_z := minf(z0, z1)
+	var max_x := maxf(x0, x1)
+	var max_z := maxf(z0, z1)
+	for i in range(4, point_count - 1, 2):
+		var x: float = p[i]
+		var z: float = p[i + 1]
+		min_x = minf(min_x, x)
+		min_z = minf(min_z, z)
+		max_x = maxf(max_x, x)
+		max_z = maxf(max_z, z)
+	var deck := int(feature.get("dk", -1))
+	var tunnel := int(feature.get("tn", -1))
+	var id := index.geometry.size()
+	index.geometry.append(p)
+	index.kinds.append(kind)
+	index.widths.append(half_width)
+	# Cover rounding at cell boundaries when the feature is later projected in float32.
+	var margin := half_width + 0.001
+	var from_z := floori((min_z - margin) / ROAD_RULE_CELL)
+	var to_z := floori((max_z + margin) / ROAD_RULE_CELL) + 1
+	for x in range(floori((min_x - margin) / ROAD_RULE_CELL), floori((max_x + margin) / ROAD_RULE_CELL) + 1):
+		for z in range(from_z, to_z):
+			var key := Vector3i((x + 512) * 1024 + z + 512, deck, tunnel)
+			if not index.cells.has(key):
+				index.cells[key] = PackedInt32Array()
+			index.cells[key].append(id)
+
+
+static func _road_cell_rect(lo: Vector2, hi: Vector2, margin: float) -> Rect2i:
+	var padding := Vector2.ONE * margin
+	var first := Vector2i(((lo - padding) / CELL).floor())
+	var last := Vector2i(((hi + padding) / CELL).floor())
+	return Rect2i(first, last - first + Vector2i.ONE)
+
+
+static func _rule_half_width(feature: Dictionary, kind: Restriction) -> float:
+	if kind == Restriction.ZEBRA or kind == Restriction.CYCLE_CROSSING:
+		return float(feature.get("w", 0.0)) * 0.5
+	return 0.0
+
+
+func _road_radius(e: int) -> float:
+	return maxf(absf(e_off0[e]), absf(lane_offset(e, e_lanes[e] - 1))) + e_lw[e] * 0.5
+
+
+func _road_bounds(e: int) -> Rect2:
+	var first := e_first[e]
+	var bounds := Rect2(pts[first], Vector2.ZERO)
+	for i in range(first + 1, first + e_count[e]):
+		bounds = bounds.expand(pts[i])
+	return bounds.grow(_road_radius(e) + SOLID_TOL)
+
+
+func _road_junction(n: int) -> bool:
+	var legs: Dictionary[int, bool] = {}
+	for e in node_in[n]:
+		legs[e_a[e]] = true
+	for e in node_out[n]:
+		legs[e_b[e]] = true
+	return legs.size() > 2
+
+
+func _add_edge_rules(e: int, rules: Array, start_junction: bool, end_junction: bool) -> void:
+	var start := e_s0[e] + JUNCTION_PAD * int(start_junction)
+	var end := e_s1[e] - JUNCTION_PAD * int(end_junction)
+	_add_rule(rules, e, 0.0, start, Restriction.JUNCTION_APPROACH)
+	_add_rule(rules, e, end, e_len[e], Restriction.JUNCTION_APPROACH)
+	for i in range(0, e_stops[e].size(), 3):
+		var s := e_stops[e][i]
+		_add_rule(rules, e, s - STOP_PAD, s + STOP_PAD, Restriction.STOP_LINE)
+
+
+## Resolve one edge and cache both tables. The graph owns the source index and the cache.
+func _build_edge_road_rules(e: int) -> void:
+	var rules: Array[Vector4] = []
+	if e_cf[e] == 0:
+		_add_edge_rules(e, rules, _road_junction(e_a[e]), _road_junction(e_b[e]))
+		if (e_tn[e] < 0 or TUNNELS_DRIVEN) and (e_bridge[e] == 0 or e_dk[e] >= 0):
+			_project_edge_features(e, rules)
+		_build_merge_links(e)
+	_pack_edge_move_rules(e, rules)
+
+
+func _project_edge_features(e: int, rules: Array[Vector4]) -> void:
+	var cells := _edge_cells(e)
+	var bounds := _road_bounds(e)
+	var seen: Dictionary[int, bool] = {}
+	var end := bounds.end
+	for x in range(floori(bounds.position.x / ROAD_RULE_CELL), floori(end.x / ROAD_RULE_CELL) + 1):
+		for z in range(floori(bounds.position.y / ROAD_RULE_CELL), floori(end.y / ROAD_RULE_CELL) + 1):
+			var key := Vector3i((x + 512) * 1024 + z + 512, e_dk[e], e_tn[e])
+			if not _road_index.cells.has(key):
+				continue
+			var ids: PackedInt32Array = _road_index.cells[key]
+			for id in ids:
+				if not seen.has(id):
+					seen[id] = true
+					_project_edge_feature(e, id, bounds, cells, rules)
+
+
+func _project_edge_feature(e: int, id: int, bounds: Rect2, cells: Dictionary[int, bool], rules: Array[Vector4]) -> void:
+	var kind := _road_index.kinds[id] as Restriction
+	if kind == Restriction.SOLID_BOUNDARY and e_lanes[e] < 2:
+		return
+	var p: Variant = _road_index.geometry[id]
+	var half_width := _road_index.widths[id]
+	for i in range(0, p.size() - 3, 2):
+		var a := Vector2(p[i], p[i + 1])
+		var b := Vector2(p[i + 2], p[i + 3])
+		if a == b:
+			continue
+		var lo := a.min(b)
+		var hi := a.max(b)
+		if bounds.intersects(Rect2(lo, hi - lo).grow(half_width), true) and _feature_segment_near_edge(lo, hi, half_width, cells):
+			_project_rule_on_edge(e, a, b, kind, half_width, rules)
+
+
+## Whole-feature buckets are conservative. Use the original per-segment cell test at projection.
+func _feature_segment_near_edge(lo: Vector2, hi: Vector2, half_width: float, edge_cells: Dictionary[int, bool]) -> bool:
+	var cells := _road_cell_rect(lo, hi, _road_reach + half_width + SOLID_TOL)
+	for x in range(cells.position.x, cells.end.x):
+		for z in range(cells.position.y, cells.end.y):
+			if edge_cells.has((x + 512) * 1024 + z + 512):
+				return true
+	return false
+
+
+## Check-only reference: project features onto all edges using the original eager walk.
+func _build_road_rules_eager(edges: Array, city: Dictionary) -> void:
+	var junctions := PackedByteArray()
+	junctions.resize(node_pos.size())
+	for n in node_pos.size():
+		junctions[n] = int(_road_junction(n))
+	var pending: Array[Array] = []
+	var edge_bounds: Array[Rect2] = []
+	edge_bounds.resize(edges.size())
+	_move_first.resize(edges.size())
+	_move_count.resize(edges.size())
+	var reach := 0.0
+	for e in edges.size():
+		var edge: Dictionary = edges[e]
+		bus_mask.append(int(edge.get("bm", 0)))
+		var rules: Array[Vector4] = []
+		pending.append(rules)
+		if e_cf[e] != 0:
+			continue
+		_add_edge_rules(e, rules, bool(junctions[e_a[e]]), bool(junctions[e_b[e]]))
+		edge_bounds[e] = _road_bounds(e)
+		reach = maxf(reach, _road_radius(e))
+		_build_merge_links(e)
+	var seen := PackedInt32Array()
+	seen.resize(edges.size())
+	var stamp := 0
+	for path: Dictionary in city.get("paths", []):
+		match path["k"]:
+			"zebra":
+				stamp = _project_rule(path, Restriction.ZEBRA, reach, edge_bounds, pending, seen, stamp)
+			"cyclecross":
+				stamp = _project_rule(path, Restriction.CYCLE_CROSSING, reach, edge_bounds, pending, seen, stamp)
+	for mark: Dictionary in city.get("road_rule_marks", city.get("markings", [])):
+		match mark["k"]:
+			"solid", "bus", "centre":
+				stamp = _project_rule(mark, Restriction.SOLID_BOUNDARY, reach, edge_bounds, pending, seen, stamp)
+			"stop":
+				stamp = _project_rule(mark, Restriction.STOP_LINE, reach, edge_bounds, pending, seen, stamp)
+	for e in pending.size():
+		_pack_edge_move_rules(e, pending[e])
+
+
+func _add_rule(rules: Array, e: int, start: float, end: float, kind: Restriction, boundary := 0) -> void:
+	if start <= e_len[e] and end >= 0.0:
+		rules.append(Vector4(maxf(start, 0.0), minf(end, e_len[e]), kind, boundary))
+
+
+## Match final paint against the directed edge's carriageway on the same mapped level.
+func _project_rule(feature: Dictionary, kind: Restriction, reach: float, edge_bounds: Array[Rect2],
+		pending: Array[Array], seen: PackedInt32Array, stamp: int) -> int:
+	var p: Variant = feature["p"]
+	var deck := int(feature.get("dk", -1))
+	var tunnel := int(feature.get("tn", -1))
+	var transverse := kind != Restriction.SOLID_BOUNDARY
+	var crossing := kind == Restriction.ZEBRA or kind == Restriction.CYCLE_CROSSING
+	var half_width := float(feature.get("w", 0.0)) * 0.5 if crossing else 0.0
+	var search := Vector2.ONE * (reach + half_width + SOLID_TOL)
+	for i in range(0, p.size() - 3, 2):
+		var a := Vector2(p[i], p[i + 1])
+		var b := Vector2(p[i + 2], p[i + 3])
+		if a == b:
+			continue
+		stamp += 1
+		var from := a.min(b)
+		var to := a.max(b)
+		var bounds := Rect2(from, to - from).grow(half_width)
+		var lo := ((from - search) / CELL).floor()
+		var hi := ((to + search) / CELL).floor()
+		for x in range(int(lo.x), int(hi.x) + 1):
+			for z in range(int(lo.y), int(hi.y) + 1):
+				var key := (x + 512) * 1024 + z + 512
+				if not grid.has(key):
+					continue
+				var candidates: PackedInt32Array = grid[key]
+				for e in candidates:
+					if seen[e] == stamp:
+						continue
+					seen[e] = stamp
+					if not edge_bounds[e].intersects(bounds, true) or e_dk[e] != deck or e_tn[e] != tunnel \
+							or (e_bridge[e] != 0 and deck < 0) \
+							or (not transverse and e_lanes[e] < 2):
+						continue
+					_project_rule_on_edge(e, a, b, kind, half_width, pending[e])
+	return stamp
+
+
+func _project_rule_on_edge(e: int, a: Vector2, b: Vector2, kind: Restriction, half_width: float, rules: Array) -> void:
+	var first := e_first[e]
+	var left := e_off0[e] - e_lw[e] * 0.5
+	var right := left + e_lw[e] * e_lanes[e]
+	var solid := kind == Restriction.SOLID_BOUNDARY
+	var pad := 0.0 if solid else STOP_PAD if kind == Restriction.STOP_LINE else CROSSING_PAD + half_width
+	var feature_dir := (b - a).normalized()
+	for i in range(first, first + e_count[e] - 1):
+		var start := pts[i]
+		var length := cum[i + 1] - cum[i]
+		if length <= 0.001:
+			continue
+		var dir := (pts[i + 1] - start).normalized()
+		var alignment := absf(dir.dot(feature_dir))
+		if (solid and alignment < 0.8) or (not solid and alignment > 0.94):
+			continue
+		var along := Vector2((a - start).dot(dir), (b - start).dot(dir))
+		var span := _strip_span(along, -half_width, length + half_width)
+		if span.x > span.y:
+			continue
+		var across := Vector2(dir.cross(a - start), dir.cross(b - start))
+		if solid:
+			# Match paint between the two lane centres even if a final road fix shifted the line.
+			for boundary in range(1, e_lanes[e]):
+				var off := lane_offset(e, boundary)
+				var stripe := _strip_span(across, off - e_lw[e] - SOLID_TOL, off + SOLID_TOL)
+				_project_rule_span(rules, e, cum[i], length, along, span, stripe, kind, pad, boundary)
+		else:
+			_project_rule_span(rules, e, cum[i], length, along, span, _strip_span(across, left - half_width, right + half_width),
+					kind, pad, 0)
+
+
+## Parametric range of a line inside a slab, clamped to the line's two ends.
+static func _strip_span(ends: Vector2, low: float, high: float) -> Vector2:
+	var delta := ends.y - ends.x
+	if absf(delta) < 0.0001:
+		return Vector2(0.0, 1.0) if ends.x >= low and ends.x <= high else Vector2(1.0, 0.0)
+	var a := (low - ends.x) / delta
+	var b := (high - ends.x) / delta
+	return Vector2(maxf(0.0, minf(a, b)), minf(1.0, maxf(a, b)))
+
+
+func _project_rule_span(rules: Array, e: int, base: float, length: float, along: Vector2, s_span: Vector2,
+		t_span: Vector2, kind: Restriction, pad: float, boundary: int) -> void:
+	var t0 := maxf(s_span.x, t_span.x)
+	var t1 := minf(s_span.y, t_span.y)
+	if t0 <= t1:
+		var x := lerpf(along.x, along.y, t0)
+		var y := lerpf(along.x, along.y, t1)
+		_add_rule(rules, e, base + clampf(minf(x, y), 0.0, length) - pad,
+				base + clampf(maxf(x, y), 0.0, length) + pad, kind, boundary)
+
+
+func _pack_edge_move_rules(e: int, rules: Array) -> void:
+	var first := _move_type.size()
+	var previous: Dictionary[Vector2i, int] = {}
+	rules.sort_custom(func(a: Vector4, b: Vector4) -> bool:
+		return a.x < b.x if a.x != b.x else Vector2i(int(a.z), int(a.w)) < Vector2i(int(b.z), int(b.w)))
+	for rule: Vector4 in rules:
+		var key := Vector2i(int(rule.z), int(rule.w))
+		var last: int = previous.get(key, -1)
+		if last >= 0 and move_exclusions[2 * last + 1] >= rule.x:
+			move_exclusions[2 * last + 1] = maxf(move_exclusions[2 * last + 1], rule.y)
+		else:
+			previous[key] = _move_type.size()
+			move_exclusions.append(rule.x)
+			move_exclusions.append(rule.y)
+			_move_type.append(int(rule.z))
+			_move_boundary.append(int(rule.w))
+	_move_count[e] = _move_type.size() - first
+	_move_first[e] = first
+
+
+## A unique straight continuation on the same mapped road and level. Within that continuation,
+## a lane ends only where its existing landing has an unambiguously aligned surviving lane.
+func _build_merge_links(e: int) -> void:
+	if e_lanes[e] < 2 or e_name[e].is_empty() or e_access[e] != 0 or e_shut[e] < INF:
+		return
+	var next := -1
+	var heading := direction(e, e_s1[e])
+	for f in node_out[e_b[e]]:
+		if f == e_reverse[e] or e_bridge[e] != e_bridge[f] or e_dk[e] != e_dk[f] or e_tn[e] != e_tn[f] \
+				or absf(heading.angle_to(direction(f, e_s0[f]))) >= 0.25:
+			continue
+		if next >= 0:
+			return
+		next = f
+	if next < 0 or e_lanes[next] >= e_lanes[e] or e_name[next] != e_name[e] or e_access[next] != 0 \
+			or e_open[next] > -INF or (e_bridge[e] != 0 and e_dk[e] < 0):
+		return
+	var landings := PackedInt32Array()
+	landings.resize(e_lanes[e])
+	landings.fill(-1)
+	var have_merge := false
+	var tol := 0.4 * minf(e_lw[e], e_lw[next])
+	for lane in e_lanes[e]:
+		if not lane_allows(e, lane, next):
+			continue
+		var j := next_lane(e, lane, next)
+		var target := point_at(next, 0.0, lane_offset(next, j))
+		var from := point_at(e, e_len[e], lane_offset(e, lane))
+		for other in range(maxi(0, lane - 1), mini(e_lanes[e], lane + 2)):
+			if other == lane or not lane_allows(e, other, next) or next_lane(e, other, next) != j:
+				continue
+			var kept := point_at(e, e_len[e], lane_offset(e, other))
+			if kept.distance_to(target) <= tol and from.distance_to(target) > tol:
+				landings[lane] = j
+				have_merge = true
+				break
+	if have_merge:
+		merge_links[Vector2i(e, next)] = landings
 
 
 # --- traffic lights ---------------------------------------------------------------
