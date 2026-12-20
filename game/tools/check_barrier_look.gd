@@ -133,7 +133,7 @@ func _initialize() -> void:
 	var counts := {}
 	var panels := {}
 	_panels(map)
-	_cull_trial()
+	await _cull_trial()
 	_gates(map)
 	var marks_out := _marks(map)
 	if data is Dictionary:
@@ -572,6 +572,7 @@ func _cull_trial() -> void:
 	var view := SubViewport.new()
 	view.size = Vector2i(300, 240)
 	root.add_child(view)
+	await process_frame  # nodes added in _initialize enter the tree on the first frame (a frustum needs it)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
