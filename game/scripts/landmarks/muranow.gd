@@ -1918,6 +1918,9 @@ func _km_stairs(g: float, top: float) -> void:
 		var v_back := -9.04 if side < 0.0 else -9.64
 		var v_front := v_back + 4.3
 		# 6 lower treads -> flat mid-landing -> 6 upper treads.
+		# R20-M2: the flights are solid (a car drove up into the treads); the footprint of treads,
+		# landings and the cheek wall.
+		_collide(_urect(minf(u_bot, u_top), maxf(u_bot, u_top), v_back, v_front))
 		var mid_y := lerpf(g + 0.15, top - 0.04, 0.48)
 		var u_m0 := lerpf(u_bot, u_top, 0.42)
 		var u_m1 := lerpf(u_bot, u_top, 0.56)
