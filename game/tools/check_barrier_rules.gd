@@ -46,6 +46,7 @@ func _builder_cases() -> void:
 		var decorated := _build(fence.merged(v2), false)
 		if var_to_bytes(legacy) != var_to_bytes(decorated) or (legacy["soft"] as Dictionary).has("tiers"):
 			problems.append("Default %s output depends on candidate fields" % look)
+		_default_hard_look(look, p)
 		var rail := {"k": "fence", "ty": "bars_black", "ft": "railing", "p": p, "h": 0.25,
 				"sc": "H", "fv2": {"bt": "LOW", "sc": "R"}}
 		for hard in [false, true]:
@@ -84,6 +85,31 @@ func _builder_cases() -> void:
 	CityBarriers.fence_v2 = false
 	CityBarriers.soft_off = false
 	Solidity._look_override = &""  # back to the palette default (set_barrier_look refuses "")
+
+
+## Removing the opt-in palette data must leave the full shipping sector output identical.
+func _default_hard_look(look: StringName, p: Array) -> void:
+	var rows: Dictionary = Solidity._looks["row"]
+	for id: StringName in Solidity.looks():
+		var row := Solidity.look_row(id)
+		if not row.has("fv2_look"):
+			continue
+		var kind := str(row.get("hard_kind", "wall" if row["family"] == "heavy" and row["draw"] == "slab" else "fence"))
+		if str(row.get("top", "")) == "leafy" and row["draw"] == "slab":
+			kind = "hedge"
+		var line := {"k": kind, "ty": str(id), "sc": "H", "p": p, "hz": "drop"}
+		if id == &"guard_rail":
+			line["h"] = 6.2
+		var legacy := _build(line, false)
+		line["fv2"] = {"bt": "HAZARD", "sc": "H", "bh": 0.75, "hz": "water"}
+		var decorated := _build(line, false)
+		var plain := row.duplicate()
+		plain.erase("fv2_look")
+		rows[id] = plain
+		var baseline := _build(line, false)
+		rows[id] = row
+		if var_to_bytes(legacy) != var_to_bytes(decorated) or var_to_bytes(legacy) != var_to_bytes(baseline):
+			problems.append("Default %s %s output depends on candidate shape or height" % [look, id])
 
 
 func _build(line: Dictionary, trial: bool, hard := false, protected := false) -> Dictionary:

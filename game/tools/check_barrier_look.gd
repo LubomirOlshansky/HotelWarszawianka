@@ -65,7 +65,8 @@ extends SceneTree
 ##     prebuilt city was baked in (map/sectors/city.stamp) has the prebuilt sector's city mesh
 ##     vertices and its `Panels` pieces, including their buffers and damage metadata.
 ## Prints `check_barrier_look: OK (...)` (exit 0) or the problems (exit 1).
-##   godot --headless --path game --script res://tools/check_barrier_look.gd [-- --paths [--all]]
+##   godot --headless --path game --quit-after 1000000 --script res://tools/check_barrier_look.gd -- --nosave
+## Add --fence-v2 for the whole-map hard look audit. Use the bake's renderer with --paths --all.
 
 const Solidity := preload("res://scripts/solidity.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
@@ -135,6 +136,7 @@ func _initialize() -> void:
 	_panels(map)
 	await _cull_trial()
 	_gates(map)
+	_hard_looks(map, data.get("lines", []) if data is Dictionary else [])
 	var marks_out := _marks(map)
 	if data is Dictionary:
 		counts = _whole(map, data)
@@ -206,11 +208,11 @@ func _line(k: String, p: Array, extra := {}) -> Dictionary:
 
 
 ## build_barriers over `lines` on the flat map in `look`: [triangles, {class: faces}, the barriers].
-func _build(map: Node3D, lines: Array, look: StringName) -> Array:
+func _build(map: Node3D, lines: Array, look: StringName, surface: Chunked = null) -> Array:
 	Solidity.set_barrier_look(look)
 	map.data = {"lines": lines}
 	map._solids = {}
-	var st := Chunked.new()
+	var st := surface if surface != null else Chunked.new()
 	# W9: the synthetic cases count the line's own triangles; the marks have case 10.
 	map.barriers.marks_on = false
 	map.barriers.build_barriers(st)
@@ -220,6 +222,94 @@ func _build(map: Node3D, lines: Array, look: StringName) -> Array:
 		faces[cls] = (map._solids[cls] as PackedVector3Array).size() / 3
 	Solidity.set_barrier_look(&"typed")
 	return [st.vertex_count / 3, map._solids.duplicate(true), faces]
+
+
+## F08: test the actual city surface and keep the existing look checks in shipping mode.
+func _hard_looks(map: Node3D, lines: Array) -> void:
+	map._in_sector = true
+	map._sector_rect = Rect2(2560.0, 2560.0, 512.0, 512.0)
+	var guard := {}
+	for l: Dictionary in lines:
+		var fv2: Dictionary = l.get("fv2", {})
+		if fv2.get("ty", l.get("ty")) == "guard_rail" and float(l.get("h", 0.0)) > 1.0 \
+				and is_equal_approx(float(fv2.get("bh", 0.0)), 0.75):
+			guard = l
+			break
+	if guard.is_empty():
+		problems.append("F08: no guard rail with a baked 0.75 m correction")
+	else:
+		CityBarriers.fence_v2 = true
+		var surface := Chunked.new()
+		_build(map, [guard], &"typed", surface)
+		var extents := _surface_box(surface)
+		var pts: PackedVector2Array = map._pts(guard["p"])
+		if not is_equal_approx(extents.end.y, 0.75) or not is_equal_approx(_surface_box(surface, 0.55).position.y, 0.55) \
+				or not _surface_spans_any_ray(surface, pts[0].lerp(pts[1], 0.5), pts[0].direction_to(pts[1]), 0.56, 0.07):
+			problems.append("F08: corrected guard must have a solid 0.55–0.75 m beam, got %s" % extents)
+	var p := [3000.0, 3000.0, 3005.0, 3000.0, 3005.0, 3004.0]
+	CityBarriers.fence_v2 = true
+	for mode: StringName in [&"typed", &"panels"]:
+		for ty: String in ["chain_link", "hedge_low", "bars_pier"]:
+			var line := _line("hedge" if ty == "hedge_low" else "fence", p, {"ty": ty, "sc": "S"})
+			var soft := _build(map, [line], mode)[0]
+			line["fv2"] = {"hz": "drop", "bt": "HAZARD", "sc": "H"}
+			var surface := Chunked.new()
+			var hard := _build(map, [line], mode, surface)[0]
+			if int(hard) <= int(soft):
+				problems.append("F08: %s %s needs a visible hard sill or beam" % [mode, ty])
+			if ty == "bars_pier" and _surface_spans_any_ray(surface, Vector2(3001, 3000), Vector2.RIGHT, 1.5):
+				problems.append("F08: %s hard steel must leave open air between posts" % mode)
+		var timber := _line("wall", p, {"ty": "wood", "fv2": {"bt": "HEAVY", "sc": "H"}})
+		var timber_surface := Chunked.new()
+		_build(map, [timber], mode, timber_surface)
+		var frame := _surface_box(timber_surface)
+		var board := _line("fence", p, {"ty": "wood", "sc": "S"})
+		var board_surface := Chunked.new()
+		_build(map, [board], mode, board_surface)
+		if frame.size.x <= _surface_box(board_surface).size.x or frame.end.y < 1.5 \
+				or not _surface_spans_any_ray(timber_surface, Vector2(3001.5, 3000), Vector2.RIGHT, 0.75):
+			problems.append("F08: %s fixed timber needs a continuous framed backing" % mode)
+		var masonry := Chunked.new()
+		_build(map, [_line("wall", p, {"ty": "wall_precast"})], mode, masonry)
+		var colour := Color(str(Solidity.look_row(&"wall_precast")["colour"]))
+		if not _surface_has_colour(masonry, colour.darkened(0.28).darkened(0.08)) \
+				or _surface_box(masonry, 2.30).end.x < 3005.10:
+			problems.append("F08: %s precast needs a continuous overhanging cap and dark foot" % mode)
+	CityBarriers.fence_v2 = false
+	map._in_sector = false
+
+
+func _surface_spans_any_ray(st: Chunked, p: Vector2, along: Vector2, y: float, inset := 0.0) -> bool:
+	var side := Vector3(-along.y, 0.0, along.x)
+	var point := Vector3(p.x, y, p.y)
+	for mesh: ArrayMesh in st.meshes():
+		var verts: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for i in range(0, verts.size(), 3):
+			var hit: Variant = Geometry3D.segment_intersects_triangle(point + side * 2.0, point + side * inset,
+					verts[i], verts[i + 1], verts[i + 2])
+			if hit != null:
+				return true
+	return false
+
+
+func _surface_box(st: Chunked, min_y := -INF) -> AABB:
+	var box := AABB()
+	var first := true
+	for mesh: ArrayMesh in st.meshes():
+		for v: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if v.y >= min_y - 0.0001:
+				box = AABB(v, Vector3.ZERO) if first else box.expand(v)
+				first = false
+	return box
+
+
+func _surface_has_colour(st: Chunked, colour: Color) -> bool:
+	for mesh: ArrayMesh in st.meshes():
+		var colours: Array[Color] = []
+		colours.assign(mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR])
+		if _has_colour(colours, colour):
+			return true
+	return false
 
 
 ## 3: one line per draw kind.
@@ -831,7 +921,7 @@ func _stadium(map: Node3D) -> void:
 
 
 ## 7: the whole map under panels on the flat map: typed's faces, every panel row's line as panels.
-func _whole_panels(map: Node3D, data: Dictionary) -> Dictionary:
+func _whole_panels(map: MapBuilder, data: Dictionary) -> Dictionary:
 	Solidity.set_barrier_look(&"typed")
 	map.data = data
 	map._solids = {}
@@ -871,7 +961,65 @@ func _whole_panels(map: Node3D, data: Dictionary) -> Dictionary:
 		problems.append("7 the typed lines' counts differ: %s typed, %s panels" % [typed_counts, b.look_counts])
 	map._solids = {}
 	map.data = {}
+	if "--fence-v2" in OS.get_cmdline_user_args():
+		out["fence v2"] = {
+			"typed": _whole_hard(map, data, &"typed"),
+			"panels": _whole_hard(map, data, &"panels"),
+		}
 	return out
+
+
+## Compare with the PR4 drawing rules on the same effective lines, including builder protection.
+func _whole_hard(map: MapBuilder, data: Dictionary, mode: StringName) -> Dictionary:
+	var rows: Dictionary = Solidity._looks["row"]
+	var saved := {}
+	for id: StringName in Solidity.looks():
+		var row := Solidity.look_row(id)
+		if row.has("fv2_look"):
+			saved[id] = row
+			var plain := row.duplicate()
+			plain.erase("fv2_look")
+			rows[id] = plain
+	var previous_data: Dictionary = map.data
+	var previous_trial := CityBarriers.fence_v2
+	CityBarriers.fence_v2 = true
+	var b: CityBarriers = map.barriers
+	var previous_marks := b.marks_on
+	b.marks_on = false
+	Solidity.set_barrier_look(mode)
+	map.data = data
+	map._solids = {}
+	var baseline := Chunked.new()
+	b.build_barriers(baseline)
+	var faces: Dictionary = map._solids
+	var soft := b.soft_data()
+	var baseline_panels := b.panel_pieces
+	var gates := b.gate_counts.duplicate()
+	for id: StringName in saved:
+		rows[id] = saved[id]
+	map._solids = {}
+	var candidate := Chunked.new()
+	b.audit_hard_look = true
+	b.build_barriers(candidate)
+	var counts := b.hard_look_counts.duplicate()
+	var verts := candidate.vertex_count - baseline.vertex_count
+	var pieces := b.panel_pieces - baseline_panels
+	counts["shared vertices added"] = verts
+	counts["shared triangles added"] = verts / 3
+	counts["panel pieces added"] = pieces
+	counts["main triangles added"] = verts / 3 + 10 * pieces
+	counts["emitted gates"] = b.gate_counts.duplicate()
+	if faces != map._solids or soft != b.soft_data() or gates != b.gate_counts:
+		problems.append("F08: %s hard appearance changed faces, soft data or gates" % mode)
+	for part: String in ["beam", "sill", "kit"]:
+		if int((counts["components"] as Dictionary).get(part, 0)) == 0:
+			problems.append("F08: %s whole-map audit emitted no %s pieces" % [mode, part])
+	b.audit_hard_look = false
+	b.marks_on = previous_marks
+	map._solids = {}
+	map.data = previous_data
+	CityBarriers.fence_v2 = previous_trial
+	return counts
 
 
 ## 8: the two city paths against each other, in the look the prebuilt city was baked in.
@@ -893,9 +1041,14 @@ func _paths(every: bool) -> void:
 		return
 	var look := StringName(str((stamp as Dictionary).get("barrier_look", "classic")))
 	Solidity.set_barrier_look(look)
-	var runtime: Node3D = MapBuilder.new()
+	var runtime := MapBuilder.new()
 	root.add_child(runtime)
-	runtime.setup_streamed(index, ShaderMaterial.new(), ShaderMaterial.new())
+	var building_mat := ShaderMaterial.new()
+	var flat_mat := ShaderMaterial.new()
+	if CityBarriers.fence_v2:
+		building_mat.shader = load("res://shaders/building.gdshader")
+		flat_mat.shader = load("res://shaders/ground.gdshader")
+	runtime.setup_streamed(index, building_mat, flat_mat)
 	var keys: Array[Vector2i] = []
 	if every:
 		for k: Array in (index as Dictionary)["sectors"]["keys"]:
@@ -910,6 +1063,7 @@ func _paths(every: bool) -> void:
 		var a := _sector_counts(built)
 		var panel_meta: Dictionary = built.get_meta(&"panels", {})
 		var bounds := _barrier_bounds(built)
+		var payload := _sector_payload(built) if CityBarriers.fence_v2 else {}
 		built.free()
 		var path := "res://map/sectors/%s.scn" % MapBuilder.sector_name(key)
 		if not ResourceLoader.exists(path):
@@ -921,12 +1075,23 @@ func _paths(every: bool) -> void:
 			problems.append("8 %s (%s): runtime and prebuilt panel metadata differ" % [key, look])
 		if bounds != _barrier_bounds(inst):
 			problems.append("8 %s (%s): runtime and prebuilt barrier bounds differ" % [key, look])
+		if CityBarriers.fence_v2:
+			var baked := _sector_payload(inst)
+			for field: String in payload:
+				if payload[field] != baked[field]:
+					problems.append("8 %s (%s): runtime and prebuilt %s differ" % [key, look, field])
 		inst.free()
 		if a != b:
 			problems.append("8 %s (%s): runtime %s, prebuilt %s" % [key, look, a, b])
 		pieces += int(a["panel pieces"])
 		verts += int(a["vertices"])
 		quads += int(a["slogan quads"])
+	if every and CityBarriers.fence_v2 and look in [&"typed", &"panels"]:
+		var whole: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+		if whole is Dictionary:
+			print("check_barrier_look: whole-map fence v2 %s: %s" % [look, _whole_hard(runtime, whole, look)])
+		else:
+			problems.append("F08: no whole-map data for the fence v2 appearance audit")
 	runtime.free()
 	Solidity.set_barrier_look(&"classic")
 	if problems.is_empty():
@@ -952,6 +1117,27 @@ func _barrier_bounds(sector: Node) -> Dictionary:
 			problems.append("8 %s/%s: missing or incomplete occupied bounds" % [sector.name, path])
 		out[path] = packed
 	return out
+
+
+## Compare the shared surface arrays, collision faces and instance buffers as well as counts.
+func _sector_payload(sector: Node3D) -> Dictionary:
+	var meshes := []
+	var faces := {}
+	for node: Node in sector.get_children():
+		if node is MeshInstance3D and (node as MeshInstance3D).mesh is ArrayMesh:
+			var mesh := (node as MeshInstance3D).mesh as ArrayMesh
+			for i in mesh.get_surface_count():
+				meshes.append(mesh.surface_get_arrays(i))
+		elif node is StaticBody3D and node.has_meta(&"solid"):
+			var parts := []
+			for child: Node in node.get_children():
+				if child is CollisionShape3D and (child as CollisionShape3D).shape is ConcavePolygonShape3D:
+					parts.append(((child as CollisionShape3D).shape as ConcavePolygonShape3D).get_faces())
+			if not parts.is_empty():
+				faces[node.name] = parts
+	var panels := sector.get_node_or_null(^"Panels") as MultiMeshInstance3D
+	return {"mesh arrays": meshes, "collision faces": faces, "soft metadata": sector.get_meta(&"soft", {}),
+			"panel buffer": panels.multimesh.buffer if panels != null else PackedFloat32Array()}
 
 
 ## 8: a sector's mesh vertices (every MeshInstance3D's surfaces), its Panels' pieces and (W9) its

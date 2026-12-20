@@ -168,6 +168,8 @@ static var _kit: Dictionary = _load_kit()
 ## same order), and no soft list is made.
 static var soft_off := false
 static var fence_v2 := false
+const HARD_LOOK_STAMP := "fence_hard_look_version"
+const HARD_LOOK_VERSION := 1
 
 
 ## Older legacy bakes and exports can lack the stamp. Opt-in runs require a matching stamp.
@@ -176,9 +178,11 @@ static func prebuilt_rules_issue() -> String:
 	if not FileAccess.file_exists(path) and not fence_v2:
 		return ""
 	var stamp: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if BarrierRules.stamp_matches(stamp, fence_v2):
-		return ""
-	return "map: prebuilt fence rule version mismatch (expected %d); rebuild the city with matching --fence-v2 usage" % BarrierRules.version(fence_v2)
+	if not BarrierRules.stamp_matches(stamp, fence_v2):
+		return "map: prebuilt fence rule version mismatch (expected %d); rebuild the city with matching --fence-v2 usage" % BarrierRules.version(fence_v2)
+	if fence_v2 and (stamp as Dictionary).get(HARD_LOOK_STAMP) != HARD_LOOK_VERSION:
+		return "map: prebuilt fence appearance is stale; rebuild the city with --fence-v2"
+	return ""
 
 ## Step 7 and the low walls (2026-12-03): the barrier classes whose S lines break (`_is_soft`). Until
 ## then only fences and hedges, and a fence drawn as a tram railing or a balustrade (HARD_RAILS, the
@@ -238,6 +242,9 @@ var panel_pieces := 0
 var kit_diamonds := 0
 ## W8: the last build_barriers' gated lines, gaps, gate posts and open leaves (check_barrier_look prints them).
 var gate_counts := {}
+## Optional look audit for the most recent build. Count hard lines by protection and pieces by cue.
+var audit_hard_look := false
+var hard_look_counts := {}
 ## W9 (walls doc 6.8): the last build_barriers' marks. `mark_tiles`: per 512 m tile (Vector2i, the sector's
 ## key) the slogan and banner quads (wall_marks.gd Tile; none unless the look is typed or panels);
 ## `mark_counts`: lines marked, patches by kind ("graffiti", "stain", "ivy"), "slogan", "banner" and the
@@ -656,7 +663,7 @@ const LITE_LOW_RAIL := 0.35
 ## same soft lines, ids, panels and segments as the classic one.
 ## W7: with `kit` (a row with piers, `_pier_fence_kit` drew them and the plinth) no posts and no foot.
 func rail_lite_along(st, poly: PackedVector2Array, row: Dictionary, height: float, colour: Color, collide: bool,
-		cls: StringName, kit := false) -> void:
+		cls: StringName, kit := false, has_beam := false) -> void:
 	var post: Dictionary = row.get("post", {})
 	var every := float(post.get("every", 0.0))
 	var pw := float(post.get("w", 0.0)) * 0.5
@@ -689,7 +696,7 @@ func rail_lite_along(st, poly: PackedVector2Array, row: Dictionary, height: floa
 		var ga: float = map.terrain_height(a.x, a.y)
 		var gb: float = map.terrain_height(b.x, b.y)
 		var bands: Array[float] = []
-		if rails >= 1:
+		if rails >= 1 and not has_beam:
 			bands.append(height - LITE_RAIL)
 		if rails >= 2:
 			var lower := foot_h + LITE_LOW_RAIL
@@ -768,7 +775,9 @@ static func kit_row(row: Dictionary) -> bool:
 func wall_kit(st, poly: PackedVector2Array, look: Dictionary, collide: bool, cls: StringName) -> void:
 	var row: Dictionary = look["row"]
 	var height := float(look["h"])
-	var k := _kit_spec(row, height, look["colour"], int(look.get("alt", -1)))
+	var hard: Dictionary = look.get("hard", {})
+	var kit: Dictionary = row.merged(hard["kit"], true) if hard.has("kit") else row
+	var k := _kit_spec(kit, height, look["colour"], int(look.get("alt", -1)))
 	var top_rail: Dictionary = row.get("top_rail", {})
 	if not top_rail.is_empty() and str(look.get("hz", "")) in (top_rail.get("hz", []) as Array):
 		k["top_rail"] = top_rail
@@ -904,7 +913,8 @@ func _kit_draw(st, poly: PackedVector2Array, k: Dictionary) -> void:
 	var foot_h: float = k["foot_h"]
 	var cap: String = k["cap"]
 	var cap_h: float = k["cap_h"]
-	var body_lo := foot_h if foot_h > 0.0 else -KIT_SINK
+	var base := float(k.get("base", -KIT_SINK))
+	var body_lo := foot_h if foot_h > 0.0 else base
 	var body_hi: float = k["upstand"] if cap == "upstand" else h - cap_h
 	var body_top := col if cap == "" or cap == "upstand" else NO_TOP
 	var bay_len: float = k["bay_len"]
@@ -927,7 +937,7 @@ func _kit_draw(st, poly: PackedVector2Array, k: Dictionary) -> void:
 				if s1 - s0 > 0.01:
 					var bc := col.darkened(step) if cut and bay % 2 == 1 else col
 					_kit_box(st, a, b, g[i], g[i + 1], oa[i], ob[i], (s0 - run) / length, (s1 - run) / length, hw, body_lo,
-							body_hi, bc, bc if body_top.a > 0.0 else NO_TOP)
+							body_hi, bc, bc if body_top.a > 0.0 else NO_TOP, base > 0.0)
 				if not cut or (bay + 1) * bay_len >= run + length:
 					break
 				bay += 1
@@ -1018,7 +1028,7 @@ func _kit_marks(pts: PackedVector2Array, g: PackedFloat32Array, dirs: PackedVect
 ## per metre of half width): a box `w` half wide from `lo` to `hi` over the ground, both sides in
 ## `col` darkened 0.08, its top in `top` (NO_TOP: none).
 func _kit_box(st, a: Vector2, b: Vector2, ga: float, gb: float, oa: Vector2, ob: Vector2, t0: float, t1: float, w: float,
-		lo: float, hi: float, col: Color, top: Color) -> void:
+		lo: float, hi: float, col: Color, top: Color, bottom := false) -> void:
 	var p0 := a.lerp(b, t0)
 	var p1 := a.lerp(b, t1)
 	var o0 := oa.lerp(ob, t0) * w
@@ -1036,6 +1046,9 @@ func _kit_box(st, a: Vector2, b: Vector2, ga: float, gb: float, oa: Vector2, ob:
 	if top.a > 0.0:
 		map._quad(st, Vector3(p0.x + o0.x, g0 + hi, p0.y + o0.y), Vector3(p1.x + o1.x, g1 + hi, p1.y + o1.y),
 				Vector3(p1.x - o1.x, g1 + hi, p1.y - o1.y), Vector3(p0.x - o0.x, g0 + hi, p0.y - o0.y), Vector3.UP, top)
+	if bottom:
+		map._quad(st, Vector3(p0.x - o0.x, g0 + lo, p0.y - o0.y), Vector3(p1.x - o1.x, g1 + lo, p1.y - o1.y),
+				Vector3(p1.x + o1.x, g1 + lo, p1.y + o1.y), Vector3(p0.x + o0.x, g0 + lo, p0.y + o0.y), Vector3.DOWN, face)
 
 
 ## W7: an end face across a run's end `p` (ground `g`, offset `o` per metre of half width), `w` half
@@ -1720,6 +1733,7 @@ func build_barriers(st) -> void:
 	_panel_serial = 0
 	kit_diamonds = 0
 	gate_counts = {"lines": 0, "gaps": 0, "posts": 0, "leaves": 0}
+	hard_look_counts = {"reasons": {}, "exceptions": {}, "components": {}, "protected gaps closed": 0} if audit_hard_look else {}
 	mark_tiles = {}
 	mark_counts = {}
 	slogan_log = []
@@ -1804,6 +1818,7 @@ func build_barriers(st) -> void:
 					style = _placed(str(o[1]))
 					generic = false
 		var record := {}
+		var hard_reason := ""
 		if fence_v2 and l["k"] != "platform":
 			var protected: bool = (street_hard or _hard_lines.has(street_id) or not site_wall.is_empty()
 					or str(l.get("hz", "")) != "" or near_landmark(l["p"]))
@@ -1815,6 +1830,21 @@ func build_barriers(st) -> void:
 			if float(record["height"]) > 0.0:
 				style = style.duplicate()
 				style[2] = record["height"]
+			if audit_hard_look and record["response"] == "H":
+				hard_reason = str(record["hz"])
+				if hard_reason == "":
+					if street_hard:
+						hard_reason = "street HARD"
+					elif _hard_lines.has(street_id):
+						hard_reason = "hard_lines"
+					elif not site_wall.is_empty():
+						hard_reason = "site style"
+					elif protected:
+						hard_reason = "landmark ring"
+					elif record["tier"] == BarrierRules.Tier.HAZARD:
+						hard_reason = "baked hazard/%s" % record["type"]
+					else:
+						hard_reason = "construction/%s" % record["type"]
 		# W2: the typed drawing ({}: `style` as ever; draw none: left out, as REMOVE is).
 		var look := {}
 		if typed_on:
@@ -1828,7 +1858,8 @@ func build_barriers(st) -> void:
 				row_ty = &"stadium_fence"
 				look = {"draw": &"rail", "row": Solidity.look_row(row_ty), "h": float(style[2]), "colour": Color(style[0])}
 			# W4: a row marked `panel` is drawn as panel pieces (panel_along).
-			if panels_on and not look.is_empty() and bool((look["row"] as Dictionary).get("panel", false)):
+			var fixed_kit: bool = (look.get("hard", {}) as Dictionary).has("kit")
+			if panels_on and not fixed_kit and not look.is_empty() and bool((look["row"] as Dictionary).get("panel", false)):
 				look["panel"] = PanelRule.row_of(row_ty)
 				var style_id := barrier_id(l["k"], l["p"])
 				look["style_id"] = style_id
@@ -1836,7 +1867,7 @@ func build_barriers(st) -> void:
 				_panel_run = 0.0
 				_panel_serial += 1
 				_count_look(&"panel")
-			elif panels_on and str(Solidity.look_row(row_ty).get("family", "")) == "light":
+			elif panels_on and not fixed_kit and str(Solidity.look_row(row_ty).get("family", "")) == "light":
 				mesh_light[str(row_ty)] = int(mesh_light.get(str(row_ty), 0)) + 1
 		if style == _s(&"barrier_default"):
 			default_lines += 1
@@ -1868,11 +1899,16 @@ func build_barriers(st) -> void:
 					drawing["g"] = record["g"]
 				if not (record["ge"] as Array).is_empty():
 					drawing["ge"] = record["ge"]
+			elif audit_hard_look and record["tier"] == BarrierRules.Tier.HAZARD:
+				hard_look_counts["protected gaps closed"] += (l.get("g", []) as Array).size()
 		# W8: a line with gates (tools/barrier_gates.py `g`, `ge`), under typed and panels only and only
 		# where the line is drawn by its typed look (walls doc 6.1: every hand-placed and F-approved
 		# look, the stadium's railing with its own gates among them, stays as it is): its pieces between
 		# the gaps, each drawn as a whole line is, with the runs along the line (soft segments, panel
 		# indices) carried on from where the piece starts, then its gate posts and leaves.
+		var audit_line := not hard_reason.is_empty()
+		var vertices_before := int(st.vertex_count) if audit_line else 0
+		var panels_before := panel_pieces
 		if typed_on and not look.is_empty() and not stadium_fence_line(l) and (drawing.has("g") or drawing.has("ge")):
 			gate_counts["lines"] += 1
 			gate_counts["gaps"] += (drawing.get("g", []) as Array).size()
@@ -1884,6 +1920,15 @@ func build_barriers(st) -> void:
 			_gate_kit(st, drawing, pts, style, look, cls)
 		else:
 			_draw_line(st, drawing, pts, style, look, solid, cls)
+		if audit_line and (int(st.vertex_count) > vertices_before or panel_pieces > panels_before):
+			_count_hard_look("reasons", hard_reason)
+			if not look.has("hard"):
+				var reason := "classic mode" if not typed_on else "placed style" if not generic else "existing silhouette"
+				if not record["known"]:
+					reason = "unknown construction"
+				elif generic and typed_on and look.is_empty():
+					reason = "kept row"
+				_count_hard_look("exceptions", "%s/%s" % [reason, record["type"]])
 		_soft_line = {}
 		_barrier_record = {}
 		# W9: the line's marks (graffiti, stains, ivy, slogans, banners) where it has a typed look.
@@ -1932,12 +1977,27 @@ func _draw_line(st, l: Dictionary, pts: PackedVector2Array, style: Array, look: 
 ## W7: a heavy or low slab row by the heavy kit (`wall_kit`); a row with piers gets them and its
 ## plinth from `_pier_fence_kit`, its rails from rail_lite_along without its posts and foot.
 func _draw_piece(st, piece: PackedVector2Array, style: Array, look: Dictionary, solid: bool, cls: StringName) -> void:
+	var hard: Dictionary = look.get("hard", {})
+	var before := int(st.vertex_count) if audit_hard_look and not hard.is_empty() else 0
+	for part: String in hard:
+		if part == "kit":
+			continue
+		var band: Dictionary = hard[part]
+		var h := float(look["h"])
+		var col: Color = Color(str(band["colour"])) if band.has("colour") else look["colour"]
+		var beam := part == "beam"
+		# The shared beam's crown clears the coplanar top face of the existing panel box.
+		var top := h + (0.015 if beam and look.has("panel") else 0.0)
+		var k := _kit_spec(band, top if beam else minf(float(band["h"]), h * 0.45), col, -1)
+		if beam:
+			k["base"] = h - minf(float(band["h"]), h * 0.30)
+		_kit_draw(st, piece, k)
 	if look.is_empty():
 		wall_along(st, piece, float(style[1]), float(style[2]), Color(style[0]), solid, cls)
 	elif look.has("panel"):
 		panel_along(st, piece, look, solid, cls)
 	elif look["draw"] == &"slab":
-		if kit_row(look["row"]):
+		if hard.has("kit") or kit_row(look["row"]):
 			wall_kit(st, piece, look, solid, cls)
 		else:
 			wall_along(st, piece, float((look["row"] as Dictionary)["thick"]), float(look["h"]), look["colour"], solid, cls)
@@ -1946,7 +2006,10 @@ func _draw_piece(st, piece: PackedVector2Array, style: Array, look: Dictionary, 
 		var piers := (look["row"] as Dictionary).has("pier")
 		if piers:
 			_pier_fence_kit(st, piece, look["row"], float(look["h"]))
-		rail_lite_along(st, piece, look["row"], float(look["h"]), look["colour"], solid, cls, piers)
+		rail_lite_along(st, piece, look["row"], float(look["h"]), look["colour"], solid, cls, piers, hard.has("beam"))
+	if audit_hard_look and not hard.is_empty() and int(st.vertex_count) > before:
+		for part: String in hard:
+			_count_hard_look("components", part)
 
 
 ## W4 (walls doc 6.4): a panel line's piece `poly` (a line, or one piece of it between stair gaps
@@ -2329,7 +2392,16 @@ func _typed(l: Dictionary, generic: bool, record := {}) -> Dictionary:
 	_count_look(draw)
 	# W7: which alt colour the line took (-1: the row's own; a cap's `alt` goes with it) and the
 	# bake's hazard reason (a stone wall's top rail stands over water or a drop).
-	return {"draw": draw, "row": row, "h": h, "colour": colour, "alt": picked, "hz": str(record.get("hz", l.get("hz", "")))}
+	var look := {"draw": draw, "row": row, "h": h, "colour": colour, "alt": picked, "hz": str(record.get("hz", l.get("hz", "")))}
+	if record.get("response") == "H" and row.has("fv2_look") and h > 0.0:
+		if not row.has("hard_kind") or row["hard_kind"] == l["k"]:
+			look["hard"] = row["fv2_look"]
+	return look
+
+
+func _count_hard_look(group: String, reason: String) -> void:
+	var counts: Dictionary = hard_look_counts[group]
+	counts[reason] = int(counts.get(reason, 0)) + 1
 
 
 ## W2: one more line (or rail piece) under `what` in `look_counts`.

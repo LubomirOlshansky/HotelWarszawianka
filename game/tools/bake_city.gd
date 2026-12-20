@@ -272,6 +272,8 @@ func _write_stamp() -> Error:
 	var stamp := {"split": (split as Dictionary).get("digest", "") if split is Dictionary else "", "inputs": inputs,
 			"barrier_look": str(Solidity.barrier_look()),
 			BarrierRules.STAMP_KEY: BarrierRules.version(CityBarriers.fence_v2)}
+	if CityBarriers.fence_v2:
+		stamp[CityBarriers.HARD_LOOK_STAMP] = CityBarriers.HARD_LOOK_VERSION
 	var f := FileAccess.open("res://map/sectors/city.stamp", FileAccess.WRITE)
 	if f == null:
 		push_error("bake_city: can't write map/sectors/city.stamp")
