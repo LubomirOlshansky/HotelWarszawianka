@@ -21,6 +21,7 @@ extends RefCounted
 
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const Access := preload("res://scripts/access.gd")
 
 const PAINT := 0.0
 const FIXED := 1.0
@@ -140,6 +141,8 @@ const PRODUCTION_BEACON := Beacon.LEGACY
 const BEACON_WRAP := 120.0
 static var emergency_pattern := PRODUCTION_BEACON
 static var emergency_lights := Vector4.ZERO
+var _beacon_time := 0.0
+var _beacon_access := Vector2.ZERO
 
 static var _material: ShaderMaterial
 static var _glow_material: ShaderMaterial
@@ -419,6 +422,21 @@ static func material() -> ShaderMaterial:
 static func set_emergency_pattern(pattern: int) -> void:
 	emergency_pattern = pattern as Beacon
 	material().set_shader_parameter("blue_bar", pattern != Beacon.LEGACY)
+
+
+## One clock per game. Lenses and road halos use the same sample for the frame.
+func advance_beacon(dt: float) -> void:
+	_beacon_time = fposmod(_beacon_time + dt, BEACON_WRAP)
+	_beacon_access = Access.lights_pushed
+	set_emergency_sample(emergency_sample(_beacon_time, emergency_pattern, Access.calm))
+
+
+## While paused, resample at the same phase if the light settings change.
+func refresh_beacon_access() -> bool:
+	if _beacon_access == Access.lights_pushed:
+		return false
+	advance_beacon(0.0)
+	return true
 
 
 ## Left and right roof gains, guard gain, and auxiliary strength relative to each side.
