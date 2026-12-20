@@ -32,3 +32,5 @@ cannot establish the audible horn rate or the NPC-to-NPC share.
 
 Racebench, raceplanner and rivals matched S5a1 on gameplay output after excluding wall-clock
 profiling. The traffic, sound, city-life, road-life, police and flag checks passed.
+
+Effective rate at the player: when the player blocks a car, the manners layer decides once per episode (a Normal driver about 0.65 of episodes reach the horn wait), then `sfx.horn` keeps its old 0.7 roll, so a Normal driver honks at the player in about 0.65 × 0.7 ≈ 0.46 of blocks. `claim_green_horn` spends the green-light request before admission, so a horn refused by the cooldown also loses that green-light line (accepted; the next green tries again).
