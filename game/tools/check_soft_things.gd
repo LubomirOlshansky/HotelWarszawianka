@@ -60,6 +60,7 @@ extends SceneTree
 
 const SoftThings := preload("res://scripts/soft_things.gd")
 const Solidity := preload("res://scripts/solidity.gd")
+const BarrierRules := preload("res://scripts/barrier_rules.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const ContactLog := preload("res://scripts/contact_log.gd")
 const Car := preload("res://scripts/car.gd")
@@ -94,6 +95,7 @@ var _m5 := {"cars": 0, "pushes": 0, "natural": 0, "ruled": 0, "wedged": 0, "bays
 func _initialize() -> void:
 	# W2 of the walls look: --barriers=classic|typed builds the city in that look (the palette's by default).
 	Solidity.barrier_look_from(OS.get_cmdline_user_args())
+	CityBarriers.fence_v2 = "--fence-v2" in OS.get_cmdline_user_args()
 	var all := false
 	var cases_only := false
 	var only: Array[Vector2i] = []
@@ -128,7 +130,7 @@ func _initialize() -> void:
 	_whole_city()
 	var cases_ms := Time.get_ticks_msec() - t0
 	var map_note := "no map part (--cases)" if cases_only else _map_part(all, only)
-	if not cases_only:
+	if not cases_only and CityBarriers.prebuilt_rules_issue() == "":
 		var before := problems.size()
 		var m6 := await _m6_cost(SECTORS[1])
 		for _try in 2:
@@ -788,12 +790,20 @@ func _damage_census() -> Dictionary:
 		if seen.has(id):
 			problems.append("M1 duplicate damage ID for centrum.json lines %d and %d (%s)" % [seen[id], i, kind])
 		seen[id] = i
-		if str(line.get("sc", "")) == "S":
+		if CityBarriers.fence_v2:
+			var record := BarrierRules.read(line, false)
+			if record["response"] == "S":
+				soft[id] = record["tier"]
+		elif str(line.get("sc", "")) == "S":
 			soft[id] = true
 	return soft
 
 
 func _map_part(all: bool, only: Array[Vector2i]) -> String:
+	var issue := CityBarriers.prebuilt_rules_issue()
+	if issue != "":
+		problems.append("M1 " + issue)
+		return "incompatible city"
 	var s_ids := _damage_census()
 	if not FileAccess.file_exists("res://map/index.json") or not ResourceLoader.exists("res://map/index.res"):
 		problems.append("M1 no sector split or prebuilt city: run tools/setup_map.sh")
@@ -837,6 +847,8 @@ func _map_part(all: bool, only: Array[Vector2i]) -> String:
 		var pre: Dictionary = inst.get_meta(&"soft", {})
 		var pre_cars: Dictionary = inst.get_meta(&"soft_cars", {})
 		var drawn_pb := _car_instances(inst, pre_cars)
+		if CityBarriers.fence_v2:
+			_expect(_same_faces(built_faces, _class_faces(inst)), "M1 %s: prebuilt and runtime hard faces match" % [key])
 		inst.free()
 		var same := soft.size() == pre.size()
 		for k: String in soft:
@@ -863,12 +875,18 @@ func _map_part(all: bool, only: Array[Vector2i]) -> String:
 		if soft.is_empty() and cars.is_empty():
 			continue
 		if not soft.is_empty():
-			var not_s := 0
-			for id: String in soft["ids"]:
-				if not s_ids.has(id):
-					not_s += 1
-			_expect(not_s == 0, "M1 %s: every soft line is an S fence, hedge or wall of centrum.json (%d are not)" % [key, not_s])
-			lines += (soft["ids"] as PackedStringArray).size()
+			var mismatches := 0
+			var ids: PackedStringArray = soft["ids"]
+			var tiers: PackedByteArray = soft.get("tiers", PackedByteArray())
+			_expect(tiers.size() == (ids.size() if CityBarriers.fence_v2 else 0),
+					"M1 %s: candidate soft lists pack one tier byte per line" % [key])
+			for i in ids.size():
+				if not s_ids.has(ids[i]):
+					mismatches += 1
+				elif CityBarriers.fence_v2 and i < tiers.size() and tiers[i] != s_ids[ids[i]]:
+					mismatches += 1
+			_expect(mismatches == 0, "M1 %s: every soft line matches its S source answer and tier (%d mismatches)" % [key, mismatches])
+			lines += ids.size()
 			segs += (soft["segs"] as PackedFloat64Array).size() / CityBarriers.SOFT_STRIDE
 		# M2: the builder with --no-soft against the soft build plus the restore.
 		CityBarriers.soft_off = true
@@ -1081,6 +1099,8 @@ func _m5_sector(st: SoftThings, cars: Dictionary) -> void:
 ## its fence, hedge and parked faces each time against `hard` (the --no-soft build's) and `soft_faces`
 ## (the soft build's); `lines` (it has soft lines) and `cars` (its parked cars) say what is swept.
 func _m3_toggle(sector: Node3D, key: Vector2i, path: String, hard: Dictionary, soft_faces: Dictionary, lines: bool, cars: int) -> void:
+	var original: Dictionary = sector.get_meta(&"soft", {})
+	var record := var_to_bytes(original) if CityBarriers.fence_v2 else PackedByteArray()
 	var st := SoftThings.new()
 	st.no_soft = true
 	root.add_child(st)
@@ -1098,6 +1118,9 @@ func _m3_toggle(sector: Node3D, key: Vector2i, path: String, hard: Dictionary, s
 	_expect(n == 1 and _same_faces(_class_faces(sector), hard), "M3 %s %s: hard again live, the --no-soft faces are back" % [key, path])
 	_expect(st.segment_count() == 0 and st.car_count() == 0 and st.broken_count() == 0, "M3 %s %s: hard again, nothing swept and nothing left broken" % [key, path])
 	_expect(st.set_soft(false) == 0 and _same_faces(_class_faces(sector), hard), "M3 %s %s: hard twice adds nothing" % [key, path])
+	if CityBarriers.fence_v2:
+		_expect(var_to_bytes(sector.get_meta(&"soft", {})) == record,
+				"M3 %s %s: toggling hard and soft preserves the packed soft record" % [key, path])
 	_m3_usec += st.harden_usec
 	_m3_hardens += 2
 	st.free()

@@ -876,6 +876,12 @@ func _whole_panels(map: Node3D, data: Dictionary) -> Dictionary:
 
 ## 8: the two city paths against each other, in the look the prebuilt city was baked in.
 func _paths(every: bool) -> void:
+	CityBarriers.fence_v2 = "--fence-v2" in OS.get_cmdline_user_args()
+	var issue := CityBarriers.prebuilt_rules_issue()
+	if issue != "":
+		print("check_barrier_look: " + issue)
+		quit(1)
+		return
 	var stamp: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/sectors/city.stamp")) \
 			if FileAccess.file_exists("res://map/sectors/city.stamp") else null
 	var index: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/index.json")) \

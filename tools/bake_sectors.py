@@ -4,7 +4,7 @@
 
 Run it after the bake chain (bake_osm.py, bake_gugik.py, bake_ao.py, bake_lights.py,
 bake_water.py) and before the prebuilt city (tools/bake_city.gd), as docs/DEVELOPMENT.md "Map data"
-says. It reads centrum.json, lots.json, lod2.bin and lod2.json and writes:
+says. It reads centrum.json, lots.json, lod2.bin, lod2.json and the terrain grid bounds, and writes:
 
   index.json             the global index (docs/DEMO.md 2.4): what the whole map needs at
                          once: the lane graph, decks, approaches and tunnels, the points of
@@ -52,9 +52,9 @@ import map_shape  # noqa: E402  (map north: the box and its north extension)
 
 SECTOR = 512.0
 BUILDING_SLACK = 6.0   # bake_osm.py keeps buildings hanging this far over the map's edge
-# Loop 3d-1: what the split is made from (map-dir files, and this script), hashed into
-# sectors/split.stamp; tools/check_map_data.py SPLIT_INPUTS reads the same names.
-SPLIT_INPUTS = ["centrum.json", "lots.json", "lod2.bin", "lod2.json"]
+# Loop 3d-1: the map files and Python sources hashed into sectors/split.stamp.
+SPLIT_INPUTS = ["centrum.json", "lots.json", "lod2.bin", "lod2.json", "terrain.json"]
+SPLIT_SCRIPTS = ["bake_sectors.py", "map_shape.py"]
 # Features (ways, areas, buildings) go to every sector within this many metres of their box:
 # their own triangles reach a road's width beyond its line (27.5 m wide, 10 m off its line at
 # most), and the builder looks round them (a shop sign looks up to ~33 m ahead for a street).
@@ -994,11 +994,17 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+def split_inputs(map_dir):
+    inputs = {f: sha256_file(os.path.join(map_dir, f)) for f in SPLIT_INPUTS}
+    tools = os.path.dirname(os.path.abspath(__file__))
+    inputs.update({f: sha256_file(os.path.join(tools, f)) for f in SPLIT_SCRIPTS})
+    return inputs
+
+
 def split_stamp(map_dir):
     """Loop 3d-1: the inputs' hashes and one digest over them (the prebuilt city's stamp
     records the digest, so a new split makes the prebuilt sectors stale too)."""
-    inputs = {f: sha256_file(os.path.join(map_dir, f)) for f in SPLIT_INPUTS}
-    inputs["bake_sectors.py"] = sha256_file(os.path.abspath(__file__))
+    inputs = split_inputs(map_dir)
     digest = hashlib.sha256("".join("%s=%s\n" % kv for kv in sorted(inputs.items())).encode()).hexdigest()
     return {"inputs": inputs, "digest": digest}
 

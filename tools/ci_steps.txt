@@ -28,6 +28,7 @@ aviation             landmarks
 barriergates         quick
 barrierlook          quick
 barrierpaths         smoke
+barrierrules         quick
 beach                local     slow
 blockeaves           quick
 boatrace             quick

@@ -253,6 +253,7 @@ func _initialize() -> void:
 	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_lane_drive")
 	# W2 of the walls look: --barriers=classic|typed builds the city in that look (the palette's by default).
 	Solidity.barrier_look_from(OS.get_cmdline_user_args())
+	CityBarriers.fence_v2 = "--fence-v2" in OS.get_cmdline_user_args()
 	for a in OS.get_cmdline_user_args():
 		if a == "--prebuilt":
 			prebuilt = true
@@ -297,6 +298,12 @@ func _initialize() -> void:
 		elif a.begins_with("--box="):
 			var b := a.trim_prefix("--box=").split_floats(",")
 			box = Rect2(minf(b[0], b[2]), minf(b[1], b[3]), absf(b[2] - b[0]), absf(b[3] - b[1]))
+	if prebuilt:
+		var issue := CityBarriers.prebuilt_rules_issue()
+		if issue != "":
+			print("check_lane_drive: " + issue)
+			quit(1)
+			return
 	var t0 := Time.get_ticks_msec()
 	if wander and not no_soft:
 		soft_on = true  # --wander tests the breakable lines: --soft is implied

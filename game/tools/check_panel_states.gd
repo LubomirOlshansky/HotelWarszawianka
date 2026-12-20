@@ -61,6 +61,13 @@ var _renderer := false
 
 
 func _initialize() -> void:
+	CityBarriers.fence_v2 = "--fence-v2" in OS.get_cmdline_user_args()
+	if FileAccess.file_exists("res://map/sectors/city.stamp") or CityBarriers.fence_v2:
+		var issue := CityBarriers.prebuilt_rules_issue()
+		if issue != "":
+			print("check_panel_states: " + issue)
+			quit(1)
+			return
 	for a in OS.get_cmdline_user_args():
 		if a == "--verbose":
 			verbose = true

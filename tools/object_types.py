@@ -94,29 +94,14 @@ BOX = (52.2183, 20.9780, 52.2591, 21.0560)
 OVERPASS = "https://overpass-api.de/api/interpreter"
 UA = "AroundWarsaw-map-fetch/1.0 (open-source game)"
 
-# The types (walls doc 4): family (light breaks, heavy stops, low is ridden over), the class that
-# family answers, and the height a line of the type stands where nothing else says (m).
-TYPES = {
-    # 4.1 light (S)
-    "rail_street": ("light", 1.1), "rail_tram": ("light", 1.15), "bars_black": ("light", 1.8),
-    "bars_pier": ("light", 2.2), "mesh_panel": ("light", 1.6), "chain_link": ("light", 1.5),
-    "ball_net": ("light", 5.0), "low_lawn": ("light", 0.6), "wood": ("light", 1.5),
-    "hoarding": ("light", 2.0), "green_fence": ("light", 1.6), "hedge_low": ("light", 0.8),
-    "hedge_tall": ("light", 1.8), "chain_posts": ("light", 0.7), "fence_plain": ("light", 1.4),
-    # v2 (W3): a row of bollards, no rail (S: they break like fences, QUESTIONS 2026-11-15 "three
-    # defaults" (2)); Stadion Narodowy's perimeter railing, the palette's #808 row (by id only)
-    "post_row": ("light", 0.9), "stadium_fence": ("light", 2.3),
-    # 4.1 low_wall: S from 0.6 m, R under it (by its height)
-    "low_wall": ("low", 0.5), "basin_rim": ("low", 0.45), "island_edge": ("low", 0.2),
-    # 4.2 heavy (H)
-    "wall_brick": ("heavy", 2.4), "wall_plaster": ("heavy", 1.6), "wall_precast": ("heavy", 2.4),
-    "wall_stone": ("heavy", 2.0), "noise_screen": ("heavy", 4.0), "gabion": ("heavy", 1.6),
-    "glass_screen": ("heavy", 2.0), "guard_rail": ("heavy", 0.75), "parapet_concrete": ("heavy", 1.1),
-    "deck_railing": ("heavy", 1.1), "rail_waterfront": ("heavy", 1.1), "balustrade": ("heavy", 1.0),
-    "balustrade_rail": ("heavy", 1.0), "balustrade_white": ("heavy", 1.05),
-    # not drawn from the line: a landmark site builds it, or nothing stands there
-    "site": ("ghost", 0.0), "removed": ("ghost", 0.0),
-}
+# The palette owns the construction family and default height (walls doc 4).
+with open(os.path.join(ROOT, "game", "data", "object_palette.json"), encoding="utf-8") as _palette_file:
+    PALETTE = json.load(_palette_file)
+LOOKS = {row["id"]: row for row in PALETTE["looks"]}
+# Older keep rows leave their height to the builder. These are the legacy bake defaults.
+KEEP_HEIGHT = {"balustrade": 1.0, "balustrade_rail": 1.0, "balustrade_white": 1.05,
+               "basin_rim": 0.45, "island_edge": 0.2}
+TYPES = {ty: (row["family"], row.get("h", KEEP_HEIGHT.get(ty, 0.0))) for ty, row in LOOKS.items()}
 FAMILY_CLASS = {"light": "S", "heavy": "H", "low": "R", "ghost": "G"}
 
 # Walls with no mapped height, by setting (walls doc 4 "Heights by setting", build plan item 8).

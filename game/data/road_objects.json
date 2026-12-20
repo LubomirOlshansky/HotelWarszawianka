@@ -697,6 +697,8 @@
       "marszalkowska-centrum"
     ]
   },
+  "_fence_v2": "Approved tier exceptions by street ID: a list of records with tier, sc, reason and optional p (the full flat line geometry, required for a shared ID). Protection wins.",
+  "fence_v2": {},
   "hard_lines": {
     "barrier:fence:-1036:-868": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the Saxon Garden to Grób Nieznanego Żołnierza; kept hard so the site stays closed as before (the garden's iron railing, 36 m)",
     "barrier:fence:-1358:650": "step 7 --wander trap (2026-11-14): the tram stop's railing on Aleje Jerozolimskie by Centrum (-1329,638); through it the car lands on the tram island between the platforms' sides and the hard tram railings and cannot get back out",

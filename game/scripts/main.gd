@@ -744,6 +744,7 @@ func _ready() -> void:
 	_pause.city_drawn_changed.connect(_draw_city)
 	flags.m = self
 	flags.parse()
+	CityBarriers.fence_v2 = flags.fence_v2
 	if not flags.no_barrier_cull:
 		barrier_cull = BarrierCull.new()
 	_trap_start()  # the error trap (TD-14): before anything else can fail
@@ -7256,7 +7257,9 @@ func _missing_map() -> String:
 	var use_prebuilt := (flags.prebuilt or not OS.has_feature("editor")) and flags.solo_site == ""
 	if use_prebuilt and not ResourceLoader.exists("res://map/index.res"):
 		return "map: the prebuilt sectors are missing (map/index.res, sectors/*.scn): run tools/setup_map.sh once (docs/DEVELOPMENT.md \"Map data\")"
-	if not use_prebuilt and not FileAccess.file_exists("res://map/index.json"):
+	if use_prebuilt:
+		return CityBarriers.prebuilt_rules_issue()
+	if not FileAccess.file_exists("res://map/index.json"):
 		return "map: the sector split is missing (map/index.json, sectors/*.json): run tools/setup_map.sh once (docs/DEVELOPMENT.md \"Map data\")"
 	return ""
 

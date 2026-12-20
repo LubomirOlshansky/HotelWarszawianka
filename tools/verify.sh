@@ -1572,12 +1572,13 @@ for s in $want; do
 			esac ;;
 		objecttypes)
 			t0=$EPOCHREALTIME
-			python3 -I $ROOT/tools/object_types.py --selftest > $logs/objecttypes.log 2>&1
+			python3 -I $ROOT/tools/object_types.py --selftest > $logs/objecttypes.log 2>&1 && \
+				python3 -I $ROOT/tools/barrier_tiers.py --selftest >> $logs/objecttypes.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
-				0) row PASS "objecttypes" $secs "$(grep '^object_types selftest: ' $logs/objecttypes.log | tail -1)" ;;
-				*) row FAIL "objecttypes" $secs "$(grep -m1 '^object_types selftest: ' $logs/objecttypes.log) ($logs/objecttypes.log)" ;;
+				0) row PASS "objecttypes" $secs "$(grep -E '^(object_types selftest|barrier_tiers): ' $logs/objecttypes.log | paste -sd ' ' -)" ;;
+				*) row FAIL "objecttypes" $secs "$(tail -2 $logs/objecttypes.log | tr '\n' ' ') ($logs/objecttypes.log)" ;;
 			esac ;;
 		objects)
 			t0=$EPOCHREALTIME
@@ -1692,6 +1693,7 @@ for s in $want; do
 			esac ;;
 		parkmesh) check parkmesh '^park_details:' --script res://tools/check_park_details.gd ;;
 		overrides) check overrides '^check_object_overrides:' --script res://tools/check_object_overrides.gd ;;
+		barrierrules) check barrierrules '^check_barrier_rules:' --script res://tools/check_barrier_rules.gd ;;
 		barrierlook) check barrierlook '^check_barrier_look:' --script res://tools/check_barrier_look.gd ;;
 		barrierpaths) skip_prebuilt barrierpaths || check barrierpaths '^check_barrier_look:' --script res://tools/check_barrier_look.gd -- --paths ;;
 		panelrule) check panelrule '^check_panel_rule:' --script res://tools/check_panel_rule.gd ;;

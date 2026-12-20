@@ -177,7 +177,8 @@ static func look_row(ty: StringName) -> Dictionary:
 ## W6 of the walls look (walls doc 7): what a broken panel of type `ty` throws, its looks row's
 ## `debris` ("metal", "wood", "sheet", "leaf"), or "" for a type with no row or no `debris`.
 static func debris_of(ty: StringName) -> String:
-	return str(look_row(ty).get("debris", ""))
+	var row := look_row(ty)
+	return str(row.get("legacy_debris", row.get("debris", "")))
 
 
 ## W6: the colour of debris `kind` (the palette's "debris" table; an unknown kind is metal's).

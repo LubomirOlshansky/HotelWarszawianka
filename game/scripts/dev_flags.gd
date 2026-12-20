@@ -534,6 +534,8 @@ var _flag_soft := false
 var _flag_barriers := &""
 ## A/B the occupied-cell visibility trial using the same city bake.
 var no_barrier_cull := false
+## Opt into the baked LOW, LIGHT, HEAVY and HAZARD collision answers.
+var fence_v2 := false
 ## --push-parked=X,Z (step 8a, for shots; needs --soft): the parked car nearest X,Z slides off its bay
 ## sideways as a push would send it, once its sector is in (main.gd, `soft_things.gd` `push_near`).
 var _flag_push_parked := Vector2.INF
@@ -853,6 +855,8 @@ func parse_with(args: PackedStringArray) -> void:
 			_flag_soft = true
 		elif arg == "--no-barrier-cull":
 			no_barrier_cull = true
+		elif arg == "--fence-v2":
+			fence_v2 = true
 		elif arg.begins_with("--barriers="):
 			var value := arg.trim_prefix("--barriers=")
 			if value.is_valid_int():
