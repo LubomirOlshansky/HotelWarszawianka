@@ -657,19 +657,23 @@ func _parked_normal(packed: float) -> Vector3:
 
 func _p6_bay() -> void:
 	var at := Vector3.ZERO
-	var start := at + Vector3(6.0, 0.0, 0.0)
-	var sec := _setup_cars([[at.x, at.z, 0.0, 0]], start, PI * 0.5, true)
+	var yaw := 0.63
+	var bay := Transform3D(Basis(Vector3.UP, yaw), at)
+	var other := Vector3(20.0, 0.0, 20.0)
+	var start := at + bay.basis.x * 6.0
+	var velocity := -bay.basis.x * 10.0
+	var sec := _setup_cars([[other.x, other.z, 0.0, 0], [at.x, at.z, yaw, 1]], start, yaw + PI * 0.5, true)
 	var mesh := Models.parked_mesh()
 	var paint := Models.parked_paint(at.x, at.z, 3)
 	paint.a = (255.0 - paint.a) / 255.0
 	var mmi := MultiMeshInstance3D.new()
 	var builder := MapBuilder.new()
-	mmi.multimesh = builder._tile_multimesh(mesh, [Transform3D(Basis.IDENTITY, at)], [paint], [], [0])
+	mmi.multimesh = builder._tile_multimesh(mesh, [Transform3D(Basis.IDENTITY, other), bay], [Color.WHITE, paint], [], [0, 1])
 	builder.free()
 	mmi.set_meta(MapBuilder.PARKED_TILE, Vector2i.ZERO)
 	var cached := mmi.multimesh
 	sec.add_child(mmi)
-	_drive_to_hit(Vector3(-10.0, 0, 0), 120)
+	_drive_to_hit(velocity, 120)
 	_settle(240)
 	var p := _parked(at.x, at.z)
 	var rest := p.xf
@@ -704,13 +708,14 @@ func _p6_bay() -> void:
 	where[0] = Vector3(400, 0, 0)
 	_soft.step(1.0)
 	_soft.step(1.0)
-	_expect(p.state == SoftThings.BAY and p.xf.is_equal_approx(p.bay) and _returned.size() == 1, "P6 far, out of view, old: back in its bay")
+	_expect(p.state == SoftThings.BAY and p.xf.is_equal_approx(bay) and _returned.size() == 1,
+			"P6 far, out of view, old: back at the drawn bay heading")
 	_p6_slot(p, reload_mmi.multimesh, paint)
 	# reset: every car back.
 	_soft.car = _car
 	_car.global_position = start
 	_soft.reset_motion()
-	_drive_to_hit(Vector3(-10.0, 0, 0), 120)
+	_drive_to_hit(velocity, 120)
 	_expect(p.state != SoftThings.BAY, "P6 pushed again")
 	_soft.reset()
 	_expect(p.state == SoftThings.BAY and _soft.off_bay_count() == 0, "P6 reset puts it back in its bay")
@@ -719,7 +724,7 @@ func _p6_bay() -> void:
 
 
 func _p6_slot(p: SoftThings.Parked, mm: MultiMesh, paint: Color) -> void:
-	_expect(p.mm == mm and p.slot == 0 and mm.use_colors and not mm.use_custom_data,
+	_expect(p.mm == mm and p.slot == 1 and mm.use_colors and not mm.use_custom_data,
 			"P6 shove, reload and return use the same colour slot")
 	if not mm.buffer.is_empty():
 		var stored := mm.get_instance_color(p.slot)

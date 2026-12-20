@@ -5,6 +5,8 @@ extends SceneTree
 ##     sector from its file (`build_sector`), and compares them: each 256 m tile's ground and
 ##     building meshes (every vertex, normal, colour and UV), each 512 m tile's MultiMeshes
 ##     (every instance), the colliders' faces, the roof and picking grids and the landmark cards.
+## parked requires a refreshed bake and readable MultiMesh buffers. parked-legacy checks runtime
+## slots and compatibility with an older untagged bake, including under the headless renderer.
 ## (a) pixels: renders SPOTS (10, five of them on sector borders: kerbs and markings, a bridge
 ##     deck over the river, the water, the stadium) in the real game twice, with --monolithic
 ##     and with the prebuilt sectors streamed (the car jumps to each spot, --spots), the same
@@ -28,7 +30,7 @@ extends SceneTree
 ##     distance from the view's centre and the most of the view's ground they covered.
 ## Needs a renderer (the pixels, and the meshes' data): a window opens.
 ##   godot --path game --resolution 1280x720 --script res://tools/check_streaming.gd
-##       [-- --only=stats,identity,parked,pixels,soak,pass --passes=heli,car,... --soak=MINUTES --keep=DIR --size=WxH
+##       [-- --only=stats,identity,parked,parked-legacy,pixels,soak,pass --passes=heli,car,... --soak=MINUTES --keep=DIR --size=WxH
 ##       --barriers=classic|typed|panels (W2, W4: the whole city, the sectors and the game runs in that look; bake
 ##       the prebuilt city in it first)]
 ## Prints `check_streaming: OK` (exit 0) or the problems (exit 1). --soak=15 is the 15-minute
@@ -38,6 +40,7 @@ const MapBuilder := preload("res://scripts/map_builder.gd")
 const Models := preload("res://scripts/models.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
+const SoftThings := preload("res://scripts/soft_things.gd")
 ## x, z, heading (degrees: the camera looks that way): the spawn, then sector borders.
 const SPOTS := [
 	[-911.6, 278.6, 0.0],     # the spawn (Plac Defilad), inside sector -2,0
@@ -101,7 +104,9 @@ func _run() -> void:
 	if "identity" in only:
 		_identity()
 	if "parked" in only:
-		_parked_sectors()
+		_parked_sectors(false)
+	if "parked-legacy" in only:
+		_parked_sectors(true)
 	if "pixels" in only:
 		_pixels()
 	if "soak" in only:
@@ -246,7 +251,7 @@ class ParkedBuilder extends MapBuilder:
 		return super._tile_multimesh(mesh, spots, colours, custom, members)
 
 
-func _parked_sectors() -> void:
+func _parked_sectors(legacy_compatibility: bool) -> void:
 	var index: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/index.json"))
 	var builder := ParkedBuilder.new()
 	builder.setup_streamed(index, ShaderMaterial.new(), ShaderMaterial.new())
@@ -264,7 +269,8 @@ func _parked_sectors() -> void:
 		var sector := builder.build_sector(key)
 		var look := builder.parked_tiles.duplicate(true)
 		var rows: Dictionary = sector.get_meta(&"soft_cars", {})
-		_check_parked_tiles(sector, look, false)
+		_check_parked_bays(sector, rows, look)
+		_check_parked_tiles(sector, look)
 		sector.free()
 		builder.parked_tiles.clear()
 		var again := builder.build_sector(key)
@@ -280,18 +286,86 @@ func _parked_sectors() -> void:
 		if not ResourceLoader.exists(path):
 			problems.append("parked %s: missing prebuilt sector" % key)
 			continue
-		var prebuilt := (load(path) as PackedScene).instantiate()
-		if prebuilt.get_meta(&"soft_cars", {}) != rows:
-			problems.append("parked %s: runtime and baked bay IDs, transforms or slots differ" % key)
-		legacy += _check_parked_tiles(prebuilt, look, true)
+		var scene := load(path) as PackedScene
+		if scene == null or not scene.can_instantiate():
+			problems.append("parked %s: unreadable prebuilt sector" % key)
+			continue
+		var prebuilt := scene.instantiate()
+		var baked_rows: Dictionary = prebuilt.get_meta(&"soft_cars", {})
+		if legacy_compatibility:
+			legacy += _check_parked_tiles(prebuilt, _legacy_parked_rows(prebuilt, baked_rows), true)
+		else:
+			legacy += _check_parked_tiles(prebuilt, look, false, true)
+			if baked_rows != rows:
+				problems.append("parked %s: runtime and baked bay IDs, transforms or slots differ" % key)
 		prebuilt.free()
 	builder.free()
 	if total == 0 or codes.size() < 8:
 		problems.append("parked: expected two occupied test sectors with varied presets")
-	notes.append("parked: %d bays, %d presets, %d legacy tiles" % [total, codes.size(), legacy])
+	if legacy_compatibility and legacy == 0:
+		problems.append("parked-legacy: expected at least one legacy tile")
+	var mode := "parked-legacy" if legacy_compatibility else "parked"
+	notes.append("%s: %d bays, %d presets, %d legacy tiles" % [mode, total, codes.size(), legacy])
 
 
-func _check_parked_tiles(sector: Node, expected: Dictionary, allow_legacy: bool) -> int:
+func _check_parked_bays(sector: Node, rows: Dictionary, expected: Dictionary) -> void:
+	var owned_slots := {}
+	for part: String in ["cars", "guard"]:
+		var list: PackedFloat64Array = rows.get(part, PackedFloat64Array())
+		for o in range(0, list.size(), MapBuilder.CAR_STRIDE):
+			if list[o + 4] < 0.5:
+				continue
+			var tile := Vector2i(int(list[o + 5]), int(list[o + 6]))
+			var slot := int(list[o + 7])
+			var drawn: Array = expected.get(tile, [])
+			var id := SoftThings.car_id(list[o], list[o + 1])
+			if slot < 0 or slot >= drawn.size():
+				problems.append("parked %s: %s %s has no drawn slot %d in tile %s" % [sector.name, part, id, slot, tile])
+				continue
+			var key := Vector3i(tile.x, tile.y, slot)
+			if owned_slots.has(key):
+				problems.append("parked %s: %s %s reuses slot %d in tile %s" % [sector.name, part, id, slot, tile])
+			owned_slots[key] = true
+			var xf: Transform3D = drawn[slot][0]
+			if not SoftThings.bay_of(list, o).is_equal_approx(xf):
+				problems.append("parked %s: %s %s bay transform differs from drawn slot %d in tile %s" % [
+						sector.name, part, id, slot, tile])
+	var drawn_count := 0
+	for tile: Vector2i in expected:
+		drawn_count += (expected[tile] as Array).size()
+	if drawn_count == 0 or owned_slots.size() != drawn_count:
+		problems.append("parked %s: %d owned records for %d drawn slots" % [sector.name, owned_slots.size(), drawn_count])
+
+
+## Check an older snapshot against its own slots. Its bay counts and stored yaw can predate
+## the current split and builder.
+func _legacy_parked_rows(sector: Node, rows: Dictionary) -> Dictionary:
+	var tiles := {}
+	for part: String in ["cars", "guard"]:
+		var list: PackedFloat64Array = rows.get(part, PackedFloat64Array())
+		for o in range(0, list.size(), MapBuilder.CAR_STRIDE):
+			if list[o + 4] < 0.5:
+				continue
+			var tile := Vector2i(int(list[o + 5]), int(list[o + 6]))
+			var slot := int(list[o + 7])
+			var slots: Dictionary = tiles.get_or_add(tile, {})
+			if slots.has(slot):
+				problems.append("parked-legacy %s: duplicate slot %d in tile %s" % [sector.name, slot, tile])
+			slots[slot] = [SoftThings.bay_of(list, o), Color.WHITE]
+	var out := {}
+	for tile: Vector2i in tiles:
+		var slots: Dictionary = tiles[tile]
+		var expected := []
+		for slot in slots.size():
+			if not slots.has(slot):
+				problems.append("parked-legacy %s: missing bay record for slot %d in tile %s" % [sector.name, slot, tile])
+				break
+			expected.append(slots[slot])
+		out[tile] = expected
+	return out
+
+
+func _check_parked_tiles(sector: Node, expected: Dictionary, allow_legacy := false, require_readback := false) -> int:
 	var tiles := {}
 	var legacy := 0
 	for child in sector.get_children():
@@ -304,19 +378,26 @@ func _check_parked_tiles(sector: Node, expected: Dictionary, allow_legacy: bool)
 			continue
 		tiles[key] = true
 		var mm := mmi.multimesh
-		var mesh := mm.mesh as ArrayMesh
+		var mesh := mm.mesh as ArrayMesh if mm != null else null
+		if mesh == null or mesh.get_surface_count() != 1:
+			problems.append("parked %s: tile %s needs one mesh surface" % [sector.name, key])
+			continue
 		var rows: Array = expected[key]
-		var uv: PackedVector2Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
-		var tagged := uv.has(Vector2(Models.PARKED_ROOF, 0.0))
-		var old := not tagged and allow_legacy and mesh.surface_get_array_index_len(0) == 120
+		var uv: Variant = mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		var tagged := uv is PackedVector2Array and (uv as PackedVector2Array).has(Vector2(Models.PARKED_ROOF, 0.0))
+		var old := not tagged and mesh.surface_get_array_index_len(0) == 120
 		legacy += int(old)
+		if old and not allow_legacy:
+			problems.append("parked %s: tile %s is legacy and needs a refreshed bake" % [sector.name, key])
 		if mm.instance_count != rows.size() or not mm.use_colors or mm.use_custom_data \
-				or mesh.get_surface_count() != 1 or (not old and (not tagged or mesh.surface_get_array_index_len(0) != 96)):
+				or (not old and (not tagged or mesh.surface_get_array_index_len(0) != 96)):
 			problems.append("parked %s: tile %s changed its instance layout or surface budget" % [sector.name, key])
 			continue
-		# Headless retains the saved buffer but its per-instance getters return defaults.
+		# The dummy renderer can drop the buffer. Refreshed bakes require actual readback.
 		var buffer := mm.buffer
 		if buffer.is_empty():
+			if require_readback:
+				problems.append("parked %s: tile %s has no readable MultiMesh buffer" % [sector.name, key])
 			continue
 		if buffer.size() != rows.size() * 16:
 			problems.append("parked %s: tile %s does not have 16 floats per instance" % [sector.name, key])
@@ -335,7 +416,9 @@ func _check_parked_tiles(sector: Node, expected: Dictionary, allow_legacy: bool)
 			var matches := code == roundi((1.0 - paint.a) * 255.0) \
 					and absf(stored.r - paint.r) <= 1.0 / 255.0 and absf(stored.g - paint.g) <= 1.0 / 255.0 \
 					and absf(stored.b - paint.b) <= 1.0 / 255.0
-			if (code != 0 if old else not matches) or not stored_xf.is_equal_approx(xf):
+			var transform_matches := stored_xf.origin.is_equal_approx(xf.origin) if allow_legacy else stored_xf.is_equal_approx(xf)
+			var paint_matches := code == 0 if old else allow_legacy or matches
+			if not transform_matches or not paint_matches:
 				problems.append("parked %s: tile %s lost transform, paint or preset at slot %d" % [sector.name, key, slot])
 				break
 	if tiles.size() != expected.size():

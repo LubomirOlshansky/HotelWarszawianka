@@ -97,8 +97,11 @@ Indexed triangles include folded parts. Full-pool totals count one body pass acr
 
 - Ordinary map and MDM cars share a 32-triangle mesh with hatch, saloon, estate and crossover outlines. A hash of the bay coordinates in centimetres and the existing map paint index or MDM row seed samples the fleet sheet once. Each tile or placed group keeps one MultiMesh and one surface.
 - Map tiles put the sRGB swatch and the preset in instance colour. MDM puts the same swatch and integer preset in custom data. Both shaders use the same outlines, normals, fixed glass and tyre colours and finish palette. For tagged map meshes, opaque instance alpha selects preset zero. Older untagged sectors retain their original appearance until rebaked.
-- Runtime streaming and `bake_city` build their rows through the same code. The bay order, IDs, transforms, collider faces and soft-car records carry through unchanged. The checks cover the packed alpha round trip, geometry and winding, hard and soft slots, a shove through sector unload and return, MDM on both city indexes, and the authored rank, patrol and tow assets.
-- Headless streaming checked 41 bays across two sectors, with nine presets in the runtime builds and matching bay records and transforms in the two legacy tiles. MDM's 15 place cars cover all four outlines and three finishes.
+- Runtime streaming and `bake_city` build their rows through the same code. The bay order, IDs, drawn transforms and collider faces carry through unchanged. The checks cover the packed alpha round trip, geometry and winding, hard and soft slots, a shove through sector unload and return, MDM on both city indexes, and the authored rank, patrol and tow assets.
+- Headless streaming checked 40 runtime bays with ten presets across two sectors and verified slot compatibility in two legacy tiles. MDM's 15 place cars cover all four outlines and three finishes.
+- Backlog fixed: pushed parked cars returned sideways. Parking filters compact the draw slots, so each accepted bay now keeps its original yaw with its transform. The streaming check compares every owned soft and guarded record with its draw slot. The shove check covers an angled bay in a nonzero slot through unload, reload and return.
+- The Python bake-input manifest now matches the Godot manifest. The parked material receives tunnel cut uniforms on entry and closes its cut on exit.
+- Use `check_streaming --only=parked-legacy` for the older untagged sectors. Refreshed-bake acceptance uses `check_streaming --only=parked` and requires zero legacy tiles and readable MultiMesh buffers.
 
 ### Left for Claude
 
