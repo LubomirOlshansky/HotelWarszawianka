@@ -1899,7 +1899,7 @@ func _p_v2_course() -> void:
 		for i in samples + 1:
 			var p := a.lerp(b, float(i) / samples)
 			shore_gap = minf(shore_gap, _pm.shore_distance(p.x, p.y))
-		_ok(pier_gap >= 7.0 and shore_gap >= 11.0, "v2: %g m opening clears piers by %.2f m and shore by %.2f m" % [width, pier_gap, shore_gap])
+		_ok(pier_gap >= 7.0 and shore_gap >= 11.0, "v2: %.0f m opening clears piers by %.2f m and shore by %.2f m" % [width, pier_gap, shore_gap])
 
 	var training: Dictionary = _r.ramps[0]
 	_ok(training.get("training", false) and V2.centre(training).is_equal_approx(_r.line[V2.TRAINING_LINE]),
