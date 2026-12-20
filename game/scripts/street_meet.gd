@@ -197,7 +197,9 @@ const GRID := 7.0
 ## middle (`_scatter`).
 const SCATTER_FROM := 80.0
 const ARRIVE_R := RaceSession.FINISH_RADIUS
-const FINISH_STREET := "Wybrzeże Szczecińskie"
+## The stadium access road whose merge onto the riverside road marks the race finish (the finish is on
+## the road it merges onto, Wybrzeże Szczecińskie on today's map; resolved from the graph, not by name).
+const FINISH_FROM := "Ryszarda Siwca"
 ## [złoty, respect] by place (1st, 2nd, 3rd, the rest).
 const PLACE_PAY := [[200, 40], [120, 25], [60, 12], [20, 5]]
 ## The drag win and the loss.
@@ -758,7 +760,7 @@ static func find_meets(g: LaneGraph, m: Node3D, org: Array) -> Array[Dictionary]
 		out[1]["finish"] = _stadium_finish(g, m, out[1]["at"], out[0]["door"]["e"])
 		if (out[1]["finish"] as Dictionary).is_empty():
 			# The meet is offered only with a finish (`ready_to_offer`): say why it never rings.
-			push_warning("street_meet: no race finish on %s by the Ryszarda Siwca merge; the night meet is off" % FINISH_STREET)
+			push_warning("street_meet: no race finish past the %s merge; the night meet is off" % FINISH_FROM)
 	return out
 
 
@@ -770,11 +772,11 @@ static func _stadium_finish(g: LaneGraph, m: Node3D, plaza: Vector3, start_edge:
 	var best := 200.0
 	var finish := {}
 	for e in g.e_name.size():
-		if g.e_name[e] != "Ryszarda Siwca" or g.e_access[e] != 1 or not _finish_lane(g, e):
+		if g.e_name[e] != FINISH_FROM or g.e_access[e] != 1 or not _finish_lane(g, e):
 			continue
 		var merge := g.e_b[e]
 		for f in g.node_out[merge]:
-			if g.e_name[f] != FINISH_STREET or not _finish_lane(g, f):
+			if g.e_name[f] == FINISH_FROM or g.e_name[f] == "" or not _finish_lane(g, f):
 				continue
 			var heading := -g.direction(f, g.e_s0[f])
 			var hit := g.snap(g.node_pos[merge], ARRIVE_R, heading, true, true, true, true, g.height(f, g.e_s0[f]))
@@ -784,7 +786,7 @@ static func _stadium_finish(g: LaneGraph, m: Node3D, plaza: Vector3, start_edge:
 			var node := g.e_b[approach]
 			var at := g.node_pos[node]
 			var gap := at.distance_to(centre)
-			if g.e_name[approach] != FINISH_STREET or not _finish_lane(g, approach) or from_start[g.e_a[approach]] == INF \
+			if g.e_name[approach] != g.e_name[f] or not _finish_lane(g, approach) or from_start[g.e_a[approach]] == INF \
 					or gap >= best or at.distance_to(g.node_pos[merge]) > ARRIVE_R * 2.0 or not g.in_play(at):
 				continue
 			var level := g.height(approach, g.e_s1[approach])
