@@ -38,7 +38,8 @@ pedestrians.gd  walkers on footways in one MultiMesh, plus fixed "slots" other s
      ├─ city_life.gd     dog walkers, cyclists, runners, Hyrax, the Wiralek trend cycle,
      │                   the Kukuryźnik e-scooter riders (docs/design/kukuryznik.md)
      │   ├─ boulevard_life.gd  the Vistula steps' life: police/Straż patrol with a dog, walkers, queues, scooters (closed-form poses)
-     │   └─ kladka_life.gd     the footbridge's walkers, cyclists, scooters (closed-form poses on the bridge's line)
+     │   ├─ kladka_life.gd     the footbridge's walkers, cyclists, scooters (closed-form poses on the bridge's line)
+     │   └─ dziki.gd           wild boar families on the parks' footpaths (dusk, night), drawn in city_life's dog MultiMesh (`set_wild`); rules in dziki_rules.gd
      ├─ packs.gd         running clubs and coffee crowds
      ├─ fans.gd          football fans on match evenings
      └─ wellness.gd      sound healing, yoga and other park circles
@@ -267,6 +268,14 @@ traffic Driver because the campus paths are not in the lane graph.
   city_life.gd calls it at 15 Hz and says one `walker_dive` line. A Kukuryźnik or Pędzik the car
   drives at is bumped (`bumped`, `_bump_step`: wobble, soft fall, get up, a `bump` line) while the
   clearing keeps him off the car. Nobody is hurt and neither pays anything (tone rule). +0 draw calls.
+- **Wild boars** (`dziki.gd`, `dziki_rules.gd`, F 2026-12-20): one family at a time near the view (a
+  sow and her young, tiers.gd `boars` 3-7) on the park footpaths round the sites of
+  `game/data/dziki.json` (found at load inside the map's park areas, cut under decks and by the
+  water); the young follow the sow's trail; the car closing in or the horn (HORN_GROUP) sends them
+  off, a touch makes one hop aside (no damage, no reward). Instances at the end of city_life.gd's
+  dog MultiMesh (`set_wild`, WILD_MAX on top of DOG_CAP): +0 draw items of its own. Walkers react
+  through pedestrians.gd `startle` and `leap`; lines `dziki` (`say_ambient`); sounds `boar_grunt`,
+  `boar_squeal`. Checked by `check_dziki` (verify step `dziki`).
 - **Reactions** go through bubbles and the chatter budget (`say_reaction`, `say_ambient`), never a
   private cooldown.
 

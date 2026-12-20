@@ -2122,6 +2122,8 @@ for s in $want; do
 		showers) check showers '^check_showers:' --script res://tools/check_showers.gd ;;
 		# Wawa-life step 1 (docs/design/wawa-life.md): KEBAB FM's "what is on in the city now": the facts, the lines, the host's memory.
 		citynow) check citynow '^check_city_now:' --script res://tools/check_city_now.gd ;;
+		# Wild boar families (dziki.gd, 2026-12-20): the rules, the owner on a fake park, the dog slots, the data.
+		dziki) check dziki '^check_dziki:' --script res://tools/check_dziki.gd ;;
 		# PT-55: the collision bodies go to the cars nearest the player, and stay with them.
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# PR #1555: the same check with the sector split, so its ramp, bridge and tram-deck level cases run (smoke).

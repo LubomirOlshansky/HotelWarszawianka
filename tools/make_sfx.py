@@ -78,6 +78,9 @@ levels (if their folder is given) to balance the buses against.
   bark_small / bark_mid / bark_big   loop MW-4 (city_life.gd): a dog's bark at a horn, three
       sizes (a long low dog, a squat flat-faced one, a big fluffy one): a glottal pulse train
       through formants, higher and shorter for the small dog, two yaps or one woof
+  boar_grunt / boar_squeal   the wild boars (dziki.gd, 2026-12-20): the sow's two rough
+      grunts (a low pulse train through nasal formants, noisy, 0.55 s), a piglet's short
+      rising squeal (a bright pulse train sweeping up and back, 0.35 s)
   bike_bell      a bicycle's thumb bell: two strikes of a small bell, 0.6 s
   watch_beep     a running watch's double beep at 2.4 kHz as Kolka passes
   queue_chatter  a trend queue's chatter: six voices, closer and brighter than the murmur (a 6 s
@@ -1110,6 +1113,35 @@ def bark(seed, size):
         place(out, voiced[: n - int(at * RATE)], int(at * RATE), rnd.uniform(0.85, 1.0))
     out = biquad(out, "lp", 4200.0 - 900.0 * size, 0.7)
     return fade(echo(out, [(0.09, 0.18)], 0.15), 0.0, 0.05)
+
+
+def boar(seed, squeal):
+    """A wild boar: the sow's grunt (two low rough snorts) or a piglet's squeal (one bright rise)."""
+    rnd = random.Random(seed)
+    if squeal:
+        parts = [(0.0, 0.33, 700.0, 1250.0, 820.0, (1800.0, 3200.0, 4300.0), 0.12)]
+    else:
+        parts = [(0.0, 0.2, 95.0, 120.0, 80.0, (420.0, 900.0, 1900.0), 0.55),
+                 (0.27, 0.24, 105.0, 125.0, 85.0, (400.0, 860.0, 1800.0), 0.5)]
+    n = int((0.42 if squeal else 0.62) * RATE)
+    out = zeros(n)
+    for at, length, f0, fpeak, f1, formants, rough in parts:
+        m = int(length * rnd.uniform(0.92, 1.08) * RATE)
+        sig = zeros(m)
+        ph = 0.0
+        for i in range(m):
+            t = i / m
+            f = f0 + (fpeak - f0) * min(1.0, t * 2.5) if t < 0.4 else fpeak + (f1 - fpeak) * (t - 0.4) / 0.6
+            f *= 1.0 + 0.04 * math.sin(i / RATE * 2 * math.pi * 23.0)
+            ph += f / RATE
+            glottal = (ph % 1.0) ** 4
+            env = math.sin(math.pi * t) ** 0.6
+            sig[i] = (glottal - 0.2 + rough * rnd.uniform(-1, 1)) * env
+        voiced = mix((1.0, biquad(sig, "bp", formants[0], 2.5)), (0.6, biquad(sig, "bp", formants[1], 3.5)),
+                     (0.25, biquad(sig, "bp", formants[2], 4.5)))
+        place(out, voiced[: n - int(at * RATE)], int(at * RATE), rnd.uniform(0.85, 1.0))
+    out = biquad(out, "lp", 5200.0 if squeal else 2600.0, 0.7)
+    return fade(echo(out, [(0.08, 0.12)], 0.1), 0.0, 0.04)
 
 
 def bike_bell(seed):
@@ -2356,6 +2388,7 @@ CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chim
         "fountain_water": lambda: [fountain_water(77)],
         # Loop MW-4: everyday life's (city_life.gd, the trend queues through city_sounds.gd).
         "bark_small": lambda: [bark(81, 0)], "bark_mid": lambda: [bark(82, 1)], "bark_big": lambda: [bark(83, 2)],
+        "boar_grunt": lambda: [boar(91, False)], "boar_squeal": lambda: [boar(92, True)],
         "bike_bell": lambda: [bike_bell(84)], "watch_beep": lambda: [watch_beep(85)],
         "queue_chatter": lambda: [queue_chatter(86)], "phone_shutter": lambda: [phone_shutter(87)],
         "cafe_bell": lambda: [cafe_bell(88)],

@@ -40,19 +40,19 @@ const NAMES := ["Low", "Medium", "High", "Ultra", "Max"]
 const QUALITY := [
 	{"name": "Low", "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
 		"reflect": 0, "reflect_refine": 0, "streaks": 64, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
-		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4},
+		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4, "boars": 3},
 	{"name": "Medium", "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
 		"reflect": 6, "reflect_refine": 0, "streaks": 160, "traffic": 0.8, "people": 40, "small_shadows": false, "panel_holes": true,
-		"simple_snow": true, "drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8},
+		"simple_snow": true, "drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8, "boars": 4},
 	{"name": "High", "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
 		"reflect": 10, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true},
 	{"name": "Ultra", "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0,
 		"reflect": 16, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true,
-		"msaa": Viewport.MSAA_4X, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW},
+		"msaa": Viewport.MSAA_4X, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "boars": 7},
 	{"name": "Max", "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0,
 		"reflect": 16, "reflect_refine": 3, "streaks": 512, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"fine_trees": true, "msaa": Viewport.MSAA_4X, "aniso": Viewport.ANISOTROPY_16X, "lod": 0.0,
-		"soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH},
+		"soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH, "boars": 7},
 ]
 ## Perf thread (F 2026-11-20, "go"), the levels rebuilt from the per-option costs (docs/changes
 ## 2026-11-19-graphics-kept.md: on Apple GPUs the image's pixels are the cost; shadow map size,
@@ -101,6 +101,9 @@ const QUALITY := [
 ## drift_stadium.gd on each run: `drift_smoke` the most smoke puffs alive (64 / 40 / 24), `drift_crowd`
 ## the figures in the stands (1,500 / 900 / 400), `drift_flames` the flame jets' instances (16 / 8 / 4:
 ## two a jet). Missing means High's (DRIFT).
+## Wild boars (dziki.gd, 2026-12-20): `boars` the most animals in the family out (a sow and her
+## young; 3 / 4 / 5 / 7 / 7). Missing means High's 5 (dziki.gd BOARS). They are instances of the
+## city's dog MultiMesh, so the cap is CPU (8 Hz decisions, ~10 us a frame), not draw calls.
 const DRIFT := {"drift_smoke": 64, "drift_crowd": 1500, "drift_flames": 16}
 ## The level main.gd applies now (`_set_quality`), for what reads its tier on its own time (the drift
 ## stadium builds on its first visit, long after the level was set).

@@ -681,6 +681,8 @@ var _guests_used := 0
 var _dog_mm: MultiMesh
 var _dog_mmi: MultiMeshInstance3D
 var _dog_buf := PackedFloat32Array()
+var _wild: Array = []
+var _wild0 := 0
 var _bike_mm: MultiMesh
 var _bike_mmi: MultiMeshInstance3D
 var _ped_mm: MultiMesh
@@ -778,6 +780,10 @@ var _kp_h := PackedFloat32Array()
 var _kp_len := 0.0
 
 const DOG_CAP := 48
+## Wild boars (dziki.gd, F 2026-12-20): rented at the end of the dog MultiMesh, after every dog,
+## barrier and ball (`set_wild`), at most WILD_MAX, in the squat dog's shape scaled and coloured.
+## Their slots come on top of DOG_CAP, so the dogs' share is unchanged.
+const WILD_MAX := 8
 const BIKE_CAP := 24
 
 
@@ -1708,8 +1714,8 @@ func _sign_mesh(lines: Array, px: float, ink: Color, board: Color, posts := 0) -
 
 
 func _build_drawing() -> void:
-	_dog_mm = _new_mm(dog_mesh(), DOG_CAP)
-	_dog_buf.resize(DOG_CAP * 16)
+	_dog_mm = _new_mm(dog_mesh(), DOG_CAP + WILD_MAX)
+	_dog_buf.resize((DOG_CAP + WILD_MAX) * 16)
 	_dog_buf.fill(0.0)
 	_dog_mmi = _new_mmi(_dog_mm, "Dogs")
 	_bike_mm = _new_mm(bike_mesh(), BIKE_CAP)
@@ -2310,6 +2316,8 @@ func _hide_all() -> void:
 		_chair.visible = false
 	_dog_mm.visible_instance_count = 0
 	_dog_mmi.visible = false
+	_dn = 0
+	_wild0 = 0
 	_bike_mm.visible_instance_count = 0
 	_bike_mmi.visible = false
 	_ped_mm.visible_instance_count = 0
@@ -3232,6 +3240,9 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 		if _dn < DOG_CAP:
 			_ball_slot = _dn
 		_add_dog(ball, 0.0, Vector3(0.6, 0.6, 0.45), Color("#e8f23a"), SQUAT)
+	_wild0 = _dn
+	for w: Array in _wild:
+		_add_wild(w)
 	_dog_mm.visible_instance_count = _dn
 	if _dn > 0:
 		InstanceBuffers.send(_dog_mm.get_rid(), _dog_buf)
@@ -3330,6 +3341,31 @@ func _infl_fixed() -> Vector3:
 		var ia: Vector2 = _infl["at"]
 		_infl["p3"] = Vector3(ia.x, _ground(ia), ia.y)
 	return _infl["p3"]
+
+
+## The wild boars' instances (dziki.gd `draw`): each [at, yaw, scale, coat], written after the
+## last full write's dogs (`_wild0`) and sent at once; an empty list takes them away.
+func set_wild(list: Array) -> void:
+	_wild = list.slice(0, WILD_MAX)
+	if _dog_mm == null:
+		return
+	_dn = _wild0
+	for w: Array in _wild:
+		_add_wild(w)
+	_dog_mm.visible_instance_count = _dn
+	if _dn > 0:
+		InstanceBuffers.send(_dog_mm.get_rid(), _dog_buf)
+		_dog_mm.custom_aabb = _dbox.grow(1.5).expand(_dbox.end + Vector3(0, 1.5, 0))
+	_dog_mmi.visible = _dn > 0
+
+
+func _add_wild(w: Array) -> void:
+	if _dn >= DOG_CAP + WILD_MAX:
+		return
+	var at: Vector3 = w[0]
+	put(_dog_buf, _dn, at, float(w[1]), w[2], w[3], SQUAT)
+	_dbox = AABB(at, Vector3.ZERO) if _dn == 0 else _dbox.expand(at)
+	_dn += 1
 
 
 func _add_dog(at: Vector3, yaw: float, sc: Vector3, paint: Color, shape: int) -> void:
