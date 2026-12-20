@@ -30,6 +30,7 @@ const Solidity := preload("res://scripts/solidity.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 ## W4 of the walls look: the panels' numbers and rows texture, and their MultiMesh buffers.
 const PanelRule := preload("res://scripts/panel_rule.gd")
+const BarrierCull := preload("res://scripts/barrier_cull.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 ## W9 of the walls look: the marks on walls (graffiti, stains, ivy, slogans, banners) and their atlas.
 const WallMarks := preload("res://scripts/wall_marks.gd")
@@ -13966,7 +13967,8 @@ func _build_panels() -> void:
 		mm.mesh = _shared["panel_box"]
 		mm.instance_count = n
 		InstanceBuffers.send(mm.get_rid(), t.buf)
-		mm.custom_aabb = (t.box as AABB).grow(0.5)
+		var bounds := (t.box as AABB).grow(PanelRule.BOUNDS_TOLERANCE)
+		mm.custom_aabb = bounds
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "Panels" if _in_sector else "Panels_%d_%d" % [key.x, key.y]
 		mmi.multimesh = mm
@@ -13974,6 +13976,7 @@ func _build_panels() -> void:
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		mmi.set_meta(&"panel_pieces", n)
+		mmi.set_meta(BarrierCull.META, t.cells.packed(bounds, PanelRule.BOUNDS_TOLERANCE))
 		if _in_sector:
 			_out.set_meta(&"panels", t.meta())
 		else:
@@ -14008,6 +14011,7 @@ func _build_marks() -> void:
 		mi.material_override = _shared["wall_marks"]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.set_meta(&"slogan_quads", t.quads)
+		mi.set_meta(BarrierCull.META, t.cells.packed(t.box))
 		_out.add_child(mi)
 
 

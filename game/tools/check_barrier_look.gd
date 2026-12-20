@@ -72,6 +72,7 @@ const CityBarriers := preload("res://scripts/city_barriers.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const PanelRule := preload("res://scripts/panel_rule.gd")
 const PanelStates := preload("res://scripts/panel_states.gd")
+const BarrierCull := preload("res://scripts/barrier_cull.gd")
 const WallMarks := preload("res://scripts/wall_marks.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
@@ -132,6 +133,7 @@ func _initialize() -> void:
 	var counts := {}
 	var panels := {}
 	_panels(map)
+	_cull_trial()
 	_gates(map)
 	var marks_out := _marks(map)
 	if data is Dictionary:
@@ -492,6 +494,7 @@ func _panels(map: Node3D) -> void:
 				problems.append("6 %s: a hard line in the soft meta %s" % [what, ids])
 			if soft and typed_soft.is_empty():
 				problems.append("6 %s: the line is not soft (the case tests nothing)" % what)
+	_sloping_panels(map)
 	_panel_owners(map)
 	# W7: a soft pier-and-iron line with the soft switch off: hard, and no pier diamond.
 	CityBarriers.soft_off = true
@@ -523,6 +526,128 @@ func _panels(map: Node3D) -> void:
 	map._out = null
 	map._in_sector = false
 	map._sector = Vector2i.ZERO
+
+
+## An isolated 2 m piece with each slope sign. Only the fall states need extra room.
+func _sloping_panels(map: Node3D) -> void:
+	var b: CityBarriers = map.barriers
+	var p := Vector2(3007.0, 3000.0)
+	b.soft_ids = PackedStringArray(["test"])
+	for ty: StringName in [&"hoarding", &"hedge_low", &"chain_link", &"low_lawn"]:
+		b._soft_line = {} if ty == &"hoarding" else {"i": 0}
+		var row := {"panel": PanelRule.row_of(ty), "row": Solidity.look_row(ty), "seed": 0.0, "style_id": "test"}
+		for slope: float in [-1.5, 1.5]:
+			b.panel_tiles.clear()
+			b._panel_piece(p, p + Vector2(2.0, 0.0), 0.0, slope, Vector2.RIGHT, 0.0, 0, 2.4, 0.12, row)
+			var tile: CityBarriers.PanelTile = b.panel_tiles[Vector2i(5, 5)]
+			var standing := _corner_box(PanelStates._transform(tile.buf, 0))
+			if not tile.box.is_equal_approx(standing):
+				problems.append("6 %s slope %.1f: built bounds %s, all eight corners need %s" % [ty, slope, tile.box, standing])
+			b._panel_piece(p + Vector2(3.0, 0.0), p + Vector2(5.0, 0.0), 0.0, slope, Vector2.RIGHT, 2.0, 1, 2.4, 0.12, row)
+			if tile.cells.packed(tile.box) != PackedVector3Array([tile.box.position, tile.box.size, tile.box.position, tile.box.size]):
+				problems.append("6 the piece crossing the cell border belongs with the piece in its midpoint cell")
+	b._soft_line = {}
+
+
+static func _corner_box(xf: Transform3D) -> AABB:
+	const UNIT := AABB(Vector3(0.0, 0.0, -0.5), Vector3.ONE)
+	var box := AABB(xf * UNIT.position, Vector3.ZERO)
+	for i in 8:
+		box = box.expand(xf * UNIT.get_endpoint(i))
+	return box
+
+
+## Each batch cell has a quad straddling a 64 m border and a quad fully inside it.
+func _cull_trial() -> void:
+	var marks := WallMarks.Tile.new()
+	for x: float in [-64.0, -60.0, 64.0, 68.0]:
+		marks.add(Vector3(x - 1.0, 0.0, -0.5), Vector3(x + 1.0, 0.0, -0.5),
+				Vector3(x + 1.0, 2.0, 0.5), Vector3(x - 1.0, 2.0, 0.5), Vector3.BACK, Rect2())
+	var packed := marks.cells.packed(marks.box)
+	var left := AABB(Vector3(-65.0, 0.0, -0.5), Vector3(6.0, 2.0, 1.0))
+	var right := AABB(Vector3(63.0, 0.0, -0.5), left.size)
+	if packed != PackedVector3Array([left.merge(right).position, left.merge(right).size,
+			left.position, left.size, right.position, right.size]):
+		problems.append("6 a slogan must put its entire quad into the cell of its midpoint")
+	var view := SubViewport.new()
+	view.size = Vector2i(300, 240)
+	root.add_child(view)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	camera.size = 60.0
+	camera.far = 320.0
+	view.add_child(camera)
+	camera.make_current()
+	var sector := Node3D.new()
+	sector.position.x = 7.0
+	var batch := MeshInstance3D.new()
+	batch.set_meta(BarrierCull.META, packed)
+	sector.add_child(batch)
+	var old_bake := MeshInstance3D.new()
+	sector.add_child(old_bake)
+	var trial := BarrierCull.new()
+	trial.add_sector(sector)
+	if not trial._batches.is_empty():
+		problems.append("6 the ready signal before attachment must not register a batch")
+	view.add_child(sector)
+	trial.add_sector(sector)
+	var seen := 0
+	for i in 24:
+		var basis := Basis.from_euler(Vector3(deg_to_rad(-30.0), TAU * i / 24.0, 0.0))
+		camera.global_transform = Transform3D(basis, basis.z * 120.0)
+		trial.update(camera)
+		var planes := camera.get_frustum()
+		var expected := _corners_in_view(batch.global_transform * left, planes) \
+				or _corners_in_view(batch.global_transform * right, planes)
+		seen += int(expected)
+		if batch.visible != expected or not sector.visible or not old_bake.visible:
+			problems.append("6 yaw %d: batch visible %s, corner test %s; sector and old bake must stay visible" % [i * 15, batch.visible, expected])
+	if seen == 0 or seen == 24:
+		problems.append("6 yaw sweep must cover visible and culled batches")
+	var basis := Basis.from_euler(Vector3(deg_to_rad(-30.0), 0.0, 0.0))
+	camera.global_transform = Transform3D(basis, basis.z * 120.0)
+	trial.update(camera)
+	if batch.visible or not _corners_in_view(batch.global_transform * left.merge(right), camera.get_frustum()):
+		problems.append("6 the parent box is in view, but neither occupied cell is")
+	view.remove_child(sector)
+	if not trial._batches.is_empty() or not batch.visible:
+		problems.append("6 leaving the tree releases the batch and restores visibility")
+	view.add_child(sector)
+	trial.add_sector(sector)
+	trial.add_sector(sector)
+	trial.update(camera)
+	if batch.visible or trial._batches.size() != 1:
+		problems.append("6 arriving at an unchanged camera retests the batch once")
+	view.size = Vector2i(1000, 240)
+	trial.update(camera)
+	if not batch.visible:
+		problems.append("6 widening the viewport retests the batch")
+	view.size = Vector2i(300, 240)
+	trial.update(camera)
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	trial.update(camera)
+	if not batch.visible:
+		problems.append("6 switching to an unsupported camera restores the batch")
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.position.z += 1000.0
+	trial.update(camera)
+	if batch.visible:
+		problems.append("6 a batch whose parent bounds are outside the frustum is hidden")
+	view.free()
+
+
+static func _corners_in_view(box: AABB, planes: Array[Plane]) -> bool:
+	for plane in planes:
+		var outside := true
+		for i in 8:
+			if plane.distance_to(box.get_endpoint(i)) <= BarrierCull.PLANE_TOLERANCE:
+				outside = false
+				break
+		if outside:
+			return false
+	return true
 
 
 ## Two lines with the same street ID must resolve to different pieces when restoring panel 0.
@@ -778,6 +903,7 @@ func _paths(every: bool) -> void:
 		var a := _sector_counts(built)
 		var panel_meta: Dictionary = built.get_meta(&"panels", {})
 		var panel_buffer := _panel_buffer(built)
+		var bounds := _barrier_bounds(built)
 		built.free()
 		var path := "res://map/sectors/%s.scn" % MapBuilder.sector_name(key)
 		if not ResourceLoader.exists(path):
@@ -789,6 +915,8 @@ func _paths(every: bool) -> void:
 			problems.append("8 %s (%s): runtime and prebuilt panel metadata differ" % [key, look])
 		if panel_buffer != _panel_buffer(inst):
 			problems.append("8 %s (%s): runtime and prebuilt panel buffers differ" % [key, look])
+		if bounds != _barrier_bounds(inst):
+			problems.append("8 %s (%s): runtime and prebuilt barrier bounds differ" % [key, look])
 		inst.free()
 		if a != b:
 			problems.append("8 %s (%s): runtime %s, prebuilt %s" % [key, look, a, b])
@@ -812,6 +940,19 @@ func _paths(every: bool) -> void:
 func _panel_buffer(sector: Node) -> PackedFloat32Array:
 	var node := sector.get_node_or_null(^"Panels") as MultiMeshInstance3D
 	return node.multimesh.buffer if node != null else PackedFloat32Array()
+
+
+func _barrier_bounds(sector: Node) -> Dictionary:
+	var out := {}
+	for path: NodePath in [^"Panels", ^"Slogans"]:
+		var batch := sector.get_node_or_null(path) as GeometryInstance3D
+		if batch == null:
+			continue
+		var packed: PackedVector3Array = batch.get_meta(BarrierCull.META, PackedVector3Array())
+		if packed.size() < 4 or packed.size() % 2 != 0:
+			problems.append("8 %s/%s: missing or incomplete occupied bounds" % [sector.name, path])
+		out[path] = packed
+	return out
 
 
 ## 8: a sector's mesh vertices (every MeshInstance3D's surfaces), its Panels' pieces and (W9) its

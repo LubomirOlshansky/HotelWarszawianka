@@ -20,6 +20,7 @@ extends RefCounted
 
 const Solidity := preload("res://scripts/solidity.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
+const BarrierCull := preload("res://scripts/barrier_cull.gd")
 
 const TEXTS := "res://data/wall_marks.json"
 ## The atlas is this many pixels wide; cells are packed in shelves.
@@ -44,7 +45,7 @@ class Tile:
 	var norms := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var box := AABB()
-	var started := false
+	var cells := BarrierCull.OccupiedCells.new()
 	var quads := 0
 
 	func add(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, uv: Rect2) -> void:
@@ -58,12 +59,9 @@ class Tile:
 			verts.append(p[0])
 			norms.append(n)
 			uvs.append(p[1])
-		for v: Vector3 in [a, b, c, d]:
-			if not started:
-				started = true
-				box = AABB(v, Vector3.ZERO)
-			else:
-				box = box.expand(v)
+		var quad := AABB(a, Vector3.ZERO).expand(b).expand(c).expand(d)
+		box = quad if quads == 0 else box.merge(quad)
+		cells.add((a + b + c + d) * 0.25, quad)
 		quads += 1
 
 

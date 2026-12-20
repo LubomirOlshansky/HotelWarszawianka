@@ -30,6 +30,7 @@ extends RefCounted
 
 const Solidity := preload("res://scripts/solidity.gd")
 const PanelRule := preload("res://scripts/panel_rule.gd")
+const BarrierCull := preload("res://scripts/barrier_cull.gd")
 ## W9 of the walls look: graffiti, stains, ivy, slogans and banners (called from build_barriers).
 const WallMarks := preload("res://scripts/wall_marks.gd")
 
@@ -1986,6 +1987,7 @@ class PanelTile:
 	var count := PackedInt32Array()
 	var panel := PackedInt32Array()
 	var box := AABB()
+	var cells := BarrierCull.OccupiedCells.new()
 	var last := -1
 
 	## The tile's `panels` meta (map_builder.gd `_build_panels`).
@@ -2009,14 +2011,19 @@ func _panel_piece(p0: Vector2, p1: Vector2, g0: float, g1: float, dir: Vector2, 
 	var y := Vector3(0.0, height + PanelRule.SINK, 0.0)
 	var z := Vector3(-dir.y, 0.0, dir.x) * thick
 	var o := Vector3(p0.x, g0 - PanelRule.SINK, p0.y)
+	var soft := not _soft_line.is_empty()
+	var bounds := PanelRule.envelope(Transform3D(Basis(x, y, z), o), look["row"], soft)
 	var t: PanelTile = panel_tiles.get(key)
 	if t == null:
 		t = PanelTile.new()
-		t.box = AABB(o, Vector3.ZERO)
+		t.box = bounds
 		panel_tiles[key] = t
+	else:
+		t.box = t.box.merge(bounds)
+	t.cells.add(Vector3(mid.x, 0.0, mid.y), bounds)
 	t.buf.append_array([x.x, y.x, z.x, o.x, x.y, y.y, z.y, o.y, x.z, y.z, z.z, o.z,
 			float(look["panel"]), run, 0.0, float(look["seed"])])
-	if not _soft_line.is_empty():
+	if soft:
 		if t.last != _panel_serial:
 			t.last = _panel_serial
 			t.ids.append(soft_ids[int(_soft_line["i"])])
@@ -2025,8 +2032,6 @@ func _panel_piece(p0: Vector2, p1: Vector2, g0: float, g1: float, dir: Vector2, 
 			t.count.append(0)
 		t.count[t.count.size() - 1] += 1
 	t.panel.append(panel)
-	for c: Vector3 in [o - z * 0.5, o + z * 0.5, o + x + y - z * 0.5, o + x + y + z * 0.5]:
-		t.box = t.box.expand(c)
 	panel_pieces += 1
 
 

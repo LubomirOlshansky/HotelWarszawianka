@@ -48,7 +48,7 @@ const STATE_OF := {"down": DOWN, "flat": DOWN, "torn": TORN, "stub": STUB, "gap"
 ## A fallen panel: at most this many degrees off square to its line, and this far over the ground
 ## at its foot (m), so it does not sink into a kerb.
 const ASKEW_DEG := 7.0
-const LIFT := 0.04
+const LIFT := PanelRule.LIFT
 ## The sector size (m): a hit's pieces are looked for in its tile and the eight round it (a piece
 ## belongs to the tile holding its middle; a corner piece can sit one tile over).
 const SECTOR := 512.0
@@ -361,7 +361,7 @@ func _state_of_row(r: int) -> float:
 		for k in looks.size():
 			var row := Solidity.look_row(looks[k])
 			_row_state[k] = float(STATE_OF.get(str(row.get("broken", "")), WHOLE))
-			if _row_state[k] == GAP and str(row.get("debris", "")) == "wood":
+			if PanelRule.breaks_into_boards(row):
 				_row_state[k] = BOARDS
 	return _row_state[r] if r >= 0 and r < _row_state.size() else WHOLE
 

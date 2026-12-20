@@ -76,6 +76,7 @@ var m: Main:
 
 ## The result is out (on iOS the app doesn't stop at once after quit()).
 var _bench_done := false
+var _game_loop_usec := PackedFloat32Array()
 var _spot_i := 0
 ## --push-parked: the shot's push was made (once); --smash-fence: the smashes made so far.
 var _push_parked_done := false
@@ -1279,6 +1280,8 @@ func _bench_frame() -> void:
 		m._stats.start()
 		return
 	m._stats.sample()
+	if m.flags.probe:
+		_game_loop_usec.append(float(m._main_usec))
 	if m.sfx != null:
 		var peaks := Sfx.bus_peaks()
 		for bus in _meters:
@@ -1304,6 +1307,10 @@ func _bench_frame() -> void:
 		print("%s detail: %s" % [what, line])
 	m._print_old_late(r)
 	if m.flags.probe:
+		_game_loop_usec.sort()
+		var median := (_game_loop_usec[floori((n - 1.0) * 0.5)] + _game_loop_usec[floori(n * 0.5)]) * 0.5
+		var p95 := _game_loop_usec[ceili(n * 0.95) - 1]
+		print("probe game loop: %.3f ms median, %.3f ms p95" % [median / 1000.0, p95 / 1000.0])
 		print("probe view: %s" % _view_census())
 	m._write_bench_result(text)
 	print("bench audio peaks, mean / loudest dBFS (-200 = silent or no audio device): Master %.1f / %.1f · Music (radio) %.1f / %.1f · SFX %.1f / %.1f · Ambience %.1f / %.1f" % [
