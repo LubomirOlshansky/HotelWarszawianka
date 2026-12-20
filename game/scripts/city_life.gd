@@ -1071,6 +1071,7 @@ static func clear_of_car(p: Vector2, car_at: Vector2, ahead := Vector2.ZERO) -> 
 func setup(places: Array, data: Dictionary, seed_value := 4404) -> void:
 	if view != null and "walker_index" in view:
 		_walker_index = view.get("walker_index") as WalkerIndex
+		_walker_index.add_publisher(_publish_walkers)  # on the index's flip to wanted, too
 	_rng.seed = seed_value
 	for p: Dictionary in places:
 		if p["at"] != Vector2.INF:

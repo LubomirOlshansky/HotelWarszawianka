@@ -489,6 +489,8 @@ func _check_cut_clearance(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 	traffic.remove(d)
 
 	_check_cut_retreat(traffic, planner, cuts, car, pair, edges)
+	_check_retreat_resume(traffic, planner, cuts, car, pair, edges)
+	await _check_cut_demand(traffic, planner, cuts, car, pair, edges, crossing, map, cam)
 	if "--cut-pack-profile" in OS.get_cmdline_user_args():
 		_profile_cut_pack(traffic, planner, cuts, car, pair, edges, crossing)
 
@@ -614,6 +616,152 @@ func _check_cut_retreat(traffic: Traffic, planner: RacePlanner, cuts: RaceCuts, 
 		crowds.free()
 	race.end()
 	traffic.remove(d)
+
+
+## Review R20-G3: a retreat whose rear is held (here the player's car right behind) looks
+## forward again once stalled, and drives on through the cut when the walker ahead has left.
+func _check_retreat_resume(traffic: Traffic, planner: RacePlanner, cuts: RaceCuts, car: Node3D, pair: Vector2i, edges: Vector2i) -> void:
+	var graph := traffic.graph
+	var race := RaceSession.new()
+	race.setup(graph, traffic, planner, cuts)
+	race.course(PackedInt32Array([graph.e_b[edges.y]]))
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), edges.x, 0, graph.e_s1[edges.x] - 6.0)
+	d.v = 8.0
+	race.start(race.add(d, "Held retreat", Ladder.racer(4), Vector2.ONE, {"cuts_of": {"cuts": 1.0}}))
+	for f in 180:
+		traffic._drive(d, 1.0 / 60.0)
+		if d.in_conn and d.cu >= 7.0:
+			break
+	var index := traffic.walker_index
+	var on_road := traffic.player_on_road
+	if not d.on_cut or not d.in_conn or d.conn_len - d.cu < 8.0:
+		problems.append("R20-G3: the held-retreat fixture did not reach the cut")
+	else:
+		var point := traffic._cut_point(d, -d.cu, d.cu + 6.0)
+		var front := Vector3(point.x, 0.0, point.y)
+		index.add(WalkerIndex.Layer.CROWD_SITES, front)
+		for f in 360:
+			traffic._drive(d, 1.0 / 60.0)
+			if d.cut_reversing:
+				break
+		if not d.cut_reversing:
+			problems.append("R20-G3: the racer did not retreat from a stationary walker")
+		else:
+			var fwd := Vector3(-sin(d.yaw), 0.0, -cos(d.yaw))
+			traffic.player_on_road = true
+			traffic.player_pos = Vector3(d.pos.x, 0.0, d.pos.z) - fwd * (d.length * 0.5 + 0.4)
+			var held_at := d.cu
+			for f in 150:
+				traffic._drive(d, 1.0 / 60.0)
+			if not d.cut_reversing or absf(d.cu - held_at) > 0.01:
+				problems.append("R20-G3: the held racer moved or gave up the retreat with the walker still ahead")
+			index.clear(WalkerIndex.Layer.CROWD_SITES)
+			var taken := d.cuts_taken
+			for f in 600:
+				race._refresh_cut_step()
+				traffic._drive(d, 1.0 / 60.0)
+				if d.edge == edges.y:
+					break
+			if d.cut_reversing or d.edge != edges.y:
+				problems.append("R20-G3: a retreat held from behind never drove on through the cleared cut (reversing %s, edge %d)" % [d.cut_reversing, d.edge])
+			elif d.cuts_taken != taken + 1:
+				problems.append("R20-G3: the resumed cut was not counted as taken again")
+	index.clear(WalkerIndex.Layer.CROWD_SITES)
+	traffic.player_on_road = on_road
+	traffic.player_pos = Vector3.ZERO
+	race.end()
+	traffic.remove(d)
+
+
+## Review R20-G1/G2, through Traffic's own frame: the index fills on the flip to wanted (a real
+## pedestrian publisher, nothing published before), so the very first commitment sees a walker;
+## and a race cancelled mid-cut keeps the index wanted until the ex-rival leaves the cut.
+func _check_cut_demand(traffic: Traffic, planner: RacePlanner, cuts: RaceCuts, car: Node3D, pair: Vector2i, edges: Vector2i, crossing: float, map: Node3D, cam: Camera3D) -> void:
+	var graph := traffic.graph
+	var index := traffic.walker_index
+	var people := Pedestrians.new()
+	root.add_child(people)
+	people.set_process(false)
+	await people.setup(map, cam, traffic, {"paths": [{"k": "foot", "p": [0, 0, 20, 0], "w": 2.0}]})
+	traffic._process(1.0 / 60.0)  # nobody racing: not wanted
+	for layer in [WalkerIndex.Layer.PAVEMENT, WalkerIndex.Layer.CROWD_WALKERS, WalkerIndex.Layer.CROWD_SITES, WalkerIndex.Layer.CITY_LIFE]:
+		index.clear(layer)
+	if index.wanted:
+		problems.append("R20-G1: the people index was wanted with no racer out")
+	# A crowd walk that ended while nobody read the index must not leave its figures there.
+	var crowd := Crowds.new()
+	crowd._walker_index = index
+	index.add_publisher(crowd._publish_now)
+	index.add(WalkerIndex.Layer.CROWD_WALKERS, Vector3(5.0, 0.0, 5.0))
+	index.set_wanted(true)
+	if not index.is_empty():
+		problems.append("R20 crowds: the flip to wanted kept an ended crowd walk's figures in the index")
+	index.set_wanted(false)
+	crowd.free()
+	# G1: the racer is put at the cut's mouth so its first frame commits.
+	var race := RaceSession.new()
+	race.setup(graph, traffic, planner, cuts)
+	race.course(PackedInt32Array([graph.e_b[edges.y]]))
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), edges.x, 0, graph.e_s1[edges.x] - 0.05)
+	d.v = 8.0
+	race.start(race.add(d, "First commit", Ladder.racer(4), Vector2.ONE, {"cuts_of": {"cuts": 1.0}}))
+	if not d.on_cut or d.next_edge != edges.y:
+		problems.append("R20-G1: the first-commit fixture's cut was not chosen")
+	else:
+		var at := _walker_on_cut(traffic, d, pair, crossing)
+		people.limit = 1
+		people._alive[0] = 1
+		people._alive_count = 1
+		people._pos[0] = Vector3(at.x, 0.0, at.y)
+		traffic._process(1.0 / 60.0)
+		if not index.wanted or index.is_empty():
+			problems.append("R20-G1: the flip to wanted did not publish the pedestrians at once")
+		if d.on_cut or traffic._committed_cuts.has(d) or not d.no_cut.has(pair):
+			problems.append("R20-G1: the first commitment took an occupied cut before any publisher's tick")
+	people._alive[0] = 0
+	people._alive_count = 0
+	index.clear(WalkerIndex.Layer.PAVEMENT)
+	race.end()
+	traffic.remove(d)
+	people.free()
+	# G2: enter a clear cut, then cancel the race the way rivals.gd does (end + _cruise).
+	var cancel := RaceSession.new()
+	cancel.setup(graph, traffic, planner, cuts)
+	cancel.course(PackedInt32Array([graph.e_b[edges.y]]))
+	var c := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), edges.x, 0, graph.e_s1[edges.x] - 6.0)
+	c.v = 8.0
+	cancel.start(cancel.add(c, "Cancelled mid-cut", Ladder.racer(4), Vector2.ONE, {"cuts_of": {"cuts": 1.0}}))
+	for f in 180:
+		traffic._process(1.0 / 60.0)
+		if c.in_conn and c.cu >= 3.0:
+			break
+	if not c.in_conn or not c.on_cut or c.conn_len - c.cu < 6.0:
+		problems.append("R20-G2: the cancel fixture did not reach the cut")
+	else:
+		cancel.end()
+		c.race_accel = 0.0  # rivals.gd _cruise
+		c.cuts = {}
+		traffic._process(1.0 / 60.0)
+		if not c.in_conn or not index.wanted:
+			problems.append("R20-G2: cancelling the race mid-cut switched the people index off (in cut %s)" % c.in_conn)
+		var point := traffic._cut_point(c, -c.cu, c.cu + 4.0)
+		var front := Vector3(point.x, 0.0, point.y)
+		index.add(WalkerIndex.Layer.CROWD_SITES, front)
+		for f in 120:
+			traffic._process(1.0 / 60.0)
+		if c.pos.distance_to(front) < c.length * 0.5:
+			problems.append("R20-G2: the cancelled rival drove through a walker in its cut")
+		index.clear(WalkerIndex.Layer.CROWD_SITES)
+		for f in 600:
+			traffic._process(1.0 / 60.0)
+			if not c.in_conn:
+				break
+		traffic._process(1.0 / 60.0)
+		if c.in_conn or index.wanted:
+			problems.append("R20-G2: the people index stayed wanted after the ex-rival left its cut (in cut %s)" % c.in_conn)
+	cancel.end()
+	traffic.remove(c)
+	traffic._process(1.0 / 60.0)
 
 
 ## Eight Street Meet profiles on the same mapped crossing, with 60 Hz pavement, 15 Hz city life,
