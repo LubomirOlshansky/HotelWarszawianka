@@ -157,6 +157,13 @@ func _barrier_flags() -> void:
 		f.parse_with(PackedStringArray(args))
 		if f.barrier_day != 20261111 or f._flag_barriers != &"typed":
 			_fails.append("barrier day and style did not survive %s" % [args])
+	var cull := DevFlags.new()
+	cull.m = game
+	if cull.no_barrier_cull:
+		_fails.append("barrier culling should be enabled by default")
+	cull.parse_with(PackedStringArray(["--no-barrier-cull"]))
+	if not cull.no_barrier_cull:
+		_fails.append("--no-barrier-cull should disable the visibility trial")
 	game.free()
 
 

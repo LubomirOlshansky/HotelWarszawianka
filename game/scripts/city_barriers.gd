@@ -30,6 +30,7 @@ extends RefCounted
 
 const Solidity := preload("res://scripts/solidity.gd")
 const PanelRule := preload("res://scripts/panel_rule.gd")
+const BarrierCull := preload("res://scripts/barrier_cull.gd")
 ## W9 of the walls look: graffiti, stains, ivy, slogans and banners (called from build_barriers).
 const WallMarks := preload("res://scripts/wall_marks.gd")
 
@@ -183,7 +184,7 @@ const LANDMARK_GUARD := 10.0
 
 var map  # map_builder.gd: terrain, decks, the building surface's helpers, `_solid`
 ## Step 7: the soft lines of the last build_barriers (one sector, or the whole map): per line its
-## stable id (barrier_id), kind, debris for the sound and the burst (W6: its looks row's `debris`,
+## damage ID, kind, debris for the sound and the burst (W6: its looks row's `debris`,
 ## "metal", "wood", "sheet" or "leaf"; Solidity.debris_of) and panel count; per segment SOFT_STRIDE numbers (soft_data).
 var soft_ids := PackedStringArray()
 var soft_kinds := PackedStringArray()
@@ -211,8 +212,9 @@ var default_lines := 0
 ## sector's key: a PanelTile): `buf` the MultiMesh buffer (PANEL_FLOATS a piece: the transform's
 ## 12 floats, then the custom data: the line's row in the rows texture, the metres along the line
 ## at the piece's start, the state (0 whole; W6 writes the others), the line's colour seed);
-## `ids`, `first`, `count`: each soft line's stable id, its first instance and its pieces in this
-## tile; `panel` every instance's panel index; `box` their AABB. `panel_pieces` all of them.
+## `ids`, `first`, `count`: each soft line's damage ID, its first instance and its pieces in this
+## tile; `style_ids` keep the street IDs for fallen-piece poses; `panel` is every instance's panel
+## index and `box` their AABB. `panel_pieces` counts all pieces.
 ## Empty under classic and typed.
 var panel_tiles := {}
 var panel_pieces := 0
@@ -233,8 +235,7 @@ var slogan_log: Array = []
 ## W9: false for a test that wants the lines without their marks (the synthetic cases of check_barrier_look).
 var marks_on := true
 ## W4: the metres drawn along the line so far (a panel piece's start; the same count as
-## `_soft_run`, which soft_things.gd's panels are cut by), and a serial per line (two lines with
-## one stable id stay two entries in a tile).
+## `_soft_run`, which soft_things.gd's panels are cut by), and a serial to group each line's pieces.
 var _panel_run := 0.0
 var _panel_serial := 0
 var _object_overrides := {}
@@ -540,7 +541,7 @@ func _begin_soft(l: Dictionary, pts: PackedVector2Array, cls: StringName) -> voi
 	var ty := str(l.get("ty", ""))
 	_soft_line = {"i": soft_ids.size()}
 	_soft_run = 0.0
-	soft_ids.append(barrier_id(k, l["p"]))
+	soft_ids.append(damage_id(k, l["p"]))
 	soft_kinds.append(String(cls))
 	var debris := Solidity.debris_of(StringName(ty))
 	if debris == "":
@@ -1061,8 +1062,8 @@ func _load_object_overrides() -> void:
 		_hard_lines = j["hard_lines"]
 
 
-## The stable id of a barrier line (tools/street_pass.py stable_id: the mean of its points, each
-## coordinate floor(c / 2 + 0.5) * 2).
+## The street ID for overrides, marks and appearance seeds (tools/street_pass.py stable_id: the
+## mean of the line's points, each coordinate floor(c / 2 + 0.5) * 2).
 static func barrier_id(kind: String, flat: Array) -> String:
 	var n := flat.size() / 2
 	var cx := 0.0
@@ -1073,6 +1074,17 @@ static func barrier_id(kind: String, flat: Array) -> String:
 	cx /= maxf(n, 1)
 	cz /= maxf(n, 1)
 	return "barrier:%s:%d:%d" % [kind, int(floor(cx / 2.0 + 0.5)) * 2, int(floor(cz / 2.0 + 0.5)) * 2]
+
+
+## Digest the kind and ordered centimetre coordinates so fences sharing a centroid break independently.
+## Use the source geometry so the same line has one ID across city looks and sector boundaries.
+static func damage_id(kind: String, flat: Array) -> String:
+	var coords := PackedStringArray()
+	coords.resize(flat.size())
+	for i in flat.size():
+		coords[i] = str(roundi(float(flat[i]) * 100.0))
+	var geometry := "%s:%s" % [kind, ",".join(coords)]
+	return geometry.sha256_text()
 
 
 func _garden_ring(flat: Array) -> bool:
@@ -1759,7 +1771,9 @@ func build_barriers(st) -> void:
 			# W4: a row marked `panel` is drawn as panel pieces (panel_along).
 			if panels_on and not look.is_empty() and bool((look["row"] as Dictionary).get("panel", false)):
 				look["panel"] = PanelRule.row_of(row_ty)
-				look["seed"] = PanelRule.seed(barrier_id(l["k"], l["p"]))
+				var style_id := barrier_id(l["k"], l["p"])
+				look["style_id"] = style_id
+				look["seed"] = PanelRule.seed(style_id)
 				_panel_run = 0.0
 				_panel_serial += 1
 				_count_look(&"panel")
@@ -1968,15 +1982,17 @@ const PANEL_FLOATS := 16
 class PanelTile:
 	var buf := PackedFloat32Array()
 	var ids := PackedStringArray()
+	var style_ids := PackedStringArray()
 	var first := PackedInt32Array()
 	var count := PackedInt32Array()
 	var panel := PackedInt32Array()
 	var box := AABB()
+	var cells := BarrierCull.OccupiedCells.new()
 	var last := -1
 
 	## The tile's `panels` meta (map_builder.gd `_build_panels`).
 	func meta() -> Dictionary:
-		return {"ids": ids, "first": first, "count": count, "panel": panel}
+		return {"ids": ids, "style_ids": style_ids, "first": first, "count": count, "panel": panel}
 
 
 ## W4: one panel piece p0..p1 (its foot g0..g1, the line's direction `dir`, `run` m along the line
@@ -1995,23 +2011,27 @@ func _panel_piece(p0: Vector2, p1: Vector2, g0: float, g1: float, dir: Vector2, 
 	var y := Vector3(0.0, height + PanelRule.SINK, 0.0)
 	var z := Vector3(-dir.y, 0.0, dir.x) * thick
 	var o := Vector3(p0.x, g0 - PanelRule.SINK, p0.y)
+	var soft := not _soft_line.is_empty()
+	var bounds := PanelRule.envelope(Transform3D(Basis(x, y, z), o), look["row"], soft)
 	var t: PanelTile = panel_tiles.get(key)
 	if t == null:
 		t = PanelTile.new()
-		t.box = AABB(o, Vector3.ZERO)
+		t.box = bounds
 		panel_tiles[key] = t
+	else:
+		t.box = t.box.merge(bounds)
+	t.cells.add(Vector3(mid.x, 0.0, mid.y), bounds)
 	t.buf.append_array([x.x, y.x, z.x, o.x, x.y, y.y, z.y, o.y, x.z, y.z, z.z, o.z,
 			float(look["panel"]), run, 0.0, float(look["seed"])])
-	if not _soft_line.is_empty():
+	if soft:
 		if t.last != _panel_serial:
 			t.last = _panel_serial
 			t.ids.append(soft_ids[int(_soft_line["i"])])
+			t.style_ids.append(look["style_id"])
 			t.first.append(t.panel.size())
 			t.count.append(0)
 		t.count[t.count.size() - 1] += 1
 	t.panel.append(panel)
-	for c: Vector3 in [o - z * 0.5, o + z * 0.5, o + x + y - z * 0.5, o + x + y + z * 0.5]:
-		t.box = t.box.expand(c)
 	panel_pieces += 1
 
 

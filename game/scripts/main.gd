@@ -635,6 +635,8 @@ const FeelTune := preload("res://scripts/feel_tune.gd")
 var soft_things: SoftThings
 ## W6 of the walls look: the broken panels shown (panel_states.gd; soft_things' events, `_on_sector_ready`).
 var panel_states := preload("res://scripts/panel_states.gd").new()
+const BarrierCull := preload("res://scripts/barrier_cull.gd")
+var barrier_cull: BarrierCull
 ## Step 7's feedback: the last smash sound, buzz and bubble (game seconds), so a fence taken
 ## lengthwise is one noise, not twenty.
 var _smash_sound_t := -10.0
@@ -742,6 +744,8 @@ func _ready() -> void:
 	_pause.city_drawn_changed.connect(_draw_city)
 	flags.m = self
 	flags.parse()
+	if not flags.no_barrier_cull:
+		barrier_cull = BarrierCull.new()
 	_trap_start()  # the error trap (TD-14): before anything else can fail
 	Gamepad.install()  # the gamepad loop: the pad's stick and trigger actions
 	flags.parse_stream()  # loop 3c (the sectors block at the end of this file)
@@ -4387,6 +4391,8 @@ func _open_fotka() -> void:
 	fotka.safe = hud.safe_rect()
 	fotka.pt = hud.pt
 	_fotka_car = car.global_transform if not flying and not car.in_water else Transform3D.IDENTITY
+	if barrier_cull != null:
+		barrier_cull.show_all()
 	fotka.open(_vehicle_position(), cam_yaw, camera_pitch, cam.size)
 
 
@@ -5750,6 +5756,8 @@ static func _compass_yaw(yaw: float) -> float:
 func _paused_frame() -> void:
 	if not get_tree().paused or not _started:
 		return
+	if barrier_cull != null:
+		barrier_cull.update(cam)
 	governor.interrupted = true
 	frame += 1
 	if harness != null: harness._inject_clicks()
@@ -5801,6 +5809,8 @@ func _process(dt: float) -> void:
 	_boat_frame()
 	_update_camera(dt)
 	_stream_frame(dt)  # loop 3c: the sectors round the camera
+	if barrier_cull != null:
+		barrier_cull.update(cam)
 	_title_frame()  # the loading fix: the title's prompt once the start is in
 	_remember_frame(dt)  # save and resume: the car's spot for the next launch
 	_trap_frame(dt)  # the error trap (TD-14): what the game is doing, for the next error
@@ -7297,9 +7307,11 @@ func _city_nodes() -> Array[Node]:
 
 ## A sector (or, --monolithic, the whole city's map) joins the per-sector lists: its soft lines
 ## (step 7; with --no-soft, their colliders back), its panels (W6, the broken ones shown again) and
-## its lamp heads for the wet streaks (ADR-0036).
+## its lamp heads for the wet streaks (ADR-0036). Its Panels and Slogans also join the visibility trial.
 func _add_sector_lists(root: Node3D) -> void:
 	wet_streaks.add_sector(root)
+	if barrier_cull != null:
+		barrier_cull.add_sector(root)
 	if soft_things != null:
 		soft_things.add_sector(root)
 		panel_states.add_sector(root)

@@ -3,11 +3,11 @@ extends SceneTree
 ## things (scripts/soft_things.gd) on pure cases, then the map's soft lists on both city paths.
 ##   T1 the box against a segment: the swept hull and the clip (crossing, missing, end-on, inside);
 ##   T2 a crossing costs Solidity.smash_cost per panel (fence 6 %, hedge 10 %), from both sides the
-##      same, the panels under the car's width and no more;
+##      same, the panels under the car's width and no more; two lines at one centroid have distinct IDs;
 ##   T3 the cap: at most SMASH_CAP within SMASH_CAP_TIME s however many panels go (a long diagonal);
-##   T4 a broken panel costs nothing and says nothing the second time;
+##   T4 a broken panel costs nothing and says nothing the second time; the other line can still break;
 ##   T5 grinding along a line: GRIND_COST a second, the car nudged out at GRIND_NUDGE m/s, the
-##      panels touched go down without their crossing cost;
+##      panels touched go down without their crossing cost; repeating the same grind is free;
 ##   T6 no sweep under MIN_SPEED, with the collision mask 0 (the boat, the helicopter, the testing
 ##      autopilots), or with the car on a deck over the fence;
 ##   T7 rule B: a panel is repaired only far (over REPAIR_FAR m), out of the camera's view and
@@ -15,7 +15,8 @@ extends SceneTree
 ##   T8 the contact log writes a smash as a `soft` contact line, apart from the hard ones;
 ##   M1 in SECTORS, the runtime build's soft list (map_builder.gd build_sector, the root's "soft"
 ##      meta) is the prebuilt sector's, number for number, and only S fences, hedges and (the low
-##      walls, 2026-12-03) walls are in it (centrum.json `sc`);
+##      walls, 2026-12-03) walls are in it (centrum.json `sc`); every source fence, hedge and wall
+##      has a unique damage ID at centimetre precision;
 ##   M2 `--no-soft`: the builder's faces with CityBarriers.soft_off are the build's own, class by class
 ##      (TD-26: the sector carries its soft lines' colliders, `SoftHard_<class>` bodies on), and those
 ##      bodies hold exactly SoftThings.hard_faces of its soft list (the build's faces with them off plus
@@ -52,6 +53,7 @@ extends SceneTree
 ##      class) and with the rule (what is left is towed); its bay in a lane counted apart (8b's matter).
 ##   M6 the cost, the prebuilt sector -2,0: three cars sliding, then the player driving past its cars,
 ##      each under 0.1 ms a frame.
+##   M7 an unnamed whole-city root can be swept, so the monolithic build breaks fences too.
 ## Prints `check_soft_things: OK (...)` (exit 0) or the problems (exit 1). The map part needs the
 ## sector split and the prebuilt sectors (tools/setup_map.sh); --all compares every sector (slow).
 ##   godot --headless --path game --script res://tools/check_soft_things.gd [-- --all --sectors=i,j;i,j --verbose]
@@ -62,6 +64,7 @@ const CityBarriers := preload("res://scripts/city_barriers.gd")
 const ContactLog := preload("res://scripts/contact_log.gd")
 const Car := preload("res://scripts/car.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const Chunked := preload("res://scripts/chunked_surface.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Fakes := preload("res://tools/fakes.gd")
 
@@ -122,6 +125,7 @@ func _initialize() -> void:
 	_p5_lanes()
 	_p6_bay()
 	_p7_settings()
+	_whole_city()
 	var cases_ms := Time.get_ticks_msec() - t0
 	var map_note := "no map part (--cases)" if cases_only else _map_part(all, only)
 	if not cases_only:
@@ -214,6 +218,7 @@ func _t1_clip() -> void:
 	_expect(SoftThings.clip(Vector2(-5, -2.5), Vector2(5, -2.5), jump).x >= 0.0, "T1 the hull covers the frame's motion")
 
 
+## Check the crossing cost from each side and the builder's IDs for lines sharing a centroid.
 func _t2_crossing() -> void:
 	for kind in ["fence", "hedge"]:
 		var keep_by_side: Array[float] = []
@@ -227,6 +232,25 @@ func _t2_crossing() -> void:
 			_expect(_broke.size() == 2, "T2 %s from side %+d: two panels under the car's 1.8 m (%d: %s)" % [kind, int(side), _broke.size(), _broke])
 			_expect(absf(keep - want) < 0.002, "T2 %s from side %+d: kept %.4f of the speed, want %.4f" % [kind, int(side), keep, want])
 		_expect(absf(keep_by_side[0] - keep_by_side[1]) < 0.0005, "T2 %s: both directions cost the same (%s)" % [kind, keep_by_side])
+	var soft := _centroid_pair()
+	var ids: PackedStringArray = soft.get("ids", PackedStringArray())
+	_expect(ids.size() == 2 and ids[0] != ids[1], "T2 two soft fences sharing a centroid have distinct IDs: %s" % [ids])
+
+
+## Build perpendicular fences with the same centroid so either can be reached alone at panel 0.
+func _centroid_pair() -> Dictionary:
+	var map := MapBuilder.new()
+	map._in_sector = true
+	map._sector = Vector2i(5, 5)
+	map._sector_rect = Rect2(2560.0, 2560.0, 512.0, 512.0)
+	map.data = {"lines": [
+		{"k": "fence", "p": [2990.0, 3000.0, 3010.0, 3000.0], "ty": "chain_link", "sc": "S"},
+		{"k": "fence", "p": [3000.0, 2990.0, 3000.0, 3010.0], "ty": "chain_link", "sc": "S"},
+	]}
+	map.barriers.build_barriers(Chunked.new())
+	var soft: Dictionary = map.barriers.soft_data()
+	map.free()
+	return soft
 
 
 func _t3_cap() -> void:
@@ -246,6 +270,7 @@ func _t3_cap() -> void:
 	_expect(keep >= 1.0 - Solidity.SMASH_CAP - 0.0005, "T3 the diagonal kept %.3f of the speed (at least %.2f)" % [keep, 1.0 - Solidity.SMASH_CAP])
 
 
+## Repeat an ordinary crossing, then check independent break memory using the same panel index.
 func _t4_twice() -> void:
 	_setup(_line("fence", -10.0, 10.0, 0.0), Vector3(0.1, 0, 5.0), 0.0)
 	_drive(Vector3(0, 0, -15.0), 50)
@@ -258,18 +283,56 @@ func _t4_twice() -> void:
 	_expect(is_equal_approx(Vector2(_car.vel.x, _car.vel.z).length(), 15.0), "T4 the second pass costs nothing (%.3f m/s)" % _car.vel.length())
 	_expect(_soft.is_broken("test", 4) and _soft.is_broken("test", 5) and not _soft.is_broken("test", 6),
 			"T4 is_broken names the panels under the car (4, 5)")
+	var soft := _centroid_pair()
+	var ids: PackedStringArray = soft.get("ids", PackedStringArray())
+	if ids.size() != 2:
+		problems.append("T4 expected two soft fences")
+		return
+	_setup({}, Vector3(2991, 0, 3005), 0.0)
+	var sec := Node3D.new()
+	sec.name = "s_5_5"
+	sec.set_meta(&"soft", soft)
+	root.add_child(sec)
+	_soft.add_sector(sec)
+	_drive(Vector3(0, 0, -15), 50)
+	_expect(_broke == [[ids[0], 0, &"fence"]] and not _soft.is_broken(ids[1], 0),
+			"T4 the first crossing breaks only the first fence: %s" % [_broke])
+	_broke.clear()
+	_car.global_position = Vector3(3005, 0, 2991)
+	_car.rotation.y = PI * 0.5
+	_soft.reset_motion()
+	_drive(Vector3(-15, 0, 0), 50)
+	_expect(_broke == [[ids[1], 0, &"fence"]] and _soft.is_broken(ids[0], 0) and _soft.is_broken(ids[1], 0),
+			"T4 the second fence breaks independently: %s" % [_broke])
+	_expect(_soft.repair_near(Vector3(2991, 0, 3000), 2.0) == 1 and not _soft.is_broken(ids[0], 0)
+			and _soft.is_broken(ids[1], 0), "T4 a local repair leaves the other fence broken")
+	sec.free()
 
 
+## Sweep the same path twice so only the fresh grind can slow, nudge or emit break signals.
 func _t5_grind() -> void:
-	# Along the fence, the car's side over it, for one second at 10 m/s.
-	_setup(_line("fence", -40.0, 40.0, 0.0), Vector3(-20.0, 0, 0.6), -PI * 0.5)
-	_drive(Vector3(10.0, 0, 0), 60)
-	var along := _car.vel.x
-	var out := _car.vel.z
-	var want := 10.0 * pow(1.0 - Solidity.GRIND_COST * DT, 60)
-	_expect(absf(along - want) < 0.05, "T5 grinding kept %.3f m/s along (want about %.3f)" % [along, want])
-	_expect(out >= Solidity.GRIND_NUDGE - 0.001, "T5 grinding nudged the car out of the line at %.2f m/s (want %.2f)" % [out, Solidity.GRIND_NUDGE])
-	_expect(_broke.size() >= 4, "T5 grinding knocked the panels down as it went (%d)" % _broke.size())
+	var start := Vector3(-20.0, 0, 0.6)
+	var velocity := Vector3(10.0, 0, 0)
+	_setup(_line("fence", -40.0, 40.0, 0.0), start, -PI * 0.5)
+	_drive(velocity, 1)
+	var want := 10.0 * (1.0 - Solidity.GRIND_COST * DT)
+	_expect(is_equal_approx(_car.vel.x, want), "T5 fresh grind costs one frame of grind (%.5f m/s, want %.5f)" % [_car.vel.x, want])
+	_expect(is_equal_approx(_car.vel.z, Solidity.GRIND_NUDGE), "T5 fresh grind nudges out at %.2f m/s" % _car.vel.z)
+	_expect(_broke.size() >= 2, "T5 fresh grind knocked %d panels down" % _broke.size())
+	# A sustained grind along intact panels pays every frame (the panels it breaks on the way stay
+	# "fresh" for SoftThings.GRIND_FRESH s), not only on the frames a new panel goes down.
+	_setup(_line("fence", -40.0, 40.0, 0.0), start, -PI * 0.5)
+	var frames := 30
+	_drive(velocity, frames)
+	var sustained := 10.0 * pow(1.0 - Solidity.GRIND_COST * DT, frames)
+	_expect(absf(_car.vel.x - sustained) < 0.001, "T5 sustained grind pays every frame (%.5f m/s, want %.5f)" % [_car.vel.x, sustained])
+	_broke.clear()
+	_settle(int(SoftThings.GRIND_FRESH / DT) + 5)  # the pass is over: its panels are no longer fresh
+	_car.global_position = start
+	_soft.reset_motion()
+	_drive(velocity, 1)
+	_expect(_car.vel.is_equal_approx(velocity) and _broke.is_empty(),
+			"T5 repeat grind leaves velocity and signals untouched: %s, %s" % [_car.vel, _broke])
 
 
 func _t6_skips() -> void:
@@ -698,7 +761,40 @@ func _parked_faces(node: Node) -> PackedStringArray:
 
 # --- the map ------------------------------------------------------------------------------------
 
+## Register an unnamed root away from the origin so the sweep has to visit the whole-city hash.
+func _whole_city() -> void:
+	_setup({}, Vector3(1025, 0, 1029), 0.0)
+	var city := Node3D.new()
+	city.set_meta(&"soft", _line("fence", 1020.0, 1030.0, 1024.0))
+	root.add_child(city)
+	_soft.add_sector(city)
+	_drive(Vector3(0, 0, -15), 50)
+	_expect(_broke == [["test", 2, &"fence"]], "M7 the unnamed whole-city root breaks the crossed panel once: %s" % [_broke])
+	city.free()
+
+
+## Census all source barriers for ID collisions, and return the ones eligible for the soft lists.
+func _damage_census() -> Dictionary:
+	var centrum: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	var source: Array = centrum.get("lines", [])
+	var seen := {}
+	var soft := {}
+	for i in source.size():
+		var line: Dictionary = source[i]
+		var kind: String = line["k"]
+		if kind not in ["fence", "hedge", "wall"]:
+			continue
+		var id := CityBarriers.damage_id(kind, line["p"])
+		if seen.has(id):
+			problems.append("M1 duplicate damage ID for centrum.json lines %d and %d (%s)" % [seen[id], i, kind])
+		seen[id] = i
+		if str(line.get("sc", "")) == "S":
+			soft[id] = true
+	return soft
+
+
 func _map_part(all: bool, only: Array[Vector2i]) -> String:
+	var s_ids := _damage_census()
 	if not FileAccess.file_exists("res://map/index.json") or not ResourceLoader.exists("res://map/index.res"):
 		problems.append("M1 no sector split or prebuilt city: run tools/setup_map.sh")
 		return "no map"
@@ -711,12 +807,6 @@ func _map_part(all: bool, only: Array[Vector2i]) -> String:
 			keys.append(Vector2i(int(k[0]), int(k[1])))
 	else:
 		keys = SECTORS
-	# The lines the bake classed S (fence, hedge; since 2026-12-03 wall too), by stable id.
-	var s_ids := {}
-	var centrum: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
-	for l: Dictionary in (centrum as Dictionary).get("lines", []):
-		if (l["k"] == "fence" or l["k"] == "hedge" or l["k"] == "wall") and str(l.get("sc", "")) == "S":
-			s_ids[CityBarriers.barrier_id(l["k"], l["p"])] = true
 	var runtime: Node3D = MapBuilder.new()
 	root.add_child(runtime)
 	runtime.setup_streamed(index, ShaderMaterial.new(), ShaderMaterial.new())
