@@ -58,6 +58,7 @@ jobs:
         run: |
           python3 -I tools/ci_tier.py --selftest
           python3 -I tools/ci_health.py --selftest
+          python3 -I tools/release_evidence.py --selftest
           python3 -I tools/ci_tier.py --check
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             set -o pipefail
