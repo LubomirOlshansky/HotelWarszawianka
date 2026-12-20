@@ -33,6 +33,7 @@ func _initialize() -> void:
 			or not Rules.stamp_matches({Rules.STAMP_KEY: Rules.VERSION}, true):
 		problems.append("Only the matching fence rule version can load a prebuilt city")
 	_builder_cases()
+	_default_ignores_trial_keys()
 	for problem in problems:
 		print("PROBLEM ", problem)
 	print("check_barrier_rules: OK" if problems.is_empty() else "check_barrier_rules: %d problems" % problems.size())
@@ -244,3 +245,66 @@ func _build(line: Dictionary, trial: bool, hard := false, protected := false, cu
 			"diamonds": map.barriers.kit_diamonds, "gaps": map.barriers.gate_counts["gaps"]}
 	map.free()
 	return out
+
+
+## Audit of #1797 (2026-12-20): with the flag off, every look row and placed type builds the same
+## city whether or not the palette carries the trial's keys (`break_row`, `fv2_*`, the tier fields):
+## the shipping answer never reads them. Each row is built as a line of its own kind and height in
+## every look, then again with those keys stripped from the in-memory palette rows.
+const TRIAL_KEYS := ["break_row", "tier", "sc", "low_max", "above_low", "hard_kind"]
+
+
+func _default_ignores_trial_keys() -> void:
+	var p := [2990.0, 3000.0, 3010.0, 3000.0, 3010.0, 3006.0]
+	var lines: Array[Dictionary] = []
+	for id: StringName in Solidity.looks():
+		var row := Solidity.look_row(id)
+		if bool(row.get("fv2_panel", false)):
+			continue
+		var kind := "hedge" if str(id).begins_with("hedge") else ("wall" if str(row.get("family", "")) != "light" else "fence")
+		lines.append({"k": kind, "ty": str(id), "sc": "S" if str(row.get("family", "")) == "light" else "H", "p": p})
+	for st: String in ["tram_railing", "balustrade_rail", "low_wall", "basin_rim", "island_edge", "garden_ring", "pkin_wall"]:
+		lines.append({"k": "wall" if st != "tram_railing" else "fence", "ty": "low_wall", "st": st, "sc": "S", "p": p})
+	var looks: Array[StringName] = [&"classic", &"typed", &"panels"]
+	var before := {}
+	for look: StringName in looks:
+		Solidity.set_barrier_look(look)
+		for i in lines.size():
+			before["%s/%d" % [look, i]] = var_to_bytes(_build(lines[i], false))
+	var saved := _strip_trial_keys()
+	var differ: Array[String] = []
+	for look: StringName in looks:
+		Solidity.set_barrier_look(look)
+		for i in lines.size():
+			if var_to_bytes(_build(lines[i], false)) != before["%s/%d" % [look, i]]:
+				differ.append("%s %s%s" % [look, lines[i]["ty"], (" st " + str(lines[i]["st"])) if lines[i].has("st") else ""])
+	_restore_rows(saved)
+	Solidity._look_override = &""
+	CityBarriers.fence_v2 = false
+	if not differ.is_empty():
+		problems.append("Default build reads trial palette keys: %s" % ", ".join(differ))
+
+
+## Swaps the palette's look and type tables for copies without the trial keys (the loaded tables are
+## read-only); returns the originals for _restore_rows.
+func _strip_trial_keys() -> Array:
+	var saved := [Solidity._looks, Solidity._types]
+	var looks: Dictionary = Solidity._looks.duplicate(true)
+	var types: Dictionary = Solidity._types.duplicate(true)
+	for table: Dictionary in [looks, types]:
+		var rows: Dictionary = table["row"]
+		for id: Variant in rows.keys():
+			var row: Dictionary = (rows[id] as Dictionary).duplicate(true)
+			for key: Variant in row.keys():
+				var k := str(key)
+				if k in TRIAL_KEYS or k.begins_with("fv2"):
+					row.erase(key)
+			rows[id] = row
+	Solidity._looks = looks
+	Solidity._types = types
+	return saved
+
+
+func _restore_rows(saved: Array) -> void:
+	Solidity._looks = saved[0]
+	Solidity._types = saved[1]
