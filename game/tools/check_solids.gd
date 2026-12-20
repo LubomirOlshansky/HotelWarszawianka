@@ -363,7 +363,7 @@ func _initialize() -> void:
 		var node: Node3D = maker.call()
 		dressing += _check_bodies(node, "dressing %s" % node.name, false)
 		node.free()
-	dressing += _runtime_bodies()
+	dressing += await _runtime_bodies()
 	if record:
 		print("solids: --record: %s := %d" % ["TOTAL_TYPED" if Solidity.barrier_look() != &"classic" else "TOTAL", total])
 	var names := classes_seen.keys()
@@ -486,6 +486,8 @@ func _runtime_bodies() -> int:
 	var map := Fakes.BuilderMap.new()
 	var world := Node3D.new()
 	root.add_child(world)
+	# The builders place nodes by global position: wait until `world` is really in the tree.
+	await process_frame
 	world.add_child(map)
 	var first := _dress(FirstScene.new(), map)
 	var tow := EvTow.new()
