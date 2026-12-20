@@ -891,7 +891,15 @@ func _check_drive_lesson_input() -> void:
 			problems.append("drive lesson: an off-strip drag must leave GAS held and step %d unchanged" % step)
 	for done: bool in [false, true]:
 		hud.lesson_coach(1, "steer", "STEER", "Swipe left/right anywhere.", done)
-		var swipe := hud.spotlight_target_rect().get_center()
+		# F 2026-12-20 playtest: the steering cue was 94 × 44 pt and hard to find; it is STEER_CUE now.
+		var cue: Rect2 = hud.spotlight_target_rect()
+		if cue.size.x < Hud.STEER_CUE.x * hud.pt * 0.95 or cue.size.y < Hud.STEER_CUE.y * hud.pt * 0.95 or Hud.STEER_CUE.x < 180.0:
+			problems.append("drive lesson: the steering cue is %s, smaller than STEER_CUE %s" % [_pts(cue, hud.pt), Hud.STEER_CUE])
+		hud.set_lesson_sides(true, false)
+		if int(hud.get("_lesson_sides")) != 1:
+			problems.append("drive lesson: steering left did not light the left side of the cue")
+		hud.set_lesson_sides(false, false)
+		var swipe := cue.get_center()
 		_press(hud, 1, swipe, true)
 		_slide(hud, 1, swipe + Vector2.RIGHT * 30.0 * hud.pt)
 		var went_right: bool = hud.stick.x > DriveControls.STEER_DEAD
