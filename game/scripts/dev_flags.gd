@@ -274,6 +274,9 @@ var ambulance_flag := ""
 ## in a normal launch, none in a test run).
 var wedding_flag := ""
 var elka_flag := -1.0
+## F 2026-12-20 (bike_riders.gd): --bikes=X, that share of the band's town cars are mopeds and
+## motorbikes, 0..1 (default traffic.gd BIKE_SHARE in a normal launch, none in a test run).
+var bike_flag := -1.0
 var road_log := false
 var crawl_flag := ""
 var crawl_route := ""
@@ -1269,6 +1272,8 @@ func parse_with(args: PackedStringArray) -> void:
 			wedding_flag = arg.trim_prefix("--wedding=")
 		elif arg.begins_with("--elka="):
 			elka_flag = clampf(float(arg.trim_prefix("--elka=")), 0.0, 1.0)
+		elif arg.begins_with("--bikes="):
+			bike_flag = clampf(float(arg.trim_prefix("--bikes=")), 0.0, 1.0)
 		elif arg == "--road-log":
 			road_log = true
 		elif arg.begins_with("--loud="):
@@ -1571,6 +1576,15 @@ func parse_with(args: PackedStringArray) -> void:
 
 
 ## Whether the Powiśle reel's actors and terrace are requested.
+## The share of the band's town cars that are mopeds and motorbikes (traffic.gd `bike_share`):
+## --bikes=X, else `normal` in a normal launch and none in a test run or a race or bench launch
+## (A08, 20 Dec: their marks and ghosts stay as they were).
+func bike_share(normal: float) -> float:
+	if bike_flag >= 0.0:
+		return bike_flag
+	return normal if _crash_auto and start_race == 0 and start_rival == 0 and not bench_button else 0.0
+
+
 func is_powisle_reel() -> bool:
 	return not reel.is_empty() and reel[0] == "powisle"
 

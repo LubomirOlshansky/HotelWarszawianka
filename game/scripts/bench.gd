@@ -378,6 +378,8 @@ func wire(m: Node) -> void:
 	if m.traffic != null:
 		systems["traffic"] = [m.traffic, "last_usec", false]
 		systems["traffic bodies"] = [m.traffic, "spent_usec", true]
+		if m.traffic.bikes != null:
+			systems["bike crashes"] = [m.traffic.bikes, "spent_usec", true]  # F 2026-12-20
 		if m.soft_things != null:
 			systems["soft things"] = [m.soft_things, "spent_usec", true]  # step 7
 		systems["trams"] = [m.trams, "last_usec", false]

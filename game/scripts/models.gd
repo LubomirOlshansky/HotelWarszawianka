@@ -118,6 +118,21 @@ const TRAFFIC := [
 		# never a random bus (share 0): road_life.gd sends one on a call (traffic.gd add_fire_engine).
 		{"name": "fire engine", "share": 0.0, "size": Vector3(2.5, 3.4, 8.4), "paint": ["#ffffff"]},
 	],
+	# POLICE draws police_mesh() (its own shapes, police.md section 9).
+	[],
+	# BIKE (F 2026-12-20, bike_riders.gd: the meshes and the crash): mopeds and motorbikes in the
+	# lanes, each with its character: `top` its top speed (km/h; 0: the road's), `pace` the range of
+	# its share of the road's speed, `pull` its pull away (traffic.gd accel_factor).
+	[
+		{"name": "skuter", "share": 0.35, "size": Vector3(0.75, 1.75, 1.85), "top": 45.0, "pace": Vector2(0.9, 1.0), "pull": 0.85,
+			"paint": ["#a8d8c8", "#efe6cf", "#1d1e21", "#7a2f3a", "#f2f2ee", "#c9c25a", "#8c9096"]},
+		{"name": "dostawa", "share": 0.3, "size": Vector3(0.75, 1.75, 1.95), "top": 55.0, "pace": Vector2(1.05, 1.15), "pull": 1.2,
+			"paint": ["#1d1e21", "#f2f2ee", "#6f7378"]},
+		{"name": "scigacz", "share": 0.2, "size": Vector3(0.8, 1.55, 2.1), "top": 0.0, "pace": Vector2(1.2, 1.35), "pull": 2.2,
+			"paint": ["#a6e22e", "#f2f2ee", "#1a1a1d", "#e8f03a", "#7b3fd1", "#16a39a"]},
+		{"name": "chopper", "share": 0.15, "size": Vector3(0.95, 1.7, 2.45), "top": 0.0, "pace": Vector2(0.95, 1.05), "pull": 1.3,
+			"paint": ["#1a1a1d", "#efe6cf", "#2f3d33", "#5b4f63", "#c3c8ce"]},
+	],
 ]
 ## Loop 2c: the parked cars' paints (map_builder.gd picks one by the bake's index): traffic's
 ## old palette, the red one already slate as in traffic (the look loop).

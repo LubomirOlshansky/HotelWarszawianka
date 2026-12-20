@@ -1,0 +1,562 @@
+extends Node3D
+## Moped and motorbike riders (F 2026-12-20: "where are the moped riders and bikers you can knock
+## down? they should zoom about; model a moped and a couple of different bikes, give each its own
+## character, and when you hit one the rider flies off and the car feels it, lightly").
+##
+## The bikes themselves are a traffic kind (traffic.gd Kind.BIKE: lanes, lights and gaps like any
+## car, one MultiMesh for all of them); their four shapes, sizes, paints and characters are
+## models.gd TRAFFIC[Kind.BIKE]. This script holds their meshes and the crash: when the player's car
+## hits a bike, traffic.gd takes it out of the lanes and calls `throw`; the rider is launched over
+## the car's line, tumbles, lands, slides, lies a moment, sits up, gets up shaking his fist (the
+## `rider_up` signal: main.gd gives him his line, dialogue.json "bike_rider") and stands by while the
+## bike slides off on its side. Two small MultiMeshes (bikes, riders) drawn only while a crash is on.
+## No reward for it (the fun-drives tone rule): the bump is the joke.
+
+const Models := preload("res://scripts/models.gd")
+const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+
+## The shapes (models.gd TRAFFIC[Kind.BIKE] in this order).
+const SKUTER := 0
+const DOSTAWA := 1
+const SCIGACZ := 2
+const CHOPPER := 3
+
+## Crashes at once (a new one takes the oldest's place).
+const MOST := 4
+## The fall (m/s²: a little over g, so the flight reads quick and arcade-like at 40 m).
+const FALL := 14.0
+## The rider's launch: up speed at no closing speed and per m/s of it, its most; and the share of
+## the car's speed and of the bike's own he carries.
+const UP_BASE := 4.0
+const UP_PER := 0.22
+const UP_MOST := 8.5
+const CARRY_CAR := 0.5
+const CARRY_BIKE := 0.4
+## Ground slide braking (m/s²) of the rider and of the bike on its side, the bounce kept.
+const RIDER_SLIP := 11.0
+const BIKE_SLIP := 5.0
+const BOUNCE := 0.3
+## A wall met on the way keeps this share of the speed, turned back.
+const WALL_KEEP := 0.25
+## After he stops: lying, sitting up, then up (his line), then standing until he is out of view
+## or LIFE has passed.
+const LIE_T := 1.3
+const SIT_T := 1.0
+const FIST_T := 2.6
+const LIFE := 14.0
+const SEEN_AFTER := 6.0
+
+## The rider poses (`rider_mesh` shapes).
+const POSE_FLY := 0
+const POSE_SIT := 1
+const POSE_FIST := 2
+const POSE_HIPS := 3
+## Each shape's tag for its rider's lines (dialogue.json "bike_rider").
+const TAGS := ["skuter", "dostawa", "scigacz", "chopper"]
+## Clothes of each bike's rider in a crash (the riding mesh has them in the bike's own slots; the
+## sport rider's suit is his bike's paint).
+const SUIT := [Color("#c9b48f"), Color("#20b2a0"), Color.WHITE, Color("#2b2c2f")]
+## The flying pose's boxes (rider_mesh POSE_FLY, about his centre) for his lowest point when turned.
+const FLY_BOXES := [[Vector3(-0.2, -0.52, 0), Vector3(0.15, 0.82, 0.16)], [Vector3(0.2, -0.52, 0), Vector3(0.15, 0.82, 0.16)],
+		[Vector3(-0.26, -0.98, -0.04), Vector3(0.13, 0.12, 0.24)], [Vector3(0.26, -0.98, -0.04), Vector3(0.13, 0.12, 0.24)],
+		[Vector3(0, 0.05, 0), Vector3(0.42, 0.58, 0.26)], [Vector3(-0.46, 0.26, 0), Vector3(0.52, 0.11, 0.12)],
+		[Vector3(0.46, 0.26, 0), Vector3(0.52, 0.11, 0.12)], [Vector3(0, 0.48, 0), Vector3(0.22, 0.22, 0.22)],
+		[Vector3(0, 0.55, 0.01), Vector3(0.28, 0.2, 0.3)]]
+## Swept reach ahead of the centre for the wall rays: the rider's half span, a bike's half length.
+const RIDER_REACH := 0.5
+const BIKE_REACH := 1.2
+
+## A thrown rider is back on his feet at `at` (`shape`: his bike, for his line).
+signal rider_up(at: Vector3, shape: int)
+
+class Crash:
+	var on := false
+	var shape := 0
+	var paint := Color.WHITE
+	var t := 0.0
+	var ground := 0.0
+	## The road under the bike (its own: it slides elsewhere).
+	var b_ground := 0.0
+	## The rider: centre, speed, tumble (axis, rate, the turn so far as a basis), on the ground.
+	var rp := Vector3.ZERO
+	var rv := Vector3.ZERO
+	var r_axis := Vector3.RIGHT
+	var r_rate := 0.0
+	var r_basis := Basis.IDENTITY
+	var r_down := false
+	var r_still := -1.0
+	var said := false
+	var face := 0.0
+	## The bike: ground point, speed, yaw and its spin, roll onto its side (target side ±1).
+	var bp := Vector3.ZERO
+	var bv := Vector3.ZERO
+	var b_yaw := 0.0
+	var b_spin := 0.0
+	var b_roll := 0.0
+	var b_side := 1.0
+	var b_up := 0.0
+
+var crashes: Array[Crash] = []
+## Every crash thrown (for the checks and the bench).
+var thrown := 0
+var risen := 0
+## Off for headless checks with no world (no wall rays).
+var rays := true
+var cam: Camera3D
+## The map (map_builder.gd: `drive_height` for the road under each, `in_water`); null: flat.
+var map: Node3D
+## Microseconds spent stepping crashes (bench.gd "bike crashes").
+var spent_usec := 0
+var _bike_mm: MultiMesh
+var _rider_mm: MultiMesh
+var _bike_mi: MultiMeshInstance3D
+var _rider_mi: MultiMeshInstance3D
+var _bike_buf := PackedFloat32Array()
+var _rider_buf := PackedFloat32Array()
+
+
+func _ready() -> void:
+	for i in MOST:
+		crashes.append(Crash.new())
+	_bike_mm = _pool(bike_mesh(false))
+	_rider_mm = _pool(rider_mesh())
+	_bike_mi = _show(_bike_mm)
+	_rider_mi = _show(_rider_mm)
+	_bike_buf.resize(MOST * 16)
+	_rider_buf.resize(MOST * 16)
+	set_process(false)  # asleep until a throw
+
+
+func _pool(mesh: Mesh) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	InstanceBuffers.prepare(mm)
+	mm.mesh = mesh
+	mm.instance_count = MOST
+	mm.visible_instance_count = 0
+	return mm
+
+
+func _show(mm: MultiMesh) -> MultiMeshInstance3D:
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = Models.material()
+	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	mi.visible = false
+	add_child(mi)
+	return mi
+
+
+## Any crash on (the rider still flying, lying or standing by).
+func busy() -> bool:
+	for c in crashes:
+		if c.on:
+			return true
+	return false
+
+
+## The player's car (going `car_v`) hit bike `shape` in `paint` at ground point `at`, facing `yaw`,
+## going `bike_v`; `closing` is the speed they met at (m/s). The rider is thrown away from the car's
+## centre `car_at`.
+func throw(shape: int, paint: Color, at: Vector3, yaw: float, bike_v: Vector3, car_v: Vector3, car_at: Vector3, closing: float) -> void:
+	var c := _free_crash()
+	c.on = true
+	c.shape = shape
+	c.paint = paint
+	c.t = 0.0
+	c.ground = at.y
+	c.b_ground = at.y
+	c.said = false
+	c.r_down = false
+	c.r_still = -1.0
+	var away := Vector3(at.x - car_at.x, 0.0, at.z - car_at.z)
+	away = away.normalized() if away.length() > 0.05 else Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var flat_car := Vector3(car_v.x, 0.0, car_v.z)
+	var up := minf(UP_BASE + closing * UP_PER, UP_MOST)
+	c.rp = at + Vector3(0.0, 1.1, 0.0)
+	c.rv = flat_car * CARRY_CAR + Vector3(bike_v.x, 0.0, bike_v.z) * CARRY_BIKE + away * (1.0 + closing * 0.08) + Vector3(0.0, up, 0.0)
+	var hv := Vector3(c.rv.x, 0.0, c.rv.z)
+	# He tumbles head over heels about the axis across his flight, faster the harder the hit.
+	c.r_axis = hv.cross(Vector3.UP).normalized() if hv.length() > 0.3 else Vector3.RIGHT
+	c.r_rate = -(5.0 + closing * 0.35)
+	c.r_basis = Basis(Vector3.UP, yaw)
+	c.face = atan2(-hv.x, -hv.z) if hv.length() > 0.3 else yaw
+	c.bp = at
+	c.bv = flat_car * 0.5 + Vector3(bike_v.x, 0.0, bike_v.z) * 0.4 + away * 1.5 + Vector3(0.0, minf(1.0 + closing * 0.05, 2.5), 0.0)
+	c.b_yaw = yaw
+	c.b_spin = (2.0 + closing * 0.15) * (1.0 if away.cross(Vector3(-sin(yaw), 0.0, -cos(yaw))).y > 0.0 else -1.0)
+	c.b_roll = 0.0
+	c.b_side = 1.0 if away.dot(Vector3(cos(yaw), 0.0, -sin(yaw))) > 0.0 else -1.0
+	c.b_up = 0.0
+	thrown += 1
+	set_process(true)
+
+
+func _free_crash() -> Crash:
+	var oldest: Crash = crashes[0]
+	for c in crashes:
+		if not c.on:
+			return c
+		if c.t > oldest.t:
+			oldest = c
+	return oldest
+
+
+func _process(dt: float) -> void:
+	step(dt)
+
+
+## One step of every crash (the checks call it with their own clock).
+func step(dt: float) -> void:
+	if dt <= 0.0:
+		return
+	var t0 := Time.get_ticks_usec()
+	var n := 0
+	for c in crashes:
+		if not c.on:
+			continue
+		c.t += dt
+		_rider_step(c, dt)
+		_bike_step(c, dt)
+		if c.t > LIFE or (c.t > SEEN_AFTER and c.r_still >= 0.0 and not _seen(c)):
+			c.on = false
+			continue
+		_put_bike(c, n)
+		_put_rider(c, n)
+		n += 1
+	_bike_mm.visible_instance_count = n
+	_rider_mm.visible_instance_count = n
+	_bike_mi.visible = n > 0
+	_rider_mi.visible = n > 0
+	if n == 0:
+		set_process(false)
+	if n > 0:
+		InstanceBuffers.send(_bike_mm.get_rid(), _bike_buf)
+		InstanceBuffers.send(_rider_mm.get_rid(), _rider_buf)
+		var box := AABB(crashes[0].bp, Vector3.ZERO)
+		for c in crashes:
+			if c.on:
+				box = box.expand(c.bp).expand(c.rp)
+		var grown := box.grow(3.0)
+		_bike_mm.custom_aabb = grown
+		_rider_mm.custom_aabb = grown
+	spent_usec += Time.get_ticks_usec() - t0
+
+
+## The road under (x, z) near height `near` (the deck it was on, not one overhead).
+func _ground(x: float, z: float, near: float) -> float:
+	if map != null and is_instance_valid(map) and map.has_method("drive_height"):
+		var y: float = map.drive_height(x, z, near)
+		if is_finite(y):
+			return y
+	return near
+
+
+## How far below his centre the turned flying rider reaches (his lowest box corner).
+static func low_reach(bas: Basis) -> float:
+	var most := 0.0
+	for b: Array in FLY_BOXES:
+		var c: Vector3 = bas * (b[0] as Vector3)
+		var h: Vector3 = (b[1] as Vector3) * 0.5
+		var reach := absf(bas.x.y) * h.x + absf(bas.y.y) * h.y + absf(bas.z.y) * h.z - c.y
+		most = maxf(most, reach)
+	return most
+
+
+func _seen(c: Crash) -> bool:
+	if cam == null or not is_instance_valid(cam):
+		return false
+	return cam.is_position_in_frustum(c.rp) or cam.is_position_in_frustum(c.bp)
+
+
+## The rider: the flight and its tumble, the bounce, the slide on his back, then lying, sitting, up.
+func _rider_step(c: Crash, dt: float) -> void:
+	if c.r_still >= 0.0:
+		c.r_still += dt
+		if not c.said and c.r_still >= LIE_T + SIT_T:
+			c.said = true
+			risen += 1
+			rider_up.emit(Vector3(c.rp.x, c.ground, c.rp.z), c.shape)
+		return
+	var from := c.rp
+	if not c.r_down:
+		c.rv.y -= FALL * dt
+		c.r_basis = Basis(c.r_axis, c.r_rate * dt) * c.r_basis
+	c.rp += c.rv * dt
+	_wall(from, c.rp, c, true)
+	c.ground = _ground(c.rp.x, c.rp.z, c.ground)
+	if map != null and is_instance_valid(map) and map.has_method("in_water") and map.in_water(c.rp.x, c.rp.z, c.ground + 0.1):
+		c.t = LIFE + 1.0  # into the river: gone (no swimming rider)
+		return
+	# Contact by his lowest point as turned (a helmet or a boot), not his centre.
+	var lie := low_reach(c.r_basis)
+	if c.rp.y <= c.ground + lie:
+		c.rp.y = c.ground + lie
+		if not c.r_down and c.rv.y < -3.0:
+			# The bounce: up a little, slower along, the tumble slows.
+			c.rv.y = -c.rv.y * BOUNCE
+			c.rv.x *= 0.6
+			c.rv.z *= 0.6
+			c.r_rate *= 0.5
+		else:
+			c.r_down = true
+			c.rv.y = 0.0
+	if c.r_down:
+		var hv := Vector2(c.rv.x, c.rv.z)
+		var sp := maxf(hv.length() - RIDER_SLIP * dt, 0.0)
+		hv = hv.normalized() * sp if sp > 0.0 else Vector2.ZERO
+		c.rv = Vector3(hv.x, 0.0, hv.y)
+		# Settling onto his back, head first along the slide.
+		var lying := Basis(Vector3.UP, c.face) * Basis(Vector3.RIGHT, PI * 0.5)
+		c.r_basis = c.r_basis.slerp(lying, minf(1.0, dt * 8.0)).orthonormalized()
+		if sp <= 0.0:
+			c.r_still = 0.0
+			c.r_basis = lying
+			c.rp.y = c.ground + low_reach(lying)
+
+
+## The bike: a short hop, the spin, onto its side, the slide.
+func _bike_step(c: Crash, dt: float) -> void:
+	var from := c.bp
+	if c.b_up > 0.0 or c.bv.y > 0.0:
+		c.bv.y -= FALL * dt
+		c.b_up = maxf(c.b_up + c.bv.y * dt, 0.0)
+		if c.b_up <= 0.0:
+			c.bv.y = 0.0
+	var hv := Vector2(c.bv.x, c.bv.z)
+	var sp := maxf(hv.length() - (BIKE_SLIP * dt if c.b_up <= 0.0 else 0.0), 0.0)
+	hv = hv.normalized() * sp if sp > 0.0 else Vector2.ZERO
+	c.bv.x = hv.x
+	c.bv.z = hv.y
+	c.bp += Vector3(c.bv.x, 0.0, c.bv.z) * dt
+	_wall(from, c.bp, c, false)
+	c.b_ground = _ground(c.bp.x, c.bp.z, c.b_ground)
+	c.bp.y = c.b_ground
+	c.b_yaw += c.b_spin * dt
+	c.b_spin = move_toward(c.b_spin, 0.0, 3.0 * dt)
+	c.b_roll = move_toward(c.b_roll, 1.42 * c.b_side, 4.5 * dt)
+
+
+## A wall between `from` and `to` (layer 1: the city's solids): back to `from`, the speed turned.
+func _wall(from: Vector3, to: Vector3, c: Crash, rider: bool) -> void:
+	var step := Vector3(to.x - from.x, 0.0, to.z - from.z)
+	if not rays or not is_inside_tree() or step.length_squared() < 1e-6:
+		return  # (a wreck at rest asks nothing)
+	# Swept with the leading edge (a half span ahead of the centre), at the bike's middle height.
+	var ahead := step.normalized() * (RIDER_REACH if rider else BIKE_REACH)
+	var lift := Vector3(0.0, 0.45 + c.b_up, 0.0) if not rider else Vector3.ZERO
+	var q := PhysicsRayQueryParameters3D.create(from + lift, to + lift + ahead, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return
+	var n: Vector3 = hit["normal"]
+	n.y = 0.0
+	if n.length() < 0.1:
+		return
+	n = n.normalized()
+	if rider:
+		c.rp = from
+		var h := Vector3(c.rv.x, 0.0, c.rv.z)
+		h = (h - 2.0 * h.dot(n) * n) * WALL_KEEP
+		c.rv = Vector3(h.x, minf(c.rv.y, 0.0), h.z)
+	else:
+		c.bp = from
+		var v := Vector3(c.bv.x, 0.0, c.bv.z)
+		v = (v - 2.0 * v.dot(n) * n) * WALL_KEEP
+		c.bv = Vector3(v.x, c.bv.y, v.z)
+
+
+func _put_bike(c: Crash, i: int) -> void:
+	var bas := Basis(Vector3.UP, c.b_yaw) * Basis(Vector3.BACK, c.b_roll)
+	# On its side its middle lies a half-width up: lift by the roll so it rests on the ground.
+	var at := Vector3(c.bp.x, c.b_ground + c.b_up + absf(sin(c.b_roll)) * 0.22, c.bp.z)
+	put(_bike_buf, i, bas, at, c.paint, c.shape)
+
+
+func _put_rider(c: Crash, i: int) -> void:
+	var pose := POSE_FLY
+	var bas := c.r_basis
+	var at := c.rp
+	if c.r_still >= LIE_T:
+		# Up from his back: sitting, then on his feet facing the car's way back (the fist).
+		bas = Basis(Vector3.UP, c.face + PI)
+		at = Vector3(c.rp.x, c.ground, c.rp.z)
+		pose = POSE_SIT
+		if c.r_still >= LIE_T + SIT_T:
+			pose = POSE_FIST if c.r_still < LIE_T + SIT_T + FIST_T else POSE_HIPS
+	put(_rider_buf, i, bas, at, c.paint if c.shape == SCIGACZ else SUIT[c.shape], pose)
+
+
+## One instance into `buf` at `i`: the basis's columns in the rows, its paint, its shape.
+static func put(buf: PackedFloat32Array, i: int, bas: Basis, at: Vector3, paint: Color, shape: int) -> void:
+	var b := i * 16
+	for r in 3:
+		buf[b + r * 4] = bas.x[r]
+		buf[b + r * 4 + 1] = bas.y[r]
+		buf[b + r * 4 + 2] = bas.z[r]
+	buf[b + 3] = at.x
+	buf[b + 7] = at.y
+	buf[b + 11] = at.z
+	buf[b + 12] = paint.r
+	buf[b + 13] = paint.g
+	buf[b + 14] = paint.b
+	buf[b + 15] = float(shape)
+
+
+# --- the meshes ------------------------------------------------------------------------------
+
+## The parts every bike shape is made of (one box each; a shape without the part leaves it out),
+## and their colour and code (PAINT: the bike's paint, the instance colour).
+const PARTS := {
+	"fw_a": ["tyre"], "fw_b": ["tyre"], "rw_a": ["tyre"], "rw_b": ["tyre"],
+	"front": ["paint"], "mid": ["paint"], "rear": ["paint"], "fender": ["paint"],
+	"seat": ["seat"], "fork": ["metal"], "bars": ["metal"], "riser": ["metal"],
+	"head": ["lamp"], "tail": ["tail"], "engine": ["engine"], "exhaust": ["chrome"],
+	"screen": ["glass"], "box": ["teal"], "box_lid": ["teal_dark"], "sissy": ["chrome"],
+	# The rider (the riding mesh only).
+	"thigh_l": ["legs"], "thigh_r": ["legs"], "shin_l": ["boots"], "shin_r": ["boots"],
+	"torso_paint": ["paint"], "torso_coat": ["coat"], "torso_teal": ["teal"], "torso_leather": ["leather"],
+	"arm_l": ["sleeve"], "arm_r": ["sleeve"], "face": ["skin"], "helmet": ["helmet"],
+	"visor": ["glass"], "beard": ["beard"],
+}
+const RIDER_PARTS := ["thigh_l", "thigh_r", "shin_l", "shin_r", "torso_paint", "torso_coat", "torso_teal",
+		"torso_leather", "arm_l", "arm_r", "face", "helmet", "visor", "beard"]
+const COLOURS := {
+	"tyre": [Models.TYRE, Models.FIXED], "paint": [Color.WHITE, Models.PAINT], "seat": [Color("#1d1e21"), Models.FIXED],
+	"metal": [Color("#3a3b3f"), Models.FIXED], "lamp": [Models.HEADLIGHT, Models.HEAD_LAMP],
+	"tail": [Models.TAIL, Models.TAIL_LAMP], "engine": [Color("#2f3034"), Models.FIXED],
+	"chrome": [Color("#c9ccd1"), Models.FIXED], "glass": [Models.GLASS, Models.FIXED],
+	"teal": [Color("#20b2a0"), Models.FIXED], "teal_dark": [Color("#137a6e"), Models.FIXED],
+	"legs": [Color("#2b3442"), Models.FIXED], "boots": [Color("#1a1a1c"), Models.FIXED],
+	"coat": [Color("#c9b48f"), Models.FIXED], "leather": [Color("#1f1f22"), Models.FIXED],
+	"sleeve": [Color("#2b2c2f"), Models.FIXED], "skin": [Color("#e2b48c"), Models.FIXED],
+	"helmet": [Color("#e9e9e6"), Models.FIXED], "beard": [Color("#8a7a66"), Models.FIXED],
+}
+
+## The four bikes, facing -z, the ground at y 0, [centre, size] per part. Two crossed boxes make a
+## wheel read round from the side at the driving zoom.
+static func _wheel(z: float, y: float, r: float, w: float) -> Array:
+	return [[Vector3(0, y, z), Vector3(w, r * 2.0, r * 1.4)], [Vector3(0, y, z), Vector3(w, r * 1.4, r * 2.0)]]
+
+
+static func shapes() -> Array:
+	# The skuter: a 50 cc step-through (leg shield, floorboard, the round rear), a rider in a camel
+	# coat and an open helmet, sitting up.
+	var fw := _wheel(-0.62, 0.22, 0.22, 0.11)
+	var rw := _wheel(0.62, 0.22, 0.22, 0.13)
+	var skuter := {
+		"fw_a": fw[0], "fw_b": fw[1], "rw_a": rw[0], "rw_b": rw[1],
+		"front": [Vector3(0, 0.66, -0.44), Vector3(0.42, 0.64, 0.1)], "mid": [Vector3(0, 0.33, -0.08), Vector3(0.34, 0.09, 0.66)],
+		"rear": [Vector3(0, 0.52, 0.44), Vector3(0.5, 0.4, 0.64)], "fender": [Vector3(0, 0.47, -0.62), Vector3(0.16, 0.07, 0.4)],
+		"seat": [Vector3(0, 0.77, 0.32), Vector3(0.3, 0.09, 0.64)], "fork": [Vector3(0, 0.56, -0.58), Vector3(0.06, 0.62, 0.06)],
+		"bars": [Vector3(0, 1.02, -0.5), Vector3(0.64, 0.05, 0.07)], "riser": [Vector3(0, 1.0, -0.53), Vector3(0.2, 0.12, 0.12)],
+		"head": [Vector3(0, 1.0, -0.6), Vector3(0.14, 0.12, 0.04)], "tail": [Vector3(0, 0.62, 0.77), Vector3(0.18, 0.07, 0.03)],
+		"engine": [Vector3(0.13, 0.28, 0.52), Vector3(0.12, 0.15, 0.36)], "exhaust": [Vector3(-0.17, 0.2, 0.55), Vector3(0.07, 0.07, 0.4)],
+		"thigh_l": [Vector3(-0.12, 0.88, 0.08), Vector3(0.14, 0.14, 0.44)], "thigh_r": [Vector3(0.12, 0.88, 0.08), Vector3(0.14, 0.14, 0.44)],
+		"shin_l": [Vector3(-0.12, 0.6, -0.16), Vector3(0.13, 0.5, 0.14)], "shin_r": [Vector3(0.12, 0.6, -0.16), Vector3(0.13, 0.5, 0.14)],
+		"torso_coat": [Vector3(0, 1.18, 0.24), Vector3(0.42, 0.58, 0.28)],
+		"arm_l": [Vector3(-0.25, 1.14, -0.12), Vector3(0.1, 0.12, 0.62)], "arm_r": [Vector3(0.25, 1.14, -0.12), Vector3(0.1, 0.12, 0.62)],
+		"face": [Vector3(0, 1.6, 0.2), Vector3(0.22, 0.24, 0.22)], "helmet": [Vector3(0, 1.68, 0.22), Vector3(0.28, 0.16, 0.3)],
+	}
+	# The dostawa: the same moped as a delivery rider's, the big teal food box on the rack, its rider
+	# in the box's teal, leaning in a hurry.
+	var dostawa := skuter.duplicate()
+	dostawa.erase("torso_coat")
+	dostawa["torso_teal"] = [Vector3(0, 1.17, 0.16), Vector3(0.42, 0.56, 0.28)]
+	dostawa["face"] = [Vector3(0, 1.58, 0.08), Vector3(0.22, 0.24, 0.22)]
+	dostawa["helmet"] = [Vector3(0, 1.66, 0.1), Vector3(0.28, 0.16, 0.3)]
+	dostawa["box"] = [Vector3(0, 1.06, 0.66), Vector3(0.5, 0.48, 0.46)]
+	dostawa["box_lid"] = [Vector3(0, 1.32, 0.66), Vector3(0.52, 0.04, 0.48)]
+	dostawa["seat"] = [Vector3(0, 0.77, 0.24), Vector3(0.3, 0.09, 0.5)]
+	# The ścigacz: a sport bike (nose fairing, fat tank, a high tail), the rider tucked in over the
+	# tank in a suit of the bike's paint, a full-face helmet with a dark visor, a little screen.
+	var sfw := _wheel(-0.7, 0.3, 0.3, 0.12)
+	var srw := _wheel(0.7, 0.3, 0.3, 0.19)
+	var scigacz := {
+		"fw_a": sfw[0], "fw_b": sfw[1], "rw_a": srw[0], "rw_b": srw[1],
+		"front": [Vector3(0, 0.8, -0.64), Vector3(0.42, 0.42, 0.4)], "mid": [Vector3(0, 0.74, -0.16), Vector3(0.46, 0.46, 0.62)],
+		"rear": [Vector3(0, 0.9, 0.52), Vector3(0.26, 0.18, 0.62)], "fender": [Vector3(0, 0.62, -0.72), Vector3(0.15, 0.05, 0.3)],
+		"seat": [Vector3(0, 0.93, 0.22), Vector3(0.28, 0.07, 0.34)], "fork": [Vector3(0, 0.58, -0.7), Vector3(0.07, 0.5, 0.07)],
+		"bars": [Vector3(0, 0.94, -0.46), Vector3(0.52, 0.05, 0.06)],
+		"head": [Vector3(0, 0.82, -0.85), Vector3(0.28, 0.08, 0.03)], "tail": [Vector3(0, 0.93, 0.83), Vector3(0.16, 0.05, 0.03)],
+		"engine": [Vector3(0, 0.42, 0.0), Vector3(0.32, 0.3, 0.5)], "exhaust": [Vector3(0.14, 0.62, 0.62), Vector3(0.1, 0.1, 0.36)],
+		"screen": [Vector3(0, 1.08, -0.64), Vector3(0.3, 0.2, 0.04)],
+		"thigh_l": [Vector3(-0.15, 0.98, 0.08), Vector3(0.14, 0.15, 0.42)], "thigh_r": [Vector3(0.15, 0.98, 0.08), Vector3(0.14, 0.15, 0.42)],
+		"shin_l": [Vector3(-0.17, 0.72, 0.28), Vector3(0.12, 0.44, 0.13)], "shin_r": [Vector3(0.17, 0.72, 0.28), Vector3(0.12, 0.44, 0.13)],
+		"torso_paint": [Vector3(0, 1.18, -0.06), Vector3(0.4, 0.3, 0.56)],
+		"arm_l": [Vector3(-0.22, 1.03, -0.34), Vector3(0.1, 0.1, 0.36)], "arm_r": [Vector3(0.22, 1.03, -0.34), Vector3(0.1, 0.1, 0.36)],
+		"helmet": [Vector3(0, 1.37, -0.32), Vector3(0.3, 0.3, 0.32)], "visor": [Vector3(0, 1.37, -0.485), Vector3(0.24, 0.1, 0.02)],
+	}
+	# The chopper: a long low cruiser (raked fork, a teardrop tank, ape-hanger bars, chrome V-twin and
+	# pipes, a sissy bar), its rider laid back in black leather, feet forward, a half helmet and a
+	# grey beard.
+	var cfw := _wheel(-1.0, 0.3, 0.3, 0.1)
+	var crw := _wheel(0.72, 0.3, 0.3, 0.22)
+	var chopper := {
+		"fw_a": cfw[0], "fw_b": cfw[1], "rw_a": crw[0], "rw_b": crw[1],
+		"mid": [Vector3(0, 0.86, -0.32), Vector3(0.32, 0.22, 0.56)], "rear": [Vector3(0, 0.66, 0.72), Vector3(0.32, 0.08, 0.62)],
+		"fender": [Vector3(0, 0.64, -1.0), Vector3(0.14, 0.05, 0.42)],
+		"seat": [Vector3(0, 0.7, 0.16), Vector3(0.38, 0.1, 0.52)], "fork": [Vector3(0, 0.78, -0.84), Vector3(0.08, 0.96, 0.08)],
+		"bars": [Vector3(0, 1.34, -0.58), Vector3(0.82, 0.05, 0.06)], "riser": [Vector3(0, 1.16, -0.62), Vector3(0.06, 0.36, 0.06)],
+		"head": [Vector3(0, 0.98, -0.86), Vector3(0.22, 0.2, 0.06)], "tail": [Vector3(0, 0.74, 1.03), Vector3(0.12, 0.05, 0.03)],
+		"engine": [Vector3(0, 0.5, -0.16), Vector3(0.3, 0.36, 0.42)], "exhaust": [Vector3(0.24, 0.36, 0.36), Vector3(0.08, 0.08, 1.04)],
+		"sissy": [Vector3(0, 1.02, 0.48), Vector3(0.3, 0.5, 0.04)],
+		"thigh_l": [Vector3(-0.14, 0.8, -0.1), Vector3(0.14, 0.14, 0.44)], "thigh_r": [Vector3(0.14, 0.8, -0.1), Vector3(0.14, 0.14, 0.44)],
+		"shin_l": [Vector3(-0.17, 0.6, -0.38), Vector3(0.12, 0.42, 0.13)], "shin_r": [Vector3(0.17, 0.6, -0.38), Vector3(0.12, 0.42, 0.13)],
+		"torso_leather": [Vector3(0, 1.1, 0.2), Vector3(0.46, 0.58, 0.3)],
+		"arm_l": [Vector3(-0.3, 1.26, -0.2), Vector3(0.1, 0.1, 0.66)], "arm_r": [Vector3(0.3, 1.26, -0.2), Vector3(0.1, 0.1, 0.66)],
+		"face": [Vector3(0, 1.52, 0.2), Vector3(0.22, 0.24, 0.22)], "helmet": [Vector3(0, 1.62, 0.21), Vector3(0.26, 0.09, 0.28)],
+		"beard": [Vector3(0, 1.43, 0.08), Vector3(0.18, 0.12, 0.04)],
+	}
+	return [skuter, dostawa, scigacz, chopper]
+
+
+## The bikes as traffic draws them (`rider` true: with their riders) or as a crash's bike alone
+## (with its underside: it lies on its side). One models.gd family, the shapes in TRAFFIC's order.
+static func bike_mesh(rider := true) -> ArrayMesh:
+	var out: Array = []
+	for sh: Dictionary in shapes():
+		var s := Models.Shape.new()
+		for name: String in PARTS:
+			var f: Array = COLOURS[PARTS[name][0]]
+			var fin := Models.fin(f[0], f[1])
+			if sh.has(name) and (rider or not RIDER_PARTS.has(name)):
+				s.box(sh[name][0], sh[name][1], fin, not rider)
+			else:
+				s.box(Vector3(0, 0.5, 0), Vector3.ZERO, fin, not rider)
+		out.append(s)
+	return Models.family(out)
+
+
+## A thrown rider (his clothes the instance colour): spread out flying (his centre at the origin;
+## lying on his back it is the same shape turned), sitting up on the ground rubbing his helmet,
+## standing with a raised fist, standing hands on hips (both from the ground at y 0), facing -z.
+static func rider_mesh() -> ArrayMesh:
+	var clothes := [Color.WHITE, Models.PAINT]
+	var parts := [COLOURS["legs"], COLOURS["legs"], COLOURS["boots"], COLOURS["boots"], clothes, COLOURS["sleeve"],
+			COLOURS["sleeve"], COLOURS["skin"], COLOURS["helmet"]]
+	var fly := [[Vector3(-0.2, -0.52, 0), Vector3(0.15, 0.82, 0.16)], [Vector3(0.2, -0.52, 0), Vector3(0.15, 0.82, 0.16)],
+			[Vector3(-0.26, -0.98, -0.04), Vector3(0.13, 0.12, 0.24)], [Vector3(0.26, -0.98, -0.04), Vector3(0.13, 0.12, 0.24)],
+			[Vector3(0, 0.05, 0), Vector3(0.42, 0.58, 0.26)], [Vector3(-0.46, 0.26, 0), Vector3(0.52, 0.11, 0.12)],
+			[Vector3(0.46, 0.26, 0), Vector3(0.52, 0.11, 0.12)], [Vector3(0, 0.48, 0), Vector3(0.22, 0.22, 0.22)],
+			[Vector3(0, 0.55, 0.01), Vector3(0.28, 0.2, 0.3)]]
+	var sit := [[Vector3(-0.12, 0.09, -0.3), Vector3(0.14, 0.14, 0.52)], [Vector3(0.12, 0.09, -0.3), Vector3(0.14, 0.14, 0.52)],
+			[Vector3(-0.12, 0.12, -0.6), Vector3(0.12, 0.18, 0.12)], [Vector3(0.12, 0.12, -0.6), Vector3(0.12, 0.18, 0.12)],
+			[Vector3(0, 0.44, 0.04), Vector3(0.42, 0.56, 0.26)], [Vector3(-0.28, 0.26, 0.22), Vector3(0.1, 0.46, 0.1)],
+			[Vector3(0.18, 0.86, -0.08), Vector3(0.1, 0.1, 0.34)], [Vector3(0, 0.88, 0.03), Vector3(0.22, 0.22, 0.22)],
+			[Vector3(0, 0.95, 0.04), Vector3(0.28, 0.2, 0.3)]]
+	var legs := [[Vector3(-0.11, 0.47, 0), Vector3(0.15, 0.86, 0.17)], [Vector3(0.11, 0.47, 0), Vector3(0.15, 0.86, 0.17)],
+			[Vector3(-0.11, 0.06, -0.04), Vector3(0.13, 0.12, 0.24)], [Vector3(0.11, 0.06, -0.04), Vector3(0.13, 0.12, 0.24)],
+			[Vector3(0, 1.18, 0), Vector3(0.44, 0.58, 0.27)]]
+	var fist := legs + [[Vector3(-0.29, 1.12, 0), Vector3(0.11, 0.56, 0.13)], [Vector3(0.3, 1.7, -0.02), Vector3(0.12, 0.62, 0.13)],
+			[Vector3(0, 1.6, 0), Vector3(0.22, 0.22, 0.22)], [Vector3(0, 1.68, 0.01), Vector3(0.28, 0.2, 0.3)]]
+	var hips := legs + [[Vector3(-0.31, 1.12, 0.02), Vector3(0.12, 0.32, 0.13)], [Vector3(0.31, 1.12, 0.02), Vector3(0.12, 0.32, 0.13)],
+			[Vector3(0, 1.6, 0), Vector3(0.22, 0.22, 0.22)], [Vector3(0, 1.68, 0.01), Vector3(0.28, 0.2, 0.3)]]
+	var out: Array = []
+	for pose: Array in [fly, sit, fist, hips]:
+		var s := Models.Shape.new()
+		for k in parts.size():
+			s.box(pose[k][0], pose[k][1], Models.fin(parts[k][0], parts[k][1]), true)
+		out.append(s)
+	return Models.family(out)

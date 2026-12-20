@@ -29,6 +29,7 @@ barriergates         quick
 barrierlook          quick
 barrierpaths         smoke
 beach                local     slow
+bikeriders           quick
 blockeaves           quick
 boatrace             quick
 boot                 quick
