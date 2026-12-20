@@ -38,6 +38,8 @@ var _split := ""
 var _split_at := -99.0
 var _outpaced := ""
 var _outpaced_at := -99.0
+## Incoming item cue, dated in the current race so pauses and race changes are handled by the HUD.
+var _warning: Dictionary = {}
 var _plan: PackedVector2Array = PackedVector2Array()
 ## A clean frame for a reel (shot_chair3d.gd `--clean`): no standing card, plan, inbox, pause, speed or
 ## pads; the banners, the status note, the captions, the countdown and the cards stay.
@@ -98,10 +100,17 @@ func event(e: Dictionary) -> void:
 				_outpaced_at = t
 	if int(e.get("slot", -1)) != 0:
 		return
-	if str(e["type"]) == "lap" and float(e.get("time", 0.0)) > 0.0:
+	var type := str(e["type"])
+	if type == "lap" and float(e.get("time", 0.0)) > 0.0:
 		_split = _lap_split(int(e["lap"]), float(e["time"]))
 		_split_at = t
-	match str(e["type"]):
+	if type == "warning":
+		_warn_item(e)
+		return
+	if type in ["pay", "lap", "stage1", "stage2", "pickup"] and view != null and view.race != null:
+		if _warning_active(view.race) or view.race.player().lock_alert > 0.0:
+			return
+	match type:
 		"pay":
 			var chain := int(e.get("chain", 1))
 			var award: String = Words.named("awards", str(e["key"]))
@@ -113,6 +122,8 @@ func event(e: Dictionary) -> void:
 		"pickup":
 			_say(Words.w("new_document"))
 		"spin":
+			_say(Words.w("spinout"))
+		"circle":
 			_say(Words.w("full_circle"))
 		"split":  # the Appeal's sector lines (floor.gd `_split`)
 			_say(str(e.get("text", "")))
@@ -123,6 +134,57 @@ func event(e: Dictionary) -> void:
 		"boost":
 			if str(e.get("cause", "")) in ["nitro", "double"]:
 				_nitro_spent = {"at": _now(), "double": str(e["cause"]) == "double"}
+
+
+## Side of the sender for HR, or of the nearest matching document already seen by this rider.
+func _warn_item(e: Dictionary) -> void:
+	var race: RefCounted = view.race
+	var me: Race.Rider = race.player()
+	var item := int(e["item"])
+	var source := int(e["source"])
+	var side := 0.0
+	if item == 4:
+		if _warning_active(race) and int(_warning["item"]) != 4:
+			return
+		if me.filer >= 0 and me.filer < race.riders.size():
+			var filer: Race.Rider = race.riders[me.filer]
+			if filer.id == source:
+				side = filer.x - me.x
+	else:
+		var nearest := 11.0
+		for p: Race.Hazard in race.hazards:
+			if p.owner != source or p.mail != (item == 1) or (p.seen & (1 << me.id)) == 0:
+				continue
+			var distance: float = race.track.diff(p.s, me.s)
+			var dx := p.x - me.x
+			if distance > 0.0 and distance < nearest and absf(dx) < 2.1:
+				nearest = distance
+				side = dx
+	var direction := "left" if side < -.18 else ("right" if side > .18 else ("behind" if item == 4 else "ahead"))
+	var symbol: String = {"left": "←", "right": "→", "behind": "↓", "ahead": "↑"}[direction]
+	var name := Words.w("warning_hr") if item == 4 else Words.list("items")[item]
+	var icon := "▣" if item == 4 else ("✉" if item == 1 else "▲")
+	_warning = {"race": race.get_instance_id(), "until": int(e["tick"]) * Race.TICK + .55, "item": item,
+			"text": "%s · %s" % [name, Words.w("warning_" + direction)], "symbol": icon + " " + symbol}
+	if not draw.is_connected(_draw_warning_icon):
+		draw.connect(_draw_warning_icon)
+	_msg_t = 0.0
+
+
+func _warning_active(race: RefCounted) -> bool:
+	return int(_warning.get("race", 0)) == race.get_instance_id() and race.time < float(_warning["until"])
+
+
+## Draw over the race view, independently of the layout of the status and subtitle strips.
+func _draw_warning_icon() -> void:
+	if view.race == null or view.phase != view.Phase.RACE or not _warning_active(view.race) or view.race.player().finish > 0.0:
+		return
+	var scale_factor := maxf(1.0, _k)
+	var center := size * Vector2(.5, .39)
+	var badge := Rect2(center - Vector2(35.0, 17.0) * scale_factor, Vector2(70.0, 34.0) * scale_factor)
+	draw_rect(badge, INK)
+	draw_string(_bold, badge.position + Vector2(0.0, 26.0) * scale_factor, _warning["symbol"],
+			HORIZONTAL_ALIGNMENT_CENTER, badge.size.x, roundi(28.0 * scale_factor), GOLD)
 
 
 func _now() -> float:
@@ -196,6 +258,8 @@ func _first_name(id: int) -> String:
 ## (out of office, fired, rehired, the lock), the lap split, the tray trade, the route bonus (bypass,
 ## slide deck), the promotion, and who just took the player's spot.
 func status_note(race: RefCounted, me: RefCounted) -> String:
+	if _warning_active(race):
+		return str(_warning["text"])
 	if me.defense > 0.0:
 		return Words.w("note_out_of_office")
 	if me.filed > 0.0:
@@ -208,9 +272,11 @@ func status_note(race: RefCounted, me: RefCounted) -> String:
 		return Words.w("note_lock_alert")
 	if me.lock > 0.0:
 		var who := ""
-		for r: RefCounted in race.riders:
-			if r.slot == me.target:
-				who = str(Words.employee(r.id)["name"])
+		var slot: int = me.file_seat
+		if slot >= 0 and slot < race.riders.size():
+			var target: Race.Rider = race.riders[slot]
+			if target.id == me.target and target.id >= 0:
+				who = str(Words.employee(target.id)["name"])
 		return Words.w("note_hr_file") % (who if who != "" else Words.w("note_pending"))
 	if _split != "" and race.time - _split_at < 2.0:
 		return _split

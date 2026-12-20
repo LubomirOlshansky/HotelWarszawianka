@@ -13,6 +13,10 @@ extends Node3D
 const Track := preload("res://scripts/chair3d/track.gd")
 const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
 const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
+const Race := preload("res://scripts/chair3d/race.gd")
+
+## Each batch contributes one opaque surface. The tray batches share the same fixed locations.
+const HAZARD_CAPACITY := 32
 
 ## Reference look: background, fog, light colours and intensities (three.js units).
 const BACKGROUND := Color("#ffdcae")
@@ -66,6 +70,11 @@ var _target := Vector3.ZERO
 var _mode := ""
 var _ghost_rider: Node3D
 var _ghost_rig: RefCounted
+var _documents: MultiMesh
+var _empty_trays: MultiMesh
+var _mail: MultiMesh
+var _puddles: MultiMesh
+var _tray_poses: Array[Transform3D] = []
 ## The ghost's one flat material (stage.js `model(r, ghost)`: 0x7affed at 23.5 %, no depth write).
 const GHOST := Color(0.478, 1.0, 0.929, 0.235)
 
@@ -140,6 +149,144 @@ func build(race: RefCounted) -> void:
 	camera.fov = FOV
 	add_child(camera)
 	camera.current = true
+	if not race.trial:
+		_build_documents(race)
+
+
+## One vertex-coloured mesh per silhouette, with no transparent surfaces or shadow passes.
+func _build_documents(race: RefCounted) -> void:
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
+	material.roughness = .72
+	var mint := Color("#7de5c6")
+	var paper := Color("#fffdf5")
+	var red := Color("#9d3026")
+	var tray := SurfaceTool.new()
+	tray.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in [-1.0, 1.0]:
+		_box(tray, Vector3(.12, .052, .49), Vector3(side * .39, .08, 0.0), mint)
+	_box(tray, Vector3(.9, .045, .095), Vector3(0.0, .08, .23), mint)
+	_box(tray, Vector3(.59, .028, .37), Vector3(0.0, .106, .0), Color("#c9f4e4"))
+	var corner := PrismMesh.new()
+	corner.size = Vector3(.17, .13, .015)
+	_mesh_part(tray, corner, Transform3D(Basis(Vector3.RIGHT, PI / 2.0).rotated(Vector3.UP, -.25),
+			Vector3(.20, .129, -.125)), paper)
+	_documents = _document_batch("DocumentTrays", tray.commit(), material, race.trays.size())
+	var empty := SurfaceTool.new()
+	empty.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_box(empty, Vector3(.9, .018, .52), Vector3(0.0, .021, 0.0), Color("#467f77"))
+	_box(empty, Vector3(.76, .007, .38), Vector3(0.0, .032, 0.0), Color("#284e4a"))
+	_empty_trays = _document_batch("EmptyTrays", empty.commit(), material, race.trays.size())
+	for p: Race.Tray in race.trays:
+		_tray_poses.append(_document_pose(p.s, p.x, 0.0))
+	var mail := SurfaceTool.new()
+	mail.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_box(mail, Vector3(.85, .055, .5), Vector3.ZERO, paper)
+	for side in [-1.0, 1.0]:
+		_box(mail, Vector3(.385, .012, .038), Vector3(side * .155, .03, -.019), red, side * .57)
+	var wet := SurfaceTool.new()
+	wet.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var water := CylinderMesh.new()
+	water.top_radius = 1.0
+	water.bottom_radius = 1.0
+	water.height = .012
+	water.radial_segments = 20
+	water.rings = 0
+	_mesh_part(wet, water, Transform3D(Basis.from_scale(Vector3(1.15, 1.0, .9)), Vector3(0.0, .025, 0.0)),
+			Color("#678e9e"))
+	var sign_mesh := PrismMesh.new()
+	sign_mesh.size = Vector3(.56, .53, .16)
+	_mesh_part(wet, sign_mesh, Transform3D(Basis.IDENTITY, Vector3(0.0, .285, 0.0)), Color("#ffd05b"))
+	_box(wet, Vector3(.055, .14, .014), Vector3(0.0, .335, .087), Color("#3c3426"))
+	_box(wet, Vector3(.055, .045, .014), Vector3(0.0, .22, .087), Color("#3c3426"))
+	var mail_count := 0
+	var wet_count := 0
+	for p: Race.Hazard in race.hazards:
+		mail_count += int(p.mail)
+		wet_count += int(not p.mail)
+	_mail = _document_batch("ReplyAll", mail.commit(), material, maxi(HAZARD_CAPACITY, mail_count))
+	_puddles = _document_batch("WetFloor", wet.commit(), material, maxi(HAZARD_CAPACITY, wet_count))
+	_draw_documents(race)
+
+
+## Bake each coloured piece into the batch's single surface.
+static func _box(surface: SurfaceTool, size: Vector3, center: Vector3, color: Color, yaw := 0.0) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	_mesh_part(surface, mesh, Transform3D(Basis(Vector3.UP, yaw), center), color)
+
+
+static func _mesh_part(surface: SurfaceTool, mesh: PrimitiveMesh, pose: Transform3D, color: Color) -> void:
+	var arrays := mesh.get_mesh_arrays()
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var normal_basis := pose.basis.inverse().transposed()
+	for i: int in arrays[Mesh.ARRAY_INDEX]:
+		surface.set_color(color)
+		surface.set_normal((normal_basis * normals[i]).normalized())
+		surface.add_vertex(pose * vertices[i])
+
+
+func _document_batch(label: String, mesh: ArrayMesh, material: Material, capacity: int) -> MultiMesh:
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = mesh
+	batch.instance_count = capacity
+	batch.visible_instance_count = 0
+	var node := MultiMeshInstance3D.new()
+	node.name = label
+	node.multimesh = batch
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(node)
+	return batch
+
+
+func _document_pose(s: float, x: float, height: float) -> Transform3D:
+	var a: PackedFloat64Array = track.at(s, x)
+	return Transform3D(Basis(Vector3.UP, a[4]), Vector3(a[0], height, a[1]))
+
+
+## Compact active instances into the front of each pool. A crowded fixture can grow a batch in place.
+func _draw_documents(race: RefCounted) -> void:
+	if _documents == null:
+		return
+	var active := 0
+	var empty := 0
+	for i in _tray_poses.size():
+		if race.trays[i].active:
+			_documents.set_instance_transform(active, _tray_poses[i])
+			active += 1
+		else:
+			_empty_trays.set_instance_transform(empty, _tray_poses[i])
+			empty += 1
+	_documents.visible_instance_count = active
+	_empty_trays.visible_instance_count = empty
+	var mail_count := 0
+	var wet_count := 0
+	for p: Race.Hazard in race.hazards:
+		if p.life > 0.0:
+			mail_count += int(p.mail)
+			wet_count += int(not p.mail)
+	if mail_count > _mail.instance_count:
+		_mail.instance_count = maxi(mail_count, 2 * _mail.instance_count)
+	if wet_count > _puddles.instance_count:
+		_puddles.instance_count = maxi(wet_count, 2 * _puddles.instance_count)
+	var mail_index := 0
+	var wet_index := 0
+	for p: Race.Hazard in race.hazards:
+		if p.life <= 0.0:
+			continue
+		if p.mail:
+			_mail.set_instance_transform(mail_index, _document_pose(p.s, p.x, .24))
+			mail_index += 1
+		else:
+			_puddles.set_instance_transform(wet_index, _document_pose(p.s, p.x, 0.0))
+			wet_index += 1
+	_mail.visible_instance_count = mail_index
+	_puddles.visible_instance_count = wet_index
 
 
 ## The Time Trial's ghost (ghost.gd): the run's rider in one flat see-through mint, without a shadow, built once on the
@@ -295,6 +442,7 @@ func draw(race: RefCounted, alpha: float, dt: float, state := "race") -> void:
 		var k: RefCounted = race.riders[i]
 		_rigs[i].update(k, _time, dt, absf(track.diff(k.s, me0.s)))
 	_draw_world(race)
+	_draw_documents(race)
 	_draw_props(race)
 	var me: RefCounted = race.riders[0]
 	_obstruction(race, dt)

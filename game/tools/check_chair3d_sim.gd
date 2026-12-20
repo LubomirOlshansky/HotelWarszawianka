@@ -44,6 +44,7 @@ func _init() -> void:
 	for c: Dictionary in cases:
 		_run_case(c)
 	_spec_probes()
+	_documents_probe()
 	if _fail.is_empty():
 		print("chair3d sim: OK")
 		quit(0)
@@ -262,3 +263,54 @@ func _probe_race(setup: Dictionary, s: float, x: float, v: float) -> RefCounted:
 	me.cp = 1
 	me.nitro = 2.0
 	return race
+
+
+## Check the live document transitions consumed by the stage and incident tape.
+func _documents_probe() -> void:
+	var race := Race.new()
+	var me: Race.Rider = race.player()
+	var tray: Race.Tray = race.trays[0]
+	var cmds: Array[Race.Cmd] = []
+	for r: Race.Rider in race.riders:
+		cmds.append(Race.Cmd.new())
+	me.s = tray.s
+	me.x = tray.x
+	var item := tray.item
+	race.step(Race.TICK, null, cmds)
+	if tray.active or me.item != item or not is_equal_approx(tray.respawn, 1.25):
+		_fail.append("Cup tray did not disappear for 1.25 seconds on pickup")
+	me.s = 0.0
+	for tick in 149:
+		race.step(Race.TICK, null, cmds)
+	if tray.active:
+		_fail.append("Cup tray respawned before its 1.25 second timer")
+	race.step(Race.TICK, null, cmds)
+	# Accumulating the timer can leave a sub-tick positive remainder after 150 subtractions.
+	if not tray.active and tray.respawn < 1e-9:
+		race.step(Race.TICK, null, cmds)
+	if not tray.active:
+		_fail.append("Cup tray missed its 1.25 second respawn")
+	for i in range(1, race.riders.size()):
+		race.riders[i].s = 60.0 + i * 3.0
+	var mail := Race.Hazard.new()
+	mail.s = .02
+	mail.x = 1.6
+	mail.life = 2.0 * Race.TICK
+	mail.owner = me.id
+	var wet := Race.Hazard.new()
+	wet.mail = false
+	wet.s = 200.0
+	wet.x = 0.0
+	wet.life = .1
+	wet.owner = -1
+	race.hazards.assign([mail, wet])
+	me.s = wet.s
+	me.x = wet.x
+	me.y = .5
+	race.step(Race.TICK, null, cmds)
+	if race.hazards.size() != 2 or not is_equal_approx(mail.s, race.L + .02 - 7.0 * Race.TICK) or me.wet > 0.0:
+		_fail.append("Reply All failed to wrap or Wet Floor hit a rider above 0.4 metres")
+	me.y = 0.0
+	race.step(Race.TICK, null, cmds)
+	if race.hazards.size() != 1 or race.hazards[0] != wet or me.wet <= 0.0:
+		_fail.append("Reply All failed to expire or Wet Floor missed a rider at floor level")

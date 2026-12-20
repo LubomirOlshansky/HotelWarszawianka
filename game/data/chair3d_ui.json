@@ -16,6 +16,30 @@
    "Pełne kółko",
    "Full Circle"
   ],
+  "spinout": [
+   "Poślizg",
+   "Spinout"
+  ],
+  "warning_hr": [
+   "Wniosek do kadr",
+   "HR lock"
+  ],
+  "warning_left": [
+   "z lewej",
+   "left"
+  ],
+  "warning_right": [
+   "z prawej",
+   "right"
+  ],
+  "warning_ahead": [
+   "z przodu",
+   "ahead"
+  ],
+  "warning_behind": [
+   "z tyłu",
+   "behind"
+  ],
   "e_use": [
    "E · UŻYJ",
    "E · USE"

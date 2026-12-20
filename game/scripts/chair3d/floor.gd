@@ -145,6 +145,9 @@ var tape: RefCounted
 var _replay_race: RefCounted
 var replay_t := 0.0
 var _replay_i := -1
+var _replay_event_i := 0
+## The already tapped part of the live event buffer, which is still delivered once after advance.
+var _tapped_events := 0
 var _last_s := 0.0
 var _ghost_r: RefCounted
 ## Frame times (ms) and draw calls of the race's frames, for the result's `frames` (the bench line).
@@ -632,6 +635,7 @@ func _menu_step(dt: float) -> void:
 
 
 func _advance(dt: float) -> void:
+	_tapped_events = 0
 	clock.advance(dt)
 	if _test_over:
 		# The test drive's time ran out inside a tick: end it here, after the clock has returned, since
@@ -640,11 +644,10 @@ func _advance(dt: float) -> void:
 		_end_test()
 		return
 	for e: Dictionary in race.events:
-		hud.event(e)
+		if e["type"] != "warning":
+			hud.event(e)
 		sound_fx.event(e, race)
 		_event(e)
-		if tape != null:
-			tape.note(e, race)
 	race.events.clear()
 
 
@@ -657,6 +660,13 @@ func _tick() -> void:
 	if mode == "test" and race.time >= float(Garage.data().get("test_s", 18.0)) and phase == Phase.RACE:
 		_test_over = true
 		return
+	for i in range(_tapped_events, race.events.size()):
+		var e: Dictionary = race.events[i]
+		if e["type"] == "warning":
+			hud.event(e)
+		if tape != null:
+			tape.note(e, race)
+	_tapped_events = race.events.size()
 	if tape != null:
 		tape.capture(race)
 	if _recorder != null and me.finish <= 0.0:
@@ -685,6 +695,9 @@ func _replay_start() -> void:
 	_replay_race = Race.new({"id": rider_id, "chair": chair, "kit": kit, "seed": seed, "duel": duel})
 	replay_t = tape.clip().x
 	_replay_i = -1
+	_replay_event_i = 0
+	while _replay_event_i < tape.events.size() and float(tape.events[_replay_event_i][0]) < replay_t:
+		_replay_event_i += 1
 	sound_fx.reset()
 	_release()
 	phase = Phase.REPLAY
@@ -701,12 +714,14 @@ func _replay_step(dt: float) -> void:
 	if i != _replay_i:
 		tape.apply(i, _replay_race)
 		stage.remember(_replay_race)
-		tape.apply(i + 1, _replay_race)
-		for e: Array in tape.events:
-			var t: float = e[0]
-			if t > float(tape.frames[maxi(0, _replay_i)][0]) and t <= float(tape.frames[i][0]) and _replay_i >= 0:
-				sound_fx.event(e[1], _replay_race)
+		tape.apply(i + 1, _replay_race, true)
 		_replay_i = i
+	while _replay_event_i < tape.events.size():
+		var e: Array = tape.events[_replay_event_i]
+		if float(e[0]) > replay_t:
+			break
+		sound_fx.event(e[1], _replay_race)
+		_replay_event_i += 1
 	var t0: float = tape.frames[i][0]
 	var t1: float = tape.frames[mini(i + 1, tape.frames.size() - 1)][0]
 	var alpha := clampf((replay_t - t0) / maxf(1e-4, t1 - t0), 0.0, 1.0)
@@ -719,6 +734,7 @@ func _replay_end() -> void:
 	_replay_race = null
 	sound_fx.reset()
 	stage.remember(race)
+	stage.draw(race, 1.0, 0.0)
 	_release()
 
 

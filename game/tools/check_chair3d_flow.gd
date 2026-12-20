@@ -36,6 +36,10 @@ const Access := preload("res://scripts/access.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Race := preload("res://scripts/chair3d/race.gd")
 const Hud := preload("res://scripts/chair3d/hud.gd")
+const Race := preload("res://scripts/chair3d/race.gd")
+const Clock := preload("res://scripts/chair3d/clock.gd")
+const Replay := preload("res://scripts/chair3d/replay.gd")
+const Words := preload("res://scripts/chair3d/words.gd")
 ## The visits, one after another: the cup, then the solo modes.
 const VISITS := ["cup", "trial", "trial", "appeal"]
 ## A CB1 code the web game's `codeFor` makes for ["Zażółć Ja", 20000, 5000, 10000, 12000] (UTF-8 JSON, base64url).
@@ -65,6 +69,10 @@ var _replay_clip := Vector2.ZERO
 var _replay_last := -1.0
 var _replay_moved := false
 var _replay_s0 := -1.0
+var _checked_tray_draw := false
+var _checked_solo_draws: Array[int] = []
+var _live_hazard_peaks := Vector2i.ZERO
+var _live_replay_tick := -1
 
 
 ## Set once the visits are over: _finish waits a few frames (the floor freed) before it quits.
@@ -282,11 +290,31 @@ func _check_render_switches(floor: Floor, scene: Node3D, context: String, option
 ## The cup's card plays its incident once (replay.gd): it runs from the clip's start to its end on the
 ## kept poses, the chairs move, and the card comes back without another result.
 func _replay() -> void:
+	if _visit == 0 and _floor.phase == Floor.Phase.RACE and not _checked_tray_draw:
+		_checked_tray_draw = true
+		var trays := _floor.stage.get_node_or_null("DocumentTrays") as MultiMeshInstance3D
+		if trays == null or trays.multimesh.visible_instance_count != _floor.race.trays.size():
+			_fails.append("occupied Cup tray locations have no pooled stage draw")
+	if _floor.phase == Floor.Phase.RACE and _visit != 0 and _visit not in _checked_solo_draws:
+		_checked_solo_draws.append(_visit)
+		if _floor.stage.get_node_or_null("DocumentTrays") != null:
+			_fails.append("solo mode built the Cup document pools")
+	elif _floor.phase == Floor.Phase.RACE and _visit == 0:
+		var mail := 0
+		var wet := 0
+		for p: Race.Hazard in _floor.race.hazards:
+			mail += int(p.mail)
+			wet += int(not p.mail)
+		_live_hazard_peaks = _live_hazard_peaks.max(Vector2i(mail, wet))
 	if _visit == 0 and _floor.phase == Floor.Phase.CARD and not _replay_asked:
 		_replay_asked = true
 		if _floor.tape != null:
+			_replay_payload(_floor.tape, _floor.race)
+			_replay_fixture()
+			_event_timing()
 			_replay_clip = _floor.tape.clip()
 		if _replay_clip != Vector2.ZERO:
+			_live_replay_tick = _floor.race.tick
 			_floor.press("incident")
 			if _floor.phase != Floor.Phase.REPLAY:
 				_fails.append("View incident did not start the replay")
@@ -297,6 +325,189 @@ func _replay() -> void:
 			_replay_s0 = s
 		elif absf(s - _replay_s0) > 1.0:
 			_replay_moved = true
+	if _live_replay_tick >= 0 and _floor.phase == Floor.Phase.CARD:
+		if _floor.race.tick != _live_replay_tick or _floor._replay_race != null:
+			_fails.append("View incident advanced the live race or kept its replay race after exit")
+		_live_replay_tick = -1
+
+
+## Exercise the real View incident entry point with states on each side of a snapshot boundary.
+func _replay_fixture() -> void:
+	var live: Race = _floor.race
+	var saved: Replay = _floor.tape
+	var fixture := Race.new({"id": _floor.rider_id, "chair": _floor.chair, "kit": _floor.kit,
+			"seed": _floor.seed, "duel": _floor.duel})
+	var tape := Replay.new()
+	var tray: Race.Tray = fixture.trays[0]
+	var mail := Race.Hazard.new()
+	mail.s = .12
+	mail.x = -1.3
+	mail.life = 1.2
+	var wet := Race.Hazard.new()
+	wet.mail = false
+	wet.s = 224.0
+	wet.x = 1.5
+	wet.life = 2.0
+	fixture.hazards.assign([mail, wet])
+	fixture.player().s = 224.0
+	fixture.badge_until = 4.05
+	fixture.tick = 480
+	fixture.time = 4.0
+	tray.active = false
+	tray.item = 7
+	tape.note({"type": "circle", "slot": 0, "tick": fixture.tick}, fixture)
+	tape.capture(fixture)
+	fixture.tick += Replay.EVERY
+	fixture.time += Replay.EVERY * Race.TICK
+	mail.s = fixture.track.wrap_s(mail.s - 7.0 * Replay.EVERY * Race.TICK)
+	tape.capture(fixture)
+	fixture.tick += Replay.EVERY
+	fixture.time += Replay.EVERY * Race.TICK
+	fixture.hazards.clear()
+	tray.active = true
+	tray.item = 1
+	tape.capture(fixture)
+	fixture.tick += Replay.EVERY
+	fixture.time += Replay.EVERY * Race.TICK
+	tape.capture(fixture)
+	_floor.tape = tape
+	_floor.press("incident")
+	var copy: Race = _floor._replay_race
+	var stage: Node3D = _floor.stage
+	var door := stage.get("_dyn").get("glassDoor") as Node3D
+	var trays: MultiMesh = _batch(stage, "DocumentTrays")
+	var empties: MultiMesh = _batch(stage, "EmptyTrays")
+	var envelopes: MultiMesh = _batch(stage, "ReplyAll")
+	var puddles: MultiMesh = _batch(stage, "WetFloor")
+	if copy == null or door == null or trays == null or empties == null or envelopes == null or puddles == null:
+		_fails.append("incident fixture needs the replay race, door and four document batches")
+	else:
+		if door.visible or copy.badge_until <= copy.time or copy.trays[0].active or copy.trays[0].item != 7:
+			_fails.append("incident failed to restore the badge-open door and consumed tray")
+		if (trays.visible_instance_count != 29 or empties.visible_instance_count != 1
+				or envelopes.visible_instance_count != 1 or puddles.visible_instance_count != 1):
+			_fails.append("incident draws disagree with the recorded document state")
+		if (copy.hazards.size() != 2 or absf(copy.hazards[0].s - .12) > .05
+				or copy.hazards[1].mail or absf(copy.hazards[1].x - wet.x) > .05):
+			_fails.append("incident failed to restore the initial mail and puddle poses")
+		_floor.replay_t = tape.frames[1][0]
+		_floor._replay_step(0.0)
+		if copy.hazards.size() != 2 or absf(copy.track.diff(copy.hazards[0].s, mail.s)) > .05:
+			_fails.append("incident failed to move the envelope across the wrapped finish line")
+		_floor.replay_t = tape.frames[2][0]
+		_floor._replay_step(0.0)
+		if (not door.visible or not copy.trays[0].active or copy.trays[0].item != 1
+				or envelopes.visible_instance_count != 0 or puddles.visible_instance_count != 0 or not copy.hazards.is_empty()):
+			_fails.append("incident failed to close the door, respawn the tray or remove expired hazards")
+		if copy.tick != 0:
+			_fails.append("the replay race was stepped")
+	_floor._replay_end()
+	_floor.tape = saved
+	if _floor.phase != Floor.Phase.CARD or _floor.race != live or _floor._replay_race != null:
+		_fails.append("leaving the fixture incident did not restore the live card")
+
+
+## Check the per-tick recorder through Floor._advance, including state that changes inside a 30 fps frame.
+func _event_timing() -> void:
+	var floor := Floor.new()
+	root.add_child(floor)
+	floor._build()
+	var signatures: Array = []
+	for fps in [30, 120]:
+		var race := Race.new({"seed": 2008})
+		floor.race = race
+		floor.clock = Clock.new(race)
+		floor.tape = Replay.new()
+		floor.clock.on_tick = func(_cmd: RefCounted) -> void:
+			if race.tick == 1:
+				for i in range(1, 5):
+					race.riders[i].busy = true
+				race._emit("busy", race.player())
+			elif race.tick == 2:
+				for i in range(1, 5):
+					race.riders[i].busy = false
+				race._emit("perfect", race.player())
+			floor._tick()
+		for frame in int(fps / 30.0):
+			floor._advance(1.0 / float(fps))
+		signatures.append([floor.tape.events, floor.tape.best])
+		floor.clock.on_tick = Callable()
+	if signatures[0] != signatures[1] or signatures[0][0].size() < 2:
+		_fails.append("incident event sequence differs at 30 and 120 fps")
+	else:
+		var event_times := {}
+		for e: Array in signatures[0][0]:
+			event_times[e[1]["type"]] = e[0]
+		if event_times.get("busy") != Race.TICK or event_times.get("perfect") != 2.0 * Race.TICK:
+			_fails.append("incident events use frame time instead of their individual ticks")
+		if signatures[0][1].get("t") != Race.TICK or signatures[0][1].get("key") != "inc_team_at_work":
+			_fails.append("the incident did not score the busy riders on the event's own tick")
+	_hud_item_feedback(floor)
+	floor.sound_fx.reset()
+	floor.queue_free()
+
+
+func _hud_item_feedback(floor: Floor) -> void:
+	var race: Race = floor.race
+	var me: Race.Rider = race.player()
+	race.riders[2].id = 9
+	me.target = 9
+	me.file_seat = 2
+	me.lock = 1.0
+	if floor.hud.status_note(race, me) != Words.w("note_hr_file") % Hud.PEOPLE[9][0]:
+		_fails.append("HR target ID 9 in slot 2 is not named")
+	me.target = 8
+	if floor.hud.status_note(race, me) != Words.w("note_hr_file") % Words.w("note_pending"):
+		_fails.append("HR target status trusts a slot containing the wrong driver")
+	floor.hud.event({"type": "spin", "slot": 0})
+	if floor.hud._msg != Words.w("spinout"):
+		_fails.append("the collision spin does not say Spinout")
+	floor.hud.event({"type": "circle", "slot": 0})
+	if floor.hud._msg != Words.w("full_circle"):
+		_fails.append("the kick release does not say Full Circle")
+	var mail := Race.Hazard.new()
+	mail.owner = 9
+	mail.s = race.track.wrap_s(me.s + 3.0)
+	mail.x = me.x - 1.0
+	mail.seen = 1 << me.id
+	race.hazards.append(mail)
+	var warning := {"type": "warning", "slot": 1, "item": 1, "source": 9, "tick": race.tick}
+	floor.hud.event(warning)
+	if floor.hud._warning_active(race):
+		_fails.append("an opponent's warning reached slot 0")
+	warning["slot"] = 0
+	floor.hud.event(warning)
+	floor.hud.event({"type": "pay", "slot": 0, "key": "", "value": 5})
+	if floor.hud._msg_t != 0.0 or floor.hud.status_note(race, me) != "%s · %s" % [Words.list("items")[1], Words.w("warning_left")]:
+		_fails.append("slot 0's left-hand mail warning lost priority to a pay stamp")
+	race.time = race.tick * Race.TICK + .549
+	if not floor.hud._warning_active(race):
+		_fails.append("the warning ended before 0.55 seconds")
+	race.time += .002
+	if floor.hud._warning_active(race):
+		_fails.append("the warning lasted past 0.55 seconds")
+
+
+## Packed float payload and separately retained sound event records for the actual Cup.
+func _replay_payload(tape: Replay, race: Race) -> void:
+	var bytes := 0
+	for f: PackedFloat32Array in tape.frames:
+		bytes += f.size() * 4
+	var baseline := (1 + race.riders.size() * Replay.RIDER.size() + race.props.size() * Replay.PROP.size()) * 4
+	var extra := bytes - baseline * tape.frames.size()
+	print("check_chair3d_flow: cup snapshot payload %d bytes (%d added), %d events (%d encoded bytes), peak %d mail/%d puddles" %
+			[bytes, extra, tape.events.size(), var_to_bytes(tape.events).size(), _live_hazard_peaks.x, _live_hazard_peaks.y])
+	if bytes > 2 * 1024 * 1024 or extra > 512 * 1024:
+		_fails.append("the normal Cup incident exceeds its snapshot payload budget")
+
+
+func _batch(stage: Node3D, label: String) -> MultiMesh:
+	var node := stage.get_node_or_null(label) as MultiMeshInstance3D
+	if node == null:
+		return null
+	if node.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or node.multimesh.mesh.get_surface_count() != 1:
+		_fails.append("%s adds a shadow pass or more than one draw surface" % label)
+	return node.multimesh
 
 
 func _fail_test_end(frames: int) -> void:
@@ -413,17 +624,28 @@ func _damaged() -> void:
 	var Tape: GDScript = load("res://scripts/chair3d/replay.gd")
 	var tape: RefCounted = Tape.new()
 	var long_race: RefCounted = load("res://scripts/chair3d/race.gd").new({"id": 9, "chair": 0, "kit": 0, "seed": 77})
+	for i in 64:  # two full hazard batches at each snapshot, for a worst case of the default pools
+		var p := Race.Hazard.new()
+		p.mail = i < 32
+		p.life = 1.0
+		long_race.hazards.append(p)
 	for i in 30 * 300:  # five minutes of snapshots, a scored moment at 60 s
 		long_race.tick = i * Tape.EVERY
 		long_race.time = i / 30.0
 		tape.capture(long_race)
 		if i == 1800:
-			tape.note({"type": "circle", "slot": 0}, long_race)
+			tape.note({"type": "circle", "slot": 0, "tick": long_race.tick}, long_race)
 	var clip: Vector2 = tape.clip()
 	if tape.frames.size() > Tape.MAX_FRAMES or tape.frames.size() > 30 * 30:
 		_fails.append("the incident tape kept %d snapshots of a five-minute race (it must prune)" % tape.frames.size())
 	elif absf(clip.x - (60.0 - Tape.BEFORE)) > .1 or absf(clip.y - (60.0 + Tape.AFTER)) > .1:
 		_fails.append("the pruned tape lost the best clip: %s" % clip)
+	var bytes := 0
+	for f: PackedFloat32Array in tape.frames:
+		bytes += f.size() * 4
+	print("check_chair3d_flow: five-minute snapshot payload %d bytes in %d frames" % [bytes, tape.frames.size()])
+	if bytes > 2 * 1024 * 1024:
+		_fails.append("the five-minute tape exceeds its snapshot payload budget")
 	_floor.prefs = bad
 	_floor.open()  # must not error: the lobby with the defaults
 	if _floor.rider_id != 8 or _floor.chair != 0:
@@ -484,6 +706,8 @@ func _procurement() -> void:
 	_floor.test_drive(2, 5, 3)
 	if _floor.race == null or not _floor.race.trial or _floor.race.player().chair != 5:
 		_fails.append("the test drive does not race the look alone")
+	elif _floor.stage.get_node_or_null("DocumentTrays") != null:
+		_fails.append("the test drive built the Cup document pools")
 	# Its 18 s run out inside a long frame's ticks (review R19-G2: the end freed the race and the clock the
 	# running advance still used): frames of 0.1 s, so ticks follow the end in the same advance.
 	var frames := 0
