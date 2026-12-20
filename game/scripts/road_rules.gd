@@ -67,12 +67,12 @@ static func in_way(rel: Vector2, amb_fwd: Vector2, player_fwd: Vector2) -> bool:
 	return rel.x > 0.0 and rel.x < WAY_AHEAD and rel.y < WAY_SIDE and amb_fwd.dot(player_fwd) > WAY_COS
 
 
-## A bump into the ambulance is the player's fault: they lost at least BUMP m/s on it while
+## A bump into the ambulance is the player's fault when their own approach was at least BUMP m/s while
 ## moving (`player_v`, m/s along their heading), and it was not the ambulance coming up behind
 ## them faster than they went (`rel`: the player's car from the ambulance, `relative`; `amb_v` its
 ## speed).
-static func at_fault(lost: float, player_v: float, rel: Vector2, amb_v: float) -> bool:
-	if lost < BUMP or absf(player_v) < 1.0:
+static func at_fault(own: float, player_v: float, rel: Vector2, amb_v: float) -> bool:
+	if own < BUMP or absf(player_v) < 1.0:
 		return false
 	if rel.x > 0.0 and rel.y < WAY_SIDE and amb_v > player_v:
 		return false  # it ran into the back of the player's car

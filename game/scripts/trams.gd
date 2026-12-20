@@ -10,6 +10,7 @@ extends Node3D
 ## yellow tram, the newest one with the smiling face and the old boxy pair in its first and
 ## rebuilt face; a pair is two longer cars (its third body hidden), so it draws one car fewer.
 
+const CollideRules := preload("res://scripts/collide_rules.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Models := preload("res://scripts/models.gd")
 const MapBuilderStatic := preload("res://scripts/map_builder.gd")
@@ -167,6 +168,7 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, data: Dictionary) -> void:
 		tram.kind = FLEET[n % FLEET.size()]
 		for k in 3:
 			var body := AnimatableBody3D.new()
+			body.set_meta(CollideRules.CONTACT_VELOCITY, _contact_velocity.bind(tram, k))
 			body.sync_to_physics = false
 			body.visible = false
 			body.collision_layer = 0
@@ -687,6 +689,13 @@ func overlaps_car_box(pose: Transform3D, size: Vector3) -> bool:
 			if ok:
 				return true
 	return false
+
+
+## Route speed in the direction of this car's own chord through the track.
+func _contact_velocity(tram: Tram, car: int) -> Vector3:
+	var fwd := -tram.cars[car].global_basis.z
+	fwd.y = 0.0
+	return fwd.normalized() * tram.v
 
 
 func _pose(tram: Tram, centre := Vector2.ZERO, reach_squared := INF) -> void:

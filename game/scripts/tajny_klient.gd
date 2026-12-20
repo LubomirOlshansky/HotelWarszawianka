@@ -50,6 +50,7 @@ extends "res://scripts/activity.gd"
 signal beat(id: String, how: String, at: float)
 signal opening_skipped
 
+const CollideRules := preload("res://scripts/collide_rules.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 const StreetMeet := preload("res://scripts/street_meet.gd")
@@ -1232,6 +1233,7 @@ func _on_impact(_collider: Object, speed: float) -> void:
 	if stage == Stage.TO_PALM and speed >= BUMP_SPEED:
 		bumps += 1
 	elif stage == Stage.RACE and _count <= 0.0 and _porsza != null and car != null \
+			and car.last_hit_own > CollideRules.IMPACT_SPEED \
 			and _porsza.global_position.distance_to(car.global_position) < BUMP_NEAR:
 		_race_say("race_bump")
 

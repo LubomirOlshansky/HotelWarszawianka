@@ -1640,6 +1640,7 @@ func _ghosted_body_reuse(traffic: Traffic) -> void:
 	traffic.body_released.connect(car.release_traffic_body)
 	var old := Traffic.Driver.new()
 	old.pos = traffic.player_pos
+	old.v = 12.0
 	traffic.player_on_road = true
 	traffic.drivers().assign([old])
 	traffic._bodies_step(0.0)
@@ -1656,12 +1657,16 @@ func _ghosted_body_reuse(traffic: Traffic) -> void:
 			problems.append("C02 a driver keeping its collider lost its ghost exception")
 		var next := Traffic.Driver.new()
 		next.pos = old.pos + Vector3.RIGHT
+		next.yaw = PI / 2.0
+		next.back_v = 3.0
 		old.pos.x += Traffic.BODY_RANGE * 2.0
 		traffic.drivers().append(next)
 		traffic._bodies_step(0.0)
 		if traffic._body_driver[slot] != next or car.get_collision_exceptions().has(body) \
 				or car._ghosted.has(body) or car._bump_episodes.has(body.get_instance_id()):
 			problems.append("C02 recycled traffic body kept the previous driver's contact state")
+		if not body.contact_velocity.is_equal_approx(Vector3.RIGHT * next.back_v):
+			problems.append("C01 recycled traffic body did not publish the new driver's backing velocity")
 	traffic.player_on_road = false
 	traffic._bodies_step(0.0)
 	traffic.drivers().clear()

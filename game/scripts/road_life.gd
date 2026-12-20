@@ -693,7 +693,7 @@ func _crew(what: String) -> String:
 
 ## traffic.gd's bumped_police (the ambulance) or bumped_siren (the fire engine): the player's car
 ## hit a car with its lights on; ours only.
-func _on_bumped(d, speed: float) -> void:
+func _on_bumped(d, _closing: float) -> void:
 	if run.is_empty() or d != run["d"] or bool(run["hit"]) or bool(run["done"]):
 		return
 	var v: Array = vehicle.call() if vehicle.is_valid() else [Vector3.ZERO, 0.0, false, 0.0]
@@ -703,8 +703,9 @@ func _on_bumped(d, speed: float) -> void:
 	var fwd := Vector2(-sin(d.yaw), -cos(d.yaw))
 	var rel := Rules.relative(Vector2(d.pos.x, d.pos.z), fwd, Vector2(p.x, p.z))
 	var pv: float = float(v[3]) if v.size() > 3 else float(v[1]) / 3.6
-	if not Rules.at_fault(speed, pv, rel, d.v):
-		_log("bumped by the %s (%.1f m/s lost): not the player's fault" % [_what(), speed])
+	var own: float = traffic.last_bump_own
+	if not Rules.at_fault(own, pv, rel, d.v):
+		_log("bumped by the %s (player approach %.1f m/s)" % [_what(), own])
 		return
 	run["hit"] = true
 	hits += 1
@@ -713,7 +714,7 @@ func _on_bumped(d, speed: float) -> void:
 	_toast(_tag("hit"), took)
 	_shout(d, _crew("hit"))
 	_announce(graph.e_name[d.edge] if d.edge >= 0 else "", "fire_hit" if bool(run["fire"]) else "ambulance_hit")
-	_log("hit the %s at %.1f m/s lost: -%d respect" % [_what(), speed, took])
+	_log("hit the %s (player approach %.1f m/s): -%d respect" % [_what(), own, took])
 
 
 ## The run ends: the siren off, the ambulance back to the pool (the fire engine: out

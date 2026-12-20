@@ -1503,6 +1503,7 @@ func _i_setup() -> void:
 	_eq(_rv._beacon._colour, PINK, "the flag is pink")
 	_rv.preset_ladder(6)
 	# A bump is heard: the rival complains.
+	_traffic.last_bump_own = 3.0
 	_traffic.bumped_driver.emit(_rv._drivers[JANUSZ])
 	_eq(_bub.said, ["Ej! Uważaj na lakier!"], "a bumped rival complains")
 	# The HUD's FLASH LIGHTS button.

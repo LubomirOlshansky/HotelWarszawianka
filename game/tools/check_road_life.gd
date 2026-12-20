@@ -789,6 +789,7 @@ func _check_hit(map: Node3D, digest: PackedStringArray) -> void:
 		# The player's car drives into the ambulance's back: it is ahead of them.
 		d.pos = Vector3(406.0, 0.0, traffic.graph.lane_offset(0, 0))
 		d.v = 3.0
+		traffic.last_bump_own = 7.0
 		life._on_bumped(d, 7.0)
 		life._on_bumped(d, 7.0)  # once per ambulance
 		var want := mini(Rules.HIT_LOSS, r - Rules.respect_floor(r))
@@ -819,6 +820,7 @@ func _check_fire_hit(map: Node3D, digest: PackedStringArray) -> void:
 	var d = life.run["d"]
 	d.pos = Vector3(406.0, 0.0, traffic.graph.lane_offset(0, 0))
 	d.v = 3.0
+	traffic.last_bump_own = 7.0
 	traffic.bumped_siren.emit(d, 7.0)
 	traffic.bumped_siren.emit(d, 7.0)
 	if r - wallet.respect != Rules.HIT_LOSS:

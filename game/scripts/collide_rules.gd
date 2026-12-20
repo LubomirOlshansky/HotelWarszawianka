@@ -2,6 +2,17 @@ extends RefCounted
 
 ## Clear time before a hit on the same collider starts a new gameplay episode (seconds).
 const BUMP_EPISODE_GAP := 0.25
+## Minimum reported closing speeds (m/s), shared by contact events and their listeners.
+const BUMP_SPEED := 2.0
+const IMPACT_SPEED := 2.5
+const HAPTIC_SPEED := 4.0
+## Animatable colliders can publish a zero-argument Callable returning world velocity in m/s.
+const CONTACT_VELOCITY := &"contact_velocity"
+
+## A mover that publishes its cached world velocity alongside its collision pose.
+class ContactBody extends AnimatableBody3D:
+	var contact_velocity := Vector3.ZERO
+
 ## Margin around the parked box's circumradius when looking up grid cells.
 const PARKED_SEARCH_TOLERANCE := 0.02
 ## The city objects plan, step 6 (docs/design/drivable-city-build.md "Item 2. Collision answer v2"):
@@ -93,6 +104,20 @@ const SHOVE_TBONE := 0.8
 ## G17's ghosting after this long held against traffic in Cruise (s; v1 and the other profiles keep
 ## V1_GHOST_PUSH).
 const GHOST_PUSH_CRUISE := 0.8
+
+
+## Returns (closing, own, angle): XZ speeds in m/s and incidence in radians from the tangent.
+## The normal points from the other body toward the player.
+static func measure(v_player: Vector3, v_other: Vector3, normal: Vector3) -> Vector3:
+	var n := Vector2(normal.x, normal.z)
+	if n.length_squared() <= 0.0001 or not n.is_finite():
+		return Vector3.ZERO
+	n = n.normalized()
+	var player := Vector2(v_player.x, v_player.z)
+	var relative := player - Vector2(v_other.x, v_other.z)
+	var closing := maxf(0.0, -relative.dot(n))
+	var own := clampf(-player.dot(n), 0.0, closing)
+	return Vector3(closing, own, atan2(closing, absf(relative.cross(n))))
 
 
 ## The preset named by `word` (`--collide=`), or V1 for anything else.

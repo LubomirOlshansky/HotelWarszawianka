@@ -25,6 +25,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `title.gd` | The title screen, language pick, loading bar. The boot scene puts it up under the root and `main.gd` takes it over (a run with flags makes its own). It loads before the game does, so what it preloads is on `check_boot`'s list. |
 | `credits.gd` | Credits and licences screen. |
 | `bench.gd` | Frame cost sampling for `--bench`, `--probe` and the phone's BENCH card. |
+| `tools/check_collision_bench.gd` | Headless collision benchmark on the Książęca lane graph at Kruczkowskiego. The same input tape and seeded traffic drive five approaches with Mid collisions, timing car physics, the traffic body pool and hit frames. |
 | `debug_roads.gd` | `--debug-roads` overlay (Debug Draw add-on). |
 
 ## 2. World: the map and what stands on it

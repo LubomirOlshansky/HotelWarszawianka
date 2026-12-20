@@ -10,6 +10,7 @@ extends Node3D
 ## track at a time, so trains never meet head on. Each car is an AnimatableBody3D (the player's car
 ## bounces off them, as off the trams); cars far from the view are hidden.
 
+const CollideRules := preload("res://scripts/collide_rules.gd")
 const Models := preload("res://scripts/models.gd")
 const RailYard := preload("res://scripts/rail_yard.gd")
 const StationLines := preload("res://scripts/station_lines.gd")
@@ -566,6 +567,7 @@ func _make_trains() -> void:
 		t.kind = _pick_kind()
 		for k in most:
 			var body := AnimatableBody3D.new()
+			body.set_meta(CollideRules.CONTACT_VELOCITY, _contact_velocity.bind(t, k))
 			body.sync_to_physics = false
 			body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			var mi := MeshInstance3D.new()
@@ -1255,6 +1257,13 @@ func _back_height(t: Train, back: float) -> float:
 		k -= 1
 		s += _len[t.trail[k]]
 	return _height(t.trail[k], clampf(s, 0.0, _len[t.trail[k]]))
+
+
+## Route speed in the direction of this car's own chord through the track.
+func _contact_velocity(t: Train, car: int) -> Vector3:
+	var fwd := -t.cars[car].global_basis.z
+	fwd.y = 0.0
+	return fwd.normalized() * t.v
 
 
 ## Places the cars along the rails; parts past a way out (or before a way in) are cut off, so a

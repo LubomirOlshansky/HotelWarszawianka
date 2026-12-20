@@ -35,16 +35,87 @@ var _car: Car
 var _prev := Vector3.ZERO
 var _yaw0 := 0.0
 var _frames := 0
+var _measuring_contacts := true
 
 
 func _initialize() -> void:
 	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_collide_rules")
+	_measure()
 	_table()
 	_numbers()
 	for preset: StringName in [CollideRules.V1, CollideRules.MID]:
 		for a in ANGLES:
 			for s in SPEEDS:
 				_cases.append({"preset": preset, "angle": a, "speed": s})
+	_check_multiple_contacts()
+
+
+## Relative closing, own approach and incidence, including a strong hit with no player fault.
+func _measure() -> void:
+	var cases := {
+		"follow 20 into 19": [20.0, 19.0, 1.0, 1.0],
+		"20 into stopped": [20.0, 0.0, 20.0, 20.0],
+		"head-on 12/-12": [12.0, -12.0, 24.0, 12.0],
+		"rear-ended while stopped": [0.0, -12.0, 12.0, 0.0],
+		"pulling away": [19.0, 20.0, 0.0, 0.0],
+	}
+	for label: String in cases:
+		var c: Array = cases[label]
+		var got := CollideRules.measure(Vector3(0.0, 5.0, -c[0]), Vector3(0.0, -3.0, -c[1]), Vector3.BACK)
+		var want := Vector3(c[2], c[3], PI * 0.5 if c[2] > 0.0 else 0.0)
+		if not got.is_equal_approx(want):
+			_problems.append("%s: measured %s, expected %s" % [label, got, want])
+	var wall := CollideRules.measure(Vector3(12.0, 0.0, -9.0), Vector3.ZERO, Vector3.BACK)
+	if not wall.is_equal_approx(Vector3(9.0, 9.0, atan2(9.0, 12.0))):
+		_problems.append("wall: expected the same 9 m/s normal approach and a glancing angle")
+	if CollideRules.measure(Vector3.FORWARD, Vector3.ZERO, Vector3.UP) != Vector3.ZERO:
+		_problems.append("vertical contact should have no horizontal impact")
+	print("  measure: following, stopped, head-on, rear-ended, separating, wall and vertical normal")
+
+
+## Two movers on different normals, one pressure and bump each, one impact for the stronger hit.
+func _check_multiple_contacts() -> void:
+	await physics_frame
+	var world := Node3D.new()
+	root.add_child(world)
+	var car := Car.new()
+	world.add_child(car)
+	car.set_physics_process(false)
+	var front := _moving_box(world, Vector3(0, 0.75, -4.03), Vector3(1.8, 1.5, 4.0), Vector3(0.0, 0.0, -6.0))
+	var side := _moving_box(world, Vector3(1.94, 0.75, 0), Vector3(2.0, 1.5, 4.0), Vector3(-3.0, 0.0, 0.0))
+	var pressure: Dictionary[Object, float] = {}
+	var bumps: Array[Object] = []
+	var impacts: Array[Object] = []
+	car.bump_pressure.connect(func(body: Object, closing: float) -> void:
+		if pressure.has(body):
+			_problems.append("C05: duplicate pressure for one collider in the same step")
+		pressure[body] = closing)
+	car.bumped.connect(func(body: Object, _closing: float) -> void: bumps.append(body))
+	car.impact.connect(func(body: Object, _closing: float) -> void: impacts.append(body))
+	await physics_frame
+	car.vel = Vector3(8.0, 0.0, -12.0)
+	car._step(1.0 / 60.0)
+	if pressure.size() != 2 or bumps.size() != 2 or not pressure.has_all([front, side]) or impacts != [side]:
+		_problems.append("C05: expected two movers with one stronger impact, got %d pressure, %d bumps, %d impacts" % [
+				pressure.size(), bumps.size(), impacts.size()])
+	else:
+		print("  C05: two movers in one tick, closing %.2f / %.2f m/s, strongest side" % [pressure[front], pressure[side]])
+	world.free()
+	_measuring_contacts = false
+
+
+func _moving_box(world: Node3D, at: Vector3, size: Vector3, v: Vector3) -> AnimatableBody3D:
+	var body := AnimatableBody3D.new()
+	body.sync_to_physics = false
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	body.position = at
+	body.set_meta(CollideRules.CONTACT_VELOCITY, func() -> Vector3: return v)
+	world.add_child(body)
+	return body
 
 
 func _table() -> void:
@@ -143,6 +214,8 @@ func _numbers() -> void:
 
 
 func _physics_process(dt: float) -> bool:
+	if _measuring_contacts:
+		return false
 	if _i < 0:
 		_next()
 		return false

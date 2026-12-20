@@ -39,6 +39,8 @@ extends SceneTree
 ## Prints a line per case, then `check_police: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_police.gd [-- --verbose]
 
+const Car := preload("res://scripts/car.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 const Police := preload("res://scripts/police.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Radio := preload("res://scripts/radio.gd")
@@ -154,6 +156,7 @@ class FakeTraffic extends Node3D:
 	signal police_spawned(d)
 	signal police_released(d)
 	signal bumped_police(d, speed: float)
+	var last_bump_own := 0.0
 	# Racer AI step 6b part 2: the race session's (police/chase_route.gd).
 	signal turned_back(d)
 	signal hop_refused(d)
@@ -1400,6 +1403,7 @@ func _chase_eligibility() -> void:
 	p.log_sink = logs
 	var d: FakeDriver = p.scene_car(0, 0, 505.0, car.global_position + Vector3(5.0, 0.0, 0.0), 0.0, 0)
 	var scene: Unit = p._unit_of[d]
+	traffic.last_bump_own = Police.RAM + 1.0
 	traffic.bumped_police.emit(d, Police.RAM + 1.0)
 	await _steps(Police.SEARCH + Police.UNSEEN + 1.0)
 	_case("CH-03 crash ram without patrol", p.phase == Police.Phase.CALM and p.chases_started == 0
@@ -1412,6 +1416,7 @@ func _chase_eligibility() -> void:
 		_case("CH-12 direct %s" % role, p.phase == Police.Phase.CALM and scene.role() == role,
 				"a direct start cannot turn this car into a pursuer")
 	var patrol: Unit = _patrol(300.0)
+	traffic.last_bump_own = Police.RAM + 1.0
 	traffic.bumped_police.emit(d, Police.RAM + 1.0)
 	await _steps(Police.SEARCH + Police.UNSEEN + 1.0)
 	_case("R09 distant fallback", p.phase == Police.Phase.CALM and p.chases_started == 0
@@ -1467,6 +1472,7 @@ func _scripted_ram() -> void:
 ## Play the short chase cases together so they can share the synthetic world and its stand-ins.
 func _chase_regressions() -> void:
 	await _held_light_bump()
+	await _moving_patrol_hits()
 	_patrol_hold()
 	_roadblock()
 	await _occluded_pull_over()
@@ -1491,7 +1497,7 @@ func _held_light_bump() -> void:
 	_fresh()
 	p.grace_over = true
 	var unit = _patrol(520.0)
-	var probe := preload("res://scripts/car.gd").new()
+	var probe := Car.new()
 	probe.collide = probe.CollideRules.MID
 	_world.add_child(probe)
 	probe.set_physics_process(false)
@@ -1510,6 +1516,7 @@ func _held_light_bump() -> void:
 			pressure.append(speed))
 	probe.bumped.connect(func(body: Object, speed: float) -> void:
 		if body == patrol_body:
+			traffic.last_bump_own = probe.last_hit_own
 			traffic.bumped_police.emit(unit.driver, speed))
 	await physics_frame
 	await physics_frame
@@ -1576,6 +1583,77 @@ func _chase_target_reversal() -> void:
 	_case("two chase samples allow the U-turn", plan.choose(0, 12.0, 8.0) == 1, "two agreed samples did not open the reversal")
 	roads.free()
 	map.free()
+
+
+## Actual slide contacts forwarded by the traffic owner's production wiring.
+func _moving_patrol_hits() -> void:
+	_fresh()
+	p.grace_over = true
+	var unit: Unit = _patrol(520.0)
+	var probe := Car.new()
+	_world.add_child(probe)
+	probe.set_physics_process(false)
+	var body := Traffic.PooledBody.new()
+	body.sync_to_physics = false
+	var shape := CollisionShape3D.new()
+	body.box.size = Vector3(2.0, 1.5, 4.0)
+	shape.shape = body.box
+	body.add_child(shape)
+	_world.add_child(body)
+	var live := Traffic.new()
+	_world.add_child(live)
+	live.set_process(false)
+	live.set_physics_process(false)
+	var d := Traffic.Driver.new()
+	d.kind = Traffic.Kind.POLICE
+	d.in_conn = true
+	d.v = 19.0
+	live._ready_done = true
+	live._bodies.append(body)
+	live._body_driver.append(d)
+	body.contact_velocity = Vector3.FORWARD * d.v
+	live.bind_player_contacts(probe)
+	var bumps: Array[Vector2] = []
+	live.bumped_police.connect(func(_driver: Traffic.Driver, closing: float) -> void:
+		bumps.append(Vector2(closing, live.last_bump_own))
+		traffic.last_bump_own = live.last_bump_own
+		traffic.bumped_police.emit(unit.driver, closing))
+	body.position = Vector3(0.0, 0.75, -4.02)
+	await physics_frame
+	await physics_frame
+	live.player_vel = Vector3.FORWARD * 20.0
+	probe.vel = Vector3(0.0, 0.0, -20.0)
+	probe._step(DT)
+	var touched := probe.get_slide_collision_count() > 0
+	_case("C01 moving patrol nudge", touched and bumps.is_empty() and p.strikes == 0
+			and p.phase == Police.Phase.CALM and d.v > 19.0 and d.daze == Traffic.DAZE_POLICE,
+			"touch at about 1 m/s closing, %d bumps, %d strikes, shove to %.2f m/s and %.2f s daze"
+			% [bumps.size(), p.strikes, d.v, d.daze])
+
+	probe.relocate(Transform3D.IDENTITY)
+	d.v = 12.0
+	body.contact_velocity = Vector3.FORWARD * d.v
+	body.position = Vector3(0.0, 0.75, 4.08)
+	await physics_frame
+	body.position.z -= d.v * DT
+	await physics_frame
+	probe._step(DT)
+	_case("C01 patrol rear-ends stopped player",
+			bumps.size() == 1 and bumps[0].is_equal_approx(Vector2(12.0, 0.0))
+			and p.strikes == 0 and p.phase == Police.Phase.CALM,
+			"closing/own %s, %d strikes" % [bumps, p.strikes])
+
+	probe.relocate(Transform3D.IDENTITY)
+	d.v = 0.0
+	body.contact_velocity = Vector3.ZERO
+	live.player_vel = Vector3.BACK * 20.0
+	body.position = Vector3(0.0, 0.75, -4.02)
+	await physics_frame
+	probe.vel = Vector3.FORWARD * 10.0
+	probe._step(DT)
+	_case("C01 ram is independent of the traffic shove sample",
+			d.v == 0.0 and p.phase == Police.Phase.CHASE,
+			"shove %.2f m/s with the render sample pointing the other way; player approach starts a chase" % d.v)
 
 
 ## A failed test ghost stays stopped for this chase, then the next objective can use a new one.

@@ -43,10 +43,21 @@ const LaneAssist := preload("res://scripts/lane_assist.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const PullCurve := preload("res://scripts/pull_curve.gd")
 
+## Collision listeners (all three signal speeds are closing m/s, with corner-slip attenuation):
+##   Closing   | jobs/jars, rides, tours, bar crawl, VIPKAC, chatter, horns, SFX/FX, haptics,
+##             | Tajny delivery.
+##   Own share | police bumps/ram, road-life fault and race blame (rivals and Tajny).
+##   Response  | traffic/racer daze and shove keep the legacy first-slide gate until PR 3.
+##             | Daze uses the legacy response speed. Shove uses traffic's player_vel sample.
+## Read last_hit_own synchronously inside the signal callback for that collider's own approach.
+var last_hit_own := 0.0
+
 ## The first qualifying hit in a contact episode with this collider (e.g. a police strike or jars).
 signal bumped(collider: Object, speed: float)
-## Each qualifying contact tick, for the struck traffic car's shove and daze.
+## Each qualifying contact tick per collider, measured at closing speed.
 signal bump_pressure(collider: Object, speed: float)
+## The first slide's legacy response speed for traffic shove and daze.
+signal traffic_contact(collider: Object, speed: float)
 ## A hit worth a sound (v0.9, sfx.gd): fired where the haptics are, once per knock.
 signal impact(collider: Object, speed: float)
 ## v1.0 juice: sliding along something fixed at `speed` m/s, at most SCRAPE_EVERY s apart
@@ -487,6 +498,9 @@ var _turn_side := 0.0
 var _contact := 0.0
 ## Collider IDs that have emitted bumped, with the time their contact episode expires.
 var _bump_episodes: Dictionary[int, float] = {}
+var _expired_episodes: Array[int] = []
+var _expired_ghosts: Array[PhysicsBody3D] = []
+var _contacts: Array[Contact] = [Contact.new(), Contact.new(), Contact.new(), Contact.new()]
 ## Phase 0.2: trying to drive this frame (gas, brake or the stick), for struggling().
 var _trying := false
 ## Seconds left of the last touch of something fixed (a wall, a kiosk, a parked car), not a
@@ -897,40 +911,29 @@ func _step(dt: float) -> void:
 		lateral *= exp(-g * dt)
 	vel = fwd * speed + lateral
 
+	var incoming := vel
 	velocity = vel
 	move_and_slide()
 	var hits := get_slide_collision_count()
-	for id: int in _bump_episodes.keys():
+	var expired := 0
+	for id: int in _bump_episodes:
 		if _clock >= _bump_episodes[id]:
-			_bump_episodes.erase(id)
+			if expired == _expired_episodes.size():
+				_expired_episodes.append(id)
+			else:
+				_expired_episodes[expired] = id
+			expired += 1
+	for i in expired:
+		_bump_episodes.erase(_expired_episodes[i])
 	var slipped := hits > 0 and _corner_slip(speed, dt)
 	if hits > 0:
+		# Keep the original lost-speed calculation for the physical push back.
 		var lost := (vel - velocity).length()
-		# Also the closing speed along the contact normal: moving bodies (traffic) push
-		# the car out rather than stop it, so the speed lost alone misses those hits.
 		var hit := get_slide_collision(0)
 		lost = maxf(lost, -vel.dot(hit.get_normal()))
 		if slipped:
-			# A clipped corner is a knock, felt once (it slips past over a few frames).
 			lost = lost * SLIP_HIT if _contact <= 0.0 else 0.0
-		if lost > 2.0:
-			var collider: Object = hit.get_collider()
-			var id := hit.get_collider_id()
-			bump_pressure.emit(collider, lost)
-			if not _bump_episodes.has(id):
-				_bump_episodes[id] = _clock + CollideRules.BUMP_EPISODE_GAP
-				bumped.emit(collider, lost)
-		_bump_cooldown -= dt
-		_sound_cooldown -= dt
-		if lost > 2.5 and _sound_cooldown <= 0.0:
-			hit_point = hit.get_position()
-			hit_normal = hit.get_normal()
-			impact.emit(hit.get_collider(), lost)
-			_sound_cooldown = 0.35
-		if lost > 4.0 and _bump_cooldown <= 0.0:
-			# A short buzz on the phone for a real hit, not for scraping along a wall.
-			Haptics.knock(lost)
-			_bump_cooldown = 0.35
+		_report_contacts(hits, hit, incoming, lost, slipped, dt)
 		var n := Vector3.ZERO
 		var slid := vel
 		var fixed := false
@@ -944,9 +947,6 @@ func _step(dt: float) -> void:
 		for k in hits:
 			# (An AnimatableBody3D, traffic's and the trams' bodies, is a StaticBody3D too: not fixed.)
 			var contact := get_slide_collision(k)
-			var id := contact.get_collider_id()
-			if _bump_episodes.has(id):
-				_bump_episodes[id] = _clock + CollideRules.BUMP_EPISODE_GAP
 			var other := contact.get_collider()
 			if other is StaticBody3D and not other is AnimatableBody3D:
 				_fixed_contact = 0.25
@@ -1099,12 +1099,20 @@ func _step(dt: float) -> void:
 			_wall_normals.clear()
 
 	# G17: the ghosting runs out; among cars for JAM_TIME s near one spot: ask the game for a tow.
-	for body: PhysicsBody3D in _ghosted.keys():
+	expired = 0
+	for body: PhysicsBody3D in _ghosted:
 		_ghosted[body] -= dt
 		if _ghosted[body] <= 0.0 or not is_instance_valid(body):
-			_ghosted.erase(body)
-			if is_instance_valid(body):
-				remove_collision_exception_with(body)
+			if expired == _expired_ghosts.size():
+				_expired_ghosts.append(body)
+			else:
+				_expired_ghosts[expired] = body
+			expired += 1
+	for i in expired:
+		var body := _expired_ghosts[i]
+		_ghosted.erase(body)
+		if is_instance_valid(body):
+			remove_collision_exception_with(body)
 	if trying and (_car_hold > 0.0 or _car_push > 0.0 or not _ghosted.is_empty()) and _fixed_contact <= 0.0:
 		if _jam <= 0.0 or here.distance_to(_jam_at) > JAM_RADIUS:
 			_jam_at = here
@@ -1132,6 +1140,87 @@ func _step(dt: float) -> void:
 	_body.rotation.z = lerpf(_body.rotation.z, lean, 1.0 - exp(-10.0 * dt))
 	var pitch := 0.03 if brake_now and speed > 1.0 else (-0.02 if gas > 0.0 else 0.0)
 	_body.rotation.x = lerpf(_body.rotation.x, pitch, 1.0 - exp(-8.0 * dt))
+
+
+## Best measured point on one collider in the current physics step.
+class Contact:
+	var id := 0
+	var collider: Object
+	var velocity := Vector3.ZERO
+	var closing := 0.0
+	var own := 0.0
+	var normal := Vector3.ZERO
+	var position := Vector3.ZERO
+
+
+## Measure every slide point before dispatch, since pressure can change a mover's speed.
+func _report_contacts(hits: int, first: KinematicCollision3D, incoming: Vector3, lost: float, slipped: bool, dt: float) -> void:
+	var used := 0
+	var strongest: Contact
+	var scale := 1.0
+	if slipped:
+		scale = SLIP_HIT if _contact <= 0.0 else 0.0
+	for k in hits:
+		var hit := first if k == 0 else get_slide_collision(k)
+		for i in hit.get_collision_count():
+			var id := hit.get_collider_id(i)
+			var slot := 0
+			while slot < used and _contacts[slot].id != id:
+				slot += 1
+			if slot == used:
+				if used == _contacts.size():
+					_contacts.append(Contact.new())
+				var entry := _contacts[slot]
+				entry.id = id
+				entry.collider = hit.get_collider(i)
+				entry.velocity = Vector3.ZERO
+				entry.closing = 0.0
+				if entry.collider is CollideRules.ContactBody:
+					entry.velocity = entry.collider.contact_velocity
+				elif entry.collider is AnimatableBody3D and entry.collider.has_meta(CollideRules.CONTACT_VELOCITY):
+					var query: Callable = entry.collider.get_meta(CollideRules.CONTACT_VELOCITY)
+					entry.velocity = query.call()
+				used += 1
+			var contact := _contacts[slot]
+			var normal := hit.get_normal(i)
+			var measured := CollideRules.measure(incoming, contact.velocity, normal)
+			var closing := measured.x * scale
+			if closing > contact.closing:
+				contact.closing = closing
+				contact.own = measured.y * scale
+				contact.position = hit.get_position(i)
+				contact.normal = normal
+				if strongest == null or closing > strongest.closing:
+					strongest = contact
+
+	if lost > CollideRules.BUMP_SPEED and used > 0 and _contacts[0].collider is CollideRules.ContactBody:
+		traffic_contact.emit(_contacts[0].collider, lost)
+	for i in used:
+		var contact := _contacts[i]
+		var id := contact.id
+		if _bump_episodes.has(id):
+			_bump_episodes[id] = _clock + CollideRules.BUMP_EPISODE_GAP
+		if contact.closing <= CollideRules.BUMP_SPEED:
+			continue
+		last_hit_own = contact.own
+		bump_pressure.emit(contact.collider, contact.closing)
+		if not _bump_episodes.has(id):
+			_bump_episodes[id] = _clock + CollideRules.BUMP_EPISODE_GAP
+			bumped.emit(contact.collider, contact.closing)
+
+	_bump_cooldown -= dt
+	_sound_cooldown -= dt
+	if strongest == null:
+		return
+	if strongest.closing > CollideRules.IMPACT_SPEED and _sound_cooldown <= 0.0:
+		hit_point = strongest.position
+		hit_normal = strongest.normal
+		last_hit_own = strongest.own
+		impact.emit(strongest.collider, strongest.closing)
+		_sound_cooldown = 0.35
+	if strongest.closing > CollideRules.HAPTIC_SPEED and _bump_cooldown <= 0.0:
+		Haptics.knock(strongest.closing)
+		_bump_cooldown = 0.35
 
 
 ## Step 6 (drivable-city-build.md item 2, the v2 presets): the answer to something fixed, a tram or
