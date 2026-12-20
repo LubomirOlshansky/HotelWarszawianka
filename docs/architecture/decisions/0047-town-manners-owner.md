@@ -2,7 +2,7 @@
 
 - Status: proposed (lands with #1744)
 - Date: 2026-12-20
-- PRs: #1732, #1744, #1759
+- PRs: #1732, #1744, #1759, #1769
 - Area: city
 - Owner: game/scripts/traffic_manners.gd (decisions, temperament tables), game/scripts/traffic.gd (hooks and Driver fields only), docs/architecture/city-ai.md section 2a (the seam)
 - Guards: verify step `trafficbodies` (temperament shares and eligibility, teleport keeps the profile, one clock per obstruction, the race-traffic restore); `racebench`, `raceplanner`, `rivals` (street races unchanged)
@@ -32,6 +32,11 @@ changes and 0 overtakes today. Without one owner, each manner would add its own 
   (`lateral_move_allowed`, `lane_available_for`, `next_restriction`, `merge_target`,
   `opposing_interval`). traffic_manners.gd decides WHETHER a driver wants a move; it never keeps its
   own copy of road rules.
+- A lane change never changes the driver's chosen road (#1769): it rebinds the connector to the exit
+  already chosen (`_bind_next_lane`), keeping destination, red-light permission, turn preference and
+  race plan; it never calls `_choose_way`. Lane moves share one occupancy/reservation model
+  (`lateral_occupancy_clear`, `add_near_occupant`) that racers and two-wheelers read instead of
+  keeping their own. Census counter `route rerolls from lane change` must stay 0.
 
 ## Consequences
 - Median town speed is about 1.8 % lower and a six-car queue clears 5-7 % slower (by design).
@@ -48,3 +53,4 @@ changes and 0 overtakes today. Without one owner, each manner would add its own 
 ## History
 - 2026-12-20: proposed with #1744.
 - 2026-12-20: lane-graph rule tables added (#1759).
+- 2026-12-20: lane change keeps its exit; shared occupancy (#1769).
