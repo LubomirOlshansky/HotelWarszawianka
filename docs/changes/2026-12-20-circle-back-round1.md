@@ -3,6 +3,8 @@
 - Spilled coffee, trays and envelopes now show on the floor, with a warning before you hit them.
 - Weaker phones get a lighter office (no shadows, simpler skyline) so the race runs smoother.
 - New pause menu with a Nitro guide, and clearer result cards with your time, best lap, bonus and earnings.
+- Rival bots in Circle Back race smarter: they follow real racing lines, overtake and defend, recover from spins and bump into each other far less.
+- Pick your rivals' level in the lobby: Stażysta (Intern), Specjalista (Specialist) or Dyrektor (Director). Pay stays the same, and each level keeps its own Promotion List.
 
 ## Backlog
 - fixed: Circle Back hazards (trays, envelopes, wet floor) were in the race but never drawn
@@ -11,7 +13,7 @@
 - found: Low/Medium floor-38 profile needs phone benches on A56 and Nothing before 3D is offered on those tiers
 
 ## Roadmap
-- added: "Circle Back: Round 2 smarter bots and three difficulty levels"
+- added: "Circle Back: phone benches of the Low/Medium floor profile and a six-person level check"
 
 ## Decisions
 - ADR-0046
