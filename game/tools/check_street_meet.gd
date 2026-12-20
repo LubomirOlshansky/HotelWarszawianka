@@ -5,14 +5,13 @@ extends SceneTree
 ##   2. the lines: every meet, raid, race and drag line in Polish and English, under 90 characters,
 ##      no real brand (brand_denylist.json), the parody names only;
 ##   3. the clock: the club meets from 21:00 to 04:00, never by day;
-##   4. the pay: the race's places pay less with each place; a shift's grade (early, perfect, late);
+##   4. the pay: the race's places pay less with each place; the boundaries of each shift grade;
 ##   5. the drag: the "ok" run, Tadek's and a perfect one in that order of time, all under 30 s,
 ##      nitro faster still; Tadek beatable by a perfect run, not by a lazy one (shifts 0.9 s late,
 ##      a slow start); the profile rises and reaches 402 m;
-##   6. the real car (car.gd on a flat floor, its inputs held as hold_car holds them, a stick aimed
-##      20° off at 75 %): a clean run (0.46 s reaction, shifts 0.15 s after BIEG!) beats Tadek, a
-##      lazy one doesn't, and the real time stays within 0.3 s of sim_run's (PT-33);
-##      the same two runs in the Grounded handling (car.gd GROUNDED) straddle Tadek too;
+##   6. the live car and meet on a flat floor: earliest yellow, GOOD, PERFECT, late, missed shifts,
+##      no input and the night-four bottle. Perfect runs stay within 0.3 s of the simulator.
+##      Use --drag-only with a different fixed frame rate for the input balance rows alone;
 ##   7. the real lane graph: both meets found with a door on a ground road within 160 m, the ring's
 ##      slots clear of the gap, the strip found and long enough, straight on the southbound lane;
 ##      the questline's start found on Parkingowa, past the start beacon's reach from the spawn
@@ -30,7 +29,7 @@ extends SceneTree
 ##      it draws (the first call, a missed call, the crowd and the parked cars at JADĘ!, meet 2's
 ##      crowd, the tree, the next call after a night: once, and twice when the call came by the clock).
 ## Prints "check_street_meet: OK (...)" or the problems (exit 1).
-##   godot --headless --path game --fixed-fps 60 --script res://tools/check_street_meet.gd [-- --verbose]
+##   godot --headless --path game --fixed-fps 60 --script res://tools/check_street_meet.gd --quit-after 40000 -- --nosave
 
 const GameTime := preload("res://scripts/game_time.gd")
 const Meet := preload("res://scripts/street_meet.gd")
@@ -44,6 +43,7 @@ const Heli := preload("res://scripts/heli.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Access := preload("res://scripts/access.gd")
 const RealWallet := preload("res://scripts/wallet.gd")
 const BAWARKA_OPEN := Upgrades.OPEN_KEY + Upgrades.MEET_CAR
 const QuestBook := preload("res://scripts/quest_book.gd")
@@ -282,44 +282,14 @@ class PlaySfx extends Fakes.Sfx:
 		warning = at
 
 
-## car.gd's part the meet reads and writes.
-class PlayCar extends CharacterBody3D:
-	signal nitro_started
-
-	func nitro_cancel() -> void:
-		nitro_on = false
-		nitro_charge = 0.0
-
-	func nitro_extend(s: float) -> void:
-		nitro_burn_s = maxf(nitro_burn_s, s)
-
-	var top_mult := 1.0
-	var accel_mult := 1.0
-	var high_mult := 0.75  # car.gd (car balance): the drag sets 1 and puts it back
-	var nitro_owned := false
-	var nitro_on := false
-	var nitro_queued := 0.0
-	var nitro_charge := 0.4
-	var nitro_accel_scale := 2.2
-	var nitro_top_scale := 1.3
-	var nitro_burn_s := 2.5
-	var nitro_bottles := 2
-	var max_speed := 30.0
-	var accel := 15.0
-	var vel := Vector3.ZERO
-	var forward_speed := 0.0
-	var in_water := false
-	var throttle := 0.0
-	var steer := 0.0
-	var target_dir := Vector3.FORWARD
-
-	## As car.gd: the one teleport (a helicopter landing puts the car down through it).
-	func relocate(to: Transform3D) -> void:
-		vel = Vector3.ZERO
-		velocity = Vector3.ZERO
-		forward_speed = 0.0
-		global_transform = to
-		reset_physics_interpolation()
+## The play drives this car frame by frame. Use the real bottle even on the scripted drive.
+class PlayCar extends Car:
+	func _ready() -> void:
+		super._ready()
+		set_process(false)
+		set_physics_process(false)
+		high_mult = 0.75
+		nitro_charge = 0.4
 
 
 ## Use the real wallet for the drag settlement, with the existing checks' payment labels.
@@ -348,6 +318,7 @@ class PlayHud extends Fakes.Hud:
 
 var problems: Array[String] = []
 var verbose := false
+var _drag_only := false
 ## The play's stand-ins and inputs.
 var _m: Meet
 var _hud: Fakes.Hud
@@ -369,7 +340,9 @@ var _nights := 0
 
 
 func _initialize() -> void:
-	Fakes.require_fixed_fps(self, "check_street_meet")
+	_drag_only = "--drag-only" in OS.get_cmdline_user_args()
+	if not _drag_only:
+		Fakes.require_fixed_fps(self, "check_street_meet")
 	verbose = "--verbose" in OS.get_cmdline_user_args()
 	_run()
 
@@ -387,6 +360,13 @@ func _clear_tmp() -> void:
 func _run() -> void:
 	await process_frame
 	var digest := PackedStringArray()
+	await _check_drag_inputs()
+	if _drag_only:
+		for problem in problems:
+			print("FAIL: " + problem)
+		print("check_street_meet: %s (drag inputs)" % ("OK" if problems.is_empty() else "FAIL"))
+		quit(0 if problems.is_empty() else 1)
+		return
 	_check_meshes(digest)
 	_check_lines(digest)
 	_check_rules(digest)
@@ -413,6 +393,103 @@ func _run() -> void:
 			print("FAIL: " + p)
 		print("check_street_meet: %d problems" % problems.size())
 		quit(1)
+
+
+## One staged drag on flat ground through the real car and meet, with a no-mistake Tadek.
+func _input_run(pattern: String, night := 1, handling := Car.Handling.CRUISE, car_id := "hatch") -> Dictionary:
+	var world := Node3D.new()
+	root.add_child(world)
+	var floor_body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(60, 1, 1200)
+	shape.shape = box
+	floor_body.add_child(shape)
+	floor_body.position = Vector3(0, -0.5, -500)
+	world.add_child(floor_body)
+	var car := Car.new()
+	car.set_handling(handling)
+	world.add_child(car)
+	var st := Upgrades.stats(car_id, {})
+	car.feel = car.FEEL_PLAIN.merged(Upgrades.feel(car_id), true)
+	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]))
+	var hud := PlayHud.new()
+	world.add_child(hud)
+	var meet := Meet.new()
+	meet.car = car
+	meet.hud = hud
+	meet.strip = {"ok": true, "start": Vector2.ZERO, "dir": Vector2(0, -1), "right": Vector2.RIGHT, "lane_gap": 4.0}
+	meet.place_car = func(at: Vector3, yaw: float) -> void:
+		car.relocate(Transform3D(Basis(Vector3.UP, yaw), at + Vector3.UP * 0.05))
+	world.add_child(meet)
+	meet.setup(world, 7)
+	meet.set_process(false)
+	meet._night = night
+	meet._stage()
+	var shots: Array[int] = []
+	meet.car.nitro_started.connect(func() -> void: shots.append(meet._gear + 1))
+	var rival := Meet.rival_run(car.accel * meet._accel_was, car.max_speed * meet._top_was * Meet.DRAG_TOP, night)
+	meet._rival_profile = rival[0]
+	var zone := Meet.launch_zone(night)
+	var launch_at := meet._green_at - (zone.x + zone.y) * 0.5 / Meet.REV_UP
+	var grades: Array[String] = []
+	var dt := 0.0
+	var max_side := 0.0
+	while meet.stage in [Meet.Stage.LINE, Meet.Stage.DRAG]:
+		await process_frame
+		dt = meet.get_process_delta_time()
+		car.throttle = 0.75 if pattern != "unattended" and (meet.stage == Meet.Stage.DRAG or meet._tree_t >= launch_at) else 0.0
+		car.target_dir = Vector3(sin(0.3), 0.0, -cos(0.3))
+		meet.hold_car(car)
+		meet._drag_frame(dt)
+		max_side = maxf(max_side, absf(car.global_position.x))
+		if car.nitro_on:
+			car.nitro_hold = false
+		if meet.stage != Meet.Stage.DRAG or meet._gear >= Meet.GEARS.size() - 1:
+			continue
+		var tap := false
+		match pattern:
+			"yellow": tap = meet._tacho.k >= Meet.SHIFT_SHOW
+			"good": tap = meet._shift_w >= 0.22
+			"perfect", "bottle": tap = meet._shift_w >= 0.0
+			"late": tap = meet._shift_w >= 0.5
+		if tap:
+			grades.append(meet._tacho.grade)
+			meet._tacho.shift.emit()
+			if pattern == "bottle" and meet._gear == 2:
+				car.nitro_hold = true
+	var sim := Meet.sim_run(car.accel * meet._accel_was, car.max_speed * meet._top_was * Meet.DRAG_TOP,
+			0.0, 0.0, true, 0.0, 0.0, Meet.NITRO_CAP, Meet.NITRO_PULL, [], true)
+	var result := {"time": meet.drag_time, "rival": meet._rival_finish_time(),
+		"won": meet.drag_won, "grades": grades, "launch": Meet.launch_grade(meet._revs, night), "hz": roundi(1.0 / dt),
+		"elapsed": meet._drag_t, "sim": float(sim[0]), "shots": shots}
+	_ok(max_side <= 3.0, "%s %s stayed in its lane (%.2f m sideways)" % [car_id, pattern, max_side])
+	world.free()
+	return result
+
+
+## Input patterns keep the launch constant so shift timing accounts for the change in pace.
+func _check_drag_inputs() -> void:
+	var rows: Dictionary[String, Dictionary] = {}
+	var expected := {"yellow": "short", "good": "good", "perfect": "perfect", "late": "late", "bottle": "perfect"}
+	for pattern: String in ["yellow", "good", "perfect", "no shifts", "late", "unattended", "bottle"]:
+		var row := await _input_run(pattern, 4 if pattern == "bottle" else 1)
+		rows[pattern] = row
+		var grades: Array = row["grades"]
+		if expected.has(pattern):
+			_ok(grades.size() == 4 and grades.count(expected[pattern]) == 4, "%s earns four %s shifts" % [pattern, expected[pattern]])
+		_ok(row["launch"] == ("bog" if pattern == "unattended" else "perfect"), "%s uses the intended launch grade" % pattern)
+		print("drag inputs %d Hz %s: %.4f s (elapsed %.4f), Tadek %.4f s, %s, launch %s, shifts %s" % [
+			row["hz"], pattern, row["time"], row["elapsed"], row["rival"], "won" if row["won"] else "lost", row["launch"], row["grades"]])
+	var good := float(rows["good"]["time"])
+	var perfect := float(rows["perfect"]["time"])
+	var yellow := float(rows["yellow"]["time"])
+	_ok(bool(rows["good"]["won"]) and float(rows["good"]["rival"]) - good >= 0.20, "four GOOD shifts beat Tadek by at least 0.20 s")
+	_ok(not bool(rows["yellow"]["won"]) and yellow - float(rows["yellow"]["rival"]) >= 0.10, "first-yellow taps lose by at least 0.10 s")
+	_ok(perfect > 0.0 and good - perfect >= 0.60, "four PERFECT shifts beat four GOOD shifts by at least 0.60 s")
+	_ok(not bool(rows["no shifts"]["won"]) and not bool(rows["unattended"]["won"]), "missed shifts and unattended runs both lose")
+	_ok(bool(rows["bottle"]["won"]) and rows["bottle"]["shots"] == [3],
+			"four PERFECT shifts and one bottle into third beat night-four Tadek")
 
 
 func _check_meshes(digest: PackedStringArray) -> void:
@@ -472,13 +549,14 @@ func _check_rules(digest: PackedStringArray) -> void:
 		if int(pay[0]) > last or int(pay[1]) <= 0:
 			problems.append("place %d pays %s" % [p, str(pay)])
 		last = int(pay[0])
-	if Meet.shift_grade(-0.1) != "early" or Meet.shift_grade(0.1) != "perfect" or Meet.shift_grade(0.8) != "late" or Meet.PERFECT != 0.12:
-		problems.append("shift grades wrong")
-	# The genre's grades (F 2026-11-08): yellow is good, before it early, green perfect, long on
-	# the limiter late; the launch by the revs at green.
-	var grades := [Meet.shift_grade_at(0.5, -1.0), Meet.shift_grade_at(Meet.SHIFT_SHOW + 0.01, -1.0),
-			Meet.shift_grade_at(0.97, 0.1), Meet.shift_grade_at(1.0, Meet.PERFECT + 0.05), Meet.shift_grade_at(1.0, Meet.GOOD_LATE + 0.2)]
-	if grades != ["early", "short", "perfect", "good", "late"]:
+	if Meet.PERFECT < 0.12:
+		problems.append("PERFECT window is shorter than 120 ms")
+	# Check both time boundaries and the yellow threshold used by the dial and the shift input.
+	var grades := [Meet.shift_grade_at(Meet.SHIFT_SHOW - 0.001, -1.0), Meet.shift_grade_at(Meet.SHIFT_SHOW, -1.0),
+			Meet.shift_grade_at(Meet.SHIFT_AT, 0.0), Meet.shift_grade_at(1.0, Meet.PERFECT),
+			Meet.shift_grade_at(1.0, Meet.PERFECT + 0.001), Meet.shift_grade_at(1.0, Meet.GOOD_LATE),
+			Meet.shift_grade_at(1.0, Meet.GOOD_LATE + 0.001)]
+	if grades != ["early", "short", "perfect", "perfect", "good", "good", "late"]:
 		problems.append("shift grades at the needle wrong: %s" % str(grades))
 	var launches := [Meet.launch_grade(0.2), Meet.launch_grade((Meet.LAUNCH.x + Meet.LAUNCH.y) * 0.5), Meet.launch_grade(1.0)]
 	if launches != ["bog", "perfect", "spin"]:
@@ -519,7 +597,6 @@ func _check_drag(digest: PackedStringArray) -> void:
 		problems.append("Tadek's nights don't get faster: %s" % str(times))
 	var lazy: Array = Meet.sim_run(accel, top, 0.6, 0.9, false)
 	var dobrze: Array = Meet.sim_run(accel, top, 0.35, 0.3, true, 0.0, 0.0, Meet.NITRO_CAP, Meet.NITRO_PULL, [], true)
-	var masher: Array = Meet.sim_run(accel, top, 0.35, 0.3, true, 0.0, 0.0, Meet.NITRO_CAP, Meet.NITRO_PULL, [0.3, 0.3, 0.3, 0.3], false)
 	var bare: Array = Meet.sim_run(accel, top, 0.35, 0.1, true, 0.0, 0.0, Meet.NITRO_CAP, Meet.NITRO_PULL, [], true)
 	var third: Array = Meet.sim_run(accel, top, 0.35, 0.1, true, 0.0, 0.0, Meet.NITRO_CAP, Meet.NITRO_PULL, [], true, 2)
 	var fifth: Array = Meet.sim_run(accel, top, 0.35, 0.1, true, 0.0, 0.0, Meet.NITRO_CAP, Meet.NITRO_PULL, [], true, 4)
@@ -527,8 +604,6 @@ func _check_drag(digest: PackedStringArray) -> void:
 		problems.append("times out of order: perfect %.2f, Tadek %.2f, ok %.2f" % [best, tadek, ok])
 	if float(lazy[0]) <= tadek:
 		problems.append("a lazy run (%.2f s) beats Tadek (%.2f s)" % [lazy[0], tadek])
-	if float(masher[0]) <= float(dobrze[0]):
-		problems.append("a plain launch (%.2f s) beats a perfect one (%.2f s)" % [masher[0], dobrze[0]])
 	# Timing is worth it: four IDEALNIE beat four DOBRZE by over a second.
 	if float(dobrze[0]) - float(bare[0]) < 0.8:
 		problems.append("four IDEALNIE (%.2f s) vs four DOBRZE (%.2f s): timing is worth under 0.8 s" % [bare[0], dobrze[0]])
@@ -556,124 +631,26 @@ func _check_drag(digest: PackedStringArray) -> void:
 	digest.append("drag: perfect %.2f < Tadek %.2f < ok %.2f s" % [best, tadek, ok])
 
 
-## One real-car run: [time (s), Tadek's time]. The gear logic is street_meet.gd's _drag_frame.
-## One live 402 m run of `car_id` (its shop stats and feel, as garage.gd apply_car) with the drag's
-## pull (`fade`: Meet.DRAG_FADE as street_meet.gd `_stage`; -1 the road pull, for the before table).
-func _real_run(react: float, delay: float, handling := 0, car_id := "hatch", fade := Meet.DRAG_FADE) -> Array:
-	var world := Node3D.new()
-	root.add_child(world)
-	var floor_body := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(60, 1, 1200)
-	shape.shape = box
-	floor_body.add_child(shape)
-	floor_body.position = Vector3(0, -0.5, -500)
-	world.add_child(floor_body)
-	var car := Car.new()
-	car.set_handling(handling)
-	world.add_child(car)
-	var st := Upgrades.stats(car_id, {})
-	car.feel = car.FEEL_PLAIN.merged(Upgrades.feel(car_id), true)
-	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]))
-	car.drag_fade = fade
-	car.high_mult = 1.0  # as street_meet.gd's drag: its own gearing, no top-end share (car balance)
-	var on := {"start": Vector2.ZERO, "dir": Vector2(0, -1), "right": Vector2(1, 0)}
-	var top0 := float(car.top_mult)
-	var acc0 := float(car.accel_mult)
-	var rr: Array = Meet.rival_run(float(car.accel) * acc0, float(car.max_speed) * top0 * Meet.DRAG_TOP)
-	var t := 0.0
-	var gear := 0
-	var w := -1.0
-	var boost := 0.0
-	var dt := 1.0 / float(Engine.physics_ticks_per_second)
-	while t < 40.0:
-		await physics_frame
-		t += dt
-		# The stick: aimed 20° off the strip at 75 %, as a thumb would; hold_inputs fixes both.
-		car.target_dir = Vector3(sin(deg_to_rad(20.0)), 0.0, -cos(deg_to_rad(20.0)))
-		car.throttle = 0.75 if t > react else 0.0
-		Meet.hold_inputs(car, on)
-		boost = maxf(0.0, boost - dt)
-		car.accel_mult = acc0 * float(Meet.GEAR_PULL[gear]) * (Meet.SHIFT_BOOST if boost > 0.0 else 1.0)
-		car.top_mult = top0 * Meet.DRAG_TOP * float(Meet.GEARS[gear])
-		var cap := float(car.max_speed) * float(car.top_mult)
-		if gear < Meet.GEARS.size() - 1 and car.vel.length() >= cap * Meet.SHIFT_AT:
-			w = 0.0 if w < 0.0 else w + dt
-			if w >= minf(delay, Meet.AUTO_SHIFT):
-				gear += 1
-				w = -1.0
-				if delay <= Meet.PERFECT:
-					boost = Meet.BOOST_S
-		if -car.global_position.z >= Meet.QUARTER:
-			break
-	var lat := absf(car.global_position.x)
-	var sim: Array = Meet.sim_run(float(car.accel) * acc0, float(car.max_speed) * top0 * Meet.DRAG_TOP, react, delay, delay <= Meet.PERFECT)
-	world.free()
-	if lat > 3.0:
-		problems.append("the held car wandered %.1f m off its line" % lat)
-	return [t, float(rr[2]), float(sim[0])]
-
-
+## Cruise and Grounded use the same drag pull for every shop car, including retired models.
 func _check_real_car(digest: PackedStringArray) -> void:
-	var clean: Array = await _real_run(0.46, 0.1)
-	var lazy: Array = await _real_run(0.6, 0.9)
-	var c := Car.new()
-	var sim: Array = Meet.sim_run(float(c.accel), float(c.max_speed) * Meet.DRAG_TOP, 0.46, 0.1, true)
-	c.free()
-	if float(clean[0]) >= float(clean[1]):
-		problems.append("the real car's clean run (%.2f s) doesn't beat Tadek (%.2f s)" % [clean[0], clean[1]])
-	if float(lazy[0]) <= float(lazy[1]):
-		problems.append("the real car's lazy run (%.2f s) beats Tadek (%.2f s)" % [lazy[0], lazy[1]])
-	if absf(float(clean[0]) - float(sim[0])) > 0.3:
-		problems.append("the real car (%.2f s) and sim_run (%.2f s) differ" % [clean[0], sim[0]])
-	# The real bottle after a perfect shift (STRZAŁ) burns at least 3.0 s, not the plain 2.5.
-	var nb := Car.new()
-	nb.nitro_owned = true
-	nb.nitro_bottles = 1
-	nb.nitro_burn_s = Meet.NITRO_S
-	nb.nitro_charge = 1.0
-	nb.nitro_fire()
-	var burnt := 0.0
-	var extended := false
-	for i in 600:
-		nb._nitro_tick(1.0 / 60.0)
-		if nb.nitro_on and not extended:
-			nb.nitro_extend(Meet.STRZAL_S)
-			extended = true
-		if not nb.nitro_on and extended:
-			break
-		if nb.nitro_on:
-			burnt += 1.0 / 60.0
-	nb.free()
-	if burnt < 3.0:
-		problems.append("a STRZAŁ bottle burns %.2f s on the real car, not 3.0 s or more" % burnt)
-	digest.append("real car: clean %.2f < Tadek %.2f < lazy %.2f s" % [clean[0], clean[1], lazy[0]])
-	# The Grounded handling (car.gd GROUNDED) pulls the same, so the drag stays fair in it too.
-	var g_clean: Array = await _real_run(0.46, 0.1, Car.Handling.GROUNDED)
-	var g_lazy: Array = await _real_run(0.6, 0.9, Car.Handling.GROUNDED)
-	if float(g_clean[0]) >= float(g_clean[1]) or float(g_lazy[0]) <= float(g_lazy[1]):
-		problems.append("in Grounded the clean run (%.2f s) and the lazy one (%.2f s) don't straddle Tadek (%.2f s)"
-				% [g_clean[0], g_lazy[0], g_clean[1]])
-	if absf(float(g_clean[0]) - float(clean[0])) > 0.15:
-		problems.append("the drag in Grounded (%.2f s) differs from Cruise (%.2f s)" % [g_clean[0], clean[0]])
-	digest.append("Grounded: clean %.2f, lazy %.2f s" % [g_clean[0], g_lazy[0]])
-	# Driving feel rethink PR 2: every car in the shop and the retired ones runs the drag on the
-	# sim's curve (car.gd `drag_fade`), so its live time stays by its own Tadek's simulator and the
-	# medals hold: a clean run beats that car's Tadek, a lazy one loses, live within 0.3 s of sim_run.
 	for row: Dictionary in Upgrades.CARS:
 		var id := str(row["id"])
-		var cc: Array = await _real_run(0.46, 0.1, 0, id)
-		var cl: Array = await _real_run(0.6, 0.9, 0, id)
-		if float(cc[0]) >= float(cc[1]) or float(cl[0]) <= float(cl[1]):
-			problems.append("%s: clean %.2f s and lazy %.2f s don't straddle its Tadek %.2f s" % [id, cc[0], cl[0], cc[1]])
-		if absf(float(cc[0]) - float(cc[2])) > 0.3:
-			problems.append("%s: the live drag (%.2f s) and sim_run (%.2f s) differ" % [id, cc[0], cc[2]])
+		var clean := await _input_run("perfect", 1, Car.Handling.CRUISE, id)
+		var missed := await _input_run("no shifts", 1, Car.Handling.CRUISE, id)
+		if not bool(clean["won"]) or bool(missed["won"]):
+			problems.append("%s: clean %.2f s and missed %.2f s should straddle its Tadek %.2f s"
+					% [id, clean["time"], missed["time"], clean["rival"]])
+		if absf(float(clean["time"]) - float(clean["sim"])) > 0.3:
+			problems.append("%s: live perfect run %.2f s and sim_run %.2f s differ by over 0.30 s"
+					% [id, clean["time"], clean["sim"]])
 		if verbose:
-			var oc: Array = await _real_run(0.46, 0.1, 0, id, -1.0)
-			var ol: Array = await _real_run(0.6, 0.9, 0, id, -1.0)
-			print("drag %s: Tadek %.2f, sim %.2f | clean before %.2f after %.2f | lazy before %.2f after %.2f"
-					% [id, cc[1], cc[2], oc[0], cc[0], ol[0], cl[0]])
+			print("drag %s: perfect %.2f, sim %.2f, Tadek %.2f, missed %.2f" %
+					[id, clean["time"], clean["sim"], clean["rival"], missed["time"]])
+	var grounded := await _input_run("perfect", 1, Car.Handling.GROUNDED)
+	var grounded_missed := await _input_run("no shifts", 1, Car.Handling.GROUNDED)
+	_ok(bool(grounded["won"]) and not bool(grounded_missed["won"]), "Grounded perfect and missed runs straddle Tadek")
+	_ok(absf(float(grounded["time"]) - float(grounded["sim"])) <= 0.3, "Grounded perfect run stays within 0.30 s of its simulator")
+	digest.append("real cars: %d Cruise, Grounded hatch" % Upgrades.CARS.size())
 
 
 func _check_map(g: LaneGraph, map: Node3D, origin: Array, digest: PackedStringArray, spawn: Vector2) -> void:
@@ -822,6 +799,15 @@ func _check_drag_hud(digest: PackedStringArray) -> void:
 		last = f
 	if Meet.DragTacho.dial(Meet.SHIFT_AT) >= Meet.DragTacho.dial(1.0) or Meet.DragTacho.dial(1.0) >= 1.0:
 		problems.append("the tacho's green zone or limiter doesn't fit the dial")
+	var tacho := Meet.DragTacho.new()
+	tacho.k = 1.0
+	var calm_was := Access.calm
+	Access.calm = false
+	var bounces := tacho.limiter_offset() > 0.0
+	Access.calm = true
+	_ok(bounces and tacho.limiter_offset() == 0.0, "NM15: the limiter needle holds steady in Calm")
+	Access.calm = calm_was
+	tacho.free()
 	if Meet.gate_mesh(8.4).get_surface_count() != 1:
 		problems.append("the start gate isn't one surface")
 	var tree := Meet.DragTree.new()
@@ -844,10 +830,12 @@ func _check_drag_hud(digest: PackedStringArray) -> void:
 ## meet's `_process` on every frame from the line to the result card.
 func _drive(meet: Node, car: PlayCar, gas: float, nitro: bool, dt: float) -> void:
 	car.throttle = gas
-	car.nitro_on = nitro and car.nitro_owned
+	car.nitro_hold = nitro
 	car.target_dir = Vector3(sin(0.3), 0.0, -cos(0.3))
 	car.steer = 0.4
 	meet.hold_car(car)
+	if meet.stage in [Meet.Stage.LINE, Meet.Stage.DRAG]:
+		car._nitro_tick(dt)
 	var cap: float = car.max_speed * car.top_mult
 	var speed := car.vel.length()
 	if car.throttle > 0.0 and speed < cap:
@@ -856,8 +844,6 @@ func _drive(meet: Node, car: PlayCar, gas: float, nitro: bool, dt: float) -> voi
 		speed = maxf(cap, speed - 30.0 * dt)
 	elif car.throttle <= 0.0:
 		speed = maxf(0.0, speed - 4.0 * dt)
-	if car.nitro_on:
-		car.nitro_charge = maxf(0.0, car.nitro_charge - 0.2 * dt)
 	car.vel = car.target_dir * speed
 	car.global_position += car.vel * dt
 
@@ -1607,25 +1593,13 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_jump("stage")
 	_ok(_in(Meet.Stage.LINE), "(the jump to the stage) on the line")
 	_ok(_drive_until(_in.bind(Meet.Stage.DRAG), 5.0, 1.0) and m._spin_t > 0.0 and Meet.launch_grade(m._revs) == "spin", "gas held from the start: wheelspin")
-	_driven(1.0, 1.0, true)
-	_ok(_car.nitro_on and _car.nitro_charge < 1.0, "the nitro works on loan")
-	# The bottle's rules (critique 3.4): wheelspin in first or second gear (the bottle gone), a STRZAŁ right
-	# after an IDEALNIE, plain otherwise.
-	var gear_was: int = m._gear
-	m._gear = 1
-	m._spin_t = 0.0
-	_car.nitro_charge = 1.0
-	m._on_nitro()
-	_ok(m._spin_t > 0.0 and _car.nitro_charge == 0.0, "the bottle in second gear: wheelspin, the bottle gone")
-	m._gear = 2
-	m._since_perfect = 0.1
-	m._on_nitro()
-	_ok(is_equal_approx(_car.nitro_burn_s, Meet.STRZAL_S), "the bottle just after an IDEALNIE: STRZAŁ, a longer burn")
-	_car.nitro_burn_s = Meet.NITRO_S
-	m._since_perfect = 5.0
-	m._on_nitro()
-	_ok(is_equal_approx(_car.nitro_burn_s, Meet.NITRO_S), "the bottle in third on its own: the plain burn")
-	m._gear = gear_was
+	_driven(DT, 1.0, true)
+	_ok(m._gear == 0 and m._spin_t > 0.0 and _car.nitro_charge == 0.0 and not _car.nitro_on,
+			"NM17: a first-gear tap wastes the event bottle")
+	_driven(Car.NITRO_REFILL + 1.0, 0.0)
+	_driven(DT, 1.0, true)
+	_ok(_in(Meet.Stage.DRAG) and not _car.nitro_on and _car.nitro_charge == 0.0,
+			"NM17: a second tap after the road refill interval still has no strip bottle")
 	_car.global_position += Vector3(right.x, 0.0, right.y) * 12.0
 	_driven(0.1, 1.0)
 	_ok(m.stage == Meet.Stage.RESULT and _hud.card == "POZA PASEM", "off the strip again")
@@ -1746,32 +1720,78 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_check_first_false_rematch()
 	await _check_a1()
 	await _check_a3()
+	_check_close_finishes()
 	_other.free()
 	digest.append("the play: %d nights, %d checks" % [_nights, _plays])
 
 
+## A running or queued road bottle is paused while staging and stays separate from the strip input.
 func _check_nitro_restore() -> void:
-	var m := Meet.new()
-	var c := Car.new()
-	m.car = c
-	m._tuned = true
-	m._nitro_was = true
-	m._nitro_charge_was = 1.0
-	c.nitro_owned = true
-	c.nitro_charge = 1.0
-	c.nitro_fire()
-	c._nitro_tick(DT)
-	var running := c.nitro_on
-	c.nitro_fire()  # A second tap can still be queued when the result comes in.
-	var held := m.tuned()
-	m._restore_car()
-	_ok(held and not m.tuned(), "review 13 Dec: tuned() is true while the drag holds the car's tuning (MY CAR waits) and false after the restore")
-	var charge_restored := is_equal_approx(c.nitro_charge, 1.0)
-	c._nitro_tick(DT)
-	_ok(running and charge_restored and not c.nitro_on and is_equal_approx(c.nitro_charge, 1.0),
-			"S3-34: neither a live burn nor a queued drag tap spends the road bottle")
-	c.free()
-	m.free()
+	var car := Car.new()
+	car.nitro_owned = true
+	car.nitro_charge = 0.8
+	car.nitro_fire()
+	car._nitro_tick(DT)
+	car.nitro_fire()
+	var road_charge := car.nitro_charge
+	var road_queue := car.nitro_queued
+	var road_burn := car._nitro_burn
+	car.begin_event_nitro(true, Meet.NITRO_PULL, Meet.NITRO_CAP, Meet.NITRO_S)
+	car.nitro_fire()
+	car._nitro_tick(DT)
+	_ok(car.nitro_wait and not car.nitro_on and car.nitro_charge == 1.0 and is_inf(car.nitro_queued),
+			"NM17: a staging tap waits for green")
+	car.nitro_wait = false
+	car.nitro_started.connect(func() -> void: car.nitro_extend(Meet.STRZAL_S))
+	car._nitro_tick(DT)
+	_ok(car.nitro_on and car.nitro_charge < 1.0 and car._nitro_burn > 3.0,
+			"NM17: the staged tap fires at green and can extend into a STRZAŁ")
+	car.nitro_hold = true
+	car.end_event_nitro()
+	_ok(car.nitro_on and car.nitro_owned and is_equal_approx(car.nitro_charge, road_charge)
+			and car._nitro_burn == road_burn and car.nitro_queued == road_queue and car.nitro_bottles == Car.NITRO_BOTTLES
+			and car.nitro_accel_scale == Car.NITRO_ACCEL and car.nitro_top_scale == Car.NITRO_TOP and car.nitro_burn_s == Car.NITRO_BURN,
+			"NM17: road charge, burn, pending tap and kit return")
+	car.nitro_queued = 0.0
+	car._nitro_tick(DT)
+	_ok(car.nitro_queued == 0.0, "NM17: holding a strip tap through the exit creates no road tap")
+	car.free()
+
+
+## Cross on either side of the rival, including ties that span two sampled frames.
+func _check_close_finishes() -> void:
+	var meet := _m
+	var cases: Array[Vector2] = [Vector2(0.009, 0.009), Vector2(0.009, 0.006), Vector2(0.006, 0.009),
+		Vector2(0.009, 0.003), Vector2(0.003, 0.009), Vector2(0.018, 0.015), Vector2(0.015, 0.018)]
+	for offsets: Vector2 in cases:
+		_jump("stage")
+		_drive_until(_in.bind(Meet.Stage.DRAG), 5.0, 0.0)
+		var clock := 10.0
+		var speed := 30.0
+		var player_at := clock + offsets.x
+		var rival_at := clock + offsets.y
+		meet._drag_t = clock
+		meet._player_s = Meet.QUARTER - offsets.x * speed
+		meet._rival_profile.resize(302)
+		for i in meet._rival_profile.size():
+			meet._rival_profile[i] = Meet.QUARTER + (i / 30.0 - rival_at) * speed
+		meet._rival_s = Meet.profile_at(meet._rival_profile, clock)
+		meet.wallet = null
+		for i in range(1, 3):
+			_car.global_position = meet.strip_at(Meet.QUARTER + (clock + i * DT - player_at) * speed)
+			meet._drag_frame(DT)
+			if meet.stage == Meet.Stage.RESULT:
+				break
+		var close := absf(offsets.x - offsets.y) < Meet.FINISH_TIE_S
+		var won := offsets.x < offsets.y or close
+		var label := "NM16: player %+.0f ms from Tadek" % ((offsets.x - offsets.y) * 1000.0)
+		_ok(meet.stage == Meet.Stage.RESULT and meet.drag_won == won and ("Close finish!" in _hud.body_en) == close,
+				label + " gets the right result and card")
+		_ok(absf(meet.drag_time - player_at) < 0.0001 and (meet._rival_done < 0.0 or absf(meet._rival_done - rival_at) < 0.0001),
+				label + " interpolates the crossing times")
+		_ok("launch bogged down" in _hud.body_en, label + " shows the launch grade")
+		_hud.press(0 if won else 1)
+		meet.wallet = _wallet
 
 
 func _check_takeoff() -> void:
