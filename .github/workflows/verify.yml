@@ -21,6 +21,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 # A newer push to a pull request replaces its older run. Pushes to main share one group without
@@ -37,6 +38,10 @@ env:
 
 jobs:
   tier:
+    # 2026-12-20 (CI queue audit): a draft pull request does not run the set. The runner pool is
+    # 20 jobs at once and 40+ open pull requests kept 100+ jobs queued for hours; a draft cannot
+    # merge, so its run only delays the ones that can. "Ready for review" starts the run.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -340,7 +345,7 @@ jobs:
   # for passed; a job the tier skipped counts as passed, a failed or cancelled one fails it.
   gate:
     needs: [tier, quick, map-setup, map]
-    if: always()
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft != true)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
