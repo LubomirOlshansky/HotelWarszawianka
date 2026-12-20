@@ -120,6 +120,44 @@ static func extra(quality: int, key: String) -> Variant:
 	return value(quality, key, EXTRA_DEFAULTS.get(key))
 
 
+## Launch time PR 1 (2026-12-20, docs/changes/2026-12-20-keep-warmed-pipelines.md): the project's
+## sun soft-filter setting, the value the engine starts with (renderer_scene_render_rd.cpp reads it
+## at start-up).
+const SOFT_SETTING := &"rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality"
+## The sun's soft-shadow filter the engine has now (-1: not read yet; then the project's value).
+static var _soft_now := -1
+
+
+## Launch time PR 1 (2026-12-20): the extras' one owner on the 3D view and the sun (main.gd calls
+## it before the build's warm-up and on every level change, `_apply_experimental`). Godot 4.7.2's
+## `directional_soft_shadow_filter_set_quality` throws away every scene shader's pipelines even
+## when the value is the same (renderer_scene_render_rd.cpp `_update_shader_quality_settings` ->
+## scene_shader_forward_mobile.cpp `set_default_specialization` -> `clear_pipelines`): the build's
+## end set it under the title and the first city frame recompiled what the warm-up had compiled.
+## The filter is now set only when it changes. MSAA is part of each pipeline's key, so the warm-up
+## draws with the level's final MSAA (the view's own setters skip equal values in the engine).
+## `own_aniso` is the view's own anisotropic level, kept below Max. Returns whether a call that
+## clears the pipelines was made (check_tiers.gd: never on the same level twice).
+static func apply_render_extras(view: Viewport, quality: int, own_aniso: int) -> bool:
+	view.msaa_3d = int(extra(quality, "msaa")) as Viewport.MSAA
+	var aniso: int = int(extra(quality, "aniso")) if quality == EXPERIMENTAL or overrides.has("aniso") else own_aniso
+	view.anisotropic_filtering_level = aniso as Viewport.AnisotropicFiltering
+	view.mesh_lod_threshold = float(extra(quality, "lod"))
+	return set_soft_filter(int(extra(quality, "soft")))
+
+
+## The sun's soft-shadow filter, set only when it differs from the engine's (see apply_render_extras).
+## Every call of the engine's setter in the game goes through here (check_tiers.gd scans the scripts).
+static func set_soft_filter(want: int) -> bool:
+	if _soft_now < 0:
+		_soft_now = int(ProjectSettings.get_setting_with_override(SOFT_SETTING))
+	if want == _soft_now:
+		return false
+	_soft_now = want
+	RenderingServer.directional_soft_shadow_filter_set_quality(want as RenderingServer.ShadowQuality)
+	return true
+
+
 ## Perf thread (2026-11-19): one option's value at a level, with the per-option overrides on top
 ## (`overrides`, key → value: today the --gfx= test flag, dev_flags.gd; the graphics options page
 ## later, docs/design/graphics-and-perf-plan.md 2.4). An override wins at every level, so one

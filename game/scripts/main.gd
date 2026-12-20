@@ -853,6 +853,7 @@ func _ready() -> void:
 	await _build_world()
 	LoadYield.finish()
 	if title != null:
+		LoadYield.warm_end()  # launch time PR 1: the pipeline counters the warm-up left
 		_pause.release(PauseReasons.LOAD)
 		_warm_under_title(false)
 		LoadYield.launch_mark = Time.get_ticks_msec()
@@ -1491,9 +1492,11 @@ func _build_world() -> void:
 	view.visible = title == null
 	add_child(view)
 	sv = SubViewport.new()
-	sv.msaa_3d = Viewport.MSAA_DISABLED
 	# Experimental's extras restore this on the other levels (_apply_experimental).
 	_sv_aniso = sv.anisotropic_filtering_level
+	# Launch time PR 1 (2026-12-20): the level's final MSAA and sun filter before the warm-up draws,
+	# so the pipelines it compiles are the ones the city uses (tiers.gd apply_render_extras).
+	Tiers.apply_render_extras(sv, quality, _sv_aniso)
 	sv.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	sv.physics_object_picking = false
 	# The sound's listener (sfx.gd) lives in this viewport's 3D world.
@@ -2240,10 +2243,8 @@ func _set_quality(choice: int, save_now := true) -> void:
 ## full resolution is tiers.gd own_scale's (_apply_style).
 func _apply_experimental() -> void:
 	var on := quality == Tiers.EXPERIMENTAL
-	sv.msaa_3d = Tiers.extra(quality, "msaa")
-	sv.anisotropic_filtering_level = Tiers.extra(quality, "aniso") if on or Tiers.overrides.has("aniso") else _sv_aniso
-	sv.mesh_lod_threshold = Tiers.extra(quality, "lod")
-	RenderingServer.directional_soft_shadow_filter_set_quality(Tiers.extra(quality, "soft"))
+	# Launch time PR 1: one owner, which skips the pipeline-clearing filter call when the value is unchanged.
+	Tiers.apply_render_extras(sv, quality, _sv_aniso)
 	if on:
 		print("quality: Max's extras on · %d sun shadow map with soft edges, MSAA 4x, 16x anisotropic, every mesh at full detail, the detailed trees" % int(QUALITY[quality]["shadow_size"]))
 

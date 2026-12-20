@@ -64,4 +64,42 @@ static func launch_frame() -> void:
 		pipes += int(Performance.get_monitor(m))
 	print("launch: first city frame %d ms · %d pipelines (%d compiled on draw)" % [Time.get_ticks_msec() - launch_mark, pipes,
 			int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW))])
+	print(pipelines_line("first city frame", _warm_pipes))
 	launch_mark = -1
+
+
+## Launch time PR 1 (2026-12-20, docs/changes/2026-12-20-keep-warmed-pipelines.md): the engine's
+## pipeline compilations by source, printed at the warm-up's end and on the first city frame (its own
+## `pipelines:` line, so the `launch:` line check_phone_bench.py reads stays as it was). The first city
+## frame's growth over the warm-up's end is what the city recompiled after it.
+const PIPE_MONITORS: Array[int] = [Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE,
+		Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]
+const PIPE_NAMES: Array[String] = ["mesh", "surface", "draw", "specialization"]
+## The counters at the warm-up's end (empty until main.gd calls warm_end).
+static var _warm_pipes := PackedInt32Array()
+
+
+static func pipeline_counts() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for m: int in PIPE_MONITORS:
+		out.append(int(Performance.get_monitor(m as Performance.Monitor)))
+	return out
+
+
+## `pipelines: WHEN · mesh N · surface N · draw N · specialization N`, each with its growth since
+## `since` when that is given.
+static func pipelines_line(when: String, since: PackedInt32Array = PackedInt32Array()) -> String:
+	var now := pipeline_counts()
+	var parts := PackedStringArray()
+	for i: int in now.size():
+		var part := "%s %d" % [PIPE_NAMES[i], now[i]]
+		if since.size() == now.size():
+			part += " (+%d)" % (now[i] - since[i])
+		parts.append(part)
+	return "pipelines: %s · %s" % [when, " · ".join(parts)]
+
+
+## The build under the title is done (main.gd): the counters the warm-up left.
+static func warm_end() -> void:
+	_warm_pipes = pipeline_counts()
+	print(pipelines_line("warm end"))
