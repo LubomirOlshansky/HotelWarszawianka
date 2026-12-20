@@ -8,3 +8,6 @@
 
 ## Roadmap
 - added: "Winter: snow drift tuned on the phone (DEV Zima: drift, Gra/Mniej/Mocno)"
+
+## Decisions
+- ADR-0044
