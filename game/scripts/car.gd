@@ -1869,6 +1869,11 @@ func begin_event_nitro(available: bool, pull: float, top: float, burn: float) ->
 	_nitro_was = nitro_hold
 
 
+## True while the drag strip has the road kit on loan (begin_event_nitro until end_event_nitro).
+func has_event_nitro() -> bool:
+	return not _road_nitro.is_empty()
+
+
 ## Resume the road kit and discard any strip input, including a button still held at the exit.
 func end_event_nitro() -> void:
 	if _road_nitro.is_empty():

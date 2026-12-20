@@ -1043,7 +1043,8 @@ func _clean(what: String) -> void:
 ## The car's own tune and nitro given back.
 func _tune(what: String) -> void:
 	_ok(is_equal_approx(_car.top_mult, 1.0) and is_equal_approx(_car.accel_mult, 1.0) and is_equal_approx(_car.high_mult, 0.75) and not _car.nitro_owned and not _car.nitro_on \
-			and is_equal_approx(_car.nitro_charge, 0.4) and not _police.gentle, what + ": the car's tune, nitro and the police back")
+			and is_equal_approx(_car.nitro_charge, 0.4) and not _car.has_event_nitro() and not _police.gentle,
+			what + ": the car's tune, nitro (no strip loan left) and the police back")
 
 
 ## The ✕ in `label`'s stage: the words, the stand-down, everything down.
