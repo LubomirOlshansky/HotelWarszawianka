@@ -1312,6 +1312,7 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 	var traffic := on_screen.get_object()
 	if traffic != null and "walker_index" in traffic:
 		_walker_index = traffic.get("walker_index") as WalkerIndex
+		_walker_index.add_publisher(_publish_now)
 		if traffic.has_method("cut_corridor_occupied"):
 			_cut_corridor = Callable(traffic, "cut_corridor_occupied")
 	_rng.seed = seed_value
@@ -3406,6 +3407,9 @@ func _police_site(s: Dictionary, eye2: Vector2) -> void:
 func _end_walk() -> void:
 	walk_mode = ""
 	walkers.clear()
+	# The 10 Hz walk tick stops with no walkers, and it owns this layer's clear (review R20 S3).
+	if _walker_index != null:
+		_walker_index.clear(WalkerIndex.Layer.CROWD_WALKERS)
 	_walk_mm.visible_instance_count = 0
 	_walk_mmi.visible = false
 	Models.rain_sync(_walk_umb, _walk_mmi, false)
@@ -3733,6 +3737,16 @@ func walker_pos(i: int) -> Vector3:
 	var dir := (pts[k + 1] - pts[k]) / seg
 	var q := pts[k].lerp(pts[k + 1], f) + Vector2(-dir.y, dir.x) * float(w["off"])
 	return Vector3(q.x, lerpf(h[k], h[k + 1], f), q.y)
+
+
+## The people index's flip to wanted (walker_index.gd set_wanted): the standing figures and the
+## walking crowd as they are now, instead of at the next site tick (up to TICK) or walk tick.
+func _publish_now() -> void:
+	_publish_sites()
+	if walkers.is_empty() or _walk_mm == null:
+		_walker_index.clear(WalkerIndex.Layer.CROWD_WALKERS)
+	else:
+		_move_walkers()
 
 
 ## The walkers' figures, 10 times a second while the view is near their box.
