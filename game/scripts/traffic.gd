@@ -485,6 +485,8 @@ const CUT_SPAN_PAD := 4.0
 const CUT_WALK_MARGIN := 0.5
 const CUT_LOOK_HZ := 10.0
 const CUT_BLOCK_WAIT := 1.0
+## Seconds a retreat may make no reverse progress before it looks forward again (_resume_cut).
+const CUT_BACK_STALL := 1.5
 const HOP_STOP := 6.0
 ## Look for the player's footprint along the whole hop at roughly this spacing (m).
 const HOP_SAMPLE := 2.0
@@ -1250,11 +1252,15 @@ func _process(dt: float) -> void:
 	# The people index is read only by drivers that take shortcuts (the cut look, backing out of
 	# a refused one). The crazy town drivers do (crazy_route gives them a cut table), so outside
 	# races it is on while one is out (Mac bench #1573 r5: people +0.05 ms, the walker check's cost).
-	walker_index.wanted = false
-	for d in _racers:
-		if not d.cuts.is_empty() or d.on_cut or d.cut_reversing:
-			walker_index.wanted = true
-			break
+	# A committed cut keeps it on whoever drives it: a race cancelled mid-cut turns its rival back
+	# into a cruiser (race_accel 0) that still finishes or backs out of the cut (review R20-G2).
+	var want := not _committed_cuts.is_empty()
+	if not want:
+		for d in _racers:
+			if not d.cuts.is_empty() or d.on_cut or d.cut_reversing:
+				want = true
+				break
+	walker_index.set_wanted(want)
 	var i := 0
 	visible_count = 0
 	_tick += 1
@@ -3177,15 +3183,23 @@ func _retreat_from_cut(d: Driver, dt: float) -> void:
 	_refuse_cut(d)
 	d.cut_reversing = true
 	d.back_v = 0.0
+	d.cut_wait = 0.0
 	_drive_cut_back(d, dt)
 
 
+## Backing out of a refused cut. `cut_wait` counts the seconds with no reverse progress: a car,
+## the player or a walker behind can hold it for good, so after CUT_BACK_STALL it looks forward
+## again and drives on through the cut once the way is clear (review R20-G3).
 func _drive_cut_back(d: Driver, dt: float) -> void:
 	d.v = 0.0
 	var room := _room_behind(d).x
 	var speed := minf(d.back_v + ACCEL * dt, BACK_TURN)
 	var step := _walker_reverse_room(d, minf(speed * dt, room))
 	d.back_v = maxf(step, 0.0) / dt
+	d.cut_wait = 0.0 if step > 0.0 else d.cut_wait + dt
+	if d.cut_wait >= CUT_BACK_STALL and _resume_cut(d):
+		_place(d)
+		return
 	d.cu -= maxf(step, 0.0)
 	if d.cu <= 0.0 and step > 0.0:
 		d.cu = 0.0
@@ -3194,6 +3208,26 @@ func _drive_cut_back(d: Driver, dt: float) -> void:
 	else:
 		d.ls = graph.e_s0[d.next_edge] - (d.conn_len - d.cu)
 	_place(d)
+
+
+## A stalled retreat drives on through the cut when its forward sweep is clear. The cut counts
+## as taken again (the refusal had uncounted it); the race keeps its road-only route from the far
+## end, which the refusal already queued.
+func _resume_cut(d: Driver) -> bool:
+	if not d.in_conn or not d.on_cut or d.next_edge < 0 or d.conn.size() != 4:
+		return false
+	var cut := Vector2i(graph.e_b[d.edge], graph.e_a[d.next_edge])
+	if not walker_index.is_empty() and _cut_gap(d, PackedFloat32Array(), cut) < INF:
+		d.cut_wait = 0.0  # still occupied: look again after another stall
+		return false
+	d.cut_reversing = false
+	d.back_v = 0.0
+	d.cut_wait = 0.0
+	if d.cut_edge != d.edge:
+		d.cut_edge = d.edge
+		d.cuts_taken += 1
+	d.ls = graph.e_s0[d.next_edge] - (d.conn_len - d.cu)
+	return true
 
 
 static func _cut_span_near(spans: PackedFloat32Array, a: float, b: float) -> bool:

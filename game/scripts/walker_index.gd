@@ -25,7 +25,30 @@ class Buckets:
 ## outside races); they still clear, and publish again the frame a racer comes out.
 var wanted := true
 
+## Each publisher's "publish what you have now" call (pedestrians, crowds, city life register in
+## setup). Publishers skip their adds while nobody reads, so the index is stale or empty the
+## frame demand starts; the first shortcut commitment can come on that same frame, before any
+## publisher's own tick (review R20-G1). set_wanted() runs them all on the flip.
+var _publishers: Array[Callable] = []
+
 var _layers: Array[Buckets] = [Buckets.new(), Buckets.new(), Buckets.new(), Buckets.new()]
+
+
+func add_publisher(publish_now: Callable) -> void:
+	if not _publishers.has(publish_now):
+		_publishers.append(publish_now)
+
+
+## Traffic's once-a-frame demand. Turning on refreshes every layer before anyone reads it.
+func set_wanted(on: bool) -> void:
+	if on == wanted:
+		return
+	wanted = on
+	if not on:
+		return
+	for publish_now in _publishers:
+		if publish_now.is_valid():
+			publish_now.call()
 
 
 func clear(layer: Layer) -> void:

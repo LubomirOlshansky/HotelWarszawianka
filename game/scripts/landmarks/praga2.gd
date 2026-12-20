@@ -4470,6 +4470,14 @@ func _t74_portico() -> void:
 	for k in vs.size() - 1:
 		_t74_face(5.9, vs[k] + 0.7, 5.9, vs[k + 1] - 0.7)
 		kit_railing(0.0, vs[k + 1] - vs[k] - 1.4, g + 0.3, g + 3.4, T74_GATE, 0.25, 0.1)
+		# R20-M1: the gate is closed iron; a car must not pass between the columns (the service
+		# approach from Targowa ends here).
+		# (World points: the face above moved the frame.)
+		var gn := Vector2(-T74_AXIS.y, T74_AXIS.x)
+		var g0 := T74_ORIGIN + T74_AXIS * 5.8 + gn * (vs[k] + 0.7)
+		var g1 := T74_ORIGIN + T74_AXIS * 5.8 + gn * (vs[k + 1] - 0.7)
+		var gw := T74_AXIS * 0.2
+		_collide(PackedVector2Array([g0, g1, g1 + gw, g0 + gw]))
 	_t74_face(-0.3, 19.3, -0.3, 40.8)
 	var at: Array = []
 	for k in 12:
