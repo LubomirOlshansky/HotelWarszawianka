@@ -11,6 +11,7 @@ const Heli := preload("res://scripts/heli.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Trams := preload("res://scripts/trams.gd")
 const Rivals := preload("res://scripts/rivals.gd")
+const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Models := preload("res://scripts/models.gd")
 const Police := preload("res://scripts/police.gd")
 const Access := preload("res://scripts/access.gd")
@@ -1120,17 +1121,31 @@ static func _lineup_layout() -> Array:
 	]
 	var learner_row: Array = []
 	var wedding_row: Array = []
-	var dress_rows := [plain_row, learner_row, wedding_row]
+	var cabin_b_row: Array = []
+	var cabin_c_row: Array = []
+	var cabin_rows := [plain_row, cabin_b_row, cabin_c_row]
+	var names := [
+		["compact hatch", "city car", "small crossover"],
+		["pilot saloon", "liftback", "2000s saloon"],
+		["modern estate", "older wagon", "utility pickup"],
+		["compact SUV", "coupé crossover", "MPV"],
+	]
+	var finishes := [[0, 3, 2], [1, 0, 1], [1, 0, 3], [2, 3, 0]]
+	var swatches := [[12, 16, 5], [8, 17, 13], [24, 15, 20], [4, 18, 2]]
 	for shape in Models.TRAFFIC[Traffic.Kind.CAR].size():
 		var look: Dictionary = Models.TRAFFIC[Traffic.Kind.CAR][shape]
+		var x := (shape - 1.5) * 3.6
+		for cabin in 3:
+			var paint := FleetLooks.pack(FleetLooks.SWATCHES[swatches[shape][cabin]], cabin, finishes[shape][cabin])
+			cabin_rows[cabin].append([cars, shape, paint, x, 0.0, names[shape][cabin]])
 		var paint: String = ["#b8bcc0", "#24324a", "#4c6650", "#2b2c2f"][shape]
-		for dress in [Traffic.DRESS_NONE, Traffic.DRESS_ELKA, Traffic.DRESS_WEDDING]:
-			var suffix: String = ["", ", learner", ", wedding"][dress]
-			dress_rows[dress].append([cars, Traffic.body_alpha(Traffic.Kind.CAR, shape, false, dress), paint,
-					(shape - 1.5) * 3.6, 0.0, str(look["name"]) + suffix])
+		learner_row.append([cars, Traffic.body_alpha(Traffic.Kind.CAR, shape, false, Traffic.DRESS_ELKA),
+				paint, x, 0.0, str(look["name"]) + ", learner"])
+		wedding_row.append([cars, Traffic.body_alpha(Traffic.Kind.CAR, shape, false, Traffic.DRESS_WEDDING),
+				paint, x, 0.0, str(look["name"]) + ", wedding"])
 
 	# Reserve each row's deepest body plus a gap. The tram gets its own column in the bus row.
-	var rows := [bus_row, rival_row, service_row, player_row, plain_row, learner_row, wedding_row]
+	var rows := [bus_row, rival_row, service_row, player_row, plain_row, cabin_b_row, cabin_c_row, learner_row, wedding_row]
 	var next_edge := 0.0
 	var player_z := 0.0
 	var entries: Array = []

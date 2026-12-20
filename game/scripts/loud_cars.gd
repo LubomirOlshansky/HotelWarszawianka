@@ -162,8 +162,10 @@ func _build_meet() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = Models.traffic_mesh(1)
+	Models.InstanceBuffers.prepare(mm)
+	mm.mesh = Models.traffic_mesh(1, false)
 	mm.instance_count = cars.size()
+	Models.InstanceBuffers.whiten(mm)
 	var body := StaticBody3D.new()
 	body.name = "MeetSolids"
 	for i in cars.size():
@@ -191,8 +193,10 @@ func _build_meet() -> void:
 	var beam := MultiMesh.new()
 	beam.transform_format = MultiMesh.TRANSFORM_3D
 	beam.use_custom_data = true
+	Models.InstanceBuffers.prepare(beam)
 	beam.mesh = Models.headlight_pools(size.z * 0.5, 0.6, 11.0, true, 0.42, null, true)
 	beam.instance_count = cars.size()
+	Models.InstanceBuffers.whiten(beam)
 	for i in cars.size():
 		beam.set_instance_transform(i, mm.get_instance_transform(i))
 		beam.set_instance_custom_data(i, mm.get_instance_custom_data(i))

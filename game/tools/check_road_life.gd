@@ -990,17 +990,17 @@ func _check_tow_traffic(map: Node3D, digest: PackedStringArray, kind := "tow") -
 func _check_dress_shapes(digest: PackedStringArray) -> void:
 	var cars: Array = []
 	var parts := {}
-	for n: String in ["hatch", "saloon", "estate", "suv"]:
-		var sh := Models.Shape.new()
-		Models._vehicle(sh, Models.spec(n), Models.fin(Color.WHITE, Models.PAINT))
-		Models._dress(sh, Models.spec(n))
-		cars.append(sh.pos.size())
+	var shapes := Models._road_cars(false)
+	for i in shapes.size():
+		var sh: Models.Shape = shapes[i]
+		var n: String = Models.TRAFFIC[Traffic.Kind.CAR][i]["name"]
+		cars.append(sh.pos.size() / 3)
 		for k in sh.uv.size():
 			var part := roundi(sh.uv[k].x)
 			if part == roundi(Models.DRESS_L) or part == roundi(Models.DRESS_WEDDING):
 				parts["%s %d" % [n, part]] = int(parts.get("%s %d" % [n, part], 0)) + 1
 	if cars.count(cars[0]) != 4:
-		problems.append("dress: the CAR shapes have %s vertices (want the same)" % [cars])
+		problems.append("dress: the CAR shapes have %s triangles (want the same)" % [cars])
 	for n: String in ["hatch", "saloon", "estate", "suv"]:
 		for part in [roundi(Models.DRESS_L), roundi(Models.DRESS_WEDDING)]:
 			if int(parts.get("%s %d" % [n, part], 0)) == 0:
@@ -1015,7 +1015,7 @@ func _check_dress_shapes(digest: PackedStringArray) -> void:
 		hazards.append(lamps / 30)  # a box is 30 vertices (five faces, no bottom)
 	if hazards != [4, 4, 4, 4]:
 		problems.append("dress: the vans' hazard lamps per shape %s (want 4 each)" % [hazards])
-	digest.append("dress: CAR shapes %d vertices with the L box and the ribbons, vans 4 hazard lamps" % cars[0])
+	digest.append("dress: CAR shapes %d triangles with the L box and the ribbons, vans 4 hazard lamps" % cars[0])
 
 
 ## The dostawczak on the test road: a van on its hazards (the alpha says so), two people, the

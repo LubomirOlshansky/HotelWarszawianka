@@ -327,6 +327,7 @@ func _road_body_swaps(main: TestGame) -> void:
 	main.trams = Main.Trams.new()
 	main.rivals = Main.Rivals.new()
 	var car := traffic.add_car(0, 0, 30.0, 1, Color.SLATE_GRAY, Main.Traffic.DRESS_WEDDING)
+	var taxi := traffic.add_crazy(0, 0, 55.0, 3)
 	var patrol := traffic.add_police(0, 1, 40.0)
 	patrol.lights = true
 	var bus_driver := traffic.add_bus(0, 0, 80.0)
@@ -334,34 +335,42 @@ func _road_body_swaps(main: TestGame) -> void:
 	var bus := bodies[Main.Traffic.Kind.BUS] as MultiMesh
 	var day_mesh := bus.mesh
 	var car_mm := bodies[Main.Traffic.Kind.CAR] as MultiMesh
+	var taxi_mm := bodies[Main.Traffic.Kind.TAXI] as MultiMesh
 	var patrol_mm := bodies[Main.Traffic.Kind.POLICE] as MultiMesh
 	var rich_car := car_mm.mesh
+	var rich_taxi := taxi_mm.mesh
 	var rich_patrol := patrol_mm.mesh
 	var car_bounds := car_mm.custom_aabb
+	var taxi_bounds := taxi_mm.custom_aabb
 	var police_bounds := patrol_mm.custom_aabb
-	var instance_counts := Vector2i(car_mm.instance_count, patrol_mm.instance_count)
+	var instance_counts := Vector3i(car_mm.instance_count, taxi_mm.instance_count, patrol_mm.instance_count)
 	var count_before := traffic.get_child_count()
-	_expect(traffic._rich_bodies and Main.Models._car_bodies.has(false) and Main.Models._police_bodies.has(false),
-			"a rich launch prewarms both lean fallbacks")
+	_expect(traffic._rich_bodies and Main.Models._car_bodies.has(false) and Main.Models._taxi_bodies.has(false)
+			and Main.Models._police_bodies.has(false), "a rich launch prewarms all lean fallbacks")
 	for choice in [Tiers.MEDIUM, Tiers.AUTO]:
 		var upgrade: int = Tiers.HIGH if choice != Tiers.AUTO else Tiers.AUTO
 		main.car.forward_speed = -5.0
 		main.auto_quality = Tiers.MEDIUM
 		main._set_quality(choice, false)
 		var lean_car := car_mm.mesh
+		var lean_taxi := taxi_mm.mesh
 		var lean_patrol := patrol_mm.mesh
-		_expect(lean_car != rich_car and lean_patrol != rich_patrol and not traffic._rich_bodies,
-				"%s drops both body meshes immediately" % Tiers.NAMES[main.quality])
+		_expect(lean_car != rich_car and lean_taxi != rich_taxi and lean_patrol != rich_patrol
+				and lean_taxi == Main.Models.traffic_mesh(Main.Traffic.Kind.TAXI, false) and not traffic._rich_bodies,
+				"%s drops all three body meshes immediately" % Tiers.NAMES[main.quality])
 		main.auto_quality = Tiers.HIGH
 		main._set_quality(upgrade, false)
 		car.v = 8.0
+		taxi.v = 8.0
 		var start := car.pos
+		var taxi_start := taxi.pos
 		# The offscreen driver may skip an alternate tick.
 		for i in 4:
 			main._feed_life(main.car.global_position)
 			traffic._process(1.0 / 60.0)
-		_expect(car.pos.distance_to(start) > 0.02, "the fixture's driver moves during the queued upgrade")
-		_expect(traffic.body_upgrade_pending and car_mm.mesh == lean_car and patrol_mm.mesh == lean_patrol,
+		_expect(car.pos.distance_to(start) > 0.02 and taxi.pos.distance_to(taxi_start) > 0.02,
+				"the fixture's CAR and TAXI move during the queued upgrade")
+		_expect(traffic.body_upgrade_pending and car_mm.mesh == lean_car and taxi_mm.mesh == lean_taxi and patrol_mm.mesh == lean_patrol,
 				"a queued upgrade waits while the player reverses")
 		traffic.night_sign = true
 		var night_mesh := bus.mesh
@@ -374,27 +383,30 @@ func _road_body_swaps(main: TestGame) -> void:
 		main._set_quality(choice, false)
 		main.car.forward_speed = 0.0
 		main._feed_life(main.car.global_position)
-		_expect(not traffic.body_upgrade_pending and car_mm.mesh == lean_car and patrol_mm.mesh == lean_patrol,
+		_expect(not traffic.body_upgrade_pending and car_mm.mesh == lean_car and taxi_mm.mesh == lean_taxi and patrol_mm.mesh == lean_patrol,
 				"a newer downgrade cancels the queued upgrade")
 		main.auto_quality = Tiers.HIGH
 		main._set_quality(upgrade, false)
 		main.car.forward_speed = Main.Car.DETAIL_SWAP_SPEED
 		main._feed_life(main.car.global_position)
-		_expect(traffic.body_upgrade_pending and car_mm.mesh == lean_car, "the upgrade waits at the speed threshold")
+		_expect(traffic.body_upgrade_pending and car_mm.mesh == lean_car and taxi_mm.mesh == lean_taxi,
+				"the upgrade waits at the speed threshold")
 		var before_car := [car.pos, car.paint, car.shape, car.dress]
+		var before_taxi := [taxi.pos, taxi.paint, taxi.shape, taxi.slot]
 		var before_patrol := [patrol.pos, patrol.paint, patrol.shape, patrol.lights]
 		var buffers: Array[PackedFloat32Array] = []
 		for buffer in traffic._buf:
 			buffers.append(buffer.duplicate())
 		main.car.forward_speed = Main.Car.DETAIL_SWAP_SPEED - 0.01
 		main._feed_life(main.car.global_position)
-		_expect(not traffic.body_upgrade_pending and car_mm.mesh == rich_car and patrol_mm.mesh == rich_patrol,
-				"dropping below the speed threshold restores both cached rich meshes")
+		_expect(not traffic.body_upgrade_pending and car_mm.mesh == rich_car and taxi_mm.mesh == rich_taxi and patrol_mm.mesh == rich_patrol,
+				"dropping below the speed threshold restores all cached rich meshes")
 		_expect(traffic._mm == bodies and traffic._buf == buffers and traffic.get_child_count() == count_before
-				and Vector2i(car_mm.instance_count, patrol_mm.instance_count) == instance_counts
-				and car_mm.visible_instance_count == 1 and patrol_mm.visible_instance_count == 1
-				and car_mm.custom_aabb == car_bounds and patrol_mm.custom_aabb == police_bounds
+				and Vector3i(car_mm.instance_count, taxi_mm.instance_count, patrol_mm.instance_count) == instance_counts
+				and car_mm.visible_instance_count == 1 and taxi_mm.visible_instance_count == 1 and patrol_mm.visible_instance_count == 1
+				and car_mm.custom_aabb == car_bounds and taxi_mm.custom_aabb == taxi_bounds and patrol_mm.custom_aabb == police_bounds
 				and before_car == [car.pos, car.paint, car.shape, car.dress]
+				and taxi.active and before_taxi == [taxi.pos, taxi.paint, taxi.shape, taxi.slot]
 				and before_patrol == [patrol.pos, patrol.paint, patrol.shape, patrol.lights]
 				and traffic.night_sign and bus.mesh == night_mesh,
 				"manual and Auto swaps keep the drivers, buffers, bounds, counts and night bus sign")

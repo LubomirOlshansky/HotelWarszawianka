@@ -30,6 +30,7 @@ const WalkerIndex := preload("res://scripts/walker_index.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const First10 := preload("res://scripts/first10.gd")
+const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Models := preload("res://scripts/models.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Settings := preload("res://scripts/settings.gd")
@@ -84,6 +85,9 @@ func _run() -> void:
 			or Models._car_bodies.has(true) or Models._police_bodies.has(true):
 		problems.append("cold lean setup did not build just the two lean body meshes")
 	_check_road_meshes()
+	_check_look_tables()
+	_check_custom_packing()
+	await _check_spawn_contract(data, map, cam)
 	_check_avoidance_reset(traffic)
 	var focus := Vector3(AT.x, 0.0, AT.y)
 	cam.global_transform = Transform3D(Basis.IDENTITY, focus + Vector3(0.0, 80.0, 60.0)).looking_at(focus, Vector3.UP)
@@ -191,14 +195,25 @@ func _run() -> void:
 
 func _check_road_meshes() -> void:
 	for rich in [false, true]:
-		_check_raw_family("CAR", Models._road_cars(rich), rich)
+		_check_car_banks(Models._road_cars(rich), rich)
+		var taxis: Array = []
+		for shape in 4:
+			taxis.append(Models._taxi(shape, false, rich))
+		_check_taxi_parts(taxis)
 		var police: Array = []
 		for shape in 4:
 			police.append(Models._police(shape, rich))
 		_check_raw_family("POLICE", police, rich)
 		_check_lineup(rich)
-		_check_family("CAR", Models.traffic_mesh(Traffic.Kind.CAR, rich), 356 if rich else 250, 772 if rich else 618)
-		_check_family("POLICE", Models.police_mesh(rich), 800 if rich else 700, 2163 if rich else 1731)
+		var level := "rich" if rich else "lean"
+		_check_family("CAR " + level, Models.traffic_mesh(Traffic.Kind.CAR, rich), 320 if rich else 224, 772 if rich else 520)
+		_check_family("TAXI " + level, Models.traffic_mesh(Traffic.Kind.TAXI, rich), 468 if rich else 384, 0x7fffffff)
+		_check_family("POLICE " + level, Models.police_mesh(rich), 800 if rich else 700, 2163 if rich else 1731)
+		for family in [["VAN", Models.traffic_mesh(Traffic.Kind.VAN, rich)],
+				["BUS day", Models.traffic_mesh(Traffic.Kind.BUS, rich)], ["BUS night", Traffic.night_bus_mesh()]]:
+			var mesh: ArrayMesh = family[1]
+			print("%s %s body budget: %d triangles, %d unique vertices" % [
+					family[0], level, mesh.surface_get_array_index_len(0) / 3, mesh.surface_get_array_len(0)])
 	for shape in 4:
 		if Traffic.body_alpha(Traffic.Kind.CAR, shape) != shape \
 				or Traffic.body_alpha(Traffic.Kind.CAR, shape, false, Traffic.DRESS_ELKA) != shape + 12 \
@@ -227,7 +242,7 @@ func _check_raw_family(label: String, shapes: Array, rich: bool) -> void:
 			if cross.length_squared() > 1e-12:
 				var finish := [shape.uv[j], shape.col[j]]
 				visible[finish] = visible.get(finish, 0) + 1
-		var pilot := i == (1 if label == "CAR" else 0)
+		var pilot := i == 0
 		var pilot_rich := pilot and rich
 		_check_accessories(detail, visible, [
 			["tyres", Models.FIXED, Models.TYRE, 0.0, 88 if pilot_rich else 64],
@@ -238,53 +253,41 @@ func _check_raw_family(label: String, shapes: Array, rich: bool) -> void:
 			["arch lips", Models.FIXED, Color("#262a30"), 0.0, 12 if pilot_rich else 0],
 			["mirror wedges", Models.FIXED, Color("#30343b"), 0.0, 6 if pilot_rich else 0],
 		])
-		if label == "CAR":
-			_check_accessories(detail, visible, [
-				["learner box", Models.DRESS_L, Models.L_BLUE, 0.0, 10],
-				["learner letters", Models.DRESS_L, Color("#f4f4f0"), 0.0, 8],
-				["wedding ribbons", Models.DRESS_WEDDING, Color("#f8f8f4"), 0.0, 4],
-				["wedding bows", Models.DRESS_WEDDING, Color("#f0eee8"), 0.0, 4],
-				["bumpers and rails", Models.FIXED, Models.TRIM, 0.0, 40 if i in [2, 3] else 20],
-				["bouquet", Models.DRESS_WEDDING, Color.WHITE, 0.0, 10],
-				["flowers", Models.DRESS_WEDDING, Color("#f29bb8"), 0.0, 4],
-				["boot lip", Models.PAINT, Color("#aeb4bf"), 0.0, 2 if pilot_rich else 0],
-			])
-		else:
-			_check_accessories(detail, visible, [
-				["police door field", Models.FIXED, Color("#1f4fd8"), 0.0, 4 if i in [0, 3] else 0],
-				["door lettering", Models.FIXED, Models.POLICE_WHITE, 0.0, 116 if i in [0, 3] else 0],
-				["bonnet field", Models.FIXED, Color("#2254dd"), 0.0, 2 if pilot else 0],
-				["bonnet lettering", Models.FIXED, Color("#f5f6ef"), 0.0, 58 if pilot else 0],
-				["fluorescent stripes", Models.FIXED, Color("#d4e74a"), 0.0, 4 if pilot else 0],
-				["patrol checks", Models.FIXED, Color("#e5ebf2"), 0.0, 16 if pilot else 0],
-				["quarter glass", Models.FIXED, Color("#232e3c"), 0.0, 4 if pilot else 0],
-				["patrol shoulders", Models.FIXED, Color("#aebac9"), 0.0, 4 if pilot else 0],
-				["guard band", Models.FIXED, Color("#7a2430"), 0.0, 4 if i == 1 else 0],
-				["ambulance band", Models.FIXED, Color("#c52429"), 0.0, 4 if i == 2 else 0],
-				["ambulance lettering", Models.FIXED, Models.AMBULANCE_RED, 0.0, 136 if i == 2 else 0],
-				["van checks", Models.FIXED, Color("#1a45bd"), 0.0, 48 if i == 3 else 0],
-				["van skirt", Models.FIXED, Color("#2a2d33"), 0.0, 4 if i == 3 else 0],
-				["van windows", Models.FIXED, Color("#1d2025"), 0.0, 4 if i == 3 else 0],
-			])
-			var expected := {0.0: Models.BEACON_AMBER, 4.0: Models.BEACON_AMBER} if i == 1 else {
-				0.0: Models.BEACON_BLUE, 2.0: Models.BEACON_BLUE, 4.0: Models.BEACON_BLUE,
-				0.5: Models.BEACON_BLUE if i == 2 else Models.BEACON_RED,
-				2.5: Models.BEACON_BLUE if i == 2 else Models.BEACON_RED,
-				4.5: Models.BEACON_BLUE if i == 2 else Models.BEACON_RED,
-			}
-			var found := {}
-			for finish: Array in visible:
-				var uv: Vector2 = finish[0]
-				if uv.x != Models.BLINK:
-					continue
-				if expected.get(uv.y) != finish[1]:
-					problems.append("%s: unexpected beacon colour or phase %s" % [detail, finish])
-				found[uv.y] = true
-			if found.size() != expected.size():
-				problems.append("%s: missing beacon phases %s, found %s" % [detail, expected.keys(), found.keys()])
+		_check_accessories(detail, visible, [
+			["police door field", Models.FIXED, Color("#1f4fd8"), 0.0, 4 if i in [0, 3] else 0],
+			["door lettering", Models.FIXED, Models.POLICE_WHITE, 0.0, 116 if i in [0, 3] else 0],
+			["bonnet field", Models.FIXED, Color("#2254dd"), 0.0, 2 if pilot else 0],
+			["bonnet lettering", Models.FIXED, Color("#f5f6ef"), 0.0, 58 if pilot else 0],
+			["fluorescent stripes", Models.FIXED, Color("#d4e74a"), 0.0, 4 if pilot else 0],
+			["patrol checks", Models.FIXED, Color("#e5ebf2"), 0.0, 16 if pilot else 0],
+			["quarter glass", Models.FIXED, Color("#232e3c"), 0.0, 4 if pilot else 0],
+			["patrol shoulders", Models.FIXED, Color("#aebac9"), 0.0, 4 if pilot else 0],
+			["guard band", Models.FIXED, Color("#7a2430"), 0.0, 4 if i == 1 else 0],
+			["ambulance band", Models.FIXED, Color("#c52429"), 0.0, 4 if i == 2 else 0],
+			["ambulance lettering", Models.FIXED, Models.AMBULANCE_RED, 0.0, 136 if i == 2 else 0],
+			["van checks", Models.FIXED, Color("#1a45bd"), 0.0, 48 if i == 3 else 0],
+			["van skirt", Models.FIXED, Color("#2a2d33"), 0.0, 4 if i == 3 else 0],
+			["van windows", Models.FIXED, Color("#1d2025"), 0.0, 4 if i == 3 else 0],
+		])
+		var expected := {0.0: Models.BEACON_AMBER, 4.0: Models.BEACON_AMBER} if i == 1 else {
+			0.0: Models.BEACON_BLUE, 2.0: Models.BEACON_BLUE, 4.0: Models.BEACON_BLUE,
+			0.5: Models.BEACON_BLUE if i == 2 else Models.BEACON_RED,
+			2.5: Models.BEACON_BLUE if i == 2 else Models.BEACON_RED,
+			4.5: Models.BEACON_BLUE if i == 2 else Models.BEACON_RED,
+		}
+		var found := {}
+		for finish: Array in visible:
+			var uv: Vector2 = finish[0]
+			if uv.x != Models.BLINK:
+				continue
+			if expected.get(uv.y) != finish[1]:
+				problems.append("%s: unexpected beacon colour or phase %s" % [detail, finish])
+			found[uv.y] = true
+		if found.size() != expected.size():
+			problems.append("%s: missing beacon phases %s, found %s" % [detail, expected.keys(), found.keys()])
 
-			if pilot:
-				_check_patrol_margin(detail, shape)
+		if pilot:
+			_check_patrol_margin(detail, shape)
 
 
 func _check_patrol_margin(detail: String, shape: Models.Shape) -> void:
@@ -311,6 +314,363 @@ func _check_accessories(detail: String, visible: Dictionary, cases: Array) -> vo
 			problems.append("%s: %s has %d visible triangles, wanted %d" % [detail, c[0], count, c[4]])
 
 
+func _check_car_banks(shapes: Array, rich: bool) -> void:
+	var base: Models.Shape = shapes[0]
+	for chassis in shapes.size():
+		var s: Models.Shape = shapes[chassis]
+		if s.uv != base.uv or s.col != base.col or s.flip != base.flip:
+			problems.append("CAR %d: moulds disagree on UV, colour or winding order" % chassis)
+		var roofs: Array[Rect2] = [Rect2(), Rect2(), Rect2()]
+		var visible := {}
+		for j in range(0, s.uv.size(), 3):
+			var uv := s.uv[j]
+			var tag := int(-uv.y) - 16
+			var tagged := tag >= 0 and tag < 16 and uv.x in [Models.PAINT, Models.FIXED]
+			if uv != s.uv[j + 1] or uv != s.uv[j + 2] or (uv.x == Models.PAINT or uv.y < 0.0) and not tagged:
+				problems.append("CAR %d: invalid selector on triangle %d" % [chassis, j / 3])
+				return
+			if tagged and tag % 4 == 1:
+				var cabin := tag / 4 - 1
+				for k in range(j, j + 3):
+					var v := Vector2(s.pos[k].x, s.pos[k].z)
+					roofs[cabin] = Rect2(v, Vector2.ZERO) if roofs[cabin] == Rect2() else roofs[cabin].expand(v)
+			var cross := (s.pos[j + 1] - s.pos[j]).cross(s.pos[j + 2] - s.pos[j])
+			if cross.length_squared() > 1e-12:
+				var finish := [uv, s.col[j]]
+				visible[finish] = visible.get(finish, 0) + 1
+		if roofs[0] == roofs[1] or roofs[1] == roofs[2] or roofs[0] == roofs[2]:
+			problems.append("CAR %d: cabin roofs need distinct footprints" % chassis)
+		_check_accessories("CAR %d" % chassis, visible, [
+			["tyres", Models.FIXED, Models.TYRE, 0.0, 88 if rich else 56],
+			["hubs", Models.FIXED, Models.HUB, -19.0, 24 if rich else 16],
+			["learner box", Models.DRESS_L, Models.L_BLUE, 0.0, 10],
+			["learner letters", Models.DRESS_L, Color("#f4f4f0"), 0.0, 8],
+			["wedding ribbons", Models.DRESS_WEDDING, Color("#f8f8f4"), 0.0, 8],
+			["wedding bows", Models.DRESS_WEDDING, Color("#f0eee8"), 0.0, 4],
+			["bouquet", Models.DRESS_WEDDING, Color.WHITE, 0.0, 10],
+			["flowers", Models.DRESS_WEDDING, Color("#f29bb8"), 0.0, 4],
+			["cabin A rails", Models.FIXED, Models.TRIM, -22.0, 4 if chassis >= 2 else 0],
+			["cabin A mirrors", Models.FIXED, Color("#30343b"), -22.0, 6 if rich else 0],
+			["cabin C tonneau", Models.FIXED, Color("#51545a"), -28.0, 2 if chassis == 2 else 0],
+			["plate strips", Models.FIXED, Models.L_BLUE, 0.0, 4 if rich else 0],
+			["DRLs", Models.HEAD_LAMP, Color("#e0edff"), 0.0, 4 if rich else 0],
+			["secondary tails", Models.TAIL_LAMP, Color("#e34c42"), 0.0, 4 if rich else 0],
+		])
+		_check_car_contact(s, chassis, rich)
+
+
+## Signed clearance from a fitting to its body, on a ray coming in from outside.
+func _surface_gap(s: Models.Shape, point: Vector3, out: Vector3, surface: PackedInt32Array) -> float:
+	var origin := point + out * 0.25
+	var gap := INF
+	for j in surface:
+		var hit: Variant = Geometry3D.ray_intersects_triangle(origin, -out, s.pos[j], s.pos[j + 1], s.pos[j + 2])
+		if hit != null:
+			gap = minf(gap, origin.distance_to(hit) - 0.25)
+	return gap
+
+
+func _check_car_contact(s: Models.Shape, chassis: int, rich: bool) -> void:
+	var detail := "CAR %d %s" % [chassis, "rich" if rich else "lean"]
+	var shell := PackedInt32Array()
+	var tread := PackedInt32Array()
+	for j in range(0, s.pos.size(), 3):
+		if s.uv[j].y == -16.0 or s.uv[j].y == -18.0 or s.col[j] == Models.WELL:
+			shell.append(j)
+		if s.col[j] == Models.TYRE and absf(s.nrm[j].x) < 0.01:
+			tread.append(j)
+	for j in range(0, s.pos.size(), 3):
+		var ribbon := s.uv[j].x == Models.DRESS_WEDDING and s.col[j] == Color("#f8f8f4")
+		if not ribbon and not (s.uv[j].x == Models.FIXED and s.col[j] in [Models.PLATE, Models.L_BLUE]):
+			continue
+		var centre := (s.pos[j] + s.pos[j + 1] + s.pos[j + 2]) / 3.0
+		for k in range(j, j + 3):
+			var point := centre.lerp(s.pos[k], 0.90)
+			var gap := _surface_gap(s, point, Vector3.UP if ribbon else s.nrm[j], shell)
+			if gap < 0.003 or gap > 0.024:
+				problems.append("%s: %s clearance %.3f m at %s" % [detail, "ribbon" if ribbon else "plate", gap, point])
+				break
+	if rich:
+		return
+	var spec := Models.spec(Models.TRAFFIC[0][chassis]["name"])
+	var r: float = spec["r"]
+	var wc := r * cos(PI / 6.0)
+	for side: float in [-1.0, 1.0]:
+		var view := Vector3(side * 0.04, 0.55, 1.0).normalized()
+		for axle: float in [spec["axle_f"], spec["axle_r"]]:
+			var x: float = side * (spec["W"] + 0.014)
+			# Sample the low rear tread and the raised crown from above and behind the wheel.
+			for point: Vector3 in [Vector3(x, wc * 1.12, axle + r * 0.94), Vector3(x, wc * 2.0, axle)]:
+				if absf(_surface_gap(s, point, view, tread)) > 0.001 or _surface_gap(s, point, view, shell) <= 0.0:
+					problems.append("%s: open or obscured tread at %s" % [detail, point])
+
+
+func _check_taxi_parts(shapes: Array) -> void:
+	var base: Models.Shape = shapes[0]
+	for i in shapes.size():
+		var s: Models.Shape = shapes[i]
+		if s.col != base.col or s.uv != base.uv:
+			problems.append("TAXI %d: morph streams disagree" % i)
+		var visible := {}
+		for j in range(0, s.pos.size(), 3):
+			var cross := (s.pos[j + 1] - s.pos[j]).cross(s.pos[j + 2] - s.pos[j])
+			if cross.length_squared() > 1e-12:
+				var finish := [s.uv[j], s.col[j]]
+				visible[finish] = visible.get(finish, 0) + 1
+		_check_accessories("TAXI %d" % i, visible, [
+			["city sign", Models.LIT_SIGN, Color("#f3c72b"), 0.0, 10 if i == Models.TAXI_CITY else 0],
+			["checker band", Models.FIXED, Color("#f3c72b"), 0.0, 4 if i == Models.TAXI_CITY else 0],
+			["phone screens", Models.LIT_SIGN, Color("#e8f4ff"), 0.0, 4 if i == Models.TAXI_APP else 0],
+			["nose grille", Models.FIXED, Models.GRILLE, 0.0, [12, 0, 2, 2][i]],
+			["wing top band", Models.FIXED, Color("#bfc3c7"), 0.0, 2 if i == Models.TAXI_SUPERCAR else 0],
+			["wedge exhaust rims", Models.FIXED, Color("#7d8086"), 0.0, 8 if i == Models.TAXI_SUPERCAR else 0],
+			["wagon exhaust rims", Models.FIXED, Color("#c9ccd1"), 0.0, 4 if i == Models.TAXI_PASAT else 0],
+			["wagon stacked lamps", Models.TAIL_LAMP, Color("#e35342"), 0.0, 8 if i == Models.TAXI_PASAT else 0],
+		])
+		if i in [Models.TAXI_SUPERCAR, Models.TAXI_PASAT]:
+			_check_wild_bumpers(s, i)
+
+
+func _check_wild_bumpers(s: Models.Shape, shape: int) -> void:
+	var shell := PackedInt32Array()
+	for j in range(0, s.pos.size(), 3):
+		if s.uv[j].x == Models.PAINT or s.col[j] == Models.TRIM:
+			shell.append(j)
+	var exposed := 0
+	for j in range(0, s.pos.size(), 3):
+		var centre := (s.pos[j] + s.pos[j + 1] + s.pos[j + 2]) / 3.0
+		var out := s.nrm[j]
+		if shape == Models.TAXI_PASAT and s.col[j] == Color("#141518") and centre.y < 0.5 and out.z > 0.5:
+			var gap := _surface_gap(s, centre, out, shell)
+			if gap >= 0.003 and gap <= 0.02:
+				exposed += 1
+		elif shape == Models.TAXI_SUPERCAR and s.col[j] == Color("#1c1d20") and centre.y < 0.25 and out.y > 0.5:
+			if absf(centre.z) > 2.2 and _surface_gap(s, centre, out, shell) > 0.002:
+				exposed += 1
+	var wanted := 6 if shape == Models.TAXI_SUPERCAR else 4
+	if exposed != wanted:
+		problems.append("TAXI %d: %d of %d splitter, diffuser or bumper panel triangles are exposed" % [shape, exposed, wanted])
+
+
+func _check_look_tables() -> void:
+	for c: Color in FleetLooks.SWATCHES:
+		if c.s > 0.5 and (c.h < 0.11 or c.h > 0.95 or (c.h > 0.55 and c.h < 0.7)):
+			problems.append("ordinary fleet uses reserved paint " + c.to_html(false))
+	for kind in Models.TRAFFIC.size():
+		var rows: Array = Models.TRAFFIC[kind]
+		var boundary := 0.0
+		var last := 0
+		for i in rows.size():
+			var share: float = rows[i]["share"]
+			if share > 0.0:
+				if FleetLooks.body_shape(rows, boundary) != i or FleetLooks.body_shape(rows, boundary + share * 0.5) != i:
+					problems.append("family %d shape %d: wrong choice at boundary %.2f" % [kind, i, boundary])
+				boundary += share
+				last = i
+		if FleetLooks.body_shape(rows, 1.0) != last:
+			problems.append("family %d: inclusive endpoint chose a reserved shape" % kind)
+	for van in [false, true]:
+		var rows := FleetLooks.VAN_ROWS if van else FleetLooks.CAR_ROWS
+		for shape in rows.size():
+			var weight := 0
+			for row: Array in rows[shape]:
+				weight += row[0]
+			var counts := {}
+			for roll in FleetLooks.TABLE_SIZE:
+				var code := FleetLooks.sample(shape, roll, van)
+				var cabin := code >> 7
+				var swatch := code & 31
+				var finish := (code >> 5) & 3
+				var light: bool = FleetLooks.SWATCHES[swatch].get_luminance() >= 0.48
+				if cabin >= rows[shape].size() or (van and finish != 0) or (finish >= 2 and finish != (2 if light else 3)):
+					problems.append("bad look table entry %d for shape %d" % [code, shape])
+					return
+				counts[code] = counts.get(code, 0) + 1
+			for cabin in rows[shape].size():
+				var row: Array = rows[shape][cabin]
+				var expected := float(FleetLooks.TABLE_SIZE * row[0]) / weight
+				var cabin_total := 0
+				var cabin_contrast := 0
+				var cabin_chrome := 0
+				for swatch in FleetLooks.SWATCHES.size():
+					var total := 0
+					var contrast := 0
+					var chrome := 0
+					for finish in 4:
+						var count: int = counts.get(swatch | (finish << 5) | (cabin << 7), 0)
+						total += count
+						chrome += count if finish == 1 else 0
+						contrast += count if finish >= 2 else 0
+					cabin_total += total
+					cabin_contrast += contrast
+					cabin_chrome += chrome
+					if absf(total - expected * row[1][swatch / 4] / 400.0) > 1.1:
+						problems.append("look distribution: shape %d cabin %d swatch %d" % [shape, cabin, swatch])
+				if (absf(cabin_total - expected) > 1.01
+						or absf(cabin_contrast - cabin_total * row[2] / 100.0) > 0.51
+						or (not van and absf(cabin_chrome - (cabin_total - cabin_contrast) * 0.35) > 0.51)):
+					problems.append("finish distribution: shape %d cabin %d" % [shape, cabin])
+
+
+func _paint_round_trip(rgb: Vector3, paint: Color, cabin: int, finish: int, tolerance: float) -> bool:
+	var bank := floori(rgb.x * 0.5)
+	var treatment := floori(rgb.y * 0.5)
+	var unpacked := rgb - Vector3(2 * bank, 2 * treatment, 0)
+	var error := (unpacked - Vector3(paint.r, paint.g, paint.b)).abs()
+	return bank == cabin and treatment == finish and error[error.max_axis_index()] <= tolerance
+
+
+func _check_custom_packing() -> void:
+	var half := PackedByteArray()
+	half.resize(2)
+	var raw := PackedFloat32Array()
+	var fixtures: Array[Color] = []
+	for cabin in 4:
+		for finish in 4:
+			for byte in 256:
+				var paint := Color8(byte, 255 - byte, (byte * 17) % 256)
+				for mode in [0, 4, 8, 12, 16]:
+					paint.a = float(mode + byte % 4)
+					var packed := FleetLooks.pack(paint, cabin, finish)
+					var mobile := PackedFloat32Array([packed.r, packed.g, packed.b, packed.a])
+					var wide := Vector3(mobile[0], mobile[1], mobile[2])
+					if not _paint_round_trip(wide, paint, cabin, finish, 0.000001) or mobile[3] != paint.a:
+						problems.append("Mobile look or alpha round trip failed")
+						return
+					for axis in 3:
+						half.encode_half(0, mobile[axis])
+						wide[axis] = half.decode_half(0)
+					half.encode_half(0, mobile[3])
+					var alpha := roundi(half.decode_half(0))
+					# Godot's encoder truncates to binary16. Its largest step here is 1/256.
+					if (not _paint_round_trip(wide, paint, cabin, finish, 1.0 / 256.0)
+							or alpha != int(paint.a) or alpha % 4 != byte % 4):
+						problems.append("binary16 look or beam alpha round trip failed")
+						return
+					if byte == 137:
+						raw.resize(raw.size() + 12)
+						raw.append_array(mobile)
+						fixtures.append(packed)
+	if not _paint_round_trip(Vector3.ONE, Color.WHITE, 0, 0, 0.0):
+		problems.append("unencoded white paint changed")
+	var compat := Models.InstanceBuffers.widen
+	Models.InstanceBuffers.widen = true
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	Models.InstanceBuffers.prepare(mm)
+	mm.instance_count = fixtures.size()
+	Models.InstanceBuffers.send(mm.get_rid(), raw)
+	for i in fixtures.size():
+		var p := fixtures[i]
+		var wide := Models.InstanceBuffers._wide
+		var expected := PackedFloat32Array([1, 1, 1, 1, p.r, p.g, p.b, p.a])
+		if not mm.use_colors or wide.slice(i * 20 + 12, i * 20 + 20) != expected:
+			problems.append("Compatibility whitening changed the packed custom floats")
+			break
+	Models.InstanceBuffers.widen = compat
+
+
+const PARENT_SPAWN_DIGEST := "81dcf6952fe276e04798f285cb0301c547ad784eed78d7897c3dbc85477da916"
+
+
+func _check_spawn_contract(data: Dictionary, map: Node3D, cam: Camera3D) -> void:
+	var first := ""
+	for repeat in 2:
+		var graph := LaneGraph.new(data["graph"], map)
+		var traffic := Traffic.new()
+		root.add_child(traffic)
+		traffic.set_process(false)
+		traffic.set_physics_process(false)
+		await traffic.setup(graph, map, cam, {})
+		var digests := _spawn_digests(traffic)
+		if repeat == 0:
+			_check_pooled_looks(traffic)
+		if digests[0] != PARENT_SPAWN_DIGEST:
+			problems.append("spawn digest differs from the parent " + digests[0])
+		if repeat == 0:
+			first = digests[1]
+		elif digests[1] != first:
+			problems.append("same-seed traffic looks diverged after pool reuse")
+		traffic.free()
+	print("traffic spawn digest %s; same-seed paint digest %s" % [PARENT_SPAWN_DIGEST, first])
+
+
+func _spawn_digests(traffic: Traffic) -> PackedStringArray:
+	var graph := traffic.graph
+	traffic.player_pos = Vector3.INF
+	traffic.loud_target = 1
+	traffic.crazy_target = 1
+	traffic.elka_share = 0.1
+	for e in graph.e_len.size():
+		if graph.e_class[e] <= 2 and graph.e_s1[e] - graph.e_s0[e] > 50.0:
+			traffic._slot_e.append(e)
+			traffic._slot_s.append((graph.e_s0[e] + graph.e_s1[e]) * 0.5)
+			traffic._slot_sum.append(float(traffic._slot_e.size()))
+	var rows := PackedStringArray()
+	var looks := PackedStringArray()
+	var seen := {}
+	for attempt in 400:
+		if not traffic._try_spawn(true):
+			continue
+		var d := traffic.drivers().back() as Traffic.Driver
+		rows.append("%d,%d,%d,%d,%d,%d,%d,%.4f,%.4f,%.4f" % [
+				attempt, d.kind, d.shape, d.edge, d.lane, d.dress, d.crazy, d.s, d.speed_factor, d.accel_factor])
+		var packed := d.upload_paint
+		looks.append(str(packed))
+		var generated := d.kind == Traffic.Kind.CAR and d.dress == Traffic.DRESS_NONE
+		if generated:
+			seen[Vector2i(d.shape, floori(packed.r * 0.5))] = true
+		elif d.upload_paint != d.paint:
+			problems.append("a non-CAR or dressed driver uploaded a generated cabin or finish")
+		traffic._release(d)
+	if seen.size() != 12:
+		problems.append("spawn fixture missed a cabin")
+
+	rows.append(str([traffic._rng.state, traffic._looks.state, traffic._loud_rng.state,
+			traffic._crazy_rng.state, traffic._elka_rng.state, traffic._tow_rng.state]))
+	return PackedStringArray(["\n".join(rows).sha256_text(), "\n".join(looks).sha256_text()])
+
+
+func _check_pooled_looks(traffic: Traffic) -> void:
+	for attempt in 128:
+		if not traffic._try_spawn(true):
+			continue
+		var d := traffic.drivers().back() as Traffic.Driver
+		var packed := d.upload_paint
+		if d.kind != Traffic.Kind.CAR or packed == d.paint:
+			traffic._release(d)
+			continue
+		var edge := d.edge
+		var lane := d.lane
+		var distance := d.s
+		var pose := d.pos
+		var yaw := d.yaw
+		var shape := d.shape
+		traffic._write()
+		var at := d.slot * 16 + 12
+		var expected := PackedFloat32Array([packed.r, packed.g, packed.b, float(shape)])
+		if traffic._buf[d.kind].slice(at, at + 4) != expected:
+			problems.append("live CAR upload lost its paint, cabin, finish or shape")
+		traffic.teleport(d, edge, lane, distance)
+		if d.upload_paint != packed:
+			problems.append("teleport lost the generated look")
+		traffic._release(d)
+		if d.upload_paint != d.paint:
+			problems.append("release retained a generated appearance")
+		var wreck := traffic.add_parked_car(edge, distance, pose, yaw, lane, shape, Color.WHITE)
+		if wreck != d or wreck.upload_paint != Color.WHITE:
+			problems.append("scripted wreck inherited paint from its previous pool occupant")
+		traffic.drop_parked(wreck)
+		var wedding := traffic.add_car(edge, lane, distance, shape, Color.WHITE, Traffic.DRESS_WEDDING)
+		traffic._write()
+		at = wedding.slot * 16 + 12
+		if traffic._buf[wedding.kind].slice(at, at + 4) != PackedFloat32Array([1, 1, 1, shape + 16]):
+			problems.append("scripted wedding car did not upload its authored A/0 look and mode")
+		return
+	problems.append("pool fixture could not find a generated look")
+
+
 func _check_lineup(rich: bool) -> void:
 	var old_detail := Models.rich_road
 	Models.rich_road = rich
@@ -324,18 +684,12 @@ func _check_lineup(rich: bool) -> void:
 		for j in range(i):
 			if footprint.intersects(entries[j][6]):
 				problems.append("lineup: %s overlaps %s" % [entry[5], entries[j][5]])
-	for name in ["supercar", "pasatini", "tow truck", "tow truck loaded", "fire engine"]:
+	for name in ["supercar", "pasatini", "tow truck", "tow truck loaded", "fire engine",
+			"compact hatch", "city car", "small crossover", "pilot saloon", "liftback", "2000s saloon",
+			"modern estate", "older wagon", "utility pickup", "compact SUV", "coupé crossover", "MPV"]:
 		if not names.has(name):
 			problems.append("lineup: missing " + name)
 	print("lineup %s: checked %d vehicle footprints" % ["rich" if rich else "lean", entries.size()])
-	if not rich:
-		var counts := []
-		for name in ["taxi", "panel van", "bus", "solo bus, night sign"]:
-			for entry: Array in entries:
-				if entry[5] == name:
-					counts.append(harness._triangles(entry[0]))
-					break
-		print("other traffic body budgets, both levels: TAXI %d, VAN %d, BUS day %d, BUS night %d triangles" % counts)
 	Models.rich_road = old_detail
 
 
@@ -381,13 +735,14 @@ func _unpack_normal(packed: float) -> Vector3:
 func _check_shape(label: String, shape: int, pos: PackedVector3Array, nrm: PackedVector3Array,
 		idx: PackedInt32Array) -> void:
 	var bounds := AABB(pos[0], Vector3.ZERO)
-	for p in pos:
-		if not p.is_finite():
-			problems.append("%s %d: nonfinite vertex" % [label, shape])
+	for i in pos.size():
+		if not pos[i].is_finite() or not nrm[i].is_finite():
+			problems.append("%s %d: nonfinite vertex or normal" % [label, shape])
 			return
-		bounds = bounds.expand(p)
+		bounds = bounds.expand(pos[i])
+	var min_height := 1.10 if label.begins_with("TAXI") and shape == Models.TAXI_SUPERCAR else 1.2
 	if absf(bounds.position.y) > 0.002 or bounds.size.x < 1.5 or bounds.size.x > 2.4 \
-			or bounds.size.y < 1.2 or bounds.size.y > 3.0 or bounds.size.z < 3.8 or bounds.size.z > 5.5:
+			or bounds.size.y < min_height or bounds.size.y > 3.0 or bounds.size.z < 3.8 or bounds.size.z > 5.5:
 		problems.append("%s %d: bad body bounds %s" % [label, shape, bounds])
 	var count := idx.size() if not idx.is_empty() else pos.size()
 	for i in range(0, count, 3):
@@ -409,7 +764,7 @@ func _sample_submissions(data: Dictionary, map: Node3D, cam: Camera3D) -> void:
 	var old_detail := Models.rich_road
 	var default_traffic := float(Settings.TRAFFIC[Settings.new().traffic])
 	cam.size = 40.0
-	for level in [Tiers.LOW, Tiers.MEDIUM, Tiers.HIGH]:
+	for level in [Tiers.LOW, Tiers.MEDIUM, Tiers.HIGH, Tiers.ULTRA]:
 		Models.rich_road = level >= Tiers.HIGH
 		for spot: Vector2 in [First10.START, Vector2(-1392.0, 652.0), AT]:
 			var graph := LaneGraph.new(data["graph"], map)
@@ -424,6 +779,8 @@ func _sample_submissions(data: Dictionary, map: Node3D, cam: Camera3D) -> void:
 			traffic.density = default_traffic * float(Tiers.value(level, "traffic"))
 			traffic.police_target = 1
 			var live := []
+			var cabins := PackedFloat32Array()
+			cabins.resize(12)
 			var slots := PackedFloat32Array()
 			slots.resize(Traffic.POOL.size())
 			for k in Traffic.POOL.size():
@@ -435,6 +792,8 @@ func _sample_submissions(data: Dictionary, map: Node3D, cam: Camera3D) -> void:
 				for d in traffic.drivers():
 					if d.kind < Traffic.POOL.size() and not d.ghost:
 						live[d.kind][d.shape] += 1.0 / SECONDS
+						if d.kind == Traffic.Kind.CAR:
+							cabins[d.shape * 3 + floori(d.upload_paint.r * 0.5)] += 1.0 / SECONDS
 				for k in slots.size():
 					slots[k] += float(traffic._mm[k].visible_instance_count) / SECONDS
 			var tris := 0.0
@@ -445,8 +804,8 @@ func _sample_submissions(data: Dictionary, map: Node3D, cam: Camera3D) -> void:
 				var unique := mesh.surface_get_array_len(0)
 				tris += slots[k] * float(indexed if indexed > 0 else unique) / 3.0
 				verts += slots[k] * unique
-			print("traffic sample %s at %s: mean live by shape %s, submitted by family %s, %d triangles / %d vertices" % [
-					Tiers.NAMES[level], spot, live, slots, roundi(tris), roundi(verts)])
+			print("traffic sample %s at %s: mean live by shape %s, CAR cabins %s, submitted by family %s, %d triangles / %d vertices" % [
+					Tiers.NAMES[level], spot, live, cabins, slots, roundi(tris), roundi(verts)])
 			traffic.free()
 			await process_frame
 	cam.size = old_size

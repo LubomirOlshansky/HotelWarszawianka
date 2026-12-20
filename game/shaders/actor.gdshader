@@ -83,6 +83,29 @@ void vertex() {
 	}
 	vec3 c = srgb_to_linear(COLOR.rgb);
 	int part = int(code + 0.5);
+	vec3 paint = INSTANCE_CUSTOM.rgb;
+	// Only CAR PAINT/FIXED faces use these negative tags: four roles per cabin group.
+	if (UV.x > 15.5 && part <= 1 && UV.y <= -16.0 && UV.y >= -31.0) {
+		vec2 look = floor(paint.rg * 0.5);
+		paint.rg -= look * 2.0;
+		int tag = int(-UV.y) - 16;
+		int group = tag / 4;
+		int role = tag % 4;
+		int cabin = siren_mode >= 3.0 ? 0 : int(look.x);
+		if (group > 0 && group != cabin + 1) {
+			VERTEX = vec3(0.0);
+		}
+		int finish = int(look.y);
+		if (role == 1 && finish >= 2) {
+			paint = (finish == 2 ? vec3(36.0, 41.0, 52.0) : vec3(229.0, 226.0, 215.0)) / 255.0;
+		} else if (role == 2) {
+			c = srgb_to_linear((finish == 1 ? vec3(182.0, 190.0, 196.0) : vec3(52.0, 55.0, 60.0)) / 255.0);
+		} else if (role == 3) {
+			const vec3 hubs[4] = {vec3(146.0, 152.0, 158.0), vec3(83.0, 89.0, 97.0),
+					vec3(203.0, 208.0, 210.0), vec3(104.0, 101.0, 95.0)};
+			c = srgb_to_linear(hubs[finish] / 255.0);
+		}
+	}
 	if ((part == 9 && siren_mode < 2.5) || (part == 9 && siren_mode > 3.5) || (part == 10 && siren_mode < 3.5)) {
 		VERTEX = vec3(0.0);
 	}
@@ -96,7 +119,7 @@ void vertex() {
 	blink = 0.0;
 	siren = vec3(0.0);
 	if (part == 0) {
-		c *= srgb_to_linear(INSTANCE_CUSTOM.rgb);
+		c *= srgb_to_linear(paint);
 	} else if (part == 2) {
 		c = srgb_to_linear(TROUSERS[int(clamp(fract(INSTANCE_CUSTOM.a) * 4.0, 0.0, 3.0))]);
 	} else if (part == 3) {

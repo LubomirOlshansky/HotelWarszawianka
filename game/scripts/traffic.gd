@@ -39,12 +39,14 @@ const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RaceLine := preload("res://scripts/race_line.gd")
 const WalkerIndex := preload("res://scripts/walker_index.gd")
 const PullCurve := preload("res://scripts/pull_curve.gd")
+const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 
 enum Kind { CAR, TAXI, VAN, BUS, POLICE, NODE }
+const DETAIL_KINDS := [Kind.CAR, Kind.TAXI, Kind.POLICE]
 ## Loop 3g-1: POLICE's pool is 8 (patrols, the traps' cars, the blocker and the roadblock).
 const POOL := [112, 16, 16, 8, 8]
 ## The kinds the band fills by its density (POLICE is spawned by its own count) and that throw
@@ -581,7 +583,11 @@ class Driver:
 	var ghost := false
 	var length := 4.2
 	var size := Vector3(1.8, 1.5, 4.2)
-	var paint := Color.WHITE
+	var upload_paint := Color.WHITE
+	var paint := Color.WHITE:
+		set(value):
+			paint = value
+			upload_paint = value
 	## Loop 2c: which of its kind's shapes it is (models.gd TRAFFIC; the instance's custom alpha).
 	var shape := 0
 	var edge := -1
@@ -1151,7 +1157,7 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		InstanceBuffers.prepare(mm)
-		if k == Kind.CAR or k == Kind.POLICE:
+		if k in DETAIL_KINDS:
 			# Prewarm the lean fallback during rich loading, so an Auto drop can swap at once.
 			mm.mesh = _pilot_mesh(k, false)
 			if _rich_bodies:
@@ -1250,7 +1256,7 @@ func request_body_detail(rich: bool) -> void:
 func refresh_body_detail(stopped: bool) -> void:
 	if not _ready_done or _want_rich_bodies == _rich_bodies or (_want_rich_bodies and not stopped):
 		return
-	for k in [Kind.CAR, Kind.POLICE]:
+	for k in DETAIL_KINDS:
 		_mm[k].mesh = _pilot_mesh(k, _want_rich_bodies)
 	_rich_bodies = _want_rich_bodies
 	body_upgrade_pending = false
@@ -1627,11 +1633,7 @@ func _try_spawn(anywhere: bool) -> bool:
 			return false
 	var y := graph.height(e, s)
 	var shapes: Array = Models.TRAFFIC[kind]
-	var shape := 0
-	var pick := _looks.randf()
-	while shape < shapes.size() - 1 and pick >= float(shapes[shape]["share"]):
-		pick -= float(shapes[shape]["share"])
-		shape += 1
+	var shape := FleetLooks.body_shape(shapes, _looks.randf())
 	# City-life satire #1: now and then a car is a loud supercar (a taxi's slot, its shape).
 	var loud := false
 	if kind == Kind.CAR and cls <= 1 and loud_count < loud_target and not _free_slots[Kind.TAXI].is_empty() \
@@ -1704,7 +1706,14 @@ func _try_spawn(anywhere: bool) -> bool:
 	d.length = size.z
 	d.shape = shape
 	var paints: Array = look["paint"]
-	d.paint = Color(paints[_rng.randi() % paints.size()])
+	var paint_roll := _rng.randi()
+	if kind == Kind.CAR or (kind == Kind.VAN and crazy == 0 and shape < Models.VAN_TOW):
+		var appearance := FleetLooks.sample(shape, paint_roll, kind == Kind.VAN)
+		d.paint = FleetLooks.SWATCHES[appearance & 31]
+		if kind == Kind.CAR:
+			d.upload_paint = FleetLooks.pack(d.paint, appearance >> 7, (appearance >> 5) & 3)
+	else:
+		d.paint = Color(paints[paint_roll % paints.size()])
 	d.speed_factor = _rng.randf_range(0.85, 1.08) * (0.85 if kind == Kind.BUS else 1.0)
 	d.accel_factor = 0.7 if kind == Kind.BUS else _rng.randf_range(0.85, 1.15)
 	d.loud = loud
@@ -1958,6 +1967,7 @@ func _release(d: Driver) -> void:
 		var base := d.slot * 16
 		for k in 12:
 			_buf[d.kind][base + k] = 0.0
+		d.upload_paint = d.paint
 		_free_slots[d.kind].append(d.slot)
 		_counts[d.kind] -= 1
 		d.slot = -1
@@ -5955,9 +5965,9 @@ func _write() -> void:
 		buf[b + 9] = 0.0
 		buf[b + 10] = c * z
 		buf[b + 11] = o.z
-		buf[b + 12] = d.paint.r
-		buf[b + 13] = d.paint.g
-		buf[b + 14] = d.paint.b
+		buf[b + 12] = d.upload_paint.r
+		buf[b + 13] = d.upload_paint.g
+		buf[b + 14] = d.upload_paint.b
 		# Keep the live submission inline. body_alpha() packs the same modes for DEV fixtures.
 		var bar := d.kind == Kind.POLICE or (d.kind == Kind.BUS and d.shape == Models.BUS_FIRE)
 		var mode := 0.0

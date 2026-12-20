@@ -7,6 +7,7 @@ extends SceneTree
 ## shared 40 s cooldown. Prints `check_centralna_taxis: OK` (exit 0) or the failures (exit 1).
 ##   godot --headless --path game --script res://tools/check_centralna_taxis.gd
 
+const Models := preload("res://scripts/models.gd")
 const Rank := preload("res://scripts/centralna_taxis.gd")
 const Soft := preload("res://scripts/soft_things.gd")
 const Streamer := preload("res://scripts/sector_streamer.gd")
@@ -62,7 +63,15 @@ func _run() -> void:
 	var rows: PackedFloat64Array = metadata["cars"]
 	var draw := placed.get_child(0) as MultiMeshInstance3D
 	var solid := placed.get_node("Solid_parked") as StaticBody3D
-	var tris := Rank.mesh_triangles(draw.multimesh.mesh)
+	var mesh := draw.multimesh.mesh
+	var tris := Rank.mesh_triangles(mesh)
+	expect(tris <= 234 and mesh.get_surface_count() == 1, "rank taxi budget and single surface")
+	var parts: PackedVector2Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+	var sign := 0
+	for part in parts:
+		expect(part.x in [Models.FIXED, Models.LIT_SIGN], "rank taxi has only its sign powered")
+		sign += int(part.x == Models.LIT_SIGN)
+	expect(sign > 0, "rank taxi still has its illuminated sign")
 	expect(rows.size() == 80 and draw.multimesh.instance_count == 10 and soft.car_count() == regular + 10, "ten slots")
 	expect(solid.collision_layer == 0, "soft layer off")
 	var parked: Array = source["parked"]

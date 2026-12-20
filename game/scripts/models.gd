@@ -145,6 +145,7 @@ static var _material: ShaderMaterial
 static var _glow_material: ShaderMaterial
 static var _umbrella: ArrayMesh
 static var _car_bodies: Dictionary[bool, ArrayMesh] = {}
+static var _taxi_bodies: Dictionary[bool, ArrayMesh] = {}
 static var _police_bodies: Dictionary[bool, ArrayMesh] = {}
 
 
@@ -349,7 +350,7 @@ class Shape:
 	## A wheel turning about x, its outer face towards sgn: a `sides`-gon tyre with a flat
 	## bottom on the ground and a hub cap. No inner face (nobody sees it).
 	func wheel(centre: Vector3, r: float, width: float, sides: int, sgn: float, tyre: Array, hub: Array,
-			slots := 0) -> void:
+			slots := 0, open_bottom := false, hub_scale := 0.55) -> void:
 		var xo := centre.x + sgn * width * 0.5
 		var xi := centre.x - sgn * width * 0.5
 		var ring: Array[Vector2] = []
@@ -363,7 +364,8 @@ class Shape:
 			tri(at.call(xo, 0, 1.0), at.call(xo, k, 1.0), at.call(xo, k + 1, 1.0), tyre, Vector3(sgn, 0, 0))
 		for k in range(sides, slots):
 			tri(centre, centre, centre, tyre, Vector3(sgn, 0, 0))
-		for k in sides:
+		# Segment zero lies flat on the road. Preserve all elevated tread on lean cars.
+		for k in range(1 if open_bottom else 0, sides):
 			var q: Vector2 = (ring[k] + ring[(k + 1) % sides]) * 0.5
 			quad(at.call(xi, k, 1.0), at.call(xo, k, 1.0), at.call(xo, k + 1, 1.0), at.call(xi, k + 1, 1.0), tyre,
 					Vector3(0, q.y, q.x))
@@ -371,7 +373,7 @@ class Shape:
 			quad(centre, centre, centre, centre, tyre, Vector3(sgn, 0, 0))
 		var xh := xo + sgn * 0.012
 		for k in range(1, sides - 1):
-			tri(at.call(xh, 0, 0.55), at.call(xh, k, 0.55), at.call(xh, k + 1, 0.55), hub, Vector3(sgn, 0, 0))
+			tri(at.call(xh, 0, hub_scale), at.call(xh, k, hub_scale), at.call(xh, k + 1, hub_scale), hub, Vector3(sgn, 0, 0))
 		for k in range(sides, slots):
 			tri(centre, centre, centre, hub, Vector3(sgn, 0, 0))
 
@@ -806,6 +808,10 @@ static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], gl
 	var lower := _lower(p)
 	var lw := _body_widths(lower, p)
 	var lower_edges := [paint, paint, paint, paint, paint, paint, paint, null]
+	var integrated_bumpers: bool = p.get("integrated_bumpers", false)
+	if integrated_bumpers:
+		lower_edges[0] = trim
+		lower_edges[6] = trim
 	if wheel_slots > 0:
 		s.loft(lower, lw, lower_edges, [])
 		_road_lower_sides(s, lower, lw, paint, pilot)
@@ -839,15 +845,23 @@ static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], gl
 			s.pane(side, bp + 0.035, 0.95, sp.x, sp.y, glass)
 		s.show()
 	# Bumpers, plates, the grille.
-	var bump_h := 0.22
-	for e: float in [-1.0, 1.0]:
-		var bump_width := (lw[1] if e < 0.0 else lw[6]) * 2.0 + (0.0 if pilot else 0.04)
-		s.box(Vector3(0.0, sill + bump_h * 0.5 - 0.05, -e * (hl + 0.1)), Vector3(bump_width, bump_h, 0.34), trim)
-		var z := -e * (hl - 0.07 - 0.004)
-		s.quad(Vector3(-0.26, sill - 0.01, z), Vector3(0.26, sill - 0.01, z), Vector3(0.26, sill + 0.1, z),
-				Vector3(-0.26, sill + 0.1, z), fin(PLATE), Vector3(0, 0, e))
+	if integrated_bumpers:
+		_bumper_plates(s, lower, lw, false)
+	else:
+		var bump_h := 0.22
+		for e: float in [-1.0, 1.0]:
+			var bump_width := (lw[1] if e < 0.0 else lw[6]) * 2.0 + (0.0 if pilot else 0.04)
+			s.box(Vector3(0.0, sill + bump_h * 0.5 - 0.05, -e * (hl + 0.1)), Vector3(bump_width, bump_h, 0.34), trim)
+			var z := -e * (hl - 0.07 - 0.004)
+			s.quad(Vector3(-0.26, sill - 0.01, z), Vector3(0.26, sill - 0.01, z), Vector3(0.26, sill + 0.1, z),
+					Vector3(-0.26, sill + 0.1, z), fin(PLATE), Vector3(0, 0, e))
 	var nose := s.edge_face(lower, lw, 1)
+	var smooth_nose: bool = p.get("smooth_nose", false)
+	if smooth_nose:
+		s.hide(Vector3(0.0, sill, hl))
 	s.pane(nose, 0.32, 0.68, 0.26 if pilot else 0.15, 0.68 if pilot else 0.75, fin(GRILLE))
+	if smooth_nose:
+		s.show()
 	if lamps:
 		var back := s.edge_face(lower, lw, 5)
 		var head_finish := fin(HEADLIGHT, HEAD_LAMP if powered_lamps else FIXED)
@@ -863,8 +877,9 @@ static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], gl
 		else:
 			s.pane(nose, 0.05, 0.27, 0.3, 0.9, head_finish)
 			s.pane(nose, 0.73, 0.95, 0.3, 0.9, head_finish)
-			s.pane(back, 0.04, 0.25, 0.08, 0.7, tail_finish)
-			s.pane(back, 0.75, 0.96, 0.08, 0.7, tail_finish)
+			var thin: bool = p.get("thin_tails", false)
+			s.pane(back, 0.04, 0.34 if thin else 0.25, 0.35 if thin else 0.08, 0.50 if thin else 0.7, tail_finish)
+			s.pane(back, 0.66 if thin else 0.75, 0.96, 0.35 if thin else 0.08, 0.50 if thin else 0.7, tail_finish)
 	# Wheels in their arches.
 	var r: float = p["r"]
 	var sides: int = p["sides"]
@@ -874,7 +889,7 @@ static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], gl
 		for sgn: float in [-1.0, 1.0]:
 			s.arch(sgn * (W + 0.006), sgn, z, wc, r + 0.07, sill, fin(WELL))
 			s.wheel(Vector3(sgn * (W + 0.02 - tyre_w * 0.5), wc, z), r, tyre_w, sides, sgn,
-					fin(TYRE), fin(HUB), wheel_slots)
+					fin(TYRE), fin(HUB), wheel_slots, false, p.get("hub_scale", 0.55))
 	if not roof_rails:
 		return
 	# Roof rails (estates and SUVs).
@@ -889,7 +904,7 @@ static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], gl
 ## Split the lower sides at nose and tail shoulders. The door and both arches sit on
 ## the full-width middle section, while each end tapers in its own plane.
 static func _road_lower_sides(s: Shape, lower: PackedVector2Array, lw: PackedFloat32Array,
-		paint: Array, pilot: bool) -> void:
+		paint: Array, pilot: bool, bumper: Array = []) -> void:
 	for sgn: float in [-1.0, 1.0]:
 		var side := PackedVector3Array()
 		for i in lower.size():
@@ -903,11 +918,14 @@ static func _road_lower_sides(s: Shape, lower: PackedVector2Array, lw: PackedFlo
 			continue
 		var front_sill := Vector3(side[2].x, side[0].y, side[2].z)
 		var rear_sill := Vector3(side[5].x, side[7].y, side[5].z)
-		s.quad(side[0], side[1], side[2], front_sill, paint, out)
+		var corner := paint if bumper.is_empty() else bumper
+		s.tri(side[0], side[1], side[2], corner, out)
+		s.tri(side[0], side[2], front_sill, paint, out)
 		for i in range(2, 5):
 			s.tri(front_sill, side[i], side[i + 1], paint, out)
 		s.tri(front_sill, side[5], rear_sill, paint, out)
-		s.quad(rear_sill, side[5], side[6], side[7], paint, out)
+		s.tri(rear_sill, side[5], side[6], paint, out)
+		s.tri(rear_sill, side[6], side[7], corner, out)
 
 
 static func _lamp_pair(s: Shape, face: Array, a: Vector2, b: Vector2, c: Vector2, d: Vector2,
@@ -918,7 +936,28 @@ static func _lamp_pair(s: Shape, face: Array, a: Vector2, b: Vector2, c: Vector2
 			d * flip + Vector2.RIGHT, c * flip + Vector2.RIGHT, finish, lift)
 
 
-## Moving CAR and POLICE share the stock shell builder. The additional parts collapse on
+static func _bumper_plates(s: Shape, lower: PackedVector2Array, widths: PackedFloat32Array, strips: bool) -> void:
+	for edge: int in [0, 6]:
+		var face := s.edge_face(lower, widths, edge)
+		var base := lower[0].y + 0.035
+		var v0 := inverse_lerp(lower[edge].y, lower[edge + 1].y, base)
+		var v1 := inverse_lerp(lower[edge].y, lower[edge + 1].y, base + 0.10)
+		var width0 := 2.0 * lerpf(widths[edge], widths[edge + 1], v0)
+		var width1 := 2.0 * lerpf(widths[edge], widths[edge + 1], v1)
+		var left := Vector2(0.5 - 0.26 / width0, v0)
+		var right := Vector2(0.5 + 0.26 / width0, v0)
+		var top_right := Vector2(0.5 + 0.26 / width1, v1)
+		var top_left := Vector2(0.5 - 0.26 / width1, v1)
+		s.pane_quad(face, left, right, top_right, top_left, fin(PLATE), 0.006)
+		if strips:
+			var start := left if edge == 6 else right
+			var top := top_left if edge == 6 else top_right
+			var across := 0.075 if edge == 6 else -0.075
+			s.pane_quad(face, start, start + Vector2(across / width0, 0.0),
+					top + Vector2(across / width1, 0.0), top, fin(L_BLUE), 0.008)
+
+
+## Moving POLICE uses the stock shell builder. The additional parts collapse on
 ## siblings; rich wheel fans reserve the same slots even where the six-sided wheel stays.
 static func _road_vehicle(s: Shape, p: Dictionary, rich: bool, roof_rails := true) -> void:
 	var pilot: bool = p.get("road_pilot", false)
@@ -972,7 +1011,12 @@ static func traffic_mesh(kind: int, rich: bool = rich_road) -> ArrayMesh:
 			_car_bodies[rich] = mesh
 			return mesh
 		1:
-			return family([_taxi(TAXI_CITY), _taxi(TAXI_APP), _taxi(TAXI_SUPERCAR), _taxi(TAXI_PASAT)])
+			if not _taxi_bodies.has(rich):
+				var shapes: Array = []
+				for shape in TRAFFIC[1].size():
+					shapes.append(_taxi(shape, false, rich))
+				_taxi_bodies[rich] = family(shapes)
+			return _taxi_bodies[rich]
 		2:
 			return family([_van(VAN_PANEL), _van(VAN_BOX), _van(VAN_TOW), _van(VAN_TOW_LOADED)])
 	return bus_mesh()
@@ -980,34 +1024,162 @@ static func traffic_mesh(kind: int, rich: bool = rich_road) -> ArrayMesh:
 
 static func _road_cars(rich: bool) -> Array:
 	var shapes: Array = []
-	for n: String in ["hatch", "saloon", "estate", "suv"]:
+	for chassis in TRAFFIC[0].size():
 		var s := Shape.new()
-		var p := spec(n)
-		if n == "saloon":
+		var p := spec(TRAFFIC[0][chassis]["name"])
+		if chassis == 1:
 			p.merge({"road_pilot": true, "nose": 0.74, "nose_in": 0.41,
 					"cowl_z": -0.99, "cowl_y": 0.95, "belt_z": 1.27, "belt_y": 0.95,
 					"tail_y": 0.95, "tail_in": 0.17, "roof_y": 1.39,
 					"roof_z0": -0.19, "roof_z1": 0.61, "gw1": 0.65,
 					"rw_v": Vector2(0.17, 0.90), "sp_v": Vector2(0.15, 0.89),
 					"rear_side": Vector2(0.87, 0.74)}, true)
-		_road_vehicle(s, p, rich)
-		_dress(s, p)
+		elif chassis == 3:
+			p["gw1"] = 0.71
+		_road_car(s, p, chassis, rich)
 		shapes.append(s)
 	return shapes
+
+
+## Front foot, roof start/end and height, rear foot, front/rear roof half-width, pillar.
+const ROAD_CABINS := [
+	[[-1.36, -0.77, 1.27, 1.53, 1.53, 0.76, 0.77, 0.43],
+		[-1.02, -0.26, 0.99, 1.49, 1.78, 0.68, 0.48, 0.57]],
+	[[-1.05, -0.27, 0.89, 1.43, 2.11, 0.65, 0.58, 0.49],
+		[-0.66, -0.23, 1.04, 1.45, 1.19, 0.76, 0.76, 0.55]],
+	[[-1.15, -0.61, 2.08, 1.55, 2.22, 0.79, 0.80, 0.42],
+		[-1.06, -0.43, 0.42, 1.53, 0.50, 0.73, 0.73, 0.53]],
+	[[-1.01, -0.26, 0.58, 1.61, 2.10, 0.72, 0.54, 0.57],
+		[-1.34, -0.89, 1.99, 1.77, 2.13, 0.83, 0.83, 0.34]],
+]
+
+
+static func _car_finish(colour: Color, part: float, group: int, role := 0) -> Array:
+	return fin(colour, part, -float(16 + group * 4 + role))
+
+
+static func _road_car(s: Shape, p: Dictionary, chassis: int, rich: bool) -> void:
+	var paint := _car_finish(Color.WHITE, PAINT, 0)
+	var trim := _car_finish(TRIM, FIXED, 0, 2)
+	var lower := _lower(p)
+	var deck_y := lower[3].y
+	# The three cabins land on a common deck. Keep A's original front and rear feet.
+	lower[3].x = minf(lower[3].x, minf(ROAD_CABINS[chassis][0][0], ROAD_CABINS[chassis][1][0]))
+	lower[4].x = maxf(lower[4].x, maxf(ROAD_CABINS[chassis][0][4], ROAD_CABINS[chassis][1][4]))
+	lower[4].y = deck_y
+	lower[5].y = deck_y
+	lower[7].x = lower[6].x - 0.025
+	var lw := _body_widths(lower, p)
+	if chassis != 1:
+		lw[0] -= 0.13
+		lw[1] -= 0.15
+		lw[6] -= 0.09
+		lw[7] -= 0.08
+	s.loft(lower, lw, [trim, paint, paint, paint, paint, paint, trim, null], [])
+	_road_lower_sides(s, lower, lw, paint, true, trim)
+	_bumper_plates(s, lower, lw, rich)
+	var nose := s.edge_face(lower, lw, 1)
+	var tail := s.edge_face(lower, lw, 5)
+	s.pane(nose, 0.32, 0.68, 0.24, 0.71, fin(GRILLE))
+	_lamp_pair(s, nose, Vector2(0.045, 0.32), Vector2(0.27, 0.40),
+			Vector2(0.31, 0.68), Vector2(0.055, 0.91), fin(HEADLIGHT, HEAD_LAMP))
+	_lamp_pair(s, tail, Vector2(0.045, 0.13), Vector2(0.34, 0.25),
+			Vector2(0.315, 0.65), Vector2(0.065, 0.57), fin(TAIL, TAIL_LAMP))
+	if rich:
+		_lamp_pair(s, nose, Vector2(0.035, 0.60), Vector2(0.29, 0.43),
+				Vector2(0.315, 0.70), Vector2(0.05, 0.98), fin(Color("#e0edff"), HEAD_LAMP), 0.017)
+		_lamp_pair(s, tail, Vector2(0.06, 0.63), Vector2(0.34, 0.64),
+				Vector2(0.305, 0.83), Vector2(0.085, 0.90), fin(Color("#e34c42"), TAIL_LAMP))
+		s.keep_if(chassis == 1, Vector3(0.0, deck_y, lower[5].x))
+		s.pane(tail, 0.35, 0.65, 0.015, 0.17, _car_finish(Color("#aeb4bf"), PAINT, 1))
+		s.show()
+	var sides := 8 if rich else 6
+	var r: float = p["r"]
+	var W: float = p["W"]
+	var wc := r * cos(PI / sides)
+	var hub := _car_finish(HUB, FIXED, 0, 3)
+	for z: float in [p["axle_f"], p["axle_r"]]:
+		for side: float in [-1.0, 1.0]:
+			if rich:
+				s.arch(side * (W + 0.004), side, z, wc, r + 0.105, p["sill"], trim)
+			s.arch(side * (W + 0.006), side, z, wc, r + 0.07, p["sill"], fin(WELL), 4 if rich else 3)
+			s.wheel(Vector3(side * (W - 0.10), wc, z), r, 0.24, sides, side, fin(TYRE), hub, 0, not rich)
+	_road_cabin(s, p, [p["cowl_z"], p["roof_z0"], p["roof_z1"], p["roof_y"], p["belt_z"],
+			p["gw1"], p["gw1"], p["bp"]], 1, true)
+	for cabin in 2:
+		var broad_rear := cabin == 0 and chassis in [1, 3] or cabin == 1 and chassis == 0
+		_road_cabin(s, p, ROAD_CABINS[chassis][cabin], cabin + 2, rich, broad_rear)
+	var roof_y: float = p["roof_y"]
+	var deck := Vector3(0.0, deck_y, 0.0)
+	s.keep_if(p["rails"], deck)
+	for side: float in [-1.0, 1.0]:
+		var x: float = side * (p["gw1"] - 0.12)
+		var rails := _car_finish(TRIM, FIXED, 1, 2)
+		var front: float = p["roof_z0"] + 0.18
+		var rear: float = p["roof_z1"] - 0.12
+		s.quad(Vector3(x - side * 0.075, roof_y, front), Vector3(x + side * 0.075, roof_y + 0.065, front),
+				Vector3(x + side * 0.075, roof_y + 0.065, rear), Vector3(x - side * 0.075, roof_y, rear), rails, Vector3.UP)
+	s.keep_if(chassis == 2, deck)
+	s.quad(Vector3(-0.67, deck_y + 0.012, 0.5), Vector3(0.67, deck_y + 0.012, 0.5),
+			Vector3(0.63, deck_y + 0.012, 2.12), Vector3(-0.63, deck_y + 0.012, 2.12),
+			_car_finish(Color("#51545a"), FIXED, 3), Vector3.UP)
+	s.show()
+	if rich:
+		for side: float in [-1.0, 1.0]:
+			var foot := Vector3(side * (W - 0.09), deck_y + 0.015, p["cowl_z"] + 0.08)
+			var tip := foot + Vector3(side * 0.22, 0.055, 0.075)
+			var rear := foot + Vector3(side * 0.03, 0.055, 0.18)
+			var crown := foot + Vector3(side * 0.11, 0.13, 0.09)
+			var mirror := _car_finish(Color("#30343b"), FIXED, 1, 2)
+			s.tri(foot, tip, crown, mirror, Vector3.FORWARD)
+			s.tri(tip, rear, crown, mirror, Vector3.BACK)
+			s.tri(rear, foot, crown, mirror, Vector3.UP)
+	_dress(s, p, lower[2], lower[3])
+
+
+static func _road_cabin(s: Shape, p: Dictionary, profile: Array, group: int, framed: bool, broad_rear := false) -> void:
+	var y: float = p["cowl_y"]
+	var house := PackedVector2Array([Vector2(profile[0], y), Vector2(profile[1], profile[3]),
+			Vector2(profile[2], profile[3]), Vector2(profile[4], y)])
+	var hw := PackedFloat32Array([p["gw0"], profile[5], profile[6], p["gw0"]])
+	var paint := _car_finish(Color.WHITE, PAINT, group)
+	var roof := _car_finish(Color.WHITE, PAINT, group, 1)
+	var glass := _car_finish(GLASS, FIXED, group)
+	var shell := paint if framed else glass
+	s.loft(house, hw, [shell, roof, shell, null], shell)
+	var pillar: float = profile[7]
+	if framed:
+		var ws: Vector2 = p["ws_v"] if group == 1 else Vector2(0.1, 0.91)
+		var rw: Vector2 = p["rw_v"] if group == 1 else Vector2(0.1, 0.88)
+		var rear_margin := 0.035 if broad_rear else 0.08
+		if broad_rear:
+			rw.x = 0.025
+		s.pane(s.edge_face(house, hw, 0), 0.06, 0.94, ws.x, ws.y, glass)
+		s.pane(s.edge_face(house, hw, 2), rear_margin, 1.0 - rear_margin, 1.0 - rw.y, 1.0 - rw.x, glass)
+	for side: float in [-1.0, 1.0]:
+		var face := s.side_face(house, hw, side)
+		if framed:
+			var sp: Vector2 = p["sp_v"] if group == 1 else Vector2(0.11, 0.91)
+			var rear: Vector2 = p.get("rear_side", Vector2(0.92, 0.92)) if group == 1 else Vector2(0.93, 0.89)
+			s.pane(face, 0.06, pillar - 0.035, sp.x, sp.y, glass)
+			s.pane_quad(face, Vector2(pillar + 0.035, sp.x), Vector2(rear.x, sp.x),
+					Vector2(rear.y, sp.y), Vector2(pillar + 0.035, sp.y), glass)
+		else:
+			s.pane(face, pillar - 0.035, pillar + 0.035, 0.0, 1.0, paint)
 
 
 ## Road life (2026-11-26): a traffic car's two dressings, in every CAR shape (the family's parts
 ## match), shown by actor.gdshader only in their mode: the Elka's roof box (a blue box, a white L
 ## on its front and back) and a wedding car's white ribbons from the mirrors to the bonnet's nose,
 ## a bouquet on the nose and a bow on each mirror.
-static func _dress(s: Shape, p: Dictionary) -> void:
+static func _dress(s: Shape, p: Dictionary, bonnet: Vector2, deck: Vector2) -> void:
 	var L: float = p["L"]
 	var W: float = p["W"]
 	var roof_y: float = p["roof_y"]
 	var rz := (float(p["roof_z0"]) + float(p["roof_z1"])) * 0.5
 	var blue := fin(L_BLUE, DRESS_L)
 	var white := fin(Color("#f4f4f0"), DRESS_L)
-	s.box(Vector3(0.0, roof_y + 0.17, rz), Vector3(0.62, 0.32, 0.42), blue)
+	s.box(Vector3(0.0, roof_y + 0.16, rz), Vector3(0.62, 0.32, 0.42), blue)
 	for e: float in [-1.0, 1.0]:
 		var z := rz + e * 0.215
 		# Looking at that face, the viewer's right is +x * e: the stem on the left, the foot to the right.
@@ -1018,23 +1190,26 @@ static func _dress(s: Shape, p: Dictionary) -> void:
 				Vector3(e * 0.115, roof_y + 0.13, z), Vector3(-e * 0.095, roof_y + 0.13, z), white, out)
 	var rib := fin(Color("#f8f8f4"), DRESS_WEDDING)
 	var pilot: bool = p.get("road_pilot", false)
-	var bonnet_start: float = -L * 0.5 + p["nose_in"]
-	var nose_z := bonnet_start + 0.17 if pilot else -L * 0.5 + 0.32
+	var nose_z := bonnet.x + 0.17 if pilot else -L * 0.5 + 0.32
 	var cowl_z: float = p["cowl_z"]
 	var cowl_y: float = p["cowl_y"] + 0.03
 	var bonnet_y := func(z: float) -> float:
-		return lerpf(p["nose"], p["cowl_y"], inverse_lerp(bonnet_start, cowl_z, z)) + 0.018
-	var nose_y: float = bonnet_y.call(nose_z) if pilot else p["nose"] + 0.03
+		return lerpf(bonnet.y, deck.y, clampf(inverse_lerp(bonnet.x, deck.x, z), 0.0, 1.0)) + 0.018
+	var nose_y: float = bonnet_y.call(nose_z)
 	for sgn: float in [-1.0, 1.0]:
 		var bow := Vector3(sgn * (W + 0.035), cowl_y + 0.045, cowl_z + 0.11)
-		var a := Vector3(sgn * (W - 0.06), cowl_y, cowl_z + (-0.09 if pilot else 0.05))
+		var a := Vector3(sgn * (W - 0.02), cowl_y, maxf(cowl_z + 0.05, deck.x + 0.11))
 		var b := Vector3(sgn * 0.05, nose_y, nose_z)
 		var side := Vector3(0.0, 0.0, 0.09)
 		var corners := PackedVector3Array([a - side, a + side, b + side, b - side])
-		if pilot:
-			for i in corners.size():
-				corners[i].y = bonnet_y.call(corners[i].z)
-		s.quad(corners[0], corners[1], corners[2], corners[3], rib, Vector3.UP)
+		for i in corners.size():
+			corners[i].y = bonnet_y.call(corners[i].z)
+		var split0 := corners[0].lerp(corners[3], inverse_lerp(corners[0].z, corners[3].z, deck.x))
+		var split1 := corners[1].lerp(corners[2], inverse_lerp(corners[1].z, corners[2].z, deck.x))
+		split0.y = deck.y + 0.018
+		split1.y = split0.y
+		s.quad(corners[0], corners[1], split1, split0, rib, Vector3.UP)
+		s.quad(split0, split1, corners[2], corners[3], rib, Vector3.UP)
 		var bow_white := fin(Color("#f0eee8"), DRESS_WEDDING)
 		var span := Vector3(0.09, 0.0, 0.0)
 		var rise := Vector3(0.0, 0.08, 0.03)
@@ -1064,10 +1239,21 @@ const TAXI_CITY := 0
 const TAXI_APP := 1
 const TAXI_SUPERCAR := 2
 const TAXI_PASAT := 3
-static func _taxi(which: int, parked := false) -> Shape:
+static func _taxi(which: int, parked := false, rich := false) -> Shape:
 	var s := Shape.new()
 	var city := which == TAXI_CITY
 	var p := spec(["liftback", "crossover", "supercar", "estate"][which])
+	p["integrated_bumpers"] = not parked
+	if rich and not parked:
+		p["sides"] = 8
+	if which == TAXI_APP:
+		p["smooth_nose"] = true
+	elif which == TAXI_SUPERCAR:
+		p.merge({"gw1": 0.56, "belt_z": 1.19, "tail_y": 0.84, "thin_tails": true,
+				"front_inset": 0.18, "rear_inset": 0.10}, true)
+	elif which == TAXI_PASAT:
+		p.merge({"sill": 0.21, "gw1": 0.75, "hub_scale": 0.76, "r": 0.32,
+				"belt_z": 2.00, "tail_in": 0.11}, true)
 	_vehicle(s, p, fin(Color.WHITE, PAINT))
 	if parked:
 		# The white paint is fixed and the driving lamps are off while waiting at a rank.
@@ -1077,7 +1263,6 @@ static func _taxi(which: int, parked := false) -> Shape:
 	var roof_y: float = p["roof_y"]
 	var mid := Vector3(0.0, roof_y - 0.2, (p["roof_z0"] + p["roof_z1"]) * 0.5)
 	var W: float = p["W"]
-	var L: float = p["L"]
 	var yellow := Color("#f3c72b")
 	s.keep_if(city, mid)
 	s.box(mid + Vector3(0.0, 0.31, -0.05), Vector3(0.72, 0.2, 0.3), fin(yellow, LIT_SIGN))
@@ -1106,36 +1291,130 @@ static func _taxi(which: int, parked := false) -> Shape:
 		for k in 5:
 			var zc := phone.z - 0.1 + k * 0.05
 			s.side_rect(x + sgn * 0.004, sgn, phone.y - 0.15, phone.y - 0.11, zc - 0.016, zc + 0.016, fin(Color("#1f1f22")))
-	# The supercar's kit (the rest of the body is spec("supercar")): carbon in TRIM's dark.
-	var tail := Vector3(0.0, float(p["tail_y"]), L * 0.5)
+	var tail := Vector3(0.0, p["tail_y"], p["L"] * 0.5)
 	s.keep_if(which == TAXI_SUPERCAR, tail)
-	var carbon := fin(Color("#1c1d20"))
-	var tail_y: float = p["tail_y"]
-	var sill: float = p["sill"]
-	for sgn: float in [-1.0, 1.0]:
-		s.box(Vector3(sgn * 0.52, tail_y + 0.12, L * 0.5 - 0.42), Vector3(0.05, 0.26, 0.14), carbon)
-	s.box(Vector3(0.0, tail_y + 0.27, L * 0.5 - 0.4), Vector3(W * 2.0 - 0.06, 0.05, 0.36), carbon)
-	for sgn: float in [-1.0, 1.0]:
-		s.box(Vector3(sgn * (W - 0.03), tail_y + 0.2, L * 0.5 - 0.4), Vector3(0.03, 0.2, 0.42), carbon)
-	for x: float in [-0.38, -0.22, 0.22, 0.38]:
-		s.box(Vector3(x, sill + 0.06, L * 0.5 + 0.02), Vector3(0.12, 0.1, 0.12), fin(Color("#7d8086")))
-		s.quad(Vector3(x - 0.04, sill + 0.025, L * 0.5 + 0.085), Vector3(x + 0.04, sill + 0.025, L * 0.5 + 0.085),
-				Vector3(x + 0.04, sill + 0.095, L * 0.5 + 0.085), Vector3(x - 0.04, sill + 0.095, L * 0.5 + 0.085),
-				fin(WELL), Vector3(0, 0, 1))
-	for sgn: float in [-1.0, 1.0]:
-		s.side_rect(sgn * (W + 0.012), sgn, sill + 0.24, sill + 0.5, 0.45, 0.95, fin(GRILLE))
-	s.box(Vector3(0.0, sill - 0.04, -L * 0.5 + 0.12), Vector3(W * 2.0 + 0.02, 0.04, 0.3), carbon)
-	# The Pasatini's kit: sun strip, boot-lip spoiler, twin chrome tips.
+	_taxi_wedge(s, p)
 	s.keep_if(which == TAXI_PASAT, tail)
-	var dark := fin(Color("#141518"))
-	var roof_z0: float = p["roof_z0"]
-	var roof_z1: float = p["roof_z1"]
-	s.box(Vector3(0.0, roof_y - 0.06, roof_z0 - 0.06), Vector3(float(p["gw1"]) * 2.0 - 0.04, 0.1, 0.16), dark)
-	s.box(Vector3(0.0, roof_y + 0.03, roof_z1 + 0.04), Vector3(float(p["gw1"]) * 2.0, 0.05, 0.22), dark)
-	for x: float in [-0.5, -0.36]:
-		s.box(Vector3(x, sill + 0.06, L * 0.5 + 0.03), Vector3(0.1, 0.09, 0.14), fin(Color("#c9ccd1")))
+	_taxi_wagon(s, p)
 	s.show()
+	if rich:
+		_taxi_rich(s, p)
 	return s
+
+
+static func _taxi_wedge(s: Shape, p: Dictionary) -> void:
+	var carbon := fin(Color("#1c1d20"))
+	var z: float = p["L"] * 0.5
+	var w: float = p["W"]
+	var sill: float = p["sill"]
+	var wing_z := z - 0.42
+	var wing_y: float = p["tail_y"] + 0.24
+	var lower := _lower(p)
+	var widths := _body_widths(lower, p)
+	var rear_bumper := s.edge_face(lower, widths, 6)
+	for side: float in [-1.0, 1.0]:
+		s.box(Vector3(side * 0.51, wing_y - 0.125, wing_z), Vector3(0.07, 0.25, 0.18), carbon)
+		for face: float in [-1.0, 1.0]:
+			s.side_rect(side * (w - 0.035) + face * 0.008, face, wing_y - 0.05, wing_y + 0.10,
+					wing_z - 0.23, wing_z + 0.24, carbon)
+	s.box(Vector3(0.0, wing_y + 0.025, wing_z), Vector3(w * 2.0 - 0.07, 0.05, 0.37), carbon)
+	s.quad(Vector3(-w + 0.04, wing_y + 0.053, wing_z - 0.18), Vector3(w - 0.04, wing_y + 0.053, wing_z - 0.18),
+			Vector3(w - 0.04, wing_y + 0.053, wing_z + 0.07), Vector3(-w + 0.04, wing_y + 0.053, wing_z + 0.07),
+			fin(Color("#bfc3c7")), Vector3.UP)
+	for x: float in [-0.60, -0.43, 0.43, 0.60]:
+		_taxi_exhaust(s, rear_bumper, x, 0.65, fin(Color("#7d8086")))
+	for side: float in [-1.0, 1.0]:
+		var inlet := Vector3(side * (w + 0.01), sill + 0.16, 0.27)
+		var top := Vector3(inlet.x, inlet.y + 0.36, 0.97)
+		var base := Vector3(inlet.x, inlet.y + 0.035, 1.02)
+		s.tri(inlet, top, base, fin(WELL), Vector3(side, 0, 0))
+		s.tri(inlet, base, base - Vector3.UP * 0.055, carbon, Vector3(side, 0, 0))
+		var point := Vector3(0.0, sill + 0.015, -z - 0.29)
+		var end := Vector3(side * (w - 0.08), point.y, -z - 0.11)
+		s.quad(point, end, end + Vector3.BACK * 0.24, point + Vector3.BACK * 0.40, carbon, Vector3.UP)
+		s.quad(point, end, end - Vector3.UP * 0.05, point - Vector3.UP * 0.05, carbon, Vector3.FORWARD)
+		var r: float = p["r"]
+		s.arch(side * (w + 0.004), side, p["axle_f"], r * cos(PI / p["sides"]), r + 0.11,
+				sill + 0.13, fin(Color("#363840")))
+	var l := Vector3(-w + 0.10, sill - 0.07, z + 0.13)
+	var right := Vector3(-l.x, l.y, l.z)
+	var join := Vector3(0.0, 0.095, -0.19)
+	s.quad(l, right, right + join, l + join, carbon, Vector3.BACK)
+	for x: float in [-0.58, 0.58]:
+		var foot := Vector3(x, l.y - 0.018, l.z)
+		for side: float in [-1.0, 1.0]:
+			s.tri(foot, foot + Vector3(0.0, 0.045, -0.04), foot + join, carbon, Vector3(side, 0, 0))
+	_lamp_pair(s, s.edge_face(lower, widths, 2), Vector2(0.055, 0.05), Vector2(0.23, 0.12),
+			Vector2(0.30, 0.87), Vector2(0.09, 0.62), carbon)
+	_lamp_pair(s, s.edge_face(lower, widths, 5), Vector2(0.07, 0.55), Vector2(0.35, 0.55),
+			Vector2(0.34, 0.65), Vector2(0.09, 0.65), fin(Color("#d33932"), TAIL_LAMP))
+
+
+static func _taxi_wagon(s: Shape, p: Dictionary) -> void:
+	var w: float = p["W"]
+	var roof_y: float = p["roof_y"]
+	var sill: float = p["sill"]
+	var dark := fin(Color("#141518"))
+	var house := PackedVector2Array([Vector2(p["cowl_z"], p["cowl_y"]),
+			Vector2(p["roof_z0"], roof_y), Vector2(p["roof_z1"], roof_y), Vector2(p["belt_z"], p["belt_y"])])
+	var hw := PackedFloat32Array([p["gw0"], p["gw1"], p["gw1"], p["gw0"]])
+	s.pane(s.edge_face(house, hw, 0), 0.045, 0.955, 0.46, 0.98, dark, 0.019)
+	s.box(Vector3(0.0, roof_y + 0.025, p["roof_z1"] + 0.17), Vector3(p["gw1"] * 2.04, 0.08, 0.53), fin(Color("#383c40")))
+	for side: float in [-1.0, 1.0]:
+		s.side_rect(side * (w + 0.018), side, sill, sill + 0.10, -0.99, 0.98, dark)
+	var lower := _lower(p)
+	var widths := _body_widths(lower, p)
+	var tail := s.edge_face(lower, widths, 5)
+	var lamp := fin(Color("#e35342"), TAIL_LAMP)
+	_lamp_pair(s, tail, Vector2(0.045, 0.01), Vector2(0.36, 0.01), Vector2(0.36, 0.21),
+			Vector2(0.045, 0.21), lamp, 0.020)
+	_lamp_pair(s, s.edge_face(lower, widths, 4), Vector2(0.045, 0.05), Vector2(0.36, 0.22), Vector2(0.36, 0.996),
+			Vector2(0.045, 0.996), lamp)
+	var bumper := s.edge_face(lower, widths, 6)
+	s.pane(bumper, 0.045, 0.34, 0.37, 0.96, dark, 0.007)
+	s.pane(bumper, 0.66, 0.955, 0.37, 0.96, dark, 0.007)
+	for x: float in [-0.56, -0.40]:
+		_taxi_exhaust(s, bumper, x, 0.68, fin(Color("#c9ccd1")))
+
+
+## Flat metal rim with a dark inset, four triangles per pipe.
+static func _taxi_exhaust(s: Shape, bumper: Array, x: float, v: float, rim: Array) -> void:
+	var width: float = bumper[1].x - bumper[0].x
+	var height: float = bumper[0].y - bumper[3].y
+	var u := 0.5 + x / width
+	s.pane(bumper, u - 0.071 / width, u + 0.071 / width, v - 0.051 / height, v + 0.051 / height, rim, 0.013)
+	s.pane(bumper, u - 0.049 / width, u + 0.049 / width, v - 0.030 / height, v + 0.030 / height, fin(WELL), 0.015)
+
+
+static func _taxi_rich(s: Shape, p: Dictionary) -> void:
+	var w: float = p["W"]
+	var sill: float = p["sill"]
+	var r: float = p["r"]
+	var lower := _lower(p)
+	var lw := _body_widths(lower, p)
+	var nose := s.edge_face(lower, lw, 1)
+	var tail := s.edge_face(lower, lw, 5)
+	var trim := fin(Color("#30343b"))
+	var paint := fin(Color("#aeb4bf"), PAINT)
+	_lamp_pair(s, nose, Vector2(0.035, 0.61), Vector2(0.28, 0.55),
+			Vector2(0.29, 0.77), Vector2(0.06, 0.96), fin(Color("#e0edff"), HEAD_LAMP), 0.022)
+	_lamp_pair(s, tail, Vector2(0.06, 0.07), Vector2(0.26, 0.07),
+			Vector2(0.23, 0.20), Vector2(0.08, 0.20), fin(Color("#e34c42"), TAIL_LAMP), 0.017)
+	_lamp_pair(s, nose, Vector2(0.04, 0.05), Vector2(0.25, 0.05),
+			Vector2(0.21, 0.23), Vector2(0.07, 0.28), trim)
+	_lamp_pair(s, tail, Vector2(0.04, 0.90), Vector2(0.19, 0.90),
+			Vector2(0.16, 0.99), Vector2(0.07, 0.99), trim, 0.018)
+	for side: float in [-1.0, 1.0]:
+		for axle: float in [p["axle_f"], p["axle_r"]]:
+			s.arch(side * (w + 0.005), side, axle, r * cos(PI / 8.0), r + 0.095, sill, trim)
+		s.side_rect(side * (w + 0.012), side, sill + 0.14, sill + 0.19, -0.99, 0.91, paint)
+		var foot := Vector3(side * (w - 0.10), p["cowl_y"] + 0.01, p["cowl_z"] + 0.08)
+		var tip := foot + Vector3(side * 0.21, 0.045, 0.07)
+		var rear := foot + Vector3(side * 0.035, 0.047, 0.19)
+		var crown := foot + Vector3(side * 0.10, 0.12, 0.09)
+		s.tri(foot, tip, crown, trim, Vector3.FORWARD)
+		s.tri(tip, rear, crown, trim, Vector3.BACK)
+		s.tri(rear, foot, crown, trim, Vector3.UP)
 
 
 ## The city taxi without the traffic family's hidden variants. Its roof sign uses the actor
@@ -2018,6 +2297,10 @@ static func _widths(profile: PackedVector2Array, w: float) -> PackedFloat32Array
 
 static func _body_widths(profile: PackedVector2Array, p: Dictionary) -> PackedFloat32Array:
 	var w: float = p["W"]
+	if p.has("front_inset"):
+		var front: float = w - p["front_inset"]
+		var rear: float = w - p["rear_inset"]
+		return PackedFloat32Array([front, front, w, w, w, w, rear, rear])
 	if p.get("road_pilot", false):
 		var front_width := w - 0.25
 		var rear_width := w - 0.13
