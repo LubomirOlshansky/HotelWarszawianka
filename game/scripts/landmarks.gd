@@ -516,6 +516,9 @@ const INFO := {
 	"unique": ["Unique Tower",
 			"Białe balkony oplatają trzy budynki przy Grzybowskiej 51.",
 			"White balconies wrap around three buildings at Grzybowska 51."],
+	"the_form": ["The Form",
+			"36 m szkła i zaokrąglonych pasów na 9 kondygnacjach przy Pańskiej 97.",
+			"36 m of glass and rounded bands across nine floors at Pańska 97."],
 	"jp2_21": ["Westynka", "Hotel przy Jana Pawła II 21, 94 m, z rurą szkła na fasadzie.", "A hotel at Jana Pawła II 21, 94 m, with a glass tube up its front."],
 	"marszalkowska94": ["Nowotel", "Hotel przy Marszałkowskiej 94/98, 95 m. Nowy od 1974 roku.", "A hotel at Marszałkowska 94/98, 95 m. New since 1974."],
 	"central": ["Central Tower", "115 m przy Alejach Jerozolimskich.", "115 m on Al. Jerozolimskie."],
@@ -2945,6 +2948,7 @@ func _find_sites() -> void:
 	# Rezydencja Opera, Niecała 7 (F, 2026-11-26): a whole model over the mapped outline, with a card.
 	_run(&"_find_niecala7", [])
 	_run(&"_find_unique", [])
+	_run(&"_find_the_form", [])
 	# Row 44 has cards. Its site indices must still match the picking IDs.
 	_run(&"_find_okrzei44", [])
 	_run(&"_find_south_centre_offices", [])
@@ -4038,6 +4042,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_tower_white", [s])
 			"unique":
 				_run(&"_build_unique", [s])
+			"the_form":
+				_run(&"_build_the_form", [s])
 			"slabs":
 				_id = 0
 				_run(&"_build_slabs", [s])
