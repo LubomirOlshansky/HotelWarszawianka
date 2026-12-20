@@ -320,6 +320,8 @@ var _lift_on := false
 var _pub_on := false
 var _hit_wait := 0.0
 var _horn_wait := 0.0
+## Optional debug observer of road horn requests, before audio culling or headless muting.
+var census_horn: Callable
 ## Seconds until a tram bell may ring again anywhere (trams.gd already spaces each tram by 8 s).
 var _tram_bell_wait := 0.0
 var _jar_wait := 0.0
@@ -1116,6 +1118,8 @@ func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX") -> void:
 ## A positional one-shot: skipped out of reach; a free voice, or the farthest busy
 ## one if the new sound is nearer (the cap on voices).
 func _play3(n: String, at: Vector3, gain_db: float) -> void:
+	if census_horn.is_valid() and (n == "horn" or n == "horn_double"):
+		census_horn.call(at)
 	if not _known(n) or _silent:
 		return
 	var ear := focus + Vector3.UP * LISTENER_UP

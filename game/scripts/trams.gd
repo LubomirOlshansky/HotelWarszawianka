@@ -55,6 +55,8 @@ class Tram:
 	var v := 0.0
 	var next := -1
 	var dwell := 0.0
+	## Debug census: stopped by the road-car clearance test this frame.
+	var road_held := false
 	var served := -1
 	var bell_wait := 0.0
 	var cars: Array[AnimatableBody3D] = []
@@ -93,6 +95,7 @@ var graph: LaneGraph
 var map: Node3D
 ## The traffic (traffic.gd): a tram stops for a car already crossing its track.
 var traffic: Node3D
+var census_road_holds := false
 var player_pos := Vector3.ZERO
 var player_on_road := true
 ## The player's heading (car yaw) and box (width, length), for the same swept test the road cars get.
@@ -507,6 +510,7 @@ func _move(tram: Tram, dt: float) -> void:
 		var pf := Vector2(-sin(player_yaw), -cos(player_yaw))
 		player_gap = sweep_gap(tram, player_pos, pf, player_size.x, player_size.y)
 		crossing_gap = minf(crossing_gap, player_gap - STOP_SHORT)
+	var rail_gap := gap
 	gap = minf(gap, crossing_gap)
 	if player_gap < INF:
 		gap = minf(gap, player_gap - 4.0)
@@ -526,6 +530,9 @@ func _move(tram: Tram, dt: float) -> void:
 	if step > crossing_gap:
 		step = maxf(crossing_gap, 0.0)
 		tram.v = 0.0
+	if census_road_holds:
+		var road_gap := minf(crossing_gap, player_gap - 4.0)
+		tram.road_held = tram.v < 0.3 and road_gap <= minf(rail_gap, 0.3)
 	tram.s += step
 	if tram.s >= _len[head]:
 		if tram.next >= 0:
