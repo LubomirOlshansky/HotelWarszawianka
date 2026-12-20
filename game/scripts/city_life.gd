@@ -4540,8 +4540,7 @@ func _bump(m: Mover, car2: Vector2) -> void:
 	m.bump = BUMP_T
 	m.bump_t = t
 	m.bump_said = false
-	var dir := m.udir * m.dir
-	m.roll_side = 1.0 if (m.p2 - car2).dot(Vector2(-dir.y, dir.x)) >= 0.0 else -1.0
+	m.roll_side = roll_away(m.p2, car2, m.udir * m.dir)
 	m.hop = 0.0
 	m.wheelie = false
 	if m.boost > 0.0:
@@ -4554,6 +4553,13 @@ func _bump(m: Mover, car2: Vector2) -> void:
 	if life_log or pedzik_log:
 		print("life: the car bumps a %s at %.0f, %.0f (%.0f km/h)" % ["Kukuryznik" if m.kd == SCOOT_K else "Pedzik courier",
 				m.p2.x, m.p2.y, _car_kmh])
+
+
+## Fun drives lane C: the sign of a bumped rider's roll (Basis(BACK, roll) under his yaw) that tips his
+## head AWAY from the car at `car2`: rider at `p2` going `dir` (x, z). (2D (-dir.y, dir.x) is his
+## right; a positive roll tips him to his left, so a car on his left needs -1: Astra 20 Dec F03.)
+static func roll_away(p2: Vector2, car2: Vector2, dir: Vector2) -> float:
+	return -1.0 if (p2 - car2).dot(Vector2(-dir.y, dir.x)) >= 0.0 else 1.0
 
 
 ## Fun drives lane C: a bumped rider's step: still but kept clear of the car, down and up; his shout

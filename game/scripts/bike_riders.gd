@@ -148,6 +148,30 @@ func _show(mm: MultiMesh) -> MultiMeshInstance3D:
 	return mi
 
 
+## --bike-throws (dev_flags.gd): every DEMO_EVERY s a rider of the next kind is thrown DEMO_AHEAD m
+## ahead of the transform `where` gives (the player's car), as by a 12 m/s hit, so a probe or bench
+## measures the pool busy and the shots see every kind. A test flag only.
+const DEMO_EVERY := 3.0
+const DEMO_AHEAD := 6.0
+var _demo_n := 0
+
+
+func start_demo(where: Callable) -> void:
+	var timer := Timer.new()
+	timer.wait_time = DEMO_EVERY
+	timer.autostart = true
+	timer.timeout.connect(func() -> void:
+		var x: Transform3D = where.call()
+		var fwd := -x.basis.z
+		fwd.y = 0.0
+		fwd = fwd.normalized() if fwd.length_squared() > 0.0001 else Vector3.FORWARD
+		var at := x.origin + fwd * DEMO_AHEAD
+		var shape := _demo_n % TAGS.size()
+		_demo_n += 1
+		throw(shape, Color("#c8c2b4"), at, atan2(-fwd.x, -fwd.z), fwd * 8.0, fwd * 20.0, x.origin, 12.0))
+	add_child(timer)
+
+
 ## Any crash on (the rider still flying, lying or standing by).
 func busy() -> bool:
 	for c in crashes:

@@ -2850,6 +2850,8 @@ func _build_loud_cars(world: Node3D) -> void:
 		# Road life (2026-11-26): the driving schools' Elkas, in a normal launch (or --elka=X).
 		traffic.elka_share = flags.elka_flag if flags.elka_flag >= 0.0 else (Traffic.ELKA_CHANCE if flags._crash_auto else 0.0)
 		traffic.bike_share = flags.bike_share(Traffic.BIKE_SHARE)  # F 2026-12-20: mopeds and motorbikes
+		if flags.bike_throws:
+			traffic.bikes.start_demo(func() -> Transform3D: return car.global_transform)
 	if flags.loud_flag == 0:
 		return
 	loud_cars = LoudCars.new()

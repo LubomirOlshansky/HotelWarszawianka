@@ -277,6 +277,9 @@ var elka_flag := -1.0
 ## F 2026-12-20 (bike_riders.gd): --bikes=X, that share of the band's town cars are mopeds and
 ## motorbikes, 0..1 (default traffic.gd BIKE_SHARE in a normal launch, none in a test run).
 var bike_flag := -1.0
+## --bike-throws: a rider thrown 6 m ahead of the car every 3 s (bike_riders.gd `start_demo`), for a
+## probe or bench with the crash pool busy and for the reaction shots. Never in a normal launch.
+var bike_throws := false
 var road_log := false
 var crawl_flag := ""
 var crawl_route := ""
@@ -1272,6 +1275,8 @@ func parse_with(args: PackedStringArray) -> void:
 			wedding_flag = arg.trim_prefix("--wedding=")
 		elif arg.begins_with("--elka="):
 			elka_flag = clampf(float(arg.trim_prefix("--elka=")), 0.0, 1.0)
+		elif arg == "--bike-throws":
+			bike_throws = true
 		elif arg.begins_with("--bikes="):
 			bike_flag = clampf(float(arg.trim_prefix("--bikes=")), 0.0, 1.0)
 		elif arg == "--road-log":

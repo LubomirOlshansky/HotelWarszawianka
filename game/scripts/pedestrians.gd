@@ -729,7 +729,18 @@ func _dive_from(k: int, side: Vector2, lat: float, half_w: float) -> void:
 	_dive_o[k] = Vector2(_off[k], to_o)
 	_dive_yaw[k] = atan2(-way.x, -way.y) if way.length_squared() > 0.0001 else 0.0
 	_jump[k] = 0.0
+	_buf[k * 16 + 15] = still_alpha(_buf[k * 16 + 15])
 	dives += 1
+
+
+## A walker's custom alpha with his legs' swing off (actor.gdshader swings legs only below 2.0;
+## fract keeps his trousers), so a dive is not a walk in the air (Astra 20 Dec F06). walk_alpha undoes it.
+static func still_alpha(a: float) -> float:
+	return a + 2.0 if a < 2.0 else a
+
+
+static func walk_alpha(a: float) -> float:
+	return a - 2.0 if a >= 2.0 else a
 
 
 ## Fun drives lane C: walker n's dive, `dt` s on: the leap (eased out, a hop), down, up; his
@@ -737,6 +748,8 @@ func _dive_from(k: int, side: Vector2, lat: float, half_w: float) -> void:
 func _dive_walk(n: int, dt: float) -> void:
 	var left := maxf(0.0, _dive[n] - dt)
 	_dive[n] = left
+	if left <= 0.0:
+		_buf[n * 16 + 15] = walk_alpha(_buf[n * 16 + 15])
 	var e := DIVE_ALL - left
 	var u := clampf(e / DIVE_T, 0.0, 1.0)
 	var ease := 1.0 - (1.0 - u) * (1.0 - u)

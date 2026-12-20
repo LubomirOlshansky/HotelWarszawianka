@@ -137,6 +137,15 @@ func _check_rules() -> void:
 	_expect(absf(top - CityLife.BUMP_ROLL) < 0.01 and wob > 0.1 and wob < 0.3, "the bump's roll: top %.2f, wobble %.2f" % [top, wob])
 	_expect(CityLife.bump_roll(0.0) == 0.0 and CityLife.bump_roll(CityLife.BUMP_T) == 0.0, "the bump doesn't start and end upright")
 	_expect(CityLife.bump_down(CityLife.WOBBLE_T + CityLife.FALL_T + 0.1) and not CityLife.bump_down(0.1), "the bump's time down")
+	# A bumped rider tips his head away from the car, whichever side it comes from and whichever way he rides.
+	for yaw: float in [0.0, 1.1, -2.4]:
+		var fwd := Vector2(-sin(yaw), -cos(yaw))
+		for car_side: float in [1.0, -1.0]:
+			var right := Vector2(-fwd.y, fwd.x)
+			var car2 := right * car_side * 1.2
+			var roll := CityLife.bump_roll(CityLife.WOBBLE_T + CityLife.FALL_T + 0.05) * CityLife.roll_away(Vector2.ZERO, car2, fwd)
+			var head := (Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, roll)) * Vector3.UP
+			_expect(Vector2(head.x, head.z).dot(car2) < -0.1, "a bumped rider (yaw %.1f) tips towards the car on his %s" % [yaw, "right" if car_side > 0.0 else "left"])
 	_expect(Pedestrians.dive_pitch(0.0) == 0.0 and Pedestrians.dive_pitch(Pedestrians.DIVE_T + 0.1) == Pedestrians.DIVE_PITCH
 			and Pedestrians.dive_pitch(Pedestrians.DIVE_ALL) == 0.0, "the dive's pitch: up, down, up")
 	CityLife.put_scoot(buf, 0, Vector3(3, 1, 4), 0.7, Color.WHITE, CityLife.SC_DUO, false)
@@ -561,17 +570,22 @@ func _check_dives() -> void:
 		var dives0 := people.dives
 		var worst := INF
 		var dt := 1.0 / 60.0
+		var alpha0: float = people._buf[n * 16 + 15]
+		var swung := false
 		for f in 600:
 			car.x += vel.x * dt
 			if f % 4 == 0:
 				people.dive(car, vel, CityLife.CAR_HALF.x)
 			people._walk(n, dt)
+			swung = swung or (people._dive[n] > 0.0 and people._buf[n * 16 + 15] < 2.0)
 			var q := Vector2(people._pos[n].x, people._pos[n].z) - Vector2(car.x, car.z)
 			if absf(q.x) < half.y:
 				worst = minf(worst, absf(q.y) - half.x)
 		_expect(people.dives - dives0 == 1, "walker %d: %d dives (want 1)" % [c, people.dives - dives0])
 		_expect(worst > 0.0, "walker %d: inside the car's footprint by %.2f m" % [c, -worst])
 		_expect(people._dive[n] == 0.0 and absf(people._buf[n * 16 + 5] - 1.0) < 0.01, "walker %d never got up" % c)
+		_expect(not swung, "walker %d: legs swung (walk alpha) mid-dive" % c)
+		_expect(absf(people._buf[n * 16 + 15] - alpha0) < 0.0001, "walker %d: alpha %.3f after the dive (was %.3f): walk or trousers lost" % [c, people._buf[n * 16 + 15], alpha0])
 		_expect(c == 1 or absf(people._off[n]) <= 3.0 * 0.45 + 0.05, "walker %d still %.2f m off his footway's middle" % [c, people._off[n]])
 		notes.append("%s %.1f m clear" % ["along" if c == 0 else "across", worst])
 	# A slow car, and a car on a bridge 5 m over him: nobody dives.
