@@ -842,7 +842,7 @@ func _dev_page(body: Control) -> Control:
 	feel_lock_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	feel_lock_note.visible = false
 	_dev_sections[0].add_child(feel_lock_note)
-	var drive := _cells(_dev_sections[0], [1, 1, 1, 1, 1, 1, 1, 1, 1])  # screens v3: a row each (DEV scrolls)
+	var drive := _cells(_dev_sections[0], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1])  # screens v3: a row each (DEV scrolls)
 	_heading(drive[0], "Prowadzenie", "Handling")
 	_segments(drive[0], "handling", HANDLING)
 	_heading(drive[1], "Zderzenia", "Collisions")
@@ -867,6 +867,9 @@ func _dev_page(body: Control) -> Control:
 	# trial of four Classic-driving changes, one by one and together (feel_tune.gd TRIAL; session only).
 	_heading(drive[8], "Czucie jazdy", "Driving feel")
 	_steps(drive[8], "feel_trial", FeelTune.options("feel_trial"), 420.0)
+	# F 2026-12-20 (snow drift plan v2): how much the tail hangs out on a snowy road (feel_tune.gd SNOW).
+	_heading(drive[9], "Zima: drift", "Winter: drift")
+	_steps(drive[9], "feel_snow", FeelTune.options("feel_snow"), 200.0)
 	# KAMERA
 	var cam := _cells(_dev_sections[1], [2, 2])
 	_heading(cam[0], "Kamera za autem", "Camera follows the car")

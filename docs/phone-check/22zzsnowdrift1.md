@@ -1,0 +1,2 @@
+part: 2
+| 22zzsnowdrift1 | DEV Śnieg na drodze on (or Zima). Hatch at 45-65 km/h round Rondo Dmowskiego: hold GAS in a corner, straighten, counter-steer, lift, tap BRAKE; DEV Zima: drift Gra / Mniej / Mocno; then arrows, Point, and a 100 km/h lane change on the Aleje | the tail hangs out on held gas and one thumb holds and catches it; letting go is predictable; Point reaches its street; the fast lane change stays calm; say which step feels best | snow drift plan v2 |

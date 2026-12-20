@@ -473,6 +473,12 @@ var swing := 0.0
 var _gas_peak := 0.0
 var _gas_peak_t := 0.0
 var _brake_was := false
+## The DEV „Poślizg na śniegu" share of the snow drift (feel_tune.gd SNOW; 1 the game's), set by set_tune.
+var snow_feel := 1.0
+## Last step was aimed (Point/Fixed `target_dir`): the release tick is not a Classic lift.
+var _was_aiming := false
+## This step's turn comes from a wall's line (`_classic_wall_steer`), not the player's wheel.
+var _wall_turn := false
 var _bump_cooldown := 0.0
 var _sound_cooldown := 0.0
 var _turn_side := 0.0
@@ -768,6 +774,7 @@ func _step(dt: float) -> void:
 
 	var s := steer
 	if target_dir != Vector3.ZERO:
+		_wall_turn = false
 		var want := target_dir
 		# Reversing (the brake held at a standstill or going back): the tail goes where you point.
 		if braking and speed < 0.5:
@@ -814,6 +821,7 @@ func _step(dt: float) -> void:
 	else:
 		_turn_side = 0.0
 		var w := _classic_wall_steer(fwd, speed, gas)
+		_wall_turn = w != 0.0
 		if w != 0.0:
 			# Collision rework v2, step 1: the player's own steering wins when it turns harder
 			# the same way (or away from the wall); otherwise the wall's line does.
@@ -837,7 +845,8 @@ func _step(dt: float) -> void:
 	if lane_pull != 0.0:
 		var most := max_turn(absf(speed), maxf(gas, throttle))
 		yaw = clampf(yaw + lane_pull, -most, most)
-	yaw += _swing_step(yaw, speed, clampf(throttle, 0.0, 1.0), braking, dt)
+	yaw += _swing_step(speed, clampf(throttle, 0.0, 1.0), steer, brake_now, braking, dt)
+	_was_aiming = target_dir != Vector3.ZERO
 	if weighty:
 		# GROUNDED: the body's inertia: the yaw follows what the wheels ask for with a short lag.
 		yaw_rate = lerpf(yaw_rate, yaw, 1.0 - exp(-dt / (YAW_LAG + YAW_LAG_V * absf(speed))))
@@ -880,8 +889,7 @@ func _step(dt: float) -> void:
 		lateral = _grounded_grip(lateral, (speed - speed_in) / maxf(dt, 0.0001), dt)
 	else:
 		# Wet and snowy roads: the tail lets go sooner and slides longer.
-		var g := (drift_grip if brake_now and speed > 10.0 else grip) * road_grip()
-		lateral *= exp(-g * dt)
+		lateral *= exp(-_arcade_decay(speed, brake_now) * dt)
 	vel = fwd * speed + lateral
 
 	velocity = vel
@@ -1507,6 +1515,8 @@ func reset_motion() -> void:
 	swing = 0.0
 	_gas_peak = 0.0
 	_brake_was = false
+	_was_aiming = false
+	_wall_turn = false
 	nose_load = 0.0
 	_brake_build = 0.0
 	_pitch_v = 0.0
@@ -1584,6 +1594,7 @@ static func realnie_blend(level: float) -> float:
 func _apply_handling() -> void:
 	var b := character_blend(character)
 	steer_gain = b.z
+	snow_feel = float(tune.get("snow", 1.0))
 	if handling == Handling.GROUNDED:
 		var g: Dictionary = PROFILES[Handling.GROUNDED]
 		for k: String in g:
@@ -1643,35 +1654,50 @@ func top_speed() -> float:
 ## Snow (see `snow`): the share of the sideways grip lost on full snow (rain loses 0.22), of the
 ## brakes' bite (the stop about a third longer), and of the pull below SPIN_V m/s (the wheels spin).
 ## Rain and snow together take the stronger loss, not both (Codex review: 35 % grip and a 1.78x stop
-## in GROUNDED otherwise). F 2026-12-20 ("on snow the car should drift more"): 0.35 -> 0.6, so the
-## slide dies away at 40 % of dry's rate and the tail hangs out through a corner instead of snapping back.
-const SNOW_GRIP := 0.6
+## in GROUNDED otherwise). SNOW_GRIP is the road's own share for every car and handling.
+const SNOW_GRIP := 0.35
 const SNOW_BRAKE := 0.25
 const SNOW_SPIN := 0.35
 const SPIN_V := 8.3
-## The tail swing on snow: a lift-off (the thumb's gas from SWING_LIFT_FROM to under SWING_LIFT_TO
-## within SWING_LIFT_T s) or a stab of the player's brake while turning (|steer| > SWING_STEER) above
-## SWING_V m/s kicks the yaw rate by up to SWING_KICK rad/s (SWING_BRAKE for the brake; full by
-## SWING_V + SWING_RAMP m/s): about 6 degrees of extra yaw at 50 km/h on a lift. It dies away at
-## SWING_CATCH s (the slide caught), or SWING_HELD s while the brake stays on (a spin is the player's).
-## F 2026-12-20 (driftier snow): the kicks 0.6/0.9 -> 0.9/1.3 rad/s, the catch 0.35 -> 0.4 s.
-const SWING_KICK := 0.9
-const SWING_BRAKE := 1.3
+## Snow drift (F 2026-12-20, "on snow the car should drift more"; plan v1 Opus, review + plan v2
+## Astra 6.3: /mnt/project-files/snow-drift/): only the Classic driver's own steering on the arcade
+## handling (not Point/Fixed aiming, not GROUNDED, the bike, the drag, a wall's line or a contact)
+## gets it, inside a speed window (`snow_window`: none under SWING_V, full from SWING_FULL to
+## SWING_FADE m/s, gone by SWING_END, so a motorway lane change stays calm):
+## - the slide: the sideways grip loses SNOW_SLIDE more (60 % in all at 50 km/h), never under
+##   SNOW_SLIDE_MIN per second (a car already that loose keeps its own);
+## - the power slide: gas past POWER_GAS (full by POWER_FULL) with the wheel turned past SWING_STEER
+##   (full by SWING_STEER_FULL) holds the tail out at up to SNOW_POWER rad/s, built in POWER_BUILD s;
+## - the kicks: a lift-off (the thumb's gas from SWING_LIFT_FROM to under SWING_LIFT_TO within
+##   SWING_LIFT_T s) or a stab of the brake while turning swings it by up to SWING_KICK / SWING_BRAKE;
+## - the catch: off the gas SWING_CATCH s, on the brake SWING_HELD s, the wheel straight (under
+##   COUNTER_INPUT) SWING_CENTRE s, steering against it SWING_COUNTER s (the strongest catch).
+## `snow_feel` (DEV „Poślizg na śniegu", 1 the game's) scales the slide and the power.
+## Steady state on the default hatch at 50 km/h full wheel: ~13 deg of slip (dry ~4), same circle.
+const SNOW_SLIDE := 0.25
+const SNOW_SLIDE_MIN := 6.0
+const SWING_V := 8.0
+const SWING_FULL := 13.0
+const SWING_FADE := 19.0
+const SWING_END := 27.5
+const SWING_STEER := 0.35
+const SWING_STEER_FULL := 0.75
+const SNOW_POWER := 0.24
+const POWER_GAS := 0.5
+const POWER_FULL := 0.8
+const POWER_BUILD := 0.28
+const SWING_KICK := 0.56
+const SWING_BRAKE := 0.68
 const SWING_LIFT_FROM := 0.55
 const SWING_LIFT_TO := 0.08
 const SWING_LIFT_T := 0.15
-const SWING_STEER := 0.3
-const SWING_V := 8.0
-const SWING_RAMP := 12.0
-const SWING_CATCH := 0.4
-const SWING_HELD := 0.75
-## The power slide on snow (F 2026-12-20, "more drift"): gas over POWER_GAS with the wheel turned past
-## SWING_STEER above SWING_V m/s holds the tail out, the swing building to SNOW_POWER rad/s × the gas
-## × the wheel's share (full by SWING_V + SWING_RAMP m/s) in about POWER_BUILD s. Straighten the wheel
-## or lift and it is caught at SWING_CATCH like a kick; the drift angle is the player's to hold.
-const SNOW_POWER := 0.45
-const POWER_GAS := 0.5
-const POWER_BUILD := 0.35
+const SWING_CATCH := 0.36
+const SWING_HELD := 0.46
+const SWING_CENTRE := 0.18
+const SWING_COUNTER := 0.09
+const COUNTER_INPUT := 0.12
+## Under this forward speed (m/s) any swing left is dropped (a crawl never spins on).
+const SWING_STOP := 2.0
 
 
 ## The road's sideways grip share now: the stronger of the rain's and the snow's loss (1 dry).
@@ -1684,11 +1710,48 @@ func road_brake(wet_share: float) -> float:
 	return 1.0 - maxf(wet_share * wet, SNOW_BRAKE * snow)
 
 
-## The snow's tail swing this step (`yaw` the steering's own yaw rate, `speed` m/s forward, `gas`
-## the thumb's throttle, `pressed` the player's brake, not Point's own): a new lift-off or brake stab
-## in a turn kicks it, then it is caught; gas held through a turn holds a power slide (SNOW_POWER).
-## Never in the drag or on the bike.
-func _swing_step(yaw: float, speed: float, gas: float, pressed: bool, dt: float) -> float:
+## 0..1, how much of the snow drift a forward speed `v` (m/s) gets: none under SWING_V, full from
+## SWING_FULL to SWING_FADE, none from SWING_END (smooth both ways).
+static func snow_window(v: float) -> float:
+	return smoothstep(SWING_V, SWING_FULL, v) * (1.0 - smoothstep(SWING_FADE, SWING_END, v))
+
+
+## Whether the snow drift is the player's now (see SNOW_SLIDE): the Classic driver's own wheel on
+## the arcade handling, on snow, not the bike, the drag, parked, aiming, along a wall or touching.
+func _drift_ok() -> bool:
+	return snow > 0.0 and not weighty and model != "bike" and drag_fade < 0.0 and not parked \
+			and target_dir == Vector3.ZERO and not _was_aiming and not _wall_turn and _contact <= 0.0
+
+
+## The arcade handling's sideways grip this step (per second): the tyres' (`drift_grip` on a hard
+## brake) × the road's, and on snow, for the player's own drift in its speed window, SNOW_SLIDE more
+## (never under SNOW_SLIDE_MIN, nor above the road's own).
+func _arcade_decay(v: float, brake_now: bool) -> float:
+	var hard := brake_now and v > 10.0
+	var base := drift_grip if hard else grip
+	var normal := base * road_grip()
+	if hard or not _drift_ok():
+		return normal
+	var extra := SNOW_SLIDE * snow_feel * snow_window(v)
+	if extra <= 0.0:
+		return normal
+	var enhanced := base * (1.0 - maxf(0.22 * wet, (SNOW_GRIP + extra) * snow))
+	return minf(normal, maxf(SNOW_SLIDE_MIN, enhanced))
+
+
+## Drops the snow drift's state (a dry road, a reset, the drag, aiming): no swing, and the pedals'
+## history seeded with now, so coming back to snow can't read an old press as a fresh lift or stab.
+func _swing_clear(gas: float, pressed: bool) -> void:
+	swing = 0.0
+	_gas_peak = gas
+	_gas_peak_t = 0.0
+	_brake_was = pressed
+
+
+## The snow's tail swing this step (rad/s on top of the steering's yaw): `speed` m/s forward, `gas`
+## the thumb's throttle, `wheel` the player's raw steering (Classic `steer`), `brake_now` the brake
+## this step, `pressed` the player's own brake. See SNOW_SLIDE for what builds and catches it.
+func _swing_step(speed: float, gas: float, wheel: float, brake_now: bool, pressed: bool, dt: float) -> float:
 	_gas_peak_t += dt
 	if gas >= _gas_peak or _gas_peak_t > SWING_LIFT_T:
 		_gas_peak = gas
@@ -1698,22 +1761,35 @@ func _swing_step(yaw: float, speed: float, gas: float, pressed: bool, dt: float)
 	_brake_was = pressed
 	if lift:
 		_gas_peak = gas
-	if snow <= 0.0 or model == "bike" or drag_fade >= 0.0:
-		swing = 0.0
+	if not _drift_ok() or speed < SWING_STOP:
+		_swing_clear(gas, pressed)
 		return 0.0
-	var turning := absf(steer_now) > SWING_STEER and speed > SWING_V and yaw != 0.0
-	var ramp := clampf((speed - SWING_V) / SWING_RAMP, 0.0, 1.0)
-	if (lift or stab) and turning:
-		var k := (SWING_BRAKE if stab else SWING_KICK) * snow * ramp
-		if absf(k) > absf(swing):
-			swing = signf(yaw) * k
-	# The power slide's hold (0 off the gas or straight): the swing builds to it, or is caught down to it.
+	var surface := snow * snow_window(speed)
+	var opposite := swing * wheel < 0.0 and absf(wheel) > COUNTER_INPUT
+	var intent := minf(absf(wheel), absf(steer_now)) if wheel * steer_now > 0.0 else 0.0
+	var turn := smoothstep(SWING_STEER, SWING_STEER_FULL, intent)
+	var side := signf(steer_now)
 	var power := 0.0
-	if turning and gas > POWER_GAS and not pressed:
-		power = signf(yaw) * SNOW_POWER * snow * ramp * gas * minf(absf(steer_now), 1.0)
-	var tau := SWING_HELD if pressed and speed > SWING_V else SWING_CATCH
-	if power != 0.0 and (signf(power) != signf(swing) or absf(power) > absf(swing)):
+	if not brake_now and not assisting:
+		power = side * SNOW_POWER * snow_feel * surface * smoothstep(POWER_GAS, POWER_FULL, gas) * gas * turn
+	if (lift or stab) and turn > 0.0 and not opposite:
+		var kick := (SWING_BRAKE if stab else SWING_KICK) * surface * turn
+		if kick > absf(swing):
+			swing = side * kick
+	var tau := SWING_CENTRE
+	if opposite:
+		power = 0.0
+		tau = SWING_COUNTER
+	elif absf(wheel) <= COUNTER_INPUT:
+		power = 0.0
+	elif brake_now and speed > SWING_V:
+		tau = SWING_HELD
+	elif gas <= SWING_LIFT_TO:
+		tau = SWING_CATCH
+	elif power != 0.0 and (signf(power) != signf(swing) or absf(power) > absf(swing)):
 		tau = POWER_BUILD
+	else:
+		tau = SWING_CATCH
 	swing = power + (swing - power) * exp(-dt / tau)
 	if power == 0.0 and absf(swing) < 0.01:
 		swing = 0.0
