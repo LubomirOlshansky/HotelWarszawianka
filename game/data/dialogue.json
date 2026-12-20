@@ -8231,6 +8231,7 @@
     ["%s teraz nie ruszy. Spróbuj później w ZADANIACH.", "%s can’t start now. Try again later in QUESTS.", {"only": "handoff_unavailable"}],
     ["GRAJ %d/%d", "PLAY %d/%d", {"only": "handoff_play"}],
     ["PÓŹNIEJ", "LATER", {"only": "handoff_later"}],
+    ["WSZYSTKIE ZADANIA", "ALL QUESTS", {"only": "handoff_all"}],
     ["autem", "by car", {"only": "how_car"}],
     ["na korcie", "on court", {"only": "how_foot"}],
     ["śmigłowcem", "by helicopter", {"only": "how_heli"}],
