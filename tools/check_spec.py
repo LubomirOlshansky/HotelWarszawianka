@@ -102,7 +102,7 @@ PHOTO = re.compile(r"refs/[^\s|]+\.(?:jpe?g|png|webp)\b", re.I)
 FAMILIES = ["office tower", "edge and crown", "floodlit stone", "residential grid",
 	"neon and letters", "screens and shop glass", "bridge and river"]
 PROFILES = ["flats_warm", "panel_estate", "office_rows", "hotel_grid", "public_dark",
-	"retail_podium", "glass_lantern", "industrial", "skin", "palace_warm"]
+	"retail_podium", "glass_lantern", "industrial", "skin", "palace_warm", "office_late"]
 ELEMENTS = ["crown", "edges", "flood", "letters", "lobby", "aviation", "screen", "stairwells"]
 LIGHT_COLUMNS = [
 	("element", r"element"),

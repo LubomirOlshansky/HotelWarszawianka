@@ -162,7 +162,7 @@ const Shisha := preload("res://scripts/shisha.gd")
 const Lounge := preload("res://scripts/lounge.gd")
 ## "Padel na Desce", the arcade padel match at WTS DESKA's court (padel_match.gd, padel_sim.gd),
 ## played when the friend's "Czwarty" call (trend_job.gd) arrives on time.
-const PadelMatch := preload("res://scripts/padel_match.gd")
+const PadelDoor := preload("res://scripts/padel_door.gd")
 ## Wątki (story_quests.gd, F's ask 2026-11-07): the questlines' starts on the map, the friend in
 ## person at the start, the beta list; quest focus (the map goes quiet while a quest runs).
 const StoryQuests := preload("res://scripts/story_quests.gd")
@@ -516,8 +516,9 @@ var kino_tour: Tour
 var shisha: Shisha
 var lounge: Lounge
 ## The arcade padel match (padel_match.gd): --padel-match[=HOUR] (straight onto the court, it plays
-## itself, then the game quits), --padel-hall (the covered Błonia hall), --padel-log.
-var padel: PadelMatch
+## itself, then the game quits), --padel-hall (the covered Błonia hall), --padel-log, --padel-3d (the
+## choice of pixel or 3D at every court; with --padel-match straight onto the 3D one).
+var padel: PadelDoor
 var _padel_heli_mode := Node.PROCESS_MODE_INHERIT
 ## The city SubViewport's update mode before set_city_drawn(false) turned it off.
 var _city_sv_mode := SubViewport.UPDATE_ALWAYS
@@ -676,13 +677,8 @@ const TELEPORT_TESTS := [
 	[-387.0, -187.0, "Nowy Świat"],
 	[-700.0, 900.0, "PT-19: the hold that twice left the car in place"],
 ]
-## The helicopter's stick or keys are held (the follow camera waits, like Point).
+## The helicopter's stick or keys are steering (for target looks and camera logs).
 var _heli_held := false
-var _heli_ahead := false
-var _heli_release := 99.0
-## The held stick's screen direction and the camera's yaw when it was set (as drive_controls.gd's).
-var _heli_set_aim := Vector2.ZERO
-var _heli_set_yaw := 0.0
 var _perf_wait := 0.0
 var _clock_minute := -1
 ## Loop 10a: the river is off-limits. The car that still gets into the water (a glitch, a gap
@@ -796,7 +792,7 @@ func _ready() -> void:
 	add_child(wallet)
 	if flags.reset_save:
 		wallet.reset()
-	if flags.show_title and flags.tajny_flag == "":
+	if (flags.show_title or flags.opening_drive) and flags.tajny_flag == "":
 		First10.prepare_career(wallet)
 	if flags.save_note_flag != "":
 		wallet.load_note = flags.save_note_flag
@@ -2221,7 +2217,8 @@ func _set_quality(choice: int, save_now := true) -> void:
 		life.amount = float(flags.life_flag) * (0.5 if quality == Tiers.LOW else 1.0)
 	if tapczan != null and tapczan.tipsy != null:
 		tapczan.tipsy.set_level(quality)  # the tipsy drive's screen pass is off at Low (tiers.gd screen_fx)
-	RenderingServer.directional_shadow_atlas_set_size(int(Tiers.value(quality, "shadow_size")), true)
+	tod.shadow_map_size = int(Tiers.value(quality, "shadow_size"))
+	RenderingServer.directional_shadow_atlas_set_size(tod.shadow_map_size, true)
 	_apply_experimental()
 	_keep.applied(quality)
 	tod.refresh()
@@ -2729,7 +2726,7 @@ func _build_crowds(data: Dictionary, world: Node3D) -> void:
 ## save, with no other start asked for) starts at First10.START, facing north up Marszałkowska to
 ## the first stand. Set before the city is built, so the sectors round it come in first.
 func _guide_start() -> void:
-	if start_at != Vector3.INF or start_heading != INF or not (flags.first10_flag or flags.show_title):
+	if start_at != Vector3.INF or start_heading != INF or not (flags.first10_flag or flags.show_title or flags.opening_drive):
 		return
 	if not (First10.first_launch(wallet) or First10.first_win_due(wallet)):
 		return
@@ -3101,6 +3098,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.free_now = func() -> bool: return _free_block(true, true) == ""  # Walk-ups allow a ringing rescue and the opening guide.
 	stories.why_blocked = _free_block.bind(true, true)
 	stories.skip_to = _story_skip_to
+	stories.open_quests = func(id: String) -> void: (func() -> void: phone._open_quests(id)).call_deferred()
 	stories.wallet = wallet
 	if jobs != null: jobs.story_line = stories.receipt_line.bind(jobs)
 	if rides != null: rides.story_line = stories.receipt_line.bind(rides)
@@ -3131,6 +3129,7 @@ func _build_stories(world: Node3D) -> void:
 	# Za Żelazną Bramą, Smoła from Jerozolimskie by Rondo Dmowskiego (out of the first view, F 2026-11-11). A start the map has no road for stays in the list.
 	# Both are open at any hour (F 2026-11-09): taking one turns the clock to the rave night
 	# (`_rave_night`), as the night meet does.
+	# F 2026-12-18: parked for build 21 (rave.gd `secret_parked`): no spots, so no QUESTS row, map pin or call.
 	if rave != null and not rave.spots.is_empty():
 		var h: Vector3 = rave.home["at"] if not rave.home.is_empty() else Vector3.INF
 		stories.add({"id": "rave", "pl": "Sekretny rave", "en": "Secret rave", "who": ["Mati", "Mati"],
@@ -3479,22 +3478,26 @@ func _draw_city(on: bool) -> void:
 		governor.reset(_clock_s())
 
 
-## Onto the court at WTS DESKA (padel_match.gd): the HUD aside, the vehicle waiting, the city's 3D
-## off while the pixel match covers the screen.
+## Onto a padel court (padel_door.gd: the pixel match or the 3D one): the HUD aside, the vehicle
+## waiting, the city's 3D off while the court covers the screen.
 func _enter_padel(info: Dictionary, auto_play := false) -> void:
 	if padel == null:
-		padel = PadelMatch.new()
-		padel.name = "PadelMatch"
+		padel = PadelDoor.new()
+		padel.name = "PadelDoor"
 		padel.hud = hud
 		padel.radio = radio
+		padel.wallet = wallet
 		add_child(padel)
+		padel.covered.connect(func(on: bool) -> void: set_city_drawn(not on))
 		padel.done.connect(_on_padel_done)
 	padel.log_on = flags.padel_log or flags.trend_log
 	padel.auto_play = auto_play or flags.autopilot
-	padel.enter(info)
+	padel.offer_3d = flags.padel_3d or PadelDoor.offers_3d(settings.padel_3d, quality)
+	padel.straight_3d = flags.padel_3d and flags.padel_flag >= 0.0
+	padel.flags = flags
+	padel.quality = quality
 	hud.visible = false
-	# The city stops rendering under the court (its SubViewport, not the root, draws the 3D).
-	set_city_drawn(false)
+	padel.enter(info)
 	car.vel = Vector3.ZERO
 	car.forward_speed = 0.0
 	car.process_mode = Node.PROCESS_MODE_DISABLED
@@ -3505,7 +3508,6 @@ func _enter_padel(info: Dictionary, auto_play := false) -> void:
 
 func _on_padel_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 	hud.visible = not flags.hide_hud
-	set_city_drawn(true)
 	car.process_mode = Node.PROCESS_MODE_INHERIT
 	if heli != null:
 		heli.process_mode = _padel_heli_mode
@@ -3606,6 +3608,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.focus_at = func(p: Vector3) -> void: cam_focus = p
 	_ctx.night_now = func() -> void: _story_skip_to(22.0)
 	_ctx.city_drawn = set_city_drawn
+	_ctx.quality = func() -> int: return quality
 	return _ctx
 
 
@@ -3820,7 +3823,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 		trend_job.enter_padel = _enter_padel
 		if flags.padel_flag >= 0.0:
 			get_tree().create_timer(1.0).timeout.connect(func() -> void:
-				_enter_padel({"partner": "Kuba", "rivals": TrendJob.ARCADE_RIVALS, "hour": flags.padel_flag, "seed": 3, "indoor": flags.padel_hall}, true))
+				_enter_padel({"partner": "Kuba", "rivals": TrendJob.ARCADE_RIVALS, "hour": flags.padel_flag, "seed": flags.padel_seed, "indoor": flags.padel_hall}, not flags.padel_hand))
 		trend_job.egg = func(id: String) -> bool: return egg_book != null and egg_book.fire(id, _egg_state())
 	# The Tajny klient opening (tajny_klient.gd) wires itself; while it is on, its story has DŻEMINI.
 	tajny = _join(TajnyKlient.new(), world) as TajnyKlient
@@ -4460,6 +4463,7 @@ func _load_settings() -> void:
 		Access.left_handed = true
 	if flags._flag_color_safe:
 		Access.color_safe = true
+		Access.push_lights()
 	if not flags._flag_size:
 		base_size = FollowCamera.AERIAL_VIEW if settings.camera_view == FollowCamera.VIEW_AERIAL else settings.view
 	if not flags._flag_pitch:
@@ -4712,7 +4716,7 @@ func _fill_map_list(entries: Array) -> void:
 	if wallet != null:
 		f["taxi"] = Rides.Rules.account(wallet.keep, int(wallet.jobs.get("podwozka", 0)))  # the taxi app's account (F 2026-11-20)
 	if stories != null:
-		f["stories"] = QuestBook.story_facts(stories.defs, stories.clock.call(), intro)
+		f["stories"] = QuestBook.story_facts(stories.defs, stories.clock.call(), intro, f["jobs"])
 	if wallet != null:
 		f["arc"] = QuestBook.StoryArc.rows(intro, wallet.jobs)  # the STORY tab: Doba w Warszawie's chapters
 	if rivals != null and rivals.ladder != null and wallet != null:
@@ -4756,7 +4760,8 @@ func _restore_track() -> void:
 	var places := _unknown_places()
 	for id: String in places:
 		qs.append(MapTrack.entry_of(id, places[id]))
-	var e := tracking.resolve([_quest_entries(), qs])
+	var story_places := StoryQuests.place_entries(stories.defs) if stories != null else []
+	var e := tracking.resolve([_quest_entries(), story_places, qs])
 	if not e.is_empty():
 		quest_pin = e
 		print("quest list: track %s kept from the save" % e["id"])
@@ -5097,7 +5102,7 @@ func _settings_state() -> Dictionary:
 			"fps": maxi(0, Settings.FPS.find(settings.fps)), "style": style_index,
 			"grade": Grades.SETTING.find(tod.grade) if tod.grade in Grades.SETTING else settings.grade,
 			"night_look": maxi(0, Grades.DEV_NIGHT.find(tod.grade)),
-			"angle": FollowCamera.camera_row(FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, -camera_pitch), "dev_pitch": FollowCamera.TEST_PITCHES.size() if top_down else FollowCamera.test_pitch_step(-camera_pitch), "ghost": maxi(0, FollowCamera.GHOST_SCALES.find(settings.ghost_scale)), "camera_view": FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, "promo": int(promo != null and promo.on), "test_device": int(settings.test_device), "tajny": int(settings.tajny),
+			"angle": FollowCamera.camera_row(FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, -camera_pitch), "dev_pitch": FollowCamera.TEST_PITCHES.size() if top_down else FollowCamera.test_pitch_step(-camera_pitch), "ghost": maxi(0, FollowCamera.GHOST_SCALES.find(settings.ghost_scale)), "camera_view": FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, "promo": int(promo != null and promo.on), "test_device": int(settings.test_device), "tajny": int(settings.tajny), "padel_3d": settings.padel_3d + 1,
 			"weather": weather.mode, "season": weather.season, "time": tod.look_mode(), "zones": int(zone_cap_on), "handling": settings.handling, "chatter": settings.chatter, "rivals": settings.rivals,
 			"collide": maxi(0, Car.CollideRules.PRESETS.find(car.collide)) if car != null else settings.collide,
 			"soft_fences": int(not soft_things.no_soft) if soft_things != null else int(settings.soft_fences), "character": settings.character,
@@ -5107,6 +5112,7 @@ func _settings_state() -> Dictionary:
 			"pads": settings.pads if hud == null else (0 if hud.arrows_layout else 1),
 			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "nav_hints": settings.nav_hints, "lang": Lang.CODES.find(Lang.code), "stats": int(settings.stats),
 			"where": _feedback_where(), "snow_road": 1 if weather.snow > 0.0 else 0,
+			"chairs_3d": int(settings.chairs_3d),
 			"feel_locked": activities != null and activities.busy()}.merged(FeelTune.state(car))
 
 
@@ -5220,6 +5226,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			settings.test_device = int(value) == 1
 			play_stats.set_test_device(settings.test_device)
 		"tajny": settings.tajny = int(value) == 1  # tajny_klient.gd: from the next launch on a fresh save
+		"padel_3d": settings.padel_3d = clampi(int(value) - 1, Settings.AUTO, 1)  # segments Auto, Off, On
 		"rivals": settings.rivals = clampi(int(value), 0, Settings.RIVALS_LEVELS - 1)  # read at each race's start (ladder.gd level_of)
 		"bench":
 			_start_phone_bench.call_deferred()
@@ -5235,6 +5242,8 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			return
 		"drift", "chairs":
 			return  # DEV → BOKIEM / KRZESŁA: drift_stadium.gd's and chair_race.gd's own (`_ask_in`), nothing to save
+		"chairs_3d":
+			settings.chairs_3d = int(value) == 1  # Circle Back's floor 38 (chair_race.gd makes its view when on)
 		"new_game":
 			_on_new_game.call_deferred()  # G14: NOWA GRA in the settings (confirmed by two taps)
 			return
@@ -5775,6 +5784,8 @@ func _process(dt: float) -> void:
 	if flags.bench or flags.probe:
 		if harness != null: harness._bench_frame()
 	_read_input(dt)
+	if flags.opening_drive:
+		if harness != null: harness._opening_drive_frame(dt)
 	_moment_frame(dt)  # loop MW-6: --egg, --tape, --fotka and the VHS of a tape
 	_water_frame(dt)
 	_stuck_offer_frame()  # G14's "later": POMOC DROGOWA on the context button when stuck
@@ -5902,16 +5913,20 @@ func _process(dt: float) -> void:
 	# F 2026-12-07: the window opens under a deck too, and reaches ahead to the street the car drives
 	# into (follow_camera.gd PEEK_*: the forward peek).
 	var peek := fcam.peek_point(pos, Vector3.ZERO if flying else car.vel, flying, dt)
-	var hole := clampf(cam.size * 0.11, 7.0, 20.0) * (0.55 if flying else 1.0) * fcam.ghost_gate(map, cam.global_transform.basis, pos, flying, flags.ghost_debug > 0, dt, _deck_hid, peek)
+	var hole_size := clampf(cam.size * 0.11, 7.0, 20.0) * (0.55 if flying else 1.0)
+	var hole := hole_size * fcam.ghost_gate(map, cam.global_transform.basis, pos, flying, flags.ghost_debug > 0, dt, _deck_hid, peek)
+	# F 2026-12-19: a tree crown over the car opens the leaves' hole alone (follow_camera.gd `crowned`).
+	var leaf_hole := hole_size * fcam.crown_shown()
 	if flags.no_ghost or top_down:
 		hole = 0.0  # --no-ghost: the see-through hole is off too
+		leaf_hole = 0.0
 	building_mat.set_shader_parameter("fade_radius", hole)
 	for m: ShaderMaterial in _wall_marks_material():  # W9: the words on walls go with their wall
 		m.set_shader_parameter("fade_radius", hole)
 	_update_ghost(pos, car_view, peek)
 	for m in map.fade_materials:
 		m.set_shader_parameter("car_view", car_view)
-		m.set_shader_parameter("fade_radius", hole * 0.8)
+		m.set_shader_parameter("fade_radius", (leaf_hole if m == map.leaf_material else hole) * 0.8)
 	# Loop MW-6: Fotka's photo shows the city whole (no see-through hole, no ghost).
 	if fotka != null and fotka.is_open():
 		building_mat.set_shader_parameter("fade_radius", 0.0)
@@ -6150,7 +6165,8 @@ func _apply_experiments() -> void:
 				if e.begins_with("shadowdist="):
 					sun.directional_shadow_max_distance = float(e.trim_prefix("shadowdist="))
 				elif e.begins_with("shadowsize="):
-					RenderingServer.directional_shadow_atlas_set_size(int(e.trim_prefix("shadowsize=")), true)
+					tod.shadow_map_size = int(e.trim_prefix("shadowsize="))
+					RenderingServer.directional_shadow_atlas_set_size(tod.shadow_map_size, true)
 		print("experiment: ", e)
 
 
@@ -6406,6 +6422,7 @@ func _read_input(dt: float) -> void:
 		car.braking = true
 		car.parked = true
 		controls.release()
+		_heli_held = false
 		heli.input_dir = Vector3.ZERO
 		heli.climb = 0.0
 		# Astra bug hunt 2026-12-07 B-10: the race can coast while Fotka is open.
@@ -6452,7 +6469,7 @@ func _read_input(dt: float) -> void:
 		car.throttle = 0.0
 		car.braking = true
 		controls.release()
-		_read_heli_input(left, right, gas, down, dt)
+		_read_heli_input(left, right, gas, down)
 		return
 
 	if cam_test != "":
@@ -6504,35 +6521,19 @@ func _read_input(dt: float) -> void:
 		_old_tram_follow_frame()  # the vintage-tram loop
 
 
-## The stick and W A S D both point in screen space (W is up the screen); Space /
-## Shift (or F) or the ▲ ▼ pads climb and sink.
-func _read_heli_input(left: bool, right: bool, up: bool, down: bool, dt: float) -> void:
+## The stick and WASD turn and fly by heading. Space, Shift (or F) and the ▲ ▼ pads set height.
+## ADR-0026 used a held screen-relative direction until heading steering replaced it.
+func _read_heli_input(left: bool, right: bool, up: bool, down: bool) -> void:
 	var stick: Vector2 = hud.stick
 	var pad_stick := Gamepad.stick()  # the gamepad loop
 	if not hud.stick_active() and pad_stick != Vector2.ZERO:
 		stick = pad_stick
-	var aim := Vector2(float(right) - float(left), float(down) - float(up))
-	if stick.length() > 0.2:
-		aim = stick.normalized() * clampf((stick.length() - 0.2) / 0.8, 0.0, 1.0)
-	elif aim != Vector2.ZERO:
-		aim = aim.normalized()
-	# Held is the aim that steers (build 20, Astra B-12: a thumb resting in the stick's dead zone held
-	# the camera still for the whole flight); `_heli_ahead`: it points into the screen's top half.
-	_heli_held = aim != Vector2.ZERO
-	_heli_ahead = FollowCamera.aims_ahead(aim)
-	_heli_release = 0.0 if _heli_held else _heli_release + dt
-	# The camera follows the helicopter while the stick is held (as the car's Point does), so a
-	# held direction keeps the world direction it meant when it was set; pointing REAIM° or more
-	# away means the screen as it is now.
-	var yaw := cam_yaw
-	if aim == Vector2.ZERO:
-		_heli_set_aim = Vector2.ZERO
-	else:
-		if _heli_set_aim == Vector2.ZERO or absf(rad_to_deg(aim.angle_to(_heli_set_aim))) >= Controls.REAIM:
-			_heli_set_aim = aim
-			_heli_set_yaw = cam_yaw
-		yaw = _heli_set_yaw
-	heli.input_dir = Controls.screen_to_world(aim, yaw) if aim != Vector2.ZERO else Vector3.ZERO
+	var flight_stick := Vector2(float(right) - float(left), float(down) - float(up))
+	var length := stick.length()
+	if length > 0.2:
+		flight_stick = stick / length * clampf((length - 0.2) / 0.8, 0.0, 1.0)
+	_heli_held = flight_stick != Vector2.ZERO
+	heli.steer(flight_stick)
 	var climb := float(Input.is_physical_key_pressed(KEY_SPACE)) \
 			- float(Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_F))
 	heli.climb = clampf(climb + hud.climb + Gamepad.climb(), -1.0, 1.0)  # the pad: RT up, LT down
@@ -6696,6 +6697,7 @@ func _set_flying(on: bool) -> void:
 	_fotka_car = Transform3D.IDENTITY
 	heli.visible = on
 	heli.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+	_heli_held = false
 	heli.input_dir = Vector3.ZERO
 	heli.climb = 0.0
 	hud.set_flying(on)
@@ -7004,19 +7006,14 @@ func _update_camera(dt: float) -> void:
 		fcam.stop_turning()
 		cam_yaw = 0.0
 		cam_yaw_target = 0.0
+	elif flying and follow:
+		cam_yaw = fcam.follow_heli(cam_yaw, rad_to_deg(heli.rotation.y), rad_to_deg(heli.yaw_rate), dt)
+		cam_yaw_target = cam_yaw
 	elif follow:
-		# Camera loop (follow_camera.gd): the helicopter waits while the stick is held and 0.6 s
-		# after, then eases round; Classic turns with the car; never faster than 64°/s. The
-		# follow-camera loop: Point turns with the car too, finger down or not, more gently
-		# (drive_controls.gd FOLLOW_HELD keeps a held direction from turning with it).
-		var heading := rad_to_deg(vehicle.rotation.y)
-		if flying:
-			cam_yaw = fcam.heli_yaw(cam_yaw, heading, _heli_held, _heli_release, dt, _heli_ahead)
-		else:
-			var classic := controls.scheme == Controls.CLASSIC
-			cam_yaw = fcam.follow_yaw(cam_yaw, heading, speed, controls.camera_waits(), controls.held,
-					controls.since_release, FollowCamera.FULL_SPEED if classic else FollowCamera.FULL_SPEED_POINT, dt,
-					FollowCamera.TURN_GAIN if classic else FollowCamera.RETURN_GAIN)
+		var classic := controls.scheme == Controls.CLASSIC
+		cam_yaw = fcam.follow_yaw(cam_yaw, rad_to_deg(car.rotation.y), speed, controls.camera_waits(), controls.held,
+				controls.since_release, FollowCamera.FULL_SPEED if classic else FollowCamera.FULL_SPEED_POINT, dt,
+				FollowCamera.TURN_GAIN if classic else FollowCamera.RETURN_GAIN)
 		cam_yaw_target = cam_yaw
 	else:
 		fcam.stop_turning()
@@ -7133,7 +7130,8 @@ func _snap_to_pixels(p: Vector3, basis: Basis, size: float) -> Vector3:
 ## drawing every caster in it (the shadow pass had twice the main pass's draw calls) at
 ## ~0.5 m a texel. The depth is also chosen so the shadow's bounding sphere (Godot fits the
 ## near-far box's diagonal) keeps one size while the view widens with speed: texels that
-## change size make the shadows' pixel edges crawl. It changes only when the player zooms.
+## change size make the shadows' pixel edges crawl. Driving keeps that diagonal in steps with
+## hysteresis, and the far plane moves as needed to keep the fit as the view widens.
 const FAR_MARGIN := 130.0
 
 ## The helicopter's framing (GAMEPLAY_PLAN 3.1, 2026-11-03). The camera aims this share of the
@@ -7142,12 +7140,16 @@ const FAR_MARGIN := 130.0
 ## so the old fixed half put it at the top edge from ~250 m (12 % from the top at 330 m).
 ## Build 20: 40 m (was 50): the helicopter's own 116 m start view, narrower than the 143 m this
 ## was set at, put it 30 % from the top at 65-70 m up.
-const AIM_LOW_TOP := 40.0
-const AIM_HIGH_FROM := 140.0
+## F 2026-12-20: 10 and 120 (were 40 and 140) with the closer 90 m start, which put the helicopter
+## 25 % from the top at 60-80 m up (check_heli_view.gd keeps it in 30-50 % at every zoom step).
+const AIM_LOW_TOP := 10.0
+const AIM_HIGH_FROM := 120.0
 const AIM_HIGH := 0.1
-## The view widens 0.8 m a metre over cruise height, never more than this (m): wider showed the
-## map's edge and the sky past it from mid-map.
-const HELI_WIDEN_MAX := 140.0
+## The view widens HELI_WIDEN_RATE m a metre over cruise height, never more than this (m): wider showed
+## the map's edge and the sky past it from mid-map. F 2026-12-20 playtest: 0.8 m a metre up to 140 m
+## flew a ~220 m view at 130 m up with a tiny helicopter; now 0.4 up to 70 m (~150 m there).
+const HELI_WIDEN_RATE := 0.4
+const HELI_WIDEN_MAX := 70.0
 
 
 static func heli_aim_share(above_ground: float) -> float:
@@ -7155,7 +7157,7 @@ static func heli_aim_share(above_ground: float) -> float:
 
 
 static func heli_widen(above_ground: float) -> float:
-	return minf(maxf(above_ground - Heli.CRUISE, 0.0) * 0.8, HELI_WIDEN_MAX)
+	return minf(maxf(above_ground - Heli.CRUISE, 0.0) * HELI_WIDEN_RATE, HELI_WIDEN_MAX)
 
 
 var _boat_look := Vector2.ZERO  ## boat_race.gd `look` this frame: (degrees lower, degrees of roll)

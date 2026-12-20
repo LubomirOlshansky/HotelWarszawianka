@@ -64,7 +64,7 @@ static func keys() -> Array:
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
 			"next_garage", "next_garage_sub", "missed", "missed_sub",
 			"k_pin", "k_garage", "k_trip", "b_guide", "b_callback", "story_label", "story_complete", "story_land", "story_missed",
-			"story_call", "story_route", "story_underway", "story_resume", "story_retry", "story_look", "story_show", "story_ignore",
+			"story_call", "story_callback", "story_route", "story_underway", "story_resume", "story_retry", "story_look", "story_show", "story_ignore",
 			"story_chapters", "story_current", "story_prerequisite", "story_skipped", "story_skipped_replay", "story_medal_replay",
 			"story_gold", "story_silver", "story_ended", "story_skip_trouble", "story_skip_retry_title", "story_skip_retry_body",
 			"story_skip", "story_skip_quit", "story_skip_confirm", "story_skip_unlock", "story_skip_commit", "story_skip_back",
@@ -98,8 +98,11 @@ static func model(facts: Dictionary) -> Dictionary:
 		apps.append({"key": key, "title": words("app_" + key), "sub": _sub(key, facts, enabled),
 				"colour": a[1], "enabled": enabled})
 	var pin: Dictionary = facts.get("pin", {})
+	var active: Array = facts.get("active", [])
+	# One page (F 18 Dec, Kebabulo plan E): under STORY one row, the work under way, or if none the
+	# next suggestion; a missed call from another friend keeps its one callback row.
 	return {"title": words("title"), "story": story_of(facts.get("story", {})),
-			"active": facts.get("active", []), "next": {} if busy and (pin.is_empty() or pin.get("order", false)) else next_of(facts),
+			"active": active, "next": {} if not active.is_empty() or (busy and (pin.is_empty() or pin.get("order", false))) else next_of(facts),
 			"missed": [] if busy else missed_of(facts), "apps": apps}
 
 

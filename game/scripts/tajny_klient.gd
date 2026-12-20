@@ -48,6 +48,7 @@ extends "res://scripts/activity.gd"
 ## each, so palm_tasting.gd's beats hold it), Beehave not used.
 
 signal beat(id: String, how: String, at: float)
+signal opening_skipped
 
 const Crowds := preload("res://scripts/crowds.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
@@ -143,8 +144,8 @@ const GRID_BEHIND := 7.5
 ## usual view over CLOSE_EASE s after START (the follow camera's own zoom ease on top).
 const CLOSE_VIEW := 0.45
 const CLOSE_EASE := 1.0
-## Kebabulo's race lines over the Porsza (the bubbles' face panel, his name tag over the car): the
-## chat line in the status card from RACE_CHAT_AT s, "the lead is mine" from AHEAD_AT s if he leads,
+## Kebabulo's race lines over the Porsza (the bubbles' face panel, his name tag over the car): one
+## chat toast from RACE_CHAT_AT s (`race_note`), "the lead is mine" from AHEAD_AT s if he leads,
 ## the last stretch under NEAR_M m left, a bump when the cars touch closer than BUMP_NEAR m.
 const RACE_CHAT_AT := 10.0
 const AHEAD_AT := 8.0
@@ -267,6 +268,8 @@ var _count_said := 0
 var _race_said := {}
 var _place_was := 0
 var _race_chat: Array = []
+## The race's one-time toasts already shown (`_race_notes`).
+var _race_noted := {}
 ## Puts the car at (position, yaw) at once, the camera cut too (main.gd `_place_car`, set after
 ## the join, as street_meet.gd's).
 var place_car: Callable
@@ -560,8 +563,7 @@ func _idle_tick(dt: float) -> void:
 	if _drove < _due:
 		return
 	if _ring_turn(""):
-		if _ring_opening():
-			_beat("call", "resume" if saved > Saved.NONE else "")
+		ring()
 
 
 ## Include the pending invitation in the first win’s write.
@@ -600,22 +602,29 @@ func win_call_tick() -> bool:
 			return true
 	elif _played < _win_ring_at:
 		return true
-	if _ring_opening():
-		_beat("call", "after_win")
+	ring()
 	return true
 
 
-## The first win's pending call is cleared once its invitation is shown.
-func _ring_opening() -> bool:
-	if wallet != null:
+## Save the presentation and consume the first win's pending call in the same write.
+func offer_step(at: String, decision: String, source: String) -> void:
+	var presenting := wallet != null and decision == "shown" and at in ["ring", "offer"]
+	if presenting:
 		wallet.hold_save()
-	var ok := ring()
-	if ok:
+	super.offer_step(at, decision, source)
+	if presenting and _offered_phase == at:
+		if at == "ring":
+			var how := "after_win" if _win_ring_at != INF else ""
+			match call_origin:
+				CallOrigin.RETRY:
+					how = "retry"
+				CallOrigin.PLAYER:
+					how = "list"
+			_beat("call", how)
 		_due = INF
 		_clear_win_call()
-	if wallet != null:
+	if presenting:
 		wallet.release_save()
-	return ok
 
 
 func rings_for(story: String) -> bool:
@@ -624,7 +633,7 @@ func rings_for(story: String) -> bool:
 
 ## A callback shares the saved invitation lifecycle and is available from the ground.
 func ring_again(story: String) -> bool:
-	return rings_for(story) and (not vehicle.is_valid() or not bool(vehicle.call()[2])) and _ring_opening()
+	return rings_for(story) and ring()
 
 
 func _clear_win_call() -> void:
@@ -647,10 +656,7 @@ func call_now() -> bool:
 		_free_t = RESUME_SETTLE
 		_opening_resume()
 		return phase == Phase.RUN
-	if not _ring_opening():
-		return false
-	_beat("call", "list")
-	return true
+	return ring()
 
 
 ## Replay setup stays in memory. A restart returns to STORY with spent and earned money intact.
@@ -676,11 +682,12 @@ func chapter_skipped() -> void:
 	saved = Saved.NONE
 	if phase == Phase.RUN:
 		finish("skipped")
+	opening_skipped.emit()
 
 
-## The initial call uses the reading and attention gate.
+## The first-win clock uses ring admission because its delay and offer priority are owned here.
 func _call_gate() -> bool:
-	return hud == null or not hud.has_method("call_attention_ok") or bool(hud.call_attention_ok())
+	return hud == null or not hud.has_method("ring_ok") or bool(hud.ring_ok())
 
 
 ## The chapter left mid-way resumes once the player has been free RESUME_SETTLE s (twice a second
@@ -731,12 +738,18 @@ func _offer_card() -> Dictionary:
 
 ## Genuine timeout and explicit refusal have separate telemetry.
 func _refused(timed_out: bool) -> void:
-	if timed_out:
-		_beat("declined", "missed" if phase == Phase.RING else "expired")
-	elif wallet != null and declines == 0:
+	if not timed_out and call_origin == CallOrigin.AUTO and wallet != null and declines == 0:
 		wallet.intro[NO_KEY] = 1
 		wallet.save()
-		_beat("declined", "button")
+	_record_refusal(timed_out)
+
+
+func _player_refused(timed_out: bool) -> void:
+	_record_refusal(timed_out)
+
+
+func _record_refusal(timed_out: bool) -> void:
+	_beat("declined", ("missed" if phase == Phase.RING else "expired") if timed_out else "button")
 
 
 func _ended() -> void:
@@ -1393,9 +1406,11 @@ func _start_race() -> void:
 	_race_dist = _race.distances(_racer, _race.legs.size() - 1)
 	_race_t = 0.0
 	_rank_t = 0.0
+	race_committed.emit()
 	_count = COUNT_S
 	_count_said = 0
 	_race_said = {}
+	_race_noted = {}
 	_place_was = 0
 	_race_chat = w("race_chat")
 	if bubbles != null:
@@ -1551,8 +1566,8 @@ func _race_tick(dt: float, at: Vector3) -> void:
 	var m := roundi(Vector2(at.x, at.z).distance_to(Vector2(goal.x, goal.z)))
 	var home := RaceSession.home_at(graph, at, _race_goal, _race.ends)
 	var tag := race_hint(_via_passed, home, place, _race_t)
-	var hint: Array = _race_chat if tag == "race_chat" and _race_chat.size() >= 2 else w(tag)
-	status(_pick("race_banner"), "", "%d m" % m, hint, 0.0, Color(0, 0, 0, 0), Lang.place_badge(place, 2), {}, true)
+	_race_notes(race_note(_via_passed, home, place, _race_t))
+	status(_pick("race_banner"), "", "%d m" % m, w(tag), 0.0, Color(0, 0, 0, 0), Lang.place_badge(place, 2), {}, true)
 	if result_due(_via_passed, home):
 		_payoff(not _racer.home)
 	elif _racer.home and _race_t > 0.0 and not won and step == "":
@@ -1562,15 +1577,36 @@ func _race_tick(dt: float, at: Vector3) -> void:
 
 ## The race card's hint tag (pure, check_tajny tests it; P08 2026-12-12): the waypoints by name, the
 ## church on Plac Trzech Krzyży then Kemal (`st_via`); at Kemal's without the church, the way back to it
-## (`race_missed`: the arrow stays on the checkpoint); behind the Porsza after AHEAD_AT s, that second
-## still sticks the sticker (`race_silver`, the result needs the player's own finish); else the chat from
-## RACE_CHAT_AT s ("race_chat", the caller's lines) or `st_race`.
-static func race_hint(via_passed: bool, at_home: bool, place: int, race_t: float) -> String:
+## (`st_missed`: the arrow stays on the checkpoint); after the church, Kemal's (`st_race`). The mission
+## line fits a phone's status card next to the place badge (onboarding pass 19 Dec: "2/2  The church
+## on…" hid where to go), so these are short; the full sentences go once each as a toast (`race_note`).
+## `place` and `race_t` stay in the signature for the callers; the line no longer depends on them.
+static func race_hint(via_passed: bool, at_home: bool, _place: int, _race_t: float) -> String:
 	if not via_passed:
-		return "race_missed" if at_home else "st_via"
+		return "st_missed" if at_home else "st_via"
+	return "st_race"
+
+
+## The race's one-time full sentence for this moment, or "" (pure, for the check): the whole route at
+## START (`via_brief`), back to the church when the player reached Kemal's without it (`race_missed`),
+## silver still sticks when behind the Porsza after AHEAD_AT s (`race_silver`), else a chat line from
+## RACE_CHAT_AT s (`race_chat`). Each is shown once a race (`_race_notes`), never in the mission line.
+static func race_note(via_passed: bool, at_home: bool, place: int, race_t: float) -> String:
+	if not via_passed:
+		return "race_missed" if at_home else "via_brief"
 	if place == 2 and race_t >= AHEAD_AT:
 		return "race_silver"
-	return "race_chat" if race_t >= RACE_CHAT_AT else "st_race"
+	return "race_chat" if race_t >= RACE_CHAT_AT else ""
+
+
+## One toast a race per note tag: the instruction ones as quest lines, the chat as flavour.
+func _race_notes(tag: String) -> void:
+	if tag == "" or _race_noted.has(tag):
+		return
+	_race_noted[tag] = true
+	var l: Array = _race_chat if tag == "race_chat" and _race_chat.size() >= 2 else w(tag)
+	if str(l[0]) != "":
+		hud.toast(l[0], l[1], Messages.INFO if tag == "race_chat" else Messages.QUEST_LINE)
 
 
 ## The race's result comes only from the player's own arrival in the finish circle after the checkpoint
@@ -1743,9 +1779,11 @@ func _window_done(r: Dictionary) -> void:
 	# The settlement is one write (Astra critique #3): the sticker kept, the chapter DONE and the pay
 	# saved together BEFORE CO DALEJ waits for a tap, so a closed app there can neither replay the
 	# chapter nor pay it twice. `pay` saves the keys written just before it.
+	var opens_flight := false
 	if wallet != null:
 		var first := _first_finish_due()
 		var advances := not replay_run and StoryArc.next_id(wallet.intro, wallet.jobs) == StoryArc.TAJNY_KEY
+		opens_flight = flight_opens(replay_run, wallet.intro, wallet.jobs)
 		wallet.hold_save()
 		if first:
 			wallet.keep[KEEP] = true
@@ -1785,9 +1823,25 @@ func _window_done(r: Dictionary) -> void:
 		_next_id = ""
 	if StoryArc.next_id(intro, jobs) == "tesla":
 		body = StoryArc.prepend(StoryArc.hook(StoryArc.TAJNY_KEY, "closing", intro), body)
+	if opens_flight:
+		var heli := w("heli_open")
+		body = [str(body[0]) + "\n" + str(heli[0]), str(body[1]) + "\n" + str(heli[1])]
 	_handoff_pending = _next_id
-	show_card(w("next_title"), body,
-			PackedStringArray([next_button(_next_id, w("btn_play"), _b("btn_quests")), _b("btn_drive")]), 0.0, true)
+	var buttons := PackedStringArray([next_button(_next_id, w("btn_play"), _b("btn_quests")), _b("btn_drive")])
+	if _next_id != "":
+		# F 2026-12-20: and WSZYSTKIE ZADANIA, the quests list (activity.gd HANDOFF_ALL; the chapter waits).
+		_handoff_card = _next_id
+		var all := QuestBook.words("handoff_all")
+		buttons.append("%s|%s" % all)
+	show_card(w("next_title"), body, buttons, 0.0, true)
+
+
+## This first clear is what opens the helicopter (pure, for the check; first10.gd `heli_available`:
+## chapter 1 cleared or an older save's earned flight). Onboarding pass 19 Dec: the HELI chip lit up
+## without a word and PLAY 2/7 put the player in the air, so CO DALEJ says it, as the first receipt
+## says PHONE UNLOCKED. Read before `settle` marks the chapter.
+static func flight_opens(replay: bool, intro: Dictionary, jobs: Dictionary) -> bool:
+	return not replay and not intro.has(Wallet.LEGACY_FLIGHT) and not StoryArc.is_cleared(StoryArc.TAJNY_KEY, intro, jobs)
 
 
 ## CO DALEJ's first button starts the next chapter with one tap,

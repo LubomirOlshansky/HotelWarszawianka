@@ -57,7 +57,7 @@ uniform float sky_lift = 1.2;
 // The floodlit landmark: x, z of its centre and a radius (map_builder.gd, from the
 // Palace of Culture's outline); only its sandstone walls light up.
 uniform vec4 floodlit = vec4(0.0, 0.0, -1.0, 0.0);
-// Its event lighting by date (palace_lights.gd, main.gd): 0 nightly white and gold, 1 one colour,
+// Its event lighting by date (palace_lights.gd, main.gd): 0 the nightly warm gold, 1 one colour,
 // 2 colour a on the base and pavilions and b up the tower, 3 a rainbow across the facades
 // (drifting `flood_cycle` turns a minute).
 uniform int flood_mode = 0;
@@ -1367,9 +1367,10 @@ vec3 palace_night(vec3 col, float h, float lamp) {
 	wash *= 1.0 - 0.92 * smoothstep(134.0, 143.0, h);
 	float inset = 1.0 - smoothstep(12.0, 17.0, radius);
 	wash += inset * 0.48 * terrace_pool(across, h - 147.0, 12.0) * smoothstep(139.0, 147.0, h);
-	float luma = dot(col, vec3(0.30, 0.59, 0.11));
-	vec3 cool = mix(col, vec3(luma), 0.86) * vec3(0.98, 0.96, 1.29);
-	vec3 stone = cool * (0.075 + 0.76 * wash * relief);
+	// The whole Palace glows warm gold at night, tower included (F, 18 Dec: a cool
+	// white tower read as a fault). check_palace_lights keeps every tint here warm.
+	vec3 warm = col * vec3(1.0, 0.82, 0.56) * 1.12;
+	vec3 stone = warm * (0.075 + 0.76 * wash * relief);
 	// Ivory around the dials, a shadow under the cap, then the bronze foot
 	// of the spire. The dials themselves still use M_DIAL and the clock hands.
 	float clock = smoothstep(167.0, 173.0, h) * (1.0 - smoothstep(178.0, 185.0, h));

@@ -122,9 +122,9 @@ func _call_card() -> Dictionary:
 
 
 ## The phone announced the garage, so its first-earnings toast can stay quiet.
-func _show_ring() -> void:
+func ring_shown() -> void:
 	super()
-	if wallet != null and not bool(wallet.keep.get("garage_told", false)):
+	if _offered_phase == "ring" and wallet != null and not bool(wallet.keep.get("garage_told", false)):
 		wallet.keep_set("garage_told", true)
 
 
@@ -132,7 +132,7 @@ func _show_ring() -> void:
 func _call_said(choice: String) -> void:
 	if choice == "rang_out" and wallet != null:
 		wallet.keep_set(MISSED_UNTIL, _wall_time() + OfferSlot.INBOX_LIFE)
-	else:
+	elif choice != "displaced" or _offered_phase == "ring":
 		_settle_call()
 	super(choice)
 

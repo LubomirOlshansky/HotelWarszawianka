@@ -2120,10 +2120,61 @@ func _kit() -> void:
 	print("chair_race: K the activity: in, a race of %d frames to its card, out" % frames)
 	a.free()  # its pill listener would answer the visit's GO IN too
 	_visit(world, hud, car)
+	_fund38(world, hud, car)
 	vp.queue_free()
 
 
 # ---- C12 and K's visit: the staff door (PR 3a, chair-race.md 13.9) ----
+
+## Floor 38's coffee fund (review R19-G3): the lift to 38 takes nothing; a Time Trial, an Appeal or a test
+## drive starts unpaid; the visit's first Cup pays the fund once, a second Cup nothing more.
+func _fund38(world: Node3D, hud: Node, car: Node3D) -> void:
+	var wallet := Fakes.Wallet.new()
+	world.add_child(wallet)
+	wallet.money = 100
+	var ctx := GameCtx.new()
+	ctx.flags = {"chairs_flag": "lobby:seed:11", "chairs_log": false, "solo_site": "", "autopilot": false}
+	ctx.hud = hud
+	ctx.wallet = wallet
+	ctx.world = world
+	ctx.dialogue = Dialogue.new()
+	world.add_child(ctx.dialogue)
+	ctx.city_drawn = func(_on: bool) -> void: pass
+	ctx.vehicle = func() -> Array: return [Vector3(ChairRace.RING.x + 3.0, 0.0, ChairRace.RING.y), 0.0, false]
+	ctx.hour = func() -> float: return 12.0
+	var v := ChairRace.new()
+	if not v.install(ctx):
+		_fail("R19-G3: install refused --chairs=lobby")
+		return
+	v._car_body = car
+	world.add_child(v)
+	v.setup(world)
+	v.set_process(false)
+	v._door_tick(1.0)
+	hud.context_pressed.emit(ChairRace.PILL)
+	# The floor itself, unbuilt and out of the tree (its art never warms: the fund is the host's alone).
+	v.floor3d = load("res://scripts/chair3d/floor.gd").new()
+	v._three_d = true
+	if true:
+		v._on_floor_pressed(38, "staz")
+		var paid := [wallet.money]
+		for m: String in ["trial", "appeal", "test"]:
+			v.floor3d.mode = m
+			v._on_started(false)
+		paid.append(wallet.money)
+		v.floor3d.mode = "cup"
+		v._on_started(false)
+		paid.append(wallet.money)
+		v._on_started(true)
+		paid.append(wallet.money)
+		if paid != [100, 100, 80, 80]:
+			_fail("R19-G3: floor 38's coffee fund (lift, solo modes, first Cup, second Cup) took %s, not [100, 100, 80, 80]" % str(paid))
+	print("chair_race: R19-G3 floor 38's coffee fund: nothing for the lift or a solo mode, once at the first Cup")
+	v.floor3d.free()
+	v.free()
+	wallet.queue_free()
+	ctx.dialogue.queue_free()
+
 
 ## C12, the pay table (critique-2 item 18): the day's three paid slots, the first slot's double whatever
 ## its place, a quit or a finish off the podium 0, a spent day 0, a league's first win once.

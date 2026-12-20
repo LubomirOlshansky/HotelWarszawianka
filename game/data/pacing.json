@@ -1,5 +1,11 @@
 {
 	"_about": "When the game offers the next thing: every number that says when a call may ring or an offer may come, in seconds of play unless it says hours. [a, b] seconds means a random time between a and b; hours [from, to] may run past midnight (17 to 2). Each source keeps its own countdown and reads its numbers here (pacer.gd). How long a card stays up, distances, and the offers that come from driving past a place (deliveries, the round-up, rivals' challenges, friends met in person) have no clock and are not here. check_pacing.gd checks this file.",
+	"story": {
+		"_note": "An exposed invitation re-rings after this many eligible seconds, up to the limit, for the listed chapters.",
+		"rering": 90,
+		"rering_max": 2,
+		"rering_chapters": ["tajny"]
+	},
 	"story_skip": {
 		"_note": "Szprotka skip eligibility from eliminated rounds or controllable seconds without a checkpoint.",
 		"boat_failures": 3,

@@ -97,6 +97,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
 	"27568844",  # Nowy Świat 15/17: both wings and the connector take the place of this block.
+	"27568846",  # Pałac Kossakowskich: the built palace takes the place of this block.
 	"28126427",  # Al. Jerozolimskie 28: the avenue range and east return are built whole.
 	"28513084", "28251553", "28923906",  # Pałac Branickich at Nowy Świat and its two pavilions.
 	"2983925",  # Smolna 30 now owns the school quadrangle and its roof.
@@ -459,21 +460,61 @@ const GG_BASE := Color("#a29b8c")
 const GG_PALE := Color("#cfc8b8")
 const GG_GLASS := Color("#2e3840")
 const GG_IRON := Color("#2b2d2e")
+const GG_MARBLE := Color("#e2ded4")  # the atlantes are paler than the stone front
 const GG_BAY := 3.42
 const GG_FLOORS := [5.4, 9.6, 13.4, 17.0]  # sills of the four upper storeys
 
 
-## A giant, a block figure of about 4 m: legs on the pier, a bowed torso and head, one arm up to the
-## balcony. `side` is -1 or 1 from the gate: the arm reaching up stands on the gate's side.
+## A point on the front: `u` along it, `y` over the ground, `v` out of the wall.
+func _gg_at(u: float, y: float, v: float) -> Vector3:
+	var p := _w(u, v)
+	return Vector3(p.x, _g + y, p.y)
+
+
+## One of the two atlantes at the gate, from the 2026 Street View close-up: a pale marble nude of
+## about 3.4 m on a rough rock over a low plinth, the gate-side leg stepping up onto the rock, a cloth
+## round the hips falling on the outer side, a broad chest, the head bowed towards the gate and both
+## arms raised and bent, the hands on the stone block that carries the balcony. `side` is 1 when
+## the gate is on +u. Beams and frusta only, about 260 triangles.
 func _gg_giant(u: float, side: float, g: float) -> void:
-	var c := GG_PALE.lightened(0.08)
-	_lbox(u - 0.2, 0.92, 0.18, 0.22, g + 1.5, g + 3.0, c)
-	_lbox(u + 0.2, 0.92, 0.18, 0.22, g + 1.5, g + 3.0, c)
-	_lbox(u, 0.98, 0.42, 0.28, g + 3.0, g + 4.3, c)
-	_lbox(u + side * 0.14, 1.04, 0.34, 0.24, g + 4.3, g + 4.8, c)
-	_lbox(u + side * 0.2, 1.14, 0.17, 0.17, g + 4.8, g + 5.14, c)
-	_lbox(u - side * 0.5, 0.92, 0.13, 0.15, g + 3.7, g + 5.5, c)
-	_lbox(u + side * 0.56, 0.98, 0.12, 0.14, g + 2.7, g + 4.0, c)
+	var marble := GG_MARBLE
+	var shade := GG_MARBLE.darkened(0.1)
+	var cloth := GG_MARBLE.darkened(0.16)
+	var s := side
+	# The plinth, the rock on it, and the higher lump the front foot stands on.
+	_lbox(u, 0.78, 0.62, 0.5, g, g + 0.55, GG_PALE)
+	_lbox(u, 0.78, 0.68, 0.56, g + 0.55, g + 0.68, GG_PALE)
+	_frustum(_rect(u - s * 0.04, 0.86, 0.5, 0.38), g + 0.68, _rect(u - s * 0.08, 0.9, 0.38, 0.3), g + 1.05, shade)
+	_frustum(_rect(u + s * 0.3, 1.02, 0.2, 0.2), g + 1.05, _rect(u + s * 0.3, 1.02, 0.14, 0.15), g + 1.38, shade)
+	# Legs: the outer one straight under the weight, the gate-side one bent up onto the rock.
+	var hip_o := _gg_at(u - s * 0.14, 2.5, 0.9)
+	var hip_i := _gg_at(u + s * 0.12, 2.5, 0.93)
+	var knee_o := _gg_at(u - s * 0.2, 1.8, 0.96)
+	var knee_i := _gg_at(u + s * 0.26, 2.0, 1.24)
+	_beam(hip_o, knee_o, 0.25, marble, false)
+	_beam(knee_o, _gg_at(u - s * 0.26, 1.05, 0.92), 0.18, marble, false)
+	_lbox(u - s * 0.27, 1.0, 0.1, 0.16, g + 1.05, g + 1.14, marble)
+	_beam(hip_i, knee_i, 0.25, marble, false)
+	_beam(knee_i, _gg_at(u + s * 0.3, 1.38, 1.06), 0.18, marble, false)
+	_lbox(u + s * 0.3, 1.1, 0.1, 0.16, g + 1.38, g + 1.47, marble)
+	# The cloth round the hips and its fall down the outer thigh.
+	_frustum(_rect(u, 0.92, 0.25, 0.18), g + 2.28, _rect(u, 0.92, 0.23, 0.17), g + 2.74, cloth)
+	_frustum(_rect(u - s * 0.24, 0.98, 0.1, 0.14), g + 2.5, _rect(u - s * 0.3, 1.02, 0.05, 0.12), g + 1.55, cloth)
+	# The torso widens to the shoulders and leans towards the gate.
+	_frustum(_rect(u, 0.9, 0.21, 0.15), g + 2.74, _rect(u + s * 0.06, 0.88, 0.32, 0.19), g + 3.62, marble)
+	_frustum(_rect(u + s * 0.06, 0.88, 0.32, 0.19), g + 3.62, _rect(u + s * 0.07, 0.86, 0.26, 0.16), g + 3.8, shade)
+	# The head bowed forward and towards the gate, under the raised arms.
+	_frustum(_rect(u + s * 0.13, 1.0, 0.11, 0.12), g + 3.74, _rect(u + s * 0.15, 1.04, 0.1, 0.11), g + 4.04, marble)
+	# Both arms up: elbows out, forearms bent back over the head, hands flat under the block.
+	var sh_i := _gg_at(u + s * 0.32, 3.66, 0.88)
+	var sh_o := _gg_at(u - s * 0.22, 3.66, 0.88)
+	var el_i := _gg_at(u + s * 0.52, 4.12, 0.98)
+	var el_o := _gg_at(u - s * 0.42, 4.22, 1.02)
+	_beam(sh_i, el_i, 0.19, marble, false)
+	_beam(el_i, _gg_at(u + s * 0.26, 4.5, 0.84), 0.15, marble, false)
+	_beam(sh_o, el_o, 0.19, marble, false)
+	_beam(el_o, _gg_at(u - s * 0.06, 4.52, 0.86), 0.15, marble, false)
+	_lbox(u + s * 0.1, 0.8, 0.26, 0.12, g + 4.5, g + 4.6, shade)
 
 
 ## The street front on Aleje Ujazdowskie, 30.8 m and nine bays: a banded stone ground floor, patterned
@@ -524,17 +565,43 @@ func _build_gigantami(site: Dictionary) -> void:
 	_lbox(mid, 0.72, mid + 0.4, 0.56, g + 20.6, g + 21.2, GG_PALE)
 	_lbox(mid, 0.32, mid, 0.14, g + 21.2, g + 22.2, GG_STONE)
 	_lbox(mid, 0.32, mid + 0.1, 0.18, g + 22.2, g + 22.4, GG_PALE)
-	# The gate, its piers, the giants and the small balcony they hold.
-	_lbox(mid, 0.38, 1.25, 0.04, g, g + 3.4, Color("#241d1a"))
-	_prism(_rect(mid, 0.38, 0.9, 0.05), g + 3.4, g + 4.1, Color("#241d1a"), Color("#241d1a"), M_STONE, M_STONE)
-	_lbox(mid - 1.95, 0.72, 0.6, 0.58, g, g + 1.5, GG_PALE)
-	_lbox(mid + 1.95, 0.72, 0.6, 0.58, g, g + 1.5, GG_PALE)
+	# Night: a warm uplight from the pavement washes the gate, the giants and the balcony (the 2026 night
+	# look of Pod Gigantami): the stone takes the floodlight, a small lamp at each plinth foot shows the source.
+	kit_flood(FLOOD_WARM)
+	for k: float in [-1.0, 1.0]:
+		_lbox(mid + k * 1.95, 1.42, 0.22, 0.06, g + 0.02, g + 0.12, Color("#ffd9a0"), M_LAMP)
+	# The gate: an arch over a dark door with its fanlight, the giants on their plinths, a stone block
+	# on each giant's hands and the small balustraded balcony on the blocks.
+	_lbox(mid, 0.38, 1.1, 0.04, g, g + 3.2, Color("#241d1a"))
+	_prism(_rect(mid, 0.38, 0.78, 0.05), g + 3.2, g + 3.75, Color("#241d1a"), Color("#241d1a"), M_STONE, M_STONE)
+	_lbox(mid, 0.4, 1.0, 0.03, g + 3.05, g + 3.15, Color("#5a4a3c"))
+	_lbox(mid - 1.2, 0.42, 0.12, 0.1, g, g + 3.4, GG_PALE)
+	_lbox(mid + 1.2, 0.42, 0.12, 0.1, g, g + 3.4, GG_PALE)
+	_prism(_rect(mid, 0.42, 1.32, 0.1), g + 3.4, g + 3.62, GG_PALE, GG_PALE, M_STONE, M_STONE)
+	_lbox(mid, 0.44, 0.92, 0.1, g + 3.62, g + 3.98, GG_PALE)
+	_lbox(mid, 0.46, 0.2, 0.12, g + 3.6, g + 4.1, GG_PALE)  # the keystone
 	_gg_giant(mid - 1.95, 1.0, g)
 	_gg_giant(mid + 1.95, -1.0, g)
+	for k: float in [-1.0, 1.0]:
+		_lbox(mid + k * 1.95, 0.8, 0.42, 0.4, g + 4.6, g + 5.3, GG_PALE)
+		_lbox(mid + k * 1.95, 0.82, 0.48, 0.46, g + 5.3, g + 5.5, GG_PALE)
 	_lbox(mid, 1.0, 2.7, 0.76, g + 5.5, g + 5.84, GG_PALE)
-	_lbox(mid, 1.7, 2.7, 0.1, g + 5.84, g + 6.7, GG_PALE)
-	_lbox(mid - 2.65, 1.0, 0.1, 0.72, g + 5.84, g + 6.7, GG_PALE)
-	_lbox(mid + 2.65, 1.0, 0.1, 0.72, g + 5.84, g + 6.7, GG_PALE)
+	_lbox(mid, 1.0, 2.55, 0.62, g + 5.84, g + 5.96, GG_PALE)
+	_lbox(mid, 1.62, 2.6, 0.14, g + 6.56, g + 6.72, GG_PALE)
+	_lbox(mid - 2.6, 1.0, 0.12, 0.72, g + 6.56, g + 6.72, GG_PALE)
+	_lbox(mid + 2.6, 1.0, 0.12, 0.72, g + 6.56, g + 6.72, GG_PALE)
+	for k: float in [-2.5, 0.0, 2.5]:  # the posts at the corners and the middle
+		_lbox(mid + k, 1.6, 0.13, 0.13, g + 5.96, g + 6.56, GG_PALE)
+	for k in 14:  # the balusters, a swelling under a neck
+		var bu: float = mid - 2.25 + k * 4.5 / 13.0
+		if absf(bu - mid) < 0.2:
+			continue
+		_frustum(_rect(bu, 1.62, 0.07, 0.07), g + 5.96, _rect(bu, 1.62, 0.09, 0.09), g + 6.24, GG_PALE)
+		_lbox(bu, 1.62, 0.045, 0.045, g + 6.24, g + 6.56, GG_PALE)
+	for u: float in [mid - 2.6, mid + 2.6]:  # the short return sides
+		for j in 3:
+			_lbox(u, 0.6 + j * 0.3, 0.05, 0.05, g + 5.96, g + 6.56, GG_PALE)
+	_flood = false
 const SZ_CORNER := Vector2(-643.4, 92.8)  # Szpitalna meets Przeskok
 const SZ_SOUTH := Vector2(-627.5, 120.5)
 const SZ_WEST := Vector2(-679.6, 106.5)
@@ -786,38 +853,76 @@ func _build_lawrynowicz(site: Dictionary) -> void:
 		_lbox(5.2 + k * (width - 10.4) / 13.0, -0.5, 0.03, 0.03, g + LW_EAVE + 0.1, g + LW_EAVE + 1.0, LW_IRON)
 const U47_S := Vector2(-60.0, 788.5)
 const U47_N := Vector2(-63.4, 769.7)
-const U47_BASE := Color("#5a5d5f")
-const U47_TRIM := Color("#7c7f80")
-const U47_FRAME := Color("#e4e0d6")
+const U47_BASE := Color("#686c69")  ## the two lower storeys' grey stone
+const U47_TRIM := Color("#9c9e98")
+const U47_FRAME := Color("#d2d3cd")
 const U47_GLASS := Color("#2b343c")
 const U47_IRON := Color("#222426")
-const U47_GREEN := Color("#1f7a55")
+const U47_GREEN := Color("#12904c")  ## the pharmacy's lit green: cross, roundel, fascia
+const U47_DOOR := Color("#5e2a20")  ## the red-brown double door in the first arch
+const U47_STONE := Color("#7a7d79")  ## the granite steps
 
 
-## A tall window with a pale frame, a pane that lights at night and a dark sill.
-func _u47_window(u: float, y: float, h: float) -> void:
-	_lbox(u, 0.33, 0.72, 0.03, y, y + h, U47_GLASS, _lit(u, y))
-	_lbox(u, 0.35, 0.8, 0.04, y + h, y + h + 0.1, U47_FRAME)
-	_lbox(u, 0.35, 0.8, 0.04, y - 0.1, y, U47_FRAME)
-	_lbox(u, 0.4, 0.95, 0.12, y - 0.26, y - 0.1, U47_TRIM)
+## A tall window at bay centre u, sill y: the pane (lit by chance at night), a head and two jambs in
+## the pale frame colour, none of them touching the balcony below it. `sill` adds a sill under the
+## pane; a window over a balcony has none (the balcony's slab is its sill), so no two boxes share a
+## face and nothing z-fights (F, 2026-12-18: balcony and window textures overlapped).
+func _u47_window(u: float, y: float, h: float, sill: bool) -> void:
+	_lbox(u, 0.33, 0.68, 0.03, y, y + h, U47_GLASS, _lit(u, y))
+	_lbox(u, 0.37, 0.86, 0.04, y + h, y + h + 0.16, U47_FRAME)  # head
+	for s: float in [-1.0, 1.0]:
+		_lbox(u + s * 0.77, 0.37, 0.09, 0.05, y, y + h, U47_FRAME)  # jambs
+	if sill:
+		_lbox(u, 0.42, 0.92, 0.1, y - 0.2, y - 0.04, U47_TRIM)
 
 
-## An iron balcony at bay centre u on the storey with sill y.
-func _u47_balcony(u: float, y: float) -> void:
-	_lbox(u, 0.7, 1.0, 0.36, y - 0.3, y - 0.08, U47_TRIM)
-	_lbox(u, 1.04, 1.0, 0.03, y + 0.72, y + 0.8, U47_IRON)
-	for j in 6:
-		_lbox(u - 1.0 + j * 0.4, 1.04, 0.025, 0.025, y - 0.08, y + 0.72, U47_IRON)
+## One round-headed opening of the ground floor at bay centre u: a pale stone surround, the
+## infill (`fill`, in material `mode`) and a transom bar where the glass has one.
+func _u47_arch(u: float, g: float, fill: Color, mode: float, transom := true) -> void:
+	var at := _w(u, 0.0)
+	_arch_panel(at, _a, _b, 1.12, g, g + 3.18, U47_TRIM, 0.36, M_STONE)
+	_arch_panel(at, _a, _b, 1.0, g, g + 3.3, fill, 0.40, mode)
+	if transom:
+		_lbox(u, 0.43, 1.0, 0.02, g + 3.3, g + 3.38, U47_IRON)
 
 
-## The front from F's two photos: 19 m and six bays of dark grey render. Two storeys between tall
-## piers under a heavy cornice, arched openings and the green pharmacy signs at street level, three
-## storeys above with hooded windows and balconies, a balustraded attic.
+## The pharmacy's signs, one of each and clear of the rest: a dark green fascia across the three
+## pharmacy arches with a lit green "APTEKA" on it, and the green cross hung out at right angles from
+## the pier on their left (on a short bracket, clear of the pier and of the fascia).
+func _u47_pharmacy_signs(g: float, bay: float) -> void:
+	var u0 := bay * 3.0 + 0.35
+	var u1 := bay * 6.0 - 0.35
+	var mid := (u0 + u1) * 0.5
+	_lbox(mid, 0.64, (u1 - u0) * 0.5, 0.04, g + 4.42, g + 4.94, Color("#0b2d1f"))  # proud of the piers
+	_usign("APTEKA", mid, 0.3, g + 4.5, _b, 5.6, 0.44, Color(0.35, 1.0, 0.6))  # v 0.3: the sign pass lifts a word 0.4 m out, onto the board
+	var px := bay * 3.0
+	_lbox(px, 0.74, 0.03, 0.16, g + 3.5, g + 3.6, U47_IRON)  # the bracket from the pier
+	_lbox(px, 1.05, 0.06, 0.5, g + 3.45, g + 3.75, U47_GREEN, M_LAMP)  # cross, arm
+	_lbox(px, 1.05, 0.06, 0.15, g + 3.0, g + 4.2, U47_GREEN, M_LAMP)  # cross, upright
+
+
+## Two granite steps and a threshold in front of a door bay at u (`wide` half width).
+func _u47_steps(u: float, g: float, wide: float) -> void:
+	_lbox(u, 0.78, wide, 0.46, g - 0.4, g + 0.1, U47_STONE)
+	_lbox(u, 0.52, wide - 0.15, 0.2, g + 0.1, g + 0.26, U47_STONE)
+
+
+## Aleje Ujazdowskie 47 (Apteka Ujazdowska), rebuilt clean 2026-12-18 from the street at 2026 and the
+## 3D tiles: 19 m and six bays of pale cream plaster over two storeys of grey stone between piers.
+## Street level is six round arches: a red-brown door on steps, two glazed arches, and the pharmacy in
+## the last three (bright glass under one green fascia lettered APTEKA, the cross hung out on the
+## pier before it); first-floor windows, stone balconettes on the four middle bays, a heavy cornice,
+## three storeys above with iron balconies (second storey on the end bays, third on the middle
+## four), a balustraded attic. The map's mass stays in its skin. Every piece sits in its own slot:
+## no sill under a balcony, no sign over a balcony bracket.
 func _build_ujazdowskie47() -> void:
-	_o = U47_S
 	_a = (U47_N - U47_S).normalized()
 	_b = Vector2(-_a.y, _a.x)  # out of the front
+	# 0.10 m out of the mapped line: LoD2's own wall reaches 0.375 m there (measured), the dress sits on it
+	_o = U47_S + _b * 0.1
 	_g = _ground_under(_pts(U47_OUTLINE))
+	kit_night("flats_warm")
+	kit_face(0.32)
 	var g := _g
 	var width := U47_S.distance_to(U47_N)
 	var mid := width * 0.5
@@ -828,30 +933,43 @@ func _build_ujazdowskie47() -> void:
 	_lbox(mid, 0.36, mid, 0.14, g + 22.7, g + 23.4, U47_BASE)
 	_lbox(mid, 0.74, mid + 0.3, 0.5, g + 23.4, g + 23.7, U47_TRIM)
 	_lbox(mid, 0.26, mid, 0.14, g + 23.7, g + 24.8, U47_WALL)
+	for k in 4:  # the attic's balustrade panels, pale between short piers
+		_lbox((k + 1.0) * bay, 0.43, 1.4, 0.03, g + 23.85, g + 24.7, U47_TRIM)
+	for k in 3:  # the impost line over the three dim bays (the pharmacy has its fascia)
+		_lbox((k + 0.5) * bay, 0.4, bay * 0.5 - 0.42, 0.06, g + 4.55, g + 4.7, U47_TRIM)
 	for k in 7:  # the piers between the bays of the two lower storeys
-		_lbox(k * bay, 0.42, 0.42, 0.16, g, g + 9.3, U47_WALL)
+		_lbox(k * bay, 0.42, 0.42, 0.16, g, g + 9.3, U47_TRIM.darkened(0.08))
 	for k in 6:
 		var u := (k + 0.5) * bay
-		if k == 0:
-			_lbox(u, 0.33, 0.9, 0.03, g + 0.2, g + 3.7, Color("#30231b"))
-		else:
-			_lbox(u, 0.33, 1.0, 0.03, g + 0.9, g + 3.5, U47_GLASS, _lit(u, 1.0))
-		_lbox(u, 0.38, 0.6, 0.06, g + 3.7, g + 4.1, U47_GLASS)
-		_lbox(u, 0.42, 1.2, 0.1, g + 4.1, g + 4.3, U47_TRIM)
-		if k >= 2:  # the pharmacy
-			_lbox(u, 0.42, 0.92, 0.05, g + 3.2, g + 3.55, U47_GREEN)
-		_u47_window(u, g + 5.7, 2.5)
-		if k > 0 and k < 5:
-			_lbox(u, 0.56, 0.95, 0.22, g + 4.9, g + 5.6, U47_TRIM)
-		_u47_window(u, g + 11.0, 2.4)
-		if k > 0 and k < 5:
-			_lbox(u, 0.36, 0.75, 0.1, g + 13.6, g + 14.2, U47_TRIM)  # the hood
-		_u47_window(u, g + 15.1, 2.2)
-		_u47_window(u, g + 19.1, 2.2)
-		if k == 0 or k == 5:
-			_u47_balcony(u, g + 15.1)
-		elif k < 5:
-			_u47_balcony(u, g + 19.1)
+		if k == 0:  # the red-brown door under its transom, on two steps
+			_u47_arch(u, g, U47_DOOR, M_STONE, false)
+			_lbox(u, 0.43, 0.02, 0.02, g + 0.2, g + 3.3, U47_IRON)
+			_lbox(u, 0.43, 0.5, 0.02, g + 2.2, g + 2.28, U47_IRON)
+			_u47_steps(u, g, 1.4)
+		elif k < 3:  # glazed arches, dim
+			_u47_arch(u, g, U47_GLASS, _lit(u, 1.0))
+		else:  # the pharmacy: bright white glass all night
+			_u47_arch(u, g, Color("#e9f6ee"), M_PAVILION + 0.5)
+			if k == 5:
+				_u47_steps(u, g, 1.0)
+		if k < 3:
+			_lbox(u, 0.38, 0.6, 0.06, g + 4.7, g + 4.9, U47_GLASS)
+		# first floor: a balconette on the four middle bays (its slab is the window's sill)
+		var mid_bay := k > 0 and k < 5
+		if mid_bay:
+			kit_balcony(u, g + 5.7, 0.78, Balcony.STONE, U47_TRIM, U47_TRIM, 0.38)
+		_u47_window(u, g + 5.7, 2.5, not mid_bay)
+		_u47_window(u, g + 11.0, 2.4, true)
+		if mid_bay:
+			_lbox(u, 0.36, 0.75, 0.1, g + 13.7, g + 14.2, U47_TRIM)  # the hood over the third storey
+		var low_balc := k == 0 or k == 5
+		if low_balc:
+			kit_balcony(u, g + 15.1, 1.0, Balcony.IRON, U47_IRON, U47_TRIM, 0.8)
+		_u47_window(u, g + 15.1, 2.2, not low_balc)
+		if mid_bay:
+			kit_balcony(u, g + 19.1, 1.0, Balcony.IRON, U47_IRON, U47_TRIM, 0.8)
+		_u47_window(u, g + 19.1, 2.2, not mid_bay)
+	_u47_pharmacy_signs(g, bay)
 
 
 # --- Street fronts read from photos (F, 2026-11-06) --------------------------------------------

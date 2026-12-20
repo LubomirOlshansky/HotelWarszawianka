@@ -1,0 +1,1255 @@
+{
+ "words": {
+  "pln": [
+   "zł",
+   "PLN"
+  ],
+  "lap_d_3": [
+   "OKRĄŻENIE %d / 3",
+   "LAP %d / 3"
+  ],
+  "charge": [
+   "ładunku",
+   "charge"
+  ],
+  "full_circle": [
+   "Pełne kółko",
+   "Full Circle"
+  ],
+  "e_use": [
+   "E · UŻYJ",
+   "E · USE"
+  ],
+  "release_360": [
+   "Puść 360°",
+   "Release 360°"
+  ],
+  "back_kick": [
+   "Kopnięcie",
+   "Back kick"
+  ],
+  "release": [
+   "Puść!",
+   "Release!"
+  ],
+  "item": [
+   "Użyj",
+   "Item"
+  ],
+  "resume": [
+   "Wróć",
+   "Resume"
+  ],
+  "lift_down": [
+   "Zjedź windą",
+   "Lift down"
+  ],
+  "best_lap_s_bonus_d_pln": [
+   "Najlepsze okrążenie %s  ·  premia %d zł",
+   "Best lap %s  ·  bonus %d PLN"
+  ],
+  "after_hours_practice_unpaid": [
+   "Po godzinach: trening, bez wypłaty",
+   "After hours: practice, unpaid"
+  ],
+  "one_promotion_eight_applicants": [
+   "JEDEN AWANS. OŚMIORO KANDYDATÓW.",
+   "ONE PROMOTION. EIGHT APPLICANTS."
+  ],
+  "race": [
+   "Wyścig",
+   "Race"
+  ],
+  "stamp_promoted": [
+   "AWANS",
+   "PROMOTED"
+  ],
+  "verdict_mid": [
+   "Spełniłeś oczekiwania. Przesunęliśmy je.",
+   "You met expectations. We’ve moved them."
+  ],
+  "floor_38_the_ucka_entrance": [
+   "Piętro 38 · wejście od Łuckiej",
+   "Floor 38 · the Łucka entrance"
+  ],
+  "fastest_lap_on_this_phone": [
+   "NAJSZYBSZE OKRĄŻENIE / NA TYM TELEFONIE",
+   "FASTEST LAP / ON THIS PHONE"
+  ],
+  "set_the_first_lap_record": [
+   "Ustaw pierwszy rekord okrążenia",
+   "Set the first lap record"
+  ],
+  "i_didn_t_save_that": [
+   "Nie zapisałem tego!",
+   "I didn’t save that!"
+  ],
+  "look_busy_look_busy_look_busy": [
+   "Udawaj, że pracujesz, udawaj, udawaj.",
+   "Look busy, look busy, look busy."
+  ],
+  "zl": [
+   "zł",
+   "zł"
+  ],
+  "time_trial": [
+   "Czasówka",
+   "Time Trial"
+  ],
+  "time_trial_sub": [
+   "Trzy okrążenia. Bez ruchu. Pobij własnego ducha.",
+   "Three laps. No traffic. Beat your own ghost."
+  ],
+  "ghost": [
+   "DUCH",
+   "GHOST"
+  ],
+  "appeal": [
+   "Odwołanie",
+   "Appeal"
+  ],
+  "procurement": [
+   "Zaopatrzenie",
+   "Procurement"
+  ],
+  "promotion_list": [
+   "Lista awansów",
+   "Promotion List"
+  ],
+  "settings": [
+   "Ustawienia",
+   "Settings"
+  ],
+  "time_trial_report": [
+   "Raport z czasówki",
+   "Time Trial report"
+  ],
+  "promotion_appeal": [
+   "Odwołanie od awansu",
+   "Promotion appeal"
+  ],
+  "first_benchmark": [
+   "Pierwszy wzorzec",
+   "First benchmark"
+  ],
+  "target": [
+   "Cel",
+   "Target"
+  ],
+  "split_at_d_m": [
+   "Międzyczas na %d m",
+   "Split at %d m"
+  ],
+  "split_d": [
+   "Międzyczas %d",
+   "Split %d"
+  ],
+  "appeal_filed": [
+   "Wzorzec złożony. Kto chce twój awans?",
+   "Benchmark filed. Who wants your promotion?"
+  ],
+  "appeal_dead_heat": [
+   "Remis. Kadry proszą o kolejne spotkanie.",
+   "Dead heat. HR requests another meeting."
+  ],
+  "appeal_approved_by": [
+   "Odwołanie przyjęte o %s s. Pensja bez zmian.",
+   "Appeal approved by %s s. Salary unchanged."
+  ],
+  "appeal_denied_by": [
+   "Odwołanie odrzucone o %s s. Pensja bez zmian.",
+   "Appeal denied by %s s. Salary unchanged."
+  ],
+  "trial_new": [
+   "Teraz ścigasz się ze sobą.",
+   "Your next opponent is you."
+  ],
+  "trial_kept": [
+   "Twój duch nadal jest na liście płac.",
+   "Your previous self remains on the payroll."
+  ],
+  "stamp_approved": [
+   "PRZYJĘTE",
+   "APPROVED"
+  ],
+  "stamp_retry": [
+   "JESZCZE RAZ",
+   "RETRY"
+  ],
+  "stamp_filed": [
+   "ZŁOŻONE",
+   "FILED"
+  ],
+  "stamp_new_record": [
+   "NOWY REKORD",
+   "NEW RECORD"
+  ],
+  "stamp_on_file": [
+   "PRZYJĘTO",
+   "ON FILE"
+  ],
+  "send_challenge": [
+   "Wyślij wyzwanie",
+   "Send challenge"
+  ],
+  "form_38a": [
+   "FORMULARZ 38A",
+   "FORM 38A"
+  ],
+  "appeal_reviewed": [
+   "Odwołanie rozpatrzone",
+   "Appeal reviewed"
+  ],
+  "benchmark_filed": [
+   "Wzorzec złożony",
+   "Benchmark filed"
+  ],
+  "s_got_your_promotion": [
+   "Twój awans poszedł do: %s.",
+   "%s got your promotion."
+  ],
+  "one_lap_to_appeal": [
+   "Jedno okrążenie na odwołanie.",
+   "One lap to appeal."
+  ],
+  "beat_the_benchmark": [
+   "Pobij wzorzec, żeby się odwołać.",
+   "Beat the benchmark to appeal."
+  ],
+  "set_a_time_and_challenge": [
+   "Ustaw czas i rzuć wyzwanie koledze.",
+   "Set a time and challenge a colleague."
+  ],
+  "appeal_rules": [
+   "Jedno okrążenie · Siatkowy roboczy · Fabryczny · Start z miejsca. Zwolnij przy dyrektorze albo trzymaj się lewej. Tylko trening.",
+   "One lap · Mesh task · Factory · Standing start. Coast for the director or stay left. Practice only."
+  ],
+  "your_nickname": [
+   "Twój pseudonim",
+   "Your nickname"
+  ],
+  "code_for_a_colleague": [
+   "Kod dla kolegi",
+   "Code for a colleague"
+  ],
+  "have_a_challenge_code": [
+   "Masz kod wyzwania?",
+   "Have a challenge code?"
+  ],
+  "use_a_nickname": [
+   "Pseudonim: od 3 do 18 znaków.",
+   "Use a 3–18 character nickname."
+  ],
+  "code_does_not_match": [
+   "Ten kod nie pasuje do tej trasy.",
+   "That code does not match this course."
+  ],
+  "share_only_with": [
+   "Wyślij tylko temu, komu chcesz.",
+   "Share only with the colleague you choose."
+  ],
+  "race_again": [
+   "Jeszcze raz",
+   "Race again"
+  ],
+  "appeal_now": [
+   "Odwołaj się",
+   "Appeal now"
+  ],
+  "set_my_time": [
+   "Ustaw mój czas",
+   "Set my time"
+  ],
+  "copy_challenge_code": [
+   "Kopiuj kod",
+   "Copy challenge code"
+  ],
+  "cup_rivals": [
+   "Rywale w pucharze",
+   "Cup rivals"
+  ],
+  "two_challengers": [
+   "Dwóch pretendentów",
+   "Two challengers"
+  ],
+  "standard": [
+   "Standard",
+   "Standard"
+  ],
+  "copied_choose_who": [
+   "Skopiowano. Wybierz, komu wysłać.",
+   "Copied. Choose who to send it to."
+  ],
+  "equipment_allocation": [
+   "Przydział sprzętu",
+   "Equipment Allocation"
+  ],
+  "tab_driver": [
+   "Kierowca",
+   "Driver"
+  ],
+  "tab_chair": [
+   "Krzesło",
+   "Chair"
+  ],
+  "tab_kit": [
+   "Zestaw",
+   "Kit"
+  ],
+  "seating": [
+   "Siedziska",
+   "Seating"
+  ],
+  "owned": [
+   "Twoje",
+   "Owned"
+  ],
+  "locked": [
+   "Zablokowane",
+   "Locked"
+  ],
+  "workshop_included": [
+   "Warsztat   /   W cenie",
+   "Workshop   /   Included"
+  ],
+  "featured": [
+   "Wyróżnieni",
+   "Featured"
+  ],
+  "all_employees_10": [
+   "Wszyscy pracownicy (10)",
+   "All employees (10)"
+  ],
+  "equipped": [
+   "✓ Wybrane",
+   "✓ Equipped"
+  ],
+  "preview": [
+   "Podgląd",
+   "Preview"
+  ],
+  "metric_launch": [
+   "0–40 KM/H",
+   "LAUNCH"
+  ],
+  "metric_pace": [
+   "TEMPO",
+   "PACE"
+  ],
+  "metric_cornering": [
+   "ZAKRĘTY",
+   "CORNERING"
+  ],
+  "metric_stability": [
+   "STABILNOŚĆ",
+   "STABILITY"
+  ],
+  "vs_equipped": [
+   "Względem wybranego · niżej znaczy lepiej przy 0–40 km/h i ruchu na boki",
+   "vs equipped · Lower is better for 0–40 km/h and side movement"
+  ],
+  "d_pln_available": [
+   "Dostępne: %d zł",
+   "%d PLN available"
+  ],
+  "locked_d_pln": [
+   "Zablokowane · %d zł",
+   "Locked · %d PLN"
+  ],
+  "d_short": [
+   "brakuje %d",
+   "%d short"
+  ],
+  "d_left": [
+   "zostanie %d",
+   "%d left"
+  ],
+  "test_drive": [
+   "Jazda próbna",
+   "Test drive"
+  ],
+  "done": [
+   "Gotowe",
+   "Done"
+  ],
+  "equip": [
+   "Wybierz",
+   "Equip"
+  ],
+  "confirm": [
+   "Potwierdź",
+   "Confirm"
+  ],
+  "buy_and_equip": [
+   "Kup i wybierz",
+   "Buy & equip"
+  ],
+  "try_equipped": [
+   "Spróbuj wybranego",
+   "Try equipped"
+  ],
+  "try_preview": [
+   "Spróbuj podglądu",
+   "Try preview"
+  ],
+  "back_to_setup": [
+   "Wróć do ustawień",
+   "Back to setup"
+  ],
+  "top_25_fastest_laps": [
+   "Top 25 · najszybsze okrążenia",
+   "Top 25 · Fastest laps"
+  ],
+  "this_device_only": [
+   "Tylko ten telefon",
+   "This device only"
+  ],
+  "finish_a_cup_first": [
+   "Ukończ puchar, żeby ustawić pierwszy rekord okrążenia.",
+   "Finish a Cup to set the first lap record."
+  ],
+  "you": [
+   "TY",
+   "YOU"
+  ],
+  "back": [
+   "Wróć",
+   "Back"
+  ],
+  "nitro_pad": [
+   "Miętowe strzałki",
+   "Mint arrows"
+  ],
+  "nitro_drift": [
+   "Puszczony drift",
+   "Drift release"
+  ],
+  "nitro_perfect": [
+   "Idealny drift",
+   "Perfect drift"
+  ],
+  "nitro_spin": [
+   "Obrót 360°",
+   "360° spin"
+  ],
+  "nitro_gap": [
+   "Ciasna szpara",
+   "Tight gap"
+  ],
+  "nitro_pass": [
+   "Wyprzedzenie z cienia",
+   "Draft pass"
+  ],
+  "nitro_full": [
+   "Pełny",
+   "Full"
+  ],
+  "nitro_double": [
+   "Podwójny zryw",
+   "Double boost"
+  ],
+  "nitro_active": [
+   "Nitro działa",
+   "Nitro active"
+  ],
+  "nitro_double_ready": [
+   "Podwójny zryw gotowy",
+   "Double boost ready"
+  ],
+  "nitro_clean": [
+   "Czysta jazda",
+   "Clean driving"
+  ],
+  "nitro_paused": [
+   "Ładowanie wstrzymane",
+   "Recharge paused"
+  ],
+  "nitro_drive_18": [
+   "Jedź powyżej 18 km/h",
+   "Drive above 18 km/h"
+  ],
+  "how_to_charge_nitro": [
+   "Jak ładować nitro",
+   "How to charge nitro"
+  ],
+  "guide_pad": [
+   "Przejedź po miętowych strzałkach",
+   "Ride over mint arrows"
+  ],
+  "guide_drift": [
+   "Puść naładowany drift",
+   "Release a charged drift"
+  ],
+  "guide_perfect": [
+   "Puść na „Idealny zryw”",
+   "Release on “Perfect boost”"
+  ],
+  "guide_spin": [
+   "Wyceluj kopnięcie 360°",
+   "Time a 360° back kick"
+  ],
+  "guide_gap": [
+   "Przeciśnij się między dwoma rywalami",
+   "Squeeze between two rivals"
+  ],
+  "guide_pass": [
+   "Jedź w cieniu, wyjdź i wyprzedź",
+   "Draft, pull out and pass"
+  ],
+  "nitro_rule": [
+   "Pełny pasek to jeden zryw. Stuknij po jeden, przytrzymaj, gdy masz dwa. Powyżej 18 km/h się ładuje.",
+   "One full bar is one boost. Tap for one, hold for both when full. Above 18 km/h it recharges."
+  ],
+  "nitro_rule_2": [
+   "Uderzenia i obroty przerywają ładowanie. Między trikami zostaw 13 m.",
+   "Impacts and spins interrupt charging. Leave 13 m between tricks."
+  ],
+  "verdict_1": [
+   "Świetna robota. Twój szef dostał awans.",
+   "Fantastic work. We’ve promoted your manager."
+  ],
+  "verdict_2": [
+   "Niestety, budżet zatwierdzono na jedną osobę.",
+   "Unfortunately, the budget was approved for one."
+  ],
+  "verdict_last": [
+   "Wpisałem nam piętnaście minut do kalendarza.",
+   "I’ve put fifteen minutes on your calendar."
+  ],
+  "promo_header": [
+   "GOLDMEN SNACKS   /   KADRY",
+   "GOLDMEN SNACKS   /   PERSONNEL"
+  ],
+  "promo_won": [
+   "Świetna robota.",
+   "Fantastic work."
+  ],
+  "promo_review": [
+   "Ocena okresowa",
+   "Performance review"
+  ],
+  "promo_punch_won": [
+   "Twój szef dostał awans.",
+   "We’ve promoted your manager."
+  ],
+  "promo_punch_d": [
+   "Miejsce %s. Twój szef dostał awans.",
+   "You came %s. Your manager got promoted."
+  ],
+  "promo_your_manager": [
+   "TWÓJ PRZEŁOŻONY",
+   "YOUR MANAGER"
+  ],
+  "promo_tap": [
+   "Dotknij, by zobaczyć ocenę",
+   "Tap for the full review"
+  ],
+  "promo_earnings_d": [
+   "Dodatkowe obowiązki   ·   premia +%d zł   /   podwyżka 0%%",
+   "Additional responsibilities   ·   Bonus +%d PLN   /   Raise   0%%"
+  ],
+  "note_out_of_office": [
+   "Poza biurem  ·  przejęcie zablokowane",
+   "Out of office  ·  Takeover blocked"
+  ],
+  "note_fired_approved": [
+   "KADRY ZATWIERDZIŁY   /   JESTEŚ ZWOLNIONY",
+   "HR APPROVED   /   YOU’RE FIRED"
+  ],
+  "note_fired": [
+   "ZWOLNIONY",
+   "FIRED"
+  ],
+  "note_rehired": [
+   "Zatrudniony ponownie jako konsultant  ·  stawka ×2",
+   "Rehired as consultant  ·  2× rate"
+  ],
+  "note_lock_alert": [
+   "Kadry  ·  uciekaj albo włącz „Poza biurem”",
+   "HR  ·  Dodge or use Out of Office"
+  ],
+  "note_hr_file": [
+   "TECZKA KADROWA  /  %s",
+   "HR FILE  /  %s"
+  ],
+  "note_pending": [
+   "w toku",
+   "Pending"
+  ],
+  "note_traded": [
+   "Wymiana przy tacy",
+   "Traded at the tray"
+  ],
+  "note_bypass": [
+   "Objazd wolny",
+   "Bypass clear"
+  ],
+  "note_deck": [
+   "Prezentacja dostarczona",
+   "Slide deck delivered"
+  ],
+  "note_promoted": [
+   "Awans  /  %s",
+   "Promoted  /  %s"
+  ],
+  "note_took_spot": [
+   "%s zajmuje twoje miejsce",
+   "%s took your spot"
+  ],
+  "stamp_cup_winner": [
+   "PUCHAR",
+   "CUP WINNER"
+  ],
+  "stamp_review_filed": [
+   "OCENA W AKTACH",
+   "REVIEW FILED"
+  ],
+  "intro_floor_line": [
+   "WARSZAWA • PIĘTRO 38 • PT 16:58",
+   "WARSAW • FLOOR 38 • FRI 16:58"
+  ],
+  "intro_nitro_line": [
+   "NITRO  ·  1 PEŁNY PASEK = 1 ZRYW",
+   "NITRO  ·  1 FULL BAR = 1 BOOST"
+  ],
+  "memo_default": [
+   "Chce twój awans",
+   "Wants your promotion"
+  ],
+  "memo_nitro": [
+   "Pali nitro na wyjściach",
+   "Spends nitro on exits"
+  ],
+  "memo_line": [
+   "Trzyma linię w tłoku",
+   "Holds the line in traffic"
+  ],
+  "memo_slip": [
+   "Atakuje z cienia",
+   "Attacks from the slipstream"
+  ],
+  "memo_quick": [
+   "Szybka na starcie",
+   "Quick off the line"
+  ],
+  "memo_drift": [
+   "Łączy drifty w zakrętach",
+   "Links drifts through turns"
+  ],
+  "restart": [
+   "Od nowa",
+   "Restart"
+  ],
+  "final_standings": [
+   "Wyniki",
+   "Final standings"
+  ],
+  "external_consultant": [
+   "Konsultant zewnętrzny",
+   "AI"
+  ],
+  "annual_bonus": [
+   "Premia roczna",
+   "Annual bonus"
+  ],
+  "return_to_review": [
+   "Wróć do oceny",
+   "Return to review"
+  ],
+  "view_incident": [
+   "Pokaż incydent",
+   "View incident"
+  ],
+  "replay_plate": [
+   "GOLDMEN SNACKS  /  WARSZAWA 38",
+   "GOLDMEN SNACKS  /  WARSAW 38"
+  ],
+  "inc_flip": [
+   "Dział administracji prosi na słówko",
+   "Facilities would like a word"
+  ],
+  "inc_perfect": [
+   "Nadgodziny zatwierdzone",
+   "Overtime approved"
+  ],
+  "inc_snag": [
+   "Incydent infrastrukturalny",
+   "Infrastructure incident"
+  ],
+  "inc_save": [
+   "Uratowany wirujący zasób",
+   "Recovered a spinning asset"
+  ],
+  "inc_spin": [
+   "Restrukturyzacja bez zgody zarządu",
+   "Unsanctioned restructuring"
+  ],
+  "inc_busy": [
+   "Telefon do klienta w idealnym momencie",
+   "Perfectly timed client call"
+  ],
+  "inc_caught": [
+   "Przyłapany na pracy zdalnej przy %d km/h",
+   "Caught working remotely at %d km/h"
+  ],
+  "inc_paper": [
+   "Papierologia przydzielona na nowo",
+   "Reallocated the paperwork"
+  ],
+  "inc_jump": [
+   "Działalność zawieszona",
+   "Suspended operations"
+  ],
+  "inc_shortcut": [
+   "Skrócone spotkanie",
+   "Cut a meeting short"
+  ],
+  "inc_block": [
+   "Odrzucone zaproszenie w kalendarzu",
+   "Declined a calendar invite"
+  ],
+  "inc_hit": [
+   "Korespondencja przychodząca",
+   "Incoming correspondence"
+  ],
+  "inc_pass": [
+   "Przeniesienie wewnętrzne",
+   "Internal transfer"
+  ],
+  "inc_finish": [
+   "Dzwonek na koniec sesji",
+   "The closing bell"
+  ],
+  "inc_near": [
+   "O włos od pozwu",
+   "Narrowly avoided litigation"
+  ],
+  "inc_circle": [
+   "Pełne kółko · obrót 360° na czas",
+   "Full Circle · timed 360°"
+  ],
+  "inc_fired": [
+   "Wrogie przejęcie zatwierdzone",
+   "Hostile takeover approved"
+  ],
+  "inc_overtook": [
+   "Wyprzedzony: %s",
+   "Overtook %s"
+  ],
+  "inc_backwards": [
+   "%s wyprzedzony tyłem",
+   "Passed %s backwards"
+  ],
+  "inc_three_abreast": [
+   "Trzy biurka w rzędzie",
+   "Three desks abreast"
+  ],
+  "inc_credit": [
+   "Przypisane sobie zasługi zespołu",
+   "Took credit for a team effort"
+  ],
+  "inc_reclaimed": [
+   "Awans odebrany: %s",
+   "Reclaimed the promotion from %s"
+  ],
+  "inc_backwards_line": [
+   "Tyłem przez metę",
+   "Backwards across the line"
+  ],
+  "inc_team_at_work": [
+   "Cały zespół przy pracy",
+   "An entire team at work"
+  ],
+  "inc_slide_deck": [
+   "Prezentacja dostarczona",
+   "Slide deck delivered"
+  ],
+  "close": [
+   "Zamknij",
+   "Close"
+  ],
+  "skip": [
+   "Pomiń",
+   "Skip"
+  ]
+ },
+ "lists": {
+  "items": [
+   [
+    "Podwójne espresso",
+    "Double Espresso"
+   ],
+   [
+    "Odpowiedz wszystkim",
+    "Reply All"
+   ],
+   [
+    "Mokra podłoga",
+    "Wet Floor"
+   ],
+   [
+    "Poza biurem",
+    "Out of Office"
+   ],
+   [
+    "Wrogie przejęcie",
+    "Hostile Takeover"
+   ],
+   [
+    "Potrójne espresso",
+    "Triple Shot"
+   ],
+   [
+    "Pierwszeństwo",
+    "Priority Access"
+   ],
+   [
+    "Tanie linie",
+    "Budget Airline"
+   ],
+   [
+    "Złoty uścisk",
+    "Golden Handshake"
+   ]
+  ],
+  "rooms": [
+   [
+    "Recepcja",
+    "Reception"
+   ],
+   [
+    "Sala transakcyjna",
+    "Trading floor"
+   ],
+   [
+    "Drukarnia",
+    "Print room"
+   ],
+   [
+    "Kuchnia",
+    "Pantry"
+   ],
+   [
+    "Sala zarządu",
+    "Boardroom"
+   ],
+   [
+    "Korytarz zarządu",
+    "Executive corridor"
+   ]
+  ],
+  "roles": [
+   [
+    "Stażystka",
+    "The Intern"
+   ],
+   [
+    "Fuzje i przejęcia",
+    "M&A"
+   ],
+   [
+    "Ryzyko",
+    "Risk"
+   ],
+   [
+    "Dyrektor zarządzający",
+    "Managing director"
+   ],
+   [
+    "Prawny",
+    "Legal"
+   ],
+   [
+    "IT",
+    "IT"
+   ],
+   [
+    "Trading",
+    "Trading"
+   ],
+   [
+    "Operacje",
+    "Operations"
+   ],
+   [
+    "Ten od pokazówki",
+    "The Performative Guy"
+   ],
+   [
+    "Konsulting zewnętrzny",
+    "External Consulting"
+   ]
+  ],
+  "chairs": [
+   [
+    "Siatkowy roboczy",
+    "Mesh task"
+   ],
+   [
+    "Prezesowski bordo",
+    "Oxblood executive"
+   ],
+   [
+    "Specjał z podawczego",
+    "Mailroom special"
+   ],
+   [
+    "Audyt Sprint",
+    "Audit Sprint"
+   ],
+   [
+    "Rezerwa partnera",
+    "Partner Reserve"
+   ],
+   [
+    "Kurier Carbon",
+    "Courier Carbon"
+   ]
+  ],
+  "alias_specials": [
+   [
+    "Ctrl Alt Deb",
+    "Ctrl Alt Deb"
+   ],
+   [
+    "VP of Naps",
+    "VP of Naps"
+   ],
+   [
+    "Reply All Roy",
+    "Reply All Roy"
+   ],
+   [
+    "CEO of CC",
+    "CEO of CC"
+   ],
+   [
+    "On Mute Max",
+    "On Mute Max"
+   ],
+   [
+    "CC Rider",
+    "CC Rider"
+   ],
+   [
+    "Janet Pending",
+    "Janet Pending"
+   ],
+   [
+    "Sick Day Steve",
+    "Sick Day Steve"
+   ],
+   [
+    "Bill Able",
+    "Bill Able"
+   ],
+   [
+    "Phil Report",
+    "Phil Report"
+   ],
+   [
+    "Excel Rose",
+    "Excel Rose"
+   ],
+   [
+    "Meeting Mike",
+    "Meeting Mike"
+   ],
+   [
+    "Outlook Sage",
+    "Outlook Sage"
+   ],
+   [
+    "Sir Vey",
+    "Sir Vey"
+   ],
+   [
+    "Ken We Sync",
+    "Ken We Sync"
+   ],
+   [
+    "Perry My Email",
+    "Perry My Email"
+   ],
+   [
+    "Paid to Mute",
+    "Paid to Mute"
+   ],
+   [
+    "Bill Overtime",
+    "Bill Overtime"
+   ],
+   [
+    "Missed Callum",
+    "Missed Callum"
+   ],
+   [
+    "Esc Key Lee",
+    "Esc Key Lee"
+   ],
+   [
+    "Chief of Snacks",
+    "Chief of Snacks"
+   ],
+   [
+    "Slide Hustler",
+    "Slide Hustler"
+   ],
+   [
+    "404 Employee",
+    "404 Employee"
+   ],
+   [
+    "FYI Felicia",
+    "FYI Felicia"
+   ]
+  ],
+  "alias_offices": [
+   [
+    "Excel",
+    "Excel"
+   ],
+   [
+    "KPI",
+    "KPI"
+   ],
+   [
+    "CC",
+    "CC"
+   ],
+   [
+    "PTO",
+    "PTO"
+   ],
+   [
+    "Inbox",
+    "Inbox"
+   ],
+   [
+    "Pivot",
+    "Pivot"
+   ],
+   [
+    "HR",
+    "HR"
+   ],
+   [
+    "Fax",
+    "Fax"
+   ],
+   [
+    "Zoom",
+    "Zoom"
+   ],
+   [
+    "Coffee",
+    "Coffee"
+   ],
+   [
+    "Memo",
+    "Memo"
+   ],
+   [
+    "Sync",
+    "Sync"
+   ],
+   [
+    "Q4",
+    "Q4"
+   ],
+   [
+    "Budget",
+    "Budget"
+   ],
+   [
+    "Audit",
+    "Audit"
+   ],
+   [
+    "Deck",
+    "Deck"
+   ],
+   [
+    "Mouse",
+    "Mouse"
+   ],
+   [
+    "Desk",
+    "Desk"
+   ],
+   [
+    "Profit",
+    "Profit"
+   ],
+   [
+    "Payroll",
+    "Payroll"
+   ],
+   [
+    "Scrum",
+    "Scrum"
+   ],
+   [
+    "Lunch",
+    "Lunch"
+   ],
+   [
+    "Office",
+    "Office"
+   ],
+   [
+    "Bonus",
+    "Bonus"
+   ]
+  ],
+  "alias_titles": [
+   [
+    "Goblin",
+    "Goblin"
+   ],
+   [
+    "Baron",
+    "Baron"
+   ],
+   [
+    "Fairy",
+    "Fairy"
+   ],
+   [
+    "Ghost",
+    "Ghost"
+   ],
+   [
+    "Bandit",
+    "Bandit"
+   ],
+   [
+    "Shark",
+    "Shark"
+   ],
+   [
+    "Gremlin",
+    "Gremlin"
+   ],
+   [
+    "Wizard",
+    "Wizard"
+   ],
+   [
+    "Witch",
+    "Witch"
+   ],
+   [
+    "Pirate",
+    "Pirate"
+   ],
+   [
+    "Ninja",
+    "Ninja"
+   ],
+   [
+    "Raccoon",
+    "Raccoon"
+   ],
+   [
+    "Phantom",
+    "Phantom"
+   ],
+   [
+    "Diva",
+    "Diva"
+   ],
+   [
+    "Sloth",
+    "Sloth"
+   ],
+   [
+    "Sheriff",
+    "Sheriff"
+   ],
+   [
+    "Cowboy",
+    "Cowboy"
+   ],
+   [
+    "Yeti",
+    "Yeti"
+   ],
+   [
+    "Guru",
+    "Guru"
+   ],
+   [
+    "Mogul",
+    "Mogul"
+   ],
+   [
+    "Lizard",
+    "Lizard"
+   ],
+   [
+    "Rogue",
+    "Rogue"
+   ],
+   [
+    "Owl",
+    "Owl"
+   ],
+   [
+    "Pigeon",
+    "Pigeon"
+   ]
+  ],
+  "grades": [
+   [
+    "Stażysta",
+    "Intern"
+   ],
+   [
+    "Analityk",
+    "Analyst"
+   ],
+   [
+    "Associate",
+    "Associate"
+   ],
+   [
+    "Wiceprezes",
+    "VP"
+   ],
+   [
+    "Dyrektor zarządzający",
+    "Managing Director"
+   ]
+  ],
+  "stations": [
+   [
+    "Godzina szczytu",
+    "Rush Hour"
+   ],
+   [
+    "Wrzuć w koszty!",
+    "Expense It!"
+   ],
+   [
+    "Muzyczka na czekanie",
+    "Hold Music"
+   ]
+  ]
+ },
+ "tables": {
+  "awards": {
+   "Apex": "Wierzchołek",
+   "Back Pay": "Wyrównanie",
+   "Fast Track": "Szybka ścieżka",
+   "Full Circle": "Pełne kółko",
+   "Handshake": "Uścisk dłoni",
+   "Landing": "Lądowanie",
+   "Overtime": "Nadgodziny",
+   "Paper Cut": "Skaleczenie papierem",
+   "Refund": "Zwrot",
+   "Transfer": "Przelew"
+  }
+ },
+ "_note": "Circle Back (scripts/chair3d/): on-screen words [Polish, English]; read by scripts/chair3d/words.gd"
+}

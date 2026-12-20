@@ -95,6 +95,13 @@ const L_LOT := 22.0
 const L_LOT_BAY := 23.0
 const LOTS_FILE := "res://map/lots.json"
 const GROUND_POC_FILE := "res://data/ground_poc.json"
+const GROUND_CLASSES_FILE := "res://data/ground_classes.json"
+const PHOTO_GROUND_STYLE := {
+	"lawn": [L_GREEN, "park"],
+	"paving": [L_FOOT, "pavement"],
+	"asphalt": [L_LOT, "road"],
+	"dirt": [L_DIRT, "photo_dirt"],
+}
 const BED_HEIGHT := 0.10
 const BED_KERB_WIDTH := 0.12
 
@@ -123,6 +130,7 @@ const COL := {
 	"road_minor": Color("#4f535a"),
 	# R3 of docs/design/start-area-real.md: Warsaw's footways are light grey concrete, not sand.
 	"foot": Color("#dddcd6"),
+	"photo_dirt": Color("#a48b6a"),
 	"cycle": Color("#c86e5c"),
 	"mark": Color("#f4f1e8"),
 	"rail": Color("#3d3a37"),
@@ -302,6 +310,14 @@ const NO_ROOF := -1000.0
 @export_storage var _roof_z0 := 0.0
 @export_storage var _roof_nx := 0
 @export_storage var _roof_nz := 0
+## The see-through gate's tree crowns (F 2026-12-19, `_mark_crowns`): two bytes per roof-grid cell, the
+## lowest crown base and the highest crown top over it, in CROWN_STEP m from CROWN_Y0 (0: no crown).
+## The map's ground runs about -24 to 19 m and crowns reach 47 m over it, inside the 127 m a byte holds.
+## 3 MB for the whole map (1.5 M cells), which a float grid would make 12.
+const CROWN_Y0 := -40.0
+const CROWN_STEP := 0.5
+const CROWN_REACH := 0.8
+@export_storage var _crown := PackedByteArray()
 ## v0.8 landmarks (landmarks.gd): what each one's info card says, and which landmark
 ## (1-based, 0 for none) covers each roof-grid cell, for tapping.
 @export_storage var landmark_info: Array[Dictionary] = []
@@ -373,6 +389,7 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 		var lot_bake: Variant = JSON.parse_string(FileAccess.get_file_as_string(LOTS_FILE))
 		if lot_bake is Dictionary:
 			data["lots"] = lot_bake["lots"]
+			_append_kerb_cuts(lot_bake.get("lot_entries", []))
 			var pits: Array = []
 			for pit: Array in lot_bake.get("tree_pits", []):
 				pits.append_array(pit)
@@ -1152,6 +1169,8 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		# few millimetres of height order them over the ground and each other without a depth bias
 		# to speak of (0.05 before); the thin strips laid over them (paths at 0.1) keep a margin for
 		# their pieces' sag over the grid's folds (game/tools/check_drape.gd counts it).
+		_drape_bias = 0.009
+		_build_photo_ground(flat)
 		_drape_bias = 0.01
 		_cover_on = true
 		_build_areas(flat)
@@ -1249,6 +1268,8 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		_pick = marks.pick_grid()
 	elif _merge:
 		_merge_pick(marks.pick_grid())
+	if not _in_sector or _merge:
+		_mark_crowns()
 	if roofs_only:
 		return
 	_build_platforms(walls)
@@ -1387,8 +1408,11 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 	_roof_nz = ceili((bounds.end.y - _roof_z0) / ROOF_CELL)
 	_roof.resize(_roof_nx * _roof_nz)
 	_roof.fill(NO_ROOF)
+	_crown.resize(_roof_nx * _roof_nz * 2)
+	_crown.fill(0)
 	map_grids.clear()
 	_load_ground_details()
+	_load_photo_ground()
 	_load_ao()
 	_load_grounds()
 	_load_water()
@@ -3337,6 +3361,55 @@ const SUNKEN := [
 		"a": Vector2(88.0, -1197.0), "b": Vector2(88.0, -1197.0),
 		"ring": [Vector2(94.78, -1184.09), Vector2(77.73, -1198.34), Vector2(77.55, -1198.50), Vector2(85.97, -1208.41),
 			Vector2(103.20, -1194.00)]},
+	# Kino Muranów's square (F, 2026-12-20: "the cinema doors are buried"; build/km2/brief.md): the 10 m
+	# grid has nodes on the podium and the cinema's roof right at its foot, so the ground ramped 1-5 m up
+	# the whole 170 m front (2.1 m at the doors, two thirds of the glass under it). Site-owned floors from
+	# 0.3 m inside the walls out to where the grid lies at the natural level of the square (measured on the
+	# grid, landmarks/muranow.gd KM_* frame (u along the front, v out to the square)): 8.10 at the doors
+	# (u -8..8), the square's own fall and rise either side, the north wing 8.8-8.95, the south wing 8.95-9.3,
+	# the south pavilion 9.4-10.35; `km_fore_282` the rise up OSM's flight 282 (8.55 -> 8.88). Each floor is
+	# linear along u (`ha` at `a`, `hb` at `b`) and meets its neighbours' levels, and every outer edge meets the
+	# grid within 0.1 m (game/tools/check_site_ground.gd). `km_fountain`: the fountain's own flat floor (the grid
+	# bumps to 8.9 under it); its grown edge stays clear of the metro flights' ends north of it (277, 10.7 m).
+	{"key": "km_fore_n_pav", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.95, "hb": 8.90,
+		"a": Vector2(-1701.93, -1281.51), "b": Vector2(-1694.91, -1268.72),
+		"ring": [Vector2(-1703.72, -1280.52), Vector2(-1696.70, -1267.73), Vector2(-1693.11, -1269.70), Vector2(-1700.13, -1282.49)]},
+	{"key": "km_fore_n_wing", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.90, "hb": 8.80,
+		"a": Vector2(-1696.39, -1267.90), "b": Vector2(-1677.83, -1234.09),
+		"ring": [Vector2(-1703.18, -1264.17), Vector2(-1684.62, -1230.36), Vector2(-1671.04, -1237.81), Vector2(-1689.61, -1271.63)]},
+	{"key": "km_fore_n_diag", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.80, "hb": 8.70,
+		"a": Vector2(-1671.48, -1237.57), "b": Vector2(-1668.06, -1231.35),
+		"ring": [Vector2(-1682.43, -1231.56), Vector2(-1679.01, -1225.34), Vector2(-1657.11, -1237.37), Vector2(-1660.53, -1243.58)]},
+	{"key": "km_fore_n_flight", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.70, "hb": 8.18,
+		"a": Vector2(-1665.17, -1232.94), "b": Vector2(-1659.35, -1222.34),
+		"ring": [Vector2(-1673.23, -1228.51), Vector2(-1667.41, -1217.92), Vector2(-1651.29, -1226.77), Vector2(-1657.11, -1237.37)]},
+	{"key": "km_fore_n_door", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.18, "hb": 8.10,
+		"a": Vector2(-1655.58, -1224.41), "b": Vector2(-1653.76, -1221.08),
+		"ring": [Vector2(-1659.44, -1222.29), Vector2(-1657.61, -1218.96), Vector2(-1649.90, -1223.20), Vector2(-1651.73, -1226.53)]},
+	{"key": "km_fore_doors", "site": "kino_muranow", "style": "floor", "sub": 5, "hb": 8.10,
+		"a": Vector2(-1649.91, -1214.07), "b": Vector2(-1649.91, -1214.07),
+		"ring": [Vector2(-1657.61, -1218.96), Vector2(-1649.91, -1204.95), Vector2(-1642.21, -1209.18), Vector2(-1649.90, -1223.20)]},
+	{"key": "km_fore_s_door", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.10, "hb": 8.20,
+		"a": Vector2(-1646.06, -1207.06), "b": Vector2(-1644.23, -1203.74),
+		"ring": [Vector2(-1649.91, -1204.95), Vector2(-1648.09, -1201.62), Vector2(-1640.38, -1205.85), Vector2(-1642.21, -1209.18)]},
+	{"key": "km_fore_s_flight", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.20, "hb": 8.55,
+		"a": Vector2(-1648.26, -1201.52), "b": Vector2(-1644.13, -1193.99),
+		"ring": [Vector2(-1656.58, -1196.95), Vector2(-1652.45, -1189.42), Vector2(-1635.80, -1198.56), Vector2(-1639.94, -1206.09)]},
+	{"key": "km_fore_282", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.55, "hb": 8.88,
+		"a": Vector2(-1644.13, -1193.99), "b": Vector2(-1642.88, -1191.71),
+		"ring": [Vector2(-1652.45, -1189.42), Vector2(-1651.20, -1187.14), Vector2(-1634.55, -1196.28), Vector2(-1635.80, -1198.56)]},
+	{"key": "km_fore_s_diag", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.88, "hb": 8.95,
+		"a": Vector2(-1645.94, -1190.03), "b": Vector2(-1642.33, -1183.46),
+		"ring": [Vector2(-1657.33, -1183.78), Vector2(-1653.72, -1177.20), Vector2(-1630.95, -1189.71), Vector2(-1634.55, -1196.28)]},
+	{"key": "km_fore_s_wing", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.95, "hb": 9.30,
+		"a": Vector2(-1649.65, -1179.44), "b": Vector2(-1631.32, -1146.07),
+		"ring": [Vector2(-1655.21, -1176.39), Vector2(-1636.88, -1143.01), Vector2(-1625.76, -1149.12), Vector2(-1644.09, -1182.50)]},
+	{"key": "km_fore_s_pav", "site": "kino_muranow", "style": "floor", "sub": 10, "ha": 9.40, "hb": 10.35,
+		"a": Vector2(-1631.28, -1146.09), "b": Vector2(-1624.21, -1133.21),
+		"ring": [Vector2(-1631.98, -1145.71), Vector2(-1624.91, -1132.83), Vector2(-1623.51, -1133.60), Vector2(-1630.58, -1146.47)]},
+	{"key": "km_fountain", "site": "kino_muranow", "style": "floor", "sub": 10, "hb": 8.45,
+		"a": Vector2(-1636.83, -1221.60), "b": Vector2(-1636.83, -1221.60),
+		"ring": [Vector2(-1632.59, -1213.89), Vector2(-1630.74, -1215.25), Vector2(-1629.30, -1217.04), Vector2(-1628.38, -1219.14), Vector2(-1628.03, -1221.41), Vector2(-1628.28, -1223.69), Vector2(-1629.12, -1225.83), Vector2(-1630.47, -1227.68), Vector2(-1632.27, -1229.12), Vector2(-1634.37, -1230.04), Vector2(-1636.64, -1230.39), Vector2(-1638.92, -1230.14), Vector2(-1641.06, -1229.31), Vector2(-1642.91, -1227.95), Vector2(-1644.35, -1226.16), Vector2(-1645.27, -1224.06), Vector2(-1645.62, -1221.79), Vector2(-1645.37, -1219.50), Vector2(-1644.53, -1217.37), Vector2(-1643.18, -1215.51), Vector2(-1641.38, -1214.08), Vector2(-1639.28, -1213.15), Vector2(-1637.01, -1212.81), Vector2(-1634.73, -1213.06)]},
 ]
 ## Grid nodes held up to the street (the 10 m grid's pit at Złote Tarasy's plaza pulled the upper
 ## terrace, the stair's sides and the station forecourt down into a crater): [node, at least m].
@@ -4306,10 +4379,24 @@ func _cut_street_cells() -> Dictionary:
 	return cells
 
 
-func _cut_by_street(cells: Dictionary, p: Vector2) -> bool:
+## Whether a street or footway meets the cutting's wall top at p. `run` is the wall's direction there
+## (ZERO: any street counts). In the WKD slot's box (F, 2026-12-17: the car drove over the slot's
+## north wall by the Varso car park and fell 6.4 m: the car park's service aisles and the footway run
+## along the rim, within a street's width of the wall top, so its parapet was left off) a street that
+## runs along the wall (under WALL_PARALLEL_COS off its line) does not count: only one that crosses it
+## or ends on it, a bridge or a stair, leaves the gap.
+const WALL_PARALLEL_COS := 0.8
+
+
+func _cut_by_street(cells: Dictionary, p: Vector2, run := Vector2.ZERO) -> bool:
+	var slot := run != Vector2.ZERO and RailCut.WKD_BOX.has_point(p)
 	for seg: Array in cells.get(Vector2i(floori(p.x / 16.0), floori(p.y / 16.0)), []):
 		var q := Geometry2D.get_closest_point_to_segment(p, seg[0], seg[1])
 		if q.distance_to(p) < float(seg[2]) + 1.5:
+			if slot:
+				var sd: Vector2 = (seg[1] - seg[0]).normalized()
+				if absf(sd.dot(run)) > WALL_PARALLEL_COS:
+					continue
 			return true
 	return false
 
@@ -4330,7 +4417,8 @@ func _build_cutting(st) -> void:
 		var fence := PackedVector2Array()
 		var along := 0.0
 		for k in toe.size():
-			var free := not _cut_by_street(streets, top[k])
+			var wdir := (top[k + 1] - top[k]).normalized() if k + 1 < toe.size() else Vector2.ZERO
+			var free := not _cut_by_street(streets, top[k], wdir)
 			var mine := not _in_sector or _sector_rect.has_point(top[k])
 			# The fence along a bank's top, in runs between the streets and the walls.
 			if wall[k] == 0 and free and mine:
@@ -4351,7 +4439,7 @@ func _build_cutting(st) -> void:
 						# Set back (rail_cut.gd SETBACK_MIN): the face stands on the grass's top.
 						_cut_wall_piece(st, toe[k] + outs[k] * setb[k], toe[k + 1] + outs[k + 1] * setb[k + 1], outs[k], outs[k + 1],
 								RailCut.wall_foot(fh[k], rh[k], setb[k]), RailCut.wall_foot(fh[k + 1], rh[k + 1], setb[k + 1]),
-								rh[k], rh[k + 1], free and not _cut_by_street(streets, top[k + 1]), along)
+								rh[k], rh[k + 1], free and not _cut_by_street(streets, top[k + 1], (top[k + 1] - top[k]).normalized()), along)
 			along += seg
 		if fence.size() >= 2:
 			barriers.railing_along(st, fence, 1.7, 0.0, CUT_FENCE, CUT_FENCE.darkened(0.2), true, &"railing")
@@ -4934,6 +5022,16 @@ func _build_rail_portals(st) -> void:
 			var p: Vector2 = head + side * sgn * (w * 0.5 + 0.6)
 			_box_oriented(st, Vector3(p.x, (y - 0.5 + top) * 0.5, p.y), basis, Vector3(1.2, top - y + 0.5, 1.2),
 					PORTAL_CONCRETE.darkened(0.06))
+		# The WKD slot's mouths (F, 2026-12-17: a car came off the car park's edge into the open floor
+		# beside the headwall and fell 6.4 m): the floor runs on under the roof box, past the last wall
+		# piece, with the street 6 m over it and nothing standing at its sides. Solid flanks along the
+		# roof box, the height of the posts and a car's reach over the street.
+		if RailCut.WKD_BOX.has_point(q):
+			for sgn in [-1.0, 1.0]:
+				var fa: Vector2 = head + side * sgn * (w * 0.5 + 0.6)
+				var fb: Vector2 = fa + d * RAIL_MOUTH_DEEP
+				_solid(&"portal", [Vector3(fa.x, y - 0.3, fa.y), Vector3(fb.x, y - 0.3, fb.y), Vector3(fb.x, top + 1.5, fb.y),
+						Vector3(fa.x, y - 0.3, fa.y), Vector3(fb.x, top + 1.5, fb.y), Vector3(fa.x, top + 1.5, fa.y)])
 		var back := mid + d * 3.5
 		var l0 := back - side * w * 0.5
 		var r0 := back + side * w * 0.5
@@ -8987,11 +9085,13 @@ func _build_areas(st) -> void:
 			var y := Y_AREA + (green_y if group == "green" else 0.0) + (0.01 if group == "water" else 0.0)
 			_layer = L_GREEN if group == "green" else (L_WATER if group == "water" else L_PLAZA)
 			var poly := _pts(a["p"])
+			# A place's own green (tools/deska_ground.py: a club lawn's mowing stripes).
+			var col: Color = Color(a["tone"]) if a.has("tone") else COL[k]
 			if group == "green" and traced_box_drops(k) and ground_detail_box.has_area():
 				for piece in _outside_ground_details(poly):
-					_fill_on_grid(st, piece, y, COL[k])
+					_fill_on_grid(st, piece, y, col)
 			else:
-				_fill_on_grid(st, poly, y, COL[k])
+				_fill_on_grid(st, poly, y, col)
 	_layer = L_GROUND
 
 
@@ -9021,14 +9121,31 @@ func _build_lots(st) -> void:
 		for ring: Array in lot.get("h", []):
 			var hole := _pts(ring)
 			holes.append([_ground_outline_bounds(hole), hole])
+		for ring: Array in lot.get("q", []):
+			var cut := _pts(ring)
+			holes.append([_ground_outline_bounds(cut), cut])
 		for piece in _cut_out(outline, holes):
 			_fill_on_grid(st, piece, Y_AREA + 0.003, colour)
 		if surface != "asphalt":
 			continue
 		_layer = L_LOT_BAY
+		var frames: Array = lot.get("frames", [])
+		var row_index := -1
+		var pitch := 2.5
+		var depth_scale := 1.0
 		for line: Array in lot.get("m", []):
-			var a := origin + along * float(line[0] * 2.5) + across * float(line[1])
-			var b := origin + along * float(line[2] * 2.5) + across * float(line[3])
+			# Each aisle can have its own heading. Parallel parking exchanges
+			# the 2.5 m and 5 m sides of the same closed paint pattern.
+			if line.size() == 5 and row_index != int(line[4]):
+				row_index = int(line[4])
+				var frame: Array = frames[row_index]
+				origin = Vector2(frame[0], frame[1])
+				along = Vector2(frame[2], frame[3])
+				across = Vector2(-along.y, along.x)
+				pitch = 5.0 if frame[4] else 2.5
+				depth_scale = 0.5 if frame[4] else 1.0
+			var a := origin + along * (float(line[0]) * pitch) + across * (float(line[1]) * depth_scale)
+			var b := origin + along * (float(line[2]) * pitch) + across * (float(line[3]) * depth_scale)
 			var rim: bool = line[1] == line[3]
 			_axis = along if rim else across
 			_axis_origin = a
@@ -9058,6 +9175,72 @@ var ground_detail_box := Rect2()
 var _ground_beds: Array[PackedVector2Array] = []
 var _ground_walks: Array[Dictionary] = []
 var _ground_entries: Array[PackedVector2Array] = []
+var _ground_kerb_cuts: Array = []
+var _photo_ground: Dictionary = {}
+
+
+## The pilot bake already clips to authored surfaces and 512 m sectors. Both ground
+## meshes read these rings, including the inner rings left by the photo exclusions.
+func _load_photo_ground() -> void:
+	_photo_ground.clear()
+	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(GROUND_CLASSES_FILE))
+	if not doc is Dictionary or not doc.get("polygons") is Array:
+		push_warning("map: invalid ground_classes.json")
+		return
+	for row: Dictionary in doc["polygons"]:
+		var key := Vector2i(int(row["sector"][0]), int(row["sector"][1]))
+		var style: Array = PHOTO_GROUND_STYLE[row["class"]]
+		var outline := _pts(row["p"])
+		var holes: Array = []
+		for ring: Array in row["holes"]:
+			var hole := _pts(ring)
+			holes.append([_ground_outline_bounds(hole), hole])
+		if not _photo_ground.has(key):
+			_photo_ground[key] = []
+		_photo_ground[key].append([_ground_outline_bounds(outline), outline, holes, style])
+
+
+## Keep the photo fills between the bare slab and all authored ground, in the flat mesh.
+func _build_photo_ground(st) -> void:
+	var keys: Array = [_sector] if _in_sector else _photo_ground.keys()
+	var axis := _axis
+	var origin := _axis_origin
+	for key: Vector2i in keys:
+		for row: Array in _photo_ground.get(key, []):
+			if _cancelled():
+				break
+			var style: Array = row[3]
+			_layer = float(style[0])
+			_axis = CITY_GRID
+			_axis_origin = Vector2.ZERO
+			for piece in _cut_out(row[1], row[2]):
+				_fill_on_grid(st, piece, Y_AREA - 0.008, COL[style[1]])
+	_axis = axis
+	_axis_origin = origin
+	_layer = L_GROUND
+
+
+## Patches narrower than a proxy cell still contribute their share of its colour.
+func photo_ground_colour(cell: Rect2, fallback: Color) -> Color:
+	var key := Vector2i((cell.get_center() / SECTOR).floor())
+	var outline := PackedVector2Array()
+	var colour := Color(0, 0, 0, 0)
+	var covered := 0.0
+	for row: Array in _photo_ground.get(key, []):
+		if not cell.intersects(row[0]):
+			continue
+		if outline.is_empty():
+			outline = _rect_polygon(cell)
+		var area := _area_of(Geometry2D.intersect_polygons(row[1], outline))
+		for hole: Array in row[2]:
+			if cell.intersects(hole[0]):
+				area -= _area_of(Geometry2D.intersect_polygons(hole[1], outline))
+		if area > 0.0:
+			colour += (COL[row[3][1]] as Color) * area
+			covered += area
+	if covered <= 0.0:
+		return fallback
+	return fallback.lerp(colour / covered, minf(covered / cell.get_area(), 1.0))
 
 
 func _load_ground_details() -> void:
@@ -9065,6 +9248,8 @@ func _load_ground_details() -> void:
 	_ground_beds.clear()
 	_ground_walks.clear()
 	_ground_entries.clear()
+	_ground_kerb_cuts.clear()
+	_append_kerb_cuts(data.get("lot_entries", []))
 	if not FileAccess.file_exists(GROUND_POC_FILE):
 		return
 	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(GROUND_POC_FILE))
@@ -9097,6 +9282,15 @@ func _load_ground_details() -> void:
 		var b := p + dir * (width * 1.5)
 		var apron := PackedVector2Array([a + side, b + side, b - side, a - side])
 		_ground_entries.append_array(Geometry2D.intersect_polygons(apron, _rect_polygon(ground_detail_box)))
+	for apron in _ground_entries:
+		_ground_kerb_cuts.append([_ground_outline_bounds(apron), apron])
+
+
+func _append_kerb_cuts(entries: Array) -> void:
+	for entry: Array in entries:
+		var poly := _pts(entry)
+		if poly.size() >= 3:
+			_ground_kerb_cuts.append([_ground_outline_bounds(poly), poly])
 
 
 static func _ground_detail_points(pairs: Array) -> PackedVector2Array:
@@ -9158,14 +9352,14 @@ func _road_kerb_runs(line: PackedVector2Array) -> Array[PackedVector2Array]:
 	if line.size() < 2:
 		return []
 	var runs: Array[PackedVector2Array] = [line]
-	if _ground_entries.is_empty():
+	if _ground_kerb_cuts.is_empty():
 		return runs
 	var box := _ground_outline_bounds(line).grow(0.01)
-	if not ground_detail_box.intersects(box):
-		return runs
-	for entry in _ground_entries:
-		if not _ground_outline_bounds(entry).intersects(box):
+	for cut: Array in _ground_kerb_cuts:
+		var cut_box: Rect2 = cut[0]
+		if not cut_box.intersects(box):
 			continue
+		var entry: PackedVector2Array = cut[1]
 		var keep: Array[PackedVector2Array] = []
 		for run in runs:
 			keep.append_array(Geometry2D.clip_polyline_with_polygon(run, entry))
@@ -9889,8 +10083,8 @@ func _build_steps(st) -> void:
 	# towards the entrance's deep end.
 	for p in data.get("steps", []):
 		var poly := _pts(p["p"])
-		if _in_trybuna(p["p"]):
-			continue
+		if _in_trybuna(p["p"]) or in_site_flight(poly):
+			continue  # the site builds this flight itself (SITE_FLIGHTS)
 		var deep := int(p.get("down", -1))
 		if deep < 0 or poly.size() != 2:
 			_strip(st, poly, 2.4, Y_PATH + 0.01, Color("#d2cabb"))
@@ -9939,6 +10133,45 @@ const STAIR_RAIL := Color("#2c3035")
 ## OSM flights and a scrap of mapped park under the Empik square (landmarks/centre.gd _build_square);
 ## its stone plinth is the step now.
 const STAIR_SKIP: Array[Rect2] = [Rect2(-861.0, 540.0, 15.0, 12.0)]
+## Flights a landmark site builds itself (the facade kit's `kit_stair_flight`), by site key: their
+## footprints in plan with the site's parapets. An OSM flight with a point in one is neither built
+## (`_stair_flight`) nor painted (`_build_steps`), and city_barriers.gd draws no barrier line in one
+## (2026-12-20, Kino Muranów: four builders drew its side flights at once: the site's boxes, the
+## bake's flight profiled from the grid's slope, a painted strip and a white balustrade line).
+## game/tools/check_site_ground.gd: every OSM flight end in a footprint, and every flight the site
+## builds, lies in it.
+const SITE_FLIGHTS := {
+	# Kino Muranów (landmarks/muranow.gd KM_SIDE_N, KM_SIDE_S, KM_MAIN, KM_282), frame KM_O/KM_U/KM_V.
+	"kino_muranow": [
+		# north side flight, OSM 283: u -23.9..-11.5, v -9.4..-1.5
+		[Vector2(-1673.23, -1228.51), Vector2(-1667.27, -1217.65), Vector2(-1660.35, -1221.45), Vector2(-1666.31, -1232.31)],
+		# south side flight, OSM 94: u 11.5..23.9, v -10.0..-2.6
+		[Vector2(-1656.73, -1197.22), Vector2(-1650.76, -1186.35), Vector2(-1644.28, -1189.91), Vector2(-1650.25, -1200.78)],
+		# main flight, OSM 807: u -7.9..7.9, v -11.8..-7.6
+		[Vector2(-1667.64, -1213.34), Vector2(-1660.04, -1199.50), Vector2(-1656.36, -1201.52), Vector2(-1663.96, -1215.36)],
+		# flight 282: u 20.0..23.4, v -1.2..2.3
+		[Vector2(-1644.93, -1194.00), Vector2(-1643.30, -1191.02), Vector2(-1640.23, -1192.71), Vector2(-1641.87, -1195.69)],
+	],
+}
+
+
+## The site whose own flight footprint (SITE_FLIGHTS) holds plan point p, or "".
+static func site_flight_at(p: Vector2) -> String:
+	for site: String in SITE_FLIGHTS:
+		for ring: Array in SITE_FLIGHTS[site]:
+			if Geometry2D.is_point_in_polygon(p, PackedVector2Array(ring)):
+				return site
+	return ""
+
+
+## True when any point of a plan line lies in a site's own flight footprint.
+static func in_site_flight(pts: PackedVector2Array) -> bool:
+	for q in pts:
+		if site_flight_at(q) != "":
+			return true
+	return false
+
+
 ## Green areas under a landmark's paving (their centre in the rect): not drawn.
 const AREA_SKIP: Array[Rect2] = [Rect2(-861.0, 540.0, 15.0, 12.0)]
 
@@ -9961,6 +10194,8 @@ func _build_stair_flights(st) -> int:
 
 func _stair_skipped(poly: PackedVector2Array) -> bool:
 	if Geometry2D.is_point_in_polygon((poly[0] + poly[poly.size() - 1]) * 0.5, PackedVector2Array(TRYBUNA_ZONE)):
+		return true
+	if in_site_flight(poly):
 		return true
 	for q in [poly[0], poly[poly.size() - 1]]:
 		if not _sunk.is_empty() and _sunk_box.grow(1.0).has_point(q) and not is_inf(sunk_floor(q.x, q.y, true)) \
@@ -13387,6 +13622,83 @@ func _tree_lean(h: float) -> Basis:
 	return Basis(Vector3(cos(dir), 0.0, sin(dir)), fposmod(h * 91.7, 1.0) * 0.087)
 
 
+## One GUGiK tree of `real` (data "trees3d", six numbers from `i`) as the city builds it: [x, z, ground,
+## crown base, crown top (both over the ground), crown radius, kind, seed, its landmark's re-size or
+## []], or [] where nothing grows (`_tree_blocked`). `_build_trees` draws it and `_mark_crowns` puts it
+## in the crown grid, so the see-through gate and the drawn crown are the same tree.
+func _real_crown(real: Array, crowns: Array, kinds: Array, i: int) -> Array:
+	var x := float(real[i])
+	var z := float(real[i + 1])
+	if _tree_blocked(x, z):
+		return []
+	var f := float(crowns[i / 6]) / 100.0 if i / 6 < crowns.size() else 1.0
+	var base := minf(float(real[i + 4]), float(real[i + 2]) - 1.5)
+	var top := base + (float(real[i + 2]) - base) * f
+	var radius := float(real[i + 3]) * f
+	var is_needle := int(real[i + 5]) == 1
+	var h := fposmod(sin(x * 12.9898 + z * 78.233) * 43758.5453, 1.0)
+	var ground := terrain_height(x, z) - 0.2
+	var kind := int(kinds[i / 6]) if i / 6 < kinds.size() else _tree_kind(x, z, top, radius, base, is_needle)
+	var set_one := _tree_set_at(x, z)
+	if not set_one.is_empty():
+		top = float(set_one[2])
+		radius = float(set_one[3])
+		base = 4.2  # the trunk shows over the bench, the crown spreads over the people on it
+		kind = int(set_one[4])
+		h = 0.0  # seed 0: the last of its kind to turn
+	return [x, z, ground, base, top, radius, kind, h, set_one]
+
+
+## F 2026-12-19 (a build 20 tester: driving through the Powiśle park, big crowns hide the car): the
+## sector's crowns into the crown grid (`crown_covers`, follow_camera.gd `covered`), each cell under a
+## crown keeping the lowest crown base and the highest top over it. Marked with the roofs (the runtime
+## path's roofs-only pass, the prebuilt bake), so both city paths hold it before a sector is drawn.
+## The marked disc is CROWN_REACH of the crown's radius: the crown's ragged rim doesn't hide a car.
+## Min and max: a tree two sectors' files both hold marks the same cells the same.
+func _mark_crowns() -> void:
+	if _crown.size() != _roof_nx * _roof_nz * 2:
+		return
+	var real: Array = data.get("trees3d", [])
+	var crowns: Array = data.get("trees3d_crown", [])
+	var kinds: Array = data.get("trees3d_kind", [])
+	for i in range(0, real.size() - 5, 6):
+		var one := _real_crown(real, crowns, kinds, i)
+		if one.is_empty():
+			continue
+		var reach: float = float(one[5]) * CROWN_REACH
+		var lo := clampi(floori((float(one[2]) + float(one[3]) - CROWN_Y0) / CROWN_STEP), 1, 254)
+		var hi := clampi(ceili((float(one[2]) + float(one[4]) - CROWN_Y0) / CROWN_STEP), lo + 1, 255)
+		var cx: float = one[0]
+		var cz: float = one[1]
+		var i0 := maxi(floori((cx - reach - _roof_x0) / ROOF_CELL), 0)
+		var i1 := mini(floori((cx + reach - _roof_x0) / ROOF_CELL), _roof_nx - 1)
+		var j0 := maxi(floori((cz - reach - _roof_z0) / ROOF_CELL), 0)
+		var j1 := mini(floori((cz + reach - _roof_z0) / ROOF_CELL), _roof_nz - 1)
+		for j in range(j0, j1 + 1):
+			for k in range(i0, i1 + 1):
+				# the cell's nearest point to the crown's middle within the reach
+				var nx := clampf(cx, _roof_x0 + k * ROOF_CELL, _roof_x0 + (k + 1) * ROOF_CELL)
+				var nz := clampf(cz, _roof_z0 + j * ROOF_CELL, _roof_z0 + (j + 1) * ROOF_CELL)
+				if Vector2(nx - cx, nz - cz).length() > reach:
+					continue
+				var at := (j * _roof_nx + k) * 2
+				var was_lo := _crown[at]
+				_crown[at] = lo if was_lo == 0 else mini(was_lo, lo)
+				_crown[at + 1] = maxi(_crown[at + 1], hi)
+
+
+## Whether a tree crown fills the point (x, y, z) (the crown grid, `_mark_crowns`): its cell lies under
+## a crown whose band (base to top) holds y. follow_camera.gd `covered` asks it along the view ray.
+func crown_covers(x: float, y: float, z: float) -> bool:
+	var i := floori((x - _roof_x0) / ROOF_CELL)
+	var j := floori((z - _roof_z0) / ROOF_CELL)
+	if i < 0 or j < 0 or i >= _roof_nx or j >= _roof_nz or _crown.is_empty():
+		return false
+	var at := (j * _roof_nx + i) * 2
+	var lo := _crown[at]
+	return lo != 0 and y >= CROWN_Y0 + lo * CROWN_STEP and y <= CROWN_Y0 + _crown[at + 1] * CROWN_STEP
+
+
 func _build_trees() -> void:
 	var list: Array = data.get("trees", [])
 	var all_spots: Array[Transform3D] = []
@@ -13425,26 +13737,19 @@ func _build_trees() -> void:
 	var crowns: Array = data.get("trees3d_crown", [])
 	var real_trunks: Array[Transform3D] = []
 	for i in range(0, real.size() - 5, 6):
-		var x := float(real[i])
-		var z := float(real[i + 1])
-		if _tree_blocked(x, z):
+		var one := _real_crown(real, crowns, kinds, i)
+		if one.is_empty():
 			continue
-		var f := float(crowns[i / 6]) / 100.0 if i / 6 < crowns.size() else 1.0
-		var base := minf(float(real[i + 4]), float(real[i + 2]) - 1.5)
-		var top := base + (float(real[i + 2]) - base) * f
-		var radius := float(real[i + 3]) * f
-		var is_needle := int(real[i + 5]) == 1
-		var h := fposmod(sin(x * 12.9898 + z * 78.233) * 43758.5453, 1.0)
-		var ground := terrain_height(x, z) - 0.2
-		var kind := int(kinds[i / 6]) if i / 6 < kinds.size() else _tree_kind(x, z, top, radius, base, is_needle)
-		var set_one := _tree_set_at(x, z)
-		if not set_one.is_empty():
-			top = float(set_one[2])
-			radius = float(set_one[3])
-			base = 4.2  # the trunk shows over the bench, the crown spreads over the people on it
-			kind = int(set_one[4])
-			h = 0.0  # seed 0: the last of its kind to turn
-		is_needle = kind >= TreeKind.SPRUCE
+		var x: float = one[0]
+		var z: float = one[1]
+		var ground: float = one[2]
+		var base: float = one[3]
+		var top: float = one[4]
+		var radius: float = one[5]
+		var kind: int = one[6]
+		var h: float = one[7]
+		var set_one: Array = one[8]
+		var is_needle := kind >= TreeKind.SPRUCE
 		# Crown meshes in model space: broadleaf spans y 2.09-6.51 at radius 2.3, conifer 1.6-7.4 at 2.2.
 		var low := 1.6 if is_needle else 2.09
 		var sy := (top - base) / (5.8 if is_needle else 4.42)
@@ -14093,35 +14398,39 @@ func _place_mdm_candelabras(heads: Array[Transform3D], glows: Array[Color]) -> v
 func _mdm_candelabra_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stone := Color("#a59b88")
-	var iron := Color("#34483f")
+	# Warm Radków sandstone plinth & fluted shaft with darker granite lower steps and patinated
+	# verdigris-green iron crown + 8 tall cylindrical lanterns (ZTXz_h090/h135/h180, F's night photo).
+	var step_stone := Color("#9d9074")
+	var stone := Color("#c6b692")
+	var shaft := Color("#cfc09d")
+	var iron := Color("#2f5946")
 	var o := Vector3.ZERO
-	_fixture_course(st, o, -0.16, 0.18, CANDELABRA_PLINTH, CANDELABRA_PLINTH, 8, stone, true)
-	_fixture_course(st, o, 0.18, 0.38, 2.31, 2.31, 8, stone, true)
-	_fixture_course(st, o, 0.38, 0.64, 1.98, 1.98, 8, stone, true)
-	_fixture_course(st, o, 0.64, 1.16, 1.67, 1.49, 8, stone, true)
-	_fixture_course(st, o, 1.16, 3.2, 1.28, 0.96, 8, stone, true)
-	_fixture_course(st, o, 3.2, 3.63, 0.83, 0.70, 8, stone, true)
-	_fixture_course(st, o, 3.63, 14.55, 0.61, 0.42, 8, stone)
-	_fixture_course(st, o, 14.55, 15.05, 0.42, 0.61, 8, stone)
-	_fixture_course(st, o, 15.05, 15.33, 0.61, 0.33, 8, iron)
-	_fixture_course(st, o, 15.33, 18.9, 0.20, 0.025, 6, iron)
+	_fixture_course(st, o, -0.16, 0.20, CANDELABRA_PLINTH, CANDELABRA_PLINTH, 8, step_stone, true)
+	_fixture_course(st, o, 0.20, 0.42, 2.34, 2.34, 8, step_stone, true)
+	_fixture_course(st, o, 0.42, 0.68, 2.02, 1.98, 8, stone, true)
+	_fixture_course(st, o, 0.68, 1.24, 1.70, 1.50, 8, stone, true)
+	_fixture_course(st, o, 1.24, 3.25, 1.32, 0.98, 8, stone, true)
+	_fixture_course(st, o, 3.25, 3.68, 0.88, 0.72, 8, step_stone, true)
+	_fixture_course(st, o, 3.68, 14.55, 0.62, 0.43, 8, shaft)
+	_fixture_course(st, o, 14.55, 15.05, 0.43, 0.64, 8, stone)
+	_fixture_course(st, o, 15.05, 15.36, 0.64, 0.34, 8, iron)
+	_fixture_course(st, o, 15.36, 18.95, 0.22, 0.025, 6, iron)
 	for arm in CANDELABRA_ARMS:
 		var head := _mdm_lantern_centre(arm)
 		var radial := Vector3(head.x, 0.0, head.z).normalized()
 		var side := radial.cross(Vector3.UP)
 		var points := [radial * 0.31 + Vector3.UP * 15.1,
 			radial * 0.91 + Vector3.UP * 15.19, radial * 1.49 + Vector3.UP * 15.44,
-			head - Vector3.UP * 0.53]
+			head - Vector3.UP * 0.56]
 		for i in points.size() - 1:
 			var a: Vector3 = points[i]
 			var b: Vector3 = points[i + 1]
-			var up := side.cross(b - a).normalized() * 0.065
+			var up := side.cross(b - a).normalized() * 0.070
 			_quad(st, a - up, b - up, b + up, a + up, side, iron)
 			_quad(st, a - up, b - up, b + up, a + up, -side, iron)
-		_fixture_course(st, head, -0.50, -0.35, 0.10, 0.22, 6, iron)
-		_fixture_course(st, head, -0.35, 0.34, 0.22, 0.27, 6, LAMP_HEAD)
-		_fixture_course(st, head, 0.34, 0.58, 0.30, 0.045, 6, iron)
+		_fixture_course(st, head, -0.54, -0.38, 0.11, 0.24, 6, iron)
+		_fixture_course(st, head, -0.38, 0.40, 0.24, 0.29, 6, LAMP_HEAD)
+		_fixture_course(st, head, 0.40, 0.66, 0.32, 0.045, 6, iron)
 	return _mark_head(st.commit())
 
 
@@ -14426,10 +14735,11 @@ const ROYAL_STREETS := ["Krakowskie Przedmieście", "Nowy Świat", "Senatorska",
 		"Kozia", "Brzozowa"]
 const ROYAL_REACH := 8.0
 const OLD_TOWN := Vector3(-760.0, -1680.0, 190.0)
-## Plac Konstytucji: the Radków sandstone plinth and the cool-white iron crown.
+## Plac Konstytucji: the Radków sandstone plinth and the verdigris iron crown with green lanterns.
 const CANDELABRA_PLINTH := 2.64
 const CANDELABRA_ARMS := 8
-const CANDELABRA_GLOW := Color(0.67, 0.94, 0.92)
+## Teal-green, measured on F's night photo (2026-12-18, halo colour about #55ad93).
+const CANDELABRA_GLOW := Color("#55ad93")
 
 ## The landmarks loop (Old Town): the historic districts (x, z, radius), the Old Town and the
 ## New Town, where GUGiK models a whole block of tenements as one building (Rynek's sides are

@@ -258,6 +258,7 @@ func _go() -> void:
 	_opening_admission()
 	_displaced_offer()
 	_direct_offer_slot()
+	_story_miss_dedupe()
 	_real_hud()
 	_tour_data()
 	if FileAccess.file_exists(SCRATCH_BANK):
@@ -380,6 +381,9 @@ func _attempt_log() -> void:
 	var offer := a.handoff_offer("chairs")
 	a.show_card(["Test", "Test"], ["", ""], offer.buttons)
 	a.hand_off("chairs", true)
+	# F 2026-12-20: PLAY opens the next friend's call card first; its TAKE starts the run.
+	_expect(b.phase == Activity.Phase.OFFER, "handoff PLAY opens the next friend's call card")
+	hud.press(0)
 	var steps := _rows(stats, "handoff")
 	_expect(steps.size() == 3 and steps[0].action == "shown" and steps[1].action == "play" and steps[2].action == "started"
 			and steps[2].next_run == _rows(stats, "run_commit").back().run, "handoff links the old and new run")
@@ -387,6 +391,14 @@ func _attempt_log() -> void:
 	a.start()
 	_expect(_rows(stats, "run_commit").back().source == "world" and not _rows(stats, "run_commit").back().deliberate,
 			"the next world trigger cannot inherit a phone tap")
+	# F 2026-12-20: the handoff's third button, WSZYSTKIE ZADANIA, opens the quests list at the next chapter.
+	var listed: Array[String] = []
+	a.handoff_quests = func(id: String) -> void: listed.append(id)
+	var all_offer := a.handoff_offer("chairs")
+	a.show_card(["Test", "Test"], ["", ""], all_offer.buttons)
+	hud.press(Activity.HANDOFF_ALL)
+	_expect(all_offer.buttons.size() == 3 and "ALL QUESTS" in str(all_offer.buttons[2]) and listed == ["chairs"],
+			"ALL QUESTS on the handoff opens the quests list at the next chapter (%s, %s)" % [all_offer.buttons, listed])
 	a.drop(true)
 	stories.free()
 	b.free()
@@ -1908,21 +1920,54 @@ func _displaced_offer() -> void:
 	_expect(tajny.declines == 0 and hud.toasts.is_empty(), "slot: Kebabulo's displaced offer spends no decline and shows no toast")
 	_expect(not decisions.is_empty() and decisions.back() == "displaced" and not decisions.has("refused"),
 			"slot: the offer decision records displacement")
-	_expect(Tajny.calls_stopped(tajny.wallet.intro), "slot: Kebabulo stays quiet after his offer is displaced")
+	_expect(Tajny.calls_stopped(tajny.wallet.intro), "slot: Kebabulo's ordinary unseen call cannot repeat after displacement")
 	hud.press(1)
 	var stories := Stories.new()
 	stories.wallet = tajny.wallet
 	stories.bind_opening(tajny.call_now)
 	var row := stories.phone_story([], d.inbox())
-	_expect(row.action == "call" and row.text == StoryArc.hook(StoryArc.TAJNY_KEY, "sms") and not row.missed,
+	_expect(row.action == "callback" and row.text == StoryArc.hook(StoryArc.TAJNY_KEY, "sms") and not row.missed,
 			"slot: the displaced offer leaves Kebabulo's callable SMS in STORY")
-	_expect(stories.callback(StoryArc.TAJNY_KEY) and tajny.phase == Activity.Phase.OFFER and hud.card_is(tajny),
-			"slot: calling from STORY reopens Kebabulo's offer")
+	var ringing := stories.callback(StoryArc.TAJNY_KEY) and tajny.phase == Activity.Phase.RING and hud.card_is(tajny)
+	_expect(ringing, "slot: calling from STORY shows Kebabulo's ring card")
+	if ringing:
+		hud.press(0)
+	_expect(ringing and tajny.phase == Activity.Phase.OFFER, "slot: ANSWER opens Kebabulo's offer")
 	stories.free()
 	tajny.dialogue_node.free()
 	tajny.free()
 	other.free()
 	hud.free()
+
+
+## The live and restored versions of one miss share a badge without evicting an unrelated friend.
+func _story_miss_dedupe() -> void:
+	var w := Wallet.new()
+	w.persistent = false
+	w.keep_set(StoryArc.MISSED_KEY, {"id": "tajny", "at": 1000.0})
+	var d := Activities.new()
+	d.wallet = w
+	d.now = func() -> float: return 10.0
+	d.wall_now = func() -> float: return 1010.0
+	d.restore_story_miss()
+	var a := Activity.new()
+	var tajny := Tajny.new()
+	tajny.tag = "tajny klient"
+	tajny.dialogue_node = Dialogue.new()
+	root.add_child(tajny.dialogue_node)
+	for n in 4:
+		a.tag = "friend %d" % n
+		d._answered(a, "rang_out", 20.0 if n == 0 else 0.0)
+	d._answered(tajny, "rang_out")
+	var inbox := d.inbox()
+	var friends := inbox.filter(func(e: Dictionary) -> bool: return str(e.tag).begins_with("friend"))
+	var misses := inbox.filter(func(e: Dictionary) -> bool: return e.story == "tajny")
+	_expect(inbox.size() == 5 and friends.size() == 4 and misses.size() == 1 and misses[0].tag == tajny.tag,
+			"inbox: live Kebabulo miss replaces the restored badge before eviction")
+	tajny.dialogue_node.free()
+	tajny.free()
+	a.free()
+	w.free()
 
 
 ## Zuzia's direct offer clears the slot without recording a missed call for dispatch.

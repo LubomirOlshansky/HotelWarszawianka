@@ -111,9 +111,11 @@ class RescueMap extends Fakes.FlatMap:
 ## The HUD's message director (hud-messages.md): counts the rescue calls that rang through it.
 class RescueMessages extends RefCounted:
 	var calls := 0
+	var origin := -1  # the last call's Messages.CallOrigin
 
-	func call_rang(_card := true) -> void:  # messages.gd's (the pill passes false)
+	func call_rang(_card := true, o := 0) -> void:  # messages.gd's (the pill passes false)
 		calls += 1
+		origin = o
 
 
 ## The shared HUD with a record of everything the rescue line puts up and takes down, in order, each
@@ -145,13 +147,13 @@ class RescueHud extends Fakes.Hud:
 		super.hide_status()
 		record.append("status down | " + snap())
 
-	func toast(a: String, b := "", _priority := 2, objective_id := "") -> void:
+	func toast(a: String, b := "", _priority := 2, objective_id := "", _resume_reading := false) -> void:
 		super.toast(a, b, _priority, objective_id)
 		record.append("toast %s | %s | %s" % [a, b, snap()])
 
-	func show_call(who: String, about: String, a: Color, be := "", f := "", btn := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"])) -> void:
-		super.show_call(who, about, a, be, f, btn)
-		messages.call_rang()  # hud.gd's show_call tells the message director itself
+	func show_call(who: String, about: String, a: Color, be := "", f := "", btn := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"]), _origin := 0) -> void:
+		super.show_call(who, about, a, be, f, btn, _origin)
+		messages.call_rang(true, _origin)  # hud.gd's show_call tells the message director itself
 		record.append("call %s | %s | %s | %s" % [who, about, be, snap()])
 
 	## Presses by key (M, K, the pad's A, X): hud.gd's `press_card` goes the way a tap does, so the
@@ -757,11 +759,16 @@ func _ring_facts() -> void:
 	_expect(int(m.state) == Missions.State.RINGING, "C the call rings once the countdown passes zero and the gate is open: %d" % int(m.state))
 	# One offer slot (F 2026-12-10): the call rings in the call card like every call, never on the button.
 	_expect(hud.pill == "" and hud.card.begins_with("📞 DYSPOZYTOR 112") and hud.side
-			and hud.button_words == PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"]),
-			"C the call rings in the call card, ODBIERZ / ODRZUĆ, nothing on the button: %s | %s | %s" % [hud.pill, hud.card, str(hud.button_words)])
+			and hud.button_words == PackedStringArray(Missions.CALL_BUTTONS),
+			"C the call rings in the call card with the kit's ODBIERZ / NIE TERAZ, nothing on the button: %s | %s | %s" % [hud.pill, hud.card, str(hud.button_words)])
 	_expect(hud.body == "Wezwanie ratunkowe. Ktoś czeka na pomoc." and hud.body_en == "A rescue call. Someone is waiting for help.", "C the dispatcher's words: %s" % hud.body)
 	_expect(hud.toasts.size() == toasts, "C no toast pointing at a button: %s" % str(hud.toasts.slice(toasts)))
 	_expect(hud.messages.calls == 1, "C the HUD's message director was told of the one call: %d" % hud.messages.calls)
+	# Release gate 19 Dec (calls-soak): an unanswered dispatcher call counted as the player turning a
+	# friend down, so two of them grew the call gap to 600 s and no friend rang in 15 minutes. The
+	# dispatcher rings as its own line, which never changes the refusal streak (check_hud `_check_call_origin`).
+	_expect(hud.messages.origin == Missions.CallOrigin.LINE,
+			"C the dispatcher rings as the 112 line, not as a friend's automatic call: origin %d" % hud.messages.origin)
 	_expect(not m.ring_in(10.0), "C ring_in refused while ringing")
 	_expect(m.can_request(), "C a request may be made while ringing")
 	_ticks(m.card_life - 1.0)

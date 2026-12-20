@@ -2215,6 +2215,7 @@ func _start_race() -> void:
 		if d != null and r["glide"].is_empty() and not d.parked:
 			_race_off(r)
 	stage = Stage.RACE
+	race_committed.emit()
 	_line(RACE_LINES[_rng.randi() % RACE_LINES.size()], 3.5)
 	_beacon.recolour(PIN_COLOUR)
 	var race_at: Vector3 = m["at"]
@@ -2514,6 +2515,7 @@ func _stage() -> bool:
 			c.visible = false
 	_shows.clear()
 	stage = Stage.LINE
+	race_committed.emit()
 	hide_status()
 	clear_target()
 	_show_gate(true)

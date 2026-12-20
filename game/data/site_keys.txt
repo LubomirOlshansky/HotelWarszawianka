@@ -807,6 +807,7 @@ pasaz_muranow
 pasaz_saski
 pasta
 pauza_ochota
+pawilon_512
 pawilon_tanca
 pawilony
 pepeo_tower
@@ -1394,6 +1395,7 @@ tapczan
 tarasy
 tarasy_plaza
 targowa33a
+targowa74
 targowa_east
 targowa_west_81
 targowa_west_83

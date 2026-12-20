@@ -34,6 +34,7 @@ const STREET_SAMPLE_FLAGS := ["--game-clock", "--date=20261211", "--barriers=202
 		"--elka=0.025", "--soft", "--collide=mid"]
 
 var street_report := false
+var traffic_census := false
 var street_report_file := ""
 var street_route := ""
 var street_seed := -1
@@ -83,7 +84,7 @@ var people := -1
 ## --season=summer|autumn (videos, F 2026-11-20 "trees can be green like summer not yellow"): the
 ## trees' shader global `tree_season` until the season module (trees plan S1) sets it from the date.
 ## --season=winter: the Settings season Zima for this run, unsaved (weather.gd set_season: snow on
-## the city and the road, bare trees, light snowfall).
+## the city and the road, bare trees, flakes in showers).
 var season := ""
 ## --train=X,Z,K: that train of kind K (trains.gd KINDS: 0 Koleje Mazowe, 1 SKiM, 2 the
 ## long-distance one).
@@ -228,6 +229,8 @@ var ladder_flag := -1
 var trzy_mosty_flag := false
 var trzy_mosty_bridge := 0
 var first10_flag := false
+## --opening-drive plays the production first delivery and checks the call while driving.
+var opening_drive := false
 var end_card_flag := false
 var first_race_flag := false
 ## First hour step 6: --hint=ID puts that hint up at once (hints.gd IDS: a shot of the spotlight),
@@ -311,6 +314,9 @@ var meet_at := ""
 var meet_log := false
 var _meet_auto := false
 var rave_flag := ""
+## F 2026-12-18: --secret-rave un-parks the secret rave (rave.gd `secret_parked`); its own test
+## flags (--rave-call, --rave-spot=, --rave=on|day) do too, so their runs still find it.
+var secret_rave := false
 var rave_spot := ""
 var rave_log := false
 var _rave_auto := false
@@ -336,6 +342,19 @@ var shisha_flag := ""
 var padel_flag := -1.0
 var padel_log := false
 var padel_hall := false
+var padel_3d := false
+## --padel-hand: --padel-match waits for real input instead of playing itself; --padel-seed=N deals it.
+var padel_hand := false
+var padel_seed := 3
+## --padel-bench=S: time S seconds of 3D padel play, print one line and quit (padel_door.gd bench).
+var padel_bench := 0.0
+## --padel-reel: with --padel-match --padel-3d the 3D match plays itself with no menus, lesson, intro or HUD (a clean frame for a Reel).
+var padel_reel := false
+## --padel-cycles=N: N visits to the 3D court, one after the other: the first backed out of while the court
+## loads, the second the frame the court opens, the rest played 4 s and left; one `padel cycle:` line a
+## visit (time to the court, worst frame, nodes, objects, memory) and the game quits (padel_door.gd).
+## Goes in as --padel-match=20 --padel-3d.
+var padel_cycles := 0
 var shisha_log := false
 var _shisha_auto := false
 var old_tram_flag := ""
@@ -618,13 +637,14 @@ static func _is_wednesday(ymd: int) -> bool:
 ## The test flags whose runs call the test harness (TD-4 a2, dev_harness.gd), by the value each sets:
 ## --bench, --probe, --cam-log, --cam-test=, --lineup, --teleport-test, --quest-quit=, --contacts=,
 ## --tram-watch=, --drive-into-water=, --clicks=, --drag=, --stops=, --spots=, --stream-pass=,
-## --stream-soak=, --shots=, --ram-test, --egg=, --push-parked= and --smash-fence=. main.gd loads the harness once both parsers
+## --stream-soak=, --shots=, --ram-test, --egg=, --push-parked=, --smash-fence= and --opening-drive.
+## main.gd loads the harness once both parsers
 ## have run (`parse()`, then `parse_stream()`), only when one of them is on. --nosave, --notitle,
 ## --clock=, --autopilot and every other flag set none of them, so those runs play with no harness,
 ## as a release build always does (its list is empty, release.gd). `check_dev_flags` checks this
 ## list against every harness call's tests in main.gd.
 func wants_harness() -> bool:
-	return street_report or bench or probe or cam_log or lineup or teleport_test or quest_quit_flag >= 0.0 \
+	return opening_drive or street_report or traffic_census or bench or probe or cam_log or lineup or teleport_test or quest_quit_flag >= 0.0 \
 			or contacts_to != "" or tram_watch >= 0 or _water_test_at != Vector2.INF \
 			or not clicks.is_empty() or not drags.is_empty() or not stops.is_empty() or not _spots.is_empty() \
 			or _pass_kind != "" or m._soak_minutes > 0.0 or not m.shots.is_empty() or m.cam_test != "" \
@@ -641,7 +661,9 @@ func parse_with(args: PackedStringArray) -> void:
 		expanded.append("--street-report")
 	expanded.append_array(args)
 	for arg in expanded:
-		if arg == "--street-report" or arg.begins_with("--street-report="):
+		if arg == "--traffic-census":
+			traffic_census = true
+		elif arg == "--street-report" or arg.begins_with("--street-report="):
 			street_report = true
 			if arg.begins_with("--street-report="):
 				street_report_file = arg.trim_prefix("--street-report=")
@@ -1122,12 +1144,17 @@ func parse_with(args: PackedStringArray) -> void:
 			bus_log = true
 		elif arg.begins_with("--crash="):
 			crash_flag = arg.trim_prefix("--crash=")
+		elif arg == "--secret-rave":
+			secret_rave = true
 		elif arg in ["--rave-call", "--rave-smola", "--rave-club", "--rave-patio"]:
 			rave_flag = arg.trim_prefix("--rave-")
+			secret_rave = secret_rave or rave_flag == "call"
 		elif arg.begins_with("--rave-spot="):
 			rave_spot = arg.trim_prefix("--rave-spot=")
+			secret_rave = true
 		elif arg.begins_with("--rave="):
 			rave_flag = arg.trim_prefix("--rave=")
+			secret_rave = secret_rave or rave_flag in ["on", "day"]
 		elif arg == "--crawl-call":
 			crawl_flag = "call"
 		elif arg.begins_with("--crawl-route="):
@@ -1180,8 +1207,22 @@ func parse_with(args: PackedStringArray) -> void:
 			padel_flag = float(arg.trim_prefix("--padel-match="))
 		elif arg == "--padel-hall":
 			padel_hall = true
+		elif arg == "--padel-reel":
+			padel_reel = true
+		elif arg == "--padel-3d":
+			padel_3d = true
+		elif arg == "--padel-hand":
+			padel_hand = true
+		elif arg.begins_with("--padel-seed="):
+			padel_seed = int(arg.trim_prefix("--padel-seed="))
+		elif arg.begins_with("--padel-bench="):
+			padel_bench = float(arg.trim_prefix("--padel-bench="))
 		elif arg == "--padel-log":
 			padel_log = true
+		elif arg.begins_with("--padel-cycles="):
+			padel_cycles = int(arg.trim_prefix("--padel-cycles="))
+			padel_3d = true
+			padel_flag = 20.0
 		elif arg == "--meet-call":
 			meet_flag = "call"
 		elif arg.begins_with("--meet-at="):
@@ -1377,6 +1418,8 @@ func parse_with(args: PackedStringArray) -> void:
 			syrenka_flag = arg.trim_prefix("--syrenka=")
 		elif arg == "--first10":
 			first10_flag = true  # loop 3h slice 4
+		elif arg == "--opening-drive":
+			opening_drive = true
 		elif arg == "--end-card":
 			end_card_flag = true
 		elif arg == "--first-race":
@@ -1499,6 +1542,10 @@ func parse_with(args: PackedStringArray) -> void:
 	_egg_moment()
 	if force_title:
 		show_title = true
+	if opening_drive:
+		show_title = false
+		autopilot = false
+		no_save = true
 	# Camera loop: the cinematic moments in a normal launch only (never with screenshots or a bench).
 	var normal: bool = show_title and m.shots.is_empty() and not bench and not probe and not bench_button and not demo
 	game_clock = (game_clock or normal) and start_time != TimeOfDay.LIVE
@@ -1513,7 +1560,7 @@ func parse_with(args: PackedStringArray) -> void:
 	cinematic_flyin = normal or _flag_cinematic in ["all", "flyin", "opening", "event"]
 	cinematic_look = normal or _flag_cinematic in ["all", "look"]
 	# Loop G1: the governor runs in a normal launch; test runs hold it so they repeat.
-	var test_run: bool = DisplayServer.get_name() == "headless" or not m.shots.is_empty() or bench or probe or autopilot \
+	var test_run: bool = DisplayServer.get_name() == "headless" or not m.shots.is_empty() or bench or probe or autopilot or opening_drive \
 			or street_route != "" or demo or m.cam_test != "" or _water_test_at != Vector2.INF or m.ram_test > 0 or tram_watch >= 0 or is_powisle_reel()
 	_governor_on = _flag_governor == 1 if _flag_governor >= 0 else not test_run
 	# The crash scenes' timer: a normal launch only (a test run with --crash=on or =now too).

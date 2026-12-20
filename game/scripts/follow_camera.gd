@@ -6,8 +6,8 @@ extends RefCounted
 ##
 ## - Turning: the camera turns towards the vehicle's heading at a rate set by the error (a gain
 ##   per second), the rate itself easing in and out (critically damped: no overshoot), never
-##   faster than MAX_TURN (Nesky's comfort limit, docs/DEMO.md 1.1). Classic turns with the car;
-##   Point and the helicopter hold still while the finger (or a key) is down and HOLD_DELAY after
+##   faster than its turn cap. Classic and the helicopter turn with the vehicle's heading.
+##   Point's wait path holds still while the finger (or a key) is down and HOLD_DELAY after
 ##   it lifts, then come round, easing in over RETURN_EASE: a held direction must not turn with the
 ##   view (loop 2a's steering fix, tools/check_steering.gd). A standing car's camera holds still
 ##   (the hovering helicopter's comes round); heading wiggles under YAW_DEAD don't turn it.
@@ -45,20 +45,16 @@ const START_VIEW := 40.0
 ## × 1.79, so a 40 m start would have flown a 71 m view and shown even less city from the air. Now
 ## it starts at HELI_START (65 m × 1.79: what a new player flew before build 20) and the zoom
 ## buttons and pinch step HELI_VIEWS while flying (`heli_step`, kept for the session, not saved).
+## F 2026-12-20 playtest ("it zoomed me super far out, the helicopter is tiny, why can't I zoom"):
+## the start is the closest step (90 m, was 116) and the − / + buttons stay up in flight (hud.gd).
 const HELI_VIEWS: Array[float] = [90.0, 116.0, 150.0]
-const HELI_START := 116.0
+const HELI_START := 90.0
 ## The helicopter's view widens by this share at its top speed (was 0.2), and its look-ahead may lead
 ## by HELI_LEAD of the view (the car's LEAD_MAX 0.2): flying straight showed the helicopter and its
 ## shadow and little of where it went (F 2026-12-08, B20-22: "flying ahead you see nothing").
-const HELI_SPEED_ZOOM := 0.3
+## F 2026-12-20: 0.2 (was 0.3), with the smaller widening by height (main.gd `heli_widen`).
+const HELI_SPEED_ZOOM := 0.2
 const HELI_LEAD := 0.3
-## The helicopter's stick, held into the top of the screen within AHEAD_CONE degrees of straight up,
-## is flying ahead: the camera comes round behind it as it turns (`heli_yaw`). B20-14 (F: "flying
-## forward it does not turn, only when going up or down"): the camera held still under any held
-## stick (ADR-0026), so a turn ahead never showed as a turn until the thumb lifted for ▲ ▼.
-const AHEAD_CONE := 60.0
-## The turn rate per degree of error (1/s) while flying ahead, gentler than a release's.
-const AHEAD_GAIN := 0.8
 ## The camera's angle over the ground in degrees (main.gd camera_pitch is minus this), Settings →
 ## Obraz "Kąt kamery" (F, 2026-11-07). 30 is the game's look and the default; steeper ones show
 ## less of the street ahead (ground depth = view height / sin angle) and more of the roofs.
@@ -108,6 +104,14 @@ const PEEK_MAX := 12.0
 const PEEK_SPEED := 3.0
 ## How fast the peek point follows the travel, 1/s (a skid's wobble doesn't swing the window).
 const PEEK_EASE := 3.0
+## Tree crowns (F 2026-12-19, a build 20 tester: "driving through the Powiśle park the big crowns hide
+## the car; make them see-through like the buildings"). The same walk asks the map's crown grid
+## (map_builder.gd `crown_covers`) for the vehicle's three points, from CROWN_NEAR m along the ray (a
+## crown right over the car hides it; GATE_NEAR's 6 m is for walls beside it) up to CROWN_CEIL m (the
+## grid's top). A crown opens only the crowns' own hole (`crown_shown`), never the buildings' ghost: a
+## roof the car is plainly seen past stays whole under a park's trees (F's complaint of 3 Dec).
+const CROWN_NEAR := 1.5
+const CROWN_CEIL := 88.0
 ## A pinch takes a step each time the fingers' span changes by this ratio.
 const PINCH_STEP := 1.2
 ## The view widens by this share at top speed.
@@ -168,22 +172,21 @@ const FAST_FROM := 110.0
 const FAST_TO := 180.0
 const TOP_FOLLOW_PITCH := 72.0
 const AERIAL_VIEW := 260.0
-## The fastest the camera ever turns, degrees a second.
+## Turn caps in degrees per second. The flight camera can catch up to an 80°/s heading turn.
 const MAX_TURN := 64.0
+const HELI_MAX_TURN := 100.0
 ## Classic: the turn rate per degree of error (1/s), at FULL_SPEED and over (loop 2a's 2.2).
 const TURN_GAIN := 2.2
-## Point and the helicopter, after a release: the turn rate per degree of error (1/s).
+## Point: the turn rate per degree of error (1/s).
 const RETURN_GAIN := 1.1
-## Point and the helicopter: hold still this long after the finger lifts, then ease in over
+## When waiting, hold still this long after the finger lifts, then ease in over
 ## RETURN_EASE.
 const HOLD_DELAY := 0.6
 const RETURN_EASE := 0.8
 ## The speed (m/s) from which the camera turns in full: Classic at 8 m/s, Point down to a crawl
-## (3 m/s: off the gas the car soon slows down). The helicopter turns in full even hovering (it
-## stops within a second of a release, and hovers facing the way it flew): FULL_SPEED_HELI 0.
+## (3 m/s: off the gas the car soon slows down).
 const FULL_SPEED := 8.0
 const FULL_SPEED_POINT := 3.0
-const FULL_SPEED_HELI := 0.0
 ## Heading wiggles under this (degrees) don't turn the camera.
 const YAW_DEAD := 1.0
 ## The look-ahead: LEAD_TIME s of the speed, LEAD_TIME_FAST s more at top speed, at most LEAD_MAX
@@ -296,20 +299,34 @@ func widest(view: float, top_down: bool) -> float:
 
 
 ## Godot fits the whole orthographic box to the directional shadow map.
-## Hold its diagonal at the widest, shallowest driving view. The current
-## camera still gets enough depth for the ground, even outside that range.
+## Quantize its diagonal, keeping a spare slice before shrinking so a view near a boundary
+## can grow and shrink without changing the shadow grid. The far plane compensates for changes
+## in view height and still reaches the ground.
+const SHADOW_SPAN_STEP := 8.0
+var _shadow_span := 0.0
+
+
 func shadow_depth(height: float, widest_height: float, aspect: float, pitch: float,
 		distance: float, base_distance: float, clearance: float, driving: bool) -> float:
 	var slope := 1.0 / tan(deg_to_rad(maxf(absf(pitch), 5.0)))
 	var envelope := 1.0 / tan(deg_to_rad(RISE_LOW)) if driving and mode == VIEW_RISING else slope
 	var reach := maxf(base_distance, widest_height * 1.6) + 0.5 * widest_height * envelope + clearance
 	var need := distance + 0.5 * height * slope + clearance
-	var spare := (widest_height * widest_height - height * height) * (aspect * aspect + 1.0)
-	return sqrt(maxf(reach * reach + spare, need * need))
+	var cross_section := aspect * aspect + 1.0
+	var height_sq := height * height * cross_section
+	var span_sq := maxf(reach * reach + widest_height * widest_height * cross_section, need * need + height_sq)
+	if driving:
+		var span := sqrt(span_sq)
+		if span > _shadow_span or span <= _shadow_span - 2.0 * SHADOW_SPAN_STEP:
+			_shadow_span = ceilf(span / SHADOW_SPAN_STEP) * SHADOW_SPAN_STEP
+		span_sq = _shadow_span * _shadow_span
+	else:
+		_shadow_span = 0.0
+	return sqrt(maxf(span_sq - height_sq, need * need))
 
 
 ## The follow camera's next yaw (degrees, main.gd's cam_yaw) for a vehicle with `heading`
-## (degrees, its rotation.y) going `speed` m/s. `waits` (Point, the helicopter): it holds still
+## (degrees, its rotation.y) going `speed` m/s. With `waits` it holds still
 ## while `held` and HOLD_DELAY after `since_release`, then comes round; otherwise (Classic) it turns
 ## with the vehicle, at `gain` (Classic's TURN_GAIN; Point's RETURN_GAIN since the follow-camera
 ## loop). `full`: the speed from which it turns in full (0: at any speed).
@@ -325,24 +342,9 @@ func follow_yaw(yaw: float, heading: float, speed: float, waits: bool, held: boo
 	return turn_towards(yaw, heading, gain, share, dt)
 
 
-## The helicopter's camera turn (F, 2026-12-07, "hard to go with the heli"; ADR-0026): it waits
-## while the stick is held and HOLD_DELAY s after, then eases round to the heading. The stick points
-## in screen space and a held direction keeps the world way it meant when it was set (main.gd
-## `_read_heli_input`); a camera that turned under a held stick put that way somewhere else on the
-## screen than the thumb, and the next small correction (REAIM°) re-read the turned screen and sent
-## the helicopter round in a spiral after its own camera.
-## Build 20 (B20-14): held `ahead` (`aims_ahead`), it comes round at AHEAD_GAIN. No spiral: a held
-## way keeps its world direction (main.gd `_read_heli_input`), so the turn ends when the camera is
-## behind the helicopter; only a sideways or backwards hold, where it would, keeps it still.
-func heli_yaw(yaw: float, heading: float, held: bool, since_release: float, dt: float, ahead := false) -> float:
-	if held and ahead:
-		return turn_towards(yaw, heading, AHEAD_GAIN, 1.0, dt)
-	return follow_yaw(yaw, heading, 0.0, true, held, since_release, FULL_SPEED_HELI, dt, RETURN_GAIN)
-
-
-## Whether a stick's `aim` (screen: y down) points ahead, within AHEAD_CONE of the screen's top.
-static func aims_ahead(aim: Vector2) -> bool:
-	return aim != Vector2.ZERO and absf(rad_to_deg(aim.angle_to(Vector2.UP))) <= AHEAD_CONE
+## Follow the helicopter even at a hover. Its yaw rate (degrees/s) keeps the camera with a long turn.
+func follow_heli(yaw: float, heading: float, yaw_rate: float, dt: float) -> float:
+	return turn_towards(yaw, heading, TURN_GAIN, 1.0, dt, yaw_rate, HELI_MAX_TURN)
 
 
 ## The helicopter's zoom `steps` HELI_VIEWS steps wider (+) or closer (-) from `size`.
@@ -354,13 +356,13 @@ static func heli_step(size: float, steps: int) -> float:
 	return HELI_VIEWS[clampi(k + steps, 0, HELI_VIEWS.size() - 1)]
 
 
-## One step of the turn towards `heading`: the rate `gain` × error (less YAW_DEAD), times `share`
-## (0..1), at most MAX_TURN; the turn rate eases towards it over 1 / (4 gain) s, which makes the
-## whole turn critically damped (no overshoot; with share < 1, slower and still none).
-func turn_towards(yaw: float, heading: float, gain: float, share: float, dt: float) -> float:
+## Ease towards the heading's turn rate plus the yaw correction (`gain` × error beyond YAW_DEAD).
+## `share` scales the capped rate, which eases in over 1 / (4 gain) s.
+func turn_towards(yaw: float, heading: float, gain: float, share: float, dt: float,
+		heading_rate := 0.0, max_turn := MAX_TURN) -> float:
 	var err := wrapf(heading - yaw, -180.0, 180.0)
 	err = signf(err) * maxf(absf(err) - YAW_DEAD, 0.0)
-	var want := clampf(gain * err, -MAX_TURN, MAX_TURN) * share
+	var want := clampf(heading_rate + gain * err, -max_turn, max_turn) * share
 	turn += (want - turn) * (1.0 - exp(-4.0 * gain * dt))
 	return yaw + turn * dt
 
@@ -552,6 +554,23 @@ static func covered(roofs: Object, points: Array[Vector3], back: Vector3) -> boo
 	return false
 
 
+## Whether a tree crown stands between the camera and any of `points` (`back`: towards the camera):
+## the walk of `covered` on the map's crown grid (map_builder.gd `crown_covers`), from CROWN_NEAR m.
+## A map without the grid (the checks' fakes before 19 Dec) has no crowns.
+static func crowned(roofs: Object, points: Array[Vector3], back: Vector3) -> bool:
+	if back.y <= 0.01 or not roofs.has_method(&"crown_covers"):
+		return false
+	for p in points:
+		var t := CROWN_NEAR
+		var q := p + back * t
+		while q.y < CROWN_CEIL:
+			if roofs.crown_covers(q.x, q.y, q.z):
+				return true
+			t += GATE_STEP
+			q = p + back * t
+	return false
+
+
 ## The see-through gate's next opening (0 shut .. 1 open) and the time since the vehicle was last
 ## covered, from this frame's answer (`covered`) and `dt`: [open, since].
 static func gate_step(open: float, since: float, is_covered: bool, dt: float) -> Array:
@@ -571,6 +590,11 @@ var gate_clock := 0.0
 var gate_covered := false
 var gate_hits: Array[bool] = [false, false, false, false]
 var gate_next := 0
+## The crowns' share of the gate (`crowned`, F 2026-12-19): eased like the roofs', from the vehicle's
+## three points (the peek's street ahead under trees isn't hidden by more than leaves).
+var crown_open := 0.0
+var crown_since := GATE_HOLD + 1.0
+var crown_hits: Array[bool] = [false, false, false]
 ## The forward peek's offset from the vehicle (map metres, on the ground), eased (`peek_step`).
 var peek_off := Vector3.ZERO
 
@@ -601,6 +625,7 @@ func peek_point(pos: Vector3, vel: Vector3, flying: bool, dt: float) -> Vector3:
 func ghost_gate(roofs: Object, basis: Basis, pos: Vector3, flying: bool, always: bool, dt: float, deck := false, peek := Vector3.INF) -> float:
 	if always:
 		gate_open = 1.0
+		crown_open = 1.0
 		return 1.0
 	gate_clock -= dt
 	if gate_clock <= 0.0:
@@ -614,12 +639,23 @@ func ghost_gate(roofs: Object, basis: Basis, pos: Vector3, flying: bool, always:
 			var low := pos + Vector3(0.0, 3.0 if flying else 0.6, 0.0)
 			var point: Vector3 = [pos + Vector3(0.0, 3.5 if flying else 1.0, 0.0), low + right, low - right][gate_next]
 			gate_hits[gate_next] = covered(roofs, [point] as Array[Vector3], basis.z)
+			crown_hits[gate_next] = crowned(roofs, [point] as Array[Vector3], basis.z)
 		gate_next = (gate_next + 1) % gate_hits.size()
 		gate_covered = gate_hits.has(true)
 	var step := gate_step(gate_open, gate_since, gate_covered or deck, dt)
 	gate_open = step[0]
 	gate_since = step[1]
+	var leaves := gate_step(crown_open, crown_since, crown_hits.has(true), dt)
+	crown_open = leaves[0]
+	crown_since = leaves[1]
 	return gate_shown()
+
+
+## The tree crowns' see-through hole for this frame (0 shut .. 1 open): open where a crown hides the
+## vehicle (`crowned`) or wherever the buildings' window is (a car behind a block and its trees).
+## main.gd gives it to the leaves (map_builder.gd `fade_materials`) after `ghost_gate`.
+func crown_shown() -> float:
+	return maxf(gate_shown(), smoothstep(0.0, 1.0, crown_open))
 
 
 ## The see-through gate's opening, eased (0 shut .. 1 open).

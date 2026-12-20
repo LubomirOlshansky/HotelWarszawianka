@@ -70,7 +70,7 @@ func _run() -> void:
 	_check_call()
 	_check_forecourt_during_opening()
 	_check_missed_call()
-	_check_discovery()
+	await _check_discovery()
 	_check_card_language()
 	_check_buying()
 	for seed_value in 10:
@@ -422,8 +422,14 @@ func _check_missed_call() -> void:
 
 ## The workshop is discovered while the tree is paused. Opening MOJE AUTO does not discover it.
 func _check_discovery() -> void:
+	# A call only rings out once its card is really laid out (hidden rings retry), so the HUD gets a
+	# sized viewport (the phone's, like check_call_cards).
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1266, 585)
+	vp.disable_3d = true
+	root.add_child(vp)
 	var hud: CanvasLayer = load("res://scripts/hud.gd").new()
-	root.add_child(hud)
+	vp.add_child(hud)
 	var w := _wallet(300)
 	var g := Garage.new()
 	g.at = Vector3.ZERO
@@ -445,6 +451,8 @@ func _check_discovery() -> void:
 	m.add_child(m._beacon)
 	director.add(m)
 	m.ring()
+	for i in 3:
+		await process_frame
 	m._process(m.card_life + 0.1)
 	_expect("discovery: missed call before visiting", director.inbox().size(), 1)
 	# PT-91: the First Steps reward lands on `opened`, after the card drew; the header follows it.
@@ -460,7 +468,7 @@ func _check_discovery() -> void:
 	m.free()
 	g.free()
 	w.free()
-	hud.free()
+	vp.queue_free()
 
 
 func _check_buying() -> void:

@@ -28,6 +28,8 @@ Name: `YYYY-MM-DD-short-name.md` (today's date, lower case, hyphens), for exampl
 - **Roadmap** (optional): the v1.0 checklist line this change ticks or adds.
 - **Decisions** (optional): `- ADR-NNNN` for the global-architecture record it wrote, changed or
   applies (docs/architecture/decisions/README.md). The fold keeps these lines in the archive only.
+- **Evidence** (optional, last): Markdown such as a measurement table or a reproduction command.
+  This section stays in the PR and its Git history, outside the weekly fold and the progress page.
 
 `python3 -I tools/changelog.py --check` checks the format (CI runs it on every pull request).
 

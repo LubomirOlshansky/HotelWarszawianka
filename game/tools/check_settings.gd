@@ -293,12 +293,14 @@ func _initialize() -> void:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	ok = _check_tint() and ok
+	ok = _check_emergency_lenses() and ok
 	ok = _check_beacons() and ok
 	await process_frame
 	ok = _restore_defaults() and ok
 	ok = await _check_retap() and ok
 	ok = await _check_confirms() and ok
 	ok = await _check_howto() and ok
+	ok = _check_padel_3d() and ok
 	print("settings: %s" % ("OK" if ok else "PROBLEM"))
 	quit(0 if ok else 1)
 
@@ -329,6 +331,35 @@ func _check_tint() -> bool:
 	A.color_safe = was
 	print("colour-safe tint: %s (%d greens -> blue, %d reds -> vermilion, %d others kept)" % ["OK" if good else "WRONG",
 			greens.size(), reds.size(), others.size()])
+	return good
+
+
+## Calm and colour-safe reach the emergency roof lenses (LC-L01, 20 Dec): actor.gdshader draws them
+## and reads only the shader global `access_lights`, so Access.apply must hand both settings over
+## (Calm: steady lenses like police.gd's halos; colour-safe: the red lens white), and the shader must
+## gate its flash on that global. Before the fix the halos went steady while the bar kept flashing.
+func _check_emergency_lenses() -> bool:
+	var A := preload("res://scripts/access.gd")
+	var was := [A.calm, A.color_safe]
+	var good := true
+	var on := Settings.new()
+	on.calm = true
+	on.color_safe = true
+	A.apply(on)
+	var on_got: Vector2 = A.lights_pushed
+	good = good and on_got == Vector2(1, 1)
+	var off := Settings.new()
+	A.apply(off)
+	var got: Vector2 = A.lights_pushed
+	good = good and got == Vector2(0, 0)
+	var src := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
+	var gated := src.contains("global uniform vec2 access_lights") and src.contains("access_lights.x > 0.5") \
+			and src.contains("access_lights.y > 0.5")
+	good = good and gated
+	A.calm = was[0]
+	A.color_safe = was[1]
+	A.push_lights()
+	print("emergency lenses follow Calm/colour-safe: %s (global on %s then off %s, shader gated %s)" % ["OK" if good else "WRONG", on_got, got, gated])
 	return good
 
 
@@ -641,3 +672,39 @@ class DefaultsGame extends Main:
 
 	func _apply_extras() -> void:
 		pass
+
+
+## 3D padel for Saturday's testers (release, 2026-12-18): a missing file is Auto; the old on/off key's
+## on still means on and its off (the old default) loads as Auto; Auto, off and on round-trip; Auto
+## offers the 3D court from High graphics up and keeps the pixel match alone on Low and Medium.
+func _check_padel_3d() -> bool:
+	const Door := preload("res://scripts/padel_door.gd")
+	var good := true
+	var fresh := Settings.new()
+	fresh.path = "user://settings_check_missing.cfg"
+	fresh.load_file()
+	if fresh.padel_3d != Settings.AUTO:
+		print("  padel 3D: a missing file gives %d, not Auto" % fresh.padel_3d)
+		good = false
+	for c: Array in [[{"padel_3d": true}, 1], [{"padel_3d": false}, Settings.AUTO], [{"padel_3d_mode": 0}, 0],
+			[{"padel_3d_mode": 1}, 1], [{"padel_3d_mode": Settings.AUTO}, Settings.AUTO], [{"padel_3d_mode": 7}, 1]]:
+		var cfg := ConfigFile.new()
+		for k: String in (c[0] as Dictionary):
+			cfg.set_value("debug", k, c[0][k])
+		cfg.save(SCRATCH_OLD)
+		var s := Settings.new()
+		s.path = SCRATCH_OLD
+		s.load_file()
+		if s.padel_3d != int(c[1]):
+			print("  padel 3D: %s loads as %d, wanted %d" % [c[0], s.padel_3d, c[1]])
+			good = false
+	if FileAccess.file_exists(SCRATCH_OLD):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_OLD))
+	for q in range(Tiers.NAMES.size()):
+		if Door.offers_3d(Settings.AUTO, q) != (q >= Door.AUTO_3D_FROM) or Door.offers_3d(0, q) or not Door.offers_3d(1, q):
+			print("  padel 3D: graphics level %s offers the wrong courts" % Tiers.NAMES[q])
+			good = false
+	if SettingsPanel.AUTO_OFF_ON.size() != 3:
+		print("  padel 3D: the switch is not Auto, Off, On")
+		good = false
+	return good
