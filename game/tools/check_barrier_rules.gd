@@ -83,7 +83,7 @@ func _builder_cases() -> void:
 			problems.append("%s no-soft build must omit sweep metadata" % look)
 	CityBarriers.fence_v2 = false
 	CityBarriers.soft_off = false
-	Solidity.set_barrier_look(&"")
+	Solidity._look_override = &""  # back to the palette default (set_barrier_look refuses "")
 
 
 func _build(line: Dictionary, trial: bool, hard := false, protected := false) -> Dictionary:
