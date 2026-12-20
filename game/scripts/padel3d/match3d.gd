@@ -1075,7 +1075,15 @@ func _show_play() -> void:
 		hint = "%s · %s" % [_menus.words("t_" + str(_drill.ring()[1])), _menus.words("t_aim")]
 	elif mine and _hints_left > 0 and sim.players[0].releases.is_empty():
 		hint = _word("hit_hint", "") if _hud.touch_ui else _word("hit_key", "")
+	# F 2026-12-20 playtest: "Tap Serve or swipe" stood under the lesson's card; the card says the step.
+	if lesson_card_up():
+		hint = ""
 	_hud.set_hint(hint)
+
+
+## The first-time lesson's card is up (it teaches each control itself: no other hint under it).
+func lesson_card_up() -> bool:
+	return _lesson != null and not _lesson.finished
 
 
 ## Ticks until the ball lands on our side, or -1: before it, the coming contact is a volley.

@@ -1039,7 +1039,7 @@ func _padel_first() -> void:
 	car[2] = false
 	result.call()
 	_expect("only the closing result may be ignored", not s.start("tajny") and not s.play("tajny") and t.idle())
-	_expect("padel before the opening offers PLAY 1/7", hud.buttons == 2 and "PLAY 1/7" in hud.button_words[0])
+	_expect("padel before the opening offers PLAY 1/7", hud.buttons == 3 and "PLAY 1/7" in hud.button_words[0] and "ALL QUESTS" in hud.button_words[2])
 	hud.press(0)
 	car[2] = true
 	await process_frame
@@ -1051,7 +1051,15 @@ func _padel_first() -> void:
 	hud.press(0)
 	hud.press(0)
 	await process_frame
-	_expect("PLAY starts Tajny once without a second card or advance",
+	# F 2026-12-20 playtest: PLAY no longer drops straight into the chapter; the friend's call card comes
+	# first (one card, the chapter's words), and its TAKE starts the run once.
+	_expect("PLAY opens the friend's call card once, nothing started yet",
+			t.phase == Activity.Phase.OFFER and t.visits == 0 and hud.shown == shown + 1)
+	hud.press(0)
+	hud.press(0)
+	await process_frame
+	shown = hud.shown
+	_expect("the call's TAKE starts Tajny once without a second card or advance",
 			t.visits == 1 and t.busy() and w.zl == before + Opening.ADVANCE and hud.shown == shown and not s.play("tajny"))
 	t.drop(false)
 	t.resume_due = true

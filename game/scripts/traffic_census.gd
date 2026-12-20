@@ -1,0 +1,145 @@
+extends RefCounted
+## T0, owned by the debug harness. Sample occupancy at 2 Hz and count discrete events at source.
+
+const Traffic := preload("res://scripts/traffic.gd")
+const LaneGraph := preload("res://scripts/lane_graph.gd")
+const Pedestrians := preload("res://scripts/pedestrians.gd")
+const Trams := preload("res://scripts/trams.gd")
+const SAMPLE_SECONDS := 0.5
+const WINDOW_SECONDS := 60.0
+const EPS := 0.00001
+
+signal window_ready(row: Dictionary)
+
+var _traffic: Traffic
+var _walkers: Pedestrians
+var _trams: Trams
+var _elapsed := 0.0
+var _window := 1
+var _samples := 0
+var _speed := PackedFloat32Array()
+var _seen: Dictionary[int, bool] = {}
+var _stopped: Dictionary[int, bool] = {}
+var _held_trams: Dictionary[Trams.Tram, bool] = {}
+var _lane_changes := 0
+var _siren_lane_changes := 0
+var _box_changes := 0
+var _horns := 0
+var _walkers_on_road := 0
+
+
+func _init(traffic: Traffic, walkers: Pedestrians = null, trams: Trams = null) -> void:
+	_traffic = traffic
+	_walkers = walkers
+	_trams = trams
+
+
+func advance(dt: float) -> void:
+	_elapsed += dt
+	while _elapsed + EPS >= (_samples + 1) * SAMPLE_SECONDS:
+		_samples += 1
+		_sample()
+		if _samples * SAMPLE_SECONDS == _window * WINDOW_SECONDS:
+			_emit_window(WINDOW_SECONDS)
+
+
+func finish() -> void:
+	var remainder := _elapsed - (_window - 1) * WINDOW_SECONDS
+	if remainder > EPS:
+		_emit_window(remainder)
+
+
+func lane_changed(d: Traffic.Driver, siren: bool) -> void:
+	if not _town(d) or not _in_view(d.pos, d.size.y):
+		return
+	_seen[d.generation] = true
+	if siren:
+		_siren_lane_changes += 1
+	else:
+		_lane_changes += 1
+	# The box includes the connector and the first metres of the road it enters.
+	if d.in_conn or d.s - _traffic.graph.e_s0[d.edge] < Traffic.PATH_EXIT:
+		_box_changes += 1
+
+
+func horn(at: Vector3) -> void:
+	if _in_view(at, 0.0):
+		_horns += 1
+
+
+func _town(d: Traffic.Driver) -> bool:
+	return d.kind <= Traffic.Kind.VAN and not d.parked and d.clip > 0.0 \
+			and _traffic._town_car(d, Traffic.racing_mode(d))
+
+
+func _in_view(at: Vector3, height: float) -> bool:
+	return absf(at.y - _traffic.player_pos.y) <= LaneGraph.ROAD_LEVEL_GAP and _traffic.on_screen(at, height)
+
+
+func _sample() -> void:
+	var graph := _traffic.graph
+	for d in _traffic.drivers():
+		if not _town(d) or not _in_view(d.pos, d.size.y):
+			continue
+		_seen[d.generation] = true
+		_speed.append(d.v / graph.e_speed[d.edge])
+		if d.v < 0.3 and d.still > LaneGraph.CYCLE:
+			_stopped[d.generation] = true
+	if _walkers != null and _walkers.visible:
+		_sample_walkers(graph)
+	if _trams != null:
+		for tram in _trams.trams:
+			if tram.road_held and _in_view(tram.pos, 3.0):
+				_held_trams[tram] = true
+
+
+func _sample_walkers(graph: LaneGraph) -> void:
+	# The same ordinary walker slots as the street report. The nearest same-level lane,
+	# up to 3 m away, is the carriageway proxy.
+	var buf := _walkers._buf
+	for i in range(0, mini(Pedestrians.MAX * 16, buf.size()), 16):
+		if is_zero_approx(absf(buf[i]) + absf(buf[i + 1]) + absf(buf[i + 2])):
+			continue
+		var at := Vector3(buf[i + 3], buf[i + 7], buf[i + 11])
+		if not _in_view(at, 1.7):
+			continue
+		var p := Vector2(at.x, at.z)
+		var lane := graph.snap(p, 3.0, Vector2.ZERO, false, false, false, false, at.y)
+		if not lane.is_empty():
+			var e: int = lane[0]
+			var centre := graph.point_at(e, lane[2], graph.lane_offset(e, lane[1]))
+			if p.distance_to(centre) < graph.e_lw[e] * 0.5:
+				_walkers_on_road += 1
+
+
+func _emit_window(seconds: float) -> void:
+	_speed.sort()
+	var n := _speed.size()
+	var car_minutes := n * SAMPLE_SECONDS / 60.0
+	var samples := _samples - (_window - 1) * roundi(WINDOW_SECONDS / SAMPLE_SECONDS)
+	window_ready.emit({
+		"minute": _window, "seconds": seconds, "samples": samples,
+		"town_cars_seen": _seen.size(), "car_minutes": car_minutes, "speed_samples": n,
+		"speed_ratio": {"p10": _percentile(0.1), "p50": _percentile(0.5), "p90": _percentile(0.9)},
+		"lane_changes": _lane_changes, "siren_lane_changes": _siren_lane_changes,
+		"lane_changes_per_car_minute": (_lane_changes + _siren_lane_changes) / car_minutes if n > 0 else null,
+		"town_overtakes": 0,  # Ordinary traffic has no slower-town-car pass policy yet.
+		"horn_requests": _horns, "horns_per_minute": _horns * 60.0 / seconds,
+		"cars_stopped_over_cycle": _stopped.size(), "lane_changes_in_junction": _box_changes,
+		"walkers_on_carriageway_mean": float(_walkers_on_road) / samples if samples > 0 else null,
+		"trams_held": _held_trams.size(),
+	})
+	_window += 1
+	_speed.clear()
+	_seen.clear()
+	_stopped.clear()
+	_held_trams.clear()
+	_lane_changes = 0
+	_siren_lane_changes = 0
+	_box_changes = 0
+	_horns = 0
+	_walkers_on_road = 0
+
+
+func _percentile(p: float) -> Variant:
+	return _speed[ceili(_speed.size() * p) - 1] if not _speed.is_empty() else null
