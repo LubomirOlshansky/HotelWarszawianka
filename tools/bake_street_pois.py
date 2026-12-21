@@ -89,6 +89,7 @@ SHELTER_ROOF = 2.6    # map_builder.gd's shelter: the roof's top 2.585 m up, 4.3
 STATION_REACH = 400.0
 METRO_STAIRS = 8.0    # a metro entrance's stairs this long down its yaw (kept clear)
 DOOR_REACH = 70.0     # a corner shop's door: the nearest street within this (as `address`)
+LOT_DOOR_REACH = 160.0  # a chain store's (supermarket's) door when it stands behind its car park
 # Addresses a place in the game is at (game/data/places.json, the notebook and the venues) that
 # the address bake leaves out (its kinds are homes and offices): (street as OpenStreetMap has it,
 # number). The building with that address, else an address point (a node), else any node with it.
@@ -238,8 +239,8 @@ def add_commerce(out, els, nodes, ways, map_dir, aliases=None, report=None):
         if cls is None and not conv:
             continue
         lv = _first_num(t.get("level", "0"))
-        if lv is not None and lv < 0:
-            continue
+        if lv is not None and lv < 0 and not (cls and cls[0] == "shop" and chain_of(t, "shop", aliases)):
+            continue   # underground: kept only for a chain's shop, whose entrance and sign are on the street
         p = bake_osm.element_point(e, nodes, ways)
         if p is None or not inner.contains(*p) or water.inside(*p):
             continue
@@ -268,13 +269,18 @@ def add_commerce(out, els, nodes, ways, map_dir, aliases=None, report=None):
             if chain:
                 report["chains"][chain] = report["chains"].get(chain, 0) + 1
         if kind == "convenience":
-            # The convenience pois stay as bake_osm made them: only their chain is added.
+            # The convenience pois stay as bake_osm made them: only their chain is added, and the
+            # OSM id (n/w/r + number) that keys the store's photo card, front fit and stamps
+            # (game/data/chain_stores.json; the chain-shops plan, 2026-12-20).
             if chain:
                 near = min(conv_pois, key=lambda q: math.hypot(q["x"] - p[0], q["z"] - p[1]), default=None)
                 if near is not None and math.hypot(near["x"] - p[0], near["z"] - p[1]) < 3.0:
                     near["c"] = chain
+                    near["id"] = e["type"][0] + str(e["id"])
             continue
         hit = roads_grid.nearest(p[0], p[1], DOOR_REACH)
+        if hit is None and kind == "shop" and chain:
+            hit = roads_grid.nearest(p[0], p[1], LOT_DOOR_REACH)   # a chain store behind its car park
         if hit is None:
             continue
         poi = {"k": kind, "id": e["type"][0] + str(e["id"]), "x": round(p[0], 1), "z": round(p[1], 1),
@@ -1122,6 +1128,7 @@ def main(argv):
         for p in data["pois"]:
             if p["k"] == "convenience":
                 p.pop("c", None)
+                p.pop("id", None)
     else:
         data["pois"] = [p for p in data["pois"] if p["k"] not in KINDS + COMMERCE_KINDS
                         and not (p["k"] == "address" and p.get("v"))]
