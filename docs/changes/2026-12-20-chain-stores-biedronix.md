@@ -6,7 +6,7 @@
 - found: 6 BIEDRONIX stores skipped (no drawn wall 2, no street wall 3, no map building 1): photos needed
 - found: Mapillary photo choice repeats near-identical frames (Astra's card run); pick distinct sequences, one straight-on, one oblique
 - found: 87 of 175 FROGS stores have no usable street photo yet
-- fixed: chain shops missing from the map's pois; map data against main: pois 7527 -> 7552, only commerce kinds changed (shop 27 added, 2 removed with no street within reach; locker 2 moved, largest 0.2 m); 7523 pois identical apart from the new chain and OSM id tags
+- fixed: chain shops missing from the map's pois; map data against main: pois 7527 -> 7552, only commerce kinds changed (shop 27 added, 2 removed with no street within reach, none moved; lockers unchanged); 7525 pois identical apart from the new chain and OSM id tags
 
 ## Roadmap
 - added: "Chain stores: every real store of the parody chains in its real building (BIEDRONIX done; FROGS, MIDL, ROSOMAK, HEJ BEJBE next)"
