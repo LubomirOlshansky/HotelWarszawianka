@@ -36,6 +36,7 @@ const GameTime := preload("res://scripts/game_time.gd")
 const Meet := preload("res://scripts/street_meet.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
 const Story := preload("res://scripts/story_quests.gd")
 const Market := preload("res://scripts/landmarks/jarmark.gd")
 const Car := preload("res://scripts/car.gd")
@@ -132,6 +133,9 @@ class PlayTraffic extends Node3D:
 	var calls: Array[String] = []
 	var all: Array = []
 	var cars: Array = []
+	var graph: LaneGraph
+	var releases := PackedVector3Array()
+	var blocked := false
 	## on_screen's answer.
 	var seen := true
 
@@ -157,16 +161,23 @@ class PlayTraffic extends Node3D:
 		calls.append("add_parked_car")
 		return d
 
-	func park(d: Driver, _e: int, _s: float, at: Vector3, yaw: float, _block_lane := -1) -> void:
+	func park(d: Driver, e: int, _s: float, at: Vector3, yaw: float, _block_lane := -1) -> void:
+		d.edge = e
 		d.pos = at
 		d.yaw = yaw
 		d.parked = true
 		calls.append("park")
 
-	func unpark(d: Driver, e: int, _lane: int, _s: float) -> void:
+	func unpark(d: Driver, e: int, lane: int, s: float) -> void:
 		d.edge = e
 		d.parked = false
+		var p := graph.point_at(e, s, graph.lane_offset(e, lane))
+		d.pos = Vector3(p.x, graph.height(e, s), p.y)
+		releases.append(d.pos)
 		calls.append("unpark")
+
+	func lane_free(_e: int, _lane: int, _s0: float, _s1: float, _room: float) -> bool:
+		return not blocked
 
 	func remove(d: Driver) -> void:
 		d.active = false
@@ -213,6 +224,7 @@ class PlayTraffic extends Node3D:
 ## police.gd as the meet uses it: the raid's arguments, the cordon's cars, the stand-downs.
 class PlayPolice extends Node:
 	signal chase_ended(how: String)
+	var sfx: PlaySfx
 	var gentle := false
 	var drag_active := false
 	var flying := false
@@ -257,6 +269,17 @@ class PlayPolice extends Node:
 	func stand_down() -> void:
 		chase = false
 		stood_down += 1
+
+
+## The positional siren stays on until its owner releases it.
+class PlaySfx extends Fakes.Sfx:
+	var warning := Vector3.INF
+
+	func police_siren(at: Vector3) -> void:
+		siren = at
+
+	func meet_warning_siren(at: Vector3) -> void:
+		warning = at
 
 
 ## car.gd's part the meet reads and writes.
@@ -354,10 +377,11 @@ func _initialize() -> void:
 ## The wallet fixtures' scratch saves (pot and rematch cases) go even when a case failed half way:
 ## each case removes its own, and this sweep runs before either quit.
 func _clear_tmp() -> void:
-	for f in ["user://check_street_meet_%d.cfg", "user://check_street_meet_rematch_%d.cfg"]:
-		var path: String = ProjectSettings.globalize_path(f % OS.get_process_id())
-		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(path)
+	for f in ["check_street_meet_%d", "check_street_meet_rematch_%d"]:
+		for suffix: String in [".cfg", ".bak.cfg"]:
+			var path: String = ProjectSettings.globalize_path("user://" + f % OS.get_process_id() + suffix)
+			if FileAccess.file_exists(path):
+				DirAccess.remove_absolute(path)
 
 
 func _run() -> void:
@@ -375,8 +399,10 @@ func _run() -> void:
 	var g := LaneGraph.new(data["graph"], map)
 	var sp: Dictionary = data.get("spawn", {})
 	_check_map(g, map, data.get("origin", [52.234, 21.024]), digest, Vector2(float(sp.get("x", 0.0)), float(sp.get("z", 0.0))))
+	_check_finish_map(data, digest)
 	_check_clear(data, digest)
 	_check_drag_hud(digest)
+	_check_locked_chapter()
 	await _play(g, data.get("origin", [52.234, 21.024]), digest)
 	_clear_tmp()
 	if problems.is_empty():
@@ -684,6 +710,70 @@ func _check_map(g: LaneGraph, map: Node3D, origin: Array, digest: PackedStringAr
 		digest.append("start on %s %.0f m from the spawn" % [st["street"], sd])
 
 
+func _check_finish_map(data: Dictionary, digest: PackedStringArray) -> void:
+	var map := MapBuilder.new()
+	map._setup(data, null, null)
+	var g := LaneGraph.new(data["graph"], map)
+	var meets := Meet.find_meets(g, map, data["origin"])
+	var finish: Dictionary = meets[1]["finish"] if meets.size() == 2 else {}
+	_ok(not finish.is_empty(), "NM01: the stadium access junction resolves on the terrain")
+	if finish.is_empty():
+		map.free()
+		return
+	var goal: Vector3 = finish["at"]
+	var p := Vector2(goal.x, goal.z)
+	var node: int = finish["node"]
+	var approach: int = finish["approach"]
+	var exit_edge: int = finish["exit"]
+	# The finish road is inferred from the graph (the named edge leaving the Ryszarda Siwca merge),
+	# so pin what it must resolve to: a map or graph change that moves it fails here, not in play.
+	# Horizontal only: CI without GUGiK terrain has the ground at 0 (the level assert below covers height).
+	_ok(g.e_name[approach] == "Wybrzeże Szczecińskie" and p.distance_to(Vector2(1172.9, -674.8)) < 1.0,
+			"NM01: the finish resolves on Wybrzeże Szczecińskie at (1172.9, -674.8) within 1 m (got %s at %s)" % [g.e_name[approach], goal])
+	var start: int = meets[0]["door"]["e"]
+	var roads := g.distances_from(g.e_b[start], false)
+	_ok(g.in_play(p) and g.node_scc[node] != 0 and roads[g.e_a[approach]] < INF
+			and approach in g.node_in[node] and exit_edge in g.node_out[node]
+			and g.node_scc[g.e_b[exit_edge]] != 0, "NM01: the finish is in play with a main-component road in and out")
+	_ok(g.e_dk[approach] < 0 and g.e_tn[approach] < 0 and g.e_bridge[approach] == 0
+			and absf(goal.y - g.height(approach, g.e_s1[approach])) < Meet.RacePlanner.END_LEVEL
+			and is_equal_approx(goal.y, map.terrain_height(p.x, p.y)), "NM01: the finish is level with the ground approach")
+	var sokola := INF
+	for e in g.e_name.size():
+		if g.e_name[e] != "Sokola":
+			continue
+		for lane in g.e_lanes[e]:
+			var s := clampf(g.project(e, p), g.e_s0[e], g.e_s1[e])
+			var q := g.point_at(e, s, g.lane_offset(e, lane))
+			sokola = minf(sokola, q.distance_to(p))
+	var railway := INF
+	var rail_clear := true
+	var cuts := Meet.RaceCuts.new()
+	cuts.load_cuts(g)
+	var session := Meet.PackRace.new()
+	session.setup(g, null, Meet.RacePlanner.new(g), cuts)
+	session.stadium_course(node, goal)
+	var rival := session.add(null, "club0", Meet.Ladder.club(0), Meet.Ladder.CLUB_PACE)
+	var road_only := g.distances_to(node, INF, true, session.planner.links(node, session.ends))
+	var start_node := g.e_b[start]
+	_ok(session.distances(rival, 0)[start_node] < road_only[start_node],
+			"NM01: the club's shortcuts shorten the route from the meet to the shared finish")
+	for rail: Dictionary in data["rails"]:
+		var line: Array = rail["p"]
+		for i in range(2, line.size(), 2):
+			var a := Vector2(line[i - 2], line[i - 1])
+			var b := Vector2(line[i], line[i + 1])
+			var q := Geometry2D.get_closest_point_to_segment(p, a, b)
+			railway = minf(railway, q.distance_to(p))
+			# A nearby rail clips the circle. Even at the finish's height it cannot qualify.
+			for sample in [a, q, b]:
+				rail_clear = rail_clear and not session.at_finish(Vector3(sample.x, goal.y, sample.y))
+	_ok(is_finite(sokola) and sokola > session.radius and is_finite(railway) and rail_clear,
+			"NM01: the finish rejects Sokola and the railway side (nearest %.1f and %.1f m)" % [sokola, railway])
+	digest.append("finish (%.1f, %.1f, %.1f), Sokola %.1f m away, rail rejected at %.1f m" % [goal.x, goal.y, goal.z, sokola, railway])
+	map.free()
+
+
 static func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
 	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
 
@@ -801,7 +891,10 @@ func _make(g: LaneGraph, origin: Array) -> void:
 	_wallet = MeetWallet.new()
 	_calls = Fakes.Calls.new()
 	_traffic = PlayTraffic.new()
+	_traffic.graph = g
 	_police = PlayPolice.new()
+	_police.sfx = PlaySfx.new()
+	_police.add_child(_police.sfx)
 	_police.traffic = _traffic
 	_car = PlayCar.new()
 	for node: Node in [_hud, _bubbles, talk, _wallet, _calls, _traffic, _police, _car]:
@@ -968,13 +1061,81 @@ func _quit(label: String) -> void:
 	var m := _m
 	var down := _police.stood_down
 	_hud.toasts.clear()
+	_traffic.releases.clear()
 	_hud.abort_pressed.emit()
+	_check_releases(label + " quit")
 	_ok(_toast("Spoko, następnym razem"), "the ✕ in %s: the quit toast" % label)
 	_ok(_police.stood_down == down + 1, "the ✕ in %s: the chase called off" % label)
 	_clean("the ✕ in " + label)
 	_tune("the ✕ in " + label)
 	_ok(not _calls._held(), "the ✕ in %s: the rescue calls back" % label)
 	_ok(m._cordon.is_empty(), "the ✕ in %s: the cordon gone" % label)
+
+
+func _check_releases(trigger: String) -> void:
+	var points := _traffic.releases
+	var closest := INF
+	for i in points.size():
+		for j in i:
+			closest = minf(closest, points[i].distance_to(points[j]))
+	_ok(closest >= 7.0, "NM08: %s releases are at least 7 m apart (closest %.1f m)" % [trigger, closest])
+
+
+func _check_race_rules(goal: Vector3) -> void:
+	var m := _m
+	var session := m._race
+	var rr := session.racers[0]
+	_ok(session.at == Vector2(goal.x, goal.z) and is_equal_approx(session.radius, 16.0),
+			"NM01: the player's navigation target is the rivals' 16 m finish")
+	var before: Vector3 = _car.global_position
+	var rival_before: Vector3 = rr.d.pos
+	_park_at(goal + Vector3.UP * 8.0)
+	rr.d.pos = _car.global_position
+	rr.d.arrived = true
+	_ok(m._race_frame(0.0) == 0 and not rr.home, "NM01: neither driver finishes on a different level")
+	rr.d.arrived = false
+	rr.home = false
+	rr.d.pos = rival_before
+	var g := m.graph
+	var node := session.legs[0]
+	var approaches := {}
+	for e in g.node_in[node]:
+		approaches[e] = g.e_s1[e] - 5.0
+	for e in session.ends:
+		var stretch: Vector2 = session.ends[e]
+		approaches[e] = (stretch.x + stretch.y) * 0.5
+	for e: int in approaches:
+		var s: float = approaches[e]
+		var q := g.point_at(e, s, g.lane_offset(e, 0))
+		var at := Vector3(q.x, g.height(e, s), q.y)
+		_park_at(at)
+		var all_home := true
+		for rival in session.racers:
+			var old: Vector3 = rival.d.pos
+			rival.d.pos = at
+			all_home = all_home and session.arrived(rival)
+			rival.d.pos = old
+		_ok(all_home and session.at_finish(_car.global_position), "NM01: all nine drivers share the finish on %s (edge %d)" % [g.e_name[e], e])
+	_ok(approaches.size() >= 2, "NM01: both carriageways of Wybrzeże Szczecińskie reach the finish")
+	_park_at(m.meets[1]["door"]["at"])
+	rr.d.pos = _car.global_position
+	rr.d.arrived = true
+	_ok(m._race_frame(0.0) == 0 and not rr.home, "NM01: the old Sokola finish cannot place either driver")
+	rr.d.arrived = false
+	rr.d.pos = rival_before
+	var dist := session.distances(rr, 0)
+	var comparable := true
+	for e in range(0, g.e_a.size(), 29):
+		var s := (g.e_s0[e] + g.e_s1[e]) * 0.5
+		var p := g.point_at(e, s, g.lane_offset(e, 0))
+		_park_at(Vector3(p.x, g.height(e, s), p.y))
+		rr.d.pos = _car.global_position
+		var expected := Meet.RaceSession.remaining_from(g, dist, p, goal, session.ends)
+		comparable = comparable and is_equal_approx(m._player_left(), expected) \
+				and is_equal_approx(session.metres_left(rr), expected)
+	_ok(comparable, "NM19: player rank reads the session's shortcut-aware distance field")
+	rr.d.pos = rival_before
+	_park_at(before)
 
 
 func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
@@ -1072,7 +1233,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	for k in Meet.RING_CARS:
 		dice.randi()
 	_ok(m._rng.state == dice.state, "the dice: JADĘ! draws the crowd's places and a shape for each parked car")
-	_ok(_calls._held() and m.nights == 1, "the rescue calls held, the night counted")
+	_ok(_calls._held() and m.run_serial == 1, "the rescue calls held, the night counted")
 	_ok(_toast("Jedź na spot") and _hud.card == "", "the toast, the cards down")
 	_ok(m._scene.visible and _traffic.count("add_parked_car") == Meet.RING_CARS and m._racers.size() == Meet.RING_CARS + 2, "the scene is up with RING_CARS parked cars from the traffic, Darek and Lena")
 	_ok(m._bawarka.visible and m._porsze.visible and m._crowd.visible, "Darek's Bawarka, Lena's Porszę and the crowd are up")
@@ -1144,9 +1305,9 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(_until(_in.bind(Meet.Stage.RACE), 10.0), "PIN_AFTER s after the sirens the race begins")
 	_ok(m.race_most_usec > 0, "the race timing peak includes work during the raid")
 	_ok(_hud.notes.size() == 1 and _hud.notes[0].begins_with("COTAM · WNRC"), "the COTAM note")
-	var goal: Vector3 = m.meets[1]["at"]
-	_ok(m.has_target() and m.target_position() == goal and m.target_colour() == Meet.PIN_COLOUR and _director.targeted() == m, "the race's target is meet 2's middle, in PIN_COLOUR")
-	_ok(Color(m._beacon.get("_colour")) == Meet.PIN_COLOUR and is_equal_approx(float(m._beacon.get("_ring_radius")), Meet.ARRIVE_R * 0.6), "the ring is recoloured, ARRIVE_R * 0.6")
+	var goal: Vector3 = m.meets[1]["finish"]["at"]
+	_ok(m.has_target() and m.target_position() == goal and m.target_colour() == Meet.PIN_COLOUR and _director.targeted() == m, "the race targets the Wybrzeże Szczecińskie finish in PIN_COLOUR")
+	_ok(Color(m._beacon.get("_colour")) == Meet.PIN_COLOUR and is_equal_approx(float(m._beacon.get("_ring_radius")), Meet.ARRIVE_R), "the beacon marks the shared finish circle")
 	_ok(_until(_glided, 40.0), "every racer reaches the road")
 	# Racer AI step 6b part 1b: each racer drives its own CLUB profile (ladder.gd) on the race
 	# session, with a plan, in the player's own car (its top, never over it).
@@ -1166,6 +1327,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(handed, "the racers are in traffic: unparked, persistent, racing with a plan, each its CLUB profile at the player's top, the club's pace, every shortcut")
 	_ok(lamps == m._racers.size(), "every racer has its race lights (%d of %d)" % [lamps, m._racers.size()])
 	_ok(_traffic.count("unpark") == Meet.RING_CARS and _traffic.count("add_node_driver") == 2 and _traffic.count("race_to") == Meet.RING_CARS + 2, "pool cars unparked, Darek and Lena node drivers, race_to for all")
+	_check_race_rules(goal)
 	_frames(0.6)
 	_ok(_hud.badge.begins_with("1/") and _hud.status_title.contains("WYŚCIG") and _hud.status == "Bądź pierwszy na miejscu", "nobody ahead: the badge 1/n")
 	_ok(_hud.tint == Meet.PIN_COLOUR, "the race's status line is in the pin's colour")
@@ -1173,8 +1335,11 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_frames(Meet.PIN_AFTER)
 	var ahead0: Driver = m._racers[0]["d"]
 	var ahead1: Driver = m._racers[1]["d"]
-	ahead0.left = 5.0
-	ahead1.left = 5.0
+	var finish_edge: int = m.meets[1]["finish"]["approach"]
+	var lead_s := g.e_s1[finish_edge] - 25.0
+	var lead_at := g.point_at(finish_edge, lead_s, g.lane_offset(finish_edge, 0))
+	ahead0.pos = Vector3(lead_at.x, g.height(finish_edge, lead_s), lead_at.y)
+	ahead1.pos = ahead0.pos
 	_frames(0.6)
 	_ok(_hud.badge == "3/9", "two ahead: the badge 3/9 (%s)" % _hud.badge)
 	var money: int = _wallet.zl
@@ -1183,12 +1348,18 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_hud.toasts.clear()
 	dice.state = m._rng.state
 	_park_at(goal)
+	ahead0.pos = goal
+	ahead1.pos = goal
 	m._step_t = 0.0
 	var peak_before_finish := m.race_most_usec
 	_frames(DT)
-	_ok(_in(Meet.Stage.MEET2), "S3-37: the first grounded finish frame settles before the next HUD tick")
+	var stadium_gap: Vector3 = m.meets[1]["gap"]
+	_ok(_in(Meet.Stage.TO_MEET) and m.target_position() == stadium_gap, "S3-37: the first grounded finish frame settles and targets the plaza gap")
 	_ok(m.race_most_usec >= peak_before_finish, "the race timing peak persists through the finish")
-	_ok(_until(_in.bind(Meet.Stage.MEET2), 3.0), "inside ARRIVE_R: the race is done, meet 2")
+	_frames(Meet.HOLD + 0.5)
+	_ok(_in(Meet.Stage.TO_MEET), "NM01: waiting at the finish keeps the approach to meet 2 open")
+	_park_at(stadium_gap)
+	_ok(_until(_in.bind(Meet.Stage.MEET2), 3.0), "NM01: stopping in the plaza ring starts meet 2")
 	_crowd_dice(dice)
 	_ok(m._rng.state == dice.state, "the dice: meet 2 draws its crowd's places and no cars")
 	var pay: Array = Meet.place_pay(3)
@@ -1217,7 +1388,10 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 			and m.search_pos((Meet.SEARCH_LIT + Meet.SEARCH_T) * 0.5).is_equal_approx(m._exit_a.lerp(m._exit_b, 0.5)), "the light sits on exit A for SEARCH_LIT s, then crosses to exit B by SEARCH_T")
 	_frames(Meet.PIN_AFTER - 1.5)
 	_ok(_in(Meet.Stage.RAID2), "the second raid counts its own PIN_AFTER s (not on from the race's)")
+	_traffic.releases.clear()
 	_ok(_until(_in.bind(Meet.Stage.TO_DRAG), 12.0), "the pin to the drag")
+	_check_releases("raid 2 pin")
+	_ok(_traffic.releases.size() == Meet.RING_CARS, "NM08: the visible pool cars merge at the raid 2 pin")
 	var pot_lit: int = m.pot
 	_ok(_until(func() -> bool: return m.search_found, Meet.SEARCH_T + 2.0) and _police.raids.size() == 2 and not m._pool.visible and m.pot < pot_lit, "still in the square when the light has looked everywhere: found, the police come, the pot halves")
 	var watch: Vector3 = m.strip["watch"]
@@ -1465,6 +1639,24 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_hud.pad_mode = false
 	_quit("WATCH, START DRAG up")
 
+	_jump("meet")
+	_traffic.blocked = true
+	_quit("meet with an occupied release lane")
+	_ok(_traffic.releases.is_empty() and m._parked_to_release.size() == Meet.RING_CARS,
+			"NM08: visible parked cars wait while the lane is occupied")
+	_traffic.blocked = false
+	_frames(Meet.TICK * 2.0)
+	_check_releases("quit after the lane clears")
+	_ok(_traffic.releases.size() == Meet.RING_CARS and m._parked_to_release.is_empty(),
+			"NM08: queued cars merge when the lane clears")
+	_jump("meet")
+	_traffic.seen = false
+	var removed := _traffic.count("remove")
+	_quit("meet offscreen")
+	_ok(_traffic.releases.is_empty() and _traffic.count("remove") == removed + Meet.RING_CARS
+			and m._parked_to_release.is_empty(), "NM08: offscreen pool cars retire without merging")
+	_traffic.seen = true
+
 	# The chapter stays manual after exposure. Check the dice with a fresh eligible invitation.
 	_hour = 23.0
 	var saved_intro := _wallet.intro
@@ -1518,7 +1710,9 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_check_lost_replay(true, 100, "false")
 	_check_lost_replay(false, 0, "off")
 	_check_lost_replay(true, 100, "abort")
+	_check_lost_replay(false, 100, "loss")
 	_check_first_false_rematch()
+	await _check_a1()
 	_other.free()
 	digest.append("the play: %d nights, %d checks" % [_nights, _plays])
 
@@ -1562,7 +1756,7 @@ func _check_takeoff() -> void:
 	m.get_parent().add_child(heli)
 	heli.landed.connect(game._on_heli_landed)
 	m.vehicle = func() -> Array: return [game._vehicle_position(), _car.vel.length() * 3.6, game.flying]
-	var finish: Vector3 = m.meets[1]["at"]
+	var finish: Vector3 = m.meets[1]["finish"]["at"]
 	var finish_xz := Vector2(finish.x, finish.z)
 	var raids_before := _police.raids.size()
 	var respect_before := _wallet.respect
@@ -1654,6 +1848,153 @@ func _check_airborne() -> void:
 				"S2-5: %s requires landing" % ("START DRAG" if manual else "arrival at the line"))
 		_hud.abort_pressed.emit()
 	_airborne = false
+
+
+## A resumed race receipt carries its stake and cannot issue another payment.
+func _check_race_restart() -> void:
+	var m := _m
+	var bank := _rematch_bank(false)
+	_jump("race")
+	m.pot = 80
+	var writes := bank.write_count()
+	m._race_done(2)
+	var stake := m.pot
+	var respect := bank.respect
+	var races := int(bank.jobs.get("meet_race", 0))
+	_ok(bank.write_count() == writes + 1, "NM06: the race payment and its checkpoint use one write")
+	bank.keep["wnrc_wins"] = 3
+	bank.save()
+	var reboot := _reload_rematch(bank)
+	_until(func() -> bool: return m.busy(), Activity.RESUME_SETTLE + 2.0)
+	_ok(m.meet_i == 1 and m.pot == stake
+			and reboot.respect == respect and int(reboot.jobs.get("meet_race", 0)) == races,
+			"NM06: reopening after the race restores the next meet and the paid race's stake")
+	_ok(m.target_position() == m.meets[1]["gap"] and m.drag_night() == 1,
+			"NM02/NM06: the restored route targets the second gap and keeps the accepted tier")
+	if m.meet_i == 0 and m.busy():
+		m.jump("meet2")
+	elif m.meet_i == 1:
+		_park_at(m.meets[1]["gap"])
+		_ok(_until(_in.bind(Meet.Stage.MEET2), 3.0) and m.pot == stake,
+				"NM06: reaching the resumed meet keeps the saved stake")
+	_ok(reboot.respect == respect and int(reboot.jobs.get("meet_race", 0)) == races,
+			"NM06: reopening and continuing cannot collect a second race payment")
+	_hud.abort_pressed.emit()
+	var fresh := _reload_rematch(bank)
+	_jump("race")
+	m._race_done(2)
+	_ok(fresh.respect == respect + int(Meet.place_pay(2)[1]),
+			"NM06: after an explicit quit, a new night can pay its race")
+	_hud.abort_pressed.emit()
+	_director.wallet = _wallet
+	m.wallet = _wallet
+	fresh.free()
+	reboot.free()
+	bank.free()
+
+
+## The live night guards cover acceptance, fines, and presentation crossing beat boundaries.
+func _check_a1() -> void:
+	var m := _m
+	_wallet.keep.erase("wnrc_member")
+	_wallet.keep["wnrc_wins"] = 0
+	for i in 4:
+		_accept()
+		_hud.abort_pressed.emit()
+	_accept()
+	var rookie_top := Meet.Ladder.class_top(Meet.Ladder.club_class(1), 0)
+	_ok(is_equal_approx(m._pack_top(), rookie_top), "NM02: accepting and quitting cannot promote the pack")
+	_wallet.keep["wnrc_wins"] = 3
+	m.jump("stage")
+	_ok(m._night == 1, "NM02: Tadek uses the tier frozen when the night was accepted")
+	_hud.abort_pressed.emit()
+	_accept()
+	var veteran_top := Meet.Ladder.class_top(Meet.Ladder.club_class(4), 0)
+	_ok(is_equal_approx(m._pack_top(), veteran_top), "NM02: saved wins promote the pack on the next acceptance")
+	_hud.abort_pressed.emit()
+	_check_race_restart()
+
+	_wallet.add_caution(20261219)
+	_accept()
+	m.pot = 160
+	_wallet.add_caution(20261220)
+	m._mandat_poll()
+	_ok(m.pot == 80, "NM11: the first caution on a new date halves the pot")
+	m._mandat_poll()
+	_ok(m.pot == 80, "NM11: reading that caution again leaves the pot alone")
+	_hud.abort_pressed.emit()
+
+	_jump("meet2")
+	_park_at(m.meets[1]["gap"])
+	_until(_in.bind(Meet.Stage.RAID2), 20.0)
+	m.pot = 160
+	_police.chase = true
+	m._search_found()
+	_wallet.add_caution(20261220)
+	_police.chase = false
+	_police.chase_ended.emit("pullover")
+	m._mandat_poll()
+	_ok(m.pot == 80, "NM12: raid detection and its pursuit caution share one fine")
+	_wallet.add_caution(20261220)
+	m._mandat_poll()
+	_ok(m.pot == 40, "NM12: a later unrelated caution still fines the pot")
+	_hud.abort_pressed.emit()
+
+	_jump("meet")
+	var chase_siren := Vector3(30.0, 0.0, 30.0)
+	_police.sfx.police_siren(chase_siren)
+	m._tell()
+	_ok(_police.sfx.warning != Vector3.INF, "NM13: the warning starts a siren")
+	_hud.abort_pressed.emit()
+	_ok(_police.sfx.warning == Vector3.INF and _police.sfx.siren == chase_siren,
+			"NM13: quitting during the warning stops its siren and preserves chase audio")
+	_police.sfx.police_siren(Vector3.INF)
+
+	_bubbles.said.clear()
+	_jump("raid")
+	_hud.abort_pressed.emit()
+	_accept()
+	_hud.show_banner("new banner", Color.WHITE)
+	await _real(1.7)
+	_ok(not _said(Meet.RAID_LINES[1][1]), "NM14: an ended raid cannot speak in a newer run")
+	_ok(_hud.banner == "new banner", "NM14: an ended raid cannot hide a newer banner")
+	_hud.hide_banner()
+	_hud.abort_pressed.emit()
+
+	_jump("raid")
+	await _real(0.9)
+	_hud.show_banner("new banner in the same run", Color.WHITE)
+	await _real(0.8)
+	_ok(_hud.banner == "new banner in the same run",
+			"NM14: a raid timer leaves a replacement HUD banner up within the same run")
+	_hud.abort_pressed.emit()
+	_hud.hide_banner()
+
+	_jump("stage")
+	_drive_until(_in.bind(Meet.Stage.DRAG), 5.0, 0.0)
+	m._shift("early")
+	await _real(0.4)
+	m._shift("good")
+	var grade := _hud.banner
+	await _real(0.4)
+	_ok(not grade.is_empty() and _hud.banner == grade, "NM14: an earlier shift cannot hide a newer grade")
+	await _real(0.4)
+	_ok(_hud.banner.is_empty(), "NM14: the latest grade still expires")
+	_hud.abort_pressed.emit()
+
+
+## The locked race row's explanation follows the story order in both locales.
+func _check_locked_chapter() -> void:
+	var tabs := QuestBook.tabs({"stories": [{"id": "bokiem", "pl": "Bokiem", "en": "Sideways", "locked": true}]})
+	var chapter := str(QuestBook.StoryArc.number("meet"))
+	var about: Array = []
+	for tab: Dictionary in tabs:
+		for item: Dictionary in tab["items"]:
+			if item["id"] == "race_bokiem":
+				about = item["about"]
+	_ok(about.size() == 2 and str(about[0]).contains("rozdział " + chapter)
+			and str(about[1]).contains("chapter " + chapter),
+			"NM20: Bokiem's locked row names the meet's chapter in both languages")
 
 
 ## Back the rematch fixture with a real save and the story director's normal run marks.
@@ -1751,6 +2092,10 @@ func _check_lost_replay(already_done: bool, pot_before: int, rematch_end: String
 			_ok(m.stage == Meet.Stage.RESULT and _hud.card == "FALSTART", "false-start result is up before closing")
 		"off":
 			m._drag_end(false, "off")
+		"loss":
+			m._drag_end(false, "line")
+			_ok(reboot.respect == resumed_respect, "NM07: a valid loss after reloading REMATCH pays no extra respect")
+			_hud.press(1)
 		"abort":
 			m._fine_pot()
 			saved.clear()
@@ -1761,6 +2106,8 @@ func _check_lost_replay(already_done: bool, pot_before: int, rematch_end: String
 	var payout := 0
 	if rematch_end == "win":
 		payout = stake * 2
+	elif rematch_end == "loss":
+		payout = stake / 2
 	elif rematch_end in ["false", "off"]:
 		payout = stake
 		_ok(reboot.write_count() == resumed_writes + 1 and reboot.zl == resumed_balance

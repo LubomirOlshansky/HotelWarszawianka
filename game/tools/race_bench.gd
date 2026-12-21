@@ -143,9 +143,8 @@ const SPAWN_START := "spawn"
 const FINAL_START := "poniatowski"
 const FINAL_RIVAL := "Seba z Pragi"
 ## Racer AI step 6b part 1b, the night club's pack race (street_meet.gd): the course "club" from
-## the door of meet 1 (Plac Defilad) to the door's junction of meet 2 (by the National Stadium),
-## the doors as street_meet.gd finds them (`find_meets`); the eight racers of ladder.gd CLUB come
-## onto the kerb lane where and when the scatter brings them (`scatter_plan`, glides at GLIDE_V
+## the door of meet 1 (Plac Defilad) to the finish by Siwca (`find_meets`); the eight racers of
+## ladder.gd CLUB come onto the kerb lane where and when the scatter brings them (glides at GLIDE_V
 ## STAGGER s apart from the raid on; the plans searched from then, as street_meet.gd does); the
 ## test player in the next lane level with the last of them (behind it on a road of one lane).
 ## A race of the pack is a row per racer (`pack`); on clear roads alone it also races each racer
@@ -1244,11 +1243,9 @@ func race(spec: Dictionary) -> Dictionary:
 ## club<k>/pack/club/<situation>/<player>, its rival "club<k>", its tuning "pack"), and on clear
 ## roads with no player each racer alone first (club<k>/solo/club/clear/none). `spec`: situation
 ## (a SITUATIONS key without a wall, a wreck or a parked car), player ("none" or a PLAYERS entry the
-## pack is raced against), seed. The session as street_meet.gd races it: one for the field, the
-## plans one racer a frame (`round_robin`), home on arriving or THERE_M m from the junction, home
-## racers out of racer mode. Each row also has `session_most_usec`, the most one frame of the
-## session's work took after the start (its plans, the order, the effort and the lights of all
-## eight), and `session_start_usec`, the start's frame (all of them sent off at once).
+## pack is raced against), seed. The pack shares the game's finish and distance field and
+## searches plans one racer a frame. Each row also has `session_most_usec` for the busiest frame
+## of race work and `session_start_usec` for the start.
 func pack(spec: Dictionary) -> Array:
 	var rows: Array = []
 	var sit: Dictionary = SITUATIONS.get(String(spec.get("situation", "clear")), {})
@@ -1268,14 +1265,15 @@ func pack(spec: Dictionary) -> Array:
 ## The two sites and the scatter grid used by the street-meet pack bench.
 func pack_course() -> Dictionary:
 	var meets := StreetMeet.find_meets(graph, null, _data["origin"])
-	if meets.size() < 2:
+	if meets.size() < 2 or meets[1]["finish"].is_empty():
 		return {}
+	var finish: Dictionary = meets[1]["finish"]
 	var door: Dictionary = meets[0]["door"]
 	var slots: Array = meets[0]["slots"]
 	var froms: Array[Vector3] = []
 	for k in Ladder.CLUB.size():
 		froms.append(meets[0]["at"] if k == Ladder.CLUB.size() - 1 else slots[k])
-	return {"door": door, "goal": meets[1]["at"], "node": graph.e_b[int(meets[1]["door"]["e"])],
+	return {"door": door, "goal": finish["at"], "node": finish["node"],
 			"froms": froms, "scatter": StreetMeet.scatter_plan(graph, door, froms)}
 
 
@@ -1295,7 +1293,6 @@ func _pack_race(spec: Dictionary) -> Array:
 	var e0: int = door["e"]
 	var node: int = course["node"]
 	var goal: Vector3 = course["goal"]
-	var plain := roads_to(node)
 	var lane0: int = graph.e_lanes[e0] - 1
 	var club := Ladder.CLUB.size()
 	var who: Array = range(club) if solo < 0 else [solo]
@@ -1321,11 +1318,10 @@ func _pack_race(spec: Dictionary) -> Array:
 	# spot on the door's road (`grid_s`), STAGGER s after the one before, at GLIDE_V m/s (Lena
 	# from the middle, where she drifts), and races from the moment it is there (the pin comes
 	# PIN_AFTER s after the sirens: t = 0).
-	var session := RaceSession.new()
+	var session := StreetMeet.PackRace.new()
 	session.setup(graph, traffic, planner, cuts, _roads)
-	session.course(PackedInt32Array([node]))
-	session.round_robin = true
-	session.home_within = StreetMeet.THERE_M
+	session.stadium_course(node, goal)
+	var plain := graph.distances_to(node, INF, true, planner.links(node, session.ends))
 	var froms: Array[Vector3] = course["froms"]
 	var scatter: Array = course["scatter"]
 	var outs: Array = []
@@ -1435,7 +1431,7 @@ func _pack_race(spec: Dictionary) -> Array:
 				if ghost == null:
 					player_left = INF
 				elif player_live:
-					player_left = RaceSession.remaining_from(graph, plain, Vector2(ghost.pos.x, ghost.pos.z), goal)
+					player_left = session.left_at(ghost.pos)
 				else:
 					player_left = 0.0
 				session.rank(player_left)
@@ -1469,7 +1465,7 @@ func _pack_race(spec: Dictionary) -> Array:
 				if r.sig.indicating():
 					lit[k] += 1
 			conn[k] = 1 if r.d.in_conn else 0
-		if player_live and (ghost.arrived or Vector2(ghost.pos.x, ghost.pos.z).distance_to(Vector2(goal.x, goal.z)) <= StreetMeet.ARRIVE_R):
+		if player_live and session.at_finish(ghost.pos):
 			player_live = false
 			for o: Dictionary in outs:
 				o["player_time"] = snappedf(t, 0.01)
