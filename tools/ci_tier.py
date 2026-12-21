@@ -136,7 +136,7 @@ STEP_SECONDS: dict[str, int] = {
     # quick (15 s and over)
     "architecture": 24, "barrierlook": 51, "boatrace": 30, "callcards": 49, "chairrace": 150, "devflags": 25,
     "drift": 77, "drift-event": 22, "edge": 16, "fans": 15, "hud": 27, "jobplay": 54, "meshq1": 372, "meshq2": 459, "meshq3": 359,
-    "packs": 17, "padel": 83, "placescripts": 108, "postpasses": 19, "racebench": 88, "raceline": 24,
+    "opening-drive": 60, "packs": 17, "padel": 83, "placescripts": 108, "postpasses": 19, "racebench": 88, "raceline": 24,
     "raceplanner": 18, "rivals": 25, "sites": 39, "tapczan": 15, "turntable": 15,
     # the map groups split in parts
     "finite": 929, "lanedrive": 528, "drift-quest": 436,

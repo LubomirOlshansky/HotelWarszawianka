@@ -293,6 +293,7 @@ func _initialize() -> void:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	ok = _check_tint() and ok
+	ok = _check_emergency_lenses() and ok
 	ok = _check_beacons() and ok
 	await process_frame
 	ok = _restore_defaults() and ok
@@ -330,6 +331,35 @@ func _check_tint() -> bool:
 	A.color_safe = was
 	print("colour-safe tint: %s (%d greens -> blue, %d reds -> vermilion, %d others kept)" % ["OK" if good else "WRONG",
 			greens.size(), reds.size(), others.size()])
+	return good
+
+
+## Calm and colour-safe reach the emergency roof lenses (LC-L01, 20 Dec): actor.gdshader draws them
+## and reads only the shader global `access_lights`, so Access.apply must hand both settings over
+## (Calm: steady lenses like police.gd's halos; colour-safe: the red lens white), and the shader must
+## gate its flash on that global. Before the fix the halos went steady while the bar kept flashing.
+func _check_emergency_lenses() -> bool:
+	var A := preload("res://scripts/access.gd")
+	var was := [A.calm, A.color_safe]
+	var good := true
+	var on := Settings.new()
+	on.calm = true
+	on.color_safe = true
+	A.apply(on)
+	var on_got: Vector2 = A.lights_pushed
+	good = good and on_got == Vector2(1, 1)
+	var off := Settings.new()
+	A.apply(off)
+	var got: Vector2 = A.lights_pushed
+	good = good and got == Vector2(0, 0)
+	var src := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
+	var gated := src.contains("global uniform vec2 access_lights") and src.contains("access_lights.x > 0.5") \
+			and src.contains("access_lights.y > 0.5")
+	good = good and gated
+	A.calm = was[0]
+	A.color_safe = was[1]
+	A.push_lights()
+	print("emergency lenses follow Calm/colour-safe: %s (global on %s then off %s, shader gated %s)" % ["OK" if good else "WRONG", on_got, got, gated])
 	return good
 
 

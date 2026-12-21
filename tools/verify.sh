@@ -444,6 +444,7 @@
 # Re-bake guard (2026-11-14): `postpasses` runs tools/check_post_passes.py (road_fixes, lane_tapers, zamek_ramps,
 # object_fixes, road_profiles, lane_links and parked_thin each leave the committed map unchanged: a pass that is not
 # idempotent drifts it on every re-run).
+# Signal bindings (SF-01): `signalbindings` runs the synthetic reconciliation fixtures.
 # Walkers on the road (Widok, 2026-11-26): `footroad` runs tools/check_foot_on_road.py (the metres of
 # footway along a kerb whose walkers reach the carriageway, off any crossing, over the whole map: at
 # most the count recorded in the script).
@@ -543,7 +544,7 @@
 # `tajny` runs game/tools/check_tajny.gd (F 2026-11-26, the Tajny klient opening): Kebabulo's grade and
 # roast, when the opening is due, KEBAB U KEMALA's line, every line and time it asks for; no map (CI too).
 # `tajny-run` (local, slow) plays it headless with --tajny --autopilot from the call to the CO DALEJ? card.
-# `opening-drive` (local, slow) plays the production first delivery on the prebuilt city and answers the ring at road speed.
+# `opening-drive` (smoke, slow; local until 20 Dec: the first minutes now break a pull request, not a night) plays the production first delivery on the prebuilt city and answers the ring at road speed.
 # `kebabstand` runs game/tools/check_kebab_stand.gd (the Tajny klient's 2D stand, phase 2): the stands'
 # menus, the pour (dry, good, jacket, auto-pour), an order to the end, the words and the buttons' fit,
 # and the view playing a whole order by itself.
@@ -1642,6 +1643,15 @@ for s in $want; do
 				0) row PASS "postpasses" $secs "$(grep '^check_post_passes: ' $logs/postpasses.log | tail -1)" ;;
 				*) row FAIL "postpasses" $secs "$(grep -v '^ ' $logs/postpasses.log | tail -2 | tr '\n' ' ') ($logs/postpasses.log)" ;;
 			esac ;;
+		signalbindings)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/signal_bindings.py --selftest > $logs/signalbindings.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "signalbindings" $secs "$(tail -1 $logs/signalbindings.log)" ;;
+				*) row FAIL "signalbindings" $secs "$(tail -1 $logs/signalbindings.log) ($logs/signalbindings.log)" ;;
+			esac ;;
 		stairs)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/stairs.py --check > $logs/stairs.log 2>&1 && \
@@ -1903,6 +1913,9 @@ for s in $want; do
 		# F (2026-12-11, the Bella Wiślana deck "hangs straight down into the water"): the waterfront
 		# railings stand on a quay's flat top, not half way down the grid's slope (SUNKEN `raise`).
 		quaywalls) check quaywalls '^check_quay_walls:' --script res://tools/check_quay_walls.gd ;;
+		# F (2026-12-20, Kino Muranów "the cinema doors are buried"): a site's own floors put the ground at its
+		# doors' sill with no mound or step at their edges, and the site alone builds the flights it claims.
+		siteground) check siteground '^check_site_ground:' --script res://tools/check_site_ground.gd ;;
 		lanedrive) check lanedrive '^check_lane_drive:' --fixed-fps 60 --quit-after 200000 --script res://tools/check_lane_drive.gd -- --nosave ;;
 		lanedrive-grounded) check lanedrive-grounded '^check_lane_drive:' --fixed-fps 60 --script res://tools/check_lane_drive.gd -- --handling=grounded ;;
 		stuckspots) check stuckspots '^check_stuck_spots:' --fixed-fps 60 --script res://tools/check_stuck_spots.gd ;;
