@@ -982,25 +982,24 @@ func _load_step(share: float) -> void:
 		return
 	var i := LOAD_MARKS.find(share)
 	title.phase("sectors" if i < 0 or i + 1 >= LOAD_MARKS.size() else "build%d" % (i + 2))
-	await get_tree().process_frame
-	LoadYield.mark()
+	await LoadYield.step("build%d" % (i + 1))
 
 
 ## The first-launch freeze (2026-12-07): the view was hidden under the title until the build was
 ## done, so nothing of the city reached the GPU before it, and the first frame that drew it built
 ## every shader pipeline at once (111 on a cold cache). On a fresh install of the iPhone 11 that was
 ## one frame of 18.9 s, which TITLE_WAIT_MS can't cut short: no frame runs to check it. The second
-## launch took 2.4 s, from the pipeline cache the first one wrote. Now the hidden view draws every
-## frame the build yields, at WARM_SCALE of its size, so the engine compiles each part's pipelines
-## as the part is added, on its worker threads while the build goes on (ADR-0028). It costs a small
-## draw per yielded frame; a test run (no title) builds in one go and draws nothing early, as before.
+## launch took 2.4 s, from the pipeline cache the first one wrote. Now the hidden view draws
+## twice a second during the build (LoadYield asks for each draw), at WARM_SCALE of its size, so the
+## engine compiles each part's pipelines as the part is added, on its worker threads (ADR-0028); a test run (no title) builds in one go and draws nothing early, as before.
 const WARM_SCALE := 0.25
 
 
 func _warm_under_title(on: bool) -> void:
-	if not on and sv.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+	if not on and LoadYield.warm_view == null:
 		return  # a test run: the view's defaults stay
-	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_WHEN_VISIBLE
+	LoadYield.warm_view = sv if on else null  # it asks for each draw (load_yield.gd `warm`)
+	sv.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_WHEN_VISIBLE
 	sv.scaling_3d_scale = WARM_SCALE if on else 1.0
 
 
