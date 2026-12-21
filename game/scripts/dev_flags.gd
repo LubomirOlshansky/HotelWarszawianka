@@ -451,6 +451,12 @@ var parody_log := false
 ## --front-study[=v0|v1]: build the generic shop-front study on Marszałkowska, that variant (v1 by
 ## default; front_study.gd, places.gd).
 var front_study := ""
+
+
+## The places' log switches (ctx "logs" in places.gd): the place key -> its flag's value. The
+## flags' owner hands them over whole, so main.gd reads no place's flag by name.
+func place_logs() -> Dictionary:
+	return {"tamka": tamka_log, "front_study": front_study}
 ## --gps-in=S: the first GPS moment of the app-taxis in traffic from S seconds in (screenshots).
 var gps_in := -1.0
 var no_parodies := false
