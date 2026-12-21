@@ -7,3 +7,7 @@
 - fixed: C06, the glass at Varso and Centrum LIM followed the wrong floor spacing
 - fixed: D01–D03, office glazing on custom towers and street blocks inherited residential hours
 - fixed: D05–D07 and D10, incorrect lighting or duplicate window divisions on Central Point, CEDET, Forest and Metropolitan
+
+## Decisions
+
+- ADR-0045 (night uses ride the ledger profiles)

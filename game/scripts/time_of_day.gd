@@ -819,9 +819,7 @@ func _apply(look: Dictionary, turn_sun := true) -> void:
 	RenderingServer.global_shader_parameter_set("moon_path", look["moon_path"])
 	RenderingServer.global_shader_parameter_set("daylight", look["daylight"])
 	RenderingServer.global_shader_parameter_set("sky_colour", look["sky_colour"])
-	var glass_sky := glass_sky_gradient(look)
-	RenderingServer.global_shader_parameter_set("glass_sky_top", glass_sky[0])
-	RenderingServer.global_shader_parameter_set("glass_sky_bottom", glass_sky[1])
+	_apply_glass_sky(look)
 	update_night_share()
 	post.set_shader_parameter("tone_amount", look["tone_amount"])
 	post.set_shader_parameter("tone_shadow", look["tone_shadow"])
@@ -966,6 +964,21 @@ static func night_share_at(hour: float, weekday: int, sunset: float) -> Vector4:
 			break
 	var v := a.lerp(b, k)
 	return Vector4(v.x, v.w if weekend else v.y, v.z, 0.0)
+
+
+## The last inputs of the glass sky: _apply runs every frame, the gradient changes only when
+## the look's sky does, so the two globals are set only then.
+var _glass_sky_key: Array = []
+
+
+func _apply_glass_sky(look: Dictionary) -> void:
+	var key: Array = [look["sky_colour"], look["sky_amount"], look["sky_top"], look["sky_bottom"]]
+	if key == _glass_sky_key:
+		return
+	_glass_sky_key = key
+	var glass_sky := glass_sky_gradient(look)
+	RenderingServer.global_shader_parameter_set("glass_sky_top", glass_sky[0])
+	RenderingServer.global_shader_parameter_set("glass_sky_bottom", glass_sky[1])
 
 
 ## Day's post background has no gradient. Give the glass a subdued one, which yields

@@ -2,4 +2,6 @@
 
 ## Decisions
 
+- ADR-0045 (glass profile ledger and the glass_mode global)
+
 - ADR-0004
