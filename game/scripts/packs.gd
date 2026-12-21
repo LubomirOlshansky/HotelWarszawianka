@@ -1120,7 +1120,7 @@ func _update_action(c: Dictionary) -> void:
 	if not bool(action["started"]):
 		action["started"] = true
 		Exposure.report(&"packs", _visual_family(c), action["id"], Exposure.Stage.ACTION,
-				_action_points.bind(c), false, tag, minimum_visible(c["kind"]))
+				_action_points.bind(c), false, tag, Exposure.Moment.BACKGROUND, 1, minimum_visible(c["kind"]))
 	if not bool(action["said"]) and _phase_visible((c["pos"] as PackedVector3Array)[0]):
 		action["said"] = true
 		if float(c["line_t"]) < 4.0:

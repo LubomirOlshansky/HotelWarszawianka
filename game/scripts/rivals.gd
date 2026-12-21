@@ -1591,6 +1591,8 @@ func rematch() -> bool:
 
 ## The kit's end of a run (its card is already down): cruising again, the rescue calls free.
 func _ended() -> void:
+	if _race_session != null:
+		traffic.use_race_traffic(_race_session, false)
 	state = State.CRUISE
 	_rest_t = PROMPT_REST
 

@@ -608,8 +608,10 @@ func _check_visual_credit() -> void:
 	var points := PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP])
 	var anchors := {"points": points}
 	registry.record(&"packs", &"running_club", "fixture#1", Exposure.Stage.ACTION,
-			func() -> PackedVector3Array: return anchors["points"], false, "warmup", "", 3)
-	registry.record(&"packs", &"cycling_pack", "fixture#2", Exposure.Stage.ACTION, points, false, "watts", "", 2)
+			func() -> PackedVector3Array: return anchors["points"], false, "warmup", "",
+			Exposure.Moment.BACKGROUND, 1, 3)
+	registry.record(&"packs", &"cycling_pack", "fixture#2", Exposure.Stage.ACTION, points, false, "watts", "",
+			Exposure.Moment.BACKGROUND, 1, 2)
 	for i in 6:
 		registry.advance(0.2, 36.0)
 		registry.sample(visible)
