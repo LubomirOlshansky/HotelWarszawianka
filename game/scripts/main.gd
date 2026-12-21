@@ -133,6 +133,7 @@ const Police := preload("res://scripts/police.gd")
 const Buses := preload("res://scripts/buses.gd")
 const OldTram := preload("res://scripts/old_tram.gd")
 const CampusCart := preload("res://scripts/campus_cart.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const RoadLife := preload("res://scripts/road_life.gd")
 ## Sekretny rave (rave.gd, F's ask 2026-11-06): LEKTI on MORDOR FM, Mati's call, the raves' rigs.
@@ -451,6 +452,7 @@ var campus_cart: CampusCart
 ## scene 45-80 m ahead at the start, for shots), --crash=X,Z (one on the fitting road nearest that
 ## point), --crash=on (the timer in a test run too), --crash=0 (none), --crash-log.
 var crash_scenes: CrashScenes
+var target_route: TargetRoute
 ## Road life (road_life.gd, F 2026-11-23): the ambulance on a call, the honk at a green.
 var road_life: RoadLife
 ## Dead electric cars (ev_tow.gd, F's ask 2026-11-06): Bartek's call to carry his TESŁO to a charger
@@ -2546,7 +2548,8 @@ func _end_phone_bench(done: bool) -> void:
 func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
 	# Install deliveries first for the addresses. Join rides first for the director's input order.
 	jobs = _install(Jobs.new(), self) as Jobs
-	add_child(preload("res://scripts/target_route.gd").new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink), cam))
+	target_route = TargetRoute.new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink), cam)
+	add_child(target_route)
 	rides = _install(Rides.new(), self) as Rides
 	jobs.pickup_failed.connect(_on_quest_picked.bind({}))
 	jobs.chosen_pin = phone.current_pin
@@ -3052,6 +3055,7 @@ func _build_crash_scenes() -> void:
 	crash_scenes = CrashScenes.new()
 	crash_scenes.name = "CrashScenes"
 	crash_scenes.install(_build_ctx())
+	crash_scenes.guide = target_route
 	crash_scenes.walkers = walkers
 	# Road life stage 3, "Pan wolny?!": a taxi check's passenger asks Łuber for the ride.
 	crash_scenes.stranded = func(at: Vector2) -> bool: return rides != null and rides.offer_stranded(at)
@@ -3066,6 +3070,9 @@ func _build_crash_scenes() -> void:
 		var f := -car.global_basis.z
 		crash_scenes.test_flag(flags.crash_flag, Vector2(car.global_position.x, car.global_position.z), Vector2(f.x, f.z).normalized())
 	road_life = RoadLife.make(_build_ctx(), self, crash_scenes.hushed) as RoadLife  # the ambulance, Zielone!: quiet alike
+	if road_life != null:
+		crash_scenes.other_moment = road_life.moment_status
+		road_life.other_moment = crash_scenes.moment_status
 
 
 # --- the boat race ---------------------------------------------------------------------------

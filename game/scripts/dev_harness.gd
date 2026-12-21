@@ -52,6 +52,9 @@ var _street_config := {}
 var _street_people := {"pedestrians": Vector2i.ZERO, "ordinary_walkers": Vector2i.ZERO, "crowds": Vector2i.ZERO}
 var _street_people_samples := 0
 var _street_walker_usec := PackedInt32Array()
+var _street_road_usec := PackedInt32Array()
+var _street_road_previous := 0
+var _street_max_consequential := 0
 var _street_walker_neighbours := PackedFloat32Array()
 var _street_pavements := [Vector3i.ZERO, Vector3i.ZERO]
 var _traffic_census: TrafficCensus
@@ -64,7 +67,6 @@ var m: Main:
 			seed(m.flags.street_seed)
 		if m.flags.street_report:
 			_street = Exposure.new()
-			_street.run_seed = m.flags.street_seed
 			Exposure.active = _street
 			if STREET_ROUTES.has(m.flags.street_route):
 				if DisplayServer.get_name() == "headless":
@@ -515,9 +517,17 @@ func _street_frame(dt: float) -> void:
 			_street_drive(0.0)
 			m._cut_camera()
 		_street_config = _street_effective_config()
+		_street_road_previous = _street_road_spent()
 		return
 	var v: Vector3 = m.car.vel
 	_street.advance(dt, Vector2(v.x, v.z).length() * 3.6 if not m.flying and not (m.boat_race != null and m.boat_race.boating()) else 0.0)
+	var spent := _street_road_spent()
+	if _street.moving >= 10.0:
+		_street_road_usec.append(spent - _street_road_previous)
+	_street_road_previous = spent
+	var crash_active := m.crash_scenes != null and not m.crash_scenes.scene.is_empty()
+	var road_count := 0 if m.road_life == null else int(not m.road_life.run.is_empty()) + int(not m.road_life.convoy.is_empty())
+	_street_max_consequential = maxi(_street_max_consequential, int(crash_active) + road_count)
 	if _street_track != null and _street.moving >= 10.0 and m.walkers != null and m.walkers.last_usec > 0:
 		_street_walker_usec.append(m.walkers.last_usec)
 	if DisplayServer.get_name() == "headless":
@@ -541,6 +551,13 @@ func _street_frame(dt: float) -> void:
 			m.get_tree().quit()
 		else:
 			_street_drive(dt)
+
+
+## Existing owner frame counters, sampled only during a street report.
+func _street_road_spent() -> int:
+	var crash_usec: int = m.crash_scenes.spent_usec if m.crash_scenes != null else 0
+	var life_usec: int = m.road_life.spent_usec if m.road_life != null else 0
+	return crash_usec + life_usec
 
 
 func _street_build_route() -> bool:
@@ -745,6 +762,9 @@ func _street_finish() -> void:
 	if _street_started and m.is_inside_tree():
 		out["effective_end"] = _street_effective_config()
 	out["effective_start"] = _street_config
+	out["max_consequential"] = _street_max_consequential
+	if not _street_road_usec.is_empty():
+		out["road_owners_usec"] = _street_timing(_street_road_usec)
 	out["completed"] = _street_started and (m.flags.street_route.is_empty() or _street.moving + 0.000001 >= STREET_MOVING_SECONDS)
 	out["limits"] = ["Scene visibility uses projection and road level. Dialogue uses the live bubble layout.",
 			"Building occlusion is not tested.",
@@ -779,13 +799,7 @@ func _street_finish() -> void:
 				"p50": _street_walker_neighbours[ceili(samples * 0.50) - 1],
 				"under_1_2_share": float(_street_walker_neighbours.bsearch(1.2)) / samples}
 	if not _street_walker_usec.is_empty():
-		var total := 0
-		for usec in _street_walker_usec:
-			total += usec
-		_street_walker_usec.sort()
-		var samples := _street_walker_usec.size()
-		out["pedestrians_usec"] = {"samples": samples, "mean": float(total) / samples,
-				"p95": _street_walker_usec[ceili(samples * 0.95) - 1]}
+		out["pedestrians_usec"] = _street_timing(_street_walker_usec)
 	# A stdout-only report still carries both snapshots.
 	var line := out.duplicate()
 	line.erase("instances")
@@ -930,6 +944,15 @@ func _start_contact_log(data: Dictionary) -> void:
 		return
 	m.get_tree().physics_frame.connect(_observe_contacts)
 	print("contacts: the car's contacts go to %s" % m.flags.contacts_to)
+
+
+static func _street_timing(usecs: PackedInt32Array) -> Dictionary:
+	var total := 0
+	for usec in usecs:
+		total += usec
+	usecs.sort()
+	var samples := usecs.size()
+	return {"samples": samples, "mean": float(total) / samples, "p95": usecs[ceili(samples * 0.95) - 1]}
 
 
 func _observe_contacts() -> void:

@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Run the S2a daytime baseline on the prebuilt city, keeping JSON and logs in a fresh directory.
+# Run the daytime exposure census on the existing S2a routes, keeping JSON and logs per drive.
 #   GODOT=/path/to/godot DISPLAY=:83 tools/street_sample.sh
 #   tools/street_sample.sh --routes=hoza,powisle --seeds=17,43
 #   tools/street_sample.sh --headless --runtime --traffic-census
@@ -90,10 +90,12 @@ import sys
 mode = sys.argv[1]
 quality = sys.argv[2]
 city = sys.argv[3]
-headers = ["Route", "Seed", "Moving s", "Seen", "Ind.", "Prov.", "/min",
+headers = ["Route", "Seed", "Moving s", "Pacing s", "Seen", "Ind.", "Prov.", "/min",
+           "Curated", "Authored prepared", "Authored seen", "Max active", "Road mean µs", "Road p95 µs",
            "First s", "Quiet moving s", "Quiet wall s", "People view", "People ahead",
            "Walkers view", "Walkers ahead", "Walker mean µs", "Walker p95 µs"]
 rows = []
+authored_prepared = authored_seen = 0
 for path in sys.argv[4:]:
     with open(path, encoding="utf-8") as report:
         run = json.load(report)
@@ -118,9 +120,17 @@ for path in sys.argv[4:]:
     people = [run["people"][owner] for owner in ("pedestrians", "crowds")]
     walkers = run["people"]["ordinary_walkers"]
     timing = run["pedestrians_usec"]
+    moments = run["curated"]["by_category"]
+    prepared = sum(moments[key]["prepared"] for key in ("small_authored", "major_authored"))
+    seen = sum(moments[key]["exposed"] for key in ("small_authored", "major_authored"))
+    authored_prepared += prepared
+    authored_seen += seen
+    road = run["road_owners_usec"]
     rows.append([cfg["route"], str(cfg["seeds"]["sample"]), f'{run["moving_seconds"]:.1f}',
-                 str(run["exposed"]), str(run["independent"]), str(run["provoked"]),
-                 f'{run["events_per_moving_minute"]:.1f}', f'{first["elapsed"]:.1f}' if first else "—",
+                 f'{run["pacing_moving_seconds"]:.1f}', str(run["exposed"]), str(run["independent"]),
+                 str(run["provoked"]), f'{run["events_per_moving_minute"]:.1f}', str(run["curated"]["exposed"]),
+                 str(prepared), str(seen), str(run["max_consequential"]), f'{road["mean"]:.1f}', str(road["p95"]),
+                 f'{first["elapsed"]:.1f}' if first else "—",
                  f'{gaps["moving"]:.1f}', f'{gaps["wall"]:.1f}',
                  f'{sum(p["mean_in_view"] for p in people):.1f}',
                  f'{sum(p["mean_ahead_30m"] for p in people):.1f}',
@@ -132,5 +142,9 @@ print("Route rig without car physics or collision.")
 print("The 120 s window precedes the first automatic ambulance (150 s) and wedding (200 s).")
 for row in [headers, ["-" * width for width in widths], *rows]:
     print("  ".join(value.ljust(width) for value, width in zip(row, widths)).rstrip())
+if authored_prepared:
+    print(f"Authored exposure: {authored_seen}/{authored_prepared} ({authored_seen / authored_prepared:.1%})")
+else:
+    print("Authored exposure: no prepared situations")
 PY
 print -u2 -r -- "street sample: finished in ${SECONDS}s"

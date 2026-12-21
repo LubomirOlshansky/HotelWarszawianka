@@ -1448,6 +1448,18 @@ func on_screen(p: Vector3, height: float) -> bool:
 	return _view.has_point(at) or _view.has_point(at + Vector2(_cam_x.y * up, -_cam_y.y * up))
 
 
+## Readable action anchors use the actual viewport. Spawn culling uses the wider on_screen band.
+func moment_visible(at: Vector3, player_y: float) -> bool:
+	return cam != null and projected_moment(at, cam, cam.get_viewport().get_visible_rect(), player_y)
+
+
+static func projected_moment(at: Vector3, camera: Camera3D, rect: Rect2, player_y: float) -> bool:
+	if not at.is_finite() or absf(at.y - player_y) > BODY_LEVEL_GAP:
+		return false
+	var focus := at + Vector3.UP
+	return camera.is_position_in_frustum(focus) and rect.has_point(camera.unproject_position(focus))
+
+
 ## View coordinates of a ground point: metres right of and ahead of the view centre.
 func _local(p: Vector2) -> Vector2:
 	var q := p - view_centre

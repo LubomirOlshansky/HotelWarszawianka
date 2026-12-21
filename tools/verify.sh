@@ -2019,8 +2019,8 @@ for s in $want; do
 		# Zagłębie Kebabowe (docs/design/zaglebie-kebabowe.md): the five shops, their words, places on the
 		# real lane graph, the pay twists and Szlak Szpili.
 		zaglebie) check zaglebie '^check_zaglebie:' --script res://tools/check_zaglebie.gd ;;
-		crashes) check crashes '^check_crash_scenes:' --script res://tools/check_crash_scenes.gd ;;
-		roadlife) check roadlife '^check_road_life:' --script res://tools/check_road_life.gd ;;
+		crashes) check crashes '^check_crash_scenes:' --quit-after 200000 --script res://tools/check_crash_scenes.gd -- --nosave ;;
+		roadlife) check roadlife '^check_road_life:' --quit-after 200000 --script res://tools/check_road_life.gd -- --nosave ;;
 		# Sekretny rave: LEKTI's lines, the door's questions, the rigs and the club's room, the spots on the real graph.
 		rave) check rave '^check_rave:' --script res://tools/check_rave.gd ;;
 		# Bitok po 200: the shisha night's lines, votes, door quiz, ticker, pay, the mini-game's rules, the lounge mesh, the places on the real graph.
@@ -2070,9 +2070,9 @@ for s in $want; do
 		dekalog) check dekalog '^check_dekalog_tour:' --script res://tools/check_dekalog_tour.gd ;;
 		kinotour) check kinotour '^check_kino_tour:' --script res://tools/check_kino_tour.gd ;;
 		# The offer pacer's numbers (data/pacing.json): sane, every one asked, each script's value the file's.
-		pacing) check pacing '^check_pacing:' --script res://tools/check_pacing.gd ;;
+		pacing) check pacing '^check_pacing:' --quit-after 200000 --script res://tools/check_pacing.gd -- --nosave ;;
 		# The command-line flags' one owner (TD-4 a): dev_flags.gd sets them, main.gd reads flags.NAME.
-		devflags) check devflags '^check_dev_flags:' --script res://tools/check_dev_flags.gd ;;
+		devflags) check devflags '^check_dev_flags:' --quit-after 200000 --script res://tools/check_dev_flags.gd -- --nosave ;;
 		# Bar crawl: the groups' lines (no brand), the routes' stops on the map, the hours, clock and pay.
 		crawl) check crawl '^check_bar_crawl:' --script res://tools/check_bar_crawl.gd ;;
 		# THE TAPCZAN, phase 2: the words, the beer pong rules and 300 seeded games, the tipsy fade, the
@@ -2121,7 +2121,7 @@ for s in $want; do
 		# Random rain showers (weather.gd, F 2026-12-05): the envelope, the gaps, the hold, the modes, the flags.
 		showers) check showers '^check_showers:' --script res://tools/check_showers.gd ;;
 		# Wawa-life step 1 (docs/design/wawa-life.md): KEBAB FM's "what is on in the city now": the facts, the lines, the host's memory.
-		citynow) check citynow '^check_city_now:' --script res://tools/check_city_now.gd ;;
+		citynow) check citynow '^check_city_now:' --quit-after 200000 --script res://tools/check_city_now.gd -- --nosave ;;
 		# PT-55: the collision bodies go to the cars nearest the player, and stay with them.
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# PR #1555: the same check with the sector split, so its ramp, bridge and tram-deck level cases run (smoke).
@@ -2185,7 +2185,7 @@ for s in $want; do
 		# marks' rules (map_track.gd), with the registry's UNKNOWN layer (headless, ~1 s).
 		maptrack) check maptrack '^check_map_track:' --script res://tools/check_map_track.gd ;;
 		markers) check markers '^check_map_markers:' --script res://tools/check_map_markers.gd ;;
-		targetroute) check targetroute '^check_target_route:' --script res://tools/check_target_route.gd ;;
+		targetroute) check targetroute '^check_target_route:' --quit-after 200000 --script res://tools/check_target_route.gd -- --nosave ;;
 		# The road arrow (F 2026-12-03): target_route.gd's guide point on six drives of the real lane graph
 		# (Rondo ONZ to Kemal, the Palm to Kemal and to Klub DESKA; follower, shortcut and stubborn drivers):
 		# arrival, arrow flips, re-plans, the guide near the lanes and off the buildings, the turn hints (headless, ~5 s).
