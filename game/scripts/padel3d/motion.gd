@@ -21,22 +21,35 @@ class Swing:
 	var stance: PackedFloat32Array
 
 
-var _run: PackedFloat32Array
-var _from: float
-var _step: float
-var _rows: int
-var _swings: Dictionary[StringName, Swing] = {}
+static var _run: PackedFloat32Array
+static var _from: float
+static var _step: float
+static var _rows: int
+static var _swings: Dictionary[StringName, Swing] = {}
 
 
 ## The easy stance before a match, racket held out to the right.
-var waiting: PackedFloat32Array
+var waiting: PackedFloat32Array:
+	get: return _waiting
+
+static var _waiting: PackedFloat32Array
+
+
+## Packed data only, for the construction cache budget.
+func pose_data_bytes() -> int:
+	var count := _run.size() + _waiting.size()
+	for data: Swing in _swings.values():
+		count += data.stance.size() + data.curve.size()
+	return count * 4
 
 
 func _init() -> void:
+	if not _swings.is_empty():
+		return
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	_from = d["from"]
 	_step = d["step"]
-	waiting = PackedFloat32Array(d["wait"])
+	_waiting = PackedFloat32Array(d["wait"])
 	for row: Array in d["run"]:
 		_run.append_array(PackedFloat32Array(row))
 	for key: String in d["strokes"]:
