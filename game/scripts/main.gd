@@ -2169,16 +2169,7 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 	if trams != null:
 		trams.bell.connect(sfx.tram_bell)
 	if traffic != null:
-		traffic.blocked_by_player.connect(func(d: Traffic.Driver) -> void:
-			if d.obstruction_reason == TrafficManners.Obstruction.PLAYER:
-				sfx.try_traffic_horn(d.pos, d.temperament == TrafficManners.Temperament.IMPATIENT,
-						-1.5, Sfx.HornReason.PLAYER_BLOCK)
-			elif TrafficManners.can_horn(traffic, d):
-				sfx.horn(d.pos, Sfx.HornReason.PLAYER_BLOCK))
-		traffic.obstruction_horn.connect(func(d: Traffic.Driver) -> void:
-			var impatient := d.temperament == TrafficManners.Temperament.IMPATIENT
-			sfx.try_traffic_horn(d.pos, impatient, -2.0 if impatient else -4.0, Sfx.HornReason.NPC_STALL))
-		traffic.bumped_driver.connect(func(d): sfx.horn(d.pos, Sfx.HornReason.BUMP))
+		TrafficManners.wire_sound(traffic, sfx)
 	if eggs != null:
 		eggs.flushed.connect(sfx.pigeons)
 	if zamkowy_life != null:
