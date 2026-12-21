@@ -1144,10 +1144,13 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		# Android's back button (project.godot `quit_on_go_back` off: before, it closed the game at
 		# once, without the save's flush). In play: the pause screen (screens v3); on it: resume.
-		if _started and title == null and hud.pause_open():
-			hud.pause_menu.resumed.emit()
-		elif _started and title == null and not get_tree().paused:
-			_open_settings(true)
+		if _started and title == null and hud != null:
+			if hud.phone_open():
+				hud.phone_hub.back()
+			elif hud.pause_open():
+				hud.pause_menu.resumed.emit()
+			elif not get_tree().paused:
+				_open_settings(true)
 	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
 		governor.interrupted = true
 		Haptics.warm()  # iOS stops the haptic engine in the background: start it again now, not in a crash's frame.

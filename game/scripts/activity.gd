@@ -1362,6 +1362,15 @@ func ring_again(_story: String) -> bool:
 	return ring()
 
 
+## Activities with several callers can attach their invitation details before the ring ends.
+func inbox_details() -> Dictionary:
+	return {}
+
+
+func ring_from_inbox(entry: Dictionary) -> bool:
+	return ring_again(str(entry.get("story", "")))
+
+
 ## Which missed calls can still be called back. Override with `ring_again` to select a saved chapter.
 func rings_for(story: String) -> bool:
 	var current := invite_id()

@@ -400,6 +400,9 @@ var local_clock: Callable:
 var _call_w := CALL_W
 ## Its words in full (a phone with no room leaves the caller's own line out, `_fit_call`).
 var _call_about_full := ""
+var _call_who := ""
+var _call_words := PackedStringArray()
+var _call_face_id := ""
 ## The ringtone is sounding (sfx.gd UI "ring"), so it is stopped once when the call view goes.
 var _ringing := false
 var _call_origin := Messages.CallOrigin.AUTO
@@ -986,6 +989,7 @@ func _on_resize() -> void:
 	_safe = ScreenPoints.measure(_screen)["safe"]
 	settings_panel.safe = _safe
 	pause_menu.safe = _safe  # an open Pause rebuilds from this, not from the size it was opened at
+	phone_hub.resize_safe(_safe)
 	if _history_panel != null:
 		_size_history()
 	if full_map != null:
@@ -1862,13 +1866,16 @@ var _can_skip := false
 ## map when it next opens.
 func language_changed(state: Dictionary) -> void:
 	set_radio_name(_radio_name)
-	if card_showing() and not _call_mode:
-		_label_card()
-		if _welcome != null:
-			compact_welcome()
-		for b: Button in _card_buttons.get_children():
-			var words: PackedStringArray = b.get_meta("card_words")
-			_set_chip(b, words[0], words[1])
+	if card_showing():
+		if _call_mode:
+			_label_call()
+		else:
+			_label_card()
+			if _welcome != null:
+				compact_welcome()
+			for b: Button in _card_buttons.get_children():
+				var words: PackedStringArray = b.get_meta("card_words")
+				_set_chip(b, words[0], words[1])
 		_card.reset_size()
 		_mark()
 	if settings_panel != null:
@@ -3418,10 +3425,10 @@ func show_call(who: String, about: String, accent: Color, about_en := "", face :
 	_set_card_x(-1)
 	_call_origin = origin
 	messages.call_rang(true, origin)
-	about = Lang.pick(about, about_en)
-	if "|" in who:
-		who = Lang.pick(who.get_slice("|", 0), who.get_slice("|", 1))
-	_set_face(face if face != "" else who, accent)
+	_call_who = who
+	_call_words = PackedStringArray([about, about_en])
+	_call_face_id = face
+	_card_face_accent = accent
 	_set_call_mode(true)
 	_card_side = true
 	_card_bottom = false
@@ -3429,12 +3436,33 @@ func show_call(who: String, about: String, accent: Color, about_en := "", face :
 	_call_t = 0.0
 	_ring_wait = 0.0
 	_call_clock.text = _clock_text()
+	for b in _call_buttons.get_children():
+		_call_buttons.remove_child(b)
+		b.queue_free()
+	# Decline on the left, answer on the right; the node names keep the card's indices.
+	for i: int in [1, 0]:
+		if i < buttons.size():
+			_call_button(i, buttons[i].split("|"))
+	_label_call()
+	_card.reset_size()
+	_show(_card, true)
+	hide_pill()
+	_mark()
+
+
+func _label_call() -> void:
+	var who := _call_who
+	if "|" in who:
+		who = Lang.pick(who.get_slice("|", 0), who.get_slice("|", 1))
+	_set_face(_call_face_id if _call_face_id != "" else who, _card_face_accent)
 	_call_status.text = Lang.pick("dzwoni…", "calling…")
 	_call_name.text = who
+	var about := Lang.pick(_call_words[0], _call_words[1])
 	# The questline it invites to (activity.gd's last line, QuestBook "invite") goes on the chip.
 	var place := ""
 	var lines := about.split("\n")
-	var invite := str(Lang.pick(str(QuestBook.fmt("invite", ["\u0001"])[0]), str(QuestBook.fmt("invite", ["\u0001"])[1]))).get_slice("\u0001", 0)
+	var pattern: Array = QuestBook.fmt("invite", ["\u0001"])
+	var invite := Lang.pick(str(pattern[0]), str(pattern[1])).get_slice("\u0001", 0)
 	if lines.size() > 0 and invite != "" and lines[-1].begins_with(invite):
 		place = lines[-1].substr(invite.length()).strip_edges()
 		lines.remove_at(lines.size() - 1)
@@ -3444,20 +3472,12 @@ func show_call(who: String, about: String, accent: Color, about_en := "", face :
 	_call_about.text = about
 	_call_about_full = about
 	_call_about.visible = about != ""
-	for b in _call_buttons.get_children():
-		_call_buttons.remove_child(b)
-		b.queue_free()
-	# Decline on the left, answer on the right; the node names keep the card's indices.
-	for i: int in [1, 0]:
-		if i >= buttons.size():
-			continue
-		var words := buttons[i].split("|")
-		_call_button(i, Lang.pick(words[0], words[1] if words.size() > 1 else ""),
-				Access.tint(Access.GREEN) if i == 0 else Access.tint(Access.RED), i == 0)
-	_card.reset_size()
-	_show(_card, true)
-	hide_pill()
-	_mark()
+	for b: Button in _call_buttons.get_children():
+		var words: PackedStringArray = b.get_meta("call_words")
+		var word := Lang.pick(words[0], words[1] if words.size() > 1 else "")
+		b.text = word
+		b.tooltip_text = word
+		b.accessibility_name = word
 
 
 ## The phone's clock: the game's time, as the map's (the device's without a game, a check's HUD).
@@ -3479,19 +3499,18 @@ func call_visible() -> bool:
 
 
 ## Screens v3: one kit button on the call ticket, 48 pt tall: the answer gold and wider (1.4:1).
-func _call_button(index: int, word: String, _colour: Color, answer: bool) -> void:
+func _call_button(index: int, words: PackedStringArray) -> void:
+	var answer := index == 0
 	var b := Button.new()
 	b.name = "button%d" % index
 	b.focus_mode = Control.FOCUS_NONE
-	b.text = word
+	b.set_meta("call_words", words)
 	b.custom_minimum_size.y = UiKit.BUTTON_H * pt
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.size_flags_stretch_ratio = 1.4 if answer else 1.0
 	UiKit.style_button(b, UiKit.Kind.PRIMARY if answer else UiKit.Kind.SECONDARY, pt, UiKit.T_META)
 	b.add_theme_font_override("font", UiKit.font_for(600))
 	b.pressed.connect(func(): _press_card(index))
-	b.tooltip_text = word
-	b.accessibility_name = word
 	_call_buttons.add_child(b)
 
 
