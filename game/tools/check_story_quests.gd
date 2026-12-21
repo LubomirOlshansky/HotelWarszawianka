@@ -981,6 +981,14 @@ func _skip_and_replay() -> void:
 	w.keep["palety_games"] = [0, 1, 8]
 	_expect("only the matching padel checkpoint is retired",
 			s.skip_current("padel", 0) and not w.keep.has(Trend.PADEL_GAMES_KEY) and w.keep.has("palety_games"))
+	QuestBook.mark_done(w.intro, "chairs")
+	QuestBook.mark_done(w.intro, "smola")
+	QuestBook.mark_run(w.intro, "meet", true)
+	w.set_meet_night(3, 2, 150)
+	w.set_meet_rematch(150, false)
+	_expect("skipping the interrupted meet retires its checkpoints with its run mark",
+			s.skip_current("meet", 0) and w.meet_night().is_empty() and w.meet_rematch().is_empty()
+			and not QuestBook.cut_short(w.intro, "meet"))
 	act.free()
 	s.free()
 	hud.free()

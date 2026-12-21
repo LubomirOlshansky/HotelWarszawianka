@@ -337,6 +337,7 @@ func _round_trip() -> void:
 	w.set_run_origin("padel", 12, 7)
 	w.set_run_origin("chairs", 10, 9)
 	w.set_meet_rematch(50, true)
+	w.set_meet_night(3, 2, 160)
 	w.districts = {"powisle": 20261031, "srodmiescie": 20261030}
 	w.syrenki = {"s01": 20261031}
 	w.intro = {"finger": 20261031, "end_seen": 20261031, "tajny_no": 2, "janusz_retry": 1}  # loop 3h slice 4
@@ -362,6 +363,7 @@ func _round_trip() -> void:
 	b.path = _scratch
 	b.load_save()
 	_expect(b.meet_rematch() == {"stake": 50, "earned": true}, "a rematch stake survives a restart")
+	_expect(b.meet_night() == {"tier": 3, "place": 2, "stake": 160}, "a paid race's tier, place and stake survive a restart")
 	_expect(b.run_origin("padel") == {"origin_launch": 12, "origin_run": 7} and b.run_origin("tajny").is_empty(),
 			"run origins survive a restart and are scoped to the checkpoint")
 	_expect(b.districts == w.districts and b.district_jobs == w.district_jobs and b.syrenki == w.syrenki,
@@ -412,6 +414,7 @@ func _round_trip() -> void:
 	_expect(b.pushed_cars() == 0, "reset() left the pushed cars' counter: %d" % b.pushed_cars())
 	_expect(b.seen_count() == 0, "reset() left the visited map: %d squares" % b.seen_count())
 	_expect(b.meet_rematch().is_empty(), "reset() clears the rematch checkpoint")
+	_expect(b.meet_night().is_empty(), "reset() clears the night meet checkpoint")
 	w.free()
 	b.free()
 

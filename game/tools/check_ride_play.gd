@@ -162,6 +162,9 @@ class PlayTod extends Node:
 class PlayWeather extends Node:
 	var state := 0
 
+	func raining() -> bool:
+		return state == 1
+
 
 ## storefronts.gd's side: the Frogs' doors.
 class PlayFrogs extends Node:
