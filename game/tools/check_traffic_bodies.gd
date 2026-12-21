@@ -2159,6 +2159,7 @@ func _check_recovery_junction(map: Node3D, cam: Camera3D) -> void:
 	traffic.add_child(crossing)
 	_check_recovery_mutual_knot(traffic, car, crossing)
 	_check_recovery_stalled_turn_back(traffic, car)
+	_check_recovery_gridlock_release(traffic, car)
 	traffic.queue_free()
 	await process_frame
 
@@ -2232,6 +2233,54 @@ func _check_held_crossing_priority(traffic: Traffic, car: Node3D, crossing: Node
 				[overlap, q.cross_gap, q.v])
 	traffic.remove(d)
 	traffic.remove(q)
+
+
+func _check_recovery_gridlock_release(traffic: Traffic, car: Node3D) -> void:
+	const DT := 1.0 / 60.0
+	var g := traffic.graph
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), 0, 0, 20.0)
+	d.race_accel = 4.0
+	traffic.race_to(d, 2, g.distances_to(2), RacePlanner.new(g).plan(2, {}, 15.0))
+	var lead := traffic.add_car(0, 0, 26.0, 0, Color.WHITE)
+	var rear := traffic.add_car(0, 0, 15.0, 0, Color.WHITE)
+	lead.held = true
+	rear.held = true
+	var knots := traffic.knots_broken
+	# Keep the gap binding while presenting the speed of a moving queue.
+	lead.v = 0.5
+	_edge_tick(traffic, d, 50.0)
+	if traffic.knots_broken != knots or d.recovery.get("failed") == true:
+		problems.append("C6b boxed racer gridlock: released into a moving queue")
+	lead.v = 0.0
+	# Even a rival allowed to run the red waits for green to use the release.
+	d.run_red = true
+	var stops := g.e_stops[0]
+	g.e_stops[0] = PackedFloat32Array([d.s + d.length * 0.5 + 1.5, g.ctrl_groups.size(), 0.0])
+	g.ctrl_groups.append(1)
+	g.ctrl_offset.append(0.0)
+	for frame in 3300:
+		g.ctrl_offset[-1] = LaneGraph.PED_GREEN + LaneGraph.AMBER_TIME + 1.0 - g.clock - DT
+		_edge_tick(traffic, d, DT)
+	if traffic.knots_broken != knots or d.recovery.get("failed") == true:
+		problems.append("C6b boxed racer gridlock: released at a red")
+	g.e_stops[0] = stops
+	g.ctrl_groups.resize(g.ctrl_groups.size() - 1)
+	g.ctrl_offset.resize(g.ctrl_offset.size() - 1)
+	var released_at := -1.0
+	for frame in 3300:
+		traffic._process(DT)
+		if released_at < 0.0 and d.visible and traffic.knots_broken > knots and d.squeeze > 0.0:
+			released_at = (frame + 1) * DT
+		if d.edge == 1:
+			break
+	var left := d.edge == 1
+	for frame in 360:
+		traffic._process(DT)
+	if released_at < 30.0 or not left or d.recovery.get("failed") != true:
+		problems.append("C6b boxed racer gridlock: release %.2f s, exit edge %d, failed %s" %
+				[released_at, d.edge, d.recovery.get("failed")])
+	for driver in [lead, rear, d]:
+		traffic.remove(driver)
 
 
 func _check_recovery_mutual_knot(traffic: Traffic, car: Node3D, crossing: Node3D) -> void:
@@ -2379,7 +2428,7 @@ func _check_recovery_dead_end(traffic: Traffic, car: Node3D, parked_wall: bool) 
 	var longest_idle := 0.0
 	var safe := true
 	var checked_squeeze := false
-	for frame in 3600:
+	for frame in 2040:
 		var count := horn_times.size()
 		var before := d.s
 		_edge_tick(traffic, d, DT)
@@ -2401,7 +2450,7 @@ func _check_recovery_dead_end(traffic: Traffic, car: Node3D, parked_wall: bool) 
 		problems.append("C6b seen dead end: safe %s, squeeze checked %s, cooldown %s, %.1f s without action, %d horns" %
 				[safe, checked_squeeze, cooldown_ok, longest_idle, horn_times.size()])
 	else:
-		print("traffic bodies: C6b seen dead end, %.1f s max without action, %d horns in 60 s" % [longest_idle, horn_times.size()])
+		print("traffic bodies: C6b seen dead end, %.1f s max without action, %d horns in 34 s" % [longest_idle, horn_times.size()])
 	traffic.obstruction_horn.disconnect(listen)
 	traffic.drop_parked(wall)
 	traffic.remove(rear)

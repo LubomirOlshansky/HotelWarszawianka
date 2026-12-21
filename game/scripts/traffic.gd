@@ -3474,6 +3474,8 @@ func _resume_cut(d: Driver) -> bool:
 	d.cut_reversing = false
 	d.back_v = 0.0
 	d.cut_wait = 0.0
+	if d.recovery != null:
+		d.recovery.refused_turn_back()
 	if d.cut_edge != d.edge:
 		d.cut_edge = d.edge
 		d.cuts_taken += 1
@@ -3601,11 +3603,25 @@ func recovery_wants_lane(d: Driver) -> bool:
 			and (d.recovery.age >= Recovery.RETRY_AT or d.move_reservation >= 0)
 
 
+## Break a stationary gridlock for a short window using the usual road-car bypass.
+func _release_gridlock(d: Driver) -> void:
+	d.squeeze = KNOT_SQUEEZE
+	d.still = KNOT_STILL - KNOT_AGAIN
+	knots_broken += 1
+
+
 func _drive(d: Driver, dt: float) -> void:
 	var ladder := Recovery.enabled(self, d)
+	var can_release := ladder and not d.chase
+	var check_stalled_back := false
 	if ladder:
 		Recovery.entered_race(d, false)
-		d.recovery.check_bypass(self, d)
+		if d.recovery.releasing:
+			d.squeeze = maxf(d.squeeze - dt, 0.0)
+			if d.squeeze <= 0.0:
+				d.recovery.gridlock_release_done()
+		else:
+			d.recovery.check_bypass(self, d)
 	elif d.recovery != null:
 		d.recovery.pause(d)
 		d.recovery = null
@@ -3629,8 +3645,11 @@ func _drive(d: Driver, dt: float) -> void:
 	if ladder and d.edge_wait >= EDGE_TURN_WAIT:
 		d.recovery.resume_turn_back(self, d)
 	if d.back == BACK_UTURN_REVERSE:
+		var cursor := d.cu
 		_reverse_uturn(d, dt)
-		return
+		check_stalled_back = can_release and d.recovery.stalled_turn_back(dt, d.cu != cursor)
+		if not check_stalled_back:
+			return
 	if d.edge_wait >= 0.0 and d.back == BACK_NONE:
 		# The boundary hold owns its own retry. A scripted hold still prevents any movement.
 		if d.persistent and d.next_edge < 0:
@@ -3638,12 +3657,13 @@ func _drive(d: Driver, dt: float) -> void:
 			return
 		d.edge_wait = -1.0
 		d.edge_failed = false
-	if d.back != BACK_NONE:
+	if not check_stalled_back and d.back != BACK_NONE:
 		# Turning back: the plan looks for the new way meanwhile; backing up is its own drive.
 		if d.plan != null and d.back_edge >= 0 and not d.cut_pending:
 			d.plan.step(d.back_edge, PLAN_SLICE)
 		if d.back != BACK_STOP and d.back != BACK_UTURN:
 			var before := Vector2(d.s, d.cu)
+			var before_edge := d.edge
 			var before_pos := d.pos
 			_drive_back(d, dt)
 			if ladder:
@@ -3656,7 +3676,11 @@ func _drive(d: Driver, dt: float) -> void:
 				else:
 					d.edge_wait += dt
 					d.edge_failed = d.edge_wait >= EDGE_GIVE_UP
-			return
+			if not can_release or not d.recovery.stalled_turn_back(dt, d.edge != before_edge or Vector2(d.s, d.cu) != before):
+				return
+			# A refused back-out can still have a blocked forward path. Look at
+			# that path before considering the release, without driving it yet.
+			check_stalled_back = true
 	var e := d.edge
 	var racer := racing_mode(d)
 	var manners := d.manner_profile and d.race_accel <= 0.0
@@ -3674,10 +3698,11 @@ func _drive(d: Driver, dt: float) -> void:
 	if d.in_conn and d.on_cut and not d.ghost and d.next_edge >= 0 and d.conn.size() == 4:
 		if not walker_index.is_empty():
 			walker_gap = _cut_gap(d, PackedFloat32Array(), Vector2i(graph.e_b[e], graph.e_a[d.next_edge]))
-		d.cut_wait = d.cut_wait + dt if walker_gap < 0.3 and d.v < 0.3 and not d.held else 0.0
-		if d.cut_wait >= CUT_BLOCK_WAIT:
-			_retreat_from_cut(d, dt)
-			return
+		if not check_stalled_back:
+			d.cut_wait = d.cut_wait + dt if walker_gap < 0.3 and d.v < 0.3 and not d.held else 0.0
+			if d.cut_wait >= CUT_BLOCK_WAIT:
+				_retreat_from_cut(d, dt)
+				return
 	if racer and d.on_cut and not d.in_conn and not d.hop_go and d.next_edge >= 0 and RaceCuts.is_link(d.conn):
 		hop_stop = _hop_look(d)
 	var v0 := graph.e_speed[e] * pace
@@ -3725,6 +3750,7 @@ func _drive(d: Driver, dt: float) -> void:
 	var recovery_departure := false
 	var recovery_obstacle := 0
 	var crawl_room := INF
+	var releasing := ladder and d.recovery.releasing
 	var physical_lead: Driver
 	var physical_gap := INF
 	var controlled := false
@@ -3732,7 +3758,8 @@ func _drive(d: Driver, dt: float) -> void:
 	var lead_parked := false
 	# The lane it is in (or curving into); the ghost reads lanes without being in them.
 	var lane_id: int = d.next_reg if d.in_conn else graph.e_lane0[e] + d.lane
-	if d.back == BACK_NONE and d.in_conn and d.halt_e < 0 and d.conn_end < 0.0 and (d.plan != null or d.on_cut):
+	var can_turn_back := not check_stalled_back and not releasing and d.back == BACK_NONE and d.halt_e < 0
+	if can_turn_back and d.in_conn and d.conn_end < 0.0 and (d.plan != null or d.on_cut):
 		# Leave room for the driver ahead to retreat. On a legacy cut, back out on the same
 		# trajectory and remember the directed refusal.
 		for o: Driver in _lane_cars[lane_id]:
@@ -3746,7 +3773,7 @@ func _drive(d: Driver, dt: float) -> void:
 					_drive_back(d, dt)
 					return
 				break
-	elif d.plan != null and d.back == BACK_NONE and not d.in_conn and d.halt_e < 0:
+	elif can_turn_back and d.plan != null and not d.in_conn:
 		# Turning back: a wall within WALL_SEE m (seen past the cars between, and from out over the
 		# centre line, where a racer ignores the cars of its own lane).
 		var wall_gap := WALL_SEE
@@ -3948,7 +3975,7 @@ func _drive(d: Driver, dt: float) -> void:
 				cut_yield = true
 				lead_v = _merge_v
 		if not d.in_conn:
-			red = _red_ahead(d)
+			red = _red_gap(d) - 0.5 if releasing and d.run_red else _red_ahead(d)
 			var stop := red
 			if hop_stop or (d.next_edge >= 0 and not _hop_held.is_empty() and _hop_held.get(d.next_edge) != null and _hop_held[d.next_edge] != d):
 				# Step 5b: a racer is hopping the street it turns into the wrong way (or a racer
@@ -3973,7 +4000,7 @@ func _drive(d: Driver, dt: float) -> void:
 				gap = hg
 				lead_v = 0.0
 				controlled = true
-		if player_on_road and not d.ghost:
+		if player_on_road and not d.ghost and not releasing:
 			var rel := Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z)
 			if rel.length_squared() < (1600.0 if d.chase else 900.0):
 				var fwd := Vector2(-sin(d.yaw), -cos(d.yaw))
@@ -4034,7 +4061,25 @@ func _drive(d: Driver, dt: float) -> void:
 		else:
 			d.cross_wait = 0.0
 		d.cross_ignore -= dt
-	if ladder and d.recovery.can_crawl(d) and red > MIN_GAP + 0.5 and not cut_yield and gap <= RACE_GAP + 0.5:
+	var yield_gap := minf(d.tram_gap, walker_gap)
+	var cut_wait := cut_yield or (d.on_cut and not d.in_conn and d.cut_wait > 0.0)
+	if can_release and not releasing and d.squeeze <= 0.0:
+		var blocker := binding_lead
+		if blocker == null and recovery_obstacle != 0:
+			blocker = instance_from_id(recovery_obstacle) as Driver
+		if d.recovery.gridlocked(self, d, dt, gap, lead_v, blocker, player_gap, red, yield_gap, cut_wait):
+			d.back = BACK_NONE
+			d.back_v = 0.0
+			d.back_wait = 0.0
+			d.edge_wait = -1.0
+			d.edge_failed = false
+			_release_gridlock(d)
+			d.recovery.releasing = true
+			d.recovery.failed = true
+			return
+	if check_stalled_back:
+		return
+	if ladder and not releasing and d.recovery.can_crawl(d) and red > MIN_GAP + 0.5 and not cut_yield and gap <= RACE_GAP + 0.5:
 		var finish_crawl := player_gap == gap and Recovery.crawl_to_finish(self, d)
 		if finish_crawl or (player_gap != gap and (recovery_cross or Recovery.queued_at_box(self, d, binding_lead))):
 			_line_settle(d)
@@ -4050,13 +4095,12 @@ func _drive(d: Driver, dt: float) -> void:
 			lead_v = 0.0
 	# A fresh or cached road-car look, squeezing through traffic, and giving up waiting
 	# can all change the road-car gap. Clearance for trams and walkers still applies.
-	var yield_gap := minf(d.tram_gap, walker_gap)
 	if yield_gap < INF and yield_gap <= gap:
 		gap = yield_gap
 		lead_v = 0.0
 		controlled = true
-	if ladder and d.back == BACK_NONE and d.recovery.tick(self, d, dt, v0, gap, lead_v, binding_lead,
-			player_gap, red, yield_gap, cut_yield or (d.on_cut and not d.in_conn and d.cut_wait > 0.0),
+	if ladder and not releasing and d.back == BACK_NONE and d.recovery.tick(self, d, dt, v0, gap, lead_v, binding_lead,
+			player_gap, red, yield_gap, cut_wait,
 			recovery_departure, recovery_obstacle, crawl_room < INF and crawl_room > 0.0):
 		return
 	if manners:
@@ -4215,12 +4259,7 @@ func _drive(d: Driver, dt: float) -> void:
 			d.squeeze -= dt  # (a racer's own squeeze runs down in `_race_overtake`)
 		if not racer and d.still > KNOT_STILL and d.squeeze <= 0.0 and d.visible and d.halt_e < 0 and not d.parked and not d.persistent \
 				and not d.ghost and not Recovery.bypass_protected(self, binding_lead) and (d.in_conn or _red_ahead(d) == INF):
-			# A gridlock in view (a ring of full queues across short streets: nobody can move, and
-			# a car in view is never released): the one that has stood longest drives through the
-			# car in its way for KNOT_SQUEEZE s, as a racer slips out of a queue (`_overtake`).
-			d.squeeze = KNOT_SQUEEZE
-			d.still = KNOT_STILL - KNOT_AGAIN
-			knots_broken += 1
+			_release_gridlock(d)
 	if racer and not d.held and d.v < 1.0:
 		d.race_still += dt
 		if race_debug and fmod(d.race_still, 1.0) < dt:
@@ -4267,6 +4306,8 @@ func _drive(d: Driver, dt: float) -> void:
 					d.back = BACK_UTURN_REVERSE
 					d.back_wait = 0.0
 					d.v = 0.0
+					if ladder:
+						d.recovery.refused_turn_back()
 					return
 		d.cu += along
 		# (A U-turn in the street ends across the road at `conn_end`, not at the next road's start.)
@@ -4600,6 +4641,8 @@ func _away_pace(d: Driver, dt: float) -> float:
 ## still behind someone with no way past for RACE_KNOT_LAST s (a knot of cars in a junction
 ## box): it slips through.
 func _race_overtake(d: Driver, leader_gap: float, player_gap: float, dt: float) -> void:
+	if d.recovery != null and d.recovery.releasing:
+		return
 	d.squeeze -= dt
 	d.lane_hold -= dt
 	d.pass_wait -= dt
@@ -5600,6 +5643,8 @@ func _back_begin(d: Driver, room: float) -> void:
 ## Turning back: gives the manoeuvre up (no room behind, the oncoming lane never free): it
 ## stands where it is and the old rule takes over (RACE_KNOT_LAST).
 func _back_give_up(d: Driver) -> void:
+	if d.recovery != null:
+		d.recovery.refused_turn_back()
 	if d.edge_wait >= 0.0:
 		d.edge_turn_at = d.edge_wait + EDGE_RETRY
 		if d.back == BACK_CURVE:
@@ -5831,6 +5876,8 @@ func _reverse_uturn(d: Driver, dt: float) -> void:
 				# The way back is boxed in too. Check the forward way again.
 				d.back = BACK_UTURN
 				d.back_wait = 0.0
+				if d.recovery != null:
+					d.recovery.refused_turn_back()
 			return
 		d.back_v = step / maxf(dt, 0.001)
 		d.back_wait = 0.0

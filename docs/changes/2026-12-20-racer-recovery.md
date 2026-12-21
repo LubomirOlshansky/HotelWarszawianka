@@ -1,4 +1,4 @@
-- Stuck rivals now honk, back up and take another way instead of slipping through cars
+- Stuck rivals now honk, back up and try another way. A rival that needs the town's gridlock release forfeits its place against the player.
 
 ## Backlog
 
@@ -9,7 +9,8 @@
 - fixed: A stalled turn-back at a boundary can resume from its current road or connector when a forward route opens.
 - fixed: Racer recovery uses the traffic horn and lane reservations, and limits each short reverse to 4 m at 1.5 m/s.
 - fixed: Racer distance starts at the U-turn’s landing point, and reading a plan leaves search work to the slice budget.
-- The legacy bench still times out when the racer has a stopped player or crossing car ahead and occupied road behind. The 18 round-four replays recovered nine finishes. Two replays recorded more body overlaps than recovery off, with zero seen squeezes across the 18.
+- When the physical recovery attempts leave a rival boxed in, 36 more seconds of stationary blockage let it use the town's six-second gridlock release. This exceeds both the 30-second red phase and the 16.3-second maximum in-race stall from the Busy real-car bench. Traffic controls and more than a metre of movement by the rival or the blocking car reset the wait. The failure stays with the rival for the race and its finish cannot beat the player. Races without a player still record the physical finish order.
+- Round five recovered eight of the nine remaining finishes in the 18 replays. The full legacy matrix finished 352 of 497 rows with the release used in 10 races. Mike's seed-four Tamka replay is the sole finish lost against recovery off. He clears his first gridlock and reaches the 420-second limit 710 m from the finish.
 - Busy real-car bench: a rival can still stand in a queue after the player has finished (the bench leaves the player's car at the finish; the game ends the race there). 8 such post-race DNFs in 60 draws with recovery on, 2 with the old drive-through rules. While a race is on, no rival stood longer than 16.3 s (old rules 22.9 s); player wins 49/60 vs 48/60. The bench reports this as `longest_racing_stall_s`.
 
 ## Decisions
@@ -21,6 +22,6 @@
 
 Red lights, trams, walkers and ordinary following suspend recovery. An adjacent lane must clear the shared occupancy check and win a reservation. When the lane attempt fails, recovery records the blockage and replans from the driver’s physical cursor.
 
-When the replan finds no route, the racer tries the physical steps again. The horn keeps its usual cooldown. Each short reverse checks the rear and stops with the tail on the current edge. The racer retries the adjacent lane through the shared reservation system. The unseen squeeze stays disabled for cars in view.
+When the replan finds no route, the racer tries the physical steps again. The horn keeps its usual cooldown. Each short reverse checks the rear and stops with the tail on the current edge. The racer retries the adjacent lane through the shared reservation system.
 
 Set `NW_ACTIVE_RECOVERY=off` for the old recovery rules on the bench. The cursor and planner fixes apply in both modes.

@@ -12,6 +12,9 @@ const RETRY_AT := 7.0
 const REVERSE_SPEED := 1.5
 const REVERSE_LIMIT := 4.0
 const RETRY_INTERVAL := 3.0
+## The ladder gets its own attempts first. A further 36 s stopped is longer
+## than a town red phase, with mandatory yields excluded from the wait.
+const GRIDLOCK_WAIT := 36.0
 const HORIZON := 2.0
 const CRAWL_SPEED := 2.0
 const CRAWL_LOOK := 3.0
@@ -20,6 +23,7 @@ const CRAWL_MARGIN := 0.08
 const CRAWL_TRAFFIC_STEP := 0.05
 
 var episodes := 0
+var failed := false
 var age := 0.0
 var reverse_used := false
 var reversing := false
@@ -44,6 +48,12 @@ var _probe_exit := -1
 var _retry_obstacle := Vector2i(-1, 0)
 var _lane_tried := false
 var _departure_tried := false
+var _gridlock_wait := -1.0
+var _gridlock_at := Vector3.INF
+var _gridlock_lead := 0
+var _gridlock_lead_at := Vector3.INF
+var _back_still := 0.0
+var releasing := false
 
 
 static func enabled(traffic: Traffic, d: Traffic.Driver) -> bool:
@@ -206,6 +216,61 @@ static func entered_race(d: Traffic.Driver, fresh: bool) -> void:
 		d.shoulder_t = 0.0
 
 
+func gridlock_release_done() -> void:
+	_clear_episode()
+	releasing = false
+
+
+func stalled_turn_back(dt: float, moved: bool) -> bool:
+	_back_still = 0.0 if moved else _back_still + dt
+	if _back_still >= Traffic.BACK_GIVE_UP:
+		refused_turn_back()
+	return not moved and _gridlock_wait >= 0.0
+
+
+func refused_turn_back() -> void:
+	_gridlock_wait = maxf(_gridlock_wait, 0.0)
+
+
+## Only a stopped, physically blocked rival with an exhausted ladder can
+## request the same release that town traffic uses.
+func gridlocked(traffic: Traffic, d: Traffic.Driver, dt: float, gap: float, lead_v: float,
+		lead: Traffic.Driver, player_gap: float, red: float, people: float, cut_wait: bool) -> bool:
+	if _gridlock_wait < 0.0:
+		return false
+	if d.run_red and not d.in_conn:
+		red = traffic._red_gap(d) - 0.5
+	if d.pos.distance_squared_to(_gridlock_at) > 1.0:
+		_gridlock_at = d.pos
+		_gridlock_wait = 0.0
+	var following := player_gap < INF and player_gap == gap
+	if following or lead != null:
+		var id := -1 if following else lead.get_instance_id()
+		var at := traffic.player_pos if following else lead.pos
+		if id != _gridlock_lead:
+			_gridlock_lead = id
+			_gridlock_lead_at = at
+		elif at.distance_squared_to(_gridlock_lead_at) > 1.0:
+			_gridlock_lead_at = at
+			_gridlock_wait = 0.0
+	if d.held or d.arrived or d.halting or d.stun > 0.0 or d.daze > 0.0 \
+			or d.pass_t > 0.0 or d.move_state != Manners.Move.IDLE or d.move_request >= 0 \
+			or (lead != null and controlled_lead(traffic, lead)) \
+			or (red < INF and red <= maxf(gap, Traffic.MIN_GAP + 0.5)) or people < INF or cut_wait \
+			or (following and traffic._player_queues(d, player_gap)):
+		_gridlock_wait = 0.0
+		return false
+	# Retries can rock back and forth within the gap. Still require a stopped
+	# car with a binding obstacle on the frame that starts the release.
+	if d.cut_pending or _probe_exit >= 0 or reversing or d.v >= 0.3 or d.back_v >= 0.15 \
+			or gap > Traffic.HELD_GAP or (lead == null and not following) \
+			or lead_v > 0.15 or (lead != null and maxf(lead.v, lead.back_v) > 0.15) \
+			or (following and traffic.player_vel.length_squared() > 0.15 * 0.15):
+		return false
+	_gridlock_wait += dt
+	return _gridlock_wait >= GRIDLOCK_WAIT
+
+
 func record_contact(now: float) -> void:
 	if not _contacts.is_empty() and now - _contacts[-1] < 0.25:
 		return
@@ -218,6 +283,7 @@ func record_contact(now: float) -> void:
 func travel(d: Traffic.Driver, metres: float) -> void:
 	if absf(metres) <= 0.0001:
 		return
+	_back_still = 0.0
 	if metres > 0.0:
 		_metres += metres
 		if age > 0.0:
@@ -260,6 +326,11 @@ func _clear_episode() -> void:
 	_retry_obstacle = Vector2i(-1, 0)
 	_lane_tried = false
 	_departure_tried = false
+	_gridlock_wait = -1.0
+	_gridlock_at = Vector3.INF
+	_gridlock_lead = 0
+	_gridlock_lead_at = Vector3.INF
+	_back_still = 0.0
 	_contacts.clear()
 	_switches = 0
 	_direction = 0
@@ -404,6 +475,7 @@ func _retry(traffic: Traffic, d: Traffic.Driver, dt: float, departure: bool, obs
 			_schedule_retry()
 			return false
 	if d.plan == null:
+		refused_turn_back()
 		_retry_physical()
 		return false
 	if d.in_conn:
@@ -418,6 +490,7 @@ func _retry(traffic: Traffic, d: Traffic.Driver, dt: float, departure: bool, obs
 			if d.plan.has_way_from(d.edge, traffic.graph.e_s1[d.edge]) and traffic._curve_back(d, true):
 				_schedule_retry()
 				return false
+		refused_turn_back()
 		_retry_physical()
 	elif departure and not _departure_tried:
 		_departure_tried = true
@@ -441,8 +514,10 @@ func _retry(traffic: Traffic, d: Traffic.Driver, dt: float, departure: bool, obs
 				traffic._begin_turn_back(d, landing)
 				return false
 		_lane_tried = false
+		refused_turn_back()
 		_retry_physical()
 	else:
+		refused_turn_back()
 		_retry_physical()
 	return false
 

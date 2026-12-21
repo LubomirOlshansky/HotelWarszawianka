@@ -448,7 +448,7 @@ func next_leg(r: Racer) -> void:
 	r.leg += 1
 	if not r.safe_dists.is_empty():
 		r.d.cut_roads = r.safe_dists[r.leg]
-	_send(r)
+	_send(r, false, true)
 
 
 ## Racer `r` has reached the end of its leg: its Driver arrived, or on the last leg with
@@ -480,6 +480,16 @@ func advance(now: float) -> void:
 			r.home = true
 			r.home_t = now
 			r.place = homes + 1
+
+
+## Keep the physical finish for field races and benchmarks. A failed recovery
+## makes that finish ineligible to decide the race against the player.
+func beat_player(r: Racer) -> bool:
+	return r.home and not recovery_failed(r)
+
+
+static func recovery_failed(r: Racer) -> bool:
+	return r.d is Traffic.Driver and r.d.recovery != null and r.d.recovery.failed
 
 
 ## The metres of course racer `r` has left (INF: not racing).
@@ -559,11 +569,11 @@ func retarget(junction: int, most := INF, send := true) -> void:
 ## they are now (`retarget`).
 func resend(r: Racer) -> void:
 	_safe_distances(r)
-	_send(r, chase_memory and r.started)
+	_send(r, chase_memory and r.started, r.started)
 
 
 ## Give the driver the session's finish checks so boundary recovery cannot affect an arrival.
-func _send(r: Racer, same_chase := false) -> void:
+func _send(r: Racer, same_chase := false, same_race := false) -> void:
 	var dist := distances(r, r.leg)
 	var next_plan := plan(r, r.leg)
 	if traffic is Traffic:
@@ -577,7 +587,10 @@ func _send(r: Racer, same_chase := false) -> void:
 			zone.w = home_within
 			if home_circle and radius > 0.0 and at != Vector2.INF:
 				zone = Vector4(at.x, at.y, radius, home_within)
+		var failed := same_race and recovery_failed(r)
 		traffic.race_to(r.d, legs[r.leg], dist, next_plan, same_chase, zone)
+		if failed and r.d.recovery != null:
+			r.d.recovery.failed = true
 	else:
 		traffic.race_to(r.d, legs[r.leg], dist, next_plan)
 

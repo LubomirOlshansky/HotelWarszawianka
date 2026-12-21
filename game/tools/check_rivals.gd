@@ -70,7 +70,7 @@ const WIN_GREEN := Color("#56d68a")
 const LOSE_RED := Color("#e2574c")
 const LOCKED_GREY := Color("#9a93ab")
 const GOLD := Color("#ffcf3a")
-const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R"]
+const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S"]
 const GROUNDED := ["Najpierw dokończ wyścig", "Finish the race first"]
 const HALINA_APPROACH := "Panie, mrugnij pan, to się ścigamy do bazaru!"
 const HALINA_CHALLENGE := ["Mój Paszat nie kopci, on się rozgrzewa. Jedziemy %s!", "Z Niemiec, od jednego pana, nieklepany. Jedziemy %s!"]
@@ -250,6 +250,7 @@ func _run() -> void:
 	_part_run("P", _route_records)
 	_part_run("Q", _q_first_v2)
 	_part_run("R", _polna_boundary)
+	_part_run("S", _failed_rival_finishes_first)
 	for part: String in PARTS:
 		if (_only.is_empty() or part in _only) and not _marks.has(part):
 			problems.append("part %s did not run to its end (a script error?)" % part)
@@ -793,6 +794,19 @@ func _c_lose() -> void:
 	_ok(_rv.raced(), "a lost race counts as raced")
 	_eq(_wallet.payments.size(), 0, "still nothing paid")
 	_eq(_hud.cards, ["PRZEGRANA · 2. MIEJSCE"], "one card in the whole race")
+
+
+func _failed_rival_finishes_first() -> void:
+	_race_on(JANUSZ, 0)
+	var d: Traffic.Driver = _rv._racer.d
+	d.recovery.set("failed", true)
+	d.arrived = true
+	_rv._track(1.0 / 60.0)
+	_ok(_rv._racer.home and _rv._racer.place == 1, "the failed rival crossed first on the road")
+	_ok(_rv.state == Rivals.State.RACE, "the failed rival's finish leaves the player in the race")
+	if _rv.state == Rivals.State.RACE:
+		_finish_now()
+	_eq(_hud.card_en, "Win · 1st", "the player's finish wins against the failed rival")
 
 
 # --- D. given up with the cross ----------------------------------------------------------------------

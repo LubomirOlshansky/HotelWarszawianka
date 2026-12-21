@@ -357,6 +357,7 @@ class Probe:
 	var overlap_log: Array = []
 	var slips := 0
 	var slips_seen := 0
+	var gridlock_released := false
 	var passes := 0
 	var overtaken := 0
 	var behind_longest := 0.0
@@ -472,6 +473,8 @@ class Probe:
 				if d.visible:
 					slips_seen += 1
 			_squeezing = squeezing
+		if d is Traffic.Driver and d.recovery != null and d.recovery.failed:
+			gridlock_released = true
 		if frames % 2 == 0:
 			_scan(t, traffic, ghost, player_live)
 		cars += traffic.drivers().size() - (1 if ghost == null else 2)
@@ -1864,7 +1867,8 @@ func _fill(out: Dictionary, probe: Probe, d, r: RaceSession.Racer, session: Race
 	if OS.is_stdout_verbose() and crawl.y > CRAWL_MAX and probe.crawl_end >= 0:
 		print("    longest crawl %.1f s ended at %.1f s on %s (%.0f, %.0f) at %.1f m/s" % [crawl.y, probe.crawl_end * DT, probe._street(probe.edge_at[probe.crawl_end]), probe.px[probe.crawl_end], probe.pz[probe.crawl_end], probe.v[probe.crawl_end]])
 	var n := maxi(probe.frames, 1)
-	out["winner"] = "player" if out.has("player_time") else ("rival" if out["finished"] else "nobody")
+	var eligible: bool = not probe.gridlock_released or out.get("player", "none") == "none"
+	out["winner"] = "player" if out.has("player_time") else ("rival" if out["finished"] and eligible else "nobody")
 	out["left_m"] = (snappedf(session.metres_left(r), 1.0) if session != null else -1.0) if not out["finished"] else 0.0
 	out["driven_m"] = snappedf(probe.driven, 1.0)
 	out["mean_kmh"] = snappedf(probe.driven / maxf(float(out["time"]) - float(out["hold_s"]), 1.0) * 3.6, 0.1)
@@ -1881,6 +1885,7 @@ func _fill(out: Dictionary, probe: Probe, d, r: RaceSession.Racer, session: Race
 	out["overtaken"] = probe.overtaken
 	out["slips"] = probe.slips
 	out["slips_seen"] = probe.slips_seen
+	out["gridlock_released"] = probe.gridlock_released
 	out["overlaps"] = probe.overlaps
 	out["rams"] = probe.rams
 	out["head_ons"] = probe.head_ons
