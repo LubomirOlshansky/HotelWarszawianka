@@ -487,6 +487,7 @@ dom_oficerski
 dom_parafialny_barbara
 dom_partii
 dom_pod_krolami
+dom_polonii
 dom_poselski
 dom_studencki_4
 dom_technika
