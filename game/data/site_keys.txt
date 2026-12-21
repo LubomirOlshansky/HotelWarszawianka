@@ -1400,6 +1400,7 @@ targowa_east
 targowa_west_81
 targowa_west_83
 teatr
+teatr_narodowy
 teatr_polski
 teppera_duckerta
 teresy
