@@ -7,3 +7,9 @@
 ## Evidence
 
 `release_evidence.py --selftest` gained fixtures (partial green after full red, failed map setup, interrupted shard, complete table with a WARN); each fails on the old judge (Sol build, re-run here). `ci_tier.py --selftest` asserts an `opening-drive` shard for a dialogue-only change. No workflow YAML change. Live Actions run of the new shard is the first-PR proof.
+
+`tools/release_known_red.txt` is untouched.
+
+Proof on the real build 21 nightly (run 50699342983, sha 52e6d19f, new judge over that commit's own tools, since the expected shard plan comes from the checkout): with `first10-run` known, `known  run: first10-run: ...` and `release_evidence: OK on 52e6d19fc401`; with an empty known list, `RED    run: first10-run: exit 1 ... garage never triggered` and `REFUSED`. Run from today's main instead, it refuses with "expected steps ... logged ..." on all four shards because the plan changed since: the judge must run from the commit being cut (release.sh does).
+
+CI cost for a content-only PR: `quick` plus one `opening-drive` shard (ci_tier's own estimate 60 s for the step, plus map setup, which is cached). Estimated from the ci_tier table, not yet measured on a live content-only run; link to be added when one exists.
