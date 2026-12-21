@@ -509,6 +509,9 @@
 # docs/streets/ may never get worse), `models` runs tools/model_library.py --check (every model a
 # street record names is in the library or on its wanted list), `overrides` runs
 # game/tools/check_object_overrides.gd (every id in game/data/road_objects.json names a barrier).
+# Fence answers (2026-12-21): `barriertiers` runs tools/barrier_tiers.py --check, a fresh plan against the
+# committed fv2 answers. It needs terrain.json, which `postpasses`' quick shard lacks, so it is a smoke step.
+#
 # W2 of the walls look (2026-11-15): `barrierlook` runs game/tools/check_barrier_look.gd (the palette's
 # barrier_look is the default the checks were measured in, panels since the switch-on of 2026-12-05; every barrier type on the map has a `looks` row; the typed drawing's
 # triangles and colliders per draw kind on a flat synthetic map; the alt colours stable). W4
@@ -1576,6 +1579,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "barriergates" $secs "$(grep '^barrier_gates: [0-9]' $logs/barriergates.log | tail -1)" ;;
 				*) row FAIL "barriergates" $secs "$(grep -m1 'FAIL' $logs/barriergates.log) ($logs/barriergates.log)" ;;
+			esac ;;
+		barriertiers)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/barrier_tiers.py --check > $logs/barriertiers.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "barriertiers" $secs "$(grep '^barrier_tiers: ' $logs/barriertiers.log | tail -1)" ;;
+				*) row FAIL "barriertiers" $secs "$(grep '^barrier_tiers: ' $logs/barriertiers.log | tail -1) ($logs/barriertiers.log)" ;;
 			esac ;;
 		graftgraph)
 			t0=$EPOCHREALTIME
