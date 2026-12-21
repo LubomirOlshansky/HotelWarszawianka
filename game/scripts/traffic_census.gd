@@ -27,6 +27,10 @@ var _held_trams: Dictionary[Trams.Tram, bool] = {}
 var _lane_changes := 0
 var _eligible_multilane_samples := 0
 var _completed_moves := 0
+var _completed_changes := 0
+var _in_view_changes := 0
+var _in_view_passes := 0
+var _player_move_contacts: Dictionary[int, float] = {}
 var _reversals := 0
 var _overtake_events := PackedInt32Array([0, 0, 0, 0, 0])
 var _overtake_brakes := 0
@@ -82,6 +86,7 @@ func _init(traffic: Traffic, walkers: Pedestrians = null, trams: Trams = null) -
 func advance(dt: float) -> void:
 	_sample_scene()
 	_elapsed += dt
+	_check_player_contact()
 	var vel := _traffic.player_vel
 	if vel.x * vel.x + vel.z * vel.z > (3.0 / 3.6) ** 2:
 		_moving += dt
@@ -124,14 +129,15 @@ func move_started(d: Traffic.Driver) -> void:
 
 ## Measure actual lateral travel. One manoeuvre can contribute at most once per window.
 func move_step(d: Traffic.Driver, along: float, off: float) -> void:
-	if absf(off - d.off) <= EPS or not _in_view(d.pos, d.size.y):
+	if absf(off - d.off) <= EPS:
 		return
 	if along <= EPS:
 		_stationary_slides[d.generation] = d.move_signalled_at
 	var half := Manners.LaneMoves._nose(d)
 	var g := _traffic.graph
-	if d.in_conn or (d.move_before.x < 0 and d.s - half <= g.e_s0[d.edge] + Manners.LaneMoves.JUNCTION_BUFFER) \
-			or (d.move_after.x < 0 and d.s + along + half >= g.e_s1[d.edge] - Manners.LaneMoves.JUNCTION_BUFFER):
+	var pad := 0.0 if Manners.LaneMoves.town_approach(d) else Manners.LaneMoves.JUNCTION_BUFFER
+	if d.in_conn or (d.move_before.x < 0 and d.s - half <= g.e_s0[d.edge] + pad) \
+			or (d.move_after.x < 0 and d.s + along + half >= g.e_s1[d.edge] - pad):
 		_junction_moves[d.generation] = d.move_signalled_at
 
 
@@ -148,9 +154,13 @@ func reservation_accepted(d: Traffic.Driver) -> void:
 ## A centreline commit can still recover to its source. Count a completed ordinary
 ## move when the owner settles, and compare the directions of consecutive moves.
 func move_completed(d: Traffic.Driver) -> void:
-	if d.move_reason == Manners.MoveReason.SIREN or not Manners.LaneMoves.overtake_driver(_traffic, d) \
-			or not _in_view(d.pos, d.size.y):
+	if d.move_reason == Manners.MoveReason.SIREN or not Manners.LaneMoves.overtake_driver(_traffic, d):
 		return
+	if _traffic.player_on_road and Manners.LaneMoves.player_body_contact(_traffic, d):
+		_player_move_contacts[d.generation] = d.move_signalled_at
+	if d.move_reason != Manners.MoveReason.OVERTAKE and d.move_reason != Manners.MoveReason.RETURN:
+		_completed_changes += 1
+		_in_view_changes += int(_in_move_view(d))
 	var now := _traffic.graph.clock
 	if _last_moves.has(d):
 		var previous: Array = _last_moves[d]
@@ -170,7 +180,10 @@ func move_completed(d: Traffic.Driver) -> void:
 
 
 func overtake_event(d: Traffic.Driver, event: Manners.OvertakeEvent) -> void:
-	if _in_view(d.pos, d.size.y):
+	if event == Manners.OvertakeEvent.PASSED:
+		_overtake_events[event] += 1
+		_in_view_passes += int(_in_move_view(d))
+	elif _in_view(d.pos, d.size.y):
 		_overtake_events[event] += 1
 
 
@@ -225,8 +238,19 @@ func overtake_road(reasons: PackedStringArray) -> void:
 
 
 func overtake_sweep(d: Traffic.Driver, actor: Traffic.Driver, term: String, lane: int, values: Dictionary) -> void:
+	var blocker := "protected_interval"
+	if term == "player_body":
+		blocker = "player"
+	elif actor != null and actor.kind == Traffic.Kind.BUS:
+		blocker = "bus"
+	elif term == "near_body":
+		blocker = "near_occupant"
+	elif actor != null:
+		blocker = "lane_car"
 	values.merge({"time": _traffic.graph.clock, "edge": d.edge, "s": d.s, "speed": d.v,
-			"driver": d.generation, "source_lane": d.lane, "target_lane": lane, "term": term})
+			"driver": d.generation, "source_lane": d.lane, "target_lane": lane, "term": term, "blocker": blocker,
+			"during_signal": d.move_state == Manners.Move.SIGNAL_AND_CHECK,
+			"move_reason": String(Manners.MoveReason.find_key(d.move_reason)).to_lower()})
 	if actor != null:
 		values.merge({"actor": actor.generation, "kind": actor.kind, "actor_edge": actor.edge,
 				"actor_lane": actor.lane, "actor_s": actor.s, "actor_speed": actor.v,
@@ -245,8 +269,8 @@ func overtake_brake(d: Traffic.Driver, inserter: Traffic.Driver) -> void:
 				or inserter.scene_glance == hint.generation and inserter.scene_glance_until > now)) \
 				or now - inserter.scene_departure_at < 1.3):
 		_scene_follower_brakes[Vector3i(hint.generation, d.generation, inserter.generation)] = true
-	if inserter.move_reason > Manners.MoveReason.RETURN or inserter.move_to_lane != d.lane \
-			or inserter.move_edge != d.edge or not _in_view(inserter.pos, inserter.size.y):
+	if inserter.move_reason == Manners.MoveReason.SIREN or inserter.move_to_lane != d.lane \
+			or inserter.move_edge != d.edge or not Manners.LaneMoves.overtake_driver(_traffic, inserter):
 		return
 	var crossing := inserter.move_generation == inserter.generation \
 			and (inserter.move_state == Manners.Move.CROSS or inserter.move_state == Manners.Move.SETTLE)
@@ -262,6 +286,21 @@ func overtake_brake(d: Traffic.Driver, inserter: Traffic.Driver) -> void:
 			return
 	_last_overtake_brake[inserter] = [inserter.generation, inserter.move_signalled_at]
 	_overtake_brakes += 1
+
+
+## The street rig disables collisions. Check the actual oriented footprints
+## each frame so it still registers a lane mover touching the player.
+func _check_player_contact() -> void:
+	if not _traffic.player_on_road:
+		return
+	var moves := _traffic._lane_moves
+	for i in moves.owner_count:
+		var d := moves.owners[i]
+		if d.move_state < Manners.Move.CROSS or d.move_state == Manners.Move.DISPLACED \
+				or _player_move_contacts.get(d.generation, -INF) == d.move_signalled_at:
+			continue
+		if Manners.LaneMoves.player_body_contact(_traffic, d):
+			_player_move_contacts[d.generation] = d.move_signalled_at
 
 
 func horn(at: Vector3, reason: int, admitted: bool, played: bool) -> void:
@@ -374,6 +413,10 @@ func _sample_scene() -> void:
 			if rel.length_squared() < reach * reach and Traffic._boxes_overlap(d, o, rel):
 				_scene_overlaps[Vector3i(hint.generation, mini(d.generation, o.generation),
 						maxi(d.generation, o.generation))] = true
+
+
+func _in_move_view(d: Traffic.Driver) -> bool:
+	return d.pos.distance_squared_to(_traffic.player_pos) <= Manners.VIEW_RANGE_SQ and _in_view(d.pos, d.size.y)
 
 
 func _sample() -> void:
@@ -489,8 +532,12 @@ func _emit_window(seconds: float) -> void:
 		"accepted_overtakes": _overtake_events[Manners.OvertakeEvent.ACCEPTED],
 		"town_overtakes": passed,
 		"town_overtakes_per_eligible_multilane_car_minute": passed / multilane_minutes if multilane_minutes > 0.0 else null,
-		"completed_ordinary_lane_changes": _completed_moves,
-		"completed_ordinary_lane_changes_per_eligible_multilane_car_minute": _completed_moves / multilane_minutes if multilane_minutes > 0.0 else null,
+		"town_overtakes_in_view": _in_view_passes,
+		"completed_lane_moves": _completed_moves,
+		"completed_ordinary_lane_changes": _completed_changes,
+		"completed_ordinary_lane_changes_in_view": _in_view_changes,
+		"completed_ordinary_lane_changes_per_eligible_multilane_car_minute": _completed_changes / multilane_minutes if multilane_minutes > 0.0 else null,
+		"lane_move_player_contacts": _player_move_contacts.size(),
 		"return_opportunities": return_opportunities, "safe_returns": returned,
 		"immediate_lane_reversals": _reversals,
 		"immediate_lane_reversal_share": float(_reversals) / _completed_moves if _completed_moves > 0 else null,
@@ -515,6 +562,10 @@ func _emit_window(seconds: float) -> void:
 	_lane_changes = 0
 	_eligible_multilane_samples = 0
 	_completed_moves = 0
+	_completed_changes = 0
+	_in_view_changes = 0
+	_in_view_passes = 0
+	_player_move_contacts.clear()
 	_reversals = 0
 	_overtake_events.fill(0)
 	_overtake_funnel.fill(0)

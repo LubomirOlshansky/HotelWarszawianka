@@ -671,6 +671,7 @@ class Driver:
 	var slow_leader_generation := -1
 	var slow_leader_since := 0.0
 	var ovt_check_at := 0.0
+	var balance_check_at := 0.0
 	var ovt_opportunity_seen := false
 	var ovt_leader_id := 0
 	var ovt_leader_generation := -1
@@ -1653,7 +1654,7 @@ func _manage() -> void:
 		if not gone and _counts_total() > _target + 6 and d.kind != Kind.POLICE:
 			gone = absf(l.x) > view_half.x + 12.0 or absf(l.y) > view_half.y + 12.0
 		# Stuck out of sight for a long time (a jam that will never clear).
-		if gone or d.still > 45.0:
+		if (gone and not Manners.LaneMoves.finishing_overtake(self, d)) or d.still > 45.0:
 			_release(d)
 			i -= 1
 	var tries := 600 if not _filled else 30
@@ -4066,6 +4067,8 @@ func _drive(d: Driver, dt: float) -> void:
 				and (d.ovt_leader_id != 0 or d.slow_leader_generation >= 0 or (physical_lead != null and d.visible))):
 			gap = _lane_moves.consider_overtake(self, d, physical_lead, gap, v0,
 					not controlled and not recovering and physical_gap == gap)
+		if overtake_phase and d.visible and not controlled and not recovering and physical_gap == gap:
+			_lane_moves.consider_balance(self, d, physical_lead, physical_gap, v0)
 		# Only run the town decision when a physical obstruction can bind, or an open
 		# episode may need clearing. Ordinary queue followers take the IDM path below.
 		var lead_waiting := lead_parked or (slow and lead != null and lead.v < Manners.STOPPED_V \

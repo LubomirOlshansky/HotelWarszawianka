@@ -111,7 +111,9 @@ for route in $routes; do
 done
 python3 -I - "$mode" "$quality" "$city" "$density" "$seconds" "${#geometry_args}" "${reports[@]}" <<'PY'
 """Print the completed runs together, preserving zero counts and absent first events."""
+from collections import Counter
 import json
+from pathlib import Path
 import sys
 
 mode = sys.argv[1]
@@ -127,6 +129,7 @@ headers = ["Route", "Seed", "Moving s", "Pacing s", "Seen", "Ind.", "Prov.", "/m
 rows = []
 crashes = []
 authored_prepared = authored_seen = 0
+census_rows = []
 for path in sys.argv[7:]:
     with open(path, encoding="utf-8") as report:
         run = json.load(report)
@@ -182,6 +185,16 @@ for path in sys.argv[7:]:
                  f'{sum(p["mean_ahead_30m"] for p in people):.1f}',
                  f'{walkers["mean_in_view"]:.1f}', f'{walkers["mean_ahead_30m"]:.1f}',
                  f'{timing["mean"]:.1f}', str(timing["p95"])])
+    road = Counter()
+    windows = 0
+    with Path(path).with_suffix(".log").open(encoding="utf-8") as log:
+        for line in log:
+            if line.startswith("traffic census: "):
+                census = json.loads(line.removeprefix("traffic census: "))
+                road.update(census["overtake_road_rejections"])
+                windows += 1
+    if windows:
+        census_rows.append((cfg["route"], cfg["seeds"]["sample"], road))
 widths = [max(map(len, column)) for column in zip(headers, *rows)]
 print(f"Street exposure ({mode}, {city}, {density} traffic, scenario day 2026-12-11)")
 print("Route rig without car physics or collision.")
@@ -213,5 +226,12 @@ if crashes:
         print(f"Crash scene exposure: {exposed}/{placed} ({exposed / placed:.1%})")
     if approaches:
         print(f"Blocked-lane negotiation: {negotiated}/{approaches} ({negotiated / approaches:.1%})")
+if census_rows:
+    print("\nPassing-lane rejection terms (a lane request can match several rules)")
+    print("Route          Seed   Approach  Turn-only  Bus lane  Short edge  No adjacent")
+    for route, seed, road in census_rows:
+        print(f"{route:14} {seed:4}  {road['protected_junction_approach']:9}  "
+              f"{road['turn_only_lane']:9}  {road['bus_lane']:8}  {road['edge_too_short']:10}  "
+              f"{road['no_adjacent_lane']:11}")
 PY
 print -u2 -r -- "street sample: finished in ${SECONDS}s"
