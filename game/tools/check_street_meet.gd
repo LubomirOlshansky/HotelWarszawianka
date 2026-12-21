@@ -1515,7 +1515,21 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	ahead1.pos = goal
 	m._step_t = 0.0
 	var peak_before_finish := m.race_most_usec
+	# OP21-A1 (Opus 5.6 review): a racer the camera sees at the finish keeps its place; it is not
+	# parked straight into the stadium ring 190 m away (`_ring_late` takes it there out of view).
+	var seen_was: bool = _traffic.seen
+	_traffic.seen = true
+	var before_finish: Array[Vector3] = []
+	for r: Dictionary in m._racers:
+		before_finish.append(m._racer_pos(r))
 	_frames(DT)
+	var jumped := 0
+	for i in mini(before_finish.size(), m._racers.size()):
+		if m._racer_pos(m._racers[i]).distance_to(before_finish[i]) > 3.0:
+			jumped += 1
+	_ok(m.place > 0 and jumped == 0 and m._ring_late.size() > 0 and not m._drifting,
+			"OP21-A1: no racer in view jumps at the finish (%d jumped, %d on their way to the ring)" % [jumped, m._ring_late.size()])
+	_traffic.seen = seen_was
 	var race_finish := m._run_t
 	var stadium_gap: Vector3 = m.meets[1]["gap"]
 	_ok(_in(Meet.Stage.TO_MEET) and m.target_position() == stadium_gap, "S3-37: the first grounded finish frame settles and targets the plaza gap")
@@ -1934,6 +1948,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_check_b23_neighbours()
 	_check_b23_audio()
 	_check_close_finishes()
+	_check_ring_late_exits()
 	_other.free()
 	_ok(_m.stadium_ticks > 0 and _m.stadium_max_usec < 2000,
 			"stadium quarter-second tick sampled and below the headless sanity cap (max %d us)" % _m.stadium_max_usec)
@@ -2122,6 +2137,37 @@ func _check_airborne() -> void:
 
 
 ## Reopening before and after the stadium fine keeps the current route, stake and one race payment.
+## OP21-A1 (audit, 21 Dec): every exit of the racers still on their way to the stadium ring. A quit
+## mid-way empties the list and gives them back to traffic; reopening the paid race puts the whole
+## cast in the ring with the drift on (`_show_second_meet` without `after_race`).
+func _check_ring_late_exits() -> void:
+	var m := _m
+	var seen_was: bool = _traffic.seen
+	_traffic.seen = true
+	_jump("race")
+	_until(func() -> bool: return m._racers.any(func(r: Dictionary) -> bool: return r["d"] != null and r["d"].active and not r["d"].parked), 12.0)
+	m._race_done(2)
+	var late: Array = []
+	for l: Dictionary in m._ring_late:
+		late.append((l["r"] as Dictionary)["d"])
+	_ok(late.size() > 0 and not m._drifting, "OP21-A1 exits: racers in view at the finish wait for their ring slots, the drift with them")
+	_hud.abort_pressed.emit()
+	_ok(m._ring_late.is_empty() and not m._stadium_cast and late.all(func(d: Variant) -> bool: return d == null or not d.active or not d.persistent),
+			"OP21-A1 exits: a quit mid-way empties the list and gives the waiting racers back to traffic")
+	var bank := _rematch_bank(false)
+	_jump("race")
+	_until(func() -> bool: return m._racers.any(func(r: Dictionary) -> bool: return r["d"] != null and r["d"].active and not r["d"].parked), 12.0)
+	m._race_done(2)
+	_ok(not m._ring_late.is_empty(), "OP21-A1 exits: the restore case starts with racers on their way")
+	_reload_rematch(bank)
+	_until(func() -> bool: return m.busy(), Activity.RESUME_SETTLE + 2.0)
+	_ok(m.meet_i == 1 and m._stadium_cast and m._ring_late.is_empty() and m._drifting,
+			"OP21-A1 exits: reopening the paid race puts the whole cast in the ring with the drift on")
+	_traffic.seen = seen_was
+	if m.busy():
+		_hud.abort_pressed.emit()
+
+
 func _check_race_restart() -> void:
 	var m := _m
 	var bank := _rematch_bank(false)
@@ -2369,6 +2415,11 @@ func _check_touch_shifts() -> void:
 		_touch(view, 1, nitro, true)
 		_ok(m._gear == 0 and touch_hud.nitro_held, "NM05: the nitro button keeps its own touch")
 		_touch(view, 1, nitro, false)
+		# OP21-A2: the default sliding strip is the steering thumb's; putting it down never shifts.
+		var strip := touch_hud._strip_hint_centre()
+		_touch(view, 2, strip, true)
+		_ok(m._gear == 0 and touch_hud.stick_active(), "OP21-A2: the steering strip keeps its own touch in a live drag")
+		_touch(view, 2, strip, false)
 		_ok(m._gear == 0 and m._tacho.k < Meet.SHIFT_SHOW
 				and hint.visible and words[0] != words[1]
 				and hint.text == Meet.Lang.pick(words[0], words[1]) and touch_hud.gas,

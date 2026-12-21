@@ -3798,6 +3798,24 @@ static func quest_mark(r: Vector2, radius: float, pt: float) -> Dictionary:
 	return {"at": r.limit_length(reach), "pinned": pinned, "dir": dir, "radius": QUEST_DOT * pt}
 
 
+## A quest's racers on the full map too (F 21 Dec, Nocny spot: "the rivals don't show on the map"):
+## a racer at screen point `p` inside `inner` is drawn there at QUEST_DOT_FULL pt; off the screen it
+## waits on the edge of `inner`, smaller, on the way to it (like the main line's star).
+static func full_quest_mark(p: Vector2, inner: Rect2, pt: float) -> Dictionary:
+	var on := inner.has_point(p)
+	return {"at": p if on else p.clamp(inner.position, inner.end), "edge": not on,
+			"radius": (QUEST_DOT_FULL if on else QUEST_DOT) * pt}
+
+
+## Radius of a quest racer on the full map, in points (bigger than the minimap's QUEST_DOT).
+const QUEST_DOT_FULL := 7.0
+
+
+## The quest racers last given to set_quest_dots, for the full map (map coordinates).
+func quest_dots() -> Dictionary:
+	return {"at": _quest_dots, "colour": _quest_dot_colours}
+
+
 # --- every frame -----------------------------------------------------------------------------
 
 ## RADIO held RADIO_HOLD s skips once per press (called every frame with the time; a check can
@@ -4162,7 +4180,12 @@ func _over_touch_ui(at: Vector2) -> bool:
 func allows_drag_shift_touch(at: Vector2) -> bool:
 	if not visible or away or touch_off or _pedals_hidden or modal_open() or phone_open() or full_map_open():
 		return false
+	if get_tree() != null and get_tree().paused:
+		return false  # OP21-A7: the HUD runs through a pause; a shift never does
 	if _over_touch_ui(at) or skip_tips_rect().has_point(at) or _on_nitro(at) or _on_arrow(at) != 0:
+		return false
+	# OP21-A2 (Opus 5.6 review): the default sliding strip is the steering thumb's, as the arrows are.
+	if scheme == CLASSIC and not _arrows_on() and _on_strip_hint(at):
 		return false
 	if at.distance_to(_brake_centre()) < _brake_reach():
 		return false

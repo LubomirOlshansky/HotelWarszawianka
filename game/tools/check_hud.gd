@@ -124,6 +124,22 @@ func _check_kit_font() -> void:
 ## Playtest 20 Dec point 5 ("unclear where the rival is"): a quest racer's minimap mark is at least
 ## QUEST_DOT pt, stays inside the rim with room for its arrow, and once out of reach it is pinned
 ## with the arrow pointing on towards the racer.
+## F 21 Dec: the full map shows a quest's racers too: on screen at their point, at least as big as the
+## minimap's mark; off screen pinned inside the view's edge, never lost.
+func _check_full_quest_mark() -> void:
+	var pt := 2.0
+	var inner := Rect2(Vector2(36, 36), Vector2(1200, 600))
+	if Hud.QUEST_DOT_FULL < Hud.QUEST_DOT:
+		problems.append("full-map racer mark %.1f pt is smaller than the minimap's %.1f" % [Hud.QUEST_DOT_FULL, Hud.QUEST_DOT])
+	var on: Dictionary = Hud.full_quest_mark(Vector2(400, 300), inner, pt)
+	if on["edge"] or (on["at"] as Vector2) != Vector2(400, 300):
+		problems.append("an on-screen racer moved on the full map")
+	for far: Vector2 in [Vector2(-500, 300), Vector2(4000, -900), Vector2(600, 5000)]:
+		var off: Dictionary = Hud.full_quest_mark(far, inner, pt)
+		if not off["edge"] or not inner.grow(0.01).has_point(off["at"]):
+			problems.append("an off-screen racer at %s is not pinned inside the full map's edge" % far)
+
+
 func _check_quest_mark() -> void:
 	var pt := 3.0
 	var radius := 60.0 * pt
@@ -1202,6 +1218,7 @@ func _run() -> void:
 	_check_kit_font()
 	_check_android_points()
 	_check_quest_mark()
+	_check_full_quest_mark()
 	_check_quiet_driving()
 	await _check_stand_alone()
 	_check_offers_wait()
