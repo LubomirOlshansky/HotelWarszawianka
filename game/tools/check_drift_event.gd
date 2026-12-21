@@ -399,6 +399,12 @@ func _e1_gate() -> void:
 		t2 += 0.5
 	_expect(ev.phase == Activity.Phase.RING and t2 >= DriftEvent.NEXT_CALL.x, "E1: after a no he rings again at %.0f s (want %.0f-%.0f)" % [t2, DriftEvent.NEXT_CALL.x, DriftEvent.NEXT_CALL.y])
 	_expect((ev.hud as Fakes.Hud).toasts.size() > 0, "E1: a no gets Darek's line")
+	# Build 23 moves the night meet off the stadium (street_meet.gd MEETS): Bokiem keeps its own car park,
+	# so its name and ring never depend on a meet row (a missing row put the gate at INF, silently).
+	var gname := DriftEvent.gate_name()
+	var gat := DriftEvent.gate_point([52.2297, 21.0122])
+	_expect(gname.size() == 2 and str(gname[0]) != "" and str(gname[1]) != "" and gat.is_finite(),
+			"E1: Bokiem's car park has its own name and point, not a street_meet MEETS row")
 	_free(ev)
 
 
