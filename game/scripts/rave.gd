@@ -1340,6 +1340,14 @@ func _enter(verdict: String) -> void:
 	if verdict != "out" and enter_club.is_valid():
 		pl += " " + entry_note()[0]
 		en += " " + entry_note()[1]
+	# The story's next step under the result (Smoła is chapter 5 of 7, F 2026-12-21: "I left Smolna
+	# and nothing triggered"): the line the other chapters' handoff cards carry. The next friend's
+	# owed call (story_quests.gd `owed`) rings once the player is out of the room and free.
+	var nid := handoff_id() if verdict != "out" else ""
+	if nid != "":
+		var next := handoff_line(nid)
+		pl += "\n" + str(next[0])
+		en += "\n" + str(next[1])
 	var pay_card: bool = verdict != "out" and enter_club.is_valid()
 	var buttons := PackedStringArray(["PŁACĘ %d ZŁ|PAY %d ZŁ" % [ENTRY, ENTRY], "POTEM|LATER"]) if pay_card else PackedStringArray(["OK"])
 	show_card([title, title_en], [pl, en], buttons, PAY_LIFE if pay_card else RESULT_LIFE)
