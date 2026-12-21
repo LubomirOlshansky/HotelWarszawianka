@@ -1,4 +1,4 @@
-# ADR-0049: Street encounters read one route-ahead geometry owner
+# ADR-0050: Street encounters read one route-ahead geometry owner
 
 - Status: accepted
 - Date: 2026-12-21
