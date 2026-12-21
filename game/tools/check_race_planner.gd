@@ -529,7 +529,8 @@ func _recovery_detour() -> void:
 	# the block via edge 4589. Waiting for that exit is much cheaper.
 	var driven: Array = race.get("edges", [])
 	_expect(4441 in driven and 4589 not in driven,
-			"Mike's temporary connector blockage must wait for edge 4441 instead of detouring through edge 4589")
+			"Mike's temporary connector blockage must wait for edge 4441 instead of detouring through edge 4589 (%s s, finished %s, turned back %s, edges %s)"
+			% [race.get("time"), race.get("finished"), race.get("turned_back"), str(driven)])
 
 
 func _races() -> void:
