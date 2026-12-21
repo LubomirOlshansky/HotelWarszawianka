@@ -389,7 +389,6 @@ var drag_won := false
 var _drag_valid := false
 ## A real drag was lost this night: its halved pot is owed when the card closes (a later false start keeps it owed).
 var _pot_halved := false
-var nights := 0
 ## The night's pot in zł (unpaid until the drag), its sums for the result card, seconds since the yes,
 ## the siren tell's clock (-1: none), the cautions seen so far.
 var pot := 0
@@ -398,7 +397,9 @@ var _night_t := 0.0
 ## The seconds NA CZAS allows this night (POT_PUNCTUAL, more for a long way).
 var _punctual := POT_PUNCTUAL
 var _tell_t := -1.0
-var _cautions_seen := 0
+var _cautions_seen := Vector2i.ZERO
+## Detection pays raid 2's fine up front. Its pursuit owns any caution through the pull-over.
+var _raid2_pursuit := false
 var raid_clean := false
 
 var _rng := RandomNumberGenerator.new()
@@ -483,8 +484,9 @@ var _rival_k := 1.0
 ## His run\'s time from the line (s): shown on the card when you beat him before he crossed.
 var _rival_time := 0.0
 var _tree: DragTree
-## The false-start lights timeout belongs to the attempt that armed it.
+## Delayed feedback belongs to the drag attempt that armed it.
 var _drag_attempt := 0
+var _banner_serial := -1
 var _tacho: DragTacho
 var _gate: MeshInstance3D
 var _tree_t := 0.0
@@ -510,6 +512,7 @@ var _accel_was := 1.0
 ## rematch that skipped the restore) must not take that tune for the car's own.
 var _tuned := false
 var _nitro_was := false
+## The difficulty of both races, frozen when the night is accepted.
 var _night := 1
 var _nitro_save: Array = []
 var _nitro_charge_was := 1.0
@@ -1322,13 +1325,13 @@ func _run_tick(_dt: float) -> void:
 		return
 	match stage:
 		Stage.TO_MEET:
-			var m: Dictionary = meets[0]
+			var m: Dictionary = meets[meet_i]
 			_status("%s · SPOT" % String(m["name"][0]).to_upper(), "Stań w luce między autami", "Park in the gap between the cars",
 					_at, m["gap"], COLOUR)
 			if _arrived(_due, _at, _kmh, m["gap"], MEET_R):
-				if _night_t <= _punctual:
+				if meet_i == 0 and _night_t <= _punctual:
 					_pot_add(POT_ON_TIME, "NA CZAS", "ON TIME")
-				_start_meet(0)
+				_start_meet(meet_i)
 		Stage.MEET, Stage.MEET2:
 			_talk_t -= _due
 			var lines: Array = MEET_LINES if stage == Stage.MEET else MEET2_LINES
@@ -1342,7 +1345,6 @@ func _run_tick(_dt: float) -> void:
 				else:
 					_tell_t -= _due
 					if _tell_t <= 0.0:
-						_tell_t = -1.0
 						_raid()
 		Stage.RAID, Stage.RAID2:
 			_t_raid(_due)
@@ -1399,7 +1401,7 @@ func has_target() -> bool:
 func target_position() -> Vector3:
 	match stage:
 		Stage.TO_MEET:
-			return meets[0]["gap"]
+			return meets[meet_i]["gap"]
 		Stage.RACE:
 			return meets[1]["at"]
 		Stage.TO_DRAG:
@@ -1441,7 +1443,7 @@ static func beat_of(st: int) -> int:
 
 ## The night bar (3.2): five pips, the beat under way lit, and the pot: "●●○○○ · 140 zł".
 func night_bar() -> String:
-	var b := beat_of(stage)
+	var b := beat_of(Stage.MEET2 if stage == Stage.TO_MEET and meet_i == 1 else stage)
 	var bar := ""
 	for i in PIPS:
 		bar += "●" if i <= b else "○"
@@ -1465,11 +1467,11 @@ func _pot_add(zl: int, pl: String, en: String) -> void:
 	_log("pot +%d (%s) = %d" % [zl, en, pot])
 
 
-## The wallet's cautions today (the joke notebook), 0 where there is none (tests).
-func _cautions_now() -> int:
-	if wallet != null and "cautions_today" in wallet:
-		return int(wallet.cautions_today)
-	return 0
+## The joke notebook's last date and its count on that date.
+func _cautions_now() -> Vector2i:
+	if wallet != null and "cautions_day" in wallet:
+		return Vector2i(wallet.cautions_day, wallet.cautions_today)
+	return Vector2i.ZERO
 
 
 ## A caution written in the night halves the pot (MANDAT), once per caution; never to nothing by itself.
@@ -1477,10 +1479,9 @@ func _mandat_poll() -> void:
 	if stage == Stage.NONE or stage == Stage.RESULT:
 		return
 	var c := _cautions_now()
-	if c < _cautions_seen:
-		_cautions_seen = c  # the day turned over: the notebook starts again
-	elif c > _cautions_seen:
-		_cautions_seen = c
+	var is_new := c.y > 0 and (c.x != _cautions_seen.x or c.y > _cautions_seen.y)
+	_cautions_seen = c
+	if is_new and not _raid2_pursuit:
 		_fine_pot()
 
 
@@ -1531,6 +1532,27 @@ func _line(l: Array, seconds := 4.5) -> void:
 	dialogue.bubbles.say(anchor, who, String(l[1]), String(l[2]), seconds, BUBBLE)
 
 
+## A banner's timer belongs to this run, this drag attempt and this exact HUD show.
+func _show_meet_banner(message: String, colour: Color, seconds := 0.0) -> void:
+	hud.show_banner(message, colour)
+	_banner_serial = int(hud.banner_serial)
+	if seconds <= 0.0:
+		return
+	var run := run_serial
+	var attempt := _drag_attempt
+	var banner := _banner_serial
+	get_tree().create_timer(seconds).timeout.connect(func() -> void:
+		if phase == Phase.RUN and run == run_serial and attempt == _drag_attempt and banner == _banner_serial:
+			_hide_meet_banner())
+
+
+## Release the meet's banner without hiding a newer message from another HUD caller.
+func _hide_meet_banner() -> void:
+	if hud != null and _banner_serial == int(hud.banner_serial):
+		hud.hide_banner()
+	_banner_serial = -1
+
+
 # --- the call ---------------------------------------------------------------------------------
 
 ## The phone rings (--meet-call too). False with no meets or unless idle.
@@ -1552,10 +1574,11 @@ func _offer_card() -> Dictionary:
 					"\"Hey! The %s meets tonight on Plac Defilad. Lena's doing donuts, Tadek brought the Skajlajner. You in? Keep it quiet, the cops read the internet too.\"" % CLUB]}
 
 
-## Declining a cut-short run releases the rematch with the kit's saved run mark.
+## Declining a cut-short run clears its checkpoints with the kit's saved run mark.
 func _declined() -> void:
 	if wallet != null and story_mark.is_valid() and cut_short():
 		wallet.clear_meet_rematch()
+		wallet.clear_meet_night()
 	super._declined()
 
 
@@ -1595,28 +1618,39 @@ func meet_in_person() -> bool:
 	return true
 
 
-## An accepted drag rematch waits for a free moment, including before the first valid drag.
+## A paid race or accepted rematch waits for a free moment to resume.
 func _keep_resume_waiting(id: String) -> bool:
-	return (id == "meet" and wallet != null and not wallet.meet_rematch().is_empty()) or super._keep_resume_waiting(id)
+	if id == "meet" and wallet != null:
+		if not wallet.meet_rematch().is_empty() or int(wallet.meet_night().get("place", 0)) > 0:
+			return true
+	return super._keep_resume_waiting(id)
 
 
-## The approach toast names the first meet so the player knows where to go.
+## The approach toast names the meet the player needs to reach.
 func _meet_directions() -> Array:
-	var meet_name: Array = meets[0]["name"]
+	var meet_name: Array = meets[meet_i]["name"]
 	return ["Jedź na spot: %s" % meet_name[0], "Drive to the meet: %s" % meet_name[1]]
 
 
-## Resume an accepted rematch at the strip, or open the night at the Plac Defilad meet.
+## Reopen at the last checkpoint, or start a new night at Plac Defilad.
 func _begin() -> void:
-	nights += 1
 	pot = 0
+	place = 0
+	last_pay = []
 	_pot_halved = false
 	pot_parts.clear()
 	_night_t = 0.0
 	_tell_t = -1.0
 	raid_clean = false
+	_raid2_pursuit = false
 	_cautions_seen = _cautions_now()
-	var rematch: Dictionary = wallet.meet_rematch() if wallet != null and run_story != "" else {}
+	var resumable := wallet != null and run_story == "meet" and cut_short()
+	var saved: Dictionary = wallet.meet_night() if resumable else {}
+	_night = int(saved.get("tier", _saved_night()))
+	if resumable and saved.is_empty():
+		wallet.set_meet_night(_night)
+		wallet.save()
+	var rematch: Dictionary = wallet.meet_rematch() if resumable else {}
 	if not rematch.is_empty():
 		pot = rematch["stake"]
 		_pot_halved = rematch["earned"]
@@ -1631,14 +1665,20 @@ func _begin() -> void:
 		return
 	var g0: Vector3 = meets[0]["gap"]
 	_punctual = maxf(POT_PUNCTUAL, Vector2(_at.x, _at.z).distance_to(Vector2(g0.x, g0.z)) * PUNCT_PER_M)
-	_show_meet(0)
-	var g: Vector3 = meets[0]["gap"]
+	place = int(saved.get("place", 0))
+	if place > 0:
+		last_pay = place_pay(place)
+		pot = int(saved["stake"])
+		_show_second_meet()
+	else:
+		_show_meet(0)
+	var g: Vector3 = meets[meet_i]["gap"]
 	set_target(Vector2(g.x, g.z), false, g, MEET_R * 0.7)
 	stage = Stage.TO_MEET
 	_hold_t = 0.0
 	var directions := _meet_directions()
 	hud.toast(directions[0], directions[1])
-	_log("accepted: to %s" % meets[0]["id"])
+	_log("accepted: to %s" % meets[meet_i]["id"])
 
 
 # --- the meets --------------------------------------------------------------------------------
@@ -1671,7 +1711,7 @@ func _show_meet(i: int) -> void:
 		cm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, atan2(p.x, p.z)), p))
 	_crowd.visible = true
 	var slots: Array = m["slots"]
-	if i == 0:
+	if i == 0 or _racers.is_empty():
 		_racers.clear()
 		var e: int = m["door"]["e"]
 		var s: float = m["door"]["s"]
@@ -1701,7 +1741,7 @@ func _start_meet(i: int) -> void:
 	clear_target()
 	stage = Stage.MEET if i == 0 else Stage.MEET2
 	_talk_i = 0
-	_talk_t = 0.5
+	_talk_t = 0.5 if i == 0 else 1.5
 	_log("at meet %s" % meets[i]["id"])
 
 
@@ -1723,16 +1763,22 @@ func _tell() -> void:
 	if police != null and "sfx" in police and police.sfx != null:
 		var m: Dictionary = meets[meet_i]
 		var c: Vector3 = m["at"]
-		police.sfx.police_siren(c + Vector3(60.0, 0.0, 0.0))
+		police.sfx.meet_warning_siren(c + Vector3(60.0, 0.0, 0.0))
 	Access.buzz(30, 0.4)
 	_log("siren tell")
+
+
+## The warning belongs to the meet. The police retain their chase siren.
+func _stop_tell() -> void:
+	_tell_t = -1.0
+	if police != null and "sfx" in police and police.sfx != null:
+		police.sfx.meet_warning_siren(Vector3.INF)
 
 
 ## The sirens: police.gd's raid on the meet, the crowd runs, every racer scatters.
 func _raid() -> void:
 	var m: Dictionary = meets[meet_i]
-	if police != null and "sfx" in police and police.sfx != null:
-		police.sfx.police_siren(Vector3.INF)
+	_stop_tell()
 	# CZYSTO: already well away from the ring when the sirens land: no cordon boxes anyone in.
 	var gap: Vector3 = m["gap"]
 	raid_clean = is_clean(_at, gap)
@@ -1744,11 +1790,13 @@ func _raid() -> void:
 	_chase_seen = false
 	_chasers_sent = false
 	_line(RAID_LINES[0], 3.0)
-	get_tree().create_timer(1.2).timeout.connect(func() -> void: _line(RAID_LINES[1 + (meet_i % 2)], 3.5))
-	hud.show_banner("NALOT!", COLOUR)
-	get_tree().create_timer(1.6).timeout.connect(func() -> void:
-		if hud != null:
-			hud.hide_banner())
+	var run := run_serial
+	var raid_stage := stage
+	var reply: Array = RAID_LINES[1 + (meet_i % 2)]
+	get_tree().create_timer(1.2).timeout.connect(func() -> void:
+		if run == run_serial and stage == raid_stage:
+			_line(reply, 3.5))
+	_show_meet_banner("NALOT!", COLOUR, 1.6)
 	var sent := 0
 	if meet_i == 1:
 		_search_begin()
@@ -1782,6 +1830,10 @@ func _t_raid(dt: float) -> void:
 
 
 func _on_chase_ended(how: String) -> void:
+	if _raid2_pursuit:
+		# The police may write the caution and end the pursuit between two meet ticks.
+		_mandat_poll()
+		_raid2_pursuit = false
 	if stage == Stage.RAID or stage == Stage.RAID2:
 		_log("chase ended: %s" % how)
 		_chase_seen = true
@@ -1846,13 +1898,11 @@ func _search_frame(dt: float) -> void:
 func _search_found() -> void:
 	search_found = true
 	_search_end()
-	hud.show_banner(Lang.pick("ZNALEZIONY!", "FOUND!"), Color("#ff2a3a"))
-	get_tree().create_timer(1.6).timeout.connect(func() -> void:
-		if hud != null:
-			hud.hide_banner())
+	_show_meet_banner(Lang.pick("ZNALEZIONY!", "FOUND!"), Color("#ff2a3a"), 1.6)
 	var sent := 0
 	if police != null and police.has_method("raid"):
 		sent = int(police.raid(meets[1]["at"], RAID_CARS, RAID_LEVEL, 0.0))
+	_raid2_pursuit = sent > 0
 	_fine_pot()
 	_log("searchlight: found, %d patrol cars" % sent)
 
@@ -2157,7 +2207,7 @@ func _pack_top() -> float:
 	var pc := 0
 	if car != null and "top_mult" in car and "accel_mult" in car:
 		pc = Ladder.car_class(float(car.top_mult), float(car.accel_mult))
-	return Ladder.class_top(Ladder.club_class(nights), pc)
+	return Ladder.class_top(Ladder.club_class(_night), pc)
 
 
 func _player_top() -> float:
@@ -2194,7 +2244,7 @@ func _race_prepare() -> void:
 		var k := int(r.get("glow", 0))
 		# The player's rivals level (settings.gd `rivals`; docs/design/race-difficulty.md), fixed for the race.
 		r["r"] = _race.add(r["d"], String(r["name"]), Ladder.at_level(Ladder.club(k), level), Ladder.CLUB_PACE,
-				{"top": _pack_top(), "dice": hash("%s/%d" % [r["name"], nights]), "from": int(meets[0]["door"]["e"]),
+				{"top": _pack_top(), "dice": hash("%s/%d" % [r["name"], run_serial]), "from": int(meets[0]["door"]["e"]),
 				"ease": Ladder.race_ease(level, 0), "cuts_of": Ladder.club(k)})
 	_race.prepare()
 	_race_t = 0.0
@@ -2320,20 +2370,27 @@ func _race_status() -> void:
 ## Arrived at meet 2 in place `p`: the pay, the new ring (racers who are there park in it; the rest
 ## come in out of sight), the club talks.
 func _race_done(p: int) -> void:
+	if place > 0:
+		return
 	place = p
 	_race_end()
 	last_pay = place_pay(p)
-	# The money goes to the pot; the respect is paid now.
-	if wallet != null:
-		wallet.pay(0, int(last_pay[1]), "meet_race")
 	var title := "PIERWSZY!" if p == 1 else "%d. MIEJSCE" % p
 	var title_en := "FIRST!" if p == 1 else "PLACE %d" % p
 	_pot_add(int(last_pay[0]), title, title_en)
+	if wallet != null:
+		if run_story == "meet" and cut_short():
+			wallet.set_meet_night(_night, place, pot)
+		wallet.pay(0, int(last_pay[1]), "meet_race")
 	var w := _w("pot_place")
 	hud.toast(str(w[0]) % [title, last_pay[1], pot], str(w[1]) % [title_en, last_pay[1], pot])
-	hide_status()
-	clear_target()
 	_log("race done: place %d of %d, +%d zł +%d" % [p, _racers.size() + 1, last_pay[0], last_pay[1]])
+	_show_second_meet()
+	_start_meet(1)
+
+
+## The stadium ring at the race finish, or rebuilt there when the paid race is restored.
+func _show_second_meet() -> void:
 	_show_meet(1)
 	var slots: Array = meets[1]["slots"]
 	var c: Vector3 = meets[1]["at"]
@@ -2359,9 +2416,6 @@ func _race_done(p: int) -> void:
 		if r["node"] != null:
 			_put_node(r["node"], slot, yaw)
 	_glow_frame()
-	stage = Stage.MEET2
-	_talk_i = 0
-	_talk_t = 1.5
 	_skajlajner.visible = true
 	var last: Vector3 = slots[slots.size() - 1]
 	_put_node(_skajlajner, c + (last - c) * 0.6, atan2(-(c.x - last.x), -(c.z - last.z)))
@@ -2476,8 +2530,9 @@ func _watch() -> void:
 		for j in 2:
 			_put_node(cars[j], strip_at(0.0, -float(strip["lane_gap"]) * j), strip_yaw())
 	_put_node(_skajlajner, strip_at(-12.0, -float(strip["lane_gap"])), strip_yaw())
+	var run := run_serial
 	get_tree().create_timer(5.0).timeout.connect(func() -> void:
-		if stage == Stage.WATCH:
+		if run == run_serial and stage == Stage.WATCH:
 			_line(DRAG_LINES["boss"], 4.0))
 	_log("watch: two pairs, then START DRAG")
 
@@ -2509,6 +2564,7 @@ func _stage() -> bool:
 	if police != null and not police.can_stage_drag():
 		return false
 	hud.hide_pill()
+	_hide_meet_banner()
 	_drag_attempt += 1
 	for sh in _shows:
 		for c: Node3D in sh["cars"]:
@@ -2544,7 +2600,6 @@ func _stage() -> bool:
 	_nitro_was = bool(car.nitro_owned)
 	_nitro_charge_was = float(car.nitro_charge)
 	# One bottle from the second night, none on the first, the drag's strength (critique 3.4).
-	_night = drag_night()
 	car.nitro_owned = _night >= 2
 	car.nitro_on = false
 	car.nitro_charge = 1.0
@@ -2744,9 +2799,13 @@ func _launch(grade: String) -> void:
 	_log("launch: %s (revs %.2f)" % [grade, _revs])
 
 
-## Which night's drag this is (1 to 4): the club wins so far plus one; a card from before the ladder starts
-## at night 2 (critique, open question).
+## The active night's tier for Tadek and the pack.
 func drag_night() -> int:
+	return _night
+
+
+## Saved club wins plus one, with tier 2 for a legacy club card without wins.
+func _saved_night() -> int:
 	if wallet == null:
 		return 1
 	var wins := int(wallet.keep.get("wnrc_wins", 0))
@@ -2763,11 +2822,11 @@ func _on_nitro() -> void:
 	if _gear <= 1:
 		car.nitro_cancel()
 		_spin_t = SPIN_S
-		hud.show_banner(Lang.pick("BUKSOWANIE!", "WHEELSPIN!"), Color("#ffb21e"))
+		_show_meet_banner(Lang.pick("BUKSOWANIE!", "WHEELSPIN!"), Color("#ffb21e"))
 		_log("bottle: wheelspin in gear %d" % (_gear + 1))
 	elif _since_perfect <= SHOT_WINDOW:
 		car.nitro_extend(STRZAL_S)
-		hud.show_banner(Lang.pick("STRZAŁ!", "SHOT!"), Color("#38f6ff"))
+		_show_meet_banner(Lang.pick("STRZAŁ!", "SHOT!"), Color("#38f6ff"))
 		_log("bottle: STRZAŁ in gear %d" % (_gear + 1))
 	else:
 		_log("bottle: plain in gear %d" % (_gear + 1))
@@ -2791,31 +2850,28 @@ func _shift(how: String, k := 1.0) -> void:
 		"perfect":
 			_boost_t = BOOST_S
 			_since_perfect = 0.0
-			hud.show_banner(Lang.pick("IDEALNIE!", "PERFECT!"), Color("#3cff6a"))
+			_show_meet_banner(Lang.pick("IDEALNIE!", "PERFECT!"), Color("#3cff6a"), 0.7)
 			Access.buzz(40, 0.6)
 		"early":
 			_pen_m = EARLY_BOG
 			_pen_t = EARLY_S
-			hud.show_banner(Lang.pick("ZA WCZEŚNIE", "TOO EARLY"), Color("#ffb21e"))
+			_show_meet_banner(Lang.pick("ZA WCZEŚNIE", "TOO EARLY"), Color("#ffb21e"), 0.7)
 		"short":
 			_pen_m = short_mult(k)
 			_pen_t = SHORT_S
-			hud.show_banner(Lang.pick("KRÓTKO", "SHORT"), Color("#ffe34a"))
+			_show_meet_banner(Lang.pick("KRÓTKO", "SHORT"), Color("#ffe34a"), 0.7)
 		"good":
-			hud.show_banner(Lang.pick("DOBRZE", "GOOD"), Color("#f2f2f2"))
+			_show_meet_banner(Lang.pick("DOBRZE", "GOOD"), Color("#f2f2f2"), 0.7)
 		"late":
 			_pen_m = LATE_MULT
 			_pen_t = LATE_S
-			hud.show_banner(Lang.pick("ZA PÓŹNO", "LATE"), Color("#ffb21e"))
+			_show_meet_banner(Lang.pick("ZA PÓŹNO", "LATE"), Color("#ffb21e"), 0.7)
 		"auto":
 			_pen_m = LATE_MULT
 			_pen_t = LATE_S
-			hud.show_banner(Lang.pick("SPÓŹNIONY BIEG", "MISSED SHIFT"), Color("#ffb21e"))
+			_show_meet_banner(Lang.pick("SPÓŹNIONY BIEG", "MISSED SHIFT"), Color("#ffb21e"), 0.7)
 		_:
-			hud.show_banner("BIEG %d" % (_gear + 1), Color("#f2f2f2"))
-	get_tree().create_timer(0.7).timeout.connect(func() -> void:
-		if hud != null and stage == Stage.DRAG:
-			hud.hide_banner())
+			_show_meet_banner("BIEG %d" % (_gear + 1), Color("#f2f2f2"), 0.7)
 	_log("shift to %d: %s" % [_gear + 1, how])
 
 
@@ -2829,15 +2885,16 @@ func _drag_end(won: bool, how: String) -> void:
 		result = Result.GOLD if won else Result.SILVER
 	_restore_car()
 	hud.hide_pill()
-	hud.hide_banner()
+	_hide_meet_banner()
 	_tacho.visible = false
 	_quiet(false)
 	_tree.visible = how == "false"
 	if _tree.visible:
 		# Astra bug hunt 2026-12-07 E21: this timeout must leave a rematch's lights alone.
+		var run := run_serial
 		var attempt := _drag_attempt
 		get_tree().create_timer(2.0).timeout.connect(func() -> void:
-			if attempt == _drag_attempt:
+			if run == run_serial and attempt == _drag_attempt and stage == Stage.RESULT:
 				_tree.visible = false)
 	hud.cue("win" if won else "fail")
 	var pay: Array = DRAG_PAY if won else DRAG_LOSE
@@ -2845,6 +2902,7 @@ func _drag_end(won: bool, how: String) -> void:
 	# paid when the card is closed (a rematch risks it again).
 	var pot_was := pot
 	var cashed := 0
+	var respect_gain := 0 if not won and _pot_halved else int(pay[1])
 	if _drag_valid:
 		if won:
 			cashed = pot * 2
@@ -2852,7 +2910,7 @@ func _drag_end(won: bool, how: String) -> void:
 		else:
 			pot = pot / 2
 			_pot_halved = true
-	pay = [cashed, int(pay[1])]
+	pay = [cashed, respect_gain]
 	# A jump start or a run off the strip is no run: nothing paid, nothing counted (before, the
 	# loser's respect and a job tick for a tap of the gas on the line, again with every REWANŻ).
 	if wallet != null and _drag_valid:
@@ -2860,6 +2918,7 @@ func _drag_end(won: bool, how: String) -> void:
 		var prize: String = wallet.settle(func() -> String:
 			# Astra bug hunt 2026-12-07 A08, E06: save the unclaimed pot with the loss that earned it.
 			wallet.clear_meet_rematch()
+			wallet.clear_meet_night()
 			wallet.set_pending_meet_pot(pot)
 			# A first loss also settles the chapter so REMATCH can save a replay mark.
 			pay_and_bank(int(pay[0]), int(pay[1]), "meet_drag")
@@ -2876,6 +2935,7 @@ func _drag_end(won: bool, how: String) -> void:
 		# A void rematch ends the attempt and returns any earned stake to the payout card.
 		wallet.settle(func() -> void:
 			wallet.clear_meet_rematch()
+			wallet.clear_meet_night()
 			if _pot_halved:
 				wallet.set_pending_meet_pot(pot)
 			# Clear the run mark through the kit without issuing a receipt for a void drag.
@@ -2999,6 +3059,7 @@ func _restake_pot() -> void:
 		var pending: bool = wallet.clear_pending_meet_pot()
 		if run_story != "" and story_mark.is_valid():
 			wallet.set_meet_rematch(pot, _pot_halved)
+			wallet.set_meet_night(_night)
 			if _marked == "":
 				_marked = run_story
 				story_mark.call(_marked, true)
@@ -3043,8 +3104,16 @@ func drop(by_player: bool) -> void:
 		police.stand_down()
 	_log("gave up in %s" % STAGES[stage])
 	if phase == Phase.RUN and wallet != null:
-		wallet.clear_meet_rematch()  # the kit clears and saves the associated run mark
+		wallet.clear_meet_rematch()
+		wallet.clear_meet_night()  # the kit clears and saves the associated run mark
 	super.drop(by_player)
+
+
+## Closing a void result also retires the night's checkpoint with its run mark.
+func finish(how := "done") -> void:
+	if wallet != null and run_story == "meet":
+		wallet.clear_meet_night()
+	super.finish(how)
 
 
 func _quit_words() -> Array:
@@ -3057,6 +3126,8 @@ func _quit_words() -> Array:
 func _ended() -> void:
 	var was_on := stage != Stage.NONE
 	if was_on:
+		_stop_tell()
+		_hide_meet_banner()
 		if stage == Stage.LINE or stage == Stage.DRAG:
 			_restore_car()
 		hud.hide_pill()
@@ -3084,6 +3155,8 @@ func _ended() -> void:
 func jump(beat: String) -> void:
 	if phase == Phase.IDLE:
 		start()
+	if _tell_t >= 0.0:
+		_stop_tell()
 	match beat:
 		"meet":
 			if place_car.is_valid():
