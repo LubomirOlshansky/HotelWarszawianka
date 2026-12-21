@@ -135,6 +135,20 @@ func _poll(exposure: Exposure, frames: int, visible: Callable) -> void:
 
 
 func _check_exposure_boundaries() -> void:
+	var window := Exposure.new()
+	window.window_begin("fixture")
+	var action := {"key": "fixture/one", "owner": "fixture"}
+	window.window_sample(0.3, [], [action, action])
+	window.window_sample(0.2, [], [])
+	window.window_sample(0.3, [], [action])
+	var measurement := window.window_report()
+	if measurement["continuous"] != 0 or measurement["exposed"] != 1:
+		problems.append("two interrupted 0.3 s spans should earn cumulative credit only")
+	window.window_sample(0.3, [], [action])
+	window.window_sample(1.0, [], [])
+	measurement = window.window_report()
+	if measurement["continuous"] != 1 or not is_equal_approx(measurement["longest_quiet_seconds"], 1.0):
+		problems.append("continuous group credit or trailing quiet gap incorrect")
 	var visible := func(_p: Vector3) -> bool: return true
 	for phase in 6:
 		var exposure := Exposure.new()
@@ -155,6 +169,11 @@ func _check_exposure_boundaries() -> void:
 
 
 func _check_exposure_participants() -> void:
+	var boundary := Exposure.place_person(Vector3(30, 0, 0), Vector3.ZERO, Vector2.RIGHT, false, Vector3.ZERO, 18)
+	var outside := Exposure.place_person(Vector3(30.01, 0, 0), Vector3.ZERO, Vector2.RIGHT, true, Vector3.ZERO, 18)
+	var other_level := Exposure.place_person(Vector3(1, 10, 0), Vector3.ZERO, Vector2.RIGHT, true, Vector3.ZERO, 18)
+	if boundary != Vector4i(0, 1, 0, 0) or outside != Vector4i(1, 0, 0, 0) or other_level != Vector4i.ZERO:
+		problems.append("place census miscounted the ahead boundary, intersection or road level")
 	var exposure := Exposure.new()
 	var positions := [Vector3.LEFT, Vector3.LEFT]
 	var visible := func(p: Vector3) -> bool: return p.x >= 0.0
