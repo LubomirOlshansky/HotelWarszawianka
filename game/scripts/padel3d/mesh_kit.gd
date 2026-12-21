@@ -104,8 +104,10 @@ func mesh() -> ArrayMesh:
 	return m
 
 
-func done(shadows := true, rough := 0.8) -> MeshInstance3D:
+func done(shadows := true, rough := 0.8, label := "") -> MeshInstance3D:
 	var node := MeshInstance3D.new()
+	if not label.is_empty():
+		node.name = label
 	node.mesh = mesh()
 	var mat := ShaderMaterial.new()
 	mat.shader = PAINT

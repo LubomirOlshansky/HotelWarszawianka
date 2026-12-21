@@ -1129,6 +1129,9 @@ func _remember_frame(dt: float, now := false) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(wet_streaks) and wet_streaks.get_parent() == null:
 		wet_streaks.free()  # a check's main.gd that never built the world (no tree owns it)
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		if is_instance_valid(hud):
+			hud.release_all()
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST]:
 		_remember_frame(0.0, true)
 		# Whatever waited for the next save (a smashed fence, a pushed car...): iOS may close a
@@ -4877,7 +4880,7 @@ func _quest_entries() -> Array:
 		elif nxt == Ladder.FINAL and rivals.start_marker() != Vector2.INF:
 			out.append(Lines.entry("final", "final", Lines.Line.CAR, "Trzy mosty · Seba czeka", "Three bridges · Seba waits",
 					rivals.start_marker(), Rivals.FINAL_COLOUR))
-	if rides != null and rides.can_request(true) and hud.vehicle_shown:  # the phone is locked until the first success (phone.gd): no row that does nothing
+	if rides != null and rides.can_list_request() and hud.vehicle_shown:  # the phone is locked until the first success (phone.gd): no row that does nothing
 		out.append(Lines.entry("ride", "ride", Lines.Line.CAR, "Łuber · poproś o kurs", "Łuber · ask for a ride",
 				Vector2.INF, Rides.COLOUR, "ride"))
 	if tapczan != null:
@@ -6261,6 +6264,8 @@ func _main_line_tick(dt: float) -> void:
 		if stories != null and not (first10 != null and first10.first_win_waits()):  # R01: no story before the first kebab
 			var busy := _quest_running() or activities.busy() or not quest_pin.is_empty() or (jobs != null and jobs.pointing())
 			f.merge(stories.star_facts(busy, first10 != null and first10.friends_wait()))
+			f["story_running"] = activities.chapter_run()
+			f["story_run_at"] = hud.markers.target() if f["story_running"] else Vector2.INF
 	main_step = MainLine.now(f)
 	# The star is the marker registry's MAIN mark (TD-13), written only when it moves.
 	if main_step["at"] != hud.markers.where("main:star"):
@@ -6842,8 +6847,20 @@ func _on_pinch(ratio: float) -> void:
 		_zoom_view(1)
 
 
+## Foreground screens get their own input. The venue owner includes the floor 38 visit.
+func _city_commands_available() -> bool:
+	if not _started or title != null or hud == null or not hud.visible or get_tree().paused or hud.modal_open():
+		return false
+	if (padel != null and padel.inside) or (club != null and club.inside) or venues.inside_name() != "":
+		return false
+	if fotka != null and fotka.is_open():
+		return false
+	var focus := get_viewport().gui_get_focus_owner()
+	return not (focus is LineEdit or focus is TextEdit)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not _started or title != null:
+	if not _city_commands_available():
 		return
 	var pad := Gamepad.command(event)
 	if pad != "":
@@ -6864,7 +6881,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not _started or title != null:
+	if not _city_commands_available():
 		return
 	var key := event as InputEventKey
 	if key and key.pressed and not key.echo:
@@ -6904,9 +6921,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				settings.perf = show_perf
 				settings.save()
 			KEY_ESCAPE:
-				if phone == null or not phone.close_if_open():
-					_open_settings(true)
-				get_viewport().set_input_as_handled()  # else the pause screen resumes on it (check_pause B7)
+				_open_settings(true)
+				if hud.pause_open():
+					get_viewport().set_input_as_handled()  # the newly opened menu must not resume on this press
 			KEY_U:
 				# Loop G1: Auto → Low → Medium → High → Ultra → Experimental → Auto.
 				_blip_sound()
