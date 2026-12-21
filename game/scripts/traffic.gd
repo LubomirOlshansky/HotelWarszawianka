@@ -424,8 +424,8 @@ const RACE_GRIP_MOST := 19.0
 const SIDE_ACCEL := 5.0
 const SIDE_SPEED := 4.0
 const SIDE_SLOPE := 0.4
-## A racer slower than this (m/s) turns its nose no further from its road than SIDE_SLOPE allows
-## while it edges aside (`_place`).
+## A racer slower than this (m/s) that edges round a stopped car (a swerve) turns its nose no
+## further from its road than SIDE_SLOPE allows (`_place`).
 const CRAWL_TURN_V := 3.0
 ## The most a crawling racer's nose turns from its road (rad): the angle of SIDE_SLOPE.
 const CRAWL_TURN_MOST := atan(SIDE_SLOPE)
@@ -3605,7 +3605,9 @@ func _drive(d: Driver, dt: float) -> void:
 	if not d.ghost:
 		# (Step 4b: a racer looks along its way for the cars that cross it, `_race_cross`.)
 		var looked := racer and d.crazy == 0 and d.squeeze <= 0.0 and d.cross_ignore <= 0.0 and _race_cross(d)
-		if racer and d.crazy == 0 and d.swerve != 0.0 and d.squeeze <= 0.0 and d.cross_ignore <= 0.0:
+		# (On a street only: in a connector the sideways step is not tracked, `swerve_now` stays,
+		# and the hold never ends. Kebabulo stood 10 s in one on Marszałkowska.)
+		if racer and d.crazy == 0 and d.swerve != 0.0 and not d.in_conn and d.squeeze <= 0.0 and d.cross_ignore <= 0.0:
 			var shift := d.swerve - d.swerve_now
 			if d.look_tick == _tick and d.swerve_t == SWERVE_HOLD and absf(shift) > PATH_MARGIN:
 				# The look cleared the shifted path. Keep braking for any body still in the
@@ -5652,7 +5654,8 @@ func _place(d: Driver) -> void:
 	# (Round the player's car at a standstill it edges sideways: its nose stays where it points.)
 	if moved.length_squared() > 0.000001 and not (d.shoulder != 0.0 and d.v < 1.0):
 		var heading := atan2(-moved.x, -moved.y)
-		if not d.in_conn and d.back_v <= 0.0 and d.v < CRAWL_TURN_V and racing_mode(d):
+		if not d.in_conn and d.back_v <= 0.0 and d.v < CRAWL_TURN_V and (d.swerve != 0.0 or d.swerve_now != 0.0) \
+				and racing_mode(d):
 			# (A racer edging aside at a crawl steers as a car does, SIDE_SLOPE m across a metre
 			# on: following its sideways step alone it stood across the lane beside it.)
 			var way := graph.direction(e, minf(d.s, graph.e_len[e]))
