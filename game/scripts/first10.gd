@@ -1116,8 +1116,11 @@ func controls_words() -> Array:
 	return [Gamepad.fmt(str(w[0])), Gamepad.fmt(str(w[1]))]
 
 
-## The controls card answered: JEDŹMY! (0) starts the free drive; ZNAM GRĘ (1) skips the tour (the first
-## win ends skipped: the phone opens and Kebabulo's call is queued).
+## The controls card answered: JEDŹMY! (0) starts the free drive with the controls lesson; ZNAM GRĘ (1)
+## skips the lesson only (F 21 Dec, build 21: skipping the tutorial used to retire the short first
+## delivery too, so the player met Kebabulo's offer card and chapter 1's long drive first). Both go
+## to the stand: the short guided order is still the first job, and the usual exits (400 m away,
+## 90 s driven, a dropped order) still let it go.
 func _controls_pick(index: int) -> void:
 	_controls_up = false
 	if hud != null and hud.card_is(self):
@@ -1127,7 +1130,10 @@ func _controls_pick(index: int) -> void:
 	if index == 0:
 		_to_phase("drive")
 		return
-	_first_win_end("skipped")
+	wallet.hold_save()  # the retired lesson and the drive phase in one save
+	_end_lesson("skipped")
+	_to_phase("drive")
+	wallet.release_save()
 
 
 ## Called only from the guide branch that actually presents the arrow.
@@ -1523,6 +1529,8 @@ func link_tajny(tajny: Node) -> void:
 	tajny.open_quests = open_quests
 	tajny.wait_first = first_win_waits
 	tajny.automatic_offers_held = automatic_offers_held
+	if jobs != null and "call_first" in jobs and tajny.has_method("win_call_pending"):
+		jobs.call_first = tajny.win_call_pending  # no ordinary order before Kebabulo's opening call
 	if tajny.has_signal("opening_skipped") and not tajny.opening_skipped.is_connected(_on_opening_skipped):
 		tajny.opening_skipped.connect(_on_opening_skipped)
 	_tajny = tajny

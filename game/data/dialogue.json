@@ -8018,7 +8018,7 @@
     ["WITAJ W WARSZAWIE", "Welcome to Warsaw", {"only": "fm_title"}],
     ["Mała fura, wielkie miasto.", "Small car, big city.", {"only": "fm_tag"}],
     ["JEDŹMY!", "LET'S GO", {"only": "fm_go"}],
-    ["ZNAM GRĘ", "SKIP TOUR", {"only": "fm_skip"}],
+    ["ZNAM GRĘ", "SKIP LESSON", {"only": "fm_skip"}],
     ["GAZ · przesuń, by skręcić · HAMULEC", "GAS · slide to steer · BRAKE", {"only": "fm_ctl_gas"}],
     ["GAZ · ← → skręt · HAMULEC", "GAS · ← → steer · BRAKE", {"only": "fm_ctl_arrows"}],
     ["Wskaż palcem, dokąd jechać.", "Point where to drive.", {"only": "fm_ctl_point"}],

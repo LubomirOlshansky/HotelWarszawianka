@@ -126,9 +126,11 @@ func _welcome_hud() -> void:
 			var go := hud._welcome.get_node("button0") as Button
 			_expect(go.position.x - skip.get_rect().end.x == 24 and skip.size.y == 132, "welcome action gap and height")
 			(go if pick == 0 else skip).pressed.emit()
-			_expect(not hud.card_is(g) and g.phase == ("drive" if pick == 0 else ""), "welcome pick %d" % pick)
+			_expect(not hud.card_is(g) and g.phase == "drive", "welcome pick %d goes to the stand" % pick)
 		if pick == 1:
-			_expect(hud._phone_button.visible and hud._vehicle_locked and is_equal_approx(hud._vehicle_button.modulate.a, 0.45), "skip opens Phone alone")
+			_expect(not hud._phone_button.visible and hud._vehicle_locked, "skipping the lesson keeps the phone for the first delivery")
+			g._on_first_dropped("x")
+			_expect(hud._phone_button.visible and hud._vehicle_locked and is_equal_approx(hud._vehicle_button.modulate.a, 0.45), "a let-go first order opens Phone alone")
 		hud.set_flying(true)
 		_expect(not hud._vehicle_locked and not hud.refuse_locked(), "CAR stays available")
 		hud.set_flying(false)
@@ -546,7 +548,12 @@ func _unfinished_lesson_exits() -> void:
 				and not w.intro.has(LessonSteps.STEP_KEY) and saved.get_value("intro", First10.LESSON_KEY, 0) == 1
 				and w.write_count() == writes + 1,
 				"exit retires the unfinished lesson and saves it once after " + reason)
-		if reason != "tips off":
+		if reason == "skip controls":
+			# F 21 Dec: skipping the tutorial skips the lesson, never the short first delivery.
+			_expect(not saved.has_section_key("intro", First10.FIRST_WIN_KEY) and guide.first_win_waits()
+					and guide.phase == "drive" and not First10.phone_available(w),
+					"skipping the controls lesson keeps the short first delivery owed (no outcome, stand objective on)")
+		elif reason != "tips off":
 			_expect(saved.get_value("intro", First10.FIRST_WIN_KEY, 0) == expected, "opening outcome saved after " + reason)
 		guide.free()
 		race.free()
@@ -567,8 +574,13 @@ func _opening_career_walk() -> void:
 	guide.wallet = w
 	guide.setup(false, true, true)
 	guide._controls_pick(1)
+	# F 21 Dec (build 21): ZNAM GRĘ skips the lesson; the short first delivery stays owed and leads.
+	_check_career(w, "skip lesson", true, false, false, "tajny")
+	_expect(not w.intro.has(Wallet.FIRST_WIN_KEY) and guide.phase == "drive" and w.zl == 0,
+			"skipping the lesson leads to the stand, not to Kebabulo's offer")
+	guide._on_first_dropped("x")
 	_check_career(w, "skip", false, true, false, "tajny")
-	_expect(w.intro.get(Wallet.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and w.zl == 0, "skip saves its own outcome without payment")
+	_expect(w.intro.get(Wallet.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and w.zl == 0, "a let-go first order saves its own outcome without payment")
 	guide.free()
 	w.reset(false)
 	First10.prepare_career(w)
@@ -609,6 +621,7 @@ func _check_skip_quiet_restart(played: float) -> void:
 	_expect(guide.holds_car() and First10.Activities.saved_foreground(w) == 0.0, "waiting on the controls card spends no Dispatch time")
 	hud.press(1)
 	_expect(not guide.holds_car() and hud.messages.request(track) == Messages.DROP, "skipping after a long wait still starts with radio quiet")
+	guide._on_first_dropped("x")  # the skipped lesson's guided order let go at once: a skipped career
 	guide._process(played)
 	_expect(First10.Activities.saved_foreground(w) == played, "parked foreground play after skip counts (%.0f s)" % played)
 	var saved := ConfigFile.new()
@@ -2548,19 +2561,23 @@ func _first_minute() -> void:
 	jobs = r["jobs"]
 	_expect(jobs.pinned == -1, "a saved first success clears the need to restore the opening order")
 	_win_free(r)
-	# ZNAM GRĘ: retire the short order, open the phone and keep flight locked.
+	# ZNAM GRĘ skips the tutorial, not the short first delivery (F 21 Dec, build 21: the skip retired the
+	# guided order, so a new player met Kebabulo's offer card and chapter 1's long drive instead).
 	r = _win_rig(false, {"opening_rules": 1, "tajny_owed": 1})
 	g = r["g"]
 	jobs = r["jobs"]
 	hud = r["hud"]
 	w = r["w"]
 	g.card_pressed(1)
-	_expect(w.intro.get(First10.FIRST_WIN_KEY) == Wallet.FIRST_WIN_SKIPPED and not g.first_win_waits() and not g.guided(),
-			"ZNAM GRĘ: the first win ends skipped, so Kebabulo may call")
-	_expect(jobs.pinned == -1 and not jobs.first_hold and not jobs.first_only and not jobs.first_guided
-			and hud.vehicle_shown and not First10.heli_available(w) and hud.card == "" and hud.toasts.is_empty(),
-			"ZNAM GRĘ: ordinary stands, phone open, flight locked and no closing toast")
-	_expect(g.phase == "" and not g.holds_car(), "ZNAM GRĘ: the car is let go")
+	_expect(not w.intro.has(First10.FIRST_WIN_KEY) and g.first_win_waits() and g.guided(),
+			"ZNAM GRĘ: the short first delivery is still owed, so Kebabulo waits for it")
+	_expect(g.phase == "drive" and not g.holds_car() and hud.card == "" and g.hint_shown()
+			and jobs.first_guided and jobs.first_only and not jobs.first_hold
+			and not First10.phone_available(w) and not First10.heli_available(w),
+			"ZNAM GRĘ: the car is let go to the stand objective; only the guided order is offered; phone and flight wait")
+	_expect(g._lesson_step < 0, "ZNAM GRĘ: the controls lesson is skipped")
+	jobs.first_delivery_started.emit()
+	_expect(g.phase == "deliver", "ZNAM GRĘ: the stand gives the short guided order, not a pick-a-job card")
 	_win_free(r)
 	# Pure: the controls line per input, every one short.
 	for id: String in ["fm_ctl_gas", "fm_ctl_arrows", "fm_ctl_point", "fm_ctl_key", "fm_ctl_key_point", "fm_ctl_pad", "fm_ctl_pad_point",
