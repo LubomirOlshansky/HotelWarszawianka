@@ -11,7 +11,8 @@ extends SceneTree
 ##  7. forward flight into the tower from a standstill climbs over it;
 ##  8. held left keeps turning with the camera behind it, release settles the camera, and up
 ##     alone flies straight;
-##  9. with auto_lift off the tower still stops it, as check_landmarks.gd needs;
+##  9. with auto_lift off the tower still stops it, as check_landmarks.gd needs, also when it
+##     flies in over a roof just above its own height (no lift clearance is added over it);
 ## 10. a disabled searchlight skips the ground query while the navigation lights keep working;
 ## 11. lifted over the tower and let go over its roof, it hovers clear of the roof (a car on the
 ##     sling too) instead of settling onto it, and ▼ still sets it down there.
@@ -405,4 +406,18 @@ func _no_lift() -> void:
 	print("check_heli_handling: lift off: blocked %s, x %.0f, %.0f m up" % [blocked, h.global_position.x, h.above_ground])
 	if not blocked or h.global_position.x > 200.0:
 		bad.append("with auto_lift off the tower did not stop it (x %.0f)" % h.global_position.x)
+	h.free()
+	# Over the low roof with the wanted height 1 m under it (the ground dropped away): it may rest on
+	# that roof, never climb LIFT_CLEAR over it (#1825 did, and flew over two landmarks' walls).
+	h = _heli(true)
+	h.auto_lift = false
+	await process_frame
+	h.place(Vector3(135, LOW, 0), 0.0, LOW - 1.0)
+	var high := 0.0
+	for f in 180:
+		h._physics_process(DT)
+		high = maxf(high, h.height_above)
+	print("check_heli_handling: lift off over a roof above its height: at most %.1f m over it" % high)
+	if high > Heli.STEP:
+		bad.append("with auto_lift off it climbed %.1f m over a roof above its height" % high)
 	h.free()

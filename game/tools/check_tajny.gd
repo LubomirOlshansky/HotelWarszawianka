@@ -781,13 +781,14 @@ func _first_call() -> void:
 	_tick_tajny(t, Tajny.AFTER_WIN + 1.0)
 	_expect(t.idle(), "a different card holds the initial call")
 	world_held[0] = false
+	# Review 2026-12-21, OP21-B2: the stands wait for this call, so an order taken from the phone must
+	# not hold it back too (the player stood at a silent stand for up to WIN_HOLD_MAX s).
 	blocked[0] = true
-	_tick_tajny(t, Tajny.AFTER_WIN + 1.0)
-	_expect(t.idle(), "a food order holds the initial call")
-	blocked[0] = false
 	_tick_tajny(t, Tajny.AFTER_WIN - 0.5)
 	_expect(t.idle(), "the call waits the eligible delay")
 	_tick_tajny(t, 0.5)
+	_expect(t.phase == Tajny.Phase.RING, "a GŁODNO order taken before the call does not hold it back")
+	blocked[0] = false
 	_expect(t.phase == Tajny.Phase.RING and not w.keep.has(Tajny.WIN_CALL_KEY) and not director.grounded().is_empty(),
 			"the parked first-win call consumes its pending flag and blocks takeoff")
 	_expect(not t.win_call_pending(), "the ring releases ordinary orders")
