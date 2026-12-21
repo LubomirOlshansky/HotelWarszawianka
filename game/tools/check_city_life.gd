@@ -86,6 +86,7 @@ func _run() -> void:
 	_check_pay()
 	_check_zajac()
 	_check_action_exposure()
+	_check_rider_census()
 	_check_distinctive_lines()
 	_check_fat_thursday()
 	_check_meshes()
@@ -1513,3 +1514,26 @@ func _check_boulevard_paving(data: Dictionary) -> void:
 		worst = maxf(worst, gap if gap < INF else 99.0)
 	_expect(bad == 0, "%d of %d promenade samples are over 1.5 m from paving (worst %.1f m)" % [bad, n, worst])
 	_summary["blvd_paving"] = "%d samples on paving (worst %.1f m off)" % [n, worst]
+
+
+
+## A people-only view of a mixed bike batch respects instance caps, scale and render range.
+func _check_rider_census() -> void:
+	var bike := MultiMeshInstance3D.new()
+	root.add_child(bike)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.instance_count = 4
+	mm.visible_instance_count = 3
+	bike.multimesh = mm
+	var buf := PackedFloat32Array()
+	buf.resize(4 * 16)
+	CityLife.put(buf, 0, Vector3.RIGHT, 0.0, Vector3.ONE, Color.WHITE, CityLife.COMMUTER)
+	CityLife.put(buf, 1, Vector3.UP, 0.0, Vector3.ONE, Color.WHITE, CityLife.PARKED)
+	CityLife.put(buf, 2, Vector3.BACK, 0.0, Vector3.ZERO, Color.WHITE, CityLife.COMMUTER)
+	CityLife.put(buf, 3, Vector3.FORWARD, 0.0, Vector3.ONE, Color.WHITE, CityLife.COMMUTER)
+	var seen := Exposure.exposure_points(bike, buf, Vector3.ZERO, 0, -1, CityLife.PARKED)
+	_expect(seen == PackedVector3Array([Vector3.RIGHT]), "census includes the rider and excludes empty and parked slots")
+	bike.visibility_range_end = 10.0
+	_expect(Exposure.exposure_points(bike, buf, Vector3(50, 0, 0)).is_empty(), "census excludes a batch outside its draw range")
+	bike.free()

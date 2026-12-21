@@ -731,7 +731,7 @@ func _process(dt: float) -> void:
 	var outside := PUB_OUTSIDE if _pub_on else 1.0
 	_drive("city_day", daylight * (1.0 - 0.5 * raining) * outside, 1.0, dt, 1.5)
 	_drive("city_night", (1.0 - daylight) * (1.0 - 0.4 * raining) * outside, 1.0, dt, 1.5)
-	_drive("rain", raining * outside, 1.0, dt, 1.5)
+	_drive("rain", (weather.rain_amount() if weather != null else 0.0) * outside, 1.0, dt, 1.5)
 	_drive("lift_hum", 1.0 if _lift_on else 0.0, 1.0, dt, 3.0)
 	_drive("pub_room", 1.0 if _pub_on else 0.0, 1.0, dt, 2.0)
 	_drive("boat_nitro_loop", 1.0 if boat_nitro and mode == "boat" and not flying else 0.0, 1.0, dt, 8.0)

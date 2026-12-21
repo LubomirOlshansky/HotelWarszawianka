@@ -96,6 +96,7 @@ func _check_specimen_cameras() -> void:
 		# The flags come in as a turntable run's command line does (dev_flags.gd owns their values).
 		game.flags.parse_with(PackedStringArray(["--furniture=" + kind, "--pitch=-30",
 				"--lift=%s" % out["lift"], "--cams=" + out["cams"] + "+close:0,,0,0,-14,21.3"]))
+		game.specimen_pitch = game.flags.has_furniture_pitch()  # as dev_harness sets it for the specimen
 		_expect(game.flags._cams.size() == 19, "%s has turntable, underside and closeup cameras" % kind)
 		var lo: Vector3 = box["min"]
 		var hi: Vector3 = box["max"]
@@ -113,6 +114,7 @@ func _check_specimen_cameras() -> void:
 				_expect(absf(projected.y) <= game.cam.size * 0.5 and absf(projected.x) <= game.cam.size * 2.0 / 3.0,
 						"%s fits the specimen in frame" % label)
 	game.flags.parse_with(PackedStringArray(["--solo=rotunda"]))
+	game.specimen_pitch = game.flags.has_furniture_pitch()
 	game._update_free_camera()
 	var site_pitch := rad_to_deg(asin(-game.cam.global_basis.z.y))
 	_expect(absf(site_pitch - game._view_pitch()) < 0.01, "site turntables retain the normal camera pitch")

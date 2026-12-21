@@ -38,6 +38,9 @@ var traffic_census := false
 var street_report_file := ""
 var street_route := ""
 var street_seed := -1
+var place_pass := ""
+var place_clock_hold := false
+var place_seed := -1
 
 ## The game (main.gd), for the values and functions that stay its own.
 var m: Node
@@ -445,6 +448,9 @@ var ride_answer := -1
 var ride_stars := -1.0
 var ignore_app := false
 var parody_log := false
+## --front-study[=v0|v1]: build the generic shop-front study on Marszałkowska, that variant (v1 by
+## default; front_study.gd, places.gd).
+var front_study := ""
 ## --gps-in=S: the first GPS moment of the app-taxis in traffic from S seconds in (screenshots).
 var gps_in := -1.0
 var no_parodies := false
@@ -644,7 +650,7 @@ static func _is_wednesday(ymd: int) -> bool:
 ## as a release build always does (its list is empty, release.gd). `check_dev_flags` checks this
 ## list against every harness call's tests in main.gd.
 func wants_harness() -> bool:
-	return opening_drive or street_report or traffic_census or bench or probe or cam_log or lineup or teleport_test or quest_quit_flag >= 0.0 \
+	return opening_drive or street_report or place_pass != "" or traffic_census or bench or probe or cam_log or lineup or teleport_test or quest_quit_flag >= 0.0 \
 			or contacts_to != "" or tram_watch >= 0 or _water_test_at != Vector2.INF \
 			or not clicks.is_empty() or not drags.is_empty() or not stops.is_empty() or not _spots.is_empty() \
 			or _pass_kind != "" or m._soak_minutes > 0.0 or not m.shots.is_empty() or m.cam_test != "" \
@@ -674,6 +680,19 @@ func parse_with(args: PackedStringArray) -> void:
 			show_title = false
 		elif arg.begins_with("--street-seed="):
 			street_seed = maxi(0, int(arg.trim_prefix("--street-seed=")))
+		elif arg.begins_with("--place-pass="):
+			place_pass = arg.trim_prefix("--place-pass=")
+			if place_pass.is_empty():
+				place_pass = "invalid"
+			street_report = true
+			free_roam = true
+			show_title = false
+		elif arg == "--place-clock-hold":
+			place_clock_hold = true
+		elif arg.begins_with("--place-seed="):
+			var value := arg.trim_prefix("--place-seed=")
+			if value.is_valid_int() and int(value) <= 9223372036854775754:
+				place_seed = maxi(-1, int(value))
 		elif arg == "--demo":
 			demo = true
 		elif arg.begins_with("--lang="):
@@ -980,6 +999,8 @@ func parse_with(args: PackedStringArray) -> void:
 			ignore_app = true
 		elif arg == "--parody-log":
 			parody_log = true
+		elif arg == "--front-study" or arg.begins_with("--front-study="):
+			front_study = arg.trim_prefix("--front-study").trim_prefix("=") if "=" in arg else "v1"
 		elif arg.begins_with("--gps-in="):
 			gps_in = maxf(0.0, float(arg.trim_prefix("--gps-in=")))
 		# --- end loop 2d-1 ---
@@ -1543,7 +1564,7 @@ func parse_with(args: PackedStringArray) -> void:
 	elif life_soak and start_time == TimeOfDay.DAY:
 		start_time = TimeOfDay.DUSK
 	_egg_moment()
-	if force_title:
+	if force_title and place_pass.is_empty():
 		show_title = true
 	if opening_drive:
 		show_title = false
@@ -1564,7 +1585,7 @@ func parse_with(args: PackedStringArray) -> void:
 	cinematic_look = normal or _flag_cinematic in ["all", "look"]
 	# Loop G1: the governor runs in a normal launch; test runs hold it so they repeat.
 	var test_run: bool = DisplayServer.get_name() == "headless" or not m.shots.is_empty() or bench or probe or autopilot or opening_drive \
-			or street_route != "" or demo or m.cam_test != "" or _water_test_at != Vector2.INF or m.ram_test > 0 or tram_watch >= 0 or is_powisle_reel()
+			or street_route != "" or place_pass != "" or demo or m.cam_test != "" or _water_test_at != Vector2.INF or m.ram_test > 0 or tram_watch >= 0 or is_powisle_reel()
 	_governor_on = _flag_governor == 1 if _flag_governor >= 0 else not test_run
 	# The crash scenes' timer: a normal launch only (a test run with --crash=on or =now too).
 	_crash_auto = not test_run
@@ -1574,6 +1595,7 @@ func parse_with(args: PackedStringArray) -> void:
 	_ev_auto = not test_run
 	_crawl_auto = not test_run
 	showers_auto = not test_run
+
 
 
 ## Whether the Powiśle reel's actors and terrace are requested.
