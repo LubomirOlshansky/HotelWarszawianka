@@ -1923,6 +1923,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	await _check_a1()
 	await _check_a3()
 	_check_close_finishes()
+	_check_ring_late_exits()
 	_other.free()
 	_ok(_m.stadium_ticks > 0 and _m.stadium_max_usec < 2000,
 			"stadium quarter-second tick sampled and below the headless sanity cap (max %d us)" % _m.stadium_max_usec)
@@ -2111,6 +2112,37 @@ func _check_airborne() -> void:
 
 
 ## Reopening before and after the stadium fine keeps the current route, stake and one race payment.
+## OP21-A1 (audit, 21 Dec): every exit of the racers still on their way to the stadium ring. A quit
+## mid-way empties the list and gives them back to traffic; reopening the paid race puts the whole
+## cast in the ring with the drift on (`_show_second_meet` without `after_race`).
+func _check_ring_late_exits() -> void:
+	var m := _m
+	var seen_was: bool = _traffic.seen
+	_traffic.seen = true
+	_jump("race")
+	_until(func() -> bool: return m._racers.any(func(r: Dictionary) -> bool: return r["d"] != null and r["d"].active and not r["d"].parked), 12.0)
+	m._race_done(2)
+	var late: Array = []
+	for l: Dictionary in m._ring_late:
+		late.append((l["r"] as Dictionary)["d"])
+	_ok(late.size() > 0 and not m._drifting, "OP21-A1 exits: racers in view at the finish wait for their ring slots, the drift with them")
+	_hud.abort_pressed.emit()
+	_ok(m._ring_late.is_empty() and not m._stadium_cast and late.all(func(d: Variant) -> bool: return d == null or not d.active or not d.persistent),
+			"OP21-A1 exits: a quit mid-way empties the list and gives the waiting racers back to traffic")
+	var bank := _rematch_bank(false)
+	_jump("race")
+	_until(func() -> bool: return m._racers.any(func(r: Dictionary) -> bool: return r["d"] != null and r["d"].active and not r["d"].parked), 12.0)
+	m._race_done(2)
+	_ok(not m._ring_late.is_empty(), "OP21-A1 exits: the restore case starts with racers on their way")
+	_reload_rematch(bank)
+	_until(func() -> bool: return m.busy(), Activity.RESUME_SETTLE + 2.0)
+	_ok(m.meet_i == 1 and m._stadium_cast and m._ring_late.is_empty() and m._drifting,
+			"OP21-A1 exits: reopening the paid race puts the whole cast in the ring with the drift on")
+	_traffic.seen = seen_was
+	if m.busy():
+		_hud.abort_pressed.emit()
+
+
 func _check_race_restart() -> void:
 	var m := _m
 	var bank := _rematch_bank(false)

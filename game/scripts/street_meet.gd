@@ -2712,6 +2712,7 @@ func _ring_late_step(now := false) -> void:
 		return
 	var door: Dictionary = meets[1]["door"]
 	var kept: Array[Dictionary] = []
+	var moved := false
 	for late: Dictionary in _ring_late:
 		var r: Dictionary = late["r"]
 		var d = r["d"]
@@ -2720,6 +2721,7 @@ func _ring_late_step(now := false) -> void:
 			continue
 		var slot: Vector3 = late["slot"]
 		var yaw: float = late["yaw"]
+		moved = true
 		if r["node"] == _porsze or r["node"] == _bawarka:
 			if d != null:
 				traffic.remove(d)
@@ -2732,7 +2734,8 @@ func _ring_late_step(now := false) -> void:
 	_ring_late = kept
 	if not _drifting and not _tandem_late() and _stadium_cast:
 		_drifting = true
-	_glow_frame()
+	if moved:
+		_glow_frame()  # the slabs follow only a racer that took its slot (audit, 21 Dec)
 
 
 ## The pin can go ahead while the cars stay. Retire the cast together once none remains in view.
