@@ -1122,3 +1122,24 @@ func summary() -> String:
 	for c: String in CHANNELS:
 		parts.append("%s %d/%d/%d" % [c, shown[c], deferred[c], dropped[c]])
 	return "messages %s: shown/deferred/dropped %s, %d waiting, %d calls (%d turned down in a row)" % [CONTEXT_NAMES[context], ", ".join(parts), _queue.size(), calls, declines]
+
+
+## Floor 38's single live ticker. Race time supplies expiry, and lower-priority arrivals drop.
+class RaceTicker:
+	enum {FLAVOUR, CHARGE, PASS, AWARD, RESULT, ALERT, HAZARD}
+
+	var text := ""
+	var priority := FLAVOUR
+	var until := 0.0
+
+	func offer(line: String, rank: int, at: float, duration := 1.6) -> void:
+		if line.is_empty() or (at < until and rank < priority):
+			return
+		text = line
+		priority = rank
+		until = at + duration
+
+	func current(now: float, status := "", status_priority := FLAVOUR) -> String:
+		if not status.is_empty() and (now >= until or status_priority >= priority):
+			return status
+		return text if now < until else ""

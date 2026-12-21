@@ -129,6 +129,10 @@ Each add-on lives in `game/addons/<name>/` with its own licence file, unchanged.
   <https://github.com/IBM/plex> (`game/fonts/ui/`, licence beside it). The interface font of
   design system v2; until each screen moves onto it, those screens keep the engine's font.
 
+- IBM Plex Serif Bold (Plex Serif 2.0.0 release), Copyright 2017 IBM Corp., SIL Open Font License 1.1.
+  Circle Back wordmark. <https://github.com/IBM/plex/releases/tag/@ibm/plex-serif@2.0.0>
+  (`game/fonts/ui/OFL.txt`, the same IBM Plex licence).
+
 - Inter (variable, v4.1), Copyright 2016 The Inter Project Authors, SIL Open Font License 1.1,
   <https://github.com/rsms/inter> (`game/fonts/padel3d/`, licence beside it). The 3D padel match only.
 
