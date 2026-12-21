@@ -42,6 +42,35 @@ const ALEKS_COLS := [-5.75, -3.45, -1.15, 1.15, 3.45, 5.75]
 const ALEKS_RETURN := 2.3
 
 
+## The forecourt terrace south of the church: local frame of `_build_aleksander` (u north, v east).
+const ALEKS_TERRACE_U := -27.6    ## the middle of the terrace along the axis
+const ALEKS_TERRACE_HU := 8.4     ## half its length: u -36 (the steps) to -19.2 (the portico's flight)
+const ALEKS_TERRACE_HV := 7.6     ## half its width, over the cheek walls
+const ALEKS_TERRACE_TOP := 0.6    ## the paving's height over the square
+
+
+func _aleks_terrace(g: float) -> void:
+	_mode = M_STONE
+	var u0 := ALEKS_TERRACE_U - ALEKS_TERRACE_HU
+	var top := g + ALEKS_TERRACE_TOP
+	var paving := ALEKS_STEP.lightened(0.1)
+	# the platform and the three steps down its south edge
+	_lbox(ALEKS_TERRACE_U + 0.9, 0.0, ALEKS_TERRACE_HU - 0.9, ALEKS_TERRACE_HV - 0.5, g - 0.5, top, paving, M_STONE, paving.lightened(0.05))
+	for k in 3:
+		var rise := ALEKS_TERRACE_TOP * float(k + 1) / 4.0
+		_lbox(u0 + 0.3 + 0.6 * float(k), 0.0, 0.3, ALEKS_TERRACE_HV - 0.5, g - 0.5, g + rise, ALEKS_STEP, M_STONE, ALEKS_STEP.lightened(0.06))
+	# the iron grate in the paving
+	_lbox(-26.0, 0.0, 1.0, 0.6, top - 0.05, top + 0.05, PAL_IRON.darkened(0.3), M_STONE, PAL_IRON.darkened(0.3))
+	# the cheek walls on both flanks, rising 0.5 m over the paving, and the iron rail on them
+	for side: float in [-1.0, 1.0]:
+		var v := side * (ALEKS_TERRACE_HV - 0.25)
+		_lbox(ALEKS_TERRACE_U + 0.4, v, ALEKS_TERRACE_HU - 0.4, 0.25, g - 0.5, top + 0.5, ALEKS_STEP, M_STONE, ALEKS_STEP.lightened(0.12))
+		_lbox(ALEKS_TERRACE_U + 0.4, v, ALEKS_TERRACE_HU - 0.4, 0.04, top + 0.5 + 0.8, top + 0.5 + 0.86, ALEKS_IRON, M_STONE, ALEKS_IRON)
+		for k in 9:
+			var pu := u0 + 0.8 + float(k) * (2.0 * ALEKS_TERRACE_HU - 1.6) / 8.0
+			_lbox(pu, v, 0.04, 0.04, top + 0.5, top + 0.5 + 0.86, ALEKS_IRON, M_STONE, ALEKS_IRON)
+
+
 func _find_aleksander() -> void:
 	var outline := _landmark("Kościół Świętego Aleksandra")
 	if outline.size() >= 3:
@@ -202,6 +231,15 @@ func _build_aleksander(_site: Dictionary) -> void:
 		var merged := Geometry2D.merge_polygons(ring, arm)
 		if not merged.is_empty():
 			ring = _largest(merged)
+	# The forecourt terrace south of the church (Street View 2015-17): a paved stone platform
+	# the width of the front, three broad steps down to the square along its south edge, a low
+	# stone cheek wall with an iron rail on each flank and an iron grate in the paving. It
+	# replaces two mapped U-shaped wall lines that drew as boxes (road_objects.json, 19 Dec).
+	_aleks_terrace(g)
+	var terrace := _rect(ALEKS_TERRACE_U, 0.0, ALEKS_TERRACE_HU, ALEKS_TERRACE_HV)
+	var terrace_merged := Geometry2D.merge_polygons(ring, terrace)
+	if not terrace_merged.is_empty():
+		ring = _largest(terrace_merged)
 	_collide(ring)
 
 
