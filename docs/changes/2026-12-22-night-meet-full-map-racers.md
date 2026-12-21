@@ -2,7 +2,7 @@
 
 Players see: during the Nocny spot race the other racers show on the big map too, as coloured dots (off screen they wait at the map's edge).
 
-## Fixed / found
+## Backlog
 - F's build 21 playtest (21 Dec): the full map drew no meet racers; only the minimap had them (hud.gd set_quest_dots). The full map now reads the same list (hud.quest_dots) and draws it above the route, under the car; hud.full_quest_mark pins off-screen racers inside the edge.
 
 ## Roadmap
