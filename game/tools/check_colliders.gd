@@ -39,6 +39,7 @@ extends SceneTree
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Railway := preload("res://scripts/landmarks/railway.gd")
+const CityBarriers := preload("res://scripts/city_barriers.gd")
 const Praga2 := preload("res://scripts/landmarks/praga2.gd")
 const Muranow := preload("res://scripts/landmarks/muranow.gd")
 const Solidity := preload("res://scripts/solidity.gd")
@@ -327,6 +328,30 @@ func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 		var gy: float = runtime.terrain_height(gate.x, gate.y) + 1.0
 		if not _landmark_hit(sector, gate, Praga2.T74_AXIS * 1.5, gy):
 			problems.append("%s Targowa 74: no collision across the portico's middle gate" % source)
+		# R20-M3: one barrier owns the Solidarności frontage. The site's garden railing stands at local
+		# v = 59.6 from u = 51.2 to 106.3 (praga2.gd _t74_garden_fence); a mapped fence line lying along
+		# it must be left out by the wall builder (SITE_WALLS), or both are built.
+		if source == "runtime":
+			var walls := CityBarriers.new(runtime)
+			var n := Vector2(-Praga2.T74_AXIS.y, Praga2.T74_AXIS.x)
+			var along := 0
+			# The sector builder carries no lines; the city's own file does.
+			var city: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+			for l: Dictionary in city.get("lines", []):
+				if str(l.get("k", "")) != "fence":
+					continue
+				var p: Array = l["p"]
+				var on_it := p.size() >= 4
+				for k in range(0, p.size() - 1, 2):
+					var d := Vector2(p[k], p[k + 1]) - Praga2.T74_ORIGIN
+					if absf(d.dot(n) - 59.6) > 0.5 or d.dot(Praga2.T74_AXIS) < 50.0 or d.dot(Praga2.T74_AXIS) > 107.5:
+						on_it = false
+				if on_it:
+					along += 1
+					if (walls._site_wall(p) as Array).is_empty():
+						problems.append("Targowa 74: a mapped fence line at (%.1f, %.1f) doubles the site's garden railing" % [p[0], p[1]])
+			if along == 0:
+				problems.append("Targowa 74: no mapped fence line along the garden front (R20-M3's guard has gone stale)")
 	elif key == MURANOW_SECTOR:
 		# R20-M2: the granite flights are solid; a car at the foot of the south flight stops at it.
 		var foot := Muranow.KM_O + Muranow.KM_U * 23.44 + Muranow.KM_V * -7.0
