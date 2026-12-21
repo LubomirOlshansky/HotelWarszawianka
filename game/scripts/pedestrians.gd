@@ -680,7 +680,7 @@ func _report_dive(k: int) -> void:
 		if _alive[k] == 0 or _dive[k] <= 0.0 or _dive_generations[k] != generation:
 			return null
 		return _pos[k] if visible else Vector3.INF
-	Exposure.active.record_pulse(&"city_life", &"walker_dive", "player_pass", anchor, DIVE_ALL, true, 1.25)
+	Exposure.active.record_pulse(&"city_life", &"walker_dive", "player_pass", anchor, DIVE_ALL, true, 1.25, Exposure.Moment.NOTABLE)
 
 
 ## Fun drives lane C: a walker `along` m ahead of the car's middle and `lat` m off its line is in its

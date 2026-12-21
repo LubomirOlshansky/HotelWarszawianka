@@ -122,6 +122,8 @@ class Driver extends RefCounted:
 	var accel_factor := 1.0
 	## The stand-in's own: racing to a node, the road left to it (m), a patrol car.
 	var racing := false
+	## Returned to the driver pool (traffic.gd _release: only when not persistent and not a ghost).
+	var pooled := false
 	var left := 99999.0
 	var patrol := false
 
@@ -157,6 +159,7 @@ class PlayTraffic extends Node3D:
 		var d := make(at, yaw)
 		d.edge = e
 		d.parked = true
+		d.persistent = true  # as traffic.gd add_parked_car: kept until drop_parked()
 		cars.append(d)
 		calls.append("add_parked_car")
 		return d
@@ -179,11 +182,24 @@ class PlayTraffic extends Node3D:
 	func lane_free(_e: int, _lane: int, _s0: float, _s1: float, _room: float) -> bool:
 		return not blocked
 
+	## As traffic.gd: a persistent driver is not returned to the pool by remove().
 	func remove(d: Driver) -> void:
 		d.active = false
 		d.racing = false
+		d.pooled = not d.persistent and not d.ghost
 		cars.erase(d)
 		calls.append("remove")
+
+	## traffic.gd drop_parked: clears persistence, then the release returns the driver to the pool.
+	func drop_parked(d: Driver) -> void:
+		if d == null or not d.active:
+			return
+		d.persistent = false
+		d.parked = false
+		d.active = false
+		d.pooled = true
+		cars.erase(d)
+		calls.append("drop_parked")
 
 	func stop_racing(d: Driver) -> void:
 		d.racing = false
@@ -1688,10 +1704,13 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 			"NM08: queued cars merge when the lane clears")
 	_jump("meet")
 	_traffic.seen = false
-	var removed := _traffic.count("remove")
+	var removed := _traffic.count("remove") + _traffic.count("drop_parked")
+	var ring: Array = _traffic.cars.filter(func(c): return c.parked and c.persistent)
 	_quit("meet offscreen")
-	_ok(_traffic.releases.is_empty() and _traffic.count("remove") == removed + Meet.RING_CARS
+	_ok(_traffic.releases.is_empty() and _traffic.count("remove") + _traffic.count("drop_parked") == removed + Meet.RING_CARS
 			and m._parked_to_release.is_empty(), "NM08: offscreen pool cars retire without merging")
+	_ok(ring.size() == Meet.RING_CARS and ring.all(func(c): return c.pooled),
+			"NM08: offscreen ring cars go back to the driver pool, not out of it for good")
 	_traffic.seen = true
 
 	# The chapter stays manual after exposure. Check the dice with a fresh eligible invitation.
@@ -1889,7 +1908,7 @@ func _check_airborne() -> void:
 	_airborne = false
 
 
-## A resumed race receipt carries its stake and cannot issue another payment.
+## Reopening before and after the stadium fine keeps the current route, stake and one race payment.
 func _check_race_restart() -> void:
 	var m := _m
 	var bank := _rematch_bank(false)
@@ -1918,6 +1937,18 @@ func _check_race_restart() -> void:
 				"NM06: reaching the resumed meet keeps the saved stake")
 	_ok(reboot.respect == respect and int(reboot.jobs.get("meet_race", 0)) == races,
 			"NM06: reopening and continuing cannot collect a second race payment")
+	_ok(_until(_in.bind(Meet.Stage.RAID2), 20.0), "stadium restart setup: the second raid begins")
+	_park_at(m.meets[1]["at"])
+	_ok(_until(func() -> bool: return m.search_found, Meet.SEARCH_T + 2.0) and m.pot == maxi(stake / 2, 1),
+			"stadium restart setup: the searchlight finds the car and fines the stake")
+	var fined_stake := m.pot
+	var after_fine := _reload_rematch(reboot)
+	_until(func() -> bool: return m.busy(), Activity.RESUME_SETTLE + 2.0)
+	_ok(_in(Meet.Stage.TO_DRAG) and m.target_position() == m.strip_at(0.0),
+			"stadium restart: the searchlight verdict resumes at the drag approach")
+	_ok(m.pot == fined_stake, "stadium restart: the fined stake stays at %d, got %d" % [fined_stake, m.pot])
+	_ok(after_fine.respect == respect and int(after_fine.jobs.get("meet_race", 0)) == races,
+			"stadium restart: the searchlight verdict keeps the single race payment")
 	_hud.abort_pressed.emit()
 	var fresh := _reload_rematch(bank)
 	_jump("race")
@@ -1928,6 +1959,7 @@ func _check_race_restart() -> void:
 	_director.wallet = _wallet
 	m.wallet = _wallet
 	fresh.free()
+	after_fine.free()
 	reboot.free()
 	bank.free()
 

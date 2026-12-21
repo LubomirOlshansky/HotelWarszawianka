@@ -1562,17 +1562,30 @@ func _mandat_poll() -> void:
 
 
 ## MANDAT: the pot halves (never to nothing by itself), with its toast.
-func _fine_pot() -> void:
+func _fine_pot(raid_resolved := false) -> void:
+	var was := pot
 	if pot > 0:
-		var was := pot
 		pot = maxi(pot / 2, 1)
-		if pot != was and wallet != null and not wallet.meet_rematch().is_empty():
-			wallet.set_meet_rematch(pot, _pot_halved)
-			wallet.save()
 		var w := _w("pot_fine")
 		hud.toast(str(w[0]) % [was, pot], str(w[1]) % [was, pot])
 		pot_parts.append([pot - was, "MANDAT", "FINE"])
 		_log("mandat: pot %d -> %d" % [was, pot])
+	if pot != was or raid_resolved:
+		_save_stake(raid_resolved)
+
+
+## Keep the stake and resume point together in the existing race or rematch checkpoint.
+func _save_stake(raid_resolved: bool) -> void:
+	if wallet == null:
+		return
+	if not wallet.meet_rematch().is_empty():
+		wallet.set_meet_rematch(pot, _pot_halved)
+	elif place > 0 and run_story == "meet" and cut_short():
+		var after_raid: bool = raid_resolved or bool(wallet.meet_night().get("raid_resolved", false))
+		wallet.set_meet_night(_night, place, pot, after_raid)
+	else:
+		return
+	wallet.save()
 
 
 func _arrived(dt: float, at: Vector3, kmh: float, to: Vector3, r: float) -> bool:
@@ -1745,6 +1758,10 @@ func _begin() -> void:
 	if place > 0:
 		last_pay = place_pay(place)
 		pot = int(saved["stake"])
+		if bool(saved.get("raid_resolved", false)):
+			meet_i = 1
+			_approach_drag()
+			return
 		_show_second_meet()
 	else:
 		_show_meet(0)
@@ -2002,6 +2019,7 @@ func _search_frame(dt: float) -> void:
 	if p.distance_to(Vector2(c.x, c.z)) >= SEARCH_LEAVE:
 		_search_end()
 		search_clear = true
+		_save_stake(true)
 		_log("searchlight: clear at %.1f s" % _search_t)
 	elif p.distance_to(Vector2(pool.x, pool.z)) <= SEARCH_R or _search_t >= SEARCH_T:
 		_search_found()
@@ -2015,7 +2033,7 @@ func _search_found() -> void:
 	if police != null and police.has_method("raid"):
 		sent = int(police.raid(meets[1]["at"], RAID_CARS, RAID_LEVEL, 0.0))
 	_raid2_pursuit = sent > 0
-	_fine_pot()
+	_fine_pot(true)
 	_log("searchlight: found, %d patrol cars" % sent)
 
 
@@ -2160,11 +2178,16 @@ func _pin() -> void:
 		hud.show_note("COTAM · WNRC", Lang.pick("📍 Zieleniecka, pod dworcem Stadion. Drag. %s" % MOTTO[0],
 				"📍 Zieleniecka, by Stadion station. Drag. %s" % MOTTO[1]), COTAM_COLOUR, Messages.QUEST_LINE)
 		_release_racers()
-		_show_gate(true)
-		stage = Stage.TO_DRAG
-		_target_drag_line()
+		_approach_drag()
 	Access.buzz(40, 0.4)
 	_log("pin: %s" % ("race to %s" % meets[1]["id"] if meet_i == 0 else "the drag"))
+
+
+## The route from the stadium raid to the exhibition at the drag strip.
+func _approach_drag() -> void:
+	_show_gate(true)
+	stage = Stage.TO_DRAG
+	_target_drag_line()
 
 
 # --- the racers -------------------------------------------------------------------------------
@@ -2538,7 +2561,9 @@ func _release_parked() -> void:
 		if not d.active or not d.parked:
 			continue
 		if not traffic.on_screen(d.pos, 2.0):
-			traffic.remove(d)
+			# Ring cars are persistent pool cars: remove() would keep them out of the pool for
+			# good, drop_parked() clears the flag and returns the driver (daily review 21 Dec).
+			traffic.drop_parked(d)
 		elif not _merge_parked(d, reserved):
 			waiting.append(d)
 	_parked_to_release = waiting

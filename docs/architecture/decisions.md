@@ -60,6 +60,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0046](decisions/0046-floor38-own-quality-profile.md) | Floor 38 (Circle Back) has its own quality profile per tier, separate from the city budget | graphics | 2026-12-20 | proposed (lands with #1757) |
 | [ADR-0047](decisions/0047-town-manners-owner.md) | Town drivers' manners live in traffic_manners.gd, with a temperament per driver | city | 2026-12-20 | proposed (lands with #1744) |
 | [ADR-0049](decisions/0049-street-furniture-catalogue.md) | Street furniture comes from one catalogue and one factory, with declared head sockets | graphics | 2026-12-21 | proposed (lands with #1806) |
+| [ADR-0050](decisions/0050-shared-route-ahead.md) | Street encounters read one route-ahead geometry owner | city | 2026-12-21 | proposed (lands with #1816) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 

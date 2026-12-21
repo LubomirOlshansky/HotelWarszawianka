@@ -31,6 +31,7 @@ extends Node
 
 const RouteLine := preload("res://scripts/route_line.gd")
 const RouteTrack := preload("res://scripts/route_track.gd")
+const RouteAhead := preload("res://scripts/route_ahead.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 
@@ -161,6 +162,8 @@ var straight := false
 var _main: RouteTrack
 var _alt: RouteTrack
 var _shown: RouteTrack
+var _shown_revision := -1
+var _route_revision := 0
 var _next := -1
 ## The lane test for routes with no lane IDs and for connectors across open ground.
 var _lane_test_at := Vector3.INF
@@ -209,7 +212,7 @@ func _init(the_hud: Node = null, lane_graph: LaneGraph = null, vehicle_at := Cal
 		_entrance_ray.collision_mask = 1
 	line_clear = _ray_clear
 	name = "target_route"
-	add_to_group("route_guide")  # crash_scenes.gd places its scenes along this route
+	add_to_group("route_guide")  # The first delivery reads its spoken turn cue.
 	if graph != null:
 		_line = RouteLine.new(graph)
 		_main = RouteTrack.new(graph)
@@ -365,7 +368,7 @@ func _refresh_walk() -> void:
 
 ## Only build the provisional track's turn geometry when the car leaves the accepted route.
 func _project_walk(car: Vector2) -> void:
-	_alt.set_route(_fresh, _fresh_ids)
+	_alt.set_route(_fresh, _fresh_ids, true)
 	_fresh = _alt.pts
 	_fresh_ids = _alt.ids
 	_alt.project(car)
@@ -431,6 +434,26 @@ func shown_ids() -> PackedInt32Array:
 	return _shown.ids if _shown != null else PackedInt32Array()
 
 
+## Read-only encounter geometry from the actual displayed travel path, including a provisional
+## reroute. Ask at placement time. Empty when the current target has no measured route.
+func route_snapshot() -> Dictionary:
+	if not route_snapshot_valid(_measured_leg, _route_revision):
+		return {}
+	var snapshot := _shown.ahead_snapshot(RouteAhead.MAX_DISTANCE)
+	snapshot["generation"] = _measured_leg
+	snapshot["revision"] = _route_revision
+	snapshot.make_read_only()
+	return snapshot
+
+
+## A preparation can outlive a refresh. A destination change or a different path invalidates it.
+func route_snapshot_valid(generation: int, revision: int) -> bool:
+	return hud != null and not hud.flying and _shown != null and _shown.pts.size() >= 2 \
+			and _shown.revision == _shown_revision and revision == _route_revision \
+			and generation == _measured_leg and generation == hud.markers.target_generation \
+			and _measured_goal.is_finite() and hud.markers.destination == _measured_goal
+
+
 ## The next manoeuvre on the shown route, independent of hint visibility. Distance is measured
 ## along the road and stays at zero from entry to exit for a roundabout. The entrance is on
 ## the outgoing road at lane height (INF when unknown). Empty when there is no manoeuvre.
@@ -464,7 +487,7 @@ func leg() -> Dictionary:
 	var id := markers.target_generation if markers.destination.is_finite() else 0
 	var left := road_m if id != 0 and id == _measured_leg and markers.destination == _measured_goal else -1.0
 	var complete := left == 0.0 and markers.destination.distance_to(hud.minimap_car()) <= LEG_ARRIVE_M
-	return {"id": id, "goal": markers.destination, "left": left, "complete": complete}
+	return {"id": id, "goal": markers.destination, "left": left, "complete": complete, "revision": _route_revision}
 
 
 ## Display distance only. A pending route or a previous goal cannot override current proximity.
@@ -524,6 +547,10 @@ func _guide_tick(dt: float, at: Vector2, colour: Color, other: bool, refreshed: 
 	else:
 		_off_d = INF
 		_clear_t = 0.0
+	var revision := _shown.revision if _shown != null else -1
+	if previous != _shown or revision != _shown_revision:
+		_route_revision += 1
+		_shown_revision = revision
 	# The minimap's next-junction dot (nav rethink 2026-12-13), from the one shared route.
 	hud.set_minimap_turn(_shown.turns[_next]["junction"] if _next >= 0 else Vector2.INF)
 	_turn_arrow(car, at, dt)
