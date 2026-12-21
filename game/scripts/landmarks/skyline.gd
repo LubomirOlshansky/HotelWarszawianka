@@ -1020,16 +1020,8 @@ func _build_tower(site: Dictionary) -> void:
 		var part_skin := skin
 		if spec["key"] == "lim" and h > 100.0:
 			part_skin = M_GLASS  # LIM's tower: the shader's mullions and lit rooms (lim.md)
-		var crown := spec.has("crown_from") and mh >= float(spec["crown_from"]) - 0.5
-		if crown:
-			wall = Color(spec["crown"])
-			part_skin = M_SKIN + float(S_DARK) / 16.0
-			# Cladding 6 cm proud of the shaft's plane, so where the block's face runs on in the
-			# shaft's (Skyliner's north face) the two never share a plane.
-			var proud := Geometry2D.offset_polygon(poly, 0.06)
-			if proud.size() == 1:
-				poly = proud[0]
-		elif spec.get("mapped", false):
+		var mapped_colour := str(b.get("c", "")).to_lower()
+		if spec.get("mapped", false):
 			wall = _osm(b["c"], glass)  # mapped in its own colours (Chałubińskiego 8's white ribs)
 		elif h < top_h * 0.3 and h < 40.0:
 			# The podium: the tower's glass, a step warmer and darker (Unit's: dark sloped glass).
@@ -1037,12 +1029,12 @@ func _build_tower(site: Dictionary) -> void:
 					else glass.darkened(0.12).lerp(Color("#b8a88c"), 0.0 if spec.get("cool", false) else 0.15)
 			if spec.has("podium_style"):
 				part_skin = M_SKIN + float(spec["podium_style"]) / 16.0
-		if spec.has("skins") and (spec["skins"] as Dictionary).has(str(b.get("c", "")).to_lower()):
-			# A part's own cladding by its mapped colour (WTT's stone slab, silver crown, dark glass).
-			var sk: Array = spec["skins"][str(b.get("c", "")).to_lower()]
+		if spec.has("skins") and (spec["skins"] as Dictionary).has(mapped_colour):
+			# A part's own cladding by its mapped colour (WTT's stone slab and dark glass).
+			var sk: Array = spec["skins"][mapped_colour]
 			wall = Color(sk[1])
 			part_skin = M_SKIN + float(sk[0]) / 16.0
-		if spec.has("scales") and str(b.get("c", "")).to_lower() in UNIT_SKIN_COLOURS:
+		if spec.has("scales") and mapped_colour in UNIT_SKIN_COLOURS:
 			# Warsaw UNIT's Dragon Skin (F's photos, 2026-11-19): the podium box from the first floor
 			# up wears the plate skin; the mapped piece under it is the glazed ground floor.
 			wall = Color(spec["scales"]) if mh >= 8.5 else glass
@@ -1051,6 +1043,21 @@ func _build_tower(site: Dictionary) -> void:
 			# the thin slab between the podium and the shaft: a silver fascia (Street View)
 			wall = UNIT_FASCIA
 			part_skin = M_STONE
+		## Resolve opaque cladding after the mapped skins. WTT's drum has a real glass ring
+		## from 162 to 171 m, at the same base height as the silver service cover.
+		var wtt_glass: bool = spec["key"] == "wtt" and mapped_colour == "#2e404e"
+		var crown_candidate := spec.has("crown_from") and mh >= float(spec["crown_from"]) - 0.5
+		var crown := crown_candidate and not wtt_glass
+		if crown:
+			wall = Color(spec["crown"])
+			## WTT's neutral S_TILE keeps its silver wash. Equal red and blue select
+			## the blank tile face, with neither the warm slits nor the cool panes.
+			part_skin = M_SKIN + float(S_TILE) / 16.0 if spec["key"] == "wtt" else M_STONE
+		if crown_candidate:
+			## Keep the existing 6 cm offset where crown-level walls run on from the shaft.
+			var proud := Geometry2D.offset_polygon(poly, 0.06)
+			if proud.size() == 1:
+				poly = proud[0]
 		if spec.has("arcade") and absf(h - float(spec["arcade"])) < 0.5 and mh < 0.5:
 			# RD-2 the arcade's lobby: copper-tinted glass 5 m in from the column line, lit warm.
 			var lobby := Geometry2D.offset_polygon(poly, -5.0)
@@ -1094,7 +1101,7 @@ func _build_tower(site: Dictionary) -> void:
 		elif spec.has("slope_to") and not crown and h >= 100.0:
 			_tower_cut(poly, base, g + h, spec, wall, roof, part_skin)
 		else:
-			_prism(poly, base, g + h, wall, roof, part_skin, M_SKIN)
+			_prism(poly, base, g + h, wall, roof, part_skin, M_STONE if crown else M_SKIN)
 			if crown and spec.get("crown_sign", false) and h > sign_h and not small:
 				sign_poly = poly  # the crown block's highest part (Skyliner's mast is taller)
 				sign_h = h
@@ -1639,7 +1646,6 @@ func _build_q22(zone: PackedVector2Array, spec: Dictionary) -> void:
 	var g := _g
 	var none := Color(0, 0, 0, 0)
 	var bands := M_SKIN + float(S_BANDS) / 16.0
-	var dark := M_SKIN + float(S_DARK) / 16.0
 	var parts := _parts_in(zone, func(b: Dictionary) -> bool: return float(b["h"]) > float(b["mh"]) + 0.5)
 	var shaft := PackedVector2Array()
 	var wing := PackedVector2Array()
@@ -1674,7 +1680,8 @@ func _build_q22(zone: PackedVector2Array, spec: Dictionary) -> void:
 	_prism(shaft, g - 0.4, top - Q22_CROWN, Q22_GLASS, none, bands)
 	var proud := Geometry2D.offset_polygon(shaft, 0.15, Geometry2D.JOIN_MITER)
 	var crown: PackedVector2Array = proud[0] if proud.size() == 1 else shaft
-	_prism(crown, top - Q22_CROWN, top, Q22_CROWN_COL, Q22_ROOF, dark, M_STONE)
+	## The graphite service crown is opaque, so only its sign and lamps light up.
+	_prism(crown, top - Q22_CROWN, top, Q22_CROWN_COL, Q22_ROOF, M_STONE, M_STONE)
 	_collide(shaft)
 	_tower_roof(crown, top, Q22_CROWN_COL.lightened(0.1), Vector2.ZERO)
 	# The plant: a low grey box on the roof's middle, under the mast.
@@ -1724,7 +1731,6 @@ func _build_rondo1(zone: PackedVector2Array, spec: Dictionary) -> void:
 	var g := _g
 	var none := Color(0, 0, 0, 0)
 	var bands := M_SKIN + float(S_BANDS) / 16.0
-	var dark := M_SKIN + float(S_DARK) / 16.0
 	var parts := _parts_in(zone, func(b: Dictionary) -> bool: return float(b["h"]) > float(b["mh"]) + 0.5)
 	parts = parts.filter(func(b: Dictionary) -> bool: return str(b.get("name", "")) != spec.get("osm", ""))
 	var main := PackedVector2Array()
@@ -1773,7 +1779,8 @@ func _build_rondo1(zone: PackedVector2Array, spec: Dictionary) -> void:
 	# The west block: graphite, 0.15 m proud where it meets the slab's glass.
 	var proud := Geometry2D.offset_polygon(slab, 0.15, Geometry2D.JOIN_MITER)
 	var block: PackedVector2Array = proud[0] if proud.size() == 1 else slab
-	_prism(block, g - 0.4, top + 1.0, R1_SLAB, R1_SLAB.lightened(0.15), dark, M_STONE)
+	## The west block is solid graphite cladding beside the separately glazed slab.
+	_prism(block, g - 0.4, top + 1.0, R1_SLAB, R1_SLAB.lightened(0.15), M_STONE, M_STONE)
 	_collide(slab)
 	# The name on the block's north and south faces: EJ, a yellow stroke over it.
 	for i in block.size():
@@ -1988,7 +1995,7 @@ func _cut_fin(poly: PackedVector2Array, c: Vector2, axis: Vector2, hi: float, to
 
 
 ## Warsaw Unit's black strips (the photo report): a 4.5 m strip at each end and in the middle of
-## every long face, 0.15 m proud of the glass, from `y0` to `y1`.
+## every long face, 0.15 m proud of the glass. Solid cladding has no occupied panes on either path.
 func _tower_strips(poly: PackedVector2Array, y0: float, y1: float, col: Color, c := Vector2.ZERO, s0 := 1.0, s1 := 1.0) -> void:
 	var longest := 0.0
 	for i in poly.size():
@@ -2006,11 +2013,11 @@ func _tower_strips(poly: PackedVector2Array, y0: float, y1: float, col: Color, c
 			var p1 := a + e * (t + 4.5)
 			var strip := PackedVector2Array([p0, p1, p1 + o, p0 + o])
 			if absf(s0 - 1.0) < 0.0005 and absf(s1 - 1.0) < 0.0005:
-				_prism(strip, y0, y1, col, col, M_SKIN + float(S_DARK) / 16.0, M_STONE)
+				_prism(strip, y0, y1, col, col, M_STONE, M_STONE)
 			else:
 				# RD-1: on the tapering shaft the strip leans in with the glass.
 				var keep := _mode
-				_mode = M_SKIN + float(S_DARK) / 16.0
+				_mode = M_STONE
 				_frustum(_scaled(strip, c, s0), y0, _scaled(strip, c, s1), y1, col)
 				_mode = keep
 
@@ -4221,23 +4228,26 @@ func _spire(outline: PackedVector2Array, g: float, glass: Color, roof: Color, sk
 	for q in foot:
 		lobby.append(c + (q - c) * 0.9)
 	_prism(lobby, g - 0.4, g + SPIRE_LOBBY, SPIRE_LOBBY_GLASS, Color(0, 0, 0, 0), M_PAVILION + 0.5, M_STONE)
-	# The shaft.
+	## Reference the base perimeter at every ring so windows and their night ranks line up.
+	var perimeter := PackedFloat32Array([0.0])
+	for i in base.size():
+		perimeter.append(perimeter[i] + base[i].distance_to(base[(i + 1) % base.size()]))
 	for s in SPIRE_RINGS.size() - 1:
 		var h0: float = SPIRE_RINGS[s]
 		var h1: float = SPIRE_RINGS[s + 1]
 		var r0 := SpireMotion.ring(base, h0)
 		var r1 := SpireMotion.ring(base, h1)
 		_mode = skin
-		var run := 0.0
 		for i in base.size():
 			var j := (i + 1) % base.size()
-			var e := (r0[j] - r0[i]).normalized()
-			var o := Vector2(e.y, -e.x) if cw else Vector2(-e.y, e.x)
-			var length := r0[i].distance_to(r0[j])
-			_quad(Vector3(r0[i].x, g + h0, r0[i].y), Vector3(r0[j].x, g + h0, r0[j].y), Vector3(r1[j].x, g + h1, r1[j].y),
-					Vector3(r1[i].x, g + h1, r1[i].y), Vector3(o.x, 0.0, o.y), glass, Vector2(run, h0),
-					Vector2(run + length, h0), Vector2(run + length, h1), Vector2(run, h1), SPIRE_TOP)
-			run += length
+			var a := Vector3(r0[i].x, g + h0, r0[i].y)
+			var b := Vector3(r0[j].x, g + h0, r0[j].y)
+			var d := Vector3(r1[i].x, g + h1, r1[i].y)
+			var e := Vector3(r1[j].x, g + h1, r1[j].y)
+			## The loft's taper changes the actual face normal at each band.
+			var normal := (b - a).cross(d - a).normalized()
+			_quad(a, b, e, d, normal if cw else -normal, glass, Vector2(perimeter[i], h0),
+					Vector2(perimeter[i + 1], h0), Vector2(perimeter[i + 1], h1), Vector2(perimeter[i], h1), SPIRE_TOP)
 	_mode = keep
 	_spire_fins(base, c, axis, g)
 	_spire_crown(base, c, axis, g, glass, skin)

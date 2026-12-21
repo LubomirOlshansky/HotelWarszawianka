@@ -54,8 +54,13 @@ func _initialize() -> void:
 	_expect(bool(m["apps"][3]["enabled"]), "COTAM is the feedback form, always on")
 	_expect(bool(m["apps"][0]["enabled"]) and bool(m["apps"][1]["enabled"]) and bool(m["apps"][2]["enabled"]), "three apps on")
 	_expect(str(m["apps"][2]["sub"][1]).ends_with("12"), "the jobs count shows: %s" % [m["apps"][2]["sub"]])
-	var off := Rules.model({"can_ride": false, "busy": true})
-	_expect(not bool(off["apps"][0]["enabled"]) and off["apps"][0]["sub"] == Rules.words("no_ride"), "no ride: off and says why")
+	var off := Rules.model({"can_ride": false, "busy": true, "flying": true})
+	_expect(not bool(off["apps"][0]["enabled"]) and off["apps"][0]["sub"] == Rules.words("no_ride"), "no ride in the air: off and says land first")
+	var off_ground := Rules.model({"can_ride": false, "busy": true})
+	_expect(off_ground["apps"][0]["sub"] == Rules.words("busy"), "no ride on the ground: says something is on, never 'no drivers' (C09)")
+	var routed := Rules.model({"story": {"id": "tesla", "n": 2, "of": 6, "friend": ["Bartek", "Bartek"], "title": ["T", "T"], "action": "route"},
+			"busy": true, "pin": {"at": Vector2(10, 10), "pl": "Garaż", "en": "Garage", "far": ["1 km", "1 km"]}})
+	_expect((routed["next"] as Dictionary).is_empty(), "a chapter on its route: no optional pin row that only closes the phone (PH-02)")
 	_expect(not bool(off["apps"][1]["enabled"]), "busy: the food app is off")
 	_expect(bool(off["apps"][2]["enabled"]), "QUESTS stays on")
 	_expect(Rules.kind("luber") == "offer" and Rules.kind("glodno") == "offer" and Rules.kind("quests") == "screen"
@@ -363,7 +368,7 @@ func _one_page() -> void:
 ## with no drivers, GŁODNO busy) still answers a tap with why ("Brak kierowców" / "Nie teraz").
 func _tiles_fit() -> void:
 	var lang_was := Lang.code
-	var m := Rules.model({"can_ride": false, "busy": true, "garage_buy": ["Nitro", "Nitro"],
+	var m := Rules.model({"can_ride": false, "busy": true, "flying": true, "garage_buy": ["Nitro", "Nitro"],
 			"missed": [{"tag": "rave", "who": "Mati"}]})
 	for code in [Lang.PL, Lang.EN]:
 		Lang.set_code(code)
