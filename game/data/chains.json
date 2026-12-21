@@ -10,7 +10,8 @@
    "fascia": "#cd223d",
    "interior": 0,
    "tube": "#fffaf5",
-   "about": "the drugstore on every high street"
+   "about": "the drugstore on every high street",
+   "mark": "paw"
   },
   "hej_bejbe": {
    "name": "HEJ BEJBE",
@@ -21,7 +22,8 @@
    "fascia": "#db3286",
    "interior": 1,
    "tube": "#fff5e8",
-   "about": "the pink beauty drugstore"
+   "about": "the pink beauty drugstore",
+   "mark": "heart"
   },
   "po_groszu": {
    "name": "PO GROSZU",
@@ -160,7 +162,8 @@
    "fascia": "#2f8f4e",
    "interior": 0,
    "tube": "#ffffff",
-   "about": "the German discounter with the weekly middle aisle"
+   "about": "the German discounter with the weekly middle aisle",
+   "mark": "basket"
   },
   "aldzia": {
    "name": "ALDZIA",

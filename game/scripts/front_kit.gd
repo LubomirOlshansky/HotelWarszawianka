@@ -527,6 +527,12 @@ static func _chain_mark(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, 
 			_lily_pad(st, xf, c, d, a, b)
 		"butterfly":
 			_butterfly(st, xf, c, d, b, Color("#2a2330"))
+		"basket":
+			_basket(st, xf, c, d, a)
+		"paw":
+			_paw(st, xf, c, d, a)
+		"heart":
+			_heart(st, xf, c, d, a)
 
 
 ## The FROGS mark (plan v2, F's parody rule: our name and our mark, the colours may echo the real
@@ -544,6 +550,38 @@ static func _lily_pad(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, gr
 	var tw := PixelFont.width("24") * px
 	var org := xf * Vector3(c.x - tw * 0.5 - d * 0.04, c.y + 3.5 * px + PixelFont.BODY * px - d * 0.06, c.z + 0.035)
 	PixelFont.add_quads(st, "24", org, xf.basis.x.normalized(), -xf.basis.y.normalized(), px, cream, LIT_SIGN)
+
+
+## The MIDL mark (plan v2: an original mark, nothing of the real chain's round logo): a shopping
+## basket in the fascia colour `col` on the white badge, its body widening upward, two pale slats
+## and a handle arch. d across, facing +z at c.
+static func _basket(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, col: Color) -> void:
+	for k in 3:   # the body: three bands, the top one widest
+		_b(st, xf, c + Vector3(0, -d * 0.28 + k * d * 0.14, 0), Vector3(d * (0.5 + k * 0.08), d * 0.15, 0.02), col, LIT_SIGN)
+	for k in 2:   # the slats between the bands
+		_b(st, xf, c + Vector3(0, -d * 0.21 + k * d * 0.14, 0.012), Vector3(d * (0.44 + k * 0.08), d * 0.03, 0.01), Color("#f7f5f0"))
+	for side in [-1.0, 1.0]:   # the handle: two posts and a bar over them
+		_b(st, xf, c + Vector3(side * d * 0.2, d * 0.13, 0), Vector3(d * 0.06, d * 0.26, 0.02), col, LIT_SIGN)
+	_b(st, xf, c + Vector3(0, d * 0.27, 0), Vector3(d * 0.46, d * 0.06, 0.02), col, LIT_SIGN)
+
+
+## The ROSOMAK mark (ROSOMAK = wolverine; an original mark, not the real chain's): a paw print in
+## the fascia colour `col` on the white badge, a broad pad under four toes on an arc. d across.
+static func _paw(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, col: Color) -> void:
+	_b(st, xf, c + Vector3(0, -d * 0.16, 0), Vector3(d * 0.42, d * 0.28, 0.02), col, LIT_SIGN)
+	_b(st, xf, c + Vector3(0, -d * 0.16, 0), Vector3(d * 0.3, d * 0.36, 0.02), col, LIT_SIGN)
+	for t in [[-0.27, 0.06], [-0.1, 0.22], [0.1, 0.22], [0.27, 0.06]]:
+		_b(st, xf, c + Vector3(d * float(t[0]), d * float(t[1]), 0), Vector3(d * 0.14, d * 0.17, 0.02), col, LIT_SIGN)
+
+
+## The HEJ BEJBE mark (an original mark): a heart in the fascia pink `col` on the white badge, two
+## round lobes over stepped bands down to the point. d across, facing +z at c.
+static func _heart(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, col: Color) -> void:
+	for side in [-1.0, 1.0]:
+		_b(st, xf, c + Vector3(side * d * 0.15, d * 0.14, 0), Vector3(d * 0.28, d * 0.22, 0.02), col, LIT_SIGN)
+		_b(st, xf, c + Vector3(side * d * 0.15, d * 0.14, 0), Vector3(d * 0.2, d * 0.3, 0.02), col, LIT_SIGN)
+	for k in 4:
+		_b(st, xf, c + Vector3(0, d * (0.02 - k * 0.1), 0), Vector3(d * (0.58 - k * 0.14), d * 0.11, 0.02), col, LIT_SIGN)
 
 
 ## The BIEDRONIX mark (F 2026-12-13: keep the name, not the ladybird, "some other animal, a
