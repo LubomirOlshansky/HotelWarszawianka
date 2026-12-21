@@ -1,0 +1,26 @@
+{
+  "_about": "What street photos (Mapillary, refs/shops/midl, never committed) show of each MIDL store, by OSM id, read by Opus on 21 Dec 2026 from contact sheets (small: signs rarely legible); conf: verified / partial / unavailable / conflicting. The fit overrides follow (tools/chain_stores.py; skill chain-fronts).",
+  "stores": {
+    "11423473381": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in in the ground floor of a 1930s corner tenement; red shop signs over the ground-floor glass"
+    },
+    "80428485": {
+      "conf": "verified",
+      "fit": {
+        "pavilion": true
+      },
+      "real": "standalone single-storey red-brick hall beside a new block, discounter round mark on its end wall, car park in front"
+    },
+    "8292941694": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in in the ground floor of a new red-brick apartment block on a quiet street"
+    }
+  }
+}

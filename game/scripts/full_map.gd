@@ -103,6 +103,11 @@ const TAB_H := 44.0
 const SHEET_W := 300.0
 ## A map pin's radius (pt): the mock's 34 pt discs.
 const PIN_R := 17.0
+## The main mission's gold spot on the full map (hud.gd `main_star`'s k): about 1.6 times a
+## questline's pin (F 2026-12-21); the questlines' "!" pins are STORY_PIN_K of PIN_R (was 1.0).
+const MAIN_PIN_K := 2.4
+const STORY_PIN_K := 0.82
+const STORY_PIN_SMALL := 0.55
 ## Room on ZADANIA's right for its NEW badge (pt), inline after the word.
 const BADGE_ROOM := 24.0
 ## The sheet's top block: the coloured disc (pt) left of its kicker and title.
@@ -205,6 +210,8 @@ var _details: Button
 var last_teleport := Vector2.INF
 var _overlay: Control
 var _close: Button
+var _zoom_in: Button
+var _zoom_out: Button
 var _note_close: Button
 var _close_face: Control
 ## Map hub v3: the sheet's parts over its top (siblings: inside the container they would fill it).
@@ -344,6 +351,14 @@ func _build() -> void:
 	_overlay.draw.connect(_paint)
 	add_child(_overlay)
 	_close = UiKit.icon_button("close", pt)
+	_zoom_in = UiKit.icon_button("plus", pt)
+	_zoom_out = UiKit.icon_button("minus", pt)
+	_zoom_in.name = "zoom_in"
+	_zoom_out.name = "zoom_out"
+	_zoom_in.pressed.connect(_zoom_centre.bind(1.15))
+	_zoom_out.pressed.connect(_zoom_centre.bind(1.0 / 1.15))
+	add_child(_zoom_in)
+	add_child(_zoom_out)
 	_close.name = "close"
 	_close.pressed.connect(close)
 	add_child(_close)
@@ -1024,6 +1039,13 @@ func _fit() -> void:
 	_show_hub_tab()
 	_close.size = _close.custom_minimum_size
 	_close.position = Vector2(s.end.x - _close.size.x, s.position.y + 10.0 * pt)  # v3: flush with the safe edge
+	# The left edge between the header and chips leaves the right side free for the place sheet.
+	_zoom_in.size = _zoom_in.custom_minimum_size
+	_zoom_out.size = _zoom_out.custom_minimum_size
+	_zoom_in.position = Vector2(s.position.x + m, s.get_center().y - _zoom_in.size.y - m * 0.5)
+	_zoom_out.position = Vector2(_zoom_in.position.x, s.get_center().y + m * 0.5)
+	_zoom_in.visible = on_map
+	_zoom_out.visible = on_map
 	_clock_label.text = _clock_words()
 	_clock_btn.size = Vector2(_px(UiKit.CLOCK_WIDTH), _close.size.y)
 	_clock_icon.position = (UiKit.CLOCK_ART.position * pt).round()
@@ -1264,6 +1286,9 @@ func rects() -> Dictionary:
 		return {}
 	var out := {"close": _close.get_global_rect(), "quests": _quests_btn.get_global_rect(), "clock": _clock_btn.get_global_rect(),
 			"tabs": _tabs.get_global_rect(), "map_tab": _map_tab.get_global_rect()}
+	if _zoom_in.visible:
+		out["zoom_in"] = _zoom_in.get_global_rect()
+		out["zoom_out"] = _zoom_out.get_global_rect()
 	# Hub v3: MY CAR, the chips and the look switch only where they show (MAPA; MY CAR not under a sheet).
 	if _car_btn.visible:
 		out["my_car"] = _car_btn.get_global_rect()
@@ -1945,7 +1970,7 @@ func _paint() -> void:
 		if view.has_point(at):
 			var small := bool((stories["extra"][i] as Dictionary).get("small", false))
 			var sc := Color(Access.tint((stories["colour"] as PackedColorArray)[i]), story_k)
-			_pin_disc(at, PIN_R * (0.62 if small else 1.0) * pt, sc, Color(Color.WHITE, story_k), "!")
+			_pin_disc(at, PIN_R * (STORY_PIN_SMALL if small else STORY_PIN_K) * pt, sc, Color(Color.WHITE, story_k), "!")
 			if _story_sel != "" and str((stories["extra"][i] as Dictionary).get("id", "")) == _story_sel:
 				hud._tri_ring(at, (PIN_R + 3.0) * pt, (PIN_R + 7.0) * pt, 0.0, TAU, GOLD)  # the chosen one
 	var service := markers.shown(MapMarkers.Layer.SERVICE, MapMarkers.View.FULL_MAP, ctx)
@@ -1960,6 +1985,7 @@ func _paint() -> void:
 	# Loop 3h slice 3's diamond at the final's start is the main line's star now.
 	var targets := markers.shown(MapMarkers.Layer.TARGET, MapMarkers.View.FULL_MAP, ctx)
 	for i in (targets["at"] as PackedVector2Array).size():
+		var main_run := MapMarkers.under_main((targets["at"] as PackedVector2Array)[i], _main_at())
 		# F 2026-11-08: the quest taken, strongly: a dotted line from the car, the glowing pin; off
 		# the screen it waits at the edge on the way to it (the registry's TARGET mark, TD-13).
 		var tp := to_screen((targets["at"] as PackedVector2Array)[i])
@@ -1972,7 +1998,8 @@ func _paint() -> void:
 			hud.tri_stroke(road, FULL_ROUTE_W * pt, hud.ROUTE_AMBER)
 		else:
 			_dotted(to_screen(car), tp.clamp(inner_t.position, inner_t.end), tc)
-		hud.active_pin(tp.clamp(inner_t.position, inner_t.end), 2.0 if inner_t.has_point(tp) else 1.4, tc)
+		if not main_run:  # the main chapter's own target: the gold spot below stands for it
+			hud.active_pin(tp.clamp(inner_t.position, inner_t.end), 2.0 if inner_t.has_point(tp) else 1.4, tc)
 	# 2026-11-16: the "?" of a First step not done (map_track.gd): a gold disc, its "?" written below.
 	var unknown := markers.shown(MapMarkers.Layer.UNKNOWN, MapMarkers.View.FULL_MAP, ctx)
 	var unknown_at: PackedVector2Array = unknown["at"]
@@ -1996,12 +2023,12 @@ func _paint() -> void:
 		# The main line's star; off the screen it waits at the edge, smaller, on the way to it.
 		var mp := to_screen(main_at)
 		var inner := Rect2(Vector2.ZERO, _view()).grow(-24.0 * pt)
-		# Hub v3 (mock 1-mapa): the main line's pin is a neon disc with a white star.
-		var ma := 0.75 if focus else 1.0
+		# F 2026-12-21 ("the main mission always bold, a gold spot; the others smaller"): the minimap's
+		# gold spot, MAIN_PIN_K times a pin (it was Hub v3's neon disc, the size of a questline's).
 		if inner.has_point(mp):
-			_pin_disc(mp, PIN_R * pt, Color(UiKit.NEON_PINK, ma), Color(Color.WHITE, ma), "★")
+			hud.main_star(mp, MAIN_PIN_K, focus)
 		else:
-			_pin_disc(mp.clamp(inner.position, inner.end), PIN_R * 0.7 * pt, Color(UiKit.NEON_PINK, ma), Color(Color.WHITE, ma), "★")
+			hud.main_star(mp.clamp(inner.position, inner.end), MAIN_PIN_K * 0.7, focus)
 	var c := to_screen(car)
 	hud.player_mark(c, Vector2(-sin(car_yaw), -cos(car_yaw)), 2.3)  # F 2026-11-28: big, with a halo
 	if Gamepad.in_use():
@@ -2416,6 +2443,14 @@ func _input(event: InputEvent) -> void:
 			or Gamepad.closes(event):  # the gamepad loop: B, Start or Back
 		close()
 		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.is_pressed():
+		match (event as InputEventKey).keycode:
+			KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
+				_zoom_centre(1.15)
+				get_viewport().set_input_as_handled()
+			KEY_MINUS, KEY_KP_SUBTRACT:
+				_zoom_centre(1.0 / 1.15)
+				get_viewport().set_input_as_handled()
 	elif event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed \
 			and (event as InputEventJoypadButton).button_index in [JOY_BUTTON_Y, JOY_BUTTON_X]:
 		if (event as InputEventJoypadButton).button_index == JOY_BUTTON_Y:
@@ -2491,10 +2526,14 @@ func _input(event: InputEvent) -> void:
 
 ## Whether `at` (px) is on one of the map's own controls, which take that touch, click or wheel.
 func _over_ui(at: Vector2) -> bool:
-	for b: Control in [_close, _clock_btn, _picker, _tabs, _look_btn, _season_btn, _hold_hint, _chip_bar, _car_btn, _next, _offer, _details, _note, _note_close]:
+	for b: Control in [_close, _zoom_in, _zoom_out, _clock_btn, _picker, _tabs, _look_btn, _season_btn, _hold_hint, _chip_bar, _car_btn, _next, _offer, _details, _note, _note_close]:
 		if b.visible and b.get_global_rect().has_point(at):
 			return true
 	return false
+
+
+func _zoom_centre(ratio: float) -> void:
+	zoom_at(ratio, _view() * 0.5)
 
 
 ## Zooms by `ratio` keeping the map point under `at` (px) where it is.
@@ -2520,6 +2559,11 @@ func _mid() -> Vector2:
 
 
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		_cancel_hold()
+		_touches.clear()
+		_pinch = 0.0
+		_tap_at = Vector2.INF
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and visible:
 		# Astra bug hunt 2026-12-07 C21: match Escape and pad Back on the QUESTS screen.
 		if _screen.visible:

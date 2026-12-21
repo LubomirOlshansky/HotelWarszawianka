@@ -6,6 +6,12 @@ const KINDS: Array[StringName] = [&"drive", &"lob", &"slice", &"drop", &"smash",
 const RACKET_MASS: float = 0.290
 const RACKET_RESTITUTION: float = 0.57
 const BRUSH_FRICTION: float = 0.46
+## Absolute timing error below which a release is clean.
+const CLEAN := 0.34
+
+
+static func is_clean(timing: float) -> bool:
+	return absf(timing) < CLEAN
 
 
 ## Overhead commands fall back to a playable stroke below shoulder height.

@@ -201,6 +201,10 @@ var wait_first: Callable
 var automatic_offers_held: Callable
 ## When the first win's call rings (s of `_played`; INF: not armed).
 var _win_ring_at := INF
+## When the opening call was queued (`_played`); a restored call counts from the launch.
+var _win_queued_at := 0.0
+## The longest the queued opening call holds ordinary orders (`win_call_pending`), seconds of play.
+const WIN_HOLD_MAX := 90.0
 var _win_free := 0.0
 var _receipt_open := false
 ## Kebabulo's minimap dot is up (`_porsza_dot`).
@@ -571,6 +575,7 @@ func queue_win_call(receipt_open := false) -> void:
 	if wallet == null or not active or not idle() or saved != Saved.NONE or calls_stopped(wallet.intro):
 		return
 	wallet.keep_set(WIN_CALL_KEY, 0.0)
+	_win_queued_at = _played
 	_win_ring_at = _played + AFTER_WIN
 	_win_free = 0.0
 	_receipt_open = receipt_open
@@ -580,6 +585,7 @@ func queue_win_call(receipt_open := false) -> void:
 func first_receipt_closed() -> void:
 	if _receipt_open:
 		_receipt_open = false
+		_win_queued_at = _played
 		_win_ring_at = _played + AFTER_WIN
 
 
@@ -634,6 +640,15 @@ func rings_for(story: String) -> bool:
 ## A callback shares the saved invitation lifecycle and is available from the ground.
 func ring_again(story: String) -> bool:
 	return rings_for(story) and ring()
+
+
+## The opening call is owed and has not rung yet, for at most WIN_HOLD_MAX s of play since it was
+## queued: jobs.gd `call_first` holds ordinary orders meanwhile (F 21 Dec: a long delivery taken
+## before the call pushed Kebabulo back by minutes). The cap keeps a call that cannot be admitted
+## (chase, race, flight) from holding the stands for good.
+func win_call_pending() -> bool:
+	return active and _win_ring_at != INF and wallet != null and not calls_stopped(wallet.intro) \
+			and _played - _win_queued_at < WIN_HOLD_MAX
 
 
 func _clear_win_call() -> void:
@@ -1792,7 +1807,10 @@ func _window_done(r: Dictionary) -> void:
 		_next_id = ""
 		if advances:
 			_next_id = StoryArc.next_id(wallet.intro, wallet.jobs)
-			StoryArc.present(wallet, _next_id)
+			# A handoff that can't start from here presents nothing: Bartek's owed call stays armed
+			# (activity.gd `handoff_offer`, F 2026-12-21).
+			if not handoff_ready.is_valid() or bool(handoff_ready.call(_next_id, self)):
+				StoryArc.present(wallet, _next_id)
 			if chapter_advanced.is_valid():
 				chapter_advanced.call()
 		pay_result(PAY if first else 0, RESPECT if first else 0, "tajny", "won" if won else "lost", first)

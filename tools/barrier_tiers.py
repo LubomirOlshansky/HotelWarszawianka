@@ -43,8 +43,9 @@ def fingerprint(d, terrain, overrides, hard_lines, exceptions, pkin):
     # The city bake hashes visual profiles. They never affect the candidate gameplay records.
     palette = dict(objects.PALETTE, looks=[{k: v for k, v in row.items() if k != "fv2_look"}
                                           for row in objects.PALETTE["looks"]])
+    placed = objects.SITE_WALLS, objects.LOW_WALLS, objects.GARDEN_RINGS
     inputs = (lines, evidence, terrain, overrides, hard_lines, exceptions, palette,
-              pkin, RULE_VERSION, gates.VERSION, gates.lines_in(d))
+              pkin, placed, RULE_VERSION, gates.VERSION, gates.lines_in(d))
     return hashlib.sha256(json.dumps(inputs, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
