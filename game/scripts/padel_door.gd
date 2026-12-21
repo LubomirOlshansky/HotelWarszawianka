@@ -180,15 +180,20 @@ func _play_3d(open: Dictionary) -> void:
 		return
 	var kept := _saved()
 	var story := bool(_info.get("story", false))
+	var interactive: bool = bench <= 0.0 and not reel and not auto_play
+	var preferred: Variant = kept.get("preferred_level")
+	var preferred_level: int = clampi(int(preferred), 0, 2) if preferred is int or preferred is float else 0
 	var first: Dictionary = {"menus": not story and bench <= 0.0 and not reel, "reel": reel, "story": story, "fixed_venue": true, "indoor": _info.get("indoor", false),
-		"quality": quality, "seed": int(_info.get("seed", 1)), "auto_play": auto_play, "level": int(open.get("level", 0)),
+		"quality": quality, "seed": int(_info.get("seed", 1)), "auto_play": auto_play,
+		"story_picker": story and interactive and open.is_empty(), "preferred_level": preferred_level if interactive else 0,
 		"settings": kept.get("settings", {}), "streaks": kept.get("streaks", [0, 0, 0]), "best_target": int(kept.get("best", 0))}
 	if story:
 		var them: Array = _info["rivals"]
 		first.merge({"mode": &"story", "partner": _info["partner"], "names_us": "%s / %s" % [Lang.pick("Ty", "You"), _info["partner"]],
 				"names_them": "%s / %s" % them, "players": ["alex", "kuba", "prezes", "zbyszek"]})
 	if not open.is_empty():
-		first["resume"] = {"mode": str(open["mode"]), "games": _info.get("games", open.get("games", [0, 0])), "sets": open.get("sets", [0, 0]),
+		first["resume"] = {"mode": str(open["mode"]), "level": int(open.get("level", 0)),
+			"games": _info.get("games", open.get("games", [0, 0])), "sets": open.get("sets", [0, 0]),
 			"served": open.get("served", -1), "ends": open.get("ends", 0), "tally": open.get("tally", {})}
 	_resuming = not open.is_empty()
 	court = script.new()
@@ -239,6 +244,9 @@ func _on_keep(key: String, value: Variant) -> void:
 			_save("streaks", value)
 		"best_target":
 			_save("best", value)
+		"preferred_level":
+			if not auto_play and not reel and bench <= 0.0:
+				_save(key, value)
 		_:
 			var all: Dictionary = (_saved().get("settings", {}) as Dictionary).duplicate()
 			all[key] = value
