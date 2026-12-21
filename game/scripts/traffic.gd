@@ -6398,8 +6398,15 @@ func _halt_gap(d: Driver, dt: float) -> float:
 ## A lamp box through each signal head's red, amber and green lights, coloured by
 ## its junction's controller. It shows on both faces of the head, so the light
 ## reads from wherever the camera looks.
+## A count or stride mismatch invalidates the whole positional join (no heads at all, as a
+## test map without signals has, is not a mismatch: there is nothing to bind).
 func _build_lamps(signals: Array) -> void:
-	var poles := graph.poles
+	var poles: PackedInt32Array = graph.poles
+	if signals.is_empty():
+		return
+	if signals.size() % 3 != 0 or poles.size() % 2 != 0 or signals.size() / 3 != poles.size() / 2:
+		push_error("Traffic signal binding count mismatch (%d signal values, %d binding values)" % [signals.size(), poles.size()])
+		return
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(0.28, 0.28, 0.36)
 	var mat := StandardMaterial3D.new()
@@ -6411,7 +6418,7 @@ func _build_lamps(signals: Array) -> void:
 	_lamps.use_colors = true
 	_lamps.mesh = mesh
 	var spots: Array[Transform3D] = []
-	for i in range(0, mini(signals.size() / 3, poles.size() / 2)):
+	for i: int in range(signals.size() / 3):
 		var c := poles[i * 2]
 		if c < 0:
 			continue

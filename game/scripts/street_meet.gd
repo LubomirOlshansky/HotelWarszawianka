@@ -196,14 +196,10 @@ const GRID := 7.0
 ## A racer farther than this (m) from the meet's middle when the scatter begins glides from the
 ## middle (`_scatter`).
 const SCATTER_FROM := 80.0
-## The race to meet 2: arriving within ARRIVE_R m counts (any speed). The racers drive the race
-## session's driver (racer AI step 6b part 1b, race_session.gd): each its own profile (ladder.gd
-## `CLUB`, fitted on the race bench; F 2026-11-08 "they drive dumb and slow": locals with every
-## shortcut and yard, the player's own car, none over it), a plan by its own seconds, the racing
-## line, honest passing, the effort by the time gap; a racer is there on arriving or under
-## THERE_M m from the door's junction.
-const ARRIVE_R := 22.0
-const THERE_M := 12.0
+const ARRIVE_R := RaceSession.FINISH_RADIUS
+## The stadium access road whose merge onto the riverside road marks the race finish (the finish is on
+## the road it merges onto, Wybrzeże Szczecińskie on today's map; resolved from the graph, not by name).
+const FINISH_FROM := "Ryszarda Siwca"
 ## [złoty, respect] by place (1st, 2nd, 3rd, the rest).
 const PLACE_PAY := [[200, 40], [120, 25], [60, 12], [20, 5]]
 ## The drag win and the loss.
@@ -389,7 +385,6 @@ var drag_won := false
 var _drag_valid := false
 ## A real drag was lost this night: its halved pot is owed when the card closes (a later false start keeps it owed).
 var _pot_halved := false
-var nights := 0
 ## The night's pot in zł (unpaid until the drag), its sums for the result card, seconds since the yes,
 ## the siren tell's clock (-1: none), the cautions seen so far.
 var pot := 0
@@ -398,7 +393,9 @@ var _night_t := 0.0
 ## The seconds NA CZAS allows this night (POT_PUNCTUAL, more for a long way).
 var _punctual := POT_PUNCTUAL
 var _tell_t := -1.0
-var _cautions_seen := 0
+var _cautions_seen := Vector2i.ZERO
+## Detection pays raid 2's fine up front. Its pursuit owns any caution through the pull-over.
+var _raid2_pursuit := false
 var raid_clean := false
 
 var _rng := RandomNumberGenerator.new()
@@ -418,15 +415,14 @@ var _chase_seen := false
 
 ## The racers: {d: traffic Driver, node: Node3D or null, name, glide: {} (from, to, yaw, t, then)}.
 var _racers: Array[Dictionary] = []
-## The player's metres to meet 2's door by road (`_player_left`) and that junction.
-var _race_dist := PackedFloat32Array()
-var _race_node := -1
+## Pool cars still waiting for room after the meet has handed its racers back to traffic.
+var _parked_to_release: Array = []
 ## The race (racer AI step 6b part 1b, race_session.gd): one session from the first raid (its
 ## distances and plans searched a slice a frame while the police come in) to meet 2 or the end;
 ## the racers' entries hold their session racer as "r" and their lamps as "lamps"
 ## (race_signals.gd, shown while the car is in view). Its clock, the 5 Hz step of the effort and
 ## the order, and the most one frame of its work took (µs, for the log).
-var _race: RaceSession
+var _race: PackRace
 var _race_t := 0.0
 var _rank_t := 0.0
 var race_most_usec := 0
@@ -483,8 +479,9 @@ var _rival_k := 1.0
 ## His run\'s time from the line (s): shown on the card when you beat him before he crossed.
 var _rival_time := 0.0
 var _tree: DragTree
-## The false-start lights timeout belongs to the attempt that armed it.
+## Delayed feedback belongs to the drag attempt that armed it.
 var _drag_attempt := 0
+var _banner_serial := -1
 var _tacho: DragTacho
 var _gate: MeshInstance3D
 var _tree_t := 0.0
@@ -510,6 +507,7 @@ var _accel_was := 1.0
 ## rematch that skipped the restore) must not take that tune for the car's own.
 var _tuned := false
 var _nitro_was := false
+## The difficulty of both races, frozen when the night is accepted.
 var _night := 1
 var _nitro_save: Array = []
 var _nitro_charge_was := 1.0
@@ -761,7 +759,106 @@ static func find_meets(g: LaneGraph, m: Node3D, org: Array) -> Array[Dictionary]
 			slots.append(Vector3(p.x, y, p.y))
 		found["slots"] = slots
 		out.append(found)
+	if out.size() == MEETS.size():
+		out[1]["finish"] = _stadium_finish(g, m, out[1]["at"], out[0]["door"]["e"])
+		if (out[1]["finish"] as Dictionary).is_empty():
+			# The meet is offered only with a finish (`ready_to_offer`): say why it never rings.
+			push_warning("street_meet: no race finish past the %s merge; the night meet is off" % FINISH_FROM)
 	return out
+
+
+## Finish just past the Siwca merge on the carriageway from Most Świętokrzyski.
+## Siwca itself is fed by the opposite carriageway, which sends the pack around by Poniatowski.
+static func _stadium_finish(g: LaneGraph, m: Node3D, plaza: Vector3, start_edge: int) -> Dictionary:
+	var from_start := g.distances_from(g.e_b[start_edge], false)
+	var centre := Vector2(plaza.x, plaza.z)
+	var best := 200.0
+	var finish := {}
+	for e in g.e_name.size():
+		if g.e_name[e] != FINISH_FROM or g.e_access[e] != 1 or not _finish_lane(g, e):
+			continue
+		var merge := g.e_b[e]
+		for f in g.node_out[merge]:
+			if g.e_name[f] == FINISH_FROM or g.e_name[f] == "" or not _finish_lane(g, f):
+				continue
+			var heading := -g.direction(f, g.e_s0[f])
+			var hit := g.snap(g.node_pos[merge], ARRIVE_R, heading, true, true, true, true, g.height(f, g.e_s0[f]))
+			if hit.is_empty():
+				continue
+			var approach: int = hit[0]
+			var node := g.e_b[approach]
+			var at := g.node_pos[node]
+			var gap := at.distance_to(centre)
+			if g.e_name[approach] != g.e_name[f] or not _finish_lane(g, approach) or from_start[g.e_a[approach]] == INF \
+					or gap >= best or at.distance_to(g.node_pos[merge]) > ARRIVE_R * 2.0 or not g.in_play(at):
+				continue
+			var level := g.height(approach, g.e_s1[approach])
+			if m != null and m.has_method("terrain_height"):
+				level = m.terrain_height(at.x, at.y)
+			if absf(g.height(approach, g.e_s1[approach]) - level) >= RacePlanner.END_LEVEL:
+				continue
+			for exit in g.node_out[node]:
+				if not _finish_lane(g, exit) or absf(g.height(exit, g.e_s0[exit]) - level) >= RacePlanner.END_LEVEL:
+					continue
+				best = gap
+				finish = {"node": node, "at": Vector3(at.x, level, at.y), "approach": approach, "exit": exit}
+				break
+	return finish
+
+
+static func _finish_lane(g: LaneGraph, e: int) -> bool:
+	return g.node_scc[g.e_a[e]] != 0 and g.node_scc[g.e_b[e]] != 0 and g.e_shut[e] == INF \
+			and g.e_cf[e] == 0 and g.e_dk[e] < 0 and g.e_tn[e] < 0 and g.e_bridge[e] == 0 \
+			and g.e_s1[e] - g.e_s0[e] >= ARRIVE_R and g.in_play(g.point_at(e, g.e_s0[e])) \
+			and g.in_play(g.point_at(e, g.e_s1[e]))
+
+
+## The pack shares its local shortcut knowledge. Keep that field for placing all cars while
+## individual drivers replan around obstructions.
+class PackRace extends RaceSession:
+	var goal: Vector3
+	var rank_dist := PackedFloat32Array()
+
+	func stadium_course(node: int, finish: Vector3) -> void:
+		goal = finish
+		round_robin = true
+		course(PackedInt32Array([node]), Vector2(goal.x, goal.z), FINISH_RADIUS)
+
+	func prepare() -> void:
+		super.prepare()
+		rank_dist = distances(racers[0], 0)
+
+	## Both drivers use the same physical circle and its ground level.
+	func at_finish(p: Vector3) -> bool:
+		var xz := Vector2(p.x, p.z)
+		if absf(p.y - goal.y) >= RacePlanner.END_LEVEL or xz.distance_squared_to(at) >= radius * radius or not graph.in_play(xz):
+			return false
+		var hit := graph.snap(xz, HOME_SNAP, Vector2.ZERO, true, true, true, false, p.y)
+		if hit.is_empty():
+			return false
+		var e: int = hit[0]
+		return graph.e_dk[e] < 0 and graph.e_shut[e] == INF and (e in ends or graph.e_a[e] == legs[0] or graph.e_b[e] == legs[0])
+
+	func arrived(r: RaceSession.Racer) -> bool:
+		return at_finish(r.d.pos)
+
+	func advance(now: float) -> void:
+		super.advance(now)
+		for r in racers:
+			if not r.started or r.home or not r.d is RaceSession.Traffic.Driver:
+				continue
+			var d: RaceSession.Traffic.Driver = r.d
+			if d.arrived and d.edge in ends:
+				# The plan uses the earliest entry across all lanes. Keep rolling if this
+				# car's lane enters later, until it crosses the same circle as the player.
+				d.end_from = INF
+				d.arrived = false
+
+	func left_at(p: Vector3) -> float:
+		return RaceSession.remaining_from(graph, rank_dist, Vector2(p.x, p.z), goal, ends)
+
+	func metres_left(r: RaceSession.Racer) -> float:
+		return left_at(r.d.pos)
 
 
 ## The questline's start on this map: a kerb on START's street near its point (searched in rings,
@@ -1287,6 +1384,8 @@ func _tick(dt: float) -> void:
 		return
 	_due = _step_t
 	_step_t = 0.0
+	if not _parked_to_release.is_empty():
+		_release_parked()
 	var v: Array = vehicle.call() if vehicle.is_valid() else [Vector3.ZERO, 0.0, false]
 	_at = v[0]
 	_kmh = v[1]
@@ -1322,13 +1421,13 @@ func _run_tick(_dt: float) -> void:
 		return
 	match stage:
 		Stage.TO_MEET:
-			var m: Dictionary = meets[0]
+			var m: Dictionary = meets[meet_i]
 			_status("%s · SPOT" % String(m["name"][0]).to_upper(), "Stań w luce między autami", "Park in the gap between the cars",
 					_at, m["gap"], COLOUR)
 			if _arrived(_due, _at, _kmh, m["gap"], MEET_R):
-				if _night_t <= _punctual:
+				if meet_i == 0 and _night_t <= _punctual:
 					_pot_add(POT_ON_TIME, "NA CZAS", "ON TIME")
-				_start_meet(0)
+				_start_meet(meet_i)
 		Stage.MEET, Stage.MEET2:
 			_talk_t -= _due
 			var lines: Array = MEET_LINES if stage == Stage.MEET else MEET2_LINES
@@ -1342,7 +1441,6 @@ func _run_tick(_dt: float) -> void:
 				else:
 					_tell_t -= _due
 					if _tell_t <= 0.0:
-						_tell_t = -1.0
 						_raid()
 		Stage.RAID, Stage.RAID2:
 			_t_raid(_due)
@@ -1371,13 +1469,17 @@ func _hour() -> float:
 
 
 func _free() -> bool:
-	return free_now.is_valid() and bool(free_now.call()) and meets.size() >= 2 and bool(strip.get("ok", false))
+	return free_now.is_valid() and bool(free_now.call()) and _course_ready()
+
+
+func _course_ready() -> bool:
+	return meets.size() >= 2 and not meets[1]["finish"].is_empty() and bool(strip.get("ok", false))
 
 
 ## Keep the driver in the car through the meets, raids and races. An airborne pilot can land.
 func grounded() -> Array:
 	if stage not in [Stage.MEET, Stage.RAID, Stage.RACE, Stage.MEET2, Stage.RAID2,
-			Stage.TO_DRAG, Stage.WATCH, Stage.LINE, Stage.DRAG]:
+			Stage.TO_DRAG, Stage.WATCH, Stage.LINE, Stage.DRAG] and not (stage == Stage.TO_MEET and meet_i == 1):
 		return []
 	if vehicle.is_valid() and bool(vehicle.call()[2]):
 		return []
@@ -1399,9 +1501,9 @@ func has_target() -> bool:
 func target_position() -> Vector3:
 	match stage:
 		Stage.TO_MEET:
-			return meets[0]["gap"]
+			return meets[meet_i]["gap"]
 		Stage.RACE:
-			return meets[1]["at"]
+			return meets[1]["finish"]["at"]
 		Stage.TO_DRAG:
 			return strip["watch"]
 		Stage.WATCH:
@@ -1441,7 +1543,7 @@ static func beat_of(st: int) -> int:
 
 ## The night bar (3.2): five pips, the beat under way lit, and the pot: "●●○○○ · 140 zł".
 func night_bar() -> String:
-	var b := beat_of(stage)
+	var b := beat_of(Stage.MEET2 if stage == Stage.TO_MEET and meet_i == 1 else stage)
 	var bar := ""
 	for i in PIPS:
 		bar += "●" if i <= b else "○"
@@ -1465,11 +1567,11 @@ func _pot_add(zl: int, pl: String, en: String) -> void:
 	_log("pot +%d (%s) = %d" % [zl, en, pot])
 
 
-## The wallet's cautions today (the joke notebook), 0 where there is none (tests).
-func _cautions_now() -> int:
-	if wallet != null and "cautions_today" in wallet:
-		return int(wallet.cautions_today)
-	return 0
+## The joke notebook's last date and its count on that date.
+func _cautions_now() -> Vector2i:
+	if wallet != null and "cautions_day" in wallet:
+		return Vector2i(wallet.cautions_day, wallet.cautions_today)
+	return Vector2i.ZERO
 
 
 ## A caution written in the night halves the pot (MANDAT), once per caution; never to nothing by itself.
@@ -1477,10 +1579,9 @@ func _mandat_poll() -> void:
 	if stage == Stage.NONE or stage == Stage.RESULT:
 		return
 	var c := _cautions_now()
-	if c < _cautions_seen:
-		_cautions_seen = c  # the day turned over: the notebook starts again
-	elif c > _cautions_seen:
-		_cautions_seen = c
+	var is_new := c.y > 0 and (c.x != _cautions_seen.x or c.y > _cautions_seen.y)
+	_cautions_seen = c
+	if is_new and not _raid2_pursuit:
 		_fine_pot()
 
 
@@ -1531,11 +1632,32 @@ func _line(l: Array, seconds := 4.5) -> void:
 	dialogue.bubbles.say(anchor, who, String(l[1]), String(l[2]), seconds, BUBBLE)
 
 
+## A banner's timer belongs to this run, this drag attempt and this exact HUD show.
+func _show_meet_banner(message: String, colour: Color, seconds := 0.0) -> void:
+	hud.show_banner(message, colour)
+	_banner_serial = int(hud.banner_serial)
+	if seconds <= 0.0:
+		return
+	var run := run_serial
+	var attempt := _drag_attempt
+	var banner := _banner_serial
+	get_tree().create_timer(seconds).timeout.connect(func() -> void:
+		if phase == Phase.RUN and run == run_serial and attempt == _drag_attempt and banner == _banner_serial:
+			_hide_meet_banner())
+
+
+## Release the meet's banner without hiding a newer message from another HUD caller.
+func _hide_meet_banner() -> void:
+	if hud != null and _banner_serial == int(hud.banner_serial):
+		hud.hide_banner()
+	_banner_serial = -1
+
+
 # --- the call ---------------------------------------------------------------------------------
 
 ## The phone rings (--meet-call too). False with no meets or unless idle.
 func ring() -> bool:
-	if meets.size() < 2 or not bool(strip.get("ok", false)) or phase != Phase.IDLE:
+	if not _course_ready() or phase != Phase.IDLE:
 		return false
 	_hold_t = 0.0
 	return super.ring()
@@ -1552,10 +1674,11 @@ func _offer_card() -> Dictionary:
 					"\"Hey! The %s meets tonight on Plac Defilad. Lena's doing donuts, Tadek brought the Skajlajner. You in? Keep it quiet, the cops read the internet too.\"" % CLUB]}
 
 
-## Declining a cut-short run releases the rematch with the kit's saved run mark.
+## Declining a cut-short run clears its checkpoints with the kit's saved run mark.
 func _declined() -> void:
 	if wallet != null and story_mark.is_valid() and cut_short():
 		wallet.clear_meet_rematch()
+		wallet.clear_meet_night()
 	super._declined()
 
 
@@ -1589,34 +1712,45 @@ func _on_context(owner: String) -> void:
 
 ## Darek in person at the start spot (story_quests.gd's WCHODZĘ!): the same as JADĘ! on the call.
 func meet_in_person() -> bool:
-	if meets.size() < 2 or not bool(strip.get("ok", false)) or phase != Phase.IDLE:
+	if not _course_ready() or phase != Phase.IDLE:
 		return false
 	start()
 	return true
 
 
-## An accepted drag rematch waits for a free moment, including before the first valid drag.
+## A paid race or accepted rematch waits for a free moment to resume.
 func _keep_resume_waiting(id: String) -> bool:
-	return (id == "meet" and wallet != null and not wallet.meet_rematch().is_empty()) or super._keep_resume_waiting(id)
+	if id == "meet" and wallet != null:
+		if not wallet.meet_rematch().is_empty() or int(wallet.meet_night().get("place", 0)) > 0:
+			return true
+	return super._keep_resume_waiting(id)
 
 
-## The approach toast names the first meet so the player knows where to go.
+## The approach toast names the meet the player needs to reach.
 func _meet_directions() -> Array:
-	var meet_name: Array = meets[0]["name"]
+	var meet_name: Array = meets[meet_i]["name"]
 	return ["Jedź na spot: %s" % meet_name[0], "Drive to the meet: %s" % meet_name[1]]
 
 
-## Resume an accepted rematch at the strip, or open the night at the Plac Defilad meet.
+## Reopen at the last checkpoint, or start a new night at Plac Defilad.
 func _begin() -> void:
-	nights += 1
 	pot = 0
+	place = 0
+	last_pay = []
 	_pot_halved = false
 	pot_parts.clear()
 	_night_t = 0.0
 	_tell_t = -1.0
 	raid_clean = false
+	_raid2_pursuit = false
 	_cautions_seen = _cautions_now()
-	var rematch: Dictionary = wallet.meet_rematch() if wallet != null and run_story != "" else {}
+	var resumable := wallet != null and run_story == "meet" and cut_short()
+	var saved: Dictionary = wallet.meet_night() if resumable else {}
+	_night = int(saved.get("tier", _saved_night()))
+	if resumable and saved.is_empty():
+		wallet.set_meet_night(_night)
+		wallet.save()
+	var rematch: Dictionary = wallet.meet_rematch() if resumable else {}
 	if not rematch.is_empty():
 		pot = rematch["stake"]
 		_pot_halved = rematch["earned"]
@@ -1631,17 +1765,27 @@ func _begin() -> void:
 		return
 	var g0: Vector3 = meets[0]["gap"]
 	_punctual = maxf(POT_PUNCTUAL, Vector2(_at.x, _at.z).distance_to(Vector2(g0.x, g0.z)) * PUNCT_PER_M)
-	_show_meet(0)
-	var g: Vector3 = meets[0]["gap"]
-	set_target(Vector2(g.x, g.z), false, g, MEET_R * 0.7)
+	place = int(saved.get("place", 0))
+	if place > 0:
+		last_pay = place_pay(place)
+		pot = int(saved["stake"])
+		_show_second_meet()
+	else:
+		_show_meet(0)
+	_approach_meet()
+	_log("accepted: to %s" % meets[meet_i]["id"])
+
+
+# --- the meets --------------------------------------------------------------------------------
+
+func _approach_meet() -> void:
+	var gap: Vector3 = meets[meet_i]["gap"]
+	set_target(Vector2(gap.x, gap.z), false, gap, MEET_R * 0.7)
 	stage = Stage.TO_MEET
 	_hold_t = 0.0
 	var directions := _meet_directions()
 	hud.toast(directions[0], directions[1])
-	_log("accepted: to %s" % meets[0]["id"])
 
-
-# --- the meets --------------------------------------------------------------------------------
 
 ## The scene at meet `i`: the marks and the drift in the middle (meet 0 only), the crowd, the ring
 ## of parked racers (traffic's pool cars, or the racers who got here), Darek's car.
@@ -1671,7 +1815,7 @@ func _show_meet(i: int) -> void:
 		cm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, atan2(p.x, p.z)), p))
 	_crowd.visible = true
 	var slots: Array = m["slots"]
-	if i == 0:
+	if i == 0 or _racers.is_empty():
 		_racers.clear()
 		var e: int = m["door"]["e"]
 		var s: float = m["door"]["s"]
@@ -1701,7 +1845,7 @@ func _start_meet(i: int) -> void:
 	clear_target()
 	stage = Stage.MEET if i == 0 else Stage.MEET2
 	_talk_i = 0
-	_talk_t = 0.5
+	_talk_t = 0.5 if i == 0 else 1.5
 	_log("at meet %s" % meets[i]["id"])
 
 
@@ -1723,16 +1867,22 @@ func _tell() -> void:
 	if police != null and "sfx" in police and police.sfx != null:
 		var m: Dictionary = meets[meet_i]
 		var c: Vector3 = m["at"]
-		police.sfx.police_siren(c + Vector3(60.0, 0.0, 0.0))
+		police.sfx.meet_warning_siren(c + Vector3(60.0, 0.0, 0.0))
 	Access.buzz(30, 0.4)
 	_log("siren tell")
+
+
+## The warning belongs to the meet. The police retain their chase siren.
+func _stop_tell() -> void:
+	_tell_t = -1.0
+	if police != null and "sfx" in police and police.sfx != null:
+		police.sfx.meet_warning_siren(Vector3.INF)
 
 
 ## The sirens: police.gd's raid on the meet, the crowd runs, every racer scatters.
 func _raid() -> void:
 	var m: Dictionary = meets[meet_i]
-	if police != null and "sfx" in police and police.sfx != null:
-		police.sfx.police_siren(Vector3.INF)
+	_stop_tell()
 	# CZYSTO: already well away from the ring when the sirens land: no cordon boxes anyone in.
 	var gap: Vector3 = m["gap"]
 	raid_clean = is_clean(_at, gap)
@@ -1744,11 +1894,13 @@ func _raid() -> void:
 	_chase_seen = false
 	_chasers_sent = false
 	_line(RAID_LINES[0], 3.0)
-	get_tree().create_timer(1.2).timeout.connect(func() -> void: _line(RAID_LINES[1 + (meet_i % 2)], 3.5))
-	hud.show_banner("NALOT!", COLOUR)
-	get_tree().create_timer(1.6).timeout.connect(func() -> void:
-		if hud != null:
-			hud.hide_banner())
+	var run := run_serial
+	var raid_stage := stage
+	var reply: Array = RAID_LINES[1 + (meet_i % 2)]
+	get_tree().create_timer(1.2).timeout.connect(func() -> void:
+		if run == run_serial and stage == raid_stage:
+			_line(reply, 3.5))
+	_show_meet_banner("NALOT!", COLOUR, 1.6)
 	var sent := 0
 	if meet_i == 1:
 		_search_begin()
@@ -1782,6 +1934,10 @@ func _t_raid(dt: float) -> void:
 
 
 func _on_chase_ended(how: String) -> void:
+	if _raid2_pursuit:
+		# The police may write the caution and end the pursuit between two meet ticks.
+		_mandat_poll()
+		_raid2_pursuit = false
 	if stage == Stage.RAID or stage == Stage.RAID2:
 		_log("chase ended: %s" % how)
 		_chase_seen = true
@@ -1846,13 +2002,11 @@ func _search_frame(dt: float) -> void:
 func _search_found() -> void:
 	search_found = true
 	_search_end()
-	hud.show_banner(Lang.pick("ZNALEZIONY!", "FOUND!"), Color("#ff2a3a"))
-	get_tree().create_timer(1.6).timeout.connect(func() -> void:
-		if hud != null:
-			hud.hide_banner())
+	_show_meet_banner(Lang.pick("ZNALEZIONY!", "FOUND!"), Color("#ff2a3a"), 1.6)
 	var sent := 0
 	if police != null and police.has_method("raid"):
 		sent = int(police.raid(meets[1]["at"], RAID_CARS, RAID_LEVEL, 0.0))
+	_raid2_pursuit = sent > 0
 	_fine_pot()
 	_log("searchlight: found, %d patrol cars" % sent)
 
@@ -2157,7 +2311,7 @@ func _pack_top() -> float:
 	var pc := 0
 	if car != null and "top_mult" in car and "accel_mult" in car:
 		pc = Ladder.car_class(float(car.top_mult), float(car.accel_mult))
-	return Ladder.class_top(Ladder.club_class(nights), pc)
+	return Ladder.class_top(Ladder.club_class(_night), pc)
 
 
 func _player_top() -> float:
@@ -2168,33 +2322,25 @@ func _player_top() -> float:
 	return 30.0
 
 
-## The race's session, when the first raid begins (the course is known: meet 2's door's
-## junction): every racer added with its CLUB profile (those without a Driver yet, Darek and Lena
-## on the plaza, get theirs at the road), the distances made now (one search: the club knows the
-## same shortcuts) and the plans searched a slice a frame through the raid (`_race_frame`) towards
-## the door's road, where they all set off ("from"; about 25 slices each), so the pin starts the
-## race without a long frame.
+## Prepare the club's shared distances at the first raid and search one slice of a driver's plan
+## per frame until the pin. Darek and Lena get their traffic drivers when they reach the road.
 func _race_prepare() -> void:
 	_race_end()
-	var door: Dictionary = meets[1]["door"]
-	_race_node = graph.e_b[int(door["e"])]
-	_race_dist = graph.distances_to(_race_node)
+	var finish: Dictionary = meets[1]["finish"]
 	if _cuts == null:
 		_cuts = RaceCuts.new()
 		_cuts.load_cuts(graph)
 	if _planner == null:
 		_planner = RacePlanner.new(graph)
-	_race = RaceSession.new()
-	_race.setup(graph, traffic, _planner, _cuts, {_race_node: _race_dist})
-	_race.course(PackedInt32Array([_race_node]))
-	_race.round_robin = true
-	_race.home_within = THERE_M
+	_race = PackRace.new()
+	_race.setup(graph, traffic, _planner, _cuts)
+	_race.stadium_course(finish["node"], finish["at"])
 	var level := Ladder.level_of(settings)
 	for r in _racers:
 		var k := int(r.get("glow", 0))
 		# The player's rivals level (settings.gd `rivals`; docs/design/race-difficulty.md), fixed for the race.
 		r["r"] = _race.add(r["d"], String(r["name"]), Ladder.at_level(Ladder.club(k), level), Ladder.CLUB_PACE,
-				{"top": _pack_top(), "dice": hash("%s/%d" % [r["name"], nights]), "from": int(meets[0]["door"]["e"]),
+				{"top": _pack_top(), "dice": hash("%s/%d" % [r["name"], run_serial]), "from": int(meets[0]["door"]["e"]),
 				"ease": Ladder.race_ease(level, 0), "cuts_of": Ladder.club(k)})
 	_race.prepare()
 	_race_t = 0.0
@@ -2218,24 +2364,12 @@ func _start_race() -> void:
 	race_committed.emit()
 	_line(RACE_LINES[_rng.randi() % RACE_LINES.size()], 3.5)
 	_beacon.recolour(PIN_COLOUR)
-	var race_at: Vector3 = m["at"]
-	set_target(Vector2(race_at.x, race_at.z), false, race_at, ARRIVE_R * 0.6)
-	_log("race to %s: %d m by road from the meet" % [m["id"], roundi(graph.remaining(_race_dist, int(meets[0]["door"]["e"]), float(meets[0]["door"]["s"])))])
+	set_target(_race.at, false, _race.goal, _race.radius)
+	_log("race to %s: %d m from the meet" % [m["id"], roundi(_race.left_at(meets[0]["door"]["at"]))])
 
 
 func _player_left() -> float:
-	var p := Vector2(car.global_position.x, car.global_position.z)
-	var goal: Vector3 = meets[1]["at"]
-	var hit: Array = graph.snap(p, 25.0)
-	if hit.is_empty():
-		return p.distance_to(Vector2(goal.x, goal.z)) * 1.3
-	var e: int = hit[0]
-	var s: float = hit[2]
-	var best := graph.remaining(_race_dist, e, s)
-	var rev: int = graph.e_reverse[e]
-	if rev >= 0:
-		best = minf(best, graph.remaining(_race_dist, rev, graph.e_len[e] - s) + 25.0)
-	return best
+	return _race.left_at(car.global_position)
 
 
 ## Every frame from the first raid while the session is on: a slice of one racer's plan; in the
@@ -2246,6 +2380,7 @@ func _race_frame(dt: float) -> int:
 	_race.plan_tick(false)
 	if stage == Stage.RACE:
 		_race_t += dt
+		# Rivals are sampled first. Ties among rivals keep the session's entry order.
 		_race.advance(_race_t)
 		for r in _racers:
 			var rr: RaceSession.Racer = r.get("r")
@@ -2254,9 +2389,7 @@ func _race_frame(dt: float) -> int:
 				traffic.stop_racing(rr.d)
 				_log("%s there (%d.) at %.1f s (the session's work so far %.2f ms at most in a frame)" % [r["name"], rr.place, _race_t, race_most_usec / 1000.0])
 		var v: Array = vehicle.call() if vehicle.is_valid() else [car.global_position, 0.0, false]
-		var at: Vector3 = v[0]
-		var goal: Vector3 = meets[1]["at"]
-		if not bool(v[2]) and Vector2(at.x, at.z).distance_squared_to(Vector2(goal.x, goal.z)) <= ARRIVE_R * ARRIVE_R:
+		if not bool(v[2]) and _race.at_finish(v[0]):
 			return _race.place_of(0.0)
 		_rank_t -= dt
 		if _rank_t <= 0.0:
@@ -2310,30 +2443,36 @@ func _on_hop_refused(d) -> void:
 
 
 func _race_status() -> void:
-	var goal: Vector3 = meets[1]["at"]
+	var goal := target_position()
 	var p := _race.place_of(_player_left()) if _race != null else 1
 	var n := _racers.size() + 1
 	_status("%s · WYŚCIG" % String(meets[1]["name"][0]).to_upper(), "Bądź pierwszy na miejscu", "Be first there",
 			_at, goal, PIN_COLOUR, Lang.place_badge(p, n), true)
 
 
-## Arrived at meet 2 in place `p`: the pay, the new ring (racers who are there park in it; the rest
-## come in out of sight), the club talks.
+## Crossed the finish in place `p`: settle the race and guide the player to the plaza ring.
 func _race_done(p: int) -> void:
+	if place > 0:
+		return
 	place = p
 	_race_end()
 	last_pay = place_pay(p)
-	# The money goes to the pot; the respect is paid now.
-	if wallet != null:
-		wallet.pay(0, int(last_pay[1]), "meet_race")
 	var title := "PIERWSZY!" if p == 1 else "%d. MIEJSCE" % p
 	var title_en := "FIRST!" if p == 1 else "PLACE %d" % p
 	_pot_add(int(last_pay[0]), title, title_en)
+	if wallet != null:
+		if run_story == "meet" and cut_short():
+			wallet.set_meet_night(_night, place, pot)
+		wallet.pay(0, int(last_pay[1]), "meet_race")
 	var w := _w("pot_place")
 	hud.toast(str(w[0]) % [title, last_pay[1], pot], str(w[1]) % [title_en, last_pay[1], pot])
-	hide_status()
-	clear_target()
 	_log("race done: place %d of %d, +%d zł +%d" % [p, _racers.size() + 1, last_pay[0], last_pay[1]])
+	_show_second_meet()
+	_approach_meet()
+
+
+## Set up the stadium ring after the race or when restoring a paid race.
+func _show_second_meet() -> void:
 	_show_meet(1)
 	var slots: Array = meets[1]["slots"]
 	var c: Vector3 = meets[1]["at"]
@@ -2359,16 +2498,12 @@ func _race_done(p: int) -> void:
 		if r["node"] != null:
 			_put_node(r["node"], slot, yaw)
 	_glow_frame()
-	stage = Stage.MEET2
-	_talk_i = 0
-	_talk_t = 1.5
 	_skajlajner.visible = true
 	var last: Vector3 = slots[slots.size() - 1]
 	_put_node(_skajlajner, c + (last - c) * 0.6, atan2(-(c.x - last.x), -(c.z - last.z)))
 
 
-## The racers leave the quest: back to ordinary traffic (released out of sight), Darek's and Lena's
-## node drivers gone.
+## Moving pool cars return to traffic. Parked cars wait for room to merge, and node drivers leave.
 func _release_racers() -> void:
 	_race_end()
 	for r in _racers:
@@ -2376,17 +2511,61 @@ func _release_racers() -> void:
 		if d != null and d.active:
 			if r["node"] != null:
 				traffic.remove(d)
+			elif d.parked:
+				_parked_to_release.append(d)
 			else:
 				d.persistent = false
-				if d.parked:
-					traffic.unpark(d, int(meets[meet_i]["door"]["e"]), 0, float(meets[meet_i]["door"]["s"]))
 				traffic.stop_racing(d)
 		if r["node"] != null:
 			(r["node"] as Node3D).visible = false
 	_racers.clear()
+	_release_parked()
 	_scene.visible = false
 	if hud != null and hud.has_method("set_quest_dots"):
 		hud.set_quest_dots(PackedVector2Array(), PackedColorArray())
+
+
+func _release_parked() -> void:
+	var waiting: Array = []
+	var reserved := PackedVector3Array()
+	for d in _parked_to_release:
+		if not d.active or not d.parked:
+			continue
+		if not traffic.on_screen(d.pos, 2.0):
+			traffic.remove(d)
+		elif not _merge_parked(d, reserved):
+			waiting.append(d)
+	_parked_to_release = waiting
+
+
+func _merge_parked(d, reserved: PackedVector3Array) -> bool:
+	var e: int = d.edge
+	var lane: int = graph.e_lanes[e] - 1
+	var offset := graph.lane_offset(e, lane)
+	var player := car.global_position
+	var stop := minf(graph.e_s1[e], graph.e_shut[e]) - 3.0
+	for k in maxi(0, floori((stop - graph.e_s0[e] - 3.0) / (GRID + 1.0)) + 1):
+		var s := stop - k * (GRID + 1.0)
+		if not traffic.lane_free(e, lane, s, s, GRID):
+			continue
+		var p := graph.point_at(e, s, offset)
+		var at := Vector3(p.x, graph.height(e, s), p.y)
+		if player.distance_to(at) < GRID:
+			continue
+		var clear := true
+		for other in reserved:
+			if other.distance_to(at) < GRID:
+				clear = false
+				break
+		if clear:
+			reserved.append(at)
+			# A parked ex-racer may still carry an offset from leaving its racing line.
+			if d is RaceSession.Traffic.Driver:
+				d.line_carry = Vector2.ZERO
+			traffic.unpark(d, e, lane, s)
+			d.persistent = false
+			return true
+	return false
 
 
 # --- the meet's frame -------------------------------------------------------------------------
@@ -2476,8 +2655,9 @@ func _watch() -> void:
 		for j in 2:
 			_put_node(cars[j], strip_at(0.0, -float(strip["lane_gap"]) * j), strip_yaw())
 	_put_node(_skajlajner, strip_at(-12.0, -float(strip["lane_gap"])), strip_yaw())
+	var run := run_serial
 	get_tree().create_timer(5.0).timeout.connect(func() -> void:
-		if stage == Stage.WATCH:
+		if run == run_serial and stage == Stage.WATCH:
 			_line(DRAG_LINES["boss"], 4.0))
 	_log("watch: two pairs, then START DRAG")
 
@@ -2509,6 +2689,7 @@ func _stage() -> bool:
 	if police != null and not police.can_stage_drag():
 		return false
 	hud.hide_pill()
+	_hide_meet_banner()
 	_drag_attempt += 1
 	for sh in _shows:
 		for c: Node3D in sh["cars"]:
@@ -2544,7 +2725,6 @@ func _stage() -> bool:
 	_nitro_was = bool(car.nitro_owned)
 	_nitro_charge_was = float(car.nitro_charge)
 	# One bottle from the second night, none on the first, the drag's strength (critique 3.4).
-	_night = drag_night()
 	car.nitro_owned = _night >= 2
 	car.nitro_on = false
 	car.nitro_charge = 1.0
@@ -2744,9 +2924,13 @@ func _launch(grade: String) -> void:
 	_log("launch: %s (revs %.2f)" % [grade, _revs])
 
 
-## Which night's drag this is (1 to 4): the club wins so far plus one; a card from before the ladder starts
-## at night 2 (critique, open question).
+## The active night's tier for Tadek and the pack.
 func drag_night() -> int:
+	return _night
+
+
+## Saved club wins plus one, with tier 2 for a legacy club card without wins.
+func _saved_night() -> int:
 	if wallet == null:
 		return 1
 	var wins := int(wallet.keep.get("wnrc_wins", 0))
@@ -2763,11 +2947,11 @@ func _on_nitro() -> void:
 	if _gear <= 1:
 		car.nitro_cancel()
 		_spin_t = SPIN_S
-		hud.show_banner(Lang.pick("BUKSOWANIE!", "WHEELSPIN!"), Color("#ffb21e"))
+		_show_meet_banner(Lang.pick("BUKSOWANIE!", "WHEELSPIN!"), Color("#ffb21e"))
 		_log("bottle: wheelspin in gear %d" % (_gear + 1))
 	elif _since_perfect <= SHOT_WINDOW:
 		car.nitro_extend(STRZAL_S)
-		hud.show_banner(Lang.pick("STRZAŁ!", "SHOT!"), Color("#38f6ff"))
+		_show_meet_banner(Lang.pick("STRZAŁ!", "SHOT!"), Color("#38f6ff"))
 		_log("bottle: STRZAŁ in gear %d" % (_gear + 1))
 	else:
 		_log("bottle: plain in gear %d" % (_gear + 1))
@@ -2791,31 +2975,28 @@ func _shift(how: String, k := 1.0) -> void:
 		"perfect":
 			_boost_t = BOOST_S
 			_since_perfect = 0.0
-			hud.show_banner(Lang.pick("IDEALNIE!", "PERFECT!"), Color("#3cff6a"))
+			_show_meet_banner(Lang.pick("IDEALNIE!", "PERFECT!"), Color("#3cff6a"), 0.7)
 			Access.buzz(40, 0.6)
 		"early":
 			_pen_m = EARLY_BOG
 			_pen_t = EARLY_S
-			hud.show_banner(Lang.pick("ZA WCZEŚNIE", "TOO EARLY"), Color("#ffb21e"))
+			_show_meet_banner(Lang.pick("ZA WCZEŚNIE", "TOO EARLY"), Color("#ffb21e"), 0.7)
 		"short":
 			_pen_m = short_mult(k)
 			_pen_t = SHORT_S
-			hud.show_banner(Lang.pick("KRÓTKO", "SHORT"), Color("#ffe34a"))
+			_show_meet_banner(Lang.pick("KRÓTKO", "SHORT"), Color("#ffe34a"), 0.7)
 		"good":
-			hud.show_banner(Lang.pick("DOBRZE", "GOOD"), Color("#f2f2f2"))
+			_show_meet_banner(Lang.pick("DOBRZE", "GOOD"), Color("#f2f2f2"), 0.7)
 		"late":
 			_pen_m = LATE_MULT
 			_pen_t = LATE_S
-			hud.show_banner(Lang.pick("ZA PÓŹNO", "LATE"), Color("#ffb21e"))
+			_show_meet_banner(Lang.pick("ZA PÓŹNO", "LATE"), Color("#ffb21e"), 0.7)
 		"auto":
 			_pen_m = LATE_MULT
 			_pen_t = LATE_S
-			hud.show_banner(Lang.pick("SPÓŹNIONY BIEG", "MISSED SHIFT"), Color("#ffb21e"))
+			_show_meet_banner(Lang.pick("SPÓŹNIONY BIEG", "MISSED SHIFT"), Color("#ffb21e"), 0.7)
 		_:
-			hud.show_banner("BIEG %d" % (_gear + 1), Color("#f2f2f2"))
-	get_tree().create_timer(0.7).timeout.connect(func() -> void:
-		if hud != null and stage == Stage.DRAG:
-			hud.hide_banner())
+			_show_meet_banner("BIEG %d" % (_gear + 1), Color("#f2f2f2"), 0.7)
 	_log("shift to %d: %s" % [_gear + 1, how])
 
 
@@ -2829,15 +3010,16 @@ func _drag_end(won: bool, how: String) -> void:
 		result = Result.GOLD if won else Result.SILVER
 	_restore_car()
 	hud.hide_pill()
-	hud.hide_banner()
+	_hide_meet_banner()
 	_tacho.visible = false
 	_quiet(false)
 	_tree.visible = how == "false"
 	if _tree.visible:
 		# Astra bug hunt 2026-12-07 E21: this timeout must leave a rematch's lights alone.
+		var run := run_serial
 		var attempt := _drag_attempt
 		get_tree().create_timer(2.0).timeout.connect(func() -> void:
-			if attempt == _drag_attempt:
+			if run == run_serial and attempt == _drag_attempt and stage == Stage.RESULT:
 				_tree.visible = false)
 	hud.cue("win" if won else "fail")
 	var pay: Array = DRAG_PAY if won else DRAG_LOSE
@@ -2845,6 +3027,7 @@ func _drag_end(won: bool, how: String) -> void:
 	# paid when the card is closed (a rematch risks it again).
 	var pot_was := pot
 	var cashed := 0
+	var respect_gain := 0 if not won and _pot_halved else int(pay[1])
 	if _drag_valid:
 		if won:
 			cashed = pot * 2
@@ -2852,7 +3035,7 @@ func _drag_end(won: bool, how: String) -> void:
 		else:
 			pot = pot / 2
 			_pot_halved = true
-	pay = [cashed, int(pay[1])]
+	pay = [cashed, respect_gain]
 	# A jump start or a run off the strip is no run: nothing paid, nothing counted (before, the
 	# loser's respect and a job tick for a tap of the gas on the line, again with every REWANŻ).
 	if wallet != null and _drag_valid:
@@ -2860,6 +3043,7 @@ func _drag_end(won: bool, how: String) -> void:
 		var prize: String = wallet.settle(func() -> String:
 			# Astra bug hunt 2026-12-07 A08, E06: save the unclaimed pot with the loss that earned it.
 			wallet.clear_meet_rematch()
+			wallet.clear_meet_night()
 			wallet.set_pending_meet_pot(pot)
 			# A first loss also settles the chapter so REMATCH can save a replay mark.
 			pay_and_bank(int(pay[0]), int(pay[1]), "meet_drag")
@@ -2876,6 +3060,7 @@ func _drag_end(won: bool, how: String) -> void:
 		# A void rematch ends the attempt and returns any earned stake to the payout card.
 		wallet.settle(func() -> void:
 			wallet.clear_meet_rematch()
+			wallet.clear_meet_night()
 			if _pot_halved:
 				wallet.set_pending_meet_pot(pot)
 			# Clear the run mark through the kit without issuing a receipt for a void drag.
@@ -2999,6 +3184,7 @@ func _restake_pot() -> void:
 		var pending: bool = wallet.clear_pending_meet_pot()
 		if run_story != "" and story_mark.is_valid():
 			wallet.set_meet_rematch(pot, _pot_halved)
+			wallet.set_meet_night(_night)
 			if _marked == "":
 				_marked = run_story
 				story_mark.call(_marked, true)
@@ -3043,8 +3229,16 @@ func drop(by_player: bool) -> void:
 		police.stand_down()
 	_log("gave up in %s" % STAGES[stage])
 	if phase == Phase.RUN and wallet != null:
-		wallet.clear_meet_rematch()  # the kit clears and saves the associated run mark
+		wallet.clear_meet_rematch()
+		wallet.clear_meet_night()  # the kit clears and saves the associated run mark
 	super.drop(by_player)
+
+
+## Closing a void result also retires the night's checkpoint with its run mark.
+func finish(how := "done") -> void:
+	if wallet != null and run_story == "meet":
+		wallet.clear_meet_night()
+	super.finish(how)
 
 
 func _quit_words() -> Array:
@@ -3057,6 +3251,8 @@ func _quit_words() -> Array:
 func _ended() -> void:
 	var was_on := stage != Stage.NONE
 	if was_on:
+		_stop_tell()
+		_hide_meet_banner()
 		if stage == Stage.LINE or stage == Stage.DRAG:
 			_restore_car()
 		hud.hide_pill()
@@ -3082,8 +3278,12 @@ func _ended() -> void:
 
 ## --meet-at=raid|race|meet2|drag|stage: jump to that beat (tests and screenshots).
 func jump(beat: String) -> void:
+	if not _course_ready():
+		return
 	if phase == Phase.IDLE:
 		start()
+	if _tell_t >= 0.0:
+		_stop_tell()
 	match beat:
 		"meet":
 			if place_car.is_valid():
@@ -3104,6 +3304,9 @@ func jump(beat: String) -> void:
 			if place_car.is_valid():
 				place_car.call(meets[1]["gap"], 0.0)
 			_race_done(1)
+			var directions := _meet_directions()
+			hud.dismiss_toast(directions[0], directions[1])
+			_start_meet(1)
 		"drag", "stage":
 			# PT-73: the jump skips the drive and can leave its approach toast on the drag screen.
 			var directions := _meet_directions()

@@ -50,6 +50,8 @@ const StoryArc := preload("res://scripts/story_arc.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Pacer := preload("res://scripts/pacer.gd")
 
+enum Callback { EXPIRED, BLOCKED, RINGING }
+
 const FOREGROUND_KEY := "opening_foreground_s"
 static var RESCUE_FOREGROUND: float = Pacer.num("rescue", "opening_foreground")
 ## The napkin's paper (napkin.gd COLOUR): a friend's line looks like the list it joins.
@@ -63,7 +65,7 @@ signal attempt(step: String, facts: Dictionary, a: Activity)
 signal run_ended(a: Activity, how: String, seconds: float)
 ## A ringing call was answered: `choice` "taken", "declined" or "rang_out" (play_stats.gd `call`).
 signal call_answered(a: Activity, choice: String)
-## The phone's inbox of missed calls grew or shrank (its count: CO TERAZ?'s badge, phone.gd).
+## The phone's inbox count changed (CO TERAZ?'s badge, phone.gd).
 signal inbox_changed(count: int)
 
 ## main.gd's test for everything outside the kit; true when nothing there holds the player.
@@ -136,6 +138,7 @@ func add(a: Activity, world := Callable()) -> void:
 	a.free_now = may_start.bind(a)
 	a.start_blocker = start_blocker.bind(a)
 	a.request_up = offering.bind(a)
+	a.order_holds_offers = automatic_offers_held
 	a.calls_held = holds_calls.bind(a)
 	a.call_waiting = call_on_pill.bind(a)
 	a.rescue_busy = rescue_busy.bind(a)
@@ -577,6 +580,22 @@ func _rang(a: Activity) -> void:
 		rang.call(a)
 
 
+## The inbox's entry of `tag` can be called back from the air: its activity is flown (the rescue
+## line, the tow). The phone hides the others' rows while flying (phone review 2026-12-20, PH-03).
+func air_callback(tag: String) -> bool:
+	for a in list:
+		if a.tag == tag:
+			return a.flown
+	return false
+
+
+## A police chase has started (police.gd `chase_started`): a ringing call is set aside (no missed
+## call) and an offer card is withdrawn, so nothing accepted mid-chase starts a run under it
+## (phone review 2026-12-20 B02, with R21-1629-1).
+func chase_started() -> void:
+	_take_offer_slot(null)
+
+
 ## A ring or direct offer interrupts any invitation in the slot.
 ## A ring is already in Phase.RING when it calls this, so keep that one.
 func _take_offer_slot(keep: Activity) -> void:
@@ -629,7 +648,7 @@ func _answered(a: Activity, choice: String, missed_age := 0.0) -> void:
 	if choice == "rang_out":
 		var c := a._call_card()
 		_inbox = OfferSlot.inbox_add(_inbox, {"tag": a.tag, "who": str(c.get("who", "")), "about": c.get("about", ["", ""]),
-				"kind": int(a.offer_kind()), "story": story}, float(now.call()), missed_age)
+				"kind": int(a.offer_kind()), "story": story}.merged(a.inbox_details()), float(now.call()), missed_age)
 		if wallet != null and StoryArc.next_id(wallet.intro, wallet.jobs) == story and story != "":
 			wallet.keep_set(StoryArc.MISSED_KEY, {"id": story, "at": float(wall_now.call()) - missed_age})
 	elif choice == "taken" or choice == "declined":
@@ -691,30 +710,33 @@ func inbox() -> Array:
 	return _inbox.duplicate()
 
 
-## The inbox's offer of `tag` was taken: its activity's phone rings at once, asked for (no wait for its
-## turn), and the entry goes. False when it is gone, or the activity can't ring now: the player's start
-## gate (`start_blocker`, the same as QUESTS' CALL) or it no longer rings for that chapter
-## (`rings_for`, which drops stale entries). A caller that can rebuild the stored invitation uses
-## `ring_again`, even if a different chapter is due from that caller now.
+## The inbox's offer rang again and its entry went away.
 func take_from_inbox(tag: String, chapter := "?") -> bool:
+	return callback_from_inbox(tag, chapter) == Callback.RINGING
+
+
+## A live entry can still be blocked by the player's start gate or a changed chapter.
+func callback_from_inbox(tag: String, chapter := "?") -> Callback:
+	var result := Callback.EXPIRED
 	for e: Dictionary in inbox():
 		if str(e.get("tag", "")) != tag or (chapter != "?" and str(e.get("story", "")) != chapter):
 			continue
+		result = Callback.BLOCKED
 		for a in list:
 			if a.tag != tag:
 				continue
 			var story := str(e.get("story", ""))
 			if not a.rings_for(story):
 				_inbox = OfferSlot.inbox_drop(_inbox, tag, story)
-				return false
-			if start_blocker(a) == "":
+				return Callback.BLOCKED
+			if start_blocker(a, null, false, a.flown) == "":  # a flown caller is called back from the air too
 				a.intent = "inbox"
 				if StoryArc.number(story) > 0:
 					a.call_origin = Activity.CallOrigin.PLAYER  # a callback from the inbox is placed by the player
-				if a.ring_again(story):
+				if a.ring_from_inbox(e):
 					_inbox = OfferSlot.inbox_drop(_inbox, tag, story)
-					return true
+					return Callback.RINGING
 				a.intent = ""
 				a.call_origin = Activity.CallOrigin.AUTO
 			a.offer_step("inbox", "blocked", "inbox")
-	return false
+	return result
