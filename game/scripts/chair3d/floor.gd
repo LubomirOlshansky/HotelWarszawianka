@@ -200,7 +200,8 @@ var pause_on_focus := true
 
 
 func _ready() -> void:
-	if "--rules=reference" in OS.get_cmdline_user_args():
+	# Test flag through the release-safe owner: empty in a store build (check_dev_flags).
+	if "--rules=reference" in preload("res://scripts/release.gd").game_args():
 		cup_rules = CupRules.REFERENCE
 	layer = 40
 	_touch_available = DisplayServer.is_touchscreen_available()
