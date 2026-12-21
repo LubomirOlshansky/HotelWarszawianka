@@ -19,6 +19,6 @@
 Full census, veto tables and run notes: `docs/design/traffic-overtake-tuning-2026-12-21.md`.
 
 - Final round, 3 seeds per route, 300 s: ordinary lane changes per eligible car-minute Normal Aleje 1.007, Normal Marszałkowska 0.236, Busy Aleje 0.117, Busy Marszałkowska 0.104 (30 changes, 11 in view; was 0 before #1794). Completed passes 0 in 71.9 car-minutes (5 commitments, none cleared the leader).
-- Why it ships with 0 passes: F chose visible lane activity (20 Dec card). The ordinary changes are the visible part and pass every safety counter. Passes stay correctly vetoed: the protected-interval rule (junction approaches) causes 455/406 of the vetoes. Loosening that is the next round, not this one.
+- Why it ships with 0 passes: F chose "Tune for visible overtakes" (20 Dec card). This round delivers the visible part, ordinary lane changes that pass every safety counter; passes need another round. Passes stay correctly vetoed: the protected-interval rule (junction approaches) causes 455/406 of the vetoes. Loosening that is the next round, not this one.
 - Safety counters summed over every run, all 0: reversals within 2 s, follower brakes below −4 m/s², conflicting owners, stale reservations, route rerolls, accepted protected sweeps, player footprint contacts, junction-box lateral moves. `check_traffic_bodies`: 8/8 clear passes.
 - Draw calls +0 (existing indicator buffers).
