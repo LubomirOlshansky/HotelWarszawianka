@@ -1258,6 +1258,11 @@ func sync(state: Dictionary) -> void:
 		feel_lock_note.visible = bool(state.get("feel_locked", false))
 
 
+## The pause screen's NAPISZ DO AUTORA row (F 21 Dec) opens the same card.
+func open_feedback() -> void:
+	_open_feedback()
+
+
 ## F 2026-11-21: the feedback card over the panel (feedback.gd posts it to the author's form).
 func _open_feedback() -> void:
 	if _feedback == null:
