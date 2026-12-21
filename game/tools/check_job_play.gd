@@ -2215,6 +2215,21 @@ func _s_j_names() -> void:
 	_f()
 	_ok(int(q.pinned) == fs, "J: a pull-in at another stand keeps the pin")
 	_turn_down()
+	# F 21 Dec (build 21): while Kebabulo's opening call is owed (tajny_klient.gd win_call_pending), no
+	# stand starts an ordinary order, so a long pick-a-job delivery never comes before his call.
+	q.call_first = func() -> bool: return true
+	_at(FAR)
+	_f()
+	_at(Vector2(oring.x, oring.z))
+	_f()
+	_ok(_stage() == 0, "J: no ordinary order before Kebabulo's opening call (stage %d)" % _stage())
+	q.call_first = Callable()
+	_at(FAR)
+	_f()
+	_at(Vector2(oring.x, oring.z))
+	_f()
+	_ok(_stage() == 1, "J: once the call has rung, the stand takes the car again")
+	_turn_down()
 	_rig()
 	q = r.q
 	fs = q.first_stand()
@@ -4970,6 +4985,13 @@ func _production_first_drops() -> void:
 		_ok(w.intro.get(First10.FIRST_WIN_KEY) == First10.Wallet.FIRST_WIN_SKIPPED
 				and w.keep.has(Tajny.WIN_CALL_KEY) and not guide.hint_shown(),
 				"production %s saves SKIPPED and queues Kebabulo" % reason)
+		_at(FAR)
+		_f()
+		_at(Vector2(ring.x, ring.z), 3.0)
+		_f()
+		# F 21 Dec: Kebabulo's call comes before any ordinary (long) order.
+		_ok(q.idle() and tajny.win_call_pending(), "production %s: no ordinary order before Kebabulo's call" % reason)
+		tajny._clear_win_call()  # the call rang
 		_at(FAR)
 		_f()
 		_at(Vector2(ring.x, ring.z), 3.0)

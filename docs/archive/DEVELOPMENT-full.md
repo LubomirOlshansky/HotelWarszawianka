@@ -5761,7 +5761,7 @@ gates) or a line drawn by a placed style. Classic ignores both keys: its per-sec
 **Fence hazards trial (2026-12-20)**. Gate stamp v3 covers crossing ways as well as line
 eligibility and geometry. The shipping map held 854 gated lines, 372 gaps over 951.3 m and 611
 decorated ends after a fresh replan. The terrain-backed `barrier_tiers` pass records trial answers
-on 486 lines under `fv2`. That projection has 479 protected lines, 370 gaps and 571 decorated ends.
+under `fv2` (704 lines and 371 gaps with the tier rules; `barrier_tiers.py --check` prints today's counts).
 It also stores separate structural heights for the protective rails and parapets whose source
 heights differ. The builder continues to read the shipping fields.
 
@@ -6163,6 +6163,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--stream-slow=MS` | loop 3d-2b: every worker load takes MS ms longer (the phone's slower loads on the Mac: `--stream-slow=400` with the look-ahead off misses 337 frames in the helicopter pass, with it 0) |
 | `--stream-gate=0` | loop 3d-2b: a prebuilt sector's pieces load with its scene at once (the old one-frame load end), not one a frame |
 | `--solo=KEY` / `--solo-look=lit\|flat\|sil` | landmarks 0.3: build one landmark site alone (key as in `landmarks.gd`: `palace`, `rotunda`, `varso`…), no ground, roads, buildings or traffic, on a plain background, runtime city path only (forces off `--prebuilt`). `flat` (default) = unlit in the site's colours on grey, `sil` = dark silhouette on near-white, `lit` = the normal look. Use `--time=day`; the judge's shots (model-from-photos skill section 5): `tools/shots.sh --set=first` |
+| `--furniture=KIND` | build one specimen from `game/data/street_furniture.json` (such as `lamp.led.single`) in an otherwise empty capture scene. Pick `--solo-look=lit\|flat\|sil` (default `flat`). Use `--solo-look=lit --time=night` for lit heads. Used by `tools/turntable.sh` and `tools/closeups.sh`. |
 | `--palace=code\|blender\|blender1` | the Blender trial (2026-11-13): which Palace to build. `code` (default) is `landmarks.gd` `_build_palace`; `blender` the LOD 0 glb from `tools/blender/pkin.py`, `blender1` its LOD 1. The sector bake reads `AW_PALACE` instead (`AW_PALACE=blender godot --path game --resolution 320x180 --script res://tools/bake_city.gd`) |
 | `--era=1930\|2026\|2030` | Saxon Palace reel. The runtime city builds Pałac Saski with the Tomb inside its colonnade in 1930 and 2030. The default 2026 city has the surviving Tomb arcade and the Brühl dig with its terrain cut. Prebuilt sectors use 2026. |
 | `--no-ghost` | 2026-10-31, for the landing's screenshots: no occlusion ghost and no see-through hole round the car (the dither and the hole that open buildings between the camera and the car), so a wide framed shot (`--yaw` / `--pitch` / `--size`) centred on a spot behind a building keeps it whole. The landing's Palace shot: `--at=-1180,215 --yaw=225 --pitch=-38 --size=400 --time=live --clock=18:15 --date=20260915 --nohud --no-ghost` at 1920x1080 |

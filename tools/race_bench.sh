@@ -20,6 +20,7 @@
 #                                        game/data/race_bench.json (when a change moves a mark on purpose)
 #   tools/race_bench.sh --real-car [--cohort=pro|avg|novice] [--catch=on|off] [--runs=N]
 #                                        real player car, graph-only JSON and Markdown (default 3 draws)
+#                                        --only=meet --traffic=low|busy selects the night pack and traffic
 #                                        --guard runs the quick checks and a reordered two-worker replay
 #                                        --stock uses the starter hatch without garage upgrades
 #                                        --out=/tmp/NAME writes outside build/ when desired
@@ -34,6 +35,7 @@ for a in "$@"; do
 	case $a in
 		--real-car) real=1 ;;
 		--cohort=pro|--cohort=avg|--cohort=novice|--catch=on|--catch=off|--runs=<1->|--stock|--guard) rest+=("$a"); real_options=1 ;;
+		--traffic=low|--traffic=busy) rest+=("$a"); real_options=1 ;;
 		--quick) matrix=quick ;;
 		--write) write=1 ;;
 		--out=*) name=${a#--out=} ;;
@@ -41,11 +43,11 @@ for a in "$@"; do
 		--only=*|--list) rest+=($a); partial=1 ;;
 		--trace) rest+=($a) ;;
 		--jobs=<->) jobs=${a#--jobs=} ;;
-		*) print -r -- "usage: tools/race_bench.sh [--quick] [--out=NAME] [--against=FILE] [--only=TEXT] [--trace] [--list] [--jobs=N] [--write] [--real-car [--cohort=pro|avg|novice] [--catch=on|off] [--runs=N] [--stock] [--guard]]"; exit 2 ;;
+		*) print -r -- "usage: tools/race_bench.sh [--quick] [--out=NAME] [--against=FILE] [--only=TEXT] [--trace] [--list] [--jobs=N] [--write] [--real-car [--cohort=pro|avg|novice] [--catch=on|off] [--runs=N] [--traffic=low|busy] [--stock] [--guard]]"; exit 2 ;;
 	esac
 done
 if (( jobs < 1 || (! real && real_options) || (real && write) )); then
-	print -r -- "race_bench: use positive --jobs and use --cohort, --catch, --runs, --stock and --guard only with --real-car, without --write"
+	print -r -- "race_bench: use positive --jobs and use --cohort, --catch, --runs, --traffic, --stock and --guard only with --real-car, without --write"
 	exit 2
 fi
 if (( real )); then

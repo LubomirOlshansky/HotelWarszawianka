@@ -282,8 +282,8 @@
 # 3D padel (2026-12-17): `padeldoor` runs game/tools/check_padel_door.gd: the choice of pixel or 3D, one
 # result a visit, an open match back in its own mode, ten visits that leave nothing behind. `padel3dsim`
 # (rules, glass, seeded matches), `padel3dathletes` (feet, reach), `padel3dcamera` (the measured anchors),
-# `padel3dcontrols`, `padel3dmenus` and `padel3dflow` (a whole evening tapped through) run
-# game/tools/check_padel3d_*.gd; no map (CI too).
+# `padel3dbudget`, `padel3dcontrols`, `padel3dmenus` and `padel3dflow` (a whole evening tapped through) run
+# game/tools/check_padel3d_*.gd; no map (CI too). `padel3dbalance` runs the fast competitive matrix.
 # Boat race (2026-11-06): `boatrace` runs game/tools/check_boat_race.gd: the course from water.bin
 # (every ring in open water, in order, the finish last), the boat's pull, turn and banks, a whole race
 # with the four boats driven by the rivals' driver (all finish or drop out, the careful one with no
@@ -509,6 +509,9 @@
 # docs/streets/ may never get worse), `models` runs tools/model_library.py --check (every model a
 # street record names is in the library or on its wanted list), `overrides` runs
 # game/tools/check_object_overrides.gd (every id in game/data/road_objects.json names a barrier).
+# Fence answers (2026-12-21): `barriertiers` runs tools/barrier_tiers.py --check, a fresh plan against the
+# committed fv2 answers. It needs terrain.json, which `postpasses`' quick shard lacks, so it is a smoke step.
+#
 # W2 of the walls look (2026-11-15): `barrierlook` runs game/tools/check_barrier_look.gd (the palette's
 # barrier_look is the default the checks were measured in, panels since the switch-on of 2026-12-05; every barrier type on the map has a `looks` row; the typed drawing's
 # triangles and colliders per draw kind on a flat synthetic map; the alt colours stable). W4
@@ -1577,6 +1580,15 @@ for s in $want; do
 				0) row PASS "barriergates" $secs "$(grep '^barrier_gates: [0-9]' $logs/barriergates.log | tail -1)" ;;
 				*) row FAIL "barriergates" $secs "$(grep -m1 'FAIL' $logs/barriergates.log) ($logs/barriergates.log)" ;;
 			esac ;;
+		barriertiers)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/barrier_tiers.py --check > $logs/barriertiers.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "barriertiers" $secs "$(grep '^barrier_tiers: ' $logs/barriertiers.log | tail -1)" ;;
+				*) row FAIL "barriertiers" $secs "$(grep '^barrier_tiers: ' $logs/barriertiers.log | tail -1) ($logs/barriertiers.log)" ;;
+			esac ;;
 		graftgraph)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/graft_graph.py --selftest > $logs/graftgraph.log 2>&1
@@ -2053,15 +2065,17 @@ for s in $want; do
 		rave) check rave '^check_rave:' --script res://tools/check_rave.gd ;;
 		# Bitok po 200: the shisha night's lines, votes, door quiz, ticker, pay, the mini-game's rules, the lounge mesh, the places on the real graph.
 		shisha) check shisha '^check_shisha:' --script res://tools/check_shisha.gd ;;
-		padel) check padel '^check_padel:' --script res://tools/check_padel.gd ;;
-		# The 3D court's script comes in through threaded_art.gd's threaded load: 11 engine tokens (TD-22).
-		padeldoor) ENGINE_TOKENS=11 check padeldoor '^padel door:' --script res://tools/check_padel_door.gd ;;
-		padel3dathletes) check padel3dathletes '^padel3d athletes:' --script res://tools/check_padel3d_athletes.gd ;;
-		padel3dcamera) check padel3dcamera '^padel3d camera:' --script res://tools/check_padel3d_camera.gd ;;
-		padel3dcontrols) check padel3dcontrols '^padel3d controls:' --script res://tools/check_padel3d_controls.gd ;;
-		padel3dflow) check padel3dflow '^padel3d flow:' --fixed-fps 30 --script res://tools/check_padel3d_flow.gd ;;
-		padel3dmenus) check padel3dmenus '^padel3d menus:' --script res://tools/check_padel3d_menus.gd ;;
-		padel3dsim) check padel3dsim '^padel3d sim:' --script res://tools/check_padel3d_sim.gd ;;
+		padel) check padel '^check_padel:' --quit-after 60000 --script res://tools/check_padel.gd -- --nosave ;;
+		# TD-22 covers the padel worker’s 11 original dependency tokens plus 10 signs, 2 shaders and 34 audio clips.
+		padeldoor) ENGINE_TOKENS=57 check padeldoor '^padel door:' --quit-after 60000 --script res://tools/check_padel_door.gd -- --nosave ;;
+		padel3dathletes) check padel3dathletes '^padel3d athletes:' --quit-after 60000 --script res://tools/check_padel3d_athletes.gd -- --nosave ;;
+		padel3dbalance) check padel3dbalance '^padel3d balance:' --quit-after 12000 --script res://tools/check_padel3d_balance.gd -- --nosave ;;
+		padel3dbudget) check padel3dbudget '^padel3d budget:' --quit-after 30000 --script res://tools/check_padel3d_budget.gd -- --nosave ;;
+		padel3dcamera) check padel3dcamera '^padel3d camera:' --quit-after 60000 --script res://tools/check_padel3d_camera.gd -- --nosave ;;
+		padel3dcontrols) check padel3dcontrols '^padel3d controls:' --quit-after 60000 --script res://tools/check_padel3d_controls.gd -- --nosave ;;
+		padel3dflow) check padel3dflow '^padel3d flow:' --fixed-fps 30 --quit-after 60000 --script res://tools/check_padel3d_flow.gd -- --nosave ;;
+		padel3dmenus) check padel3dmenus '^padel3d menus:' --quit-after 60000 --script res://tools/check_padel3d_menus.gd -- --nosave ;;
+		padel3dsim) check padel3dsim '^padel3d sim:' --quit-after 60000 --script res://tools/check_padel3d_sim.gd -- --nosave ;;
 		# Nocny spot: the club's cars, lines, clock, pay, the drag's times, the meets and the strip on the real graph.
 		# Fixed step (2026-12-06): every check run here with --fixed-fps 60 calls Fakes.require_fixed_fps
 		# in _initialize (tools/check_fixed_fps.py and its selftest), and two of them, one driven by
@@ -2088,6 +2102,12 @@ for s in $want; do
 		# Free camera (--cam=X,Y,Z): the flag's text and the view it gives.
 		# Site turntable (tools/turntable.sh): the cameras' maths for a site and the sheet's tiling; no renderer.
 		turntable) check turntable '^check_turntable:' --script res://tools/check_turntable.gd ;;
+		furniture)
+			if python3 -I $ROOT/tools/check_furniture.py > $logs/furniture_catalogue.log 2>&1; then
+				check furniture '^check_furniture:' --script res://tools/check_furniture.gd --quit-after 600 -- --nosave
+			else
+				row FAIL furniture 0 "$(head -1 $logs/furniture_catalogue.log)"
+			fi ;;
 		freecam) check freecam '^check_free_cam:' --script res://tools/check_free_cam.gd ;;
 		ghostgate) check ghostgate '^check_ghost_gate:' --script res://tools/check_ghost_gate.gd ;;
 		# The rising chase (camera rework 2026-12-05): the angle's curve, the sight rule, rates, Obraz's row, old saves, main.gd's wiring.
