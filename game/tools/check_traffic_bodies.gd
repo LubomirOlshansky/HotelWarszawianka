@@ -450,8 +450,12 @@ func _check_road_rule_fixture() -> void:
 		{"k": "zebra", "w": 2.0, "p": [40, -4, 40, 10]},
 		{"k": "cyclecross", "w": 2.0, "p": [78, -4, 78, 10]}], "road_rule_marks": [
 		{"k": "solid", "p": [25, 1.5, 70, 1.5]},
+		{"k": "solid", "p": [184, 1.5, 198, 1.5]},
 		{"k": "stop", "p": [55, -1, 55, 7], "dk": 7}]}
 	var g := LaneGraph.new(graph, null, city)
+	g.ctrl_groups.append(2)
+	g.e_stops[1] = PackedFloat32Array([97.0, 0.0, 0.0])
+	g.e_stops[2] = PackedFloat32Array([97.0, 0.0, 0.0])
 	var cold_merge := g.merge_target(0, 2, 1)
 	var offset := g._move_first[0]
 	if cold_merge != 1 or offset < 0 or g._move_first.count(-1) != 3:
@@ -483,6 +487,14 @@ func _check_road_rule_fixture() -> void:
 	if g.merge_target(0, 2, 1) != 1 or g.merge_target(0, 1, 1) != -1 or g.merge_target(2, 2, 3) != -1 \
 			or g.merge_target(0, 2, 3) != -1 or g._move_first[0] != offset:
 		problems.append("road rules: lane reduction landing or stacked-deck merge")
+	var ordinary := LaneGraph.VehicleClass.ORDINARY
+	if not g.lateral_move_allowed(2, 0, 1, 83.0, 86.0, ordinary, false, false, 4.0) \
+			or g.lateral_move_allowed(2, 0, 1, 83.0, 86.0, ordinary, false, false, 12.0):
+		problems.append("road rules: a signal approach without paint must grow with speed")
+	if not g.lateral_move_allowed(1, 0, 1, 80.0, 83.0, ordinary, false, false, 15.0) \
+			or g.lateral_move_allowed(1, 0, 1, 80.0, 85.0, ordinary, false, false, 4.0) \
+			or g.lateral_move_allowed(1, 0, 1, 97.0, 99.0, ordinary, false, false, 4.0):
+		problems.append("road rules: authored approach paint and connector trim must gate moving cars")
 
 
 ## Exercise the real writer and evaluate the shader's shape and mode expressions on its output.
@@ -2203,7 +2215,7 @@ func _check_smooth_merge(map: Node3D, cam: Camera3D) -> void:
 
 enum OvertakeCase {
 	TAXI, LEARNER, BUS, FAST_REAR, CONTEST, TURN, ARROWS, RED, BOUNDARY, PLAYER, BUS_STOP, STRAIGHT,
-	SEAM, REAL_BOX, MOVING_TARGET_LEAD, BRAKING_TARGET_LEAD, PLAYER_OPENING, PLAYER_CLOSING, BALANCE,
+	SEAM, REAL_BOX, MOVING_TARGET_LEAD, BRAKING_TARGET_LEAD, PLAYER_OPENING, PLAYER_CLOSING, BALANCE, CULL,
 }
 
 
@@ -2359,6 +2371,7 @@ func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		var player_speed := 7.5
 		var signal_with_old_veto := false
 		var no_player_contact := true
+		var checked_cull := false
 		for frame in 24 * 60:
 			var side := g.direction(d.edge, minf(d.s, g.e_len[d.edge])).orthogonal()
 			traffic.player_pos = d.pos + Vector3(side.x, 0.0, side.y) * 18.0
@@ -2389,6 +2402,16 @@ func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 			var old_pos := d.pos
 			var speed := d.v
 			traffic._process(1.0 / 60.0)
+			if fixture == OvertakeCase.CULL and not checked_cull and d.move_state == Manners.Move.CROSS and d.move_progress > 0.0:
+				checked_cull = true
+				_edge_view(traffic, d.pos + Vector3(0.0, 0.0, 180.0))
+				d.visible = false
+				traffic._target_at = traffic.view_centre
+				traffic._target = 0
+				traffic._manage()
+				if not d.active or d.move_state != Manners.Move.CROSS:
+					problems.append("overtake cull: turning the camera away retired a crossing driver")
+					break
 			if moving_player:
 				no_player_contact = no_player_contact and not Manners.LaneMoves.player_body_contact(traffic, d)
 				if not signal_with_old_veto and d.move_state == Manners.Move.SIGNAL_AND_CHECK:
@@ -2415,7 +2438,7 @@ func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 						and d.move_progress > previous_progress and d.pos.distance_to(old_pos) < 0.45 \
 						and d.move_before == Vector3i(0, home, home - 1)
 			if d.edge == 0 and d.move_reservation >= 0:
-				crossed_box = crossed_box or d.move_span.y >= g.e_s1[0] - Manners.LaneMoves.JUNCTION_BUFFER
+				crossed_box = crossed_box or d.move_span.y >= g.town_approach_end(0, maxi(d.move_from_lane, d.move_to_lane), d.v)
 			if fixture == OvertakeCase.TURN and not leader_changed_exit and d.move_state == Manners.Move.CROSS:
 				traffic._bind_next_lane(lead, 2)
 				leader_changed_exit = true
@@ -2472,7 +2495,8 @@ func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 			if not conditional_signal or funnel["accepted"] != expected:
 				problems.append("overtake %s: the conditional signal or its commitment check failed" % label)
 		if fixture in [OvertakeCase.TAXI, OvertakeCase.LEARNER, OvertakeCase.BUS, OvertakeCase.BUS_STOP,
-				OvertakeCase.STRAIGHT, OvertakeCase.SEAM, OvertakeCase.MOVING_TARGET_LEAD, OvertakeCase.PLAYER_OPENING]:
+				OvertakeCase.STRAIGHT, OvertakeCase.SEAM, OvertakeCase.MOVING_TARGET_LEAD, OvertakeCase.PLAYER_OPENING,
+				OvertakeCase.CULL]:
 			clear_trials += 1
 			passed += int(row["town_overtakes"] == 1)
 			return_trials += int(row["return_opportunities"])
@@ -2485,6 +2509,8 @@ func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 			problems.append("overtake %s: an unsafe or illegal passing gap was accepted" % label)
 		if fixture == OvertakeCase.STRAIGHT and not kept_at_join:
 			problems.append("overtake straight: the objective did not survive a compatible lane link")
+		if fixture == OvertakeCase.CULL and not checked_cull:
+			problems.append("overtake cull: the fixture never reached a live crossing")
 		if fixture in [OvertakeCase.LEARNER, OvertakeCase.BUS]:
 			var funnel: Dictionary = row["overtake_funnel"]
 			if funnel["eligible"] <= 0 or funnel["permitted_lane"] <= 0 or funnel["accepted"] != 1:

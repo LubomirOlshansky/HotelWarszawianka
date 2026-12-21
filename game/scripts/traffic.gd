@@ -1628,7 +1628,7 @@ func _manage() -> void:
 		if not gone and _counts_total() > _target + 6 and d.kind != Kind.POLICE:
 			gone = absf(l.x) > view_half.x + 12.0 or absf(l.y) > view_half.y + 12.0
 		# Stuck out of sight for a long time (a jam that will never clear).
-		if gone or d.still > 45.0:
+		if (gone and not Manners.LaneMoves.finishing_overtake(self, d)) or d.still > 45.0:
 			_release(d)
 			i -= 1
 	var tries := 600 if not _filled else 30

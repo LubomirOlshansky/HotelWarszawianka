@@ -1,9 +1,10 @@
-- Town drivers now change lanes on Aleje Jerozolimskie.
+- Town drivers now change lanes on Marszałkowska and Aleje Jerozolimskie.
 
 ## Backlog
 
 - fixed: use the enforced crossing speed through the whole overtaking forecast and let town cars use a free lane serving their chosen exit.
-- found: the Busy census recorded three ordinary changes in view on Aleje, but both streets missed the pass and ordinary-change rate targets.
+- fixed: use painted or speed-scaled junction approaches for discretionary town moves and give drivers a bounded window to settle a committed pass before a camera cull.
+- found: completed passes remain at zero on both streets. Few lane requests cleared the useful-travel and gap checks, and the five commitments yielded zero completed passes.
 
 ## Roadmap
 
@@ -153,3 +154,144 @@ S5c3t averaged 16.14.
 
 The median paired deltas were **+0.011 ms mean** and **+0.034 ms p95** against
 limits of +0.025 and +0.080 ms.
+
+### Round 2
+
+The lane graph keeps the raw junction trim and the authored restrictions.
+On an approach with solid paint reaching the junction, the painted boundary
+sets the limit. Otherwise the setback from the raw edge end is the larger
+of 12 m and 1.6 seconds of travel at signalled junctions, 6 m and 0.65
+seconds at other road junctions, and 3 m and 0.35 seconds at simpler nodes.
+The trim still applies when it starts farther back. Established lateral
+seams still need compatible rails.
+
+When the target leader is rolling and longitudinal closing speed is under
+3 m/s, normal and impatient drivers use 1.0 s and 0.8 s of front headway
+respectively. Returns, service bypasses, and the emergency commitment sweep
+keep their original checks.
+
+Busy Aleje seed 71 logged the only Round 1 overtake commitment, one lateral
+start in that window, and zero settles. Seed 43 had zero commitments. An
+instrumented seed-71 replay completed 300 s without reproducing the
+commitment. A separate Testowa fixture
+forced the camera's population cull during a crossing. Committed passes now
+have a bounded window to settle before off-screen retirement. This fixes
+that reproducible interruption path. The original log has no per-driver
+trace that establishes the cause of its unfinished crossing.
+
+The Round 2 sampler prints permitted-lane rejection terms per route and
+seed. A candidate can match more than one rule. The earlier funnel's
+advantage column counts driver looks and its permitted column counts
+requests. The subtraction is therefore not a count of rejected lanes.
+
+The traffic-body guard passed 9/9 clear passes and 6/6 available returns.
+The wreck fixture cleared all six profiled cars in 57.6 s with zero
+incursions. Racebench, rivals and the four real-car scenarios matched the
+S5c3 simulated outcomes and times. The full requested verify set returned
+11 passes and the existing architecture ratchet warning.
+
+| Round 2 stand pair | S5c3 mean (ms) | Round 2 mean (ms) | S5c3 p95 (ms) | Round 2 p95 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 0.630 | 0.646 | 0.769 | 0.812 |
+| 2 | 0.632 | 0.647 | 0.770 | 0.818 |
+| 3 | 0.628 | 0.642 | 0.767 | 0.804 |
+| Median | 0.630 | 0.646 | 0.769 | 0.812 |
+
+The three interleaved 90 s pairs had median paired deltas of +0.015 ms mean
+and +0.043 ms p95, within the +0.025 ms and +0.080 ms limits.
+
+#### Round 2 census
+
+The plan's Normal and Busy bands are 0.08–0.25 completed passes and 0.30–0.85
+ordinary changes per eligible multilane car-minute. The earlier Busy
+Marszałkowska floor was 0.05 and 0.20. The Low reference bands are 0.05–0.16
+and 0.20–0.55.
+
+Round 2 kept the route, seed and runtime settings above. The Normal matrix
+used `--traffic=normal`.
+
+12 of 12 Round 2 runs completed 300 moving seconds.
+
+| Density | Route | Seed | Eligible car-min | Opportunities | Passes total / in view | Passes/car-min | Changes total / in view | Changes/car-min |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Normal | Aleje Jerozolimskie | 17 | 8.50 | 9 | 0 / 0 | 0.000 | 6 / 1 | 0.706 |
+| Normal | Aleje Jerozolimskie | 43 | 8.22 | 8 | 0 / 0 | 0.000 | 10 / 3 | 1.217 |
+| Normal | Aleje Jerozolimskie | 71 | 6.13 | 10 | 0 / 0 | 0.000 | 7 / 4 | 1.141 |
+| Normal | Aleje Jerozolimskie | **3/3 seeds** | 22.85 | 27 | 0 / 0 | 0.000 | 23 / 8 | 1.007 |
+| Normal | Marszałkowska | 17 | 3.91 | 2 | 0 / 0 | 0.000 | 1 / 0 | 0.256 |
+| Normal | Marszałkowska | 43 | 5.90 | 8 | 0 / 0 | 0.000 | 1 / 0 | 0.169 |
+| Normal | Marszałkowska | 71 | 2.89 | 1 | 0 / 0 | 0.000 | 1 / 1 | 0.346 |
+| Normal | Marszałkowska | **3/3 seeds** | 12.70 | 11 | 0 / 0 | 0.000 | 3 / 1 | 0.236 |
+| Busy | Aleje Jerozolimskie | 17 | 5.25 | 25 | 0 / 0 | 0.000 | 1 / 1 | 0.190 |
+| Busy | Aleje Jerozolimskie | 43 | 5.82 | 12 | 0 / 0 | 0.000 | 1 / 1 | 0.172 |
+| Busy | Aleje Jerozolimskie | 71 | 6.04 | 29 | 0 / 0 | 0.000 | 0 / 0 | 0.000 |
+| Busy | Aleje Jerozolimskie | **3/3 seeds** | 17.11 | 66 | 0 / 0 | 0.000 | 2 / 2 | 0.117 |
+| Busy | Marszałkowska | 17 | 6.82 | 14 | 0 / 0 | 0.000 | 1 / 0 | 0.147 |
+| Busy | Marszałkowska | 43 | 2.77 | 12 | 0 / 0 | 0.000 | 0 / 0 | 0.000 |
+| Busy | Marszałkowska | 71 | 9.69 | 22 | 0 / 0 | 0.000 | 1 / 0 | 0.103 |
+| Busy | Marszałkowska | **3/3 seeds** | 19.28 | 48 | 0 / 0 | 0.000 | 2 / 0 | 0.104 |
+
+The five printed permitted-lane terms are shown by seed. The request-stage
+counters can overlap. “No adjacent” includes cases where the only neighbour
+lies on a disallowed passing side.
+
+| Density | Route | Seed | Protected approach | Turn-only | Bus lane | Edge too short | No adjacent |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Normal | Aleje Jerozolimskie | 17 | 3 | 4 | 0 | 0 | 12 |
+| Normal | Aleje Jerozolimskie | 43 | 4 | 4 | 0 | 0 | 1 |
+| Normal | Aleje Jerozolimskie | 71 | 6 | 1 | 0 | 0 | 12 |
+| Normal | Marszałkowska | 17 | 3 | 0 | 0 | 0 | 0 |
+| Normal | Marszałkowska | 43 | 5 | 6 | 0 | 1 | 25 |
+| Normal | Marszałkowska | 71 | 0 | 0 | 0 | 0 | 0 |
+| Busy | Aleje Jerozolimskie | 17 | 2 | 1 | 0 | 0 | 20 |
+| Busy | Aleje Jerozolimskie | 43 | 4 | 9 | 0 | 0 | 5 |
+| Busy | Aleje Jerozolimskie | 71 | 8 | 0 | 0 | 0 | 25 |
+| Busy | Marszałkowska | 17 | 11 | 0 | 0 | 2 | 9 |
+| Busy | Marszałkowska | 43 | 1 | 0 | 0 | 0 | 8 |
+| Busy | Marszałkowska | 71 | 5 | 6 | 0 | 0 | 18 |
+
+| Density | Route | Advantage looks | Permitted | Serves exit | Useful travel | Comfort and incentive | Sweep passed | Committed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Normal | Aleje Jerozolimskie | 193 | 19 | 18 | 9 | 4 | 4 | 2 |
+| Normal | Marszałkowska | 155 | 6 | 4 | 2 | 0 | 0 | 0 |
+| Busy | Aleje Jerozolimskie | 396 | 59 | 56 | 34 | 9 | 3 | 3 |
+| Busy | Marszałkowska | 267 | 21 | 16 | 8 | 2 | 0 | 0 |
+
+Across 71.94 eligible car-minutes and 152 opportunities, no pass completed.
+Of 105 permitted requests, 53 offered useful travel, 15 met comfort and
+incentive, and seven passed the sweep. Five committed. In Busy traffic,
+Aleje logged three commitments and Marszałkowska logged zero. The Busy
+passing target was missed on both routes.
+
+The Normal ordinary-change rate exceeded the band on Aleje at 1.007 per
+eligible car-minute and fell below it on Marszałkowska at 0.236. Busy also
+missed its targets, at 0.117 on Aleje and 0.104 on Marszałkowska. The
+matrices recorded 30 ordinary changes, 11 in view.
+
+The counters below sum the completed seeds in the rate table.
+
+| Safety counter | Normal Aleje | Normal Marszałkowska | Busy Aleje | Busy Marszałkowska |
+| --- | ---: | ---: | ---: | ---: |
+| Reversals within 2 s | 0 | 0 | 0 | 0 |
+| Follower brakes below −4 m/s² | 0 | 0 | 0 | 0 |
+| Conflicting owners | 0 | 0 | 0 | 0 |
+| Stale reservations | 0 | 0 | 0 | 0 |
+| Route rerolls | 0 | 0 | 0 | 0 |
+| Accepted protected sweeps | 0 | 0 | 0 | 0 |
+| Player footprint contacts | 0 | 0 | 0 | 0 |
+| Junction-box lateral moves | 0 | 0 | 0 | 0 |
+| Legacy centreline proximity flags | 2 | 1 | 1 | 1 |
+
+The legacy flag measures centreline proximity. The lateral-step counter
+checks the trimmed junction box for the speed-scaled policy and also
+counts movement in junction connectors.
+
+Legacy flags by seed were Normal Aleje Jerozolimskie seed 43 (1), Normal Aleje Jerozolimskie seed 71 (1), Normal Marszałkowska seed 17 (1), Busy Aleje Jerozolimskie seed 71 (1), Busy Marszałkowska seed 17 (1).
+
+Normal Aleje seeds 17 and 43 each recorded a settled outward move. No
+pass was completed in either run. An outward lane change earns no pass
+credit until the car clears the original leader.
+
+Busy Aleje seed 71 recorded three commitments, one settled lateral move and
+zero completed passes. The minute counters do not identify which drivers
+failed to settle or why.

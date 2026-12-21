@@ -123,8 +123,9 @@ func move_step(d: Traffic.Driver, along: float, off: float) -> void:
 		_stationary_slides[d.generation] = d.move_signalled_at
 	var half := Manners.LaneMoves._nose(d)
 	var g := _traffic.graph
-	if d.in_conn or (d.move_before.x < 0 and d.s - half <= g.e_s0[d.edge] + Manners.LaneMoves.JUNCTION_BUFFER) \
-			or (d.move_after.x < 0 and d.s + along + half >= g.e_s1[d.edge] - Manners.LaneMoves.JUNCTION_BUFFER):
+	var pad := 0.0 if Manners.LaneMoves.town_approach(d) else Manners.LaneMoves.JUNCTION_BUFFER
+	if d.in_conn or (d.move_before.x < 0 and d.s - half <= g.e_s0[d.edge] + pad) \
+			or (d.move_after.x < 0 and d.s + along + half >= g.e_s1[d.edge] - pad):
 		_junction_moves[d.generation] = d.move_signalled_at
 
 

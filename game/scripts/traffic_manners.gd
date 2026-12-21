@@ -53,6 +53,7 @@ const OVT_INCENTIVE := [0.65, 0.40, 0.18, 0.90]
 const OVT_BRAKING := [-2.0, -2.5, -3.0, -1.8]
 const OVT_REAR_TIME := [1.25, 1.05, 0.95, 1.45]
 const OVT_FRONT_TIME := [1.30, 1.05, 0.90, 1.50]
+const OVT_ROLLING_FRONT_TIME := [1.30, 1.00, 0.80, 1.50]
 const OVT_LOOK_PHASES := 8
 const OVT_LOOK_INTERVAL := 0.25
 const OVT_FREE_SECONDS := 3.0
@@ -774,6 +775,13 @@ class LaneMoves:
 		return d.manner_profile and d.kind != Traffic.Kind.BUS and d.route.is_empty() \
 				and uses_lane_reservation(traffic, d)
 
+	## A view change can trigger a population cull midway through a committed
+	## crossing. Let the placed body settle within its reserved time window.
+	static func finishing_overtake(traffic: Traffic, d: Traffic.Driver) -> bool:
+		return d.move_reason == MoveReason.OVERTAKE and not d.ovt_service and d.move_progress > 0.0 \
+				and (d.move_state == Move.CROSS or d.move_state == Move.SETTLE) \
+				and traffic.graph.clock < d.move_started_at + d.move_duration + TAIL
+
 
 	## Both lanes must keep their order and separate landings across the same-level connector.
 	static func overtake_landing(g: LaneGraph, d: Traffic.Driver, edge: int, lane: int) -> int:
@@ -1129,7 +1137,10 @@ class LaneMoves:
 			# Red and stopped queues already bound the runway. A rolling leader
 			# still has its measured speed for the incentive and comfort look.
 			front_speed = 0.0 if _stationary(front) else front.v
-			var comfortable := Traffic.MIN_GAP + d.v * float(OVT_FRONT_TIME[profile])
+			var headway: float = OVT_FRONT_TIME[profile]
+			if not returning and not d.ovt_service and front_speed >= STOPPED_V and d.v - front_speed < 3.0:
+				headway = OVT_ROLLING_FRONT_TIME[profile]
+			var comfortable := Traffic.MIN_GAP + d.v * headway
 			var closing := forward - front_speed * horizon
 			var post_cross_closing := maxf(0.0, useful - front_speed * OVT_FREE_SECONDS)
 			if front_gap < comfortable + maxf(0.0, closing + post_cross_closing) \
@@ -1357,6 +1368,7 @@ class LaneMoves:
 		elif balancing:
 			speed_limit = d.v + OVT_CROSS_SPEED_MARGIN
 		var stage := OvertakeStage.SPEED_ADVANTAGE
+		var adjacent := false
 		# An already stopped driver needs enough road to steer forward and clear
 		# the blocker. Leave a close, infeasible start for reverse recovery in S5d.
 		if distance > 0.0:
@@ -1370,6 +1382,7 @@ class LaneMoves:
 				continue
 			if passing and lane > d.lane and not _right_overtake(traffic, d, source, _pace(traffic, d)):
 				continue
+			adjacent = true
 			var target_off := graph.lane_offset(e, lane)
 			var duration := _duration(d, absf(d.off - target_off))
 			var forecast := maxf(duration, distance / BYPASS_SPEED)
@@ -1384,12 +1397,14 @@ class LaneMoves:
 					after = graph.lateral_seam(e, d.lane, lane, d.next_edge)
 			if not _corridor_legal(graph, d, d.lane, lane, span, before, after):
 				if passing and audit and traffic.census_overtake_road.is_valid():
-					traffic.census_overtake_road.call(_road_rejections(graph, d, lane, span))
+					traffic.census_overtake_road.call(_road_rejections(graph, d, lane, span, before, after))
 				if audit:
 					_audit_protection(traffic, d, lane, span, before, after)
 				continue
 			stage = maxi(stage, OvertakeStage.PERMITTED_LANE) as OvertakeStage
 			if d.next_edge >= 0 and not graph.lane_allows(e, lane, d.next_edge):
+				if passing and audit and traffic.census_overtake_road.is_valid():
+					traffic.census_overtake_road.call(PackedStringArray(["turn_only_lane"]))
 				continue
 			stage = maxi(stage, OvertakeStage.SERVES_EXIT) as OvertakeStage
 			var red_margin := span.y - d.s - (traffic._red_gap(d) + d.length * 0.5)
@@ -1427,6 +1442,8 @@ class LaneMoves:
 				break  # left wins as soon as it has a safe, useful gap
 		if passing and not d.ovt_service and traffic.census_overtake_admission.is_valid():
 			traffic.census_overtake_admission.call(stage)
+		if passing and audit and not adjacent and traffic.census_overtake_road.is_valid():
+			traffic.census_overtake_road.call(PackedStringArray(["no_adjacent_lane"]))
 		if best < 0:
 			if not can_steer:
 				d.move_obstacle_at = INF
@@ -1570,6 +1587,8 @@ class LaneMoves:
 
 	## Check the complete body span against the box margins and the graph's lane rules.
 	static func _legal(graph: LaneGraph, d: Traffic.Driver, from: int, to: int, span: Vector2) -> bool:
+		if town_approach(d):
+			return graph.lateral_move_allowed(d.edge, from, to, span.x, span.y, vehicle_class(d), false, false, d.v)
 		if in_junction(graph, d.edge, span):
 			return false
 		var ahead := graph.next_restriction(d.edge, from, span.x)
@@ -1579,6 +1598,9 @@ class LaneMoves:
 
 	static func in_junction(graph: LaneGraph, e: int, span: Vector2) -> bool:
 		return e < 0 or span.x <= graph.e_s0[e] + JUNCTION_BUFFER or span.y >= graph.e_s1[e] - JUNCTION_BUFFER
+
+	static func town_approach(d: Traffic.Driver) -> bool:
+		return d.move_reason <= MoveReason.BALANCE and not d.ovt_service
 
 	static func _preceding_seam(g: LaneGraph, d: Traffic.Driver, lane: int) -> Vector3i:
 		var e := d.prev_edge
@@ -1600,22 +1622,24 @@ class LaneMoves:
 			return _legal(g, d, from, to, span)
 		var e := d.edge
 		var length := g.e_len[e]
-		if before == NO_SEAM and span.x <= g.e_s0[e] + JUNCTION_BUFFER:
+		var speed := d.v if town_approach(d) else -1.0
+		var pad := 0.0 if speed >= 0.0 else JUNCTION_BUFFER
+		if before == NO_SEAM and span.x <= g.e_s0[e] + pad:
 			return false
-		if after == NO_SEAM and span.y >= g.e_s1[e] - JUNCTION_BUFFER:
+		if after == NO_SEAM and span.y >= g.e_s1[e] - pad:
 			return false
 		if not g.lateral_move_allowed(e, from, to, maxf(0.0, span.x), minf(length, span.y),
-				vehicle_class(d), before != NO_SEAM, after != NO_SEAM):
+				vehicle_class(d), before != NO_SEAM, after != NO_SEAM, speed):
 			return false
 		if span.x < 0.0:
 			var tail := g.e_len[before.x] + span.x
-			if tail <= g.e_s0[before.x] + JUNCTION_BUFFER or not g.lateral_move_allowed(before.x,
-					before.y, before.z, tail, g.e_len[before.x], vehicle_class(d), false, true):
+			if tail <= g.e_s0[before.x] + pad or not g.lateral_move_allowed(before.x,
+					before.y, before.z, tail, g.e_len[before.x], vehicle_class(d), false, true, speed):
 				return false
 		if span.y > length:
 			var nose := span.y - length
-			if nose >= g.e_s1[after.x] - JUNCTION_BUFFER or not g.lateral_move_allowed(after.x,
-					after.y, after.z, 0.0, nose, vehicle_class(d), true):
+			if nose >= g.e_s1[after.x] - pad or not g.lateral_move_allowed(after.x,
+					after.y, after.z, 0.0, nose, vehicle_class(d), true, false, speed):
 				return false
 		return true
 
@@ -1646,12 +1670,23 @@ class LaneMoves:
 
 	## The diagnostic lists every relevant restriction, including paint hidden by
 	## an earlier edge-end rejection in the production check.
-	static func _road_rejections(g: LaneGraph, d: Traffic.Driver, lane: int, span: Vector2) -> PackedStringArray:
+	static func _road_rejections(g: LaneGraph, d: Traffic.Driver, lane: int, span: Vector2,
+			before: Vector3i, after: Vector3i) -> PackedStringArray:
 		var e := d.edge
 		var reasons := PackedStringArray(["rejected_candidates"])
 		if not g.lane_available_for(e, lane, LaneGraph.VehicleClass.ORDINARY):
 			var bus_lane := e < g.bus_mask.size() and (g.bus_mask[e] & (1 << lane)) != 0
 			reasons.append("bus_lane" if bus_lane else "lane_access")
+		if d.next_edge >= 0 and not g.lane_allows(e, lane, d.next_edge):
+			reasons.append("turn_only_lane")
+		g.warm_road_rules(e)
+		var approach := g.town_approach_end(e, maxi(d.lane, lane), d.v)
+		if (before == NO_SEAM and span.x <= g.e_s0[e]) or (after == NO_SEAM and span.y >= approach):
+			reasons.append("protected_junction_approach")
+		var earliest := g.e_s0[e] if before == NO_SEAM else g.e_s0[before.x] - g.e_len[before.x]
+		var latest := approach if after == NO_SEAM else g.e_len[e] + g.town_approach_end(after.x, maxi(after.y, after.z), d.v)
+		if span.y - span.x >= latest - earliest:
+			reasons.append("edge_too_short")
 		if span.x <= g.e_s0[e] or span.y >= g.e_s1[e]:
 			reasons.append("span_past_trim")
 		if span.x < 0.0 or span.y > g.e_len[e]:
@@ -1672,7 +1707,6 @@ class LaneMoves:
 		var boundary := maxi(d.lane, lane)
 		if g._move_first.is_empty():
 			return reasons
-		g.warm_road_rules(e)
 		for i in range(g._move_first[e], g._move_first[e] + g._move_count[e]):
 			if g.move_exclusions[2 * i] > span.y:
 				break
@@ -1686,6 +1720,7 @@ class LaneMoves:
 	static func _audit_protection(traffic: Traffic, d: Traffic.Driver, lane: int, span: Vector2,
 			before: Vector3i, after: Vector3i) -> void:
 		var g := traffic.graph
+		var adaptive := town_approach(d)
 		if not g.lane_available_for(d.edge, lane, vehicle_class(d)):
 			var bus_lane := d.edge < g.bus_mask.size() and (g.bus_mask[d.edge] & (1 << lane)) != 0
 			var term := "bus_lane" if bus_lane else "lane_access"
@@ -1705,8 +1740,11 @@ class LaneMoves:
 				continue
 			var from := maxf(0.0, local.x)
 			var to := minf(g.e_len[e], local.y)
-			var missed := maxf(g.e_s0[e] + JUNCTION_BUFFER - local.x if not open_start else -INF,
-					local.y - g.e_s1[e] + JUNCTION_BUFFER if not open_end else -INF)
+			g.warm_road_rules(e)
+			var box_start := g.e_s0[e] if adaptive else g.e_s0[e] + JUNCTION_BUFFER
+			var box_end := g.town_approach_end(e, maxi(slice.y, slice.z), d.v) if adaptive else g.e_s1[e] - JUNCTION_BUFFER
+			var missed := maxf(box_start - local.x if not open_start else -INF,
+					local.y - box_end if not open_end else -INF)
 			if missed >= 0.0:
 				traffic.census_overtake_sweep.call(d, null, "junction_buffer", lane,
 						{"actor_edge": e, "margin_missed_m": missed})
@@ -1716,7 +1754,6 @@ class LaneMoves:
 						{"actor_edge": e, "margin_missed_m": missed})
 			if g._move_first.is_empty():
 				continue
-			g.warm_road_rules(e)
 			for i in range(g._move_first[e], g._move_first[e] + g._move_count[e]):
 				var lo := g.move_exclusions[2 * i]
 				var hi := g.move_exclusions[2 * i + 1]
@@ -1724,7 +1761,7 @@ class LaneMoves:
 					break
 				if hi < from or (g._move_boundary[i] != 0 and g._move_boundary[i] != maxi(slice.y, slice.z)):
 					continue
-				if g._move_type[i] == LaneGraph.Restriction.JUNCTION_APPROACH and ((open_start and hi <= g.e_s0[e])
+				if g._move_type[i] == LaneGraph.Restriction.JUNCTION_APPROACH and (adaptive or (open_start and hi <= g.e_s0[e])
 						or (open_end and lo >= g.e_s1[e]) or (open_start and open_end)):
 					continue
 				var term := String(LaneGraph.Restriction.find_key(g._move_type[i])).to_lower()
