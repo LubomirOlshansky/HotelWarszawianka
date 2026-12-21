@@ -464,6 +464,9 @@ const int M_SKIN = 13;
 const int M_GOTHIC = 14;
 const int M_PANE = 15;
 const int M_ICE = 16;
+// Reserved bridge profiles. check_deck_surface syncs them with landmarks/river.gd.
+const float SWIETO_PYLON_PARAM = 0.375;
+const float SWIETO_STAY_PARAM = 0.75;
 
 // The towers' own skins (landmarks.gd TOWERS, the landmarks loop): M_SKIN's fraction picks the
 // pattern (style / 16), the vertex colour is the glass. Each reads as its tower from the
@@ -1130,6 +1133,17 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 			// A low wash for the rotunda's drum and small outdoor monuments (fraction 0.65).
 			float strength = mix(0.43, 1.0, step(0.70, param));
 			glow = wall ? col * palace_flood(uv.y, top) * tint * strength : vec3(0.0);
+		} else if (abs(param - SWIETO_PYLON_PARAM) < 0.01) {
+			// Świętokrzyski: _frustum writes metres above the deck and across each face.
+			// The narrow faces point along SWIETO_WEST; the footing has top == 0.
+			float t = clamp(uv.y / max(top, 0.001), 0.0, 1.0);
+			float narrow = step(0.5, abs(dot(world_n.xz, vec2(-0.8142, 0.5806))));
+			float width = mix(7.2, 2.3, narrow);
+			float centre = 1.0 - abs(2.0 * uv.x / width - 1.0);
+			float spread = mix(0.78, 1.0, smoothstep(0.0, 0.85, centre));
+			spread = mix(spread, 1.0, 0.60 * t);
+			float vertical = 0.23 + 0.35 * exp(-2.8 * t);
+			glow = col * vec3(0.90, 1.00, 1.09) * vertical * spread * mix(1.0, 0.64, narrow) * step(0.001, top);
 		} else {
 			glow = col * vec3(1.0, 0.8, 0.56) * step(0.25, param) * 0.55;
 		}
@@ -1317,7 +1331,12 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 	} else if (mode == M_MEMBRANE) {
 		if (lights_on > 0.001) {
 			// param 0.5: a floodlit painted wall (the Novotel car park's mural), lit well up the facade.
-			glow = col * vec3(1.0, 0.95, 0.9) * (param > 0.25 ? 0.7 : 0.18);
+			glow = col * vec3(1.0, 0.95, 0.9) * mix(0.18, 0.7, float(param > 0.25));
+			// Świętokrzyski stays, from the deck (UV.y = -1) to the shaft (-2).
+			float t = clamp(-uv.y - 1.0, 0.0, 1.0);
+			float gain = 0.105 + 0.105 * (1.0 - smoothstep(0.0, 0.95, t))
+					+ 0.045 * (1.0 - smoothstep(0.0, 0.16, t));
+			glow = mix(glow, col * vec3(0.92, 0.98, 1.04) * gain, float(abs(param - SWIETO_STAY_PARAM) < 0.01));
 		}
 		return col * (0.96 + 0.06 * value_noise(wp.xz * 0.5));
 	}
@@ -1583,7 +1602,9 @@ void fragment() {
 			// out from the wall, so a wall only catches the lamps on its own side.
 			// On a lit shop front (sf) the spill lights the ground floor, not the floors above it (a dim lamp's wash there).
 			vec3 lamp = mix(lm.r, min(lm.r, 0.5), sf * smoothstep(3.5, 5.0, UV.y)) * STREET_WARM + lm.g * LED;
-			glow += col * lamp * (1.0 - smoothstep(0.5, 12.0, UV.y)) * 1.6;
+			// The Świętokrzyski profile already accounts for uplight at deck level.
+			bool swieto_pylon = all(bvec2(mode == M_STONE, abs(fract(style_x) - SWIETO_PYLON_PARAM) < 0.01));
+			glow += col * lamp * (1.0 - smoothstep(0.5, 12.0, UV.y)) * 1.6 * (1.0 - float(swieto_pylon));
 			glow += col * night_sky * sky_lift * (1.0 - daylight) * smoothstep(8.0, 30.0, UV.y);
 		}
 		// The Palace of Culture, floodlit: its sandstone near its centre.

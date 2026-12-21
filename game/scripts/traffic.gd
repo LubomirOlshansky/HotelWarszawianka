@@ -22,7 +22,7 @@ extends Node3D
 ## its highest slot in use (visible_instance_count), not its whole pool.
 ##
 ## Loop 3g-1 (police, part one; docs/design/police.md sections 2, 4, 9, 12): a fifth kind,
-## POLICE (pool 8, its own MultiMesh in the main and shadow passes, no headlight pools: the
+## POLICE (eight shared slots and one stadium slot, its own MultiMesh in the main and shadow passes, no headlight pools: the
 ## light bar's halos light the road instead, police.gd): the patrol estate and the guards' car
 ## from models.gd police_mesh(). Patrol cars spawn in the band like the rest (`police_target`:
 ## 0 / 1 / 2 / 3 by the Traffic level, main and secondary roads only, a pause between one
@@ -53,8 +53,9 @@ const BRAKE_BIT := 32
 const INDICATOR_SHIFT := 6
 const INDICATOR_MASK := 3 << INDICATOR_SHIFT
 const FLASH_BIT := 256
-## Loop 3g-1: POLICE's pool is 8 (patrols, the traps' cars, the blocker and the roadblock).
-const POOL := [112, 16, 16, 8, 8]
+## Eight shared police slots and one reserved for the stadium raid's parked car.
+const POLICE_SCENE_SLOT := 8
+const POOL := [112, 16, 16, 8, POLICE_SCENE_SLOT + 1]
 ## The kinds the band fills by its density (POLICE is spawned by its own count) and that throw
 ## headlight pools at night.
 const TRAFFIC_KINDS := 4
@@ -783,6 +784,8 @@ class Driver:
 	## times its straight's speed, past the road's racing speed and the car's top (RACE_BOOST_TOP),
 	## pulling and braking this many times harder.
 	var race_boost := 1.0
+	## Seconds of following room used by the racer braking model.
+	var race_headway := RACE_HEADWAY
 	var pass_t := 0.0
 	var pass_off := 0.0
 	## Racer mode: the seconds it still holds the lane it has just moved to (RACE_LANE_HOLD).
@@ -1089,6 +1092,7 @@ var _beam_mmi: Array[MultiMeshInstance3D] = []
 var _buf: Array[PackedFloat32Array] = []
 var _brake_visuals: Array[Driver] = []
 var _free_slots: Array[PackedInt32Array] = []
+var _scene_police_driver: Driver
 var _counts := PackedInt32Array([0, 0, 0, 0, 0])
 ## Loop 2c: instances each MultiMesh draws (its highest slot in use + 1), and this frame's.
 var _drawn := PackedInt32Array([0, 0, 0, 0, 0])
@@ -1314,7 +1318,8 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		_mm.append(mm)
 		_buf.append(buf)
 		var slots := PackedInt32Array()
-		for i in range(POOL[k] - 1, -1, -1):
+		var shared: int = POLICE_SCENE_SLOT if k == Kind.POLICE else POOL[k]
+		for i in range(shared - 1, -1, -1):
 			slots.append(i)
 		_free_slots.append(slots)
 		if k == Kind.POLICE:
@@ -2013,6 +2018,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.lane_hold = 0.0
 	d.away_debt = 0.0
 	d.away_pace = 1.0
+	d.race_headway = RACE_HEADWAY
 	if not d.persistent:
 		d.race_top = 0.0
 		d.race_accel = 0.0
@@ -2096,7 +2102,8 @@ func _release(d: Driver) -> void:
 		var base := d.slot * 16
 		for k in 12:
 			_buf[d.kind][base + k] = 0.0
-		_free_slots[d.kind].append(d.slot)
+		if d != _scene_police_driver:
+			_free_slots[d.kind].append(d.slot)
 		_counts[d.kind] -= 1
 		d.slot = -1
 		if d.kind == Kind.POLICE:
@@ -2111,7 +2118,7 @@ func _release(d: Driver) -> void:
 	if at >= 0:
 		_active[at] = _active[_active.size() - 1]
 		_active.resize(_active.size() - 1)
-	if not d.persistent and not d.ghost:
+	if not d.persistent and not d.ghost and d != _scene_police_driver:
 		_free.append(d)
 
 
@@ -2223,6 +2230,7 @@ func stop_racing(d: Driver) -> void:
 	d.finish = -1
 	d.finish_zone = Vector4.ZERO
 	d.away_debt = 0.0
+	d.race_headway = RACE_HEADWAY
 	d.squeeze = 0.0
 	_pass_end(d, 0.0)
 	d.cross_ignore = 0.0
@@ -2353,11 +2361,18 @@ func _lane_clear(e: int, lane: int, s: float, room: float, q: Vector2) -> bool:
 
 ## A police driver from the pool (shape 0 the patrol estate, 1 the guards' car, 2 the ambulance,
 ## 3 the patrol van), not yet placed.
-func _take_police(shape: int) -> Driver:
-	var d: Driver = _free.pop_back()
+func _take_police(shape: int, reserved_scene := false) -> Driver:
+	var d: Driver
+	if reserved_scene:
+		if _scene_police_driver == null:
+			_scene_police_driver = Driver.new()
+		d = _scene_police_driver
+		d.slot = POLICE_SCENE_SLOT
+	else:
+		d = _free.pop_back()
+		d.slot = _free_slots[Kind.POLICE][_free_slots[Kind.POLICE].size() - 1]
+		_free_slots[Kind.POLICE].resize(_free_slots[Kind.POLICE].size() - 1)
 	d.kind = Kind.POLICE
-	d.slot = _free_slots[Kind.POLICE][_free_slots[Kind.POLICE].size() - 1]
-	_free_slots[Kind.POLICE].resize(_free_slots[Kind.POLICE].size() - 1)
 	_counts[Kind.POLICE] += 1
 	# The crash scenes: shape 2 the ambulance (the panel van; models.gd police_mesh()); shape 3 the
 	# patrol van (the same body, silver with the police livery).
@@ -2391,10 +2406,15 @@ func _police_reset(d: Driver) -> void:
 
 ## Loop 3g-1, for police.gd: a police car on lane (e, lane) at s (a blocker, the roadblock, a
 ## test's chaser), kept until remove(); null if the pool is empty.
-func add_police(e: int, lane: int, s: float, shape := 0) -> Driver:
-	if not _ready_done or _free_slots[Kind.POLICE].is_empty() or _free.is_empty():
+func add_police(e: int, lane: int, s: float, shape := 0, reserved_scene := false) -> Driver:
+	if not _ready_done:
 		return null
-	var d := _take_police(shape)
+	if reserved_scene:
+		if _scene_police_driver != null and _scene_police_driver.active:
+			return null
+	elif _free_slots[Kind.POLICE].is_empty() or _free.is_empty():
+		return null
+	var d := _take_police(shape, reserved_scene)
 	d.persistent = true
 	_start(d, e, lane, s)
 	d.v = 0.0
@@ -4130,7 +4150,7 @@ func _drive(d: Driver, dt: float) -> void:
 		# car's top (a catch-up boost lifts that top too), not with this road's speed.
 		a = PullCurve.pull(amax, d.race_p, d.v, d.race_top * d.race_boost)
 	if gap < INF:
-		var head := RACE_HEADWAY if racer else (d.manner_headway if manners else HEADWAY) * (1.0 + SNOW_HEADWAY * snow if town else 1.0)
+		var head := d.race_headway if racer else (d.manner_headway if manners else HEADWAY) * (1.0 + SNOW_HEADWAY * snow if town else 1.0)
 		var comfy := sqrt(amax * RACE_DECEL) if racer else sqrt(ACCEL * DECEL)
 		# (Step 4b: a racer on a street stands RACE_GAP m short, room to steer out; steering out,
 		# it closes up.)

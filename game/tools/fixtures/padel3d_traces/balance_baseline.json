@@ -1,0 +1,4894 @@
+{
+  "assistance": [
+    {
+      "arrival_samples": 5,
+      "called_returns": 5,
+      "clean_winners": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "comfortable_ai_flights": 4,
+      "comfortable_ai_no_swing": 0,
+      "comfortable_flights": 5,
+      "comfortable_no_swing": 0,
+      "comfortable_no_swing_by_player": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "contradicted_calls": 0,
+      "emergency_saves": 0,
+      "fence_conversion": 0.0,
+      "fence_opportunities": 0,
+      "fence_returns": 0,
+      "fence_share": 0.0,
+      "first_serve_returns": 1,
+      "first_serves": 1,
+      "forced_errors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "glass_conversion": 0.5,
+      "glass_opportunities": 2,
+      "glass_returns": 1,
+      "glass_share": 0.25,
+      "hit_band_shares": [
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "hits_by_player": [
+        2,
+        1,
+        1,
+        2
+      ],
+      "hits_mean": 6.0,
+      "hits_median": 6,
+      "hits_p90": 6,
+      "hits_p99": 6,
+      "last_hitter_winners": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "late_receiver_changes": 0,
+      "launch_speed_mps": 17.8578119277954,
+      "level": "Club",
+      "match_wins": [
+        0,
+        0
+      ],
+      "matches": 0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 2.43546047334547,
+      "mean_partner_distance_m": 4.82249983151754,
+      "mean_point_seconds": 8.725,
+      "mode": "quick",
+      "movement_assist": 0.0,
+      "net_position_share": 0.232758620689655,
+      "no_swing_by_player": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "no_swing_causes_by_player_window": {},
+      "non_serve_returns": 4,
+      "point_endings": {
+        "clean_winner": 1
+      },
+      "point_wins": [
+        0,
+        1
+      ],
+      "points": 1,
+      "policy": "timed",
+      "receiver_changes": 1,
+      "returnable_flights": 5,
+      "returnable_no_swing": 0,
+      "same_lane_share": 0.0,
+      "seconds_between_hits": 1.08166666666667,
+      "seeds_used": 1,
+      "sim_ticks": 1132,
+      "sim_usec_per_tick": 92.3895759717314,
+      "uncached_plans": 6,
+      "unforced_errors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "wall_share": 0.25
+    },
+    {
+      "arrival_samples": 8,
+      "called_returns": 8,
+      "clean_winners": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "comfortable_ai_flights": 6,
+      "comfortable_ai_no_swing": 0,
+      "comfortable_flights": 7,
+      "comfortable_no_swing": 0,
+      "comfortable_no_swing_by_player": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "contradicted_calls": 0,
+      "emergency_saves": 0,
+      "fence_conversion": 0.0,
+      "fence_opportunities": 0,
+      "fence_returns": 0,
+      "fence_share": 0.0,
+      "first_serve_returns": 1,
+      "first_serves": 1,
+      "forced_errors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "glass_conversion": 0.0,
+      "glass_opportunities": 1,
+      "glass_returns": 0,
+      "glass_share": 0.0,
+      "hit_band_shares": [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "hits_by_player": [
+        2,
+        3,
+        3,
+        1
+      ],
+      "hits_mean": 9.0,
+      "hits_median": 9,
+      "hits_p90": 9,
+      "hits_p99": 9,
+      "last_hitter_winners": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "late_receiver_changes": 0,
+      "launch_speed_mps": 16.109856499566,
+      "level": "Club",
+      "match_wins": [
+        0,
+        0
+      ],
+      "matches": 0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 2.91810746316786,
+      "mean_partner_distance_m": 4.44168640924304,
+      "mean_point_seconds": 8.975,
+      "mode": "quick",
+      "movement_assist": 0.5,
+      "net_position_share": 0.460674157303371,
+      "no_swing_by_player": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "no_swing_causes_by_player_window": {},
+      "non_serve_returns": 7,
+      "point_endings": {
+        "clean_winner": 1
+      },
+      "point_wins": [
+        1,
+        0
+      ],
+      "points": 1,
+      "policy": "timed",
+      "receiver_changes": 0,
+      "returnable_flights": 8,
+      "returnable_no_swing": 0,
+      "same_lane_share": 0.0,
+      "seconds_between_hits": 0.930208333333333,
+      "seeds_used": 1,
+      "sim_ticks": 1162,
+      "sim_usec_per_tick": 94.4543889845095,
+      "uncached_plans": 9,
+      "unforced_errors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "wall_share": 0.0
+    },
+    {
+      "arrival_samples": 8,
+      "called_returns": 8,
+      "clean_winners": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "comfortable_ai_flights": 6,
+      "comfortable_ai_no_swing": 0,
+      "comfortable_flights": 7,
+      "comfortable_no_swing": 0,
+      "comfortable_no_swing_by_player": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "contradicted_calls": 0,
+      "emergency_saves": 0,
+      "fence_conversion": 0.0,
+      "fence_opportunities": 0,
+      "fence_returns": 0,
+      "fence_share": 0.0,
+      "first_serve_returns": 1,
+      "first_serves": 1,
+      "forced_errors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "glass_conversion": 0.0,
+      "glass_opportunities": 1,
+      "glass_returns": 0,
+      "glass_share": 0.0,
+      "hit_band_shares": [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "hits_by_player": [
+        2,
+        3,
+        3,
+        1
+      ],
+      "hits_mean": 9.0,
+      "hits_median": 9,
+      "hits_p90": 9,
+      "hits_p99": 9,
+      "last_hitter_winners": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "late_receiver_changes": 0,
+      "launch_speed_mps": 16.1395604875353,
+      "level": "Club",
+      "match_wins": [
+        0,
+        0
+      ],
+      "matches": 0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 2.41810746316786,
+      "mean_partner_distance_m": 4.40176052591774,
+      "mean_point_seconds": 8.90833333333333,
+      "mode": "quick",
+      "movement_assist": 1.0,
+      "net_position_share": 0.47752808988764,
+      "no_swing_by_player": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "no_swing_causes_by_player_window": {},
+      "non_serve_returns": 7,
+      "point_endings": {
+        "clean_winner": 1
+      },
+      "point_wins": [
+        1,
+        0
+      ],
+      "points": 1,
+      "policy": "timed",
+      "receiver_changes": 0,
+      "returnable_flights": 8,
+      "returnable_no_swing": 0,
+      "same_lane_share": 0.0,
+      "seconds_between_hits": 0.926041666666667,
+      "seeds_used": 1,
+      "sim_ticks": 1154,
+      "sim_usec_per_tick": 93.184575389948,
+      "uncached_plans": 9,
+      "unforced_errors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "wall_share": 0.0
+    },
+    {
+      "arrival_samples": 9,
+      "called_returns": 9,
+      "clean_winners": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "comfortable_ai_flights": 5,
+      "comfortable_ai_no_swing": 0,
+      "comfortable_flights": 6,
+      "comfortable_no_swing": 0,
+      "comfortable_no_swing_by_player": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "contradicted_calls": 0,
+      "emergency_saves": 0,
+      "fence_conversion": 0.0,
+      "fence_opportunities": 0,
+      "fence_returns": 0,
+      "fence_share": 0.0,
+      "first_serve_returns": 1,
+      "first_serves": 1,
+      "forced_errors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "glass_conversion": 0.5,
+      "glass_opportunities": 2,
+      "glass_returns": 1,
+      "glass_share": 0.125,
+      "hit_band_shares": [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "hits_by_player": [
+        2,
+        3,
+        3,
+        2
+      ],
+      "hits_mean": 10.0,
+      "hits_median": 10,
+      "hits_p90": 10,
+      "hits_p99": 10,
+      "last_hitter_winners": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "late_receiver_changes": 0,
+      "launch_speed_mps": 16.943640422821,
+      "level": "Tour",
+      "match_wins": [
+        0,
+        0
+      ],
+      "matches": 0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 2.05212420078927,
+      "mean_partner_distance_m": 4.82795657774415,
+      "mean_point_seconds": 9.90833333333333,
+      "mode": "quick",
+      "movement_assist": 0.0,
+      "net_position_share": 0.308080808080808,
+      "no_swing_by_player": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "no_swing_causes_by_player_window": {},
+      "non_serve_returns": 8,
+      "point_endings": {
+        "clean_winner": 1
+      },
+      "point_wins": [
+        0,
+        1
+      ],
+      "points": 1,
+      "policy": "timed",
+      "receiver_changes": 1,
+      "returnable_flights": 9,
+      "returnable_no_swing": 0,
+      "same_lane_share": 0.0,
+      "seconds_between_hits": 0.948148148148148,
+      "seeds_used": 1,
+      "sim_ticks": 1274,
+      "sim_usec_per_tick": 101.889324960754,
+      "uncached_plans": 10,
+      "unforced_errors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "wall_share": 0.125
+    },
+    {
+      "arrival_samples": 15,
+      "called_returns": 15,
+      "clean_winners": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "comfortable_ai_flights": 9,
+      "comfortable_ai_no_swing": 0,
+      "comfortable_flights": 12,
+      "comfortable_no_swing": 0,
+      "comfortable_no_swing_by_player": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "contradicted_calls": 0,
+      "emergency_saves": 0,
+      "fence_conversion": 0.0,
+      "fence_opportunities": 0,
+      "fence_returns": 0,
+      "fence_share": 0.0,
+      "first_serve_returns": 1,
+      "first_serves": 1,
+      "forced_errors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "glass_conversion": 0.5,
+      "glass_opportunities": 2,
+      "glass_returns": 1,
+      "glass_share": 0.0714285714285714,
+      "hit_band_shares": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "hits_by_player": [
+        5,
+        3,
+        4,
+        4
+      ],
+      "hits_mean": 16.0,
+      "hits_median": 16,
+      "hits_p90": 16,
+      "hits_p99": 16,
+      "last_hitter_winners": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "late_receiver_changes": 0,
+      "launch_speed_mps": 16.7553520202637,
+      "level": "Tour",
+      "match_wins": [
+        0,
+        0
+      ],
+      "matches": 0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 3.07255849964691,
+      "mean_partner_distance_m": 4.33648474677917,
+      "mean_point_seconds": 15.5666666666667,
+      "mode": "quick",
+      "movement_assist": 0.5,
+      "net_position_share": 0.448387096774194,
+      "no_swing_by_player": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "no_swing_causes_by_player_window": {},
+      "non_serve_returns": 14,
+      "point_endings": {
+        "clean_winner": 1
+      },
+      "point_wins": [
+        0,
+        1
+      ],
+      "points": 1,
+      "policy": "timed",
+      "receiver_changes": 0,
+      "returnable_flights": 15,
+      "returnable_no_swing": 0,
+      "same_lane_share": 0.0,
+      "seconds_between_hits": 0.812777777777778,
+      "seeds_used": 1,
+      "sim_ticks": 1953,
+      "sim_usec_per_tick": 108.462877624168,
+      "uncached_plans": 16,
+      "unforced_errors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "wall_share": 0.0714285714285714
+    },
+    {
+      "arrival_samples": 30,
+      "called_returns": 30,
+      "clean_winners": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "comfortable_ai_flights": 16,
+      "comfortable_ai_no_swing": 0,
+      "comfortable_flights": 23,
+      "comfortable_no_swing": 0,
+      "comfortable_no_swing_by_player": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "contradicted_calls": 0,
+      "emergency_saves": 0,
+      "fence_conversion": 0.5,
+      "fence_opportunities": 2,
+      "fence_returns": 1,
+      "fence_share": 0.0344827586206897,
+      "first_serve_returns": 1,
+      "first_serves": 1,
+      "forced_errors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "glass_conversion": 0.8,
+      "glass_opportunities": 5,
+      "glass_returns": 4,
+      "glass_share": 0.137931034482759,
+      "hit_band_shares": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "hits_by_player": [
+        8,
+        8,
+        7,
+        8
+      ],
+      "hits_mean": 31.0,
+      "hits_median": 31,
+      "hits_p90": 31,
+      "hits_p99": 31,
+      "last_hitter_winners": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "late_receiver_changes": 0,
+      "launch_speed_mps": 18.1674790536204,
+      "level": "Tour",
+      "match_wins": [
+        0,
+        0
+      ],
+      "matches": 0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 2.81343331033791,
+      "mean_partner_distance_m": 4.35070206678432,
+      "mean_point_seconds": 27.6583333333333,
+      "mode": "quick",
+      "movement_assist": 1.0,
+      "net_position_share": 0.46286231884058,
+      "no_swing_by_player": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "no_swing_causes_by_player_window": {},
+      "non_serve_returns": 29,
+      "point_endings": {
+        "clean_winner": 1
+      },
+      "point_wins": [
+        1,
+        0
+      ],
+      "points": 1,
+      "policy": "timed",
+      "receiver_changes": 0,
+      "returnable_flights": 30,
+      "returnable_no_swing": 0,
+      "same_lane_share": 0.0,
+      "seconds_between_hits": 0.863333333333333,
+      "seeds_used": 1,
+      "sim_ticks": 3404,
+      "sim_usec_per_tick": 113.891010575793,
+      "uncached_plans": 31,
+      "unforced_errors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "wall_share": 0.172413793103448
+    },
+    {
+      "arrival_samples": 9,
+      "called_returns": 9,
+      "clean_winners": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "comfortable_ai_flights": 5,
+      "comfortable_ai_no_swing": 0,
+      "comfortable_flights": 6,
+      "comfortable_no_swing": 0,
+      "comfortable_no_swing_by_player": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "contradicted_calls": 0,
+      "emergency_saves": 0,
+      "fence_conversion": 0.0,
+      "fence_opportunities": 0,
+      "fence_returns": 0,
+      "fence_share": 0.0,
+      "first_serve_returns": 1,
+      "first_serves": 1,
+      "forced_errors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "glass_conversion": 0.5,
+      "glass_opportunities": 2,
+      "glass_returns": 1,
+      "glass_share": 0.125,
+      "hit_band_shares": [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "hits_by_player": [
+        2,
+        3,
+        2,
+        3
+      ],
+      "hits_mean": 10.0,
+      "hits_median": 10,
+      "hits_p90": 10,
+      "hits_p99": 10,
+      "last_hitter_winners": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "late_receiver_changes": 0,
+      "launch_speed_mps": 16.9436954498291,
+      "level": "Elite",
+      "match_wins": [
+        0,
+        0
+      ],
+      "matches": 0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": -0.150328520744566,
+      "mean_partner_distance_m": 4.81849029088261,
+      "mean_point_seconds": 9.925,
+      "mode": "quick",
+      "movement_assist": 0.0,
+      "net_position_share": 0.318181818181818,
+      "no_swing_by_player": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "no_swing_causes_by_player_window": {},
+      "non_serve_returns": 8,
+      "point_endings": {
+        "clean_winner": 1
+      },
+      "point_wins": [
+        0,
+        1
+      ],
+      "points": 1,
+      "policy": "timed",
+      "receiver_changes": 2,
+      "returnable_flights": 9,
+      "returnable_no_swing": 0,
+      "same_lane_share": 0.0,
+      "seconds_between_hits": 0.937037037037037,
+      "seeds_used": 1,
+      "sim_ticks": 1276,
+      "sim_usec_per_tick": 89.0023510971787,
+      "uncached_plans": 10,
+      "unforced_errors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "wall_share": 0.125
+    },
+    {
+      "arrival_samples": 20,
+      "called_returns": 20,
+      "clean_winners": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "comfortable_ai_flights": 10,
+      "comfortable_ai_no_swing": 0,
+      "comfortable_flights": 13,
+      "comfortable_no_swing": 0,
+      "comfortable_no_swing_by_player": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "contradicted_calls": 0,
+      "emergency_saves": 0,
+      "fence_conversion": 0.0,
+      "fence_opportunities": 0,
+      "fence_returns": 0,
+      "fence_share": 0.0,
+      "first_serve_returns": 1,
+      "first_serves": 1,
+      "forced_errors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "glass_conversion": 0.75,
+      "glass_opportunities": 4,
+      "glass_returns": 3,
+      "glass_share": 0.157894736842105,
+      "hit_band_shares": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "hits_by_player": [
+        4,
+        7,
+        3,
+        7
+      ],
+      "hits_mean": 21.0,
+      "hits_median": 21,
+      "hits_p90": 21,
+      "hits_p99": 21,
+      "last_hitter_winners": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "late_receiver_changes": 0,
+      "launch_speed_mps": 19.3256005332583,
+      "level": "Elite",
+      "match_wins": [
+        0,
+        0
+      ],
+      "matches": 0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": -0.399166408548882,
+      "mean_partner_distance_m": 4.38557556514837,
+      "mean_point_seconds": 19.675,
+      "mode": "quick",
+      "movement_assist": 0.5,
+      "net_position_share": 0.51530612244898,
+      "no_swing_by_player": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "no_swing_causes_by_player_window": {},
+      "non_serve_returns": 19,
+      "point_endings": {
+        "clean_winner": 1
+      },
+      "point_wins": [
+        1,
+        0
+      ],
+      "points": 1,
+      "policy": "timed",
+      "receiver_changes": 1,
+      "returnable_flights": 20,
+      "returnable_no_swing": 0,
+      "same_lane_share": 0.0,
+      "seconds_between_hits": 0.892083333333333,
+      "seeds_used": 1,
+      "sim_ticks": 2446,
+      "sim_usec_per_tick": 106.216680294358,
+      "uncached_plans": 21,
+      "unforced_errors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "wall_share": 0.157894736842105
+    },
+    {
+      "arrival_samples": 30,
+      "called_returns": 30,
+      "clean_winners": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "comfortable_ai_flights": 15,
+      "comfortable_ai_no_swing": 0,
+      "comfortable_flights": 23,
+      "comfortable_no_swing": 0,
+      "comfortable_no_swing_by_player": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "contradicted_calls": 0,
+      "emergency_saves": 0,
+      "fence_conversion": 1.0,
+      "fence_opportunities": 1,
+      "fence_returns": 1,
+      "fence_share": 0.0344827586206897,
+      "first_serve_returns": 1,
+      "first_serves": 1,
+      "forced_errors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "glass_conversion": 0.8,
+      "glass_opportunities": 5,
+      "glass_returns": 4,
+      "glass_share": 0.137931034482759,
+      "hit_band_shares": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "hits_by_player": [
+        9,
+        7,
+        6,
+        9
+      ],
+      "hits_mean": 31.0,
+      "hits_median": 31,
+      "hits_p90": 31,
+      "hits_p99": 31,
+      "last_hitter_winners": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "late_receiver_changes": 0,
+      "launch_speed_mps": 18.4142501584945,
+      "level": "Elite",
+      "match_wins": [
+        0,
+        0
+      ],
+      "matches": 0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 2.42801423790135,
+      "mean_partner_distance_m": 4.3390544352708,
+      "mean_point_seconds": 27.05,
+      "mode": "quick",
+      "movement_assist": 1.0,
+      "net_position_share": 0.475925925925926,
+      "no_swing_by_player": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "no_swing_causes_by_player_window": {},
+      "non_serve_returns": 29,
+      "point_endings": {
+        "clean_winner": 1
+      },
+      "point_wins": [
+        1,
+        0
+      ],
+      "points": 1,
+      "policy": "timed",
+      "receiver_changes": 2,
+      "returnable_flights": 30,
+      "returnable_no_swing": 0,
+      "same_lane_share": 0.0,
+      "seconds_between_hits": 0.851666666666667,
+      "seeds_used": 1,
+      "sim_ticks": 3331,
+      "sim_usec_per_tick": 119.203542479736,
+      "uncached_plans": 31,
+      "unforced_errors": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "wall_share": 0.172413793103448
+    }
+  ],
+  "engine_version": "4.7.2.stable.official.ed1daf0bf",
+  "extended": true,
+  "gameplay_commit": "1a94a27bf7e8",
+  "matrix": [
+    {
+      "arrival_samples": 4107.0,
+      "called_returns": 4107.0,
+      "clean_winners": [
+        216.0,
+        190.0,
+        196.0,
+        182.0
+      ],
+      "comfortable_ai_flights": 3124.0,
+      "comfortable_ai_no_swing": 13.0,
+      "comfortable_flights": 3124.0,
+      "comfortable_no_swing": 13.0,
+      "comfortable_no_swing_by_player": [
+        3.0,
+        5.0,
+        1.0,
+        4.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.375,
+      "fence_opportunities": 208.0,
+      "fence_returns": 78.0,
+      "fence_share": 0.0238751147842057,
+      "first_serve_returns": 840.0,
+      "first_serves": 1028.0,
+      "forced_errors": [
+        25.0,
+        21.0,
+        26.0,
+        19.0
+      ],
+      "glass_conversion": 0.544701986754967,
+      "glass_opportunities": 1208.0,
+      "glass_returns": 658.0,
+      "glass_share": 0.201408019589838,
+      "hit_band_shares": [
+        0.182879377431907,
+        0.203307392996109,
+        0.398832684824903,
+        0.207198443579767,
+        0.00778210116731518
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        188.0,
+        209.0,
+        410.0,
+        213.0,
+        8.0
+      ],
+      "hits_by_player": [
+        1364.0,
+        1249.0,
+        1281.0,
+        1241.0
+      ],
+      "hits_mean": 4.99513618677043,
+      "hits_median": 5.0,
+      "hits_p90": 9.0,
+      "hits_p99": 15.0,
+      "last_hitter_winners": [
+        236.0,
+        220.0,
+        221.0,
+        216.0
+      ],
+      "late_receiver_changes": 2.0,
+      "launch_speed_mps": 18.0235124315004,
+      "level": "Club",
+      "match_wins": [
+        23.0,
+        15.0
+      ],
+      "matches": 38.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 3.91639798090953,
+      "mean_partner_distance_m": 4.32252963831585,
+      "mean_point_seconds": 5.82128728923476,
+      "mode": "quick",
+      "movement_assist": 1.0,
+      "net_position_share": 0.443140356162549,
+      "no_swing_by_player": [
+        20.0,
+        27.0,
+        24.0,
+        19.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 85.0,
+        "ownership": 5.0
+      },
+      "non_serve_returns": 3267.0,
+      "point_endings": {
+        "body_contact": 27.0,
+        "clean_winner": 784.0,
+        "forced_error": 91.0,
+        "returnable_miss": 90.0,
+        "unforced_error": 36.0
+      },
+      "point_wins": [
+        522.0,
+        506.0
+      ],
+      "points": 1028.0,
+      "policy": "bots",
+      "receiver_changes": 304.0,
+      "returnable_flights": 4197.0,
+      "returnable_no_swing": 90.0,
+      "same_lane_share": 0.0241598045122849,
+      "seconds_between_hits": 1.05765765765766,
+      "seeds_used": 38.0,
+      "sim_ticks": 1056894.0,
+      "sim_usec_per_tick": 70.7775964287809,
+      "uncached_plans": 5135.0,
+      "unforced_errors": [
+        6.0,
+        10.0,
+        8.0,
+        12.0
+      ],
+      "wall_share": 0.222528313437404
+    },
+    {
+      "arrival_samples": 7185.0,
+      "called_returns": 7185.0,
+      "clean_winners": [
+        339.0,
+        202.0,
+        133.0,
+        155.0
+      ],
+      "comfortable_ai_flights": 4260.0,
+      "comfortable_ai_no_swing": 4.0,
+      "comfortable_flights": 5567.0,
+      "comfortable_no_swing": 4.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        4.0,
+        0.0,
+        0.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.558823529411765,
+      "fence_opportunities": 306.0,
+      "fence_returns": 171.0,
+      "fence_share": 0.0270569620253165,
+      "first_serve_returns": 865.0,
+      "first_serves": 1001.0,
+      "forced_errors": [
+        1.0,
+        6.0,
+        15.0,
+        9.0
+      ],
+      "glass_conversion": 0.64252607184241,
+      "glass_opportunities": 1726.0,
+      "glass_returns": 1109.0,
+      "glass_share": 0.175474683544304,
+      "hit_band_shares": [
+        0.135864135864136,
+        0.138861138861139,
+        0.278721278721279,
+        0.325674325674326,
+        0.120879120879121
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        136.0,
+        139.0,
+        279.0,
+        326.0,
+        121.0
+      ],
+      "hits_by_player": [
+        2235.0,
+        1942.0,
+        2020.0,
+        1989.0
+      ],
+      "hits_mean": 8.17782217782218,
+      "hits_median": 7.0,
+      "hits_p90": 16.0,
+      "hits_p99": 30.0,
+      "last_hitter_winners": [
+        381.0,
+        212.0,
+        147.0,
+        171.0
+      ],
+      "late_receiver_changes": 3.0,
+      "launch_speed_mps": 18.1476076540491,
+      "level": "Club",
+      "match_wins": [
+        45.0,
+        1.0
+      ],
+      "matches": 46.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 4.210668451204,
+      "mean_partner_distance_m": 4.31907845088117,
+      "mean_point_seconds": 8.22677322677323,
+      "mode": "quick",
+      "movement_assist": 1.0,
+      "net_position_share": 0.481938920713686,
+      "no_swing_by_player": [
+        0.0,
+        6.0,
+        6.0,
+        10.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 20.0,
+        "ownership": 2.0
+      },
+      "non_serve_returns": 6320.0,
+      "point_endings": {
+        "body_contact": 78.0,
+        "clean_winner": 829.0,
+        "forced_error": 31.0,
+        "returnable_miss": 22.0,
+        "unforced_error": 41.0
+      },
+      "point_wins": [
+        650.0,
+        351.0
+      ],
+      "points": 1001.0,
+      "policy": "steady",
+      "receiver_changes": 278.0,
+      "returnable_flights": 7207.0,
+      "returnable_no_swing": 22.0,
+      "same_lane_share": 0.0158718575546393,
+      "seconds_between_hits": 0.926258408721874,
+      "seeds_used": 46.0,
+      "sim_ticks": 1320245.0,
+      "sim_usec_per_tick": 92.8096080651697,
+      "uncached_plans": 8186.0,
+      "unforced_errors": [
+        3.0,
+        9.0,
+        15.0,
+        14.0
+      ],
+      "wall_share": 0.201740506329114
+    },
+    {
+      "arrival_samples": 7890.0,
+      "called_returns": 7891.0,
+      "clean_winners": [
+        355.0,
+        202.0,
+        134.0,
+        151.0
+      ],
+      "comfortable_ai_flights": 4686.0,
+      "comfortable_ai_no_swing": 2.0,
+      "comfortable_flights": 6144.0,
+      "comfortable_no_swing": 2.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        2.0,
+        0.0,
+        0.0
+      ],
+      "contradicted_calls": 1.0,
+      "emergency_saves": 1.0,
+      "fence_conversion": 0.570149253731343,
+      "fence_opportunities": 335.0,
+      "fence_returns": 191.0,
+      "fence_share": 0.0271576851983506,
+      "first_serve_returns": 858.0,
+      "first_serves": 1006.0,
+      "forced_errors": [
+        0.0,
+        3.0,
+        18.0,
+        10.0
+      ],
+      "glass_conversion": 0.674062334918119,
+      "glass_opportunities": 1893.0,
+      "glass_returns": 1276.0,
+      "glass_share": 0.181430399545002,
+      "hit_band_shares": [
+        0.147117296222664,
+        0.116302186878728,
+        0.245526838966203,
+        0.3389662027833,
+        0.152087475149105
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        148.0,
+        117.0,
+        247.0,
+        341.0,
+        153.0
+      ],
+      "hits_by_player": [
+        2422.0,
+        2087.0,
+        2195.0,
+        2193.0
+      ],
+      "hits_mean": 8.84393638170974,
+      "hits_median": 7.0,
+      "hits_p90": 18.0,
+      "hits_p99": 31.0,
+      "last_hitter_winners": [
+        388.0,
+        212.0,
+        144.0,
+        178.0
+      ],
+      "late_receiver_changes": 5.0,
+      "launch_speed_mps": 18.087770397561,
+      "level": "Club",
+      "match_wins": [
+        44.0,
+        0.0
+      ],
+      "matches": 44.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 4.2411378138617,
+      "mean_partner_distance_m": 4.31470980181172,
+      "mean_point_seconds": 8.74534459907223,
+      "mode": "quick",
+      "movement_assist": 1.0,
+      "net_position_share": 0.484413943801427,
+      "no_swing_by_player": [
+        0.0,
+        11.0,
+        7.0,
+        4.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 16.0,
+        "ownership": 6.0
+      },
+      "non_serve_returns": 7033.0,
+      "point_endings": {
+        "body_contact": 69.0,
+        "clean_winner": 842.0,
+        "forced_error": 31.0,
+        "returnable_miss": 22.0,
+        "unforced_error": 42.0
+      },
+      "point_wins": [
+        657.0,
+        349.0
+      ],
+      "points": 1006.0,
+      "policy": "timed",
+      "receiver_changes": 331.0,
+      "returnable_flights": 7913.0,
+      "returnable_no_swing": 22.0,
+      "same_lane_share": 0.0160981938611766,
+      "seconds_between_hits": 0.911451864993875,
+      "seeds_used": 44.0,
+      "sim_ticks": 1389761.0,
+      "sim_usec_per_tick": 96.6368454719912,
+      "uncached_plans": 8897.0,
+      "unforced_errors": [
+        5.0,
+        8.0,
+        17.0,
+        12.0
+      ],
+      "wall_share": 0.207734963742357
+    },
+    {
+      "arrival_samples": 6261.0,
+      "called_returns": 6261.0,
+      "clean_winners": [
+        290.0,
+        213.0,
+        106.0,
+        123.0
+      ],
+      "comfortable_ai_flights": 3745.0,
+      "comfortable_ai_no_swing": 4.0,
+      "comfortable_flights": 4942.0,
+      "comfortable_no_swing": 102.0,
+      "comfortable_no_swing_by_player": [
+        98.0,
+        3.0,
+        1.0,
+        0.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.506849315068493,
+      "fence_opportunities": 292.0,
+      "fence_returns": 148.0,
+      "fence_share": 0.0272409350266888,
+      "first_serve_returns": 828.0,
+      "first_serves": 1003.0,
+      "forced_errors": [
+        2.0,
+        7.0,
+        14.0,
+        9.0
+      ],
+      "glass_conversion": 0.613029315960912,
+      "glass_opportunities": 1535.0,
+      "glass_returns": 941.0,
+      "glass_share": 0.173200809865636,
+      "hit_band_shares": [
+        0.174476570289133,
+        0.154536390827517,
+        0.281156530408774,
+        0.306081754735793,
+        0.0837487537387837
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        175.0,
+        155.0,
+        282.0,
+        307.0,
+        84.0
+      ],
+      "hits_by_player": [
+        1930.0,
+        1767.0,
+        1790.0,
+        1777.0
+      ],
+      "hits_mean": 7.24227318045862,
+      "hits_median": 6.0,
+      "hits_p90": 15.0,
+      "hits_p99": 29.0,
+      "last_hitter_winners": [
+        321.0,
+        226.0,
+        195.0,
+        197.0
+      ],
+      "late_receiver_changes": 4.0,
+      "launch_speed_mps": 17.9930899020465,
+      "level": "Club",
+      "match_wins": [
+        35.0,
+        5.0
+      ],
+      "matches": 40.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 4.17103846086155,
+      "mean_partner_distance_m": 4.31865231515077,
+      "mean_point_seconds": 7.5303506148222,
+      "mode": "quick",
+      "movement_assist": 1.0,
+      "net_position_share": 0.478413641305789,
+      "no_swing_by_player": [
+        130.0,
+        7.0,
+        5.0,
+        5.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "human_input": 130.0,
+        "misread": 14.0,
+        "ownership": 3.0
+      },
+      "non_serve_returns": 5433.0,
+      "point_endings": {
+        "body_contact": 72.0,
+        "clean_winner": 732.0,
+        "forced_error": 32.0,
+        "returnable_miss": 147.0,
+        "unforced_error": 20.0
+      },
+      "point_wins": [
+        588.0,
+        415.0
+      ],
+      "points": 1003.0,
+      "policy": "casual",
+      "receiver_changes": 299.0,
+      "returnable_flights": 6408.0,
+      "returnable_no_swing": 147.0,
+      "same_lane_share": 0.0162295473229203,
+      "seconds_between_hits": 0.947593568652505,
+      "seeds_used": 40.0,
+      "sim_ticks": 1240139.0,
+      "sim_usec_per_tick": 84.2430912986367,
+      "uncached_plans": 7264.0,
+      "unforced_errors": [
+        1.0,
+        6.0,
+        4.0,
+        9.0
+      ],
+      "wall_share": 0.199705503405117
+    },
+    {
+      "arrival_samples": 7982.0,
+      "called_returns": 7983.0,
+      "clean_winners": [
+        370.0,
+        267.0,
+        125.0,
+        100.0
+      ],
+      "comfortable_ai_flights": 4121.0,
+      "comfortable_ai_no_swing": 5.0,
+      "comfortable_flights": 5733.0,
+      "comfortable_no_swing": 5.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        1.0,
+        1.0,
+        3.0
+      ],
+      "contradicted_calls": 1.0,
+      "emergency_saves": 1.0,
+      "fence_conversion": 0.463667820069204,
+      "fence_opportunities": 289.0,
+      "fence_returns": 134.0,
+      "fence_share": 0.0188812174158095,
+      "first_serve_returns": 886.0,
+      "first_serves": 1024.0,
+      "forced_errors": [
+        7.0,
+        8.0,
+        14.0,
+        16.0
+      ],
+      "glass_conversion": 0.725252525252525,
+      "glass_opportunities": 2475.0,
+      "glass_returns": 1795.0,
+      "glass_share": 0.252923770607299,
+      "hit_band_shares": [
+        0.134765625,
+        0.1337890625,
+        0.263671875,
+        0.3134765625,
+        0.154296875
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        138.0,
+        137.0,
+        270.0,
+        321.0,
+        158.0
+      ],
+      "hits_by_player": [
+        2486.0,
+        2133.0,
+        2326.0,
+        2062.0
+      ],
+      "hits_mean": 8.7958984375,
+      "hits_median": 7.0,
+      "hits_p90": 19.0,
+      "hits_p99": 34.0,
+      "last_hitter_winners": [
+        390.0,
+        287.0,
+        134.0,
+        111.0
+      ],
+      "late_receiver_changes": 12.0,
+      "launch_speed_mps": 18.3553922810326,
+      "level": "Club",
+      "match_wins": [
+        53.0,
+        0.0
+      ],
+      "matches": 53.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 4.27294283369808,
+      "mean_partner_distance_m": 4.31733401690192,
+      "mean_point_seconds": 10.1428466796875,
+      "mode": "quick",
+      "movement_assist": 1.0,
+      "net_position_share": 0.476908656302108,
+      "no_swing_by_player": [
+        0.0,
+        4.0,
+        5.0,
+        14.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 17.0,
+        "ownership": 6.0
+      },
+      "non_serve_returns": 7097.0,
+      "point_endings": {
+        "body_contact": 57.0,
+        "clean_winner": 862.0,
+        "forced_error": 45.0,
+        "returnable_miss": 23.0,
+        "unforced_error": 37.0
+      },
+      "point_wins": [
+        737.0,
+        287.0
+      ],
+      "points": 1024.0,
+      "policy": "aggressive",
+      "receiver_changes": 378.0,
+      "returnable_flights": 8006.0,
+      "returnable_no_swing": 23.0,
+      "same_lane_share": 0.0183468111150736,
+      "seconds_between_hits": 1.08040001670216,
+      "seeds_used": 53.0,
+      "sim_ticks": 1585825.0,
+      "sim_usec_per_tick": 107.588581337789,
+      "uncached_plans": 9007.0,
+      "unforced_errors": [
+        7.0,
+        2.0,
+        12.0,
+        16.0
+      ],
+      "wall_share": 0.27011413273214
+    },
+    {
+      "arrival_samples": 6127.0,
+      "called_returns": 6127.0,
+      "clean_winners": [
+        199.0,
+        210.0,
+        196.0,
+        198.0
+      ],
+      "comfortable_ai_flights": 3353.0,
+      "comfortable_ai_no_swing": 14.0,
+      "comfortable_flights": 3353.0,
+      "comfortable_no_swing": 14.0,
+      "comfortable_no_swing_by_player": [
+        2.0,
+        2.0,
+        4.0,
+        7.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.508403361344538,
+      "fence_opportunities": 238.0,
+      "fence_returns": 121.0,
+      "fence_share": 0.0230651925276401,
+      "first_serve_returns": 881.0,
+      "first_serves": 1005.0,
+      "forced_errors": [
+        13.0,
+        11.0,
+        14.0,
+        9.0
+      ],
+      "glass_conversion": 0.616429894996912,
+      "glass_opportunities": 1619.0,
+      "glass_returns": 998.0,
+      "glass_share": 0.190240182996569,
+      "hit_band_shares": [
+        0.123383084577114,
+        0.0925373134328358,
+        0.361194029850746,
+        0.394029850746269,
+        0.0288557213930348
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        124.0,
+        93.0,
+        363.0,
+        396.0,
+        29.0
+      ],
+      "hits_by_player": [
+        1862.0,
+        1761.0,
+        1755.0,
+        1754.0
+      ],
+      "hits_mean": 7.09651741293532,
+      "hits_median": 7.0,
+      "hits_p90": 13.0,
+      "hits_p99": 18.0,
+      "last_hitter_winners": [
+        240.0,
+        252.0,
+        222.0,
+        224.0
+      ],
+      "late_receiver_changes": 12.0,
+      "launch_speed_mps": 17.924194419043,
+      "level": "Tour",
+      "match_wins": [
+        25.0,
+        12.0
+      ],
+      "matches": 37.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 2.22704843939976,
+      "mean_partner_distance_m": 4.32609609189673,
+      "mean_point_seconds": 7.47916252072968,
+      "mode": "quick",
+      "movement_assist": 1.0,
+      "net_position_share": 0.480775889622843,
+      "no_swing_by_player": [
+        23.0,
+        26.0,
+        26.0,
+        43.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 112.0,
+        "ownership": 6.0
+      },
+      "non_serve_returns": 5246.0,
+      "point_endings": {
+        "body_contact": 23.0,
+        "clean_winner": 803.0,
+        "forced_error": 47.0,
+        "returnable_miss": 117.0,
+        "unforced_error": 15.0
+      },
+      "point_wins": [
+        525.0,
+        480.0
+      ],
+      "points": 1005.0,
+      "policy": "bots",
+      "receiver_changes": 341.0,
+      "returnable_flights": 6244.0,
+      "returnable_no_swing": 117.0,
+      "same_lane_share": 0.0194438525463456,
+      "seconds_between_hits": 0.963911103857244,
+      "seeds_used": 37.0,
+      "sim_ticks": 1233181.0,
+      "sim_usec_per_tick": 101.598159556464,
+      "uncached_plans": 7132.0,
+      "unforced_errors": [
+        1.0,
+        8.0,
+        4.0,
+        2.0
+      ],
+      "wall_share": 0.211971025543271
+    },
+    {
+      "arrival_samples": 10679.0,
+      "called_returns": 10679.0,
+      "clean_winners": [
+        300.0,
+        188.0,
+        120.0,
+        191.0
+      ],
+      "comfortable_ai_flights": 4416.0,
+      "comfortable_ai_no_swing": 0.0,
+      "comfortable_flights": 6164.0,
+      "comfortable_no_swing": 0.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.644314868804665,
+      "fence_opportunities": 343.0,
+      "fence_returns": 221.0,
+      "fence_share": 0.0226736431722581,
+      "first_serve_returns": 932.0,
+      "first_serves": 1000.0,
+      "forced_errors": [
+        1.0,
+        15.0,
+        25.0,
+        19.0
+      ],
+      "glass_conversion": 0.706457094307562,
+      "glass_opportunities": 2354.0,
+      "glass_returns": 1663.0,
+      "glass_share": 0.170616599979481,
+      "hit_band_shares": [
+        0.068,
+        0.085,
+        0.242,
+        0.35,
+        0.255
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        68.0,
+        85.0,
+        242.0,
+        350.0,
+        255.0
+      ],
+      "hits_by_player": [
+        3127.0,
+        2786.0,
+        2794.0,
+        2972.0
+      ],
+      "hits_mean": 11.679,
+      "hits_median": 9.0,
+      "hits_p90": 24.0,
+      "hits_p99": 41.0,
+      "last_hitter_winners": [
+        362.0,
+        206.0,
+        135.0,
+        211.0
+      ],
+      "late_receiver_changes": 3.0,
+      "launch_speed_mps": 18.2461855781232,
+      "level": "Tour",
+      "match_wins": [
+        40.0,
+        1.0
+      ],
+      "matches": 41.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 2.87779285694393,
+      "mean_partner_distance_m": 4.31765459653345,
+      "mean_point_seconds": 10.6831583333333,
+      "mode": "quick",
+      "movement_assist": 1.0,
+      "net_position_share": 0.50886280573517,
+      "no_swing_by_player": [
+        0.0,
+        4.0,
+        6.0,
+        7.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 7.0,
+        "ownership": 10.0
+      },
+      "non_serve_returns": 9747.0,
+      "point_endings": {
+        "body_contact": 108.0,
+        "clean_winner": 799.0,
+        "forced_error": 60.0,
+        "returnable_miss": 17.0,
+        "unforced_error": 16.0
+      },
+      "point_wins": [
+        621.0,
+        379.0
+      ],
+      "points": 1000.0,
+      "policy": "steady",
+      "receiver_changes": 392.0,
+      "returnable_flights": 10696.0,
+      "returnable_no_swing": 17.0,
+      "same_lane_share": 0.0147830568831412,
+      "seconds_between_hits": 0.861894059993133,
+      "seeds_used": 41.0,
+      "sim_ticks": 1614272.0,
+      "sim_usec_per_tick": 120.260975845459,
+      "uncached_plans": 11679.0,
+      "unforced_errors": [
+        2.0,
+        5.0,
+        3.0,
+        6.0
+      ],
+      "wall_share": 0.19144352108341
+    },
+    {
+      "arrival_samples": 11812.0,
+      "called_returns": 11813.0,
+      "clean_winners": [
+        284.0,
+        170.0,
+        150.0,
+        206.0
+      ],
+      "comfortable_ai_flights": 4884.0,
+      "comfortable_ai_no_swing": 1.0,
+      "comfortable_flights": 6761.0,
+      "comfortable_no_swing": 1.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "contradicted_calls": 1.0,
+      "emergency_saves": 1.0,
+      "fence_conversion": 0.683333333333333,
+      "fence_opportunities": 360.0,
+      "fence_returns": 246.0,
+      "fence_share": 0.0226498480802873,
+      "first_serve_returns": 952.0,
+      "first_serves": 1017.0,
+      "forced_errors": [
+        3.0,
+        13.0,
+        22.0,
+        16.0
+      ],
+      "glass_conversion": 0.728654970760234,
+      "glass_opportunities": 2565.0,
+      "glass_returns": 1869.0,
+      "glass_share": 0.17208360187828,
+      "hit_band_shares": [
+        0.063913470993117,
+        0.104228121927237,
+        0.205506391347099,
+        0.342182890855457,
+        0.284169124877089
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        65.0,
+        106.0,
+        209.0,
+        348.0,
+        289.0
+      ],
+      "hits_by_player": [
+        3411.0,
+        3058.0,
+        3115.0,
+        3246.0
+      ],
+      "hits_mean": 12.6155358898722,
+      "hits_median": 10.0,
+      "hits_p90": 26.0,
+      "hits_p99": 48.0,
+      "last_hitter_winners": [
+        356.0,
+        183.0,
+        166.0,
+        227.0
+      ],
+      "late_receiver_changes": 7.0,
+      "launch_speed_mps": 18.1285813126449,
+      "level": "Tour",
+      "match_wins": [
+        33.0,
+        7.0
+      ],
+      "matches": 40.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 2.84140038090662,
+      "mean_partner_distance_m": 4.31597420744224,
+      "mean_point_seconds": 11.4366519174041,
+      "mode": "quick",
+      "movement_assist": 1.0,
+      "net_position_share": 0.511242942229567,
+      "no_swing_by_player": [
+        0.0,
+        5.0,
+        12.0,
+        5.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 10.0,
+        "ownership": 12.0
+      },
+      "non_serve_returns": 10861.0,
+      "point_endings": {
+        "body_contact": 112.0,
+        "clean_winner": 810.0,
+        "forced_error": 54.0,
+        "returnable_miss": 22.0,
+        "unforced_error": 19.0
+      },
+      "point_wins": [
+        590.0,
+        427.0
+      ],
+      "points": 1017.0,
+      "policy": "timed",
+      "receiver_changes": 431.0,
+      "returnable_flights": 11835.0,
+      "returnable_no_swing": 22.0,
+      "same_lane_share": 0.0131429456723817,
+      "seconds_between_hits": 0.859161516972827,
+      "seeds_used": 40.0,
+      "sim_ticks": 1733903.0,
+      "sim_usec_per_tick": 126.254852780115,
+      "uncached_plans": 12830.0,
+      "unforced_errors": [
+        3.0,
+        3.0,
+        8.0,
+        5.0
+      ],
+      "wall_share": 0.193260289107817
+    },
+    {
+      "arrival_samples": 9619.0,
+      "called_returns": 9619.0,
+      "clean_winners": [
+        222.0,
+        172.0,
+        117.0,
+        141.0
+      ],
+      "comfortable_ai_flights": 4055.0,
+      "comfortable_ai_no_swing": 0.0,
+      "comfortable_flights": 5606.0,
+      "comfortable_no_swing": 120.0,
+      "comfortable_no_swing_by_player": [
+        120.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.641025641025641,
+      "fence_opportunities": 312.0,
+      "fence_returns": 200.0,
+      "fence_share": 0.0229937916762474,
+      "first_serve_returns": 921.0,
+      "first_serves": 1000.0,
+      "forced_errors": [
+        2.0,
+        14.0,
+        20.0,
+        14.0
+      ],
+      "glass_conversion": 0.68220742150333,
+      "glass_opportunities": 2102.0,
+      "glass_returns": 1434.0,
+      "glass_share": 0.164865486318694,
+      "hit_band_shares": [
+        0.079,
+        0.112,
+        0.256,
+        0.343,
+        0.21
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        79.0,
+        112.0,
+        256.0,
+        343.0,
+        210.0
+      ],
+      "hits_by_player": [
+        2697.0,
+        2638.0,
+        2576.0,
+        2708.0
+      ],
+      "hits_mean": 10.619,
+      "hits_median": 8.0,
+      "hits_p90": 22.0,
+      "hits_p99": 42.0,
+      "last_hitter_winners": [
+        261.0,
+        190.0,
+        221.0,
+        249.0
+      ],
+      "late_receiver_changes": 8.0,
+      "launch_speed_mps": 17.9553213141061,
+      "level": "Tour",
+      "match_wins": [
+        20.0,
+        17.0
+      ],
+      "matches": 37.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 2.76898731016732,
+      "mean_partner_distance_m": 4.31758831895582,
+      "mean_point_seconds": 10.2298166666667,
+      "mode": "quick",
+      "movement_assist": 1.0,
+      "net_position_share": 0.502882253344686,
+      "no_swing_by_player": [
+        184.0,
+        8.0,
+        7.0,
+        3.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "human_input": 184.0,
+        "misread": 5.0,
+        "ownership": 13.0
+      },
+      "non_serve_returns": 8698.0,
+      "point_endings": {
+        "body_contact": 79.0,
+        "clean_winner": 652.0,
+        "forced_error": 50.0,
+        "returnable_miss": 200.0,
+        "unforced_error": 19.0
+      },
+      "point_wins": [
+        499.0,
+        501.0
+      ],
+      "points": 1000.0,
+      "policy": "casual",
+      "receiver_changes": 377.0,
+      "returnable_flights": 9819.0,
+      "returnable_no_swing": 200.0,
+      "same_lane_share": 0.0143916928467268,
+      "seconds_between_hits": 0.899857053747791,
+      "seeds_used": 37.0,
+      "sim_ticks": 1560590.0,
+      "sim_usec_per_tick": 119.195779160446,
+      "uncached_plans": 10619.0,
+      "unforced_errors": [
+        1.0,
+        6.0,
+        6.0,
+        6.0
+      ],
+      "wall_share": 0.187054495286273
+    },
+    {
+      "arrival_samples": 12110.0,
+      "called_returns": 12110.0,
+      "clean_winners": [
+        290.0,
+        251.0,
+        108.0,
+        103.0
+      ],
+      "comfortable_ai_flights": 4357.0,
+      "comfortable_ai_no_swing": 1.0,
+      "comfortable_flights": 6476.0,
+      "comfortable_no_swing": 1.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.606060606060606,
+      "fence_opportunities": 330.0,
+      "fence_returns": 200.0,
+      "fence_share": 0.0179179358537896,
+      "first_serve_returns": 948.0,
+      "first_serves": 1003.0,
+      "forced_errors": [
+        7.0,
+        23.0,
+        37.0,
+        31.0
+      ],
+      "glass_conversion": 0.796374622356495,
+      "glass_opportunities": 3310.0,
+      "glass_returns": 2636.0,
+      "glass_share": 0.236158394552947,
+      "hit_band_shares": [
+        0.0548354935194417,
+        0.0907278165503489,
+        0.203389830508475,
+        0.342971086739781,
+        0.308075772681954
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        55.0,
+        91.0,
+        204.0,
+        344.0,
+        309.0
+      ],
+      "hits_by_player": [
+        3424.0,
+        3257.0,
+        3223.0,
+        3209.0
+      ],
+      "hits_mean": 13.073778664008,
+      "hits_median": 11.0,
+      "hits_p90": 27.0,
+      "hits_p99": 49.0,
+      "last_hitter_winners": [
+        327.0,
+        277.0,
+        120.0,
+        115.0
+      ],
+      "late_receiver_changes": 24.0,
+      "launch_speed_mps": 18.4356566587829,
+      "level": "Tour",
+      "match_wins": [
+        52.0,
+        0.0
+      ],
+      "matches": 52.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 2.66160736967038,
+      "mean_partner_distance_m": 4.32559003380312,
+      "mean_point_seconds": 13.7130691259555,
+      "mode": "quick",
+      "movement_assist": 1.0,
+      "net_position_share": 0.501104005703726,
+      "no_swing_by_player": [
+        0.0,
+        3.0,
+        5.0,
+        9.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 13.0,
+        "ownership": 4.0
+      },
+      "non_serve_returns": 11162.0,
+      "point_endings": {
+        "body_contact": 93.0,
+        "clean_winner": 752.0,
+        "forced_error": 98.0,
+        "returnable_miss": 17.0,
+        "unforced_error": 43.0
+      },
+      "point_wins": [
+        702.0,
+        301.0
+      ],
+      "points": 1003.0,
+      "policy": "aggressive",
+      "receiver_changes": 417.0,
+      "returnable_flights": 12127.0,
+      "returnable_no_swing": 17.0,
+      "same_lane_share": 0.0165182533793124,
+      "seconds_between_hits": 1.00778626479494,
+      "seeds_used": 52.0,
+      "sim_ticks": 1983145.0,
+      "sim_usec_per_tick": 121.484216736547,
+      "uncached_plans": 13113.0,
+      "unforced_errors": [
+        7.0,
+        6.0,
+        9.0,
+        21.0
+      ],
+      "wall_share": 0.252374126500627
+    },
+    {
+      "arrival_samples": 8250.0,
+      "called_returns": 8250.0,
+      "clean_winners": [
+        232.0,
+        191.0,
+        199.0,
+        182.0
+      ],
+      "comfortable_ai_flights": 2576.0,
+      "comfortable_ai_no_swing": 3.0,
+      "comfortable_flights": 2576.0,
+      "comfortable_no_swing": 3.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        0.0,
+        2.0,
+        1.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.62,
+      "fence_opportunities": 350.0,
+      "fence_returns": 217.0,
+      "fence_share": 0.0297301000137005,
+      "first_serve_returns": 951.0,
+      "first_serves": 1014.0,
+      "forced_errors": [
+        16.0,
+        15.0,
+        21.0,
+        20.0
+      ],
+      "glass_conversion": 0.642931937172775,
+      "glass_opportunities": 1910.0,
+      "glass_returns": 1228.0,
+      "glass_share": 0.168242224962324,
+      "hit_band_shares": [
+        0.0621301775147929,
+        0.0808678500986193,
+        0.29585798816568,
+        0.437869822485207,
+        0.1232741617357
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        63.0,
+        82.0,
+        300.0,
+        444.0,
+        125.0
+      ],
+      "hits_by_player": [
+        2410.0,
+        2271.0,
+        2269.0,
+        2314.0
+      ],
+      "hits_mean": 9.13609467455621,
+      "hits_median": 8.0,
+      "hits_p90": 17.0,
+      "hits_p99": 25.0,
+      "last_hitter_winners": [
+        266.0,
+        227.0,
+        217.0,
+        217.0
+      ],
+      "late_receiver_changes": 13.0,
+      "launch_speed_mps": 18.2739657101854,
+      "level": "Elite",
+      "match_wins": [
+        26.0,
+        11.0
+      ],
+      "matches": 37.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 0.127422990395018,
+      "mean_partner_distance_m": 4.31792019865825,
+      "mean_point_seconds": 8.81308349769888,
+      "mode": "quick",
+      "movement_assist": 1.0,
+      "net_position_share": 0.488808310466484,
+      "no_swing_by_player": [
+        7.0,
+        3.0,
+        10.0,
+        19.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 30.0,
+        "ownership": 9.0
+      },
+      "non_serve_returns": 7299.0,
+      "point_endings": {
+        "body_contact": 90.0,
+        "clean_winner": 804.0,
+        "forced_error": 72.0,
+        "returnable_miss": 39.0,
+        "unforced_error": 9.0
+      },
+      "point_wins": [
+        542.0,
+        472.0
+      ],
+      "points": 1014.0,
+      "policy": "bots",
+      "receiver_changes": 397.0,
+      "returnable_flights": 8289.0,
+      "returnable_no_swing": 39.0,
+      "same_lane_share": 0.016374530996248,
+      "seconds_between_hits": 0.894464646464646,
+      "seeds_used": 37.0,
+      "sim_ticks": 1406522.0,
+      "sim_usec_per_tick": 111.411325240558,
+      "uncached_plans": 9264.0,
+      "unforced_errors": [
+        3.0,
+        1.0,
+        3.0,
+        2.0
+      ],
+      "wall_share": 0.197424304699274
+    },
+    {
+      "arrival_samples": 14505.0,
+      "called_returns": 14505.0,
+      "clean_winners": [
+        146.0,
+        185.0,
+        140.0,
+        193.0
+      ],
+      "comfortable_ai_flights": 3201.0,
+      "comfortable_ai_no_swing": 0.0,
+      "comfortable_flights": 5183.0,
+      "comfortable_no_swing": 0.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.817248459958932,
+      "fence_opportunities": 487.0,
+      "fence_returns": 398.0,
+      "fence_share": 0.0294531192185303,
+      "first_serve_returns": 992.0,
+      "first_serves": 1016.0,
+      "forced_errors": [
+        10.0,
+        30.0,
+        50.0,
+        55.0
+      ],
+      "glass_conversion": 0.763817243920413,
+      "glass_opportunities": 2714.0,
+      "glass_returns": 2073.0,
+      "glass_share": 0.153407829497521,
+      "hit_band_shares": [
+        0.0236220472440945,
+        0.0728346456692913,
+        0.200787401574803,
+        0.321850393700787,
+        0.380905511811024
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        24.0,
+        74.0,
+        204.0,
+        327.0,
+        387.0
+      ],
+      "hits_by_player": [
+        4083.0,
+        3698.0,
+        3788.0,
+        3952.0
+      ],
+      "hits_mean": 15.2765748031496,
+      "hits_median": 12.0,
+      "hits_p90": 31.0,
+      "hits_p99": 54.0,
+      "last_hitter_winners": [
+        229.0,
+        221.0,
+        166.0,
+        230.0
+      ],
+      "late_receiver_changes": 9.0,
+      "launch_speed_mps": 18.4565198272323,
+      "level": "Elite",
+      "match_wins": [
+        32.0,
+        5.0
+      ],
+      "matches": 37.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 0.599792879047011,
+      "mean_partner_distance_m": 4.31243544945226,
+      "mean_point_seconds": 13.0830708661417,
+      "mode": "quick",
+      "movement_assist": 1.0,
+      "net_position_share": 0.510015889870396,
+      "no_swing_by_player": [
+        0.0,
+        12.0,
+        7.0,
+        4.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 6.0,
+        "ownership": 17.0
+      },
+      "non_serve_returns": 13513.0,
+      "point_endings": {
+        "body_contact": 167.0,
+        "clean_winner": 664.0,
+        "forced_error": 145.0,
+        "returnable_miss": 23.0,
+        "unforced_error": 17.0
+      },
+      "point_wins": [
+        565.0,
+        451.0
+      ],
+      "points": 1016.0,
+      "policy": "steady",
+      "receiver_changes": 464.0,
+      "returnable_flights": 14528.0,
+      "returnable_no_swing": 23.0,
+      "same_lane_share": 0.0118797490756011,
+      "seconds_between_hits": 0.82325807192922,
+      "seeds_used": 37.0,
+      "sim_ticks": 1933040.0,
+      "sim_usec_per_tick": 130.00660669205,
+      "uncached_plans": 15521.0,
+      "unforced_errors": [
+        6.0,
+        1.0,
+        5.0,
+        5.0
+      ],
+      "wall_share": 0.182194923407089
+    },
+    {
+      "arrival_samples": 14470.0,
+      "called_returns": 14470.0,
+      "clean_winners": [
+        159.0,
+        172.0,
+        140.0,
+        173.0
+      ],
+      "comfortable_ai_flights": 3132.0,
+      "comfortable_ai_no_swing": 1.0,
+      "comfortable_flights": 5119.0,
+      "comfortable_no_swing": 1.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.778210116731518,
+      "fence_opportunities": 514.0,
+      "fence_returns": 400.0,
+      "fence_share": 0.0296493958935587,
+      "first_serve_returns": 979.0,
+      "first_serves": 1002.0,
+      "forced_errors": [
+        8.0,
+        25.0,
+        49.0,
+        50.0
+      ],
+      "glass_conversion": 0.773462783171521,
+      "glass_opportunities": 2781.0,
+      "glass_returns": 2151.0,
+      "glass_share": 0.159439626417612,
+      "hit_band_shares": [
+        0.0229540918163673,
+        0.0778443113772455,
+        0.211576846307385,
+        0.311377245508982,
+        0.37624750499002
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        23.0,
+        78.0,
+        212.0,
+        312.0,
+        377.0
+      ],
+      "hits_by_player": [
+        4113.0,
+        3651.0,
+        3739.0,
+        3969.0
+      ],
+      "hits_mean": 15.4411177644711,
+      "hits_median": 12.0,
+      "hits_p90": 32.0,
+      "hits_p99": 59.0,
+      "last_hitter_winners": [
+        245.0,
+        200.0,
+        181.0,
+        213.0
+      ],
+      "late_receiver_changes": 11.0,
+      "launch_speed_mps": 18.506239612661,
+      "level": "Elite",
+      "match_wins": [
+        31.0,
+        8.0
+      ],
+      "matches": 39.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 0.610178766567164,
+      "mean_partner_distance_m": 4.31063931927414,
+      "mean_point_seconds": 13.2671324018629,
+      "mode": "quick",
+      "movement_assist": 1.0,
+      "net_position_share": 0.503816707694392,
+      "no_swing_by_player": [
+        0.0,
+        12.0,
+        4.0,
+        6.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 9.0,
+        "ownership": 13.0
+      },
+      "non_serve_returns": 13491.0,
+      "point_endings": {
+        "body_contact": 186.0,
+        "clean_winner": 644.0,
+        "forced_error": 132.0,
+        "returnable_miss": 22.0,
+        "unforced_error": 18.0
+      },
+      "point_wins": [
+        559.0,
+        443.0
+      ],
+      "points": 1002.0,
+      "policy": "timed",
+      "receiver_changes": 432.0,
+      "returnable_flights": 14492.0,
+      "returnable_no_swing": 22.0,
+      "same_lane_share": 0.0121012970783742,
+      "seconds_between_hits": 0.828222183828611,
+      "seeds_used": 39.0,
+      "sim_ticks": 1928534.0,
+      "sim_usec_per_tick": 133.089911819029,
+      "uncached_plans": 15472.0,
+      "unforced_errors": [
+        3.0,
+        2.0,
+        9.0,
+        4.0
+      ],
+      "wall_share": 0.187977169965162
+    },
+    {
+      "arrival_samples": 11160.0,
+      "called_returns": 11161.0,
+      "clean_winners": [
+        99.0,
+        163.0,
+        98.0,
+        139.0
+      ],
+      "comfortable_ai_flights": 2627.0,
+      "comfortable_ai_no_swing": 0.0,
+      "comfortable_flights": 4169.0,
+      "comfortable_no_swing": 146.0,
+      "comfortable_no_swing_by_player": [
+        146.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "contradicted_calls": 1.0,
+      "emergency_saves": 1.0,
+      "fence_conversion": 0.70855614973262,
+      "fence_opportunities": 374.0,
+      "fence_returns": 265.0,
+      "fence_share": 0.0260058881256133,
+      "first_serve_returns": 971.0,
+      "first_serves": 1010.0,
+      "forced_errors": [
+        12.0,
+        25.0,
+        28.0,
+        44.0
+      ],
+      "glass_conversion": 0.723063608827347,
+      "glass_opportunities": 2311.0,
+      "glass_returns": 1671.0,
+      "glass_share": 0.163984298331698,
+      "hit_band_shares": [
+        0.0386138613861386,
+        0.106930693069307,
+        0.252475247524752,
+        0.322772277227723,
+        0.279207920792079
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        39.0,
+        108.0,
+        255.0,
+        326.0,
+        282.0
+      ],
+      "hits_by_player": [
+        3061.0,
+        3029.0,
+        2940.0,
+        3141.0
+      ],
+      "hits_mean": 12.050495049505,
+      "hits_median": 9.0,
+      "hits_p90": 25.0,
+      "hits_p99": 44.0,
+      "last_hitter_winners": [
+        156.0,
+        195.0,
+        243.0,
+        290.0
+      ],
+      "late_receiver_changes": 9.0,
+      "launch_speed_mps": 18.4273717083522,
+      "level": "Elite",
+      "match_wins": [
+        10.0,
+        29.0
+      ],
+      "matches": 39.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 0.728181238014634,
+      "mean_partner_distance_m": 4.31130313754974,
+      "mean_point_seconds": 11.1110891089109,
+      "mode": "quick",
+      "movement_assist": 1.0,
+      "net_position_share": 0.492594311003248,
+      "no_swing_by_player": [
+        247.0,
+        8.0,
+        4.0,
+        1.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "human_input": 247.0,
+        "misread": 2.0,
+        "ownership": 11.0
+      },
+      "non_serve_returns": 10190.0,
+      "point_endings": {
+        "body_contact": 133.0,
+        "clean_winner": 499.0,
+        "forced_error": 109.0,
+        "returnable_miss": 257.0,
+        "unforced_error": 12.0
+      },
+      "point_wins": [
+        432.0,
+        578.0
+      ],
+      "points": 1010.0,
+      "policy": "casual",
+      "receiver_changes": 444.0,
+      "returnable_flights": 11420.0,
+      "returnable_no_swing": 259.0,
+      "same_lane_share": 0.0130714872051108,
+      "seconds_between_hits": 0.875275512946868,
+      "seeds_used": 39.0,
+      "sim_ticks": 1682954.0,
+      "sim_usec_per_tick": 127.034609383263,
+      "uncached_plans": 12171.0,
+      "unforced_errors": [
+        4.0,
+        0.0,
+        3.0,
+        5.0
+      ],
+      "wall_share": 0.18900883218842
+    },
+    {
+      "arrival_samples": 15197.0,
+      "called_returns": 15197.0,
+      "clean_winners": [
+        153.0,
+        245.0,
+        91.0,
+        90.0
+      ],
+      "comfortable_ai_flights": 3002.0,
+      "comfortable_ai_no_swing": 1.0,
+      "comfortable_flights": 5422.0,
+      "comfortable_no_swing": 1.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.739018087855297,
+      "fence_opportunities": 387.0,
+      "fence_returns": 286.0,
+      "fence_share": 0.0201238390092879,
+      "first_serve_returns": 985.0,
+      "first_serves": 1012.0,
+      "forced_errors": [
+        9.0,
+        13.0,
+        100.0,
+        106.0
+      ],
+      "glass_conversion": 0.844367325146823,
+      "glass_opportunities": 3746.0,
+      "glass_returns": 3163.0,
+      "glass_share": 0.222558401350971,
+      "hit_band_shares": [
+        0.0266798418972332,
+        0.101778656126482,
+        0.180830039525692,
+        0.308300395256917,
+        0.382411067193676
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        27.0,
+        103.0,
+        183.0,
+        312.0,
+        387.0
+      ],
+      "hits_by_player": [
+        4240.0,
+        3911.0,
+        3950.0,
+        4108.0
+      ],
+      "hits_mean": 16.0167984189723,
+      "hits_median": 12.0,
+      "hits_p90": 34.0,
+      "hits_p99": 67.0,
+      "last_hitter_winners": [
+        198.0,
+        318.0,
+        108.0,
+        112.0
+      ],
+      "late_receiver_changes": 18.0,
+      "launch_speed_mps": 18.8800203698268,
+      "level": "Elite",
+      "match_wins": [
+        57.0,
+        0.0
+      ],
+      "matches": 57.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 0.79858204960837,
+      "mean_partner_distance_m": 4.32036994279122,
+      "mean_point_seconds": 15.8552536231884,
+      "mode": "quick",
+      "movement_assist": 1.0,
+      "net_position_share": 0.494186953077734,
+      "no_swing_by_player": [
+        0.0,
+        6.0,
+        4.0,
+        14.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 11.0,
+        "ownership": 13.0
+      },
+      "non_serve_returns": 14212.0,
+      "point_endings": {
+        "body_contact": 143.0,
+        "clean_winner": 579.0,
+        "forced_error": 228.0,
+        "returnable_miss": 24.0,
+        "unforced_error": 38.0
+      },
+      "point_wins": [
+        753.0,
+        259.0
+      ],
+      "points": 1012.0,
+      "policy": "aggressive",
+      "receiver_changes": 464.0,
+      "returnable_flights": 15221.0,
+      "returnable_no_swing": 24.0,
+      "same_lane_share": 0.0156615459461482,
+      "seconds_between_hits": 0.963448377969336,
+      "seeds_used": 57.0,
+      "sim_ticks": 2261115.0,
+      "sim_usec_per_tick": 132.732678346745,
+      "uncached_plans": 16209.0,
+      "unforced_errors": [
+        9.0,
+        2.0,
+        12.0,
+        15.0
+      ],
+      "wall_share": 0.241415705037996
+    },
+    {
+      "arrival_samples": 4119.0,
+      "called_returns": 4119.0,
+      "clean_winners": [
+        223.0,
+        203.0,
+        214.0,
+        148.0
+      ],
+      "comfortable_ai_flights": 3178.0,
+      "comfortable_ai_no_swing": 12.0,
+      "comfortable_flights": 3178.0,
+      "comfortable_no_swing": 12.0,
+      "comfortable_no_swing_by_player": [
+        3.0,
+        3.0,
+        2.0,
+        4.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.39,
+      "fence_opportunities": 200.0,
+      "fence_returns": 78.0,
+      "fence_share": 0.0237370663420572,
+      "first_serve_returns": 833.0,
+      "first_serves": 1016.0,
+      "forced_errors": [
+        25.0,
+        17.0,
+        25.0,
+        19.0
+      ],
+      "glass_conversion": 0.558354324097397,
+      "glass_opportunities": 1191.0,
+      "glass_returns": 665.0,
+      "glass_share": 0.202373706634206,
+      "hit_band_shares": [
+        0.18011811023622,
+        0.188976377952756,
+        0.417322834645669,
+        0.207677165354331,
+        0.00590551181102362
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        183.0,
+        192.0,
+        424.0,
+        211.0,
+        6.0
+      ],
+      "hits_by_player": [
+        1426.0,
+        1216.0,
+        1477.0,
+        1016.0
+      ],
+      "hits_mean": 5.05413385826772,
+      "hits_median": 5.0,
+      "hits_p90": 9.0,
+      "hits_p99": 15.0,
+      "last_hitter_winners": [
+        240.0,
+        231.0,
+        234.0,
+        178.0
+      ],
+      "late_receiver_changes": 4.0,
+      "launch_speed_mps": 17.9480918232399,
+      "level": "Club",
+      "match_wins": [
+        45.0,
+        26.0
+      ],
+      "matches": 71.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 3.98793582759203,
+      "mean_partner_distance_m": 4.33009251721059,
+      "mean_point_seconds": 5.86196686351706,
+      "mode": "story",
+      "movement_assist": 1.0,
+      "net_position_share": 0.451289530758755,
+      "no_swing_by_player": [
+        16.0,
+        22.0,
+        23.0,
+        17.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 72.0,
+        "ownership": 6.0
+      },
+      "non_serve_returns": 3286.0,
+      "point_endings": {
+        "body_contact": 22.0,
+        "clean_winner": 788.0,
+        "forced_error": 86.0,
+        "returnable_miss": 78.0,
+        "unforced_error": 42.0
+      },
+      "point_wins": [
+        536.0,
+        480.0
+      ],
+      "points": 1016.0,
+      "policy": "bots",
+      "receiver_changes": 291.0,
+      "returnable_flights": 4197.0,
+      "returnable_no_swing": 78.0,
+      "same_lane_share": 0.0239244102960709,
+      "seconds_between_hits": 1.04812859108198,
+      "seeds_used": 71.0,
+      "sim_ticks": 1050921.0,
+      "sim_usec_per_tick": 87.4250100626022,
+      "uncached_plans": 5135.0,
+      "unforced_errors": [
+        11.0,
+        10.0,
+        9.0,
+        12.0
+      ],
+      "wall_share": 0.224284844796105
+    },
+    {
+      "arrival_samples": 6959.0,
+      "called_returns": 6960.0,
+      "clean_winners": [
+        380.0,
+        183.0,
+        144.0,
+        144.0
+      ],
+      "comfortable_ai_flights": 4122.0,
+      "comfortable_ai_no_swing": 4.0,
+      "comfortable_flights": 5390.0,
+      "comfortable_no_swing": 4.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        3.0,
+        0.0,
+        1.0
+      ],
+      "contradicted_calls": 1.0,
+      "emergency_saves": 1.0,
+      "fence_conversion": 0.561349693251534,
+      "fence_opportunities": 326.0,
+      "fence_returns": 183.0,
+      "fence_share": 0.030004918839154,
+      "first_serve_returns": 861.0,
+      "first_serves": 1001.0,
+      "forced_errors": [
+        1.0,
+        5.0,
+        13.0,
+        7.0
+      ],
+      "glass_conversion": 0.629847238542891,
+      "glass_opportunities": 1702.0,
+      "glass_returns": 1072.0,
+      "glass_share": 0.175766519101492,
+      "hit_band_shares": [
+        0.13986013986014,
+        0.148851148851149,
+        0.286713286713287,
+        0.311688311688312,
+        0.112887112887113
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        140.0,
+        149.0,
+        287.0,
+        312.0,
+        113.0
+      ],
+      "hits_by_player": [
+        2271.0,
+        1815.0,
+        2123.0,
+        1752.0
+      ],
+      "hits_mean": 7.95304695304695,
+      "hits_median": 6.0,
+      "hits_p90": 16.0,
+      "hits_p99": 30.0,
+      "last_hitter_winners": [
+        417.0,
+        193.0,
+        159.0,
+        155.0
+      ],
+      "late_receiver_changes": 7.0,
+      "launch_speed_mps": 18.202881981299,
+      "level": "Club",
+      "match_wins": [
+        75.0,
+        1.0
+      ],
+      "matches": 76.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 4.24298425809437,
+      "mean_partner_distance_m": 4.32231160917542,
+      "mean_point_seconds": 8.03294205794206,
+      "mode": "story",
+      "movement_assist": 1.0,
+      "net_position_share": 0.486269246100952,
+      "no_swing_by_player": [
+        0.0,
+        4.0,
+        3.0,
+        10.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 15.0,
+        "ownership": 2.0
+      },
+      "non_serve_returns": 6099.0,
+      "point_endings": {
+        "body_contact": 69.0,
+        "clean_winner": 851.0,
+        "forced_error": 26.0,
+        "returnable_miss": 17.0,
+        "unforced_error": 38.0
+      },
+      "point_wins": [
+        658.0,
+        343.0
+      ],
+      "points": 1001.0,
+      "policy": "steady",
+      "receiver_changes": 290.0,
+      "returnable_flights": 6977.0,
+      "returnable_no_swing": 17.0,
+      "same_lane_share": 0.0148861428073148,
+      "seconds_between_hits": 0.92582974137931,
+      "seeds_used": 76.0,
+      "sim_ticks": 1297777.0,
+      "sim_usec_per_tick": 108.394938421624,
+      "uncached_plans": 7961.0,
+      "unforced_errors": [
+        4.0,
+        9.0,
+        16.0,
+        9.0
+      ],
+      "wall_share": 0.204787670109854
+    },
+    {
+      "arrival_samples": 7597.0,
+      "called_returns": 7598.0,
+      "clean_winners": [
+        372.0,
+        219.0,
+        129.0,
+        138.0
+      ],
+      "comfortable_ai_flights": 4481.0,
+      "comfortable_ai_no_swing": 1.0,
+      "comfortable_flights": 5876.0,
+      "comfortable_no_swing": 1.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      "contradicted_calls": 1.0,
+      "emergency_saves": 1.0,
+      "fence_conversion": 0.598214285714286,
+      "fence_opportunities": 336.0,
+      "fence_returns": 201.0,
+      "fence_share": 0.0298175344904317,
+      "first_serve_returns": 857.0,
+      "first_serves": 1006.0,
+      "forced_errors": [
+        2.0,
+        5.0,
+        15.0,
+        5.0
+      ],
+      "glass_conversion": 0.649698960043788,
+      "glass_opportunities": 1827.0,
+      "glass_returns": 1187.0,
+      "glass_share": 0.176086634030559,
+      "hit_band_shares": [
+        0.148111332007952,
+        0.128230616302187,
+        0.260437375745527,
+        0.323061630218688,
+        0.140159045725646
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        149.0,
+        129.0,
+        262.0,
+        325.0,
+        141.0
+      ],
+      "hits_by_player": [
+        2463.0,
+        1941.0,
+        2300.0,
+        1900.0
+      ],
+      "hits_mean": 8.55268389662028,
+      "hits_median": 7.0,
+      "hits_p90": 17.0,
+      "hits_p99": 30.0,
+      "last_hitter_winners": [
+        411.0,
+        228.0,
+        140.0,
+        156.0
+      ],
+      "late_receiver_changes": 2.0,
+      "launch_speed_mps": 18.1206093509493,
+      "level": "Club",
+      "match_wins": [
+        75.0,
+        1.0
+      ],
+      "matches": 76.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 4.20537305154609,
+      "mean_partner_distance_m": 4.31916065077498,
+      "mean_point_seconds": 8.47378230616302,
+      "mode": "story",
+      "movement_assist": 1.0,
+      "net_position_share": 0.48961869633145,
+      "no_swing_by_player": [
+        0.0,
+        4.0,
+        8.0,
+        4.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 11.0,
+        "ownership": 5.0
+      },
+      "non_serve_returns": 6741.0,
+      "point_endings": {
+        "body_contact": 70.0,
+        "clean_winner": 858.0,
+        "forced_error": 27.0,
+        "returnable_miss": 16.0,
+        "unforced_error": 35.0
+      },
+      "point_wins": [
+        684.0,
+        322.0
+      ],
+      "points": 1006.0,
+      "policy": "timed",
+      "receiver_changes": 297.0,
+      "returnable_flights": 7614.0,
+      "returnable_no_swing": 16.0,
+      "same_lane_share": 0.0156116012169766,
+      "seconds_between_hits": 0.909318241642537,
+      "seeds_used": 76.0,
+      "sim_ticks": 1357711.0,
+      "sim_usec_per_tick": 108.689476626469,
+      "uncached_plans": 8604.0,
+      "unforced_errors": [
+        4.0,
+        7.0,
+        14.0,
+        10.0
+      ],
+      "wall_share": 0.205162438807299
+    },
+    {
+      "arrival_samples": 6520.0,
+      "called_returns": 6521.0,
+      "clean_winners": [
+        301.0,
+        219.0,
+        114.0,
+        94.0
+      ],
+      "comfortable_ai_flights": 3892.0,
+      "comfortable_ai_no_swing": 1.0,
+      "comfortable_flights": 5131.0,
+      "comfortable_no_swing": 108.0,
+      "comfortable_no_swing_by_player": [
+        107.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      "contradicted_calls": 1.0,
+      "emergency_saves": 1.0,
+      "fence_conversion": 0.550522648083624,
+      "fence_opportunities": 287.0,
+      "fence_returns": 158.0,
+      "fence_share": 0.0278316011978157,
+      "first_serve_returns": 844.0,
+      "first_serves": 1007.0,
+      "forced_errors": [
+        1.0,
+        5.0,
+        14.0,
+        6.0
+      ],
+      "glass_conversion": 0.606922126081582,
+      "glass_opportunities": 1618.0,
+      "glass_returns": 982.0,
+      "glass_share": 0.172978685925665,
+      "hit_band_shares": [
+        0.161866931479643,
+        0.153922542204568,
+        0.291956305858987,
+        0.290963257199603,
+        0.1012909632572
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        163.0,
+        155.0,
+        294.0,
+        293.0,
+        102.0
+      ],
+      "hits_by_player": [
+        2020.0,
+        1845.0,
+        1998.0,
+        1665.0
+      ],
+      "hits_mean": 7.47567030784508,
+      "hits_median": 6.0,
+      "hits_p90": 16.0,
+      "hits_p99": 31.0,
+      "last_hitter_winners": [
+        332.0,
+        231.0,
+        210.0,
+        165.0
+      ],
+      "late_receiver_changes": 2.0,
+      "launch_speed_mps": 17.9890313688171,
+      "level": "Club",
+      "match_wins": [
+        60.0,
+        9.0
+      ],
+      "matches": 69.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 4.14638097676432,
+      "mean_partner_distance_m": 4.32262926443364,
+      "mean_point_seconds": 7.76439920556107,
+      "mode": "story",
+      "movement_assist": 1.0,
+      "net_position_share": 0.482524539326995,
+      "no_swing_by_player": [
+        142.0,
+        3.0,
+        9.0,
+        4.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "human_input": 142.0,
+        "misread": 12.0,
+        "ownership": 4.0
+      },
+      "non_serve_returns": 5677.0,
+      "point_endings": {
+        "body_contact": 74.0,
+        "clean_winner": 728.0,
+        "forced_error": 26.0,
+        "returnable_miss": 158.0,
+        "unforced_error": 21.0
+      },
+      "point_wins": [
+        603.0,
+        404.0
+      ],
+      "points": 1007.0,
+      "policy": "casual",
+      "receiver_changes": 305.0,
+      "returnable_flights": 6679.0,
+      "returnable_no_swing": 158.0,
+      "same_lane_share": 0.01596017324893,
+      "seconds_between_hits": 0.946917650667076,
+      "seeds_used": 69.0,
+      "sim_ticks": 1273483.0,
+      "sim_usec_per_tick": 107.286281795674,
+      "uncached_plans": 7528.0,
+      "unforced_errors": [
+        1.0,
+        3.0,
+        7.0,
+        10.0
+      ],
+      "wall_share": 0.199224942751453
+    },
+    {
+      "arrival_samples": 7640.0,
+      "called_returns": 7641.0,
+      "clean_winners": [
+        378.0,
+        237.0,
+        135.0,
+        90.0
+      ],
+      "comfortable_ai_flights": 3950.0,
+      "comfortable_ai_no_swing": 4.0,
+      "comfortable_flights": 5489.0,
+      "comfortable_no_swing": 4.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        1.0,
+        1.0,
+        2.0
+      ],
+      "contradicted_calls": 1.0,
+      "emergency_saves": 1.0,
+      "fence_conversion": 0.48014440433213,
+      "fence_opportunities": 277.0,
+      "fence_returns": 133.0,
+      "fence_share": 0.0196396928529238,
+      "first_serve_returns": 869.0,
+      "first_serves": 1007.0,
+      "forced_errors": [
+        6.0,
+        4.0,
+        17.0,
+        12.0
+      ],
+      "glass_conversion": 0.715986394557823,
+      "glass_opportunities": 2352.0,
+      "glass_returns": 1684.0,
+      "glass_share": 0.248670998227998,
+      "hit_band_shares": [
+        0.137040714995035,
+        0.145978152929494,
+        0.259185700099305,
+        0.318768619662363,
+        0.139026812313803
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        138.0,
+        147.0,
+        261.0,
+        321.0,
+        140.0
+      ],
+      "hits_by_player": [
+        2539.0,
+        1896.0,
+        2350.0,
+        1863.0
+      ],
+      "hits_mean": 8.58788480635551,
+      "hits_median": 7.0,
+      "hits_p90": 18.0,
+      "hits_p99": 34.0,
+      "last_hitter_winners": [
+        397.0,
+        260.0,
+        153.0,
+        105.0
+      ],
+      "late_receiver_changes": 10.0,
+      "launch_speed_mps": 18.3246011715262,
+      "level": "Club",
+      "match_wins": [
+        80.0,
+        1.0
+      ],
+      "matches": 81.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 4.26278382835716,
+      "mean_partner_distance_m": 4.32507126389321,
+      "mean_point_seconds": 9.82360973187686,
+      "mode": "story",
+      "movement_assist": 1.0,
+      "net_position_share": 0.482576800793828,
+      "no_swing_by_player": [
+        0.0,
+        4.0,
+        9.0,
+        7.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 15.0,
+        "ownership": 5.0
+      },
+      "non_serve_returns": 6772.0,
+      "point_endings": {
+        "body_contact": 75.0,
+        "clean_winner": 840.0,
+        "forced_error": 39.0,
+        "returnable_miss": 20.0,
+        "unforced_error": 33.0
+      },
+      "point_wins": [
+        709.0,
+        298.0
+      ],
+      "points": 1007.0,
+      "policy": "aggressive",
+      "receiver_changes": 345.0,
+      "returnable_flights": 7661.0,
+      "returnable_no_swing": 20.0,
+      "same_lane_share": 0.0168232721087058,
+      "seconds_between_hits": 1.0706288443921,
+      "seeds_used": 81.0,
+      "sim_ticks": 1522392.0,
+      "sim_usec_per_tick": 107.167336008072,
+      "uncached_plans": 8648.0,
+      "unforced_errors": [
+        5.0,
+        7.0,
+        15.0,
+        6.0
+      ],
+      "wall_share": 0.267572356763142
+    },
+    {
+      "arrival_samples": 6086.0,
+      "called_returns": 6086.0,
+      "clean_winners": [
+        217.0,
+        206.0,
+        198.0,
+        182.0
+      ],
+      "comfortable_ai_flights": 3455.0,
+      "comfortable_ai_no_swing": 12.0,
+      "comfortable_flights": 3455.0,
+      "comfortable_no_swing": 12.0,
+      "comfortable_no_swing_by_player": [
+        3.0,
+        1.0,
+        2.0,
+        6.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.504065040650406,
+      "fence_opportunities": 246.0,
+      "fence_returns": 124.0,
+      "fence_share": 0.0238049529660203,
+      "first_serve_returns": 877.0,
+      "first_serves": 1000.0,
+      "forced_errors": [
+        12.0,
+        9.0,
+        13.0,
+        17.0
+      ],
+      "glass_conversion": 0.619166148102054,
+      "glass_opportunities": 1607.0,
+      "glass_returns": 995.0,
+      "glass_share": 0.191015550009599,
+      "hit_band_shares": [
+        0.123,
+        0.083,
+        0.389,
+        0.365,
+        0.04
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        123.0,
+        83.0,
+        389.0,
+        365.0,
+        40.0
+      ],
+      "hits_by_player": [
+        1878.0,
+        1744.0,
+        1965.0,
+        1499.0
+      ],
+      "hits_mean": 7.086,
+      "hits_median": 7.0,
+      "hits_p90": 13.0,
+      "hits_p99": 19.0,
+      "last_hitter_winners": [
+        255.0,
+        237.0,
+        232.0,
+        204.0
+      ],
+      "late_receiver_changes": 7.0,
+      "launch_speed_mps": 17.8959373221907,
+      "level": "Tour",
+      "match_wins": [
+        42.0,
+        23.0
+      ],
+      "matches": 65.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 2.28528437925093,
+      "mean_partner_distance_m": 4.32887059565846,
+      "mean_point_seconds": 7.46599166666667,
+      "mode": "story",
+      "movement_assist": 1.0,
+      "net_position_share": 0.478149548245261,
+      "no_swing_by_player": [
+        25.0,
+        23.0,
+        29.0,
+        32.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 102.0,
+        "ownership": 7.0
+      },
+      "non_serve_returns": 5209.0,
+      "point_endings": {
+        "body_contact": 24.0,
+        "clean_winner": 803.0,
+        "forced_error": 51.0,
+        "returnable_miss": 107.0,
+        "unforced_error": 15.0
+      },
+      "point_wins": [
+        534.0,
+        466.0
+      ],
+      "points": 1000.0,
+      "policy": "bots",
+      "receiver_changes": 329.0,
+      "returnable_flights": 6194.0,
+      "returnable_no_swing": 108.0,
+      "same_lane_share": 0.0187337462130352,
+      "seconds_between_hits": 0.961801675977654,
+      "seeds_used": 65.0,
+      "sim_ticks": 1226649.0,
+      "sim_usec_per_tick": 95.6136327506891,
+      "uncached_plans": 7086.0,
+      "unforced_errors": [
+        3.0,
+        3.0,
+        5.0,
+        4.0
+      ],
+      "wall_share": 0.212900748704166
+    },
+    {
+      "arrival_samples": 11027.0,
+      "called_returns": 11027.0,
+      "clean_winners": [
+        300.0,
+        193.0,
+        138.0,
+        180.0
+      ],
+      "comfortable_ai_flights": 4586.0,
+      "comfortable_ai_no_swing": 0.0,
+      "comfortable_flights": 6404.0,
+      "comfortable_no_swing": 0.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.665689149560117,
+      "fence_opportunities": 341.0,
+      "fence_returns": 227.0,
+      "fence_share": 0.0225064445766409,
+      "first_serve_returns": 941.0,
+      "first_serves": 1012.0,
+      "forced_errors": [
+        0.0,
+        11.0,
+        21.0,
+        24.0
+      ],
+      "glass_conversion": 0.706932337069323,
+      "glass_opportunities": 2409.0,
+      "glass_returns": 1703.0,
+      "glass_share": 0.168847907991275,
+      "hit_band_shares": [
+        0.0701581027667984,
+        0.0968379446640316,
+        0.236166007905138,
+        0.33102766798419,
+        0.265810276679842
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        71.0,
+        98.0,
+        239.0,
+        335.0,
+        269.0
+      ],
+      "hits_by_player": [
+        3342.0,
+        2775.0,
+        3088.0,
+        2834.0
+      ],
+      "hits_mean": 11.8962450592885,
+      "hits_median": 9.0,
+      "hits_p90": 24.0,
+      "hits_p99": 47.0,
+      "last_hitter_winners": [
+        369.0,
+        205.0,
+        153.0,
+        198.0
+      ],
+      "late_receiver_changes": 5.0,
+      "launch_speed_mps": 18.1779927951928,
+      "level": "Tour",
+      "match_wins": [
+        65.0,
+        8.0
+      ],
+      "matches": 73.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 2.86789444980926,
+      "mean_partner_distance_m": 4.31832975560293,
+      "mean_point_seconds": 10.8323616600791,
+      "mode": "story",
+      "movement_assist": 1.0,
+      "net_position_share": 0.513942158420543,
+      "no_swing_by_player": [
+        0.0,
+        5.0,
+        5.0,
+        9.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 4.0,
+        "ownership": 15.0
+      },
+      "non_serve_returns": 10086.0,
+      "point_endings": {
+        "body_contact": 104.0,
+        "clean_winner": 811.0,
+        "forced_error": 56.0,
+        "returnable_miss": 19.0,
+        "unforced_error": 22.0
+      },
+      "point_wins": [
+        631.0,
+        381.0
+      ],
+      "points": 1012.0,
+      "policy": "steady",
+      "receiver_changes": 407.0,
+      "returnable_flights": 11046.0,
+      "returnable_no_swing": 19.0,
+      "same_lane_share": 0.0136613518893942,
+      "seconds_between_hits": 0.859188809286297,
+      "seeds_used": 73.0,
+      "sim_ticks": 1652567.0,
+      "sim_usec_per_tick": 123.973362048256,
+      "uncached_plans": 12039.0,
+      "unforced_errors": [
+        6.0,
+        4.0,
+        6.0,
+        6.0
+      ],
+      "wall_share": 0.189767995240928
+    },
+    {
+      "arrival_samples": 11738.0,
+      "called_returns": 11739.0,
+      "clean_winners": [
+        289.0,
+        187.0,
+        151.0,
+        170.0
+      ],
+      "comfortable_ai_flights": 4977.0,
+      "comfortable_ai_no_swing": 1.0,
+      "comfortable_flights": 6866.0,
+      "comfortable_no_swing": 1.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      "contradicted_calls": 1.0,
+      "emergency_saves": 1.0,
+      "fence_conversion": 0.665753424657534,
+      "fence_opportunities": 365.0,
+      "fence_returns": 243.0,
+      "fence_share": 0.0225020835262524,
+      "first_serve_returns": 940.0,
+      "first_serves": 1008.0,
+      "forced_errors": [
+        2.0,
+        14.0,
+        20.0,
+        10.0
+      ],
+      "glass_conversion": 0.728380503144654,
+      "glass_opportunities": 2544.0,
+      "glass_returns": 1853.0,
+      "glass_share": 0.171589962033522,
+      "hit_band_shares": [
+        0.0674603174603175,
+        0.118055555555556,
+        0.196428571428571,
+        0.33234126984127,
+        0.285714285714286
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        68.0,
+        119.0,
+        198.0,
+        335.0,
+        288.0
+      ],
+      "hits_by_player": [
+        3449.0,
+        3027.0,
+        3233.0,
+        3038.0
+      ],
+      "hits_mean": 12.6458333333333,
+      "hits_median": 10.0,
+      "hits_p90": 27.0,
+      "hits_p99": 48.0,
+      "last_hitter_winners": [
+        374.0,
+        204.0,
+        167.0,
+        190.0
+      ],
+      "late_receiver_changes": 4.0,
+      "launch_speed_mps": 18.1837932989627,
+      "level": "Tour",
+      "match_wins": [
+        62.0,
+        8.0
+      ],
+      "matches": 70.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 2.76056399446668,
+      "mean_partner_distance_m": 4.31874313688393,
+      "mean_point_seconds": 11.5981068121693,
+      "mode": "story",
+      "movement_assist": 1.0,
+      "net_position_share": 0.511047641885122,
+      "no_swing_by_player": [
+        0.0,
+        3.0,
+        17.0,
+        10.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 18.0,
+        "ownership": 12.0
+      },
+      "non_serve_returns": 10799.0,
+      "point_endings": {
+        "body_contact": 121.0,
+        "clean_winner": 797.0,
+        "forced_error": 46.0,
+        "returnable_miss": 30.0,
+        "unforced_error": 14.0
+      },
+      "point_wins": [
+        616.0,
+        392.0
+      ],
+      "points": 1008.0,
+      "policy": "timed",
+      "receiver_changes": 406.0,
+      "returnable_flights": 11769.0,
+      "returnable_no_swing": 30.0,
+      "same_lane_share": 0.0135611945155737,
+      "seconds_between_hits": 0.870055654939376,
+      "seeds_used": 70.0,
+      "sim_ticks": 1738376.0,
+      "sim_usec_per_tick": 124.316968826077,
+      "uncached_plans": 12747.0,
+      "unforced_errors": [
+        3.0,
+        3.0,
+        7.0,
+        1.0
+      ],
+      "wall_share": 0.192703028058154
+    },
+    {
+      "arrival_samples": 9098.0,
+      "called_returns": 9098.0,
+      "clean_winners": [
+        232.0,
+        168.0,
+        113.0,
+        138.0
+      ],
+      "comfortable_ai_flights": 3842.0,
+      "comfortable_ai_no_swing": 0.0,
+      "comfortable_flights": 5343.0,
+      "comfortable_no_swing": 118.0,
+      "comfortable_no_swing_by_player": [
+        118.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.625,
+      "fence_opportunities": 288.0,
+      "fence_returns": 180.0,
+      "fence_share": 0.0220237366939924,
+      "first_serve_returns": 925.0,
+      "first_serves": 1005.0,
+      "forced_errors": [
+        3.0,
+        21.0,
+        18.0,
+        19.0
+      ],
+      "glass_conversion": 0.675953079178886,
+      "glass_opportunities": 2046.0,
+      "glass_returns": 1383.0,
+      "glass_share": 0.169215710265508,
+      "hit_band_shares": [
+        0.0796019900497512,
+        0.120398009950249,
+        0.27363184079602,
+        0.338308457711443,
+        0.188059701492537
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        80.0,
+        121.0,
+        275.0,
+        340.0,
+        189.0
+      ],
+      "hits_by_player": [
+        2664.0,
+        2443.0,
+        2610.0,
+        2386.0
+      ],
+      "hits_mean": 10.052736318408,
+      "hits_median": 8.0,
+      "hits_p90": 21.0,
+      "hits_p99": 39.0,
+      "last_hitter_winners": [
+        275.0,
+        184.0,
+        215.0,
+        242.0
+      ],
+      "late_receiver_changes": 5.0,
+      "launch_speed_mps": 17.9665402269689,
+      "level": "Tour",
+      "match_wins": [
+        43.0,
+        28.0
+      ],
+      "matches": 71.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 2.80515001037061,
+      "mean_partner_distance_m": 4.31731493281166,
+      "mean_point_seconds": 9.71535655058043,
+      "mode": "story",
+      "movement_assist": 1.0,
+      "net_position_share": 0.504768546054925,
+      "no_swing_by_player": [
+        185.0,
+        7.0,
+        4.0,
+        7.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "human_input": 185.0,
+        "misread": 10.0,
+        "ownership": 8.0
+      },
+      "non_serve_returns": 8173.0,
+      "point_endings": {
+        "body_contact": 72.0,
+        "clean_winner": 651.0,
+        "forced_error": 61.0,
+        "returnable_miss": 202.0,
+        "unforced_error": 19.0
+      },
+      "point_wins": [
+        507.0,
+        498.0
+      ],
+      "points": 1005.0,
+      "policy": "casual",
+      "receiver_changes": 371.0,
+      "returnable_flights": 9300.0,
+      "returnable_no_swing": 202.0,
+      "same_lane_share": 0.0153721516910392,
+      "seconds_between_hits": 0.90241811387118,
+      "seeds_used": 71.0,
+      "sim_ticks": 1506547.0,
+      "sim_usec_per_tick": 134.862592405016,
+      "uncached_plans": 10103.0,
+      "unforced_errors": [
+        1.0,
+        8.0,
+        6.0,
+        4.0
+      ],
+      "wall_share": 0.190750030588523
+    },
+    {
+      "arrival_samples": 12213.0,
+      "called_returns": 12213.0,
+      "clean_winners": [
+        308.0,
+        253.0,
+        98.0,
+        107.0
+      ],
+      "comfortable_ai_flights": 4381.0,
+      "comfortable_ai_no_swing": 2.0,
+      "comfortable_flights": 6523.0,
+      "comfortable_no_swing": 2.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        0.0,
+        0.0,
+        2.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.621451104100946,
+      "fence_opportunities": 317.0,
+      "fence_returns": 197.0,
+      "fence_share": 0.0174660874190974,
+      "first_serve_returns": 934.0,
+      "first_serves": 1005.0,
+      "forced_errors": [
+        5.0,
+        19.0,
+        37.0,
+        28.0
+      ],
+      "glass_conversion": 0.799335146569961,
+      "glass_opportunities": 3309.0,
+      "glass_returns": 2645.0,
+      "glass_share": 0.234506605195496,
+      "hit_band_shares": [
+        0.0706467661691542,
+        0.081592039800995,
+        0.202985074626866,
+        0.332338308457711,
+        0.312437810945274
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        71.0,
+        82.0,
+        204.0,
+        334.0,
+        314.0
+      ],
+      "hits_by_player": [
+        3596.0,
+        3117.0,
+        3418.0,
+        3087.0
+      ],
+      "hits_mean": 13.1522388059701,
+      "hits_median": 10.0,
+      "hits_p90": 28.0,
+      "hits_p99": 49.0,
+      "last_hitter_winners": [
+        340.0,
+        278.0,
+        109.0,
+        121.0
+      ],
+      "late_receiver_changes": 16.0,
+      "launch_speed_mps": 18.3785392069604,
+      "level": "Tour",
+      "match_wins": [
+        81.0,
+        2.0
+      ],
+      "matches": 83.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 2.56329521229218,
+      "mean_partner_distance_m": 4.32653438040494,
+      "mean_point_seconds": 13.8021890547264,
+      "mode": "story",
+      "movement_assist": 1.0,
+      "net_position_share": 0.508473139228632,
+      "no_swing_by_player": [
+        0.0,
+        1.0,
+        4.0,
+        11.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 12.0,
+        "ownership": 4.0
+      },
+      "non_serve_returns": 11279.0,
+      "point_endings": {
+        "body_contact": 90.0,
+        "clean_winner": 766.0,
+        "forced_error": 89.0,
+        "returnable_miss": 16.0,
+        "unforced_error": 44.0
+      },
+      "point_wins": [
+        711.0,
+        294.0
+      ],
+      "points": 1005.0,
+      "policy": "aggressive",
+      "receiver_changes": 410.0,
+      "returnable_flights": 12229.0,
+      "returnable_no_swing": 16.0,
+      "same_lane_share": 0.016311289100552,
+      "seconds_between_hits": 1.00856464423156,
+      "seeds_used": 83.0,
+      "sim_ticks": 1999242.0,
+      "sim_usec_per_tick": 134.164337283831,
+      "uncached_plans": 13218.0,
+      "unforced_errors": [
+        7.0,
+        9.0,
+        9.0,
+        19.0
+      ],
+      "wall_share": 0.250022165085557
+    },
+    {
+      "arrival_samples": 7801.0,
+      "called_returns": 7801.0,
+      "clean_winners": [
+        215.0,
+        202.0,
+        207.0,
+        176.0
+      ],
+      "comfortable_ai_flights": 2464.0,
+      "comfortable_ai_no_swing": 2.0,
+      "comfortable_flights": 2464.0,
+      "comfortable_no_swing": 2.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        1.0,
+        0.0,
+        1.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.619047619047619,
+      "fence_opportunities": 336.0,
+      "fence_returns": 208.0,
+      "fence_share": 0.0302457466918715,
+      "first_serve_returns": 924.0,
+      "first_serves": 1000.0,
+      "forced_errors": [
+        17.0,
+        9.0,
+        27.0,
+        31.0
+      ],
+      "glass_conversion": 0.636114160263447,
+      "glass_opportunities": 1822.0,
+      "glass_returns": 1159.0,
+      "glass_share": 0.168532790460957,
+      "hit_band_shares": [
+        0.076,
+        0.08,
+        0.295,
+        0.439,
+        0.11
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        76.0,
+        80.0,
+        295.0,
+        439.0,
+        110.0
+      ],
+      "hits_by_player": [
+        2299.0,
+        2178.0,
+        2339.0,
+        1985.0
+      ],
+      "hits_mean": 8.801,
+      "hits_median": 8.0,
+      "hits_p90": 16.0,
+      "hits_p99": 26.0,
+      "last_hitter_winners": [
+        242.0,
+        238.0,
+        222.0,
+        203.0
+      ],
+      "late_receiver_changes": 11.0,
+      "launch_speed_mps": 18.3317310677078,
+      "level": "Elite",
+      "match_wins": [
+        48.0,
+        17.0
+      ],
+      "matches": 65.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 0.0893807625547587,
+      "mean_partner_distance_m": 4.32106192327627,
+      "mean_point_seconds": 8.54909166666667,
+      "mode": "story",
+      "movement_assist": 1.0,
+      "net_position_share": 0.488123251267282,
+      "no_swing_by_player": [
+        4.0,
+        5.0,
+        6.0,
+        17.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 25.0,
+        "ownership": 7.0
+      },
+      "non_serve_returns": 6877.0,
+      "point_endings": {
+        "body_contact": 79.0,
+        "clean_winner": 800.0,
+        "forced_error": 84.0,
+        "returnable_miss": 32.0,
+        "unforced_error": 5.0
+      },
+      "point_wins": [
+        543.0,
+        457.0
+      ],
+      "points": 1000.0,
+      "policy": "bots",
+      "receiver_changes": 400.0,
+      "returnable_flights": 7833.0,
+      "returnable_no_swing": 32.0,
+      "same_lane_share": 0.0177009798756717,
+      "seconds_between_hits": 0.897676579925651,
+      "seeds_used": 65.0,
+      "sim_ticks": 1356621.0,
+      "sim_usec_per_tick": 119.956082059765,
+      "uncached_plans": 8801.0,
+      "unforced_errors": [
+        1.0,
+        1.0,
+        1.0,
+        2.0
+      ],
+      "wall_share": 0.198051475934274
+    },
+    {
+      "arrival_samples": 14301.0,
+      "called_returns": 14302.0,
+      "clean_winners": [
+        146.0,
+        195.0,
+        145.0,
+        180.0
+      ],
+      "comfortable_ai_flights": 3349.0,
+      "comfortable_ai_no_swing": 0.0,
+      "comfortable_flights": 5307.0,
+      "comfortable_no_swing": 0.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "contradicted_calls": 1.0,
+      "emergency_saves": 1.0,
+      "fence_conversion": 0.792325056433409,
+      "fence_opportunities": 443.0,
+      "fence_returns": 351.0,
+      "fence_share": 0.0263533298295668,
+      "first_serve_returns": 983.0,
+      "first_serves": 1007.0,
+      "forced_errors": [
+        16.0,
+        20.0,
+        45.0,
+        52.0
+      ],
+      "glass_conversion": 0.759969902182092,
+      "glass_opportunities": 2658.0,
+      "glass_returns": 2020.0,
+      "glass_share": 0.151663037765598,
+      "hit_band_shares": [
+        0.0238331678252234,
+        0.0724925521350546,
+        0.192651439920556,
+        0.327706057596822,
+        0.383316782522344
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        24.0,
+        73.0,
+        194.0,
+        330.0,
+        386.0
+      ],
+      "hits_by_player": [
+        4041.0,
+        3678.0,
+        3842.0,
+        3748.0
+      ],
+      "hits_mean": 15.2025819265144,
+      "hits_median": 12.0,
+      "hits_p90": 31.0,
+      "hits_p99": 50.0,
+      "last_hitter_winners": [
+        233.0,
+        232.0,
+        170.0,
+        218.0
+      ],
+      "late_receiver_changes": 7.0,
+      "launch_speed_mps": 18.4983927357149,
+      "level": "Elite",
+      "match_wins": [
+        54.0,
+        15.0
+      ],
+      "matches": 69.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 0.630404937415066,
+      "mean_partner_distance_m": 4.31205727322523,
+      "mean_point_seconds": 13.0461602118504,
+      "mode": "story",
+      "movement_assist": 1.0,
+      "net_position_share": 0.506489943065326,
+      "no_swing_by_player": [
+        0.0,
+        9.0,
+        5.0,
+        2.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 4.0,
+        "ownership": 12.0
+      },
+      "non_serve_returns": 13319.0,
+      "point_endings": {
+        "body_contact": 176.0,
+        "clean_winner": 666.0,
+        "forced_error": 133.0,
+        "returnable_miss": 16.0,
+        "unforced_error": 16.0
+      },
+      "point_wins": [
+        574.0,
+        433.0
+      ],
+      "points": 1007.0,
+      "policy": "steady",
+      "receiver_changes": 460.0,
+      "returnable_flights": 14318.0,
+      "returnable_no_swing": 16.0,
+      "same_lane_share": 0.0123091697598378,
+      "seconds_between_hits": 0.824586304945695,
+      "seeds_used": 69.0,
+      "sim_ticks": 1911621.0,
+      "sim_usec_per_tick": 148.183147705534,
+      "uncached_plans": 15309.0,
+      "unforced_errors": [
+        3.0,
+        1.0,
+        7.0,
+        5.0
+      ],
+      "wall_share": 0.177340641189278
+    },
+    {
+      "arrival_samples": 14254.0,
+      "called_returns": 14254.0,
+      "clean_winners": [
+        145.0,
+        163.0,
+        135.0,
+        178.0
+      ],
+      "comfortable_ai_flights": 3178.0,
+      "comfortable_ai_no_swing": 1.0,
+      "comfortable_flights": 5122.0,
+      "comfortable_no_swing": 1.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.769230769230769,
+      "fence_opportunities": 481.0,
+      "fence_returns": 370.0,
+      "fence_share": 0.0278740394756667,
+      "first_serve_returns": 980.0,
+      "first_serves": 1004.0,
+      "forced_errors": [
+        7.0,
+        21.0,
+        55.0,
+        60.0
+      ],
+      "glass_conversion": 0.778231797919762,
+      "glass_opportunities": 2692.0,
+      "glass_returns": 2095.0,
+      "glass_share": 0.157827331625735,
+      "hit_band_shares": [
+        0.0239043824701195,
+        0.0826693227091633,
+        0.217131474103586,
+        0.299800796812749,
+        0.376494023904382
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        24.0,
+        83.0,
+        218.0,
+        301.0,
+        378.0
+      ],
+      "hits_by_player": [
+        4001.0,
+        3687.0,
+        3859.0,
+        3711.0
+      ],
+      "hits_mean": 15.1972111553785,
+      "hits_median": 12.0,
+      "hits_p90": 31.0,
+      "hits_p99": 58.0,
+      "last_hitter_winners": [
+        240.0,
+        197.0,
+        164.0,
+        221.0
+      ],
+      "late_receiver_changes": 7.0,
+      "launch_speed_mps": 18.5285930193835,
+      "level": "Elite",
+      "match_wins": [
+        54.0,
+        11.0
+      ],
+      "matches": 65.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 0.640084881762326,
+      "mean_partner_distance_m": 4.31008490437202,
+      "mean_point_seconds": 13.1066152058433,
+      "mode": "story",
+      "movement_assist": 1.0,
+      "net_position_share": 0.501640759274187,
+      "no_swing_by_player": [
+        0.0,
+        13.0,
+        10.0,
+        6.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 11.0,
+        "ownership": 18.0
+      },
+      "non_serve_returns": 13274.0,
+      "point_endings": {
+        "body_contact": 180.0,
+        "clean_winner": 621.0,
+        "forced_error": 143.0,
+        "returnable_miss": 29.0,
+        "unforced_error": 31.0
+      },
+      "point_wins": [
+        574.0,
+        430.0
+      ],
+      "points": 1004.0,
+      "policy": "timed",
+      "receiver_changes": 454.0,
+      "returnable_flights": 14283.0,
+      "returnable_no_swing": 29.0,
+      "same_lane_share": 0.0125975329672837,
+      "seconds_between_hits": 0.832407862120574,
+      "seeds_used": 65.0,
+      "sim_ticks": 1913017.0,
+      "sim_usec_per_tick": 134.81483698263,
+      "uncached_plans": 15258.0,
+      "unforced_errors": [
+        7.0,
+        3.0,
+        11.0,
+        10.0
+      ],
+      "wall_share": 0.184872683441314
+    },
+    {
+      "arrival_samples": 11405.0,
+      "called_returns": 11405.0,
+      "clean_winners": [
+        117.0,
+        139.0,
+        100.0,
+        133.0
+      ],
+      "comfortable_ai_flights": 2740.0,
+      "comfortable_ai_no_swing": 0.0,
+      "comfortable_flights": 4369.0,
+      "comfortable_no_swing": 155.0,
+      "comfortable_no_swing_by_player": [
+        155.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.734285714285714,
+      "fence_opportunities": 350.0,
+      "fence_returns": 257.0,
+      "fence_share": 0.0245791889824024,
+      "first_serve_returns": 949.0,
+      "first_serves": 1004.0,
+      "forced_errors": [
+        12.0,
+        9.0,
+        37.0,
+        34.0
+      ],
+      "glass_conversion": 0.718683197947841,
+      "glass_opportunities": 2339.0,
+      "glass_returns": 1681.0,
+      "glass_share": 0.160768936495792,
+      "hit_band_shares": [
+        0.0547808764940239,
+        0.103585657370518,
+        0.24203187250996,
+        0.297808764940239,
+        0.301792828685259
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        55.0,
+        104.0,
+        243.0,
+        299.0,
+        303.0
+      ],
+      "hits_by_player": [
+        3255.0,
+        2944.0,
+        3206.0,
+        3004.0
+      ],
+      "hits_mean": 12.359561752988,
+      "hits_median": 9.0,
+      "hits_p90": 25.0,
+      "hits_p99": 44.0,
+      "last_hitter_winners": [
+        168.0,
+        171.0,
+        261.0,
+        283.0
+      ],
+      "late_receiver_changes": 3.0,
+      "launch_speed_mps": 18.3739899682503,
+      "level": "Elite",
+      "match_wins": [
+        26.0,
+        46.0
+      ],
+      "matches": 72.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 0.639828028608161,
+      "mean_partner_distance_m": 4.31165882327349,
+      "mean_point_seconds": 11.2784445551129,
+      "mode": "story",
+      "movement_assist": 1.0,
+      "net_position_share": 0.495425845190616,
+      "no_swing_by_player": [
+        249.0,
+        8.0,
+        5.0,
+        1.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "human_input": 249.0,
+        "misread": 4.0,
+        "ownership": 10.0
+      },
+      "non_serve_returns": 10456.0,
+      "point_endings": {
+        "body_contact": 138.0,
+        "clean_winner": 489.0,
+        "forced_error": 92.0,
+        "returnable_miss": 262.0,
+        "unforced_error": 23.0
+      },
+      "point_wins": [
+        428.0,
+        576.0
+      ],
+      "points": 1004.0,
+      "policy": "casual",
+      "receiver_changes": 424.0,
+      "returnable_flights": 11668.0,
+      "returnable_no_swing": 263.0,
+      "same_lane_share": 0.012968580044393,
+      "seconds_between_hits": 0.865377027619465,
+      "seeds_used": 72.0,
+      "sim_ticks": 1693555.0,
+      "sim_usec_per_tick": 123.052403966804,
+      "uncached_plans": 12409.0,
+      "unforced_errors": [
+        4.0,
+        2.0,
+        12.0,
+        5.0
+      ],
+      "wall_share": 0.184774292272379
+    },
+    {
+      "arrival_samples": 15292.0,
+      "called_returns": 15292.0,
+      "clean_winners": [
+        159.0,
+        224.0,
+        97.0,
+        92.0
+      ],
+      "comfortable_ai_flights": 3072.0,
+      "comfortable_ai_no_swing": 0.0,
+      "comfortable_flights": 5522.0,
+      "comfortable_no_swing": 0.0,
+      "comfortable_no_swing_by_player": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "contradicted_calls": 0.0,
+      "emergency_saves": 0.0,
+      "fence_conversion": 0.767195767195767,
+      "fence_opportunities": 378.0,
+      "fence_returns": 290.0,
+      "fence_share": 0.0202613009152519,
+      "first_serve_returns": 979.0,
+      "first_serves": 1007.0,
+      "forced_errors": [
+        11.0,
+        8.0,
+        95.0,
+        108.0
+      ],
+      "glass_conversion": 0.850967913020419,
+      "glass_opportunities": 3771.0,
+      "glass_returns": 3209.0,
+      "glass_share": 0.224201774610494,
+      "hit_band_shares": [
+        0.0278053624627607,
+        0.0953326713008937,
+        0.17279046673287,
+        0.30883813306852,
+        0.395233366434955
+      ],
+      "hit_bands_1_2to3_4to7_8to15_16plus": [
+        28.0,
+        96.0,
+        174.0,
+        311.0,
+        398.0
+      ],
+      "hits_by_player": [
+        4471.0,
+        3698.0,
+        4126.0,
+        4004.0
+      ],
+      "hits_mean": 16.1857000993049,
+      "hits_median": 13.0,
+      "hits_p90": 33.0,
+      "hits_p99": 70.0,
+      "last_hitter_winners": [
+        211.0,
+        286.0,
+        118.0,
+        114.0
+      ],
+      "late_receiver_changes": 19.0,
+      "launch_speed_mps": 18.8904914235446,
+      "level": "Elite",
+      "match_wins": [
+        87.0,
+        1.0
+      ],
+      "matches": 88.0,
+      "mean_actual_slack_ticks": 0.0,
+      "mean_estimated_slack_ticks": 0.845625888295964,
+      "mean_partner_distance_m": 4.32233630983795,
+      "mean_point_seconds": 16.0659053293611,
+      "mode": "story",
+      "movement_assist": 1.0,
+      "net_position_share": 0.494941074577005,
+      "no_swing_by_player": [
+        0.0,
+        6.0,
+        1.0,
+        11.0
+      ],
+      "no_swing_causes_by_player_window": {
+        "misread": 7.0,
+        "ownership": 11.0
+      },
+      "non_serve_returns": 14313.0,
+      "point_endings": {
+        "body_contact": 151.0,
+        "clean_winner": 572.0,
+        "forced_error": 222.0,
+        "returnable_miss": 18.0,
+        "unforced_error": 44.0
+      },
+      "point_wins": [
+        733.0,
+        274.0
+      ],
+      "points": 1007.0,
+      "policy": "aggressive",
+      "receiver_changes": 457.0,
+      "returnable_flights": 15310.0,
+      "returnable_no_swing": 18.0,
+      "same_lane_share": 0.0149154010331282,
+      "seconds_between_hits": 0.966373485046647,
+      "seeds_used": 88.0,
+      "sim_ticks": 2277010.0,
+      "sim_usec_per_tick": 121.348705539282,
+      "uncached_plans": 16299.0,
+      "unforced_errors": [
+        11.0,
+        3.0,
+        13.0,
+        17.0
+      ],
+      "wall_share": 0.242926011318382
+    }
+  ],
+  "schema": 1,
+  "seconds": 1525.222736,
+  "seed_list": [
+    1304797486,
+    192787458,
+    1149745061,
+    2049454160,
+    204016648,
+    622763151,
+    2146365482,
+    830877061,
+    1195197034,
+    631001812,
+    486207006,
+    1210339744,
+    759582540,
+    1300243243,
+    1916453168,
+    33370286,
+    1294980868,
+    350533080,
+    1164433271,
+    51911614,
+    1563111569,
+    662453775,
+    2140603056,
+    504822835,
+    385825041,
+    2076561039,
+    2090430923,
+    1590799202,
+    1017558149,
+    1175096072,
+    1701055350,
+    546834989,
+    491865360,
+    363723191,
+    1042941936,
+    157191929,
+    531847218,
+    266434824,
+    1553286872,
+    2076734097,
+    1176565776,
+    1916909600,
+    501582575,
+    488507766,
+    1993855757,
+    1708764412,
+    280107173,
+    56628381,
+    89414877,
+    540184255,
+    1070019380,
+    149689292,
+    424490131,
+    116778452,
+    1422239072,
+    1999145329,
+    1484849753,
+    291120736,
+    1911748501,
+    551889796,
+    1614507027,
+    69947998,
+    1920831732,
+    789326873,
+    558028276,
+    433885073,
+    693809105,
+    329820085,
+    995341931,
+    1688612428,
+    25619854,
+    1183738221,
+    1182884966,
+    959515756,
+    1559308997,
+    513415693,
+    1668190290,
+    957469043,
+    1886450590,
+    1907064416,
+    206876953,
+    237155297,
+    650019721,
+    1806761218,
+    249182252,
+    380075097,
+    1700720889,
+    1005643280,
+    594410189,
+    646618721,
+    1002977231,
+    57515777,
+    490852117,
+    925808694,
+    2123538798,
+    297916033
+  ],
+  "seed_version": 1,
+  "serves_by_aim": [
+    {
+      "-0.8": {
+        "returns": 60,
+        "trials": 72
+      },
+      "0.0": {
+        "returns": 59,
+        "trials": 72
+      },
+      "0.8": {
+        "returns": 58,
+        "trials": 72
+      }
+    },
+    {
+      "-0.8": {
+        "returns": 66,
+        "trials": 72
+      },
+      "0.0": {
+        "returns": 67,
+        "trials": 72
+      },
+      "0.8": {
+        "returns": 68,
+        "trials": 72
+      }
+    },
+    {
+      "-0.8": {
+        "returns": 70,
+        "trials": 72
+      },
+      "0.0": {
+        "returns": 67,
+        "trials": 72
+      },
+      "0.8": {
+        "returns": 69,
+        "trials": 72
+      }
+    }
+  ]
+}

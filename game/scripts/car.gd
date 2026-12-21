@@ -276,6 +276,9 @@ var nitro_burn_s := NITRO_BURN
 var nitro_queued := 0.0
 var _nitro_burn := 0.0
 var _nitro_was := false
+## The road kit is paused while the drag owns the bottle. Its loan can fire once.
+var _road_nitro: Dictionary = {}
+var _event_bottle_used := false
 ## Point-to-steer: heading error (rad) to yaw rate (rad/s), and the yaw damping.
 @export var point_gain := 6.0
 @export var yaw_damping := 0.4
@@ -1813,20 +1816,22 @@ func parked_copy() -> Node3D:
 ## N1: the nitro's taps, burn and refill (see NITRO_*).
 func _nitro_tick(dt: float) -> void:
 	var can := model != "bike" and nitro_owned and not in_water
-	if nitro_hold and not _nitro_was and can:
+	var can_fire := can and not _event_bottle_used
+	if nitro_hold and not _nitro_was and can_fire:
 		nitro_queued = NITRO_KEEP
 	_nitro_was = nitro_hold
-	if not can:
+	if not can_fire:
 		nitro_queued = 0.0
 	elif nitro_wait and nitro_queued > 0.0:
 		nitro_queued = INF
 	elif nitro_queued > 0.0:
 		nitro_queued = maxf(0.0, (NITRO_KEEP if is_inf(nitro_queued) else nitro_queued) - dt)
 	var n := float(maxi(1, nitro_bottles))
-	if _nitro_burn <= 0.0 and nitro_queued > 0.0 and not nitro_wait and not parked and can \
+	if _nitro_burn <= 0.0 and nitro_queued > 0.0 and not nitro_wait and not parked and can_fire \
 			and nitro_charge * n >= 0.999:
 		nitro_queued = 0.0
 		_nitro_burn = _burn_len()
+		_event_bottle_used = not _road_nitro.is_empty()
 		nitro_started.emit()
 	if _nitro_burn > 0.0 and (not can or braking or parked):
 		_nitro_burn = 0.0
@@ -1839,7 +1844,53 @@ func _nitro_tick(dt: float) -> void:
 			_nitro_burn = 0.0
 	else:
 		nitro_on = false
-		nitro_charge = minf(1.0, nitro_charge + dt / (NITRO_REFILL * n))
+		if _road_nitro.is_empty():
+			nitro_charge = minf(1.0, nitro_charge + dt / (NITRO_REFILL * n))
+		elif _event_bottle_used:
+			nitro_charge = 0.0
+
+
+## Park the road kit and fit the strip's one-use bottle before the car moves to staging.
+func begin_event_nitro(available: bool, pull: float, top: float, burn: float) -> void:
+	_road_nitro = {"owned": nitro_owned, "bottles": nitro_bottles, "charge": nitro_charge,
+		"pull": nitro_accel_scale, "top": nitro_top_scale, "length": nitro_burn_s,
+		"wait": nitro_wait, "queued": nitro_queued, "burn": _nitro_burn, "on": nitro_on}
+	_event_bottle_used = false
+	nitro_owned = available
+	nitro_bottles = 1
+	nitro_charge = 1.0 if available else 0.0
+	nitro_accel_scale = pull
+	nitro_top_scale = top
+	nitro_burn_s = burn
+	nitro_wait = true
+	nitro_queued = 0.0
+	_nitro_burn = 0.0
+	nitro_on = false
+	_nitro_was = nitro_hold
+
+
+## True while the drag strip has the road kit on loan (begin_event_nitro until end_event_nitro).
+func has_event_nitro() -> bool:
+	return not _road_nitro.is_empty()
+
+
+## Resume the road kit and discard any strip input, including a button still held at the exit.
+func end_event_nitro() -> void:
+	if _road_nitro.is_empty():
+		return
+	nitro_owned = _road_nitro["owned"]
+	nitro_bottles = _road_nitro["bottles"]
+	nitro_charge = _road_nitro["charge"]
+	nitro_accel_scale = _road_nitro["pull"]
+	nitro_top_scale = _road_nitro["top"]
+	nitro_burn_s = _road_nitro["length"]
+	nitro_wait = _road_nitro["wait"]
+	nitro_queued = _road_nitro["queued"]
+	_nitro_burn = _road_nitro["burn"]
+	nitro_on = _road_nitro["on"]
+	_nitro_was = nitro_hold
+	_event_bottle_used = false
+	_road_nitro.clear()
 
 
 ## A bottle's burn (s): the kit's, or `tune.nitro`'s shorter one.
@@ -1863,7 +1914,7 @@ func nitro_extend(s: float) -> void:
 
 ## N1: a tap from code (the same as a press of the button): fires a bottle as soon as it can.
 func nitro_fire() -> void:
-	if nitro_owned and model != "bike":
+	if nitro_owned and model != "bike" and not _event_bottle_used:
 		nitro_queued = NITRO_KEEP
 
 
