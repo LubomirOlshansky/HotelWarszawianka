@@ -54,7 +54,8 @@
    "fascia": "#4fae3b",
    "interior": 1,
    "tube": "#fbf7ee",
-   "about": "the frog-green 24h corner shop (parodies.md 2)"
+   "about": "the frog-green 24h corner shop (parodies.md 2)",
+   "mark": "lily_pad_24"
   },
   "krzyzowka": {
    "name": "KRZYŻÓWKA",
@@ -147,7 +148,8 @@
    "fascia": "#ffd21f",
    "interior": 0,
    "tube": "#d21f26",
-   "about": "the discount supermarket (name F 2026-12-10); its mark is a butterfly, never a ladybird, and yellow box with a red word (F 2026-12-13)"
+   "about": "the discount supermarket (name F 2026-12-10); its mark is a butterfly, never a ladybird, and yellow box with a red word (F 2026-12-13)",
+   "mark": "butterfly"
   },
   "midl": {
    "name": "MIDL",
