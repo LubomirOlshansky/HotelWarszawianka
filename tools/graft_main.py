@@ -48,6 +48,7 @@ from collections import Counter, defaultdict
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import graft_proof as gp  # noqa: E402
+import signal_bindings  # noqa: E402
 
 IGN = {"a", "b", "lk", "tn", "st", "dk"}
 
@@ -106,6 +107,7 @@ def passes(map_dir):
         centralna_ground.apply(d)
         if cpp.canon(d) == before:
             break
+    signal_bindings.apply(d)
     save(d, path)
     print("passes: fixed point after round", rnd)
 
@@ -257,6 +259,7 @@ def patch(main_dir, out_dir):
         if name in o["road_profiles"]["spots"] and o["road_profiles"]["spots"][name] != v:
             o["road_profiles"]["spots"][name] = v
             n["road profile spots"] += 1
+    signal_bindings.apply(o)
     save(o, path)
     print("patch:", dict(n))
 
