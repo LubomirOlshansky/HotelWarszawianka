@@ -10,12 +10,7 @@
 
 ## Decisions
 
-- Graded membrane stays replace `M_LAMP` on the cables. A constant glow made the two fans crowd
-  the pylon, so the new profile fades from the deck toward the shaft. The beacon keeps `M_LAMP`.
-- Deck-relative stone emission gives the pylon its uplight. Real lights would add lighting work
-  to the night view on phones.
-- The existing facade kit and building shader carry both profiles in the mesh UVs. A separate
-  emitter would duplicate that path and add another render object.
+- none: a landmark look and one lamp bake profile, not an owner or pattern across systems. Chosen against, in the PR: M_LAMP stays (a constant glow crowds the pylon, so the stays fade from deck to shaft; the beacon keeps M_LAMP), real lights (extra lighting work on phones; deck-relative stone emission gives the uplight), a separate emitter (the facade kit and building shader already carry both profiles in the mesh UVs).
 
 ## Evidence
 
