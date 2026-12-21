@@ -1072,13 +1072,13 @@ class LaneMoves:
 				return false
 		var lane0 := traffic.graph.e_lane0[d.edge]
 		for lane in traffic.graph.e_lanes[d.edge]:
-			for bike: Traffic.Driver in traffic._lane_cars[lane0 + lane]:
-				if bike == d or bike.kind != Traffic.Kind.BIKE or bike.ghost or absf(bike.pos.y - target.y) > Traffic.BODY_LEVEL_GAP:
+			for q: Traffic.Driver in traffic._lane_cars[lane0 + lane]:
+				if q == d or q.ghost or absf(q.pos.y - target.y) > Traffic.BODY_LEVEL_GAP:
 					continue
-				var bike_axis := Vector2(-sin(bike.yaw), -cos(bike.yaw))
-				var rel := Vector2(bike.pos.x - d.pos.x, bike.pos.z - d.pos.z)
-				var motion := bike_axis * (bike.v - bike.back_v) * dt - delta
-				if _overlap_time(rel, motion, axis, bike_axis, half, Vector2(bike.length, bike.size.x) * 0.5, 0.0, 0.0) < INF:
+				var q_axis := Vector2(-sin(q.yaw), -cos(q.yaw))
+				var rel := Vector2(q.pos.x - d.pos.x, q.pos.z - d.pos.z)
+				var motion := q_axis * (q.v - q.back_v) * dt - delta
+				if _overlap_time(rel, motion, axis, q_axis, half, Vector2(q.length, q.size.x) * 0.5, 0.0, 0.0) < INF:
 					return false
 		for i in _near_count:
 			var slot := _near_slots[i]

@@ -2506,6 +2506,13 @@ func _check_recovery_reverse_clearance(traffic: Traffic, car: Node3D) -> void:
 		problems.append("C6b reverse: missed an approaching lane bike")
 	bike_node.queue_free()
 	traffic.remove(bike)
+	# A town car queued 3 m behind in the same lane: the lane sweep sees every lane driver, not only bikes.
+	var queued := traffic.add_car(0, 0, d.s - d.length - 3.0, 0, Color.WHITE)
+	queued.held = true
+	queued.v = 0.0
+	if traffic._lane_moves.reverse_clear(traffic, d, traffic._reverse_point(d, 4.0), 1.0):
+		problems.append("C6b reverse: missed a town car stopped 3 m behind in its lane")
+	traffic.remove(queued)
 	var fwd := Vector3(-sin(d.yaw), 0.0, -cos(d.yaw))
 	var life := CityLife.new()
 	life.view = traffic
