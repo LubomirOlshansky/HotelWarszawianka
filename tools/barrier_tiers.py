@@ -125,8 +125,18 @@ def plan(d, terrain, overrides, hard_lines, review=None):
 
 
 def apply(d, map_dir, force=False, report=None):
-    """Replace the candidate answers as a unit and leave the canonical lines intact."""
-    terrain = json.loads((Path(map_dir) / "terrain.json").read_text(encoding="utf-8"))
+    """Replace the candidate answers as a unit and leave the canonical lines intact.
+
+    Without terrain.json (CI's quick shards carry only centrum.json) an already stamped map is
+    left as it is: the candidates need the drop test, and dropping them would drift the map.
+    An unstamped map without terrain is an error, so a bake can never skip the audit silently."""
+    terrain_path = Path(map_dir) / "terrain.json"
+    if not terrain_path.exists():
+        stamp = d.get(KEY) or {}
+        if stamp.get("v") == VERSION and not force and report is None:
+            return "kept the stamped audit (%d lines; no terrain.json to re-check)" % stamp["lines"]
+        raise FileNotFoundError("barrier_tiers needs %s for an unstamped map" % terrain_path)
+    terrain = json.loads(terrain_path.read_text(encoding="utf-8"))
     road_objects = json.loads((ROOT / "game/data/road_objects.json").read_text(encoding="utf-8"))
     overrides, hard_lines = road_objects.get("items", {}), road_objects.get("hard_lines", {})
     stamp = d.get(KEY) or {}
