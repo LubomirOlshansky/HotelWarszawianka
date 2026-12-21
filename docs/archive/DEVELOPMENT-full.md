@@ -5761,7 +5761,7 @@ gates) or a line drawn by a placed style. Classic ignores both keys: its per-sec
 **Fence hazards trial (2026-12-20)**. Gate stamp v3 covers crossing ways as well as line
 eligibility and geometry. The shipping map held 854 gated lines, 372 gaps over 951.3 m and 611
 decorated ends after a fresh replan. The terrain-backed `barrier_tiers` pass records trial answers
-on 486 lines under `fv2`. That projection has 479 protected lines, 370 gaps and 571 decorated ends.
+under `fv2` (704 lines and 371 gaps with the tier rules; `barrier_tiers.py --check` prints today's counts).
 It also stores separate structural heights for the protective rails and parapets whose source
 heights differ. The builder continues to read the shipping fields.
 
