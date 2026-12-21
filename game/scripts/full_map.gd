@@ -2022,6 +2022,17 @@ func _paint() -> void:
 			_pin_disc(mp, PIN_R * pt, Color(UiKit.NEON_PINK, ma), Color(Color.WHITE, ma), "★")
 		else:
 			_pin_disc(mp.clamp(inner.position, inner.end), PIN_R * 0.7 * pt, Color(UiKit.NEON_PINK, ma), Color(Color.WHITE, ma), "★")
+	# F 21 Dec (Nocny spot): the quest's own racers here as on the minimap (hud.gd set_quest_dots),
+	# above the route, under the car; off the screen they wait at the edge (hud.full_quest_mark).
+	var pack: Dictionary = hud.quest_dots()
+	var pack_at: PackedVector2Array = pack["at"]
+	var pack_col: PackedColorArray = pack["colour"]
+	var pack_in := Rect2(Vector2.ZERO, _view()).grow(-18.0 * pt)
+	for i in pack_at.size():
+		var pm: Dictionary = hud.full_quest_mark(to_screen(pack_at[i]), pack_in, pt)
+		var pr: float = pm["radius"]
+		hud._tri_fan(pm["at"], pr + 1.8 * pt, 0.0, TAU, Color.WHITE)
+		hud._tri_fan(pm["at"], pr, 0.0, TAU, Access.tint(pack_col[i] if i < pack_col.size() else Color.WHITE))
 	var c := to_screen(car)
 	hud.player_mark(c, Vector2(-sin(car_yaw), -cos(car_yaw)), 2.3)  # F 2026-11-28: big, with a halo
 	if Gamepad.in_use():
