@@ -173,7 +173,7 @@ const RING_EVERY := 2.6
 const CARD_FACE := 40.0
 const NOTE_W := 236.0
 const TICKER_W := 380.0
-const TOAST_W := 420.0
+const TOAST_W := UiKit.TOAST_W
 ## PT-9: how far (points) the ticker moves as it fades in and out; it stays inside the safe area.
 const TICKER_SLIDE := 18.0
 ## A long ticker line that finds no room at TICKER_W wraps this narrow and tries again.

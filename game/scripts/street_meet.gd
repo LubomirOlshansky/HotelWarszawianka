@@ -90,7 +90,7 @@ const Sfx := preload("res://scripts/sfx.gd")  # A4: the effects' mute (Sfx.ui_ef
 const UiKit := preload("res://scripts/ui_kit.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 ## A4: the toast's wrap width (points) the race's hint line must fit in one line (hud.gd TOAST_W).
-const HINT_W: float = preload("res://scripts/hud.gd").TOAST_W
+const HINT_W: float = UiKit.TOAST_W
 
 const CLUB := "WARSAW NIGHT RACING CLUB"
 const FRIEND := "Darek „Bawarka”"
@@ -360,6 +360,8 @@ const GAP_PUBLISH := 0.5
 const HORN_NEAR := 60.0
 ## A4: the smallest screen the gap line must fit on in one line (else only the nearer side shows).
 const GAP_FIT_SCREEN := Vector2(640, 360)
+## A4: the one-shots the race's moments play (sfx.gd SHOTS; check_sfx asserts each is a file with a level and a rule).
+const MOMENT_SFX := {"lead": "horn_double", "win": "crowd_cheer", "lost": "crowd_eee"}
 
 ## The run's own stages (the kit's `phase` is RUN for all of them): LINE is on the line under the
 ## tree, DRAG the quarter mile.
@@ -2929,7 +2931,7 @@ func _lead_horn(k: int) -> void:
 			continue
 		var at: Vector3 = rr.d.pos
 		if rr.d.visible and at.distance_to(car.global_position) <= HORN_NEAR:
-			sfx.play_at("horn_double", at)
+			sfx.play_at(MOMENT_SFX["lead"], at)
 		return
 
 
@@ -2951,7 +2953,7 @@ func _crowd_react() -> void:
 			var dir := g - at
 			cm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.z)), at))
 	if sfx != null and not Sfx.ui_effects_muted():
-		sfx.play_at("crowd_cheer" if p == 1 else "crowd_eee", meets[1]["at"])
+		sfx.play_at(MOMENT_SFX["win"] if p == 1 else MOMENT_SFX["lost"], meets[1]["at"])
 
 
 ## Crossed the finish in place `p`: settle the race and guide the player to the plaza ring.
