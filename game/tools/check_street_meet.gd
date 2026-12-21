@@ -863,8 +863,79 @@ func _check_finish_map(data: Dictionary, digest: PackedStringArray) -> void:
 				rail_clear = rail_clear and not session.at_finish(Vector3(sample.x, goal.y, sample.y))
 	_ok(is_finite(sokola) and sokola > session.radius and is_finite(railway) and rail_clear,
 			"NM01: the finish rejects Sokola and the railway side (nearest %.1f and %.1f m)" % [sokola, railway])
+	_check_gate_race(g, cuts)
 	digest.append("finish (%.1f, %.1f, %.1f), Sokola %.1f m away, rail rejected at %.1f m" % [goal.x, goal.y, goal.z, sokola, railway])
 	map.free()
+
+
+## The race through a gate (the left-bank route, 21 Dec): the club's way from the theatre to the
+## avenue by itself crosses Plac Piłsudskiego, past the Tomb, where the race never goes. With the
+## gate on Plac Bankowy every leg stays off the square, the finish does not count before the gate,
+## and the metres left run on through it, so the gaps and places compare on both sides of it.
+func _check_gate_race(g: LaneGraph, cuts: Meet.RaceCuts) -> void:
+	const SQUARE := "Plac marszałka Józefa Piłsudskiego"
+	var gate := _node_near(g, Vector2(-1405.2, -919.2))
+	var home := _node_near(g, Vector2(-1146.8, 558.9))
+	var start := -1
+	for e in g.node_out[_node_near(g, Vector2(-977.2, -1140.4))]:
+		if g.e_name[e] == "Senatorska" and g.e_lanes[e] == 3:
+			start = e
+	_ok(gate >= 0 and home >= 0 and start >= 0, "gate race: Senatorska, Plac Bankowy and Aleje are on the map")
+	if gate < 0 or home < 0 or start < 0:
+		return
+	var goal := Vector3(g.node_pos[home].x, 0.0, g.node_pos[home].y)
+	var at_gate := Vector3(g.node_pos[gate].x, 0.0, g.node_pos[gate].y)
+	var session := Meet.PackRace.new()
+	session.setup(g, null, Meet.RacePlanner.new(g), cuts)
+	session.stadium_course(home, goal, gate)
+	var racer := session.add(null, "club0", Meet.Ladder.club(0), Meet.Ladder.CLUB_PACE)
+	session.prepare()
+	var straight := _streets(g, start, home, session.distances(racer, 1))
+	var ways := _streets(g, start, gate, session.distances(racer, 0))
+	var last: int = ways.pop_back()
+	ways += _streets(g, last, home, session.distances(racer, 1))
+	var names := ways.map(func(e: int) -> String: return g.e_name[e])
+	_ok(straight.any(func(e: int) -> bool: return g.e_name[e] == SQUARE), "gate race: without the gate the shortest way crosses the square (the gate is needed)")
+	_ok(not SQUARE in names and "Plac Bankowy" in names and "Marszałkowska" in names and g.e_b[ways[-1]] == home,
+			"gate race: through Bankowy the pack stays off the square all the way home")
+	var before := session.left_at(at_gate)
+	_ok(not session.player_gate(goal) and not session.gate_passed, "gate race: the finish does not count before the gate")
+	_ok(not session.player_gate(at_gate + Vector3(Meet.PackRace.GATE_R + 1.0, 0.0, 0.0)) and session.player_gate(at_gate + Vector3(Meet.PackRace.GATE_R - 1.0, 0.0, 0.0))
+			and session.player_gate(goal), "gate race: the gate opens inside its circle and stays open")
+	_ok(absf(before - session.left_at(at_gate)) < 30.0 and before > 1000.0,
+			"gate race: the metres left run on through the gate (%.0f before, %.0f after)" % [before, session.left_at(at_gate)])
+	var far := goal + Vector3(5000.0, 0.0, 5000.0)
+	var past := session.fell_back(far, session.left_at(far))
+	session.gate_passed = false
+	_ok(past and session.fell_back(far, session.left_at(far)) and not session.fell_back(at_gate, session.left_at(at_gate)),
+			"gate race: a number off the roads is not a gap, before the gate or after it")
+	var plain := Meet.PackRace.new()
+	plain.setup(g, null, session.planner, cuts)
+	plain.stadium_course(home, goal)
+	_ok(plain.legs.size() == 1 and plain.player_gate(far), "gate race: a course without a gate has one leg and nothing to pass")
+
+
+## The junction nearest `p`, -1 when none stands within 2 m.
+static func _node_near(g: LaneGraph, p: Vector2) -> int:
+	var best := -1
+	for n in g.node_pos.size():
+		if g.node_pos[n].distance_to(p) < (2.0 if best < 0 else g.node_pos[best].distance_to(p)):
+			best = n
+	return best
+
+
+## The roads a car on `from` takes to junction `node` by the metres `dist`, `from` first.
+static func _streets(g: LaneGraph, from: int, node: int, dist: PackedFloat32Array) -> Array:
+	var out: Array = [from]
+	while g.e_b[out[-1]] != node and out.size() < 400:
+		var next := -1
+		for e in g.node_out[g.e_b[out[-1]]]:
+			if next < 0 or g.e_len[e] + dist[g.e_b[e]] < g.e_len[next] + dist[g.e_b[next]]:
+				next = e
+		if next < 0:
+			break
+		out.append(next)
+	return out
 
 
 static func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
@@ -2136,7 +2207,6 @@ func _check_airborne() -> void:
 	_airborne = false
 
 
-## Reopening before and after the stadium fine keeps the current route, stake and one race payment.
 ## OP21-A1 (audit, 21 Dec): every exit of the racers still on their way to the stadium ring. A quit
 ## mid-way empties the list and gives them back to traffic; reopening the paid race puts the whole
 ## cast in the ring with the drift on (`_show_second_meet` without `after_race`).
@@ -2168,6 +2238,7 @@ func _check_ring_late_exits() -> void:
 		_hud.abort_pressed.emit()
 
 
+## Reopening before and after the stadium fine keeps the current route, stake and one race payment.
 func _check_race_restart() -> void:
 	var m := _m
 	var bank := _rematch_bank(false)
