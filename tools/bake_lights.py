@@ -47,6 +47,13 @@ PLAC_TRZECH_KRZYZY_REACH = 100.0
 PASTORAL_RADIUS = 12.5
 PASTORAL_PEAK = 0.78
 BRIDGE_SPACING = 34.0  # metres between the lamps added along bridges
+BRIDGE_MIN_LENGTH = 40.0  # shorter bridge ways get no generated lamp station
+BRIDGE_POOL_ALONG = 25.0  # metres down the carriageway from a lamp head
+BRIDGE_POOL_ACROSS = 7.0  # metres across a standard 6 m carriageway
+BRIDGE_POOL_WIDEN = 0.8  # metres of extra reach per metre of width above 6 m
+BRIDGE_POOL_SKIRT = 0.30
+BRIDGE_POOL_CORE = 0.85
+BRIDGE_POOL_CORE_R = 2.10  # metres, keeps the bright spot small for river reflections
 ROAD_KINDS = {"primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link",
               "residential", "living_street", "unclassified", "service"}
 
@@ -117,8 +124,8 @@ class RoadIndex:
 
 def bridge_lamps(roads):
     """Lamps every BRIDGE_SPACING metres along both edges of every bridge carriageway
-    (OpenStreetMap maps none on Most Poniatowskiego): (x, z, arm angle) with the arm
-    leaning over the road."""
+    (OpenStreetMap maps none on Most Poniatowskiego). The arm leans over the road;
+    the bake-only profile carries the road tangent and transverse reach."""
     out = []
     for r in roads:
         if not r.get("bridge") or r["k"] in ("service", "footway", "path"):
@@ -126,9 +133,12 @@ def bridge_lamps(roads):
         flat = r["p"]
         pts = list(zip(flat[0::2], flat[1::2]))
         length = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:]))
-        if length < 40.0:
+        if length < BRIDGE_MIN_LENGTH:
             continue
-        side_off = float(r.get("w", 7.0)) * 0.5 + 0.2
+        width = float(r.get("w", 7.0))
+        side_off = width * 0.5 + 0.2
+        # Wider roads need more reach so the centre still catches light between stations.
+        across = BRIDGE_POOL_ACROSS + BRIDGE_POOL_WIDEN * max(0.0, width - 6.0)
         shift = float(r.get("c", 0.0))  # the carriageway's centre, right of the way's line
         count = max(1, int(length // BRIDGE_SPACING))
         start = (length - (count - 1) * BRIDGE_SPACING) * 0.5
@@ -146,7 +156,7 @@ def bridge_lamps(roads):
                         # Arm towards the road's middle: (cos a, -sin a) = -n.
                         a = math.atan2(nz, -nx)
                         off = side_off + shift * side
-                        out.append((x + nx * off, z + nz * off, a))
+                        out.append((x + nx * off, z + nz * off, a, (dx, dz, across)))
                     break
                 run += seg
     return out
@@ -655,19 +665,19 @@ def main(map_dir):
     fixtures = osm.get("lamp_fixtures", [])
     styled = {(float(x), float(z)): (float(a), kind)
               for x, z, a, kind in zip(fixtures[::4], fixtures[1::4], fixtures[2::4], fixtures[3::4])}
-    # (x, z, arm angle, kind or None): mapped lamps turn their arm by position (as
-    # map_builder.gd does); bridge lamps lean over the carriageway, all sodium.
+    # (x, z, arm angle, kind or None, bridge profile or None): mapped lamps turn their arm
+    # by position (as map_builder.gd does); bridge lamps lean over the carriageway, all sodium.
     todo = []
     for n in range(0, len(lamps) - 1, 2):
         px, pz = float(lamps[n]), float(lamps[n + 1])
         if (px, pz) in styled:
             a, kind = styled[(px, pz)]
-            todo.append((px, pz, a, "sodium"))
+            todo.append((px, pz, a, "sodium", None))
             if kind == "double_pendant":
-                todo.append((px, pz, a + math.pi, "sodium"))
+                todo.append((px, pz, a + math.pi, "sodium", None))
             continue
         a = math.fmod(px * 0.37 + pz * 0.11, math.tau)
-        todo.append((px, pz, a + math.tau if a < 0 else a, None))
+        todo.append((px, pz, a + math.tau if a < 0 else a, None, None))
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import check_roads
     terrain = check_roads.Map(map_dir)
@@ -676,15 +686,14 @@ def main(map_dir):
     # a lane under it (bake_structures narrow_decks), the edge lamp stood just off the deck, on the
     # road under the viaduct (the Jana Pawła II viaduct): it moves in along its arm onto the deck.
     added = []
-    for (px, pz, a) in bridge_lamps(osm["roads"]):
+    for (px, pz, a, profile) in bridge_lamps(osm["roads"]):
         ux, uz = math.cos(a), -math.sin(a)   # along the arm, towards the road's middle
         for k in range(9):
             qx, qz = px + ux * 0.2 * k, pz + uz * 0.2 * k
             if decks.at(qx, qz):
                 added.append((qx, qz, a))
+                todo.append((qx, qz, a, "sodium", profile))
                 break
-    for (px, pz, a) in added:
-        todo.append((px, pz, a, "sodium"))
     # Map round 2: the main streets' unlit stretches (street_lamps); sodium or LED by the street
     # as the mapped lamps are (map_builder reads the kind back from this map at the lamp's head).
     carriage = CarriageIndex(osm.get("carriage", []))
@@ -720,13 +729,13 @@ def main(map_dir):
     replaced_extras = [q[:3] for q in streets if frame is not None and q[3] == bake_furniture.STREET and frame.inside(q[:2])]
     replaced_extra_set = set(replaced_extras)
     for (px, pz, a, name) in streets:
-        todo.append((px, pz, a, "led" if street_is_led(name) else "sodium"))
+        todo.append((px, pz, a, "led" if street_is_led(name) else "sodium", None))
     for (px, pz, a, name) in abut:
-        todo.append((px, pz, a, "sodium"))
+        todo.append((px, pz, a, "sodium", None))
     streets = [q[:3] for q in streets + abut]
     stadium = stadium_lamps(osm, lamps, lamp_blocked, added + streets)
     for (px, pz, a) in stadium:
-        todo.append((px, pz, a, "led"))
+        todo.append((px, pz, a, "led", None))
     n_bridge = len(added)
     added = added + [q for q in streets if q not in replaced_extra_set] + stadium
     # The affected legacy pools are used solely for the boundary transition.
@@ -735,10 +744,11 @@ def main(map_dir):
     for i in range(0, len(heads), 6):
         hx, hz, _, channel, fixture, _ = heads[i:i + 6]
         px, pz, yaw = lamps_rows[fixture * 7:fixture * 7 + 3]
-        pools.append((px, pz, yaw, "sodium" if channel == bake_furniture.WARM else "led", (hx, hz), False))
+        pools.append((px, pz, yaw, "sodium" if channel == bake_furniture.WARM else "led", None, (hx, hz), False))
     counts = {"sodium": 0, "led": 0}
-    for (px, pz, a, fixed, head, fading_legacy) in pools:
-        # Retain the old pool offset for every other fixture.
+    for (px, pz, a, fixed, profile, head, fading_legacy) in pools:
+        # Retain the old pool offset for every other fixture: the head hangs out along the arm,
+        # Basis(UP, a) turns +X to (cos a, -sin a).
         cx, cz = head if head is not None else (px + ARM * math.cos(a), pz - ARM * math.sin(a))
         near = roads.nearest(px, pz)
         if fixed:
@@ -759,6 +769,11 @@ def main(map_dir):
             counts[kind] += 1
         radius = PASTORAL_RADIUS if pastoral else RADIUS[kind]
         peak = PASTORAL_PEAK if pastoral else PEAK[kind]
+        skirt, core, core_r = 0.7, 0.3, 3.2
+        if profile is not None:
+            tx, tz, across = profile
+            radius = max(BRIDGE_POOL_ALONG, across)  # shadow-ray range
+            skirt, core, core_r = BRIDGE_POOL_SKIRT, BRIDGE_POOL_CORE, BRIDGE_POOL_CORE_R
         target = warm if kind == "sodium" else cold
         # Map round 2 (D6): a lamp on a bridge deck lights its deck, not the river, the shoals
         # or the boulevard beside and under it 10-20 m down (the light map is flat: its pool fell
@@ -797,6 +812,12 @@ def main(map_dir):
                 r = math.hypot(xc, zc)
                 if r >= radius:
                     continue
+                if profile is None:
+                    e = (r / radius) ** 2
+                else:
+                    e = ((xc * tx + zc * tz) / BRIDGE_POOL_ALONG) ** 2 + ((zc * tx - xc * tz) / across) ** 2
+                    if e >= 1.0:
+                        continue
                 ang = math.atan2(zc, xc)
                 bin_ = int(round(ang / math.tau * RAYS)) % RAYS
                 if r > reach[bin_]:
@@ -804,9 +825,9 @@ def main(map_dir):
                 if deck_y is not None and not any(abs(hd - deck_y) < 3.0 for hd, _, _ in
                                                   decks.at(cx + xc, cz + zc)):
                     continue
-                q = 1.0 - (r / radius) ** 2
-                # A bright core under the head and a long soft skirt.
-                v = peak * (0.7 * q * q + 0.3 * math.exp(-(r / 3.2) ** 2))
+                q = 1.0 - e
+                # A bright core under the head and a soft skirt that overlaps the next station.
+                v = peak * (skirt * q * q + core * math.exp(-(r / core_r) ** 2))
                 if fading_legacy or head is not None:
                     blend = frame.pool_blend((cx + xc, cz + zc))
                     v *= 1. - blend if fading_legacy else blend
