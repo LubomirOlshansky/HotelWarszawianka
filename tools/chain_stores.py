@@ -40,7 +40,7 @@ CARDS = ROOT / "game" / "data" / "chain_cards"
 CHAINS = ROOT / "game" / "data" / "chains.json"
 ## The chains whose stores are built into the city from this table (the plan's order: BIEDRONIX,
 ## then FROGS, MIDL, ROSOMAK, HEJ BEJBE). A chain joins when its cards and look are accepted.
-FRONT_CHAINS = ("biedronix", "frogs")
+FRONT_CHAINS = ("biedronix", "frogs", "midl", "rosomak", "hej_bejbe")
 SECTOR = 512.0
 SKIP_ROADS = ("service", "track", "bridleway", "steps", "cycleway")   # a square or footway in front counts as the street
 HOST_REACH = 6.0     # m, a node just outside its building still finds it (shops are often mapped at the door)

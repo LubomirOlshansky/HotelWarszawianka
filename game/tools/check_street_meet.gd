@@ -45,6 +45,8 @@ const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Access := preload("res://scripts/access.gd")
 const RealWallet := preload("res://scripts/wallet.gd")
+const Police := preload("res://scripts/police.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 const BAWARKA_OPEN := Upgrades.OPEN_KEY + Upgrades.MEET_CAR
 const QuestBook := preload("res://scripts/quest_book.gd")
 const BUBBLE := 90
@@ -126,6 +128,7 @@ class Driver extends RefCounted:
 	var pooled := false
 	var left := 99999.0
 	var patrol := false
+	var lights := false
 
 
 ## traffic.gd as the meet uses it: every call remembered by name in `calls`.
@@ -245,6 +248,9 @@ class PlayPolice extends Node:
 	var drag_active := false
 	var flying := false
 	var chase := false
+	var chase_pullover := true
+	var patrols_available := true
+	var raid_attempts := 0
 	var traffic: PlayTraffic
 	## Every raid as [at, cars, level]; the cordon's patrol cars asked for and sent away; how
 	## often the chase was called off.
@@ -254,10 +260,14 @@ class PlayPolice extends Node:
 	var left := 0
 	var stood_down := 0
 
-	func raid(at: Vector3, n: int, lvl := 2, _hold := 15.0) -> int:
-		if flying:
+	func raid(at: Vector3, n: int, lvl := 2, _hold := 15.0, allow_pullover := true) -> int:
+		raid_attempts += 1
+		if flying or not patrols_available:
 			return 0
 		raids.append([at, n, lvl])
+		if not allow_pullover:
+			chase = true
+			chase_pullover = false
 		return n
 
 	func scene_to_chaser(d: Driver) -> bool:
@@ -270,20 +280,27 @@ class PlayPolice extends Node:
 		return chase
 
 	func can_stage_drag() -> bool:
-		return true
+		return not chase or not chase_pullover
 
-	func scene_car(_e: int, _lane: int, _s: float, at: Vector3, yaw: float, _shape: int) -> Driver:
+	func scene_car(_e: int, _lane: int, _s: float, at: Vector3, yaw: float, _shape: int, reserved_scene := false) -> Driver:
 		var d := traffic.make(at, yaw)
 		d.patrol = true
-		cordon.append(d)
+		d.parked = true
+		d.lights = true
+		if not reserved_scene:
+			cordon.append(d)
 		return d
 
 	func scene_leave(d: Driver) -> void:
 		d.active = false
+		d.lights = false
+		d.parked = false
+		d.pooled = true
 		left += 1
 
 	func stand_down() -> void:
 		chase = false
+		chase_pullover = true
 		stood_down += 1
 
 
@@ -328,16 +345,46 @@ class MeetWallet extends RealWallet:
 
 
 class PlayHud extends Fakes.Hud:
+	var search_prompt: Array = []
+
 	func set_flying(_on: bool) -> void:
 		pass
+
+	func toast(a: String, b := "", priority := 2, objective_id := "", resume_reading := false) -> void:
+		super(a, b, priority, objective_id, resume_reading)
+		if objective_id == Meet.SEARCH_OBJECTIVE:
+			search_prompt = [a, b, priority]
+
+	func withdraw(id: String) -> void:
+		super(id)
+		if id == Meet.SEARCH_OBJECTIVE:
+			search_prompt.clear()
+
+
+## Time only due stadium ticks, including the tick that retires the scene.
+class TimedMeet extends Meet:
+	var stadium_ticks := 0
+	var stadium_spent_usec := 0
+	var stadium_max_usec := 0
+
+	func _tick(dt: float) -> void:
+		if not _stadium_cast or _step_t + dt < TICK:
+			super(dt)
+			return
+		var started := Time.get_ticks_usec()
+		super(dt)
+		var elapsed := Time.get_ticks_usec() - started
+		stadium_ticks += 1
+		stadium_spent_usec += elapsed
+		stadium_max_usec = maxi(stadium_max_usec, elapsed)
 
 
 var problems: Array[String] = []
 var verbose := false
 var _drag_only := false
 ## The play's stand-ins and inputs.
-var _m: Meet
-var _hud: Fakes.Hud
+var _m: TimedMeet
+var _hud: PlayHud
 var _bubbles: Fakes.Bubbles
 var _wallet: MeetWallet
 var _calls: Fakes.Calls
@@ -532,7 +579,7 @@ func _check_lines(digest: PackedStringArray) -> void:
 	var lines: Array = []
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
 	for row: Array in data["night_meet"]:
-		lines.append([row[2]["who"], row[0], row[1]])
+		lines.append([row[2].get("who", ""), row[0], row[1]])
 	for line: Array in Meet.MEET_LINES + Meet.MEET2_LINES:
 		var words := Meet.DialogueTable.words("night_meet", line[1])
 		_ok(words[0] != line[1] and words[1] != line[1], "approach line has authored Polish and English")
@@ -836,6 +883,23 @@ func _check_clear(data: Dictionary, digest: PackedStringArray) -> void:
 			if dd < near:
 				near = dd
 				what = "Jarmark ride or stage"
+		# The market's festive props (F 2026-12-21: meet 1's middle stood 7 m from the crystal entry
+		# tree, "right inside the Christmas tree"): the entry tree's foot (6 m) and every lit tree,
+		# sign and light arch of JM_ANCHORS (5 m) keep the ring clear too.
+		var ec: Vector2 = Market._jm_world(Market.JM_ENTRY_TREE.x, Market.JM_ENTRY_TREE.y)
+		var ed := c.distance_to(ec) - 6.0
+		if ed < near:
+			near = ed
+			what = "Jarmark entry tree"
+		for key: String in Market.JM_ANCHORS:
+			var row_a: Array = Market.JM_ANCHORS[key]
+			var kind := String(row_a[0])
+			if not (kind.contains("tree") or kind.contains("arch") or kind.contains("ornament") or kind.contains("gift")):
+				continue
+			var dd := c.distance_to(Market._jm_world(float(row_a[1]), float(row_a[2]))) - 5.0
+			if dd < near:
+				near = dd
+				what = "Jarmark festive prop %s" % key
 		if near < reach:
 			problems.append("meet %s: a %s %.1f m from the middle (want %.0f m clear)" % [row["id"], what, near, reach])
 	digest.append("rings clear")
@@ -935,7 +999,7 @@ func _make(g: LaneGraph, origin: Array) -> void:
 	_car = PlayCar.new()
 	for node: Node in [_hud, _bubbles, talk, _wallet, _calls, _traffic, _police, _car]:
 		world.add_child(node)
-	_m = Meet.new()
+	_m = TimedMeet.new()
 	_m.hud = _hud
 	_m.dialogue = talk
 	_m.wallet = _wallet
@@ -1121,6 +1185,25 @@ func _check_releases(trigger: String) -> void:
 		for j in i:
 			closest = minf(closest, points[i].distance_to(points[j]))
 	_ok(closest >= 7.0, "NM08: %s releases are at least 7 m apart (closest %.1f m)" % [trigger, closest])
+
+
+## Count the active pool cars themselves so a missing driver cannot pass the cast check.
+func _stadium_ring() -> Array[Driver]:
+	var ring: Array[Driver] = []
+	for r: Dictionary in _m._racers:
+		var d: Driver = r["d"]
+		if d != null and d.active and d.parked and d.persistent and d in _traffic.cars:
+			ring.append(d)
+	return ring
+
+
+func _check_stadium_recovered(ring: Array[Driver], when: String) -> void:
+	_ok(ring.size() == Meet.RING_CARS and ring.all(func(d: Driver) -> bool: return d.pooled and not d.active and not d.persistent and d not in _traffic.cars),
+			"NM08: all stadium cars are back in the pool " + when)
+	_ok(not _m._stadium_cast and not _m._scene.visible and _m._racers.is_empty()
+			and _m._parked_to_release.is_empty() and not _m._bawarka.visible and not _m._porsze.visible
+			and _m._stadium_patrol == null,
+			"NM08: the stadium scene and actors are retired " + when)
 
 
 func _check_race_rules(goal: Vector3) -> void:
@@ -1394,6 +1477,13 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	ahead1.pos = ahead0.pos
 	_frames(0.6)
 	_ok(_hud.badge == "3/9", "two ahead: the badge 3/9 (%s)" % _hud.badge)
+	ahead0.pos = goal
+	m._race_frame(DT)
+	ahead1.active = false
+	m._racer_dots()
+	_ok(m._racers[0].get("there", false) and _hud.dots == m._racers.size() - 2,
+			"NM01: finished racers and inactive drivers leave the minimap")
+	ahead1.active = true
 	var money: int = _wallet.zl
 	var respect: int = _wallet.respect
 	var pot0: int = m.pot
@@ -1429,11 +1519,9 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(m.place == 3 and m.last_pay == pay and _wallet.zl == money and m.pot == pot0 + int(pay[0]) and _wallet.respect == respect + int(pay[1]) and "meet_race" in _wallet.kinds, "third place: the money into the pot, the respect paid (the night's pot %d zł)" % m.pot)
 	_ok(_toast("3. MIEJSCE") and not m.has_target() and _hud.status == "", "the toast, no target, no status line")
 	_ok(m.meet_i == 1 and m._tandem and m._drifting and m._skajlajner.visible and m._scene.visible, "meet 2 is up with the tandem and Tadek's car")
-	var parked := true
-	for r in m._racers:
-		if r["d"] != null:
-			parked = parked and (r["d"] as Driver).parked
-	_ok(parked, "the racers who have drivers are parked in the new ring")
+	var stadium_ring := _stadium_ring()
+	_ok(stadium_ring.size() == Meet.RING_CARS and m._bawarka.visible and m._porsze.visible,
+			"NM08: six active persistent parked cars and both actors before raid 2")
 	var lamps_left := 0
 	for r in m._racers:
 		lamps_left += 1 if r.has("lamps") or r.has("r") else 0
@@ -1443,28 +1531,68 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(_until(func() -> bool: return m._tell_t >= 0.0, 3.0) and m._run_t - meet2_arrival <= 3.0,
 			"meet 2 warning begins within 3 s of reaching the gap")
 	var warning2 := m._run_t
+	var warning_ring := _stadium_ring()
+	_ok(warning_ring == stadium_ring and m._bawarka.visible and m._porsze.visible,
+			"NM08: the stadium cast stays through the warning")
 	_ok(_until(_in.bind(Meet.Stage.RAID2), 3.0), "the warning leads into raid 2")
 	var raid2 := m._run_t
-	# Critique 3.4: raid 2 is a searchlight, no second cordon and no police until it finds you.
-	_ok(_hud.banners.count("NALOT!") == 2 and _police.raids.size() == 1 and _police.cordon.size() == Meet.CORDON and m._search_t >= 0.0 and m._pool.visible, "the second raid: a searchlight, no cordon, no police yet")
+	var stadium_positions := PackedVector3Array()
+	for d: Driver in stadium_ring:
+		stadium_positions.append(d.pos)
+	var darek_at := m._bawarka.global_transform
+	var lena_at := m._porsze.global_transform
+	var stadium_patrol: Driver = m._stadium_patrol
+	_ok(stadium_patrol != null and stadium_patrol.active and stadium_patrol.parked
+			and stadium_patrol.lights and stadium_patrol.pos.is_equal_approx(m._exit_b),
+			"NM04: NALOT puts a lit parked patrol at exit B before a search verdict")
+	_ok(_hud.banners.count("NALOT!") == 2 and _police.raids.size() == 1 and _police.cordon.size() == Meet.CORDON
+			and m._search_t >= 0.0 and m._pool.visible, "NM04: raid 2 starts the search without a chase or second cordon")
+	var search_words := Meet.DialogueTable.words("night_meet", "searchlight_objective")
+	_ok(search_words[0] != search_words[1] and _hud.search_prompt == search_words + [Meet.Messages.QUEST_LINE],
+			"NM04: the search starts with the bilingual quest instruction")
 	_ok(m.search_pos(0.0) == m._exit_a and m.search_pos(Meet.SEARCH_LIT) == m._exit_a and m.search_pos(Meet.SEARCH_T) == m._exit_b \
 			and m.search_pos((Meet.SEARCH_LIT + Meet.SEARCH_T) * 0.5).is_equal_approx(m._exit_a.lerp(m._exit_b, 0.5)), "the light sits on exit A for SEARCH_LIT s, then crosses to exit B by SEARCH_T")
 	_frames(Meet.PIN_AFTER - 1.5)
 	_ok(_in(Meet.Stage.RAID2), "the second raid counts its own PIN_AFTER s (not on from the race's)")
 	_traffic.releases.clear()
-	_ok(_until(_in.bind(Meet.Stage.TO_DRAG), 12.0), "the pin to the drag")
+	_ok(_until(_in.bind(Meet.Stage.TO_DRAG), 2.0), "the pin to the drag")
 	var strip_pin := m._run_t
-	_check_releases("raid 2 pin")
-	_ok(_traffic.releases.size() == Meet.RING_CARS, "NM08: the visible pool cars merge at the raid 2 pin")
+	var positions_at_pin := PackedVector3Array()
+	for d: Driver in stadium_ring:
+		positions_at_pin.append(d.pos)
+	var ring_at_pin := _stadium_ring()
+	if verbose:
+		print("NM08 stadium active parked cars: MEET2 arrival %d, MEET2 warning %d, TO_DRAG pin %d"
+				% [stadium_ring.size(), warning_ring.size(), ring_at_pin.size()])
+	_ok(_traffic.releases.is_empty() and positions_at_pin == stadium_positions and ring_at_pin == stadium_ring
+			and m._scene.visible and m._bawarka.visible and m._bawarka.global_transform == darek_at
+			and m._porsze.visible and m._porsze.global_transform == lena_at and m._crowd.is_visible_in_tree()
+			and m._smoke.is_visible_in_tree() and stadium_patrol != null and stadium_patrol.active,
+			"NM08: the pin leaves the visible stadium cast in place")
+	_ok(m._search_t < Meet.SEARCH_T and _hud.search_prompt == search_words + [Meet.Messages.QUEST_LINE],
+			"NM04: the drag pin arrives during the search without withdrawing the instruction")
 	var pot_lit: int = m.pot
-	_ok(_until(func() -> bool: return m.search_found, Meet.SEARCH_T + 2.0) and _police.raids.size() == 2 and not m._pool.visible and m.pot < pot_lit, "still in the square when the light has looked everywhere: found, the police come, the pot halves")
+	_ok(_until(func() -> bool: return m.search_found, Meet.SEARCH_T + 2.0) and _police.raids.size() == 2
+			and not m.search_clear and not m._pool.visible and _hud.search_prompt.is_empty() and m.pot == maxi(pot_lit / 2, 1),
+			"NM04: timeout after the pin dispatches once, clears the instruction and halves the pot")
 	var line_at := m.strip_at(0.0)
-	_ok(_hud.notes.size() == 2 and m._gate.visible and m._gate.mesh != null and not m._scene.visible and m._racers.is_empty() and _hud.dots == 0, "the note, the gate, the scene and the racers gone")
+	_ok(_hud.notes.size() == 2 and m._gate.visible and m._gate.mesh != null and _hud.dots == 0, "the note and gate are up")
 	_ok(m.has_target() and m.target_position() == line_at and m._beacon.global_position.is_equal_approx(line_at)
 			and is_equal_approx(float(m._beacon.get("_ring_radius")), Meet.LINE_R * 0.6), "the pin targets the staging marker")
 	_traffic.seen = false
 	_frames(0.6)
 	_ok(m._cordon.is_empty() and not m._flash.visible, "the cordon leaves once out of sight")
+	_ok(_stadium_ring() == stadium_ring, "NM08: the stadium cast stays while the player is nearby")
+	_traffic.seen = true
+	_park_at(m.meets[1]["at"] + Vector3(200.0, 0.0, 0.0))
+	_frames(Meet.TICK * 2.0)
+	_ok(_stadium_ring() == stadium_ring and m._porsze.visible, "NM08: the cast stays while the camera still sees it")
+	_traffic.seen = false
+	_frames(Meet.TICK * 2.0)
+	_check_stadium_recovered(stadium_ring, "off-screen beyond 150 m")
+	_ok(stadium_patrol != null and stadium_patrol.pooled and not stadium_patrol.active
+			and stadium_patrol not in _police.chasers, "NM04: the lit patrol returns to its pool without joining the pursuit")
+	_ok(_police.raids.size() == 2 and m.pot == maxi(pot_lit / 2, 1), "NM04: timeout gives only one verdict and fine")
 	_traffic.seen = true
 	var on_strip := _traffic.spawn(m.strip_at(60.0))
 	var off_strip := _traffic.spawn(Vector3(5000.0, 0.0, 5000.0))
@@ -1486,7 +1614,9 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_hud.toasts.clear()
 	dice.state = m._rng.state
 	_hud.context_pressed.emit("drag")
-	_ok(m.stage == Meet.Stage.LINE and _hud.pill == "" and not m.has_target() and _placed == placed0 + 1, "START DRAG: on the line, the car put there once")
+	_ok(m.stage == Meet.Stage.LINE and _hud.pill == "" and not m.has_target() and _placed == placed0 + 1,
+			"START DRAG: on the line, the car put there once")
+	_ok(_police.chasing() and _police.can_stage_drag(), "NM04: a late found chase leaves drag staging available")
 	_ok(m._show_profile.is_empty() and _visible_show_cars().is_empty(), "staging stops and hides the exhibition before placing the player")
 	dice.randf_range(0.0, Meet.TREE_JITTER)
 	_ok(m._rng.state == dice.state, "the dice: the tree draws its jitter once")
@@ -1773,10 +1903,17 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_check_lost_replay(true, 100, "abort")
 	_check_lost_replay(false, 100, "loss")
 	_check_first_false_rematch()
+	_check_searchlight()
+	await _check_stadium_reserve_lifecycle()
+	await _check_touch_shifts()
 	await _check_a1()
 	await _check_a3()
 	_check_close_finishes()
 	_other.free()
+	_ok(_m.stadium_ticks > 0 and _m.stadium_max_usec < 2000,
+			"stadium quarter-second tick sampled and below the headless sanity cap (max %d us)" % _m.stadium_max_usec)
+	digest.append("stadium tick spent_usec max %d, mean %.2f (%d ticks)" % [_m.stadium_max_usec,
+			float(_m.stadium_spent_usec) / maxi(1, _m.stadium_ticks), _m.stadium_ticks])
 	digest.append("the play: %d nights, %d checks" % [_nights, _plays])
 
 
@@ -1967,6 +2104,7 @@ func _check_race_restart() -> void:
 	m.pot = 80
 	var writes := bank.write_count()
 	m._race_done(2)
+	var before_restore := _stadium_ring()
 	var stake := m.pot
 	var respect := bank.respect
 	var races := int(bank.jobs.get("meet_race", 0))
@@ -1974,6 +2112,7 @@ func _check_race_restart() -> void:
 	bank.keep["wnrc_wins"] = 3
 	bank.save()
 	var reboot := _reload_rematch(bank)
+	_check_stadium_recovered(before_restore, "before reopening after the race")
 	_until(func() -> bool: return m.busy(), Activity.RESUME_SETTLE + 2.0)
 	_ok(m.meet_i == 1 and m.pot == stake
 			and reboot.respect == respect and int(reboot.jobs.get("meet_race", 0)) == races,
@@ -1989,15 +2128,24 @@ func _check_race_restart() -> void:
 	_ok(reboot.respect == respect and int(reboot.jobs.get("meet_race", 0)) == races,
 			"NM06: reopening and continuing cannot collect a second race payment")
 	_ok(_until(_in.bind(Meet.Stage.RAID2), 20.0), "stadium restart setup: the second raid begins")
+	var restored_ring := _stadium_ring()
+	var restored_patrol: Driver = m._stadium_patrol
+	_ok(restored_ring.size() == Meet.RING_CARS and m._bawarka.visible and m._porsze.visible,
+			"NM08: the restored stadium has a full cast")
 	_park_at(m.meets[1]["at"])
 	_ok(_until(func() -> bool: return m.search_found, Meet.SEARCH_T + 2.0) and m.pot == maxi(stake / 2, 1),
 			"stadium restart setup: the searchlight finds the car and fines the stake")
 	var fined_stake := m.pot
 	var after_fine := _reload_rematch(reboot)
+	_check_stadium_recovered(restored_ring, "before reopening after the verdict")
+	_ok(restored_patrol != null and restored_patrol.pooled and not restored_patrol.active,
+			"NM04: restoring a verdict releases the old scene patrol")
 	_until(func() -> bool: return m.busy(), Activity.RESUME_SETTLE + 2.0)
 	_ok(_in(Meet.Stage.TO_DRAG) and m.target_position() == m.strip_at(0.0),
 			"stadium restart: the searchlight verdict resumes at the drag approach")
 	_ok(m.pot == fined_stake, "stadium restart: the fined stake stays at %d, got %d" % [fined_stake, m.pot])
+	_ok(not m._pool.visible and _hud.search_prompt.is_empty() and m._search_t < 0.0,
+			"NM04: a saved verdict does not start a second search or show its instruction")
 	_ok(after_fine.respect == respect and int(after_fine.jobs.get("meet_race", 0)) == races,
 			"stadium restart: the searchlight verdict keeps the single race payment")
 	_hud.abort_pressed.emit()
@@ -2013,6 +2161,219 @@ func _check_race_restart() -> void:
 	after_fine.free()
 	reboot.free()
 	bank.free()
+
+
+## Drive the activity tick with both crossing endpoints outside the searchlight.
+func _check_searchlight() -> void:
+	var m := _m
+	var centre: Vector3 = m.meets[1]["at"]
+	var calm_was := Access.calm
+	for scenario: String in ["escape", "crossing", "moving beam", "abort"]:
+		_jump("meet2")
+		var ring := _stadium_ring()
+		var raids := _police.raid_attempts
+		var sent := _police.raids.size()
+		var withdrawals := _hud.withdrawn.count(Meet.SEARCH_OBJECTIVE)
+		Access.calm = scenario == "moving beam"
+		_police.patrols_available = not Access.calm
+		m._step_t = 0.0
+		_park_at(centre)
+		m._raid()
+		var patrol: Driver = m._stadium_patrol
+		_ok(patrol != null and patrol.parked and patrol.lights, "NM04: the lit stadium patrol is present for " + scenario)
+		m.pot = 160
+		var towards := (m._exit_a - centre).slide(Vector3.UP).normalized()
+		var sideways := towards.cross(Vector3.UP) * (Meet.SEARCH_R + 2.0)
+		match scenario:
+			"abort":
+				_hud.abort_pressed.emit()
+			"escape":
+				_park_at(centre - towards * (Meet.SEARCH_LEAVE + 1.0))
+				m._process(Meet.TICK)
+				_ok(m.search_clear and not m.search_found, "NM04: clear immediately on the safe side of the plaza")
+			"crossing":
+				_park_at(m._exit_a + sideways)
+				m._process(Meet.TICK)
+				_ok(m._pool.visible, "NM04: the car beside exit A is outside the pool")
+				_park_at(m._exit_a - sideways)
+				m._process(Meet.TICK)
+				_ok(m.search_found and not m.search_clear and _police.raids.size() == sent + 1,
+						"NM04: crossing the stationary pool between ticks dispatches once")
+			"moving beam":
+				var t := Meet.SEARCH_LIT + 2.0 * Meet.TICK
+				var beam_start := m.search_pos(t)
+				var advance := (m.search_pos(t + Meet.TICK) - beam_start).slide(Vector3.UP)
+				var axis := advance.normalized()
+				var cross_at := beam_start + axis * (Meet.SEARCH_R + advance.length() * 0.25)
+				sideways = axis.cross(Vector3.UP) * (Meet.SEARCH_R + 2.0)
+				_park_at(cross_at + sideways)
+				for i in roundi(t / Meet.TICK):
+					m._process(Meet.TICK)
+				# The dummy renderer cannot read back MultiMesh colours. Check the draw input at both phases.
+				var calm_colour := Meet._search_colour(0.0, Access.calm)
+				_ok(m._pool.visible and is_equal_approx(calm_colour.a, 0.55)
+						and Meet._search_colour(0.125, Access.calm).is_equal_approx(calm_colour)
+						and not Meet._search_colour(0.0, false).is_equal_approx(Meet._search_colour(0.125, false)),
+						"NM04: Calm keeps a visible steady pool throughout the sweep")
+				_park_at(cross_at - sideways)
+				m._process(Meet.TICK)
+				_ok(m.search_found and not m.search_clear and _police.raids.size() == sent,
+						"NM04: the moving pool catches a crossing that misses the old pool, even with zero patrols")
+		_frames(Meet.SEARCH_T + Meet.TICK)
+		var fined := scenario in ["crossing", "moving beam"]
+		_ok(_police.raid_attempts - raids == int(fined) and m.pot == (80 if fined else 160)
+				and not m._pool.visible and _hud.search_prompt.is_empty()
+				and _hud.withdrawn.count(Meet.SEARCH_OBJECTIVE) == withdrawals + 1,
+				"NM04: %s ends once and charges at most one fine" % scenario)
+		if scenario != "abort":
+			_hud.abort_pressed.emit()
+		else:
+			_ok(not m.search_found and not m.search_clear, "NM04: abort has no search verdict")
+		_check_stadium_recovered(ring, "after " + scenario)
+		_ok(patrol != null and patrol.pooled and not patrol.active, "NM04: the scene patrol returns to its pool after " + scenario)
+	Access.calm = calm_was
+	_police.patrols_available = true
+
+
+## Drive quit and checkpoint restore through the activity with the real police and traffic pools.
+func _check_stadium_reserve_lifecycle() -> void:
+	var m := _m
+	var rig := Node3D.new()
+	m.get_parent().add_child(rig)
+	var road := Traffic.new()
+	var police := Police.new()
+	var police_hud := preload("res://scripts/hud.gd").new()
+	for node: Node in [road, police, police_hud]:
+		rig.add_child(node)
+		node.set_process(false)
+	await road.setup(m.graph, m.map, null, {})
+	police.setup({"graph": m.graph, "map": m.map, "traffic": road,
+			"car": _car, "hud": police_hud, "wallet": _wallet}, {}, rig)
+	m.police = police
+
+	var bank := _rematch_bank(false)
+	_jump("meet2")
+	_ok(_until(_in.bind(Meet.Stage.RAID2), 8.0), "NM04 audit: the first night reaches NALOT")
+	var reserve: Traffic.Driver = m._stadium_patrol
+	_ok(reserve != null and reserve.active and police._unit_of.get(reserve) == police._scene_reserve
+			and police._scene_reserve in police._units, "NM04 audit: the first raid binds the reserve")
+	_hud.abort_pressed.emit()
+	_check_stadium_reserve_idle(police, road, reserve, "after quit")
+
+	var reboot := _reload_rematch(bank)
+	_frames(Activity.RESUME_SETTLE + 1.0)
+	_ok(m.idle(), "NM04 audit: reopening after explicit quit leaves the night closed")
+	_check_stadium_reserve_idle(police, road, reserve, "after reopening the quit night")
+
+	_jump("meet2")
+	_ok(_until(_in.bind(Meet.Stage.RAID2), 8.0), "NM04 audit: the second night reaches NALOT")
+	_ok(reserve != null and m._stadium_patrol == reserve and reserve.active
+			and police._unit_of.get(reserve) == police._scene_reserve and police._units.count(police._scene_reserve) == 1,
+			"NM04 audit: the second raid binds the same reserve exactly once")
+	var centre: Vector3 = m.meets[1]["at"]
+	var safe_side := (centre - m._exit_a).slide(Vector3.UP).normalized()
+	_park_at(centre + safe_side * (Meet.SEARCH_LEAVE + 1.0))
+	_ok(_until(func() -> bool: return m.search_clear, Meet.TICK * 2.0),
+			"NM04 audit: clearing the search saves the second night's verdict")
+	var restored := _reload_rematch(reboot)
+	_ok(_until(_in.bind(Meet.Stage.TO_DRAG), Activity.RESUME_SETTLE + 2.0),
+			"NM04 audit: the saved verdict restores to the drag approach")
+	_check_stadium_reserve_idle(police, road, reserve, "after restoring the second night's verdict")
+	_hud.abort_pressed.emit()
+	_director.wallet = _wallet
+	m.wallet = _wallet
+	m.police = _police
+	restored.free()
+	reboot.free()
+	bank.free()
+	rig.free()
+
+
+## The shared dispatch pool stays full and the unbound reserve belongs to neither police list.
+func _check_stadium_reserve_idle(police: Police, road: Traffic, reserve: Traffic.Driver, when: String) -> void:
+	var unit := police._scene_reserve
+	_ok(_m._stadium_patrol == null and reserve != null and not reserve.active and reserve.slot == -1
+			and reserve not in road.drivers() and unit.driver == null and unit not in police._units
+			and unit not in police._free and police._unit_of.is_empty() and police._units.size() == Police.POOL
+			and police._free.size() == Police.POOL and road._free_slots[Traffic.Kind.POLICE].size() == Police.POOL,
+			"NM04 audit: no reserve or shared pool leak " + when)
+
+
+## Use the real viewport input path with a gas finger owned by the real Classic HUD.
+func _check_touch_shifts() -> void:
+	var m := _m
+	var view := SubViewport.new()
+	view.size = Vector2i(640, 360)
+	view.disable_3d = true
+	root.add_child(view)
+	var touch_hud := preload("res://scripts/hud.gd").new()
+	view.add_child(touch_hud)
+	touch_hud.set_scheme(touch_hud.CLASSIC)
+	touch_hud.set_nitro(true, 1.0)
+	var language := Meet.Lang.code
+	for left_handed: bool in [false, true]:
+		Meet.Lang.set_code("en" if left_handed else "pl")
+		_jump("stage")
+		touch_hud.set_left_handed(left_handed)
+		touch_hud._layout()
+		m._tacho.reparent(touch_hud, false)
+		await process_frame
+		var dial := m._tacho.centre()
+		var gas := touch_hud._gas_centre()
+		var gas_rect := touch_hud.spotlight_target_rect("gas")
+		_ok(gas_rect.has_point(gas) and not gas_rect.intersects(m._tacho._touch_hint.get_global_rect()),
+				"NM05: the instruction leaves GAZ clear in each handed layout")
+		_touch(view, 0, gas, true)
+		_touch(view, 1, dial, true)
+		_touch(view, 1, dial, false)
+		_ok(m._gear == 0 and not m._tacho._touch_hint.visible and touch_hud.gas,
+				"NM05: a second finger on the dial cannot shift in staging")
+		_ok(_drive_until(_in.bind(Meet.Stage.DRAG), 5.0, float(touch_hud.gas)), "NM05: touch launches the drag")
+		_driven(DT, float(touch_hud.gas))
+		var hint := m._tacho._touch_hint
+		var words := Meet.DialogueTable.words("night_meet", "drag_touch_shift")
+		var far := Vector2(dial.x, view.size.y * 0.42)
+		_touch(view, 0, gas, false)
+		_touch(view, 0, gas, true)
+		_ok(m._gear == 0 and touch_hud.gas, "NM05: GAZ holds throttle without shifting in a live drag")
+		var brake := touch_hud._brake_centre()
+		_touch(view, 1, brake, true)
+		_ok(m._gear == 0 and touch_hud.brake and touch_hud.gas, "NM05: HAMULEC brakes without shifting while GAZ is held")
+		_touch(view, 1, brake, false)
+		var nitro := touch_hud._nitro_centre()
+		_touch(view, 1, nitro, true)
+		_ok(m._gear == 0 and touch_hud.nitro_held, "NM05: the nitro button keeps its own touch")
+		_touch(view, 1, nitro, false)
+		_ok(m._gear == 0 and m._tacho.k < Meet.SHIFT_SHOW
+				and hint.visible and words[0] != words[1]
+				and hint.text == Meet.Lang.pick(words[0], words[1]) and touch_hud.gas,
+				"NM05: the screen-tap instruction is visible below yellow")
+		_ok(far.distance_to(dial) > m._tacho.radius() * 1.2, "NM05: the touch fixture reaches beyond the dial")
+		for gear in range(1, Meet.GEARS.size()):
+			_ok(hint.visible, "NM05: the touch instruction stays up through gear %d" % gear)
+			var shift_at := far if gear % 2 == 1 else dial
+			_touch(view, 1, shift_at, true)
+			_ok(m._gear == gear and touch_hud.gas and _hud.banner != "",
+					"NM05: one press on free screen space shifts once with GAZ held and shows its grade")
+			_touch(view, 1, shift_at, false)
+			_ok(m._gear == gear and touch_hud.gas, "NM05: release changes neither gear nor gas")
+		_touch(view, 1, dial, true)
+		_touch(view, 1, dial, false)
+		_ok(m._gear == 4 and not hint.visible and touch_hud.gas, "NM05: fifth has no further shift or instruction")
+		_touch(view, 0, gas, false)
+		_ok(not touch_hud.gas, "NM05: releasing the gas finger ends the hold")
+		m._tacho.reparent(_hud, false)
+		_hud.abort_pressed.emit()
+	Meet.Lang.set_code(language)
+	view.free()
+
+
+func _touch(view: Viewport, index: int, at: Vector2, pressed: bool) -> void:
+	var tap := InputEventScreenTouch.new()
+	tap.index = index
+	tap.position = at
+	tap.pressed = pressed
+	view.push_input(tap, true)
 
 
 ## The live night guards cover acceptance, fines, and presentation crossing beat boundaries.

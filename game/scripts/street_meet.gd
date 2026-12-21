@@ -102,8 +102,11 @@ const MOTTO := ["Ćwiartka nie kłamie.", "The quarter mile doesn't lie."]
 ## The Palace's west forecourt was tried first: the club's pack then leaves by Emilii Plater and
 ## jams four wide at its first left turn (race bench Pack order); from here it leaves by
 ## Marszałkowska as before.
+## Meet 1 moved again 49 m north-east (F 2026-12-21, "the Nocny spot stands right inside the Christmas
+## tree"): the crystal tree at the Plac Centralny entrance (2026-12-14) stood 7 m from the middle;
+## check_street_meet.gd now keeps the ring clear of it and of the market's lit trees and arches.
 const MEETS := [
-	{"id": "defilad", "name": ["Plac Defilad", "Plac Defilad"], "ll": [52.232447, 21.009215]},
+	{"id": "defilad", "name": ["Plac Defilad", "Plac Defilad"], "ll": [52.232628, 21.009875]},
 	{"id": "narodowy", "name": ["Parking pod Narodowym", "The car park by the National Stadium"], "ll": [52.241117, 21.043449]},
 ]
 ## Where Darek waits in person (the questline's start pin, story_quests.gd): the kerb of Parkingowa
@@ -132,6 +135,7 @@ const RING_LIFE := 25.0
 ## The ring of parked cars and the people at a meet.
 const RING_CARS := 6
 const RING_R := 13.0
+const STADIUM_RETIRE_M := 150.0
 const CROWD := 16
 const CROWD_R := 9.5
 ## The donut: radius (m), turn rate (rad/s), the tail out (rad).
@@ -182,6 +186,7 @@ const SEARCH_LIT := 4.0
 const SEARCH_R := 7.0
 const SEARCH_EXIT := 30.0
 const SEARCH_LEAVE := 50.0
+const SEARCH_OBJECTIVE := "meet_searchlight"
 const CHASER_AT := 3.2
 ## The pin (the next destination) comes this long after the sirens start, once the cordon has
 ## closed in, whether or not the chase is still on.
@@ -439,6 +444,10 @@ var _drift_a := 0.0
 var _drifting := false
 ## Meet 2's tandem: Darek's Bawarka on Lena's bumper.
 var _tandem := false
+## We still own the parked stadium cast, possibly after the drag pin.
+var _stadium_cast := false
+## The lit patrol at search exit B belongs to the scene, never to the chasers.
+var _stadium_patrol: Variant
 ## The raid's cordon: {d: police Driver, from, to: Vector3, yaw, t, dur, e, s}; leaving once the
 ## player is away (out of sight, one a tick).
 var _cordon: Array[Dictionary] = []
@@ -447,6 +456,8 @@ var _cordon_leaving := false
 var _chasers_sent := false
 ## The searchlight (raid 2): seconds since NALOT! (-1 off), the two exits, the pool's disc, the verdict.
 var _search_t := -1.0
+var _search_sample_t := 0.0
+var _search_sample_at := Vector2.ZERO
 var _exit_a := Vector3.ZERO
 var _exit_b := Vector3.ZERO
 var _pool: MultiMeshInstance3D
@@ -1264,7 +1275,7 @@ class DragTree extends Control:
 
 
 ## The drag's manual gearbox (F 2026-11-08): a rev counter with the current shift grade, needle,
-## gear and speed. A tap anywhere on it shifts up (a second finger, the gas held);
+## gear and speed. A tap off the HUD buttons shifts up (a second finger, the gas held);
 ## the context button (keyboard, pad A) still does too.
 class DragTacho extends Control:
 	signal shift
@@ -1282,12 +1293,35 @@ class DragTacho extends Control:
 	var staging := false
 	var launch := Vector2(0.55, 0.78)
 	var _t := 0.0
+	var _touch_hint: Label
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		# The offsets too (F 2026-11-08: with the anchors alone the control stayed 0 × 0 under the
 		# HUD's CanvasLayer and the tree drew as a sliver in the top-left corner).
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_touch_hint = Label.new()
+		_touch_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_touch_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_touch_hint.add_theme_color_override("font_outline_color", Color(0.03, 0.03, 0.04, 0.9))
+		_touch_hint.add_theme_constant_override("outline_size", 4)
+		_touch_hint.hide()
+		add_child(_touch_hint)
+		resized.connect(_layout_touch_hint)
+		_layout_touch_hint()
+
+	## An independent label keeps the instruction in place through the dial's grade changes.
+	func show_touch_hint(on: bool) -> void:
+		if on:
+			var words := DialogueTable.words("night_meet", "drag_touch_shift")
+			_touch_hint.text = Lang.pick(words[0], words[1])
+		_touch_hint.visible = on
+
+	func _layout_touch_hint() -> void:
+		var r := radius()
+		_touch_hint.add_theme_font_size_override("font_size", roundi(r * 0.18))
+		_touch_hint.position = Vector2(0.0, centre().y - r * 1.55)
+		_touch_hint.size.x = size.x
 
 	func radius() -> float:
 		return clampf(size.y * 0.15, 64.0, 200.0)
@@ -1310,10 +1344,11 @@ class DragTacho extends Control:
 			queue_redraw()
 
 	func _input(event: InputEvent) -> void:
-		if not visible:
+		if not is_visible_in_tree() or staging or gear >= gears - 1:
 			return
-		if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
-			if (event as InputEventScreenTouch).position.distance_to(centre()) <= radius() * 1.2:
+		if event is InputEventScreenTouch and event.pressed:
+			var controls := get_parent()
+			if controls.has_method("allows_drag_shift_touch") and controls.allows_drag_shift_touch(event.position):
 				get_viewport().set_input_as_handled()
 				shift.emit()
 
@@ -1392,9 +1427,9 @@ func _process(dt: float) -> void:
 	if dt <= 0.0:
 		return
 	var t0 := Time.get_ticks_usec()
-	if _scene.visible:
+	if _scene.visible and (_drifting or _crowd_run > 0.0):
 		_scene_frame(dt)
-	if not _racers.is_empty():
+	if not _racers.is_empty() and (not _stadium_cast or _tandem):
 		_glides(dt)
 		_racer_dots()
 	if _race != null:
@@ -1436,6 +1471,12 @@ func _tick(dt: float) -> void:
 	if stage != Stage.NONE:
 		_night_t += _due
 		_mandat_poll()
+	if _search_t >= 0.0:
+		_search_check()
+	if _stadium_cast and not _tandem:
+		_stadium_leave()
+	if stage == Stage.DRAG:
+		_drag_touch_hint()
 	if not _cordon.is_empty():
 		var c0: Vector3 = (_cordon[0]["to"] as Vector3)
 		var raiding := stage == Stage.RAID or stage == Stage.RAID2
@@ -1487,7 +1528,10 @@ func _run_tick(_dt: float) -> void:
 					hud.show_pill("START DRAG", "START DRAG", "drag")
 				elif not _button_needed() and hud.pill_shown("drag"):
 					hud.hide_pill()
-			_status("ZIELENIECKA · DRAG", "Wjedź powoli na linię pod bramą", "Drive slowly onto the line under the gate",
+			# Keep the stage's automatic status toast from taking the search objective's slot.
+			var hint := "" if _search_t >= 0.0 else "Wjedź powoli na linię pod bramą"
+			var hint_en := "" if _search_t >= 0.0 else "Drive slowly onto the line under the gate"
+			_status("ZIELENIECKA · DRAG", hint, hint_en,
 					_at, line_at, COLOUR)
 			if stage == Stage.WATCH and not _airborne and distance <= LINE_R and _kmh <= STAGE_KMH:
 				_stage()
@@ -1731,8 +1775,8 @@ func _refused(timed_out: bool) -> void:
 
 
 ## F 2026-12-03 ("in drag it's not useful to have something there"): on touch the top row's context
-## button stays empty through the drag, since stopping on the line stages the car and a tap on the rev
-## counter shifts. Keys (M) and the pad (A) press the context button, so START DRAG and ⬆ BIEG show
+## button stays empty through the drag, since stopping on the line stages the car and a tap on free
+## screen space shifts. Keys (M) and the pad (A) press the context button, so START DRAG and ⬆ BIEG show
 ## for them only.
 func _button_needed() -> bool:
 	return hud.get("pad_mode") == true or hud.get("keys_mode") == true
@@ -1831,6 +1875,7 @@ func _approach_meet() -> void:
 ## The scene at meet `i`: the marks and the drift in the middle (meet 0 only), the crowd, the ring
 ## of parked racers (traffic's pool cars, or the racers who got here), Darek's car.
 func _show_meet(i: int) -> void:
+	_retire_stadium_cast()
 	meet_i = i
 	var m: Dictionary = meets[i]
 	var c: Vector3 = m["at"]
@@ -1952,7 +1997,7 @@ func _stop_tell() -> void:
 		police.sfx.meet_warning_siren(Vector3.INF)
 
 
-## The sirens: police.gd's raid on the meet, the crowd runs, every racer scatters.
+## The sirens scatter the opening pack. At the stadium the crowd runs and the search starts.
 func _raid(clean_exit := false) -> void:
 	var m: Dictionary = meets[meet_i]
 	_stop_tell()
@@ -1980,9 +2025,12 @@ func _raid(clean_exit := false) -> void:
 	_crowd_run = 0.01
 	_drifting = false
 	_tandem = false
-	_scatter()
 	if meet_i == 0:
+		_scatter()
 		_race_prepare()
+	else:
+		_glow_frame()
+		_racer_dots()
 	var boxed := 0 if (raid_clean or meet_i == 1) else _cordon_in()
 	_log("raid at %s: %d patrol cars, %d in the cordon" % [m["id"], sent, boxed])
 
@@ -2036,10 +2084,21 @@ func _search_begin() -> void:
 	var ang := atan2(to.z - c.z, to.x - c.x) if bool(strip.get("ok", false)) else 0.0
 	_exit_a = _exit_point(c, ang)
 	_exit_b = _exit_point(c, ang + PI * 0.8)
+	if police != null and police.has_method("scene_car"):
+		var door: Dictionary = meets[1]["door"]
+		var out := _exit_b - c
+		_stadium_patrol = police.scene_car(int(door["e"]), 0, float(door["s"]), _exit_b,
+				atan2(out.x, out.z), 0, true)
 	_search_t = 0.0
+	_search_sample_t = 0.0
+	var at: Vector3 = vehicle.call()[0] if vehicle.is_valid() else _at
+	_search_sample_at = Vector2(at.x, at.z)
 	search_found = false
 	search_clear = false
+	_search_frame(0.0)
 	_pool.visible = true
+	var words := DialogueTable.words("night_meet", "searchlight_objective")
+	hud.toast(words[0], words[1], Messages.QUEST_LINE, SEARCH_OBJECTIVE)
 	_log("searchlight: exits %s and %s" % [str(_exit_a), str(_exit_b)])
 
 
@@ -2050,42 +2109,83 @@ func search_pos(t: float) -> Vector3:
 	return _exit_a.lerp(_exit_b, clampf((t - SEARCH_LIT) / (SEARCH_T - SEARCH_LIT), 0.0, 1.0))
 
 
-## Per frame: the pool moves, you are found inside it or still in the square when it has looked everywhere,
-## you are clear once SEARCH_LEAVE m out.
+## Keep the visible pool moving smoothly. The quarter-second tick sweeps its collision.
 func _search_frame(dt: float) -> void:
 	_search_t += dt
-	var p := Vector2(_at.x, _at.z)
-	var c: Vector3 = meets[1]["at"]
 	var pool := search_pos(_search_t)
-	var red := fmod(_search_t * 4.0, 1.0) < 0.5
-	var on := 0.0 if Access.calm else 1.0
 	var sc := SEARCH_R / 3.6
 	_pool.multimesh.set_instance_transform(0, Transform3D(Basis().scaled(Vector3(sc, 1.0, sc)), pool + Vector3(0, 0.07, 0)))
-	_pool.multimesh.set_instance_color(0, Color(1.0, 0.95, 0.75, 0.55 * on) if not red else Color(0.85, 0.9, 1.0, 0.55 * on))
-	if p.distance_to(Vector2(c.x, c.z)) >= SEARCH_LEAVE:
+	_pool.multimesh.set_instance_color(0, _search_colour(_search_t, Access.calm))
+
+
+## Calm holds one tint at the same opacity as the ordinary pool.
+static func _search_colour(t: float, calm: bool) -> Color:
+	var cool := not calm and fmod(t * 4.0, 1.0) < 0.5
+	return Color(0.85, 0.9, 1.0, 0.55) if cool else Color(1.0, 0.95, 0.75, 0.55)
+
+
+## Sweep in the pool's frame of reference. Split the sample when the stationary pool starts moving.
+func _search_check() -> void:
+	var c: Vector3 = meets[1]["at"]
+	var centre := Vector2(c.x, c.z)
+	var from := _search_sample_at
+	var start := _search_sample_t
+	var end := minf(_search_t, SEARCH_T)
+	var at := Vector2(_at.x, _at.z)
+	if _search_t > end:
+		at = from.lerp(at, (end - start) / (_search_t - start))
+	var escaped_at_start := from.distance_squared_to(centre) >= SEARCH_LEAVE * SEARCH_LEAVE
+	if not escaped_at_start:
+		if start < SEARCH_LIT and end > SEARCH_LIT:
+			var mid := from.lerp(at, (SEARCH_LIT - start) / (end - start))
+			if _search_crossed(from, mid, start, SEARCH_LIT):
+				_search_found()
+				return
+			from = mid
+			start = SEARCH_LIT
+		if _search_crossed(from, at, start, end):
+			_search_found()
+			return
+	if escaped_at_start or at.distance_squared_to(centre) >= SEARCH_LEAVE * SEARCH_LEAVE:
 		_search_end()
 		search_clear = true
 		_save_stake(true)
-		_log("searchlight: clear at %.1f s" % _search_t)
-	elif p.distance_to(Vector2(pool.x, pool.z)) <= SEARCH_R or _search_t >= SEARCH_T:
+		_log("searchlight: clear at %.1f s" % end)
+	elif end >= SEARCH_T:
 		_search_found()
+	else:
+		_search_sample_at = at
+		_search_sample_t = end
+
+
+## Intersect the segment between simultaneous car-minus-pool samples with the pool's disc.
+func _search_crossed(from: Vector2, to: Vector2, start: float, end: float) -> bool:
+	var a := search_pos(start)
+	var b := search_pos(end)
+	var closest := Geometry2D.get_closest_point_to_segment(Vector2.ZERO,
+			from - Vector2(a.x, a.z), to - Vector2(b.x, b.z))
+	return closest.length_squared() <= SEARCH_R * SEARCH_R
 
 
 func _search_found() -> void:
+	if _search_t < 0.0:
+		return
 	search_found = true
 	_search_end()
 	_show_meet_banner(Lang.pick("ZNALEZIONY!", "FOUND!"), Color("#ff2a3a"), 1.6)
 	var sent := 0
 	if police != null and police.has_method("raid"):
-		sent = int(police.raid(meets[1]["at"], RAID_CARS, RAID_LEVEL, 0.0))
+		sent = int(police.raid(meets[1]["at"], RAID_CARS, RAID_LEVEL, 0.0, false))
 	_raid2_pursuit = sent > 0
 	_fine_pot(true)
 	_log("searchlight: found, %d patrol cars" % sent)
 
 
 func _search_end() -> void:
+	if _search_t >= 0.0 and is_instance_valid(hud):
+		hud.withdraw(SEARCH_OBJECTIVE)
 	_search_t = -1.0
-	if _pool != null:
+	if is_instance_valid(_pool):
 		_pool.visible = false
 
 
@@ -2201,9 +2301,10 @@ func _racer_dots() -> void:
 		return
 	var pts := PackedVector2Array()
 	var cols := PackedColorArray()
-	if stage in [Stage.RAID, Stage.RAID2, Stage.RACE]:
+	if stage in [Stage.RAID, Stage.RACE]:
 		for r in _racers:
-			if r["d"] == null and r["node"] == null:
+			var d = r["d"]
+			if r.get("there", false) or (not d.active if d != null else r["node"] == null):
 				continue
 			var p := _racer_pos(r)
 			pts.append(Vector2(p.x, p.z))
@@ -2213,8 +2314,8 @@ func _racer_dots() -> void:
 
 ## The COTAM pin after a raid: meet 2 (and the race to it), or the drag.
 func _pin() -> void:
-	_scene.visible = false
 	if meet_i == 0:
+		_scene.visible = false
 		var m: Dictionary = meets[1]
 		hud.show_note("COTAM · WNRC", Lang.pick("📍 %s. Kto pierwszy, ten lepszy. Psy szukają nas tutaj, nie tam." % m["name"][0],
 				"📍 %s. First there wins. The cops are looking for us here, not there." % m["name"][1]), COTAM_COLOUR,
@@ -2223,7 +2324,6 @@ func _pin() -> void:
 	else:
 		hud.show_note("COTAM · WNRC", Lang.pick("📍 Zieleniecka, pod dworcem Stadion. Drag. %s" % MOTTO[0],
 				"📍 Zieleniecka, by Stadion station. Drag. %s" % MOTTO[1]), COTAM_COLOUR, Messages.QUEST_LINE)
-		_release_racers()
 		_approach_drag()
 	Access.buzz(40, 0.4)
 	_log("pin: %s" % ("race to %s" % meets[1]["id"] if meet_i == 0 else "the drag"))
@@ -2549,6 +2649,7 @@ func _race_done(p: int) -> void:
 ## Set up the stadium ring after the race or when restoring a paid race.
 func _show_second_meet() -> void:
 	_show_meet(1)
+	_stadium_cast = true
 	var slots: Array = meets[1]["slots"]
 	var c: Vector3 = meets[1]["at"]
 	var door: Dictionary = meets[1]["door"]
@@ -2578,9 +2679,43 @@ func _show_second_meet() -> void:
 	_put_node(_skajlajner, c + (last - c) * 0.6, atan2(-(c.x - last.x), -(c.z - last.z)))
 
 
+## The pin can go ahead while the cars stay. Retire the cast together once none remains in view.
+func _stadium_leave() -> void:
+	var c: Vector3 = meets[1]["at"]
+	if Vector2(_at.x - c.x, _at.z - c.z).length_squared() <= STADIUM_RETIRE_M * STADIUM_RETIRE_M:
+		return
+	for r in _racers:
+		var d = r["d"]
+		if (d != null and d.active or r["node"] != null) and traffic.on_screen(_racer_pos(r), 2.0):
+			return
+	if _stadium_patrol != null and _stadium_patrol.active and traffic.on_screen(_stadium_patrol.pos, 2.0):
+		return
+	_retire_stadium_cast()
+
+
+## Stadium cars stay parked for their whole visit, so they go straight back to the pool.
+func _retire_stadium_cast() -> void:
+	if _stadium_patrol != null:
+		if is_instance_valid(police):
+			police.scene_leave(_stadium_patrol)
+		_stadium_patrol = null
+	if not _stadium_cast:
+		return
+	_stadium_cast = false
+	for r in _racers:
+		var d = r["d"]
+		if d != null and d.active and is_instance_valid(traffic):
+			traffic.drop_parked(d)
+	_racers.clear()
+	for n: Node3D in [_bawarka, _porsze, _scene]:
+		if is_instance_valid(n):
+			n.visible = false
+
+
 ## Moving pool cars return to traffic. Parked cars wait for room to merge, and node drivers leave.
 func _release_racers() -> void:
 	_race_end()
+	_retire_stadium_cast()
 	for r in _racers:
 		var d = r["d"]
 		if d != null and d.active:
@@ -2684,7 +2819,8 @@ func _scene_frame(dt: float) -> void:
 			var p: Vector3 = _crowd_at[k] * (1.0 + _crowd_run * 0.6)
 			cm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, atan2(-p.x, -p.z)), p))
 		if _crowd_run > 4.0:
-			_crowd.visible = false
+			if not _stadium_cast:
+				_crowd.visible = false
 			_crowd_run = 0.0
 
 
@@ -2824,6 +2960,7 @@ func _stage() -> bool:
 	_rev_gas = false
 	_tacho.launch = launch_zone(_night)
 	_tacho.staging = true
+	_tacho.show_touch_hint(false)
 	_quiet(true)
 	hide_status()
 	if dialogue != null and dialogue.bubbles != null:
@@ -2900,6 +3037,7 @@ func _drag_frame(dt: float) -> void:
 			car.nitro_wait = false  # A tap kept on the line fires with the green.
 			_drag_t = 0.0
 			_tacho.staging = false
+			_drag_touch_hint()
 			_launch(launch_grade(_revs, _night))
 			Access.buzz(80, 0.8)
 			hud.cue("go")
@@ -2966,6 +3104,11 @@ func _update_tacho(speed: float) -> void:
 	_tacho.gear = _gear
 	_tacho.kmh = speed * 3.6
 	_tacho.grade = shift_grade_at(_tacho.k, _shift_w)
+
+
+## Teach the screen tap on touch. The pad and keys keep the context button's instruction.
+func _drag_touch_hint() -> void:
+	_tacho.show_touch_hint(_gear < GEARS.size() - 1 and not _button_needed())
 
 
 ## The drag's quiet screen on or off: the HUD's ticker, notes and toasts, and every bubble.
@@ -3040,6 +3183,7 @@ func _shift_pressed() -> void:
 ## green), "late" (a slow shift), "early" (a bog), "auto" (the box did it).
 func _shift(how: String, k := 1.0) -> void:
 	_gear += 1
+	_drag_touch_hint()
 	_shift_w = -1.0
 	_update_tacho(car.vel.length())
 	hud.hide_pill()
@@ -3220,6 +3364,8 @@ func _restore_car() -> void:
 
 
 func _exit_tree() -> void:
+	_retire_stadium_cast()
+	_search_end()
 	_restore_car()
 
 
@@ -3392,6 +3538,7 @@ func jump(beat: String) -> void:
 			# PT-73: the jump skips the drive and can leave its approach toast on the drag screen.
 			var directions := _meet_directions()
 			hud.dismiss_toast(directions[0], directions[1])
+			_search_end()
 			_release_racers()
 			_scene.visible = false
 			meet_i = 1

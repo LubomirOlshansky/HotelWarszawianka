@@ -191,7 +191,10 @@ func _scripts() -> void:
 			and main.contains("_pause.release(PauseReasons.MENU)"), "the pause screen's hold and release are not in main.gd")
 	var pm := FileAccess.get_file_as_string("res://scripts/pause_menu.gd")
 	var bind := _body(pm, "func bind(host: Node, release: Callable) -> void:")
-	_ok(bind.contains("release.call()") and bind.contains("resumed.connect(leave)") and bind.count("leave.call()") == 4, "a pause screen row opens a card without letting go of the pause screen's reason")
+	_ok(bind.contains("release.call()") and bind.contains("resumed.connect(leave)") and bind.count("leave.call()") == 5, "a pause screen row opens a card without letting go of the pause screen's reason")
+	_ok(bind.contains("feedback_pressed.connect") and bind.contains("settings_panel.open_feedback()")
+			and FileAccess.get_file_as_string("res://scripts/settings_panel.gd").contains("func open_feedback()"),
+			"the pause screen's NAPISZ DO AUTORA row (F 21 Dec) does not open the feedback card")
 	_ok(_body(main, "func _open_full_map() -> void:").contains("_pause.hold(PauseReasons.MAP)") \
 			and _body(main, "func _close_full_map() -> void:").contains("_pause.release(PauseReasons.MAP)"), "the full map's hold and release are not in _open_full_map and _close_full_map")
 
@@ -480,9 +483,9 @@ func _menu_snapshot() -> void:
 	var actions: Array[String] = []
 	for b: Button in rows.get_children():
 		actions.append(String(b.name))
-	_ok(actions == ["resume", "map", "quests", "settings", "howto"], "original five Pause actions: %s" % [actions])
+	_ok(actions == ["resume", "map", "quests", "settings", "howto", "feedback"], "the five original Pause actions and the author button: %s" % [actions])
 	for i in rows.get_child_count():
-		_box(menu, NodePath("Menu/Rows/" + actions[i]), Rect2(62, 94 + 56 * i, 300, 48))
+		_box(menu, NodePath("Menu/Rows/" + actions[i]), Rect2(62, 60 + 48 * i, 300, 44))  # six 44 pt rows: the squeezed stack (chapter line out)
 	_box(menu, ^"Now", Rect2(564, 22, 330, 292))
 	_box(menu, ^"Now/Summary/kicker", Rect2(582, 38, 188, 16))
 	_box(menu, ^"Now/Summary/distance", Rect2(786, 34, 90, 24))
@@ -502,6 +505,7 @@ func _menu_snapshot() -> void:
 	menu.quests_pressed.connect(func() -> void: pressed.append("quests"))
 	menu.settings_pressed.connect(func() -> void: pressed.append("settings"))
 	menu.howto_pressed.connect(func() -> void: pressed.append("howto"))
+	menu.feedback_pressed.connect(func() -> void: pressed.append("feedback"))
 	for row: Button in rows.get_children():
 		_menu_tap(view, row.get_global_rect().get_center())
 	_menu_tap(view, Vector2(730, 265) * menu.pt)
@@ -561,7 +565,7 @@ func _menu_snapshot() -> void:
 	_ok(wrapped.get_line_count() == 2 and wrapped.size.y == 42.0 * menu.pt,
 			"a two-line address grows by 21 pt while preserving both lines (%d lines, %.1f pt)" % [wrapped.get_line_count(), wrapped.size.y / menu.pt])
 	_box(menu, ^"Now", Rect2(564, 8, 330, 313))
-	_box(menu, ^"Menu/Rows/howto", Rect2(62, 274, 300, 44))
+	_box(menu, ^"Menu/Rows/howto", Rect2(62, 232, 300, 44))
 	_ok(menu.find_child("face", true, false) == null and menu.find_child("next_title", true, false) != null,
 			"unavailable portrait art leaves the chapter text visible")
 	longer.now.sub = (str(longer.now.sub) + " ").repeat(10)
