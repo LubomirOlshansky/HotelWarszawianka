@@ -68,6 +68,10 @@ LANDMARK_SCRIPTS = [
     "powisle_houses", "roof_dress", "tenement_trim", "osm_roofs", "old_town_roofs", "tarasy_screen",
     "spire_motion", "skwer_zlota", "plac_pieciu_rogow", "ratusz_hub", "rail_yard", "park_props_life",
     "park_props_play", "park_props_water", "patelnia", "places", "place", "first_scene", "tamka",
+    # Not city objects, but the landmark check runs them: it flies the helicopter at every site and
+    # picks rescue spots on them. #1825 changed heli.gd as `code`, so its own run left the check out
+    # and main went red (2026-12-21). `group_script_gaps` keeps this list honest.
+    "heli", "rescue_places",
 ]
 LANDMARKS = ["game/scripts/%s.gd" % name for name in LANDMARK_SCRIPTS] + [
     "game/scripts/landmarks/*.gd",  # TD-10: landmarks.gd's area files
@@ -313,6 +317,20 @@ def verify_cases() -> list[str]:
     return [n for n in re.findall(r"^\t\t([a-z0-9][a-z0-9-]*)\)", block, re.M) if n != "ios"]
 
 
+def group_script_gaps(group: str) -> list[str]:
+    """Game scripts a CI group's check scripts load by path whose own change wouldn't run that group."""
+    _rest, arms = _without_cases((ROOT / "tools" / "verify.sh").read_text(encoding="utf-8"))
+    gaps = set()
+    for step in steps()[group]:
+        for tool in re.findall(r"res://(tools/check_\w+\.gd)", arms[step]):
+            text = (ROOT / "game" / tool).read_text(encoding="utf-8")
+            for script in re.findall(r"load\(\"res://(scripts/[\w/]+\.gd)\"\)", text):
+                path = "game/" + script
+                if TIERS.index(tier_of(path)) < TIERS.index(group):
+                    gaps.add("%s loads %s (tier %s)" % (tool, path, tier_of(path)))
+    return sorted(gaps)
+
+
 def plan(tier: str, extra: list[str] | None = None) -> dict:
     """What the verify workflow runs for a tier (plus `extra`: new map steps, one shard of their own)."""
     groups = steps()
@@ -478,6 +496,7 @@ def selftest() -> int:
         (["game/scripts/landmarks/churches.gd"], "landmarks"),
         (["game/scripts/landmarks/skyline.gd.uid"], "landmarks"),
         (["game/data/courts.json"], "landmarks"),
+        (["game/scripts/heli.gd", "game/tools/check_heli_handling.gd"], "landmarks"),
         (["game/scripts/map_builder.gd"], "full"),
         (["game/scripts/map_builder.gd.uid"], "full"),
         (["game/scripts/city_barriers.gd"], "full"),
@@ -514,6 +533,9 @@ def selftest() -> int:
             failed += 1
     if plan("docs")["quick_matrix"]["include"] != [{"part": "none", "steps": ""}]:
         print("ci_tier selftest: FAIL: a docs change gets quick jobs")
+        failed += 1
+    for gap in group_script_gaps("landmarks"):
+        print("ci_tier selftest: FAIL: %s: its change must run the landmark check (add it to LANDMARK_SCRIPTS)" % gap)
         failed += 1
     # Registering checks: adding is cheap, anything else is full.
     sh = "x\n\tcase $s in\n\t\ta)\n\t\t\trun a ;;\n\t\tb)\n\t\t\trun b ;;\n\tesac\ny\n"
