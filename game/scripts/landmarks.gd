@@ -557,6 +557,9 @@ const INFO := {
 	"biurowiec_sklepienie": ["Biurowiec ze szklanym sklepieniem",
 			"Jasny gmach przy Senatorskiej z przeszklonym dachem atrium.",
 			"A pale Senatorska office with a glass barrel over its atrium."],
+	"mbpr": ["Mazowieckie Biuro Planowania Regionalnego",
+			"Długa płyta z paneli, z klatką schodową i sklepami u dołu.",
+			"A long panel slab with a stair core and shops below."],
 	"zus_senatorska": ["Zakład Ubezpieczeń Społecznych",
 			"Czerwone dachy i dwa dziedzińce przy Senatorskiej 6/8.",
 			"Red roofs and two courtyards at Senatorska 6/8."],
@@ -2492,6 +2495,7 @@ func _find_sites() -> void:
 	_run(&"_find_plac_teatralny", [])
 	_run(&"_find_biskupow_krakowskich", [])
 	_run(&"_find_zus_senatorska", [])
+	_run(&"_find_mbpr", [])
 	_run(&"_find_resort", [])
 	_run(&"_find_archiwum_agad", [])
 	_run(&"_find_gmach_chemii", [])
@@ -3257,6 +3261,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_biskupow_krakowskich", [s])
 			"zus_senatorska":
 				_run(&"_build_zus_senatorska", [s])
+			"mbpr":
+				_run(&"_build_mbpr", [s])
 			"resort":
 				_run(&"_build_resort", [s])
 			"archiwum_agad":
