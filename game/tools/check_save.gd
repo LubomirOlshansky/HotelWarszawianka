@@ -337,6 +337,8 @@ func _round_trip() -> void:
 	w.set_run_origin("padel", 12, 7)
 	w.set_run_origin("chairs", 10, 9)
 	w.set_meet_rematch(50, true)
+	w.keep_set("street_pb_v1", {"Tamka":{"ms":16230,"cm":16282}})
+	w.keep_set("radar_pb_v1", {"tamka_e":48})
 	w.districts = {"powisle": 20261031, "srodmiescie": 20261030}
 	w.syrenki = {"s01": 20261031}
 	w.intro = {"finger": 20261031, "end_seen": 20261031, "tajny_no": 2, "janusz_retry": 1}  # loop 3h slice 4
@@ -361,6 +363,7 @@ func _round_trip() -> void:
 	var b := Wallet.new()
 	b.path = _scratch
 	b.load_save()
+	_expect(b.keep.get("street_pb_v1") == {"Tamka":{"ms":16230,"cm":16282}} and b.keep.get("radar_pb_v1") == {"tamka_e":48}, "road records round-trip")
 	_expect(b.meet_rematch() == {"stake": 50, "earned": true}, "a rematch stake survives a restart")
 	_expect(b.run_origin("padel") == {"origin_launch": 12, "origin_run": 7} and b.run_origin("tajny").is_empty(),
 			"run origins survive a restart and are scoped to the checkpoint")
@@ -698,6 +701,7 @@ func _newer() -> void:
 	cfg.set_value("intro", "tajny_no", 1)
 	cfg.set_value("intro", "janusz_retry", 1)
 	cfg.set_value("keep", "run_origin", {"padel": {"launch": 4, "run": 3}})
+	cfg.set_value("keep", "radar_pb_v1", {"tamka_e":48})
 	cfg.save(_scratch_new)
 	var before := FileAccess.get_file_as_string(_scratch_new)
 	var w := Wallet.new()
@@ -710,6 +714,8 @@ func _newer() -> void:
 	var notes: Dictionary = main.get_script_constant_map().get("SAVE_NOTES", {})
 	_expect(notes.has(w.load_note) and str(notes[w.load_note][3]).contains("will not be saved"),
 			"a newer save supplies the player with a read-only session warning")
+	_expect(w.keep.get("radar_pb_v1") == {"tamka_e":48}, "a road PB is readable in a newer save")
+	w.keep_set("radar_pb_v1", {"tamka_e":56})
 	w.pay(100, 1, "kebab")
 	_expect(FileAccess.get_file_as_string(_scratch_new) == before, "a newer save was overwritten")
 	_expect(not FileAccess.file_exists(w.backup_path(Wallet.VERSION + 1)), "a newer save got a backup")
@@ -722,6 +728,7 @@ func _nosave() -> void:
 	w.path = _scratch_off
 	w.load_save()
 	w.district = "praga"
+	w.keep_set("radar_pb_v1", {"tamka_e":48})
 	w.pay(50, 2, "race")
 	w.find_egg("palma", 20261031)
 	w.districts["praga"] = 20261031
@@ -876,12 +883,16 @@ func _resume() -> void:
 	c.path = _scratch
 	c.load_save()
 	_expect(c.zl == 40 and c.has_progress() and c.intro.has(LessonSteps.STEP_KEY), "before the new game: %s" % c.summary())
+	c.keep_set("street_pb_v1", {"Tamka":{"ms":15000,"cm":15000}})
+	c.keep_set("radar_pb_v1", {"tamka_e":42})
+	before = FileAccess.get_file_as_string(_scratch)
 	_expect(c.start_over(), "start_over refused")
 	_expect(FileAccess.get_file_as_string(c.previous_path()) == before, "the old save not kept as %s" % c.previous_path())
 	_expect(c.zl == 0 and not c.has_progress(), "start_over left %s" % c.summary())
 	var d := Wallet.new()
 	d.path = _scratch
 	d.load_save()
+	_expect(not d.keep.has("street_pb_v1") and not d.keep.has("radar_pb_v1"), "New Game clears old road records")
 	_expect(d.zl == 0 and d.resume_spot().is_empty() and d.jobs.is_empty() and d.intro.is_empty(),
 			"after a new game the file has %s" % d.summary())
 	c.free()

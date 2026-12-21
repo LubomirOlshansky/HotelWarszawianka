@@ -484,6 +484,43 @@ static func work_sign(word: String) -> ArrayMesh:
 	return st.commit()
 
 
+const RADAR_POLE := 3.5
+const RADAR_SCALE := 1.4
+const RADAR_HEAD := Vector3(1.46, 1.0, 0.62) * RADAR_SCALE
+const RADAR_HEAD_Y := RADAR_POLE + 0.36 * RADAR_SCALE
+const RADAR_FRONT := -RADAR_HEAD.z * 0.5
+const RADAR_PLATE := Vector3(0, RADAR_POLE - 0.34, RADAR_FRONT - 0.015)
+const RADAR_PLATE_WIDTH := 1.36
+
+
+## FOTORADAR on one pole. The yellow face and dark lens read from the follow camera.
+## The plate below the box uses the same pixel lettering as the other roadside signs.
+static func speed_camera(word: String) -> ArrayMesh:
+	var st := _begin()
+	var grey := Color("#717981")
+	var yellow := Color("#ffd129")
+	var dark := Color("#263139")
+	var head := Vector3(0, RADAR_HEAD_Y, 0)
+	var face := head + Vector3(0, 0, RADAR_FRONT)
+	box(st, Vector3(0, RADAR_POLE * 0.5, 0), Vector3(0.22, RADAR_POLE, 0.22), grey)
+	box(st, Vector3(0, 0.08, 0), Vector3(0.32, 0.16, 0.32), dark)
+	box(st, head, RADAR_HEAD, grey)
+	box(st, face + Vector3(0, 0, 0.025) * RADAR_SCALE, RADAR_HEAD + Vector3(-0.04, -0.04, -0.5) * RADAR_SCALE, yellow)
+	box(st, head + Vector3(0, 0.52, -0.19) * RADAR_SCALE, Vector3(1.46, 0.06, 0.41) * RADAR_SCALE, yellow)
+	box(st, face + Vector3(-0.25, 0.07, -0.07) * RADAR_SCALE, Vector3(0.48, 0.44, 0.07) * RADAR_SCALE, dark)
+	box(st, face + Vector3(-0.25, 0.07, -0.114) * RADAR_SCALE, Vector3(0.26, 0.25, 0.03) * RADAR_SCALE, Color("#485f73"))
+	box(st, face + Vector3(0.36, 0.07, -0.07) * RADAR_SCALE, Vector3(0.30, 0.27, 0.07) * RADAR_SCALE, dark)
+	box(st, face + Vector3(0.36, 0.07, -0.114) * RADAR_SCALE, Vector3(0.19, 0.16, 0.03) * RADAR_SCALE, Color("#ffedbd"))
+	# The larger head overhangs the pole. Bring the plate forward so the view from above can see it.
+	box(st, Vector3(0, RADAR_PLATE.y, RADAR_PLATE.z * 0.5), Vector3(0.14, 0.12, -RADAR_PLATE.z), grey)
+	box(st, RADAR_PLATE + Vector3(0, 0, 0.037), Vector3(RADAR_PLATE_WIDTH, 0.32, 0.07), Color("#273c56"))
+	var px := minf(0.033, 1.22 / maxf(1.0, PixelFont.width(word)))
+	var tw := PixelFont.width(word) * px
+	var text_at := RADAR_PLATE + Vector3(tw * 0.5, (PixelFont.BODY + 3.5) * px, 0)
+	PixelFont.add_quads(st, word, text_at, Vector3.LEFT, Vector3.DOWN, px, Color("#f6fbff"), FIXED)
+	return st.commit()
+
+
 # --- the Mermaid -------------------------------------------------------------------------
 
 ## A small Mermaid (no particular statue): a stone plinth, a curled fish tail, her

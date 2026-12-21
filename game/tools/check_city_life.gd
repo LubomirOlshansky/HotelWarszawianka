@@ -391,6 +391,8 @@ func _check_action_exposure() -> void:
 	rider.vis = true
 	rider.p2 = Vector2(CityLife.ENC_NEAR.x + 1.0, 0.0)
 	life._scoots.append(rider)
+	var reactions := [0]
+	life.person_disturbed.connect(func(): reactions[0] += 1)
 	var visible := func(_p: Vector3) -> bool: return true
 	for interrupted: bool in [true, false]:
 		life._encounter(Vector2.ZERO, Vector2.ZERO)
@@ -406,6 +408,7 @@ func _check_action_exposure() -> void:
 		var event: Dictionary = exposure.summary()["instances"].get(key, {})
 		var times: Dictionary = event.get("times", {})
 		_expect(times.has("cleared") and not times.has("exposed"), "a short scooter stop kept counting after it ended")
+	_expect(reactions[0] == 0, "the unrelated scooter encounter does not veto a street record")
 	var people := Pedestrians.new()
 	people._alive = PackedByteArray([1])
 	people._dive = PackedFloat32Array([Pedestrians.DIVE_ALL])

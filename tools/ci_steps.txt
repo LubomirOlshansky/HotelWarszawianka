@@ -300,6 +300,7 @@ streamrace           smoke
 streetdetails        quick
 streetmesh           roads
 streetpass           quick
+streetrecords        quick
 streets              roads
 stuckoffer           quick
 stuckspots           roads

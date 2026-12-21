@@ -8199,6 +8199,19 @@
     ["POKAŻ", "SHOW", {"only": "story_show"}],
     ["LECĘ DALEJ", "KEEP FLYING", {"only": "story_ignore"}]
   ],
+  "street_records": [
+    ["%d km/h · Pozujesz?", "%d km/h · Posing?", {"only":"photo_slow"}],
+    ["%d km/h · Mrugasz!", "%d km/h · You blinked!", {"only":"photo_mid"}],
+    ["%d km/h · Rozmazane!", "%d km/h · Blurry!", {"only":"photo_fast"}],
+    ["Rekord · %s s", "Best · %s s", {"only":"best"}],
+    ["Czas · %s s", "Time · %s s", {"only":"time"}],
+    ["Cel · %s s", "Target · %s s", {"only":"target"}],
+    ["Ustanów rekord", "Set a record", {"only":"first"}],
+    ["Do pobicia", "Time to beat", {"only":"beat"}],
+    ["Kierowca", "Driver", {"only":"neutral"}],
+    ["FOTORADAR", "SPEED CAMERA", {"only":"sign"}],
+    ["Rekord ulicy", "Street record", {"only":"title"}]
+  ],
   "quest_book": [
     ["ZADANIA", "QUESTS", {"only": "quests"}],
     ["MAPA", "MAP", {"only": "tab_map"}],

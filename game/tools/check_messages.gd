@@ -46,6 +46,7 @@ func _run() -> void:
 	await process_frame
 	_check_rules()
 	_check_reading()
+	_check_road_receipt()
 	_check_opening_reading()
 	_check_discovery_decision()
 	_check_objective_decision()
@@ -65,6 +66,45 @@ func _run() -> void:
 
 
 ## The same reading slot applies while stopped. A safety alert can retire it.
+func _check_road_receipt() -> void:
+	var m := Messages.new()
+	var displayed := [0]
+	var allowed := [true]
+	m.caption_displayed.connect(func(_item: Dictionary): displayed[0] += 1)
+	var req := {"id":"radar", "channel":"toast", "optional":true, "priority":Messages.INFO, "expires":8.0,
+			"text_pl":"51 km/h · Mrugasz!", "text_en":"51 km/h · You blinked!", "availability":func(): return allowed[0]}
+	m.tick(2.0, Messages.FREE, 25.0)
+	_expect(m.request(req.merged({"probe":true})) == Messages.SHOW and m.queued() == 0 and displayed[0] == 0,
+			"an optional road probe defaults to an open slot and never places a caption")
+	m.tick(0.1, Messages.FREE, 51.0)
+	_expect(m.request(req) == Messages.DEFER and m.next_ready().is_empty() and displayed[0] == 0,
+			"a FAST receipt queues without exposure")
+	m.tick(6.0, Messages.FREE, 51.0)
+	m.set_nav_turn_busy(true)
+	m.tick(0.1, Messages.FREE, 25.0)
+	_expect(m.next_ready().is_empty(), "a turn holds a road receipt below FAST speed")
+	m.set_nav_turn_busy(false)
+	m.tick(0.1, Messages.FREE, 25.0)
+	var item := m.next_ready()
+	_expect(not item.is_empty() and displayed[0] == 0, "a queued receipt releases below FAST before its expiry")
+	m.displayed(item)
+	m.displayed(item)
+	_expect(displayed[0] == 1 and m.spent > 0, "placement charges and counts a road receipt once")
+	m.complete(item)
+	m.tick(0.1, Messages.FREE, 25.0)
+	_expect(m.request(req) == Messages.DEFER, "a road receipt observes the moving caption gap")
+	allowed[0] = false
+	m.tick(2.0, Messages.FREE, 25.0)
+	_expect(m.next_ready().is_empty(), "competing play holds the queued receipt")
+	m.withdraw("radar")
+	_expect(m.queued() == 0, "losing road admission withdraws a queued receipt")
+	allowed[0] = true
+	m.tick(0.1, Messages.FREE, 51.0)
+	m.request(req)
+	m.tick(8.01, Messages.FREE, 25.0)
+	_expect(m.next_ready().is_empty() and displayed[0] == 1, "the expired photograph did not appear later")
+
+
 func _check_coach_slot() -> void:
 	var coach := {"id": "brake", "channel": "coach", "priority": Messages.QUEST_LINE, "text_pl": "Hamuj"}
 	var pickup := {"id": "pickup", "channel": "toast", "priority": Messages.QUEST_LINE, "text_pl": "Odbierz zamówienie"}

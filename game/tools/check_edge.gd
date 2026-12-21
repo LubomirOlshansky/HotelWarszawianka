@@ -21,6 +21,8 @@ extends SceneTree
 ## Prints `check_edge: OK (...)` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_edge.gd
 
+const Roads := preload("res://scripts/street_records.gd")
+const Zones := preload("res://scripts/ped_zones.gd")
 const Heli := preload("res://scripts/heli.gd")
 const RescuePlaces := preload("res://scripts/rescue_places.gd")
 const Hud := preload("res://scripts/hud.gd")
@@ -71,6 +73,7 @@ func _run() -> void:
 	var e2 := _missions(map, data)
 	var e3 := await _minimap(map, data)
 	var e4 := _jobs(map, data)
+	_street_records(data)
 	map.free()
 	if problems.is_empty():
 		print("check_edge: OK (E1 %s; E2 %s; E3 %s; E4 %s)" % [e1, e2, e3, e4])
@@ -80,6 +83,80 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_edge: %d problems" % problems.size())
 		quit(1)
+
+
+func _street_records(data: Dictionary) -> void:
+	var map := preload("res://scripts/map_builder.gd").new()
+	root.add_child(map)
+	map._setup(data, ShaderMaterial.new(), ShaderMaterial.new())
+	map._index_decks()
+	map._mark_crowns()
+	var config: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/street_records.json"))
+	var seeds: Array[Vector2] = []
+	for camera: Dictionary in config.cameras:
+		seeds.append(Vector2(camera.near[0], camera.near[1]))
+	# Use the same roof cells as the city without building a world mesh in this check.
+	for building: Dictionary in data.buildings:
+		var raw: Array = building.p
+		var ring := PackedVector2Array()
+		for i in range(0, raw.size() - 1, 2):
+			ring.append(Vector2(raw[i], raw[i + 1]))
+		if ring.size() < 3:
+			continue
+		var box := Rect2(ring[0], Vector2.ZERO)
+		for p: Vector2 in ring:
+			box = box.expand(p)
+		var near := box.grow(180.0)
+		if seeds.any(func(p: Vector2) -> bool: return near.has_point(p)):
+			map._roof_polygon(ring, map.terrain_height(box.get_center().x, box.get_center().y) + float(building.get("h", 4.0)))
+	var roads := Roads.new()
+	roads.graph = LaneGraph.new(data.graph, map)
+	roads.map = map
+	roads.zones = Zones.new(data.ped_zones)
+	roads._index_edges()
+	roads.resolve_cameras(config.cameras, data)
+	var validated := roads.cameras.size()
+	if validated != config.cameras.size() or roads.eligible_edges.size() < 450:
+		problems.append("street records: only %d validated cameras and %d eligible directed blocks" % [validated, roads.eligible_edges.size()])
+	var mesh := Roads.Props.speed_camera("FOTORADAR")
+	if mesh.get_surface_count() != 1 or mesh.get_aabb().size.x < 2.0 or mesh.surface_get_array_len(0) > 1500:
+		problems.append("street records: the tall camera should fit in one low-triangle surface")
+	if roads.cameras.has("tamka_e"):
+		var old: Dictionary = roads.cameras.tamka_e
+		var at: Vector3 = old.at
+		var p := Vector2(at.x, at.z)
+		var views := roads._approach_views(old.edge, old.s)
+		if not roads._approach_clear(old.pose, views):
+			problems.append("street records: the cabinet and plate should be clear on approach")
+		var pose: Transform3D = old.pose
+		var shelter := [p.x, p.y, 0.5]
+		if roads._sign_clear(pose, data, shelter):
+			problems.append("street records: a bus shelter must block its footprint")
+		var next := roads._roadside_camera(old.id, old.edge, old.s, data, shelter)
+		if next.is_empty() or (next.at as Vector3).distance_to(at) < 1.0:
+			problems.append("street records: search for another site when the kerb is blocked")
+		var cell: int = map._crown_cell(at.x, at.z)
+		var before := Vector2i(map._crown[cell], map._crown[cell + 1])
+		map._crown[cell] = clampi(roundi((at.y + 8.0 - map.CROWN_Y0) / map.CROWN_STEP), 1, 254)
+		map._crown[cell + 1] = 255
+		if map.crown_covers(at.x, at.y + 4.0, at.z) or roads._sign_clear(pose, data, []):
+			problems.append("street records: a camera must stay out from under a higher canopy")
+		map._crown[cell] = before.x
+		map._crown[cell + 1] = before.y
+		var plate_ray := pose * Roads.Props.RADAR_PLATE + (views[1] as Transform3D).basis.z * 15.0
+		_roof_square(map, Vector2(plate_ray.x, plate_ray.z), plate_ray.y + 0.25)
+		if not roads._sign_clear(pose, data, []) or roads._approach_clear(pose, views):
+			problems.append("street records: a roof off the footprint should block the plate in the driving view")
+		_roof_square(map, p, at.y + 20.0)
+		if roads._sign_clear(pose, data, []):
+			problems.append("street records: a building must block its footprint")
+	print("check_edge: road graph %d cameras, %d eligible directed blocks" % [validated, roads.eligible_edges.size()])
+	roads.free()
+	map.free()
+
+
+func _roof_square(map: Node3D, p: Vector2, height: float) -> void:
+	map._roof_polygon(PackedVector2Array([p - Vector2.ONE, p + Vector2(1, -1), p + Vector2.ONE, p + Vector2(-1, 1)]), height)
 
 
 # --- E1 the helicopter -------------------------------------------------------------------------

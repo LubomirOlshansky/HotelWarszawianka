@@ -1223,11 +1223,13 @@ func move(step: float) -> void:
 	# The car (not the heli) and its velocity from the last move (a jump of > 70 m/s is a respawn).
 	var car2 := Vector2.INF
 	var cv := Vector2.ZERO
+	var car_y := INF
 	if vehicle.is_valid():
 		var veh: Array = vehicle.call()
 		var vp: Vector3 = veh[0]
 		if vp != Vector3.INF and not bool(veh[2]):
 			car2 = Vector2(vp.x, vp.z)
+			car_y = vp.y
 			if _car_prev != Vector2.INF and step > 0.0:
 				cv = (car2 - _car_prev) / step
 				if cv.length() > 70.0:
@@ -1270,7 +1272,7 @@ func move(step: float) -> void:
 					dodging = true
 					p += Vector3(o.x, 0.0, o.y)
 					if want != Vector2.ZERO:
-						hop = _made_way(fresh, o, want, scatter, p)
+						hop = _made_way(fresh, o, want, scatter, p, car_y)
 			var role: String = s["role"]
 			var ph := float(s["ph"])
 			var y := 0.0
@@ -1373,7 +1375,7 @@ func move(step: float) -> void:
 				o = o.move_toward(want, out_v if want != Vector2.ZERO else back_v)
 				w_off[i] = o
 				if want != Vector2.ZERO:
-					hop = _made_way(fresh, o, want, scatter, at + Vector3(o.x, 0.0, o.y))
+					hop = _made_way(fresh, o, want, scatter, at + Vector3(o.x, 0.0, o.y), car_y)
 			elif o != Vector2.ZERO:
 				o = o.move_toward(Vector2.ZERO, back_v)
 				w_off[i] = o
@@ -1401,9 +1403,14 @@ func move(step: float) -> void:
 ## A fan stepping aside (at `o` of its `want` offset, now at `at`; `first` its first step): the hop
 ## when the car is fast (m, 0 when only walking aside or once out), the count, a `dodge` line now
 ## and then.
-func _made_way(first: bool, o: Vector2, want: Vector2, scatter: bool, at: Vector3) -> float:
+signal person_disturbed
+
+
+func _made_way(first: bool, o: Vector2, want: Vector2, scatter: bool, at: Vector3, car_y: float) -> float:
 	if first:
 		dodges += 1
+		if absf(at.y - car_y) <= 1.5:
+			person_disturbed.emit()
 		if scatter and t - _dodge_line_at > DODGE_LINE_GAP and _seen(at):
 			_dodge_line_at = t
 			var a := at + Vector3(0, 2.3, 0)

@@ -41,6 +41,8 @@ const DEFAULT_SIZE := 80.0
 ## view at speed by the sight rule (`sight_cap`), so a close start doesn't hide the road ahead.
 const VIEWS: Array[float] = [35.0, 40.0, 50.0, 65.0, 80.0]
 const START_VIEW := 40.0
+## Minimum distance to the orthographic follow camera, in metres.
+const CAMERA_DISTANCE := 500.0
 ## The helicopter's own zoom (build 20 plan, F's B20-13 with Astra's warning): it was the car's zoom
 ## × 1.79, so a 40 m start would have flown a 71 m view and shown even less city from the air. Now
 ## it starts at HELI_START (65 m × 1.79: what a new player flew before build 20) and the zoom
@@ -534,6 +536,12 @@ static func _free_xyz(p: PackedStringArray) -> Array:
 static func free_view(focus: Vector3, yaw: float, pitch: float, size: float, distance_min: float) -> Transform3D:
 	var basis := Basis.from_euler(Vector3(deg_to_rad(pitch), deg_to_rad(yaw), 0.0))
 	return Transform3D(basis, focus + basis.z * maxf(distance_min, size * 1.6))
+
+
+## The default driving view with heading follow settled behind the vehicle.
+static func driving_view(at: Vector3, heading: Vector2) -> Transform3D:
+	var yaw := rad_to_deg(atan2(-heading.x, -heading.y))
+	return free_view(at, yaw, -DEFAULT_PITCH, START_VIEW, CAMERA_DISTANCE)
 
 
 ## The see-through gate: whether a roof stands between the camera and any of `points` (the

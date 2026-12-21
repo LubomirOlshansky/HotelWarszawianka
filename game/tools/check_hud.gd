@@ -307,6 +307,19 @@ func _check_long_card(hud: CanvasLayer, safe: Rect2, pt: float, tag: String) -> 
 	hud.clear_all()
 
 
+func _check_radar_plate(hud: CanvasLayer, tag: String) -> void:
+	hud.set_speed(51)
+	var box: Rect2 = hud._speed.get_rect()
+	var normal: Color = hud._speed_plate.border_color
+	if not hud.street_flash() or hud._speed_plate.border_color == normal:
+		problems.append(tag + ": photo does not change the speed plate border")
+	if hud._speed.get_rect() != box:
+		problems.append(tag + ": photo changes the speed plate layout")
+	hud._frame(0.7)
+	if hud._speed_plate.border_color != normal:
+		problems.append(tag + ": photo border did not restore")
+
+
 ## The first delivery's payout, phone unlock and last line use the real 330 pt receipt.
 func _check_first_receipt(hud: CanvasLayer, safe: Rect2, tag: String) -> void:
 	var old_lang := Lang.code
@@ -1767,6 +1780,7 @@ func _check_screen(screen: Vector2i) -> int:
 	await _check_order_take(hud, pt, tag)
 	if screen in [Vector2i(1266, 585), Vector2i(1280, 720)]:
 		await _check_first_receipt(hud, safe, tag)
+		_check_radar_plate(hud, tag)
 	await _check_lounge(hud, safe, pt, tag)
 	await _check_drift_pile(hud, pt, tag)
 	# The settings panel, every tab, and the bench card.

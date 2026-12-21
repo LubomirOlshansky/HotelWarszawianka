@@ -457,6 +457,9 @@ func _check_overtake(life: Node3D, dlg: Fakes.Dialogue, graph: LaneGraph) -> voi
 ## kept clear of the car, down and up, says his line, rides on; a car beside him bumps nobody.
 func _check_bumps(life: Node3D, dlg: Fakes.Dialogue) -> void:
 	var notes: Array[String] = []
+	var reactions := [0]
+	var hear := func(): reactions[0] += 1
+	life.person_disturbed.connect(hear)
 	for kind: String in ["scoot", "pedzik"]:
 		var list: Array = life.get("_scoots" if kind == "scoot" else "_pedziks")
 		if list.is_empty():
@@ -470,7 +473,8 @@ func _check_bumps(life: Node3D, dlg: Fakes.Dialogue) -> void:
 		var dir: Vector2 = (m.udir as Vector2) * float(m.dir)
 		var car2: Vector2 = (m.p2 as Vector2) - dir * 3.0
 		var bumps0: int = life.bumps
-		veh = [Vector3(car2.x, 0, car2.y), 30.0, false, 0.0, 0.0, Vector3(dir.x, 0, dir.y) * 8.33]
+		veh = [Vector3(car2.x, m.p3.y, car2.y), 30.0, false, 0.0, 0.0, Vector3(dir.x, 0, dir.y) * 8.33]
+		var before := int(reactions[0])
 		var closest := INF
 		var rolled := 0.0
 		var down := false
@@ -486,6 +490,7 @@ func _check_bumps(life: Node3D, dlg: Fakes.Dialogue) -> void:
 				var b: PackedFloat32Array = life.get("_sc_buf" if kind == "scoot" else "_ped_buf")
 				down = down or (CityLife.bump_down(e) and (kind != "scoot" or absf(b[slot * 16 + 15] - CityLife.SC_GLEBA) < 0.01))
 				rolled = maxf(rolled, acos(clampf(b[slot * 16 + 5], -1.0, 1.0)))
+		_expect(reactions[0] > before, "actual bump reaches the safety observer")
 		_expect(int(life.bumps) - bumps0 == 1, "%s: %d bumps (want 1)" % [kind, int(life.bumps) - bumps0])
 		_expect(closest >= CityLife.CLEAR - 0.05, "%s: %.2f m from the car in his bump (want %.1f)" % [kind, closest, CityLife.CLEAR])
 		_expect(down, "%s never lay down" % kind)
@@ -541,6 +546,8 @@ func _check_dives() -> void:
 	var people: Pedestrians = Pedestrians.new()
 	root.add_child(people)
 	people.set_process(false)
+	var reactions := [0]
+	people.person_disturbed.connect(func(): reactions[0] += 1)
 	var data := {"areas": [], "paths": [
 		{"k": "foot", "p": [0.0, 0.0, 200.0, 0.0], "w": 3.0},
 		{"k": "foot", "p": [100.0, -30.0, 100.0, 30.0], "w": 3.0}]}
@@ -580,6 +587,7 @@ func _check_dives() -> void:
 	var d0 := people.dives
 	people.dive(at - Vector3(3, 0, 0), Vector2(2.5, 0), CityLife.CAR_HALF.x)
 	people.dive(at + Vector3(-3, 5, 0), Vector2(10, 0), CityLife.CAR_HALF.x)
+	_expect(reactions[0] == 2, "muted dives emit exactly two safety reactions")
 	_expect(people.dives == d0, "a walker dived for a slow car or one on another level")
 	_summary["dives"] = ", ".join(notes)
 	people.queue_free()

@@ -28,7 +28,7 @@ extends RefCounted
 const Lang := preload("res://scripts/lang.gd")
 const Messages := preload("res://scripts/messages.gd")
 const FILE := "res://data/tips.json"
-const IDS := ["stop", "reverse", "minimap", "heli", "tesla", "climb", "land", "phone"]
+const IDS := ["stop", "reverse", "minimap", "heli", "tesla", "climb", "land", "phone", "street_record"]
 ## Things done that a hint or a loading tip asks about, kept beside the hints: the full map opened
 ## once, a flight once (`tick` notes them from `map_open` and `flying`).
 const DID := ["map", "flown", "phoned"]
@@ -40,7 +40,7 @@ const MINIMAP_DRIVE_S := 60.0
 ## A map coach mark gives way to the next after this long (s) if the thing was not done.
 const COACH_LIFE := 9.0
 ## Where each hint's ring goes (hud.gd `spotlight`).
-const TARGETS := {"stop": "car", "reverse": "brake", "minimap": "minimap", "heli": "heli", "tesla": "heli", "climb": "climb", "land": "climb", "phone": "phone"}
+const TARGETS := {"stop": "car", "reverse": "brake", "minimap": "minimap", "heli": "heli", "tesla": "heli", "climb": "climb", "land": "climb", "phone": "phone", "street_record": "car"}
 ## How many times each shows at most.
 const TIMES := {"stop": 2, "minimap": 2}
 ## Faster than this (m/s, ~16 km/h) in a job's ring: "stop in the ring".
@@ -183,6 +183,8 @@ func decide(f: Dictionary) -> String:
 	var asked := bool(f.get("earned", false)) or float(f.get("drive_s", 0.0)) >= MINIMAP_DRIVE_S
 	if ctx == Messages.FREE and _since >= GAP and asked and not did.has("map") and _left("minimap"):
 		return "minimap"
+	if ctx == Messages.FREE and _since >= GAP and f.get("street_record", false) and _left("street_record"):
+		return "street_record"
 	return ""
 
 
@@ -211,6 +213,8 @@ func done_now(f: Dictionary) -> bool:
 		return true
 	var flying := bool(f.get("flying", false))
 	match current:
+		"street_record":
+			return not bool(f.get("street_record_running", false))
 		"stop":
 			return float(f.get("speed", 0.0)) < 1.0 or not bool(f.get("in_ring", false))
 		"reverse":

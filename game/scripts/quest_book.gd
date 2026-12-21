@@ -677,6 +677,12 @@ static func _rivals(chips: Array, final: Array, night: bool, entries: Array, car
 ## Districts, Syrenki, tapes and places found: one entry each (the districts' one lists them all).
 static func _collection(f: Dictionary) -> Array:
 	var out: Array = []
+	var road: Dictionary = f.get("street_records", {})
+	if not road.is_empty():
+		var it := _item("col_street_records", "collection", road.title, COLLECTION_COLOUR, "collection")
+		it["facts"] = road.rows
+		it["fact_rows"] = true
+		out.append(it)
 	var ds: Array = f.get("districts", [])
 	if not ds.is_empty():
 		var it := _item("col_districts", "collection", words("col_districts"), COLLECTION_COLOUR, "districts")

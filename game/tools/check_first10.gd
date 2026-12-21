@@ -699,6 +699,11 @@ func _check_career(w: Wallet, label: String, lesson: bool, phone: bool, flight: 
 
 func _due() -> void:
 	var w := _fresh()
+	var director := Main.Activities.new()
+	director.wallet = w
+	w.intro[Main.Activities.StoryArc.OPENING_RULES] = 1
+	_expect(not director.passive_admitted(), "the protected opening suppresses passive road scoring")
+	w.intro.erase(Main.Activities.StoryArc.OPENING_RULES)
 	_expect(First10.guide_due(w), "a fresh save gets the guide")
 	w.intro["finger"] = 20261031
 	_expect(First10.guide_due(w), "a save with only the finger seen gets the guide again")
