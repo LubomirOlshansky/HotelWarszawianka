@@ -4109,7 +4109,8 @@ func _drive(d: Driver, dt: float) -> void:
 		var blocker := binding_lead
 		if blocker == null and recovery_obstacle != 0:
 			blocker = instance_from_id(recovery_obstacle) as Driver
-		if d.recovery.gridlocked(self, d, dt, gap, lead_v, blocker, player_gap, red, yield_gap, cut_wait):
+		if d.recovery.gridlocked(self, d, dt, gap, lead_v, blocker, player_gap, red, yield_gap, cut_wait,
+				binding_lead == null and blocker != null):
 			# An unstarted U-turn can be abandoned in place once the forward
 			# route is available again. A car already on the arc must finish it.
 			if d.in_conn and d.conn_end >= 0.0 and d.cu <= 0.0001 and _forward_route_ready(d):

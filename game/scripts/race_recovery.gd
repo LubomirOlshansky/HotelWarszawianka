@@ -380,7 +380,8 @@ func refused_turn_back() -> void:
 ## Only a stopped, physically blocked rival with an exhausted ladder can
 ## request the same release that town traffic uses.
 func gridlocked(traffic: Traffic, d: Traffic.Driver, dt: float, gap: float, lead_v: float,
-		lead: Traffic.Driver, player_gap: float, red: float, people: float, cut_wait: bool) -> bool:
+		lead: Traffic.Driver, player_gap: float, red: float, people: float, cut_wait: bool,
+		crossing := false) -> bool:
 	if _gridlock_wait < 0.0:
 		return false
 	if d.run_red and not d.in_conn:
@@ -397,7 +398,11 @@ func gridlocked(traffic: Traffic, d: Traffic.Driver, dt: float, gap: float, lead
 			_gridlock_lead_at = at
 		elif at.distance_squared_to(_gridlock_lead_at) > 1.0:
 			_gridlock_lead_at = at
-			_gridlock_wait = 0.0
+			# A lane leader that moves on is the queue advancing. A car crossing the
+			# rival's way that creeps through a knot is not: the rival's own gap is
+			# the progress measure there (gap > HELD_GAP below stops the count).
+			if not crossing:
+				_gridlock_wait = 0.0
 	if d.held or d.arrived or d.halting or d.stun > 0.0 or d.daze > 0.0 \
 			or d.pass_t > 0.0 or d.move_state != Manners.Move.IDLE or d.move_request >= 0 \
 			or waiting_for_control or (lead != null and controlled_lead(traffic, lead)) \

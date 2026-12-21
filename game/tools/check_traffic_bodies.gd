@@ -2729,6 +2729,36 @@ func _check_recovery_queue_light(traffic: Traffic) -> void:
 		traffic.remove(other)
 
 
+## A rival yielding to a knot of crossing cars that creep a metre now and then still reaches the
+## last rung (Mike, heavy traffic, seed 18: 250 s at Leona Kruczkowskiego, each creep restarted
+## the count). A lane leader that moves on still restarts it: that queue is advancing.
+func _check_recovery_crossing_knot(traffic: Traffic) -> void:
+	const RaceRecovery := preload("res://scripts/race_recovery.gd")
+	const DT := 1.0 / 60.0
+	var d := traffic.add_car(0, 0, 150.0, 0, Color.WHITE)
+	var other := traffic.add_car(1, 0, 20.0, 0, Color.WHITE)
+	d.v = 0.0
+	other.v = 0.0
+	var released := {}
+	for crossing: bool in [true, false]:
+		var rec := RaceRecovery.new()
+		rec.refused_turn_back()
+		var at := 0.0
+		released[crossing] = false
+		for frame in int((RaceRecovery.GRIDLOCK_WAIT + 4.0) / DT):
+			if frame % 300 == 299:
+				other.pos.x += 1.5
+			if rec.gridlocked(traffic, d, DT, 0.3, 0.0, other, INF, INF, INF, false, crossing):
+				released[crossing] = true
+				at = frame * DT
+				break
+	if not released[true] or released[false]:
+		problems.append("C6b crossing knot: last rung behind creeping crossing cars %s, behind a moving leader %s" %
+				[released[true], released[false]])
+	for car: Traffic.Driver in [d, other]:
+		traffic.remove(car)
+
+
 func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 	var data := {"nodes": [0.0, 0.0, 200.0, 0.0, 400.0, 0.0], "scc": [1, 1, 1],
 		"ctrl": [], "poles": [], "portals": [], "edges": [
@@ -2769,6 +2799,7 @@ func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 	_check_recovery_yield(traffic, car, true)
 	_check_recovery_yield(traffic, car, false)
 	_check_recovery_queue_light(traffic)
+	_check_recovery_crossing_knot(traffic)
 	_check_recovery_player(traffic, car)
 	_check_recovery_dead_end(traffic, car, false)
 	_check_recovery_dead_end(traffic, car, true)

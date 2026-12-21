@@ -5,6 +5,7 @@
 
 ## Backlog
 - fixed: C6a, racers could change their turn as they reached a junction or keep trying a blocked turn
+- fixed: a rival yielding to a knot of crossing cars that crept now and then never reached the last recovery rung (each creep restarted its 36 s count): Mike stood 250 s on Leona Kruczkowskiego in heavy traffic (CI raceplanner). A crossing car's creep no longer restarts the count; a lane leader that moves on still does
 
 ## Decisions
 - ADR-0039
