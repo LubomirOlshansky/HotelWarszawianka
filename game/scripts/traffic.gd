@@ -3343,6 +3343,7 @@ func _player_level_ahead(d: Driver, along: float) -> bool:
 
 
 func _drive(d: Driver, dt: float) -> void:
+	const SWERVE_CREEP_GAP := 0.05
 	if d.cut_reversing:
 		if not d.held and d.daze <= 0.0 and d.stun <= 0.0:
 			_drive_cut_back(d, dt)
@@ -3579,9 +3580,50 @@ func _drive(d: Driver, dt: float) -> void:
 	if d.back == BACK_STOP and lead_parked:
 		gap -= BACK_GAP - MIN_GAP  # it stops BACK_GAP m short of the wall: room to turn round
 	var player_gap := INF
+	var swerve_gap := INF
 	if not d.ghost:
 		# (Step 4b: a racer looks along its way for the cars that cross it, `_race_cross`.)
 		var looked := racer and d.crazy == 0 and d.squeeze <= 0.0 and d.cross_ignore <= 0.0 and _race_cross(d)
+		if racer and d.crazy == 0 and d.swerve != 0.0 and d.squeeze <= 0.0 and d.cross_ignore <= 0.0:
+			var shift := d.swerve - d.swerve_now
+			if d.look_tick == _tick and d.swerve_t == SWERVE_HOLD and absf(shift) > PATH_MARGIN:
+				# The look cleared the shifted path. Keep braking for any body still in the
+				# current path within the distance the racer needs to finish steering aside.
+				# Forecast the distance at a crawl when the racer is standing.
+				var pace := maxf(d.v, 0.5)
+				var side_speed := minf(SIDE_SPEED, pace * SIDE_SLOPE)
+				var ramp := maxf(side_speed - d.off_v * signf(shift), 0.0) / SIDE_ACCEL
+				var clear_in := (absf(shift) - PATH_MARGIN) / side_speed + ramp * 0.5
+				var end := mini(_rc_mid.size(), int(pace * clear_in / CROSS_STEP) + 1)
+				var first := end
+				var keep := INF
+				for q in _rc_near:
+					if q.v > 0.5:
+						continue
+					var qf := Vector2(-sin(q.yaw), -cos(q.yaw))
+					var at := Vector2(q.pos.x, q.pos.z)
+					for k in mini(first + 1, end):
+						var dir := _rc_dir[k]
+						var rel := at - _rc_mid[k]
+						if rel.length_squared() > 196.0 or (k == 0 and rel.dot(dir) < -CROSS_STEP * 0.5):
+							continue
+						if _sat(dir, d.length + CROSS_STEP, d.size.x, qf, q.length, q.size.x, rel, -PATH_MARGIN):
+							first = k
+							var half := (absf(qf.dot(dir)) * q.length + absf(qf.cross(dir)) * q.size.x) * 0.5
+							var room := (k + 0.5) * CROSS_STEP + rel.dot(dir) - d.length * 0.5 - half - PATH_MARGIN
+							keep = minf(keep, maxf(room, 0.0))
+							break
+				if keep < d.cross_gap:
+					# Cache the gap for the frame between looks. `look_seen` stays false so this
+					# temporary brake does not count as waiting for crossing traffic.
+					d.look_gap = keep
+					d.cross_gap = keep
+					d.look_seen = false
+					looked = false
+			if not looked and d.cross_gap < gap:
+				swerve_gap = d.cross_gap
+				gap = swerve_gap
+				lead_v = 0.0
 		var cross := d.cross_gap < gap and d.squeeze <= 0.0 and d.cross_ignore <= 0.0 and (not racer or d.crazy > 0 or looked)
 		if cross:
 			gap = d.cross_gap
@@ -3704,6 +3746,8 @@ func _drive(d: Driver, dt: float) -> void:
 		# Loop 3g-1: over to the kerb lane for the police car behind.
 		_change_lane_to(d, graph.e_lanes[e] - 1)
 	var dazed := d.daze > 0.0
+	var swerve_creep := swerve_gap < INF and gap == swerve_gap and yield_gap > gap \
+			and not dazed and not d.held and d.stun <= 0.0 and not d.arrived
 	if dazed:
 		# Shoved off its line: it slides on a little and stays there until it comes round.
 		d.daze -= dt
@@ -3721,7 +3765,9 @@ func _drive(d: Driver, dt: float) -> void:
 		elif d.block_t > 0.0:
 			to = d.block_off
 		if by_place:
-			d.off = _side_step(d, d.off, _side_room(d, lat, side_to), dt)
+			var side_limit := _side_room(d, lat, side_to)
+			swerve_creep = swerve_creep and (side_limit - d.off) * d.swerve > 0.0
+			d.off = _side_step(d, d.off, side_limit, dt)
 			d.swerve_now = d.off - to if d.pass_t <= 0.0 and d.block_t <= 0.0 and (d.swerve != 0.0 or d.swerve_now != 0.0) else 0.0
 		else:
 			d.off = move_toward(d.off, to, (4.0 if racer else 2.5) * dt)
@@ -3731,6 +3777,9 @@ func _drive(d: Driver, dt: float) -> void:
 		gap = minf(gap, 0.0)
 		lead_v = 0.0
 		d.stun -= dt
+	if swerve_creep:
+		# Approach at a speed that can stop within the room left while steering.
+		v0 = minf(v0, sqrt(2.0 * RACE_DECEL * gap))
 
 	var ratio := minf(d.v / maxf(v0, 0.1), 2.0)
 	var amax := d.race_accel * d.race_boost if racer else ACCEL * d.accel_factor
@@ -3747,6 +3796,9 @@ func _drive(d: Driver, dt: float) -> void:
 		var least := MIN_GAP
 		if by_place and not d.ghost and gap == _rg_gap:
 			least = RACE_GAP_OUT if absf(side_to - d.off) > 0.3 else RACE_GAP
+		if swerve_creep:
+			least = SWERVE_CREEP_GAP
+			head = minf(head, 0.25)
 		var star := least + maxf(0.0, d.v * head + d.v * (d.v - lead_v) / (2.0 * comfy))
 		var q := star / maxf(gap, 0.05)
 		a -= (amax if racer else ACCEL) * q * q
@@ -3777,7 +3829,7 @@ func _drive(d: Driver, dt: float) -> void:
 		# (The line's speeds fall as fast as the racer brakes; the pull towards a speed lags a
 		# falling one, and it would come into the bend too fast.)
 		d.v = minf(d.v, maxf(line_v, v_was - maxf(10.0, d.race_brake * d.race_boost) * dt))
-	if gap < 0.2:
+	if gap < 0.2 and not (swerve_creep and gap > SWERVE_CREEP_GAP):
 		d.v = minf(d.v, maxf(lead_v, 0.0) * 0.5)
 	d.accel_now = (d.v - v_was) / maxf(dt, 0.001)
 	if d.back == BACK_STOP and d.v < 0.3 and not d.in_conn:
