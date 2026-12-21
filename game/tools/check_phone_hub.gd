@@ -16,7 +16,7 @@ extends SceneTree
 ## - TAKE really takes (Astra critique #1, 2026-12-04): phone.gd `_taken` closes the card, and closing
 ##   forgets an offer not taken, so the ride offered and the food place pinned must be read first.
 ##   Runs the real phone.gd and phone_hub.gd with a made-up main, HUD and rides.
-##   godot --headless --path game --script res://tools/check_phone_hub.gd
+##   godot --headless --path game --max-fps 60 --quit-after 3600 --script res://tools/check_phone_hub.gd -- --nosave
 
 const Rules := preload("res://scripts/phone_rules.gd")
 const PhoneHub := preload("res://scripts/phone_hub.gd")
@@ -31,6 +31,9 @@ const Lines := preload("res://scripts/quest_lines.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
+const Access := preload("res://scripts/access.gd")
+const RideRules := preload("res://scripts/ride_rules.gd")
+const Feedback := preload("res://scripts/feedback.gd")
 
 var _problems := 0
 var _got: Array = []
@@ -82,6 +85,8 @@ func _initialize() -> void:
 	await _view(m)
 	await _co_teraz_view()
 	await _action_words()
+	await _small_iphones()
+	await _feedback_targets()
 	await _story_ticket()
 	await _co_teraz_facts()
 	await _ride_preview()
@@ -201,6 +206,135 @@ func _action_words() -> void:
 	await process_frame
 
 
+## Check actual rectangles and type at the two short landscape safe areas, with production copy.
+func _small_iphones() -> void:
+	var prior_lang := Lang.code
+	var prior_scale := Access.text_scale
+	var upgrade: Array = Rules.Garage.Upgrades.NITRO.name
+	var stand := Lines.entry("stand", "kebab", Lines.Line.CAR, "Kebab przy rondzie Dmowskiego",
+			"Kebab at Dmowski Roundabout", Vector2.ONE, Color.RED)
+	stand.merge({"order": true, "far": ["Auto · 1234 m", "Car · 1234 m"]})
+	var complete := {"id": "", "n": 7, "of": 7, "action": "complete"}
+	var routes := [Rules.model({"story": complete, "garage_buy": upgrade}), Rules.model({"pin": stand})]
+	var titles := [upgrade, [stand.pl, stand.en]]
+	var quote := ["Tylko nie przez rondo. O tej porze stoi aż do Wisły.",
+			"Anywhere but the roundabout. At this hour it's backed up to the river."]
+	var ride := {"name": "Kebabulo", "away": 300.0, "road": 2100.0, "their": 4.8, "note": quote,
+			"night": false, "rain": false}
+	for safe_size: Vector2 in [Vector2(667, 339), Vector2(750, 369)]:
+		var hub := PhoneHub.new()
+		hub.pt = 3.0
+		hub.safe = Rect2(Vector2.ZERO, safe_size * hub.pt)
+		hub.theme = UiKit.theme(hub.pt)
+		var viewport := SubViewport.new()
+		viewport.size = Vector2i(hub.safe.size)
+		root.add_child(viewport)
+		viewport.add_child(hub)
+		for code: String in [Lang.PL, Lang.EN]:
+			Lang.set_code(code)
+			for scale: float in [1.0, Access.LARGE_TEXT]:
+				Access.text_scale = scale
+				var at := "%dx%d %s %.2fx text" % [int(safe_size.x), int(safe_size.y), code, scale]
+				for i in routes.size():
+					hub.open(routes[i])
+					await process_frame
+					await process_frame
+					_handset_bounds(hub, at + " route")
+					_full_line(hub, "route_name", Lang.pick(titles[i][0], titles[i][1]), at)
+					var detail: Array = routes[i].next.sub
+					_full_line(hub, "route_detail", Lang.pick(detail[0], detail[1]), at)
+				var surge := safe_size.y == 369.0
+				ride["night"] = surge
+				ride["rain"] = surge
+				var copy := RideRules.offer_text(ride)
+				hub.show_offer("luber", Rules.words("app_luber"), {"who": "kebabulo",
+						"title": [copy[0], copy[2]], "body": [copy[1], copy[3]]}, Color.CYAN)
+				await process_frame
+				await process_frame
+				_handset_bounds(hub, at + " offer")
+				_full_line(hub, "offer_title", Lang.pick(copy[0], copy[2]).trim_prefix("ŁUBER · "), at)
+				var title := hub.find_child("offer_title", true, false) as Label
+				if surge and code == Lang.EN:
+					_expect(title != null and title.get_visible_line_count() >= 2, at + ": surge fixture exercises a wrapped title")
+				_expect(hub.find_child("take", true, false) != null and hub.find_child("close", true, false) != null,
+						at + ": TAKE and the home bar stay available")
+		viewport.queue_free()
+		await process_frame
+	Access.text_scale = prior_scale
+	Lang.set_code(prior_lang)
+
+
+func _handset_bounds(hub: PhoneHub, at: String) -> void:
+	var frame := hub.find_child("Handset", true, false) as Control
+	var outer := frame.get_child(0) as ScrollContainer
+	var body := outer.get_child(0) as Control
+	var note := body.find_child("offer_body", true, false)
+	var density := hub.pt
+	_expect(hub.safe.encloses(frame.get_global_rect()), at + ": handset exceeds the safe area")
+	_expect(body.get_combined_minimum_size().y <= outer.size.y + 0.5, at + ": handset requires outer scrolling")
+	for c: Control in body.find_children("*", "Control", true, false):
+		if not c.is_visible_in_tree():
+			continue
+		var rect := c.get_global_transform() * Rect2(Vector2.ZERO, c.size)
+		if note == null or not note.is_ancestor_of(c):
+			_expect(outer.get_global_rect().grow(0.5).encloses(rect), "%s: %s is cut off" % [at, c.name])
+		if c is Button:
+			_expect(rect.size.x >= UiKit.HIT_MIN * density - 0.5 and rect.size.y >= UiKit.HIT_MIN * density - 0.5,
+					"%s: %s has a target under 44 pt" % [at, c.name])
+			if c.text != "":
+				_expect(c.get_theme_font_size("font_size") >= UiKit.px(UiKit.T_META * Access.text_scale, density),
+						"%s: %s has button text below the requested size" % [at, c.name])
+		if c is Label:
+			var words := 0
+			for word: String in c.text.split(" ", false):
+				words += int(word.to_upper() != word.to_lower())
+			var floor_pt := UiKit.T_LABEL if c.uppercase and words in [1, 2, 3] else UiKit.T_META
+			_expect(c.get_theme_font_size("font_size") >= UiKit.px(floor_pt * Access.text_scale, density),
+					"%s: '%s' is below its text floor" % [at, c.text])
+
+
+func _full_line(hub: Control, label_name: String, expected: String, at: String) -> void:
+	var label := hub.find_child(label_name, true, false) as Label
+	_expect(label != null and label.text == expected and label.get_line_count() > 0
+			and label.get_visible_line_count() == label.get_line_count()
+			and label.size.y >= label.get_combined_minimum_size().y
+			and label.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING,
+			"%s: '%s' is missing or cut" % [at, expected])
+
+
+class KeyboardFeedback extends Feedback:
+	var keyboard := 0.0
+
+	func _keyboard_height() -> float:
+		return keyboard
+
+
+func _feedback_targets() -> void:
+	var form := KeyboardFeedback.new()
+	form.safe = Rect2(0, 0, 667, 339)
+	form.theme = UiKit.theme(form.pt)
+	root.add_child(form)
+	form.open()
+	var actions := form.find_children("*", "Button", true, false)
+	_expect(actions.size() == 2, "COTAM has Send and Close")
+	for room: float in [339.0, 132.0]:
+		form.keyboard = 0.0 if room == 339.0 else root.get_visible_rect().size.y - room
+		await process_frame
+		await process_frame
+		var exposed := Rect2(0, 0, 667, room)
+		for target: Button in actions:
+			var rect := target.get_global_transform() * Rect2(Vector2.ZERO, target.size)
+			_expect(exposed.encloses(rect) and rect.size.x >= UiKit.HIT_MIN and rect.size.y >= UiKit.HIT_MIN,
+					"COTAM %s is cut or under 44 pt with %.0f pt available" % [target.name, room])
+		_expect(form._form_scroll.size.y >= UiKit.HIT_MIN and form._email.size.y >= UiKit.HIT_MIN,
+				"COTAM can scroll the full-height reply field into view")
+	for label: Label in [form._lead, form._note, form._status]:
+		_expect(label.get_theme_font_size("font_size") >= UiKit.T_META, "COTAM reading text is under 14 pt")
+	form.close()
+	form.queue_free()
+	await process_frame
+
+
 ## STORY fits narrow handsets in each language and owns its own action and miss.
 func _story_ticket() -> void:
 	var hub := PhoneHub.new()
@@ -296,7 +430,7 @@ func _one_page() -> void:
 	# missed calls; or work under way with a pin (one row: the work wins).
 	var five := []
 	for i in 5:
-		five.append({"tag": "rave%d" % i, "who": "Mati"})
+		five.append({"tag": "rave%d" % i, "story": "rave", "who": "Dyspozytor 112|Dispatch 112"})
 	var story_missed := story.duplicate()
 	story_missed["missed"] = true
 	var models := [Rules.model({"story": story, "pin": pin}),
@@ -315,19 +449,22 @@ func _one_page() -> void:
 	for code in [Lang.PL, Lang.EN]:
 		Lang.set_code(code)
 		for px: float in [3.0, 2.0]:
-			for h_pt: float in [419.0, 393.0, 390.0, 339.0]:
+			for safe_size: Vector2 in [Vector2(844, 419), Vector2(844, 393), Vector2(844, 390),
+					Vector2(750, 369), Vector2(667, 339)]:
 				for mi in models.size():
 					var hub := PhoneHub.new()
 					hub.pt = px
-					hub.safe = Rect2(0, 0, 844.0 * px, h_pt * px)
+					hub.safe = Rect2(Vector2.ZERO, safe_size * px)
 					root.add_child(hub)
 					hub.open(models[mi])
 					await process_frame
 					await process_frame
-					var at := "%s %.0fx %.0f pt model %d" % [code, px, h_pt, mi]
+					var at := "%s %.0fx %dx%d pt model %d" % [code, px, int(safe_size.x), int(safe_size.y), mi]
 					var frame := hub.find_child("Handset", true, false) as Control
 					var scroll := frame.get_child(0) as ScrollContainer
 					var content := scroll.get_child(0) as Control
+					if safe_size.y in [339.0, 369.0]:
+						_handset_bounds(hub, at)
 					_expect(content.get_combined_minimum_size().y <= scroll.size.y + 0.5,
 							"%s: the phone needs a scroll (%.0f px of content in %.0f px)" % [at, content.get_combined_minimum_size().y, scroll.size.y])
 					# The give-way steps are taken only for want of room (F 18 Dec renders: measured before
@@ -345,24 +482,49 @@ func _one_page() -> void:
 					_expect(mi not in [1, 3, 4] or (mark != null and mark.size.x >= mark.get_theme_font("font").get_string_size(mark.text, HORIZONTAL_ALIGNMENT_LEFT, -1, mark.get_theme_font_size("font_size")).x - 1.0),
 							"%s: the chapter's missed-call mark is missing or cut" % at)
 					var must: Array[String] = ["story_chapters", "active_route" if mi == 2 else "next"]
-					if mi != 2 and hub.find_child("next", true, false) == null:
-						# The suggestion is the last thing to give way, only when a 60 pt ticket has no room.
-						_expect(free < 60.0 * px, "%s: the next suggestion gave way with %.0f px free" % [at, free])
+					var dropped_route := mi != 2 and hub.find_child("next", true, false) == null
+					if dropped_route:
 						must.erase("next")
 					if mi != 4:
 						must.append("story_action")
 					if mi == 3:
 						must.append("story_skip")
 					if mi in [1, 3, 4]:
-						must.append("missed_rave4")  # the newest other friend's call keeps its CALL BACK (review E2)
+						must.append("missed_rave4")
+						var chip := hub.find_child("missed_rave4", true, false) as Button
+						var compact := chip != null and chip.get_parent().name == &"status"
+						if safe_size.y == 339.0 and mi == 3:
+							_expect(compact, at + ": the skip-eligible crowded home exercises the callback chip")
+						if compact:
+							_check_missed_chip(hub, chip, at)
 					for name_: String in must:
 						var b := hub.find_child(name_, true, false) as Control
 						_expect(b != null and scroll.get_global_rect().grow(0.5).encloses(b.get_global_rect()), "%s: %s is cut off" % [at, name_])
 						_expect(b == null or b.size.y >= 44.0 * px - 0.5, "%s: %s is under 44 pt" % [at, name_])
+					if dropped_route:
+						# Measure the ticket at this width, including any wrapped place name.
+						hub.show_home(Rules.model({"pin": pin}))
+						await process_frame
+						await process_frame
+						var route := hub.find_child("next_ticket", true, false) as Control
+						_expect(route != null and free < route.size.y + 5.0 * px, "%s: the route gave way with %.0f px free" % [at, free])
 					hub.close()
 					hub.queue_free()
 					await process_frame
 	Lang.set_code(lang_was)
+
+
+func _check_missed_chip(hub: PhoneHub, chip: Button, at: String) -> void:
+	var caller := chip.find_child("missed_caller", true, false) as Label
+	var count := chip.find_child("missed_count", true, false) as Label
+	_expect(caller != null and caller.text == Lang.pick("Dyspozytor 112", "Dispatch 112")
+			and caller.size.x > 30.0 * hub.pt, at + ": compact callback lost the caller")
+	_expect(count != null and count.text == "(+4)" and chip.get_global_rect().encloses(count.get_global_rect()),
+			at + ": compact callback lost the additional-call count")
+	var calls: Array = []
+	hub.missed_pressed.connect(func(tag: String, chapter: String) -> void: calls.append([tag, chapter]))
+	chip.pressed.emit()
+	_expect(calls == [["rave4", "rave"]], at + ": compact callback selects the wrong entry")
 
 
 ## PT-94 (Autopilot 14 Dec, 1266x585): at 1.5 and 3 px a point, 390 and 339 pt tall, in both
@@ -502,7 +664,7 @@ func _stub(base: String, body: String) -> Object:
 	return g.new()
 
 
-## A ride search opened from QUESTS can come up empty and leave the tracked place in place.
+## A ride search can come up empty and keep the pin. The player gate holds the tile, search and TAKE.
 func _ride_preview() -> void:
 	var game := Main.new()
 	var rig := Node.new()
@@ -510,12 +672,17 @@ func _ride_preview() -> void:
 	var hud := Hud.new()
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	game.car = preload("res://scripts/car.gd").new()
-	game.rides = EmptyRideSearch.new()
-	game.rides.car = game.car
-	game.rides.free_now = func() -> bool: return true
+	var rides := NearbyRideSearch.new()
+	game.rides = rides
+	rides.car = game.car
+	rides.hud = hud
 	game.hud = hud
 	game.wallet = preload("res://scripts/wallet.gd").new()
 	game.wallet.persistent = false
+	rides.wallet = game.wallet
+	game.police = Main.Police.new()
+	game._wire_activity_start_gates()
+	game.activities.add(rides, func() -> bool: return true)
 	game._started = true
 	game._pause = PauseReasons.new(self)
 	for node: Node in [hud, game.car, game.wallet]:
@@ -534,14 +701,59 @@ func _ride_preview() -> void:
 			await hud.phone_hub.searched
 			hud.phone_hub.close()
 		_expect(game.quest_pin == pin and game.wallet.intro.has("track_garage"), "an empty ride preview and closing the phone keep the saved pin")
-	game.rides.free()
+	var hub := hud.phone_hub as PhoneHub
+	hub.close()
+	rides.fare_available = true
+	game.police.phase = Main.Police.Phase.CHASE
+	game.phone.open()
+	var tile := hub.find_child("app_luber", true, false) as Button
+	_expect(tile != null, "chase: ŁUBER is still on the home screen")
+	if tile != null:
+		tile.pressed.emit()
+		_expect(hub.find_child("why", true, false) != null and hub.find_child("searching", true, false) == null,
+				"chase: ŁUBER's home tile explains why it cannot search")
+	_expect(rides.peek().is_empty() and rides.peeked.is_empty(), "chase: peek returns no fare")
+	hub.close()
+	game.police.phase = Main.Police.Phase.CALM
+	game.phone.open_app("luber")
+	_expect(hub.app() == "luber", "chase setup: the tile opens a search on clear roads")
+	game.police.phase = Main.Police.Phase.CHASE
+	game.phone._searched("luber")
+	_expect(hub.find_child("none", true, false) != null and hub.find_child("take", true, false) == null,
+			"chase: a search that finishes during a chase shows no fare")
+	hub.close()
+	game.police.phase = Main.Police.Phase.CALM
+	game.phone.open_app("luber")
+	game.phone._searched("luber")
+	var take := hub.find_child("take", true, false) as Button
+	_expect(take != null and not rides.peeked.is_empty(), "chase setup: the nearby fare is offered on clear roads")
+	game.police.phase = Main.Police.Phase.CHASE
+	if take != null:
+		take.pressed.emit()
+		_expect(rides.idle() and game.quest_pin == pin, "chase: TAKE rechecks the gate and leaves the fare untaken")
+	hub.close()
+	rides.free()
+	game.police.free()
 	game.free()
 	rig.free()
 
 
-class EmptyRideSearch extends "res://scripts/rides.gd":
-	func peek() -> Dictionary:
-		return {}
+## A reachable fare for the real preview and acceptance paths, without the city graph.
+class NearbyRideSearch extends "res://scripts/rides.gd":
+	var fare_available := false
+
+	func _nearby(_preview: bool) -> Dictionary:
+		if not fare_available:
+			return {}
+		_offers += 1
+		return {"n": _base + _offers, "name": "Ivan", "away": 300.0, "road": 2100.0,
+				"their": 4.8, "note": [], "night": false, "rain": false}
+
+	func _car_lane(_ground := false) -> Array:
+		return [0, 0.0, 0.0]
+
+	func _reachable(_fare: Dictionary, _hit: Array) -> bool:
+		return true
 
 
 ## TAKE on a ŁUBER offer starts that ride, and TAKE on a GŁODNO offer pins that place, even though
@@ -683,7 +895,9 @@ func _food_search() -> void:
 	var since := main.tracking._order_ms
 	main.car.position.x = 495
 	var pickup := Rules.model(phone.facts())
-	_expect(pickup.next.kind == "pickup" and pickup.next.sub[1].contains("Car") and not pickup.apps[1].enabled,
+	var reserved := jobs.stand_entry(1)
+	_expect(pickup.next.kind == "pickup" and pickup.next.id == reserved.id
+			and pickup.next.title == [reserved.pl, reserved.en] and not pickup.apps[1].enabled,
 			"pickup row keeps the selected stand, no second search")
 	hub.open(pickup)
 	(hub.find_child("next", true, false) as Button).pressed.emit()
@@ -732,6 +946,12 @@ class TestStories extends "res://scripts/story_quests.gd":
 	var played: Array[String] = []
 	func callback(id: String, _source := "phone") -> bool:
 		played.append(id)
+		return true
+
+
+## Bartek can ring without a charger and a road graph in the phone fixture.
+class TestTow extends Main.EvTow:
+	func story_ready() -> bool:
 		return true
 
 
@@ -799,6 +1019,33 @@ func _co_teraz_facts() -> void:
 	phone._next("story", "tesla")
 	_expect(stories.played == ["tesla"] and Phone.StoryArc.next_id(wallet.intro, wallet.jobs) == "tesla",
 			"Bartek receives one callback after the opening settles")
+	var tow := TestTow.new()
+	tow.quiet_ring = true
+	var director := Main.Activities.new()
+	director.now = func() -> float: return 1000.0
+	director.player_world_block = func(_closing: Main.Activity, air_ok: bool) -> String:
+		return "land" if bool(main.get("flying")) and not air_ok else ""
+	director.add(tow, func() -> bool: return true)
+	director._inbox = [{"tag": "ev", "story": "tesla", "who": "Bartek", "at": 1000.0}]
+	main.set("activities", director)
+	stories.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, bool(main.get("flying"))]
+	model = Rules.model(phone.facts())
+	_expect(model.story.action == "callback" and model.story.missed and model.missed.is_empty(),
+			"Bartek's grounded miss has a single callback on the STORY ticket")
+	main.set("flying", true)
+	var in_flight := phone.facts()
+	_expect(in_flight.missed.size() == 1, "Bartek's missed chapter is eligible for callback in flight")
+	hub.missed_pressed.connect(phone._call_back)
+	hub.open(Rules.model(in_flight))
+	var callback := hub.find_child("missed_ev", true, false) as Button
+	_expect(callback != null and not callback.disabled, "Bartek's missed chapter has a callback button in flight")
+	if callback != null:
+		callback.pressed.emit()
+		_expect(tow.phase == Main.Activity.Phase.RING and director.inbox().is_empty(),
+				"Bartek's in-flight callback rings the tow chapter and consumes its inbox entry")
+	hub.close()
+	tow.free()
+	main.set("flying", false)
 	wallet.intro["qdone_tesla"] = 1
 	_expect(phone._story_next(wallet).get("id") != "tesla", "a completed tow is not suggested again")
 	opening.free()

@@ -205,6 +205,8 @@ var _details: Button
 var last_teleport := Vector2.INF
 var _overlay: Control
 var _close: Button
+var _zoom_in: Button
+var _zoom_out: Button
 var _note_close: Button
 var _close_face: Control
 ## Map hub v3: the sheet's parts over its top (siblings: inside the container they would fill it).
@@ -344,6 +346,14 @@ func _build() -> void:
 	_overlay.draw.connect(_paint)
 	add_child(_overlay)
 	_close = UiKit.icon_button("close", pt)
+	_zoom_in = UiKit.icon_button("plus", pt)
+	_zoom_out = UiKit.icon_button("minus", pt)
+	_zoom_in.name = "zoom_in"
+	_zoom_out.name = "zoom_out"
+	_zoom_in.pressed.connect(_zoom_centre.bind(1.15))
+	_zoom_out.pressed.connect(_zoom_centre.bind(1.0 / 1.15))
+	add_child(_zoom_in)
+	add_child(_zoom_out)
 	_close.name = "close"
 	_close.pressed.connect(close)
 	add_child(_close)
@@ -1024,6 +1034,13 @@ func _fit() -> void:
 	_show_hub_tab()
 	_close.size = _close.custom_minimum_size
 	_close.position = Vector2(s.end.x - _close.size.x, s.position.y + 10.0 * pt)  # v3: flush with the safe edge
+	# The left edge between the header and chips leaves the right side free for the place sheet.
+	_zoom_in.size = _zoom_in.custom_minimum_size
+	_zoom_out.size = _zoom_out.custom_minimum_size
+	_zoom_in.position = Vector2(s.position.x + m, s.get_center().y - _zoom_in.size.y - m * 0.5)
+	_zoom_out.position = Vector2(_zoom_in.position.x, s.get_center().y + m * 0.5)
+	_zoom_in.visible = on_map
+	_zoom_out.visible = on_map
 	_clock_label.text = _clock_words()
 	_clock_btn.size = Vector2(_px(UiKit.CLOCK_WIDTH), _close.size.y)
 	_clock_icon.position = (UiKit.CLOCK_ART.position * pt).round()
@@ -1264,6 +1281,9 @@ func rects() -> Dictionary:
 		return {}
 	var out := {"close": _close.get_global_rect(), "quests": _quests_btn.get_global_rect(), "clock": _clock_btn.get_global_rect(),
 			"tabs": _tabs.get_global_rect(), "map_tab": _map_tab.get_global_rect()}
+	if _zoom_in.visible:
+		out["zoom_in"] = _zoom_in.get_global_rect()
+		out["zoom_out"] = _zoom_out.get_global_rect()
 	# Hub v3: MY CAR, the chips and the look switch only where they show (MAPA; MY CAR not under a sheet).
 	if _car_btn.visible:
 		out["my_car"] = _car_btn.get_global_rect()
@@ -2416,6 +2436,14 @@ func _input(event: InputEvent) -> void:
 			or Gamepad.closes(event):  # the gamepad loop: B, Start or Back
 		close()
 		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.is_pressed():
+		match (event as InputEventKey).keycode:
+			KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
+				_zoom_centre(1.15)
+				get_viewport().set_input_as_handled()
+			KEY_MINUS, KEY_KP_SUBTRACT:
+				_zoom_centre(1.0 / 1.15)
+				get_viewport().set_input_as_handled()
 	elif event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed \
 			and (event as InputEventJoypadButton).button_index in [JOY_BUTTON_Y, JOY_BUTTON_X]:
 		if (event as InputEventJoypadButton).button_index == JOY_BUTTON_Y:
@@ -2491,10 +2519,14 @@ func _input(event: InputEvent) -> void:
 
 ## Whether `at` (px) is on one of the map's own controls, which take that touch, click or wheel.
 func _over_ui(at: Vector2) -> bool:
-	for b: Control in [_close, _clock_btn, _picker, _tabs, _look_btn, _season_btn, _hold_hint, _chip_bar, _car_btn, _next, _offer, _details, _note, _note_close]:
+	for b: Control in [_close, _zoom_in, _zoom_out, _clock_btn, _picker, _tabs, _look_btn, _season_btn, _hold_hint, _chip_bar, _car_btn, _next, _offer, _details, _note, _note_close]:
 		if b.visible and b.get_global_rect().has_point(at):
 			return true
 	return false
+
+
+func _zoom_centre(ratio: float) -> void:
+	zoom_at(ratio, _view() * 0.5)
 
 
 ## Zooms by `ratio` keeping the map point under `at` (px) where it is.
