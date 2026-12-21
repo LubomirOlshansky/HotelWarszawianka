@@ -395,8 +395,10 @@ const MAC_BUDGET := 2.0
 
 ## The level Auto picks on a Mac from its GPU's name: a base M1 or M2 ("Apple M1", "Apple M2",
 ## the MacBook Air's 7 to 10 GPU cores) High, every other (Pro, Max, Ultra, M3 and newer) Ultra.
+## The name is read without Godot's " (Apple7)" suffix (as MacMode.chip; not preloaded here, the
+## title's boot scripts load tiers.gd and must not pull mac_mode.gd in): the whole name never matched.
 static func for_mac(adapter: String) -> int:
-	return HIGH if adapter in ["Apple M1", "Apple M2"] else ULTRA
+	return HIGH if adapter.get_slice(" (", 0).strip_edges() in ["Apple M1", "Apple M2"] else ULTRA
 
 
 ## A Mac's image scale for a window `size`: 2, coarser until the image fits MAC_BUDGET; 1 in a

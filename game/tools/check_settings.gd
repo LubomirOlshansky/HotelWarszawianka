@@ -546,9 +546,9 @@ func _check_howto() -> bool:
 	vp.size = Vector2i(2532, 1170)
 	vp.disable_3d = true
 	root.add_child(vp)
-	var panel: Control = SettingsPanel.new()
-	panel.pt = 3.0
-	vp.add_child(panel)
+	var hud := Main.Hud.new()
+	vp.add_child(hud)
+	var panel: Control = hud.settings_panel
 	panel.open({"controls": 1, "follow": true, "pads": 1})
 	await process_frame
 	var on := [true]
@@ -574,7 +574,9 @@ func _check_howto() -> bool:
 	panel.open({"controls": 1, "pads": 1})  # replay closes the card
 	var old_lang := Lang.code
 	var old_pad := Gamepad.last_pad
-	for pad: bool in [true, false]:
+	for mode: String in ["pad", "keys", "touch"]:
+		var pad := mode == "pad"
+		hud.set_keys_mode(mode == "keys", false)
 		Lang.code = Lang.EN if pad else Lang.PL
 		Gamepad.last_pad = Gamepad.last_other + int(pad)
 		var state := {"controls": 0 if pad else 1, "pads": 0, "follow": true}
@@ -586,7 +588,7 @@ func _check_howto() -> bool:
 				panel.open(state)
 				await process_frame
 			var scroll := panel._howto.get_parent() as ScrollContainer
-			var words := SettingsPanel.howto_word("pad_point" if pad else ("gas" if DisplayServer.is_touchscreen_available() else "keys"))
+			var words := SettingsPanel.howto_word("pad_point" if pad else ("keys" if mode == "keys" else "gas"))
 			var line := panel._howto.get_child(1) as Label
 			good = good and panel.page() == "howto" and line.is_visible_in_tree() and line.text == Lang.pick(words[0], words[1])
 			good = good and panel._howto.find_children("tips_replay", "Button", true, false).size() == 1

@@ -368,9 +368,10 @@ func _check_distance_profiles(floor: Floor) -> void:
 
 func _missing_art() -> void:
 	var path := SharedArt.ART + "floor.scn"
-	var held: PackedScene = ThreadedArt.take(path)
+	ThreadedArt.take(path)
+	var held: Dictionary = ThreadedArt._held[path]
 	var lobby_held := SharedArt.scene("lobby")
-	ThreadedArt._held[path] = null
+	ThreadedArt._hold(path, null)
 	var floor := Floor.new()
 	root.add_child(floor)
 	floor.open()
