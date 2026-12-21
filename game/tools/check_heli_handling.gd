@@ -4,32 +4,26 @@ extends SceneTree
 ##  1. full stick at a 120 m tower from the cruise height: it lifts over by itself, never stops dead
 ##     (never `blocked`, never under MIN_SHARE of top speed), and is back at its own height after;
 ##  2. the same with a car on the sling (the rope and the car hang under it);
-##  3. the stick let go at full speed: it stops within STOP_LIMIT m (LOADED_STOP with a car on the
-##     sling); full stick to a quarter slows to it within EASE_LIMIT s; a 90° turn of the stick is
-##     flown within EASE_LIMIT s;
-##  4. full stick reversed at full speed: 90 % of top speed the other way within TURN_LIMIT s;
+##  3. letting go at full speed stops within the limit, and dropping to a quarter stick slows;
+##  4. back stick brakes forward flight before slow reverse, with fine control near centre;
 ##  5. sinking on purpose towards a low roof ahead: no lift fights it;
 ##  6. hovering next to the tower: no lift;
-##  7. stick pushed sideways into the tower from a standstill: it climbs over, not stuck;
-##  9. with `auto_lift` off (check_landmarks.gd's flights) the tower still stops it: the roof grid
-##     stays a wall to prove;
-##  8. the camera (follow_camera.gd `heli_yaw`) holds still while the stick is held, so a held way
-##     stays where the thumb is on the screen, and turns to the heading after the release; the
-##     body faces the stick within FACE_LIMIT s and keeps its heading once the stick is let go.
+##  7. forward flight into the tower from a standstill climbs over it;
+##  8. held left keeps turning with the camera behind it, release settles the camera, and up
+##     alone flies straight;
+##  9. with auto_lift off the tower still stops it, as check_landmarks.gd needs;
 ## 10. a disabled searchlight skips the ground query while the navigation lights keep working.
 ## Prints "check_heli_handling: OK" or the problems.
 ##   godot --headless --path game --script res://tools/check_heli_handling.gd
 const Heli := preload("res://scripts/heli.gd")
 const DT := 1.0 / 60.0
 const MIN_SHARE := 0.35
-const FollowCamera := preload("res://scripts/follow_camera.gd")
+const Main := preload("res://scripts/main.gd")
 ## The stop from full speed, as seconds of that speed (14 m and 18 m at the old 35 m/s top; build 20
 ## made the top 50 m/s, so the limit is the time it takes, not a fixed distance).
 const STOP_LIMIT := 0.4
 const LOADED_STOP := 0.69
 const EASE_LIMIT := 1.2
-const FACE_LIMIT := 0.4
-const TURN_LIMIT := 1.8
 const BACK_LIMIT := 10.0
 ## The tower: x 200..230, z -15..15, TOWER m tall; a low roof (LOW m) at x 120..150.
 const TOWER := 120.0
@@ -66,13 +60,13 @@ func _run() -> void:
 		await _over_tower(sling)
 	for sling in [0.0, 1.0]:
 		await _stop(sling)
-	await _quarter_and_turn()
-	await _reverse()
+	await _quarter()
 	await _sink_onto_low_roof()
 	await _hover_beside()
 	await _push_into_wall()
 	await _no_lift()
-	_camera()
+	_heading_steering()
+	_reverse()
 	_check_searchlight()
 	if bad.is_empty():
 		print("check_heli_handling: OK")
@@ -180,12 +174,12 @@ func _stop(sling: float) -> void:
 	h.free()
 
 
-## 3: full stick to a quarter, and full stick turned 90°.
-func _quarter_and_turn() -> void:
+## 3: full forward speed to a quarter stick.
+func _quarter() -> void:
 	var h := _heli()
 	await process_frame
 	await _cruise(h, Vector3(-1000, Heli.CRUISE, 500), Heli.MAX_SPEED)
-	h.input_dir = Vector3(0.25, 0, 0)
+	h.steer(Vector2(0.0, -0.25))
 	var t := 0.0
 	while h.speed() > 0.25 * Heli.MAX_SPEED + 1.5 and t < 10.0:
 		h._physics_process(DT)
@@ -193,57 +187,6 @@ func _quarter_and_turn() -> void:
 	print("check_heli_handling: full to a quarter stick: %.2f s" % t)
 	if t > EASE_LIMIT:
 		bad.append("full to a quarter stick took %.2f s (limit %.2f)" % [t, EASE_LIMIT])
-	await _cruise(h, Vector3(-1000, Heli.CRUISE, 500), Heli.MAX_SPEED)
-	h.input_dir = Vector3(0, 0, 1)
-	t = 0.0
-	while rad_to_deg(Vector2(h.vel.x, h.vel.z).angle_to(Vector2(0, 1))) > 10.0 and t < 10.0:
-		h._physics_process(DT)
-		t += DT
-	print("check_heli_handling: a 90 degree turn to within 10 degrees: %.2f s" % t)
-	if t > EASE_LIMIT:
-		bad.append("a 90 degree turn took %.2f s (limit %.2f)" % [t, EASE_LIMIT])
-	# F 2026-12-14: the body points where the stick does at once (within FACE_LIMIT s to 10°, was ~1 s),
-	# and let go it holds that heading while it slows (it used to keep turning after the velocity).
-	await _cruise(h, Vector3(-1000, Heli.CRUISE, 500), Heli.MAX_SPEED)
-	h.input_dir = Vector3(0, 0, 1)
-	t = 0.0
-	while absf(angle_difference(h.rotation.y, atan2(0.0, -1.0))) > deg_to_rad(10.0) and t < 5.0:
-		h._physics_process(DT)
-		t += DT
-	print("check_heli_handling: the body faces a 90 degree stick within 10 degrees in %.2f s" % t)
-	if t > FACE_LIMIT:
-		bad.append("the body took %.2f s to face a 90 degree stick (limit %.2f)" % [t, FACE_LIMIT])
-	for i in 60:
-		h._physics_process(DT)
-	var settled := h.rotation.y
-	h.input_dir = Vector3(1, 0, 0)
-	for i in 6:  # a 0.1 s flick of the stick, then let go
-		h._physics_process(DT)
-	h.input_dir = Vector3.ZERO
-	var at_release := h.rotation.y
-	for i in 180:
-		h._physics_process(DT)
-	if absf(angle_difference(h.rotation.y, at_release)) > deg_to_rad(1.0) or is_equal_approx(settled, at_release):
-		bad.append("let go, the body kept turning %.0f degrees (or a flick didn't turn it)" % rad_to_deg(absf(angle_difference(h.rotation.y, at_release))))
-	h.free()
-
-
-## 4: full stick the other way at full speed.
-func _reverse() -> void:
-	var h := _heli()
-	await process_frame
-	await _cruise(h, Vector3(-1000, Heli.CRUISE, 500), Heli.MAX_SPEED)
-	h.input_dir = Vector3(-1, 0, 0)
-	var t := 0.0
-	var zero := -1.0
-	while h.vel.x > -0.9 * Heli.MAX_SPEED and t < 10.0:
-		h._physics_process(DT)
-		t += DT
-		if zero < 0.0 and h.vel.x <= 0.0:
-			zero = t
-	print("check_heli_handling: reverse: stopped at %.2f s, 90 %% the other way at %.2f s" % [zero, t])
-	if t > TURN_LIMIT:
-		bad.append("reversing to 90 %% of top speed took %.2f s (limit %.2f)" % [t, TURN_LIMIT])
 	h.free()
 
 
@@ -255,7 +198,7 @@ func _sink_onto_low_roof() -> void:
 	h._launching = false
 	h.vel = Vector3(8.0, 0, 0)
 	await process_frame
-	h.input_dir = Vector3(0.25, 0, 0)
+	h.steer(Vector2(0.0, -0.25))
 	var t := 0.0
 	var over := INF
 	while h.global_position.x < 145.0 and t < 30.0:
@@ -285,12 +228,13 @@ func _hover_beside() -> void:
 	h.free()
 
 
-## 7: from a hover 10 m south of the tower's side, the stick pushes north into it.
+## 7: from a hover south of the tower, fly forward into it.
 func _push_into_wall() -> void:
 	var h := _heli()
 	await process_frame
 	await _cruise(h, Vector3(215, Heli.CRUISE, 22), 0.0)
-	h.input_dir = Vector3(0, 0, -1)
+	h.rotation.y = 0.0
+	h.steer(Vector2.UP)
 	var t := 0.0
 	while h.global_position.z > -30.0 and t < 20.0:
 		h._physics_process(DT)
@@ -301,46 +245,98 @@ func _push_into_wall() -> void:
 	h.free()
 
 
-## 8: the camera 90° off the heading: held 3 s it stays; let go, it is round within 4 s (F 2026-12-14
-## kept this swing: "view still swings").
-func _camera() -> void:
-	var cam := FollowCamera.new()
-	var yaw := 0.0
-	var t := 0.0
-	while t < 3.0:
-		yaw = cam.heli_yaw(yaw, 90.0, true, 0.0, DT)
-		t += DT
-	var held := yaw
-	if absf(held) > 0.5:
-		bad.append("the camera turned %.0f degrees under a held stick" % held)
-	var since := 0.0
-	while since < 4.0:
-		since += DT
-		yaw = cam.heli_yaw(yaw, 90.0, false, since, DT)
-	print("check_heli_handling: camera: held %.1f deg, 4 s after the release %.1f deg (heading 90)" % [held, yaw])
-	if absf(90.0 - yaw) > 5.0:
-		bad.append("the camera was %.0f degrees off the heading 4 s after the release" % absf(90.0 - yaw))
-	# Build 20 (B20-14): held ahead (the stick in the screen's top half) the camera comes round as the
-	# helicopter turns; held sideways it still waits (ADR-0026's spiral); a thumb resting in the dead
-	# zone is no hold.
-	yaw = 0.0
-	t = 0.0
-	while t < 4.0:
-		yaw = cam.heli_yaw(yaw, 45.0, true, 0.0, DT, FollowCamera.aims_ahead(Vector2(0.7, -0.7)))
-		t += DT
-	print("check_heli_handling: camera: held ahead 4 s, %.1f deg (heading 45)" % yaw)
-	if absf(45.0 - yaw) > 5.0:
-		bad.append("held ahead, the camera was %.0f degrees off a 45 degree turn after 4 s" % absf(45.0 - yaw))
-	yaw = 0.0
+## 8: drive Main's player input path and the same follow-camera path used in flight.
+func _heading_steering() -> void:
+	var game := Main.new()
+	game.hud = Main.Hud.new()
+	var h := _heli()
+	game.heli = h
+	h.place(Vector3(0, Heli.CRUISE, 500), 0.0, Heli.CRUISE)
+	game.cam_yaw = 0.0
+	var heading := 0.0
+	var turned := 0.0
+	var continuous := true
 	for i in 180:
-		yaw = cam.heli_yaw(yaw, 90.0, true, 0.0, DT, FollowCamera.aims_ahead(Vector2(1.0, 0.0)))
-	if absf(yaw) > 0.5:
-		bad.append("held sideways, the camera turned %.0f degrees" % yaw)
-	if FollowCamera.aims_ahead(Vector2.ZERO) or FollowCamera.aims_ahead(Vector2(0.0, 1.0)):
-		bad.append("no aim, or one down the screen, counts as flying ahead")
-	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
-	if not main_src.contains("_heli_held = aim != Vector2.ZERO"):
-		bad.append("main.gd's held is not the aim that steers (a resting thumb holds the camera)")
+		game._read_heli_input(true, false, false, false)
+		h._physics_process(DT)
+		var step := angle_difference(heading, h.rotation.y)
+		continuous = continuous and step > 0.0
+		turned += step
+		heading = h.rotation.y
+		game.cam_yaw = game.fcam.follow_heli(game.cam_yaw, rad_to_deg(heading), rad_to_deg(h.yaw_rate), DT)
+	var held_error := absf(wrapf(rad_to_deg(heading) - game.cam_yaw, -180.0, 180.0))
+	print("check_heli_handling: left 3 s: %.1f deg turned, camera %.1f deg off heading" % [rad_to_deg(turned), held_error])
+	if not continuous or rad_to_deg(turned) <= 120.0 or held_error > 20.0:
+		bad.append("holding left must keep turning past 120 degrees with the camera within 20 degrees")
+	for i in 120:
+		game._read_heli_input(false, false, false, false)
+		h._physics_process(DT)
+		game.cam_yaw = game.fcam.follow_heli(game.cam_yaw, rad_to_deg(h.rotation.y), rad_to_deg(h.yaw_rate), DT)
+	var release_error := absf(wrapf(rad_to_deg(h.rotation.y) - game.cam_yaw, -180.0, 180.0))
+	print("check_heli_handling: release 2 s: camera %.1f deg off heading" % release_error)
+	if release_error > 2.0 or absf(angle_difference(heading, h.rotation.y)) > deg_to_rad(1.0):
+		bad.append("on release the heading must hold and the camera must settle behind it")
+	game.cam_yaw += 90.0  # Forward input must use heading even with the camera to one side.
+	var forward := Vector3(-sin(heading), 0.0, -cos(heading))
+	var start := h.global_position
+	var heading_change := 0.0
+	for i in 300:
+		game._read_heli_input(false, false, true, false)
+		h._physics_process(DT)
+		heading_change = maxf(heading_change, absf(angle_difference(heading, h.rotation.y)))
+	var travel := h.global_position - start
+	print("check_heli_handling: up 5 s: %.1f m forward, %.2f deg heading change" % [travel.dot(forward), rad_to_deg(heading_change)])
+	if rad_to_deg(heading_change) >= 2.0 or travel.dot(forward) < 100.0 or travel.cross(forward).length() > 0.1:
+		bad.append("up alone must fly straight along the helicopter's heading")
+	var initial_course := Vector2(h.vel.x, h.vel.z)
+	Input.action_press("pad_up", 0.8)
+	Input.action_press("pad_right", 0.8)
+	for i in 120:
+		game._read_heli_input(false, false, false, false)
+		h._physics_process(DT)
+	Input.action_release("pad_right")
+	Input.action_release("pad_up")
+	var course_turn := rad_to_deg(initial_course.angle_to(Vector2(h.vel.x, h.vel.z)))
+	print("check_heli_handling: pad up-right 2 s: flight path turned %.1f deg right" % course_turn)
+	if course_turn < 45.0:
+		bad.append("gamepad right while flying forward must bend the flight path to the right")
+	h.free()
+	game.hud.free()
+	game.free()
+
+
+## 4: brake from full speed, then reverse. Read a small analogue input from rest.
+func _reverse() -> void:
+	var game := Main.new()
+	game.hud = Main.Hud.new()
+	var h := _heli()
+	game.heli = h
+	h.place(Vector3(0, Heli.CRUISE, 500), 0.0, Heli.CRUISE)
+	h.vel = Vector3.FORWARD * Heli.MAX_SPEED
+	game._read_heli_input(false, false, false, true)
+	h._physics_process(DT)
+	if h.input_dir != Vector3.ZERO or -h.vel.z >= Heli.MAX_SPEED - 1.0:
+		bad.append("full back stick at speed must brake before asking for reverse")
+	for i in 300:
+		h._physics_process(DT)
+	var full_reverse := h.vel.z
+	if full_reverse < 9.0 or full_reverse > 10.1:
+		bad.append("full back stick must settle at 10 m/s in reverse")
+	h.place(h.global_position, 0.0, Heli.CRUISE)
+	var start_z := h.global_position.z
+	game.hud.stick = Vector2(0.0, 0.3)
+	game._read_heli_input(false, false, false, false)
+	var peak := 0.0
+	for i in 300:
+		h._physics_process(DT)
+		peak = maxf(peak, h.speed())
+	var back := h.global_position.z - start_z
+	print("check_heli_handling: reverse: full %.2f m/s, small stick %.2f m/s and %.2f m back" % [full_reverse, peak, back])
+	if back <= 0.0 or peak >= 3.0:
+		bad.append("a small back stick from rest must move backwards below 3 m/s")
+	h.free()
+	game.hud.free()
+	game.free()
 
 
 ## 9: auto_lift off: the tower stops it at its height, as check_landmarks.gd needs.

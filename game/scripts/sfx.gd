@@ -322,6 +322,8 @@ var _lift_on := false
 var _pub_on := false
 var _hit_wait := 0.0
 var _horn_wait := 0.0
+## Optional debug observer of road horn requests, before audio culling or headless muting.
+var census_horn: Callable
 ## Seconds until a tram bell may ring again anywhere (trams.gd already spaces each tram by 8 s).
 var _tram_bell_wait := 0.0
 var _jar_wait := 0.0
@@ -669,15 +671,7 @@ func setup(data: Dictionary) -> void:
 		_voice2.append("")
 		_started2.append(0.0)
 	for k in VOICES_3D:
-		var p := AudioStreamPlayer3D.new()
-		p.bus = &"SFX"
-		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
-		p.unit_size = UNIT
-		p.max_distance = REACH
-		p.panning_strength = 0.7
-		p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
-		add_child(p)
-		_pool3.append(p)
+		_pool3.append(_positional_voice())
 	_listener = AudioListener3D.new()
 	add_child(_listener)
 	_listener.make_current()
@@ -690,6 +684,19 @@ func setup(data: Dictionary) -> void:
 	QuietQuit.install(get_tree())
 
 
+## Shared listener and attenuation setup for positional effects.
+func _positional_voice() -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.bus = &"SFX"
+	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	p.unit_size = UNIT
+	p.max_distance = REACH
+	p.panning_strength = 0.7
+	p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
+	add_child(p)
+	return p
+
+
 func _exit_tree() -> void:
 	for p in _loops.values():
 		p.stop()
@@ -697,6 +704,8 @@ func _exit_tree() -> void:
 		p.stop()
 	for p in _pool3:
 		p.stop()
+	if _meet_warning_voice != null:
+		_meet_warning_voice.stop()
 
 
 func _process(dt: float) -> void:
@@ -724,7 +733,7 @@ func _process(dt: float) -> void:
 	var outside := PUB_OUTSIDE if _pub_on else 1.0
 	_drive("city_day", daylight * (1.0 - 0.5 * raining) * outside, 1.0, dt, 1.5)
 	_drive("city_night", (1.0 - daylight) * (1.0 - 0.4 * raining) * outside, 1.0, dt, 1.5)
-	_drive("rain", raining * outside, 1.0, dt, 1.5)
+	_drive("rain", (weather.rain_amount() if weather != null else 0.0) * outside, 1.0, dt, 1.5)
 	_drive("lift_hum", 1.0 if _lift_on else 0.0, 1.0, dt, 3.0)
 	_drive("pub_room", 1.0 if _pub_on else 0.0, 1.0, dt, 2.0)
 	_drive("boat_nitro_loop", 1.0 if boat_nitro and mode == "boat" and not flying else 0.0, 1.0, dt, 8.0)
@@ -1118,6 +1127,8 @@ func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX") -> void:
 ## A positional one-shot: skipped out of reach; a free voice, or the farthest busy
 ## one if the new sound is nearer (the cap on voices).
 func _play3(n: String, at: Vector3, gain_db: float) -> void:
+	if census_horn.is_valid() and (n == "horn" or n == "horn_double"):
+		census_horn.call(at)
 	if not _known(n) or _silent:
 		return
 	var ear := focus + Vector3.UP * LISTENER_UP
@@ -1206,6 +1217,24 @@ func _meter(label: String, seconds: float) -> void:
 
 var _siren_voice: AudioStreamPlayer3D
 var _scene_voice: AudioStreamPlayer3D
+var _meet_warning_voice: AudioStreamPlayer3D
+
+
+## The meet's warning owns a short-lived loop beside the chase mix. Vector3.INF stops it.
+func meet_warning_siren(at: Vector3) -> void:
+	if at == Vector3.INF:
+		if _meet_warning_voice != null:
+			_meet_warning_voice.stop()
+		return
+	if _silent or not _streams.has(SIREN):
+		return
+	if _meet_warning_voice == null:
+		_meet_warning_voice = _positional_voice()
+		_meet_warning_voice.stream = _streams[SIREN]
+		_meet_warning_voice.volume_db = SIREN_DB
+	_meet_warning_voice.global_position = at
+	if not _meet_warning_voice.playing:
+		_meet_warning_voice.play()
 
 
 ## The siren on the nearest chaser: one positional voice of the six (taken like a one-shot's,
