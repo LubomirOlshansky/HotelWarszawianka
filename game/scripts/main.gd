@@ -1545,8 +1545,7 @@ func _build_world() -> void:
 		data = map.build(MAP_PATH, building_mat, flat_mat)
 		map.open_maps_whole()  # loop 3d-2b: every sector's map slices on the GPU at once
 		_add_sector_lists(map)  # the whole city's soft lines, panels and lamp heads
-		if flags.place_pass != "":
-			if harness != null: harness._place_start(map, data)
+		if harness != null: harness._place_start(map, data)  # a no-op outside a place pass (dev_harness guards)
 	await _load_mark(0.1)
 	_ctx.world = world
 	_ctx.data = data
@@ -1958,8 +1957,7 @@ func _build_world() -> void:
 		return [TimeOfDay.NAMES[tod.mode], c["hour"]]
 	radio.check_air(true)
 	weather.setup(flags, settings, activities.busy)  # the saved mode, random showers (weather.gd)
-	if flags.place_pass != "":
-		if harness != null: harness._place_environment()
+	if harness != null: harness._place_environment()  # the same
 	_set_perf(show_perf)
 	# Camera loop: a following camera starts behind the vehicle (it used to start on the 45°
 	# diagonal and, in Classic, swung ~155° round at up to 182°/s as soon as the car moved).

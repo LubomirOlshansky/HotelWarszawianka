@@ -5182,6 +5182,16 @@
       }
     ]
   ],
+  "night_meet": [
+    ["Jesteś! Stań tu, przy mnie. Tylko nie na krawężniku, Lena go za chwilę potrzebuje.", "You made it! Park here by me. Not on the kerb, Lena needs it in a second.", {"only": "defilad_arrival", "who": "Darek „Bawarka”"}],
+    ["Kółko numer czterdzieści. Opony mówią, że mają dość. Ja nie.", "Lap forty. The tyres say they've had enough. I haven't.", {"only": "defilad_laps", "who": "Lena „Bokiem”"}],
+    ["Ten dym to jej perfumy. Serio, tak mówi.", "That smoke is her perfume. Seriously, that's what she says.", {"only": "defilad_smoke", "who": "Widz"}],
+    ["Nowy? Zobaczymy na Zielenieckiej. Ćwiartka nie kłamie.", "New guy? We'll see on Zieleniecka. The quarter mile doesn't lie.", {"only": "defilad_tadek", "who": "Tadek"}],
+    ["Ty to masz nogę. Psy jeszcze szukają nas na Marszałkowskiej.", "What a right foot. The cops are still looking for us on Marszałkowska.", {"only": "stadium_race", "who": "Darek „Bawarka”"}],
+    ["Darek, trzymaj się mojego zderzaka! Tandem, nie wycieczka!", "Darek, stay on my bumper! It's a tandem, not a sightseeing tour!", {"only": "stadium_tandem", "who": "Lena „Bokiem”"}],
+    ["Dobra, nowy. Po tym wszystkim: ty i ja. Drag.", "Fine, new guy. After all this: you and me. A drag.", {"only": "stadium_tadek", "who": "Tadek"}],
+    ["Tu jest ciszej. Tylko stadion patrzy.", "It's quieter here. Only the stadium's watching.", {"only": "stadium_quiet", "who": "Widz"}]
+  ],
   "car_meet": [
     [
       "Ooo, nowy! Jakie to ma koni? Cztery? Z rodzeństwem?",
@@ -8149,8 +8159,7 @@
     ["Kebab · %s", "Kebab · %s", {"only": "stand"}],
     ["Ten kurs już odpadł. Sprawdź telefon.", "That trip’s gone. Check your phone.", {"only": "stale"}],
     ["Teraz nie można zadzwonić", "Unavailable to call right now", {"only": "chapter_blocked"}],
-    ["U Mirka stać cię na: %s", "At Mirek's you can afford: %s", {"only": "next_garage"}],
-    ["Grzybowska · stuknij, pokażę drogę", "Grzybowska · tap for the way", {"only": "next_garage_sub"}],
+    ["Stać cię u Mirka", "You can afford it at Mirek’s", {"only": "next_garage_sub"}],
     ["Nieodebrane: %s", "Missed: %s", {"only": "missed"}],
     ["Stuknij, żeby oddzwonić", "Tap to call back", {"only": "missed_sub"}],
     ["To nieodebrane połączenie wygasło.", "That missed call has expired.", {"only": "missed_expired"}],
@@ -8161,7 +8170,7 @@
     ["PROWADŹ", "GUIDE ME", {"only": "b_guide"}],
     ["GRAJ", "PLAY", {"only": "b_play"}],
     ["ZOBACZ ROZDZIAŁ", "VIEW CHAPTER", {"only": "b_view_chapter"}],
-    ["ZOBACZ ODBIÓR", "VIEW PICKUP", {"only": "b_view_pickup"}],
+    ["POKAŻ", "VIEW", {"only": "b_view_pickup"}],
     ["ODDZWOŃ ›", "CALL BACK ›", {"only": "b_callback"}],
     ["★ HISTORIA · %d/%d", "★ STORY · %d/%d", {"only": "story_label"}],
     ["Ekipa w komplecie", "The whole crew", {"only": "story_complete"}],
@@ -9197,6 +9206,13 @@
     ["Klub", "Club", {"only": "lvl0"}],
     ["Tour", "Tour", {"only": "lvl1"}],
     ["Elita", "Elite", {"only": "lvl2"}],
+    ["Więcej czasu na odbicie. Rywale częściej popełniają błędy.", "More time to return the ball. Opponents make more mistakes.", {"only": "lvl0_d"}],
+    ["Szybsze wymiany. Rywale razem pilnują kortu.", "Faster rallies. Opponents cover the court together.", {"only": "lvl1_d"}],
+    ["Mocniejsi rywale, mniej czasu na reakcję i mniej błędów.", "Stronger opponents, less time to react and fewer mistakes.", {"only": "lvl2_d"}],
+    ["Mecz Kuby", "Kuba’s match", {"only": "story_match"}],
+    ["Do dwóch wygranych gemów · Złoty punkt", "First to two games · Golden point", {"only": "story_golden_rule"}],
+    ["Złoty punkt", "Golden point", {"only": "w_golden_point"}],
+    ["Sety", "Sets", {"only": "w_score_sets"}],
     ["Zacznij mecz", "Start match", {"only": "start_match"}],
     ["Ustawienia meczu", "Match settings", {"only": "match_settings"}],
     ["Wyrzutnia piłek", "Ball machine", {"only": "machine"}],
