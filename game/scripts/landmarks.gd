@@ -51,11 +51,11 @@ const TOWERS := [
 	# punched windows, the plain silver crown (its slits and the mast in skyline.gd) and its name.
 	{"key": "wtt", "osm": "Warsaw Trade Tower", "style": S_RIBBON, "glass": "#36434e", "roof": "#8d979c",
 			"crown_from": 162.0, "crown": "#c5c6c5", "crown_sign": true, "sign": "UNIKWA", "sign_col": Color(0.95, 0.97, 1.0),
-			"skins": {"#f4d9c6": [S_PUNCHED, "#d8c1a5"], "#839099": [S_TILE, "#c5c6c5"], "#2e404e": [S_RIBBON, "#36434e"],
+			"skins": {"#f4d9c6": [S_PUNCHED, "#d8c1a5"], "#2e404e": [S_RIBBON, "#36434e"],
 					"#a6abaa": [S_BANDS, "#9aa3a8"]}},
 	# The Rondo Daszyńskiego towers rebuilt from the Mac's photo reports (F, 2026-11-03;
 	# docs/landmarks/photo-reports/skyliner.md, warsaw_unit.md, mennica.md, gpy.md, warsaw_hub.md).
-	# `crown_from`: parts standing from that height up are the black crown block (`crown`);
+	# `crown_from`: candidate part bases for the opaque crown cladding (`crown`);
 	# `crown_sign`: the `sign` goes on that block (in `sign_col`), not on the shaft; `slope_to`: the
 	# roof's cut rises towards that side; `fin`: a glass plate on the cut's high corner; `strips`:
 	# dark vertical strips at the long faces' ends and middles; `top`: a part's height cap.
@@ -81,7 +81,7 @@ const TOWERS := [
 	# plates' colour, building.gdshader S_SCALES; skyline.gd _unit_skin_dress); the shaft's glass
 	# runs down to the ground (`podium` is the tower's glass), and the café on the corner (`shops`).
 	{"key": "unit", "osm": "Warsaw Unit", "style": S_MIRROR, "glass": "#2c4264", "roof": "#8a96a0", "sign": "WARTKA",
-			"crown_from": 168.0, "crown": "#1b1e22", "crown_sign": true, "sign_col": Color(0.96, 0.97, 1.0), "strips": "#20252c",
+			"crown_from": 168.8, "crown": "#1b1e22", "crown_sign": true, "sign_col": Color(0.96, 0.97, 1.0), "strips": "#20252c",
 			"taper": Vector3(27.0, 168.8, 0.9), "hall": 6.0, "podium": "#2c4264", "podium_style": S_MIRROR,
 			"scales": "#80878e", "shops": [["STARY BAKS", "#2fd18a", 0.35]]},
 	# Mennica Legacy Tower: dark blue glass with vertical silver fins, a flat top (no crown).
@@ -3116,6 +3116,19 @@ func _find_sites() -> void:
 
 # --- building -------------------------------------------------------------------------
 
+## KEEP preserves Warsaw Towers' automatic halos while the kit still records its beacon centres.
+var _aviation_keep := PackedVector3Array()
+
+
+## The registered centres eligible for custom halos and suppression of automatic lamps.
+func aviation_for_halos() -> PackedVector3Array:
+	var points := PackedVector3Array()
+	for at in aviation:
+		if not _aviation_keep.has(at):
+			points.append(at)
+	return points
+
+
 ## `only` (the mesh-quality check, loop 0.1): build just the site with this key.
 func build(surface, near := Rect2(), only := "") -> void:
 	st = surface
@@ -3128,6 +3141,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_near = Rect2(Vector2((tiles as Rect2i).position) * tile, Vector2((tiles as Rect2i).size) * tile)
 	pocket_rings.clear()
 	aviation.clear()
+	_aviation_keep.clear()
 	_pick.resize(map._roof_nx * map._roof_nz * 2)
 	_pick.fill(0)
 	if only == "kit_sampler":  # the facade kit's test building (facade_kit.gd), not a site: `--solo=kit_sampler`
@@ -3516,7 +3530,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"park_avenue":
 				_run(&"_build_park_avenue", [s])
 			"warsaw_towers":
+				var first_beacon := aviation.size()
 				_run(&"_build_warsaw_towers", [])
+				_aviation_keep = aviation.slice(first_beacon)
 			"dworzec_gdanski":
 				_run(&"_build_dworzec_gdanski", [s, String(INFO[key][0]).split(" ", true, 1)[1].to_upper()])
 			"stygmatow":
