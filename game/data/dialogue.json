@@ -5182,6 +5182,16 @@
       }
     ]
   ],
+  "night_meet": [
+    ["Jesteś! Stań tu, przy mnie. Tylko nie na krawężniku, Lena go za chwilę potrzebuje.", "You made it! Park here by me. Not on the kerb, Lena needs it in a second.", {"only": "defilad_arrival", "who": "Darek „Bawarka”"}],
+    ["Kółko numer czterdzieści. Opony mówią, że mają dość. Ja nie.", "Lap forty. The tyres say they've had enough. I haven't.", {"only": "defilad_laps", "who": "Lena „Bokiem”"}],
+    ["Ten dym to jej perfumy. Serio, tak mówi.", "That smoke is her perfume. Seriously, that's what she says.", {"only": "defilad_smoke", "who": "Widz"}],
+    ["Nowy? Zobaczymy na Zielenieckiej. Ćwiartka nie kłamie.", "New guy? We'll see on Zieleniecka. The quarter mile doesn't lie.", {"only": "defilad_tadek", "who": "Tadek"}],
+    ["Ty to masz nogę. Psy jeszcze szukają nas na Marszałkowskiej.", "What a right foot. The cops are still looking for us on Marszałkowska.", {"only": "stadium_race", "who": "Darek „Bawarka”"}],
+    ["Darek, trzymaj się mojego zderzaka! Tandem, nie wycieczka!", "Darek, stay on my bumper! It's a tandem, not a sightseeing tour!", {"only": "stadium_tandem", "who": "Lena „Bokiem”"}],
+    ["Dobra, nowy. Po tym wszystkim: ty i ja. Drag.", "Fine, new guy. After all this: you and me. A drag.", {"only": "stadium_tadek", "who": "Tadek"}],
+    ["Tu jest ciszej. Tylko stadion patrzy.", "It's quieter here. Only the stadium's watching.", {"only": "stadium_quiet", "who": "Widz"}]
+  ],
   "car_meet": [
     [
       "Ooo, nowy! Jakie to ma koni? Cztery? Z rodzeństwem?",
@@ -8117,7 +8127,7 @@
     ["COTAM", "COTAM", {"only": "app_cotam"}],
     ["Napisz do autora", "Write to the author", {"only": "app_cotam_sub"}],
     ["Wkrótce", "Soon", {"only": "soon"}],
-    ["Brak kierowców", "No drivers", {"only": "no_ride"}],
+    ["Najpierw wyląduj", "Land first", {"only": "no_ride"}],
     ["Nie teraz", "Not now", {"only": "busy"}],
     ["Szukam…", "Looking…", {"only": "searching"}],
     ["Brak pasażerów w pobliżu", "No passengers nearby", {"only": "none_luber"}],
@@ -8153,6 +8163,7 @@
     ["Grzybowska · stuknij, pokażę drogę", "Grzybowska · tap for the way", {"only": "next_garage_sub"}],
     ["Nieodebrane: %s", "Missed: %s", {"only": "missed"}],
     ["Stuknij, żeby oddzwonić", "Tap to call back", {"only": "missed_sub"}],
+    ["To nieodebrane połączenie wygasło.", "That missed call has expired.", {"only": "missed_expired"}],
     ["TWÓJ CEL", "YOUR PIN", {"only": "k_pin"}],
     ["ODBIÓR", "PICKUP", {"only": "k_pickup"}],
     ["WARSZTAT", "GARAGE", {"only": "k_garage"}],
@@ -8308,8 +8319,8 @@
     ["Czeka na wyścig", "Ready to race", {"only": "v_rival_open"}],
     ["Jeszcze nie teraz", "Not yet open", {"only": "v_rival_locked"}],
     ["Jak otworzyć", "How to open", {"only": "f_unlock"}],
-    ["Przejedź pierwszy nocny zlot (historia, rozdział 4), a Darek zadzwoni z driftem.", "Ride your first night meet (story chapter 4) and Darek calls about drifting.", {"only": "unlock_bokiem"}],
-    ["Otwiera się w historii, rozdział 4.", "Opens in the story, chapter 4.", {"only": "unlock_meet"}],
+    ["Przejedź pierwszy nocny zlot (historia, rozdział %d), a Darek zadzwoni z driftem.", "Ride your first night meet (story chapter %d) and Darek calls about drifting.", {"only": "unlock_bokiem"}],
+    ["Otwiera się w historii, rozdział %d.", "Opens in the story, chapter %d.", {"only": "unlock_meet"}],
     ["Otwiera się w historii, rozdział 6.", "Opens in the story, chapter 6.", {"only": "unlock_boat"}],
     ["+%d zł", "+%d zł", {"only": "r_step"}],
     ["+%d zł i nowy lakier", "+%d zł and a new paint", {"only": "r_step3"}],

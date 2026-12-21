@@ -284,6 +284,10 @@ var cards_low := false
 ## request card (ACCEPT / SKIP as the player drives past) leaves them free: such a job is on only
 ## once it runs, so everything that asks "is a job on?" answers as before the card was taken.
 var offer_busy := true
+## The director's `automatic_offers_held` (a taken food order holds offers): a request card that
+## leaves the player free (`offer_busy` off) goes when it turns true, so the order and a roadside
+## request are never both takeable (phone review 2026-12-20, PH-01).
+var order_holds_offers: Callable = func() -> bool: return false
 ## A card of the run stops the run until it is pressed (or its life runs out). False for a job
 ## whose cards sit beside the road while the drive goes on: `_run_tick` keeps running under them
 ## and the ✕ still drops the run (a passenger's question, a result that goes once the car is off).
@@ -539,6 +543,8 @@ func _process(dt: float) -> void:
 					set_aside()
 				else:
 					withdraw()
+			elif phase == Phase.OFFER and not offer_busy and bool(order_holds_offers.call()):
+				withdraw()
 			elif phase == Phase.RING and not ring_visible:
 				return
 			elif _t > card_life and (phase != Phase.RING or call_origin != CallOrigin.PLAYER):
@@ -636,7 +642,9 @@ func _resume_tick(dt: float) -> void:
 	if not (story_cut.is_valid() and bool(story_cut.call(_resume_id))):  # finished or cleared meanwhile
 		resume_due = false
 		return
-	if _session > RESUME_GIVE_UP and not _resume_keep_waiting:
+	# Phone review 2026-12-20 (B03): a chapter already presented never gets its automatic call
+	# again (story_arc.gd `may_invite`), so giving up to that call would lose the resume: wait on.
+	if _session > RESUME_GIVE_UP and not _resume_keep_waiting and QuestBook.StoryArc.may_invite(wallet, _resume_id):
 		resume_due = false
 		_next_call = minf(_next_call, _session)
 		_log("the resume never found a free moment: the call back comes early")
@@ -1352,6 +1360,15 @@ func _invite() -> Array:
 ## that one again (rave.gd: Mati's Smoła call comes back as Smoła). True: the phone rings.
 func ring_again(_story: String) -> bool:
 	return ring()
+
+
+## Activities with several callers can attach their invitation details before the ring ends.
+func inbox_details() -> Dictionary:
+	return {}
+
+
+func ring_from_inbox(entry: Dictionary) -> bool:
+	return ring_again(str(entry.get("story", "")))
 
 
 ## Which missed calls can still be called back. Override with `ring_again` to select a saved chapter.

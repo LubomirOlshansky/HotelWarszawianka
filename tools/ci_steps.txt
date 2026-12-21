@@ -42,10 +42,13 @@ carbalance           quick
 cassettes            quick
 centralnataxis       smoke
 centralnyramp        quick
+chainbuild           smoke
 chainfronts          quick
+chainstores          quick
 chair3dclock         quick
 chair3dflow          quick
 chair3dpack          quick
+chair3dpackv2        quick
 chair3dsim           quick
 chairrace            quick
 chairs-door          smokelong slow
@@ -278,6 +281,7 @@ shaderids            quick
 shisha               quick
 shisha-run           local     slow
 showers              quick
+signalbindings       quick
 siteground           smoke
 sites                quick
 smooth               quick
