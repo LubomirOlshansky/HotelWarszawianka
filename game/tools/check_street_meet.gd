@@ -806,6 +806,23 @@ func _check_clear(data: Dictionary, digest: PackedStringArray) -> void:
 			if dd < near:
 				near = dd
 				what = "Jarmark ride or stage"
+		# The market's festive props (F 2026-12-21: meet 1's middle stood 7 m from the crystal entry
+		# tree, "right inside the Christmas tree"): the entry tree's foot (6 m) and every lit tree,
+		# sign and light arch of JM_ANCHORS (5 m) keep the ring clear too.
+		var ec: Vector2 = Market._jm_world(Market.JM_ENTRY_TREE.x, Market.JM_ENTRY_TREE.y)
+		var ed := c.distance_to(ec) - 6.0
+		if ed < near:
+			near = ed
+			what = "Jarmark entry tree"
+		for key: String in Market.JM_ANCHORS:
+			var row_a: Array = Market.JM_ANCHORS[key]
+			var kind := String(row_a[0])
+			if not (kind.contains("tree") or kind.contains("arch") or kind.contains("ornament") or kind.contains("gift")):
+				continue
+			var dd := c.distance_to(Market._jm_world(float(row_a[1]), float(row_a[2]))) - 5.0
+			if dd < near:
+				near = dd
+				what = "Jarmark festive prop %s" % key
 		if near < reach:
 			problems.append("meet %s: a %s %.1f m from the middle (want %.0f m clear)" % [row["id"], what, near, reach])
 	digest.append("rings clear")
