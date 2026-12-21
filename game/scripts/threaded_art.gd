@@ -41,7 +41,8 @@ static func poll(paths: PackedStringArray) -> float:
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			part = float(progress[0]) if not progress.is_empty() and paths.has(_asked) else 0.0
 		else:
-			_held[_asked] = ResourceLoader.load_threaded_get(_asked) if status == ResourceLoader.THREAD_LOAD_LOADED else null
+			# Collect failed worker requests too, so a retry gets a fresh loader token.
+			_held[_asked] = ResourceLoader.load_threaded_get(_asked) if status != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else null
 			_asked = ""
 	_next()
 	if ready(paths):
@@ -53,12 +54,29 @@ static func poll(paths: PackedStringArray) -> float:
 	return (float(done) + part) / float(paths.size())
 
 
-## True once every one of `paths` is held.
+## True once every path has finished, including any failed attempts.
 static func ready(paths: PackedStringArray) -> bool:
 	for p in paths:
 		if not _held.has(p):
 			return false
 	return true
+
+
+## Paths with a completed, unsuccessful attempt. Queued and pending paths are excluded.
+static func failed(paths: PackedStringArray, expected_class := "") -> PackedStringArray:
+	var failures := PackedStringArray()
+	for p in paths:
+		if _held.has(p) and (_held[p] == null or (expected_class != "" and not _held[p].is_class(expected_class))):
+			failures.append(p)
+	return failures
+
+
+## Explicit retry leaves successful, queued and in-flight requests alone.
+static func retry(paths: PackedStringArray, expected_class := "") -> void:
+	var failures := failed(paths, expected_class)
+	for p in failures:
+		_held.erase(p)
+	request(failures)
 
 
 ## The held resource at `path`; before it is in, a main-thread load counted in `main_loads` (the deadlock

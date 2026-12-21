@@ -306,11 +306,22 @@ func _play() -> void:
 	_expect("a ringing phone is not busy", c.busy() or _director.busy(), false)
 	_expect("a second call is refused while it rings", c.ring(), false)
 
-	# Nobody answers; declined; the offer declined.
+	# Nobody answers; call back the same group and meet at a fresh kerb.
+	var missed_group: int = c.group
 	_run(BarCrawl.RING_LIFE + 0.5)
 	_expect("a call nobody answers goes", c.idle() and _hud.card == "", true)
 	_expect("with the missed call's words", _toast_has("Nieodebrane połączenie"), true)
 	_expect("and the next call 20 to 30 minutes of free play away", c.call_in >= BarCrawl.NEXT_CALL.x - 1.0 and c.call_in <= BarCrawl.NEXT_CALL.y, true)
+	c.force_group = c.groups[(missed_group + 1) % c.groups.size()].id
+	_expect("call back the missed crawl", _director.take_from_inbox(c.tag), true)
+	_expect("the original group answers", c.group, missed_group)
+	c.kerb = _kerb(350.0, 0.0)
+	_hud.press(0)
+	_expect("the callback uses a fresh pickup", c.pickup, c.kerb)
+	_hud.press(1)
+	c.force_group = ""
+	c.kerb = _kerb(300.0, 0.0)
+
 	c.ring()
 	_hud.press(1)
 	_expect("a call declined: idle, with its words", c.idle() and _toast_has("Odrzucono"), true)

@@ -62,7 +62,7 @@ static func keys() -> Array:
 			"pickup_title", "pickup_now", "pickup_metres", "pickup_drive", "pickup_stop", "pickup_air", "pickup_cancel", "pickup_expire",
 			"chapter_blocked",
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
-			"next_garage", "next_garage_sub", "missed", "missed_sub",
+			"next_garage_sub", "missed", "missed_sub", "missed_expired",
 			"k_pin", "k_garage", "k_trip", "b_guide", "b_callback", "story_label", "story_complete", "story_land", "story_missed",
 			"story_call", "story_callback", "story_route", "story_underway", "story_resume", "story_retry", "story_look", "story_show", "story_ignore",
 			"story_chapters", "story_current", "story_prerequisite", "story_skipped", "story_skipped_replay", "story_medal_replay",
@@ -102,7 +102,10 @@ static func model(facts: Dictionary) -> Dictionary:
 	# One page (F 18 Dec, Kebabulo plan E): under STORY one row, the work under way, or if none the
 	# next suggestion; a missed call from another friend keeps its one callback row.
 	return {"title": words("title"), "story": story_of(facts.get("story", {})),
-			"active": active, "next": {} if not active.is_empty() or (busy and (pin.is_empty() or pin.get("order", false))) else next_of(facts),
+			# While a chapter drives the player (its route on), the optional row would only close the phone
+			# onto the chapter's route: none (phone review 2026-12-20, PH-02).
+			"active": active, "next": {} if not active.is_empty() or (busy and (pin.is_empty() or pin.get("order", false))) \
+					or str((facts.get("story", {}) as Dictionary).get("action", "")) == "route" else next_of(facts),
 			"missed": [] if busy else missed_of(facts), "apps": apps}
 
 
@@ -135,19 +138,19 @@ static func next_of(facts: Dictionary) -> Dictionary:
 	if not pin.is_empty():
 		var far: Array = pin.get("far", words("b_route"))
 		if pin.get("order", false):
-			return {"kind": "pickup", "id": pin.id, "colour": pin.colour, "title": words("pickup_title"), "verb": "b_view_pickup",
-					"sub": [pin.pl + " · " + far[0], pin.en + " · " + far[1]]}
+			return {"kind": "pickup", "id": pin.id, "colour": pin.colour, "title": [pin.pl, pin.en],
+					"verb": "b_view_pickup", "sub": far}
 		var w := words("next_pin")
+		# The ticket's kicker already identifies the pin. Pause uses the full context.
 		return {"kind": "pin", "id": pin["id"], "colour": pin["colour"], "title": [pin["pl"], pin["en"]], "verb": "b_guide",
-				"sub": [w[0] % far[0], w[1] % far[1]]}
+				"distance": far, "sub": [w[0] % far[0], w[1] % far[1]]}
 	var g: Array = facts.get("garage_buy", [])
 	if not g.is_empty():
-		var w := words("next_garage")
 		return {"kind": "garage", "id": "garage", "colour": GARAGE_COLOUR, "face": "mirek", "verb": "b_guide",
-				"title": [str(w[0]) % g[0], str(w[1]) % g[1]], "sub": words("next_garage_sub")}
+				"title": g, "sub": words("next_garage_sub")}
 	var trip: Dictionary = facts.get("trip", {})
 	if not trip.is_empty() and is_finite(trip.get("road", INF)):
-		# Keep metres on the second line when the handset shortens a long street name.
+		# Keep the distance separate from the destination name.
 		var w := words("next_route")
 		return {"kind": "trip", "id": trip["id"], "colour": trip["colour"], "title": [trip.pl, trip.en], "verb": "b_guide",
 				"sub": [w[0] % roundi(trip.road), w[1] % roundi(trip.road)]}
@@ -205,8 +208,11 @@ static func button(key: String) -> String:
 static func missed_of(facts: Dictionary) -> Array:
 	var out: Array = []
 	var story: Dictionary = facts.get("story", {})
+	# A chapter's ticket replaces its inbox button when the ticket can call the chapter.
+	var story_calls := str(story.get("action", "call")) in ["call", "callback", "retry", "resume"]
+	var story_id := str(story.get("id", ""))
 	var box: Array = (facts.get("missed", []) as Array).filter(func(entry: Dictionary) -> bool:
-		return story.is_empty() or story.get("id", "") == "" or entry.get("story", "") != story.id)
+		return not story_calls or story_id == "" or entry.get("story", "") != story_id)
 	for i in range(box.size() - 1, -1, -1):
 		if out.size() >= MISSED_ROWS:
 			break
@@ -215,8 +221,10 @@ static func missed_of(facts: Dictionary) -> Array:
 		var pl := parts[0]
 		var en := parts[1] if parts.size() > 1 else parts[0]
 		var w := words("missed")
-		var more := " (+%d)" % (box.size() - 1) if box.size() > 1 else ""
-		out.append({"tag": str(box[i].get("tag", "")), "story": str(box[i].get("story", "")), "who": who, "title": [str(w[0]) % pl + more, str(w[1]) % en + more],
+		var more := "(+%d)" % (box.size() - 1) if box.size() > 1 else ""
+		var suffix := " " + more if more != "" else ""
+		out.append({"tag": str(box[i].get("tag", "")), "story": str(box[i].get("story", "")), "who": who,
+				"caller": [pl, en], "more": more, "title": [str(w[0]) % pl + suffix, str(w[1]) % en + suffix],
 				"sub": words("missed_sub")})
 	return out
 
@@ -224,7 +232,11 @@ static func missed_of(facts: Dictionary) -> Array:
 static func _sub(key: String, facts: Dictionary, enabled: bool) -> Array:
 	match key:
 		"luber":
-			return words("app_luber_sub") if enabled else words("no_ride")
+			# Phone review 2026-12-20 (C09): the player is the driver, so the tile says why it is off:
+			# land first in the air, otherwise something is on.
+			if enabled:
+				return words("app_luber_sub")
+			return words("no_ride") if bool(facts.get("flying", false)) else words("busy")
 		"glodno":
 			return words("app_glodno_sub") if enabled else words("busy")
 		"quests":
