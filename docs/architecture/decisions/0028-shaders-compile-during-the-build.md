@@ -64,6 +64,6 @@ Chosen against:
 - 2026-12-21: the warm-up drew the whole hidden city in each of ~400 yielded frames, and in the
   engine's default light, so the level and the hour set at the end compiled a second set of
   specializations in one frame. Now it draws twice a second, in the final light. Cloud, software GPU:
-  a launch with warm caches built the city in 30 to 46 s (76 s before); on cold caches the last frame of the
+  a launch with warm caches built the city in 34 to 36 s (61 to 68 s before); on cold caches the last frame of the
   build went from 24 s to 2.7 s. Phones not measured yet. Tried and dropped, no gain in the cloud: asking
   for the pipelines with the camera seeing nothing, and starting the shaders in boot.gd.

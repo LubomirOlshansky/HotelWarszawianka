@@ -16,6 +16,6 @@
 - ADR-0028
 
 ## Evidence
-- Cloud, software GPU (Mesa llvmpipe, 4 cores), prebuilt city, 640x360, one run each, so read the direction and not the size. Warm caches: city built in 75.6 s before, 30 to 46 s after across runs. Cold caches: 103 s before; 69 to 85 s after across runs, with the build's last frame at 24 s with #1760 alone and 2.7 s with the final light.
+- Cloud, software GPU (Mesa llvmpipe, 4 cores), prebuilt city, 640x360, so read the direction and not the size. Warm caches, two runs each: city built in 60.9 and 68.4 s before, 36.0 and 34.2 s after; first city frame 815 and 649 ms before, 468 and 416 ms after; 119 pipelines with 12 compiled on draw before, 94 with none after. Cold caches: the build's last frame 24 s with #1760 alone, 2.7 s with the final light.
 - Places: old and new geometry compared array by array over all sector meshes: same structure, largest difference under 0.01 (the old path's normals and colours were rounded by the read-back).
 - Guards: `check_tiers.gd` (the light before the warm-up, the bounded share of the frames), `check_place_scripts.gd` (no read-back in the places and their neighbours), `check_tamka.gd` (the grid answers as the plain test).
