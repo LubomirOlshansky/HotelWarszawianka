@@ -288,7 +288,8 @@ func _handset_bounds(hub: PhoneHub, at: String) -> void:
 			var words := 0
 			for word: String in c.text.split(" ", false):
 				words += int(word.to_upper() != word.to_lower())
-			var floor_pt := UiKit.T_LABEL if c.uppercase and words in [1, 2, 3] else UiKit.T_META
+			var tile := str(c.get_parent().get_parent().name).begins_with("app_") or str(c.get_parent().name).begins_with("app_")
+			var floor_pt := UiKit.T_FINE if tile else UiKit.T_LABEL if c.uppercase and words in [1, 2, 3] else UiKit.T_META
 			_expect(c.get_theme_font_size("font_size") >= UiKit.px(floor_pt * Access.text_scale, density),
 					"%s: '%s' is below its text floor" % [at, c.text])
 

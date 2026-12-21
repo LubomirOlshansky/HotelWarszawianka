@@ -269,7 +269,7 @@ static func food_offer(entries: Array, from: Vector2) -> Dictionary:
 	var far_pl := Lines.far_text(from, at, true)
 	var far_en := Lines.far_text(from, at, false)
 	if best.has("road"):
-		far_pl = "%d m" % roundi(best_d)
+		far_pl = "%d\u00a0m" % roundi(best_d)
 		far_en = far_pl
 	var t := words("offer_glodno")
 	var sub := words("offer_glodno_sub")

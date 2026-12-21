@@ -87,6 +87,8 @@ const ROUTE_OUTLINE := UiKit.NAV_OUTLINE
 const TURN_WHITE := UiKit.NAV_WHITE
 const TURN_OFFSET := 32.0
 const TURN_HIDE_M := 10.0
+## How solid the plate under the metres is (`_word_plate`): the road still shows a little.
+const WORD_PLATE_A := 0.86
 const TURN_FADE_IN := 0.15
 const TURN_FADE_OUT := 0.20
 ## The entrance label's maximum text width and its gap above the pointer, in points.
@@ -528,6 +530,7 @@ var main_goal := PackedStringArray(["", ""])
 var _target_visible := false
 var _target_at := Vector2.ZERO
 var _target_label := ""
+var _plate_box := StyleBoxFlat.new()
 var _target_colour := Color.WHITE
 ## The road arrow (F 2026-12-03, target_route.gd `set_guide`): with Access.arrow on Route, the edge
 ## arrow points along the road route (the guide point's way on the screen, turned at most
@@ -941,7 +944,7 @@ func _ready() -> void:
 	pause_menu = PauseMenu.new()
 	pause_menu.name = "PauseMenu"
 	pause_menu.pt = pt
-	pause_menu.safe = _safe
+	pause_menu.safe = ScreenPoints.menu_area(_safe, _screen, pt)
 	add_child(pause_menu)
 	# G3 (F, 2026-11-01): pinch is hard to discover, so − and + sit beside the speed (the car's
 	# view only: the helicopter has its own height pads).
@@ -989,12 +992,12 @@ func _on_resize() -> void:
 	_screen = get_viewport().get_visible_rect().size
 	_safe = ScreenPoints.measure(_screen)["safe"]
 	settings_panel.safe = _safe
-	pause_menu.safe = _safe  # an open Pause rebuilds from this, not from the size it was opened at
+	pause_menu.safe = ScreenPoints.menu_area(_safe, _screen, pt)  # an open Pause rebuilds from this, not from the size it was opened at
 	phone_hub.resize_safe(_safe)
 	if _history_panel != null:
 		_size_history()
 	if full_map != null:
-		full_map.safe = _safe
+		full_map.safe = ScreenPoints.menu_area(_safe, _screen, pt)
 	_mark()
 
 
@@ -1980,12 +1983,12 @@ func _build_perf() -> void:
 	_perf.name = "perf"
 	_perf.add_theme_stylebox_override("panel", style)
 	_perf.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_perf_label = _label(T_LABEL, Color("#d8f5d0"))
+	_perf_label = _label(UiKit.T_FINE, Color("#d8f5d0"))
 	var mono := SystemFont.new()
 	mono.font_names = PackedStringArray(["Menlo", "Courier New", "monospace"])
 	_perf_label.add_theme_font_override("font", mono)
 	# As wide as its longest line can get, so changing numbers never move the other panels.
-	_perf_label.custom_minimum_size.x = mono.get_string_size("x".repeat(44), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_LABEL)).x
+	_perf_label.custom_minimum_size.x = mono.get_string_size("x".repeat(44), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(UiKit.T_FINE)).x
 	_perf.add_child(_perf_label)
 	add_child(_perf)
 
@@ -2068,7 +2071,7 @@ func _build_bench_card() -> void:
 	_set_chip(close, "ZAMKNIJ", "close", 96.0)
 	close.name = "close"
 	close.pressed.connect(hide_bench_card)
-	_bench_label = _label(T_LABEL, Color("#d8f5d0"))
+	_bench_label = _label(UiKit.T_FINE, Color("#d8f5d0"))
 	var mono := SystemFont.new()
 	mono.font_names = PackedStringArray(["Menlo", "Courier New", "monospace"])
 	_bench_label.add_theme_font_override("font", mono)
@@ -2086,7 +2089,7 @@ func _fit_bench_card() -> void:
 	var font := _bench_label.get_theme_font("font")
 	var natural := 0.0
 	for line in _bench_text.split("\n"):
-		natural = maxf(natural, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_LABEL)).x)
+		natural = maxf(natural, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(UiKit.T_FINE)).x)
 	var w := minf(natural + 2.0, room.size.x - 26.0 * pt)
 	_bench_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_bench_label.custom_minimum_size.x = w
@@ -3554,7 +3557,7 @@ func _paint_face(c: Control, tex: Texture2D, letter: String, accent: Color, r: f
 ## Preserve a final house token (including 47/49 or 136A) when the street needs shortening.
 func _objective(text: String, badge: String) -> String:
 	var font := _status_title.get_theme_font("font")
-	var fs := _status_title.get_theme_font_size("font_size")
+	var fs := _px(UiKit.T_HINT * Access.text_scale)
 	var prefix := badge + "  " if badge != "" else ""
 	var full := prefix + text
 	var w := _status_title.size.x
@@ -3563,6 +3566,12 @@ func _objective(text: String, badge: String) -> String:
 	if key == _last_objective:
 		return _status_title.text
 	_last_objective = key
+	# A long place name gets smaller, down to the body size, before it loses letters: "Pawilon
+	# Świętokr…" hid the half of the name that tells where to go (UI critique 2026-12-21).
+	var least := _px(UiKit.T_BODY * Access.text_scale)
+	while fs > least and font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
+		fs -= 1
+	_status_title.add_theme_font_size_override("font_size", fs)
 	if font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= w:
 		return full
 	var number := _house.search(text)
@@ -5739,7 +5748,7 @@ func open_full_map(car_xz: Vector2, car_yaw: float, found: PackedVector2Array) -
 		full_map.prepared = _map_art
 		_map_art = {}
 		full_map.pt = pt
-		full_map.safe = _safe
+		full_map.safe = ScreenPoints.menu_area(_safe, _screen, pt)
 		add_child(full_map)
 	move_child(full_map, -1)
 	full_map.scene_mark = _scene_mark
@@ -7142,7 +7151,7 @@ func open_pause(model: Dictionary) -> void:
 	release_all()
 	move_child(pause_menu, -1)
 	pause_menu.pt = pt
-	pause_menu.safe = _safe
+	pause_menu.safe = ScreenPoints.menu_area(_safe, _screen, pt)
 	pause_menu.open(model)
 	stand_alone(pause_menu)
 
@@ -7392,6 +7401,15 @@ func _pedal_plate(rect: Rect2, held: bool, grooves: int) -> void:
 	_glass_box.border_color = ACCENT if held else UiKit.PEDAL_EDGE
 	_glass_box.set_border_width_all(maxi(1, roundi(2.0 * pt)))
 	_pad.draw_style_box(_glass_box, rect)
+	# A darker foot under the word: over windows and pale pavement GAS and BRAKE faded into the city
+	# (UI critique 2026-12-21). The pedal above it stays see-through.
+	_glass_box.bg_color = Color(UiKit.NIGHT_CARD, 0.78)
+	_glass_box.border_color = Color.TRANSPARENT
+	_glass_box.set_border_width_all(0)
+	_glass_box.set_corner_radius_all(roundi(16.0 * pt))
+	_glass_box.corner_radius_top_left = 0
+	_glass_box.corner_radius_top_right = 0
+	_pad.draw_style_box(_glass_box, Rect2(rect.position.x + 2.0 * pt, rect.end.y - 26.0 * pt, rect.size.x - 4.0 * pt, 24.0 * pt))
 	# Screens v3: the ridges fill the pedal above its word, which sits at the bottom (mock 1-hud).
 	var ridge := Color(1, 1, 1, 0.22 if grooves > 0 else 0.0)
 	var top := rect.position.y + 12.0 * pt
@@ -7518,6 +7536,8 @@ func _draw_target() -> void:
 		var fade := 0.3 if _blocks(true).any(func(r: Rect2) -> bool: return r.intersects(box)) else 1.0
 		var ink := Color(OUTLINE, OUTLINE.a * fade)
 		var tint := Color(_target_colour, _target_colour.a * fade)
+		_word_plate(Rect2(at - Vector2(0, font.get_ascent(fs)), Vector2(font.get_string_size(_target_label,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, font.get_height(fs))), fade)
 		o.draw_colored_polygon(PackedVector2Array([m + Vector2(-8, -11) * pt, m + Vector2(8, -11) * pt, m + Vector2(0, 2.5) * pt]), ink)
 		o.draw_colored_polygon(PackedVector2Array([m + Vector2(-5.5, -9.5) * pt, m + Vector2(5.5, -9.5) * pt, m]), tint)
 		o.draw_string_outline(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, ink)
@@ -7536,9 +7556,19 @@ func _draw_target() -> void:
 	o.draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), tint)
 	var label: Rect2 = e["label"]
 	if label.has_area():
-		var at := label.position + Vector2(0, font.get_ascent(fs))
-		o.draw_string_outline(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, ink)
-		o.draw_string(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tint)
+		# The quiet guide fades the arrow, never the words: they must read over a bus as over asphalt.
+		_word_plate(label, 1.0)
+		o.draw_string(font, label.position + Vector2(0, font.get_ascent(fs)), _target_label,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _target_colour)
+
+
+## The dark plate under the few words drawn straight over the city (the target's metres, the turn's
+## metres): the job's orange on asphalt was 2.4:1, and white metres stood on the white lane arrows
+## (UI critique 2026-12-21). It hugs the words, so it stays inside the outline the layout reserves.
+func _word_plate(words: Rect2, alpha: float) -> void:
+	_plate_box.bg_color = Color(UiKit.NIGHT_CARD, WORD_PLATE_A * alpha)
+	_plate_box.set_corner_radius_all(roundi(UiKit.R_SMALL * pt))
+	_overlay.draw_style_box(_plate_box, words.grow_individual(3.0 * pt, -1.0 * pt, 3.0 * pt, -1.0 * pt))
 
 
 ## The cue's measured box and text runs, including the halo, in HUD pixels.
@@ -7597,7 +7627,7 @@ func turn_cue_layout(entrance_alpha := -1.0) -> Dictionary:
 			"width": w, "font_size": fs, "street": name_, "street_size": ns, "alpha": alpha}
 
 
-## Plateless elbow or roundabout ring in one triangle batch, with the text on the same baseline.
+## An elbow or roundabout ring on its small dark plate in one triangle batch, with the text on the same baseline.
 func _draw_turn_cue(entrance_alpha: float) -> void:
 	var cue := turn_cue_layout(entrance_alpha)
 	if cue.is_empty():
@@ -7612,6 +7642,7 @@ func _draw_turn_cue(entrance_alpha: float) -> void:
 	var amber := Color(ROUTE_AMBER, alpha)
 	var glow := Color(ROUTE_OUTLINE, 0.35 * alpha)
 	var stroke := 2.4 * pt
+	_word_plate(box.grow_individual(-2.0 * pt, 1.0 * pt, -2.0 * pt, 1.0 * pt), alpha)
 	_tri_begin()
 	if _hint_exit > 0:
 		var r := g * 0.32

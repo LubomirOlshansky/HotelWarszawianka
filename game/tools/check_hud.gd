@@ -1547,6 +1547,7 @@ func _check_screen(screen: Vector2i) -> int:
 	_check_target_pointer(hud, bubbles, screen, tag)
 	_check_nav_distance(hud, tag)
 	_check_turn_cue(hud, tag)
+	_check_strip_names(hud, tag)
 	_check_turn_entrance(hud, tag)
 	_check_finger_hint(hud, bubbles, tag)
 	await _check_coach_ticket(hud, tag)
@@ -3542,6 +3543,15 @@ func _check_target_pointer(hud: CanvasLayer, bubbles: Control, screen: Vector2i,
 
 
 ## The actual cue layout stays above an off-centre car, in either language and at large text.
+func _check_strip_names(hud: CanvasLayer, tag: String) -> void:
+	for place: String in ["Pawilon Świętokrzyska", "Marszałkowska 136", "Rondo Dmowskiego"]:
+		var shown: String = hud._objective(place, "")
+		if shown != place:
+			problems.append("%s: the delivery strip cuts '%s' to '%s'" % [tag, place, shown])
+	if hud._objective("Dom", "") != "Dom" or hud._status_title.get_theme_font_size("font_size") != hud._px(hud.UiKit.T_HINT * hud.Access.text_scale):
+		problems.append("%s: a short name must return to the strip's full size" % tag)
+
+
 func _check_turn_cue(hud: CanvasLayer, tag: String) -> void:
 	var pt: float = hud.pt
 	var safe: Rect2 = hud.safe_rect()

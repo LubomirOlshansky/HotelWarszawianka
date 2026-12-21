@@ -385,7 +385,7 @@ func _row(key: String, row_size: Vector2, note := "", primary := false) -> Butto
 	b.accessibility_name = words
 	var x := 40.0 if primary else INSET
 	var note_w := minf(78.0, row_size.x * 0.26) if note != "" else 0.0
-	var word_w := minf(180.0, row_size.x - x - INSET - note_w - (6.0 if note_w > 0.0 else 0.0))
+	var word_w := row_size.x - x - INSET - note_w - (6.0 if note_w > 0.0 else 0.0)  # the whole row: a 180 pt cap cut WRITE TO THE AUTHOR
 	_label(b, "caption", words, Rect2(x, 0, word_w, row_size.y), 15.0, UiKit.button_ink(kind), 600, 1.2, row_size.y * 0.5 + 5.0)
 	if note != "":
 		var tip := _label(b, "note", note, Rect2(row_size.x - INSET - note_w, 0, note_w, row_size.y), 12.0, FAINT, 600, 0.2, row_size.y * 0.5 + 4.0)
@@ -416,7 +416,7 @@ func _build_card(m: Dictionary, at: Vector2, width: float, limit: float) -> void
 	var kicker := str(now.get("kicker", _pick(QuestBook.words("pause_now"))))
 	var distance := str(now.get("distance", ""))
 	var distance_w := minf(90.0, body * 0.32) if distance != "" else 0.0
-	_label(info, "kicker", kicker, Rect2(INSET, 16, body - distance_w - (16.0 if distance_w > 0.0 else 0.0), 16), 11.0, UiKit.GOLD, 600, 1.3, 12.0)
+	_label(info, "kicker", kicker, Rect2(INSET, 16, body - distance_w - (16.0 if distance_w > 0.0 else 0.0), 16), UiKit.T_LABEL, UiKit.GOLD, 600, 1.3, 12.0)
 	if distance != "":
 		var metres := _label(info, "distance", distance, Rect2(width - INSET - distance_w, 12, distance_w, 24), 18.0, UiKit.INK, 600, 0.0, 18.0)
 		metres.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -474,7 +474,7 @@ func _build_preview(info: Control, next: Dictionary, width: float, y: float) -> 
 		face.draw.connect(_draw_portrait.bind(face, portrait))
 		x += 56.0
 		width -= 56.0
-	_label(info, "next_kicker", _pick(next.get("kicker", QuestBook.words("pause_next"))), Rect2(x, y, width, 16), 11.0, UiKit.GOLD, 600, 1.3, 12.0)
+	_label(info, "next_kicker", _pick(next.get("kicker", QuestBook.words("pause_next"))), Rect2(x, y, width, 16), UiKit.T_LABEL, UiKit.GOLD, 600, 1.3, 12.0)
 	var last := _wrap(info, "next_title", _pick(next.title), Rect2(x, y + 18.0, width, 22), 15.0, UiKit.INK, 600, 16.0)
 	last = _wrap(info, "next_sub", _pick(next.get("sub", [])), Rect2(x, last + 1.0, width, 19), 14.0, SUB, 500, 14.0)
 	return maxf(last, y + 53.0) if portrait != null else last
@@ -533,7 +533,7 @@ func _mount_card(info: Control, width: float, height: float, limit: float) -> vo
 func _stat(info: Control, key: String, value: String, x: float, y: float, width: float, colour: Color) -> void:
 	var number := _label(info, key, value, Rect2(x, y, width, 29), 22.0, colour, 600, 0.0, 23.0)
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var caption := _label(info, key + "_caption", _pick(QuestBook.words("pause_" + key)), Rect2(x, y + 29.0, width, 17), 11.0, FAINT, 600, 0.8, 12.0)
+	var caption := _label(info, key + "_caption", _pick(QuestBook.words("pause_" + key)), Rect2(x, y + 29.0, width, 17), UiKit.T_LABEL, FAINT, 600, 0.8, 12.0)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 

@@ -1662,7 +1662,12 @@ func _segments(parent: Node, key: String, options: Array) -> void:
 		head.remove_meta("heading")
 		var name_label := head.get_child(0).get_child(0) as Label
 		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		name_label.custom_minimum_size.x = NAME_W * pt  # a long name takes two lines, not the pill's room
+		# A long name takes two lines, not the pill's room, but never breaks inside a word ("Wskazó/wki").
+		var longest := 0.0
+		for word: String in name_label.text.split(" ", false):
+			longest = maxf(longest, name_label.get_theme_font("font").get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1,
+					name_label.get_theme_font_size("font_size")).x)
+		name_label.custom_minimum_size.x = maxf(NAME_W * pt, ceilf(longest) + 1.0)
 		if _wide() and UiKit.GAME_ROW_LABEL.has(key):
 			head.add_theme_constant_override("separation", _px(UiKit.GAP))
 			name_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
