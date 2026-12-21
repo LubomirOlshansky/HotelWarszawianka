@@ -1,0 +1,288 @@
+extends SceneTree
+## A landmark site's ground and its own flights on the real map (2026-12-20, F: "the cinema doors are
+## buried"; Kino Muranów, build/km2/brief.md). The 10 m GUGiK grid has nodes on a podium's terraces and
+## roofs right at its foot, so the ground ramped up the front: 2.1 m at the cinema's doors, a 1-5 m mound
+## along the whole 170 m podium, the fountain's steps half under it. The site now lays its own floors
+## (map_builder.gd SUNKEN `km_*`, style floor) and builds its own flights (facade_kit.gd
+## `kit_stair_flight`, map_builder.gd SITE_FLIGHTS). On the city's own heights (`terrain_height`, the
+## SUNKEN floors in) this checks, per site in SITES:
+##   - SILL: in a strip in front of the doors the ground is the doors' sill (the lowest point of the
+##     site's mesh on the door line) within SILL_TOL, and nothing of the site stands in the strip
+##     between the sill and the door's head;
+##   - EDGE: every edge of the site's floor rings meets the ground outside within EDGE_TOL (a floor
+##     ring gets no walls of its own: a level floor against the grid's slope is a step in the ground),
+##     unless the outside point lies under the site (its zone), its flights or another floor;
+##   - FOOT: along the podium's front the ground 0.8 m out (past the zone) is no more than MOUND over the ground 6 m further;
+##   - FOUNT: the ground under the fountain's platform stays under its first step's foot;
+##   - FLIGHTS: every OSM flight with a point in the site's flight footprints is skipped by the bake
+##     (`_stair_skipped`, so neither built nor painted) and is one the site builds (its middle on a
+##     kit flight's plan); every kit flight the site builds lies in its footprints; a flight whose
+##     foot (`ground_foot`) or top (`ground_top`) stands on the ground meets it within FLIGHT_TOL.
+## Invariants, no counts. ~40 s (the map's heights and the one site, no sectors).
+##   godot --headless --path game --script res://tools/check_site_ground.gd [-- --without=km_]
+## --without=PREFIX drops the SUNKEN floors whose key starts with it (the before picture: the grid alone).
+
+const MapBuilder := preload("res://scripts/map_builder.gd")
+const Landmarks := preload("res://scripts/landmarks.gd")
+const Muranow := preload("res://scripts/landmarks/muranow.gd")
+const MeshProbe := preload("res://tools/mesh_probe.gd")
+const MeshQuality := preload("res://tools/check_mesh_quality.gd")  # the flights' riser and going ranges
+const MAP_PATH := "res://map/centrum.json"
+const INDEX_PATH := "res://map/index.json"
+const SILL_TOL := 0.05
+const EDGE_TOL := 0.12
+const MOUND := 0.35
+const FLIGHT_TOL := 0.05
+## Per site: the door line in its (u, v) frame (doors from u0 to u1 on v = 0, the square at +v), how
+## deep the strip in front of them is, and the floor rings' key prefix. Kino Muranów: the glazed doors
+## (muranow.gd `_km_cinema_front`), the café tables start 2.6 m out.
+const SITES := {
+	"kino_muranow": {"u0": -2.4, "u1": 2.4, "depth": 2.4, "head": 3.0, "floors": "km_",
+			"solids": [Muranow.KM_PODIUM_OUTER, Muranow.KM_CINEMA_BOX,
+				[[68.8, -20.9], [83.3, -20.9], [83.3, -12.8], [68.8, -12.8]],
+				[[-84.2, -18.9], [-69.4, -18.9], [-69.4, -10.8], [-84.2, -10.8]]]},
+}
+
+var map: Node3D
+var _frames := 0
+var problems: Array[String] = []
+
+
+func _initialize() -> void:
+	map = MapBuilder.new()
+	root.add_child(map)
+	map.setup_streamed(JSON.parse_string(FileAccess.get_file_as_string(INDEX_PATH)), ShaderMaterial.new(), ShaderMaterial.new())
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--without="):
+			var prefix := a.trim_prefix("--without=")
+			var kept: Array[Dictionary] = []
+			for sk: Dictionary in map._sunk:
+				if not str(sk["key"]).begins_with(prefix):
+					kept.append(sk)
+			print("check_site_ground: without %d SUNKEN floors (%s*)" % [map._sunk.size() - kept.size(), prefix])
+			map._sunk = kept
+
+
+func _h(p: Vector2) -> float:
+	return float(map.terrain_height(p.x, p.y))
+
+
+func _process(_delta: float) -> bool:
+	_frames += 1
+	if _frames < 2:
+		return false
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MAP_PATH))
+	var marks = Landmarks.new(map, data)
+	for key: String in SITES:
+		var site: Dictionary = {}
+		for s: Dictionary in marks.sites:
+			if s["key"] == key:
+				site = s
+		if site.is_empty():
+			problems.append("%s: no such site on the map" % key)
+			continue
+		var rec := MeshProbe.Recorder.new()
+		var nf: int = marks.kit_flights.size()
+		marks.build(rec, Rect2(), key)
+		_check_site(key, SITES[key], site, rec, marks.kit_flights.slice(nf), data)
+	map.queue_free()
+	if problems.is_empty():
+		print("check_site_ground: OK (%d sites)" % SITES.size())
+		quit(0)
+	else:
+		print("check_site_ground: %d problems" % problems.size())
+		for p in problems:
+			print("  " + p)
+		quit(1)
+	return true
+
+
+func _check_site(key: String, spec: Dictionary, site: Dictionary, rec, flights: Array, data: Dictionary) -> void:
+	var o: Vector2 = Muranow.KM_O
+	var eu: Vector2 = Muranow.KM_U
+	var ev: Vector2 = Muranow.KM_V
+	var at := func(u: float, v: float) -> Vector2: return o + eu * u + ev * v
+	var uv := func(p: Vector2) -> Vector2: return Vector2((p - o).dot(eu), (p - o).dot(ev))
+	# SILL: the doors' sill is the lowest vertex of the site on the door line.
+	var sill := INF
+	var u0: float = spec["u0"]
+	var u1: float = spec["u1"]
+	for p: Vector3 in rec.pos:
+		var q: Vector2 = uv.call(Vector2(p.x, p.z))
+		if q.x >= u0 - 0.01 and q.x <= u1 + 0.01 and q.y >= -0.01 and q.y <= 0.2:
+			sill = minf(sill, p.y)
+	if is_inf(sill):
+		problems.append("%s: nothing of the site on its door line" % key)
+		return
+	var worst := 0.0
+	var worst_at := Vector2.ZERO
+	var v := 0.3
+	while v <= float(spec["depth"]) + 0.001:
+		var u := u0
+		while u <= u1 + 0.001:
+			var d := absf(_h(at.call(u, v)) - sill)
+			if d > worst:
+				worst = d
+				worst_at = Vector2(u, v)
+			u += 0.4
+		v += 0.3
+	print("check_site_ground: %s sill %.2f, the ground in front of the doors off it by %.2f m at most (u %.1f, v %.1f)" % [key, sill, worst, worst_at.x, worst_at.y])
+	if worst > SILL_TOL:
+		problems.append("%s: the ground in front of the doors is %.2f m off their sill %.2f (at u %.1f, v %.1f; at most %.2f)" % [key, worst, sill, worst_at.x, worst_at.y, SILL_TOL])
+	var in_strip := 0
+	for p: Vector3 in rec.pos:
+		var q: Vector2 = uv.call(Vector2(p.x, p.z))
+		if q.x > u0 and q.x < u1 and q.y > 0.25 and q.y < float(spec["depth"]) and p.y > sill + SILL_TOL and p.y < sill + float(spec["head"]):
+			in_strip += 1
+	if in_strip > 0:
+		problems.append("%s: %d vertices of the site stand in front of the doors under their head" % [key, in_strip])
+	# EDGE: the site's floor rings meet the ground outside them.
+	# Under the site: its zone, its solids' plans (spec `solids`, in its frame) and its flights.
+	var zones: Array = (site.get("zone", []) as Array).duplicate()
+	for poly: Array in spec.get("solids", []):
+		var ring := PackedVector2Array()
+		for pair: Array in poly:
+			ring.append(at.call(float(pair[0]), float(pair[1])))
+		zones.append(ring)
+	var footprints: Array = MapBuilder.SITE_FLIGHTS.get(key, [])
+	var covered := func(p: Vector2, own: Variant) -> bool:
+		for z: PackedVector2Array in zones:
+			if Geometry2D.is_point_in_polygon(p, z):
+				return true
+		for f: Array in footprints:
+			if Geometry2D.is_point_in_polygon(p, PackedVector2Array(f)):
+				return true
+		if own is Dictionary:  # and another floor ring than `own` (null: no ring counts)
+			for sk: Dictionary in map._sunk:
+				if sk != own and Geometry2D.is_point_in_polygon(p, sk["ring"]):
+					return true
+		return false
+	var edges := 0
+	var bad := 0
+	var edge_worst := 0.0
+	var edge_at := ""
+	for sk: Dictionary in map._sunk:
+		if not str(sk["key"]).begins_with(str(spec["floors"])) or str(sk["site"]) != key:
+			continue
+		var ring: PackedVector2Array = sk["ring"]
+		var c := Vector2.ZERO
+		for q in ring:
+			c += q
+		c /= ring.size()
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			var n := Vector2(b.y - a.y, a.x - b.x).normalized()
+			if n.dot((a + b) * 0.5 - c) < 0.0:
+				n = -n
+			var steps := maxi(1, ceili(a.distance_to(b) / 0.5))
+			for k in steps + 1:
+				var p := a.lerp(b, float(k) / steps)
+				var out := p + n * 0.3
+				var inn := p - n * 0.15
+				if covered.call(out, sk) or covered.call(inn, sk):
+					continue
+				edges += 1
+				var d := absf(_h(out) - _h(inn))
+				if d > EDGE_TOL:
+					bad += 1
+				if d > edge_worst:
+					edge_worst = d
+					var w: Vector2 = uv.call(p)
+					edge_at = "%s at u %.1f, v %.1f" % [sk["key"], w.x, w.y]
+	print("check_site_ground: %s floor ring edges: %d points, worst step %.2f m (%s)" % [key, edges, edge_worst, edge_at])
+	if bad > 0:
+		problems.append("%s: %d floor ring edge points step more than %.2f m against the ground outside (worst %.2f, %s)" % [key, bad, EDGE_TOL, edge_worst, edge_at])
+	# FOOT: no mound along the podium's front (the outer face, KM_PODIUM_OUTER's +v edge at each u).
+	var outer: Array = Muranow.KM_PODIUM_OUTER
+	var mound := -INF
+	var mound_at := 0.0
+	var foot_n := 0
+	var u := -84.0
+	while u <= 81.0:
+		var front := -INF
+		for i in outer.size():
+			var pa: Array = outer[i]
+			var pb: Array = outer[(i + 1) % outer.size()]
+			var ua := float(pa[0])
+			var ub := float(pb[0])
+			if absf(ub - ua) < 0.001 or u < minf(ua, ub) or u > maxf(ua, ub):
+				continue
+			front = maxf(front, lerpf(float(pa[1]), float(pb[1]), (u - ua) / (ub - ua)))
+		var near: Vector2 = at.call(u, front + 0.8)
+		var far: Vector2 = at.call(u, front + 6.8)
+		if not is_inf(front) and not covered.call(near, null) and not covered.call(far, null):
+			var rise := _h(near) - _h(far)
+			foot_n += 1
+			if rise > mound:
+				mound = rise
+				mound_at = u
+		u += 1.0
+	print("check_site_ground: %s podium foot over the ground 6 m out: %.2f m at most (u %.0f, %d points)" % [key, mound, mound_at, foot_n])
+	if foot_n < 30:
+		problems.append("%s: only %d points along the podium's foot are out in the open (the zone or rings moved?)" % [key, foot_n])
+	if mound > MOUND:
+		problems.append("%s: a mound along the podium's foot, %.2f m over the ground 6 m out at u %.0f (at most %.2f)" % [key, mound, mound_at, MOUND])
+	# FOUNT: the ground under the fountain's platform stays under its first step's foot (its centre's ground).
+	var fc: Vector2 = at.call(Muranow.KM_FOUNT.x, Muranow.KM_FOUNT.y)
+	var g0 := _h(fc)
+	var poke := 0.0
+	var r_out: float = Muranow.KM_PLAT_R + Muranow.KM_TREAD * (Muranow.KM_STEPS - 1)
+	for ring_r: float in [0.0, 1.5, 3.0, 4.5, 6.0, r_out - 0.2]:
+		for k in 24:
+			var p := fc + Vector2.from_angle(TAU * k / 24.0) * ring_r
+			poke = maxf(poke, _h(p) - g0)
+	print("check_site_ground: %s ground under the fountain's platform at most %.2f m over its foot" % [key, poke])
+	if poke > 0.02:
+		problems.append("%s: the ground pokes %.2f m over the fountain platform's foot" % [key, poke])
+	# FLIGHTS: the site owns the flights in its footprints, and its own lie there and meet the ground.
+	for s: Dictionary in data.get("steps", []):
+		var poly := PackedVector2Array()
+		var flat: Array = s["p"]
+		for i in flat.size() / 2:
+			poly.append(Vector2(float(flat[i * 2]), float(flat[i * 2 + 1])))
+		var mine := false
+		for q in poly:
+			if MapBuilder.site_flight_at(q) == key:
+				mine = true
+		if not mine:
+			continue
+		if not map._stair_skipped(poly):
+			problems.append("%s: the bake still builds OSM flight at (%.1f, %.1f) in the site's own flight" % [key, poly[0].x, poly[0].y])
+		var mid := (poly[0] + poly[poly.size() - 1]) * 0.5
+		var owned := false
+		for f: Dictionary in flights:
+			var plan: PackedVector2Array = f["plan"]
+			if Geometry2D.is_point_in_polygon(mid, Geometry2D.offset_polygon(plan, 1.0)[0]):
+				owned = true
+		if not owned:
+			problems.append("%s: OSM flight at (%.1f, %.1f) lies in its footprints but the site builds no flight there" % [key, mid.x, mid.y])
+	if flights.is_empty():
+		problems.append("%s: has flight footprints (SITE_FLIGHTS) but built no kit flight" % key)
+	for f: Dictionary in flights:
+		var plan: PackedVector2Array = f["plan"]
+		var tag := "%s: kit flight at (%.1f, %.1f)" % [key, (f["foot"] as Vector2).x, (f["foot"] as Vector2).y]
+		for q in plan:
+			var inside := false
+			for fp: Array in footprints:
+				if Geometry2D.is_point_in_polygon(q, Geometry2D.offset_polygon(PackedVector2Array(fp), 0.05)[0]):
+					inside = true
+			if not inside:
+				problems.append("%s: its plan leaves the site's footprints (map_builder SITE_FLIGHTS) at (%.1f, %.1f)" % [tag, q.x, q.y])
+				break
+		var dir: Vector2 = f["dir"]
+		if f.get("ground_foot", false):
+			var d := float(f["y0"]) - _h((f["foot"] as Vector2) - dir * 0.25)
+			if absf(d) > FLIGHT_TOL:
+				problems.append("%s: its foot is %.2f m off the ground" % [tag, d])
+		if f.get("ground_top", false):
+			var d := float(f["y1"]) - _h((f["top"] as Vector2) + dir * 0.25)
+			if absf(d) > FLIGHT_TOL:
+				problems.append("%s: its top is %.2f m off the ground" % [tag, d])
+		var rg: Vector2 = MeshQuality.FLIGHT_RISE
+		var gg: Vector2 = MeshQuality.FLIGHT_GOING
+		if float(f["rise"]) < rg.x or float(f["rise"]) > rg.y or float(f["going"]) < gg.x or float(f["going"]) > gg.y:
+			problems.append("%s: riser %.3f m, going %.2f m (want %.2f-%.2f and %.2f-%.2f)" % [tag, float(f["rise"]),
+					float(f["going"]), rg.x, rg.y, gg.x, gg.y])
+		print("check_site_ground: %s flight %s: %d risers of %.3f m, going %.2f m, %.2f -> %.2f" % [key, str(f.get("osm", "")),
+				int(f["risers"]), float(f["rise"]), float(f["going"]), float(f["y0"]), float(f["y1"])])

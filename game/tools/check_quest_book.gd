@@ -389,7 +389,8 @@ func _rivals(f: Dictionary) -> void:
 	if str(at[0]) == "rivals":
 		var it: Dictionary = _tab(tabs, "rivals")["items"][int(at[1])]
 		_expect((it["buttons"] as Array).is_empty() and it["sub"] == QuestBook.words("v_rival_locked")
-				and it["about"] == QuestBook.words("unlock_bokiem") and str(it["about"][1]).contains("night meet"),
+				and it["about"] == QuestBook.fmt("unlock_bokiem", [QuestBook.StoryArc.number("meet")])
+				and str(it["about"][1]).contains("night meet"),
 				"locked: no button, says how it opens: %s" % [it["about"]])
 
 

@@ -7,10 +7,11 @@
 #                                              "Beta test external" and Play open testing
 #   tools/release.sh --promote --phone-ok="who, which phones"
 #                                              a candidate's own files, not a rebuild, to them later
-# The gate, on the exact commit: CI's `verify` green on main's push (off main, a release branch:
-# its newest verify run, a workflow_dispatch), then the `local` steps of
-# tools/ci_steps.txt on this Mac (CI never runs those). The fast gate leaves the longest ones to
-# the night (gate_slow below); --thorough runs all of them. A step that fails or only warns stops
+# The gate, on the exact commit (docs/build-train.md): tools/release_evidence.py proves CI's newest
+# `verify` and a nightly of every local step on that very commit (dispatched on the release branch),
+# then the `local` steps of tools/ci_steps.txt run again on this Mac (Metal, macOS). The fast gate
+# leaves the longest ones to that nightly (gate_slow below; `streaming` only with --thorough);
+# --thorough runs all of them here. A step that fails or only warns stops
 # the build unless tools/release_known_red.txt names it with a reason.
 # Builds in a fresh folder outside the checkout, so uncommitted work is never touched.
 #
@@ -214,29 +215,22 @@ full=$(git -C $root rev-parse $ref) sha=${$(git -C $root rev-parse --short $ref)
 if (( keep )) && [[ "$(cat $dir/RELEASE_SHA 2>/dev/null)" != $sha ]]; then
 	echo "--keep: $dir holds $(cat $dir/RELEASE_SHA 2>/dev/null || echo nothing), not $sha" >&2; exit 1
 fi
-# The gate's first half costs nothing, so it comes before the folder.
+# The gate's first half costs nothing, so it comes before the folder: CI evidence for this exact
+# commit (tools/release_evidence.py, week review 20 Dec 2026): the newest completed verify run (main's
+# push or a workflow_dispatch; a newer red beats an older green, a cancelled one doesn't count) and a
+# nightly run of every local step on the same commit, dispatched on the release branch. Never an
+# ancestor's results: a later merge or a cherry-pick can break what an older commit passed.
 if (( gate )); then
-	step "gate: CI on $sha"
-	slug=${$(git -C $root remote get-url origin)%.git}; slug=${slug#*github.com[:/]}
-	# On main: the push run. Off main (a release branch: a cut plus cherry-picked fixes, because
-	# main has moved on): the newest workflow_dispatch `verify` run for this exact commit (never a
-	# pull_request run: that one is tier-limited and tests a merge with main), dispatched with
-	# gh api -X POST .../workflows/verify.yml/dispatches -f ref=BRANCH.
-	git -C $root fetch -q origin main
-	if git -C $root merge-base --is-ancestor $full origin/main; then
-		runs="head_sha=$full&event=push&branch=main"
-	else
-		runs="head_sha=$full&event=workflow_dispatch"; print "not on main: taking the newest workflow_dispatch verify run for $sha"
-	fi
-	ci=$(gh api "repos/$slug/actions/workflows/verify.yml/runs?$runs" \
-		--jq '.workflow_runs[0] | "\(.status) \(.conclusion)"' 2>/dev/null) || ci="no answer"
-	[[ $ci == "completed success" ]] || { echo "refused: CI verify on $sha is '$ci', not green" >&2; exit 1 }
-	print "CI verify: green"
+	step "gate: CI evidence on $sha"
+	branch=${ref#origin/}  # where release_evidence.py says to dispatch a missing run
+	python3 -I ${0:A:h}/release_evidence.py --sha=$full --branch=$branch \
+		--known=${0:A:h}/release_known_red.txt || { echo "refused: no CI evidence for $sha (above)" >&2; exit 1 }
 fi
 if (( ! keep )); then
 	# --dir must be a folder of its own under a temp root or build/ (it is wiped).
 	python3 -I $safe_rm --root /private/tmp --root /tmp --root ${TMPDIR:-/tmp} --root $root/build --mkdir $dir
-	git -C $root archive $ref | tar -x -C $dir
+	# The commit resolved once above, never $ref again: a merge landing meanwhile must not be packaged.
+	git -C $root archive $full | tar -x -C $dir
 	for p in game/.godot game/icons game/android game/data/stats_key.json game/map/terrain.json; do
 		[[ -e $root/$p ]] || { echo "missing $root/$p (see the header)" >&2; exit 1 }
 		rsync -a $root/$p ${dir}/${p:h}/
@@ -273,7 +267,10 @@ if (( gate )); then
 	python3 -I $safe_rm --root $conf/gate --mkdir $glog
 	red=()
 	for s in $(awk '!/^#/ && $2 == "local" { print $1 }' ../tools/ci_steps.txt); do
-		if (( ! thorough )) && (( ${gate_slow[(Ie)$s]} )); then print "  night $s"; continue; fi
+		if (( ! thorough )) && (( ${gate_slow[(Ie)$s]} )); then
+			[[ $s == streaming ]] && print "  Mac only, not run: streaming (--thorough runs it)" || print "  CI     $s (the nightly on $sha above)"
+			continue
+		fi
 		code=0
 		../tools/verify.sh --only=$s --logs=$glog/$s > $glog/$s.txt 2>&1 || code=$?
 		warned=$(grep -cE '^RESULT: PASS .* [1-9][0-9]* warned' $glog/$s.txt || true)

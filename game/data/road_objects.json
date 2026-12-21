@@ -1203,6 +1203,14 @@
       "low_wall",
       "street pass plac-grzybowski: the S-shaped bed at the square's north end before the church: a dark granite planter wall about 0.5 m, not a 1.6 m plaster wall (https://www.mapillary.com/app/?pKey=24761281446872692, 2025-10-16)"
     ],
+    "barrier:wall:-1548:-1198": [
+      "low_wall",
+      "kino muranow 2026-12-20: the low concrete kerb (about 0.45 m) round the dense shrub bed east of ul. Andersa, opposite the tram stop, not a 2.4 m precast wall with slogans (F's report; Google Street View h270, refs/, local); the shrubs inside are parked (docs/changes/2026-12-20-kino-muranow-surroundings.md)"
+    ],
+    "barrier:wall:-1562:-1212": [
+      "low_wall",
+      "kino muranow 2026-12-20: the low concrete kerb (about 0.45 m) round the dense shrub bed east of ul. Andersa, opposite the tram stop, not a 2.4 m precast wall with slogans (F's report; Google Street View h270, refs/, local); the shrubs inside are parked (docs/changes/2026-12-20-kino-muranow-surroundings.md)"
+    ],
     "barrier:wall:-1630:1306": [
       "bars_pier",
       "street pass stacja-filtrow: the Filters' fence along Raszyńska: black iron bars between cream-plastered piers on a plastered plinth, about 2.2 m; not a precast concrete fence (https://www.mapillary.com/app/?pKey=485350129382233, 2020-07-01)"

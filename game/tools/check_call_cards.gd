@@ -65,6 +65,7 @@ func _run() -> void:
 	await _check_opening_call(false)
 	await _check_opening_call(true)
 	await _check_manual_buttons()
+	_check_live_language()
 	for p in problems:
 		print("  PROBLEM " + p)
 	print("check_call_cards: %s" % ("OK (%d states)" % states if problems.is_empty() else "%d problems" % problems.size()))
@@ -339,3 +340,38 @@ func _check_manual_buttons() -> void:
 	game.stories.free()
 	game.free()
 	vp.free()
+
+
+func _check_live_language() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	var old := Lang.code
+	Lang.set_code(Lang.PL)
+	var book := preload("res://scripts/quest_book.gd")
+	var pl: Array = book.fmt("invite", ["Próba"])
+	var en: Array = book.fmt("invite", ["Trial"])
+	var buttons := PackedStringArray(["ODBIERZ|ANSWER", "NIE TERAZ|NOT NOW"])
+	hud.show_call("Gość|Guest", "Cześć\n" + str(pl[0]), Color.WHITE,
+			"Hello\n" + str(en[1]), "", buttons, Hud.Messages.CallOrigin.RETRY)
+	hud.own_card(_day)
+	hud._call_t = 1.0
+	hud._ring_wait = 0.5
+	hud._ringing = true
+	hud.messages.declines = 2
+	var cover := Control.new()
+	hud.add_child(cover)
+	hud.stand_alone(cover)
+	var answer := hud._call_buttons.get_node("button0") as Button
+	var decline := hud._call_buttons.get_node("button1") as Button
+	for language: String in [Lang.EN, Lang.PL]:
+		Lang.set_code(language)
+		hud.language_changed({})
+		if hud._call_name.text != Lang.pick("Gość", "Guest") or hud._call_about_full != Lang.pick("Cześć", "Hello") \
+				or hud._call_place.text != Lang.pick("Próba", "Trial") or hud._call_status.text != Lang.pick("dzwoni…", "calling…") \
+				or answer.text != Lang.pick("ODBIERZ", "ANSWER") or decline.text != Lang.pick("NIE TERAZ", "NOT NOW"):
+			problems.append("PH-07: the running call did not update all its labels in %s" % language)
+		if not hud.card_is(_day) or not hud.call_showing() or hud._call_origin != Hud.Messages.CallOrigin.RETRY \
+				or hud._call_t != 1.0 or hud._ring_wait != 0.5 or not hud._ringing or hud.messages.declines != 2:
+			problems.append("PH-07: relabeling altered the running call's state")
+	Lang.set_code(old)
+	hud.free()

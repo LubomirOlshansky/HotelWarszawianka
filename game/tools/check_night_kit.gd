@@ -4,13 +4,16 @@ extends SceneTree
 ## at the weekend, blends between phases instead of jumping, keeps the evening's day after
 ## midnight; the shader global is declared; and building.gdshader has no window rule left that
 ## rolls `rank < k * lights_on` without the night clock (stairwells, lobbies and lanterns, on all
-## night by the plan's Q2, are listed below). No map, no renderer.
+## night by the plan's Q2, are listed below). Crown materials use the mapped parts on a flat
+## test map, with no sector bake or renderer.
 ## Prints `check_night_kit: OK`, else what failed, and exits 0 / 1.
 ##   godot --headless --path game --script res://tools/check_night_kit.gd
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const TOD := preload("res://scripts/time_of_day.gd")
 const KIT := preload("res://scripts/facade_kit.gd")
+const Fakes := preload("res://tools/fakes.gd")
+const MeshProbe := preload("res://tools/mesh_probe.gd")
 const SHADER := "res://shaders/building.gdshader"
 ## Window rules that stay on all night by design (plan section 1, Q2): a post-war stairwell.
 const ALL_NIGHT := ["0.85 * lights_on"]
@@ -18,7 +21,7 @@ const ALL_NIGHT := ["0.85 * lights_on"]
 var _fails: PackedStringArray = []
 
 
-func _init() -> void:
+func _initialize() -> void:
 	var size := Vector2(990, 876)
 	if UiKit.rail_rect(size, 3, UiKit.R_TICKET) != Rect2(42, 3, 900, 6) or UiKit.rail_rect(size, 3, UiKit.R_SHEET) != Rect2(48, 3, 894, 6):
 		_fails.append("the ticket or sheet rail crosses a curve or the cut")
@@ -76,6 +79,8 @@ func _init() -> void:
 		_fails.append("building.gdshader has no HOUR_SHARE")
 	_check_kit()
 	_check_houses()
+	_check_crowns()
+	_check_tall_fallback()
 	if _fails.is_empty():
 		print("check_night_kit: OK")
 		quit(0)
@@ -188,3 +193,67 @@ func _check_houses() -> void:
 			_fails.append("house type %s night row %s, %s" % [key, cls, share])
 		if (cls == 1.0) != office:
 			_fails.append("house type %s (%s) follows the %s hours" % [key, t.get("name"), "office" if cls == 1.0 else "homes'"])
+
+
+class CrownRecorder extends MeshProbe.Recorder:
+	var colours := PackedColorArray()
+	var _colour := Color.WHITE
+
+	func set_color(colour: Color) -> void:
+		_colour = colour
+
+	func add_vertex(p: Vector3) -> void:
+		super.add_vertex(p)
+		colours.append(_colour)
+
+
+## Inspect emitted wall materials. The swatches identify which faces the builders clad as crowns
+## and strips. WTT uses the neutral S_TILE branch and its real glass ring stays windowed.
+func _check_crowns() -> void:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	if not data is Dictionary:
+		_fails.append("missing map/centrum.json for the crown materials")
+		return
+	var map := Fakes.BuilderMap.new()
+	var marks: RefCounted = (load("res://scripts/landmarks.gd") as GDScript).new(map, data)
+	var stone := KIT.M_STONE
+	var tile := KIT.M_SKIN + float(KIT.S_TILE) / 16.0
+	var ribbon := KIT.M_SKIN + float(KIT.S_RIBBON) / 16.0
+	var walls := {
+		"q22": {Color("#40464b"): stone},
+		"rondo1": {Color("#3b4147"): stone},
+		"skyliner": {Color("#1e2226"): stone},
+		"unit": {Color("#1b1e22"): stone, Color("#20252c"): stone},
+		"wtt": {Color("#c5c6c5"): tile},
+	}
+	for key: String in walls:
+		var rec := CrownRecorder.new()
+		marks.build(rec, Rect2(), key)
+		var expected: Dictionary = walls[key]
+		var missing := expected.duplicate()
+		var glazing := false
+		for i in range(0, rec.pos.size(), 3):
+			if absf(rec.norms[i].y) > 0.5:
+				continue
+			var colour := rec.colours[i]
+			if expected.has(colour):
+				missing.erase(colour)
+				if not is_equal_approx(rec.codes[i], expected[colour]):
+					_fails.append("%s emits a crown or strip wall with material %s" % [key, rec.codes[i]])
+					break
+			if key == "wtt" and colour == Color("#36434e") and is_equal_approx(rec.codes[i], ribbon):
+				glazing = glazing or maxf(rec.pos[i].y, maxf(rec.pos[i + 1].y, rec.pos[i + 2].y)) > 162.0
+		if not missing.is_empty():
+			_fails.append("%s is missing crown or strip walls in %s" % [key, missing.keys()])
+		if key == "wtt" and not glazing:
+			_fails.append("wtt has no ribbon glazing above 162 m")
+	map.free()
+
+
+## Limit lightness and saturation of unmapped tall-wall colours to keep the fallback subdued.
+func _check_tall_fallback() -> void:
+	var builder: GDScript = load("res://scripts/map_builder.gd")
+	for i in builder.TALL_WALLS.size():
+		var colour: Color = builder._tall_wall_colour("", i)
+		if colour.srgb_to_linear().get_luminance() > 0.20 or colour.s > 0.55:
+			_fails.append("tall building fallback is too light or saturated: %s" % colour)
