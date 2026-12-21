@@ -30,6 +30,7 @@ def canon(d):
 
 def passes(map_dir):
     import road_fixes, lane_tapers, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground
+    import signal_bindings
     return [
         ("road_fixes", lambda d: road_fixes.apply(d)),
         ("lane_tapers", lambda d: lane_tapers.apply(d)),
@@ -55,8 +56,9 @@ def passes(map_dir):
         ("quay_water", lambda d: quay_water.apply(d)),
         # The Platinum Towers' cores up to their wall strips (2026-12-11)
         ("roof_parts", lambda d: roof_parts.apply(d)),
-        # W8 of the walls look (TD-25): the gates and gaps, last (they read the lines' final sc and hz)
+        # W8 of the walls look (TD-25): the gates and gaps read the lines' final sc and hz.
         ("barrier_gates", lambda d: barrier_gates.apply(d, map_dir)),
+        ("signal_bindings", signal_bindings.apply),
     ]
 
 
