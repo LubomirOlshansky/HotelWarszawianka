@@ -50,7 +50,7 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
 | --- | --- |
 | `street_exposure.gd` | Debug registry owned by `dev_harness.gd`. Crash scenes, road life, city life, pedestrians, crowds, packs and police report their own lifecycle transitions. The report polls physical actions at up to 5 Hz against the HUD-inset camera view and road level. Dialogue exposure follows the bubble owner’s displayed layout. A0 uses the same registry for the [destination census](../design/place-census.md). See [the street plan](../design/chases-and-living-street.md). |
 | `traffic_census.gd` | [T0 minute census](#t0-census) owned by `dev_harness.gd`. Samples the traffic view at 2 Hz and records manoeuvre starts, lateral steps, lane commits and horn requests from their owners. |
-| `traffic_manners.gd` | Town driver profiles, headway, obstruction episodes and lateral manoeuvres. Traffic supplies the lane cursor, driving gaps and reservation hooks. |
+| `traffic_manners.gd` | Town driver profiles, headway, obstruction episodes and lateral manoeuvres. Traffic supplies the lane cursor, driving gaps and reservation hooks. Crash scenes publish a directed lane span for early slowing, a safe return and occasional glances. |
 
 ## 2. Traffic (`traffic.gd`, `lane_graph.gd`)
 

@@ -3067,7 +3067,6 @@ func _build_crash_scenes() -> void:
 	if traffic == null or flags.crash_flag == "0":
 		return
 	crash_scenes = CrashScenes.new()
-	crash_scenes.name = "CrashScenes"
 	crash_scenes.install(_build_ctx())
 	crash_scenes.guide = target_route
 	crash_scenes.walkers = walkers
@@ -3078,11 +3077,7 @@ func _build_crash_scenes() -> void:
 	crash_scenes.tipsy = func() -> float: return tapczan.tipsy.amount if tapczan != null and tapczan.tipsy != null else 0.0
 	crash_scenes.hushed = func() -> bool: return (police != null and police.phase != 0) or _guide_on() or (first10 != null and first10.guided()) \
 			or (activities.current() != null and activities.current().target_source() == "race")
-	add_child(crash_scenes)
-	crash_scenes.setup()
-	if first10 == null or not first10.guide:  # A scheduled guide owns the start before its clock begins.
-		var f := -car.global_basis.z
-		crash_scenes.test_flag(flags.crash_flag, Vector2(car.global_position.x, car.global_position.z), Vector2(f.x, f.z).normalized())
+	crash_scenes.start(self, car, flags.crash_flag if first10 == null or not first10.guide else "")
 	road_life = RoadLife.make(_build_ctx(), self, crash_scenes.hushed) as RoadLife  # the ambulance, Zielone!: quiet alike
 	if road_life != null:
 		crash_scenes.other_moment = road_life.moment_status
@@ -7273,8 +7268,10 @@ func _open_streamed_city(world: Node3D, flat_mat: ShaderMaterial) -> Dictionary:
 	var use_prebuilt := (flags.prebuilt or not OS.has_feature("editor")) and flags.solo_site == ""
 	flags.note_barrier_look(use_prebuilt)  # W2: the prebuilt city's barriers are the look it was baked in
 	var start_position := Callable()
+	var street_geometry := false
 	if harness != null: start_position = harness._place_start_callback()
-	var data := streamer.open(world, use_prebuilt, building_mat, flat_mat, start_at, start_position)
+	if harness != null: street_geometry = harness.street_geometry_only()
+	var data := streamer.open(world, use_prebuilt, building_mat, flat_mat, start_at, start_position, street_geometry)
 	map = streamer.map
 	building_mat = map.building_material
 	if GpuQuirks.lite() and building_mat.shader != null and building_mat.shader.resource_path == GpuQuirks.BUILDING:

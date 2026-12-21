@@ -2543,6 +2543,7 @@ func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 	_check_manner_spawn(traffic)
 	_check_manner_episodes(traffic)
 	_check_horn_causes(traffic)
+	_check_scene_glances(traffic)
 	_check_predictive_brake(traffic)
 	_check_brake_contacts(traffic)
 	_check_crossing_budget(traffic)
@@ -2835,6 +2836,74 @@ func _brake_crossing(traffic: Traffic, d: Traffic.Driver, ttc: float, speed: flo
 	traffic.player_vel = Vector3(0.0, 0.0, -speed)
 	var nose_gap := ttc * d.v + (d.length + Traffic.PLAYER_WIDE) * 0.5
 	traffic.player_pos = d.pos + Vector3(nose_gap, y, ttc * speed + 0.15)
+
+
+func _check_scene_glances(traffic: Traffic) -> void:
+	var g := traffic.graph
+	var hint := traffic.scene_hint
+	hint.edge = 0
+	hint.lane = 1
+	hint.span = Vector2(140.0, 155.0)
+	var at := 125.0
+	var speed := 12.0
+	var d := _brake_driver(traffic, at)
+	d.v = speed
+	d.temperament = Manners.Temperament.NERVOUS
+	d.decision_phase = 0.8
+	var original_player := traffic.player_pos
+	var on_road := traffic.player_on_road
+	traffic.player_pos = d.pos + Vector3(0.0, 0.0, -12.0)
+	traffic.player_on_road = true
+	while posmod(d.generation * 7853 + hint.generation * 5147, 10007) / 10007.0 >= 0.35 or hint.generation == 0:
+		hint.generation += 1
+	var dt := 1.0 / 60.0
+	var rear := _brake_driver(traffic, at - 7.0)
+	rear.v = speed + 1.0
+	if Manners.scene_accel(traffic, d, null, INF, INF, speed, false, dt) != INF or d.scene_glance != 0:
+		problems.append("scene glance: slowed in front of a closely following faster driver")
+	traffic.remove(rear)
+	var siren := _brake_driver(traffic, at - 12.0, 1)
+	traffic.set_lights(siren, true)
+	if Manners.scene_accel(traffic, d, null, INF, INF, speed, false, dt) != INF or d.scene_glance != 0:
+		problems.append("scene glance: hesitated as a nearby siren approached")
+	traffic.set_lights(siren, false)
+	traffic.remove(siren)
+	if Manners.scene_accel(traffic, d, null, INF, 12.0, speed, true, dt) != INF or d.scene_glance != 0:
+		problems.append("scene glance: slowed under an existing traffic constraint")
+	traffic.player_pos.y += 7.0
+	if Manners.scene_accel(traffic, d, null, INF, INF, speed, false, dt) != INF or d.scene_glance != 0:
+		problems.append("scene glance: reacted to an incident on a different level")
+	traffic.player_pos = d.pos + Vector3(0.0, 0.0, -12.0)
+	var opposite := _brake_driver(traffic, 200.0 - at, 0, 2)
+	opposite.v = speed
+	if Manners.scene_accel(traffic, opposite, null, INF, INF, speed, false, dt) != INF or opposite.scene_glance != 0:
+		problems.append("scene glance: reacted from the opposing carriageway")
+	traffic.remove(opposite)
+	var brake := Manners.scene_accel(traffic, d, null, INF, INF, speed, false, dt)
+	if brake >= 0.0 or brake < -Manners.GLANCE_DECEL or d.scene_glance != hint.generation:
+		problems.append("scene glance: first look did not use the bounded same-level slowdown")
+	var until := d.scene_glance_until
+	var clock := g.clock
+	var min_pace := 1.0
+	while g.clock < until:
+		var a := Manners.scene_accel(traffic, d, null, INF, INF, speed, false, dt)
+		d.v += minf(0.0, a) * dt
+		min_pace = minf(min_pace, d.v / speed)
+		g.clock += dt
+	if min_pace < Manners.GLANCE_SPEED.x - 0.0001 or min_pace > Manners.GLANCE_SPEED.y + 0.0001:
+		problems.append("scene glance: the whole slowdown fell outside the allowed pace range")
+	print("scene glance fixture: minimum voluntary pace %.1f %%" % (100.0 * min_pace))
+	g.clock = until + 0.01
+	if Manners.scene_accel(traffic, d, null, INF, INF, speed, false, dt) != INF or d.scene_glance_until != until:
+		problems.append("scene glance: the same driver reacted twice to one occurrence")
+	Manners.reset(d, true)
+	if Manners.scene_accel(traffic, d, null, INF, INF, speed, false, dt) != INF:
+		problems.append("scene glance: relocation made the same driver repeat its reaction")
+	g.clock = clock
+	hint.edge = -1
+	traffic.remove(d)
+	traffic.player_on_road = on_road
+	traffic.player_pos = original_player
 
 
 func _check_predictive_brake(traffic: Traffic) -> void:

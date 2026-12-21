@@ -59,6 +59,8 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	if DisplayServer.get_name() == "headless":
+		root.size = Vector2i(960, 540)
 	await process_frame
 	var digest := PackedStringArray()
 	_check_exposure(digest)
@@ -75,6 +77,8 @@ func _run() -> void:
 	_check_hazard_lines()
 	_check_spots(g, digest)
 	await _check_startup(map)
+	await _check_minor(map, digest)
+	await _check_scene_departures(map, digest)
 	await _check_owner_exposure(map)
 	await _check_traffic(map, digest)
 	await _check_bypass_drivers(map, digest, true)
@@ -645,6 +649,7 @@ func _scenes(g: LaneGraph, traffic: Node3D, map: Node3D) -> CrashScenes:
 	cs.taxi_share = 0.0  # the fender benders here; the taxi check and the tow are check_road_life's
 	cs.tow_share = 0.0
 	cs.wreck_tow_share = 0.0
+	cs.minor_share = 0.0
 	cs.set_process(false)
 	root.add_child(cs)
 	return cs
@@ -893,54 +898,246 @@ func _check_bypass_drivers(map: Node3D, digest: PackedStringArray, town: bool) -
 	await process_frame
 
 
+func _scene_view(traffic: Traffic, target: Vector3) -> void:
+	traffic.cam.global_transform = Transform3D(Basis.IDENTITY, target + Vector3(0.0, 50.0, 40.0)).looking_at(target, Vector3.UP)
+	traffic.cam.make_current()
+	traffic.cam.reset_physics_interpolation()
+	traffic._update_view()
+
+
+func _check_minor(map: Node3D, digest: PackedStringArray) -> void:
+	var made := _road(map)
+	var traffic: Traffic = made[1]
+	await process_frame
+	var cs := _scenes(made[0], traffic, map)
+	cs.setup(29)
+	var player := [Vector3(500.0, 0.0, 1.6)]
+	cs.vehicle = func() -> Array: return [player[0], 0.0, false]
+	_scene_view(traffic, player[0])
+	var count := traffic.get_child_count()
+	var car_pool: MultiMesh = traffic._mm[Traffic.Kind.CAR]
+	var witness_car := traffic.add_car(0, 0, 492.0, 0, Color.WHITE)
+	traffic._write()
+	await process_frame
+	var draws := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var at := Vector2(515.0, 3.2)
+	var start := Vector2(450.0, 1.6)
+	cs.graph.e_lanes[0] = 1
+	if cs.place(start, Vector2.RIGHT, true, at, "minor_crash"):
+		problems.append("minor crash: a one-lane road without a bay was blocked")
+	cs.graph.e_lanes[0] = 2
+	cs.graph.bus_mask.resize(cs.graph.e_lanes.size())
+	cs.graph.bus_mask[0] = 2
+	if cs.place(start, Vector2.RIGHT, true, at, "minor_crash"):
+		problems.append("minor crash: a dedicated bus lane was blocked")
+	cs.graph.bus_mask[0] = 0
+	cs.walkers.footway = false
+	if cs.place(start, Vector2.RIGHT, true, at, "minor_crash"):
+		problems.append("minor crash: people were placed without verified pavement")
+	cs.walkers.footway = true
+	if not cs.place(start, Vector2.RIGHT, true, at, "minor_crash"):
+		problems.append("minor crash: a fitting two-lane road did not get a scene")
+	else:
+		var people: Dictionary = cs.walkers.scenes
+		var cars: Array = cs.scene["drivers"].duplicate()
+		if people.size() != 3 or people.size() > 7 or cars.size() != 2:
+			problems.append("minor crash: two cars and three pooled figures are required")
+		if cars.size() == 2:
+			var sep: Vector3 = cars[1].pos - cars[0].pos
+			if Traffic._boxes_overlap(cars[0], cars[1], Vector2(sep.x, sep.z)):
+				problems.append("minor crash: the bumper poses put the cars deeply through each other")
+		for d: Traffic.Driver in cars:
+			if d.kind != Traffic.Kind.CAR or not d.parked or not d.hazard:
+				problems.append("minor crash: a car did not use the hazard-equipped CAR pool")
+		traffic._write()
+		await process_frame
+		var draws_with_scene := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		if draws_with_scene > draws:
+			problems.append("minor crash: a live scene added a draw call")
+		for d: Traffic.Driver in cars:
+			var alpha: float = traffic._buf[d.kind][d.slot * 16 + 15]
+			var hazard_bits := int(Traffic.Indicator.HAZARDS) << Traffic.INDICATOR_SHIFT
+			if int(alpha) != (d.shape | hazard_bits):
+				problems.append("minor crash: the CAR pool did not submit the hazard bits (alpha %.0f)" % alpha)
+		if traffic.get_child_count() != count or traffic._mm[Traffic.Kind.CAR] != car_pool:
+			problems.append("minor crash: placement changed the pooled rendering objects")
+		if cs.place(Vector2(450.0, 1.6), Vector2.RIGHT, true, Vector2(630.0, 3.2), "tow") or cs.placed != 1:
+			problems.append("minor crash: another scene replaced a live occurrence")
+		traffic.remove(witness_car)
+		_check_minor_pass(traffic, cars, digest)
+		cs.step(CrashScenes.TICK)
+		cs.step(CrashScenes.TICK)
+		cs.scene["age"] = cs.scene["life"]
+		cs.step(CrashScenes.TICK)
+		if cs.scene.is_empty():
+			problems.append("minor crash: an expired visible occurrence vanished")
+		_scene_view(traffic, Vector3(900.0, 0.0, 0.0))
+		cs.step(CrashScenes.TICK)
+		if not cs.scene.is_empty() or not people.is_empty() or traffic.scene_hint.edge >= 0:
+			problems.append("minor crash: expired offscreen figures or traffic hint stayed registered")
+		for d: Traffic.Driver in cars:
+			if d.active or d.near_occupant >= 0:
+				problems.append("minor crash: a pooled car or its occupancy handle was retained")
+		digest.append("minor crash: two hazard cars, three SCENE figures, draw counter %d→%d" %
+				[draws, draws_with_scene])
+	traffic.remove(witness_car)
+	cs.clear()
+	cs.queue_free()
+	traffic.cam.queue_free()
+	traffic.queue_free()
+	await process_frame
+
+
+func _check_minor_pass(traffic: Traffic, wrecks: Array, digest: PackedStringArray) -> void:
+	var hint := traffic.scene_hint
+	traffic.player_on_road = true
+	traffic.player_pos = Vector3(hint.span.x, 0.0, -12.0)
+	var d := traffic.add_car(hint.edge, hint.lane, hint.span.x - 38.0, 0, Color.WHITE)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = Manners.SEED
+	Manners.assign(d, rng)
+	d.v = 10.0
+	var signalled: Array[int] = []
+	traffic.census_move_start = func(driver: Traffic.Driver) -> void:
+		if driver == d and driver.indicator != Traffic.Indicator.OFF and driver.move_signalled_at < traffic.graph.clock:
+			signalled.append(driver.move_reason)
+	var passed := false
+	var returned := false
+	var overlap := false
+	for i in 60 * 30:
+		traffic._process(1.0 / 60.0)
+		for w: Traffic.Driver in wrecks:
+			var sep := w.pos - d.pos
+			if sep.length_squared() < 36.0 and Traffic._boxes_overlap(d, w, Vector2(sep.x, sep.z)):
+				overlap = true
+		if d.lane != hint.lane and d.s - d.length * 0.5 > hint.span.y:
+			passed = true
+		if passed and d.lane == hint.lane and d.move_state == Manners.Move.FOLLOW:
+			returned = true
+			break
+	if not passed or not returned or overlap or not signalled.has(Manners.MoveReason.OBSTACLE) \
+			or not signalled.has(Manners.MoveReason.SCENE_RETURN):
+		problems.append("minor bypass: passed %s, returned %s, overlap %s, signalled %s" %
+				[passed, returned, overlap, signalled])
+	else:
+		digest.append("minor bypass and return both signalled with no overlap")
+	traffic.census_move_start = Callable()
+	traffic.remove(d)
+
+
+func _check_scene_departures(map: Node3D, digest: PackedStringArray) -> void:
+	var made := _road(map)
+	var traffic: Traffic = made[1]
+	await process_frame
+	var cs := _scenes(made[0], traffic, map)
+	cs.setup(7)
+	for kind: String in ["delivery", "tow"]:
+		if not cs.place(Vector2(450.0, 1.6), Vector2.RIGHT, true, Vector2(515.0, 3.2), kind):
+			problems.append("%s release: could not place fixture" % kind)
+			continue
+		var d: Traffic.Driver = cs.scene["van"] if kind == "delivery" else cs.scene["tow_truck"]
+		var advance: Callable
+		if kind == "delivery":
+			cs.scene["age"] = cs.scene["stay"]
+			advance = cs._delivery_step
+		else:
+			cs._start_load()
+			cs._load_step(CrashScenes.TOW_LOAD_TIME)
+			cs.scene["tow_wait"] = 0.0
+			advance = cs._tow_step.bind(0.0, 0.0)
+		var pose := d.pos
+		var heading := d.yaw
+		traffic.player_pos = pose
+		traffic.player_yaw = heading
+		traffic.player_on_road = true
+		advance.call()
+		if not d.parked or d.hazard or d.indicator != Traffic.Indicator.LEFT:
+			problems.append("%s release: hazards did not hand off to a stationary left signal" % kind)
+		cs._clock += CrashScenes.RELEASE_SIGNAL - 0.05
+		traffic.player_pos += Vector3(0.0, 0.0, -50.0)
+		advance.call()
+		if not d.parked:
+			problems.append("%s release: left without the full signal lead" % kind)
+		traffic.player_pos = pose
+		cs._clock += 0.1
+		advance.call()
+		if not d.parked or d.pos != pose:
+			problems.append("%s release: the parked vehicle emerged through the player" % kind)
+		traffic.player_pos = pose - Vector3(12.0, 0.0, 0.0)
+		traffic.player_vel = Vector3(13.0, 0.0, 0.0)
+		advance.call()
+		if not d.parked:
+			problems.append("%s release: pulled out across the approaching player's swept path" % kind)
+		traffic.player_pos = pose - Vector3(0.0, 0.0, 50.0)
+		traffic.player_vel = Vector3.ZERO
+		var front := traffic.add_car(d.edge, d.lane, d.s + 5.0, 0, Color.WHITE)
+		advance.call()
+		if not d.parked:
+			problems.append("%s release: entered an occupied forward corridor" % kind)
+		traffic.remove(front)
+		advance.call()
+		if d.parked or d.persistent or d.near_occupant >= 0 or d.pos.distance_to(pose) > 0.05:
+			problems.append("%s release: the cleared lane did not take ownership at the parked pose" % kind)
+		cs.clear()
+		traffic.remove(d)
+	digest.append("tow and delivery wait for signal, player and forward clearance")
+	cs.queue_free()
+	traffic.cam.queue_free()
+	traffic.queue_free()
+	await process_frame
+
+
 func _check_timer(map: Node3D, digest: PackedStringArray) -> void:
 	var made := _road(map)
 	var g: LaneGraph = made[0]
-	var traffic: Node3D = made[1]
+	var traffic: Traffic = made[1]
 	await process_frame
 	var cs := _scenes(g, traffic, map)
 	var pos := [Vector3(60.0, 0.0, 1.6)]
-	cs.vehicle = func() -> Array: return [pos[0], 30.0, false]
+	var speed := [0.0]
+	cs.vehicle = func() -> Array: return [pos[0], speed[0], false]
 	cs.log_on = verbose
 	cs.delivery_share = 0.0
 	cs.setup(11)
+	var initial := cs.wait
+	for i in 200:
+		cs.step(CrashScenes.TICK)
+	if cs.wait != initial or not cs.scene.is_empty():
+		problems.append("timer: stopped time spent an ordinary opportunity")
+	speed[0] = 30.0
 	var t := 0.0
-	var first_at := -1.0
-	var cleared_at := -1.0
-	var second_at := -1.0
-	var dt := CrashScenes.TICK
-	while t < 1200.0 and second_at < 0.0:
-		t += dt
-		# The car drives east at 2.5 m/s and stops at x 640 (by the first scene: it talks).
-		pos[0] = Vector3(minf(60.0 + t * 2.5, 640.0), 0.0, 1.6)
-		cs.step(dt)
-		if first_at < 0.0 and not cs.scene.is_empty():
-			first_at = t
-			var m: Vector2 = cs.scene["mid"]
-			var ahead: float = m.x - pos[0].x
-			var window := RoadRules.LOOKAHEAD * (30.0 / 3.6)
-			if ahead < window.x - 3.0 or ahead > window.y + 3.0:
-				problems.append("timer: the scene %.0f m ahead, outside %s" % [ahead, window])
-			if (cs.walkers as Fakes.Walkers).scenes.size() != CrashScenes.PEOPLE.size():
-				problems.append("timer: %d people at the scene (want %d)" % [(cs.walkers as Fakes.Walkers).scenes.size(), CrashScenes.PEOPLE.size()])
-		if first_at >= 0.0 and cleared_at < 0.0 and cs.scene.is_empty():
-			cleared_at = t
-		if cleared_at >= 0.0 and second_at < 0.0 and not cs.scene.is_empty():
-			second_at = t
-	if first_at < CrashScenes.FIRST.x or first_at > CrashScenes.FIRST.y + 4.0:
-		problems.append("timer: the first scene at %.1f s (want %.0f-%.0f)" % [first_at, CrashScenes.FIRST.x, CrashScenes.FIRST.y])
-	var life := cleared_at - first_at
-	if cleared_at < 0.0 or life < CrashScenes.LIFE.x or life > CrashScenes.LIFE.y + 1.0:
-		problems.append("timer: the scene lived %.1f s (want %.0f-%.0f)" % [life, CrashScenes.LIFE.x, CrashScenes.LIFE.y])
-	var gap := second_at - cleared_at
-	if second_at < 0.0 or gap < CrashScenes.GAP.x or gap > CrashScenes.GAP.y + 4.0:
-		problems.append("timer: the next scene %.1f s after (want %.0f-%.0f)" % [gap, CrashScenes.GAP.x, CrashScenes.GAP.y])
-	if (cs.walkers as Fakes.Walkers).scenes.size() != CrashScenes.PEOPLE.size():
-		problems.append("timer: the second scene has %d people" % (cs.walkers as Fakes.Walkers).scenes.size())
-	var said: int = (cs.dialogue.bubbles as Fakes.Bubbles).said.size()
-	if said < 3:
-		problems.append("timer: %d lines said with the car by the scene (want 3+)" % said)
-	digest.append("timer: first at %.0f s, lived %.0f s, next %.0f s later, %d lines said" % [first_at, life, gap, said])
+	while t < CrashScenes.FIRST.y + 4.0 and cs.scene.is_empty():
+		t += CrashScenes.TICK
+		pos[0].x += 2.5 * CrashScenes.TICK
+		cs.step(CrashScenes.TICK)
+	if cs.scene.is_empty() or t < CrashScenes.FIRST.x:
+		problems.append("timer: no scene in the first moving interval (%.1f s)" % t)
+	else:
+		var mid: Vector2 = cs.scene["mid"]
+		var ahead: float = mid.x - pos[0].x
+		var window := RoadRules.LOOKAHEAD * (30.0 / 3.6)
+		if ahead < window.x - 3.0 or ahead > window.y + 3.0:
+			problems.append("timer: the scene %.0f m ahead, outside %s" % [ahead, window])
+		if cs.wait > 0.0:
+			problems.append("timer: an unseen placement spent the ordinary opportunity")
+		pos[0].x = mid.x
+		_scene_view(traffic, pos[0])
+		await process_frame
+		cs.step(CrashScenes.TICK)
+		cs.step(CrashScenes.TICK)
+		if cs.wait < CrashScenes.GAP.x or cs.wait > CrashScenes.GAP.y:
+			problems.append("timer: readable action did not start the ordinary gap")
+		pos[0].x = mid.x + CrashScenes.PASSED_DISTANCE + 4.0
+		_scene_view(traffic, pos[0])
+		cs.step(CrashScenes.TICK)
+		pos[0].x += 2.5
+		cs.step(CrashScenes.TICK)
+		if not cs.scene.is_empty():
+			problems.append("timer: the passed scene kept the slot after leaving view")
+		if cs.wait < CrashScenes.GAP.x - 2.0 or cs.wait > CrashScenes.GAP.y:
+			problems.append("timer: clearing a witnessed scene reset its gap")
+	digest.append("timer: first in %.0f moving s, ordinary wait starts at exposure" % t)
+
 	# Snow (F 2026-12-11: "cars should crash more often"): the next scene comes sooner, never later.
 	cs.snow = 1.0
 	for i in 50:
@@ -950,7 +1147,8 @@ func _check_timer(map: Node3D, digest: PackedStringArray) -> void:
 			break
 	cs.snow = 0.0
 	cs.clear()
-	_check_van_countdown(cs, pos, digest)
+	_scene_view(traffic, Vector3(9000.0, 0.0, 0.0))
+	await _check_van_countdown(cs, pos, digest)
 	cs.clear()
 	cs.queue_free()
 	traffic.queue_free()
@@ -1046,9 +1244,18 @@ func _check_van_countdown(cs: CrashScenes, pos: Array, digest: PackedStringArray
 	var id: int = guide.leg().get("id", 0)
 	var searches := guide.searches
 	if not cs.scene.is_empty():
-		cs.scene["age"] = cs.scene["life"]
-		_van_steps(cs, guide, hud, pos, 1)
-		if not cs.scene.is_empty() or cs.wait < ordinary - (delay_ticks + 2) * CrashScenes.TICK:
+		var van: Traffic.Driver = cs.scene["van"]
+		pos[0] = van.pos
+		_scene_view(cs.traffic, van.pos)
+		await process_frame
+		cs.step(CrashScenes.TICK)
+		cs.step(CrashScenes.TICK)
+		if cs._van_stage != CrashScenes.VanStage.EXPOSED:
+			problems.append("R07: the visible van did not fulfil its promise")
+		cs.clear()
+		_scene_view(cs.traffic, Vector3(9000.0, 0.0, 0.0))
+		await process_frame
+		if cs._van_stage != CrashScenes.VanStage.FULFILLED or cs.wait < ordinary - (delay_ticks + 4) * CrashScenes.TICK:
 			problems.append("R06: clearing the van shortened the ordinary wait")
 	goal.x += 70.0
 	hud.markers.set_target(goal, Color.WHITE, "track:1", true)
@@ -1056,6 +1263,7 @@ func _check_van_countdown(cs: CrashScenes, pos: Array, digest: PackedStringArray
 	if guide.searches <= searches or guide.leg().get("id") != id or not cs.scene.is_empty():
 		problems.append("R07: a moving target must re-search without starting another van leg")
 		cs.clear()
+	cs._clock += RoadRules.SITE_GAP
 	hud.markers.set_target(goal, Color.WHITE, "track:2", true)
 	_van_steps(cs, guide, hud, pos, delay_ticks + 2)
 	if guide.leg().get("id") == id:
@@ -1080,10 +1288,22 @@ func _check_van_countdown(cs: CrashScenes, pos: Array, digest: PackedStringArray
 		problems.append("a due van should prepare its road placement before spawning")
 	hud.set_minimap_route(PackedVector2Array([start, Vector2(160.0, 2.0), goal]), Color.WHITE, "jobs")
 	_van_steps(cs, guide, hud, pos, 1)
-	if not cs._pending.is_empty() or not cs.scene.is_empty() or cs._van_done:
+	if not cs._pending.is_empty() or not cs.scene.is_empty() or cs._van_stage != CrashScenes.VanStage.ELIGIBLE:
 		problems.append("a same-destination reroute spent the pending van before it could be seen")
-	_van_steps(cs, guide, hud, pos, ceili(RouteAhead.RETRY_SECONDS / CrashScenes.TICK) + 2)
+	_van_steps(cs, guide, hud, pos, ceili(CrashScenes.UNSEEN_RETRY.y / CrashScenes.TICK) + 2)
 	_expect_van(cs, "same-destination van can retry against the new revision")
+
+	if not cs.scene.is_empty():
+		var original := cs.placed
+		var leg_id := cs._van_leg
+		hud.set_minimap_route(PackedVector2Array([start, Vector2(225.0, 5.0), goal]), Color.WHITE, "jobs")
+		_van_steps(cs, guide, hud, pos, 1)
+		if not cs.scene.is_empty() or cs._van_stage != CrashScenes.VanStage.ELIGIBLE:
+			problems.append("a placed offscreen van stayed on an invalidated route (stage %d, saved %d, current %d, seen %s)" %
+					[cs._van_stage, cs.scene.get("route_revision", -1), guide.leg().get("revision", -1), cs.seen()])
+		_van_steps(cs, guide, hud, pos, ceili(CrashScenes.UNSEEN_RETRY.y / CrashScenes.TICK) + 2)
+		if cs._van_leg != leg_id or cs.placed != original + 1 or cs._van_stage != CrashScenes.VanStage.PLACED:
+			problems.append("a placed offscreen van did not retry on the same leg")
 
 	_van_start(cs, guide, hud, goal, start, "jobs", pos)
 	var peer := RoadRules.Recency.new()
@@ -1092,8 +1312,17 @@ func _check_van_countdown(cs: CrashScenes, pos: Array, digest: PackedStringArray
 	if not cs.scene.is_empty() or not cs._pending.is_empty():
 		problems.append("a live peer should keep a due van out of the road with reporting disabled")
 	cs.other_moment = Callable()
-	_van_steps(cs, guide, hud, pos, ceili(RouteAhead.RETRY_SECONDS / CrashScenes.TICK) + 2)
+	_van_steps(cs, guide, hud, pos, ceili(CrashScenes.UNSEEN_RETRY.y / CrashScenes.TICK) + 2)
 	_expect_van(cs, "a due van can use the slot after its peer clears")
+
+	cs._van_attempts = CrashScenes.VAN_ATTEMPTS - 1
+	cs._retry(true)
+	if cs._van_wait < CrashScenes.UNSEEN_RETRY.x or cs._van_wait > CrashScenes.UNSEEN_RETRY.y:
+		problems.append("the driving leg retry had no minimum spacing")
+	cs._van_attempts += 1
+	cs._retry(true)
+	if cs._van_stage != CrashScenes.VanStage.ENDED or cs._van_wait < INF:
+		problems.append("the driving leg did not stop retrying at its attempt limit")
 
 	cs.guide = null
 	guide.free()
@@ -1102,6 +1331,7 @@ func _check_van_countdown(cs: CrashScenes, pos: Array, digest: PackedStringArray
 
 func _van_start(cs: CrashScenes, guide: TargetRoute, hud: Fakes.Hud, goal: Vector2, start: Vector2, owner: String, pos: Array, source := "") -> void:
 	cs.clear()
+	cs._recency = RoadRules.Recency.new()
 	cs.setup(11)
 	hud.markers.set_target(Vector2.INF, Color.WHITE)
 	guide.tick(CrashScenes.TICK)

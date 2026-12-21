@@ -957,6 +957,12 @@ class Driver:
 	var dress := 0
 	var hazard := false
 	## Rendering requests only. The indicator starts lit each time its direction changes.
+	## Town manners remember an occurrence across temporary relocations.
+	var scene_glance := 0
+	var scene_glance_until := 0.0
+	var scene_home := -1
+	var scene_bypass := 0
+	var scene_departure_at := -INF
 	var indicator := Indicator.OFF:
 		set(value):
 			if value != indicator:
@@ -1075,6 +1081,7 @@ var _active: Array[Driver] = []
 var _free: Array[Driver] = []
 var _lane_cars: Array = []
 var _lane_moves := Manners.LaneMoves.new()
+var scene_hint := Manners.SceneHint.new()
 var _mm: Array[MultiMesh] = []
 ## Headlight pools for each kind, drawn from the same instance buffer (night only).
 var _beam_mm: Array[MultiMesh] = []
@@ -1145,6 +1152,8 @@ var census_reservation: Callable
 var census_move_start: Callable
 var census_move_step: Callable
 var census_move_completed: Callable
+var census_scene_release: Callable
+var census_scene_glance: Callable
 var census_overtake: Callable
 var census_overtake_look: Callable
 var census_overtake_admission: Callable
@@ -2501,11 +2510,27 @@ func lateral_occupancy_clear(d: Driver, lane: int, to: float, horizon: float, in
 			and _lane_moves.non_lane_clear(self, d, to, 0.0, horizon, horizon, include_player)
 
 
+## Scene vehicles are already registered in their travel lane. Traffic checks the
+## forward release, including claims and the live player, before restoring the cursor.
+func scene_vehicle_clear(d: Driver) -> bool:
+	return d.active and d.parked and d.reg >= 0 and _lane_moves.parked_release_clear(self, d)
+
+
+func unpark_scene_vehicle(d: Driver) -> void:
+	unpark(d, d.edge, d.lane, d.s, true)
+	d.indicator = Indicator.OFF
+	d.persistent = false
+	Manners.assign(d, _manner_rng)
+
+
 ## Loop 3g-1: a parked police car pulls out onto lane (e, lane) at s, the traffic's way.
-func unpark(d: Driver, e: int, lane: int, s: float) -> void:
+func unpark(d: Driver, e: int, lane: int, s: float, keep_offset := false) -> void:
+	var offset := _lat_at(e, s, Vector2(d.pos.x, d.pos.z)) if keep_offset else 0.0
 	d.parked = false
 	_enter_edge(d, e, lane, s)
 	d.v = 0.0
+	if keep_offset:
+		d.off = offset
 	_place(d)
 
 
@@ -3800,6 +3825,8 @@ func _drive(d: Driver, dt: float) -> void:
 			# Steering round a car that stands with its side in the way: within its road.
 			var room := (graph.e_lw[e] - d.size.x) * 0.5 + SWERVE_OVER
 			side_to = clampf(side_to + d.swerve, minf(side_to, graph.lane_offset(e, 0) - room), maxf(side_to, graph.lane_offset(e, graph.e_lanes[e] - 1) + room))
+	if d.squeeze > 0.0 and Manners.scene_queue(scene_hint, d):
+		d.squeeze = 0.0
 	if d.squeeze <= 0.0:
 		if by_place:
 			_race_gap(d, lat, lat + side_to - d.off)
@@ -4113,6 +4140,9 @@ func _drive(d: Driver, dt: float) -> void:
 		var star := least + maxf(0.0, d.v * head + d.v * (d.v - lead_v) / (2.0 * comfy))
 		var q := star / maxf(gap, 0.05)
 		a -= (amax if racer else ACCEL) * q * q
+	if manners and e == scene_hint.edge:
+		a = minf(a, Manners.scene_accel(self, d, physical_lead, physical_gap, gap, v0,
+				controlled or recovering, dt))
 	if dazed or recovering:
 		a = minf(a, -DAZE_DECEL)
 	if d.back == BACK_STOP:
@@ -4165,7 +4195,7 @@ func _drive(d: Driver, dt: float) -> void:
 		if not racer:
 			d.squeeze -= dt  # (a racer's own squeeze runs down in `_race_overtake`)
 		if not racer and d.still > KNOT_STILL and d.squeeze <= 0.0 and d.visible and d.halt_e < 0 and not d.parked and not d.persistent \
-				and not d.ghost and (d.in_conn or _red_ahead(d) == INF):
+				and not d.ghost and not Manners.scene_queue(scene_hint, d) and (d.in_conn or _red_ahead(d) == INF):
 			# A gridlock in view (a ring of full queues across short streets: nobody can move, and
 			# a car in view is never released): the one that has stood longest drives through the
 			# car in its way for KNOT_SQUEEZE s, as a racer slips out of a queue (`_overtake`).

@@ -525,8 +525,8 @@ func set_fixed(i: int, at: Vector3, yaw: float, shirt: Color, trousers: float) -
 	_buf[b + 15] = trousers
 
 
-## Loop 3g-2 (the clamp, police.md 5.6): a footway runs under `p` (within its half width + 1 m).
-func on_footway(p: Vector2) -> bool:
+## A mapped footway runs under `p`. The default margin serves the police clamp.
+func on_footway(p: Vector2, margin := 1.0) -> bool:
 	for dx in [-1, 0, 1]:
 		for dz in [-1, 0, 1]:
 			var list = _grid.get(_cell(p + Vector2(dx, dz) * CELL * 0.5))
@@ -538,7 +538,7 @@ func on_footway(p: Vector2) -> bool:
 					var a := _pts[k + j]
 					var b := _pts[k + j + 1]
 					var q := Geometry2D.get_closest_point_to_segment(p, a, b)
-					if q.distance_to(p) < _width[i] * 0.5 + 1.0:
+					if q.distance_to(p) < _width[i] * 0.5 + margin:
 						return true
 	return false
 

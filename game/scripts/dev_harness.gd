@@ -399,6 +399,8 @@ func _frame(dt: float) -> void:
 			m.traffic.census_move_start = _traffic_census.move_started
 			m.traffic.census_move_step = _traffic_census.move_step
 			m.traffic.census_move_completed = _traffic_census.move_completed
+			m.traffic.census_scene_release = _traffic_census.scene_release
+			m.traffic.census_scene_glance = _traffic_census.scene_glance
 			m.traffic.census_overtake = _traffic_census.overtake_event
 			m.traffic.census_overtake_look = _traffic_census.overtake_look
 			m.traffic.census_overtake_admission = _traffic_census.overtake_admission
@@ -802,6 +804,13 @@ func _street_count_people(buf: PackedFloat32Array, count: int, player: Vector3, 
 	return totals
 
 
+## The scripted census uses terrain, road levels and projection. The optional
+## headless mode keeps those inputs without constructing detailed sector meshes.
+func street_geometry_only() -> bool:
+	return m.flags.street_report and m.flags.street_geometry_only and not m.flags.street_route.is_empty() \
+			and DisplayServer.get_name() == "headless"
+
+
 func _street_effective_config() -> Dictionary:
 	var crash := m.crash_scenes
 	var road := m.road_life
@@ -860,6 +869,7 @@ func _street_effective_config() -> Dictionary:
 			"weather_mode": m.weather.mode, "seeds": seeds, "route": m.flags.street_route,
 			"route_m": _street_track.total() if _street_track != null else null,
 			"prebuilt": m.streamer != null and m.streamer.prebuilt, "display": DisplayServer.get_name(),
+			"sector_meshes": not street_geometry_only(),
 			"viewport_px": [screen.x, screen.y]}
 
 
@@ -882,6 +892,8 @@ func _street_finish() -> void:
 		out["effective_end"] = _street_effective_config()
 	out["effective_start"] = _street_config
 	out["max_consequential"] = _street_max_consequential
+	if _traffic_census != null:
+		out["crash_reactions"] = _traffic_census.scene_summary()
 	if not _street_road_usec.is_empty():
 		out["road_owners_usec"] = _street_timing(_street_road_usec)
 	out["completed"] = _street_started and (m.flags.street_route.is_empty() or _street.moving + 0.000001 >= m.flags.street_seconds)
@@ -890,6 +902,8 @@ func _street_finish() -> void:
 			"People ahead are on the same level in a forward half-disc of radius 30 m."]
 	if DisplayServer.get_name() == "headless":
 		out["limits"].append("Headless camera projection uses a virtual viewport. Pixels are not rendered.")
+	if street_geometry_only():
+		out["limits"].append("Detailed sector meshes and their colliders were omitted. The runtime road graph and ground levels are loaded.")
 	if m.flags.street_route != "":
 		out["limits"].append("Route rig sets pose and speed directly and bypasses player-car physics and collisions. C4 covers real-car driving.")
 		if m.flags.street_seconds <= 120:

@@ -57,6 +57,17 @@ var _route_rerolls_at_start := 0
 var _stale_at_start := 0
 var _seams_at_start := 0
 
+## One entry per occurrence and generation. Unfinished approaches remain in the
+## denominator, including any queue held until the incident clears.
+var _scene_runs := {}
+var _scene_glances := {}
+var _scene_min_pace := 1.0
+var _scene_overlaps := {}
+var _scene_incursions := {}
+var _scene_follower_brakes := {}
+var _scene_emergences := 0
+var _scene_releases := 0
+
 
 func _init(traffic: Traffic, walkers: Pedestrians = null, trams: Trams = null) -> void:
 	_traffic = traffic
@@ -69,6 +80,7 @@ func _init(traffic: Traffic, walkers: Pedestrians = null, trams: Trams = null) -
 
 
 func advance(dt: float) -> void:
+	_sample_scene()
 	_elapsed += dt
 	var vel := _traffic.player_vel
 	if vel.x * vel.x + vel.z * vel.z > (3.0 / 3.6) ** 2:
@@ -225,6 +237,14 @@ func overtake_sweep(d: Traffic.Driver, actor: Traffic.Driver, term: String, lane
 ## Count a hard brake with the inserter as the binding leader, once per crossing.
 ## Keep observing for a second after settle while the follower adjusts its gap.
 func overtake_brake(d: Traffic.Driver, inserter: Traffic.Driver) -> void:
+	var hint := _traffic.scene_hint
+	var now := _traffic.graph.clock
+	if not inserter.parked and _in_view(inserter.pos, inserter.size.y) \
+			and ((inserter.edge == hint.edge and (inserter.scene_bypass == hint.generation \
+				and inserter.lane != hint.lane and inserter.s < hint.span.y + 6.0 \
+				or inserter.scene_glance == hint.generation and inserter.scene_glance_until > now)) \
+				or now - inserter.scene_departure_at < 1.3):
+		_scene_follower_brakes[Vector3i(hint.generation, d.generation, inserter.generation)] = true
 	if inserter.move_reason > Manners.MoveReason.RETURN or inserter.move_to_lane != d.lane \
 			or inserter.move_edge != d.edge or not _in_view(inserter.pos, inserter.size.y):
 		return
@@ -276,6 +296,84 @@ func _town(d: Traffic.Driver) -> bool:
 
 func _in_view(at: Vector3, height: float) -> bool:
 	return absf(at.y - _traffic.player_pos.y) <= LaneGraph.ROAD_LEVEL_GAP and _traffic.on_screen(at, height)
+
+
+func scene_glance(d: Traffic.Driver, pace: float) -> void:
+	_scene_glances[Vector2i(d.scene_glance, d.generation)] = true
+	_scene_min_pace = minf(_scene_min_pace, pace)
+
+
+func scene_release(d: Traffic.Driver) -> void:
+	_scene_releases += 1
+	var p := _traffic.player_pos
+	var axis := Vector2(-sin(d.yaw), -cos(d.yaw))
+	var player_axis := Vector2(-sin(_traffic.player_yaw), -cos(_traffic.player_yaw))
+	var half := Vector2(Traffic.PLAYER_LONG, Traffic.PLAYER_WIDE) * 0.5
+	if absf(d.pos.y - p.y) <= Traffic.BODY_LEVEL_GAP and Manners.LaneMoves._overlap_time(
+			Vector2(p.x - d.pos.x, p.z - d.pos.z), Vector2.ZERO, axis, player_axis,
+			Vector2(d.length, d.size.x) * 0.5, half, 0.0, 0.0) < INF:
+		_scene_emergences += 1
+
+
+func scene_summary() -> Dictionary:
+	var passed := 0
+	for value: bool in _scene_runs.values():
+		passed += int(value)
+	return {"eligible_approaches": _scene_runs.size(), "negotiated": passed,
+			"glances": _scene_glances.size(), "min_voluntary_pace": _scene_min_pace if not _scene_glances.is_empty() else null,
+			"overlaps": _scene_overlaps.size(), "incursions": _scene_incursions.size(),
+			"follower_brakes_below_minus_4": _scene_follower_brakes.size(),
+			"releases": _scene_releases, "emerging_through_player": _scene_emergences}
+
+
+func _sample_scene() -> void:
+	var hint := _traffic.scene_hint
+	if hint.edge < 0:
+		return
+	var g := _traffic.graph
+	var actors: Array[Traffic.Driver] = _traffic.drivers()
+	var parked: Array[Traffic.Driver] = []
+	for d in _traffic._lane_cars[g.e_lane0[hint.edge] + hint.lane]:
+		if d.parked and d.s >= hint.span.x and d.s <= hint.span.y:
+			parked.append(d)
+	if parked.is_empty():
+		return
+	var lo := INF
+	var hi := -INF
+	for d in parked:
+		lo = minf(lo, d.s - d.length * 0.5)
+		hi = maxf(hi, d.s + d.length * 0.5)
+	var lane_off := g.lane_offset(hint.edge, hint.lane)
+	for d in actors:
+		if not d.visible or d.clip < 1.0 or d.parked or d.ghost or d.edge != hint.edge \
+				or d.s < lo - 45.0 or d.s > hi + 20.0:
+			continue
+		var key := Vector2i(hint.generation, d.generation)
+		# A measured driver has seen the parked leader directly and is in the
+		# shared lane-move policy's scope. General queue followers qualify when
+		# they reach the obstruction in turn.
+		if d.scene_bypass == hint.generation and d.lane == hint.lane \
+				and d.s < lo - d.length * 0.5 and d.s >= lo - 32.0 \
+				and _traffic._lane_moves._eligible(_traffic, d) \
+				and (d.next_edge < 0 or g.lane_allows(d.edge, hint.lane - 1, d.next_edge)):
+			if not _scene_runs.has(key):
+				_scene_runs[key] = false
+		if _scene_runs.has(key) and d.lane != hint.lane and d.s - d.length * 0.5 > hi:
+			_scene_runs[key] = true
+		if d.s + d.length * 0.5 > lo and d.s - d.length * 0.5 < hi \
+				and absf(d.off - lane_off) < (g.e_lw[d.edge] + d.size.x) * 0.5 - 0.15:
+			_scene_incursions[key] = true
+		var reacting := d.scene_bypass == hint.generation and (d.lane != hint.lane \
+				or d.move_state == Manners.Move.CROSS and d.move_reason == Manners.MoveReason.OBSTACLE) \
+				or (d.scene_glance == hint.generation and d.scene_glance_until > g.clock)
+		for o in (actors if reacting else parked):
+			if o == d or not o.visible or o.clip < 1.0 or o.ghost or absf(o.pos.y - d.pos.y) > Traffic.BODY_LEVEL_GAP:
+				continue
+			var rel := Vector2(o.pos.x - d.pos.x, o.pos.z - d.pos.z)
+			var reach := (d.length + o.length) * 0.5 + 1.0
+			if rel.length_squared() < reach * reach and Traffic._boxes_overlap(d, o, rel):
+				_scene_overlaps[Vector3i(hint.generation, mini(d.generation, o.generation),
+						maxi(d.generation, o.generation))] = true
 
 
 func _sample() -> void:

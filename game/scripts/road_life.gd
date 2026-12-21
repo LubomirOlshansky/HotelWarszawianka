@@ -312,7 +312,10 @@ func moment_status() -> Dictionary:
 
 
 func _peer_active() -> bool:
-	return other_moment.is_valid() and bool(other_moment.call().get("consequential_active", false))
+	if not other_moment.is_valid():
+		return false
+	var peer: Dictionary = other_moment.call()
+	return bool(peer.get("consequential_active", false)) or not peer.get("prepared_near", {}).is_empty()
 
 
 func _schedule(v: Array) -> void:
@@ -328,7 +331,8 @@ func _schedule(v: Array) -> void:
 		_defer(kind, 5.0 if kind == "emergency" else 20.0)
 		return
 	var peer: Dictionary = other_moment.call() if other_moment.is_valid() else {}
-	if bool(peer.get("consequential_active", false)):
+	if bool(peer.get("consequential_active", false)) \
+			or (_prepared_near.is_empty() and not peer.get("prepared_near", {}).is_empty()):
 		_defer(kind, RouteAhead.RETRY_SECONDS)
 		return
 	if _prepared_near.is_empty():

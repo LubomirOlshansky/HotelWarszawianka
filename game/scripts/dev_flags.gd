@@ -34,6 +34,7 @@ const STREET_SAMPLE_FLAGS := ["--game-clock", "--date=20261211", "--barriers=202
 		"--elka=0.025", "--soft", "--collide=mid"]
 
 var street_report := false
+var street_geometry_only := false
 var traffic_census := false
 var street_report_file := ""
 var street_route := ""
@@ -674,6 +675,8 @@ func parse_with(args: PackedStringArray) -> void:
 	for arg in expanded:
 		if arg == "--traffic-census":
 			traffic_census = true
+		elif arg == "--street-geometry-only":
+			street_geometry_only = true
 		elif arg == "--street-report" or arg.begins_with("--street-report="):
 			street_report = true
 			if arg.begins_with("--street-report="):

@@ -48,6 +48,21 @@ const HARD_BRAKE := -7.5
 const SKID_SPEED := 9.0
 const SKID_COOLDOWN := 8.0
 const BUMP_HAZARDS := 2.5
+const GLANCE_CHANCE := [0.35, 0.25, 0.10, 0.45]
+const GLANCE_SPEED := Vector2(0.85, 0.93)
+const GLANCE_DURATION := Vector2(1.5, 2.8)
+const GLANCE_RANGE := Vector2(12.0, 18.0)
+const GLANCE_DECEL := 1.5
+const SCENE_APPROACH := 55.0
+const SCENE_PASS_SPEED := 7.5
+const SCENE_GAP_ROOM := 8.0
+
+## CrashScenes owns the occurrence. Traffic reads only this directed lane span.
+class SceneHint:
+	var edge := -1
+	var lane := -1
+	var span := Vector2.ZERO
+	var generation := 0
 const OVT_ADVANTAGE := [3.2, 2.2, 1.5, 3.8]
 const OVT_OBSERVE := [2.4, 1.5, 0.9, 3.0]
 const OVT_INCENTIVE := [0.65, 0.40, 0.25, 0.90]
@@ -136,6 +151,12 @@ static func reset(d: Traffic.Driver, keep_profile: bool) -> void:
 		d.manner_base_accel = 1.0
 		d.politeness = 0.35
 		d.decision_phase = 0.0
+	if not keep_profile:
+		d.scene_glance = 0
+		d.scene_departure_at = -INF
+	d.scene_glance_until = 0.0
+	d.scene_home = -1
+	d.scene_bypass = 0
 	d.manner_stop_reason = Stop.FREE
 	d.horn_ready_at = 0.0
 	d.attempt_ready_at = 0.0
@@ -157,6 +178,90 @@ static func clear_obstruction(d: Traffic.Driver) -> void:
 	d.blocked = 0.0
 	d.obstruction_horn_state = Horn.UNCHECKED
 	d.reverse_used = false
+
+
+## A long wait behind an authored obstruction is still solid traffic.
+static func scene_queue(hint: SceneHint, d: Traffic.Driver) -> bool:
+	return d.kind <= Traffic.Kind.VAN and d.edge == hint.edge and d.lane == hint.lane \
+			and d.s >= hint.span.x - SCENE_APPROACH and d.s < hint.span.y
+
+
+## Existing parked-obstruction negotiation owns the pull-out. The scene hint
+## supplies advance warning, the far end for returning, and optional glances.
+static func scene_accel(traffic: Traffic, d: Traffic.Driver, lead: Traffic.Driver,
+		physical_gap: float, gap: float, pace: float, controlled: bool, dt: float) -> float:
+	var hint := traffic.scene_hint
+	if d.edge != hint.edge or d.in_conn or d.kind > Traffic.Kind.VAN or not d.route.is_empty() \
+			or not LaneMoves.uses_lane_reservation(traffic, d):
+		return INF
+	var before := hint.span.x - d.s
+	var after := d.s - hint.span.y - d.length * 0.5
+	if before > SCENE_APPROACH or after > 28.0 or not in_brake_view(traffic, d):
+		return INF
+	var blocked_lane := d.lane == hint.lane
+	if blocked_lane and after < 0.0 and lead != null and physical_gap <= SCENE_APPROACH \
+			and scene_leader(hint, lead):
+		# Brake into the existing signal hold, allowing for the space needed to turn out.
+		# Ordinary collision braking remains binding if a closer hazard appears.
+		d.scene_bypass = hint.generation
+		d.scene_home = d.lane
+		if not controlled and gap == physical_gap and physical_gap > 30.0 and physical_gap <= 36.0:
+			_try_bypass(traffic, d, physical_gap, SCENE_GAP_ROOM)
+		if d.move_state >= Move.COMMIT:
+			return INF
+		var room := maxf(0.0, physical_gap - LaneMoves.APPROACH_GAP)
+		var approach := sqrt(2.0 * 2.0 * room)
+		if d.move_state != Move.SIGNAL_AND_CHECK:
+			approach = maxf(2.0, approach)
+		return maxf(-2.0, (approach - d.v) / dt)
+	if d.scene_bypass == hint.generation and d.scene_home != d.lane:
+		if after >= 6.0 and after < 22.0 and not controlled and d.yield_t <= 0.0 \
+				and d.move_state == Move.FOLLOW and d.lane + signi(d.scene_home - d.lane) == d.scene_home:
+			traffic._lane_moves.request(traffic, d, MoveReason.SCENE_RETURN, d.scene_home, 0.0)
+		return maxf(-GLANCE_DECEL, (SCENE_PASS_SPEED - d.v) / dt) if after < 0.0 else INF
+	if blocked_lane or absi(d.lane - hint.lane) != 1:
+		return INF
+	return _scene_glance(traffic, d, hint, before, gap, pace, controlled, dt)
+
+
+static func scene_leader(hint: SceneHint, lead: Traffic.Driver) -> bool:
+	return lead != null and lead.parked and lead.edge == hint.edge and lead.lane == hint.lane \
+			and lead.s >= hint.span.x and lead.s <= hint.span.y
+
+
+static func _scene_glance(traffic: Traffic, d: Traffic.Driver, hint: SceneHint, before: float,
+		gap: float, pace: float, controlled: bool, dt: float) -> float:
+	var now := traffic.graph.clock
+	var glancing := d.scene_glance == hint.generation and d.scene_glance_until > now
+	if not glancing and (d.scene_glance == hint.generation or before < 0.0 \
+			or before > lerpf(GLANCE_RANGE.x, GLANCE_RANGE.y, d.decision_phase)):
+		return INF
+	if controlled or d.yield_t > 0.0 or d.held or d.stun > 0.0 \
+			or d.halting or d.daze > 0.0 or d.squeeze > 0.0 or d.move_state != Move.FOLLOW \
+			or gap < maxf(18.0, d.v * 2.6) or d.v < pace * GLANCE_SPEED.x:
+		d.scene_glance_until = 0.0
+		return INF
+	for siren: Traffic.Driver in traffic._sirens:
+		if siren.active and not siren.parked and (siren.edge == d.edge or siren.next_edge == d.edge) \
+				and siren.pos.distance_squared_to(d.pos) < Traffic.YIELD_REACH * Traffic.YIELD_REACH:
+			d.scene_glance_until = 0.0
+			return INF
+	var factor := lerpf(GLANCE_SPEED.x, GLANCE_SPEED.y, d.decision_phase)
+	for rear: Traffic.Driver in traffic._lane_cars[d.reg]:
+		var back := d.s - rear.ls
+		if back > 0.0 and back < maxf(14.0, rear.v * 2.4) and rear.v > pace * factor - 0.5:
+			d.scene_glance_until = 0.0
+			return INF
+	if not glancing:
+		d.scene_glance = hint.generation
+		var roll := posmod(d.generation * 7853 + hint.generation * 5147, 10007) / 10007.0
+		if roll >= GLANCE_CHANCE[d.temperament]:
+			return INF
+		d.scene_glance_until = now + lerpf(GLANCE_DURATION.x, GLANCE_DURATION.y, d.decision_phase)
+	var a := maxf(-GLANCE_DECEL, (pace * factor - d.v) / dt)
+	if a < 0.0 and traffic.census_scene_glance.is_valid():
+		traffic.census_scene_glance.call(d, (d.v + a * dt) / pace)
+	return a
 
 
 ## The gap inputs are from the same look that feeds IDM.
@@ -182,7 +287,8 @@ static func observe(traffic: Traffic, d: Traffic.Driver, lead: Traffic.Driver, g
 		if lead.parked and gap < 30.0:
 			reason = Obstruction.PARKED
 			if d.v >= STOPPED_V:
-				_try_bypass(traffic, d, leader_gap, 12.0)
+				var room := SCENE_GAP_ROOM if scene_leader(traffic.scene_hint, lead) else 12.0
+				_try_bypass(traffic, d, leader_gap, room)
 		elif gap < Traffic.PARKED_LOOK and _free_stall(lead):
 			reason = Obstruction.STALL
 		generation = lead.generation
@@ -206,7 +312,7 @@ static func observe(traffic: Traffic, d: Traffic.Driver, lead: Traffic.Driver, g
 		_obstruction_horn(traffic, d, lead if reason != Obstruction.PLAYER else null)
 	var wait: float = PASS_WAIT[profile]
 	if d.blocked >= wait:
-		var room := 12.0
+		var room := SCENE_GAP_ROOM if scene_leader(traffic.scene_hint, lead) else 12.0
 		if reason == Obstruction.PLAYER:
 			room = 14.0 if d.blocked < 6.0 else 9.0
 		_try_bypass(traffic, d, gap, room)
@@ -634,7 +740,7 @@ static func bump(traffic: Traffic, d: Traffic.Driver, speed: float) -> void:
 ## and its swept body, and a recovery keeps the body visible until it is back in lane.
 enum Move { FOLLOW, PREPARE, SIGNAL_AND_CHECK, COMMIT, CROSS, SETTLE, RECOVER, DISPLACED }
 ## Higher values win. A committed owner is checked before any of these intentions.
-enum MoveReason { OVERTAKE, RETURN, BLOCKED, OBSTACLE, MERGE, BUS_STOP, SIREN }
+enum MoveReason { OVERTAKE, RETURN, SCENE_RETURN, BLOCKED, OBSTACLE, MERGE, BUS_STOP, SIREN }
 enum OvertakeEvent { OPPORTUNITY, ACCEPTED, PASSED, RETURN_OPPORTUNITY, RETURNED }
 enum OvertakeStage {
 	ELIGIBLE, MOVING_SLOWER_LEADER, OBSERVED, SPEED_ADVANTAGE, PERMITTED_LANE,
@@ -1592,6 +1698,27 @@ class LaneMoves:
 				reasons.append(kind)
 		return reasons
 
+	## The signal has run while stationary. Require an open rail and a short
+	## forward corridor before that same body can begin moving.
+	func parked_release_clear(traffic: Traffic, d: Traffic.Driver) -> bool:
+		var g := traffic.graph
+		var front := d.s + 4.0
+		var span := Vector2(d.s - _nose(d), front + _nose(d))
+		if span.y >= minf(g.e_shut[d.edge], g.e_s1[d.edge]) or not claims_clear(d.edge, d.lane, d.lane, span, d) \
+				or _target_room(traffic, d, d.lane, 1.3, front) <= Traffic.MIN_GAP:
+			return false
+		var off := g.lane_offset(d.edge, d.lane)
+		var axis := Vector2(-sin(traffic.player_yaw), -cos(traffic.player_yaw))
+		var half := Vector2(Traffic.PLAYER_LONG, Traffic.PLAYER_WIDE) * 0.5
+		var at := traffic.player_pos
+		var reach := 13.0 + traffic.player_vel.length() * 1.3
+		var parked_off := traffic._lat_at(d.edge, d.s, Vector2(d.pos.x, d.pos.z))
+		if at.distance_squared_to(d.pos) < reach * reach \
+				and _sweep_ribbon(g, d, d.edge, Vector2(d.s, front), Vector2(parked_off, off),
+					at, at + traffic.player_vel * 1.3, axis, half):
+			return false
+		return not has_near_occupants() or non_lane_clear(traffic, d, off, 0.0, 1.3, 1.3, false)
+
 	## A moving pass may signal on a conditional lead gap. Refresh checks the actual
 	## gap again at commitment, with emergency braking from the start of the sweep.
 	func _target_room(traffic: Traffic, d: Traffic.Driver, lane: int, horizon: float, front: float, audit := false,
@@ -1823,6 +1950,9 @@ class LaneMoves:
 					elif d.move_reason == MoveReason.RETURN:
 						_overtake_event(traffic, d, OvertakeEvent.RETURNED)
 						clear_overtake(d)
+					elif d.move_reason == MoveReason.OBSTACLE and d.edge == traffic.scene_hint.edge \
+							and d.scene_bypass == traffic.scene_hint.generation:
+						cooldown = OVT_SETTLED_SECONDS
 					if traffic.census_move_completed.is_valid():
 						traffic.census_move_completed.call(d)
 					d.move_retry = traffic.graph.clock + cooldown
