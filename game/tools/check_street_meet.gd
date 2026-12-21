@@ -1494,7 +1494,21 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	ahead1.pos = goal
 	m._step_t = 0.0
 	var peak_before_finish := m.race_most_usec
+	# OP21-A1 (Opus 5.6 review): a racer the camera sees at the finish keeps its place; it is not
+	# parked straight into the stadium ring 190 m away (`_ring_late` takes it there out of view).
+	var seen_was: bool = _traffic.seen
+	_traffic.seen = true
+	var before_finish: Array[Vector3] = []
+	for r: Dictionary in m._racers:
+		before_finish.append(m._racer_pos(r))
 	_frames(DT)
+	var jumped := 0
+	for i in mini(before_finish.size(), m._racers.size()):
+		if m._racer_pos(m._racers[i]).distance_to(before_finish[i]) > 3.0:
+			jumped += 1
+	_ok(m.place > 0 and jumped == 0 and m._ring_late.size() > 0 and not m._drifting,
+			"OP21-A1: no racer in view jumps at the finish (%d jumped, %d on their way to the ring)" % [jumped, m._ring_late.size()])
+	_traffic.seen = seen_was
 	var race_finish := m._run_t
 	var stadium_gap: Vector3 = m.meets[1]["gap"]
 	_ok(_in(Meet.Stage.TO_MEET) and m.target_position() == stadium_gap, "S3-37: the first grounded finish frame settles and targets the plaza gap")
@@ -2344,6 +2358,11 @@ func _check_touch_shifts() -> void:
 		_touch(view, 1, nitro, true)
 		_ok(m._gear == 0 and touch_hud.nitro_held, "NM05: the nitro button keeps its own touch")
 		_touch(view, 1, nitro, false)
+		# OP21-A2: the default sliding strip is the steering thumb's; putting it down never shifts.
+		var strip := touch_hud._strip_hint_centre()
+		_touch(view, 2, strip, true)
+		_ok(m._gear == 0 and touch_hud.stick_active(), "OP21-A2: the steering strip keeps its own touch in a live drag")
+		_touch(view, 2, strip, false)
 		_ok(m._gear == 0 and m._tacho.k < Meet.SHIFT_SHOW
 				and hint.visible and words[0] != words[1]
 				and hint.text == Meet.Lang.pick(words[0], words[1]) and touch_hud.gas,

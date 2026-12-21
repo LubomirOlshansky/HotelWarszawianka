@@ -446,6 +446,8 @@ var _drifting := false
 var _tandem := false
 ## We still own the parked stadium cast, possibly after the drag pin.
 var _stadium_cast := false
+## OP21-A1: racers in view at the race finish, still on their way to a ring slot: {r, slot, yaw}.
+var _ring_late: Array[Dictionary] = []
 ## The lit patrol at search exit B belongs to the scene, never to the chasers.
 var _stadium_patrol: Variant
 ## The raid's cordon: {d: police Driver, from, to: Vector3, yaw, t, dur, e, s}; leaving once the
@@ -1473,6 +1475,9 @@ func _tick(dt: float) -> void:
 		_mandat_poll()
 	if _search_t >= 0.0:
 		_search_check()
+	if not _ring_late.is_empty():
+		var c2: Vector3 = meets[1]["at"]
+		_ring_late_step(Vector2(_at.x - c2.x, _at.z - c2.z).length() < MEET_R)
 	if _stadium_cast and not _tandem:
 		_stadium_leave()
 	if stage == Stage.DRAG:
@@ -1946,6 +1951,8 @@ func _start_meet(i: int) -> void:
 	clear_target()
 	stage = Stage.MEET if i == 0 else Stage.MEET2
 	_stage_t = 0.0
+	if i == 1:
+		_ring_late_step(true)  # OP21-A1: the whole cast is in the ring when the meet starts
 	_log("at meet %s" % meets[i]["id"])
 
 
@@ -2642,14 +2649,19 @@ func _race_done(p: int) -> void:
 	var w := _w("pot_place")
 	hud.toast(str(w[0]) % [title, last_pay[1], pot], str(w[1]) % [title_en, last_pay[1], pot])
 	_log("race done: place %d of %d, +%d zł +%d" % [p, _racers.size() + 1, last_pay[0], last_pay[1]])
-	_show_second_meet()
+	_show_second_meet(true)
 	_approach_meet()
 
 
-## Set up the stadium ring after the race or when restoring a paid race.
-func _show_second_meet() -> void:
+## Set up the stadium ring after the race or when restoring a paid race. After a raced finish
+## (`after_race`) a racer still on screen is not parked into the ring at once (Opus 5.6 review
+## OP21-A1: the pack beside the player vanished at the line, 190 m from the ring): it keeps its
+## own road and goes to its slot from `_ring_late` once out of view; Darek and Lena's drift waits
+## for theirs.
+func _show_second_meet(after_race := false) -> void:
 	_show_meet(1)
 	_stadium_cast = true
+	_ring_late.clear()
 	var slots: Array = meets[1]["slots"]
 	var c: Vector3 = meets[1]["at"]
 	var door: Dictionary = meets[1]["door"]
@@ -2658,6 +2670,10 @@ func _show_second_meet() -> void:
 		var d = r["d"]
 		var slot: Vector3 = slots[i % slots.size()]
 		var yaw := atan2(slot.x - c.x, slot.z - c.z)
+		if after_race and d != null and d.active and not d.parked and traffic.on_screen(d.pos, 2.0):
+			r["glide"] = {}
+			_ring_late.append({"r": r, "slot": slot, "yaw": yaw})
+			continue
 		if r["node"] == _porsze or r["node"] == _bawarka:
 			# The tandem in the middle (_scene_frame drives both).
 			r["glide"] = {}
@@ -2673,10 +2689,50 @@ func _show_second_meet() -> void:
 		traffic.park(d, int(door["e"]), float(door["s"]), slot, yaw, -1)
 		if r["node"] != null:
 			_put_node(r["node"], slot, yaw)
+	_drifting = not _tandem_late()
 	_glow_frame()
 	_skajlajner.visible = true
 	var last: Vector3 = slots[slots.size() - 1]
 	_put_node(_skajlajner, c + (last - c) * 0.6, atan2(-(c.x - last.x), -(c.z - last.z)))
+
+
+## OP21-A1: true while Darek's or Lena's racer still drives in view (their drift waits).
+func _tandem_late() -> bool:
+	for late: Dictionary in _ring_late:
+		var node = (late["r"] as Dictionary)["node"]
+		if node == _porsze or node == _bawarka:
+			return true
+	return false
+
+
+## OP21-A1, on the quarter-second tick: a racer that was in view at the finish goes to its ring
+## slot once out of view (`now`: at once, the player is at the ring), as `_show_second_meet` would.
+func _ring_late_step(now := false) -> void:
+	if _ring_late.is_empty():
+		return
+	var door: Dictionary = meets[1]["door"]
+	var kept: Array[Dictionary] = []
+	for late: Dictionary in _ring_late:
+		var r: Dictionary = late["r"]
+		var d = r["d"]
+		if d != null and d.active and not now and traffic.on_screen(d.pos, 2.0):
+			kept.append(late)
+			continue
+		var slot: Vector3 = late["slot"]
+		var yaw: float = late["yaw"]
+		if r["node"] == _porsze or r["node"] == _bawarka:
+			if d != null:
+				traffic.remove(d)
+				r["d"] = null
+			continue
+		if d != null and d.active:
+			traffic.park(d, int(door["e"]), float(door["s"]), slot, yaw, -1)
+		if r["node"] != null:
+			_put_node(r["node"], slot, yaw)
+	_ring_late = kept
+	if not _drifting and not _tandem_late() and _stadium_cast:
+		_drifting = true
+	_glow_frame()
 
 
 ## The pin can go ahead while the cars stay. Retire the cast together once none remains in view.
@@ -2702,10 +2758,18 @@ func _retire_stadium_cast() -> void:
 	if not _stadium_cast:
 		return
 	_stadium_cast = false
+	_ring_late.clear()
 	for r in _racers:
 		var d = r["d"]
 		if d != null and d.active and is_instance_valid(traffic):
-			traffic.drop_parked(d)
+			if d.parked:
+				traffic.drop_parked(d)
+			elif r["node"] != null:
+				traffic.remove(d)
+			else:
+				# OP21-A1: a racer still on its way to the ring goes back to plain traffic.
+				d.persistent = false
+				traffic.stop_racing(d)
 	_racers.clear()
 	for n: Node3D in [_bawarka, _porsze, _scene]:
 		if is_instance_valid(n):

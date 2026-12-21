@@ -4166,7 +4166,12 @@ func _over_touch_ui(at: Vector2) -> bool:
 func allows_drag_shift_touch(at: Vector2) -> bool:
 	if not visible or away or touch_off or _pedals_hidden or modal_open() or phone_open() or full_map_open():
 		return false
+	if get_tree() != null and get_tree().paused:
+		return false  # OP21-A7: the HUD runs through a pause; a shift never does
 	if _over_touch_ui(at) or skip_tips_rect().has_point(at) or _on_nitro(at) or _on_arrow(at) != 0:
+		return false
+	# OP21-A2 (Opus 5.6 review): the default sliding strip is the steering thumb's, as the arrows are.
+	if scheme == CLASSIC and not _arrows_on() and _on_strip_hint(at):
 		return false
 	if at.distance_to(_brake_centre()) < _brake_reach():
 		return false
