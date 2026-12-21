@@ -261,7 +261,13 @@ func load_save() -> void:
 	for key in (cfg.get_section_keys("jobs") if cfg.has_section("jobs") else PackedStringArray()):
 		jobs[key] = _num(cfg.get_value("jobs", key, 0), 0)
 	for key in (cfg.get_section_keys("best") if cfg.has_section("best") else PackedStringArray()):
-		best[key] = _num(cfg.get_value("best", key, 0.0), 0.0)
+		var value: Variant = cfg.get_value("best", key, 0.0)
+		if key.begins_with("chair_gp_floor38_f2_") or key.begins_with("chair_gp_lap_floor38_f2_"):
+			var limit := 3600.0 if key.begins_with("chair_gp_lap_") else 10800.0
+			if (value is int or value is float) and value >= 1.0 and value <= limit:
+				best[key] = snappedf(float(value), 0.001)
+		else:
+			best[key] = _num(value, 0.0)
 	for key in (cfg.get_section_keys("eggs") if cfg.has_section("eggs") else PackedStringArray()):
 		var v: Variant = cfg.get_value("eggs", key, false)
 		if v is int and int(v) > 0:
