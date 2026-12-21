@@ -967,15 +967,25 @@ static func night_share_at(hour: float, weekday: int, sunset: float) -> Vector4:
 
 
 ## The last inputs of the glass sky: _apply runs every frame, the gradient changes only when
-## the look's sky does, so the two globals are set only then.
-var _glass_sky_key: Array = []
+## the look's sky does, so the two globals are set only then (compared field by field, no
+## allocation on an unchanged frame).
+var _glass_sky_colour := Vector3(-1.0, -1.0, -1.0)
+var _glass_sky_amount := -1.0
+var _glass_sky_top := Color(-1.0, -1.0, -1.0)
+var _glass_sky_bottom := Color(-1.0, -1.0, -1.0)
 
 
 func _apply_glass_sky(look: Dictionary) -> void:
-	var key: Array = [look["sky_colour"], look["sky_amount"], look["sky_top"], look["sky_bottom"]]
-	if key == _glass_sky_key:
+	var colour: Vector3 = look["sky_colour"]
+	var amount: float = look["sky_amount"]
+	var top: Color = look["sky_top"]
+	var bottom: Color = look["sky_bottom"]
+	if colour == _glass_sky_colour and amount == _glass_sky_amount and top == _glass_sky_top and bottom == _glass_sky_bottom:
 		return
-	_glass_sky_key = key
+	_glass_sky_colour = colour
+	_glass_sky_amount = amount
+	_glass_sky_top = top
+	_glass_sky_bottom = bottom
 	var glass_sky := glass_sky_gradient(look)
 	RenderingServer.global_shader_parameter_set("glass_sky_top", glass_sky[0])
 	RenderingServer.global_shader_parameter_set("glass_sky_bottom", glass_sky[1])
