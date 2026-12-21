@@ -8241,6 +8241,7 @@
     ["Dokończymy? Ostatnio urwało się w pół słowa.", "Shall we finish it? Last time it cut off mid-sentence.", {"only": "resume_call"}],
     ["Dalej %d/%d: %s · %s, %s", "Next %d/%d: %s · %s, %s", {"only": "handoff_line"}],
     ["Dalej %d/%d: %s. %s zaraz do ciebie zadzwoni.", "Next %d/%d: %s. %s will call you shortly.", {"only": "handoff_unavailable"}],
+    ["Dalej %d/%d: %s. Wyląduj, a %s zadzwoni.", "Next %d/%d: %s. Land and %s will call.", {"only": "handoff_land"}],
     ["%s teraz nie ruszy. Spróbuj później w ZADANIACH.", "%s can’t start now. Try again later in QUESTS.", {"only": "handoff_blocked"}],
     ["GRAJ %d/%d", "PLAY %d/%d", {"only": "handoff_play"}],
     ["PÓŹNIEJ", "LATER", {"only": "handoff_later"}],
