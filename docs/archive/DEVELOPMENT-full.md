@@ -5548,6 +5548,11 @@ this project, so the layer comes from Geofabrik's mazowieckie extract cut by
 `tools/osm_commerce_cut.py` and baked with `--commerce --in-place` (no other key read or changed).
 New count, on purpose: pois 7527 (5053).
 
+**Chain stores (20 Dec 2026, chain-shops plan PR 1)**: the commerce layer keeps a chain's shop
+mapped underground (level -1: its entrance and sign are on the street) and one behind its car park
+(door up to 160 m away), and every chained convenience shop carries its OSM id, which keys the store
+table `game/data/chain_stores.json` (`tools/chain_stores.py`). New count, on purpose: pois 7552 (7527; +27 chain shops, 2 shops without a street within reach on today's map).
+
 **North-east area, first version (4 Dec 2026, docs/design/ne-corner.md)**: the whole rectangle up to
 Arkadia's line (x -1706 to 2182, z -2775 to -2046) is baked with `AW_SCRATCH_RECT=1`, grafted with
 `tools/graft_corner.py`, and then put on main's map: main's later passes (object_types, varso_lot,
