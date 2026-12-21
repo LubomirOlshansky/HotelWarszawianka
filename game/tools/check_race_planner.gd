@@ -90,11 +90,15 @@ var _bench: RaceBench
 var _graph: LaneGraph
 var _problems := 0
 var _notes := PackedStringArray()
+## The first failures, repeated on the summary line so a CI table shows what failed.
+var _wrong := PackedStringArray()
 
 
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		_problems += 1
+		if _wrong.size() < 3:
+			_wrong.append(what)
 		print("  WRONG: %s" % what)
 
 
@@ -130,7 +134,7 @@ func _run() -> void:
 		print("check_race_planner: OK (%s)" % " · ".join(_notes))
 		quit(0)
 	else:
-		print("check_race_planner: %d problem(s)" % _problems)
+		print("check_race_planner: %d problem(s): %s" % [_problems, " | ".join(_wrong)])
 		quit(1)
 
 
