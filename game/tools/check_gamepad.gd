@@ -3,7 +3,7 @@ extends SceneTree
 ## synthetic joypad events (no controller and no map needed; CI too).
 ##   P1 install() adds the stick, gas and brake actions once (a second call adds nothing);
 ##   P2 the left stick: a push reads in screen space (y down), a rest inside the dead zone is zero;
-##   P3 RT is gas, LT or B is brake, the helicopter's climb is RT - LT;
+##   P3 RT is gas, LT or B is brake, the helicopter's climb is RT - LT (B never sinks it);
 ##   P4 the pad drives through drive_controls.gd: POINT points up the screen with full gas,
 ##      CLASSIC steers right and RT gives gas, LT brakes;
 ##   P5 every button in gamepad.gd BUTTONS has a job in main.gd `_pad_command`, a release or an
@@ -127,6 +127,8 @@ func _initialize() -> void:
 	_button(JOY_BUTTON_B, true)
 	if not Gamepad.brake():
 		fails.append("P3 B is not brake")
+	if Gamepad.climb() != 0.0:
+		fails.append("P3 B moves the helicopter's height (climb %.2f; only LT sinks)" % Gamepad.climb())
 	_button(JOY_BUTTON_B, false)
 	if Gamepad.brake():
 		fails.append("P3 brake held after B was let go")

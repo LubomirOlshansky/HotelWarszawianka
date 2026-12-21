@@ -142,7 +142,10 @@ const RED_SHEET := "#93493b"
 const TILE_RED := "#a85a40"
 const MDM_REACH := 430.0   ## m from Plac Konstytucji: Marszałkowska's socialist-realist blocks
 const ROOFS := ["#8d8882", "#7d726a", "#9b9187", "#72777c", "#857a70"]
-const GLASS := ["#8fb4cb", "#9fbfd2", "#7ea4bd", "#a9c3cf"]
+## Darker fallback walls for generic towers. The old palette still tints explicit colours
+## and supplies the wall-derived roof when no roof colour was mapped.
+const TALL_WALLS := ["#3b536b", "#455e74", "#374f67", "#506779"]
+const TALL_COLOUR_TINTS := ["#8fb4cb", "#9fbfd2", "#7ea4bd", "#a9c3cf"]
 const CANOPY_SUMMER := ["#4e8a3b", "#5d9a44", "#437c36", "#6aa64c", "#5a8f3e"]
 ## Trees thread (2026-11-15): the far sectors' tree blobs (sector_proxies.gd) in mid-November, the
 ## near crowns' mix (TREE_LOOK) seen from afar: bare twigs, yellow and russet leaves, a little green.
@@ -1263,7 +1266,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	if _cancelled():
 		return
 	if not roofs_only:
-		_aviation_lamps(marks)
+		_aviation_lamps(marks.aviation_for_halos())
 	if not _in_sector:
 		_pick = marks.pick_grid()
 	elif _merge:
@@ -12349,10 +12352,11 @@ func _build_buildings(st, keep: Array, marks) -> void:
 								Vector3(a.x, g1, a.y)], {"same": true, "h": h if h > 0.5 else float(SmallBuildings.LOOK.get(use, SmallBuildings.LOOK["unknown"])[2])})
 			continue
 		var glass := h > 55.0
-		var wall := _osm_colour(bld["c"], Color(GLASS[hsh % GLASS.size()] if glass else FACADES[hsh % FACADES.size()]))
+		var wall := _tall_wall_colour(bld["c"], hsh) if glass \
+				else _osm_colour(bld["c"], Color(FACADES[hsh % FACADES.size()]))
 		var roof := _osm_colour(bld["rc"], Color(ROOFS[hsh % ROOFS.size()]))
 		if glass and str(bld["rc"]) == "":
-			roof = wall.darkened(0.25)
+			roof = _osm_colour(bld["c"], Color(TALL_COLOUR_TINTS[hsh % TALL_COLOUR_TINTS.size()])).darkened(0.25)
 		# Alpha tells the building shader which window pattern to draw.
 		wall.a = 0.5 if glass else 1.0
 		_uv2 = Vector2(fposmod(hsh * 0.6180339887, 1.0), h)
@@ -13474,13 +13478,17 @@ func _tri_shaded(st, a: Vector3, b: Vector3, c: Vector3, n: Vector3,
 		st.add_vertex(v[0])
 
 
-func _osm_colour(value, fallback: Color) -> Color:
+## Keep the mapped tint when a tall wall has a colour, even though its fallback is darker.
+static func _tall_wall_colour(value: Variant, hsh: int) -> Color:
+	return _osm_colour(value, Color(TALL_COLOUR_TINTS[hsh % TALL_COLOUR_TINTS.size()]),
+			Color(TALL_WALLS[hsh % TALL_WALLS.size()]))
+
+
+static func _osm_colour(value: Variant, fallback: Color, unmapped := Color.TRANSPARENT) -> Color:
 	var s := str(value).strip_edges().to_lower().replace("grey", "gray")
-	if s == "":
-		return fallback
-	var c := Color.from_string(s, Color(0, 0, 0, 0))
+	var c := Color.from_string(s, Color.TRANSPARENT)
 	if c.a == 0.0:
-		return fallback
+		return unmapped if unmapped.a > 0.0 else fallback
 	# Pull mapped colours slightly towards the palette so the city reads as one piece.
 	return c.lerp(fallback, 0.3)
 
@@ -15912,15 +15920,14 @@ const AVIATION_ONE := 14.0
 var _av_heads: Array[Transform3D] = []
 
 
-## Night plan C1: the aviation lamps of this build. A site's own lamps (`marks.aviation`, from
-## landmarks/common.gd `_red_lamp`) get a halo each; every other tower (the parts of AVIATION_H
+## Night plan C1: the aviation lamps of this build. A site's eligible registered lamps
+## get a halo each; every other tower (the parts of AVIATION_H
 ## or more, clustered) gets lamps on its tallest part, at the height the built roof grid holds
 ## there (LoD2, the map's buildings or a site, whichever stands), never a second set on a site's
 ## tower. Built after the landmarks, so the roof grid is whole; tiles outside the sector drop
 ## their lamps in `_tree_multimesh`, as the street lamps' are.
-func _aviation_lamps(marks) -> void:
+func _aviation_lamps(site_pts: PackedVector3Array) -> void:
 	_av_heads.clear()
-	var site_pts: PackedVector3Array = marks.aviation
 	for p in site_pts:
 		_av_heads.append(_av_transform(p))
 	var parts: Array = []  # [poly, box, h]

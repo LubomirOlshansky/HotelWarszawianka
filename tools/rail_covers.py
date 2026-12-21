@@ -49,6 +49,9 @@ import os
 import sys
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, TOOLS)
+import signal_bindings  # noqa: E402
+
 KEY = "rail_covers"
 VERSION = 9
 
@@ -140,7 +143,12 @@ def _slab(out, c, pieces):
             gone.setdefault(key, set()).add(idx)
     for key, ids in gone.items():
         st, lst = oa.STRIDE[key], out.get(key, [])
-        out[key] = [v for i in range(0, len(lst) - st + 1, st) if i // st not in ids for v in lst[i:i + st]]
+        kept = [lst[i:i + st] for i in range(0, len(lst) - st + 1, st) if i // st not in ids]
+        flat = [v for row in kept for v in row]
+        if key == "signals":
+            signal_bindings.replace_signals(out, flat, kept)
+        else:
+            out[key] = flat
     return {"pieces": len(pieces), "widened": [list(w) for w in widen], "guards": n_guards,
             "railings": len(lines) - len(keep), "aprons": n_aprons,
             "under": sum(len(v) for v in gone.values())}
@@ -485,6 +493,7 @@ def main(argv):
         return 0
     msg = apply(out, map_dir, "--force" in argv)
     print("rail_covers: " + msg)
+    signal_bindings.apply(out)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     return 0

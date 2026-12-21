@@ -1144,10 +1144,13 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		# Android's back button (project.godot `quit_on_go_back` off: before, it closed the game at
 		# once, without the save's flush). In play: the pause screen (screens v3); on it: resume.
-		if _started and title == null and hud.pause_open():
-			hud.pause_menu.resumed.emit()
-		elif _started and title == null and not get_tree().paused:
-			_open_settings(true)
+		if _started and title == null and hud != null:
+			if hud.phone_open():
+				hud.phone_hub.back()
+			elif hud.pause_open():
+				hud.pause_menu.resumed.emit()
+			elif not get_tree().paused:
+				_open_settings(true)
 	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
 		governor.interrupted = true
 		Haptics.warm()  # iOS stops the haptic engine in the background: start it again now, not in a crash's frame.
@@ -4293,7 +4296,7 @@ func _egg_state() -> Dictionary:
 			"skids": heli.height_above if flying else 0.0, "roof": roof,
 			"away": title != null or _phone_bench or (fotka != null and fotka.is_open()),
 			"look": TimeOfDay.NAMES[tod.mode], "hour": float(c["hour"]), "weekday": int(c["weekday"]), "month": month,
-			"live": live, "sun": tod.sun_elevation, "rain": weather.state != 0, "station": station, "date": ymd,
+			"live": live, "sun": tod.sun_elevation, "rain": weather.raining(), "station": station, "date": ymd,
 			"roadworks": eggs.barrier_street if eggs != null else "", "crowds": _crowd_levels(), "paint": str(wallet.paint)}
 
 
@@ -4436,6 +4439,9 @@ func _build_police(data: Dictionary, world: Node3D) -> void:
 			"level_now": func() -> int: return traffic_level,
 			"project": func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink)}
 	add_child(police)
+	police.chase_started.connect(func() -> void:
+		if activities != null:
+			activities.chase_started())
 	police.setup(nodes, data, world)
 	await LoadYield.tick("police.setup")
 
