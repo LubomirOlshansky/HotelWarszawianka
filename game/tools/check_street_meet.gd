@@ -873,6 +873,31 @@ func _check_finish_map(data: Dictionary, digest: PackedStringArray) -> void:
 	map.free()
 
 
+## The town's traffic for a plan searched off the road.
+class StillTown extends RefCounted:
+	func race_density() -> float:
+		return 0.4
+
+
+## A pack's plans for the leg after the gate are searched on the way to it: no racer arrives without one.
+func _check_plans_ahead(g: LaneGraph, planner: Meet.RacePlanner, cuts: Meet.RaceCuts, goal: Vector3, start: int, home: int, gate: int) -> void:
+	var pack := Meet.PackRace.new()
+	pack.setup(g, StillTown.new(), planner, cuts)
+	pack.stadium_course(home, goal, gate)
+	for i in 8:
+		pack.add(null, "club%d" % i, Meet.Ladder.club(i), Meet.Ladder.CLUB_PACE).from_e = start
+	pack.prepare()
+	var ready := func() -> bool:
+		return pack.racers.all(func(r: Meet.RaceSession.Racer) -> bool:
+			return r.plans[1] != null and Array(g.node_in[gate]).all(func(e: int) -> bool: return r.plans[1].step(e, 0)))
+	var frames := 0
+	while frames < 1200 and not ready.call():
+		pack.plan_tick(false)
+		frames += 1
+	print("street_meet: 8 next-leg plans ready after %d frames" % frames)
+	_ok(ready.call(), "gate race: every racer has its plan for the leg after the gate before the pack gets there (20 s)")
+
+
 ## The race through a gate (the left-bank route, 21 Dec): the club's way from the theatre to the
 ## avenue by itself crosses Plac Piłsudskiego, past the Tomb, where the race never goes. With the
 ## gate on Plac Bankowy every leg stays off the square, the finish does not count before the gate,
@@ -905,6 +930,7 @@ func _check_gate_race(g: LaneGraph, cuts: Meet.RaceCuts, meets: Array[Dictionary
 			and session.player_gate(goal), "gate race: the gate opens inside its circle and stays open")
 	_ok(absf(before - session.left_at(at_gate)) < 30.0 and before > 1000.0,
 			"gate race: the metres left run on through the gate (%.0f before, %.0f after)" % [before, session.left_at(at_gate)])
+	_check_plans_ahead(g, session.planner, cuts, goal, start, home, gate)
 	var far := goal + Vector3(5000.0, 0.0, 5000.0)
 	var past := session.fell_back(far, session.left_at(far))
 	session.gate_passed = false
@@ -1295,7 +1321,7 @@ func _check_race_rules(goal: Vector3) -> void:
 	# The first leg: the arrow stands on the gate, and the finish itself counts for nobody yet.
 	var gate_at: Vector3 = m.meets[1]["finish"]["gate_at"]
 	var start_at: Vector3 = _car.global_position
-	_ok(session.legs.size() == 2 and m.target_position() == gate_at and _hud.status_title.begins_with("PLAC BANKOWY"),
+	_ok(session.legs.size() == 2 and m.target_position() == gate_at and _hud.status_title.begins_with("BANKOWY"),
 			"the race leads to the gate on Plac Bankowy first (status %s)" % _hud.status_title)
 	_park_at(goal)
 	_ok(m._race_frame(0.0) == 0 and m.target_position() == gate_at, "the finish does not count before the gate")

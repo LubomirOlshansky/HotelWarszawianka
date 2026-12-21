@@ -119,8 +119,9 @@ const MEETS := [
 ]
 ## The race's course: the junction every car drives through first, and the one it ends at. The gate
 ## keeps the pack off Plac Piłsudskiego, which the shortest way crosses past the Tomb.
-const GATE := {"name": ["Plac Bankowy", "Plac Bankowy"], "ll": [52.242313, 21.003389]}
-const FINISH := {"name": ["Aleje Jerozolimskie", "Aleje Jerozolimskie"], "ll": [52.228945, 21.007179]}
+## `short`: the status title's word, where the full name would be cut off by "· WYŚCIG".
+const GATE := {"name": ["Plac Bankowy", "Plac Bankowy"], "short": "BANKOWY", "ll": [52.242313, 21.003389]}
+const FINISH := {"name": ["Aleje Jerozolimskie", "Aleje Jerozolimskie"], "short": "ALEJE", "ll": [52.228945, 21.007179]}
 ## The gate's and the finish's junction stands within this of its point.
 const COURSE_SNAP := 12.0
 ## Where Darek waits in person (the questline's start pin, story_quests.gd): the kerb of Parkingowa
@@ -133,7 +134,7 @@ const START := {"street": "Parkingowa", "ll": [52.2287, 21.0137]}
 ## START_AT m from `a`, the finish QUARTER m on. Dead straight, two lanes between guard rails, no
 ## junction, so no lights and no cross traffic, 800 m from the second meet. It is a deck: heights come
 ## from the strip's own samples (`strip_at`), never from the ground under it.
-const STRIP := {"id": "chalubinskiego", "name": ["Wiadukt Chałubińskiego", "Chałubińskiego flyover"],
+const STRIP := {"id": "chalubinskiego", "name": ["Wiadukt Chałubińskiego", "Chałubińskiego flyover"], "short": "WIADUKT",
 		"a": [52.225402, 21.003569], "b": [52.230115, 21.000564]}
 ## The strip's road heights are sampled this far apart (m).
 const STRIP_STEP := 5.0
@@ -141,6 +142,9 @@ const STRIP_STEP := 5.0
 const STRIP_GATE_W := 7.6
 ## A car this far above or below the strip is on another road (the roundabout under the flyover).
 const STRIP_LEVEL := 2.5
+## The strip stays clear of traffic this far past the finish, m: a car over the line at full speed
+## coasts to a stop in about 110 m.
+const RUN_OUT := 160.0
 const START_AT := 80.0
 const QUARTER := 402.0
 ## Enable local staging as the player approaches the start line.
@@ -1832,7 +1836,7 @@ func _run_tick(_dt: float) -> void:
 			# Keep the stage's automatic status toast from taking the search objective's slot.
 			var hint := "" if _search_t >= 0.0 else "Wjedź powoli na linię pod bramą"
 			var hint_en := "" if _search_t >= 0.0 else "Drive slowly onto the line under the gate"
-			_status("%s · DRAG" % String(STRIP["name"][0]).to_upper(), hint, hint_en,
+			_status("%s · DRAG" % STRIP["short"], hint, hint_en,
 					_at, line_at, COLOUR)
 			if stage == Stage.WATCH and not _airborne and distance <= LINE_R and _kmh <= STAGE_KMH:
 				_stage()
@@ -3002,7 +3006,7 @@ func _race_status() -> void:
 	var n := _racers.size() + 1
 	var hint: Array = gap_words if gap_words.size() == 2 else ["Bądź pierwszy na miejscu", "Be first there"]
 	var leg: Dictionary = GATE if _race != null and not _race.gate_passed else FINISH
-	_status("%s · WYŚCIG" % String(leg["name"][0]).to_upper(), str(hint[0]), str(hint[1]),
+	_status("%s · WYŚCIG" % leg["short"], str(hint[0]), str(hint[1]),
 			_at, goal, PIN_COLOUR, Lang.place_badge(p, n), true)
 
 
@@ -3899,7 +3903,9 @@ func _restore_car() -> void:
 
 
 func _exit_tree() -> void:
-	_retire_stadium_cast()
+	# The whole game quitting takes the police and the traffic out first: nothing to give back then.
+	if is_instance_valid(police) and police.is_inside_tree():
+		_retire_stadium_cast()
 	_search_end()
 	_restore_car()
 
@@ -3915,7 +3921,7 @@ func _clear_strip(all := false) -> void:
 		var rel := Vector2(d.pos.x, d.pos.z) - (strip["start"] as Vector2)
 		var along := rel.dot(strip["dir"])
 		var side := rel.dot(strip["right"])
-		if along > (-40.0 if all else _player_s + CLEAR_AHEAD) and along < QUARTER + 80.0 and absf(side + float(strip["lane_gap"]) * 0.5) < 9.0 \
+		if along > (-40.0 if all else _player_s + CLEAR_AHEAD) and along < QUARTER + RUN_OUT and absf(side + float(strip["lane_gap"]) * 0.5) < 9.0 \
 				and absf(d.pos.y - strip_at(along).y) < STRIP_LEVEL:
 			traffic.remove(d)
 
