@@ -2086,6 +2086,12 @@ for s in $want; do
 		# Free camera (--cam=X,Y,Z): the flag's text and the view it gives.
 		# Site turntable (tools/turntable.sh): the cameras' maths for a site and the sheet's tiling; no renderer.
 		turntable) check turntable '^check_turntable:' --script res://tools/check_turntable.gd ;;
+		furniture)
+			if python3 -I $ROOT/tools/check_furniture.py > $logs/furniture_catalogue.log 2>&1; then
+				check furniture '^check_furniture:' --script res://tools/check_furniture.gd --quit-after 600 -- --nosave
+			else
+				row FAIL furniture 0 "$(head -1 $logs/furniture_catalogue.log)"
+			fi ;;
 		freecam) check freecam '^check_free_cam:' --script res://tools/check_free_cam.gd ;;
 		ghostgate) check ghostgate '^check_ghost_gate:' --script res://tools/check_ghost_gate.gd ;;
 		# The rising chase (camera rework 2026-12-05): the angle's curve, the sight rule, rates, Obraz's row, old saves, main.gd's wiring.
@@ -2114,8 +2120,8 @@ for s in $want; do
 		# Circle Back, the 3D floor (2026-12-17): the race replays the original's seven probes tick for tick
 		# from tools/fixtures/chair3d/probes.json and its stated outcomes (nitro, kick, panel); no map.
 		# The clock: the same stamped actions at 30/60/120 fps, uneven and dropped frames and a pause give one race.
-		chair3dclock) check chair3dclock '^chair3d clock:' --script res://tools/check_chair3d_clock.gd ;;
-		chair3dsim) check chair3dsim '^chair3d sim:' --script res://tools/check_chair3d_sim.gd ;;
+		chair3dclock) check chair3dclock '^chair3d clock:' --quit-after 30000 --script res://tools/check_chair3d_clock.gd -- --nosave ;;
+		chair3dsim) check chair3dsim '^chair3d sim:' --quit-after 30000 --script res://tools/check_chair3d_sim.gd -- --nosave ;;
 		# The gate (floor 38 only from High up, never preloaded), one visit from the lobby menu against the
 		# host's contracts (started once at GO, finished once before the card, closed once) and the rig on
 		# every employee and chair.
@@ -2123,7 +2129,25 @@ for s in $want; do
 		# The pack on lap two: three test pilots × Standard and Two challengers on the first four of the
 		# original's 16 paired seeds (tools/fixtures/chair3d/paired-cups.csv); the group means within a
 		# small margin. All 16 seeds by hand: check_chair3d_pack.gd -- --nosave (about 4 min).
-		chair3dpack) check chair3dpack '^chair3d pack:' --script res://tools/check_chair3d_pack.gd -- --nosave --seeds=4 ;;
+		chair3dpack)
+			guard_arg=
+			for arg in --rules=challenge --level=rookie --duel=2 --policy=unknown --suite=unknown --seeds=0 --case=absent; do
+				guard_log=$logs/chair3dpack-args.log
+				( cd $GAME && limited 15 $GODOT --headless --path . --quit-after 300 \
+					--script res://tools/check_chair3d_pack.gd -- --nosave "$arg" ) > $guard_log 2>&1
+				guard_code=$?
+				if (( guard_code != 1 )) || ! grep -q '^chair3d pack: FAIL ' $guard_log; then
+					guard_arg=$arg
+					break
+				fi
+			done
+			if [[ -n $guard_arg ]]; then
+				row FAIL chair3dpack 0 "argument guard failed for $guard_arg ($guard_log)"
+			else
+				check chair3dpack '^chair3d pack:' --quit-after 30000 --script res://tools/check_chair3d_pack.gd -- --nosave --seeds=4
+			fi ;;
+		# One four-seed v2 smoke for each level and pilot, plus paired Drift challengers.
+		chair3dpackv2) check chair3dpackv2 '^chair3d pack:' --quit-after 30000 --script res://tools/check_chair3d_pack.gd -- --nosave --rules=v2 --level=all ;;
 		drift) check drift '^check_drift:' --script res://tools/check_drift.gd ;;
 		drift-event) check drift-event '^check_drift_event:' --fixed-fps 60 --script res://tools/check_drift_event.gd ;;
 		# Za deckami, stage A: the DJ game's rules, tracks and tuning; four bots against the design's targets.

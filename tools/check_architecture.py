@@ -76,7 +76,7 @@ BOUNDARIES = [
 # The scripts whose code a sector's build runs on the streamer's worker, and the calls that wait for
 # the main thread there (comments and strings blanked; `preload` is compile time and passes).
 WORKER_SCRIPTS = {"landmarks.gd", "facade_kit.gd", "city_barriers.gd", "house_types.gd", "map_builder.gd", "front_kit.gd",
-                  "chain_catalogue.gd"}
+                  "chain_catalogue.gd", "furniture_models.gd"}
 WORKER_CALL = re.compile(r"(?<![\w.])load\s*\(|\bResourceLoader\.load\s*\(|\b(?:surface_get_arrays|get_image|get_faces)\s*\(")
 WORKER_LIST = "game/tools/worker_main_thread.json"
 # 5. Script chains (2026-12-06): how deep and how long one `extends` chain may be.
