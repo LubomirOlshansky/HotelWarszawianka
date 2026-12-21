@@ -113,6 +113,11 @@ func _process(dt: float) -> void:
 	t += dt
 	_hide_beacons()
 	var tl := t - LEAD_IN
+	var sw: Array = _take.get("sweep", [])
+	if not sw.is_empty():
+		var k: Dictionary = sw[clampi(int(tl * 30.0 / 6.0), 0, sw.size() - 1)]
+		_take["cam"] = k
+		_take["_d"] = float(k["d"])
 	if _quit and tl >= float(_take.get("len", 4.0)) + 0.2:
 		get_tree().quit()
 	_clear_lane(tl)
@@ -122,6 +127,8 @@ func _process(dt: float) -> void:
 
 
 func _dist(tl: float) -> float:
+	if _take.has("_d"):
+		return float(_take["_d"]) + 0.01 * tl
 	var d := float(_take.get("start", 0.0)) + float(_take.get("speed", 12.0)) * tl
 	return clampf(d, 0.0, _curve.get_baked_length())
 
@@ -161,7 +168,18 @@ func _camera(tl: float) -> void:
 		f += dir * float(c.get("lead", 6.0))
 		if mode == "chase":
 			yaw += rad_to_deg(atan2(-dir.x, -dir.y))
-	_main.set("_free_cam_at", Vector3(f.x, _ground(f), f.y))
+	# off: the focus stands this many metres (x, z) from the car, so a far landmark shares the frame.
+	var o: Array = c.get("off", [0.0, 0.0])
+	f += Vector2(float(o[0]), float(o[1]))
+	_main.set("_free_cam_at", Vector3(f.x, float(c["y"]) if c.has("y") else _ground(f), f.y))
+	# free_pitch: the rising view (the player's default) holds 30 degrees whatever the take asks.
+	if bool(c.get("free_pitch", false)):
+		_main.get("fcam").mode = 0
+	if _lens_node == null and c.has("fov"):
+		_lens_node = Late.new()
+		_lens_node.go = _lens
+		_lens_node.process_priority = 1000
+		add_child(_lens_node)
 	_main.set("cam_yaw", yaw)
 	_main.set("cam_yaw_target", yaw)
 	_main.set("camera_pitch", float(c.get("pitch", -38.0)))
@@ -227,3 +245,32 @@ func _amb_driver():
 		return null
 	var run: Dictionary = rl.get("run")
 	return run.get("d") if not run.is_empty() else null
+
+
+var _lens_node: Node = null
+
+
+## Runs after main.gd has placed its own camera this frame.
+class Late:
+	extends Node
+	var go: Callable
+	func _process(_dt: float) -> void:
+		go.call()
+
+
+## A take with "fov" is filmed through a real lens: the camera stands `back` m from the car,
+## `up` m over it, looking along yaw and pitch.
+func _lens() -> void:
+	var c: Dictionary = _take.get("cam", {})
+	var cam: Camera3D = _main.get("cam")
+	if not c.has("fov"):
+		if cam.projection != Camera3D.PROJECTION_ORTHOGONAL:
+			cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		return
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.fov = float(c["fov"])
+	cam.near = 0.5
+	cam.far = 3000.0
+	var b := Basis.from_euler(Vector3(deg_to_rad(float(c["pitch"])), deg_to_rad(float(c["yaw"])), 0.0))
+	var flat := Vector3(b.z.x, 0.0, b.z.z).normalized()
+	cam.global_transform = Transform3D(b, _car.global_position + flat * float(c["back"]) + Vector3.UP * float(c["up"]))

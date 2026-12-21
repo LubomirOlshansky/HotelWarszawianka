@@ -1,5 +1,11 @@
 [
  {
+  "file": "00-opener-bridge-Narodowy",
+  "take": "t201",
+  "path": "prebuilt",
+  "note": "F 22 Dec: car on the bridge, stadium behind; real lens (cam.fov/back/up)"
+ },
+ {
   "file": "07-bridge",
   "take": "t007",
   "path": "prebuilt",
@@ -108,18 +114,6 @@
   "note": "2 laps"
  },
  {
-  "file": "n05-Cedet",
-  "take": "t185",
-  "path": "runtime or fresh bake",
-  "note": "F 21 Dec: higher / from the side, car visible"
- },
- {
-  "file": "n05-Cedet-closer",
-  "take": "t188",
-  "path": "runtime or fresh bake",
-  "note": "same, closer"
- },
- {
   "file": "n07-Rotunda",
   "take": "MAC V1 spec",
   "path": "",
@@ -145,8 +139,14 @@
  },
  {
   "file": "089-Krakowskie",
-  "take": "MAC candidates-2 #089 spec",
-  "path": "",
-  "note": "F: maybe; exact candidates-2 camera"
+  "take": "t157",
+  "path": "prebuilt",
+  "note": "same view as #089, checked"
+ },
+ {
+  "file": "n05-Cedet",
+  "take": "t200",
+  "path": "fresh bake (new neon)",
+  "note": "F 22 Dec: building in front, car visible; cam.free_pitch"
  }
 ]

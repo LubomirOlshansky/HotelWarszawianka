@@ -4,7 +4,7 @@ F picked shots by the numbers in the cloud videos `night-takes-numbered.mp4` (t0
 `night-takes-85-108.mp4` (t085-t108). Take N in those videos is entry `tNNN` in `takes100.json`
 (path `line`, `speed`, `start`, `len`, `cam` = mode/yaw/pitch/size/lead, optional `flags`, `date`, `amb`, `keep`).
 
-F's picks: `picks.json` is the ONLY list to render (25 clips), built from F's own messages of
+F's picks: `picks.json` is the ONLY list to render (every row, once), built from F's own messages of
 20 Dec 22:26-23:16Z and 21 Dec 23:19Z. `seen-by-F/` holds three frames of each shot as F saw it, graded.
 F's 89 is #089 of the Mac's candidates-2 sheet (Krakowskie), not t089. 66 is out. Grade every clip with
 fastgrade.py so it matches the videos F picked from. Rain D: `--wet-hold=0.45,1` + the post.gdshader patch.
@@ -15,3 +15,8 @@ also holds the people mute, AW_NO_PALM_SIGN, AW_SCENE_ANY and rain-streak patche
 --date=20261204 --weather=rain --wet-hold=0.45,1 --people=60 --cam=X,Z --reel=night,takes100.json,tNNN,quit`
 plus the take's `flags` (default `--crash=0`), env `AW_NO_PALM_SIGN=1 AW_MDM_ONLY=1 AW_MUTE_PEOPLE=0.65`.
 The reel starts after 60 lead-in frames. Grade B = fastgrade.py (or the in-game `--grade=taco`).
+
+Camera notes (22 Dec): the default view (VIEW_RISING) holds 30 degrees of pitch, so `pitch` in the
+tNNN takes is ignored, and F's numbered shots were filmed that way: leave it. Only a take with
+`cam.free_pitch` (t200) gets its own pitch. A take with `cam.fov` (t201) is filmed in perspective by
+`_lens()`: `back` m from the car, `up` m over it. `sweep`/`_d` are for angle tests only.
