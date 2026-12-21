@@ -49,6 +49,9 @@ const CoffeeRun := preload("res://scripts/coffee_run.gd")
 ## per sector like the Frogs: +1 draw call where they stand): the coffee run's four cafés.
 const CAFE_FRONT_IDS := ["kawa_kropka", "glon_dobra", "kawa_storczyk", "kawa_mantra"]
 const CHAIN_FRONTS_PATH := "res://data/chain_fronts.json"
+## The chain store table (tools/chain_stores.py): the real FROGS, built into their walls by the city
+## builder (map_builder._build_chain_fronts); their doors are the stamp stops here.
+const CHAIN_STORES_PATH := "res://data/chain_stores.json"
 ## The chains' signs, fascias and tubes: chain_catalogue.gd (game/data/chains.json; the
 ## styles that were here, 2026-12-10). chain_fronts.json places fronts by chain id.
 const ChainCatalogue := preload("res://scripts/chain_catalogue.gd")
@@ -675,7 +678,7 @@ func setup(data: Dictionary, places: Array) -> void:
 		avoid.append(v["road"])
 	var polys := landmark_index(data.get("landmarks", []))
 	_landmarks = polys
-	shops = pick_shops(addrs, convenience_list(data.get("pois", [])), jpos, triple_at, polys, avoid)
+	shops = pick_shops(addrs, table_frogs(CHAIN_STORES_PATH), jpos, triple_at, polys, avoid)
 	await LoadYield.tick("storefronts shops")
 	var nt := 0
 	for s in shops:
@@ -798,6 +801,29 @@ static func convenience_list(pois: Array) -> Array[Dictionary]:
 		var r := Vector2(float(d[0]), float(d[1]))
 		out.append({"name": "", "road": r, "bld": Vector2(float(p["x"]), float(p["z"])), "j": r, "triple": "", "h": _hash(r),
 				"spare": false, "real": true})
+	return out
+
+
+## The real FROGS of the chain store table (chain-shops plan v2 PR 2): every placed `frogs` row, its
+## OSM id, its door on the pavement before the front and its wall frame (the city builder draws the
+## front; the shop here is only the stamp stop, the GPS turn and the ride detour). `table` true.
+static func table_frogs(path: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not data is Dictionary:
+		push_warning("storefronts: could not read %s" % path)
+		return out
+	for row: Dictionary in data.get("stores", []):
+		if str(row.get("chain", "")) != "frogs" or str(row.get("state", "")) != "placed":
+			continue
+		var a := Vector2(float(row["a"][0]), float(row["a"][1]))
+		var b := Vector2(float(row["b"][0]), float(row["b"][1]))
+		var n := Vector2(float(row["n"][0]), float(row["n"][1]))
+		var mid := (a + b) * 0.5
+		var door := Vector2(float(row["door"][0]), float(row["door"][1]))
+		out.append({"id": str(row["id"]), "name": "", "road": door, "bld": mid - n * 4.0, "j": door, "triple": "",
+				"h": _hash(door), "spare": false, "real": true, "table": true, "door": door, "n": n,
+				"face": mid + n * float(row.get("proud", 0.0))})
 	return out
 
 
@@ -968,14 +994,17 @@ static func pick_shops(addrs: Array[Dictionary], real: Array[Dictionary], jpos: 
 	for ok: Array in order:
 		var cd: Dictionary = real[ok[1]]
 		var r: Vector2 = cd["road"]
-		if on_landmark(lm, cd["bld"]):
+		# A store of the table is a real FROGS, already fitted to its wall: every one stands (plan
+		# v2's defaults: every reachable real FROGS stamps, real ones may stand closer than SPACING).
+		var table := bool(cd.get("table", false))
+		if not table and on_landmark(lm, cd["bld"]):
 			continue
 		var near_avoid := false
 		for v in avoid:
 			if v.distance_to(r) < 20.0:
 				near_avoid = true
 				break
-		if near_avoid:
+		if near_avoid and not table:
 			continue
 		var c := Vector2i(floori(r.x / SPACING), floori(r.y / SPACING))
 		var close := false
@@ -984,7 +1013,7 @@ static func pick_shops(addrs: Array[Dictionary], real: Array[Dictionary], jpos: 
 				for q: Vector2 in sgrid.get(c + Vector2i(dx, dz), []):
 					if q.distance_to(r) < SPACING:
 						close = true
-		if close:
+		if close and not table:
 			continue
 		var s := cd.duplicate()
 		# For the GPS's turn: the nearest junction within 80 m (else the shop's own point).
@@ -992,9 +1021,15 @@ static func pick_shops(addrs: Array[Dictionary], real: Array[Dictionary], jpos: 
 		s["j"] = bj if bj != Vector2.INF else r
 		out.append(s)
 		_stand(sgrid, r)
+	var per := {}
 	for s in out:
 		s["key"] = key_of(s["road"])
 		s["state"] = 0
+		if not s.has("id"):
+			# a joke shop of a triple corner: its corner and its turn there, stable across loads
+			var k := int(per.get(s["triple"], 0))
+			per[s["triple"]] = k + 1
+			s["id"] = "%s_%d" % [s["triple"] if s["triple"] != "" else "frogs", k]
 	return out
 
 
@@ -1287,6 +1322,12 @@ func _wall_free(w: Dictionary) -> bool:
 
 func _place_shop(i: int, space: PhysicsDirectSpaceState3D) -> void:
 	var s := shops[i]
+	if s.get("table", false):
+		# fitted by tools/chain_stores.py, drawn by the city builder: only its door to stop at
+		s["state"] = 1
+		if log_on:
+			print("storefronts: Frogs %d (%s) from the store table, door at %.1f, %.1f" % [i, s["id"], s["door"].x, s["door"].y])
+		return
 	if s["triple"] != "" and int(_triple_placed.get(s["triple"], 0)) >= 3:
 		s["state"] = 3
 		return
@@ -1460,7 +1501,7 @@ func _build_chain_fronts(key: Vector2i, root: Node3D) -> void:
 func _build_shops(key: Vector2i, root: Node3D) -> void:
 	var placed: Array[Transform3D] = []
 	for i: int in _by_key[key]["shops"]:
-		if int(shops[i]["state"]) == 1:
+		if int(shops[i]["state"]) == 1 and not shops[i].get("table", false):
 			placed.append(shops[i]["xf"])
 	if placed.is_empty() or root.get_node_or_null("Frogs") != null:
 		return
@@ -1985,9 +2026,11 @@ func _load_stamps() -> void:
 
 
 ## The stamp rule (static: check_parodies.gd runs it): {stamp: bool, free: bool} for a stop at
-## shop `i` given today's stamped shops and the card's count.
-static func stamp_rule(i: int, today: Array, card: int) -> Dictionary:
-	if today.has(i) or today.size() >= STAMPS_DAY:
+## the shop with id `sid` given today's stamped shops and the card's count. Today's list holds shop
+## ids (chain-shops plan v2): a save from before holds list positions (ints), which never match an
+## id and only count toward the day's STAMPS_DAY until midnight.
+static func stamp_rule(sid: Variant, today: Array, card: int) -> Dictionary:
+	if today.has(sid) or today.size() >= STAMPS_DAY:
 		return {"stamp": false, "free": false}
 	return {"stamp": true, "free": card + 1 >= STAMPS_CARD}
 
@@ -2037,7 +2080,8 @@ func _stop_at(i: int) -> void:
 	if wallet != null and int(wallet.keep.get("frogs_day", 0)) != EggBook.today():
 		_load_stamps()
 	var today: Array = wallet.keep.get("frogs_today", []) if wallet != null else []
-	var r := stamp_rule(i, today, stamps)
+	var sid := str(shops[i]["id"])
+	var r := stamp_rule(sid, today, stamps)
 	if sfx != null:
 		sfx.play_at("frog_chime", at3)
 	if not r["stamp"]:
@@ -2045,7 +2089,7 @@ func _stop_at(i: int) -> void:
 			_line_t = _clock
 			dialogue.say_ambient(func() -> Vector3: return at3, "Frogs", "rechotka", "", 4.0, FROGS_COLOUR, 2.6)
 		return
-	today.append(i)
+	today.append(sid)
 	stamps += 1
 	stamped_today = today.size()
 	if r["free"]:
@@ -2058,7 +2102,7 @@ func _stop_at(i: int) -> void:
 		if dialogue != null:
 			dialogue.say_ambient(func() -> Vector3: return at3, "Frogs", "rechotka", "free", 4.5, FROGS_COLOUR, 2.6, true)
 	else:
-		print("rechotka: stamp %d (shop %d, %d today)" % [stamps, i, today.size()])
+		print("rechotka: stamp %d (shop %s, %d today)" % [stamps, sid, today.size()])
 		if hud != null:
 			hud.toast("FROGS · PIECZĄTKA %d/%d" % [stamps, STAMPS_CARD], "Frogs · stamp %d of %d" % [stamps, STAMPS_CARD])
 		if dialogue != null:

@@ -384,6 +384,15 @@ func opening_settled() -> bool:
 
 
 ## This applies to timed calls, owed-story dispatch and unsolicited roadside invitations.
+## A story chapter's first run is under way (the main mission itself, not a replay or a side job):
+## the main line's gold spot then rides on its target (main_line.gd `story`, main.gd `_main_line_tick`).
+func chapter_run() -> bool:
+	for a: Activity in list:
+		if a.phase == Activity.Phase.RUN and a._first_story_run and a.run_story != "":
+			return true
+	return false
+
+
 func automatic_admitted(a: Activity) -> bool:
 	if not _opening_career() or (a != null and a == opening_caller):
 		return true

@@ -7,6 +7,7 @@ extends SceneTree
 
 const Menus := preload("res://scripts/padel3d/menus.gd")
 const Hud := preload("res://scripts/padel3d/match_hud.gd")
+const UiKit := preload("res://scripts/ui_kit.gd")
 const Lang := preload("res://scripts/lang.gd")
 
 const SIZES: Array = [[Vector2(844, 390), Rect2()], [Vector2(932, 430), Rect2(59, 0, 814, 430)],
@@ -55,6 +56,13 @@ func _run() -> void:
 				_check_screen(sc, sf, tag)
 	_check_story_and_fixed()
 	_check_back()
+	m.setup({"quality": 1})
+	_open(&"pause")
+	var veil := m.get("_veil") as ColorRect
+	if not veil.visible or veil.material != null:
+		_bad("Medium pause should use the tint veil")
+	m.setup({"quality": 2})
+	_check_reading_size()
 	await _check_scaled_text()
 	if problems == 0:
 		print("padel3d menus: OK")
@@ -170,6 +178,8 @@ func _check_screen(sc: StringName, sf: Rect2, tag: String) -> void:
 		if hr.size.y < 43.5 or hr.size.x < 43.5:
 			_bad("%s %s: %s touch area %s under 44 px" % [tag, sc, id, hr.size])
 	_check_text(sc, tag)
+	if sc == &"pause" and m.scroll_max() > 0.0:
+		_bad("%s Pause scrolls" % tag)
 	# Touch on every button.
 	for id: StringName in ids:
 		_open(sc)
@@ -210,7 +220,10 @@ func _check_text(sc: StringName, tag: String) -> void:
 	var clip: Rect2 = m.clip_rect()
 	for w: Variant in m.get("_wlist"):
 		if w.kind == &"text" and w.lines.is_empty() and not w.text.is_empty():
-			var need: float = m._tw(w.text, w.fs, w.weight, w.ls)
+			var fs := roundi(w.fs)
+			if m.has_method("_fit_text_size"):
+				fs = m._fit_text_size(w.text, w.fs, w.weight, w.ls, w.size.x)
+			var need: float = m._tw(w.text, fs, w.weight, w.ls)
 			if need > w.size.x + 1.0:
 				_bad("%s %s: text '%s' needs %.1f px, box %.1f" % [tag, sc, w.text, need, w.size.x])
 			var ox: float = w.get_global_transform().origin.x
@@ -223,16 +236,52 @@ func _check_text(sc: StringName, tag: String) -> void:
 				g = g.intersection(clip)
 			if g.size.x > 0.0 and g.size.y > 0.0:
 				texts.append([w.text, g])
-		elif w.kind in [&"primary", &"secondary", &"dark", &"seg", &"quit"] and not w.text.is_empty():
-			var tw: float = m._tw(w.text, w.fs, 650, -0.02)
-			if tw > w.size.x - 14.0:
-				_bad("%s %s: button text '%s' (%.0f) does not fit %.0f" % [tag, sc, w.text, tw, w.size.x])
+		elif w.kind in [&"primary", &"secondary", &"dark", &"textbtn", &"seg", &"quit", &"pill"] and not w.text.is_empty():
+			var track := UiKit.TAB_TRACKING if w.kind == &"seg" else UiKit.BUTTON_TRACKING
+			var pad := 12.0 if w.kind == &"seg" else 24.0
+			if w.kind == &"primary" and w.align == 0:
+				pad = 84.0
+			elif w.kind == &"pill" and w.icon != &"":
+				pad = 82.0
+			var tw: float = m._cap_w(w.text.to_upper(), w.fs, 700, track)
+			var available: float = w.size.x - pad
+			if tw > available + 0.5:
+				_bad("%s %s: uppercase '%s' (%.1f) does not fit %.1f" % [tag, sc, w.text.to_upper(), tw, available])
 	for i: int in texts.size():
 		for j: int in range(i + 1, texts.size()):
 			var a: Rect2 = texts[i][1]
 			var b: Rect2 = texts[j][1]
 			if a.intersection(b).get_area() > 4.0:
 				_bad("%s %s: text '%s' overlaps '%s'" % [tag, sc, texts[i][0], texts[j][0]])
+
+
+func _check_reading_size() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	hud.size = Vector2(720, 450)
+	hud.ui_scale = 450.0 / 390.0
+	for lang: String in ["pl", "en"]:
+		Lang.code = lang
+		var sentence: String = m.words("lesson_aim_pad")
+		hud.set_lesson(sentence, 3, 6, {}, m.words("w_skip"))
+		var lines: PackedStringArray = hud.get("_lesson_lines") if "_lesson_lines" in hud else PackedStringArray()
+		var rects: Dictionary = hud.get("_rects")
+		var card: Rect2 = rects.lesson
+		var expected_lines := 3 if lang == "pl" else 2
+		if " ".join(lines) != sentence or lines.size() != expected_lines or (expected_lines == 3 and card.size.y < 89.0):
+			_bad("%s tutorial did not fit its complete instruction at reading size: %s" % [lang, lines])
+		for line in lines:
+			if hud._text_w(line, 15.0, 600) > card.size.x - 32.0:
+				_bad("%s tutorial instruction overflows its card: %s" % [lang, line])
+		var skip: Rect2 = rects.lesson_skip
+		if skip.size.y < 44.0 or not card.encloses(skip):
+			_bad("%s Skip is clipped or smaller than 44 units" % lang)
+	if not hud.has_method("_fit_text_size") or hud.call("_fit_text_size", "Reading text", 18.0, 600, 20.0, 14) != 14:
+		_bad("HUD fitting can shrink reading text below 14 units")
+	if not m.has_method("_fit_text_size") or m.call("_fit_text_size", "Reading text", 12.0, 600, 20.0, 80.0) != 14:
+		_bad("menu fitting can shrink reading text below 14 units")
+	hud.queue_free()
 
 
 func _tap(p: Vector2) -> void:

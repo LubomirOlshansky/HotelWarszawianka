@@ -26,6 +26,9 @@ Usage: python3 -I tools/check_architecture.py [--root=DIR | --selftest]
    landmarks/shared.gd, are listed in landmarks.gd's PARTS (it loads them one at a time and calls
    into them with `_run`), define no function another part defines, and are never preloaded by
    landmarks.gd, the bases or another part. game/tools/check_load_memory.gd measures the result.
+6. Android ids (2026-12-21, Play updates failing on the Nothing phone): the Android preset keeps the
+   Play package id, and `tools/export_android.sh --apk` (debug key, for adb) builds under its own
+   DEV_PACKAGE, never the Play id (a debug-signed install blocks Play's updates).
 4. Ratchets (RATCHETS): a count that may go down, not up. An exact one fails above its number
    and warns below it, so the pull request that lowers it writes the new number here (the warning
    does not hold up another lane's change). A band (main.gd's size) has room above the measured
@@ -76,7 +79,7 @@ BOUNDARIES = [
 # The scripts whose code a sector's build runs on the streamer's worker, and the calls that wait for
 # the main thread there (comments and strings blanked; `preload` is compile time and passes).
 WORKER_SCRIPTS = {"landmarks.gd", "facade_kit.gd", "city_barriers.gd", "house_types.gd", "map_builder.gd", "front_kit.gd",
-                  "chain_catalogue.gd"}
+                  "chain_catalogue.gd", "furniture_models.gd"}
 WORKER_CALL = re.compile(r"(?<![\w.])load\s*\(|\bResourceLoader\.load\s*\(|\b(?:surface_get_arrays|get_image|get_faces)\s*\(")
 WORKER_LIST = "game/tools/worker_main_thread.json"
 # 5. Script chains (2026-12-06): how deep and how long one `extends` chain may be.
@@ -374,6 +377,34 @@ def chain_problems(scripts_dir: pathlib.Path, scripts: list[str]) -> list[str]:
     return problems
 
 
+PLAY_PACKAGE = "com.olshanskysoft.nocnawarszawa"
+
+
+def android_package_problems(root: pathlib.Path) -> list[str]:
+    """Rule 6: the debug APK never shares the Play package id (the Nothing phone's failing updates).
+
+    A test phone that holds a debug-signed build under the Play package id cannot take a Google Play
+    update (INSTALL_FAILED_UPDATE_INCOMPATIBLE: the signatures differ) until the app is uninstalled.
+    So the committed Android preset keeps the Play id, and tools/export_android.sh --apk sets a
+    different DEV_PACKAGE (not the Play id, not empty) in its temporary copy of the preset."""
+    problems = []
+    presets, script = root / "game" / "export_presets.cfg", root / "tools" / "export_android.sh"
+    try:
+        cfg, sh = presets.read_text(encoding="utf-8"), script.read_text(encoding="utf-8")
+    except OSError:
+        return problems  # a --root copy without them (the selftest's) has nothing to check
+    m = re.search(r'name="Android".*?package/unique_name="([^"]*)"', cfg, re.S)
+    if not m or m.group(1) != PLAY_PACKAGE:
+        problems.append(f"game/export_presets.cfg: the Android preset's package/unique_name must be {PLAY_PACKAGE} (Play has it) (rule 6)")
+    dev = re.search(r"^DEV_PACKAGE=(\S+)", sh, re.M)
+    if not dev or dev.group(1) == PLAY_PACKAGE or not dev.group(1).startswith(PLAY_PACKAGE + "."):
+        problems.append(f"tools/export_android.sh needs DEV_PACKAGE={PLAY_PACKAGE}.<suffix> for --apk: a debug build under "
+                        "the Play id blocks every Play update on that phone (rule 6)")
+    if "package/unique_name=" not in sh or "$DEV_PACKAGE" not in sh.split("if (( apk ))", 1)[-1].split("else", 1)[0]:
+        problems.append("tools/export_android.sh --apk does not set the preset's package id to $DEV_PACKAGE (rule 6)")
+    return problems
+
+
 def front_matter_problems(root: pathlib.Path) -> list[str]:
     """Every skill and agent file starts with `---`, has `name:` and `description:`, and an unquoted
     description has no `: ` and no leading quote (strict YAML rejects both)."""
@@ -462,6 +493,9 @@ def run(root: pathlib.Path) -> tuple[list[str], list[str], dict, int]:
 
     # 5. Script chains.
     problems.extend(chain_problems(scripts_dir, scripts))
+
+    # 6. The debug APK's own package id.
+    problems.extend(android_package_problems(root))
 
     # 4. Ratchets.
     for name, (ceiling, kind) in RATCHETS.items():
