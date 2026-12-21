@@ -273,8 +273,13 @@ func _input_routes() -> void:
 	chairs.floor3d = floor
 	floor.inside = true
 	floor.phase = Floor.Phase.MENU
+	floor.set_process_input(false)  # floor 38's own Escape is check_chair3d_flow's; here only the city's gate
+	foreground.received.clear()
 	view.push_input(escape, true)
-	_ok(not floor.inside and not paused, "MAC-2 Escape leaves floor 38's menu without pausing the city")
+	_ok(not paused and not host.hud.pause_open() and foreground.received == [KEY_ESCAPE],
+			"MAC-2 Escape inside floor 38 must reach the floor without pausing the city")
+	floor.inside = false
+	chairs.phase = ChairRace.Phase.IDLE
 	foreground.received.clear()
 	view.push_input(escape, true)
 	_ok(host.hud.pause_open() and host._pause.held(PauseReasons.MENU) and foreground.received.is_empty(),

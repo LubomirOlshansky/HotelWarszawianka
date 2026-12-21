@@ -1174,6 +1174,24 @@ func _check_call_origin() -> void:
 	hud.free()
 
 
+func _check_phone_resize() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	var rules := preload("res://scripts/phone_rules.gd")
+	hud.open_phone(rules.model({"can_ride": true}))
+	vp.size = Vector2i(760, 400)
+	await process_frame
+	await process_frame
+	var hub: Control = hud.phone_hub
+	var phone := hub.find_child("Handset", true, false) as Control
+	if hub.safe != hud.safe_rect() or not hud.safe_rect().encloses(phone.get_global_rect()):
+		problems.append("PH-06: the open phone kept the old HUD safe area after viewport resize")
+	vp.queue_free()
+
+
 func _run() -> void:
 	await process_frame  # the tree is ready for nodes only once the first frame runs
 	var states := 0
@@ -1193,6 +1211,7 @@ func _run() -> void:
 	_check_drive_lesson_input()
 	await _check_compact_drive_lesson()
 	_check_call_origin()
+	await _check_phone_resize()
 	_check_faces()
 	_check_people_have_faces()
 	_check_abort_asks_once()

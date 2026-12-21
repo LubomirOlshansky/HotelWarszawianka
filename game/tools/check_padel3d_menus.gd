@@ -6,11 +6,12 @@
 extends SceneTree
 
 const Menus := preload("res://scripts/padel3d/menus.gd")
+const Hud := preload("res://scripts/padel3d/match_hud.gd")
 const Lang := preload("res://scripts/lang.gd")
 
 const SIZES: Array = [[Vector2(844, 390), Rect2()], [Vector2(932, 430), Rect2(59, 0, 814, 430)],
 	[Vector2(1440, 810), Rect2()], [Vector2(720, 450), Rect2()]]
-const SCREENS: Array[StringName] = [&"title", &"venues", &"match", &"practice", &"settings", &"help",
+const SCREENS: Array[StringName] = [&"title", &"venues", &"match", &"difficulty", &"practice", &"settings", &"help",
 	&"intro", &"pause", &"result", &"replay"]
 ## Buttons that only select something already selected by default or change the page in place.
 const SELECTS: Array[StringName] = [&"quick", &"practice", &"lvl0", &"tab0"]
@@ -54,6 +55,7 @@ func _run() -> void:
 				_check_screen(sc, sf, tag)
 	_check_story_and_fixed()
 	_check_back()
+	await _check_scaled_text()
 	if problems == 0:
 		print("padel3d menus: OK")
 		quit(0)
@@ -67,6 +69,56 @@ func _bad(msg: String) -> void:
 	print("PROBLEM: ", msg)
 
 
+## Exercise the scaled title and difficulty widgets and the HUD's actual draw callback at phone size.
+func _check_scaled_text() -> void:
+	root.oversampling_override = 1.25
+	m.ui_scale = 3.0
+	m.size = Vector2(2532, 1170)
+	m.set_safe_area(Rect2())
+	var ui: Control = m.get("_ui")
+	var drawn: Array[StringName] = []
+	_open(&"title")
+	_watch_text(&"h1", drawn)
+	await process_frame
+	_open(&"difficulty")
+	_watch_text(&"caps", drawn)
+	_watch_text(&"text", drawn)
+	await process_frame
+	if ui.scale != Vector2(3, 3) or ui.oversampling_with_scale != CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED:
+		_bad("menu root does not enable text oversampling at scale 3")
+	for kind: StringName in [&"h1", &"caps", &"text"]:
+		if not drawn.has(kind):
+			_bad("scale 3 did not draw menu text through %s" % kind)
+	var hud: Hud = Hud.new()
+	hud.ui_scale = 3.0
+	hud.touch_ui = true
+	root.add_child(hud)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	hud.size = m.size
+	hud.relayout()
+	hud.set_names("You / Kuba", "Prezes / Zbyszek")
+	hud.set_lesson("Swing as the marker enters the timing zone.", 2, 6, {}, "Skip")
+	var draws: Array[float] = []
+	hud.draw.connect(func() -> void:
+		var factor: Variant = hud.get("_text_oversampling")
+		draws.append(float(factor) if factor != null else 0.0))
+	await process_frame
+	await process_frame
+	if draws.is_empty() or draws.back() <= 1.0 or not is_equal_approx(draws.back(), 3.0 * root.get_oversampling()):
+		_bad("HUD draw does not use scale × viewport text oversampling at scale 3")
+	if not hud.has_method("_score_name") or hud.call("_score_name", "Prezes / Zbyszek") != "Prezes / Zbyszek":
+		_bad("story rivals do not fit the score at the readable name size")
+	hud.queue_free()
+
+
+## The sheared title draws the shadow and face, while the other widgets cover caps and plain text.
+func _watch_text(kind: StringName, drawn: Array[StringName]) -> void:
+	for widget: Menus.W in m.get("_wlist"):
+		if widget.kind == kind:
+			widget.draw.connect(func() -> void: drawn.append(kind), CONNECT_ONE_SHOT)
+			return
+
+
 func _data(sc: StringName) -> Dictionary:
 	match sc:
 		&"pause":
@@ -77,6 +129,8 @@ func _data(sc: StringName) -> Dictionary:
 				"analysis": [["aces", 3, 1], ["errors", 4, 9]]}
 		&"intro":
 			return {"venue": "palety", "mode": "tiebreak", "us": "Ola / Basia", "them": "Seba / Marek"}
+		&"difficulty":
+			return {"us": Lang.pick("Ty / Kuba", "You / Kuba"), "them": "Prezes / Zbyszek"}
 	return {}
 
 
@@ -254,7 +308,7 @@ func _check_back() -> void:
 	log.clear()
 	if not m.back() or log.is_empty() or log[0][0] != &"resume":
 		_bad("back() from the pause did not resume")
-	for pair: Array in [[&"result", &"to_title"], [&"intro", &"skip_intro"], [&"replay", &"replay_exit"]]:
+	for pair: Array in [[&"result", &"to_title"], [&"intro", &"skip_intro"], [&"replay", &"replay_exit"], [&"difficulty", &"leave"]]:
 		m.show_screen(pair[0], _data(pair[0]))
 		log.clear()
 		if not m.back() or log.is_empty() or log[0][0] != pair[1]:
