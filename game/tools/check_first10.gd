@@ -1145,6 +1145,7 @@ func _scripted() -> void:
 	_expect(ways.get("order") == "fired" and absf(_at(done, "order") - First10.ORDER_AT) < 0.3, "the replay's order at 15 s: %.1f" % _at(done, "order"))
 	var bad := First10.judge(done, ways)
 	_expect(bad.is_empty(), "the replay toy (no touch, the order scripted, RACE): %s" % [bad])
+	_expect(ways.get("garage") == "fired", "the replay toy (it earns) still gets the garage intro: %s" % ways.get("garage"))
 	var heli := Toy.new()
 	heli.input_at = 1.0
 	heli.heli_call_at = 100.0
@@ -1164,10 +1165,26 @@ func _judge() -> void:
 	done["race"] = 400.0
 	done["heli"] = 50.0
 	done.erase("garage")
-	var bad := First10.judge(done, ways)
+	done["done"] = First10.REPLAY_DEADLINE
+	var due := {"garage": 300.0}
+	var bad := First10.judge(done, ways, due)
 	_expect(bad.size() == 3, "late race, early helicopter, missing garage: %s" % [bad])
 	ways["heli"] = "met"
-	_expect(First10.judge(done, ways).size() == 2, "a flight met early is fine")
+	_expect(First10.judge(done, ways, due).size() == 2, "a flight met early is fine")
+	ways["heli"] = "fired"
+	done["race"] = 200.0
+	done["heli"] = 300.0
+	# Nightlies 18-20 Dec 2026: the replay ends on 280-291 zł, under Mirek's 300 zł (#1617). A garage
+	# that never became due is no problem; one due too late to be made before the verdict neither.
+	_expect(First10.judge(done, ways).is_empty(), "the garage never due (under 300 zł): no problem: %s" % [First10.judge(done, ways)])
+	_expect(First10.judge(done, ways, {"garage": First10.REPLAY_DEADLINE - 10.0}).is_empty(), "the garage due 10 s before the verdict: no problem yet")
+	_expect(First10.judge(done, ways, {"garage": 500.0}).size() == 1, "the garage due at 500 s and never made: a problem")
+	# Due late, it may come past its window (pacing), but not past DUE_GRACE.
+	done["garage"] = 740.0 + First10.DUE_GRACE - 5.0
+	_expect(First10.judge(done, ways, {"garage": 740.0}).is_empty(), "the garage due at 740 s, made within DUE_GRACE: fine")
+	_expect(First10.judge(done, ways, {"garage": 500.0}).size() == 1, "the garage due at 500 s, made at %.0f s: late" % float(done["garage"]))
+	# The rule DUE_ON stands on: the workshop has no recommendation under the Bolonez's price.
+	_expect(First10.DUE_ON.has("garage") and First10.WINDOWS.has("garage"), "the garage is a due-on beat with a window")
 
 
 ## The six-tile beta card is retired (first 10 minutes plan row 4, 2026-12-10): no "beta" beat, its
