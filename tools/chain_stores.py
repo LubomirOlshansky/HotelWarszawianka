@@ -40,7 +40,7 @@ CARDS = ROOT / "game" / "data" / "chain_cards"
 CHAINS = ROOT / "game" / "data" / "chains.json"
 ## The chains whose stores are built into the city from this table (the plan's order: BIEDRONIX,
 ## then FROGS, MIDL, ROSOMAK, HEJ BEJBE). A chain joins when its cards and look are accepted.
-FRONT_CHAINS = ("biedronix",)
+FRONT_CHAINS = ("biedronix", "frogs", "midl", "rosomak", "hej_bejbe")
 SECTOR = 512.0
 SKIP_ROADS = ("service", "track", "bridleway", "steps", "cycleway")   # a square or footway in front counts as the street
 HOST_REACH = 6.0     # m, a node just outside its building still finds it (shops are often mapped at the door)
@@ -48,6 +48,8 @@ ROAD_REACH = 30.0    # m, a wall further from any street is not a shop front
 LOT_REACH = 80.0     # m, a store with its own building may stand back behind its car park
 MIN_WALL = 4.0       # m, shorter outline edges are piers and kinks
 BUILT_IN_W = 12.0    # m, the widest front built into a ground floor
+CHAIN_W = {"frogs": 7.0}   # m, a narrower built-in front (a FROGS is one or two bays, cards 20 Dec)
+CORNER_LEN = 2.4     # m, the sign's return on the side street's wall at a corner shop
 PAVILION_W = 30.0    # m, the widest front of a store with its own building
 DRAWN_TOL = 0.15     # m, how far the drawn wall may move before the table is stale
 OUTLINE_TOL = 0.6    # m, a placed front's ends lie this near its host's outline
@@ -173,7 +175,8 @@ def slots(out_dir):
 
     plan, spots = [], []
     notes = {c: card_notes(c) for c in FRONT_CHAINS}
-    for sid, chain, x, z, door in inventory(data):
+    taken = {}
+    for sid, chain, x, z, door in sorted(inventory(data), key=lambda r: (FRONT_CHAINS.index(r[1]), r[0])):
         note = notes[chain].get(sid, {})
         row = {"id": sid, "chain": chain, "x": round(x, 1), "z": round(z, 1)}
         # the host: the building the node stands in, else the nearest outline within HOST_REACH
@@ -223,19 +226,56 @@ def slots(out_dir):
             if face:
                 score += (1.0 - (nx * face[0] + nz * face[1])) * 100.0
             if best is None or score < best[0]:
-                best = (score, a, bb, (nx, nz), L, rd)
+                best = (score, a, bb, (nx, nz), L, rd, k)
         if best is None:
             plan.append(dict(row, state="skipped", why="no_street_wall"))
             continue
-        _, a, bb, n, L, rd = best
+        _, a, bb, n, L, rd, _k = best
         ux, uz = (bb[0] - a[0]) / L, (bb[1] - a[1]) / L
-        w = min(L - 0.6, PAVILION_W if standalone else BUILT_IN_W)
+        w = min(L - 0.6, PAVILION_W if standalone else CHAIN_W.get(chain, BUILT_IN_W))
         s = L / 2 if standalone else (x - a[0]) * ux + (z - a[1]) * uz
-        s = max(w / 2 + 0.3, min(L - w / 2 - 0.3, s))
+        corner = {}
+        if fit.get("corner") and not standalone:
+            # a corner shop (its card says so): the front runs to the wall's end where the next wall
+            # also sees a street, and the sign turns that corner
+            k = best[6]
+            for end, j, pivot in ((-1.0, (k - 1) % len(r), a), (1.0, (k + 1) % len(r), bb)):
+                p0, p1 = r[j], r[(j + 1) % len(r)]
+                L2 = math.dist(p0, p1)
+                if L2 < CORNER_LEN + 0.5:
+                    continue
+                n2 = ((p1[1] - p0[1]) / L2, -(p1[0] - p0[0]) / L2)
+                m2 = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
+                if P.point_in_poly(m2[0] + n2[0] * 0.5, m2[1] + n2[1] * 0.5, r):
+                    n2 = (-n2[0], -n2[1])
+                if seen_road(m2, n2, ROAD_REACH) is None:
+                    continue
+                turn = math.atan2(n[0] * n2[1] - n[1] * n2[0], n[0] * n2[0] + n[1] * n2[1])
+                if not 0.6 < abs(turn) < 2.2:
+                    continue   # not a real corner (a kink in the wall, or a sharp wedge)
+                cand = (math.dist((x, z), pivot), end, turn)
+                if not corner or cand[0] < corner["d"]:
+                    corner = {"d": cand[0], "end": end, "pivot": pivot, "corner_turn": round(abs(turn), 3)}
+            if corner:
+                s = w / 2 + 0.15 if corner["end"] < 0 else L - w / 2 - 0.15
+                # the end in the front's own frame (front_kit's +x is UP x n, (n.z, -n.x) on the map)
+                side = (corner["pivot"][0] - (a[0] + bb[0]) / 2) * n[1] - (corner["pivot"][1] - (a[1] + bb[1]) / 2) * n[0]
+                corner["corner_end"] = 1.0 if side > 0 else -1.0
+        s = max(w / 2 + 0.15, min(L - w / 2 - 0.15, s)) if corner else max(w / 2 + 0.3, min(L - w / 2 - 0.3, s))
+        # two stores on one wall (a BIEDRONIX and a FROGS in one block): each keeps its own stretch
+        taken_here = taken.setdefault((hi, _k), [])
+        free = _free_spot(taken_here, s, w, L)
+        if free is None:
+            plan.append(dict(row, state="skipped", why="wall_taken"))
+            continue
+        s, w = free
+        taken_here.append((s - w / 2 - 0.2, s + w / 2 + 0.2))
         pa = [round(a[0] + ux * (s - w / 2), 2), round(a[1] + uz * (s - w / 2), 2)]
         pb = [round(a[0] + ux * (s + w / 2), 2), round(a[1] + uz * (s + w / 2), 2)]
         base = {"pavilion": standalone, "h": b.get("h"), "room": 2.0, "parking": round(rd + 3, 1)}
-        base.update({k: v for k, v in fit.items() if k != "face"})
+        base.update({k: v for k, v in fit.items() if k not in ("face", "corner")})
+        if corner:
+            base.update(corner_end=corner["corner_end"], corner_turn=corner["corner_turn"], corner_len=CORNER_LEN)
         plan.append(dict(row, state="slot", host=hi, a=pa, b=pb, n=[round(n[0], 3), round(n[1], 3)], fit=base,
                          card=note.get("real", "")))
         spots.append({"b": len(spots), "id": sid, "at": [round((pa[0] + pb[0]) / 2, 2), round((pa[1] + pb[1]) / 2, 2)],
@@ -248,6 +288,21 @@ def slots(out_dir):
     for p in skipped:
         print(f"  skip {p['chain']} {p['id']} at {p['x']:.0f},{p['z']:.0f}: {p['why']}")
     return 0
+
+
+def _free_spot(taken, s, w, L):
+    """(centre, width) for a front w wide near s on a wall L long that misses the `taken` stretches,
+    narrowed down to MIN_WALL when it must; None when no stretch is left."""
+    def clear(c, ww):
+        return ww / 2 + 0.15 <= c <= L - ww / 2 - 0.15 and all(c + ww / 2 <= t0 or c - ww / 2 >= t1 for t0, t1 in taken)
+    ww = w
+    while ww >= min(w, MIN_WALL):
+        cands = [s] + [t1 + ww / 2 for _, t1 in taken] + [t0 - ww / 2 for t0, _ in taken]
+        ok = [c for c in cands if clear(c, ww)]
+        if ok:
+            return min(ok, key=lambda c: abs(c - s)), ww
+        ww -= 1.0
+    return None
 
 
 def resolve(out_dir):
@@ -276,7 +331,7 @@ def resolve(out_dir):
             fit.update(dress=True, pavilion=False, top=3.2)
         elif w.get("glass_top") is not None and not fit.get("pavilion", False):
             # a host with its own shop glass is dressed: the sign hangs at the top of its glass
-            fit.update(dress=True, top=float(w["glass_top"]))
+            fit.update(dress=True, top=max(float(w["glass_top"]), 2.6))   # a low glass line: the sign still clears a door
         a, b, n = p["a"], p["b"], p["n"]
         mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
         door = [round(mid[0] + n[0] * (proud + 1.0), 1), round(mid[1] + n[1] * (proud + 1.0), 1)]

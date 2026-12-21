@@ -363,9 +363,15 @@ static func add_chain_front(st: SurfaceTool, xf: Transform3D, chain: String, w: 
 		_door(st, xf, door_u, frame, glass)
 		built.append_array(["glazing %.1f m" % gh, "door"])
 	if bool(fit.get("foil", false)):
-		_b(st, xf, Vector3(-door_u * 0.3, 1.5, 0.05), Vector3(maxf(1.0, w - 3.0), 1.6, 0.01), Color("#5fa83a"))
-		_b(st, xf, Vector3(-door_u * 0.3, 1.0, 0.055), Vector3(maxf(1.0, w - 3.4), 0.3, 0.01), Color("#e8c13a"))
-		built.append("fruit-and-veg foil")
+		if chain == "frogs":
+			# solid chain-green foil on the lower glass beside the door, a cream band at its top (cards: "solid green foil")
+			_b(st, xf, Vector3(-door_u * 0.3, 1.0, 0.05), Vector3(maxf(1.0, w - 3.4), 1.4, 0.01), col)
+			_b(st, xf, Vector3(-door_u * 0.3, 1.76, 0.055), Vector3(maxf(1.0, w - 3.4), 0.12, 0.01), ink)
+			built.append("green window foil")
+		else:
+			_b(st, xf, Vector3(-door_u * 0.3, 1.5, 0.05), Vector3(maxf(1.0, w - 3.0), 1.6, 0.01), Color("#5fa83a"))
+			_b(st, xf, Vector3(-door_u * 0.3, 1.0, 0.055), Vector3(maxf(1.0, w - 3.4), 0.3, 0.01), Color("#e8c13a"))
+			built.append("fruit-and-veg foil")
 	if pavilion:
 		var h := maxf(float(fit.get("h", 5.0)), 4.6)
 		# entrance canopy over the door: a flat slab on two posts, its edge in the chain colour
@@ -378,7 +384,7 @@ static func add_chain_front(st: SurfaceTool, xf: Transform3D, chain: String, w: 
 		# the sign band on the parapet: the whole front, the word as big as the band allows
 		var bh := clampf(h - top - 0.3, 1.0, 1.6)
 		var by := h - bh * 0.5 - 0.1
-		_sign_box(st, xf, Vector3(0, by, 0.0), w, bh, col, ink, word, true)
+		_sign_box(st, xf, Vector3(0, by, 0.0), w, bh, col, ink, word, true, chain)
 		built.append("parapet sign band %.1f m" % bh)
 		var park := float(fit.get("parking", 0.0))
 		if park >= 9.0:
@@ -398,19 +404,31 @@ static func add_chain_front(st: SurfaceTool, xf: Transform3D, chain: String, w: 
 		return built
 	# built-in: the big sign box at the host's glass top, the bug mark at its left end
 	var sh := 1.2 if top <= 4.6 else 1.4
-	_sign_box(st, xf, Vector3(0, top + sh * 0.5 + 0.05, 0.0), w, sh, col, ink, word, w >= 5.0)
+	_sign_box(st, xf, Vector3(0, top + sh * 0.5 + 0.05, 0.0), w, sh, col, ink, word, w >= 5.0, chain)
 	built.append("sign box %.1f m" % sh)
-	if room >= BLADE_OUT:
-		# the lit cube sign out from the wall at the far end from the door, seen down the street
-		var cu := (-w * 0.5 + 0.6) if door_u > 0.0 else (w * 0.5 - 0.6)
+	var corner := float(fit.get("corner_end", 0.0))
+	if corner != 0.0:
+		# a corner shop: the sign turns the corner, a short return box on the side street's wall
+		# (fit corner_end -1/+1 the a/b end, corner_turn the wall's turn there in radians)
+		var rw := minf(2.4, float(fit.get("corner_len", 2.4)))
+		var turn := float(fit.get("corner_turn", PI * 0.5))
+		var cxf := xf * Transform3D(Basis(Vector3.UP, corner * turn), Vector3(corner * w * 0.5, 0.0, 0.0))
+		_sign_box(st, cxf, Vector3(corner * (rw * 0.5 + 0.05), top + sh * 0.5 + 0.05, 0.0), rw, sh, col, ink, "", false, chain)
+		if corner > 0.0:   # the main box's badge already stands at its left (-x) end
+			_chain_mark(st, cxf, Vector3(corner * (rw * 0.5 + 0.05), top + sh * 0.5 + 0.05, 0.3), sh * 0.9, chain, col, ink)
+		built.append("corner return %.1f m" % rw)
+	if room >= BLADE_OUT and corner == 0.0 and w >= 8.0:   # on a narrow front it would cover the word
+		# the lit cube sign out from the wall at the end away from the box's badge (the badge stands
+		# at its -x end), seen down the street; a corner shop's return box does its job
+		var cu := w * 0.5 - 0.6
 		var cy := top + sh + 0.2
 		_b(st, xf, Vector3(cu, cy + 0.45, 0.35), Vector3(0.08, 0.08, 0.7), frame)
 		var c := Vector3(cu, cy, 0.95)
 		_b(st, xf, c, Vector3(0.9, 0.9, 0.9), col)
-		_butterfly(st, xf, c + Vector3(0, 0, 0.46), 0.75, ink, Color("#2a2330"))
+		_chain_mark(st, xf, c + Vector3(0, 0, 0.46), 0.75, chain, col, ink)
 		for side in [-1.0, 1.0]:   # and on the two faces that look along the street
 			var sxf := xf * Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3(cu, 0.0, 0.95))
-			_butterfly(st, sxf, Vector3(0, cy, 0.46), 0.75, ink, Color("#2a2330"))
+			_chain_mark(st, sxf, Vector3(0, cy, 0.46), 0.75, chain, col, ink)
 		built.append("cube sign")
 	return built
 
@@ -419,16 +437,17 @@ static func add_chain_front(st: SurfaceTool, xf: Transform3D, chain: String, w: 
 ## when `mark`, the chain's badge at its left end: a round plate taller than the box (it stands out
 ## above and below it, F 2026-12-13: the logo must stand out and stick in the memory) with the bug.
 static func _sign_box(st: SurfaceTool, xf: Transform3D, c: Vector3, w: float, h: float, col: Color, ink: Color,
-		word: String, mark: bool) -> void:
+		word: String, mark: bool, chain := "biedronix") -> void:
 	# the catalogue's own colours (BIEDRONIX: yellow box, red word, F 2026-12-13) on a white badge
 	var face := col
 	var letters := ink.lightened(0.15)   # a red word glows weakly at night: a lighter red holds up
 	var badge := Color("#f7f5f0")
 	var bug_body := ink
-	var bug_dots := Color("#2a2330")
 	_b(st, xf, c + Vector3(0, 0, 0.12), Vector3(w, h, 0.24), col.darkened(0.55))
 	# the face keeps its colour at night (a lit face washes to white in the night grade), the letters and the mark glow
 	_b(st, xf, c + Vector3(0, 0, 0.245), Vector3(w - 0.12, h - 0.12, 0.02), face)
+	if word == "" and not mark:
+		return   # a bare box (a corner return carries only the mark)
 	var bd := h * 1.45 if mark else 0.0
 	var room := w - 0.6 - bd
 	var px := minf(h * 0.72 / 7.0, room / float(PixelFont.width(word)))
@@ -436,11 +455,15 @@ static func _sign_box(st: SurfaceTool, xf: Transform3D, c: Vector3, w: float, h:
 	var x0 := -tw * 0.5 + bd * 0.5
 	if mark:
 		var bc := c + Vector3(-w * 0.5 + bd * 0.5 + 0.1, 0, 0.3)
-		# a round plate (three boxes make an octagon), rimmed in the dark frame colour
-		for sz in [Vector2(bd, bd * 0.42), Vector2(bd * 0.42, bd), Vector2(bd * 0.84, bd * 0.84)]:
-			_b(st, xf, bc + Vector3(0, 0, -0.03), Vector3(sz.x + 0.1, sz.y + 0.1, 0.04), col.darkened(0.55))
-			_b(st, xf, bc, Vector3(sz.x, sz.y, 0.04), badge)
-		_butterfly(st, xf, bc + Vector3(0, 0, 0.03), bd * 0.74, bug_body, bug_dots)
+		if ChainCatalogue.mark(chain) == "lily_pad_24":
+			# the pad is its own badge: no plate, it stands proud of the box above and below
+			_lily_pad(st, xf, bc, bd, col, ink)
+		else:
+			# a round plate (three boxes make an octagon), rimmed in the dark frame colour
+			for sz in [Vector2(bd, bd * 0.42), Vector2(bd * 0.42, bd), Vector2(bd * 0.84, bd * 0.84)]:
+				_b(st, xf, bc + Vector3(0, 0, -0.03), Vector3(sz.x + 0.1, sz.y + 0.1, 0.04), col.darkened(0.55))
+				_b(st, xf, bc, Vector3(sz.x, sz.y, 0.04), badge)
+			_chain_mark(st, xf, bc + Vector3(0, 0, 0.03), bd * 0.74, chain, col, bug_body)
 		x0 = -w * 0.5 + bd + 0.3 + (w - bd - 0.4 - tw) * 0.5
 	var org := xf * Vector3(x0 + c.x, c.y + 3.5 * px + PixelFont.BODY * px, c.z + 0.265)
 	PixelFont.add_quads(st, word, org, xf.basis.x.normalized(), -xf.basis.y.normalized(), px, letters, LIT_SIGN)
@@ -494,6 +517,71 @@ static func _podium_canopy(st: SurfaceTool, xf: Transform3D, w: float, fit: Dict
 	var sw := minf(w * 0.6, 12.0)
 	_sign_box(st, xf, Vector3(w * 0.5 - sw * 0.5 - 0.6, h - 0.6, out + 0.2), sw, 1.0, col, ink, word, true)
 	return ["podium %.0f m" % h, "two storeys of green-framed glass", "%d red columns" % nred, "canopy %.1f m on steel posts" % out, "sign on the canopy band"]
+
+
+## The chain's mark d across at c (frame of xf), facing +z: the catalogue's `mark` (BIEDRONIX the
+## butterfly in the letters' colour `b`, FROGS the lily pad on the fascia green `a` with `b` the cream 24).
+static func _chain_mark(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, chain: String, a: Color, b: Color) -> void:
+	match ChainCatalogue.mark(chain):
+		"lily_pad_24":
+			_lily_pad(st, xf, c, d, a, b)
+		"butterfly":
+			_butterfly(st, xf, c, d, b, Color("#2a2330"))
+		"basket":
+			_basket(st, xf, c, d, a)
+		"paw":
+			_paw(st, xf, c, d, a)
+		"heart":
+			_heart(st, xf, c, d, a)
+
+
+## The FROGS mark (plan v2, F's parody rule: our name and our mark, the colours may echo the real
+## chain): a dark green octagonal lily pad with a wedge cut out of its top right (the notch every
+## lily pad has), a cream "24" on it. No frog face, no eyes, nothing of the real chain's frog. d
+## across at c, facing +z; `green` the fascia, `cream` the letters. About 60 triangles.
+static func _lily_pad(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, green: Color, cream: Color) -> void:
+	var pad := green.darkened(0.5)
+	for sz in [Vector2(d, d * 0.42), Vector2(d * 0.42, d), Vector2(d * 0.84, d * 0.84)]:
+		_b(st, xf, c + Vector3(0, 0, -0.01), Vector3(sz.x + 0.08, sz.y + 0.08, 0.03), cream)
+		_b(st, xf, c, Vector3(sz.x, sz.y, 0.04), pad)
+	# the notch: a wedge out of the pad's top right, in the cream of the rim
+	_b(st, xf, c + Vector3(d * 0.33, d * 0.33, 0.025), Vector3(d * 0.2, d * 0.2, 0.02), cream)
+	var px := d * 0.06
+	var tw := PixelFont.width("24") * px
+	var org := xf * Vector3(c.x - tw * 0.5 - d * 0.04, c.y + 3.5 * px + PixelFont.BODY * px - d * 0.06, c.z + 0.035)
+	PixelFont.add_quads(st, "24", org, xf.basis.x.normalized(), -xf.basis.y.normalized(), px, cream, LIT_SIGN)
+
+
+## The MIDL mark (plan v2: an original mark, nothing of the real chain's round logo): a shopping
+## basket in the fascia colour `col` on the white badge, its body widening upward, two pale slats
+## and a handle arch. d across, facing +z at c.
+static func _basket(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, col: Color) -> void:
+	for k in 3:   # the body: three bands, the top one widest
+		_b(st, xf, c + Vector3(0, -d * 0.28 + k * d * 0.14, 0), Vector3(d * (0.5 + k * 0.08), d * 0.15, 0.02), col, LIT_SIGN)
+	for k in 2:   # the slats between the bands
+		_b(st, xf, c + Vector3(0, -d * 0.21 + k * d * 0.14, 0.012), Vector3(d * (0.44 + k * 0.08), d * 0.03, 0.01), Color("#f7f5f0"))
+	for side in [-1.0, 1.0]:   # the handle: two posts and a bar over them
+		_b(st, xf, c + Vector3(side * d * 0.2, d * 0.13, 0), Vector3(d * 0.06, d * 0.26, 0.02), col, LIT_SIGN)
+	_b(st, xf, c + Vector3(0, d * 0.27, 0), Vector3(d * 0.46, d * 0.06, 0.02), col, LIT_SIGN)
+
+
+## The ROSOMAK mark (ROSOMAK = wolverine; an original mark, not the real chain's): a paw print in
+## the fascia colour `col` on the white badge, a broad pad under four toes on an arc. d across.
+static func _paw(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, col: Color) -> void:
+	_b(st, xf, c + Vector3(0, -d * 0.16, 0), Vector3(d * 0.42, d * 0.28, 0.02), col, LIT_SIGN)
+	_b(st, xf, c + Vector3(0, -d * 0.16, 0), Vector3(d * 0.3, d * 0.36, 0.02), col, LIT_SIGN)
+	for t in [[-0.27, 0.06], [-0.1, 0.22], [0.1, 0.22], [0.27, 0.06]]:
+		_b(st, xf, c + Vector3(d * float(t[0]), d * float(t[1]), 0), Vector3(d * 0.14, d * 0.17, 0.02), col, LIT_SIGN)
+
+
+## The HEJ BEJBE mark (an original mark): a heart in the fascia pink `col` on the white badge, two
+## round lobes over stepped bands down to the point. d across, facing +z at c.
+static func _heart(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, col: Color) -> void:
+	for side in [-1.0, 1.0]:
+		_b(st, xf, c + Vector3(side * d * 0.15, d * 0.14, 0), Vector3(d * 0.28, d * 0.22, 0.02), col, LIT_SIGN)
+		_b(st, xf, c + Vector3(side * d * 0.15, d * 0.14, 0), Vector3(d * 0.2, d * 0.3, 0.02), col, LIT_SIGN)
+	for k in 4:
+		_b(st, xf, c + Vector3(0, d * (0.02 - k * 0.1), 0), Vector3(d * (0.58 - k * 0.14), d * 0.11, 0.02), col, LIT_SIGN)
 
 
 ## The BIEDRONIX mark (F 2026-12-13: keep the name, not the ladybird, "some other animal, a

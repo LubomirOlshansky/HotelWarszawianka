@@ -9,16 +9,50 @@ extends Node
 ## the left and right: a sound from the side of the court comes from that side. Godot's own 3D panning
 ## is much narrower than the original's. All of them go with the node.
 
+const Metrics := preload("res://scripts/padel3d/metrics.gd")
 const Sfx := preload("res://scripts/sfx.gd")
-const DIR := "res://audio/padel3d/"
 const BUS := &"Padel3D"
 const VOICES := 14
 ## How much quieter the far ear is on each side bus, dB, and how much one degree off the middle of the
 ## picture asks for.
 const SIDES: Array[float] = [-9.0, -4.5, 0.0, 4.5, 9.0]
 const SIDE_PER_DEGREE := 0.38
-const TAKES := {"hit_flat": 3, "hit_soft": 3, "floor": 3, "glass": 3, "fence": 2, "net": 2, "shoe": 3,
-	"clap_small": 2, "clap_big": 1, "ooh": 1}
+## These compressed sources load with the match script on the padel art worker.
+const CLIPS := {
+	"hit_flat": [preload("res://audio/padel3d/hit_flat_1.wav"),
+		preload("res://audio/padel3d/hit_flat_2.wav"),
+		preload("res://audio/padel3d/hit_flat_3.wav")],
+	"hit_soft": [preload("res://audio/padel3d/hit_soft_1.wav"),
+		preload("res://audio/padel3d/hit_soft_2.wav"),
+		preload("res://audio/padel3d/hit_soft_3.wav")],
+	"floor": [preload("res://audio/padel3d/floor_1.wav"),
+		preload("res://audio/padel3d/floor_2.wav"),
+		preload("res://audio/padel3d/floor_3.wav")],
+	"glass": [preload("res://audio/padel3d/glass_1.wav"),
+		preload("res://audio/padel3d/glass_2.wav"),
+		preload("res://audio/padel3d/glass_3.wav")],
+	"fence": [preload("res://audio/padel3d/fence_1.wav"),
+		preload("res://audio/padel3d/fence_2.wav")],
+	"net": [preload("res://audio/padel3d/net_1.wav"),
+		preload("res://audio/padel3d/net_2.wav")],
+	"shoe": [preload("res://audio/padel3d/shoe_1.wav"),
+		preload("res://audio/padel3d/shoe_2.wav"),
+		preload("res://audio/padel3d/shoe_3.wav")],
+	"clap_small": [preload("res://audio/padel3d/clap_small_1.wav"),
+		preload("res://audio/padel3d/clap_small_2.wav")],
+	"clap_big": [preload("res://audio/padel3d/clap_big_1.wav")],
+	"ooh": [preload("res://audio/padel3d/ooh_1.wav")],
+	"say_play": [preload("res://audio/padel3d/voice/play.mp3")],
+	"say_deuce": [preload("res://audio/padel3d/voice/deuce.mp3")],
+	"say_game": [preload("res://audio/padel3d/voice/game.mp3")],
+	"say_match": [preload("res://audio/padel3d/voice/match.mp3")],
+	"say_mine": [preload("res://audio/padel3d/voice/mine.mp3")],
+	"say_glass": [preload("res://audio/padel3d/voice/glass.mp3")],
+	"say_swap": [preload("res://audio/padel3d/voice/swap.mp3")],
+}
+const BIRDS := [preload("res://audio/sfx/birds_a.wav"), preload("res://audio/sfx/birds_b.wav")]
+const HALL_BED := preload("res://audio/padel3d/bed_hall_1.wav")
+const COURT_BED := preload("res://audio/padel3d/bed_court_1.wav")
 const SOFT: Array[StringName] = [&"lob", &"slice", &"drop", &"bandeja"]
 ## A call comes this long after the hit it answers, at most one every CALL_GAP seconds; one for a
 ## free ball only every other time, one for the glass always.
@@ -49,7 +83,7 @@ var _since_call := 99.0
 var _bird := 3.0
 
 
-func setup(hall: bool) -> void:
+func setup(hall: bool, metrics: Metrics = null) -> void:
 	_hall = hall
 	_rng.seed = 87
 	var echoes: Array[AudioEffect] = []
@@ -68,15 +102,12 @@ func setup(hall: bool) -> void:
 			var lean := AudioEffectPanner.new()
 			lean.pan = signf(SIDES[i]) * (1.0 - db_to_linear(-absf(SIDES[i])))
 			Sfx.add_scene_bus(_side_bus(i), BUS, [lean])
-	for n: String in TAKES:
-		var all: Array[AudioStream] = []
-		for k in TAKES[n]:
-			all.append(load(DIR + "%s_%d.wav" % [n, k + 1]))
-		_streams[n] = all
-	for n: String in ["play", "deuce", "game", "match", "mine", "glass", "swap"]:
-		_streams["say_" + n] = [load(DIR + "voice/" + n + ".mp3")]
+	var started := Time.get_ticks_usec()
+	_streams = CLIPS.duplicate()
 	if not hall:
-		_streams["bird"] = [load("res://audio/sfx/birds_a.wav"), load("res://audio/sfx/birds_b.wav")]
+		_streams["bird"] = BIRDS
+	if metrics != null:
+		metrics.mark("sound_clip_setup", started)
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
 		p.bus = BUS
@@ -87,7 +118,7 @@ func setup(hall: bool) -> void:
 	add_child(_umpire)
 	_bed = AudioStreamPlayer.new()
 	_bed.bus = BUS
-	var air: AudioStreamWAV = (load(DIR + ("bed_hall_1.wav" if hall else "bed_court_1.wav")) as AudioStreamWAV).duplicate()
+	var air: AudioStreamWAV = (HALL_BED if hall else COURT_BED).duplicate()
 	air.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	air.loop_end = roundi(air.get_length() * air.mix_rate)
 	_bed.stream = air
