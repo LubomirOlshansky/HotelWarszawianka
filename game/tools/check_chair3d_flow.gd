@@ -1658,10 +1658,15 @@ func _race_layout(layout: Layout, tag: String) -> void:
 	}
 	for key: String in expected:
 		var r: Rect2 = expected[key]
-		if Access.left_handed and key in ["back", "stick", "stick_face", "item", "nitro", "drift", "brake", "recover"]:
+		if Access.left_handed and key in ["map", "back", "stick", "stick_face", "item", "nitro", "drift", "brake", "recover"]:
 			r.position.x = w - r.end.x
 		if layout.race_hits[key] != layout.rect(r.position.x, r.position.y, r.size.x, r.size.y):
 			_fails.append(tag + " %s differs from the A04 point geometry" % key)
+	# Review 2026-12-21, OP21-D1: the numbers above copy the layout's own, so also ask that no control
+	# lies on the floor plan, in either hand.
+	for key: String in ["pause", "standing", "ticker", "back", "stick", "item", "nitro", "drift", "brake", "recover", "recover_wide", "speed", "skip"]:
+		if layout.race_hits["map"].intersects(layout.race_hits[key]):
+			_fails.append(tag + " %s covers the race mini-map" % key)
 
 
 func _layout_lobby(floor: CanvasLayer, layout: RefCounted, fixture: String) -> void:
