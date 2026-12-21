@@ -76,7 +76,7 @@ func build() -> void:
 		# existing shadow-casting batch, so the day dressing adds no draw item.
 		var north := islands[0]
 		var end := north.at(north.east - EAST_INSET)
-		pour(solid.commit(), true, "CentralnaNorthDressing", Vector2(end.x, end.z))
+		pour(solid, true, "CentralnaNorthDressing", Vector2(end.x, end.z))
 		var lights := MeshInstance3D.new()
 		lights.name = "CentralnaNorthLights"
 		lights.mesh = night.commit()

@@ -78,7 +78,9 @@ func _grab_parked(spots: Array[Transform3D], _mesh: Mesh, _material: Material, _
 class Collector extends Node:
 	var meshes: Array[Mesh] = []
 
-	func take(mesh: ArrayMesh, _shadows: bool, _sector_anchor := Vector2.INF) -> void:
+	func take(arrays: Array, _shadows: bool, _sector_anchor: Vector2) -> void:
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		meshes.append(mesh)
 
 
