@@ -184,10 +184,10 @@ const TOWERS := [
 	# aluminium grid, not green; a white roof edge.
 	{"key": "widok", "use": "office", "osm": "Widok Towers", "style": S_GRID, "glass": "#86a3b8", "roof": "#c6cbcf", "cool": true},
 	# The PZU Tower's two stepped glass volumes (92 and 97 m, one round-topped) in pale
-	# green-blue glass with ribbon bands, and its slim white mast (106 m). JM Tower's grey fins
-	# stand on dark navy glass (a dozen small mapped pilasters in #bfbfc4: kept as mapped).
+	# green-blue glass with ribbon bands, and its slim white mast (106 m).
 	{"key": "pzu", "use": "office", "osm": "PZU Tower", "style": S_RIBBON, "glass": "#8fb5bd", "roof": "#c4cccf"},
-	{"key": "jm", "use": "mixed", "osm": "JM Tower", "style": S_FINS, "glass": "#2b4560", "roof": "#7d878e", "mapped": true},
+	# JM Tower's dedicated mixed-use builder retains the narrow mapped alloy ribs.
+	{"key": "jm", "use": "mixed", "osm": "JM Tower", "glass": "#263d57", "mapped": true},
 	# Babka Tower (Rondo Zgrupowania AK "Radosław", 2000; spec babka.md, F's photos): a pale grey
 	# stone tower with punched windows and a glazed loggia column on each face, the cable firm's
 	# parody name on the top floor, a red mast, and the stone office block round its foot (_babka).
@@ -534,8 +534,8 @@ const INFO := {
 	"widok": ["Widok Towers", "95 m przy Alejach Jerozolimskich.", "95 m on Al. Jerozolimskie."],
 	"pzu": ["Wieża PZU", "Biurowiec przy Alejach Jana Pawła II: dwie szklane bryły, jedna z okrągłym szczytem.",
 			"An office tower on Al. Jana Pawła II: two glass volumes, one with a round top."],
-	"jm": ["JM Tower", "Biurowiec przy Alejach Jerozolimskich, ciemne szkło i szare żebra.",
-			"An office tower on Al. Jerozolimskie, dark glass and grey fins."],
+	"jm": ["JM Tower", "Wieża przy Grzybowskiej 45 z hotelem na górnych piętrach.",
+			"Tower at 45 Grzybowska Street with a hotel on the upper floors."],
 	"babka": ["Babka Tower",
 			"96 m przy rondzie Babka. Mieszkania nad biurami, z 2000 roku.",
 			"96 m at the Babka roundabout. Flats over offices, from 2000."],
@@ -4550,6 +4550,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_grzybowska63", [s])
 			"platinum_a", "platinum_b":
 				_run(&"_build_platinum", [s, key == "platinum_a"])
+			"jm":
+				_run(&"_build_jm", [s])
 			_:
 				if key.begins_with("church_"):
 					_run(&"_build_church", [s])

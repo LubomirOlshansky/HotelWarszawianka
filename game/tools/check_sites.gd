@@ -31,7 +31,7 @@ const TrendJob := preload("res://scripts/trend_job.gd")
 const MIN_BASELINE_KEYS := 1000
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
-		"grzybowska63": 2150, "platinum_a": 1800, "platinum_b": 1800,
+		"grzybowska63": 2150, "platinum_a": 1800, "platinum_b": 1800, "jm": 1350,
 		# The Aleje north front for the time-and-weather reel (2026-12-13).
 		"aleje2": 3350, "aleje4": 2150, "aleje4a": 1600, "sowa": 2300, "jerozolimskie6": 1700,
 		"nordic_park": 3000,
@@ -2650,7 +2650,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
-		"grzybowska63", "platinum_a", "platinum_b":
+		"grzybowska63", "platinum_a", "platinum_b", "jm":
 			marks.build(rec, Rect2(), key)
 		"sowa", "jerozolimskie6", "aleje2", "aleje4", "aleje4a":
 			marks.build(rec, Rect2(), key)

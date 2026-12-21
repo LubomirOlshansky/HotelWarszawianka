@@ -10141,6 +10141,89 @@ func _build_katakumby(site: Dictionary) -> void:
 			_kquad(u - 3.71, u + 3.71, y, y + 0.68, backing, Color("#8a775d"))
 
 
+# --- Grzybowska 45: JM Tower ---------------------------------------------------------------
+
+# The four main corners of the mapped shaft, without the survey notches at the bases of the ribs.
+const JM_SHAFT := [Vector2(-2315.4, -35.3), Vector2(-2289.5, -45.1),
+		Vector2(-2281.0, -22.6), Vector2(-2306.9, -12.8)]
+const JM_LINK := [Vector2(-2288.3, -39.5), Vector2(-2284.5, -40.5),
+		Vector2(-2280.2, -28.7), Vector2(-2283.9, -27.5)]
+const JM_GLASS := Color("#263d57")  # The cool navy between the ribs in the southwest street view.
+const JM_RIB := Color("#bfbfc4")  # The mapped grey alloy ribs.
+const JM_FLOOR := 3.3
+const JM_DATUM := 7.0
+const JM_HOTEL_ROW := 16  # The datum is level 2. Hotel floors are 18–27.
+const JM_ROOM_ROWS := 26
+const JM_DECK := 96.7
+
+
+func _build_jm(site: Dictionary) -> void:
+	var zone: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(zone)
+	var g := _g
+	var shaft := PackedVector2Array(JM_SHAFT)
+	var base := Geometry2D.offset_polygon(shaft, -0.46)[0]
+	var office := kit_glass_mode(GlassProfiles.JM_OFFICES)
+	var hotel := kit_glass_mode(GlassProfiles.JM_HOTEL)
+	var run := 0.0
+	# kit_front_out directs each front with the street on its left. Walk in that
+	# direction too, so the glazing run advances through neighbouring corners.
+	for side in range(shaft.size() - 1, -1, -1):
+		var a := shaft[side]
+		var b := shaft[(side + 1) % shaft.size()]
+		var out := _out(shaft, a, b)
+		var width := kit_front_out(a, b, out)
+		for floor in JM_ROOM_ROWS:
+			var y := g + JM_DATUM + floor * JM_FLOOR
+			# The slab is physical. Its upper edge meets the pane on the same plane.
+			kit_shade(0.0, width, y + 0.55, 0.55, PAL_DARK_STEEL, 0.0)
+			_mode = office if floor < JM_HOTEL_ROW else hotel
+			_wall(_o, _w(width, 0.0), y + 0.55, g + JM_DATUM + (floor + 1) * JM_FLOOR,
+					out, JM_GLASS, run)
+			_mode = M_STONE
+		run += width
+		_wall(a, b, g + JM_DATUM + JM_ROOM_ROWS * JM_FLOOR, g + JM_DECK, out, PAL_DARK_STEEL)
+
+	# The shaft projects over a glazed two-storey plinth. The east return is opaque
+	# at the link to the low Żelazna wing.
+	_prism(base, g - 0.45, g + JM_DATUM, PAL_DARK_STEEL, Color.TRANSPARENT, M_STONE)
+	_soffit(shaft, g + JM_DATUM, PAL_DARK_STEEL)
+	for side in base.size():
+		var a := base[side]
+		var b := base[(side + 1) % base.size()]
+		var out := _out(base, a, b)
+		if out.x > 0.8:
+			continue
+		var width := kit_front_out(a, b, out)
+		kit_use(Use.LOBBY)
+		var spans := [Vector2(0.6, width - 0.6)]
+		if out.y > 0.8:
+			var left := width * 0.38
+			var right := width * 0.62
+			spans = [Vector2(0.6, left), Vector2(right, width - 0.6)]
+			kit_lobby(left, right, 3.65, Color("#aa9077"), true)
+			kit_canopy(width * 0.5, g + 3.86, width * 0.112, 1.6, PAL_DARK_STEEL, PAL_ALUMINIUM)
+			kit_curtain(left + 0.09, right - 0.09, g + 4.2, g + 6.3, 2.4, 3.1,
+					JM_GLASS.darkened(0.28), PAL_DARK_STEEL, PAL_ALUMINIUM.darkened(0.4))
+		for span: Vector2 in spans:
+			kit_curtain(span.x, span.y, g + 0.12, g + 6.3, 2.4, 3.1,
+					JM_GLASS.darkened(0.28), PAL_DARK_STEEL, PAL_ALUMINIUM.darkened(0.4))
+		kit_ledge(0.6, width - 0.6, g + 6.35, 0.38, PAL_DARK_STEEL, 0.16)
+
+	_cap(shaft, g + JM_DECK, PAL_ROOF_DARK)
+	var plant := Geometry2D.offset_polygon(shaft, -3.8)[0]
+	_prism(plant, g + JM_DECK, g + 98.0, PAL_DARK_STEEL, PAL_ROOF_GREY, M_STONE, M_STONE)
+	_collide(base)
+	for part: Dictionary in _parts_in(zone, func(b: Dictionary) -> bool: return b["c"] == "#bfbfc4" and b["h"] == 98.0):
+		var ring := kit_ccw(_pts(part["p"]))
+		var foot := g + float(part["mh"])
+		_prism(ring, foot if foot > g else g - 0.45, g + 98.0, JM_RIB, JM_RIB, M_STONE, M_STONE)
+
+	var link := kit_ccw(PackedVector2Array(JM_LINK))
+	_prism(link, g - 0.45, g + 4.9, PAL_DARK_STEEL, PAL_ROOF_DARK, M_STONE, M_STONE)
+	_collide(link)
+
+
 # --- Grzybowska 61–63: Chilton and Platinum Towers -------------------------------------------
 
 # The hotel finish comes from the supplier's white enamel specification and the Łucka photos.

@@ -344,6 +344,7 @@ func _check_crowns() -> void:
 			_fails.append("wtt has no ribbon glazing above 162 m")
 	_check_tower_uses(marks, marks_script.get_script_constant_map()["TOWERS"])
 	_check_b1a_uses(marks)
+	_check_b1b_uses(marks)
 	_check_keep(marks)
 	map.free()
 
@@ -413,6 +414,8 @@ func _check_tower_uses(marks: RefCounted, towers: Array) -> void:
 			var mode := rec.codes[i]
 			if key in offices and int(mode) == int(KIT.M_PANE):
 				var cls := int(KIT.unpack_pane(mode).x)
+				if key == "blk_238169923" and cls != KIT.PANE_OFFICE_ROOM:
+					seen["imported panes outside the office-room class"] = true
 				if cls == KIT.PANE_HOME:
 					seen["home-class panes on office faces"] = true
 				found_office = found_office or cls in [KIT.PANE_OFFICE, KIT.PANE_OFFICE_ROOM]
@@ -485,6 +488,64 @@ func _check_b1a_uses(marks: RefCounted) -> void:
 		seen.sort()
 		if seen != expected[2] or not invalid.is_empty():
 			_fails.append("%s has pane classes %s and unexpected materials %s" % [key, seen, invalid.keys()])
+
+
+func _check_b1b_uses(marks: RefCounted) -> void:
+	var jm := CrownRecorder.new()
+	marks.build(jm, Rect2(), "jm")
+	var office := KIT.kit_glass_mode(KIT.GlassProfiles.JM_OFFICES)
+	var hotel := KIT.kit_glass_mode(KIT.GlassProfiles.JM_HOTEL)
+	# Levels 2–17 are offices, 18–27 hotel rooms. Both start counting at grade + 7.
+	var rows := PackedInt32Array()
+	rows.resize(26)
+	var lobby := false
+	for i in range(0, jm.pos.size(), 3):
+		var code := jm.codes[i]
+		var low := minf(jm.pos[i].y, minf(jm.pos[i + 1].y, jm.pos[i + 2].y))
+		var high := maxf(jm.pos[i].y, maxf(jm.pos[i + 1].y, jm.pos[i + 2].y))
+		match int(code):
+			int(KIT.M_GLASS):
+				var row := roundi((low - 7.55) / 3.3)
+				if row < 0 or row >= rows.size() or code != (office if row < 16 else hotel) \
+						or absf(low - (7.55 + row * 3.3)) > 0.001 or absf(high - (10.3 + row * 3.3)) > 0.001:
+					_fails.append("jm has wrong glazing at %.2f–%.2f m (code %s)" % [low, high, code])
+					break
+				for v in range(i, i + 3):
+					if not is_equal_approx(jm.uvs[v].y, jm.pos[v].y):
+						_fails.append("jm curtain UV resets above the grade datum")
+						break
+				rows[row] += 1
+			int(KIT.M_PANE):
+				if high > 7.0 or int(KIT.unpack_pane(code).x) != KIT.PANE_LOBBY:
+					_fails.append("jm has an occupied pane outside the lobby")
+					break
+				lobby = true
+			int(KIT.M_SKIN):
+				_fails.append("jm emitted a legacy skin over the mapped ribs or crown")
+				break
+	if not lobby or rows.count(8) != rows.size():
+		_fails.append("jm needs a lobby and four profiled faces on each occupied floor")
+
+	var m32 := CrownRecorder.new()
+	marks.build(m32, Rect2(), "m32")
+	var office_panes := 0
+	for code in m32.codes:
+		if int(code) != int(KIT.M_PANE):
+			continue
+		if int(KIT.unpack_pane(code).x) != KIT.PANE_OFFICE_ROOM:
+			_fails.append("m32 emitted a pane outside its office profile")
+			break
+		office_panes += 1
+	if office_panes == 0 or not m32.codes.has(KIT.M_PAVILION):
+		_fails.append("m32 needs office panes and its warm lobby")
+
+	var sign := CrownRecorder.new()
+	var first_sign: int = marks.signs.size()
+	marks.build(sign, Rect2(), "pepeo_tower")
+	var crown: Array = marks.signs.slice(first_sign)
+	if not sign.pos.is_empty() or crown.size() != 1 or crown[0][0] != "PEPEO ŻUBR" \
+			or not is_equal_approx((crown[0][1] as Vector3).y, 77.22527):
+		_fails.append("pepeo_tower must retain the imported block's existing sign record")
 
 
 func _service_material(mode: float) -> bool:

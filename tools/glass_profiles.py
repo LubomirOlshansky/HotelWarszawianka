@@ -22,12 +22,14 @@ PILOTS = {8: "S_MIRROR", 9: "S_MIRROR", 20: "S_MIRROR", 28: "S_RIBBON", 31: "S_G
 CURTAINS = {
     "LIM_OFFICES", "LIM_HOTEL", "VARSO_SHAFT", "SPEKTRUM_FIN", "FOREST_WINGS", "CEDET_UPPER",
     "HILTON", "PLATINUM_A_RECESS", "PLATINUM_B_RECESS",
+    "JM_OFFICES", "JM_HOTEL",
 }
 B1A = {
     "HILTON": (1, "hotel", 10, [1.6, 3.3], [-2570, 73]),
     "PLATINUM_A_RECESS": (2, "flat", 5, [3.0, 3.5], [-2516, 80]),
     "PLATINUM_B_RECESS": (3, "flat", 5, [3.0, 3.5], [-2465, 68]),
 }
+B1B = {"JM_OFFICES": (4, "office"), "JM_HOTEL": (5, "hotel")}
 
 
 def finite(value):
@@ -65,6 +67,11 @@ def ledger():
         expected = dict(name=name, family="S", use=use, datum=datum, module=module, anchor=anchor, slab=0)
         if name not in CURTAINS or any(rows[i][field] != value for field, value in expected.items()):
             raise ValueError(f"invalid B1a curtain at ID {i}: {name}")
+    for name, (i, use) in B1B.items():
+        expected = dict(name=name, family="N", use=use, datum=7, module=[1.5, 3.3],
+                        anchor=[-2298, -23], spandrel=0, mullion=0.075, slab=0)
+        if name not in CURTAINS or any(rows[i][field] != value for field, value in expected.items()):
+            raise ValueError(f"invalid B1b curtain at ID {i}: {name}")
     return rows
 
 

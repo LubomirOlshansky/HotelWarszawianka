@@ -551,8 +551,8 @@ const vec4 GLASS_MODULE[64] = vec4[64](
 	vec4(1.6, 3.3, 10.0, 0.16), // 1 HILTON
 	vec4(3.0, 3.5, 5.0, 0.16), // 2 PLATINUM_A_RECESS
 	vec4(3.0, 3.5, 5.0, 0.16), // 3 PLATINUM_B_RECESS
-	vec4(1.5, 3.3, 0.0, 0.18), // 4 JM_OFFICES
-	vec4(1.5, 3.3, 0.0, 0.18), // 5 JM_HOTEL
+	vec4(1.5, 3.3, 7.0, 0.0), // 4 JM_OFFICES
+	vec4(1.5, 3.3, 7.0, 0.0), // 5 JM_HOTEL
 	vec4(1.5, 4.0, 0.0, 0.18), // 6 HUB_B
 	vec4(1.5, 4.0, 0.0, 0.18), // 7 HUB_C
 	vec4(1.5, 4.0, 0.0, 0.18), // 8 SKYLINER
@@ -617,8 +617,8 @@ const vec2 GLASS_FRAME[64] = vec2[64](
 	vec2(0.16, 0.0), // 1 HILTON
 	vec2(0.16, 0.0), // 2 PLATINUM_A_RECESS
 	vec2(0.16, 0.0), // 3 PLATINUM_B_RECESS
-	vec2(0.075, 0.1), // 4 JM_OFFICES
-	vec2(0.075, 0.1), // 5 JM_HOTEL
+	vec2(0.075, 0.0), // 4 JM_OFFICES
+	vec2(0.075, 0.0), // 5 JM_HOTEL
 	vec2(0.075, 0.1), // 6 HUB_B
 	vec2(0.075, 0.1), // 7 HUB_C
 	vec2(0.075, 0.1), // 8 SKYLINER
@@ -947,8 +947,8 @@ const int GLASS_PILOT_SKIN[64] = int[64](
 	-2, // 1 HILTON
 	-2, // 2 PLATINUM_A_RECESS
 	-2, // 3 PLATINUM_B_RECESS
-	-1, // 4 JM_OFFICES
-	-1, // 5 JM_HOTEL
+	-2, // 4 JM_OFFICES
+	-2, // 5 JM_HOTEL
 	-1, // 6 HUB_B
 	-1, // 7 HUB_C
 	S_MIRROR, // 8 SKYLINER
