@@ -3784,6 +3784,24 @@ static func quest_mark(r: Vector2, radius: float, pt: float) -> Dictionary:
 	return {"at": r.limit_length(reach), "pinned": pinned, "dir": dir, "radius": QUEST_DOT * pt}
 
 
+## A quest's racers on the full map too (F 21 Dec, Nocny spot: "the rivals don't show on the map"):
+## a racer at screen point `p` inside `inner` is drawn there at QUEST_DOT_FULL pt; off the screen it
+## waits on the edge of `inner`, smaller, on the way to it (like the main line's star).
+static func full_quest_mark(p: Vector2, inner: Rect2, pt: float) -> Dictionary:
+	var on := inner.has_point(p)
+	return {"at": p if on else p.clamp(inner.position, inner.end), "edge": not on,
+			"radius": (QUEST_DOT_FULL if on else QUEST_DOT) * pt}
+
+
+## Radius of a quest racer on the full map, in points (bigger than the minimap's QUEST_DOT).
+const QUEST_DOT_FULL := 7.0
+
+
+## The quest racers last given to set_quest_dots, for the full map (map coordinates).
+func quest_dots() -> Dictionary:
+	return {"at": _quest_dots, "colour": _quest_dot_colours}
+
+
 # --- every frame -----------------------------------------------------------------------------
 
 ## RADIO held RADIO_HOLD s skips once per press (called every frame with the time; a check can
