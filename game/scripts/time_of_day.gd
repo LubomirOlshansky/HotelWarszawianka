@@ -837,7 +837,9 @@ func _apply(look: Dictionary, turn_sun := true) -> void:
 	post.set_shader_parameter("g_rod", look["g_rod"])
 	post.set_shader_parameter("g_rod_lift", look["g_rod_lift"])
 	for key: String in ["g_sat", "g_mist", "g_halation", "g_grain", "g_vignette"]:
-		post.set_shader_parameter(key, look[key])
+		# Mist and halation are the post pass's 16 extra screen taps: Low (no glow) skips them.
+		var film: float = look[key]
+		post.set_shader_parameter(key, film if glow_allowed or key not in ["g_mist", "g_halation"] else 0.0)
 	var glow: float = look["glow"]
 	env.glow_enabled = glow > 0.01 and glow_allowed
 	if env.glow_enabled:

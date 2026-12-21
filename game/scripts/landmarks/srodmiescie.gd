@@ -17569,7 +17569,6 @@ func _build_cst(site: Dictionary) -> void:
 	var points: Array[Vector3] = []
 	for at: Vector2 in [_telekom_point(-46.0, 40.0), _telekom_point(-26.9, 64.8)]:
 		points.append(Vector3(at.x, _g + 78.27, at.y))
-	aviation.append_array(points)
 	kit_aviation(points, 0.56)
 	_cst_tower_fronts(tower)
 	_g = _ground_under(slab)

@@ -121,6 +121,8 @@ var auto_yes := false
 ## (hour: float) -> bool: set the game's clock to `hour` (main.gd picks the look) and say whether
 ## the questline is open now. Unset: a closed questline only says when to come back.
 var skip_to: Callable
+## Opens the quests list at chapter `id` (main.gd wires phone.gd `_open_quests`); the handoff's WSZYSTKIE.
+var open_quests: Callable
 
 var defs: Array[Dictionary] = []
 ## The def whose friend is talking now (in person), -1 none; the card's age.
@@ -224,6 +226,7 @@ func _wire_handoff(call: Callable) -> void:
 	if act != null:
 		act.story_ring_shown = _ring_shown
 		act.handoff_to = _handoff
+		act.handoff_quests = open_quests
 		act.handoff_ready = playable
 		act.offer_empty = _offer_empty
 		act.story_closed = func(id: String) -> bool:
@@ -237,8 +240,16 @@ func _wire_handoff(call: Callable) -> void:
 
 
 ## The slot may have changed between drawing the button and dispatching the deferred press.
+## F 2026-12-20 playtest ("PLAY on the next chapter just starts it abruptly, with no explanation; it should be
+## a phone call"): GRAJ opens the next friend's call card (their portrait, the chapter's words, TAKE / NOT
+## NOW) instead of answering it unseen straight into the run. A chapter whose call can't ring where the
+## player is (DESKA reached from the air: only its `play` starts there) still starts as before.
 func _handoff(id: String, now: bool) -> bool:
-	var ok := _dispatch(id, true, "handoff") if now else play(id, false)
+	var ok := false
+	if not now:
+		ok = play(id, false)
+	else:
+		ok = _dispatch(id, false, "handoff", true) or _dispatch(id, true, "handoff")
 	if not ok and hud != null:
 		var words := Activity.handoff_unavailable(id)
 		hud.toast(words[0], words[1])
@@ -1090,6 +1101,10 @@ func skip_current(id: String, attempt: int, surface := "phone") -> bool:
 		"padel":
 			var padel: GDScript = load("res://scripts/trend_job.gd")
 			retire = func(intro: Dictionary, keep: Dictionary) -> void: padel.retire_padel_checkpoint(intro, keep)
+		"meet":
+			retire = func(_intro: Dictionary, _keep: Dictionary) -> void:
+				wallet.clear_meet_night()
+				wallet.clear_meet_rematch()
 	if not wallet.commit_chapter_skip(id, retire):
 		skip_decision(id, "blocked", surface)
 		if hud != null:  # A held save refuses the write: say so, the player can tap again.

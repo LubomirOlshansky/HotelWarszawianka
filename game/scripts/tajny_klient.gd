@@ -1827,8 +1827,13 @@ func _window_done(r: Dictionary) -> void:
 		var heli := w("heli_open")
 		body = [str(body[0]) + "\n" + str(heli[0]), str(body[1]) + "\n" + str(heli[1])]
 	_handoff_pending = _next_id
-	show_card(w("next_title"), body,
-			PackedStringArray([next_button(_next_id, w("btn_play"), _b("btn_quests")), _b("btn_drive")]), 0.0, true)
+	var buttons := PackedStringArray([next_button(_next_id, w("btn_play"), _b("btn_quests")), _b("btn_drive")])
+	if _next_id != "":
+		# F 2026-12-20: and WSZYSTKIE ZADANIA, the quests list (activity.gd HANDOFF_ALL; the chapter waits).
+		_handoff_card = _next_id
+		var all := QuestBook.words("handoff_all")
+		buttons.append("%s|%s" % all)
+	show_card(w("next_title"), body, buttons, 0.0, true)
 
 
 ## This first clear is what opens the helicopter (pure, for the check; first10.gd `heli_available`:
