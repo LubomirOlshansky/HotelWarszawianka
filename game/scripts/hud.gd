@@ -4133,11 +4133,29 @@ func _over_panel(p: Vector2) -> bool:
 
 ## Pointer presses reach _input before Godot routes them to GUI controls.
 func _driving_press(at: Vector2) -> bool:
-	if at.y < _row_bottom() or _over_panel(at):
-		return false
+	return at.y >= _row_bottom() and not _over_touch_ui(at)
+
+
+func _over_touch_ui(at: Vector2) -> bool:
+	if _over_panel(at):
+		return true
 	if _minimap != null and _minimap.is_visible_in_tree() and _minimap.get_global_rect().has_point(at):
+		return true
+	return _gui_at(self, at)
+
+
+## Drag shifts can use free screen space. Pedal plates and their touch reach keep their own input.
+func allows_drag_shift_touch(at: Vector2) -> bool:
+	if not visible or away or touch_off or _pedals_hidden or modal_open() or phone_open() or full_map_open():
 		return false
-	return not _gui_at(self, at)
+	if _over_touch_ui(at) or skip_tips_rect().has_point(at) or _on_nitro(at) or _on_arrow(at) != 0:
+		return false
+	if at.distance_to(_brake_centre()) < _brake_reach():
+		return false
+	if _pedals_look():
+		return not _brake_plate_rect().has_point(at) and not _gas_plate_rect().has_point(at) \
+				and at.distance_to(_gas_centre()) >= GAS_REACH * pt
+	return true
 
 
 func _gui_at(parent: Node, at: Vector2) -> bool:
