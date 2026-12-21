@@ -67,9 +67,10 @@ back of the pavilion (LoD2's box), and six fans on the north wing (from the orth
 
 Slabs and cornice #e6dfcf (shade #cfc8b8), M_STONE; glass #2e4660 and shop glass #28303a, M_GLASS;
 frames #4a4742; granite #b9b2a4; roof #6a6f76; pavilion #2a3340 (M_GLASS); plate #d9d4c8; loop
-#7a7264, muted metallic grey-bronze by day (F's look check, 2026-11-03), in M_LAMP + 0.5: the
-shader's neon variant keeps the tube's own colour by day and glows blue (0.17, 0.34, 1.0) at night,
-as photo 6 shows.
+#8d9aa6, pale steel blue-grey by day (F's day aerial, 2026-12-21; was #7a7264 grey-bronze), in
+M_LAMP + 0.6: the shader's Cedet variant keeps the tube's own colour by day and glows a deep
+saturated blue (0.05, 0.10, 0.55, kept below white so the night grade leaves it blue) at night, as F's two night photos of 2026-12-21 show (the
+older 0.5 blue read pale cyan in the night reel).
 
 ## 6. Ground and night
 
@@ -102,4 +103,4 @@ L3 (the start area's south, the crossing the player sees first), 1862 triangles,
 | wing shadows | quads | 11 x 27.4 m | the roof deck under each wing, 1 m north | M_STONE #3e4248 | 3 underside shadows |
 | plant screen | box | 28 x 7.2 m, to 35 m | u -14..14, v -26.2..-19, on the plate | M_STONE #a9adb0 | roof plant |
 | fans | cylinders | r 1 m, 0.8 m, 6 | north wing | M_STONE #8e9298 | roof plant |
-| loop | beams | 0.35 m tube, 3 coils 35 m across, arrow | front, u 4, v 2.3-3.4, 11.3-20.3 m | M_LAMP + 0.5 #7a7264 | 5 loop and arrow |
+| loop | beams | 0.35 m tube: arrowhead west at u -21, a near-level run to u -5, a loop (r 3.0) then a bigger, lower one (r 4.6) overlapping it, a tail sweeping east and down to u 33.6 at the first slab (F's photos 2026-12-21) | front, v 1.4-2.6 (clear of the slab noses), 7.6-21.6 m | M_LAMP + 0.6 #8d9aa6 | 5 loop and arrow |

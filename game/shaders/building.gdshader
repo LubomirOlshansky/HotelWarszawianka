@@ -1286,6 +1286,8 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 			// at night); 0.75: red LED strip on metal trim (own colour by day, bright red at night:
 			// Złota 44's sail edges and Varso Tower's vertical edge lines and spire lattice).
 			vec3 lamp_col = mix(col, vec3(0.17, 0.34, 1.0), step(0.25, param));
+			// 0.6: Cedet's loop, a deep saturated blue kept below white (F's night photos, 2026-12-21).
+			lamp_col = mix(lamp_col, vec3(0.05, 0.10, 0.55), step(0.55, param) * (1.0 - step(0.65, param)));
 			lamp_col = mix(lamp_col, vec3(1.0, 0.10, 0.22), step(0.65, param));
 			glow = lamp_col * 2.4;
 			// param 0.85: the Plac Zamkowy Christmas tree's lights (own colour), switched on by the
