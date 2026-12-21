@@ -32,6 +32,7 @@ const PostHogConfigScript := preload("res://addons/posthog/posthog_config.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Tiers := preload("res://scripts/tiers.gd")
+const MacMode := preload("res://scripts/mac_mode.gd")  # Mac review 2026-12-20: the Mac by its GPU
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Thermal := preload("res://scripts/thermal.gd")
 
@@ -198,8 +199,9 @@ const IPHONES := {
 	"iPhone17,2": "iphone_16_pro_max", "iPhone17,3": "iphone_16", "iPhone17,4": "iphone_16_plus", "iPhone17,5": "iphone_16e",
 	"iPhone18,1": "iphone_17_pro", "iPhone18,2": "iphone_17_pro_max", "iPhone18,3": "iphone_17", "iPhone18,4": "iphone_air",
 }
-## Where the iOS app runs on a Mac (Apple silicon "iPhone app on Mac"): Godot reports the model as
-## iPhone99,x / iPad99,x there. They are tagged `platform=mac_ios_app`.
+## Where the iOS app runs on a Mac (Apple silicon "iPhone app on Mac"): macOS presents it as an iPad
+## (F's M4 Pro sent iPad8,6) with a Mac GPU, read by MacMode.detect; these prefixes are the ids that
+## are a Mac whatever the GPU says. Both are tagged `platform=mac_ios_app`.
 const MAC_PREFIXES := ["iphone99,", "ipad99,", "mac", "macbook", "imac"]
 ## Written every CHECKPOINT seconds while a session runs, deleted when it ends in order (`pause`): a file
 ## still there at the next launch is a session that was killed or crashed in the foreground.
@@ -359,11 +361,13 @@ static func is_mac_model(model: String) -> bool:
 
 ## The `platform` super property (pure): "ios", "android", "mac_ios_app" (an iOS app on a Mac), or the
 ## engine's name lower-cased.
-## The GPU as a short slug: family, model and (Mali) cores from Tiers.gpu_id, else the adapter's name.
+## The GPU as a short slug: family, model and (Mali) cores from Tiers.gpu_id, else the adapter's name
+## without Godot's bracketed suffix ("Apple A18 Pro GPU (Apple9)" is apple_a18_pro_gpu; with the
+## brackets the slug was refused, so every iOS event went without a gpu until 2026-12-20).
 static func gpu_slug(adapter: String) -> String:
 	var g := Tiers.gpu_id(adapter)
 	if str(g["family"]) == "":
-		return slug(adapter.replace(" ", "_"))
+		return slug(MacMode.chip(adapter).replace(" ", "_"))
 	var s := "%s_%s" % [g["family"], g["model"]]
 	if int(g["cores"]) > 0:
 		s += "_mc%d" % int(g["cores"])
@@ -398,9 +402,9 @@ func snapshot() -> Dictionary:
 			"text_large": bool(s.text_large), "collide": int(s.collide), "lane_assist": bool(s.lane_assist), "calm": bool(s.calm)}
 
 
-static func platform_for(os_name: String, model: String) -> String:
+static func platform_for(os_name: String, model: String, adapter := "") -> String:
 	var n := os_name.to_lower()
-	if n == "ios" and is_mac_model(model):
+	if n == "ios" and (is_mac_model(model) or MacMode.detect(os_name, model, adapter)):
 		return "mac_ios_app"
 	return n
 
@@ -503,10 +507,11 @@ func setup(debug: bool, persistent: bool, setting_on: bool, flag: String, supers
 	if not osv.is_empty():
 		_supers["os_version"] = osv
 	var os_name := OS.get_name()
-	_supers["platform"] = platform_for(os_name, model)
+	var adapter := RenderingServer.get_video_adapter_name()
+	_supers["platform"] = platform_for(os_name, model, adapter)
 	# Quality audit 2026-12-04: the GPU (Tiers.gpu_id: mali_g52_mc2, adreno_610) and the RAM, so fps
 	# and the Auto level split by the thing that decides them, not only by phone model.
-	var gpu := gpu_slug(RenderingServer.get_video_adapter_name())
+	var gpu := gpu_slug(adapter)
 	if not gpu.is_empty():
 		_supers["gpu"] = gpu
 	_supers["ram_gb"] = str(roundi(Tiers.ram_gib()))
