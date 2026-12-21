@@ -4151,11 +4151,29 @@ func _over_panel(p: Vector2) -> bool:
 
 ## Pointer presses reach _input before Godot routes them to GUI controls.
 func _driving_press(at: Vector2) -> bool:
-	if at.y < _row_bottom() or _over_panel(at):
-		return false
+	return at.y >= _row_bottom() and not _over_touch_ui(at)
+
+
+func _over_touch_ui(at: Vector2) -> bool:
+	if _over_panel(at):
+		return true
 	if _minimap != null and _minimap.is_visible_in_tree() and _minimap.get_global_rect().has_point(at):
+		return true
+	return _gui_at(self, at)
+
+
+## Drag shifts can use free screen space. Pedal plates and their touch reach keep their own input.
+func allows_drag_shift_touch(at: Vector2) -> bool:
+	if not visible or away or touch_off or _pedals_hidden or modal_open() or phone_open() or full_map_open():
 		return false
-	return not _gui_at(self, at)
+	if _over_touch_ui(at) or skip_tips_rect().has_point(at) or _on_nitro(at) or _on_arrow(at) != 0:
+		return false
+	if at.distance_to(_brake_centre()) < _brake_reach():
+		return false
+	if _pedals_look():
+		return not _brake_plate_rect().has_point(at) and not _gas_plate_rect().has_point(at) \
+				and at.distance_to(_gas_centre()) >= GAS_REACH * pt
+	return true
 
 
 func _gui_at(parent: Node, at: Vector2) -> bool:
@@ -4548,7 +4566,7 @@ func _paint_minimap_overlay() -> void:
 		var r := ((story_at[i] - _mini_car) * s).rotated(_mini_yaw)
 		if r.length() <= _mini_radius - 7.0 * pt:
 			var small := bool((stories["extra"][i] as Dictionary).get("small", false))
-			story_badge(centre + r, 0.6 if small else 0.85, (stories["colour"] as PackedColorArray)[i])
+			story_badge(centre + r, STORY_BADGE_SMALL if small else STORY_BADGE_K, (stories["colour"] as PackedColorArray)[i])
 		elif drawn_route.size() < 2 and story_at[i].distance_to(_mini_car) <= STORY_REACH:
 			outside.append([story_at[i].distance_squared_to(_mini_car), r, i])
 	outside.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
@@ -4581,7 +4599,10 @@ func _paint_minimap_overlay() -> void:
 	if drawn_route.size() >= 2:
 		_paint_minimap_route(centre, s)
 	var targets := markers.shown(MapMarkers.Layer.TARGET, MapMarkers.View.MINIMAP, ctx)
+	var spot_at := markers.where(MapMarkers.MAIN_STAR)
 	for i in (targets["at"] as PackedVector2Array).size():
+		if MapMarkers.under_main((targets["at"] as PackedVector2Array)[i], spot_at):
+			continue  # the main chapter's own target: the gold spot below stands for it
 		# A side quest's target, pinned to the rim when it's beyond the map's reach: a dot in the
 		# job's colour inside a white ring (the main line's is the star below).
 		var t := (((targets["at"] as PackedVector2Array)[i] - _mini_car) * s).rotated(_mini_yaw)
@@ -4595,7 +4616,7 @@ func _paint_minimap_overlay() -> void:
 		var mr := ((main_at - _mini_car) * s).rotated(_mini_yaw)
 		var leads := drawn_route.size() < 2 or drawn_route[-1].distance_to(main_at) <= MINI_ROUTE_JOIN_M
 		if leads or mr.length() <= _mini_radius - 8.0 * pt:
-			main_star(centre + mr.limit_length(_mini_radius - 8.0 * pt), 1.3, quest_focus)
+			main_star(centre + mr.limit_length(_mini_radius - 10.0 * pt), 1.0, quest_focus)
 	mini_player_mark(centre, _car_dir)
 	# Screens v3 (mock 1-hud): a bright 2 pt rim and a dark 3 pt ring outside it, day and night.
 	_tri_rim(centre, _mini_radius - 2.0 * pt, _mini_radius, Color(1, 1, 1, 0.85), _mini_radius + 3.0 * pt, UiKit.CARD_SOLID)
@@ -4643,22 +4664,34 @@ func mini_player_mark(at: Vector2, dir: Vector2) -> void:
 	_tri(tip, notch, back - side * 4.0 * pt, arrow, arrow, arrow)
 
 
-## The main line's marker at `at` (k: its size, 1 on the minimap): a gold five-point star with a
-## dark rim in a ring that pulses (into the overlay's one triangle batch).
-## F (2026-11-07): "like in the Witcher, a big glowing blob" for the main quest: a soft gold glow
-## (three fans fading out) breathes under the star, so it is the one mark that shines. `dim` (quest
-## focus: a side quest is on) drops the glow and pulse, the star stays as a quiet reminder.
+## The main line's marker at `at` (k: its size, 1 on the minimap): the main mission's bold gold
+## spot (F 2026-12-21: "the main mission on the map always bold, a gold spot; the others different,
+## smaller"): a solid gold disc MAIN_SPOT_R pt across the radius with a dark rim and a dark star in
+## it, about twice a questline badge (STORY_BADGE_K), in a soft gold glow and a ring that breathe.
+## F (2026-11-07): "like in the Witcher, a big glowing blob" for the main quest. `dim` (quest focus:
+## a side job is on) drops the glow and pulse and fades the disc a little: still there, quieter.
+## Into the overlay's one triangle batch (+0 draw calls).
 func main_star(at: Vector2, k: float, dim := false) -> void:
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005)
+	var r := MAIN_SPOT_R * pt * k
 	if not dim:
-		for g: Array in [[13.0, 0.10], [10.0, 0.16], [7.6, 0.24]]:
-			_tri_fan(at, (float(g[0]) + 2.0 * pulse) * pt * k, 0.0, TAU, Color(MainLine.COLOUR, float(g[1]) * (0.7 + 0.3 * pulse)))
-		var ring := Color(MainLine.COLOUR, 0.25 + 0.45 * pulse)
-		var r0 := (5.6 + 1.2 * pulse) * pt * k
-		_tri_ring(at, r0, r0 + 1.4 * pt * k, 0.0, TAU, ring)
-	var a := 0.75 if dim else 1.0
-	_tri_star(at, 5.2 * pt * k, Color(MainLine.RIM, a))
-	_tri_star(at, 4.0 * pt * k, Color(MainLine.COLOUR, a))
+		for g: Array in [[2.1, 0.10], [1.7, 0.16], [1.35, 0.24]]:
+			_tri_fan(at, (float(g[0]) * MAIN_SPOT_R + 2.5 * pulse) * pt * k, 0.0, TAU, Color(MainLine.COLOUR, float(g[1]) * (0.7 + 0.3 * pulse)))
+		var r0 := r + (1.5 + 1.5 * pulse) * pt * k
+		_tri_ring(at, r0, r0 + 1.6 * pt * k, 0.0, TAU, Color(MainLine.COLOUR, 0.30 + 0.45 * pulse))
+	var a := 0.8 if dim else 1.0
+	_tri_fan(at, r + 1.6 * pt * k, 0.0, TAU, Color(MainLine.RIM, a))
+	_tri_fan(at, r, 0.0, TAU, Color(MainLine.COLOUR, a))
+	_tri_star(at, r * 0.68, Color(MainLine.RIM, a))
+
+
+## The main mission's gold spot's radius on the minimap (pt, k 1): with its rim about 20 pt across,
+## twice a questline badge (STORY_BADGE_K), so the main line reads first at a glance (F 2026-12-21).
+const MAIN_SPOT_R := 8.4
+## The questlines' badges on the minimap (k of `story_badge`): smaller than the main spot (F
+## 2026-12-21: "the others different, smaller"; was 0.85, and 0.6 for a small one).
+const STORY_BADGE_K := 0.72
+const STORY_BADGE_SMALL := 0.5
 
 
 ## A questline's start (story_quests.gd) at `at` (k: its size, 1 about 7 pt across): a slow halo

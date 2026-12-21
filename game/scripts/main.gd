@@ -6261,6 +6261,8 @@ func _main_line_tick(dt: float) -> void:
 		if stories != null and not (first10 != null and first10.first_win_waits()):  # R01: no story before the first kebab
 			var busy := _quest_running() or activities.busy() or not quest_pin.is_empty() or (jobs != null and jobs.pointing())
 			f.merge(stories.star_facts(busy, first10 != null and first10.friends_wait()))
+			f["story_running"] = activities.chapter_run()
+			f["story_run_at"] = hud.markers.target() if f["story_running"] else Vector2.INF
 	main_step = MainLine.now(f)
 	# The star is the marker registry's MAIN mark (TD-13), written only when it moves.
 	if main_step["at"] != hud.markers.where("main:star"):

@@ -22,6 +22,7 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const COHORTS := ["pro", "avg", "novice"]
 const DT := RaceBench.DT
 const RANK_FRAMES := 12
+const PACK_SAMPLE_FRAMES := roundi(1.0 / DT)
 const FINAL_LIMIT := 900.0
 const COLLISION_PRESET := Car.CollideRules.MID
 ## Frozen representatives of the starts and finishes the ladder can offer, in rung order.
@@ -158,7 +159,8 @@ func run(spec: Dictionary, trace: bool) -> Dictionary:
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
 	await traffic.setup(graph, _bench._map, camera, {})
-	traffic.density = Settings.TRAFFIC[Settings.DEFAULT_TRAFFIC]
+	var traffic_level := Settings.TRAFFIC_KEYS.find(spec.get("traffic", "low"))
+	traffic.density = Settings.TRAFFIC[traffic_level]
 	traffic._rng.seed = 2026 + draw
 
 	var session: RaceSession = StreetMeet.PackRace.new() if id == "meet" else RaceSession.new()
@@ -352,6 +354,7 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 	driver.prepare(_bench.graph, car, cruise)
 	var goal: Vector3 = course["goal"]
 	var pack: Dictionary = course.get("pack", {})
+	var pack_session := session as StreetMeet.PackRace
 	var final: TrzyMosty = course.get("final")
 	var via: Vector3 = course.get("via", Vector3.INF)
 	var player_first := final == null and via == Vector3.INF and pack.is_empty()
@@ -377,6 +380,18 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 	previous.fill(Vector3.INF)
 	var rival_peaks := PackedFloat32Array()
 	rival_peaks.resize(go.size())
+	var pack_gaps: Array[Dictionary] = []
+	var pack_finish_gaps: Array = []
+	var pack_start_left := PackedFloat64Array()
+	var pack_probes: Array[RaceBench.Probe] = []
+	if not pack.is_empty():
+		for k in go.size():
+			var probe := RaceBench.Probe.new()
+			probe.graph = _bench.graph
+			pack_probes.append(probe)
+			var e: int = pack["door"]["e"]
+			var s: float = pack["scatter"][0][k]
+			pack_start_left.append(RaceSession._metres_on(_bench.graph, pack_session.rank_dist, e, s, session.ends))
 	var finite := true
 	var max_step := 0.0
 	var phone_t := -1.0
@@ -436,6 +451,9 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 		for k in go.size():
 			var r := session.racers[k]
 			if r.started and not r.home:
+				if not pack.is_empty():
+					pack_probes[k].d = r.d
+					pack_probes[k].sample(t, traffic, null, false, player_t < 0.0)
 				var pos: Vector3 = r.d.pos
 				rival_peaks[k] = maxf(rival_peaks[k], r.d.v)
 				live_visible = live_visible or traffic.on_screen(pos, r.d.size.y)
@@ -477,6 +495,15 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 			if not player_first and finish_tick and _player_home(at, goal, final, via, checkpoints, session, t):
 				player_t = t
 				place = session.place_of(0.0)
+		if not pack.is_empty() and (player_t < 0.0 or player_t == t):
+			var sample_tick := (frame + 1) % PACK_SAMPLE_FRAMES == 0
+			if sample_tick or player_t == t:
+				var left := 0.0 if player_t == t else pack_session.left_at(at)
+				var gaps := _pack_gaps(session, left, t, pack_start_left, go)
+				if sample_tick:
+					pack_gaps.append({"t_s": t, "gaps_s": gaps})
+				if player_t == t:
+					pack_finish_gaps = gaps
 		if rank_tick:
 			var left := _player_left(at, goal, final, via, checkpoints.size(), session) if player_t < 0.0 else 0.0
 			session.rank(left)
@@ -523,6 +550,64 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 			"rival_dnfs": go.size() - rival_home, "checkpoints_s": Array(checkpoints), "phone_s": phone_t if phone_t >= 0.0 else null,
 			"max_boost": boost, "finite": finite, "player_jumps": jumped, "rival_jumps": rival_jumps,
 			"unsticks": car.unsticks, "max_player_step_m": max_step})
+	if not pack.is_empty():
+		_pack_result(row, pack_gaps, pack_finish_gaps, pack_probes, session, first_rival_t, rival_home == go.size())
+
+
+## Rival minus player in seconds, in opponents order. A finisher is already across by home_t - t.
+## Before a rival joins the road, use its grid position and include its remaining start delay.
+static func _pack_gaps(session: RaceSession, left: float, t: float, start_left: PackedFloat64Array,
+		go: PackedInt32Array) -> Array:
+	var gaps: Array = []
+	for k in session.racers.size():
+		var r := session.racers[k]
+		if r.home:
+			gaps.append(r.home_t - t)
+			continue
+		var metres := session.metres_left(r) if r.started else start_left[k]
+		if r.started and not is_finite(metres):
+			# A connector can be outside the shared ranking graph. The driver still knows its way.
+			metres = session.traffic.remaining(r.d)
+		var delay := 0.0 if r.started else maxf(0.0, go[k] * DT - t)
+		var pace := RaceSession.own_pace(r.top, float(r.stats["share"]))
+		gaps.append((metres - left) / pace + delay if is_finite(metres) and is_finite(left) else null)
+	return gaps
+
+
+## Finish spread is between the first and last pack racer, including any still racing after the player.
+static func _pack_result(row: Dictionary, samples: Array[Dictionary], finish_gaps: Array,
+		probes: Array[RaceBench.Probe], session: RaceSession, first_time: float, all_home: bool) -> void:
+	var absolute: Array[float] = []
+	var close := 0
+	for sample in samples:
+		var nearby := 0
+		for gap in sample["gaps_s"]:
+			if gap != null:
+				absolute.append(absf(gap))
+				nearby += int(absf(gap) <= 10.0)
+		close += int(nearby >= 3)
+	absolute.sort()
+	var n := absolute.size()
+	var farthest: Variant = null
+	if not finish_gaps.is_empty() and null not in finish_gaps:
+		farthest = 0.0
+		for gap in finish_gaps:
+			farthest = maxf(farthest, absf(gap))
+	var last_time := first_time
+	for r in session.racers:
+		last_time = maxf(last_time, r.home_t)
+	var overlaps := 0
+	var slips_seen := 0
+	for k in probes.size():
+		var probe := probes[k]
+		overlaps += probe.overlaps
+		slips_seen += probe.slips_seen
+		row["opponents"][k]["overlap_log"] = probe.overlap_log
+	row.merge({"pack_gap_samples": samples, "pack_finish_gaps_s": finish_gaps,
+			"pack_abs_gap_median_s": (absolute[(n - 1) / 2] + absolute[n / 2]) * 0.5 if n > 0 else null,
+			"pack_close_share": float(close) / samples.size() if not samples.is_empty() else null,
+			"pack_farthest_at_finish_s": farthest, "pack_finish_spread_s": last_time - first_time if all_home else null,
+			"overlaps": overlaps, "slips_seen": slips_seen})
 
 
 ## Ordered checkpoints and the same player arrival predicates used by the three activities.
