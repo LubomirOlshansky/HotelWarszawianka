@@ -725,6 +725,10 @@ func _check_finish_map(data: Dictionary, digest: PackedStringArray) -> void:
 	var node: int = finish["node"]
 	var approach: int = finish["approach"]
 	var exit_edge: int = finish["exit"]
+	# The finish road is inferred from the graph (the named edge leaving the Ryszarda Siwca merge),
+	# so pin what it must resolve to: a map or graph change that moves it fails here, not in play.
+	_ok(g.e_name[approach] == "Wybrzeże Szczecińskie" and goal.distance_to(Vector3(1172.9, -13.9, -674.8)) < 1.0,
+			"NM01: the finish resolves on Wybrzeże Szczecińskie at (1172.9, -13.9, -674.8) within 1 m (got %s at %s)" % [g.e_name[approach], goal])
 	var start: int = meets[0]["door"]["e"]
 	var roads := g.distances_from(g.e_b[start], false)
 	_ok(g.in_play(p) and g.node_scc[node] != 0 and roads[g.e_a[approach]] < INF
