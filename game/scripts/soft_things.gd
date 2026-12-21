@@ -349,6 +349,7 @@ func set_soft(on: bool) -> int:
 		reset()
 		_sectors.clear()
 		_tiered_sectors.clear()
+		_tiered_ids.clear()
 	return n
 
 
@@ -363,6 +364,7 @@ func _watch(key: Vector2i, root: Node3D) -> void:
 		return
 	var soft: Dictionary = root.get_meta(&"soft")
 	var tiers: PackedByteArray = soft.get("tiers", PackedByteArray())
+	_unsweep(key)  # a re-watch of the same tile does not count its ids twice
 	_sectors[key] = {"root": root, "soft": soft, "cells": _cells_of(soft), "tiers": tiers}
 	if tiers.is_empty():
 		_tiered_sectors.erase(key)
@@ -373,16 +375,14 @@ func _watch(key: Vector2i, root: Node3D) -> void:
 	for i in ids.size():
 		_mat_of[ids[i]] = mats[i]
 		if i < tiers.size():
-			_tiered_ids[ids[i]] = true
-		else:
-			_tiered_ids.erase(ids[i])
+			# A damage id can span tiles (ADR-0048): count the loaded sectors that carry it.
+			_tiered_ids[ids[i]] = int(_tiered_ids.get(ids[i], 0)) + 1
 
 
 ## A sector's soft lines hard: TD-26, the builder's `SoftHard_<class>` bodies on; a sector without
 ## them gets them made (`harden`, once).
 func _harden_root(key: Vector2i, root: Node3D) -> void:
-	_sectors.erase(key)
-	_tiered_sectors.erase(key)
+	_unsweep(key)
 	_unwatch_cars(key, false)  # hard in their bays: the pushed ones go back first
 	cars_hard(root, true, Rect2())
 	if not root.has_meta(&"soft"):
@@ -399,16 +399,30 @@ func _harden_root(key: Vector2i, root: Node3D) -> void:
 
 ## The sector's soft list is gone with its root (an unload).
 func remove_sector(key: Vector2i) -> void:
+	_unsweep(key)
+	_unwatch_cars(key)
+
+
+## Stop sweeping sector `key`: its tiered lines leave `_tiered_ids` with it, so `has_tier` answers only
+## for lines being swept (they piled up over a session's streaming before).
+func _unsweep(key: Vector2i) -> void:
+	if _tiered_sectors.has(key) and _sectors.has(key):
+		var tiers: PackedByteArray = _sectors[key]["tiers"]
+		var ids: PackedStringArray = _sectors[key]["soft"]["ids"]
+		for i in mini(ids.size(), tiers.size()):
+			var left := int(_tiered_ids.get(ids[i], 0)) - 1
+			if left > 0:
+				_tiered_ids[ids[i]] = left
+			else:
+				_tiered_ids.erase(ids[i])
 	_sectors.erase(key)
 	_tiered_sectors.erase(key)
-	_unwatch_cars(key)
 
 
 func _on_root_gone(root: Node3D) -> void:
 	var key := _key_of(root)
 	if _sectors.has(key) and is_same(_sectors[key]["root"], root):
-		_sectors.erase(key)
-		_tiered_sectors.erase(key)
+		_unsweep(key)
 	if _car_sectors.has(key) and is_same(_car_sectors[key]["root"], root):
 		_unwatch_cars(key)
 	if _roots.has(key) and is_same(_roots[key], root):

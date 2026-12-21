@@ -13,6 +13,11 @@ extends SceneTree
 ##   T7 rule B: a panel is repaired only far (over REPAIR_FAR m), out of the camera's view and
 ##      REPAIR_AFTER s or a dawn after it broke; `repair_near`, `reset`, MEMORY (the oldest goes);
 ##   T8 the contact log writes a smash as a `soft` contact line, apart from the hard ones;
+##   T10 the fence-v2 audit (PR #1801): legacy lines (no `tiers`) give the base code's golden sweeps,
+##      panels, speeds and `broke` arguments and no `impact`, a legacy creep sweeps nothing; with a
+##      tiered sector a parked or standing car sweeps nothing, and unload or `set_soft(false)` forget
+##      its tiered sectors and lines; a long tiered grind keeps one `impact` per IMPACT_GAP; a car
+##      standing against a tiered fence with a few cm of jitter breaks its panel once and goes quiet;
 ##   M1 in SECTORS, the runtime build's soft list (map_builder.gd build_sector, the root's "soft"
 ##      meta) is the prebuilt sector's, number for number, and only S fences, hedges and (the low
 ##      walls, 2026-12-03) walls are in it (centrum.json `sc`); every source fence, hedge and wall
@@ -121,6 +126,7 @@ func _initialize() -> void:
 	_t5_grind()
 	_t6_skips()
 	_t9_fence_feel()
+	_t10_audit()
 	_t7_rule_b()
 	_t8_log()
 	_p1_end_on()
@@ -372,6 +378,166 @@ func _t9_creep(light: int) -> void:
 		_car.global_position.z -= 4.1 if skip == "jump" else 0.01
 		_soft.step(DT)
 		_expect(_broke.is_empty(), "T9 creep skips " + skip)
+
+
+## T10's golden case, from the base code (git show 3802670:game/scripts/soft_things.gd, run from a temp
+## copy through this same scenario on 2026-12-21; PR #1801 printed the same lines): a slanted crossing of
+## a fence and a hedge at 14 m/s, a grind along the fence at 10 m/s, a 1.5 m/s creep through it.
+## Per phase: the running sweeps and panels, the car's velocity, then each `broke` (id, panel, kind, at,
+## direction, speed). The base had no `impact` signal, so any "impact" line is a difference.
+const GOLDEN := [
+	"sweeps 50 panels 4 vel (-1.2856, 0.0000, -11.9993)",
+	"broke gf 4 fence (-1.000, 0.000, 0.000) (-0.107, 0.000, -0.994) 14.080",
+	"broke gf 5 fence (1.000, 0.000, 0.000) (-0.107, 0.000, -0.994) 14.080",
+	"broke gh 4 hedge (-1.000, 0.000, -4.000) (-0.107, 0.000, -0.994) 12.441",
+	"broke gh 5 hedge (1.000, 0.000, -4.000) (-0.107, 0.000, -0.994) 12.441",
+	"sweeps 90 panels 8 vel (9.8019, 0.0000, 0.3000)",
+	"broke gf 0 fence (-9.000, 0.000, 0.000) (1.000, 0.000, 0.000) 10.000",
+	"broke gf 1 fence (-7.000, 0.000, 0.000) (1.000, 0.000, 0.000) 10.000",
+	"broke gf 2 fence (-5.000, 0.000, 0.000) (1.000, 0.000, 0.030) 9.975",
+	"broke gf 3 fence (-3.000, 0.000, 0.000) (1.000, 0.000, 0.030) 9.915",
+	"sweeps 90 panels 8 vel (0.0000, 0.0000, -1.5000)"]
+
+
+func _t10_audit() -> void:
+	_t10_golden()
+	_t10_standing()
+	_t10_forget()
+	_t10_grind_window()
+	_t10_jitter()
+
+
+## The default path (legacy lines, no `tiers`, --fence-v2 off) against the base code's golden lines.
+func _t10_golden() -> void:
+	var v2 := CityBarriers.fence_v2
+	CityBarriers.fence_v2 = false
+	var data := {"ids": PackedStringArray(["gf", "gh"]), "kinds": PackedStringArray(["fence", "hedge"]),
+			"mats": PackedStringArray(["metal", "leaf"]), "panels": PackedInt32Array([10, 10]),
+			"segs": PackedFloat64Array([0.0, -10.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.05, 1.6, 0.0, 1.0,
+					1.0, -10.0, -4.0, 10.0, -4.0, 0.0, 0.0, 0.05, 1.6, 0.0, 1.0])}
+	_setup(data, Vector3.ZERO, 0.0)
+	_expect(_soft._tiered_ids.is_empty() and _soft._tiered_sectors.is_empty() and not _soft.has_tier("gf")
+			and not _soft.has_tier("gh"), "T10 legacy lines are not tiered")
+	var log: Array[String] = []
+	_soft.broke.connect(func(id: String, panel: int, kind: StringName, at: Vector3, d: Vector3, s: float) -> void:
+		log.append("broke %s %d %s (%.3f, %.3f, %.3f) (%.3f, %.3f, %.3f) %.3f" % [id, panel, kind, at.x, at.y, at.z, d.x, d.y, d.z, s]))
+	_soft.impact.connect(func(_a: String, _b: StringName, _c: Vector3, _d: float, _e: int, _f: float) -> void: log.append("impact"))
+	var got: Array[String] = []
+	for phase: Array in [[Vector3(0.3, 0, 5.0), atan2(1.5, 14.0), Vector3(-1.5, 0, -14.0), 50],
+			[Vector3(-9.0, 0, 0.6), -PI * 0.5, Vector3(10.0, 0, 0), 40],
+			[Vector3(5.0, 0, 1.5), 0.0, Vector3(0, 0, -1.5), 120]]:
+		_car.global_position = phase[0]
+		_car.rotation.y = phase[1]
+		_soft.reset_motion()
+		_drive(phase[2], int(phase[3]))
+		got.append("sweeps %d panels %d vel (%.4f, %.4f, %.4f)" % [_soft.sweeps, _soft.panels_broken, _car.vel.x, _car.vel.y, _car.vel.z])
+		got.append_array(log)
+		log.clear()
+	_expect(got == Array(GOLDEN, TYPE_STRING, &"", null), "T10 the legacy crossing, grind and creep match the base code: %s" % "\n  ".join(got))
+	CityBarriers.fence_v2 = v2
+
+
+## With a tiered sector in, a parked car and a standing one (no motion, even with speed on its vel) sweep nothing.
+func _t10_standing() -> void:
+	var light := CityBarriers.BarrierRules.Tier.LIGHT
+	for how: String in ["parked", "still", "spinning wheels"]:
+		_setup(_feel_line("fence", light), Vector3(0, 0, 2.0), 0.0)
+		_car.parked = how == "parked"
+		_car.vel = Vector3(0, 0, -6.0) if how == "spinning wheels" else Vector3.ZERO
+		_soft.step(DT)
+		for i in 120:
+			if how == "parked":
+				_car.global_position.z -= 0.01  # a parked car is never swept, even moved
+			_soft.step(DT)
+		_expect(_soft.sweeps == 0 and _broke.is_empty(), "T10 a %s car by a tiered fence sweeps nothing (%d sweeps, %d broke)"
+				% [how, _soft.sweeps, _broke.size()])
+
+
+## An unload and the settings row off drop the sector's tiered lines with it.
+func _t10_forget() -> void:
+	var light := CityBarriers.BarrierRules.Tier.LIGHT
+	_setup(_feel_line("fence", light), Vector3(0, 0, 2.0), 0.0)
+	_expect(_soft.has_tier("fence") and _soft._tiered_sectors.has(Vector2i.ZERO), "T10 a tiered sector registers its lines")
+	_soft.remove_sector(Vector2i.ZERO)
+	_expect(_soft._tiered_sectors.is_empty() and _soft._tiered_ids.is_empty() and not _soft.has_tier("fence"),
+			"T10 an unload forgets the tiered sector and its lines (%s, %s)" % [_soft._tiered_sectors, _soft._tiered_ids])
+	_setup({}, Vector3(0, 0, 2.0), 0.0)
+	var sec := Node3D.new()
+	sec.name = "s_0_0"
+	sec.set_meta(&"soft", _feel_line("fence", light))
+	_soft.add_sector(sec)
+	_expect(_soft.has_tier("fence") and _soft._tiered_sectors.size() == 1, "T10 a live tiered sector registers its lines")
+	var next := Node3D.new()  # a damage id spans tiles (ADR-0048): the neighbour's unload keeps it tiered
+	next.name = "s_1_0"
+	next.set_meta(&"soft", _feel_line("fence", light))
+	_soft.add_sector(next)
+	_soft.add_sector(sec)  # a re-watch counts nothing twice
+	_soft.remove_sector(Vector2i(1, 0))
+	_expect(_soft.has_tier("fence") and _soft._tiered_sectors.size() == 1,
+			"T10 a line shared with an unloaded neighbour stays tiered (%s, %s)" % [_soft._tiered_sectors, _soft._tiered_ids])
+	_soft._roots.erase(Vector2i(1, 0))  # an unload outside the tree: its root leaves with it
+	next.free()
+	_soft.set_soft(false)
+	_expect(_soft._tiered_sectors.is_empty() and _soft._tiered_ids.is_empty() and not _soft.has_tier("fence"),
+			"T10 set_soft(false) forgets the tiered sectors and lines (%s, %s)" % [_soft._tiered_sectors, _soft._tiered_ids])
+	_soft.set_soft(true)
+	_expect(_soft.has_tier("fence") and _soft._tiered_sectors.size() == 1, "T10 set_soft(true) registers them again")
+	_soft.free()
+	_soft = null
+	sec.free()
+
+
+## A 3 s grind along a tiered fence at 25 m/s (a fresh panel every 0.08 s) keeps one `impact` per IMPACT_GAP.
+func _t10_grind_window() -> void:
+	var light := CityBarriers.BarrierRules.Tier.LIGHT
+	var data := _feel_line("fence", light)
+	data["panels"] = PackedInt32Array([50])
+	data["segs"] = PackedFloat64Array([0.0, -50.0, 0.0, 50.0, 0.0, 0.0, 0.0, 0.05, 0.6, 0.0, 1.0])
+	_setup(data, Vector3(-45.0, 0, 0.6), -PI * 0.5)
+	var times: Array[float] = []
+	_soft.impact.connect(func(_a: String, _b: StringName, _c: Vector3, _d: float, _e: int, _f: float) -> void: times.append(_soft.clock()))
+	_soft.step(DT)
+	for i in 180:
+		_car.vel = Vector3(25.0, 0, 0)  # scripted: the grind's cost and nudge are put back each frame
+		_car.global_position = Vector3(-45.0 + 25.0 * DT * (i + 1), 0, 0.6)
+		_soft.step(DT)
+	var gap := INF
+	for i in range(1, times.size()):
+		gap = minf(gap, times[i] - times[i - 1])
+	var most := ceili(3.0 / SoftThings.IMPACT_GAP) + 1
+	_expect(_broke.size() >= 30 and times.size() >= 10 and times.size() <= most and gap >= SoftThings.IMPACT_GAP - 0.0001,
+			"T10 a 3 s grind: %d panels, %d impacts (at most %d), closest %.3f s apart (want >= %.2f)"
+			% [_broke.size(), times.size(), most, gap, SoftThings.IMPACT_GAP])
+	if verbose:
+		print("T10 grind: %d panels, %d impacts, closest %.3f s" % [_broke.size(), times.size(), gap])
+
+
+## A car standing against a tiered fence, its body jittering a few cm a frame for 10 s: the panel it
+## touches folds once, no other panel goes, and the impacts stop with it.
+func _t10_jitter() -> void:
+	var light := CityBarriers.BarrierRules.Tier.LIGHT
+	for nose: float in [0.01, -0.02]:  # 1 cm short of the line, 2 cm over it
+		_setup(_feel_line("fence", light), Vector3.ZERO, 0.0)
+		var base := _soft._half().y + nose
+		_car.global_position = Vector3(0, 0, base)
+		var count := [0]
+		_soft.impact.connect(func(_a: String, _b: StringName, _c: Vector3, _d: float, _e: int, _f: float) -> void: count[0] += 1)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 1801
+		_soft.step(DT)
+		var late := 0
+		for i in 600:
+			_car.vel = Vector3.ZERO
+			_car.global_position = Vector3(rng.randf_range(-0.03, 0.03), 0, base + rng.randf_range(-0.03, 0.03))
+			var before: int = _broke.size() + count[0]
+			_soft.step(DT)
+			if i >= 60 and _broke.size() + count[0] > before:
+				late += 1
+		_expect(_broke.size() <= 1 and count[0] <= 1 and late == 0 and _repaired.is_empty(),
+				"T10 jitter %+.2f m at a tiered fence: %d panels, %d impacts, %d after the first second, %d repaired"
+				% [nose, _broke.size(), count[0], late, _repaired.size()])
+		if verbose:
+			print("T10 jitter %+.2f: %d panels, %d impacts" % [nose, _broke.size(), count[0]])
 
 
 ## Check the crossing cost from each side and the builder's IDs for lines sharing a centroid.

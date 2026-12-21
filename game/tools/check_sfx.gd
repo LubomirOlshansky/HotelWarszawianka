@@ -10,7 +10,10 @@ extends SceneTree
 ## player for a file under res://audio/ui or res://audio/sfx. Fix 4 (2026-12-10): a scene's hold
 ## (kebab_stand_ui.gd `hold_world`, the padel court) fades the world's buses and the radio out and
 ## brings them back, overlapping holds (two counters, the title's, a double let-go) end loud, and
-## the scene's own sounds sit on buses the hold leaves alone.
+## the scene's own sounds sit on buses the hold leaves alone. Fence v2 (PR #1801): smash_stone stays a
+## small mono one-shot (under STONE_BYTES), tools/make_sfx.py makes it again byte for byte (into a temp
+## folder), and at its two-voice limit a stone crack restarts a stone voice, never an AI horn's, and
+## never touches the 2D voices (the nitro, the player's horn).
 ##   godot --headless --path game --script res://tools/check_sfx.gd
 
 ## Loop MW-5: club_leak and busker are the city sounds' loops (city_sounds.gd); loop MW-3: crowd_murmur and
@@ -21,8 +24,13 @@ const KebabStandUi := preload("res://scripts/kebab_stand_ui.gd")
 const PadelMatch := preload("res://scripts/padel_match.gd")
 ## The padel court of `_scene_hold`, freed at the very end.
 var _court: Node
+## `_stone`'s live sfx, its voices stopped, freed at the very end (the audio server lets go of their
+## playbacks on a later frame, quiet_quit.gd).
+var _stone_sfx: Node
 ## The buses a scene hold turns down (the world's): engine, tyres, rotor and horns; beds and traffic; clips.
 const WORLD_BUSES := ["SFX", "Ambience", "Voice"]
+## smash_stone.wav's ceiling: 0.34 s of 16-bit 22.05 kHz mono is 15 KB; a stereo or longer file is over.
+const STONE_BYTES := 40000
 const LOOPS := ["engine_idle", "engine_mid", "engine_high", "tyre_roll", "tyre_wet", "tyre_squeal", "rotor",
 		"city_day", "city_night", "rain", "police_siren", "ambulance_siren", "fire_siren", "club_leak", "busker", "crowd_murmur", "fountain_water", "steps_guitar",
 		"queue_chatter", "amb_river", "amb_park", "amb_square", "amb_yard", "fan_chant", "gong_bowls", "techno_thump",
@@ -70,12 +78,15 @@ func _initialize() -> void:
 			if got != exp:
 				ok = false
 				print("mode %s%s: speaks %s, want %s  <-- wrong loops" % [m, " (heli)" if heli else "", got, exp])
-	for line in _door() + _scene_hold() + _drive_feel():
+	for line in _door() + _scene_hold() + _drive_feel() + _stone():
 		ok = false
 		print("  PROBLEM: " + line)
 	if _court != null:
 		_court.free()
-	await process_frame
+	if _stone_sfx != null:
+		_stone_sfx.free()
+	for _i in 5:
+		await process_frame
 	print("sfx: %d files, %s" % [names.size(), "OK" if ok else "PROBLEM"])
 	quit(0 if ok else 1)
 
@@ -242,6 +253,9 @@ func _door() -> Array[String]:
 		var stone: AudioStreamWAV = load(Sfx.DIR + "smash_stone.wav")
 		if stone.stereo or stone.get_length() <= 0.0 or stone.get_length() > 0.4:
 			out.append("smash_stone needs a short mono crack and grit tail")
+		var bytes := FileAccess.get_file_as_bytes(Sfx.DIR + "smash_stone.wav").size()
+		if bytes <= 0 or bytes > STONE_BYTES:
+			out.append("smash_stone.wav is %d bytes (want under %d)" % [bytes, STONE_BYTES])
 	# Six voices: a free one first; full of scribbles a crash takes the oldest; full of crashes and
 	# knocks a scribble gets none; a second crash starts the first again (its limit is one voice).
 	var free: Array[String] = ["coin", "", "", "", "", ""]
@@ -262,6 +276,61 @@ func _door() -> Array[String]:
 	if Sfx.pick_voice(coins, t3, "coin") != 1:
 		out.append("pick_voice: a third coin did not restart the oldest of its two voices")
 	_private_players("res://scripts", out)
+	return out
+
+
+## Fence v2: smash_stone made again by tools/make_sfx.py into a temp folder equals the shipped file,
+## and its voice limit only ever takes back its own voices.
+func _stone() -> Array[String]:
+	var out: Array[String] = []
+	var tool_py := ProjectSettings.globalize_path("res://").path_join("../tools/make_sfx.py").simplify_path()
+	var tmp := OS.get_temp_dir().path_join("check_sfx_stone_%d" % OS.get_process_id())
+	DirAccess.make_dir_recursive_absolute(tmp)
+	var made := tmp.path_join("smash_stone.wav")
+	var log: Array = []
+	var code := OS.execute("python3", ["-I", tool_py, tmp, "--only=smash_stone"], log, true)
+	var shipped := FileAccess.get_file_as_bytes(Sfx.DIR + "smash_stone.wav")
+	if code != 0 or not FileAccess.file_exists(made):
+		out.append("python3 -I tools/make_sfx.py DIR --only=smash_stone failed (%d): %s" % [code, log])
+	elif FileAccess.get_file_as_bytes(made) != shipped:
+		out.append("smash_stone.wav is not what tools/make_sfx.py makes (%d bytes made, %d shipped): run it again"
+				% [FileAccess.get_file_as_bytes(made).size(), shipped.size()])
+	DirAccess.remove_absolute(made)  # only this check's own temp folder
+	DirAccess.remove_absolute(tmp)
+	# The voices, live: the pools play headless once the sfx is not silent.
+	var sfx := Sfx.new()
+	root.add_child(sfx)
+	sfx.setup({})
+	sfx._silent = false
+	sfx.focus = Vector3.ZERO
+	sfx.play("nitro_whoosh")
+	sfx.play("horn_player")
+	sfx.play_at("horn", Vector3(10, 0, 0))
+	sfx.play_at("horn_double", Vector3(12, 0, 0))
+	for i in 6:
+		sfx.play_at("smash_stone", Vector3(3 + i, 0, 0))
+	var stones := 0
+	var horns := 0
+	for p in sfx._pool3:
+		if p.playing and p.stream in sfx._takes["smash_stone"]:
+			stones += 1
+		elif p.playing and (p.stream in sfx._takes["horn"] or p.stream in sfx._takes["horn_double"]):
+			horns += 1
+	var twod: Array[String] = []
+	for i in sfx._pool2.size():
+		if sfx._pool2[i].playing:
+			twod.append(sfx._voice2[i])
+	twod.sort()
+	if stones != int(Sfx.rule_of("smash_stone")[1]) or horns != 2:
+		out.append("six stone cracks left %d stone voices and %d of 2 AI horns playing" % [stones, horns])
+	if twod != ["horn_player", "nitro_whoosh"]:
+		out.append("stone cracks touched the 2D voices: %s (want the horn and the nitro)" % [twod])
+	for p in sfx._pool2:
+		p.stop()
+	for p in sfx._pool3:
+		p.stop()
+	OS.delay_msec(250)  # the mix thread takes them off its list (quiet_quit.gd QUIET_MS); a later frame frees them
+	_stone_sfx = sfx
 	return out
 
 
