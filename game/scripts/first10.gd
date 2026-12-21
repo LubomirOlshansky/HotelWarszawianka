@@ -1328,6 +1328,8 @@ func _lesson_steer_changed() -> bool:
 	if int(hud.scheme) == DriveControls.CLASSIC:
 		_lesson_steered_left = _lesson_steered_left or car.steer > DriveControls.STEER_DEAD
 		_lesson_steered_right = _lesson_steered_right or car.steer < -DriveControls.STEER_DEAD
+		if hud.has_method("set_lesson_sides"):
+			hud.set_lesson_sides(_lesson_steered_left, _lesson_steered_right)  # each side's chevron turns green
 		return _lesson_steered_left and _lesson_steered_right
 	var aim: Vector3 = car.target_dir
 	if aim == Vector3.ZERO:

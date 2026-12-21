@@ -28,6 +28,7 @@ const Tajny := preload("res://scripts/tajny_klient.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 
 const Exposure := preload("res://scripts/street_exposure.gd")
+const TrafficCensus := preload("res://scripts/traffic_census.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const FirstScene := preload("res://scripts/first_scene.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
@@ -53,17 +54,18 @@ var _street_people_samples := 0
 var _street_walker_usec := PackedInt32Array()
 var _street_walker_neighbours := PackedFloat32Array()
 var _street_pavements := [Vector3i.ZERO, Vector3i.ZERO]
+var _traffic_census: TrafficCensus
 
 ## The game (main.gd).
 var m: Main:
 	set(game):
 		m = game
+		if (m.flags.street_report or m.flags.traffic_census) and m.flags.street_seed >= 0:
+			seed(m.flags.street_seed)
 		if m.flags.street_report:
 			_street = Exposure.new()
 			_street.run_seed = m.flags.street_seed
 			Exposure.active = _street
-			if _street.run_seed >= 0:
-				seed(_street.run_seed)
 			if STREET_ROUTES.has(m.flags.street_route):
 				if DisplayServer.get_name() == "headless":
 					# The headless display ignores the engine's --resolution flag.
@@ -73,6 +75,8 @@ var m: Main:
 				m.start_at = Vector3(at.x, 0.0, at.y)
 				m.start_heading = float(row[2])
 			m.tree_exiting.connect(_street_finish)
+		if m.flags.traffic_census:
+			m.tree_exiting.connect(_traffic_census_finish)
 
 ## The result is out (on iOS the app doesn't stop at once after quit()).
 var _bench_done := false
@@ -297,8 +301,33 @@ func _place_rig_car(at: Vector2, dir: Vector2, speed: float, height: float) -> v
 
 
 func _frame(dt: float) -> void:
-	if m.flags.street_report and m.title == null and not _street_written:
+	if m.title != null:
+		return
+	if m.flags.traffic_census and m.traffic != null:
+		if _traffic_census == null:
+			_traffic_census = TrafficCensus.new(m.traffic, m.walkers, m.trams)
+			_traffic_census.window_ready.connect(_traffic_census_row)
+			m.traffic.census_lane_change = _traffic_census.lane_changed
+			if m.trams != null:
+				m.trams.census_road_holds = true
+			if m.sfx != null:
+				m.sfx.census_horn = _traffic_census.horn
+		else:
+			_traffic_census.advance(dt)
+	if m.flags.street_report and not _street_written:
 		_street_frame(dt)
+
+
+func _traffic_census_row(row: Dictionary) -> void:
+	row["route"] = m.flags.street_route
+	row["seed"] = m.flags.street_seed
+	print("traffic census: " + JSON.stringify(row))
+
+
+func _traffic_census_finish() -> void:
+	if _traffic_census == null:
+		return
+	_traffic_census.finish()
 
 
 enum OpeningLeg { CONTROLS, PICKUP, DELIVERY, ROAD, DONE }

@@ -230,7 +230,7 @@ func _play_3d(open: Dictionary) -> void:
 	if measure:
 		print("padel3d entry: %s/%d construction_ms %s pipelines %s" % [
 			_venue(), quality, court.get("metrics").stages, Metrics.pipeline_delta(construction_pipelines)])
-	_drop_pick()
+	_reveal(visit)
 	if measure and DisplayServer.get_name() != "headless" and not RenderingServer.frame_post_draw.is_connected(_first_court_frame):
 		RenderingServer.frame_post_draw.connect(_first_court_frame)
 	if log_on:
@@ -381,6 +381,57 @@ func _cycles(info: Dictionary) -> void:
 	print("padel cycles: done")
 	_cycling = false
 	done.emit(0, 0, {"quit": true, "cancelled": true})
+
+
+## F 2026-12-20 playtest ("when 3D padel loaded I still saw black for a few seconds, I thought it was a
+## glitch"): the court's own layer (60, over the opening card's 29) showed its HUD over a black 3D view
+## while the phone compiled the court's pipelines, and the card was dropped the frame the court entered.
+## Now the card is lifted over the court (COVER_LAYER) and stays until the court has drawn SETTLE_MIN
+## frames and no new pipeline was compiled for SETTLE_FRAMES frames in a row, at most SETTLE_MAX s.
+const COVER_LAYER := 70
+const SETTLE_MIN := 3
+const SETTLE_FRAMES := 12
+const SETTLE_MAX := 8.0
+
+
+## Every pipeline compiled so far (the Mobile renderer compiles a new material's on its first draw).
+static func pipelines() -> int:
+	var n := 0
+	for m in [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH,
+			Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW,
+			Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]:
+		n += int(Performance.get_monitor(m))
+	return n
+
+
+## Whether the court may be shown: `frames` drawn under the card, `quiet` of them in a row with no new
+## pipeline, `elapsed` seconds since it entered.
+static func settled(frames: int, quiet: int, elapsed: float) -> bool:
+	return elapsed >= SETTLE_MAX or (frames >= SETTLE_MIN and quiet >= SETTLE_FRAMES)
+
+
+## The opening card stays over the court that draws under it until it has settled (`settled`).
+func _reveal(visit: int) -> void:
+	if pick == null:
+		return
+	pick.layer = COVER_LAYER
+	var t0 := Time.get_ticks_msec()
+	var frames := 0
+	var quiet := 0
+	var last := pipelines()
+	while true:
+		await get_tree().process_frame
+		if not inside or visit != _visit or pick == null:
+			return
+		frames += 1
+		var now := pipelines()
+		quiet = quiet + 1 if now == last else 0
+		last = now
+		if settled(frames, quiet, (Time.get_ticks_msec() - t0) / 1000.0):
+			break
+	if log_on:
+		print("padel3d: court shown after %d frames, %d ms, %d pipelines" % [frames, Time.get_ticks_msec() - t0, last])
+	_drop_pick()
 
 
 func _drop_pick() -> void:

@@ -64,13 +64,14 @@ const HARNESS_LISTS := [
 	["--nosave", "--drag=600:300:300:100:0:320"], ["--nosave", "--stops={STOPS}"],
 	["--nosave", "--shots=300"], ["--nosave", "--ram-test"], ["--nosave", "--egg={EGG}"],
 	["--nosave", "--street-report"], ["--nosave", "--street-report=x.json"],
+	["--nosave", "--traffic-census"],
 	["--nosave", "--street-sample"], ["--nosave", "--street-route=hoza"],
 	["--nosave", "--opening-drive"],
 ]
 ## The harness calls with no test of a value `wants_harness()` reads above them: each reads its
 ## flags itself and does nothing when they are empty (callee -> those flag values, read as
 ## `m.flags.NAME` in its body in dev_harness.gd).
-const TESTS_ITSELF := {"_inject_clicks": ["clicks", "drags"], "_stop_step": ["stops"], "_frame": ["street_report"]}
+const TESTS_ITSELF := {"_inject_clicks": ["clicks", "drags"], "_stop_step": ["stops"], "_frame": ["street_report", "traffic_census"]}
 ## main.gd's values that only the harness sets to what a call's test looks for (value -> those
 ## values): water_test is 1 or 2 only after `harness._start_water_test()`, which runs under
 ## `flags._water_test_at`.

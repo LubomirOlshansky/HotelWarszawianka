@@ -83,7 +83,9 @@ CTX_FILE = os.path.join(ROOT, "data", "raw", "osm", "object_context.json")
 # below, run after the v2 fixes on main's v6 map and in a from-scratch bake alike).
 # 8 (walls sweep 2, 2026-12-05; W10b of the walls look, first made 2026-11-21 at its v4 and redone on
 # today's map): the five centre streets' barrier lines typed by id (four `types` entries), same path.
-VERSION = 8
+# 9 (2026-12-20, Kino Muranów's surroundings): the two 2.4 m precast walls east of ul. Andersa opposite
+# the tram stop are the shrub bed's low kerb (two `types` entries, low_wall).
+VERSION = 9
 KEY = "object_types"
 KINDS = ("fence", "wall", "hedge")
 LON0, LAT0 = 21.0240, 52.2340
@@ -132,8 +134,8 @@ SITE_WALLS = [
     ((-210.5, -650.9), ""),  # the UW escarpment: OSM's grey 2 m wall, left out under the brick wall (uw_skarpa)
     ((-1639.7, -1217.3), ""),
     ((552.3, -686.7), ""),  # the Syrenka's basin wall on Powiśle, built by its site (syrenka_powisle)
-    ((-1667.0, -1217.7), "balustrade_white"), ((-1657.7, -1219.1), "balustrade_white"),
-    ((-1644.7, -1190.0), "balustrade_white"), ((-1656.4, -1197.6), "balustrade_white"),
+    ((-1667.0, -1217.7), "balustrade_white"), ((-1657.7, -1219.1), ""),  # Kino Muranów's side flights' parapets: its site (2026-12-20)
+    ((-1644.7, -1190.0), ""), ((-1656.4, -1197.6), "balustrade_white"),
     ((-1624.6, -1230.3), "balustrade_rail"), ((-1621.2, -1219.2), "balustrade_rail"),
     ((-1625.5, -1232.3), "balustrade_rail"), ((-1628.1, -1232.1), "balustrade_rail"),
     ((-964.8, 238.7), ""), ((-957.9, 234.2), ""),  # the two plain fences by Metro Centrum's glass pavilion, left out (F, 2026-11-19)
@@ -1225,8 +1227,10 @@ def soft_low_keep(l):
     if l.get("ty") in SOFT_LOW_KEEP_TYPES:
         return "type_" + l["ty"]
     first = (l["p"][0], l["p"][1])
-    if any(style and math.dist(pt, first) < 0.05 for pt, style in SITE_WALLS):
-        return "site_look"
+    for pt, style in SITE_WALLS:
+        if math.dist(pt, first) < 0.05:
+            # a site's look, or a wall its site builds itself (""): the line draws nothing and has no collider
+            return "site_look" if style else "site_built"
     sid = stable_id(l["k"], l["p"])
     if sid in SOFT_LOW_SKIP_IDS or in_box(l["p"], SOFT_LOW_SKIP_BOX):
         return "other_thread"

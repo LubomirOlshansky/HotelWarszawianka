@@ -372,6 +372,9 @@ func _lesson() -> void:
 			await _wait(0.2)
 			break
 		_want(_m.mode == &"lesson" and _m.stage == &"play" and not _m._hud._lesson_text.is_empty(), "a first visit did not open the lesson")
+		# F 2026-12-20: no serve or hit hint under the lesson's card (it stood under it on the phone).
+		await _wait(0.5)
+		_want(_m.lesson_card_up() and str(_m._hud._hint).is_empty(), "a hint (%s) shows under the lesson's card" % _m._hud._hint)
 		# Every step's words in both languages for each kind of input.
 		for st: Dictionary in Lesson.STEPS:
 			for how in ["touch", "keys", "pad"]:
