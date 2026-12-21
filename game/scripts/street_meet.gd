@@ -2538,7 +2538,9 @@ func _release_parked() -> void:
 		if not d.active or not d.parked:
 			continue
 		if not traffic.on_screen(d.pos, 2.0):
-			traffic.remove(d)
+			# Ring cars are persistent pool cars: remove() would keep them out of the pool for
+			# good, drop_parked() clears the flag and returns the driver (daily review 21 Dec).
+			traffic.drop_parked(d)
 		elif not _merge_parked(d, reserved):
 			waiting.append(d)
 	_parked_to_release = waiting
