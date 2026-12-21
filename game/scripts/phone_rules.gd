@@ -208,8 +208,11 @@ static func button(key: String) -> String:
 static func missed_of(facts: Dictionary) -> Array:
 	var out: Array = []
 	var story: Dictionary = facts.get("story", {})
+	# A chapter's ticket replaces its inbox button when the ticket can call the chapter.
+	var story_calls := str(story.get("action", "call")) in ["call", "callback", "retry", "resume"]
+	var story_id := str(story.get("id", ""))
 	var box: Array = (facts.get("missed", []) as Array).filter(func(entry: Dictionary) -> bool:
-		return story.is_empty() or story.get("id", "") == "" or entry.get("story", "") != story.id)
+		return not story_calls or story_id == "" or entry.get("story", "") != story_id)
 	for i in range(box.size() - 1, -1, -1):
 		if out.size() >= MISSED_ROWS:
 			break

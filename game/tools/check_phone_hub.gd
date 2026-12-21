@@ -502,7 +502,7 @@ func _stub(base: String, body: String) -> Object:
 	return g.new()
 
 
-## A ride search opened from QUESTS can come up empty and leave the tracked place in place.
+## A ride search can come up empty and keep the pin. The player gate holds the tile, search and TAKE.
 func _ride_preview() -> void:
 	var game := Main.new()
 	var rig := Node.new()
@@ -510,12 +510,17 @@ func _ride_preview() -> void:
 	var hud := Hud.new()
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	game.car = preload("res://scripts/car.gd").new()
-	game.rides = EmptyRideSearch.new()
-	game.rides.car = game.car
-	game.rides.free_now = func() -> bool: return true
+	var rides := NearbyRideSearch.new()
+	game.rides = rides
+	rides.car = game.car
+	rides.hud = hud
 	game.hud = hud
 	game.wallet = preload("res://scripts/wallet.gd").new()
 	game.wallet.persistent = false
+	rides.wallet = game.wallet
+	game.police = Main.Police.new()
+	game._wire_activity_start_gates()
+	game.activities.add(rides, func() -> bool: return true)
 	game._started = true
 	game._pause = PauseReasons.new(self)
 	for node: Node in [hud, game.car, game.wallet]:
@@ -534,14 +539,59 @@ func _ride_preview() -> void:
 			await hud.phone_hub.searched
 			hud.phone_hub.close()
 		_expect(game.quest_pin == pin and game.wallet.intro.has("track_garage"), "an empty ride preview and closing the phone keep the saved pin")
-	game.rides.free()
+	var hub := hud.phone_hub as PhoneHub
+	hub.close()
+	rides.fare_available = true
+	game.police.phase = Main.Police.Phase.CHASE
+	game.phone.open()
+	var tile := hub.find_child("app_luber", true, false) as Button
+	_expect(tile != null, "chase: ŁUBER is still on the home screen")
+	if tile != null:
+		tile.pressed.emit()
+		_expect(hub.find_child("why", true, false) != null and hub.find_child("searching", true, false) == null,
+				"chase: ŁUBER's home tile explains why it cannot search")
+	_expect(rides.peek().is_empty() and rides.peeked.is_empty(), "chase: peek returns no fare")
+	hub.close()
+	game.police.phase = Main.Police.Phase.CALM
+	game.phone.open_app("luber")
+	_expect(hub.app() == "luber", "chase setup: the tile opens a search on clear roads")
+	game.police.phase = Main.Police.Phase.CHASE
+	game.phone._searched("luber")
+	_expect(hub.find_child("none", true, false) != null and hub.find_child("take", true, false) == null,
+			"chase: a search that finishes during a chase shows no fare")
+	hub.close()
+	game.police.phase = Main.Police.Phase.CALM
+	game.phone.open_app("luber")
+	game.phone._searched("luber")
+	var take := hub.find_child("take", true, false) as Button
+	_expect(take != null and not rides.peeked.is_empty(), "chase setup: the nearby fare is offered on clear roads")
+	game.police.phase = Main.Police.Phase.CHASE
+	if take != null:
+		take.pressed.emit()
+		_expect(rides.idle() and game.quest_pin == pin, "chase: TAKE rechecks the gate and leaves the fare untaken")
+	hub.close()
+	rides.free()
+	game.police.free()
 	game.free()
 	rig.free()
 
 
-class EmptyRideSearch extends "res://scripts/rides.gd":
-	func peek() -> Dictionary:
-		return {}
+## A reachable fare for the real preview and acceptance paths, without the city graph.
+class NearbyRideSearch extends "res://scripts/rides.gd":
+	var fare_available := false
+
+	func _nearby(_preview: bool) -> Dictionary:
+		if not fare_available:
+			return {}
+		_offers += 1
+		return {"n": _base + _offers, "name": "Ivan", "away": 300.0, "road": 2100.0,
+				"their": 4.8, "note": [], "night": false, "rain": false}
+
+	func _car_lane(_ground := false) -> Array:
+		return [0, 0.0, 0.0]
+
+	func _reachable(_fare: Dictionary, _hit: Array) -> bool:
+		return true
 
 
 ## TAKE on a ŁUBER offer starts that ride, and TAKE on a GŁODNO offer pins that place, even though
@@ -735,6 +785,12 @@ class TestStories extends "res://scripts/story_quests.gd":
 		return true
 
 
+## Bartek can ring without a charger and a road graph in the phone fixture.
+class TestTow extends Main.EvTow:
+	func story_ready() -> bool:
+		return true
+
+
 func _co_teraz_facts() -> void:
 	var main := _stub("Node", "var wallet: Object\nvar stories: Object\nvar first10: Object\nvar garage: Object\nvar activities = null\nvar rides = null\nvar flying := false\nvar quest_pin := {}\nfunc _teleport_refusal() -> Array:\n\treturn []\nfunc _quest_entries() -> Array:\n\treturn [{\"id\": \"next_stand\"}]") as Node
 	var wallet := Main.Wallet.new()
@@ -799,6 +855,33 @@ func _co_teraz_facts() -> void:
 	phone._next("story", "tesla")
 	_expect(stories.played == ["tesla"] and Phone.StoryArc.next_id(wallet.intro, wallet.jobs) == "tesla",
 			"Bartek receives one callback after the opening settles")
+	var tow := TestTow.new()
+	tow.quiet_ring = true
+	var director := Main.Activities.new()
+	director.now = func() -> float: return 1000.0
+	director.player_world_block = func(_closing: Main.Activity, air_ok: bool) -> String:
+		return "land" if bool(main.get("flying")) and not air_ok else ""
+	director.add(tow, func() -> bool: return true)
+	director._inbox = [{"tag": "ev", "story": "tesla", "who": "Bartek", "at": 1000.0}]
+	main.set("activities", director)
+	stories.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, bool(main.get("flying"))]
+	model = Rules.model(phone.facts())
+	_expect(model.story.action == "callback" and model.story.missed and model.missed.is_empty(),
+			"Bartek's grounded miss has a single callback on the STORY ticket")
+	main.set("flying", true)
+	var in_flight := phone.facts()
+	_expect(in_flight.missed.size() == 1, "Bartek's missed chapter is eligible for callback in flight")
+	hub.missed_pressed.connect(phone._call_back)
+	hub.open(Rules.model(in_flight))
+	var callback := hub.find_child("missed_ev", true, false) as Button
+	_expect(callback != null and not callback.disabled, "Bartek's missed chapter has a callback button in flight")
+	if callback != null:
+		callback.pressed.emit()
+		_expect(tow.phase == Main.Activity.Phase.RING and director.inbox().is_empty(),
+				"Bartek's in-flight callback rings the tow chapter and consumes its inbox entry")
+	hub.close()
+	tow.free()
+	main.set("flying", false)
 	wallet.intro["qdone_tesla"] = 1
 	_expect(phone._story_next(wallet).get("id") != "tesla", "a completed tow is not suggested again")
 	opening.free()

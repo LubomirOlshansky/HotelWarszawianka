@@ -1062,9 +1062,11 @@ func clear_meet_rematch() -> void:
 	keep.erase(MEET_REMATCH_KEY)
 
 
-## Save with the run mark, or with the race payment when recording its place and stake.
-func set_meet_night(tier: int, place := 0, stake := 0) -> void:
+## The race payment saves its place and stake. The stadium verdict advances the same checkpoint.
+func set_meet_night(tier: int, place := 0, stake := 0, raid_resolved := false) -> void:
 	keep[MEET_NIGHT_KEY] = {"tier": tier, "place": place, "stake": stake}
+	if raid_resolved:
+		keep[MEET_NIGHT_KEY]["raid_resolved"] = true
 
 
 ## The resumable night's checkpoint. Older saves can have a run mark with no checkpoint.
@@ -1076,7 +1078,8 @@ func meet_night() -> Dictionary:
 static func _valid_meet_night(saved: Variant) -> bool:
 	return saved is Dictionary and saved.get("tier") is int and saved.tier >= 1 and saved.tier <= 4 \
 			and saved.get("place") is int and saved.place >= 0 \
-			and saved.get("stake") is int and saved.stake >= 0
+			and saved.get("stake") is int and saved.stake >= 0 \
+			and saved.get("raid_resolved", false) is bool and (not saved.get("raid_resolved", false) or saved.place > 0)
 
 
 ## Clear with the run mark at the end of the night.

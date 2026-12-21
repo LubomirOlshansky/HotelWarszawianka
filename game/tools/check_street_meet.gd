@@ -1850,7 +1850,7 @@ func _check_airborne() -> void:
 	_airborne = false
 
 
-## A resumed race receipt carries its stake and cannot issue another payment.
+## Reopening before and after the stadium fine keeps the current route, stake and one race payment.
 func _check_race_restart() -> void:
 	var m := _m
 	var bank := _rematch_bank(false)
@@ -1879,6 +1879,18 @@ func _check_race_restart() -> void:
 				"NM06: reaching the resumed meet keeps the saved stake")
 	_ok(reboot.respect == respect and int(reboot.jobs.get("meet_race", 0)) == races,
 			"NM06: reopening and continuing cannot collect a second race payment")
+	_ok(_until(_in.bind(Meet.Stage.RAID2), 20.0), "stadium restart setup: the second raid begins")
+	_park_at(m.meets[1]["at"])
+	_ok(_until(func() -> bool: return m.search_found, Meet.SEARCH_T + 2.0) and m.pot == maxi(stake / 2, 1),
+			"stadium restart setup: the searchlight finds the car and fines the stake")
+	var fined_stake := m.pot
+	var after_fine := _reload_rematch(reboot)
+	_until(func() -> bool: return m.busy(), Activity.RESUME_SETTLE + 2.0)
+	_ok(_in(Meet.Stage.TO_DRAG) and m.target_position() == m.strip["watch"],
+			"stadium restart: the searchlight verdict resumes at the drag approach")
+	_ok(m.pot == fined_stake, "stadium restart: the fined stake stays at %d, got %d" % [fined_stake, m.pot])
+	_ok(after_fine.respect == respect and int(after_fine.jobs.get("meet_race", 0)) == races,
+			"stadium restart: the searchlight verdict keeps the single race payment")
 	_hud.abort_pressed.emit()
 	var fresh := _reload_rematch(bank)
 	_jump("race")
@@ -1889,6 +1901,7 @@ func _check_race_restart() -> void:
 	_director.wallet = _wallet
 	m.wallet = _wallet
 	fresh.free()
+	after_fine.free()
 	reboot.free()
 	bank.free()
 
