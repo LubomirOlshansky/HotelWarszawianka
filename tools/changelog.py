@@ -85,6 +85,8 @@ def read_note(path: Path) -> dict:
             note["problems"].append("%s is not a date" % m.group(1))
     section = None
     for n, ln in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if ln == "## Evidence":
+            break  # The final section is Markdown for the PR, outside the weekly fold.
         if not ln.strip():
             continue
         if ln.startswith("## "):

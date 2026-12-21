@@ -184,7 +184,7 @@ oldtowndrive         smoke
 oldtownroofs         smoke
 oldtram              quick
 opening              quick
-opening-drive         local     slow
+opening-drive        smoke     slow
 osmroofs             quick
 outline              roads
 overrides            quick
@@ -276,6 +276,8 @@ shaderids            quick
 shisha               quick
 shisha-run           local     slow
 showers              quick
+signalbindings       quick
+siteground           smoke
 sites                quick
 smooth               quick
 softthings           smoke

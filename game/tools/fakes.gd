@@ -118,6 +118,7 @@ class Hud extends CanvasLayer:
 	var pill_free := true
 	## The banner that is up ("" when none) and every banner shown so far.
 	var banner := ""
+	var banner_serial := 0
 	var banners: Array[String] = []
 	## Every note shown ("title: text"), how many quest dots the minimap has, the quiet screen.
 	var notes: Array[String] = []
@@ -406,6 +407,7 @@ class Hud extends CanvasLayer:
 		return pill_free
 
 	func show_banner(text: String, _a: Color) -> void:
+		banner_serial += 1
 		banner = text
 		banners.append(text)
 
