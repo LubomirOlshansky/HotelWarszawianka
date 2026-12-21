@@ -138,6 +138,9 @@
 # lanes, no real brand, the lines and the font, the wall ray on a synthetic facade, the stamps,
 # the knock and the two Frogs/Leżak eggs once, the cost; centrum.json only (CI too).
 # `chainfronts` checks the chain fronts' data, names, and clearance from the city's existing sites.
+# `chainstores` (chain-shops PR 1) runs tools/chain_stores.py check on the store table; `chainbuild` runs
+# game/tools/check_chain_stores.gd: every placed store's front is in its prebuilt sector's one ChainFronts
+# mesh (no shadow, shared material, within the triangle cap), and the runtime path builds the same.
 # Loop jobs-2: `jobs2` runs game/tools/check_side_jobs.gd: the courier race (night, 1 in 4, the
 # 1.6 × detour rule, the rider's way and speed, a win's +30 zł +30 respect once), the Leżak round-up
 # (the pay, the boot of 5, the depots, ten Leżaks on the real map, late, ✕, back by morning), the
@@ -444,6 +447,7 @@
 # Re-bake guard (2026-11-14): `postpasses` runs tools/check_post_passes.py (road_fixes, lane_tapers, zamek_ramps,
 # object_fixes, road_profiles, lane_links and parked_thin each leave the committed map unchanged: a pass that is not
 # idempotent drifts it on every re-run).
+# Signal bindings (SF-01): `signalbindings` runs the synthetic reconciliation fixtures.
 # Walkers on the road (Widok, 2026-11-26): `footroad` runs tools/check_foot_on_road.py (the metres of
 # footway along a kerb whose walkers reach the carriageway, off any crossing, over the whole map: at
 # most the count recorded in the script).
@@ -1369,6 +1373,18 @@ for s in $want; do
 				0) row PASS "pois" $secs "check_pois: OK · $counts" ;;
 				*) row FAIL "pois" $secs "$(grep '^check_pois: ' $logs/pois.log | tail -1) · $counts ($logs/pois.log)" ;;
 			esac ;;
+		# Chain stores (chain-shops plan PR 1, 2026-12-20): tools/chain_stores.py check: every store of the
+		# chains built into the city has one row of game/data/chain_stores.json (placed or skipped with a
+		# reason), typed unique ids, fronts on their host's outline facing out, no two overlapping (~2 s).
+		chainstores)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/chain_stores.py check > $logs/chainstores.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "chainstores" $secs "$(grep '^chain_stores: ' $logs/chainstores.log | head -1)" ;;
+				*) row FAIL "chainstores" $secs "$(grep '^chain_stores: ' $logs/chainstores.log | tail -1) ($logs/chainstores.log)" ;;
+			esac ;;
 		streetdetails)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/check_street_details.py > $logs/streetdetails.log 2>&1
@@ -1641,6 +1657,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "postpasses" $secs "$(grep '^check_post_passes: ' $logs/postpasses.log | tail -1)" ;;
 				*) row FAIL "postpasses" $secs "$(grep -v '^ ' $logs/postpasses.log | tail -2 | tr '\n' ' ') ($logs/postpasses.log)" ;;
+			esac ;;
+		signalbindings)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/signal_bindings.py --selftest > $logs/signalbindings.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "signalbindings" $secs "$(tail -1 $logs/signalbindings.log)" ;;
+				*) row FAIL "signalbindings" $secs "$(tail -1 $logs/signalbindings.log) ($logs/signalbindings.log)" ;;
 			esac ;;
 		stairs)
 			t0=$EPOCHREALTIME
@@ -1921,6 +1946,7 @@ for s in $want; do
 				check walk '^check_walk:' --script res://tools/check_walk.gd
 			fi ;;
 		workerbuild) check workerbuild '^check_worker_build:' --script res://tools/check_worker_build.gd ;;
+		chainbuild) check chainbuild '^check_chain_stores:' --script res://tools/check_chain_stores.gd ;;
 		steering) check steering 'check_steering:' --fixed-fps 60 --script res://tools/check_steering.gd ;;
 		colliderules) check colliderules '^check_collide_rules:' --fixed-fps 60 --script res://tools/check_collide_rules.gd ;;
 		stats) check stats '^check_stats:' --script res://tools/check_stats.gd ;;
@@ -2060,6 +2086,12 @@ for s in $want; do
 		# Free camera (--cam=X,Y,Z): the flag's text and the view it gives.
 		# Site turntable (tools/turntable.sh): the cameras' maths for a site and the sheet's tiling; no renderer.
 		turntable) check turntable '^check_turntable:' --script res://tools/check_turntable.gd ;;
+		furniture)
+			if python3 -I $ROOT/tools/check_furniture.py > $logs/furniture_catalogue.log 2>&1; then
+				check furniture '^check_furniture:' --script res://tools/check_furniture.gd --quit-after 600 -- --nosave
+			else
+				row FAIL furniture 0 "$(head -1 $logs/furniture_catalogue.log)"
+			fi ;;
 		freecam) check freecam '^check_free_cam:' --script res://tools/check_free_cam.gd ;;
 		ghostgate) check ghostgate '^check_ghost_gate:' --script res://tools/check_ghost_gate.gd ;;
 		# The rising chase (camera rework 2026-12-05): the angle's curve, the sight rule, rates, Obraz's row, old saves, main.gd's wiring.
@@ -2088,8 +2120,8 @@ for s in $want; do
 		# Circle Back, the 3D floor (2026-12-17): the race replays the original's seven probes tick for tick
 		# from tools/fixtures/chair3d/probes.json and its stated outcomes (nitro, kick, panel); no map.
 		# The clock: the same stamped actions at 30/60/120 fps, uneven and dropped frames and a pause give one race.
-		chair3dclock) check chair3dclock '^chair3d clock:' --script res://tools/check_chair3d_clock.gd ;;
-		chair3dsim) check chair3dsim '^chair3d sim:' --script res://tools/check_chair3d_sim.gd ;;
+		chair3dclock) check chair3dclock '^chair3d clock:' --quit-after 30000 --script res://tools/check_chair3d_clock.gd -- --nosave ;;
+		chair3dsim) check chair3dsim '^chair3d sim:' --quit-after 30000 --script res://tools/check_chair3d_sim.gd -- --nosave ;;
 		# The gate (floor 38 only from High up, never preloaded), one visit from the lobby menu against the
 		# host's contracts (started once at GO, finished once before the card, closed once) and the rig on
 		# every employee and chair.
@@ -2097,7 +2129,25 @@ for s in $want; do
 		# The pack on lap two: three test pilots × Standard and Two challengers on the first four of the
 		# original's 16 paired seeds (tools/fixtures/chair3d/paired-cups.csv); the group means within a
 		# small margin. All 16 seeds by hand: check_chair3d_pack.gd -- --nosave (about 4 min).
-		chair3dpack) check chair3dpack '^chair3d pack:' --script res://tools/check_chair3d_pack.gd -- --nosave --seeds=4 ;;
+		chair3dpack)
+			guard_arg=
+			for arg in --rules=challenge --level=rookie --duel=2 --policy=unknown --suite=unknown --seeds=0 --case=absent; do
+				guard_log=$logs/chair3dpack-args.log
+				( cd $GAME && limited 15 $GODOT --headless --path . --quit-after 300 \
+					--script res://tools/check_chair3d_pack.gd -- --nosave "$arg" ) > $guard_log 2>&1
+				guard_code=$?
+				if (( guard_code != 1 )) || ! grep -q '^chair3d pack: FAIL ' $guard_log; then
+					guard_arg=$arg
+					break
+				fi
+			done
+			if [[ -n $guard_arg ]]; then
+				row FAIL chair3dpack 0 "argument guard failed for $guard_arg ($guard_log)"
+			else
+				check chair3dpack '^chair3d pack:' --quit-after 30000 --script res://tools/check_chair3d_pack.gd -- --nosave --seeds=4
+			fi ;;
+		# One four-seed v2 smoke for each level and pilot, plus paired Drift challengers.
+		chair3dpackv2) check chair3dpackv2 '^chair3d pack:' --quit-after 30000 --script res://tools/check_chair3d_pack.gd -- --nosave --rules=v2 --level=all ;;
 		drift) check drift '^check_drift:' --script res://tools/check_drift.gd ;;
 		drift-event) check drift-event '^check_drift_event:' --fixed-fps 60 --script res://tools/check_drift_event.gd ;;
 		# Za deckami, stage A: the DJ game's rules, tracks and tuning; four bots against the design's targets.

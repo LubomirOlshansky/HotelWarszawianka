@@ -5,6 +5,7 @@ extends RefCounted
 const Traffic := preload("res://scripts/traffic.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 
 enum Temperament { PATIENT, NORMAL, IMPATIENT, NERVOUS }
 enum Obstruction { NONE, PLAYER, PARKED, STALL }
@@ -238,6 +239,22 @@ static func _obstruction_horn(traffic: Traffic, d: Traffic.Driver, lead: Traffic
 
 ## A red can be just past the binding physical gap, e.g. beyond a stopped player.
 ## Check the local approach only when a horn is considered.
+## Connects traffic's horn and hard-brake signals to the sound owner. Kept here (not in main.gd) so the
+## horn rules stay with the town manners that decide them.
+static func wire_sound(traffic: Traffic, sfx: Sfx) -> void:
+	traffic.hard_braked.connect(sfx.try_traffic_brake)
+	traffic.blocked_by_player.connect(func(d: Traffic.Driver) -> void:
+		if d.obstruction_reason == Obstruction.PLAYER:
+			sfx.try_traffic_horn(d.pos, d.temperament == Temperament.IMPATIENT,
+					-1.5, Sfx.HornReason.PLAYER_BLOCK)
+		elif can_horn(traffic, d):
+			sfx.horn(d.pos, Sfx.HornReason.PLAYER_BLOCK))
+	traffic.obstruction_horn.connect(func(d: Traffic.Driver) -> void:
+		var impatient := d.temperament == Temperament.IMPATIENT
+		sfx.try_traffic_horn(d.pos, impatient, -2.0 if impatient else -4.0, Sfx.HornReason.NPC_STALL))
+	traffic.bumped_driver.connect(func(d: Traffic.Driver) -> void: sfx.horn(d.pos, Sfx.HornReason.BUMP))
+
+
 static func can_horn(traffic: Traffic, d: Traffic.Driver) -> bool:
 	return d.edge >= 0 and LaneMoves._ordinary_horn_driver(d) and d.visible and d.clip > 0.0 and not d.parked and not d.in_conn \
 			and not d.held and not d.halting and not d.arrived and d.stun <= 0.0 and d.daze <= 0.0 \
