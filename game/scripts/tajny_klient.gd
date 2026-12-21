@@ -1792,7 +1792,10 @@ func _window_done(r: Dictionary) -> void:
 		_next_id = ""
 		if advances:
 			_next_id = StoryArc.next_id(wallet.intro, wallet.jobs)
-			StoryArc.present(wallet, _next_id)
+			# A handoff that can't start from here presents nothing: Bartek's owed call stays armed
+			# (activity.gd `handoff_offer`, F 2026-12-21).
+			if not handoff_ready.is_valid() or bool(handoff_ready.call(_next_id, self)):
+				StoryArc.present(wallet, _next_id)
 			if chapter_advanced.is_valid():
 				chapter_advanced.call()
 		pay_result(PAY if first else 0, RESPECT if first else 0, "tajny", "won" if won else "lost", first)
