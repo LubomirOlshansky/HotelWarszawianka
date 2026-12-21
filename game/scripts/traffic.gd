@@ -36,6 +36,7 @@ var spent_usec := 0
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Trams := preload("res://scripts/trams.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
+const RaceCommit := preload("res://scripts/race_commit.gd")
 const Recovery := preload("res://scripts/race_recovery.gd")
 const RaceLine := preload("res://scripts/race_line.gd")
 const WalkerIndex := preload("res://scripts/walker_index.gd")
@@ -890,6 +891,8 @@ class Driver:
 	var way_cut := PackedByteArray()
 	var way_wrong := PackedByteArray()
 	var way_rolled := false
+	## The physical junction movement and its preview for a competitive driver.
+	var commit: RaceCommit
 	## The street from whose end a shortcut was last counted (`cuts_taken`: once a street, though
 	## its way on is chosen again and again, and a way decided ahead comes as a shortcut already).
 	var cut_edge := -1
@@ -1014,6 +1017,8 @@ var density := 1.0:
 var spawning := true
 ## Bench A/B switch for competitive recovery.
 var active_recovery := true
+## Allows held choices and racing-line preview before the physical junction lock.
+var commit_preview := true
 
 ## Set by the game every frame.
 var player_pos := Vector3.ZERO
@@ -1939,6 +1944,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.finish = -1
 	d.finish_zone = Vector4.ZERO
 	d.plan = null
+	d.commit = null
 	d.plan_edge = -1
 	d.wrong_edge = -1
 	d.end_from = INF
@@ -2129,9 +2135,9 @@ func teleport(d: Driver, e: int, lane: int, s: float) -> void:
 ## on any street through the circle, where the street enters it (the plan's `ends`).
 ## A resend in the same police chase carries on paying delay and finishing a turn-back.
 func race_to(d: Driver, finish: int, dist: PackedFloat32Array, plan = null, same_chase := false,
-		finish_zone := Vector4.ZERO) -> void:
-	if d.move_reservation >= 0 or d.move_request >= 0:
-		_lane_moves.interrupt(self, d)
+		finish_zone := Vector4.ZERO, same_leg := false) -> void:
+	RaceCommit.retarget(self, d, plan != null, same_chase or same_leg)
+	RaceCommit.interrupt_lane_move(self, d)
 	if not same_chase or d.finish != finish:
 		d.edge_visits.clear()
 	if not same_chase:
@@ -2144,11 +2150,6 @@ func race_to(d: Driver, finish: int, dist: PackedFloat32Array, plan = null, same
 	d.plan = plan
 	if Recovery.enabled(self, d):
 		Recovery.entered_race(d, not same_chase)
-	d.plan_edge = -1
-	d.wrong_edge = -1
-	d.way.clear()
-	d.way_cut.clear()
-	d.way_wrong.clear()
 	if not same_chase:
 		d.turns_back = 0
 		d.away_debt = 0.0
@@ -2168,8 +2169,7 @@ func reroute(d: Driver, dist: PackedFloat32Array, reconsider := false) -> void:
 	if not d.route.is_empty():
 		d.route = dist
 		if reconsider and d.back == BACK_NONE and not d.in_conn:
-			if d.move_reservation >= 0 or d.move_request >= 0:
-				_lane_moves.interrupt(self, d)
+			RaceCommit.interrupt_lane_move(self, d)
 			_choose_next(d)
 
 
@@ -2192,6 +2192,7 @@ func stop_racing(d: Driver) -> void:
 	d.block_off = 0.0
 	d.block_wait = 0.0
 	d.plan = null
+	d.commit = null
 	_reset_cut_refusals(d)
 	d.edge_visits.clear()
 	d.edge_exits.clear()
@@ -2769,6 +2770,7 @@ func _exit_tree() -> void:
 
 
 func _enter_edge(d: Driver, e: int, lane: int, s: float, replacing := false) -> void:
+	RaceCommit.entered(self, d, e, s, replacing)
 	if d.move_request >= 0 or d.move_reservation >= 0 or d.near_occupant >= 0:
 		_lane_moves.detach(d)
 	if d.obstruction_reason != Manners.Obstruction.NONE:
@@ -2891,7 +2893,10 @@ func _town_car(d: Driver, racer: bool) -> bool:
 
 
 func _choose_next(d: Driver, road_only := false) -> void:
+	if RaceCommit.keep(self, d, road_only):
+		return
 	_choose_way(d, road_only)
+	RaceCommit.observe_choice(self, d)
 	_line_sync(d)
 
 
@@ -2928,9 +2933,10 @@ func _choose_way(d: Driver, road_only := false) -> void:
 		if d.wrong_edge == e and d.next_edge >= 0 and not d.on_cut:
 			best = d.next_edge
 		else:
-			var held := d.next_edge if d.plan_edge == e else -1
+			var held := RaceCommit.held(self, d)
 			var held_cut := d.on_cut
-			best = d.plan.choose(e, d.s, d.v, held, held_cut)
+			best = RaceCommit.planned_choice(d, held, held_cut)
+			RaceCommit.note_reversal(d, best, d.plan.chosen_reversal)
 			d.plan_edge = e
 			if best != held or d.plan.chosen_cut != held_cut:
 				_way_clear(d)  # another way on: what it had decided beyond the old one is void
@@ -2944,7 +2950,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 				# plan knows the way back from anywhere), or at a crossroads with none, his doubt
 				# (WRONG_DOUBT). One roll a street.
 				d.way_rolled = true
-				if _race_roll(d) < WRONG_SURE:
+				if RaceCommit.wrong_roll(self, d, e) < WRONG_SURE:
 					d.race_wrong -= 1
 					d.wrong_turns += 1
 					if other >= 0:
@@ -2957,6 +2963,10 @@ func _choose_way(d: Driver, road_only := false) -> void:
 		best = -1
 	if best >= 0:
 		pass
+	elif RaceCommit.uses_fallback(d):
+		best = RaceCommit.metre_choice(self, d, road_only)
+		if d.on_cut:
+			return
 	elif d.plan != null and d.plan.private_distances_pending:
 		# The shared metres can lead through a blocked road beyond this junction. Keep the
 		# current legal turn, or take the straightest open road if there is no turn to keep.
@@ -3052,7 +3062,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 	if not hairpin and d.race_accel > 0.0 and best != rev and not d.route.is_empty() and d.crazy == 0:
 		if d.race_mistake > 0.0 and turn > 0.6 \
 				and (d.race_rng != null or Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z).length() < MISTAKE_NEAR) \
-				and _race_roll(d) < d.race_mistake:
+			and RaceCommit.corner_mistake(self, d):
 			# Human rivals: too fast into this one; out wide on the far side (_enter_edge).
 			d.v_turn *= MISTAKE_FAST
 			d.mistake_side = _outside(e, best)
@@ -3189,7 +3199,7 @@ func _hop_look(d: Driver) -> bool:
 		d.hops_taken += 1
 		_hop_held[hop] = d
 		return false
-	if d.plan == null:
+	if d.plan == null or RaceCommit.wait_for_hop(self, d, hop):
 		return true
 	d.hops_refused += 1
 	d.plan.refuse(e, d.next_edge)
@@ -3285,6 +3295,7 @@ func _cut_look(d: Driver, commit := false) -> bool:
 
 
 func _refuse_cut(d: Driver) -> void:
+	RaceCommit.invalidate(d)
 	var cut := Vector2i(graph.e_b[d.edge], graph.e_a[d.next_edge])
 	d.no_cut[cut] = true
 	d.cut_road_edge = d.edge
@@ -3622,6 +3633,8 @@ func _release_gridlock(d: Driver) -> void:
 
 
 func _drive(d: Driver, dt: float) -> void:
+	if d.commit != null:
+		RaceCommit.tick(self, d)
 	var ladder := Recovery.enabled(self, d)
 	var can_release := ladder and not d.chase
 	var check_stalled_back := false
@@ -3810,7 +3823,7 @@ func _drive(d: Driver, dt: float) -> void:
 			for o: Driver in _lane_cars[d.next_reg]:
 				if o.back == BACK_OUT or o.back == BACK_CURVE:
 					# A car backs out of the street it was about to take: another way.
-					if d.plan.block(PackedInt32Array([d.next_edge])):
+					if RaceCommit.failed_movement(d):
 						d.plan_edge = -1
 						d.wrong_edge = -1
 						turned_back.emit(d)
@@ -4398,9 +4411,7 @@ func _drive(d: Driver, dt: float) -> void:
 				_release(d)
 				return
 		if d.s >= graph.e_s1[e]:
-			if d.next_edge >= 0:
-				if d.move_reservation >= 0 or d.move_request >= 0:
-					_lane_moves.detach(d)
+			if d.next_edge >= 0 and RaceCommit.connector_ready(self, d):
 				_line_settle(d)
 				d.in_conn = true
 				if d.on_cut and not d.ghost and d.conn.size() == 4:
@@ -5627,6 +5638,7 @@ func _back_road(d: Driver, rev: int, boundary: bool) -> Vector2i:
 
 
 func _begin_turn_back(d: Driver, landing: Vector2i) -> void:
+	RaceCommit.back_out(d, landing.x)
 	d.back_edge = landing.x
 	d.back_lane = landing.y
 	d.back = BACK_STOP
@@ -5653,7 +5665,7 @@ func _boundary_back_road(d: Driver, e: int) -> bool:
 func _curve_back(d: Driver, retry := false) -> bool:
 	if d.next_edge < 0 or d.conn_end >= 0.0:
 		return false
-	var news: bool = d.plan.block(PackedInt32Array([d.next_edge]))
+	var news := RaceCommit.failed_movement(d)
 	if not news and not retry and d.turns_back >= BACK_TRIES:
 		return false
 	d.back = BACK_CURVE
@@ -5861,7 +5873,7 @@ func _u_turn(d: Driver) -> bool:
 	var d3 := graph.direction(rev, to_s)
 	var reach := maxf(absf((p3 - p0).cross(d0)) * 0.6, 3.0)
 	var curve := PackedVector2Array([p0, p0 + d0 * reach, p3 - d3 * reach, p3])
-	if _player_in(d, curve):
+	if _player_in(d, curve) or not RaceCommit.connector_clear(self, d):
 		return false
 	d.conn = curve
 	d.conn_len = LaneGraph.bezier_length(curve)
@@ -6015,7 +6027,7 @@ func _drive_back(d: Driver, dt: float) -> void:
 			if free:
 				curve = graph.connector(f, d.back_lane, e, d.lane)
 				free = _curve_free(d, curve)
-			if free:
+			if free and RaceCommit.connector_clear(self, d):
 				d.conn = curve
 				d.conn_len = LaneGraph.bezier_length(d.conn)
 				d.conn_pace = 1.0
@@ -6076,6 +6088,8 @@ func _drive_back(d: Driver, dt: float) -> void:
 				d.back_wait = 0.0
 				_line_sync(d)
 	_place(d)
+	if d.move_state == Manners.Move.RECOVER:
+		_lane_moves.placed(self, d)
 
 
 ## The nose bounds the distance to every car, including through tight bends.
@@ -6315,6 +6329,8 @@ func _line_drop(d: Driver) -> void:
 ## nothing else has changed). Dropped when d is no racer on a line (any more), has no way on, or
 ## is turning round.
 func _line_sync(d: Driver, more_only := false) -> void:
+	if RaceCommit.preserve_line(d, more_only):
+		return
 	if not lined(d) or d.cut_pending or d.next_edge < 0 or d.back != BACK_NONE or d.conn_end >= 0.0:
 		_way_clear(d)
 		_line_drop(d)
@@ -6331,6 +6347,8 @@ func _line_sync(d: Driver, more_only := false) -> void:
 ## plan, as it will choose there (and a wrong turn by its roll, here, a junction or more early:
 ## the line through a big junction is one line). True when it decided more.
 func _way_extend(d: Driver) -> bool:
+	if not RaceCommit.preview(self, d):
+		return false
 	var g := graph
 	var more := false
 	d.line_full = false
@@ -6351,14 +6369,14 @@ func _way_extend(d: Driver) -> bool:
 			return more
 		if d.way.size() >= WAY_MOST or g.e_shut[last] < INF or not d.plan.step(last, 0):
 			return more  # (its plan has not searched that far yet: asked again in a moment)
-		var f: int = d.plan.choose(last, g.e_s0[last], d.plan.speed(last))
+		var f: int = d.plan.choose(last, g.e_s0[last], d.plan.speed(last), -1, false, RaceCommit.preview_prior(self, d))
 		if f < 0:
 			return more
 		var cut: bool = d.plan.chosen_cut
 		var wrong := 0
 		var other: int = d.plan.wrong
 		if d.race_wrong > 0 and d.route[g.e_b[last]] > WRONG_FAR and (other >= 0 or g.node_out[g.e_b[last]].size() >= 3) \
-				and _race_roll(d) < WRONG_SURE:
+				and RaceCommit.wrong_roll(self, d, last) < WRONG_SURE:
 			# A wrong road (1), or at a crossroads with none that does not end in a U-turn, the
 			# satnav's doubt (2: WRONG_DOUBT, on the street after it).
 			if other >= 0:

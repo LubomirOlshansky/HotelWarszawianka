@@ -2048,8 +2048,62 @@ func _check_lane_reservations(map: Node3D, cam: Camera3D) -> void:
 	if reuse != a or reuse.generation == generation or reuse.move_reservation >= 0 \
 			or reuse.indicator != Traffic.Indicator.OFF or moves.owner_count != 0:
 		problems.append("reservations: a new generation inherited the released slot's move")
+	_check_racer_commit_claim(traffic, reuse, false)
+	_check_racer_commit_claim(traffic, reuse, true)
 	traffic.queue_free()
 	await process_frame
+
+
+## The approach lock leaves the lane owner working until the car reaches the connector.
+func _check_racer_commit_claim(traffic: Traffic, d: Traffic.Driver, moving: bool) -> void:
+	var g := traffic.graph
+	var station := g.e_s1[0] - 40.0
+	traffic.teleport(d, 0, 0, station)
+	traffic.player_pos = Vector3(station, 0.0, 19.0)
+	_edge_view(traffic, Vector3(station, 0.0, 0.0))
+	d.visible = true
+	var plan := RacePlanner.new(g).plan(2, {}, 15.0)
+	traffic.race_to(d, 2, g.distances_to(2), plan)
+	var census := TrafficCensus.new(traffic)
+	var rows: Array[Dictionary] = []
+	census.window_ready.connect(func(row: Dictionary) -> void: rows.append(row))
+	if not traffic._lane_moves.request(traffic, d, Manners.MoveReason.BLOCKED, 1, 4.0, 5.0, 0.0) \
+			or d.move_request < 0 or d.commit == null or d.commit.locked:
+		problems.append("reservations: racer commitment fixture did not queue a move outside the lock")
+		return
+	if moving:
+		traffic._lane_moves.step(traffic)
+		if d.move_state != Manners.Move.MOVING or d.move_reservation < 0:
+			problems.append("reservations: racer connector fixture could not start the lane move")
+			return
+		d.off = lerpf(d.move_from_off, d.move_to_off, 0.25)
+	d.s = g.e_s1[0] - 9.0
+	d.ls = d.s
+	d.v = 8.0
+	traffic._place(d)
+	traffic._drive(d, 1.0 / 60.0)
+	if not d.commit.locked or d.in_conn or (d.move_request < 0 and d.move_reservation < 0):
+		problems.append("reservations: approach lock cancelled a lane move before connector entry")
+		return
+	# Reach the mouth with the queued request or an unfinished lateral move.
+	d.s = g.e_s1[0]
+	d.ls = d.s
+	traffic._place(d)
+	traffic._drive(d, 1.0 / 60.0)
+	if moving:
+		if d.in_conn or d.move_state != Manners.Move.RECOVER or d.move_reservation < 0:
+			problems.append("reservations: connector entry did not wait for the racer's physical return")
+		for i in 120:
+			if d.in_conn:
+				break
+			traffic._process(1.0 / 60.0)
+	if not d.in_conn or d.move_request >= 0 or d.move_reservation >= 0 or d.move_retry <= g.clock:
+		problems.append("reservations: connector entry did not interrupt the queued lane move")
+	traffic._lane_moves.step(traffic)
+	census.advance(TrafficCensus.SAMPLE_SECONDS)
+	census.finish()
+	if rows.size() != 1 or rows[0]["stale_reservations"] != 0:
+		problems.append("reservations: racer connector handoff left stale claims")
 
 
 ## Twelve closer cars under a viaduct must leave a collider for the car on the player's deck.
