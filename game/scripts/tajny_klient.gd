@@ -197,8 +197,6 @@ var open_quests: Callable
 var _next_id := ""
 ## First10 holds the clock until the first win ends and queues the follow-up with its save.
 var wait_first: Callable
-## An accepted phone order holds even the first-win follow-up.
-var automatic_offers_held: Callable
 ## When the first win's call rings (s of `_played`; INF: not armed).
 var _win_ring_at := INF
 ## When the opening call was queued (`_played`); a restored call counts from the launch.
@@ -597,8 +595,10 @@ func win_call_tick() -> bool:
 		return false
 	if _receipt_open:
 		return true
-	# Use the start gate and the order hold. The usual offer pacing includes a longer quiet period.
-	if (automatic_offers_held.is_valid() and bool(automatic_offers_held.call())) or str(start_blocker.call()) != "" \
+	# Use the start gate; the usual offer pacing includes a longer quiet period. A GŁODNO order taken
+	# from the phone does not hold this call: the stands wait for it (`win_call_pending`), so an order
+	# that held it back left the player at a silent stand (review 2026-12-21, OP21-B2).
+	if str(start_blocker.call()) != "" \
 			or not bool(auto_admitted.call()) or not _call_gate():
 		return true
 	if wallet.intro.has(StoryArc.OPENING_RULES):
