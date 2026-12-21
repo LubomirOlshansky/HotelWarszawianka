@@ -103,6 +103,11 @@ const TAB_H := 44.0
 const SHEET_W := 300.0
 ## A map pin's radius (pt): the mock's 34 pt discs.
 const PIN_R := 17.0
+## The main mission's gold spot on the full map (hud.gd `main_star`'s k): about 1.6 times a
+## questline's pin (F 2026-12-21); the questlines' "!" pins are STORY_PIN_K of PIN_R (was 1.0).
+const MAIN_PIN_K := 2.4
+const STORY_PIN_K := 0.82
+const STORY_PIN_SMALL := 0.55
 ## Room on ZADANIA's right for its NEW badge (pt), inline after the word.
 const BADGE_ROOM := 24.0
 ## The sheet's top block: the coloured disc (pt) left of its kicker and title.
@@ -1965,7 +1970,7 @@ func _paint() -> void:
 		if view.has_point(at):
 			var small := bool((stories["extra"][i] as Dictionary).get("small", false))
 			var sc := Color(Access.tint((stories["colour"] as PackedColorArray)[i]), story_k)
-			_pin_disc(at, PIN_R * (0.62 if small else 1.0) * pt, sc, Color(Color.WHITE, story_k), "!")
+			_pin_disc(at, PIN_R * (STORY_PIN_SMALL if small else STORY_PIN_K) * pt, sc, Color(Color.WHITE, story_k), "!")
 			if _story_sel != "" and str((stories["extra"][i] as Dictionary).get("id", "")) == _story_sel:
 				hud._tri_ring(at, (PIN_R + 3.0) * pt, (PIN_R + 7.0) * pt, 0.0, TAU, GOLD)  # the chosen one
 	var service := markers.shown(MapMarkers.Layer.SERVICE, MapMarkers.View.FULL_MAP, ctx)
@@ -1980,6 +1985,7 @@ func _paint() -> void:
 	# Loop 3h slice 3's diamond at the final's start is the main line's star now.
 	var targets := markers.shown(MapMarkers.Layer.TARGET, MapMarkers.View.FULL_MAP, ctx)
 	for i in (targets["at"] as PackedVector2Array).size():
+		var main_run := MapMarkers.under_main((targets["at"] as PackedVector2Array)[i], _main_at())
 		# F 2026-11-08: the quest taken, strongly: a dotted line from the car, the glowing pin; off
 		# the screen it waits at the edge on the way to it (the registry's TARGET mark, TD-13).
 		var tp := to_screen((targets["at"] as PackedVector2Array)[i])
@@ -1992,7 +1998,8 @@ func _paint() -> void:
 			hud.tri_stroke(road, FULL_ROUTE_W * pt, hud.ROUTE_AMBER)
 		else:
 			_dotted(to_screen(car), tp.clamp(inner_t.position, inner_t.end), tc)
-		hud.active_pin(tp.clamp(inner_t.position, inner_t.end), 2.0 if inner_t.has_point(tp) else 1.4, tc)
+		if not main_run:  # the main chapter's own target: the gold spot below stands for it
+			hud.active_pin(tp.clamp(inner_t.position, inner_t.end), 2.0 if inner_t.has_point(tp) else 1.4, tc)
 	# 2026-11-16: the "?" of a First step not done (map_track.gd): a gold disc, its "?" written below.
 	var unknown := markers.shown(MapMarkers.Layer.UNKNOWN, MapMarkers.View.FULL_MAP, ctx)
 	var unknown_at: PackedVector2Array = unknown["at"]
@@ -2016,12 +2023,23 @@ func _paint() -> void:
 		# The main line's star; off the screen it waits at the edge, smaller, on the way to it.
 		var mp := to_screen(main_at)
 		var inner := Rect2(Vector2.ZERO, _view()).grow(-24.0 * pt)
-		# Hub v3 (mock 1-mapa): the main line's pin is a neon disc with a white star.
-		var ma := 0.75 if focus else 1.0
+		# F 2026-12-21 ("the main mission always bold, a gold spot; the others smaller"): the minimap's
+		# gold spot, MAIN_PIN_K times a pin (it was Hub v3's neon disc, the size of a questline's).
 		if inner.has_point(mp):
-			_pin_disc(mp, PIN_R * pt, Color(UiKit.NEON_PINK, ma), Color(Color.WHITE, ma), "★")
+			hud.main_star(mp, MAIN_PIN_K, focus)
 		else:
-			_pin_disc(mp.clamp(inner.position, inner.end), PIN_R * 0.7 * pt, Color(UiKit.NEON_PINK, ma), Color(Color.WHITE, ma), "★")
+			hud.main_star(mp.clamp(inner.position, inner.end), MAIN_PIN_K * 0.7, focus)
+	# F 21 Dec (Nocny spot): the quest's own racers here as on the minimap (hud.gd set_quest_dots),
+	# above the route, under the car; off the screen they wait at the edge (hud.full_quest_mark).
+	var pack: Dictionary = hud.quest_dots()
+	var pack_at: PackedVector2Array = pack["at"]
+	var pack_col: PackedColorArray = pack["colour"]
+	var pack_in := Rect2(Vector2.ZERO, _view()).grow(-18.0 * pt)
+	for i in pack_at.size():
+		var pm: Dictionary = hud.full_quest_mark(to_screen(pack_at[i]), pack_in, pt)
+		var pr: float = pm["radius"]
+		hud._tri_fan(pm["at"], pr + 1.8 * pt, 0.0, TAU, Color.WHITE)
+		hud._tri_fan(pm["at"], pr, 0.0, TAU, Access.tint(pack_col[i] if i < pack_col.size() else Color.WHITE))
 	var c := to_screen(car)
 	hud.player_mark(c, Vector2(-sin(car_yaw), -cos(car_yaw)), 2.3)  # F 2026-11-28: big, with a halo
 	if Gamepad.in_use():
