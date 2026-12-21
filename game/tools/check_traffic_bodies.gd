@@ -2601,6 +2601,42 @@ func _check_recovery_yield(traffic: Traffic, car: Node3D, tram: bool) -> void:
 		traffic.remove(other)
 
 
+## C6b audit: a queue at a light excuses a racer's stand only while the light is red. The
+## lights run on graph.clock, which every traffic tick moves, so no red lasts; at green the
+## same stopped queue is no traffic control (the Kebabulo check's STAND_MOST then counts),
+## and a held (broken) car at the stop line never is.
+func _check_recovery_queue_light(traffic: Traffic) -> void:
+	const RaceRecovery := preload("res://scripts/race_recovery.gd")
+	var g := traffic.graph
+	var front := traffic.add_car(0, 0, 180.0, 0, Color.WHITE)
+	var back := traffic.add_car(0, 0, 173.0, 0, Color.WHITE)
+	front.v = 0.0
+	back.v = 0.0
+	var old_stops := g.e_stops[0]
+	g.e_stops[0] = PackedFloat32Array([front.s + front.length * 0.5 + 1.0, g.ctrl_groups.size(), 0.0])
+	g.ctrl_groups.append(2)
+	g.ctrl_offset.append(0.0)
+	var states := {}
+	for phase: Array in [["red", LaneGraph.GREEN_TIME + LaneGraph.AMBER_TIME + 1.0], ["green", 2.0]]:
+		g.ctrl_offset[-1] = float(phase[1]) - g.clock
+		states[phase[0]] = RaceRecovery.controlled_queue(traffic, back)
+	front.held = true
+	g.ctrl_offset[-1] = LaneGraph.GREEN_TIME + LaneGraph.AMBER_TIME + 1.0 - g.clock
+	states["held"] = RaceRecovery.controlled_queue(traffic, back)
+	front.held = false
+	var before := g.clock
+	traffic._process(1.0 / 60.0)
+	var ticks := g.clock > before
+	g.e_stops[0] = old_stops
+	g.ctrl_groups.resize(g.ctrl_groups.size() - 1)
+	g.ctrl_offset.resize(g.ctrl_offset.size() - 1)
+	if not states["red"] or states["green"] or states["held"] or not ticks:
+		problems.append("C6b queue at a light: red %s, green %s, held car %s, clock runs %s" %
+				[states["red"], states["green"], states["held"], ticks])
+	for other: Traffic.Driver in [front, back]:
+		traffic.remove(other)
+
+
 func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 	var data := {"nodes": [0.0, 0.0, 200.0, 0.0, 400.0, 0.0], "scc": [1, 1, 1],
 		"ctrl": [], "poles": [], "portals": [], "edges": [
@@ -2640,6 +2676,7 @@ func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 		traffic.remove(d)
 	_check_recovery_yield(traffic, car, true)
 	_check_recovery_yield(traffic, car, false)
+	_check_recovery_queue_light(traffic)
 	_check_recovery_player(traffic, car)
 	_check_recovery_dead_end(traffic, car, false)
 	_check_recovery_dead_end(traffic, car, true)
