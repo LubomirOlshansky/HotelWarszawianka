@@ -3638,7 +3638,9 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 	if _status_hint != action:
 		_status_hint = action
 		var shape := _hint_shape(action)
-		if shape != _hint_key:
+		if shape == _hint_key:
+			_retext_status_hint(hint, hint_en)
+		else:
 			messages.withdraw("status_hint")
 			_hint_key = shape
 			_hint_left = Chatter.read_time(action) + HINT_HOLD if action != "" else 0.0
@@ -3646,6 +3648,18 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 				_sync_messages()
 				messages.request({"channel": "toast", "priority": Messages.QUEST_LINE, "id": "status_hint",
 						"text_pl": hint, "text_en": hint_en, "expires": _hint_left})
+
+
+## Night meet A4 (21 Dec): a hint that changed only in its numbers (the gap line's metres, a
+## countdown) keeps its toast and timing, as `_hint_shape` decides, but the shown words follow the
+## numbers in place, so the metres on screen are never stale.
+func _retext_status_hint(pl: String, en: String) -> void:
+	if _toast_item.get("id", "") != "status_hint" or not _toast_box.visible:
+		return
+	_toast_item["text_pl"] = pl
+	_toast_item["text_en"] = en
+	_toast.text = Lang.pick(pl, en)
+	_toast_box.reset_size()
 
 
 ## A copy keeps Pause read-only even while status is covered.

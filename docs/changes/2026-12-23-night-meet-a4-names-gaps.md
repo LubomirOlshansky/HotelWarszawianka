@@ -2,7 +2,7 @@
 
 ## Backlog
 
-- found: the race's gap line reaches the screen as the status hint's toast, and the HUD only redraws that toast when the words change (hud.gd `_hint_shape` ignores digits), so its metres stay as they were when the name last changed (the same as the 1-on-1 rival race's gap). A live counter needs the hint toast to redraw its numbers in place
+- fixed: the race's gap line reaches the screen as the status hint's toast, and the HUD only redrew that toast when the words changed (hud.gd `_hint_shape` ignores digits), so its metres froze at the first value (the 1-on-1 rival race too). A hint that changes only in its numbers now updates the shown toast's words in place (hud.gd `_retext_status_hint`, check_hud case); in a chase the mission card carries the line, live
 - found: check_street_meet's stadium tick cap (2 ms) failed once in three runs with 14.5 ms on an unchanged stadium path (a loaded machine); the cap may flake under load
 
 ## Roadmap

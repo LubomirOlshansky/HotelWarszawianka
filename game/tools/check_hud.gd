@@ -1479,6 +1479,18 @@ func _fixed_geometry(hud: Hud, screen: Vector2i) -> void:
 				hud.show_status("WYŚCIG DO KEMALA", "", "316 m", str(line[0]), 0.0, Color.WHITE, "2/2", {}, str(line[1]), true)
 				if hud._status_title.text.contains("…") or not hud._status_title.text.ends_with(Lang.pick(str(line[0]), str(line[1]))):
 					problems.append("race line cut in the mission card (%s, text x%.2f): %s" % [code, Access.text_scale, hud._status_title.text])
+			# Night meet A4 (21 Dec): a hint that changes only in its numbers keeps its toast, and the
+			# toast's words follow them (the gap line's metres were frozen at the first value). Out of a
+			# chase, where the toast shows (in one the mission card carries the line, live).
+			hud.clear_all()
+			hud.show_status("NOCNY SPOT · WYŚCIG", "", "900 m", "Z PRZODU Kombi 12 m", 0.0, Color.WHITE, "2/8", {}, "AHEAD Kombi 12 m", false)
+			hud._layout()
+			await process_frame
+			var shown_toast := hud._toast_box.visible and hud._toast.text.contains("12 m")
+			hud.show_status("NOCNY SPOT · WYŚCIG", "", "880 m", "Z PRZODU Kombi 9 m", 0.0, Color.WHITE, "2/8", {}, "AHEAD Kombi 9 m", false)
+			await process_frame
+			if shown_toast and not (hud._toast_box.visible and hud._toast.text.contains("9 m") and not hud._toast.text.contains("12 m")):
+				problems.append("gap hint toast kept stale metres (%s): %s" % [code, hud._toast.text])
 			hud.show_status("Rescue", "0:25", "8 m", "Stop", 0.4, Color.WHITE, "", {}, "Stop", false, {"urgent": true})
 			hud._layout()
 			if hud._status_title.text != "Stop" or hud.status_rect() != expected:
