@@ -11,10 +11,10 @@ cherry-pick can break what an older commit passed):
 1. verify: the newest COMPLETED run for the sha among main's push runs and workflow_dispatch runs
    (never a pull_request run: tier-limited, and it tests a merge with main). It must be a success.
    A newer red run beats an older green one. A cancelled run doesn't count either way.
-2. nightly: the newest completed nightly run for the sha (a workflow_dispatch on the release
-   branch, all local steps). Green passes. A red run passes only when every FAIL row it printed is
-   named in --known (tools/release_known_red.txt, F's yes per line) and every local shard left a
-   table. A shard that died with no FAIL row refuses.
+2. nightly: the newest completed nightly run for the sha (scheduled or dispatched on the release
+   branch). Map setup must succeed and every shard in the full nightly plan must run its expected
+   steps and finish its RESULT table. Any WARN refuses. A red run passes only when every FAIL row
+   is named in --known (tools/release_known_red.txt, F's yes per line).
 
 When a run is missing, prints the gh api command that dispatches it on --branch and exits 1.
 Exit 0: both proven; 1: refused or missing; 2: GitHub did not answer.
@@ -32,10 +32,14 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ci_health import failed_rows  # noqa: E402
+from ci_tier import nightly_plan  # noqa: E402
+from nightly_summary import parse_table  # noqa: E402
 
 REPO = "LubomirOlshansky/HotelWarszawianka"
 NEUTRAL = {"cancelled", "skipped", "neutral", "stale", None, ""}
+LOG_TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\S+Z ", re.M)
+LOG_COLOR = re.compile(r"\x1b\[[0-9;]*m")
+SHARD_STEPS = re.compile(r"^[ \t]*STEPS: ([a-z0-9,-]+)[ \t]*$", re.M)
 
 
 def gh(path: str):
@@ -80,25 +84,60 @@ def judge_nightly(run: dict | None, jobs: list[dict], logs: dict[int, str], know
     """(ok, lines) for the nightly evidence."""
     if run is None:
         return False, ["nightly: no completed run on this commit"]
-    url = run.get("html_url", "")
-    if run["conclusion"] == "success":
-        return True, ["nightly: green %s" % url]
-    lines, ok = ["nightly: %s %s" % (run["conclusion"], url)], True
-    for j in jobs:
-        if not j["name"].startswith("local") or j.get("conclusion") == "success":
-            continue
-        rows = failed_rows(logs.get(j["id"], ""))
-        if not rows:
-            lines.append("  %s: %s with no FAIL row (died, timed out or cancelled): refused" % (j["name"], j.get("conclusion")))
+    conclusion = run["conclusion"]
+    lines = ["nightly: %s %s" % (conclusion, run.get("html_url", ""))]
+    if conclusion not in ("success", "failure"):
+        return False, lines + ["  nightly did not finish: refused"]
+    by_name = {job["name"]: job for job in jobs}
+    setup = by_name.get("map setup", {}).get("conclusion")
+    if setup != "success":
+        return False, lines + ["  map setup: %s: refused" % (setup or "missing")]
+
+    ok, has_failures = True, False
+    for shard in nightly_plan()["matrix"]["include"]:
+        part = shard["part"]
+        job = by_name.get(part, {})
+        outcome = job.get("conclusion")
+        if outcome not in ("success", "failure"):
+            lines.append("  %s: %s: refused" % (part, outcome or "missing"))
             ok = False
-        for name, detail in rows:
-            step = re.sub(r"^run: ", "", name)
-            why = known.get(name) or known.get(step)
-            if why:
-                lines.append("  known  %s: %s" % (name, why))
-            else:
-                lines.append("  RED    %s: %s" % (name, detail[:160]))
+            continue
+        log = LOG_COLOR.sub("", LOG_TIMESTAMP.sub("", logs.get(job["id"], "")))
+        # The runner logs the STEPS environment variable passed to verify.sh --only.
+        steps = SHARD_STEPS.findall(log)
+        expected = shard["steps"].split(",")
+        if len(steps) != 1 or sorted(steps[0].split(",")) != sorted(expected):
+            lines.append("  %s: expected steps %s; logged %s: refused"
+                         % (part, shard["steps"], ", ".join(steps) or "none"))
+            ok = False
+            continue
+
+        rows, result = parse_table(log)
+        passes, warns, fails = (sum(row["res"] == status for row in rows) for status in ("PASS", "WARN", "FAIL"))
+        # A step can print multiple rows (police-runs), so reconcile the counts with the footer.
+        footer = ("RESULT: FAIL (%d failed, %d warned, %d passed of %d)" % (fails, warns, passes, len(rows))
+                  if fails else "RESULT: PASS (%d passed, %d warned of %d)" % (passes, warns, len(rows)))
+        if len(rows) < len(expected) or result != footer or outcome != ("failure" if fails else "success"):
+            lines.append("  %s: no complete final RESULT table matching the job conclusion: refused" % part)
+            ok = False
+            continue
+
+        has_failures |= fails > 0
+        for row in rows:
+            name, detail = row["name"], row["detail"][:160]
+            if row["res"] == "WARN":
+                lines.append("  WARN   %s: %s" % (name, detail))
                 ok = False
+            elif row["res"] == "FAIL":
+                why = known.get(name) or known.get(name.removeprefix("run: "))
+                if why:
+                    lines.append("  known  %s: %s" % (name, why))
+                else:
+                    lines.append("  RED    %s: %s" % (name, detail))
+                    ok = False
+    if ok and has_failures != (conclusion == "failure"):
+        lines.append("  nightly conclusion disagrees with the shard tables: refused")
+        ok = False
     return ok, lines
 
 
@@ -119,10 +158,10 @@ def main(argv: list[str]) -> int:
         v = newest_decisive(vruns, {"push", "workflow_dispatch"})
         n = newest_decisive(nruns, {"workflow_dispatch", "schedule"})
         jobs, logs = [], {}
-        if n is not None and n["conclusion"] != "success":
+        if n is not None and n["conclusion"] in ("success", "failure"):
             jobs = gh("repos/%s/actions/runs/%s/jobs?per_page=50" % (repo, n["id"]))["jobs"]
             for j in jobs:
-                if j["name"].startswith("local") and j.get("conclusion") != "success":
+                if j["name"].startswith("local ") and j.get("conclusion") in ("success", "failure"):
                     t = gh("repos/%s/actions/jobs/%s/logs" % (repo, j["id"]))
                     logs[j["id"]] = t if isinstance(t, str) else ""
     except (RuntimeError, KeyError) as e:
@@ -157,18 +196,55 @@ def selftest() -> int:
     v = newest_decisive([r("success", "5", "push", "claude/x")], {"push", "workflow_dispatch"})
     if v is not None:
         print("release_evidence selftest: FAIL: a push off main is not evidence"); failed += 1
-    jobs = [{"id": 1, "name": "local 1", "conclusion": "failure"}, {"id": 2, "name": "local 2", "conclusion": "success"},
-            {"id": 3, "name": "summary", "conclusion": "failure"}]
-    log = "2026-12-20T02:03:10.5Z run: first10-run         FAIL    527s  exit 1, ERROR: garage\n"
-    run = {"conclusion": "failure", "html_url": "u"}
-    if judge_nightly(run, jobs, {1: log}, {})[0]:
-        print("release_evidence selftest: FAIL: an unknown red row must refuse"); failed += 1
-    if not judge_nightly(run, jobs, {1: log}, {"first10-run": "F said yes"})[0]:
-        print("release_evidence selftest: FAIL: a known red step (by step name) must pass"); failed += 1
-    if judge_nightly(run, jobs, {1: ""}, {"first10-run": "x"})[0]:
-        print("release_evidence selftest: FAIL: a shard with no FAIL row must refuse"); failed += 1
-    if judge_nightly(None, [], {}, {})[0] or not judge_nightly({"conclusion": "success"}, [], {}, {})[0]:
-        print("release_evidence selftest: FAIL: missing / green nightly"); failed += 1
+
+    def fixture(matrix: list[dict], outcomes: dict[str, str]) -> tuple[list[dict], dict[int, str]]:
+        jobs = [{"id": 100, "name": "map setup", "conclusion": "success"}]
+        logs = {}
+        for job_id, shard in enumerate(matrix, 1):
+            steps = shard["steps"].split(",")
+            statuses = [outcomes.get(step, "PASS") for step in steps]
+            rows = ["run: %-18s %-5s 527s  fixture" % (step, status) for step, status in zip(steps, statuses)]
+            if "police-runs" in steps:
+                rows.append("run: police part two    PASS  527s  fixture")
+                statuses.append("PASS")
+            passes, warns, fails = (statuses.count(status) for status in ("PASS", "WARN", "FAIL"))
+            result = ("RESULT: FAIL (%d failed, %d warned, %d passed of %d)" % (fails, warns, passes, len(rows))
+                      if fails else "RESULT: PASS (%d passed, %d warned of %d)" % (passes, warns, len(rows)))
+            lines = ["\x1b[36;1m  STEPS: " + shard["steps"] + "\x1b[0m", *rows,
+                     "check   result   time  detail", *rows, result]
+            logs[job_id] = "".join("2026-12-20T02:03:10.5Z " + line + "\n" for line in lines)
+            jobs.append({"id": job_id, "name": shard["part"], "conclusion": "failure" if fails else "success"})
+        return jobs, logs
+
+    full = nightly_plan()["matrix"]["include"]
+    red = r("failure", "1", "schedule")
+    green = r("success", "2", "workflow_dispatch")
+    jobs, logs = fixture(full, {"first10-run": "FAIL"})
+    red_id = next(j["id"] for j in jobs if j["conclusion"] == "failure")
+    known = {"first10-run": "F said yes"}
+    selected = newest_decisive([red, green], {"schedule", "workflow_dispatch"})
+    partial_jobs, partial_logs = fixture([{"part": "local 1", "steps": "coffee"}], {})
+    warn_jobs, warn_logs = fixture(full, {"trzy-mosty": "WARN"})
+    green_jobs, green_logs = fixture(full, {})
+    failed_setup = {"id": 100, "name": "map setup", "conclusion": "failure"}
+    checks = [
+        ("partial green after full red", selected, partial_jobs, partial_logs, {}, False),
+        ("failed map setup", red, [failed_setup], {}, known, False),
+        ("interrupted shard", red, jobs, logs | {red_id: logs[red_id].split("RESULT:")[0]}, known, False),
+        ("complete table with a WARN", green, warn_jobs, warn_logs, {"trzy-mosty": "F said yes"}, False),
+        ("unknown red", red, jobs, logs, {}, False),
+        ("known red by step name", red, jobs, logs, known, True),
+        ("failed map setup with shard reports", red, [failed_setup, *jobs[1:]], logs, known, False),
+        ("mismatched RESULT counts", red, jobs, logs | {red_id: logs[red_id].replace("1 failed", "2 failed")}, known, False),
+        ("failed shard without logs", red, jobs, {}, known, False),
+        ("missing nightly", None, [], {}, {}, False),
+        ("full green nightly", green, green_jobs, green_logs, {}, True),
+    ]
+    for label, run, job_list, job_logs, allowed, want in checks:
+        got, _ = judge_nightly(run, job_list, job_logs, allowed)
+        if got != want:
+            print("release_evidence selftest: FAIL: %s (expected %s)" % (label, "pass" if want else "refusal"))
+            failed += 1
     print("release_evidence selftest: %s" % ("FAIL" if failed else "OK"))
     return 1 if failed else 0
 

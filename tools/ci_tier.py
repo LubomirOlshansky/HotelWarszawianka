@@ -21,7 +21,7 @@ tier any of its paths asks for, and a path no rule knows is `full`, so a new fol
 under-checked. Pushes to main always run the full set: that run is the net under the tiers.
 
     docs       text, the site, the wiki, agent files: the Python checks in the tier job only
-    content    game data, dialogue, audio and art that the city build doesn't read: quick
+    content    game data, dialogue, audio and art that the city build doesn't read: quick + opening-drive
     code       gameplay scripts and check scripts: quick + the prebuilt city (smoke, smokelong)
     landmarks  landmark, model, sign and prop code and their data: code + the landmark check
     full       map data, bakes, the map builder, streaming, shaders, CI itself, anything unknown
@@ -317,7 +317,9 @@ def plan(tier: str, extra: list[str] | None = None) -> dict:
     """What the verify workflow runs for a tier (plus `extra`: new map steps, one shard of their own)."""
     groups = steps()
     shards: list[tuple[str, list[str]]] = []
-    if tier == "code":
+    if tier == "content":
+        shards = [("opening-drive", ["opening-drive"])]
+    elif tier == "code":
         shards = expand(SMOKE_SHARDS, groups)
     elif tier == "landmarks":
         shards = expand(LANDMARK_SHARDS, groups)
@@ -501,9 +503,13 @@ def selftest() -> int:
             failed += 1
     for tier in TIERS:
         p = plan(tier)
-        if p["map"] != (tier in ("code", "landmarks", "full")) or p["quick"] != (tier != "docs"):
-            print("ci_tier selftest: FAIL: plan(%s) = %s" % (tier, p))
+        if p["map"] != (tier != "docs") or p["quick"] != (tier != "docs"):
+            print("ci_tier selftest: FAIL: %s tier has map=%s, quick=%s" % (tier, p["map"], p["quick"]))
             failed += 1
+    content = plan(tier_for(["game/data/dialogue.json"]))
+    if content["matrix"]["include"] != [{"part": "opening-drive", "steps": "opening-drive"}]:
+        print("ci_tier selftest: FAIL: a content change must get an opening-drive map shard")
+        failed += 1
     full = [s for row in plan("full")["matrix"]["include"] for s in row["steps"].split(",")]
     listed = [s for g, names in steps().items() if g != "quick" for s in names]
     if sorted(full) != sorted(listed):
