@@ -583,8 +583,10 @@ static func _race_lines(stories: Array, car: Vector2, tracked: String, jobs: Dic
 		if bool(s.get("locked", false)):
 			var it := _item("race_" + id, "rivals", [str(s["pl"]), str(s["en"])], s.get("colour", Lines.STORY_COLOUR), id)
 			it["sub"] = words("v_rival_locked")
-			it["about"] = words("unlock_" + id)
-			it["facts"] = [[words("f_unlock"), words("unlock_" + id)]]
+			var key := "unlock_" + id
+			var unlock := fmt(key, [StoryArc.number("meet")]) if id in ["meet", "bokiem"] else words(key)
+			it["about"] = unlock
+			it["facts"] = [[words("f_unlock"), unlock]]
 			locked.append(it)
 			continue
 		for it: Dictionary in _stories([s], car, tracked, jobs):

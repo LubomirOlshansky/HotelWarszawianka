@@ -4294,7 +4294,7 @@ func _egg_state() -> Dictionary:
 			"skids": heli.height_above if flying else 0.0, "roof": roof,
 			"away": title != null or _phone_bench or (fotka != null and fotka.is_open()),
 			"look": TimeOfDay.NAMES[tod.mode], "hour": float(c["hour"]), "weekday": int(c["weekday"]), "month": month,
-			"live": live, "sun": tod.sun_elevation, "rain": weather.state != 0, "station": station, "date": ymd,
+			"live": live, "sun": tod.sun_elevation, "rain": weather.raining(), "station": station, "date": ymd,
 			"roadworks": eggs.barrier_street if eggs != null else "", "crowds": _crowd_levels(), "paint": str(wallet.paint)}
 
 
@@ -4469,6 +4469,7 @@ func _load_settings() -> void:
 		Access.left_handed = true
 	if flags._flag_color_safe:
 		Access.color_safe = true
+		Access.push_lights()
 	if not flags._flag_size:
 		base_size = FollowCamera.AERIAL_VIEW if settings.camera_view == FollowCamera.VIEW_AERIAL else settings.view
 	if not flags._flag_pitch:

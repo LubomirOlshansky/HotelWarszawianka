@@ -142,7 +142,10 @@ const RED_SHEET := "#93493b"
 const TILE_RED := "#a85a40"
 const MDM_REACH := 430.0   ## m from Plac Konstytucji: Marszałkowska's socialist-realist blocks
 const ROOFS := ["#8d8882", "#7d726a", "#9b9187", "#72777c", "#857a70"]
-const GLASS := ["#8fb4cb", "#9fbfd2", "#7ea4bd", "#a9c3cf"]
+## Darker fallback walls for generic towers. The old palette still tints explicit colours
+## and supplies the wall-derived roof when no roof colour was mapped.
+const TALL_WALLS := ["#3b536b", "#455e74", "#374f67", "#506779"]
+const TALL_COLOUR_TINTS := ["#8fb4cb", "#9fbfd2", "#7ea4bd", "#a9c3cf"]
 const CANOPY_SUMMER := ["#4e8a3b", "#5d9a44", "#437c36", "#6aa64c", "#5a8f3e"]
 ## Trees thread (2026-11-15): the far sectors' tree blobs (sector_proxies.gd) in mid-November, the
 ## near crowns' mix (TREE_LOOK) seen from afar: bare twigs, yellow and russet leaves, a little green.
@@ -1263,7 +1266,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	if _cancelled():
 		return
 	if not roofs_only:
-		_aviation_lamps(marks)
+		_aviation_lamps(marks.aviation_for_halos())
 	if not _in_sector:
 		_pick = marks.pick_grid()
 	elif _merge:
@@ -3361,6 +3364,55 @@ const SUNKEN := [
 		"a": Vector2(88.0, -1197.0), "b": Vector2(88.0, -1197.0),
 		"ring": [Vector2(94.78, -1184.09), Vector2(77.73, -1198.34), Vector2(77.55, -1198.50), Vector2(85.97, -1208.41),
 			Vector2(103.20, -1194.00)]},
+	# Kino Muranów's square (F, 2026-12-20: "the cinema doors are buried"; build/km2/brief.md): the 10 m
+	# grid has nodes on the podium and the cinema's roof right at its foot, so the ground ramped 1-5 m up
+	# the whole 170 m front (2.1 m at the doors, two thirds of the glass under it). Site-owned floors from
+	# 0.3 m inside the walls out to where the grid lies at the natural level of the square (measured on the
+	# grid, landmarks/muranow.gd KM_* frame (u along the front, v out to the square)): 8.10 at the doors
+	# (u -8..8), the square's own fall and rise either side, the north wing 8.8-8.95, the south wing 8.95-9.3,
+	# the south pavilion 9.4-10.35; `km_fore_282` the rise up OSM's flight 282 (8.55 -> 8.88). Each floor is
+	# linear along u (`ha` at `a`, `hb` at `b`) and meets its neighbours' levels, and every outer edge meets the
+	# grid within 0.1 m (game/tools/check_site_ground.gd). `km_fountain`: the fountain's own flat floor (the grid
+	# bumps to 8.9 under it); its grown edge stays clear of the metro flights' ends north of it (277, 10.7 m).
+	{"key": "km_fore_n_pav", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.95, "hb": 8.90,
+		"a": Vector2(-1701.93, -1281.51), "b": Vector2(-1694.91, -1268.72),
+		"ring": [Vector2(-1703.72, -1280.52), Vector2(-1696.70, -1267.73), Vector2(-1693.11, -1269.70), Vector2(-1700.13, -1282.49)]},
+	{"key": "km_fore_n_wing", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.90, "hb": 8.80,
+		"a": Vector2(-1696.39, -1267.90), "b": Vector2(-1677.83, -1234.09),
+		"ring": [Vector2(-1703.18, -1264.17), Vector2(-1684.62, -1230.36), Vector2(-1671.04, -1237.81), Vector2(-1689.61, -1271.63)]},
+	{"key": "km_fore_n_diag", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.80, "hb": 8.70,
+		"a": Vector2(-1671.48, -1237.57), "b": Vector2(-1668.06, -1231.35),
+		"ring": [Vector2(-1682.43, -1231.56), Vector2(-1679.01, -1225.34), Vector2(-1657.11, -1237.37), Vector2(-1660.53, -1243.58)]},
+	{"key": "km_fore_n_flight", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.70, "hb": 8.18,
+		"a": Vector2(-1665.17, -1232.94), "b": Vector2(-1659.35, -1222.34),
+		"ring": [Vector2(-1673.23, -1228.51), Vector2(-1667.41, -1217.92), Vector2(-1651.29, -1226.77), Vector2(-1657.11, -1237.37)]},
+	{"key": "km_fore_n_door", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.18, "hb": 8.10,
+		"a": Vector2(-1655.58, -1224.41), "b": Vector2(-1653.76, -1221.08),
+		"ring": [Vector2(-1659.44, -1222.29), Vector2(-1657.61, -1218.96), Vector2(-1649.90, -1223.20), Vector2(-1651.73, -1226.53)]},
+	{"key": "km_fore_doors", "site": "kino_muranow", "style": "floor", "sub": 5, "hb": 8.10,
+		"a": Vector2(-1649.91, -1214.07), "b": Vector2(-1649.91, -1214.07),
+		"ring": [Vector2(-1657.61, -1218.96), Vector2(-1649.91, -1204.95), Vector2(-1642.21, -1209.18), Vector2(-1649.90, -1223.20)]},
+	{"key": "km_fore_s_door", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.10, "hb": 8.20,
+		"a": Vector2(-1646.06, -1207.06), "b": Vector2(-1644.23, -1203.74),
+		"ring": [Vector2(-1649.91, -1204.95), Vector2(-1648.09, -1201.62), Vector2(-1640.38, -1205.85), Vector2(-1642.21, -1209.18)]},
+	{"key": "km_fore_s_flight", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.20, "hb": 8.55,
+		"a": Vector2(-1648.26, -1201.52), "b": Vector2(-1644.13, -1193.99),
+		"ring": [Vector2(-1656.58, -1196.95), Vector2(-1652.45, -1189.42), Vector2(-1635.80, -1198.56), Vector2(-1639.94, -1206.09)]},
+	{"key": "km_fore_282", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.55, "hb": 8.88,
+		"a": Vector2(-1644.13, -1193.99), "b": Vector2(-1642.88, -1191.71),
+		"ring": [Vector2(-1652.45, -1189.42), Vector2(-1651.20, -1187.14), Vector2(-1634.55, -1196.28), Vector2(-1635.80, -1198.56)]},
+	{"key": "km_fore_s_diag", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.88, "hb": 8.95,
+		"a": Vector2(-1645.94, -1190.03), "b": Vector2(-1642.33, -1183.46),
+		"ring": [Vector2(-1657.33, -1183.78), Vector2(-1653.72, -1177.20), Vector2(-1630.95, -1189.71), Vector2(-1634.55, -1196.28)]},
+	{"key": "km_fore_s_wing", "site": "kino_muranow", "style": "floor", "sub": 5, "ha": 8.95, "hb": 9.30,
+		"a": Vector2(-1649.65, -1179.44), "b": Vector2(-1631.32, -1146.07),
+		"ring": [Vector2(-1655.21, -1176.39), Vector2(-1636.88, -1143.01), Vector2(-1625.76, -1149.12), Vector2(-1644.09, -1182.50)]},
+	{"key": "km_fore_s_pav", "site": "kino_muranow", "style": "floor", "sub": 10, "ha": 9.40, "hb": 10.35,
+		"a": Vector2(-1631.28, -1146.09), "b": Vector2(-1624.21, -1133.21),
+		"ring": [Vector2(-1631.98, -1145.71), Vector2(-1624.91, -1132.83), Vector2(-1623.51, -1133.60), Vector2(-1630.58, -1146.47)]},
+	{"key": "km_fountain", "site": "kino_muranow", "style": "floor", "sub": 10, "hb": 8.45,
+		"a": Vector2(-1636.83, -1221.60), "b": Vector2(-1636.83, -1221.60),
+		"ring": [Vector2(-1632.59, -1213.89), Vector2(-1630.74, -1215.25), Vector2(-1629.30, -1217.04), Vector2(-1628.38, -1219.14), Vector2(-1628.03, -1221.41), Vector2(-1628.28, -1223.69), Vector2(-1629.12, -1225.83), Vector2(-1630.47, -1227.68), Vector2(-1632.27, -1229.12), Vector2(-1634.37, -1230.04), Vector2(-1636.64, -1230.39), Vector2(-1638.92, -1230.14), Vector2(-1641.06, -1229.31), Vector2(-1642.91, -1227.95), Vector2(-1644.35, -1226.16), Vector2(-1645.27, -1224.06), Vector2(-1645.62, -1221.79), Vector2(-1645.37, -1219.50), Vector2(-1644.53, -1217.37), Vector2(-1643.18, -1215.51), Vector2(-1641.38, -1214.08), Vector2(-1639.28, -1213.15), Vector2(-1637.01, -1212.81), Vector2(-1634.73, -1213.06)]},
 ]
 ## Grid nodes held up to the street (the 10 m grid's pit at Złote Tarasy's plaza pulled the upper
 ## terrace, the stair's sides and the station forecourt down into a crater): [node, at least m].
@@ -10034,8 +10086,8 @@ func _build_steps(st) -> void:
 	# towards the entrance's deep end.
 	for p in data.get("steps", []):
 		var poly := _pts(p["p"])
-		if _in_trybuna(p["p"]):
-			continue
+		if _in_trybuna(p["p"]) or in_site_flight(poly):
+			continue  # the site builds this flight itself (SITE_FLIGHTS)
 		var deep := int(p.get("down", -1))
 		if deep < 0 or poly.size() != 2:
 			_strip(st, poly, 2.4, Y_PATH + 0.01, Color("#d2cabb"))
@@ -10084,6 +10136,45 @@ const STAIR_RAIL := Color("#2c3035")
 ## OSM flights and a scrap of mapped park under the Empik square (landmarks/centre.gd _build_square);
 ## its stone plinth is the step now.
 const STAIR_SKIP: Array[Rect2] = [Rect2(-861.0, 540.0, 15.0, 12.0)]
+## Flights a landmark site builds itself (the facade kit's `kit_stair_flight`), by site key: their
+## footprints in plan with the site's parapets. An OSM flight with a point in one is neither built
+## (`_stair_flight`) nor painted (`_build_steps`), and city_barriers.gd draws no barrier line in one
+## (2026-12-20, Kino Muranów: four builders drew its side flights at once: the site's boxes, the
+## bake's flight profiled from the grid's slope, a painted strip and a white balustrade line).
+## game/tools/check_site_ground.gd: every OSM flight end in a footprint, and every flight the site
+## builds, lies in it.
+const SITE_FLIGHTS := {
+	# Kino Muranów (landmarks/muranow.gd KM_SIDE_N, KM_SIDE_S, KM_MAIN, KM_282), frame KM_O/KM_U/KM_V.
+	"kino_muranow": [
+		# north side flight, OSM 283: u -23.9..-11.5, v -9.4..-1.5
+		[Vector2(-1673.23, -1228.51), Vector2(-1667.27, -1217.65), Vector2(-1660.35, -1221.45), Vector2(-1666.31, -1232.31)],
+		# south side flight, OSM 94: u 11.5..23.9, v -10.0..-2.6
+		[Vector2(-1656.73, -1197.22), Vector2(-1650.76, -1186.35), Vector2(-1644.28, -1189.91), Vector2(-1650.25, -1200.78)],
+		# main flight, OSM 807: u -7.9..7.9, v -11.8..-7.6
+		[Vector2(-1667.64, -1213.34), Vector2(-1660.04, -1199.50), Vector2(-1656.36, -1201.52), Vector2(-1663.96, -1215.36)],
+		# flight 282: u 20.0..23.4, v -1.2..2.3
+		[Vector2(-1644.93, -1194.00), Vector2(-1643.30, -1191.02), Vector2(-1640.23, -1192.71), Vector2(-1641.87, -1195.69)],
+	],
+}
+
+
+## The site whose own flight footprint (SITE_FLIGHTS) holds plan point p, or "".
+static func site_flight_at(p: Vector2) -> String:
+	for site: String in SITE_FLIGHTS:
+		for ring: Array in SITE_FLIGHTS[site]:
+			if Geometry2D.is_point_in_polygon(p, PackedVector2Array(ring)):
+				return site
+	return ""
+
+
+## True when any point of a plan line lies in a site's own flight footprint.
+static func in_site_flight(pts: PackedVector2Array) -> bool:
+	for q in pts:
+		if site_flight_at(q) != "":
+			return true
+	return false
+
+
 ## Green areas under a landmark's paving (their centre in the rect): not drawn.
 const AREA_SKIP: Array[Rect2] = [Rect2(-861.0, 540.0, 15.0, 12.0)]
 
@@ -10106,6 +10197,8 @@ func _build_stair_flights(st) -> int:
 
 func _stair_skipped(poly: PackedVector2Array) -> bool:
 	if Geometry2D.is_point_in_polygon((poly[0] + poly[poly.size() - 1]) * 0.5, PackedVector2Array(TRYBUNA_ZONE)):
+		return true
+	if in_site_flight(poly):
 		return true
 	for q in [poly[0], poly[poly.size() - 1]]:
 		if not _sunk.is_empty() and _sunk_box.grow(1.0).has_point(q) and not is_inf(sunk_floor(q.x, q.y, true)) \
@@ -12259,10 +12352,11 @@ func _build_buildings(st, keep: Array, marks) -> void:
 								Vector3(a.x, g1, a.y)], {"same": true, "h": h if h > 0.5 else float(SmallBuildings.LOOK.get(use, SmallBuildings.LOOK["unknown"])[2])})
 			continue
 		var glass := h > 55.0
-		var wall := _osm_colour(bld["c"], Color(GLASS[hsh % GLASS.size()] if glass else FACADES[hsh % FACADES.size()]))
+		var wall := _tall_wall_colour(bld["c"], hsh) if glass \
+				else _osm_colour(bld["c"], Color(FACADES[hsh % FACADES.size()]))
 		var roof := _osm_colour(bld["rc"], Color(ROOFS[hsh % ROOFS.size()]))
 		if glass and str(bld["rc"]) == "":
-			roof = wall.darkened(0.25)
+			roof = _osm_colour(bld["c"], Color(TALL_COLOUR_TINTS[hsh % TALL_COLOUR_TINTS.size()])).darkened(0.25)
 		# Alpha tells the building shader which window pattern to draw.
 		wall.a = 0.5 if glass else 1.0
 		_uv2 = Vector2(fposmod(hsh * 0.6180339887, 1.0), h)
@@ -13384,13 +13478,17 @@ func _tri_shaded(st, a: Vector3, b: Vector3, c: Vector3, n: Vector3,
 		st.add_vertex(v[0])
 
 
-func _osm_colour(value, fallback: Color) -> Color:
+## Keep the mapped tint when a tall wall has a colour, even though its fallback is darker.
+static func _tall_wall_colour(value: Variant, hsh: int) -> Color:
+	return _osm_colour(value, Color(TALL_COLOUR_TINTS[hsh % TALL_COLOUR_TINTS.size()]),
+			Color(TALL_WALLS[hsh % TALL_WALLS.size()]))
+
+
+static func _osm_colour(value: Variant, fallback: Color, unmapped := Color.TRANSPARENT) -> Color:
 	var s := str(value).strip_edges().to_lower().replace("grey", "gray")
-	if s == "":
-		return fallback
-	var c := Color.from_string(s, Color(0, 0, 0, 0))
+	var c := Color.from_string(s, Color.TRANSPARENT)
 	if c.a == 0.0:
-		return fallback
+		return unmapped if unmapped.a > 0.0 else fallback
 	# Pull mapped colours slightly towards the palette so the city reads as one piece.
 	return c.lerp(fallback, 0.3)
 
@@ -15822,15 +15920,14 @@ const AVIATION_ONE := 14.0
 var _av_heads: Array[Transform3D] = []
 
 
-## Night plan C1: the aviation lamps of this build. A site's own lamps (`marks.aviation`, from
-## landmarks/common.gd `_red_lamp`) get a halo each; every other tower (the parts of AVIATION_H
+## Night plan C1: the aviation lamps of this build. A site's eligible registered lamps
+## get a halo each; every other tower (the parts of AVIATION_H
 ## or more, clustered) gets lamps on its tallest part, at the height the built roof grid holds
 ## there (LoD2, the map's buildings or a site, whichever stands), never a second set on a site's
 ## tower. Built after the landmarks, so the roof grid is whole; tiles outside the sector drop
 ## their lamps in `_tree_multimesh`, as the street lamps' are.
-func _aviation_lamps(marks) -> void:
+func _aviation_lamps(site_pts: PackedVector3Array) -> void:
 	_av_heads.clear()
-	var site_pts: PackedVector3Array = marks.aviation
 	for p in site_pts:
 		_av_heads.append(_av_transform(p))
 	var parts: Array = []  # [poly, box, h]

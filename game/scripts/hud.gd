@@ -440,6 +440,8 @@ const ABORT_ARMED_TINT := UiKit.ALERT
 ## Street races: the challenge button and a big banner (countdown, GO!).
 var _challenge: Button
 var _banner: Label
+## Every show gets a serial, including repeated text. A delayed hide can check its ownership.
+var banner_serial := 0
 var _overlay: Control
 ## The speech bubbles, once `add_speech` has them (the edge arrow keeps off their rects).
 var speech: Control
@@ -3739,6 +3741,7 @@ func tick_clock(left: float) -> void:
 
 ## A big line across the middle of the screen: the race countdown.
 func show_banner(text: String, colour: Color) -> void:
+	banner_serial += 1
 	coach_off(DRIVE_LESSON)
 	colour = Access.tint(colour)  # colour-safe (access.gd)
 	if _banner.text != text:
