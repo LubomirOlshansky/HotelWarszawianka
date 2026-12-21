@@ -2,6 +2,9 @@
 
 ## Backlog
 
+- Kebabulo's short waits now start the recovery ladder sooner. Recovery follows a stationary queue to its stop line, including where a red-light queue blocks a crossing connector. In Busy traffic at Nowy Świat, the old ladder turned him back toward Rondo de Gaulle before Plac Trzech Krzyży. With recovery off he squeezed through a visibly occupied gap at 18.5 seconds. The story check counts verified traffic-control yields separately from its eight-second stand limit.
+- At a sharp lane seam, the swept clearance check now uses the angle the car's body can turn in the first frame. At Rondo Czterdziestolatka the full angle between the connector and the next street made a clear opening look occupied. Kebabulo finishes Busy in 237.7 seconds. His longest stop lasts 15.4 seconds, with a maximum of 6.1 seconds outside traffic controls and zero drive-throughs by the race bench's measure.
+- The round-seven legacy matrix finished the same 353 of 497 rows as `r3-full-off.json`. Zero rows finished only with recovery off. The bench command still flags four recorded passes. No crawl, Chase balance, Crazy pace and On the tail also fail in the recovery-off report.
 - fixed: At the grid, a moving town car keeps yielding when its path crosses a car held for the start. On Tamka this prevents a town car from reaching into the rival's lane while it queues to turn onto the same street.
 - fixed: Recovery uses the crossing look's obstruction distance to distinguish a blocked street from a blocked departure. After the lane attempt, a street blockage sends the rival back with the current road blocked. If the same obstacle survives a departure replan, the next retry moves on to the turn-back. The rival uses the crossing gap to make room for the U-turn.
 - fixed: A road walled across every lane stays out of the rival's plan for two minutes, giving it time to back out and take the detour.

@@ -75,6 +75,7 @@ const ACCEL := 2.2
 const DECEL := 3.5
 const HEADWAY := 1.1
 const MIN_GAP := 2.2
+const POSE_TURN_BLEND := 0.35
 ## Lateral speed of an ordinary committed lane change, in metres per second.
 const TOWN_LANE_SPEED := 2.5
 ## The traffic loop (2026-10-30): in a junction a car looks for the others' bodies and the next
@@ -902,6 +903,7 @@ class Driver:
 	## a car ignore them for a moment.
 	var cross_wait := 0.0
 	var cross_ignore := 0.0
+	var cross_traffic := 0
 	## Trams have right of way, so their clearance is independent of the road-car look and its cache.
 	var tram_gap := INF
 	## Loop 3g-1, police cars: the light bar flashing (SIREN), a roaming patrol (spawned by the
@@ -2556,6 +2558,7 @@ func _junction_conflicts() -> void:
 	for d in _active:
 		d.cross_gap = INF
 		d.cross_lead = null
+		d.cross_traffic = 0
 		d.tram_gap = INF
 		# (Also just out of a junction curve: its first metres still lie in the junction box.)
 		if not d.ghost and not d.parked and (d.in_conn or graph.e_s1[d.edge] - d.s < 14.0
@@ -2601,11 +2604,13 @@ func _junction_conflicts() -> void:
 			if p_sees:
 				if p_gap < p.cross_gap:
 					p.cross_gap = p_gap
+					p.cross_traffic = q.get_instance_id()
 					p.cross_lead = q if not racing_mode(p) and Recovery.bypass_protected(self, q) else null
 					p.cross_v = maxf(0.0, qf.dot(pf) * q.v)
 			elif q_sees:
 				if q_gap < q.cross_gap:
 					q.cross_gap = q_gap
+					q.cross_traffic = p.get_instance_id()
 					q.cross_lead = p if not racing_mode(q) and Recovery.bypass_protected(self, p) else null
 					q.cross_v = maxf(0.0, pf.dot(qf) * p.v)
 
@@ -3269,7 +3274,8 @@ func _cut_look(d: Driver, commit := false) -> bool:
 	d.cut_checked = trajectory
 	d.cut_checked_line = d.line
 	var cut := Vector2i(graph.e_b[d.edge], graph.e_a[d.next_edge])
-	if _cut_clear(d, cut, commit):
+	if _cut_clear(d, cut, commit) and (d.recovery == null or not d.recovery.short_waits \
+			or not Recovery.blocked_cut(self, d)):
 		return true
 	_refuse_cut(d)
 	d.on_cut = false
@@ -3600,7 +3606,12 @@ func recovery_people_clear(d: Driver, to: float) -> bool:
 ## A recovering racer joins the lane reservations once its retry step is due, or while it holds one.
 func recovery_wants_lane(d: Driver) -> bool:
 	return Recovery.enabled(self, d) and d.recovery != null \
-			and (d.recovery.age >= Recovery.RETRY_AT or d.move_reservation >= 0)
+			and (d.recovery.wants_lane(d) or d.move_reservation >= 0)
+
+
+## A quick recovery attempt can pick a clear lane anywhere in the race view.
+func recovery_lane_in_view(d: Driver) -> bool:
+	return recovery_wants_lane(d) and d.recovery.short_waits and d.visible and d.clip > 0.0
 
 
 ## Break a stationary gridlock for a short window using the usual road-car bypass.
@@ -3616,6 +3627,7 @@ func _drive(d: Driver, dt: float) -> void:
 	var check_stalled_back := false
 	if ladder:
 		Recovery.entered_race(d, false)
+		d.recovery.waiting_for_control = false
 		if d.recovery.releasing:
 			d.squeeze = maxf(d.squeeze - dt, 0.0)
 			if d.squeeze <= 0.0:
@@ -3749,6 +3761,7 @@ func _drive(d: Driver, dt: float) -> void:
 	var recovery_cross := false
 	var recovery_departure := false
 	var recovery_obstacle := 0
+	var crossing_lead: Driver
 	var crawl_room := INF
 	var releasing := ladder and d.recovery.releasing
 	var physical_lead: Driver
@@ -4048,6 +4061,8 @@ func _drive(d: Driver, dt: float) -> void:
 			var crossing_distance := d.look_distance if race_look else out_gap + 1.0 + CROSS_STEP * 0.5
 			recovery_departure = binding_next or (recovery_cross and (d.in_conn or crossing_distance >= graph.e_s1[e] - d.s))
 			recovery_obstacle = d.look_obstacle if race_look else (binding_lead.get_instance_id() if binding_lead != null else 0)
+			if race_look and recovery_obstacle != 0 and d.recovery.short_waits:
+				crossing_lead = instance_from_id(recovery_obstacle) as Driver
 		if not ladder and not Recovery.bypass_protected(self, binding_lead) and recovery_cross and d.v < 0.3 and d.tram_gap == INF and walker_gap == INF:
 			d.cross_wait += dt
 			# A town car stopped in a junction's curve for a racer standing across its way (a rival that
@@ -4063,7 +4078,21 @@ func _drive(d: Driver, dt: float) -> void:
 		d.cross_ignore -= dt
 	var yield_gap := minf(d.tram_gap, walker_gap)
 	var cut_wait := cut_yield or (d.on_cut and not d.in_conn and d.cut_wait > 0.0)
-	if can_release and not releasing and d.squeeze <= 0.0:
+	var merging := binding_lead != null and binding_lead.in_conn and binding_lead.edge != e \
+			and (d.in_conn or (binding_next and graph.e_s1[e] - d.s <= PATH_AHEAD))
+	if not racer and (merging or (recovery_cross and gap == d.cross_gap)) \
+			and gap <= MIN_GAP + 0.5 and player_gap != gap and minf(red, yield_gap) > MIN_GAP + 0.5 \
+			and Recovery.clearing_box(self, d, merging):
+		crawl_room = Recovery.crawl_room(self, d, dt, merging, true)
+		gap = minf(crawl_room + MIN_GAP, red if merging else minf(leader_gap, red))
+		lead_v = 0.0
+		d.cross_ignore = 0.0
+		d.cross_wait = 0.0
+	if ladder and d.recovery.short_waits:
+		var queued := gap <= RACE_GAP + 0.5 and Recovery.controlled_queue(self, binding_lead if crossing_lead == null else crossing_lead)
+		var control_gap := minf(red, yield_gap)
+		d.recovery.waiting_for_control = queued or (control_gap < INF and control_gap <= maxf(gap, MIN_GAP + 0.5))
+	if can_release and not d.recovery.short_waits and not releasing and d.squeeze <= 0.0:
 		var blocker := binding_lead
 		if blocker == null and recovery_obstacle != 0:
 			blocker = instance_from_id(recovery_obstacle) as Driver
@@ -4085,27 +4114,34 @@ func _drive(d: Driver, dt: float) -> void:
 			return
 	if check_stalled_back:
 		return
-	if ladder and not releasing and d.recovery.can_crawl(d) and red > MIN_GAP + 0.5 and not cut_yield and gap <= RACE_GAP + 0.5:
+	if ladder and not releasing and d.recovery.can_crawl(d, recovery_cross) and red > MIN_GAP + 0.5 and not cut_yield and gap <= RACE_GAP + 0.5:
 		var finish_crawl := player_gap == gap and Recovery.crawl_to_finish(self, d)
-		if finish_crawl or (player_gap != gap and (recovery_cross or Recovery.queued_at_box(self, d, binding_lead))):
+		var close_queue := d.recovery.short_waits and binding_lead != null and not binding_lead.parked \
+				and binding_lead.v < Recovery.CRAWL_SPEED
+		if finish_crawl or (player_gap != gap and (recovery_cross or close_queue or Recovery.queued_at_box(self, d, binding_lead))):
 			_line_settle(d)
-			crawl_room = Recovery.crawl_room(self, d, dt, recovery_cross)
+			crawl_room = Recovery.crawl_room(self, d, dt, recovery_cross, d.recovery.short_waits)
 			if crawl_room > 0.0:
 				gap = minf(crawl_room + MIN_GAP, red)
 				if not finish_crawl:
 					gap = minf(gap, player_gap)
 	if crawl_room < INF:
-		v0 = minf(v0, Recovery.CRAWL_SPEED)
+		v0 = minf(v0, d.recovery.crawl_speed() if ladder else Recovery.CRAWL_SPEED)
 		if crawl_room == 0.0:
 			gap = minf(gap, MIN_GAP)
 			lead_v = 0.0
+	var connector_room := INF
+	var box_sweep := d.in_conn or graph.e_s1[e] - d.s <= PATH_EXIT or d.s - graph.e_s0[e] <= PATH_EXIT
+	if box_sweep and crawl_room == INF \
+			and ladder and not releasing and d.recovery.short_waits:
+		connector_room = Recovery.crawl_room(self, d, dt, false, true)
 	# A fresh or cached road-car look, squeezing through traffic, and giving up waiting
 	# can all change the road-car gap. Clearance for trams and walkers still applies.
 	if yield_gap < INF and yield_gap <= gap:
 		gap = yield_gap
 		lead_v = 0.0
 		controlled = true
-	if ladder and not releasing and d.back == BACK_NONE and d.recovery.tick(self, d, dt, v0, gap, lead_v, binding_lead,
+	if ladder and not releasing and d.back == BACK_NONE and d.recovery.tick(self, d, dt, v0, gap, lead_v, binding_lead if crossing_lead == null else crossing_lead,
 			player_gap, red, yield_gap, cut_wait,
 			recovery_departure, recovery_obstacle, crawl_room < INF and crawl_room > 0.0):
 		return
@@ -4209,6 +4245,9 @@ func _drive(d: Driver, dt: float) -> void:
 		var least := MIN_GAP
 		if by_place and not d.ghost and gap == _rg_gap:
 			least = RACE_GAP_OUT if absf(side_to - d.off) > 0.3 else RACE_GAP
+			if least == RACE_GAP and ladder and d.recovery.short_waits \
+					and lead_v < Recovery.CRAWL_SPEED and d.v <= RACE_STUCK_SPEED:
+				least = MIN_GAP
 		var star := least + maxf(0.0, d.v * head + d.v * (d.v - lead_v) / (2.0 * comfy))
 		var q := star / maxf(gap, 0.05)
 		a -= (amax if racer else ACCEL) * q * q
@@ -4272,6 +4311,9 @@ func _drive(d: Driver, dt: float) -> void:
 			print("race debug: still %.0f s at (%.0f, %.0f) e%d s%.0f/%.0f lanes %d rev %d: leader %.1f player %.1f cross %.1f ign %.1f red %.1f gap %.1f pass %.1f sq %.1f conn %s chase %s" % [d.race_still, d.pos.x, d.pos.z, e, d.s, graph.e_s1[e], graph.e_lanes[e], graph.e_reverse[e], leader_gap, player_gap, d.cross_gap, d.cross_ignore, _red_ahead(d) if not d.in_conn else -1.0, gap, d.pass_t, d.squeeze, d.in_conn, d.chase])
 
 	var step := d.v * dt
+	if connector_room < step:
+		step = connector_room
+		d.v = step / dt
 	if d.away_debt > 0.0 or d.away_pace < 1.0:
 		step *= _away_pace(d, dt)
 	if yield_gap < INF:
@@ -4665,7 +4707,9 @@ func _race_overtake(d: Driver, leader_gap: float, player_gap: float, dt: float) 
 	if Recovery.enabled(self, d) and d.recovery != null and d.recovery.age > 0.0:
 		if d.v < 0.5 and d.recovery.allow_squeeze(self, d, ahead):
 			d.squeeze = 2.0
-		return
+			return
+		if not d.recovery.short_waits:
+			return
 	# Any free lane, even close to the junction (a racer slips out of a queue at the lights); in
 	# the junction curve itself only the knot rule below (Zbyszek stood 22 s in one).
 	if not d.in_conn:
@@ -4866,6 +4910,9 @@ func _race_cross_look(d: Driver) -> bool:
 		along += CROSS_STEP
 	var n := _rc_mid.size()
 	var pace := maxf(d.v, 4.0)
+	var slack := CROSS_SLACK
+	if d.recovery != null and d.recovery.short_waits:
+		slack *= clampf(d.race_cross_wait / RACE_CROSS_WAIT, 0.5, 1.0)
 	# The first stretch of its way a car is in (n: none).
 	var first := n
 	var obstacle := 0
@@ -4904,12 +4951,12 @@ func _race_cross_look(d: Driver) -> bool:
 		_rc_at.clear()
 		_rc_at.append(qp)
 		if not stands:
-			var span := q.v * (reach / pace + CROSS_SLACK) + CROSS_STEP
+			var span := q.v * (reach / pace + slack) + CROSS_STEP
 			var at := CROSS_STEP
 			while at < span + CROSS_STEP:
 				_rc_at.append(_way_at(q, at))
 				at += CROSS_STEP
-		var q_long := q.length + 2.0 * q.v * CROSS_SLACK
+		var q_long := q.length + 2.0 * q.v * slack
 		for k in mini(first, n):
 			var dir := _rc_dir[k]
 			var q_at := qp
@@ -6153,7 +6200,7 @@ func _place(d: Driver) -> void:
 		moved = -moved  # backing up: the nose points against the motion
 	# (Round the player's car at a standstill it edges sideways: its nose stays where it points.)
 	if moved.length_squared() > 0.000001 and not (d.shoulder != 0.0 and d.v < 1.0):
-		d.yaw = lerp_angle(d.yaw, atan2(-moved.x, -moved.y), 0.35)
+		d.yaw = lerp_angle(d.yaw, atan2(-moved.x, -moved.y), POSE_TURN_BLEND)
 	if d.move_state == Manners.Move.MOVING or d.move_state == Manners.Move.RECOVER:
 		var fwd := graph.direction(e, d.s)
 		var road_yaw := atan2(-fwd.x, -fwd.y)

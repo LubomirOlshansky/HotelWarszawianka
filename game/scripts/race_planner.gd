@@ -33,6 +33,8 @@ extends RefCounted
 
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const SHORT_SIGNAL_LENGTH := 50.0
+const FINISH_APPROACH := 300.0
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const PullCurve := preload("res://scripts/pull_curve.gd")
 
@@ -229,6 +231,7 @@ func plan(finish: int, stats: Dictionary, top: float, cuts := {}, density := 0.0
 	p.lat = maxf(float(stats.get("lat", 7.0)), 0.5)
 	p.knows = clampf(float(stats.get("knows", 1.0)), 0.0, 1.0)
 	p.caution = maxf(float(stats.get("caution", 0.5)), 0.0)
+	p.short_signal_queue = float(stats.get("short_signal_queue", 0.0))
 	p.density = maxf(density, 0.0)
 	p.cuts = cuts
 	p.ends = ends(finish, at, radius) if radius > 0.0 and at != Vector2.INF else _no_ends
@@ -360,6 +363,7 @@ class Plan:
 	var lat := 8.0
 	var knows := 1.0
 	var caution := 0.5
+	var short_signal_queue := 0.0
 	## The town's traffic (traffic.gd `density`; 0: none).
 	var density := 0.0
 	## The shortcuts it knows ({node: [edge on, metres, ...]}) and the edges closed to it.
@@ -478,6 +482,11 @@ class Plan:
 			# way past as it weighs that (Traffic.race_delay).
 			if density > 0.0 and knows > 0.0:
 				extra += knows * Traffic.race_delay(graph, f, v, density, caution)
+				# Short signal blocks can fill with a few cars. Keep the local
+				# approaches to the finish available for the last turn.
+				if short_signal_queue > 0.0 and graph.e_s1[f] - graph.e_s0[f] < SHORT_SIGNAL_LENGTH \
+						and graph.node_pos[graph.e_b[f]].distance_squared_to(graph.node_pos[finish]) > FINISH_APPROACH * FINISH_APPROACH:
+					extra += knows * density * short_signal_queue * (graph.e_stops[f].size() / 3)
 			_extra[f] = extra
 		return v
 

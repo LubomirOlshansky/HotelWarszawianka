@@ -692,11 +692,13 @@ class LaneMoves:
 		return true
 
 	func _eligible(traffic: Traffic, d: Traffic.Driver, near: float) -> bool:
-		return d.active and d.reg >= 0 and not d.parked and not d.in_conn and not d.on_cut and not d.held \
+		return d.active and d.reg >= 0 and not d.parked and not d.in_conn and not d.held \
+				and (not d.on_cut or traffic.recovery_lane_in_view(d)) \
 				and not d.arrived and not d.halting and d.back == Traffic.BACK_NONE and d.daze <= 0.0 \
 				and d.stun <= 0.0 and d.nervous_stop_until <= traffic.graph.clock \
 				and traffic.graph.e_lanes[d.edge] > 1 and traffic.graph.e_s1[d.edge] - d.s >= near \
-				and in_brake_view(traffic, d) and absf(d.off - d.off_target) < 0.04
+				and (in_brake_view(traffic, d) or traffic.recovery_lane_in_view(d)) \
+				and absf(d.off - d.off_target) < 0.04
 
 	func _remove_request(d: Traffic.Driver) -> void:
 		var i := d.move_request
@@ -753,6 +755,9 @@ class LaneMoves:
 	func step(traffic: Traffic) -> void:
 		if (_wanted_edge >= 0 or traffic._race_traffic_owner == null) and traffic.player_on_road:
 			_warm(traffic.graph, Vector2(traffic.player_pos.x, traffic.player_pos.z))
+		elif _wanted_edge >= 0:
+			traffic.graph.warm_road_rules(_wanted_edge)
+			_wanted_edge = -1
 		for i in range(owner_count - 1, -1, -1):
 			_refresh(traffic, owners[i])
 		while request_count > 0:
