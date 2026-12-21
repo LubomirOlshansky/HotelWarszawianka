@@ -75,9 +75,10 @@ element: [night.md](night.md) (`check_night_sync`).
   Measure with `--probe` at 2868x1320 on the Mobile renderer.
 - **Scripts**: all systems about 1 ms a frame on the Mac at the spawn.
 - **Adreno shader budget**: the Android driver fails to link fragment shaders past a
-  control-flow ceiling. The building shader (the lite copy differs only in its render mode) stands at 371 of 505 (`check_shader_budget`, 2026-11-30 on 54d0e72; the house types moved the facades to rows on 2026-11-26; the check prints the number, trust it over this line), and all 16 skin slots are taken (slot 1 went to Warsaw UNIT's Dragon Skin, `S_SCALES`). Prefer `step`, `mix`,
-  ternaries and `all()`/`any()` over `if`; run `check_shader_budget.gd`. The next shader change to
-  building must slim it first.
+  control-flow ceiling. The full building shader and its generated lite copy each count 352 of 505
+  after A0.5a (2026-12-20). The lite copy changes only the render mode. All 16 skin slots are taken
+  (slot 1 is Warsaw UNIT's Dragon Skin, `S_SCALES`). Prefer `step`, `mix`, and `all()`/`any()`
+  over `if`. The checker counts both variants with includes resolved.
 - **Streaming**: a frame that loads a sector at most 33 ms; the main thread per frame at most 3 ms.
 
 ## 5. Cheap ways to add things
