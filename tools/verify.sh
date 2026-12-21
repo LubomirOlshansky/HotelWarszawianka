@@ -2088,6 +2088,12 @@ for s in $want; do
 		# Free camera (--cam=X,Y,Z): the flag's text and the view it gives.
 		# Site turntable (tools/turntable.sh): the cameras' maths for a site and the sheet's tiling; no renderer.
 		turntable) check turntable '^check_turntable:' --script res://tools/check_turntable.gd ;;
+		furniture)
+			if python3 -I $ROOT/tools/check_furniture.py > $logs/furniture_catalogue.log 2>&1; then
+				check furniture '^check_furniture:' --script res://tools/check_furniture.gd --quit-after 600 -- --nosave
+			else
+				row FAIL furniture 0 "$(head -1 $logs/furniture_catalogue.log)"
+			fi ;;
 		freecam) check freecam '^check_free_cam:' --script res://tools/check_free_cam.gd ;;
 		ghostgate) check ghostgate '^check_ghost_gate:' --script res://tools/check_ghost_gate.gd ;;
 		# The rising chase (camera rework 2026-12-05): the angle's curve, the sight rule, rates, Obraz's row, old saves, main.gd's wiring.
