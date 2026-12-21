@@ -2,8 +2,11 @@
 
 ## Backlog
 
+- fixed: In a junction wait, a town car already in the connector can clear first at low speed using swept body clearance. Rivals close up to stopped traffic at low speed and keep a detour only when the planner finds a different way to the finish.
+- fixed: A stalled turn-back at a boundary can resume from its current road or connector when a forward route opens.
 - fixed: Racer recovery uses the traffic horn and lane reservations, and limits each short reverse to 4 m at 1.5 m/s.
 - fixed: Racer distance starts at the U-turn’s landing point, and reading a plan leaves search work to the slice budget.
+- Busy real-car bench: a rival can still stand in a queue after the player has finished (the bench leaves the player's car at the finish; the game ends the race there). 8 such post-race DNFs in 60 draws with recovery on, 2 with the old drive-through rules. While a race is on, no rival stood longer than 16.3 s (old rules 22.9 s); player wins 49/60 vs 48/60. The bench reports this as `longest_racing_stall_s`.
 
 ## Decisions
 

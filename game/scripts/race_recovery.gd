@@ -13,6 +13,11 @@ const REVERSE_SPEED := 1.5
 const REVERSE_LIMIT := 4.0
 const RETRY_INTERVAL := 3.0
 const HORIZON := 2.0
+const CRAWL_SPEED := 2.0
+const CRAWL_LOOK := 3.0
+const CRAWL_SAMPLE := 0.25
+const CRAWL_MARGIN := 0.08
+const CRAWL_TRAFFIC_STEP := 0.05
 
 var episodes := 0
 var age := 0.0
@@ -34,10 +39,147 @@ var _contacts := PackedFloat64Array()
 var _direction := 0
 var _switches := 0
 var _switch_point := Vector3.ZERO
+var _probe_plan
+var _probe_exit := -1
 
 
 static func enabled(traffic: Traffic, d: Traffic.Driver) -> bool:
 	return traffic.active_recovery and d.crazy == 0 and not d.ghost and Traffic.racing_mode(d)
+
+
+static func competitive(traffic: Traffic, d: Traffic.Driver) -> bool:
+	return d != null and enabled(traffic, d)
+
+
+## A committed connector clears ahead of a rival still on the approach. Its
+## normal look at that rival is replaced by a slow sweep of the actual bodies.
+static func box_priority(traffic: Traffic, box: Traffic.Driver, approach: Traffic.Driver) -> bool:
+	return box.in_conn and not Traffic.racing_mode(box) and box.v <= CRAWL_SPEED \
+			and box.move_state == Manners.Move.IDLE and box.move_reservation < 0 \
+			and competitive(traffic, approach) and not approach.in_conn and approach.v < 0.5 \
+			and approach.recovery != null and approach.recovery.age >= NOTICE
+
+
+## Legacy town gridlock handling can already be active when a rival comes
+## into view. Keep the rival's body in the town car's forward look too.
+static func rival_in_sweep(traffic: Traffic, d: Traffic.Driver) -> bool:
+	if not traffic.active_recovery or d.ghost or d.parked:
+		return false
+	for r in traffic._racers:
+		if competitive(traffic, r) and absf(d.pos.y - r.pos.y) <= Traffic.BODY_LEVEL_GAP \
+				and d.pos.distance_squared_to(r.pos) < Traffic.OUT_NEAR * Traffic.OUT_NEAR \
+				and traffic._way_gap(d, r, Vector2(-sin(r.yaw), -cos(r.yaw))) < INF:
+			return true
+	return false
+
+
+static func controlled_lead(traffic: Traffic, lead: Traffic.Driver) -> bool:
+	return lead.tram_gap < INF or lead.manner_stop_reason == Manners.Stop.CONTROL \
+			or (not lead.in_conn and traffic._red_ahead(lead) <= Traffic.MIN_GAP + 1.0)
+
+
+func can_crawl(d: Traffic.Driver) -> bool:
+	return age >= REVERSE_AT and d.v <= CRAWL_SPEED and d.back == Traffic.BACK_NONE \
+			and not d.on_cut and not d.cut_pending and d.pass_t <= 0.0 and d.move_state == Manners.Move.IDLE \
+			and d.move_reservation < 0
+
+
+static func queued_at_box(traffic: Traffic, d: Traffic.Driver, lead: Traffic.Driver) -> bool:
+	if lead == null or lead.parked or lead.v >= 0.15 or controlled_lead(traffic, lead):
+		return false
+	var g := traffic.graph
+	return d.in_conn or g.e_s1[d.edge] - d.s <= Traffic.PATH_AHEAD or d.s - g.e_s0[d.edge] <= Traffic.PATH_EXIT
+
+
+## The usual player following gap can extend past a finish on this road.
+## At a standstill the rival can close it using the same physical sweep.
+static func crawl_to_finish(traffic: Traffic, d: Traffic.Driver) -> bool:
+	return not d.chase and not d.in_conn and d.plan != null and d.plan.ends_on(d.edge, d.s) \
+			and traffic.player_vel.length_squared() < 0.25
+
+
+## Use the driver's path, including its current offset, to close up to a queue
+## or get past a conservative crossing look. Keep room for each body's next
+## step and stop before the first obstructed part of the sweep.
+static func crawl_room(traffic: Traffic, d: Traffic.Driver, dt: float, yield_box := false) -> float:
+	var here := Vector2(d.pos.x, d.pos.z)
+	var nearby: Array[Traffic.Driver] = []
+	var look_time := maxf(dt, CRAWL_TRAFFIC_STEP)
+	for q in traffic.drivers():
+		if q == d or q.ghost or absf(d.pos.y - q.pos.y) > Traffic.BODY_LEVEL_GAP:
+			continue
+		var rel := Vector2(q.pos.x, q.pos.z) - here
+		var reach := CRAWL_LOOK + (d.length + q.length) * 0.5 + 1.0 + q.v * maxf(look_time, 0.1)
+		if rel.length_squared() > reach * reach:
+			continue
+		if yield_box and q.in_conn and not d.in_conn and q.v < 0.5 \
+				and traffic._way_gap(q, d, Vector2(-sin(d.yaw), -cos(d.yaw))) <= Traffic.MIN_GAP:
+			return 0.0
+		nearby.append(q)
+	var player_near := traffic._player_on_level(d) and here.distance_squared_to(
+			Vector2(traffic.player_pos.x, traffic.player_pos.z)) < 144.0
+	var offset := here - traffic._way_at(d, 0.0)
+	var prev := here
+	var axis := Vector2(-sin(d.yaw), -cos(d.yaw))
+	var d_half := Vector2(d.length, d.size.x) * 0.5
+	var room := 0.0
+	while room < CRAWL_LOOK:
+		var next := room + CRAWL_SAMPLE
+		var at := traffic._way_at(d, next) + offset
+		var step := at - prev
+		var forward := step.normalized() if step != Vector2.ZERO else axis
+		# Enclose the body while its nose turns between samples.
+		var turning := axis.distance_to(forward) * d_half.length()
+		var half := d_half + Vector2.ONE * (CRAWL_MARGIN + turning)
+		for q in nearby:
+			var q_axis := Vector2(-sin(q.yaw), -cos(q.yaw))
+			var travel := (q.v - q.back_v) * look_time
+			var rel := Vector2(q.pos.x, q.pos.z) + q_axis * travel * 0.5 - prev
+			var occupied := Vector2(q.length + absf(travel), q.size.x) * 0.5
+			if Manners.LaneMoves._overlap_time(rel, -step, forward, q_axis, half, occupied, 0.0, 0.0) < INF:
+				return room
+		if player_near:
+			var p_axis := Vector2(-sin(traffic.player_yaw), -cos(traffic.player_yaw))
+			var motion := Vector2(traffic.player_vel.x, traffic.player_vel.z) * look_time
+			var rel := Vector2(traffic.player_pos.x, traffic.player_pos.z) + motion * 0.5 - prev
+			var occupied := Vector2(Traffic.PLAYER_LONG + absf(motion.dot(p_axis)),
+					Traffic.PLAYER_WIDE + absf(motion.cross(p_axis))) * 0.5
+			if Manners.LaneMoves._overlap_time(rel, -step, forward, p_axis, half, occupied, 0.0, 0.0) < INF:
+				return room
+		room = next
+		prev = at
+		axis = forward
+	return room
+
+
+## A boundary turn-back that cannot reverse retries from its current road. The
+## usual connector and gap checks own the approach once a forward route exists.
+func resume_turn_back(traffic: Traffic, d: Traffic.Driver) -> void:
+	if d.edge_wait < Traffic.EDGE_TURN_WAIT + RETRY_INTERVAL or d.back_v > 0.15 \
+			or d.held or d.arrived or d.stun > 0.0 or d.daze > 0.0 \
+			or traffic.graph.e_shut[d.edge] < INF or d.plan == null:
+		return
+	var ahead := d.next_edge if d.in_conn else d.edge
+	if ahead < 0 or (d.in_conn and d.back != Traffic.BACK_CURVE):
+		return  # U-turns already reverse along their arc when obstructed.
+	var station := traffic.graph.e_s0[ahead] if d.in_conn else d.s
+	if not d.plan.step(ahead, Traffic.PLAN_SLICE) or not d.plan.has_way_from(ahead, station):
+		return
+	var back := d.back
+	d.back = Traffic.BACK_NONE
+	if not d.in_conn:
+		d.plan_edge = -1
+		d.wrong_edge = -1
+		traffic._way_clear(d)
+		traffic._choose_next(d)
+		if d.next_edge < 0 and not d.plan.ends_on(d.edge, d.s):
+			d.back = back
+			return
+	d.back_v = 0.0
+	d.back_wait = 0.0
+	d.edge_wait = -1.0
+	d.edge_failed = false
+	_retry_physical()
 
 
 static func entered_race(d: Traffic.Driver, fresh: bool) -> void:
@@ -78,6 +220,7 @@ func travel(d: Traffic.Driver, metres: float) -> void:
 
 
 func pause(d: Traffic.Driver) -> void:
+	_cancel_departure_probe()
 	if reversing:
 		d.back_v = 0.0
 		reversing = false
@@ -140,11 +283,9 @@ func _observe(d: Traffic.Driver, now: float, dt: float, free: bool) -> void:
 ## Mandatory yields suspend a recovery, including active reverse.
 func tick(traffic: Traffic, d: Traffic.Driver, dt: float, desired: float, gap: float,
 		lead_v: float, lead: Traffic.Driver, player_gap: float, red: float, rail_or_walk: float,
-		cut_wait: bool, crossing: bool, binding_next: bool) -> bool:
+		cut_wait: bool, crossing: bool, binding_next: bool, creeping := false) -> bool:
 	var following := player_gap < INF and player_gap == gap
-	var queue := gap <= Traffic.HELD_GAP and (lead_v > 0.15 or (lead != null and (
-			lead.tram_gap < INF or lead.manner_stop_reason == Manners.Stop.CONTROL
-			or (not lead.in_conn and traffic._red_ahead(lead) <= Traffic.MIN_GAP + 1.0))))
+	var queue := gap <= Traffic.HELD_GAP and (lead_v > 0.15 or (lead != null and controlled_lead(traffic, lead)))
 	if d.held or d.arrived or d.stun > 0.0 or d.daze > 0.0 or d.halting or desired <= 0.1 \
 			or (red < INF and red <= maxf(gap, Traffic.MIN_GAP + 0.5)) or rail_or_walk < INF \
 			or cut_wait or d.cut_pending or (following and d.chase) \
@@ -152,12 +293,30 @@ func tick(traffic: Traffic, d: Traffic.Driver, dt: float, desired: float, gap: f
 		pause(d)
 		return false
 
+	if _probe_exit >= 0:
+		if (crossing or binding_next) and _probe_plan == d.plan and _probe_exit == d.next_edge:
+			if not d.plan.step(d.edge, Traffic.PLAN_SLICE):
+				return true
+			if d.plan.has_way_from(d.edge, d.s):
+				d.plan_edge = -1
+				d.wrong_edge = -1
+				d.way_rolled = true
+				traffic._way_clear(d)
+				traffic._choose_next(d)
+				if d.next_edge >= 0 and d.next_edge != _probe_exit:
+					_probe_plan = null
+					_probe_exit = -1
+					traffic.turned_back.emit(d)
+					return true
+		_cancel_departure_probe()
 	var now := traffic.graph.clock
 	_observe(d, now, dt, gap > Traffic.HELD_GAP and d.pass_t <= 0.0)
 	if age <= 0.0:
 		return false
 	if not _honked:
 		_honked = Manners.request_recovery_horn(traffic, d)
+	if creeping and not reversing:
+		return false
 	if age >= REVERSE_AT and not reverse_used and d.v < 0.5 \
 			and gap <= Traffic.HELD_GAP and not d.in_conn and not d.on_cut and settled_in_lane(traffic, d):
 		reverse_used = true
@@ -237,14 +396,13 @@ func _retry(traffic: Traffic, d: Traffic.Driver, dt: float, crossing: bool, bind
 				_schedule_retry()
 				return false
 		_retry_physical()
-	elif (crossing or binding_next) and d.next_edge >= 0 and d.plan.block(PackedInt32Array([d.next_edge])):
+	elif crossing or binding_next:
 		_retry_physical()
-		d.plan_edge = -1
-		d.wrong_edge = -1
-		traffic._way_clear(d)
-		traffic.turned_back.emit(d)
-		traffic._choose_next(d)
-	else:
+		if d.next_edge >= 0 and _has_other_departure(traffic, d) and d.plan.block(PackedInt32Array([d.next_edge])):
+			_probe_plan = d.plan
+			_probe_exit = d.next_edge
+			return true
+	elif d.finish_zone.z <= 0.0 or not d.plan.ends_on(d.edge, d.s):
 		_block(traffic, d, d.edge)
 		var g := traffic.graph
 		var rev := g.e_reverse[d.edge]
@@ -258,7 +416,24 @@ func _retry(traffic: Traffic, d: Traffic.Driver, dt: float, crossing: bool, bind
 				traffic._begin_turn_back(d, landing)
 				return false
 		_retry_physical()
+	else:
+		_retry_physical()
 	return false
+
+
+func _has_other_departure(traffic: Traffic, d: Traffic.Driver) -> bool:
+	var g := traffic.graph
+	for f: int in g.node_out[g.e_b[d.edge]]:
+		if f != d.next_edge and g.e_shut[f] == INF and not d.edge_exits.has(f) and not d.plan.shut.has(f):
+			return true
+	return false
+
+
+func _cancel_departure_probe() -> void:
+	if _probe_exit >= 0:
+		_probe_plan.reopen(_probe_exit)
+		_probe_plan = null
+		_probe_exit = -1
 
 
 func _block(traffic: Traffic, d: Traffic.Driver, edge: int) -> void:

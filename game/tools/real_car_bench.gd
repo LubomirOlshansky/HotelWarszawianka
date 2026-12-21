@@ -389,6 +389,8 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 	var rival_episodes := PackedInt32Array()
 	rival_episodes.resize(go.size())
 	var longest_rival_stall := 0
+	## The game ends the race when the player finishes, so a rival stall only matters before that.
+	var longest_racing_stall := 0
 	var finite := true
 	var max_step := 0.0
 	var phone_t := -1.0
@@ -452,6 +454,8 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 				rival_peaks[k] = maxf(rival_peaks[k], r.d.v)
 				rival_stall_frames[k] = rival_stall_frames[k] + 1 if maxf(r.d.v, r.d.back_v) < 0.5 else 0
 				longest_rival_stall = maxi(longest_rival_stall, rival_stall_frames[k])
+				if player_t < 0.0:
+					longest_racing_stall = maxi(longest_racing_stall, rival_stall_frames[k])
 				if r.d.recovery != null:
 					rival_episodes[k] = r.d.recovery.episodes
 				live_visible = live_visible or traffic.on_screen(pos, r.d.size.y)
@@ -539,7 +543,8 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 			"player_corner_s": section_frames[1] * DT, "player_straight_m": section_metres[0],
 			"player_corner_m": section_metres[1], "player_dnf": player_t < 0.0,
 			"rival_finishes": rival_home, "rival_dnfs": go.size() - rival_home,
-			"longest_rival_stall_s": longest_rival_stall * DT, "recovery_episodes": recovery_episodes,
+			"longest_rival_stall_s": longest_rival_stall * DT,
+			"longest_racing_stall_s": longest_racing_stall * DT, "recovery_episodes": recovery_episodes,
 			"checkpoints_s": Array(checkpoints), "phone_s": phone_t if phone_t >= 0.0 else null,
 			"max_boost": boost, "finite": finite, "player_jumps": jumped, "rival_jumps": rival_jumps,
 			"unsticks": car.unsticks, "max_player_step_m": max_step})

@@ -204,6 +204,7 @@ func _run() -> void:
 	else:
 		print("traffic bodies: level cases skipped (no game/map/index.res; step trafficlevels runs them)")
 	await _check_racer_recovery(g, map, cam)
+	await _check_recovery_junction(map, cam)
 	if verbose:
 		print("traffic bodies: %.1f µs a step" % (float(usec) / (60 * SECONDS)))
 	for c in root.get_children():
@@ -2127,6 +2128,100 @@ func _check_racer_recovery(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 			traffic.remove(other)
 	traffic.queue_free()
 	await process_frame
+
+
+## Two perpendicular approaches and a through lane in each direction.
+func _check_recovery_junction(map: Node3D, cam: Camera3D) -> void:
+	var data := {"nodes": [-40.0, 0.0, 0.0, 0.0, 40.0, 0.0, 0.0, -40.0, 0.0, 40.0],
+		"scc": [1, 1, 1, 1, 1], "ctrl": [], "poles": [], "portals": [], "edges": [
+			{"a": 0, "b": 1, "p": [-40.0, 0.0, 0.0, 0.0], "k": "residential", "n": 1,
+				"lw": 1.8, "o": 0.0, "v": 8.3, "s0": 1.0, "s1": 37.0},
+			{"a": 1, "b": 2, "p": [0.0, 0.0, 40.0, 0.0], "k": "residential", "n": 1,
+				"lw": 1.8, "o": 0.0, "v": 8.3, "s0": 3.0, "s1": 39.0},
+			{"a": 3, "b": 1, "p": [0.0, -40.0, 0.0, 0.0], "k": "residential", "n": 1,
+				"lw": 1.8, "o": 0.0, "v": 8.3, "s0": 1.0, "s1": 34.0},
+			{"a": 1, "b": 4, "p": [0.0, 0.0, 0.0, 40.0], "k": "residential", "n": 1,
+				"lw": 1.8, "o": 0.0, "v": 8.3, "s0": 6.0, "s1": 39.0},
+		]}
+	var g := LaneGraph.new(data, map)
+	var traffic := Traffic.new()
+	root.add_child(traffic)
+	traffic.set_process(false)
+	traffic.set_physics_process(false)
+	await traffic.setup(g, map, cam, {})
+	traffic.spawning = false
+	traffic.player_on_road = false
+	_edge_view(traffic, Vector3.ZERO)
+	var car := Node3D.new()
+	var crossing := Node3D.new()
+	traffic.add_child(car)
+	traffic.add_child(crossing)
+	_check_recovery_mutual_knot(traffic, car, crossing)
+	_check_recovery_stalled_turn_back(traffic, car)
+	traffic.queue_free()
+	await process_frame
+
+
+func _check_recovery_mutual_knot(traffic: Traffic, car: Node3D, crossing: Node3D) -> void:
+	var g := traffic.graph
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), 0, 0, 36.62)
+	d.race_accel = 4.0
+	traffic.race_to(d, 2, g.distances_to(2), RacePlanner.new(g).plan(2, {}, 15.0))
+	var rear := traffic.add_car(0, 0, 30.0, 0, Color.WHITE)
+	rear.held = true
+	var q := traffic.add_node_driver(crossing, Vector3(2.5, 1.5, 4.0), 2, 0, g.e_s1[2])
+	traffic._bind_next_lane(q, 3)
+	q.in_conn = true
+	q.cu = 2.95
+	q.ls = g.e_s0[3] - (q.conn_len - q.cu)
+	traffic._register(q, q.next_reg)
+	traffic._place(q)
+	q.yaw = PI
+	var overlap := false
+	var gave_up := false
+	var started := false
+	for frame in 720:
+		traffic._process(1.0 / 60.0)
+		overlap = overlap or _recovery_boxes_overlap(d, q) or _recovery_boxes_overlap(d, rear)
+		gave_up = gave_up or q.cross_ignore > 0.0
+		if frame == 0:
+			started = d.cross_gap <= Traffic.HELD_GAP and q.v < 0.1 \
+					and traffic._edge_on_screen(d, d.pos) and traffic._edge_on_screen(q, q.pos)
+		if d.edge == 1 and q.edge == 3:
+			break
+	if not started or gave_up or overlap or d.edge != 1 or q.edge != 3:
+		problems.append("C6b mutual knot: initial wait %s, ignored crossing %s, overlap %s, exit edges %d/%d" % [started, gave_up, overlap, d.edge, q.edge])
+	for driver in [d, rear, q]:
+		traffic.remove(driver)
+
+
+func _check_recovery_stalled_turn_back(traffic: Traffic, car: Node3D) -> void:
+	var g := traffic.graph
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), 0, 0, 28.0)
+	d.race_accel = 4.0
+	traffic.race_to(d, 2, g.distances_to(2), RacePlanner.new(g).plan(2, {}, 15.0))
+	var rear := traffic.add_car(0, 0, 22.0, 0, Color.WHITE)
+	rear.held = true
+	traffic._bind_next_lane(d, -1)
+	d.back = Traffic.BACK_OUT
+	d.edge_wait = Traffic.EDGE_TURN_WAIT
+	var overlap := false
+	for frame in 720:
+		traffic._process(1.0 / 60.0)
+		overlap = overlap or _recovery_boxes_overlap(d, rear)
+		if d.edge == 1:
+			break
+	if overlap or d.edge != 1:
+		problems.append("C6b stalled turn-back: overlap %s, exit edge %d, back %d, wait %.2f" % [overlap, d.edge, d.back, d.edge_wait])
+	traffic.remove(rear)
+	traffic.remove(d)
+
+
+func _recovery_boxes_overlap(d: Traffic.Driver, q: Traffic.Driver) -> bool:
+	var dir := Vector2(-sin(d.yaw), -cos(d.yaw))
+	var other_dir := Vector2(-sin(q.yaw), -cos(q.yaw))
+	var rel := Vector2(q.pos.x - d.pos.x, q.pos.z - d.pos.z)
+	return Traffic._sat(dir, d.length, d.size.x, other_dir, q.length, q.size.x, rel, 0.0)
 
 
 ## A one-lane street that is still blocked on a return visit.

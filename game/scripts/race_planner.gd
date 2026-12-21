@@ -938,6 +938,14 @@ class Plan:
 			restart()
 		return news
 
+	## Roll back a recovery probe that closed a road without finding a detour.
+	func reopen(edge: int) -> void:
+		if _fixed_shut.has(edge) or not shut.erase(edge):
+			return
+		if _memory != null:
+			_memory.blocked.erase(edge)
+		restart()
+
 	## Seed a fresh search, or reopen roads whose observations expired during this search.
 	func _restore_road_memory() -> void:
 		_memory_until = INF

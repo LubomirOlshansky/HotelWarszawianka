@@ -894,6 +894,7 @@ class Driver:
 	var core_only := false
 	## A car crossing our path in a junction box: gap to it and its speed.
 	var cross_gap := INF
+	var cross_lead: Driver
 	var cross_v := 0.0
 	## Waiting on crossing cars for long (a knot of cars yielding in a ring) makes
 	## a car ignore them for a moment.
@@ -1009,6 +1010,7 @@ var density := 1.0:
 var spawning := true
 ## Bench A/B switch for competitive recovery.
 var active_recovery := true
+
 ## Set by the game every frame.
 var player_pos := Vector3.ZERO
 var player_vel := Vector3.ZERO
@@ -2551,6 +2553,7 @@ func _junction_conflicts() -> void:
 	junction_cars.clear()
 	for d in _active:
 		d.cross_gap = INF
+		d.cross_lead = null
 		d.tram_gap = INF
 		# (Also just out of a junction curve: its first metres still lie in the junction box.)
 		if not d.ghost and not d.parked and (d.in_conn or graph.e_s1[d.edge] - d.s < 14.0
@@ -2595,10 +2598,12 @@ func _junction_conflicts() -> void:
 			if p_sees:
 				if p_gap < p.cross_gap:
 					p.cross_gap = p_gap
+					p.cross_lead = q if not racing_mode(p) and Recovery.competitive(self, q) else null
 					p.cross_v = maxf(0.0, qf.dot(pf) * q.v)
 			elif q_sees:
 				if q_gap < q.cross_gap:
 					q.cross_gap = q_gap
+					q.cross_lead = p if not racing_mode(q) and Recovery.competitive(self, p) else null
 					q.cross_v = maxf(0.0, pf.dot(qf) * p.v)
 
 
@@ -3577,6 +3582,22 @@ func _player_level_ahead(d: Driver, along: float) -> bool:
 	return absf(player_pos.y - graph.height(e, graph.project(e, pp))) <= BODY_LEVEL_GAP
 
 
+
+## traffic_manners.gd reaches the racer recovery only through these, so it never preloads race_recovery.gd.
+func recovery_on(d: Driver) -> bool:
+	return Recovery.enabled(self, d)
+
+
+func recovery_people_clear(d: Driver, to: float) -> bool:
+	return Recovery.lateral_people_clear(self, d, to)
+
+
+## A recovering racer joins the lane reservations once its retry step is due, or while it holds one.
+func recovery_wants_lane(d: Driver) -> bool:
+	return Recovery.enabled(self, d) and d.recovery != null \
+			and (d.recovery.age >= Recovery.RETRY_AT or d.move_reservation >= 0)
+
+
 func _drive(d: Driver, dt: float) -> void:
 	var ladder := Recovery.enabled(self, d)
 	if ladder:
@@ -3594,10 +3615,15 @@ func _drive(d: Driver, dt: float) -> void:
 			d.daze -= dt
 			d.stun -= dt
 		return
+	if not ladder and (d.squeeze > 0.0 or d.cross_ignore > 0.0) and Recovery.rival_in_sweep(self, d):
+		d.squeeze = 0.0
+		d.cross_ignore = 0.0
 	if d.parked:
 		# Loop 3g-1: a police car parked off the lane (a trap, a blocker, a roadblock).
 		d.visible = on_screen(d.pos, d.size.y)
 		return
+	if ladder and d.edge_wait >= EDGE_TURN_WAIT:
+		d.recovery.resume_turn_back(self, d)
 	if d.back == BACK_UTURN_REVERSE:
 		_reverse_uturn(d, dt)
 		return
@@ -3692,6 +3718,7 @@ func _drive(d: Driver, dt: float) -> void:
 	var red := INF
 	var cut_yield := false
 	var recovery_cross := false
+	var crawl_room := INF
 	var physical_lead: Driver
 	var physical_gap := INF
 	var controlled := false
@@ -3853,6 +3880,9 @@ func _drive(d: Driver, dt: float) -> void:
 					# One that stands: in the way only where this car's own way goes through it.
 					if r_rel.length_squared() < OUT_NEAR * OUT_NEAR:
 						g = _way_gap(d, r, r_fwd)
+						if g < gap and Recovery.box_priority(self, d, r):
+							crawl_room = Recovery.crawl_room(self, d, dt)
+							g = crawl_room + MIN_GAP
 				else:
 					var d_fwd := Vector2(-sin(d.yaw), -cos(d.yaw))
 					var r_along := r_rel.dot(d_fwd)
@@ -3896,7 +3926,10 @@ func _drive(d: Driver, dt: float) -> void:
 		var cross := d.cross_gap < gap and d.squeeze <= 0.0 and d.cross_ignore <= 0.0 and (not racer or d.crazy > 0 or looked)
 		if cross:
 			gap = d.cross_gap
-			binding_lead = null
+			binding_lead = null if looked else d.cross_lead
+			if Recovery.box_priority(self, d, binding_lead):
+				crawl_room = Recovery.crawl_room(self, d, dt)
+				gap = minf(leader_gap, crawl_room + MIN_GAP)
 			binding_next = false
 			lead_v = d.cross_v
 			controlled = true
@@ -3977,7 +4010,7 @@ func _drive(d: Driver, dt: float) -> void:
 						lead_v = maxf(0.0, Vector2(player_vel.x, player_vel.z).dot(fwd))
 						controlled = false
 		recovery_cross = (cross and gap == d.cross_gap) or (out_gap > -INF and gap == out_gap)
-		if not ladder and recovery_cross and d.v < 0.3 and d.tram_gap == INF and walker_gap == INF:
+		if not ladder and not Recovery.competitive(self, binding_lead) and recovery_cross and d.v < 0.3 and d.tram_gap == INF and walker_gap == INF:
 			d.cross_wait += dt
 			# A town car stopped in a junction's curve for a racer standing across its way (a rival that
 			# chanced a red into the box: each waits for the other) goes after KNOT_BOX_WAIT, not 8 s
@@ -3990,6 +4023,20 @@ func _drive(d: Driver, dt: float) -> void:
 		else:
 			d.cross_wait = 0.0
 		d.cross_ignore -= dt
+	if ladder and d.recovery.can_crawl(d) and red > MIN_GAP + 0.5 and not cut_yield and gap <= RACE_GAP + 0.5:
+		var finish_crawl := player_gap == gap and Recovery.crawl_to_finish(self, d)
+		if finish_crawl or (player_gap != gap and (recovery_cross or Recovery.queued_at_box(self, d, binding_lead))):
+			_line_settle(d)
+			crawl_room = Recovery.crawl_room(self, d, dt, recovery_cross)
+			if crawl_room > 0.0:
+				gap = minf(crawl_room + MIN_GAP, red)
+				if not finish_crawl:
+					gap = minf(gap, player_gap)
+	if crawl_room < INF:
+		v0 = minf(v0, Recovery.CRAWL_SPEED)
+		if crawl_room == 0.0:
+			gap = minf(gap, MIN_GAP)
+			lead_v = 0.0
 	# A fresh or cached road-car look, squeezing through traffic, and giving up waiting
 	# can all change the road-car gap. Clearance for trams and walkers still applies.
 	var yield_gap := minf(d.tram_gap, walker_gap)
@@ -3999,7 +4046,7 @@ func _drive(d: Driver, dt: float) -> void:
 		controlled = true
 	if ladder and d.back == BACK_NONE and d.recovery.tick(self, d, dt, v0, gap, lead_v, binding_lead,
 			player_gap, red, yield_gap, cut_yield or (d.on_cut and not d.in_conn and d.cut_wait > 0.0),
-			recovery_cross, binding_next):
+			recovery_cross, binding_next, crawl_room < INF and crawl_room > 0.0):
 		return
 	if manners:
 		var slow := d.v < Manners.STOPPED_V
@@ -4061,7 +4108,10 @@ func _drive(d: Driver, dt: float) -> void:
 			to = d.pass_off
 		elif d.block_t > 0.0:
 			to = d.block_off
-		if by_place:
+		if crawl_room < INF:
+			# Keep the offset used by the body sweep until this step is placed.
+			d.off_v = 0.0
+		elif by_place:
 			var room := _side_room(d, lat, side_to)
 			if ladder and d.move_state != Manners.Move.IDLE:
 				if not d.move_blocked:
@@ -4153,7 +4203,7 @@ func _drive(d: Driver, dt: float) -> void:
 		if not racer:
 			d.squeeze -= dt  # (a racer's own squeeze runs down in `_race_overtake`)
 		if not racer and d.still > KNOT_STILL and d.squeeze <= 0.0 and d.visible and d.halt_e < 0 and not d.parked and not d.persistent \
-				and not d.ghost and (d.in_conn or _red_ahead(d) == INF):
+				and not d.ghost and not Recovery.competitive(self, binding_lead) and (d.in_conn or _red_ahead(d) == INF):
 			# A gridlock in view (a ring of full queues across short streets: nobody can move, and
 			# a car in view is never released): the one that has stood longest drives through the
 			# car in its way for KNOT_SQUEEZE s, as a racer slips out of a queue (`_overtake`).
@@ -4179,16 +4229,16 @@ func _drive(d: Driver, dt: float) -> void:
 		along = d.line.advance(x, d.line_i, step / _line_share(d, d.line_i))
 		# (In a junction's curve it comes back to its line, or steers round a car that stands with
 		# its side in the way, SWERVE_*.)
-		if d.in_conn:
+		if d.in_conn and crawl_room == INF:
 			d.line_dyn = _side_step(d, d.line_dyn, d.swerve, dt)
 			d.swerve_now = d.line_dyn if d.swerve != 0.0 else 0.0
-		else:
+		elif not d.in_conn:
 			d.line_dyn = d.off - graph.lane_offset(e, d.lane)
 	elif d.in_conn:
 		along = step * d.conn_pace
 	# Walker clearance uses the curve's logical metres, including on a racing line.
-	along = minf(along, walker_gap)
-	if d.line_carry != Vector2.ZERO:
+	along = minf(along, minf(walker_gap, crawl_room))
+	if d.line_carry != Vector2.ZERO and crawl_room == INF:
 		d.line_carry = d.line_carry.move_toward(Vector2.ZERO, LINE_EASE * step)
 	if d.line_was != null:
 		d.line_blend += step

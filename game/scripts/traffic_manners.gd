@@ -3,7 +3,6 @@ extends RefCounted
 ## computes the binding gaps and commits any lane change through its usual clearance.
 
 const Traffic := preload("res://scripts/traffic.gd")
-const Recovery := preload("res://scripts/race_recovery.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 
@@ -220,7 +219,7 @@ static func _obstruction_horn(traffic: Traffic, d: Traffic.Driver, lead: Traffic
 ## A red can be just past the binding physical gap, e.g. beyond a stopped player.
 ## Check the local approach only when a horn is considered.
 static func can_horn(traffic: Traffic, d: Traffic.Driver, recovery := false) -> bool:
-	var eligible := LaneMoves._ordinary_horn_driver(d) or (recovery and d.active and Recovery.enabled(traffic, d))
+	var eligible := LaneMoves._ordinary_horn_driver(d) or (recovery and d.active and traffic.recovery_on(d))
 	return d.edge >= 0 and eligible and d.visible and d.clip > 0.0 and not d.parked and not d.in_conn \
 			and not d.held and not d.halting and not d.arrived and d.stun <= 0.0 and d.daze <= 0.0 \
 			and d.yield_t <= 0.0 and d.back == Traffic.BACK_NONE and d.manner_stop_reason != Stop.CONTROL \
@@ -886,8 +885,8 @@ class LaneMoves:
 			interrupt(traffic, d)
 			return
 		var clear := non_lane_clear(traffic, d, d.move_to_off, lead, duration, horizon)
-		if clear and Recovery.enabled(traffic, d):
-			clear = Recovery.lateral_people_clear(traffic, d, d.move_to_off)
+		if clear and traffic.recovery_on(d):
+			clear = traffic.recovery_people_clear(d, d.move_to_off)
 		if d.lane == d.move_to_lane:
 			d.move_blocked = not clear
 			return  # the committed driver follows the target lane's lead
@@ -1217,8 +1216,7 @@ class LaneMoves:
 	## Only the existing civilian callers participate. Future kinds opt into their own policy.
 	static func uses_lane_reservation(traffic: Traffic, d: Traffic.Driver) -> bool:
 		return (traffic._race_traffic_owner == null and _ordinary_horn_driver(d)) \
-				or (Recovery.enabled(traffic, d) and d.recovery != null \
-				and (d.recovery.age >= Recovery.RETRY_AT or d.move_reservation >= 0))
+				or traffic.recovery_wants_lane(d)
 
 	static func vehicle_class(d: Traffic.Driver) -> LaneGraph.VehicleClass:
 		return LaneGraph.VehicleClass.BUS if d.kind == Traffic.Kind.BUS else LaneGraph.VehicleClass.ORDINARY
