@@ -2,10 +2,14 @@
 
 ## Backlog
 
+- fixed: At the grid, a moving town car keeps yielding when its path crosses a car held for the start. On Tamka this prevents a town car from reaching into the rival's lane while it queues to turn onto the same street.
+- fixed: Recovery uses the crossing look's obstruction distance to distinguish a blocked street from a blocked departure. After the lane attempt, a street blockage sends the rival back with the current road blocked. If the same obstacle survives a departure replan, the next retry moves on to the turn-back. The rival uses the crossing gap to make room for the U-turn.
+- fixed: A road walled across every lane stays out of the rival's plan for two minutes, giving it time to back out and take the detour.
 - fixed: In a junction wait, a town car already in the connector can clear first at low speed using swept body clearance. Rivals close up to stopped traffic at low speed and keep a detour only when the planner finds a different way to the finish.
 - fixed: A stalled turn-back at a boundary can resume from its current road or connector when a forward route opens.
 - fixed: Racer recovery uses the traffic horn and lane reservations, and limits each short reverse to 4 m at 1.5 m/s.
 - fixed: Racer distance starts at the U-turn’s landing point, and reading a plan leaves search work to the slice budget.
+- The legacy bench still times out when the racer has a stopped player or crossing car ahead and occupied road behind. The 18 round-four replays recovered nine finishes. Two replays recorded more body overlaps than recovery off, with zero seen squeezes across the 18.
 - Busy real-car bench: a rival can still stand in a queue after the player has finished (the bench leaves the player's car at the finish; the game ends the race there). 8 such post-race DNFs in 60 draws with recovery on, 2 with the old drive-through rules. While a race is on, no rival stood longer than 16.3 s (old rules 22.9 s); player wins 49/60 vs 48/60. The bench reports this as `longest_racing_stall_s`.
 
 ## Decisions

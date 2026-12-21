@@ -782,6 +782,8 @@ class Driver:
 	var look_gap := INF
 	var look_seen := false
 	var look_tick := -2
+	var look_distance := INF
+	var look_obstacle := 0
 	var pass_tight := false
 	## ... whether it has come up beside a car yet (until then the car in front is the one it
 	## set out to pass, however much room there is behind it), and whether it is falling back.
@@ -2590,20 +2592,21 @@ func _junction_conflicts() -> void:
 			var p_sees := p_gap < INF
 			var q_sees := q_gap < INF
 			if p_sees and q_sees:
-				# Both in each other's way: the one deeper into the junction goes.
-				if p.in_conn and (not q.in_conn or p.cu / p.conn_len > q.cu / q.conn_len):
+				# A held car cannot yield. Otherwise the one deeper into the junction goes.
+				if (p.held and not q.held) or (p.held == q.held and p.in_conn \
+						and (not q.in_conn or p.cu / p.conn_len > q.cu / q.conn_len)):
 					p_sees = false
 				else:
 					q_sees = false
 			if p_sees:
 				if p_gap < p.cross_gap:
 					p.cross_gap = p_gap
-					p.cross_lead = q if not racing_mode(p) and Recovery.competitive(self, q) else null
+					p.cross_lead = q if not racing_mode(p) and Recovery.bypass_protected(self, q) else null
 					p.cross_v = maxf(0.0, qf.dot(pf) * q.v)
 			elif q_sees:
 				if q_gap < q.cross_gap:
 					q.cross_gap = q_gap
-					q.cross_lead = p if not racing_mode(q) and Recovery.competitive(self, p) else null
+					q.cross_lead = p if not racing_mode(q) and Recovery.bypass_protected(self, p) else null
 					q.cross_v = maxf(0.0, pf.dot(qf) * p.v)
 
 
@@ -3615,7 +3618,8 @@ func _drive(d: Driver, dt: float) -> void:
 			d.daze -= dt
 			d.stun -= dt
 		return
-	if not ladder and (d.squeeze > 0.0 or d.cross_ignore > 0.0) and Recovery.rival_in_sweep(self, d):
+	if not ladder and (d.squeeze > 0.0 or d.cross_ignore > 0.0) \
+			and (Recovery.bypass_protected(self, d.cross_lead) or Recovery.rival_in_sweep(self, d)):
 		d.squeeze = 0.0
 		d.cross_ignore = 0.0
 	if d.parked:
@@ -3718,6 +3722,8 @@ func _drive(d: Driver, dt: float) -> void:
 	var red := INF
 	var cut_yield := false
 	var recovery_cross := false
+	var recovery_departure := false
+	var recovery_obstacle := 0
 	var crawl_room := INF
 	var physical_lead: Driver
 	var physical_gap := INF
@@ -4010,7 +4016,12 @@ func _drive(d: Driver, dt: float) -> void:
 						lead_v = maxf(0.0, Vector2(player_vel.x, player_vel.z).dot(fwd))
 						controlled = false
 		recovery_cross = (cross and gap == d.cross_gap) or (out_gap > -INF and gap == out_gap)
-		if not ladder and not Recovery.competitive(self, binding_lead) and recovery_cross and d.v < 0.3 and d.tram_gap == INF and walker_gap == INF:
+		if ladder:
+			var race_look := looked and cross and gap == d.cross_gap
+			var crossing_distance := d.look_distance if race_look else out_gap + 1.0 + CROSS_STEP * 0.5
+			recovery_departure = binding_next or (recovery_cross and (d.in_conn or crossing_distance >= graph.e_s1[e] - d.s))
+			recovery_obstacle = d.look_obstacle if race_look else (binding_lead.get_instance_id() if binding_lead != null else 0)
+		if not ladder and not Recovery.bypass_protected(self, binding_lead) and recovery_cross and d.v < 0.3 and d.tram_gap == INF and walker_gap == INF:
 			d.cross_wait += dt
 			# A town car stopped in a junction's curve for a racer standing across its way (a rival that
 			# chanced a red into the box: each waits for the other) goes after KNOT_BOX_WAIT, not 8 s
@@ -4046,7 +4057,7 @@ func _drive(d: Driver, dt: float) -> void:
 		controlled = true
 	if ladder and d.back == BACK_NONE and d.recovery.tick(self, d, dt, v0, gap, lead_v, binding_lead,
 			player_gap, red, yield_gap, cut_yield or (d.on_cut and not d.in_conn and d.cut_wait > 0.0),
-			recovery_cross, binding_next, crawl_room < INF and crawl_room > 0.0):
+			recovery_departure, recovery_obstacle, crawl_room < INF and crawl_room > 0.0):
 		return
 	if manners:
 		var slow := d.v < Manners.STOPPED_V
@@ -4197,13 +4208,13 @@ func _drive(d: Driver, dt: float) -> void:
 		census_brake.call(d, v_was)
 	if d.back == BACK_STOP and d.v < 0.3 and not d.in_conn:
 		d.v = 0.0
-		_back_begin(d, minf(leader_gap, player_gap))
+		_back_begin(d, gap if ladder else minf(leader_gap, player_gap))
 	if d.route.is_empty() and not d.held:
 		d.still = d.still + dt if d.v < 0.3 else 0.0
 		if not racer:
 			d.squeeze -= dt  # (a racer's own squeeze runs down in `_race_overtake`)
 		if not racer and d.still > KNOT_STILL and d.squeeze <= 0.0 and d.visible and d.halt_e < 0 and not d.parked and not d.persistent \
-				and not d.ghost and not Recovery.competitive(self, binding_lead) and (d.in_conn or _red_ahead(d) == INF):
+				and not d.ghost and not Recovery.bypass_protected(self, binding_lead) and (d.in_conn or _red_ahead(d) == INF):
 			# A gridlock in view (a ring of full queues across short streets: nobody can move, and
 			# a car in view is never released): the one that has stood longest drives through the
 			# car in its way for KNOT_SQUEEZE s, as a racer slips out of a queue (`_overtake`).
@@ -4808,6 +4819,7 @@ func _race_cross_look(d: Driver) -> bool:
 	var pace := maxf(d.v, 4.0)
 	# The first stretch of its way a car is in (n: none).
 	var first := n
+	var obstacle := 0
 	# How far it has steered aside already (the stretches of its way have moved over with it), how
 	# far it may (on a street: within its road; on its line through a junction: SWERVE_CURVE m;
 	# not in a pass, not on a junction's curve without a line), and what it has to (m, + to the
@@ -4829,6 +4841,7 @@ func _race_cross_look(d: Driver) -> bool:
 			room_l = maxf(d.off_target - graph.lane_offset(e, 0) + edge, 0.0)
 	var swerve := 0.0
 	var swerve_from := n
+	var swerve_obstacle := 0
 	# Its own body on a stretch: the stretch longer, a margin wider (and the 0.15 m `_sat` lets
 	# two bodies overlap).
 	var p_long := d.length + CROSS_STEP
@@ -4885,10 +4898,13 @@ func _race_cross_look(d: Driver) -> bool:
 					step += 0.3
 				if need != 0.0:
 					swerve = need
-					swerve_from = mini(swerve_from, k)
+					if k < swerve_from:
+						swerve_from = k
+						swerve_obstacle = q.get_instance_id()
 					continue
 			if in_way:
 				first = k
+				obstacle = q.get_instance_id()
 				break
 	if swerve != 0.0:
 		# The way round must be free of every car that stands there too, as far as it sees.
@@ -4908,13 +4924,16 @@ func _race_cross_look(d: Driver) -> bool:
 		if ok:
 			d.swerve = swerve
 			d.swerve_t = SWERVE_HOLD
-		else:
-			first = mini(first, swerve_from)  # no way round: that car is in its way
+		elif swerve_from < first:
+			first = swerve_from  # no way round: that car is in its way
+			obstacle = swerve_obstacle
 	if first >= n:
 		return false
 	# (Never nearer than a car's brakes can answer: no dead stop for a car seen late.)
 	d.cross_gap = maxf(first * CROSS_STEP - d.length * 0.5 - CROSS_KEEP, 0.3)
 	d.cross_v = 0.0
+	d.look_distance = (first + 0.5) * CROSS_STEP
+	d.look_obstacle = obstacle
 	return true
 
 

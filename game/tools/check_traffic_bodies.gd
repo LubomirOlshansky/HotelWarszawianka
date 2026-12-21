@@ -205,6 +205,7 @@ func _run() -> void:
 		print("traffic bodies: level cases skipped (no game/map/index.res; step trafficlevels runs them)")
 	await _check_racer_recovery(g, map, cam)
 	await _check_recovery_junction(map, cam)
+	await _check_recovery_street_crossing(map, cam)
 	if verbose:
 		print("traffic bodies: %.1f µs a step" % (float(usec) / (60 * SECONDS)))
 	for c in root.get_children():
@@ -2160,6 +2161,77 @@ func _check_recovery_junction(map: Node3D, cam: Camera3D) -> void:
 	_check_recovery_stalled_turn_back(traffic, car)
 	traffic.queue_free()
 	await process_frame
+
+
+func _check_recovery_street_crossing(map: Node3D, cam: Camera3D) -> void:
+	var data := {"nodes": [-40.0, 0.0, 0.0, 0.0, 40.0, 0.0, 0.0, 40.0, -9.0, -20.0, -9.0, 4.0],
+		"scc": [1, 1, 1, 1, 1, 1], "ctrl": [], "poles": [], "portals": [], "edges": [
+			{"a": 0, "b": 1, "p": [-40.0, 0.0, 0.0, 0.0], "k": "residential", "n": 1,
+				"lw": 3.0, "o": 1.5, "v": 8.3, "s0": 24.0, "s1": 38.0},
+			{"a": 1, "b": 2, "p": [0.0, 0.0, 40.0, 0.0], "k": "residential", "n": 1,
+				"lw": 3.0, "o": 1.5, "v": 8.3, "s0": 2.0, "s1": 38.0},
+			{"a": 1, "b": 3, "p": [0.0, 0.0, 0.0, 40.0], "k": "residential", "n": 1,
+				"lw": 3.0, "o": 1.5, "v": 8.3, "s0": 2.0, "s1": 38.0},
+			{"a": 3, "b": 2, "p": [0.0, 40.0, 40.0, 0.0], "k": "residential", "n": 1,
+				"lw": 3.0, "o": 1.5, "v": 8.3, "s0": 2.0, "s1": 54.0},
+			{"a": 1, "b": 0, "p": [0.0, 0.0, -40.0, 0.0], "k": "residential", "n": 1,
+				"lw": 3.0, "o": 1.5, "v": 8.3, "s0": 2.0, "s1": 38.0},
+			{"a": 0, "b": 3, "p": [-40.0, 0.0, 0.0, 40.0], "k": "residential", "n": 1,
+				"lw": 3.0, "o": 1.5, "v": 8.3, "s0": 2.0, "s1": 54.0},
+			{"a": 4, "b": 5, "p": [-9.0, -20.0, -9.0, 4.0], "k": "residential", "n": 1,
+				"lw": 3.0, "o": 0.0, "v": 8.3, "s0": 2.0, "s1": 23.0},
+		]}
+	var g := LaneGraph.new(data, map)
+	var traffic := Traffic.new()
+	root.add_child(traffic)
+	traffic.set_process(false)
+	traffic.set_physics_process(false)
+	await traffic.setup(g, map, cam, {})
+	traffic.spawning = false
+	traffic.player_on_road = false
+	_edge_view(traffic, Vector3.ZERO)
+	var car := Node3D.new()
+	var crossing := Node3D.new()
+	traffic.add_child(car)
+	traffic.add_child(crossing)
+	_check_held_crossing_priority(traffic, car, crossing)
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), 0, 0, 27.5)
+	var q := traffic.add_node_driver(crossing, Vector3(1.8, 1.5, 4.0), 6, 0, 21.0)
+	q.held = true
+	d.race_accel = 4.0
+	traffic.race_to(d, 2, g.distances_to(2), RacePlanner.new(g).plan(2, {}, 15.0))
+	var started := false
+	var overlap := false
+	for frame in 1200:
+		traffic._process(1.0 / 60.0)
+		overlap = overlap or _recovery_boxes_overlap(d, q)
+		if frame == 0:
+			started = d.look_seen and d.cross_gap <= Traffic.HELD_GAP and traffic._edge_on_screen(d, d.pos)
+		if overlap or d.edge != 0:
+			break
+	if not started or overlap or d.edge != 4 or not d.plan.shut.has(0):
+		problems.append("C6b street crossing: initial wait %s, overlap %s, exit edge %d at %.2f m" %
+				[started, overlap, d.edge, d.s])
+	traffic.queue_free()
+	await process_frame
+
+
+func _check_held_crossing_priority(traffic: Traffic, car: Node3D, crossing: Node3D) -> void:
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), 0, 0, 30.2)
+	d.held = true
+	var q := traffic.add_node_driver(crossing, Vector3(1.8, 1.5, 4.0), 6, 0, 12.0)
+	q.v = 6.0
+	var overlap := false
+	for frame in 900:
+		traffic._process(1.0 / 60.0)
+		overlap = _recovery_boxes_overlap(d, q)
+		if overlap:
+			break
+	if overlap or q.cross_gap == INF or q.v >= 0.2:
+		problems.append("C6b held grid: overlap %s, crossing gap %.2f m, approach speed %.2f m/s" %
+				[overlap, q.cross_gap, q.v])
+	traffic.remove(d)
+	traffic.remove(q)
 
 
 func _check_recovery_mutual_knot(traffic: Traffic, car: Node3D, crossing: Node3D) -> void:

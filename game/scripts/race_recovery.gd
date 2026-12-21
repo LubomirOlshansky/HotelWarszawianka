@@ -41,6 +41,9 @@ var _switches := 0
 var _switch_point := Vector3.ZERO
 var _probe_plan
 var _probe_exit := -1
+var _retry_obstacle := Vector2i(-1, 0)
+var _lane_tried := false
+var _departure_tried := false
 
 
 static func enabled(traffic: Traffic, d: Traffic.Driver) -> bool:
@@ -49,6 +52,10 @@ static func enabled(traffic: Traffic, d: Traffic.Driver) -> bool:
 
 static func competitive(traffic: Traffic, d: Traffic.Driver) -> bool:
 	return d != null and enabled(traffic, d)
+
+
+static func bypass_protected(traffic: Traffic, d: Traffic.Driver) -> bool:
+	return competitive(traffic, d) or (traffic.active_recovery and d != null and d.held and d.node != null and not d.ghost)
 
 
 ## A committed connector clears ahead of a rival still on the approach. Its
@@ -250,6 +257,9 @@ func _clear_episode() -> void:
 	back_metres = 0.0
 	next_retry = RETRY_AT
 	lane_wait_until = 0.0
+	_retry_obstacle = Vector2i(-1, 0)
+	_lane_tried = false
+	_departure_tried = false
 	_contacts.clear()
 	_switches = 0
 	_direction = 0
@@ -288,7 +298,7 @@ func _observe(d: Traffic.Driver, now: float, dt: float, free: bool) -> void:
 ## Mandatory yields suspend a recovery, including active reverse.
 func tick(traffic: Traffic, d: Traffic.Driver, dt: float, desired: float, gap: float,
 		lead_v: float, lead: Traffic.Driver, player_gap: float, red: float, rail_or_walk: float,
-		cut_wait: bool, crossing: bool, binding_next: bool, creeping := false) -> bool:
+		cut_wait: bool, departure: bool, obstacle: int, creeping := false) -> bool:
 	var following := player_gap < INF and player_gap == gap
 	var queue := gap <= Traffic.HELD_GAP and (lead_v > 0.15 or (lead != null and controlled_lead(traffic, lead)))
 	if d.held or d.arrived or d.stun > 0.0 or d.daze > 0.0 or d.halting or desired <= 0.1 \
@@ -299,7 +309,8 @@ func tick(traffic: Traffic, d: Traffic.Driver, dt: float, desired: float, gap: f
 		return false
 
 	if _probe_exit >= 0:
-		if (crossing or binding_next) and _probe_plan == d.plan and _probe_exit == d.next_edge:
+		if departure and _retry_obstacle == Vector2i(d.edge, obstacle) \
+				and _probe_plan == d.plan and _probe_exit == d.next_edge:
 			if not d.plan.step(d.edge, Traffic.PLAN_SLICE):
 				return true
 			if d.plan.has_way_from(d.edge, d.s):
@@ -336,7 +347,8 @@ func tick(traffic: Traffic, d: Traffic.Driver, dt: float, desired: float, gap: f
 		d.v = 0.0
 		d.accel_now = 0.0
 		return true
-	if age >= next_retry and d.v < 0.5 and gap <= Traffic.HELD_GAP and _retry(traffic, d, dt, crossing, binding_next):
+	if age >= next_retry and d.v < 0.5 and gap <= Traffic.HELD_GAP \
+			and _retry(traffic, d, dt, departure, Vector2i(d.edge, obstacle), lead):
 		d.v = 0.0
 		d.accel_now = 0.0
 		return true
@@ -376,14 +388,20 @@ func _reverse_step(traffic: Traffic, d: Traffic.Driver, dt: float) -> bool:
 ## Reuses S5's request, clearance and centre-crossing commit. The pending window
 ## lets cold road rules warm and a competing claim resolve before requesting a route.
 ## While a route slice is pending, hold the space the short reverse just made.
-func _retry(traffic: Traffic, d: Traffic.Driver, dt: float, crossing: bool, binding_next: bool) -> bool:
+func _retry(traffic: Traffic, d: Traffic.Driver, dt: float, departure: bool, obstacle: Vector2i, lead: Traffic.Driver) -> bool:
 	if d.move_state != Manners.Move.IDLE or d.move_request >= 0 or d.pass_t > 0.0:
 		return false
+	if _retry_obstacle != obstacle:
+		_retry_obstacle = obstacle
+		_lane_tried = false
+		_departure_tried = false
 	var now := traffic.graph.clock
-	if not d.in_conn and not d.on_cut and settled_in_lane(traffic, d):
+	if not _lane_tried and not d.in_conn and not d.on_cut and settled_in_lane(traffic, d):
 		if lane_wait_until == 0.0:
 			lane_wait_until = now + 0.8
 		if now < lane_wait_until and _try_lane(traffic, d):
+			_lane_tried = true
+			_schedule_retry()
 			return false
 	if d.plan == null:
 		_retry_physical()
@@ -401,14 +419,16 @@ func _retry(traffic: Traffic, d: Traffic.Driver, dt: float, crossing: bool, bind
 				_schedule_retry()
 				return false
 		_retry_physical()
-	elif crossing or binding_next:
+	elif departure and not _departure_tried:
+		_departure_tried = true
 		_retry_physical()
 		if d.next_edge >= 0 and _has_other_departure(traffic, d) and d.plan.block(PackedInt32Array([d.next_edge])):
 			_probe_plan = d.plan
 			_probe_exit = d.next_edge
 			return true
 	elif d.finish_zone.z <= 0.0 or not d.plan.ends_on(d.edge, d.s):
-		_block(traffic, d, d.edge)
+		var wall := lead != null and lead.parked and traffic._walled(d.edge, lead.ls)
+		_block(traffic, d, d.edge, wall)
 		var g := traffic.graph
 		var rev := g.e_reverse[d.edge]
 		var landing := traffic._back_road(d, rev, false)
@@ -420,6 +440,7 @@ func _retry(traffic: Traffic, d: Traffic.Driver, dt: float, crossing: bool, bind
 				_schedule_retry()
 				traffic._begin_turn_back(d, landing)
 				return false
+		_lane_tried = false
 		_retry_physical()
 	else:
 		_retry_physical()
@@ -441,8 +462,8 @@ func _cancel_departure_probe() -> void:
 		_probe_exit = -1
 
 
-func _block(traffic: Traffic, d: Traffic.Driver, edge: int) -> void:
-	if d.plan.block(PackedInt32Array([edge])):
+func _block(traffic: Traffic, d: Traffic.Driver, edge: int, parked_wall := false) -> void:
+	if d.plan.block(PackedInt32Array([edge]), parked_wall):
 		traffic.turned_back.emit(d)
 
 
@@ -467,8 +488,7 @@ func _try_lane(traffic: Traffic, d: Traffic.Driver) -> bool:
 			continue
 		var to := g.lane_offset(d.edge, lane)
 		if traffic.lateral_occupancy_clear(d, lane, to, HORIZON) and lateral_people_clear(traffic, d, to):
-			traffic._lane_moves.request(traffic, d, Manners.MoveReason.BLOCKED, lane, 4.0, 5.0, 0.0)
-			return true
+			return traffic._lane_moves.request(traffic, d, Manners.MoveReason.BLOCKED, lane, 4.0, 5.0, 0.0)
 	return false
 
 

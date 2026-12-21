@@ -186,6 +186,8 @@ func curve(y: int) -> Vector2:
 ## Per chaser, on the lane graph's clock. A blocked road and a refused hop exclude different moves.
 class RoadMemory:
 	const SECONDS := 15.0
+	# A wall across all lanes is unlikely to clear while the racer backs out and takes the detour.
+	const WALL_SECONDS := 120.0
 	var blocked := {}
 	var refused := {}
 
@@ -923,7 +925,7 @@ class Plan:
 
 	## Closes `edges` to this racer (a street it found blocked) and plans again; false when they
 	## were closed already.
-	func block(edges: PackedInt32Array) -> bool:
+	func block(edges: PackedInt32Array, parked_wall := false) -> bool:
 		_expire_road_memory()
 		var news := false
 		for e in edges:
@@ -931,7 +933,7 @@ class Plan:
 				shut[e] = true
 				news = true
 				if _memory != null:
-					var until := graph.clock + RoadMemory.SECONDS
+					var until := graph.clock + (RoadMemory.WALL_SECONDS if parked_wall else RoadMemory.SECONDS)
 					_memory.blocked[e] = until
 					_memory_until = minf(_memory_until, until)
 		if news:
