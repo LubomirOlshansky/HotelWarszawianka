@@ -13075,6 +13075,7 @@ func _build_lod2(walls, marks) -> Array:
 	dropped.resize(count / 3)
 	var small_over := _small_overrides()
 	_small_hit.clear()
+	small_runs_dropped = {}
 	# R4: each kept building's triangle run, typed after the historic districts' pass.
 	var building_runs: Array[Vector3i] = []
 	var t0 := 0
@@ -13110,7 +13111,9 @@ func _build_lod2(walls, marks) -> Array:
 		elif _small_override_at(small_over, lo, hi) >= 0:
 			# A researched kiosk, pavilion or lift head that LoD2 drew as a plain box: its LoD2
 			# run goes, small_buildings.gd draws it from the OSM outline (`_small_hit`).
-			_small_hit.append(_small_override_at(small_over, lo, hi))
+			var hit := _small_override_at(small_over, lo, hi)
+			_small_hit.append(hit)
+			small_runs_dropped[hit] = int(small_runs_dropped.get(hit, 0)) + 1
 			for t in range(t0, t1, 3):
 				dropped[t / 3] = 1
 		elif marks.replaces((lo + hi) * 0.5):
@@ -13221,9 +13224,20 @@ func _build_lod2(walls, marks) -> Array:
 ## building with one of these uses, 8 to 60 m2, that LoD2 did not leave to OSM.
 const SMALL_OVER_USES := ["kiosk", "pavilion", "staircase_or_lift_head"]
 var _small_hit: Array = []
+## `_small_overrides` is read once per map data (a sector build or the whole city), not per run.
+var _small_over_cache: Array = []
+var _small_over_done := false
+var _small_over_data: Dictionary = {}
+## LoD2 runs dropped per override building of the last `_build_lod2` ({index: runs}); each must be
+## exactly 1 (check_solids): 0 leaves the box standing next to the pavilion, 2 drops a neighbour.
+var small_runs_dropped := {}
 
 
 func _small_overrides() -> Array:
+	if _small_over_done and is_same(_small_over_data, data):
+		return _small_over_cache
+	_small_over_done = true
+	_small_over_data = data
 	var out: Array = []
 	var list: Array = data.get("buildings", [])
 	for i in list.size():
@@ -13242,6 +13256,7 @@ func _small_overrides() -> Array:
 			lo = lo.min(q)
 			hi = hi.max(q)
 		out.append([i, Rect2(lo, hi - lo)])
+	_small_over_cache = out
 	return out
 
 

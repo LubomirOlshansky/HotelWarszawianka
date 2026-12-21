@@ -333,6 +333,18 @@ func _initialize() -> void:
 	var name := "TOTAL_TYPED" if Solidity.barrier_look() != &"classic" else "TOTAL"
 	if total != want:
 		problems.append("S1 the sectors' faces: %d, recorded %d (a re-bake or a collider change: record it in %s)" % [total, want, name])
+	# S6 (PR 1799 audit): the small uses LoD2 covers that map_builder.gd draws from OSM instead
+	# (SMALL_OVER_USES, 8 to 60 m2): in the kiosk's sector each override drops exactly one LoD2 run
+	# (0 leaves the box beside the pavilion, 2 would drop a neighbour), and today there is 1.
+	var kiosk_sector := MapBuilder.sector_of(441.0, -729.0)
+	var kiosk_built: Node3D = runtime.build_sector(kiosk_sector)
+	kiosk_built.free()
+	var runs: Dictionary = runtime.small_runs_dropped
+	if runs.size() != 1:
+		problems.append("S6 %d small LoD2 overrides in sector %s, today 1 (the kiosk by Park Odkrywców, OSM 10290)" % [runs.size(), kiosk_sector])
+	for k in runs:
+		if int(runs[k]) != 1:
+			problems.append("S6 override %s drops %d LoD2 runs, must be exactly 1" % [k, int(runs[k])])
 	# S5: every metro well's open mouth keeps the car out (PT-78).
 	var mouths := _mouths(runtime)
 	# S3: the map's own bodies.
