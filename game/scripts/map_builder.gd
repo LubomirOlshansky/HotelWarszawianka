@@ -175,6 +175,9 @@ const BROADLEAF_RES := "res://map/shared/broadleaf.res"
 @export_storage var panel_material: ShaderMaterial
 ## Every material that opens a see-through hole around the car (trees, parked cars, panels).
 @export_storage var fade_materials: Array[ShaderMaterial] = []
+## The chain stores' fronts' material (chain_front.gdshader): main.gd _update_ghost gives it the
+## occlusion ghost's values with the building's (kept in the prebuilt index like fade_materials).
+@export_storage var chain_front_material: ShaderMaterial
 ## W9 of the walls look: the walls' slogans and banners (wall_mark.gdshader, `_build_marks`; null under
 ## classic). main.gd gives it the building material's see-through hole and ghost, so a word goes with
 ## the wall it is painted on.
@@ -13873,11 +13876,12 @@ func _make_shared() -> void:
 	panel_material.shader = load("res://shaders/panel.gdshader")
 	panel_material.set_shader_parameter("rows", PanelRule.rows_texture())
 	_shared["panel"] = panel_material
-	# The chain stores' fronts: the actors' shader (lit glass, glowing word and mark at night), its own
-	# material so the prebuilt sectors refer to shared/chain_front.res (front_walls.gd skips it).
-	var chain_front := ShaderMaterial.new()
-	chain_front.shader = load("res://shaders/actor.gdshader")
-	_shared["chain_front"] = chain_front
+	# The chain stores' fronts: chain_front.gdshader (lit glass, glowing word and mark at night, cut by
+	# the occlusion ghost with the wall they hang on, OP21-F1), its own material so the prebuilt
+	# sectors refer to shared/chain_front.res (front_walls.gd skips it); main.gd _update_ghost feeds it.
+	chain_front_material = ShaderMaterial.new()
+	chain_front_material.shader = load("res://shaders/chain_front.gdshader")
+	_shared["chain_front"] = chain_front_material
 	_shared["panel_box"] = panel_box()
 	fade_materials.append(panel_material)
 	# W9: the walls' slogans and banners: wall_mark.gdshader with the atlas WallMarks draws (only under
@@ -15936,7 +15940,7 @@ func _build_neon(keep: Array, marks) -> void:
 			if Neon.length_of(w) + 1.5 <= best:
 				word = w
 				break
-		if word == "":
+		if word == "" or _on_chain_front(best_mid, best_out, Neon.length_of(word) * 0.5):
 			continue
 		var row := Neon.WORDS.find(word)
 		var ground := terrain_height(best_mid.x, best_mid.y)
@@ -15960,6 +15964,18 @@ func _build_neon(keep: Array, marks) -> void:
 		holder.free()  # loop 3c: this sector's signs all stand in its neighbours
 	if not _in_sector:
 		print("neon signs: ", spots.size())
+
+
+## True when a neon word `half` m to each side of `mid` on a wall facing `out` would hang across a chain
+## store's front (chain_stores.json): the store's own sign has that wall (2026-12-21, seven stores).
+func _on_chain_front(mid: Vector2, out: Vector2, half: float) -> bool:
+	var along := Vector2(out.y, -out.x) * half
+	for r: Dictionary in _chain_stores:
+		var pts := Geometry2D.get_closest_points_between_segments(mid - along, mid + along,
+				Vector2(r["a"][0], r["a"][1]), Vector2(r["b"][0], r["b"][1]))
+		if pts[0].distance_to(pts[1]) < 1.0:
+			return true
+	return false
 
 
 ## True when a street's carriageway lies 3–16 m in front of a wall.
@@ -16786,3 +16802,12 @@ func _add_edge_walls(body: StaticBody3D) -> void:
 		wall.shape = box
 		wall.position = edge[0]
 		body.add_child(wall)
+
+
+## The materials of the city that the occlusion ghost cuts besides the building's, flat, post, neon and
+## wall marks (main.gd _update_ghost): the chain stores' fronts (OP21-F1). Empty on an old prebuilt index.
+func ghost_extras() -> Array[ShaderMaterial]:
+	var out: Array[ShaderMaterial] = []
+	if chain_front_material != null:
+		out.append(chain_front_material)
+	return out

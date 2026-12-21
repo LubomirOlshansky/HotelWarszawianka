@@ -23,6 +23,11 @@ const SAMPLE := 2
 var problems: Array[String] = []
 
 
+## How near a neon word may come to a store's front on the plan (m); the words hang 0.14 m off their wall.
+const NEON_CLEAR := 0.5
+var neon_seen := 0
+
+
 func _initialize() -> void:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
 	if not parsed is Dictionary:
@@ -62,6 +67,9 @@ func _initialize() -> void:
 			var tris := 0
 			for mi in fronts:
 				tris += _tris(mi.mesh)
+				# OP21-F1: the fronts are on the material main.gd's ghost feeds, a shader the ghost cuts
+				if mi.material_override != map.get("chain_front_material") or not _ghosted(mi.material_override):
+					problems.append("runtime %s: the chain fronts are not on map.chain_front_material with the occlusion ghost" % k)
 			if fronts.size() != 1:
 				problems.append("runtime %s: %d ChainFronts meshes, 1 wanted" % [k, fronts.size()])
 			if tris != int(prebuilt.get(k, -1)):
@@ -70,12 +78,14 @@ func _initialize() -> void:
 				print("check_chain_stores: %s runtime = prebuilt, %d triangles, %d stores" % [k, tris, (by_sector[k] as Array).size()])
 			sector.free()
 		map.free()
+	if neon_seen == 0:
+		problems.append("no neon word read from any prebuilt sector: the neon check sees nothing")
 	for p in problems:
 		print("  " + p)
 	var n := 0
 	for k: Vector2i in by_sector:
 		n += (by_sector[k] as Array).size()
-	print("check_chain_stores: %d stores in %d sectors" % [n, by_sector.size()])
+	print("check_chain_stores: %d stores in %d sectors, %d neon words clear of them or named above" % [n, by_sector.size(), neon_seen])
 	print("check_chain_stores: " + ("OK" if problems.is_empty() else "%d problems" % problems.size()))
 	quit(0 if problems.is_empty() else 1)
 
@@ -91,12 +101,15 @@ func _prebuilt_tris(k: Vector2i, rows: Array) -> int:
 	var tris := 0
 	if fronts.size() != 1:
 		problems.append("prebuilt %s: %d ChainFronts meshes, 1 wanted (stale city: re-run bake_city.gd)" % [k, fronts.size()])
+	_neon_clear(sector, rows, "prebuilt %s" % k)
 	for mi in fronts:
 		tris += _tris(mi.mesh)
 		if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			problems.append("prebuilt %s: the chain fronts cast a sun shadow" % k)
 		if mi.material_override == null or mi.material_override.resource_path.get_file() != "chain_front.res":
 			problems.append("prebuilt %s: the chain fronts are not on shared/chain_front.res" % k)
+		elif not _ghosted(mi.material_override):
+			problems.append("prebuilt %s: the chain fronts' shader has no occlusion ghost (OP21-F1)" % k)
 		var box := mi.global_transform * mi.mesh.get_aabb() if mi.is_inside_tree() else mi.transform * mi.mesh.get_aabb()
 		for r: Dictionary in rows:
 			var mid := (Vector2(r["a"][0], r["a"][1]) + Vector2(r["b"][0], r["b"][1])) * 0.5 \
@@ -126,3 +139,45 @@ func _tris(m: Mesh) -> int:
 		var idx: Variant = a[Mesh.ARRAY_INDEX]
 		t += (idx.size() if idx != null and idx.size() > 0 else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 	return t
+
+
+## OP21-F1: a front's material whose shader the occlusion ghost cuts (ghost.gdshaderinc's ghost_fade,
+## as the building's), so the front thins with the wall it hangs on when the car is behind it.
+func _ghosted(m: Material) -> bool:
+	var sm := m as ShaderMaterial
+	if sm == null or sm.shader == null:
+		return false
+	var code := sm.shader.code
+	return code.contains("ghost.gdshaderinc") and code.contains("ghost_fade(") and code.contains("discard")
+
+
+## No generic neon word (map_builder.gd _build_neon, a third of the city's street walls) hangs across a
+## store's front: at night it glowed over the MIDL hall's sign (found 2026-12-21).
+func _neon_clear(sector: Node, rows: Array, where: String) -> void:
+	var holder := sector.find_child("Neon", true, false)
+	if holder == null:
+		return
+	for c in holder.get_children():
+		var mmi := c as MultiMeshInstance3D
+		if mmi == null:
+			continue
+		# the saved buffer, not get_instance_transform(): without a renderer that one returns zeros and
+		# the check saw nothing. A row of 4 floats an axis: basis x, y, z and the origin.
+		var buf := mmi.multimesh.buffer
+		var n := mmi.multimesh.instance_count
+		var stride := buf.size() / maxi(1, n)
+		for i in n:
+			var o := i * stride
+			if stride < 12:
+				break
+			var t := mmi.transform * Transform3D(Vector3(buf[o], buf[o + 4], buf[o + 8]), Vector3(buf[o + 1], buf[o + 5], buf[o + 9]),
+					Vector3(buf[o + 2], buf[o + 6], buf[o + 10]), Vector3(buf[o + 3], buf[o + 7], buf[o + 11]))
+			if t.basis.x.length() > 0.5:
+				neon_seen += 1
+			var half := Vector2(t.basis.x.x, t.basis.x.z) * 0.5
+			var mid := Vector2(t.origin.x, t.origin.z)
+			for r: Dictionary in rows:
+				var pts := Geometry2D.get_closest_points_between_segments(mid - half, mid + half,
+						Vector2(r["a"][0], r["a"][1]), Vector2(r["b"][0], r["b"][1]))
+				if pts[0].distance_to(pts[1]) < NEON_CLEAR:
+					problems.append("%s: a generic neon word hangs across store %s's front" % [where, r["id"]])
