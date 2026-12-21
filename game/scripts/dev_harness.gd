@@ -1905,7 +1905,7 @@ func _place_start(city: Node3D, data: Dictionary) -> Vector3:
 
 ## Clock holds apply immediately after start_clock and weather seeding follows weather.setup.
 func _place_environment() -> void:
-	if _street == null or not _street.place_mode:
+	if m.flags.place_pass.is_empty() or _street == null or not _street.place_mode:
 		return
 	if m.flags.place_clock_hold:
 		if not m.tod.game_clock:
