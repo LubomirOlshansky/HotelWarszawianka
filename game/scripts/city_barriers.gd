@@ -169,6 +169,14 @@ static var _kit: Dictionary = _load_kit()
 ## before a build): every fence and hedge collides as it did before step 7 (the same faces, in the
 ## same order), and no soft list is made.
 static var soft_off := false
+
+
+## The fence flags main parsed (`--no-barrier-cull`): the camera cull is made unless switched
+## off, so main reads no fence flag (its flag ratchet).
+static func from_flags(f: RefCounted) -> RefCounted:
+	if bool(f.get(&"no_barrier_cull")):
+		return null
+	return BarrierCull.new()
 ## Step 7 and the low walls (2026-12-03): the barrier classes whose S lines break (`_is_soft`). Until
 ## then only fences and hedges, and a fence drawn as a tram railing or a balustrade (HARD_RAILS, the
 ## build plan's item 3) stayed hard whatever its class; since object_types v7 the bake's `sc` decides.
