@@ -10,6 +10,7 @@ extends SceneTree
 ## With --shots=DIR (and a window) it saves a picture of every stage instead of hurrying.
 
 const Match := preload("res://scripts/padel3d/match3d.gd")
+const Stroke := preload("res://scripts/padel3d/stroke.gd")
 const Lang := preload("res://scripts/lang.gd")
 
 var _m: Match
@@ -93,18 +94,22 @@ func _go() -> void:
 	await _wait(1.5)
 	await _tap(&"freeze")
 	var held := _m._take_t
+	_replay_walls(false, true)
 	await _shot("8-replay")
 	_want(held > 0.5 and _m._take_t == held, "the replay did not hold still")
 	await _tap(&"replay_cam")
 	await _wait(0.5)
+	_replay_walls(true, false)
 	await _shot("9-replay-2")
 	await _tap(&"replay_cam")
 	await _wait(0.5)
+	_replay_walls(false, false)
 	await _shot("10-replay-3")
 	await _tap(&"exit")
 	_is("after the replay", &"pause", &"pause")
 	_want(_m.sim.tick == tick and _m.sim.ball.position == ball, "the match moved while it was paused")
 	await _wait(0.3)
+	_replay_walls(false, false)
 	await _shot("11-back")
 	await _tap(&"resume")
 	_is("resumed", &"play", &"none")
@@ -149,14 +154,30 @@ func _go() -> void:
 	quit(0 if _bad == 0 else 1)
 
 
+func _replay_walls(hide_left: bool, hide_right: bool) -> void:
+	var frame := _m._court.get_node("SideFrame") as MeshInstance3D
+	var bounds := frame.mesh.get_aabb()
+	_want((bounds.position.x >= 0.0) == hide_left and (bounds.end.x <= 0.0) == hide_right,
+		"replay or pause has the wrong side-wall visibility")
+
+
 func _practice(kind: StringName, shot: String, balls: int) -> void:
 	await _tap(&"practice")
 	await _tap(kind)
 	await _tap(&"start")
 	_is("practice", &"play", &"none")
-	_want(not _m._athletes[1].visible and not _m._athletes[2].visible, "others stand on the practice court")
+	var parked: Array[PackedFloat32Array] = []
+	for i in range(1, 4):
+		_want(not _m._athletes[i].visible, "others stand on the practice court")
+		var pose := PackedFloat32Array()
+		_m._athletes[i].save_pose(pose)
+		parked.append(pose)
 	_want((_m._drill != null) == (kind == &"target") and _m._lesson == null, "%s runs the wrong drill" % kind)
 	await _until(func() -> bool: return _m.tally.fed >= 2, 30.0)
+	for i in range(1, 4):
+		var pose := PackedFloat32Array()
+		_m._athletes[i].save_pose(pose)
+		_want(pose == parked[i - 1], "practice moved an invisible athlete")
 	await _shot(shot)
 	await _until(func() -> bool: return _m.stage == &"result", 300.0)
 	_is("practice over", &"result", &"result")
@@ -301,6 +322,11 @@ func _score_feedback() -> void:
 	_m = Match.new()
 	root.add_child(_m)
 	_m.enter({"mode": &"full", "stay_on": true, "settings": {"intro": false}})
+	for sample: Array in [[-7, "late"], [-6, "perfect"], [8, "perfect"], [9, "perfect"], [10, "early"]]:
+		var timing := Stroke.timing_for(17 + sample[0], 1.0, true)
+		_m._show_shot({"velocity": Vector3.ONE, "stroke": &"drive", "timing": timing})
+		var caption := _m._menus.words("w_" + sample[1])
+		_want(_m._hud._shot.begins_with(caption + " · "), "wrong HUD timing feedback at offset %d" % sample[0])
 	_m.sim.resume(Vector2i(5, 0), Vector2i.ZERO, 5, -1)
 	_m.sim.score.points = Vector2i(3, 0)
 	_score_point(0)
