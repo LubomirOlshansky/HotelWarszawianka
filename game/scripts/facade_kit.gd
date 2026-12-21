@@ -90,6 +90,9 @@ var st  # the city's building surface (chunked_surface.gd)
 var _mode := M_STONE
 var _no_roof := false  # true: triangles go into the mesh but not the roof grid (glass the cassette must not pick)
 var _g := 0.0          # the landmark's ground height
+## World-space beacon centres for map_builder's halo and automatic placement pass.
+## Landmarks clears this with the other per-build state.
+var aviation := PackedVector3Array()
 var _flood := false    # the current site is floodlit at night (landmarks.gd FLOODLIT_SITES, `kit_flood`)
 var _flood_frac := 0.75  # its preset (FLOOD_*): the M_STONE fraction its stone walls take
 var _id := 0           # landmark id for the picking grid (0: none)
@@ -921,13 +924,24 @@ func kit_lobby(u0: float, u1: float, h: float, colour: Color, closes := false, b
 	_kquad(u0, u1, _g + 0.1, _g + h, _face + 0.12, colour, mode)
 
 
-## Steady red aviation lamps at `points` (world, Vector3): small cubes in red LED (M_LAMP + 0.75),
-## out of the roof grid. A tower's own; the city-wide tops get theirs from the lamp halos (C1).
+## Register a beacon once so the city puts its halo at the drawn centre and skips automatic lamps.
+func _register_aviation(at: Vector3) -> bool:
+	for p in aviation:
+		if p.distance_to(at) < 1.0:
+			return false
+	aviation.append(at)
+	return true
+
+
+## Steady red aviation lamps at `points` (world, Vector3), out of the roof grid. The shared
+## registry keeps these LEDs and their halos paired.
 func kit_aviation(points: Array, size := 0.5) -> void:
 	var keep := _no_roof
 	_no_roof = true
 	var h := size * 0.5
 	for q: Vector3 in points:
+		if not _register_aviation(q):
+			continue
 		var ring := PackedVector2Array([Vector2(q.x - h, q.z - h), Vector2(q.x + h, q.z - h), Vector2(q.x + h, q.z + h), Vector2(q.x - h, q.z + h)])
 		_prism(ring, q.y - h, q.y + h, Color("#b3202a"), Color("#b3202a"), M_LAMP + 0.75, M_LAMP + 0.75)
 	_no_roof = keep
@@ -1356,6 +1370,147 @@ func kit_pier_slots(axes: Array, y0: float, y1: float, width: float, depth: floa
 			_quad(Vector3(top[0].x, y1, top[0].y), Vector3(top[1].x, y1, top[1].y),
 					Vector3(top[2].x, y1, top[2].y), Vector3(top[3].x, y1, top[3].y), Vector3.UP, stone)
 	_mode = keep
+
+
+## Every flight `kit_stair_flight` built since the kit was made (its record, see there): the checks read
+## them (game/tools/check_mesh_quality.gd `_judge_flights`, check_site_ground.gd).
+var kit_flights: Array[Dictionary] = []
+
+## Sides of a `kit_stair_flight`: none (a wall of the building stands there), a closed stone side
+## down to the ground, or a solid parapet wall outside the treads.
+enum StairSide { NONE, CLOSED, PARAPET }
+
+
+## A straight stone flight (Kino Muranów, 2026-12-20: its boxes stacked 0.41 m risers from the
+## ground and its rails floated off the treads). In plan from `foot` (the middle of the first
+## riser's line) up to `top` (the middle of the flight's top end), `width` across, from y0 (the
+## ground at the foot) to y1 (the landing at the top) in `risers` equal risers: riser k stands at
+## k goings from the foot, tread k on it, the last tread is the top landing's first strip (so a
+## ground that ramps from foot to top under it stays under every tread). Each tread is one quad at
+## its level and each riser one quad (no boxes down to the ground). `left` and `right` (seen
+## going up) say what closes each side (StairSide): a PARAPET is a solid wall `cheek_w` thick
+## outside the treads, its top `parapet_h` over the nosing line and level along the landing
+## strip, its foot at `base` (the ground's lowest point beside it less 0.3, by default y0 - 0.3);
+## CLOSED a stone face from `base` up to each tread. `rails` (1 left, 2 right, 4 the middle)
+## adds steel tube rails `rail_h` over the nosing line on posts at most 1.5 m apart, each post
+## standing on a tread. `channel` > 0 lays a pram ramp's concrete channel that far left of the
+## middle (OSM `rp`). `land` is the height the landing beyond the top has (the checks compare).
+## Returns the flight's record (also kept in `kit_flights`): foot, top, dir, width, y0, y1, land,
+## rise, going, risers, treads [[d0, d1, y]], parapets [[d, top]] and rails [[d, y]] at every
+## nosing, posts [[d, foot_y]], and `plan` (its footprint with the parapets) for colliders.
+func kit_stair_flight(foot: Vector2, top: Vector2, y0: float, y1: float, width: float, risers: int,
+		stone: Color, left := StairSide.NONE, right := StairSide.NONE, parapet_h := 0.95,
+		parapet_col := Color(0, 0, 0, 0), base := NAN, rails := 0, rail_h := 0.9, cheek_w := 0.35,
+		channel := 0.0, land := NAN) -> Dictionary:
+	var length := foot.distance_to(top)
+	var n := maxi(1, risers)
+	var dir := (top - foot) / maxf(length, 0.001)
+	var lft := Vector2(-dir.y, dir.x)
+	var hw := width * 0.5
+	var rise := (y1 - y0) / float(n)
+	var going := length / float(n)
+	var low := y0 - 0.3 if is_nan(base) else base
+	var wall := parapet_col if parapet_col.a > 0.0 else stone.darkened(0.06)
+	var riser_col := stone.darkened(0.2)
+	var keep := _mode
+	_mode = M_STONE
+	var rec := {"foot": foot, "top": top, "dir": dir, "width": width, "y0": y0, "y1": y1,
+			"land": y1 if is_nan(land) else land, "rise": rise, "going": going, "risers": n,
+			"treads": [], "parapets": [], "rails": [], "posts": []}
+	var p3 := func(d: float, s: float, y: float) -> Vector3:
+		var q := foot + dir * d + lft * s
+		return Vector3(q.x, y, q.y)
+	var up3 := Vector3(dir.x, 0.0, dir.y)
+	var l3 := Vector3(lft.x, 0.0, lft.y)
+	for k in n:
+		var d0 := going * k
+		var d1 := going * (k + 1)
+		var y := y0 + rise * (k + 1)
+		var yb := y0 + rise * k
+		# The riser (facing down the flight) and the tread on it.
+		_quad(p3.call(d0, -hw, yb), p3.call(d0, hw, yb), p3.call(d0, hw, y), p3.call(d0, -hw, y), -up3, riser_col)
+		_quad(p3.call(d0, -hw, y), p3.call(d0, hw, y), p3.call(d1, hw, y), p3.call(d1, -hw, y), Vector3.UP,
+				stone if k % 2 == 0 else stone.darkened(0.03))
+		(rec["treads"] as Array).append([d0, d1, y])
+		# A closed side: the stone face from the ground up to this tread.
+		for sd: int in [0, 1]:
+			var side: int = left if sd == 0 else right
+			if side != StairSide.CLOSED:
+				continue
+			var s := hw if sd == 0 else -hw
+			_quad(p3.call(d0, s, low), p3.call(d1, s, low), p3.call(d1, s, y), p3.call(d0, s, y), l3 * (1.0 if sd == 0 else -1.0), wall)
+	# The nosing line: rise over going from the first nosing (d 0, y0 + rise) to the landing strip.
+	var d_land := going * (n - 1)
+	var nose := func(d: float) -> float:
+		return y1 if d >= d_land else y0 + rise + (y1 - y0 - rise) * d / maxf(d_land, 0.001)
+	for k in n:
+		(rec["parapets"] as Array).append([going * k, nose.call(going * k)])
+	# Solid parapets: outer and inner faces, the sloped and the level coping, both ends.
+	for sd: int in [0, 1]:
+		var side: int = left if sd == 0 else right
+		if side != StairSide.PARAPET:
+			continue
+		var sg := 1.0 if sd == 0 else -1.0
+		var si := hw * sg
+		var so := (hw + cheek_w) * sg
+		var t0: float = nose.call(0.0) + parapet_h
+		var t1 := y1 + parapet_h
+		for face: Array in [[so, l3 * sg], [si, -l3 * sg]]:
+			var fs: float = face[0]
+			var fn: Vector3 = face[1]
+			_tri(p3.call(0.0, fs, low), p3.call(length, fs, low), p3.call(d_land, fs, t1), fn, wall,
+					Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+			_tri(p3.call(0.0, fs, low), p3.call(d_land, fs, t1), p3.call(0.0, fs, t0), fn, wall,
+					Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+			_tri(p3.call(d_land, fs, t1), p3.call(length, fs, low), p3.call(length, fs, t1), fn, wall,
+					Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+		var cop := wall.lightened(0.08)
+		var slope_n := Vector3(-dir.x * (t1 - t0), maxf(d_land, 0.001), -dir.y * (t1 - t0)).normalized()
+		_quad(p3.call(0.0, si, t0), p3.call(0.0, so, t0), p3.call(d_land, so, t1), p3.call(d_land, si, t1), slope_n, cop)
+		_quad(p3.call(d_land, si, t1), p3.call(d_land, so, t1), p3.call(length, so, t1), p3.call(length, si, t1), Vector3.UP, cop)
+		_quad(p3.call(0.0, si, low), p3.call(0.0, so, low), p3.call(0.0, so, t0), p3.call(0.0, si, t0), -up3, wall)
+		_quad(p3.call(length, si, low), p3.call(length, so, low), p3.call(length, so, t1), p3.call(length, si, t1), up3, wall)
+		for k in n:
+			(rec["parapets"] as Array)[k] = [going * k, nose.call(going * k) + parapet_h]
+	if left != StairSide.PARAPET and right != StairSide.PARAPET:
+		rec["parapets"] = []
+	# Tube rails on posts that stand on the treads (at most 1.5 m apart along the pitch).
+	for bit: int in [1, 2, 4]:
+		if (rails & bit) == 0:
+			continue
+		var s := (hw - 0.15) if bit == 1 else (-(hw - 0.15) if bit == 2 else 0.0)
+		var posts := maxi(2, ceili(length / 1.5) + 1)
+		var prev := Vector3.ZERO
+		for i in posts:
+			var d := lerpf(going * 0.5, length - going * 0.5, float(i) / float(posts - 1))
+			var k := clampi(floori(d / going), 0, n - 1)
+			var ty := y0 + rise * (k + 1)
+			var ry: float = nose.call(d) + rail_h
+			_beam(p3.call(d, s, ty), p3.call(d, s, ry + 0.03), 0.05, PAL_IRON, false)
+			var at: Vector3 = p3.call(d, s, ry)
+			if i > 0:
+				_beam(prev, at, 0.05, PAL_IRON, false)
+			prev = at
+			(rec["posts"] as Array).append([d, ty])
+			(rec["rails"] as Array).append([d, ry])
+	# A pram ramp's channel: a concrete strip from the foot to the landing on the nosing line.
+	if channel > 0.0:
+		var c0 := channel - 0.12
+		var c1 := channel + 0.12
+		var cn := Vector3(-dir.x * (y1 - y0), length, -dir.y * (y1 - y0)).normalized()
+		_quad(p3.call(-0.05, c0, y0 + 0.02), p3.call(-0.05, c1, y0 + 0.02), p3.call(d_land, c1, y1 + 0.02),
+				p3.call(d_land, c0, y1 + 0.02), cn, stone.darkened(0.12))
+	_mode = keep
+	var plan := PackedVector2Array([foot - lft * hw, top - lft * hw, top + lft * hw, foot + lft * hw])
+	if right == StairSide.PARAPET:
+		plan[0] = foot - lft * (hw + cheek_w)
+		plan[1] = top - lft * (hw + cheek_w)
+	if left == StairSide.PARAPET:
+		plan[2] = top + lft * (hw + cheek_w)
+		plan[3] = foot + lft * (hw + cheek_w)
+	rec["plan"] = plan
+	kit_flights.append(rec)
+	return rec
 
 
 ## A ribbed glass rooflight over a straight or bent ridge in world plan. The eaves follow the

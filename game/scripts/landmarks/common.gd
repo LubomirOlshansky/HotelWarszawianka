@@ -25,9 +25,6 @@ var signs: Array = []
 ## buildings would (Jabłkowski's corner by the glass block on the Chmielna square, PT-7). Opt-in:
 ## a site appends its own ring; filled anew by each `build`.
 var pocket_rings: Array[PackedVector2Array] = []
-## Night plan C1: the middles of the sites' red aviation lamps (`_red_lamp`, world x, y, z), for
-## map_builder's `_aviation_lamps`; filled anew by each `build`.
-var aviation := PackedVector3Array()
 ## The city objects plan, step 4: the site being built, the hint its colliders hand map_builder's
 ## `_solid` (game/tools/check_colliders.gd names the site in a finding).
 var _r2 := {}
@@ -256,11 +253,8 @@ const DUSK_RED := Color(1.0, 0.12, 0.1)
 func _red_lamp(poly: PackedVector2Array, y0: float, y1: float) -> void:
 	var c := _centre(poly)
 	var at := Vector3(c.x, (y0 + y1) * 0.5, c.y)
-	for p in aviation:
-		if p.distance_to(at) < 1.0:
-			return
-	_prism(poly, y0, y1, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
-	aviation.append(at)
+	if _register_aviation(at):
+		_prism(poly, y0, y1, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
 
 
 # --- Centrum LIM's podium (F's night photos, 2026-11-06) ----------------------------------------

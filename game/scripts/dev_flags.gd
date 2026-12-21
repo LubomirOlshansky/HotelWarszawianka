@@ -34,9 +34,13 @@ const STREET_SAMPLE_FLAGS := ["--game-clock", "--date=20261211", "--barriers=202
 		"--elka=0.025", "--soft", "--collide=mid"]
 
 var street_report := false
+var traffic_census := false
 var street_report_file := ""
 var street_route := ""
 var street_seed := -1
+var place_pass := ""
+var place_clock_hold := false
+var place_seed := -1
 
 ## The game (main.gd), for the values and functions that stay its own.
 var m: Node
@@ -643,7 +647,7 @@ static func _is_wednesday(ymd: int) -> bool:
 ## as a release build always does (its list is empty, release.gd). `check_dev_flags` checks this
 ## list against every harness call's tests in main.gd.
 func wants_harness() -> bool:
-	return opening_drive or street_report or bench or probe or cam_log or lineup or teleport_test or quest_quit_flag >= 0.0 \
+	return opening_drive or street_report or place_pass != "" or traffic_census or bench or probe or cam_log or lineup or teleport_test or quest_quit_flag >= 0.0 \
 			or contacts_to != "" or tram_watch >= 0 or _water_test_at != Vector2.INF \
 			or not clicks.is_empty() or not drags.is_empty() or not stops.is_empty() or not _spots.is_empty() \
 			or _pass_kind != "" or m._soak_minutes > 0.0 or not m.shots.is_empty() or m.cam_test != "" \
@@ -660,7 +664,9 @@ func parse_with(args: PackedStringArray) -> void:
 		expanded.append("--street-report")
 	expanded.append_array(args)
 	for arg in expanded:
-		if arg == "--street-report" or arg.begins_with("--street-report="):
+		if arg == "--traffic-census":
+			traffic_census = true
+		elif arg == "--street-report" or arg.begins_with("--street-report="):
 			street_report = true
 			if arg.begins_with("--street-report="):
 				street_report_file = arg.trim_prefix("--street-report=")
@@ -671,6 +677,19 @@ func parse_with(args: PackedStringArray) -> void:
 			show_title = false
 		elif arg.begins_with("--street-seed="):
 			street_seed = maxi(0, int(arg.trim_prefix("--street-seed=")))
+		elif arg.begins_with("--place-pass="):
+			place_pass = arg.trim_prefix("--place-pass=")
+			if place_pass.is_empty():
+				place_pass = "invalid"
+			street_report = true
+			free_roam = true
+			show_title = false
+		elif arg == "--place-clock-hold":
+			place_clock_hold = true
+		elif arg.begins_with("--place-seed="):
+			var value := arg.trim_prefix("--place-seed=")
+			if value.is_valid_int() and int(value) <= 9223372036854775754:
+				place_seed = maxi(-1, int(value))
 		elif arg == "--demo":
 			demo = true
 		elif arg.begins_with("--lang="):
@@ -1537,7 +1556,7 @@ func parse_with(args: PackedStringArray) -> void:
 	elif life_soak and start_time == TimeOfDay.DAY:
 		start_time = TimeOfDay.DUSK
 	_egg_moment()
-	if force_title:
+	if force_title and place_pass.is_empty():
 		show_title = true
 	if opening_drive:
 		show_title = false
@@ -1558,7 +1577,7 @@ func parse_with(args: PackedStringArray) -> void:
 	cinematic_look = normal or _flag_cinematic in ["all", "look"]
 	# Loop G1: the governor runs in a normal launch; test runs hold it so they repeat.
 	var test_run: bool = DisplayServer.get_name() == "headless" or not m.shots.is_empty() or bench or probe or autopilot or opening_drive \
-			or street_route != "" or demo or m.cam_test != "" or _water_test_at != Vector2.INF or m.ram_test > 0 or tram_watch >= 0 or is_powisle_reel()
+			or street_route != "" or place_pass != "" or demo or m.cam_test != "" or _water_test_at != Vector2.INF or m.ram_test > 0 or tram_watch >= 0 or is_powisle_reel()
 	_governor_on = _flag_governor == 1 if _flag_governor >= 0 else not test_run
 	# The crash scenes' timer: a normal launch only (a test run with --crash=on or =now too).
 	_crash_auto = not test_run
@@ -1568,6 +1587,7 @@ func parse_with(args: PackedStringArray) -> void:
 	_ev_auto = not test_run
 	_crawl_auto = not test_run
 	showers_auto = not test_run
+
 
 
 ## Whether the Powiśle reel's actors and terrace are requested.

@@ -70,6 +70,8 @@ func _go() -> void:
 	var stays := (Performance.get_monitor(Performance.MEMORY_STATIC) - before) / 1048576.0
 	print("padel door: both courts left behind %.1f MB" % stays)
 	_ok(lessons >= 1, "no first visit opened the lesson")
+	_ok(not Door.settled(2, 99, 0.1) and not Door.settled(9, Door.SETTLE_FRAMES - 1, 1.0) and Door.settled(Door.SETTLE_MIN, Door.SETTLE_FRAMES, 0.2)
+			and Door.settled(0, 0, Door.SETTLE_MAX), "the court shows only once drawn and quiet, and never later than SETTLE_MAX")
 	# The 4.7.2 shader-lock deadlock (threaded_art.gd): the court and athletes come in on worker threads only.
 	var Art := load("res://scripts/threaded_art.gd")
 	_ok(Art.ready(Door.ART_3D), "the 3D court's art is held after the visits")
@@ -177,6 +179,17 @@ func _visit(d: Dictionary) -> void:
 		if door.court != null:
 			break
 		await process_frame
+	# F 2026-12-20: the court enters under the opening card, lifted over the court's own layer, and the
+	# card goes only once the court has drawn and settled (padel_door.gd `_reveal`), never the same frame.
+	if door.court != null and door.pick != null:
+		_ok(door.pick.layer > int(door.court.layer), "the opening card is under the court's layer while it settles")
+		for i in 60:
+			if door.pick == null:
+				break
+			await process_frame
+		_ok(door.pick == null, "the opening card never left the settled court")
+	elif door.court != null:
+		_ok(false, "the opening card was dropped the frame the court entered (black court under its HUD on the phone)")
 	# A first visit opens the lesson; Skip saves that it was seen and goes on to what was asked for.
 	if door.court != null and StringName(door.court.mode) == &"lesson":
 		lessons += 1
