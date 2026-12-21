@@ -1354,6 +1354,7 @@ func _check_swerve_braking(traffic: Traffic, car: Node3D) -> void:
 	var overlapped := false
 	var slow_steps := 0
 	var slow_side_speed := 0.0
+	var worst_turn := 0.0
 	for frame in 6 * 60:
 		var before_v := d.v
 		var before_off := d.off
@@ -1364,6 +1365,9 @@ func _check_swerve_braking(traffic: Traffic, car: Node3D) -> void:
 			slow_side_speed = maxf(slow_side_speed, absf(d.off - before_off) / DT)
 		var rel := obstacle.pos - d.pos
 		overlapped = overlapped or Traffic._boxes_overlap(d, obstacle, Vector2(rel.x, rel.z))
+		if not d.in_conn:
+			var way := traffic.graph.direction(d.edge, minf(d.s, traffic.graph.e_len[d.edge]))
+			worst_turn = maxf(worst_turn, absf(Vector2(-sin(d.yaw), -cos(d.yaw)).angle_to(way)))
 		if d.pos.x > obstacle.pos.x + d.length:
 			break
 		if frame == 45:
@@ -1376,7 +1380,20 @@ func _check_swerve_braking(traffic: Traffic, car: Node3D) -> void:
 		problems.append("swerve brake: lateral speed %.3f m/s over %d crawl steps" % [slow_side_speed, slow_steps])
 	if d.pos.x <= obstacle.pos.x + d.length:
 		problems.append("swerve brake: the racer did not get past the stopped car in 6 seconds")
+	# (Rondo Dmowskiego, night meet: a racer edging aside at a crawl turned to 45° and stood
+	# with its corner in the next lane, where the pack drove through it.)
+	if worst_turn > atan(Traffic.SIDE_SLOPE) + 0.05:
+		problems.append("swerve brake: the crawling racer turned %.0f° from its road" % rad_to_deg(worst_turn))
 	traffic.junction_cars.erase(obstacle)
+	# A standing racer moved aside (its line shifted beside a car) keeps its nose to the road.
+	d.v = 0.2
+	for step in 20:
+		d.off -= 0.05
+		traffic._place(d)
+	var way := traffic.graph.direction(d.edge, minf(d.s, traffic.graph.e_len[d.edge]))
+	var stood := absf(Vector2(-sin(d.yaw), -cos(d.yaw)).angle_to(way))
+	if stood > atan(Traffic.SIDE_SLOPE) + 0.05:
+		problems.append("swerve brake: a standing racer moved aside turned %.0f° from its road" % rad_to_deg(stood))
 	traffic.remove(d)
 
 

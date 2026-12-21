@@ -424,6 +424,9 @@ const RACE_GRIP_MOST := 19.0
 const SIDE_ACCEL := 5.0
 const SIDE_SPEED := 4.0
 const SIDE_SLOPE := 0.4
+## A racer slower than this (m/s) turns its nose no further from its road than SIDE_SLOPE allows
+## while it edges aside (`_place`).
+const CRAWL_TURN_V := 3.0
 const SIDE_CLEAR := 0.45
 const BESIDE_GAP := 0.2
 ## (A car alongside whose side is within SIDE_RUB m of its own is beside it, not in front: it
@@ -5646,7 +5649,15 @@ func _place(d: Driver) -> void:
 		moved = -moved  # backing up: the nose points against the motion
 	# (Round the player's car at a standstill it edges sideways: its nose stays where it points.)
 	if moved.length_squared() > 0.000001 and not (d.shoulder != 0.0 and d.v < 1.0):
-		d.yaw = lerp_angle(d.yaw, atan2(-moved.x, -moved.y), 0.35)
+		var heading := atan2(-moved.x, -moved.y)
+		if not d.in_conn and d.back_v <= 0.0 and d.v < CRAWL_TURN_V and racing_mode(d):
+			# (A racer edging aside at a crawl steers as a car does, SIDE_SLOPE m across a metre
+			# on: following its sideways step alone it stood across the lane beside it.)
+			var way := graph.direction(e, minf(d.s, graph.e_len[e]))
+			var road := atan2(-way.x, -way.y)
+			var most := atan(SIDE_SLOPE)
+			heading = road + clampf(angle_difference(road, heading), -most, most)
+		d.yaw = lerp_angle(d.yaw, heading, 0.35)
 	d.pos = Vector3(p.x, y, p.y)
 	if not d.ghost:
 		d.visible = on_screen(d.pos, d.size.y)
