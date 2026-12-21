@@ -2,6 +2,7 @@
 
 ## Backlog
 - fixed: Scheduled club loops rarely put runners or cyclists in view during a short drive.
+- found: On the Mac full-city census both club kinds show up in only 25 % of five-minute drives (target 40 %).
 
 ## Roadmap
 - added: "E1a roadside running club and cycling pack encounters"
@@ -16,6 +17,8 @@ The crossing extension waits for shared crossing protection in traffic. This cha
 The five-minute census is `tools/street_sample.sh --clubs --hours=12:55,13:15`. It uses the street exposure owner's safe-area and road-level checks, the pack owner's action identity, and the existing draw-call counter.
 
 A headless lane-graph replay found a readable club in 12 of 12 five-minute drives at those hours and both kinds in 8. At 11:15 the three routes added six preparation-window drives. Across all 18 drives, 18 found a club, 10 found both and no named club repeated within two minutes. The largest paired pack CPU increases were 0.0087 ms mean and 0.027 ms p95. Rendered prebuilt and phone measurements are pending.
+
+The Mac full-city census at 12:55 and 13:15 (12 drives, 507 s) found a club in 10 of 12 drives (83 %, above the 80 % bar), both kinds in only 3 of 12 (25 %, below the 40 % target) and no repeat within two minutes. The headless replay overstates how often both kinds meet a real route.
 
 The headless full-city Powiśle drive at 13:00, seed 43, credited one running club and one cycling pack in 300 moving seconds.
 

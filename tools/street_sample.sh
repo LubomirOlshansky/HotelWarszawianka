@@ -91,11 +91,11 @@ for hour in $hours; do
 				tail -30 "$stem.log" >&2
 				exit 1
 			fi
-			if [[ ! -s "$stem.json" ]] || rg -q '^SCRIPT ERROR:|^ERROR: (street report:|map:)' "$stem.log"; then
+			if [[ ! -s "$stem.json" ]] || grep -Eq '^SCRIPT ERROR:|^ERROR: (street report:|map:)' "$stem.log"; then
 				tail -30 "$stem.log" >&2
 				exit 1
 			fi
-			if (( ${#census_args} )) && ! rg -q '^traffic census: ' "$stem.log"; then
+			if (( ${#census_args} )) && ! grep -Eq '^traffic census: ' "$stem.log"; then
 				print -u2 -r -- "street sample: missing traffic census in $stem.log"
 				exit 1
 			fi
