@@ -2759,7 +2759,8 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 			fm._process(0.05)
 			t += 0.05
 	var cases := [["let go early", 0.3, "early"], ["dragged", 1.0, "drag"], ["two fingers", 1.0, "two"],
-			["refused", 1.0, "refused"], ["held", 1.0, "held"], ["C07 MY CAR held", 1.0, "car"]]
+			["refused", 1.0, "refused"], ["held", 1.0, "held"], ["C07 MY CAR held", 1.0, "car"],
+			["MAC-5 interrupted hold", 1.0, "focus"], ["MAC-5 interrupted pinch", 1.0, "pause"]]
 	for c: Array in cases:
 		hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
 		await process_frame
@@ -2782,6 +2783,13 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 			fm._input(d)
 		elif c[2] == "two":
 			touch.call(1, mid + Vector2(80.0 * pt, 0.0), true)
+		elif c[2] == "focus":
+			fm.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		elif c[2] == "pause":
+			touch.call(1, mid + Vector2(80.0 * pt, 0.0), true)
+			fm.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+			if not fm._touches.is_empty() or fm._pinch != 0.0 or fm._tap_at != Vector2.INF:
+				problems.append("%s MAC-5: map pinch survived interruption" % where)
 		hold.call(float(c[1]))
 		if c[2] == "refused":
 			var rs: Dictionary = fm.rects()
@@ -2864,6 +2872,18 @@ func _check_fotka(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 	f.close()
 	if f.layer.visible or not hud.visible:
 		problems.append("%s: closing left its layer up or the HUD hidden" % where)
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	var back := InputEventJoypadButton.new()
+	back.button_index = JOY_BUTTON_BACK
+	back.pressed = true
+	for event: InputEvent in [escape, back]:
+		f.open(Vector3.ZERO, 45.0, 40.0, 110.0)
+		vp.push_input(event, true)
+		if f.is_open() or f.layer.visible or not hud.visible:
+			problems.append("%s MAC-2: %s failed to close PHOTO and restore the HUD" % [where, event.as_text()])
+			f.close()
 	f.queue_free()
 	return 1
 

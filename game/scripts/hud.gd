@@ -970,6 +970,7 @@ func _ready() -> void:
 	settings_panel = SettingsPanel.new()
 	settings_panel.pt = pt
 	settings_panel.safe = _safe
+	settings_panel.keys_in_use = func() -> bool: return keys_mode
 	add_child(settings_panel)
 	get_viewport().size_changed.connect(_on_resize)
 	set_speed(0)
@@ -4130,6 +4131,29 @@ func _over_panel(p: Vector2) -> bool:
 	return false
 
 
+## Pointer presses reach _input before Godot routes them to GUI controls.
+func _driving_press(at: Vector2) -> bool:
+	if at.y < _row_bottom() or _over_panel(at):
+		return false
+	if _minimap != null and _minimap.is_visible_in_tree() and _minimap.get_global_rect().has_point(at):
+		return false
+	return not _gui_at(self, at)
+
+
+func _gui_at(parent: Node, at: Vector2) -> bool:
+	for child: Node in parent.get_children():
+		var control := child as Control
+		if control == null or not control.is_visible_in_tree():
+			continue
+		var local := control.get_global_transform_with_canvas().affine_inverse() * at
+		var inside := Rect2(Vector2.ZERO, control.size).has_point(local)
+		if inside and control.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			return true
+		if (inside or not control.clip_contents) and _gui_at(control, at):
+			return true
+	return false
+
+
 # --- the minimap -----------------------------------------------------------------------------
 
 ## `outline` and `outside`: the map's shape (map north; empty: the bounds' rectangle).
@@ -5624,6 +5648,7 @@ func release_all() -> void:
 	_climb_index = -1
 	climb = 0.0
 	_free_touches.clear()
+	_fingers.clear()
 	_pinch_wait = -1
 	_taps.clear()
 	_map_tap.clear()
@@ -5725,9 +5750,6 @@ func _input(event: InputEvent) -> void:
 		set_touch_off(keys_mode or _touch_base)
 		if _pill.visible:
 			_label_pill()
-	if keys_mode and MacMode.is_touch(event):
-		# Mac step 1: a finger or a click takes over from the keyboard, on this very press.
-		set_keys_mode(false, _touch_base)
 	if away:
 		return
 	if not visible:
@@ -5757,6 +5779,8 @@ func _input(event: InputEvent) -> void:
 	if _card_pad_input(event):
 		get_viewport().set_input_as_handled()
 		return
+	if keys_mode and MacMode.is_touch(event) and not modal_open() and _driving_press(event.position):
+		set_keys_mode(false, _touch_base)
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		# Three fingers down together toggle the performance overlay.
@@ -7131,6 +7155,10 @@ func _alone_restore() -> void:
 ## A screen stands alone over the HUD (pause, settings, the garage): `stand_alone`.
 func alone_now() -> bool:
 	return _alone != null and is_instance_valid(_alone) and _alone.visible
+
+
+func modal_open() -> bool:
+	return alone_now() or _history_panel != null
 
 
 func pause_open() -> bool:

@@ -2552,6 +2552,11 @@ func _mid() -> Vector2:
 
 
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		_cancel_hold()
+		_touches.clear()
+		_pinch = 0.0
+		_tap_at = Vector2.INF
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and visible:
 		# Astra bug hunt 2026-12-07 C21: match Escape and pad Back on the QUESTS screen.
 		if _screen.visible:
