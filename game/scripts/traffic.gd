@@ -696,6 +696,8 @@ class Driver:
 	## times its straight's speed, past the road's racing speed and the car's top (RACE_BOOST_TOP),
 	## pulling and braking this many times harder.
 	var race_boost := 1.0
+	## Seconds of following room used by the racer braking model.
+	var race_headway := RACE_HEADWAY
 	var pass_t := 0.0
 	var pass_off := 0.0
 	## Racer mode: the seconds it still holds the lane it has just moved to (RACE_LANE_HOLD).
@@ -1839,6 +1841,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false) ->
 	d.lane_hold = 0.0
 	d.away_debt = 0.0
 	d.away_pace = 1.0
+	d.race_headway = RACE_HEADWAY
 	if not d.persistent:
 		d.race_top = 0.0
 		d.race_accel = 0.0
@@ -2036,6 +2039,7 @@ func stop_racing(d: Driver) -> void:
 	d.finish = -1
 	d.finish_zone = Vector4.ZERO
 	d.away_debt = 0.0
+	d.race_headway = RACE_HEADWAY
 	d.squeeze = 0.0
 	_pass_end(d, 0.0)
 	d.cross_ignore = 0.0
@@ -3736,7 +3740,7 @@ func _drive(d: Driver, dt: float) -> void:
 		# car's top (a catch-up boost lifts that top too), not with this road's speed.
 		a = PullCurve.pull(amax, d.race_p, d.v, d.race_top * d.race_boost)
 	if gap < INF:
-		var head := RACE_HEADWAY if racer else HEADWAY * (1.0 + SNOW_HEADWAY * snow if town else 1.0)
+		var head := d.race_headway if racer else HEADWAY * (1.0 + SNOW_HEADWAY * snow if town else 1.0)
 		var comfy := sqrt(amax * RACE_DECEL) if racer else sqrt(ACCEL * DECEL)
 		# (Step 4b: a racer on a street stands RACE_GAP m short, room to steer out; steering out,
 		# it closes up.)
