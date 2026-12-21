@@ -1810,8 +1810,7 @@ func _emit_debris(at: Vector3, dir: Vector3, mat: String, amount: int) -> void:
 	if _debris == null:
 		_debris = _make_debris()
 		add_child(_debris)
-	if _debris.amount != amount:
-		_debris.amount = amount
+	_debris.amount_ratio = float(amount) / DEBRIS_AMOUNT  # `amount` itself would rebuild the emitter
 	var pm := _debris.process_material as ParticleProcessMaterial
 	pm.color = Solidity.debris_colour(mat)
 	pm.direction = (dir + Vector3(0, 0.9, 0)).normalized()

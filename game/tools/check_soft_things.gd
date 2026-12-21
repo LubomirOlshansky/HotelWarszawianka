@@ -337,15 +337,15 @@ func _t9_budget(low: int, light: int) -> void:
 	_expect(_impact_sfx.played.size() == 1 and _impacts == [["smash_hedge", 0.75, 25, 0.25]],
 			"T9 the strongest overlapping impact gets one sound and buzz")
 	var debris := _soft.get_node_or_null(^"SmashDebris") as GPUParticles3D
-	_expect(debris != null and debris.amount == 18, "T9 the strongest hit gets the LIGHT burst")
+	_expect(debris != null and roundi(debris.amount * debris.amount_ratio) == 18, "T9 the strongest hit gets the LIGHT burst")
 	_settle(7)
 	_expect(_soft.smash_near(Vector2(-2.0, 0), Vector2.UP, 1.0) == 1 and _impact_sfx.played.size() == 1,
 			"T9 debug smash breaks another panel inside the shared feedback window")
-	_expect(debris != null and debris.amount == 18, "T9 the suppressed debug hit also skips its burst")
+	_expect(debris != null and roundi(debris.amount * debris.amount_ratio) == 18, "T9 the suppressed debug hit also skips its burst")
 	_settle(1)
 	_expect(_soft.smash_near(Vector2(2.0, 0), Vector2.UP, 1.0) == 1 and _impact_sfx.played.size() == 2,
 			"T9 debug smash can give feedback again after 120 ms")
-	_expect(debris != null and debris.amount == 8, "T9 the LOW burst reuses the LIGHT emitter")
+	_expect(debris != null and debris.amount == 18 and roundi(debris.amount * debris.amount_ratio) == 8, "T9 the LOW burst reuses the LIGHT emitter")
 	var segs: PackedFloat64Array = data["segs"]
 	for o: int in [11, 22]:
 		segs[o + 2] = 0.6

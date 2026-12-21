@@ -640,14 +640,8 @@ var soft_things: SoftThings
 var panel_states := preload("res://scripts/panel_states.gd").new()
 const BarrierCull := preload("res://scripts/barrier_cull.gd")
 var barrier_cull: BarrierCull
-## Step 7's feedback: the last smash sound, buzz and bubble (game seconds), so a fence taken
-## lengthwise is one noise, not twenty.
-var _smash_sound_t := -10.0
-var _smash_said_t := -100.0
-const SMASH_SOUND_GAP := 0.12
-const SMASH_SAY_GAP := 25.0
-const SMASH_SAY_CHANCE := 0.3
-const SMASH_BUBBLE := Color("#9fd36a")
+## Step 7's feedback: the smash sound, buzz and bubble.
+var smash_feedback := preload("res://scripts/smash_feedback.gd").new()
 ## Step 8a: a pushed parked car's knock (a car's thump, pitched), at most this often (s); a bubble from
 ## its owner now and then (dialogue.json "parked_push", inside the chatter budget).
 var _push_sound_t := -10.0
@@ -1717,6 +1711,7 @@ func _build_world() -> void:
 	hud.add_speech(bubbles)  # above the target pointer, below the panels (PT-10)
 	bubbles.process_mode = Node.PROCESS_MODE_PAUSABLE
 	dialogue = Dialogue.new()
+	smash_feedback.dialogue = dialogue
 	dialogue.host_first = flags.host_in
 	dialogue.bubbles = bubbles
 	dialogue.city_clock = tod.local_clock; dialogue.radio = radio; dialogue.host_context = func() -> int: return Messages.CHASE if hud.messages.new_player_quiet() or hud.host_wait() else hud.context_now(); dialogue.story_heard = func() -> bool: return QuestBook.StoryArc.is_done("tajny", wallet.intro, wallet.jobs)  # KEBAB FM's MLASK lines
@@ -2158,6 +2153,7 @@ func _first_scene_trams(lead := 0.0) -> void:
 ## horns, the pigeons and the jars.
 func _build_sound(data: Dictionary, world: Node3D) -> void:
 	sfx = Sfx.new()
+	smash_feedback.sfx = sfx
 	sfx.car = car
 	sfx.heli = heli
 	sfx.tod = tod
@@ -5421,7 +5417,8 @@ func _build_soft_things(world: Node3D) -> void:
 	soft_things.no_soft = not _soft_on()
 	world.add_child(soft_things)
 	soft_things.broke.connect(_on_soft_broke)
-	soft_things.impact.connect(_on_soft_impact)
+	smash_feedback.clock = _clock_s
+	soft_things.impact.connect(smash_feedback.impact)
 	soft_things.pushed.connect(_on_car_pushed)
 	panel_states.attach(soft_things)
 	print("soft things: fences, hedges and parked cars %s (%s)" % ["breakable" if _soft_on() else "hard",
@@ -5504,37 +5501,14 @@ func _on_car_pushed(_id: String, at: Vector3, _dir: Vector3, speed: float) -> vo
 			_push_said_t = now
 
 
-## Every panel counts for the wallet and rides. Tiered feedback comes through _on_soft_impact.
+## Every panel counts for the wallet and rides. Tiered feedback comes through smash_feedback.gd.
 func _on_soft_broke(id: String, _panel: int, kind: StringName, at: Vector3, _dir: Vector3, speed: float) -> void:
 	if wallet != null:
 		wallet.count_smash(String(kind))
 	if rides != null:
 		rides.smashed(speed)  # the taxi passenger's quip (F 2026-11-20)
-	if soft_things.has_tier(id):
-		return
-	var now := _clock_s()
-	if now - _smash_sound_t < SMASH_SOUND_GAP:
-		return
-	_smash_sound_t = now
-	var mat := soft_things.material_of(id)  # W6: the looks row's debris (metal, wood, sheet, leaf)
-	var sound := "smash_hedge" if mat == "leaf" else ("smash_fence_wood" if mat == "wood" else "smash_fence_metal")
-	_on_soft_impact(sound, kind, at, clampf((speed - 12.0) * 0.25, -4.0, 2.0), 25, 0.25, now)
-
-
-## SoftThings releases this signal and the burst together on its 120 ms cooldown.
-func _on_soft_impact(sound: String, kind: StringName, at: Vector3, gain_db: float, buzz_ms: int, buzz_strength: float, now := -1.0) -> void:
-	if sfx != null:
-		sfx.play_at(sound, at, gain_db)
-	if buzz_ms <= 0:
-		return
-	Access.buzz(buzz_ms, buzz_strength)
-	if now < 0.0:
-		now = _clock_s()
-	if dialogue != null and now - _smash_said_t > SMASH_SAY_GAP and randf() < SMASH_SAY_CHANCE:
-		var said := dialogue.say_reaction(func() -> Vector3: return at, "", "smash", "hedge" if kind == &"hedge" else "fence",
-				3.5, SMASH_BUBBLE, 2.2, false, "smash")
-		if not said.is_empty():
-			_smash_said_t = now
+	if not soft_things.has_tier(id):
+		smash_feedback.broke(soft_things.material_of(id), kind, at, speed)
 
 
 ## The car onto the nearest lane facing its way (else just the nearest free spot), stopped.

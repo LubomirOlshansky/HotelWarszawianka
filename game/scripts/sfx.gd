@@ -1144,9 +1144,10 @@ func _play3(n: String, at: Vector3, gain_db: float) -> void:
 		for p in _pool3:
 			if p.playing and p.stream == stream:
 				playing += 1
-				if playing >= limit:
-					pick = p
-					break
+				if pick == null or p.get_playback_position() > pick.get_playback_position():
+					pick = p  # the oldest one
+		if playing < limit:
+			pick = null
 	var far := d
 	if pick == null:
 		for p in _pool3:
