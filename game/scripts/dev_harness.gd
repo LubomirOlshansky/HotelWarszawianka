@@ -1069,6 +1069,8 @@ func _contact_street(x: float, z: float) -> Array:
 ## Take the row's heading from the player's start heading. The flash car faces the other way
 ## so that both the brake and flash lenses can face the camera in one shot.
 func _build_traffic_lamps() -> void:
+	if m.flags.traffic_lamps == "":
+		return
 	if m.traffic == null:
 		push_error("--traffic-lamps needs a city with traffic pools")
 		return

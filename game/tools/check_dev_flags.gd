@@ -75,7 +75,8 @@ const HARNESS_LISTS := [
 ## `m.flags.NAME` in its body in dev_harness.gd).
 const TESTS_ITSELF := {"_inject_clicks": ["clicks", "drags"], "_stop_step": ["stops"], "_frame": ["street_report", "traffic_census"],
 		"seed_street_traffic": ["street_report"],
-		"_place_start_callback": ["place_pass"], "_place_start": ["place_pass"], "_place_environment": ["place_pass"], "_build_furniture_specimen": ["solo_site"]}
+		"_place_start_callback": ["place_pass"], "_place_start": ["place_pass"], "_place_environment": ["place_pass"], "_build_furniture_specimen": ["solo_site"],
+		"_build_traffic_lamps": ["traffic_lamps"]}
 ## main.gd's values that only the harness sets to what a call's test looks for (value -> those
 ## values): water_test is 1 or 2 only after `harness._start_water_test()`, which runs under
 ## `flags._water_test_at`.
