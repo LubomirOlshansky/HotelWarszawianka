@@ -106,7 +106,7 @@ func _build_course(id: String) -> Dictionary:
 			s = minf(s, spot)
 		if graph.e_lanes[e] == 1:
 			s = maxf(s - StreetMeet.GRID, graph.e_s0[e])
-		return {"legs": PackedInt32Array([pack["node"]]), "goal": pack["goal"], "finish": "Wybrzeże Szczecińskie",
+		return {"legs": PackedInt32Array([pack["gate"], pack["node"]] if pack.has("gate") else [pack["node"]]), "goal": pack["goal"], "finish": "Wybrzeże Szczecińskie",
 				"car": [e, 0, s], "pack": pack, "class": Ladder.club_class(1)}
 	var guided := id == "guided"
 	var rung := 0 if guided else SCENARIOS.find(id)
@@ -167,7 +167,7 @@ func run(spec: Dictionary, trace: bool) -> Dictionary:
 	session.setup(graph, traffic, _bench.planner, _bench.cuts, _bench._roads)
 	var legs: PackedInt32Array = course["legs"]
 	if session is StreetMeet.PackRace:
-		session.stadium_course(legs[0], goal)
+		session.stadium_course(legs[-1], goal, legs[0] if legs.size() > 1 else -1)
 	else:
 		session.course(legs, Vector2(goal.x, goal.z), RaceSession.FINISH_RADIUS)
 	session.home_circle = id != "final"
@@ -622,7 +622,9 @@ func _player_home(at: Vector3, goal: Vector3, final: TrzyMosty, via: Vector3, ch
 			return false
 		checkpoints.append(t)
 	if session is StreetMeet.PackRace:
-		return session.at_finish(at)
+		if not session.gate_passed and session.player_gate(at):
+			checkpoints.append(t)
+		return session.gate_passed and session.at_finish(at)
 	return RaceSession.home_at(_bench.graph, at, goal, session.ends)
 
 

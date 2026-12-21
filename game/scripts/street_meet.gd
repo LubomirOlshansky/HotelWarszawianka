@@ -832,17 +832,38 @@ class PackRace extends RaceSession:
 	## Seconds of simulated traffic delay a racer far behind can carry outside the active streets.
 	const AWAY_DEBT_LIMIT := 0.5
 
-	var goal: Vector3
-	var rank_dist := PackedFloat32Array()
+	## The gate every car drives through before the finish counts: this far from its junction.
+	const GATE_R := 18.0
 
-	func stadium_course(node: int, finish: Vector3) -> void:
+	var goal: Vector3
+	## The metres to the finish, and with a gate the metres to the gate and the course after it.
+	var rank_dist := PackedFloat32Array()
+	var gate_dist := PackedFloat32Array()
+	var gate_after := 0.0
+	## The gate's junction (-1: none) and whether the player is through it (`player_gate`).
+	var gate := -1
+	var gate_passed := true
+
+	## The race to `finish` at junction `node`, through junction `through` first when it is given.
+	func stadium_course(node: int, finish: Vector3, through := -1) -> void:
 		goal = finish
+		gate = through
+		gate_passed = gate < 0
 		round_robin = true
-		course(PackedInt32Array([node]), Vector2(goal.x, goal.z), FINISH_RADIUS)
+		course(PackedInt32Array([node] if gate < 0 else [gate, node]), Vector2(goal.x, goal.z), FINISH_RADIUS)
 
 	func prepare() -> void:
 		super.prepare()
-		rank_dist = distances(racers[0], 0)
+		rank_dist = distances(racers[0], legs.size() - 1)
+		if gate >= 0:
+			gate_dist = distances(racers[0], 0)
+			gate_after = rank_dist[gate]
+
+	## The player at `p`: true once through the gate (always without one).
+	func player_gate(p: Vector3) -> bool:
+		if not gate_passed and Vector2(p.x, p.z).distance_to(graph.node_pos[gate]) < GATE_R:
+			gate_passed = true
+		return gate_passed
 
 	## Both drivers use the same physical circle and its ground level.
 	func at_finish(p: Vector3) -> bool:
@@ -853,15 +874,15 @@ class PackRace extends RaceSession:
 		if hit.is_empty():
 			return false
 		var e: int = hit[0]
-		return graph.e_dk[e] < 0 and graph.e_shut[e] == INF and (e in ends or graph.e_a[e] == legs[0] or graph.e_b[e] == legs[0])
+		return graph.e_dk[e] < 0 and graph.e_shut[e] == INF and (e in ends or graph.e_a[e] == legs[-1] or graph.e_b[e] == legs[-1])
 
 	func arrived(r: RaceSession.Racer) -> bool:
-		return at_finish(r.d.pos)
+		return at_finish(r.d.pos) if r.leg == legs.size() - 1 else bool(r.d.arrived)
 
 	func advance(now: float) -> void:
 		super.advance(now)
 		for r in racers:
-			if not r.started or r.home or not r.d is RaceSession.Traffic.Driver:
+			if not r.started or r.home or r.leg < legs.size() - 1 or not r.d is RaceSession.Traffic.Driver:
 				continue
 			var d: RaceSession.Traffic.Driver = r.d
 			if d.arrived and d.edge in ends:
@@ -870,11 +891,20 @@ class PackRace extends RaceSession:
 				d.end_from = INF
 				d.arrived = false
 
+	## The player's metres of course left.
 	func left_at(p: Vector3) -> float:
-		return RaceSession.remaining_from(graph, rank_dist, Vector2(p.x, p.z), goal, ends)
+		return left_from(p, gate_passed)
 
 	func metres_left(r: RaceSession.Racer) -> float:
-		return left_at(r.d.pos)
+		return left_from(r.d.pos, r.leg == legs.size() - 1)
+
+	## The metres left from `p`, before the gate or `past` it. One field for all, so a gap compares.
+	func left_from(p: Vector3, past: bool) -> float:
+		var xz := Vector2(p.x, p.z)
+		if past:
+			return RaceSession.remaining_from(graph, rank_dist, xz, goal, ends)
+		var at_gate := graph.node_pos[gate]
+		return RaceSession.remaining_from(graph, gate_dist, xz, Vector3(at_gate.x, p.y, at_gate.y)) + gate_after
 
 	func pace_racer(r: RaceSession.Racer, player_left: float) -> void:
 		var d = r.d

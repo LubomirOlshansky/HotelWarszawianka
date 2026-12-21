@@ -1264,6 +1264,9 @@ func pack(spec: Dictionary) -> Array:
 
 ## The two sites and the scatter grid used by the street-meet pack bench.
 func pack_course() -> Dictionary:
+	var trial := OS.get_environment("MEET_ROUTE")
+	if trial != "":
+		return _trial_course(trial)
 	var meets := StreetMeet.find_meets(graph, null, _data["origin"])
 	if meets.size() < 2 or meets[1]["finish"].is_empty():
 		return {}
@@ -1275,6 +1278,28 @@ func pack_course() -> Dictionary:
 		froms.append(meets[0]["at"] if k == Ladder.CLUB.size() - 1 else slots[k])
 	return {"door": door, "goal": finish["at"], "node": finish["node"],
 			"froms": froms, "scatter": StreetMeet.scatter_plan(graph, door, froms)}
+
+
+## PROTOTYPE (not for main): the left-bank route, straight home or from the Miodowa side of the loop.
+func _trial_course(trial: String) -> Dictionary:
+	var e := 2957 if trial == "bankowy" else 2958
+	var node := 2287
+	var at := Vector2(-1024, -1080)
+	print("trial %s: door %s %s len %.0f s %.1f..%.1f lanes %d -> node %d %s, way %.0f m" % [trial, e, graph.e_name[e], graph.e_len[e],
+			graph.e_s0[e], graph.e_s1[e], graph.e_lanes[e], node, graph.node_pos[node], graph.distances_from(graph.e_b[e], false)[node]])
+	var slots: Array[Vector3] = []
+	for k in StreetMeet.RING_CARS + 2:
+		var p := at + Vector2.from_angle(TAU * (k + 1) / (StreetMeet.RING_CARS + 3)) * StreetMeet.RING_R
+		slots.append(Vector3(p.x, 0, p.y))
+	var froms: Array[Vector3] = []
+	for k in Ladder.CLUB.size():
+		froms.append(Vector3(at.x, 0, at.y) if k == Ladder.CLUB.size() - 1 else slots[k])
+	var door := {"e": e, "s": 19.1}
+	var g := graph.node_pos[node]
+	var out := {"door": door, "goal": Vector3(g.x, 0, g.y), "node": node, "froms": froms, "scatter": StreetMeet.scatter_plan(graph, door, froms)}
+	if trial != "direct":
+		out["gate"] = 336 if trial == "bankowy" else 856
+	return out
 
 
 func _pack_race(spec: Dictionary) -> Array:
