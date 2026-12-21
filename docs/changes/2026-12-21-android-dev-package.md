@@ -5,3 +5,7 @@
 
 ## Roadmap
 - ticked: "Android: Google Play build and updates"
+
+## Evidence
+- The DEV build (`com.olshanskysoft.nocnawarszawa.dev`, "Around Warsaw DEV") has its own data and saves, apart from the Play app.
+- Owed on the Mac: the first `--apk` build should confirm `adb install` lands beside the Play app.
