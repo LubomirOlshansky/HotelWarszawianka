@@ -138,6 +138,9 @@
 # lanes, no real brand, the lines and the font, the wall ray on a synthetic facade, the stamps,
 # the knock and the two Frogs/Leżak eggs once, the cost; centrum.json only (CI too).
 # `chainfronts` checks the chain fronts' data, names, and clearance from the city's existing sites.
+# `chainstores` (chain-shops PR 1) runs tools/chain_stores.py check on the store table; `chainbuild` runs
+# game/tools/check_chain_stores.gd: every placed store's front is in its prebuilt sector's one ChainFronts
+# mesh (no shadow, shared material, within the triangle cap), and the runtime path builds the same.
 # Loop jobs-2: `jobs2` runs game/tools/check_side_jobs.gd: the courier race (night, 1 in 4, the
 # 1.6 × detour rule, the rider's way and speed, a win's +30 zł +30 respect once), the Leżak round-up
 # (the pay, the boot of 5, the depots, ten Leżaks on the real map, late, ✕, back by morning), the
@@ -444,6 +447,7 @@
 # Re-bake guard (2026-11-14): `postpasses` runs tools/check_post_passes.py (road_fixes, lane_tapers, zamek_ramps,
 # object_fixes, road_profiles, lane_links and parked_thin each leave the committed map unchanged: a pass that is not
 # idempotent drifts it on every re-run).
+# Signal bindings (SF-01): `signalbindings` runs the synthetic reconciliation fixtures.
 # Walkers on the road (Widok, 2026-11-26): `footroad` runs tools/check_foot_on_road.py (the metres of
 # footway along a kerb whose walkers reach the carriageway, off any crossing, over the whole map: at
 # most the count recorded in the script).
@@ -1369,6 +1373,18 @@ for s in $want; do
 				0) row PASS "pois" $secs "check_pois: OK · $counts" ;;
 				*) row FAIL "pois" $secs "$(grep '^check_pois: ' $logs/pois.log | tail -1) · $counts ($logs/pois.log)" ;;
 			esac ;;
+		# Chain stores (chain-shops plan PR 1, 2026-12-20): tools/chain_stores.py check: every store of the
+		# chains built into the city has one row of game/data/chain_stores.json (placed or skipped with a
+		# reason), typed unique ids, fronts on their host's outline facing out, no two overlapping (~2 s).
+		chainstores)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/chain_stores.py check > $logs/chainstores.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "chainstores" $secs "$(grep '^chain_stores: ' $logs/chainstores.log | head -1)" ;;
+				*) row FAIL "chainstores" $secs "$(grep '^chain_stores: ' $logs/chainstores.log | tail -1) ($logs/chainstores.log)" ;;
+			esac ;;
 		streetdetails)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/check_street_details.py > $logs/streetdetails.log 2>&1
@@ -1641,6 +1657,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "postpasses" $secs "$(grep '^check_post_passes: ' $logs/postpasses.log | tail -1)" ;;
 				*) row FAIL "postpasses" $secs "$(grep -v '^ ' $logs/postpasses.log | tail -2 | tr '\n' ' ') ($logs/postpasses.log)" ;;
+			esac ;;
+		signalbindings)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/signal_bindings.py --selftest > $logs/signalbindings.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "signalbindings" $secs "$(tail -1 $logs/signalbindings.log)" ;;
+				*) row FAIL "signalbindings" $secs "$(tail -1 $logs/signalbindings.log) ($logs/signalbindings.log)" ;;
 			esac ;;
 		stairs)
 			t0=$EPOCHREALTIME
@@ -1921,6 +1946,7 @@ for s in $want; do
 				check walk '^check_walk:' --script res://tools/check_walk.gd
 			fi ;;
 		workerbuild) check workerbuild '^check_worker_build:' --script res://tools/check_worker_build.gd ;;
+		chainbuild) check chainbuild '^check_chain_stores:' --script res://tools/check_chain_stores.gd ;;
 		steering) check steering 'check_steering:' --fixed-fps 60 --script res://tools/check_steering.gd ;;
 		colliderules) check colliderules '^check_collide_rules:' --fixed-fps 60 --script res://tools/check_collide_rules.gd ;;
 		stats) check stats '^check_stats:' --script res://tools/check_stats.gd ;;

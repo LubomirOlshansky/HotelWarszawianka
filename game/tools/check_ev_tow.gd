@@ -541,6 +541,11 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_frames(2.0)
 	_ok(t.call_in == left, "and in a test run (no timers)")
 	t.auto = true
+	var closed_was: Callable = t.story_closed
+	t.story_closed = func(id: String) -> bool: return id == EvTow.STORY_ID
+	_frames(2.0)
+	_ok(t.call_in == left, "his own call stays quiet once his chapter is done (F's rule; phone review 2026-12-20 B06)")
+	t.story_closed = closed_was
 
 	# The call.
 	_director.wallet = _wallet

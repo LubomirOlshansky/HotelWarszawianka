@@ -304,6 +304,27 @@ func _season() -> void:
 		problems.append("Zima left the trees in leaf or without snow (%s)" % trees)
 	if streaks.call() > 0.0 or fall.call() < 0.99:
 		problems.append("a shower in Zima still shows rain streaks or thin snow (rain %.2f, snowfall %.2f)" % [streaks.call(), fall.call()])
+	# F 2026-12-20: snow is not rain. In Zima nothing liquid falls or lies: no umbrellas (raining()), no
+	# puddle/streak driver (wet, shader_wetness), no rain loop (rain_amount()), however hard it snows.
+	_no_liquid(w, "forced Rain in Zima")
+	w.set_mode(Weather.M_CLEAR)
+	for i in 100:
+		w._frame(DT)
+	w.set_mode(Weather.M_CHANGEABLE)
+	w.set_state(Weather.RAIN, true)
+	w.mode = Weather.M_RAIN
+	for i in 50:
+		w._frame(DT)
+		_no_liquid(w, "Zima snow step %d" % i)
+	w.set_season(Weather.SEASON_SUMMER)
+	if not w.raining() or w.rain_amount() <= 0.0:
+		problems.append("back in Lato the rain did not come back as rain")
+	for i in 100:
+		w._frame(DT)
+	if w.wet <= 0.0:
+		problems.append("Lato's rain left the streets dry")
+	w.set_season(Weather.SEASON_WINTER)
+	_no_liquid(w, "the switch to Zima after a wet Lato (puddles must go at once)")
 	# The visual cut must follow live changes in both directions without thinning the road.
 	var winter_cover := w.snow_cover
 	var writes := {}
@@ -393,3 +414,11 @@ func _snow_detail_probe() -> SubViewport:
 	vp.add_child(rect)
 	root.add_child(vp)
 	return vp
+
+
+## Zima's precipitation is snow: nothing that means liquid rain may be on (the umbrellas, the puddles,
+## the lamp streaks, the rain loop and the tyre hiss all read these).
+func _no_liquid(w: Variant, what: String) -> void:
+	if w.raining() or w.rain_amount() != 0.0 or w.wet != 0.0 or w.shader_wetness != 0.0:
+		problems.append("%s: liquid rain in snow (raining %s, rain %.2f, wet %.2f, shader %.2f)" % [
+				what, w.raining(), w.rain_amount(), w.wet, w.shader_wetness])

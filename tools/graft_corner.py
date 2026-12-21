@@ -30,6 +30,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import graft_proof  # noqa: E402
+import signal_bindings  # noqa: E402
 
 RASTER_REACH = 120.0   # metres: water's shore distance runs 64 m, AO and light pools less (plan: >= 120 m)
 INDEXED = {"graph", "decks", "tunnels", "trees3d", "trees3d_crown", "garages", "garage_doors"}
@@ -109,7 +110,7 @@ def main(argv):
             "raster_windows": grow(region + band_rects, RASTER_REACH), "raster_nudge": 8,
             # Per-index lists the bake recomputes over the whole graph (proved by check_map_data and the
             # drive checks), the edges' node numbers, and the deck group count the corner's decks raise.
-            "rewrite": ["graph.scc", "graph.poles", "graph.portals", "trees3d_crown"],
+            "rewrite": ["graph.scc", "graph.poles", "graph.portals", "signal_sources", "trees3d_crown"],
             "ignore_fields": {"graph.edges": ["a", "b", "lk", "tn", "st"], "decks.pieces": ["g"], "decks.piers": ["g"]},
             # Deck group numbers: one new deck in the corner renumbers the groups after it.
             "ignore_everywhere": ["dk"]}
@@ -148,7 +149,11 @@ def main(argv):
             print(f"graft_corner: --fallback={k} refused (an indexed structure or not a list)")
             return 2
         merged[k] = merge_fallback(old.get(k, []), new[k], k, p)
+        if k == "signals" and ("signal_sources" in old or "signal_sources" in new):
+            merged["signal_sources"] = merge_fallback(old.get("signal_sources", []),
+                                                      new.get("signal_sources", []), "signal_sources", p)
         print(f"graft_corner: {k}: main's elements away from the corner, the scratch bake's in it")
+    signal_bindings.apply(merged)
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "centrum.json"), "w", encoding="utf-8") as f:
         json.dump(merged, f, separators=(",", ":"), ensure_ascii=False)
