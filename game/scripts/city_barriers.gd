@@ -173,6 +173,15 @@ static var soft_off := false
 static var fence_v2 := false
 
 
+## The fence flags main parsed (`--fence-v2`, `--no-barrier-cull`): the test-mode switch is set
+## here and the camera cull is made unless switched off, so main reads neither (its flag ratchet).
+static func from_flags(f: RefCounted) -> RefCounted:
+	fence_v2 = bool(f.get(&"fence_v2"))
+	if bool(f.get(&"no_barrier_cull")):
+		return null
+	return BarrierCull.new()
+
+
 ## Older legacy bakes and exports can lack the stamp. Opt-in runs require a matching stamp.
 static func prebuilt_rules_issue() -> String:
 	var path := "res://map/sectors/city.stamp"
