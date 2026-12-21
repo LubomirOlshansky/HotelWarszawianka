@@ -12,6 +12,8 @@ signal map_pressed
 signal quests_pressed
 signal settings_pressed
 signal howto_pressed
+## F 21 Dec: the beta's "write to the author" button, found at once (opens the feedback card, feedback.gd).
+signal feedback_pressed
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Lang := preload("res://scripts/lang.gd")
@@ -249,6 +251,12 @@ func bind(host: Node, release: Callable) -> void:
 		if hud != null and hud.full_map_open():
 			hud.full_map.open_screen(QuestBook.first_tab(hud.full_map.tabs)))
 	settings_pressed.connect(func() -> void: leave.call(); host.call("_open_settings"))
+	feedback_pressed.connect(func() -> void:
+		leave.call()
+		var hud: Variant = host.get("hud")
+		host.call("_open_settings")
+		if hud != null and hud.settings_open():
+			hud.settings_panel.open_feedback())
 	howto_pressed.connect(func() -> void:
 		leave.call()
 		var hud: Variant = host.get("hud")
@@ -324,7 +332,7 @@ func _focus_pad() -> void:
 		first.grab_focus()
 
 
-## Position the title and chapter independently of the five-action stack.
+## Position the title and chapter independently of the six-action stack.
 func _build_left(m: Dictionary, at: Vector2, width: float, compact: bool) -> void:
 	_left = Control.new()
 	_left.name = "Menu"
@@ -334,13 +342,24 @@ func _build_left(m: Dictionary, at: Vector2, width: float, compact: bool) -> voi
 	var title_h := 30.0 if compact else 36.0
 	_label(_left, "title", _pick(QuestBook.words("pause_title")), Rect2(0, 0, width, title_h),
 			24.0 if compact else 30.0, UiKit.INK, 400, 1.0, 23.0 if compact else 28.0, UiKit.title_font())
-	_label(_left, "chapter", _pick(m.get("chapter", [])), Rect2(0, title_h, width, 20), 14.0, SUB, 500, 0.0, 15.0)
+	var chapter := _label(_left, "chapter", _pick(m.get("chapter", [])), Rect2(0, title_h, width, 20), 14.0, SUB, 500, 0.0, 15.0)
 	_rows = VBoxContainer.new()
 	_rows.name = "Rows"
 	_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rows.add_theme_constant_override("separation", UiKit.px(UiKit.GAP, pt))
+	# Six rows (the sixth is FEEDBACK, F 21 Dec) must fit the safe height at 44 pt each: when the
+	# regular layout does not, the chapter line gives its place and the gaps shrink.
+	var rows_y := 58.0 if compact else 72.0
+	var gap := UiKit.GAP
+	var top := 8.0 if compact else TOP
+	var avail := _layout_area.size.y / pt
+	if top + rows_y + 6.0 * (44.0 if compact else ROW_H) + 5.0 * gap > avail:
+		rows_y = title_h + 2.0
+		gap = 4.0
+		compact = true
+	_rows.add_theme_constant_override("separation", UiKit.px(gap, pt))
 	_left.add_child(_rows)
-	_rows.position.y = (58.0 if compact else 72.0) * pt
+	_rows.position.y = rows_y * pt
+	chapter.visible = rows_y > title_h + 2.0
 	var row_size := Vector2(width, 44.0 if compact else ROW_H)
 	var n := int(m.get("quests_new", 0))
 	var fresh := _pick(QuestBook.fmt("pause_new", [n])) if n > 0 else ""
@@ -349,6 +368,7 @@ func _build_left(m: Dictionary, at: Vector2, width: float, compact: bool) -> voi
 	_row("quests", row_size, fresh).pressed.connect(func() -> void: quests_pressed.emit())
 	_row("settings", row_size).pressed.connect(func() -> void: settings_pressed.emit())
 	_row("howto", row_size).pressed.connect(func() -> void: howto_pressed.emit())
+	_row("feedback", row_size).pressed.connect(func() -> void: feedback_pressed.emit())
 
 
 ## Each action has a full-width hit and passive, independently positioned art and text.

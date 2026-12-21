@@ -298,6 +298,8 @@ var _in_chase := false
 
 var _units: Array = []
 var _free: Array = []
+## The stadium car gets one unit of its own, even when the dispatch pool is full.
+var _scene_reserve: Unit
 var _unit_of := {}
 var _engaged: Array = []
 ## Racer AI step 6b part 2: the replan rule and the chase's race session (the chasers on the
@@ -318,6 +320,7 @@ var _raid_t := 0.0
 var raid_chase := false
 ## The raid started the chase and can call it off when the meet is given up.
 var _raid_owns_chase := false
+var _raid_pullover := true
 var _search_t := 0.0
 ## The search's length this frame (SEARCH, or SEARCH_HIDDEN in a hiding spot).
 var _search_need := SEARCH
@@ -439,14 +442,17 @@ func setup(nodes: Dictionary, data: Dictionary, world: Node3D) -> void:
 		var fk := t.split(":")
 		if fk.size() == 2:
 			_offences.append([int(fk[0]), fk[1]])
-	for i in POOL:
+	for i in POOL + 1:
 		var u := Unit.new(i + 1)
 		u.police = self
 		u.traffic = traffic
 		u.build()
 		add_child(u)
-		_units.append(u)
-		_free.append(u)
+		if i == POOL:
+			_scene_reserve = u
+		else:
+			_units.append(u)
+			_free.append(u)
 	traffic.police_spawned.connect(_on_spawned)
 	traffic.police_released.connect(_on_released)
 	traffic.bumped_police.connect(_on_bumped)
@@ -584,10 +590,17 @@ func _on_released(d) -> void:
 		_unbind(u)
 
 
-func _bind(d, role: String):
-	if _free.is_empty():
-		return null
-	var u = _free.pop_back()
+func _bind(d, role: String, reserved_scene := false):
+	var u: Unit
+	if reserved_scene:
+		if _scene_reserve == null or _scene_reserve.driver != null:
+			return null
+		u = _scene_reserve
+		_units.append(u)
+	else:
+		if _free.is_empty():
+			return null
+		u = _free.pop_back()
 	u.bind(d, role)
 	_unit_of[d] = u
 	return u
@@ -607,7 +620,10 @@ func _unbind(u) -> void:
 	if _talk_unit == u:
 		_talk_unit = null
 	u.unbind()
-	_free.append(u)
+	if u == _scene_reserve:
+		_units.erase(u)
+	else:
+		_free.append(u)
 
 
 ## A unit's car leaves the street (out of sight), or, on screen, rejoins the traffic.
@@ -1071,7 +1087,7 @@ func _chase_frame(dt: float) -> void:
 		var speed: float = car.vel.length()
 		var gap: float = near - (nearest.driver.length * 0.5 + 2.0 if nearest != null else 0.0)
 		# (--police-auto=still, for the probes: the car stands and the chase goes on.)
-		if not drag_active and nearest != null and speed < PULL_SPEED and gap < PULL_DIST and auto != "still":
+		if not drag_active and _raid_pullover and nearest != null and speed < PULL_SPEED and gap < PULL_DIST and auto != "still":
 			if _still <= 0.0:
 				_log("stopping by unit %d (%.1f m between the bumpers; pulled over after %.1f s still)" % [nearest.number, gap, PULL_HOLD])
 			_still += dt
@@ -1186,6 +1202,7 @@ func _end(how: String) -> void:
 	var t := chase_t
 	raid_chase = false
 	_raid_owns_chase = false
+	_raid_pullover = true
 	_raid_t = 0.0
 	var lost = _chaser()
 	match how:
@@ -1362,18 +1379,18 @@ func _clubs_tick() -> void:
 ## The crash scenes (crash_scenes.gd, 2026-11-01): a car of the police family parked at a scene
 ## at `at` heading `yaw`, standing in lane `lane` of edge e at s (the traffic stops behind it and
 ## goes round): shape 0 the patrol car, 2 the ambulance. A unit of role "crash" (lights on, sees
-## nothing, starts nothing, never a chaser). Null if the pool is out.
-func scene_car(e: int, lane: int, s: float, at: Vector3, yaw: float, shape: int):
-	if _free.is_empty():
+## nothing, starts nothing). The stadium's reserved car never joins a chase.
+func scene_car(e: int, lane: int, s: float, at: Vector3, yaw: float, shape: int, reserved_scene := false):
+	if not reserved_scene and _free.is_empty():
 		return null
-	var d = traffic.add_police(e, lane, s, shape)
+	var d = traffic.add_police(e, lane, s, shape, true) if reserved_scene else traffic.add_police(e, lane, s, shape)
 	if d == null:
 		return null
-	var u = _bind(d, "crash")
+	var u = _bind(d, "crash", reserved_scene)
 	if u == null:
 		traffic.remove(d)
 		return null
-	traffic.park(d, e, s, at, yaw, lane)
+	traffic.park(d, e, s, at, yaw, -1 if reserved_scene else lane)
 	traffic.set_lights(d, true)
 	return d
 
@@ -1401,7 +1418,7 @@ func ambulance_car(e: int, lane: int, s: float):
 ## "chaser" role. False when it is no scene car, there is no chase to join, or no lane is near.
 func scene_to_chaser(d) -> bool:
 	var u = _unit_of.get(d)
-	if u == null or u.role() != "crash" or phase != Phase.CHASE or graph == null:
+	if u == null or u == _scene_reserve or u.role() != "crash" or phase != Phase.CHASE or graph == null:
 		return false
 	var hit: Array = graph.snap(Vector2(d.pos.x, d.pos.z), 40.0, Vector2.ZERO, true, true)
 	if hit.is_empty():
@@ -1438,7 +1455,7 @@ const RAID_HOLD := 15.0
 const RAID_ESCAPE := 160.0
 
 
-func raid(at: Vector3, n: int, lvl := 2, hold := RAID_HOLD) -> int:
+func raid(at: Vector3, n: int, lvl := 2, hold := RAID_HOLD, allow_pullover := true) -> int:
 	if gentle or flying or graph == null or phase == Phase.PULLOVER:
 		return 0
 	var placed: Array = []
@@ -1498,6 +1515,8 @@ func raid(at: Vector3, n: int, lvl := 2, hold := RAID_HOLD) -> int:
 		return 0
 	for u in placed:
 		_engage(u, "chaser")
+	if _raid_owns_chase:
+		_raid_pullover = allow_pullover
 	raid_chase = true
 	_raid_t = hold
 	_log("raid at %.0f, %.0f: %d cars" % [at.x, at.z, placed.size()])
@@ -2342,7 +2361,7 @@ func _build_halos(world: Node3D) -> void:
 	_halo_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_halo_mm.use_colors = true
 	_halo_mm.mesh = MapBuilder.halo_quad(1.0)
-	_halo_mm.instance_count = POOL * 2 + 1
+	_halo_mm.instance_count = (POOL + 1) * 2 + 1
 	_halo_mm.visible_instance_count = 0
 	# The lane graph's extent (traffic.gd lanes_box); a stand-in traffic (the checks) has none.
 	var box: Variant = traffic.get("cars_box") if traffic != null else null

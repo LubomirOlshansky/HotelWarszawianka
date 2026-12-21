@@ -884,7 +884,7 @@ void fragment() {
 			// pool dims a little and the streak below brightens. Only where a streak can stand (road and
 			// paving out from under a deck, wet_streaks.gdshader's land mask) the full dimming; grass and the road
 			// under a viaduct got it with nothing to replace it (lighting review 2026-12-13), so less there.
-			bool streaked = all(bvec2(any(bvec4(id == 6, id == 2, id == 4, id == 7)), !under_deck));
+			bool streaked = all(bvec3(any(bvec4(id == 6, id == 2, id == 4, id == 7)), !under_deck, surf.a <= 0.0));
 			pool.a *= 1.0 - (streaked ? 0.45 : 0.25) * wetness;
 			// The lamp lights the wet surface's own colour half as dark as the wet base: a wet road
 			// catches a lamp's light brighter than its dark albedo says (it was lit like near-black).

@@ -36,6 +36,7 @@ func _initialize() -> void:
 	_check_hit_areas(hud)
 	_check_taps()
 	_check_swipes()
+	_check_swipe_fps()
 	_check_buttons()
 	_check_stick()
 	_check_cancel()
@@ -120,8 +121,13 @@ func _pad_axis(c: RefCounted, axis: JoyAxis, v: float) -> void:
 
 func _fresh() -> RefCounted:
 	var c: RefCounted = Controls.new()
+	c.pointer_clock = _frame_clock_usec.bind(weakref(c))
 	c.command(0.0)
 	return c
+
+
+func _frame_clock_usec(clock_owner: WeakRef) -> int:
+	return roundi(clock_owner.get_ref()._clock * 1000000.0)
 
 
 func _expect(tag: String, cmd: Dictionary, seq: int, shot: StringName, aim: float, depth: float, power: float) -> void:
@@ -143,6 +149,7 @@ func _check_taps() -> void:
 	var c: RefCounted = _fresh()
 	if c.charge() != 0.0 or int(c.command(0.0).seq) != -1:
 		_bad("idle controls must show charge 0 and seq -1")
+	c.command(3.0)
 	_key(c, KEY_SPACE, true)
 	_near("charge at press", c.charge(), 0.62, 0.001)
 	c.command(0.4)
@@ -179,6 +186,28 @@ func _swipe(c: RefCounted, from: Vector2, to: Vector2, secs: float, index: int =
 	_drag(c, index, to)
 	c.command(secs)
 	_touch(c, index, to, false)
+
+
+func _check_swipe_fps() -> void:
+	var start := Vector2(500.0, 120.0)
+	for ms: int in [40, 80, 120]:
+		var powers: Array[float] = []
+		for fps: int in [30, 60, 120]:
+			var c := Controls.new()
+			c.pointer_clock = func() -> int: return _event_usec
+			_event_usec = 1000000
+			_touch(c, 0, start, true)
+			for frame: int in range(int(ms * fps / 1000.0)):
+				c.command(1.0 / fps)
+			_event_usec += ms * 1000
+			_touch(c, 0, start + Vector2(60.0, 0.0), false)
+			powers.append(float(c.command(0.0).power))
+		_near("PA11: %d ms swipe across frame rates" % ms, powers.max(), powers.min(), 0.02)
+		for power: float in powers:
+			_near("PA11: %d ms swipe power" % ms, power, 0.604 + 0.124 * 60.0 / ms, 0.002)
+
+
+var _event_usec: int = 0
 
 
 func _check_swipes() -> void:

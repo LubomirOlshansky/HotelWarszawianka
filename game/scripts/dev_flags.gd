@@ -647,7 +647,7 @@ static func _is_wednesday(ymd: int) -> bool:
 ## The test flags whose runs call the test harness (TD-4 a2, dev_harness.gd), by the value each sets:
 ## --bench, --probe, --cam-log, --cam-test=, --lineup, --teleport-test, --quest-quit=, --contacts=,
 ## --tram-watch=, --drive-into-water=, --clicks=, --drag=, --stops=, --spots=, --stream-pass=,
-## --stream-soak=, --shots=, --ram-test, --egg=, --push-parked=, --smash-fence= and --opening-drive.
+## --stream-soak=, --shots=, --furniture=, --ram-test, --egg=, --push-parked=, --smash-fence= and --opening-drive.
 ## main.gd loads the harness once both parsers
 ## have run (`parse()`, then `parse_stream()`), only when one of them is on. --nosave, --notitle,
 ## --clock=, --autopilot and every other flag set none of them, so those runs play with no harness,
@@ -659,7 +659,7 @@ func wants_harness() -> bool:
 			or not clicks.is_empty() or not drags.is_empty() or not stops.is_empty() or not _spots.is_empty() \
 			or _pass_kind != "" or m._soak_minutes > 0.0 or not m.shots.is_empty() or m.cam_test != "" \
 			or m.ram_test != 0 or not m._egg.is_empty() or _flag_push_parked != Vector2.INF or _flag_smash_fence.size() > 0 \
-			or pin_flag != Vector2.INF
+			or pin_flag != Vector2.INF or solo_site.begins_with("furniture:")
 
 
 ## The flags of `args`, in their order.
@@ -758,9 +758,12 @@ func parse_with(args: PackedStringArray) -> void:
 			var year := arg.trim_prefix("--era=")
 			if OS.has_feature("editor") and not args.has("--prebuilt") and year in ["1930", "2026", "2030"]:
 				preload("res://scripts/landmarks.gd").era = int(year)
-		elif arg.begins_with("--solo="):
-			solo_site = arg.trim_prefix("--solo=")
+		elif arg.begins_with("--solo=") or arg.begins_with("--furniture="):
+			solo_site = ("furniture:" + arg.trim_prefix("--furniture=")
+					if arg.begins_with("--furniture=") else arg.trim_prefix("--solo="))
 			MapBuilder.solo_site = solo_site
+			if solo_site.begins_with("furniture:"):
+				monolithic = true  # The specimen has no streamed sectors or proxy meshes.
 			no_traffic = true
 			crowd_flag = 0  # nothing but the site in the picture (the turntable): no crowds, packs, fans, circles
 			life_flag = 0
@@ -1847,6 +1850,11 @@ func _has_arg(prefix: String) -> bool:
 		if a.begins_with(prefix):
 			return true
 	return false
+
+
+## A furniture shot can set its pitch through --pitch, --cams or --cam-move.
+func has_furniture_pitch() -> bool:
+	return solo_site.begins_with("furniture:") and (_flag_pitch or not cam_move.is_empty())
 
 
 ## --cam-move: glide main's free camera (size, pitch, yaw, focus) towards the target; returns the

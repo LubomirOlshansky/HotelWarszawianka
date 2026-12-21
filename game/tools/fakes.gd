@@ -474,6 +474,13 @@ class Hud extends CanvasLayer:
 	func call_ok() -> bool:
 		return calls_ok
 
+	## What `ring_ok` answers (hud.gd: a ringing card may come up now, the owed chapter call's and the
+	## re-rings' gate); a check sets it to false.
+	var rings_ok := true
+
+	func ring_ok() -> bool:
+		return rings_ok
+
 	## hud.gd `press_card`: a key's press of the showing card's button `i` (false with no card up).
 	func press_card(i: int) -> bool:
 		if card == "":

@@ -10,6 +10,9 @@ signal camera_pressed
 ## The lesson card's Skip was tapped.
 signal lesson_skip
 
+const READING_SIZE := 14.0
+const LESSON_SIZE := 15.0
+const LESSON_LEADING := 18.0
 const UiKit := preload("res://scripts/ui_kit.gd")
 ## The game's own kit (docs/design/ui-kit.md): gold is what you press and your own side, green a
 ## good shot or a won point, red the other side and a lost one. The places and sizes are Costa's.
@@ -94,6 +97,7 @@ var _tool_down: StringName = &""
 var _tool_index: int = -2
 ## The lesson card: its words, step (from 1) of total, the finger's gesture (lesson.gd), the Skip word.
 var _lesson_text: String = ""
+var _lesson_lines := PackedStringArray()
 var _lesson_step: int = 0
 var _lesson_total: int = 0
 var _lesson_skip: String = ""
@@ -401,8 +405,18 @@ func relayout() -> void:
 	_rects.hint_bottom = _view.y - 0.06 * _view.y
 	_rects.call_top = maxf(s.position.y + 66.3, timing.end.y + 13.3)
 	# The lesson card sits low between the stick and the shot buttons, clear of the timing bar.
-	var lw: float = minf(430.0, _rects.special.position.x - _rects.stick.end.x - 24.0)
-	_rects.lesson = Rect2(s.get_center().x - lw * 0.5, s.end.y - my - 70.0, lw, 70.0)
+	var left: float = _rects.stick.end.x + 12.0
+	var right: float = _rects.special.position.x - 12.0
+	var bottom: float = s.end.y - my
+	if right - left < 220.0:
+		left = s.position.x + 16.0
+		right = s.end.x - 16.0
+		bottom = minf(_rects.lob.position.y, _rects.stick.position.y) - 8.0
+	var lw := minf(430.0, right - left)
+	var lx := clampf(s.get_center().x - lw * 0.5, left, right - lw)
+	_lesson_lines = _wrap(_lesson_text, LESSON_SIZE, 600, lw - 32.0)
+	var height := maxf(70.0, 54.0 + LESSON_LEADING * (_lesson_lines.size() - 1))
+	_rects.lesson = Rect2(lx, bottom - height, lw, height)
 	_rects.lesson_skip = Rect2(_rects.lesson.end.x - 68.0, _rects.lesson.position.y, 68.0, 44.0)
 	_rects.centre_x = s.get_center().x
 	_layout.scale = _scale
@@ -426,19 +440,23 @@ func _font(weight: int) -> Font:
 	return _fonts[weight]
 
 
-## Centred text with its capitals centred on `centre.y`; shrinks to fit `max_w` (1.4x Polish).
-func _text(text: String, centre: Vector2, size_px: float, weight: int, col: Color, max_w: float, left: bool = false) -> float:
+## Fit at the final integer size and keep reading copy at least 14 logical units.
+func _fit_text_size(text: String, size_px: float, weight: int, max_w: float, minimum: int) -> int:
+	var fs := maxi(minimum, roundi(size_px))
+	if max_w > 0.0:
+		while fs > minimum and _text_w(text, fs, weight) > max_w:
+			fs -= 1
+	return fs
+
+
+## Centred text with its capitals centred on centre.y; short uppercase metadata may use 11.
+func _text(text: String, centre: Vector2, size_px: float, weight: int, col: Color, max_w: float,
+		left: bool = false, metadata: bool = false) -> float:
 	if text.is_empty():
 		return 0.0
-	var f: Font = _font(weight)
-	var fs: int = maxi(1, roundi(size_px))
-	var w: float = _text_w(text, fs, weight)
-	if max_w > 0.0 and w > max_w:
-		fs = maxi(1, floori(fs * max_w / w))
-		w = _text_w(text, fs, weight)
-		while fs > 1 and w > max_w:
-			fs -= 1
-			w = _text_w(text, fs, weight)
+	var f := _font(weight)
+	var fs := _fit_text_size(text, size_px, weight, max_w, 11 if metadata else int(READING_SIZE))
+	var w := _text_w(text, fs, weight)
 	var x: float = centre.x if left else centre.x - w * 0.5
 	draw_string(f, Vector2(x, centre.y + 0.3635 * fs), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col,
 		TextServer.JUSTIFICATION_KASHIDA | TextServer.JUSTIFICATION_WORD_BOUND,
@@ -515,9 +533,9 @@ func _draw_score() -> void:
 		for i: int in 2:
 			var row: Array = _counts[i]
 			var y: float = y1 if i == 0 else y2
-			_text(str(row[0]), Vector2(r.position.x + 12.0, y), 12.5, 700, WHITE, 88.0, true)
+			_text(str(row[0]), Vector2(r.position.x + 12.0, y), READING_SIZE, 700, WHITE, 88.0, true)
 			_text(str(row[1]), Vector2(r.position.x + 109.0, y), 14.5, 600, Color("ecf0ea"), 28.0)
-			_text(str(row[2]), Vector2(r.position.x + 144.0, y), 13.0, 800, INK if i == 0 else WHITE, 30.0)
+			_text(str(row[2]), Vector2(r.position.x + 144.0, y), READING_SIZE, 800, INK if i == 0 else WHITE, 30.0)
 		return
 	_text(_score_name(_name_us), Vector2(r.position.x + 12.0, y1), SCORE_NAME_SIZE, 600, WHITE, SCORE_NAME_WIDTH, true)
 	_text(_score_name(_name_them), Vector2(r.position.x + 12.0, y2), SCORE_NAME_SIZE, 600, WHITE, SCORE_NAME_WIDTH, true)
@@ -526,7 +544,7 @@ func _draw_score() -> void:
 	var games_x: float = points_x - 16.0
 	if show_sets:
 		var sets_x: float = games_x - SCORE_SET_WIDTH
-		_text(str(words.get("score_sets", "Sets")), Vector2(sets_x, r.position.y + 10.0), 11.0, 600, MUTED, SCORE_SET_WIDTH)
+		_text(str(words.get("score_sets", "Sets")).to_upper(), Vector2(sets_x, r.position.y + 10.0), 11.0, 600, MUTED, SCORE_SET_WIDTH, false, true)
 		_text(str(_sets.x), Vector2(sets_x, y1), 14.0, 600, WHITE, SCORE_SET_WIDTH)
 		_text(str(_sets.y), Vector2(sets_x, y2), 14.0, 600, WHITE, SCORE_SET_WIDTH)
 	_text(str(_games_us), Vector2(games_x, y1), 14.0, 600, WHITE, 20.0)
@@ -538,16 +556,21 @@ func _draw_score() -> void:
 func _draw_timing() -> void:
 	if not _timing_on:
 		if _shot_left > 0.0:
-			var tw: float = _text_w(_shot, 13.0, 700)
+			var tw: float = _text_w(_shot, READING_SIZE, 700)
 			var pill := Rect2(_rects.centre_x - tw * 0.5 - 14.0, _rects.timing.position.y, tw + 28.0, 29.0)
 			_rr(pill, Color(PANEL_DARK, 0.78), 8.0)
-			_text(_shot, pill.get_center(), 13.0, 700, _shot_colour, tw)
+			_text(_shot, pill.get_center(), READING_SIZE, 700, _shot_colour, tw)
 		return
 	var r: Rect2 = _rects.timing
+	var wide := _text_w(_timing_title, READING_SIZE, 700) + 20.0
+	if wide > r.size.x:
+		r.position.x -= (wide - r.size.x) * 0.5
+		r.size.x = wide
 	_rr(r, Color(PANEL_DARK, 0.78), 8.0)
-	_text(_timing_title, Vector2(r.get_center().x, r.position.y + 15.5), 13.0, 700, WHITE, r.size.x - 20.0)
-	var x0: float = r.position.x + 18.0
-	var w: float = r.size.x - 36.0
+	_text(_timing_title, Vector2(r.get_center().x, r.position.y + 15.5), READING_SIZE, 700, WHITE, r.size.x - 20.0)
+	var bar: Rect2 = _rects.timing
+	var x0 := bar.position.x + 18.0
+	var w := bar.size.x - 36.0
 	var by: float = r.position.y + 29.0
 	_rr(Rect2(x0, by, w, 4.0), Color(1, 1, 1, 0.28), 2.0)
 	var za: float = x0 + w * clampf(_zone_from, 0.0, 1.0)
@@ -622,7 +645,7 @@ func _small_button(r: Rect2, name: StringName, label: String, icon: int) -> void
 		_lob_icon(c)
 	else:
 		_spin_icon(c + Vector2(0.0, -8.8))
-	_text(label, c + Vector2(0.0, 12.0), 12.0, 700, WHITE, r.size.x + 4.0)
+	_text(label, c + Vector2(0.0, 12.0), READING_SIZE, 700, WHITE, r.size.x + 4.0)
 
 
 func _draw_shot_buttons() -> void:
@@ -655,12 +678,17 @@ func _draw_shot_buttons() -> void:
 func _draw_hint() -> void:
 	if _hint.is_empty():
 		return
-	var tw: float = minf(_text_w(_hint, 12.0, 700), _view.x * 0.6)
-	var w: float = tw + 26.0
-	var r := Rect2(_rects.centre_x - w * 0.5, _rects.hint_bottom - 29.0, w, 29.0)
+	var lines := _wrap(_hint, READING_SIZE, 700, _view.x * 0.6)
+	var tw := 0.0
+	for line in lines:
+		tw = maxf(tw, _text_w(line, READING_SIZE, 700))
+	var w := tw + 26.0
+	var height := 29.0 + (lines.size() - 1) * 17.0
+	var r := Rect2(_rects.centre_x - w * 0.5, _rects.hint_bottom - height, w, height)
 	_rr(r, Color(PANEL_DARK, 0.9), 8.0)
 	_outline(r, Color(1, 1, 1, 0.1), 8.0, 1.0)
-	_text(_hint, r.get_center(), 12.0, 700, WHITE, tw)
+	for i in lines.size():
+		_text(lines[i], Vector2(r.get_center().x, r.position.y + 14.5 + i * 17.0), READING_SIZE, 700, WHITE, tw)
 
 
 func _fade(left: float) -> float:
@@ -671,29 +699,30 @@ func _draw_call() -> void:
 	if _call_left <= 0.0 or _call.is_empty():
 		return
 	var a: float = _fade(_call_left)
-	var tw: float = minf(_text_w(_call, 13.0, 750), _view.x * 0.5)
+	var tw: float = minf(_text_w(_call, READING_SIZE, 750), _view.x * 0.5)
 	var w: float = tw + 28.0
 	var r := Rect2(_rects.centre_x - w * 0.5, _rects.call_top, w, 27.0)
 	_rr(r, Color(PANEL_DARK, 0.9 * a), 13.5)
-	_text(_call, r.get_center(), 13.0, 750, Color(_call_colour.r, _call_colour.g, _call_colour.b, a), tw)
+	_text(_call, r.get_center(), READING_SIZE, 750, Color(_call_colour.r, _call_colour.g, _call_colour.b, a), tw)
 
 
 func _draw_card() -> void:
 	if _card_left <= 0.0:
 		return
 	var a: float = _fade(_card_left)
-	var tw: float = minf(maxf(_text_w(_card_title, 22.0, 750), _text_w(_card_detail, 13.0, 650)), _view.x * 0.6)
+	var tw: float = minf(maxf(_text_w(_card_title, 22.0, 750), _text_w(_card_detail, READING_SIZE, 650)), _view.x * 0.6)
 	if not _card_tip.is_empty():
-		tw = minf(maxf(tw, _text_w(_card_tip, 12.0, 600)), _view.x * 0.6)
+		tw = minf(maxf(tw, _text_w(_card_tip, READING_SIZE, 600)), _view.x * 0.6)
 	var w: float = maxf(tw + 44.0, 150.0)
-	var r := Rect2(_rects.centre_x - w * 0.5, _rects.call_top + 16.0, w, 58.0 if _card_tip.is_empty() else 77.0)
+	var tips := _wrap(_card_tip, READING_SIZE, 600, w - 20.0)
+	var r := Rect2(_rects.centre_x - w * 0.5, _rects.call_top + 16.0, w, 58.0 + tips.size() * 19.0)
 	# The pair's colour shows as a lip on the left, the same colours as on the scoreboard.
 	_rr(Rect2(r.position - Vector2(3.0, 0.0), r.size + Vector2(3.0, 0.0)), Color(GOOD if _card_ours else CORAL, a), 12.0)
 	_rr(r, Color(PANEL_DARK, a), 11.0)
-	if not _card_tip.is_empty():
-		_text(_card_tip, r.position + Vector2(w * 0.5, 62.0), 12.0, 600, Color(WHITE, 0.9 * a), w - 20.0)
+	for i in tips.size():
+		_text(tips[i], r.position + Vector2(w * 0.5, 62.0 + i * 19.0), READING_SIZE, 600, Color(WHITE, 0.9 * a), w - 20.0)
 	_text(_card_title, r.position + Vector2(w * 0.5, 29.0 if _card_detail.is_empty() else 22.0), 22.0, 750, Color(GOOD if _card_ours else WHITE, a), w - 24.0)
-	_text(_card_detail, r.position + Vector2(w * 0.5, 44.0), 13.0, 650, Color(MUTED.r, MUTED.g, MUTED.b, a), w - 24.0)
+	_text(_card_detail, r.position + Vector2(w * 0.5, 44.0), READING_SIZE, 650, Color(MUTED.r, MUTED.g, MUTED.b, a), w - 24.0)
 
 
 ## The lesson card: the step's words, a dot for each step, Skip; and on a touch screen a finger
@@ -708,26 +737,27 @@ func _draw_lesson() -> void:
 	for i in _lesson_total:
 		var c: Color = GOOD if i < _lesson_step - 1 else (LIME if i == _lesson_step - 1 else Color(1, 1, 1, 0.25))
 		draw_circle(dots + Vector2(12.0 * i, 0.0), 3.5 if i == _lesson_step - 1 else 3.0, c, true, -1.0, true)
-	_text(_lesson_skip.to_upper(), (_rects.lesson_skip as Rect2).get_center() - Vector2(0.0, 1.0), 12.0, 700, MUTED, 60.0)
-	var lines := _wrap(_lesson_text, 15.0, 600, r.size.x - 32.0 - 52.0)
-	for i in lines.size():
-		_text(lines[i], Vector2(r.position.x + 16.0, r.position.y + 36.0 + 19.0 * i - 9.5 * (lines.size() - 1) + 4.0), 15.0, 600, WHITE, r.size.x - 32.0 - 52.0, true)
+	_text(_lesson_skip.to_upper(), (_rects.lesson_skip as Rect2).get_center() - Vector2(0.0, 1.0), READING_SIZE, 700, MUTED, 60.0)
+	for i in _lesson_lines.size():
+		_text(_lesson_lines[i], r.position + Vector2(16.0, 40.0 + LESSON_LEADING * i),
+			LESSON_SIZE, 600, WHITE, r.size.x - 32.0, true)
 	if touch_ui:
 		_draw_ghost()
 
 
-## Words broken into lines no wider than `width` (at most two; the second shrinks to fit).
+## Greedy word wrap at the size used to draw the lines.
 func _wrap(text: String, size_px: float, weight: int, width: float) -> PackedStringArray:
 	var out := PackedStringArray()
 	var line := ""
-	for word in text.split(" "):
+	for word in text.split(" ", false):
 		var next := word if line.is_empty() else line + " " + word
-		if out.size() == 0 and not line.is_empty() and _text_w(next, size_px, weight) > width:
+		if not line.is_empty() and _text_w(next, size_px, weight) > width:
 			out.append(line)
 			line = word
 		else:
 			line = next
-	out.append(line)
+	if not line.is_empty():
+		out.append(line)
 	return out
 
 

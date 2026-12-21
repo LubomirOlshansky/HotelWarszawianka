@@ -34,6 +34,8 @@ class OccupiedCells:
 
 ## Static node -> world-space center/half-extent pairs, parent first. Prepared on arrival.
 var _batches: Dictionary[GeometryInstance3D, PackedVector3Array] = {}
+## The batches this test hid. A batch something else hid (--exp=noprops) is never shown from here.
+var _culled: Dictionary[GeometryInstance3D, bool] = {}
 var _dirty := false
 var _view_valid := false
 var _camera: Camera3D
@@ -66,7 +68,16 @@ func add_sector(sector: Node3D) -> void:
 
 func _remove(batch: GeometryInstance3D) -> void:
 	_batches.erase(batch)
-	batch.show()
+	_set_seen(batch, true)
+
+
+func _set_seen(batch: GeometryInstance3D, seen: bool) -> void:
+	if seen:
+		if _culled.erase(batch):
+			batch.show()
+	elif batch.visible:
+		_culled[batch] = true
+		batch.hide()
 
 
 func update(camera: Camera3D) -> void:
@@ -103,7 +114,7 @@ func update(camera: Camera3D) -> void:
 	for plane: Plane in planes:
 		abs_normals.append(plane.normal.abs())
 	for batch: GeometryInstance3D in _batches:
-		batch.visible = _intersects(_batches[batch], planes, abs_normals)
+		_set_seen(batch, _intersects(_batches[batch], planes, abs_normals))
 	if spent_usec.size() >= 600:
 		spent_usec.remove_at(0)
 	spent_usec.append(float(Time.get_ticks_usec() - t0))
@@ -114,7 +125,7 @@ func show_all() -> void:
 	if not _view_valid:
 		return
 	for batch: GeometryInstance3D in _batches:
-		batch.show()
+		_set_seen(batch, true)
 	_view_valid = false
 	_camera = null
 
