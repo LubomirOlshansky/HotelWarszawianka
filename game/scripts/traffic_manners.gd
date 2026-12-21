@@ -47,9 +47,9 @@ const HARD_BRAKE := -7.5
 const SKID_SPEED := 9.0
 const SKID_COOLDOWN := 8.0
 const BUMP_HAZARDS := 2.5
-const OVT_ADVANTAGE := [3.2, 2.2, 1.5, 3.8]
-const OVT_OBSERVE := [2.4, 1.5, 0.9, 3.0]
-const OVT_INCENTIVE := [0.65, 0.40, 0.25, 0.90]
+const OVT_ADVANTAGE := [3.2, 2.2, 1.25, 3.8]
+const OVT_OBSERVE := [2.4, 1.5, 0.65, 3.0]
+const OVT_INCENTIVE := [0.65, 0.40, 0.18, 0.90]
 const OVT_BRAKING := [-2.0, -2.5, -3.0, -1.8]
 const OVT_REAR_TIME := [1.25, 1.05, 0.95, 1.45]
 const OVT_FRONT_TIME := [1.30, 1.05, 0.90, 1.50]
@@ -145,6 +145,7 @@ static func reset(d: Traffic.Driver, keep_profile: bool) -> void:
 	d.nervous_stop_until = 0.0
 	d.slow_leader_generation = -1
 	d.ovt_check_at = 0.0
+	d.balance_check_at = 0.0
 	LaneMoves.clear_overtake(d)
 
 
@@ -617,7 +618,7 @@ static func bump(traffic: Traffic, d: Traffic.Driver, speed: float) -> void:
 ## and its swept body, and a recovery keeps the body visible until it is back in lane.
 enum Move { FOLLOW, PREPARE, SIGNAL_AND_CHECK, COMMIT, CROSS, SETTLE, RECOVER, DISPLACED }
 ## Higher values win. A committed owner is checked before any of these intentions.
-enum MoveReason { OVERTAKE, RETURN, BLOCKED, OBSTACLE, MERGE, BUS_STOP, SIREN }
+enum MoveReason { OVERTAKE, RETURN, BALANCE, BLOCKED, OBSTACLE, MERGE, BUS_STOP, SIREN }
 enum OvertakeEvent { OPPORTUNITY, ACCEPTED, PASSED, RETURN_OPPORTUNITY, RETURNED }
 enum OvertakeStage {
 	ELIGIBLE, MOVING_SLOWER_LEADER, OBSERVED, SPEED_ADVANTAGE, PERMITTED_LANE,
@@ -854,6 +855,71 @@ class LaneMoves:
 	static func _stopped_bus(lead: Traffic.Driver) -> bool:
 		return lead.kind == Traffic.Kind.BUS and lead.shape != Models.BUS_FIRE and lead.halting and lead.halt_e == lead.edge
 
+	## Prepare for the exit or distribute a rolling queue. An active pass
+	## owns its return, and a pace advantage belongs to the pass policy.
+	func consider_balance(traffic: Traffic, d: Traffic.Driver, lead: Traffic.Driver, gap: float, pace: float) -> void:
+		var g := traffic.graph
+		var e := d.edge
+		if g.clock < d.balance_check_at or g.clock < d.move_retry or d.move_state != Move.FOLLOW \
+				or d.ovt_leader_id != 0 or d.in_conn or g.e_lanes[e] < 2 or d.next_edge < 0 \
+				or d.v < 4.0 or d.yield_t > 0.0 or d.squeeze > 0.0 or (lead != null and _stationary(lead)):
+			return
+		if not overtake_driver(traffic, d) or not _eligible(traffic, d):
+			return
+		d.balance_check_at = g.clock + lerpf(0.9, 1.6, d.decision_phase)
+		if not g.lane_allows(e, d.lane, d.next_edge):
+			request(traffic, d, MoveReason.BALANCE, -1, 0.0)
+			return
+		var turn := g.direction(e, g.e_s1[e]).angle_to(g.direction(d.next_edge, g.e_s0[d.next_edge]))
+		if absf(turn) >= 2.5:
+			return
+		var preparing := absf(turn) >= 0.38 and g.e_s1[e] - d.s <= 95.0
+		if not preparing and lead != null and pace - lead.v >= OVT_ADVANTAGE[d.temperament]:
+			return
+		if not preparing and lead != null and gap <= d.v * 1.6 + Traffic.MIN_GAP:
+			# Require materially more room before leaving a rolling queue.
+			request(traffic, d, MoveReason.BALANCE, -1, gap + 8.0)
+			return
+		var lane := d.lane + (-1 if preparing and turn < 0.0 else 1)
+		if lane < 0 or lane >= g.e_lanes[e] or not g.lane_allows(e, lane, d.next_edge) \
+				or not g.lane_available_for(e, lane, LaneGraph.VehicleClass.ORDINARY):
+			return
+		request(traffic, d, MoveReason.BALANCE, lane, 0.0)
+
+	## The destination must support cruising after the crossing. Give a target
+	## follower both its own comfort gap and the mover's braking limit.
+	func _balance_room(traffic: Traffic, d: Traffic.Driver, lane: int, horizon: float, forward: float,
+			before: Vector3i, after: Vector3i) -> bool:
+		var g := traffic.graph
+		return _balance_slice(traffic, d, g.e_lane0[d.edge] + lane, d.s, horizon, forward) \
+				and (before.x < 0 or _balance_slice(traffic, d, g.e_lane0[before.x] + before.z,
+					d.s + g.e_len[before.x], horizon, forward)) \
+				and (after.x < 0 or _balance_slice(traffic, d, g.e_lane0[after.x] + after.z,
+					d.s - g.e_len[d.edge], horizon, forward))
+
+	func _balance_slice(traffic: Traffic, d: Traffic.Driver, rail: int, station: float,
+			horizon: float, forward: float) -> bool:
+		var profile := d.temperament
+		var pace := _pace(traffic, d)
+		for o: Traffic.Driver in traffic._lane_cars[rail]:
+			var delta := o.ls - station
+			var half := (d.length + o.length) * 0.5
+			if delta >= 0.0:
+				var front_speed := 0.0 if _stationary(o) else o.v
+				var gap := Traffic.MIN_GAP + d.v * float(OVT_FRONT_TIME[profile])
+				gap += maxf(0.0, forward - front_speed * horizon) + maxf(0.0, pace - front_speed) * 1.25
+				if delta - half < gap:
+					return false
+			elif not o.parked:
+				var rear_speed := o.v
+				var gap := -delta - half - maxf(0.0, rear_speed - d.v) * horizon
+				var comfortable := maxf(Traffic.MIN_GAP + rear_speed * float(OVT_REAR_TIME[profile]),
+						_comfortable_gap(rear_speed, d.v, _headway(traffic, o)))
+				if gap < comfortable or _following_acceleration(traffic, o, rear_speed, _pace(traffic, o),
+						gap, d.v) < OVT_BRAKING[profile]:
+					return false
+		return true
+
 	static func _stationary(o: Traffic.Driver) -> bool:
 		return o.v < STOPPED_V or o.parked or o.held or o.halting
 
@@ -1011,6 +1077,11 @@ class LaneMoves:
 			return OvertakeStage.SERVES_EXIT
 		var forward := span.y - d.s - _nose(d)
 		var useful := OVT_FREE_SECONDS * pace
+		if not returning and not d.ovt_service:
+			# After a capped outward crossing, free-road pull brings the car up
+			# to pace. Use that travel for the three-second look.
+			var crossing_speed := minf(pace, maxf(d.v, source.v) + OVT_CROSS_SPEED_MARGIN)
+			useful = _bounded_travel(d, crossing_speed, pace, OVT_FREE_SECONDS)
 		if not _runway_clear(traffic, d, lane, forward + useful):
 			return OvertakeStage.SERVES_EXIT
 		if not returning and not d.ovt_service:
@@ -1059,8 +1130,9 @@ class LaneMoves:
 			# still has its measured speed for the incentive and comfort look.
 			front_speed = 0.0 if _stationary(front) else front.v
 			var comfortable := Traffic.MIN_GAP + d.v * float(OVT_FRONT_TIME[profile])
-			var closing := maxf(0.0, forward - front_speed * horizon)
-			if front_gap < comfortable + closing + maxf(0.0, pace - front_speed) * OVT_FREE_SECONDS \
+			var closing := forward - front_speed * horizon
+			var post_cross_closing := maxf(0.0, useful - front_speed * OVT_FREE_SECONDS)
+			if front_gap < comfortable + maxf(0.0, closing + post_cross_closing) \
 					or (returning and front_gap < OVT_NEXT_SLOW and pace - front_speed >= OVT_ADVANTAGE[profile]):
 				return OvertakeStage.FREE_TRAVEL
 		var cost := 0.0
@@ -1183,13 +1255,15 @@ class LaneMoves:
 		if d.move_reservation >= 0 and d.move_reason == MoveReason.OVERTAKE:
 			clear_overtake(d)
 		_drop(d)
-		var retry := traffic.graph.clock + lerpf(1.0, 2.2, d.decision_phase)
 		# A failed discretionary gap must leave the approach to a wreck, stop
 		# or lane ending free to request its own move immediately.
 		if d.move_reason <= MoveReason.RETURN:
-			d.ovt_check_at = retry
-		else:
-			d.move_retry = retry
+			var retry := lerpf(1.0, 2.2, d.decision_phase)
+			if d.temperament == Temperament.NORMAL or d.temperament == Temperament.IMPATIENT:
+				retry = lerpf(0.65, 1.1, d.decision_phase)
+			d.ovt_check_at = traffic.graph.clock + retry
+		elif d.move_reason != MoveReason.BALANCE:
+			d.move_retry = traffic.graph.clock + lerpf(1.0, 2.2, d.decision_phase)
 
 	## Call before the drive loop. Resolve a common snapshot in priority, waiting
 	## time and generation order, independent of driver array order.
@@ -1258,7 +1332,8 @@ class LaneMoves:
 		var e := d.edge
 		var passing := d.move_reason == MoveReason.OVERTAKE
 		var returning := d.move_reason == MoveReason.RETURN
-		var audit := passing and not d.ovt_service and traffic.census_overtake_sweep.is_valid()
+		var balancing := d.move_reason == MoveReason.BALANCE
+		var audit := (passing and not d.ovt_service or balancing) and traffic.census_overtake_sweep.is_valid()
 		var source := _tracked_leader(d) if passing else null
 		if passing and source == null:
 			return
@@ -1276,8 +1351,11 @@ class LaneMoves:
 		var distance := lerpf(8.0, 12.0, d.decision_phase) if _is_bypass(d) else 0.0
 		# Hold a moving pass to traffic pace until its tail clears the source lane.
 		# The reservation can therefore use that enforced bound instead of free pull.
-		var speed_limit := maxf(BYPASS_SPEED, maxf(d.v, source.v) + OVT_CROSS_SPEED_MARGIN) \
-				if passing and not d.ovt_service else INF
+		var speed_limit := INF
+		if passing and not d.ovt_service:
+			speed_limit = maxf(BYPASS_SPEED, maxf(d.v, source.v) + OVT_CROSS_SPEED_MARGIN)
+		elif balancing:
+			speed_limit = d.v + OVT_CROSS_SPEED_MARGIN
 		var stage := OvertakeStage.SPEED_ADVANTAGE
 		# An already stopped driver needs enough road to steer forward and clear
 		# the blocker. Leave a close, infeasible start for reverse recovery in S5d.
@@ -1299,20 +1377,25 @@ class LaneMoves:
 			var span := _span(graph, d, lead, forecast, distance, speed_limit)
 			var before := NO_SEAM
 			var after := NO_SEAM
-			if (passing and not d.ovt_service) or returning:
+			if (passing and not d.ovt_service) or returning or balancing:
 				if span.x <= graph.e_s0[e] + JUNCTION_BUFFER:
 					before = _preceding_seam(graph, d, lane)
 				if span.y >= graph.e_s1[e] - JUNCTION_BUFFER:
 					after = graph.lateral_seam(e, d.lane, lane, d.next_edge)
 			if not _corridor_legal(graph, d, d.lane, lane, span, before, after):
-				if audit and traffic.census_overtake_road.is_valid():
+				if passing and audit and traffic.census_overtake_road.is_valid():
 					traffic.census_overtake_road.call(_road_rejections(graph, d, lane, span))
+				if audit:
+					_audit_protection(traffic, d, lane, span, before, after)
 				continue
 			stage = maxi(stage, OvertakeStage.PERMITTED_LANE) as OvertakeStage
 			if d.next_edge >= 0 and not graph.lane_allows(e, lane, d.next_edge):
 				continue
 			stage = maxi(stage, OvertakeStage.SERVES_EXIT) as OvertakeStage
-			if traffic._red_gap(d) + d.length * 0.5 <= span.y - d.s:
+			var red_margin := span.y - d.s - (traffic._red_gap(d) + d.length * 0.5)
+			if red_margin >= 0.0:
+				if audit:
+					traffic.census_overtake_sweep.call(d, null, "red_signal", lane, {"margin_missed_m": red_margin})
 				continue
 			can_steer = true
 			if passing or returning:
@@ -1320,15 +1403,18 @@ class LaneMoves:
 				stage = maxi(stage, room_stage) as OvertakeStage
 				if room_stage < OvertakeStage.GAP_INCENTIVE:
 					continue
-			var blocker := _corridor_blocker(graph, d, d.lane, lane, span, before, after)
+			elif balancing and not _balance_room(traffic, d, lane, horizon, span.y - _nose(d) - d.s, before, after):
+				continue
+			var claim_audit: Variant = {} if audit else null
+			var blocker := _corridor_blocker(graph, d, d.lane, lane, span, before, after, claim_audit)
 			if blocker != null:
 				if audit:
-					traffic.census_overtake_sweep.call(d, blocker, "reservation", lane, {})
+					traffic.census_overtake_sweep.call(d, blocker, "reservation", lane, claim_audit)
 				continue
-			var pending_signal := lead if passing and not d.ovt_service else 0.0
+			var pending_signal := lead if passing and not d.ovt_service or balancing else 0.0
 			var room := _target_room(traffic, d, lane, horizon, span.y - _nose(d), audit, before, after, pending_signal)
 			if room <= best_room or not non_lane_clear(traffic, d, target_off, lead, forecast, horizon, true,
-					span.y - _nose(d), true, lane if audit else -1, after):
+					span.y - _nose(d), true, lane if audit else -1, after, speed_limit, passing or returning or balancing):
 				continue
 			best = lane
 			best_room = room
@@ -1411,7 +1497,7 @@ class LaneMoves:
 		var nose := _nose(d)
 		# Keep one bounded drive step beyond the theoretical finish. A pass or
 		# return can otherwise exhaust the span and brake on its last lateral step.
-		var settle := 0.10 if d.move_reason <= MoveReason.RETURN else 0.0
+		var settle := 0.10 if d.move_reason <= MoveReason.BALANCE else 0.0
 		var forward := maxf(_civilian_travel(graph, d, lead + duration + settle), _civilian_travel(graph, d, lead) + 8.1)
 		forward = minf(forward, (lead + duration + settle) * speed_limit)
 		if distance > 0.0:
@@ -1441,20 +1527,39 @@ class LaneMoves:
 		var duration := maxf(d.move_duration, d.move_distance / BYPASS_SPEED)
 		var horizon := lead + duration
 		var span := _span(graph, d, lead, duration, d.move_distance, d.move_speed_limit)
-		var pending_signal := lead if d.move_reason == MoveReason.OVERTAKE and not d.ovt_service else 0.0
-		if d.next_edge != d.move_next_edge or not _corridor_legal(graph, d, d.move_from_lane, d.move_to_lane, span,
-				d.move_before, d.move_after) \
-				or traffic._red_gap(d) + d.length * 0.5 <= span.y - d.s:
+		var pending_signal := lead if (d.move_reason == MoveReason.OVERTAKE and not d.ovt_service) \
+				or d.move_reason == MoveReason.BALANCE else 0.0
+		var discretionary := d.move_reason <= MoveReason.BALANCE
+		var audit := discretionary and traffic.census_overtake_sweep.is_valid()
+		var legal := _corridor_legal(graph, d, d.move_from_lane, d.move_to_lane, span, d.move_before, d.move_after)
+		var red_margin := span.y - d.s - (traffic._red_gap(d) + d.length * 0.5)
+		if d.next_edge != d.move_next_edge or not legal or red_margin >= 0.0:
+			if audit and d.next_edge == d.move_next_edge:
+				if not legal:
+					_audit_protection(traffic, d, d.move_to_lane, span, d.move_before, d.move_after)
+				else:
+					traffic.census_overtake_sweep.call(d, null, "red_signal", d.move_to_lane, {"margin_missed_m": red_margin})
 			d.move_obstacle_at = INF
 			_cancel(traffic, d)
 			return
-		if d.stun > 0.0 or d.held or d.halting or d.arrived \
-				or not corridor_claims_clear(graph, d, d.move_from_lane, d.move_to_lane, span, d.move_before, d.move_after) \
-				or (d.move_reason <= MoveReason.RETURN and _overtake_room(traffic, d, d.move_to_lane, horizon, span,
+		if d.stun > 0.0 or d.held or d.halting or d.arrived:
+			_cancel(traffic, d)
+			return
+		var claim_audit: Variant = {} if audit else null
+		var blocker := _corridor_blocker(graph, d, d.move_from_lane, d.move_to_lane, span, d.move_before, d.move_after, claim_audit)
+		if blocker != null:
+			if audit:
+				traffic.census_overtake_sweep.call(d, blocker, "reservation", d.move_to_lane, claim_audit)
+			_cancel(traffic, d)
+			return
+		if (d.move_reason <= MoveReason.RETURN and _overtake_room(traffic, d, d.move_to_lane, horizon, span,
 					d.move_before, d.move_after) < OvertakeStage.GAP_INCENTIVE) \
-				or _target_room(traffic, d, d.move_to_lane, horizon, span.y - _nose(d), false,
+				or (d.move_reason == MoveReason.BALANCE and not _balance_room(traffic, d, d.move_to_lane,
+					horizon, span.y - _nose(d) - d.s, d.move_before, d.move_after)) \
+				or _target_room(traffic, d, d.move_to_lane, horizon, span.y - _nose(d), audit,
 					d.move_before, d.move_after, pending_signal) <= 0.0 \
-				or not non_lane_clear(traffic, d, d.move_to_off, lead, duration, horizon, true, span.y - _nose(d), true, -1, d.move_after):
+				or not non_lane_clear(traffic, d, d.move_to_off, lead, duration, horizon, true, span.y - _nose(d),
+					true, d.move_to_lane if audit else -1, d.move_after, d.move_speed_limit, discretionary):
 			_cancel(traffic, d)
 		else:
 			d.move_span = span
@@ -1545,7 +1650,8 @@ class LaneMoves:
 		var e := d.edge
 		var reasons := PackedStringArray(["rejected_candidates"])
 		if not g.lane_available_for(e, lane, LaneGraph.VehicleClass.ORDINARY):
-			reasons.append("bus_lane" if (g.bus_mask[e] & (1 << lane)) != 0 else "lane_access")
+			var bus_lane := e < g.bus_mask.size() and (g.bus_mask[e] & (1 << lane)) != 0
+			reasons.append("bus_lane" if bus_lane else "lane_access")
 		if span.x <= g.e_s0[e] or span.y >= g.e_s1[e]:
 			reasons.append("span_past_trim")
 		if span.x < 0.0 or span.y > g.e_len[e]:
@@ -1564,6 +1670,8 @@ class LaneMoves:
 				or g.next_lane(e, d.lane, d.next_edge) == g.next_lane(e, lane, d.next_edge)):
 			reasons.append("merge_or_lane_end")
 		var boundary := maxi(d.lane, lane)
+		if g._move_first.is_empty():
+			return reasons
 		g.warm_road_rules(e)
 		for i in range(g._move_first[e], g._move_first[e] + g._move_count[e]):
 			if g.move_exclusions[2 * i] > span.y:
@@ -1575,8 +1683,56 @@ class LaneMoves:
 				reasons.append(kind)
 		return reasons
 
-	## A moving pass may signal on a conditional lead gap. Refresh checks the actual
-	## gap again at commitment, with emergency braking from the start of the sweep.
+	static func _audit_protection(traffic: Traffic, d: Traffic.Driver, lane: int, span: Vector2,
+			before: Vector3i, after: Vector3i) -> void:
+		var g := traffic.graph
+		if not g.lane_available_for(d.edge, lane, vehicle_class(d)):
+			var bus_lane := d.edge < g.bus_mask.size() and (g.bus_mask[d.edge] & (1 << lane)) != 0
+			var term := "bus_lane" if bus_lane else "lane_access"
+			traffic.census_overtake_sweep.call(d, null, term, lane, {"margin_missed_m": null})
+		for slice in [before, Vector3i(d.edge, d.lane, lane), after]:
+			var e: int = slice.x
+			if e < 0:
+				continue
+			var local := span
+			var open_start := e == after.x or (e == d.edge and before.x >= 0)
+			var open_end := e == before.x or (e == d.edge and after.x >= 0)
+			if e == before.x:
+				local += Vector2.ONE * g.e_len[e]
+			elif e == after.x:
+				local -= Vector2.ONE * g.e_len[d.edge]
+			if (open_end and local.x > g.e_len[e]) or (open_start and local.y < 0.0):
+				continue
+			var from := maxf(0.0, local.x)
+			var to := minf(g.e_len[e], local.y)
+			var missed := maxf(g.e_s0[e] + JUNCTION_BUFFER - local.x if not open_start else -INF,
+					local.y - g.e_s1[e] + JUNCTION_BUFFER if not open_end else -INF)
+			if missed >= 0.0:
+				traffic.census_overtake_sweep.call(d, null, "junction_buffer", lane,
+						{"actor_edge": e, "margin_missed_m": missed})
+			missed = maxf(g.e_open[e] - from, to - g.e_shut[e])
+			if missed > 0.0:
+				traffic.census_overtake_sweep.call(d, null, "road_closure", lane,
+						{"actor_edge": e, "margin_missed_m": missed})
+			if g._move_first.is_empty():
+				continue
+			g.warm_road_rules(e)
+			for i in range(g._move_first[e], g._move_first[e] + g._move_count[e]):
+				var lo := g.move_exclusions[2 * i]
+				var hi := g.move_exclusions[2 * i + 1]
+				if lo > to:
+					break
+				if hi < from or (g._move_boundary[i] != 0 and g._move_boundary[i] != maxi(slice.y, slice.z)):
+					continue
+				if g._move_type[i] == LaneGraph.Restriction.JUNCTION_APPROACH and ((open_start and hi <= g.e_s0[e])
+						or (open_end and lo >= g.e_s1[e]) or (open_start and open_end)):
+					continue
+				var term := String(LaneGraph.Restriction.find_key(g._move_type[i])).to_lower()
+				traffic.census_overtake_sweep.call(d, null, term, lane,
+						{"actor_edge": e, "margin_missed_m": minf(to, hi) - maxf(from, lo)})
+
+	## A rolling driver may signal on a conditional lane gap. Refresh checks
+	## the actual gap at commitment with emergency braking from the start.
 	func _target_room(traffic: Traffic, d: Traffic.Driver, lane: int, horizon: float, front: float, audit := false,
 			before := NO_SEAM, after := NO_SEAM, pending_signal := 0.0) -> float:
 		var g := traffic.graph
@@ -1603,28 +1759,36 @@ class LaneMoves:
 			if delta >= 0.0:
 				room = minf(room, delta - half)
 				var leader_run := pending_signal * maxf(0.0, o.v) + _min_travel(o, horizon - pending_signal)
-				if delta < half + maxf(0.0, front - station - leader_run):
+				var required := half + maxf(0.0, front - station - leader_run)
+				if delta < required:
 					if audit:
 						traffic.census_overtake_sweep.call(d, o, "lead_braking" if delta >= half else ("body_clearance" if absf(delta) < half - BODY else "tail_margin"),
 								lane, {"delta": delta, "half_with_margin": half, "ego_run": front - station,
-								"actor_min_run": leader_run, "signal": pending_signal, "horizon": horizon})
+								"actor_min_run": leader_run, "signal": pending_signal, "horizon": horizon,
+								"margin_missed_m": required - delta})
 					return 0.0
 			else:
 				var catch_up := _max_travel(o, horizon) if o.race_accel > 0.0 else _civilian_travel(traffic.graph, o, horizon)
-				if -delta < half + maxf(0.0, catch_up - _min_travel(d, horizon)):
+				# The mover is still in its lane during the signal. Credit its
+				# measured roll until commitment, which rechecks with zero lead.
+				var ego_run := pending_signal * maxf(0.0, d.v) + _min_travel(d, horizon - pending_signal)
+				var required := half + maxf(0.0, catch_up - ego_run)
+				if -delta < required:
 					if audit:
 						traffic.census_overtake_sweep.call(d, o, "follower_closing" if -delta >= half else ("body_clearance" if absf(delta) < half - BODY else "tail_margin"),
 								lane, {"delta": delta, "half_with_margin": half, "actor_max_run": catch_up,
-								"ego_min_run": _min_travel(d, horizon), "horizon": horizon})
+								"ego_min_run": ego_run, "signal": pending_signal, "horizon": horizon,
+								"margin_missed_m": required + delta})
 					return 0.0
 		var graph := traffic.graph
 		var off := graph.lane_offset(e, lane)
 		for o in traffic.brake_lane_movers:
 			if o == d or o.reg == lane_id or o.edge != e or o.in_conn:
 				continue
-			if _side_conflict(d, o, off, front, horizon, station, o.s, o.off, o.off_target, false):
+			var missed := _side_intrusion(d, o, off, front, horizon, station, o.s, o.off, o.off_target, false)
+			if missed >= 0.0:
 				if audit:
-					traffic.census_overtake_sweep.call(d, o, "side_clearance", lane, {"offset": o.off, "target": off})
+					traffic.census_overtake_sweep.call(d, o, "side_clearance", lane, {"margin_missed_m": missed})
 				return 0.0
 		var opposite := graph.e_reverse[e]
 		if opposite >= 0 and mini(source_lane, lane) == 0:
@@ -1633,9 +1797,10 @@ class LaneMoves:
 					continue
 				var other_s := graph.e_len[e] - o.s
 				var lat := traffic._lat_at(e, other_s, Vector2(o.pos.x, o.pos.z))
-				if _side_conflict(d, o, graph.lane_offset(e, 0), front, horizon, station, other_s, lat, lat + o.off - o.off_target, true):
+				var missed := _side_intrusion(d, o, graph.lane_offset(e, 0), front, horizon, station, other_s, lat, lat + o.off - o.off_target, true)
+				if missed >= 0.0:
 					if audit:
-						traffic.census_overtake_sweep.call(d, o, "opposing_side_clearance", lane, {"offset": lat, "target": off})
+						traffic.census_overtake_sweep.call(d, o, "opposing_side_clearance", lane, {"margin_missed_m": missed})
 					return 0.0
 		# Racers can be off their registered rail during a pass, including on the
 		# reverse edge. This list comes from the traffic snapshot, not a town search.
@@ -1649,22 +1814,24 @@ class LaneMoves:
 			var lat := traffic._lat_of(o, e) if not reverse else traffic._lat_at(e, other_s, Vector2(o.pos.x, o.pos.z))
 			var target := o.pass_off if o.pass_t > 0.0 and not o.pass_back else o.off_target
 			var end := lat + (o.off - target if reverse else target - o.off)
-			if _side_conflict(d, o, off, front, horizon, station, other_s, lat, end, reverse):
+			var missed := _side_intrusion(d, o, off, front, horizon, station, other_s, lat, end, reverse)
+			if missed >= 0.0:
 				if audit:
-					traffic.census_overtake_sweep.call(d, o, "racer_side_clearance", lane, {"offset": lat, "target": off})
+					traffic.census_overtake_sweep.call(d, o, "racer_side_clearance", lane, {"margin_missed_m": missed})
 				return 0.0
 		return room
 
-	func _side_conflict(d: Traffic.Driver, o: Traffic.Driver, off: float, front: float, horizon: float,
-			ego_s: float, station: float, lat: float, target: float, reverse: bool) -> bool:
+	func _side_intrusion(d: Traffic.Driver, o: Traffic.Driver, off: float, front: float, horizon: float,
+			ego_s: float, station: float, lat: float, target: float, reverse: bool) -> float:
 		var width := (d.size.x + o.size.x) * 0.5 + SIDE
-		if minf(lat, target) > off + width or maxf(lat, target) < off - width:
-			return false
+		var side := minf(off + width - minf(lat, target), maxf(lat, target) - off + width)
+		if side < 0.0:
+			return side
 		var length := (d.length + o.length) * 0.5 + BODY
 		var travel := _max_travel(o, horizon)
 		var rear := station - length - (travel if reverse else 0.0)
 		var nose := station + length + (0.0 if reverse else travel)
-		return rear <= front and nose >= ego_s
+		return minf(side, minf(front - rear, nose - ego_s))
 
 	## The owner holds to this longitudinal limit during signalling and crossing.
 	## Its free-road pull falls with speed, so use the initial pull and the pace
@@ -1673,10 +1840,13 @@ class LaneMoves:
 		if d.parked:
 			return 0.0
 		var desired := d.v_cap if d.v_cap > 0.0 else graph.e_speed[d.edge] * d.speed_factor
-		var ratio := minf(d.v / maxf(desired, 0.1), 1.0)
+		return _bounded_travel(d, d.v, desired, seconds)
+
+	static func _bounded_travel(d: Traffic.Driver, speed: float, desired: float, seconds: float) -> float:
+		var ratio := minf(speed / maxf(desired, 0.1), 1.0)
 		var pull := Traffic.ACCEL * d.accel_factor * (1.0 - ratio * ratio * ratio * ratio)
-		var travel := (d.v + 0.5 * pull * seconds) * seconds
-		return minf(travel, maxf(d.v, desired) * seconds)
+		var travel := (speed + 0.5 * pull * seconds) * seconds
+		return minf(travel, maxf(speed, desired) * seconds)
 
 	func _max_travel(d: Traffic.Driver, seconds: float) -> float:
 		if d.parked:
@@ -1693,7 +1863,7 @@ class LaneMoves:
 	func claims_clear(e: int, from: int, to: int, span: Vector2, ignore: Traffic.Driver = null) -> bool:
 		return _claim_blocker(e, from, to, span, ignore) == null
 
-	func _claim_blocker(e: int, from: int, to: int, span: Vector2, ignore: Traffic.Driver) -> Traffic.Driver:
+	func _claim_blocker(e: int, from: int, to: int, span: Vector2, ignore: Traffic.Driver, audit: Variant = null) -> Traffic.Driver:
 		for i in owner_count:
 			var o := owners[i]
 			if o == ignore:
@@ -1719,6 +1889,8 @@ class LaneMoves:
 			if not o.move_source_held and o.move_state != Move.RECOVER:
 				a = b
 			if s.x <= span.y and s.y >= span.x and mini(a, b) <= maxi(from, to) and maxi(a, b) >= mini(from, to):
+				if audit != null:
+					audit["margin_missed_m"] = minf(s.y, span.y) - maxf(s.x, span.x)
 				return o
 		return null
 
@@ -1727,13 +1899,13 @@ class LaneMoves:
 		return _corridor_blocker(g, d, from, to, span, before, after) == null
 
 	func _corridor_blocker(g: LaneGraph, d: Traffic.Driver, from: int, to: int, span: Vector2,
-			before: Vector3i, after: Vector3i) -> Traffic.Driver:
-		var blocker := _claim_blocker(d.edge, from, to, Vector2(maxf(0.0, span.x), minf(g.e_len[d.edge], span.y)), d)
+			before: Vector3i, after: Vector3i, audit: Variant = null) -> Traffic.Driver:
+		var blocker := _claim_blocker(d.edge, from, to, Vector2(maxf(0.0, span.x), minf(g.e_len[d.edge], span.y)), d, audit)
 		if blocker == null and before.x >= 0 and span.x < 0.0:
 			var length := g.e_len[before.x]
-			blocker = _claim_blocker(before.x, before.y, before.z, Vector2(length + span.x, length), d)
+			blocker = _claim_blocker(before.x, before.y, before.z, Vector2(length + span.x, length), d, audit)
 		if blocker == null and after.x >= 0 and span.y > g.e_len[d.edge]:
-			blocker = _claim_blocker(after.x, after.y, after.z, Vector2(0.0, span.y - g.e_len[d.edge]), d)
+			blocker = _claim_blocker(after.x, after.y, after.z, Vector2(0.0, span.y - g.e_len[d.edge]), d, audit)
 		return blocker
 
 	## A follower in the other lane sees a body as soon as it overlaps that lane,
@@ -1903,8 +2075,13 @@ class LaneMoves:
 		var delta := at - Vector2(d.pos.x, d.pos.z)
 		if traffic.player_on_road:
 			var heading := Vector2(-sin(traffic.player_yaw), -cos(traffic.player_yaw))
-			if _step_hits(d, axis, delta, dt, traffic.player_pos, traffic.player_vel, heading,
-					Vector2(Traffic.PLAYER_LONG, Traffic.PLAYER_WIDE) * 0.5):
+			var player := traffic.player_pos
+			var half := Vector2(Traffic.PLAYER_LONG, Traffic.PLAYER_WIDE) * 0.5
+			if d.move_state == Move.CROSS and d.lane == d.move_from_lane and d.move_reason <= MoveReason.BALANCE:
+				var extension := _player_rear_gap(traffic, d, d.move_to_off, heading, axis) * 0.5
+				player += Vector3(heading.x, 0.0, heading.y) * extension
+				half.x += extension
+			if _step_hits(d, axis, delta, dt, player, traffic.player_vel, heading, half):
 				return false
 		for i in _near_count:
 			var slot := _near_slots[i]
@@ -1961,19 +2138,40 @@ class LaneMoves:
 				d.size.x * 0.5 + d.length * 0.5 * sin(YAW))
 		return _overlap_time(rel, travel, axis, heading, box, half, 0.0, 0.0) < INF
 
+	static func player_body_contact(traffic: Traffic, d: Traffic.Driver) -> bool:
+		var rel := traffic.player_pos - d.pos
+		if absf(rel.y) > Traffic.BODY_LEVEL_GAP or Vector2(rel.x, rel.z).length_squared() > 160.0:
+			return false
+		var heading := Vector2(-sin(traffic.player_yaw), -cos(traffic.player_yaw))
+		var axis := Vector2(-sin(d.yaw), -cos(d.yaw))
+		return _overlap_time(Vector2(rel.x, rel.z), Vector2.ZERO, axis, heading,
+				Vector2(d.length, d.size.x) * 0.5, Vector2(Traffic.PLAYER_LONG, Traffic.PLAYER_WIDE) * 0.5,
+				rel.y, rel.y) < INF
+
 	## Non-lane bodies provide their own pose, size and velocity. A continuous SAT
 	## sweep in each time slice catches actors that cross it completely between frames.
 	func non_lane_clear(traffic: Traffic, d: Traffic.Driver, to: float, lead: float, duration: float,
 			horizon: float, include_player := true, front := INF, source_can_brake := true, audit_lane := -1,
-			after := NO_SEAM) -> bool:
+			after := NO_SEAM, speed_limit := INF, player_headway := false) -> bool:
+		var detail: Variant = {} if audit_lane >= 0 else null
 		if include_player and traffic.player_on_road:
 			var axis := Vector2(-sin(traffic.player_yaw), -cos(traffic.player_yaw))
 			var half := Vector2(Traffic.PLAYER_LONG, Traffic.PLAYER_WIDE) * 0.5
-			if _crosses(traffic.graph, d, to, lead, duration, horizon, traffic.player_pos, traffic.player_vel,
-					axis, half, source_can_brake, front, after):
+			var at := traffic.player_pos
+			var heading := Vector3(axis.x, 0.0, axis.y)
+			var way := traffic.graph.direction(d.edge, d.s) if player_headway or audit_lane >= 0 else Vector2.ZERO
+			var clearance := _player_rear_gap(traffic, d, to, axis, way) if player_headway else 0.0
+			# Extend only the player's nose when a manoeuvre would cut in front.
+			at += heading * (clearance * 0.5)
+			half.x += clearance * 0.5
+			if _crosses(traffic.graph, d, to, lead, duration, horizon, at, traffic.player_vel,
+					axis, half, source_can_brake and clearance == 0.0, front, after, detail, speed_limit):
 				if audit_lane >= 0:
-					traffic.census_overtake_sweep.call(d, null, "player_body", audit_lane,
-							{"relative_pos": traffic.player_pos - d.pos, "actor_speed": traffic.player_vel.length(), "horizon": horizon})
+					var rel := Vector2(traffic.player_pos.x - d.pos.x, traffic.player_pos.z - d.pos.z)
+					detail.merge({"relative_pos": traffic.player_pos - d.pos, "along_m": rel.dot(way),
+							"across_m": way.cross(rel), "actor_speed": traffic.player_vel.length(),
+							"rear_headway_m": clearance, "signal_s": lead, "horizon": horizon})
+					traffic.census_overtake_sweep.call(d, null, "player_body", audit_lane, detail)
 				return false
 		for i in _near_count:
 			var slot := _near_slots[i]
@@ -1984,15 +2182,30 @@ class LaneMoves:
 			if d.move_state >= Move.CROSS and d.move_state < Move.DISPLACED and d.move_source_held:
 				source = traffic.graph.e_lane0[d.edge] + d.move_from_lane
 			if _crosses(traffic.graph, d, to, lead, duration, horizon, _near_at[slot], _near_velocity[slot],
-					_near_axis[slot], _near_half[slot], source_can_brake and actor != null and actor.reg == source, front, after):
+					_near_axis[slot], _near_half[slot], source_can_brake and actor != null and actor.reg == source,
+					front, after, detail, speed_limit):
 				if audit_lane >= 0:
-					traffic.census_overtake_sweep.call(d, actor, "near_body", audit_lane, {"near_slot": slot, "horizon": horizon})
+					detail.merge({"near_slot": slot, "horizon": horizon})
+					traffic.census_overtake_sweep.call(d, actor, "near_body", audit_lane, detail)
 				return false
 		return true
 
+	static func _player_rear_gap(traffic: Traffic, d: Traffic.Driver, to: float, axis: Vector2, way: Vector2) -> float:
+		var rel := traffic.player_pos - d.pos
+		if absf(rel.y) > Traffic.BODY_LEVEL_GAP or rel.length_squared() > VIEW_RANGE_SQ:
+			return 0.0
+		var delta := Vector2(rel.x, rel.z)
+		var alignment := way.dot(axis)
+		if alignment < 0.95 or way.dot(delta) >= 0.0 \
+				or absf(way.cross(delta) - (to - d.off)) > traffic.graph.e_lw[d.edge] * 0.5:
+			return 0.0
+		var speed := maxf(0.0, Vector2(traffic.player_vel.x, traffic.player_vel.z).dot(way))
+		var gap := Traffic.MIN_GAP + speed * maxf(OVT_FRONT_TIME[d.temperament], OVT_REAR_TIME[d.temperament])
+		return gap / alignment
+
 	func _crosses(graph: LaneGraph, d: Traffic.Driver, to: float, lead: float, duration: float, horizon: float,
 			at: Vector3, velocity: Vector3, axis: Vector2, half: Vector2, source_lead: bool, front: float,
-			after := NO_SEAM) -> bool:
+			after := NO_SEAM, audit: Variant = null, speed_limit := INF) -> bool:
 		var reach := minf(front - d.s, _max_travel(d, horizon)) + velocity.length() * horizon + d.length + half.length() + 6.0
 		if Vector2(at.x - d.pos.x, at.z - d.pos.z).length_squared() > reach * reach:
 			return false
@@ -2026,7 +2239,9 @@ class LaneMoves:
 		while t < horizon:
 			var next := minf(t + SLICE, horizon)
 			var lo := d.s + _min_travel(d, t)
-			var hi := minf(last_s, d.s + _max_travel(d, next))
+			# The reservation's speed cap holds from the first signal frame.
+			# Enforce it in each slice as well as at the far end of the ribbon.
+			var hi := minf(last_s, d.s + minf(_max_travel(d, next), speed_limit * next))
 			if smooth:
 				lo = minf(lo, hi)
 			var u0 := clampf((t - lead) / maxf(duration, 0.001), 0.0, 1.0)
@@ -2040,20 +2255,24 @@ class LaneMoves:
 			var till := at + velocity * next
 			var end := graph.e_len[e]
 			if lo <= end and _sweep_ribbon(graph, d, e, Vector2(lo, minf(hi, end)), Vector2(off0, off1),
-					from, till, axis, half):
+					from, till, axis, half, audit):
+				if audit != null:
+					audit["slice_s"] = t
 				return true
 			if after.x >= 0 and hi > end:
 				var scale := graph.e_lw[after.x] / graph.e_lw[e]
 				var offsets := (Vector2(off0, off1) - Vector2.ONE * to) * scale \
 						+ Vector2.ONE * graph.lane_offset(after.x, after.z)
 				if _sweep_ribbon(graph, d, after.x, Vector2(maxf(0.0, lo - end), hi - end), offsets,
-						from, till, axis, half):
+						from, till, axis, half, audit):
+					if audit != null:
+						audit["slice_s"] = t
 					return true
 			t = next
 		return false
 
 	func _sweep_ribbon(graph: LaneGraph, d: Traffic.Driver, e: int, span: Vector2, offsets: Vector2,
-			from: Vector3, till: Vector3, axis: Vector2, half: Vector2) -> bool:
+			from: Vector3, till: Vector3, axis: Vector2, half: Vector2, audit: Variant = null) -> bool:
 		var lo := span.x
 		var hi := span.y
 		var off0 := offsets.x
@@ -2086,7 +2305,7 @@ class LaneMoves:
 			var box := (far - corner) * 0.5 + Vector2(d.length * 0.5 + d.size.x * 0.5 * sin(YAW) + BODY,
 					d.size.x * 0.5 + d.length * 0.5 * sin(YAW) + SIDE)
 			var rel := Vector2(from.x, from.z) - fwd * mid.x - right * mid.y
-			if _overlap_time(rel, Vector2(till.x - from.x, till.z - from.z), fwd, axis, box, half, 0.0, 0.0) < INF:
+			if _overlap_time(rel, Vector2(till.x - from.x, till.z - from.z), fwd, axis, box, half, 0.0, 0.0, audit) < INF:
 				return true
 		return false
 
@@ -2112,7 +2331,7 @@ class LaneMoves:
 
 	## Each axis gives an interval on the segment (0–1). Their intersection is the overlap.
 	static func _overlap_time(rel: Vector2, delta: Vector2, axis: Vector2, other: Vector2,
-			half: Vector2, other_half: Vector2, y0: float, y1: float) -> float:
+			half: Vector2, other_half: Vector2, y0: float, y1: float, audit: Variant = null) -> float:
 		var side := Vector2(-axis.y, axis.x)
 		var other_side := Vector2(-other.y, other.x)
 		var dot := absf(axis.dot(other))
@@ -2129,6 +2348,13 @@ class LaneMoves:
 		var level := _slab(y0, y1 - y0, Traffic.BODY_LEVEL_GAP)
 		enter = maxf(enter, maxf(level.x, maxf(end.x, flank.x)))
 		leave = minf(leave, minf(level.y, minf(end.y, flank.y)))
+		if audit != null and enter <= leave:
+			var at := rel + delta * ((enter + leave) * 0.5)
+			audit["margin_missed_m"] = maxf(0.0, minf(
+					minf(half.x + dot * other_half.x + cross * other_half.y - absf(at.dot(axis)),
+					half.y + cross * other_half.x + dot * other_half.y - absf(at.dot(side))),
+					minf(other_half.x + dot * half.x + cross * half.y - absf(at.dot(other)),
+					other_half.y + cross * half.x + dot * half.y - absf(at.dot(other_side)))))
 		return enter if enter <= leave else INF
 
 	static func _slab(at: float, delta: float, half: float) -> Vector2:

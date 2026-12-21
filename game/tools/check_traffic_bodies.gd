@@ -2203,7 +2203,7 @@ func _check_smooth_merge(map: Node3D, cam: Camera3D) -> void:
 
 enum OvertakeCase {
 	TAXI, LEARNER, BUS, FAST_REAR, CONTEST, TURN, ARROWS, RED, BOUNDARY, PLAYER, BUS_STOP, STRAIGHT,
-	SEAM, REAL_BOX, MOVING_TARGET_LEAD, BRAKING_TARGET_LEAD,
+	SEAM, REAL_BOX, MOVING_TARGET_LEAD, BRAKING_TARGET_LEAD, PLAYER_OPENING, PLAYER_CLOSING, BALANCE,
 }
 
 
@@ -2255,6 +2255,12 @@ func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		d.manner_headway = float(Manners.HEADWAY[d.temperament])
 		d.speed_factor = 1.20
 		d.v = 11.0
+		var moving_player := fixture in [OvertakeCase.PLAYER_OPENING, OvertakeCase.PLAYER_CLOSING]
+		var balancing := fixture == OvertakeCase.BALANCE
+		if moving_player:
+			d.v = 7.0
+		elif balancing:
+			traffic.teleport(d, edge, 0, start)
 		var lead: Traffic.Driver
 		if fixture == OvertakeCase.BUS or fixture == OvertakeCase.BUS_STOP:
 			lead = traffic.add_bus(edge, home, start + 26.0)
@@ -2268,9 +2274,14 @@ func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		if fixture == OvertakeCase.BUS:
 			lead.speed_factor = 0.72
 		lead.v = g.e_speed[edge] * lead.speed_factor if fixture != OvertakeCase.BUS_STOP else 0.0
+		if moving_player:
+			lead.speed_factor = 6.5 / g.e_speed[edge]
+			lead.v = 6.5
+		elif balancing:
+			traffic.remove(lead)
 		if not real:
 			traffic._bind_next_lane(d, 1)
-			if fixture != OvertakeCase.BUS_STOP:
+			if fixture != OvertakeCase.BUS_STOP and not balancing:
 				traffic._bind_next_lane(lead, 1)
 		if fixture == OvertakeCase.STRAIGHT or fixture == OvertakeCase.TURN:
 			# The driver has to cross the connector with a live objective.
@@ -2298,6 +2309,11 @@ func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 			rear = _brake_driver(traffic, start - 21.0, home - 1)
 			rear.speed_factor = 1.35
 			rear.v = 17.0
+		elif balancing:
+			rear = _brake_driver(traffic, start - 28.0, home)
+			rear.speed_factor = 0.75
+			rear.v = 10.0
+			traffic._bind_next_lane(rear, exit)
 		var target_lead: Traffic.Driver
 		if fixture in [OvertakeCase.MOVING_TARGET_LEAD, OvertakeCase.BRAKING_TARGET_LEAD]:
 			target_lead = _brake_driver(traffic, start + 28.0, home - 1)
@@ -2314,10 +2330,12 @@ func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		var census := TrafficCensus.new(traffic)
 		traffic.census_reservation = census.reservation_accepted
 		traffic.census_move_start = census.move_started
+		traffic.census_move_step = census.move_step
 		traffic.census_move_completed = census.move_completed
 		traffic.census_overtake = census.overtake_event
 		traffic.census_overtake_look = census.overtake_look
 		traffic.census_overtake_admission = census.overtake_admission
+		traffic.census_overtake_sweep = census.overtake_sweep
 		traffic.census_overtake_brake = census.overtake_brake
 		var rows: Array[Dictionary] = []
 		census.window_ready.connect(func(row: Dictionary) -> void: rows.append(row))
@@ -2337,6 +2355,10 @@ func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		var crossed_seam := false
 		var crossed_box := false
 		var conditional_signal := false
+		var player_s := start + 4.5
+		var player_speed := 7.5
+		var signal_with_old_veto := false
+		var no_player_contact := true
 		for frame in 24 * 60:
 			var side := g.direction(d.edge, minf(d.s, g.e_len[d.edge])).orthogonal()
 			traffic.player_pos = d.pos + Vector3(side.x, 0.0, side.y) * 18.0
@@ -2346,6 +2368,15 @@ func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 				traffic.player_pos = Vector3(p.x, 0.0, p.y)
 				traffic.player_yaw = atan2(-heading.x, -heading.y)
 				traffic.player_vel = Vector3(heading.x, 0.0, heading.y) * d.v
+			elif moving_player:
+				if fixture == OvertakeCase.PLAYER_CLOSING and signal_with_old_veto:
+					player_speed = maxf(2.0, player_speed - 6.0 / 60.0)
+				elif fixture == OvertakeCase.PLAYER_OPENING and d.lane != home:
+					player_speed = minf(15.0, player_speed + 2.0 / 60.0)
+				player_s += player_speed / 60.0
+				traffic.player_pos = Vector3(player_s, 0.0, g.lane_offset(edge, home - 1))
+				traffic.player_yaw = -PI * 0.5
+				traffic.player_vel = Vector3(player_speed, 0.0, 0.0)
 			if bike >= 0:
 				traffic.update_near_occupant(bike, Vector3(bike_s, 0.0, boundary), Vector3(d.v, 0.0, 0.0),
 						-PI * 0.5, Vector2(1.8, 0.45))
@@ -2358,6 +2389,14 @@ func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 			var old_pos := d.pos
 			var speed := d.v
 			traffic._process(1.0 / 60.0)
+			if moving_player:
+				no_player_contact = no_player_contact and not Manners.LaneMoves.player_body_contact(traffic, d)
+				if not signal_with_old_veto and d.move_state == Manners.Move.SIGNAL_AND_CHECK:
+					var signal_left := d.move_started_at - g.clock
+					var horizon := signal_left + d.move_duration
+					var front := d.move_span.y - Manners.LaneMoves._nose(d)
+					signal_with_old_veto = not traffic._lane_moves.non_lane_clear(traffic, d, d.move_to_off,
+							signal_left, d.move_duration, horizon, true, front)
 			if target_lead != null and not conditional_signal and d.move_state == Manners.Move.SIGNAL_AND_CHECK:
 				var horizon := d.move_started_at - g.clock + d.move_duration
 				var front := d.move_span.y - Manners.LaneMoves._nose(d)
@@ -2367,6 +2406,10 @@ func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 				if fixture == OvertakeCase.BRAKING_TARGET_LEAD:
 					target_lead.v = 0.0
 					target_lead.held = true
+			if balancing and not conditional_signal and d.move_state == Manners.Move.SIGNAL_AND_CHECK:
+				var horizon := d.move_started_at - g.clock + d.move_duration
+				var front := d.move_span.y - Manners.LaneMoves._nose(d)
+				conditional_signal = traffic._lane_moves._target_room(traffic, d, home, horizon, front) <= 0.0
 			if previous_edge == 0 and d.edge == 1 and was_crossing:
 				crossed_seam = d.move_generation == generation and d.move_state == Manners.Move.CROSS \
 						and d.move_progress > previous_progress and d.pos.distance_to(old_pos) < 0.45 \
@@ -2392,14 +2435,32 @@ func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 				break
 			if fixture == OvertakeCase.BRAKING_TARGET_LEAD and frame == 5 * 60:
 				break
+			if fixture == OvertakeCase.PLAYER_CLOSING and signal_with_old_veto and d.move_state == Manners.Move.FOLLOW:
+				break
 		census.finish()
 		var row := rows[0]
 		print("overtake fixture %s: opportunities %d, accepted %d, passed %d, returns %d/%d" % [
 				label, row["overtake_opportunities"], row["accepted_overtakes"], row["town_overtakes"],
 				row["safe_returns"], row["return_opportunities"]])
 		if not legal_exit or saw_early_return or abrupt_settle or row["overtake_follower_brakes_below_minus_4"] != 0 \
-				or row["route_rerolls_from_lane_change"] != 0 or row["immediate_lane_reversals"] != 0:
-			problems.append("overtake %s: exit, settled travel or follower safety changed" % label)
+				or row["route_rerolls_from_lane_change"] != 0 or row["immediate_lane_reversals"] != 0 \
+				or row["lane_move_player_contacts"] != 0 or not no_player_contact:
+			problems.append("overtake %s: exit kept %s, early return %s, abrupt settle %s, hard follower brakes %d, "
+					% [label, legal_exit, saw_early_return, abrupt_settle, row["overtake_follower_brakes_below_minus_4"]]
+					+ "rerolls %d, reversals %d, player clear %s" % [row["route_rerolls_from_lane_change"],
+						row["immediate_lane_reversals"], no_player_contact and row["lane_move_player_contacts"] == 0])
+		if moving_player and not signal_with_old_veto:
+			problems.append("overtake %s: no signal on a gap the uncapped sweep would veto" % label)
+		if fixture == OvertakeCase.PLAYER_CLOSING:
+			var player_veto := false
+			for veto: Dictionary in row["overtake_sweep_rejections"]:
+				player_veto = player_veto or (veto["blocker"] == "player" and veto["during_signal"])
+			if not player_veto or row["ordinary_move_starts"] != 0:
+				problems.append("overtake player closing: the moving player must veto the signalled crossing")
+		if fixture == OvertakeCase.PLAYER_OPENING and row["town_overtakes_in_view"] != 1:
+			problems.append("overtake player opening: the pass did not finish in view")
+		if balancing and (not conditional_signal or row["completed_ordinary_lane_changes_in_view"] != 1):
+			problems.append("lane balance: the clear right lane must signal under the rolling forecast and settle in view")
 		if fixture == OvertakeCase.SEAM and (not crossed_seam or row["accepted_overtakes"] < 1
 				or row["accepted_moves_crossing_protected_intervals"] != 0 or row["junction_box_lateral_moves"] != 0 or row["stale_reservations"] != 0):
 			problems.append("overtake seam: crossing failed to carry a live, legal reservation and continuous progress")
@@ -2411,7 +2472,7 @@ func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 			if not conditional_signal or funnel["accepted"] != expected:
 				problems.append("overtake %s: the conditional signal or its commitment check failed" % label)
 		if fixture in [OvertakeCase.TAXI, OvertakeCase.LEARNER, OvertakeCase.BUS, OvertakeCase.BUS_STOP,
-				OvertakeCase.STRAIGHT, OvertakeCase.SEAM, OvertakeCase.MOVING_TARGET_LEAD]:
+				OvertakeCase.STRAIGHT, OvertakeCase.SEAM, OvertakeCase.MOVING_TARGET_LEAD, OvertakeCase.PLAYER_OPENING]:
 			clear_trials += 1
 			passed += int(row["town_overtakes"] == 1)
 			return_trials += int(row["return_opportunities"])
@@ -2419,7 +2480,8 @@ func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		elif fixture == OvertakeCase.TURN:
 			if row["accepted_overtakes"] != 1 or not dropped_turn or row["safe_returns"] != 0:
 				problems.append("overtake turn: the abandoned objective survived the leader's turn")
-		elif fixture not in [OvertakeCase.REAL_BOX, OvertakeCase.BRAKING_TARGET_LEAD] and row["accepted_overtakes"] != 0:
+		elif fixture not in [OvertakeCase.REAL_BOX, OvertakeCase.BRAKING_TARGET_LEAD, OvertakeCase.PLAYER_CLOSING] \
+				and row["accepted_overtakes"] != 0:
 			problems.append("overtake %s: an unsafe or illegal passing gap was accepted" % label)
 		if fixture == OvertakeCase.STRAIGHT and not kept_at_join:
 			problems.append("overtake straight: the objective did not survive a compatible lane link")
