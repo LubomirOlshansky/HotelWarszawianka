@@ -31,6 +31,14 @@ const Lang := preload("res://scripts/lang.gd")
 const Shots := preload("res://scripts/camera_shots.gd")
 
 
+## The launch flags `TimeOfDay.start` reads.
+class LaunchFlags extends RefCounted:
+	var start_time := 0
+	var live_clock := ""
+	var game_clock := false
+	var live_date := 0
+
+
 ## A clock with the methods the jump uses.
 class FakeTod extends Node:
 	var mode := 0
@@ -310,30 +318,30 @@ func _solar_motion() -> void:
 ## A launch at night (2026-12-21): the warm-up puts the light on before the nodes that show it exist, so
 ## the build's end must say it again, or the lamps, signs and beams stay off.
 func _launch_lights(t: TimeOfDay) -> void:
-	var flags := Main.DevFlags.new()
+	var launch := LaunchFlags.new()
 	var said: Array[bool] = []
 	var note := func(on: bool) -> void: said.append(on)
-	flags.start_time = TimeOfDay.NIGHT
-	t.warm(Main.Tiers.LOW, flags)  # main.gd, under the title: nobody listens yet
+	launch.start_time = TimeOfDay.NIGHT
+	t.warm(Main.Tiers.LOW, launch)  # main.gd, under the title: nobody listens yet
 	t.lights_switched.connect(note)
 	t.apply_level(Main.Tiers.HIGH)
 	t.refresh()
 	said.clear()
-	t.start(flags)  # the build's end
+	t.start(launch)  # the build's end
 	_expect(said == [true], "a night launch did not switch the lights on at the build's end (%s)" % [said])
 	t.lights_switched.disconnect(note)
 	# The game clock starts in the warm-up too, and again at the build's end: a long load eats no game time.
-	flags.game_clock = true
-	flags.live_date = 20260619
-	t.warm(Main.Tiers.LOW, flags)
+	launch.game_clock = true
+	launch.live_date = 20260619
+	t.warm(Main.Tiers.LOW, launch)
 	var at := t.now_utc()
 	t._game_utc += 1800.0
-	t.start(flags)
+	t.start(launch)
 	_expect(absf(t.now_utc() - at) < 1.0, "the build's end kept %.0f s of game time from the load" % (t.now_utc() - at))
-	flags.game_clock = false
+	launch.game_clock = false
 	t.game_clock = false
-	flags.start_time = TimeOfDay.DAY
-	t.start(flags)
+	launch.start_time = TimeOfDay.DAY
+	t.start(launch)
 
 
 ## A skipped flight: the clock's look is in before the camera reaches the car (F, build 21).
