@@ -7390,13 +7390,13 @@ static func _arr_ring(pts: PackedVector2Array, cols: PackedColorArray, idx: Pack
 func _draw_phone() -> void:
 	var c := _phone_button.size * 0.5
 	if phone_badge > 0:  # the missed calls: a red disc with the count, top right
-		var bc := c + Vector2(13.0, -13.0) * pt
-		_phone_button.draw_circle(bc, 8.0 * pt, UiKit.ALERT)
+		var bc := c + Vector2(12.0, -12.0) * pt
+		_phone_button.draw_circle(bc, 10.0 * pt, UiKit.ALERT)
 		var font := ThemeDB.fallback_font
-		var fs := _px(T_LABEL)
+		var fs := _px(UiKit.T_META)
 		var txt := str(mini(phone_badge, 9))
 		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		_phone_button.draw_string(font, bc + Vector2(-w * 0.5, fs * 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+		_phone_button.draw_string(font, bc + Vector2(-w * 0.5, fs * 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.ON_ALERT)
 
 
 ## CO TERAZ?'s badge: `n` missed calls on the phone button (0 takes it away).

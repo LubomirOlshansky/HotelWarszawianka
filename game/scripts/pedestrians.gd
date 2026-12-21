@@ -176,7 +176,7 @@ const PORTAL_SHARE := 0.12
 var _busy_s := PackedFloat32Array()
 
 
-func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dictionary) -> void:
+func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dictionary, seed_value := 1611) -> void:
 	map = map_node
 	_street = map != null and map.has_method("lid_height")
 	var has_islands := map != null and map.has_method("is_island_footway")
@@ -185,7 +185,7 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 	if traffic != null and "walker_index" in traffic:
 		_walker_index = traffic.walker_index
 		_walker_index.add_publisher(_publish_now)
-	_rng.seed = 1611
+	_rng.seed = seed_value
 	var water: Array[PackedVector2Array] = []
 	for a in data.get("areas", []):
 		if a["k"] == "water":
