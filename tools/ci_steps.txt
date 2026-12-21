@@ -49,6 +49,7 @@ chainstores          quick
 chair3dclock         quick
 chair3dflow          quick
 chair3dpack          quick
+chair3dpackv2        quick
 chair3dsim           quick
 chairrace            quick
 chairs-door          smokelong slow
