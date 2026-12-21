@@ -6,3 +6,6 @@
 
 ## Roadmap
 - added: "Night meet Phase A: active, fast, fair (A1 bugs, A2 shared finish, A3 no standing, A4 race gaps, A5 drag timing)"
+
+## Decisions
+- none: the meet's checkpoint is one more validated keep key in wallet.gd (the existing save owner), written with the race respect in wallet.pay's single save; no new owner, pattern or default

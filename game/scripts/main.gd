@@ -4463,6 +4463,7 @@ func _load_settings() -> void:
 		Access.left_handed = true
 	if flags._flag_color_safe:
 		Access.color_safe = true
+		Access.push_lights()
 	if not flags._flag_size:
 		base_size = FollowCamera.AERIAL_VIEW if settings.camera_view == FollowCamera.VIEW_AERIAL else settings.view
 	if not flags._flag_pitch:

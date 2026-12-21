@@ -543,7 +543,7 @@
 # `tajny` runs game/tools/check_tajny.gd (F 2026-11-26, the Tajny klient opening): Kebabulo's grade and
 # roast, when the opening is due, KEBAB U KEMALA's line, every line and time it asks for; no map (CI too).
 # `tajny-run` (local, slow) plays it headless with --tajny --autopilot from the call to the CO DALEJ? card.
-# `opening-drive` (local, slow) plays the production first delivery on the prebuilt city and answers the ring at road speed.
+# `opening-drive` (smoke, slow; local until 20 Dec: the first minutes now break a pull request, not a night) plays the production first delivery on the prebuilt city and answers the ring at road speed.
 # `kebabstand` runs game/tools/check_kebab_stand.gd (the Tajny klient's 2D stand, phase 2): the stands'
 # menus, the pour (dry, good, jacket, auto-pour), an order to the end, the words and the buttons' fit,
 # and the view playing a whole order by itself.
