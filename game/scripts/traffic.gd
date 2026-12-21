@@ -4068,6 +4068,10 @@ func _drive(d: Driver, dt: float) -> void:
 		if blocker == null and recovery_obstacle != 0:
 			blocker = instance_from_id(recovery_obstacle) as Driver
 		if d.recovery.gridlocked(self, d, dt, gap, lead_v, blocker, player_gap, red, yield_gap, cut_wait):
+			# An unstarted U-turn can be abandoned in place once the forward
+			# route is available again. A car already on the arc must finish it.
+			if d.in_conn and d.conn_end >= 0.0 and d.cu <= 0.0001 and _forward_route_ready(d):
+				_leave_uturn(d)
 			d.back = BACK_NONE
 			d.back_v = 0.0
 			d.back_wait = 0.0
@@ -5885,14 +5889,24 @@ func _reverse_uturn(d: Driver, dt: float) -> void:
 		d.ls = d.conn_end - (d.conn_len - d.cu)
 		_place(d)
 	if d.cu <= 0.0:
-		d.in_conn = false
-		d.conn_end = -1.0
-		d.ls = d.s
-		_register(d, graph.e_lane0[d.edge] + d.lane)
-		d.back = BACK_ROOM
+		# A remembered obstruction can expire while we are boxed into
+		# the turn. Rejoin the forward route before trying that arc again.
+		d.back = BACK_NONE if d.recovery != null and not d.chase and _forward_route_ready(d) else BACK_ROOM
 		d.back_v = 0.0
-		d.back_wait = -EDGE_RETRY
-		_choose_next(d)
+		d.back_wait = -EDGE_RETRY if d.back == BACK_ROOM else 0.0
+		_leave_uturn(d)
+
+
+func _forward_route_ready(d: Driver) -> bool:
+	return d.plan != null and d.plan.step(d.edge, PLAN_SLICE) and d.plan.has_way_from(d.edge, d.s)
+
+
+func _leave_uturn(d: Driver) -> void:
+	d.in_conn = false
+	d.conn_end = -1.0
+	d.ls = d.s
+	_register(d, graph.e_lane0[d.edge] + d.lane)
+	_choose_next(d)
 
 
 ## Turning back: the frames in which racer d backs up for room and waits for the oncoming lane

@@ -2127,8 +2127,41 @@ func _check_racer_recovery(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		traffic.obstruction_horn.disconnect(listen)
 		for other: Traffic.Driver in [lead, rear, d]:
 			traffic.remove(other)
+	_check_recovery_release_at_uturn_entry(traffic, car)
 	traffic.queue_free()
 	await process_frame
+
+
+## A later gridlock can catch the racer before it has moved onto a U-turn arc.
+func _check_recovery_release_at_uturn_entry(traffic: Traffic, car: Node3D) -> void:
+	var g := traffic.graph
+	var edge := 2938 # Ludna
+	var finish := g.e_b[edge]
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), edge, 0, g.e_s0[edge] + 12.0)
+	d.race_accel = 4.0
+	traffic.race_to(d, finish, g.distances_to(finish), RacePlanner.new(g).plan(finish, {}, 15.0))
+	traffic.player_on_road = false
+	_edge_view(traffic, d.pos)
+	if not traffic._u_turn(d):
+		problems.append("C6b repeat release: could not set up the U-turn")
+	else:
+		var lead := traffic.add_car(d.next_edge, 0, d.conn_end, 0, Color.WHITE)
+		lead.held = true
+		d.recovery.failed = true
+		d.recovery.set("_gridlock_wait", 36.0)
+		d.recovery.set("_gridlock_at", d.pos)
+		var knots := traffic.knots_broken
+		_edge_tick(traffic, d)
+		if traffic.knots_broken != knots + 1 or d.in_conn or d.edge != edge or not d.recovery.failed:
+			problems.append("C6b repeat release: bypass %s, still on U-turn %s, edge %d, failed %s" %
+					[d.recovery.releasing, d.in_conn, d.edge, d.recovery.failed])
+		traffic.remove(lead)
+		if not d.in_conn and traffic._u_turn(d):
+			d.back = Traffic.BACK_UTURN_REVERSE
+			traffic._reverse_uturn(d, 1.0 / 60.0)
+			if d.in_conn or d.back != Traffic.BACK_NONE:
+				problems.append("C6b repeat release: retreat retried the obsolete U-turn")
+	traffic.remove(d)
 
 
 ## Two perpendicular approaches and a through lane in each direction.

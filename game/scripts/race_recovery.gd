@@ -45,6 +45,7 @@ var _switches := 0
 var _switch_point := Vector3.ZERO
 var _probe_plan
 var _probe_exit := -1
+var _probe_time := INF
 var _retry_obstacle := Vector2i(-1, 0)
 var _lane_tried := false
 var _departure_tried := false
@@ -380,21 +381,30 @@ func tick(traffic: Traffic, d: Traffic.Driver, dt: float, desired: float, gap: f
 		return false
 
 	if _probe_exit >= 0:
-		if departure and _retry_obstacle == Vector2i(d.edge, obstacle) \
+		if (departure or d.in_conn) and _retry_obstacle == Vector2i(d.edge, obstacle) \
 				and _probe_plan == d.plan and _probe_exit == d.next_edge:
 			if not d.plan.step(d.edge, Traffic.PLAN_SLICE):
 				return true
-			if d.plan.has_way_from(d.edge, d.s):
-				d.plan_edge = -1
-				d.wrong_edge = -1
-				d.way_rolled = true
-				traffic._way_clear(d)
-				traffic._choose_next(d)
-				if d.next_edge >= 0 and d.next_edge != _probe_exit:
+			var station := traffic.graph.e_s1[d.edge] if d.in_conn else d.s
+			var retreat := d.cu / Traffic.BACK_TURN if d.in_conn else 0.0
+			if d.plan.detour_beats_wait(_probe_exit, d.edge, station, _probe_time, retreat):
+				var accepted := false
+				if d.in_conn:
+					accepted = traffic._curve_back(d, true)
+				else:
+					d.plan_edge = -1
+					d.wrong_edge = -1
+					d.way_rolled = true
+					traffic._way_clear(d)
+					traffic._choose_next(d)
+					accepted = d.next_edge >= 0 and d.next_edge != _probe_exit
+				if accepted:
 					_probe_plan = null
 					_probe_exit = -1
 					traffic.turned_back.emit(d)
 					return true
+			if d.in_conn:
+				refused_turn_back()
 		_cancel_departure_probe()
 	var now := traffic.graph.clock
 	_observe(d, now, dt, gap > Traffic.HELD_GAP and d.pass_t <= 0.0)
@@ -483,22 +493,15 @@ func _retry(traffic: Traffic, d: Traffic.Driver, dt: float, departure: bool, obs
 			_schedule_retry()
 			traffic._retreat_from_cut(d, dt)
 			return false
-		elif d.next_edge >= 0 and d.conn_end < 0.0:
-			_block(traffic, d, d.next_edge)
-			if not d.plan.step(d.edge, Traffic.PLAN_SLICE):
-				return true
-			if d.plan.has_way_from(d.edge, traffic.graph.e_s1[d.edge]) and traffic._curve_back(d, true):
-				_schedule_retry()
-				return false
+		if not _departure_tried and d.next_edge >= 0 and d.conn_end < 0.0:
+			return _start_departure_probe(traffic, d, traffic.graph.e_s1[d.edge])
 		refused_turn_back()
 		_retry_physical()
 	elif departure and not _departure_tried:
+		if d.next_edge >= 0 and _has_other_departure(traffic, d):
+			return _start_departure_probe(traffic, d, d.s)
 		_departure_tried = true
 		_retry_physical()
-		if d.next_edge >= 0 and _has_other_departure(traffic, d) and d.plan.block(PackedInt32Array([d.next_edge])):
-			_probe_plan = d.plan
-			_probe_exit = d.next_edge
-			return true
 	elif d.finish_zone.z <= 0.0 or not d.plan.ends_on(d.edge, d.s):
 		var wall := lead != null and lead.parked and traffic._walled(d.edge, lead.ls)
 		_block(traffic, d, d.edge, wall)
@@ -520,6 +523,21 @@ func _retry(traffic: Traffic, d: Traffic.Driver, dt: float, departure: bool, obs
 		refused_turn_back()
 		_retry_physical()
 	return false
+
+
+func _start_departure_probe(traffic: Traffic, d: Traffic.Driver, station: float) -> bool:
+	if not d.plan.step(d.edge, Traffic.PLAN_SLICE):
+		return true
+	_departure_tried = true
+	_retry_physical()
+	_probe_time = d.plan.left(d.edge, station, 0.0)
+	if not d.plan.block(PackedInt32Array([d.next_edge])):
+		if d.in_conn:
+			refused_turn_back()
+		return false
+	_probe_plan = d.plan
+	_probe_exit = d.next_edge
+	return true
 
 
 func _has_other_departure(traffic: Traffic, d: Traffic.Driver) -> bool:

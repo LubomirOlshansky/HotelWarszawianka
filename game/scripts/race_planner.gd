@@ -948,6 +948,16 @@ class Plan:
 			_memory.blocked.erase(edge)
 		restart()
 
+	## Compare settled race times at the same junction. The temporary exclusion
+	## is how long we expect to wait for the obstruction to clear.
+	func detour_beats_wait(blocked: int, edge: int, s: float, direct: float, retreat: float) -> bool:
+		if not shut.has(blocked) or not has_way_from(edge, s):
+			return false
+		var wait := RoadMemory.SECONDS
+		if _memory != null:
+			wait = maxf(float(_memory.blocked.get(blocked, graph.clock)) - graph.clock, 0.0)
+		return left(edge, s, 0.0) + retreat <= direct + wait
+
 	## Seed a fresh search, or reopen roads whose observations expired during this search.
 	func _restore_road_memory() -> void:
 		_memory_until = INF

@@ -116,6 +116,7 @@ func _run() -> void:
 	_wrong_and_tight()
 	_retarget_memory()
 	_races()
+	_recovery_detour()
 	_circle()
 	_care()
 	_bench.close()
@@ -325,6 +326,15 @@ func _race(name: String, over := {}) -> Dictionary:
 	var r: Dictionary = _bench.race(spec)
 	_expect(not r.has("error"), "the race %s runs (%s)" % [r["id"], r.get("error", "")])
 	return r
+
+
+func _recovery_detour() -> void:
+	var race := _race(MIKE, {"situation": "heavy", "seed": 4})
+	# The briefly blocked exit from Leona Kruczkowskiego sends this draw around
+	# the block via edge 4589. Waiting for that exit is much cheaper.
+	var driven: Array = race.get("edges", [])
+	_expect(4441 in driven and 4589 not in driven,
+			"Mike's temporary connector blockage must wait for edge 4441 instead of detouring through edge 4589")
 
 
 func _races() -> void:
