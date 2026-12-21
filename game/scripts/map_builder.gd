@@ -35,6 +35,10 @@ const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const WallMarks := preload("res://scripts/wall_marks.gd")
 ## Pasaż Wiecha's white Y masts stand in place of the map's lamps there (first_scene.gd PASAZ).
 const FirstScene := preload("res://scripts/first_scene.gd")
+## The chain stores' fronts (chain-shops plan v2, 2026-12-20): the kit and the store table.
+const FrontKit := preload("res://scripts/front_kit.gd")
+const ChainCatalogue := preload("res://scripts/chain_catalogue.gd")
+const CHAIN_STORES := "res://data/chain_stores.json"
 ## Tile size for instanced things (trees, lamps, parked cars). Loop 2b: 512 m (was 256): one
 ## MultiMesh is one draw call, and the iPhone pays per draw call, not per instance.
 const INSTANCE_TILE := 512.0
@@ -142,7 +146,10 @@ const RED_SHEET := "#93493b"
 const TILE_RED := "#a85a40"
 const MDM_REACH := 430.0   ## m from Plac Konstytucji: Marszałkowska's socialist-realist blocks
 const ROOFS := ["#8d8882", "#7d726a", "#9b9187", "#72777c", "#857a70"]
-const GLASS := ["#8fb4cb", "#9fbfd2", "#7ea4bd", "#a9c3cf"]
+## Darker fallback walls for generic towers. The old palette still tints explicit colours
+## and supplies the wall-derived roof when no roof colour was mapped.
+const TALL_WALLS := ["#3b536b", "#455e74", "#374f67", "#506779"]
+const TALL_COLOUR_TINTS := ["#8fb4cb", "#9fbfd2", "#7ea4bd", "#a9c3cf"]
 const CANOPY_SUMMER := ["#4e8a3b", "#5d9a44", "#437c36", "#6aa64c", "#5a8f3e"]
 ## Trees thread (2026-11-15): the far sectors' tree blobs (sector_proxies.gd) in mid-November, the
 ## near crowns' mix (TREE_LOOK) seen from afar: bare twigs, yellow and russet leaves, a little green.
@@ -379,6 +386,9 @@ var _gn := PackedVector3Array()
 ## Materials and meshes every sector shares (trees, lamps, signals, parked cars, props,
 ## halos, neon), made once: one per city, never one per sector.
 var _shared := {}
+## The placed rows of game/data/chain_stores.json (tools/chain_stores.py), read once on the main
+## thread at setup (`_load_chain_stores`): a sector built on the streamer's worker only reads them.
+var _chain_stores: Array = []
 
 
 func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial) -> Dictionary:
@@ -405,6 +415,7 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 	var marks := Landmarks.new(self, data)
 	_marks = marks
 	landmark_info = marks.info
+	_load_chain_stores()   # the whole city (--monolithic, check_streaming's reference) has the chain fronts too
 	_build_parts(marks, false)
 	_build_collision()
 	_index_raised()
@@ -507,6 +518,7 @@ func setup_streamed(index: Dictionary, building_mat: ShaderMaterial, flat_mat: S
 			_natural_boxes.append(_poly_box(line[0]).grow(8.0))
 	_index_raised()
 	_make_shared()
+	_load_chain_stores()
 	# The walls look's switch-on (2026-12-05): every sector build asks GpuQuirks.panels() (city_barriers.gd
 	# build_barriers, under the default look panels), and its first answer reads the adapter's name from
 	# the RenderingServer, a call that waits for the main thread. Read here, on the main thread, before the
@@ -1263,7 +1275,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	if _cancelled():
 		return
 	if not roofs_only:
-		_aviation_lamps(marks)
+		_aviation_lamps(marks.aviation_for_halos())
 	if not _in_sector:
 		_pick = marks.pick_grid()
 	elif _merge:
@@ -1319,6 +1331,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	if _cancelled():
 		return
 	_build_props()
+	_build_chain_fronts()
 	_bridge_pockets(keep, marks)
 
 
@@ -12349,10 +12362,11 @@ func _build_buildings(st, keep: Array, marks) -> void:
 								Vector3(a.x, g1, a.y)], {"same": true, "h": h if h > 0.5 else float(SmallBuildings.LOOK.get(use, SmallBuildings.LOOK["unknown"])[2])})
 			continue
 		var glass := h > 55.0
-		var wall := _osm_colour(bld["c"], Color(GLASS[hsh % GLASS.size()] if glass else FACADES[hsh % FACADES.size()]))
+		var wall := _tall_wall_colour(bld["c"], hsh) if glass \
+				else _osm_colour(bld["c"], Color(FACADES[hsh % FACADES.size()]))
 		var roof := _osm_colour(bld["rc"], Color(ROOFS[hsh % ROOFS.size()]))
 		if glass and str(bld["rc"]) == "":
-			roof = wall.darkened(0.25)
+			roof = _osm_colour(bld["c"], Color(TALL_COLOUR_TINTS[hsh % TALL_COLOUR_TINTS.size()])).darkened(0.25)
 		# Alpha tells the building shader which window pattern to draw.
 		wall.a = 0.5 if glass else 1.0
 		_uv2 = Vector2(fposmod(hsh * 0.6180339887, 1.0), h)
@@ -13474,13 +13488,17 @@ func _tri_shaded(st, a: Vector3, b: Vector3, c: Vector3, n: Vector3,
 		st.add_vertex(v[0])
 
 
-func _osm_colour(value, fallback: Color) -> Color:
+## Keep the mapped tint when a tall wall has a colour, even though its fallback is darker.
+static func _tall_wall_colour(value: Variant, hsh: int) -> Color:
+	return _osm_colour(value, Color(TALL_COLOUR_TINTS[hsh % TALL_COLOUR_TINTS.size()]),
+			Color(TALL_WALLS[hsh % TALL_WALLS.size()]))
+
+
+static func _osm_colour(value: Variant, fallback: Color, unmapped := Color.TRANSPARENT) -> Color:
 	var s := str(value).strip_edges().to_lower().replace("grey", "gray")
-	if s == "":
-		return fallback
-	var c := Color.from_string(s, Color(0, 0, 0, 0))
+	var c := Color.from_string(s, Color.TRANSPARENT)
 	if c.a == 0.0:
-		return fallback
+		return unmapped if unmapped.a > 0.0 else fallback
 	# Pull mapped colours slightly towards the palette so the city reads as one piece.
 	return c.lerp(fallback, 0.3)
 
@@ -13875,6 +13893,11 @@ func _make_shared() -> void:
 	panel_material.shader = load("res://shaders/panel.gdshader")
 	panel_material.set_shader_parameter("rows", PanelRule.rows_texture())
 	_shared["panel"] = panel_material
+	# The chain stores' fronts: the actors' shader (lit glass, glowing word and mark at night), its own
+	# material so the prebuilt sectors refer to shared/chain_front.res (front_walls.gd skips it).
+	var chain_front := ShaderMaterial.new()
+	chain_front.shader = load("res://shaders/actor.gdshader")
+	_shared["chain_front"] = chain_front
 	_shared["panel_box"] = panel_box()
 	fade_materials.append(panel_material)
 	# W9: the walls' slogans and banners: wall_mark.gdshader with the atlas WallMarks draws (only under
@@ -15912,15 +15935,14 @@ const AVIATION_ONE := 14.0
 var _av_heads: Array[Transform3D] = []
 
 
-## Night plan C1: the aviation lamps of this build. A site's own lamps (`marks.aviation`, from
-## landmarks/common.gd `_red_lamp`) get a halo each; every other tower (the parts of AVIATION_H
+## Night plan C1: the aviation lamps of this build. A site's eligible registered lamps
+## get a halo each; every other tower (the parts of AVIATION_H
 ## or more, clustered) gets lamps on its tallest part, at the height the built roof grid holds
 ## there (LoD2, the map's buildings or a site, whichever stands), never a second set on a site's
 ## tower. Built after the landmarks, so the roof grid is whole; tiles outside the sector drop
 ## their lamps in `_tree_multimesh`, as the street lamps' are.
-func _aviation_lamps(marks) -> void:
+func _aviation_lamps(site_pts: PackedVector3Array) -> void:
 	_av_heads.clear()
-	var site_pts: PackedVector3Array = marks.aviation
 	for p in site_pts:
 		_av_heads.append(_av_transform(p))
 	var parts: Array = []  # [poly, box, h]
@@ -16344,6 +16366,57 @@ func _build_props() -> void:
 	glows.resize(shelters.size() / 3)
 	glows.fill(SHELTER_GLOW)
 	_props(_shared["shelter"], _shared["fixture"], shelters, 4.0, none, false, glows, [], &"shelter")
+
+
+## The chain stores' fronts (chain-shops plan v2, 2026-12-20; ADR-0038's "baked wall slots"): every
+## placed row of game/data/chain_stores.json whose front lies in this sector (all of them for the
+## whole city), built by front_kit.gd on the wall the table measured (tools/chain_stores.py + front_walls.gd:
+## `proud` m off the outline, the sign at the host's glass top or on an arcade's outer face) into one
+## mesh, no sun shadow: +1 draw item in a sector with a store. Both city paths run this; the prebuilt
+## sectors save it. Nothing solid: the fronts stand on their host's wall.
+func _build_chain_fronts() -> void:
+	if _chain_stores.is_empty():
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var count := 0
+	for r: Dictionary in _chain_stores:
+		var sec: Array = r["sector"]
+		if _in_sector and (int(sec[0]) != _sector.x or int(sec[1]) != _sector.y):
+			continue
+		var a := Vector2(r["a"][0], r["a"][1])
+		var b := Vector2(r["b"][0], r["b"][1])
+		var n2 := Vector2(r["n"][0], r["n"][1]).normalized()
+		var base := (a + b) * 0.5 + n2 * float(r["proud"])
+		var n := Vector3(n2.x, 0.0, n2.y)
+		var x := Vector3.UP.cross(n).normalized()   # x along the wall, y up, z out to the street
+		var xf := Transform3D(Basis(x, Vector3.UP, n), Vector3(base.x, ground_height(base.x, base.y), base.y) + n * 0.02)
+		var fit: Dictionary = r["fit"]
+		FrontKit.add_chain_front(st, xf, str(r["chain"]), a.distance_to(b), fit)
+		count += 1
+	if count == 0:
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "ChainFronts"
+	mi.mesh = st.commit()
+	mi.material_override = _shared["chain_front"]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_out.add_child(mi)
+
+
+## The store table, on the main thread at setup (the catalogue too: chain_catalogue.gd reads
+## chains.json on its first call, and a sector's build may run on the streamer's worker).
+func _load_chain_stores() -> void:
+	_chain_stores.clear()
+	if not FileAccess.file_exists(CHAIN_STORES):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CHAIN_STORES))
+	if not parsed is Dictionary:
+		push_error("map: %s is broken (re-run tools/chain_stores.py resolve)" % CHAIN_STORES)
+		return
+	for r: Dictionary in parsed.get("stores", []):
+		if str(r.get("state", "")) == "placed" and ChainCatalogue.has(str(r["chain"])):
+			_chain_stores.append(r)
 
 
 ## The Royal Route's black granite benches (the Chopin benches, with the button that plays him):

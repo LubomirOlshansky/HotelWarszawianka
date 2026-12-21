@@ -73,6 +73,9 @@ const TABLE: Array[Dictionary] = [
 			"solo": ["mdm"]},
 	{"key": "deska_garden", "script": "res://scripts/deska_garden.gd", "node": "DeskaGarden", "tris": 1230, "own": 0,
 			"solo": ["deski"]},
+	# The fronts study (front_kit.gd): built only with --front-study (`study` rows wait for their flag).
+	{"key": "front_study", "script": "res://scripts/front_study.gd", "node": "FrontStudy", "tris": 9000, "own": 0,
+			"study": true},
 ]
 
 ## Per place key: {"tris": triangles (poured and own), "own": draw items of its own, "ms": build ms}.
@@ -100,6 +103,8 @@ func build(map: Node3D, ctx: Dictionary, solo_site := "") -> void:
 	var own_all := 0
 	for row: Dictionary in TABLE:
 		if solo_site != "" and not (row.get("solo", []) as Array).has(solo_site):
+			continue
+		if row.get("study", false) and str((ctx.get("logs", {}) as Dictionary).get(row["key"], "")) == "":
 			continue
 		var t0 := Time.get_ticks_usec()
 		var place := (load(row["script"]) as GDScript).new() as Node3D
