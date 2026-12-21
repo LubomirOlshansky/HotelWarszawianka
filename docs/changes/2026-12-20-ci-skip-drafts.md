@@ -6,8 +6,4 @@
 - ticked: none (tooling)
 
 ## Decisions
-- none: a workflow condition, not a global architecture record.
-
-## Notes
-- A skipped `gate` (a draft PR) is never green evidence: a draft cannot merge, and release evidence (`tools/release_evidence.py`) needs the exact-sha run. Marking the PR ready for review starts `verify`.
-- Auto-merge is not enabled on drafts (GitHub does not allow it), so nothing merges on a skipped gate.
+- none: a workflow condition, not a global architecture record. A skipped `gate` (a draft PR) is never green evidence: drafts cannot merge, and release evidence needs the exact-sha run; marking ready for review starts `verify`. Auto-merge is not enabled on drafts, so nothing merges on a skipped gate.
