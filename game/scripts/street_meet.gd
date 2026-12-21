@@ -25,13 +25,11 @@ extends "res://scripts/activity.gd"
 ##
 ## **The drag.** On night one an exhibition pair launches as you approach. Drive slowly onto the
 ## start marker or use START DRAG (the context button) to stage next to Tadek's tinted Nisan
-## Skajlajner (a parody of a Japanese GT). The tree (TREE_*): three ambers,
-## green; moving before green is FALSTART (a loss). Four gears (GEARS, a share of the drag top,
-## DRAG_TOP × the car's): at the top of each the button says BIEG!: on time (PERFECT s) is a burst
-## (SHIFT_BOOST), late is just a shift, never is an auto-shift after AUTO_SHIFT s. The nitro button
-## works (a bottle on loan from the second night, without the garage's). Tadek's run is the "ok" run of the same car
-## (sim_run) sped up to between it and a clean run (RIVAL_SKILL), so clean shifts or the nitro
-## win. On the line and in the run the car holds the strip's line and any gas is full gas
+## Skajlajner (a parody of a Japanese GT). The tree (TREE_*) counts three ambers to green. Moving
+## before green is FALSTART. Four shifts through five gears, with a burst for PERFECT, plain pull
+## for GOOD and reduced pull for early or late shifts. The box rescues a missed shift after
+## AUTO_SHIFT s. From night two the strip loans one single-use bottle. Tadek uses the same car
+## with the timing in TADEK for the current night. On the line and in the run the car holds the strip's line and any gas is full gas
 ## (hold_car): a drag is the launch and the shifts, not the steering (PT-33: the point-to-steer
 ## stick's aim and a part push lost 1.4 s against the sums). 402 m. A win: RESPECT, the club card (wallet.keep `wnrc_member`), the best time; a loss:
 ## REWANŻ.
@@ -44,8 +42,7 @@ extends "res://scripts/activity.gd"
 ## (stop on it to stage), a big 3-2-1-START! count, and a rev counter (DragTacho) you shift on
 ## yourself. Then, as in the CSR-style drag games: on the line the gas only revs the engine (keep the
 ## needle in the blue launch zone at green: a perfect launch; over it wheelspin, under it a bog;
-## no false start by gas any more), and a shift in the yellow is "good", in the green "perfect",
-## before the yellow "early", long on the limiter "late". During the drag the radio ticker,
+## no false start by gas any more). During the drag the radio ticker,
 ## info notes and flavour toasts wait (hud.set_hush) and the bubbles are cleared.
 ##
 ## **On the activity kit** (activity.gd, tech-debt TD-1): the kit holds the ringing phone, the offer
@@ -216,21 +213,18 @@ const GEARS := [0.26, 0.44, 0.62, 0.81, 1.0]
 const GEAR_PULL := [1.0, 0.60, 0.40, 0.29, 0.22]
 ## The BIEG! button: shown from SHIFT_SHOW of the gear's top, "TERAZ" from SHIFT_AT; pressed within
 ## PERFECT s of that, a perfect shift (accel × SHIFT_BOOST for BOOST_S s); before SHIFT_AT, early
-## (accel × EARLY_BOG for BOG_S s); nothing for AUTO_SHIFT s, the box shifts itself.
+## (reduced pull for SHORT_S s); nothing for AUTO_SHIFT s, the box shifts itself.
 const SHIFT_SHOW := 0.82
 const SHIFT_AT := 0.96
 const PERFECT := 0.12
 const SHIFT_BOOST := 1.7
 const BOOST_S := 1.1
-## A shift before the yellow (ZA WCZEŚNIE): pull x EARLY_BOG for EARLY_S s; a launch that bogs: x LAUNCH_BOG for
-## BOG_S s; in the yellow (KRÓTKO / SHORT) the pull is x SHORT_MIN to 1 by how near the green, for SHORT_S s;
-## later than GOOD_LATE s past the green (ZA PÓŹNO): x LATE_MULT for LATE_S s.
-const EARLY_BOG := 0.55
-const EARLY_S := 0.9
+## An early shift loses pull for SHORT_S s: SHORT_MIN before yellow, easing to full pull at green.
+## A bogged launch gets LAUNCH_BOG for BOG_S s. Late shifts get LATE_MULT for LATE_S s.
 const LAUNCH_BOG := 0.6
 const BOG_S := 0.6
-const SHORT_MIN := 0.55
-const SHORT_S := 0.7
+const SHORT_MIN := 0.40
+const SHORT_S := 1.0
 const LATE_MULT := 0.8
 const LATE_S := 0.5
 ## F 2026-11-08 ("a gearbox you shift yourself, with a rev counter and its zones"): the box never
@@ -238,10 +232,10 @@ const LATE_S := 0.5
 ## (a late, slow shift). The tacho (DragTacho) shows the zones: yellow from SHIFT_SHOW, green from
 ## SHIFT_AT, red the limiter.
 const AUTO_SHIFT := 2.5
-## The genre's grades (CSR-style drag games, F 2026-11-08 "look how arcade games do the shifting"):
-## a press in the yellow (from SHIFT_SHOW) or up to GOOD_LATE s past the green is "good" (no burst,
-## no bog); before the yellow "early" (a bog); later than GOOD_LATE on the limiter "late".
+## After PERFECT expires, the shift stays GOOD until this many seconds past green.
 const GOOD_LATE := 0.35
+## A finish within five milliseconds either way goes to the player.
+const FINISH_TIE_S := 0.005
 ## The launch (the same games): on the line the car is held and the gas only revs the engine; the
 ## needle climbs REV_UP a second with the gas, falls REV_DOWN without. At green the needle in the
 ## launch zone LAUNCH (shares of the dial's 0-1 rev range) is a perfect start (a burst); over
@@ -472,9 +466,6 @@ var _planner: RacePlanner
 var _show_profile := PackedFloat32Array()
 var _show_t := 0.0
 var _rival_profile := PackedFloat32Array()
-var _rival_k := 1.0
-## His run\'s time from the line (s): shown on the card when you beat him before he crossed.
-var _rival_time := 0.0
 var _tree: DragTree
 ## Delayed feedback belongs to the drag attempt that armed it.
 var _drag_attempt := 0
@@ -485,7 +476,7 @@ var _tree_t := 0.0
 var _green_at := 0.0
 ## The drag's clock from green (the kit's `_run_t` is not this one).
 var _drag_t := 0.0
-var _react := -1.0
+var _launch_grade := ""
 var _gear := 0
 var _shift_w := -1.0
 var _boost_t := 0.0
@@ -503,11 +494,10 @@ var _accel_was := 1.0
 ## True from the line until `_restore_car`: the car wears the drag tune, so a second `_stage` (a
 ## rematch that skipped the restore) must not take that tune for the car's own.
 var _tuned := false
-var _nitro_was := false
+var _high_was := 1.0
+var _fade_was := -1.0
 ## The difficulty of both races, frozen when the night is accepted.
 var _night := 1
-var _nitro_save: Array = []
-var _nitro_charge_was := 1.0
 var _gentle_was := false
 var _rival_s := 0.0
 var _player_s := 0.0
@@ -608,20 +598,19 @@ static func place_pay(p: int) -> Array:
 	return PLACE_PAY[clampi(p - 1, 0, PLACE_PAY.size() - 1)]
 
 
-## The shift's grade: pressed `w` s after the gear's top came (negative: before it): "early",
-## "perfect" or "late".
-static func shift_grade(w: float) -> String:
-	if w < 0.0:
-		return "early"
-	return "perfect" if w <= PERFECT else "late"
-
-
-## A press's grade with the needle at `k` of the gear's cap and `w` s since the green (negative:
-## not there yet): "perfect", "good", "early" or "late".
+## The dial and shift input share this grade for `k` of the gear cap and `w` seconds since green.
+## A negative `w` means green has yet to open for this gear.
 static func shift_grade_at(k: float, w: float) -> String:
-	if w >= 0.0:
-		return shift_grade(w) if w <= PERFECT else ("good" if w <= GOOD_LATE else "late")
-	return "short" if k >= SHIFT_SHOW else "early"
+	if w < 0.0:
+		return "short" if k >= SHIFT_SHOW else "early"
+	if w <= PERFECT:
+		return "perfect"
+	return "good" if w <= GOOD_LATE else "late"
+
+
+## Interpolate the time of a forward crossing between the two distance samples of a frame.
+static func crossing_time(before: float, after: float, frame_end: float, dt: float) -> float:
+	return frame_end - dt * (after - QUARTER) / (after - before)
 
 
 ## The pull a "short" shift (a tap in the yellow) leaves: SHORT_MIN at the yellow's start, 1 at the green.
@@ -687,10 +676,11 @@ static func sim_run(accel: float, top: float, react: float, delay: float, boost:
 					gear += 1
 					shifts += 1
 					at_cap = -1.0
-					last_perfect = boost and d <= PERFECT
+					var grade := shift_grade_at(SHIFT_AT, d)
+					last_perfect = boost and grade == "perfect"
 					if last_perfect:
 						boost_t = BOOST_S
-					elif d > GOOD_LATE:
+					elif grade == "late":
 						late_t = LATE_S
 					if gear == bottle_gear:
 						bottle_t = STRZAL_S if last_perfect else NITRO_S
@@ -1231,9 +1221,8 @@ class DragTree extends Control:
 		draw_string(font, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
-## The drag's manual gearbox (F 2026-11-08): a rev counter at the bottom middle, 0-9 thousand, its
-## zones (yellow: get ready; green: shift now, a perfect shift; red: the limiter), the needle, the
-## gear and the speed in the middle. A tap anywhere on it shifts up (a second finger, the gas held);
+## The drag's manual gearbox (F 2026-11-08): a rev counter with the current shift grade, needle,
+## gear and speed. A tap anywhere on it shifts up (a second finger, the gas held);
 ## the context button (keyboard, pad A) still does too.
 class DragTacho extends Control:
 	signal shift
@@ -1245,7 +1234,8 @@ class DragTacho extends Control:
 	## Show / green from the street_meet constants (shares of the gear's cap).
 	var show_at := 0.82
 	var green_at := 0.96
-	var limiter := false
+	## Grade a tap receives at the displayed sample.
+	var grade := "early"
 	## On the line: the launch zone (shares of the rev range) shown instead of the shift zones.
 	var staging := false
 	var launch := Vector2(0.55, 0.78)
@@ -1267,6 +1257,10 @@ class DragTacho extends Control:
 	## the cap, the dial to 9000).
 	static func dial(x: float) -> float:
 		return (1000.0 + 7000.0 * clampf(x, 0.0, 1.1)) / 9000.0
+
+	## Needle bounce on the limiter is disabled in Calm.
+	func limiter_offset() -> float:
+		return 0.012 * sin(_t * 70.0) + 0.015 if k >= 0.995 and not Access.calm else 0.0
 
 	func _process(dt: float) -> void:
 		if visible:
@@ -1292,8 +1286,15 @@ class DragTacho extends Control:
 		var r := radius()
 		var c := centre()
 		var top := gear >= gears - 1
-		var in_green := not top and not staging and k >= green_at
-		var flash := limiter and fmod(_t, 0.2) < 0.1
+		var phase := grade
+		var in_green := not top and not staging and phase == "perfect"
+		var late := not top and not staging and phase == "late"
+		var limiter_red := late and (Access.calm or fmod(_t, 0.2) < 0.1)
+		var shift_colour := Color(1, 1, 1, 0.75)
+		if in_green:
+			shift_colour = Color("#3cff6a")
+		elif limiter_red:
+			shift_colour = Color("#ff2a2a")
 		draw_circle(c, r * 1.08, Color(0.04, 0.04, 0.05, 0.86))
 		var w := r * 0.13
 		_arc(c, r * 0.9, 0.0, 1.0, w, Color(1, 1, 1, 0.14))
@@ -1302,7 +1303,7 @@ class DragTacho extends Control:
 			_arc(c, r * 0.9, dial(launch.x), dial(launch.y), w * (1.35 if in_l else 1.0), Color("#38f6ff"))
 		elif not top:
 			_arc(c, r * 0.9, dial(show_at), dial(green_at), w, Color("#ffb21e"))
-			_arc(c, r * 0.9, dial(green_at), dial(1.0), w * (1.35 if in_green else 1.0), Color("#3cff6a"))
+			_arc(c, r * 0.9, dial(green_at), dial(1.0), w * (1.35 if in_green else 1.0), shift_colour)
 		_arc(c, r * 0.9, dial(1.0), 1.0, w, Color("#ff2a2a"))
 		var font := get_theme_default_font()
 		for n in 10:
@@ -1312,9 +1313,7 @@ class DragTacho extends Control:
 			var fs := int(r * 0.13)
 			var tw := font.get_string_size(str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			draw_string(font, c + dir * r * 0.6 + Vector2(-tw * 0.5, fs * 0.35), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.6))
-		var f := dial(k)
-		if k >= 0.995:
-			f += 0.012 * sin(_t * 70.0) + 0.015  # bouncing on the limiter
+		var f := dial(k) + (0.0 if staging else limiter_offset())
 		var a := deg_to_rad(135.0) + deg_to_rad(270.0) * f
 		var nd := Vector2(cos(a), sin(a))
 		draw_line(c - nd * r * 0.12, c + nd * r * 0.86, Color("#ff3d6e"), maxf(3.0, r * 0.045), true)
@@ -1328,16 +1327,21 @@ class DragTacho extends Control:
 		var sw := font.get_string_size(sp, HORIZONTAL_ALIGNMENT_LEFT, -1, ss).x
 		draw_string(font, c + Vector2(-sw * 0.5, r * 0.5), sp, HORIZONTAL_ALIGNMENT_LEFT, -1, ss, Color(1, 1, 1, 0.8))
 		# PT-50: the shift word only from the yellow.
-		if (top or k < show_at) and not staging:
+		if (top or phase == "early") and not staging:
 			return
-		var word := Lang.pick("BIEG ⬆ TERAZ!", "SHIFT ⬆ NOW!") if in_green or limiter else Lang.pick("BIEG ⬆", "SHIFT ⬆")
+		var word := Lang.pick("BIEG ⬆", "SHIFT ⬆")
 		if staging:
 			word = Lang.pick("GAZ: OBROTY W NIEBIESKIM", "GAS: REVS IN THE BLUE")
+		elif in_green:
+			word = Lang.pick("BIEG ⬆ TERAZ!", "SHIFT ⬆ NOW!")
+		elif phase == "good":
+			word = Lang.pick("BIEG ⬆ DOBRZE", "SHIFT ⬆ GOOD")
+		elif late:
+			word = Lang.pick("BIEG ⬆ ZA PÓŹNO", "SHIFT ⬆ LATE")
 		var ws := int(r * 0.2)
 		var ww := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, ws).x
-		var col := Color("#ff2a2a") if flash else (Color("#3cff6a") if in_green else Color(1, 1, 1, 0.75))
 		draw_string_outline(font, c + Vector2(-ww * 0.5, -r * 1.16), word, HORIZONTAL_ALIGNMENT_LEFT, -1, ws, maxi(3, ws / 6), Color(0.03, 0.03, 0.04, 0.9))
-		draw_string(font, c + Vector2(-ww * 0.5, -r * 1.16), word, HORIZONTAL_ALIGNMENT_LEFT, -1, ws, col)
+		draw_string(font, c + Vector2(-ww * 0.5, -r * 1.16), word, HORIZONTAL_ALIGNMENT_LEFT, -1, ws, shift_colour)
 
 
 # --- the frame ------------------------------------------------------------------------------
@@ -2733,7 +2737,7 @@ func _stage() -> bool:
 	_show_gate(true)
 	_tree_t = 0.0
 	_green_at = TREE_PRE + 3.0 * TREE_STEP + _rng.randf_range(0.0, TREE_JITTER)
-	_react = -1.0
+	_launch_grade = ""
 	_gear = 0
 	_shift_w = -1.0
 	_boost_t = 0.0
@@ -2745,35 +2749,23 @@ func _stage() -> bool:
 	_rival_s = 0.0
 	_rival_done = -1.0
 	drag_time = 0.0
-	if place_car.is_valid():
-		place_car.call(strip_at(0.0), strip_yaw())
-	_put_node(_skajlajner, strip_at(0.0, -float(strip["lane_gap"])), strip_yaw())
-	if _tuned:
-		_restore_car()
+	_restore_car()
 	_tuned = true
 	_top_was = float(car.top_mult)
 	_accel_was = float(car.accel_mult)
-	_nitro_was = bool(car.nitro_owned)
-	_nitro_charge_was = float(car.nitro_charge)
-	# One bottle from the second night, none on the first, the drag's strength (critique 3.4).
-	car.nitro_owned = _night >= 2
-	car.nitro_on = false
-	car.nitro_charge = 1.0
-	_nitro_save = [car.nitro_accel_scale, car.nitro_top_scale, car.nitro_burn_s, car.nitro_bottles, car.high_mult]
+	_high_was = float(car.high_mult)
+	_fade_was = float(car.drag_fade)
+	car.begin_event_nitro(_night >= 2, NITRO_PULL, NITRO_CAP, NITRO_S)
+	if place_car.is_valid():
+		place_car.call(strip_at(0.0), strip_yaw())
+	_put_node(_skajlajner, strip_at(0.0, -float(strip["lane_gap"])), strip_yaw())
 	car.high_mult = 1.0  # car balance (PR 4): the drag keeps its own gearing, no top-end share
-	if "drag_fade" in car:
-		car.drag_fade = DRAG_FADE
-	car.nitro_bottles = 1
-	car.nitro_accel_scale = NITRO_PULL
-	car.nitro_top_scale = NITRO_CAP
-	car.nitro_burn_s = NITRO_S
+	car.drag_fade = DRAG_FADE
 	if not car.nitro_started.is_connected(_on_nitro):
 		car.nitro_started.connect(_on_nitro)
 	car.top_mult = _top_was * DRAG_TOP * float(GEARS[0])
 	var rr := rival_run(float(car.accel) * _accel_was, float(car.max_speed) * _top_was * DRAG_TOP, _night, randi())
 	_rival_profile = rr[0]
-	_rival_k = rr[1]
-	_rival_time = float(rr[2])
 	if police != null and "gentle" in police:
 		_gentle_was = bool(police.gentle)
 		police.gentle = true
@@ -2800,7 +2792,7 @@ func _stage() -> bool:
 	_tacho.gear = 0
 	_tacho.k = 0.0
 	_tacho.kmh = 0.0
-	_tacho.limiter = false
+	_tacho.grade = "early"
 	_tacho.visible = true
 	_log("stage: Tadek's run %.2f s (ok %.2f, perfect %.2f), car accel %.2f top %.2f" % [rr[2], rr[3], rr[4],
 			float(car.accel) * _accel_was, float(car.max_speed) * _top_was])
@@ -2809,7 +2801,7 @@ func _stage() -> bool:
 
 ## Called by main.gd after the controls set the car's inputs: on the line and in the run the car
 ## points down the strip (back to its line if it drifted) and any gas is full gas. On the line the
-## gas still moves it (a false start stays possible).
+## gas only revs the engine.
 func hold_car(c: Node) -> void:
 	if c == null or not (stage == Stage.LINE or stage == Stage.DRAG) or not bool(strip.get("ok", false)):
 		return
@@ -2820,8 +2812,6 @@ func hold_car(c: Node) -> void:
 		_rev_gas = float(c.throttle) > 0.05 or bool(c.nitro_on)
 		c.throttle = 0.0
 		c.nitro_on = false
-		if "nitro_wait" in c:
-			c.nitro_wait = true
 
 
 ## hold_car's inputs for a car on a strip ({start, dir, right} as Vector2s), static for the check.
@@ -2840,6 +2830,7 @@ static func hold_inputs(c: Node, on: Dictionary) -> void:
 func _drag_frame(dt: float) -> void:
 	var p := Vector2(car.global_position.x, car.global_position.z)
 	var rel: Vector2 = p - (strip["start"] as Vector2)
+	var player_before := _player_s
 	_player_s = rel.dot(strip["dir"])
 	var lat := rel.dot(strip["right"])
 	if stage == Stage.LINE:
@@ -2864,8 +2855,7 @@ func _drag_frame(dt: float) -> void:
 			_tree.green = true
 			_tree.queue_redraw()
 			stage = Stage.DRAG
-			if "nitro_wait" in car:
-				car.nitro_wait = false  # N1: a tap kept on the line fires with the green
+			car.nitro_wait = false  # A tap kept on the line fires with the green.
 			_drag_t = 0.0
 			_tacho.staging = false
 			_launch(launch_grade(_revs, _night))
@@ -2876,13 +2866,26 @@ func _drag_frame(dt: float) -> void:
 	# PT-63: every frame, not every TICK (at 160 km/h a car pulling onto the strip was in the player's lane
 	# before the next sweep: night 2's bottle runs hit a dark car about 330 m down).
 	_clear_strip()
-	if _react < 0.0 and _player_s > 0.5:
-		_react = _drag_t
-	# Tadek.
+	var rival_before := _rival_s
 	_rival_s = profile_at(_rival_profile, _drag_t)
 	_skajlajner.global_transform = Transform3D(Basis(Vector3.UP, strip_yaw()), strip_at(_rival_s, -float(strip["lane_gap"])))
 	if _rival_done < 0.0 and _rival_s >= QUARTER:
-		_rival_done = _drag_t
+		_rival_done = crossing_time(rival_before, _rival_s, _drag_t, dt)
+	if drag_time <= 0.0:
+		if absf(lat) > STRIP_HALF or _player_s < -10.0:
+			_drag_end(false, "off")
+			return
+		if _player_s >= QUARTER:
+			drag_time = crossing_time(player_before, _player_s, _drag_t, dt)
+	if drag_time > 0.0:
+		# Allow a rival crossing in the next sample to count as a tie too.
+		if _rival_done >= 0.0 or _drag_t - drag_time >= FINISH_TIE_S:
+			var close := _rival_done >= 0.0 and absf(drag_time - _rival_done) < FINISH_TIE_S
+			_drag_end(_rival_done < 0.0 or drag_time < _rival_done or close, "line", close)
+		return
+	if _rival_done > 0.0 and _drag_t > _rival_done + 6.0:
+		_drag_end(false, "slow")
+		return
 	# The gears: yours to shift (the tacho, or the context button); the box only saves a run
 	# left on the limiter AUTO_SHIFT s.
 	_boost_t = maxf(0.0, _boost_t - dt)
@@ -2900,31 +2903,27 @@ func _drag_frame(dt: float) -> void:
 			_shift_w = 0.0 if _shift_w < 0.0 else _shift_w + dt
 			if _shift_w >= AUTO_SHIFT:
 				_shift("auto")
-		# PT-50: the button only from the yellow (it was up from green, the needle at 1,500).
-		if v >= cap * SHIFT_SHOW and _button_needed():
-			if not hud.pill_shown("drag_shift"):
-				hud.show_pill("⬆ BIEG", "⬆ SHIFT", "drag_shift")
-		elif hud.pill_shown("drag_shift"):
-			hud.hide_pill()
+	_update_tacho(v)
+	# PT-50: the button only comes up once there is a shift window.
+	if _gear < GEARS.size() - 1 and _tacho.grade != "early" and _button_needed():
+		if not hud.pill_shown("drag_shift"):
+			hud.show_pill("⬆ BIEG", "⬆ SHIFT", "drag_shift")
 	elif hud.pill_shown("drag_shift"):
 		hud.hide_pill()
-	_tacho.k = v / maxf(cap, 0.1)
-	_tacho.gear = _gear
-	_tacho.kmh = v * 3.6
-	_tacho.limiter = _shift_w > PERFECT
 	_tree.since_green += dt
 	if _tree.visible and _drag_t > 1.5:
 		_tree.visible = false
 	elif _tree.visible:
 		_tree.queue_redraw()
-	if absf(lat) > STRIP_HALF or _player_s < -10.0:
-		_drag_end(false, "off")
-		return
-	if _player_s >= QUARTER:
-		drag_time = _drag_t
-		_drag_end(_rival_done < 0.0 or _drag_t < _rival_done, "line")
-	elif _rival_done > 0.0 and _drag_t > _rival_done + 6.0:
-		_drag_end(false, "slow")
+
+
+## Sample the current gear for both the drawing and any tap before the next frame.
+func _update_tacho(speed: float) -> void:
+	var cap := float(car.max_speed) * _top_was * DRAG_TOP * float(GEARS[_gear])
+	_tacho.k = speed / maxf(cap, 0.1)
+	_tacho.gear = _gear
+	_tacho.kmh = speed * 3.6
+	_tacho.grade = shift_grade_at(_tacho.k, _shift_w)
 
 
 ## The drag's quiet screen on or off: the HUD's ticker, notes and toasts, and every bubble.
@@ -2938,6 +2937,7 @@ func _quiet(on: bool) -> void:
 ## Green: the launch's effect, and its word in the count's place (PT-48: a banner under the green
 ## START! was lost in it; now the launch's word replaces START!, in its own colour).
 func _launch(grade: String) -> void:
+	_launch_grade = grade
 	match grade:
 		"perfect":
 			_boost_t = BOOST_S
@@ -2989,11 +2989,9 @@ func _on_nitro() -> void:
 
 
 func _shift_pressed() -> void:
-	if _gear >= GEARS.size() - 1:
+	if _gear >= GEARS.size() - 1 or drag_time > 0.0:
 		return
-	var cap := float(car.max_speed) * float(car.top_mult)
-	var k := float(car.vel.length()) / maxf(cap, 0.1)
-	_shift(shift_grade_at(k, _shift_w), k)
+	_shift(_tacho.grade, _tacho.k)
 
 
 ## A shift: "perfect" (a burst), "good" (just the gear), "short" (the yellow: a bog by how near the
@@ -3001,6 +2999,7 @@ func _shift_pressed() -> void:
 func _shift(how: String, k := 1.0) -> void:
 	_gear += 1
 	_shift_w = -1.0
+	_update_tacho(car.vel.length())
 	hud.hide_pill()
 	match how:
 		"perfect":
@@ -3009,8 +3008,8 @@ func _shift(how: String, k := 1.0) -> void:
 			_show_meet_banner(Lang.pick("IDEALNIE!", "PERFECT!"), Color("#3cff6a"), 0.7)
 			Access.buzz(40, 0.6)
 		"early":
-			_pen_m = EARLY_BOG
-			_pen_t = EARLY_S
+			_pen_m = SHORT_MIN
+			_pen_t = SHORT_S
 			_show_meet_banner(Lang.pick("ZA WCZEŚNIE", "TOO EARLY"), Color("#ffb21e"), 0.7)
 		"short":
 			_pen_m = short_mult(k)
@@ -3031,8 +3030,17 @@ func _shift(how: String, k := 1.0) -> void:
 	_log("shift to %d: %s" % [_gear + 1, how])
 
 
+## The card can show Tadek's finish even when the player crosses first. His 30 Hz profile stops
+## at the finish, with its last segment carried forward by profile_at when the last sample falls short.
+func _rival_finish_time() -> float:
+	if _rival_done >= 0.0:
+		return _rival_done
+	var last := _rival_profile.size() - 1
+	return crossing_time(_rival_profile[last - 1], _rival_profile[last], last / 30.0, 1.0 / 30.0)
+
+
 ## The run is over: the card. `how`: "line" (crossed it), "false", "off", "slow".
-func _drag_end(won: bool, how: String) -> void:
+func _drag_end(won: bool, how: String, close := false) -> void:
 	stage = Stage.RESULT
 	drag_won = won
 	# Astra bug hunt 2026-12-07 S2-4 (E07, A09): a void run leaves the chapter's last real result alone.
@@ -3098,9 +3106,12 @@ func _drag_end(won: bool, how: String) -> void:
 			pay_and_bank(0, 0, "", false)
 			wallet.save()
 		)
-	var react := "%.2f s" % _react if _react >= 0.0 else "—"
-	# Not across yet: his run's own time (he finishes it behind you).
-	var tad := "%.2f s" % (_rival_done if _rival_done > 0.0 else maxf(_rival_time, drag_time + 0.01))
+	var launch_words: Array[String] = ["—", "—"]
+	match _launch_grade:
+		"perfect": launch_words = ["idealny", "perfect"]
+		"spin": launch_words = ["buksowanie", "wheelspin"]
+		"bog": launch_words = ["za mało obrotów", "bogged down"]
+	var tad := "%.2f s" % _rival_finish_time()
 	var body := ""
 	var body_en := ""
 	var title := ""
@@ -3119,10 +3130,13 @@ func _drag_end(won: bool, how: String) -> void:
 		_:
 			title = "RESPEKT!" if won else "TADEK WYGRAŁ"
 			title_en = "RESPECT!" if won else "TADEK WON"
-			body = "Ty %s · reakcja %s · Tadek %s. %s" % ["%.2f s" % drag_time if drag_time > 0.0 else "—", react, tad,
+			body = "Ty %s · start %s · Tadek %s. %s" % ["%.2f s" % drag_time if drag_time > 0.0 else "—", launch_words[0], tad,
 					"Karta klubu %s jest twoja." % CLUB if won else MOTTO[0]]
-			body_en = "You %s · reaction %s · Tadek %s. %s" % ["%.2f s" % drag_time if drag_time > 0.0 else "—", react, tad,
+			body_en = "You %s · launch %s · Tadek %s. %s" % ["%.2f s" % drag_time if drag_time > 0.0 else "—", launch_words[1], tad,
 					"The %s card is yours." % CLUB if won else MOTTO[1]]
+			if close:
+				body = "Finisz o włos! " + body
+				body_en = "Close finish! " + body_en
 	if not _drag_valid:
 		var w := _w("pot_wait")
 		body += str(w[0]) % pot
@@ -3138,42 +3152,33 @@ func _drag_end(won: bool, how: String) -> void:
 	var buttons := PackedStringArray(["OK|OK"]) if won else PackedStringArray(["REWANŻ|REMATCH", "KONIEC|DONE"])
 	show_card([title, title_en], [body, body_en], buttons, RESULT_LIFE)
 	_line(DRAG_LINES["win" if won else ("false" if how == "false" else "lose")], 4.0)
-	_log("drag %s (%s): you %.2f s, reaction %s, Tadek %s" % ["won" if won else "lost", how, drag_time, react, tad])
+	_log("drag %s (%s): you %.3f s, launch %s, Tadek %s" % ["won" if won else "lost", how, drag_time, _launch_grade, tad])
 
 
-## The car carries the drag's borrowed tuning (staged, running or on the result card).
+## The car carries the drag's borrowed tuning while staged or running.
 func tuned() -> bool:
 	return _tuned
 
 
+## Give the road car back its own tuning and bottle before leaving the strip.
 func _restore_car() -> void:
-	if car == null:
+	if not _tuned or not is_instance_valid(car):
 		return
-	if _tuned:
-		car.top_mult = _top_was
-		car.accel_mult = _accel_was
-		_tuned = false
-	if "nitro_wait" in car:
-		car.nitro_wait = false
-	car.nitro_owned = _nitro_was
-	car.nitro_cancel()
-	car.nitro_queued = 0.0
-	if "drag_fade" in car:
-		car.drag_fade = -1.0
-	if _nitro_save.size() == 5:
-		car.high_mult = _nitro_save[4]
-		car.nitro_accel_scale = _nitro_save[0]
-		car.nitro_top_scale = _nitro_save[1]
-		car.nitro_burn_s = _nitro_save[2]
-		car.nitro_bottles = _nitro_save[3]
-		_nitro_save = []
+	_tuned = false
+	car.top_mult = _top_was
+	car.accel_mult = _accel_was
+	car.high_mult = _high_was
+	car.drag_fade = _fade_was
 	if car.nitro_started.is_connected(_on_nitro):
 		car.nitro_started.disconnect(_on_nitro)
-	# Astra bug hunt 2026-12-07 E22: the event's bottle must not change the player's charge.
-	car.nitro_charge = maxf(_nitro_charge_was, 0.0)
-	if police != null and "gentle" in police:
+	car.end_event_nitro()
+	if is_instance_valid(police) and "gentle" in police:
 		police.gentle = _gentle_was
 		police.drag_active = false
+
+
+func _exit_tree() -> void:
+	_restore_car()
 
 
 ## Ordinary traffic off the strip (out of the cars' way): all of it at the line, then any car that
