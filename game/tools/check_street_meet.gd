@@ -45,6 +45,8 @@ const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Access := preload("res://scripts/access.gd")
 const RealWallet := preload("res://scripts/wallet.gd")
+const Police := preload("res://scripts/police.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 const BAWARKA_OPEN := Upgrades.OPEN_KEY + Upgrades.MEET_CAR
 const QuestBook := preload("res://scripts/quest_book.gd")
 const BUBBLE := 90
@@ -359,11 +361,29 @@ class PlayHud extends Fakes.Hud:
 			search_prompt.clear()
 
 
+## Time only due stadium ticks, including the tick that retires the scene.
+class TimedMeet extends Meet:
+	var stadium_ticks := 0
+	var stadium_spent_usec := 0
+	var stadium_max_usec := 0
+
+	func _tick(dt: float) -> void:
+		if not _stadium_cast or _step_t + dt < TICK:
+			super(dt)
+			return
+		var started := Time.get_ticks_usec()
+		super(dt)
+		var elapsed := Time.get_ticks_usec() - started
+		stadium_ticks += 1
+		stadium_spent_usec += elapsed
+		stadium_max_usec = maxi(stadium_max_usec, elapsed)
+
+
 var problems: Array[String] = []
 var verbose := false
 var _drag_only := false
 ## The play's stand-ins and inputs.
-var _m: Meet
+var _m: TimedMeet
 var _hud: PlayHud
 var _bubbles: Fakes.Bubbles
 var _wallet: MeetWallet
@@ -932,7 +952,7 @@ func _make(g: LaneGraph, origin: Array) -> void:
 	_car = PlayCar.new()
 	for node: Node in [_hud, _bubbles, talk, _wallet, _calls, _traffic, _police, _car]:
 		world.add_child(node)
-	_m = Meet.new()
+	_m = TimedMeet.new()
 	_m.hud = _hud
 	_m.dialogue = talk
 	_m.wallet = _wallet
@@ -1837,11 +1857,16 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_check_lost_replay(false, 100, "loss")
 	_check_first_false_rematch()
 	_check_searchlight()
+	await _check_stadium_reserve_lifecycle()
 	await _check_touch_shifts()
 	await _check_a1()
 	await _check_a3()
 	_check_close_finishes()
 	_other.free()
+	_ok(_m.stadium_ticks > 0 and _m.stadium_max_usec < 2000,
+			"stadium quarter-second tick sampled and below the headless sanity cap (max %d us)" % _m.stadium_max_usec)
+	digest.append("stadium tick spent_usec max %d, mean %.2f (%d ticks)" % [_m.stadium_max_usec,
+			float(_m.stadium_spent_usec) / maxi(1, _m.stadium_ticks), _m.stadium_ticks])
 	digest.append("the play: %d nights, %d checks" % [_nights, _plays])
 
 
@@ -2161,6 +2186,70 @@ func _check_searchlight() -> void:
 		_ok(patrol != null and patrol.pooled and not patrol.active, "NM04: the scene patrol returns to its pool after " + scenario)
 	Access.calm = calm_was
 	_police.patrols_available = true
+
+
+## Drive quit and checkpoint restore through the activity with the real police and traffic pools.
+func _check_stadium_reserve_lifecycle() -> void:
+	var m := _m
+	var rig := Node3D.new()
+	m.get_parent().add_child(rig)
+	var road := Traffic.new()
+	var police := Police.new()
+	var police_hud := preload("res://scripts/hud.gd").new()
+	for node: Node in [road, police, police_hud]:
+		rig.add_child(node)
+		node.set_process(false)
+	await road.setup(m.graph, m.map, null, {})
+	police.setup({"graph": m.graph, "map": m.map, "traffic": road,
+			"car": _car, "hud": police_hud, "wallet": _wallet}, {}, rig)
+	m.police = police
+
+	var bank := _rematch_bank(false)
+	_jump("meet2")
+	_ok(_until(_in.bind(Meet.Stage.RAID2), 8.0), "NM04 audit: the first night reaches NALOT")
+	var reserve: Traffic.Driver = m._stadium_patrol
+	_ok(reserve != null and reserve.active and police._unit_of.get(reserve) == police._scene_reserve
+			and police._scene_reserve in police._units, "NM04 audit: the first raid binds the reserve")
+	_hud.abort_pressed.emit()
+	_check_stadium_reserve_idle(police, road, reserve, "after quit")
+
+	var reboot := _reload_rematch(bank)
+	_frames(Activity.RESUME_SETTLE + 1.0)
+	_ok(m.idle(), "NM04 audit: reopening after explicit quit leaves the night closed")
+	_check_stadium_reserve_idle(police, road, reserve, "after reopening the quit night")
+
+	_jump("meet2")
+	_ok(_until(_in.bind(Meet.Stage.RAID2), 8.0), "NM04 audit: the second night reaches NALOT")
+	_ok(reserve != null and m._stadium_patrol == reserve and reserve.active
+			and police._unit_of.get(reserve) == police._scene_reserve and police._units.count(police._scene_reserve) == 1,
+			"NM04 audit: the second raid binds the same reserve exactly once")
+	var centre: Vector3 = m.meets[1]["at"]
+	var safe_side := (centre - m._exit_a).slide(Vector3.UP).normalized()
+	_park_at(centre + safe_side * (Meet.SEARCH_LEAVE + 1.0))
+	_ok(_until(func() -> bool: return m.search_clear, Meet.TICK * 2.0),
+			"NM04 audit: clearing the search saves the second night's verdict")
+	var restored := _reload_rematch(reboot)
+	_ok(_until(_in.bind(Meet.Stage.TO_DRAG), Activity.RESUME_SETTLE + 2.0),
+			"NM04 audit: the saved verdict restores to the drag approach")
+	_check_stadium_reserve_idle(police, road, reserve, "after restoring the second night's verdict")
+	_hud.abort_pressed.emit()
+	_director.wallet = _wallet
+	m.wallet = _wallet
+	m.police = _police
+	restored.free()
+	reboot.free()
+	bank.free()
+	rig.free()
+
+
+## The shared dispatch pool stays full and the unbound reserve belongs to neither police list.
+func _check_stadium_reserve_idle(police: Police, road: Traffic, reserve: Traffic.Driver, when: String) -> void:
+	var unit := police._scene_reserve
+	_ok(_m._stadium_patrol == null and reserve != null and not reserve.active and reserve.slot == -1
+			and reserve not in road.drivers() and unit.driver == null and unit not in police._units
+			and unit not in police._free and police._unit_of.is_empty() and police._units.size() == Police.POOL
+			and police._free.size() == Police.POOL and road._free_slots[Traffic.Kind.POLICE].size() == Police.POOL,
+			"NM04 audit: no reserve or shared pool leak " + when)
 
 
 ## Use the real viewport input path with a gas finger owned by the real Classic HUD.

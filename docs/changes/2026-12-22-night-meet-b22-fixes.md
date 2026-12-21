@@ -11,3 +11,7 @@
 
 - Retire the stadium cast and its reserved patrol car once the player is over 150 m away and the cars are off camera. Check the moving beam against the car's swept path on the existing quarter-second tick.
 - Keep drag staging available during a pursuit started by the stadium searchlight. GAZ, HAMULEC and other HUD controls keep their own touch input.
+
+## Evidence
+
+- The headless meet check exercises quit, reopen, reserve reuse, and checkpoint restore with the real police and traffic pools. Its OK line reports the maximum and mean time for the stadium quarter-second tick.
