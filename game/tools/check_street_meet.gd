@@ -386,6 +386,7 @@ func _run() -> void:
 	_check_meshes(digest)
 	_check_lines(digest)
 	_check_rules(digest)
+	_check_pack_pace()
 	_check_drag(digest)
 	await _check_real_car(digest)
 	_check_nitro_restore()
@@ -592,6 +593,35 @@ func _check_rules(digest: PackedStringArray) -> void:
 		if Meet.can_quit(st) != want:
 			problems.append("quit in %s: %s (PT-52)" % [Meet.STAGES[st], Meet.can_quit(st)])
 	digest.append("clock, pay, shifts, quit")
+
+
+## A club racer eases its lead and repays less simulated traffic delay only when chasing.
+func _check_pack_pace() -> void:
+	const Session := Meet.RaceSession
+	var pack := Meet.PackRace.new()
+	var r := Session.Racer.new()
+	var d := Session.Traffic.Driver.new()
+	r.d = d
+	r.stats = Meet.Ladder.club(0)
+	d.race_top = r.top
+	d.race_share = r.stats["share"]
+	r.left = 100.0
+	var gap := 20.0 * Session.own_pace(r.top, d.race_share)
+	for tick in 60:
+		pack.pace_racer(r, r.left + gap)
+	_ok(d.race_effort > 0.0 and d.race_effort < Session.effort_of(20.0) and d.race_boost == 1.0,
+			"the pack eases a big lead while continuing to race")
+	r.left += gap
+	d.away_debt = 10.0
+	for tick in 60:
+		pack.pace_racer(r, 100.0)
+	_ok(d.race_boost > 1.0 and d.race_boost <= Session.catch_of(r.stats) and d.away_debt < 10.0,
+			"a trailing club racer gets capped catch-up and less offscreen traffic delay")
+	d.away_debt = 10.0
+	for tick in 60:
+		pack.pace_racer(r, r.left)
+	_ok(is_equal_approx(d.race_effort, 1.0) and d.race_boost == 1.0 and d.away_debt == 10.0,
+			"a club racer level with the player returns to its own pace")
 
 
 func _check_drag(digest: PackedStringArray) -> void:

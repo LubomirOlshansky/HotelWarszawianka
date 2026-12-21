@@ -79,6 +79,7 @@ const RacePlanner := preload("res://scripts/race_planner.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
 const RaceSignals := preload("res://scripts/race_signals.gd")
 const Ladder := preload("res://scripts/ladder.gd")
+const Settings := preload("res://scripts/settings.gd")
 
 const CLUB := "WARSAW NIGHT RACING CLUB"
 const FRIEND := "Darek „Bawarka”"
@@ -806,6 +807,23 @@ static func _finish_lane(g: LaneGraph, e: int) -> bool:
 ## The pack shares its local shortcut knowledge. Keep that field for placing all cars while
 ## individual drivers replan around obstructions.
 class PackRace extends RaceSession:
+	## Lead in seconds at which easing starts and reaches its floor, then the effort floor.
+	const PACK_LEAD_EASE: Array[float] = [1.0, 6.0, 0.68]
+	## Lag in seconds at which boost starts and peaks. Leave room for a clean player win.
+	const BOOST_GAP := Vector2(2.5, 6.5)
+	## Lag in seconds at which the pack starts getting traffic help and gets all of it.
+	const TRAFFIC_HELP_FROM := 3.0
+	const TRAFFIC_HELP_FULL := 9.0
+	## Extra following time in seconds at Low and Busy traffic, with interpolation between them.
+	const LOW_HEADWAY := 0.12
+	const BUSY_HEADWAY := 0.22
+	const LOW_DENSITY: float = Settings.TRAFFIC[1]
+	const BUSY_DENSITY: float = Settings.TRAFFIC[-1]
+	## Nearby club racers leave a wider margin when passing on the opposite side of the road.
+	const NEAR_PASS_MARGIN := 1.35
+	## Seconds of simulated traffic delay a racer far behind can carry outside the active streets.
+	const AWAY_DEBT_LIMIT := 0.5
+
 	var goal: Vector3
 	var rank_dist := PackedFloat32Array()
 
@@ -849,6 +867,30 @@ class PackRace extends RaceSession:
 
 	func metres_left(r: RaceSession.Racer) -> float:
 		return left_at(r.d.pos)
+
+	func pace_racer(r: RaceSession.Racer, player_left: float) -> void:
+		var d = r.d
+		var catch_most := catch_of(r.stats, r.ease)
+		pace_tick(r.effort, d, float(r.stats.get("mistake", 0.0)), r.left, player_left,
+				catch_most, PACK_LEAD_EASE, BOOST_GAP)
+		if not d is RaceSession.Traffic.Driver:
+			return
+		var with_player := is_finite(player_left)
+		# Pulling across to block the player can close the same lane another club racer is taking.
+		d.race_block = 0.0 if with_player else float(r.stats.get("block", 0.0))
+		var help := 0.0
+		if catch_most > 1.0 and is_finite(r.left) and is_finite(player_left):
+			var lag := (r.left - player_left) / own_pace(r.top, d.race_share)
+			help = smoothstep(TRAFFIC_HELP_FROM, TRAFFIC_HELP_FULL, lag)
+		var density: float = traffic.density if traffic is RaceSession.Traffic else LOW_DENSITY
+		var crowd := clampf(inverse_lerp(LOW_DENSITY, BUSY_DENSITY, density), 0.0, 1.0)
+		var extra := lerpf(LOW_HEADWAY, BUSY_HEADWAY, crowd) if with_player else 0.0
+		d.race_headway = RaceSession.Traffic.RACE_HEADWAY + extra
+		# Outside the live traffic, trim the estimated delay. In a live queue, use the normal
+		# passing clearance without the extra margin that cautious drivers usually ask for.
+		d.away_debt = lerpf(d.away_debt, minf(d.away_debt, AWAY_DEBT_LIMIT), help)
+		var dare := float(r.stats.get("dare", 1.0))
+		d.race_dare = lerpf(maxf(dare, NEAR_PASS_MARGIN), 1.0, help) if with_player else dare
 
 
 ## The questline's start on this map: a kerb on START's street near its point (searched in rings,
