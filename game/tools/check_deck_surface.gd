@@ -89,6 +89,9 @@ func _init() -> void:
 	# The wet pool dims where a lamp streak replaces it (ADR-0029, ADR-0036), less where none can
 	# stand; the wet pool's edge keeps half the dry curve so the road between lamps stays readable
 	# (lighting review 2026-12-13: a plain `fall` edge kept ~8% of the dry pool).
+	var streaked := ground.get_slice("bool streaked =", 1).get_slice(";", 0)
+	if not (streaked.contains("!under_deck") and streaked.contains("surf.a <= 0.0")):
+		_fail("ground.gdshader uses full wet pool dimming in a deck footprint where wet streaks cannot draw (ADR-0036)")
 	if not ground.contains("pool.a *= 1.0 - (streaked ? 0.45 : 0.25) * wetness;"):
 		_fail("ground.gdshader's wet pool dimming is gone or no longer depends on a streak standing there (ADR-0029, ADR-0036)")
 	if not night.contains("mix(sqrt(fall), mix(fall, sqrt(fall), 0.5) * 0.85, wet)"):
