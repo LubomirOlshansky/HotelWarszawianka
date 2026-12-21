@@ -1,105 +1,183 @@
 extends Control
-## Circle Back's Promotion List (ui.js `board`, ref 104a070) as the web game shows it offline: the top 25
-## fastest laps of finished cups on this phone, one per name, each with its chair; yours (the nickname or the
-## driver) marked. No online scopes: floor 38 has no server. Presses go to `view` (floor.gd): `sheet_closed()`.
+## Local Promotion List. Filters share one column, with the player's rank pinned outside the visible rows.
 
 const Words := preload("res://scripts/chair3d/words.gd")
-const INK := Color("#07392f")
-const DEEP := Color("#062c25")
-const MUTED := Color("#48665b")
-const PAPER := Color("#fff9e8")
-const MINT := Color("#bfe9dc")
-const REF_H := 390.0
+const UiKit := preload("res://scripts/ui_kit.gd")
+const Motion := preload("res://scripts/chair3d/motion.gd")
+const Layout := preload("res://scripts/chair3d/layout.gd")
 const LIMIT := 25
+const ROW_PT := 32.0
+const PREVIOUS := "previous"
+const FILTERS := ["intern", "specialist", "director", PREVIOUS]
 
 var view: Node
-## [{name, lap (ms), chair}], fastest first.
-var rows: Array = []
-## The name marked as yours.
-var mine := ""
-var _hits := {}
-var _k := 1.0
-var _serif: SystemFont
-var _sans: Font
-var _bold: Font
+var layout := Layout.new()
+var motion := Motion.new()
+var focused := ""
+var _hits: Dictionary[String, Rect2] = {}
+var _boards := {}
+var _bests := {}
+var _mine := ""
+var _level := Words.CupRules.DEFAULT_LEVEL
+var _duel := false
+var _first := 0
+var _last := 0
+var _max_first := 0
+var _pinned := -1
+var _drag_id := -1
+var _drag_y := 0.0
 
 
-func _init() -> void:
+func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_serif = SystemFont.new()
-	_serif.font_names = PackedStringArray(["Georgia", "Noto Serif", "Times New Roman", "serif"])
-	_serif.font_weight = 700
-	_sans = load("res://fonts/ui/IBMPlexSans-Medium.ttf")
-	_bold = load("res://fonts/ui/IBMPlexSans-SemiBold.ttf")
+	UiKit.warm_fonts(self, [500, 600])
 	resized.connect(queue_redraw)
+	visibility_changed.connect(cancel_motion)
 
 
-func show_rows(list: Array, me: String) -> void:
-	rows = list.slice(0, LIMIT)
-	mine = me
+func show_boards(boards: Dictionary, previous: Array, mine: String, level: String, duel: bool, bests: Dictionary) -> void:
+	_boards = boards.duplicate()
+	_boards[PREVIOUS] = previous
+	_bests = bests
+	_mine = mine
+	_level = level
+	_duel = duel
+	_first = 0
 	visible = true
 	queue_redraw()
 
 
+func _board_key() -> String:
+	return PREVIOUS if _level == PREVIOUS else "%s_%d" % [_level, int(_duel)]
+
+
 func _draw() -> void:
-	_k = size.y / REF_H
+	layout.update(size)
+	var g := layout.board()
+	var board_key := _board_key()
+	var rows: Array = _boards.get(board_key, [])
+	layout.menu_sheet(self, g["sheet"])
 	_hits.clear()
-	var k := _k
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.13, 0.11, .55))
-	var sheet := Rect2(size.x * .5 - 170 * k, 14 * k, 340 * k, 362 * k)
-	draw_rect(sheet, PAPER)
-	draw_rect(Rect2(sheet.position, Vector2(sheet.size.x, 4 * k)), DEEP)
-	var x := sheet.position.x + 18 * k
-	var right := sheet.end.x - 18 * k
-	var y := sheet.position.y + 28 * k
-	draw_string(_serif, Vector2(x, y), Words.w("top_25_fastest_laps"), HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * k), INK)
-	y += 14 * k
-	draw_string(_bold, Vector2(x, y), Words.w("this_device_only"), HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), MUTED)
-	y += 8 * k
-	var chairs := Words.list("chairs")
+	layout.label(self, g["heading"], Words.w("promotion_list"), UiKit.T_SCREEN, UiKit.INK,
+		HORIZONTAL_ALIGNMENT_LEFT, 2, 600, false, 0, true)
+	for filter: String in FILTERS:
+		_button(g, filter, Words.w("cup_" + filter), _level == filter)
+	if _level != PREVIOUS:
+		_button(g, "modifier", Words.w("two_challengers" if _duel else "standard"), _duel)
+	var bests: Array = _bests.get(board_key, [INF, INF])
+	var summary := Words.w("this_device_only")
+	if is_finite(bests[0]) or is_finite(bests[1]):
+		summary = Words.w("cup_board_bests") % [Words.clock(bests[0]), Words.clock(bests[1])]
+	layout.label(self, g["summary"], summary, UiKit.T_META, UiKit.SUB,
+		HORIZONTAL_ALIGNMENT_LEFT, 1, 500, false, 0, true)
+
+	var area := g["rows"]
+	var height := ROW_PT * layout.pt
+	var capacity := clampi(floori(area.size.y / height), 1, 10)
+	var mine := rows.find_custom(func(row: Dictionary) -> bool: return row.name == _mine)
+	_max_first = maxi(0, rows.size() - capacity)
+	if capacity > 1 and mine >= 0 and mine < _max_first:
+		_max_first += 1
+	_first = clampi(_first, 0, _max_first)
+	_last = mini(_first + capacity, rows.size())
+	_pinned = mine if mine >= 0 and (mine < _first or mine >= _last) and capacity > 1 else -1
+	if _pinned >= 0:
+		_last = mini(_first + capacity - 1, rows.size())
+	for i in range(_first, _last):
+		_draw_row(area, height, i - _first, i, rows[i])
+	if _pinned >= 0:
+		_draw_row(area, height, capacity - 1, _pinned, rows[_pinned])
 	if rows.is_empty():
-		draw_string(_sans, Vector2(x, y + 20 * k), Words.w("finish_a_cup_first"), HORIZONTAL_ALIGNMENT_LEFT, right - x, int(10 * k), INK)
-	# Two columns when the list is long, so all 25 fit on a phone.
-	var cols := 1 if rows.size() <= 13 else 2
-	var cw := (right - x) / cols
-	for i in rows.size():
-		var row: Dictionary = rows[i]
-		var c := i / 13
-		var cy := y + (i % 13) * 20 * k
-		var cell := Rect2(x + c * cw, cy, cw - 6 * k, 18 * k)
-		var me := str(row.get("name", "")) == mine
-		if me:
-			draw_rect(cell, MINT)
-		draw_string(_bold, Vector2(cell.position.x + 3 * k, cy + 12 * k), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), MUTED)
-		var who := str(row.get("name", ""))
-		draw_string(_sans, Vector2(cell.position.x + 20 * k, cy + 9 * k), who, HORIZONTAL_ALIGNMENT_LEFT, cell.size.x - 84 * k, int(8.5 * k), INK)
-		var sub := (Words.w("you") + " · " if me else "") + str(chairs[clampi(int(row.get("chair", 0)), 0, 5)])
-		draw_string(_sans, Vector2(cell.position.x + 20 * k, cy + 17 * k), sub, HORIZONTAL_ALIGNMENT_LEFT, cell.size.x - 84 * k, int(6 * k), MUTED)
-		var ms := int(row.get("lap", 0))
-		draw_string(_bold, Vector2(cell.end.x - 58 * k, cy + 12 * k), "%d:%02d.%03d" % [ms / 60000, (ms / 1000) % 60, ms % 1000], HORIZONTAL_ALIGNMENT_LEFT, -1, int(9 * k), INK)
-	var back := Rect2(x, sheet.end.y - 44 * k, right - x, 30 * k)
-	draw_rect(back, DEEP)
-	draw_string(_bold, Vector2(back.position.x, back.get_center().y + 4 * k), Words.w("back"), HORIZONTAL_ALIGNMENT_CENTER, back.size.x, int(11 * k), PAPER)
-	_hits["close"] = back
+		layout.label(self, area, Words.w("cup_previous_empty" if _level == PREVIOUS else "finish_a_cup_first"),
+			UiKit.T_META, UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER, 2, 600, false, 0, true)
+	_button(g, "close", Words.w("back"), false, true, true)
+	if rows.size() > capacity:
+		_button(g, "prev", "‹", false, _first > 0)
+		_button(g, "next", "›", false, _first < _max_first)
+		layout.label(self, g["range"], "%d–%d / %d" % [_first + 1, _last, rows.size()],
+			UiKit.T_META, UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _draw_row(area: Rect2, height: float, slot: int, rank: int, row: Dictionary) -> void:
+	var pt := layout.pt
+	var r := Layout.snap(Rect2(area.position + Vector2(0, slot * height), Vector2(area.size.x, height - 2 * pt)))
+	var me: bool = row.name == _mine
+	layout.panel(self, r, UiKit.GOLD_TINT if me else UiKit.RAISED, UiKit.R_SMALL)
+	var line := Rect2(r.position + Vector2(6 * pt, 0), Vector2(r.size.x - 12 * pt, r.size.y))
+	var time_w := 94 * pt
+	var detail_w := minf(line.size.x * .37, 200 * pt)
+	var name_box := Rect2(line.position, Vector2(line.size.x - time_w - detail_w, line.size.y))
+	layout.label(self, name_box, "%d. %s" % [rank + 1, row.name], UiKit.T_META, UiKit.GOLD if me else UiKit.INK)
+	var detail := Rect2(name_box.end.x, line.position.y, detail_w, line.size.y)
+	layout.label(self, detail, Words.list("chairs")[row.chair], UiKit.T_META, UiKit.SUB, HORIZONTAL_ALIGNMENT_RIGHT)
+	layout.label(self, line, Words.clock_ms(row.lap), UiKit.T_META, UiKit.INK, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+func _button(g: Dictionary[String, Rect2], key: String, title: String, selected: bool, enabled := true, primary := false) -> void:
+	layout.button(self, g[key], title, primary, enabled, selected or focused == key,
+		motion.inset(key, view != null and view.motion_reduced()), "", "", 1.0, false, UiKit.T_META)
+	if enabled:
+		_hits[key] = g[key]
+
+
+func cancel_motion() -> void:
+	motion.clear()
+	focused = ""
+	_drag_id = -1
+	queue_redraw()
+
+
+func _process(dt: float) -> void:
+	if visible and not motion.button.is_empty():
+		motion.step(dt, view != null and view.motion_reduced())
+		queue_redraw()
 
 
 func _gui_input(ev: InputEvent) -> void:
-	var at := Vector2.INF
-	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		at = ev.position
-	elif ev is InputEventScreenTouch and ev.pressed and not ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", true):
-		at = ev.position
-	if at == Vector2.INF:
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_scroll(-1 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		accept_event()
 		return
-	accept_event()
-	for action: String in _hits:
-		if (_hits[action] as Rect2).has_point(at):
-			press(action)
-			return
+	if ev is InputEventScreenTouch:
+		if ev.pressed and layout.board()["rows"].has_point(ev.position):
+			_drag_id = ev.index
+			_drag_y = ev.position.y
+		elif not ev.pressed and ev.index == _drag_id:
+			_drag_id = -1
+	elif ev is InputEventScreenDrag and ev.index == _drag_id:
+		var height := ROW_PT * layout.pt
+		var rows := int((_drag_y - ev.position.y) / height)
+		if rows != 0:
+			_scroll(rows)
+			_drag_y -= rows * height
+		accept_event()
+		return
+	var was := motion.source
+	var action := motion.pointer(ev, _hits)
+	if not action.is_empty():
+		activate(action)
+	if not was.is_empty() or not motion.source.is_empty():
+		accept_event()
+		queue_redraw()
 
 
-func press(action: String) -> void:
-	if action == "close":
-		visible = false
+func _scroll(by: int) -> void:
+	_first = clampi(_first + by, 0, _max_first)
+	queue_redraw()
+
+
+func activate(action: String) -> void:
+	if action in FILTERS:
+		_level = action
+		_first = 0
+	elif action == "modifier":
+		_duel = not _duel
+		_first = 0
+	elif action == "close":
+		hide()
 		if view != null:
 			view.sheet_closed()
+	elif action in ["prev", "next"]:
+		var step := maxi(1, _last - _first)
+		_scroll(step if action == "next" else -step)
+	queue_redraw()
