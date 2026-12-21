@@ -6091,6 +6091,8 @@ func _drive_back(d: Driver, dt: float) -> void:
 				d.back_wait = 0.0
 				_line_sync(d)
 	_place(d)
+	if d.move_state == Manners.Move.RECOVER:
+		_lane_moves.placed(self, d)
 
 
 ## The nose bounds the distance to every car, including through tight bends.
