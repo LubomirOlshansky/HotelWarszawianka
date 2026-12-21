@@ -27,6 +27,8 @@ const StoryArc := preload("res://scripts/story_arc.gd")
 const Tajny := preload("res://scripts/tajny_klient.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 
+const LaneGraph := preload("res://scripts/lane_graph.gd")
+const CityLife := preload("res://scripts/city_life.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const TrafficCensus := preload("res://scripts/traffic_census.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
@@ -38,9 +40,80 @@ const STREET_ROUTES := {
 	"marszalkowska": [Vector2(-756, 713), Vector2(-1302, -757), 340.0, 331.0, 40.0],
 	"hoza": [Vector2(-1303, 1087), Vector2(-105, 668), 70.0, 72.0, 34.0],
 	"powisle": [Vector2(37, -1119), Vector2(595, -432), 138.0, 141.0, 24.0],
+	"aleje": [Vector2(816, -108), Vector2(-3005, 1279), 250.0, 248.0, 40.0],
 }
-const STREET_MOVING_SECONDS := 120.0
+const STREET_LONG_MARSZALKOWSKA := [Vector2(-358, 1707), Vector2(-1720, -1652), 342.0, 352.0, 40.0]
 const STREET_HEADLESS_SIZE := Vector2i(960, 540)
+
+## A0 directed approach seeds and independent frontage references. Elevation is above local terrain.
+## The driving reference is retained for audit. The frontage still needs phone verification.
+const PLACE_MANIFEST := {
+	"01": [3851, 21.0, Vector2(-1203, -93), Vector2(-1201.5, -91.3), 0.0, "centrum.json jobs.gd FIRST_DOOR_ID", "Q"],  # Pawilon Świętokrzyska
+	"02": [4919, 24.0, Vector2(-1049, -85), Vector2(-1058.9, -81.4), 0.0, "centrum.json subway entrance ref 5", "F"],  # Metro Świętokrzyska, exit 5
+	"03": [1789, 27.0, Vector2(-199, 231), Vector2(-213.9, 238.5), 0.0, "centrum.json palm", "F"],  # Palma
+	"04": [2856, 26.0, Vector2(-71, 624), Vector2(-89, 604), 0.0, "A0 square frontage", "Q"],  # Trzech Krzyży
+	"05": [2847, 2.0, Vector2(-1384, 632), Vector2(-1391.43, 606.97), 0.0, "centralna_taxis.gd SOUTH_HEAD", "L"],  # Centralna south taxi rank
+	"06": [1719, 28.0, Vector2(-1468, 354), Vector2(-1468, 367), 0.0, "centrum.json Zlote Tarasy north frontage", "L"],  # Złote Tarasy, Złota side
+	"07": [34, 24.0, Vector2(-1717, 83), Vector2(-1733.6, 64.9), 0.0, "A0 Rondo ONZ island", "F"],  # Rondo ONZ
+	"08": [4308, 123.0, Vector2(-1643, 543), Vector2(-1600.5, 541.5), 0.0, "skyline.gd VARSO_ROCK_AT", "F"],  # Varso
+	"09": [4802, 36.0, Vector2(-472, 265), Vector2(-481, 271), 0.0, "centrum.json Cedet Bracka frontage", "Q"],  # Cedet
+	"10": [2527, 89.0, Vector2(102, -903), Vector2(103.5, -918.1), 0.0, "centrum.json BUW Lipowa frontage", "F"],  # BUW, Lipowa
+	"11": [2725, 13.0, Vector2(271, -832), Vector2(292.3, -847), 0.0, "centrum.json CNK road-facing approach", "G"],  # Centrum Nauki Kopernik
+	"12": [1607, 87.0, Vector2(1526, -389), Vector2(1543.5, -349.8), 0.0, "real-car-bench.md Stadion approach", "G"],  # Stadion Narodowy approach
+	"13": [4460, 25.0, Vector2(-876, 317), Vector2(-875.2, 317.4), 0.0, "kino_tour.json Atlantic stop", "Q"],  # Kino Atlantic tour stop
+	"14": [3613, 18.0, Vector2(-1618, -1235), Vector2(-1653.5, -1212.1), 5.1, "muranow.gd KM_O and kino_tour.json forecourt stop", "Q"],  # Kino Muranów tour stop
+	"15": [3119, 126.0, Vector2(-2708, 252), Vector2(-2712.5, 237.6), 0.0, "chair_lobby.gd Spire door ring", "F"],  # Plac Europejski, Łucka
+	"16": [2250, 2.0, Vector2(-560, 1289), Vector2(-566, 1304), 0.0, "A0 Plac Konstytucji frontage candidate", "Q"],  # Plac Konstytucji
+	"17": [4199, 13.0, Vector2(-580, 165), Vector2(-568, 166), 0.0, "A0 Pieciu Rogow plaza frontage", "F"],  # Pięciu Rogów
+	"18": [5173, 38.0, Vector2(-841, -58), Vector2(-849, -53), 0.0, "centrum.json Filharmonia Jasna frontage", "F"],  # Filharmonia
+	"19": [2703, 28.0, Vector2(-1457, 338), Vector2(-1461, 325), 0.0, "centrum.json Zlota 44 south frontage", "L"],  # Złota 44
+	"20": [569, 47.0, Vector2(-1824, -566), Vector2(-1824, -562), 0.0, "centrum.json Hala Mirowska road frontage", "L"],  # Hala Mirowska
+	"21": [569, 197.0, Vector2(-1679, -603), Vector2(-1679, -596), 0.0, "centrum.json Hala Gwardii road frontage", "Q"],  # Hala Gwardii
+	"22": [3505, 56.0, Vector2(-1435, -228), Vector2(-1446, -225), 0.0, "A0 Plac Grzybowski square frontage", "S"],  # Plac Grzybowski
+	"23": [2032, 32.0, Vector2(-926, -1171), Vector2(-925, -1138), 0.0, "A0 Teatr Wielki square-side frontage candidate", "F"],  # Teatr Wielki, square side
+	"24": [1043, 46.0, Vector2(-365, -442), Vector2(-375.2, -424.5), 0.0, "centrum.json Staszic frontage", "G"],  # Staszic / Kopernik
+	"25": [795, 246.0, Vector2(-559, -879), Vector2(-552, -889), 0.0, "centrum.json Bristol Karowa frontage", "L"],  # Bristol–Europejski
+	"26": [1605, 329.0, Vector2(1337, -390), Vector2(1329, -407), 0.0, "A0 Poniatowka access approach", "S"],  # Poniatówka approach
+	"27": [1839, 129.0, Vector2(-959, -1829), Vector2(-947.4, -1835.2), 0.0, "centrum.json Barbakan gate", "G"],  # Barbakan
+	"28": [3014, 86.0, Vector2(-2594, -2446), Vector2(-2610, -2460), 0.0, "A0 Arkadia access approach", "L"],  # Arkadia approach
+	"29": [1585, 43.0, Vector2(729, -2345), Vector2(726.196, -2378.630), 0.0, "praga2.gd T74_ORIGIN", "F"],  # Targowa 74
+	"30": [4976, 35.0, Vector2(-897, 259), Vector2(-863.2, 178.7), 0.0, "centre.gd WIECHA_AT kiosk frontage", "Q"],  # Wiecha, midday
+	"31": [2733, 51.0, Vector2(-2761, 452), Vector2(-2760.4, 457.8), 0.0, "centrum.json subway entrance ref 3", "F"],  # Daszyńskiego metro
+	"32": [543, 0.0, Vector2(-487, -597), Vector2(-462, -642), 0.0, "old_town.gd BRAMA", "F"],  # UW gate approach
+	"33": [1370, 116.0, Vector2(-743, -342), Vector2(-736, -345), 0.0, "A0 Mazowiecka frontage candidate", "Q"],  # Mazowiecka
+	"34": [3820, 17.0, Vector2(-238, 200), Vector2(-245, 195), 0.0, "A0 south frontage candidate", "U"],  # Nowy Świat, south
+	"35": [3089, 139.0, Vector2(536, -26), Vector2(536, -30), 0.0, "A0 viaduct frontage candidate", "U"],  # Powiśle viaduct
+	"36": [3144, 92.0, Vector2(-912, -220), Vector2(-919.3, -216.9), 0.0, "storefronts.gd HYPE venue anchor", "Q"],  # Dżemini vicinity
+	"37": [2847, 8.0, Vector2(-1390, 634), Vector2(-1390.9, 630.4), 0.0, "centrum.json Centralna north shelter", "B"],  # Centralna north bus row
+	"38": [2721, 60.0, Vector2(-1384, 676), Vector2(-1382.2, 679.3), 0.0, "centrum.json Centralna south shelter", "B"],  # Centralna south bus row
+	"39": [3268, 18.0, Vector2(-1294, 554), Vector2(-1330.11, 567.35), 0.0, "centralna_taxis.gd EAST_HEAD", "L"],  # Centralna east taxi rank
+	"kiosk": [5067, 21.0, Vector2(-991, 80), Vector2(-1004.56, 85.86), 0.0, "first_scene.gd ITEMS", "control"],  # Starting kiosk
+	"patelnia": [1658, 8.5, Vector2(-860, 449), Vector2(-906, 411), -4.0, "patelnia.gd BOX_FRONT and square", "control"],  # Patelnia
+	"schodki": [2726, 76.0, Vector2(305, -827), Vector2(403, -824), 0.0, "places.json schodki_kopernik approach", "control"],  # Schodki
+}
+
+## Audited road approaches for two manifest seeds with no through kerb-lane link.
+const PLACE_ALTERNATES := {"09": Vector2(3499, 17.5), "29": Vector2(367, 5.0)}
+
+const PLACE_RADIUS := 18.0
+const PLACE_UPSTREAM := 150.0
+const PLACE_DOWNSTREAM := 90.0
+const PLACE_KMH := 30.0
+const PLACE_WAIT := 4.0
+const PLACE_WINDOW_START := PLACE_UPSTREAM - 60.0
+const PLACE_WINDOW_END := PLACE_UPSTREAM + 40.0
+
+var _place_track: RouteTrack
+var _place_row := {}
+var _place_focus := Vector3.INF
+var _place_forecourt := Vector3.INF
+var _place_distance := 0.0
+var _place_waited := 0.0
+var _place_samples := 0
+var _place_window_started := false
+var _place_error := ""
+var _place_start_config := {}
+var _place_sources: Array[Node] = []
 
 var _street: Exposure
 var _street_track: RouteTrack
@@ -52,6 +125,9 @@ var _street_config := {}
 var _street_people := {"pedestrians": Vector2i.ZERO, "ordinary_walkers": Vector2i.ZERO, "crowds": Vector2i.ZERO}
 var _street_people_samples := 0
 var _street_walker_usec := PackedInt32Array()
+var _street_road_usec := PackedInt32Array()
+var _street_road_previous := 0
+var _street_max_consequential := 0
 var _street_walker_neighbours := PackedFloat32Array()
 var _street_pavements := [Vector3i.ZERO, Vector3i.ZERO]
 var _traffic_census: TrafficCensus
@@ -69,12 +145,18 @@ var m: Main:
 		if m.flags.street_report:
 			_street = Exposure.new()
 			_street.run_seed = m.flags.street_seed
+			_street.place_mode = not m.flags.place_pass.is_empty()
+			_street.place_seed = m.flags.place_seed
 			Exposure.active = _street
-			if STREET_ROUTES.has(m.flags.street_route):
+			if _street.run_seed >= 0:
+				seed(_street.run_seed)
+			if _street.place_mode and DisplayServer.get_name() == "headless":
+				m.get_window().size = STREET_HEADLESS_SIZE
+			if not _street.place_mode and STREET_ROUTES.has(m.flags.street_route):
 				if DisplayServer.get_name() == "headless":
 					# The headless display ignores the engine's --resolution flag.
 					m.get_window().size = STREET_HEADLESS_SIZE
-				var row: Array = STREET_ROUTES[m.flags.street_route]
+				var row := _street_route_spec()
 				var at: Vector2 = row[0]
 				m.start_at = Vector3(at.x, 0.0, at.y)
 				m.start_heading = float(row[2])
@@ -85,6 +167,7 @@ var m: Main:
 ## The result is out (on iOS the app doesn't stop at once after quit()).
 var _bench_done := false
 var _spot_i := 0
+var _furniture_halo_material: ShaderMaterial
 ## --push-parked: the shot's push was made (once); --smash-fence: the smashes made so far.
 var _push_parked_done := false
 ## --pin: the target was put (once).
@@ -313,6 +396,17 @@ func _frame(dt: float) -> void:
 			_traffic_census.window_ready.connect(_traffic_census_row)
 			m.traffic.census_lane_change = _traffic_census.lane_changed
 			m.traffic.census_reservation = _traffic_census.reservation_accepted
+			m.traffic.census_move_start = _traffic_census.move_started
+			m.traffic.census_move_step = _traffic_census.move_step
+			m.traffic.census_move_completed = _traffic_census.move_completed
+			m.traffic.census_scene_release = _traffic_census.scene_release
+			m.traffic.census_scene_glance = _traffic_census.scene_glance
+			m.traffic.census_overtake = _traffic_census.overtake_event
+			m.traffic.census_overtake_look = _traffic_census.overtake_look
+			m.traffic.census_overtake_admission = _traffic_census.overtake_admission
+			m.traffic.census_overtake_road = _traffic_census.overtake_road
+			m.traffic.census_overtake_sweep = _traffic_census.overtake_sweep
+			m.traffic.census_overtake_brake = _traffic_census.overtake_brake
 			m.traffic.census_brake = _traffic_census.brake
 			if m.trams != null:
 				m.trams.census_road_holds = true
@@ -321,7 +415,10 @@ func _frame(dt: float) -> void:
 		else:
 			_traffic_census.advance(dt)
 	if m.flags.street_report and not _street_written:
-		_street_frame(dt)
+		if _street.place_mode:
+			_place_frame(dt)
+		else:
+			_street_frame(dt)
 	if m.flags.traffic_lamps != "" and _lamp_cars.size() == 5:
 		_traffic_lamps_frame(dt)
 
@@ -336,6 +433,15 @@ func _traffic_census_finish() -> void:
 	if _traffic_census == null:
 		return
 	_traffic_census.finish()
+
+
+## Vary the ambient population across explicit route seeds. Keep the original
+## seed-17 traffic sequence so old runs on that seed remain comparable.
+func seed_street_traffic(traffic: Traffic) -> void:
+	if m.flags.street_report and m.flags.street_route != "" and m.flags.street_seed >= 0:
+		var offset := m.flags.street_seed - 17
+		traffic._rng.seed += offset
+		traffic._manner_rng.seed += offset
 
 
 enum OpeningLeg { CONTROLS, PICKUP, DELIVERY, ROAD, DONE }
@@ -523,9 +629,17 @@ func _street_frame(dt: float) -> void:
 			_street_drive(0.0)
 			m._cut_camera()
 		_street_config = _street_effective_config()
+		_street_road_previous = _street_road_spent()
 		return
 	var v: Vector3 = m.car.vel
 	_street.advance(dt, Vector2(v.x, v.z).length() * 3.6 if not m.flying and not (m.boat_race != null and m.boat_race.boating()) else 0.0)
+	var spent := _street_road_spent()
+	if _street.moving >= 10.0:
+		_street_road_usec.append(spent - _street_road_previous)
+	_street_road_previous = spent
+	var crash_active := m.crash_scenes != null and not m.crash_scenes.scene.is_empty()
+	var road_count := 0 if m.road_life == null else int(not m.road_life.run.is_empty()) + int(not m.road_life.convoy.is_empty())
+	_street_max_consequential = maxi(_street_max_consequential, int(crash_active) + road_count)
 	if _street_track != null and _street.moving >= 10.0 and m.walkers != null and m.walkers.last_usec > 0:
 		_street_walker_usec.append(m.walkers.last_usec)
 	if DisplayServer.get_name() == "headless":
@@ -544,20 +658,33 @@ func _street_frame(dt: float) -> void:
 			_street_people_t = 0.0
 			_street_census(player, rect)
 	if _street_track != null:
-		if _street.moving + 0.000001 >= STREET_MOVING_SECONDS:
+		if _street.moving + 0.000001 >= m.flags.street_seconds:
 			_street_finish()
 			m.get_tree().quit()
 		else:
 			_street_drive(dt)
 
 
+func _street_route_spec() -> Array:
+	if m.flags.street_route == "marszalkowska" and m.flags.street_seconds > 120:
+		return STREET_LONG_MARSZALKOWSKA
+	return STREET_ROUTES.get(m.flags.street_route, [])
+
+
+## Existing owner frame counters, sampled only during a street report.
+func _street_road_spent() -> int:
+	var crash_usec: int = m.crash_scenes.spent_usec if m.crash_scenes != null else 0
+	var life_usec: int = m.road_life.spent_usec if m.road_life != null else 0
+	return crash_usec + life_usec
+
+
 func _street_build_route() -> bool:
-	var row: Array = STREET_ROUTES.get(m.flags.street_route, [])
+	var row := _street_route_spec()
 	if row.is_empty() or m.graph == null:
 		push_error("street report: unknown or unavailable route '%s'" % m.flags.street_route)
 		return false
 	var headings := Vector2(deg_to_rad(float(row[2])), deg_to_rad(float(row[3])))
-	var start := m.graph.snap(row[0], 30.0, Vector2(sin(headings.x), -cos(headings.x)), false, true, true)
+	var start := m.graph.snap(row[0], 30.0, Vector2(sin(headings.x), -cos(headings.x)), false, m.flags.street_route != "aleje", true)
 	var goal := m.graph.snap(row[1], 30.0, Vector2(sin(headings.y), -cos(headings.y)), true, true, true)
 	if start.is_empty() or goal.is_empty():
 		push_error("street report: could not snap the route endpoints")
@@ -575,7 +702,7 @@ func _street_build_route() -> bool:
 		points[i] = m.graph.point_at(e, s, m.graph.lane_offset(e, m.graph.e_lanes[e] - 1))
 	var track := RouteTrack.new(m.graph)
 	track.set_route(points, edges)
-	var needed := STREET_MOVING_SECONDS * float(row[4]) / 3.6
+	var needed := m.flags.street_seconds * float(row[4]) / 3.6
 	if track.total() < needed:
 		push_error("street report: %s is %.0f m, needs %.0f m" % [m.flags.street_route, track.total(), needed])
 		return false
@@ -584,7 +711,7 @@ func _street_build_route() -> bool:
 
 
 func _street_drive(dt: float) -> void:
-	var speed: float = float(STREET_ROUTES[m.flags.street_route][4]) / 3.6
+	var speed: float = float(_street_route_spec()[4]) / 3.6
 	_street_distance += speed * dt
 	var p := _street_track.point_along(_street_distance)
 	var dir := (_street_track.point_along(_street_distance + 2.0) - p).normalized()
@@ -677,6 +804,13 @@ func _street_count_people(buf: PackedFloat32Array, count: int, player: Vector3, 
 	return totals
 
 
+## The scripted census uses terrain, road levels and projection. The optional
+## headless mode keeps those inputs without constructing detailed sector meshes.
+func street_geometry_only() -> bool:
+	return m.flags.street_report and m.flags.street_geometry_only and not m.flags.street_route.is_empty() \
+			and DisplayServer.get_name() == "headless"
+
+
 func _street_effective_config() -> Dictionary:
 	var crash := m.crash_scenes
 	var road := m.road_life
@@ -735,6 +869,7 @@ func _street_effective_config() -> Dictionary:
 			"weather_mode": m.weather.mode, "seeds": seeds, "route": m.flags.street_route,
 			"route_m": _street_track.total() if _street_track != null else null,
 			"prebuilt": m.streamer != null and m.streamer.prebuilt, "display": DisplayServer.get_name(),
+			"sector_meshes": not street_geometry_only(),
 			"viewport_px": [screen.x, screen.y]}
 
 
@@ -744,6 +879,9 @@ static func _street_owner(node: Node, switches: Dictionary) -> Dictionary:
 
 
 func _street_finish() -> void:
+	if _street.place_mode:
+		_place_finish()
+		return
 	if _street_written:
 		return
 	_street_written = true
@@ -753,15 +891,23 @@ func _street_finish() -> void:
 	if _street_started and m.is_inside_tree():
 		out["effective_end"] = _street_effective_config()
 	out["effective_start"] = _street_config
-	out["completed"] = _street_started and (m.flags.street_route.is_empty() or _street.moving + 0.000001 >= STREET_MOVING_SECONDS)
+	out["max_consequential"] = _street_max_consequential
+	if _traffic_census != null:
+		out["crash_reactions"] = _traffic_census.scene_summary()
+	if not _street_road_usec.is_empty():
+		out["road_owners_usec"] = _street_timing(_street_road_usec)
+	out["completed"] = _street_started and (m.flags.street_route.is_empty() or _street.moving + 0.000001 >= m.flags.street_seconds)
 	out["limits"] = ["Scene visibility uses projection and road level. Dialogue uses the live bubble layout.",
 			"Building occlusion is not tested.",
 			"People ahead are on the same level in a forward half-disc of radius 30 m."]
 	if DisplayServer.get_name() == "headless":
 		out["limits"].append("Headless camera projection uses a virtual viewport. Pixels are not rendered.")
+	if street_geometry_only():
+		out["limits"].append("Detailed sector meshes and their colliders were omitted. The runtime road graph and ground levels are loaded.")
 	if m.flags.street_route != "":
 		out["limits"].append("Route rig sets pose and speed directly and bypasses player-car physics and collisions. C4 covers real-car driving.")
-		out["limits"].append("The 120 s window precedes the first automatic ambulance (150 s) and wedding (200 s).")
+		if m.flags.street_seconds <= 120:
+			out["limits"].append("The 120 s window precedes the first automatic ambulance (150 s) and wedding (200 s).")
 	elif m.flags.autopilot or m.flags.bench:
 		out["limits"].append("Autopilot/bench can move the car directly without physics or collision.")
 	var people := {"samples": _street_people_samples}
@@ -787,13 +933,7 @@ func _street_finish() -> void:
 				"p50": _street_walker_neighbours[ceili(samples * 0.50) - 1],
 				"under_1_2_share": float(_street_walker_neighbours.bsearch(1.2)) / samples}
 	if not _street_walker_usec.is_empty():
-		var total := 0
-		for usec in _street_walker_usec:
-			total += usec
-		_street_walker_usec.sort()
-		var samples := _street_walker_usec.size()
-		out["pedestrians_usec"] = {"samples": samples, "mean": float(total) / samples,
-				"p95": _street_walker_usec[ceili(samples * 0.95) - 1]}
+		out["pedestrians_usec"] = _street_timing(_street_walker_usec)
 	# A stdout-only report still carries both snapshots.
 	var line := out.duplicate()
 	line.erase("instances")
@@ -940,6 +1080,15 @@ func _start_contact_log(data: Dictionary) -> void:
 	print("contacts: the car's contacts go to %s" % m.flags.contacts_to)
 
 
+static func _street_timing(usecs: PackedInt32Array) -> Dictionary:
+	var total := 0
+	for usec in usecs:
+		total += usec
+	usecs.sort()
+	var samples := usecs.size()
+	return {"samples": samples, "mean": float(total) / samples, "p95": usecs[ceili(samples * 0.95) - 1]}
+
+
 func _observe_contacts() -> void:
 	if m._contacts != null and m.car != null and is_instance_valid(m.car) and not m.get_tree().paused:
 		m._contacts.observe(m.car, m.get_physics_process_delta_time())
@@ -958,6 +1107,8 @@ func _contact_street(x: float, z: float) -> Array:
 ## Take the row's heading from the player's start heading. The flash car faces the other way
 ## so that both the brake and flash lenses can face the camera in one shot.
 func _build_traffic_lamps() -> void:
+	if m.flags.traffic_lamps == "":
+		return
 	if m.traffic == null:
 		push_error("--traffic-lamps needs a city with traffic pools")
 		return
@@ -995,6 +1146,33 @@ func _traffic_lamps_frame(dt: float) -> void:
 	_lamp_time = fposmod(_lamp_time + dt, 2.0)
 	_lamp_cars[3].brake_lamp = _lamp_time < 1.0
 	_lamp_cars[4].flash = _lamp_time < 0.22
+
+
+## --furniture: a single fixture in the solo capture world.
+func _build_furniture_specimen(world: Node3D) -> void:
+	if not m.flags.solo_site.begins_with("furniture:"):
+		return
+	# The specimen camera keeps the pitch each turntable camera asks for (main._update_free_camera).
+	m.specimen_pitch = m.flags.has_furniture_pitch()
+	var adapter := load("res://tools/furniture_specimen.gd") as GDScript
+	var kind: String = m.flags.solo_site.trim_prefix("furniture:")
+	var specimen: MultiMeshInstance3D = adapter.build(kind, m.flags.solo_look)
+	if specimen == null:
+		push_error("furniture_specimen: unknown kind '%s'" % kind)
+		m.get_tree().quit(1)
+		return
+	specimen.position.y = m.map.ground_height(0.0, 0.0)
+	world.add_child(specimen)
+	var halos := specimen.get_node_or_null("LampHalos") as MultiMeshInstance3D
+	if halos != null:
+		_furniture_halo_material = halos.material_override as ShaderMaterial
+		_set_furniture_halo()
+
+
+## An upward specimen shot shows the emissive lens with the billboard disabled.
+func _set_furniture_halo() -> void:
+	if _furniture_halo_material != null:
+		_furniture_halo_material.set_shader_parameter("strength", 0.0 if m.camera_pitch > 0.0 else 1.0)
 
 
 ## Loop 2c, --lineup: every vehicle model standing round the car, all facing its way: beside it
@@ -1564,6 +1742,7 @@ func _next_spot() -> void:
 	var sp: Array = m.flags.shot_spots[_spot_i]
 	if not m.flags._cams.is_empty():
 		m._apply_cam(_spot_i)
+		_set_furniture_halo()
 	var p: Vector2 = sp[1]
 	var at := Vector3(p.x, m.map.ground_height(p.x, p.y), p.y)
 	var basis := m.car.global_basis if sp[2] == INF else Basis(Vector3.UP, -deg_to_rad(sp[2]))
@@ -1806,3 +1985,452 @@ func _soft_shots_frame() -> void:
 	var n := m.soft_things.smash_near(Vector2(sf.x, sf.y), Vector2.from_angle(deg_to_rad(sf.w)), 15.0)
 	print("smash-fence: %d panels near %.0f, %.0f at frame %d (%d panel pieces written so far)" % [n, sf.x, sf.y, m.frame,
 			m.panel_states.writes])
+
+
+## The normal streamer gets an empty callback. A place pass selects its origin with the same graph
+## the traffic will use, before the streamer loads initial sectors.
+func _place_start_callback() -> Callable:
+	return _place_start if not m.flags.place_pass.is_empty() else Callable()
+
+
+func _place_start(city: Node3D, data: Dictionary) -> Vector3:
+	if _street == null or not _street.place_mode:
+		return m.start_at
+	var pass_id := m.flags.place_pass
+	var id := pass_id.left(-1)
+	var reverse := pass_id.ends_with("b")
+	if not PLACE_MANIFEST.has(id) or (not reverse and not pass_id.ends_with("a")):
+		_place_error = "unknown pass"
+	elif not m.flags.street_route.is_empty():
+		_place_error = "place pass and street route are mutually exclusive"
+	elif not data.has("graph"):
+		_place_error = "city has no lane graph"
+	else:
+		m.graph = LaneGraph.new(data["graph"], city)
+		_place_track = _place_route(id, reverse)
+		if _place_track != null:
+			var p := _place_track.pts[0]
+			var dir := (_place_track.point_along(2.0) - p).normalized()
+			m.start_at = Vector3(p.x, _place_height(0.0), p.y)
+			m.start_heading = rad_to_deg(atan2(dir.x, -dir.y))
+			return m.start_at
+		_place_error = "no legal second approach" if reverse else "no legal approach"
+	_place_finish()
+	m.get_tree().quit(2)
+	return m.start_at
+
+
+## Clock holds apply immediately after start_clock and weather seeding follows weather.setup.
+func _place_environment() -> void:
+	if m.flags.place_pass.is_empty() or _street == null or not _street.place_mode:
+		return
+	if m.flags.place_clock_hold:
+		if not m.tod.game_clock:
+			_place_error = "clock hold requires --game-clock"
+			_place_finish()
+			m.get_tree().quit(2)
+			return
+		m.tod.speed = 0.0
+		m.tod.hold_speed = 0.0
+	if m.flags.place_seed >= 0:
+		m.weather.rng.seed = m.flags.place_seed
+
+
+func _place_route(id: String, reverse: bool) -> RouteTrack:
+	var row: Array = PLACE_MANIFEST[id]
+	var graph := m.graph
+	var edge: int = row[0]
+	var s: float = row[1]
+	var focus: Vector2 = row[3]
+	var city := graph._map
+	var level: float = row[4]
+	_place_focus = Vector3(focus.x, city.terrain_height(focus.x, focus.y) + level, focus.y)
+	_place_forecourt = Vector3.INF
+	if id == "14":
+		var terrace_base := focus + Vector2(0.876, -0.481) * 3.0
+		_place_focus.y = city.terrain_height(terrace_base.x, terrace_base.y) + level
+		var forecourt := Vector2(-1614, -1237)
+		_place_forecourt = Vector3(forecourt.x, city.terrain_height(forecourt.x, forecourt.y), forecourt.y)
+	_place_row = {"id": id, "edge": edge, "s": s, "reference": [row[2].x, row[2].y],
+			"focus": [_place_focus.x, _place_focus.y, _place_focus.z], "radius": PLACE_RADIUS,
+			"upstream": PLACE_UPSTREAM, "downstream": PLACE_DOWNSTREAM, "kmh": PLACE_KMH,
+			"level": level, "source": row[5], "hypothesis": row[6]}
+	if not _place_edge_ok(graph, edge):
+		return null
+	s = clampf(s, graph.e_s0[edge], graph.e_s1[edge])
+	var original_edge := edge
+	var primary := _place_track_from(graph, edge, s, focus)
+	if primary == null:
+		# A seed can end at a closure, a dead end or a link the kerb lane cannot take.
+		# Look for a lawful approach by the same driving reference before marking it unavailable.
+		for candidate: Vector3 in _place_nearby(graph, edge, s, false):
+			primary = _place_track_from(graph, int(candidate.x), candidate.y, focus)
+			if primary != null:
+				edge = int(candidate.x)
+				s = candidate.y
+				break
+	if primary == null and PLACE_ALTERNATES.has(id):
+		var alternate: Vector2 = PLACE_ALTERNATES[id]
+		if _place_edge_ok(graph, int(alternate.x)):
+			primary = _place_track_from(graph, int(alternate.x), alternate.y, focus)
+			if primary != null:
+				edge = int(alternate.x)
+				s = alternate.y
+	if not reverse:
+		return _place_selected(primary, edge, s, "manifest" if edge == original_edge else "nearby legal approach")
+	var anchor := graph.point_at(edge, s)
+	var other := graph.e_reverse[edge]
+	if _place_edge_ok(graph, other):
+		var at := graph.project(other, anchor)
+		var track := _place_track_from(graph, other, at, focus)
+		if _place_distinct(primary, track):
+			return _place_selected(track, other, at, "opposite directed edge")
+	for candidate: Vector3 in _place_nearby(graph, edge, s, true):
+		var track := _place_track_from(graph, int(candidate.x), candidate.y, focus)
+		if _place_distinct(primary, track):
+			return _place_selected(track, int(candidate.x), candidate.y, "nearby opposite or incoming street")
+	return null
+
+
+func _place_selected(track: RouteTrack, edge: int, s: float, source: String) -> RouteTrack:
+	if track != null:
+		_place_row["route_seed"] = {"edge": edge, "s": s, "source": source}
+		if _place_forecourt.is_finite():
+			_place_row["forecourt"] = [_place_forecourt.x, _place_forecourt.y, _place_forecourt.z]
+	return track
+
+
+## Divided roads have separate nodes. Stable distance ordering prefers a nearby parallel
+## carriageway, then a different incoming street ending by the driving reference.
+static func _place_nearby(graph: LaneGraph, edge: int, s: float, reverse: bool) -> Array[Vector3]:
+	var anchor := graph.point_at(edge, s)
+	var forward := graph.direction(edge, s)
+	var elevation := graph.height(edge, s)
+	var candidates: Array[Vector3] = []
+	for e in graph.e_len.size():
+		if e == edge or e == graph.e_reverse[edge] or not _place_edge_ok(graph, e):
+			continue
+		var at := clampf(graph.project(e, anchor), graph.e_s0[e], graph.e_s1[e])
+		var distance := graph.point_at(e, at).distance_to(anchor)
+		if distance > 32.0 or absf(elevation - graph.height(e, at)) > LaneGraph.ROAD_LEVEL_GAP:
+			continue
+		var dot := forward.dot(graph.direction(e, at)) * (-1.0 if reverse else 1.0)
+		if dot < -0.5 or (dot < 0.75 and (graph.e_name[e] == graph.e_name[edge]
+				or graph.node_pos[graph.e_b[e]].distance_to(anchor) > 32.0)):
+			continue
+		candidates.append(Vector3(e, at, distance + (40.0 if dot < 0.75 else 0.0)))
+	candidates.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.x < b.x if a.z == b.z else a.z < b.z)
+	return candidates
+
+
+static func _place_edge_ok(graph: LaneGraph, edge: int) -> bool:
+	return edge >= 0 and edge < graph.e_len.size() and graph.e_lanes[edge] > 0 \
+			and graph.e_tn[edge] < 0 and graph.e_cf[edge] == 0 and graph.e_bridge[edge] == 0 \
+			and graph.node_scc[graph.e_a[edge]] != 0 and graph.node_scc[graph.e_b[edge]] != 0
+
+
+## Widen the candidate track so trimming around the frontage leaves the exact recorded distance.
+static func _place_track_from(graph: LaneGraph, edge: int, s: float, focus: Vector2) -> RouteTrack:
+	if graph.closed_at(edge, s):
+		return null
+	var edges := PackedInt32Array([edge])
+	var first := _place_extend(graph, edges, s, PLACE_UPSTREAM + 55.0, true)
+	var last := _place_extend(graph, edges, s, PLACE_DOWNSTREAM + 55.0, false)
+	var points := PackedVector2Array()
+	var ids := PackedInt32Array()
+	var line := RouteLine.new(graph)
+	for i in edges.size():
+		var e := edges[i]
+		var lane := graph.e_lanes[e] - 1
+		var start := first if i == 0 else graph.e_s0[e]
+		var end := last if i == edges.size() - 1 else graph.e_s1[e]
+		if end <= start or graph.closed_at(e, start) or graph.closed_at(e, end):
+			return null
+		if i > 0:
+			var prev := edges[i - 1]
+			var curve := graph.connector(prev, graph.e_lanes[prev] - 1, e, lane)
+			for j in range(1, 8):
+				points.append(LaneGraph.bezier(curve, float(j) / 8.0))
+				ids.append(prev if j < 4 else e)
+		var centre := PackedVector2Array([graph.point_at(e, start)])
+		line._edge_points(e, start, end, centre)
+		for p: Vector2 in centre:
+			points.append(graph.point_at(e, graph.project(e, p), graph.lane_offset(e, lane)))
+			ids.append(e)
+	var track := RouteTrack.new(graph)
+	track.set_route(points, ids)
+	var closest := _place_closest(track, focus)
+	if closest < PLACE_UPSTREAM or closest + PLACE_DOWNSTREAM > track.total():
+		return null
+	var a := closest - PLACE_UPSTREAM
+	var b := closest + PLACE_DOWNSTREAM
+	var trimmed := PackedVector2Array([track.point_along(a)])
+	var used := PackedInt32Array([ids[track.cum.bsearch(a)]])
+	for i in range(track.cum.bsearch(a), track.cum.bsearch(b)):
+		if track.cum[i] > a:
+			trimmed.append(points[i])
+			used.append(ids[i])
+	trimmed.append(track.point_along(b))
+	used.append(ids[track.cum.bsearch(b)])
+	track.set_route(trimmed, used)
+	return track
+
+
+static func _place_closest(track: RouteTrack, focus: Vector2) -> float:
+	var distance := INF
+	var along := 0.0
+	for i in range(1, track.pts.size()):
+		var a := track.pts[i - 1]
+		var b := track.pts[i]
+		var ab := b - a
+		if ab.is_zero_approx():
+			continue
+		var fraction := clampf((focus - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+		var d := focus.distance_squared_to(a.lerp(b, fraction))
+		if d < distance:
+			distance = d
+			along = lerpf(track.cum[i - 1], track.cum[i], fraction)
+	return along
+
+
+## A second approach must reach the scored window by a different street or carriageway.
+static func _place_distinct(primary: RouteTrack, other: RouteTrack) -> bool:
+	if other == null:
+		return false
+	if primary == null:
+		return true
+	var a := primary.cum.bsearch(PLACE_WINDOW_START)
+	var b := other.cum.bsearch(PLACE_WINDOW_START)
+	return primary.ids[a] != other.ids[b]
+
+
+## Grow first along the gentlest legal turns. Backtrack when a branch cannot supply the
+## requested lead-in or run-out. Keep the longest partial branch for the final distance check.
+static func _place_extend(graph: LaneGraph, edges: PackedInt32Array, s: float, remaining: float, upstream: bool) -> float:
+	var path := {"edges": PackedInt32Array(), "remaining": INF, "s": s, "budget": 192}
+	_place_branch(graph, edges.duplicate(), s, remaining, upstream, path)
+	edges.clear()
+	edges.append_array(path["edges"])
+	return path["s"]
+
+
+static func _place_branch(graph: LaneGraph, edges: PackedInt32Array, s: float, remaining: float,
+		upstream: bool, best: Dictionary) -> bool:
+	best["budget"] -= 1
+	var e: int = edges[0] if upstream else edges[-1]
+	var step := -1.0 if upstream else 1.0
+	var end := maxf(graph.e_s0[e], graph.e_open[e]) if upstream else minf(graph.e_s1[e], graph.e_shut[e])
+	var left := remaining - maxf(0.0, (end - s) * step)
+	if left < float(best["remaining"]):
+		best["edges"] = edges.duplicate()
+		best["remaining"] = left
+		best["s"] = s + remaining * step if left <= 0.0 else end
+	if left <= 0.0:
+		return true
+	if int(best["budget"]) <= 0 or absf(end - (graph.e_s0[e] if upstream else graph.e_s1[e])) > 0.001:
+		return false
+	for next: Vector2 in _place_connections(graph, e, edges, upstream):
+		var edge := int(next.x)
+		if upstream:
+			edges.insert(0, edge)
+		else:
+			edges.append(edge)
+		var start := graph.e_s1[edge] if upstream else graph.e_s0[edge]
+		if _place_branch(graph, edges, start, left, upstream, best):
+			return true
+		edges.remove_at(0 if upstream else edges.size() - 1)
+		if int(best["budget"]) <= 0:
+			break
+	return false
+
+
+static func _place_connections(graph: LaneGraph, edge: int, used: PackedInt32Array, upstream: bool) -> Array[Vector2]:
+	var options: Array[Vector2] = []
+	var candidates := graph.node_in[graph.e_a[edge]] if upstream else graph.node_out[graph.e_b[edge]]
+	for e: int in candidates:
+		if e in used or e == graph.e_reverse[edge] or not _place_edge_ok(graph, e):
+			continue
+		var a := e if upstream else edge
+		var b := edge if upstream else e
+		if not graph.lane_allows(a, graph.e_lanes[a] - 1, b):
+			continue
+		var sa := graph.e_s1[a]
+		var sb := graph.e_s0[b]
+		if graph.closed_at(a, sa) or graph.closed_at(b, sb) \
+				or absf(graph.height(a, sa) - graph.height(b, sb)) > LaneGraph.ROAD_LEVEL_GAP:
+			continue
+		var bend := absf(graph.direction(a, sa).angle_to(graph.direction(b, sb)))
+		if bend < deg_to_rad(135.0):
+			options.append(Vector2(e, bend))
+	options.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x if a.y == b.y else a.y < b.y)
+	return options
+
+
+func _place_height(distance: float) -> float:
+	var i := mini(_place_track.cum.bsearch(distance), _place_track.ids.size() - 1)
+	var edge := _place_track.ids[i]
+	var graph := _place_track.graph
+	return graph.height(edge, graph.project(edge, _place_track.point_along(distance))) + 0.05
+
+
+func _place_drive(speed: float) -> void:
+	var p := _place_track.point_along(_place_distance)
+	var dir := (_place_track.point_along(_place_distance + 1.0) - p).normalized()
+	if dir.is_zero_approx():
+		dir = (p - _place_track.point_along(_place_distance - 1.0)).normalized()
+	_place_rig_car(p, dir, speed, _place_height(_place_distance))
+	m.car.forward_speed = speed
+	m.car.reset_physics_interpolation()
+
+
+func _place_frame(dt: float) -> void:
+	if _place_track == null:
+		return
+	if not _street_started:
+		_street_started = true
+		_street.begin()
+		m.car.collision_mask = 0
+		m.car.collision_layer = 0
+		m.car.set_physics_process(false)
+		_place_drive(0.0)
+		m._cut_camera()
+		for place_name: String in ["CentralnaTaxis", "Patelnia"]:
+			var node: Node = m._ctx.world.get_node_or_null("Places/" + place_name)
+			if node != null:
+				_place_sources.append(node)
+		_place_start_config = _place_config()
+		return
+	var speed := PLACE_KMH / 3.6
+	_street.advance(dt, 0.0 if _place_waited < PLACE_WAIT else PLACE_KMH)
+	if DisplayServer.get_name() == "headless":
+		m.bubbles.exposure_layout()
+	if _place_waited < PLACE_WAIT:
+		_place_waited += dt
+	else:
+		_place_distance = minf(_place_distance + speed * dt, _place_track.total())
+	var player := m._vehicle_position()
+	var safe: Rect2 = m.hud._target_inside()
+	var shrink := float(m.view.stretch_shrink)
+	var rect := Rect2(safe.position / shrink, safe.size / shrink).intersection(m.cam.get_viewport().get_visible_rect())
+	if _place_distance + 0.0001 >= PLACE_WINDOW_START and not _place_window_started:
+		_street.window_begin(m.flags.place_pass)
+		_place_window_started = true
+	var sample_end := PLACE_WINDOW_START + float(_place_samples + 1) * Exposure.SAMPLE_PERIOD * speed
+	if sample_end <= PLACE_WINDOW_END + 0.0001 and _place_distance + 0.0001 >= sample_end \
+			and _place_distance < sample_end + Exposure.SAMPLE_PERIOD * speed:
+		_place_window(player, rect)
+	elif _street.sample_due() and (not _place_window_started or _place_distance > PLACE_WINDOW_END):
+		_street.sample(func(_at: Vector3) -> bool: return false)
+	if _place_distance + 0.0001 >= _place_track.total():
+		_place_drive(0.0)
+		var report := _place_finish()
+		m.get_tree().quit(0 if report["completed"] else 2)
+	elif _place_distance > 0.0:
+		_place_drive(speed)
+
+
+func _place_window(player: Vector3, rect: Rect2) -> void:
+	var is_seen := func(at: Vector3) -> bool: return Exposure.projected(at, m.cam, rect, player.y)
+	var counts := _place_census(player, rect)
+	_street.window_sample(Exposure.SAMPLE_PERIOD, counts["groups"], _street.sample(is_seen, true))
+	_street.window_frontage(_place_projected(_place_focus, rect), Exposure.SAMPLE_PERIOD,
+			_place_projected(_place_forecourt, rect), counts["forecourt"], m.streamer.pending() if m.streamer != null else 0)
+	_place_samples += 1
+
+
+## A frontage can project above or below the road. Human counts still require a common level.
+func _place_projected(at: Vector3, rect: Rect2) -> bool:
+	var p := at + Vector3.UP
+	return at.is_finite() and m.cam.is_position_in_frustum(p) and rect.has_point(m.cam.unproject_position(p))
+
+
+func _place_census(player: Vector3, rect: Rect2) -> Dictionary:
+	var eye := m.cam.global_position
+	var points := {}
+	var walkers := m.walkers
+	if walkers != null:
+		var first := 0
+		for group: Array in [["ordinary_walkers", Pedestrians.MAX], ["fixed", Pedestrians.FIXED],
+				["guests", Pedestrians.GUESTS], ["stops", Pedestrians.STOPS], ["crash", Pedestrians.SCENE]]:
+			var last := first + int(group[1])
+			points[group[0]] = Exposure.exposure_points(walkers._mmi, walkers._buf, eye, first, last)
+			first = last
+	if m.crowds != null:
+		var sites := PackedVector3Array()
+		for cell: Dictionary in m.crowds._cells.values():
+			sites.append_array(Exposure.exposure_points(cell["mmi"], cell["buf"], eye))
+		points["crowd_sites"] = sites
+		points["crowd_walkers"] = Exposure.exposure_points(m.crowds._walk_mmi, m.crowds._walk_buf, eye)
+	var life := m.life
+	if life != null:
+		points["city_bikes"] = Exposure.exposure_points(life._bike_mmi, life._bike_buf, eye, 0, -1, CityLife.PARKED)
+		points["city_couriers"] = Exposure.exposure_points(life._ped_mmi, life._ped_buf, eye)
+		points["city_kerb_riders"] = Exposure.exposure_points(life._sc_mmi, life._sc_buf, eye)
+		points["city_skates"] = Exposure.exposure_points(life._scoot_mmi, life._scoot_buf, eye)
+	for source: Node in _place_sources:
+		points[String(source.name).to_snake_case()] = source.exposure_points()
+	var f := -m.car.global_transform.basis.z
+	var ahead := Vector2(f.x, f.z).normalized()
+	var groups := []
+	var forecourt := 0
+	for group: String in points:
+		var counts := Vector4i.ZERO
+		for at: Vector3 in points[group]:
+			var seen := Exposure.projected(at, m.cam, rect, player.y)
+			counts += Exposure.place_person(at, player, ahead, seen, _place_focus, PLACE_RADIUS)
+			if _place_forecourt.is_finite():
+				forecourt += Exposure.place_person(at, player, ahead, seen, _place_forecourt, PLACE_RADIUS).w
+		groups.append({"group": group, "counts": counts})
+	return {"groups": groups, "forecourt": forecourt}
+
+
+func _place_config() -> Dictionary:
+	var config := _street_effective_config()
+	config["place_seed"] = m.flags.place_seed
+	config["clock_held"] = m.flags.place_clock_hold and m.tod.speed == 0.0 and m.tod.hold_speed == 0.0
+	config["season"] = "winter" if m.weather.season == Weather.SEASON_WINTER else "summer"
+	config["weather"] = Weather.NAMES[m.weather.state].to_lower()
+	config["wetness"] = m.weather.wet
+	config["snow"] = m.weather.snow
+	config["camera_size"] = m.cam.size
+	config["camera_pitch"] = m.camera_pitch
+	config["route"] = m.flags.place_pass
+	config["route_m"] = _place_track.total()
+	return config
+
+
+func _place_finish() -> Dictionary:
+	if _street_written:
+		return {}
+	_street_written = true
+	if Exposure.active == _street:
+		Exposure.active = null
+	var completed := _place_track != null and _place_distance + 0.0001 >= _place_track.total() \
+			and _place_samples == roundi((PLACE_WINDOW_END - PLACE_WINDOW_START) / (PLACE_KMH / 3.6) / Exposure.SAMPLE_PERIOD)
+	var edges := PackedInt32Array()
+	if _place_track != null:
+		for e: int in _place_track.ids:
+			if edges.is_empty() or edges[-1] != e:
+				edges.append(e)
+	var out := {"schema": 1, "place_pass": m.flags.place_pass, "completed": completed,
+			"status": "complete" if completed else ("unavailable" if _place_error.begins_with("no legal") else "incomplete"),
+			"reason": _place_error if not _place_error.is_empty() else ("" if completed else "pass stopped before completion"),
+			"destination": _place_row, "edges": Array(edges), "route_metres": _place_distance,
+			"stationary_seconds": minf(PLACE_WAIT, _place_waited),
+			"effective_start": _place_start_config, "effective_end": _place_config() if completed else {},
+			"window": _street.window_report() if _place_samples > 0 else {},
+			"limits": ["Projection uses the HUD-safe rectangle and road level. Building occlusion is not tested.",
+					"The rig bypasses player-car physics and collision. Confirm with footage and a real drive."]}
+	var line := out.duplicate()
+	if not m.flags.street_report_file.is_empty():
+		var file := FileAccess.open(m.flags.street_report_file, FileAccess.WRITE)
+		if file == null:
+			push_error("street report: could not write %s (%s)" % [m.flags.street_report_file, FileAccess.get_open_error()])
+		else:
+			file.store_string(JSON.stringify(out) + "\n")
+			file.close()
+		if completed:
+			line["window"] = (out["window"] as Dictionary).duplicate()
+			line["window"].erase("samples")
+	print("street report: " + JSON.stringify(line))
+	return out

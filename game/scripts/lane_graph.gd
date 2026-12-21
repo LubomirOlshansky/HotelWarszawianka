@@ -42,6 +42,8 @@ const CROSSING_PAD := 5.0
 const JUNCTION_PAD := 5.0
 const STOP_PAD := 0.5
 const SOLID_TOL := 0.15
+const APPROACH_SIGNAL_REACH := 30.0
+const APPROACH_PAINT_JOIN := 4.0
 const ROAD_RULE_CELL := 128.0
 const ROAD_RULE_THREAD_MIN_PATHS := 1024
 const MARK_RESTRICTION := {"solid": Restriction.SOLID_BOUNDARY, "bus": Restriction.SOLID_BOUNDARY,
@@ -107,6 +109,8 @@ var bus_mask := PackedInt32Array()
 var move_exclusions := PackedFloat32Array()
 ## -1 until this edge's intervals and merge links are cached, including empty results.
 var _move_first := PackedInt32Array()
+var _approach_kind := PackedByteArray()
+var _approach_paint: Dictionary[Vector2i, float] = {}
 var _move_count := PackedInt32Array()
 var _move_type := PackedByteArray()
 ## 0 spans all lanes. b > 0 applies between lanes b - 1 and b.
@@ -805,23 +809,77 @@ func lane_available_for(e: int, lane: int, vehicle_class: VehicleClass) -> bool:
 ## Supply the earliest tail and latest nose positions. Connectors have no edge, and the trimmed
 ## ends of edges belong to the connector space. The default class is for ordinary traffic.
 func lateral_move_allowed(e: int, from_lane: int, to_lane: int, s0: float, s1: float,
-		vehicle_class: VehicleClass = VehicleClass.ORDINARY) -> bool:
+		vehicle_class: VehicleClass = VehicleClass.ORDINARY, open_start := false, open_end := false,
+		approach_speed := -1.0) -> bool:
 	if not lane_available_for(e, to_lane, vehicle_class) or from_lane < 0 or from_lane >= e_lanes[e] \
 			or absi(to_lane - from_lane) != 1 or not is_finite(s0) or not is_finite(s1) or s0 > s1:
 		return false
-	if s0 <= e_s0[e] or s1 >= e_s1[e] or s0 < e_open[e] or s1 > e_shut[e]:
+	if s0 < 0.0 or s1 > e_len[e] or s0 < e_open[e] or s1 > e_shut[e] \
+			or (not open_start and s0 <= e_s0[e]) or (not open_end and s1 >= e_s1[e]):
+		return false
+	var boundary := maxi(from_lane, to_lane)
+	warm_road_rules(e)
+	if approach_speed >= 0.0 and not open_end and s1 >= town_approach_end(e, boundary, approach_speed):
 		return false
 	if _move_first.is_empty():
 		return true
-	if _move_first[e] < 0:
-		_build_edge_road_rules(e)
-	var boundary := maxi(from_lane, to_lane)
 	for i in range(_move_first[e], _move_first[e] + _move_count[e]):
 		if move_exclusions[2 * i] > s1:
 			break
+		if _move_type[i] == Restriction.JUNCTION_APPROACH:
+			if approach_speed >= 0.0 or (open_start and move_exclusions[2 * i + 1] <= e_s0[e]) \
+					or (open_end and move_exclusions[2 * i] >= e_s1[e]) or (open_start and open_end):
+				continue
 		if move_exclusions[2 * i + 1] >= s0 and (_move_boundary[i] == 0 or _move_boundary[i] == boundary):
 			return false
 	return true
+
+
+## Latest legal nose station before a junction. The junction box trim always
+## wins. Use approach paint on this boundary, or a speed-scaled raw-end setback.
+func town_approach_end(e: int, boundary: int, speed: float) -> float:
+	if e >= _approach_kind.size():
+		return e_s1[e]
+	var painted := float(_approach_paint.get(Vector2i(e, boundary), INF))
+	if painted < INF:
+		return minf(e_s1[e], painted)
+	var kind := _approach_kind[e]
+	var setback := maxf(6.0, speed * 0.65) if kind == 1 else maxf(3.0, speed * 0.35)
+	if kind == 2:
+		setback = maxf(12.0, speed * 1.6)
+	return minf(e_s1[e], e_len[e] - setback)
+
+
+## Map two rails across a split in the same road. The raw lane endpoints must
+## align so a moving footprint can use the seam in place of a junction connector.
+func lateral_seam(e: int, from: int, to: int, next: int) -> Vector3i:
+	var none := Vector3i(-1, -1, -1)
+	if e < 0 or next < 0 or e_b[e] != e_a[next] or e_a[e] == e_b[next] \
+			or e_bridge[e] != e_bridge[next] or e_dk[e] != e_dk[next] or e_tn[e] != e_tn[next] \
+			or e_lanes[e] != e_lanes[next] or e_cf[e] != 0 or e_cf[next] != 0 \
+			or absf(direction(e, e_len[e]).angle_to(direction(next, 0.0))) >= 0.25 \
+			or absf(height(e, e_len[e]) - height(next, 0.0)) > 0.10 \
+			or not lane_allows(e, from, next) or not lane_allows(e, to, next):
+		return none
+	var node := e_b[e]
+	for edge in node_in[node]:
+		if e_a[edge] != e_a[e] and e_a[edge] != e_b[next]:
+			return none
+	for edge in node_out[node]:
+		if edge != next and e_b[edge] != e_a[e]:
+			return none
+	var a := next_lane(e, from, next)
+	var b := next_lane(e, to, next)
+	if b - a != to - from or not lane_available_for(e, from, VehicleClass.ORDINARY) \
+			or not lane_available_for(next, a, VehicleClass.ORDINARY):
+		return none
+	if point_at(e, e_len[e], lane_offset(e, from)).distance_squared_to(point_at(next, 0.0, lane_offset(next, a))) > 0.04 \
+			or point_at(e, e_len[e], lane_offset(e, to)).distance_squared_to(point_at(next, 0.0, lane_offset(next, b))) > 0.04:
+		return none
+	if not lateral_move_allowed(e, from, to, e_s1[e], e_len[e], VehicleClass.ORDINARY, false, true) \
+			or not lateral_move_allowed(next, a, b, 0.0, e_s0[next], VehicleClass.ORDINARY, true):
+		return none
+	return Vector3i(next, a, b)
 
 
 ## (Metres ahead from s, Restriction) for the first exclusion affecting this lane or either
@@ -878,6 +936,7 @@ func _init_road_cache(edges: Array) -> void:
 	_move_first.resize(edges.size())
 	_move_first.fill(-1)
 	_move_count.resize(edges.size())
+	_approach_kind.resize(edges.size())
 	for e in edges.size():
 		var edge: Dictionary = edges[e]
 		bus_mask.append(int(edge.get("bm", 0)))
@@ -968,13 +1027,18 @@ func _road_bounds(e: int) -> Rect2:
 	return bounds.grow(_road_radius(e) + SOLID_TOL)
 
 
-func _road_junction(n: int) -> bool:
+## Count distinct neighboring roads, collapsing opposite directions on the same leg.
+func road_degree(n: int) -> int:
 	var legs: Dictionary[int, bool] = {}
 	for e in node_in[n]:
 		legs[e_a[e]] = true
 	for e in node_out[n]:
 		legs[e_b[e]] = true
-	return legs.size() > 2
+	return legs.size()
+
+
+func _road_junction(n: int) -> bool:
+	return road_degree(n) > 2
 
 
 func _add_edge_rules(e: int, rules: Array, start_junction: bool, end_junction: bool) -> void:
@@ -982,8 +1046,13 @@ func _add_edge_rules(e: int, rules: Array, start_junction: bool, end_junction: b
 	var end := e_s1[e] - JUNCTION_PAD * int(end_junction)
 	_add_rule(rules, e, 0.0, start, Restriction.JUNCTION_APPROACH)
 	_add_rule(rules, e, end, e_len[e], Restriction.JUNCTION_APPROACH)
+	_approach_kind[e] = int(end_junction)
 	for i in range(0, e_stops[e].size(), 3):
 		var s := e_stops[e][i]
+		var controller := int(e_stops[e][i + 1])
+		if s >= e_len[e] - APPROACH_SIGNAL_REACH and controller >= 0 and controller < ctrl_groups.size() \
+				and ctrl_groups[controller] > 1:
+			_approach_kind[e] = 2
 		_add_rule(rules, e, s - STOP_PAD, s + STOP_PAD, Restriction.STOP_LINE)
 
 
@@ -1053,6 +1122,7 @@ func _build_road_rules_eager(edges: Array, city: Dictionary) -> void:
 	edge_bounds.resize(edges.size())
 	_move_first.resize(edges.size())
 	_move_count.resize(edges.size())
+	_approach_kind.resize(edges.size())
 	var reach := 0.0
 	for e in edges.size():
 		var edge: Dictionary = edges[e]
@@ -1199,6 +1269,11 @@ func _pack_edge_move_rules(e: int, rules: Array) -> void:
 			_move_boundary.append(int(rule.w))
 	_move_count[e] = _move_type.size() - first
 	_move_first[e] = first
+	for i in range(first, _move_type.size()):
+		if _move_type[i] != Restriction.SOLID_BOUNDARY or move_exclusions[2 * i + 1] < e_s1[e] - APPROACH_PAINT_JOIN:
+			continue
+		var key := Vector2i(e, _move_boundary[i])
+		_approach_paint[key] = minf(_approach_paint.get(key, INF), move_exclusions[2 * i])
 
 
 ## A unique straight continuation on the same mapped road and level. Within that continuation,

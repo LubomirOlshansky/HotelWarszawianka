@@ -27,6 +27,8 @@ const STICK_DEAD: float = 0.12
 const STICK_STEP: float = 1.0 / 24.0
 const PAD_DEAD: float = 0.2
 
+## Monotonic microseconds at input dispatch. Tests supply the same timestamps at each frame rate.
+var pointer_clock: Callable = Time.get_ticks_usec
 var high_ball: bool = false
 var movement_assist: float = 1.0
 var aim_assist: float = 1.0
@@ -44,10 +46,11 @@ var _stick_touch: int = -2
 var _stick_vec: Vector2 = Vector2.ZERO
 var _scale: float = 1.0
 var _hold_src: Variant = null
-var _hold_button: StringName = &""
+var _hold_button: StringName = &""  # Set for pointer holds, including taps in the court.
 var _hold_start: Vector2 = Vector2.ZERO
 var _hold_pos: Vector2 = Vector2.ZERO
 var _hold_t0: float = 0.0
+var _pointer_pressed_usec: int = 0
 var _hold_swipe: bool = false
 var _hold_kind: StringName = &"drive"
 var _keys: Dictionary = {}
@@ -83,8 +86,8 @@ func feed(event: InputEvent, layout: Dictionary) -> bool:
 	return false
 
 
-## The command for this tick. `dt` advances the hold clock. The same Dictionary is returned
-## every call (no per-tick allocation); read it, do not keep it.
+## The command for this tick. `dt` advances the keyboard and gamepad hold clock.
+## Read the reused Dictionary during the tick it is returned.
 func command(dt: float) -> Dictionary:
 	_clock += dt
 	var move: Vector2 = _stick_vec
@@ -104,7 +107,7 @@ func command(dt: float) -> Dictionary:
 func charge() -> float:
 	if _hold_src == null or _hold_swipe:
 		return 0.0
-	return _hold_power(_clock - _hold_t0)
+	return _hold_power(_pointer_seconds() if _hold_button != &"" else _clock - _hold_t0)
 
 
 ## Drops every held control without a release (pause, lost focus, a new match). The sequence
@@ -149,7 +152,7 @@ func _pointer(index: int, pos: Vector2, is_down: bool, layout: Dictionary, touch
 			stick_active = false
 			stick_offset = Vector2.ZERO
 			return true
-		if _hold_src is int and int(_hold_src) == index:
+		if _hold_button != &"" and int(_hold_src) == index:
 			_release_pointer(pos)
 			return true
 		return false
@@ -183,7 +186,7 @@ func _begin_hold(index: int, button: StringName, pos: Vector2) -> bool:
 	_hold_button = button
 	_hold_start = pos
 	_hold_pos = pos
-	_hold_t0 = _clock
+	_pointer_pressed_usec = int(pointer_clock.call())
 	_hold_swipe = false
 	if button != &"court":
 		pressed[button] = true
@@ -203,7 +206,7 @@ func _pointer_move(index: int, pos: Vector2) -> bool:
 			# In steps too fine to feel: a resting thumb trembles, and every change costs a new forecast.
 			_stick_vec = (v.normalized() * minf(1.0, (len - STICK_DEAD) / (1.0 - STICK_DEAD))).snappedf(STICK_STEP)
 		return true
-	if _hold_src is int and int(_hold_src) == index:
+	if _hold_button != &"" and int(_hold_src) == index:
 		_hold_pos = pos
 		if pos.distance_to(_hold_start) > SWIPE_MIN_PX * _scale:
 			_hold_swipe = true
@@ -211,10 +214,14 @@ func _pointer_move(index: int, pos: Vector2) -> bool:
 	return false
 
 
+func _pointer_seconds() -> float:
+	return (int(pointer_clock.call()) - _pointer_pressed_usec) / 1000000.0
+
+
 func _release_pointer(pos: Vector2) -> void:
 	var button: StringName = _hold_button
-	# The clock moves once a frame, so a flick inside one frame has no length: give it a short frame.
-	var held: float = maxf(1.0 / 60.0, _clock - _hold_t0)
+	# A press and release can arrive together. Keep the existing minimum swipe duration.
+	var held: float = maxf(1.0 / 60.0, _pointer_seconds())
 	var swiped: bool = _hold_swipe or pos.distance_to(_hold_start) > SWIPE_MIN_PX * _scale
 	var delta: Vector2 = (pos - _hold_start) / _scale
 	pressed.erase(button)
@@ -290,7 +297,7 @@ func _begin_key_hold(src: Variant, kind: StringName) -> void:
 
 
 func _release_key(src: Variant) -> void:
-	if _hold_src == null or _hold_src != src:
+	if _hold_src == null or _hold_button != &"" or _hold_src != src:
 		return
 	var aim: Vector2 = _aim_now()
 	var power: float = _hold_power(_clock - _hold_t0)

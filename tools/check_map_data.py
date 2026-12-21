@@ -9,7 +9,8 @@ that changes them must say so and update EXPECTED below in the same change), tha
 lane graph and the Palm are present. Loop 3c: the counts over the sectors, after lot edits
 (tools/bake_sectors.py: index.json and sectors/<i>_<j>.json; a point thing near a border is in
 both sectors' files, so each sector counts the ones standing in its own square), every
-sector's file and prebuilt scene there.
+sector's file and prebuilt scene there. Checks the shares of dark and saturated road samples
+in the baked lamp-light map for each bridge with generated lamps.
 
 Loop 3d-1: the split and the prebuilt sectors (index.json, sectors/*, index.res, proxies.scn,
 shared/) are derived and not committed: when they are missing this says "missing: run
@@ -37,13 +38,17 @@ import json
 import math
 import os
 import re
+import struct
 import sys
 from collections import Counter
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MAP = os.path.join(ROOT, "game", "map")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+from bake_lights import BRIDGE_MIN_LENGTH, BRIDGE_SPACING, SCALE
 from bake_sectors import apply_lot_edits, road_rule_marks
+from check_roads import Pieces, cum_of, pairs
+import signal_bindings
 
 # The counts after the last full bake (loop 1, 2026-10-28): trees3d holds 6 values per
 # tree (12,554 trees), pois are hospitals, beaches, parks, kebab stands, addresses, etc.
@@ -131,10 +136,14 @@ from bake_sectors import apply_lot_edits, road_rule_marks
 # 43 authored parking bays replace 8 old west-row cars (+35 cars = +140 values: parked 21560 -> 21700),
 # 117 markings (bay lines, hatched borders/islands, edge lines: 13110 -> 13227) and 11 turn arrows
 # (symbols 3827 -> 3838).
+# Chain stores (2026-12-20, chain-shops plan PR 1, tools/bake_street_pois.py --commerce): a chain's
+# shop mapped underground (level -1, its entrance and sign on the street) or behind its car park
+# (door up to 160 m) is kept: +27 shop pois (9 BIEDRONIX, 5 ROSOMAK, 1 HEJ BEJBE, ...); the fresh re-run on today's map also re-poses lockers and drops 2 shops whose street moved: pois 7527 ->
+# 7552; the 229 chained convenience shops carry their OSM id. Before: 7527.
 # WTS DESKA's garden (2026-12-18, tools/deska_ground.py): 8 thujas against the hall wall (trees3d
 # 308982 -> 309030, trees3d_crown 51497 -> 51505), 11 cars in the club's yard (parked 21700 ->
 # 21744), the yard, the walk, the forecourt and 3 tree islands (surfaces 1618 -> 1624).
-EXPECTED = {"trees3d": 309030, "pois": 7527, "trees3d_crown": 51505, "parked": 21744,
+EXPECTED = {"trees3d": 309030, "pois": 7552, "trees3d_crown": 51505, "parked": 21744,
             "surfaces": 1624, "markings": 13227, "symbols": 3838, "lamps": 11572,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # City objects plan step 5 (2026-11-14, tools/object_types.py): the share of fence metres whose type
@@ -186,7 +195,7 @@ SCC_SHARE = 0.95
 # split.stamp's digest). Shaders are referenced by path, so they need no rebuild.
 SPLIT_INPUTS = ["centrum.json", "lots.json", "lod2.bin", "lod2.json"]
 CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lots.json", "map/lights.bin", "map/water.bin",
-               "scripts/map_builder.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd",
+               "scripts/map_builder.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/chunked_surface.gd", "scripts/neon_signs.gd",
                "scripts/landmarks.gd", "scripts/sector_proxies.gd", "scripts/models.gd",
                "scripts/pixel_font.gd", "scripts/index_pack.gd", "scripts/city_maps.gd",
                "tools/bake_city.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
@@ -201,7 +210,9 @@ CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bi
                "scripts/roof_dress.gd", "scripts/sector_streamer.gd", "scripts/small_buildings.gd", "scripts/spire_motion.gd",
                "scripts/station_lines.gd", "scripts/tamka.gd", "scripts/tarasy_screen.gd", "scripts/tenement_trim.gd",
                "scripts/trains.gd", "scripts/wall_marks.gd", "data/eastern_wall_shops.json", "data/photo_fronts.json",
-               "data/ground_poc.json", "data/ground_classes.json", "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json"]
+               "data/ground_poc.json", "data/ground_classes.json", "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json",
+               # 2026-12-20 (chain-shops PR 1): the chain stores' fronts, built with the street
+               "scripts/front_kit.gd", "scripts/chain_catalogue.gd", "data/chains.json", "data/chain_stores.json"]
 # TD-10 (2026-11-15): and every file of landmarks.gd's base chain, by name (bake_city.gd city_inputs).
 CITY_INPUT_DIRS = ["scripts/landmarks", "data/street_fronts", "data/street_blocks"]
 SETUP = "run tools/setup_map.sh"
@@ -270,6 +281,12 @@ def main() -> int:
     else:
         report("FAIL", "graph", "missing or empty (the lane graph: traffic, races and jobs need it)")
 
+    binding_problems = signal_bindings.validate(data)
+    if binding_problems:
+        report("FAIL", "signal bindings", f"{len(binding_problems)} violations. " + ". ".join(binding_problems[:5]))
+    else:
+        report("OK", "signal bindings", f"{len(data.get('signals', [])) // 3} heads with local pairs or documented unbound reasons")
+
     palm = data.get("palm")
     if palm:
         report("OK", "palm", f"present at {palm[0]}, {palm[1]}")
@@ -280,6 +297,7 @@ def main() -> int:
     low_hard(data, report)
     barrier_gates(data, report)
     deck_refs(data, report)
+    bridge_light_pools(data, report)
     roof_parts_check(data, report)
     deska_check(data, report)
     bankowy_routes(data, report)
@@ -430,6 +448,90 @@ def deck_refs(data, report, cell=20.0):
     report("OK" if n == 0 else "FAIL", "deck refs",
            "%d elements name a deck group, %d lie away from its pieces%s" % (
                total, n, "".join("; %s %d (first at %s, %s group %s)" % ((k, len(v)) + v[0]) for k, v in sorted(bad.items()))))
+
+
+def bridge_light_pools(data, report):
+    """Sample the centres and both lane offsets of lamped carriageways, per deck group."""
+    try:
+        with open(os.path.join(MAP, "lights.bin"), "rb") as f:
+            header = f.read(20)
+            width, height, x0, z0, px = struct.unpack("<IIfff", header)
+            size = width * height * 2
+            pixels = f.read(size)
+        if min(width, height) < 2 or px <= 0 or len(pixels) != size:
+            raise ValueError("invalid light grid")
+        with open(os.path.join(MAP, "ao.bin"), "rb") as f:
+            if f.read(20) != header:
+                raise ValueError("ao.bin and lights.bin use different grids")
+            ao = f.read(size)
+        if len(ao) != size:
+            raise ValueError("invalid ambient occlusion grid")
+    except (OSError, struct.error, ValueError) as e:
+        report("FAIL", "bridge pools", f"can't sample the lamp and occlusion maps: {e}")
+        return
+
+    decks = Pieces(data.get("decks", {}).get("pieces", []))
+    groups = {}
+    labels = {}
+    for road in data["roads"]:
+        group = road.get("dk")
+        if group is None or not road.get("bridge") or road["k"] in ("service", "footway", "path"):
+            continue
+        pts = pairs(road["p"])
+        along = cum_of(pts)
+        length = along[-1]
+        if length < BRIDGE_MIN_LENGTH:
+            continue
+        samples = groups.setdefault(group, [])
+        if road.get("name"):
+            labels.setdefault(group, road["name"])
+        # Measure complete lamp intervals. A short way with one station gets a 28 m window
+        # around its lamp pair. End joins depend on approach lighting and are reviewed in shots.
+        intervals = int(length // BRIDGE_SPACING) - 1
+        half_run = max(14.0, intervals * BRIDGE_SPACING * 0.5)
+        start, stop = length * 0.5 - half_run, length * 0.5 + half_run
+        shift = float(road.get("c", 0.0))
+        quarter = float(road.get("w", 7.0)) * 0.25
+        for (ax, az), (bx, bz), a, b in zip(pts, pts[1:], along, along[1:]):
+            if b <= a:
+                continue
+            dx, dz = (bx - ax) / (b - a), (bz - az) / (b - a)
+            for at in range(math.ceil(max(start, a)), math.ceil(min(stop, b))):
+                for lateral in (shift - quarter, shift, shift + quarter):
+                    x = ax + dx * (at - a) - dz * lateral
+                    z = az + dz * (at - a) + dx * lateral
+                    u, v = (x - x0) / px - 0.5, (z - z0) / px - 0.5
+                    i, j = math.floor(u), math.floor(v)
+                    if not (0 <= i < width - 1 and 0 <= j < height - 1):
+                        continue
+                    if not any(g == group for _, g, _ in decks.at(x, z)):
+                        continue
+                    # The building channel marks wall shade and the footprints of structures
+                    # under some viaducts. Measure banding on open road beyond their contact shade.
+                    nearest = math.floor(v + 0.5) * width + math.floor(u + 0.5)
+                    if ao[2 * nearest] < 240:
+                        continue
+                    # Bilinear RG sampling at texel centres, as city_light_at does.
+                    value = 0.0
+                    for row, wz in ((j, 1.0 - (v - j)), (j + 1, v - j)):
+                        for col, wx in ((i, 1.0 - (u - i)), (i + 1, u - i)):
+                            k = 2 * (row * width + col)
+                            value += (pixels[k] + pixels[k + 1]) * wx * wz
+                    samples.append(value)
+
+    if not groups:
+        report("FAIL", "bridge pools", "no bridge carriageways to sample")
+    for group, samples in sorted(groups.items()):
+        name = f"bridge pools deck {group}" + (f" ({labels[group]})" if group in labels else "")
+        if not samples:
+            report("FAIL", name, "no road samples over the deck")
+            continue
+        # In pool_bands, 18/160 is about 0.12 dry pool level and 160/160 is fully saturated.
+        # Allow for cast shadows beyond the AO mask and for spill from lamps on nearby streets.
+        dark = sum(v < 18.0 for v in samples) / len(samples)
+        saturated = sum(v >= SCALE for v in samples) / len(samples)
+        report("OK" if dark <= 0.15 and saturated <= 0.25 else "FAIL", name,
+               f"{dark:.1%} dark (max 15%), {saturated:.1%} saturated (max 25%), {len(samples)} open-road samples")
 
 
 def low_hard(data, report):

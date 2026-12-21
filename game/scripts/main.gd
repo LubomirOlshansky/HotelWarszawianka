@@ -61,6 +61,7 @@ const Traffic := preload("res://scripts/traffic.gd")
 const TrafficManners := preload("res://scripts/traffic_manners.gd")
 const Trams := preload("res://scripts/trams.gd")
 const Trains := preload("res://scripts/trains.gd")
+const Exposure := preload("res://scripts/street_exposure.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Rivals := preload("res://scripts/rivals.gd")
 const Bubbles := preload("res://scripts/bubbles.gd")
@@ -134,6 +135,7 @@ const Police := preload("res://scripts/police.gd")
 const Buses := preload("res://scripts/buses.gd")
 const OldTram := preload("res://scripts/old_tram.gd")
 const CampusCart := preload("res://scripts/campus_cart.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const RoadLife := preload("res://scripts/road_life.gd")
 ## Sekretny rave (rave.gd, F's ask 2026-11-06): LEKTI on MORDOR FM, Mati's call, the raves' rigs.
@@ -222,6 +224,8 @@ const DEV_HARNESS := "res://scripts/dev_harness.gd"
 ## (settings.gd pitch, follow_camera.gd PITCHES) or --pitch=.
 ## Also written by a command-line flag (dev_flags.gd).
 var camera_pitch := -FollowCamera.DEFAULT_PITCH
+## A --furniture= specimen run keeps each turntable camera's own pitch (set by dev_harness.gd).
+var specimen_pitch := false
 const CAMERA_DISTANCE := 500.0
 ## Height of the view in metres (orthographic size): wide enough to read the city.
 ## Also written by a command-line flag (dev_flags.gd).
@@ -452,6 +456,7 @@ var campus_cart: CampusCart
 ## scene 45-80 m ahead at the start, for shots), --crash=X,Z (one on the fitting road nearest that
 ## point), --crash=on (the timer in a test run too), --crash=0 (none), --crash-log.
 var crash_scenes: CrashScenes
+var target_route: TargetRoute
 ## Road life (road_life.gd, F 2026-11-23): the ambulance on a call, the honk at a green.
 var road_life: RoadLife
 ## Dead electric cars (ev_tow.gd, F's ask 2026-11-06): Bartek's call to carry his TESŁO to a charger
@@ -1126,6 +1131,9 @@ func _remember_frame(dt: float, now := false) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(wet_streaks) and wet_streaks.get_parent() == null:
 		wet_streaks.free()  # a check's main.gd that never built the world (no tree owns it)
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		if is_instance_valid(hud):
+			hud.release_all()
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST]:
 		_remember_frame(0.0, true)
 		# Whatever waited for the next save (a smashed fence, a pushed car...): iOS may close a
@@ -1145,10 +1153,13 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		# Android's back button (project.godot `quit_on_go_back` off: before, it closed the game at
 		# once, without the save's flush). In play: the pause screen (screens v3); on it: resume.
-		if _started and title == null and hud.pause_open():
-			hud.pause_menu.resumed.emit()
-		elif _started and title == null and not get_tree().paused:
-			_open_settings(true)
+		if _started and title == null and hud != null:
+			if hud.phone_open():
+				hud.phone_hub.back()
+			elif hud.pause_open():
+				hud.pause_menu.resumed.emit()
+			elif not get_tree().paused:
+				_open_settings(true)
 	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
 		governor.interrupted = true
 		Haptics.warm()  # iOS stops the haptic engine in the background: start it again now, not in a crash's frame.
@@ -1539,6 +1550,8 @@ func _build_world() -> void:
 		data = map.build(MAP_PATH, building_mat, flat_mat)
 		map.open_maps_whole()  # loop 3d-2b: every sector's map slices on the GPU at once
 		_add_sector_lists(map)  # the whole city's soft lines, panels and lamp heads
+		if harness != null: harness._place_start(map, data)  # a no-op outside a place pass (dev_harness guards)
+	if harness != null: harness._build_furniture_specimen(world)  # --furniture= only (dev_harness.gd)
 	await _load_mark(0.1)
 	_ctx.world = world
 	_ctx.data = data
@@ -1722,7 +1735,8 @@ func _build_world() -> void:
 		get_tree().create_timer(2.0).timeout.connect(func() -> void: wallet.pay(flags.pop_flag))
 	await _load_mark(0.26)
 	if data.has("graph"):
-		graph = LaneGraph.new(data["graph"], map, data)
+		if graph == null:
+			graph = LaneGraph.new(data["graph"], map, data)
 		var kerb := graph.kerb_spot(Vector2(start_at.x, start_at.z), 12.0, Vector2(-sin(car.rotation.y), -cos(car.rotation.y))) if _guided_start else []
 		if not kerb.is_empty():  # at spawn: before the traffic, the flyover and the first frame shown
 			car.global_position = Vector3(kerb[0].x, map.drive_height(kerb[0].x, kerb[0].y, car.global_position.y), kerb[0].y)
@@ -1949,6 +1963,7 @@ func _build_world() -> void:
 		return [TimeOfDay.NAMES[tod.mode], c["hour"]]
 	radio.check_air(true)
 	weather.setup(flags, settings, activities.busy)  # the saved mode, random showers (weather.gd)
+	if harness != null: harness._place_environment()  # the same
 	_set_perf(show_perf)
 	# Camera loop: a following camera starts behind the vehicle (it used to start on the 45°
 	# diagonal and, in Classic, swung ~155° round at up to 182°/s as soon as the car moved).
@@ -1961,8 +1976,7 @@ func _build_world() -> void:
 		cam_yaw_target = start_yaw
 	fcam.reset_lead()
 	_update_camera(1.0)
-	if flags.traffic_lamps != "":
-		if harness != null: harness._build_traffic_lamps()
+	if harness != null: harness._build_traffic_lamps()  # tests --traffic-lamps itself
 	if flags.cinematic_flyin and title == null and cam_test == "":
 		_fly_in()
 	# Loop 2a: the frame count and screenshots go on while the game is paused (settings).
@@ -2023,6 +2037,7 @@ func _build_life(data: Dictionary, world: Node3D) -> void:
 		traffic.spawning = false
 	world.add_child(traffic)
 	await traffic.setup(graph, map, cam, data)
+	if harness != null: harness.seed_street_traffic(traffic)
 	await LoadYield.tick("traffic.setup")
 	traffic.player_pos = car.global_position
 	car.bumped.connect(traffic.on_player_bump)
@@ -2045,7 +2060,7 @@ func _build_life(data: Dictionary, world: Node3D) -> void:
 	walkers = Pedestrians.new()
 	walkers.weather = weather
 	world.add_child(walkers)
-	await walkers.setup(map, cam, traffic, data)
+	await walkers.setup(map, cam, traffic, data, Exposure.place_owner_seed(1611, 11))
 	await LoadYield.tick("walkers.setup")
 	if flags.solo_site != "":
 		walkers.visible = false  # a landmark alone (--solo): no people either
@@ -2095,7 +2110,7 @@ func _build_places(data: Dictionary, world: Node3D) -> void:
 		"clock": tod.local_clock,
 		"focus": func() -> Vector3: return cam_focus,
 		"vehicle": vehicle_now, "parked": soft_things.add_parked,
-		"logs": {"tamka": flags.tamka_log}, "weather": weather,
+		"logs": {"tamka": flags.tamka_log, "front_study": flags.front_study}, "weather": weather,
 	}
 	await places.build(map, ctx, flags.solo_site)
 
@@ -2163,17 +2178,7 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 	if trams != null:
 		trams.bell.connect(sfx.tram_bell)
 	if traffic != null:
-		traffic.hard_braked.connect(sfx.try_traffic_brake)
-		traffic.blocked_by_player.connect(func(d: Traffic.Driver) -> void:
-			if d.obstruction_reason == TrafficManners.Obstruction.PLAYER:
-				sfx.try_traffic_horn(d.pos, d.temperament == TrafficManners.Temperament.IMPATIENT,
-						-1.5, Sfx.HornReason.PLAYER_BLOCK)
-			elif TrafficManners.can_horn(traffic, d):
-				sfx.horn(d.pos, Sfx.HornReason.PLAYER_BLOCK))
-		traffic.obstruction_horn.connect(func(d: Traffic.Driver) -> void:
-			var impatient := d.temperament == TrafficManners.Temperament.IMPATIENT
-			sfx.try_traffic_horn(d.pos, impatient, -2.0 if impatient else -4.0, Sfx.HornReason.NPC_STALL))
-		traffic.bumped_driver.connect(func(d): sfx.horn(d.pos, Sfx.HornReason.BUMP))
+		TrafficManners.wire_sound(traffic, sfx)
 	if eggs != null:
 		eggs.flushed.connect(sfx.pigeons)
 	if zamkowy_life != null:
@@ -2560,7 +2565,8 @@ func _end_phone_bench(done: bool) -> void:
 func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
 	# Install deliveries first for the addresses. Join rides first for the director's input order.
 	jobs = _install(Jobs.new(), self) as Jobs
-	add_child(preload("res://scripts/target_route.gd").new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink), cam))
+	target_route = TargetRoute.new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink), cam)
+	add_child(target_route)
 	rides = _install(Rides.new(), self) as Rides
 	jobs.pickup_failed.connect(_on_quest_picked.bind({}))
 	jobs.chosen_pin = phone.current_pin
@@ -2691,7 +2697,7 @@ func _build_crowds(data: Dictionary, world: Node3D) -> void:
 	crowds.paint = func() -> String: return str(wallet.paint)
 	crowds.egg = func(id: String) -> bool: return egg_book != null and egg_book.fire(id, _egg_state())
 	world.add_child(crowds)
-	await crowds.setup(notes.places, data)
+	await crowds.setup(notes.places, data, Exposure.place_owner_seed(1703, 23))
 	await LoadYield.tick("crowds.setup")
 	tod.changed.connect(func(_m: int) -> void: crowds.refresh())
 	# The crowds' sounds: each queue's and the steps' murmur, the guitarist.
@@ -2781,7 +2787,7 @@ func _build_packs(data: Dictionary, world: Node3D) -> void:
 	if traffic != null:
 		packs.on_screen = traffic.on_screen
 	world.add_child(packs)
-	packs.setup(data, storefronts.venues if storefronts != null else [])
+	packs.setup(data, storefronts.venues if storefronts != null else [], Exposure.place_owner_seed(2611, 53))
 
 
 ## The fans by Stadion Leguminy (fans.gd), after the police (the patrol car by the gate) and the
@@ -3064,8 +3070,8 @@ func _build_crash_scenes() -> void:
 	if traffic == null or flags.crash_flag == "0":
 		return
 	crash_scenes = CrashScenes.new()
-	crash_scenes.name = "CrashScenes"
 	crash_scenes.install(_build_ctx())
+	crash_scenes.guide = target_route
 	crash_scenes.walkers = walkers
 	# Road life stage 3, "Pan wolny?!": a taxi check's passenger asks Łuber for the ride.
 	crash_scenes.stranded = func(at: Vector2) -> bool: return rides != null and rides.offer_stranded(at)
@@ -3074,12 +3080,11 @@ func _build_crash_scenes() -> void:
 	crash_scenes.tipsy = func() -> float: return tapczan.tipsy.amount if tapczan != null and tapczan.tipsy != null else 0.0
 	crash_scenes.hushed = func() -> bool: return (police != null and police.phase != 0) or _guide_on() or (first10 != null and first10.guided()) \
 			or (activities.current() != null and activities.current().target_source() == "race")
-	add_child(crash_scenes)
-	crash_scenes.setup()
-	if first10 == null or not first10.guide:  # A scheduled guide owns the start before its clock begins.
-		var f := -car.global_basis.z
-		crash_scenes.test_flag(flags.crash_flag, Vector2(car.global_position.x, car.global_position.z), Vector2(f.x, f.z).normalized())
+	crash_scenes.start(self, car, flags.crash_flag if first10 == null or not first10.guide else "")
 	road_life = RoadLife.make(_build_ctx(), self, crash_scenes.hushed) as RoadLife  # the ambulance, Zielone!: quiet alike
+	if road_life != null:
+		crash_scenes.other_moment = road_life.moment_status
+		road_life.other_moment = crash_scenes.moment_status
 
 
 # --- the boat race ---------------------------------------------------------------------------
@@ -3802,7 +3807,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 	wallet.keep["life_sessions"] = life.session + 1
 	wallet.save()
 	world.add_child(life)
-	await life.setup(notes.places, data)
+	await life.setup(notes.places, data, Exposure.place_owner_seed(4404, 37))
 	await LoadYield.tick("life.setup")
 	# The Wiralek slots' doors: the trend queues' (crowds.gd), else the places themselves.
 	var at := {}
@@ -4305,7 +4310,7 @@ func _egg_state() -> Dictionary:
 			"skids": heli.height_above if flying else 0.0, "roof": roof,
 			"away": title != null or _phone_bench or (fotka != null and fotka.is_open()),
 			"look": TimeOfDay.NAMES[tod.mode], "hour": float(c["hour"]), "weekday": int(c["weekday"]), "month": month,
-			"live": live, "sun": tod.sun_elevation, "rain": weather.state != 0, "station": station, "date": ymd,
+			"live": live, "sun": tod.sun_elevation, "rain": weather.raining(), "station": station, "date": ymd,
 			"roadworks": eggs.barrier_street if eggs != null else "", "crowds": _crowd_levels(), "paint": str(wallet.paint)}
 
 
@@ -4448,6 +4453,9 @@ func _build_police(data: Dictionary, world: Node3D) -> void:
 			"level_now": func() -> int: return traffic_level,
 			"project": func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink)}
 	add_child(police)
+	police.chase_started.connect(func() -> void:
+		if activities != null:
+			activities.chase_started())
 	police.setup(nodes, data, world)
 	await LoadYield.tick("police.setup")
 
@@ -4875,7 +4883,7 @@ func _quest_entries() -> Array:
 		elif nxt == Ladder.FINAL and rivals.start_marker() != Vector2.INF:
 			out.append(Lines.entry("final", "final", Lines.Line.CAR, "Trzy mosty · Seba czeka", "Three bridges · Seba waits",
 					rivals.start_marker(), Rivals.FINAL_COLOUR))
-	if rides != null and rides.can_request(true) and hud.vehicle_shown:  # the phone is locked until the first success (phone.gd): no row that does nothing
+	if rides != null and rides.can_list_request() and hud.vehicle_shown:  # the phone is locked until the first success (phone.gd): no row that does nothing
 		out.append(Lines.entry("ride", "ride", Lines.Line.CAR, "Łuber · poproś o kurs", "Łuber · ask for a ride",
 				Vector2.INF, Rides.COLOUR, "ride"))
 	if tapczan != null:
@@ -6260,6 +6268,8 @@ func _main_line_tick(dt: float) -> void:
 		if stories != null and not (first10 != null and first10.first_win_waits()):  # R01: no story before the first kebab
 			var busy := _quest_running() or activities.busy() or not quest_pin.is_empty() or (jobs != null and jobs.pointing())
 			f.merge(stories.star_facts(busy, first10 != null and first10.friends_wait()))
+			f["story_running"] = activities.chapter_run()
+			f["story_run_at"] = hud.markers.target() if f["story_running"] else Vector2.INF
 	main_step = MainLine.now(f)
 	# The star is the marker registry's MAIN mark (TD-13), written only when it moves.
 	if main_step["at"] != hud.markers.where("main:star"):
@@ -6841,8 +6851,20 @@ func _on_pinch(ratio: float) -> void:
 		_zoom_view(1)
 
 
+## Foreground screens get their own input. The venue owner includes the floor 38 visit.
+func _city_commands_available() -> bool:
+	if not _started or title != null or hud == null or not hud.visible or get_tree().paused or hud.modal_open():
+		return false
+	if (padel != null and padel.inside) or (club != null and club.inside) or venues.inside_name() != "":
+		return false
+	if fotka != null and fotka.is_open():
+		return false
+	var focus := get_viewport().gui_get_focus_owner()
+	return not (focus is LineEdit or focus is TextEdit)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not _started or title != null:
+	if not _city_commands_available():
 		return
 	var pad := Gamepad.command(event)
 	if pad != "":
@@ -6863,7 +6885,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not _started or title != null:
+	if not _city_commands_available():
 		return
 	var key := event as InputEventKey
 	if key and key.pressed and not key.echo:
@@ -6903,9 +6925,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				settings.perf = show_perf
 				settings.save()
 			KEY_ESCAPE:
-				if phone == null or not phone.close_if_open():
-					_open_settings(true)
-				get_viewport().set_input_as_handled()  # else the pause screen resumes on it (check_pause B7)
+				_open_settings(true)
+				if hud.pause_open():
+					get_viewport().set_input_as_handled()  # the newly opened menu must not resume on this press
 			KEY_U:
 				# Loop G1: Auto → Low → Medium → High → Ultra → Experimental → Auto.
 				_blip_sound()
@@ -7120,10 +7142,13 @@ func _update_free_camera() -> void:
 	# edge started below the ground, so the ground nearest the screen's foot lay behind the near
 	# plane and the sky's colour showed. Back far enough that the bottom edge stays FREE_CAM_CLEAR m
 	# over the focus (an orthographic view looks the same from any distance).
-	var sp := sin(deg_to_rad(maxf(absf(_view_pitch()), 5.0)))
-	var cp := cos(deg_to_rad(_view_pitch()))
+	var pitch := _view_pitch()
+	if specimen_pitch:
+		pitch = minf(camera_pitch, 35.0)  # Use the specimen camera's requested angle, including upward views.
+	var sp := sin(deg_to_rad(maxf(absf(pitch), 5.0)))
+	var cp := cos(deg_to_rad(pitch))
 	var dist := maxf(CAMERA_DISTANCE, (0.5 * _view_size * cp + FREE_CAM_CLEAR) / sp)
-	var xf := FollowCamera.free_view(focus, cam_yaw, _view_pitch(), _view_size, dist)
+	var xf := FollowCamera.free_view(focus, cam_yaw, pitch, _view_size, dist)
 	cam.size = _view_size
 	cam.global_transform = Transform3D(xf.basis, _snap_to_pixels(xf.origin, xf.basis, _view_size))
 	cam.far = _camera_far(maxf(dist, cam.size * 1.6), _view_size)
@@ -7259,7 +7284,11 @@ func _open_streamed_city(world: Node3D, flat_mat: ShaderMaterial) -> Dictionary:
 	streamer.sector_ready.connect(_on_sector_ready)
 	var use_prebuilt := (flags.prebuilt or not OS.has_feature("editor")) and flags.solo_site == ""
 	flags.note_barrier_look(use_prebuilt)  # W2: the prebuilt city's barriers are the look it was baked in
-	var data := streamer.open(world, use_prebuilt, building_mat, flat_mat, start_at)
+	var start_position := Callable()
+	var street_geometry := false
+	if harness != null: start_position = harness._place_start_callback()
+	if harness != null: street_geometry = harness.street_geometry_only()
+	var data := streamer.open(world, use_prebuilt, building_mat, flat_mat, start_at, start_position, street_geometry)
 	map = streamer.map
 	building_mat = map.building_material
 	if GpuQuirks.lite() and building_mat.shader != null and building_mat.shader.resource_path == GpuQuirks.BUILDING:

@@ -297,6 +297,7 @@ func _initialize() -> void:
 			and f["story_n"] == 3 and str(f["story_line"][0]).contains("Kuba") and str(f["story_line"][1]).contains("Kuba"))
 	await _rearm_after_run(world, hud)
 	_owed()
+	_owed_pacing()
 	_retry_admission()
 	_owed_greeting(world)
 	_restored_chairs(world, hud)
@@ -380,6 +381,67 @@ func _rearm_after_run(world: Node3D, hud: Node) -> void:
 		greeted = greeted or s.talking()
 	_expect("rearm: a run that comes back to its start and ends there brings no walk-up", not greeted)
 	s.queue_free()
+
+
+## F 2026-12-21 (build 21: "I left Smolna and nothing triggered at all"; after padel only the star):
+## the next friend's owed call is the story's handoff, so the friends' pacing (`call_ok`: quiet 45 s
+## after a run, settle, card spacing, the call gap) never holds it, only the ringing card's own
+## gate (`ring_ok`); and a handoff card that says the next chapter can't start from here presents
+## nothing, so that call stays armed.
+func _owed_pacing() -> void:
+	var s := Story.new()
+	var hud := Fakes.Hud.new()
+	s.hud = hud
+	root.add_child(hud)
+	root.add_child(s)
+	var world := Node3D.new()
+	root.add_child(world)
+	s.setup(world)
+	s.set_process(false)
+	s.free_now = func() -> bool: return true
+	var w := Wallet.new()
+	w.persistent = false
+	root.add_child(w)
+	s.wallet = w
+	var darek := FakeAct.new()
+	darek.hud = hud
+	darek.wallet = w
+	darek.invites = {"meet": ["Nocny spot", "Night meet"]}
+	root.add_child(darek)
+	s.add({"id": "smola", "call": func() -> bool: return false})
+	s.add({"id": "meet", "call": darek.ring, "idle": darek.idle})
+	for id: String in ["tajny", "tesla", "padel", "chairs"]:
+		w.intro["qdone_" + id] = 1
+	s.owed_tick(0.25, false, false)
+	hud.calls_ok = false
+	s.mark_result("smola", false)
+	_expect("pacing: Smoła done, Darek is owed", s.owes() and s.owed == "meet")
+	hud.rings_ok = false
+	s.owed_tick(Story.OWED_CALL + 0.1, false, false)
+	_expect("pacing: no ring while a ringing card may not come up", darek.phase == Activity.Phase.IDLE and s.owed == "meet")
+	hud.rings_ok = true
+	s.owed_tick(Story.OWED_RETRY + 0.1, false, false)
+	_expect("pacing: the friends' call pacing (call_ok false) does not hold the owed call: Darek rings",
+			darek.phase == Activity.Phase.RING and not s.owes())
+	darek.set_aside()
+	s.owed = ""
+	_expect("pacing: an ordinary automatic chapter call still asks call_ok", not s._dispatch("meet", false, "call") and darek.idle())
+	# The blocked handoff (padel ends in the air; the chairs want the car).
+	w.intro.erase(Story.StoryArc.PRESENTED_KEY + "meet")
+	var ready := [false]
+	darek.handoff_ready = func(_id: String, _a: Activity) -> bool: return ready[0]
+	var card := darek.handoff_offer("meet")
+	_expect("blocked handoff: OK only, the next friend named, nothing presented: %s" % [card],
+			str(card.id) == "" and str(card.line[0]).contains("6/7") and str(card.line[1]).contains("call")
+			and not Story.StoryArc.presented(w.intro, "meet"))
+	ready[0] = true
+	card = darek.handoff_offer("meet")
+	_expect("handoff that can start: GRAJ, presented", str(card.id) == "meet" and Story.StoryArc.presented(w.intro, "meet"))
+	darek.free()
+	s.free()
+	hud.free()
+	w.free()
+	world.free()
 
 
 ## F 2026-12-03 ("after the kebab quest Wiktor is calling, the calling should be with the next main
@@ -981,6 +1043,14 @@ func _skip_and_replay() -> void:
 	w.keep["palety_games"] = [0, 1, 8]
 	_expect("only the matching padel checkpoint is retired",
 			s.skip_current("padel", 0) and not w.keep.has(Trend.PADEL_GAMES_KEY) and w.keep.has("palety_games"))
+	QuestBook.mark_done(w.intro, "chairs")
+	QuestBook.mark_done(w.intro, "smola")
+	QuestBook.mark_run(w.intro, "meet", true)
+	w.set_meet_night(3, 2, 150)
+	w.set_meet_rematch(150, false)
+	_expect("skipping the interrupted meet retires its checkpoints with its run mark",
+			s.skip_current("meet", 0) and w.meet_night().is_empty() and w.meet_rematch().is_empty()
+			and not QuestBook.cut_short(w.intro, "meet"))
 	act.free()
 	s.free()
 	hud.free()
@@ -1034,7 +1104,7 @@ func _padel_first() -> void:
 		padel._end_match()
 	car[2] = true
 	result.call()
-	_expect("airborne: explain the fallback on the result", hud.buttons == 1 and "QUESTS" in hud.body_en and not s.start("tajny"))
+	_expect("airborne: the result names the next friend's call", hud.buttons == 1 and "will call" in hud.body_en and not s.start("tajny"))
 	hud.press(0)
 	car[2] = false
 	result.call()
@@ -1075,7 +1145,7 @@ func _padel_first() -> void:
 			main.quest_pin.is_empty() and t.phase == Activity.Phase.OFFER and not s.start("tajny") and hud.shown == shown + 1)
 	main.free()
 	hud.press(1)
-	_expect("a missing chapter has a visible fallback", "QUESTS" in padel.handoff_offer("boat")["line"][1])
+	_expect("a missing chapter has a visible fallback", "will call" in padel.handoff_offer("boat")["line"][1])
 	s.tester_skip = func() -> bool: return true
 	var after_advance := w.zl
 	_expect("skip retires the paid opening checkpoint", s.skip_current("tajny", 0) and w.zl == after_advance
