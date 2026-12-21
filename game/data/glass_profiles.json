@@ -1,8 +1,8 @@
 [
 	{"id": 0, "name": "LEGACY", "family": "legacy", "module": [1.0, 1.0], "datum": 0, "spandrel": 0, "mullion": 0, "slab": 0, "use": "legacy", "seed": 0, "anchor": [0, 0], "reflection_distance": 65},
-	{"id": 1, "name": "HILTON", "family": "S", "module": [1.6, 3.3], "datum": 0, "spandrel": 0.16, "mullion": 0.16, "slab": 0.1, "use": "hotel", "seed": 1001, "anchor": [-2570, 73], "reflection_distance": 65},
-	{"id": 2, "name": "PLATINUM_A_RECESS", "family": "S", "module": [3.0, 3.5], "datum": 0, "spandrel": 0.16, "mullion": 0.16, "slab": 0.1, "use": "flat", "seed": 1002, "anchor": [-2516, 80], "reflection_distance": 65},
-	{"id": 3, "name": "PLATINUM_B_RECESS", "family": "S", "module": [3.0, 3.5], "datum": 0, "spandrel": 0.16, "mullion": 0.16, "slab": 0.1, "use": "flat", "seed": 1003, "anchor": [-2465, 68], "reflection_distance": 65},
+	{"id": 1, "name": "HILTON", "family": "S", "module": [1.6, 3.3], "datum": 10, "spandrel": 0.16, "mullion": 0.16, "slab": 0, "use": "hotel", "seed": 1001, "anchor": [-2570, 73], "reflection_distance": 65},
+	{"id": 2, "name": "PLATINUM_A_RECESS", "family": "S", "module": [3.0, 3.5], "datum": 5, "spandrel": 0.16, "mullion": 0.16, "slab": 0, "use": "flat", "seed": 1002, "anchor": [-2516, 80], "reflection_distance": 65},
+	{"id": 3, "name": "PLATINUM_B_RECESS", "family": "S", "module": [3.0, 3.5], "datum": 5, "spandrel": 0.16, "mullion": 0.16, "slab": 0, "use": "flat", "seed": 1003, "anchor": [-2465, 68], "reflection_distance": 65},
 	{"id": 4, "name": "JM_OFFICES", "family": "N", "module": [1.5, 3.3], "datum": 0, "spandrel": 0.18, "mullion": 0.075, "slab": 0.1, "use": "office", "seed": 1004, "anchor": [-2298, -23], "reflection_distance": 65},
 	{"id": 5, "name": "JM_HOTEL", "family": "N", "module": [1.5, 3.3], "datum": 0, "spandrel": 0.18, "mullion": 0.075, "slab": 0.1, "use": "hotel", "seed": 1005, "anchor": [-2298, -23], "reflection_distance": 65},
 	{"id": 6, "name": "HUB_B", "family": "N", "module": [1.5, 4.0], "datum": 0, "spandrel": 0.18, "mullion": 0.075, "slab": 0.1, "use": "office", "seed": 1006, "anchor": [-2677, 576], "reflection_distance": 65},

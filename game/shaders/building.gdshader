@@ -548,9 +548,9 @@ const int GLASS_LIM_OFFICES = 36;
 const int GLASS_LIM_HOTEL = 37;
 const vec4 GLASS_MODULE[64] = vec4[64](
 	vec4(1.0, 1.0, 0.0, 0.0), // 0 LEGACY
-	vec4(1.6, 3.3, 0.0, 0.16), // 1 HILTON
-	vec4(3.0, 3.5, 0.0, 0.16), // 2 PLATINUM_A_RECESS
-	vec4(3.0, 3.5, 0.0, 0.16), // 3 PLATINUM_B_RECESS
+	vec4(1.6, 3.3, 10.0, 0.16), // 1 HILTON
+	vec4(3.0, 3.5, 5.0, 0.16), // 2 PLATINUM_A_RECESS
+	vec4(3.0, 3.5, 5.0, 0.16), // 3 PLATINUM_B_RECESS
 	vec4(1.5, 3.3, 0.0, 0.18), // 4 JM_OFFICES
 	vec4(1.5, 3.3, 0.0, 0.18), // 5 JM_HOTEL
 	vec4(1.5, 4.0, 0.0, 0.18), // 6 HUB_B
@@ -614,9 +614,9 @@ const vec4 GLASS_MODULE[64] = vec4[64](
 );
 const vec2 GLASS_FRAME[64] = vec2[64](
 	vec2(0.0, 0.0), // 0 LEGACY
-	vec2(0.16, 0.1), // 1 HILTON
-	vec2(0.16, 0.1), // 2 PLATINUM_A_RECESS
-	vec2(0.16, 0.1), // 3 PLATINUM_B_RECESS
+	vec2(0.16, 0.0), // 1 HILTON
+	vec2(0.16, 0.0), // 2 PLATINUM_A_RECESS
+	vec2(0.16, 0.0), // 3 PLATINUM_B_RECESS
 	vec2(0.075, 0.1), // 4 JM_OFFICES
 	vec2(0.075, 0.1), // 5 JM_HOTEL
 	vec2(0.075, 0.1), // 6 HUB_B
@@ -944,9 +944,9 @@ const float GLASS_AZIMUTH_OFFSET[64] = float[64](
 );
 const int GLASS_PILOT_SKIN[64] = int[64](
 	-1, // 0 LEGACY
-	-1, // 1 HILTON
-	-1, // 2 PLATINUM_A_RECESS
-	-1, // 3 PLATINUM_B_RECESS
+	-2, // 1 HILTON
+	-2, // 2 PLATINUM_A_RECESS
+	-2, // 3 PLATINUM_B_RECESS
 	-1, // 4 JM_OFFICES
 	-1, // 5 JM_HOTEL
 	-1, // 6 HUB_B

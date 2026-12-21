@@ -37,10 +37,17 @@ const MeshProbe := preload("res://tools/mesh_probe.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Kit := preload("res://scripts/facade_kit.gd")
 const Profiles := Kit.GlassProfiles
-const CURTAIN_PROFILES := {"spire": Profiles.SPIRE_SHAFT, "unit": Profiles.UNIT, "skyliner": Profiles.SKYLINER,
-		"q22": Profiles.Q22, "cosmopolitan": Profiles.COSMOPOLITAN_SHAFT, "plater49": Profiles.PLATER49,
-		"varso": Profiles.VARSO_SHAFT, "lim": Profiles.LIM_OFFICES, "spektrum": Profiles.SPEKTRUM_FIN,
-		"forest": Profiles.FOREST_WINGS, "cedet": Profiles.CEDET_UPPER}
+const MAPPED_ROOF_SITES := ["grzybowska63", "platinum_a", "platinum_b"]
+const MAPPED_ROOF_TOLERANCE := 2.0
+const CURTAIN_PROFILES := {
+	"grzybowska63": Profiles.HILTON,
+	"platinum_a": Profiles.PLATINUM_A_RECESS,
+	"platinum_b": Profiles.PLATINUM_B_RECESS,
+	"spire": Profiles.SPIRE_SHAFT, "unit": Profiles.UNIT, "skyliner": Profiles.SKYLINER,
+	"q22": Profiles.Q22, "cosmopolitan": Profiles.COSMOPOLITAN_SHAFT, "plater49": Profiles.PLATER49,
+	"varso": Profiles.VARSO_SHAFT, "lim": Profiles.LIM_OFFICES, "spektrum": Profiles.SPEKTRUM_FIN,
+	"forest": Profiles.FOREST_WINGS, "cedet": Profiles.CEDET_UPPER,
+}
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
@@ -299,7 +306,7 @@ const BUDGET := {
 	"underpass": 3000,  # 2026-11-06: the Emilii Plater underpass: five entrances, parapets, treads, two canopies
 	"gbc": 3600,
 	"grob": 340,
-	"grzybowska63": 500,
+	"grzybowska63": 2150,
 	"gwardii": 1450,
 	"hub_b": 380,  # RD-4: parapet, roof plant, podium skylight; 2026-11-19 the glass crown and the street-front boards
 	"hub_c": 280,  # RD-4: parapet, roof plant; 2026-11-19 the glass crown and the HUB board
@@ -514,8 +521,8 @@ const BUDGET := {
 	"palace": 28500,   # 2026-11-26 the Blender Palace is the default (F, reel close-ups): 27,708 tris with the crown frieze, the glb's 23,084 plus the venues, one mesh, +0 draw calls (probe below). Before, 2026-11-07: 3696 -> 7288, Bar Studio's 34 deck chairs, tables, festoons and frame signs (same mesh, no new draw call)
 	"pawilony": 2100,
 	"plater49": 140,
-	"platinum_a": 80,
-	"platinum_b": 80,
+	"platinum_a": 1800,
+	"platinum_b": 1800,
 	"poniatowski": 4800,  # 2026-11-03: the towers strengthened (F), 2556 -> 4574 tris over four groups; +0 draw calls
 	"prezydencki": 7000,
 	"q22": 720,  # 2026-11-08 photo rebuild (top-50 T02): 607 tris
@@ -830,6 +837,7 @@ func _initialize() -> void:
 		var nf: int = marks.kit_flights.size()
 		marks.build(one, Rect2(), only)
 		_check_profile(only, one)
+		_check_mapped_roof(marks, only, one)
 		var one_found := _probe.examine(only, one)
 		_judge(only, one_found)
 		_judge_flights(only, marks.kit_flights.slice(nf))
@@ -854,6 +862,7 @@ func _initialize() -> void:
 		marks.build(rec, Rect2(), key)
 		_judge_flights(key, marks.kit_flights.slice(nf))
 		_check_profile(key, rec)
+		_check_mapped_roof(marks, key, rec)
 		var tris := rec.pos.size() / 3
 		if tris == 0:
 			continue  # a skin site: it builds nothing of its own
@@ -1045,3 +1054,27 @@ func _check_profile(key: String, rec: MeshProbe.Recorder) -> void:
 		found = true
 	if expected != Profiles.LEGACY and not found:
 		problems.append("%s: curtain profile %d is missing" % [key, expected])
+
+
+## Compare the emitted roof against the highest OSM part in the main footprint on flat ground.
+## The parts come from the map, independently of the dimensions chosen by the custom builder.
+func _check_mapped_roof(marks: RefCounted, key: String, rec: MeshProbe.Recorder) -> void:
+	if key not in MAPPED_ROOF_SITES:
+		return
+	var site: Dictionary = marks.sites.filter(func(s: Dictionary) -> bool: return s["key"] == key)[0]
+	var parts: Array[Dictionary] = marks._parts_in(site["zone"][0], func(b: Dictionary) -> bool:
+			return float(b["h"]) > float(b["mh"]))
+	var mapped := 0.0
+	for part in parts:
+		mapped = maxf(mapped, float(part["h"]))
+	if mapped <= 0.0:
+		problems.append("%s: no mapped roof height in the tower footprint" % key)
+		return
+	var built := -INF
+	for i in rec.pos.size():
+		if rec.norms[i].y > 0.5:
+			built = maxf(built, rec.pos[i].y)
+	print("check_mesh_quality: %s roof %.2f m, mapped %.2f m" % [key, built, mapped])
+	if absf(built - mapped) > MAPPED_ROOF_TOLERANCE:
+		problems.append("%s: roof %.2f m differs from the mapped %.2f m by more than %.1f m" % [
+				key, built, mapped, MAPPED_ROOF_TOLERANCE])

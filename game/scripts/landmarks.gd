@@ -4546,6 +4546,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_gigantami", [s])
 			"bez_kantow":
 				_run(&"_build_bez_kantow", [s])  # the whole block, Królewska 2 included (it replaces LoD2's wings)
+			"grzybowska63":
+				_run(&"_build_grzybowska63", [s])
+			"platinum_a", "platinum_b":
+				_run(&"_build_platinum", [s, key == "platinum_a"])
 			_:
 				if key.begins_with("church_"):
 					_run(&"_build_church", [s])

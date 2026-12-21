@@ -343,6 +343,7 @@ func _check_crowns() -> void:
 		if key == "wtt" and not glazing:
 			_fails.append("wtt has no ribbon glazing above 162 m")
 	_check_tower_uses(marks, marks_script.get_script_constant_map()["TOWERS"])
+	_check_b1a_uses(marks)
 	_check_keep(marks)
 	map.free()
 
@@ -436,6 +437,54 @@ func _check_tower_uses(marks: RefCounted, towers: Array) -> void:
 			seen["missing hotel or residential glazing"] = true
 		for problem: String in seen:
 			_fails.append("%s has %s" % [key, problem])
+
+
+## The hotel and twins deliberately mix profiled glass and physical base panes.
+func _check_b1a_uses(marks: RefCounted) -> void:
+	var parts := {
+		"grzybowska63": [KIT.GlassProfiles.HILTON, 10.0, [KIT.PANE_RETAIL, KIT.PANE_LOBBY]],
+		"platinum_a": [KIT.GlassProfiles.PLATINUM_A_RECESS, 5.0, [KIT.PANE_LOBBY]],
+		"platinum_b": [KIT.GlassProfiles.PLATINUM_B_RECESS, 5.0, [KIT.PANE_LOBBY]],
+	}
+	var flats := KIT.skin_use(KIT.S_PUNCHED, KIT.Use.FLAT)
+	for key: String in parts:
+		var rec := CrownRecorder.new()
+		var first_sign: int = marks.signs.size()
+		marks.build(rec, Rect2(), key)
+		if key == "grzybowska63":
+			var crown_signs: Array = marks.signs.slice(first_sign)
+			if crown_signs.size() != 2 or crown_signs.any(func(sign: Array) -> bool:
+					return sign[0] != "CHILTON" or (sign[1] as Vector3).y < 86.0):
+				_fails.append("grzybowska63 needs both CHILTON crown signs")
+		var expected: Array = parts[key]
+		var curtain := KIT.kit_glass_mode(expected[0])
+		var bottom := INF
+		var pane_classes := {}
+		var skin_top := 0.0
+		var invalid := {}
+		for i in range(0, rec.codes.size(), 3):
+			var code := rec.codes[i]
+			match int(code):
+				int(KIT.M_GLASS):
+					if code != curtain:
+						invalid[code] = true
+					else:
+						bottom = minf(bottom, minf(rec.uvs[i].y, minf(rec.uvs[i + 1].y, rec.uvs[i + 2].y)))
+				int(KIT.M_PANE):
+					pane_classes[int(KIT.unpack_pane(code).x)] = true
+				int(KIT.M_SKIN):
+					if key == "grzybowska63" or code != flats:
+						invalid[code] = true
+					else:
+						skin_top = maxf(skin_top, maxf(rec.uvs[i].y, maxf(rec.uvs[i + 1].y, rec.uvs[i + 2].y)))
+		if not is_equal_approx(bottom, float(expected[1])):
+			_fails.append("%s has a missing curtain or a shifted first floor: %s" % [key, bottom])
+		if key != "grzybowska63" and not is_equal_approx(skin_top, 21.0 * 2.95):
+			_fails.append("%s needs 21 flat-class punched rows aligned to the balcony floors" % key)
+		var seen := pane_classes.keys()
+		seen.sort()
+		if seen != expected[2] or not invalid.is_empty():
+			_fails.append("%s has pane classes %s and unexpected materials %s" % [key, seen, invalid.keys()])
 
 
 func _service_material(mode: float) -> bool:
