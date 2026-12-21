@@ -124,6 +124,7 @@ func _run() -> void:
 	_recovery_detour()
 	_circle()
 	_care()
+	_legacy_blocked_start()
 	_bench.close()
 	if _problems == 0:
 		print("check_race_planner: OK (%s)" % " · ".join(_notes))
@@ -496,6 +497,26 @@ func _race(name: String, over := {}) -> Dictionary:
 	var r: Dictionary = _bench.race(spec)
 	_expect(not r.has("error"), "the race %s runs (%s)" % [r["id"], r.get("error", "")])
 	return r
+
+
+## #1778 golden for the stopped-player start that exercises the old recovery ladder.
+func _legacy_blocked_start() -> void:
+	const SWITCH := "NW_COMMIT_PREVIEW"
+	var had_switch := OS.has_environment(SWITCH)
+	var old_switch := OS.get_environment(SWITCH)
+	OS.set_environment(SWITCH, "off")
+	var row := _race(JANUSZ, {"tuning": "first", "player": "stopped"})
+	if had_switch:
+		OS.set_environment(SWITCH, old_switch)
+	else:
+		OS.unset_environment(SWITCH)
+	var route := PackedInt32Array([2201, 1410, 1411, 2178, 4831, 190, 193, 4562, 4563, 2175, 2176,
+			2186, 1438, 4441, 2935, 5123, 385, 4326, 4327])
+	_expect(row["finished"] and is_equal_approx(float(row["time"]), 108.77)
+			and PackedInt32Array(row["edges"]) == route and int(row["turned_back"]) == 1
+			and int(row["overlaps"]) == 0 and int(row["slips_seen"]) == 0,
+			"commit_preview=false diverged from the #1778 stopped-player start (%.2f s)" % row["time"])
+	_notes.append("switch off matches the #1778 blocked start at %.2f s" % row["time"])
 
 
 func _recovery_detour() -> void:
@@ -935,13 +956,12 @@ func _commit_switch(traffic: Traffic, ready: RacePlanner.Plan, back: RacePlanner
 	_expect(d.next_edge == exit, "a two-second advantage changed the held preview")
 	traffic.commit_preview = false
 	traffic.race_to(d, narrow.finish, metres, narrow, true)
-	_expect(d.next_edge == faster and d.way.is_empty(), "commit_preview=false kept the unlocked preview")
+	_expect(d.next_edge == faster and d.commit == null, "commit_preview=false kept the C6a choice")
 	traffic.commit_preview = true
 	narrow._time[y] += 1.1
 	traffic.race_to(d, back.finish, metres_back, back)
 	traffic.race_to(d, narrow.finish, metres, narrow, true)
 	_expect(d.next_edge == faster, "a gain above three seconds did not replace the unlocked preview")
-	traffic.commit_preview = false
 	traffic.race_to(d, back.finish, metres_back, back)
 	d.s = _graph.e_s1[approach] - 17.0
 	d.v = 12.0
@@ -1060,9 +1080,36 @@ func _movement_memory(traffic: Traffic) -> void:
 	chase.frame()
 	_expect(d.plan.edge_metres.is_empty(), "the expired movement still owned private metre distances")
 	_notes.append("directed movement closed at 14.9 s, open at 15.1 s, other approach and racer unaffected")
+	_bounded_movement_memory()
 	_graph.clock = clock
 	traffic.turned_back.disconnect(chase.turned_back)
 	traffic.remove(d)
+
+
+## A single racer's memory cannot grow beyond its newest 32 observations.
+func _bounded_movement_memory() -> void:
+	var clock := _graph.clock
+	var memory := RacePlanner.RoadMemory.new()
+	var p := _bench.planner.plan(900, _stats(JANUSZ), 30.0, {}, 0.0, PackedInt32Array(), Vector2.INF, 0.0, memory)
+	var first := Vector2i(-1, -1)
+	var n := 0
+	for e in _graph.e_b.size():
+		for f in _graph.node_out[_graph.e_b[e]]:
+			if n == 0:
+				first = Vector2i(e, f)
+			p.block_movement(e, f)
+			n += 1
+			if n > RacePlanner.RoadMemory.MOVEMENT_LIMIT:
+				break
+		if n > RacePlanner.RoadMemory.MOVEMENT_LIMIT:
+			break
+	_expect(memory.movements.size() == RacePlanner.RoadMemory.MOVEMENT_LIMIT and not memory.movements.has(first)
+			and not p.failed.has(first), "directed memory did not evict its oldest movement")
+	_graph.clock += 15.1
+	p.work(0)
+	_expect(memory.movements.is_empty() and p.failed.is_empty(), "the full movement memory did not expire")
+	_graph.clock = clock
+	_notes.append("directed memory capped at %d" % RacePlanner.RoadMemory.MOVEMENT_LIMIT)
 
 
 ## Step 6a, a racer's `dare` (ladder.gd; Traffic `_oncoming_clear`): with a car coming the other

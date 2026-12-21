@@ -5,6 +5,7 @@
 #   tools/race_bench.sh                  the full matrix (about 4 minutes): a line a race, the pass
 #                                        marks, every number in build/race_bench/full.json
 #   tools/race_bench.sh --quick          the quick matrix (what tools/verify.sh and CI run, 30 s)
+#   NW_COMMIT_PREVIEW=off               run the graph bench with #1778 routing and recovery
 #   tools/race_bench.sh --out=before     name the run (build/race_bench/before.json and .log)
 #   tools/race_bench.sh --against=FILE   show an earlier run's numbers beside this run's (a json this
 #                                        script wrote: run --out=before on main, then this on the branch)

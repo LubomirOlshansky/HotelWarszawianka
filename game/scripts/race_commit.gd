@@ -54,21 +54,25 @@ static func interrupt_lane_move(traffic: Traffic, d: Traffic.Driver) -> void:
 		traffic._lane_moves.interrupt(traffic, d)
 
 
-## The owner removes a queued move or frees its gap before any connector uses the car.
-static func connector_clear(traffic: Traffic, d: Traffic.Driver) -> bool:
-	if d.move_request >= 0 or (d.move_reservation >= 0 and d.move_state != Traffic.Manners.Move.RECOVER):
+## Transfer lane ownership without delaying the forward cursor. Ordinary traffic
+## uses its original detach path. A competitive curve takes over any body offset.
+static func enter_connector(traffic: Traffic, d: Traffic.Driver) -> void:
+	if d.move_request < 0 and d.move_reservation < 0:
+		return
+	if d.commit != null:
 		interrupt_lane_move(traffic, d)
-	return d.move_reservation < 0
+		if d.move_reservation < 0:
+			return
+		# An interrupted crossing retains its footprint while it recentres.
+		# The connector now owns that footprint and the racing line carries the offset.
+		d.off_target = traffic.graph.lane_offset(d.edge, d.lane)
+	traffic._lane_moves.detach(d)
 
 
-## A car still recentering waits just outside the forward connector.
-static func connector_ready(traffic: Traffic, d: Traffic.Driver) -> bool:
-	if connector_clear(traffic, d):
-		return true
-	d.s = traffic.graph.e_s1[d.edge]
-	d.ls = d.s
-	d.v = 0.0
-	return false
+## A recovery arc uses the same handoff for competitive drivers.
+static func enter_back_connector(traffic: Traffic, d: Traffic.Driver) -> void:
+	if d.commit != null:
+		enter_connector(traffic, d)
 
 
 ## The connector stays intact up to a proved failure before entry.
@@ -103,7 +107,9 @@ static func usable(graph: LaneGraph, f: int, nose := 0.0) -> bool:
 
 ## Prepare to install an objective. A new course leg replaces an unentered movement.
 static func retarget(traffic: Traffic, d: Traffic.Driver, planned: bool, same_leg: bool) -> void:
-	var competitive := planned and d.crazy == 0 and not d.ghost
+	if not traffic.commit_preview:
+		d.commit = null
+	var competitive := traffic.commit_preview and planned and d.crazy == 0 and not d.ghost
 	if d.commit == null and competitive:
 		d.commit = new()
 		d.commit.preview_rolls.resize(traffic.graph.e_len.size())
@@ -146,7 +152,7 @@ static func keep(traffic: Traffic, d: Traffic.Driver, road_only: bool) -> bool:
 	else:
 		invalidate(d)
 		traffic._way_clear(d)
-	if state.suffix_dirty or not traffic.commit_preview:
+	if state.suffix_dirty:
 		state.suffix_dirty = false
 		traffic._way_clear(d)
 		d.wrong_edge = -1
@@ -419,7 +425,7 @@ static func _proved_fallback(traffic: Traffic, d: Traffic.Driver) -> int:
 static func _open(d: Traffic.Driver, g: LaneGraph, e: int, f: int, cut := false) -> bool:
 	return usable(g, f, d.length * 0.5) and not d.edge_exits.has(f) \
 			and (d.plan == null or d.plan.movement_open(e, f, cut)) \
-			and (not cut or not d.no_cut.has(Vector2i(g.e_b[e], g.e_a[f])))
+			and (not cut or d.no_cut.is_empty() or not d.no_cut.has(Vector2i(g.e_b[e], g.e_a[f])))
 
 
 static func _metre_cost(d: Traffic.Driver, g: LaneGraph, dist: PackedFloat32Array, e: int, f: int, pending: bool) -> float:
@@ -517,10 +523,6 @@ static func wait_time(d: Traffic.Driver, station: float) -> float:
 
 static func uses_fallback(d: Traffic.Driver) -> bool:
 	return d.commit != null and not d.commit.leave_after_clear and not d.route.is_empty()
-
-
-static func preview(traffic: Traffic, d: Traffic.Driver) -> bool:
-	return d.commit == null or traffic.commit_preview
 
 
 static func preserve_line(d: Traffic.Driver, more_only: bool) -> bool:

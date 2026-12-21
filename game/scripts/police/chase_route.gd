@@ -146,6 +146,7 @@ func leave(d) -> void:
 		traffic.race_to(d, d.finish, d.route)
 	if session.racers.is_empty():
 		goal = -1
+		_target_sample_at = -INF
 		_target_forward = Vector2.ZERO
 		_target_pending = Vector2.ZERO
 		session.target_heading = Vector2.ZERO
@@ -182,7 +183,7 @@ func send(d, node: int) -> void:
 ## Every frame: a chaser still to be sent to a new goal sent, or else a slice of one chaser's plan
 ## (`round_robin`); neither in a frame that remade a goal.
 func frame() -> void:
-	if goal >= 0 and traffic is Traffic and graph.clock >= _target_sample_at:
+	if goal >= 0 and traffic is Traffic and traffic.commit_preview and graph.clock >= _target_sample_at:
 		_target_sample_at = graph.clock + TARGET_SAMPLE
 		var speed := Vector2(traffic.player_vel.x, traffic.player_vel.z)
 		observe_target(speed.normalized() if traffic.player_on_road and speed.length_squared() > 9.0 else Vector2.ZERO)
@@ -200,6 +201,8 @@ func frame() -> void:
 
 ## Two consecutive observations must agree on the reversed direction.
 func observe_target(heading: Vector2) -> void:
+	if goal < 0:
+		return
 	var confirmed := session.target_heading
 	if heading == Vector2.ZERO:
 		_target_pending = Vector2.ZERO

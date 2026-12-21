@@ -2048,62 +2048,67 @@ func _check_lane_reservations(map: Node3D, cam: Camera3D) -> void:
 	if reuse != a or reuse.generation == generation or reuse.move_reservation >= 0 \
 			or reuse.indicator != Traffic.Indicator.OFF or moves.owner_count != 0:
 		problems.append("reservations: a new generation inherited the released slot's move")
-	_check_racer_commit_claim(traffic, reuse, false)
-	_check_racer_commit_claim(traffic, reuse, true)
+	_check_connector_claim(traffic, reuse, true, Manners.Move.IDLE)
+	for racer: bool in [false, true]:
+		_check_connector_claim(traffic, reuse, racer, Manners.Move.MOVING)
+		_check_connector_claim(traffic, reuse, racer, Manners.Move.RECOVER)
 	traffic.queue_free()
 	await process_frame
 
 
-## The approach lock leaves the lane owner working until the car reaches the connector.
-func _check_racer_commit_claim(traffic: Traffic, d: Traffic.Driver, moving: bool) -> void:
+## Exercise queued, crossing and recentering claims at the handoff to the connector.
+func _check_connector_claim(traffic: Traffic, d: Traffic.Driver, racer: bool, state: Manners.Move) -> void:
 	var g := traffic.graph
 	var station := g.e_s1[0] - 40.0
+	traffic.stop_racing(d)
 	traffic.teleport(d, 0, 0, station)
 	traffic.player_pos = Vector3(station, 0.0, 19.0)
 	_edge_view(traffic, Vector3(station, 0.0, 0.0))
 	d.visible = true
-	var plan := RacePlanner.new(g).plan(2, {}, 15.0)
-	traffic.race_to(d, 2, g.distances_to(2), plan)
+	if racer:
+		var plan := RacePlanner.new(g).plan(2, {}, 15.0)
+		traffic.race_to(d, 2, g.distances_to(2), plan)
+	else:
+		traffic.turn_next(d, 1)
+	var label := "%s/%s" % ["racer" if racer else "town", Manners.Move.keys()[state]]
 	var census := TrafficCensus.new(traffic)
 	var rows: Array[Dictionary] = []
 	census.window_ready.connect(func(row: Dictionary) -> void: rows.append(row))
 	if not traffic._lane_moves.request(traffic, d, Manners.MoveReason.BLOCKED, 1, 4.0, 5.0, 0.0) \
-			or d.move_request < 0 or d.commit == null or d.commit.locked:
-		problems.append("reservations: racer commitment fixture did not queue a move outside the lock")
+			or d.move_request < 0 or (racer and (d.commit == null or d.commit.locked)):
+		problems.append("reservations: %s could not queue its approach move" % label)
 		return
-	if moving:
+	if state != Manners.Move.IDLE:
 		traffic._lane_moves.step(traffic)
 		if d.move_state != Manners.Move.MOVING or d.move_reservation < 0:
-			problems.append("reservations: racer connector fixture could not start the lane move")
+			problems.append("reservations: %s could not start its crossing" % label)
 			return
-		d.off = lerpf(d.move_from_off, d.move_to_off, 0.25)
-	d.s = g.e_s1[0] - 9.0
+		d.off = lerpf(d.move_from_off, d.move_to_off, 0.6)
+		traffic._commit_lane(d, d.move_to_lane, false)
+		if state == Manners.Move.RECOVER:
+			traffic._lane_moves.interrupt(traffic, d)
+	else:
+		d.s = g.e_s1[0] - 9.0
+		d.ls = d.s
+		d.v = 8.0
+		traffic._place(d)
+		traffic._drive(d, 1.0 / 60.0)
+		if not d.commit.locked or d.in_conn or d.move_request < 0:
+			problems.append("reservations: approach lock cancelled the lane request")
+			return
+	d.s = g.e_s1[0]
 	d.ls = d.s
 	d.v = 8.0
 	traffic._place(d)
 	traffic._drive(d, 1.0 / 60.0)
-	if not d.commit.locked or d.in_conn or (d.move_request < 0 and d.move_reservation < 0):
-		problems.append("reservations: approach lock cancelled a lane move before connector entry")
-		return
-	# Reach the mouth with the queued request or an unfinished lateral move.
-	d.s = g.e_s1[0]
-	d.ls = d.s
-	traffic._place(d)
-	traffic._drive(d, 1.0 / 60.0)
-	if moving:
-		if d.in_conn or d.move_state != Manners.Move.RECOVER or d.move_reservation < 0:
-			problems.append("reservations: connector entry did not wait for the racer's physical return")
-		for i in 120:
-			if d.in_conn:
-				break
-			traffic._process(1.0 / 60.0)
-	if not d.in_conn or d.move_request >= 0 or d.move_reservation >= 0 or d.move_retry <= g.clock:
-		problems.append("reservations: connector entry did not interrupt the queued lane move")
+	if not d.in_conn or d.v <= 0.0 or d.move_request >= 0 or d.move_reservation >= 0 \
+			or (state == Manners.Move.IDLE and d.move_retry <= g.clock):
+		problems.append("reservations: %s stopped or carried a lane claim into the connector" % label)
 	traffic._lane_moves.step(traffic)
 	census.advance(TrafficCensus.SAMPLE_SECONDS)
 	census.finish()
 	if rows.size() != 1 or rows[0]["stale_reservations"] != 0:
-		problems.append("reservations: racer connector handoff left stale claims")
+		problems.append("reservations: %s connector handoff left stale claims" % label)
 
 
 ## Twelve closer cars under a viaduct must leave a collider for the car on the player's deck.
@@ -2300,8 +2305,41 @@ func _check_recovery_street_crossing(map: Node3D, cam: Camera3D) -> void:
 	if not started or overlap or d.edge != 4 or not d.plan.shut.has(0):
 		problems.append("C6b street crossing: initial wait %s, overlap %s, exit edge %d at %.2f m" %
 				[started, overlap, d.edge, d.s])
+	traffic.remove(d)
+	traffic.remove(q)
+	_check_locked_parked_exit(traffic, car)
 	traffic.queue_free()
 	await process_frame
+
+
+## A parked blocker appears after commitment. Recovery backs out and excludes the movement.
+func _check_locked_parked_exit(traffic: Traffic, car: Node3D) -> void:
+	var g := traffic.graph
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), 0, 0, g.e_s1[0] - 0.1)
+	d.race_accel = 4.0
+	var plan := RacePlanner.new(g).plan(2, {}, 15.0)
+	traffic.race_to(d, 2, g.distances_to(2), plan)
+	d.v = 7.0
+	traffic._drive(d, 1.0 / 30.0)
+	if not d.in_conn or d.commit == null or not d.commit.locked or d.next_edge != 1:
+		problems.append("C6a parked exit: fixture did not enter the committed connector")
+		traffic.remove(d)
+		return
+	var station := g.e_s0[1] + 5.0
+	var q := traffic.add_car(1, 0, station, 0, Color.WHITE)
+	traffic.park(q, 1, station, q.pos, q.yaw, 0)
+	var retreat := false
+	var overlap := false
+	for frame in 1800:
+		traffic._process(1.0 / 60.0)
+		retreat = retreat or (d.back == Traffic.BACK_CURVE and plan.failed.has(Vector2i(0, 1)))
+		overlap = overlap or _recovery_boxes_overlap(d, q)
+		if d.edge == 2 or overlap:
+			break
+	if not retreat or d.edge != 2 or overlap:
+		problems.append("C6a parked exit: directed retreat %s, edge %d, overlap %s" % [retreat, d.edge, overlap])
+	traffic.remove(q)
+	traffic.remove(d)
 
 
 func _check_held_crossing_priority(traffic: Traffic, car: Node3D, crossing: Node3D) -> void:

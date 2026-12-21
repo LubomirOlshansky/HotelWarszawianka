@@ -1033,6 +1033,7 @@ func race(spec: Dictionary) -> Dictionary:
 	_root.add_child(cam)
 	var traffic: Node3D = Traffic.new()
 	traffic.active_recovery = OS.get_environment("NW_ACTIVE_RECOVERY") != "off"
+	traffic.commit_preview = OS.get_environment("NW_COMMIT_PREVIEW") != "off"
 	_root.add_child(traffic)
 	traffic.setup(graph, _map, cam, {})
 	traffic.set_process(false)
@@ -1166,11 +1167,11 @@ func race(spec: Dictionary) -> Dictionary:
 				var own = null
 				if kind == PRO:
 					var pro_table: Dictionary = links_of(PRO_KNOWS)[0]
-					own = planner.plan(fin["node"], pro_skill(), PLAYER_TOP, pro_table, 0.0, PackedInt32Array(), fin["at"], RaceSession.FINISH_RADIUS)
+					own = _test_player_plan(fin, pro_skill(), pro_table, traffic.commit_preview)
 					_arm_pro(traffic, ghost, fin["node"], racer_to(PRO_KNOWS, fin["node"], fin["ends"]), pro_table, own)
 				else:
 					if not spec.get("no_plan", false) and (kind == "follower" or sit.has("wall")):
-						own = planner.plan(fin["node"], stats, PLAYER_TOP, table if kind == "follower" else {}, 0.0, PackedInt32Array(), fin["at"], RaceSession.FINISH_RADIUS)
+						own = _test_player_plan(fin, stats, table if kind == "follower" else {}, traffic.commit_preview)
 					_arm_player(traffic, ghost, kind, fin["node"], plain, dist, table, own)
 		if started:
 			session.plan_tick(false)
@@ -1315,6 +1316,7 @@ func _pack_race(spec: Dictionary) -> Array:
 	_root.add_child(cam)
 	var traffic: Node3D = Traffic.new()
 	traffic.active_recovery = OS.get_environment("NW_ACTIVE_RECOVERY") != "off"
+	traffic.commit_preview = OS.get_environment("NW_COMMIT_PREVIEW") != "off"
 	_root.add_child(traffic)
 	traffic.setup(graph, _map, cam, {})
 	traffic.set_process(false)
@@ -1542,6 +1544,7 @@ func chase(spec: Dictionary) -> Array:
 	_root.add_child(cam)
 	var traffic: Node3D = Traffic.new()
 	traffic.active_recovery = OS.get_environment("NW_ACTIVE_RECOVERY") != "off"
+	traffic.commit_preview = OS.get_environment("NW_COMMIT_PREVIEW") != "off"
 	_root.add_child(traffic)
 	traffic.setup(graph, _map, cam, {})
 	traffic.set_process(false)
@@ -1613,7 +1616,7 @@ func chase(spec: Dictionary) -> Array:
 			# chasers armed as police_unit.gd `pursue` arms them, each asking for its route.
 			var own = null
 			if c.has("cut"):
-				own = planner.plan(fin["node"], Ladder.racer(Ladder.rung_of(String(c["cut"]))), PLAYER_TOP, table, 0.0, PackedInt32Array(), fin["at"], RaceSession.FINISH_RADIUS)
+				own = _test_player_plan(fin, Ladder.racer(Ladder.rung_of(String(c["cut"]))), table, traffic.commit_preview)
 			_arm_player(traffic, ghost, kind, fin["node"], pdist, pdist, table, own)
 			for d in chasers:
 				PoliceUnit.arm_chase(d, traffic, route, top)
@@ -1741,6 +1744,7 @@ func crazy(spec: Dictionary) -> Dictionary:
 	_root.add_child(cam)
 	var traffic: Node3D = Traffic.new()
 	traffic.active_recovery = OS.get_environment("NW_ACTIVE_RECOVERY") != "off"
+	traffic.commit_preview = OS.get_environment("NW_COMMIT_PREVIEW") != "off"
 	_root.add_child(traffic)
 	traffic.setup(graph, _map, cam, {})
 	traffic.set_process(false)
@@ -1947,6 +1951,12 @@ func _plan_time(d) -> float:
 func _look(cam: Camera3D, focus: Vector3) -> void:
 	var basis := Basis(Vector3.UP, deg_to_rad(VIEW_YAW)) * Basis(Vector3.RIGHT, deg_to_rad(-FollowCamera.DEFAULT_PITCH))
 	cam.global_transform = Transform3D(basis, focus + basis.z * VIEW_BACK)
+
+
+## The test player's planner uses the same policy switch as the racer session.
+func _test_player_plan(finish: Dictionary, stats: Dictionary, table: Dictionary, commit_preview: bool) -> RacePlanner.Plan:
+	return planner.plan(finish["node"], stats, PLAYER_TOP, table, 0.0, PackedInt32Array(),
+			finish["at"], RaceSession.FINISH_RADIUS, null, true, false, Vector2.ZERO, {}, not commit_preview)
 
 
 ## Explicit preparation for bench fixtures that arm and time a driver in the same tick.

@@ -420,6 +420,7 @@ func _run() -> void:
 	_check_report()
 	await _machine()
 	await _chase_regressions()
+	_chase_target_reversal()
 	await _second_reply()
 	await _primary_reply()
 	_caution_date()
@@ -1431,6 +1432,54 @@ func _chase_regressions() -> void:
 	_search_distance_log()
 	_autopilot_objective()
 	_world.free()
+
+
+## Sample the real chase route with a quicker U-turn and an open route round the block.
+func _chase_target_reversal() -> void:
+	const Graph := preload("res://scripts/lane_graph.gd")
+	const Roads := preload("res://scripts/traffic.gd")
+	const Planner := preload("res://scripts/race_planner.gd")
+	const Chase := preload("res://scripts/police/chase_route.gd")
+	const Session := preload("res://scripts/race_session.gd")
+	var points := PackedVector2Array([Vector2(-35, 0), Vector2.ZERO, Vector2(55, 0), Vector2(55, 90), Vector2(-35, 90)])
+	var data := {"nodes": [], "scc": [1, 1, 1, 1, 1], "ctrl": [], "poles": [], "portals": [], "edges": []}
+	for p in points:
+		data["nodes"].append_array([p.x, p.y])
+	for route: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(1, 2), Vector2i(2, 3), Vector2i(3, 4), Vector2i(4, 0)]:
+		var a := points[route.x]
+		var b := points[route.y]
+		data["edges"].append({"a": route.x, "b": route.y, "p": [a.x, a.y, b.x, b.y],
+			"k": "residential", "n": 1, "lw": 3.5, "o": 1.75, "v": 13.9, "s0": 1.0, "s1": a.distance_to(b) - 1.0})
+	var map := Node3D.new()
+	var g := Graph.new(data, map)
+	var roads := Roads.new()
+	roads.graph = g
+	var planner := Planner.new(g)
+	var chaser := Chase.new()
+	chaser.setup(g, roads, planner)
+	var r := Session.Racer.new()
+	r.d = Roads.Driver.new()
+	r.d.plan = planner.plan(0, {}, 15.0, {}, 0.0, PackedInt32Array(), Vector2.INF, 0.0, null, false, true)
+	chaser.session.racers.append(r)
+	roads.player_on_road = true
+	roads.player_vel = Vector3.LEFT * 8.0
+	chaser.frame()
+	_case("idle chase samples no heading", chaser._target_forward == Vector2.ZERO, "idle chase sampled the player")
+	chaser.goal = 0
+	roads.player_vel = Vector3.RIGHT * 8.0
+	chaser.frame()
+	roads.player_vel = Vector3.LEFT * 8.0
+	g.clock += 0.21
+	chaser.frame()
+	var plan: Planner.Plan = r.d.plan
+	plan.step(0, 5000)
+	_case("one chase sample keeps the forward route", plan.choose(0, 12.0, 8.0) == 2, "one sample allowed an early U-turn")
+	g.clock += 0.21
+	chaser.frame()
+	plan.step(0, 5000)
+	_case("two chase samples allow the U-turn", plan.choose(0, 12.0, 8.0) == 1, "two agreed samples did not open the reversal")
+	roads.free()
+	map.free()
 
 
 ## A failed test ghost stays stopped for this chase, then the next objective can use a new one.

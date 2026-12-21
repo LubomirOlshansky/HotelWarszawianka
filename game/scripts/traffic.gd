@@ -1017,7 +1017,7 @@ var density := 1.0:
 var spawning := true
 ## Bench A/B switch for competitive recovery.
 var active_recovery := true
-## Allows held choices and racing-line preview before the physical junction lock.
+## Bench A/B switch for the C6a junction, choice and recovery policy.
 var commit_preview := true
 
 ## Set by the game every frame.
@@ -3062,7 +3062,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 	if not hairpin and d.race_accel > 0.0 and best != rev and not d.route.is_empty() and d.crazy == 0:
 		if d.race_mistake > 0.0 and turn > 0.6 \
 				and (d.race_rng != null or Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z).length() < MISTAKE_NEAR) \
-			and RaceCommit.corner_mistake(self, d):
+				and RaceCommit.corner_mistake(self, d):
 			# Human rivals: too fast into this one; out wide on the far side (_enter_edge).
 			d.v_turn *= MISTAKE_FAST
 			d.mistake_side = _outside(e, best)
@@ -4411,7 +4411,8 @@ func _drive(d: Driver, dt: float) -> void:
 				_release(d)
 				return
 		if d.s >= graph.e_s1[e]:
-			if d.next_edge >= 0 and RaceCommit.connector_ready(self, d):
+			if d.next_edge >= 0:
+				RaceCommit.enter_connector(self, d)
 				_line_settle(d)
 				d.in_conn = true
 				if d.on_cut and not d.ghost and d.conn.size() == 4:
@@ -5873,8 +5874,9 @@ func _u_turn(d: Driver) -> bool:
 	var d3 := graph.direction(rev, to_s)
 	var reach := maxf(absf((p3 - p0).cross(d0)) * 0.6, 3.0)
 	var curve := PackedVector2Array([p0, p0 + d0 * reach, p3 - d3 * reach, p3])
-	if _player_in(d, curve) or not RaceCommit.connector_clear(self, d):
+	if _player_in(d, curve):
 		return false
+	RaceCommit.enter_back_connector(self, d)
 	d.conn = curve
 	d.conn_len = LaneGraph.bezier_length(curve)
 	d.conn_pace = 1.0
@@ -6027,7 +6029,8 @@ func _drive_back(d: Driver, dt: float) -> void:
 			if free:
 				curve = graph.connector(f, d.back_lane, e, d.lane)
 				free = _curve_free(d, curve)
-			if free and RaceCommit.connector_clear(self, d):
+			if free:
+				RaceCommit.enter_back_connector(self, d)
 				d.conn = curve
 				d.conn_len = LaneGraph.bezier_length(d.conn)
 				d.conn_pace = 1.0
@@ -6088,8 +6091,6 @@ func _drive_back(d: Driver, dt: float) -> void:
 				d.back_wait = 0.0
 				_line_sync(d)
 	_place(d)
-	if d.move_state == Manners.Move.RECOVER:
-		_lane_moves.placed(self, d)
 
 
 ## The nose bounds the distance to every car, including through tight bends.
@@ -6347,8 +6348,6 @@ func _line_sync(d: Driver, more_only := false) -> void:
 ## plan, as it will choose there (and a wrong turn by its roll, here, a junction or more early:
 ## the line through a big junction is one line). True when it decided more.
 func _way_extend(d: Driver) -> bool:
-	if not RaceCommit.preview(self, d):
-		return false
 	var g := graph
 	var more := false
 	d.line_full = false

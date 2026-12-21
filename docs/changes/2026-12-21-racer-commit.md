@@ -5,3 +5,6 @@
 
 ## Backlog
 - fixed: C6a, racers could change their turn as they reached a junction or keep trying a blocked turn
+
+## Decisions
+- ADR-0039

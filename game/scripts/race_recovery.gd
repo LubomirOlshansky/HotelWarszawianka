@@ -55,6 +55,7 @@ var _switch_point := Vector3.ZERO
 var _probe_plan
 var _probe_exit := -1
 var _probe_time := INF
+var _directed_probe := false
 var _retry_obstacle := Vector2i(-1, 0)
 var _lane_tried := false
 var _departure_tried := false
@@ -539,7 +540,8 @@ func tick(traffic: Traffic, d: Traffic.Driver, dt: float, desired: float, gap: f
 				if d.in_conn:
 					accepted = traffic._curve_back(d, true)
 				else:
-					d.plan.block_movement(d.edge, _probe_exit)
+					if _directed_probe:
+						d.plan.block_movement(d.edge, _probe_exit)
 					d.plan_edge = -1
 					d.wrong_edge = -1
 					d.way_rolled = true
@@ -549,7 +551,7 @@ func tick(traffic: Traffic, d: Traffic.Driver, dt: float, desired: float, gap: f
 				if accepted:
 					_probe_plan = null
 					_probe_exit = -1
-					if not d.in_conn:
+					if not _directed_probe or not d.in_conn:
 						traffic.turned_back.emit(d)
 					return true
 			if d.in_conn:
@@ -569,7 +571,7 @@ func tick(traffic: Traffic, d: Traffic.Driver, dt: float, desired: float, gap: f
 		# The only lane of a one-way street is blocked by the stopped player. The
 		# short reverse cannot open a passing lane, so look for the full back-out now.
 		# _retry still needs a viable landing, and the back-out sweeps the road as it drives.
-		if following and not departure and traffic.player_vel.length_squared() < 0.01 \
+		if d.commit != null and following and not departure and traffic.player_vel.length_squared() < 0.01 \
 				and traffic.graph.e_lanes[d.edge] == 1 and traffic.graph.e_reverse[d.edge] < 0 \
 				and traffic._room_behind(d).x >= REVERSE_LIMIT \
 				and age < next_retry and _retry(traffic, d, dt, false, Vector2i(d.edge, obstacle), lead):
@@ -671,7 +673,7 @@ func _retry(traffic: Traffic, d: Traffic.Driver, dt: float, departure: bool, obs
 		var rev := g.e_reverse[d.edge]
 		var wall := lead != null and lead.parked and traffic._walled(d.edge, lead.ls)
 		_block(traffic, d, d.edge, wall)
-		if rev < 0 and traffic._room_behind(d).x <= 0.1:
+		if d.commit != null and rev < 0 and traffic._room_behind(d).x <= 0.1:
 			# A box on a one-way street can open forward before the queue
 			# behind moves. Keep the observation and retry without entering reverse.
 			refused_turn_back()
@@ -702,7 +704,10 @@ func _start_departure_probe(traffic: Traffic, d: Traffic.Driver, station: float)
 	_departure_tried = true
 	_retry_physical()
 	_probe_time = RaceCommit.wait_time(d, station)
-	if not d.plan.probe_movement(d.edge, d.next_edge):
+	_directed_probe = d.commit != null
+	var blocked: bool = d.plan.probe_movement(d.edge, d.next_edge) if _directed_probe \
+			else d.plan.block(PackedInt32Array([d.next_edge]))
+	if not blocked:
 		if d.in_conn:
 			refused_turn_back()
 		return false
@@ -721,7 +726,10 @@ func _has_other_departure(traffic: Traffic, d: Traffic.Driver) -> bool:
 
 func _cancel_departure_probe() -> void:
 	if _probe_exit >= 0:
-		_probe_plan.cancel_movement_probe()
+		if _directed_probe:
+			_probe_plan.cancel_movement_probe()
+		else:
+			_probe_plan.reopen(_probe_exit)
 		_probe_plan = null
 		_probe_exit = -1
 
