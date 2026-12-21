@@ -914,8 +914,9 @@ func tick(step: float) -> void:
 	var speed := float(veh[1]) / 3.6
 	if not driving.is_valid() and car2.is_finite() and speed > 3.0 / 3.6:
 		_moving += step
+	# The forecast moves with the car's camera. Fotka can make its orbit camera current.
 	var can_plan := not force and speed >= 3.0 and car2.is_finite() and roads != null \
-			and heading.is_valid() and camera != null and t >= _plan_after
+			and heading.is_valid() and camera != null and camera.is_current() and t >= _plan_after
 	var ahead := PackedVector3Array()
 	var estimated := false
 	if can_plan:
@@ -1171,6 +1172,7 @@ func _perform_in_place(c: Dictionary, prep: bool, car2: Vector2) -> void:
 
 ## A candidate and its action must fit the verified strip. Test predicted camera entry
 ## and the current camera separately so both the old and new formations stay offscreen.
+## Exposure.on_level compares the path to the nearby road and to the predicted arrival level.
 func _plan_encounter(c: Dictionary, ahead: PackedVector3Array, prep: bool) -> void:
 	var route: Dictionary = c["route"]
 	var cells: Dictionary = route["cells"]
