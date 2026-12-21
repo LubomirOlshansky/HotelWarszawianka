@@ -7,3 +7,5 @@
 ## Evidence
 
 Each check was extended first and failed on the old code (Sol build, re-run here): `check_street_meet` (stake 200 and stadium vs stake 100 and drag, one race payment), `check_phone_hub` (fare shown but refused; callback button missing). `check_save`, `check_rides`, `check_ride_play`, `check_quest_book`, `check_story_quests` pass. Save data: the meet checkpoint gains an optional `raid_resolved` flag; old saves load as before. Owners: wallet meet checkpoint, rides request gate, phone_rules.missed_of.
+
+`Rides.can_request()` now applies `start_blocker` to every non-handoff source (tile, search, Take); the map's QUESTS row uses the new `can_list_request()`, which keeps the old idle-and-free test.
