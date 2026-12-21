@@ -1,6 +1,6 @@
 # ADR-0050: Street encounters read one route-ahead geometry owner
 
-- Status: accepted
+- Status: proposed (lands with #1816)
 - Date: 2026-12-21
 - PRs: S7a
 - Area: city
