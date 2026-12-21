@@ -1655,6 +1655,7 @@ func _build_world() -> void:
 	hud.context_pressed.connect(_on_context_pressed)  # the stuck offer's tow (2026-11-03)
 	_stuck_offer = StuckOffer.new(hud)  # PT-60: the offer and its button (stuck_offer.gd)
 	hud.settings_panel.changed.connect(_on_setting)
+	hud.steer_picked.connect(_on_setting)  # the lesson's ARROWS / SLIDER pictures
 	hud.settings_panel.closed.connect(_close_settings)
 	hud.map_pressed.connect(_open_full_map)  # F's asks: a tap on the minimap
 	phone = Phone.new(self)  # F 2026-11-26: the phone with jobs (phone.gd wires the TELEFON chip)

@@ -1090,6 +1090,25 @@ func _check_compact_drive_lesson() -> void:
 						problems.append(tag + ": the swipe FX must have a clear spot in the left steering zone")
 					var drawn := hud.swipes_drawn
 					await process_frame
+					# Both pictures fit, in reach and clear of the control, and a tap on one asks for it.
+					var picks: Array = []
+					var note := func(key: String, value: Variant) -> void: picks.append([key, value])
+					hud.steer_picked.connect(note)
+					for arrows: bool in [true, false]:
+						var tile := hud.steer_tile_rect(arrows)
+						if not tile.has_area() or not box.encloses(tile) or tile.size.y < Hud.TOUCH * hud.pt \
+								or tile.intersects(hud.skip_tips_rect()) or tile.intersects(hud._coach_words.get_global_rect()):
+							problems.append(tag + ": the %s picture must fit the ticket" % ("ARROWS" if arrows else "SLIDER"))
+							continue
+						var press := InputEventScreenTouch.new()
+						press.position = tile.get_center()
+						press.pressed = true
+						hud._input(press)
+						press.pressed = false
+						hud._input(press)
+					hud.steer_picked.disconnect(note)
+					if picks != [["pads", 0]] or not taps.is_empty():
+						problems.append(tag + ": the ARROWS picture must ask for arrows and never skip the step, got %s" % [picks])
 					if hud.swipes_drawn == drawn:
 						problems.append(tag + ": the lesson spotlight must draw the swipe glyph")
 				var layouts := hud.layouts

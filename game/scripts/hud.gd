@@ -727,9 +727,14 @@ var promo_up := false
 var tips_replay := false
 signal tips_skipped
 signal lesson_tapped(step: int)
+## The STEER step's picture choice (UI critique 2026-12-21): the same key and value as the Settings row.
+signal steer_picked(key: String, value: Variant)
 const DRIVE_LESSON := "drive_lesson"
 ## The steering step's cue over the left steering zone, in points (F 2026-12-20: was 94 × 44).
 const STEER_CUE := Vector2(200.0, 84.0)
+## One picture of the STEER step's choice (pt): arrows or slider, each a full touch target.
+const STEER_TILE := Vector2(104.0, 58.0)
+const STEER_TILE_GAP := 8.0
 const LESSON_BAR_WIDTH := LessonSteps.LessonStep.COUNT * 10.0 + 6.0
 var _lesson_index := -1
 var _lesson_fill := 0.0
@@ -737,6 +742,11 @@ var _lesson_done := false
 ## The steering step's sides done so far (first10.gd `set_lesson_sides`): 1 left, 2 right.
 var _lesson_sides := 0
 var _lesson_fx: Control
+## The STEER step's two pictures, on the ticket; `_lesson_choice_fits` is false where they have no room.
+var _lesson_choice: Control
+var _steer_tile_box := StyleBoxFlat.new()
+var _steer_words_box := StyleBoxFlat.new()
+var _lesson_choice_fits := true
 var _lesson_title: Label
 var _lesson_next: Label
 var _lesson_touches := {}
@@ -1746,6 +1756,9 @@ func touch_targets() -> Dictionary:
 	var skip := skip_tips_rect()
 	if skip.has_area():
 		out["skip_tips"] = skip
+	for arrows_: bool in [true, false]:
+		if steer_tile_rect(arrows_).has_area():
+			out["steer_arrows" if arrows_ else "steer_slider"] = steer_tile_rect(arrows_)
 	var disc := func(c: Vector2, r: float) -> Rect2: return Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0)
 	if touch_off:
 		pass  # desktop: --no-touch, no pedals or pads to press
@@ -6329,7 +6342,7 @@ func _show_coach(item: Dictionary) -> void:
 	_spot_life = item.get("life", Messages.EXPIRY.coach)
 	_coach_kicker.text = Lang.pick("WSKAZÓWKA", "TIP")
 	_coach_words.text = _spot_words
-	(_coach_skip_button.get_child(0) as Label).text = _skip_tips_word()
+	(_coach_skip_button.get_child(0) as Label).text = HintWords.words_of("lesson_skip") if item.has("lesson") else _skip_tips_word()
 	_coach_ticket.modulate.a = 0.0
 	if item.has("lesson"):
 		_set_lesson_ticket(item.lesson, _spot, item.title, _spot_words, item.done)
@@ -6353,6 +6366,7 @@ func _end_coach() -> void:
 	_lesson_fx.hide()
 	_lesson_title.hide()
 	_lesson_next.hide()
+	_lesson_choice.hide()
 	_coach_ticket.z_index = 0
 	_coach_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_coach_box = Rect2()
@@ -6450,7 +6464,8 @@ func _set_lesson_ticket(step: int, target: String, title: String, words: String,
 	_coach_kicker.text = HintWords.words_of("lesson_kicker") % (step + 1)
 	_lesson_title.text = title
 	_lesson_next.text = HintWords.words_of("lesson_next")
-	_coach_words.text = words
+	# The choice's words sit on the ticket, and the control's own words right beside the control.
+	_coach_words.text = HintWords.words_of("lesson_steer_choice") if _lesson_choice_on() and not done else words
 	_coach_words.add_theme_color_override("font_color", UiKit.GO if done else UiKit.INK)
 	_lesson_title.show()
 	_lesson_next.show()
@@ -6466,6 +6481,48 @@ func set_lesson_sides(left: bool, right: bool) -> void:
 		_lesson_sides = sides
 		if _lesson_fx != null:
 			_lesson_fx.queue_redraw()
+
+
+## The STEER step offers ARROWS or SLIDER: Classic on touch only, as the Settings row.
+func _lesson_choice_on() -> bool:
+	return _lesson_index == LessonSteps.LessonStep.STEER and _spot in ["steer", "steer_arrows"] and _pedals_look() and not pad_mode
+
+
+## A picture's screen rect (`arrows` true the arrows'), empty while the choice is not up.
+func steer_tile_rect(arrows_: bool) -> Rect2:
+	if lesson_step() < 0 or not _lesson_choice.is_visible_in_tree():
+		return Rect2()
+	var at := _lesson_choice.get_global_rect().position
+	return Rect2(at + (Vector2.ZERO if arrows_ else Vector2((STEER_TILE.x + STEER_TILE_GAP) * pt, 0.0)), STEER_TILE * pt)
+
+
+## Each picture shows its own control; gold is the one in use now.
+func _draw_steer_choice() -> void:
+	var font := UiKit.caps_font(700, 0.4, pt)
+	var fs := _px(UiKit.T_LABEL)
+	for i in 2:
+		var on := arrows_layout == (i == 0)
+		var tile := Rect2(Vector2(i * (STEER_TILE.x + STEER_TILE_GAP) * pt, 0.0), STEER_TILE * pt)
+		_steer_tile_box.bg_color = UiKit.GOLD_TINT if on else UiKit.LINE
+		_steer_tile_box.border_color = UiKit.GOLD if on else UiKit.LINE2
+		_steer_tile_box.set_border_width_all(roundi((2.0 if on else 1.0) * pt))
+		_steer_tile_box.set_corner_radius_all(roundi(UiKit.R_SMALL * pt))
+		_lesson_choice.draw_style_box(_steer_tile_box, tile)
+		var c := tile.position + Vector2(STEER_TILE.x * 0.5, 22.0) * pt
+		for side: float in [-1.0, 1.0]:
+			if i == 0:
+				var at := c + Vector2(side * 19.0, 0.0) * pt
+				_lesson_choice.draw_arc(at, 14.0 * pt, 0.0, TAU, 32, UiKit.INK, 1.6 * pt, true)
+				_lesson_choice.draw_polyline(PackedVector2Array([at + Vector2(-side * 3.0, -6.0) * pt, at + Vector2(side * 4.0, 0.0) * pt,
+						at + Vector2(-side * 3.0, 6.0) * pt]), UiKit.INK, 2.6 * pt, true)
+			else:
+				var tip := c + Vector2(side * 38.0, 0.0) * pt
+				_lesson_choice.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-side * 7.0, -5.5) * pt, tip + Vector2(-side * 7.0, 5.5) * pt]), UiKit.INK)
+		if i == 1:
+			_lesson_choice.draw_line(c - Vector2(27.0, 0.0) * pt, c + Vector2(27.0, 0.0) * pt, UiKit.INK, 1.6 * pt)
+			_lesson_choice.draw_circle(c, 9.0 * pt, UiKit.INK, true, -1, true)
+		_lesson_choice.draw_string(font, Vector2(tile.position.x, tile.end.y - 6.0 * pt),
+				HintWords.words_of("lesson_arrows_name" if i == 0 else "lesson_slider_name"), HORIZONTAL_ALIGNMENT_CENTER, tile.size.x, fs, UiKit.INK)
 
 
 func set_lesson_reverse(fill: float) -> void:
@@ -6508,6 +6565,12 @@ func _lesson_input(event: InputEvent) -> bool:
 		_lesson_touches[event.index] = [p, 0, -1, false]
 		skip_tips()
 		return true
+	for arrows_: bool in [true, false]:
+		if steer_tile_rect(arrows_).has_point(p):
+			_lesson_touches[event.index] = [p, 0, -1, false]
+			if arrows_ != arrows_layout:
+				steer_picked.emit("pads", 0 if arrows_ else 1)
+			return true
 	var floating_stick := not touch_off and not _arrows_on() and _stick_index == -1 and not _over_panel(p) and _stick_start(p)
 	_lesson_touches[event.index] = [p, Time.get_ticks_msec(), _lesson_index, floating_stick]
 	return not floating_stick
@@ -6639,6 +6702,12 @@ func _build_coach_ticket() -> void:
 	_lesson_next.add_theme_font_override("font", UiKit.font_for(500))
 	_coach_ticket.add_child(_lesson_next)
 	_lesson_next.hide()
+	_steer_tile_box.anti_aliasing = true
+	_lesson_choice = Control.new()
+	_lesson_choice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lesson_choice.draw.connect(_draw_steer_choice)
+	_coach_ticket.add_child(_lesson_choice)
+	_lesson_choice.hide()
 	_lesson_fx = Control.new()
 	_lesson_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lesson_fx.z_index = 1
@@ -6695,6 +6764,7 @@ func _layout_coach() -> void:
 	var bounds := _bounds.intersection(_safe.grow(-GAP * pt))
 	var compact_bounds := _bounds.intersection(_safe.grow(-COACH_COMPACT_GAP * pt))
 	var scale := Access.text_scale
+	_lesson_choice_fits = _lesson_choice_on()
 	while true:
 		if (_fit_lesson(bounds, regular_blocks, target, scale) if _lesson_index >= 0 \
 				else _fit_coach(bounds, regular_blocks, target, scale)):
@@ -6705,6 +6775,11 @@ func _layout_coach() -> void:
 			_coach_gap = COACH_COMPACT_GAP
 			return
 		if scale <= 1.0:
+			if _lesson_choice_fits:  # no room for the pictures: the step teaches the control in use
+				_lesson_choice_fits = false
+				_coach_words.text = _spot_words
+				scale = Access.text_scale
+				continue
 			if _lesson_index >= 0:
 				_lesson_failed_geometry = _lesson_geometry(_lesson_index, _spot, _lesson_title.text, _spot_words)
 				_lesson_size_failed = not (_fit_lesson(bounds, [], target, scale, false, true) \
@@ -6813,6 +6888,13 @@ func _fit_lesson(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: floa
 		label.size = size_
 		y += size_.y + gap
 		width = maxf(width, size_.x + (LESSON_BAR_WIDTH * pt if label == _coach_kicker else 0.0))
+		if label == _coach_words and _lesson_choice_fits and not compact:
+			_lesson_choice.position = Vector2(pad, y)
+			y += STEER_TILE.y * pt + 2.0 * gap
+			width = maxf(width, _steer_choice_size().x)
+	_lesson_choice.size = _steer_choice_size()
+	_lesson_choice.visible = _lesson_choice_fits
+	_lesson_choice.queue_redraw()
 	var skip_label := _coach_skip_button.get_child(0) as Label
 	var skip_fs := _px((UiKit.T_LABEL if compact else UiKit.T_META) * scale)
 	var skip_font := UiKit.caps_font(700, 0.0 if compact else 0.8, pt)
@@ -6843,12 +6925,18 @@ func _fit_lesson(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: floa
 	return true
 
 
+func _steer_choice_size() -> Vector2:
+	return Vector2(STEER_TILE.x * 2.0 + STEER_TILE_GAP, STEER_TILE.y) * pt
+
+
 ## Fit one to three lines beside the skip pill, between the step header and the next-tap label.
 func _compact_lesson_slot(bounds: Rect2, blocks: Array[Rect2], target: Rect2, skip: Vector2, pad: float, gap: float) -> Rect2:
 	var by_x := blocks.duplicate()
 	by_x.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.x < b.position.x)
 	var header_w := maxf(_coach_kicker.size.x + LESSON_BAR_WIDTH * pt, _lesson_next.size.x) + 2.0 * pad
 	var row_extra := skip.x + gap + 2.0 * pad
+	var choice := _steer_choice_size() if _lesson_choice_fits else Vector2.ZERO
+	header_w = maxf(header_w, choice.x + 2.0 * pad)
 	var min_w := maxf(header_w, maxf(_lesson_title.size.x, 85.0 * pt) + row_extra)
 	var ideal_w := maxf(min_w, _coach_words.size.x + row_extra)
 	var title_y := pad + _coach_kicker.size.y + gap
@@ -6859,7 +6947,8 @@ func _compact_lesson_slot(bounds: Rect2, blocks: Array[Rect2], target: Rect2, sk
 	_coach_words.update_minimum_size()
 	for lines in range(1, 4):
 		var words_h := ceilf(lines * line_h + 2.0)
-		var next_y := maxf(title_y + skip.y, words_y + words_h) + gap
+		var choice_y := maxf(title_y + skip.y, words_y + words_h) + gap
+		var next_y := choice_y + choice.y + (gap if _lesson_choice_fits else 0.0)
 		var height := next_y + _lesson_next.size.y + pad
 		var width := floorf(_coach_band_width(bounds, by_x, height, ceilf(ideal_w)))
 		if width < ceilf(min_w):
@@ -6872,6 +6961,7 @@ func _compact_lesson_slot(bounds: Rect2, blocks: Array[Rect2], target: Rect2, sk
 			_lesson_title.position = Vector2(pad, title_y)
 			_coach_words.position = Vector2(pad, words_y)
 			_lesson_next.position = Vector2(pad, next_y)
+			_lesson_choice.position = Vector2(pad, choice_y)
 			_coach_skip.position = Vector2(width - pad - skip.x, title_y)
 			return box
 	return Rect2()
@@ -6897,40 +6987,19 @@ func _draw_lesson() -> void:
 	var target := spotlight_target_rect()
 	if not target.has_area():
 		return
-	var hole := target.grow(6.0 * pt).intersection(Rect2(Vector2.ZERO, _screen))
-	if not hole.has_area():
-		return
-	var radius := minf(12.0 * pt, minf(hole.size.x, hole.size.y) * 0.5)
-	# STEER greys nothing (F 2026-12-19: the dimmed screen looked disabled); the glyph marks the left
-	# steering zone where the swipe starts.
-	var dim := Color(Color.BLACK, 0.5)
-	var dimmed := _spot != "steer"
-	var a := hole.position
-	var b := hole.end
-	for band: Rect2 in [Rect2(0, 0, _screen.x, a.y), Rect2(0, b.y, _screen.x, _screen.y - b.y),
-			Rect2(0, a.y, a.x, hole.size.y), Rect2(b.x, a.y, _screen.x - b.x, hole.size.y)]:
-		if dimmed and band.has_area():
-			_lesson_fx.draw_rect(band, dim)
-	# Fill the four corners between the rectangular cutout and its rounded inner edge.
-	for i in (4 if dimmed else 0):
-		var edge := Vector2.from_angle(i * PI * 0.5)
-		var next := Vector2.from_angle((i + 1) * PI * 0.5)
-		var corner := hole.get_center() + (edge + next) * hole.size * 0.5
-		var centre := corner - (edge + next) * radius
-		var points := PackedVector2Array([corner])
-		for j in 9:
-			points.append(centre + Vector2.from_angle((i + j / 8.0) * PI * 0.5) * radius)
-		_lesson_fx.draw_colored_polygon(points, dim)
-
+	# Nothing is greyed on any step (F 2026-12-19 for STEER, all four since the UI critique of
+	# 2026-12-21): a dimmed city looks paused, and the lit cue is enough to find the control.
 	var at := target.get_center()
 	if _spot == "steer_arrows":
 		_draw_lesson_arrows()
+		_draw_lesson_words(Vector2(at.x, target.position.y - 12.0 * pt), true)
 		return
 	if _spot == "steer":
 		if _lesson_done:
 			_draw_lesson_check(_lesson_fx, at, pt)
 		else:
 			_draw_lesson_swipe(at)
+			_draw_lesson_words(Vector2(at.x, target.end.y + 6.0 * pt), false)
 		return
 	var ring := minf(target.size.x, target.size.y) * 0.32
 	for i in 12:
@@ -6948,6 +7017,22 @@ func _draw_lesson() -> void:
 	_lesson_fx.draw_arc(at, 11.0 * pt, 0.0, TAU, 32, UiKit.INK, 1.5 * pt, true)
 	if _lesson_index == LessonSteps.LessonStep.REVERSE:
 		_draw_lesson_reverse_arrow()
+
+
+## The STEER step's words right beside the control itself, on a small plate, while the ticket holds the choice.
+func _draw_lesson_words(at: Vector2, above: bool) -> void:
+	if _lesson_done or not _lesson_choice_fits:
+		return
+	var font := UiKit.font_for(600)
+	var fs := _px(UiKit.T_BODY * Access.text_scale)
+	var pad := Vector2(8.0, 3.0) * pt
+	var size_ := font.get_string_size(_spot_words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs) + pad * 2.0
+	var box := Rect2(at - Vector2(size_.x * 0.5, size_.y if above else 0.0), size_)
+	box.position.x = clampf(box.position.x, _safe.position.x, maxf(_safe.position.x, _safe.end.x - size_.x))
+	_steer_words_box.bg_color = UiKit.NIGHT_CARD
+	_steer_words_box.set_corner_radius_all(roundi(UiKit.R_SMALL * pt))
+	_lesson_fx.draw_style_box(_steer_words_box, box)
+	_lesson_fx.draw_string(font, box.position + pad + Vector2(0.0, font.get_ascent(fs)), _spot_words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.INK)
 
 
 ## Highlight each real arrow around its own chevron: a thick ring and a pulse round it, green and ticked

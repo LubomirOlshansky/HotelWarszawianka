@@ -341,16 +341,24 @@ func _drive_lesson() -> void:
 	hud.set_arrows_layout(false)
 	car.throttle = 0.0
 	car.forward_speed = 0.0
-	car.steer = 1.0
 	guide._lesson_frame(STEP)
 	car.steer = DriveControls.STEER_DEAD * 0.5
-	guide._lesson_frame(STEP)
+	guide._lesson_frame(1.0)
+	car.steer = 1.0
+	guide._lesson_frame(0.1)
 	_expect(hud.lesson_step() == 1 and not hud._lesson_done,
-			"lesson: one side, or steering inside the dead zone, cannot complete STEER")
-	car.steer = -1.0
-	guide._lesson_frame(STEP)
+			"lesson: a brush of the thumb, or steering inside the dead zone, cannot complete STEER")
+	guide._lesson_frame(First10.LESSON_STEER_HOLD)
 	_expect(hud.lesson_step() == 1 and hud._lesson_done,
-			"lesson: steering both ways at rest, without GAS, completes STEER (F 2026-12-19)")
+			"lesson: one held turn at rest, without GAS, completes STEER")
+	hud.steer_picked.emit("pads", 1)
+	car.steer = 0.0
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 1 and not hud._lesson_done, "lesson: picking a control lets the player try it")
+	events.erase("lesson_steer:slider")
+	car.steer = -1.0
+	guide._lesson_frame(First10.LESSON_STEER_HOLD)
+	_expect(hud.lesson_step() == 1 and hud._lesson_done, "lesson: a turn the other way completes STEER too")
 	car.throttle = 0.0
 	guide._lesson_frame(0.2)
 	var pickup := FirstSteps.words("fm_pickup")

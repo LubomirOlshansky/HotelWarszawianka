@@ -159,6 +159,8 @@ const LESSON_TARGETS := ["gas", "steer", "brake", "brake"]
 ## vanished at once on build 21): short for the first taps, longer for the stop and the reverse.
 const LESSON_DONE_HOLDS := [0.5, 0.7, 0.9, 1.1]
 const LESSON_REVERSE_CONFIRM := 0.2
+## Classic's STEER is done after this long of steering, either way: a turn, not a brush of the thumb.
+const LESSON_STEER_HOLD := 0.3
 signal lesson_hint(id: String, how: String)
 var _lesson_step := -1
 var _lesson_replaces_finger := false
@@ -785,6 +787,7 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 			hud.tips_off = wallet != null and int(wallet.intro.get(TIPS_OFF_KEY, 0)) == 1
 			hud.tips_skipped.connect(_on_tips_skipped)
 			hud.lesson_tapped.connect(_on_lesson_tap)
+			hud.steer_picked.connect(_on_steer_picked)
 			if hud.get("settings_panel") != null:  # Pause → JAK GRAĆ?: tips on/off and replay
 				hud.settings_panel.tips_on = func() -> bool: return not hud.tips_off
 				hud.settings_panel.changed.connect(_on_panel)
@@ -1336,7 +1339,7 @@ func _lesson_frame(dt: float) -> void:
 			done = car.throttle > 0.0 and not car.braking
 		LessonSteps.LessonStep.STEER:
 			# The wheel input alone counts: a player who has not pressed GAS yet can still learn to steer.
-			done = _lesson_steer_changed()
+			done = _lesson_steer_changed(dt)
 		LessonSteps.LessonStep.BRAKE:
 			done = car.braking
 		LessonSteps.LessonStep.REVERSE:
@@ -1350,14 +1353,16 @@ func _lesson_frame(dt: float) -> void:
 		hud.lesson_coach(_lesson_step, target, title, words, true)
 
 
-## Classic needs both wheel directions. Point and Fixed need two distinct requested headings.
-func _lesson_steer_changed() -> bool:
+## Classic needs one real turn, left or right (UI critique 2026-12-21: both ways kept players in the step). Point and Fixed need two distinct requested headings.
+func _lesson_steer_changed(dt: float) -> bool:
 	if int(hud.scheme) == DriveControls.CLASSIC:
 		_lesson_steered_left = _lesson_steered_left or car.steer > DriveControls.STEER_DEAD
 		_lesson_steered_right = _lesson_steered_right or car.steer < -DriveControls.STEER_DEAD
 		if hud.has_method("set_lesson_sides"):
 			hud.set_lesson_sides(_lesson_steered_left, _lesson_steered_right)  # each side's chevron turns green
-		return _lesson_steered_left and _lesson_steered_right
+		if absf(car.steer) > DriveControls.STEER_DEAD:
+			_lesson_hold += dt
+		return _lesson_hold >= LESSON_STEER_HOLD
 	var aim: Vector3 = car.target_dir
 	if aim == Vector3.ZERO:
 		return false
@@ -1369,6 +1374,15 @@ func _lesson_steer_changed() -> bool:
 func _on_lesson_tap(step: int) -> void:
 	if step == _lesson_step and hud.lesson_step() == step:
 		_advance_lesson("tap")
+
+
+## ARROWS or SLIDER picked on the STEER step (main.gd saves it): the step starts over on the new control.
+func _on_steer_picked(_key: String, value: Variant) -> void:
+	if _lesson_step == LessonSteps.LessonStep.STEER:
+		lesson_hint.emit(LESSON_STEPS[_lesson_step], "slider" if int(value) == 1 else "arrows")
+		var seen := _lesson_seen
+		_reset_lesson_step()
+		_lesson_seen = seen
 
 
 func _advance_lesson(how_: String) -> void:
