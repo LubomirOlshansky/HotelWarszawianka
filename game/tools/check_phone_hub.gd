@@ -54,8 +54,13 @@ func _initialize() -> void:
 	_expect(bool(m["apps"][3]["enabled"]), "COTAM is the feedback form, always on")
 	_expect(bool(m["apps"][0]["enabled"]) and bool(m["apps"][1]["enabled"]) and bool(m["apps"][2]["enabled"]), "three apps on")
 	_expect(str(m["apps"][2]["sub"][1]).ends_with("12"), "the jobs count shows: %s" % [m["apps"][2]["sub"]])
-	var off := Rules.model({"can_ride": false, "busy": true})
-	_expect(not bool(off["apps"][0]["enabled"]) and off["apps"][0]["sub"] == Rules.words("no_ride"), "no ride: off and says why")
+	var off := Rules.model({"can_ride": false, "busy": true, "flying": true})
+	_expect(not bool(off["apps"][0]["enabled"]) and off["apps"][0]["sub"] == Rules.words("no_ride"), "no ride in the air: off and says land first")
+	var off_ground := Rules.model({"can_ride": false, "busy": true})
+	_expect(off_ground["apps"][0]["sub"] == Rules.words("busy"), "no ride on the ground: says something is on, never 'no drivers' (C09)")
+	var routed := Rules.model({"story": {"id": "tesla", "n": 2, "of": 6, "friend": ["Bartek", "Bartek"], "title": ["T", "T"], "action": "route"},
+			"busy": true, "pin": {"at": Vector2(10, 10), "pl": "Garaż", "en": "Garage", "far": ["1 km", "1 km"]}})
+	_expect((routed["next"] as Dictionary).is_empty(), "a chapter on its route: no optional pin row that only closes the phone (PH-02)")
 	_expect(not bool(off["apps"][1]["enabled"]), "busy: the food app is off")
 	_expect(bool(off["apps"][2]["enabled"]), "QUESTS stays on")
 	_expect(Rules.kind("luber") == "offer" and Rules.kind("glodno") == "offer" and Rules.kind("quests") == "screen"
@@ -83,6 +88,8 @@ func _initialize() -> void:
 	await _take_after_close()
 	await _food_search()
 	await _modal_input(m)
+	await _phone_edges()
+	await _trip_decisions()
 	if _problems == 0:
 		print("check_phone_hub: OK")
 		quit(0)
@@ -363,7 +370,7 @@ func _one_page() -> void:
 ## with no drivers, GŁODNO busy) still answers a tap with why ("Brak kierowców" / "Nie teraz").
 func _tiles_fit() -> void:
 	var lang_was := Lang.code
-	var m := Rules.model({"can_ride": false, "busy": true, "garage_buy": ["Nitro", "Nitro"],
+	var m := Rules.model({"can_ride": false, "busy": true, "flying": true, "garage_buy": ["Nitro", "Nitro"],
 			"missed": [{"tag": "rave", "who": "Mati"}]})
 	for code in [Lang.PL, Lang.EN]:
 		Lang.set_code(code)
@@ -862,21 +869,135 @@ func _modal_input(model: Dictionary) -> void:
 	_expect(not hub.is_open() and not paused, "C09: Escape did not close the paused phone from home")
 	hub.close()
 
-	var overlay := [true]
-	hub.close_overlay = func() -> bool:
-		if not overlay[0]:
-			return false
-		overlay[0] = false
-		return true
-	pause.hold(PauseReasons.PHONE)
-	hud.open_phone(model)
-	var start := InputEventJoypadButton.new()
-	start.button_index = JOY_BUTTON_START
-	start.pressed = true
-	vp.push_input(start)
-	_expect(not overlay[0] and hub.is_open() and paused, "C09: Start did not go back from the phone overlay")
-	vp.push_input(start.duplicate() as InputEventJoypadButton)
-	_expect(not hub.is_open() and not paused, "C09: Start did not close the paused phone from home")
+	vp.queue_free()
+	await process_frame
+
+
+func _phone_edges() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	root.add_child(vp)
+	var hud := Hud.new()
+	hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	vp.add_child(hud)
+	var game := Main.new()
+	game.hud = hud
+	game._started = true
+	game._pause = PauseReasons.new(self)
+	game.phone = Phone.new(game)
+	game.phone.wire(hud)
+	var hub := hud.phone_hub as PhoneHub
+	var clock := [1000.0]
+	game.activities.now = func() -> float: return clock[0]
+	game.activities._inbox = [{"tag": "other", "who": "Darek", "at": 995.0},
+			{"tag": "friend", "who": "Mati", "at": 1000.0}]
+	game.phone.open()
+	_expect(hub.find_child("missed_friend", true, false) != null, "PH-08: the open home shows the miss")
+	clock[0] += 296.0
+	await create_timer(0.35, true).timeout
+	_expect(hud.phone_badge == 1 and hub.find_child("missed_friend", true, false) != null,
+			"PH-08: expiry updates the badge while the latest call is still available")
+	clock[0] += 5.0
+	await create_timer(0.35, true).timeout
+	_expect(paused and hub.is_open() and hud.phone_badge == 0
+			and hub.find_child("missed_friend", true, false) == null,
+			"PH-08: the expired latest call disappears during PHONE pause")
+	hub.missed_pressed.emit("friend", "")
+	hud._messages_tick(0.0)
+	_expect(hud._toast_item.get("text_en") == "That missed call has expired.", "PH-08: a stale tap explains expiry")
 	hub.close()
+
+	game.phone.open()
+	var cotam := hub.find_child("app_cotam", true, false) as Button
+	cotam.pressed.emit()
+	var form := hub.get_node("FeedbackCard") as Control
+	var presses := [0]
+	hub.app_pressed.connect(func(_key: String) -> void: presses[0] += 1)
+	for button: JoyButton in [JOY_BUTTON_X, JOY_BUTTON_A]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = true
+		vp.push_input(event)
+		event.pressed = false
+		vp.push_input(event)
+	var focused := vp.gui_get_focus_owner()
+	_expect(form.visible and focused != null and form.is_ancestor_of(focused) and presses[0] == 0,
+			"PH-05: X and A keep focus and actions inside the real COTAM form")
+	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_expect(not form.visible and hub.is_open() and paused and vp.gui_get_focus_owner() == cotam,
+			"PH-04/05: Android Back closes COTAM and returns focus to its tile")
+	if form.visible:
+		form.call("close")
+	cotam.pressed.emit()
+	form.call("close")
+	_expect(vp.gui_get_focus_owner() == cotam, "PH-05: the form's own close also restores focus")
+	hub.show_search("glodno", Rules.words("app_glodno"), Color.CYAN)
+	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_expect(hub.app() == "" and hub.is_open() and paused, "PH-04: Android Back returns from search to home")
+	hub.show_offer("glodno", Rules.words("app_glodno"), {"title": ["T", "T"], "body": ["B", "B"]}, Color.CYAN)
+	var offer := hub.find_child("offer", true, false)
+	var search_id := hub._search_id
+	vp.size = Vector2i(800, 390)
+	await process_frame
+	await process_frame
+	_expect(hub.safe == hud.safe_rect() and hud.safe_rect().encloses(hub._frame.get_global_rect())
+			and hub.find_child("offer", true, false) == offer and hub._search_id == search_id,
+			"PH-06: resizing keeps the same offer on screen within the new safe area")
+	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_expect(hub.app() == "" and hub.is_open() and paused, "PH-04: Android Back returns from offer to home")
+	hub.show_chapters([])
+	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_expect(hub.app() == "" and hub.is_open() and paused, "PH-04: Android Back returns from chapters to home")
+	hub.show_skip_confirmation("tajny", true)
+	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_expect(hub.app() == "" and hub.is_open() and paused, "PH-04: Android Back returns from skip confirmation to home")
+	var cancel := InputEventAction.new()
+	cancel.action = "ui_cancel"
+	cancel.pressed = true
+	vp.push_input(cancel)
+	_expect(not hub.is_open() and not paused, "PH-04: ui_cancel closes home and releases PHONE pause")
+	hub.close()
+	game.free()
+	vp.queue_free()
+	await process_frame
+
+
+func _trip_decisions() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	var game := Main.new()
+	game.hud = hud
+	game.jobs = Jobs.new()
+	game._pause = PauseReasons.new(self)
+	game.phone = Phone.new(game)
+	game.phone.wire(hud)
+	var decisions: Array = []
+	game.jobs.attempt.connect(func(_step: String, facts: Dictionary) -> void: decisions.append(facts.decision))
+	var hub := hud.phone_hub as PhoneHub
+	var trip := Lines.entry("kebab", "jobs", Lines.Line.CAR, "Kebab", "Kebab", Vector2.ONE, Color.RED)
+	trip["road"] = 400.0
+	var story := {"id": "tajny", "action": "call", "n": 1, "of": 7, "friend": ["Kebabulo", "Kebabulo"],
+			"title": ["Tajny klient", "The secret customer"], "text": Phone.StoryArc.hook("tajny", "sms"),
+			"skip_attempt": 2, "missed": true}
+	var facts := {"story": story, "trip": trip, "missed": [{"tag": "friend", "who": "Mati"}]}
+	game.phone._suggestion = facts
+	hub.safe = Rect2(0, 0, 844 * hub.pt, 275 * hub.pt)
+	hub.open(Rules.model(facts))
+	_expect(hub.find_child("next_ticket", true, false) == null and decisions.is_empty(),
+			"PH-09: the trip discarded by the compact home produces no impression")
+	hub.close()
+	decisions.clear()
+	game.phone._suggestion = {"story": story, "trip": trip}
+	hub.safe = Rect2(0, 0, 844 * hub.pt, 419 * hub.pt)
+	hub.open(Rules.model(game.phone._suggestion))
+	hub.resize_safe(Rect2(0, 0, 850 * hub.pt, 419 * hub.pt))
+	_expect(hub.find_child("next_ticket", true, false) != null, "PH-09: the larger home shows the trip")
+	hub.next_pressed.emit("story", "tajny")
+	_expect(decisions == ["shown", "displaced"], "PH-09: choosing STORY settles the displayed trip once")
+	game.jobs.free()
+	game.free()
 	vp.queue_free()
 	await process_frame
