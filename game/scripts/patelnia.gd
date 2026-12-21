@@ -27,6 +27,7 @@ extends "res://scripts/place.gd"
 ## globes and signs use the material's own night glow (LIT_SIGN / LIT_WINDOW), no lights. Nothing
 ## here is solid (the square's walls are the site's): drive-through like the map's benches.
 
+const Exposure := preload("res://scripts/street_exposure.gd")
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
@@ -211,8 +212,19 @@ func _roundel(st: SurfaceTool, c: Vector3, n: Vector3, r: float) -> void:
 	_text(st, "M", c + n * 0.03 + Vector3.DOWN * r * 0.05, n, r * 0.27, RED)
 
 
+## Feet of people poured into the shared place mesh, recorded only for the census (A0).
+var _exposure_feet := PackedVector3Array()
+
+
+## The census's read of those feet (dev_harness.gd); empty outside a place pass.
+func exposure_points() -> PackedVector3Array:
+	return _exposure_feet if is_visible_in_tree() else PackedVector3Array()
+
+
 ## A person (props.gd's) standing at `at`, looking along `f`.
 func _person(st: SurfaceTool, at: Vector3, f: Vector2, shirt: Color, trousers := Color("#2d3442")) -> void:
+	if OS.is_debug_build() and Exposure.active != null and Exposure.active.place_mode:
+		_exposure_feet.append(at)
 	st.append_from(Props.person(shirt, trousers), 0, Transform3D(_facing(f), at))
 	count += 1
 
