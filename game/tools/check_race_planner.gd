@@ -528,9 +528,12 @@ func _recovery_detour() -> void:
 	# The briefly blocked exit from Leona Kruczkowskiego sends this draw around
 	# the block via edge 4589. Waiting for that exit is much cheaper.
 	var driven: Array = race.get("edges", [])
+	# (CI shows only the summary line's start: the numbers come first, then the edges round 4589.)
+	var at := driven.find(4589)
+	var near: Array = driven.slice(maxi(at - 6, 0), at + 4) if at >= 0 else driven.slice(maxi(driven.size() - 10, 0))
 	_expect(4441 in driven and 4589 not in driven,
-			"Mike's temporary connector blockage must wait for edge 4441 instead of detouring through edge 4589 (%s s, finished %s, turned back %s, edges %s)"
-			% [race.get("time"), race.get("finished"), race.get("turned_back"), str(driven)])
+			"Mike detour [%s s fin %s back %s n %d near %s]: his temporary connector blockage must wait for edge 4441 instead of detouring through edge 4589"
+			% [race.get("time"), race.get("finished"), race.get("turned_back"), driven.size(), str(near)])
 
 
 func _races() -> void:
