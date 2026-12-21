@@ -303,6 +303,12 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 	_expect(roofs == 13, "Leżaks: %d on a shelter roof (want 13)" % roofs)
 	for m in sf.metros:
 		_expect(str(m["station"]) != "", "a metro entrance without a station")
+		# Rondo ONZ's entrances are the mw_onz site's wells and OSM lift boxes: no generic tent, wall or
+		# lift prop of Storefronts stands in the station's box (F 2026-12-20, "unclear blocks").
+		if str(m["station"]) == "Rondo ONZ":
+			var mp: Vector3 = m["at"]
+			_expect(not Storefronts.in_onz_wells_box(mp.x, mp.z) or m["form"] == "none",
+				"Rondo ONZ metro prop (%s) at %.0f,%.0f over the mw_onz wells" % [m["form"], mp.x, mp.z])
 	for id: String in Storefronts.NAMED_STANDS:
 		_expect(at.has(id), "named kebab stand %s: no place" % id)
 	for id: String in Storefronts.STAND_TAGS:

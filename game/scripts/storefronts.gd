@@ -35,6 +35,7 @@ extends Node3D
 
 const MapBuilderStatic := preload("res://scripts/map_builder.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Centre := preload("res://scripts/landmarks/centre.gd")
 const Models := preload("res://scripts/models.gd")
 const Props := preload("res://scripts/props.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
@@ -1714,6 +1715,13 @@ func _load_metros(pois: Array) -> void:
 		var sunk := MapBuilderStatic.in_sunken(x, z)
 		if sunk:
 			form = "none"
+		# Rondo ONZ (F, 2026-12-20, "unclear blocks among the entrances"): its eleven stairs are the
+		# landmark site `mw_onz`' wells and its seven lift housings are OSM boxes, so a prop of our
+		# own anywhere in the station's box (the 8 unnumbered points on those boxes made four 4.6 m
+		# tents, four retaining walls and two lifts; refs 7, 8 and 11 sit on ring edges) is a second
+		# object on top of the first. Plan: /mnt/project-files/rondo-onz/ (Astra + Opus review).
+		if str(p.get("st", "")) == "Rondo ONZ" and in_onz_wells_box(x, z):
+			form = "none"
 		# Metro Centrum's refs 4 and 10 by the Palace's park are the landmark site `metro_tubes`' barrels
 		# (OSM outlines 3401 and 3224), not a prop on top of a box.
 		if str(p.get("st", "")) == "Centrum" and str(p.get("ref", "")) in ["4", "10"]:
@@ -1745,6 +1753,14 @@ func _load_metros(pois: Array) -> void:
 		metros.append({"at": Vector3(x, map.ground_height(x, z), z), "yaw": float(p["yaw"]), "station": str(p.get("st", "")),
 				"ref": str(p.get("ref", "")), "key": key_of(Vector2(x, z)), "form": form,
 				"lift": not open_stairs and (int(absf(x * 7.0 + z * 13.0)) % 5) < 3})
+
+
+## Whether (x, z) lies in Rondo ONZ's well site box (landmarks/centre.gd METRO_WELLS_BOXES `mw_onz`),
+## grown 3 m for the bake's entrance points on its boxes' edges.
+static func in_onz_wells_box(x: float, z: float) -> bool:
+	var b: Array = Centre.METRO_WELLS_BOXES["mw_onz"]
+	var r := Rect2(b[0], b[1] - b[0]).grow(3.0)
+	return r.has_point(Vector2(x, z))
 
 
 ## Does a map stair flight (centrum.json `steps`, built as a railed flight) end within 1.5 m of `at`?
