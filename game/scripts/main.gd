@@ -60,6 +60,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Trams := preload("res://scripts/trams.gd")
 const Trains := preload("res://scripts/trains.gd")
+const Exposure := preload("res://scripts/street_exposure.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Rivals := preload("res://scripts/rivals.gd")
 const Bubbles := preload("res://scripts/bubbles.gd")
@@ -1541,6 +1542,7 @@ func _build_world() -> void:
 		data = map.build(MAP_PATH, building_mat, flat_mat)
 		map.open_maps_whole()  # loop 3d-2b: every sector's map slices on the GPU at once
 		_add_sector_lists(map)  # the whole city's soft lines, panels and lamp heads
+		if harness != null: harness._place_start(map, data)  # a no-op outside a place pass (dev_harness guards)
 	await _load_mark(0.1)
 	_ctx.world = world
 	_ctx.data = data
@@ -1724,7 +1726,8 @@ func _build_world() -> void:
 		get_tree().create_timer(2.0).timeout.connect(func() -> void: wallet.pay(flags.pop_flag))
 	await _load_mark(0.26)
 	if data.has("graph"):
-		graph = LaneGraph.new(data["graph"], map)
+		if graph == null:
+			graph = LaneGraph.new(data["graph"], map)
 		var kerb := graph.kerb_spot(Vector2(start_at.x, start_at.z), 12.0, Vector2(-sin(car.rotation.y), -cos(car.rotation.y))) if _guided_start else []
 		if not kerb.is_empty():  # at spawn: before the traffic, the flyover and the first frame shown
 			car.global_position = Vector3(kerb[0].x, map.drive_height(kerb[0].x, kerb[0].y, car.global_position.y), kerb[0].y)
@@ -1951,6 +1954,7 @@ func _build_world() -> void:
 		return [TimeOfDay.NAMES[tod.mode], c["hour"]]
 	radio.check_air(true)
 	weather.setup(flags, settings, activities.busy)  # the saved mode, random showers (weather.gd)
+	if harness != null: harness._place_environment()  # the same
 	_set_perf(show_perf)
 	# Camera loop: a following camera starts behind the vehicle (it used to start on the 45°
 	# diagonal and, in Classic, swung ~155° round at up to 182°/s as soon as the car moved).
@@ -2043,7 +2047,7 @@ func _build_life(data: Dictionary, world: Node3D) -> void:
 	walkers = Pedestrians.new()
 	walkers.weather = weather
 	world.add_child(walkers)
-	await walkers.setup(map, cam, traffic, data)
+	await walkers.setup(map, cam, traffic, data, Exposure.place_owner_seed(1611, 11))
 	await LoadYield.tick("walkers.setup")
 	if flags.solo_site != "":
 		walkers.visible = false  # a landmark alone (--solo): no people either
@@ -2093,7 +2097,7 @@ func _build_places(data: Dictionary, world: Node3D) -> void:
 		"clock": tod.local_clock,
 		"focus": func() -> Vector3: return cam_focus,
 		"vehicle": vehicle_now, "parked": soft_things.add_parked,
-		"logs": {"tamka": flags.tamka_log}, "weather": weather,
+		"logs": {"tamka": flags.tamka_log, "front_study": flags.front_study}, "weather": weather,
 	}
 	await places.build(map, ctx, flags.solo_site)
 
@@ -2680,7 +2684,7 @@ func _build_crowds(data: Dictionary, world: Node3D) -> void:
 	crowds.paint = func() -> String: return str(wallet.paint)
 	crowds.egg = func(id: String) -> bool: return egg_book != null and egg_book.fire(id, _egg_state())
 	world.add_child(crowds)
-	await crowds.setup(notes.places, data)
+	await crowds.setup(notes.places, data, Exposure.place_owner_seed(1703, 23))
 	await LoadYield.tick("crowds.setup")
 	tod.changed.connect(func(_m: int) -> void: crowds.refresh())
 	# The crowds' sounds: each queue's and the steps' murmur, the guitarist.
@@ -2770,7 +2774,7 @@ func _build_packs(data: Dictionary, world: Node3D) -> void:
 	if traffic != null:
 		packs.on_screen = traffic.on_screen
 	world.add_child(packs)
-	packs.setup(data, storefronts.venues if storefronts != null else [])
+	packs.setup(data, storefronts.venues if storefronts != null else [], Exposure.place_owner_seed(2611, 53))
 
 
 ## The fans by Stadion Leguminy (fans.gd), after the police (the patrol car by the gate) and the
@@ -3791,7 +3795,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 	wallet.keep["life_sessions"] = life.session + 1
 	wallet.save()
 	world.add_child(life)
-	await life.setup(notes.places, data)
+	await life.setup(notes.places, data, Exposure.place_owner_seed(4404, 37))
 	await LoadYield.tick("life.setup")
 	# The Wiralek slots' doors: the trend queues' (crowds.gd), else the places themselves.
 	var at := {}
@@ -7250,7 +7254,9 @@ func _open_streamed_city(world: Node3D, flat_mat: ShaderMaterial) -> Dictionary:
 	streamer.sector_ready.connect(_on_sector_ready)
 	var use_prebuilt := (flags.prebuilt or not OS.has_feature("editor")) and flags.solo_site == ""
 	flags.note_barrier_look(use_prebuilt)  # W2: the prebuilt city's barriers are the look it was baked in
-	var data := streamer.open(world, use_prebuilt, building_mat, flat_mat, start_at)
+	var start_position := Callable()
+	if harness != null: start_position = harness._place_start_callback()
+	var data := streamer.open(world, use_prebuilt, building_mat, flat_mat, start_at, start_position)
 	map = streamer.map
 	building_mat = map.building_material
 	if GpuQuirks.lite() and building_mat.shader != null and building_mat.shader.resource_path == GpuQuirks.BUILDING:

@@ -212,7 +212,8 @@ def main(argv):
 
 
 def commerce(pois, shape, solids, rep):
-    """Q7, the commerce layer (bake_street_pois.COMMERCE_KINDS): each has a unique OSM id
+    """Q7, the commerce layer (bake_street_pois.COMMERCE_KINDS, and the convenience shops of a
+    chain): each has a unique OSM id
     ("n"/"w"/"r" + digits), a door, a type its kind allows, a chain id the catalogue (with its
     kinds) knows; a locker stands clear (its back may touch a wall, never inside a building),
     has a yaw, and its kerb stop, when it has one, is on the carriageway within reach."""
@@ -225,6 +226,12 @@ def commerce(pois, shape, solids, rep):
         k = p["k"]
         if k == "convenience" and p.get("c") and k not in chains.get(p["c"], {}).get("kinds", []):
             rep.add("Q7", p["x"], p["z"], f"convenience with an unknown chain {p['c']}")
+        if k == "convenience" and p.get("c"):
+            # a chain store's OSM id keys its card, fit and stamps (game/data/chain_stores.json)
+            pid = str(p.get("id", ""))
+            if not (len(pid) > 1 and pid[0] in "nwr" and pid[1:].isdigit()) or pid in ids:
+                rep.add("Q7", p["x"], p["z"], f"chain convenience shop with a missing or repeated id {pid}")
+            ids.add(pid)
         if k not in bsp.COMMERCE_KINDS:
             continue
         x, z = p["x"], p["z"]

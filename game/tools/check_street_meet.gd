@@ -24,7 +24,7 @@ extends SceneTree
 ##  10. the play: a real Meet on the real lane graph, a fixed seed, driven a frame at a time against
 ##      stand-ins (the HUD, the traffic, the police, the car): Darek's clock, the call and the offer
 ##      (missed, declined), JADĘ!, the meet, both raids, the race and its places, meet 2, the pin to the
-##      drag, the exhibition pairs, the line, the launch, the shifts, every end of the drag (win, loss,
+##      drag, the optional exhibition, the line, the launch, the shifts, every end of the drag (win, loss,
 ##      false start, off the strip, the card left), REWANŻ and KONIEC, the ✕ in every stage, in person,
 ##      the director, that each end puts everything down, and the script's dice at every point where
 ##      it draws (the first call, a missed call, the crowd and the parked cars at JADĘ!, meet 2's
@@ -452,8 +452,12 @@ func _check_lines(digest: PackedStringArray) -> void:
 	banned.append_array(["BMW", "Porsche", "Nissan", "Skyline", "Toretto", "Fast & Furious", "Furious", "Need for Speed",
 			"NFS", "Telegram", "Brian", "Dom ", "family", "rodzina"])
 	var lines: Array = []
-	lines.append_array(Meet.MEET_LINES)
-	lines.append_array(Meet.MEET2_LINES)
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+	for row: Array in data["night_meet"]:
+		lines.append([row[2]["who"], row[0], row[1]])
+	for line: Array in Meet.MEET_LINES + Meet.MEET2_LINES:
+		var words := Meet.DialogueTable.words("night_meet", line[1])
+		_ok(words[0] != line[1] and words[1] != line[1], "approach line has authored Polish and English")
 	lines.append_array(Meet.RAID_LINES)
 	lines.append_array(Meet.RACE_LINES)
 	lines.append_array(Meet.DRAG_LINES.values())
@@ -1022,6 +1026,10 @@ func _said(pl: String) -> bool:
 	return pl in _bubbles.said
 
 
+func _visible_show_cars() -> Array[Node3D]:
+	return _m._show_cars.filter(func(c: Node3D) -> bool: return c.visible)
+
+
 func _glided() -> bool:
 	for r in _m._racers:
 		if not (r["glide"] as Dictionary).is_empty():
@@ -1062,6 +1070,7 @@ func _clean(what: String) -> void:
 	_ok(_hud.card == "" and _hud.status == "" and _hud.pill == "", what + ": no card, status line or pill")
 	_ok(not m.has_target() and not m._beacon.visible and _director.targeted() == null, what + ": no target, no ring")
 	_ok(not m._scene.visible and not m._gate.visible and not m._tree.visible and not m._tacho.visible, what + ": scene, gate, tree, tacho down")
+	_ok(m._show_profile.is_empty() and _visible_show_cars().is_empty(), what + ": exhibition down")
 	_ok(m._racers.is_empty() and m._cordon.is_empty() and _hud.dots == 0 and not _hud.hush, what + ": racers, cordon, dots, hush gone")
 	_ok(m.call_in >= Meet.NEXT_CALL.x - 1.0 and m.call_in <= Meet.NEXT_CALL.y, what + ": the next call drawn (%.0f s)" % m.call_in)
 
@@ -1266,17 +1275,32 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(_hud.lines - drawn0 >= 3 and _hud.lines - drawn0 <= 5, "the stages run on the quarter-second step (%d status lines in a second)" % (_hud.lines - drawn0))
 	_ok(not _director.may_start(_other) and not _other.free_now.call(), "under way: the director refuses another activity")
 
-	# 4. Stopping in the gap, the talk, the raid.
+	# 4. The conversation starts while driving in and the stop cues the warning.
+	var greeting: String = Meet.DialogueTable.words("night_meet", Meet.MEET_LINES[0][1])[0]
+	var approach1 := m._run_t
+	_park_at(gap + Vector3(70.0, 0.0, 0.0))
+	_car.vel = Vector3(-10.0, 0.0, 0.0)
+	_frames(0.4)
+	_ok(not _said(greeting), "meet 1 is quiet beyond the approach radius")
+	for i in 300:
+		_car.global_position += _car.vel * DT
+		_frames(DT)
+	_ok(_in(Meet.Stage.TO_MEET) and _said(greeting), "meet 1 greeting plays on the drive within 60 m")
+	for line: Array in Meet.MEET_LINES:
+		_ok(_said(Meet.DialogueTable.words("night_meet", line[1])[0]), "meet 1 approach line: " + String(line[1]))
+	var meet1_arrival := m._run_t
 	_park_at(gap)
 	_frames(0.6)
 	_ok(_in(Meet.Stage.TO_MEET) and _hud.progress > 0.2 and _hud.progress < 1.0 and _hud.distance == "0 m", "standing in the gap fills the status line's bar (%.2f)" % _hud.progress)
 	_ok(_until(_in.bind(Meet.Stage.MEET), 3.0), "stopped in the gap: the club is at the meet")
 	_ok(not m.has_target() and not m._beacon.visible and _hud.status == "", "at the meet: no target, no status line")
-	_ok(_until(_in.bind(Meet.Stage.RAID), 20.0), "the club talks, then the sirens")
-	var talked := true
-	for l: Array in Meet.MEET_LINES:
-		talked = talked and _said(String(l[1]))
-	_ok(talked, "the club said all of MEET_LINES")
+	var cleared0: int = _bubbles.cleared
+	_ok(_until(func() -> bool: return m._tell_t >= 0.0, 3.0) and m._run_t - meet1_arrival <= 3.0,
+			"meet 1 warning begins within 3 s of reaching the gap")
+	var warning1 := m._run_t
+	_ok(_bubbles.cleared == cleared0 + 1, "PT-64: the warning clears the meet bubbles")
+	_ok(_until(_in.bind(Meet.Stage.RAID), 3.0), "the warning leads into raid 1")
+	var raid1 := m._run_t
 	_ok(_hud.banners.has("NALOT!") and _police.raids.size() == 1 and int(_police.raids[0][1]) == Meet.RAID_CARS and int(_police.raids[0][2]) == Meet.RAID_LEVEL, "the banner NALOT!, police.raid once with RAID_CARS at RAID_LEVEL")
 	_ok(_police.cordon.size() == Meet.CORDON and m._cordon.size() == Meet.CORDON, "CORDON patrol cars asked for")
 	_ok(m._crowd_run > 0.0 and not m._drifting and not m._tandem and not _glided(), "the crowd runs, the drift stops, every racer starts to glide")
@@ -1295,12 +1319,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(_hud.toasts.size() == toasts0 + 1 and _hud.ambient.size() == amb0 and String(_hud.toasts[-1]).contains("60"), "PT-64: +60 CZYSTO! is a normal-priority toast")
 	m.pot = pot_save
 	m.pot_parts.pop_back()
-	var cleared0: int = _bubbles.cleared
-	m._tell()
-	m._tell_t = -1.0
-	_ok(_bubbles.cleared == cleared0 + 1, "PT-64: the siren tell clears the bubbles (Lena's subtitle)")
 	_ok(m._punctual >= Meet.POT_PUNCTUAL, "NA CZAS allows at least POT_PUNCTUAL s, more for a long way (%.0f s, PT-59)" % m._punctual)
-	_ok(Meet.is_clean(gap + Vector3(Meet.CLEAN_M + 1.0, 0.0, 0.0), gap) and not Meet.is_clean(gap + Vector3(5.0, 0.0, 0.0), gap), "CZYSTO is CLEAN_M m from the gap")
 	m.pot = 100
 	_wallet.cautions_today += 1
 	m._mandat_poll()
@@ -1312,13 +1331,13 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	# Critique 3.3: CHASER_AT s after NALOT! two of the four become chasers, the other two stay boxed.
 	_ok(_police.chasers.is_empty(), "no cordon car chases before CHASER_AT")
 	_police.chase = true
-	m._stage_t = Meet.CHASER_AT - 0.01
-	_frames(0.3)
+	_ok(_until(func() -> bool: return m._chasers_sent, Meet.CHASER_AT), "the cordon sends chasers during the raid")
 	_ok(_police.chasers.size() == Meet.CHASERS and m._cordon.size() == Meet.CORDON - Meet.CHASERS and _in(Meet.Stage.RAID), "CHASERS cordon cars join the chase, the rest stay")
 	_police.chase = false
 
 	# 5. The pin, the race.
 	_ok(_until(_in.bind(Meet.Stage.RACE), 10.0), "PIN_AFTER s after the sirens the race begins")
+	var race_start := m._run_t
 	_ok(m.race_most_usec > 0, "the race timing peak includes work during the raid")
 	_ok(_hud.notes.size() == 1 and _hud.notes[0].begins_with("COTAM · WNRC"), "the COTAM note")
 	var goal: Vector3 = m.meets[1]["finish"]["at"]
@@ -1369,11 +1388,22 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	m._step_t = 0.0
 	var peak_before_finish := m.race_most_usec
 	_frames(DT)
+	var race_finish := m._run_t
 	var stadium_gap: Vector3 = m.meets[1]["gap"]
 	_ok(_in(Meet.Stage.TO_MEET) and m.target_position() == stadium_gap, "S3-37: the first grounded finish frame settles and targets the plaza gap")
 	_ok(m.race_most_usec >= peak_before_finish, "the race timing peak persists through the finish")
 	_frames(Meet.HOLD + 0.5)
 	_ok(_in(Meet.Stage.TO_MEET), "NM01: waiting at the finish keeps the approach to meet 2 open")
+	var second_greeting: String = Meet.DialogueTable.words("night_meet", Meet.MEET2_LINES[0][1])[0]
+	_ok(_said(second_greeting), "meet 2's first line starts just past the race finish")
+	_car.vel = (stadium_gap - goal) / 8.0
+	for i in 450:
+		_car.global_position += _car.vel * DT
+		_frames(DT)
+	for line: Array in Meet.MEET2_LINES:
+		_ok(_said(Meet.DialogueTable.words("night_meet", line[1])[0]), "meet 2 approach line: " + String(line[1]))
+	_ok(_in(Meet.Stage.TO_MEET), "the club talks on the drive before the plaza stop")
+	var meet2_arrival := m._run_t
 	_park_at(stadium_gap)
 	_ok(_until(_in.bind(Meet.Stage.MEET2), 3.0), "NM01: stopping in the plaza ring starts meet 2")
 	_crowd_dice(dice)
@@ -1393,11 +1423,11 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(m._race == null and lamps_left == 0, "the race is over: its session and every racer's lights gone")
 
 	# 6. Meet 2, the second raid, the pin to the drag.
-	_ok(_until(_in.bind(Meet.Stage.RAID2), 20.0), "meet 2 talks, then the sirens")
-	var talked2 := true
-	for l: Array in Meet.MEET2_LINES:
-		talked2 = talked2 and _said(String(l[1]))
-	_ok(talked2, "the club said all of MEET2_LINES")
+	_ok(_until(func() -> bool: return m._tell_t >= 0.0, 3.0) and m._run_t - meet2_arrival <= 3.0,
+			"meet 2 warning begins within 3 s of reaching the gap")
+	var warning2 := m._run_t
+	_ok(_until(_in.bind(Meet.Stage.RAID2), 3.0), "the warning leads into raid 2")
+	var raid2 := m._run_t
 	# Critique 3.4: raid 2 is a searchlight, no second cordon and no police until it finds you.
 	_ok(_hud.banners.count("NALOT!") == 2 and _police.raids.size() == 1 and _police.cordon.size() == Meet.CORDON and m._search_t >= 0.0 and m._pool.visible, "the second raid: a searchlight, no cordon, no police yet")
 	_ok(m.search_pos(0.0) == m._exit_a and m.search_pos(Meet.SEARCH_LIT) == m._exit_a and m.search_pos(Meet.SEARCH_T) == m._exit_b \
@@ -1406,13 +1436,15 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(_in(Meet.Stage.RAID2), "the second raid counts its own PIN_AFTER s (not on from the race's)")
 	_traffic.releases.clear()
 	_ok(_until(_in.bind(Meet.Stage.TO_DRAG), 12.0), "the pin to the drag")
+	var strip_pin := m._run_t
 	_check_releases("raid 2 pin")
 	_ok(_traffic.releases.size() == Meet.RING_CARS, "NM08: the visible pool cars merge at the raid 2 pin")
 	var pot_lit: int = m.pot
 	_ok(_until(func() -> bool: return m.search_found, Meet.SEARCH_T + 2.0) and _police.raids.size() == 2 and not m._pool.visible and m.pot < pot_lit, "still in the square when the light has looked everywhere: found, the police come, the pot halves")
-	var watch: Vector3 = m.strip["watch"]
+	var line_at := m.strip_at(0.0)
 	_ok(_hud.notes.size() == 2 and m._gate.visible and m._gate.mesh != null and not m._scene.visible and m._racers.is_empty() and _hud.dots == 0, "the note, the gate, the scene and the racers gone")
-	_ok(m.has_target() and m.target_position() == watch and m._beacon.global_position.is_equal_approx(watch) and is_equal_approx(float(m._beacon.get("_ring_radius")), Meet.MEET_R), "the target is the start, ring MEET_R")
+	_ok(m.has_target() and m.target_position() == line_at and m._beacon.global_position.is_equal_approx(line_at)
+			and is_equal_approx(float(m._beacon.get("_ring_radius")), Meet.LINE_R * 0.6), "the pin targets the staging marker")
 	_traffic.seen = false
 	_frames(0.6)
 	_ok(m._cordon.is_empty() and not m._flash.visible, "the cordon leaves once out of sight")
@@ -1422,15 +1454,14 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	# F 2026-12-03: START DRAG and ⬆ BIEG are for the pad and the keys only (on touch the line and the
 	# rev counter do it); this run is a pad player's, the touch one is below.
 	_hud.pad_mode = true
-	_park_at(watch)
-	_ok(_until(_in.bind(Meet.Stage.WATCH), 3.0), "stopped at the start: the exhibition pairs launch")
-	_ok(m._shows.size() == 2 and _said(String(Meet.DRAG_LINES["watch"][1])), "two pairs, Darek's line")
-	_ok(not m.has_target() and not m._beacon.visible and _hud.pill == "", "while they run: no target, no pill")
-	_ok(_until(func() -> bool: return m._shows.is_empty(), 60.0), "the pairs run their quarter mile and go")
-	_ok(m.has_target(), "the arrow to the line the moment they are gone")
-	_frames(0.6)
-	_ok(_hud.pill == "drag" and _hud.pill_word == "START DRAG" and m._beacon.visible and is_equal_approx(float(m._beacon.get("_ring_radius")), Meet.LINE_R * 0.6) \
-			and m.target_position().is_equal_approx(m.strip_at(0.0)) and _hud.status == "Stań na linii pod bramą", "then the START DRAG pill and the ring on the line")
+	var strip_arrival := m._run_t
+	_park_at(m.strip_at(-30.0))
+	_car.vel = Vector3(0.0, 0.0, -8.0)
+	_ok(_until(func() -> bool: return _hud.pill == "drag", 0.3), "START DRAG is ready on the moving approach")
+	var staging_ready := m._run_t
+	_ok(not m._show_profile.is_empty() and _said(String(Meet.DRAG_LINES["watch"][1])), "the optional exhibition starts on approach")
+	_ok(_hud.pill_word == "START DRAG" and m._beacon.visible and m.target_position().is_equal_approx(line_at),
+			"the staging marker and START DRAG stay active during the exhibition")
 
 	# 7. On the line (the pill's button), the launch, the shifts.
 	var placed0 := _placed
@@ -1439,6 +1470,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	dice.state = m._rng.state
 	_hud.context_pressed.emit("drag")
 	_ok(m.stage == Meet.Stage.LINE and _hud.pill == "" and not m.has_target() and _placed == placed0 + 1, "START DRAG: on the line, the car put there once")
+	_ok(m._show_profile.is_empty() and _visible_show_cars().is_empty(), "staging stops and hides the exhibition before placing the player")
 	dice.randf_range(0.0, Meet.TREE_JITTER)
 	_ok(m._rng.state == dice.state, "the dice: the tree draws its jitter once")
 	_ok(m._tree.visible and m._tacho.visible and m._tacho.staging and m._gate.visible, "the tree and the tacho are up")
@@ -1447,10 +1479,12 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(_hud.hush and _bubbles.cleared >= 1 and _bubbles.quiet_all and _police.gentle, "the quiet screen on, the bubbles cleared, the police gentle")
 	_ok(_police.drag_active, "S3-33: staging tells police that the drag owns the controls")
 	_ok(not on_strip.active and off_strip.active, "the traffic on the strip is cleared, the rest stays")
+	var staged := m._run_t
 	# Coast, then gas for the last 0.52 s: the revs land in the launch zone at green.
 	_driven(2.88, 0.0)
 	_ok(_car.vel == Vector3.ZERO and m.stage == Meet.Stage.LINE, "on the line the car stays (no false start by gas)")
 	_ok(_drive_until(func() -> bool: return m.stage == Meet.Stage.DRAG, 3.0, 1.0), "green after TREE_PRE + 3 * TREE_STEP")
+	var green := m._run_t
 	_ok(m._tree.green and not m._tacho.staging and m._boost_t > 0.0 and Meet.launch_grade(m._revs) == "perfect", "the revs in the launch zone (%.2f): a perfect launch, a burst" % m._revs)
 	# PT-63: a car that turns onto the strip 12 m ahead mid-run is gone within a frame, not at the next tick.
 	var late_car := _traffic.spawn(m.strip_at(m._player_s + 12.0))
@@ -1476,6 +1510,11 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	var writes := _wallet.write_count()
 	var file_writes := _wallet.file_writes
 	_ok(_drive_until(_in.bind(Meet.Stage.RESULT), 30.0, 1.0), "across 402 m")
+	print("check_street_meet beat seconds: approach 1 %.2f, gap 1 to warning %.2f, warning 1 %.2f, raid 1 %.2f, race %.2f" % [
+		meet1_arrival - approach1, warning1 - meet1_arrival, raid1 - warning1, race_start - raid1, race_finish - race_start])
+	print("check_street_meet beat seconds: finish to gap 2 %.2f, gap 2 to warning %.2f, warning 2 %.2f, raid 2 %.2f, pin to strip %.2f, staging ready %.2f, tree %.2f, drag %.2f" % [
+		meet2_arrival - race_finish, warning2 - meet2_arrival, raid2 - warning2, strip_pin - raid2,
+		strip_arrival - strip_pin, staging_ready - strip_arrival, green - staged, m._run_t - green])
 	_ok(m.drag_won and _hud.card == "RESPEKT!" and _hud.buttons == 1 and m.drag_time > 0.0, "before Tadek: RESPEKT!, one button (%.2f s)" % m.drag_time)
 	_ok(_wallet.zl == money + pot_win * 2 and _wallet.respect == respect + int(Meet.DRAG_PAY[1]) and "meet_drag" in _wallet.kinds and m.pot == 0, "a win pays the pot doubled (%d × 2 zł)" % pot_win)
 	_ok(bool(_wallet.keep.get("wnrc_member", false)) and int(_wallet.keep.get("wnrc_wins", 0)) == 1 and is_equal_approx(float(_wallet.best.get("drag_402", -1.0)), snappedf(m.drag_time, 0.1)), "the club card kept, the record (snapped to 0.1 s, as wallet.gd keeps it)")
@@ -1521,7 +1560,6 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(_hud.toasts_en.back() == approach, "the normal approach gives directions to Plac Defilad")
 	m.jump("drag")
 	_ok(_hud.dismissed_toasts.has(approach), "PT-73: jumping to the drag retires the skipped approach's toast")
-	_ok(_until(func() -> bool: return m._shows.is_empty(), 60.0), "(the jump to the drag) the pairs run and go")
 	_park_at(m.strip_at(0.0))
 	_ok(_until(_in.bind(Meet.Stage.LINE), 3.0) and _hud.pill == "", "stopping on the line stages the run")
 	var tadek_wins := int(_wallet.keep.get("wnrc_wins", 0))
@@ -1648,8 +1686,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_quit("DRAG, the shift button up")
 	_hud.pad_mode = false
 	_jump("drag")
-	_ok(_until(func() -> bool: return m._shows.is_empty() and m.has_target(), 60.0) and _hud.pill == "",
-			"(touch, the jump to the drag) the pairs go, the arrow to the line, no START DRAG: %s" % _hud.pill)
+	_ok(m.has_target() and _hud.pill == "", "(touch, the jump to the drag) the arrow to the line, no START DRAG")
 	_hud.pad_mode = true
 	_ok(_until(func() -> bool: return _hud.pill == "drag", 2.0), "(the pad) START DRAG comes up: %s, stage %d" % [_hud.pill, m.stage])
 	_hud.pad_mode = false
@@ -1732,6 +1769,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_check_lost_replay(false, 100, "loss")
 	_check_first_false_rematch()
 	await _check_a1()
+	await _check_a3()
 	_other.free()
 	digest.append("the play: %d nights, %d checks" % [_nights, _plays])
 
@@ -1850,17 +1888,18 @@ func _check_airborne() -> void:
 	_airborne = true
 	_park_at(m.target_position() + Vector3.UP * 40.0)
 	_frames(3.0)
-	_ok(_in(Meet.Stage.TO_DRAG), "S2-5: a helicopter above the drag does not reach the watch spot")
+	_ok(_in(Meet.Stage.TO_DRAG), "S2-5: a helicopter above the drag does not start the strip approach")
 	_hud.abort_pressed.emit()
 	for manual: bool in [false, true]:
 		_airborne = false
 		_jump("drag")
-		_ok(_until(func() -> bool: return m._shows.is_empty(), 60.0), "S2-5 setup: the exhibition is over")
 		_airborne = true
 		_park_at(m.strip_at(0.0) + Vector3.UP * 40.0)
 		var placed_before := _placed
 		if manual:
+			_hud.pad_mode = true
 			_hud.context_pressed.emit("drag")
+			_hud.pad_mode = false
 		else:
 			_frames(3.0)
 		_ok(_in(Meet.Stage.WATCH) and _placed == placed_before,
@@ -2000,6 +2039,86 @@ func _check_a1() -> void:
 	await _real(0.4)
 	_ok(_hud.banner.is_empty(), "NM14: the latest grade still expires")
 	_hud.abort_pressed.emit()
+
+
+## Escape credit and optional exhibition on the live beat transitions.
+func _check_a3() -> void:
+	var m := _m
+	for beat: String in ["meet", "meet2"]:
+		var raid := Meet.Stage.RAID if beat == "meet" else Meet.Stage.RAID2
+		for early: bool in [true, false]:
+			_jump(beat)
+			var gap: Vector3 = m.meets[m.meet_i]["gap"]
+			var outside := gap + Vector3(Meet.CLEAN_M + 1.0, 0.0, 0.0)
+			var stake := m.pot
+			if early:
+				_ok(m._tell_t < 0.0, "NM03: the warning has not started on arrival")
+				_park_at(outside)
+				_frames(DT)
+				_ok(m._tell_t >= 0.0, "NM03: leaving before the cue starts the warning immediately")
+			else:
+				_ok(_until(func() -> bool: return m._tell_t >= 0.0, 2.0), "NM03: wait in the gap for the cue")
+				_park_at(outside)
+			_ok(_until(_in.bind(raid), 3.0), "NM03: the warning runs into " + beat + "'s raid")
+			_ok(m.raid_clean == (not early) and m.pot == stake + (0 if early else Meet.POT_CLEAN),
+					"NM03: an outward crossing pays only after the cue at " + beat)
+			_quit(beat + " crossing")
+
+	_wallet.keep.erase("wnrc_member")
+	_wallet.keep["wnrc_wins"] = 0
+	_jump("drag")
+	var separated := true
+	_hud.pad_mode = true
+	_ok(_until(func() -> bool: return _hud.pill == "drag", 0.3), "the pad can stage during the countdown")
+	_hud.pad_mode = false
+	for i in 180:
+		var cars := _visible_show_cars()
+		separated = separated and cars.size() == 2 and cars[0].position.distance_to(cars[1].position) >= float(m.strip["lane_gap"]) - 0.01
+		_frames(DT)
+	_ok(separated, "NM10: one pair in separate lanes throughout the countdown and launch")
+	_ok(_hud.pill == "" and m.has_target(), "NM09: the touch staging marker is active with an empty top row")
+	_park_at(m.strip_at(-7.0))
+	var dir: Vector2 = m.strip["dir"]
+	_car.vel = Vector3(dir.x, 0.0, dir.y) * 4.0
+	for i in 45:
+		if _in(Meet.Stage.LINE):
+			break
+		_car.global_position += _car.vel * DT
+		_frames(DT)
+	_ok(_in(Meet.Stage.LINE) and _visible_show_cars().is_empty(),
+			"NM09: crossing the marker slowly on touch stages during the exhibition")
+	_quit("touch staging")
+
+	_jump("drag")
+	_bubbles.forgotten.clear()
+	_quit("first-night exhibition")
+	var lines_after_quit := _bubbles.said.size()
+	await _real(5.2)
+	_ok(_bubbles.said.size() == lines_after_quit and "Start" in _bubbles.forgotten and Meet.BOSS in _bubbles.forgotten,
+			"NM09: quitting clears the exhibition's bubbles and prevents delayed lines")
+
+	_accept()
+	_park_at((m.meets[0]["gap"] as Vector3) + Vector3(50.0, 0.0, 0.0))
+	_frames(0.3)
+	_bubbles.forgotten.clear()
+	_quit("rolling welcome")
+	lines_after_quit = _bubbles.said.size()
+	_frames(Meet.MEET_LINE_S + Meet.TICK * 2.0)
+	_ok(_bubbles.said.size() == lines_after_quit and Meet.FRIEND in _bubbles.forgotten and Meet.DRIFTER in _bubbles.forgotten,
+			"quitting on the drive clears the welcome and prevents the second line")
+
+	for wins in range(1, 4):
+		_wallet.keep["wnrc_wins"] = wins
+		_jump("meet2")
+		_ok(_until(_in.bind(Meet.Stage.TO_DRAG), 10.0), "night %d reaches the strip approach" % (wins + 1))
+		_park_at(m.strip_at(-30.0))
+		var lines_before := _bubbles.said.size()
+		_ok(_until(_in.bind(Meet.Stage.WATCH), 0.3) and m._night == wins + 1,
+				"night %d can stage as soon as it approaches" % (wins + 1))
+		_frames(5.2)
+		_ok(m._show_profile.is_empty() and _visible_show_cars().is_empty() and _bubbles.said.size() == lines_before,
+				"night %d has no exhibition or exhibition lines" % (wins + 1))
+		_quit("later-night strip approach")
 
 
 ## The locked race row's explanation follows the story order in both locales.
