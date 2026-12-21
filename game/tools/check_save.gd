@@ -40,6 +40,7 @@ extends SceneTree
 ## Never touches the real user://save.cfg or settings.cfg; deletes its scratch files.
 ##   godot --headless --path game --script res://tools/check_save.gd
 
+const Floor := preload("res://scripts/chair3d/floor.gd")
 const ChairRace := preload("res://scripts/chair_race.gd")
 const ErrorTrap := preload("res://scripts/error_trap.gd")
 const Ghost := preload("res://scripts/chair_ghost.gd")
@@ -82,6 +83,7 @@ func _initialize() -> void:
 	_round_trip()
 	_seen_after_downgrade()
 	_chairs()
+	_cup_saves()
 	_old_story()
 	_old_story_handoff()
 	_story_sms_migration()
@@ -613,6 +615,96 @@ func _chairs() -> void:
 	o.free()
 	_drop(_scratch)
 	_chairs_3b()
+
+
+## Both builds share the same wallet version. Opening the new UI leaves the archived data untouched.
+func _cup_saves() -> void:
+	_drop(_scratch)
+	var archive := [{"name": "Colleague", "lap": 19123, "chair": 2}]
+	var legacy_keys := Floor.cup_record_keys("previous")
+	var cfg := ConfigFile.new()
+	cfg.set_value("save", "version", Wallet.VERSION)
+	cfg.set_value("wallet", "zl", 0)
+	cfg.set_value("wallet", "respect", 0)
+	cfg.set_value("keep", "chair3d_laps", archive)
+	cfg.set_value("keep", "chair3d_duel", true)
+	cfg.set_value("best", legacy_keys[0], 19.12)
+	cfg.set_value("best", legacy_keys[1], 60.05)
+	cfg.set_value("best", "chair_ah_lap_floor38_r2", 56.123)
+	cfg.set_value("keep", "chair_ghost_floor38_r2", "fixture")
+	cfg.set_value("keep", "chair3d_appeal", {"ms": 21001})
+	cfg.set_value("keep", "chair_medal_floor38", 2)
+	_expect(cfg.save(_scratch) == OK, "write the pre-picker Floor 38 save")
+	var w := Wallet.new()
+	w.path = _scratch
+	w.load_save()
+	var prefs := Floor.clean_prefs(w.keep)
+	_expect(prefs.chair3d_level == "specialist" and prefs.chair3d_duel and prefs.chair3d_laps == archive
+		and prefs.chair3d_wins_v2 == {"intern": 0, "specialist": 0, "director": 0},
+		"old Floor 38 save defaults to Specialist and keeps its modifier and archive")
+	var boards: Dictionary = prefs.chair3d_laps_v2
+	_expect(boards.size() == 6 and boards.values().all(func(rows: Array) -> bool: return rows.is_empty()),
+		"old Cup rows stay in Previous Cups")
+	for i in boards.size():
+		var id: String = boards.keys()[i]
+		var row := {"name": "Colleague", "lap": 18001 + i, "chair": 2, "driver": i, "kit": 1}
+		boards[id].append(row)
+		for key: String in Floor.cup_record_keys(id):
+			var t := float(row.lap) / 1000.0
+			_expect(w.record(key, t, 0.001) and not w.record(key, t, 0.001)
+				and w.record(key, t - 0.001, 0.001), "equal time and 1 ms improvement for " + key)
+	w.keep_set("chair3d_laps_v2", boards)
+	w.keep_set("chair3d_wins_v2", {"intern": 1, "specialist": 2, "director": 3})
+	w.keep_set("chair3d_level", "director")
+	var downgraded := Wallet.new()
+	downgraded.path = _scratch
+	downgraded.load_save()
+	_expect(downgraded.loaded_version == Wallet.VERSION and downgraded.keep.chair3d_laps == archive
+		and downgraded.best_time(legacy_keys[0]) == 19.12 and downgraded.best_time(legacy_keys[1]) == 60.05
+		and downgraded.best_time(ChairRace.ah_key("floor38")) == 56.123
+		and downgraded.keep[ChairRace.ghost_key("floor38")] == "fixture"
+		and downgraded.keep.chair3d_appeal == {"ms": 21001} and downgraded.keep.chair_medal_floor38 == 2,
+		"the prior build's record and solo keys still load from the new save")
+	downgraded.keep_set("chair3d_duel", false)  # The prior build knows this key and round-trips the rest.
+	w.free()
+	w = Wallet.new()
+	w.path = _scratch
+	w.load_save()
+	var reopened := Floor.clean_prefs(w.keep)
+	_expect(reopened.chair3d_level == "director" and not reopened.chair3d_duel
+		and reopened.chair3d_wins_v2 == {"intern": 1, "specialist": 2, "director": 3}
+		and reopened.chair3d_laps_v2 == boards, "a save through the prior build preserves all six Cup boards")
+	for id: String in boards:
+		for key: String in Floor.cup_record_keys(id):
+			var t := (int(boards[id][0].lap) - 1) / 1000.0
+			_expect(roundi(w.best_time(key) * 1000.0) == roundi(t * 1000.0)
+				and not w.record(key, t, 0.001), "milliseconds round-trip for " + key)
+	var zoe := {"name": "Zoe", "lap": 20000.0, "chair": 2, "driver": 0, "kit": 1}
+	var ada := {"name": "Ada", "lap": 20000, "chair": 0, "driver": 1, "kit": 2}
+	w.keep_set("chair3d_laps_v2", {"specialist_0": [zoe, ada, zoe.merged({"chair": 5}, true),
+		zoe.merged({"lap": INF}, true), zoe.merged({"driver": 10}, true),
+		ada.merged({"lap": 1000.5}, true), ada.merged({"kit": -1}, true), "row", {}],
+		"director_0": false, "other_1": [ada]})
+	w.keep_set("chair3d_wins_v2", {"specialist": -1, "director": INF, "intern": 1.5, "other": 7})
+	w.keep_set("chair3d_level", ["director"])
+	var bad_key: String = Floor.cup_record_keys("director_1")[0]
+	w.best[bad_key] = false
+	w.save()
+	downgraded.free()
+	downgraded = Wallet.new()
+	downgraded.path = _scratch
+	downgraded.load_save()
+	prefs = Floor.clean_prefs(downgraded.keep)
+	_expect(prefs.chair3d_level == "specialist" and prefs.chair3d_wins_v2 == {"intern": 0, "specialist": 0, "director": 0}
+		and prefs.chair3d_laps_v2.size() == 6 and prefs.chair3d_laps_v2.director_0.is_empty()
+		and prefs.chair3d_laps_v2.specialist_0 == [ada, zoe.merged({"lap": 20000}, true)]
+		and downgraded.best_time(bad_key) < 0.0 and downgraded.record(bad_key, 19.001, 0.001),
+		"damaged boards and bests are repaired on read, keeping equal first achievements in name order")
+	_expect(Floor.clean_prefs({"chair3d_laps_v2": [ada]}).chair3d_laps_v2.specialist_0.is_empty(),
+		"a non-dictionary board index falls back to empty boards")
+	w.free()
+	downgraded.free()
+	_drop(_scratch)
 
 
 ## PR 3b (chair-race.md 13.12): the invite, the after-hours ghost (base64 text in [keep] under the rev) and

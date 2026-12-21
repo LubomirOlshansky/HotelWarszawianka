@@ -62,7 +62,7 @@ static func keys() -> Array:
 			"pickup_title", "pickup_now", "pickup_metres", "pickup_drive", "pickup_stop", "pickup_air", "pickup_cancel", "pickup_expire",
 			"chapter_blocked",
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
-			"next_garage", "next_garage_sub", "missed", "missed_sub", "missed_expired",
+			"next_garage_sub", "missed", "missed_sub", "missed_expired",
 			"k_pin", "k_garage", "k_trip", "b_guide", "b_callback", "story_label", "story_complete", "story_land", "story_missed",
 			"story_call", "story_callback", "story_route", "story_underway", "story_resume", "story_retry", "story_look", "story_show", "story_ignore",
 			"story_chapters", "story_current", "story_prerequisite", "story_skipped", "story_skipped_replay", "story_medal_replay",
@@ -138,19 +138,19 @@ static func next_of(facts: Dictionary) -> Dictionary:
 	if not pin.is_empty():
 		var far: Array = pin.get("far", words("b_route"))
 		if pin.get("order", false):
-			return {"kind": "pickup", "id": pin.id, "colour": pin.colour, "title": words("pickup_title"), "verb": "b_view_pickup",
-					"sub": [pin.pl + " · " + far[0], pin.en + " · " + far[1]]}
+			return {"kind": "pickup", "id": pin.id, "colour": pin.colour, "title": [pin.pl, pin.en],
+					"verb": "b_view_pickup", "sub": far}
 		var w := words("next_pin")
+		# The ticket's kicker already identifies the pin. Pause uses the full context.
 		return {"kind": "pin", "id": pin["id"], "colour": pin["colour"], "title": [pin["pl"], pin["en"]], "verb": "b_guide",
-				"sub": [w[0] % far[0], w[1] % far[1]]}
+				"distance": far, "sub": [w[0] % far[0], w[1] % far[1]]}
 	var g: Array = facts.get("garage_buy", [])
 	if not g.is_empty():
-		var w := words("next_garage")
 		return {"kind": "garage", "id": "garage", "colour": GARAGE_COLOUR, "face": "mirek", "verb": "b_guide",
-				"title": [str(w[0]) % g[0], str(w[1]) % g[1]], "sub": words("next_garage_sub")}
+				"title": g, "sub": words("next_garage_sub")}
 	var trip: Dictionary = facts.get("trip", {})
 	if not trip.is_empty() and is_finite(trip.get("road", INF)):
-		# Keep metres on the second line when the handset shortens a long street name.
+		# Keep the distance separate from the destination name.
 		var w := words("next_route")
 		return {"kind": "trip", "id": trip["id"], "colour": trip["colour"], "title": [trip.pl, trip.en], "verb": "b_guide",
 				"sub": [w[0] % roundi(trip.road), w[1] % roundi(trip.road)]}
@@ -221,8 +221,10 @@ static func missed_of(facts: Dictionary) -> Array:
 		var pl := parts[0]
 		var en := parts[1] if parts.size() > 1 else parts[0]
 		var w := words("missed")
-		var more := " (+%d)" % (box.size() - 1) if box.size() > 1 else ""
-		out.append({"tag": str(box[i].get("tag", "")), "story": str(box[i].get("story", "")), "who": who, "title": [str(w[0]) % pl + more, str(w[1]) % en + more],
+		var more := "(+%d)" % (box.size() - 1) if box.size() > 1 else ""
+		var suffix := " " + more if more != "" else ""
+		out.append({"tag": str(box[i].get("tag", "")), "story": str(box[i].get("story", "")), "who": who,
+				"caller": [pl, en], "more": more, "title": [str(w[0]) % pl + suffix, str(w[1]) % en + suffix],
 				"sub": words("missed_sub")})
 	return out
 
