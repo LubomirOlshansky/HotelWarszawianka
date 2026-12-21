@@ -22,6 +22,8 @@ extends SceneTree
 ## pipeline-clearing call when a level is applied again or its filter is the engine's, and one on a
 ## real change; it is the only caller of those engine setters, and main.gd applies it before the
 ## build's warm-up draws.
+## Launch time (2026-12-21): the warm-up starts in the launch's own light, and the loading bar's
+## frames leave the build most of the time (load_yield.gd gap_after).
 ## Prints `check_tiers: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_tiers.gd
 
@@ -511,6 +513,16 @@ func _check_render_extras() -> void:
 	var warm := build.find("_warm_under_title(")
 	if scripts.size() < 10 or at < 0 or warm < 0 or at > warm:
 		problems.append("render extras: main.gd _build_world does not apply the level's extras before the warm-up (%d scripts read)" % scripts.size())
+	# The warm-up starts in the light the city will have (ADR-0028, 2026-12-21): the level and the hour are
+	# on, and the camera placed, before the view is handed over; and its frames take a bounded share.
+	var light := build.find("tod.warm(quality, flags)")
+	var hand := build.find("LoadYield.warm_view = sv")
+	if light < 0 or hand < light or hand > build.find("_load_mark(0.26)"):
+		problems.append("render extras: main.gd _build_world does not set the launch's light before it hands the view to the warm-up")
+	for ms: int in [0, 5, 17, 40, 200, 5000]:
+		var gap := LoadYield.gap_after(ms)
+		if gap < LoadYield.GAP_MS or gap > LoadYield.GAP_MAX_MS or (ms * LoadYield.WORK_SHARE < LoadYield.GAP_MAX_MS and gap < ms * LoadYield.WORK_SHARE):
+			problems.append("loading bar: %d ms of work after a frame of %d ms" % [gap, ms])
 	print("render extras: no pipeline-clearing call on a level applied twice (%d levels x 4 override sets, phone and Mac), %d genuine filter changes, one owner in %d scripts, applied before the warm-up" % [
 			Tiers.QUALITY.size(), applied, scripts.size()])
 

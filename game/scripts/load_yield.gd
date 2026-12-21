@@ -77,12 +77,13 @@ static func _frame(tree: SceneTree, what: String, draw_city: bool) -> void:
 	if draw_city and warm_view != null:
 		_warm_at_ms = t0
 		warm_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var pipes := pipeline_counts()
 	await tree.process_frame
 	_last_ms = Time.get_ticks_msec()
 	frames += 1
 	waited_ms += _last_ms - t0
 	if _last_ms - t0 >= SLOW_FRAME_MS:
-		print("loading bar: a frame of %d ms after %s" % [_last_ms - t0, what])
+		print("loading bar: a frame of %d ms after %s · %s" % [_last_ms - t0, what, pipelines_line("in it", pipes)])
 
 
 ## The work before the next frame, after a frame that took `frame_ms`.

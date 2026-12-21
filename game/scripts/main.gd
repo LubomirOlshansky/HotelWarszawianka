@@ -999,7 +999,7 @@ const WARM_SCALE := 0.25
 func _warm_under_title(on: bool) -> void:
 	if not on and LoadYield.warm_view == null:
 		return  # a test run: the view's defaults stay
-	LoadYield.warm_view = sv if on else null  # it asks for each draw (load_yield.gd `warm`)
+	LoadYield.warm_view = null  # _build_world hands it over once the camera and the light are right
 	sv.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_WHEN_VISIBLE
 	sv.scaling_3d_scale = WARM_SCALE if on else 1.0
 
@@ -1637,6 +1637,10 @@ func _build_world() -> void:
 		tod.clock_start = TimeOfDay.warsaw_to_utc(flags.live_clock, flags.live_date)
 	tod.grade = flags.grade if flags.grade != "" else Grades.SETTING[settings.grade]
 	tod.setup(env, sun, post_mat, flags.sun_pitch)
+	if title != null:  # the warm-up may start: the camera, the level's light and the launch's hour are right (ADR-0028)
+		tod.warm(quality, flags)
+		_update_camera(1.0)
+		LoadYield.warm_view = sv
 	await LoadYield.tick("time of day")
 	tod.lights_switched.connect(_show_night_nodes)
 	weather = Weather.new()
@@ -1946,16 +1950,10 @@ func _build_world() -> void:
 	get_tree().root.size_changed.connect(_apply_style)
 	_apply_style()
 	_show_night_nodes(false)
-	tod.set_mode(flags.start_time, true)
+	tod.start(flags)
 	if flags.solo_site != "" and flags.solo_look != "lit":
 		tod.plain_background = Color("#f0f0f0") if flags.solo_look == "sil" else Color("#8a8f96")
 		tod.refresh()
-	# Loop MW-3: --clock=HH:MM with a fixed look (--time=night --clock=01:00) starts its clock there.
-	if flags.live_clock != "" and flags.start_time != TimeOfDay.LIVE:
-		var hm := flags.live_clock.split(":")
-		tod.fixed_start = clampf(float(hm[0]) + (float(hm[1]) / 60.0 if hm.size() > 1 else 0.0), 0.0, 23.99)
-	if flags.game_clock:  # F 2026-11-19: one game clock at 30x, the sun by the date (time_of_day.gd)
-		tod.start_clock(flags.live_date, flags.start_time, tod.fixed_start)
 	# Loop MW-5: PÓŁNOC FM reads the game clock; the radio follows it until the player picks.
 	radio.clock = func() -> Array:
 		var c := tod.local_clock()
@@ -2208,8 +2206,7 @@ func _set_quality(choice: int, save_now := true) -> void:
 	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
 	Tiers.level = quality  # the drift stadium reads its tiers on each run (tiers.gd DRIFT)
 	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
-	tod.shadows_allowed = bool(Tiers.value(quality, "shadows"))
-	tod.glow_allowed = bool(Tiers.value(quality, "glow"))
+	tod.apply_level(quality)
 	if map != null:
 		map.set_tree_detail(bool(Tiers.value(quality, "fine_trees", false)), bool(Tiers.value(quality, "tree_limbs", true)))
 		governor.props_present = map.has_street_props
@@ -2232,8 +2229,6 @@ func _set_quality(choice: int, save_now := true) -> void:
 		life.amount = float(flags.life_flag) * (0.5 if quality == Tiers.LOW else 1.0)
 	if tapczan != null and tapczan.tipsy != null:
 		tapczan.tipsy.set_level(quality)  # the tipsy drive's screen pass is off at Low (tiers.gd screen_fx)
-	tod.shadow_map_size = int(Tiers.value(quality, "shadow_size"))
-	RenderingServer.directional_shadow_atlas_set_size(tod.shadow_map_size, true)
 	_apply_experimental()
 	_keep.applied(quality)
 	tod.refresh()

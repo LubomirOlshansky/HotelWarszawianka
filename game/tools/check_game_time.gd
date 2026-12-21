@@ -237,6 +237,7 @@ func _solar_motion() -> void:
 	var fixed := sun.rotation_degrees
 	t._frame(0.5)
 	_expect(sun.rotation_degrees == fixed, "a fixed Day look moved")
+	_launch_lights(t)
 	t.start_clock(20260619, TimeOfDay.DAY, 11.0)
 	var start := sun.rotation_degrees
 	var azimuth := t.sun_azimuth
@@ -304,6 +305,25 @@ func _solar_motion() -> void:
 	_expect(absf(absf(sun.rotation_degrees.y) - 180.0) < 0.001, "yaw took the long route across north")
 	t.free()
 	sun.free()
+
+
+## A launch at night (2026-12-21): the warm-up puts the light on before the nodes that show it exist, so
+## the build's end must say it again, or the lamps, signs and beams stay off.
+func _launch_lights(t: TimeOfDay) -> void:
+	var flags := Main.DevFlags.new()
+	var said: Array[bool] = []
+	var note := func(on: bool) -> void: said.append(on)
+	flags.start_time = TimeOfDay.NIGHT
+	t.warm(Main.Tiers.LOW, flags)  # main.gd, under the title: nobody listens yet
+	t.lights_switched.connect(note)
+	t.apply_level(Main.Tiers.HIGH)
+	t.refresh()
+	said.clear()
+	t.start(flags)  # the build's end
+	_expect(said == [true], "a night launch did not switch the lights on at the build's end (%s)" % [said])
+	t.lights_switched.disconnect(note)
+	flags.start_time = TimeOfDay.DAY
+	t.start(flags)
 
 
 ## A skipped flight: the clock's look is in before the camera reaches the car (F, build 21).
