@@ -4077,6 +4077,8 @@ func _drive(d: Driver, dt: float) -> void:
 			d.back_wait = 0.0
 			d.edge_wait = -1.0
 			d.edge_failed = false
+			# Free any S5c1 claim through the usual release so no reservation goes stale.
+			_lane_moves.interrupt(self, d)
 			_release_gridlock(d)
 			d.recovery.releasing = true
 			d.recovery.failed = true

@@ -2304,6 +2304,9 @@ func _check_recovery_gridlock_release(traffic: Traffic, car: Node3D) -> void:
 		traffic._process(DT)
 		if released_at < 0.0 and d.visible and traffic.knots_broken > knots and d.squeeze > 0.0:
 			released_at = (frame + 1) * DT
+			# The release leaves no S5c1 lane claim behind (the census counts stale reservations).
+			if d.move_request >= 0 or d.move_reservation >= 0:
+				problems.append("C6b boxed racer gridlock: a lane claim survived the release")
 		if d.edge == 1:
 			break
 	var left := d.edge == 1
