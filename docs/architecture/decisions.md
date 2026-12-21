@@ -56,6 +56,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0041](decisions/0041-site-keys-never-lost.md) | A modelled site key never leaves the code unless a record says why | pipeline | 2026-12-14 | proposed (lands with #1604) |
 | [ADR-0043](decisions/0043-no-anisotropic-repeat-sampler.md) | No texture is sampled anisotropic and repeating at once (the A13's 16 samplers) | graphics | 2026-12-19 | proposed (lands with #1695) |
 | [ADR-0044](decisions/0044-heli-steers-by-heading.md) | The helicopter steers by heading | gameplay | 2026-12-20 | accepted |
+| [ADR-0045](decisions/0045-signal-heads-bind-by-geometry-last.md) | Traffic-light heads bind to their junction by geometry, in the map's last pass | pipeline | 2026-12-20 | proposed (lands with #1749) |
 | [ADR-0047](decisions/0047-town-manners-owner.md) | Town drivers' manners live in traffic_manners.gd, with a temperament per driver | city | 2026-12-20 | proposed (lands with #1744) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
