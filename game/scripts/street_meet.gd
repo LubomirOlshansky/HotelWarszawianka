@@ -54,6 +54,12 @@ extends "res://scripts/activity.gd"
 ## activity with a race in it (the place as the status line's `badge`) and with stages that are not
 ## the kit's at all.
 ##
+## **A4 (night meet B23, 2026-12-23).** The racers carry roster names by glow slot (dialogue.json
+## night_meet `rival_k`: Bąbel, Kombi, Żaba, Iskra, Kosa, Szefowa, Darek, Lena; their internal
+## `name` strings stay). The race's status hint names the nearest rival ahead and behind with the
+## metres (GapTrack, from the 0.2 s rank snapshot). The rival passed for first place answers with
+## one double horn, and the stadium crowd cheers or groans once on the way to meet 2 (sfx).
+##
 ## Nothing here per frame when idle (a TICK s look). During the quest: the meet's few draw calls
 ## (marks, smoke, glow, the crowd, three own cars and their lights, the start gate at the drag), the
 ## parked racers and the cordon are the traffic's pool cars (no new draw calls). From the first raid
@@ -80,6 +86,11 @@ const RaceSession := preload("res://scripts/race_session.gd")
 const RaceSignals := preload("res://scripts/race_signals.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const Settings := preload("res://scripts/settings.gd")
+const Sfx := preload("res://scripts/sfx.gd")  # A4: the effects' mute (Sfx.ui_effects_muted)
+const UiKit := preload("res://scripts/ui_kit.gd")
+const ScreenPoints := preload("res://scripts/screen_points.gd")
+## A4: the toast's wrap width (points) the race's hint line must fit in one line (hud.gd TOAST_W).
+const HINT_W: float = preload("res://scripts/hud.gd").TOAST_W
 
 const CLUB := "WARSAW NIGHT RACING CLUB"
 const FRIEND := "Darek „Bawarka”"
@@ -342,6 +353,14 @@ const RING_PAINTS := [Color("#ff4fd8"), Color("#3ad8ff"), Color("#7cff3a"), Colo
 const GLOWS := [Color("#ff4fd8"), Color("#38f6ff"), Color("#7cff3a"), Color("#ffb03a"), Color("#b44cff"), Color("#38f6ff"),
 		Color("#38f6ff"), Color("#ff3d6e")]
 
+## A4 (night meet B23): the gap line goes to the HUD at most this often (s, race time); a name
+## that leaves (finished, inactive) goes at once.
+const GAP_PUBLISH := 0.5
+## A4: the overtaken rival answers the player's lead with a double horn only from this near (m).
+const HORN_NEAR := 60.0
+## A4: the smallest screen the gap line must fit on in one line (else only the nearer side shows).
+const GAP_FIT_SCREEN := Vector2(640, 360)
+
 ## The run's own stages (the kit's `phase` is RUN for all of them): LINE is on the line under the
 ## tree, DRAG the quarter mile.
 enum Stage { NONE, TO_MEET, MEET, RAID, RACE, MEET2, RAID2, TO_DRAG, WATCH, LINE, DRAG, RESULT }
@@ -350,6 +369,8 @@ const STAGES := ["none", "to_meet", "meet", "raid", "race", "meet2", "raid2", "t
 var graph: LaneGraph
 var traffic: Node3D
 var police: Node
+## A4: the game's sounds (ctx.sfx; null in a check without them): the lead horn, the crowd.
+var sfx: Node = null
 ## settings.gd (its `rivals`, Ladder.level_of); null in a check: NORMAL.
 var settings: Variant = null
 var flat_mat: Material
@@ -424,6 +445,25 @@ var _race: PackRace
 var _race_t := 0.0
 var _rank_t := 0.0
 var race_most_usec := 0
+## A4: the race's nearest rival on each side and the settled place (GapTrack), from the 0.2 s
+## rank snapshot; the gap line [pl, en] as last published ([] none: the plain hint shows); the
+## race time it went out; the place of that same snapshot (0 before the first).
+var _gaps: GapTrack
+var gap_words: Array = []
+var _gap_pub_t := -INF
+var _race_place := 0
+## A4: the lead events of this night's races (one at most a race) and the crowd's answers on
+## the way to meet 2; the place the crowd answers on the second approach (0: none due).
+var lead_events := 0
+var crowd_reactions := 0
+var _crowd_due := 0
+## A4: the most one 0.2 s rank branch of `_race_frame` took (the rank, the place and the gaps), µs.
+var rank_most_usec := 0
+## A4: what the gap snapshot alone (`_gap_sample`) took: its most in one sample, its sum and
+## samples (µs; the check reports them).
+var gap_most_usec := 0
+var gap_spent_usec := 0
+var gap_samples := 0
 
 ## The scene's own nodes.
 var _scene: Node3D
@@ -540,6 +580,7 @@ func install(ctx: GameCtx) -> bool:
 	graph = ctx.graph as LaneGraph
 	traffic = ctx.traffic
 	police = ctx.police
+	sfx = ctx.sfx
 	car = ctx.car
 	settings = ctx.settings
 	flat_mat = ctx.ground_mat
@@ -876,6 +917,12 @@ class PackRace extends RaceSession:
 	func metres_left(r: RaceSession.Racer) -> float:
 		return left_at(r.d.pos)
 
+	## A4: true when `left` is `remaining_from`'s fallback for `p` (no lane within its snap: the
+	## straight line × 1.3, a finite number that is no gap). Read off the number, not a second
+	## snap (130 µs); check_street_meet's B23_neighbours holds the formula to race_session.gd's.
+	func fell_back(p: Vector3, left: float) -> bool:
+		return is_equal_approx(left, Vector2(p.x, p.z).distance_to(Vector2(goal.x, goal.z)) * 1.3)
+
 	func pace_racer(r: RaceSession.Racer, player_left: float) -> void:
 		var d = r.d
 		var catch_most := catch_of(r.stats, r.ease)
@@ -899,6 +946,188 @@ class PackRace extends RaceSession:
 		d.away_debt = lerpf(d.away_debt, minf(d.away_debt, AWAY_DEBT_LIMIT), help)
 		var dare := float(r.stats.get("dare", 1.0))
 		d.race_dare = lerpf(maxf(dare, NEAR_PASS_MARGIN), 1.0, help) if with_player else dare
+
+
+## A4 (night meet B23): the race HUD's nearest rival ahead and behind, from one rank snapshot
+## every 0.2 s (`_race_frame`). A slot is a racer's stable glow index (0..7, the roster's
+## `rival_k` names). A side is -1 ahead, +1 behind, 0 none: within TIE m it is a tie (shown on
+## neither side), and a new side needs CONFIRM samples in a row (no jitter). A slot with no rival
+## in the race this sample (missing, inactive, gliding, unstarted, finished) is dropped at once; a
+## number that jumped more than JUMP m in a sample (a snap onto another street, a hop, a finite
+## fallback of `remaining_from` where the snap failed) or is not finite is not trusted: the slot
+## keeps its last number, and after STALE such samples it is dropped. The same holds for the
+## player's own metres (then every slot waits). Pure state: check_street_meet's B23_neighbours
+## drives it alone. The HUD never settles the race (`place_of` at the finish does).
+class GapTrack extends RefCounted:
+	const SLOTS := 8
+	const TIE := 2.0
+	const CONFIRM := 2
+	const JUMP := 30.0
+	const STALE := 3
+
+	## Per slot: the side shown, the side last sampled and how many samples in a row, the
+	## metres left last sample, the last trusted gap (rival − player, m), the untrusted samples.
+	var side := PackedInt32Array()
+	var want := PackedInt32Array()
+	var seen := PackedInt32Array()
+	var left := PackedFloat32Array()
+	var delta := PackedFloat32Array()
+	var unsure := PackedInt32Array()
+	var player_left := INF
+	var player_unsure := 0
+	## The slots shown: nearest ahead and nearest behind (-1 none).
+	var ahead := -1
+	var behind := -1
+	## The player's place settled over CONFIRM samples (0 before), and the one lead event: armed
+	## once the player was settled behind someone, fired when the rival last shown ahead is settled
+	## behind while the player is settled first.
+	var place := 0
+	var lead_done := false
+	var _place_want := 0
+	var _place_seen := 0
+	var _armed := false
+	var _last_ahead := -1
+
+	func _init() -> void:
+		side.resize(SLOTS)
+		want.resize(SLOTS)
+		seen.resize(SLOTS)
+		unsure.resize(SLOTS)
+		left.resize(SLOTS)
+		delta.resize(SLOTS)
+		for k in SLOTS:
+			_reset(k)
+
+	func _reset(k: int) -> void:
+		side[k] = 0
+		want[k] = 0
+		seen[k] = 0
+		unsure[k] = 0
+		left[k] = INF
+		delta[k] = INF
+		if k == _last_ahead:
+			_last_ahead = -1
+
+	## One snapshot: the player's metres left (`sure` false when its snap failed), each slot's
+	## metres left and whether it has a rival in the race now. True when a shown name went away.
+	func sample(p_left: float, sure: bool, lefts: PackedFloat32Array, here: PackedByteArray) -> bool:
+		var was := Vector2i(ahead, behind)
+		var dropped := false
+		for k in SLOTS:
+			if k >= here.size() or here[k] == 0:
+				dropped = dropped or k == ahead or k == behind
+				_reset(k)
+		var jumped := is_finite(player_left) and is_finite(p_left) and absf(p_left - player_left) > JUMP
+		if not sure or not is_finite(p_left) or jumped:
+			if is_finite(p_left):
+				player_left = p_left
+			player_unsure += 1
+			if player_unsure >= STALE:
+				for k in SLOTS:
+					dropped = dropped or k == ahead or k == behind
+					_reset(k)
+			_pick()
+			return dropped and Vector2i(ahead, behind) != was
+		player_unsure = 0
+		player_left = p_left
+		for k in SLOTS:
+			if here[k] == 0:
+				continue
+			var l := lefts[k] if k < lefts.size() else INF
+			if not is_finite(l) or (is_finite(left[k]) and absf(l - left[k]) > JUMP):
+				if is_finite(l):
+					left[k] = l
+				unsure[k] += 1
+				if unsure[k] >= STALE:
+					dropped = dropped or k == ahead or k == behind
+					_reset(k)
+				continue
+			unsure[k] = 0
+			left[k] = l
+			var d := l - p_left
+			delta[k] = d
+			var raw := -1 if d < -TIE else (1 if d > TIE else 0)
+			if raw == want[k]:
+				seen[k] += 1
+			else:
+				want[k] = raw
+				seen[k] = 1
+			if seen[k] >= CONFIRM:
+				side[k] = raw
+		_pick()
+		return dropped and Vector2i(ahead, behind) != was
+
+	func _pick() -> void:
+		ahead = _nearest(-1, ahead)
+		behind = _nearest(1, behind)
+
+	## The nearest slot on side `s`; the one shown now stays unless another is nearer by over TIE.
+	func _nearest(s: int, now: int) -> int:
+		var best := -1
+		for k in SLOTS:
+			if side[k] == s and is_finite(delta[k]) and (best < 0 or absf(delta[k]) < absf(delta[best])):
+				best = k
+		if now >= 0 and best >= 0 and side[now] == s and is_finite(delta[now]) and absf(delta[now]) <= absf(delta[best]) + TIE:
+			return now
+		return best
+
+	## The shown slot's whole metres to the player (-1 when none).
+	func metres(k: int) -> int:
+		return roundi(absf(delta[k])) if k >= 0 and is_finite(delta[k]) else -1
+
+	## The place of the same snapshot; the slot of the rival that answers the lead, -1 none.
+	func settle_place(p: int) -> int:
+		if p == _place_want:
+			_place_seen += 1
+		else:
+			_place_want = p
+			_place_seen = 1
+		if _place_seen >= CONFIRM:
+			place = p
+		if place > 1:
+			_armed = true
+			if ahead >= 0:
+				_last_ahead = ahead
+		if lead_done or not _armed or place != 1 or _last_ahead < 0 or side[_last_ahead] != 1:
+			return -1
+		lead_done = true
+		return _last_ahead
+
+
+## A4: rival `k`'s name on the HUD [pl, en] (dialogue.json night_meet `rival_k`); the racers'
+## own `name` strings, seeds and order stay as they were.
+static func rival_name(k: int) -> Array:
+	return DialogueTable.words("night_meet", "rival_%d" % k)
+
+
+## A4: the gap line [pl, en] for the rival ahead and behind (a name [pl, en] or [] for none, the
+## whole metres): "Z PRZODU Lena 18 m · Z TYŁU Darek 9 m". When both do not fit one line of the
+## toast on a GAP_FIT_SCREEN screen in either language, only the nearer side (ahead on a tie).
+## [] when neither side has a rival.
+static func gap_line(front: Array, front_m: int, back: Array, back_m: int) -> Array:
+	var f := DialogueTable.words("night_meet", "gap_front")
+	var b := DialogueTable.words("night_meet", "gap_back")
+	var out: Array = []
+	for i in 2:
+		var parts := PackedStringArray()
+		if not front.is_empty():
+			parts.append(str(f[i]) % [front[i], front_m])
+		if not back.is_empty():
+			parts.append(str(b[i]) % [back[i], back_m])
+		out.append(" · ".join(parts))
+	if front.is_empty() and back.is_empty():
+		return []
+	if front.is_empty() or back.is_empty() or (gap_fits(out[0]) and gap_fits(out[1])):
+		return out
+	return gap_line(front, front_m, [], 0) if front_m <= back_m else gap_line([], 0, back, back_m)
+
+
+## A4: true when `text` stands in one line of the HUD's toast (hud.gd `_toast_now`: the title
+## size, TOAST_W points) on the smallest screen, GAP_FIT_SCREEN.
+static func gap_fits(text: String) -> bool:
+	var pt: float = ScreenPoints.measure(GAP_FIT_SCREEN)["pt"]
+	var size := maxi(1, roundi(UiKit.T_TITLE * pt))
+	return ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= HINT_W * pt
 
 
 ## The questline's start on this map: a kerb on START's street near its point (searched in rings,
@@ -1508,6 +1737,8 @@ func _run_tick(_dt: float) -> void:
 			var m: Dictionary = meets[meet_i]
 			if not _airborne and (meet_i == 1 or _gap_distance(_at) <= MEET_APPROACH_R):
 				_approach_talk()
+			if _crowd_due > 0 and meet_i == 1 and not _airborne and _gap_distance(_at) <= MEET_APPROACH_R:
+				_crowd_react()
 			_status("%s · SPOT" % String(m["name"][0]).to_upper(), "Stań w luce między autami", "Park in the gap between the cars",
 					_at, m["gap"], COLOUR)
 			if _arrived(_due, _at, _kmh, m["gap"], MEET_R):
@@ -1942,6 +2173,7 @@ func _approach_talk() -> void:
 
 ## Stopped in the ring: start the warning clock regardless of the conversation.
 func _start_meet(i: int) -> void:
+	_crowd_due = 0
 	hide_status()
 	clear_target()
 	stage = Stage.MEET if i == 0 else Stage.MEET2
@@ -2521,6 +2753,12 @@ func _race_prepare() -> void:
 	_race_t = 0.0
 	_rank_t = 0.0
 	race_most_usec = 0
+	rank_most_usec = 0
+	_gaps = GapTrack.new()
+	gap_words = []
+	rival_name(0)  # the roster's words read here, not on the race's first gap (a JSON read)
+	_gap_pub_t = -INF
+	_race_place = 0
 
 
 ## The race to meet 2: every racer (those still gliding join when they reach the road).
@@ -2568,8 +2806,19 @@ func _race_frame(dt: float) -> int:
 			return _race.place_of(0.0)
 		_rank_t -= dt
 		if _rank_t <= 0.0:
+			var rank_t0 := Time.get_ticks_usec()
 			_rank_t = 0.2
-			_race.rank(_player_left())
+			# A4: one snapshot: the player's metres once, the rank, the place and the gaps from it.
+			var player_left := _player_left()
+			_race.rank(player_left)
+			_race_place = _race.place_of(player_left)
+			var gap_t0 := Time.get_ticks_usec()
+			_gap_sample(player_left)
+			var gap_usec := Time.get_ticks_usec() - gap_t0
+			gap_most_usec = maxi(gap_most_usec, gap_usec)
+			gap_spent_usec += gap_usec
+			gap_samples += 1
+			rank_most_usec = maxi(rank_most_usec, Time.get_ticks_usec() - rank_t0)
 		_race.signals(dt, true)
 		for r in _racers:
 			if not r.has("lamps"):
@@ -2593,6 +2842,9 @@ func _race_end() -> void:
 		return
 	_race.end()
 	_race = null
+	_gaps = null
+	gap_words = []
+	_race_place = 0
 	if traffic.turned_back.is_connected(_on_turned_back):
 		traffic.turned_back.disconnect(_on_turned_back)
 		traffic.hop_refused.disconnect(_on_hop_refused)
@@ -2619,10 +2871,87 @@ func _on_hop_refused(d) -> void:
 
 func _race_status() -> void:
 	var goal := target_position()
-	var p := _race.place_of(_player_left()) if _race != null else 1
+	var p := 1
+	if _race != null:
+		p = _race_place if _race_place > 0 else _race.place_of(_player_left())
 	var n := _racers.size() + 1
-	_status("%s · WYŚCIG" % String(meets[1]["name"][0]).to_upper(), "Bądź pierwszy na miejscu", "Be first there",
+	var hint: Array = gap_words if gap_words.size() == 2 else ["Bądź pierwszy na miejscu", "Be first there"]
+	_status("%s · WYŚCIG" % String(meets[1]["name"][0]).to_upper(), str(hint[0]), str(hint[1]),
 			_at, goal, PIN_COLOUR, Lang.place_badge(p, n), true)
+
+
+## A4: the gaps from this rank snapshot (`_race_frame`'s 0.2 s branch): each racer by its glow
+## slot, skipped when it is not racing now; the line out at most every GAP_PUBLISH s, at once when
+## a shown name left; the lead horn when the player takes first by passing.
+func _gap_sample(player_left: float) -> void:
+	if _gaps == null:
+		return
+	var lefts := PackedFloat32Array()
+	lefts.resize(GapTrack.SLOTS)
+	lefts.fill(INF)
+	var here := PackedByteArray()
+	here.resize(GapTrack.SLOTS)
+	for r in _racers:
+		var k := int(r.get("glow", -1))
+		var rr: RaceSession.Racer = r.get("r")
+		if k < 0 or k >= GapTrack.SLOTS or rr == null or rr.d == null or not rr.d.active or not rr.started or rr.home \
+				or r.get("there", false) or not (r["glide"] as Dictionary).is_empty():
+			continue
+		lefts[k] = rr.left
+		here[k] = 1
+	var dropped := _gaps.sample(player_left, not _race.fell_back(car.global_position, player_left), lefts, here)
+	var lead := _gaps.settle_place(_race_place)
+	if lead >= 0:
+		_lead_horn(lead)
+	if dropped or _race_t - _gap_pub_t >= GAP_PUBLISH:
+		_gap_pub_t = _race_t
+		var a := _gaps.ahead
+		var b := _gaps.behind
+		gap_words = gap_line(rival_name(a) if a >= 0 else [], _gaps.metres(a), rival_name(b) if b >= 0 else [], _gaps.metres(b))
+
+
+## A4: sirens on (the raid's warning, or a chase): the horn keeps quiet under them.
+func _sirens() -> bool:
+	return _tell_t >= 0.0 or (police != null and police.has_method("chasing") and police.chasing())
+
+
+## A4: the player took first by passing rival slot `k`: that rival answers with one double horn,
+## if it is in view and near, no siren is on and the effects are not muted (the event is spent
+## either way: one a race).
+func _lead_horn(k: int) -> void:
+	lead_events += 1
+	_log("lead: passed %s" % str(rival_name(k)[1]))
+	if sfx == null or Sfx.ui_effects_muted() or _sirens():
+		return
+	for r in _racers:
+		var rr: RaceSession.Racer = r.get("r")
+		if int(r.get("glow", -1)) != k or rr == null or rr.d == null:
+			continue
+		var at: Vector3 = rr.d.pos
+		if rr.d.visible and at.distance_to(car.global_position) <= HORN_NEAR:
+			sfx.play_at("horn_double", at)
+		return
+
+
+## A4: on the way to meet 2 after a raced finish, once, near the ring: the spectators on the gap's
+## side turn to the gap and the crowd cheers a win (`crowd_cheer`) or groans at another place
+## (`crowd_eee`). No new nodes, lights or timers; the ring's middle (the tandem) is left alone.
+func _crowd_react() -> void:
+	var p := _crowd_due
+	_crowd_due = 0
+	crowd_reactions += 1
+	var gap: Vector3 = meets[1]["gap"]
+	if _crowd.visible and _crowd_run <= 0.0:
+		var g := gap - _scene.position
+		var cm := _crowd.multimesh
+		for k in mini(CROWD, _crowd_at.size()):
+			var at: Vector3 = _crowd_at[k]
+			if Vector2(at.x, at.z).distance_to(Vector2(g.x, g.z)) > Vector2(g.x, g.z).length():
+				continue
+			var dir := g - at
+			cm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.z)), at))
+	if sfx != null and not Sfx.ui_effects_muted():
+		sfx.play_at("crowd_cheer" if p == 1 else "crowd_eee", meets[1]["at"])
 
 
 ## Crossed the finish in place `p`: settle the race and guide the player to the plaza ring.
@@ -2631,6 +2960,7 @@ func _race_done(p: int) -> void:
 		return
 	place = p
 	_race_end()
+	_crowd_due = p
 	last_pay = place_pay(p)
 	var title := "PIERWSZY!" if p == 1 else "%d. MIEJSCE" % p
 	var title_en := "FIRST!" if p == 1 else "PLACE %d" % p
@@ -3495,6 +3825,7 @@ func _ended() -> void:
 		_search_end()
 	stage = Stage.NONE
 	_hold_t = 0.0
+	_crowd_due = 0
 	# The dice as they always rolled: once when the call came by the clock (`call_in` ran out),
 	# and once more after a night.
 	if call_in <= 0.0:
