@@ -447,6 +447,7 @@
 # Re-bake guard (2026-11-14): `postpasses` runs tools/check_post_passes.py (road_fixes, lane_tapers, zamek_ramps,
 # object_fixes, road_profiles, lane_links and parked_thin each leave the committed map unchanged: a pass that is not
 # idempotent drifts it on every re-run).
+# Signal bindings (SF-01): `signalbindings` runs the synthetic reconciliation fixtures.
 # Walkers on the road (Widok, 2026-11-26): `footroad` runs tools/check_foot_on_road.py (the metres of
 # footway along a kerb whose walkers reach the carriageway, off any crossing, over the whole map: at
 # most the count recorded in the script).
@@ -1656,6 +1657,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "postpasses" $secs "$(grep '^check_post_passes: ' $logs/postpasses.log | tail -1)" ;;
 				*) row FAIL "postpasses" $secs "$(grep -v '^ ' $logs/postpasses.log | tail -2 | tr '\n' ' ') ($logs/postpasses.log)" ;;
+			esac ;;
+		signalbindings)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/signal_bindings.py --selftest > $logs/signalbindings.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "signalbindings" $secs "$(tail -1 $logs/signalbindings.log)" ;;
+				*) row FAIL "signalbindings" $secs "$(tail -1 $logs/signalbindings.log) ($logs/signalbindings.log)" ;;
 			esac ;;
 		stairs)
 			t0=$EPOCHREALTIME

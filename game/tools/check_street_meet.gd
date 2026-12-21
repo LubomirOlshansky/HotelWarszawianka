@@ -213,6 +213,7 @@ class PlayTraffic extends Node3D:
 ## police.gd as the meet uses it: the raid's arguments, the cordon's cars, the stand-downs.
 class PlayPolice extends Node:
 	signal chase_ended(how: String)
+	var sfx: PlaySfx
 	var gentle := false
 	var drag_active := false
 	var flying := false
@@ -257,6 +258,17 @@ class PlayPolice extends Node:
 	func stand_down() -> void:
 		chase = false
 		stood_down += 1
+
+
+## The positional siren stays on until its owner releases it.
+class PlaySfx extends Fakes.Sfx:
+	var warning := Vector3.INF
+
+	func police_siren(at: Vector3) -> void:
+		siren = at
+
+	func meet_warning_siren(at: Vector3) -> void:
+		warning = at
 
 
 ## car.gd's part the meet reads and writes.
@@ -354,10 +366,11 @@ func _initialize() -> void:
 ## The wallet fixtures' scratch saves (pot and rematch cases) go even when a case failed half way:
 ## each case removes its own, and this sweep runs before either quit.
 func _clear_tmp() -> void:
-	for f in ["user://check_street_meet_%d.cfg", "user://check_street_meet_rematch_%d.cfg"]:
-		var path: String = ProjectSettings.globalize_path(f % OS.get_process_id())
-		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(path)
+	for f in ["check_street_meet_%d", "check_street_meet_rematch_%d"]:
+		for suffix: String in [".cfg", ".bak.cfg"]:
+			var path: String = ProjectSettings.globalize_path("user://" + f % OS.get_process_id() + suffix)
+			if FileAccess.file_exists(path):
+				DirAccess.remove_absolute(path)
 
 
 func _run() -> void:
@@ -377,6 +390,7 @@ func _run() -> void:
 	_check_map(g, map, data.get("origin", [52.234, 21.024]), digest, Vector2(float(sp.get("x", 0.0)), float(sp.get("z", 0.0))))
 	_check_clear(data, digest)
 	_check_drag_hud(digest)
+	_check_locked_chapter()
 	await _play(g, data.get("origin", [52.234, 21.024]), digest)
 	_clear_tmp()
 	if problems.is_empty():
@@ -802,6 +816,8 @@ func _make(g: LaneGraph, origin: Array) -> void:
 	_calls = Fakes.Calls.new()
 	_traffic = PlayTraffic.new()
 	_police = PlayPolice.new()
+	_police.sfx = PlaySfx.new()
+	_police.add_child(_police.sfx)
 	_police.traffic = _traffic
 	_car = PlayCar.new()
 	for node: Node in [_hud, _bubbles, talk, _wallet, _calls, _traffic, _police, _car]:
@@ -1072,7 +1088,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	for k in Meet.RING_CARS:
 		dice.randi()
 	_ok(m._rng.state == dice.state, "the dice: JADĘ! draws the crowd's places and a shape for each parked car")
-	_ok(_calls._held() and m.nights == 1, "the rescue calls held, the night counted")
+	_ok(_calls._held() and m.run_serial == 1, "the rescue calls held, the night counted")
 	_ok(_toast("Jedź na spot") and _hud.card == "", "the toast, the cards down")
 	_ok(m._scene.visible and _traffic.count("add_parked_car") == Meet.RING_CARS and m._racers.size() == Meet.RING_CARS + 2, "the scene is up with RING_CARS parked cars from the traffic, Darek and Lena")
 	_ok(m._bawarka.visible and m._porsze.visible and m._crowd.visible, "Darek's Bawarka, Lena's Porszę and the crowd are up")
@@ -1518,7 +1534,9 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_check_lost_replay(true, 100, "false")
 	_check_lost_replay(false, 0, "off")
 	_check_lost_replay(true, 100, "abort")
+	_check_lost_replay(false, 100, "loss")
 	_check_first_false_rematch()
+	await _check_a1()
 	_other.free()
 	digest.append("the play: %d nights, %d checks" % [_nights, _plays])
 
@@ -1656,6 +1674,153 @@ func _check_airborne() -> void:
 	_airborne = false
 
 
+## A resumed race receipt carries its stake and cannot issue another payment.
+func _check_race_restart() -> void:
+	var m := _m
+	var bank := _rematch_bank(false)
+	_jump("race")
+	m.pot = 80
+	var writes := bank.write_count()
+	m._race_done(2)
+	var stake := m.pot
+	var respect := bank.respect
+	var races := int(bank.jobs.get("meet_race", 0))
+	_ok(bank.write_count() == writes + 1, "NM06: the race payment and its checkpoint use one write")
+	bank.keep["wnrc_wins"] = 3
+	bank.save()
+	var reboot := _reload_rematch(bank)
+	_until(func() -> bool: return m.busy(), Activity.RESUME_SETTLE + 2.0)
+	_ok(m.meet_i == 1 and m.pot == stake
+			and reboot.respect == respect and int(reboot.jobs.get("meet_race", 0)) == races,
+			"NM06: reopening after the race restores the next meet and the paid race's stake")
+	_ok(m.target_position() == m.meets[1]["gap"] and m.drag_night() == 1,
+			"NM02/NM06: the restored route targets the second gap and keeps the accepted tier")
+	if m.meet_i == 0 and m.busy():
+		m.jump("meet2")
+	elif m.meet_i == 1:
+		_park_at(m.meets[1]["gap"])
+		_ok(_until(_in.bind(Meet.Stage.MEET2), 3.0) and m.pot == stake,
+				"NM06: reaching the resumed meet keeps the saved stake")
+	_ok(reboot.respect == respect and int(reboot.jobs.get("meet_race", 0)) == races,
+			"NM06: reopening and continuing cannot collect a second race payment")
+	_hud.abort_pressed.emit()
+	var fresh := _reload_rematch(bank)
+	_jump("race")
+	m._race_done(2)
+	_ok(fresh.respect == respect + int(Meet.place_pay(2)[1]),
+			"NM06: after an explicit quit, a new night can pay its race")
+	_hud.abort_pressed.emit()
+	_director.wallet = _wallet
+	m.wallet = _wallet
+	fresh.free()
+	reboot.free()
+	bank.free()
+
+
+## The live night guards cover acceptance, fines, and presentation crossing beat boundaries.
+func _check_a1() -> void:
+	var m := _m
+	_wallet.keep.erase("wnrc_member")
+	_wallet.keep["wnrc_wins"] = 0
+	for i in 4:
+		_accept()
+		_hud.abort_pressed.emit()
+	_accept()
+	var rookie_top := Meet.Ladder.class_top(Meet.Ladder.club_class(1), 0)
+	_ok(is_equal_approx(m._pack_top(), rookie_top), "NM02: accepting and quitting cannot promote the pack")
+	_wallet.keep["wnrc_wins"] = 3
+	m.jump("stage")
+	_ok(m._night == 1, "NM02: Tadek uses the tier frozen when the night was accepted")
+	_hud.abort_pressed.emit()
+	_accept()
+	var veteran_top := Meet.Ladder.class_top(Meet.Ladder.club_class(4), 0)
+	_ok(is_equal_approx(m._pack_top(), veteran_top), "NM02: saved wins promote the pack on the next acceptance")
+	_hud.abort_pressed.emit()
+	_check_race_restart()
+
+	_wallet.add_caution(20261219)
+	_accept()
+	m.pot = 160
+	_wallet.add_caution(20261220)
+	m._mandat_poll()
+	_ok(m.pot == 80, "NM11: the first caution on a new date halves the pot")
+	m._mandat_poll()
+	_ok(m.pot == 80, "NM11: reading that caution again leaves the pot alone")
+	_hud.abort_pressed.emit()
+
+	_jump("meet2")
+	_park_at(m.meets[1]["gap"])
+	_until(_in.bind(Meet.Stage.RAID2), 20.0)
+	m.pot = 160
+	_police.chase = true
+	m._search_found()
+	_wallet.add_caution(20261220)
+	_police.chase = false
+	_police.chase_ended.emit("pullover")
+	m._mandat_poll()
+	_ok(m.pot == 80, "NM12: raid detection and its pursuit caution share one fine")
+	_wallet.add_caution(20261220)
+	m._mandat_poll()
+	_ok(m.pot == 40, "NM12: a later unrelated caution still fines the pot")
+	_hud.abort_pressed.emit()
+
+	_jump("meet")
+	var chase_siren := Vector3(30.0, 0.0, 30.0)
+	_police.sfx.police_siren(chase_siren)
+	m._tell()
+	_ok(_police.sfx.warning != Vector3.INF, "NM13: the warning starts a siren")
+	_hud.abort_pressed.emit()
+	_ok(_police.sfx.warning == Vector3.INF and _police.sfx.siren == chase_siren,
+			"NM13: quitting during the warning stops its siren and preserves chase audio")
+	_police.sfx.police_siren(Vector3.INF)
+
+	_bubbles.said.clear()
+	_jump("raid")
+	_hud.abort_pressed.emit()
+	_accept()
+	_hud.show_banner("new banner", Color.WHITE)
+	await _real(1.7)
+	_ok(not _said(Meet.RAID_LINES[1][1]), "NM14: an ended raid cannot speak in a newer run")
+	_ok(_hud.banner == "new banner", "NM14: an ended raid cannot hide a newer banner")
+	_hud.hide_banner()
+	_hud.abort_pressed.emit()
+
+	_jump("raid")
+	await _real(0.9)
+	_hud.show_banner("new banner in the same run", Color.WHITE)
+	await _real(0.8)
+	_ok(_hud.banner == "new banner in the same run",
+			"NM14: a raid timer leaves a replacement HUD banner up within the same run")
+	_hud.abort_pressed.emit()
+	_hud.hide_banner()
+
+	_jump("stage")
+	_drive_until(_in.bind(Meet.Stage.DRAG), 5.0, 0.0)
+	m._shift("early")
+	await _real(0.4)
+	m._shift("good")
+	var grade := _hud.banner
+	await _real(0.4)
+	_ok(not grade.is_empty() and _hud.banner == grade, "NM14: an earlier shift cannot hide a newer grade")
+	await _real(0.4)
+	_ok(_hud.banner.is_empty(), "NM14: the latest grade still expires")
+	_hud.abort_pressed.emit()
+
+
+## The locked race row's explanation follows the story order in both locales.
+func _check_locked_chapter() -> void:
+	var tabs := QuestBook.tabs({"stories": [{"id": "bokiem", "pl": "Bokiem", "en": "Sideways", "locked": true}]})
+	var chapter := str(QuestBook.StoryArc.number("meet"))
+	var about: Array = []
+	for tab: Dictionary in tabs:
+		for item: Dictionary in tab["items"]:
+			if item["id"] == "race_bokiem":
+				about = item["about"]
+	_ok(about.size() == 2 and str(about[0]).contains("rozdział " + chapter)
+			and str(about[1]).contains("chapter " + chapter),
+			"NM20: Bokiem's locked row names the meet's chapter in both languages")
+
+
 ## Back the rematch fixture with a real save and the story director's normal run marks.
 func _rematch_bank(already_done: bool) -> RealWallet:
 	var bank := RealWallet.new()
@@ -1751,6 +1916,10 @@ func _check_lost_replay(already_done: bool, pot_before: int, rematch_end: String
 			_ok(m.stage == Meet.Stage.RESULT and _hud.card == "FALSTART", "false-start result is up before closing")
 		"off":
 			m._drag_end(false, "off")
+		"loss":
+			m._drag_end(false, "line")
+			_ok(reboot.respect == resumed_respect, "NM07: a valid loss after reloading REMATCH pays no extra respect")
+			_hud.press(1)
 		"abort":
 			m._fine_pot()
 			saved.clear()
@@ -1761,6 +1930,8 @@ func _check_lost_replay(already_done: bool, pot_before: int, rematch_end: String
 	var payout := 0
 	if rematch_end == "win":
 		payout = stake * 2
+	elif rematch_end == "loss":
+		payout = stake / 2
 	elif rematch_end in ["false", "off"]:
 		payout = stake
 		_ok(reboot.write_count() == resumed_writes + 1 and reboot.zl == resumed_balance

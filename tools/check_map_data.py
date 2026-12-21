@@ -44,6 +44,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 MAP = os.path.join(ROOT, "game", "map")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from bake_sectors import apply_lot_edits
+import signal_bindings
 
 # The counts after the last full bake (loop 1, 2026-10-28): trees3d holds 6 values per
 # tree (12,554 trees), pois are hospitals, beaches, parks, kebab stands, addresses, etc.
@@ -262,6 +263,12 @@ def main() -> int:
                                                       len(graph.get("ctrl", [])), len(graph.get("portals", []))))
     else:
         report("FAIL", "graph", "missing or empty (the lane graph: traffic, races and jobs need it)")
+
+    binding_problems = signal_bindings.validate(data)
+    if binding_problems:
+        report("FAIL", "signal bindings", f"{len(binding_problems)} violations. " + ". ".join(binding_problems[:5]))
+    else:
+        report("OK", "signal bindings", f"{len(data.get('signals', [])) // 3} heads with local pairs or documented unbound reasons")
 
     palm = data.get("palm")
     if palm:

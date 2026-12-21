@@ -1101,6 +1101,10 @@ func skip_current(id: String, attempt: int, surface := "phone") -> bool:
 		"padel":
 			var padel: GDScript = load("res://scripts/trend_job.gd")
 			retire = func(intro: Dictionary, keep: Dictionary) -> void: padel.retire_padel_checkpoint(intro, keep)
+		"meet":
+			retire = func(_intro: Dictionary, _keep: Dictionary) -> void:
+				wallet.clear_meet_night()
+				wallet.clear_meet_rematch()
 	if not wallet.commit_chapter_skip(id, retire):
 		skip_decision(id, "blocked", surface)
 		if hud != null:  # A held save refuses the write: say so, the player can tap again.

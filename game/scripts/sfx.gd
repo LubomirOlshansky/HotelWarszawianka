@@ -669,15 +669,7 @@ func setup(data: Dictionary) -> void:
 		_voice2.append("")
 		_started2.append(0.0)
 	for k in VOICES_3D:
-		var p := AudioStreamPlayer3D.new()
-		p.bus = &"SFX"
-		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
-		p.unit_size = UNIT
-		p.max_distance = REACH
-		p.panning_strength = 0.7
-		p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
-		add_child(p)
-		_pool3.append(p)
+		_pool3.append(_positional_voice())
 	_listener = AudioListener3D.new()
 	add_child(_listener)
 	_listener.make_current()
@@ -690,6 +682,19 @@ func setup(data: Dictionary) -> void:
 	QuietQuit.install(get_tree())
 
 
+## Shared listener and attenuation setup for positional effects.
+func _positional_voice() -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.bus = &"SFX"
+	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	p.unit_size = UNIT
+	p.max_distance = REACH
+	p.panning_strength = 0.7
+	p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
+	add_child(p)
+	return p
+
+
 func _exit_tree() -> void:
 	for p in _loops.values():
 		p.stop()
@@ -697,6 +702,8 @@ func _exit_tree() -> void:
 		p.stop()
 	for p in _pool3:
 		p.stop()
+	if _meet_warning_voice != null:
+		_meet_warning_voice.stop()
 
 
 func _process(dt: float) -> void:
@@ -1196,6 +1203,24 @@ func _meter(label: String, seconds: float) -> void:
 
 var _siren_voice: AudioStreamPlayer3D
 var _scene_voice: AudioStreamPlayer3D
+var _meet_warning_voice: AudioStreamPlayer3D
+
+
+## The meet's warning owns a short-lived loop beside the chase mix. Vector3.INF stops it.
+func meet_warning_siren(at: Vector3) -> void:
+	if at == Vector3.INF:
+		if _meet_warning_voice != null:
+			_meet_warning_voice.stop()
+		return
+	if _silent or not _streams.has(SIREN):
+		return
+	if _meet_warning_voice == null:
+		_meet_warning_voice = _positional_voice()
+		_meet_warning_voice.stream = _streams[SIREN]
+		_meet_warning_voice.volume_db = SIREN_DB
+	_meet_warning_voice.global_position = at
+	if not _meet_warning_voice.playing:
+		_meet_warning_voice.play()
 
 
 ## The siren on the nearest chaser: one positional voice of the six (taken like a one-shot's,
