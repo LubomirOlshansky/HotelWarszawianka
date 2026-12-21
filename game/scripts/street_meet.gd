@@ -101,8 +101,11 @@ const MOTTO := ["Ćwiartka nie kłamie.", "The quarter mile doesn't lie."]
 ## The Palace's west forecourt was tried first: the club's pack then leaves by Emilii Plater and
 ## jams four wide at its first left turn (race bench Pack order); from here it leaves by
 ## Marszałkowska as before.
+## Meet 1 moved again 49 m north-east (F 2026-12-21, "the Nocny spot stands right inside the Christmas
+## tree"): the crystal tree at the Plac Centralny entrance (2026-12-14) stood 7 m from the middle;
+## check_street_meet.gd now keeps the ring clear of it and of the market's lit trees and arches.
 const MEETS := [
-	{"id": "defilad", "name": ["Plac Defilad", "Plac Defilad"], "ll": [52.232447, 21.009215]},
+	{"id": "defilad", "name": ["Plac Defilad", "Plac Defilad"], "ll": [52.232628, 21.009875]},
 	{"id": "narodowy", "name": ["Parking pod Narodowym", "The car park by the National Stadium"], "ll": [52.241117, 21.043449]},
 ]
 ## Where Darek waits in person (the questline's start pin, story_quests.gd): the kerb of Parkingowa
