@@ -106,7 +106,7 @@ func _build_course(id: String) -> Dictionary:
 			s = minf(s, spot)
 		if graph.e_lanes[e] == 1:
 			s = maxf(s - StreetMeet.GRID, graph.e_s0[e])
-		return {"legs": PackedInt32Array([pack["gate"], pack["node"]] if pack.has("gate") else [pack["node"]]), "goal": pack["goal"], "finish": "Wybrzeże Szczecińskie",
+		return {"legs": PackedInt32Array([pack["gate"], pack["node"]]), "goal": pack["goal"], "finish": StreetMeet.FINISH["name"][0],
 				"car": [e, 0, s], "pack": pack, "class": Ladder.club_class(1)}
 	var guided := id == "guided"
 	var rung := 0 if guided else SCENARIOS.find(id)
