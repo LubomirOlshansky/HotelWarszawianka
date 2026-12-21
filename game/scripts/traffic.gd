@@ -427,6 +427,8 @@ const SIDE_SLOPE := 0.4
 ## A racer slower than this (m/s) turns its nose no further from its road than SIDE_SLOPE allows
 ## while it edges aside (`_place`).
 const CRAWL_TURN_V := 3.0
+## The most a crawling racer's nose turns from its road (rad): the angle of SIDE_SLOPE.
+const CRAWL_TURN_MOST := atan(SIDE_SLOPE)
 const SIDE_CLEAR := 0.45
 const BESIDE_GAP := 0.2
 ## (A car alongside whose side is within SIDE_RUB m of its own is beside it, not in front: it
@@ -5655,8 +5657,7 @@ func _place(d: Driver) -> void:
 			# on: following its sideways step alone it stood across the lane beside it.)
 			var way := graph.direction(e, minf(d.s, graph.e_len[e]))
 			var road := atan2(-way.x, -way.y)
-			var most := atan(SIDE_SLOPE)
-			heading = road + clampf(angle_difference(road, heading), -most, most)
+			heading = road + clampf(angle_difference(road, heading), -CRAWL_TURN_MOST, CRAWL_TURN_MOST)
 		d.yaw = lerp_angle(d.yaw, heading, 0.35)
 	d.pos = Vector3(p.x, y, p.y)
 	if not d.ghost:
