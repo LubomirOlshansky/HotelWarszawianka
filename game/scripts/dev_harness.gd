@@ -159,6 +159,7 @@ var m: Main:
 ## The result is out (on iOS the app doesn't stop at once after quit()).
 var _bench_done := false
 var _spot_i := 0
+var _furniture_halo_material: ShaderMaterial
 ## --push-parked: the shot's push was made (once); --smash-fence: the smashes made so far.
 var _push_parked_done := false
 ## --pin: the target was put (once).
@@ -1030,6 +1031,33 @@ func _contact_street(x: float, z: float) -> Array:
 	return [_contact_names[e] if e < _contact_names.size() else m.graph.e_name[e], m.graph.e_speed[e]]
 
 
+## --furniture: a single fixture in the solo capture world.
+func _build_furniture_specimen(world: Node3D) -> void:
+	if not m.flags.solo_site.begins_with("furniture:"):
+		return
+	# The specimen camera keeps the pitch each turntable camera asks for (main._update_free_camera).
+	m.specimen_pitch = m.flags.has_furniture_pitch()
+	var adapter := load("res://tools/furniture_specimen.gd") as GDScript
+	var kind: String = m.flags.solo_site.trim_prefix("furniture:")
+	var specimen: MultiMeshInstance3D = adapter.build(kind, m.flags.solo_look)
+	if specimen == null:
+		push_error("furniture_specimen: unknown kind '%s'" % kind)
+		m.get_tree().quit(1)
+		return
+	specimen.position.y = m.map.ground_height(0.0, 0.0)
+	world.add_child(specimen)
+	var halos := specimen.get_node_or_null("LampHalos") as MultiMeshInstance3D
+	if halos != null:
+		_furniture_halo_material = halos.material_override as ShaderMaterial
+		_set_furniture_halo()
+
+
+## An upward specimen shot shows the emissive lens with the billboard disabled.
+func _set_furniture_halo() -> void:
+	if _furniture_halo_material != null:
+		_furniture_halo_material.set_shader_parameter("strength", 0.0 if m.camera_pitch > 0.0 else 1.0)
+
+
 ## Loop 2c, --lineup: every vehicle model standing round the car, all facing its way: beside it
 ## the taxi, Łuber, the police car, the guards' car and the two vans; a row ahead the cars'
 ## four shapes; a row behind the six rivals; further back the articulated and the solo bus (and the
@@ -1597,6 +1625,7 @@ func _next_spot() -> void:
 	var sp: Array = m.flags.shot_spots[_spot_i]
 	if not m.flags._cams.is_empty():
 		m._apply_cam(_spot_i)
+		_set_furniture_halo()
 	var p: Vector2 = sp[1]
 	var at := Vector3(p.x, m.map.ground_height(p.x, p.y), p.y)
 	var basis := m.car.global_basis if sp[2] == INF else Basis(Vector3.UP, -deg_to_rad(sp[2]))
