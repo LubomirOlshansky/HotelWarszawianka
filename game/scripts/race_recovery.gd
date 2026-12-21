@@ -101,9 +101,14 @@ static func crawl_to_finish(traffic: Traffic, d: Traffic.Driver) -> bool:
 ## Use the driver's path, including its current offset, to close up to a queue
 ## or get past a conservative crossing look. Keep room for each body's next
 ## step and stop before the first obstructed part of the sweep.
+## Reused by `crawl_room` every frame a car crawls, so the sweep allocates nothing.
+static var _crawl_near: Array[Traffic.Driver] = []
+
+
 static func crawl_room(traffic: Traffic, d: Traffic.Driver, dt: float, yield_box := false) -> float:
 	var here := Vector2(d.pos.x, d.pos.z)
-	var nearby: Array[Traffic.Driver] = []
+	var nearby := _crawl_near
+	nearby.clear()
 	var look_time := maxf(dt, CRAWL_TRAFFIC_STEP)
 	for q in traffic.drivers():
 		if q == d or q.ghost or absf(d.pos.y - q.pos.y) > Traffic.BODY_LEVEL_GAP:

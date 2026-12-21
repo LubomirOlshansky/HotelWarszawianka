@@ -2215,6 +2215,26 @@ func _check_recovery_stalled_turn_back(traffic: Traffic, car: Node3D) -> void:
 		problems.append("C6b stalled turn-back: overlap %s, exit edge %d, back %d, wait %.2f" % [overlap, d.edge, d.back, d.edge_wait])
 	traffic.remove(rear)
 	traffic.remove(d)
+	_check_recovery_turn_back_no_way(traffic, car)
+
+
+## With no way to the finish from where it stands, a stalled turn-back stays a turn-back:
+## resume_turn_back must leave `back` and the boundary wait as they were.
+func _check_recovery_turn_back_no_way(traffic: Traffic, car: Node3D) -> void:
+	var g := traffic.graph
+	var plan := RacePlanner.new(g).plan(2, {}, 15.0)
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), 0, 0, 28.0)
+	traffic.race_to(d, 2, g.distances_to(2), plan)
+	(load("res://scripts/race_recovery.gd") as GDScript).call("entered_race", d, true)
+	plan.block(PackedInt32Array([0]))
+	d.back = Traffic.BACK_OUT
+	d.back_v = 0.0
+	var wait := Traffic.EDGE_TURN_WAIT + 4.0
+	d.edge_wait = wait
+	d.recovery.resume_turn_back(traffic, d)
+	if d.back != Traffic.BACK_OUT or d.edge_wait != wait:
+		problems.append("C6b turn-back with no way: back %d (want %d), wait %.2f (want %.2f)" % [d.back, Traffic.BACK_OUT, d.edge_wait, wait])
+	traffic.remove(d)
 
 
 func _recovery_boxes_overlap(d: Traffic.Driver, q: Traffic.Driver) -> bool:
