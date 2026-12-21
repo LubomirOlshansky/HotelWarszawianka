@@ -35,7 +35,8 @@ EVIDENCE_KEYS = ("areas", "buildings", "decks", "fills", "guards", "islands", "p
 def fingerprint(d, terrain, overrides, hard_lines):
     lines = [{k: v for k, v in line.items() if k not in ("fv2", "g", "ge")} for line in d["lines"]]
     evidence = {k: d.get(k) for k in EVIDENCE_KEYS}
-    inputs = (lines, evidence, terrain, overrides, hard_lines, gates.VERSION, gates.lines_in(d))
+    placed = objects.SITE_WALLS, objects.LOW_WALLS, objects.GARDEN_RINGS
+    inputs = (lines, evidence, terrain, overrides, hard_lines, placed, gates.VERSION, gates.lines_in(d))
     return hashlib.sha256(json.dumps(inputs, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
