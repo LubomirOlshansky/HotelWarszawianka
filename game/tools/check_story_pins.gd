@@ -214,7 +214,6 @@ func _story_pins(graph: LaneGraph, map: Node3D, origin: Array, places: Dictionar
 			_pin(label + " ring gap", _xz(meet.get("gap", Vector3.INF)))
 	var strip := StreetMeet.find_strip(graph, map, origin)
 	var strip_ok := bool(strip.get("ok", false))
-	_pin("Zieleniecka drag watch", _xz(strip.get("watch", Vector3.INF)) if strip_ok else Vector2.INF)
 	_pin("Zieleniecka drag line", strip.get("start", Vector2.INF) if strip_ok else Vector2.INF)
 	_pin("Kuba / Deska gate", TrendJob.DESKI_GATE)
 	_pin("Zuzia / coffee dock", CoffeeRun.DOCK)
