@@ -37,6 +37,8 @@ extends Node
 
 ## Night meets (street_meet.gd): a chase or a pull-over ended, and how (`_end`'s words).
 signal chase_ended(how: String)
+## A chase has begun (main.gd clears the offer slot: activities.gd `chase_started`).
+signal chase_started
 
 ## Time spent in this script's per-frame work since the bench last read it (µs).
 var spent_usec := 0
@@ -977,6 +979,7 @@ func _start_chase(lvl: int, u: Unit, why: String) -> void:
 				func() -> Vector3: return d.pos if d.active and u.driver == d and u.role() == "chaser" else Vector3.INF,
 				why not in ["raid", "test"], "chase_start")
 	_say(u, "police_chase", "start", true)
+	chase_started.emit()
 	_chase_line = randf_range(CHASE_LINES.x, CHASE_LINES.y)
 	sfx_cue("whoop")
 	if lvl >= 3:
