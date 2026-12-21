@@ -1,0 +1,229 @@
+extends Node3D
+## The night-drive reel's takes (F 2026-12-18, "Warsaw, 2 a.m."), --reel=night,FILE,TAKE[,quit]:
+## the player's car (its detailed body when the quality is High or up, models.gd RICH_BODIES)
+## posed on one keyed line through the night rain, and one camera, both locked to the reel clock
+## so a take renders the same every time. FILE is a JSON list of takes; TAKE names one of them:
+##   {"name", "line": [[x, z], ...], "speed": m/s, "start": m along the line at t 0, "len": s,
+##    "cam": {"mode": "follow"|"chase"|"fixed", "yaw", "pitch", "size", "lead": m, "at": [x, z]}}
+## follow: the focus rides with the car, the view's yaw fixed in the world (a side or front
+## three-quarter travelling with it); chase: the yaw turns with the car (yaw 0 = right behind,
+## 180 = in front); fixed: the camera stands at `at` and the car drives through. Videos only.
+
+const Models := preload("res://scripts/models.gd")
+
+const LEAD_IN := 2.0
+const FOLLOW := 0.6
+
+var t := 0.0
+var _quit := false
+var _take: Dictionary = {}
+var _main: Node = null
+var _map: Node = null
+var _curve := Curve2D.new()
+var _car: Node3D
+var _lamp_mats: Array[StandardMaterial3D] = []
+var _beams: MeshInstance3D
+var _spot: SpotLight3D
+
+
+static func make(v: PackedStringArray, map: Node, world: Node3D, m: Node) -> Node3D:
+	var r: Node3D = (load("res://scripts/promo_reel_night.gd") as GDScript).new()
+	r.name = "PromoReelNight"
+	r._map = map
+	r._main = m
+	r._quit = v.has("quit")
+	if v.size() >= 3:
+		var f := FileAccess.open(v[1], FileAccess.READ)
+		if f != null:
+			for k: Dictionary in JSON.parse_string(f.get_as_text()):
+				if str(k.get("name", "")) == v[2]:
+					r._take = k
+	if r._take.is_empty():
+		push_error("--reel=night: take '%s' not found in %s" % [v[2] if v.size() >= 3 else "", v[1] if v.size() >= 2 else ""])
+	r.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	world.add_child(r)
+	r._build()
+	return r
+
+
+func _ground(p: Vector2) -> float:
+	return float(_map.call("ground_height", p.x, p.y)) if _map != null else 0.0
+
+
+func _build() -> void:
+	for k: Array in _take.get("line", [[0.0, 0.0], [10.0, 0.0]]):
+		_curve.add_point(Vector2(float(k[0]), float(k[1])))
+	for i in _curve.point_count:
+		var a := _curve.get_point_position(maxi(i - 1, 0))
+		var b := _curve.get_point_position(mini(i + 1, _curve.point_count - 1))
+		var h := (b - a) / 6.0
+		_curve.set_point_in(i, -h)
+		_curve.set_point_out(i, h)
+	_curve.bake_interval = 0.5
+	var meshes: Array[ArrayMesh] = Models.player_meshes(Models.fin(Color("#b0201c"), Models.HERO, 1.0),
+			Models.fin(Color("#f2efe6"), Models.HERO, 0.3), "player_bolonez", false, Models.rich_road)
+	_car = Node3D.new()
+	_car.name = "ReelCar"
+	var body := MeshInstance3D.new()
+	body.mesh = meshes[0]
+	body.material_override = Models.material()
+	_car.add_child(body)
+	for i in [1, 2]:
+		var lamp := MeshInstance3D.new()
+		lamp.mesh = meshes[i]
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color("#fff3c4") if i == 1 else Color("#b3241f")
+		mat.roughness = 0.8
+		mat.emission_enabled = true
+		mat.emission = Color("#fff8dc") if i == 1 else Color("#ff2a1c")
+		mat.emission_energy_multiplier = 4.0 if i == 1 else 3.0
+		_lamp_mats.append(mat)
+		lamp.material_override = mat
+		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_car.add_child(lamp)
+	# The night fan ahead and the twin tail streaks, as the game's car draws them (car.gd).
+	_beams = MeshInstance3D.new()
+	_beams.mesh = Models.headlight_pools(2.05, 0.58, 17.0, true, 0.52, meshes[2])
+	_beams.material_override = Models.glow_material()
+	_beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_beams.set_instance_shader_parameter(&"player_beams", true)
+	_car.add_child(_beams)
+	_spot = SpotLight3D.new()
+	_spot.light_color = Color("#ffe6b8")
+	_spot.spot_range = 34.0
+	_spot.spot_angle = 34.0
+	_spot.spot_attenuation = 0.8
+	_spot.light_energy = 3.0
+	_spot.shadow_enabled = false
+	_spot.position = Vector3(0, 1.0, -2.2)
+	_spot.rotation.x = deg_to_rad(-14.0)
+	_car.add_child(_spot)
+	add_child(_car)
+	_place(0.0)
+
+
+func _process(dt: float) -> void:
+	var player: Node3D = _main.get("car") if _main != null else null
+	if player != null and player.visible:
+		player.visible = false
+	if _main != null and not bool(_main.get("_started")):
+		_place(0.0)
+		_camera(0.0)
+		return
+	t += dt
+	_hide_beacons()
+	var tl := t - LEAD_IN
+	if _quit and tl >= float(_take.get("len", 4.0)) + 0.2:
+		get_tree().quit()
+	_clear_lane(tl)
+	_send_ambulance(tl)
+	_place(tl)
+	_camera(tl)
+
+
+func _dist(tl: float) -> float:
+	var d := float(_take.get("start", 0.0)) + float(_take.get("speed", 12.0)) * tl
+	return clampf(d, 0.0, _curve.get_baked_length())
+
+
+func _dir_at(d: float) -> Vector2:
+	var a := _curve.sample_baked(maxf(d - 2.0, 0.0))
+	var b := _curve.sample_baked(minf(d + 2.0, _curve.get_baked_length()))
+	return (b - a).normalized() if b.distance_to(a) > 0.01 else Vector2(0, -1)
+
+
+func _place(tl: float) -> void:
+	var d := _dist(tl)
+	var p := _curve.sample_baked(d)
+	var dir := _dir_at(d)
+	_car.position = Vector3(p.x, _ground(p), p.y)
+	_car.rotation = Vector3(0.0, atan2(-dir.x, -dir.y), 0.0)
+
+
+func _camera(tl: float) -> void:
+	if _main == null:
+		return
+	var c: Dictionary = _take.get("cam", {})
+	var mode := str(c.get("mode", "follow"))
+	var yaw := float(c.get("yaw", 0.0))
+	var f := Vector2.ZERO
+	var dir := Vector2.ZERO
+	for i in 7:
+		var d := _dist(tl + FOLLOW * (float(i) / 3.0 - 1.0))
+		f += _curve.sample_baked(d)
+		dir += _dir_at(d)
+	f /= 7.0
+	dir = dir.normalized()
+	if mode == "fixed":
+		var at: Array = c.get("at", [f.x, f.y])
+		f = Vector2(float(at[0]), float(at[1]))
+	else:
+		f += dir * float(c.get("lead", 6.0))
+		if mode == "chase":
+			yaw += rad_to_deg(atan2(-dir.x, -dir.y))
+	_main.set("_free_cam_at", Vector3(f.x, _ground(f), f.y))
+	_main.set("cam_yaw", yaw)
+	_main.set("cam_yaw_target", yaw)
+	_main.set("camera_pitch", float(c.get("pitch", -38.0)))
+	_main.set("base_size", float(c.get("size", 60.0)))
+
+
+## Road traffic on the reel car's own lane ahead of it is taken off the road (no car driving
+## through the posed one).
+func _clear_lane(tl: float) -> void:
+	var tr = _main.get("traffic") if _main != null else null
+	if tr == null:
+		return
+	var d0 := _dist(tl)
+	for d in (tr.get("_active") as Array).duplicate():
+		var p: Vector3 = d.get("pos")
+		var q := Vector2(p.x, p.z)
+		var off := _curve.get_closest_offset(q)
+		if off < d0 - 8.0 or off > d0 + 120.0:
+			continue
+		if _take.has("keep") and q.distance_to(Vector2(float(_take["keep"][0]), float(_take["keep"][1]))) < 25.0:
+			continue
+		if _curve.sample_baked(off).distance_to(q) < 2.8 and d != _amb_driver():
+			tr.call("remove", d)
+
+
+## Mission markers (beacon.gd rings and light columns) stay out of the reel's frames.
+var _beacon_check := 0.0
+func _hide_beacons() -> void:
+	if t < _beacon_check:
+		return
+	_beacon_check = t + 0.5
+	for n: Node in get_tree().root.find_children("*", "Node3D", true, false):
+		var sc: Script = n.get_script()
+		if sc != null and sc.resource_path.ends_with("beacon.gd") and (n as Node3D).visible:
+			(n as Node3D).visible = false
+
+
+## REEL-LOCAL (F 21 Dec "an ambulance flies past at the palm"): take field "amb" = seconds into the
+## take; road_life sends its ambulance up behind the reel car (the hidden player car is moved onto it
+## for the call). Retries every 0.25 s for 2 s.
+var _amb_next := 0.0
+var _amb_done := false
+func _send_ambulance(tl: float) -> void:
+	if _amb_done or not _take.has("amb") or tl < float(_take["amb"]) or tl < _amb_next:
+		return
+	_amb_next = tl + 0.25
+	var rl = _main.get("road_life")
+	var pc: Node3D = _main.get("car")
+	if rl == null or pc == null:
+		_amb_done = true
+		return
+	pc.global_position = _car.global_position + Vector3.UP * 0.3
+	pc.global_rotation = _car.global_rotation
+	var ok: bool = rl.call("send", true)
+	print("reel: ambulance send at %.2f s -> %s" % [tl, ok])
+	if ok or tl > float(_take["amb"]) + 2.0:
+		_amb_done = true
+
+
+func _amb_driver():
+	var rl = _main.get("road_life") if _main != null else null
+	if rl == null:
+		return null
+	var run: Dictionary = rl.get("run")
+	return run.get("d") if not run.is_empty() else null
