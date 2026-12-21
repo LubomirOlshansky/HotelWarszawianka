@@ -3,6 +3,7 @@ extends "res://scripts/place.gd"
 
 const Props := preload("res://scripts/props.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
+const Exposure := preload("res://scripts/street_exposure.gd")
 
 ## Both ranks are estimates from the map, without a current photo. South follows the station
 ## front between its two service aisles on the hall side of parked row 165–180, north of the
@@ -21,6 +22,7 @@ const TROUSERS := Color("#282c35")
 var _vehicle: Callable
 var _dialogue: Dialogue
 var _speakers: Array[Vector3] = []
+var _driver_feet := PackedVector3Array()
 var _spoken_at := -1
 var _next_line_ms := 0
 
@@ -70,9 +72,16 @@ func _driver(st: SurfaceTool, taxi: Transform3D, offset: Vector2, yaw: float,
 		shirt: Color, smoking := false, lean := 0.0) -> Vector3:
 	var foot := taxi * Vector3(offset.x, 0.0, offset.y)
 	foot.y = map.terrain_height(foot.x, foot.z) + 0.02
+	if OS.is_debug_build() and Exposure.active != null and Exposure.active.place_mode:
+		_driver_feet.append(foot)
 	var basis := taxi.basis * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean)
 	st.append_from(Props.person(shirt, TROUSERS, false, smoking), 0, Transform3D(basis, foot))
 	return foot
+
+
+## The feet of the poured drivers, recorded only for a destination census.
+func exposure_points() -> PackedVector3Array:
+	return _driver_feet if is_visible_in_tree() else PackedVector3Array()
 
 
 ## One line per stop, with a shared gap across both ranks. A line declined by the chatter budget

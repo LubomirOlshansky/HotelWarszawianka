@@ -154,6 +154,8 @@ func _build_and_count(places: Node3D, map: Node3D, ctx: Dictionary) -> void:
 	var total := 0
 	for row: Dictionary in Places.TABLE:
 		var key := str(row["key"])
+		if row.get("study", false):
+			continue  # a study row (dev flag only) is not built without its flag: Places.build skips it
 		if not places.facts.has(key):
 			problems.append("%s: a row but nothing built" % key)
 			continue
@@ -278,6 +280,8 @@ func _solo(map: Node3D, ctx: Dictionary) -> void:
 func _defects(map: Node3D, ctx: Dictionary, probe: MeshProbe) -> void:
 	for row: Dictionary in Places.TABLE:
 		var key := str(row["key"])
+		if row.get("study", false):
+			continue  # study rows are dev-only mock-ups behind a flag, never in the shipped city
 		var place := (load(str(row["script"])) as GDScript).new() as Node3D
 		var col := Collector.new()
 		place.set("map", map)

@@ -142,8 +142,8 @@ vec3 facade(vec3 col, float u, float h, float seed, float top, bool glass, float
 		// Curtain wall: mullions, floor bands, and a sky reflection that brightens upwards.
 		vec3 sky = srgb_to_linear(sky_colour);
 		vec3 deep = srgb_to_linear(vec3(0.18, 0.27, 0.37)) * mix(0.3, 1.0, daylight);
-		float refl = clamp(h / max(top, 1.0), 0.0, 1.0) * 0.55 + 0.3 * value_noise(vec2(u * 0.04, h * 0.02) + seed * 17.0);
-		col = mix(col * mix(0.35, 0.7, daylight), mix(deep, sky, refl), 0.6);
+		float refl = clamp(h / max(top, 1.0), 0.0, 1.0) * 0.32 + 0.12 * value_noise(vec2(u * 0.04, h * 0.02) + seed * 17.0);
+		col = mix(col * mix(0.35, 0.7, daylight), mix(deep, sky, refl), 0.32);
 		float mullion = abs(fract(u / 1.6) - 0.5) * 1.6;
 		bool frame = any(bvec2(fract(h / 3.7) < 0.07, mullion > 0.72));
 		if (frame) {
@@ -494,10 +494,12 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 	vec3 sky = srgb_to_linear(sky_colour);
 	vec3 white = srgb_to_linear(vec3(0.93, 0.94, 0.95)) * mix(0.3, 1.0, daylight);
 	vec3 silver = srgb_to_linear(vec3(0.74, 0.77, 0.8)) * mix(0.3, 1.0, daylight);
-	float fh = 3.8;
+	float fh = mix(mix(3.8, 3.2, float(s == S_RIBBON)), 2.7, float(s == S_EASTWALL));
 	// The glass: its own tint, a little sky towards the top (less than the plain curtain walls,
 	// so the tint carries), a slow ripple of reflections.
-	float refl = clamp(h / max(top, 1.0), 0.0, 1.0) * 0.18 + 0.12 * value_noise(vec2(u * 0.05, h * 0.03));
+	float refl_height = clamp(h / max(top, 1.0), 0.0, 1.0);
+	float refl_noise = value_noise(vec2(u * 0.05, h * 0.03));
+	float refl = refl_height * 0.18 + 0.12 * refl_noise;
 	vec3 c = mix(col * mix(0.35, 1.0, daylight), sky * mix(0.4, 1.0, daylight), refl);
 	float level = floor(h / fh);
 	bool frame = false;
@@ -567,7 +569,7 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 		frame = any(bvec2(fract(u / 1.6) < 0.16, fract(h / fh) < 0.16));
 		frame_col = white;
 	} else if (s == S_RIBBON) {
-		frame = any(bvec2(fract(h / 3.2) < 0.3, fract(u / 3.0) < 0.05));
+		frame = any(bvec2(fract(h / fh) < 0.3, fract(u / 3.0) < 0.05));
 		frame_col = white;
 		lit = 0.45;
 	} else if (s == S_DARK) {
@@ -587,10 +589,11 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 		// sky blue; pale or bright blue glass (luminance over ~0.14) keeps the plain mirror.
 		float tint = smoothstep(0.03, 0.14, dot(col, vec3(0.2126, 0.7152, 0.0722)));
 		vec3 mirror_sky = sky * mix(0.4, 1.0, daylight) * mix(0.45, 1.0, tint);
-		c = mix(col * mix(0.35, 1.0, daylight), mirror_sky, refl);
+		float mirror_refl = refl_height * 0.11 + 0.05 * refl_noise;
+		c = mix(col * mix(0.35, 1.0, daylight), mirror_sky, mirror_refl);
 		frame = any(bvec2(fract(h / fh) < 0.07, fract(u / 2.4) < 0.04));
 		frame_col = mix(c * 1.5, mix(silver, white, 0.3) * 0.92, tint);
-		c = mix(c, mirror_sky, 0.28 * mix(0.5, 1.0, tint));
+		c = mix(c, mirror_sky, 0.16 * mix(0.5, 1.0, tint));
 		c *= 0.9 + 0.2 * value_noise(vec2(u * 0.11, h * 0.025));
 	} else if (s == S_TILE) {
 		// White tiled panels, floodlit at night. The wall colour picks the face:
@@ -605,13 +608,13 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 		if (col.r > col.b + 0.004) {
 			float gx = fract(u / 3.4);
 			float gy = fract(h / fh);
-			bool seam = any(bvec2(gx < 0.035, gy < 0.03));
-			vec3 tile = white * (seam ? 0.72 : 1.0) * flood;
+			float seam = float(any(bvec2(gx < 0.035, gy < 0.03)));
+			vec3 tile = white * mix(1.0, 0.72, seam) * flood;
 			if (lights_on > 0.001) {
-				glow = srgb_to_linear(vec3(0.62, 0.66, 0.74)) * (seam ? 0.3 : 0.62) * lights_on;
-				if (all(bvec2(all(bvec4(gx > 0.3, gx < 0.62, gy > 0.35, gy < 0.62)), hash12(vec2(floor(u / 3.4), level) + 7.7) < 0.12 * HOUR_SHARE.x * lights_on))) {
-					glow = WARM_PALE * 0.9;
-				}
+				vec3 wash = srgb_to_linear(vec3(0.62, 0.66, 0.74)) * mix(0.62, 0.3, seam) * lights_on;
+				float slit = float(all(bvec4(gx > 0.3, gx < 0.62, gy > 0.35, gy < 0.62)));
+				float on = float(hash12(vec2(floor(u / 3.4), level) + 7.7) < 0.12 * HOUR_SHARE.x * lights_on);
+				glow = mix(wash, WARM_PALE * 0.9, slit * on);
 			}
 			return tile;
 		}
@@ -619,31 +622,29 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 		float lvl = floor(h / pf);
 		float gx = fract(u / 1.55);
 		float gy = fract(h / pf);
-		bool seam = any(bvec2(gx < 0.02, gy < 0.025));
-		vec3 tile = white * (seam ? 0.8 : 1.0) * flood;
-		if (col.b > col.r + 0.004) {
-			float bay = fract(u / 6.2) * 6.2;
-			float fy = gy * pf;
-			float x = bay - (bay < 3.1 ? 1.9 : 4.3);
-			if (all(bvec3(abs(x) < 0.625, fy > 0.95, fy < 2.05))) {
-				if (all(bvec2(lights_on > 0.001, hash12(vec2(floor(u / 3.1), lvl) + 5.3) < 0.3 * HOUR_SHARE.x * lights_on))) {
-					glow = WARM_PALE * (0.8 + 0.3 * hash12(vec2(floor(u / 3.1), lvl) + 1.1));
-					return c * 0.3;
-				}
-				return mix(srgb_to_linear(vec3(0.13, 0.15, 0.18)), sky * 0.45, refl) * mix(0.35, 1.0, daylight);
-			}
-			if (all(bvec3(abs(x) < 0.7, fy > 0.88, fy < 2.12))) {
-				return tile * 0.86;
-			}
-		}
+		float seam = float(any(bvec2(gx < 0.02, gy < 0.025)));
+		vec3 tile = white * mix(1.0, 0.8, seam) * flood;
+		float cool = float(col.b > col.r + 0.004);
+		float bay = fract(u / 6.2) * 6.2;
+		float fy = gy * pf;
+		float x = bay - mix(1.9, 4.3, step(3.1, bay));
+		float window = cool * float(all(bvec3(abs(x) < 0.625, fy > 0.95, fy < 2.05)));
+		float reveal = cool * float(all(bvec3(abs(x) < 0.7, fy > 0.88, fy < 2.12)));
+		vec3 glass = mix(srgb_to_linear(vec3(0.13, 0.15, 0.18)), sky * 0.45, refl) * mix(0.35, 1.0, daylight);
 		if (lights_on > 0.001) {
-			glow = srgb_to_linear(vec3(0.6, 0.68, 0.82)) * (seam ? 0.3 : 0.6) * lights_on;
+			glow = srgb_to_linear(vec3(0.6, 0.68, 0.82)) * mix(0.6, 0.3, seam) * lights_on * (1.0 - reveal);
+			if (window > 0.0) {
+				vec2 cell = vec2(floor(u / 3.1), lvl);
+				float on = float(hash12(cell + 5.3) < 0.3 * HOUR_SHARE.x * lights_on);
+				glow = WARM_PALE * (0.8 + 0.3 * hash12(cell + 1.1)) * on;
+				glass = mix(glass, c * 0.3, on);
+			}
 		}
-		return tile;
+		return mix(mix(tile, tile * 0.86, reveal), glass, window);
 	} else if (s == S_EASTWALL) {
 		// The Eastern Wall's stores (F's photos and Mapillary 2024-26, 2026-11-08): pale blue-grey
 		// glass in big panes, a light silver grid, mullions every 3 m and four rows of 2.7 m.
-		frame = any(bvec2(fract(u / 3.0) < 0.035, fract(h / 2.7) < 0.045));
+		frame = any(bvec2(fract(u / 3.0) < 0.035, fract(h / fh) < 0.045));
 		frame_col = srgb_to_linear(vec3(0.80, 0.82, 0.84)) * mix(0.3, 1.0, daylight);
 		// At night the stores' upper floors read lit, not dark (F, 2026-11-19, the Wars face in the
 		// "Warsaw 3 a.m." teaser): most floors glow, with gaps, in the generic tail below.
@@ -656,17 +657,16 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 		float wx = fract(u / 3.2);
 		float wy = fract(h / pf);
 		float lvl = floor(h / pf);
-		vec3 clad = col * mix(0.3, 1.0, daylight) * (fract(h / 0.74) < 0.06 ? 0.9 : 1.0);
-		bool win = all(bvec3(abs(wx - 0.5) < 0.3125, wy > 0.3, wy < 0.775));
-		bool rim = all(bvec3(abs(wx - 0.5) < 0.345, wy > 0.27, wy < 0.805));
-		if (win) {
-			if (all(bvec2(lights_on > 0.001, hash12(vec2(floor(u / 3.2), lvl) + 2.9) < 0.42 * HOUR_SHARE.x * lights_on))) {
-				glow = WARM_PALE * 0.95;
-				return c * 0.3;
-			}
-			return mix(srgb_to_linear(vec3(0.16, 0.19, 0.23)), sky * 0.5, refl) * mix(0.35, 1.0, daylight);
+		vec3 clad = col * mix(0.3, 1.0, daylight) * mix(1.0, 0.9, float(fract(h / 0.74) < 0.06));
+		float win = float(all(bvec3(abs(wx - 0.5) < 0.3125, wy > 0.3, wy < 0.775)));
+		float rim = float(all(bvec3(abs(wx - 0.5) < 0.345, wy > 0.27, wy < 0.805)));
+		vec3 glass = mix(srgb_to_linear(vec3(0.16, 0.19, 0.23)), sky * 0.5, refl) * mix(0.35, 1.0, daylight);
+		if (all(bvec2(lights_on > 0.001, win > 0.0))) {
+			float on = float(hash12(vec2(floor(u / 3.2), lvl) + 2.9) < 0.42 * HOUR_SHARE.x * lights_on);
+			glow = WARM_PALE * 0.95 * on;
+			glass = mix(glass, c * 0.3, on);
 		}
-		return rim ? white : clad;
+		return mix(mix(clad, white, rim), glass, win);
 	} else if (s == S_SLAB) {
 		// A 1960s residential slab's long face (2026-11-01): pale plaster, a continuous loggia
 		// band on every floor (a light balustrade, a dark recess with windows between thin
@@ -677,26 +677,23 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 		float bay = floor(u / 3.6);
 		float wx = fract(u / 3.6);
 		vec3 plaster = col * mix(0.3, 1.0, daylight);
-		if (any(bvec2(h < pf, h > top - 0.6))) {
-			return plaster * (h < pf ? 0.86 : 1.06);
+		float win = float(all(bvec3(abs(wx - 0.55) < 0.18, wy > 0.45, wy < 0.84)));
+		float pier = float(any(bvec2(wy > 0.9, wx < 0.07)));
+		float rail = float(wy < 0.33);
+		float base = float(h < pf);
+		float cap = max(base, float(h > top - 0.6));
+		vec3 recess = col * 0.55 * mix(0.35, 1.0, daylight);
+		vec3 glass = mix(srgb_to_linear(vec3(0.17, 0.19, 0.22)), sky * 0.4, 0.3) * mix(0.35, 1.0, daylight);
+		if (all(bvec2(lights_on > 0.001, max(pier, max(rail, cap)) == 0.0))) {
+			float rank = hash12(vec2(bay, lvl) + mix(8.3, 4.1, win));
+			float on = float(rank < mix(0.1, 0.45, win) * HOUR_SHARE.x * lights_on);
+			glow = mix(WARM * 0.5, WARM_PALE * 0.9, win) * on;
+			glass = mix(glass, glass * 0.3, on);
 		}
-		if (wy < 0.33) {
-			return srgb_to_linear(vec3(0.9, 0.88, 0.83)) * mix(0.3, 1.0, daylight);
-		}
-		if (any(bvec2(wy > 0.9, wx < 0.07))) {
-			return plaster * 0.92;
-		}
-		vec3 deep = col * 0.55 * mix(0.35, 1.0, daylight);
-		if (all(bvec3(abs(wx - 0.55) < 0.18, wy > 0.45, wy < 0.84))) {
-			deep = mix(srgb_to_linear(vec3(0.17, 0.19, 0.22)), sky * 0.4, 0.3) * mix(0.35, 1.0, daylight);
-			if (all(bvec2(lights_on > 0.001, hash12(vec2(bay, lvl) + 4.1) < 0.45 * HOUR_SHARE.x * lights_on))) {
-				glow = WARM_PALE * 0.9;
-				return deep * 0.3;
-			}
-		} else if (all(bvec2(lights_on > 0.001, hash12(vec2(bay, lvl) + 8.3) < 0.1 * HOUR_SHARE.x * lights_on))) {
-			glow = WARM * 0.5;
-		}
-		return deep;
+		vec3 face = mix(recess, glass, win);
+		face = mix(face, plaster * 0.92, pier);
+		face = mix(face, srgb_to_linear(vec3(0.9, 0.88, 0.83)) * mix(0.3, 1.0, daylight), rail);
+		return mix(face, plaster * mix(1.06, 0.86, base), cap);
 	} else if (s == S_ESTATE) {
 		// Osiedle Za Żelazną Bramą (2026-12-14 photo rebuild, spec zelazna.md): 15-storey
 		// large-panel slabs along ul. Prosta and ul. Żelazna. Straight-line branchless maths
@@ -776,29 +773,24 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 		float n = floor(x + 0.5);
 		float lvl = floor(h / 3.1);
 		vec3 plaster = col * mix(0.3, 1.0, daylight);
-		if (h < 3.6) {
-			if (lights_on > 0.001) {
-				glow = WARM_PALE * 0.8;
-				return c * 0.4;
-			}
-			return mix(srgb_to_linear(vec3(0.18, 0.2, 0.23)), sky * 0.4, 0.25) * mix(0.35, 1.0, daylight);
+		float seam = float(any(bvec2(fract(x) < 0.025, fract(x) > 0.975)));
+		bool black_note = any(bvec2(any(bvec4(n == 1.0, n == 2.0, n == 4.0, n == 5.0)), n == 6.0));
+		float black = float(all(bvec2(abs(x - n) < 0.3, black_note)));
+		float joint = float(fract(h / 3.1) < 0.06);
+		float cap = float(h > top - 0.7);
+		float lobby = float(h < 3.6);
+		float night = float(lights_on > 0.001);
+		vec3 key = mix(srgb_to_linear(vec3(0.07, 0.075, 0.085)), sky * 0.3, refl) * mix(0.35, 1.0, daylight);
+		float on = 0.0;
+		if (all(bvec3(night > 0.0, black > 0.0, max(joint, max(cap, lobby)) == 0.0))) {
+			on = float(hash12(vec2(floor(u / kw), lvl) + 6.7) < 0.4 * HOUR_SHARE.x * lights_on);
 		}
-		if (h > top - 0.7) {
-			return plaster * 1.04;
-		}
-		bool black = all(bvec2(abs(x - n) < 0.3, (any(bvec2(any(bvec4(n == 1.0, n == 2.0, n == 4.0, n == 5.0)), n == 6.0)))));
-		if (black) {
-			vec3 key = mix(srgb_to_linear(vec3(0.07, 0.075, 0.085)), sky * 0.3, refl) * mix(0.35, 1.0, daylight);
-			if (fract(h / 3.1) < 0.06) {
-				return key * 0.6;
-			}
-			if (all(bvec2(lights_on > 0.001, hash12(vec2(floor(u / kw), lvl) + 6.7) < 0.4 * HOUR_SHARE.x * lights_on))) {
-				glow = WARM_PALE * 0.9;
-				return key * 0.4;
-			}
-			return key;
-		}
-		return any(bvec2(fract(x) < 0.025, fract(x) > 0.975)) ? plaster * 0.86 : plaster;
+		glow = WARM_PALE * mix(0.9 * on, 0.8 * night, lobby);
+		vec3 face = mix(plaster, plaster * 0.86, seam);
+		face = mix(face, key * mix(mix(1.0, 0.4, on), 0.6, joint), black);
+		face = mix(face, plaster * 1.04, cap);
+		vec3 lobby_glass = mix(srgb_to_linear(vec3(0.18, 0.2, 0.23)), sky * 0.4, 0.25) * mix(0.35, 1.0, daylight);
+		return mix(face, mix(lobby_glass, c * 0.4, night), lobby);
 	} else if (s == S_SCALES) {
 		// Warsaw UNIT's Dragon Skin (F's photos and Mapillary 2020-26, 2026-11-19): small aluminium
 		// plates hung loose on a mesh over the podium, each turned a little by the wind, so the
@@ -936,13 +928,13 @@ vec3 court_grid(vec3 plaster, vec2 uv, float top, out vec3 glow) {
 }
 
 // Glass with mullions every `sp` metres and a transom band every `fh`; `lit` is the
-// share of the bays glowing at night, `warmth` their tone.
-vec3 glass_wall(vec3 col, float u, float h, float top, float sp, float fh, float lit, out vec3 glow) {
+// share of the bays glowing at night, and `sky_mix` the strength of the sky reflection.
+vec3 glass_wall(vec3 col, float u, float h, float top, float sp, float fh, float lit, float sky_mix, out vec3 glow) {
 	glow = vec3(0.0);
 	vec3 sky = srgb_to_linear(sky_colour);
 	vec3 deep = srgb_to_linear(vec3(0.16, 0.24, 0.33)) * mix(0.35, 1.0, daylight);
 	float refl = clamp(h / max(top, 1.0), 0.0, 1.0) * 0.5 + 0.25 * value_noise(vec2(u * 0.05, h * 0.03));
-	vec3 c = mix(col * mix(0.35, 0.75, daylight), mix(deep, sky, refl), 0.62);
+	vec3 c = mix(col * mix(0.35, 0.75, daylight), mix(deep, sky, refl), sky_mix);
 	float mullion = abs(fract(u / sp) - 0.5) * sp;
 	if (any(bvec2(mullion > sp * 0.5 - 0.12, fract(h / fh) < 0.05))) {
 		return c * 0.6 + srgb_to_linear(vec3(0.75, 0.77, 0.8)) * 0.25 * daylight;
@@ -1184,20 +1176,20 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 		return wall ? weave(uv.x, uv.y, top, glow) : col;
 	} else if (mode == M_GLASS_ROOF) {
 		return glass_roof(col, wp.xz, uv, param, glow);
-	} else if (mode == M_PAVILION) {
-		// A glass drum lit from inside: busy at night, nearly every bay.
+	} else if (any(bvec2(mode == M_GLASS, mode == M_PAVILION))) {
 		if (!wall) {
 			return col;
 		}
+		bool pavilion = mode == M_PAVILION;
 		// Mirrored club panes (8.40625): the daylight finish of the closed glass below,
 		// with a violet-magenta interior visible through the whole pane after dusk.
-		if (all(bvec2(param > 0.40, param < 0.42))) {
+		if (all(bvec3(pavilion, param > 0.40, param < 0.42))) {
 			float glass = mix(0.80, 1.0, clamp(uv.y / max(top, 1.0), 0.0, 1.0));
 			float pool = 0.42 + 0.21 * value_noise(wp.xz * 0.44 + wp.y * vec2(0.21, 0.16));
 			glow = vec3(0.60, 0.054, 0.58) * glass * pool;
 			return mix(col, srgb_to_linear(sky_colour), 0.16) * mix(0.42, 1.0, glass);
 		}
-		if (param >= 0.875) {
+		if (all(bvec2(pavilion, param >= 0.875))) {
 			// Shop glass: amber, warm white, cool white and closed, in order. The same
 			// mullions and sky reflection are visible on all panes by day.
 			float frame = step(0.045, abs(fract(uv.x / 2.0) - 0.5));
@@ -1209,7 +1201,7 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 			}
 			return mix(col, srgb_to_linear(sky_colour), 0.16) * mix(0.42, 1.0, glass);
 		}
-		if (param > 0.6) {
+		if (all(bvec2(pavilion, param > 0.6))) {
 			// param 0.75: the Rotunda (the Mac photo check, 2026-11-01): green-grey panes floor
 			// to eave (its silver mullions are geometry), one transom near the top, a little sky
 			// in the glass; lit warm from inside at night, nearly every pane.
@@ -1225,8 +1217,13 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 			}
 			return g;
 		}
-		vec3 c = glass_wall(col, uv.x, uv.y, top, 1.6, 4.2, 0.0, glow);
-		if (all(bvec4(lights_on > 0.001, fract(uv.x / 1.6) > 0.1, fract(uv.x / 1.6) < 0.9, fract(uv.y / 4.2) > 0.06))) {
+		float is_pavilion = float(pavilion);
+		float spacing = mix(1.5, 1.6, is_pavilion);
+		float storey = mix(4.0, 4.2, is_pavilion);
+		float lit = mix(0.34, 0.0, is_pavilion);
+		float sky_mix = mix(0.34, 0.62, is_pavilion);
+		vec3 c = glass_wall(col, uv.x, uv.y, top, spacing, storey, lit, sky_mix, glow);
+		if (all(bvec2(pavilion, all(bvec4(lights_on > 0.001, fract(uv.x / 1.6) > 0.1, fract(uv.x / 1.6) < 0.9, fract(uv.y / 4.2) > 0.06))))) {
 			// param 0: warm (the Rotunda), 0.5: cool white (Varso's crown), 0.375: the neon club's
 			// pink (SOWA CLUB's glass box, landmarks.gd SOWA_LIT).
 			vec3 tone = all(bvec2(param > 0.3, param < 0.45)) ? vec3(1.0, 0.58, 0.86) : (param > 0.25 ? vec3(0.78, 0.88, 1.0) : vec3(1.0, 0.86, 0.62));
@@ -1263,8 +1260,6 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 		vec3 tint = 0.5 + 0.5 * cos(6.2832 * (pick * 2.0 + vec3(0.0, 0.33, 0.67)));
 		glow = ice * 0.18 * lights_on + tint * pool * 0.45 * lights_on * lights_on;
 		return ice;
-	} else if (mode == M_GLASS) {
-		return wall ? glass_wall(col, uv.x, uv.y, top, 1.5, 4.0, 0.34, glow) : col;
 	} else if (mode == M_GOTHIC) {
 		return wall ? gothic(col, uv.x, uv.y, top, wp, step(0.25, param), glow) : col * (0.92 + 0.1 * value_noise(wp.xz * 1.3));
 	} else if (mode == M_SKIN) {
@@ -1286,6 +1281,8 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 			// at night); 0.75: red LED strip on metal trim (own colour by day, bright red at night:
 			// Złota 44's sail edges and Varso Tower's vertical edge lines and spire lattice).
 			vec3 lamp_col = mix(col, vec3(0.17, 0.34, 1.0), step(0.25, param));
+			// 0.6: Cedet's loop, a deep saturated blue kept below white (F's night photos, 2026-12-21).
+			lamp_col = mix(lamp_col, vec3(0.05, 0.10, 0.55), step(0.55, param) * (1.0 - step(0.65, param)));
 			lamp_col = mix(lamp_col, vec3(1.0, 0.10, 0.22), step(0.65, param));
 			glow = lamp_col * 2.4;
 			// param 0.85: the Plac Zamkowy Christmas tree's lights (own colour), switched on by the
@@ -1626,10 +1623,7 @@ void fragment() {
 		if (all(bvec2(tunnel.x < 0.0, world_pos.y > tunnel_cut.w - 1.0))) {
 			discard;
 		}
-		float fade = ghost_fade(VERTEX.xy, world_pos.xz);
-		if (!FRONT_FACING) {
-			fade = ghost_fade(VERTEX.xy, world_pos.xz - occluder.zw * 8.0);
-		}
+		float fade = ghost_fade(VERTEX.xy, world_pos.xz - occluder.zw * (8.0 * float(!FRONT_FACING)));
 		fade *= step(TUNNEL_WALL_BAND, tunnel.y);  // the tunnel's own walls stay whole
 		if (ghost_debug == 1) {
 			if (fade > 0.5) {

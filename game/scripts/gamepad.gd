@@ -46,6 +46,9 @@ const STICK_ACTIONS := {
 }
 const GAS := "pad_gas"
 const BRAKE := "pad_brake"
+## The helicopter's sink: LT alone (2026-12-20, the Mac review: `climb` read BRAKE, which B is on
+## too, so B, the pad's "back" in menus, also dropped the helicopter).
+const SINK := "pad_sink"
 ## G13 leftovers (2026-11-02): the nitro is a hold, so it needs a button no press-command uses;
 ## the shoulders were the view's turn, which moved to the right stick (the usual camera stick).
 const NITRO := "pad_nitro"
@@ -158,6 +161,7 @@ static func install() -> void:
 		_add(action, DEAD, _axis(STICK_ACTIONS[action][0], STICK_ACTIONS[action][1]))
 	_add(GAS, TRIGGER, _axis(JOY_AXIS_TRIGGER_RIGHT, 1.0))
 	_add(BRAKE, TRIGGER, _axis(JOY_AXIS_TRIGGER_LEFT, 1.0))
+	_add(SINK, TRIGGER, _axis(JOY_AXIS_TRIGGER_LEFT, 1.0))
 	var b := InputEventJoypadButton.new()
 	b.device = -1
 	b.button_index = JOY_BUTTON_B
@@ -240,7 +244,7 @@ static func view_flick(event: InputEvent) -> int:
 static func climb() -> float:
 	if not _installed:
 		install()  # a card read before main.gd ran (tools/check_hud.gd builds the HUD alone)
-	return Input.get_action_strength(GAS) - Input.get_action_strength(BRAKE)
+	return Input.get_action_strength(GAS) - Input.get_action_strength(SINK)
 
 
 ## The command a joypad button press stands for ("" for anything else: a release, an axis, a
