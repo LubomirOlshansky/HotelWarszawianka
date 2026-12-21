@@ -322,6 +322,16 @@ func _launch_lights(t: TimeOfDay) -> void:
 	t.start(flags)  # the build's end
 	_expect(said == [true], "a night launch did not switch the lights on at the build's end (%s)" % [said])
 	t.lights_switched.disconnect(note)
+	# The game clock starts in the warm-up too, and again at the build's end: a long load eats no game time.
+	flags.game_clock = true
+	flags.live_date = 20260619
+	t.warm(Main.Tiers.LOW, flags)
+	var at := t.now_utc()
+	t._game_utc += 1800.0
+	t.start(flags)
+	_expect(absf(t.now_utc() - at) < 1.0, "the build's end kept %.0f s of game time from the load" % (t.now_utc() - at))
+	flags.game_clock = false
+	t.game_clock = false
 	flags.start_time = TimeOfDay.DAY
 	t.start(flags)
 
