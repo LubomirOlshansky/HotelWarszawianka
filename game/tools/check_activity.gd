@@ -258,6 +258,7 @@ func _go() -> void:
 	_opening_admission()
 	_displaced_offer()
 	_direct_offer_slot()
+	_phone_review_gates()
 	_story_miss_dedupe()
 	_real_hud()
 	_tour_data()
@@ -381,6 +382,9 @@ func _attempt_log() -> void:
 	var offer := a.handoff_offer("chairs")
 	a.show_card(["Test", "Test"], ["", ""], offer.buttons)
 	a.hand_off("chairs", true)
+	# F 2026-12-20: PLAY opens the next friend's call card first; its TAKE starts the run.
+	_expect(b.phase == Activity.Phase.OFFER, "handoff PLAY opens the next friend's call card")
+	hud.press(0)
 	var steps := _rows(stats, "handoff")
 	_expect(steps.size() == 3 and steps[0].action == "shown" and steps[1].action == "play" and steps[2].action == "started"
 			and steps[2].next_run == _rows(stats, "run_commit").back().run, "handoff links the old and new run")
@@ -388,6 +392,14 @@ func _attempt_log() -> void:
 	a.start()
 	_expect(_rows(stats, "run_commit").back().source == "world" and not _rows(stats, "run_commit").back().deliberate,
 			"the next world trigger cannot inherit a phone tap")
+	# F 2026-12-20: the handoff's third button, WSZYSTKIE ZADANIA, opens the quests list at the next chapter.
+	var listed: Array[String] = []
+	a.handoff_quests = func(id: String) -> void: listed.append(id)
+	var all_offer := a.handoff_offer("chairs")
+	a.show_card(["Test", "Test"], ["", ""], all_offer.buttons)
+	hud.press(Activity.HANDOFF_ALL)
+	_expect(all_offer.buttons.size() == 3 and "ALL QUESTS" in str(all_offer.buttons[2]) and listed == ["chairs"],
+			"ALL QUESTS on the handoff opens the quests list at the next chapter (%s, %s)" % [all_offer.buttons, listed])
 	a.drop(true)
 	stories.free()
 	b.free()
@@ -706,6 +718,26 @@ func _resume() -> void:
 	_expect(hud.body.begins_with(str(QuestBook.words("resume_call")[0])), "the call back says Dokończymy?: '%s'" % hud.body)
 	hud.press(1)
 	_expect(not QuestBook.cut_short(intro, "padel"), "a declined call back clears the mark: it rings once (%s)" % [intro])
+	# Phone review 2026-12-20 (B03): a chapter whose invitation was already presented never gets its
+	# automatic call again, so the resume must not give up to that call: it keeps waiting.
+	QuestBook.mark_run(intro, "padel", true)
+	var pw := Wallet.new()
+	pw.persistent = false
+	root.add_child(pw)
+	pw.intro[StoryArc.PRESENTED_KEY + "padel"] = 1
+	var g := _probe(hud, "presented")
+	g._next_call = 600.0
+	g.invites["padel"] = ["Padel", "Padel"]
+	g.story_mark = a.story_mark
+	g.story_cut = a.story_cut
+	g.wallet = pw
+	_fly = true
+	_run(g, Activity.RESUME_GIVE_UP + 1.0)
+	_expect(g.resume_due, "a presented chapter's resume keeps waiting past %.0f s: its call can't come back (B03)" % Activity.RESUME_GIVE_UP)
+	_fly = false
+	QuestBook.mark_run(intro, "padel", false)
+	g.free()
+	pw.free()
 	intro[QuestBook.DONE_KEY + "padel"] = 1
 	_expect(not QuestBook.cut_short(intro, "padel"), "a chapter done with no run mark is not cut short")
 	# Astra #17: a replay of a done chapter, chosen from QUESTS and cut short by a closed app, resumes
@@ -1780,7 +1812,8 @@ func _offer_slot() -> void:
 	_run(a, a.card_life + 1.0)
 	_expect(d.inbox().size() == 1, "inbox: rang out again, back in it once")
 	clock[0] += OfferSlot.INBOX_LIFE + 1.0
-	_expect(d.inbox().is_empty() and not d.take_from_inbox("friend"), "inbox: gone after INBOX_LIFE")
+	_expect(d.callback_from_inbox("friend") == Activities.Callback.EXPIRED and d.inbox().is_empty(),
+			"inbox: the expired callback is distinct from a temporarily blocked one")
 	_expect(counts.back() == 0, "inbox: the badge hears it go when it expires: %s" % [counts])
 	_expect(FileAccess.get_file_as_string("res://scripts/main.gd").contains("activities.inbox()  # an expired missed call"),
 			"inbox: main.gd no longer reads the inbox on its 4 Hz tick (an expired call's badge stays up)")
@@ -1823,6 +1856,28 @@ func _offer_slot() -> void:
 	_expect(d.take_from_inbox("story") and c.phase == Activity.Phase.RING and c.kind == "padel" and d.inbox().is_empty(),
 			"inbox: called back for the chapter it rang for (kind %s)" % c.kind)
 	hud.press(1)
+	# The activity clears its selection on timeout. A callback uses the missed invitation.
+	var crawl := preload("res://scripts/bar_crawl.gd").new()
+	crawl.hud = hud
+	crawl.groups = [{"id": "ola", "name": ["Ola", "Ola"]}, {"id": "michal", "name": ["Michał", "Michał"]}]
+	crawl.routes = [{"id": "west"}, {"id": "east"}]
+	d.add(crawl)
+	crawl.force_group = "ola"
+	crawl.force_route = "west"
+	crawl.ring()
+	_run(crawl, crawl.card_life + 1.0)
+	crawl.force_group = "michal"
+	crawl.force_route = "east"
+	free_world[0] = false
+	d.world_free = func() -> bool: return free_world[0]
+	_expect(d.callback_from_inbox("crawl") == Activities.Callback.BLOCKED and d.inbox().size() == 1,
+			"PH-08: a blocked callback keeps its live inbox entry")
+	free_world[0] = true
+	_expect(crawl.idle() and d.take_from_inbox("crawl"), "B04: a missed crawl can be called back")
+	_expect(crawl.group == 0 and crawl.route == 0 and crawl._call_card().who == "Ola|Ola",
+			"B04: callback keeps the original group and route when the next call would pick differently")
+	hud.press(1)
+
 	# Łuber joins before the story caller. Its roadside offer can give way to a quest call.
 	var buttons := PackedStringArray(Activity.OFFER_BUTTONS)
 	hud.show_side_card("ŁUBER", "Ride request", buttons, Color.WHITE)
@@ -1857,7 +1912,7 @@ func _offer_slot() -> void:
 	_expect(d.targeted() == b, "arrow: the run that is on leads, not the first activity with a target")
 	b.finish()
 	a.clear_target()
-	for n: Node in [a, b, c, r, ride]:
+	for n: Node in [a, b, c, r, ride, crawl]:
 		n.free()
 
 
@@ -1957,6 +2012,52 @@ func _story_miss_dedupe() -> void:
 	tajny.free()
 	a.free()
 	w.free()
+
+
+## Phone review 2026-12-20: what the phone offers, the director lets start. A taken order withdraws
+## a free-leaving roadside request (PH-01); a chase start clears a ring and an offer without a missed
+## call (B02, R21-1629-1); an inbox callback from the air works for a flown caller only (PH-03).
+func _phone_review_gates() -> void:
+	var hud := _hud()
+	var order_on := [false]
+	var d := Activities.new(func() -> bool: return order_on[0])
+	var req := _probe(hud, "request")
+	req.offer_busy = false
+	d.add(req)
+	req.ring()
+	hud.press(0)
+	_expect(req.phase == Activity.Phase.OFFER and hud.card_is(req), "gates: the roadside request is up")
+	order_on[0] = true
+	_run(req, STEP * 2.0)
+	_expect(req.idle() and not hud.card_is(req), "gates: a taken food order withdraws a roadside request (PH-01)")
+	order_on[0] = false
+	var caller := _probe(hud, "caller")
+	d.add(caller)
+	caller.ring()
+	_expect(caller.phase == Activity.Phase.RING, "gates: a call rings")
+	d.chase_started()
+	_expect(caller.idle() and not hud.card_is(caller) and d.inbox().is_empty(), "gates: a chase sets the ring aside, no missed call (B02)")
+	caller._next_call = 0.0
+	caller.ring()
+	hud.press(0)
+	_expect(caller.phase == Activity.Phase.OFFER, "gates: an answered call's offer is up")
+	d.chase_started()
+	_expect(caller.idle() and not hud.card_is(caller), "gates: a chase withdraws an offer card, nothing starts under it (B02)")
+	var air := _probe(hud, "flown")
+	air.flown = true
+	d.add(air)
+	d.player_world_block = func(_closing: Activity, air_ok: bool) -> String: return "" if air_ok else "in the air"
+	d._answered(air, "rang_out")
+	d._answered(caller, "rang_out")
+	_expect(d.air_callback("flown") and not d.air_callback("caller"), "gates: the inbox knows which caller flies")
+	_expect(not d.take_from_inbox("caller"), "gates: a ground caller is not called back from the air (PH-03)")
+	_expect(d.take_from_inbox("flown") and air.phase == Activity.Phase.RING, "gates: a flown caller is called back from the air (PH-03)")
+	if air.phase == Activity.Phase.RING:
+		hud.press(1)
+	air.free()
+	caller.free()
+	req.free()
+	hud.free()
 
 
 ## Zuzia's direct offer clears the slot without recording a missed call for dispatch.

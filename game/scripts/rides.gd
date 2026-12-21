@@ -708,6 +708,7 @@ func take_peeked(offer: Dictionary = {}) -> bool:
 func _take_ride(r: Dictionary, source: String) -> bool:
 	var preview := source == "handoff"
 	if r.is_empty() or not can_request() or r["n"] != _base + _offers + int(preview) \
+			or (source == "phone" and str(start_blocker.call()) != "") \
 			or (preview and chosen_pin.is_valid() and not chosen_pin.call().is_empty()) or not _reachable(r, _car_lane(true)):
 		offer_step("phone", "blocked", source)
 		return false
@@ -2171,7 +2172,7 @@ func _night() -> bool:
 
 
 func _rain() -> bool:
-	return weather != null and weather.state == 1
+	return weather != null and weather.raining()
 
 
 ## The job's log (--parody-log): `ride: ...`, in place of the kit's `tag: ...`.

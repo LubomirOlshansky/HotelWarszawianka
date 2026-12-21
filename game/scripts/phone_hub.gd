@@ -18,10 +18,13 @@ signal home_pressed
 signal offer_taken(key: String)
 signal offer_skipped(key: String)
 signal closed
+signal home_layout_changed
+signal home_tick
 ## A ticket's action and the exact activity and chapter for a missed call.
 signal next_pressed(kind: String, id: String)
 signal missed_pressed(tag: String, chapter: String)
 
+const Feedback := preload("res://scripts/feedback.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Rules := preload("res://scripts/phone_rules.gd")
@@ -48,8 +51,6 @@ var pt := 1.0
 var safe := Rect2()
 ## The game's clock for the status line (main.gd: {"hour": float}); the device's when unset.
 var local_clock: Callable
-## The phone owner closes an overlay first and returns true if it used Back.
-var close_overlay: Callable
 
 var _frame: PanelContainer
 var _body: VBoxContainer
@@ -60,6 +61,9 @@ var _head: HBoxContainer
 var opened := false
 var _app := ""
 var _search_id := 0
+var _home_model := {}
+var _home_tick_left := 0.0
+var _feedback: Feedback
 ## The tiles' height now (TILE_H, or TILE_H_ROWS under CO TERAZ?'s rows).
 var _tile_h := TILE_H
 
@@ -68,6 +72,10 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
+
+
+func _ready() -> void:
+	get_viewport().gui_focus_changed.connect(_keep_feedback_focus)
 
 
 ## Shows the phone, on its home, for `model` (phone_rules.gd `model`).
@@ -87,11 +95,36 @@ func open(model: Dictionary) -> void:
 	show_home(model)
 
 
-func _process(_delta: float) -> void:
-	# A Control under a CanvasLayer has no parent to anchor to: keep it the viewport's size.
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	# A Control under a CanvasLayer has no parent to anchor to.
 	var vp := get_viewport_rect().size
-	if visible and size != vp:
+	if size != vp:
 		size = vp
+		if _app == "":
+			show_home(_home_model)
+		else:
+			_place()
+	if _app == "":
+		_home_tick_left -= delta
+		if _home_tick_left <= 0.0:
+			_home_tick_left = 0.25
+			home_tick.emit()
+
+
+func resize_safe(area: Rect2) -> void:
+	if safe == area:
+		return
+	safe = area
+	if _feedback != null:
+		_feedback.safe = safe
+	if not visible:
+		return
+	size = get_viewport_rect().size
+	if _app == "":
+		show_home(_home_model)
+	else:
 		_place()
 
 
@@ -99,9 +132,59 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
+	if _feedback_open():
+		_feedback.close()
 	_app = ""
 	_search_id += 1
 	closed.emit()
+
+
+func back() -> void:
+	if not visible:
+		return
+	if _feedback_open():
+		_feedback.close()
+	elif _app == "":
+		close()
+	else:
+		home_pressed.emit()
+
+
+func _feedback_open() -> bool:
+	return _feedback != null and _feedback.visible
+
+
+func open_feedback(where: String) -> void:
+	if _feedback == null:
+		_feedback = Feedback.new()
+		_feedback.name = "FeedbackCard"
+		_feedback.visible = false
+		add_child(_feedback)
+		_feedback.closed.connect(_feedback_closed)
+	_frame.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	Gamepad.drop_focus(_frame)
+	_feedback.pt = pt
+	_feedback.safe = safe
+	_feedback.where = where
+	_feedback.open()
+
+
+func _keep_feedback_focus(focused: Control) -> void:
+	if _feedback_open() and (focused == null or not _feedback.is_ancestor_of(focused)):
+		var close_button := _feedback.find_child("close", true, false) as Button
+		close_button.grab_focus()
+
+
+func _feedback_closed() -> void:
+	_frame.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+	if visible and _app == "":
+		_focus_pad("app_cotam")
+		home_layout_changed.emit()
+
+
+func shows_trip() -> bool:
+	return visible and _app == "" and not _feedback_open() and _home_model.get("next", {}).get("kind") == "trip" \
+			and _body.has_node("next_ticket")
 
 
 func is_open() -> bool:
@@ -125,30 +208,38 @@ func _gui_input(event: InputEvent) -> void:
 
 
 ## Astra bug hunt 2026-12-07 C09: the phone owns Back while the driving tree is paused.
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 	var key := event as InputEventKey
-	if Gamepad.closes(event) or (key != null and key.pressed and not key.echo
-			and (key.keycode == KEY_ESCAPE or key.physical_keycode == KEY_ESCAPE)):
-		if close_overlay.is_valid() and bool(close_overlay.call()):
-			if Gamepad.in_use():
-				_focus_pad()
-		elif _app == "":
-			close()
-		else:
-			home_pressed.emit()
-		get_viewport().set_input_as_handled()
-	elif event is InputEventJoypadButton and event.is_pressed():
+	if Gamepad.closes(event) or event.is_action_pressed("ui_cancel") or (key != null
+			and key.pressed and not key.echo and (key.keycode == KEY_ESCAPE or key.physical_keycode == KEY_ESCAPE)):
 		Gamepad.note(event)
-		var focused := get_viewport().gui_get_focus_owner()
-		if focused == null or not _body.is_ancestor_of(focused):
-			_focus_pad()
+		get_viewport().set_input_as_handled()
+		back()
+	elif _feedback_open() and event is InputEventJoypadButton and event.is_pressed():
+		Gamepad.note(event)
+		_keep_feedback_focus(get_viewport().gui_get_focus_owner())
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or not (event is InputEventJoypadButton and event.is_pressed()):
+		return
+	if _feedback_open():
+		get_viewport().set_input_as_handled()
+		return
+	Gamepad.note(event)
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused == null or not _body.is_ancestor_of(focused):
+		_focus_pad()
 
 
 # --- the screens ---------------------------------------------------------------------------------
 
 func show_home(model: Dictionary) -> void:
+	var focused := get_viewport().gui_get_focus_owner()
+	var focus_name := str(focused.name) if focused != null and _body.is_ancestor_of(focused) else ""
+	_home_model = model
 	_app = ""
 	_search_id += 1
 	_clear()
@@ -201,8 +292,9 @@ func show_home(model: Dictionary) -> void:
 	_home_bar(false)
 	_fit_home(tiles, model.get("apps", []))
 	_tile_neighbours(tiles)
-	if Gamepad.in_use():
-		_focus_pad()  # after the fit: it makes the tiles again
+	if not _feedback_open() and (Gamepad.in_use() or focus_name != ""):
+		_focus_pad(focus_name)  # after the fit: it makes the tiles again
+	home_layout_changed.emit()
 
 
 ## The D-pad walks the app tiles along their row (C09): left and right are the tile beside, never
@@ -471,8 +563,15 @@ func _home_bar(focus := true) -> void:
 
 
 ## Start on the first enabled control on every screen so the D-pad has a focus target.
-func _focus_pad() -> void:
+func _focus_pad(preferred := "") -> void:
+	if _feedback_open():
+		return
 	Gamepad.focus_all(_body, pt)
+	if preferred != "":
+		var button := _body.find_child(preferred, true, false) as Button
+		if button != null and not button.disabled:
+			button.grab_focus()
+			return
 	for child: Node in _body.find_children("*", "Button", true, false):
 		var button := child as Button
 		if not button.disabled:

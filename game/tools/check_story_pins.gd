@@ -207,7 +207,8 @@ func _story_pins(graph: LaneGraph, map: Node3D, origin: Array, places: Dictionar
 		var meet: Dictionary = meets.get(label, {})
 		_kerb(label + " access road", meet.get("door", {}))
 		if label == "narodowy":
-			_pin("Chapter 4 / meet2 race finish", _xz(meet.get("at", Vector3.INF)))
+			var finish: Dictionary = meet.get("finish", {})
+			_pin("Chapter 4 / meet2 race finish", _xz(finish.get("at", Vector3.INF)), false, true)
 			_pin("meet2 start / exit", _xz(meet.get("gap", Vector3.INF)), false, true)
 		else:
 			_pin(label + " ring gap", _xz(meet.get("gap", Vector3.INF)))
