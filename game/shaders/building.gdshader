@@ -464,7 +464,9 @@ const int M_SKIN = 13;
 const int M_GOTHIC = 14;
 const int M_PANE = 15;
 const int M_ICE = 16;
+// Reserved bridge profiles. check_deck_surface syncs them with landmarks/river.gd.
 const float SWIETO_PYLON_PARAM = 0.375;
+const float SWIETO_STAY_PARAM = 0.75;
 
 // The towers' own skins (landmarks.gd TOWERS, the landmarks loop): M_SKIN's fraction picks the
 // pattern (style / 16), the vertex colour is the glass. Each reads as its tower from the
@@ -1333,11 +1335,11 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 		if (lights_on > 0.001) {
 			// param 0.5: a floodlit painted wall (the Novotel car park's mural), lit well up the facade.
 			glow = col * vec3(1.0, 0.95, 0.9) * mix(0.18, 0.7, float(param > 0.25));
-			// param 0.75: Świętokrzyski stays, from the deck (UV.y = -1) to the shaft (-2).
+			// Świętokrzyski stays, from the deck (UV.y = -1) to the shaft (-2).
 			float t = clamp(-uv.y - 1.0, 0.0, 1.0);
 			float gain = 0.105 + 0.105 * (1.0 - smoothstep(0.0, 0.95, t))
 					+ 0.045 * (1.0 - smoothstep(0.0, 0.16, t));
-			glow = mix(glow, col * vec3(0.92, 0.98, 1.04) * gain, float(abs(param - 0.75) < 0.01));
+			glow = mix(glow, col * vec3(0.92, 0.98, 1.04) * gain, float(abs(param - SWIETO_STAY_PARAM) < 0.01));
 		}
 		return col * (0.96 + 0.06 * value_noise(wp.xz * 0.5));
 	}

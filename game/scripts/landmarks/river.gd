@@ -329,9 +329,11 @@ const SWIETO_LEAN := 7.0                       # its top stands this far back ea
 const SWIETO_GREY := Color("#cfcdc6")
 const SWIETO_STAY := Color("#e6eaee")
 ## The shaft's uplight starts at the deck and the stays fade toward their crowded shaft anchors.
-## The material fractions select these two profiles in building.gdshader.
-const SWIETO_PYLON_MODE := M_STONE + 0.375
-const SWIETO_STAY_MODE := M_MEMBRANE + 0.75
+## The material fractions select profiles in building.gdshader. check_deck_surface syncs its copy.
+const SWIETO_PYLON_PARAM := 0.375
+const SWIETO_STAY_PARAM := 0.75
+const SWIETO_PYLON_MODE := M_STONE + SWIETO_PYLON_PARAM
+const SWIETO_STAY_MODE := M_MEMBRANE + SWIETO_STAY_PARAM
 const SWIETO_MARKER := Color("#c12420")
 func _find_swieto() -> void:
 	var across := Vector2(-SWIETO_WEST.y, SWIETO_WEST.x)
