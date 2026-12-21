@@ -8117,7 +8117,7 @@
     ["COTAM", "COTAM", {"only": "app_cotam"}],
     ["Napisz do autora", "Write to the author", {"only": "app_cotam_sub"}],
     ["Wkrótce", "Soon", {"only": "soon"}],
-    ["Brak kierowców", "No drivers", {"only": "no_ride"}],
+    ["Najpierw wyląduj", "Land first", {"only": "no_ride"}],
     ["Nie teraz", "Not now", {"only": "busy"}],
     ["Szukam…", "Looking…", {"only": "searching"}],
     ["Brak pasażerów w pobliżu", "No passengers nearby", {"only": "none_luber"}],

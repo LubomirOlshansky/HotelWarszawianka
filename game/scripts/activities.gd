@@ -136,6 +136,7 @@ func add(a: Activity, world := Callable()) -> void:
 	a.free_now = may_start.bind(a)
 	a.start_blocker = start_blocker.bind(a)
 	a.request_up = offering.bind(a)
+	a.order_holds_offers = automatic_offers_held
 	a.calls_held = holds_calls.bind(a)
 	a.call_waiting = call_on_pill.bind(a)
 	a.rescue_busy = rescue_busy.bind(a)
@@ -577,6 +578,22 @@ func _rang(a: Activity) -> void:
 		rang.call(a)
 
 
+## The inbox's entry of `tag` can be called back from the air: its activity is flown (the rescue
+## line, the tow). The phone hides the others' rows while flying (phone review 2026-12-20, PH-03).
+func air_callback(tag: String) -> bool:
+	for a in list:
+		if a.tag == tag:
+			return a.flown
+	return false
+
+
+## A police chase has started (police.gd `chase_started`): a ringing call is set aside (no missed
+## call) and an offer card is withdrawn, so nothing accepted mid-chase starts a run under it
+## (phone review 2026-12-20 B02, with R21-1629-1).
+func chase_started() -> void:
+	_take_offer_slot(null)
+
+
 ## A ring or direct offer interrupts any invitation in the slot.
 ## A ring is already in Phase.RING when it calls this, so keep that one.
 func _take_offer_slot(keep: Activity) -> void:
@@ -707,7 +724,7 @@ func take_from_inbox(tag: String, chapter := "?") -> bool:
 			if not a.rings_for(story):
 				_inbox = OfferSlot.inbox_drop(_inbox, tag, story)
 				return false
-			if start_blocker(a) == "":
+			if start_blocker(a, null, false, a.flown) == "":  # a flown caller is called back from the air too
 				a.intent = "inbox"
 				if StoryArc.number(story) > 0:
 					a.call_origin = Activity.CallOrigin.PLAYER  # a callback from the inbox is placed by the player

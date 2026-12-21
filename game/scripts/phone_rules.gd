@@ -102,7 +102,10 @@ static func model(facts: Dictionary) -> Dictionary:
 	# One page (F 18 Dec, Kebabulo plan E): under STORY one row, the work under way, or if none the
 	# next suggestion; a missed call from another friend keeps its one callback row.
 	return {"title": words("title"), "story": story_of(facts.get("story", {})),
-			"active": active, "next": {} if not active.is_empty() or (busy and (pin.is_empty() or pin.get("order", false))) else next_of(facts),
+			# While a chapter drives the player (its route on), the optional row would only close the phone
+			# onto the chapter's route: none (phone review 2026-12-20, PH-02).
+			"active": active, "next": {} if not active.is_empty() or (busy and (pin.is_empty() or pin.get("order", false))) \
+					or str((facts.get("story", {}) as Dictionary).get("action", "")) == "route" else next_of(facts),
 			"missed": [] if busy else missed_of(facts), "apps": apps}
 
 
@@ -224,7 +227,11 @@ static func missed_of(facts: Dictionary) -> Array:
 static func _sub(key: String, facts: Dictionary, enabled: bool) -> Array:
 	match key:
 		"luber":
-			return words("app_luber_sub") if enabled else words("no_ride")
+			# Phone review 2026-12-20 (C09): the player is the driver, so the tile says why it is off:
+			# land first in the air, otherwise something is on.
+			if enabled:
+				return words("app_luber_sub")
+			return words("no_ride") if bool(facts.get("flying", false)) else words("busy")
 		"glodno":
 			return words("app_glodno_sub") if enabled else words("busy")
 		"quests":
