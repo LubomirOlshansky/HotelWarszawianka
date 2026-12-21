@@ -1083,6 +1083,7 @@ const POSTER_W := 96          # pixels round the column (two copies of 48)
 const POSTER_H := 53          # pixels high: 0.62-2.74 m
 const POSTER_SHARE := 6       # one column in six
 const POSTER_PAPER := ["#ffd23f", "#f4f1ea", "#5ad1e6", "#ff8fd8", "#ff7a2f", "#9be36b", "#2a1f3a"]
+const TURNING_POSTER_COLUMN := Vector2(-882.3, 419.9)
 
 
 ## One column in POSTER_SHARE, picked by a hash of where it stands (the same every day),
@@ -1129,6 +1130,11 @@ func _build_column_posters(data: Dictionary) -> void:
 		node.mesh = meshes[k]
 		node.material_override = mat
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if spot.is_equal_approx(TURNING_POSTER_COLUMN):
+			# Reuse the position hash as a phase. The row limits pin the edge samples inside the atlas row.
+			var first_texel_v := (k * POSTER_H + 0.5) / atlas.get_height()
+			var last_texel_v := ((k + 1) * POSTER_H - 0.5) / atlas.get_height()
+			node.set_instance_shader_parameter(&"poster_band_motion", Vector4(1.0, picks[n][0], first_texel_v, last_texel_v))
 		add_child(node)
 		node.global_position = _on_ground(spot)
 		var hit := graph.snap(spot, 60.0)
@@ -1166,7 +1172,8 @@ func _poster_image(img: Image, y0: int, rows: Array, paper: Color, ink: Color) -
 
 ## The poster band: a 16-sided strip round the column a hair outside its band, its UVs
 ## taking rows v0..v1 of the atlas; u runs to the right as seen from outside, and the
-## middle of the first copy (u = 0.25) faces -Z.
+## middle of the first copy (u = 0.25) faces -Z. Keep U unwrapped on each face so the
+## shader can interpolate it before wrapping at the moving seam.
 func _poster_band(v0: float, v1: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
