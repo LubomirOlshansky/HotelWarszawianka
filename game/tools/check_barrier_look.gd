@@ -726,6 +726,14 @@ func _cull_trial() -> void:
 	trial.update(camera)
 	if batch.visible:
 		problems.append("6 a batch whose parent bounds are outside the frustum is hidden")
+	trial.show_all()
+	batch.hide()  # As --exp=noprops does.
+	camera.position.z -= 1000.0
+	trial.update(camera)
+	var hidden_in_view := not batch.visible
+	trial.show_all()
+	if not hidden_in_view or batch.visible:
+		problems.append("6 a batch hidden by something else must stay hidden")
 	view.free()
 
 

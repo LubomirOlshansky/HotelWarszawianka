@@ -92,22 +92,29 @@ static func now(f: Dictionary) -> Dictionary:
 	return step(f)
 
 
-## The story's gold star (story plan v3 G, fix-plan v2 "story star"; F 2026-11-26): one star, on
-## the next chapter's start (story_quests.gd's `at`: Kuba's deck, Darek's kerb, Szymek's pontoon),
-## hidden while anything runs (F 2026-11-08 switched the old star off because it pointed away from
-## a quest he had taken). No toast and no edge arrow (main_nudge.gd knows no "story_" step), so it
-## never nags; the full map's goal line names the chapter. A chapter with no place (the TESŁO:
-## Bartek calls) is words only. The opening is also words only.
-## Facts (story_quests.gd `star_facts`): story_next (id, "" when all done), story_n, story_line
-## ([pl, en], title and friend), story_at (Vector2, INF: no place), busy (bool).
+## The story's gold spot (story plan v3 G, fix-plan v2 "story star"; F 2026-11-26): one mark, on
+## the next chapter's start (story_quests.gd's `at`: Kuba's deck, Darek's kerb, Szymek's pontoon).
+## F 2026-12-21 ("the main mission on the map must always be bold, a gold spot; the others
+## different, smaller"): it stays up while a side job runs (the maps draw it quieter in quest
+## focus), and while the chapter itself runs it rides on that run's target (`story_running`,
+## `story_run_at`: the registry's active target), so the main mission is the gold spot at any
+## moment. (F 2026-11-08 had switched the old star off because it pointed away from a quest he had
+## taken; the run's own target is where it points now.) No toast and no edge arrow (main_nudge.gd
+## knows no "story_" step), so it never nags; the full map's goal line names the chapter. A chapter
+## with no place (the TESŁO: Bartek calls) is words only until it runs. The opening is words only.
+## Facts (story_quests.gd `star_facts`, main.gd): story_next (id, "" when all done), story_n,
+## story_line ([pl, en], title and friend), story_at (Vector2, INF: no place), story_running
+## (bool: the next chapter's first run is under way), story_run_at (Vector2, INF: no target yet).
 static func story(f: Dictionary) -> Dictionary:
 	var id := str(f.get("story_next", ""))
 	if id == "":
 		return _out("done", 1, "", "", Vector2.INF)
 	var line: Array = f.get("story_line", ["", ""])
 	var at: Vector2 = f.get("story_at", Vector2.INF)
+	if bool(f.get("story_running", false)):
+		at = f.get("story_run_at", Vector2.INF)
 	var n := int(f.get("story_n", 0))
-	return _out("story_" + id, n, str(line[0]), str(line[1]), Vector2.INF if bool(f.get("busy", false)) else at)
+	return _out("story_" + id, n, str(line[0]), str(line[1]), at)
 
 
 ## Polish "zlecenie" for `n`: 1 zlecenie, 2-4 zlecenia (not 12-14), else zleceń.
