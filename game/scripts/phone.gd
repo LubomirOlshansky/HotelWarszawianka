@@ -64,8 +64,9 @@ func facts(remember := true) -> Dictionary:
 		for k: Variant in wallet.jobs:
 			jobs_done += int(wallet.jobs[k])
 	var rides: Variant = m.get("rides")
-	var f := {"can_ride": rides != null and rides.can_request() and not bool(m.get("flying")),
-			"busy": busy(), "jobs_done": jobs_done, "missed": _missed() if remember else []}
+	var flying := bool(m.get("flying"))
+	var f := {"can_ride": rides != null and rides.can_request() and not flying, "flying": flying,
+			"busy": busy(), "jobs_done": jobs_done, "missed": _callable(_missed(), flying) if remember else []}
 	f["story"] = _story_next(wallet, f.missed)
 	var status: Dictionary = hud.status_now() if hud.has_method("status_now") else {}
 	if not status.is_empty():
@@ -153,6 +154,15 @@ func _garage_buy() -> Array:
 func _missed() -> Array:
 	var acts: Variant = m.get("activities")
 	return acts.inbox() if acts != null else []
+
+
+## The missed calls that can be called back now: in the air only a flown caller's (the rescue line,
+## the tow); the rest stay in the inbox for after landing (phone review 2026-12-20, PH-03).
+func _callable(missed: Array, flying: bool) -> Array:
+	var acts: Variant = m.get("activities")
+	if not flying or acts == null:
+		return missed
+	return missed.filter(func(e: Dictionary) -> bool: return bool(acts.air_callback(str(e.get("tag", "")))))
 
 
 ## Something is on that a start from the phone would cut across (the map's hold refuses for the

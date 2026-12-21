@@ -277,6 +277,7 @@ shaderids            quick
 shisha               quick
 shisha-run           local     slow
 showers              quick
+signalbindings       quick
 siteground           smoke
 sites                quick
 smooth               quick

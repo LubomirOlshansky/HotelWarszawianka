@@ -51,6 +51,8 @@ const PATH := "user://save.cfg"
 const MEET_POT_KEY := "meet_pending_pot"
 ## An accepted drag rematch's stake and whether a completed loss earned it.
 const MEET_REMATCH_KEY := "meet_rematch"
+## The accepted night's tier and, after the pack race, its finishing place and stake.
+const MEET_NIGHT_KEY := "meet_night"
 ## Legacy chapter number of the friend who should call first after a story result.
 const OWED_CHAPTER_KEY := "qowed"
 ## Stable chapter ID of the friend who should call first after a story result.
@@ -406,6 +408,9 @@ static func damage(cfg: ConfigFile) -> String:
 	if cfg.has_section("keep") and cfg.has_section_key("keep", MEET_REMATCH_KEY) \
 			and not _valid_meet_rematch(cfg.get_value("keep", MEET_REMATCH_KEY)):
 		return "invalid " + MEET_REMATCH_KEY
+	if cfg.has_section("keep") and cfg.has_section_key("keep", MEET_NIGHT_KEY) \
+			and not _valid_meet_night(cfg.get_value("keep", MEET_NIGHT_KEY)):
+		return "invalid " + MEET_NIGHT_KEY
 	return ""
 
 
@@ -1061,6 +1066,28 @@ static func _valid_meet_rematch(saved: Variant) -> bool:
 ## Clear the countdown before settling or quitting it. The caller saves the associated result.
 func clear_meet_rematch() -> void:
 	keep.erase(MEET_REMATCH_KEY)
+
+
+## Save with the run mark, or with the race payment when recording its place and stake.
+func set_meet_night(tier: int, place := 0, stake := 0) -> void:
+	keep[MEET_NIGHT_KEY] = {"tier": tier, "place": place, "stake": stake}
+
+
+## The resumable night's checkpoint. Older saves can have a run mark with no checkpoint.
+func meet_night() -> Dictionary:
+	var saved: Variant = keep.get(MEET_NIGHT_KEY)
+	return saved if _valid_meet_night(saved) else {}
+
+
+static func _valid_meet_night(saved: Variant) -> bool:
+	return saved is Dictionary and saved.get("tier") is int and saved.tier >= 1 and saved.tier <= 4 \
+			and saved.get("place") is int and saved.place >= 0 \
+			and saved.get("stake") is int and saved.stake >= 0
+
+
+## Clear with the run mark at the end of the night.
+func clear_meet_night() -> void:
+	keep.erase(MEET_NIGHT_KEY)
 
 
 ## Loop 3h slice 4: the jobs finished, of every paid kind but NOT_JOBS (a kebab, słoiki, a rescue,
