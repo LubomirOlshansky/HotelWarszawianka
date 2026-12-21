@@ -172,6 +172,25 @@ func _check_rules(digest: PackedStringArray) -> void:
 	_want(Rules.blocking_time(3.75, 0.25, true, 8.0, 1) == 0.0, "one lane must reset the hold")
 	_want(Rules.blocking_time(2.75, 0.25, true, 8.0, 2) < Rules.BLOCK_TIME, "three seconds must stay below the threshold")
 	_want(Rules.gave_way(0, 1, 9.0) and Rules.gave_way(0, 0, 2.0) and not Rules.gave_way(0, 0, 9.0), "gave_way's three cases")
+	# S7a one-slot rule: two owners' prepared moments never both activate, whatever their times.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4711
+	var both := 0
+	var neither := 0
+	for i in 400:
+		var t := float(rng.randi_range(0, 3))
+		var a := Rules.prepare_site("crash_scenes", rng.randi_range(0, 9), Vector2(i, 0.0), t)
+		var b := Rules.prepare_site("road_life", rng.randi_range(0, 9), Vector2(i, 200.0), t + float(rng.randi_range(0, 1)))
+		var ra := Rules.Recency.new()
+		var rb := Rules.Recency.new()
+		var a_ok := Rules.may_activate(a, rb.status(false, b), 100.0, 30.0, false)
+		var b_ok := Rules.may_activate(b, ra.status(false, a), 100.0, 30.0, false)
+		both += int(a_ok and b_ok)
+		neither += int(not a_ok and not b_ok)
+	_want(both == 0 and neither == 0, "prepared peers: %d pairs both activated, %d neither (want exactly one each)" % [both, neither])
+	var quiet := Rules.Recency.new()
+	_want(not Rules.may_activate(Rules.prepare_site("crash_scenes", 1, Vector2.ZERO, 0.0), quiet.status(true, {}), 100.0, 30.0, false),
+			"a moment activated while the peer's consequential moment is active")
 	_want(Rules.honk_at_green(3.0, 4.0, 7.0), "no honk 3 s into a green, 4 m from the line, a car 7 m behind")
 	_want(not Rules.honk_at_green(1.0, 4.0, 7.0) and not Rules.honk_at_green(3.0, 30.0, 7.0) and not Rules.honk_at_green(3.0, 4.0, 20.0),
 			"a honk too soon, too far from the line or with nobody behind")
