@@ -4,6 +4,9 @@
 Usage: /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup \
            --python tools/bake_padel3d_crowd.py -- game/art/padel3d/athletes game/art/padel3d/crowd.glb
 
+To regenerate the three seated bands from the original posed bake:
+    python3 tools/bake_padel3d_crowd.py --from-bake BASE.glb game/art/padel3d/crowd.glb
+
 Each spectator is one athlete without the racket, put into a watching pose, then simplified to a few
 hundred triangles so a MultiMesh can draw a whole stand in one call. The texture coordinate says what
 a part is, not its colour (the crowd shader dresses each person by its instance data):
@@ -15,9 +18,8 @@ import math
 import sys
 from pathlib import Path
 
-import bpy
-from mathutils import Matrix, Vector
-from mathutils.kdtree import KDTree
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from split_padel3d_athletes import Subset, read_glb, write_glb
 
 # Degrees about the model's axes, (bone, pitch forward, yaw, roll), applied from the hips outward.
 SIT = [("hip1", -84, 0, 0), ("hip-1", -84, 0, 0), ("knee1", 80, 0, 0), ("knee-1", 80, 0, 0)]
@@ -173,7 +175,113 @@ def bake(folder: Path, name: str):
     return out
 
 
+def normal(vertices, face):
+    a, b, c = (vertices[i] for i in face)
+    u, v = [tuple(q - p for p, q in zip(a, point)) for point in (b, c)]
+    return tuple(u[i - 2] * v[i - 1] - u[i - 1] * v[i - 2] for i in range(3))
+
+
+def simplify(positions, normals, uv, indices, budget):
+    """Collapse short edges on the welded skin while retaining the per-face paint UV."""
+    lookup = {pos: i for i, pos in enumerate(positions)}
+    faces = [tuple(lookup[positions[j]] for j in indices[i:i + 3])
+             for i in range(0, len(indices), 3)]
+    paint = [uv[indices[i]] for i in range(0, len(indices), 3)]
+    top = max(p[1] for p in positions)
+    positions, normals = list(positions), list(normals)
+    while len(faces) > budget:
+        neighbors = [set() for _ in positions]
+        touching = [set() for _ in positions]
+        for i, (a, b, c) in enumerate(faces):
+            for x, y, z in ((a, b, c), (b, c, a), (c, a, b)):
+                neighbors[x].update((y, z))
+                touching[x].add(i)
+
+        def cost(edge):
+            a, b = edge
+            p, q = positions[a], positions[b]
+            height = (p[1] + q[1]) * 0.5
+            # Reserve edges for the head and shoulders. Shoes and the under-seat
+            # silhouette can take longer collapses before they are visible.
+            weight = 12 if height > top - 0.24 else 4 if height > top - 0.43 else 1
+            if height < -0.18:
+                weight = 0.35
+            kinds = {paint[i][0] for i in touching[a] | touching[b]}
+            return math.dist(p, q) ** 2 * weight * (2 if len(kinds) > 1 else 1)
+
+        edges = ((a, b) for a, links in enumerate(neighbors) for b in sorted(links) if a < b)
+        for a, b in sorted(edges, key=cost):
+            removed = touching[a] & touching[b]
+            # Keep a closed manifold and respect face orientation.
+            if len(removed) != 2 or len(neighbors[a] & neighbors[b]) != 2:
+                continue
+            changed = touching[a] ^ touching[b]
+            midpoint = tuple((p + q) * 0.5 for p, q in zip(positions[a], positions[b]))
+            replacements = {i: tuple(a if j == b else j for j in faces[i]) for i in changed}
+            before = {i: normal(positions, faces[i]) for i in changed}
+            old = positions[a]
+            positions[a] = midpoint
+            if any(sum(p * q for p, q in zip(before[i], normal(positions, face))) <= 0.0
+                   for i, face in replacements.items()):
+                positions[a] = old
+                continue
+            avg = tuple(p + q for p, q in zip(normals[a], normals[b]))
+            length = math.hypot(*avg)
+            if length > 0.0:
+                normals[a] = tuple(v / length for v in avg)
+            faces = [replacements.get(i, face) for i, face in enumerate(faces) if i not in removed]
+            paint = [part for i, part in enumerate(paint) if i not in removed]
+            break
+        else:
+            raise ValueError(f"could not simplify down to {budget} triangles")
+
+    vertices = {}
+    new_indices = []
+    for face, part in zip(faces, paint):
+        for i in face:
+            key = (positions[i], normals[i], part)
+            new_indices.append(vertices.setdefault(key, len(vertices)))
+    pos, norm, uv = zip(*vertices)
+    return pos, norm, uv, new_indices
+
+
+def bake_bands(source: Path, target: Path) -> None:
+    doc, blob = read_glb(source)
+    glb = Subset(doc, blob)
+    glb.out = {"asset": {"version": "2.0"}, "scene": 0, "nodes": [], "meshes": []}
+    poses = {node["name"]: node["mesh"] for node in doc["nodes"]}
+    budgets = {name: (name, 480) for name in ("sit_a", "sit_b", "lean", "clap")}
+    budgets.update({"mid_sit": ("lean", 190), "far_sit": ("lean", 94)})
+    for name in (*budgets, "stand", "cheer", "far_cheer"):
+        original, cap = budgets.get(name, (name, None))
+        prim = doc["meshes"][poses[original]]["primitives"][0]
+        pos, norm, uv = [glb.rows(prim["attributes"][key])[0]
+                         for key in ("POSITION", "NORMAL", "TEXCOORD_0")]
+        indices = [row[0] for row in glb.rows(prim["indices"])[0]]
+        if cap is not None:
+            pos, norm, uv, indices = simplify(pos, norm, uv, indices, cap)
+        attrs = {"POSITION": glb.add(pos, "f", 5126, "VEC3", 34962,
+                                     min=[min(axis) for axis in zip(*pos)],
+                                     max=[max(axis) for axis in zip(*pos)]),
+                 "NORMAL": glb.add(norm, "f", 5126, "VEC3", 34962),
+                 "TEXCOORD_0": glb.add(uv, "f", 5126, "VEC2", 34962)}
+        index = glb.add([(i,) for i in indices], "H", 5123, "SCALAR", 34963)
+        glb.out["nodes"].append({"name": name, "mesh": len(glb.out["meshes"])})
+        glb.out["meshes"].append({"name": name, "primitives": [{"attributes": attrs, "indices": index}]})
+        print("crowd", name, len(indices) // 3, "triangles")
+    glb.out["scenes"] = [{"nodes": list(range(len(glb.out["nodes"])))}]
+    glb.out["buffers"] = [{"byteLength": len(glb.bin)}]
+    write_glb(target, glb.out, glb.bin)
+
+
 def main() -> None:
+    if sys.argv[1:2] == ["--from-bake"]:
+        bake_bands(Path(sys.argv[2]), Path(sys.argv[3]))
+        return
+    global bpy, Matrix, Vector, KDTree
+    import bpy
+    from mathutils import Matrix, Vector
+    from mathutils.kdtree import KDTree
     args = sys.argv[sys.argv.index("--") + 1:]
     folder, target = Path(args[0]), Path(args[1])
     for o in list(bpy.data.objects):
@@ -183,7 +291,9 @@ def main() -> None:
     for o in made:
         o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=str(target.resolve()), export_format="GLB", use_selection=True, export_animations=False, export_materials="NONE", export_yup=True)
+    bake_bands(target, target)
     print("wrote", target, target.stat().st_size)
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,195 @@
+{
+  "version": 1,
+  "face_scale": 1.2,
+  "kinds": [
+    {
+      "id": "lamp.legacy",
+      "family": "lamp",
+      "factory": "lamp",
+      "batch": "lamp",
+      "front": "+X",
+      "height_m": 7.0,
+      "footprint_m": [0.16, 0.16],
+      "heads": [
+        {"local_m": [1.2, 6.85, 0], "channel": "street"}
+      ],
+      "classes": ["arterial", "collector", "local"],
+      "zones": ["office", "tenement", "mdm", "praga"],
+      "source": ["mapped", "gap", "override"],
+      "owner": "map_builder",
+      "shadow": "small",
+      "tier": "all",
+      "triangles": [36, 36],
+      "interaction": "existing"
+    },
+    {
+      "id": "lamp.lantern",
+      "family": "lamp",
+      "factory": "lantern",
+      "batch": "lantern",
+      "front": "radial",
+      "height_m": 5.11,
+      "footprint_m": [0.42, 0.42],
+      "heads": [
+        {"local_m": [0, 4.38, 0], "channel": "street"}
+      ],
+      "classes": ["arterial", "collector", "local"],
+      "zones": ["old_town", "royal_route"],
+      "source": ["mapped", "override"],
+      "owner": "map_builder",
+      "shadow": "small",
+      "tier": "all",
+      "triangles": [156, 156],
+      "interaction": "existing"
+    },
+    {
+      "id": "lamp.kp",
+      "family": "lamp",
+      "factory": "kp_lamp",
+      "batch": "kp_lamp",
+      "front": "+X",
+      "height_m": 7.095,
+      "footprint_m": [0.46, 0.46],
+      "heads": [
+        {"local_m": [0.62, 6.55, 0], "channel": "neutral"}
+      ],
+      "classes": ["arterial", "collector", "local"],
+      "zones": ["royal_route"],
+      "source": ["mapped", "override"],
+      "owner": "map_builder",
+      "shadow": "small",
+      "tier": "all",
+      "triangles": [440, 440],
+      "interaction": "existing"
+    },
+    {
+      "id": "lamp.bent_arm",
+      "family": "lamp",
+      "factory": "bent_arm",
+      "batch": "bent_arm",
+      "front": "+X",
+      "height_m": 6.88,
+      "footprint_m": [0.173205, 0.2],
+      "heads": [
+        {"local_m": [1.2, 6.78, 0], "channel": "street"}
+      ],
+      "classes": ["arterial", "collector", "local"],
+      "zones": ["office", "tenement", "mdm", "praga"],
+      "source": ["override"],
+      "owner": "map_builder",
+      "shadow": "small",
+      "tier": "all",
+      "triangles": [102, 102],
+      "interaction": "existing"
+    },
+    {
+      "id": "lamp.single_pendant",
+      "family": "lamp",
+      "factory": "single_pendant",
+      "batch": "single_pendant",
+      "front": "+X",
+      "height_m": 6.071,
+      "footprint_m": [0.424985, 0.424985],
+      "heads": [
+        {"local_m": [1.2, 5.4, 0], "channel": "street"}
+      ],
+      "classes": ["arterial", "collector", "local"],
+      "zones": ["office", "tenement", "mdm", "praga"],
+      "source": ["override"],
+      "owner": "map_builder",
+      "shadow": "small",
+      "tier": "all",
+      "triangles": [204, 204],
+      "interaction": "existing"
+    },
+    {
+      "id": "lamp.double_pendant",
+      "family": "lamp",
+      "factory": "double_pendant",
+      "batch": "double_pendant",
+      "front": "+X",
+      "height_m": 6.071,
+      "footprint_m": [0.424985, 0.424985],
+      "heads": [
+        {"local_m": [1.2, 5.4, 0], "channel": "street"},
+        {"local_m": [-1.2, 5.4, 0], "channel": "street"}
+      ],
+      "classes": ["arterial", "collector", "local"],
+      "zones": ["office", "tenement", "mdm", "praga"],
+      "source": ["override"],
+      "owner": "map_builder",
+      "shadow": "small",
+      "tier": "all",
+      "triangles": [332, 332],
+      "interaction": "existing"
+    },
+    {
+      "id": "lamp.candelabra",
+      "family": "lamp",
+      "factory": "candelabra",
+      "batch": "candelabra",
+      "front": "radial",
+      "height_m": 18.95,
+      "footprint_m": [4.878084, 4.878084],
+      "heads": [
+        {"local_m": [1.68146075, 16.45, 0.69648385], "channel": "candelabra"},
+        {"local_m": [0.69648385, 16.45, 1.68146075], "channel": "candelabra"},
+        {"local_m": [-0.69648385, 16.45, 1.68146075], "channel": "candelabra"},
+        {"local_m": [-1.68146075, 16.45, 0.69648385], "channel": "candelabra"},
+        {"local_m": [-1.68146075, 16.45, -0.69648385], "channel": "candelabra"},
+        {"local_m": [-0.69648385, 16.45, -1.68146075], "channel": "candelabra"},
+        {"local_m": [0.69648385, 16.45, -1.68146075], "channel": "candelabra"},
+        {"local_m": [1.68146075, 16.45, -0.69648385], "channel": "candelabra"}
+      ],
+      "classes": ["arterial"],
+      "zones": ["mdm"],
+      "source": ["override"],
+      "owner": "map_builder",
+      "shadow": "small",
+      "tier": "all",
+      "triangles": [576, 576],
+      "interaction": "existing"
+    },
+    {
+      "id": "lamp.led.single",
+      "family": "lamp",
+      "factory": "led_single",
+      "batch": "lamp",
+      "front": "+X",
+      "height_m": 9.734,
+      "footprint_m": [0.3, 0.3],
+      "heads": [
+        {"local_m": [1.6, 9.64, 0], "channel": "street"}
+      ],
+      "classes": ["arterial", "collector", "local"],
+      "zones": ["office", "tenement", "mdm", "praga"],
+      "source": ["mapped", "gap", "override"],
+      "owner": "map_builder",
+      "shadow": "small",
+      "tier": "all",
+      "triangles": [80, 80],
+      "interaction": "existing"
+    },
+    {
+      "id": "lamp.led.double",
+      "family": "lamp",
+      "factory": "led_double",
+      "batch": "specimen",
+      "front": "+X",
+      "height_m": 10.694,
+      "footprint_m": [0.3, 0.3],
+      "heads": [
+        {"local_m": [2.2, 10.6, 0], "channel": "street"},
+        {"local_m": [-2.2, 10.6, 0], "channel": "street"}
+      ],
+      "classes": [],
+      "zones": [],
+      "source": [],
+      "owner": "map_builder",
+      "shadow": "off",
+      "tier": "all",
+      "triangles": [128, 176],
+      "interaction": "existing"
+    }
+  ]
+}
