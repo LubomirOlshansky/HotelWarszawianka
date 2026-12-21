@@ -34,6 +34,10 @@ const CALL_TIME: float = 0.9
 const CARD_TIME: float = 1.9
 const SHOT_TIME: float = 0.725
 const FADE_TIME: float = 0.25
+const NO_SETS := Vector2i(-1, -1)
+const SCORE_NAME_SIZE: int = 14
+const SCORE_NAME_WIDTH: float = 112.0
+const SCORE_SET_WIDTH: float = 28.0
 
 ## The words shown on buttons, so the caller can hand in Polish. Missing keys fall back to English.
 var words: Dictionary = DEFAULT_WORDS.duplicate()
@@ -44,6 +48,8 @@ var touch_ui: bool = DisplayServer.is_touchscreen_available()
 
 var _safe: Rect2 = Rect2()
 var _scale: float = 1.0
+## The viewport's font scale and the additional scale applied by the HUD's draw transform.
+var _text_oversampling: float = 1.0
 var _view: Vector2 = Vector2(844.0, 390.0)
 var _rects: Dictionary = {}
 var _layout: Dictionary = {}
@@ -56,6 +62,7 @@ var _pts_us: String = "0"
 var _pts_them: String = "0"
 var _games_us: int = 0
 var _games_them: int = 0
+var _sets: Vector2i = NO_SETS
 var _serving_us: bool = true
 var _counts: Array = []
 var _timing_on: bool = false
@@ -113,17 +120,23 @@ func set_names(us: String, them: String) -> void:
 	queue_redraw()
 
 
-## Points as the strings to show ("0", "15", "Ad"), games, and who serves.
-func set_score(points_us: String, points_them: String, games_us: int, games_them: int, serving_us: bool) -> void:
+## Points as the strings to show ("0", "15", "Ad"), games, who serves, and sets in Full Match.
+func set_score(points_us: String, points_them: String, games_us: int, games_them: int, serving_us: bool,
+		sets: Vector2i = NO_SETS) -> void:
 	if points_us == _pts_us and points_them == _pts_them and games_us == _games_us \
-			and games_them == _games_them and serving_us == _serving_us:
+			and games_them == _games_them and serving_us == _serving_us and sets == _sets:
 		return
+	var columns_changed: bool = (_sets == NO_SETS) != (sets == NO_SETS)
 	_pts_us = points_us
 	_pts_them = points_them
 	_games_us = games_us
 	_games_them = games_them
+	_sets = sets
 	_serving_us = serving_us
-	queue_redraw()
+	if columns_changed:
+		relayout()
+	else:
+		queue_redraw()
 
 
 ## Practice shows counts where a match shows points: [label, count, boxed] for both rows, or [] for
@@ -131,8 +144,12 @@ func set_score(points_us: String, points_them: String, games_us: int, games_them
 func set_counts(rows: Array) -> void:
 	if rows == _counts:
 		return
+	var layout_changed: bool = rows.is_empty() != _counts.is_empty()
 	_counts = rows
-	queue_redraw()
+	if layout_changed:
+		relayout()
+	else:
+		queue_redraw()
 
 
 ## The timing bar: `t` is the marker 0..1, the lime zone runs zone_from..zone_to, coral after it.
@@ -357,21 +374,32 @@ func _scale_for(size_px: Vector2) -> float:
 func relayout() -> void:
 	var px: Vector2 = size if size.x > 1.0 else Vector2(844.0, 390.0)
 	_scale = _scale_for(px)
+	var viewport: Viewport = get_viewport()
+	_text_oversampling = _scale * (viewport.get_oversampling() if viewport != null else 1.0)
 	_view = px / _scale
 	var s: Rect2 = Rect2(_safe.position / _scale, _safe.size / _scale) if _safe.size.x > 0.0 else Rect2(Vector2.ZERO, _view)
 	var mx: float = 0.05 * _view.x
 	var my: float = 0.04 * _view.y
 	var box := Rect2(s.end.x - mx - 98.0, s.end.y - my - 98.0, 98.0, 98.0)
-	_rects.score = Rect2(s.position.x + 20.0, s.position.y + 10.0, 160.0, 52.0)
+	var score_size := Vector2(208.0, 56.0)
+	if not _counts.is_empty():
+		score_size = Vector2(160.0, 52.0)
+	elif _sets != NO_SETS:
+		score_size += Vector2(SCORE_SET_WIDTH, 14.0)
+	var score := Rect2(s.position + Vector2(20.0, 10.0), score_size)
+	_rects.score = score
 	_rects.pause = Rect2(s.end.x - 56.0, s.position.y + 10.0, 36.0, 36.0)
 	_rects.camera = Rect2(s.end.x - 98.0, s.position.y + 10.0, 36.0, 36.0)
-	_rects.timing = Rect2(s.get_center().x - 80.0, s.position.y + 12.0, 160.0, 41.0)
+	var timing := Rect2(s.get_center().x - 80.0, s.position.y + 12.0, 160.0, 41.0)
+	if timing.position.x < score.end.x + 12.0:
+		timing.position.y = score.end.y + 12.0
+	_rects.timing = timing
 	_rects.stick = Rect2(s.position.x + mx, box.position.y, 98.0, 98.0)
 	_rects.swing = Rect2(box.position + Vector2(21.6, 21.6), Vector2(76.4, 76.4))
 	_rects.lob = Rect2(box.position + Vector2(43.2, -42.1), Vector2(52.9, 52.9))
 	_rects.special = Rect2(box.position + Vector2(-40.1, 13.7), Vector2(52.9, 52.9))
 	_rects.hint_bottom = _view.y - 0.06 * _view.y
-	_rects.call_top = s.position.y + 66.3
+	_rects.call_top = maxf(s.position.y + 66.3, timing.end.y + 13.3)
 	# The lesson card sits low between the stick and the shot buttons, clear of the timing bar.
 	var lw: float = minf(430.0, _rects.special.position.x - _rects.stick.end.x - 24.0)
 	_rects.lesson = Rect2(s.get_center().x - lw * 0.5, s.end.y - my - 70.0, lw, 70.0)
@@ -403,13 +431,18 @@ func _text(text: String, centre: Vector2, size_px: float, weight: int, col: Colo
 	if text.is_empty():
 		return 0.0
 	var f: Font = _font(weight)
-	var fs: float = size_px
-	var w: float = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(fs)).x
+	var fs: int = maxi(1, roundi(size_px))
+	var w: float = _text_w(text, fs, weight)
 	if max_w > 0.0 and w > max_w:
-		fs = size_px * max_w / w
-		w = max_w
+		fs = maxi(1, floori(fs * max_w / w))
+		w = _text_w(text, fs, weight)
+		while fs > 1 and w > max_w:
+			fs -= 1
+			w = _text_w(text, fs, weight)
 	var x: float = centre.x if left else centre.x - w * 0.5
-	draw_string(f, Vector2(x, centre.y + 0.3635 * fs), text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(fs), col)
+	draw_string(f, Vector2(x, centre.y + 0.3635 * fs), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col,
+		TextServer.JUSTIFICATION_KASHIDA | TextServer.JUSTIFICATION_WORD_BOUND,
+		TextServer.DIRECTION_AUTO, TextServer.ORIENTATION_HORIZONTAL, _text_oversampling)
 	return w
 
 
@@ -451,16 +484,33 @@ func _draw() -> void:
 	_draw_lesson()
 
 
+## Preserve the name size. Abbreviate a partner's name or trim at the column edge if needed.
+func _score_name(team: String) -> String:
+	if _text_w(team, SCORE_NAME_SIZE, 600) <= SCORE_NAME_WIDTH:
+		return team
+	var names: PackedStringArray = team.split(" / ", false, 1)
+	var label: String = "%s / %s." % [names[0], names[1].left(1)] if names.size() == 2 else team
+	if _text_w(label, SCORE_NAME_SIZE, 600) <= SCORE_NAME_WIDTH:
+		return label
+	while not label.is_empty() and _text_w(label + "…", SCORE_NAME_SIZE, 600) > SCORE_NAME_WIDTH:
+		label = label.left(-1)
+	return label + "…"
+
+
 func _draw_score() -> void:
 	var r: Rect2 = _rects.score
+	var show_sets: bool = _sets != NO_SETS and _counts.is_empty()
+	var header: float = 14.0 if show_sets else 0.0
+	var middle: float = r.position.y + header + (r.size.y - header) * 0.5
+	var points_x: float = r.end.x - 32.0
 	_rr(r, PANEL_DARK, 5.0)
-	_rr(Rect2(r.position.x + 128.0, r.position.y, 32.0, 30.0), LIME, 0.0, 0.0, 5.0, 0.0, 0.0)
-	_rr(Rect2(r.position.x + 128.0, r.position.y + 30.0, 32.0, 22.0), Color(1, 1, 1, 0.13), 0.0, 0.0, 0.0, 5.0, 0.0)
-	_rr(Rect2(r.position.x, r.position.y, 3.0, 26.0), LIME, 0.0, 5.0, 0.0, 0.0, 0.0)
-	_rr(Rect2(r.position.x, r.position.y + 26.0, 3.0, 26.0), CORAL, 0.0, 0.0, 0.0, 0.0, 5.0)
-	draw_line(r.position + Vector2(3.0, 26.0), r.position + Vector2(128.0, 26.0), Color(1, 1, 1, 0.09), 1.0)
-	var y1: float = r.position.y + 13.0
-	var y2: float = r.position.y + 40.0
+	_rr(Rect2(points_x, r.position.y, 32.0, middle - r.position.y), LIME, 0.0, 0.0, 5.0, 0.0, 0.0)
+	_rr(Rect2(points_x, middle, 32.0, r.end.y - middle), Color(1, 1, 1, 0.13), 0.0, 0.0, 0.0, 5.0, 0.0)
+	_rr(Rect2(r.position.x, r.position.y, 3.0, middle - r.position.y), LIME, 0.0, 5.0, 0.0, 0.0, 0.0)
+	_rr(Rect2(r.position.x, middle, 3.0, r.end.y - middle), CORAL, 0.0, 0.0, 0.0, 0.0, 5.0)
+	draw_line(Vector2(r.position.x + 3.0, middle), Vector2(points_x, middle), Color(1, 1, 1, 0.09), 1.0, true)
+	var y1: float = (r.position.y + header + middle) * 0.5
+	var y2: float = (middle + r.end.y) * 0.5
 	if not _counts.is_empty():
 		for i: int in 2:
 			var row: Array = _counts[i]
@@ -469,14 +519,20 @@ func _draw_score() -> void:
 			_text(str(row[1]), Vector2(r.position.x + 109.0, y), 14.5, 600, Color("ecf0ea"), 28.0)
 			_text(str(row[2]), Vector2(r.position.x + 144.0, y), 13.0, 800, INK if i == 0 else WHITE, 30.0)
 		return
-	_text(_name_us, Vector2(r.position.x + 12.0, y1), 12.5, 700, Color.WHITE, 66.0, true)
-	_text(_name_them, Vector2(r.position.x + 12.0, y2), 12.5, 700, WHITE, 66.0, true)
+	_text(_score_name(_name_us), Vector2(r.position.x + 12.0, y1), SCORE_NAME_SIZE, 600, WHITE, SCORE_NAME_WIDTH, true)
+	_text(_score_name(_name_them), Vector2(r.position.x + 12.0, y2), SCORE_NAME_SIZE, 600, WHITE, SCORE_NAME_WIDTH, true)
 	var dot_y: float = y1 if _serving_us else y2
-	draw_circle(Vector2(r.position.x + 88.0, dot_y), 3.0, LIME, true, -1.0, true)
-	_text(str(_games_us), Vector2(r.position.x + 112.5, y1), 14.5, 600, Color("ecf0ea"), 20.0)
-	_text(str(_games_them), Vector2(r.position.x + 112.5, y2), 14.5, 600, Color("ecf0ea"), 20.0)
-	_text(_pts_us, Vector2(r.position.x + 144.0, y1 + 0.5), 15.0, 800, INK, 28.0)
-	_text(_pts_them, Vector2(r.position.x + 144.0, y2), 15.0, 800, Color.WHITE, 28.0)
+	draw_circle(Vector2(r.position.x + 134.0, dot_y), 3.0, LIME, true, -1.0, true)
+	var games_x: float = points_x - 16.0
+	if show_sets:
+		var sets_x: float = games_x - SCORE_SET_WIDTH
+		_text(str(words.get("score_sets", "Sets")), Vector2(sets_x, r.position.y + 10.0), 11.0, 600, MUTED, SCORE_SET_WIDTH)
+		_text(str(_sets.x), Vector2(sets_x, y1), 14.0, 600, WHITE, SCORE_SET_WIDTH)
+		_text(str(_sets.y), Vector2(sets_x, y2), 14.0, 600, WHITE, SCORE_SET_WIDTH)
+	_text(str(_games_us), Vector2(games_x, y1), 14.0, 600, WHITE, 20.0)
+	_text(str(_games_them), Vector2(games_x, y2), 14.0, 600, WHITE, 20.0)
+	_text(_pts_us, Vector2(points_x + 16.0, y1), 16.0, 800, INK, 28.0)
+	_text(_pts_them, Vector2(points_x + 16.0, y2), 16.0, 800, WHITE, 28.0)
 
 
 func _draw_timing() -> void:
