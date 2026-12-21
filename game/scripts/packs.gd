@@ -470,6 +470,19 @@ static func paths_for(data_paths: Array, kind: String, via: Array) -> Array:
 	return out
 
 
+## The player's drive for planning encounters ahead: the car, the road graph, the driving camera
+## and the shown route (null before the navigation is up). Set `vehicle` first; it says when he flies.
+func follow(car: Node3D, graph: LaneGraph, cam: Camera3D, route: Object) -> void:
+	roads = graph
+	camera = cam
+	heading = func() -> Vector2: return Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
+	driving = func() -> bool:
+		var vel: Vector3 = car.vel
+		return not bool((vehicle.call() as Array)[2]) and Vector2(vel.x, vel.z).length_squared() > (3.0 / 3.6) ** 2
+	if route != null:
+		navigation = route.shown_track
+
+
 # --- setup ---------------------------------------------------------------------------------
 
 ## The clubs and raves from the map data (`paths`, `origin`) and the storefronts' venues (their

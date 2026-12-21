@@ -136,7 +136,6 @@ const Police := preload("res://scripts/police.gd")
 const Buses := preload("res://scripts/buses.gd")
 const OldTram := preload("res://scripts/old_tram.gd")
 const CampusCart := preload("res://scripts/campus_cart.gd")
-const TargetRoute := preload("res://scripts/target_route.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const RoadLife := preload("res://scripts/road_life.gd")
 ## Sekretny rave (rave.gd, F's ask 2026-11-06): LEKTI on MORDOR FM, Mati's call, the raves' rigs.
@@ -533,7 +532,6 @@ var _city_was_visible := true
 ## Packs (packs.gd): running clubs, cycling packs, coffee raves; flags --packs=0 (none), --packs-now
 ## (every club and rave on whatever the clock, the packs near the car timed to pass it), --packs-log.
 var packs: Packs
-var target_route: TargetRoute
 ## City-life satire #1 (loud_cars.gd): the car meet at Browary and the loud supercars in traffic.
 ## --loud=N: at most N loud cars at once (default 3; 0: none, and no meet); --loud-log prints
 ## their revs and lines.
@@ -2782,16 +2780,11 @@ func _build_packs(data: Dictionary, world: Node3D) -> void:
 		packs.force_near = Vector2(car.global_position.x, car.global_position.z)
 	packs.clock = tod.local_clock
 	packs.focus = func() -> Vector3: return cam_focus
-	packs.roads = graph
-	packs.camera = cam
-	packs.heading = func() -> Vector2: return Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
-	packs.driving = func() -> bool: return not flying and Vector2(car.vel.x, car.vel.z).length_squared() > (3.0 / 3.6) ** 2
-	if target_route != null:
-		packs.navigation = target_route.shown_track
 	packs.vehicle = func() -> Array:
 		if flying:
 			return [heli.global_position, heli.speed() * 3.6, true]
 		return [car.global_position, car.vel.length() * 3.6, false]
+	packs.follow(car, graph, cam, target_route)
 	if traffic != null:
 		packs.on_screen = traffic.on_screen
 	world.add_child(packs)
