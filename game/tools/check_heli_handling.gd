@@ -12,7 +12,9 @@ extends SceneTree
 ##  8. held left keeps turning with the camera behind it, release settles the camera, and up
 ##     alone flies straight;
 ##  9. with auto_lift off the tower still stops it, as check_landmarks.gd needs;
-## 10. a disabled searchlight skips the ground query while the navigation lights keep working.
+## 10. a disabled searchlight skips the ground query while the navigation lights keep working;
+## 11. lifted over the tower and let go over its roof, it hovers clear of the roof (a car on the
+##     sling too) instead of settling onto it, and ▼ still sets it down there.
 ## Prints "check_heli_handling: OK" or the problems.
 ##   godot --headless --path game --script res://tools/check_heli_handling.gd
 const Heli := preload("res://scripts/heli.gd")
@@ -63,6 +65,8 @@ func _run() -> void:
 	await _quarter()
 	await _sink_onto_low_roof()
 	await _hover_beside()
+	for sling in [0.0, 1.0]:
+		await _linger_over_roof(sling)
 	await _push_into_wall()
 	await _no_lift()
 	_heading_steering()
@@ -225,6 +229,54 @@ func _hover_beside() -> void:
 	print("check_heli_handling: hovering by the tower: %.1f m up" % h.above_ground)
 	if absf(h.above_ground - Heli.CRUISE) > 2.0:
 		bad.append("hovering by the tower moved it to %.1f m (own height %.0f)" % [h.above_ground, Heli.CRUISE])
+	h.free()
+
+
+## 11: lifted over the tower, let go above its roof and linger (F, build 21: "if you linger in the
+## helicopter it keeps wanting to land"): it hovers clear of the roof instead of settling onto it
+## once the lift lets go; ▼ held still sets it down on the roof (a rescue), and it stays there
+## when ▼ is let go.
+func _linger_over_roof(sling: float) -> void:
+	var h := _heli()
+	await process_frame
+	var top := Heli.MAX_SPEED * (1.0 - Heli.LOAD_SLOW * sling)
+	await _cruise(h, Vector3(60, Heli.CRUISE, 0), top * 0.5)
+	h.sling = sling
+	h.steer(Vector2(0.0, -0.5))
+	var t := 0.0
+	while h.global_position.x < 200.0 and t < 20.0:
+		h._physics_process(DT)
+		t += DT
+	h.steer(Vector2.ZERO)
+	var low := INF
+	t = 0.0
+	while t < 8.0:
+		h._physics_process(DT)
+		t += DT
+		if t > 1.0 and h.surface >= TOWER - 0.5:
+			low = minf(low, h.height_above)
+	var need := Heli.LIFT_CLEAR - 1.5 + (Heli.LIFT_ROPE if sling > 0.0 else 0.0)
+	var tag := "lingering over the tower's roof (sling %.0f)" % sling
+	print("check_heli_handling: %s: lowest %.1f m over it, still %s" % [tag, low, "landing" if h.landing else "hovering"])
+	if low == INF:
+		bad.append("%s: never stopped over the roof (x %.0f)" % [tag, h.global_position.x])
+	elif low < need:
+		bad.append("%s: sank to %.1f m over the roof on its own (keep %.1f)" % [tag, low, need])
+	if sling == 0.0:
+		t = 0.0
+		h.climb = -1.0
+		while t < 6.0 and h.height_above > 0.05:
+			h._physics_process(DT)
+			t += DT
+		h.climb = 0.0
+		var sat := h.height_above
+		t = 0.0
+		while t < 3.0:
+			h._physics_process(DT)
+			t += DT
+		print("check_heli_handling: %s: ▼ set it %.2f m over the roof, %.2f m after letting go" % [tag, sat, h.height_above])
+		if sat > 0.5 or h.height_above > 0.5:
+			bad.append("%s: ▼ must still set it down on the roof and leave it there (%.2f, then %.2f m)" % [tag, sat, h.height_above])
 	h.free()
 
 
