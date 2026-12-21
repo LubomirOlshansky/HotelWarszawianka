@@ -436,6 +436,13 @@ func _ui() -> void:
 	var jumped := []
 	fm.teleport.connect(func(p: Vector2) -> void: jumped.append(p))
 	fm._input(_press(JOY_BUTTON_A, true))
+	fm.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	fm._process(fm.HOLD_S + 0.1)
+	if not jumped.is_empty() or not fm.visible:
+		fails.append("MAC-5: a controller hold teleported after window focus loss")
+		hud.open_full_map(Vector2(10.0, 20.0), 0.0, PackedVector2Array())
+	jumped.clear()
+	fm._input(_press(JOY_BUTTON_A, true))
 	fm._input(_press(JOY_BUTTON_Y, true))
 	fm._input(_press(JOY_BUTTON_A, false))
 	fm._input(_press(JOY_BUTTON_B, true))
@@ -704,7 +711,39 @@ func _context(hud: CanvasLayer) -> void:
 	var click := InputEventMouseButton.new()
 	click.pressed = true
 	click.button_index = MOUSE_BUTTON_LEFT
-	click.position = Vector2(5, 5)
+	for control: Control in [hud._gear, hud._phone_button, hud._vehicle_button, hud._minimap]:
+		var was_visible := control.visible
+		control.show()
+		click.position = control.get_global_rect().get_center()
+		hud.set_keys_mode(true, false)
+		hud._input(click)
+		if not hud.keys_mode or not hud.touch_off:
+			fails.append("MAC: a click on %s brought the touch pads back" % control.name)
+		control.visible = was_visible
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	touch.position = hud._gear.get_global_rect().get_center()
+	hud.set_keys_mode(true, false)
+	hud._input(touch)
+	if not hud.keys_mode:
+		fails.append("MAC: a tap on Settings brought the touch pads back")
+	touch.pressed = false
+	hud._input(touch)
+	var container := Control.new()
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(container)
+	var extra := Button.new()
+	extra.position = hud._safe.get_center()
+	extra.size = Vector2(24.0, 24.0)
+	container.add_child(extra)
+	click.position = extra.get_global_rect().get_center()
+	hud.set_keys_mode(true, false)
+	hud._input(click)
+	if not hud.keys_mode:
+		fails.append("MAC: a click on a nested HUD button brought the touch pads back")
+	container.free()
+	hud.set_keys_mode(true, false)
+	click.position = hud._safe.get_center()
 	hud._input(click)
 	if hud.keys_mode or hud.touch_off or top.text.begins_with("M · "):
 		fails.append("P17 a click did not bring the pads back: keys %s, touch_off %s, pill \"%s\"" % [hud.keys_mode, hud.touch_off, top.text])

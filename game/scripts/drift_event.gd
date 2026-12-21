@@ -36,8 +36,9 @@ const GameTimeX := preload("res://scripts/game_time.gd")
 const Lang := preload("res://scripts/lang.gd")
 
 const ID := "bokiem"
-## The car park's row in street_meet.gd MEETS.
-const GATE_ROW := "narodowy"
+## The car park by the stadium, Bokiem's own (it was street_meet.gd's MEETS "narodowy" row, which the
+## night meet's build-23 move to the left bank takes away; the drift stays at the stadium).
+const GATE_SPOT := {"name": ["Parking pod Narodowym", "The car park by the National Stadium"], "ll": [52.241117, 21.043449]}
 const PRIZE_ZL := 800
 const PRIZE_RESPECT := 150
 const LOST_ZL := 250
@@ -144,20 +145,16 @@ func install(ctx: GameCtx) -> bool:
 	return true
 
 
-## The car park's ring on the map from the map's origin ([lat, lon]).
-## The car park's name [pl, en] (street_meet.gd MEETS).
+## The car park's name [pl, en].
 static func gate_name() -> Array:
-	for row: Dictionary in StreetMeet.MEETS:
-		if str(row["id"]) == GATE_ROW:
-			return row["name"]
-	return ["", ""]
+	return GATE_SPOT["name"]
 
 
+## The car park's ring on the map from the map's origin ([lat, lon]).
 static func gate_point(org: Array) -> Vector2:
-	for row: Dictionary in StreetMeet.MEETS:
-		if str(row["id"]) == GATE_ROW:
-			return Notebook.project(org, float(row["ll"][0]), float(row["ll"][1]))
-	return Vector2.INF
+	if org.size() != 2:
+		return Vector2.INF
+	return Notebook.project(org, float(GATE_SPOT["ll"][0]), float(GATE_SPOT["ll"][1]))
 
 
 func setup(world: Node3D) -> void:
