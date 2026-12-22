@@ -67,7 +67,6 @@ func _pz_side(side: String, at: float, c0: float, c1: float) -> float:
 		"s": w = kit_front(_pz(c0, at), _pz(c1, at))
 		"w": w = kit_front(_pz(at, c0), _pz(at, c1))
 		"e": w = kit_front(_pz(at, c1), _pz(at, c0))
-	kit_night("office_rows")
 	return w
 
 
@@ -88,6 +87,7 @@ func _build_pepeo_tower(s: Dictionary) -> void:
 	_g = _ground_under(zone)
 	var g := _g
 	_collide(zone)
+	kit_use(Use.OFFICE)
 	_pz_base(g)
 	_pz_wings(g)
 	_pz_shaft(g)
@@ -202,7 +202,6 @@ func _pz_wings(g: float) -> void:
 		var a: Vector2 = room[2 + k]
 		var b: Vector2 = room[3 + k]
 		var w := kit_front(_pz(a.x, a.y), _pz(b.x, b.y))
-		kit_night("office_rows")
 		kit_curtain(0.0, w, low + 0.7, g + 14.8, 0.9, 2.0, PZ_GLASS_PALE, PZ_FIN, PZ_FRAME)
 	_prism(_pz_rect(28.4, 30.8, 30.6, 32.8), low, low + 0.7, PZ_LEAF, PZ_LEAF, M_STONE, M_STONE)
 	_pz_side("s", 32.9, 19.5, 25.5)
@@ -299,7 +298,7 @@ func _pz_tone(k: int) -> Color:
 func _pz_fin(g: float) -> void:
 	var y0 := g + PZ_BASE
 	var y1 := g + PZ_FIN_TOP
-	var skin := M_SKIN + float(S_DARK) / 16.0
+	var skin := skin_use(S_DARK, Use.OFFICE)
 	_prism(_pz_rect(52.7, 56.1, 0.5, 26.5), g - 1.0, y1, PZ_FIN, PZ_ROOF, skin, M_STONE)
 	_ring_slab(_pz_rect(52.7, 56.1, 0.5, 26.5), y1 - 0.3, y1 + 0.12, 0.1, PZ_COPING)
 	for wall: Array in [["e", 56.1, 0.5, 26.5, 12, y0], ["s", 26.5, 52.7, 56.1, 2, y0], ["n", 0.5, 52.7, 56.1, 2, g]]:

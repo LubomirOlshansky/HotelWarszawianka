@@ -54,7 +54,7 @@ Flat grey-brown roofs with a pale coping. The crown is a parapet box round a sun
 | Stone | `#cdd2d5` (the warm sun turns it cream), crown and panels `#c3c7c8` | `M_STONE` |
 | Dark polished stone | `#4b4a45` | `M_STONE` |
 | Windows | reads as green `#2f7067`; pane colour `#12d69c` because `M_PANE` keeps a seventh of it | `M_PANE` (`kit_ribbon`) |
-| East glass and its grid | `#3f9a80`, lines `#b4d6c8` | `M_SKIN + S_DARK / 16.0`, `M_STONE` |
+| East glass and its grid | `#3f9a80`, lines `#b4d6c8` | `skin_use(S_DARK, Use.OFFICE)`, `M_STONE` |
 | Court | `#7cc6bf` | `M_STONE` |
 | Name and bison | `#2c3f86` | `M_LAMP` |
 
@@ -73,7 +73,7 @@ Profile: office_rows
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| edges | every window row, office floors, a floor at a time | cool white (`#cfe4ff`) | dusk to midnight, a few late | `kit_night("office_rows")` |
+| edges | every window row, office floors, a floor at a time | cool white (`#cfe4ff`) | dusk to midnight, a few late | `kit_use(Use.OFFICE)` |
 | lobby | entrance under the shaft on Grzybowska | warm (`#ffe2b0`) | dusk to dawn | `kit_curtain` display bays |
 | letters | name on all sides of the crown, bison on its west edge | dark blue (`#2c3f86`) | all night | `kit_letters` with `M_LAMP` |
 | aviation | two crown corners | red (`#ff2832`) | all night | `kit_aviation` |
