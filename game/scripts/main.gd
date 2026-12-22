@@ -5782,7 +5782,7 @@ static func _compass_yaw(yaw: float) -> float:
 ## While the game is paused (settings) main.gd doesn't process: the frame count and the
 ## screenshots carry on here.
 func _paused_frame() -> void:
-	if not get_tree().paused or not _started:
+	if not is_inside_tree() or not get_tree().paused or not _started:  # a reload (NEW GAME) takes the scene out while the tree still signals it
 		return
 	if barrier_cull != null:
 		barrier_cull.update(cam)
