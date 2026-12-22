@@ -4,9 +4,8 @@
  "cuts": [
   {"at": 0, "clip": "00-opener-bridge-Narodowy", "in": 0.8, "cloud": "t201"},
   {"at": 1.25, "clip": "experiment/x02-bridge-low-pylon", "in": 1.0, "cloud": "e02"},
-  {"at": 2.54, "clip": "experiment/x01-bridge-from-above", "in": 1.9, "cloud": "e01"},
-  {"at": 3.29, "clip": "experiment/x03-boulevards-long-lens", "in": 2.6, "cloud": "e03"},
-  {"at": 4.04, "clip": "14-Powisle", "in": 1.6, "cloud": "t014"},
+  {"at": 2.54, "clip": "14-Powisle", "in": 1.2, "cloud": "t014"},
+  {"at": 4.04, "clip": "experiment/x03-boulevards-long-lens", "in": 2.6, "cloud": "e03"},
   {"at": 4.79, "clip": "107-police-LUSTERKO", "in": 1.0, "cloud": "t107"},
   {"at": 5.54, "clip": "experiment/x04-LUSTERKO-low-front", "in": 2.4, "cloud": "e04"},
   {"at": 7.04, "clip": "27-palm-ambulance", "in": 1.75, "cloud": "pf"},
