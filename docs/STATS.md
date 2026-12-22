@@ -72,7 +72,7 @@ of git (CLAUDE.md: no keys in tracked files).
 | `stand_approach` | distance_band (under_7, 7_11, 11_30 metres), speed_band (under_8, 8_12, 12_plus m/s), assist (stop assist enabled), seen (guide arrow presented), outcome (entered, passed or turned) | closest sampled approach to the guided stand, once per pass. A return on the approach side counts as turned. Leaving the 70 m radius rearms it |
 | `first_drop` | activity, run, reason (not_now, drove_off, x, stuck or expired: the first ticket ran out unanswered) | the guided order returned to the stand before or after GO |
 | `first_job` | stage (start / end), activity, how, t_play_s (once per install each) | the drop between the guide's beats, the first job and its completion |
-| `chase_end` | how, t_play_s | police chases |
+| `chase_end` | how, level (the highest reached; 0 = a stop with no chase, such as a speed trap), seconds, why (what started it), t_play_s | police chases; level, seconds and why from build 23 |
 | `call` | id, activity, choice, t_play_s | each answer to a ringing call: taken, declined, rang_out (`id` the questline it invites to) |
 | `chapter_start` | id, n, order, replay, t_play_s, previously_skipped (the chapter was skipped before and is now replayed), earned (whether this run can still earn credit) | a story chapter's run starts (`order`: chapters done before it) |
 | `chapter_done` | id, n, order, result, replay, duration_s, t_play_s, previously_skipped (the chapter was skipped before and is now replayed), earned (whether the win earned credit) | a chapter's run ends with a result: silver (finished) or gold (won) |

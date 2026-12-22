@@ -163,7 +163,7 @@ const EVENTS := {
 	## `seconds` of play on the way, `km` driven by car, `fly_s` seconds spent in the heli.
 	"leg_end": {"from": TYPE_STRING, "to": TYPE_STRING, "how": TYPE_STRING, "seconds": TYPE_INT, "km": TYPE_FLOAT,
 			"fly_s": TYPE_INT, "t_play_s": TYPE_INT},
-	"chase_end": {"how": TYPE_STRING, "t_play_s": TYPE_INT},
+	"chase_end": {"how": TYPE_STRING, "level": TYPE_INT, "seconds": TYPE_INT, "why": TYPE_STRING, "t_play_s": TYPE_INT},
 	## The story funnel (plan v3 H, fix-plan v2 PR 2; median session 1.8 min): every answer to a
 	## ringing call (`id` the questline it invites to, or the activity's tag for a plain job; `choice`
 	## taken, declined, rang_out), and each chapter's start and result (`n` its number, `order` the
@@ -671,7 +671,9 @@ func watch(ctx: Dictionary) -> void:
 			activities.call_answered.connect(_on_call)
 	var police: Object = ctx.get("police")
 	if police != null:
-		police.chase_ended.connect(func(how: String) -> void: track("chase_end", {"how": how, "t_play_s": _play}))
+		police.chase_ended.connect(func(how: String) -> void:
+			var c: Dictionary = police.last_chase
+			track("chase_end", {"how": how, "level": c["level"], "seconds": c["secs"], "why": c["why"], "t_play_s": _play}))
 	var first10: Object = ctx.get("first10")
 	_first10 = first10
 	if first10 != null:
