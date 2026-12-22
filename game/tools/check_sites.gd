@@ -299,6 +299,7 @@ func _initialize() -> void:
 	for key: String in BUDGET:
 		_check_site(marks, map, key)
 	_check_wyzwolenia_piers(marks, map)
+	_check_prosta28_gate(marks, map)
 	_check_skins(marks, data)
 	_check_block_overlaps(marks)
 	_check_boats(marks, data)
@@ -3311,6 +3312,48 @@ func _check_wyzwolenia_piers(marks, map: Fakes.BuilderMap) -> void:
 	if probed == 0:
 		problems.append("mdm_wyzwolenia: the pier probe found no arcade")
 	print("check_sites: mdm_wyzwolenia piers: %d probed" % probed)
+
+
+## Prosta 28's glass gate block (spec prosta28_piece.md): the built site has a flat roof over
+## (-2382, 260) more than 20 m above the ground (the stub's ground is flat, so its roof sits at gh + 26),
+## and no car wall crosses the mapped service road through the gate, from (-2387.0, 265.7) to
+## (-2390.5, 253.7) (the whole outline must never be collided).
+func _check_prosta28_gate(marks, map: Fakes.BuilderMap) -> void:
+	var k := -1
+	for i in marks.sites.size():
+		if marks.sites[i]["key"] == "prosta28":
+			k = i
+	if k < 0:
+		problems.append("prosta28: site not found (gate block)")
+		return
+	var rec := Recorder.new()
+	marks.st = rec
+	marks._pick.resize(map._roof_nx * map._roof_nz * 2)
+	marks._pick.fill(0)
+	marks._id = k + 1
+	var walls0 := map._wall_faces.size()
+	marks._run(&"_build_prosta28", [marks.sites[k]])
+	marks._id = 0
+	var spot := Vector2(-2382.0, 260.0)
+	var roofed := false
+	for i in range(0, rec.pos.size() - 2, 3):
+		var a := rec.pos[i]
+		if a.y < 20.0 or absf(rec.pos[i + 1].y - a.y) > 0.01 or absf(rec.pos[i + 2].y - a.y) > 0.01:
+			continue
+		var tri := PackedVector2Array([Vector2(a.x, a.z), Vector2(rec.pos[i + 1].x, rec.pos[i + 1].z), Vector2(rec.pos[i + 2].x, rec.pos[i + 2].z)])
+		if Geometry2D.is_point_in_polygon(spot, tri):
+			roofed = true
+			break
+	if not roofed:
+		problems.append("prosta28: no roof over (-2382, 260) more than 20 m up (the gate block is missing)")
+	var segs: Array[PackedVector2Array] = []
+	var faces := map._wall_faces
+	for i in range(walls0, faces.size() - 5, 6):
+		segs.append(PackedVector2Array([Vector2(faces[i].x, faces[i].z), Vector2(faces[i + 1].x, faces[i + 1].z)]))
+	var hit := _probe_walls(segs, Vector2(-2387.0, 265.7), Vector2(-2390.5, 253.7))
+	if hit < INF:
+		problems.append("prosta28: a car wall crosses the service road through the gate (%.2f m along)" % hit)
+	print("check_sites: prosta28 gate block: roof %s, %d car walls" % ["over the spot" if roofed else "MISSING", segs.size()])
 
 
 ## Distance along from -> to to the first wall segment crossed (INF when none).
