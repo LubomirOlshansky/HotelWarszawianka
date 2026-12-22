@@ -2027,15 +2027,56 @@ func _lit_flat(u: float, y: float) -> float:
 	return pack_pane(0, unpack_pane(mode).y, 0.70) if _flat_warm else mode
 
 
+## The light table of a filmed building (the Młotek light reel, 2026-12-22). A reel puts a site's key
+## in here before the city builds: `FacadeKit.reel_sites["smolna_10"] = []`. That site's windows,
+## shop glass and sign are then built dark, and each glowing pane is listed in the key's array:
+## {kind ("window", "blind", "shop" or "sign"), face, floor, flat, leaf, look (HomeLight), centre,
+## right, up, out, w, h} in world space, on the glass itself, so frames and mullions stay clear.
+## Empty in the game: nothing is listed and every light is built as always.
+static var reel_sites := {}
+var _reel: Variant = null
+var _reel_tag := {"face": "", "floor": 0, "flat": 0, "look": 0, "leaf": 0}
+
+
+## Start (or, with "", end) a site that a reel may light: see `reel_sites`.
+func kit_reel_site(key: String) -> void:
+	_reel = reel_sites.get(key)
+
+
+## Names what the next panes belong to in the reel's table: the face, the storey (0 = the ground
+## floor) and the flat, counted along the face. The leaves count from 0 again.
+func kit_reel_tag(face: String, storey: int, flat: int) -> void:
+	_reel_tag = {"face": face, "floor": storey, "flat": flat, "look": 0, "leaf": 0}
+
+
+## A glowing pane's material: as given in the game; for a filmed site the pane is listed and comes
+## back dark. `a` to `d` are its corners from the bottom left, anticlockwise.
+func _reel_pane(a: Vector3, b: Vector3, d: Vector3, mode: float) -> float:
+	if _reel == null or mode < M_PAVILION or (mode >= M_ATTIC and mode < M_LAMP) or (mode >= M_LAMP + 1.0 and mode < M_PANE) or mode >= M_ICE:
+		return mode
+	var row: Dictionary = _reel_tag.duplicate()
+	var lamp := mode >= M_LAMP and mode < M_LAMP + 1.0
+	row["kind"] = "sign" if lamp else ("shop" if mode < M_ATTIC else "window")
+	row["right"] = (b - a).normalized()
+	row["up"] = (d - a).normalized()
+	row["out"] = Vector3(_b.x, 0.0, _b.y)
+	row["w"] = a.distance_to(b)
+	row["h"] = a.distance_to(d)
+	row["centre"] = (b + d) * 0.5
+	(_reel as Array).append(row)
+	_reel_tag["leaf"] += 1
+	return M_STONE if lamp else (M_PAVILION + 0.96875 if mode < M_ATTIC else pack_pane(1, 0.99, 0.5))
+
+
 ## One flat quad on the current front from u0 to u1 and y0 to y1 (absolute), `v` metres out of
 ## the frame's line, facing out, in material `mode`. Never cut and never registered as a wall.
 func _kquad(u0: float, u1: float, y0: float, y1: float, v: float, col: Color, mode := M_STONE) -> void:
 	if u1 - u0 < 0.005 or y1 - y0 < 0.005:
 		return
 	var keep := _mode
-	_mode = mode
 	var a := _w(u0, v)
 	var b := _w(u1, v)
+	_mode = _reel_pane(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(a.x, y1, a.y), mode)
 	_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y),
 			Vector3(_b.x, 0.0, _b.y), col,
 			Vector2(u0, y0 - _g), Vector2(u1, y0 - _g), Vector2(u1, y1 - _g), Vector2(u0, y1 - _g), y1 - _g)
@@ -2148,6 +2189,7 @@ func kit_home_window(u: float, y: float, h: float, hw: float, sashes: Array, fra
 		state = HomeLight.OPEN if deal < 0.24 else (HomeLight.SIDES if deal < 0.50
 				else (HomeLight.DRAWN if deal < 0.74 else (HomeLight.BLIND if deal < 0.90
 				else (HomeLight.TV if deal < 0.95 else HomeLight.COOL))))
+	_reel_tag["look"] = state
 	_kquad(u - hw - 0.07, u + hw + 0.07, y - 0.07, y + h + 0.07, f + 0.03, frame)
 	var total := 0.0
 	for part: float in sashes:
@@ -2178,6 +2220,8 @@ func kit_home_window(u: float, y: float, h: float, hw: float, sashes: Array, fra
 		var drop := h * (0.30 + 0.35 * _hash01(u + 8.8, y * 0.3))
 		_kquad(u - hw + 0.02, u + hw - 0.02, head - drop, head, f + 0.08,
 				glass.lerp(HOME_CURTAIN, 0.85), pack_pane(0, at, HOME_AMBER))
+		if _reel != null:
+			(_reel as Array)[-1]["kind"] = "blind"
 	_kquad(u - hw, u + hw, head, y + h, f + 0.055, KIT_SHADE)
 	if sill:
 		_kquad(u - hw - 0.14, u + hw + 0.14, y - 0.15, y - 0.07, f + 0.105, frame.lerp(Color.WHITE, 0.35))
@@ -2991,7 +3035,8 @@ func kit_curtain_grid(u0: float, u1: float, cuts: Array, bays: int, glass: Color
 			var x := u0 + bay * column
 			var a := _w(x + half_mullion, _face + 0.055)
 			var b := _w(x + bay - half_mullion, _face + 0.055)
-			_mode = lit_mode if all_lit or Vector2i(column, row) in lit_cells else closed_mode
+			_mode = _reel_pane(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(a.x, y1, a.y),
+					lit_mode if all_lit or Vector2i(column, row) in lit_cells else closed_mode)
 			_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y),
 					normal, glass, Vector2(0.24, 0.47), Vector2(0.84, 0.47),
 					Vector2(0.84, 3.7), Vector2(0.24, 3.7), 3.8)

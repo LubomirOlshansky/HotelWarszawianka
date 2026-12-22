@@ -121,7 +121,7 @@ const BUDGET := {
 	"smolna_16": 2250,
 	"smolna_14": 2420,
 	"smolna_12": 1250,
-	"smolna_10": 1850,
+	"smolna_10": 3000,  # 2026-12-22: every flat window with its curtains, the corner shop and its lettering (docs/landmarks/specs/smolna_10.md)
 	"smolna23": 4250,
 	"smolna38": 2700,
 	"jerozolimskie57": 10000,  # 2026-11-15: the Jerozolimskie row from F's photos: four fronts, canopies, showcases, the building site (measured 9179)
