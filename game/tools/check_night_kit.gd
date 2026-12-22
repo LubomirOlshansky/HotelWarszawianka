@@ -80,6 +80,7 @@ func _initialize() -> void:
 	_check_kit()
 	_check_houses()
 	_check_crowns()
+	_check_reel_sites()
 	_check_tall_fallback()
 	if _fails.is_empty():
 		print("check_night_kit: OK")
@@ -247,6 +248,43 @@ func _check_crowns() -> void:
 			_fails.append("%s is missing crown or strip walls in %s" % [key, missing.keys()])
 		if key == "wtt" and not glazing:
 			_fails.append("wtt has no ribbon glazing above 162 m")
+	map.free()
+
+
+## The reel's light table (facade_kit.gd `reel_sites`): a filmed site builds the same geometry with
+## every listed pane dark, each row can be lit from its place and size alone, and a game build lists nothing.
+func _check_reel_sites() -> void:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	if not data is Dictionary:
+		return  # _check_crowns says so
+	var map := Fakes.BuilderMap.new()
+	var landmarks: GDScript = load("res://scripts/landmarks.gd")
+	for key: String in ["smolna_10"]:
+		var plain := CrownRecorder.new()
+		landmarks.new(map, data).build(plain, Rect2(), key)
+		KIT.reel_sites = {key: []}
+		var filmed := CrownRecorder.new()
+		landmarks.new(map, data).build(filmed, Rect2(), key)
+		var rows: Array = KIT.reel_sites[key]
+		KIT.reel_sites = {}
+		if plain.pos != filmed.pos:
+			_fails.append("%s: the reel's switch changes its shape" % key)
+			continue
+		var changed := 0
+		for i in range(0, plain.pos.size(), 3):
+			if not is_equal_approx(plain.codes[i], filmed.codes[i]):
+				changed += 1
+			if filmed.codes[i] >= KIT.M_LAMP and filmed.codes[i] < KIT.M_LAMP + 1.0:
+				_fails.append("%s: a lamp at %s still glows for the reel" % [key, filmed.pos[i]])
+				break
+		if rows.is_empty() or changed == 0:
+			_fails.append("%s: the reel's switch lists %d panes and darkens %d triangles" % [key, rows.size(), changed])
+		for row: Dictionary in rows:
+			var facing: Vector3 = (row["right"] as Vector3).cross(row["up"])
+			if row["face"] == "" or row["w"] <= 0.0 or row["h"] <= 0.0 or facing.dot(row["out"]) < 0.99:
+				_fails.append("%s: a reel pane without a face, a size or a front: %s" % [key, row])
+				break
+		print("check_night_kit reel: %s lists %d panes" % [key, rows.size()])
 	map.free()
 
 

@@ -2,61 +2,85 @@
 
 ## 1. Identity
 
-A long slab of eight rows facing the parking strip, with wide grouped casements and three repeated narrow balcony stacks. A broad projecting balcony stack marks the street end over a dark glazed corner shop. One raised roof room divides the long flat roof.
+ul. Smolna 10, the post-war slab of flats on the north side of Smolna, footprint about x 26 to 52, z 40 to 85; its long front looks east over the car park towards Młotek. The house number is on the plate beside the entrance (refs/smolna_10/streetview/qKQRbpTgiMSrBDd0lpPdSw_h340.jpg).
+
+1. One straight, thin slab: 44 m long, 9.6 m deep, a ground floor and eight floors of flats.
+2. A stack of deep plaster balconies on the Smolna corner, five of the eight glazed in by their owners, each its own way.
+3. Seven columns of wide four-light windows, with three stacks of small frosted balconies on the six upper floors only.
+4. A one-storey corner shop wrapped round the slab's foot: dark frames, display glass to the pavement, a heavy grey sign band that overhangs both streets.
+5. The big red 10 that rises through the band at the corner.
 
 ## 2. Massing
 
-3D check: refs/aleje_mid/3dtiles/aleje_mid_top.png 2026-12-14, reviewed against the area top and street-facing orbits.
+3D check: refs/smolna_10/3dtiles/smolna_10_top.png 2026-12-22, with the eight orbit views beside it and the LoD2 model.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| Tower-like narrow return | (42, 72), 30.7 m, 45 × 10 m | Eight rows under a long flat deck with a raised roof room | fixed: join the runs on a common 27.8 m deck, with the room rising to about 29.0 m |
-| Low shop wing | (54, 74), 4.3 m, 16 × 11 m | One-storey flat roof against the taller wall | match: retain low wing and separate parapet |
-| Młotek | Smolna 8, east of the return | Separate high-rise beyond the parking strip | not ours: protected existing site |
+| Slab | three stepped runs, 30.7 m | one straight block, 44.1 x 9.6 m, 27.8 m high, eight rows over a ground floor (storey 2.66 m) | fixed: one prism on the surveyed corners, the steps are gone |
+| Stair and lift room | none | one room 9.6 x 8.0 m, 2.3 m over the parapet, almost flush with the west wall, 13.5 m from Smolna | fixed: added with its pale edge |
+| Roof vents | none | three long low ridges (about 4 m) along the west side | fixed: added |
+| Corner shop | (54, 74), 4.3 m, 16 x 11 m | one storey, 15.6 x 10.5 m, dark flat roof with a pale edge | fixed: rebuilt with the entrance recess and the overhanging band |
+| Młotek | Smolna 8, east of the car park | separate high-rise | not ours: its own site |
+| Smolna 12 | the wall to the west | tenement against the slab's west side | not ours: its own site |
 
 ## 3. Facade
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| South | Smolna | 0 | refs/sv_smolna/streetview/AsIRu-yT7OQM2r_Qs4WIHQ_h000.jpg; refs/sv_smolna/streetview/ogA3VgqAWkmZX5TgCG0Hig_h270.jpg | yes | Mostly blind end, small lights at the join and dark glazed corner shop. |
-| East | Parking strip | 90 | refs/sv_smolna/streetview/ogA3VgqAWkmZX5TgCG0Hig_h270.jpg; refs/aleje_mid/3dtiles/aleje_mid_h270.png | yes | Broad groups of casements over the dark shop, one wider end balcony stack and three narrower repeated stacks. |
+| East | car park, Młotek | 90 | refs/smolna_10/streetview/Ghlo0_QvdIQdDmT_iZZrEw_h297.jpg; refs/smolna_10/streetview/zoom_h302_p24.jpg | yes | corner balcony stack, seven columns of four-light windows, three stacks of small balconies from the second floor of flats up, the shop's five display bays, two with posters and three behind ochre film |
+| South | Smolna | 0 | refs/smolna_10/streetview/qKQRbpTgiMSrBDd0lpPdSw_h340.jpg; refs/smolna_10/streetview/zoom_h336_p12.jpg | yes | a blind plaster end with one column of small windows by the west edge, a dark shop front with an ochre panel, the steps, the shop's three bays and the red 10 |
+| North | the yard | 180 | none (behind trees on private land; read from the 3D view, h180) | no | two columns of windows |
+| West | Smolna 12's yard | 270 | none (a party wall over the neighbours' roofs; read from the 3D view, h270) | no | no windows: a real blank party wall |
 
-The east façade is distributed west-to-north along the three mapped segments as [1.16, 1, 1.12], [1, 1.19, 1, 1.19], [1, 1]. The grouped windows have three-light frames. Narrow projecting balconies alternate with the broad groups, and the street-end stack uses wider slabs. One line of small lights follows the office seam on the mostly blind end. Dark glass and a continuous-height fascia wrap the corner and the low shop wing.
+East front, metres from the Smolna corner: balcony stack 0 to 3.45, window columns at 6.62, 12.0, 18.2, 23.75, 29.9, 35.5 and 41.6, balcony doors at 14.75, 26.5 and 38.25. First sill 5.85 m over the base, storeys 2.66 m. Balconies on the corner from the top: glazed, glazed, open, glazed, open, glazed, open, glazed. North of the shop the ground floor is a dark band.
+
+The sign is a parody: the tenant is a gym named DYCHA, slang for a tenner, for the house number. The band also lists SIŁOWNIA, SOLARIUM, FITNESS, FRYZJER, SAUNA.
 
 ## 4. Roof
 
-A long flat roof with pale parapets and a single raised roof room. The retail wing stays one storey. The far return is read from the aerial view and uses a lean rhythm. See the area top in Massing. Roof levels were cross-checked against local GUGiK LoD2.
+Flat brown-red felt behind a raised pale parapet, the stair and lift room and three vents. The shop's roof is dark grey with a pale edge. Read from the top view.
 
 ## 5. Colour and material
 
-Warm grey plaster #b2aca1, masonry base #77716b, cool pale frames #d9d9d1 and grey-red flat roof #6b605b. Walls, frames and roofs use shared stone modes. Window panes use the shared night profile.
+Plaster #bfbeb7, coping #e4e1d7, roof #5d5250, sign band #45454a, the ten #d5333c, letters #f3f1ea, steps #a9a7a1, balcony glass #8fa0a2, white window frames. All in the shared stone, pane and lamp materials.
 
 ## 6. Ground
 
-Sample ground at each volume and follow the existing street edge. Collide against the volume walls. Preserve street paving and keep open court footprints free of a roof slab.
+The slab stands at 5.96 m; Smolna falls to 5.38 m at the shop's corner, so the shop has a plinth up to 1 m high there. Five grey steps with steel handrails rise to the recessed entrance. The pavement and the car park are untouched. Both volumes collide.
 
 ## 7. Night and hours
 
-Night check: no night photo (cloud proxy blocks Commons/Flickr), family default + curator night score docs/design/aleje-smolna-reel-plan.md
+Night check: no night photo (no street-level or Commons night photo shows this house; F's dusk photo of Młotek next door sets the look of the windows), family default
 
-Family: residential grid
+Family: residential grid, neon and letters
 
 Profile: flats_warm
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| none | — | — | — | Ordinary panes through the specified profile |
+| letters | the sign band on Smolna and the car park side | white | all night | kit_letters in M_LAMP |
+| crown | the red 10 at the shop's corner | red #d5333c | all night | _s10_ten in M_LAMP |
+| lobby | shop glass and the entrance recess, with lit posters | pale warm and amber, coloured posters | all night | kit_curtain_grid in home panes, rank 0 |
 
-By day and in rain: The Smolna face picks up the low sun and the glass stays blue-grey. The small groups of panes give a faint wet-street reflection behind the brighter houses on the foreground.
+The flats are homes, not an office (F, 2026-12-22): `kit_home_window` gives every room its own lamp, curtains, blind or TV and furniture on the sill, brightest at the ceiling: the look F chose from the Młotek reel's preview. A glazed balcony lights with its flat.
+
+For the light reel every pane is listed by `FacadeKit.reel_sites["smolna_10"]` (docs/design/facade-kit.md).
+
+By day and in rain: the low morning sun lights the long front and the balcony stack throws its shadow along it; at night the wet car park carries the shop's band of light and the red of the ten.
 
 ## 8. Detail level and budget
 
-L2. Triangle budget 1850. The estimate includes pitched or layered roofs, measured frontage rhythms, and lean detailing on court walls. Compare the top and street views and render the four hours at driving zoom.
+L2. Triangle budget 3000. About half of it is windows with curtains, a quarter the lettering.
 
 ## 9. Parts
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| ranges | Separate prism volumes and pitched or flat caps | Heights in Massing | Within the surveyed parcel | Plaster and grey roofing | Distinct roof edges and open courts |
-| frontage | `kit_rhythm`, `kit_casements` and facade trim | Rhythm and rows above | Public elevation | Pale frames and tinted panes | Individual street elevations |
-| yard | `kit_panes` and plain walls | Fewer panes per range | Court and return faces | Plaster and shared glazing | Roof step and plain party walls |
+| slab | prism, `_s10_parapet` | 44.1 x 9.6 x 27.8 m | surveyed corners | plaster, felt roof | 1 |
+| roof room | prism and `kit_ledge_ring` | 9.6 x 8.0 x 2.3 m | 13.5 m from Smolna, west side | plaster | 1 |
+| corner stack | `kit_balcony_run` solid, `kit_home_window` | 3.4 m wide, 1.1 m deep, 8 floors | Smolna corner | plaster, glazing | 2 |
+| windows | `kit_home_window` | 3.2 x 1.27 m, four lights | 7 columns x 8 floors | white frames, curtains | 3 |
+| small balconies | `kit_balcony_run` glass, `kit_home_window` as the door | 1.6 m wide, 0.95 m deep | 3 stacks, 6 upper floors | frosted glass | 3 |
+| shop | prism, `kit_curtain_grid`, `kit_stair_flight` | 15.6 x 10.5 x 4.9 m | the corner | dark frames, display glass | 4 |
+| sign band | prism and `kit_letters` | 1.35 m high, 0.9 m overhang | round the shop | dark grey, lit letters | 4 |
+| the ten | `_s10_ten` | 2.8 m high (about 2 m in reality) | the corner on Smolna | red lamp | 5 |
