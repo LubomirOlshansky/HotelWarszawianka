@@ -298,7 +298,7 @@ func load_file() -> void:
 	ghost_scale = float(cfg.get_value("display", "ghost_scale", ghost_scale))
 	if not ghost_scale in FollowCamera.GHOST_SCALES:
 		ghost_scale = 1.0
-	camera_view = clampi(int(cfg.get_value("display", "camera_view", FollowCamera.VIEW_NORMAL)), 0, FollowCamera.VIEW_TOP_FOLLOW)
+	camera_view = clampi(int(cfg.get_value("display", "camera_view", FollowCamera.VIEW_NORMAL)), 0, FollowCamera.VIEW_CABIN)
 	if not cfg.has_section_key("display", "camera_default") and camera_view == FollowCamera.VIEW_NORMAL and pitch in [40.0, 50.0]:
 		camera_view = FollowCamera.VIEW_RISING
 		pitch = FollowCamera.DEFAULT_PITCH

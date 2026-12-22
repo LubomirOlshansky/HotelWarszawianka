@@ -134,6 +134,8 @@ const AUTO_OFF_ON := [["Auto", "Auto"], ON_OFF[0], ON_OFF[1]]
 const RIVALS := [["Luzik", "Easier"], ["Normalnie", "Normal"], ["Ostro", "Harder"]]
 ## F 2026-11-17: DEV's camera view (settings.gd `camera_view`).
 const CAMERA_VIEW := [["Normalny", "Normal"], ["Z góry", "Top"], ["Z lotu", "Aerial"], ["Rising", "Rising"], ["Top+", "Top+"]]
+## F 2026-12-22: DEV's street-level views (eye_view.gd `pick`): off, behind the car, from inside it.
+const STREET_CAM := [ON_OFF[0], ["Za autem", "Behind"], ["Z kabiny", "Inside"]]
 ## grades.gd SETTING, in its order.
 const GRADE := [["Natura", "Natural"], ["Neon", "Neon"], ["Klasyk", "Classic"], ["Taco", "Taco"]]
 ## F (2026-11-07): the camera's angle over the ground (30° the default); 2026-11-24 a fourth choice,
@@ -874,12 +876,15 @@ func _dev_page(body: Control) -> Control:
 	_heading(drive[8], "Czucie jazdy", "Driving feel")
 	_steps(drive[8], "feel_trial", FeelTune.options("feel_trial"), 420.0)
 	# KAMERA
-	var cam := _cells(_dev_sections[1], [2, 2])
-	_heading(cam[0], "Kamera za autem", "Camera follows the car")
-	_segments(cam[0], "camera", CAMERA)
+	var cam := _cells(_dev_sections[1], [1, 2, 2])
+	# F 2026-12-22: the low chase behind the car and the driver's own view, to try (eye_view.gd).
+	_heading(cam[0], "Widok z ulicy (test)", "Street view (test)")
+	_segments(cam[0], "street_cam", STREET_CAM)
+	_heading(cam[1], "Kamera za autem", "Camera follows the car")
+	_segments(cam[1], "camera", CAMERA)
 	# F 2026-11-17: the camera view (follow_camera.gd VIEW_*): the game's, top-down, aerial.
-	_heading(cam[1], "Widok kamery", "Camera view")
-	_segments(cam[1], "camera_view", CAMERA_VIEW)
+	_heading(cam[2], "Widok kamery", "Camera view")
+	_segments(cam[2], "camera_view", CAMERA_VIEW)
 	# F 2026-12-03 ("a slider from almost 0 degrees to the top view, to try the options"): the camera's
 	# angle in 5° steps (follow_camera.gd TEST_PITCHES, then top-down) and the see-through window's
 	# size round the car (GHOST_SCALES), to find the view where a car behind a wall stays readable.
@@ -887,13 +892,13 @@ func _dev_page(body: Control) -> Control:
 	for a: float in FollowCamera.TEST_PITCHES:
 		angles.append(["%d°" % roundi(a), "%d°" % roundi(a)])
 	angles.append(["Z góry", "Top"])
-	_heading(cam[2], "Kąt kamery (test)", "Camera angle (test)")
-	_steps(cam[2], "dev_pitch", angles, 200.0)  # 200 pt fits a cell on a 375 pt phone (as traffic)
+	_heading(cam[3], "Kąt kamery (test)", "Camera angle (test)")
+	_steps(cam[3], "dev_pitch", angles, 200.0)  # 200 pt fits a cell on a 375 pt phone (as traffic)
 	var windows: Array = []
 	for s: float in FollowCamera.GHOST_SCALES:
 		windows.append(["×%s" % str(s), "×%s" % str(s)])
-	_heading(cam[3], "Okno przez budynki (test)", "See-through window (test)")
-	_steps(cam[3], "ghost", windows, 200.0)
+	_heading(cam[4], "Okno przez budynki (test)", "See-through window (test)")
+	_steps(cam[4], "ghost", windows, 200.0)
 	# WYGLĄD
 	var look := _cells(_dev_sections[2], [1, 1, 1])
 	# Settings redesign step 3 (F 2026-11-23): the time of day (the game runs its own clock, F

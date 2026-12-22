@@ -1273,6 +1273,14 @@ var _cam_x := Vector3.RIGHT
 var _cam_y := Vector3.UP
 var _cam_k := 1.0
 var _view_mid := Vector2.ZERO
+## The street-level views (eye_view.gd, DEV): the camera is a perspective lens. The cars' band is then
+## LENS_HALF round a point LENS_AHEAD m up the road, a car counts as seen up to LENS_SEEN m away, and
+## LENS_NEAR m round the lens always.
+var _lens := false
+const LENS_AHEAD := 70.0
+const LENS_HALF := Vector2(70.0, 110.0)
+const LENS_SEEN := 120.0
+const LENS_NEAR := 4.0
 ## ... and the junction cars' ground positions, so the pair test rejects far pairs on a packed
 ## array instead of reading two drivers' properties.
 var _jc_at := PackedVector2Array()
@@ -1784,13 +1792,19 @@ func _update_view() -> void:
 	var b := cam.global_transform.basis
 	var o := cam.global_position
 	var f := -b.z
+	_lens = cam.projection == Camera3D.PROJECTION_PERSPECTIVE
 	var t := (player_pos.y - o.y) / minf(f.y, -0.05)
 	var c := o + f * t
+	if _lens:
+		# A street-level view (eye_view.gd) sees along the road: the band of cars reaches further ahead.
+		c = player_pos + Vector3(f.x, 0.0, f.z).normalized() * LENS_AHEAD
 	view_centre = Vector2(c.x, c.z)
 	view_right = Vector2(b.x.x, b.x.z).normalized()
 	view_ahead = Vector2(f.x, f.z).normalized()
 	var vp := cam.get_viewport().get_visible_rect().size
 	view_half = Vector2(cam.size * vp.x / maxf(vp.y, 1.0) * 0.5, cam.size * 0.5 / maxf(-f.y, 0.2))
+	if _lens:
+		view_half = LENS_HALF
 	_view = Rect2(Vector2.ZERO, vp).grow(vp.y * 0.06)
 	_cam_o = o
 	_cam_x = b.x
@@ -1801,9 +1815,21 @@ func _update_view() -> void:
 
 func on_screen(p: Vector3, height: float) -> bool:
 	var r := p - _cam_o
+	if _lens:
+		return _in_lens(r, height)
 	var at := Vector2(_view_mid.x + r.dot(_cam_x) * _cam_k, _view_mid.y - r.dot(_cam_y) * _cam_k)
 	var up := height * _cam_k
 	return _view.has_point(at) or _view.has_point(at + Vector2(_cam_x.y * up, -_cam_y.y * up))
+
+
+## Through a street-level lens: `r` (from the camera) within LENS_SEEN m and the picture, or so close
+## that part of a car may stand in it.
+func _in_lens(r: Vector3, room: float) -> bool:
+	var deep := -r.dot(cam.global_basis.z)
+	if deep < -LENS_NEAR or deep > LENS_SEEN:
+		return false
+	var tall := tan(deg_to_rad(cam.fov) * 0.5) * maxf(deep, 0.0) + room + LENS_NEAR
+	return absf(r.dot(_cam_y)) < tall and absf(r.dot(_cam_x)) < tall * _view_mid.x / maxf(_view_mid.y, 1.0)
 
 
 ## Readable action anchors use the actual viewport. Spawn culling uses the wider on_screen band.
@@ -4949,6 +4975,8 @@ func _avoid_edge_exit(d: Driver) -> void:
 ## At a jump, include the car's footprint beyond the screen projection of its centre.
 func _edge_on_screen(d: Driver, p: Vector3) -> bool:
 	var rel := p - _cam_o
+	if _lens:
+		return _in_lens(rel, d.length)
 	var at := Vector2(_view_mid.x + rel.dot(_cam_x) * _cam_k, _view_mid.y - rel.dot(_cam_y) * _cam_k)
 	var margin := Vector2(d.size.x, d.length).length() * 0.5 * _cam_k
 	var view := _view.grow(margin)
