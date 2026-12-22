@@ -7,7 +7,8 @@ extends SceneTree
 ## and the photo fronts (game/data/photo_fronts.json, drawn from F's photos) score at least
 ## MIN_CLASSIC (share of "classic" fronts landing in a pre-war type) and MIN_MODERN (share of
 ## "fins" and "ribbon" fronts landing in a post-war or office type), each on its own so always
-## answering one family cannot pass. Prints an estimate of the typed houses per zone by the OSM
+## answering one family cannot pass. Low homes, sheds, garages and schools carry the low house type
+## (no shop windows) and Jazdów's houses their dark timber, on both paths. Prints an estimate of the typed houses per zone by the OSM
 ## rule (the game's own count is the build's `house types:` line).
 ##   godot --headless --path game --script res://tools/check_house_types.gd
 
@@ -27,7 +28,7 @@ func _initialize() -> void:
 	for key in types:
 		var t: Dictionary = types[key]
 		_expect(int(t.get("rhythm", -1)) in [0, 1, 2, 3], "type %s has a drawn rhythm 0-3" % key)
-		_expect(str(t.get("family", "")) in ["prewar", "postwar", "office"], "type %s has a family" % key)
+		_expect(str(t.get("family", "")) in ["prewar", "postwar", "office", "low"], "type %s has a family" % key)
 		for c in t.get("walls", []):
 			var col := Color.from_string(str(c), Color(0, 0, 0, 0))
 			_expect(col.a > 0.0, "type %s colour %s parses" % [key, c])
@@ -50,6 +51,13 @@ func _initialize() -> void:
 		_expect(not mix.is_empty(), "zone %s has a mix" % id)
 		for k in mix:
 			_expect(types.has(str(k)) and float(mix[k]) > 0.0, "zone %s mixes known type %s" % [id, k])
+			_expect(int(k) != HouseTypes.LOW_HOUSE, "zone %s mixes no low houses (low_type gives them)" % id)
+		var low: Dictionary = z.get("low", {})
+		for k in low:
+			_expect(not (low[k] as Array).is_empty(), "zone %s low kind %s has colours" % [id, k])
+			for c in low[k]:
+				var col := Color.from_string(str(c), Color(0, 0, 0, 0))
+				_expect(col.a > 0.0 and col.s <= MAX_SATURATION, "zone %s low colour %s parses and is not loud" % [id, c])
 
 	# The rules on made-up houses.
 	_expect(HouseTypes.family(false, 18.0, 3.9, 30.0, 14.0, false) == "prewar", "3.9 m floors read pre-war")
@@ -112,12 +120,54 @@ func _initialize() -> void:
 	# The photo fronts and the census, from the baked map.
 	_expect(map is Dictionary, "res://map/centrum.json loads (run tools/setup_map.sh)")
 	if map is Dictionary:
+		_low_houses(map, types)
 		_photo_score(map, types)
 		_keep_looks(map)
 		_census(map)
 	if failed == 0:
 		print("check_house_types: OK")
 	quit(1 if failed > 0 else 0)
+
+
+## No shop fronts on low homes, sheds, garages and schools (F, 2026-12-22: Jazdów's timber houses
+## looked like a row of shops). An untyped wall's ground floor is shop windows in the shader, so
+## every such building in the map must get a type, on both paths, and that type must have none.
+func _low_houses(map: Dictionary, types: Dictionary) -> void:
+	var row: Array = types.get(str(HouseTypes.LOW_HOUSE), {}).get("facade", [])
+	_expect(row.size() == 20 and float(row[8]) == 0.0, "the low house has no shop windows")
+	_expect(HouseTypes.low_type(-1, "retail", 5.0) == 0 and HouseTypes.low_type(-1, "yes", 5.0) == 0, "a low shop stays a shop")
+	_expect(HouseTypes.low_type(-1, "school", 14.0) == 0, "a tall school is no low house")
+	var Builder: GDScript = load("res://scripts/map_builder.gd")
+	var mb: Node3D = Builder.new()
+	var jazdow := 0
+	var low := 0
+	for bld: Dictionary in map.get("buildings", []):
+		var kind := str(bld["kind"])
+		var h := float(bld.get("h", 0.0))
+		var p: Array = bld.get("p", [])
+		if p.size() < 6 or h >= 8.0 or not HouseTypes.LOW_KINDS.has(kind):
+			continue
+		var poly := PackedVector2Array()
+		var box := Rect2(Vector2(p[0], p[1]), Vector2.ZERO)
+		for i in range(0, p.size() - 1, 2):
+			poly.append(Vector2(p[i], p[i + 1]))
+			box = box.expand(poly[-1])
+		var at := box.get_center()
+		low += 1
+		if mb._osm_house_type(bld, poly, h, at, 7) != HouseTypes.LOW_HOUSE:
+			_expect(false, "the low %s at %s is typed on the OSM path" % [kind, at])
+		if HouseTypes.zone_id(HouseTypes.zone_at(at)) != "jazdow" or kind != "detached":
+			continue
+		jazdow += 1
+		_expect(mb._osm_house_colour.a > 0.0 and mb._osm_house_colour.v < 0.4, "the Jazdów house at %s is dark timber" % at)
+		if Geometry2D.is_point_in_polygon(at, poly):
+			mb.data = {"buildings": [bld]}
+			var run := _typed_run(mb, at, h, Color(0.8, 0.8, 0.8))
+			_expect(HouseTypes.decode(run[1]) == HouseTypes.LOW_HOUSE and (run[0] as Color).v < 0.4,
+					"the Jazdów house at %s is dark timber on the LoD2 path" % at)
+	_expect(jazdow > 0, "Jazdów has its houses")
+	print("low houses: %d with no shop front, %d timber houses in Jazdów" % [low, jazdow])
+	mb.free()
 
 
 ## The looks F kept (house_types.json keep_look, 2026-12-13: Smolna 23 lost its grey look to the

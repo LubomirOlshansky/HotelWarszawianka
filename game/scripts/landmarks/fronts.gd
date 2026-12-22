@@ -281,6 +281,11 @@ func _build_block(site: Dictionary) -> void:
 		plain[int(k)] = true
 	var facade_i := -1
 	var piure_wins: Array = []
+	# The measured roof over the model's walls (block_fit.gd), when this block keeps one.
+	var fit: BlockFit.Block = fit_block(site)
+	if fit != null:
+		_fit_open(site, fit, d, data, at)
+	var wall_col := {}  # plaster colour -> area, for the pieces that close a gap under the roof
 	for grp: Dictionary in d["groups"]:
 		var col := Color(grp["color"])
 		var role: String = grp["role"]
@@ -300,6 +305,10 @@ func _build_block(site: Dictionary) -> void:
 			n = n.normalized()
 			if n.y < -0.3:
 				n = -n
+			if fit != null and not _fit_tri(fit, q, n):
+				continue
+			if fit != null and absf(n.y) < 0.3 and role != "glass":
+				wall_col[col] = float(wall_col.get(col, 0.0)) + (q[1] - q[0]).cross(q[2] - q[0]).length()
 			if wins and absf(n.y) < 0.3:
 				piure_wins.append([q[0], q[1], q[2], n])
 			if role == "roof":
@@ -327,9 +336,75 @@ func _build_block(site: Dictionary) -> void:
 	if piure:
 		_piure_strips(piure_wins)
 	if not plain.is_empty():
-		_glaze_block(str(site["block"]), ox, oz, seed)
+		_glaze_block(str(site["block"]), ox, oz, seed, fit)
+	if fit != null:
+		_fit_skirts(fit, wall_col)
 	_mode = keep
 	_collide_raw(site)
+
+
+## The measured roof over a modelled block that keeps one, or null (its own roof, or none here).
+func fit_block(site: Dictionary) -> BlockFit.Block:
+	return block_fit.block((site["zone"] as Array)[0]) if block_fit != null and site.has("lod2_roof") else null
+
+
+## Reads the model once before it is drawn, for its towers (BlockFit.Block.cap) and
+## for the wings nothing roofs (close_open).
+func _fit_open(site: Dictionary, fit: BlockFit.Block, d: Dictionary, data: PackedByteArray, at: int) -> void:
+	var up: Array = []
+	var lids: Array[PackedVector2Array] = []
+	for grp: Dictionary in d["groups"]:
+		var tris: int = grp["n"]
+		for i in tris if grp["role"] != "glass" else 0:
+			var q: Array[Vector3] = []
+			for k in 3:
+				var o := at + i * 18 + k * 6
+				q.append(Vector3(data.decode_s16(o) * 0.01 + float(d["ox"]), data.decode_s16(o + 2) * 0.01 + _g,
+						data.decode_s16(o + 4) * 0.01 + float(d["oz"])))
+			var c := (q[1] - q[0]).cross(q[2] - q[0])
+			if c.length_squared() < 1e-8:
+				continue
+			var n := c.normalized()
+			if absf(n.y) < 0.3:
+				up.append([q[0], q[1], q[2], n])
+				fit.note(q)
+			elif c.length() > 2.0 and minf(q[0].y, minf(q[1].y, q[2].y)) > _g + 2.0:
+				lids.append(PackedVector2Array([Vector2(q[0].x, q[0].z), Vector2(q[1].x, q[1].z), Vector2(q[2].x, q[2].z)]))
+		at += tris * (19 if grp["role"] == "glass" else 18)
+	var slate := Color("#5a5f66")
+	_mode = M_STONE
+	for q: Array[Vector3] in fit.close_open(site["raw"], up, lids):
+		_tri(q[0], q[1], q[2], Vector3.UP, slate, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), 0.0)
+
+
+## A model triangle brought down to the roof over it (`q` changes). False when nothing of it is
+## left to draw: an upright one pressed flat.
+static func _fit_tri(fit: BlockFit.Block, q: Array[Vector3], n: Vector3) -> bool:
+	var moved := 0
+	for k in 3:
+		var y := fit.cap(q[k])
+		if y < q[k].y - 0.001:
+			q[k].y = y
+			moved += 1
+	if absf(n.y) < 0.3:
+		if moved > 0:
+			var m := (q[1] - q[0]).cross(q[2] - q[0])
+			if m.length() < 0.004 or absf(m.normalized().y) > 0.7:
+				return false
+		fit.drawn(q)
+	return true
+
+
+func _fit_skirts(fit: BlockFit.Block, wall_col: Dictionary) -> void:
+	var col := Color("#b8ada0")
+	var most := 0.0
+	for c: Color in wall_col:
+		if float(wall_col[c]) > most:
+			most = wall_col[c]
+			col = c
+	_mode = M_STONE
+	for s: Array in fit.skirts():
+		_tri(s[0], s[1], s[2], s[3], col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), 0.0, false)
 
 
 ## game/data/street_blocks/panes.json (tools/block_eaves.py), read once when the first block is built.
@@ -342,7 +417,7 @@ static var _pane_lock := Mutex.new()
 ## lit at night like the kit's panes, in front of the wall and behind the frames. Without it the
 ## frames stood on blank plaster; before 2026-12-05 the building shader's own windows stood there,
 ## out of step with the frames (F's Plac Zamkowy shot).
-func _glaze_block(id: String, ox: float, oz: float, seed: float) -> void:
+func _glaze_block(id: String, ox: float, oz: float, seed: float, fit: BlockFit.Block = null) -> void:
 	_pane_lock.lock()  # sectors build on the streamer's worker
 	if not _pane_map_read:
 		_pane_map_read = true
@@ -357,6 +432,10 @@ func _glaze_block(id: String, ox: float, oz: float, seed: float) -> void:
 		var b := Vector2(float(list[i + 2]) + ox, float(list[i + 3]) + oz)
 		var y0 := _g + float(list[i + 4])
 		var y1 := _g + float(list[i + 5])
+		if fit != null:
+			y1 = minf(fit.cap(Vector3(a.x, y1, a.y)), fit.cap(Vector3(b.x, y1, b.y)))
+			if y1 - y0 < 0.3:
+				continue  # its frame lies under the roof now
 		var n := Vector3(float(list[i + 6]), 0.0, float(list[i + 7]))
 		_mode = pack_pane(0, fposmod(seed * 7.31 + i * 0.1373, 1.0), fposmod(seed * 3.17 + i * 0.618034, 1.0))
 		_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), n, glass)

@@ -47,6 +47,9 @@ var site_free: Array = []
 ## `_top_lod2`: [ring (world x, z), metres over the ground at `at`, at]. Set while finding the
 ## sites, so the LoD2 pass (before `build`) sees them.
 var lod2_tops: Array = []
+## The measured roofs over modelled street blocks in this build (block_fit.gd), filled by
+## map_builder.gd's LoD2 pass before `build`, read by `_build_block`. Null: a site built alone.
+var block_fit: BlockFit = null
 
 
 func _pts(flat: Array) -> PackedVector2Array:

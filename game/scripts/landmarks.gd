@@ -2252,12 +2252,33 @@ func block_eaves_at(p: Vector2) -> Dictionary:
 			continue
 		for z: PackedVector2Array in s["zone"]:
 			if Geometry2D.is_point_in_polygon(p, z):
-				var g := _ground_under(s["raw"])
-				var tops := PackedFloat32Array()
-				for e in s["eaves"]:
-					tops.append(g + float(e) if e != null else NAN)
-				return {"ring": s["raw"], "eaves": tops}
+				return _eaves_of(s)
 	return {}
+
+
+func _eaves_of(s: Dictionary) -> Dictionary:
+	if not s.has("eaves"):
+		return {}
+	var g := _ground_under(s["raw"])
+	var tops := PackedFloat32Array()
+	for e in s["eaves"]:
+		tops.append(g + float(e) if e != null else NAN)
+	return {"ring": s["raw"], "eaves": tops}
+
+
+## The modelled blocks keeping LoD2's roof whose box meets `box`: [{"zone", "area" (m2), "eaves"
+## (block_eaves_at's)}, ...]. map_builder.gd `_shared_lod2_run` asks it for a run no model replaces.
+func roof_blocks_near(box: Rect2) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for s in sites:
+		if not s.has("lod2_roof") or not (s["box"] as Rect2).intersects(box):
+			continue
+		var ring: PackedVector2Array = s["raw"]
+		var area := 0.0
+		for i in ring.size():
+			area += ring[i].cross(ring[(i + 1) % ring.size()])
+		out.append({"zone": (s["zone"] as Array)[0], "area": absf(area) * 0.5, "eaves": _eaves_of(s)})
+	return out
 
 
 ## The skin of the kept skin (SKINS) `key`, the same Dictionary `skin_at` returns for its

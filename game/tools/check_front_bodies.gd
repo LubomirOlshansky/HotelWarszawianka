@@ -11,7 +11,9 @@ extends SceneTree
 ##     dropped (the house keeps its LoD2 walls);
 ##   - FRONT: every photo front over LoD2 has a kept LoD2 wall within BEHIND m behind its middle
 ##     (Emilii Plater 18's Hoża-corner wing, b1560, among them);
-##   - MODEL: the replaced block's own walls still go (no LoD2 wall kept inside a model's zone).
+##   - MODEL: the replaced block's own walls still go (no LoD2 wall kept inside a model's zone);
+##   - ROOF: no wall of a modelled block under a measured roof sticks out over it (F 2026-12-22,
+##     scripts/block_fit.gd), but a parapet and a tower LoD2 doesn't have.
 ## Needs game/map/lod2.bin (the map pack); without it says it skipped, OK, and exits 0.
 ## Prints `check_front_bodies: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_front_bodies.gd
@@ -24,6 +26,12 @@ const Fakes := preload("res://tools/fakes.gd")
 const BEHIND := 2.5
 ## The fronts that lost their body before the fix (pinned, so the case can't drift away).
 const PINNED := ["b1560"]
+## ROOF: a block's wall this much (m) over every roof within ROOF_NEAR of it sticks out (a parapet is 0.6).
+## Over TOWER it is a tower LoD2 doesn't have, which keeps its height.
+const OVER_MAX := 0.75
+const ROOF_NEAR := 1.6
+## Blocks whose house LoD2 doesn't have.
+const BARE_MAX := 3
 
 var problems: Array[String] = []
 var _all_grid := {}   ## 4 m cell -> every LoD2 wall triangle
@@ -35,13 +43,14 @@ func _initialize() -> void:
 		quit(0)
 		return
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
-	var map := Fakes.BuilderMap.new()
+	var map := Hills.new()
 	var bounds: Array = data.get("bounds", [-3200.0, -2200.0, 3200.0, 2200.0])
 	map._roof_x0 = float(bounds[0])
 	map._roof_z0 = float(bounds[1])
 	map._roof_nx = ceili((float(bounds[2]) - float(bounds[0])) / map.ROOF_CELL)
 	map._roof_nz = ceili((float(bounds[3]) - float(bounds[1])) / map.ROOF_CELL)
 	var marks = Landmarks.new(map, data)
+	marks.block_fit = BlockFit.new()
 	var mb: Node3D = MapBuilder.new()
 	var bytes := FileAccess.get_file_as_bytes("res://map/lod2.bin")
 	var count := bytes.decode_u32(0)
@@ -83,8 +92,11 @@ func _initialize() -> void:
 			pos = mb._replaced_lod2_run(marks, pos, nrm, col, uv2, t0, t1, Rect2(lo, hi - lo), dropped)
 			for t in range(t0, t1, 3):
 				replaced[t / 3] = 1
+		elif marks.skin_at(Rect2(lo, hi - lo)).is_empty():
+			pos = mb._shared_lod2_run(marks, pos, nrm, t0, t1, Rect2(lo, hi - lo), dropped)
 		t0 = t1
 	mb.free()
+	_check_blocks(marks)
 	# SECTOR (K17-7): the phone's sectors read their buildings from their own `lod2_runs`; a building that
 	# no sector lists (a lost wall behind a photo front) is invisible to the whole-file reads below.
 	var listed := {}
@@ -180,6 +192,101 @@ func _initialize() -> void:
 		for p in problems:
 			print("check_front_bodies: " + p)
 		quit(1)
+
+
+## ROOF (F 2026-12-22, Emilii Plater by Wilcza: "the walls come out from behind the roof"): the modelled
+## blocks that keep LoD2's roof, fitted by the builder's own block_fit.gd and `_fit_tri`.
+func _check_blocks(marks) -> void:
+	var fronts = marks._owners[&"_fit_open"]
+	var blocks := 0
+	var bare: Array[String] = []
+	var was := 0
+	var out: Array[String] = []
+	for s: Dictionary in marks.sites:
+		if not s.has("lod2_roof") or not s.has("block"):
+			continue
+		blocks += 1
+		fronts.block_fit = marks.block_fit
+		var fit: BlockFit.Block = fronts.fit_block(s)
+		if fit == null:
+			bare.append("%s at %s" % [s["block"], (s["box"] as Rect2).get_center().round()])
+			continue
+		var data := FileAccess.get_file_as_bytes("res://data/street_blocks/%s.bin" % s["block"]) \
+				.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
+		var head := data.decode_u32(0)
+		var d: Dictionary = JSON.parse_string(data.slice(4, 4 + head).get_string_from_utf8())
+		var g: float = marks._ground_under(s["raw"])
+		var at := 4 + head
+		var roofs: Array = fit.tris
+		var before := 0.0
+		var after := 0.0
+		var where := Vector2.ZERO
+		for pass_no in 2:
+			at = 4 + head
+			for grp: Dictionary in d["groups"]:
+				for i in int(grp["n"]):
+					var q: Array[Vector3] = []
+					for k in 3:
+						var o := at + i * 18 + k * 6
+						q.append(Vector3(data.decode_s16(o) * 0.01 + float(d["ox"]), data.decode_s16(o + 2) * 0.01 + g,
+								data.decode_s16(o + 4) * 0.01 + float(d["oz"])))
+					var c := (q[1] - q[0]).cross(q[2] - q[0])
+					if c.length_squared() < 1e-8 or absf(c.normalized().y) >= 0.3:
+						continue
+					if pass_no == 0:
+						fit.note(q)
+						continue
+					var b := _stands_out(q, roofs)[0] as float
+					before = maxf(before, b if b < BlockFit.TOWER else 0.0)
+					if fronts._fit_tri(fit, q, c.normalized()):
+						var r := _stands_out(q, roofs)
+						if r[0] > after and not fit.tower_at(r[1]):
+							after = r[0]
+							where = r[1]
+				at += int(grp["n"]) * (19 if grp["role"] == "glass" else 18)
+		if before > OVER_MAX:
+			was += 1
+		if after > OVER_MAX:
+			out.append("%s by %.1f m at %s" % [s["block"], after, where.round()])
+	print("check_front_bodies: %d modelled blocks on a measured roof: %d had walls over it, %d have; %d without a roof" % [
+			blocks, was, out.size(), bare.size()])
+	if not out.is_empty():
+		problems.append("ROOF: the walls of %d blocks stand over their roof: %s" % [out.size(), str(out.slice(0, 12))])
+	if bare.size() > BARE_MAX:
+		problems.append("ROOF: %d blocks keep a LoD2 roof that is not there (at most %d known): %s" % [bare.size(), BARE_MAX, str(bare)])
+
+
+## How far a wall triangle's highest point stands over every roof corner and roof within ROOF_NEAR of
+## it, and where; 0 with no roof that near (told apart from the builder's own rule: no slope, no step).
+func _stands_out(q: Array[Vector3], roofs: Array) -> Array:
+	var v := q[0]
+	for k in 2:
+		if q[k + 1].y > v.y:
+			v = q[k + 1]
+	var p := Vector2(v.x, v.z)
+	var top := -INF
+	for t: Array in roofs:
+		var c := BlockFit.Block._closest(p, t)
+		if c.distance_to(p) < ROOF_NEAR:
+			top = maxf(top, BlockFit.Block._height(c, t))
+	return [v.y - top if top > -INF else 0.0, p]
+
+
+## The game's real ground (terrain.json) under the fake builder: a block's model stands on it, LoD2 has its own heights.
+class Hills extends Fakes.BuilderMap:
+	var _h := PackedFloat32Array()
+	var _t: Dictionary = {}
+
+	func terrain_height(x: float, z: float) -> float:
+		if _t.is_empty():
+			_t = JSON.parse_string(FileAccess.get_file_as_string("res://map/terrain.json"))
+			_h = PackedFloat32Array(_t["h"])
+		var u := clampf((x - float(_t["x0"])) / float(_t["step"]), 0.0, float(_t["nx"]) - 1.001)
+		var v := clampf((z - float(_t["z0"])) / float(_t["step"]), 0.0, float(_t["nz"]) - 1.001)
+		var i := int(u)
+		var j := int(v)
+		var n := int(_t["nx"])
+		return lerpf(lerpf(_h[j * n + i], _h[j * n + i + 1], u - i), lerpf(_h[(j + 1) * n + i], _h[(j + 1) * n + i + 1], u - i), v - j)
 
 
 static func _mid(pos: PackedVector3Array, t: int) -> Vector2:
