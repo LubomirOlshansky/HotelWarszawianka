@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-22
-- PRs: #1868
+- PRs: #1881
 - Area: performance
 - Owner: game/scripts/chunked_surface.gd (TILE), game/scripts/map_builder.gd (INSTANCE_CELL), game/scripts/places.gd (CELL)
 - Guards: sectorweight, streaming, sectororder, hud
