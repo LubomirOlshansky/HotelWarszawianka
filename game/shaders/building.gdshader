@@ -49,6 +49,10 @@ uniform vec2 clock_hands = vec2(5.32, 1.05);
 uniform float windows = 1.0;
 // House types 2b: balcony and window clutter on the ordinary houses (tiers.gd house_clutter; Low 0).
 uniform float clutter = 1.0;
+// Lived-in windows (F, 2026-12-22: "stop looking default, look like a real city"): 1 draws the room
+// behind every window of the ordinary houses (home_room, office_room), 0 the flat lit pane
+// (tiers.gd `lived_in`). It changes no window's state, only what is painted in it.
+uniform float lived_in = 0.0;
 // Night build plan B3 / C3: a faint lift of the night sky on walls above the street lamps' wash, so
 // a tower with its windows out keeps its outline at 03:00. F picked 1.2 on C3's A/B sheet
 // (2026-11-30). It lifts by the night sky's own colour (time_of_day.gd's night), not by sky_colour,
@@ -132,6 +136,21 @@ vec3 room(float pick, bool office, vec2 cell) {
 	return TV * flick;
 }
 
+// The office behind a lit pane, painted over its flat light `glow`: rows of ceiling tubes, the
+// ceiling brighter than the floor, desks and screens dark along the bottom, a blind pulled part way
+// in some bays. `x` is metres along the wall, `y` the height in the pane (0..1), `id` the office's
+// own seed. Masks only, one return and no calls (the Adreno budget).
+vec3 office_room(vec3 glow, float x, float y, float id) {
+	vec3 r = fract(id * vec3(7.13, 29.37, 53.93));
+	float tubes = step(0.8, y) * step(y, 0.92) * step(0.28, fract(x / 1.7 + r.x));
+	float item = floor(x / 0.65 + r.y * 7.0);
+	float desk = 0.14 + 0.24 * fract(item * 0.618 + r.z) * step(0.45, fract(item * 0.377 + r.x));
+	float room = (mix(0.42, 0.95, smoothstep(0.1, 1.0, y)) + 0.75 * tubes) * mix(0.38, 1.0, step(desk, y));
+	float bay = floor(x / 1.7 + r.x);
+	float drop = step(0.6, fract(bay * 0.618 + r.y)) * mix(0.25, 0.75, fract(bay * 0.271 + r.z));
+	return glow * mix(room, 0.55, step(1.0 - drop, y));
+}
+
 // The wall's colour at (u along, h up); `glow` gets what it gives off at night.
 vec3 facade(vec3 col, float u, float h, float seed, float top, bool glass, float sf, out vec3 glow) {
 	glow = vec3(0.0);
@@ -158,6 +177,7 @@ vec3 facade(vec3 col, float u, float h, float seed, float top, bool glass, float
 			if (any(bvec2(whole < 0.18 * hw, bay < 0.12 * hw))) {
 				float tone = hash12(vec2(level, 3.3) + seed);
 				glow = (tone < 0.75 ? COOL : WARM_PALE) * (0.95 + 0.3 * bay);
+				glow = mix(glow, office_room(glow, u, clamp((fract(h / 3.7) - 0.07) / 0.93, 0.0, 1.0), bay), lived_in);
 				col *= 0.45;
 			}
 		}
@@ -338,6 +358,14 @@ vec3 old_town_facade(vec3 col, float u, float h, float seed, float top, out vec3
 	float room_pick = hash12(cell + s * 13.0);
 	vec3 room_col = mix(mix(WARM, WARM_PALE, step(0.62, room_pick)), COOL, step(0.76, room_pick));
 	vec3 pane_glow = room_col * (1.05 + 0.5 * hash12(cell + 2.2)) * room_on;
+	if (lived_in > 0.0) {
+		float life = hash12(cell + s * 41.0 + 3.3);
+		vec3 home_glow = pane_glow;
+		vec3 home_glass = home_room(glass, clamp(vec2(dx / (2.0 * hw) + 0.5, (wy - wb) / (wt - wb)), 0.0, 1.0),
+				-100.0 - (dot(step(vec3(0.34, 0.64, 0.82), vec3(life)), vec3(1.0)) + mix(0.02, 0.98, fract(life * 57.3))), home_glow);
+		pane_glow = mix(pane_glow, home_glow, lived_in);
+		glass = mix(glass, home_glass, lived_in);
+	}
 	float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
 	vec3 band = col * mix(1.25, 0.8, step(0.3, lum));
 	float diamond = step(abs(fract(u / 0.9) - 0.5) + abs(wy / 0.34 - 0.5), 0.28);
@@ -407,6 +435,23 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float tv = (1.0 - office) * step(0.9, room_pick);
 	room_col = mix(room_col, TV * (0.65 + 0.35 * value_noise(vec2(TIME * 3.1 + cell.x * 7.0, cell.y * 3.0))), tv);
 	vec3 pane_glow = room_col * (1.05 + 0.5 * hash12(cell + 2.2)) * room_on;
+	// Lived-in windows: the home's room (home_room) or the office's (office_room) over the flat pane.
+	// Behind a branch on the uniform, so the levels that leave it off pay nothing, and only while a
+	// window is wide enough on screen to show a room; it fades to the flat pane before that.
+	float room_near = lived_in * (1.0 - smoothstep(0.5 * hw, 0.8 * hw, px));
+	if (room_near > 0.0) {
+		// The place in this window; the ground floor's windows stand on their own sill.
+		vec2 q = clamp(vec2(dx / (2.0 * hw) + 0.5, mix(wy - wb, h - max(wb, 0.9), step(h, g)) / pb.y), 0.0, 1.0);
+		float life = hash12(cell + s * 41.0 + 3.3);
+		float kind = dot(step(vec3(0.34, 0.64, 0.82), vec3(life)), vec3(1.0));
+		kind = mix(mix(kind, 5.0, step(0.84, room_pick)), 4.0, tv);
+		vec3 home_glow = pane_glow;
+		vec3 home_glass = home_room(glass, q, -100.0 - (kind + mix(0.02, 0.98, fract(life * 57.3))), home_glow);
+		// By the hours it keeps, not by its drawing: a developer's new flats are drawn like offices.
+		float home = 1.0 - HOUSE_N[t].x;
+		pane_glow = mix(pane_glow, mix(office_room(pane_glow, u, q.y, life), home_glow, home), room_near);
+		glass = mix(glass, home_glass, home * room_near);
+	}
 	// The upper floors.
 	float loggia = step(hash12(vec2(bay, s * 19.0)), pc.w);
 	// A post-war block's stairwell: one axis in eight, small panes half a floor up, lit most nights.
@@ -890,6 +935,8 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 		// a 3 m office module: each a little brighter or dimmer, a dark mullion between them
 		float pane = (0.78 + 0.22 * hash12(vec2(floor(u / 3.0), level))) * mix(0.5, 1.0, step(0.07, fract(u / 3.0)));
 		glow = ncol * mix(0.6, 1.0, smoothstep(0.15, 0.95, fy)) * pane;
+		vec3 desks = office_room(ncol * pane, u, fy, hash12(vec2(floor(u / 9.0), level) + 1.7));
+		glow = mix(glow, desks, lived_in * (1.0 - float(s == S_GRID)));
 		return c * 0.45;
 	}
 	if (lights_on > 0.001) {

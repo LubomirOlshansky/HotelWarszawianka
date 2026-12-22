@@ -2230,6 +2230,7 @@ func _set_quality(choice: int, save_now := true) -> void:
 		governor.props_loaded = map.has_loaded_street_props
 		governor.water_visible = map.water_in_view.bind(cam)
 	if building_mat != null: building_mat.set_shader_parameter("clutter", 1.0 if Tiers.value(quality, "house_clutter", true) else 0.0)  # house types 2b
+	if building_mat != null: building_mat.set_shader_parameter("lived_in", 1.0 if Tiers.value(quality, "lived_in", false) else 0.0)  # rooms behind the windows (F 22 Dec), trial: --gfx=lived_in=on
 	if map != null and map.panel_material != null: map.panel_material.set_shader_parameter("holes", 1.0 if Tiers.value(quality, "panel_holes", true) else 0.0)
 	if crowds != null:
 		crowds.amount = _crowd_scale()
