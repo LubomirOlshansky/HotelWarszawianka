@@ -1283,7 +1283,7 @@ func _mn_blade(blade: Array, steps: bool, glass: Color, skin: float) -> void:
 			var pa := a + out * (MN_STEP * t * south + (0.0 if fin_ahead else tooth))
 			var pb := b + out * (MN_STEP * t * south_b + (tooth if fin_ahead else 0.0))
 			if cuts[t] < screen - 0.1:
-				_mn_pane(pa, pb, cuts[t], minf(cuts[t + 1], screen), out, glass, skin, u, top)
+				_mn_skin_face(pa, pb, cuts[t], minf(cuts[t + 1], screen), out, glass, skin, u, top)
 			if cuts[t + 1] > screen + 0.1:
 				_mode = M_STONE
 				_mn_plain(pa, pb, maxf(cuts[t], screen), cuts[t + 1], out, MN_CROWN)
@@ -1323,9 +1323,10 @@ func _v3(p: Vector2, h: float) -> Vector3:
 	return Vector3(p.x, _g + h, p.y)
 
 
-## A pane of the curtain wall; the skin's floors are 3.8 m, so its height runs from the shaft's
-## foot in the tower's own 3.72 m floors, and its hairline mullion falls twice in a bay.
-func _mn_pane(a: Vector2, b: Vector2, y0: float, y1: float, out: Vector2, col: Color, mode: float, u: float, top: float) -> void:
+## One flat face of the shaft in the tower skin, which draws the floors and mullions itself. The skin's
+## floors are 3.8 m, so the face's height is scaled from the shaft's foot to this tower's 3.72 m, and
+## the skin's hairline mullion falls twice in a bay.
+func _mn_skin_face(a: Vector2, b: Vector2, y0: float, y1: float, out: Vector2, col: Color, mode: float, u: float, top: float) -> void:
 	var u0 := u * 2.4 / 1.35
 	var bays := a.distance_to(b) / MN_BAY
 	var u1 := u0 + 4.79 * (1.0 if absf(bays - 1.0) < 0.1 else bays)  # a whole bay ends before its neighbour's line
@@ -1348,7 +1349,7 @@ func _mn_recess(pts: Array, top: float, skin: float) -> void:
 		var a: Vector2 = pts[i]
 		var b: Vector2 = pts[i + 1]
 		var along := (b - a).normalized()
-		_mn_pane(a, b, MN_BASE, top, Vector2(-along.y, along.x), MN_RECESS, skin, u, top)
+		_mn_skin_face(a, b, MN_BASE, top, Vector2(-along.y, along.x), MN_RECESS, skin, u, top)
 		u += a.distance_to(b)
 
 
@@ -1486,7 +1487,7 @@ func _mn_wing(glass: Color, skin: float) -> void:
 			var ahead := i == 5
 			var pa := p + out * (0.0 if ahead else tooth)
 			var pb := q + out * (tooth if ahead else 0.0)
-			_mn_pane(pa, pb, -0.4, MN_WING_TOP + 1.0, out, glass, skin, run, MN_WING_TOP + 1.0)
+			_mn_skin_face(pa, pb, -0.4, MN_WING_TOP + 1.0, out, glass, skin, run, MN_WING_TOP + 1.0)
 			_mode = M_STONE
 			if tooth > 0.0:
 				var e := pb if ahead else pa
