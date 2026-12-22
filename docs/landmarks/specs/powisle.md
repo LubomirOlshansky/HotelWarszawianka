@@ -3,7 +3,7 @@
 **Upper pavilion and platforms revised against photos for F's Młotek reel, 2026-12-22** (3D Tiles
 top and 8 orbits `refs/powisle_upper/3dtiles/`, Street View `refs/powisle_up_*/streetview/`, Commons
 `refs/powisle/`):
-- **Roof** dark weathered membrane from above (`#57534d`, was white), pale underside, thin red-brown
+- **Roof** weathered membrane, darker than the walls, from above (`#7d736b`, was white), pale underside, thin red-brown
   band on all four edges. Both **west (entrance) corners stand high** (6.9 m) with the edge sagging
   1.0 m between them, and the roof falls to a low **east edge** (3.8 m); north and south edges are
   straight, so along the Aleje the front still rises from the gate tower westward (F, 2026-11-13).
