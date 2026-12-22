@@ -179,7 +179,7 @@ STEP_SECONDS: dict[str, int] = {
     # smoke (split since #1257's run: 27 min on a slow runner) and the groups in one job
     "water": 668, "drape": 447, "ground": 520, "barrierpaths": 86, "colliders": 100, "drivelog": 78,
     "panelstates": 104, "softthings": 112, "solids": 160, "water-prebuilt": 74,
-    "oldtowndrive": 40, "streamquit": 35, "walk": 200, "cityzfight": 110, "railnet": 75,
+    "offerpairs-runs": 420, "offerpairs-moments": 300, "oldtowndrive": 40, "streamquit": 35, "walk": 200, "cityzfight": 110, "railnet": 75,
 }
 
 
@@ -445,6 +445,8 @@ NIGHTLY_MINUTES: dict[str, float] = {
     "heli": 9, "kebab": 7, "lanedrive-grounded": 6, "life-soak": 7, "padel3dbalancefull": 27, "police-runs": 8, "police-soak": 10,
     "race": 9, "rain": 5, "ride": 8, "ride-police": 1, "sectororder": 17, "shisha-run": 14, "splash": 9,
     "tajny-run": 7, "tapczan-run": 6, "tour-run": 8, "trzy-mosty": 7,
+    # The whole map for drawn walls a car drives through (2026-12-22), measured in the cloud, not a runner.
+    "through-1": 7, "through-2": 9, "through-3": 9, "through-4": 9,
 }
 # Rows of the nightly known to be red on main, each with the fix thread that owns it: the summary
 # marks them "known red" and they still fail the night. Remove the line with the fix.

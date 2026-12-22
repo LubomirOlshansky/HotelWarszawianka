@@ -17,7 +17,7 @@ should grow into. Design background: docs/design/quest-map.md and docs/design/ma
 | Garage | its spanner within reach, bigger than the other services (`MapIcons.service_half`) | registry SERVICE "garage:workshop" | yes, with its name | a blue circle of light on the forecourt within 260 m, nothing else on | `garage.gd` |
 | THE TAPCZAN (pub) | its beer mug (`POI_MUG`) within reach | registry SERVICE "tapczan:door", shape `POI_MUG`, `extra.name` "THE TAPCZAN" (the full map prints the name; a SERVICE mark may carry a shape and a name) | yes | | `tapczan.gd` |
 | Unfound places | "?" | registry PLACE (owner "notebook") | no (F 2026-11-08) | | `notebook.gd` |
-| Police and traps | chasers, known traps, edge rooster | yes | | the patrol cars | `police.gd` |
+| Police and traps | chasers (round, flickering blue and red), patrols within 180 m (a steady blue shield pointing the way the car drives, role "patrol" only), known traps (from 100 m or the radio) with the red strip an armed radar measures, roadblocks (red and white bars; on the rim while ahead of the car), the road's limit as a sign on the rim while a patrol or a radar ahead could act on it (red once it would), edge rooster | yes | | the patrol cars | `police.gd` (`_map_marks`, `_road_sign`) through `hud.set_police_marks` and `hud.set_road_limit`; none of the new marks while flying, no sign or strip in a chase or on a rescue |
 | Districts, landmarks, metro, hospitals | printed silhouettes and names, hospitals only during a rescue | | `set_districts`, map art | | `districts.gd`, `map_icons.gd`, `missions.gd` |
 
 ## 2. What changes them

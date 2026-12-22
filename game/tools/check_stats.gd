@@ -29,6 +29,8 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_stats.gd
 
 const PlayStats := preload("res://scripts/play_stats.gd")
+const LaunchMark := preload("res://scripts/launch_mark.gd")
+const ExitReason := preload("res://scripts/exit_reason.gd")
 const Main := preload("res://scripts/main.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Activities := preload("res://scripts/activities.gd")
@@ -66,6 +68,7 @@ func _initialize() -> void:
 	_opening()
 	for path: String in ["none", "skip", "full"]:
 		_handoff(path)
+	_launches_lost()
 	_documented()
 	if _problems.is_empty():
 		print("check_stats: OK")
@@ -1207,3 +1210,103 @@ func _opening() -> void:
 	_expect(s._supers.get("opening") == "first_win", "a resume keeps the launch's opening: %s" % s._supers.get("opening"))
 	s.pause()
 	s.free()
+
+
+## Android safety (2026-12-22): a launch that ends while it loads is told at the next one.
+func _launches_lost() -> void:
+	var real := LaunchMark.path
+	LaunchMark.path = "user://check_stats_launch.json"
+	var file := ProjectSettings.globalize_path(LaunchMark.path)
+	DirAccess.remove_absolute(file)
+	# A whole launch: begun, loaded, played. Nothing is left.
+	LaunchMark.begin(true)
+	LaunchMark.stage("scripts")
+	_expect(FileAccess.file_exists(LaunchMark.path), "launch mark: nothing on the disk while loading")
+	LaunchMark.stage("ready")
+	LaunchMark.done()
+	_expect(not FileAccess.file_exists(LaunchMark.path), "launch mark: left behind by a launch that got to the game")
+	# One dies on screen in build3, the next is swiped away from the title, and one comes back from the background first.
+	LaunchMark.begin(true)
+	LaunchMark.stage("build3")
+	LaunchMark.begin(true)
+	LaunchMark.stage("ready")
+	LaunchMark.away(true)
+	LaunchMark.begin(true)
+	LaunchMark.away(true)
+	LaunchMark.away(false)
+	LaunchMark.stage("files")
+	LaunchMark.begin(true)
+	var got := LaunchMark.owed.map(func(d: Dictionary) -> Array: return [d["stage"], d["how"]])
+	_expect(got == [["build3", "lost"], ["ready", "left"], ["files", "lost"]], "launch mark: owed %s" % [got])
+	var s: PlayStats = PlayStats.new()
+	root.add_child(s)
+	s.setup(true, false, true, "log", {})
+	s.watch({})
+	var told := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "launch_lost")
+	_expect(told.size() == 3 and told[1]["props"].get("how") == "left" and told[0]["props"].get("stage") == "build3" and not told[2]["props"].has("exit"),
+			"launch_lost: %s" % [told])
+	_expect(LaunchMark.owed.is_empty() and FileAccess.file_exists(LaunchMark.path), "launch mark: sent twice, or this launch's own mark gone")
+	s.free()
+	# NEW GAME builds the city again after `done`: that load is marked too. Then the statistics go off.
+	LaunchMark.done()
+	LaunchMark.stage("build1")
+	_expect(FileAccess.file_exists(LaunchMark.path), "launch mark: a new game's load is not marked")
+	LaunchMark.stop()
+	LaunchMark.stage("build2")
+	_expect(not FileAccess.file_exists(LaunchMark.path), "launch mark: kept with the statistics off")
+	# Many losses keep the newest; a cut or foreign file is nothing; --nosave writes nothing.
+	for n in LaunchMark.OWED_MAX + 3:
+		LaunchMark.begin(true)
+	_expect(LaunchMark.owed.size() == LaunchMark.OWED_MAX, "launch mark: %d kept" % LaunchMark.owed.size())
+	for text: String in ["{\"now\": {\"sta", "[1]", "{\"now\": 4, \"owed\": \"x\"}", "{\"now\": {\"stage\": [], \"seconds\": \"x\"}, \"owed\": [3]}"]:
+		var f := FileAccess.open(LaunchMark.path, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+		LaunchMark.begin(true)
+		_expect(LaunchMark.owed.size() <= 1, "launch mark: %s read as %s" % [text, LaunchMark.owed])
+	LaunchMark.stop()
+	LaunchMark.begin(false)
+	LaunchMark.stage("scripts")
+	LaunchMark.away(true)
+	LaunchMark.done()
+	_expect(not FileAccess.file_exists(LaunchMark.path), "launch mark: written with --nosave")
+	DirAccess.remove_absolute(file)
+	LaunchMark.path = real
+	# Android's reason, from a stand-in: named, never an older process's, never made up.
+	for row: Array in [[4, 100, 100, "crash"], [6, 105, 100, "anr"], [10, 99, 100, ""], [77, 100, 0, "other"], [-1, 0, 0, ""]]:
+		var manager := FakeManager.new()
+		manager.list.reason = row[0]
+		manager.list.at = row[1]
+		_expect(ExitReason.read(manager, "a.b", row[2]) == row[3], "exit reason %s: %s" % [row, ExitReason.read(manager, "a.b", row[2])])
+	_expect(ExitReason.read(null, "a.b", 0) == "" and ExitReason.last() == "", "an exit reason without Android")
+
+
+## Stands in for Android's ActivityManager, its list and the list's one entry.
+class FakeManager extends RefCounted:
+	var list := FakeExits.new()
+
+	func getHistoricalProcessExitReasons(_package: String, _pid: int, _most: int) -> Object:
+		return list
+
+
+class FakeExits extends RefCounted:
+	var reason := 0
+	var at := 0
+
+	func toArray() -> Array:
+		return [] if reason < 0 else [FakeExit.new(reason, at)]
+
+
+class FakeExit extends RefCounted:
+	var reason: int
+	var at: int
+
+	func _init(r: int, seconds: int) -> void:
+		reason = r
+		at = seconds
+
+	func getTimestamp() -> int:
+		return at * 1000
+
+	func getReason() -> int:
+		return reason

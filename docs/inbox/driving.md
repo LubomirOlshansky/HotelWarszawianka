@@ -5,7 +5,7 @@ note's date, its pull request, the line). Sorted into lanes by keyword, so a lin
 lane: move it. A lane's thread takes from here: fix it (its change note says `fixed:`), move it to
 `docs/BACKLOG.md` as an item, or strike it as stale (`~~line~~ stale, date`). Rules: `docs/inbox/README.md`.
 
-## Open (81)
+## Open (155)
 
 - 2026-11-12 (#677): 13 activities still carry their own state machine (`roundup_job`, `courier_race`, `shisha`, `bar_crawl`, `missions`, `ev_tow`, `rave`, `jobs`, `boat_race`, `rides`, `trend_job`, `rivals`, `street_meet`); each moves to the kit in its own pull request (tech-debt TD-1)
 - 2026-11-12 (#678): 12 activities still carry their own state machine (`shisha`, `ev_tow`, `rave`, `missions`, `boat_race`, `rivals`, `street_meet`, and the jobs family: `jobs` with `courier_race` and `roundup_job`, `rides`, `trend_job`); each moves to the kit in its own pull request (tech-debt TD-1)
@@ -88,3 +88,77 @@ lane: move it. A lane's thread takes from here: fix it (its change note says `fi
 - 2026-11-29 (#1195): plan v3's lines "Taras Pałacu" (helicopter) and "Jarmark" are not on napkin.json yet; it holds F's 14 from 2026-11-26
 - 2026-11-29 (#1201): the TESŁO (chapter 3) has no start place, so it gets no star; the helicopter hint for it (fix-plan v2) is still to do
 - 2026-11-29 (#1210): added: hints.gd hint `tesla` (tips.json words, the HELI chip's ring), shown once: in free driving while chapter 3 is the story's next and the player has never flown, or while Bartek's run waits for the helicopter on the ground (ev_tow.gd `needs_heli`, `story_next`)
+- 2026-11-30 (#1253): in the office-chair race the scripted ace wins 79 % and the decent script makes the podium 10 % of races; Pani Bożena never wins and the bots' medians spread 3.7 s (target 5 to 9); the oval's camera looks 1.3 s ahead on 81 % of ticks (target 95)
+- 2026-11-30 (#1253): a TestFlight build can start only the chair race's defaults (kick, slider, the tour); the other feel, steering and track need a device run with flags
+- 2026-12-01 (#1259): BOKIEM (drift DEV button) still refuses a busy press instead of queueing it like CHAIRS
+- 2026-12-01: PT-65 (S2, driving, suspect) the Aleje Jerozolimskie tram bed near -1462,674 traps the car at 5-6 km/h; seen in the Tajny race, not from a clean start
+- 2026-12-01: PT-66 (S3, driving) traffic.gd:1217 and :4995 out-of-bounds errors when the title is tapped while the city builds
+- 2026-12-01: PT-69 (S3, content, question) First steps "race" pays +50 zł for a lost race
+- 2026-12-01: PT-71 (S3, tools) --chairs=gp and --drift= do not hide the title (show_title list)
+- 2026-12-01: PT-74 (S3, content, questions for F) rescue clock from straight lines, late coffee run pays 0, drift spin wipes unbanked points, door limits, Łuber offer spam, #1254 path, police reply choice
+- 2026-12-01: PT-75 (S3, watch) Kebabulo's van no road at hala_koszyki, a boat-race solid over the water, police stop mid-chase, police-soak with 0 chases, padel log score order
+- 2026-12-03 (#1287): in the office-chair race a hand that never lifts but slides is 1.2 s a lap faster than the lifting decent script (the slide is the brake); F's session decides whether that is the skill or a hole (PHONE-CHECK 15zzchairs2)
+- 2026-12-03 (#1287): the office-chair race's ETAT podium for a decent hand is 87 % and the gentle win 82 %: the scripted hands have little variance; the bands were moved (chair-race.md 13.6), real hands from the phone should re-set them
+- 2026-12-03: Decisions for F parked in docs/GDD.md section 13 (on-screen language, a history mode, the drift entry shot, the edge arrow).
+- 2026-12-03 (#1283): the slow part was the helicopter's own motion (proportional climb and sink with long exponential tails, and a gentle sideways brake while landing), not loading or streaming; the camera blend (about 0.4 s) was not the cause.
+- 2026-12-03 (#1295): night lighting of the boat yard's working sheds uses the family default (no night photo)
+- 2026-12-03 (#1297): game/data/police_traps.json `graph_edge` values were already stale against main's graph
+- 2026-12-04 (#1323): Astra critique item 4 (S1, M): Tajny resumes at the Palm after a close during tasting, race or sticker; only TAKEN/BOUGHT/DONE checkpoints, bag age and bumps reset (tajny_klient.gd:664, 699-700)
+- 2026-12-04 (#1323): Astra critique item 9 (S2, S): night meet counts done after the middle race (meet_race old_job, street_meet.gd:2249, story_arc.gd:87)
+- 2026-12-04 (#1323): Astra critique item 16 (S2, S): map teleport allowed during the Porsza race and chapter runs (main.gd _teleport_refusal)
+- 2026-12-04 (#1323): Astra critique items 22-28 (S2): side friends not held under Tajny, DESKA arrival unreachable by road (KNOWN), boat resume restarts at the pier, map NEXT/star/HUD disagree, boat hours disagree, game clock not saved
+- 2026-12-04 (#1323): Astra critique items 29-49 (S3): chapter 1 gold shown silver; tip jar drains 2 zł per tap after PAID; PAID shown before saved; stranger tow writes qrun_tesla; tracked story start not restored; map open hides ŁUBER row; declined replay marks NEW; GŁODNO SKIP same stand; Kemal 9 m vs stop-assist 10 m; failed New Game freezes title; boat resume logged as decline; ✕ then close auto-resumes Tajny; night chapter at 03:59; dawn dedication at noon; dusk line at sunrise; no 14/14 napkin reward; no free-boat entrance; QUESTLINES miscounts; chapter funnel skips chapter 1; identity guessed from titles; checks stop before real failures
+- 2026-12-04 (#1331): the chair race's medal times come from the scripted players, not from real laps; retune once phone players have raced after hours
+- 2026-12-04 (#1328): chair race look, left from the critique: Reply All's travelling envelope and its sent / incoming / hit states, the tow's two-stage cue, fans turning to the apex, the lap-three fog as a dithered mask, the panorama and meeting room from a painted master (chair-race.md 13.10)
+- 2026-12-04: the Fable critique showed that raising a harder rival's corner grip would pass the car's own 19 m/s² once traffic.gd's corner effort (× 1.15) is on, and that the catch-up undid most of an easier ease; HARDER now never raises the share or grip, and EASIER takes the catch-up off
+- 2026-12-04: the race bench takes only `ease` in its spec, so it cannot yet race a HARDER profile; a `level` key there would let the Skill ladder mark be measured per level
+- 2026-12-04 (#1326): in 2026 the drift line crosses the square's southeast lawn (the real 1930 square was paved there)
+- 2026-12-04 (#1337): on an old save a boat race finished in last place with no tins paid 0 zł and was never counted (boat_race.gd pays only when cash > 0), so that finish stays not done; the chapter can be replayed from QUESTS
+- 2026-12-05 (#1377): the cinematic moments (fly-in, opening) and the venue views still use the classic angle, so the rising chase starts from a ~5° step after them; fine at a standstill, worth a look if players notice
+- 2026-12-05 (#1373): a near miss on GAZ hands the steering thumb to pinch-zoom (camera and controls plan, PR 2)
+- 2026-12-06 (#1404): Mac release gate on 247e1e6: `police-runs` P4 fails ("stopped at frame -1, pull-over 295, caution 741"); part two passes
+- 2026-12-06 (#1414): about ten other checks document `--fixed-fps 60` (steering, handling, drift event, pause, lane drive and more) and could give the same misleading failures; each can call Fakes.fixed_fps_60 the same way.
+- 2026-12-07 (#1428): S2-2 boat REMATCH quit with ✕ loses the first result's gold until relaunch (boat_race.gd:657-661)
+- 2026-12-07 (#1428): S2-7 Szymek's boat chapter started while flying: no way to land (boat_race.gd:531-533; add flying to the start gate)
+- 2026-12-07 (#1428): S2-8 Classic arrows steer the boat at ~36 %: `controls.release()` every boat frame (main.gd:6393-6403)
+- 2026-12-07 (#1438): #1435's prebuilt abort in `_drop_task` only shifted the timing; the race is older
+- 2026-12-10 (#1478): the plan's Kukuryźnik "chases you for 20 s" after a bump is not built
+- 2026-12-10 (#1463): today's hatch spends its pull in 66 m (0-100 in 3.1 s, at its 108 km/h cap in 3.6 s); default steering corners at 2.5 g at 100 km/h; Realnie halves the turn at speed and adds a second yaw filter; the tyre upgrade never changes the turn radius; catch-up starts 0.5 s behind (final design: https://claude.ai/artifact/AWsjmLDCMLYjuejEyhkEQx)
+- 2026-12-10 (#1463): DEV „Strojenie jazdy" (0-100: today / 5 / 6 / 7.8 s, steering: today / new, nitro: today / new) lets the owner feel the driving feel rethink on the phone before PR 3-5 make it the game's
+- 2026-12-10 (#1458): Halina still has no glowing marker over her car (B20-28's second half); her race lights (C07) are separate work
+- 2026-12-10 (#1490): every place picked on the map or phone (not only an order) now shows its arrow and target in both vehicles; before, a car place picked in the helicopter showed nothing in the air
+- 2026-12-10 (#1479): the race's metres left (the places) jump at Rondo Czterdziestolatka when Kebabulo cuts across it (remaining_from snaps to the ring's far lane); seen in the direct race too
+- 2026-12-12 (#1555): CH-01f/CH-01g, at angled tram crossings (45-70 degrees) a car can still be given way into a tram or skip braking by the alignment exemption; also on main before this PR (plan C7, shared clearance)
+- 2026-12-12 (#1551): R10, a police raid called during a lizak stop leaves chasers engaged with no chase (next PR, 0b)
+- 2026-12-12 (#1551): N01, an empty --crash flag forces a scene at startup; F03, CH-01, CH-06, CH-09, CH-07 (plan phase 1, PR 0b)
+- 2026-12-12 (#1552): old saves that won Kebabulo's race home show gold once after this update (a one-time, visible change from silver; only saves with the win still recorded).
+- 2026-12-12 (#1559): rival races have no GO signal and a quit also signals a loss before the result card closes
+- 2026-12-12 (#1559): a rough jar delivery leaves braking and cornering stress in the next order
+- 2026-12-13 (#1567): Astra 6.3 bug hunt 12 Dec rows not fixed here: 25 skipped by Opus triage, 34 handed to the engagement and chases threads (/mnt/project-files/astra-bughunt-2026-12-12/triage.md)
+- 2026-12-13 (#1574): still open from the review (S2): CO DALEJ closed before the chapter_done event (tajny_klient), rival loss not tracked when the app closes on the result card; platform and tools S2s in /mnt/project-files/code-review/log.md
+- 2026-12-13 (#1579): build 21 first-minutes stats (F 13 Dec): `ui_tap` (map, phone, settings, heli incl. a locked HELI press), `hint` (each in-play tip shown, done, timed out or cut) and `kind` on `first_input` (touch, key, pad); privacy page EN+PL names them. Read on the 50-tester data before onboarding phase 2.
+- 2026-12-13 (#1575): Point steering has no GAS pedal, so its lift-off cue sits over the car; the How to play page (phase 2 P3) should show it
+- 2026-12-13 (#1563): the racers' race_accel values were fitted on an old pull shape (fading with the road's speed, not the car's top) and the race planner's clock had no idea of the car's curve; both now come from one place, `pull_curve.gd` (C5 "shared acceleration" of the chases plan is done)
+- 2026-12-13 (#1563): the bounded race catch-up (+8 % from 3-7 s behind, the chases plan's recommended option) lets the race bench's pro beat Halina by 14-20 s (the On the tail mark fails); with today's catch-up the new curve keeps every mark, so this change keeps today's catch-up and the bounded one waits for F's call with those numbers
+- 2026-12-14 (#1617): round 2 R05 (a manual chapter started before the first job resumes at spawn), R07 (a police chase still runs the guided order's clocks), R11 (Kebabulo's missed-call retry state is not saved), R21 (unavailable counters still show their rings) for build 22
+- 2026-12-14 (#1598): B04 (assist holds the car within 10 m but the Tajny arrival needs 9 m) stays open as S3.
+- 2026-12-15 (#1638): the ten-minute career gate for dispatch calls that this PR once carried is dropped: main's HELI-after-chapter-one gate (opening_settled, auto_admitted) covers it.
+- 2026-12-17 (#1658): first-drive GAS/BRAKE cues are barely visible and never teach reverse (plan in docs/design/first-drive-overlays-and-route-events.md).
+- 2026-12-17 (#1649): summer-themed places (fountain show, café gardens, beach and boat jobs) get no winter dressing yet; timed races and drags already drive on a dry road, free driving gets the snow grip
+- 2026-12-18: Circle Back's garage (chairs, kits, credits), Appeal, Time Trial and the After Hours ghost event are not in yet; the lobby menu offers Race only
+- 2026-12-18: the reference's libm and V8 differ in the last bit, so 6 of 96 long replays drift late (no port of libm, P20)
+- 2026-12-18 (#1690): floor 45 (pixel Grand Prix) has no verdict line yet; it retires with the 2D race
+- 2026-12-18 (#1685): a player-placed ring has no timeout, so an ignored one keeps the slot and HELI locked until a tap; watch on the phone, add a silent close after ~60 s if testers leave it ringing.
+- 2026-12-19 (#1711): PLAY 2/7 sets 14:00, lifts the player and pays First steps "Fly the helicopter +50 zł" in the same moment, four messages at once
+- 2026-12-19 (#1711): race place badge "2/2" next to the first waypoint reads like "step 2 of 2" (Lang.place_badge, all races)
+- 2026-12-20 (#1841): the race signals' `disable_receive_shadows` feature key (launch-time plan C7) is left for a measured pilot
+- 2026-12-20: in Busy traffic Kebabulo still drives through 2-15 town cars a race, as he did before (race bench's overlap count). In one draw of 11 he stood 38 s at Rondo Czterdziestolatka, also without this change.
+- 2026-12-20: when the player never leaves the start line, a rival can freeze behind them for the whole race (`halina/first/leszczynska/low-s3/stopped`, 3 of 120 races, also on main).
+- 2026-12-20: town cars drive into a racer's side at about 12 m/s at the Rondo Czterdziestolatka crossing.
+- 2026-12-20 (#1788): boars don't cross streets yet; traffic stopping for a crossing family is slice 2 (after the traffic thread's current work)
+- 2026-12-21: In heavy traffic, over 191 bench races, racers' head-ons were 44 against 29 before the living traffic and their overlaps 115 against 90. One seed set per side; re-run the heavy rows on a second seed set before calling it a rise.
+- 2026-12-22 (#1870): `road_life.gd` and `crash_scenes.gd` share a hush that has no general story-scene check
+- 2026-12-22 (#1858): the control lesson ends before it teaches braking (review 22 Dec B-3)
+- 2026-12-22 (#1875): #1855 made the traffic step about 20 % dearer in cloud runs (four streets, 9 to 37 %); this takes back about a fifth of that, the rest is still to find
+- 2026-12-22: night-meet cars still brush in the pack (12 average races: Low 37, Busy 82 overlaps, as before this fix). This change removes one cause, the stopped car a racer steers round.
+- 2026-12-23 (#1836): check_drift_event printed OK while drift_event.gd failed to compile (a member clash with drift_stadium.gd's GATE); the check's own expectations ran on a null event without failing
