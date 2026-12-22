@@ -2181,6 +2181,9 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 			var inner := c.get_theme_stylebox("normal").get_minimum_size().x
 			if r.size.x + 0.5 < words + inner:
 				problems.append("%s: chip %s cuts its words with %s chosen (%.0f < %.0f px)" % [where, c.text, kind, r.size.x, words + inner])
+			var end: float = c.get_theme_stylebox("normal").content_margin_right
+			if end < 10.0 * pt:
+				problems.append("%s: chip %s's words touch its round end (%.0f pt of room)" % [where, c.text, end / pt])
 			# The pressed look is as wide as the resting one (the chip grew while held, then kept it).
 			for st in ["pressed", "hover_pressed", "hover"]:
 				if absf(c.get_theme_stylebox(st).content_margin_left - c.get_theme_stylebox("normal").content_margin_left) > 0.5:
@@ -2490,6 +2493,12 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		problems.append("%s: the NEW badge stays once the questline was seen" % where)
 	if scr.find_child("b_map", true, false) == null or scr.find_child("b_start", true, false) == null:
 		problems.append("%s: a questline offers no SHOW ON MAP and CALL" % where)
+	# Without a home bar the list and the card still end above the glass (2026-12-22).
+	var glass := fm.get_viewport().get_visible_rect().end.y
+	for k in ["detail", "list"]:
+		var part := scr.rects().get(k, Rect2()) as Rect2
+		if part.has_area() and part.end.y > glass - 8.0 * pt:
+			problems.append("%s: the %s runs to the bottom edge (%s)" % [where, k, part])
 	# Side jobs, the collection: laid out the same.
 	for k in ["jobs", "collection"]:
 		fm.open_screen(k)
@@ -3010,6 +3019,9 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 				_gap(tiles[i - cols], tiles[i], pt)
 		var rects: Dictionary = g.card.ui_rects()
 		var card: Rect2 = rects["card"]
+		var side := 15.5 * pt  # screen_points.gd MENU_MARGIN: also on a phone without a notch
+		if card.end.x > screen.x - side or g.card._back.global_position.x < side:
+			problems.append("%s: the panel or the back button touches the side of the screen (%s)" % [where, card])
 		if not safe.grow(0.5).encloses(card):
 			problems.append("%s: the card %s sticks out of the safe area %s" % [where, _pts(card, pt), _pts(safe, pt)])
 		var names := rects.keys()

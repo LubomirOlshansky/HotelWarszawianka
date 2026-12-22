@@ -92,6 +92,16 @@ static func menu_area(safe: Rect2, screen: Vector2, pt: float) -> Rect2:
 	return Rect2(left, safe.position.y, maxf(0.0, right - left), safe.size.y)
 
 
+## The least margin (points) a panel that runs down to the screen's foot keeps from it.
+const MENU_FOOT := 10.0
+
+
+## `area` ending at least MENU_FOOT above the glass: a phone with a home bar already does; without one
+## the QUESTS list and card ran off the bottom edge (F 2026-12-22, "work on the insets as well").
+static func above_foot(area: Rect2, screen: Vector2, pt: float) -> Rect2:
+	return Rect2(area.position, Vector2(area.size.x, maxf(0.0, minf(area.end.y, screen.y - MENU_FOOT * pt) - area.position.y)))
+
+
 ## Perf thread (F 2026-11-20, "why are the controls smaller on Android"): Godot's Android screen
 ## scale is the density capped by the screen over an 800x600 window (Samsung A56, 1080 px tall at
 ## 450 dpi: min(2.81, 1080 / 600) = 1.8), so the HUD came out 40 % smaller than on an iPhone (3.0).

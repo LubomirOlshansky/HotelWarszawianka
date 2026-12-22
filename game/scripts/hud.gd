@@ -123,6 +123,8 @@ const STRIP_BAR := 5.0
 const STRIP_LIT := 0.08
 const STRIP_HINT_HALF := Vector2(52.0, 12.0)
 const STRIP_HINT_GRACE := 14.0
+## The room (pt) after "km/h" to the speed pill's round end.
+const SPEED_END := 9.0
 ## The pedals and the helicopter's pads: drawn radius and touch reach.
 const BRAKE_R := 36.0
 const BRAKE_REACH := 46.0
@@ -958,7 +960,7 @@ func _ready() -> void:
 	pause_menu = PauseMenu.new()
 	pause_menu.name = "PauseMenu"
 	pause_menu.pt = pt
-	pause_menu.safe = ScreenPoints.menu_area(_safe, _screen, pt)
+	pause_menu.safe = menu_rect()
 	add_child(pause_menu)
 	# G3 (F, 2026-11-01): pinch is hard to discover, so − and + sit beside the speed (the car's
 	# view only: the helicopter has its own height pads).
@@ -1016,12 +1018,12 @@ func _on_resize() -> void:
 	_screen = get_viewport().get_visible_rect().size
 	_safe = ScreenPoints.measure(_screen)["safe"]
 	settings_panel.safe = _safe
-	pause_menu.safe = ScreenPoints.menu_area(_safe, _screen, pt)  # an open Pause rebuilds from this, not from the size it was opened at
+	pause_menu.safe = menu_rect()  # an open Pause rebuilds from this, not from the size it was opened at
 	phone_hub.resize_safe(_safe)
 	if _history_panel != null:
 		_size_history()
 	if full_map != null:
-		full_map.safe = ScreenPoints.menu_area(_safe, _screen, pt)
+		full_map.safe = menu_rect()
 	_mark()
 
 
@@ -1708,6 +1710,11 @@ func safe_rect() -> Rect2:
 	return _safe
 
 
+## Where a full-screen menu lays itself out: the safe area with the least side margins (screen_points.gd).
+func menu_rect() -> Rect2:
+	return ScreenPoints.menu_area(_safe, _screen, pt)
+
+
 func unplaced() -> Array[String]:
 	if _dirty:
 		_layout()
@@ -1834,11 +1841,11 @@ func set_speed(kmh: int, metres := -1, back := false) -> void:
 func _fit_speed() -> void:
 	var unit := maxf(UiKit.SPEED_UNIT_W * pt, _speed_unit.get_combined_minimum_size().x)
 	var number: float = UiKit.SPEED_NUMBER[int(_speed.text.length() > 1)] * pt
-	_speed_plate.content_margin_right = (UiKit.SPEED_UNIT_GAP + EDGE * 0.5) * pt + unit
+	_speed_plate.content_margin_right = (UiKit.SPEED_UNIT_GAP + SPEED_END) * pt + unit
 	_speed.size = Vector2(number + EDGE * pt + _speed_plate.content_margin_right, _px(TOUCH))
 	_speed_unit.size = Vector2(unit, (TOUCH - UiKit.INSET) * pt)
 	_speed_unit.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_speed_unit.position = Vector2(_speed.size.x - EDGE * 0.5 * pt - unit, UiKit.INSET * pt)
+	_speed_unit.position = Vector2(_speed.size.x - SPEED_END * pt - unit, UiKit.INSET * pt)
 
 
 ## Skip always occupies its own slot. Disabled stations still accept a tune tap.
@@ -4399,7 +4406,7 @@ func _minimap_mesh(data: Dictionary, local: bool) -> ArrayMesh:
 		if pts.size() < 2:
 			continue
 		var minor: bool = r["k"] in ["service", "living_street"]
-		strip.call(pts, Color("#8d8f94") if minor else Color("#5b5e64"), maxf(1.0, float(r["w"]) * s), tri)
+		strip.call(pts, Color("#aaa9a3") if minor else Color("#5b5e64"), maxf(1.0, float(r["w"]) * s), tri)
 	# Loop 3b: tunnels, dashed (8 m drawn, 8 m left out) so they read as under the ground.
 	for r in data.get("tunnels", {}).get("roads", []):
 		var flat: Array = r["p"]
@@ -4707,21 +4714,22 @@ func player_mark(at: Vector2, dir: Vector2, k: float) -> void:
 	_tri(tip, notch, back - side * 4.8 * pt * k, arrow, arrow, arrow)
 
 
-## The minimap's own player mark (nav rethink 2026-12-13, Balanced): a 14 pt disc with a 1.5 pt dark
-## rim, the 10 pt red arrow and a still cyan halo of 11 pt, so it no longer hides the first 100 m of
-## the route (the big breathing mark stays on the full map).
+## The minimap's own player mark (nav rethink 2026-12-13, Balanced; bigger since the UI critique
+## 2026-12-21, where the car was one of the smallest marks on it): a white disc of 8 pt
+## with a dark rim and a 13 pt red arrow, inside the same 11 pt reach, so the route's first
+## metres stay in view (the big breathing mark stays on the full map).
 func mini_player_mark(at: Vector2, dir: Vector2) -> void:
 	_tri_fan(at, 11.0 * pt, 0.0, TAU, Color(UiKit.NEON_CYAN, 0.10))
-	_tri_fan(at, 7.0 * pt, 0.0, TAU, OUTLINE)
-	_tri_fan(at, 5.5 * pt, 0.0, TAU, Color.WHITE)
+	_tri_fan(at, 9.0 * pt, 0.0, TAU, OUTLINE)
+	_tri_fan(at, 7.8 * pt, 0.0, TAU, Color.WHITE)
 	var d := dir.normalized()
 	var side := Vector2(-d.y, d.x)
 	var arrow := UiKit.ALERT
-	var tip := at + d * 5.6 * pt
-	var notch := at - d * 2.0 * pt
-	var back := at - d * 4.4 * pt
-	_tri(tip, back + side * 4.0 * pt, notch, arrow, arrow, arrow)
-	_tri(tip, notch, back - side * 4.0 * pt, arrow, arrow, arrow)
+	var tip := at + d * 7.6 * pt
+	var notch := at - d * 2.6 * pt
+	var back := at - d * 5.0 * pt
+	_tri(tip, back + side * 5.4 * pt, notch, arrow, arrow, arrow)
+	_tri(tip, notch, back - side * 5.4 * pt, arrow, arrow, arrow)
 
 
 ## The main line's marker at `at` (k: its size, 1 on the minimap): the main mission's bold gold
@@ -5832,7 +5840,7 @@ func open_full_map(car_xz: Vector2, car_yaw: float, found: PackedVector2Array) -
 		full_map.prepared = _map_art
 		_map_art = {}
 		full_map.pt = pt
-		full_map.safe = ScreenPoints.menu_area(_safe, _screen, pt)
+		full_map.safe = menu_rect()
 		add_child(full_map)
 	move_child(full_map, -1)
 	full_map.scene_mark = _scene_mark
@@ -7309,7 +7317,7 @@ func open_pause(model: Dictionary) -> void:
 	release_all()
 	move_child(pause_menu, -1)
 	pause_menu.pt = pt
-	pause_menu.safe = ScreenPoints.menu_area(_safe, _screen, pt)
+	pause_menu.safe = menu_rect()
 	pause_menu.open(model)
 	stand_alone(pause_menu)
 

@@ -564,7 +564,7 @@ func open_card(start_tab := "paint", how := "garage") -> void:
 		card.name = "garage_card"
 		card.garage = self
 		card.pt = hud.pt
-		card.safe = hud.safe_rect()
+		card.safe = hud.menu_rect()
 		hud.add_child(card)
 		card.closed.connect(close_card)
 		# PT-91: money that lands while the card is open (First Steps pays on `opened`) shows at once.
@@ -573,7 +573,7 @@ func open_card(start_tab := "paint", how := "garage") -> void:
 	hud.release_all()
 	hud.move_child(card, -1)
 	card.pt = hud.pt
-	card.safe = hud.safe_rect()
+	card.safe = hud.menu_rect()
 	mode = how
 	card.open(start_tab, how)
 	if hud.has_method("stand_alone"):

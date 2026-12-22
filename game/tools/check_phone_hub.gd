@@ -95,6 +95,7 @@ func _initialize() -> void:
 	await _modal_input(m)
 	await _phone_edges()
 	await _trip_decisions()
+	await _standing_search()
 	if _problems == 0:
 		print("check_phone_hub: OK")
 		quit(0)
@@ -1213,6 +1214,60 @@ func _phone_edges() -> void:
 	_expect(not hub.is_open() and not paused, "PH-04: ui_cancel closes home and releases PHONE pause")
 	hub.close()
 	game.free()
+	vp.queue_free()
+	await process_frame
+
+
+class CountingPhone extends "res://scripts/phone.gd":
+	var searches := 0
+
+	func busy() -> bool:
+		return false
+
+	func _can_search() -> bool:
+		return true
+
+	func facts(_remember := true, search := true) -> Dictionary:
+		searches += int(search)
+		var f := {"story_held": true}
+		if search:
+			f["trip"] = {"id": "kebab", "colour": Color.RED, "road": 417.0, "pl": "Kebab · Aleje", "en": "Kebab · Aleje", "at": Vector2.ONE}
+		return f
+
+
+## The driving line's job search (about 10 ms) runs once where the car stands, and again only after it
+## has moved: at a standstill it used to repeat every NEXT_LINE_MS (audit of PR 1850, 2026-12-22).
+func _standing_search() -> void:
+	var vp := SubViewport.new()
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	var car := Node3D.new()
+	vp.add_child(car)
+	var main := _stub("Node", "var car: Node3D\nvar flying := false\nfunc _vehicle_position() -> Vector3:\n\treturn car.global_position") as Node
+	main.set("car", car)
+	var phone := CountingPhone.new(main)
+	phone.hud = hud
+	hud._phone_button.visible = true
+	var look := func() -> Array:
+		phone._line_ms = -CountingPhone.NEXT_LINE_MS
+		return phone.next_line(true)
+	hud._kmh = 0
+	var first: Array = look.call()
+	for i in 5:
+		_expect(look.call() == first and not first.is_empty(), "standing still keeps the NEXT line")
+	_expect(phone.searches == 1, "standing still searches for the job once, not %d times" % phone.searches)
+	hud._kmh = 40
+	car.position.x = 30.0
+	look.call()
+	_expect(phone.searches == 1, "no search on the move")
+	hud._kmh = 0
+	look.call()
+	_expect(phone.searches == 2, "a stop somewhere else searches again")
+	phone.next_line(false)
+	look.call()
+	_expect(phone.searches == 3, "after a job the next stop searches again")
+	main.free()
 	vp.queue_free()
 	await process_frame
 
