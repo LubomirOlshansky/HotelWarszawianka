@@ -898,12 +898,12 @@ func _resume() -> void:
 	w.intro[LessonSteps.DONE_KEY] = 1
 	_expect(not w.has_progress(), "the control lesson alone counted as progress: %s" % w.summary())
 	w.intro.erase(LessonSteps.DONE_KEY)
-	w.intro[LessonSteps.STEP_KEY] = LessonSteps.LessonStep.REVERSE
+	w.intro[LessonSteps.STEP_KEY] = LessonSteps.LessonStep.STEER
 	w.save()
 	var lesson := Wallet.new()
 	lesson.path = _scratch
 	lesson.load_save()
-	_expect(lesson.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.REVERSE and not lesson.has_progress(),
+	_expect(lesson.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.STEER and not lesson.has_progress(),
 			"the next lesson step round-trips without counting as career progress")
 	lesson.free()
 	_expect(w.remember_spot(Vector3(-696.0, 31.2, -1279.0), 1.25, false, 1793000000), "the first spot not written")
@@ -948,7 +948,7 @@ func _resume() -> void:
 			and repaired.resume_spot()[0] == next, "A23 a legacy session with x but no z cannot be repaired")
 	repaired.free()
 	b.pay(40, 2, "kebab")
-	b.intro[LessonSteps.STEP_KEY] = LessonSteps.LessonStep.REVERSE
+	b.intro[LessonSteps.STEP_KEY] = LessonSteps.LessonStep.STEER
 	b.save()
 	# Exercise the spawn-height choice before it is handed to the lane snap.
 	var main: Node = load("res://scripts/main.gd").new()

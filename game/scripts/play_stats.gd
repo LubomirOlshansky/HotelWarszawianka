@@ -35,6 +35,7 @@ const Tiers := preload("res://scripts/tiers.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")  # Mac review 2026-12-20: the Mac by its GPU
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Thermal := preload("res://scripts/thermal.gd")
+const DriveControls := preload("res://scripts/drive_controls.gd")
 
 ## The project's token and host, written on the Mac (gitignored; data/*.json goes into the export).
 const KEY_PATH := "res://data/stats_key.json"
@@ -73,6 +74,19 @@ const STAGES := ["boot_ready", "title_ready", "title_dismissed", "opening_ended"
 const SCHEMA := 2
 const CLOCK := {"schema": TYPE_INT, "launch": TYPE_INT, "stretch": TYPE_INT, "foreground_ms": TYPE_INT}
 const DRIVE := {"first_move_ms": TYPE_INT, "moving_s": TYPE_INT, "pin": TYPE_BOOL, "offer": TYPE_BOOL}
+## How the stretch was driven (F 2026-12-22, the steering plan's step 3), on `session_end` alone, and kept
+## in the checkpoint so a killed session says it too. `crashes` hits that took CRASH_MS or more, `tows`
+## roadside assistance, `steer` the control in use at the end (slider, arrows, point, fixed, keys, pad),
+## `handling` the car feel (settings.gd), `first_turn_s` the play second of the launch's first real
+## turn (-1: none yet).
+const DRIVING := {"crashes": TYPE_INT, "tows": TYPE_INT, "steer": TYPE_STRING, "handling": TYPE_INT, "first_turn_s": TYPE_INT}
+## A knock that takes this much speed (m/s, 18 km/h) is a crash; one crash per CRASH_GAP s of scraping.
+const CRASH_MS := 5.0
+const CRASH_GAP := 2.0
+## A real turn: the car's heading TURN_DEG off what it was TURN_WINDOW samples (s) ago, driven, not spun.
+const TURN_DEG := 60.0
+const TURN_WINDOW := 5
+const TURN_MIN_M := 8.0
 const ATTEMPT_ROWS := ["offer_decision", "run_commit", "run_bank", "handoff", "first_drop"]
 const DRIVE_ROWS := ["session_start", "session_end", "leg_end", "still_playing"]
 ## `ui_tap`: the buttons counted (hud.gd signal -> name), the play window and the cap a button.
@@ -111,7 +125,8 @@ const EVENTS := {
 	## the main thread was held by the worker: `worker_stuck`).
 	"session_end": {"minutes_played": TYPE_FLOAT, "km_driven": TYPE_FLOAT, "zl_earned": TYPE_INT, "runs_done": TYPE_INT,
 			"heli_pct": TYPE_INT, "how": TYPE_STRING, "activity": TYPE_STRING, "district": TYPE_STRING,
-			"vehicle": TYPE_STRING, "sector": TYPE_STRING, "worker": TYPE_STRING, "venue": TYPE_STRING, "hang": TYPE_STRING},
+			"vehicle": TYPE_STRING, "sector": TYPE_STRING, "worker": TYPE_STRING, "venue": TYPE_STRING, "hang": TYPE_STRING,
+			"crashes": TYPE_INT, "tows": TYPE_INT, "steer": TYPE_STRING, "handling": TYPE_INT, "first_turn_s": TYPE_INT},
 	## A wait for the streamer's worker that held the main thread STUCK_MS or more and then ended
 	## (`why` quit or jump, the worker's `sector`, `seconds` the whole wait).
 	"stall": {"why": TYPE_STRING, "sector": TYPE_STRING, "seconds": TYPE_INT, "t_play_s": TYPE_INT},
@@ -290,6 +305,13 @@ var _opening := ""
 var _supers: Dictionary = {}
 var _key: Dictionary = {}
 var _checkpoint_t := 0.0
+## The DRIVING counts of this stretch, and the launch's first turn.
+var _crashes := 0
+var _tows := 0
+var _crash_at := -INF
+var _first_turn_s := -1
+var _headings := PackedFloat32Array()
+var _heading_m := PackedFloat32Array()
 ## A session found unfinished at launch (`_recover`): the next `begin` says so.
 var _crashed_before := false
 var _test_device := false
@@ -596,6 +618,10 @@ func watch(ctx: Dictionary) -> void:
 	wallet = ctx.get("wallet")
 	car = ctx.get("car")
 	_hud = ctx.get("hud")
+	if car != null and car.has_signal("bumped"):
+		car.bumped.connect(_on_bumped)
+	if car != null and car.has_signal("towed"):
+		car.towed.connect(func() -> void: _tows += 1)
 	_pinned = ctx.get("pinned", Callable())
 	var stories: Object = ctx.get("stories")
 	if stories != null:
@@ -799,6 +825,10 @@ func begin(resumed := false, opening := false) -> void:
 	_km = 0.0
 	_fly_s = 0.0
 	_runs = 0
+	_crashes = 0
+	_tows = 0
+	_headings.clear()
+	_heading_m.clear()
 	_last_pos = Vector3.INF
 	if not resumed:
 		_leg_reset("start")
@@ -809,6 +839,8 @@ func begin(resumed := false, opening := false) -> void:
 	if not resumed:
 		_play = 0.0
 		_playing_sent = 0
+		_crash_at = -INF
+		_first_turn_s = -1
 	if _opening != "":
 		set_super("opening", _opening)
 	_play0 = _play  # this stretch's start: session_end counts from here, not from the launch
@@ -896,7 +928,7 @@ func _recover() -> void:
 		props["hang"] = d["hang"]
 	if d.get("context") is Dictionary:
 		for k: String in d["context"]:
-			if CLOCK.has(k) or DRIVE.has(k):
+			if CLOCK.has(k) or DRIVE.has(k) or DRIVING.has(k):
 				props[k] = d["context"][k]
 	track("session_end", props)
 
@@ -1013,7 +1045,51 @@ func _context(event: String) -> Dictionary:
 		fields["pin"] = _pinned.is_valid() and bool(_pinned.call())
 		fields["offer"] = (_hud != null and _hud.call_showing()) or (_activities != null \
 				and _activities.has_method("offering") and _activities.offering())
+	if event == "session_end":
+		fields.merge({"crashes": _crashes, "tows": _tows, "steer": steer_name(), "first_turn_s": _first_turn_s,
+				"handling": int(settings.handling) if settings != null and "handling" in settings else 0})
 	return fields
+
+
+func _on_bumped(_collider: Object, lost: float) -> void:
+	if lost < CRASH_MS:
+		return
+	if _play - _crash_at >= CRASH_GAP:
+		_crashes += 1
+	_crash_at = _play  # leaning on the same wall stays one crash
+
+
+## What steers the car now, by name ("" without a HUD).
+func steer_name() -> String:
+	if _hud == null or not "scheme" in _hud:
+		return ""
+	if bool(_hud.pad_mode):
+		return "pad"
+	if bool(_hud.touch_off):
+		return "keys"
+	if int(_hud.scheme) == DriveControls.CLASSIC:
+		return "arrows" if bool(_hud.arrows_layout) else "slider"
+	return "point" if int(_hud.scheme) == DriveControls.POINT else "fixed"
+
+
+## Once a second on the ground: `moved` m since the last sample. The first real turn is kept once a launch.
+func _turn_second(yaw: float, moved: float) -> void:
+	if _first_turn_s >= 0:
+		return
+	if moved >= JUMP:  # a tow or a jump, not driving
+		_headings.clear()
+		_heading_m.clear()
+	_headings.append(yaw)
+	_heading_m.append(moved)
+	if _headings.size() < TURN_WINDOW:
+		return
+	var way := 0.0
+	for i in range(1, _heading_m.size()):
+		way += _heading_m[i]
+	if way >= TURN_MIN_M and absf(angle_difference(_headings[0], yaw)) >= deg_to_rad(TURN_DEG):
+		_first_turn_s = int(_play)
+	_headings.remove_at(0)
+	_heading_m.remove_at(0)
 
 
 ## One event, through the white list.
@@ -1360,6 +1436,7 @@ func _second() -> void:
 				_km += d
 				if _leg_open:
 					_leg_m += d
+			_turn_second(car.global_rotation.y, d)
 		# Start the first movement sample at control, even if the last km sample was mid-flight.
 		if _control_pos != Vector3.INF:
 			d = Vector2(p.x - _control_pos.x, p.z - _control_pos.z).length()
@@ -1370,6 +1447,8 @@ func _second() -> void:
 		_last_pos = p
 	else:
 		_last_pos = Vector3.INF
+		_headings.clear()
+		_heading_m.clear()
 	_control_pos = Vector3.INF
 	var q := str(quality_now.call())
 	if q != _quality_was:

@@ -5543,6 +5543,7 @@ func _tow_to_lane(why: String) -> void:
 	if hud.pill_shown("unstuck"):
 		hud.hide_pill()
 	hud.toast("Pomoc drogowa: wyciągnięci!", "Towed free")
+	car.towed.emit()
 	_cut_camera()
 	print("%s: moved to %.1f, %.1f" % [why, spot.x, spot.z])
 
@@ -5663,6 +5664,7 @@ func _tow_out_of_water() -> void:
 	var spot := _water_tow_spot(at, _last_dry, _last_dry_yaw)
 	var where: Vector3 = spot[0]
 	car.relocate(Transform3D(Basis(Vector3.UP, spot[1]), where))
+	car.towed.emit()
 	cam_focus = where
 	_cut_camera()
 	var l: Array = dialogue.line("water_tow", _water_kind(at)) if dialogue != null else []

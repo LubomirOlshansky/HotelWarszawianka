@@ -926,7 +926,7 @@ func _check_drive_lesson_input() -> void:
 	hud._input(touch)
 	if not hud.gas or not taps.is_empty():
 		problems.append("drive lesson: GAS hit outside the plate did not drive through")
-	hud.lesson_coach(2, "brake", "BRAKE", "Press to slow down.")
+	hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "brake", "BRAKE", "Press to slow down.")
 	var steer := InputEventScreenTouch.new()
 	steer.index = 1
 	steer.position = hud._strip_hint_centre()
@@ -936,7 +936,7 @@ func _check_drive_lesson_input() -> void:
 	drag.index = steer.index
 	drag.position = steer.position + Vector2.RIGHT * 28.0 * hud.pt
 	hud._input(drag)
-	if not hud.gas or hud.stick.x <= DriveControls.STEER_DEAD or hud.lesson_step() != 2 or not taps.is_empty():
+	if not hud.gas or hud.stick.x <= DriveControls.STEER_DEAD or hud.lesson_step() != First10.LessonSteps.LessonStep.BRAKE or not taps.is_empty():
 		problems.append("drive lesson: dragging the Classic strip while holding GAS must steer under BRAKE")
 	steer.position = drag.position
 	steer.pressed = false
@@ -945,7 +945,7 @@ func _check_drive_lesson_input() -> void:
 		problems.append("drive lesson: lifting the steering thumb must leave GAS held and the step unchanged")
 	var off_hint := hud._strip_hint_centre() - Vector2.DOWN * 80.0 * hud.pt
 	for step in First10.LESSON_STEPS.size():
-		hud.lesson_coach(step, First10.LESSON_TARGETS[step], ["GAS", "STEER", "BRAKE", "REVERSE"][step], "Try the control.")
+		hud.lesson_coach(step, First10.LESSON_TARGETS[step], ["GAS", "BRAKE", "STEER"][step], "Try the control.")
 		_press(hud, 1, off_hint, true)
 		_slide(hud, 1, off_hint + Vector2.RIGHT * 30.0 * hud.pt)
 		if hud._on_strip_hint(off_hint) or not hud.gas or hud.stick.x <= DriveControls.STEER_DEAD:
@@ -954,7 +954,7 @@ func _check_drive_lesson_input() -> void:
 		if not hud.gas or hud.stick_active() or hud.lesson_step() != step or not taps.is_empty():
 			problems.append("drive lesson: an off-strip drag must leave GAS held and step %d unchanged" % step)
 	for done: bool in [false, true]:
-		hud.lesson_coach(1, "steer", "STEER", "Swipe left/right anywhere.", done)
+		hud.lesson_coach(First10.LessonSteps.LessonStep.STEER, "steer", "STEER", "Swipe left/right anywhere.", done)
 		# F 2026-12-20 playtest: the steering cue was 94 × 44 pt and hard to find; it is STEER_CUE now.
 		var cue: Rect2 = hud.spotlight_target_rect()
 		if cue.size.x < Hud.STEER_CUE.x * hud.pt * 0.95 or cue.size.y < Hud.STEER_CUE.y * hud.pt * 0.95 or Hud.STEER_CUE.x < 180.0:
@@ -977,7 +977,7 @@ func _check_drive_lesson_input() -> void:
 	hud._input(touch)
 	if hud.gas or not taps.is_empty():
 		problems.append("drive lesson: releasing GAS advanced or left it held")
-	if not hud.lesson_coach(2, "brake", "BRAKE", "Press to slow down.", true):
+	if not hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "brake", "BRAKE", "Press to slow down.", true):
 		problems.append("drive lesson: BRAKE was not placed")
 	touch.position = hud.spotlight_target_rect("brake").get_center()
 	touch.pressed = true
@@ -993,34 +993,34 @@ func _check_drive_lesson_input() -> void:
 		problems.append("drive lesson: an outside press advanced before release")
 	touch.pressed = false
 	hud._input(touch)
-	if hud.brake or taps != [2]:
+	if hud.brake or taps != [First10.LessonSteps.LessonStep.BRAKE]:
 		problems.append("drive lesson: an outside tap must advance exactly once")
 	touch.position = hud.skip_tips_rect().get_center()
 	touch.pressed = true
 	hud._input(touch)
 	touch.pressed = false
 	hud._input(touch)
-	if not hud.tips_off or hud.lesson_step() != -1 or hud._lesson_fx.visible or taps != [2]:
+	if not hud.tips_off or hud.lesson_step() != -1 or hud._lesson_fx.visible or taps != [First10.LessonSteps.LessonStep.BRAKE]:
 		problems.append("drive lesson: SKIP TIPS must close the overlay without advancing")
 	hud.tips_off = false
 	hud.set_arrows_layout(true)
 	for left_handed: bool in [false, true]:
 		hud.left_handed = left_handed
 		var words := Hints.words_of("lesson_steer_arrows")
-		if not hud.lesson_coach(1, "steer_arrows", "STEER", words):
+		if not hud.lesson_coach(First10.LessonSteps.LessonStep.STEER, "steer_arrows", "STEER", words):
 			problems.append("drive lesson: the Arrow layout must fit the STEER ticket")
 		var arrows := hud.spotlight_target_rect()
 		for side: int in [-1, 1]:
 			var at := hud._arrow_centre(side)
 			_press(hud, 0, at, true)
-			if not arrows.has_point(at) or hud.arrows() != -side or taps != [2]:
+			if not arrows.has_point(at) or hud.arrows() != -side or taps != [First10.LessonSteps.LessonStep.BRAKE]:
 				problems.append("drive lesson: both lit arrows must steer through the overlay")
 			_press(hud, 0, at, false)
 	hud.left_handed = false
 	hud.set_nav_car_screen(hud.safe_rect().get_center() + Vector2.RIGHT * hud.safe_rect().size.x * 0.2)
 	for scheme: int in [DriveControls.POINT, DriveControls.FIXED]:
 		hud.set_scheme(scheme)
-		if not hud.lesson_coach(2, "car", "BRAKE", "Press to slow down."):
+		if not hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "car", "BRAKE", "Press to slow down."):
 			problems.append("drive lesson: scheme %d did not get the car spotlight" % scheme)
 			continue
 		touch.position = hud.spotlight_target_rect().get_center()
@@ -1029,7 +1029,7 @@ func _check_drive_lesson_input() -> void:
 		drag.index = touch.index
 		drag.position = touch.position - Vector2.DOWN * 30.0 * hud.pt
 		hud._input(drag)
-		if not hud.stick_active() or hud.stick.length() <= DriveControls.DEAD or taps != [2]:
+		if not hud.stick_active() or hud.stick.length() <= DriveControls.DEAD or taps != [First10.LessonSteps.LessonStep.BRAKE]:
 			problems.append("drive lesson: scheme %d cannot drive through the car spotlight" % scheme)
 		touch.pressed = false
 		hud._input(touch)
@@ -1039,7 +1039,7 @@ func _check_drive_lesson_input() -> void:
 		if hud._cue_car_zone().has_point(outside) or not hud.stick_active() or hud.stick.length() <= DriveControls.DEAD:
 			problems.append("drive lesson: scheme %d must steer outside the car spotlight" % scheme)
 		_press(hud, 0, outside - Vector2.DOWN * 30.0 * hud.pt, false)
-		if hud.lesson_step() != 2 or taps != [2]:
+		if hud.lesson_step() != First10.LessonSteps.LessonStep.BRAKE or taps != [First10.LessonSteps.LessonStep.BRAKE]:
 			problems.append("drive lesson: scheme %d advanced on an outside drag" % scheme)
 	hud.free()
 
@@ -1169,28 +1169,44 @@ func _check_compact_drive_lesson() -> void:
 			hud.set_arrows_layout(true)
 			var arrows_drawn := hud.arrows_drawn
 			var swipes_drawn := hud.swipes_drawn
-			hud.lesson_coach(1, "steer_arrows", Hints.words_of("lesson_steer_title"), Hints.words_of("lesson_steer_arrows"))
+			hud.lesson_coach(First10.LessonSteps.LessonStep.STEER, "steer_arrows", Hints.words_of("lesson_steer_title"), Hints.words_of("lesson_steer_arrows"))
 			await process_frame
-			if hud.arrows_drawn == arrows_drawn or hud.swipes_drawn != swipes_drawn or hud.lesson_success_visible(1):
+			if hud.arrows_drawn == arrows_drawn or hud.swipes_drawn != swipes_drawn or hud.lesson_success_visible(First10.LessonSteps.LessonStep.STEER):
 				problems.append("drive lesson: Arrows must draw the steering cue on the buttons at %.2f text scale" % scale)
+			# STEER before a turn: both ways, with the turn's own arrow up, on the slider and the arrows.
+			hud.coach_off("drive_lesson")
+			hud.messages.set_nav_turn_busy(true)
+			for side: int in [-1, 1]:
+				for arrows: bool in [true, false]:
+					hud.set_arrows_layout(arrows)
+					var turn_words := Hints.words_of("lesson_%s_%s" % ["left" if side < 0 else "right", "arrows" if arrows else "gas"])
+					var up := hud.lesson_coach(First10.LessonSteps.LessonStep.STEER, "steer_arrows" if arrows else "steer",
+							Hints.words_of("lesson_steer_title"), turn_words, false, side)
+					hud._relayout()
+					var turn_box: Rect2 = hud._coach_ticket.get_global_rect()
+					if not up or not hud.safe_rect().encloses(turn_box) or not turn_box.encloses(hud._coach_words.get_global_rect()) \
+							or turn_box.intersects(hud.spotlight_target_rect()) or turn_box.intersects(hud.car_zone()):
+						problems.append("drive lesson: \"%s\" must fit before a turn at %.2f text scale, clear of the car and the control" % [turn_words, scale])
+			hud.messages.set_nav_turn_busy(false)
+			hud.coach_off("drive_lesson")
 			hud.set_arrows_layout(false)
 		# A viewport that has no room must give up its reading slot until the viewport changes.
 		hud.messages.opening_active = true
 		vp.size = Vector2i(360, 270)
 		await process_frame
-		var title := Hints.words_of("lesson_reverse_title")
-		var words := Hints.words_of("lesson_reverse_gas")
-		hud.lesson_coach(3, "brake", title, words)
+		var title := Hints.words_of("lesson_brake_title")
+		var words := Hints.words_of("lesson_brake_gas")
+		hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "brake", title, words)
 		hud._relayout()
 		var layouts := hud.layouts
 		for frame in 60:
 			hud._frame(1.0 / 60.0)
-			hud.lesson_coach(3, "brake", title, words)
+			hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "brake", title, words)
 			hud._relayout()
 		if hud.coach_up() != "" or hud.lesson_step() != -1 or not hud.ring_ok() or not hud.messages.attention_ok() or hud.layouts != layouts:
 			problems.append("drive lesson: a failed fit must release its slot and stop laying out")
 		vp.size = screen
-		if not hud.lesson_coach(3, "brake", title, words):
+		if not hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "brake", title, words):
 			problems.append("drive lesson: resize must retry a failed fit")
 		hud.obstacles = [hud.safe_rect(), hud.safe_rect().grow(-10.0 * hud.pt)]
 		hud._layout()
@@ -1200,14 +1216,14 @@ func _check_compact_drive_lesson() -> void:
 			problems.append("drive lesson: temporary obstacles must release the reading slot")
 		for frame in 60:
 			hud.obstacles.reverse()
-			hud.lesson_coach(3, "brake", title, words)
+			hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "brake", title, words)
 		if hud.layouts != blocked_layouts:
 			problems.append("drive lesson: reordering the same obstacles must not trigger layout")
 		hud.obstacles.clear()
-		if not hud.lesson_coach(3, "brake", title, words):
+		if not hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "brake", title, words):
 			problems.append("drive lesson: removing obstacles must restore the ticket without resizing")
-		hud.lesson_coach(3, "brake", title.repeat(100), words)
-		if hud.lesson_step() != -1 or not hud.lesson_coach(3, "brake", title, words):
+		hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "brake", title.repeat(100), words)
+		if hud.lesson_step() != -1 or not hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "brake", title, words):
 			problems.append("drive lesson: changed content must retry a failed fit without resizing")
 		vp.free()
 	Access.text_scale = old_scale

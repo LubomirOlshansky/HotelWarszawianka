@@ -58,6 +58,8 @@ const SCRAPE_EVERY := 0.07
 var _scrape_wait := 0.0
 ## Loop 2a: pinned twice within a few seconds; the game moves the car to a free spot.
 signal stuck
+## Roadside assistance put the car back on a road, from a wall or out of the water (main.gd emits it).
+signal towed
 ## G13b: the nitro just lit (sfx whoosh, a buzz in main.gd).
 signal nitro_started
 ## G17 (2026-11-02): jammed among traffic cars for JAM_TIME s (never fixed walls); the game tows it.
