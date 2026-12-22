@@ -5847,6 +5847,22 @@ const LUCKA_ROOF := Color("#c4c6c6")
 const LUCKA_BLUE := Color("#1d4b96")
 const LUCKA_TOWER_H := 100.0   # the tower's roof (LoD2 97.6 m, OSM 103.3 with the sign)
 const LUCKA_GREY_FROM := 83.0  # the dark top storeys (photos: about the top sixth)
+## The low east part of the complex (Łucka 15; docs/landmarks/specs/lucka_hall.md): a garden podium, a
+## stone annexe with a bowed south front, a south terrace. Frame: u north along the lane wall from
+## LUH_O to LUH_N, +v out to the lane (the building lies at v 0 to -14.6).
+const LUH_AT := Vector2(-2446.0, 232.0)   # a point only this outline holds
+const LUH_O := Vector2(-2431.8, 264.8)
+const LUH_N := Vector2(-2449.2, 205.0)
+const LUH_STONE := Color("#bdb1a3")   # pale beige-grey rock-faced stone (garden photo)
+const LUH_RENDER := Color("#a4a69e")  # podium walls, inferred from the 3D views
+const LUH_TRIM := Color("#dedbd3")    # strips, copings, piers (photo)
+const LUH_RED := Color("#94625c")     # the bowed front, inferred from the 3D views only
+const LUH_PANEL := Color("#4b5058")   # the dark panels of the lane wall, inferred
+const LUH_FRAME := Color("#45291f")   # garden window frames (photo)
+const LUH_ROOF := Color("#7d7274")    # annexe roof felt
+const LUH_LAWN := Color("#5f7a45")
+const LUH_PATH := Color("#b2a798")    # path and gravel (photo)
+const LUH_SHRUB := Color("#44583c")
 
 
 func _find_lucka() -> void:
@@ -5858,6 +5874,7 @@ func _find_lucka() -> void:
 	if not sites.is_empty() and sites[-1]["key"] == "lucka":
 		sites[-1]["parts"] = parts
 		sites[-1]["ring"] = outline
+		sites[-1]["hall"] = _outline_at(LUH_AT)
 
 
 func _build_lucka(site: Dictionary) -> void:
@@ -5877,6 +5894,131 @@ func _build_lucka(site: Dictionary) -> void:
 			_parapet(q, g + h, 1.0, LUCKA_WHITE)
 		_collide(q)
 		pocket_rings.append(q)
+	var hall: PackedVector2Array = site.get("hall", PackedVector2Array())
+	if hall.size() >= 3:
+		_build_lucka_hall(hall)
+
+
+## The low east part of Łucka City (spec lucka_hall.md): the garden podium (deck 7.9 m, lawn, path,
+## shrubs), the 19 m stone annexe with its bowed south front and the hero garden wall, the south
+## terrace. Heights are over the outline's ground. One frame (`kit_front(LUH_O, LUH_N)`) holds every plan
+## ring; the other fronts' end points are taken with `_w` before a front changes the frame.
+func _build_lucka_hall(ring: PackedVector2Array) -> void:
+	var keep_g := _g
+	_g = _ground_under(ring)
+	var g := _g
+	var none := Color(0, 0, 0, 0)
+	kit_front(LUH_O, LUH_N)
+	var fa := _a
+	var deck := g + 7.9
+	var podium := kit_ccw(_lpoly([[23.9, 0.0], [62.3, 0.0], [62.3, -11.2], [62.4, -14.6], [47.4, -14.6], [23.9, -14.5]]))
+	var bow: Array = [[8.9, -13.2], [8.1, -11.0], [7.6, -8.8], [7.4, -6.6], [7.6, -4.4], [8.1, -2.2], [9.0, 0.0]]
+	var annexe_pts: Array = [[9.0, 0.0], [23.9, 0.0], [23.9, -14.5], [22.8, -14.5], [22.8, -13.2]]
+	annexe_pts.append_array(bow.slice(0, 6))
+	var annexe := kit_ccw(_lpoly(annexe_pts))
+	var terrace := kit_ccw(_lpoly([[0.0, 0.0], [9.0, 0.0], [8.9, -13.2], [2.0, -13.2], [2.0, -14.5], [0.1, -14.6]]))
+	_prism(podium, g - 1.0, deck, LUH_RENDER, LUH_LAWN, M_STONE, M_STONE)
+	_prism(annexe, g - 1.0, g + 19.0, LUH_STONE, LUH_ROOF, M_STONE, M_STONE)
+	_prism(terrace, g - 1.0, deck, LUH_RENDER, PAL_ROOF_DARK, M_STONE, M_STONE)
+	# the bow's facets, as world end points, before the frame changes
+	var facets: Array = []
+	for i in 6:
+		facets.append([_w(bow[i][0], bow[i][1]), _w(bow[i + 1][0], bow[i + 1][1])])
+	var south := -_a
+	var porch_at := _w(23.9, -14.5)
+	var north_to := _w(23.9, 0.0)
+	# --- the lane wall: the podium's strips and dark panels, the annexe's east wall (main frame)
+	kit_night("flats_warm")  # Profile: flats_warm (spec lucka_hall.md section 7; no light element rows)
+	for c: float in [31.5, 36.4, 43.1, 50.5, 57.6, 62.0]:
+		kit_lesenes(c - 0.2, c + 0.2, g, deck, 1, LUH_TRIM, 0.4)
+	for bay: Array in [[24.3, 31.1], [36.8, 42.7], [43.5, 50.1], [50.9, 57.2]]:
+		kit_panes([(bay[0] + bay[1]) * 0.5], [g + 1.2], bay[1] - bay[0], 6.0, LUH_PANEL, 0.05, false)
+	for st: Array in [[0.4, 0.8], [3.0, 0.5], [9.1, 0.5], [14.5, 0.8]]:
+		var c: float = 9.0 + st[0]
+		kit_lesenes(c - st[1] * 0.5, c + st[1] * 0.5, g, g + 18.6, 1, LUH_TRIM, st[1])
+	kit_joints(12.3, 17.8, deck, g + 18.6, 1.1, 0.9, LUH_STONE)
+	kit_joints(18.4, 23.1, deck, g + 18.6, 1.1, 0.9, LUH_STONE)
+	kit_panes([15.0, 21.0], [g + 11.4], 0.8, 0.9, PAL_GLASS_DARK)
+	kit_ledge(12.3, 17.8, g + 14.0, 0.25, LUH_STONE.darkened(0.35), 0.08)  # 0.08, not 0.04: at 0.04 it is coplanar with a joint line
+	# --- the main-frame boxes: the garden parapets, the porch, the bow's white pier
+	for pr: Array in [[23.9, 62.3, -0.3, 0.0], [0.0, 9.0, -0.3, 0.0], [62.0, 62.3, -14.5, 0.0], [0.0, 0.3, -14.5, 0.0]]:
+		_ubox(pr[0], pr[1], pr[2], pr[3], deck, g + 8.7, LUH_TRIM)
+	_ubox(23.9, 26.1, -14.5, -12.3, deck, g + 10.3, PAL_GLASS_DARK)
+	_ubox(8.7, 9.5, -0.8, 0.12, deck, g + 18.6, LUH_TRIM)
+	# the roof: the pale edge and two vents
+	kit_ledge_ring(annexe, g + 18.6, 0.45, LUH_TRIM, 0.1)
+	for vc: float in [22.2, 19.9]:
+		_ubox(vc - 0.45, vc + 0.45, -1.45, -0.55, g + 19.0, g + 20.3, LUH_TRIM)
+	# --- the garden: path, gravel, four shrub beds
+	_lucka_path([[55.0, -14.5], [54.6, -11.6], [53.8, -9.6], [51.9, -8.1], [48.8, -5.8], [46.1, -3.8], [42.4, -2.0]], 1.4, deck, LUH_PATH)
+	_prism(kit_ccw(_lpoly([[54.8, -7.8], [55.9, -5.8], [57.3, -3.3], [55.9, -0.9], [53.3, -1.7], [53.8, -4.4]])),
+			deck, deck + 0.05, LUH_PATH, LUH_PATH, M_STONE, M_STONE)
+	for bed: Array in [
+		[[59.7, -10.8], [59.2, -4.9], [55.9, -6.9], [56.2, -11.0]],
+		[[60.2, -2.5], [59.7, -0.5], [57.9, -0.5], [57.8, -2.9]],
+		[[52.9, -5.9], [52.3, -3.2], [45.5, -0.7], [47.6, -2.9]],
+		[[52.2, -11.1], [50.6, -9.0], [46.6, -6.4], [45.9, -9.5]]]:
+		var r0 := kit_ccw(_lpoly(bed))
+		var c0 := _centre(r0)
+		var r1 := PackedVector2Array()
+		for p: Vector2 in r0:
+			r1.append(p + (c0 - p).normalized() * 0.4)
+		_frustum(r0, deck, r1, deck + 0.8, LUH_SHRUB, LUH_SHRUB)
+	# --- the tower's garden door canopy (faces +v)
+	kit_front(_w(54.7, -14.6), _w(59.9, -14.6))
+	kit_night("flats_warm")
+	kit_face(0.03)  # the tower's wall stands on this line: its shade stands 3 cm out, or it z-fights
+	kit_canopy(2.6, g + 10.2, 2.6, 2.6, LUH_TRIM, LUCKA_WHITE)
+	# --- the annexe's garden wall (hero), facing north
+	kit_front(north_to, porch_at)
+	kit_night("flats_warm")
+	var top := g + 18.6
+	kit_lesenes(0.0, 0.8, deck, top, 1, LUH_TRIM, 0.8)
+	kit_lesenes(6.3, 7.3, deck, top, 1, LUH_TRIM, 1.0)
+	kit_joints(0.9, 6.2, deck, top, 1.1, 0.9, LUH_STONE)
+	kit_joints(7.4, 14.4, deck, top, 1.1, 0.9, LUH_STONE)
+	for wu: float in [2.4, 4.5, 8.8, 10.9]:
+		for sill: float in [8.3, 11.0]:
+			kit_casement(wu, g + sill, 1.1, 0.6, LUH_FRAME, PAL_GLASS_DARK, Bars.MULLION, false)
+	kit_panes([10.9], [g + 13.2], 1.2, 0.4, LUH_PANEL, 0.05, false)
+	kit_canopy(13.3, g + 10.3, 1.2, 2.4, LUH_TRIM, LUH_STONE)
+	# --- the bowed south front: six facets
+	for f: Array in facets:
+		var a: Vector2 = f[0]
+		var b: Vector2 = f[1]
+		var w := kit_front_out(a, b, south)
+		kit_night("flats_warm")
+		kit_panes([w * 0.5], [g + 8.0], w, 4.7, PAL_GLASS_DARK)
+		kit_ledge(0.0, w, g + 12.8, 5.7, LUH_RED, 0.1)
+		kit_face(0.1)
+		kit_ribbon(0.0, w, g + 14.6, 1.8, 1.1, PAL_DARK_STEEL)
+		kit_face(0.0)
+	_collide(ring)
+	pocket_rings.append(ring)
+	_g = keep_g
+
+
+## A strip `width` wide along a polyline of local (u, v) points, a thin slab on the deck: the garden path.
+func _lucka_path(pts: Array, width: float, y: float, col: Color) -> void:
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	for i in pts.size():
+		var p := Vector2(pts[i][0], pts[i][1])
+		var d := Vector2.ZERO
+		if i > 0:
+			d += (p - Vector2(pts[i - 1][0], pts[i - 1][1])).normalized()
+		if i < pts.size() - 1:
+			d += (Vector2(pts[i + 1][0], pts[i + 1][1]) - p).normalized()
+		d = d.normalized()
+		var n := Vector2(-d.y, d.x) * (width * 0.5)
+		left.append(p + n)
+		right.append(p - n)
+	right.reverse()
+	left.append_array(right)
+	var q := PackedVector2Array()
+	for p: Vector2 in left:
+		q.append(_w(p.x, p.y))
+	_prism(kit_ccw(q), y, y + 0.06, col, col, M_STONE, M_STONE)
 
 
 ## The roof sign: the tower's long axis by its outline's spread; the board stands across it on

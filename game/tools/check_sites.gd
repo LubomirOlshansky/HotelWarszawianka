@@ -450,6 +450,18 @@ func _check_zones(marks, data: Dictionary) -> void:
 			if not Geometry2D.intersect_polygons(a, b).is_empty():
 				problems.append("Aleje 6: pavilion and end block exclusion polygons overlap")
 
+	# Łucka City's low east part (spec lucka_hall.md): its OSM centre and the LoD2 run that hides it are
+	# replaced by `lucka`, which holds its outline as `hall`; the school and the office slab are not.
+	for at: Vector2 in [Vector2(-2451.0, 240.0), Vector2(-2465.6, 233.7)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "lucka":
+			problems.append("lucka: the mapped part at %s would stay or belong to another site" % at)
+	for at: Vector2 in [Vector2(-2455.2, 199.1), Vector2(-2422.4, 210.6)]:
+		if marks.replaces(at) and _host_at(marks, at, {}).get("key") == "lucka":
+			problems.append("lucka: the neighbour at %s is dropped by lucka" % at)
+	var lucka: Dictionary = _host_at(marks, Vector2(-2451.0, 240.0), {})
+	if (lucka.get("hall", PackedVector2Array()) as PackedVector2Array).size() < 3:
+		problems.append("lucka: the site holds no hall ring (the garden podium and stone annexe would not be drawn)")
+
 	# The OSM vertex mean is in the open L. Both that mean and the LoD2 run's
 	# bounds centre must be replaced, while the white Al. 3 Maja tenement stays.
 	for at: Vector2 in [Vector2(490.93, -53.70), Vector2(482.10, -47.46)]:
