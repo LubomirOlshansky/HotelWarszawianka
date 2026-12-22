@@ -9,3 +9,6 @@ Full plan: Astra's 56 KB plan and the Opus review live on the project mount (`co
 - No whole-extract commerce re-bake from this work: one joint re-bake with the chain-shops thread after #1745 merges. The Mac census run only logs why each fuel-tagged element was kept or dropped.
 - Shell and BP stay out of the denylist for now: ordinary words and PKO BP; handled by cleaning real names out of building records at bake time.
 - Not before build 23. Gameplay (refuelling, tankers) is a separate decision.
+
+## Census run (read-only)
+`python3 -I tools/fuel_census.py mazowieckie-latest.osm.pbf --out=build/fuel_census/census.json` (pyosmium; Mac slot, about 30 min, writes only that folder). Each fuel-tagged element is listed with its status (matches a POI, outside the map, or missed and why). The container cannot download the extract (Geofabrik and Overpass both close the connection).
