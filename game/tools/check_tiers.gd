@@ -24,6 +24,7 @@ extends SceneTree
 ## build's warm-up draws.
 ## Launch time (2026-12-21): the warm-up starts in the launch's own light, and the loading bar's
 ## frames leave the build most of the time (load_yield.gd gap_after).
+## Launch time (2026-12-22): the built pipelines are saved in small steps, not at a clean exit only.
 ## Prints `check_tiers: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_tiers.gd
 
@@ -481,6 +482,11 @@ const CLEARING_SETTERS := ["directional_soft_shadow_filter_set_quality", "positi
 ## pipeline-clearing call; a level change makes one only when the sun's filter really changes; the
 ## project's own filter is never set again; the 3D view gets the level's MSAA.
 func _check_render_extras() -> void:
+	# The built pipelines reach the disk while the game runs: a phone's app is killed, it never quits
+	# (load_yield.gd `kept_bytes`; the engine's own 3 MB kept none on the A56).
+	var chunk := float(ProjectSettings.get_setting_with_override("rendering/rendering_device/pipeline_cache/save_chunk_size_mb"))
+	if not bool(ProjectSettings.get_setting_with_override("rendering/rendering_device/pipeline_cache/enable")) or chunk > 0.5:
+		problems.append("pipelines: saved every %.2f MB (want 0.5 or less, and the cache on): each launch builds them again" % chunk)
 	var view := SubViewport.new()
 	var own := view.anisotropic_filtering_level
 	var applied := 0
