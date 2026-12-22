@@ -57,6 +57,7 @@ const Hud := preload("res://scripts/hud.gd")
 const Missions := preload("res://scripts/missions.gd")
 const Skids := preload("res://scripts/skids.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const TrafficManners := preload("res://scripts/traffic_manners.gd")
 const Trams := preload("res://scripts/trams.gd")
@@ -135,7 +136,6 @@ const Police := preload("res://scripts/police.gd")
 const Buses := preload("res://scripts/buses.gd")
 const OldTram := preload("res://scripts/old_tram.gd")
 const CampusCart := preload("res://scripts/campus_cart.gd")
-const TargetRoute := preload("res://scripts/target_route.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const RoadLife := preload("res://scripts/road_life.gd")
 ## Sekretny rave (rave.gd, F's ask 2026-11-06): LEKTI on MORDOR FM, Mati's call, the raves' rigs.
@@ -2770,14 +2770,13 @@ func _build_packs(data: Dictionary, world: Node3D) -> void:
 	packs.log_on = flags.packs_log
 	packs.amount = _crowd_scale()
 	packs.force = flags.packs_now
-	if flags.packs_now:
-		packs.force_near = Vector2(car.global_position.x, car.global_position.z)
 	packs.clock = tod.local_clock
 	packs.focus = func() -> Vector3: return cam_focus
 	packs.vehicle = func() -> Array:
 		if flying:
 			return [heli.global_position, heli.speed() * 3.6, true]
 		return [car.global_position, car.vel.length() * 3.6, false]
+	packs.follow(car, graph, cam, target_route)
 	if traffic != null:
 		packs.on_screen = traffic.on_screen
 	world.add_child(packs)

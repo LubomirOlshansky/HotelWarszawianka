@@ -434,6 +434,11 @@ func shown_ids() -> PackedInt32Array:
 	return _shown.ids if _shown != null else PackedInt32Array()
 
 
+## The current estimate for observers such as Packs. Callers only read its polyline and progress.
+func shown_track() -> RouteTrack:
+	return _shown
+
+
 ## Read-only encounter geometry from the actual displayed travel path, including a provisional
 ## reroute. Ask at placement time. Empty when the current target has no measured route.
 func route_snapshot() -> Dictionary:
