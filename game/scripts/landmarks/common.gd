@@ -254,6 +254,15 @@ func _dist_to_ring(p: Vector2, ring: PackedVector2Array) -> float:
 const DUSK_RED := Color(1.0, 0.12, 0.1)
 
 
+## Every landmark head enters the same registry for halos and automatic roof-lamp exclusion.
+func _register_aviation(at: Vector3) -> bool:
+	for prior in aviation:
+		if prior.distance_to(at) < 1.0:
+			return false
+	aviation.append(at)
+	return true
+
+
 ## Night plan C1 (2026-11-29): a red aviation lamp, the box `poly` from y0 to y1 lit at night,
 ## its middle noted in `aviation` so map_builder puts a red halo there (in the lamp halos'
 ## MultiMesh, no draw call of its own) and gives the tower no second set of lamps.

@@ -32,6 +32,8 @@ const LISTED_MAX := 14.0
 ## service and the like stay with the seed's look: a low pavilion can be a shop.
 const LOW_KINDS := ["house", "detached", "semidetached_house", "bungalow", "cabin", "hut", "residential",
 		"apartments", "shed", "outbuilding", "garage", "garages", "guardhouse", "school", "kindergarten", "hospital"]
+## Positively identified modern offices. Only MapBuilder's footprint checks may assign it.
+const MODERN_GLASS_OFFICE := 14
 ## map_builder's R4 kinds (_building_type: 1 tenement, 2 slab, 3 office) as types, for the houses
 ## the street lists still type (TD-37).
 const FROM_R4 := {1: 1, 2: 8, 3: 11, 4: OLD_TOWN}
@@ -39,6 +41,7 @@ const FROM_R4 := {1: 1, 2: 8, 3: 11, 4: OLD_TOWN}
 static var _data: Dictionary = {}
 static var _zones: Array = []  # [id, PackedVector2Array, Rect2, mix Dictionary, grey_override, parked, low]
 static var _keep: PackedVector2Array = PackedVector2Array()  # keep_look points
+static var _modern_offices := {}  # full baked OSM outline -> verified office part
 
 
 ## The JSON, read once.
@@ -65,8 +68,18 @@ static func data() -> Dictionary:
 			var at: Array = k.get("at", [])
 			if at.size() == 2:
 				keep.append(Vector2(float(at[0]), float(at[1])))
+		var offices := {}
+		for entry: Dictionary in d.get("modern_offices", []):
+			var office := entry.duplicate()
+			var bounds: Array = office.get("lod2", [])
+			if bounds.size() == 4:
+				var lo := Vector2(bounds[0], bounds[1])
+				var hi := Vector2(bounds[2], bounds[3])
+				office["bounds"] = Rect2(lo, hi - lo)
+			offices[office["p"]] = office
 		_zones = zones
 		_keep = keep
+		_modern_offices = offices
 		_data = d
 	return _data
 
@@ -116,6 +129,25 @@ static func keeps_look(poly: PackedVector2Array) -> bool:
 static func keep_points() -> PackedVector2Array:
 	data()
 	return _keep
+
+
+## A verified office part at this path's height. A generic building:part keeps its baked
+## kind only when the catalogue ties that exact outline to an OSM office building.
+static func modern_office(bld: Dictionary, h: float) -> Dictionary:
+	if h < 25.0 or h > 55.0:
+		return {}
+	data()
+	var office: Dictionary = _modern_offices.get(bld["p"], {})
+	if office.is_empty() or bld["kind"] != office.get("kind", "office"):
+		return {}
+	for key in ["historic", "heritage", "protect_class"]:
+		if str(bld.get(key, "")).to_lower() not in ["", "no", "0"]:
+			return {}
+	for key in ["start_date", "construction:year"]:
+		var year := str(bld.get(key, "")).left(4)
+		if year.is_valid_int() and int(year) < 1990:
+			return {}
+	return office
 
 
 ## A zone index's id from the JSON ("default" for -1).
@@ -174,7 +206,7 @@ static func pick(zone: int, fam: String, h: float, long: float, short: float, se
 	var allowed: Array = []
 	for key in mix:
 		var t: Dictionary = types.get(str(key), {})
-		if t.is_empty():
+		if t.is_empty() or int(key) == MODERN_GLASS_OFFICE:
 			continue
 		if fam != "" and str(t.get("family", "")) != fam:
 			continue
@@ -184,6 +216,8 @@ static func pick(zone: int, fam: String, h: float, long: float, short: float, se
 	if allowed.is_empty() or total <= 0.0:
 		var fallback: Dictionary = d.get("family_default", {})
 		picked = int(fallback.get(fam if fam != "" else "prewar", "1"))
+		if picked == MODERN_GLASS_OFFICE:
+			picked = 11 if fam == "office" else 1
 	else:
 		var r := seed * total
 		picked = int(allowed[-1][0])
