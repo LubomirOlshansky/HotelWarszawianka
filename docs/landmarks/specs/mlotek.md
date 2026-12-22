@@ -41,21 +41,21 @@ One storey is one line of `MlotekLights.ROW`: face, from, to, leaves, flat, room
 
 ## 4. Roof
 
-From the 3D top view: a grey deck with a pale rim that follows the roofline, a raised middle 22 × 12 m with its own rim and five vents, an open well at the west, two white cabinets at the east corners, two masts to 68.5 m and a steel rail frame over each end. Three red lamps: the taller mast and the two frames.
+From the 3D top view: a grey deck with a pale rim that follows the roofline, a raised middle 22 × 12 m with its own rim and five vents, an open well at the west, two white cabinets at the east corners, two masts to 68.5 m and a steel rail frame over each end. One red lamp, on the taller mast.
 
 ## 5. Colour and material
 
 | part | colour | material |
 | --- | --- | --- |
 | Roughcast | ML_WALL, warm grey-brown | M_STONE |
-| Head, soffit | #9a948a, #5a5650 | M_STONE |
+| Head, soffit | #9a948a, #46423d | M_STONE |
 | Troughs | #e0c02e | M_STONE |
 | Panels between windows, balcony back wall | #5f584e, #7d766b | M_STONE |
 | Painted ground row, pale stair wall | #b9b8b1 | M_STONE |
-| Frames, glass | #eeeeea, #2e3640 | M_STONE, typed pane |
+| Frames, glass | #eeeeea, #566676 | M_STONE, typed pane |
 | Head glass | HEAD_BLUE #4a3cff, HEAD_VIOLET #9a3cff, HEAD_MAGENTA #ff2e9a | M_NIGHT_LAMP over a pane |
-| Terrace base, parapet, fence | #a4533c, #e6e5df, #3a3d40 | M_STONE |
-| Yard stair, edges, white wall | #cbc5b7, #c9c6bd, #e4e2da | the places' shared material |
+| Terrace base, parapet, fence | #96584a, #e6e5df, #3a3d40 | M_STONE |
+| Yard stair, edges, white wall | #b3b0a7, #c9c6bd, #e4e2da | the places' shared material |
 
 No new material and no draw call of its own.
 
@@ -63,7 +63,7 @@ No new material and no draw call of its own.
 
 Terrace: red tile base, white parapet, black fence with a run of painted pickets, a tall yew on the corner; entrance doors under the canopy, one short flight down.
 
-Yard (`mlotek_yard.gd`), from Street View 2022 and Mapillary 2026, its plan the gap between OSM's lawns: a pale stair in three runs, 6.3, 7.4 and 6 to 11 m wide, the lowest widening along the sloping path and ending on the left in five seat tiers; a low white wall and a juniper bed beside it; a tree bed by the middle landing; a 0.45 m stone edge round the woods with a curled end; low rims round the two front beds; one globe lamp at the woods' steps. City lines replaced: `city_barriers.gd` SITE_WALLS, `map_builder.gd` SITE_FLIGHTS. Left out: OSM's L-shaped wall on the west lawn (70.4, 59.3), in no photo.
+Yard (`mlotek_yard.gd`), from Street View 2022 and Mapillary 2026, its plan the gap between OSM's lawns: a pale stair in three runs, 6.3, 7.4 and 6 to 11 m wide, the lowest widening along the sloping path and ending on the left in five seat tiers; a low white wall and a juniper bed beside it; a tree bed by the middle landing; a 0.45 m stone edge round the woods with a curled end; low rims round the two front beds; one globe lamp at the woods' steps; the woods' four flights down the escarpment in pale stone with steel rails (OSM has the steps and handrails, no photo reaches them). City lines replaced: `city_barriers.gd` SITE_WALLS, `map_builder.gd` SITE_FLIGHTS. Left out: OSM's L-shaped wall on the west lawn (70.4, 59.3), in no photo.
 
 Not ours: the car park's asphalt, bays and north pavement; the station's walls and stairs.
 
@@ -78,10 +78,10 @@ Profile: flats_warm
 | element | where | colour | hours | kit |
 | --- | --- | --- | --- | --- |
 | crown | The glass band, twenty-one panes from the south-east round the end to the north | blue through violet to magenta, set by three constants | all night | `_kquad` in M_NIGHT_LAMP from `MlotekLights.head_panes` |
-| edges | The slits in the head's west half | warm white | evening | `_kquad` with `pack_pane` |
+| edges | Short runs of the slits in the head's west half | warm | evening | `_kquad` with `pack_pane` |
 | lobby | Entrance doors, the café's glass, bulbs under the pergola | warm | evening, café closes | `pack_pane`, M_LAMP boxes |
 | stairwells | The west end's slot | warm, three storeys in five | all night | `kit_home_window` at rank 0.05 |
-| aviation | The taller mast and both end frames | red | all night | `kit_aviation` |
+| aviation | The taller mast | red | all night | `kit_aviation` |
 
 Homes: every window is `kit_home_window`, one rank and one lamp colour per flat, so a flat reads as rooms of one home. `MlotekLights.dark` switches all of it off for a rig that lights the panes itself through `MlotekLights.panes`.
 
@@ -89,7 +89,7 @@ By day and in rain: low western sun lights the troughs and the jaw's lip while t
 
 ## 8. Detail level and budget
 
-L3. Triangle budget 8000 (`check_mesh_quality.gd`); the yard 700 (`Places.TABLE`).
+L3. Triangle budget 8000 (`check_mesh_quality.gd`); the yard 1500 (`Places.TABLE`).
 
 Reel frame: `--cam=55.30,4.75,28.13 --yaw=61.25 --pitch=-14.75 --size=154.23 --camview=0 --game-clock --clock=17:23 --date=20261218 --weather=clear`.
 

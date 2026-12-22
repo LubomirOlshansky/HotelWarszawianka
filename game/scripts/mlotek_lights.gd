@@ -55,11 +55,12 @@ const ROW := [
 const BAND0 := 58.62
 const BAND1 := 59.95
 const HEAD_FROM := 26.6
-const HEAD_TO := 38.85
+const HEAD_TO := 39.45
 const HEAD_V0 := -0.3
 const HEAD_V1 := WID + 0.3
 const SLITS := [Vector2(11.25, 15.2), Vector2(16.1, 20.0), Vector2(21.0, 24.8)]
 const SLIT_ROWS := [Vector2(58.62, 59.12), Vector2(59.45, 59.95)]
+const SLIT_PANES := 6
 ## The event room's light (F, 2026-12-22: any colour): change these three and the head changes. Blue
 ## at the south-east corner turning magenta at the north one, as in F's night photo.
 const HEAD_BLUE := Color("#4a3cff")
@@ -162,11 +163,17 @@ static func warmth(row: int, floor_no: int) -> float:
 	return _hash(float(ROW[row][4]) * 3.7 + 6.0, floor_no * 1.3 + 5.0)
 
 
+## When a slit's pane is lit: short broken runs in two of the three groups (F's night photo), 1 never.
+static func slit_rank(group: int) -> float:
+	var third := group / (SLIT_PANES * 2)
+	return 1.0 if dark or third == 1 or _hash(group * 1.7 + 3.0, 21.0) < 0.4 else 0.1
+
+
 ## The head's light at t: 0 the south side's west end, along the glass, 1 the north side's west end.
 static func head_colour(t: float) -> Color:
-	if t < 0.55:
-		return HEAD_BLUE.lerp(HEAD_VIOLET, t / 0.55)
-	return HEAD_VIOLET.lerp(HEAD_MAGENTA, clampf((t - 0.55) / 0.15, 0.0, 1.0))
+	if t < 0.6:
+		return HEAD_BLUE.lerp(HEAD_VIOLET, t * 0.75)
+	return HEAD_BLUE.lerp(HEAD_VIOLET, 0.45).lerp(HEAD_MAGENTA, clampf((t - 0.6) / 0.09, 0.0, 1.0))
 
 
 ## The head's panes and slits: [face, from, to, y0, y1, group, t for head_colour], along the face's front.
@@ -185,7 +192,10 @@ static func head_panes() -> Array:
 			for r in SLIT_ROWS.size():
 				var a := along(face, SLITS[i].x)
 				var b := along(face, SLITS[i].y)
-				out.append([face, minf(a, b), maxf(a, b), SLIT_ROWS[r].x, SLIT_ROWS[r].y, i * 2 + r, 0.0])
+				var wide_slit := absf(b - a) / SLIT_PANES
+				for k in SLIT_PANES:
+					out.append([face, minf(a, b) + wide_slit * k + 0.03, minf(a, b) + wide_slit * (k + 1) - 0.03, SLIT_ROWS[r].x, SLIT_ROWS[r].y,
+							(i * 2 + r) * SLIT_PANES + k, 0.0])
 	return out
 
 
