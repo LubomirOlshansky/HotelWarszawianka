@@ -2,7 +2,7 @@ extends Node3D
 ## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START]: a 10 s loop at F's frame in which
 ## the tower is a hammer. It strikes, the light falls down its floors, one window stays awake, and each
 ## later strike wakes the flats around that window, wider every time, until the whole hill is lit; the
-## last strike puts it all out. Score and frame: docs/mlotek-reel/README.md.
+## last strike puts it all out. Its hits are the constants below.
 ##
 ## How it plays: the city's own lights are one global, `lights_on`, held here after time_of_day.gd wrote
 ## it (0.002 is a dark city whose night branches still run). The heroes' windows are this rig's panes: one
@@ -11,7 +11,7 @@ extends Node3D
 
 const Models := preload("res://scripts/models.gd")
 const TramFleet := preload("res://scripts/tram_fleet.gd")
-const Srodmiescie := preload("res://scripts/landmarks/srodmiescie.gd")
+const MlotekLights := preload("res://scripts/landmarks/mlotek_lights.gd")
 const FacadeKit := preload("res://scripts/facade_kit.gd")
 const PANE_SHADER := preload("res://shaders/promo_pane.gdshader")
 
@@ -19,14 +19,12 @@ const LENGTH := 10.0
 ## `lights_on` when the city is out: over 0, so that the shaders' night branches (and the dark
 ## glass they draw) still run.
 const DARK := 0.002
-## A pane of glass between two mullions, and the mullion left clear between panes (m).
-const LEAF := 0.80
-const MULLION := 0.09
-const OUT := 0.13
-## The window that never sleeps: south face, floor, flat.
-const AWAKE := Vector2i(9, 1)
+## The window that never sleeps: its floor and its row in mlotek_lights.gd's ROW (the south face's middle).
+const AWAKE := Vector2i(9, 4)
 ## The second one, waking in the last half second under it.
-const NEIGHBOUR := Vector2i(7, 1)
+const NEIGHBOUR := Vector2i(7, 3)
+## How far each of a storey's flats is from the awake one, in flats, and the stairs last.
+const FLAT_FAR := [1.0, 0.0, 1.0, 3.0, 3.0, 2.0, 3.0]
 ## Strikes that wake flats: time, and how far from the awake flat they reach (in flats and floors).
 const KNOCKS := [[4.0, 2.2], [4.5, 3.8], [5.0, 5.6], [5.5, 8.0], [6.0, 40.0]]
 ## Lamps in Polish flats, linear: a warm bulb, warm white, neutral, a kitchen's cooler tube.
@@ -93,96 +91,80 @@ static func _hash(a: float, b: float) -> float:
 
 
 func _build() -> void:
-	var g: float = _map.ground_height(Srodmiescie.ML_AT.x, Srodmiescie.ML_AT.y) - 0.75
+	var g: float = MlotekLights.ground
 	var list: Array[Dictionary] = []
 	_tower_windows(g, list)
-	_head_windows(g, list)
 	_table_windows("smolna_10", list)
 	_panes = _pane_mesh(self, list)
 	_build_tram()
 	_head_lamp = OmniLight3D.new()
 	_head_lamp.omni_range = 26.0
 	_head_lamp.shadow_enabled = false
-	var under := _at(ML_TIP, Srodmiescie.ML_WID * 0.5)
+	var under := MlotekLights.O + MlotekLights.A * TIP + MlotekLights.B * MlotekLights.WID * 0.5
 	_head_lamp.position = Vector3(under.x, g + 53.0, under.y)
 	add_child(_head_lamp)
 	print("reel: mlotek %d panes, %d flats" % [list.size(), _flats.size()])
 
 
-const ML_TIP := 40.0
+## Where along the tower the head's own lamp hangs, just past the head's glazed end.
+const TIP := 40.0
 
 
-## A point of the tower's own plan: u along it from the west end, v across from the north face.
-static func _at(u: float, v: float) -> Vector2:
-	var a: Vector2 = Srodmiescie.ML_A
-	return Srodmiescie.ML_O + a * u + Vector2(-a.y, a.x) * v
-
-
-## Cut a window from `a` to `b` (x, z) into its panes and add them. `flat` < 0 is a hall.
-func _cut(a: Vector2, b: Vector2, y0: float, y1: float, out: Vector2, flat: int, from: float, share: float,
-		list: Array[Dictionary]) -> void:
-	var width := a.distance_to(b) - 0.24
-	var n := maxi(1, roundi(width / LEAF))
-	var step := width / n
-	var along := (b - a).normalized()
-	for i in n:
-		var p := a + along * (0.12 + step * (i + 0.5)) + out * OUT
-		list.append({"at": Vector3(p.x, (y0 + y1) * 0.5, p.y), "right": Vector3(along.x, 0.0, along.y),
-				"w": step - MULLION, "h": y1 - y0 - 0.24, "flat": flat,
-				"u": from + share * i / n, "du": share / n})
-
-
-func _flat(face: int, floor_no: int, bay: int) -> int:
-	var id := Vector3i(face, floor_no, bay)
+## The flat behind a tower window. The awake window and its neighbour are flats of their own, so that
+## one window stays lit and not the whole flat.
+func _flat(floor_no: int, row: int, flat: int) -> int:
+	var spot := Vector2i(floor_no, row)
+	var id := Vector3i(row if spot == AWAKE or spot == NEIGHBOUR else -1, floor_no, flat)
 	if not _flat_ids.has(id):
 		_flat_ids[id] = _flats.size()
-		var h := _hash(floor_no + face * 31.0, bay * 7.0 + 1.0)
-		_flats.append({"id": id, "seed": h, "wake": _wake_time(face, floor_no, bay, h),
+		var h := _hash(floor_no + 3.0, flat * 7.0 + 1.0)
+		_flats.append({"floor": floor_no, "seed": h, "wake": _wake_time(floor_no, flat, h),
 				"lamp": TELEVISION if h > 0.95 else Color(LAMPS[int(h * 53.0) % 4], 1.0),
-				"gain": lerpf(0.5, 1.45, _hash(h * 90.0, 3.0))})
+				"gain": lerpf(0.5, 1.45, _hash(h * 90.0, 3.0)), "awake": spot == AWAKE, "late": spot == NEIGHBOUR})
 	return _flat_ids[id]
 
 
 ## When a flat's light goes on for good: the first strike that reaches it, then a moment for the person
 ## to find the switch. Never before that strike, and INF for the flats that stay dark.
-func _wake_time(face: int, floor_no: int, bay: int, h: float) -> float:
-	if face == 0 and Vector2i(floor_no, bay) == AWAKE:
-		return -1.0
+func _wake_time(floor_no: int, flat: int, h: float) -> float:
 	if h < AWAY:
 		return INF
-	var d := Vector2((bay - AWAKE.y) * 1.8 + face * 3.0, floor_no - AWAKE.x).length()
+	var d := Vector2(FLAT_FAR[flat] * 1.8, floor_no - AWAKE.x).length()
 	for k: Array in KNOCKS:
 		if d <= k[1] and _hash(h * 50.0, k[0]) < (0.72 if k[1] < 10.0 else 1.0):
 			return k[0] + minf(d * 0.018, 0.28) + _hash(h * 70.0, 9.0) * 0.16
 	return INF
 
 
-## The south face's strips and the east loggias, from the tower's measured plan.
+## The tower's windows and its head's glass, every leaf from the model's own table (mlotek_lights.gd).
 func _tower_windows(g: float, list: Array[Dictionary]) -> void:
-	var out := _at(0.0, 1.0) - _at(0.0, 0.0)
-	var end := _at(1.0, 0.0) - _at(0.0, 0.0)
-	for k: int in Srodmiescie.ML_FLOORS:
-		var y: float = g + Srodmiescie.ML_GROUND + Srodmiescie.ML_FLOOR * k
-		for i: int in Srodmiescie.ML_STRIPS.size():
-			var s: Vector2 = Srodmiescie.ML_STRIPS[i]
-			var pair := i < 4
-			_cut(_at(s.x, Srodmiescie.ML_WID), _at(s.y, Srodmiescie.ML_WID), y + 0.85, y + 2.35, out,
-					_flat(0, k, i / 2), 0.5 * (i % 2) if pair else 0.0, 0.5 if pair else 1.0, list)
-		for i in 3:
-			var v1 := Srodmiescie.ML_WID - 1.0 - i * 5.0
-			_cut(_at(33.0, v1), _at(33.0, v1 - 4.6), y + 0.1, y + 2.2, end, _flat(1, k, i), 0.0, 1.0, list)
-
-
-## The head's strip: the long face's glazed half and the whole east end.
-func _head_windows(g: float, list: Array[Dictionary]) -> void:
-	var y0: float = g + Srodmiescie.ML_BAND + 0.1
-	var y1: float = g + Srodmiescie.ML_BAND_TOP - 0.1
-	var v1: float = Srodmiescie.ML_WID + 0.3
-	var ue: float = Srodmiescie.ML_JAW - 0.9
-	var out := _at(0.0, 1.0) - _at(0.0, 0.0)
-	var end := _at(1.0, 0.0) - _at(0.0, 0.0)
-	_cut(_at(19.0, v1), _at(ue, v1), y0, y1, out, -1, 0.0, 0.57, list)
-	_cut(_at(ue, v1), _at(ue, -0.3), y0, y1, end, -1, 0.57, 0.43, list)
+	var leaves := MlotekLights.panes(g, 0.01)
+	var spans := {}   # a window along its wall: x from, y to
+	for leaf: Dictionary in leaves:
+		var key := Vector3i(leaf["face"], leaf["floor"], leaf["group"])
+		var at := (leaf["centre"] as Vector3).dot(leaf["right"])
+		var had: Vector2 = spans.get(key, Vector2(INF, -INF))
+		spans[key] = Vector2(minf(had.x, at - leaf["width"] * 0.5), maxf(had.y, at + leaf["width"] * 0.5))
+	for leaf: Dictionary in leaves:
+		var face: int = leaf["face"]
+		var group: int = leaf["group"]
+		var span: Vector2 = spans[Vector3i(face, leaf["floor"], group)]
+		var pane := {"at": leaf["centre"], "right": leaf["right"], "w": leaf["width"], "h": leaf["height"], "flat": -1,
+				"u": ((leaf["centre"] as Vector3).dot(leaf["right"]) - leaf["width"] * 0.5 - span.x) / (span.y - span.x),
+				"du": leaf["width"] / (span.y - span.x)}
+		match face:
+			MlotekLights.Face.HEAD_SOUTH:
+				pane["u"] = (group + 0.5) / 15.0
+			MlotekLights.Face.HEAD_EAST:
+				pane["u"] = (group + 6.5) / 15.0
+			MlotekLights.Face.HEAD_NORTH:
+				pane["u"] = 1.0
+			MlotekLights.Face.SLIT_SOUTH, MlotekLights.Face.SLIT_NORTH:
+				pane["u"] = 0.0
+			_:
+				pane["flat"] = _flat(leaf["floor"], group, leaf["flat"] if leaf["flat"] >= 0 else 6)
+				pane["room"] = MlotekLights.ROW[group][5]
+		list.append(pane)
 
 
 ## A site's windows, shop glass and sign from the table its builder filled (facade_kit.gd reel_sites).
@@ -224,7 +206,7 @@ func _table_windows(site: String, list: Array[Dictionary]) -> void:
 				if not _flat_ids.has(id):
 					var h := _hash(row["floor"] * 3.0 + id.x, row["flat"] * 11.0 + 2.0)
 					_flat_ids[id] = _flats.size()
-					_flats.append({"id": id, "seed": h, "wake": INF if h < AWAY else lerpf(SMOLNA_FROM, SMOLNA_TO, _hash(h * 41.0, 5.0)),
+					_flats.append({"seed": h, "wake": INF if h < AWAY else lerpf(SMOLNA_FROM, SMOLNA_TO, _hash(h * 41.0, 5.0)),
 							"lamp": TELEVISION if h > 0.94 else Color(LAMPS[int(h * 53.0) % 4], 1.0),
 							"gain": lerpf(0.5, 1.45, _hash(h * 90.0, 3.0))})
 				pane["flat"] = _flat_ids[id]
@@ -306,17 +288,16 @@ static func _switch(since: float, h: float) -> float:
 
 ## How far flat `f`'s light is up at `t`.
 func _flat_level(f: Dictionary, t: float) -> float:
-	var id: Vector3i = f["id"]
 	var h: float = f["seed"]
-	if id.x == 0 and Vector2i(id.y, id.z) == AWAKE:
+	if f.get("awake", false):
 		return 1.25
 	if t >= 9.0:
-		return 0.9 * _switch(t - 9.5, 0.0) if id.x == 0 and Vector2i(id.y, id.z) == NEIGHBOUR else 0.0
+		return 0.9 * _switch(t - 9.5, 0.0) if f.get("late", false) else 0.0
 	var fall := 0.0
-	if t < 1.1 and id.x < 100:
+	if t < 1.1 and f.has("floor"):
 		# The first strike's light runs down the floors: a band four floors tall.
 		var front := lerpf(20.0, -5.0, clampf((t - 0.1) / 0.8, 0.0, 1.0))
-		fall = clampf(1.0 - absf(id.y - front - 2.0) / 2.4, 0.0, 1.0) * (0.45 + 0.75 * h) if t >= 0.1 else 0.0
+		fall = clampf(1.0 - absf(f["floor"] - front - 2.0) / 2.4, 0.0, 1.0) * (0.45 + 0.75 * h) if t >= 0.1 else 0.0
 	return maxf(fall, _switch(t - float(f["wake"]), h)) * float(f["gain"])
 
 
@@ -359,9 +340,9 @@ func _pose(t: float) -> void:
 			var f := _flats[_flat_of[i]]
 			level = _flat_level(f, t)
 			seed_ = f["seed"]
-			# A flat's second room keeps to itself, except while the strike's light runs past.
-			var id: Vector3i = f["id"]
-			if t > 1.1 and float(p["u"]) >= (0.5 if id.x == 0 else 0.55) and id.x < 100 and _hash(seed_ * 33.0, 2.0) < ROOM_OFF and Vector2i(id.y, id.z) != AWAKE:
+			# A flat's other rooms keep to themselves, except while the strike's light runs past.
+			var room: int = p.get("room", 0)
+			if t > 1.1 and room > 0 and _hash(seed_ * 33.0, 2.0 + room) < ROOM_OFF and not (f.get("awake", false) or f.get("late", false)):
 				level = 0.0
 			var lamp: Color = f["lamp"]
 			_panes.set_instance_color(i, Color(lamp * 0.5, 0.2) if p.has("cloth") else lamp)
