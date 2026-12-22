@@ -10,7 +10,8 @@ render_mode unshaded, cull_back, shadows_disabled;
 // z where this pane starts in its flat's window (0..1), w its share of that window.
 // COLOR: the lamp's colour (linear); its alpha is the kind: 1 a home, 0.5 a television, 0 a plain
 // glazed hall (the head's strip, the tram, a shop), 0.1 a ring (the sign's 0: z and w are its stroke
-// as a share of the width and the height).
+// as a share of the width and the height), 0.2 a tower's plain light (z: its round head's share of the
+// height, 0 a square one).
 
 varying flat vec4 pane;
 varying flat vec4 lamp;
@@ -35,6 +36,12 @@ void fragment() {
 			discard;
 		}
 		c = lamp.rgb;
+	} else if (lamp.a > 0.15 && lamp.a < 0.25) {
+		vec2 e = vec2(q.x * 2.0 - 1.0, (q.y - 1.0 + pane.z) / max(pane.z, 0.001));
+		if (pane.z > 0.0 && e.y > 0.0 && dot(e, e) > 1.0) {
+			discard;
+		}
+		c = lamp.rgb * mix(1.0, 0.6, q.y);     // the lamp stands at the foot of the opening
 	} else if (lamp.a < 0.25) {
 		// A hall: an even glow, the ceiling's lines and a few people-high shapes at the sill.
 		float ceiling = mix(0.55, 1.0, smoothstep(0.35, 1.0, q.y));

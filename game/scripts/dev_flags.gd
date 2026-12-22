@@ -1582,6 +1582,7 @@ func parse_with(args: PackedStringArray) -> void:
 	if not reel.is_empty() and reel[0] == "mlotek":
 		preload("res://scripts/facade_kit.gd").reel_sites = {"smolna_10": []}
 		preload("res://scripts/landmarks/mlotek_lights.gd").dark = true
+		preload("res://scripts/landmarks.gd").lights_out = true
 		prebuilt = false
 	# Test runs go straight to the city (--title brings the title screen back).
 	if demo or not m.shots.is_empty() or autopilot or start_race > 0 or start_mission > 0 or start_rival > 0 or bench or probe \

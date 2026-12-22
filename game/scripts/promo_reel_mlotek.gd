@@ -48,6 +48,12 @@ const SHOP_LIGHT := Color(1.0, 0.86, 0.68, 0.0)
 const SIGN_RED := Color(1.0, 0.04, 0.05, 0.0)
 const SIGN_WHITE := Color(1.0, 0.95, 0.88, 0.0)
 const TRAM_SPEED := 13.0
+## The bridge towers: the belfries trade blows on the strikes, then from 6.0 every light from the foot up.
+const BELFRY_HITS := {"S": [4.0, 5.0], "N": [4.5, 5.5]}
+const TOWERS_ON := 6.0
+const TOWERS_RISE := 0.5
+const BELFRY_AMBER := Color(1.0, 0.50, 0.14, 0.2)
+const TOWER_WARM := Color(1.0, 0.68, 0.36, 0.2)
 ## The track along Aleje and out on the viaduct (centrum.json trams), with the deck of each leg, and how
 ## far along it the picture's left edge is.
 const TRAM_WAY := [[-51.9, 192.5, 189.1, 111.5, -1], [189.1, 111.5, 472.5, 17.0, 3]]
@@ -95,6 +101,7 @@ func _build() -> void:
 	var list: Array[Dictionary] = []
 	_tower_windows(g, list)
 	_table_windows("smolna_10", list)
+	_bridge_towers(list)
 	_panes = _pane_mesh(self, list)
 	_build_tram()
 	_head_lamp = OmniLight3D.new()
@@ -216,6 +223,38 @@ func _table_windows(site: String, list: Array[Dictionary]) -> void:
 	print("reel: %s %d rows" % [site, rows.size()])
 
 
+## The bridge towers' belfries, slits, windows and lamps from the list their builder keeps (facade_kit.gd
+## site_lights). Its floods are the walls' own wash, which comes back with the city.
+func _bridge_towers(list: Array[Dictionary]) -> void:
+	var marks: Object = _map.get("_marks")
+	var rows: Array[Dictionary] = []
+	for row: Dictionary in marks.get("site_lights"):
+		if String(row["id"]).begins_with("powisle_towers/") and not String(row["id"]).contains("/flood/"):
+			rows.append(row)
+	var low := INF
+	var high := -INF
+	for row: Dictionary in rows:
+		low = minf(low, row["at"].y)
+		high = maxf(high, row["at"].y)
+	for row: Dictionary in rows:
+		var id := String(row["id"]).split("/")   # site, part, kind, side, number
+		var belfry := id[2] == "belfry"
+		var lamp := id[2] == "lantern" or id[2] == "pendant"
+		var out: Vector3 = row["out"]
+		var pane := {"at": (row["at"] as Vector3) + out * (0.22 if lamp else (0.06 if belfry else 0.012)), "right": Vector3.UP.cross(out),
+				"w": row["w"], "h": row["h"], "flat": -3, "u": 0.0, "du": 0.0, "gain": 2.2 if belfry else 0.9,
+				"lamp": BELFRY_AMBER if belfry else TOWER_WARM, "hits": BELFRY_HITS.get(id[1], []) if belfry else [],
+				"on": TOWERS_ON + TOWERS_RISE * (row["at"].y - low) / maxf(high - low, 0.01)}
+		if id[2] == "oculus":
+			pane["lamp"] = Color(TOWER_WARM, 0.1)
+			pane["u"] = 0.499
+			pane["du"] = 0.499
+		elif row["arched"]:
+			pane["u"] = clampf(row["w"] * 0.5 / row["h"], 0.0, 1.0)
+		list.append(pane)
+	print("reel: bridge towers %d lights" % rows.size())
+
+
 func _pane_mesh(parent: Node3D, list: Array[Dictionary]) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -333,6 +372,12 @@ func _pose(t: float) -> void:
 		var seed_ := 0.4
 		if _flat_of[i] == -2:
 			level = _switch(t - float(p["on"]), 0.85) * float(p["gain"]) if t < 9.0 else 0.0
+			_panes.set_instance_color(i, p["lamp"])
+		elif _flat_of[i] == -3:
+			level = _switch(t - float(p["on"]), 0.0) if t < 9.0 else 0.0
+			for at: float in p["hits"]:
+				level = maxf(level, _hit(t, at, 0.9))
+			level *= float(p["gain"])
 			_panes.set_instance_color(i, p["lamp"])
 		elif _flat_of[i] < 0:
 			_panes.set_instance_color(i, _head_colour(_head_u[i], t))
