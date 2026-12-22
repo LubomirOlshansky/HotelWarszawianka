@@ -92,7 +92,7 @@ func _check_phone_pickup(code: String) -> void:
 	await process_frame
 	var content := _joined(hub)
 	var heading := "ODBIÓR" if code == Lang.PL else "PICKUP"
-	var action := "ZOBACZ ODBIÓR" if code == Lang.PL else "VIEW PICKUP"
+	var action := "POKAŻ" if code == Lang.PL else "VIEW"  # phone review 2026-12-20 C04: a short verb that fits the one-row ticket
 	if not _texts(hub).has(heading) or not _texts(hub).has(action) or content.contains("k_pickup"):
 		_fail("[%s] Phone pickup should show %s and %s (%s)" % [code, heading, action, content])
 	hub.free()

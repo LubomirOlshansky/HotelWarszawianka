@@ -1049,6 +1049,8 @@ func _speeds(d) -> void:
 ## that loops round a dual carriageway made an 11 m gap read "by 47.1 s"). A player's win reads
 ## the rival's own plan (its seconds to the finish from where it is) when it has one.
 func _finish_margin(won: bool) -> float:
+	if won and _racer.home and RaceSession.recovery_failed(_racer):
+		return 0.0
 	if final_on:
 		if won and _racer.leg == final_route.legs.size() - 1 and _race_session.arrived(_racer):
 			return 0.0  # Seba also arrived on the player's finish frame.
@@ -1152,8 +1154,7 @@ func _run_tick(dt: float) -> void:
 			_track(dt)
 			if state == State.RACE:
 				_route_tick(dt)
-				if final_on or (_racer != null and not _racer.no_cut.is_empty()):
-					_plan_tick()
+				_plan_tick()
 
 
 ## The ordinary challenge yields as soon as a higher offer waits or takes the slot.
@@ -1343,7 +1344,7 @@ func _track(dt: float) -> void:
 		_finish_race(true, "")
 		return
 	_race_session.advance(_race_time)
-	if _racer.home:
+	if _race_session.beat_player(_racer):
 		_finish_race(false, "")
 		return
 	_rank_timer -= dt
@@ -1591,6 +1592,8 @@ func rematch() -> bool:
 
 ## The kit's end of a run (its card is already down): cruising again, the rescue calls free.
 func _ended() -> void:
+	if _race_session != null:
+		traffic.use_race_traffic(_race_session, false)
 	state = State.CRUISE
 	_rest_t = PROMPT_REST
 
@@ -2462,7 +2465,7 @@ func _track_final(dt: float) -> void:
 	# Seba (the session) and the ghost move on to their next leg on reaching each target.
 	var was := _racer.leg
 	_race_session.advance(_race_time)
-	if _racer.home:
+	if _race_session.beat_player(_racer):
 		_finish_race(false, "")
 		return
 	if _racer.leg != was and _racer.leg % 2 == 0:

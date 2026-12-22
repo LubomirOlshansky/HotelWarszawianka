@@ -107,6 +107,6 @@ func build() -> void:
 				shape.transform = Transform3D(xf.basis, xf.origin + Vector3.UP * 1.2)
 				body.add_child(shape)
 			count += 1
-		pour(st.commit(), false, "StreetDetails_%d_%d" % [key.x, key.y])
+		pour(st, false, "StreetDetails_%d_%d" % [key.x, key.y])
 		meshes += 1
 	part(body)

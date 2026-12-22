@@ -1,4 +1,9 @@
 extends RefCounted
+
+## Clear time before a hit on the same collider starts a new gameplay episode (seconds).
+const BUMP_EPISODE_GAP := 0.25
+## Margin around the parked box's circumradius when looking up grid cells.
+const PARKED_SEARCH_TOLERANCE := 0.02
 ## The city objects plan, step 6 (docs/design/drivable-city-build.md "Item 2. Collision answer v2"):
 ## the car's answer to a contact, as numbers. Pure and static: no node, no state. `car.gd` applies
 ## it (`_wall_answer`) and `traffic.gd` asks it how hard a hit car is shoved; nothing here knows the

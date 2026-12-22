@@ -31,8 +31,11 @@ const Lang := preload("res://scripts/lang.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
 const Main := preload("res://scripts/main.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
+const ScreenPoints := preload("res://scripts/screen_points.gd")
 const PauseMenu := preload("res://scripts/pause_menu.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
+const ChairRace := preload("res://scripts/chair_race.gd")
+const Floor := preload("res://scripts/chair3d/floor.gd")
 const OWNER := "res://scripts/pause_reasons.gd"
 const MAIN := "res://scripts/main.gd"
 ## Frames the game gets to build the prebuilt city and open the garage card.
@@ -53,9 +56,11 @@ func _initialize() -> void:
 	_scripts()
 	await process_frame
 	await _direct_help()
+	_input_routes()
 	_map_hint()
 	await _menu_snapshot()
-	_finish("pause owners, direct help, map hint, menu geometry and read-only task and chapter snapshots")
+	await _menu_words_fit()
+	_finish("pause owners, command routing, direct help, map hint, menu geometry and read-only task and chapter snapshots")
 
 
 func _ok(fact: bool, what: String) -> void:
@@ -188,18 +193,111 @@ func _scripts() -> void:
 			and main.contains("_pause.release(PauseReasons.MENU)"), "the pause screen's hold and release are not in main.gd")
 	var pm := FileAccess.get_file_as_string("res://scripts/pause_menu.gd")
 	var bind := _body(pm, "func bind(host: Node, release: Callable) -> void:")
-	_ok(bind.contains("release.call()") and bind.contains("resumed.connect(leave)") and bind.count("leave.call()") == 4, "a pause screen row opens a card without letting go of the pause screen's reason")
+	_ok(bind.contains("release.call()") and bind.contains("resumed.connect(leave)") and bind.count("leave.call()") == 6, "a pause screen row opens a card without letting go of the pause screen's reason")
+	_ok(bind.contains("feedback_pressed.connect") and bind.contains("settings_panel.open_feedback()")
+			and FileAccess.get_file_as_string("res://scripts/settings_panel.gd").contains("func open_feedback()"),
+			"the pause screen's NAPISZ DO AUTORA row (F 21 Dec) does not open the feedback card")
 	_ok(_body(main, "func _open_full_map() -> void:").contains("_pause.hold(PauseReasons.MAP)") \
 			and _body(main, "func _close_full_map() -> void:").contains("_pause.release(PauseReasons.MAP)"), "the full map's hold and release are not in _open_full_map and _close_full_map")
 
 
 ## Use Main's guarded Settings entry without loading city data or sound.
 class HelpHost extends Main:
+	var primary_presses := 0
+
+	func _ready() -> void:
+		set_process(false)
+
 	func _settings_state() -> Dictionary:
 		return {"controls": 1, "pads": 1, "follow": true}
 
 	func _blip_sound() -> void:
 		pass
+
+	func _set_perf(on: bool) -> void:
+		show_perf = on
+
+	func _primary() -> void:
+		primary_presses += 1
+
+
+class Foreground extends Node:
+	var received: Array[int] = []
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if event is InputEventKey and event.pressed:
+			received.append(event.physical_keycode)
+		elif event is InputEventJoypadButton and event.pressed:
+			received.append(event.button_index)
+
+
+func _input_routes() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(1280, 720)
+	view.disable_3d = true
+	root.add_child(view)
+	var foreground := Foreground.new()
+	view.add_child(foreground)
+	var floor := Floor.new()
+	view.add_child(floor)
+	var host := HelpHost.new()
+	host._started = true
+	host.settings.persistent = false
+	host._pause = PauseReasons.new(self)
+	view.add_child(host)
+	host.hud = Main.Hud.new()
+	host.hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	view.add_child(host.hud)
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.physical_keycode = KEY_ESCAPE
+	escape.pressed = true
+	var perf := InputEventKey.new()
+	perf.physical_keycode = KEY_P
+	perf.pressed = true
+	var a := InputEventJoypadButton.new()
+	a.button_index = JOY_BUTTON_A
+	a.pressed = true
+	host.hud.visible = false
+	view.push_input(escape, true)
+	_ok(foreground.received == [KEY_ESCAPE] and not paused, "MAC-2 Escape with a hidden HUD must reach the foreground")
+	foreground.received.clear()
+	host.hud.visible = true
+	host.padel = Main.PadelDoor.new()
+	host.add_child(host.padel)
+	host.padel.inside = true
+	view.push_input(perf, true)
+	view.push_input(a, true)
+	_ok(not host.show_perf and not host.settings.perf and host.primary_presses == 0 and foreground.received == [KEY_P, JOY_BUTTON_A],
+			"MAC-2 the padel foreground must receive P and A without changing city performance or triggering its primary command")
+	host.padel.inside = false
+	var chairs := ChairRace.new()
+	host.add_child(chairs)
+	host.venues.join("chairs", chairs)
+	chairs.phase = ChairRace.Phase.RUN
+	chairs.floor3d = floor
+	floor.inside = true
+	floor.phase = Floor.Phase.MENU
+	floor.set_process_input(false)  # floor 38's own Escape is check_chair3d_flow's; here only the city's gate
+	foreground.received.clear()
+	view.push_input(escape, true)
+	_ok(not paused and not host.hud.pause_open() and foreground.received == [KEY_ESCAPE],
+			"MAC-2 Escape inside floor 38 must reach the floor without pausing the city")
+	floor.inside = false
+	chairs.phase = ChairRace.Phase.IDLE
+	foreground.received.clear()
+	view.push_input(escape, true)
+	_ok(host.hud.pause_open() and host._pause.held(PauseReasons.MENU) and foreground.received.is_empty(),
+			"MAC-2 city Escape opens Pause and consumes the press")
+	view.push_input(escape, true)
+	_ok(not host.hud.pause_open() and not paused, "MAC-2 the next Escape resumes from Pause")
+	for what: int in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_PAUSED]:
+		host.hud.gas = true
+		host.hud.brake = true
+		host.hud.stick = Vector2.RIGHT
+		host.notification(what)
+		_ok(not host.hud.gas and not host.hud.brake and host.hud.stick == Vector2.ZERO, "MAC-5 city holds survived notification %d" % what)
+	view.free()
 
 
 func _direct_help() -> void:
@@ -321,6 +419,34 @@ class LabelStatusHud extends CanvasLayer:
 		return {}
 
 
+## Pause's buttons in both languages on the narrowest phone, which has no notch: every caption is whole
+## (WRITE TO THE AUTHOR was cut) and nothing touches the glass (UI critique 2026-12-21).
+func _menu_words_fit() -> void:
+	var lang := Lang.code
+	for size: Vector2i in [Vector2i(1334, 750), Vector2i(2868, 1320)]:
+		var m := ScreenPoints.measure(Vector2(size))
+		for code: String in [Lang.PL, Lang.EN]:
+			Lang.set_code(code)
+			var view := SubViewport.new()
+			view.size = size
+			view.disable_3d = true
+			root.add_child(view)
+			var menu := PauseMenu.new()
+			menu.pt = m["pt"]
+			menu.safe = ScreenPoints.menu_area(m["safe"], Vector2(size), menu.pt)
+			view.add_child(menu)
+			menu.open({})
+			await process_frame
+			for b: Button in menu.get_node("Menu/Rows").get_children():
+				var cap := b.get_node("caption") as Label
+				var need := cap.get_theme_font("font").get_string_size(cap.text, HORIZONTAL_ALIGNMENT_LEFT, -1, cap.get_theme_font_size("font_size")).x
+				_ok(need <= cap.size.x + 0.5, "%s %s: Pause's '%s' needs %.0f px of %.0f" % [size, code, cap.text, need, cap.size.x])
+				_ok(b.get_global_rect().position.x >= ScreenPoints.MENU_MARGIN * menu.pt - 0.5, "%s: Pause's %s touches the left edge" % [size, b.name])
+			_ok((menu.get_node("Now") as Control).get_global_rect().end.x <= size.x - ScreenPoints.MENU_MARGIN * menu.pt + 0.5, "%s: Pause's card touches the right edge" % size)
+			view.queue_free()
+	Lang.set_code(lang)
+
+
 ## The pause mock's live facts and layout, using the real story, phone, jobs and route readers.
 func _menu_snapshot() -> void:
 	var lang := Lang.code
@@ -331,7 +457,7 @@ func _menu_snapshot() -> void:
 	# K17-4: a window resize reaches the open Pause (it rebuilds from its own `safe`).
 	main.hud.pause_menu.safe = Rect2(0, 0, 1, 1)
 	main.hud._on_resize()
-	_ok(main.hud.pause_menu.safe == main.hud._safe, "a resize left Pause on its old safe area")
+	_ok(main.hud.pause_menu.safe == ScreenPoints.menu_area(main.hud._safe, main.hud._screen, main.hud.pt), "a resize left Pause on its old safe area")
 	main.car = Main.Car.new()
 	root.add_child(main.car)
 	main.wallet = Main.Wallet.new()
@@ -387,9 +513,9 @@ func _menu_snapshot() -> void:
 	var actions: Array[String] = []
 	for b: Button in rows.get_children():
 		actions.append(String(b.name))
-	_ok(actions == ["resume", "map", "quests", "settings", "howto"], "original five Pause actions: %s" % [actions])
+	_ok(actions == ["resume", "map", "quests", "settings", "howto", "feedback"], "the five original Pause actions and the author button: %s" % [actions])
 	for i in rows.get_child_count():
-		_box(menu, NodePath("Menu/Rows/" + actions[i]), Rect2(62, 94 + 56 * i, 300, 48))
+		_box(menu, NodePath("Menu/Rows/" + actions[i]), Rect2(62, 60 + 48 * i, 300, 44))  # six 44 pt rows: the squeezed stack (chapter line out)
 	_box(menu, ^"Now", Rect2(564, 22, 330, 292))
 	_box(menu, ^"Now/Summary/kicker", Rect2(582, 38, 188, 16))
 	_box(menu, ^"Now/Summary/distance", Rect2(786, 34, 90, 24))
@@ -409,6 +535,7 @@ func _menu_snapshot() -> void:
 	menu.quests_pressed.connect(func() -> void: pressed.append("quests"))
 	menu.settings_pressed.connect(func() -> void: pressed.append("settings"))
 	menu.howto_pressed.connect(func() -> void: pressed.append("howto"))
+	menu.feedback_pressed.connect(func() -> void: pressed.append("feedback"))
 	for row: Button in rows.get_children():
 		_menu_tap(view, row.get_global_rect().get_center())
 	_menu_tap(view, Vector2(730, 265) * menu.pt)
@@ -451,8 +578,9 @@ func _menu_snapshot() -> void:
 	_ok(idle.now.is_empty() and idle.next.get("face") == "Kuba", "idle Pause keeps the Phone's chapter recommendation")
 	main.quest_pin = {"id": "chosen", "at": Vector2(1500, 100), "pl": "Wybrana ulica", "en": "Chosen street", "colour": Color.RED}
 	idle = PauseMenu.model_of(main)
-	_ok(idle.now.is_empty() and idle.next.get("title", [])[1] == "Chosen street", "idle pin takes priority over the chapter")
+	_ok(idle.now.get("title") == "Chosen street" and idle.next.get("face") == "Kuba", "a chosen pin is NOW, and the chapter is still what comes next")
 	main.quest_pin = {}
+	await _check_next_button(main, view)
 	main.wallet.intro["qdone_padel"] = 1
 	_ok(PauseMenu.model_of(main).next.is_empty(), "a completed chapter is omitted when no next chapter is available")
 	menu.open(PauseMenu.model_of(main))
@@ -468,7 +596,7 @@ func _menu_snapshot() -> void:
 	_ok(wrapped.get_line_count() == 2 and wrapped.size.y == 42.0 * menu.pt,
 			"a two-line address grows by 21 pt while preserving both lines (%d lines, %.1f pt)" % [wrapped.get_line_count(), wrapped.size.y / menu.pt])
 	_box(menu, ^"Now", Rect2(564, 8, 330, 313))
-	_box(menu, ^"Menu/Rows/howto", Rect2(62, 274, 300, 44))
+	_box(menu, ^"Menu/Rows/howto", Rect2(62, 232, 300, 44))
 	_ok(menu.find_child("face", true, false) == null and menu.find_child("next_title", true, false) != null,
 			"unavailable portrait art leaves the chapter text visible")
 	longer.now.sub = (str(longer.now.sub) + " ").repeat(10)
@@ -666,3 +794,30 @@ func _key(code: Key) -> void:
 		Input.parse_input_event(e)
 		await _frames(2)
 	await _frames(4)
+
+
+## UP NEXT starts the step it shows, the same one the map and the driving screen name; a step that
+## cannot start has no button and says why.
+func _check_next_button(main: Node, view: SubViewport) -> void:
+	var step: Dictionary = main.phone.next_step()
+	var shown := PauseMenu._idle_preview(main.phone.facts(false), true)
+	_ok(not step.is_empty() and shown.get("title") == step.title, "Pause and the driving screen name one next step: %s" % [step])
+	for ready: bool in [true, false]:
+		var menu := PauseMenu.new()
+		view.add_child(menu)
+		menu.pt = 3.0
+		menu.safe = Rect2(186, 0, 2496, 1257)
+		var next := {"title": step.title, "sub": ["Wyląduj, żeby zadzwonić.", "Land to call."], "face": "Kuba"}
+		if ready:
+			next["step"] = step
+		menu.open({"zl": 0, "stars": 0, "lines": [0, 7], "quests_new": 0, "next": next})
+		await process_frame
+		var got: Array = []
+		menu.next_pressed.connect(func(s: Dictionary) -> void: got.append(s.id))
+		var button := menu.find_child("next", true, false) as Button
+		_ok((button != null) == ready, "UP NEXT is a button only when the step can start (%s)" % ready)
+		if button != null:
+			_ok(button.size.y >= 44.0 * menu.pt, "UP NEXT is a full touch target")
+			_menu_tap(view, button.get_global_rect().get_center())
+			_ok(got == [step.id], "a tap on UP NEXT starts its step: %s" % [got])
+		menu.free()

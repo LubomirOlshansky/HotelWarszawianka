@@ -27,13 +27,17 @@ shader_type spatial;
 // dressing, there only in mode 3 (part 9: the driving school's L box, the "Elka") and mode 4
 // (part 10: a wedding car's ribbons and bouquet); in any other mode their vertices fold to a
 // point (no triangles drawn, no draw call of their own). A BLINK lamp with UV.y over 9.5 flashes at
-// the hazard beat (1.4 Hz, all together: a van's hazard lights, mode 2 on, any other mode off).
+// the hazard beat (1.4 Hz, all together). New traffic lenses (part 15) can also use that beat
+// on vans, and take the illuminated left/right flags from the family's custom alpha.
+// Traffic's low five alpha bits retain shape and mode. Bits 5–8 are brake, left, right and flash.
 
 #include "res://shaders/common.gdshaderinc"
 #include "res://shaders/night.gdshaderinc"
 
 global uniform float rain;
 global uniform float snow_cover;
+// access.gd push_lights(): x calm (emergency lenses steady and softer), y color_safe (red lens white).
+global uniform vec2 access_lights;
 uniform float clouds = 0.18;
 // Pedestrians swing their legs; vehicles leave this at 0.
 uniform float walk = 0.0;
@@ -66,10 +70,12 @@ void vertex() {
 	float code = UV.x;
 	float siren_mode = 0.0;
 	int shape = 0;
+	int instance_bits = 0;
 	if (code > 15.5) {
 		code -= 16.0;
-		siren_mode = floor((INSTANCE_CUSTOM.a + 0.5) / 4.0);
-		shape = int(INSTANCE_CUSTOM.a - siren_mode * 4.0 + 0.5);
+		instance_bits = int(INSTANCE_CUSTOM.a + 0.5);
+		siren_mode = float((instance_bits >> 2) & 7);
+		shape = instance_bits & 3;
 		if (shape > 0) {
 			vec4 m = shape == 1 ? CUSTOM0 : (shape == 2 ? CUSTOM1 : CUSTOM2);
 			VERTEX = m.xyz;
@@ -96,8 +102,14 @@ void vertex() {
 		c = srgb_to_linear(TROUSERS[int(clamp(fract(INSTANCE_CUSTOM.a) * 4.0, 0.0, 3.0))]);
 	} else if (part == 3) {
 		glow = vec3(1.0, 0.9, 0.7) * 3.0;
+		if (UV.y > 0.5 && (instance_bits & 256) != 0) {
+			siren = vec3(2.0, 0.5, 0.0);
+		}
 	} else if (part == 4) {
 		glow = vec3(1.0, 0.06, 0.04) * 2.2;
+		if (UV.y > 0.5 && (instance_bits & 32) != 0) {
+			siren = vec3(2.0, 0.5, 0.0);
+		}
 	} else if (part == 5) {
 		glow = vec3(1.0, 0.82, 0.55) * 0.75;
 	} else if (part == 6) {
@@ -127,6 +139,18 @@ void vertex() {
 	} else if (part == 13 && INSTANCE_CUSTOM.a < 1.5) {
 		// The clothing shop's display silhouettes fold to a point in the other shops.
 		VERTEX = vec3(0.0);
+	} else if (part == 15) {
+		// |UV.y| is 1/2 at the front (left/right), 3/4 at the rear. Negative marks a van.
+		int side = int(abs(UV.y)) & 1;
+		int indicator_bit = side == 1 ? 64 : 128;
+		if ((instance_bits & indicator_bit) != 0) {
+			// Reuse the siren's daytime emission with a fixed lit phase.
+			siren = vec3(2.0, 0.5, 0.0);
+		} else if (UV.y < 0.0 && siren_mode == 2.0) {
+			siren = vec3(2.0, 0.0, 1.4);
+		} else {
+			siren = vec3(1.0, 0.0, 0.0);
+		}
 	}
 	tint = c;
 	fixed_part = 0.0;
@@ -180,8 +204,20 @@ void fragment() {
 	if (siren.x > 0.5) {
 		// Loop 3g-1 SIREN: a lit lens glows (by day too); an unlit one is dim but keeps its hue.
 		float lit = siren.x > 1.5 ? step(0.5, fract(TIME * siren.z + siren.y)) : 0.0;
-		ALBEDO = tint * mix(0.3, 1.0, lit);
-		em += tint * lit * (1.2 + 2.8 * lights_on);
+		// Beacons (police, guard, ambulance, fire: z 1.5 and up), not the van hazards (z 1.4),
+		// obey access.gd: Calm burns every lit lens steady at half strength (police.gd's halos
+		// do the same); colour-safe turns the red lens warm white (the halos' HALO_SAFE).
+		vec3 lens = tint;
+		if (siren.z > 1.45) {
+			if (siren.x > 1.5 && access_lights.x > 0.5) {
+				lit = 0.5;
+			}
+			if (access_lights.y > 0.5 && tint.g < 0.4 * tint.r && tint.b < 0.4 * tint.r) {
+				lens = vec3(1.0, 0.97, 0.88);
+			}
+		}
+		ALBEDO = lens * mix(0.3, 1.0, lit);
+		em += lens * lit * (1.2 + 2.8 * lights_on);
 	}
 	EMISSION = em;
 }

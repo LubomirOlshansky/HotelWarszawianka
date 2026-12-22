@@ -65,6 +65,14 @@ func _init() -> void:
 		if l2 is Dictionary:
 			_expect(str(l2.get("ty", "")) == str(t[0]), "types %s: the map's line is %s, not %s (run tools/object_types.py apply)" % [id, l2.get("ty", ""), t[0]])
 		_expect(t.size() > 1 and str(t[1]).length() > 10, "types %s: no reason" % id)
+		# A line typed as a kerb or rim (family low) shows no slogan or banner (wall_marks.gd reads the
+		# row's marks): Kino Muranów's shrub-bed kerb was a 2.4 m wall with "STOLICA GRA" (2026-12-20).
+		var row: Dictionary = Solidity.look_row(StringName(str(t[0])))
+		if str(row.get("family", "")) == "low":
+			for m: String in ["slogan", "banner"]:
+				_expect(not m in (row.get("marks", []) as Array), "types %s: a low %s with %s marks" % [id, t[0], m])
+			if l2 is Dictionary:
+				_expect(float(l2.get("hs", 0.0)) <= 0.8, "types %s: a low %s %.1f m tall" % [id, t[0], float(l2.get("hs", 0.0))])
 	print("check_object_overrides counts: %d overrides %s, %d hard lines, %d types" % [items.size(), counts, hard.size(), types.size()])
 	if _problems > 0:
 		print("check_object_overrides: FAIL (%d problems)" % _problems)
