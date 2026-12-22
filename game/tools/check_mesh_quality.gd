@@ -190,7 +190,7 @@ const BUDGET := {
 	"jezuici": 3800,  # 2026-11-13: the whole Jesuit church replaces LoD2 (nave, roofs, front, aisle, tower, turret)
 	"plac3krzyzy_crosses": 520,
 	"nepomuk": 1100,
-	"aleksander": 2600,  # 2026-11-13 photo rebuild: podium, upper drum windows, Corinthian porticoes
+	"aleksander": 3300,  # 2026-11-13 photo rebuild: podium, upper drum windows, Corinthian porticoes; 2026-12-22 the forecourt blocks and planters (about 500)
 	"barbakan": 1500,  # 2026-11-06 photo pass: merlon caps and swollen cone roofs
 	"piano_house": 180,
 	"cube_house": 390,
@@ -536,6 +536,7 @@ const BUDGET := {
 	"tower_white": 1009,  # 2026-12-02: the Eastern Wall white tower; measured
 	"tower75": 2450,  # 2026-12-02: rebuilt with its two sisters (Eastern Wall); measured
 	"unique": 7000,
+	"the_form": 4200,  # Pańska 97 (docs/landmarks/specs/the-form.md): 9-floor rounded glass office ring with court and stepped terraces
 	"cepelia": 1980,  # 2026-12-02: the reopened pavilion (ribbed band, glass storey, square floor); measured
 	"tapczan": 4700,  # 2026-11-24 THE TAPCZAN pub on Sienkiewicza 4 (F's photos): street level, carved panels, sign, pallet terrace, 7 tables, 28 chairs, 2 umbrellas, planters
 	"sienkiewicza4": 5300,  # 2026-11-24 the Art Nouveau tenement on Sienkiewicza 4 (F's photos): bows, friezes, canopy, windows, rear range
@@ -720,7 +721,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 5840,  # 5081 measured after the stone and picket rails and the open portal; the b1 picket sample is added below
+	"kit_sampler": 5900,  # 5853 measured with both the Atlas cladding sample (main) and The Form terrace rail sample
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,

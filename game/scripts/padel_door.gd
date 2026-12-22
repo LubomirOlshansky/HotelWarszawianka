@@ -82,6 +82,8 @@ var pick: Pick
 var _info := {}
 ## The visit's first finished 3D match: [ours, theirs, stats]. It is the one that counts.
 var _booked: Array = []
+## The match that just ended is the one the visit pays for.
+var _paid_now := false
 var _begun := false
 var _mode: StringName = &""
 var _resuming := false
@@ -219,6 +221,10 @@ func _play_3d(open: Dictionary) -> void:
 		first["resume"] = {"mode": str(open["mode"]), "level": int(open.get("level", 0)),
 			"games": _info.get("games", open.get("games", [0, 0])), "sets": open.get("sets", [0, 0]),
 			"served": open.get("served", -1), "ends": open.get("ends", 0), "tally": open.get("tally", {})}
+	if _info.get("reward") is Callable:
+		first["reward"] = _reward
+	if _info.has("next"):
+		first["next"] = Lang.pick(str(_info["next"][0]), str(_info["next"][1]))
 	_resuming = not open.is_empty()
 	court = script.new()
 	court.name = "Padel3D"
@@ -261,10 +267,18 @@ func _on_game(state: Dictionary) -> void:
 ## worth, so the pay is not lost if the app is closed on the result screen (trend_job.gd settles it).
 func _on_finished(us: int, them: int, stats: Dictionary) -> void:
 	_save(_open_key(), null)
+	_paid_now = false
 	if not _booked.is_empty() or _mode in PRACTICE:
 		return
 	_booked = [us, them, stats]
+	_paid_now = true
 	_tell(us, them)
+
+
+## What the match on the result screen pays, for that screen: trend_job.gd's own sum for the visit's
+## first match, nothing for a rematch.
+func _reward() -> Dictionary:
+	return (_info["reward"] as Callable).call(int(_booked[0]), int(_booked[1])) if _paid_now and not _booked.is_empty() else {}
 
 
 func _on_keep(key: String, value: Variant) -> void:

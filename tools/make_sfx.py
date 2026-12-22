@@ -97,6 +97,7 @@ levels (if their folder is given) to balance the buses against.
       (a dull thud, three clanks of thin steel, a rattle of mesh); boards snapping (a woody
       knock at 240 Hz, a crack, splinters); a hedge pushed through (a soft thump under a long
       leafy rustle, a few twigs snapping)
+  smash_stone    fence v2: low masonry cracking, followed by a filtered grit tail, 0.34 s
   smash_car      the city objects plan, step 8a (soft_things.gd): a parked car shoved, 0.9 s: the
       collisions' hard knock (thump_hard, the same seed) played at 0.8 of its speed, a heavier,
       duller body
@@ -394,6 +395,21 @@ def tyre_squeal(seconds, seed):
     grit = biquad(noise(n, rnd), "bp", 1500.0, 1.5, True)
     out = mix((1.0, out), (0.25, grit))
     return biquad(out, "lp", 4200.0, 0.7, True)
+
+
+def traffic_brake_short(seed):
+    """A short tyre chirp with a falling pitch and a dry rubber tail."""
+    rnd = random.Random(seed)
+    n = round(0.24 * RATE)
+    grit = biquad(noise(n, rnd), "bp", 1900.0, 1.3)
+    out = zeros(n)
+    phase = 0.0
+    for i in range(n):
+        t = i / n
+        phase += (1500.0 - 720.0 * t) / RATE
+        chirp = math.sin(TAU * phase) + 0.22 * math.sin(TAU * 2.0 * phase)
+        out[i] = (chirp * (1.0 - t) + 0.52 * grit[i]) * (1.0 - t) ** 1.7
+    return fade(out, 0.012, 0.035)
 
 
 def rotor(seconds, seed):
@@ -1349,6 +1365,25 @@ def smash_fence_wood(seed):
         _place_cut(out, biquad(click, "bp", rnd.uniform(1800, 4200), 2.0), at, rnd.uniform(0.15, 0.4))
     _place_cut(out, _thud(int(0.12 * RATE), 140.0, 220.0, 34.0), int(0.32 * RATE), 0.45)
     return fade(saturate(out, 1.3), 0.0, 0.06)
+
+
+def smash_stone(seed):
+    """A low masonry panel cracks, followed by a short scatter of grit."""
+    rnd = random.Random(seed)
+    n = int(0.34 * RATE)
+    out = zeros(n)
+    _place_cut(out, _thud(int(0.10 * RATE), 150.0, 260.0, 43.0), 0, 0.5)
+    for at, gain in ((0.0, 1.0), (0.021, 0.5), (0.051, 0.28)):
+        crack = noise(int(0.019 * RATE), rnd)
+        for i in range(len(crack)):
+            crack[i] *= (1.0 - i / len(crack)) ** 3
+        _place_cut(out, biquad(crack, "bp", rnd.uniform(1400.0, 2400.0), 0.65), int(at * RATE), gain)
+    grit = biquad(biquad(noise(n, rnd), "hp", 1000.0, 0.7), "lp", 5700.0, 0.7)
+    for i in range(n):
+        t = i / RATE
+        grit[i] *= (1.0 - math.exp(-t * 70.0)) * math.exp(-t * 15.0) * rnd.uniform(0.2, 0.8)
+    _place_cut(out, grit, int(0.025 * RATE), 0.43)
+    return fade(saturate(out, 1.2), 0.0, 0.05)
 
 
 def smash_car():
@@ -2349,6 +2384,7 @@ def quack(seed):
 
 # Loop MW-5: the city's sounds (city_sounds.gd), made on their own with --only=.
 CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chime(72)],
+        "traffic_brake_short": lambda: [traffic_brake_short(124)],
         "church_bell": lambda: [church_bell(73)], "busker": lambda: [busker(74)],
         # Loop MW-3: the crowds' (city_sounds.gd add_crowd).
         "crowd_murmur": lambda: [crowd_murmur(75)], "steps_guitar": lambda: [steps_guitar(76)],
@@ -2364,6 +2400,7 @@ CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chim
         # The city objects plan, step 7 (soft_things.gd, main.gd _on_soft_broke): a fence or hedge broken.
         "smash_fence_metal": lambda: [smash_fence_metal(112)], "smash_fence_wood": lambda: [smash_fence_wood(113)],
         "smash_hedge": lambda: [smash_hedge(114)],
+        "smash_stone": lambda: [smash_stone(115)],
         # Step 8a (soft_things.gd, main.gd _on_car_pushed): a parked car pushed.
         "smash_car": lambda: [smash_car()],
         # The night-buses loop (buses.gd): the player's horn.

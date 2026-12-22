@@ -346,9 +346,10 @@ func _check_android() -> void:
 		["X", "mali-g52", 0.0, Tiers.LOW], ["X", "Mali G31 MP2", 0.0, Tiers.LOW], ["X", "Mali-T830 MP1", 0.0, Tiers.LOW],
 		["A063", "Adreno (TM) 642L", 0.0, Tiers.LOW], ["A063", "adreno (tm) 642l", 0.0, Tiers.LOW],
 		["X", "Adreno (TM) 530", 0.0, Tiers.LOW], ["X", "Adreno 610", 0.0, Tiers.LOW],
-		["X", "Mali-G68 MC4", 0.0, Tiers.LOW], ["X", "PowerVR Rogue GE8320", 0.0, Tiers.LOW],
+		["X", "Mali-G68 MC4", 0.0, Tiers.LOW], ["SM-A546B", "Mali-G68", 0.0, Tiers.LOW], ["SM-A166B", "Mali-G68", 0.0, Tiers.LOW],
+		["motorola edge 40 neo", "Mali-G610 MC3", 0.0, Tiers.LOW], ["RMX5056", "Mali-G615 MC2", 0.0, Tiers.LOW], ["X", "PowerVR Rogue GE8320", 0.0, Tiers.LOW],
 		# Medium: the mid GPUs (27-44 fps at High) and the other Malis and PowerVRs.
-		["motorola edge 40", "Mali-G77 MC9", 0.0, Tiers.MEDIUM], ["X", "Mali-G615 MC2", 0.0, Tiers.MEDIUM],
+		["motorola edge 40", "Mali-G77 MC9", 0.0, Tiers.MEDIUM], ["motorola edge 60 pro", "Mali-G615 MC6", 0.0, Tiers.MEDIUM],
 		["Pixel 9", "Mali-G715", 0.0, Tiers.MEDIUM], ["X", "Mali-G610 MC6", 0.0, Tiers.MEDIUM],
 		["RMX5051", "Adreno (TM) 810", 0.0, Tiers.MEDIUM], ["CPH2415", "Adreno (TM) 730", 0.0, Tiers.MEDIUM],
 		["Pixel 10 Pro", "PowerVR D-Series DXT-48-1536", 0.0, Tiers.MEDIUM], ["moto g73 5G", "PowerVR B-Series BXM-8-256", 0.0, Tiers.MEDIUM],
@@ -374,6 +375,13 @@ func _check_android() -> void:
 		var id := Tiers.gpu_id(row[0])
 		if id["model"] != row[1] or int(id["cores"]) != row[2]:
 			problems.append("gpu_id \"%s\": %s, wanted model %s cores %d" % [row[0], id, row[1], row[2]])
+	# Android safety 2026-12-22: the memory through android.system.Os, and nothing made up without it.
+	for row: Array in [[1907348, 4096, 1907348 * 4096], [-1, 4096, 0], [null, null, 0]]:
+		var got := Tiers.sysconf_bytes(FakeOs.new(row[0], row[1]))
+		if got != row[2]:
+			problems.append("sysconf %s pages of %s: %d bytes, wanted %d" % [row[0], row[1], got, row[2]])
+	if Tiers.sysconf_bytes(null) != 0 or Tiers.ram_gib() <= 0.0:
+		problems.append("ram_gib: no class must be 0, and this machine's own memory must be known")
 	# Off Android (a desktop run, the checks, --model=) the old rules stand, and iOS by its model id.
 	if Tiers.for_device("iPhone17,2", "Apple A18 Pro GPU", "iOS") != Tiers.ULTRA or Tiers.for_device("iPhone12,1", "Apple A13 GPU", "iOS") != Tiers.HIGH:
 		problems.append("iOS Auto changed with the Android rules")
@@ -444,6 +452,19 @@ func _check_mac() -> void:
 	if not MacMode.is_touch(touch) or not MacMode.is_touch(click) or MacMode.is_touch(wheel):
 		problems.append("mac: a touch or click brings the pads back, the wheel doesn't")
 	print("mac: detection, Auto, x2 inside %.0f MP with MSAA 4x, overrides, keys and touches checked" % Tiers.MAC_BUDGET)
+
+
+## Stands in for android.system.Os.
+class FakeOs extends RefCounted:
+	var pages: Variant
+	var page: Variant
+
+	func _init(n: Variant, size: Variant) -> void:
+		pages = n
+		page = size
+
+	func sysconf(name: int) -> Variant:
+		return pages if name == Tiers.SC_PHYS_PAGES else page
 
 
 ## The RenderingServer setters that, in Godot 4.7.2, throw away every scene shader's pipelines on

@@ -143,6 +143,8 @@ class Racer:
 	var after := PackedFloat32Array()
 	## The leg it drives now, its effort and its lights.
 	var leg := 0
+	## The next leg `_plan_ahead` has searched as far as its start.
+	var ahead := -1
 	var effort := Pace.new()
 	var sig := RaceSignals.State.new()
 	## Metres of course left (5 Hz, `rank`), started, and once home: when and its place.
@@ -241,6 +243,10 @@ func add(d, name: String, profile: Dictionary, pace: Vector2, opts := {}) -> Rac
 	r.dists.resize(legs.size())
 	r.plans.resize(legs.size())
 	racers.append(r)
+	# Street races retain their traffic conditions from the lead-in. Chase and fare
+	# sessions still use the surrounding town's current driving policy.
+	if traffic is Traffic and (round_robin or (d is Traffic.Driver and d.kind == Traffic.Kind.NODE and not d.ghost)):
+		traffic.use_race_traffic(self, true)
 	return r
 
 
@@ -414,6 +420,23 @@ func _plan_round() -> void:
 		p.step(e, Traffic.PLAN_SLICE)
 		_turn = k + 1
 		return
+	_plan_ahead()
+
+
+## `round_robin`, once every racer knows its way on: one slice of the first next leg not searched yet
+## as far as the streets into its start. Without it a pack reaches a gate (street_meet.gd `GATE`) with
+## no plan for what follows, all its searches start there at once, and it takes the shortest way on.
+func _plan_ahead() -> void:
+	for r in racers:
+		if not r.planned or r.home or r.refresh_leg >= 0 or r.leg + 1 >= legs.size() \
+				or (r.ahead > r.leg and r.plans[r.leg + 1] != null):
+			continue
+		var p := plan(r, r.leg + 1)
+		for e in graph.node_in[legs[r.leg]]:
+			if not p.step(e, 0):
+				p.step(e, Traffic.PLAN_SLICE)
+				return
+		r.ahead = r.leg + 1
 
 
 ## Plan `p` was made for another traffic than the town has now (PLAN_STALE).
@@ -776,6 +799,8 @@ func end() -> void:
 			traffic.stop_racing(r.d)
 		r.plans.fill(null)
 		r.refresh_leg = -1
+	if traffic is Traffic:
+		traffic.use_race_traffic(self, false)
 
 
 # --- the race core, static: the bench and the checks drive these without a session ----------------

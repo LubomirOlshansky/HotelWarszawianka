@@ -199,6 +199,8 @@ A casement or casement grid can set `lights = false` to use dark night glass wit
 
 `kit_curved_balcony_run` makes a shallow half-elliptic slab and an open iron rail in five facets. Use it for a single shallow curved balcony, such as the upper outside bays on Smolna 32–34.
 
+`kit_terrace_rail` wraps a continuous glass terrace balustrade (`M_GLASS`) under a slim metal cap rail around any plan ring, standing `inset` inboard of the ring edge (4 triangles per edge; The Form's stepped terraces).
+
 ### Balconies
 
 `kit_balcony(u, y, hw, kind, rail, slab, depth := 1.0)`: floor level with the sill at y.
