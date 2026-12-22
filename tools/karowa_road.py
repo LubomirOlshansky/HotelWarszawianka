@@ -259,6 +259,8 @@ def plan(out):
 def apply(out, map_dir=None):
     if KEY in out:
         return "already applied"
+    if not any(r.get("name") == "Wiadukt Markiewicza" for r in out["roads"]):
+        return "no Karowa bridge on this map"  # (a test's scratch bake: tools/corner_rules_test.py)
     ways = plan(out)
     rings = {}
     for name, (r, pts, ws, cs) in ways.items():
@@ -359,8 +361,10 @@ def _markings(out, ways):
         marks.append(m)
     add = []
 
-    def line(k, pts, dk=None):
+    def line(k, pts, dk=None, hatch=False):
         m = {"k": k, "p": flat(thin(pts))}
+        if hatch:
+            m["hatch"] = 1
         if dk is not None:
             m["dk"] = dk
         add.append(m)
@@ -385,18 +389,18 @@ def _markings(out, ways):
         t = k / n
         p = (tip[0] + (a[0] - tip[0]) * t, tip[1] + (a[1] - tip[1]) * t)
         q = (tip[0] + (b[0] - tip[0]) * min(1.0, t + 0.06), tip[1] + (b[1] - tip[1]) * min(1.0, t + 0.06))
-        line("edge", [p, q])
+        line("edge", [p, q], hatch=True)
     # The forecourt: the bays' outer line, the hatched ends, the solid pair that turns into the east arch.
     line("lane", [polar(59.4, d) for d in range(60, 27, -2)])
     for d0, d1, turn in ((42.4, 45.4, 1.0), (62.2, 65.0, -1.0)):
-        line("edge", [polar(53.4, d0 if turn > 0 else d1), polar(59.0, d1 if turn > 0 else d0)])
-        line("edge", [polar(53.4, d1 if turn > 0 else d0), polar(59.0, d1 if turn > 0 else d0)])
+        line("edge", [polar(53.4, d0 if turn > 0 else d1), polar(59.0, d1 if turn > 0 else d0)], hatch=True)
+        line("edge", [polar(53.4, d1 if turn > 0 else d0), polar(59.0, d1 if turn > 0 else d0)], hatch=True)
         for k in range(4):
             r0 = 54.2 + k * 1.2
             t = (r0 - 53.4) / 5.6
             near_d = d1 if turn > 0 else d0
             far_d = (d0 if turn > 0 else d1) + (near_d - (d0 if turn > 0 else d1)) * t
-            line("edge", [polar(r0, far_d), polar(r0 + 0.5, near_d)])
+            line("edge", [polar(r0, far_d), polar(r0 + 0.5, near_d)], hatch=True)
     line("centre", [polar(r, d) for r, d in ((51.5, 42.0), (54.5, 40.6), (57.0, 38.0), (58.8, 34.0), (59.6, 29.5), (59.8, 25.5))])
     # The new lines take the old ones' places first: furniture and boarding owners name markings by index.
     n_add = len(add)
@@ -472,12 +476,11 @@ CORRIDORS = (
     ([(-335.9, -933.1), (-337.6, -934.8), (-339.0, -936.2)], [-7.18, -7.13, -6.92], 7.0, 5.4),
 )
 
-# The loop's own level round its north and east side (x, z, height): beside the bank the 10 m grid tears
+# The loop's own level round its north-east side (x, z, height): beside the bank the 10 m grid tears
 # into the wider road (road_profiles --scan). It lies 0.2 m over the outer footway, whose level and wall stay:
 # lifting those instead stands the grass in teeth before the wall.
 LOOP_LEVEL = (
-    (-356.3, -972.7, -5.37), (-354.7, -975.1, -5.44), (-352.7, -977.3, -5.42), (-350.2, -979.8, -5.48), (-347.3, -981.7, -5.52),
-    (-344.1, -983.1, -5.41), (-340.7, -984.0, -5.14), (-337.2, -984.2, -4.96), (-333.4, -983.7, -4.93), (-329.8, -982.5, -5.04),
+    (-337.2, -984.2, -4.86), (-333.4, -983.7, -4.93), (-329.8, -982.5, -5.04),
     (-326.5, -980.6, -5.12), (-323.7, -978.1, -5.1), (-321.3, -975.2, -4.99), (-319.0, -970.8, -4.8), (-317.0, -967.2, -4.54),
     (-315.0, -963.6, -4.2), (-313.0, -960.0, -3.84), (-311.1, -956.3, -3.56), (-309.1, -952.7, -3.36), (-307.1, -949.1, -3.16),
     (-305.1, -945.5, -2.95), (-303.1, -941.9, -2.82), (-301.0, -938.4, -2.84), (-299.1, -933.5, -2.99), (-298.6, -930.4, -3.22),
@@ -583,7 +586,7 @@ def _lower_path(out):
         if q["k"] == "foot" and near(q["p"][:2], (-291.0, -923.5)):
             p = pairs(q["p"])
             i = next(k for k, v in enumerate(p) if near(v, (-293.2, -934.7)))
-            p[i:i + 1] = [(-292.7, -935.0), (-296.5, -942.0), (-299.0, -945.2)]
+            p[i:i + 1] = [(-292.5, -935.1), (-296.3, -942.1), (-298.8, -945.3)]
             q["p"] = flat(p, 1)
             n += 1
     for w in out["walls"]:
