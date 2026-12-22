@@ -1936,6 +1936,15 @@ func _scan_paths(data: Dictionary, from: Array, ends: Array) -> void:
 		_foot.append({"pts": pts, "dk": int(p.get("dk", -1)), "w": float(p.get("w", 2.0)), "k": k})
 
 
+## Somebody of a site (a queue, a café, a stop) stands within `reach` m of `at`, drawn now or not.
+func standing_near(at: Vector3, reach: float) -> bool:
+	for s in sites:
+		for f: Array in s["inst"]:
+			if (f[0] as Vector3).distance_squared_to(at) < reach * reach:
+				return true
+	return false
+
+
 ## The footway point nearest `p` within `reach`: [path index, segment, the point], or [].
 func nearest_foot(p: Vector2, reach: float) -> Array:
 	var best: Array = []

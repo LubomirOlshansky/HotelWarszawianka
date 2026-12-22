@@ -15,7 +15,10 @@ extends SceneTree
 ##      ever inside the scene; after clear() the wrecks are back in the pool;
 ##   5. the timer on that road: the first scene within FIRST s, placed ahead of the moving car
 ##      and out of sight; cleared after its life (not while seen); the next after GAP.
-##      Long legs get a hazards van from a separate countdown, even as their road metres tick down.
+##      Long legs get a hazards van from a separate countdown, even as their road metres tick down;
+##   6. beside the kerb (pavement_scenes.gd): the parcels stand on a one-lane street, only where the whole
+##      stage is free; every box ends inside it, flat on the ground, the walkers' gap open; the player's car
+##      and the traffic send boxes flying, never through a wall; nothing is left after clear().
 ## Prints "check_crash_scenes: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_crash_scenes.gd [-- --verbose]
 
@@ -27,6 +30,9 @@ const RoadRules := preload("res://scripts/road_rules.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Pavement := preload("res://scripts/pavement_scenes.gd")
+const LooseBoxes := preload("res://scripts/loose_boxes.gd")
+const SoftThings := preload("res://scripts/soft_things.gd")
 const Manners := preload("res://scripts/traffic_manners.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
@@ -86,6 +92,7 @@ func _run() -> void:
 	await _check_bypass_drivers(map, digest, false)
 	await _check_timer(map, digest)
 	await _check_beat(map, digest)
+	await _check_parcels(map, digest)
 	if problems.is_empty():
 		print("check_crash_scenes: OK (%s)" % " · ".join(digest))
 		quit(0)
@@ -332,6 +339,13 @@ func _check_lines(digest: PackedStringArray) -> void:
 	for i in CrashScenes.PEOPLE.size():
 		if not by_tag.has(CrashScenes.PEOPLE[i][0]):
 			problems.append("crash_scene: no lines for person %d (%s)" % [i, CrashScenes.PEOPLE[i][0]])
+	var parcels := {}
+	for l: Array in all.get(Pavement.LINES, []):
+		_line_ok(Pavement.LINES, l, banned)
+		parcels[l[2]["only"]] = int(parcels.get(l[2]["only"], 0)) + 1
+	for tag: String in [Pavement.TALK_CARRY, Pavement.TALK_SPILT]:
+		if int(parcels.get(tag, 0)) < 3:
+			problems.append("%s: %d lines for %s (want 3+)" % [Pavement.LINES, int(parcels.get(tag, 0)), tag])
 	var radio := 0
 	for l: Array in all.get("radio_host", []):
 		if l.size() > 2 and (l[2] as Dictionary).get("only", "") == CrashScenes.RADIO_TAG:
@@ -1283,6 +1297,143 @@ func _check_beat(map: Node3D, digest: PackedStringArray) -> void:
 		problems.append("beat: the big kinds never came back")
 	digest.append("beat: quiet, entrances and the memory of kinds")
 	cs.clear()
+	cs.queue_free()
+	traffic.queue_free()
+	(made[2] as Node).queue_free()
+	await process_frame
+
+
+## The walkers' footway of the parcels' street: a band 2.2 to 4.2 m from its right kerb.
+class BandWalkers extends Fakes.Walkers:
+	var from := 0.0
+
+	func on_footway(p: Vector2, margin := 1.0) -> bool:
+		return footway and absf(p.y - (from + 3.2)) < 1.0 + margin
+
+
+func _check_parcels(map: Node3D, digest: PackedStringArray) -> void:
+	var made := _road(map)
+	var g: LaneGraph = made[0]
+	var traffic: Traffic = made[1]
+	await process_frame
+	g.e_lanes[0] = 1
+	g.e_class[0] = 3
+	var kerb := g.lane_offset(0, 0) + g.e_lw[0] * 0.5
+	var cs := _scenes(g, traffic, map)
+	cs.walkers.queue_free()
+	var walkers := BandWalkers.new()
+	walkers.from = kerb
+	root.add_child(walkers)
+	cs.walkers = walkers
+	var soft := SoftThings.new()
+	soft.set_physics_process(false)
+	root.add_child(soft)
+	cs.pavement.graph = g
+	cs.pavement.map = map
+	cs.pavement.join(walkers, soft, null, traffic)
+	var player := [Vector3(440.0, 0.0, 1.6), 0.0]
+	cs.vehicle = func() -> Array: return [player[0], player[1], false]
+	cs.setup(7)
+	var at := Vector2(500.0, kerb)
+	var from := Vector2(440.0, 1.6)
+
+	# The rules of the room, one broken at a time.
+	var refuse := func(why: String) -> void:
+		if cs.place(from, Vector2.RIGHT, true, at, "parcels"):
+			problems.append("parcels: placed %s" % why)
+			cs.clear()
+	walkers.footway = false
+	refuse.call("without a pavement")
+	walkers.footway = true
+	walkers.from = kerb - 1.2
+	refuse.call("on the walkers' footway")
+	walkers.from = kerb
+	cs.pavement.standing_near = func(_at: Vector3, _reach: float) -> bool: return true
+	refuse.call("where people stand")
+	cs.pavement.standing_near = Callable()
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = Vector3(200.0, 6.0, 0.4)
+	wall.add_child(shape)
+	root.add_child(wall)
+	wall.global_position = Vector3(500.0, 3.0, kerb + 2.6)
+	await physics_frame
+	await physics_frame
+	refuse.call("with a wall in the walkers' gap")
+	wall.global_position.z = kerb + 5.0
+	await physics_frame
+	await physics_frame
+
+	if not cs.place(from, Vector2.RIGHT, true, at, "parcels"):
+		problems.append("parcels: a free pavement on a one-lane street got no scene")
+	elif traffic.scene_hint.edge >= 0:
+		problems.append("parcels: the traffic was told of a blocked lane")
+	else:
+		var stage := cs.pavement
+		var boxes: Array = soft.boxes.boxes
+		_scene_view(traffic, Vector3(9000.0, 0.0, 0.0))
+		player[0] = Vector3(484.0, 0.0, 1.6)
+		for i in 60 * 10:
+			stage.animate(1.0 / 60.0, player[0], 8.0, false)
+		if stage.beat != Pavement.Beat.CARRY:
+			problems.append("parcels: the stack went over with nobody watching")
+		player[1] = 8.0
+		for i in 60 * 5:
+			stage.animate(1.0 / 60.0, player[0], 8.0, true)
+			soft.step(1.0 / 60.0)
+		if stage.beat != Pavement.Beat.SPILT:
+			problems.append("parcels: the stack never went over in front of the player")
+		var in_gutter := 0
+		for b: LooseBoxes.Box in boxes:
+			var across := b.at.z - kerb
+			var reach := 0.5 * Vector2(b.size.x, maxf(b.size.y, b.size.z)).length()
+			var flat := maxf(absf(b.turn.x.y), maxf(absf(b.turn.y.y), absf(b.turn.z.y)))
+			if b.state != LooseBoxes.State.RESTING or absf(b.at.y - b.half_height()) > 0.02 or flat < 0.999:
+				problems.append("parcels: a box does not lie flat on the ground (%s, tilt %.3f)" % [b.at, flat])
+			if absf(b.at.x - 500.0) > Pavement.ALONG or across + reach > Pavement.STRIP or across - reach < -Pavement.ROADSIDE:
+				problems.append("parcels: a box left the stage (%.1f m along, %.1f m from the kerb)" % [b.at.x - 500.0, across])
+			in_gutter += int(across < 0.0)
+		if in_gutter < 2:
+			problems.append("parcels: %d boxes in the gutter, nothing to drive through" % in_gutter)
+		if stage.courier().z - kerb > Pavement.STRIP:
+			problems.append("parcels: the courier stands in the walkers' gap")
+
+		# The player's car along the kerb at 12 m/s, then a town car, then one box thrown at the wall.
+		var car := Fakes.Car.new()
+		root.add_child(car)
+		car.vel = Vector3(12.0, 0.0, 0.0)
+		for i in 60 * 3:
+			var x := 490.0 + minf(12.0 * i / 60.0, 24.0)
+			car.global_transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(x, 0.0, kerb - 1.2))
+			soft.boxes.step(1.0 / 60.0, car if x < 514.0 else null, Vector2(0.9, 2.0))
+		if soft.boxes.hits < 2:
+			problems.append("parcels: the player's car sent %d boxes flying" % soft.boxes.hits)
+		var b0: LooseBoxes.Box = boxes[0]
+		b0.at = Vector3(560.0, b0.half_height(), kerb - 0.9)
+		b0.state = LooseBoxes.State.RESTING
+		var d := traffic.add_car(0, 0, 560.0, 0, Color.WHITE)
+		soft.boxes.step(0.2, null, Vector2.ONE)
+		if b0.state != LooseBoxes.State.FLYING:
+			problems.append("parcels: a town car drove through a box")
+		traffic.remove(d)
+		soft.boxes._kick(b0, Vector2(0.0, 14.0), null)
+		for i in 60 * 4:
+			soft.boxes.step(1.0 / 60.0, null, Vector2.ONE)
+		if b0.at.z > kerb + 4.8:
+			problems.append("parcels: a box flew through the wall")
+		for b: LooseBoxes.Box in boxes:
+			if b.state != LooseBoxes.State.RESTING:
+				problems.append("parcels: a box never came to rest")
+		digest.append("parcels: %d boxes, %d in the gutter, %d sent flying" % [boxes.size(), in_gutter, soft.boxes.hits])
+		car.queue_free()
+		cs.clear()
+		if soft.boxes.active() or not walkers.scenes.is_empty():
+			problems.append("parcels: a cleared scene left boxes or its courier")
+	if Pavement.open(2.0) or not Pavement.open(11.0):
+		problems.append("parcels: couriers at night, or none by day")
+	wall.queue_free()
+	soft.queue_free()
 	cs.queue_free()
 	traffic.queue_free()
 	(made[2] as Node).queue_free()
