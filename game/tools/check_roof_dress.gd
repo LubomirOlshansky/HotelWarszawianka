@@ -2,7 +2,8 @@ extends SceneTree
 ## The roofs lane's geometry (scripts/roof_dress.gd, docs/design/roofs.md RF2-RF3): a flat
 ## roof gets a parapet on each outer edge and none inside (two roof polygons meeting, a
 ## T-junction) nor round a plant box's top; a small roof gets none; a tenement's flat roof
-## gets party-wall chimneys, a slab's none; every piece stands
+## gets party-wall chimneys, a slab's none (in the houses pilot only on mapped party walls,
+## with a low coping; outside it the pilot's rules change nothing); every piece stands
 ## on or over the roof and the budget holds (two triangles a parapet edge).
 ##   godot --headless --path game --script res://tools/check_roof_dress.gd
 
@@ -51,6 +52,15 @@ func _initialize() -> void:
 	_expect((tenement["pos"] as PackedVector3Array).size() > (slab["pos"] as PackedVector3Array).size(), "the chimneys are drawn")
 	for p: Vector3 in tenement["pos"]:
 		_expect(p.y >= y - RoofDress.SINK - 0.01 and p.y <= y + 3.0, "a chimney stands on its roof")
+	# The houses pilot: no stack without a mapped party wall, and party roles alone (a building
+	# centred outside the district) change nothing.
+	var unmatched := RoofDress.chimneys
+	var bare_pilot := RoofDress.building(pos, nrm, col, uv, 0, pos.size(), 1, false, true)
+	_expect(RoofDress.chimneys == unmatched, "in the pilot an unverified flat roof edge gets no chimney")
+	_expect(bare_pilot["pos"] == slab["pos"], "in the pilot unsurveyed party lines add no extra roof geometry")
+	var box := PackedVector2Array([Vector2(0, 0), Vector2(20, 0), Vector2(20, 12), Vector2(0, 12)])
+	_expect(RoofDress.building(pos, nrm, col, uv, 0, pos.size(), 1, false, false, [box, "4444"]) == tenement,
+			"outside the pilot a roof ignores the district record")
 	var old := RoofDress.chimneys
 	RoofDress.building(pos, nrm, col, uv, 0, pos.size(), 1, true)
 	_expect(RoofDress.chimneys == old, "the Old Town's roofs are old_town_roofs.gd's")
@@ -154,9 +164,53 @@ func _initialize() -> void:
 	_expect(RoofDress.antennas > masts, "some slab roofs get a TV mast or a dish")
 	_expect(sky, "some office roofs get skylights")
 
+	var plan := PackedVector2Array([Vector2(-10, -7), Vector2(10, -7), Vector2(10, 7), Vector2(-10, 7)])
+	var stacks := RoofDress.chimneys
+	var start := pos.size()
+	_rect(Vector2.ZERO, 0.0, 20.0, 14.0, 20.0)
+	var bare_osm := RoofDress.district_flat(plan, "1333", 20.0, Color.BEIGE, true)
+	var bare_lod2 := RoofDress.building(pos, nrm, col, uv, start, pos.size(), 1, false, true, [plan, "1333"])
+	_expect(RoofDress.chimneys == stacks, "flat LoD2 and OSM street/rear edges get no chimneys")
+	for bare: Dictionary in [bare_osm, bare_lod2]:
+		_expect(not bare["pos"].is_empty(), "a flat roof gets coping on its exposed edges")
+		for v: Vector3 in bare["pos"]:
+			_expect(v.y <= 20.0 + RoofDress.DISTRICT_COPING_H + 0.001, "flat roof trim is low coping")
+			_expect(Geometry2D.is_point_in_polygon(Vector2(v.x, v.z), plan), "coping stays over the roof")
+	var party_osm := RoofDress.district_flat(plan, "4333", 20.0, Color.BEIGE, true)
+	var party_lod2 := RoofDress.building(pos, nrm, col, uv, start, pos.size(), 1, false, true, [plan, "4333"])
+	_expect(RoofDress.chimneys - stacks == 2, "a genuine party line gets one stack on each city path")
+	for dressed: Dictionary in [party_osm, party_lod2]:
+		for v: Vector3 in dressed["pos"]:
+			if v.y > 20.0 + RoofDress.DISTRICT_COPING_H + 0.001:
+				_expect(absf(v.x) <= 0.61 and v.z > -7.0 and v.z < -5.7,
+						"only the stack stands above the coping, just inside the party line")
+	stacks = RoofDress.chimneys
+	RoofDress.district_flat(plan, "4444", 20.0, Color.BEIGE, true)
+	_expect(RoofDress.chimneys - stacks == RoofDress.MAX_PARTY_STACKS, "flat roofs cap the number of stacks")
+
+	# Last: it adds a roof to the shared arrays, and the block's cases above dress 0 to pos.size().
+	_flat_rule()
+
 	if failed == 0:
 		print("check_roof_dress: OK")
 	quit(failed)
+
+
+## A 20 x 12 m roof falling 2 m over its width (its normal still counts as flat): the ordinary
+## city gives it a full-height parapet, the pilot's measured-rise rule leaves it bare.
+func _flat_rule() -> void:
+	var from := pos.size()
+	_slope(Vector3(300, 22, 0), Vector3(320, 22, 0), Vector3(320, 20, 12), Vector3(300, 20, 12))
+	_expect(nrm[from].y > 0.97, "the test roof is nearly flat")
+	var before := RoofDress.parapets
+	var plain := RoofDress.building(pos, nrm, col, uv, from, pos.size(), 0, false)
+	_expect(RoofDress.parapets > before, "outside the pilot a nearly flat roof keeps its parapets")
+	var top := -INF
+	for p: Vector3 in plain["pos"]:
+		top = maxf(top, p.y)
+	_expect(is_equal_approx(top, 22.0 + RoofDress.PARAPET_H), "outside the pilot a parapet keeps its full height")
+	var pilot := RoofDress.building(pos, nrm, col, uv, from, pos.size(), 0, false, true)
+	_expect((pilot["pos"] as PackedVector3Array).is_empty(), "in the pilot a sloping plane takes no flat-roof trim")
 
 
 ## A flat rectangle roof of two triangles: centre `c`, turned `ang`, `l` x `w` m, at `y`.
