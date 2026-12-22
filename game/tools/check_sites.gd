@@ -712,6 +712,16 @@ func _check_zones(marks, data: Dictionary) -> void:
 			Vector2(365.94, -1915.01), Vector2(376.35, -1903.09)]:
 		if marks.replaces(at):
 			problems.append("Praga: the neighbouring LoD2 run at %s would be dropped" % at)
+	# Holy Trinity's parish house (Solec 61) wraps round the chancel: its LoD2 run's centre sits in the church's
+	# chancel, so the site's zone must hold the house's ring, and the run beside it (solec_dom) must stay.
+	for at: Vector2 in [Vector2(1055.3, 269.0), Vector2(1058.7, 271.3)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "church_trojca_praga":
+			problems.append("Solec: the parish house's LoD2 run at %s would stay" % at)
+	for s: Dictionary in marks.sites:
+		if s["key"] == "church_trojca_praga" and (s.get("house", PackedVector2Array()) as PackedVector2Array).size() < 3:
+			problems.append("Solec: church_trojca_praga has no house ring")
+	if marks.replaces(Vector2(1079.7, 297.8)):
+		problems.append("Solec: the solec_dom run at (1079.7, 297.8) would be dropped")
 	# Row 44: the homes, offices and hospital pavilion each replace one LoD2 run.
 	for at: Vector2 in [Vector2(618.14, -1817.88), Vector2(595.98, -1836.91), Vector2(425.03, -1882.46)]:
 		if not marks.replaces(at):
