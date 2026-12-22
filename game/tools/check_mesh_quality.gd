@@ -327,7 +327,7 @@ const BUDGET := {
 	"prosta32": 3300,  # 2026-11-06: the diamond lattice, ~480 members of six triangles
 	"marszalkowska94": 1050,  # rebuilt from F's photos (2026-11-07): 402 -> 490 tris; the rondo front (F, 2026-12-01): 951
 	"mariensztat": 660,
-	"mennica": 650,
+	"mennica": 3000,
 	"mirowska": 2050,
 	# Open courtyards (F, 2026-11-03): mf and muzeum gained their walled, windowed courts.
 	"mf": 2350,
