@@ -23,6 +23,23 @@ is behind every number and letter, and list what looks wrong (cut signs, black w
 walls and roofs, fences that enclose nothing, crowns that hide the hero).
 Check the reel map and earlier reels: has this place been shown, and what happened there?
 
+## 1b. The pack, before any idea (Karowa pilot, 2026-12-22)
+
+For every house and yard in the frame, in `refs/<slug>/`: 3D Tiles from four sides and the top
+(`tools/tiles3d/render.mjs`), street photos (`tools/street_photos.py`), and what the place really is.
+Then one table: place, in reality, in the game, job. It finds what the ledger cannot:
+
+- **READY or a photo-built site is not proof.** The Karowa viaduct had its own model, yet its road was
+  half the real width and the side facing the camera was wrong. Compare the 3D Tiles view that
+  looks the same way as F's camera with F's shot, and look up measured widths.
+- **Know a yard's real use before inventing its life.** The "private garden with laundry" was a convent's.
+- **Note each photo's camera point and heading** before saying which side it shows.
+- **A detail F asks for "as in reality" (tyre marks) is searched for first.** Not in the photos:
+  say so, and call it a design choice.
+- **Look for an open pull request on the frame's houses** before writing a job.
+- Google pictures stay in `refs/`; Mapillary photos go to `/mnt/project-files/refs/` with their SOURCES.md.
+- F's season comes from the shot's date; green trees need `--season=summer`.
+
 ## 2. One page and one cheap picture (stop here for F's yes, before any modelling)
 
 The picture: a low-quality scout still of the event's key moment in the base season and in winter,
@@ -52,6 +69,7 @@ side by side, with the Instagram buttons drawn over it. F says keep, change or d
 
 One job = one owner thread = one PR into the game, never a film-only model. Hero and hard shapes: Opus.
 Ordinary houses, yards, dressing: Sonnet from a written task with coordinates and a photo per side.
+A job names the site ids it may touch. Road widths go first; trees and parked cars follow, because kerbs move.
 Ledger: `/mnt/project-files/<reel>/shots.md` (place, x, z, status, owner, sha, F's words the same hour).
 
 ## 4. Still, rough, final
