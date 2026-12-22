@@ -7,10 +7,10 @@ extends "res://scripts/place.gd"
 ## little old car full of flowers, the narrow-gauge rails in the west plaza's paving.
 ##
 ## The tables are norblin_life.gd's plan, the same one crowds.gd seats the guests by. Everything is
-## poured in the actors' material (no draw call of its own); the sails, the parasols and the flowers
-## stand only in Lato. The heavy things (machines, stage, trailer, car, gate piers, big pots) are
-## solid; tables and chairs are not, like every café garden in the city, and the middle of the lane
-## (v -2.3..2.3) is clear.
+## poured in the actors' material (no draw call of its own), all year: the guests sit under the canvases
+## by the heaters in Zima too, and one mesh is one draw call where a summer set would be a second.
+## The heavy things (machines, stage, trailer, car, gate piers, big pots) are solid; tables and chairs
+## are not, like every café garden in the city, and the middle of the lane (v -2.2..2.2) is clear.
 ##
 ## Boxes are placed by lane point: x = -u (so that the basis is right-handed), y up, z = +v (south).
 
@@ -67,14 +67,13 @@ const POTS := [[0.6, -3.1, "tub"], [10.7, -3.0, "tub"], [21.6, -2.9, "tub"], [33
 const FLOWERS := ["#e8a6b8", "#c8282a", "#f2c12e", "#f4f2ec", "#7a52b8", "#e8762a"]
 const HEATERS := [[7.6, -7.0], [14.3, -7.2], [21.8, -6.6], [32.4, -6.6], [56.4, -7.1], [63.6, -6.4], [80.4, -7.1], [99.8, -7.0],
 	[126.4, -14.8], [133.8, -13.0], [5.4, 4.6]]
-## Shade in Lato: [u0, u1, v0, v1, height at v0, height at v1, colour]. Narrow and up against the
+## Canvases over the back rows: [u0, u1, v0, v1, height at v0, height at v1, colour]. Narrow and up against the
 ## fronts, so that the guests are seen from the camera's side.
 const SAILS := [[11.4, 20.8, -7.7, -6.45, 3.0, 2.6, "#e9dcc0"], [94.0, 102.4, -7.5, -6.45, 3.0, 2.6, "#efe6d2"],
 	[77.4, 87.0, -7.6, -6.45, 3.0, 2.6, "#c9a070"], [47.0, 62.6, -7.7, -6.45, 3.0, 2.6, "#33363a"],
 	[1.0, 9.4, -7.7, -6.45, 3.0, 2.6, "#7c2f28"], [22.6, 31.6, -7.7, -6.45, 3.0, 2.6, "#2a8f8a"]]
 
 var _st: SurfaceTool
-var _sum: SurfaceTool
 var _basis: Basis
 var _body: StaticBody3D
 
@@ -82,8 +81,6 @@ var _body: StaticBody3D
 func build() -> void:
 	_st = SurfaceTool.new()
 	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_sum = SurfaceTool.new()
-	_sum.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_basis = Basis(Vector3(-Life.A.x, 0.0, -Life.A.y), Vector3.UP, Vector3(Life.B.x, 0.0, Life.B.y)).orthonormalized()
 	_body = StaticBody3D.new()
 	_body.name = "NorblinSolids"
@@ -110,9 +107,7 @@ func build() -> void:
 	_flower_car(Vector2(105.8, 8.6))
 	_plaza()
 	part(_body)
-	var anchor := Life.centre()
-	pour(_st, true, "NorblinLane", anchor)
-	pour_summer(_sum, true, "NorblinLaneLato", anchor)
+	pour(_st, true, "NorblinLane", Life.centre())
 
 
 ## A lane point on the ground, `y` metres up.
@@ -122,9 +117,9 @@ func _p(u: float, v: float, y := 0.0) -> Vector3:
 
 
 ## A box standing off the point `o` (from `_p`): `c` = [along u, up, along v], `s` its size the same way.
-func _b(o: Vector3, c: Vector3, s: Vector3, colour: Color, part_ := Props.FIXED, rot := Basis.IDENTITY, st: SurfaceTool = null) -> void:
+func _b(o: Vector3, c: Vector3, s: Vector3, colour: Color, part_ := Props.FIXED, rot := Basis.IDENTITY) -> void:
 	var b := _basis * rot
-	Props.obox(_st if st == null else st, o + b * Vector3(-c.x, c.y, c.z), b, s, colour, part_)
+	Props.obox(_st, o + b * Vector3(-c.x, c.y, c.z), b, s, colour, part_)
 
 
 func _solid(o: Vector3, size: Vector3) -> void:
@@ -322,14 +317,14 @@ func _pot(p: Array) -> void:
 	count += 1
 
 
-## A few blossoms at height `y` round `o`: Lato only.
+## A few blossoms at height `y` round `o` (heather in Zima).
 func _flowers(o: Vector3, y: float, r: float, colour: Color) -> void:
 	for k in 4:
 		var a := k * TAU / 4.0 + 0.5
-		_b(o, Vector3(cos(a) * r, y, sin(a) * r), Vector3(0.2, 0.14, 0.2), colour, Props.FIXED, Basis.IDENTITY, _sum)
+		_b(o, Vector3(cos(a) * r, y, sin(a) * r), Vector3(0.2, 0.14, 0.2), colour)
 
 
-## A canvas over a garden's back row, let down from the front on two posts (Lato).
+## A canvas over a garden's back row, let down from the front on two posts.
 func _sail(s: Array) -> void:
 	var len_ := float(s[1]) - float(s[0])
 	var d := float(s[3]) - float(s[2])
@@ -337,10 +332,10 @@ func _sail(s: Array) -> void:
 	var tilt := atan2(float(s[4]) - float(s[5]), d)
 	var y := (float(s[4]) + float(s[5])) * 0.5
 	var c := Color(str(s[6]))
-	_b(o, Vector3(0, y, 0), Vector3(len_, 0.05, d / cos(tilt)), c, Props.FIXED, Basis(Vector3.RIGHT, tilt), _sum)
-	_b(o, Vector3(0, float(s[5]) - 0.12, d * 0.5 + 0.03), Vector3(len_, 0.22, 0.04), c.darkened(0.12), Props.FIXED, Basis.IDENTITY, _sum)
+	_b(o, Vector3(0, y, 0), Vector3(len_, 0.05, d / cos(tilt)), c, Props.FIXED, Basis(Vector3.RIGHT, tilt))
+	_b(o, Vector3(0, float(s[5]) - 0.12, d * 0.5 + 0.03), Vector3(len_, 0.22, 0.04), c.darkened(0.12))
 	for x: float in [-len_ * 0.5 + 0.1, len_ * 0.5 - 0.1]:
-		_b(o, Vector3(x, float(s[5]) * 0.5, d * 0.5), Vector3(0.07, float(s[5]), 0.07), IRON, Props.FIXED, Basis.IDENTITY, _sum)
+		_b(o, Vector3(x, float(s[5]) * 0.5, d * 0.5), Vector3(0.07, float(s[5]), 0.07), IRON)
 	count += 1
 
 

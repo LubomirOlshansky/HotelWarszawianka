@@ -10,7 +10,7 @@ extends RefCounted
 ##    each step and writes them into the pedestrians' guest slots (+0 draw calls).
 ##
 ## The lane's frame: `u` metres along it from the gate on Żelazna (west), `v` across it (south).
-## The way through, v -2.3..2.3, stays free of furniture: a car fits down the whole lane.
+## The way through, v -2.2..2.2, stays free of furniture: a car fits down the whole lane.
 
 const O := Vector2(-2180.0, 201.0)
 const A := Vector2(-0.9371, 0.3490)
