@@ -7830,19 +7830,20 @@ const ML_JAW_TIP := Vector2(39.2, 57.1)   # to its lip
 const ML_TERRACE := 3.3      # the terrace floor over the site's low (north) ground
 const ML_STEPS := 1.0        # the entrance flight's rise
 const ML_HEAD := Color("#9a948a")
-const ML_SOFFIT := Color("#5a5650")
+const ML_SOFFIT := Color("#46423d")
+const ML_VOID := Color("#4a463f")      # the open west terrace's inside
 const ML_YELLOW := Color("#e0c02e")
 const ML_DARK := Color("#3a3d40")
 const ML_RAIL := Color("#57534d")
 const ML_BACK := Color("#7d766b")
 const ML_STRIP := Color("#5f584e")
 const ML_FRAME := Color("#eeeeea")
-const ML_GLASS := Color("#2e3640")
+const ML_GLASS := Color("#566676")
 const ML_PALE := Color("#b9b8b1")
 const ML_CONCRETE := Color("#9b978e")
 const ML_ROOF := Color("#75777a")
 const ML_RIM := Color("#c8c6bf")
-const ML_TILE := Color("#a4533c")
+const ML_TILE := Color("#96584a")
 const ML_WHITE := Color("#e6e5df")
 const ML_HEDGE := Color("#3f5a34")
 const ML_YEW := Color("#2c4230")
@@ -7911,13 +7912,14 @@ func _build_mlotek_windows(g: float) -> void:
 	for k in range(1, ML_FLOORS):
 		var y := g + ML_GROUND + ML_FLOOR * k + MlotekLights.SILL
 		_kquad(5.75, 25.05, y - 0.1, y + MlotekLights.HIGH + 0.1, 0.028, ML_STRIP)
+		_kquad(29.05, 34.35, y - MlotekLights.SILL - 0.04, y - MlotekLights.SILL + 0.04, 0.03, ML_WALL.darkened(0.14))
 	_kquad(5.55, 28.9, g - 0.5, g + ML_GROUND + 2.55, 0.028, ML_PALE)
 	# the door to the lawn, where the mapped path meets the front (u 13.2).
 	_kquad(12.2, 14.2, g + ML_GROUND - 0.1, g + ML_GROUND + 2.3, 0.055, ML_DARK)
 	_kquad(12.3, 13.15, g + ML_GROUND, g + ML_GROUND + 2.2, 0.08, ML_GLASS, pack_pane(0, 0.05, 0.7))
 	_kquad(13.25, 14.1, g + ML_GROUND, g + ML_GROUND + 2.2, 0.08, ML_GLASS, pack_pane(0, 0.05, 0.7))
 	_kbox(11.8, 14.6, 0.0, 1.3, g + ML_GROUND + 2.4, g + ML_GROUND + 2.6, ML_CONCRETE)
-	_kbox(11.8, 14.6, 0.0, 1.4, g - 0.5, g + ML_GROUND - 0.1, ML_CONCRETE)
+	_kbox(11.8, 14.6, 0.0, 3.9, g - 0.5, g + ML_GROUND - 0.1, ML_CONCRETE)
 	for at: Vector2 in [Vector2(23.2, 17), Vector2(24.0, 14), Vector2(19.0, 13), Vector2(23.6, 12), Vector2(18.4, 9),
 			Vector2(24.2, 8), Vector2(14.0, 7), Vector2(27.7, 5), Vector2(14.6, 4)]:
 		var y := g + ML_GROUND + ML_FLOOR * at.y + 0.05
@@ -7927,6 +7929,7 @@ func _build_mlotek_windows(g: float) -> void:
 	for k in ML_FLOORS:
 		var y := g + ML_GROUND + ML_FLOOR * k + MlotekLights.SILL
 		_kquad(10.65, 29.7, y - 0.1, y + MlotekLights.HIGH + 0.1, 0.028, ML_STRIP)
+		_kquad(1.15, 6.3, y - MlotekLights.SILL - 0.04, y - MlotekLights.SILL + 0.04, 0.03, ML_WALL.darkened(0.14))
 	# the stair's dark slot on the pale end.
 	var west := MlotekLights.front(MlotekLights.Face.WEST)
 	kit_front(Vector2(west.x, west.y), Vector2(west.z, west.w))
@@ -8015,7 +8018,7 @@ func _build_mlotek_head(g: float) -> void:
 	var j0 := -0.05
 	var j1 := ML_WID + 0.05
 	for v: float in [j0, j1]:
-		_ml_side([ML_JAW_FOOT, ML_JAW_TIP, Vector2(ML_JAW_TIP.x, ML_LEDGE), Vector2(ML_JAW_FOOT.x, ML_LEDGE)], v, ML_HEAD)
+		_ml_side([ML_JAW_FOOT, ML_JAW_TIP, Vector2(ML_JAW_TIP.x, ML_LEDGE), Vector2(ML_JAW_FOOT.x, ML_LEDGE)], v, ML_WALL)
 	_ml_across(ML_JAW_FOOT, ML_JAW_TIP, j0, j1, Vector2(ML_JAW_TIP.y - ML_JAW_FOOT.y, ML_JAW_FOOT.x - ML_JAW_TIP.x), ML_SOFFIT)
 	_ml_across(ML_JAW_TIP, Vector2(ML_JAW_TIP.x, ML_LEDGE), j0, j1, Vector2.RIGHT, ML_HEAD.darkened(0.06))
 	# the lamp in the top terrace's open north corner (F's night photo)
@@ -8023,8 +8026,8 @@ func _build_mlotek_head(g: float) -> void:
 	# The neck's shadow gap, then the ledge all round.
 	_prism(_rect(16.0, ML_WID * 0.5, 15.8, ML_WID * 0.5 - 0.5), g + ML_NECK - 0.2, g + ML_LEDGE, ML_SOFFIT, Color(0, 0, 0, 0), M_STONE)
 	_cap(PackedVector2Array([_w(0.0, 0.0), _w(ML_JAW_FOOT.x, 0.0), _w(ML_JAW_FOOT.x, ML_WID), _w(0.0, ML_WID)]), g + ML_NECK, ML_CONCRETE)
-	var ledge := PackedVector2Array([_w(-0.25, v0 - 0.12), _w(39.4, v0 - 0.12), _w(39.4, v1 + 0.12), _w(-0.25, v1 + 0.12)])
-	_hang(ledge, g + ML_LEDGE, g + ML_BAND, ML_HEAD.lightened(0.08), ML_CONCRETE, ML_SOFFIT)
+	var ledge := PackedVector2Array([_w(-0.25, v0 - 0.12), _w(39.85, v0 - 0.12), _w(39.85, v1 + 0.12), _w(-0.25, v1 + 0.12)])
+	_hang(ledge, g + ML_LEDGE, g + ML_BAND, ML_HEAD.lightened(0.08), ML_VOID, ML_SOFFIT)
 	_build_mlotek_band(g, v0, v1)
 	# crown_mass: the concrete over the glass, its roofline dipping near the west end.
 	var w0 := Vector2(ML_ROOF_W.x, ML_BAND_TOP)
@@ -8035,6 +8038,14 @@ func _build_mlotek_head(g: float) -> void:
 		_ml_side([w1, e0, ML_ROOF_E, ML_ROOF_LOW], v, ML_HEAD)
 	_ml_across(w0, ML_ROOF_W, v0, v1, Vector2.LEFT, ML_HEAD)
 	_ml_across(e0, ML_ROOF_E, v0, v1, Vector2(ML_ROOF_E.y - e0.y, e0.x - ML_ROOF_E.x), ML_HEAD.darkened(0.05))
+	# the east end's board-marked panel in its raised frame
+	var lean := Vector2(ML_ROOF_E.y - e0.y, e0.x - ML_ROOF_E.x)
+	var low := e0.lerp(ML_ROOF_E, 0.12) + Vector2(0.03, 0.0)
+	var high := e0.lerp(ML_ROOF_E, 0.88) + Vector2(0.03, 0.0)
+	_ml_across(low, high, v0 + 0.4, v1 - 0.4, lean, ML_HEAD.darkened(0.16))
+	for k in 14:
+		var v := lerpf(v0 + 0.4, v1 - 0.4, (k + 1) / 15.0)
+		_ml_across(low + Vector2(0.03, 0.0), high + Vector2(0.03, 0.0), v - 0.05, v + 0.05, lean, ML_HEAD.darkened(0.28))
 	_soffit(PackedVector2Array([_w(w0.x, v0), _w(e0.x, v0), _w(e0.x, v1), _w(w0.x, v1)]), g + ML_BAND_TOP, ML_SOFFIT)
 	# A drain hole here and there along the mass, as on the south side.
 	for u: float in [8.0, 12.6, 22.3, 27.8, 33.0]:
@@ -8060,14 +8071,14 @@ func _build_mlotek_band(g: float, v0: float, v1: float) -> void:
 		var f := MlotekLights.front(face, MlotekLights.head_inset(face))
 		kit_front(Vector2(f.x, f.y), Vector2(f.z, f.w))
 		if face == MlotekLights.Face.SLIT_SOUTH or face == MlotekLights.Face.SLIT_NORTH:
-			_kquad(p[1], p[2], g + p[3], g + p[4], 0.06, ML_GLASS, pack_pane(0, 1.0 if MlotekLights.dark else 0.12, 0.69))
+			_kquad(p[1], p[2], g + p[3], g + p[4], 0.06, ML_GLASS, pack_pane(0, MlotekLights.slit_rank(p[5]), 0.3))
 			continue
 		_kquad(p[1], p[2], g + p[3], g + p[4], 0.03, ML_GLASS, pack_pane(0, 1.0, 0.7))
 		if MlotekLights.dark:
 			continue
 		var tint := MlotekLights.head_colour(p[6])
 		var mid := lerpf(p[3], p[4], 0.52)
-		_kquad(p[1], p[2], g + p[3], g + mid, 0.06, tint.lightened(0.12), M_NIGHT_LAMP)
+		_kquad(p[1], p[2], g + p[3], g + mid, 0.06, tint, M_NIGHT_LAMP)
 		_kquad(p[1], p[2], g + mid, g + p[4], 0.06, tint.darkened(0.45), M_NIGHT_LAMP)
 		# the ceiling's rafters, and a lamp under them in every other pane
 		for k in 2:
@@ -8075,7 +8086,7 @@ func _build_mlotek_band(g: float, v0: float, v1: float) -> void:
 			_kquad(u, u + 0.12, g + mid + 0.1, g + p[4], 0.09, tint.darkened(0.1), M_NIGHT_LAMP)
 		if int(p[5]) % 2 == 0:
 			var u := lerpf(p[1], p[2], 0.5)
-			_kquad(u, u + 0.22, g + mid - 0.05, g + mid + 0.12, 0.09, Color("#e6dcff"), M_NIGHT_LAMP)
+			_kquad(u, u + 0.22, g + mid - 0.05, g + mid + 0.12, 0.09, Color("#cfc4ff"), M_NIGHT_LAMP)
 	_ml_frame()
 	# six small vents beside the slits
 	for k in 6:
@@ -8086,8 +8097,17 @@ func _build_mlotek_band(g: float, v0: float, v1: float) -> void:
 	for v: float in [v0 + 0.3, v1 - 0.3]:
 		for u: float in [0.4, 2.7]:
 			_prism(_rect(u, v, 0.14, 0.14), y0, y1, ML_HEAD, none, M_STONE)
-		_lbox(2.7, v, 2.8, 0.06, y0, y0 + 0.65, Color("#6f7f88"), M_STONE, ML_CONCRETE)
-	_lbox(0.05, ML_WID * 0.5, 0.06, ML_WID * 0.5 + 0.3, y0, y0 + 0.65, Color("#6f7f88"), M_STONE, ML_CONCRETE)
+		_lbox(2.7, v, 2.8, 0.06, y0, y0 + 0.55, ML_HEAD.darkened(0.1), M_STONE, ML_VOID)
+	_lbox(0.05, ML_WID * 0.5, 0.06, ML_WID * 0.5 + 0.3, y0, y0 + 0.55, ML_HEAD.darkened(0.1), M_STONE, ML_VOID)
+	_ml_west_back(y0, y1)
+
+
+## The dark back of the open west terrace and the stair core rising through it (3D view).
+func _ml_west_back(y0: float, y1: float) -> void:
+	var a := _w(5.47, -0.55)
+	var b := _w(5.47, ML_WID + 0.55)
+	_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), Vector3(-_a.x, 0.0, -_a.y), ML_VOID)
+	_prism(_rect(2.0, 8.5, 1.6, 1.33), y0, y1, ML_PALE.darkened(0.2), Color(0, 0, 0, 0), M_STONE)
 
 
 ## roof_plant: the pale rim, the deck under it, the raised middle with its vents, the open well, the
@@ -8118,12 +8138,11 @@ func _build_mlotek_roof(g: float, v0: float, v1: float) -> void:
 		_lbox(p.x, p.y, 0.9, 0.5, g + 62.5, g + 63.7, ML_WHITE, M_STONE, ML_RIM)
 	for p: Vector2 in [Vector2(20.0, 8.4), Vector2(22.2, 8.8)]:
 		_lbox(p.x, p.y, 0.05, 0.05, g + 62.9, g + 68.5, ML_DARK, M_STONE, ML_DARK)
-	# red lamps on the taller mast and the two end frames (the automatic ones stood at the mapped
+	# one red lamp, on the taller mast: F's night photos show none on the roof's edges (the automatic ones stood at the mapped
 	# outline's corners, one of them inside the head's front)
 	var red: Array[Vector3] = []
-	for p: Vector3 in [Vector3(20.0, 8.4, 68.7), Vector3(39.3, 15.9, 64.3), Vector3(0.6, 15.9, 63.3)]:
-		var at := _w(p.x, p.y)
-		red.append(Vector3(at.x, g + p.z, at.y))
+	var mast := _w(20.0, 8.4)
+	red.append(Vector3(mast.x, g + 68.7, mast.y))
 	if not MlotekLights.dark:
 		kit_aviation(red, 0.4)
 	for end: Vector2 in [Vector2(39.3, 63.0), Vector2(0.6, 62.0)]:
@@ -8145,10 +8164,10 @@ func _build_mlotek_foot(g: float) -> void:
 	var v1 := 20.2
 	# The terrace: a red tile base, a white parapet, a black fence and the painted pickets on it.
 	var base := PackedVector2Array([_w(u0, v0), _w(u1, v0), _w(u1, v1), _w(29.95, v1), _w(29.95, ML_WID), _w(u0, ML_WID)])
-	_prism(base, g - 0.6, t, ML_TILE, ML_CONCRETE, M_STONE, M_STONE)
-	_lbox((u0 + u1) * 0.5, v0 + 0.1, (u1 - u0) * 0.5, 0.14, t - 0.1, t + 0.6, ML_WHITE, M_STONE, ML_WHITE)
-	_lbox(u1 - 0.1, (v0 + v1) * 0.5 + 0.12, 0.14, (v1 - v0) * 0.5 - 0.12, t - 0.1, t + 0.6, ML_WHITE, M_STONE, ML_WHITE)
-	_lbox(39.9, v1 - 0.1, 4.64, 0.14, t - 0.1, t + 0.6, ML_WHITE, M_STONE, ML_WHITE)
+	_prism(base, g - 0.6, t, ML_TILE, Color("#6f6a62"), M_STONE, M_STONE)
+	_lbox((u0 + u1) * 0.5, v0 + 0.1, (u1 - u0) * 0.5, 0.14, t - 1.0, t + 0.6, ML_WHITE, M_STONE, ML_WHITE)
+	_lbox(u1 - 0.1, (v0 + v1) * 0.5 + 0.12, 0.14, (v1 - v0) * 0.5 - 0.12, t - 1.0, t + 0.6, ML_WHITE, M_STONE, ML_WHITE)
+	_lbox(39.9, v1 - 0.1, 4.64, 0.14, t - 1.0, t + 0.6, ML_WHITE, M_STONE, ML_WHITE)
 	kit_front(_wat(u1, v1), _wat(u1, v0))
 	kit_railing(0.0, 4.4, t + 0.6, t + 1.9, ML_DARK, 0.55, 0.07)
 	kit_railing(13.0, v1 - v0, t + 0.6, t + 1.9, ML_DARK, 0.55, 0.07)

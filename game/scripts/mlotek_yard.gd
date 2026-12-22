@@ -15,11 +15,11 @@ const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 const Lights := preload("res://scripts/mlotek_lights.gd")
 
-const STONE := Color("#cbc5b7")
-const STONE_LOW := Color("#b3ad9f")
+const STONE := Color("#b3b0a7")
+const STONE_LOW := Color("#949189")
 const EDGE := Color("#c9c6bd")
 const WHITE := Color("#e4e2da")
-const PAVING := Color("#cfc8b9")
+const PAVING := Color("#bdb9ae")
 const JUNIPER := Color("#4c6b45")
 const POST := Color("#3c4a48")
 const GLOBE := Color("#fff0d2")
@@ -237,10 +237,10 @@ func _mound(u: float, v: float, r: float) -> void:
 	for k in 6:
 		var t := TAU * (k + u) / 6.0
 		var out := _a * cos(t) + _b * sin(t)
-		ring.append(_p(u, v, y - 0.25) + out * r)
-		top.append(_p(u, v, y + 0.5) + out * r * 0.6)
+		ring.append(_p(u, v, y - 0.25) + out * r * 1.25)
+		top.append(_p(u, v, y + 0.34) + out * r * 0.8)
 	for k in 6:
 		var j := (k + 1) % 6
 		var n := (ring[k] + ring[j] - _p(u, v, y - 0.25) * 2.0).normalized() + Vector3.UP * 0.6
 		_quad(ring[k], ring[j], top[j], top[k], n.normalized(), JUNIPER.darkened(0.06 * (k % 3)))
-		Props.tri(_st, top[k], top[j], _p(u, v, y + 0.62), Vector3.UP, JUNIPER.lightened(0.06))
+		Props.tri(_st, top[k], top[j], _p(u, v, y + 0.42), Vector3.UP, JUNIPER.lightened(0.06))
