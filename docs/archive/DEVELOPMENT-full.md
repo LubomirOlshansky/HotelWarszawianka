@@ -3596,7 +3596,9 @@ tunnels alone filled: now `ROUTES` 100 (all 98: every deck group and tunnel both
   a fill's wall over a tunnel keeps the mouth open wherever its foot would stand in it. The portal
   ramps' own walls give way to these inside a profile's corridor.
 - **Buildings over tubes**: `lod2_open` also opens the walls of buildings that reach into a tube's
-  lanes (bus half width); check_roads C5 skips a tube's ways where they run `TUNNEL_MOUTH` (4.8 m)
+  lanes (bus half width), but only where the tube's floor is within `MOUTH` (4.8 m) of the ground
+  (2026-12-20: deeper tubes opened the walls of the houses by Plac Zamkowy for the car on the
+  surface; 343 → 155 circles, check_stuck_spots guards three stretches); check_roads C5 skips a tube's ways where they run `TUNNEL_MOUTH` (4.8 m)
   under the ground (what stands over them is check_drive's).
 - **Deck rails at a deck's end**: within 8 m of a piece's end a deck's guard rail clears 2.6 m
   round its lanes (cut twice: a cut end is looked at again).
