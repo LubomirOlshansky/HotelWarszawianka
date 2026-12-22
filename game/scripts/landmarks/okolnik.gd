@@ -4,6 +4,8 @@ extends "res://scripts/landmarks/shared.gd"
 ## photos (docs/landmarks/specs/<key>.md). Rings run south-west, south-east, north-east, north-west,
 ## so an edge's index is its `Side`; heights are metres over the house's lowest ground.
 enum Side { SOUTH, EAST, NORTH, WEST }
+## What a stretch of the offices' stone base holds: nothing, low windows, or those over tall openings.
+enum CityBase { BLANK, LOW, SHOP }
 const OK_CLEAR := Color(0, 0, 0, 0)
 const OK_GLASS := Color("#4a565f")
 const OK_WHITE := Color("#eceae4")
@@ -11,6 +13,7 @@ const OK_FELT := Color("#6d7173")
 
 const SLAB: PackedVector2Array = [Vector2(-157.5, -99.6), Vector2(-129.6, -111.0), Vector2(-133.1, -119.4), Vector2(-160.8, -107.8)]
 const SLAB_WALL := Color("#cbc7be")
+const SLAB_SHOP := Color("#3f8f3a")
 const SLAB_STRIP := Color("#a29c92")
 const SLAB_FASCIA_LOW := 3.2
 const SLAB_FASCIA_TOP := 4.5
@@ -38,6 +41,7 @@ const CITY: PackedVector2Array = [Vector2(-129.5, -55.4), Vector2(-124.4, -57.3)
 const CITY_PENT: PackedVector2Array = [Vector2(-119.8, -54.9), Vector2(-107.4, -59.4), Vector2(-114.5, -79.1), Vector2(-126.9, -74.6)]
 const CITY_STONE := Color("#cdbfae")
 const CITY_GLASS := Color("#3d4d5c")
+const CITY_BLUE := Color("#34568a")
 const CITY_SEDUM := Color("#76733f")
 const CITY_TOP := 17.2
 const CITY_PENT_TOP := 24.3
@@ -58,16 +62,17 @@ const K6: PackedVector2Array = [Vector2(-184.2, -40.0), Vector2(-170.5, -45.8), 
 const K6_LOW: PackedVector2Array = [Vector2(-182.9, -37.2), Vector2(-169.5, -41.7), Vector2(-170.5, -45.8), Vector2(-184.2, -40.0)]
 const K6_WALL := Color("#d9d0c3")
 const K6_GRID := Color("#e3d3ca")
-const K6_RED := Color("#b8655a")
+const K6_RED := Color("#cc8468")
 const K6_TOP := 35.4
 const K6_FIRST := 4.4
-const K6_STOREY := 3.0
+const K6_STOREY := 3.3
 
 const K8: PackedVector2Array = [Vector2(-179.2, -98.5), Vector2(-168.0, -102.6), Vector2(-188.2, -158.2), Vector2(-200.0, -155.7)]
 const K8_NORTH: PackedVector2Array = [Vector2(-200.0, -155.7), Vector2(-188.2, -158.2), Vector2(-212.0, -214.5), Vector2(-220.7, -211.8)]
 const K8_LINK: PackedVector2Array = [Vector2(-168.6, -103.6), Vector2(-160.7, -107.4), Vector2(-163.9, -114.7), Vector2(-171.6, -112.0)]
-const K8_WALL := Color("#dccdb0")
+const K8_WALL := Color("#dfc8ab")
 const K8_RED := Color("#b4534c")
+const K8_LINK_RED := Color("#cf7f6c")
 const K8_CREAM := Color("#e3d7bb")
 const K8_ROOF := Color("#4d5054")
 const K8_FIRST := 3.7
@@ -213,10 +218,21 @@ func _build_szczygla_slab(_site: Dictionary) -> void:
 	high.append(SLAB_SILL + SLAB_STOREY * SLAB_ROWS)
 	_ok_homes("west", [2.45, 5.4], high, 1.42, 0.62, [1, 2], OK_WHITE)
 	_kbox(-0.1, west, 0.0, SLAB_CANOPY, g + SLAB_FASCIA_LOW, g + SLAB_FASCIA_TOP, OK_WHITE)
-	# East, on Okólnik: a blank wall and two columns of tall French windows in a grey band.
+	# The shop turns this corner: its green band on the canopy, glass and a second door under it.
+	kit_reel_tag("shop_west", 0, 0)
+	_kquad(1.6, west - 0.4, g + SLAB_FASCIA_LOW + 0.12, g + SLAB_FASCIA_TOP - 0.12, SLAB_CANOPY + 0.03, SLAB_SHOP)
+	kit_face(SLAB_CANOPY + 0.03)
+	kit_letters("FROGS", 4.4, g + SLAB_FASCIA_LOW + 0.33, 0.62, OK_WHITE, M_LAMP, true)
+	kit_face(0.0)
+	_kquad(0.0, west, g - 0.2, g + SLAB_FASCIA_LOW, 0.03, SLAB_WALL.darkened(0.2))
+	kit_face(0.03)
+	kit_curtain_grid(3.0, west - 0.4, [g + 0.35, g + 2.45, g + 3.1], 4, OK_GLASS.lightened(0.25), Color("#3b3f42"),
+			[], pack_pane(0, 0.0, HOME_PALE), 0.10, 0.10, true)
+	kit_face(0.0)
+	# East, on Okólnik: a blank wall and two columns of tall French windows either side of a grey
+	# band, over a glazed bay and a service door.
 	_ok_front(SLAB, Side.EAST)
 	_kquad(5.05, 6.15, g + 1.9, g + SLAB_TOP - 0.3, 0.03, SLAB_STRIP)
-	_kquad(7.75, 8.87, g + 1.9, g + SLAB_TOP - 0.3, 0.03, SLAB_STRIP)
 	var doors: Array[float] = []
 	for row in SLAB_ROWS + 1:
 		doors.append(SLAB_SILL - 0.6 + SLAB_STOREY * (row - 1))
@@ -225,6 +241,9 @@ func _build_szczygla_slab(_site: Dictionary) -> void:
 		for sill: float in doors:
 			for rail: float in [0.16, 0.46, 0.92]:
 				_kquad(u - 0.74, u + 0.74, g + sill + rail, g + sill + rail + 0.06, 0.10, PAL_IRON)
+	kit_reel_tag("lobby_east", 0, 0)
+	kit_curtain_grid(3.6, 5.0, [g + 0.05, g + 2.0], 2, OK_GLASS, Color("#d8d8d3"), [], pack_pane(0, 0.0, HOME_AMBER), 0.10, 0.10)
+	kit_door(6.95, g + 0.05, 2.0, 0.55, OK_WHITE, Color("#8f8f8c"))
 	# North: a blank wall over the neighbour's roof, three small windows near the top.
 	_ok_front(SLAB, Side.NORTH)
 	for spot: Vector2 in [Vector2(6.5, 28.6), Vector2(8.3, 24.6), Vector2(24.0, 26.2)]:
@@ -280,7 +299,7 @@ func _slab_ground(width: float) -> void:
 	kit_curtain_grid(5.8, 7.4, [g + 0.05, g + 2.45, g + 3.1], 2, OK_GLASS.lightened(0.25), Color("#3b3f42"),
 			[], pack_pane(0, 0.0, HOME_PALE), 0.10, 0.10, true)
 	# The chain's green window foil under the glass's cream line.
-	_kquad(0.55, 5.45, g + 0.45, g + 1.75, 0.12, Color("#3f8f3a"))
+	_kquad(0.55, 5.45, g + 0.45, g + 1.75, 0.12, SLAB_SHOP)
 	_kquad(0.55, 5.45, g + 1.75, g + 1.86, 0.12, Color("#efe6c8"))
 	kit_reel_tag("lobby", 0, 1)
 	for door: Vector2 in [Vector2(9.4, 11.4), Vector2(22.6, 25.0)]:
@@ -370,10 +389,16 @@ func _build_foksal_city(_site: Dictionary) -> void:
 	_g = _ground_under(CITY)
 	var g := _g
 	_ok_flat_block(CITY, CITY_TOP, CITY_STONE, CITY_SEDUM, Color("#a9adaf"))
-	# Front by front: [edge, face, bays, first metre, last metre left bare, how deep the stone fins stand].
-	for row: Array in [[0, "south_west", 2, 0.5, 0.3], [2, "south", 6, 1.2, 1.2], [3, "east", 10, 3.4, 0.8], [5, "tower", 2, 0.3, 0.2],
-			[6, "tower", 1, 0.2, 0.2], [7, "tower", 1, 0.2, 0.2], [8, "north", 9, 0.3, 0.5], [9, "west", 9, 0.4, 0.4]]:
-		_city_front(row[0], row[1], row[2], row[3], row[4])
+	# Front by front: [edge, face, bays, first metre, last metre left bare, stone on each side of the
+	# glass as a share of the bay, what the base holds].
+	for row: Array in [[0, "south_west", 2, 0.5, 0.3, 0.16, CityBase.SHOP], [2, "south", 6, 1.2, 1.2, 0.30, CityBase.LOW],
+			[3, "east", 10, 3.4, 0.8, 0.16, CityBase.LOW], [5, "tower", 2, 0.3, 0.2, 0.18, CityBase.BLANK],
+			[6, "tower", 1, 0.2, 0.2, 0.18, CityBase.BLANK], [7, "tower", 1, 0.2, 0.2, 0.18, CityBase.BLANK],
+			[8, "north", 8, 0.3, 5.4, 0.23, CityBase.BLANK], [8, "north_corner", 3, 19.4, 0.4, 0.27, CityBase.SHOP],
+			[9, "west", 9, 0.4, 0.4, 0.16, CityBase.SHOP]]:
+		_city_front(row[0], row[1], row[2], row[3], row[4], row[5], row[6])
+	for edge: int in [0, 2, 3, 5, 6, 7, 8, 9]:
+		_city_bands(edge)
 	_city_entrance()
 	# The two set-back floors: thin stone and glass strips, plant on the roof's south end.
 	_prism(CITY_PENT, g + CITY_TOP - 0.4, g + CITY_PENT_TOP, CITY_GLASS.darkened(0.1), Color("#b5aca3"), M_STONE, M_STONE)
@@ -403,44 +428,58 @@ func _city_light(bay: int, storey: int) -> float:
 	return pack_pane(0, room, HOME_PALE) if room < 0.17 else pack_pane(1, 0.99, 0.5)
 
 
-## One front of the lower block: a stone base with a row of low windows, then glass four storeys
-## tall between stone fins that lean a little to alternate sides.
-func _city_front(edge: int, face: String, bays: int, from: float, to: float) -> void:
+## One stretch of a front of the lower block: glass four storeys tall between flat stone piers, with a
+## blue band at every floor, over the stone base.
+func _city_front(edge: int, face: String, bays: int, from: float, to: float, pier: float, base: CityBase) -> void:
 	var width := _ok_front(CITY, edge, "office_rows")
 	var g := _g
-	var span := width - from - to
-	var bay := span / bays
-	# The yard side is a stone wall with narrow slots; the others are glass between slim fins.
-	var pier := 0.30 if face == "south" else 0.16
+	var bay := (width - from - to) / bays
 	var low := g + 5.3
 	var high := g + CITY_TOP - 0.9
 	for k in bays:
 		var u0 := from + bay * k + bay * pier
 		var u1 := from + bay * (k + 1) - bay * pier
 		kit_reel_tag(face, 0, k)
-		_kquad(u0, u1, g + 3.35, g + 4.75, 0.03, CITY_GLASS, _city_light(edge * 20 + k, 0))
+		if base != CityBase.BLANK:
+			_kquad(u0, u1, g + 3.35, g + 4.75, 0.03, CITY_GLASS, _city_light(edge * 20 + k, 0))
+		if base == CityBase.SHOP:
+			_kquad(u0, u1, g + 0.6, g + 2.75, 0.03, CITY_GLASS.lightened(0.08), _city_light(edge * 20 + k, 9))
 		for storey in 3:
-			var y0 := lerpf(low, high, storey / 3.0)
-			var y1 := lerpf(low, high, (storey + 1) / 3.0)
+			var y0 := lerpf(low, high, storey / 3.0) + 0.06
+			var y1 := lerpf(low, high, (storey + 1) / 3.0) - 0.06
 			kit_reel_tag(face, storey + 1, k)
-			_kquad(u0, u1, y0 + 0.06, y1 - 0.06, 0.03, CITY_GLASS if (k + storey) % 4 != 1 else CITY_GLASS.lightened(0.12), _city_light(edge * 20 + k, storey + 1))
+			_kquad(u0, u1, y0, y1 - 0.95, 0.03, CITY_GLASS, _city_light(edge * 20 + k, storey + 1))
+			_kquad(u0, u1, y1 - 0.95, y1, 0.03, CITY_BLUE)
 	for k in bays + 1:
 		var u := from + bay * k
 		_kbox(maxf(u - bay * (pier - 0.03), 0.0), minf(u + bay * (pier - 0.03), width), 0.0, 0.30, low - 0.1, high + 0.1, CITY_STONE.lightened(0.04 if k % 2 == 0 else 0.0))
+
+
+## The stone bands over the base and under the roof's edge, once along each side.
+func _city_bands(edge: int) -> void:
+	var width := _ok_front(CITY, edge, "office_rows")
 	# Two corners of the outline turn inwards: the bands stop short there. The top one ends under the kerb.
 	var stop := width - (0.36 if edge in [0, 3] else 0.0)
-	kit_ledge(0.0, stop, g + 4.85, 0.35, CITY_STONE.lightened(0.05), 0.32)
-	kit_ledge(0.0, stop, g + CITY_TOP - 0.89, 0.85, CITY_STONE.lightened(0.05), 0.32)
+	kit_ledge(0.0, stop, _g + 4.85, 0.35, CITY_STONE.lightened(0.05), 0.32)
+	kit_ledge(0.0, stop, _g + CITY_TOP - 0.89, 0.85, CITY_STONE.lightened(0.05), 0.32)
 
 
-## The entrance on Szczygla: a glass lobby lit all night beside a red plate.
+## The front on Szczygla under the glass: blank stone at the round corner, a lobby lit all night beside
+## a red plate, three windows down to the pavement, and a second door in the dark slot by the west end.
 func _city_entrance() -> void:
-	var width := _ok_front(CITY, 8, "office_rows")
+	_ok_front(CITY, 8, "office_rows")
 	var g := _g
 	kit_reel_tag("lobby", 0, 0)
-	kit_curtain_grid(width * 0.42, width * 0.62, [g + 0.05, g + 2.9], 4, CITY_GLASS, Color("#4a4c4e"), [], M_PAVILION + 0.5, 0.08, 0.10, true)
-	_kquad(width * 0.65, width * 0.65 + 0.9, g + 1.5, g + 2.2, 0.03, Color("#a5282d"))
-	_kbox(width * 0.40, width * 0.64, 0.01, 1.3, g + 2.98, g + 3.16, Color("#8d9193"))
+	kit_curtain_grid(8.6, 12.0, [g + 0.05, g + 2.9], 4, CITY_GLASS, Color("#4a4c4e"), [], M_PAVILION + 0.5, 0.08, 0.10, true)
+	_kquad(12.5, 13.2, g + 1.5, g + 2.2, 0.03, Color("#a5282d"))
+	_kbox(8.3, 12.3, 0.01, 1.3, g + 2.98, g + 3.16, Color("#8d9193"))
+	for k in 3:
+		kit_reel_tag("north", 0, k)
+		_kquad(13.6 + 1.5 * k, 14.6 + 1.5 * k, g + 0.3, g + 3.2, 0.03, CITY_GLASS, _city_light(180 + k, 9))
+	kit_reel_tag("slot", 0, 0)
+	_kquad(18.25, 19.35, g + 5.3, g + CITY_TOP - 0.9, 0.03, CITY_GLASS.darkened(0.35))
+	kit_curtain_grid(18.2, 19.4, [g + 0.05, g + 2.6], 2, CITY_GLASS, Color("#4a4c4e"), [], pack_pane(0, 0.0, HOME_PALE), 0.08, 0.10)
+	_kbox(18.0, 19.5, 0.01, 0.9, g + 2.75, g + 2.9, Color("#8d9193"))
 
 
 # --- Okólnik 9 and 9A, the white houses either side of the Krasiński Library ---
@@ -501,8 +540,8 @@ func _o9_roof(ring: PackedVector2Array, hip: float) -> void:
 	kit_seamed_pitch(low_a, low_b, high_a, high_b, O9_ROOF, 1.8)
 	if hip > 0.0:
 		kit_seamed_pitch(low_b, Vector3(width + lap, y, 0.0), high_b, high_b, O9_ROOF.lightened(0.04), 1.8)
-	else:
-		_ktri_side(0.0, y, deep, 2.9, O9_WALL)
+	# The west end is a wall on both wings: the street wing's is deeper, so it shows over the other roof.
+	_ktri_side(0.0, y, deep, 2.9, O9_WALL)
 
 
 ## The triangle that closes a lean-to roof's end at u, facing back along the front.
@@ -528,7 +567,12 @@ func _build_okolnik_9a(_site: Dictionary) -> void:
 	var sills := [2.1, 5.9, 9.8, 13.7, 18.0]
 	# On Okólnik: two pairs a floor and a long stone balcony over the ground floor.
 	_ok_front(O9A, Side.EAST)
-	_ok_homes("east", [2.1, 3.7, 6.3, 7.9], sills, 2.05, 0.55, [1, 1], OK_WHITE, true)
+	_ok_homes("east", [2.1, 3.7, 6.3, 7.9], sills.slice(0, 4), 2.05, 0.55, [1, 1], OK_WHITE, true)
+	_ok_homes("east", [2.1, 3.7, 6.3, 7.9], [18.5], 1.3, 0.50, [1, 1], OK_WHITE, true, [], 5)
+	for u: float in [2.9, 7.1]:
+		for sill: float in [9.8, 13.7]:
+			for rail: float in [0.12, 0.42, 0.85]:
+				_kquad(u - 1.5, u + 1.5, g + sill + rail, g + sill + rail + 0.06, 0.22, PAL_IRON)
 	kit_balcony_run(1.0, 9.0, g + 5.5, Rail.SOLID, OK_WHITE, OK_WHITE.darkened(0.1), 1.0, O9A_WALL)
 	# Towards the library: single and paired windows and a shallow round bay under a little roof.
 	_ok_front(O9A, Side.SOUTH)
@@ -582,17 +626,20 @@ func _build_szczygla_8(_site: Dictionary) -> void:
 	_ok_homes("south", [4.2], [6.4, 9.4], 0.8, 0.32, [1], OK_WHITE)
 	_ok_front(S8, Side.WEST)
 	_ok_homes("west", [12.0, 14.6, 17.4], [1.75, 4.75, 7.75, 10.7], 1.4, 0.62, [1, 1], OK_WHITE)
-	# The two-storey link towards Kopernika: four windows over three display windows.
+	# The two-storey link towards Kopernika: four windows over a glazed door and three display windows.
 	width = _ok_front(S8_LINK, Side.NORTH, "retail_podium")
+	kit_ledge(0.0, width, g - 0.4, 0.85, Color("#5d4a42"), 0.05)
 	_ok_homes("link", [2.0, 5.1, 8.3, 11.5], [5.0], 1.45, 0.62, [1, 1], OK_WHITE)
 	kit_reel_tag("shop_north", 0, 0)
-	for u: float in [2.6, 6.6, 10.6]:
-		kit_curtain_grid(u - 1.35, u + 1.35, [g + 0.55, g + 3.0], 2, OK_GLASS, Color("#4b4d50"), [Vector2i(0, 0), Vector2i(1, 0)],
+	kit_face(0.06)
+	kit_curtain_grid(1.1, 2.9, [g + 0.1, g + 2.3, g + 2.8], 2, OK_GLASS, Color("#5b4636"), [], pack_pane(0, 0.0, HOME_AMBER), 0.10, 0.10)
+	kit_face(0.0)
+	for u: float in [5.1, 8.3, 11.5]:
+		kit_curtain_grid(u - 1.0, u + 1.0, [g + 0.65, g + 2.8], 1, OK_GLASS, OK_WHITE.darkened(0.2), [Vector2i(0, 0)],
 				pack_pane(0, 0.0, HOME_PALE), 0.08, 0.10)
-	kit_ledge(0.4, width - 0.4, g + 3.35, 0.75, Color("#3f5a78"), 0.10)
-	kit_face(0.10)
+	kit_face(0.14)
 	kit_reel_tag("sign", 0, 0)
-	kit_letters("LODÓWKI", width * 0.5, g + 3.48, 0.50, Color("#f3f1ea"), M_LAMP, true)
+	kit_letters("LODÓWKI", 11.5, g + 2.25, 0.30, Color("#e8e6df"), M_LAMP, false)
 	kit_face(0.0)
 	width = _ok_front(S8, Side.SOUTH)
 	for vent: Vector3 in [Vector3(4.2, -5.0, 1.0), Vector3(3.2, -10.2, 0.8), Vector3(6.2, -15.6, 0.7), Vector3(5.2, -1.6, 0.6)]:
@@ -608,8 +655,8 @@ func _build_kopernika_6(_site: Dictionary) -> void:
 	var g := _g
 	_ok_flat_block(K6, K6_TOP, K6_WALL, OK_FELT, OK_WHITE)
 	_ok_flat_block(K6_LOW, 22.0, K6_GRID.darkened(0.06), OK_FELT, OK_WHITE.darkened(0.1))
-	_k6_grid(Side.EAST, "east", [0, 1, 2, 1, 0], 10)
-	_k6_grid(Side.WEST, "west", [0, 1, 1, 1, 0], 9)
+	_k6_grid(Side.EAST, "east", [0, 1, 2, 1, 0], 9)
+	_k6_grid(Side.WEST, "west", [0, 1, 1, 1, 0], 8)
 	# The shops on Kopernika, and the lower strip's windows beside the tower.
 	var street := _ok_front(K6, Side.WEST)
 	kit_reel_tag("shop_west", 0, 0)
@@ -617,30 +664,30 @@ func _build_kopernika_6(_site: Dictionary) -> void:
 			pack_pane(0, 0.0, HOME_PALE), 0.10, 0.12)
 	kit_ledge(0.2, street - 0.2, g + 3.45, 0.7, OK_WHITE, 0.14)
 	_ok_front(K6_LOW, Side.WEST)
-	_ok_homes("low_west", [1.7], [5.2, 8.2, 11.2, 14.2, 17.2, 19.8], 1.4, 0.8, [1, 1], OK_WHITE)
+	_ok_homes("low_west", [1.7], _k6_sills(5), 1.4, 0.8, [1, 1], OK_WHITE)
 	# The top floor on Kopernika: a wide studio front behind a planted ledge.
 	var width := _ok_front(K6, Side.WEST)
-	_ok_homes("west", [1.9, 5.1, 8.35, 11.6, 14.8], [K6_FIRST + K6_STOREY * 9 + 0.75], 1.7, 1.25, [1, 1, 1, 1], OK_WHITE, false, [], 10)
-	kit_ledge(0.2, width - 0.2, g + K6_FIRST + K6_STOREY * 9 - 0.05, 0.35, K6_GRID, 0.85)
+	_ok_homes("west", [1.9, 5.1, 8.35, 11.6, 14.8], [K6_FIRST + K6_STOREY * 8 + 0.85], 1.8, 1.25, [1, 1, 1, 1], OK_WHITE, false, [], 9)
+	kit_ledge(0.2, width - 0.2, g + K6_FIRST + K6_STOREY * 8 - 0.05, 0.35, K6_GRID, 0.85)
 	# North: ribbed cladding with one column of windows and red panels, shops below.
 	width = _ok_front(K6, Side.NORTH)
-	_kquad(4.5, 6.4, g + K6_FIRST, g + K6_TOP - 1.0, 0.03, K6_RED)
+	_kquad(6.35, 8.25, g + K6_FIRST, g + K6_FIRST + K6_STOREY * 8 + 2.45, 0.03, K6_RED)
 	kit_face(0.03)
-	_ok_homes("north", [5.45], _k6_sills(10), 1.5, 0.88, [1, 1, 1], OK_WHITE)
+	_ok_homes("north", [7.3], _k6_sills(9), 1.5, 0.88, [1, 1, 1], OK_WHITE)
+	_ok_homes("north_low", [1.75, 4.25], _k6_sills(1), 1.5, 0.85, [1, 1, 1], OK_WHITE)
 	kit_face(0.0)
 	for rib in 24:
 		var u := 0.3 + (width - 0.6) * rib / 23.0
-		if u < 4.3 or u > 6.6:
-			_kquad(u - 0.05, u + 0.05, g + K6_FIRST + 0.4, g + K6_TOP - 0.4, 0.03, K6_WALL.darkened(0.10))
+		if u < 6.2 or u > 8.4:
+			_kquad(u - 0.05, u + 0.05, g + K6_FIRST + (2.7 if u < 6.2 else 0.4), g + K6_TOP - 0.4, 0.03, K6_WALL.darkened(0.10))
 	kit_reel_tag("shop_north", 0, 0)
-	kit_curtain_grid(0.5, width - 0.5, [g + 0.4, g + 3.2], 7, OK_GLASS, Color("#56585a"), [Vector2i(0, 0), Vector2i(1, 0), Vector2i(4, 0)],
+	kit_curtain_grid(0.4, 9.2, [g + 0.4, g + 3.2], 4, OK_GLASS, Color("#56585a"), [Vector2i(0, 0), Vector2i(1, 0), Vector2i(3, 0)],
 			pack_pane(0, 0.0, HOME_PALE), 0.10, 0.12)
-	kit_ledge(0.2, width - 0.2, g + 3.45, 0.7, OK_WHITE, 0.14)
 	# South: a blank gable with six windows above the lower house, and the lower strip's own column.
 	_ok_front(K6, Side.SOUTH)
-	_ok_homes("south", [8.4, 10.6], [24.6, 27.6, 30.6], 1.4, 0.62, [1, 1], OK_WHITE, false, [], 8)
+	_ok_homes("south", [8.4, 10.6], [25.15, 28.45, 31.75], 1.4, 0.62, [1, 1], OK_WHITE, false, [], 8)
 	_ok_front(K6_LOW, Side.EAST)
-	_ok_homes("low_east", [2.1], [5.2, 8.2, 11.2, 14.2, 17.2, 19.8], 1.4, 0.95, [1, 1, 1], OK_WHITE)
+	_ok_homes("low_east", [2.1], _k6_sills(5), 1.4, 0.95, [1, 1, 1], OK_WHITE)
 	# Lift room and the aerials.
 	width = _ok_front(K6, Side.SOUTH)
 	_prism(_lrect(Rect2(4.6, -12.4, 8.8, 4.2)), g + K6_TOP - 0.35, g + K6_TOP + 2.8, K6_WALL, OK_FELT, M_STONE, M_STONE)
@@ -723,7 +770,7 @@ func _build_kopernika_8(_site: Dictionary) -> void:
 		var deck := g + K8_FIRST + K8_STOREY * row + 0.1
 		kit_reel_tag("link", row + 1, 0)
 		kit_home_window(width * 0.5, deck + 0.2, 1.95, 1.9, [1, 1, 1, 1], OK_WHITE, OK_GLASS)
-		kit_balcony_run(0.5, width - 0.25, deck, Rail.SOLID, K8_RED.lightened(0.16), K8_CREAM, 1.2)
+		kit_balcony_run(0.5, width - 0.25, deck, Rail.SOLID, K8_LINK_RED, K8_CREAM, 1.2)
 	# Lift and stair rooms, all by the courtyard edge.
 	width = _ok_front(K8, Side.EAST)
 	for room: Vector2 in [Vector2(6.0, 5.4), Vector2(19.0, 5.0), Vector2(32.0, 5.0), Vector2(52.0, 6.0)]:

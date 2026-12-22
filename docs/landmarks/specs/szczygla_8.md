@@ -24,7 +24,7 @@ ul. Szczygla 8, a small post-war block on the corner of Krywulta, footprint abou
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
 | East | Krywulta | 90 | refs/foksal_m/streetview/1OpmBC2-JRuN-efd08vEBA_h315.jpg; refs/y_sz8/streetview/aJTaTDofvDvqRQRVJTfshw_h100.jpg | yes | eight bays, balconies on every fourth, dark plinth, a door |
-| North | Szczygla | 180 | refs/szcz_ww/streetview/aJTaTDofvDvqRQRVJTfshw_h135.jpg; refs/szcz_ww/streetview/aJTaTDofvDvqRQRVJTfshw_h180.jpg | yes | the block's blank end with one column, the link with four windows over three display windows |
+| North | Szczygla | 180 | refs/szcz_ww/streetview/aJTaTDofvDvqRQRVJTfshw_h135.jpg; refs/szcz_ww/streetview/aJTaTDofvDvqRQRVJTfshw_h180.jpg | yes | the block's blank end with one column, the link with four windows over a glazed door and three display windows |
 | South | the yard | 0 | none (closed yard; read from the 3D view, h270) | no | blank with two tiny windows |
 | West | the yard | 270 | none (closed yard; read from the 3D view, h090) | no | plain windows |
 
@@ -52,7 +52,7 @@ Profile: flats_warm
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| letters | the shop band on the link | white | all night | kit_letters in M_LAMP |
+| letters | small, on the last display window of the link | white | all night | kit_letters in M_LAMP |
 
 For the light reel every pane is listed by `FacadeKit.reel_sites["szczygla_8"]` and the house builds dark (docs/design/facade-kit.md).
 

@@ -22,7 +22,7 @@ ul. Okólnik 9A, the white house north of the Krasiński Library, footprint abou
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| East | Okólnik | 90 | refs/okolnik_e/streetview/jpcnQar0H16CwLSyobk8cw_h315.jpg; refs/okolnik_e/streetview/jpcnQar0H16CwLSyobk8cw_h270.jpg | yes | two pairs of windows a floor, a long stone balcony on the first floor, the cornice below the top floor |
+| East | Okólnik | 90 | refs/okolnik_e/streetview/jpcnQar0H16CwLSyobk8cw_h315.jpg; refs/okolnik_e/streetview/jpcnQar0H16CwLSyobk8cw_h270.jpg | yes | two pairs of windows a floor, a long stone balcony on the first floor, iron rails on the third and fourth, small attic windows over the cornice |
 | South | over the library | 0 | none (behind the library; read from the 3D view, h000) | no | single and paired windows, the round stair bay, a blank stretch by the street |
 | North | back gardens | 180 | none (trees; read from the 3D view, h180) | no | irregular windows, dark bays |
 | West | Kopernika 8/18 | 270 | none (a gap of a few metres; read from the 3D view, h135) | no | blank gable with two small windows |

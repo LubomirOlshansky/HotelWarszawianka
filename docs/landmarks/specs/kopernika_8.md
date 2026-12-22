@@ -36,7 +36,7 @@ Flat dark felt, a cream kerb, lift rooms and low chimneys on the yard side.
 
 ## 5. Colour and material
 
-Walls #dccdb0, parapets #b4534c and #e3d7bb, roof #4d5054.
+Walls #dfc8ab, parapets #b4534c and #e3d7bb, link balconies #cf7f6c, roof #4d5054.
 
 ## 6. Ground
 

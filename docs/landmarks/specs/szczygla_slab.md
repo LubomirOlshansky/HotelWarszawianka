@@ -26,8 +26,8 @@ The post-war slab of flats at the corner of Szczygla and Okólnik, footprint abo
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
 | South | Szczygla | 0 | refs/szcz_w/streetview/725LYNAwBxgN-aP2oZcIlg_h000.jpg; refs/okolnik_se/streetview/yFf_DyydViojrblMtw6KSQ_h315.jpg | yes | nine rows of twelve windows: one, five pairs, one; loggias on top; canopy, shop, louvres, clinic glass |
-| East | Okólnik | 90 | refs/y_slabe/streetview/zjf9qpVgXuQLy2gydc5TFg_h300.jpg | yes | blank wall, two columns of French windows with black rails in a grey band by the north edge |
-| West | the way to Kopernika | 270 | refs/z_p10/streetview/aJTaTDofvDvqRQRVJTfshw_h020.jpg | no | two columns of windows either side of a grey strip, the shop band on the canopy |
+| East | Okólnik | 90 | refs/y_slabe/streetview/zjf9qpVgXuQLy2gydc5TFg_h300.jpg | yes | blank wall, two columns of French windows with black rails either side of a grey band, a glazed bay and a door at the ground |
+| West | the way to Kopernika | 270 | refs/z_p10/streetview/aJTaTDofvDvqRQRVJTfshw_h020.jpg | no | two columns of windows either side of a grey strip, the green FROGS band on the canopy over the shop's glass |
 | North | over Okólnik 9 | 180 | none (stands over the roof of Okólnik 9; read from the 3D view, h180) | no | blank wall with three tiny windows |
 
 South front, metres from the Kopernika corner: windows at 1.55, five pairs about 5.4, 10.3, 15.15, 20.0 and 24.85, and 28.6. First sill 5.55 m, storeys 2.6 m.
