@@ -1003,6 +1003,10 @@ func _first_call_with_unfinished_lesson() -> void:
 		if paid:
 			hud._press_card(1)
 			hud.set_speed(0)
+			hud._relayout()
+			_expect(hud._toast_box.is_visible_in_tree(), "LATER says where Kebabulo stays")
+			for frame in 60:  # that line's reading time
+				hud._frame(0.25)
 			hud._frame(hud.messages.STOP_TIME)
 			guide._on_panel("tips_replay", 1)
 			guide._lesson_frame(0.1)

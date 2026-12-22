@@ -473,7 +473,7 @@ func _use_panel(me: Race.Rider, keyboard: bool) -> void:
 	var has := me.item >= 0
 	layout.panel(self, r, UiKit.RAISED if _fingers.values().has("item") else UiKit.PEDAL)
 	var title := Words.w("e_use" if keyboard else "item")
-	_line(r, 6, 0, 20, title, UiKit.T_LABEL, UiKit.GOLD)
+	_line(r, 6, 0, 20, title, UiKit.T_FINE, UiKit.GOLD)
 	var item := "%s ×%d" % [Words.list("items")[me.item], me.charges] if has else Words.w("inbox_empty")
 	_line(r, 6, 20, 34, item, UiKit.T_META, UiKit.INK, 2)
 
@@ -493,7 +493,7 @@ func _nitro_meter(me: Race.Rider) -> void:
 	var title := Words.w("nitro")
 	if me.nitro_time > 0.0:
 		title += " ×%d" % (2 if _nitro_double else 1)
-	layout.label(self, Rect2(r.position, Vector2(r.size.x, 24 * pt)), title, UiKit.T_LABEL, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	layout.label(self, Rect2(r.position, Vector2(r.size.x, 24 * pt)), title, UiKit.T_FINE, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	for i in 2:
 		var y := 27 + 17 * i
 		var cell := Layout.snap(Rect2(r.position + Vector2(8, y) * pt, Vector2(r.size.x - 16 * pt, 12 * pt)))
@@ -503,7 +503,7 @@ func _nitro_meter(me: Race.Rider) -> void:
 			draw_rect(fill, UiKit.OFFICE)
 	var cue := Words.w("nitro_hold" if cells.y >= 1.0 else "nitro_tap") if cells.x >= 1.0 else "%d%%" % _pct(cells.x)
 	layout.label(self, Rect2(r.position + Vector2(0, 58) * pt, Vector2(r.size.x, 23 * pt)), cue,
-		UiKit.T_LABEL, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
+		UiKit.T_FINE, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _touch_pads(me: Race.Rider) -> void:
@@ -553,11 +553,11 @@ func _pause_sheet() -> void:
 		var cell := Rect2(cx, r.position.y + (43 + line * (23 if stacked else 40)) * pt,
 			r.size.x - 2 * Layout.PAD * pt if stacked else cw, (23 if stacked else 36) * pt)
 		var caption_text := Rect2(cell.position, Vector2(cell.size.x - 50 * pt, cell.size.y))
-		layout.label(self, caption_text, Words.w(rows[i][0]), UiKit.T_LABEL, UiKit.SUB,
+		layout.label(self, caption_text, Words.w(rows[i][0]), UiKit.T_FINE, UiKit.SUB,
 			HORIZONTAL_ALIGNMENT_LEFT, 2 if not stacked else 1, 600, false, 0, true)
 		layout.label(self, cell, "+%d%%" % roundi(100.0 * float(Race.CHARGE[rows[i][1]])),
 			UiKit.T_META, UiKit.OFFICE, HORIZONTAL_ALIGNMENT_RIGHT)
-	_line(r, 12, 184, 74, Words.w("nitro_rule") + " " + Words.w("nitro_rule_2"), UiKit.T_LABEL, UiKit.SUB, 5, 500, true)
+	_line(r, 12, 184, 74, Words.w("nitro_rule") + " " + Words.w("nitro_rule_2"), UiKit.T_FINE, UiKit.SUB, 5, 500, true)
 	_pad_rect("guide_back", g["guide_back"], Words.w("back"), true)
 
 
@@ -728,16 +728,16 @@ func _result_row(r: Rect2, title: String, value: String, selected: bool) -> void
 	content.size.y = r.size.y
 	var value_w := 0.0
 	if not value.is_empty():
-		var m := layout.text(value, UiKit.T_LABEL, content.size.x * .52, 2)
+		var m := layout.text(value, UiKit.T_FINE, content.size.x * .52, 2)
 		var widths: PackedFloat32Array = m["widths"]
 		value_w = minf(content.size.x * .52, ceilf(widths[widths.size() - 1]) + 1.0)
 		for w in widths:
 			value_w = maxf(value_w, ceilf(w) + 1.0)
 		var box := Rect2(Vector2(content.end.x - value_w, content.position.y), Vector2(value_w, content.size.y))
-		layout.label(self, box, value, UiKit.T_LABEL, Color(UiKit.GOLD, _sheet_alpha),
+		layout.label(self, box, value, UiKit.T_FINE, Color(UiKit.GOLD, _sheet_alpha),
 			HORIZONTAL_ALIGNMENT_RIGHT, 2, 600, false, 0, true)
 		content.size.x -= value_w + 6 * layout.pt
-	layout.label(self, content, title, UiKit.T_LABEL, Color(UiKit.INK, _sheet_alpha),
+	layout.label(self, content, title, UiKit.T_FINE, Color(UiKit.INK, _sheet_alpha),
 		HORIZONTAL_ALIGNMENT_LEFT, 2, 500, false, 0, true)
 
 
@@ -758,7 +758,7 @@ func stamp_box(word: String, slot: Rect2, drop: float) -> Dictionary:
 	var role := UiKit.T_NAME
 	var max_width := maxf(12.0 * pt, slot.size.x - 16 * pt)
 	var ink := layout.text(word, role, max_width, 2)
-	while ink["shortened"] and role > UiKit.T_LABEL:
+	while ink["shortened"] and role > UiKit.T_FINE:
 		role -= 1.0
 		ink = layout.text(word, role, max_width, 2)
 	var widths: PackedFloat32Array = ink["widths"]
@@ -795,11 +795,11 @@ func _promotion(me: RefCounted) -> void:
 	layout.panel(self, card, Color(UiKit.CARD, UiKit.CARD.a * shown), UiKit.R_SHEET, Color(UiKit.EDGE, UiKit.EDGE.a * shown))
 	if shown < 1.0:
 		return
-	_line(card, 16, 6, 20, Words.w("promo_header"), UiKit.T_LABEL, UiKit.SUB)
+	_line(card, 16, 6, 20, Words.w("promo_header"), UiKit.T_FINE, UiKit.SUB)
 	_line(card, 16, 27, 47, Words.w("promo_won" if won else "promo_review"), UiKit.T_SCREEN, UiKit.INK, 2, 600, true)
 	_line(card, 16, 75, 21, "#%d  ·  %s  ·  %s" % [me.rank, Words.employee(me.id)["name"], clock_text(me.finish)],
 		UiKit.T_META, UiKit.INK, 1, 600, true)
-	_line(card, 16, 96, 19, Words.list("grades")[clampi(me.grade, 0, 4)], UiKit.T_LABEL, UiKit.SUB)
+	_line(card, 16, 96, 19, Words.list("grades")[clampi(me.grade, 0, 4)], UiKit.T_FINE, UiKit.SUB)
 	var pt := layout.pt
 	var file := Layout.snap(Rect2(card.position + Vector2(16, 116) * pt, Vector2(card.size.x - 32 * pt, 56 * pt)))
 	layout.panel(self, file, UiKit.RAISED)
@@ -815,7 +815,7 @@ func _promotion(me: RefCounted) -> void:
 		draw_rect(fr, Color(employee["colour"]))
 		layout.label(self, fr, str(employee["initials"]), UiKit.T_SCREEN, UiKit.ON_GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	_line(file, 56, 3, 26, str(employee["name"]), UiKit.T_NAME)
-	_line(file, 56, 29, 23, Words.w("promo_your_manager"), UiKit.T_LABEL, UiKit.SUB, 1, 600, true)
+	_line(file, 56, 29, 23, Words.w("promo_your_manager"), UiKit.T_FINE, UiKit.SUB, 1, 600, true)
 	var land := 1.0 if reduced or not won else clampf(t / 1.2, 0.0, 1.0)
 	var slot := Rect2(card.position + Vector2(16, 173) * pt, Vector2(card.size.x - 32 * pt, 52 * pt))
 	_stamp(Words.w("stamp_promoted"), slot, Motion.out_cubic(land), clampf(land * 3.0, 0.0, 1.0))
@@ -823,8 +823,8 @@ func _promotion(me: RefCounted) -> void:
 		var place := Words.w("promo_place_%d" % clampi(me.rank, 1, 8))
 		var punch := Words.w("promo_punch_won") if won else Words.w("promo_punch_d") % place
 		_line(card, 16, 225, 42, punch, UiKit.T_META, Layout.STAMP, 2, 600, true)
-	_line(card, 16, 267, 34, Words.w("promo_earnings_d") % int(me.stats.get("bonus", 0)), UiKit.T_LABEL, UiKit.INK, 2, 600, true)
-	_line(card, 16, 302, 17, Words.w("promo_tap"), UiKit.T_LABEL, UiKit.SUB)
+	_line(card, 16, 267, 34, Words.w("promo_earnings_d") % int(me.stats.get("bonus", 0)), UiKit.T_FINE, UiKit.INK, 2, 600, true)
+	_line(card, 16, 302, 17, Words.w("promo_tap"), UiKit.T_FINE, UiKit.SUB)
 	_pads["promo"] = Layout.snap(layout.safe)
 
 
@@ -848,7 +848,7 @@ func _replay_strip() -> void:
 	var plate := layout.rect(8, 8, w, 36)
 	var background := Layout.snap(Rect2(plate.position + Vector2(0, pose.x * layout.pt), plate.size))
 	layout.panel(self, background, Color(UiKit.CARD, UiKit.CARD.a * pose.y), UiKit.R_CARD, Color(UiKit.EDGE, UiKit.EDGE.a * pose.y))
-	layout.label(self, layout.inset(plate, 6), Words.w("replay_plate"), UiKit.T_LABEL, Color(UiKit.INK, pose.y))
+	layout.label(self, layout.inset(plate, 6), Words.w("replay_plate"), UiKit.T_FINE, Color(UiKit.INK, pose.y))
 	var title := Words.w(str(tape.best.get("key", "")))
 	if title.contains("%s"):
 		title = title % _first_name(int(tape.best.get("who", -1)))
