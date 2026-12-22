@@ -1821,7 +1821,7 @@ func _build_metropolitan(site: Dictionary) -> void:
 				for part in Geometry2D.clip_polygons(piece, core):
 					if absf(_area(part)) > 40.0:
 						_prism(_simplify(part, 0.4), g + METRO_RING_H, g + METRO_TOP_H, light.lightened(0.08), METRO_ROOF,
-								M_GLASS, M_STONE)
+								M_STONE, M_STONE)
 	# The courtyard: its paving, the round fountain and its jets.
 	var gc: float = map.terrain_height(METRO_COURT.x, METRO_COURT.y)
 	_mode = M_STONE
