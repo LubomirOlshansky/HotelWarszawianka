@@ -41,8 +41,13 @@ const SHOP_GLASS := 12.0
 const SHOP_DISPLAY := 13.0
 ## ...and its plain frame (no glow): hidden with the rest where the wall faces away from the camera.
 const SHOP_FRAME := 14.0
-## A BLINK lamp's UV.y at the hazard beat (actor.gdshader: over 9.5, all together at 1.4 Hz).
-const HAZARD_BEAT := 10.0
+## Family-only amber corners. UV.y identifies left/right at the nose (1/2) and tail (3/4).
+## Vans use the negative IDs so their legacy hazard mode can still flash the same lenses.
+const TRAFFIC_SIGNAL := 15.0
+const CAR_SIGNAL_SIZE := Vector3(0.30, 0.13, 0.18)
+const TAXI_SIGNAL_SIZE := Vector3(0.32, 0.14, 0.19)
+const VAN_SIGNAL_SIZE := Vector3(0.35, 0.16, 0.21)
+const BUS_SIGNAL_SIZE := Vector3(0.40, 0.18, 0.24)
 const HAZARD := Color("#ffa51e")
 ## The Polish L sign: a blue square, a white L.
 const L_BLUE := Color("#1f5fbf")
@@ -306,7 +311,8 @@ class Shape:
 		return [p.call(0), p.call(3), p.call(2), p.call(1), Vector3(sgn, 0, 0)]
 
 	## A pane laid on `face` (edge_face / side_face) over u0..u1, v0..v1, `lift` off it.
-	func pane(face: Array, u0: float, u1: float, v0: float, v1: float, f: Array, lift := 0.012) -> void:
+	func pane(face: Array, u0: float, u1: float, v0: float, v1: float, f: Array, lift := 0.012,
+			lamp_lip := 0.0) -> void:
 		var c0: Vector3 = face[0]
 		var c1: Vector3 = face[1]
 		var c2: Vector3 = face[2]
@@ -320,7 +326,16 @@ class Shape:
 		if n.dot(out) < 0.0:
 			n = -n
 		var o := n * lift
-		quad(at.call(u0, v0) + o, at.call(u1, v0) + o, at.call(u1, v1) + o, at.call(u0, v1) + o, f, out)
+		var a: Vector3 = at.call(u0, v0) + o
+		var b: Vector3 = at.call(u1, v0) + o
+		var c: Vector3 = at.call(u1, v1) + o
+		var d: Vector3 = at.call(u0, v1) + o
+		quad(a, b, c, d, f, out)
+		if lamp_lip > 0.0:
+			var reach := Vector3(0.0, -0.024, signf(n.z) * lamp_lip)
+			var left := a if a.y > d.y else d
+			var right := b if b.y > c.y else c
+			quad(left, right, right + reach, left + reach, f, Vector3.UP)
 
 	## A wheel turning about x, its outer face towards sgn: a `sides`-gon tyre with a flat
 	## bottom on the ground and a hub cap. No inner face (nobody sees it).
@@ -404,6 +419,31 @@ static func box(st: SurfaceTool, centre: Vector3, size: Vector3, colour: Color, 
 				st.set_normal(n)
 				st.set_uv(Vector2(part, leg))
 				st.add_vertex(q[k])
+
+
+## The triangles of one surface's arrays (indexed or not).
+static func arrays_triangles(arrays: Array) -> int:
+	if arrays.size() < Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_VERTEX] == null:
+		return 0
+	if arrays[Mesh.ARRAY_INDEX] != null:
+		return (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	return (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+
+
+## Appends a prop's arrays (`SurfaceTool.commit_to_arrays` of this kit's boxes: positions, normals,
+## colours, the part id in UV, no index) to `st`, moved by `xf`. Use it in place of
+## `SurfaceTool.append_from`, which reads the mesh back from the graphics chip on every call and
+## stops the renderer for it: 20,000 of them were 69 s on the A56 (Circle Back, 2026-12-18).
+static func append_arrays(st: SurfaceTool, arrays: Array, xf: Transform3D) -> void:
+	var at: PackedVector3Array = xf * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	var n: PackedVector3Array = Transform3D(xf.basis, Vector3.ZERO) * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+	var c: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	for i in at.size():
+		st.set_color(c[i])
+		st.set_normal(n[i])
+		st.set_uv(uv[i])
+		st.add_vertex(at[i])
 
 
 static func _begin() -> SurfaceTool:
@@ -721,7 +761,8 @@ static func spec(name: String) -> Dictionary:
 ## One body from spec(): the lofted lower body, the glasshouse, its panes, bumpers, plates,
 ## grille, lamps (`lamps` false: the player's car has its own), wheels in arches and roof
 ## rails. `paint` colours the body, `roof` the roof, `glass` the panes.
-static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], glass: Array = [], lamps := true) -> void:
+static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], glass: Array = [],
+		lamps := true, traffic_lamps := false) -> void:
 	if roof.is_empty():
 		roof = paint
 	if glass.is_empty():
@@ -766,11 +807,8 @@ static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], gl
 	var nose := s.edge_face(lower, lw, 1)
 	s.pane(nose, 0.32, 0.68, 0.15, 0.75, fin(GRILLE))
 	if lamps:
-		s.pane(nose, 0.05, 0.27, 0.3, 0.9, fin(HEADLIGHT, HEAD_LAMP))
-		s.pane(nose, 0.73, 0.95, 0.3, 0.9, fin(HEADLIGHT, HEAD_LAMP))
-		var back := s.edge_face(lower, lw, 5)
-		s.pane(back, 0.04, 0.25, 0.08, 0.7, fin(TAIL, TAIL_LAMP))
-		s.pane(back, 0.75, 0.96, 0.08, 0.7, fin(TAIL, TAIL_LAMP))
+		_lamp_pair(s, nose, Vector2(0.05, 0.27), Vector2(0.3, 0.9), true, traffic_lamps)
+		_lamp_pair(s, s.edge_face(lower, lw, 5), Vector2(0.04, 0.25), Vector2(0.08, 0.7), false, traffic_lamps)
 	# Wheels in their arches.
 	var r: float = p["r"]
 	var sides: int = p["sides"]
@@ -789,6 +827,54 @@ static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], gl
 	s.show()
 
 
+## Keep the existing lenses and give traffic an upper face for the orthographic camera.
+static func _lamp_pair(s: Shape, face: Array, u: Vector2, v: Vector2, head: bool, traffic_lamps: bool) -> void:
+	var lens := fin(HEADLIGHT if head else TAIL, HEAD_LAMP if head else TAIL_LAMP, float(traffic_lamps))
+	var lip := 0.14 if traffic_lamps else 0.0
+	s.pane(face, u.x, u.y, v.x, v.y, lens, 0.012, lip)
+	s.pane(face, 1.0 - u.y, 1.0 - u.x, v.x, v.y, lens, 0.012, lip)
+
+
+## Four amber lenses, each with an end face, an outboard face and a raked top with a brighter
+## centre. The van's negative IDs preserve its existing mode-2 hazard beat.
+static func _indicator_pair(s: Shape, half_width: float, y: float, z: float, size: Vector3,
+		front: bool, van := false) -> void:
+	var end := -1.0 if front else 1.0
+	for side: float in [-1.0, 1.0]:
+		var id := (1.0 if side < 0.0 else 2.0) + (0.0 if front else 2.0)
+		if van:
+			id = -id
+		var rim := fin(HAZARD.darkened(0.22), TRAFFIC_SIGNAL, id)
+		var a := Vector3(side * half_width, y, z)
+		var b := a - Vector3(side * size.x, 0.0, 0.0)
+		var back := Vector3(0.0, size.y * 0.28, -end * size.z)
+		var down := Vector3.DOWN * size.y
+		s.quad(a, b, b + down, a + down, rim, Vector3(0.0, 0.0, end))
+		s.quad(a, a + down, a + back + down, a + back, rim, Vector3(side, 0.0, 0.0))
+		var centre := (a + b + back) * 0.5
+		var corners := [a, a + back, b + back, b]
+		for i in 4:
+			s.tri(centre, corners[i], corners[(i + 1) % 4], rim, Vector3.UP)
+			s.col[s.col.size() - 3] = HAZARD  # tri() keeps its first vertex when it flips winding
+
+
+static func _traffic_vehicle(s: Shape, p: Dictionary, paint: Array, size: Vector3,
+		van := false, tow := false) -> void:
+	_vehicle(s, p, paint, [], [], true, true)
+	var half_width: float = p["W"] + 0.021
+	var half_length: float = p["L"] * 0.5
+	var nose: float = p["nose"]
+	var tail: float = p["tail_y"]
+	# Follow the nose and tail rake so the end faces stay outside the shell.
+	var front_z: float = -half_length + p["nose_in"] * (1.0 - minf(1.0, size.y / (nose - p["bump_f"]))) - 0.024
+	_indicator_pair(s, half_width, nose + 0.02, front_z, size, true, van)
+	if tow:
+		_indicator_pair(s, 1.142, TOW_LOAD_AT.y + 0.09, half_length + 0.15, size, false, van)
+	else:
+		var rear_z: float = half_length - p["tail_in"] * (1.0 - minf(1.0, size.y / (tail - p["bump_r"]))) + 0.024
+		_indicator_pair(s, half_width, tail + 0.02, rear_z, size, false, van)
+
+
 ## Loop 2c: traffic.gd's mesh for a kind (0 cars, 1 taxis, 2 vans, 3 the bus): a family of the
 ## shapes in TRAFFIC[kind], in that order.
 static func traffic_mesh(kind: int) -> ArrayMesh:
@@ -798,8 +884,9 @@ static func traffic_mesh(kind: int) -> ArrayMesh:
 			var shapes: Array = []
 			for n: String in ["hatch", "saloon", "estate", "suv"]:
 				var s := Shape.new()
-				_vehicle(s, spec(n), paint)
-				_dress(s, spec(n))
+				var p := spec(n)
+				_traffic_vehicle(s, p, paint, CAR_SIGNAL_SIZE)
+				_dress(s, p)
 				shapes.append(s)
 			return family(shapes)
 		1:
@@ -861,12 +948,15 @@ static func _taxi(which: int, parked := false) -> Shape:
 	var s := Shape.new()
 	var city := which == TAXI_CITY
 	var p := spec(["liftback", "crossover", "supercar", "estate"][which])
-	_vehicle(s, p, fin(Color.WHITE, PAINT))
+	var paint := fin(Color.WHITE, PAINT)
 	if parked:
+		_vehicle(s, p, paint)
 		# The white paint is fixed and the driving lamps are off while waiting at a rank.
 		for i in s.uv.size():
 			if s.uv[i].x in [PAINT, HEAD_LAMP, TAIL_LAMP]:
 				s.uv[i].x = FIXED
+	else:
+		_traffic_vehicle(s, p, paint, TAXI_SIGNAL_SIZE)
 	var roof_y: float = p["roof_y"]
 	var mid := Vector3(0.0, roof_y - 0.2, (p["roof_z0"] + p["roof_z1"]) * 0.5)
 	var W: float = p["W"]
@@ -960,7 +1050,7 @@ static func _van(which: int) -> Shape:
 	var tow := which >= VAN_TOW
 	var p := spec("tow truck" if tow else "box van" if boxed else "panel van")
 	var paint := fin(Color.WHITE, PAINT)
-	_vehicle(s, p, paint)
+	_traffic_vehicle(s, p, paint, VAN_SIGNAL_SIZE, true, tow)
 	var L: float = p["L"]
 	s.keep_if(boxed, Vector3(0.0, 1.0, 0.0))
 	s.box(Vector3(0.0, 1.9, (-0.36 + L * 0.5) * 0.5), Vector3(2.08, 1.72, L * 0.5 + 0.36), paint, true)
@@ -982,6 +1072,11 @@ static func _van(which: int) -> Shape:
 		var x1 := sgn * 0.95 + 0.28
 		s.quad(Vector3(x0, top, z1), Vector3(x1, top, z1), Vector3(x1, top - 0.38, z1 + 0.42),
 				Vector3(x0, top - 0.38, z1 + 0.42), alu, Vector3(0.0, 0.7, 0.7))
+		# The ramp covers the chassis tail lamp from above. Put a red lens inboard of it.
+		var tx := sgn * 0.5 - 0.16
+		s.quad(Vector3(tx, top + 0.012, z1 - 0.1), Vector3(tx + 0.32, top + 0.012, z1 - 0.1),
+				Vector3(tx + 0.32, top + 0.012, z1 + 0.045), Vector3(tx, top + 0.012, z1 + 0.045),
+				fin(TAIL, TAIL_LAMP, 1.0), Vector3.UP)
 		# The yellow-and-black stripes on the platform's sides.
 		s.side_rect(sgn * 1.125, sgn, top - 0.13, top - 0.03, z0 + 0.2, z1 - 0.2, fin(TOW_BEACON))
 	# The headboard behind the cab: two posts and two bars.
@@ -1003,13 +1098,6 @@ static func _van(which: int) -> Shape:
 	_vehicle(s, spec("hatch"), fin(TOW_LOAD_PAINT))
 	s.xform = Transform3D.IDENTITY
 	s.show()
-	# Road life (2026-11-26): the hazard lamps at the four corners (traffic.gd Driver.hazard: the
-	# dostawczak), dim amber lenses unless they flash.
-	var W: float = p["W"]
-	var lamp := fin(HAZARD, BLINK, HAZARD_BEAT)
-	for e: float in [-1.0, 1.0]:
-		for sgn: float in [-1.0, 1.0]:
-			s.box(Vector3(sgn * (W - 0.02), float(p["sill"]) + 0.42, e * (L * 0.5 + 0.02)), Vector3(0.16, 0.14, 0.14), lamp)
 	return s
 
 
@@ -1070,15 +1158,11 @@ static func bus_shape(which: int) -> Shape:
 	for z: float in [-5.0, -0.6]:
 		s.side_rect(W + 0.014, 1.0, 0.42, 2.6, z - 0.6, z + 0.6, fin(Color("#2d3640")))
 	s.box(Vector3(0.0, 3.12, 1.0), Vector3(1.7, 0.28, 3.2), fin(Color("#d9d4c8")))
-	var nose := s.edge_face(lower, lw, 1)
-	s.pane(nose, 0.05, 0.22, 0.25, 0.85, fin(HEADLIGHT, HEAD_LAMP))
-	s.pane(nose, 0.78, 0.95, 0.25, 0.85, fin(HEADLIGHT, HEAD_LAMP))
+	_lamp_pair(s, s.edge_face(lower, lw, 1), Vector2(0.05, 0.22), Vector2(0.25, 0.85), true, true)
 	s.box(Vector3(0.0, 0.3, -5.92), Vector3(2.54, 0.2, 0.2), fin(TRIM))
 	# The section's back end: tail lamps and a back window (the solo bus's own; on the
 	# articulated bus they sit inside the bellows).
-	var tail := s.edge_face(lower, lw, 5)
-	s.pane(tail, 0.04, 0.18, 0.1, 0.9, fin(TAIL, TAIL_LAMP))
-	s.pane(tail, 0.82, 0.96, 0.1, 0.9, fin(TAIL, TAIL_LAMP))
+	_lamp_pair(s, s.edge_face(lower, lw, 5), Vector2(0.04, 0.18), Vector2(0.1, 0.9), false, true)
 	s.pane(s.edge_face(house, hw, 2), 0.1, 0.9, 0.12, 0.5, fin(GLASS))
 	var r := 0.48
 	var wc := r * cos(PI / 6.0)
@@ -1105,9 +1189,7 @@ static func bus_shape(which: int) -> Shape:
 		var rside := s.side_face(rh, rhw, sgn)
 		for b: Vector2 in rb:
 			s.pane(rside, b.x, b.y, 0.28, 0.82, glass)
-	var back := s.edge_face(rl, rlw, 2)
-	s.pane(back, 0.04, 0.18, 0.1, 0.7, fin(TAIL, TAIL_LAMP))
-	s.pane(back, 0.82, 0.96, 0.1, 0.7, fin(TAIL, TAIL_LAMP))
+	_lamp_pair(s, s.edge_face(rl, rlw, 2), Vector2(0.04, 0.18), Vector2(0.1, 0.7), false, true)
 	s.pane(s.edge_face(rh, rhw, 2), 0.1, 0.9, 0.12, 0.5, fin(GLASS))
 	s.box(Vector3(0.0, 0.3, 8.92), Vector3(2.54, 0.2, 0.2), fin(TRIM))
 	for sgn: float in [-1.0, 1.0]:
@@ -1122,6 +1204,9 @@ static func bus_shape(which: int) -> Shape:
 	_fire_engine(s)
 	s.xform = Transform3D.IDENTITY
 	s.show()
+	var half_length := 4.2 if fire else (6.0 if solo else 9.0)
+	_indicator_pair(s, W + 0.021, 1.06, -half_length - 0.16, BUS_SIGNAL_SIZE, true)
+	_indicator_pair(s, W + 0.021, 1.14, half_length + 0.16, BUS_SIGNAL_SIZE, false)
 	return s
 
 
@@ -1174,10 +1259,12 @@ static func _fire_engine(s: Shape) -> void:
 	s.quad(Vector3(-0.62, 0.78, -4.208), Vector3(0.62, 0.78, -4.208), Vector3(0.62, 1.1, -4.208),
 			Vector3(-0.62, 1.1, -4.208), fin(GRILLE), Vector3(0, 0, -1))
 	for x: float in [-0.95, 0.95]:
-		s.quad(Vector3(x - 0.2, 0.72, -4.209), Vector3(x + 0.2, 0.72, -4.209), Vector3(x + 0.2, 0.95, -4.209),
-				Vector3(x - 0.2, 0.95, -4.209), fin(HEADLIGHT, HEAD_LAMP), Vector3(0, 0, -1))
-		s.quad(Vector3(x - 0.18, 0.7, 4.205), Vector3(x + 0.18, 0.7, 4.205), Vector3(x + 0.18, 1.0, 4.205),
-				Vector3(x - 0.18, 1.0, 4.205), fin(TAIL, TAIL_LAMP), Vector3(0, 0, 1))
+		var head := [Vector3(x - 0.2, 0.72, -4.209), Vector3(x + 0.2, 0.72, -4.209),
+				Vector3(x + 0.2, 0.95, -4.209), Vector3(x - 0.2, 0.95, -4.209), Vector3.FORWARD]
+		var tail := [Vector3(x - 0.18, 0.7, 4.205), Vector3(x + 0.18, 0.7, 4.205),
+				Vector3(x + 0.18, 1.0, 4.205), Vector3(x - 0.18, 1.0, 4.205), Vector3.BACK]
+		s.pane(head, 0.0, 1.0, 0.0, 1.0, fin(HEADLIGHT, HEAD_LAMP, 1.0), 0.0, 0.14)
+		s.pane(tail, 0.0, 1.0, 0.0, 1.0, fin(TAIL, TAIL_LAMP, 1.0), 0.0, 0.14)
 	s.box(Vector3(0.0, 0.48, -4.28), Vector3(2.55, 0.26, 0.18), fin(TRIM))
 	s.box(Vector3(0.0, 0.48, 4.25), Vector3(2.5, 0.22, 0.14), fin(TRIM))
 	# The wheels: one axle under the cab, two at the back.
@@ -1219,7 +1306,7 @@ static func _police(which: int) -> Shape:
 	var p := spec("panel van" if (amb or van) else "estate")
 	if not (amb or van):
 		p.merge({"L": 4.7, "rails": false}, true)
-	_vehicle(s, p, fin(Color.WHITE, PAINT))
+	_traffic_vehicle(s, p, fin(Color.WHITE, PAINT), CAR_SIGNAL_SIZE)
 	var W: float = p["W"]
 	var L: float = p["L"]
 	var roof_y: float = p["roof_y"]

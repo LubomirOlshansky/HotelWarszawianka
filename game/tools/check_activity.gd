@@ -2020,9 +2020,11 @@ class ChapterProbe extends Probe:
 
 
 ## Review 2026-12-21, OP21-C1: a shown ring is a chapter's only automatic call, so a chase that cuts
-## the next chapter's ring or offer card leaves a missed call to ring back.
+## the next chapter's ring leaves a missed call to ring back. An answered call, or one the player
+## placed, is no miss (review 2026-12-22).
 func _chase_keeps_chapter_call() -> void:
-	for answered: bool in [false, true]:
+	for how: String in ["ring", "answered", "placed"]:
+		var answered := how == "answered"
 		var hud := _hud()
 		var w := Wallet.new()
 		w.persistent = false
@@ -2042,13 +2044,16 @@ func _chase_keeps_chapter_call() -> void:
 		a.setup(_world)
 		a.set_process(false)
 		d.add(a)
+		if how == "placed":
+			a.call_origin = Activity.CallOrigin.PLAYER
 		a.ring()
 		if answered:
 			hud.press(0)
 		_expect(a.phase == (Activity.Phase.OFFER if answered else Activity.Phase.RING), "chase: the chapter's friend is on")
 		d.chase_started()
-		_expect(a.idle() and d.inbox().size() == 1 and str(d.inbox()[0].story) == "tesla",
-				"chase: the next chapter's %s cut by a chase stays as a missed call" % ("offer" if answered else "ring"))
+		var missed := d.inbox().map(func(entry: Dictionary) -> String: return str(entry.story))
+		_expect(a.idle() and missed == (["tesla"] if how == "ring" else []),
+				"chase: only the next chapter's unanswered automatic ring stays as a missed call (%s: %s)" % [how, missed])
 		a.free()
 		w.free()
 		hud.free()

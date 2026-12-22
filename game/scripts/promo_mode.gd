@@ -85,6 +85,8 @@ const SPIN_STEP := 2.0
 const EASE := 1.2
 ## The corner that brings CLEAN back: three taps within TAP_GAP s.
 const CORNER := 90.0
+## How far off a panel button (pt) a finger still presses it.
+const TOUCH_SLOP := 4.0
 const TAP_GAP := 0.6
 
 ## main.gd (the camera, the car, the helicopter, the map, the clock, the HUD, the settings).
@@ -124,6 +126,9 @@ var _panel_open := false
 var _buttons := {}
 var _held := {}
 var _touches := {}
+## The fingers that came down on the panel: touch index -> its Button, the readout, or the card.
+var _ours := {}
+var _mouse_ours := false
 var _mouse_button := 0
 var _ghost: CanvasModulate
 var _readout_t := 0.0
@@ -161,7 +166,7 @@ func set_on(value: bool) -> void:
 		set_portrait(false)
 		if _layer != null:
 			_layer.visible = false
-		_held.clear()
+		_let_go()
 		_touches.clear()
 		move = Vector3.ZERO
 		_move_now = Vector3.ZERO
@@ -533,10 +538,6 @@ func _build() -> void:
 	_readout_box.add_theme_stylebox_override("panel", UiKit.card(_pt, 6.0, UiKit.R_SMALL))
 	_readout_box.position = safe.position + Vector2(8.0, 8.0) * _pt  # `_place_panel` centres it
 	_readout_box.mouse_filter = Control.MOUSE_FILTER_STOP
-	_readout_box.gui_input.connect(func(e: InputEvent) -> void:
-		# A touch arrives as a touch and as its mouse copy: take the mouse one only (once).
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			_copy())
 	_layer.add_child(_readout_box)
 	_readout = Label.new()
 	UiKit.style_label(_readout, "body", _pt, UiKit.T_LABEL)
@@ -942,9 +943,81 @@ func _pan(px: Vector2) -> void:
 	focus += _right() * m.x + _forward() * m.y
 
 
-## CLEAN: three quick taps in the top-left corner bring the panel back (the touch goes on to the
-## game as ever).
+## The panel's own touches, taken before the HUD's `_input` (this node comes after it in the tree).
+## The panel lies over the minimap, whose tap is read in `_input` and not by the GUI: a tap on -15,
+## +15 or the readout opened the full map, and its pause dropped the button's press (F 2026-12-22).
+## The touch is the one event acted on (a real mouse has its touch copy, project.godot); the mouse
+## one only stops here, so no press counts twice.
+func _panel_input(e: InputEvent) -> bool:
+	if e is InputEventMouseButton:
+		var m := e as InputEventMouseButton
+		if m.button_index != MOUSE_BUTTON_LEFT:
+			return false
+		var mine := control_at(m.position) != null if m.pressed else _mouse_ours
+		_mouse_ours = mine and m.pressed
+		return mine
+	if e is InputEventScreenDrag:
+		return _ours.has((e as InputEventScreenDrag).index)
+	if not e is InputEventScreenTouch:
+		return false
+	var t := e as InputEventScreenTouch
+	if t.pressed:
+		var c := control_at(t.position)
+		if c == null:
+			return false
+		_ours[t.index] = c
+		if c is Button:
+			(c as Button).button_down.emit()
+		return true
+	if not _ours.has(t.index):
+		return false
+	var held: Control = _ours[t.index]
+	_ours.erase(t.index)
+	var tap := not t.canceled and control_at(t.position) == held
+	_log("promo: %s %s" % ["tap" if tap else "slipped off", held.name])  # the session log tells a dead tap from a missed one
+	if held is Button:
+		(held as Button).button_up.emit()
+		if tap:
+			(held as Button).pressed.emit()
+	elif held == _readout_box and tap:
+		_copy()
+	return true
+
+
+## The panel's control under a finger: a button, else one within TOUCH_SLOP of it, else the readout
+## or a card (which only keeps the touch from the game under it). Null off the panel.
+func control_at(at: Vector2) -> Control:
+	if _layer == null or not _layer.visible:
+		return null
+	for slop: float in [0.0, TOUCH_SLOP * _pt]:
+		for b: Button in _buttons.values():
+			if b.is_visible_in_tree() and b.get_global_rect().grow(slop).has_point(at):
+				return b
+		for c: Control in [_readout_box, _panel]:
+			if slop == 0.0 and c.is_visible_in_tree() and c.get_global_rect().has_point(at):
+				return c
+	return null
+
+
+## Every finger off the panel: it closed, or a pause (the map, the settings) took the releases.
+func _let_go() -> void:
+	_ours.clear()
+	_held.clear()
+	_mouse_ours = false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		_let_go()
+
+
+## The panel's touches; and CLEAN: three quick taps in the top-left corner bring the panel back
+## (the touch goes on to the game as ever).
 func _input(e: InputEvent) -> void:
+	var view := get_viewport()
+	if _panel_input(e):
+		view.set_input_as_handled()
+		return
 	if not clean:
 		return
 	var at := Vector2.INF

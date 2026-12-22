@@ -597,9 +597,11 @@ func win_call_tick() -> bool:
 		return true
 	# Use the start gate; the usual offer pacing includes a longer quiet period. A GŁODNO order taken
 	# from the phone does not hold this call: the stands wait for it (`win_call_pending`), so an order
-	# that held it back left the player at a silent stand (review 2026-12-21, OP21-B2).
+	# that held it back left the player at a silent stand (review 2026-12-21, OP21-B2). To the HUD that
+	# order is a quest (main.gd `quest_on`), so the gate hears that it is the only one: `start_blocker`
+	# has refused every real run by then.
 	if str(start_blocker.call()) != "" \
-			or not bool(auto_admitted.call()) or not _call_gate():
+			or not bool(auto_admitted.call()) or not _ring_gate(bool(order_holds_offers.call())):
 		return true
 	if wallet.intro.has(StoryArc.OPENING_RULES):
 		_win_free += 0.5
@@ -702,7 +704,11 @@ func chapter_skipped() -> void:
 
 ## The first-win clock uses ring admission because its delay and offer priority are owned here.
 func _call_gate() -> bool:
-	return hud == null or not hud.has_method("ring_ok") or bool(hud.ring_ok())
+	return _ring_gate(false)
+
+
+func _ring_gate(over_order: bool) -> bool:
+	return hud == null or not hud.has_method("ring_ok") or bool(hud.ring_ok(over_order))
 
 
 ## The chapter left mid-way resumes once the player has been free RESUME_SETTLE s (twice a second

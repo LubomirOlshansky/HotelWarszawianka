@@ -85,6 +85,8 @@ const T_BANNER := 44.0
 const T_CLOCK := 22.0
 const T_HINT := 18.0
 const T_TITLE := 17.0
+## The toast's wrap width (points): hud.gd draws it, street_meet.gd fits its gap line to it.
+const TOAST_W := 420.0
 const T_BODY := 15.0
 const T_META := 14.0
 const T_SUB := 13.0
@@ -362,8 +364,9 @@ static func icon_button(key: String, pt: float, art := ICON, inset := 0.0) -> Bu
 	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	image.texture = load("res://art/ui/heli.png") if key == "heli" else mark(key, px(art, pt))
-	image.modulate = Color.WHITE if key == "heli" else INK
+	var painted := key in ["heli", "car"]
+	image.texture = load("res://art/ui/%s.png" % key) if painted else mark(key, px(art, pt))
+	image.modulate = Color.WHITE if painted else INK
 	b.add_child(image)
 	image.set_anchors_preset(Control.PRESET_CENTER)
 	image.size = Vector2.ONE * px(art, pt)

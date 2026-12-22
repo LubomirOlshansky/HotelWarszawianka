@@ -65,10 +65,12 @@ func _go() -> void:
 	await _pixels()
 	await _back_while_loading()
 	await _choice()
+	await _leaves_lesson()
 	await _difficulty()
 	await _training()
 	await _counting()
 	await _coming_back()
+	await _failed_art()
 	await _ten_visits()
 	var stays := (Performance.get_monitor(Performance.MEMORY_STATIC) - before) / 1048576.0
 	print("padel door: both courts left behind %.1f MB" % stays)
@@ -221,6 +223,21 @@ func _tap_menu(id: StringName) -> void:
 			root.push_input(touch)
 
 
+## Review W4: "Leave match" in the first lesson started the match. It leaves, and nothing is played or learned.
+func _leaves_lesson() -> void:
+	var old: Dictionary = purse.keep.duplicate(true)
+	purse.keep = {}
+	await _visit(_info(false, true), false)
+	_tap_menu(&"start")
+	_ok(door.court.mode == &"lesson", "first story opens the lesson")
+	door.court.toggle_pause()
+	door.court._on_menu(&"quit_match", {})
+	_ok(not door.inside and ends.size() == 1 and ends[0][2].get("cancelled", false) and games.is_empty(), "leaving the lesson did not leave the court unplayed: %s" % [ends])
+	_ok(not (door._saved().get("settings", {}) as Dictionary).get("lesson", false), "a lesson left half-way is saved as learned")
+	purse.keep = old
+	await _frames(2)
+
+
 ## A first-time story visit makes a real choice, then skips the lesson through its own button.
 func _difficulty() -> void:
 	var old: Dictionary = purse.keep.duplicate(true)
@@ -240,6 +257,8 @@ func _difficulty() -> void:
 			touch.position = skip.get_center()
 			touch.pressed = down
 			door.court._unhandled_input(touch)
+	if door.court.mode == &"story":
+		_ok(bool((door._saved().get("settings", {}) as Dictionary).get("swipe_seen", false)), "the lesson's Skip did not save the swipe demo as seen")
 	_ok(door.court.mode == &"story" and door.court.sim.difficulty == 2 and door._begun, "the lesson kept the confirmed Elite level")
 	_ok(door._saved().get("preferred_level") == 2, "confirmed Elite was saved")
 	door.court._on_menu(&"quit_match", {})
@@ -267,7 +286,7 @@ func _difficulty() -> void:
 ## A real 1v1 training win and loss flow through simulator scoring and the match's booking path.
 func _training() -> void:
 	var old: Dictionary = purse.keep.duplicate(true)
-	purse.keep[Door.KEY] = {"play": "3d", "settings": {"lesson": true, "intro": false}, "streaks": [1, 2, 3]}
+	purse.keep[Door.KEY] = {"play": "3d", "settings": {"lesson": true, "swipe_seen": true, "intro": false}, "streaks": [1, 2, 3]}
 	await _visit(_info(true, false))
 	for team: int in [0, 1]:
 		_tap_menu(&"practice")
@@ -287,6 +306,20 @@ func _training() -> void:
 	_tap_menu(&"leave")
 	_ok(ends.size() == 1 and ends[0][2].get("cancelled", false), "training leaves without a competitive result")
 	purse.keep = old
+
+
+
+## Review OP21-E4: a court file that failed to load once (low memory) is asked again on the next visit, not held
+## as broken until the app restarts.
+func _failed_art() -> void:
+	var Art := load("res://scripts/threaded_art.gd")
+	var athlete: String = Door.ART_3D[1]
+	Art._hold(athlete, null)
+	_ok(not Art.failed(Door.ART_3D).is_empty(), "the planted failed load is not seen as failed")
+	await _visit(_info(true, false))
+	_ok(door.court != null and Art.failed(Door.ART_3D).is_empty(), "a visit after a failed court load did not load it again")
+	if door.court != null:
+		_tap_menu(&"leave")
 
 
 func _win(us: int, them: int) -> void:
@@ -326,12 +359,17 @@ func _counting() -> void:
 		door.court._begin(mode, 0)
 		_win(3, 0)
 	_ok(games.is_empty() and ends.is_empty(), "practice is never counted")
+	# The result screen shows the job's own sum for the match that pays, and nothing for a rematch.
+	door._info["reward"] = func(us: int, them: int) -> Dictionary: return {"zl": 10 * us + them, "respect": us}
 	door.court._begin(&"quick", 1)
 	_win(1, 3)
+	_ok(door._reward() == {"zl": 2, "respect": 0}, "the first match's result shows %s" % door._reward())
 	door.court._begin(&"quick", 1)
 	_win(3, 0)
+	_ok(door._reward().is_empty(), "a rematch's result shows pay: %s" % door._reward())
 	door.court._on_menu(&"leave", {})
 	_ok(games == [[0, 2]] and ends.size() == 1 and ends[0][0] == 0 and ends[0][1] == 2, "the visit's first match counts, once: %s %s" % [games, ends])
+	_ok(ends[0][2].get("played") == ["gemy 1:3", "games 1-3"], "the job is told a score nobody played: %s" % [ends[0][2].get("played")])
 
 
 func _coming_back() -> void:

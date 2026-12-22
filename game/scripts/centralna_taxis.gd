@@ -44,12 +44,12 @@ func build() -> void:
 	_driver(st, taxis[1], Vector2(1.32, 0.15), PI / 2.0, Color("#547354"))
 	_driver(st, taxis[3], Vector2(1.32, -0.35), -PI / 2.0, Color("#58455e"), true)
 	_driver(st, taxis[4], Vector2(0.5, -2.62), PI, Color("#a07d55"), false, -0.23)
-	pour(st.commit(), true, "CentralnaSouthDrivers")
+	pour(st, true, "CentralnaSouthDrivers")
 
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_speakers.append(_driver(st, taxis[6], Vector2(-1.55, -2.25), 0.2, Color("#915046")))
 	_driver(st, taxis[8], Vector2(-1.37, -0.45), PI / 2.0, Color("#4e695c"))
-	pour(st.commit(), true, "CentralnaEastDrivers")
+	pour(st, true, "CentralnaEastDrivers")
 
 	_vehicle = ctx.get("vehicle", Callable())
 	_dialogue = ctx.get("dialogue")
@@ -75,7 +75,7 @@ func _driver(st: SurfaceTool, taxi: Transform3D, offset: Vector2, yaw: float,
 	if OS.is_debug_build() and Exposure.active != null and Exposure.active.place_mode:
 		_driver_feet.append(foot)
 	var basis := taxi.basis * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean)
-	st.append_from(Props.person(shirt, TROUSERS, false, smoking), 0, Transform3D(basis, foot))
+	Props.add_person(st, Transform3D(basis, foot), shirt, TROUSERS, false, smoking)
 	return foot
 
 

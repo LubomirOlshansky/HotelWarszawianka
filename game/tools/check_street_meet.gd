@@ -129,6 +129,25 @@ class Driver extends RefCounted:
 	var left := 99999.0
 	var patrol := false
 	var lights := false
+	## What race_signals.gd reads of a racer in view (traffic.gd's defaults; B23_audio puts one
+	## in view for the lead horn).
+	var s := 0.0
+	var v := 0.0
+	var accel_now := 0.0
+	var back := 0
+	var wrong_t := 0.0
+	var in_conn := false
+	var block_t := 0.0
+	var daze := 0.0
+	var pass_off := 0.0
+	var pass_t := 0.0
+	var pass_back := false
+	var off_target := 0.0
+	var off := 0.0
+	var conn := PackedVector2Array()
+	var next_edge := -1
+	var on_cut := false
+	var held_up := 0.0
 
 
 ## traffic.gd as the meet uses it: every call remembered by name in `calls`.
@@ -1464,7 +1483,9 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(_traffic.count("unpark") == Meet.RING_CARS and _traffic.count("add_node_driver") == 2 and _traffic.count("race_to") == Meet.RING_CARS + 2, "pool cars unparked, Darek and Lena node drivers, race_to for all")
 	_check_race_rules(goal)
 	_frames(0.6)
-	_ok(_hud.badge.begins_with("1/") and _hud.status_title.contains("WYŚCIG") and _hud.status == "Bądź pierwszy na miejscu", "nobody ahead: the badge 1/n")
+	# A4: first, the gap line names only those behind (or the plain hint before two samples settle).
+	_ok(_hud.badge.begins_with("1/") and _hud.status_title.contains("WYŚCIG") and not _hud.status.contains("Z PRZODU")
+			and (_hud.status == "Bądź pierwszy na miejscu" or _hud.status.begins_with("Z TYŁU ")), "nobody ahead: the badge 1/n (%s)" % _hud.status)
 	_ok(_hud.tint == Meet.PIN_COLOUR, "the race's status line is in the pin's colour")
 	# The race lasts longer than a raid's PIN_AFTER: the second raid must count its own time.
 	_frames(Meet.PIN_AFTER)
@@ -1494,11 +1515,27 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	ahead1.pos = goal
 	m._step_t = 0.0
 	var peak_before_finish := m.race_most_usec
+	# OP21-A1 (Opus 5.6 review): a racer the camera sees at the finish keeps its place; it is not
+	# parked straight into the stadium ring 190 m away (`_ring_late` takes it there out of view).
+	var seen_was: bool = _traffic.seen
+	_traffic.seen = true
+	var before_finish: Array[Vector3] = []
+	for r: Dictionary in m._racers:
+		before_finish.append(m._racer_pos(r))
 	_frames(DT)
+	var jumped := 0
+	for i in mini(before_finish.size(), m._racers.size()):
+		if m._racer_pos(m._racers[i]).distance_to(before_finish[i]) > 3.0:
+			jumped += 1
+	_ok(m.place > 0 and jumped == 0 and m._ring_late.size() > 0 and not m._drifting,
+			"OP21-A1: no racer in view jumps at the finish (%d jumped, %d on their way to the ring)" % [jumped, m._ring_late.size()])
+	_traffic.seen = seen_was
 	var race_finish := m._run_t
 	var stadium_gap: Vector3 = m.meets[1]["gap"]
 	_ok(_in(Meet.Stage.TO_MEET) and m.target_position() == stadium_gap, "S3-37: the first grounded finish frame settles and targets the plaza gap")
 	_ok(m.race_most_usec >= peak_before_finish, "the race timing peak persists through the finish")
+	digest.append("race frame peak %d us, rank branch peak %d us, gap sample max %d mean %.1f us (%d)" % [peak_before_finish,
+			m.rank_most_usec, m.gap_most_usec, m.gap_spent_usec / maxf(m.gap_samples, 1.0), m.gap_samples])
 	_frames(Meet.HOLD + 0.5)
 	_ok(_in(Meet.Stage.TO_MEET), "NM01: waiting at the finish keeps the approach to meet 2 open")
 	var second_greeting: String = Meet.DialogueTable.words("night_meet", Meet.MEET2_LINES[0][1])[0]
@@ -1908,7 +1945,10 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	await _check_touch_shifts()
 	await _check_a1()
 	await _check_a3()
+	_check_b23_neighbours()
+	_check_b23_audio()
 	_check_close_finishes()
+	_check_ring_late_exits()
 	_other.free()
 	_ok(_m.stadium_ticks > 0 and _m.stadium_max_usec < 2000,
 			"stadium quarter-second tick sampled and below the headless sanity cap (max %d us)" % _m.stadium_max_usec)
@@ -2094,6 +2134,42 @@ func _check_airborne() -> void:
 				"S2-5: %s requires landing" % ("START DRAG" if manual else "arrival at the line"))
 		_hud.abort_pressed.emit()
 	_airborne = false
+
+
+## OP21-A1 (audit, 21 Dec): every exit of the racers still on their way to the stadium ring. A quit
+## mid-way empties the list and gives them back to traffic; reopening the paid race puts the whole
+## cast in the ring with the drift on (`_show_second_meet` without `after_race`).
+func _check_ring_late_exits() -> void:
+	var m := _m
+	var seen_was: bool = _traffic.seen
+	_traffic.seen = true
+	_jump("race")
+	_until(func() -> bool: return m._racers.any(func(r: Dictionary) -> bool: return r["d"] != null and r["d"].active and not r["d"].parked), 12.0)
+	m._race_done(2)
+	var late: Array = []
+	for l: Dictionary in m._ring_late:
+		late.append((l["r"] as Dictionary)["d"])
+	_ok(late.size() > 0 and not m._drifting, "OP21-A1 exits: racers in view at the finish wait for their ring slots, the drift with them")
+	_hud.abort_pressed.emit()
+	_ok(m._ring_late.is_empty() and not m._stadium_cast and late.all(func(d: Variant) -> bool: return d == null or not d.active or not d.persistent),
+			"OP21-A1 exits: a quit mid-way empties the list and gives the waiting racers back to traffic")
+	var bank := _rematch_bank(false)
+	_jump("race")
+	_until(func() -> bool: return m._racers.any(func(r: Dictionary) -> bool: return r["d"] != null and r["d"].active and not r["d"].parked), 12.0)
+	m._race_done(2)
+	_ok(not m._ring_late.is_empty(), "OP21-A1 exits: the restore case starts with racers on their way")
+	var reboot := _reload_rematch(bank)
+	_until(func() -> bool: return m.busy(), Activity.RESUME_SETTLE + 2.0)
+	_ok(m.meet_i == 1 and m._stadium_cast and m._ring_late.is_empty() and m._drifting,
+			"OP21-A1 exits: reopening the paid race puts the whole cast in the ring with the drift on")
+	_traffic.seen = seen_was
+	if m.busy():
+		_hud.abort_pressed.emit()
+	_director.wallet = _wallet
+	m.wallet = _wallet
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(bank.path))
+	reboot.free()
+	bank.free()
 
 
 ## Reopening before and after the stadium fine keeps the current route, stake and one race payment.
@@ -2344,6 +2420,11 @@ func _check_touch_shifts() -> void:
 		_touch(view, 1, nitro, true)
 		_ok(m._gear == 0 and touch_hud.nitro_held, "NM05: the nitro button keeps its own touch")
 		_touch(view, 1, nitro, false)
+		# OP21-A2: the default sliding strip is the steering thumb's; putting it down never shifts.
+		var strip := touch_hud._strip_hint_centre()
+		_touch(view, 2, strip, true)
+		_ok(m._gear == 0 and touch_hud.stick_active(), "OP21-A2: the steering strip keeps its own touch in a live drag")
+		_touch(view, 2, strip, false)
 		_ok(m._gear == 0 and m._tacho.k < Meet.SHIFT_SHOW
 				and hint.visible and words[0] != words[1]
 				and hint.text == Meet.Lang.pick(words[0], words[1]) and touch_hud.gas,
@@ -2721,3 +2802,248 @@ func _check_first_false_rematch() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(bank.path))
 	reboot.free()
 	bank.free()
+
+
+## A4 (night meet B23): GapTrack's samples [player metres, sure, {slot: metres}] one after another.
+func _gap_feed(t: Meet.GapTrack, samples: Array) -> bool:
+	var dropped := false
+	for smp: Array in samples:
+		var lefts := PackedFloat32Array()
+		lefts.resize(Meet.GapTrack.SLOTS)
+		lefts.fill(INF)
+		var here := PackedByteArray()
+		here.resize(Meet.GapTrack.SLOTS)
+		var by: Dictionary = smp[2]
+		for k: int in by:
+			lefts[k] = float(by[k])
+			here[k] = 1
+		dropped = t.sample(float(smp[0]), bool(smp[1]), lefts, here) or dropped
+	return dropped
+
+
+## B23_neighbours: the named nearest rival ahead and behind from one snapshot: the roster by glow
+## slot (internal names, order and colours untouched), missing slots, signs, the tie band, jitter,
+## a stale (finished) name, first, last, uncertain numbers, both languages and the narrow screen.
+func _check_b23_neighbours() -> void:
+	var roster := ["Bąbel", "Kombi", "Żaba", "Iskra", "Kosa", "Szefowa", "Darek", "Lena"]
+	var named := true
+	for k in roster.size():
+		named = named and Meet.rival_name(k) == [roster[k], roster[k]]
+	_ok(named, "B23_neighbours: the roster names by glow slot 0..7 in both languages")
+	_jump("race")
+	var glows := []
+	var internal := []
+	for r in _m._racers:
+		glows.append(int(r["glow"]))
+		internal.append(String(r["name"]))
+	_ok(glows == [0, 1, 2, 3, 4, 5, 6, 7] and internal.slice(0, 6) == ["racer 0", "racer 1", "racer 2", "racer 3", "racer 4", "racer 5"]
+			and internal[6] == Meet.FRIEND and internal[7] == Meet.DRIFTER and Meet.GLOWS.size() == 8,
+			"B23_neighbours: the racers keep their internal names, order and glow slots (%s)" % str(internal))
+	# remaining_from's fallback (no lane within its snap) is told from a real gap.
+	var race: Meet.PackRace = _m._race
+	var far := race.goal + Vector3(5000.0, 0.0, 5000.0)
+	var lane: Vector3 = _m.meets[0]["door"]["at"]
+	_ok(race != null and race.fell_back(far, race.left_at(far)) and not race.fell_back(lane, race.left_at(lane)),
+			"B23_neighbours: the off-graph fallback of remaining_from is not taken for a gap")
+	_hud.abort_pressed.emit()
+
+	var t := Meet.GapTrack.new()
+	# Missing slots and the first sample: nothing shows until a side holds two samples.
+	_gap_feed(t, [[500.0, true, {3: 480.0, 6: 530.0}]])
+	_ok(t.ahead == -1 and t.behind == -1, "B23_neighbours: one sample shows no side (two needed)")
+	_gap_feed(t, [[500.0, true, {3: 482.0, 6: 531.0}]])
+	_ok(t.ahead == 3 and t.behind == 6 and t.metres(3) == 18 and t.metres(6) == 31,
+			"B23_neighbours: ahead is the negative gap, behind the positive (%d %d)" % [t.ahead, t.behind])
+	# Ties: within ±2 m a rival is on neither side.
+	_gap_feed(t, [[500.0, true, {3: 498.5, 6: 531.0}], [500.0, true, {3: 498.5, 6: 531.0}]])
+	_ok(t.ahead == -1 and t.behind == 6, "B23_neighbours: a rival within the tie band is on neither side")
+	# Jitter: a gap that crosses sides every sample never moves the name.
+	_gap_feed(t, [[500.0, true, {3: 495.0, 6: 531.0}], [500.0, true, {3: 495.0, 6: 531.0}]])
+	var flips := 0
+	for i in 8:
+		var before := t.ahead
+		_gap_feed(t, [[500.0, true, {3: 505.0 if i % 2 == 0 else 495.0, 6: 531.0}]])
+		flips += 1 if t.ahead != before else 0
+	_ok(flips == 0 and t.ahead == 3, "B23_neighbours: a side flipping every sample keeps its name (%d changes)" % flips)
+	# Two rivals a metre apart swapping order keep the one shown.
+	var u := Meet.GapTrack.new()
+	_gap_feed(u, [[500.0, true, {0: 510.0, 1: 511.0}], [500.0, true, {0: 510.0, 1: 511.0}]])
+	var swaps := 0
+	for i in 6:
+		var shown := u.behind
+		_gap_feed(u, [[500.0, true, {0: 510.0 + (1.0 if i % 2 == 0 else 0.0), 1: 511.0 - (1.0 if i % 2 == 0 else 0.0)}]])
+		swaps += 1 if u.behind != shown else 0
+	_ok(swaps == 0 and u.behind == 0, "B23_neighbours: two rivals within the tie band of each other do not swap the name")
+	# A stale home: a shown rival that finishes goes at once, and says so (published at once).
+	var gone := _gap_feed(t, [[500.0, true, {3: 495.0}]])
+	_ok(gone and t.behind == -1 and t.ahead == 3, "B23_neighbours: a finished rival's name leaves in the same sample")
+	# First and last.
+	var first := Meet.gap_line([], 0, ["Darek", "Darek"], 9)
+	var last := Meet.gap_line(["Lena", "Lena"], 18, [], 0)
+	_ok(first == ["Z TYŁU Darek 9 m", "BEHIND Darek 9 m"] and last == ["Z PRZODU Lena 18 m", "AHEAD Lena 18 m"] and Meet.gap_line([], 0, [], 0).is_empty(),
+			"B23_neighbours: first shows only behind, last only ahead, alone nothing (%s / %s)" % [str(first), str(last)])
+	var both := Meet.gap_line(["Lena", "Lena"], 18, ["Darek", "Darek"], 9)
+	_ok(both == ["Z PRZODU Lena 18 m · Z TYŁU Darek 9 m", "AHEAD Lena 18 m · BEHIND Darek 9 m"],
+			"B23_neighbours: both sides in Polish and English (%s)" % str(both))
+	var worst := Meet.gap_line(["Szefowa", "Szefowa"], 888, ["Szefowa", "Szefowa"], 888)
+	_ok(Meet.gap_fits(worst[0]) and Meet.gap_fits(worst[1]), "B23_neighbours: the longest roster line fits one line at 640x360")
+	var long := "Ł".repeat(40)
+	var narrow := Meet.gap_line([long, long], 30, ["Kosa", "Kosa"], 12)
+	_ok(narrow == ["Z TYŁU Kosa 12 m", "BEHIND Kosa 12 m"], "B23_neighbours: when both do not fit, only the nearer side (%s)" % str(narrow))
+	# Uncertain numbers: a jump holds the last number; an unsure player holds all, then clears.
+	var v := Meet.GapTrack.new()
+	_gap_feed(v, [[500.0, true, {2: 520.0}], [500.0, true, {2: 520.0}]])
+	_gap_feed(v, [[500.0, true, {2: 640.0}]])
+	_ok(v.behind == 2 and v.metres(2) == 20, "B23_neighbours: a rival's jump of over JUMP m keeps the last number (%d m)" % v.metres(2))
+	_gap_feed(v, [[499.0, false, {2: 640.0}]])
+	_ok(v.behind == 2 and v.metres(2) == 20, "B23_neighbours: a player number off the graph shows no new number")
+	_gap_feed(v, [[499.0, false, {2: 640.0}], [499.0, false, {2: 640.0}]])
+	_ok(v.behind == -1, "B23_neighbours: STALE unsure samples take the line down")
+	_gap_feed(v, [[INF, true, {2: 520.0}]])
+	_ok(v.behind == -1, "B23_neighbours: a non-finite player number shows nothing")
+	# The lead event: never for a grid that starts first, never for a removal, once for a pass.
+	var e := Meet.GapTrack.new()
+	var fired := 0
+	for i in 6:
+		_gap_feed(e, [[500.0, true, {0: 520.0}]])
+		fired += 1 if e.settle_place(1) >= 0 else 0
+	_ok(fired == 0, "B23_neighbours: first from the start (an empty grid ahead) is no lead event")
+	var rm := Meet.GapTrack.new()
+	for i in 3:
+		_gap_feed(rm, [[500.0, true, {0: 480.0}]])
+		rm.settle_place(2)
+	fired = 0
+	for i in 4:
+		_gap_feed(rm, [[500.0, true, {}]])
+		fired += 1 if rm.settle_place(1) >= 0 else 0
+	_ok(fired == 0, "B23_neighbours: first because the rival ahead left is no lead event")
+	var passing := Meet.GapTrack.new()
+	for i in 3:
+		_gap_feed(passing, [[500.0, true, {4: 480.0}]])
+		passing.settle_place(2)
+	var who := []
+	for i in 12:
+		var ahead := i % 6 < 3  # passes, falls back, passes again
+		_gap_feed(passing, [[500.0, true, {4: 520.0 if ahead else 480.0}]])
+		var k := passing.settle_place(1 if ahead else 2)
+		if k >= 0:
+			who.append(k)
+	_ok(who == [4], "B23_neighbours: a real pass into first is one lead event, from the passed rival, even when it flips back (%s)" % str(who))
+
+
+## B23_audio: the lead horn and the crowd's answer through the sound owner: one lead event a race,
+## nothing with no sound node, muted effects, a siren or a rival out of view; the crowd once on the
+## way to meet 2 (a cheer for first, a groan for another place), never on a restored night.
+func _check_b23_audio() -> void:
+	var m := _m
+	var snd := PlaySfx.new()
+	root.add_child(snd)
+	var horns := func() -> int: return snd.played.filter(func(p: Array) -> bool: return p[0] == "horn_double").size()
+	var sounds := func(n: String) -> int: return snd.played.filter(func(p: Array) -> bool: return p[0] == n).size()
+	# One race per case: a lead taken by passing rival 0 near the finish, with what the case sets.
+	for case: String in ["sound", "null", "mute", "siren", "offscreen"]:
+		snd.played.clear()
+		m.sfx = null if case == "null" else snd
+		var muted: float = Meet.Sfx.user_db["SFX"]
+		if case == "mute":
+			Meet.Sfx.user_db["SFX"] = -80.0
+		_jump("race")
+		_until(_glided, 40.0)
+		var events0 := m.lead_events
+		var g := m.graph
+		var e: int = m.meets[1]["finish"]["approach"]
+		var rival: Driver = m._racers[0]["d"]
+		var at := func(s: float) -> Vector3:
+			var q := g.point_at(e, s, g.lane_offset(e, 0))
+			return Vector3(q.x, g.height(e, s), q.y)
+		var s1 := g.e_s1[e] - 25.0
+		rival.pos = at.call(maxf(g.e_s0[e], s1 - 20.0))
+		rival.visible = case != "offscreen"
+		_police.chase = case == "siren"
+		_car.vel = Vector3.ZERO
+		_car.global_position = at.call(maxf(g.e_s0[e], s1 - 45.0))
+		_frames(1.2)
+		var behind_place := m._gaps.place if m._gaps != null else 0
+		var hint_behind := [_hud.status, _hud.hint_en]
+		_car.global_position = at.call(s1)
+		_frames(1.2)
+		var horn_n: int = horns.call()
+		var first_place := m._gaps.place if m._gaps != null else 0
+		if case == "sound":
+			_ok(hint_behind[0].begins_with("Z PRZODU Bąbel ") and hint_behind[1].begins_with("AHEAD Bąbel "),
+					"B23_neighbours live: second, the race hint names the rival ahead in both languages (%s / %s)" % hint_behind)
+			_ok(_hud.status.begins_with("Z TYŁU Bąbel ") and _hud.hint_en.begins_with("BEHIND Bąbel ") and _hud.badge.begins_with("1/"),
+					"B23_neighbours live: first, only the rival behind, the place kept (%s / %s, %s)" % [_hud.status, _hud.hint_en, _hud.badge])
+		# Flip back and take it again: still the one event.
+		_car.global_position = at.call(maxf(g.e_s0[e], s1 - 45.0))
+		_frames(0.7)
+		_car.global_position = at.call(s1)
+		_frames(0.7)
+		var want := 1 if case == "sound" else 0
+		_ok(behind_place > 1 and first_place == 1, "B23_audio %s: the pass settles behind then first (%d then %d)" % [case, behind_place, first_place])
+		_ok(m.lead_events - events0 == 1, "B23_audio %s: one lead event in the race (%d)" % [case, m.lead_events - events0])
+		_ok(horn_n == want and horns.call() == want, "B23_audio %s: %d double horn (%d)" % [case, want, horns.call()])
+		if case == "sound" and horn_n == 1:
+			var h: Array = snd.played.filter(func(p: Array) -> bool: return p[0] == "horn_double")[0]
+			_ok((h[1] as Vector3).distance_to(rival.pos) < 0.01, "B23_audio: the horn sounds at the passed rival")
+		Meet.Sfx.user_db["SFX"] = muted
+		_police.chase = false
+		_hud.abort_pressed.emit()
+	# Restore: a race that starts with the player first is never a lead.
+	snd.played.clear()
+	m.sfx = snd
+	_jump("race")
+	_until(_glided, 40.0)
+	var events1 := m.lead_events
+	_car.global_position = m.meets[1]["finish"]["at"] + Vector3(0.0, 0.0, 0.0)
+	var e2: int = m.meets[1]["finish"]["approach"]
+	var q2 := m.graph.point_at(e2, m.graph.e_s1[e2] - 25.0, m.graph.lane_offset(e2, 0))
+	_car.global_position = Vector3(q2.x, m.graph.height(e2, m.graph.e_s1[e2] - 25.0), q2.y)
+	_frames(1.2)
+	_ok(m.lead_events == events1 and horns.call() == 0, "B23_audio restore: first from the race's first sample is no lead")
+	# The crowd: a raced win cheers once near meet 2, the spectators by the gap turn to it.
+	m._race_done(1)
+	var gap: Vector3 = m.meets[1]["gap"]
+	var reacted0 := m.crowd_reactions
+	_car.global_position = gap + Vector3(0.0, 0.0, Meet.MEET_APPROACH_R - 10.0)
+	_frames(0.6)
+	_ok(m.crowd_reactions - reacted0 == 1 and sounds.call("crowd_cheer") == 1 and sounds.call("crowd_eee") == 0,
+			"B23_audio crowd: a win cheers once on the second approach")
+	var g2 := gap - m._scene.position
+	var turned := 0
+	for k in m._crowd_at.size():
+		var p: Vector3 = m._crowd_at[k]
+		var f := m._crowd.multimesh.get_instance_transform(k).basis * Vector3.FORWARD
+		var to := (g2 - p) * Vector3(1, 0, 1)
+		turned += 1 if to.length() > 0.01 and f.dot(to.normalized()) > 0.99 else 0
+	_ok(turned > 0 and turned < m._crowd_at.size(), "B23_audio crowd: the spectators on the gap's side face it (%d of %d)" % [turned, m._crowd_at.size()])
+	_frames(1.0)
+	_ok(sounds.call("crowd_cheer") == 1, "B23_audio crowd: once, not again on the next ticks")
+	_hud.abort_pressed.emit()
+	# Another place groans; muted effects and no sound node are quiet; a restored night is silent.
+	for case: String in ["place", "mute", "null", "restore"]:
+		snd.played.clear()
+		m.sfx = null if case == "null" else snd
+		var muted: float = Meet.Sfx.user_db["SFX"]
+		if case == "mute":
+			Meet.Sfx.user_db["SFX"] = -80.0
+		var reacted := m.crowd_reactions
+		if case == "restore":
+			_jump("meet2")
+		else:
+			_jump("race")
+			m._race_done(3)
+		_car.global_position = gap + Vector3(0.0, 0.0, Meet.MEET_APPROACH_R - 10.0)
+		_frames(0.6)
+		var crowd: int = sounds.call("crowd_cheer") + sounds.call("crowd_eee")
+		match case:
+			"place":
+				_ok(m.crowd_reactions - reacted == 1 and sounds.call("crowd_eee") == 1 and crowd == 1, "B23_audio crowd: another place groans once")
+			"mute", "null":
+				_ok(m.crowd_reactions - reacted == 1 and crowd == 0, "B23_audio crowd %s: the spectators answer, no sound" % case)
+			"restore":
+				_ok(m.crowd_reactions == reacted and crowd == 0, "B23_audio crowd: a restored night does not answer")
+		Meet.Sfx.user_db["SFX"] = muted
+		_hud.abort_pressed.emit()
+	m.sfx = null
+	snd.free()
