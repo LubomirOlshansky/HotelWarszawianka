@@ -6602,7 +6602,7 @@ func _draw_steer_tile(canvas: CanvasItem, arrows_: bool, tile: Rect2) -> void:
 	if not arrows_:
 		canvas.draw_line(c - Vector2(27.0, 0.0) * pt, c + Vector2(27.0, 0.0) * pt, UiKit.INK, 1.6 * pt)
 		canvas.draw_circle(c, 9.0 * pt, UiKit.INK, true, -1, true)
-	canvas.draw_string(UiKit.caps_font(700, 0.4, pt), Vector2(tile.position.x, tile.end.y - 6.0 * pt),
+	canvas.draw_string(ThemeDB.fallback_font, Vector2(tile.position.x, tile.end.y - 6.0 * pt),
 			HintWords.words_of("lesson_arrows_name" if arrows_ else "lesson_slider_name"), HORIZONTAL_ALIGNMENT_CENTER, tile.size.x, _px(UiKit.T_LABEL), UiKit.INK)
 
 
