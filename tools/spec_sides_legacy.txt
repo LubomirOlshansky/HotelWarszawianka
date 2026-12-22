@@ -275,7 +275,6 @@ m29.md
 m3.md
 m30.md
 m31.md
-m32.md
 m33.md
 m34.md
 m35.md
