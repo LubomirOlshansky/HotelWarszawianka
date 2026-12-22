@@ -1,12 +1,13 @@
 extends Node3D
 ## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START[,bare][,mistN][,fromN]] (bare: the trees without
 ## leaves; mistN: N % of the mist): a 7 s loop at F's frame, a mood and not a joke (F), but a play of
-## light and not a switch (F, after v7). Everything is one light travelling. It opens on the full hill
-## with the head blazing into the mist; the dark runs out from the head, down the tower and over the
-## roofs, and leaves one window and the tram. Windows answer each other across the yard, a knock a
-## beat; then the light comes in along the viaduct, over the car park, up Smolna 10 and floor by floor
-## up the tower, faster and faster, until the head catches it: the first picture again.
-## Music: sixteen beats at 137.14 BPM (BEAT), so every number below that has a B is on the beat.
+## light and not a switch (F, after v7). Sound and light are one score (F: an audio-visual performance):
+## slow post-punk, twelve beats at 102.86 BPM, counted here in eighths (STEP). Who plays what:
+## the first chord = the whole hill, and its echo is the dark running out from the head; the bass alone =
+## homes waking in the tower, a note a window, low notes low; the guitar = the bridge towers' belfries;
+## the snare = flats of Smolna 10; the kick = the cars' headlights; the synth's melody = a light walking
+## along the head, by its pitch, and the mist round it; the drum fill = the run up the floors; the half
+## beat of silence at the end = the hill holds its breath, and the first chord lights it again.
 ##
 ## How it plays: the city's own lights are one global, `lights_on`, held here after time_of_day.gd wrote
 ## it (0.002 is a dark city whose night branches still run). The heroes' windows are this rig's panes: one
@@ -22,7 +23,14 @@ const PromoMist := preload("res://scripts/promo_mist.gd")
 const PANE_SHADER := preload("res://shaders/promo_pane.gdshader")
 
 const LENGTH := 7.0
-const BEAT := LENGTH / 16.0
+const STEP := LENGTH / 24.0
+## The synth's notes: when (in eighths) and where on the head (0 its violet end, 1 its magenta one, by pitch).
+const MELODY := [[8, 0.05], [11, 0.25], [12, 0.5], [14, 0.38], [16, 0.17], [18, 0.38], [20, 0.5], [21, 0.78], [22, 1.0]]
+const NOTE_WIDE := 0.13
+const NOTE_RINGS := 0.45
+## The silence before the first chord: from when, and how much of the light stays.
+const GASP := 23 * STEP
+const GASP_LEFT := 0.22
 ## `lights_on` when the city is out: over 0, so that the shaders' night branches (and the dark
 ## glass they draw) still run.
 const DARK := 0.002
@@ -35,20 +43,20 @@ const GLOW_OUT := 0.22
 const FRONT := 0.9
 const FRONT_FADE := 0.55
 ## The dark runs out from the head: how fast (m/s), from when, and how far the rows are off the line.
-const DARK_SPEED := 88.0
-const DARK_FROM := 0.12
+const DARK_SPEED := 150.0
+const DARK_FROM := 0.16
 const RAGGED := 0.16
-## The knocks: windows of the tower (floor and row) and, in between, flats of Smolna 10, a beat each.
-const KNOCKS := {Vector2i(7, 3): 4 * BEAT, Vector2i(12, 5): 6 * BEAT, Vector2i(5, 14): 7.5 * BEAT, Vector2i(14, 3): 8.5 * BEAT}
-const KNOCKS_SMOLNA := [5 * BEAT, 6.5 * BEAT, 8 * BEAT]
-## The light up the tower: it starts slowly and runs (the power is how much), to reach the head on 15.
-const CLIMB_FROM := 10.5 * BEAT
-const CLIMB_TO := 15 * BEAT
+## The bass's four lone notes, falling: windows of the tower (floor and row). The snare's: flats of Smolna 10.
+const KNOCKS := {Vector2i(14, 3): 3 * STEP, Vector2i(12, 5): 4 * STEP, Vector2i(7, 3): 6 * STEP, Vector2i(5, 14): 7 * STEP}
+const KNOCKS_SMOLNA := [6 * STEP, 10 * STEP, 14 * STEP]
+## The light up the tower: it starts slowly and runs (the power is how much), to reach the head on the fill's last note.
+const CLIMB_FROM := 14 * STEP
+const CLIMB_TO := 21 * STEP
 const CLIMB_RUN := 0.62
-const HEAD_AT := 15 * BEAT
+const HEAD_AT := 22 * STEP
 ## The city behind, the street lamps, the station and the walls' floodlight come back over this time.
-const CITY_FROM := 11.5 * BEAT
-const CITY_TO := 15.5 * BEAT
+const CITY_FROM := 16 * STEP
+const CITY_TO := 22 * STEP
 ## Lamps in Polish flats, linear: a warm bulb, warm white, neutral, a kitchen's cooler tube.
 const LAMPS := [Color(1.0, 0.52, 0.20), Color(1.0, 0.62, 0.30), Color(1.0, 0.72, 0.44), Color(1.0, 0.84, 0.66)]
 const TELEVISION := Color(0.42, 0.62, 1.0, 0.5)
@@ -64,11 +72,11 @@ const ROOM_OFF := 0.34
 const NIGHT_DIP := 0.5
 ## Smolna 10: the shop catches the light, its sign, then the flats storey by storey. Then the offices
 ## between the two houses.
-const SHOP_ON := 9.5 * BEAT
-const SIGN_ON := 10 * BEAT
-const SMOLNA_FROM := 10 * BEAT
+const SHOP_ON := 16 * STEP
+const SIGN_ON := 18 * STEP
+const SMOLNA_FROM := 16 * STEP
 const SMOLNA_STOREY := 0.10
-const OFFICE_FROM := 11.5 * BEAT
+const OFFICE_FROM := 20 * STEP
 ## Offices late in the evening: most are empty, the rest a warm white.
 const OFFICE_AWAY := 0.5
 const OFFICE_LIGHT := Color(1.0, 0.80, 0.56, 1.0)
@@ -77,19 +85,19 @@ const SIGN_RED := Color(1.0, 0.04, 0.05, 0.0)
 const SIGN_WHITE := Color(1.0, 0.95, 0.88, 0.0)
 ## The tram enters with the light and leaves in the next round's dark: longer than the loop is allowed.
 const TRAM_SPEED := 19.0
-const TRAM_AT := 7 * BEAT
+const TRAM_AT := 11 * STEP
 ## The bridge towers: one belfry, then the other as the tram comes by, then every light from the foot up.
-const BELFRY_ON := {"S": 8.5 * BEAT, "N": 9 * BEAT}
-const TOWERS_ON := 8.5 * BEAT
-const TOWERS_RISE := 1.5 * BEAT
+const BELFRY_ON := {"S": 5 * STEP, "N": 10 * STEP}
+const TOWERS_ON := 13 * STEP
+const TOWERS_RISE := 3 * STEP
 ## In two rows of the car park a few cars have their headlights on: when, and each car's x, z and yaw
 ## (rows B and D of tools/mlotek_carpark.py).
 const CARS := [
-	[9.5 * BEAT, [
+	[12 * STEP, [
 		[89.65, 87.72, -2.704], [91.82, 87.08, 0.313], [96.76, 86.04, 0.244], [98.77, 84.96, 0.328],
 		[100.83, 84.04, 0.316], [103.41, 83.79, -2.762], [105.65, 82.84, -2.821], [112.49, 80.67, -2.707],
 		[114.84, 79.96, 0.262], [116.89, 78.94, -2.817], [119.18, 78.02, -2.791], [121.53, 77.35, 0.292]]],
-	[9 * BEAT, [
+	[8 * STEP, [
 		[95.72, 102.51, -2.861], [97.83, 101.47, 0.257], [100.47, 100.80, -2.922], [105.16, 99.59, 0.361],
 		[107.27, 98.79, -2.777], [109.58, 97.67, 0.424], [111.79, 97.09, -2.846], [114.09, 96.08, 0.306],
 		[116.33, 95.80, -2.741], [118.56, 94.60, -2.712], [123.12, 93.09, -2.936], [125.53, 92.86, -2.886],
@@ -171,7 +179,7 @@ func _build() -> void:
 	var head := Vector3(HEAD.x, g + HEAD.y, HEAD.z)
 	for row: Dictionary in list:
 		var rag := _hash(float(row["flat"]) if row["flat"] < 0 else float(_flats[row["flat"]]["seed"]) * 57.0, 4.0)
-		row["off"] = DARK_FROM + minf((row["at"] as Vector3).distance_to(head) / DARK_SPEED, 1.0) + rag * RAGGED
+		row["off"] = DARK_FROM + minf((row["at"] as Vector3).distance_to(head) / DARK_SPEED, 0.5) + rag * RAGGED
 	_panes = _pane_mesh(self, list)
 	_build_headlights()
 	_build_tram()
@@ -448,31 +456,46 @@ func _head_colour(u: float) -> Color:
 	return HEAD_LEFT.lerp(HEAD_RIGHT, smoothstep(0.35, 0.95, u))
 
 
-## The head catches the light last and blazes over the seam; an ember while the tower sleeps.
-func _head_level(t: float) -> float:
-	return lerpf(0.2, 1.5, maxf(1.0 - smoothstep(0.05, 1.3, t), smoothstep(HEAD_AT, HEAD_AT + 0.3, t)))
+## The hill's breath: full, nearly out in the half beat of silence, over full on the first chord.
+static func _hold(t: float) -> float:
+	return lerpf(1.0, GASP_LEFT, smoothstep(GASP, GASP + 0.09, t)) * (1.0 + 0.5 * exp(-t / 0.22))
+
+
+## The head at one point of its length: an ember while the tower sleeps, the melody's note walking along
+## it, all of it from the last note on. u under 0 asks for the whole head's light.
+func _head_level(t: float, u := -1.0) -> float:
+	var all := maxf(1.0 - smoothstep(0.1, 1.0, t), smoothstep(HEAD_AT, HEAD_AT + 0.12, t))
+	var note := 0.0
+	for n: Array in MELODY:
+		var age := t - float(n[0]) * STEP
+		if age >= 0.0:
+			var near := 0.4 if u < 0.0 else exp(-pow((u - float(n[1])) / NOTE_WIDE, 2.0))
+			note = maxf(note, near * minf(age / 0.03, 1.0) * exp(-maxf(age - 0.12, 0.0) / NOTE_RINGS))
+	return lerpf(maxf(0.16, note * 1.5), 1.5, all) * _hold(t)
 
 
 ## The city's own lamps and windows.
 func _city_level(t: float) -> float:
-	return clampf(maxf(1.0 - smoothstep(0.15, 1.2, t), smoothstep(CITY_FROM, CITY_TO, t)), DARK, 1.0)
+	return clampf(maxf(1.0 - smoothstep(0.15, 1.2, t), smoothstep(CITY_FROM, CITY_TO, t)) * lerpf(1.0, 0.45, smoothstep(GASP, GASP + 0.09, t)), DARK, 1.0)
 
 
 func _pose(t: float) -> void:
 	var list: Array = _panes.get_meta(&"panes")
 	var head := _head_level(t)
+	var hold := _hold(t)
 	for i in list.size():
 		var p: Dictionary = list[i]
 		var level := head
 		var seed_ := 0.4
 		if _flat_of[i] <= -2:
-			level = _breath(t, p["off"], p["on"]) * float(p["gain"])
+			level = _breath(t, p["off"], p["on"]) * float(p["gain"]) * hold
 			_panes.set_instance_color(i, p["lamp"])
 		elif _flat_of[i] < 0:
+			level = _head_level(t, _head_u[i])
 			_panes.set_instance_color(i, _head_colour(_head_u[i]))
 		else:
 			var f := _flats[_flat_of[i]]
-			level = 1.25 if f.get("awake", false) else _breath(t, p["off"], f["wake"]) * float(f["gain"])
+			level = 1.25 if f.get("awake", false) else _breath(t, p["off"], f["wake"]) * float(f["gain"]) * hold
 			if is_inf(f["wake"]):
 				level = 0.0
 			seed_ = f["seed"]
@@ -488,7 +511,7 @@ func _pose(t: float) -> void:
 	_head_lamp.light_energy = head * 0.9
 	_head_lamp.visible = head > 0.01
 	for k in CARS.size():
-		_headlights[k].set_shader_parameter(&"level", _breath(t, 1.1, CARS[k][0]))
+		_headlights[k].set_shader_parameter(&"level", _breath(t, 0.7, CARS[k][0]) * hold)
 	RenderingServer.global_shader_parameter_set("lights_on", _city_level(t))
 	if _mist != null:
 		_mist.set_shader_parameter(&"phase", t / LENGTH)
@@ -546,4 +569,4 @@ func _process(dt: float) -> void:
 				RenderingServer.global_shader_parameter_set("tree_season", Vector4(1.0, 1.0, 0.0, 0.0))
 			print("reel: mlotek t 0 at game frame %d" % int(_main.get("frame")))
 		_elapsed += dt
-	_pose(fposmod(t, LENGTH) if t >= 0.0 else 0.0)
+	_pose(fposmod(t + 0.0005, LENGTH) if t >= 0.0 else 0.0)   # the hair keeps a frame on the seam from landing before it

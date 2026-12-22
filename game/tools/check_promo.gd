@@ -103,10 +103,11 @@ class VideoMap extends Fakes.FlatMap:
 		return o
 
 
-## The flags make_video_rigs reads (dev_flags.gd `promo_heli`, `reel`).
+## The flags make_video_rigs reads (dev_flags.gd `promo_heli`, `reel`, `mist`).
 class VideoFlags extends RefCounted:
 	var promo_heli := PackedFloat32Array()
 	var reel := PackedStringArray()
+	var mist := PackedStringArray()
 
 
 func _video_rigs() -> void:
