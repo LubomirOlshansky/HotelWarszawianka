@@ -606,6 +606,11 @@ def _lower_path(out):
         if near(w["p"][:2], (-286.44, -911.6)):
             w["p"] = flat([back(p) for p in pairs(w["p"])])
             n += 1
+    # The low walls beside the wider roadway stop a car, as they look like they do (check_colliders kind T).
+    for w in out["walls"]:
+        if any(near(w["p"][:2], at) for at in ((-288.1, -912.52), (-334.35, -921.61), (-337.86, -928.25))):
+            w["f"] = [f | 1 for f in w["f"]]
+            n += 1
     return n
 
 

@@ -310,7 +310,7 @@ vec3 wz_frame(vec2 wp) {
 // roads' setts. The box test keeps the cost off every other fragment, and the lines are cut into parts
 // with a box each (KR_PART: first point, last point, metres along where it starts): a pixel on the
 // setts measures about 7 of the 65 pieces, 15 at most.
-const vec4 KR_BOX = vec4(-363.0, -270.0, -990.0, -879.0);   // x0, x1, z0, z1
+const vec4 KR_BOX = vec4(-363.0, -270.0, -990.0, -878.0);   // x0, x1, z0, z1
 const int KR_PARTS = 20;
 const vec3 KR_LINE[72] = vec3[72](
 	vec3(-337.6, -934.8, 5.25), vec3(-348.8, -945.9, 5.25), vec3(-356.2, -955.9, 5.25), vec3(-357.3, -958.5, 5.18),

@@ -746,23 +746,22 @@ func _mk_gallery() -> void:
 func _mk_ground() -> void:
 	_flood = false  # the pavings and the cones stay dark at night (Mapillary 181361440403384)
 	var slab := func(ring: PackedVector2Array, col: Color) -> void:
-		var top := -100.0
+		# It follows the ground: laid flat over the slope, its low side stood 0.46 m over the forecourt.
+		var top := func(p: Vector2) -> float: return map.terrain_height(p.x, p.y) + 0.24
 		var low := 100.0
 		for p in ring:
-			top = maxf(top, map.terrain_height(p.x, p.y))
 			low = minf(low, map.terrain_height(p.x, p.y))
-		for i in ring.size():
-			var a := ring[i]
-			var b := ring[(i + 1) % ring.size()]
-			var o := (b - a).orthogonal().normalized()
-			if o.dot((a + b) * 0.5 - _centre(ring)) < 0.0:
-				o = -o
-			_quad(Vector3(a.x, low - 0.3, a.y), Vector3(b.x, low - 0.3, b.y), Vector3(b.x, top + 0.24, b.y), Vector3(a.x, top + 0.24, a.y), Vector3(o.x, 0.0, o.y), MK_TRIM.darkened(0.1))
 		var c := _centre(ring)
 		for i in ring.size():
 			var a := ring[i]
 			var b := ring[(i + 1) % ring.size()]
-			_mk_tri(Vector3(c.x, top + 0.24, c.y), Vector3(a.x, top + 0.24, a.y), Vector3(b.x, top + 0.24, b.y), Vector3.UP, col)
+			var o := (b - a).orthogonal().normalized()
+			if o.dot((a + b) * 0.5 - c) < 0.0:
+				o = -o
+			var ya: float = top.call(a)
+			var yb: float = top.call(b)
+			_quad(Vector3(a.x, low - 0.3, a.y), Vector3(b.x, low - 0.3, b.y), Vector3(b.x, yb, b.y), Vector3(a.x, ya, a.y), Vector3(o.x, 0.0, o.y), MK_TRIM.darkened(0.1))
+			_mk_tri(Vector3(c.x, top.call(c), c.y), Vector3(a.x, ya, a.y), Vector3(b.x, yb, b.y), Vector3.UP, col)
 	var nose := PackedVector2Array()
 	for k in 9:
 		var t := -1.0 + k / 4.0
