@@ -735,10 +735,43 @@ const POW_OSM := "Dworzec PKP Powiśle"
 # hyperbolic paraboloid with straight edges, two opposite corners up and two down, so along the
 # Aleje its long front rises in a straight line from low by the gate tower (east) to high at the
 # far (west) end. It was a kite with both ends turned up. LoD2 2454 has its top 6.0-7.4 m.
-const POW_MID := 5.2           # the roof over the hall's floor at its middle
-const POW_TWIST := 1.8         # how far its corners rise over and dip under that (3.4 m to 7.0 m)
+const POW_HIGH := 6.9          # the roof over the hall's floor at its two west corners
+const POW_EAVE := 3.8          # and along its low east edge
+const POW_BLOCK := 5.5         # the flat-roofed block on the east side, west to east (3D top view)
+const POW_BLOCK_H := 3.1
 const POW_FASCIA := Color("#6e3a2c")   # the edge band's red-brown (F's still)
-var _pow_twist := 1.0          # +1 or -1: which pair of the roof's corners stands up (_pow_upper)
+var _pow_west := Vector2.ZERO  # the entrance side in the frame's (u, v), a unit axis (_pow_upper)
+# The 2026-12-22 pass against the 3D Tiles top view and the entrance photos: the roof is dark
+# weathered membrane from above (it was white), its underside stays pale, and the west (entrance)
+# edge sags between its corners while the south edge stays straight (F, 2026-11-13).
+const POW_ROOF_TOP := Color("#57534d")
+const POW_ROOF_SAG := 1.0
+const POW_FASCIA_R := 0.16
+# The hall's night is one regular grid of panes, so a film can play them one by one
+# (`powisle_lights`): columns of about POW_PANE_W, a door row and a clerestory row.
+const POW_PANE_W := 1.8
+const NO_UV := Vector2(-1, -1)
+const POW_SILL := 1.3           # the stone wall under the north and south glass
+const POW_STONE_PALE := Color("#8f8b83")
+const POW_DOOR_H := 2.45
+const POW_DOORS := [0.36, 0.64]         # where the two doors stand along the entrance face
+const POW_DOWNLIGHT_STEP := 2.4
+const POW_HALL_LAMP := Color(1.0, 0.86, 0.60)
+const POW_PLAT_LAMP := Color(1.0, 0.84, 0.56)
+const POW_POST_STEP := 14.0             # the platform lamp posts beyond the canopy's ends
+# The hall after dusk (`_pow_room`): M_LAMP's night-only param, glow = colour x 2.4.
+const POW_NIGHT_ONLY := 0.125
+const POW_ROOM_PROUD := 0.035
+# Glow = colour x 2.4: brown at the floor, amber at the middle, cream under the roof.
+const POW_FADE := [[0.0, 0.5, Color(0.12, 0.065, 0.035)], [0.5, 1.0, Color(0.21, 0.115, 0.05)],
+		[1.0, 1.6, Color(0.31, 0.18, 0.075)], [1.6, 2.4, Color(0.40, 0.25, 0.11)],
+		[2.4, 3.2, Color(0.44, 0.31, 0.16)], [3.2, 4.2, Color(0.47, 0.37, 0.22)],
+		[4.2, 8.0, Color(0.49, 0.41, 0.27)]]
+const POW_STRIP_Y := 3.05
+const POW_ROOM_STRIP := Color(0.75, 0.68, 0.52)
+const POW_ROOM_BOARD := Color(0.36, 0.22, 0.035)
+const POW_ROOM_COUNTER := Color(0.07, 0.17, 0.10)
+const POW_ROOM_SHADE := Color(0.075, 0.04, 0.025)
 const POW_INSET := 1.6         # the glass hall's set-back under the roof's edges
 const POW_GRID := 10
 const POW_LOW_R := 8.6         # the saucer's true radius: OSM circle fit r=8.56 m (RMSE 0.08 m), confirmed on 3D Tiles top (was 10.6)
@@ -881,12 +914,15 @@ func _find_powisle() -> void:
 	sites[-1]["platforms"] = plats
 
 
-## The roof's height over the floor at local (u, v): a hyperbolic paraboloid, its edges straight,
-## the corner that stands south-east low (_pow_twist sets which way the frame runs).
+## The roof's height over the floor at local (u, v) of the roof's frame: high at both west
+## corners, falling to a low east edge, the west edge sagging between them; north and south
+## edges straight (3D Tiles and the entrance photo).
 func _pow_roof(u: float, v: float, hu: float, hv: float) -> float:
 	var s := clampf(u / hu, -1.0, 1.0)
 	var t := clampf(v / hv, -1.0, 1.0)
-	return POW_MID + POW_TWIST * _pow_twist * s * t
+	var near := 0.5 + 0.5 * (s * _pow_west.x + t * _pow_west.y)        # 1 on the entrance edge
+	var along := t if absf(_pow_west.x) > 0.5 else s
+	return lerpf(POW_EAVE, POW_HIGH, near) - POW_ROOF_SAG * (1.0 - along * along) * near * near
 
 
 func _build_powisle(site: Dictionary) -> void:
@@ -1015,65 +1051,72 @@ func _pow_portal() -> void:
 	_mode = M_STONE
 
 
-func _pow_upper(f: Array) -> void:
-	_o = f[0]
-	_a = f[1]
-	_b = f[2]
-	var hu: float = f[3]
-	var hv: float = f[4]
-	# The south-east corner (largest x + z) stands low: the front by the gate tower.
-	var se := Vector2.ZERO
-	var most := -INF
-	for c: Vector2 in [Vector2(hu, hv), Vector2(-hu, hv), Vector2(hu, -hv), Vector2(-hu, -hv)]:
-		var w := _w(c.x, c.y)
-		if w.x + w.y > most:
-			most = w.x + w.y
-			se = c
-	_pow_twist = -signf(se.x * se.y)
-	# The floor: the Aleje level (the highest ground under the outline).
-	var g := -INF
-	for k in range(-2, 3):
-		for m in range(-2, 3):
-			var p := _w(hu * k * 0.5, hv * m * 0.5)
-			g = maxf(g, map.terrain_height(p.x, p.y))
-	_g = g
+func _pow_upper(full: Array) -> void:
+	var g := _pow_set_frame(full)
+	var hu: float = full[3]
+	var hv: float = full[4]
 	var none := Color(0, 0, 0, 0)
 	# The base down to the ground on the escarpment's falling side: grey granite (F's street photo,
 	# 2026-11-13: the glass hall stands on a granite plinth; the glazed base read as the tracks
 	# running into a glass wall).
 	_lbox(0.0, 0.0, hu, hv, g - 6.0, g, POW_GRANITE, M_STONE, POW_GREY.lightened(0.2))
-	# The glass hall, set back under the roof; its tops follow the roof's underside.
-	var iu := hu - POW_INSET
-	var iv := hv - POW_INSET
-	var corners := [Vector2(-iu, -iv), Vector2(iu, -iv), Vector2(iu, iv), Vector2(-iu, iv)]
-	var hall := PackedVector2Array()
-	for c: Vector2 in corners:
-		hall.append(_w(c.x, c.y))
-	for i in 4:
-		var c0: Vector2 = corners[i]
-		var c1: Vector2 = corners[(i + 1) % 4]
+	# The flat-roofed block along the east side (ticket office): grey walls, dark membrane, vents.
+	var east := -_pow_west
+	var sideways := absf(east.x) > 0.5
+	var bu := east.x * (hu - POW_BLOCK * 0.5)
+	var bv := east.y * (hv - POW_BLOCK * 0.5)
+	var bhu := POW_BLOCK * 0.5 if sideways else hu - 0.6
+	var bhv := hv - 0.6 if sideways else POW_BLOCK * 0.5
+	_lbox(bu, bv, bhu, bhv, g, g + POW_BLOCK_H, POW_CLAD, M_STONE, POW_ROOF_TOP.darkened(0.15))
+	for k: float in [-0.3, 0.2]:
+		_lbox(bu + (0.0 if sideways else bhu * k), bv + (bhv * k if sideways else 0.0), 0.45, 0.45,
+				g + POW_BLOCK_H, g + POW_BLOCK_H + 0.55, POW_GREY, M_STONE)
+	var f := pow_roof_frame(full)
+	g = _pow_set_frame(f)
+	hu = f[3]
+	hv = f[4]
+	var hall := _pow_hall(f)
+	# The pale stone wall the north and south glass stands on (its wedge closes to the east).
+	for i: int in [0, 1, 2, 3]:
 		var a := hall[i]
 		var b := hall[(i + 1) % 4]
 		var o := _out(hall, a, b)
-		var nrm := Vector3(o.x, 0.0, o.y)
-		var n := maxi(2, roundi(a.distance_to(b) / 1.8))
-		for k in n:
-			var l0: Vector2 = c0.lerp(c1, float(k) / n)
-			var l1: Vector2 = c0.lerp(c1, float(k + 1) / n)
-			var p0 := a.lerp(b, float(k) / n)
-			var p1 := a.lerp(b, float(k + 1) / n)
-			var t0 := g + _pow_roof(l0.x, l0.y, hu, hv) - 0.2
-			var t1 := g + _pow_roof(l1.x, l1.y, hu, hv) - 0.2
-			# Profile: glass_lantern. The shared amber hall glass is the closest tone to #ffe2af.
-			_mode = M_PAVILION + 0.75
-			_quad(Vector3(p0.x, g, p0.y), Vector3(p1.x, g, p1.y), Vector3(p1.x, t1, p1.y), Vector3(p0.x, t0, p0.y), nrm, POW_GLASS,
-					Vector2(0.0, 0.0), Vector2(1.8, 0.0), Vector2(1.8, t1 - g), Vector2(0.0, t0 - g), maxf(t0, t1) - g)
-			_mode = M_STONE
-			var d := (p1 - p0).normalized() * 0.07
-			var q := p0 + o * 0.1
-			_quad(Vector3(q.x - d.x, g, q.y - d.y), Vector3(q.x + d.x, g, q.y + d.y), Vector3(q.x + d.x, t0, q.y + d.y),
-					Vector3(q.x - d.x, t0, q.y - d.y), nrm, POW_DARK)
-	# The roof: a grid between the arches, white on top, grey under.
+		if absf(o.y) > 0.7:
+			_wall(a + o * 0.04, b + o * 0.04, g, g + POW_SILL, o, POW_STONE_PALE)
+	# The glass: one pane per cell of the light grid, lit whole (M_PANE, rank 0: on whenever
+	# the city's lights are), between slender dark mullions and a transom over the doors.
+	for pane: Dictionary in pow_panes(f, g):
+		var q: PackedVector3Array = pane["quad"]
+		var n: Vector3 = pane["normal"]
+		# The day glass with its sky in it; after dusk the room is drawn just in front of it.
+		_mode = M_PAVILION + 0.75
+		var h0 := q[3].y - q[0].y
+		var h1 := q[2].y - q[1].y
+		_quad(q[0], q[1], q[2], q[3], n, POW_GLASS, Vector2(0.0, 0.0), Vector2(POW_PANE_W, 0.0),
+				Vector2(POW_PANE_W, h1), Vector2(0.0, h0), maxf(h0, h1))
+		_pow_room(pane)
+		_mode = M_STONE
+		var t := (q[1] - q[0]).normalized()
+		var out := n * 0.13
+		var frame := n * 0.16       # mullions stand proud of the sill and the transom
+		if pane["row"] == 0:
+			var up0 := Vector3(0.0, q[3].y - q[0].y, 0.0)
+			_pow_bar(q[0] + frame, q[0] + up0 + frame, t, 0.045, n, POW_DARK)
+			if pane["last"]:
+				_pow_bar(q[1] + frame, q[1] + up0 + frame, t, 0.045, n, POW_DARK)
+			if pane["door"]:
+				for e: Vector3 in [q[0].lerp(q[1], 0.08), q[0].lerp(q[1], 0.5), q[0].lerp(q[1], 0.92)]:
+					_pow_bar(e + out * 1.255, e + up0 + out * 1.255, t, 0.05, n, POW_WHITE)
+				_quad(q[3] + out * 1.25, q[2] + out * 1.25, q[2] + out * 1.25 + Vector3.UP * 0.12, q[3] + out * 1.25 + Vector3.UP * 0.12, n, POW_WHITE)
+			else:
+				# The pale sill the panes stand on.
+				_quad(q[0] + out, q[1] + out, q[1] + out + Vector3.UP * 0.22, q[0] + out + Vector3.UP * 0.22, n, POW_WHITE.darkened(0.12))
+			_quad(q[3] + out, q[2] + out, q[2] + out + Vector3.UP * 0.1, q[3] + out + Vector3.UP * 0.1, n, POW_DARK)
+		else:
+			_pow_bar(q[0] + frame, q[3] + frame, t, 0.045, n, POW_DARK)
+			if pane["last"]:
+				_pow_bar(q[1] + frame, q[2] + frame, t, 0.045, n, POW_DARK)
+	# The roof: a grid over the hypar, dark membrane on top, pale under.
 	var n := POW_GRID
 	for j in n:
 		for i in n:
@@ -1089,38 +1132,280 @@ func _pow_upper(f: Array) -> void:
 			var nt := (top[1] - top[0]).cross(top[3] - top[0]).normalized()
 			if nt.y < 0.0:
 				nt = -nt
-			_quad(top[0], top[1], top[2], top[3], nt, POW_WHITE)
+			_mode = M_STONE
+			_quad(top[0], top[1], top[2], top[3], nt, POW_ROOF_TOP)
 			var dn := Vector3(0.0, -0.18, 0.0)
 			var keep := _no_roof
 			_no_roof = true
-			_quad(top[0] + dn, top[1] + dn, top[2] + dn, top[3] + dn, -nt, POW_GREY.lightened(0.15))
+			_quad(top[0] + dn, top[1] + dn, top[2] + dn, top[3] + dn, -nt, POW_UNDER.darkened(0.08))
 			_no_roof = keep
-	# The dark fascia along the roof's long sides, following its sag, swept as one piece each.
-	for side in [-1.0, 1.0]:
-		var v: float = side * (hv + 0.05)
+	# The thin red-brown edge band round all four sides, following the roof.
+	for side in 4:
 		var line: Array[Vector3] = []
-		for k in range(0, 13):
-			var u := -hu + 2.0 * hu * k / 12.0
+		for k in 13:
+			var s := -1.0 + 2.0 * k / 12.0
+			var u: float = s * hu if side < 2 else (hu + 0.05) * (1.0 if side == 2 else -1.0)
+			var v: float = (hv + 0.05) * (-1.0 if side == 0 else 1.0) if side < 2 else s * hv
 			var w := _w(u, v)
 			line.append(Vector3(w.x, g + _pow_roof(u, v, hu, hv) - 0.1, w.y))
-		_pow_rib(line, Vector3(_b.x, 0.0, _b.y), 0.2, POW_FASCIA)
-	# The blue WARSZAWA POWIŚLE letters over the doors, on the glass side the game's camera sees.
-	var best := -2.0
-	var face := Vector2.ZERO
+		var across := _b if side < 2 else _a
+		_pow_rib(line, Vector3(across.x, 0.0, across.y), POW_FASCIA_R, POW_FASCIA)
+	# The white downlights tucked under the eaves (night photos 2020-06-22).
+	_mode = M_LAMP
+	for lamp: Dictionary in pow_downlights(f, g):
+		var at: Vector3 = lamp["pos"]
+		var p := Vector2(at.x, at.z)
+		_soffit(_square(p, 0.16), at.y, POW_HALL_LAMP)
+		var out: Vector2 = lamp["out"]
+		var side2 := Vector2(-out.y, out.x) * 0.16
+		_wall(p + out * 0.16 - side2, p + out * 0.16 + side2, at.y, at.y + 0.12, out, POW_HALL_LAMP)
+	_mode = M_STONE
+	_pow_names(f, g)
+	var whole := PackedVector2Array()
+	_pow_set_frame(full)
+	for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		whole.append(_w(c.x * (float(full[3]) - POW_INSET), c.y * (float(full[4]) - POW_INSET)))
+	_collide_span(whole, g - 6.0, g + 4.0)
+
+
+## Every light of the station as data, for a film that plays them one by one: "panes"
+## (`pow_panes`), "downlights" (`pow_downlights`) and "platforms" (one `pow_platform_lamps` list
+## a platform). `site` is the "powisle" entry of `sites`; the same order on every run.
+func powisle_lights(site: Dictionary) -> Dictionary:
+	var f := pow_roof_frame(site["frame"])
+	var g := _pow_set_frame(f)
+	var platforms: Array = []
+	for plat: Array in site.get("platforms", []):
+		platforms.append(pow_platform_lamps(plat))
+	return {"panes": pow_panes(f, g), "downlights": pow_downlights(f, g), "platforms": platforms}
+
+
+## What the hall shows after dusk, pane by pane (the interior photo: a lit ceiling, yellow
+## timetable stands, a green counter, people waiting): night-only surfaces a few centimetres
+## in front of the day glass, so the room reads deep instead of one flat yellow sheet.
+func _pow_room(pane: Dictionary) -> void:
+	var q: PackedVector3Array = pane["quad"]
+	var n: Vector3 = pane["normal"]
+	var seed: int = pane["side"] * 37 + pane["col"] * 11 + pane["row"] * 5
+	var lit := 0.62 + 0.52 * fposmod(seed * 0.6180339, 1.0)     # one brightness a pane
+	_mode = M_LAMP + POW_NIGHT_ONLY
+	# A fade in steps from the floor to the lit ceiling, in metres over the hall's floor.
+	var base: float = q[0].y - _g
+	for step: Array in POW_FADE:
+		var lo: float = maxf(float(step[0]) - base, 0.0)
+		var hi: float = float(step[1]) - base
+		if hi > lo:
+			_pow_band(q, n, 0.0, 1.0, lo, hi, (step[2] as Color) * lit)
+	# The ceiling's long strip light, one line across the panes.
+	var line := POW_STRIP_Y - base
+	if line >= 0.0 and pane["row"] == 1:
+		_pow_band(q, n, 0.0, 1.0, line, line + 0.09, POW_ROOM_STRIP, 0.03)
+	if pane["row"] != 0:
+		return
+	if (int(pane["col"]) + 4) % 9 < 3:
+		# The timetable wall far back: one long ochre band over three panes.
+		_pow_band(q, n, 0.0, 1.0, maxf(1.15 - base, 0.0), 1.65 - base, POW_ROOM_BOARD * lit, 0.03)
+	if seed % 9 == 4:
+		_pow_band(q, n, 0.05, 0.95, 0.0, 1.0 - base, POW_ROOM_COUNTER * lit, 0.06)
+	elif seed % 7 == 0:
+		var u := 0.25 + 0.4 * fposmod(seed * 0.37, 1.0)
+		var tall := 1.55 + 0.3 * fposmod(seed * 0.73, 1.0) - base
+		_pow_band(q, n, u, u + 0.2, 0.0, tall - 0.34, POW_ROOM_SHADE, 0.065)
+		_pow_band(q, n, u + 0.05, u + 0.16, tall - 0.3, tall, POW_ROOM_SHADE, 0.065)
+
+
+## Part of a pane: `u0`..`u1` across it, `y0`..`y1` metres over its foot, cut by its sloped top.
+func _pow_band(q: PackedVector3Array, n: Vector3, u0: float, u1: float, y0: float, y1: float,
+		col: Color, proud := 0.0) -> void:
+	var out := n * (POW_ROOM_PROUD + proud)
+	var foot := q[0].y
+	var l := q[0].lerp(q[1], u0)
+	var r := q[0].lerp(q[1], u1)
+	var tl := q[3].lerp(q[2], u0).y - foot
+	var tr := q[3].lerp(q[2], u1).y - foot
+	if y0 >= maxf(tl, tr):
+		return
+	var up := Vector3.UP
+	var lo_l := l + up * minf(y0, tl) + out
+	var lo_r := r + up * minf(y0, tr) + out
+	var hi_r := r + up * minf(y1, tr) + out
+	var hi_l := l + up * minf(y1, tl) + out
+	# Under a sloped top one side may close up to a point: a triangle there, not a flat quad.
+	if hi_l.y - lo_l.y < 0.005:
+		_tri(lo_l, lo_r, hi_r, n, col, NO_UV, NO_UV, NO_UV, -1.0)
+	elif hi_r.y - lo_r.y < 0.005:
+		_tri(lo_l, lo_r, hi_l, n, col, NO_UV, NO_UV, NO_UV, -1.0)
+	else:
+		_quad(lo_l, lo_r, hi_r, hi_l, n, col)
+
+
+## The part of the outline under the curved roof: all but the flat block on its east side.
+func pow_roof_frame(f: Array) -> Array:
+	var a: Vector2 = f[1]
+	var b: Vector2 = f[2]
+	var along_a := absf(a.x) > absf(b.x)
+	var axis := a if along_a else b
+	var west := axis if axis.x < 0.0 else -axis
+	var cut := POW_BLOCK * 0.5
+	return [(f[0] as Vector2) + west * cut, a, b, float(f[3]) - (cut if along_a else 0.0),
+			float(f[4]) - (0.0 if along_a else cut)]
+
+
+## The frame's origin and axes, the entrance side, and the floor height: what
+## the model and the light grid both start from.
+func _pow_set_frame(f: Array) -> float:
+	_o = f[0]
+	_a = f[1]
+	_b = f[2]
+	var hu: float = f[3]
+	var hv: float = f[4]
+	# The entrance faces west, onto the forecourt (Street View and the Commons photo).
+	_pow_west = Vector2.RIGHT
+	var west := INF
+	for d: Array in [[_a, Vector2(1, 0)], [-_a, Vector2(-1, 0)], [_b, Vector2(0, 1)], [-_b, Vector2(0, -1)]]:
+		if (d[0] as Vector2).x < west:
+			west = (d[0] as Vector2).x
+			_pow_west = d[1]
+	# The floor: the Aleje level (the highest ground under the outline).
+	var g := -INF
+	for k in range(-2, 3):
+		for m in range(-2, 3):
+			var p := _w(hu * k * 0.5, hv * m * 0.5)
+			g = maxf(g, map.terrain_height(p.x, p.y))
+	_g = g
+	return g
+
+
+## The glass hall's plan, set back under the roof.
+func _pow_hall(f: Array) -> PackedVector2Array:
+	var iu: float = f[3] - POW_INSET
+	var iv: float = f[4] - POW_INSET
+	return PackedVector2Array([_w(-iu, -iv), _w(iu, -iv), _w(iu, iv), _w(-iu, iv)])
+
+
+## The hall's windows as data, in a fixed order (side, column, row): `quad` (bottom left, bottom
+## right, top right, top left), `normal`, `face` ("N", "E", "S" or "W"), `door`. Row 0 is the
+## door row, row 1 the clerestory under the roof. Call after `_pow_set_frame`.
+func pow_panes(f: Array, g: float) -> Array[Dictionary]:
+	var out_list: Array[Dictionary] = []
+	var hu: float = f[3]
+	var hv: float = f[4]
+	var iu := hu - POW_INSET
+	var iv := hv - POW_INSET
+	var corners := [Vector2(-iu, -iv), Vector2(iu, -iv), Vector2(iu, iv), Vector2(-iu, iv)]
+	var hall := _pow_hall(f)
+	for i in 4:
+		var c0: Vector2 = corners[i]
+		var c1: Vector2 = corners[(i + 1) % 4]
+		var a := hall[i]
+		var b := hall[(i + 1) % 4]
+		var o := _out(hall, a, b)
+		var nrm := Vector3(o.x, 0.0, o.y)
+		var mid := (c0 + c1) * 0.5
+		var entrance := mid.normalized().dot(_pow_west) > 0.9
+		var cols := maxi(2, roundi(a.distance_to(b) / POW_PANE_W))
+		var doors: Array[int] = []
+		if entrance:
+			for t: float in POW_DOORS:
+				doors.append(int(t * cols))
+		for k in cols:
+			var l0: Vector2 = c0.lerp(c1, float(k) / cols)
+			var l1: Vector2 = c0.lerp(c1, float(k + 1) / cols)
+			var p0 := a.lerp(b, float(k) / cols)
+			var p1 := a.lerp(b, float(k + 1) / cols)
+			var t0 := g + _pow_roof(l0.x, l0.y, hu, hv) - 0.2
+			var t1 := g + _pow_roof(l1.x, l1.y, hu, hv) - 0.2
+			var face := _pow_compass(o)
+			var foot := POW_BLOCK_H if face == "E" else (POW_SILL if face == "N" or face == "S" else 0.0)
+			for row in 2:
+				if face == "E" and row == 0:
+					continue
+				var y0 := g + (foot if row == 0 else maxf(POW_DOOR_H + 0.1, foot))
+				var h0 := minf(g + POW_DOOR_H, t0) if row == 0 else t0
+				var h1 := minf(g + POW_DOOR_H, t1) if row == 0 else t1
+				if maxf(h0, h1) - y0 < 0.25:
+					continue
+				out_list.append({"side": i, "col": k, "row": row, "door": row == 0 and doors.has(k),
+						"face": face, "normal": nrm, "last": k == cols - 1,
+						"quad": PackedVector3Array([Vector3(p0.x, y0, p0.y), Vector3(p1.x, y0, p1.y),
+								Vector3(p1.x, maxf(h1, y0), p1.y), Vector3(p0.x, maxf(h0, y0), p0.y)])})
+	return out_list
+
+
+func _pow_compass(o: Vector2) -> String:
+	if absf(o.x) > absf(o.y):
+		return "E" if o.x > 0.0 else "W"
+	return "S" if o.y > 0.0 else "N"
+
+
+## The soffit downlights as data: `pos`, `out`, `side`, `col`, in the panes' side order.
+func pow_downlights(f: Array, g: float) -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	var hu: float = f[3]
+	var hv: float = f[4]
+	var iu := hu - 0.7
+	var iv := hv - 0.7
+	var corners := [Vector2(-iu, -iv), Vector2(iu, -iv), Vector2(iu, iv), Vector2(-iu, iv)]
+	for i in 4:
+		var c0: Vector2 = corners[i]
+		var c1: Vector2 = corners[(i + 1) % 4]
+		var mid := (c0 + c1) * 0.5
+		var out := _a * signf(mid.x) if absf(mid.x) > absf(mid.y) else _b * signf(mid.y)
+		var cols := maxi(2, roundi(c0.distance_to(c1) / POW_DOWNLIGHT_STEP))
+		for k in cols:
+			var l := c0.lerp(c1, (k + 0.5) / cols)
+			var w := _w(l.x, l.y)
+			list.append({"side": i, "col": k, "out": out,
+					"pos": Vector3(w.x, g + _pow_roof(l.x, l.y, hu, hv) - 0.34, w.y)})
+	return list
+
+
+## The station's name: over the doors on the entrance side as in the photos (with the blue
+## hexagon board on its post), and on the side the game's camera sees.
+func _pow_names(f: Array, g: float) -> void:
+	var iu: float = f[3] - POW_INSET
+	var iv: float = f[4] - POW_INSET
+	var seen := -2.0
+	var camera := Vector2.ZERO
 	var reach := 0.0
-	for d: Array in [[_a, iu], [-_a, iu], [_b, iv], [-_b, iv]]:
+	var entrance := Vector2.ZERO
+	var deep := 0.0
+	for d: Array in [[_a, iu, Vector2(1, 0)], [-_a, iu, Vector2(-1, 0)], [_b, iv, Vector2(0, 1)], [-_b, iv, Vector2(0, -1)]]:
 		var dir: Vector2 = d[0]
-		if dir.dot(BEHIND_FACE) > best:
-			best = dir.dot(BEHIND_FACE)
-			face = dir
+		if dir.dot(BEHIND_FACE) > seen:
+			seen = dir.dot(BEHIND_FACE)
+			camera = dir
 			reach = d[1]
-	var along := Vector2(-face.y, face.x)
-	var k := 0.36
-	for word: Array in [["WARSZAWA", 1.0], ["POWIŚLE", -1.0]]:
-		var w: String = word[0]
-		var at := _o + face * reach + along * (float(word[1]) * (Neon.length_of(w) * k * 0.5 + 0.3))
-		signs.append([w, Vector3(at.x, g + 2.7, at.y), Vector3(face.x, 0.0, face.y), k, POW_BLUE])
-	_collide_span(hall, g - 6.0, g + 4.0)
+		if d[2] == _pow_west:
+			entrance = dir
+			deep = d[1]
+	for face: Array in [[camera, reach], [entrance, deep]]:
+		var out: Vector2 = face[0]
+		var along := Vector2(-out.y, out.x)
+		var k := 0.36
+		for word: Array in [["WARSZAWA", 1.0], ["POWIŚLE", -1.0]]:
+			var w: String = word[0]
+			var at := _o + out * (float(face[1]) + 0.25) + along * (float(word[1]) * (Neon.length_of(w) * k * 0.5 + 0.3))
+			signs.append([w, Vector3(at.x, g + 2.75, at.y), Vector3(out.x, 0.0, out.y), k, POW_BLUE])
+	# The blue hexagon board at the left of the entrance letters.
+	var side := Vector2(-entrance.y, entrance.x)
+	var span := (Neon.length_of("WARSZAWA") * 0.36 + 1.6)
+	var c := _o + entrance * (deep + 0.3) + side * span
+	var mid3 := Vector3(c.x, g + 2.95, c.y)
+	var s3 := Vector3(side.x, 0.0, side.y)
+	var n3 := Vector3(entrance.x, 0.0, entrance.y)
+	_mode = M_STONE
+	var hex: Array[Vector3] = [s3 * -0.85, s3 * -0.5 + Vector3.UP * 0.42, s3 * 0.5 + Vector3.UP * 0.42,
+			s3 * 0.85, s3 * 0.5 + Vector3.DOWN * 0.42, s3 * -0.5 + Vector3.DOWN * 0.42]
+	_quad(mid3 + hex[0], mid3 + hex[1], mid3 + hex[2], mid3 + hex[3], n3, POW_SIGN)
+	_quad(mid3 + hex[0], mid3 + hex[3], mid3 + hex[4], mid3 + hex[5], n3, POW_SIGN)
+	_pow_bar(Vector3(c.x, g, c.y), Vector3(c.x, g + 2.55, c.y), s3, 0.05, n3, POW_GREY)
+
+
+## A flat bar from `a` to `b`, `half` wide across `t`, facing `n`.
+func _pow_bar(a: Vector3, b: Vector3, t: Vector3, half: float, n: Vector3, col: Color) -> void:
+	var d := t * half
+	_quad(a - d, a + d, b + d, b - d, n, col)
 
 
 ## A rib swept along `line`: square section 2r, `side` the horizontal axis across it.
@@ -1814,6 +2099,60 @@ func _pow_canopy(f: Array) -> void:
 			var p1 := _w(u, s * w)
 			# The foot goes down into the platform's slab (it stands on the map's platform).
 			_beam(Vector3(p0.x, floor_y - 1.0, p0.y), Vector3(p1.x, top, p1.y), 0.16, POW_DARK)
+	# The lamps (photos of the platforms): fittings under the canopy's edges, posts beyond its
+	# ends.
+	for lamp: Dictionary in pow_platform_lamps(f):
+		var at: Vector3 = lamp["pos"]
+		var p := Vector2(at.x, at.z)
+		if lamp["post"]:
+			_mode = M_STONE
+			_beam(Vector3(p.x, floor_y - 1.0, p.y), Vector3(p.x, at.y, p.y), 0.1, POW_GREY, false)
+		_mode = M_LAMP
+		if lamp["post"]:
+			_prism(_square(p, 0.24), at.y, at.y + 0.22, POW_PLAT_LAMP, POW_PLAT_LAMP, M_LAMP, M_LAMP)
+		else:
+			var out: Vector2 = lamp["out"]
+			var side := Vector2(-out.y, out.x) * 0.45
+			_wall(p - side, p + side, at.y - 0.18, at.y, out, POW_PLAT_LAMP)
+	_mode = M_STONE
+
+
+## A platform's lamps as data, west to east: `pos` (the fitting), `u` along the platform, `out`,
+## `post` (on its own post, else under the canopy's edge).
+func pow_platform_lamps(f: Array) -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	var o: Vector2 = f[0]
+	var a: Vector2 = f[1]
+	var b: Vector2 = f[2]
+	var hu: float = f[3]
+	var hv: float = f[4]
+	if hu < 20.0 or hv > 8.0:
+		return list
+	if a.x < 0.0:
+		a = -a
+	var len := minf(POW_CANOPY, hu * 2.0 - 10.0)
+	var floor_y: float = map.terrain_height(o.x, o.y) + 0.9
+	var half := minf(hv + 0.6, 2.4)
+	var sgn: float = 1.0 if a.is_equal_approx(f[1]) else -1.0
+	var n := maxi(2, roundi(len / POW_BAY))
+	var spots: Array = []
+	for k in n:
+		spots.append([-len * 0.5 + len * (k + 0.5) / n, false])
+	var u := len * 0.5 + POW_POST_STEP * 0.5
+	while u < hu - 3.0:
+		spots.append([u, true])
+		spots.append([-u, true])
+		u += POW_POST_STEP
+	spots.sort_custom(func(x, y): return x[0] < y[0])
+	for spot: Array in spots:
+		var at: float = spot[0]
+		var post: bool = spot[1]
+		# The camera's side of the platform: south, as BEHIND_FACE.
+		var out := b if b.dot(BEHIND_FACE) > 0.0 else -b
+		var p: Vector2 = o + a * at + (Vector2.ZERO if post else out * (half + 0.03))
+		list.append({"pos": Vector3(p.x, floor_y + (4.0 if post else 3.6), p.y), "u": at * sgn,
+				"out": out, "post": post})
+	return list
 
 
 # Romanowicz and Szymaniak's stop of 1955-58 by the old stadium, renovated for Euro 2012: a low

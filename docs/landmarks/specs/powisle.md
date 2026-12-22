@@ -1,5 +1,27 @@
 # Warszawa Powiśle (site `powisle`)
 
+**Upper pavilion and platforms revised against photos for F's Młotek reel, 2026-12-22** (3D Tiles
+top and 8 orbits `refs/powisle_upper/3dtiles/`, Street View `refs/powisle_up_*/streetview/`, Commons
+`refs/powisle/`):
+- **Roof** dark weathered membrane from above (`#57534d`, was white), pale underside, thin red-brown
+  band on all four edges. Both **west (entrance) corners stand high** (6.9 m) with the edge sagging
+  1.0 m between them, and the roof falls to a low **east edge** (3.8 m); north and south edges are
+  straight, so along the Aleje the front still rises from the gate tower westward (F, 2026-11-13).
+  This replaces the twisted roof with one high and one low corner on each side.
+- **East block**: a flat-roofed grey block 5.5 m deep and 3.1 m high with two vents along the whole
+  east side; the curved roof and the glass hall stop at it (3D top view).
+- **Glass**: one grid of panes (columns about 1.8 m, a door row and a clerestory), slender dark
+  mullions, two white-framed doors on the west face; the north and south glass stands on a 1.3 m
+  stone wall and tapers out to the east.
+- **Signs**: blue WARSZAWA POWIŚLE over the west doors with a blue hexagon board (no operator's
+  letters: brands only as parodies), and on the side the game's camera sees, as before.
+- **Night**: each pane draws the room behind it (lit ceiling and its strips, warm wall, dim floor,
+  yellow timetable stands, the green counter, people waiting), white soffit downlights.
+- **Platforms**: lamps under the canopies' edges and posts beyond their ends, each with a pool.
+- **For films**: `powisle_lights(site)` returns every pane, downlight and platform lamp in a fixed
+  order.
+- Budget 10800 (9000 built).
+
 **Round pavilion and garden remodel from photos, 2026-12-11** (3D Tiles top & 8 orbits
 `refs/pow_club/3dtiles/` and `refs/powisle_club/3dtiles/`, Street View `refs/pow_club_sv0..5/streetview/`,
 Mapillary `refs/powisle_club/street/`, F's dusk and night aerial photos `refs/powisle_club/f_photos/`):
@@ -56,8 +78,8 @@ Written 2026-11-01 for F's railway ask (docs/design/railway.md, S2).
 ## 1. Identity
 
 Two little 1960s pavilions at either end of a station on an embankment: the upper one a glass
-hall under a white twisted roof (a hyperbolic paraboloid with straight edges: two corners up, two
-down, the low one by the bridge's gate tower), at the Aleje level by the Poniatowski Bridge, right over the cross-city
+hall under a dark curved roof (both west corners up with the entrance edge sagging between them,
+falling to a low east edge by the bridge's gate tower), at the Aleje level by the Poniatowski Bridge, right over the cross-city
 tunnel's mouth; the lower one a round glass drum under a white saucer with its rim turned up
 (the "UFO"), the café-club "Warszawa Powiśle" with the station's name in two-tone gold-faced channel
 letters on top of the rim, backed by a concrete embankment canopy wing and staircase and fronted by
@@ -67,7 +89,8 @@ Romanowicz and Szymaniak, designed 1954-55, opened 1963.
 ## 2. Massing
 
 - Upper pavilion: the OSM outline's frame (about 24 x 20 m), floor at the Aleje level (the
-  highest ground under it), a 6 m plinth down the escarpment's falling side.
+  highest ground under it), a 6 m plinth down the escarpment's falling side. Curved roof and glass
+  hall over all but the east 5.5 m, which is a flat-roofed block 3.1 m high.
 - Its glass hall set back 1.6 m under the roof's edges.
 - Lower pavilion: a round saucer of `r 8.6 m` (diameter `17.2 m`, rim `4.40 m` over the floor)
   centred at `(401.3, -8.8)` over a glazed drum of `r 5.2 m`, `3.15 m` tall (overhang `3.4 m`),
@@ -90,8 +113,8 @@ refs/powisle_upper/3dtiles/powisle_upper_top.png for the upper pavilion)
 
 ## 3. Facade, base to top
 
-- Upper: glass (M_PAVILION, lit warm at night) up to the roof's underside in 1.8 m panels with
-  dark mullions; the tops follow the roof.
+- Upper: glass (M_PAVILION by day; after dusk the night-only room of `_pow_room`) up to the roof's
+  underside in 1.8 m panels with dark mullions; the tops follow the roof.
 - Lower: glass drum (`r 5.2 m`) on a dark kickplate with slender dark mullions every ~1.38 m,
   mid-height horizontal transom (`2.24 m`), top dark fascia, brushed-aluminium double entrance door
   toward Kruczkowskiego, subtle concert posters, A-frame chalkboard stands and NE glazed annex;
@@ -109,12 +132,8 @@ refs/powisle_upper/3dtiles/powisle_upper_top.png for the upper pavilion)
 
 ## 4. Roof
 
-- Upper (rebuilt from street photos 2026-11-13, F: "the pavilion with the slanted roof"): a 10 x 10
-  grid over a hyperbolic paraboloid, 5.2 m over the floor in the middle, its corners 1.8 m up or
-  down (3.4-7.0 m), the south-east one low; the edges stay straight. A dark brick-brown fascia
-  (0.4 m) runs round the edges. The base down the
-  escarpment is glass with mullions, and the blue WARSZAWA POWIŚLE letters hang over the doors on
-  the side the game's camera sees.
+- Upper: a 10 x 10 grid; 6.9 m over the floor at both west corners, 3.8 m along the east edge,
+  the west edge sagging 1.0 m; dark membrane top, pale underside, a thin red-brown band round it.
 - Lower (verified on `refs/pow_club/3dtiles/pow_club_top.png` and `pow_club_h270.png`, 2026-12-11):
   an inverted-dome concave saucer of `r 8.6 m` (36 sides), rim `4.40 m` over the floor, middle dipping
   `0.92 m` to a dark central drain (`r 0.65 m`) with a compact grey ventilation cluster beside it,
@@ -157,7 +176,7 @@ pavilions, platforms, NW embankment wing/stairs, jazz stage and club garden.
 | --- | --- | --- | --- | --- | --- |
 | base | glass prism + mullions | the upper outline, 6 m | under the upper hall | glass | the escarpment's edge |
 | upper_hall | glass panels | outline - 1.6 m | the upper outline | M_PAVILION | glass up to the roof |
-| upper_roof | grid 10 x 10 | 3.4-7.0 m, twisted | over the upper outline | white / grey | the hypar, SE corner low |
+| upper_roof | grid 10 x 10 | 3.4-7.0 m, twisted | over the upper outline | dark grey / pale under | west corners high, east edge low, west edge sagging |
 | fascia | swept rib | 0.4 m | the roof's edges | brick brown | the hypar's edge |
 | letters | neon | WARSZAWA POWIŚLE | over the doors, camera side | blue neon | the station's name |
 | drum | glazed prism + mullions + transom + door + annex | r 5.2 m, 3.15 m | (401.3, -8.8) | M_PAVILION / dark steel / aluminium | round glass bar pavilion with brushed-aluminium entrance & warm pendant lights |
