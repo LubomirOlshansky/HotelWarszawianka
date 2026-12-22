@@ -17,6 +17,7 @@ extends SceneTree
 ## steps_guitar the crowds' (crowds.gd); traffic_car, traffic_bus and traffic_tram the traffic's
 ## (traffic_sounds.gd).
 const Sfx := preload("res://scripts/sfx.gd")
+const StreetMeet := preload("res://scripts/street_meet.gd")
 const KebabStandUi := preload("res://scripts/kebab_stand_ui.gd")
 const PadelMatch := preload("res://scripts/padel_match.gd")
 ## The padel court of `_scene_hold`, freed at the very end.
@@ -39,6 +40,11 @@ func _initialize() -> void:
 		if f.ends_with(".wav"):
 			names.append(f.get_basename())
 	names.sort()
+	# Night meet A4: every moment the race plays is a file with a level and a rule (audit, 21 Dec).
+	for n: String in StreetMeet.MOMENT_SFX.values():
+		if not n in names or not Sfx.SHOTS.has(n) or not Sfx.SHOT_RULES.has(n):
+			ok = false
+			print("FAIL: night meet moment %s needs res://audio/sfx/%s.wav, a SHOTS level and a SHOT_RULES row" % [n, n])
 	for n in names:
 		var s: AudioStreamWAV = load("res://audio/sfx/%s.wav" % n)
 		var frames := int(round(s.get_length() * s.mix_rate))
@@ -70,7 +76,7 @@ func _initialize() -> void:
 			if got != exp:
 				ok = false
 				print("mode %s%s: speaks %s, want %s  <-- wrong loops" % [m, " (heli)" if heli else "", got, exp])
-	for line in _door() + _scene_hold() + _drive_feel():
+	for line in _door() + _scene_hold() + _drive_feel() + _traffic_brake():
 		ok = false
 		print("  PROBLEM: " + line)
 	if _court != null:
@@ -78,6 +84,34 @@ func _initialize() -> void:
 	await process_frame
 	print("sfx: %d files, %s" % [names.size(), "OK" if ok else "PROBLEM"])
 	quit(0 if ok else 1)
+
+
+func _traffic_brake() -> Array[String]:
+	var out: Array[String] = []
+	var sfx := Sfx.new()
+	root.add_child(sfx)
+	sfx.setup({})
+	var name := "traffic_brake_short"
+	var stream: AudioStreamWAV = sfx._streams[name]
+	if stream == null or stream.get_length() < 0.18 or stream.get_length() > 0.30 \
+			or stream.loop_mode != AudioStreamWAV.LOOP_DISABLED or Sfx.SHOTS[name] != -20.0 \
+			or Sfx.rule_of(name)[1] != 1:
+		out.append("traffic skid: expected one 0.18–0.30 s one-shot at -20 dB")
+	sfx._silent = false  # Exercise the shared positional voices with the dummy driver.
+	if sfx.try_traffic_brake(Vector3(0.0, 6.0, 0.0)) or not sfx.try_traffic_brake(Vector3.ZERO):
+		out.append("traffic skid: a different deck played or spent the shared cooldown")
+	sfx._t += 2.99
+	if sfx.try_traffic_brake(Vector3(3.0, 0.0, 0.0)):
+		out.append("traffic skid: another driver bypassed the shared cooldown")
+	sfx._t += 0.02
+	if sfx.try_traffic_brake(Vector3(3.0, 0.0, 0.0)):
+		out.append("traffic skid: overlapping positional voices bypassed the one-voice cap")
+	for voice in sfx._pool3:
+		voice.stop()
+	if not sfx.try_traffic_brake(Vector3(3.0, 0.0, 0.0)):
+		out.append("traffic skid: the shared cooldown lasted more than three seconds")
+	sfx.free()
+	return out
 
 
 ## Fix 4: each world bus's level (dB) as the mixer sets it, less its own and the player's.

@@ -59,7 +59,7 @@ const BUDGET := {
 	"wk_blocks_a": 4100, "wk_blocks_b": 4300, "wk_back_a": 1160, "wk_back_b": 3480, "wk_back_c": 880, "wk_back_d": 780, "wk_back_e": 1470,  # Wybrzeże blocks: blocks_a re-measured 3416 with the roof plant (2026-12-11), +20 %
 	"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,  # Row 209 spec budgets
 	"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
-	"helvetia": 2650, "zus_senatorska": 2650,  # Row 210, Phase 1 spec budgets.
+	"helvetia": 2650, "zus_senatorska": 2650, "mbpr": 3000,  # Row 210, Phase 1 spec budgets.
 	"resort": 2200,  # Bielańska 1 modernist bar pavilion (docs/landmarks/specs/resort.md).
 	"ibis_stare_miasto": 2650,  # Row 211, pre-build facade budget.
 	"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
@@ -667,6 +667,7 @@ const BUDGET := {
 	"archiwum_agad": 8500,  # 8,500 from 29 Nov: the Kilińskiego zinc wing joins the site (plan 5,418 + about 2,400)
 	"mansjonaria": 2700,  # 2026-11-26: the buttressed house by the oak modelled whole (measured 2458)
 	"nikidw": 2400,  # 2026-11-26: the Institute modelled whole: 12-bay two-storey arcade, wings, hipped roofs (measured 2268)
+	"dom_polonii": 4000,  # 2026-12-20: Dom Polonii whole (spec dom_polonii.md, L2 exception): porch, four-storey middle block, wings, full back
 	"arkady": 2600,
 	"kino_muranow": 16000,  # 2026-12-18 full rebuild: 170 m complex (stepped arcaded podium, 2 stairs, 2 corner pavilions, 2 4-storey 18-bay blocks, open vaulted arch, columns, fountain)
 	"zbawiciela": 3400,
@@ -698,6 +699,7 @@ const BUDGET := {
 	"babka": 8000,  # v3 2026-11-28 (spec section 7): the tower plus the three street-faced buildings of its block, dressed with the lean kit parts
 	"wiktoria": 4500,  # 2026-11-15 photo rebuild (about 4100 tris): two white volumes, 8 and 6 floors of niche windows, glazed base; an exception to the L2 cap, one 117 by 79 m outline
 	"wtt": 1900,  # 2026-11-15 photo rework (1604 tris): crown slits, the mast from its mapped foot
+	"atlas_tower": 2100,  # 2026-12-20 photo rebuild (spec atlas-tower.md, measured 1727 tris)
 	"zacheta": 720,
 	"zlota44": 2740,  # 2026-11-28 3D Tiles rebuild: 2280 measured + 20 % (spec zlota44.md, same number): back block + proud curved sail, thin-bar open crown, red leading + sloped top edge LEDs; +0 draw calls (was 2160 for 1659)
 	"zygmunt": 320,

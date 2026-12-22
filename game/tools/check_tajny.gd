@@ -61,6 +61,8 @@ const Hud := preload("res://scripts/hud.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Car := preload("res://scripts/car.gd")
 const Jobs := preload("res://scripts/jobs.gd")
+const MapTrack := preload("res://scripts/map_track.gd")
+const Messages := preload("res://scripts/messages.gd")
 
 ## The words on the opening's plain path before P08 (2026-12-12, counted by `_reading`'s rule over its
 ## list then: the WEJDŹ card, the race-call card after the livestream, the longer greeting and race
@@ -735,9 +737,8 @@ func _first_call() -> void:
 	var w := SaveWallet.new()
 	First10.prepare_career(w)
 	var t := _opening_install(w, hud, dlg)
-	var blocked := [false]
 	var world_held := [false]
-	var director := Activities.new(func() -> bool: return blocked[0])
+	var director := Activities.new()
 	director.wallet = w
 	director.opening_caller = t
 	director.player_world_block = func(_closing: Activity, _air_ok: bool) -> String: return "card" if world_held[0] else ""
@@ -781,10 +782,6 @@ func _first_call() -> void:
 	_tick_tajny(t, Tajny.AFTER_WIN + 1.0)
 	_expect(t.idle(), "a different card holds the initial call")
 	world_held[0] = false
-	blocked[0] = true
-	_tick_tajny(t, Tajny.AFTER_WIN + 1.0)
-	_expect(t.idle(), "a food order holds the initial call")
-	blocked[0] = false
 	_tick_tajny(t, Tajny.AFTER_WIN - 0.5)
 	_expect(t.idle(), "the call waits the eligible delay")
 	_tick_tajny(t, 0.5)
@@ -833,6 +830,7 @@ func _first_call() -> void:
 	dlg.free()
 	await _first_call_with_unfinished_lesson()
 	_win_call_hold_cap()
+	await _first_call_over_order()
 
 
 ## A tour let go (driven past, 400 m, 90 s) queues the call at once and holds ordinary orders only
@@ -863,6 +861,63 @@ func _win_call_hold_cap() -> void:
 	w.free()
 	hud.free()
 	dlg.free()
+
+
+## Review 2026-12-21, OP21-B2: the stands wait for Kebabulo's call, so a GŁODNO order taken before it
+## must not hold it back (the player stood at a silent stand for up to WIN_HOLD_MAX s). On the real HUD,
+## where a taken order is a quest (main.gd `quest_on`) and the pickup has its status card; a real run
+## still keeps the call out.
+func _first_call_over_order() -> void:
+	for how: String in ["free", "order", "run"]:
+		var vp := SubViewport.new()
+		vp.size = Vector2i(1266, 585)
+		root.add_child(vp)
+		var hud := Hud.new()
+		vp.add_child(hud)
+		var dlg := Dialogue.new()
+		root.add_child(dlg)
+		var w := SaveWallet.new()
+		First10.prepare_career(w)
+		var t := _opening_install(w, hud, dlg)
+		var pin := {} if how == "free" else {"order": true, "at": Vector2(100, 100)}
+		var tracking := MapTrack.new()
+		tracking.pin(pin)
+		var director := Activities.new(func() -> bool: return tracking.order_on(pin))
+		director.wallet = w
+		director.opening_caller = t
+		director.player_world_block = func(_closing: Activity, _air_ok: bool) -> String: return "a run" if how == "run" else ""
+		director.add(t)
+		hud.quest_on = func() -> bool: return director.focus(tracking.order_on(pin), null)
+		var jobs := Jobs.new()
+		jobs.hud = hud
+		if how != "free":
+			jobs.pickup_status(120, false)
+		w.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_PAID
+		hud.messages.arm_opening()
+		hud.messages.start_control()
+		hud.messages.control_tick(60.0)
+		t.queue_win_call(false)
+		var rang := INF
+		for k in 60:
+			hud._frame(0.5)
+			_tick_tajny(t, 0.5)
+			if t.phase == Tajny.Phase.RING:
+				rang = (k + 1) * 0.5
+				break
+		await process_frame  # the card's layout
+		hud._frame(0.5)
+		if how == "order":
+			_expect(hud.messages.context == Messages.QUEST and not hud.ring_ok(), "a taken order is a quest to every other caller")
+		if how == "run":
+			_expect(rang == INF, "a real run still keeps Kebabulo's call out")
+		else:
+			_expect(rang <= Tajny.AFTER_WIN + 1.0 and hud.call_visible(), "Kebabulo rings about ten seconds after the win (%s: %.1f s)" % [how, rang])
+		jobs.free()
+		t.free()
+		w.free()
+		dlg.free()
+		vp.free()
+		await process_frame
 
 
 func _first_call_with_unfinished_lesson() -> void:

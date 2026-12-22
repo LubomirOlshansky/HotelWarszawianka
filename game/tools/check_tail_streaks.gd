@@ -28,6 +28,8 @@ func _run() -> void:
 	for spec: Array in [["car", 2.325, 0.6], ["bus", 9.0, 0.85]]:
 		_check_mesh(spec[0], Models.headlight_pools(spec[1], spec[2], 13.0, true, 0.42, null, true), spec[1])
 	var glow := FileAccess.get_file_as_string("res://shaders/glow.gdshader")
+	if glow.contains("INSTANCE_CUSTOM"):
+		_fail("glow.gdshader: traffic's shared buffer carries packed lamp flags, the pool shader must ignore them")
 	if not glow.contains("float tail = max(player, float(soft_fan)) * step(0.0, VERTEX.z);"):
 		_fail("glow.gdshader: traffic (soft_fan) tails are not shortened and wet-gated like the player's")
 	if not glow.contains("smooth_beam = max(player, float(soft_fan));"):

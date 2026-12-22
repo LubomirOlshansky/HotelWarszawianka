@@ -2637,7 +2637,6 @@ class ToyTajny extends Node:
 	var open_quests: Callable
 	var wait_first: Callable
 	var on_later: Callable
-	var automatic_offers_held: Callable
 	func holds_opening() -> bool:
 		return held
 

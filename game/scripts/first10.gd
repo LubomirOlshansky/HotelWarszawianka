@@ -1564,7 +1564,6 @@ func _keep(key: String, value: Variant, persist := true) -> void:
 func link_tajny(tajny: Node) -> void:
 	tajny.open_quests = open_quests
 	tajny.wait_first = first_win_waits
-	tajny.automatic_offers_held = automatic_offers_held
 	if jobs != null and "call_first" in jobs and tajny.has_method("win_call_pending"):
 		jobs.call_first = tajny.win_call_pending  # no ordinary order before Kebabulo's opening call
 	if tajny.has_signal("opening_skipped") and not tajny.opening_skipped.is_connected(_on_opening_skipped):

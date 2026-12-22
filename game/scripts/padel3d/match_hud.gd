@@ -37,7 +37,12 @@ const CALL_TIME: float = 0.9
 const CARD_TIME: float = 1.9
 const SHOT_TIME: float = 0.725
 const FADE_TIME: float = 0.25
+## The swipe's trail stays this long after the finger is up. Its ring sits clear of a fingertip.
+const TRAIL_TIME: float = 0.35
+const TRAIL_RING: float = 30.0
 const NO_SETS := Vector2i(-1, -1)
+const STICK_PAD: float = 24.0
+const COUNT_WIDTH: float = 48.0
 const SCORE_NAME_SIZE: int = 14
 const SCORE_NAME_WIDTH: float = 112.0
 const SCORE_SET_WIDTH: float = 28.0
@@ -89,6 +94,10 @@ var _card_ours: bool = true
 var _serve_mode: bool = true
 var _high: bool = false
 var _charge: float = 0.0
+## The finger's trail in HUD units while it swipes, and what is left of it after it let go.
+var _trail := PackedVector2Array()
+var _trail_power: float = 0.0
+var _trail_left: float = 0.0
 var _stick_on: bool = false
 var _stick_origin: Vector2 = Vector2.ZERO
 var _stick_offset: Vector2 = Vector2.ZERO
@@ -210,6 +219,11 @@ func show_point(title: String, detail: String, ours := true, tip := "") -> void:
 	queue_redraw()
 
 
+## Takes the point card down: the next ball is in play, or the player asked for it.
+func clear_point() -> void:
+	_card_left = minf(_card_left, FADE_TIME)
+
+
 ## Hit button reads Serve (serve) or Smash (high ball) or Hit; Slice reads Bandeja on a high ball.
 func set_mode(serve: bool, high: bool) -> void:
 	if serve == _serve_mode and high == _high:
@@ -224,6 +238,20 @@ func set_charge(p: float) -> void:
 	if is_equal_approx(p, _charge):
 		return
 	_charge = p
+	queue_redraw()
+
+
+## The swipe under way: its last points on the screen (px) and the power it has. Empty when no finger
+## swipes; the last trail then fades by itself.
+func set_trail(points: PackedVector2Array, power: float) -> void:
+	if points.is_empty():
+		return
+	_trail.resize(points.size())
+	for i: int in points.size():
+		_trail[i] = points[i] / _scale
+	_trail_power = power
+	_trail_left = TRAIL_TIME
+	set_process(true)
 	queue_redraw()
 
 
@@ -351,12 +379,13 @@ func _process(delta: float) -> void:
 	_call_left = maxf(0.0, _call_left - delta)
 	_card_left = maxf(0.0, _card_left - delta)
 	_shot_left = maxf(0.0, _shot_left - delta)
+	_trail_left = maxf(0.0, _trail_left - delta)
 	_lesson_flash = maxf(0.0, _lesson_flash - delta)
 	if not _lesson_text.is_empty():
 		_ghost_t += delta
 		queue_redraw()
 		return
-	if _call_left <= 0.0 and _card_left <= 0.0 and _shot_left <= 0.0:
+	if _call_left <= 0.0 and _card_left <= 0.0 and _shot_left <= 0.0 and _trail_left <= 0.0:
 		set_process(false)
 	queue_redraw()
 
@@ -387,7 +416,7 @@ func relayout() -> void:
 	var box := Rect2(s.end.x - mx - 98.0, s.end.y - my - 98.0, 98.0, 98.0)
 	var score_size := Vector2(208.0, 56.0)
 	if not _counts.is_empty():
-		score_size = Vector2(160.0, 52.0)
+		score_size = Vector2(176.0, 52.0)
 	elif _sets != NO_SETS:
 		score_size += Vector2(SCORE_SET_WIDTH, 14.0)
 	var score := Rect2(s.position + Vector2(20.0, 10.0), score_size)
@@ -421,7 +450,11 @@ func relayout() -> void:
 	_rects.centre_x = s.get_center().x
 	_layout.scale = _scale
 	_layout.buttons = touch_ui
-	_layout.stick_zone = Rect2(0.0, px.y * 0.5, px.x * 0.4, px.y * 0.5)
+	# The stick as drawn and a thumb's width around it, out to the corner. It used to be an invisible
+	# 40 % x 50 % of the screen, which swallowed swipes made on the left half of the court.
+	var stick: Rect2 = _rects.stick
+	var zone_at: Vector2 = (stick.position - Vector2.ONE * STICK_PAD) * _scale
+	_layout.stick_zone = Rect2(0.0, zone_at.y, (stick.end.x + STICK_PAD) * _scale, px.y - zone_at.y)
 	for key: String in ["stick", "swing", "lob", "special", "camera", "pause"]:
 		var r: Rect2 = _rects[key]
 		_layout[key] = Rect2(r.position * _scale, r.size * _scale)
@@ -496,6 +529,7 @@ func _draw() -> void:
 	if touch_ui:
 		_draw_stick()
 		_draw_shot_buttons()
+		_draw_trail()
 	_draw_hint()
 	_draw_call()
 	_draw_card()
@@ -520,10 +554,12 @@ func _draw_score() -> void:
 	var show_sets: bool = _sets != NO_SETS and _counts.is_empty()
 	var header: float = 14.0 if show_sets else 0.0
 	var middle: float = r.position.y + header + (r.size.y - header) * 0.5
-	var points_x: float = r.end.x - 32.0
+	# "100%" and "/ 20" are wider than a game's points.
+	var box_w: float = 32.0 if _counts.is_empty() else COUNT_WIDTH
+	var points_x: float = r.end.x - box_w
 	_rr(r, PANEL_DARK, 5.0)
-	_rr(Rect2(points_x, r.position.y, 32.0, middle - r.position.y), LIME, 0.0, 0.0, 5.0, 0.0, 0.0)
-	_rr(Rect2(points_x, middle, 32.0, r.end.y - middle), Color(1, 1, 1, 0.13), 0.0, 0.0, 0.0, 5.0, 0.0)
+	_rr(Rect2(points_x, r.position.y, box_w, middle - r.position.y), LIME, 0.0, 0.0, 5.0, 0.0, 0.0)
+	_rr(Rect2(points_x, middle, box_w, r.end.y - middle), Color(1, 1, 1, 0.13), 0.0, 0.0, 0.0, 5.0, 0.0)
 	_rr(Rect2(r.position.x, r.position.y, 3.0, middle - r.position.y), LIME, 0.0, 5.0, 0.0, 0.0, 0.0)
 	_rr(Rect2(r.position.x, middle, 3.0, r.end.y - middle), CORAL, 0.0, 0.0, 0.0, 0.0, 5.0)
 	draw_line(Vector2(r.position.x + 3.0, middle), Vector2(points_x, middle), Color(1, 1, 1, 0.09), 1.0, true)
@@ -535,7 +571,7 @@ func _draw_score() -> void:
 			var y: float = y1 if i == 0 else y2
 			_text(str(row[0]), Vector2(r.position.x + 12.0, y), READING_SIZE, 700, WHITE, 88.0, true)
 			_text(str(row[1]), Vector2(r.position.x + 109.0, y), 14.5, 600, Color("ecf0ea"), 28.0)
-			_text(str(row[2]), Vector2(r.position.x + 144.0, y), READING_SIZE, 800, INK if i == 0 else WHITE, 30.0)
+			_text(str(row[2]), Vector2(points_x + box_w * 0.5, y), READING_SIZE, 800, INK if i == 0 else WHITE, COUNT_WIDTH - 4.0)
 		return
 	_text(_score_name(_name_us), Vector2(r.position.x + 12.0, y1), SCORE_NAME_SIZE, 600, WHITE, SCORE_NAME_WIDTH, true)
 	_text(_score_name(_name_them), Vector2(r.position.x + 12.0, y2), SCORE_NAME_SIZE, 600, WHITE, SCORE_NAME_WIDTH, true)
@@ -646,6 +682,21 @@ func _small_button(r: Rect2, name: StringName, label: String, icon: int) -> void
 	else:
 		_spin_icon(c + Vector2(0.0, -8.8))
 	_text(label, c + Vector2(0.0, 12.0), READING_SIZE, 700, WHITE, r.size.x + 4.0)
+
+
+## The swipe under the finger: a tail that widens towards it, and round the fingertip the power ring
+## (an arc that fills, amber when it is nearly full).
+func _draw_trail() -> void:
+	if _trail_left <= 0.0 or _trail.is_empty():
+		return
+	var a: float = clampf(_trail_left / TRAIL_TIME, 0.0, 1.0)
+	var col: Color = AMBER if _trail_power > 0.9 else LIME
+	for i: int in range(1, _trail.size()):
+		var k: float = float(i) / _trail.size()
+		draw_line(_trail[i - 1], _trail[i], Color(col, 0.75 * k * a), 2.0 + 8.0 * k, true)
+	var at: Vector2 = _trail[_trail.size() - 1]
+	draw_arc(at, TRAIL_RING, 0.0, TAU, 40, Color(0.0, 0.0, 0.0, 0.35 * a), 6.0, true)
+	draw_arc(at, TRAIL_RING, -PI * 0.5, -PI * 0.5 + TAU * clampf(_trail_power, 0.0, 1.0), 40, Color(col, a), 4.0, true)
 
 
 func _draw_shot_buttons() -> void:

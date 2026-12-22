@@ -416,6 +416,11 @@ func _owed_pacing() -> void:
 	hud.calls_ok = false
 	s.mark_result("smola", false)
 	_expect("pacing: Smoła done, Darek is owed", s.owes() and s.owed == "meet")
+	# Review 2026-12-21, OP21-B1: he can't ring in the air, so he does not keep the rescue calls away there.
+	s.owed_tick(0.25, false, true)
+	_expect("pacing: in the air the owed friend holds nobody back, and stays owed", not s.owes() and s.owed == "meet")
+	s.owed_tick(0.0, false, false)
+	_expect("pacing: back on the ground his call goes first again", s.owes() and darek.idle())
 	hud.rings_ok = false
 	s.owed_tick(Story.OWED_CALL + 0.1, false, false)
 	_expect("pacing: no ring while a ringing card may not come up", darek.phase == Activity.Phase.IDLE and s.owed == "meet")
@@ -434,6 +439,11 @@ func _owed_pacing() -> void:
 	_expect("blocked handoff: OK only, the next friend named, nothing presented: %s" % [card],
 			str(card.id) == "" and str(card.line[0]).contains("6/7") and str(card.line[1]).contains("call")
 			and not Story.StoryArc.presented(w.intro, "meet"))
+	darek.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, true, 0.0]
+	card = darek.handoff_offer("meet")
+	_expect("blocked handoff in the air: the card asks to land: %s" % [card],
+			str(card.line[0]).contains("Wyląduj") and str(card.line[1]).contains("Land"))
+	darek.vehicle = Callable()
 	ready[0] = true
 	card = darek.handoff_offer("meet")
 	_expect("handoff that can start: GRAJ, presented", str(card.id) == "meet" and Story.StoryArc.presented(w.intro, "meet"))

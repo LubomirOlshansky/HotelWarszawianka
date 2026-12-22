@@ -177,7 +177,7 @@ const RING_EVERY := 2.6
 const CARD_FACE := 40.0
 const NOTE_W := 236.0
 const TICKER_W := 380.0
-const TOAST_W := 420.0
+const TOAST_W := UiKit.TOAST_W
 ## PT-9: how far (points) the ticker moves as it fades in and out; it stays inside the safe area.
 const TICKER_SLIDE := 18.0
 ## A long ticker line that finds no room at TICKER_W wraps this narrow and tries again.
@@ -1865,21 +1865,10 @@ func set_radio_colour(c: Color) -> void:
 
 
 ## The bitmap supplies HELI. Keep the existing CAR silhouette available throughout flight.
+## The vehicle button's art is a painted icon (art/ui/heli.png, car.png): the helicopter while
+## driving, the car while flying (set_flying swaps it). Nothing is drawn on top of it.
 func _draw_vehicle() -> void:
-	var b := _vehicle_button
-	var c := b.size * 0.5
-	var held := b.is_pressed()
-	var ink := ACCENT if held else INK
-	var u := pt
-	if flying:
-		# A small car from the side: body, cabin, two wheels.
-		b.draw_rect(Rect2(c + Vector2(-11, -1) * u, Vector2(22, 7) * u), ink)
-		b.draw_colored_polygon(PackedVector2Array([c + Vector2(-6, -1) * u, c + Vector2(-3, -7) * u, c + Vector2(5, -7) * u, c + Vector2(8, -1) * u]), ink)
-		b.draw_colored_polygon(PackedVector2Array([c + Vector2(1.5, -2) * u, c + Vector2(1.5, -5.6) * u, c + Vector2(4.4, -5.6) * u, c + Vector2(6.4, -2) * u]), UiKit.NEON_CYAN)
-		for x: float in [-6.0, 6.0]:
-			b.draw_circle(c + Vector2(x, 6.5) * u, 3.2 * u, ink)
-			b.draw_circle(c + Vector2(x, 6.5) * u, 1.3 * u, CARD_BG)
-		return
+	pass
 
 
 ## Keep the radio data API independent of the fixed station label.
@@ -3705,7 +3694,9 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 	if _status_hint != action:
 		_status_hint = action
 		var shape := _hint_shape(action)
-		if shape != _hint_key:
+		if shape == _hint_key:
+			_retext_status_hint(hint, hint_en)
+		else:
 			messages.withdraw("status_hint")
 			_hint_key = shape
 			_hint_left = Chatter.read_time(action) + HINT_HOLD if action != "" else 0.0
@@ -3713,6 +3704,18 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 				_sync_messages()
 				messages.request({"channel": "toast", "priority": Messages.QUEST_LINE, "id": "status_hint",
 						"text_pl": hint, "text_en": hint_en, "expires": _hint_left})
+
+
+## Night meet A4 (21 Dec): a hint that changed only in its numbers (the gap line's metres, a
+## countdown) keeps its toast and timing, as `_hint_shape` decides, but the shown words follow the
+## numbers in place, so the metres on screen are never stale.
+func _retext_status_hint(pl: String, en: String) -> void:
+	if _toast_item.get("id", "") != "status_hint" or not _toast_box.visible:
+		return
+	_toast_item["text_pl"] = pl
+	_toast_item["text_en"] = en
+	_toast.text = Lang.pick(pl, en)
+	_toast_box.reset_size()
 
 
 ## A copy keeps Pause read-only even while status is covered.
@@ -4016,7 +4019,7 @@ func set_flying(on: bool) -> void:
 	_refresh_nav_distance()
 	_drop_arrows()
 	set_vehicle_shown(vehicle_shown)
-	_vehicle_button.get_child(0).visible = not on
+	((_vehicle_button.get_child(0)) as TextureRect).texture = load("res://art/ui/car.png" if on else "res://art/ui/heli.png")
 	_vehicle_button.queue_redraw()
 	brake = false
 	_brake_index = -1
@@ -4233,7 +4236,12 @@ func _over_touch_ui(at: Vector2) -> bool:
 func allows_drag_shift_touch(at: Vector2) -> bool:
 	if not visible or away or touch_off or _pedals_hidden or modal_open() or phone_open() or full_map_open():
 		return false
+	if get_tree() != null and get_tree().paused:
+		return false  # OP21-A7: the HUD runs through a pause; a shift never does
 	if _over_touch_ui(at) or skip_tips_rect().has_point(at) or _on_nitro(at) or _on_arrow(at) != 0:
+		return false
+	# OP21-A2 (Opus 5.6 review): the default sliding strip is the steering thumb's, as the arrows are.
+	if scheme == CLASSIC and not _arrows_on() and _on_strip_hint(at):
 		return false
 	if at.distance_to(_brake_centre()) < _brake_reach():
 		return false
@@ -8511,9 +8519,9 @@ func call_ok() -> bool:
 
 
 ## Callers with their own timing use the current driving context for ring admission.
-func ring_ok() -> bool:
+func ring_ok(over_order := false) -> bool:
 	messages.tick(0.0, context_now(), _kmh)
-	return messages.ring_ok()
+	return messages.ring_ok(over_order)
 
 
 ## The quiet time after a finish is on (messages.gd `quiet`), or the last card is under OFFER_SPACING s
