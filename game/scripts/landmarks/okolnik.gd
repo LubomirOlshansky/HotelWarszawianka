@@ -1,5 +1,5 @@
 extends "res://scripts/landmarks/shared.gd"
-## The houses round Szczygla, Okólnik, Krywulta and the west end of Foksal: the background of the
+## The houses round Szczygla, Okólnik, Krywulta and the west end of Foksal, and Smolna 10A: the background of the
 ## Młotek light reel (2026-12-22). One site per address; shapes from the 3D view, fronts from street
 ## photos (docs/landmarks/specs/<key>.md). Rings run south-west, south-east, north-east, north-west,
 ## so an edge's index is its `Side`; heights are metres over the house's lowest ground.
@@ -67,6 +67,16 @@ const K6_TOP := 35.4
 const K6_FIRST := 4.4
 const K6_STOREY := 3.3
 
+const S10A: PackedVector2Array = [Vector2(22.51, 35.54), Vector2(41.31, 27.74), Vector2(35.9, 14.8), Vector2(17.1, 22.6)]
+## The yard wing towards Smolna 10; it ends flush in the house's own yard wall.
+const S10A_WING: PackedVector2Array = [Vector2(24.6, 40.8), Vector2(30.8, 38.2), Vector2(28.72, 32.96), Vector2(22.51, 35.54)]
+const S10A_WALL := Color("#e9e7e0")
+const S10A_WING_WALL := Color("#d5d3cc")
+const S10A_ROOF := Color("#a9b3b9")
+const S10A_EAVE := 18.2
+const S10A_RISE := 3.2
+const S10A_WING_EAVE := 19.7
+
 const K8: PackedVector2Array = [Vector2(-179.2, -98.5), Vector2(-168.0, -102.6), Vector2(-188.2, -158.2), Vector2(-200.0, -155.7)]
 const K8_NORTH: PackedVector2Array = [Vector2(-200.0, -155.7), Vector2(-188.2, -158.2), Vector2(-212.0, -214.5), Vector2(-220.7, -211.8)]
 const K8_LINK: PackedVector2Array = [Vector2(-168.6, -103.6), Vector2(-160.7, -107.4), Vector2(-163.9, -114.7), Vector2(-171.6, -112.0)]
@@ -90,6 +100,7 @@ func _find_okolnik() -> void:
 	_find_ok("okolnik_9a", [Vector2(-165.0, -158.0)], [O9A])
 	_find_ok("szczygla_8", [Vector2(-155.0, -61.0)], [S8, S8_LINK])
 	_find_ok("kopernika_6", [Vector2(-180.0, -51.0)], [K6, K6_LOW])
+	_find_ok("smolna_10a", [Vector2(30.0, 24.0)], [S10A, S10A_WING])
 	_find_ok("kopernika_8", [Vector2(-184.0, -128.0)], [K8, K8_NORTH, K8_LINK])
 
 
@@ -519,29 +530,39 @@ func _build_okolnik_9(_site: Dictionary) -> void:
 	kit_face(0.0)
 	_hip(width - 1.2, -1.5, 1.7, 2.2, g + 22.4, 1.5, O9_ROOF)
 	# One low metal roof falls from the slab's wall to the courtyard, hipped to the street.
-	_o9_roof(O9_EAST, 2.4)
-	_o9_roof(O9_WEST, 0.0)
+	_lean_to(O9_EAST, 20.4, 2.9, 2.4, O9_ROOF, O9_WALL)
+	_lean_to(O9_WEST, 20.4, 2.9, 0.0, O9_ROOF, O9_WALL)
 	_ok_front(O9_EAST, Side.SOUTH)
 	for spot: Vector2 in [Vector2(3.0, -4.6), Vector2(8.0, -5.2)]:
 		_kbox(spot.x - 0.5, spot.x + 0.5, spot.y - 0.35, spot.y + 0.35, g + 21.0, g + 23.3, OK_WHITE)
 	kit_reel_site("")
 
 
-## A lean-to roof over a wing: high along the slab's wall (the ring's south edge), low on the court.
-func _o9_roof(ring: PackedVector2Array, hip: float) -> void:
+## A lean-to roof over a wing: high along the ring's first edge, low on the opposite one, `hip` metres
+## of slope at the right end (0: none). `wall_up` closes the high side where no neighbour stands.
+func _lean_to(ring: PackedVector2Array, eave: float, rise: float, hip: float, roof: Color, wall: Color, wall_up := false) -> void:
 	var width := _ok_front(ring, Side.SOUTH)
-	var y := _g + 20.4
+	var y := _g + eave
 	var deep := ring[1].distance_to(ring[2])
 	var lap := 0.4
 	var low_a := Vector3(0.0, y, -deep - lap)
 	var low_b := Vector3(width + (lap if hip > 0.0 else 0.0), y, -deep - lap)
-	var high_a := Vector3(0.0, y + 2.9, 0.0)
-	var high_b := Vector3(width - hip, y + 2.9, 0.0)
-	kit_seamed_pitch(low_a, low_b, high_a, high_b, O9_ROOF, 1.8)
+	var high_a := Vector3(0.0, y + rise, 0.0)
+	var high_b := Vector3(width - hip, y + rise, 0.0)
+	kit_seamed_pitch(low_a, low_b, high_a, high_b, roof, 1.8)
 	if hip > 0.0:
-		kit_seamed_pitch(low_b, Vector3(width + lap, y, 0.0), high_b, high_b, O9_ROOF.lightened(0.04), 1.8)
-	# The west end is a wall on both wings: the street wing's is deeper, so it shows over the other roof.
-	_ktri_side(0.0, y, deep, 2.9, O9_WALL)
+		kit_seamed_pitch(low_b, Vector3(width + lap, y, 0.0), high_b, high_b, roof.lightened(0.04), 1.8)
+	# The first end is a wall: where wings step, it shows over the other roof.
+	_ktri_side(0.0, y, deep, rise, wall)
+	if wall_up:
+		_kquad(0.0, width - hip, y, y + rise, 0.0, wall)
+		var a := _w(width - hip, 0.0)
+		var b := _w(width, 0.0)
+		var flat := Vector2(-1, -1)
+		var keep := _mode
+		_mode = M_STONE
+		_tri(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(a.x, y + rise, a.y), Vector3(_b.x, 0.0, _b.y), wall, flat, flat, flat, -1.0)
+		_mode = keep
 
 
 ## The triangle that closes a lean-to roof's end at u, facing back along the front.
@@ -740,6 +761,72 @@ func _k6_grid(side: int, face: String, cells: Array, rows: int) -> void:
 	_kbox(u - 0.14, u + 0.14, 0.0, 0.42, low, high, K6_GRID)
 	for row in rows + 1:
 		_kbox(0.21, width - 0.21, 0.0, 0.40, low + K6_STOREY * row - 0.10, low + K6_STOREY * row + 0.10, K6_GRID)
+
+
+# --- Smolna 10A, the tenement in the yard between Smolna 10 and Młotek ---
+
+func _build_smolna_10a(_site: Dictionary) -> void:
+	kit_reel_site("smolna_10a")
+	_g = minf(_ground_under(S10A), _ground_under(S10A_WING))
+	var g := _g
+	_prism(S10A, g - 0.8, g + S10A_EAVE, S10A_WALL, OK_CLEAR, M_STONE, M_STONE)
+	_prism(S10A_WING, g - 0.8, g + S10A_WING_EAVE, S10A_WING_WALL, OK_CLEAR, M_STONE, M_STONE)
+	_collide(S10A)
+	_collide(S10A_WING)
+	# The yard side, over the drive to Młotek: pairs of windows, and a bay by the end wall that stands
+	# out a little, with one tall window a floor and a narrow light beside it.
+	var width := _ok_front(S10A, Side.SOUTH)
+	_ok_homes("south", [10.4, 12.5], [1.4, 5.0, 8.5, 12.0], 1.9, 0.52, [1, 1], OK_WHITE, true)
+	_ok_homes("south", [10.4, 12.5], [15.6], 1.5, 0.52, [1, 1], OK_WHITE, true, [], 5)
+	_kbox(14.0, width, 0.0, 0.5, g - 0.8, g + S10A_EAVE - 0.02, S10A_WALL.lightened(0.04))
+	kit_face(0.5)
+	_ok_homes("bay", [16.9], [1.4, 5.0, 8.5, 12.0], 2.1, 0.58, [1, 1], OK_WHITE, true)
+	_ok_homes("bay", [19.2], [3.4, 7.0, 10.5, 14.0], 1.2, 0.24, [1], OK_WHITE, false, [], 2)
+	kit_face(0.0)
+	# The end wall to Młotek is blank but for a column of stair lights and two attic windows.
+	_ok_front(S10A, Side.EAST)
+	_ok_homes("stair", [7.4], [3.7, 7.6, 11.4, 15.2], 0.62, 0.42, [1], OK_WHITE, false, [], 2)
+	_ok_homes("attic", [7.4, 10.2], [18.0], 0.95, 0.36, [1], OK_WHITE, false, [], 6)
+	# The garden side: seven windows a floor, a string course, and two gabled bays under the eaves.
+	_ok_front(S10A, Side.NORTH)
+	_ok_homes("north", [2.5, 5.4, 7.1, 10.2, 13.3, 15.1, 17.9], [4.6, 8.2, 11.6], 1.75, 0.48, [1, 1], OK_WHITE, true, [], 2)
+	kit_ledge(0.0, width, g + 14.2, 0.28, OK_WHITE, 0.2)
+	_ok_homes("north", [2.5, 10.2, 17.9], [15.1], 1.8, 0.45, [1, 1], OK_WHITE, false, [], 5)
+	for u: float in [6.25, 14.2]:
+		_kbox(u - 1.75, u + 1.75, 0.0, 0.35, g + 14.5, g + 17.5, S10A_WALL.lightened(0.04))
+		kit_face(0.35)
+		kit_reel_tag("dormer", 5, int(u))
+		kit_home_window(u, g + 15.1, 1.8, 1.2, [1, 1, 1], OK_WHITE, OK_GLASS)
+		kit_face(0.0)
+		kit_pediment(u, 1.95, g + 17.5, 0.65, S10A_WALL, S10A_ROOF)
+	_ok_front(S10A, Side.WEST)
+	_ok_homes("west", [4.6, 7.4], [12.4, 15.6], 1.2, 0.34, [1], OK_WHITE, false, [], 4)
+	# The wing: a round light over one column of windows; its roof falls from the west wall to the yard.
+	var wing := _ok_front(S10A_WING, Side.EAST)
+	_ok_homes("wing", [wing * 0.52], [3.7, 7.0, 10.3, 13.5], 1.75, 0.55, [1, 1], OK_WHITE, true)
+	kit_reel_tag("wing", 5, 0)
+	kit_round_window(_w(wing * 0.52, 0.0), _a, _b, g + 16.9, g + 17.4, 0.42, OK_WHITE)
+	_ok_front(S10A_WING, Side.WEST)
+	_ok_homes("wing_west", [3.0], [12.4, 15.6], 1.2, 0.34, [1], OK_WHITE, false, [], 4)
+	_s10a_roofs()
+	kit_reel_site("")
+
+
+## A pale seamed roof with a gable at both ends and a row of stacks along the ridge; the wing's lean-to
+## is higher and hipped towards Smolna 10.
+func _s10a_roofs() -> void:
+	var g := _g
+	var width := _ok_front(S10A, Side.SOUTH)
+	var deep := S10A[1].distance_to(S10A[2])
+	_ok_pitched(width, deep, S10A_EAVE, S10A_RISE, 0.0, 0.0, S10A_ROOF, S10A_WALL, 1.6, 0.6)
+	var ridge := g + S10A_EAVE + S10A_RISE
+	for u: float in [0.45, 8.6, 12.0, 15.6, width - 0.45]:
+		_kbox(u - 0.38, u + 0.38, -deep * 0.5 - 0.8, -deep * 0.5 + 0.8, ridge - 0.7, ridge + 1.3, OK_WHITE)
+	_kbox(14.2, 15.0, -3.1, -2.1, ridge - 2.4, ridge - 0.3, OK_WHITE)
+	var wing := PackedVector2Array([S10A_WING[3], S10A_WING[0], S10A_WING[1], S10A_WING[2]])
+	_lean_to(wing, S10A_WING_EAVE, 2.6, 2.4, S10A_ROOF.darkened(0.06), S10A_WING_WALL, true)
+	_ok_front(S10A_WING, Side.WEST)
+	_kbox(2.0, 2.9, -2.6, -1.8, g + S10A_WING_EAVE + 0.8, g + S10A_WING_EAVE + 3.0, OK_WHITE)
 
 
 # --- Kopernika 8/18 ---

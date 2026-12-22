@@ -1815,6 +1815,9 @@ const INFO := {
 	"okolnik_9": ["Okólnik 9",
 			"Biała kamienica wciśnięta między blok a bibliotekę.",
 			"A white tenement squeezed between the tower block and the library."],
+	"smolna_10a": ["Smolna 10A",
+			"Biała kamienica schowana na podwórku, między blokiem a Młotkiem.",
+			"A white tenement tucked into the yard, between the flats and Młotek."],
 	"okolnik_9a": ["Okólnik 9A",
 			"Biała kamienica pod zielonym dachem, tuż za biblioteką.",
 			"A white house under a green roof, right behind the library."],
@@ -4510,6 +4513,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_foksal_city", [s])
 			"okolnik_9":
 				_run(&"_build_okolnik_9", [s])
+			"smolna_10a":
+				_run(&"_build_smolna_10a", [s])
 			"okolnik_9a":
 				_run(&"_build_okolnik_9a", [s])
 			"szczygla_8":

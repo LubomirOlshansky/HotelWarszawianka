@@ -1348,6 +1348,7 @@ smolensk
 smolna23
 smolna38
 smolna_10
+smolna_10a
 smolna_12
 smolna_14
 smolna_16
