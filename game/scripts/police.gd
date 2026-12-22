@@ -786,6 +786,8 @@ func _perceive() -> void:
 				if _raise("second unit %d" % u.number, true):
 					_engage(u, "chaser")
 					break  # the next patrol has to wait for the new level's hold
+	if phase == Phase.CHASE:
+		chase_route.perceive(_edge, _xz(p))
 	_lane_check()
 
 

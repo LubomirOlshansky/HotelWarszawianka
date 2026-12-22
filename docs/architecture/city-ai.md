@@ -295,6 +295,11 @@ The gentle police: warnings and jokes, never a fine. Read docs/design/police.md 
   their goal remade only when it moves (`retarget`), their top the chase's own (`v_cap`). The race
   bench's `chase` races drive the same object, old driver against new. The search, the escort, the
   blockers and the roadblocks still drive the old way (no plan).
+- **Turning round** (`police/turn_round.gd`, 2026-12-22): ticked with the perception. A chaser whose
+  way back is much shorter than its way on brakes and turns: anywhere on one road, across a strip
+  only at a place of `data/turn_gaps.json`. `traffic.turn_round` drives the arc.
+- **Making way** (`siren_way.gd`, 2026-12-22, called by traffic.gd): what town cars do ahead of any
+  car with its lights on (`ask`, `pull_over`) and how that car finds its way between them (`steer`).
 - **City guards** on foot (`police/guards.gd`, `guard_unit.gd`) are fixed pedestrians with a tree.
 - **The pull-over talk** is Dialogue Manager (`game/dialogue/police.dialogue`,
   `police_balloon.gd`, `police_talk.gd`); words in `data/dialogue.json`.

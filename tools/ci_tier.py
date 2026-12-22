@@ -56,7 +56,7 @@ DOCS = [
 CONTENT_DATA = [
     "bar_crawl", "boat_race", "brand_denylist", "cassettes", "dialogue", "districts", "eggs", "kadr",
     "palace_lights", "places", "police_guards", "police_traps", "race_bench", "race_cuts", "radio",
-    "shisha", "syrenki", "taxi_stories", "then_cards",
+    "shisha", "syrenki", "taxi_stories", "then_cards", "turn_gaps",
 ]
 CONTENT = ["game/dialogue/*", "game/audio/*", "game/art/*", "game/icon.png"] + [
     "game/data/%s.json" % name for name in CONTENT_DATA

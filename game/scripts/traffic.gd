@@ -47,6 +47,7 @@ const BikeRiders := preload("res://scripts/bike_riders.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Manners := preload("res://scripts/traffic_manners.gd")
+const SirenWay := preload("res://scripts/siren_way.gd")
 
 enum Kind { CAR, TAXI, VAN, BUS, POLICE, BIKE, NODE }
 ## Direction from the driver's seat. Hazards request both sides on the same local beat.
@@ -126,6 +127,10 @@ const SIREN_SLOW := 8.3
 ## Cars this far ahead of a police car with its lights on (same way) give way, for this long.
 const YIELD_REACH := 30.0
 const YIELD_TIME := 3.0
+## A chaser that turns round (`turn_round`) brakes for the place at TURN_BRAKE m/s².
+const TURN_BRAKE := 8.0
+## The pace follows its limit this much late (s): the braking begins that much earlier.
+const TURN_LEAD := 0.4
 ## The crash scenes: a car stopped within PARKED_LOOK m behind a parked car in its lane changes
 ## lane after PARKED_WAIT s (the queue drives round the scene, one by one).
 const PARKED_LOOK := 12.0
@@ -982,6 +987,15 @@ class Driver:
 	var goal := Vector2.INF
 	## Any car: giving way to a police car with its lights on (seconds left: the kerb lane, slow).
 	var yield_t := 0.0
+	## ... and how far it has pulled over for it, m right of its lane (siren_way.gd `aside`).
+	var aside := 0.0
+	## A police car with its lights on: seconds its way between the cars ahead still holds
+	## (siren_way.gd `steer`; the way itself is `swerve`).
+	var way_t := 0.0
+	## A police chaser about to turn round (police/turn_round.gd): the speed it turns at (0: it does
+	## not) and where on its street.
+	var turn_v := 0.0
+	var turn_s := 0.0
 	## The night-buses loop (buses.gd): a bus sent to a stop drives there (its route) and stops
 	## with its front at `halt_s` on edge `halt_e` (-1: none), moves `halt_pull` m towards the
 	## kerb, stands `halt_wait` s (`halting` while it does; INF: until buses.gd lets it go) and
@@ -2227,6 +2241,9 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.edge_visits.clear()
 	d.edge_exits.clear()
 	d.yield_t = 0.0
+	d.aside = 0.0
+	d.way_t = 0.0
+	d.turn_v = 0.0
 	d.cross_ignore = 0.0
 	d.cross_wait = 0.0
 	d.tram_gap = INF
@@ -2802,19 +2819,13 @@ func police() -> Array[Driver]:
 	return out
 
 
-## Cars up to YIELD_REACH ahead of a police car with its lights on, in its lane or the next
-## one it turns into, give way: the kerb lane and YIELD_SPEED for YIELD_TIME (police.md 4).
+## The cars ahead of a police car with its lights on make way: slower, over to the side
+## (siren_way.gd; police.md 4). One siren asks every few ticks: what it asked holds YIELD_TIME s.
 func _give_way_to_sirens() -> void:
-	for p in _sirens:
-		if not p.active or p.parked or p.reg < 0:
-			continue
-		for o in _lane_cars[p.reg]:
-			if o != p and gives_way(o) and o.ls > p.ls and o.ls - p.ls < YIELD_REACH:
-				o.yield_t = YIELD_TIME
-		if not p.in_conn and p.next_reg >= 0 and graph.e_s1[p.edge] - p.s < YIELD_REACH:
-			for o in _lane_cars[p.next_reg]:
-				if gives_way(o) and o.ls - graph.e_s0[p.next_edge] < YIELD_REACH - (graph.e_s1[p.edge] - p.s):
-					o.yield_t = YIELD_TIME
+	for i in _sirens.size():
+		var p := _sirens[i]
+		if (_tick + i) % SirenWay.PERIOD == 0 and p.active and not p.parked and p.reg >= 0:
+			SirenWay.ask(self, p)
 
 
 ## A town vehicle that gives way to a siren: every kind of the band and the bikes, not the police
@@ -3120,6 +3131,7 @@ func _enter_edge(d: Driver, e: int, lane: int, s: float, replacing := false, kee
 	d.s = s
 	d.seg = graph.e_first[e]
 	d.in_conn = false
+	d.aside = 0.0
 	if not keep_move:
 		d.off = graph.lane_offset(e, lane)
 		d.off_target = d.off
@@ -4092,10 +4104,12 @@ func _drive(d: Driver, dt: float) -> void:
 			v0 = minf(v0, graph.e_speed[e] * CRAZY_OVER[d.crazy])
 	if d.v_cap > 0.0:
 		v0 = d.v_cap  # loop 3g-1: a chaser's own top speed
+	if d.turn_v > 0.0 and not d.in_conn:
+		v0 = minf(v0, sqrt(d.turn_v * d.turn_v + 2.0 * TURN_BRAKE * maxf(d.turn_s - d.s - d.v * TURN_LEAD, 0.0)))
 	if d.yield_t > 0.0:
 		# Loop 3g-1: giving way to a police car with its lights on.
 		d.yield_t -= dt
-		v0 = minf(v0, YIELD_SPEED)
+		v0 = minf(v0, YIELD_SPEED if d.in_conn or absf(d.aside - SirenWay.aside(self, d)) > SirenWay.ASIDE_DONE else SirenWay.ASIDE_SPEED)
 	if d.shoulder != 0.0:
 		v0 = minf(v0, SHOULDER_SPEED)
 	if d.pass_t > 0.0:
@@ -4191,6 +4205,10 @@ func _drive(d: Driver, dt: float) -> void:
 			d.swerve = 0.0
 	if by_place:
 		lat = _lat_at(e, d.s, Vector2(d.pos.x, d.pos.z))
+		if d.lights:
+			d.way_t -= dt
+			if (_tick + d.slot) % SirenWay.LOOK_EVERY == 0 and d.pass_t <= 0.0 and d.shoulder == 0.0 and d.move_state == Manners.Move.FOLLOW:
+				SirenWay.steer(self, d, lat)
 		if d.pass_t > 0.0:
 			# (A pass given up, falling back: as near its lane as the car beside it lets it.)
 			if not d.pass_back:
@@ -4208,9 +4226,13 @@ func _drive(d: Driver, dt: float) -> void:
 			else:
 				side_to = d.off + rel.dot(RaceLine.right(way)) + d.shoulder * ((d.size.x + PLAYER_WIDE) * 0.5 + SIDE_CLEAR + 0.1)
 		elif d.move_state < Manners.Move.SIGNAL_AND_CHECK and (d.swerve != 0.0 or d.swerve_now != 0.0):
-			# Steering round a car that stands with its side in the way: within its road.
-			var room := (graph.e_lw[e] - d.size.x) * 0.5 + SWERVE_OVER
-			side_to = clampf(side_to + d.swerve, minf(side_to, graph.lane_offset(e, 0) - room), maxf(side_to, graph.lane_offset(e, graph.e_lanes[e] - 1) + room))
+			if d.way_t > 0.0:
+				# Between the cars that make way for its siren (siren_way.gd kept it on the road).
+				side_to += d.swerve
+			else:
+				# Steering round a car that stands with its side in the way: within its road.
+				var room := (graph.e_lw[e] - d.size.x) * 0.5 + SWERVE_OVER
+				side_to = clampf(side_to + d.swerve, minf(side_to, graph.lane_offset(e, 0) - room), maxf(side_to, graph.lane_offset(e, graph.e_lanes[e] - 1) + room))
 	if d.squeeze > 0.0 and Manners.scene_queue(scene_hint, d):
 		d.squeeze = 0.0
 	if d.squeeze <= 0.0:
@@ -4616,9 +4638,6 @@ func _drive(d: Driver, dt: float) -> void:
 				_change_lane(d, 12.0)
 	if d.move_merge_possible:
 		_lane_moves.offer_merge(self, d)
-	if d.yield_t > 0.0 and d.route.is_empty() and not d.in_conn and not recovering and d.lane < graph.e_lanes[e] - 1:
-		# Loop 3g-1: over to the kerb lane for the police car behind.
-		_change_lane_to(d, graph.e_lanes[e] - 1)
 	var dazed := d.daze > 0.0
 	var swerve_creep := swerve_gap < INF and gap == swerve_gap and yield_gap > gap \
 			and not dazed and not d.held and d.stun <= 0.0 and not d.arrived
@@ -4651,6 +4670,9 @@ func _drive(d: Driver, dt: float) -> void:
 			d.swerve_now = d.off - to if d.pass_t <= 0.0 and d.block_t <= 0.0 and (d.swerve != 0.0 or d.swerve_now != 0.0) else 0.0
 		else:
 			if d.move_state < Manners.Move.SIGNAL_AND_CHECK or d.move_state == Manners.Move.DISPLACED:
+				if d.yield_t > 0.0 or d.aside != 0.0:
+					SirenWay.pull_over(self, d, dt)
+					to += d.aside
 				d.off = move_toward(d.off, to, (4.0 if racer else TOWN_LANE_SPEED) * dt)
 			if d.line == null:
 				d.off_v = 0.0  # (on its line through a junction it moves over by `line_dyn`)
@@ -4849,6 +4871,10 @@ func _drive(d: Driver, dt: float) -> void:
 				if d.ovt_leader_id != 0 and Manners.LaneMoves.overtake_landing(graph, d, d.next_edge, d.next_lane) < 0:
 					Manners.LaneMoves.clear_overtake(d)
 				_line_settle(d)
+				if d.aside != 0.0:
+					# Pulled over for a siren at the junction: from there back onto its way through it.
+					d.line_carry += RaceLine.right(graph.direction(e, graph.e_s1[e])) * d.aside
+					d.aside = 0.0
 				d.in_conn = true
 				if d.on_cut and not d.ghost:
 					_committed_cuts[d] = true
@@ -6296,28 +6322,60 @@ func _uturn_landing(d: Driver) -> float:
 ## road's nearest lane. False while a car is in that lane there (or coming: 2 s of its speed),
 ## beside it in a lane it has to cross, or the player's car is in the way.
 func _u_turn(d: Driver) -> bool:
-	var e := d.edge
-	var rev := graph.e_reverse[e]
+	var rev := graph.e_reverse[d.edge]
 	var to_s := _uturn_landing(d)
 	if d.edge_wait >= 0.0 and (to_s < graph.e_open[rev] + d.length * 0.5 or to_s + d.length * 0.5 >= graph.e_shut[rev]):
 		return false
+	var curve := _turn_curve(d, rev, to_s)
+	if not _turn_free(d, rev, to_s, curve):
+		return false
+	_turn_over(d, rev, to_s, curve, BACK_TURN)
+	return true
+
+
+## A police chaser turns round (police/turn_round.gd): from where it drives now over to the inmost
+## lane of `f` at `to_s` (the road the other way, or the other carriageway across the strip), at
+## `speed` m/s. False while a car, a tram or the player's car is in the way.
+func turn_round(d: Driver, f: int, to_s: float, speed: float) -> bool:
+	if d.in_conn or d.back != BACK_NONE or absf(graph.height(d.edge, d.s) - graph.height(f, to_s)) > BODY_LEVEL_GAP:
+		return false
+	var curve := _turn_curve(d, f, to_s)
+	if not _turn_free(d, f, to_s, curve):
+		return false
+	if trams != null:
+		for t: float in [0.25, 0.5, 0.75]:
+			if _tram_at_spawn(LaneGraph.bezier(curve, t), graph.height(d.edge, d.s)):
+				return false
+	_begin_turn_back(d, Vector2i(f, 0))
+	d.turns_back -= 1  # (no street found blocked)
+	_turn_over(d, f, to_s, curve, speed)
+	return true
+
+
+func _turn_curve(d: Driver, rev: int, to_s: float) -> PackedVector2Array:
+	var p0 := graph.point_at(d.edge, d.s, d.off)
+	var d0 := graph.direction(d.edge, d.s)
+	var p3 := graph.point_at(rev, to_s, graph.lane_offset(rev, 0))
+	var reach := maxf(absf((p3 - p0).cross(d0)) * 0.6, 3.0)
+	return PackedVector2Array([p0, p0 + d0 * reach, p3 - graph.direction(rev, to_s) * reach, p3])
+
+
+## No car in the lane it comes out in, nor beside it in a lane it crosses, nor the player's car.
+func _turn_free(d: Driver, rev: int, to_s: float, curve: PackedVector2Array) -> bool:
 	for o in _lane_cars[graph.e_lane0[rev]]:
 		var rel: float = o.ls - to_s
 		var room: float = (o.length + d.length) * 0.5
 		if rel < room + 2.0 and rel > -(room + 1.0 + o.v * 2.0):
 			return false
 	for k in d.lane:
-		for o in _lane_cars[graph.e_lane0[e] + k]:
+		for o in _lane_cars[graph.e_lane0[d.edge] + k]:
 			if absf(o.ls - d.s) < (o.length + d.length) * 0.5 + 3.0:
 				return false
-	var p0 := graph.point_at(e, d.s, d.off)
-	var d0 := graph.direction(e, d.s)
-	var p3 := graph.point_at(rev, to_s, graph.lane_offset(rev, 0))
-	var d3 := graph.direction(rev, to_s)
-	var reach := maxf(absf((p3 - p0).cross(d0)) * 0.6, 3.0)
-	var curve := PackedVector2Array([p0, p0 + d0 * reach, p3 - d3 * reach, p3])
-	if _player_in(d, curve):
-		return false
+	return not _player_in(d, curve)
+
+
+func _turn_over(d: Driver, rev: int, to_s: float, curve: PackedVector2Array, speed: float) -> void:
+	var e := d.edge
 	RaceCommit.enter_back_connector(self, d)
 	d.conn = curve
 	d.conn_len = LaneGraph.bezier_length(curve)
@@ -6328,7 +6386,7 @@ func _u_turn(d: Driver) -> bool:
 	d.next_edge = rev
 	d.next_lane = 0
 	d.next_reg = graph.e_lane0[rev]
-	d.v_turn = BACK_TURN
+	d.v_turn = speed
 	d.in_conn = true
 	d.cu = 0.0
 	_register(d, d.next_reg)
@@ -6339,7 +6397,6 @@ func _u_turn(d: Driver) -> bool:
 	d.on_cut = false
 	d.mistake_side = 0.0
 	d.snow_slip = false
-	return true
 
 
 ## Check only the arc the car still has to travel, with the same footprint as the entry check.
@@ -6396,7 +6453,8 @@ func _reverse_uturn(d: Driver, dt: float) -> void:
 	if d.cu <= 0.0:
 		# A remembered obstruction can expire while we are boxed into
 		# the turn. Rejoin the forward route before trying that arc again.
-		d.back = BACK_NONE if d.recovery != null and not d.chase and _forward_route_ready(d) else BACK_ROOM
+		# (Nor does a chaser that turned round of its own accord: police/turn_round.gd asks again.)
+		d.back = BACK_NONE if (d.recovery != null and not d.chase and _forward_route_ready(d)) or d.next_edge != graph.e_reverse[d.edge] else BACK_ROOM
 		d.back_v = 0.0
 		d.back_wait = -EDGE_RETRY if d.back == BACK_ROOM else 0.0
 		_leave_uturn(d)
@@ -6666,7 +6724,12 @@ func _place(d: Driver) -> void:
 			# on: following its sideways step alone it stood across the lane beside it.)
 			var way := graph.direction(e, minf(d.s, graph.e_len[e]))
 			var road := atan2(-way.x, -way.y)
-			heading = road + clampf(angle_difference(road, heading), -CRAWL_TURN_MOST, CRAWL_TURN_MOST)
+			var most := SirenWay.WAY_YAW if d.way_t > 0.0 else CRAWL_TURN_MOST
+			heading = road + clampf(angle_difference(road, heading), -most, most)
+		elif d.aside != 0.0:
+			var way := graph.direction(e, minf(d.s, graph.e_len[e]))
+			var road := atan2(-way.x, -way.y)
+			heading = road + clampf(angle_difference(road, heading), -SirenWay.ASIDE_YAW, SirenWay.ASIDE_YAW)
 		d.yaw = lerp_angle(d.yaw, heading, POSE_TURN_BLEND)
 	if d.move_state >= Manners.Move.CROSS:
 		var fwd := graph.direction(e, d.s)

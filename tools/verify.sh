@@ -369,6 +369,10 @@
 # final lines, the save (round trip, a v2/v1 file without [ladder], --nosave writes nothing,
 # --ladder=N) and, from the committed centrum.json's lane graph, the final "Trzy mosty"'s three
 # bridges (east, west, east), its legs and its start and finish (CI too). Human rivals (2026-11-05):
+# Smarter police (2026-12-22): `sirenway` runs game/tools/check_siren_way.gd: with real traffic a chaser with
+# its lights on gets past the town's cars on narrow streets and avenues, touches none, and turns round after a
+# player who went back on the other side; `turngaps` holds game/data/turn_gaps.json (tools/bake_turn_gaps.py)
+# against the committed centrum.json.
 # `racecuts` runs game/tools/check_race_cuts.gd: the racers' shortcuts (game/data/race_cuts.json from
 # tools/race_cuts.py) snap to the lane graph, knowledge per rival, the routing with them never longer,
 # 60 races driven with traffic.gd's own cut choice all arrive and some take a cut, the rivals' human
@@ -2201,6 +2205,18 @@ for s in $want; do
 		citynow) check citynow '^check_city_now:' --script res://tools/check_city_now.gd ;;
 		# Wild boar families (dziki.gd, 2026-12-20): the rules, the owner on a fake park, the dog slots, the data.
 		dziki) check dziki '^check_dziki:' --script res://tools/check_dziki.gd ;;
+		# Smarter police (2026-12-22): the town's cars let a chaser past, and it turns round after a player who does.
+		sirenway) check sirenway '^check_siren_way:' --script res://tools/check_siren_way.gd ;;
+		# The places it may cross the middle of an avenue at fit the committed map (~4 s, no Godot).
+		turngaps)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/bake_turn_gaps.py --check > $logs/turngaps.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "turngaps" $secs "$(grep -m1 '^bake_turn_gaps: OK' $logs/turngaps.log)" ;;
+				*) row FAIL "turngaps" $secs "$(tail -1 $logs/turngaps.log | cut -c1-200) ($logs/turngaps.log)" ;;
+			esac ;;
 		# PT-55: the collision bodies go to the cars nearest the player, and stay with them.
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# PR #1555: the same check with the sector split, so its ramp, bridge and tram-deck level cases run (smoke).
