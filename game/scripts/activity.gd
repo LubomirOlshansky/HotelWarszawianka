@@ -855,7 +855,7 @@ func handoff_id() -> String:
 func handoff_offer(nid: String) -> Dictionary:
 	if handoff_ready.is_valid() and not bool(handoff_ready.call(nid, self)):
 		handoff_step(nid, "blocked")
-		return {"id": "", "line": handoff_unavailable(nid), "buttons": PackedStringArray(["OK"])}
+		return {"id": "", "line": handoff_unavailable(nid, bool(vehicle.call()[2]) if vehicle.is_valid() else false), "buttons": PackedStringArray(["OK"])}
 	QuestBook.StoryArc.present(wallet, nid)
 	_handoff_pending = nid
 	_handoff_card = nid
@@ -867,9 +867,10 @@ func handoff_offer(nid: String) -> Dictionary:
 
 ## The blocked handoff's line: the next friend calls as soon as the player is free ("Aga z IT
 ## zadzwoni, jak wylądujesz..."), with the chapter's number, so the player knows what comes next.
-static func handoff_unavailable(nid: String) -> Array:
+## `flying`: nobody's phone rings in the air, so the line asks the player to land.
+static func handoff_unavailable(nid: String, flying := false) -> Array:
 	var c := QuestBook.StoryArc.chapter(nid)
-	return QuestBook.fmt("handoff_unavailable", [QuestBook.StoryArc.number(nid), QuestBook.StoryArc.ids().size(),
+	return QuestBook.fmt("handoff_land" if flying else "handoff_unavailable", [QuestBook.StoryArc.number(nid), QuestBook.StoryArc.ids().size(),
 			c.get("title", ["", ""]), c.get("friend", ["", ""])])
 
 

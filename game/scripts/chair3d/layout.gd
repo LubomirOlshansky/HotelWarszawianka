@@ -103,7 +103,7 @@ func _place_race_hits() -> void:
 	}
 	for key: String in geometry:
 		var r := geometry[key]
-		if _left_handed and key in ["stick", "stick_face", "back", "item", "nitro", "drift", "brake", "recover", "recover_wide"]:
+		if _left_handed and key in ["map", "stick", "stick_face", "back", "item", "nitro", "drift", "brake", "recover", "recover_wide"]:
 			r.position.x = w - r.end.x
 		race_hits[key] = rect(r.position.x, r.position.y, r.size.x, r.size.y)
 

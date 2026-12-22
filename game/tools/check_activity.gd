@@ -2014,9 +2014,49 @@ func _story_miss_dedupe() -> void:
 	w.free()
 
 
+class ChapterProbe extends Probe:
+	func _invite_id() -> String:
+		return "tesla"
+
+
+## Review 2026-12-21, OP21-C1: a shown ring is a chapter's only automatic call, so a chase that cuts
+## the next chapter's ring or offer card leaves a missed call to ring back.
+func _chase_keeps_chapter_call() -> void:
+	for answered: bool in [false, true]:
+		var hud := _hud()
+		var w := Wallet.new()
+		w.persistent = false
+		root.add_child(w)
+		w.intro[StoryArc.OPENING_RULES] = 1
+		w.intro["qdone_tajny"] = 1
+		var d := Activities.new()
+		d.wallet = w
+		var a := ChapterProbe.new()
+		a.tag = "chapter"
+		a.hud = hud
+		a.map = _map
+		a.wallet = w
+		a.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false, 0.0]
+		a.clock = func() -> float: return 12.0
+		root.add_child(a)
+		a.setup(_world)
+		a.set_process(false)
+		d.add(a)
+		a.ring()
+		if answered:
+			hud.press(0)
+		_expect(a.phase == (Activity.Phase.OFFER if answered else Activity.Phase.RING), "chase: the chapter's friend is on")
+		d.chase_started()
+		_expect(a.idle() and d.inbox().size() == 1 and str(d.inbox()[0].story) == "tesla",
+				"chase: the next chapter's %s cut by a chase stays as a missed call" % ("offer" if answered else "ring"))
+		a.free()
+		w.free()
+		hud.free()
+
+
 ## Phone review 2026-12-20: what the phone offers, the director lets start. A taken order withdraws
 ## a free-leaving roadside request (PH-01); a chase start clears a ring and an offer without a missed
-## call (B02, R21-1629-1); an inbox callback from the air works for a flown caller only (PH-03).
+## call (B02, R21-1629-1), except the next chapter's (`_chase_keeps_chapter_call`); an inbox callback from the air works for a flown caller only (PH-03).
 func _phone_review_gates() -> void:
 	var hud := _hud()
 	var order_on := [false]
@@ -2043,6 +2083,7 @@ func _phone_review_gates() -> void:
 	_expect(caller.phase == Activity.Phase.OFFER, "gates: an answered call's offer is up")
 	d.chase_started()
 	_expect(caller.idle() and not hud.card_is(caller), "gates: a chase withdraws an offer card, nothing starts under it (B02)")
+	_chase_keeps_chapter_call()
 	var air := _probe(hud, "flown")
 	air.flown = true
 	d.add(air)

@@ -965,6 +965,7 @@ func _check_minor(map: Node3D, digest: PackedStringArray) -> void:
 			problems.append("minor crash: another scene replaced a live occurrence")
 		traffic.remove(witness_car)
 		_check_minor_pass(traffic, cars, digest)
+		_check_racer_squeeze(traffic)
 		cs.step(CrashScenes.TICK)
 		cs.step(CrashScenes.TICK)
 		cs.scene["age"] = cs.scene["life"]
@@ -1023,6 +1024,26 @@ func _check_minor_pass(traffic: Traffic, wrecks: Array, digest: PackedStringArra
 		digest.append("minor bypass and return both signalled with no overlap")
 	traffic.census_move_start = Callable()
 	traffic.remove(d)
+
+
+## A race can start with a scene still standing. A town car in its queue stays solid; a racer in the
+## same lane keeps its squeeze and gets out past the wrecks.
+func _check_racer_squeeze(traffic: Traffic) -> void:
+	var hint := traffic.scene_hint
+	traffic.player_pos = Vector3(hint.span.x, 0.0, -12.0)
+	traffic.player_on_road = true
+	for racer: bool in [false, true]:
+		var d := traffic.add_car(hint.edge, hint.lane, hint.span.x - 12.0, 0, Color.WHITE)
+		if racer:
+			d.race_accel = 4.0
+			traffic.race_to(d, hint.edge, traffic.graph.distances_to(hint.edge))
+		d.squeeze = 2.0
+		traffic._drive(d, 1.0 / 60.0)
+		if racer and d.squeeze <= 0.0:
+			problems.append("scene queue: a racer lost the squeeze that takes it past a live scene")
+		elif not racer and d.squeeze > 0.0:
+			problems.append("scene queue: a town car could drive through the queue behind a scene")
+		traffic.remove(d)
 
 
 func _check_scene_departures(map: Node3D, digest: PackedStringArray) -> void:

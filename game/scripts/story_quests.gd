@@ -442,9 +442,15 @@ func _withdraw(why: String) -> void:
 	greeting = -1
 
 
-## A chapter ended and its next chapter's friend has not phoned yet: every other caller waits.
+## In the air at the last `owed_tick`: the owed friend can't ring there.
+var _owed_in_air := false
+
+
+## A chapter ended and its next chapter's friend has not phoned yet: every other caller waits. Not in
+## the air, where only the flown callers (the rescue line) ring and the friend can't: waiting for him
+## there kept the rescue calls away for the whole flight (review 2026-12-21, OP21-B1).
 func owes() -> bool:
-	return owed != "" and not StoryArc.presented(wallet.intro, owed)
+	return owed != "" and not _owed_in_air and not StoryArc.presented(wallet.intro, owed)
 
 
 ## Queue the next friend so the caller can save its priority with this chapter's first finish.
@@ -500,6 +506,7 @@ func _clear_owed() -> void:
 ## The next chapter's call after a chapter's first finish (OWED_CALL), `dt` s after the last look.
 ## `busy`: a questline or anything else is on; `flying`: in the air (nobody's phone rings there).
 func owed_tick(dt: float, busy: bool, flying: bool) -> void:
+	_owed_in_air = flying
 	if wallet == null or not ("intro" in wallet):
 		return
 	var n := StoryArc.cleared_count(wallet.intro, wallet.jobs)
