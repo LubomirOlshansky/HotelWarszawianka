@@ -51,6 +51,13 @@ static func is_old_adreno(adapter: String) -> bool:
 
 ## The buildings' shader for this GPU: building.gdshader, or its lite copy (made once from the
 ## same code, so the two never drift apart).
+## The prebuilt city's baked material keeps its surfaces; only its shader follows the adapter
+## (the lite copy on the GPUs that need it). main.gd calls this when it opens the streamed city.
+static func apply_prebuilt_building_shader(material: ShaderMaterial) -> void:
+	if lite() and material.shader != null and material.shader.resource_path == BUILDING:
+		material.shader = building_shader()
+
+
 static func building_shader() -> Shader:
 	var full := load(BUILDING) as Shader
 	if not lite():
@@ -61,9 +68,10 @@ static func building_shader() -> Shader:
 	return _building
 
 
-## building.gdshader's code with the lite render mode (unchanged, with an error, when the anchor is gone).
+## Keep the lite render mode and strip the full-only glass blocks before shader compilation.
 static func lite_code(code: String) -> String:
 	if not code.contains(BUILDING_MODE):
 		push_error("gpu_quirks: no \"%s\" in %s" % [BUILDING_MODE, BUILDING])
 		return code
-	return code.replace(BUILDING_MODE, BUILDING_LITE_MODE)
+	var full_glass := RegEx.create_from_string("(?ms)^#ifndef BUILDING_LITE\\n.*?^#endif\\n")
+	return full_glass.sub(code.replace(BUILDING_MODE, BUILDING_LITE_MODE), "", true)
