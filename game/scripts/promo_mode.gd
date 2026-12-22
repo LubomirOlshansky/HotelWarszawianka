@@ -548,7 +548,7 @@ func _build() -> void:
 	_readout_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	_layer.add_child(_readout_box)
 	_readout = Label.new()
-	UiKit.style_label(_readout, "body", _pt, UiKit.T_LABEL)
+	UiKit.style_label(_readout, "body", _pt, UiKit.T_FINE)
 	_readout.add_theme_font_override("font", _mono())
 	_readout_box.add_child(_readout)
 
@@ -707,7 +707,7 @@ func _button(parent: Control, key: String, text: String, pressed: Callable, kind
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(36.0 * _pt, 32.0 * _pt)
-	UiKit.style_button(b, kind, _pt, UiKit.T_LABEL)
+	UiKit.style_button(b, kind, _pt, UiKit.T_FINE)
 	b.pressed.connect(pressed)
 	b.set_meta("kind", kind)
 	parent.add_child(b)
@@ -828,7 +828,7 @@ func _mark(key: String, chosen: bool) -> void:
 		return
 	var kind: int = UiKit.Kind.SELECTED if chosen else int(b.get_meta("kind", UiKit.Kind.SECONDARY))
 	var text := b.text
-	UiKit.style_button(b, kind, _pt, UiKit.T_LABEL)
+	UiKit.style_button(b, kind, _pt, UiKit.T_FINE)
 	b.text = text
 
 

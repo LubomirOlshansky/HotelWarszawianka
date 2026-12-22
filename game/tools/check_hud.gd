@@ -872,6 +872,31 @@ func _check_coach() -> void:
 	hud.queue_free()
 
 
+## The next step's quiet line stands under the radio, inside the safe area, and gives way to the job's strip.
+func _check_next_line() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1334, 750)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	await process_frame
+	hud.set_next_line(["DALEJ · Kebab · Aleje Jerozolimskie róg Marszałkowskiej · 417 m", "NEXT · Kebab · Aleje Jerozolimskie corner Marszałkowska · 417 m"])
+	hud._relayout()
+	var box: Rect2 = hud._next_plate.get_global_rect()
+	if not hud._next_plate.visible or not hud.safe_rect().encloses(box) or box.intersects(hud.car_zone()):
+		problems.append("next line: %s must show under the radio, clear of the car" % _pts(box, hud.pt))
+	hud.show_status("TEST", "", "", "", 0.0, Color.WHITE)
+	hud._relayout()
+	if hud._status.visible and hud._next_plate.visible:
+		problems.append("next line: it must give way to the job's strip")
+	hud.set_next_line([])
+	hud._relayout()
+	if hud._next_plate.visible:
+		problems.append("next line: no step, no line")
+	vp.free()
+
+
 func _check_drive_lesson_input() -> void:
 	var hud := Hud.new()
 	root.add_child(hud)
@@ -1090,6 +1115,25 @@ func _check_compact_drive_lesson() -> void:
 						problems.append(tag + ": the swipe FX must have a clear spot in the left steering zone")
 					var drawn := hud.swipes_drawn
 					await process_frame
+					# Both pictures fit, in reach and clear of the control, and a tap on one asks for it.
+					var picks: Array = []
+					var note := func(key: String, value: Variant) -> void: picks.append([key, value])
+					hud.steer_picked.connect(note)
+					for arrows: bool in [true, false]:
+						var tile := hud.steer_tile_rect(arrows)
+						if not tile.has_area() or not box.encloses(tile) or tile.size.y < Hud.TOUCH * hud.pt \
+								or tile.intersects(hud.skip_tips_rect()) or tile.intersects(hud._coach_words.get_global_rect()):
+							problems.append(tag + ": the %s picture must fit the ticket" % ("ARROWS" if arrows else "SLIDER"))
+							continue
+						var press := InputEventScreenTouch.new()
+						press.position = tile.get_center()
+						press.pressed = true
+						hud._input(press)
+						press.pressed = false
+						hud._input(press)
+					hud.steer_picked.disconnect(note)
+					if picks != [["pads", 0]] or not taps.is_empty():
+						problems.append(tag + ": the ARROWS picture must ask for arrows and never skip the step, got %s" % [picks])
 					if hud.swipes_drawn == drawn:
 						problems.append(tag + ": the lesson spotlight must draw the swipe glyph")
 				var layouts := hud.layouts
@@ -1227,6 +1271,7 @@ func _run() -> void:
 	_check_finger_drive_only()
 	_check_coach()
 	_check_drive_lesson_input()
+	await _check_next_line()
 	await _check_compact_drive_lesson()
 	_check_call_origin()
 	await _check_phone_resize()
@@ -1559,6 +1604,7 @@ func _check_screen(screen: Vector2i) -> int:
 	_check_target_pointer(hud, bubbles, screen, tag)
 	_check_nav_distance(hud, tag)
 	_check_turn_cue(hud, tag)
+	_check_strip_names(hud, tag)
 	_check_turn_entrance(hud, tag)
 	_check_finger_hint(hud, bubbles, tag)
 	await _check_coach_ticket(hud, tag)
@@ -2147,6 +2193,9 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 			var inner := c.get_theme_stylebox("normal").get_minimum_size().x
 			if r.size.x + 0.5 < words + inner:
 				problems.append("%s: chip %s cuts its words with %s chosen (%.0f < %.0f px)" % [where, c.text, kind, r.size.x, words + inner])
+			var end: float = c.get_theme_stylebox("normal").content_margin_right
+			if end < 10.0 * pt:
+				problems.append("%s: chip %s's words touch its round end (%.0f pt of room)" % [where, c.text, end / pt])
 			# The pressed look is as wide as the resting one (the chip grew while held, then kept it).
 			for st in ["pressed", "hover_pressed", "hover"]:
 				if absf(c.get_theme_stylebox(st).content_margin_left - c.get_theme_stylebox("normal").content_margin_left) > 0.5:
@@ -2456,6 +2505,12 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		problems.append("%s: the NEW badge stays once the questline was seen" % where)
 	if scr.find_child("b_map", true, false) == null or scr.find_child("b_start", true, false) == null:
 		problems.append("%s: a questline offers no SHOW ON MAP and CALL" % where)
+	# Without a home bar the list and the card still end above the glass (2026-12-22).
+	var glass := fm.get_viewport().get_visible_rect().end.y
+	for k in ["detail", "list"]:
+		var part := scr.rects().get(k, Rect2()) as Rect2
+		if part.has_area() and part.end.y > glass - 8.0 * pt:
+			problems.append("%s: the %s runs to the bottom edge (%s)" % [where, k, part])
 	# Side jobs, the collection: laid out the same.
 	for k in ["jobs", "collection"]:
 		fm.open_screen(k)
@@ -2976,6 +3031,9 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 				_gap(tiles[i - cols], tiles[i], pt)
 		var rects: Dictionary = g.card.ui_rects()
 		var card: Rect2 = rects["card"]
+		var side := 15.5 * pt  # screen_points.gd MENU_MARGIN: also on a phone without a notch
+		if card.end.x > screen.x - side or g.card._back.global_position.x < side:
+			problems.append("%s: the panel or the back button touches the side of the screen (%s)" % [where, card])
 		if not safe.grow(0.5).encloses(card):
 			problems.append("%s: the card %s sticks out of the safe area %s" % [where, _pts(card, pt), _pts(safe, pt)])
 		var names := rects.keys()
@@ -3554,6 +3612,15 @@ func _check_target_pointer(hud: CanvasLayer, bubbles: Control, screen: Vector2i,
 
 
 ## The actual cue layout stays above an off-centre car, in either language and at large text.
+func _check_strip_names(hud: CanvasLayer, tag: String) -> void:
+	for place: String in ["Pawilon Świętokrzyska", "Marszałkowska 136", "Rondo Dmowskiego"]:
+		var shown: String = hud._objective(place, "")
+		if shown != place:
+			problems.append("%s: the delivery strip cuts '%s' to '%s'" % [tag, place, shown])
+	if hud._objective("Dom", "") != "Dom" or hud._status_title.get_theme_font_size("font_size") != hud._px(hud.UiKit.T_HINT * hud.Access.text_scale):
+		problems.append("%s: a short name must return to the strip's full size" % tag)
+
+
 func _check_turn_cue(hud: CanvasLayer, tag: String) -> void:
 	var pt: float = hud.pt
 	var safe: Rect2 = hud.safe_rect()

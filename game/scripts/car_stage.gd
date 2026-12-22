@@ -76,7 +76,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
-	_vp.msaa_3d = Viewport.MSAA_2X
+	# Low and Medium (weak phones, F 18 Dec): no MSAA and the stock body (see _set_car_meshes).
+	_vp.msaa_3d = Viewport.MSAA_2X if Models.rich_road else Viewport.MSAA_DISABLED
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_vp)
 	_build_room()
@@ -361,7 +362,7 @@ func _set_car_meshes() -> void:
 	for root: Node3D in [_car_root, _mirror_root]:
 		for c in root.get_children():
 			c.free()
-	var meshes := Models.player_meshes(Models.fin(_paint, Models.HERO, 1.0), Models.fin(_stripe, Models.HERO, 0.3), _kind, _wing)
+	var meshes := Models.player_meshes(Models.fin(_paint, Models.HERO, 1.0), Models.fin(_stripe, Models.HERO, 0.3), _kind, _wing)  # rich on High and up, as on the road
 	var mats: Array[Material] = [_gloss(), _glow_mat(Color("#fff6d8"), 1.6), _glow_mat(Color("#ff3a2a"), 1.3)]
 	for i in 3:
 		_mesh(_car_root, meshes[i], mats[i], Vector3.ZERO)

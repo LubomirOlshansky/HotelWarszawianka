@@ -346,8 +346,6 @@ static func _obstruction_horn(traffic: Traffic, d: Traffic.Driver, lead: Traffic
 		traffic.obstruction_horn.emit(d)
 
 
-## A red can be just past the binding physical gap, e.g. beyond a stopped player.
-## Check the local approach only when a horn is considered.
 ## Connects traffic's horn and hard-brake signals to the sound owner. Kept here (not in main.gd) so the
 ## horn rules stay with the town manners that decide them.
 static func wire_sound(traffic: Traffic, sfx: Sfx) -> void:
@@ -364,20 +362,38 @@ static func wire_sound(traffic: Traffic, sfx: Sfx) -> void:
 	traffic.bumped_driver.connect(func(d: Traffic.Driver) -> void: sfx.horn(d.pos, Sfx.HornReason.BUMP))
 
 
-static func can_horn(traffic: Traffic, d: Traffic.Driver) -> bool:
-	return d.edge >= 0 and LaneMoves._ordinary_horn_driver(d) and d.visible and d.clip > 0.0 and not d.parked and not d.in_conn \
+## A red can be just past the binding physical gap, e.g. beyond a stopped player.
+## Check the local approach only when a horn is considered.
+static func can_horn(traffic: Traffic, d: Traffic.Driver, recovery := false) -> bool:
+	var eligible := LaneMoves._ordinary_horn_driver(d) or (recovery and d.active and traffic.recovery_on(d))
+	return d.edge >= 0 and eligible and d.visible and d.clip > 0.0 and not d.parked and not d.in_conn \
 			and not d.held and not d.halting and not d.arrived and d.stun <= 0.0 and d.daze <= 0.0 \
 			and d.yield_t <= 0.0 and d.back == Traffic.BACK_NONE and d.manner_stop_reason != Stop.CONTROL \
 			and absf(d.pos.y - traffic.player_pos.y) <= Traffic.BODY_LEVEL_GAP \
 			and traffic._red_gap(d) > Traffic.PARKED_LOOK + d.length
 
 
+## Competitive recovery spends the same horn cooldown and emits only the ambient sound.
+static func request_recovery_horn(traffic: Traffic, d: Traffic.Driver) -> bool:
+	var now := traffic.graph.clock
+	if now < d.horn_ready_at or not can_horn(traffic, d, true):
+		return false
+	_request_horn(d, now)
+	traffic.obstruction_horn.emit(d)
+	return true
+
+
 ## Road life owns the joke at a green. It can spend the same episode's one request
 ## if the driver has not already honked at the player.
 static func claim_green_horn(traffic: Traffic, d: Traffic.Driver) -> bool:
 	var now := traffic.graph.clock
-	if traffic._race_traffic_owner != null or d.v >= STOPPED_V or d.obstruction_reason != Obstruction.PLAYER \
-			or d.obstruction_horn_state == Horn.REQUESTED or now < d.horn_ready_at or not can_horn(traffic, d):
+	if traffic._race_traffic_owner != null or d.v >= STOPPED_V or now < d.horn_ready_at or not can_horn(traffic, d):
+		return false
+	if not traffic.town_manners:
+		# Nobody notes what holds a car up with the living town off: the driver's cooldown alone decides.
+		d.horn_ready_at = now + HORN_COOLDOWN[d.temperament]
+		return true
+	if d.obstruction_reason != Obstruction.PLAYER or d.obstruction_horn_state == Horn.REQUESTED:
 		return false
 	_request_horn(d, now)
 	return true
@@ -474,7 +490,7 @@ static func look_crossings(traffic: Traffic) -> void:
 
 
 static func note_lane_mover(traffic: Traffic, d: Traffic.Driver) -> void:
-	if traffic._race_traffic_owner == null and not traffic.brake_lane_movers.has(d):
+	if traffic.town_manners and traffic._race_traffic_owner == null and not traffic.brake_lane_movers.has(d):
 		traffic.brake_lane_movers.append(d)
 
 
@@ -878,10 +894,12 @@ class LaneMoves:
 		return true
 
 	func _eligible(traffic: Traffic, d: Traffic.Driver) -> bool:
-		return d.active and d.reg >= 0 and not d.parked and not d.in_conn and not d.on_cut and not d.held \
+		return d.active and d.reg >= 0 and not d.parked and not d.in_conn and not d.held \
+				and (not d.on_cut or traffic.recovery_lane_in_view(d)) \
 				and not d.arrived and not d.halting and d.back == Traffic.BACK_NONE and d.daze <= 0.0 \
 				and d.stun <= 0.0 and d.nervous_stop_until <= traffic.graph.clock \
-				and traffic.graph.e_lanes[d.edge] > 1 and in_brake_view(traffic, d) \
+				and traffic.graph.e_lanes[d.edge] > 1 \
+				and (in_brake_view(traffic, d) or traffic.recovery_lane_in_view(d)) \
 				and absf(d.off - d.off_target) < 0.04
 
 	## The observed episode can outlive a rejected gap. The passing objective cannot.
@@ -1405,8 +1423,11 @@ class LaneMoves:
 	## Call before the drive loop. Resolve a common snapshot in priority, waiting
 	## time and generation order, independent of driver array order.
 	func step(traffic: Traffic) -> void:
-		if traffic._race_traffic_owner == null and traffic.player_on_road:
+		if (_wanted_edge >= 0 or (traffic.town_manners and traffic._race_traffic_owner == null)) and traffic.player_on_road:
 			_warm(traffic.graph, Vector2(traffic.player_pos.x, traffic.player_pos.z))
+		elif _wanted_edge >= 0:
+			traffic.graph.warm_road_rules(_wanted_edge)
+			_wanted_edge = -1
 		for i in range(owner_count - 1, -1, -1):
 			_refresh(traffic, owners[i])
 		while request_count > 0:
@@ -1702,7 +1723,8 @@ class LaneMoves:
 				or _target_room(traffic, d, d.move_to_lane, horizon, span.y - _nose(d), audit,
 					d.move_before, d.move_after, pending_signal) <= 0.0 \
 				or not non_lane_clear(traffic, d, d.move_to_off, lead, duration, horizon, true, span.y - _nose(d),
-					true, d.move_to_lane if audit else -1, d.move_after, d.move_speed_limit, discretionary):
+					true, d.move_to_lane if audit else -1, d.move_after, d.move_speed_limit, discretionary) \
+				or (traffic.recovery_on(d) and not traffic.recovery_people_clear(d, d.move_to_off)):
 			_cancel(traffic, d)
 		else:
 			d.move_span = span
@@ -2195,12 +2217,15 @@ class LaneMoves:
 				_offer_return(traffic, d)
 				return 0.0
 			d.move_next_edge = d.next_edge
-		if step <= 0.0:
+		# A rival getting out from behind a car keeps moving over while it has no road ahead
+		# (the recovery ladder's rule). It still waits for people and for every body beside it.
+		var getting_out: bool = traffic.recovery_on(d)
+		if (step <= 0.0 and not getting_out) or (getting_out and not traffic.recovery_people_clear(d, d.move_to_off)):
 			return 0.0
 		var remaining := 1.0 - d.move_progress
 		var timed := minf(minf(dt, 0.10) / d.move_duration, remaining)
 		var along := minf(step, maxf(0.0, limit - d.s) * timed / remaining)
-		var progress := minf(1.0, d.move_progress + minf(timed, along / maxf(8.0, d.move_distance)))
+		var progress := minf(1.0, d.move_progress + (timed if getting_out else minf(timed, along / maxf(8.0, d.move_distance))))
 		var off := lerpf(d.move_curve_from, d.off_target, quintic(progress))
 		var span := Vector2(d.s - _nose(d), d.s + along + _nose(d))
 		var legal := _corridor_legal(traffic.graph, d, d.move_from_lane, d.move_to_lane, span, d.move_before, d.move_after)
@@ -2374,6 +2399,40 @@ class LaneMoves:
 				if audit_lane >= 0:
 					detail.merge({"near_slot": slot, "horizon": horizon})
 					traffic.census_overtake_sweep.call(d, actor, "near_body", audit_lane, detail)
+				return false
+		return true
+
+	## A short reverse sweeps the lane bikes and off-rail footprints against its step.
+	func reverse_clear(traffic: Traffic, d: Traffic.Driver, target: Vector3, dt: float) -> bool:
+		var axis := Vector2(-sin(d.yaw), -cos(d.yaw))
+		var half := Vector2(d.length, d.size.x) * 0.5 + Vector2(0.5, 0.5)
+		var delta := Vector2(target.x - d.pos.x, target.z - d.pos.z)
+		if traffic.player_on_road and absf(traffic.player_pos.y - target.y) <= Traffic.BODY_LEVEL_GAP:
+			var player_axis := Vector2(-sin(traffic.player_yaw), -cos(traffic.player_yaw))
+			var rel := Vector2(traffic.player_pos.x - d.pos.x, traffic.player_pos.z - d.pos.z)
+			var motion := Vector2(traffic.player_vel.x, traffic.player_vel.z) * dt - delta
+			if _overlap_time(rel, motion, axis, player_axis, half,
+					Vector2(Traffic.PLAYER_LONG, Traffic.PLAYER_WIDE) * 0.5, 0.0, 0.0) < INF:
+				return false
+		var lane0 := traffic.graph.e_lane0[d.edge]
+		for lane in traffic.graph.e_lanes[d.edge]:
+			for q: Traffic.Driver in traffic._lane_cars[lane0 + lane]:
+				if q == d or q.ghost or absf(q.pos.y - target.y) > Traffic.BODY_LEVEL_GAP:
+					continue
+				var q_axis := Vector2(-sin(q.yaw), -cos(q.yaw))
+				var rel := Vector2(q.pos.x - d.pos.x, q.pos.z - d.pos.z)
+				var motion := q_axis * (q.v - q.back_v) * dt - delta
+				if _overlap_time(rel, motion, axis, q_axis, half, Vector2(q.length, q.size.x) * 0.5, 0.0, 0.0) < INF:
+					return false
+		for i in _near_count:
+			var slot := _near_slots[i]
+			var at := _near_at[slot]
+			if _near_driver[slot] == d or absf(at.y - target.y) > Traffic.BODY_LEVEL_GAP:
+				continue
+			var rel := Vector2(at.x - d.pos.x, at.z - d.pos.z)
+			var vel := _near_velocity[slot]
+			var motion := Vector2(vel.x, vel.z) * dt - delta
+			if _overlap_time(rel, motion, axis, _near_axis[slot], half, _near_half[slot], 0.0, 0.0) < INF:
 				return false
 		return true
 
@@ -2553,7 +2612,8 @@ class LaneMoves:
 
 	## Only the existing civilian callers participate. Future kinds opt into their own policy.
 	static func uses_lane_reservation(traffic: Traffic, d: Traffic.Driver) -> bool:
-		return traffic._race_traffic_owner == null and _ordinary_horn_driver(d)
+		return (traffic.town_manners and traffic._race_traffic_owner == null and _ordinary_horn_driver(d)) \
+				or traffic.recovery_wants_lane(d)
 
 	static func vehicle_class(d: Traffic.Driver) -> LaneGraph.VehicleClass:
 		return LaneGraph.VehicleClass.BUS if d.kind == Traffic.Kind.BUS else LaneGraph.VehicleClass.ORDINARY

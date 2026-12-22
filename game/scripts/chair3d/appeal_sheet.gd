@@ -86,7 +86,7 @@ func _draw() -> void:
 	var heading := Rect2(summary.position.x, sheet.position.y + 10 * pt,
 		g["close"].position.x - summary.position.x - 8 * pt, 48 * pt)
 	layout.label(self, heading, _bank().to_upper() + " / " + Words.w("form_38a"),
-		UiKit.T_LABEL, UiKit.SUB)
+		UiKit.T_FINE, UiKit.SUB)
 	_button(g, "close", "×")
 	var rival := _rival()
 	var bad := not review and _code.text.strip_edges() != "" and rival.is_empty()

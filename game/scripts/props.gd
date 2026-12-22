@@ -1748,6 +1748,26 @@ static func add_tram_shelter(st: SurfaceTool, xf: Transform3D) -> void:
 		_xbox(st, xf, Vector3(x, 0.22, 0.5), Vector3(0.06, 0.44, 0.3), graphite)
 
 
+const SIGN_FACE_SCALE := 1.20
+
+
+## D-6 with the W-Z crossing board's dimensions and symbol. Scale the face at its mount.
+static func add_road_sign(st: SurfaceTool, xf: Transform3D) -> void:
+	_sign_post(st, xf, 2.7)
+	var face := xf * Transform3D(Basis.from_scale(Vector3.ONE * SIGN_FACE_SCALE), Vector3(0, 2.45, 0))
+	_xbox(st, face, Vector3.ZERO, Vector3(0.6, 0.6, 0.03) * SIGN_FACE_SCALE, Color("#1f5aa6"), Models.LIT_SIGN)
+	tri(st, face * Vector3(-0.24, -0.22, -0.04), face * Vector3(0.24, -0.22, -0.04),
+			face * Vector3(0, 0.242, -0.04), xf.basis * Vector3.FORWARD, Color("#ecebe6"), Models.LIT_SIGN)
+	var ink := Color("#1b1b1d")
+	_xbox(st, face, Vector3(0, -0.06, -0.07), Vector3(0.04, 0.16, 0.01) * SIGN_FACE_SCALE, ink)
+	_xbox(st, face, Vector3(0, 0.06, -0.07), Vector3(0.05, 0.05, 0.01) * SIGN_FACE_SCALE, ink)
+	_xbox(st, face, Vector3(0, -0.18, -0.07), Vector3(0.36, 0.03, 0.01) * SIGN_FACE_SCALE, ink)
+
+
+static func _sign_post(st: SurfaceTool, xf: Transform3D, height: float) -> void:
+	_xbox(st, xf, Vector3(0, height * 0.5, 0.06), Vector3(0.07, height, 0.07), Color("#7b8087"))
+
+
 ## A stop post (a tram or bus stop's pole): a 2.6 m grey pole, a round yellow-green plate facing the
 ## street and a timetable box under it. ~70 triangles.
 static func add_stop_post(st: SurfaceTool, xf: Transform3D) -> void:

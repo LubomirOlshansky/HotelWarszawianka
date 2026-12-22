@@ -119,7 +119,7 @@ else
 		exit 1
 	fi
 	echo "vulkan: android.hardware.vulkan.level and .version ($merged_vk) required"
-	# The save backup (ADR-0051): allowed, and only by our two include lists. Backup on without them
+	# The save backup (ADR-0052): allowed, and only by our two include lists. Backup on without them
 	# would copy the statistics' random ID and the photos too, so such an AAB is refused.
 	for want in 'android:allowBackup="true"' 'android:fullBackupContent="@xml/nw_backup_rules"' 'android:dataExtractionRules="@xml/nw_data_extraction_rules"'; do
 		if ! grep -qF "$want" $merged; then

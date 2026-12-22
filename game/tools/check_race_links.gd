@@ -243,12 +243,16 @@ func _map() -> void:
 		for e: int in g.node_in[cuts.a[i]]:
 			if e == h or g.e_tn[e] >= 0 or g.e_reverse[e] == exit:
 				continue
+			while not plan.step(e, 150):
+				pass
 			var way: int = plan.choose(e, g.e_s0[e], 10.0)
 			if not (plan.chosen_cut and way == exit):
 				continue
 			hop_plans += 1
 			plan.refuse(e, exit)
 			_expect(plan.searches == 2, "hop %d refused: the plan was not searched again" % i)
+			while not plan.step(e, 150):
+				pass
 			var other: int = plan.choose(e, g.e_s0[e], 10.0, exit, true)
 			_expect(not (plan.chosen_cut and other == exit), "hop %d is chosen again after it was refused" % i)
 			_expect(other >= 0, "hop %d refused: the plan knows no other way from that street" % i)

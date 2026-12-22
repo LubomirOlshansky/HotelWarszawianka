@@ -1,4 +1,4 @@
-# ADR-0051: Android backs up the save and the settings, by an include list
+# ADR-0052: Android backs up the save and the settings, by an include list
 
 - Status: proposed (lands with #1859)
 - Date: 2026-12-22

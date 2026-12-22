@@ -399,6 +399,36 @@ func _season() -> void:
 		var code := FileAccess.get_file_as_string(shader_path)
 		if not code.contains("smoothstep(0.0, 0.3, snow_cover)"):
 			problems.append("%s lost the winter dulling of bare lawn / hedge / roof / poured shrub (thin snow would show summer colours)" % shader_path)
+	_every_surface_has_a_winter()
+
+
+## Every ground surface the map lays (map_builder.gd `L_*`) is named in the ground shader's winter block,
+## or stays bare on purpose: the car parks came a day before Zima and stood summer-black in the snow.
+const NO_SNOW := {"L_WATER": "open water", "L_WET": "the wet bank", "L_FOAM": "the waterline", "L_SAND": "beach sand"}
+
+
+func _every_surface_has_a_winter() -> void:
+	var code := FileAccess.get_file_as_string("res://shaders/ground.gdshader")
+	var from := code.find("if (snow_cover > 0.001) {")
+	var block := code.substr(from, code.find("float s_patch", from) - from)
+	if from < 0 or block.is_empty():
+		problems.append("ground.gdshader's winter block was not found")
+		return
+	var ids := {}
+	for hit in RegEx.create_from_string("id == (\\d+)").search_all(block):
+		ids[int(hit.get_string(1))] = true
+	if block.contains("id <= 0"):
+		ids[0] = true
+	var layers := 0
+	var consts: Dictionary = load("res://scripts/map_builder.gd").get_script_constant_map()
+	for layer: String in consts:
+		if not layer.begins_with("L_") or not consts[layer] is float:
+			continue
+		layers += 1
+		if not ids.has(int(consts[layer])) and not NO_SNOW.has(layer):
+			problems.append("ground.gdshader has no winter for %s (%d): it stays summer-coloured in Zima" % [layer, int(consts[layer])])
+	if layers < 20:
+		problems.append("only %d ground surfaces read from map_builder.gd" % layers)
 
 
 ## With a renderer, also read the uniform from a shader consuming it.

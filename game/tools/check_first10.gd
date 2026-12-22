@@ -114,11 +114,23 @@ func _welcome_hud() -> void:
 			await process_frame
 			hud._layout()
 			_expect(g.controls_line() == "fm_ctl_" + mode and hud.card_is(g), "welcome follows " + mode)
-			_expect(hud._card.get_global_rect().is_equal_approx(expected), "welcome geometry %s for %s" % [hud._card.get_global_rect(), mode])
+			# Classic touch also picks its steering here: the card grows by one row of pictures.
+			var picks := mode in ["gas", "arrows"]
+			var grown := expected.grow_individual(0.0, 0.0, 0.0, (Hud.STEER_TILE.y + Hud.GAP) * hud.pt if picks else 0.0)
+			_expect(hud._card.get_global_rect().is_equal_approx(grown), "welcome geometry %s for %s" % [hud._card.get_global_rect(), mode])
 			var welcome := hud._welcome
 			if welcome == null:
 				_expect(false, "missing compact welcome")
 				break
+			var tile := welcome.get_node_or_null("steer_slider" if mode == "arrows" else "steer_arrows") as Button
+			_expect((tile != null) == picks, "the steering pictures are for Classic touch only: " + mode)
+			if tile != null:
+				var asked: Array = []
+				var note := func(_key: String, value: Variant) -> void: asked.append(value)
+				hud.steer_picked.connect(note)
+				tile.pressed.emit()
+				hud.steer_picked.disconnect(note)
+				_expect(asked == [1 if mode == "arrows" else 0] and hud.card_is(g), "a picture asks for its control and keeps the card")
 			_expect((welcome.get_child(0) as Label).text == FirstSteps.words("fm_tag")[pick] and (welcome.get_child(1) as Label).text == g.controls_words()[pick], "one tagline and " + mode)
 		_expect(hud._vehicle_locked and not hud._phone_button.visible, "both locked initially")
 		if hud._welcome != null:
@@ -341,16 +353,24 @@ func _drive_lesson() -> void:
 	hud.set_arrows_layout(false)
 	car.throttle = 0.0
 	car.forward_speed = 0.0
-	car.steer = 1.0
 	guide._lesson_frame(STEP)
 	car.steer = DriveControls.STEER_DEAD * 0.5
-	guide._lesson_frame(STEP)
+	guide._lesson_frame(1.0)
+	car.steer = 1.0
+	guide._lesson_frame(0.1)
 	_expect(hud.lesson_step() == 1 and not hud._lesson_done,
-			"lesson: one side, or steering inside the dead zone, cannot complete STEER")
-	car.steer = -1.0
-	guide._lesson_frame(STEP)
+			"lesson: a brush of the thumb, or steering inside the dead zone, cannot complete STEER")
+	guide._lesson_frame(First10.LESSON_STEER_HOLD)
 	_expect(hud.lesson_step() == 1 and hud._lesson_done,
-			"lesson: steering both ways at rest, without GAS, completes STEER (F 2026-12-19)")
+			"lesson: one held turn at rest, without GAS, completes STEER")
+	hud.steer_picked.emit("pads", 1)
+	car.steer = 0.0
+	guide._lesson_frame(STEP)
+	_expect(hud.lesson_step() == 1 and not hud._lesson_done, "lesson: picking a control lets the player try it")
+	events.erase("lesson_steer:slider")
+	car.steer = -1.0
+	guide._lesson_frame(First10.LESSON_STEER_HOLD)
+	_expect(hud.lesson_step() == 1 and hud._lesson_done, "lesson: a turn the other way completes STEER too")
 	car.throttle = 0.0
 	guide._lesson_frame(0.2)
 	var pickup := FirstSteps.words("fm_pickup")
@@ -480,6 +500,8 @@ func _drive_lesson() -> void:
 	car.braking = true
 	guide._lesson_frame(STEP)
 	_expect(hud.lesson_step() == 2 and hud._lesson_done, "lesson: a real brake application confirms BRAKE")
+	_expect((hud._coach_skip_button.get_child(0) as Label).text == hud._skip_tips_word(),
+			"lesson: the pill says it skips the tips, not just this lesson")
 	hud.skip_tips()
 	guide._lesson_frame(float(First10.LESSON_DONE_HOLDS.max()))
 	_expect(hud.lesson_step() == -1 and guide._lesson_done_left == 0.0 and hud.tips_off

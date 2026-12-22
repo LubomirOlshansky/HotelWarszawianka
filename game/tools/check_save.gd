@@ -1459,7 +1459,7 @@ func _previous_game() -> void:
 	_clean_bad()
 
 
-## Android safety (ADR-0051): the files Android may back up are the save, the previous game and the
+## Android safety (ADR-0052): the files Android may back up are the save, the previous game and the
 ## settings under the names the game uses, and nothing else. The plugin is an editor script: read as text.
 func _android_backup() -> void:
 	var w := Wallet.new()

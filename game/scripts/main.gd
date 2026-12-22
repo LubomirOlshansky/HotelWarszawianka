@@ -57,6 +57,7 @@ const Hud := preload("res://scripts/hud.gd")
 const Missions := preload("res://scripts/missions.gd")
 const Skids := preload("res://scripts/skids.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const TrafficManners := preload("res://scripts/traffic_manners.gd")
 const Trams := preload("res://scripts/trams.gd")
@@ -109,6 +110,7 @@ const CitySounds := preload("res://scripts/city_sounds.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 ## Loop MW-4: everyday life and trends, and the "Na czasie" job.
 const CityLife := preload("res://scripts/city_life.gd")
+const Dziki := preload("res://scripts/dziki.gd")
 ## Loop MW-2: storefronts and parodies (Frogs, the venues' neon, Leżak, the metro entrances).
 const Storefronts := preload("res://scripts/storefronts.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
@@ -125,6 +127,7 @@ const BenchStats := preload("res://scripts/bench.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 const Splash := preload("res://scripts/splash.gd")
 const CrashFx := preload("res://scripts/crash_fx.gd")
+const CarSpot := preload("res://scripts/car_spot.gd")
 const MoneyPop := preload("res://scripts/money_pop.gd")
 const Haptics := preload("res://scripts/haptics.gd")
 const Tiers := preload("res://scripts/tiers.gd")
@@ -135,7 +138,6 @@ const Police := preload("res://scripts/police.gd")
 const Buses := preload("res://scripts/buses.gd")
 const OldTram := preload("res://scripts/old_tram.gd")
 const CampusCart := preload("res://scripts/campus_cart.gd")
-const TargetRoute := preload("res://scripts/target_route.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const RoadLife := preload("res://scripts/road_life.gd")
 ## Sekretny rave (rave.gd, F's ask 2026-11-06): LEKTI on MORDOR FM, Mati's call, the raves' rigs.
@@ -439,6 +441,8 @@ var _sunsets := {}
 ## the club), --trend-day=N (the trend cycle's day number), --trend-job[=slot, 5 padel court, 6 van, 7 the DeSki call, 8 Kebabulo's Dżemini call, 9 Zuzia's coffee run with the car by its ROWERILO dock] (the request at a
 ## Wiralek slot, 1-3).
 var life: CityLife
+## Wild boar families in the parks (dziki.gd, 2026-12-20), drawn in city life's dog MultiMesh.
+var dziki: Dziki
 var trend_job: TrendJob
 ## F 2026-11-26: the Tajny klient opening (tajny_klient.gd), behind DEV → Tajny klient or --tajny.
 var tajny: TajnyKlient
@@ -849,6 +853,7 @@ func _ready() -> void:
 		title.phase("build1")
 		LoadYield.begin()  # the long setups let a frame through now and then (load_yield.gd)
 	await _build_world()
+	Traffic.BikeRiders.wire(self)  # F 2026-12-20: the mopeds' share, their hits' answer and lines
 	LoadYield.finish()
 	if title != null:
 		LoadYield.warm_end()  # launch time PR 1: the pipeline counters the warm-up left
@@ -1662,6 +1667,7 @@ func _build_world() -> void:
 	hud.context_pressed.connect(_on_context_pressed)  # the stuck offer's tow (2026-11-03)
 	_stuck_offer = StuckOffer.new(hud)  # PT-60: the offer and its button (stuck_offer.gd)
 	hud.settings_panel.changed.connect(_on_setting)
+	hud.steer_picked.connect(_on_setting)  # the lesson's ARROWS / SLIDER pictures
 	hud.settings_panel.closed.connect(_close_settings)
 	hud.map_pressed.connect(_open_full_map)  # F's asks: a tap on the minimap
 	phone = Phone.new(self)  # F 2026-11-26: the phone with jobs (phone.gd wires the TELEFON chip)
@@ -1837,7 +1843,7 @@ func _build_world() -> void:
 	await _build_crowds(data, world)
 	await LoadYield.tick("_build_crowds")
 	await _build_city_life(data, world)
-	await LoadYield.tick("_build_city_life")
+	dziki = await Dziki.build(self, data, world)
 	await _load_mark(0.85)
 	_build_buses(data, world)
 	await LoadYield.tick("_build_buses")
@@ -1883,7 +1889,7 @@ func _build_world() -> void:
 	boat_race = _join(BoatRace.new(), world) as BoatRace
 	if boat_race != null:
 		boat_race.boarded.connect(_on_boat_boarded)
-		boat_race.left_boat.connect(_on_boat_left)
+		boat_race.left_boat.connect(_on_boat_left); boat_race.v2_camera_reset.connect(boat_camera_reset)  # TD-53
 	await LoadYield.tick("boat_race")
 	# The two guided tours, one script (tour.gd: each wires itself from its data file and its flags):
 	# Claire's drive round the Dekalog's places and Wiktor's round the cinemas. None with
@@ -2030,16 +2036,16 @@ func _build_life(data: Dictionary, world: Node3D) -> void:
 	var t0 := Time.get_ticks_msec()
 	traffic = Traffic.new()
 	traffic.race_debug = flags.race_debug
+	traffic.town_manners = Traffic.TOWN_MANNERS or flags.town_manners
 	traffic.collide = _collide_preset()
 	traffic.count_overlaps = flags._traffic_overlaps
-	if flags.traffic_lamps != "":
-		traffic.spawning = false
+	traffic.spawning = flags.traffic_lamps == ""
 	world.add_child(traffic)
 	await traffic.setup(graph, map, cam, data)
 	if harness != null: harness.seed_street_traffic(traffic)
 	await LoadYield.tick("traffic.setup")
 	traffic.player_pos = car.global_position
-	car.bumped.connect(traffic.on_player_bump)
+	traffic.bind_player_contacts(car)
 	trams = Trams.new()
 	world.add_child(trams)
 	await PromoMode.setup_trams(flags, trams, graph, map, data)
@@ -2210,7 +2216,15 @@ func _set_quality(choice: int, save_now := true) -> void:
 	quality_choice = clampi(choice, Tiers.AUTO, Tiers.EXPERIMENTAL)
 	if quality_choice == Tiers.AUTO and settings.quality != Tiers.AUTO and _started: _keep.rejoin(self)  # code review 13 Dec: back to Auto starts from the saved level
 	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
-	Tiers.level = quality  # the drift stadium reads its tiers on each run (tiers.gd DRIFT)
+	# A change that crosses the detail threshold (Settings or Auto's live steps) asks the car for
+	# its other body; the car swaps it when it next stands still (car.gd `detail_pending`), so a
+	# rebuild never lands mid-drive (audit 18 Dec, PR #1687).
+	var detail_changed := (Tiers.level >= Tiers.HIGH) != (quality >= Tiers.HIGH)
+	Tiers.level = quality
+	Models.rich_road = quality >= Tiers.HIGH
+	if detail_changed and car != null and Models.has_rich_body(str(Models.PLAYER_BODIES.get(car.model, ""))):
+		car.detail_pending = true
+	RenderingServer.global_shader_parameter_set("glass_mode", Tiers.glass_mode(quality))
 	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
 	tod.apply_level(quality)
 	if map != null:
@@ -2771,14 +2785,13 @@ func _build_packs(data: Dictionary, world: Node3D) -> void:
 	packs.log_on = flags.packs_log
 	packs.amount = _crowd_scale()
 	packs.force = flags.packs_now
-	if flags.packs_now:
-		packs.force_near = Vector2(car.global_position.x, car.global_position.z)
 	packs.clock = tod.local_clock
 	packs.focus = func() -> Vector3: return cam_focus
 	packs.vehicle = func() -> Array:
 		if flying:
 			return [heli.global_position, heli.speed() * 3.6, true]
 		return [car.global_position, car.vel.length() * 3.6, false]
+	packs.follow(car, graph, cam, target_route)
 	if traffic != null:
 		packs.on_screen = traffic.on_screen
 	world.add_child(packs)
@@ -2838,8 +2851,8 @@ func _build_event_day(data: Dictionary, world: Node3D) -> void:
 		return [car.global_position, car.vel.length() * 3.6, false]
 	event_day.kick = func(at: Vector3, yaw: float) -> void:
 		var spot := _free_car_spot(at, yaw)
-		car.relocate(Transform3D(Basis(Vector3.UP, yaw), spot))
-		car.reset_stall()
+		if spot == Vector3.INF: return
+		car.relocate(Transform3D(Basis(Vector3.UP, yaw), spot))  # (relocate resets the stall too)
 		hud.toast("Święto: tędy dziś nie przejedziesz. Spróbuj helikopterem!", "A holiday: closed to cars today. Try the helicopter!")
 		_cut_camera()
 	event_day.traffic = traffic
@@ -4758,6 +4771,7 @@ func _fill_map_list(entries: Array) -> void:
 	var step_id := str(main_step.get("id", ""))
 	hud.full_map.set_next([main_step.get("pl", ""), main_step.get("en", "")], main_step.get("at", Vector2.INF),
 			step_id.trim_prefix("story_") if step_id.begins_with("story_") else "")
+	hud.full_map.next_step = phone.next_step() if phone != null else {}
 	var route := jobs.stand_entry(jobs.next_stand) if quest_pin.is_empty() and jobs != null and jobs.pointing() else quest_pin
 	hud.full_map.set_book(f, route)
 
@@ -5057,7 +5071,7 @@ func _teleport_refusal(quest_call := false) -> Array:
 	if rivals != null and rivals.racing():
 		return ["Nie teraz: trwa wyścig", "Not now: you're racing"]
 	if (jobs != null and activities != null and activities.job_on()) or (jobs != null and jobs.courier != null and jobs.courier.racing()):
-		return ["Nie teraz: masz zlecenie", "Not now: you're on a job"]
+		return ["Najpierw skończ zlecenie", "Finish this delivery first"]
 	if missions != null and missions.has_target():
 		return ["Nie teraz: trwa akcja ratunkowa", "Not now: a rescue is on"]
 	if police != null and police.chasing():
@@ -5098,6 +5112,9 @@ func _teleport_from_map(p: Vector2) -> void:
 	# GAMEPLAY_PLAN 0.1: the lane point, or the nearest spot to it where the car's box is free
 	# (a parked car, a shelter, a tunnel portal's wall), as the tow does.
 	var to := _free_car_spot(spot[0], spot[1])
+	if to == Vector3.INF:
+		print("teleport: no clear spot near %.0f, %.0f" % [p.x, p.y])
+		return
 	if buses != null:
 		buses.cancel_race()  # Astra bug hunt 2026-12-07 B-15
 	car.relocate(Transform3D(Basis(Vector3.UP, spot[1]), to + Vector3(0, 0.05, 0)))
@@ -5107,6 +5124,8 @@ func _teleport_from_map(p: Vector2) -> void:
 
 func _close_full_map() -> void:
 	_pause.release(PauseReasons.MAP)
+	if weather != null:
+		weather.ice_note(hud, flying)
 	print("full map: closed%s" % _pause.still())
 	_blip_sound()
 
@@ -5173,6 +5192,8 @@ func _set_language(code: String) -> void:
 
 func _close_settings() -> void:
 	_pause.release(PauseReasons.SETTINGS)
+	if weather != null:
+		weather.ice_note(hud, flying)
 	print("settings panel: closed%s" % _pause.still())
 	_blip_sound()
 
@@ -5356,9 +5377,7 @@ func _unstuck() -> void:
 	if flying or title != null or not _started:
 		return
 	if boat_race != null and boat_race.recover_player():
-		_boat_frame()
-		car.reset_physics_interpolation()
-		_cut_camera()
+		if boat_race.boating(): _boat_frame(); car.reset_physics_interpolation(); _cut_camera()  # v2 off the boat: v2_camera_reset
 		return
 	if car.in_water:
 		_tow_out_of_water()
@@ -5388,7 +5407,7 @@ func _hints_frame(dt: float) -> void:
 			"in_ring": at != Vector3.INF and Vector2(at.x - car.global_position.x, at.z - car.global_position.z).length() < car.assist_reach,
 			"heli_call": missions.call_needs_heli(), "heli_shown": First10.heli_available(wallet, hud.vehicle_shown) and hud.spotlight_target_rect("heli").has_area(),
 			"tow_call": ev_tow != null and ev_tow.needs_heli(), "tesla_next": activities.opening_settled() and ev_tow != null and ev_tow.story_next(wallet.intro, wallet.jobs),
-			"declined": tajny != null and tajny.declines > 0, "climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
+			"declined": tajny != null and tajny.declines > 0, "flew": flying and heli.speed() > 3.0, "climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
 			"land_near": person != Vector3.INF and Vector2(person.x - heli.global_position.x, person.z - heli.global_position.z).length() < Hints.LAND_NEAR}
 	hints.tick(_hints_t, f, hud)
 	_hints_t = 0.0
@@ -5520,16 +5539,16 @@ func _tow_to_lane(why: String) -> void:
 	var at := car.global_position
 	var lane := _lane_spot(at, car.rotation.y)
 	var yaw: float = car.rotation.y if lane.is_empty() else lane[1]
-	var spot := _free_car_spot(at if lane.is_empty() else lane[0], yaw, true)
+	var spot := _free_car_spot(at if lane.is_empty() else lane[0], yaw)
 	# Astra bug hunt 2026-12-07 B-22: a blocked lane is not a successful tow.
 	if spot == Vector3.INF:
 		var junction := _node_spot(at)
 		if not junction.is_empty():
 			yaw = junction[1]
-			spot = _free_car_spot(junction[0], yaw, true)
+			spot = _free_car_spot(junction[0], yaw)
 	if spot == Vector3.INF and _last_dry != Vector3.INF:
 		yaw = _last_dry_yaw
-		spot = _free_car_spot(_last_dry, yaw, true)
+		spot = _free_car_spot(_last_dry, yaw)
 	if spot == Vector3.INF:
 		car.reset_stall()
 		hud.toast("Pomoc drogowa: brak wolnego miejsca", "Roadside assistance: no clear spot")
@@ -5652,11 +5671,14 @@ func _on_car_splashed(speed: float) -> void:
 ## on the level it came from), with a line from the tow crew. Nothing else changes: no money,
 ## no fail; a rescue, a delivery or a race carries on.
 func _tow_out_of_water() -> void:
-	if _contacts != null:
-		_contacts.mark("tow")
 	var at := car.global_position
 	var under: float = car.drowned()
 	var spot := _water_tow_spot(at, _last_dry, _last_dry_yaw)
+	if spot.is_empty():
+		car.water_tow_wait = TOW_DELAY
+		return
+	if _contacts != null:
+		_contacts.mark("tow")
 	var where: Vector3 = spot[0]
 	car.relocate(Transform3D(Basis(Vector3.UP, spot[1]), where))
 	cam_focus = where
@@ -5681,7 +5703,7 @@ func _tow_out_of_water() -> void:
 ## Loop 10a: where the tow puts a car that is in the water at `at`: the nearest lane to where it
 ## last was on dry land or a deck (`from`, on that level) or to the nearest dry land, else (a wide
 ## beach, 2026-12-05) back on the bank it went in from (map.beach_spot), else the nearest junction;
-## then the free spot there (never in the water). [position, yaw].
+## then the free spot there (never in the water). [position, yaw], or [] to retry later.
 func _water_tow_spot(at: Vector3, from: Vector3, yaw: float) -> Array:
 	var ref := from
 	if ref == Vector3.INF or Vector2(ref.x, ref.z).distance_to(Vector2(at.x, at.z)) > 150.0:
@@ -5691,7 +5713,14 @@ func _water_tow_spot(at: Vector3, from: Vector3, yaw: float) -> Array:
 	if spot.is_empty(): spot = map.beach_spot(from, at)
 	if spot.is_empty(): spot = _node_spot(ref)
 	if spot.is_empty(): spot = [ref, yaw]
-	return [_free_car_spot(spot[0], spot[1]), spot[1]]
+	var where := _free_car_spot(spot[0], spot[1])
+	if where != Vector3.INF:
+		return [where, spot[1]]
+	if ref != spot[0]:
+		where = _free_car_spot(ref, yaw)
+		if where != Vector3.INF:
+			return [where, yaw]
+	return []
 
 
 ## Loop 10a: "river" or "pond" (which tow lines fit).
@@ -6116,6 +6145,7 @@ func _feed_life(pos: Vector3) -> void:
 	# Astra bug hunt 2026-12-07 B-20: the car proxy follows the boat under bridges.
 	var on_road := not flying and (boat_race == null or not boat_race.boating())
 	traffic.player_on_road = on_road
+	traffic.player_hits = car.collision_mask != 0
 	trams.player_pos = ground
 	trams.player_yaw = car.rotation.y
 	trams.player_on_road = on_road
@@ -6264,6 +6294,7 @@ func _main_line_tick(dt: float) -> void:
 	if main_step["at"] != hud.markers.where("main:star"):
 		hud.markers.put_all("main", MainLine.map_marks(main_step["at"]))
 	hud.set_main_goal(str(main_step["pl"]), str(main_step["en"]))
+	if phone != null: hud.set_next_line(phone.next_line(_free_now and title == null))
 	# Nothing comes by itself on the title or in a camera moment.
 	var quiet := title != null or (moments != null and moments.playing())
 	var n := _nudge.tick(MainLine.STEP_EVERY, main_step, _free_now, quiet)
@@ -6672,12 +6703,12 @@ func _toggle_vehicle() -> void:
 
 
 ## Why the helicopter can't come down at `p` to give the car back: [] if it can, else the toast
-## [text, gloss, "roof" | "water"]. Over a roof (v0.5), or, loop 10a, over the water (the car would come back in
+## [text, gloss, "roof" | "water" | "occupied"]. Over a roof (v0.5), or, loop 10a, over the water (the car would come back in
 ## the river; a bridge deck over it is fine, and so is the shallow first metres by the bank:
 ## the car is put on dry ground next to it).
-func _landing_problem(p: Vector3) -> Array:
-	if map.top_height(p.x, p.z, Heli.RADIUS) > map.ground_height(p.x, p.z) + 1.0:
-		return ["Wyląduj na otwartym terenie, żeby wziąć auto.", "Land on open ground to take the car.", "roof"]
+func _landing_problem(p: Vector3, clear_spot := true) -> Array:
+	if not clear_spot or map.top_height(p.x, p.z, Heli.RADIUS) > map.ground_height(p.x, p.z) + 1.0:
+		return ["Wyląduj na otwartym terenie, żeby wziąć auto.", "Land on open ground to take the car.", "roof" if clear_spot else "occupied"]
 	if map.in_water(p.x, p.z, map.ground_height(p.x, p.z)):
 		return ["Tu nie wylądujesz: to woda. Szukaj brzegu.", "No landing on the water: find the bank.", "water"]
 	return []
@@ -6696,11 +6727,15 @@ func _take_off(height: float) -> void:
 func _on_heli_landed() -> void:
 	var p: Vector3 = heli.global_position
 	var why := _landing_problem(p)
+	var spot := Vector3.INF
+	if why.is_empty():
+		spot = _free_car_spot(p, heli.rotation.y)
+		if spot == Vector3.INF:
+			why = _landing_problem(p, false)
 	if not why.is_empty():
 		heli.place(p, heli.rotation.y, maxf(Heli.CRUISE, p.y - map.ground_height(p.x, p.z) + Heli.LIFT_CLEAR))
 		hud.toast(why[0], why[1])
 		return
-	var spot := _free_car_spot(p, heli.rotation.y)
 	car.relocate(Transform3D(Basis(Vector3.UP, heli.rotation.y), spot))
 	_set_flying(false)
 	if phone != null: phone.close_flight_hook()
@@ -6717,39 +6752,9 @@ func _set_flying(on: bool) -> void:
 	hud.set_flying(on)
 
 
-## The nearest spot to `p` where the car's box touches no wall, parked car or
-## prop: rings of candidates 4 m apart, checked with one shape query each. Loop 10a: on the
-## level of `p` (it was the top deck over each candidate: a tow under a bridge put the car up
-## on it), and never in the water. A tow can ask for INF when none of the candidates is free.
-func _free_car_spot(p: Vector3, yaw: float, require_free := false) -> Vector3:
-	var space := car.get_world_3d().direct_space_state
-	var query := PhysicsShapeQueryParameters3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(2.2, 1.0, 4.4)
-	query.shape = box
-	query.exclude = [car.get_rid()]
-	var r := 0.0
-	while r <= 24.0:
-		var steps := 1 if r == 0.0 else 12
-		for k in steps:
-			var a := TAU * k / steps
-			var x := p.x + cos(a) * r
-			var z := p.z + sin(a) * r
-			var y: float = map.drive_height(x, z, p.y + 0.5)
-			if map.in_water(x, z, y) or (map.shore_distance(x, z) > 0.0 and y < map.terrain_height(x, z) + 0.5):  # nor the shallows (a beach tow)
-				continue
-			query.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y + 0.9, z))
-			# Astra bug hunt 2026-12-07 B-08: traffic can be here with its physics bodies off.
-			if space.intersect_shape(query, 1).is_empty() \
-					and (traffic == null or not traffic.overlaps_car_box(query.transform, box.size)) \
-					and (trams == null or not trams.overlaps_car_box(query.transform, box.size)):
-				return Vector3(x, y, z)
-		r += 4.0
-	# Nothing free and dry within 24 m (out in the water): once more round the nearest dry ground.
-	var dry: Vector2 = map.nearest_dry(p.x, p.z)
-	if dry != Vector2(p.x, p.z):
-		return _free_car_spot(Vector3(dry.x, map.terrain_height(dry.x, dry.y), dry.y), yaw, require_free)
-	return Vector3.INF if require_free else Vector3(p.x, map.drive_height(p.x, p.z, p.y + 0.5), p.z)
+## The nearest free spot for the car near `p`, or INF (car_spot.gd).
+func _free_car_spot(p: Vector3, yaw: float) -> Vector3:
+	return CarSpot.find(car, map, [traffic, soft_things, trams], p, yaw)
 
 
 ## v0.8: a tap (or click) on a landmark shows its info card. The ray from the tapped
@@ -7027,7 +7032,8 @@ func _update_camera(dt: float) -> void:
 	if flags.solo_site != "" and not flags._free_cam_car:
 		car.visible = false  # a landmark alone (--solo): no car, nothing but the model
 	var vehicle: Node3D = heli if flying else car
-	var speed: float = heli.speed() if flying else absf(car.forward_speed)
+	var boat_view := boat_race != null and boat_race.v2_camera(flying)
+	var speed: float = boat_race.player.speed() if boat_view else (heli.speed() if flying else absf(car.forward_speed))
 	if top_down:
 		fcam.stop_turning()
 		cam_yaw = 0.0
@@ -7069,7 +7075,7 @@ func _update_camera(dt: float) -> void:
 		# by zoom_step like the speed zoom, and back out when the car returns.
 		var bike: bool = car.model == "bike"
 		var view := base_size * (CoffeeRun.BIKE_VIEW if bike else 1.0) * shot.w
-		var zoom := fcam.speed_zoom(view, speed, car.top_speed() if bike else car.max_speed * car.top_mult, top_down, dt)  # and the rising chase's angle
+		var zoom := fcam.speed_zoom(view, speed, car.top_speed() if bike else car.max_speed * car.top_mult, top_down, dt) if not boat_view else boat_race.v2_zoom(fcam, view, speed, top_down, dt)
 		if boat_race != null and boat_race.boating():
 			var share := boat_race.view_share(speed)  # boat_race.gd: the rings stay readable, flat out it opens up
 			view *= share.x
@@ -7080,11 +7086,12 @@ func _update_camera(dt: float) -> void:
 	var forward := Vector3(-basis.z.x, 0.0, -basis.z.z).normalized() \
 			if follow and not flying and not top_down and controls.scheme == Controls.CLASSIC else Vector3.ZERO
 	fcam.lead_rate = FollowCamera.TRIAL_LEAD_RATE if forward != Vector3.ZERO and FeelTune.trial.has("ahead") else FollowCamera.LEAD_RATE
-	var lead := fcam.lead_step(heli.vel if flying else car.vel, Heli.MAX_SPEED if flying else car.max_speed * car.top_mult,
+	var lead := boat_race.camera_lead(fcam, _view_size, dt) if boat_view else fcam.lead_step(heli.vel if flying else car.vel, Heli.MAX_SPEED if flying else car.max_speed * car.top_mult,
 			_view_size, dt, forward, FollowCamera.HELI_LEAD if flying else FollowCamera.LEAD_MAX)
 	cam_focus = fcam.focus_step(cam_focus, focus + lead, basis, _view_size, focus_rate, dt)
 
 	var vsize := _view_size * (boat_race.view_k(dt) if boat_race != null and not flying else 1.0)  # the nitro's wider view
+	cam_focus = boat_race.frame_focus(cam_focus, focus, basis, vsize) if boat_view else cam_focus
 	var distance := maxf(CAMERA_DISTANCE, vsize * 1.6)
 	var view_xf := Transform3D(basis, _snap_to_pixels(cam_focus, basis, vsize) + basis.z * distance)
 	var cinematic := moments != null and moments.frame(view_xf, _view_size, dt)
@@ -7190,6 +7197,7 @@ static func heli_widen(above_ground: float) -> float:
 
 
 var _boat_look := Vector2.ZERO  ## boat_race.gd `look` this frame: (degrees lower, degrees of roll)
+var boat_camera_reset := func() -> void: fcam.reset_boat_frame(); _boat_look = Vector2.ZERO; _view_size = base_size; cam_focus = car.global_position if is_instance_valid(car) and car.is_inside_tree() else cam_focus  # WORKAROUND(arch): TD-53, every v2 exit hands the view back to the car
 ## The camera's pitch this frame: the road view's straight down, or the player's setting.
 func _view_pitch() -> float:
 	return TOP_DOWN_PITCH if top_down else minf(fcam.pitch_now(camera_pitch) + _boat_look.x, -10.0)
@@ -7282,8 +7290,7 @@ func _open_streamed_city(world: Node3D, flat_mat: ShaderMaterial) -> Dictionary:
 	var data := streamer.open(world, use_prebuilt, building_mat, flat_mat, start_at, start_position, street_geometry)
 	map = streamer.map
 	building_mat = map.building_material
-	if GpuQuirks.lite() and building_mat.shader != null and building_mat.shader.resource_path == GpuQuirks.BUILDING:
-		building_mat.shader = GpuQuirks.building_shader()  # the prebuilt city's shared material too
+	GpuQuirks.apply_prebuilt_building_shader(building_mat)
 	# The ground's AO flags (--debug-ao, --no-ao) on either path's material.
 	map.flat_material.set_shader_parameter("debug_ao", flags.debug_ao)
 	map.flat_material.set_shader_parameter("ao_strength", 0.0 if flags.no_ao else 1.0)

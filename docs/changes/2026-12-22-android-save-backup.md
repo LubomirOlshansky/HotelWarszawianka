@@ -9,4 +9,4 @@
 - found: /privacy/ needs its deploy before the first Android build with the backup reaches players
 
 ## Decisions
-- ADR-0051
+- ADR-0052

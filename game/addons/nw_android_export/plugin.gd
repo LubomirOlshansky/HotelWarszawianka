@@ -1,7 +1,7 @@
 @tool
 extends EditorPlugin
 ## The Android export's two changes to Godot's manifest: Vulkan required, and what Android may back up
-## (`_backup_rules`, ADR-0051). The first (the Vulkan follow-up to the first
+## (`_backup_rules`, ADR-0052). The first (the Vulkan follow-up to the first
 ## Android build, 2026-10-29): Godot writes `android.hardware.vulkan.level` and
 ## `android.hardware.vulkan.version` as `android:required="false"`, so Google Play would offer
 ## the game to OpenGL-only phones, where the Mobile renderer can't start (`fallback_to_opengl3`

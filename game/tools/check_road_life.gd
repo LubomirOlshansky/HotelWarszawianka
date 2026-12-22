@@ -122,7 +122,8 @@ func _run() -> void:
 	await _check_blocking_interruptions(map)
 	await _check_tunnel_block(map, g)
 	await _check_tunnel_encounter(map, g)
-	await _check_green_horn(map)
+	await _check_green_horn(map, true)
+	await _check_green_horn(map, false)
 	await _check_ambulance(map, digest, "fire")
 	await _check_hit(map, digest)
 	await _check_fire_hit(map, digest)
@@ -509,7 +510,8 @@ func _life(map: Node3D, respect: int) -> Array:
 	return [life, traffic, car, ctx.wallet, ctx.hud, ctx.sfx, made[2], speed, radio]
 
 
-func _check_green_horn(map: Node3D) -> void:
+## `living`: with the living town on (traffic.gd TOWN_MANNERS), or as the game ships.
+func _check_green_horn(map: Node3D, living: bool) -> void:
 	var bits := _life(map, 0)
 	await process_frame
 	var life: RoadLife = bits[0]
@@ -517,6 +519,7 @@ func _check_green_horn(map: Node3D) -> void:
 	var car: Node3D = bits[2]
 	var sfx: Fakes.Sfx = bits[5]
 	var g := life.graph
+	traffic.town_manners = living
 	life._honk_wait = 0.0
 	var at := g.point_at(0, 180.0, g.lane_offset(0, 0))
 	car.global_position = Vector3(at.x, 0.0, at.y)
@@ -525,7 +528,8 @@ func _check_green_horn(map: Node3D) -> void:
 	var driver := traffic.add_car(0, 0, 173.0, 0, Color.WHITE)
 	driver.manner_profile = true
 	driver.visible = true
-	Manners.observe(traffic, driver, null, 2.0, INF, 2.0, false, 0.1)
+	if living:
+		Manners.observe(traffic, driver, null, 2.0, INF, 2.0, false, 0.1)
 
 	g.ctrl_groups.append(2)
 	g.ctrl_offset.append(0.0)
@@ -546,8 +550,19 @@ func _check_green_horn(map: Node3D) -> void:
 	life._green_step(Rules.GREEN_WAIT, stopped)
 	_want(sfx.horn_reasons == [Sfx.HornReason.GREEN_WAIT] and sfx.horns == [driver.pos],
 			"green: road life did not request the direct follower's horn through SFX")
-	_want(driver.obstruction_horn_state == Manners.Horn.REQUESTED,
-			"green: road life left the same obstruction eligible for another horn")
+	if living:
+		_want(driver.obstruction_horn_state == Manners.Horn.REQUESTED,
+				"green: road life left the same obstruction eligible for another horn")
+	else:
+		_want(not Manners.claim_green_horn(traffic, driver), "green: a driver honked twice within its cooldown")
+		g.clock = driver.horn_ready_at + 1.0
+		g.ctrl_offset[0] = -g.clock
+		_want(Manners.claim_green_horn(traffic, driver), "green: a driver never honks again with the living town off")
+		var race := RefCounted.new()
+		traffic.use_race_traffic(race, true)
+		driver.horn_ready_at = 0.0
+		_want(not Manners.claim_green_horn(traffic, driver), "green: a driver honked at a green during a race")
+		traffic.use_race_traffic(race, false)
 	_free(bits)
 	await process_frame
 

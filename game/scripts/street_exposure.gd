@@ -39,13 +39,15 @@ var _last_sample := 0.0
 ## representing one encounter, or a callable returning the current point(s). An empty/INF point
 ## is invisible. A transition into PLACED implies ELIGIBLE and PREPARED when they coincide.
 ## ACTION starts the exposure window. A response can happen before the instance has been seen.
-## For a curated visual group, the first important points represent the required actors.
+## For a curated visual group, the first important points represent the required actors. A group that
+## reads only together (a club) also sets how many of its points must be visible at once.
 static func report(owner: StringName, family: StringName, id: Variant, stage: Stage,
 		anchor: Variant = null, provoked := false, kind := "",
-		moment := Moment.BACKGROUND, important := 1) -> void:
+		moment := Moment.BACKGROUND, important := 1,
+		minimum_visible := 1) -> void:
 	if active == null:
 		return
-	active.record(owner, family, id, stage, anchor, provoked, kind, "", moment, important)
+	active.record(owner, family, id, stage, anchor, provoked, kind, "", moment, important, minimum_visible)
 
 
 ## A timed action with no owner-side clear transition (a line, gesture, or one group's reaction).
@@ -90,7 +92,8 @@ func sample_due() -> bool:
 
 func record(owner: StringName, family: StringName, id: Variant, stage: Stage,
 		anchor: Variant = null, provoked := false, kind := "", cause := "",
-		moment := Moment.BACKGROUND, important := 1) -> void:
+		moment := Moment.BACKGROUND, important := 1,
+		minimum_visible := 1) -> void:
 	var key := "%s/%s/%s" % [owner, family, id]
 	if not _events.has(key):
 		if stage > Stage.ACTION:
@@ -118,15 +121,16 @@ func record(owner: StringName, family: StringName, id: Variant, stage: Stage,
 			part["end"] = minf(part["end"], elapsed)
 	elif stage == Stage.ACTION and anchor != null and not event.get("visual_started", false):
 		event["visual_started"] = true
-		_attach(key, anchor, INF, provoked, {}, important)
+		_attach(key, anchor, INF, provoked, {}, important, minimum_visible)
 
 
-func _attach(key: String, anchor: Variant, seconds: float, provoked: bool, line := {}, important := 1) -> void:
+func _attach(key: String, anchor: Variant, seconds: float, provoked: bool, line := {}, important := 1,
+		minimum_visible := 1) -> void:
 	if not _live.has(key):
 		_live[key] = []
 	_live[key].append({"anchor": anchor, "start": elapsed, "end": elapsed + seconds,
 			"seen": false, "sampled": false, "provoked": provoked, "line": line,
-			"important": important, "moment_seen": false})
+			"important": important, "minimum_visible": minimum_visible, "moment_seen": false})
 
 
 func _pulse_id(owner: StringName, family: StringName, source: Variant, merge_gap: float) -> String:
@@ -230,15 +234,18 @@ func _anchor_span(part: Dictionary, spans: Array, visual: Array, in_view: Callab
 		if not measure:
 			return true
 		var required: int = part["important"]
+		var needed: int = part["minimum_visible"]
 		if points is Vector3:
-			any_visible = points.is_finite() and bool(in_view.call(points))
+			any_visible = needed <= 1 and points.is_finite() and bool(in_view.call(points))
 			important_visible = any_visible and required == 1
 		elif points is Array or points is PackedVector3Array:
+			var count := 0
 			var seen := 0
 			for i in points.size():
 				var p: Vector3 = points[i]
 				if p.is_finite() and in_view.call(p):
-					any_visible = true
+					count += 1
+					any_visible = count >= needed
 					seen += int(i < required)
 				if any_visible and i >= required - 1:
 					break

@@ -54,6 +54,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0039](decisions/0039-one-chase-stack.md) | Every chasing or racing AI car drives one chase stack, with bounded help read from data | city | 2026-12-12 | proposed (lands with #1551) |
 | [ADR-0040](decisions/0040-model-replaces-only-its-zone.md) | A model replaces LoD2 only inside its own zone; a skin house keeps its LoD2 body | map | 2026-12-14 | proposed (lands with #1619) |
 | [ADR-0041](decisions/0041-site-keys-never-lost.md) | A modelled site key never leaves the code unless a record says why | pipeline | 2026-12-14 | proposed (lands with #1604) |
+| [ADR-0042](decisions/0042-player-car-detail-levels.md) | The player's car has two levels of detail, rich on High and above, swapped only when the car stands still | performance | 2026-12-18 | proposed (lands with #1687) |
 | [ADR-0043](decisions/0043-no-anisotropic-repeat-sampler.md) | No texture is sampled anisotropic and repeating at once (the A13's 16 samplers) | graphics | 2026-12-19 | proposed (lands with #1695) |
 | [ADR-0044](decisions/0044-heli-steers-by-heading.md) | The helicopter steers by heading | gameplay | 2026-12-20 | accepted |
 | [ADR-0045](decisions/0045-signal-heads-bind-by-geometry-last.md) | Traffic-light heads bind to their junction by geometry, in the map's last pass | pipeline | 2026-12-20 | proposed (lands with #1749) |
@@ -62,7 +63,8 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0048](decisions/0048-fence-damage-id-not-street-id.md) | A fence's damage id is its own geometry digest, never the street id | city | 2026-12-20 | proposed (lands with #1748) |
 | [ADR-0049](decisions/0049-street-furniture-catalogue.md) | Street furniture comes from one catalogue and one factory, with declared head sockets | graphics | 2026-12-21 | proposed (lands with #1806) |
 | [ADR-0050](decisions/0050-shared-route-ahead.md) | Street encounters read one route-ahead geometry owner | city | 2026-12-21 | proposed (lands with #1816) |
-| [ADR-0051](decisions/0051-android-backs-up-the-save-only.md) | Android backs up the save and the settings, by an include list | platform | 2026-12-22 | proposed (lands with #1859) |
+| [ADR-0051](decisions/0051-glass-ledger-and-glass-mode.md) | One glass profile ledger, and a glass_mode global per tier | graphics | 2026-12-21 | accepted |
+| [ADR-0052](decisions/0052-android-backs-up-the-save-only.md) | Android backs up the save and the settings, by an include list | platform | 2026-12-22 | proposed (lands with #1859) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 
