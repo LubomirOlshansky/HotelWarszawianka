@@ -14,8 +14,12 @@ extends Node3D
 
 const Models := preload("res://scripts/models.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
 const SHADER := preload("res://shaders/film_car.gdshader")
 const FONT := preload("res://fonts/ui/IBMPlexSans-SemiBold.ttf")
+
+## The line of post.gdshader that decides whether a pixel mirrors the street.
+const MIRROR_TEST := "if (abs(n.y) > 0.92 && strength > 0.01) {"
 
 ## UV.x: the parts of film_car.gdshader.
 const BODY := 0
@@ -36,6 +40,9 @@ const TRACK_R := 0.676
 const WHEELBASE := AXLE_R - AXLE_F
 ## The part of a frame the shutter is open (180 degrees).
 const SHUTTER := 0.5
+## The city draws its asphalt over the height a car is placed at (map_builder.gd Y_ROAD): from the game's
+## camera nobody sees it, a metre away the tyres are cut off. The rest is a tyre's own flat on the road.
+const ON_ROAD := MapBuilder.Y_ROAD - 0.004
 ## The most a wheel turns from one frame to the next: 23 degrees, under a third of the way from spoke to spoke.
 const MOST_TURN := 0.40
 ## WWA for Warsaw (F, 2026-12-22). Four digits after three letters is no real plate's length.
@@ -50,6 +57,10 @@ const TOP: Array[Vector2] = [Vector2(-2.07, 0.796), Vector2(-1.91, 0.836), Vecto
 		Vector2(1.18, 1.289), Vector2(1.77, 0.991), Vector2(1.84, 0.957), Vector2(1.95, 0.918), Vector2(2.07, 0.868)]
 
 var _mat: ShaderMaterial
+## Everything the car is made of, lifted onto the drawn road and leaning with its slope.
+var _ride: Node3D
+var _slope_now := 0.0
+var _post: ShaderMaterial
 var _wheels: Array[Node3D] = []
 var _hubs: Array[Node3D] = []
 var _rims: Array[MeshInstance3D] = []
@@ -91,6 +102,9 @@ func pose_wheels(blur: float, steer: float) -> void:
 
 
 func _build(paint: Color, glow: float) -> void:
+	_ride = Node3D.new()
+	_ride.position.y = ON_ROAD
+	add_child(_ride)
 	_mat = ShaderMaterial.new()
 	_mat.shader = SHADER
 	set_paint(paint, glow)
@@ -121,10 +135,11 @@ func _add(part: Part) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = part.mesh()
 	mi.material_override = _mat
-	add_child(mi)
+	_ride.add_child(mi)
 
 
 func _process(dt: float) -> void:
+	_keep_dry()
 	var at := global_position
 	if _was == Vector3.INF or dt <= 0.0 or at.distance_to(_was) > 20.0:
 		_was = at
@@ -132,6 +147,7 @@ func _process(dt: float) -> void:
 		return
 	var ahead := -global_basis.z.normalized()
 	var way := (at - _was).dot(ahead)
+	var rise := at.y - _was.y
 	var bend := wrapf(global_rotation.y - _was_yaw, -PI, PI)
 	_was = at
 	_was_yaw = global_rotation.y
@@ -142,6 +158,35 @@ func _process(dt: float) -> void:
 	var want := clampf(atan2(bend * WHEELBASE, maxf(absf(way), 0.02)), -0.5, 0.5) if absf(way) > 0.01 else _steer
 	_steer = lerpf(_steer, want, 1.0 - exp(-dt * 8.0))
 	_show_wheels(step * SHUTTER, _steer)
+	# A posed car is set down by one point and stays level: on a slope an axle would sink, the other hang.
+	if absf(way) > 0.01:
+		var slope := clampf(atan2(rise, absf(way)) * signf(way), -0.15, 0.15) - asin(clampf(ahead.y, -1.0, 1.0))
+		_slope_now = lerpf(_slope_now, slope, 1.0 - exp(-dt * 10.0))
+		_ride.rotation.x = _slope_now
+
+
+## The wet street's mirror (post.gdshader) takes every level pixel over a puddle for the puddle: from
+## the game's camera it is a glint, a metre away a red speckle on the tyres, the arches and the
+## bonnet. While this car is on set the screen runs a copy of that shader which leaves the car's own
+## box out; the players' shader stays as it is.
+# WORKAROUND(arch): TD-54, the mirror cannot tell a car from the street under it.
+func _keep_dry() -> void:
+	if _post == null:
+		var game := get_tree().current_scene
+		_post = game.get("post_mat") as ShaderMaterial if game != null else null
+		if _post == null:
+			return
+		var code := _post.shader.code
+		if not code.contains(MIRROR_TEST):
+			push_error("film_car: post.gdshader's mirror test has changed; the car will speckle in the rain")
+			return
+		if not code.contains("film_from_world"):
+			var dry := Shader.new()
+			dry.code = code.replace(MIRROR_TEST, "vec3 on_car = abs((film_from_world * vec4(world, 1.0)).xyz - vec3(0.0, 0.83, 0.0));\n"
+					+ "		if (all(lessThan(on_car, vec3(0.95, 0.79, 2.3)))) {\n			strength = 0.0;\n		}\n		" + MIRROR_TEST) \
+					.replace("void fragment() {", "uniform mat4 film_from_world;\nvoid fragment() {")
+			_post.shader = dry
+	_post.set_shader_parameter(&"film_from_world", Projection(_ride.global_transform.affine_inverse()))
 
 
 func _show_wheels(blur: float, steer: float) -> void:
@@ -321,7 +366,7 @@ func _arch(s: Part, axle: float) -> void:
 		for k in 7:
 			var b := PI * k / 6.0
 			var q := c + inward * (0.006 - cos(b) * 0.006)
-			row.append(Vector3(x + sin(b) * 0.004 - 0.001, q.y, q.x))
+			row.append(Vector3(x + sin(b) * 0.007 + 0.002, q.y, q.x))
 		row.append(Vector3(x - 0.020, c.y + inward.y * 0.012, c.x + inward.x * 0.012))
 		lip.append(row)
 		var deep := PackedVector3Array()
@@ -611,7 +656,7 @@ func _text(words: String, size: float, at: Vector3, yaw: float, lean: float, ink
 func _wheel(front: bool, side: float) -> void:
 	var hub := Node3D.new()
 	hub.position = Vector3(side * (TRACK_F if front else TRACK_R), RADIUS, AXLE_F if front else AXLE_R)
-	add_child(hub)
+	_ride.add_child(hub)
 	var spin := Node3D.new()
 	hub.add_child(spin)
 	_hubs.append(hub)
