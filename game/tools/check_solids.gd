@@ -285,9 +285,8 @@ const TOTAL := 43589
 ## faces each: 42971 → 42987 (the CI's fresh bake confirms it on the PR).
 ## 2026-12-19 empty ground PR 2 (car-park aisles, #1590): turn-in mouths cut the kerbs where a lot meets the
 ## street, so those kerb colliders split or go: 42987 → 42971, `--record` on a fresh bake of the head merged with main.
-## 2026-12-22, the houses behind Młotek (landmarks/okolnik.gd): eight sites stand on their own clean rings in
-## place of the map's outlines and one old street block: 42971 → 42959, measured on a fresh bake of the branch
-## (TOTAL not measured again here).
+## 2026-12-22 Smolna 10 rebuilt (#1867): four overlapping rectangles (16 edges) became one slab and its shop
+## (4 + 6 edges), two faces an edge: 42971 → 42959, `--record`, the runtime and the baked sectors the same.
 const TOTAL_TYPED := 42959
 
 var problems: Array[String] = []
