@@ -1610,6 +1610,14 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("dsp: the shared LoD2 run keeps the old DSP mass")
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b1532"):
 		problems.append("dsp: the old photo front is still registered")
+	# Browarna 6 (-85.33, -752.58) and the yard garage (-71.45, -768.80) sit beside Radna 14;
+	# church_misjonarze_radna's narrowed zone replaces Radna 14's front and chapel parts only.
+	for at: Vector2 in [Vector2(-69.64, -752.48), Vector2(-66.25, -746.45), Vector2(-71.60, -757.90)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "church_misjonarze_radna":
+			problems.append("church_misjonarze_radna: Radna 14 part at %s is not replaced" % at)
+	for at: Vector2 in [Vector2(-85.33, -752.58), Vector2(-84.99, -752.59), Vector2(-71.45, -768.80)]:
+		if marks.replaces(at):
+			problems.append("church_misjonarze_radna: neighbour at %s would be dropped" % at)
 	if dropped < 3 or kept < 3:
 		problems.append("the zone test found %d buildings to drop and %d to keep (map changed?)" % [dropped, kept])
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
