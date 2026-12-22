@@ -1,27 +1,24 @@
-# The release train
+# How a store build is cut
 
 When and how a store build is cut. Rewritten on 2026-12-20 after the week review: build 21 was
 meant to start on 12–13 Dec, had about 14 "final" commits and 5 scope reversals, and was still
 not uploaded on 20 Dec. Every addition restarted a 3–5 hour cut (re-bake, review, CI, phones).
-The train makes "the next build" close enough that nothing has to squeeze into this one.
+A fixed scope at the cut, and a next build that is never far, end that.
 
-**Status:** a default under test until F answers `docs/questions/2026-12-20-release-train.md`.
-Build 21 keeps the scope F set (candidate `cadc09ce`, uploaded on F's word). The train starts with
-build 22. Before the first cut, run `python3 -I tools/release_evidence.py --selftest` once on the Mac.
+**Status:** F answered on 2026-12-21: no scheduled builds and no automatic releases. F says when,
+and then it has to be fast. "Train" below means one such build. Before the first cut, run `python3 -I tools/release_evidence.py --selftest` once on the Mac.
 
-## 1. The schedule
+## 1. When, and what goes in
 
-- **Cut times are fixed**: Tuesday and Friday at 16:00 Warsaw (F's choice is parked in
-  `docs/questions/2026-12-20-release-train.md`; the default runs until F says otherwise).
+- **F says when.** Nothing starts a build but F's word in the release thread.
 - **Scope = what is on main at the cut.** Nothing is held open for a PR. A PR that misses the cut
-  goes on the next train, two or three days later.
+  goes into the next build. F can widen the scope before the cut; after it the scope is closed.
 - **After the cut, only S1 fixes go in.** S1 means a crash, a lost save, or a blocked first
   10 minutes. Each one is cherry-picked onto the release branch, never merged from main. A wish
   or a finished model is not an S1, whoever asks.
-- **Readiness alert, not a trigger:** 15 open phone-check lines, or three days since the last
-  build, means the next train must not be skipped.
+- **A reminder, not a trigger:** at 15 open phone-check lines the release thread tells F a build is due.
 
-## 2. The cut (the release thread, one per train)
+## 2. The cut (the release thread, one per build)
 
 1. **The commit:** the newest main commit that the daily review has accepted
    (`/mnt/project-files/code-review/checkpoint-accepted.txt`), with no open S1 in the log. The
@@ -60,7 +57,7 @@ build 22. Before the first cut, run `python3 -I tools/release_evidence.py --self
    evidence, review accept, phones, upload, rows owed. It is the one place other threads read.
    Status goes there, not into thread messages.
 
-## 3. Between trains
+## 3. Between builds
 
 - **The daily red check** (docs/WORKFLOW.md) keeps main green, so a cut never finds a red
   that is days old.
@@ -69,3 +66,5 @@ build 22. Before the first cut, run `python3 -I tools/release_evidence.py --self
   builds, whose default is built and blocks nothing, moves to Answered as "default stands".
 - After the upload, one sitting with `docs/PHONE-CHECK.md`, top to bottom. Answered lines
   leave the page.
+- **The fold.** After the upload the release thread runs `python3 -I tools/changelog.py --fold` and opens the
+  result as one docs pull request (docs/changes/README.md).

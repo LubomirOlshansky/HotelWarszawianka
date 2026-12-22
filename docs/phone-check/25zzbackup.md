@@ -1,0 +1,2 @@
+part: 5
+| 25zzbackup | On one Android phone with a Google account and backup on: earn some złoty, close the game, run `adb shell bmgr backupnow com.olshanskysoft.nocnawarszawa`, uninstall, install the same build from Play, open it. Then Settings → Game → NEW GAME, play a minute, and BRING BACK THE PREVIOUS GAME | the title offers CONTINUE with the same złoty after the reinstall; the previous game comes back with its złoty and the city loads once | #1859 |

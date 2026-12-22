@@ -60,8 +60,8 @@ const STOP_SPEED := 2.5
 const COOL := 20.0
 const CHECK_EVERY := 0.25
 ## F 2026-12-21 ("Mirek's workshop is not prominent in the game"): a slab block hides the hall from half
-## the camera's sides, so within MARK_NEAR m a blue ring and a light column (beacon.gd, over the roofs)
-## stand on the forecourt while nothing else is on; MARK_R is the ring's radius.
+## the camera's sides, so within MARK_NEAR m a blue circle with a low wall of light (beacon.gd)
+## stand on the forecourt while nothing else is on; MARK_R is the circle's radius.
 const MARK_NEAR := 260.0
 const MARK_R := 3.5
 ## Egg cards found that open the gold paint (DEMO 6.3: collectibles unlock a gold paint).
@@ -130,7 +130,7 @@ var at := Vector3.INF
 ## The card (built at the first open).
 var card: Control
 var _shown := false
-## The ring and light column on the forecourt (MARK_NEAR).
+## The circle of light on the forecourt (MARK_NEAR).
 var _beacon: Node3D
 ## The side card's question (WJEŻDŻAM / NIE TERAZ) is up and this garage's.
 var _asking := false
@@ -191,7 +191,6 @@ func setup(_world: Node3D) -> void:
 				"shape": MapIcons.POI_WRENCH, "group": "garage", "extra": {"name": "MIREK"}}])
 	_beacon = Beacon.new()
 	_beacon.name = "GarageMark"
-	_beacon.joined = true
 	add_child(_beacon)
 	_beacon.setup(GARAGE_COLOUR, GARAGE_COLOUR)
 	apply_saved()
@@ -513,7 +512,7 @@ func tick() -> void:
 	_ask()
 
 
-## The forecourt's ring and light column: near it, with nothing else on (`busy`: the main mission's
+## The forecourt's circle of light: near it, with nothing else on (`busy`: the main mission's
 ## own marks stand alone while it runs), and not once the car stands there.
 func _mark(d: float) -> void:
 	if _beacon == null:

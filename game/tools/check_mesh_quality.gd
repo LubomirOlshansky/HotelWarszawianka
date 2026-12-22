@@ -255,7 +255,7 @@ const BUDGET := {
 	"mlotek": 2400,
 	"jamnik": 10500,   # 2026-12-14: one slab 506 m long, two-layer windows to hold its sector weight; docs/landmarks/specs/jamnik.md
 	"kozia9": 7000,
-	"karowa18a": 1500,
+	"karowa18a": 3500,  # 2026-12-22 refit: 39 separate boxes with open balconies and corner windows: 2895 tris
 	"nowogrodzka31": 3200,
 	"marszalkowska99": 5000,
 	"cparking": 6500,
@@ -410,7 +410,7 @@ const BUDGET := {
 	"przezdziecki": 1500,
 	"bibl_krasinskich": 1200,
 	"bbn": 600,
-	"pth_higieniczne": 2550,
+	"pth_higieniczne": 3750,
 	"solec_residence": 2850,
 	"gfk_polonia": 2500,
 	"pod_gryfami": 1900,

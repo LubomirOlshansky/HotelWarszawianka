@@ -9302,7 +9302,10 @@
     ["POKAŻ", "SHOW", {"only": "b_show"}],
     ["Cicho", "Quiet", {"only": "nav_quiet"}],
     ["Zwykle", "Balanced", {"only": "nav_balanced"}],
-    ["Wyraźnie", "Clear", {"only": "nav_clear"}]
+    ["Wyraźnie", "Clear", {"only": "nav_clear"}],
+    ["PRZYWRÓĆ POPRZEDNIĄ GRĘ", "BRING BACK THE PREVIOUS GAME", {"only": "previous_game"}],
+    ["ZAMIENIĆ Z TĄ GRĄ?", "SWAP WITH THIS GAME? TAP AGAIN", {"only": "previous_game_sure"}],
+    ["Nie przywrócono poprzedniej gry", "Could not bring back the previous game", {"only": "previous_game_failed"}]
   ],
   "padel3d": [
     ["KLUB NAD WISŁĄ", "CLUB ON THE VISTULA", {"only": "club_deska"}],

@@ -31,12 +31,14 @@ comes back with an open question sends that question to Opus; the task is not re
 
 These names are aliases for the newest model (2026-12-21: Opus 5.6, Sonnet 5.6, Haiku 5.5, Fable
 5.2; 5.6 needs Claude Code 2.1.354 or later, `claude update`), so agents, skills and briefs name no
-version. **Effort** defaults to `medium` on these models: agent files set their own; raise a
+version. Never switch the model inside a running thread (it re-reads the whole history); a new item
+gets a new thread. **Effort** defaults to `medium` on these models: agent files set their own; raise a
 session to `high` for a root cause, map geometry, performance or gameplay design.
 
-**Codex** (F, 2026-12-10): Sol (high effort) is the default for builds, reviews and critiques.
-Astra only when the best is needed: a whole-game bug hunt or a cross-system architecture plan.
-Astra means `gpt-6.3-astra` (F, 2026-12-11); never fall back to 6.2 Astra.
+**Codex** (F, 2026-12-21): plans, builds and critiques run on Claude (Opus 5.6 for the hard ones);
+Codex runs the daily batched review and what F asks it for. Astra plans and reviews, never builds,
+and only when the best is needed: a whole-game bug hunt or a cross-system architecture plan.
+Never buy Codex credits. Astra means `gpt-6.3-astra` (F, 2026-12-11); never fall back to 6.2 Astra.
 **Fable** only for one final critique of a plan that is more than a day of work or cannot be
 undone. A fix of an hour or less gets no critique pass. Only the main session spawns agents;
 delegate file dumps, logs and shot sets and keep the summary. Say which model each delegation used.
@@ -46,18 +48,24 @@ delegate file dumps, logs and shot sets and keep the summary. Say which model ea
 - **Plan with research** (F, 2026-12-13): a gameplay, design or UX change of a day or more, or a
   new system, starts with skill `design-research` (how other games do it, what fits ours), then
   the plan, then the critique (docs/WORKFLOW.md "The loop").
-- One item per thread. A question for F that has a safe default is parked as one file
+- **One item per thread, and the thread ends with its merge** (F, 2026-12-22: four long threads used
+  half of all usage, 90 % of it re-reading their own history). The next item, even in the same area,
+  gets a fresh thread with a short brief: goal, files, what was ruled out, how to check. Turn on
+  auto-merge when a PR needs nothing more, instead of waking to look at CI. Put several notes for a
+  busy thread into one message.
+- A question for F that has a safe default is parked as one file
   `docs/questions/YYYY-MM-DD-name.md` (never an edit of `docs/QUESTIONS.md`) and the work goes on
   with the default. Irreversible things, paid tools, device runs and store submissions wait for F's yes.
 - Finished work always gets a PR (unmerged branches get lost). Run `tools/verify.sh --quick` (or
   the steps you touched) before the first push, and push once per fix: every push restarts CI.
+  A hook runs `tools/prepush.py` before each `git push` (text rules, and that changed scripts
+  compile; ~5-30 s) and stops one CI would fail.
   Wait on CI with one foreground wait of up to ~9.5 min and post only on a change.
 - **Merge your own PR** once `gate` is green on the PR's head sha (the run for that exact commit,
   not an older one). Merge main into the PR only for a real conflict.
-- **Release train** (week review, 2026-12-20; docs/build-train.md; a default under test until F
-  answers docs/questions/2026-12-20-release-train.md): store builds are cut at fixed
-  times from main's newest reviewed commit; a PR that misses the cut takes the next train; after
-  the cut only S1 fixes, cherry-picked onto the release branch. `tools/release.sh` needs CI
+- **Releases** (F, 2026-12-21; docs/build-train.md): no fixed times and no automatic releases. F says
+  when; then the build is cut from main's newest reviewed commit, and what is not merged goes into
+  the next one. After the cut only S1 fixes, cherry-picked onto the release branch. `tools/release.sh` needs CI
   evidence on the exact commit (`tools/release_evidence.py`). Something red on main gets an owner
   within a day (the daily red check, `tools/ci_health.py`).
 - **Audit GO** (the audit thread) is needed only when the PR touches map data or bakes, shaders,
@@ -120,7 +128,7 @@ delegate file dumps, logs and shot sets and keep the summary. Say which model ea
   format in `docs/changes/README.md`): the plain line a player or visitor can see (it feeds the
   live /progress/ page), what the change fixed and found for the BACKLOG, and the ROADMAP "v1.0
   checklist" line it ticks or adds. A pull request does not edit `docs/CHANGELOG.md`,
-  `docs/BACKLOG.md`, `docs/ROADMAP.md`, `docs/PHONE-CHECK.md` or `docs/QUESTIONS.md`; the weekly fold
+  `docs/BACKLOG.md`, `docs/ROADMAP.md`, `docs/PHONE-CHECK.md` or `docs/QUESTIONS.md`; the fold after each store build
   moves the notes there. A phone check (only for a named risk only the phone can show, at most one per PR) is one file `docs/phone-check/<id>.md` and a parked question or
   lane one file `docs/questions/YYYY-MM-DD-name.md` (formats in their READMEs; `tools/pr_lists.py`).
 - **Architecture.** A new activity, text, call, map target, sound, saved value or per-frame system plugs into the owner
