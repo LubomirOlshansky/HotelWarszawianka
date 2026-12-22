@@ -43,6 +43,14 @@ const STREET_ROUTES := {
 	"aleje": [Vector2(816, -108), Vector2(-3005, 1279), 250.0, 248.0, 40.0],
 }
 const STREET_LONG_MARSZALKOWSKA := [Vector2(-358, 1707), Vector2(-1720, -1652), 342.0, 352.0, 40.0]
+## Continue each rig across another neighbourhood at the end of its original leg.
+const CLUB_ROUTE_END := {
+	"marszalkowska": [Vector2(-1303, 1087)],
+	"hoza": [Vector2(-1302, -757), Vector2(37, -1119)],
+	"powisle": [Vector2(-1303, 1087)],
+}
+## The five-minute Hoża rig leaves its eastbound leg at the next northbound connection.
+const CLUB_HOZA_TURN := Vector2(-682, 863)
 const STREET_HEADLESS_SIZE := Vector2i(960, 540)
 
 ## A0 directed approach seeds and independent frontage references. Elevation is above local terrain.
@@ -130,6 +138,9 @@ var _street_road_previous := 0
 var _street_max_consequential := 0
 var _street_walker_neighbours := PackedFloat32Array()
 var _street_pavements := [Vector3i.ZERO, Vector3i.ZERO]
+var _street_pack_usec := PackedInt32Array()
+var _street_pack_last := 0
+var _street_draws := PackedInt32Array()
 var _traffic_census: TrafficCensus
 var _lamp_cars: Array[Traffic.Driver] = []
 var _lamp_time := 0.0
@@ -629,6 +640,8 @@ func _street_frame(dt: float) -> void:
 			m.car.set_physics_process(false)
 			_street_drive(0.0)
 			m._cut_camera()
+		if m.packs != null:
+			_street_pack_last = m.packs.spent_usec
 		_street_config = _street_effective_config()
 		_street_road_previous = _street_road_spent()
 		return
@@ -641,6 +654,11 @@ func _street_frame(dt: float) -> void:
 	var crash_active := m.crash_scenes != null and not m.crash_scenes.scene.is_empty()
 	var road_count := 0 if m.road_life == null else int(not m.road_life.run.is_empty()) + int(not m.road_life.convoy.is_empty())
 	_street_max_consequential = maxi(_street_max_consequential, int(crash_active) + road_count)
+	if m.packs != null:
+		var pack_spent: int = m.packs.spent_usec
+		if _street.moving >= 10.0:
+			_street_pack_usec.append(pack_spent - _street_pack_last)
+		_street_pack_last = pack_spent
 	if _street_track != null and _street.moving >= 10.0 and m.walkers != null and m.walkers.last_usec > 0:
 		_street_walker_usec.append(m.walkers.last_usec)
 	if DisplayServer.get_name() == "headless":
@@ -655,6 +673,7 @@ func _street_frame(dt: float) -> void:
 		rect = Rect2(rect.position / shrink, rect.size / shrink).intersection(m.cam.get_viewport().get_visible_rect())
 		if sample:
 			_street.sample(func(at: Vector3) -> bool: return Exposure.projected(at, m.cam, rect, player.y))
+			_street_draws.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 		if _street_people_t + 0.000001 >= 0.5:
 			_street_people_t = 0.0
 			_street_census(player, rect)
@@ -667,7 +686,7 @@ func _street_frame(dt: float) -> void:
 
 
 func _street_route_spec() -> Array:
-	if m.flags.street_route == "marszalkowska" and m.flags.street_seconds > 120:
+	if m.flags.street_route == "marszalkowska" and m.flags.street_seconds > 120 and not m.flags.street_clubs:
 		return STREET_LONG_MARSZALKOWSKA
 	return STREET_ROUTES.get(m.flags.street_route, [])
 
@@ -686,17 +705,23 @@ func _street_build_route() -> bool:
 		return false
 	var headings := Vector2(deg_to_rad(float(row[2])), deg_to_rad(float(row[3])))
 	var start := m.graph.snap(row[0], 30.0, Vector2(sin(headings.x), -cos(headings.x)), false, m.flags.street_route != "aleje", true)
-	var goal := m.graph.snap(row[1], 30.0, Vector2(sin(headings.y), -cos(headings.y)), true, true, true)
+	var first_end: Vector2 = CLUB_HOZA_TURN if m.flags.street_clubs and m.flags.street_route == "hoza" else row[1]
+	var goal := m.graph.snap(first_end, 30.0, Vector2(sin(headings.y), -cos(headings.y)), true, true, true)
 	if start.is_empty() or goal.is_empty():
 		push_error("street report: could not snap the route endpoints")
 		return false
-	var line := RouteLine.new(m.graph)
-	line.to_lane(int(goal[0]), float(goal[2]))
 	var points := PackedVector2Array()
 	var edges := PackedInt32Array()
-	if not line.walk(int(start[0]), float(start[2]), points, edges) or points.size() < 2:
+	if not _street_leg(start, goal, points, edges):
 		push_error("street report: could not build the road route")
 		return false
+	if m.flags.street_clubs:
+		for at: Vector2 in CLUB_ROUTE_END.get(m.flags.street_route, []):
+			var end := m.graph.snap(at, 70.0, Vector2.ZERO, true, true, true)
+			if end.is_empty() or not _street_leg(goal, end, points, edges):
+				push_error("street report: could not build the mixed-route continuation")
+				return false
+			goal = end
 	for i in points.size():
 		var e := edges[i]
 		var s := m.graph.project(e, points[i])
@@ -708,6 +733,19 @@ func _street_build_route() -> bool:
 		push_error("street report: %s is %.0f m, needs %.0f m" % [m.flags.street_route, track.total(), needed])
 		return false
 	_street_track = track
+	return true
+
+
+func _street_leg(start: Array, goal: Array, points: PackedVector2Array, edges: PackedInt32Array) -> bool:
+	var line := RouteLine.new(m.graph)
+	line.to_lane(int(goal[0]), float(goal[2]))
+	var leg := PackedVector2Array()
+	var ids := PackedInt32Array()
+	if not line.walk(int(start[0]), float(start[2]), leg, ids) or leg.size() < 2:
+		return false
+	for i in range(0 if points.is_empty() else 1, leg.size()):
+		points.append(leg[i])
+		edges.append(ids[i])
 	return true
 
 
@@ -841,6 +879,8 @@ func _street_effective_config() -> Dictionary:
 			"crash_scenes": crash._rng.seed if crash != null else null,
 			"taxi_hail": crash._hail_rng.seed if crash != null else null,
 			"road_life": road._rng.seed if road != null else null, "weather": m.weather.rng.seed}
+	if m.packs != null:
+		seeds["pack_encounters"] = m.packs._encounter_rng.seed
 	if m.traffic != null:
 		seeds["traffic"] = m.traffic._rng.seed
 		seeds["traffic_looks"] = m.traffic._looks.seed
@@ -898,8 +938,13 @@ func _street_finish() -> void:
 	if not _street_road_usec.is_empty():
 		out["road_owners_usec"] = _street_timing(_street_road_usec)
 	out["completed"] = _street_started and (m.flags.street_route.is_empty() or _street.moving + 0.000001 >= m.flags.street_seconds)
+	var families: Dictionary = out["by_owner_family"].get("packs", {})
+	out["clubs"] = {"running": int(families.get("running_club", {}).get("exposed", 0)),
+			"cycling": int(families.get("cycling_pack", {}).get("exposed", 0))}
+	out["packs_usec"] = _street_timing(_street_pack_usec)
+	out["draw_calls"] = _street_timing(_street_draws)
 	out["limits"] = ["Scene visibility uses projection and road level. Dialogue uses the live bubble layout.",
-			"Building occlusion is not tested.",
+			"Club actions also check map roofs and decks. Other visual events use projection alone.",
 			"People ahead are on the same level in a forward half-disc of radius 30 m."]
 	if DisplayServer.get_name() == "headless":
 		out["limits"].append("Headless camera projection uses a virtual viewport. Pixels are not rendered.")
@@ -1082,6 +1127,8 @@ func _start_contact_log(data: Dictionary) -> void:
 
 
 static func _street_timing(usecs: PackedInt32Array) -> Dictionary:
+	if usecs.is_empty():
+		return {}
 	var total := 0
 	for usec in usecs:
 		total += usec

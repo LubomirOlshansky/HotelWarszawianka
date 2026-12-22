@@ -620,9 +620,9 @@ func _fit_night_beams(lamps: Mesh) -> void:
 	_night_beams.mesh = Models.headlight_pools(2.05, 0.58, 17.0, true, 0.52, lamps)
 
 
-## Two quick flashes of the headlights.
+## Two quick flashes of the headlights (none with the Calm setting, access.gd).
 func flash_lights() -> void:
-	_flash = 0.55
+	_flash = 0.0 if Access.calm else 0.55
 
 
 func _process(dt: float) -> void:

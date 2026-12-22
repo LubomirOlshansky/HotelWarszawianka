@@ -57,6 +57,7 @@ const Hud := preload("res://scripts/hud.gd")
 const Missions := preload("res://scripts/missions.gd")
 const Skids := preload("res://scripts/skids.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const TrafficManners := preload("res://scripts/traffic_manners.gd")
 const Trams := preload("res://scripts/trams.gd")
@@ -136,7 +137,6 @@ const Police := preload("res://scripts/police.gd")
 const Buses := preload("res://scripts/buses.gd")
 const OldTram := preload("res://scripts/old_tram.gd")
 const CampusCart := preload("res://scripts/campus_cart.gd")
-const TargetRoute := preload("res://scripts/target_route.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const RoadLife := preload("res://scripts/road_life.gd")
 ## Sekretny rave (rave.gd, F's ask 2026-11-06): LEKTI on MORDOR FM, Mati's call, the raves' rigs.
@@ -2773,14 +2773,13 @@ func _build_packs(data: Dictionary, world: Node3D) -> void:
 	packs.log_on = flags.packs_log
 	packs.amount = _crowd_scale()
 	packs.force = flags.packs_now
-	if flags.packs_now:
-		packs.force_near = Vector2(car.global_position.x, car.global_position.z)
 	packs.clock = tod.local_clock
 	packs.focus = func() -> Vector3: return cam_focus
 	packs.vehicle = func() -> Array:
 		if flying:
 			return [heli.global_position, heli.speed() * 3.6, true]
 		return [car.global_position, car.vel.length() * 3.6, false]
+	packs.follow(car, graph, cam, target_route)
 	if traffic != null:
 		packs.on_screen = traffic.on_screen
 	world.add_child(packs)
@@ -5109,6 +5108,8 @@ func _teleport_from_map(p: Vector2) -> void:
 
 func _close_full_map() -> void:
 	_pause.release(PauseReasons.MAP)
+	if weather != null:
+		weather.ice_note(hud, flying)
 	print("full map: closed%s" % _pause.still())
 	_blip_sound()
 
@@ -5175,6 +5176,8 @@ func _set_language(code: String) -> void:
 
 func _close_settings() -> void:
 	_pause.release(PauseReasons.SETTINGS)
+	if weather != null:
+		weather.ice_note(hud, flying)
 	print("settings panel: closed%s" % _pause.still())
 	_blip_sound()
 
@@ -5390,7 +5393,7 @@ func _hints_frame(dt: float) -> void:
 			"in_ring": at != Vector3.INF and Vector2(at.x - car.global_position.x, at.z - car.global_position.z).length() < car.assist_reach,
 			"heli_call": missions.call_needs_heli(), "heli_shown": First10.heli_available(wallet, hud.vehicle_shown) and hud.spotlight_target_rect("heli").has_area(),
 			"tow_call": ev_tow != null and ev_tow.needs_heli(), "tesla_next": activities.opening_settled() and ev_tow != null and ev_tow.story_next(wallet.intro, wallet.jobs),
-			"declined": tajny != null and tajny.declines > 0, "climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
+			"declined": tajny != null and tajny.declines > 0, "flew": flying and heli.speed() > 3.0, "climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
 			"land_near": person != Vector3.INF and Vector2(person.x - heli.global_position.x, person.z - heli.global_position.z).length() < Hints.LAND_NEAR}
 	hints.tick(_hints_t, f, hud)
 	_hints_t = 0.0

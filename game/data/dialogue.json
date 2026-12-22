@@ -32,7 +32,7 @@
     ["Kawowy rave przed COFFEECHAIR {what}. DJ Espresso gra, kolejka tańczy. Podwójne espresso i podwójne bity.", "A coffee rave outside COFFEECHAIR {what}. DJ Espresso is spinning and the queue is dancing. Double espresso, double beats.", {"only": "coffee_rave", "short": ["Rave {what}: kolejka tańczy.", "Rave {what}: the queue dances."]}],
     ["Kto nie spał, ten tańczy {what}. Kawowy rave przed COFFEECHAIR, wstęp za latte.", "Couldn't sleep? Go and dance {what}. Coffee rave outside COFFEECHAIR, entry costs one latte.", {"only": "coffee_rave", "short": ["Rave {what}, wstęp za latte.", "Rave {what}, entry: one latte."]}],
     ["Klub biegowy {what} wyruszył na trasę. Uważajcie na chodnikach, oni nie hamują przed kawiarniami.", "The {what} running club is out. Mind the pavements: they don't brake before cafés.", {"only": "run_club", "short": ["{what} biega. Chodniki, uwaga!", "{what} out running. Watch out!"]}],
-    ["{what} biegnie przez miasto. Dwudziestu ludzi w tych samych koszulkach to nie wycieczka.", "{what} are running through town. Twenty people in matching shirts are not a tour group.", {"only": "run_club", "short": ["{what}: to nie wycieczka.", "{what}: not a tour group."]}],
+    ["{what} biegnie przez miasto. Te same koszulki, każdy w innym tempie.", "{what} are running through town. Matching shirts, different paces.", {"only": "run_club", "short": ["{what} biega po mieście.", "{what} are out for a run."]}],
     ["Mecz na Łazienkowskiej! Kibice już śpiewają, korek już stoi. Jedźcie bokiem, z uśmiechem.", "Match day on Łazienkowska! The fans are singing, the traffic has stopped. Go round, and smile.", {"only": "match", "short": ["Mecz na Łazienkowskiej. Jedźcie bokiem.", "Match day on Łazienkowska. Go round."]}],
     ["Dziś mecz, więc szalik na lusterko, a cierpliwość do schowka. Pod stadionem tłoczno.", "It's match night: scarf on the mirror, patience in the glovebox. It's packed by the stadium.", {"only": "match", "short": ["Szalik na lusterko, nerwy do schowka.", "Scarf on the mirror, nerves stowed."]}],
     ["Słyszałem, że dziś w nocy gdzieś w mieście gra techno. Gdzie? Ja nic nie mówiłem.", "Word is there's techno somewhere in the city tonight. Where? You didn't hear it from me.", {"only": "rave_hint", "short": ["Gdzieś gra techno. Ja nic nie mówiłem.", "Techno somewhere tonight. Not from me."]}],
@@ -3764,6 +3764,11 @@
         "only": "locked"
       }
     ]
+  ],
+  "club_performance": [
+    ["Dwa kroki w bok. Kawa jeszcze poczeka.", "Two steps sideways. The coffee can wait.", {"only": "warmup"}],
+    ["Gdzie trener? O, nawet on czeka na zielone.", "Where's the coach? Oh, even he's waiting for green.", {"only": "coach"}],
+    ["Gęsiego, ekipo. Na kawę staniemy w parach.", "Single file, team. We can queue for coffee in pairs.", {"only": "watts"}]
   ],
   "run_club": [
     [
@@ -8719,6 +8724,8 @@
     ["TAJNY KLIENT", "SECRET CUSTOMER", {"only": "banner"}],
     ["BLIP: +50 zł od Kebabula. Na kebab, nie na flat white.", "BLIP: +50 zł from Kebabulo. For the kebab, not a flat white.", {"only": "advance"}],
     ["U Kemala stań w kręgu na chwilę.", "Stop in Kemal's ring for a moment.", {"only": "st_shop"}],
+    ["Kebabulo: „Kemalowi ani słowa. Jesteś zwykły głodny.”", "Kebabulo: \"Not a word to Kemal. You're just hungry.\"", {"only": "way_quiet"}],
+    ["Kebabulo: „Sos równo, nie na kurtkę. Czat patrzy.”", "Kebabulo: \"Even sauce, not on your jacket. Chat's watching.\"", {"only": "way_sauce"}],
     ["KEBAB U KEMALA", "KEBAB U KEMALA", {"only": "menu_title"}],
     ["Balony, dmuchany ludzik, kręcący się kebab nad drzwiami. WIELKIE OTWARCIE. W środku pusto.", "Balloons, a waving tube man, a kebab sign turning over the door. GRAND OPENING. Inside: empty.", {"only": "shop_door"}],
     ["WEJDŹ", "GO IN", {"only": "btn_enter"}],
@@ -9187,6 +9194,8 @@
     ["Pan to rozumie! Wpisuję do notesu: kierowca roku.", "You get it! Writing it in my notebook: driver of the year.", {"only": "thanks"}]
   ],
   "settings": [
+    ["Śnieg", "Snow", {"only": "weather_snow"}],
+    ["Zima: ślisko, hamuj wcześniej", "Winter: slippery, brake early", {"only": "ice_note"}],
     ["NAPISZ DO AUTORA · OPINIA", "WRITE TO THE AUTHOR · FEEDBACK", {"only": "feedback_action"}],
     ["Skręcaj strzałkami. GAZ i HAMULEC są po prawej.", "Steer with arrows. Use GAS and BRAKE on the right.", {"only": "drive_arrows"}],
     ["Przesuń, by skręcić. GAZ i HAMULEC są po prawej.", "Slide to steer. Use the GAS and BRAKE pedals on the right.", {"only": "drive_slider"}],

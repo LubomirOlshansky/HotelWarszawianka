@@ -39,6 +39,8 @@ var traffic_census := false
 var street_report_file := ""
 var street_route := ""
 var street_seed := -1
+## The club census: five-minute mixed drives through a second neighbourhood.
+var street_clubs := false
 ## Moving seconds in a street census route.
 var street_seconds := 120
 var place_pass := ""
@@ -699,6 +701,10 @@ func parse_with(args: PackedStringArray) -> void:
 			show_title = false
 		elif arg.begins_with("--street-seed="):
 			street_seed = maxi(0, int(arg.trim_prefix("--street-seed=")))
+		elif arg == "--street-clubs":
+			street_clubs = true
+			street_report = true
+			street_seconds = 300
 		elif arg.begins_with("--street-seconds="):
 			street_seconds = clampi(int(arg.trim_prefix("--street-seconds=")), 1, 300)
 		elif arg.begins_with("--place-pass="):

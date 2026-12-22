@@ -562,7 +562,6 @@ villa_bogoria.md
 vitkac.md
 vizja_park.md
 warsaw_towers.md
-warsztat_mirka.md
 wcc.md
 wcf.md
 wedel.md

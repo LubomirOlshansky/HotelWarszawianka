@@ -1780,6 +1780,9 @@ func _select(key: String, index: int) -> void:
 		_pill_ink(buttons[k])
 	if key in ["quality", "fps", "image"]:
 		_sync_preset()
+	if key == "season" and _groups.has("weather"):
+		var word: Array = _say_words("weather_snow") if index == 1 else WEATHER[2]  # in Zima the third mode snows
+		UiKit.pill_say(_groups["weather"][2], Lang.pick(word[0], word[1]))
 
 
 func _say(pads: int) -> void:
