@@ -1,5 +1,9 @@
 - The poster band on an advertising column near Rondo Dmowskiego now turns slowly.
 
+## Backlog
+
+- fixed: `check_furniture.gd` printed OK while `furniture_dressing.gd` did not compile; it now fails when a script it covers does not compile
+
 ## Evidence
 
 | Pilot fixture | World (x, z) | Poster band |
