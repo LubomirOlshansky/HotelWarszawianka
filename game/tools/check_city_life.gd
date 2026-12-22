@@ -1542,12 +1542,6 @@ func _check_rider_census() -> void:
 	bike.free()
 
 
-## Flat ground for the lane's place, built alone.
-class NorblinFlat extends Node3D:
-	func ground_height(_x: float, _z: float) -> float:
-		return 0.0
-
-
 ## Fabryka Norblina (scripts/norblin_life.gd, F 2026-12-22): a car's width down the lane stays free of
 ## tables, pots and seated guests; nothing and nobody of the lane is inside a house; the strollers walk
 ## clear of the tables and fit the guest slots.
@@ -1602,7 +1596,7 @@ func _check_norblin_rules(data: Dictionary) -> void:
 			_expect(not Geometry2D.is_point_in_polygon(at_l, q), "norblin life: a light pool at %s is inside a house" % at_l)
 	# the machines, the trailer, the stage ... : the lane's own solid boxes, as the place builds them
 	var lane := NorblinLane.new()
-	lane.map = NorblinFlat.new()
+	lane.map = Fakes.FlatMap.new()
 	lane.build()
 	var boxes: Array = []
 	for cs: CollisionShape3D in lane.get_node("NorblinSolids").get_children():
