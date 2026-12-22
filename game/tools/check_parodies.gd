@@ -109,6 +109,7 @@ func _run() -> void:
 	var setup_ms := (Time.get_ticks_usec() - t0) / 1000.0
 	_check_picks(sf, data, book, graph)
 	_check_words(lines)
+	_check_glow()
 	var wall := await _check_wall(sf)
 	var tick_us := _check_hooks(sf, dlg, hud, wallet, eggs)
 	var tris := _check_meshes()
@@ -409,6 +410,30 @@ func _hit_building(grid: Dictionary, blds: Array, road: Vector2, bld: Vector2, f
 
 
 # 3. ------------------------------------------------------------------------------------------
+
+## A line's tubes and their glow in the atlas: the bytes `_draw_line` writes are what the plain
+## picture gives (each pixel takes the brightest of the tubes near it), and it keeps to its row.
+func _check_glow() -> void:
+	var h := Neon.ROW_H * 3
+	for glow: bool in [true, false]:
+		var img := Image.create_empty(Neon.ATLAS_W, h, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0, 0, 0, 1))
+		var px := img.get_data()
+		Storefronts._draw_line(px, "ŻÓŁĆ 24 · gjpq", Neon.ROW_H, glow)
+		var tube := {}
+		PixelFont.each_pixel("ŻÓŁĆ 24 · gjpq", Neon.PAD, func(x: int, row: int) -> void:
+			if x < Neon.ATLAS_W:
+				tube[Vector2i(x, Neon.ROW_H + row)] = true)
+		for p: Vector2i in tube:
+			for d in (25 if glow else 0):
+				var q := p + Vector2i(d % 5 - 2, d / 5 - 2)
+				if q.x >= 0 and q.x < Neon.ATLAS_W and q.y >= Neon.ROW_H and q.y < Neon.ROW_H * 2:
+					var g := 1.0 - (absi(q.x - p.x) + absi(q.y - p.y)) / 4.0
+					img.set_pixelv(q, Color(0, maxf(img.get_pixelv(q).g, g), 0, 1))
+		for p: Vector2i in tube:
+			img.set_pixelv(p, Color(1, 1, 0, 1))
+		_expect(not tube.is_empty() and px == img.get_data(), "a sign line's %s differs from the plain drawing" % ("glow" if glow else "sharp letters"))
+
 
 func _check_words(lines: Dictionary) -> void:
 	var deny := _denylist()
