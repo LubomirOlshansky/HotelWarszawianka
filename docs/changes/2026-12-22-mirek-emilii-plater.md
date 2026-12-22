@@ -4,6 +4,7 @@
 
 ## Backlog
 - fixed: F 2026-12-22: Mirek's workshop stood among the houses on Grzybowska and was hard to find.
+- found: at night one tall flat face of InterContinental glows plain white (seen from Emilii Plater, --at=-1462,106 --time=night)
 
 ## Evidence
 The plot is the slab of the pavilion taken down between InterContinental and the Warsaw Financial Center: empty and behind a solid hoarding in OpenStreetMap, confirmed on Google's 3D view and Street View (June 2026). The hoarding is opened with `site_free`, as on Grzybowska. The old plot is the fenced building site of the map again.
