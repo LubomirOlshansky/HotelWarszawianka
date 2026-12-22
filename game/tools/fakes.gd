@@ -665,6 +665,10 @@ class Bubbles extends Control:
 	func muted() -> bool:
 		return mute
 
+	## How many bubbles are up: none, the stand-in only records.
+	func count() -> int:
+		return 0
+
 	## The colour of each of those bubbles, in step with `said`.
 	var colours: Array[Color] = []
 

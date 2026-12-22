@@ -120,7 +120,10 @@ func say(anchor: Variant, speaker: String, line: String, subtitle := "", seconds
 	if not chatter.allows(kind, other, key):
 		chatter.dropped[kind] += 1
 		return false
-	var person := kind in [Chatter.QUEST, Chatter.POLICE] and Portraits.has_face(speaker)
+	# At speed a speaker without a face (the navigation) talks on the message line too, with an initial: a bubble
+	# over the road would be a second place to look (F 2026-12-22).
+	var person := kind in [Chatter.QUEST, Chatter.POLICE] \
+			and (Portraits.has_face(speaker) or (speaker != "" and chatter.kmh > Chatter.STREET_KMH))
 	var rank := Messages.QUEST_LINE if kind == Chatter.QUEST else Messages.AMBIENT
 	if kind == Chatter.POLICE:
 		rank = Messages.ALERT

@@ -17,6 +17,7 @@ extends Node3D
 ## them; driving past one shows its text with the English underneath. Loop 1: one
 ## advertising column in six wears a joke poster (`column_posters`), read the same way.
 
+const Chatter := preload("res://scripts/chatter.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Access := preload("res://scripts/access.gd")
@@ -1226,17 +1227,23 @@ func _process(dt: float) -> void:
 			e["inside"] = true
 		elif not inside:
 			e["inside"] = false
+	_read_signs()
+	last_usec = Time.get_ticks_usec() - t0
+
+
+## A billboard or a joke poster beside the player is read out once per visit.
+func _read_signs() -> void:
 	for s in _signs:
 		var at: Vector3 = s["at"]
 		var inside := Vector2(player.x - at.x, player.z - at.z).length() < float(s.get("near", 26.0))
-		if inside and not s["inside"] and _quiet <= 0.0 and bubbles.count() == 0:
+		if inside and not s["inside"] and _quiet <= 0.0 and bubbles.count() == 0 and not bubbles.muted():
 			_quiet = 4.0
 			var l: Array = s["line"]
-			bubbles.say(s["node"], "", l[0], l[1], 3.5, s["colour"], s["height"])
+			# A billboard's words are street talk: read only at walking pace, never in a quest (F 2026-12-22).
+			bubbles.say(s["node"], "", l[0], l[1], 3.5, s["colour"], s["height"], Chatter.AMBIENT)
 			s["inside"] = true
 		elif not inside:
 			s["inside"] = false
-	last_usec = Time.get_ticks_usec() - t0
 
 
 ## Loop 2e: the eggs' names in Polish, for the note card (wallet.gd EGGS has the English).
