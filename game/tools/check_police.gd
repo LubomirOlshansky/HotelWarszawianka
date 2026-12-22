@@ -1157,6 +1157,32 @@ func _stadium_raid_pull_over() -> void:
 			"the exception ends with the meet pursuit and an ordinary stop still gates staging")
 
 
+## Build 22 play-test: a car that stands through the raid is not pulled over as the race starts; once
+## it has driven off, a stop beside a chaser counts as ever.
+func _raid_found_standing() -> void:
+	_fresh(true)
+	var from: Vector3 = car.global_position
+	var sent: int = p.raid(from, 3, 2, 0.0)
+	var beside := func() -> void:
+		for u: Unit in p._engaged:
+			u.dist = 7.0
+			u.sees = true
+			u.driver.pos.y = car.global_position.y
+	beside.call()
+	for k in 20:
+		if p.phase == Police.Phase.CHASE:
+			p._chase_frame(Police.PULL_HOLD)
+	_case("raid finds a standing car", sent > 0 and p.phase == Police.Phase.CHASE and not p.control_car(car, DT),
+			"a car that has not moved since the raid keeps its pedals")
+	car.global_position = from + Vector3.RIGHT * (Police.RAID_LEFT + 1.0)
+	beside.call()
+	p._chase_frame(DT)
+	car.global_position = from
+	beside.call()
+	p._chase_frame(Police.PULL_HOLD + DT)
+	_case("raid stops a car that drove off", p.phase == Police.Phase.PULLOVER, "a stop after driving away is a pull-over, also back at the meet")
+
+
 ## Fill the real police car and unit pools, then release and reuse the dedicated scene slot.
 func _stadium_scene_pool() -> void:
 	_fresh(true)
@@ -1392,6 +1418,46 @@ func _roadblock() -> void:
 			"the second add failed and the first reservation was returned")
 
 
+## Koguty 2 and 3 promise a car across the road: when the first place has no room the promise is
+## kept at a later try, and the megaphone speaks once the barrier stands, never before.
+func _owed_barrier() -> void:
+	for lvl: int in [2, 3]:
+		var said := "line police_chase/%s" % ("roadblock" if lvl == 3 else "backup")
+		_fresh(true, _block_road(3, 3.25))
+		_block_approach(0)
+		var logs: Array[String] = []
+		p.log_sink = logs
+		p._start_chase(lvl - 1, _patrol(470.0), "check")
+		for u: Unit in p._engaged.duplicate():
+			if u.role() == "blocker":
+				traffic.remove(u.driver)
+		var parked: FakeDriver = traffic.add_police(0, 1, 753.0)
+		parked.kind = 0
+		traffic.park(parked, 0, 753.0, parked.pos, 0.0)
+		p._raise("check")
+		p.chase_t = 3.0
+		var stands := func() -> bool: return p._engaged.any(func(u: Unit) -> bool: return u.role() in ["blocker", "roadblock"])
+		var heard := func() -> int: return logs.filter(func(l: String) -> bool: return said in l).size()
+		_case("owed barrier waits L%d" % lvl, p.level == lvl and not stands.call() and heard.call() == 0,
+				"no room yet: no barrier and no word of one")
+		traffic.remove(parked)
+		p._edge = 0
+		p._s = 500.0
+		p._barrier_wait = 0.0
+		p._chase_frame(DT)
+		_case("owed barrier comes L%d" % lvl, stands.call() and heard.call() == 1,
+				"the barrier stands at the next try and is announced (%d)" % heard.call())
+		var cars: int = traffic.cars.size()
+		p._barrier_wait = 0.0
+		p._chase_frame(DT)
+		_case("owed barrier once L%d" % lvl, traffic.cars.size() == cars and heard.call() == 1, "one level, one barrier")
+		p._end("escaped")
+		_case("chase facts L%d" % lvl, p.last_chase["level"] == lvl and p.last_chase["why"] == "check" and p.last_chase["secs"] == 3,
+				"the play stats get the chase's level, length and cause (%s)" % p.last_chase)
+		p._end("pullover")
+		_case("stop facts L%d" % lvl, p.last_chase["level"] == 0, "a stop with no chase is not counted as one")
+
+
 ## Scene and service cars cannot be recruited directly or as a fallback. A vanished pursuer
 ## also cannot turn the stopped chase into a paid escape.
 func _chase_eligibility() -> void:
@@ -1469,9 +1535,11 @@ func _chase_regressions() -> void:
 	await _held_light_bump()
 	_patrol_hold()
 	_roadblock()
+	_owed_barrier()
 	await _occluded_pull_over()
 	_interrupted_pull_over()
 	_drag_pull_over()
+	_raid_found_standing()
 	_stadium_raid_pull_over()
 	await _stadium_scene_pool()
 	_occluded_lizak()

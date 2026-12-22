@@ -84,7 +84,6 @@ kaplica_lucka.md
 kapucyni.md
 kapucyni_klasztor.md
 karol.md
-karowa18a.md
 kaskada.md
 katedra_polowa.md
 kazimierzowski.md

@@ -921,7 +921,7 @@ func _addr_flag(pin_name: String) -> String:
 func _ring_look(b: Node3D) -> Array:
 	if not b.visible:
 		return [false]
-	return [true, b.position, b._ring_radius, b._colour, b.waving, b._column.visible, b._person.visible]
+	return [true, b.position, b._ring_radius, b._colour, b.waving, b._ring.visible, b._person.visible]
 
 
 

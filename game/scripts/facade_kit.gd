@@ -2435,6 +2435,23 @@ func kit_loggia(u: float, y: float, h: float, hw: float, kind: Rail, rail: Color
 	_kquad(u - hw, u + hw, y + 0.94, y + 1.0, f + 0.13, PAL_ALUMINIUM if kind == Rail.GLASS else body.lightened(0.18))
 
 
+## A loggia that is a real hole: the cheeks and the back wall of a recess from u0 to u1 and y0 to
+## y1 (absolute), from the wall's plane at `front` in to `back` (both v), with a glazed door-window in
+## `frame` to the right on the back wall, its night light in `pane` (`_lit_flat`). The caller leaves
+## the opening in its wall and draws the floor and the ceiling (the boxes over and under it at
+## Karowa 18a). For a block whose dark gaps are its look from above; elsewhere `kit_loggia`. 10 triangles.
+func kit_deep_loggia(u0: float, u1: float, y0: float, y1: float, front: float, back: float, recess: Color,
+		frame: Color, glass: Color, pane: float) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	_wall(_w(u0, back), _w(u1, back), y0, y1, _b, recess, u0)
+	_wall(_w(u0, back), _w(u0, front), y0, y1, _a, recess, u0)
+	_wall(_w(u1, front), _w(u1, back), y0, y1, -_a, recess, u1)
+	_kquad(u0 + 0.8, u1 - 0.1, y0 + 0.1, y1 - 0.05, back + 0.04, frame)
+	_kquad(u0 + 0.9, u1 - 0.2, y0 + 0.2, y1 - 0.15, back + 0.09, glass, pane)
+	_mode = keep
+
+
 # --- lean parts II (2026-11-28): Warsaw's building types in flat layers --------------------------
 # The tenement, the socialist-realist block, the PRL panel block, the curtain-wall office, the
 # shop floor and the roof each get the few parts that say which they are, by the rules of the
