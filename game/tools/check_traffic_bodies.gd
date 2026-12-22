@@ -4168,18 +4168,18 @@ func _check_bump_recovery(traffic: Traffic) -> void:
 	traffic.bumped_driver.connect(reaction)
 	var body := traffic._bodies[body_id]
 	var bump_clock := traffic.graph.clock
-	# The car's first contact tick: the shove (bump_pressure), then the one hit event (bumped).
-	traffic.on_player_bump_pressure(body, Traffic.FULL_HIT)
-	traffic.on_player_bump(body, Traffic.FULL_HIT)
+	# The car's first contact tick: the shove (traffic_contact), then the one hit event (bumped).
+	traffic._on_player_contact(body, Traffic.FULL_HIT)
+	traffic.on_player_bump(body, Traffic.FULL_HIT, Traffic.FULL_HIT)
 	var recover := d.nervous_stop_until
 	if d.move_state != Manners.Move.DISPLACED or d.move_reservation < 0 or d.indicator != Traffic.Indicator.OFF:
 		problems.append("bump: a shove did not interrupt a committed move and retain the physical occupancy")
-	# The car's first contact tick: the shove (bump_pressure), then the one hit event (bumped).
-	traffic.on_player_bump_pressure(body, Traffic.BRUSH_HIT)
-	traffic.on_player_bump(body, Traffic.BRUSH_HIT)
-	# The car's first contact tick: the shove (bump_pressure), then the one hit event (bumped).
-	traffic.on_player_bump_pressure(body, Traffic.FULL_HIT)
-	traffic.on_player_bump(body, Traffic.FULL_HIT)
+	# The car's first contact tick: the shove (traffic_contact), then the one hit event (bumped).
+	traffic._on_player_contact(body, Traffic.BRUSH_HIT)
+	traffic.on_player_bump(body, Traffic.BRUSH_HIT, Traffic.BRUSH_HIT)
+	# The car's first contact tick: the shove (traffic_contact), then the one hit event (bumped).
+	traffic._on_player_contact(body, Traffic.FULL_HIT)
+	traffic.on_player_bump(body, Traffic.FULL_HIT, Traffic.FULL_HIT)
 	var b := d.slot * 16
 	traffic._write()
 	if not (int(traffic._buf[d.kind][b + 15]) & Traffic.INDICATOR_MASK) \
