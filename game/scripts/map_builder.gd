@@ -10287,6 +10287,9 @@ const SITE_FLIGHTS := {
 	# Młotek's entrance steps (landmarks/srodmiescie.gd `_build_mlotek_foot`): u 30.3..34.1, v 20.0..22.6
 	"mlotek": [
 		[Vector2(98.98, 38.28), Vector2(102.50, 36.84), Vector2(103.48, 39.24), Vector2(99.97, 40.68)],
+		# the broad stair down to the car park (mlotek_yard.gd), OSM 1361 and 1911 (upper run), 1910 (lower)
+		[Vector2(100.78, 41.87), Vector2(103.37, 40.80), Vector2(107.24, 50.24), Vector2(104.65, 51.30)],
+		[Vector2(99.74, 54.61), Vector2(105.47, 52.26), Vector2(107.67, 57.63), Vector2(101.94, 59.98)],
 	],
 	# Kino Muranów (landmarks/muranow.gd KM_SIDE_N, KM_SIDE_S, KM_MAIN, KM_282), frame KM_O/KM_U/KM_V.
 	"kino_muranow": [

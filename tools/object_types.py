@@ -125,6 +125,11 @@ SITE_WALLS = [
     ((-1625.5, -1232.3), "balustrade_rail"), ((-1628.1, -1232.1), "balustrade_rail"),
     ((-964.8, 238.7), ""), ((-957.9, 234.2), ""),  # the two plain fences by Metro Centrum's glass pavilion, left out (F, 2026-11-19)
     ((-1635.1, -1234.3), "tram_railing"), ((-1635.7, -1235.6), "tram_railing"),
+    ((96.2, 17.8), ""), ((109.9, 34.0), ""),  # Młotek's terrace: its site; then its yard's low edges (mlotek_yard.gd)
+    ((129.5, 63.2), ""), ((92.1, 59.6), ""), ((70.4, 59.3), ""), ((80.1, 42.8), ""),
+    ((97.9, 36.6), ""), ((101.9, 47.3), ""), ((100.2, 52.3), ""),
+    ((100.0, 42.4), "balustrade_rail"), ((152.5, 75.5), "balustrade_rail"),
+    ((172.9, 79.5), "balustrade_rail"),
     ((847.7, -2390.1), ""), ((840.96, -2385.68), ""), ((805.06, -2360.77), ""),  # Targowa 74's garden front: the site's own railing (R20-M3)
 ]
 LOW_WALLS = [(-820.1, 345.4), (-807.1, 378.0), (-1627.1, -1219.5)]

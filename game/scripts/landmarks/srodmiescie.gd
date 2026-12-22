@@ -7905,7 +7905,7 @@ func _build_mlotek_windows(g: float) -> void:
 			kit_front(Vector2(f.x, f.y), Vector2(f.z, f.w))
 			kit_face(0.025)
 			kit_home_window((a + b) * 0.5, g + MlotekLights.sill(row, k), MlotekLights.HIGH, absf(b - a) * 0.5, r[3],
-					ML_FRAME, ML_GLASS, MlotekLights.rank(row, k))
+					ML_FRAME, ML_GLASS, MlotekLights.rank(row, k), HomeLight.AUTO, false, MlotekLights.warmth(row, k))
 	var south := MlotekLights.front(MlotekLights.Face.SOUTH)
 	kit_front(Vector2(south.x, south.y), Vector2(south.z, south.w))
 	for k in range(1, ML_FLOORS):

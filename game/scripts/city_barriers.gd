@@ -109,6 +109,14 @@ const SITE_WALLS := [
 	# Młotek's café terrace (srodmiescie.gd `_build_mlotek_foot`): its outer parapet and the line under the pergola's edge.
 	[Vector2(96.2, 17.8), ""],
 	[Vector2(109.9, 34.0), ""],
+	# Młotek's yard (F, 2026-12-22): the photos have knee-high stone edges where these drew as 1.2 to 2 m
+	# walls; mlotek_yard.gd builds them. The L on the west lawn (70.4, 59.3) is in no photo: left out.
+	[Vector2(129.5, 63.2), ""], [Vector2(92.1, 59.6), ""], [Vector2(70.4, 59.3), ""], [Vector2(80.1, 42.8), ""],
+	[Vector2(97.9, 36.6), ""], [Vector2(101.9, 47.3), ""], [Vector2(100.2, 52.3), ""],
+	# and two that keep their collider as a low pale wall with a pipe rail: the lawn's top, the
+	# drop by the station, both sides of the station's stairs.
+	[Vector2(100.0, 42.4), "balustrade_rail"], [Vector2(152.5, 75.5), "balustrade_rail"],
+	[Vector2(172.9, 79.5), "balustrade_rail"],
 	# Targowa 74's garden front on al. Solidarności: the three mapped fence lines along it are the site's own
 	# railing and collider (praga2.gd _t74_garden_fence), so they were built twice (R20-M3, 2026-12-20).
 	[Vector2(847.7, -2390.1), ""], [Vector2(840.96, -2385.68), ""], [Vector2(805.06, -2360.77), ""],
