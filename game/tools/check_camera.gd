@@ -4,8 +4,8 @@ extends SceneTree
 ## car points (0 of 7 players who tried it kept it). The rising chase sits at 30° at a crawl and
 ## rises to 50° with speed, the view widening by the sight rule so ~2.8 s of road shows ahead.
 ## Cases: the angle's curve, the sight rule at speed, the rate limits (no snap), a dab of the brake
-## not dropping the view, the cap, classic's old speed zoom unchanged, the Obraz row's mapping, the
-## old 40°/50° saves moving to the rising chase once, and main.gd's wiring.
+## not dropping the view, the cap, classic's old speed zoom unchanged, the Obraz row's mapping, only
+## the player's own choice turning the rising chase on (F 2026-12-22), and main.gd's wiring.
 ##   godot --headless --path game --script res://tools/check_camera.gd
 
 const FollowCamera := preload("res://scripts/follow_camera.gd")
@@ -307,29 +307,27 @@ func _cancel_look() -> void:
 	game.free()
 
 
-## Saves: Obraz's old 40° and 50° (players who wanted more road ahead) start on the rising chase once;
-## 30° and a new save stay classic; a choice saved since stays.
+## Saves (F 2026-12-22, the rising chase is no longer the start): a new install and every older save
+## without a chosen view stay on the fixed view, at the angle they had; a saved Wznosząca stays.
 func _saves() -> void:
 	var dir := OS.get_user_data_dir().path_join("check_camera")
 	DirAccess.make_dir_recursive_absolute(dir)
-	for c: Array in [[40.0, false, FollowCamera.VIEW_RISING, 30.0], [50.0, false, FollowCamera.VIEW_RISING, 30.0],
-			[30.0, false, FollowCamera.VIEW_NORMAL, 30.0], [45.0, false, FollowCamera.VIEW_NORMAL, 45.0],
-			[40.0, true, FollowCamera.VIEW_NORMAL, 40.0]]:
+	for c: Array in [[40.0, FollowCamera.VIEW_NORMAL], [50.0, FollowCamera.VIEW_NORMAL], [30.0, FollowCamera.VIEW_NORMAL],
+			[45.0, FollowCamera.VIEW_NORMAL], [30.0, FollowCamera.VIEW_RISING]]:
 		var path := dir.path_join("settings.cfg")
 		var cfg := ConfigFile.new()
 		cfg.set_value("display", "pitch", c[0])
-		cfg.set_value("display", "camera_view", FollowCamera.VIEW_NORMAL)
-		if c[1]:
-			cfg.set_value("display", "camera_default", 1)
+		cfg.set_value("display", "camera_view", c[1])
 		cfg.save(path)
 		var s := Settings.new()
 		s.path = path
 		s.load_file()
-		_expect(s.camera_view == c[2] and is_equal_approx(s.pitch, c[3]),
-				"a save at %.0f degrees%s loads as view %d at %.0f (got %d at %.0f)" % [c[0], " (since the rework)" if c[1] else "", c[2], c[3], s.camera_view, s.pitch])
+		_expect(s.camera_view == c[1] and is_equal_approx(s.pitch, c[0]),
+				"a save with view %d at %.0f degrees keeps it (got %d at %.0f)" % [c[1], c[0], s.camera_view, s.pitch])
 		DirAccess.remove_absolute(path)
 	var fresh := Settings.new()
-	_expect(fresh.camera_view == FollowCamera.VIEW_RISING, "a fresh install starts on the rising chase (build 20)")
+	_expect(fresh.camera_view == FollowCamera.VIEW_NORMAL and FollowCamera.camera_row(fresh.camera_view, fresh.pitch) == 0,
+			"a fresh install starts on Klasyczna, the fixed view (F 2026-12-22)")
 	_expect(is_equal_approx(fresh.view, FollowCamera.START_VIEW), "a fresh install starts at the 40 m view (build 20)")
 	# A save from before the views had a key keeps the classic view, and its zoom.
 	var path0 := dir.path_join("settings.cfg")

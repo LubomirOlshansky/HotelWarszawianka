@@ -112,11 +112,12 @@ var chairs_3d := true
 ## F, 2026-11-17: the camera view (follow_camera.gd VIEW_*): 0 the game's (the default), 1 top-down
 ## (main.gd `top_down`: straight down, north up), 2 aerial (the website's high view). DEV →
 ## "Widok kamery · Camera view", key "camera_view". 2026-12-05: 3 the rising chase (Obraz →
-## Kamera "Wznosząca"), 4 DEV's top that turns with the car. A save without `[display]
-## camera_default` that kept Obraz's old 40° or 50° (players who wanted to see more ahead) starts on
-## the rising chase once, then keeps the choice. Build 20 (F 2026-12-08, B20-12): a new install
-## starts on the rising chase; a save keeps its view (one from before the views had a key is classic).
-var camera_view := FollowCamera.VIEW_RISING
+## Kamera "Wznosząca"), 4 DEV's top that turns with the car. F 2026-12-22: a new install starts on
+## Klasyczna again (the rising chase was the start in builds 20 and 21), and nothing but the player's
+## own choice turns the rising chase on; a save keeps its view (one from before the views had a key is
+## classic). Every save writes the view, so one from build 20 or 21 can't tell a chosen Wznosząca from
+## the old start: it stays.
+var camera_view := FollowCamera.VIEW_NORMAL
 ## F 2026-11-20: Promo Mode (promo_mode.gd), DEV → "Tryb promo · Promo mode", key "promo"; off by
 ## default. `promo_shots`: its saved frames, "x,y,z,yaw,pitch,size,hour,date" each.
 var promo := false
@@ -313,9 +314,6 @@ func load_file() -> void:
 	if not ghost_scale in FollowCamera.GHOST_SCALES:
 		ghost_scale = 1.0
 	camera_view = clampi(int(cfg.get_value("display", "camera_view", FollowCamera.VIEW_NORMAL)), 0, FollowCamera.VIEW_TOP_FOLLOW)
-	if not cfg.has_section_key("display", "camera_default") and camera_view == FollowCamera.VIEW_NORMAL and pitch in [40.0, 50.0]:
-		camera_view = FollowCamera.VIEW_RISING
-		pitch = FollowCamera.DEFAULT_PITCH
 	promo = bool(cfg.get_value("debug", "promo", promo))
 	test_device = bool(cfg.get_value("debug", "test_device", test_device))
 	tajny = bool(cfg.get_value("debug", "tajny_on", tajny))
@@ -400,7 +398,6 @@ func save() -> void:
 	cfg.set_value("display", "pitch", pitch)
 	cfg.set_value("display", "ghost_scale", ghost_scale)
 	cfg.set_value("display", "camera_view", camera_view)
-	cfg.set_value("display", "camera_default", 1)
 	cfg.set_value("debug", "promo", promo)
 	cfg.set_value("debug", "test_device", test_device)
 	cfg.set_value("debug", "tajny_on", tajny)
