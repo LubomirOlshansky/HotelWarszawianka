@@ -15,8 +15,10 @@ const FEEDS: Array[Array] = [
 	[Vector3(2.97, 5.95, 13.01), Vector3(35.0, -7.4, -4.6)], [Vector3(-2.30, 5.98, 16.82), Vector3(87.9, -5.7, 14.0)]]
 const FEED_PAUSE_TICKS: int = 98
 const READY_TICKS: int = 42
-const POINT_TICKS: int = 244
-const RETRY_TICKS: int = 120
+const POINT_TICKS: int = 108
+const RETRY_TICKS: int = 60
+## A tap may end a break once this much of it has been seen.
+const SKIP_AFTER_TICKS: int = 42
 const POINT_BRAKE_TICKS: int = 18
 const SERVE_DROP_TICKS: int = 84
 const SERVE_HAND_HEIGHT: float = 1.22
@@ -75,6 +77,10 @@ const CHOICES: Dictionary = {
 ## Costa bot control. Serve odds, rally odds, increment per hit and maximum rally odds.
 const MISREADS: Array[Array] = [[0.17, 0.02, 0.029, 0.31], [0.12, 0.01, 0.021, 0.22], [0.06, 0.0, 0.012, 0.12]]
 const SERVE_POWER: Array[float] = [0.62, 0.70, 0.74]
+const SECOND_SERVE_POWER: float = 0.8
+## A missed serve: how far the face turns down (radians), and how deep a long one is aimed (the line is at 6.95 m).
+const SERVE_DUMP: float = 0.14
+const SERVE_LONG: float = 8.2
 const AIMS: Dictionary = {
 	&"drive": [0.14, 5.6, 7.9, [0.78, 0.88, 0.97]],
 	&"volley": [0.56, 3.8, 8.0, [1.0, 1.0, 1.0]],
@@ -190,6 +196,7 @@ var diagnostics: RefCounted
 func _init(mode: StringName = &"quick", initial_seed: int = 1, level: int = 1,
 		human_players: Array[bool] = [true, false, false, false]) -> void:
 	score.mode = mode if Score.MODES.has(mode) else &"quick"
+	score.points = score.opening()
 	seed_value = initial_seed
 	_rng = initial_seed & 0x7fffffff
 	difficulty = clampi(level, 0, 2)
@@ -217,6 +224,7 @@ func resume(games: Vector2i, sets: Vector2i = Vector2i.ZERO, served: int = -1, e
 	score.games = games
 	score.sets = sets
 	score.service_game = served if served >= 0 else played
+	score.points = score.opening()
 	# The ends change after the first game and then after every second one.
 	score.ends = ends if ends != 0 else (1 if ((played + 1) / 2) % 2 == 0 else -1)
 	_setup_positions()
@@ -697,8 +705,21 @@ func _launch_point(command: Dictionary) -> void:
 			var across: float = lerpf(3.0, 4.35, _random()) if aim > -0.4 else lerpf(0.4, 1.3, _random())
 			var target := Vector2(-side * box * across, -side * lerpf(5.0, 6.7, _random()))
 			var power_level: int = _profiles[server].power_level if _human_match else difficulty
-			Stroke.strike(ball, &"serve", target, side, box, SERVE_POWER[power_level],
-				1.0, 0.0, 0.0, Vector2.ZERO, seed_value + tick)
+			var serve_power: float = SERVE_POWER[power_level]
+			var face := Vector2.ZERO
+			if _human_match:
+				if serve_attempt == 2:
+					# The second serve is slower and stays away from the lines.
+					target = Vector2(-side * box * lerpf(1.6, 3.1, _random()), -side * lerpf(5.1, 5.9, _random()))
+					serve_power *= SECOND_SERVE_POWER
+				if _random() < float(_profiles[server]["first_fault" if serve_attempt == 1 else "second_fault"]):
+					# A real miss of the ball, left to the court's own rules: half dumped into the net, half long.
+					if _random() < 0.5:
+						face.y = -SERVE_DUMP
+					else:
+						target.y = -side * SERVE_LONG
+			Stroke.strike(ball, &"serve", target, side, box, serve_power,
+				1.0, 0.0, 0.0, Vector2.ZERO, seed_value + tick, face)
 	_last_hit_tick = tick
 	_begin_flight()
 	_extend_flight(tick + LAUNCH_PATH_TICKS)
@@ -813,6 +834,14 @@ func _start_break(duration: int) -> void:
 	_flight = null
 	_reset_eta()
 	_landing_rules = null
+
+
+## The player has seen enough of the dead ball: open the next point now. False while it is too early.
+func skip_break() -> bool:
+	if phase != &"point" or tick - _point_start < SKIP_AFTER_TICKS or score.finished:
+		return false
+	_ready_at = mini(_ready_at, tick + 1)
+	return true
 
 
 func _between_points() -> void:
@@ -1537,7 +1566,8 @@ func _return_ball(index: int, command: Dictionary, relative: Vector2, slot: Vect
 			var open_face: float = maxf(0.0, timing) * [0.26, 0.20, 0.19][power_level]
 			face_error.x -= side * signf(target.x) * open_face
 	var pose: Dictionary = Stroke.strike(ball, kind, target, side, hand, float(command.power),
-		quality, timing, stretch, athlete.velocity, seed_value + tick, face_error)
+		quality, timing, stretch, athlete.velocity, seed_value + tick, face_error,
+		Stroke.TEMPO if _human_match else 1.0)
 	_take_post(index, kind)
 	last_player = index
 	_last_hit_tick = tick

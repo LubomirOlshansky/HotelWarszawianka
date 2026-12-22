@@ -277,6 +277,8 @@ func _check_reading_size() -> void:
 		var skip: Rect2 = rects.lesson_skip
 		if skip.size.y < 44.0 or not card.encloses(skip):
 			_bad("%s Skip is clipped or smaller than 44 units" % lang)
+	if hud._text_w("100%", Hud.READING_SIZE, 800) > Hud.COUNT_WIDTH - 4.0:
+		_bad("the practice counter's box is too narrow for 100%")
 	if not hud.has_method("_fit_text_size") or hud.call("_fit_text_size", "Reading text", 18.0, 600, 20.0, 14) != 14:
 		_bad("HUD fitting can shrink reading text below 14 units")
 	if not m.has_method("_fit_text_size") or m.call("_fit_text_size", "Reading text", 12.0, 600, 20.0, 80.0) != 14:
@@ -311,6 +313,22 @@ func _check_story_and_fixed() -> void:
 	m.show_screen(&"result", d)
 	if m.layout().has(&"rematch"):
 		_bad("story result still shows rematch")
+	# The result says what the match paid, who waits next and that the button leads to the city.
+	d["reward"] = {"zl": 12, "respect": 4}
+	d["next"] = "Aga"
+	m.show_screen(&"result", d)
+	var said: String = _said()
+	for want: String in ["+12 zł · +4 respect", "Aga", "Back to city"]:
+		if not said.contains(want.to_upper()):
+			_bad("story result does not say %s: %s" % [want, said])
+	if said.contains("BACK TO CLUB"):
+		_bad("story result says it goes back to the club")
+	d["story"] = false
+	d["reward"] = {}
+	d.erase("next")
+	m.show_screen(&"result", d)
+	if not _said().contains("FRIENDLY, NO REWARD") or not m.layout().has(&"leave") or not m.layout().has(&"rematch"):
+		_bad("a rematch's result hides that it pays nothing, or how to leave: %s" % _said())
 	m.setup({"venue": "palety", "fixed_venue": true})
 	m.show_screen(&"match")
 	if m.layout().has(&"venue"):
@@ -376,3 +394,12 @@ func _tap_id(id: StringName) -> void:
 		_bad("no button %s on %s" % [id, m.screen()])
 		return
 	_tap((r as Rect2).get_center())
+
+
+## Every text on the screen now, in capitals.
+func _said() -> String:
+	var out: PackedStringArray = []
+	for node: Node in m.find_children("*", "", true, false):
+		if "text" in node and node.is_visible_in_tree():
+			out.append(str(node.text).to_upper())
+	return " | ".join(out)
