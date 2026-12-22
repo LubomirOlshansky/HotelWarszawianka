@@ -687,6 +687,23 @@ var _edge_roosters := PackedVector2Array()
 var _lizak := Vector2.INF
 var _police_marks := PackedVector2Array()
 var _trap_marks := PackedVector2Array()
+## Police on the minimap (F 2026-12-22, police.gd `_map_marks`): patrols as (x, z, yaw), the zones armed
+## radars cover as (officer x, z, the traffic's direction x, z), the roadblocks as (x, z, the road's
+## yaw, 1 for the V of two cars, 0 for one car), and the road's limit (km/h, 0: no sign) with whether
+## the car is fast enough to be stopped.
+var _patrol_marks := PackedVector3Array()
+var _radar_marks := PackedVector4Array()
+var _block_marks := PackedVector4Array()
+var _road_limit := 0
+var _road_over := false
+## How far (m) a patrol shows, fading in over the last PATROL_FADE; the strip a radar
+## measures (police.gd RADAR and its 14 m to each side: length, half width); the limit sign's radius and
+## its number's size (pt).
+const PATROL_SHOWN := 180.0
+const PATROL_FADE := 30.0
+const RADAR_STRIP := Vector2(40.0, 14.0)
+const LIMIT_R := 13.0
+const LIMIT_PT := 13.0
 ## A crash scene (crash_scenes.gd): Vector2.INF when there is none.
 var _scene_mark := Vector2.INF
 ## Panels added by other scripts (`add_panel`): their spot, "top" or "bottom".
@@ -4634,6 +4651,7 @@ func _paint_minimap_overlay() -> void:
 			var base := at + d * (rad + 1.2 * pt)
 			_tri(tip + d * 1.2 * pt, base + side * 1.35, base - side * 1.35, OUTLINE, OUTLINE, OUTLINE)
 			_tri(tip, base + side, base - side, Color.WHITE, Color.WHITE, Color.WHITE)
+	_police_marks_on(centre, s)
 	# Loop 3g-1: known speed traps (a small hair dryer in police blue) and the chasers (blue and
 	# red in turns, a white outline), within the minimap's reach.
 	for q in _trap_marks:
@@ -4714,11 +4732,112 @@ func _paint_minimap_overlay() -> void:
 	mini_player_mark(centre, _car_dir)
 	# Screens v3 (mock 1-hud): a bright 2 pt rim and a dark 3 pt ring outside it, day and night.
 	_tri_rim(centre, _mini_radius - 2.0 * pt, _mini_radius, Color(1, 1, 1, 0.85), _mini_radius + 3.0 * pt, UiKit.CARD_SOLID)
+	var sign_at := limit_sign_at(_mini_radius)
+	if _road_limit > 0:
+		_limit_sign(sign_at)
 	_tri_flush(o)
 	var font := ThemeDB.fallback_font
 	var fs := _px(T_LABEL)
 	var n := centre + _north * (_mini_radius - 8.0 * pt)
-	o.draw_string(font, n + Vector2(-fs * 0.3, fs * 0.35), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#2a2622").lerp(INK, _night))
+	if _road_limit == 0 or n.distance_to(sign_at) > (LIMIT_R + 6.0) * pt:  # the sign lies over it
+		o.draw_string(font, n + Vector2(-fs * 0.3, fs * 0.35), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#2a2622").lerp(INK, _night))
+	if _road_limit > 0:
+		# The engine's own font, as the N (check_ui_kit: the v2 font drawn at once came out as white blocks
+		# on the A56), twice a hair apart so the number is as bold as on a road sign.
+		var size := roundi(LIMIT_PT * pt)
+		var text := str(_road_limit)
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		for dx: float in [-0.3, 0.3]:
+			o.draw_string(font, sign_at + Vector2(dx * pt - w * 0.5, (font.get_ascent(size) - font.get_descent(size)) * 0.5), text,
+					HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color.WHITE if _road_over else UiKit.NAV_OUTLINE)
+
+
+## The limit sign's middle on a minimap of `radius`: on its rim at the bottom right (behind the car,
+## where the map says least), the whole sign inside the minimap's own square.
+static func limit_sign_at(radius: float) -> Vector2:
+	return Vector2.ONE * radius * (1.0 + sqrt(0.5))
+
+
+## Patrols, armed radars' strips and roadblocks into the batch, under the traps' dryers and the chasers.
+func _police_marks_on(centre: Vector2, s: float) -> void:
+	for z in _radar_marks:
+		_radar_strip(centre, s, z)
+	for u in _patrol_marks:
+		var off := Vector2(u.x, u.y) - _mini_car
+		var r := (off * s).rotated(_mini_yaw)
+		# Fading in from the 180 m or from the map's own edge (161 m at the slow zoom), whichever is near.
+		var a := clampf(minf((PATROL_SHOWN - off.length()) / PATROL_FADE, (_mini_radius - 8.0 * pt - r.length()) / (6.0 * pt)), 0.0, 1.0)
+		if a > 0.0:
+			patrol_mark(centre + r, Vector2(-sin(u.z), -cos(u.z)).rotated(_mini_yaw), a)
+	for b in _block_marks:
+		# On the rim beyond the map's reach while it is ahead (worth a detour); one left behind goes.
+		var r := ((Vector2(b.x, b.y) - _mini_car) * s).rotated(_mini_yaw)
+		var room := _mini_radius - 10.0 * pt
+		if r.length() <= room or r.dot(_car_dir) > 0.0:
+			roadblock_mark(centre + r.limit_length(room), Vector2(cos(b.z), -sin(b.z)).rotated(_mini_yaw), b.w > 0.5)
+
+
+## A patrol car on the minimap: a blue shield with a white edge, its point the way the car drives. It
+## holds still in colour and is no disc, so it never reads as a chaser (round, blue and red in turns).
+func patrol_mark(at: Vector2, dir: Vector2, a := 1.0) -> void:
+	var side := dir.orthogonal()
+	for g: Array in [[1.35, Color(1, 1, 1, a)], [1.0, Color(POLICE_BLUE, a)]]:
+		var k := float(g[0]) * pt
+		var col: Color = g[1]
+		var tip := at + dir * 5.8 * k
+		var l1 := at + (dir * 0.8 + side * 3.9) * k
+		var r1 := at + (dir * 0.8 - side * 3.9) * k
+		var l0 := at + (-dir * 4.2 + side * 3.9) * k
+		var r0 := at + (-dir * 4.2 - side * 3.9) * k
+		_tri(tip, l1, r1, col, col, col)
+		_tri(l1, l0, r1, col, col, col)
+		_tri(l0, r0, r1, col, col, col)
+
+
+## A roadblock: bars in red and white stripes with a dark edge along `across` (across the road): two with
+## the way through between them (`pair`, the V of two cars), or a single car's short one.
+func roadblock_mark(at: Vector2, across: Vector2, pair: bool) -> void:
+	var up := across.orthogonal()
+	var bar := func(x0: float, x1: float, h: float, col: Color) -> void:
+		var a := at + (across * x0 + up * h) * pt
+		var b := at + (across * x1 + up * h) * pt
+		var c := at + (across * x1 - up * h) * pt
+		var d := at + (across * x0 - up * h) * pt
+		_tri(a, b, c, col, col, col)
+		_tri(a, c, d, col, col, col)
+	for from: float in ([-8.0, 2.0] if pair else [-4.0]):
+		var w := 2.0 if pair else 8.0 / 3.0
+		bar.call(from - 1.0, from + 3.0 * w + 1.0, 3.6, OUTLINE)
+		for i in 3:
+			bar.call(from + w * i, from + w * (i + 1), 2.6, UiKit.ALERT if i % 2 == 0 else Color.WHITE)
+
+
+## The strip of road an armed radar measures (RADAR_STRIP), from the officer (z.x, z.y) against the
+## traffic's direction (z.z, z.w), brightest at the officer; none unless the whole of it is on the disc.
+func _radar_strip(centre: Vector2, s: float, z: Vector4) -> void:
+	var at := ((Vector2(z.x, z.y) - _mini_car) * s).rotated(_mini_yaw)
+	var dir := Vector2(z.z, z.w).rotated(_mini_yaw)
+	var back := -dir * RADAR_STRIP.x * s
+	var side := dir.orthogonal() * RADAR_STRIP.y * s
+	for q: Vector2 in [at + side, at - side, at + back + side, at + back - side]:
+		if q.length() > _mini_radius - 3.0 * pt:
+			return
+	var near := Color(UiKit.ALERT, 0.7)
+	var far := Color(UiKit.ALERT, 0.2)
+	_tri(centre + at + side, centre + at - side, centre + at + back + side, near, near, far)
+	_tri(centre + at - side, centre + at + back - side, centre + at + back + side, near, far, far)
+
+
+## The road's limit as its road sign: a white disc in a red ring; too fast (the police would stop the
+## car), the whole disc is red and breathes (steady in the Calm setting).
+func _limit_sign(at: Vector2) -> void:
+	_tri_fan(at, LIMIT_R * pt, 0.0, TAU, OUTLINE)
+	_tri_fan(at, (LIMIT_R - 1.0) * pt, 0.0, TAU, UiKit.ALERT)
+	if _road_over:
+		if not Access.calm:
+			_tri_fan(at, (LIMIT_R - 1.0) * pt, 0.0, TAU, Color(0, 0, 0, 0.3 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008))))
+	else:
+		_tri_fan(at, (LIMIT_R - 3.4) * pt, 0.0, TAU, Color.WHITE)
 
 
 ## F 2026-11-28 ("a big mark where the player is"): the player's mark on a map, one shape for the
@@ -8420,10 +8539,22 @@ func _tri_flush(item: CanvasItem) -> void:
 
 ## Chasers (map x, z) and the speed traps the player knows of, on the minimap; in a chase, the
 ## hiding spots near (first-hour step 2: a blinking green ring, pinned to the rim).
-func set_police_marks(chasers: PackedVector2Array, traps: PackedVector2Array, hides := PackedVector2Array()) -> void:
+## `patrols`, `radars` and `blocks`: see `_patrol_marks`.
+func set_police_marks(chasers: PackedVector2Array, traps: PackedVector2Array, hides := PackedVector2Array(),
+		patrols := PackedVector3Array(), radars := PackedVector4Array(), blocks := PackedVector4Array()) -> void:
 	_police_marks = chasers
 	_trap_marks = traps
 	_hide_marks = hides
+	_patrol_marks = patrols
+	_radar_marks = radars
+	_block_marks = blocks
+
+
+## The road's speed limit as a sign on the minimap's rim (km/h; 0: none); `over`: fast enough for the
+## police to act. police.gd shows it only while a patrol or an armed radar is near.
+func set_road_limit(kmh: int, over := false) -> void:
+	_road_limit = kmh
+	_road_over = over
 
 
 ## The crash scene's spot (map x, z) on the minimap and the full map, or Vector2.INF for none.
