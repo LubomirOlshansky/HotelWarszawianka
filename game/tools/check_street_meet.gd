@@ -51,6 +51,8 @@ const BAWARKA_OPEN := Upgrades.OPEN_KEY + Upgrades.MEET_CAR
 const QuestBook := preload("res://scripts/quest_book.gd")
 const BUBBLE := 90
 const DT := 1.0 / 60.0
+## The stadium tick's mean cost, headless: about 10 times the usual 16-18 us, so only a real slowdown trips it.
+const STADIUM_MEAN_CAP_USEC := 200.0
 
 
 class FakeMap extends Node3D:
@@ -2069,8 +2071,12 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_check_close_finishes()
 	_check_ring_late_exits()
 	_other.free()
-	_ok(_m.stadium_ticks > 0 and _m.stadium_max_usec < 2000,
-			"stadium quarter-second tick sampled and below the headless sanity cap (max %d us)" % _m.stadium_max_usec)
+	# The mean, not the slowest tick: one tick timed by the wall clock also counts the time a busy
+	# runner gave to another process (27,664 us once on main, against a usual mean of 16-18 us).
+	var tick_mean := float(_m.stadium_spent_usec) / maxi(1, _m.stadium_ticks)
+	_ok(_m.stadium_ticks > 0 and tick_mean < STADIUM_MEAN_CAP_USEC,
+			"stadium quarter-second tick sampled and its mean below the headless sanity cap (mean %.1f us, max %d us)"
+			% [tick_mean, _m.stadium_max_usec])
 	digest.append("stadium tick spent_usec max %d, mean %.2f (%d ticks)" % [_m.stadium_max_usec,
 			float(_m.stadium_spent_usec) / maxi(1, _m.stadium_ticks), _m.stadium_ticks])
 	digest.append("the play: %d nights, %d checks" % [_nights, _plays])
