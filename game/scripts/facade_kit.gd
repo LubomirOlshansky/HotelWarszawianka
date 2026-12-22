@@ -2266,6 +2266,36 @@ func kit_curved_balcony_run(u: float, y: float, hw: float, depth: float, rail: C
 	_mode = keep
 
 
+## A continuous glass balustrade wrapping a plan ring at `y` (absolute), `h` tall:
+## reflective glass panels standing `inset` inboard of the ring edge under a slim metal cap rail.
+## 4 triangles per edge of `ring` (The Form's stepped terraces, 2026-12-20).
+func kit_terrace_rail(ring: PackedVector2Array, y: float, h: float, glass: Color,
+		cap := PAL_ALUMINIUM, inset := 0.12, only_edges: Array = []) -> void:
+	if ring.size() < 3:
+		return
+	var r := kit_ccw(ring)
+	var line := _ring_out(r, -inset)
+	var keep := _mode
+	var keep_roof := _no_roof
+	_no_roof = true
+	_mode = M_GLASS
+	for i in line.size():
+		if not only_edges.is_empty() and not (i in only_edges):
+			continue
+		var a := line[i]
+		var b := line[(i + 1) % line.size()]
+		_wall(a, b, y, y + h - 0.06, _out(line, a, b), glass)
+	_mode = M_STONE
+	for i in line.size():
+		if not only_edges.is_empty() and not (i in only_edges):
+			continue
+		var a := line[i]
+		var b := line[(i + 1) % line.size()]
+		_wall(a, b, y + h - 0.06, y + h, _out(line, a, b), cap)
+	_mode = keep
+	_no_roof = keep_roof
+
+
 ## A shop floor's glazing from u0 to u1, y0 to y1 (absolute): a pane of glass in every bay of
 ## about `step` metres, lit by chance at night like the rooms over it, with 0.5 m of the wall
 ## showing between panes as piers, and a shade line under the lintel. 2 triangles a bay + 2: the
@@ -3443,6 +3473,8 @@ func kit_sampler() -> void:
 	kit_face(1.5)
 	kit_railing(0.0, 10.0, g, g + 1.8, PAL_IRON)
 	kit_face(0.0)
+	kit_terrace_rail(PackedVector2Array([Vector2(x0 + 142.0, z0), Vector2(x0 + 152.0, z0),
+			Vector2(x0 + 152.0, z0 - 6.0), Vector2(x0 + 142.0, z0 - 6.0)]), g + 10.0, 1.05, PAL_GLASS_PALE)
 	# Modern tower cladding sample (Atlas Tower, 2026-12-20): slotted pier wall and curved ring spandrels.
 	kit_front(Vector2(x0 + 152.0, z0), Vector2(x0 + 152.0, z0 - 6.0))
 	kit_slotted_wall(0.5, 5.5, g + 0.5, g + 9.5, [[1.5, 2.5], [3.5, 4.5]], PAL_WHITE_STONE, PAL_GLASS_NAVY, M_GLASS, 1.4, 0.0, 0.35)
