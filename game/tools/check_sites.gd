@@ -142,7 +142,7 @@ const BUDGET := {
 		"przezdziecki": 1500,
 		"bibl_krasinskich": 1200,
 		"bbn": 600,
-		"pth_higieniczne": 2550,
+		"pth_higieniczne": 3400,
 		"solec_residence": 2850,
 		"gfk_polonia": 2500,
 		"pod_gryfami": 1900,
