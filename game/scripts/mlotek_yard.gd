@@ -22,7 +22,7 @@ const WHITE := Color("#e4e2da")
 const PAVING := Color("#bdb9ae")
 const JUNIPER := Color("#4c6b45")
 const POST := Color("#3c4a48")
-const RAIL := Color("#a9adab")
+const RAIL := Color("#d2d5d2")
 const GLOBE := Color("#fff0d2")
 
 ## How far the paving lies over the ground: map_builder drapes its own surfaces up to 0.12 m over it.
@@ -56,13 +56,14 @@ const EDGES := [
 	# the tree bed west of the upper run, against its cheek
 	[[Vector2(101.8, 47.4), Vector2(98.7, 48.5), Vector2(97.8, 46.2), Vector2(101.0, 45.1)], 0.4, 0.25, EDGE],
 ]
-## The woods' own flights down the escarpment (OSM steps 1364, 1906, 1913, 1914), from the top: pale
+## The woods' own flights down the escarpment (OSM steps 1364, 1906, 1913, 1914, 1005), from the top: pale
 ## stone with cheeks, a steel rail where OSM has handrails. The city drew them dark, with black rails.
 const WOODS := [
 	[[Vector2(133.6, 56.5), Vector2(136.6, 50.8), Vector2(140.0, 45.7)], true],
 	[[Vector2(141.9, 43.6), Vector2(147.1, 38.05), Vector2(152.3, 32.5)], true],
 	[[Vector2(141.2, 62.0), Vector2(144.8, 63.5)], false],
 	[[Vector2(136.0, 59.9), Vector2(137.4, 60.5)], false],
+	[[Vector2(145.5, 55.7), Vector2(144.5, 51.0)], false],
 ]
 const WOODS_HALF := 1.1
 const LAMP := Vector2(133.4, 61.2)
@@ -211,8 +212,10 @@ func _woods_flight(pts: Array, rail: bool) -> void:
 		var n := ceili(a.distance_to(b) / 3.0)
 		for k in range(0 if i == 0 else 1, n + 1):
 			var p := a.lerp(b, float(k) / n)
-			var g := maxf(map.ground_height(p.x, p.y), maxf(map.ground_height(p.x + side.x, p.y + side.y), map.ground_height(p.x - side.x, p.y - side.y)))
-			at.append(Vector3(p.x, g + 0.1, p.y))
+			# half dug into a side slope, or its low side stands a metre out of the grass
+			var g: float = map.ground_height(p.x, p.y)
+			var high := maxf(g, maxf(map.ground_height(p.x + side.x, p.y + side.y), map.ground_height(p.x - side.x, p.y - side.y)))
+			at.append(Vector3(p.x, lerpf(g, high, 0.5) + 0.1, p.y))
 			leg.append(i)
 	for i in at.size() - 1:
 		var turn := leg[i + 1] * 0.035
@@ -238,7 +241,7 @@ func _woods_flight(pts: Array, rail: bool) -> void:
 			var d := b + out * half
 			var up := Vector3.UP * 0.2
 			var down := Vector3.DOWN * 0.7
-			_quad(c + out * 0.2 + down, d + out * 0.2 + down, d + out * 0.2 + up, c + out * 0.2 + up, out, STONE_LOW)
+			_quad(c + out * 0.2 + down, d + out * 0.2 + down, d + out * 0.2 + up, c + out * 0.2 + up, out, STONE.lightened(0.2))
 			_quad(c + up, d + up, d + out * 0.2 + up, c + out * 0.2 + up, Vector3.UP, STONE.lightened(0.08))
 			_quad(c, d, d + up, c + up, -out, STONE_LOW)
 			if rail:
@@ -251,7 +254,7 @@ func _woods_flight(pts: Array, rail: bool) -> void:
 		out = out.normalized()
 		p += out * 0.04
 		var side := Vector3(-out.z, 0.0, out.x) * (WOODS_HALF + 0.2)
-		_quad(p - side + Vector3.DOWN * 0.7, p + side + Vector3.DOWN * 0.7, p + side, p - side, out, STONE_LOW)
+		_quad(p - side + Vector3.DOWN * 0.7, p + side + Vector3.DOWN * 0.7, p + side, p - side, out, STONE.lightened(0.2))
 
 
 ## The white globe lamp where the woods' steps meet the pavement (Street View 2022).
