@@ -287,7 +287,11 @@ const TOTAL := 43589
 ## street, so those kerb colliders split or go: 42987 → 42971, `--record` on a fresh bake of the head merged with main.
 ## 2026-12-22 Smolna 10 rebuilt (#1867): four overlapping rectangles (16 edges) became one slab and its shop
 ## (4 + 6 edges), two faces an edge: 42971 → 42959, `--record`, the runtime and the baked sectors the same.
-const TOTAL_TYPED := 42959
+## 2026-12-22 the viaduct's gate towers by Powiśle (#1869), in (0, 0): the gallery and the pavilion each on
+## its own plan in place of one box, and the kiosk a round-ended drum: 18 more collider walls, 42971 → 43007,
+## `--record` on a fresh bake, runtime and prebuilt alike.
+## Both together (not recorded yet): 42971 - 12 + 36 = 42995.
+const TOTAL_TYPED := 42995
 
 var problems: Array[String] = []
 var verbose := false

@@ -2670,6 +2670,27 @@ func kit_scroll_crest(u0: float, u1: float, y: float, n: int, h: float, thick: f
 			kit_finial_ball(u, vm, y + h, 0.2, col)
 
 
+## A moulded cornice round a whole plan ring from y0, `h` tall and `proud` out: a sloping bed, a
+## fascia and a weathered top that runs back `inset` m behind the wall under it (past a narrower
+## stage standing on it). 6 triangles a corner.
+func kit_moulded_cornice_ring(ring: PackedVector2Array, y0: float, h: float, proud: float, bed: Color, fascia: Color,
+		top: Color, inset := 0.05) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	_frustum(_ring_out(ring, 0.05), y0, _ring_out(ring, proud), y0 + h * 0.55, bed)
+	_prism(_ring_out(ring, proud), y0 + h * 0.55, y0 + h * 0.8, fascia, Color(0, 0, 0, 0), M_STONE)
+	_frustum(_ring_out(ring, proud), y0 + h * 0.8, _ring_out(ring, -inset), y0 + h, top)
+	_mode = keep
+
+
+## A small square-headed window in a thick wall (a stair, a tower): a flat stone surround, a sill
+## strip and dark glass, always dark; the light, if any, is a `kit_night_pane` 0.1 m out. 6 triangles.
+func kit_slot_window(u: float, y0: float, y1: float, hw: float, trim: Color, glass := PAL_GLASS_DARK) -> void:
+	_kquad(u - hw - 0.14, u + hw + 0.14, y0 - 0.12, y1 + 0.16, _face + 0.04, trim)
+	_kquad(u - hw - 0.2, u + hw + 0.2, y0 - 0.24, y0 - 0.1, _face + 0.08, trim)
+	_kquad(u - hw, u + hw, y0, y1, _face + 0.07, glass)
+
+
 ## A stone ball on a parapet or a post at a local spot, its foot at y: a five-sided cup and cap, round
 ## from every side at the driving zoom. 25 triangles.
 func kit_finial_ball(u: float, v: float, y: float, r: float, col: Color) -> void:
