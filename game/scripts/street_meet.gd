@@ -114,7 +114,7 @@ const MOTTO := ["Ćwiartka nie kłamie.", "The quarter mile doesn't lie."]
 const MEETS := [
 	{"id": "teatralny", "name": ["Plac Teatralny", "Plac Teatralny"], "ll": [52.243767, 21.008980],
 			"door": [52.244091, 21.008935]},
-	{"id": "srodmiescie", "name": ["Pod Śródmieściem", "By Śródmieście station"], "ll": [52.229080, 21.006325],
+	{"id": "srodmiescie", "name": ["Pod Śródmieściem", "The lawn by Aleje"], "ll": [52.229080, 21.006325],
 			"exits": [Vector2(-1210.6, 572.8), Vector2(-1177.3, 561.9)]},
 ]
 ## The race's course: the junction every car drives through first, and the one it ends at. The gate
@@ -134,7 +134,7 @@ const START := {"street": "Parkingowa", "ll": [52.2287, 21.0137]}
 ## START_AT m from `a`, the finish QUARTER m on. Dead straight, two lanes between guard rails, no
 ## junction, so no lights and no cross traffic, 800 m from the second meet. It is a deck: heights come
 ## from the strip's own samples (`strip_at`), never from the ground under it.
-const STRIP := {"id": "chalubinskiego", "name": ["Wiadukt Chałubińskiego", "Chałubińskiego flyover"], "short": "WIADUKT",
+const STRIP := {"id": "chalubinskiego", "name": ["Wiadukt Chałubińskiego", "The Centralna flyover"], "short": "WIADUKT",
 		"a": [52.225402, 21.003569], "b": [52.230115, 21.000564]}
 ## The strip's road heights are sampled this far apart (m).
 const STRIP_STEP := 5.0
@@ -354,7 +354,7 @@ const RAID_LINES := [
 ]
 const RACE_LINES := [
 	[FRIEND, "Kto pierwszy na miejscu, ten stawia. Znaczy: nie stawia.", "First one there buys. I mean: doesn't buy."],
-	[DRIFTER, "Bokiem przez Bankowy, a potem prosto Marszałkowską!", "Sideways through Bankowy, then straight down Marszałkowska!"],
+	[DRIFTER, "Bokiem przez Bankowy, a potem prosto Marszałkowską!", "Sideways through Bankowy, then straight on south!"],
 ]
 const DRAG_LINES := {
 	"watch": [FRIEND, "Patrz na start. Zielone i noga w podłogę. Biegi na czas!", "Watch the line. Green, then floor it. Shift on time!"],
@@ -2668,7 +2668,7 @@ func _pin() -> void:
 		_start_race()
 	else:
 		hud.show_note("COTAM · WNRC", Lang.pick("📍 Wiadukt na Chałubińskiego, za Centralnym. Drag. %s" % MOTTO[0],
-				"📍 The Chałubińskiego flyover, past Centralny. Drag. %s" % MOTTO[1]), COTAM_COLOUR, Messages.QUEST_LINE)
+				"📍 The big flyover, past Centralna. Drag. %s" % MOTTO[1]), COTAM_COLOUR, Messages.QUEST_LINE)
 		_approach_drag()
 	Access.buzz(40, 0.4)
 	_log("pin: %s" % ("race to %s" % meets[1]["id"] if meet_i == 0 else "the drag"))
