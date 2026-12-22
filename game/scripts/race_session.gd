@@ -28,9 +28,11 @@ extends RefCounted
 
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const RaceTrace := preload("res://scripts/race_trace.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
+const RaceCommit := preload("res://scripts/race_commit.gd")
 const RaceSignals := preload("res://scripts/race_signals.gd")
 const PullCurve := preload("res://scripts/pull_curve.gd")
 
@@ -132,17 +134,22 @@ class Racer:
 	var safe_dists: Array[PackedFloat32Array] = []
 	var refresh_leg := -1
 	var refresh_tables := false
+	var refresh_key: Variant
 	## Per leg: the distances to the leg's junction (PackedFloat32Array) and the plan
 	## (RacePlanner.Plan), each made on demand and kept (null: not yet); and the metres of course
 	## left after each leg (`prepare`).
 	var dists: Array = []
 	var plans: Array = []
-	## A police chaser's observations outlive any single plan in this session.
+	## This racer's observations outlive any single plan or leg.
 	var road_memory: RacePlanner.RoadMemory
-	var distance_search: LaneGraph.DistanceSearch
+	var distance_search: Variant
+	var cut_distance_search: RacePlanner.MovementDistances
+	var private_legs: Dictionary[int, bool] = {}
 	var after := PackedFloat32Array()
 	## The leg it drives now, its effort and its lights.
 	var leg := 0
+	## The next leg `_plan_ahead` has searched as far as its start.
+	var ahead := -1
 	var effort := Pace.new()
 	var sig := RaceSignals.State.new()
 	## Metres of course left (5 Hz, `rank`), started, and once home: when and its place.
@@ -188,7 +195,12 @@ var _links := {}
 var _filtered_distances := {}
 var _safe_roads := {}
 var _refresh_turn := 0
+var _distance_turn := 0
+## Confirmed heading of a fleeing target, updated by the chase perception.
+var target_heading := Vector2.ZERO
 var racers: Array[Racer] = []
+var trace_enabled := false
+var _trace: RaceTrace
 ## Node -> the roads' own distances to it (the owner's cache, kept across races).
 var _roads := {}
 
@@ -207,6 +219,10 @@ func setup(lane_graph: LaneGraph, traffic_node, race_planner: RacePlanner, race_
 ## the circle of `circle` m round that ground point, for the last leg only (its plan ends on every
 ## road through it). Clears the racers.
 func course(junctions: PackedInt32Array, finish_at := Vector2.INF, circle := 0.0) -> void:
+	if _trace != null:
+		for r in racers:
+			_unwatch_trace(r)
+		_trace = null
 	legs = junctions
 	at = finish_at
 	radius = circle
@@ -233,7 +249,8 @@ func add(d, name: String, profile: Dictionary, pace: Vector2, opts := {}) -> Rac
 	r.dice = int(opts.get("dice", 0))
 	r.knows_cuts = bool(opts.get("cuts", true))
 	r.planned = bool(opts.get("plan", true))
-	if chase_memory:
+	if chase_memory or (traffic is Traffic and (traffic.commit_preview or (traffic.active_recovery and r.planned))
+			and (d == null or (not d.ghost and d.crazy == 0))):
 		r.road_memory = RacePlanner.RoadMemory.new()
 	r.from_e = int(opts.get("from", -1))
 	if r.knows_cuts:
@@ -241,6 +258,10 @@ func add(d, name: String, profile: Dictionary, pace: Vector2, opts := {}) -> Rac
 	r.dists.resize(legs.size())
 	r.plans.resize(legs.size())
 	racers.append(r)
+	# Street races retain their traffic conditions from the lead-in. Chase and fare
+	# sessions still use the surrounding town's current driving policy.
+	if traffic is Traffic and (round_robin or (d is Traffic.Driver and d.kind == Traffic.Kind.NODE and not d.ghost)):
+		traffic.use_race_traffic(self, true)
 	return r
 
 
@@ -301,7 +322,7 @@ func roads_to(node: int) -> PackedFloat32Array:
 func distances(r: Racer, leg: int) -> PackedFloat32Array:
 	if typeof(r.dists[leg]) == TYPE_NIL:
 		for o in racers:
-			if o != r and typeof(o.dists[leg]) != TYPE_NIL and o.cut_in == r.cut_in:
+			if o != r and typeof(o.dists[leg]) != TYPE_NIL and o.cut_in == r.cut_in and not o.private_legs.has(leg):
 				r.dists[leg] = o.dists[leg]
 				return r.dists[leg]
 		var node := legs[leg]
@@ -320,8 +341,10 @@ func plan(r: Racer, leg: int) -> RacePlanner.Plan:
 		return null
 	if r.plans[leg] == null and r.refresh_leg < 0:
 		var last := leg == legs.size() - 1 and radius > 0.0 and at != Vector2.INF
+		var legacy: bool = traffic is Traffic and not traffic.commit_preview
 		r.plans[leg] = planner.plan(legs[leg], r.stats, r.top, r.table, traffic.race_density(), PackedInt32Array(),
-				at if last else Vector2.INF, radius if last else 0.0, r.road_memory)
+				at if last else Vector2.INF, radius if last else 0.0, r.road_memory,
+				not chase_memory, not legacy and r.road_memory != null, target_heading, r.no_cut, legacy)
 	return r.plans[leg]
 
 
@@ -382,16 +405,19 @@ func plan_tick(may_remake: bool) -> void:
 		return
 	if round_robin:
 		_plan_round()
-		if chase_memory:
-			_chase_distances_step()
+		_private_distances_step()
 		return
 	for r in racers:
 		if not r.planned or r.refresh_leg >= 0:
 			continue
 		if may_remake and r.plans[r.leg] != null and _stale(r.plans[r.leg]):
 			r.plans.fill(null)
-		if plan(r, r.leg).step(r.d.edge, Traffic.PLAN_SLICE) and r.leg + 1 < legs.size():
-			plan(r, r.leg + 1).work(Traffic.PLAN_SLICE)
+		var p := plan(r, r.leg)
+		if p.step(_planning_edge(r.d), Traffic.PLAN_SLICE):
+			_apply_ready(r, p)
+			if r.leg + 1 < legs.size():
+				plan(r, r.leg + 1).work(Traffic.PLAN_SLICE)
+	_private_distances_step()
 
 
 ## `round_robin`: one slice of one racer's plan, the next racer's from the last one's on whose
@@ -405,15 +431,46 @@ func _plan_round() -> void:
 		var r := racers[k]
 		if not r.planned or r.home or r.refresh_leg >= 0:
 			continue
-		var e: int = r.from_e if not r.started and r.from_e >= 0 else (r.d.edge if r.d != null else -1)
+		var e: int = r.from_e if not r.started and r.from_e >= 0 else (_planning_edge(r.d) if r.d != null else -1)
 		if e < 0:
 			continue
 		var p := plan(r, r.leg)
 		if p.step(e, 0):
+			_apply_ready(r, p)
 			continue
-		p.step(e, Traffic.PLAN_SLICE)
+		if p.step(e, Traffic.PLAN_SLICE):
+			_apply_ready(r, p)
 		_turn = k + 1
 		return
+	_plan_ahead()
+
+
+## `round_robin`, once every racer knows its way on: one slice of the first next leg not searched yet
+## as far as the streets into its start. Without it a pack reaches a gate (street_meet.gd `GATE`) with
+## no plan for what follows, all its searches start there at once, and it takes the shortest way on.
+func _plan_ahead() -> void:
+	for r in racers:
+		if not r.planned or r.home or r.refresh_leg >= 0 or r.leg + 1 >= legs.size() \
+				or (r.ahead > r.leg and r.plans[r.leg + 1] != null):
+			continue
+		var p := plan(r, r.leg + 1)
+		for e in graph.node_in[legs[r.leg]]:
+			if not p.step(e, 0):
+				p.step(e, Traffic.PLAN_SLICE)
+				return
+		r.ahead = r.leg + 1
+
+
+func _apply_ready(r: Racer, p: RacePlanner.Plan) -> void:
+	if r.started and traffic is Traffic and r.d != null and r.d.plan == p:
+		RaceCommit.plan_ready(traffic, r.d)
+
+
+## Spend the existing slice where the car will actually resume forward driving.
+func _planning_edge(d) -> int:
+	if d is Traffic.Driver and d.in_conn and d.conn_end >= 0.0:
+		return d.next_edge
+	return d.edge
 
 
 ## Plan `p` was made for another traffic than the town has now (PLAN_STALE).
@@ -430,6 +487,11 @@ func start(r: Racer) -> void:
 	if not r.safe_dists.is_empty():
 		r.d.cut_refused = cut_refused
 	_send(r)
+	if trace_enabled and traffic is Traffic:
+		if _trace == null:
+			_trace = RaceTrace.new()
+			_trace.begin(self)
+		_trace.watch(r)
 
 
 ## Racer `r` on to its next leg (`advance` when it arrives; the bench's forced route by its own rule).
@@ -437,7 +499,7 @@ func next_leg(r: Racer) -> void:
 	r.leg += 1
 	if not r.safe_dists.is_empty():
 		r.d.cut_roads = r.safe_dists[r.leg]
-	_send(r)
+	_send(r, false, true)
 
 
 ## Racer `r` has reached the end of its leg: its Driver arrived, or on the last leg with
@@ -445,6 +507,8 @@ func next_leg(r: Racer) -> void:
 func arrived(r: Racer) -> bool:
 	if r.d.arrived:
 		return true
+	if r.d is Traffic.Driver and r.d.recovery != null and r.d.recovery.blocks_finish(r.d):
+		return false
 	if home_within > 0.0 and r.leg == legs.size() - 1 and traffic.remaining(r.d) < home_within:
 		return true
 	return home_circle and r.leg == legs.size() - 1 and radius > 0.0 \
@@ -467,6 +531,17 @@ func advance(now: float) -> void:
 			r.home = true
 			r.home_t = now
 			r.place = homes + 1
+			_unwatch_trace(r)
+
+
+## Keep the physical finish for field races and benchmarks. A failed recovery
+## makes that finish ineligible to decide the race against the player.
+func beat_player(r: Racer) -> bool:
+	return r.home and not recovery_failed(r)
+
+
+static func recovery_failed(r: Racer) -> bool:
+	return r.d is Traffic.Driver and r.d.recovery != null and r.d.recovery.failed
 
 
 ## The metres of course racer `r` has left (INF: not racing).
@@ -496,6 +571,21 @@ func pace_racer(r: Racer, player_left: float) -> void:
 	pace_tick(r.effort, r.d, float(r.stats.get("mistake", 0.0)), r.left, player_left, catch_of(r.stats, r.ease))
 
 
+## Bench callers supply the post-movement clock and the player distance on rank ticks.
+func observe_trace(clock: float, player_left := INF, player_home := false) -> void:
+	if trace_enabled and _trace != null:
+		_trace.observe(clock, player_left, player_home)
+
+
+func trace_summary() -> Dictionary:
+	return _trace.summary() if _trace != null else {}
+
+
+func _unwatch_trace(r: Racer) -> void:
+	if _trace != null and r.d is Traffic.Driver:
+		_trace.unwatch(r.d)
+
+
 ## The place of a car with `metres` of course left: 1 + the racers home + those with less left.
 func place_of(metres: float) -> int:
 	var n := 1
@@ -508,6 +598,7 @@ func place_of(metres: float) -> int:
 ## Step 6b part 2: racer `r` leaves the race (a police unit that stops chasing): its plans are
 ## dropped here; its Driver is its owner's again.
 func remove(r: Racer) -> void:
+	_unwatch_trace(r)
 	racers.erase(r)
 	r.plans.fill(null)
 	r.distance_search = null
@@ -534,6 +625,8 @@ func retarget(junction: int, most := INF, send := true) -> void:
 		r.after = PackedFloat32Array()
 		r.refresh_leg = -1
 		r.distance_search = null
+		r.cut_distance_search = null
+		r.private_legs.clear()
 		if r.d != null:
 			# A cut refusal's road-only spell ends with the leg it was for: nothing would clear
 			# it once refresh_leg is gone (_refresh_cut_step skips it), and the racer would drive
@@ -551,25 +644,28 @@ func retarget(junction: int, most := INF, send := true) -> void:
 ## they are now (`retarget`).
 func resend(r: Racer) -> void:
 	_safe_distances(r)
-	_send(r, chase_memory and r.started)
+	_send(r, chase_memory and r.started, r.started, r.started)
 
 
 ## Give the driver the session's finish checks so boundary recovery cannot affect an arrival.
-func _send(r: Racer, same_chase := false) -> void:
+func _send(r: Racer, same_chase := false, same_race := false, same_leg := false) -> void:
 	var dist := distances(r, r.leg)
 	var next_plan := plan(r, r.leg)
 	if traffic is Traffic:
-		if chase_memory and next_plan != null:
-			if not next_plan.roads_reopened.is_connected(_roads_reopened):
-				next_plan.roads_reopened.connect(_roads_reopened)
+		if next_plan != null and r.road_memory != null and not next_plan.roads_reopened.is_connected(_roads_reopened):
+			next_plan.roads_reopened.connect(_roads_reopened)
+		if next_plan != null and (chase_memory or (traffic.commit_preview and r.road_memory != null)):
 			_expire_exits(r, next_plan)
-			_queue_chase_distances(r, next_plan)
+			_queue_private_distances(r, next_plan)
 		var zone := Vector4.ZERO
 		if r.leg == legs.size() - 1:
 			zone.w = home_within
 			if home_circle and radius > 0.0 and at != Vector2.INF:
 				zone = Vector4(at.x, at.y, radius, home_within)
-		traffic.race_to(r.d, legs[r.leg], dist, next_plan, same_chase, zone)
+		var failed := same_race and recovery_failed(r)
+		traffic.race_to(r.d, legs[r.leg], dist, next_plan, same_chase, zone, same_leg)
+		if failed and r.d.recovery != null:
+			r.d.recovery.failed = true
 	else:
 		traffic.race_to(r.d, legs[r.leg], dist, next_plan)
 
@@ -590,6 +686,12 @@ func turned_back(d) -> Racer:
 	var r := racer_of(d)
 	if r == null or d.plan == null:
 		return null
+	if not d.plan.failed.is_empty():
+		if r.refresh_leg >= 0:
+			_queue_cut_refresh(r)
+		else:
+			_reroute(r)
+		return r
 	if not r.no_cut.is_empty():
 		_queue_cut_refresh(r)
 		return r
@@ -626,6 +728,12 @@ func _queue_cut_refresh(r: Racer) -> void:
 	var d: Traffic.Driver = r.d
 	r.refresh_tables = true
 	r.refresh_leg = r.leg
+	r.refresh_key = null
+	r.distance_search = null
+	r.cut_distance_search = null
+	if d.plan != null:
+		d.plan.edge_metres.clear()
+		d.plan.private_distances_pending = not d.plan.failed.is_empty()
 	r.plans.fill(null)
 	r.plans[r.leg] = d.plan
 	for leg in range(r.leg, legs.size()):
@@ -665,9 +773,25 @@ func _refresh_cut_distances(r: Racer, d: Traffic.Driver) -> void:
 	var leg := r.refresh_leg
 	var node := legs[leg]
 	var shut: Dictionary = d.plan.shut if d.plan != null else {}
-	var key := [leg, node, max_cost, r.cut_key]
+	var finish_ends := ends if leg == legs.size() - 1 else {}
+	if d.plan != null and not d.plan.failed.is_empty():
+		if r.cut_distance_search == null:
+			r.cut_distance_search = RacePlanner.MovementDistances.new(d.plan, max_cost, true, shut, node, finish_ends)
+		var search := r.cut_distance_search
+		if not search.advance(Traffic.PLAN_SLICE):
+			return
+		r.cut_distance_search = null
+		r.private_legs[leg] = true
+		if leg == r.leg:
+			d.plan.edge_metres = search.after
+			d.plan.private_distances_pending = false
+		_install_cut_distances(r, d, search.dist)
+		return
+	if r.refresh_key == null:
+		r.refresh_key = [leg, node, max_cost, r.cut_key]
+	var key: Array = r.refresh_key
 	if not _filtered_distances.has(key):
-		var extra := planner.links(node, ends if leg == legs.size() - 1 else {}, r.cut_in, shut)
+		var extra := planner.links(node, finish_ends, r.cut_in, shut)
 		_filtered_distances[key] = graph.distance_search(node, max_cost, true, extra, shut)
 	var result: Variant = _filtered_distances[key]
 	if result is LaneGraph.DistanceSearch:
@@ -676,6 +800,14 @@ func _refresh_cut_distances(r: Racer, d: Traffic.Driver) -> void:
 			return
 		result = search.dist
 		_filtered_distances[key] = result
+	if traffic.commit_preview and (not shut.is_empty() or (d.plan != null and not d.plan.no_hop.is_empty())):
+		r.private_legs[leg] = true
+	_install_cut_distances(r, d, result)
+
+
+func _install_cut_distances(r: Racer, d: Traffic.Driver, result: PackedFloat32Array) -> void:
+	var leg := r.refresh_leg
+	r.refresh_key = null
 	r.dists[leg] = result
 	if leg == r.leg:
 		traffic.reroute(d, result)
@@ -699,13 +831,15 @@ func _refresh_cut_plan(r: Racer, d: Traffic.Driver) -> void:
 			return
 	r.refresh_leg = -1
 	d.cut_pending = false
+	if d.plan != null:
+		d.plan.private_distances_pending = false
 
 
 func _reroute(r: Racer) -> void:
 	var d = r.d
-	if chase_memory and traffic is Traffic:
+	if traffic is Traffic and (chase_memory or not d.plan.failed.is_empty()):
 		if d.plan == r.plans[r.leg]:
-			_queue_chase_distances(r, d.plan)
+			_queue_private_distances(r, d.plan)
 			if r.distance_search == null:
 				traffic.reroute(d, distances(r, r.leg), d.edge_wait >= 0.0)
 		return
@@ -730,23 +864,36 @@ func _expire_exits(r: Racer, p: RacePlanner.Plan) -> void:
 
 ## Reuse the shared baseline when the last exclusion expires. Until the private search
 ## completes, the driver can use the time plan or keep its way through the junction.
-func _queue_chase_distances(r: Racer, p: RacePlanner.Plan) -> void:
+func _queue_private_distances(r: Racer, p: RacePlanner.Plan) -> void:
 	r.distance_search = null
-	if not p.shut.is_empty() or (r.knows_cuts and not p.no_hop.is_empty()):
+	p.edge_metres.clear()
+	if not p.failed.is_empty():
+		r.distance_search = RacePlanner.MovementDistances.new(p, max_cost, true, p.shut)
+	elif not p.shut.is_empty() or (r.knows_cuts and not p.no_hop.is_empty()):
 		r.distance_search = graph.distance_search(p.finish, max_cost, true, planner.links(p.finish, p.ends, r.cut_in, p.shut), p.shut)
 	p.private_distances_pending = r.distance_search != null
 
 
-## Spend a single distance-search slice across the chase each frame.
-func _chase_distances_step() -> void:
-	for r in racers:
-		var search := r.distance_search
+## Spend a single private distance slice across the session each frame.
+func _private_distances_step() -> void:
+	if traffic is Traffic and not traffic.commit_preview and not chase_memory:
+		return
+	var round: bool = traffic is Traffic and traffic.commit_preview
+	for i in racers.size():
+		var k := (_distance_turn + i) % racers.size() if round else i
+		var r := racers[k]
+		var search: Variant = r.distance_search
 		if search == null:
 			continue
-		if graph.distance_step(search, Traffic.PLAN_SLICE):
+		_distance_turn = k + 1
+		var directed := search is RacePlanner.MovementDistances
+		var done: bool = search.advance(Traffic.PLAN_SLICE) if directed else graph.distance_step(search, Traffic.PLAN_SLICE)
+		if done:
 			r.distance_search = null
 			r.d.plan.private_distances_pending = false
-			traffic.reroute(r.d, search.dist, true)
+			if directed:
+				r.d.plan.edge_metres = search.after
+			traffic.reroute(r.d, search.dist, chase_memory)
 		return
 
 
@@ -757,6 +904,21 @@ func _roads_reopened(p: RacePlanner.Plan) -> void:
 			_expire_exits(r, p)
 			if r.knows_cuts:
 				_learn_cuts(r, p.no_hop, p.shut)
+			if traffic is Traffic and not traffic.commit_preview:
+				_reroute(r)
+				return
+			if r.knows_cuts:
+				r.d.cuts = r.table
+			for leg: int in r.private_legs:
+				r.dists[leg] = null
+			r.private_legs.clear()
+			if r.refresh_leg >= 0:
+				_queue_cut_refresh(r)
+				return
+			if not chase_memory and p.failed.is_empty():
+				r.distance_search = null
+				p.private_distances_pending = false
+				p.edge_metres.clear()
 			_reroute(r)
 			return
 
@@ -772,10 +934,13 @@ func signals(dt: float, seen_only := false) -> void:
 ## The race is over: every racer out of racer mode on the traffic, its plans dropped.
 func end() -> void:
 	for r in racers:
+		_unwatch_trace(r)
 		if r.d != null:
 			traffic.stop_racing(r.d)
 		r.plans.fill(null)
 		r.refresh_leg = -1
+	if traffic is Traffic:
+		traffic.use_race_traffic(self, false)
 
 
 # --- the race core, static: the bench and the checks drive these without a session ----------------
@@ -876,7 +1041,7 @@ static func arm_racer(d, stats: Dictionary, pace: Vector2, top: float, cuts: Dic
 ## car's to use at any speed, so a rival at the road's full speed still pushes through the bends).
 static func pace_tick(pace: Pace, d, mistake: float, rival_left: float, player_left: float,
 		catch_most := 1.0, lead_ease := LEAD_EASE, catch_gap := Vector2(CATCH_FROM, CATCH_FULL)) -> float:
-	if pace.route_total <= 0.0 and player_left < INF:
+	if pace.route_total <= 0.0 and is_finite(player_left) and is_finite(rival_left):
 		pace.route_total = maxf(player_left, rival_left)
 	var want := 1.0
 	var boost := 1.0

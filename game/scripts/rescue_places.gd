@@ -161,8 +161,9 @@ func flat_roof(poly: PackedVector2Array, min_up := MIN_ROOF) -> Vector3:
 		while x < hi.x:
 			var p := Vector2(x, z)
 			var h: float = map.roof_height(x, z)
-			if h > best_h and map.in_map(p, -EDGE_PAD) and Geometry2D.is_point_in_polygon(p, poly) \
-					and h - map.ground_height(x, z) >= min_up and _is_flat(x, z, h, cell):
+			# The ground last: its height is the dear part (decks, aprons, seams), the rest are lookups.
+			if h > best_h and Geometry2D.is_point_in_polygon(p, poly) and map.in_map(p, -EDGE_PAD) \
+					and _is_flat(x, z, h, cell) and h - map.ground_height(x, z) >= min_up:
 				best_h = h
 				best = Vector3(x, h, z)
 			x += cell

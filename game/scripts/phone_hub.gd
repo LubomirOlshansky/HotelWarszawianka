@@ -987,7 +987,7 @@ func _tile(a: Dictionary) -> Button:
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(icon)
 	words.add_child(holder)
-	var t := _label(a["title"], "label")
+	var t := _label(a["title"], "label", UiKit.T_FINE)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.add_theme_color_override("font_color", UiKit.INK if on else UiKit.FAINT)
 	t.add_theme_font_override("font", UiKit.caps_font(600, 0.8, pt))

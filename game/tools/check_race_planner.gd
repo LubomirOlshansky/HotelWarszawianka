@@ -58,6 +58,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const ChaseRoute := preload("res://scripts/police/chase_route.gd")
+const RaceCommit := preload("res://scripts/race_commit.gd")
 
 const JANUSZ := "Janusz z Paszatem"
 const SLOIK := "Słoik z Radomia"
@@ -89,11 +90,15 @@ var _bench: RaceBench
 var _graph: LaneGraph
 var _problems := 0
 var _notes := PackedStringArray()
+## The first failures, repeated on the summary line so a CI table shows what failed.
+var _wrong := PackedStringArray()
 
 
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		_problems += 1
+		if _wrong.size() < 3:
+			_wrong.append(what)
 		print("  WRONG: %s" % what)
 
 
@@ -111,18 +116,25 @@ func _run() -> void:
 		return
 	_graph = _bench.graph
 	_delay()
+	_live_reads()
 	_plans()
 	_wrong_and_tight()
+	_proved_shortcuts()
+	_backout_return()
+	_arrival_preview()
+	_wait_for_reverse_room()
 	_retarget_memory()
 	_races()
+	_recovery_detour()
 	_circle()
 	_care()
+	_legacy_blocked_start()
 	_bench.close()
 	if _problems == 0:
 		print("check_race_planner: OK (%s)" % " · ".join(_notes))
 		quit(0)
 	else:
-		print("check_race_planner: %d problem(s)" % _problems)
+		print("check_race_planner: %d problem(s): %s" % [_problems, " | ".join(_wrong)])
 		quit(1)
 
 
@@ -189,23 +201,45 @@ func _delay() -> void:
 	_notes.append("traffic delay %.1f s on %d m with no way past in Busy traffic" % [Traffic.race_delay(_graph, alone, v, 1.0), roundi(_graph.e_s1[alone] - _graph.e_s0[alone])])
 
 
+## Test setup can explicitly settle the whole map when comparing offline answers.
+func _settle(plan: RacePlanner.Plan) -> void:
+	while not plan.work(5000):
+		pass
+
+
+func _live_reads() -> void:
+	var at := _start(JANUSZ)
+	for read: String in ["choose", "left"]:
+		var plan := _plan(JANUSZ)
+		var before := plan.settled
+		if read == "choose":
+			plan.choose(at[0], at[2], 0.0)
+		else:
+			plan.left(at[0], at[2], 0.0)
+		_expect(plan.settled == before, "%s must leave a cold search to the slice budget" % read)
+
+
 func _plans() -> void:
 	var at := _start(JANUSZ)
 	var e: int = at[0]
 	var s: float = at[2]
 	var plan := _plan(JANUSZ)
+	_settle(plan)
 	var clock := plan.left(e, s, 0.0)
 	_expect(clock < INF and clock > 30.0, "Janusz's plan knows a way from Tamka (%.1f s)" % clock)
 	var route := plan.route(e, s)
 	_expect(_graph.e_b[route[route.size() - 1]] == at[3], "the plan's way ends at the finish")
 	var mike := _plan(MIKE)
 	var mike_at := _start(MIKE)
+	_settle(mike)
 	_expect(mike.left(mike_at[0], mike_at[2], 0.0) < clock * 0.85, "Mike's plan is quicker than Janusz's (%.1f s, %.1f s)" % [mike.left(mike_at[0], mike_at[2], 0.0), clock])
 
 	# The town's traffic in the plan.
 	var blind := _plan(JANUSZ, 1.0, {"knows": 0.0})
+	_settle(blind)
 	_expect(absf(blind.left(e, s, 0.0) - clock) < 0.001, "a racer that knows nothing of the traffic plans as on clear roads (%.2f s, %.2f s)" % [blind.left(e, s, 0.0), clock])
 	var busy := _plan(JANUSZ, 1.0, {"knows": 1.0, "caution": 0.0})
+	_settle(busy)
 	var busy_clock := busy.left(e, s, 0.0)
 	# Its clear way's cost in that traffic: the clock on clear roads and each street's delay.
 	var same_way := clock
@@ -214,8 +248,10 @@ func _plans() -> void:
 	_expect(busy_clock > clock + 5.0, "a racer that knows the traffic gives the race more seconds in Busy traffic (%.1f s, clear %.1f s)" % [busy_clock, clock])
 	_expect(busy_clock <= same_way + 0.5, "... and never more than its clear way costs in that traffic (%.1f s, %.1f s)" % [busy_clock, same_way])
 	var careful := _plan(JANUSZ, 1.0, {"knows": 1.0, "caution": 1.0})
+	_settle(careful)
 	_expect(careful.left(e, s, 0.0) >= busy_clock - 0.001, "caution never makes a plan quicker (%.1f s, %.1f s)" % [careful.left(e, s, 0.0), busy_clock])
 	var low := _plan(JANUSZ, 0.22, {"knows": 1.0, "caution": 0.0})
+	_settle(low)
 	_expect(low.left(e, s, 0.0) > clock and low.left(e, s, 0.0) < busy_clock, "Low traffic costs the plan less than Busy (%.1f s)" % low.left(e, s, 0.0))
 
 	# A street shut: news once, the new way round it, no quicker.
@@ -229,6 +265,7 @@ func _plans() -> void:
 		var other := _plan(JANUSZ)
 		_expect(other.block(PackedInt32Array([shut])), "shutting a street is news to the plan")
 		_expect(not other.block(PackedInt32Array([shut])), "... once")
+		_settle(other)
 		var round := other.route(e, s)
 		_expect(not shut in round, "the new way goes round the shut street")
 		_expect(_graph.e_b[round[round.size() - 1]] == at[3], "... to the finish")
@@ -255,6 +292,7 @@ func _wrong_and_tight() -> void:
 	# Słoik's wrong turns: along his way, every road the plan offers for one.
 	var at := _start(SLOIK)
 	var plan := _plan(SLOIK)
+	_settle(plan)
 	var route := plan.route(at[0], at[2])
 	var offered := 0
 	for k in route.size() - 1:
@@ -288,7 +326,172 @@ func _wrong_and_tight() -> void:
 		if hairpins >= 40:
 			break
 	_expect(hairpins > 0, "the map has a hairpin onto another road")
+	_emilii_plater_choices()
 	_notes.append("%d wrong turns on offer, %d hairpins" % [offered, hairpins])
+
+
+## The gaps in the Emilii Plater median connect junctions 387, 2382 and 2316.
+func _emilii_plater_choices() -> void:
+	const IN := 3855
+	const LINK := 3853
+	const NEXT_LINK := 2885
+	const AWAY := 3854
+	const GOAL := 2457
+	_expect(_graph.e_b[IN] == 387 and _graph.e_b[LINK] == 2382 and _graph.e_b[NEXT_LINK] == 2316,
+			"Emilii Plater's divided-road fixture changed")
+	var plan := _bench.planner.plan(GOAL, _stats(JANUSZ), 30.0, {}, 0.0, PackedInt32Array(),
+			Vector2.INF, 0.0, null, false, true)
+	while not plan.step(IN, 5000):
+		pass
+	var way := plan.route(IN, _graph.e_s0[IN], 3)
+	_expect(way.size() == 3 and (way[1] != LINK or way[2] != NEXT_LINK),
+			"best time choice reversed through the median")
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	var traffic := Traffic.new()
+	root.add_child(traffic)
+	traffic.setup(_graph, _bench._map, cam, {})
+	traffic.set_process(false)
+	traffic.set_physics_process(false)
+	var d := traffic.add_police(IN, 0, _graph.e_s0[IN])
+	d.chase = true
+	d.race_accel = 10.0
+	d.race_rng = RandomNumberGenerator.new()
+	d.goal = _graph.node_pos[GOAL]
+	var metres := _graph.distances_to(GOAL)
+	traffic.race_to(d, GOAL, metres, _bench.planner.plan(GOAL, _stats(JANUSZ), 30.0))
+	_expect(d.next_edge == AWAY, "best metre choice reversed through the median")
+	metres = metres.duplicate()
+	metres[56] = 0.0
+	metres[2382] = 200.0
+	metres[387] = 1000.0
+	var seed_value := 0
+	d.race_rng.seed = seed_value
+	while d.race_rng.randf() >= Traffic.WRONG_CHANCE:
+		seed_value += 1
+		d.race_rng.seed = seed_value
+	traffic._enter_edge(d, IN, 0, _graph.e_s0[IN])
+	d.race_rng.seed = seed_value
+	d.race_wrong = 1
+	traffic.reroute(d, metres, true)
+	_expect(d.next_edge == AWAY and d.race_wrong == 1, "optional metre mistake reversed through the median")
+	traffic.free()
+	cam.free()
+
+
+## A mapped link still needs a clear sweep, even when its road headings look like a reversal.
+func _proved_shortcuts() -> void:
+	var yard := _race(JANUSZ, {"start": RaceBench.STARTS[RaceBench.YARD_START], "start_name": "yard",
+			"finish": RaceBench.YARD_FINISH})
+	_expect(yard["finished"] and int(yard["links"]) > 0 and float(yard["time"]) <= 81.87,
+			"the proved Grzybowska yard link was lost (%.1f s, %d links)" % [yard["time"], yard["links"]])
+	var hop := _race("Seba z Pragi", {"start": RaceBench.STARTS[RaceBench.HOP_START], "start_name": "hop",
+			"finish": RaceBench.HOP_FINISH, "situation": "low", "seed": 3})
+	_expect(hop["finished"] and int(hop["hops"]) == 1 and int(hop["overlaps"]) == 0 and float(hop["time"]) <= 93.82,
+			"the briefly occupied Żelazna hop was lost (%.1f s, %d hops, %d overlaps)" % [
+				hop["time"], hop["hops"], hop["overlaps"]])
+	var busy_hop := _race("Seba z Pragi", {"start": RaceBench.STARTS[RaceBench.HOP_START], "start_name": "hop",
+			"finish": RaceBench.HOP_FINISH, "situation": "low"})
+	_expect(busy_hop["finished"] and int(busy_hop["hops"]) == 0 and float(busy_hop["time"]) <= 132.98
+			and float(busy_hop["crawl_longest_s"]) <= 2.4,
+			"the persistently occupied Żelazna hop delayed the road fallback (%.1f s, %.1f s crawl)" % [
+				busy_hop["time"], busy_hop["crawl_longest_s"]])
+	_notes.append("proved yard %.1f s, briefly occupied hop %.1f s" % [yard["time"], hop["time"]])
+
+
+## Książęca's short turnaround is available after a physical back-out.
+func _backout_return() -> void:
+	const BLOCKED := 5123
+	const TURNAROUND := 474
+	const RETURN := 473
+	var finish: Dictionary = _bench.finish(RaceBench.FINISH)
+	var p := _bench.planner.plan(finish["node"], _stats(JANUSZ), 30.0, {}, 0.0,
+			PackedInt32Array(), Vector2.INF, 0.0, RacePlanner.RoadMemory.new(), false, true)
+	while not p.step(TURNAROUND, 5000):
+		pass
+	_expect(p.choose(TURNAROUND, _graph.e_s0[TURNAROUND], 4.0) != RETURN,
+			"Książęca turnaround was offered without obstruction evidence")
+	_expect(p.backout_return(BLOCKED, TURNAROUND, _graph.e_s0[TURNAROUND], 4.0) == RETURN
+			and p.chosen_reversal == RaceCommit.Reversal.OBSTRUCTION,
+			"return after a proved back-out was sent round the block")
+	_expect(p.choose(TURNAROUND, _graph.e_s0[TURNAROUND], 4.0) != RETURN,
+			"turnaround proof changed the normal plan")
+	const APPROACH := 4442
+	while not p.step(APPROACH, 5000):
+		pass
+	p.choose(APPROACH, _graph.e_s0[APPROACH], 10.0)
+	_expect(p.backout_return(BLOCKED, APPROACH, _graph.e_s0[APPROACH], 10.0) == TURNAROUND,
+			"the proved Książęca turnaround was not considered at its approach")
+	const SOLEC := 4136
+	const TAMKA_MEDIAN := 3574
+	const TAMKA_RETURN := 3575
+	_expect(not p.is_backout_return(SOLEC, TAMKA_MEDIAN, TAMKA_RETURN),
+			"Tamka median was justified without a blocked Solec approach")
+	p.block(PackedInt32Array([SOLEC]))
+	while not p.step(TAMKA_MEDIAN, 5000):
+		pass
+	_expect(p.choose(TAMKA_MEDIAN, _graph.e_s0[TAMKA_MEDIAN], 9.0) != TAMKA_RETURN
+			and p.backout_return(SOLEC, TAMKA_MEDIAN, _graph.e_s0[TAMKA_MEDIAN], 9.0) == TAMKA_RETURN,
+			"the median return after a proved Solec back-out was lost")
+	var traffic := Traffic.new()
+	traffic.graph = _graph
+	var d := Traffic.Driver.new()
+	d.commit = RaceCommit.new()
+	d.commit.preview_rolls.resize(_graph.e_len.size())
+	d.commit.return_from = BLOCKED
+	d.plan = p
+	d.edge = 4442
+	_expect(RaceCommit._fallback_reason(d, _graph, d.edge, TURNAROUND, RETURN) == RaceCommit.Reversal.OBSTRUCTION,
+			"the metre fallback rejected the proved turnaround approach")
+	_expect(RaceCommit._proved_fallback(traffic, d) == TURNAROUND,
+			"the known turnaround was dropped while the approach was being searched")
+	d.edge = TURNAROUND
+	d.next_edge = RETURN
+	_expect(RaceCommit.wait_time(d, _graph.e_s0[TURNAROUND]) < p.left(TURNAROUND, _graph.e_s0[TURNAROUND], 0.0),
+			"waiting for the proved turnaround was priced as the long route")
+	d.in_conn = true
+	RaceCommit.entered(traffic, d, RETURN, _graph.e_s0[RETURN], false)
+	_expect(RaceCommit.prior(d) < 0, "a completed U-turn was counted again on its short return link")
+	traffic.free()
+
+
+## Entry seeds the next road from the line before it binds the new connector.
+func _arrival_preview() -> void:
+	var traffic := Traffic.new()
+	var d := Traffic.Driver.new()
+	d.commit = RaceCommit.new()
+	d.edge = 474
+	d.plan_edge = d.edge
+	d.next_edge = 2939
+	_expect(RaceCommit.held(traffic, d) == 2939, "edge entry discarded the line's existing preview")
+	traffic.free()
+
+
+## A stationary box can open forward while the rear of a one-way racer is still blocked.
+func _wait_for_reverse_room() -> void:
+	const APPROACH := 2201
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	var traffic := Traffic.new()
+	root.add_child(traffic)
+	traffic.setup(_graph, _bench._map, cam, {})
+	traffic.set_process(false)
+	traffic.set_physics_process(false)
+	var d := traffic.add_police(APPROACH, 0, 20.0)
+	var rear := traffic.add_police(APPROACH, 0, 15.5)
+	d.race_accel = 10.0
+	var p := _bench.planner.plan(1503, _stats(JANUSZ), 30.0)
+	traffic.race_to(d, p.finish, _graph.distances_to(p.finish), p)
+	_expect(_graph.e_reverse[APPROACH] < 0 and traffic._room_behind(d).x <= 0.1,
+			"Tamka reverse fixture has room behind the racer")
+	d.recovery._retry(traffic, d, 1.0 / 60.0, false, Vector2i(APPROACH, rear.get_instance_id()), null)
+	while not p.work(5000):
+		pass
+	d.recovery._retry(traffic, d, 1.0 / 60.0, false, Vector2i(APPROACH, rear.get_instance_id()), null)
+	_expect(d.back == Traffic.BACK_NONE and p.shut.has(APPROACH),
+			"the racer lost its obstruction observation or started a back-out with the rear blocked")
+	traffic.free()
+	cam.free()
 
 
 ## A race of `name` from Tamka on the bench, with `over` on top of the spec.
@@ -298,6 +501,39 @@ func _race(name: String, over := {}) -> Dictionary:
 	var r: Dictionary = _bench.race(spec)
 	_expect(not r.has("error"), "the race %s runs (%s)" % [r["id"], r.get("error", "")])
 	return r
+
+
+## #1778 golden for the stopped-player start that exercises the old recovery ladder.
+func _legacy_blocked_start() -> void:
+	const SWITCH := "NW_COMMIT_PREVIEW"
+	var had_switch := OS.has_environment(SWITCH)
+	var old_switch := OS.get_environment(SWITCH)
+	OS.set_environment(SWITCH, "off")
+	var row := _race(JANUSZ, {"tuning": "first", "player": "stopped"})
+	if had_switch:
+		OS.set_environment(SWITCH, old_switch)
+	else:
+		OS.unset_environment(SWITCH)
+	var route := PackedInt32Array([2201, 1410, 1411, 2178, 4831, 190, 193, 4562, 4563, 2175, 2176,
+			2186, 1438, 4441, 2935, 5123, 385, 4326, 4327])
+	_expect(row["finished"] and is_equal_approx(float(row["time"]), 108.77)
+			and PackedInt32Array(row["edges"]) == route and int(row["turned_back"]) == 1
+			and int(row["overlaps"]) == 0 and int(row["slips_seen"]) == 0,
+			"commit_preview=false diverged from the #1778 stopped-player start (%.2f s)" % row["time"])
+	_notes.append("switch off matches the #1778 blocked start at %.2f s" % row["time"])
+
+
+func _recovery_detour() -> void:
+	var race := _race(MIKE, {"situation": "heavy", "seed": 4})
+	# The briefly blocked exit from Leona Kruczkowskiego sends this draw around
+	# the block via edge 4589. Waiting for that exit is much cheaper.
+	var driven: Array = race.get("edges", [])
+	# (CI shows only the summary line's start: the numbers come first, then the edges round 4589.)
+	var at := driven.find(4589)
+	var near: Array = driven.slice(maxi(at - 6, 0), at + 4) if at >= 0 else driven.slice(maxi(driven.size() - 10, 0))
+	_expect(4441 in driven and 4589 not in driven,
+			"Mike detour [%s s fin %s back %s n %d near %s]: his temporary connector blockage must wait for edge 4441 instead of detouring through edge 4589"
+			% [race.get("time"), race.get("finished"), race.get("turned_back"), driven.size(), str(near)])
 
 
 func _races() -> void:
@@ -331,6 +567,23 @@ func _races() -> void:
 	_expect(two >= 0, "her way has a two-way street of %d m to wall" % roundi(UTURN_STREET))
 	if two >= 0:
 		var rev := _graph.e_reverse[two]
+		var traffic := Traffic.new()
+		traffic.graph = _graph
+		var d := Traffic.Driver.new()
+		d.edge = two
+		d.route = _graph.distances_to(_graph.e_b[rev])
+		d.in_conn = true
+		d.next_edge = rev
+		d.conn_end = _graph.e_s0[rev] + 40.0
+		d.conn_len = 8.0
+		d.cu = 7.9
+		var in_turn := traffic.remaining(d)
+		d.edge = rev
+		d.s = d.conn_end
+		d.in_conn = false
+		_expect(absf(in_turn - traffic.remaining(d) - 0.1) < 0.25,
+				"the distance at a U-turn exit changes only by the remaining connector travel")
+		traffic.free()
 		var here := {"edge": two, "s": (_graph.e_s0[two] + _graph.e_s1[two]) * 0.5, "street": _graph.e_name[two],
 				"base_m": float(clear["route_m"]), "alt_m": float(clear["route_m"]), "turn_m": float(clear["route_m"])}
 		var r := _race(JANUSZ, {"situation": "blocked", "wall": here})
@@ -346,6 +599,17 @@ func _races() -> void:
 	_expect(boxed["finished"], "behind the player's stopped car in the first race she comes home (%.0f s)" % boxed["time"])
 	_expect(int(boxed["turned_back"]) >= 1 and int(boxed["overlaps"]) == 0 and int(boxed["jumps_seen"]) == 0,
 			"... by turning back, through no car (turned back %d, through %d cars, put elsewhere %d times)" % [boxed["turned_back"], boxed["overlaps"], boxed["jumps_seen"]])
+	var first_clear := _race(JANUSZ, {"tuning": "first"})
+	var boxed_loss := float(boxed["time"]) / float(first_clear["time"]) - 1.0
+	_expect(first_clear["finished"] and boxed_loss <= RaceBench.INDEPENDENCE,
+			"the stopped player costs %.1f %% against the same first race alone (limit %.0f %%)" % [
+				boxed_loss * 100.0, RaceBench.INDEPENDENCE * 100.0])
+	var filmed := _race(JANUSZ, {"situation": "heavy", "player": "follower"})
+	_expect(filmed["finished"] and int(filmed["slips_seen"]) == 0 and int(filmed["jumps_seen"]) == 0
+			and int(filmed["overlaps"]) == 0,
+			"heavy Tamka with a follower used %d visible releases, %d jumps and went through %d cars" % [
+				filmed["slips_seen"], filmed["jumps_seen"], filmed["overlaps"]])
+	_notes.append("first race blocked by the player %+.1f %%, heavy follower %.1f s" % [boxed_loss * 100.0, filmed["time"]])
 
 	# Out of the town's cars: the view far from the race, no cars on the road, and Busy traffic
 	# owed street by street.
@@ -631,7 +895,229 @@ func _retarget_before_junction(traffic: Traffic) -> void:
 		chase.frame()
 	_expect(racer.distance_search == null and d.route == _graph.distances_to(901, ChaseRoute.MAX_COST, true, {}, {779: true, APPROACH: true}),
 			"Lewartowskiego retarget did not install the completed private metres")
+	var ready := _bench.planner.plan(899, _stats(JANUSZ), 30.0)
+	var ready_back := _bench.planner.plan(_graph.e_b[DETOUR], _stats(JANUSZ), 30.0)
+	while not ready.step(APPROACH, 5000) or not ready_back.step(APPROACH, 5000):
+		pass
+	var metres := _graph.distances_to(899)
+	var metres_back := _graph.distances_to(_graph.e_b[DETOUR])
+	var exit := d.next_edge
+	var lane := d.next_lane
+	var connector := d.conn
+	var prefix := d.way.duplicate()
+	d.race_mistake = 1.0
+	d.way_rolled = true
+	var dice := d.race_rng.state
+	var changed := 0
+	var reversals := 0
+	var rolls := 0
+	for i in 100:
+		if i == 50:
+			traffic._drive(d, 1.0 / 60.0)
+			_expect(d.in_conn, "the second set of retargets started outside the connector")
+		elif i == 0:
+			d.in_conn = false
+			d.s = _graph.e_s1[APPROACH] - 0.1
+		var alternate := i % 2 == 0
+		traffic.race_to(d, ready.finish if alternate else ready_back.finish,
+				metres if alternate else metres_back, ready if alternate else ready_back, true)
+		changed += int(d.next_edge != exit or d.next_lane != lane or d.conn != connector
+				or d.way != prefix or not d.way_rolled)
+		reversals += int(d.next_edge >= 0 and RaceCommit.is_reversal(_graph, APPROACH, d.next_edge))
+		rolls += int(d.race_rng.state != dice)
+		dice = d.race_rng.state
+	_expect(changed == 0, "ready retargets changed %d committed exits" % changed)
+	_expect(reversals == 0, "ready retargets caused %d unjustified reversals" % reversals)
+	_expect(rolls == 0, "ready retargets rerolled %d mistakes" % rolls)
+	_notes.append("100 ready retargets: %d changed exits, %d reversals, %d duplicate rolls" % [changed, reversals, rolls])
+	var shut_at := _graph.e_shut[DETOUR]
+	_graph.e_shut[DETOUR] = _graph.e_s0[DETOUR]
+	traffic.race_to(d, ready_back.finish, metres_back, ready_back, true)
+	_expect(d.next_edge == DETOUR and d.conn == connector, "a closure changed the occupied connector")
+	d.in_conn = false
+	d.s = _graph.e_s1[APPROACH] - 0.1
+	traffic.race_to(d, ready_back.finish, metres_back, ready_back, true)
+	_expect(d.next_edge >= 0 and d.next_edge != DETOUR, "a physically closed exit held the approach lock")
+	_graph.e_shut[DETOUR] = shut_at
 	traffic.remove(d)
+	_commit_switch(traffic, ready, ready_back, metres, metres_back, APPROACH, DETOUR)
+	_rival_retarget(traffic, APPROACH, DETOUR)
+	_target_reversal(traffic, APPROACH)
+	_movement_memory(traffic)
+
+
+## The speed-based lock persists while waiting and after the front leaves the curve.
+func _commit_switch(traffic: Traffic, ready: RacePlanner.Plan, back: RacePlanner.Plan, metres: PackedFloat32Array,
+		metres_back: PackedFloat32Array, approach: int, exit: int) -> void:
+	var d := traffic.add_police(approach, 0, _graph.e_s0[approach])
+	d.chase = true
+	d.race_accel = 10.0
+	var narrow := _bench.planner.plan(ready.finish, _stats(JANUSZ), 30.0)
+	while not narrow.work(5000):
+		pass
+	var faster := narrow.choose(approach, d.s, d.v)
+	var y: int = _bench.planner.first[approach] + _graph.node_out[_graph.e_b[approach]].find(exit)
+	var remain := _graph.e_s1[approach] - d.s
+	narrow._time[y] = narrow.chosen_time + 2.0 - narrow._street(remain, d.v, narrow._through(y), narrow.speed(approach))
+	traffic.race_to(d, back.finish, metres_back, back)
+	traffic.race_to(d, narrow.finish, metres, narrow, true)
+	_expect(d.next_edge == exit, "a two-second advantage changed the held preview")
+	traffic.commit_preview = false
+	traffic.race_to(d, narrow.finish, metres, narrow, true)
+	_expect(d.next_edge == faster and d.commit == null, "commit_preview=false kept the C6a choice")
+	traffic.commit_preview = true
+	narrow._time[y] += 1.1
+	traffic.race_to(d, back.finish, metres_back, back)
+	traffic.race_to(d, narrow.finish, metres, narrow, true)
+	_expect(d.next_edge == faster, "a gain above three seconds did not replace the unlocked preview")
+	traffic.race_to(d, back.finish, metres_back, back)
+	d.s = _graph.e_s1[approach] - 17.0
+	d.v = 12.0
+	RaceCommit.tick(traffic, d)
+	d.v = 0.0
+	traffic.race_to(d, ready.finish, metres, ready, true)
+	_expect(d.next_edge == exit, "a stopped racer released its speed-based physical lock")
+	d.in_conn = true
+	traffic._enter_edge(d, exit, d.next_lane, _graph.e_s0[exit] + 0.5)
+	_expect(d.commit.clearing_edge == exit, "the lock expired when the front cleared the connector")
+	d.s = _graph.e_s0[exit] + d.length
+	RaceCommit.tick(traffic, d)
+	_expect(d.commit.clearing_edge < 0, "the lock outlived the rear clearing the connector")
+	_notes.append("3 s preview threshold, switch and full-body clearance")
+	traffic.commit_preview = true
+	traffic.remove(d)
+
+
+## A rival resend also preserves its approach. Only advancing the course changes the leg.
+func _rival_retarget(traffic: Traffic, approach: int, exit: int) -> void:
+	var body := Node3D.new()
+	traffic.add_child(body)
+	var d := traffic.add_node_driver(body, Vector3(1.8, 1.5, 4.2),
+			approach, 0, _graph.e_s1[approach] - 0.1)
+	var session := RaceSession.new()
+	session.setup(_graph, traffic, _bench.planner, null)
+	var exit_goal := _graph.e_b[exit]
+	session.course(PackedInt32Array([exit_goal]))
+	var r := session.add(d, JANUSZ, Ladder.DEFAULT_RACER, Vector2.ONE, {"cuts": false})
+	var p := session.plan(r, 0)
+	while not p.step(approach, 5000):
+		pass
+	session.start(r)
+	_expect(d.next_edge == exit, "the rival fixture did not select its first exit")
+	var conn := d.conn
+	session.retarget(899, INF, false)
+	p = session.plan(r, 0)
+	while not p.step(approach, 5000):
+		pass
+	session.resend(r)
+	_expect(d.next_edge == exit and d.conn == conn, "a same-leg rival objective change replaced the committed movement")
+	session.end()
+	traffic.remove(d)
+	body.free()
+
+
+## Route targeting and reversal permission are distinct; two observations must agree.
+func _target_reversal(traffic: Traffic, approach: int) -> void:
+	var d := traffic.add_police(approach, 0, _graph.e_s0[approach])
+	var chase := ChaseRoute.new()
+	chase.setup(_graph, traffic, _bench.planner)
+	d.chase = true
+	chase.join(d, 30.0, Vector2.ONE)
+	var reverse := _graph.e_reverse[approach]
+	chase.send(d, _graph.e_b[reverse])
+	var heading := _graph.direction(reverse, _graph.e_s0[reverse])
+	chase.observe_target(-heading)
+	chase.observe_target(heading)
+	while not d.plan.step(approach, 5000):
+		pass
+	_expect(d.plan.choose(approach, d.s, d.v) != reverse, "one observation allowed a target reversal")
+	chase.observe_target(heading)
+	while not d.plan.step(approach, 5000):
+		pass
+	traffic._choose_next(d)
+	_expect(d.next_edge == reverse and d.commit.reversal == RaceCommit.Reversal.TARGET
+			and d.commit.reversal_move == Vector2i(approach, reverse), "a confirmed target reversal lost its reason")
+	_notes.append("target reversal recorded after two observations")
+	chase.leave(d)
+	traffic.remove(d)
+
+
+## A car that backs out of a blocked curve remembers the directed movement.
+func _movement_memory(traffic: Traffic) -> void:
+	const IN := 780
+	const OUT := 2593
+	const OTHER_IN := 777
+	var clock := _graph.clock
+	var chase := ChaseRoute.new()
+	chase.setup(_graph, traffic, _bench.planner)
+	traffic.turned_back.connect(chase.turned_back)
+	var d := traffic.add_police(IN, 0, _graph.e_s1[IN] - 0.1)
+	d.chase = true
+	chase.join(d, 30.0, Vector2.ONE)
+	chase.send(d, _graph.e_b[OUT])
+	while not d.plan.step(IN, 5000):
+		pass
+	traffic._choose_next(d)
+	_expect(d.next_edge == OUT, "directed-memory fixture did not choose its exit")
+	d.in_conn = true
+	traffic._curve_back(d)
+	d.in_conn = false
+	d.back = Traffic.BACK_NONE
+	for i in 100:
+		chase.frame()
+	_expect(not d.plan.edge_metres.is_empty()
+			and d.plan.edge_metres[IN] > _graph.e_len[OUT]
+			and is_equal_approx(d.plan.edge_metres[OTHER_IN], _graph.e_len[OUT]),
+			"the sliced metres lost the distinction between the two approaches")
+	var fresh := _bench.planner.plan(_graph.e_b[OUT], _stats(JANUSZ), 30.0, {}, 0.0,
+			PackedInt32Array(), Vector2.INF, 0.0, chase.session.racer_of(d).road_memory)
+	var other := _bench.planner.plan(_graph.e_b[OUT], _stats(JANUSZ), 30.0)
+	while not fresh.work(5000) or not other.work(5000):
+		pass
+	_graph.clock = clock + 14.9
+	while not fresh.step(IN, 5000) or not fresh.step(OTHER_IN, 5000):
+		pass
+	_expect(fresh.choose(IN, _graph.e_s1[IN], 0.0) != OUT, "failed movement reopened at 14.9 s")
+	_expect(fresh.choose(OTHER_IN, _graph.e_s1[OTHER_IN], 0.0) == OUT
+			and other.choose(IN, _graph.e_s1[IN], 0.0) == OUT and _graph.e_shut[OUT] == INF,
+			"failed movement affected another approach or racer")
+	_graph.clock = clock + 15.1
+	while not fresh.step(IN, 5000):
+		pass
+	_expect(fresh.choose(IN, _graph.e_s1[IN], 0.0) == OUT, "failed movement remained closed at 15.1 s")
+	chase.frame()
+	_expect(d.plan.edge_metres.is_empty(), "the expired movement still owned private metre distances")
+	_notes.append("directed movement closed at 14.9 s, open at 15.1 s, other approach and racer unaffected")
+	_bounded_movement_memory()
+	_graph.clock = clock
+	traffic.turned_back.disconnect(chase.turned_back)
+	traffic.remove(d)
+
+
+## A single racer's memory cannot grow beyond its newest 32 observations.
+func _bounded_movement_memory() -> void:
+	var clock := _graph.clock
+	var memory := RacePlanner.RoadMemory.new()
+	var p := _bench.planner.plan(900, _stats(JANUSZ), 30.0, {}, 0.0, PackedInt32Array(), Vector2.INF, 0.0, memory)
+	var first := Vector2i(-1, -1)
+	var n := 0
+	for e in _graph.e_b.size():
+		for f in _graph.node_out[_graph.e_b[e]]:
+			if n == 0:
+				first = Vector2i(e, f)
+			p.block_movement(e, f)
+			n += 1
+			if n > RacePlanner.RoadMemory.MOVEMENT_LIMIT:
+				break
+		if n > RacePlanner.RoadMemory.MOVEMENT_LIMIT:
+			break
+	_expect(memory.movements.size() == RacePlanner.RoadMemory.MOVEMENT_LIMIT and not memory.movements.has(first)
+			and not p.failed.has(first), "directed memory did not evict its oldest movement")
+	_graph.clock += 15.1
+	p.work(0)
+	_expect(memory.movements.is_empty() and p.failed.is_empty(), "the full movement memory did not expire")
+	_graph.clock = clock
+	_notes.append("directed memory capped at %d" % RacePlanner.RoadMemory.MOVEMENT_LIMIT)
 
 
 ## Step 6a, a racer's `dare` (ladder.gd; Traffic `_oncoming_clear`): with a car coming the other
@@ -702,6 +1188,8 @@ func _circle() -> void:
 	var at := _start(JANUSZ)
 	var plain := _plan(JANUSZ)
 	var same: RacePlanner.Plan = planner.plan(at[3], _stats(JANUSZ), top, _bench.links_of(JANUSZ)[0], 0.0, PackedInt32Array(), home["at"], radius)
+	_settle(same)
+	_settle(plain)
 	_expect(same.left(at[0], at[2], 0.0) == plain.left(at[0], at[2], 0.0) and same.settled == plain.settled,
 			"... so the plan to its circle is the plan to its junction (%.3f s in %d states, %.3f s in %d)" % [same.left(at[0], at[2], 0.0), same.settled, plain.left(at[0], at[2], 0.0), plain.settled])
 
@@ -751,6 +1239,8 @@ func _circle() -> void:
 	var s0: float = places["rival"][2]
 	var circle: RacePlanner.Plan = planner.plan(node, _stats(JANUSZ), top, {}, 0.0, PackedInt32Array(), fin["at"], radius)
 	var junction: RacePlanner.Plan = planner.plan(node, _stats(JANUSZ), top)
+	_settle(circle)
+	_settle(junction)
 	var t_c := circle.left(e0, s0, 0.0)
 	var t_j := junction.left(e0, s0, 0.0)
 	_expect(t_c < t_j - CIRCLE_GAIN, "from Marszałkowska the plan to the Palace's circle is the quicker by %d s or more (%.1f s, %.1f s to the junction)" % [roundi(CIRCLE_GAIN), t_c, t_j])
@@ -809,6 +1299,7 @@ func _circle() -> void:
 	var shut: RacePlanner.Plan = planner.plan(node, _stats(JANUSZ), top, {}, 0.0, PackedInt32Array(), fin["at"], radius)
 	_expect(shut.block(PackedInt32Array([f])), "shutting the road through the circle is news to the plan")
 	_expect(not shut.ends_on(f, before) and shut.end_of(f).x == INF, "... and it is no finish for that racer")
+	_settle(shut)
 	_expect(shut.left(e0, s0, 0.0) >= t_c - 0.001, "... whose plan is no quicker for it (%.1f s, %.1f s)" % [shut.left(e0, s0, 0.0), t_c])
 	_expect(planner.links(node, ends, {}, shut.shut).get(node, PackedFloat32Array()).size() == 2 * ends.size() - 2, "... and whose metres go round it")
 
@@ -877,6 +1368,8 @@ func _circle() -> void:
 		var seba := RaceSession.race_stats(Ladder.FINAL)
 		var leg_c: RacePlanner.Plan = planner.plan(last["node"], seba, top, {}, 0.0, PackedInt32Array(), last["at"], radius)
 		var leg_j: RacePlanner.Plan = planner.plan(last["node"], seba, top)
+		_settle(leg_c)
+		_settle(leg_j)
 		var best_c := INF
 		var best_j := INF
 		for e: int in _graph.node_in[last["from"]]:

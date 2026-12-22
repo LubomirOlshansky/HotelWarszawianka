@@ -2266,6 +2266,36 @@ func kit_curved_balcony_run(u: float, y: float, hw: float, depth: float, rail: C
 	_mode = keep
 
 
+## A continuous glass balustrade wrapping a plan ring at `y` (absolute), `h` tall:
+## reflective glass panels standing `inset` inboard of the ring edge under a slim metal cap rail.
+## 4 triangles per edge of `ring` (The Form's stepped terraces, 2026-12-20).
+func kit_terrace_rail(ring: PackedVector2Array, y: float, h: float, glass: Color,
+		cap := PAL_ALUMINIUM, inset := 0.12, only_edges: Array = []) -> void:
+	if ring.size() < 3:
+		return
+	var r := kit_ccw(ring)
+	var line := _ring_out(r, -inset)
+	var keep := _mode
+	var keep_roof := _no_roof
+	_no_roof = true
+	_mode = M_GLASS
+	for i in line.size():
+		if not only_edges.is_empty() and not (i in only_edges):
+			continue
+		var a := line[i]
+		var b := line[(i + 1) % line.size()]
+		_wall(a, b, y, y + h - 0.06, _out(line, a, b), glass)
+	_mode = M_STONE
+	for i in line.size():
+		if not only_edges.is_empty() and not (i in only_edges):
+			continue
+		var a := line[i]
+		var b := line[(i + 1) % line.size()]
+		_wall(a, b, y + h - 0.06, y + h, _out(line, a, b), cap)
+	_mode = keep
+	_no_roof = keep_roof
+
+
 ## A shop floor's glazing from u0 to u1, y0 to y1 (absolute): a pane of glass in every bay of
 ## about `step` metres, lit by chance at night like the rooms over it, with 0.5 m of the wall
 ## showing between panes as piers, and a shade line under the lintel. 2 triangles a bay + 2: the
@@ -2905,6 +2935,139 @@ func kit_curtain_grid(u0: float, u1: float, cuts: Array, bays: int, glass: Color
 	_mode = previous_mode
 
 
+## A full-height cladding face from u0 to u1, y0 to y1 (absolute) with 3D piers standing `depth`
+## proud of recessed full-height glass openings (`slots`: array of [s0, s1] in local u, sorted).
+## Draws solid piers, a top header band `head_h` tall, optional base band `sill_h` tall, reveal
+## cheeks into each slot, and glass panes at _face + 0.04 in `glass_mode`. Zero internal overlap.
+## 12 triangles + 10 per slot (12 with sill_h > 0).
+func kit_slotted_wall(u0: float, u1: float, y0: float, y1: float, slots: Array, wall: Color,
+		glass: Color, glass_mode := M_GLASS, head_h := 3.0, sill_h := 0.0, depth := 0.45) -> void:
+	if u1 - u0 < 0.2 or y1 - y0 < 0.5:
+		return
+	var f := _face
+	var vf := f + depth
+	var vg := f + 0.04
+	var ym0 := y0 + maxf(sill_h, 0.0)
+	var ym1 := y1 - maxf(head_h, 0.0)
+	var n_front := Vector3(_b.x, 0.0, _b.y)
+	var n_right := Vector3(_a.x, 0.0, _a.y)
+	var shade_cheek := wall.darkened(0.14)
+	var shade_soffit := wall.darkened(0.28)
+	var shade_top := wall.darkened(0.08)
+	var keep := _mode
+	_mode = M_STONE
+	# Top header and optional base band across the whole width.
+	if head_h > 0.05 and ym1 < y1:
+		_kquad(u0, u1, ym1, y1, vf, wall)
+	if sill_h > 0.05 and ym0 > y0:
+		_kquad(u0, u1, y0, ym0, vf, wall)
+	# Outer left, right and top returns closing the pier plane back to `_face`.
+	var l0 := _w(u0, f)
+	var l1 := _w(u0, vf)
+	var r0 := _w(u1, f)
+	var r1 := _w(u1, vf)
+	_quad(Vector3(l0.x, y0, l0.y), Vector3(l1.x, y0, l1.y), Vector3(l1.x, y1, l1.y), Vector3(l0.x, y1, l0.y),
+			-n_right, shade_cheek)
+	_quad(Vector3(r1.x, y0, r1.y), Vector3(r0.x, y0, r0.y), Vector3(r0.x, y1, r0.y), Vector3(r1.x, y1, r1.y),
+			n_right, shade_cheek)
+	_quad(Vector3(l0.x, y1, l0.y), Vector3(r0.x, y1, r0.y), Vector3(r1.x, y1, r1.y), Vector3(l1.x, y1, l1.y),
+			Vector3.UP, shade_top)
+	# Piers and recessed glass slots between ym0 and ym1.
+	var cur := u0
+	for sl in slots:
+		var s0 := clampf(float(sl[0]), cur, u1)
+		var s1 := clampf(float(sl[1]), s0, u1)
+		if s0 - cur > 0.05:
+			_kquad(cur, s0, ym0, ym1, vf, wall)
+		if s1 - s0 > 0.05 and ym1 - ym0 > 0.1:
+			_kquad(s0, s1, ym0, ym1, vg, glass, glass_mode)
+			var sa0 := _w(s0, vg)
+			var sa1 := _w(s0, vf)
+			var sb0 := _w(s1, vg)
+			var sb1 := _w(s1, vf)
+			_quad(Vector3(sa1.x, ym0, sa1.y), Vector3(sa0.x, ym0, sa0.y), Vector3(sa0.x, ym1, sa0.y), Vector3(sa1.x, ym1, sa1.y),
+					n_right, shade_cheek)
+			_quad(Vector3(sb0.x, ym0, sb0.y), Vector3(sb1.x, ym0, sb1.y), Vector3(sb1.x, ym1, sb1.y), Vector3(sb0.x, ym1, sb0.y),
+					-n_right, shade_cheek)
+			if head_h > 0.05:
+				_quad(Vector3(sa0.x, ym1, sa0.y), Vector3(sb0.x, ym1, sb0.y), Vector3(sb1.x, ym1, sb1.y), Vector3(sa1.x, ym1, sa1.y),
+						Vector3.DOWN, shade_soffit)
+			if sill_h > 0.05:
+				_quad(Vector3(sa0.x, ym0, sa0.y), Vector3(sb0.x, ym0, sb0.y), Vector3(sb1.x, ym0, sb1.y), Vector3(sa1.x, ym0, sa1.y),
+						Vector3.UP, shade_top)
+		cur = s1
+	if u1 - cur > 0.05:
+		_kquad(cur, u1, ym0, ym1, vf, wall)
+	_mode = keep
+
+
+## Overhanging horizontal ring spandrels along a curved or polygonal `arc` (world points, centred
+## round `centre`) from y0 to y1 (absolute): `bands` solid rings `band_h` tall standing `proud`
+## metres radially out from `arc`, with shaded soffits, top ledges, closed ends and recessed glass
+## strips between them in `glass` / `glass_mode`. 12 + (6 * bands + 2 * (bands - 1)) per segment.
+func kit_ring_spandrels(arc: PackedVector2Array, centre: Vector2, y0: float, y1: float,
+		bands: int, band_h: float, col: Color, proud := 0.45,
+		glass := PAL_GLASS_NAVY, glass_mode := M_SKIN + float(S_MIRROR) / 16.0) -> void:
+	var n := arc.size()
+	if n < 2 or bands < 1 or y1 <= y0:
+		return
+	var total_h := y1 - y0
+	var gap := (total_h - float(bands) * band_h) / float(maxi(bands - 1, 1)) if bands > 1 else 0.0
+	var inner_pts := PackedVector2Array()
+	var outer_pts := PackedVector2Array()
+	var rads := PackedVector2Array()
+	for p in arc:
+		var r := (p - centre).normalized()
+		rads.append(r)
+		inner_pts.append(p + r * 0.04)
+		outer_pts.append(p + r * proud)
+	var shade_soffit := col.darkened(0.28)
+	var shade_top := col.darkened(0.08)
+	var shade_end := col.darkened(0.14)
+	var keep := _mode
+	var run := 0.0
+	for i in n - 1:
+		var ai := inner_pts[i]
+		var bi := inner_pts[i + 1]
+		var ao := outer_pts[i]
+		var bo := outer_pts[i + 1]
+		var seg_l := ai.distance_to(bi)
+		var out_n := ((rads[i] + rads[i + 1]) * 0.5).normalized()
+		var n3 := Vector3(out_n.x, 0.0, out_n.y)
+		for b in bands:
+			var ry0 := y0 + float(b) * (band_h + gap)
+			var ry1 := minf(ry0 + band_h, y1)
+			_mode = M_STONE
+			_quad(Vector3(ao.x, ry0, ao.y), Vector3(bo.x, ry0, bo.y), Vector3(bo.x, ry1, bo.y), Vector3(ao.x, ry1, ao.y),
+					n3, col)
+			_quad(Vector3(ai.x, ry0, ai.y), Vector3(bi.x, ry0, bi.y), Vector3(bo.x, ry0, bo.y), Vector3(ao.x, ry0, ao.y),
+					Vector3.DOWN, shade_soffit)
+			_quad(Vector3(ai.x, ry1, ai.y), Vector3(bi.x, ry1, bi.y), Vector3(bo.x, ry1, bo.y), Vector3(ao.x, ry1, ao.y),
+					Vector3.UP, shade_top)
+			if b < bands - 1 and gap > 0.05:
+				var gy0 := ry1
+				var gy1 := minf(ry1 + gap, y1)
+				_mode = glass_mode
+				_quad(Vector3(ai.x, gy0, ai.y), Vector3(bi.x, gy0, bi.y), Vector3(bi.x, gy1, bi.y), Vector3(ai.x, gy1, ai.y),
+						n3, glass, Vector2(run, gy0 - _g), Vector2(run + seg_l, gy0 - _g),
+						Vector2(run + seg_l, gy1 - _g), Vector2(run, gy1 - _g), y1 - _g)
+		run += seg_l
+	# End caps closing each overhanging ring cleanly at both arc ends.
+	_mode = M_STONE
+	for b in bands:
+		var ry0 := y0 + float(b) * (band_h + gap)
+		var ry1 := minf(ry0 + band_h, y1)
+		var t0 := (arc[0] - arc[1]).normalized()
+		var t1 := (arc[n - 1] - arc[n - 2]).normalized()
+		_quad(Vector3(inner_pts[0].x, ry0, inner_pts[0].y), Vector3(outer_pts[0].x, ry0, outer_pts[0].y),
+				Vector3(outer_pts[0].x, ry1, outer_pts[0].y), Vector3(inner_pts[0].x, ry1, inner_pts[0].y),
+				Vector3(t0.x, 0.0, t0.y), shade_end)
+		_quad(Vector3(outer_pts[n - 1].x, ry0, outer_pts[n - 1].y), Vector3(inner_pts[n - 1].x, ry0, inner_pts[n - 1].y),
+				Vector3(inner_pts[n - 1].x, ry1, inner_pts[n - 1].y), Vector3(outer_pts[n - 1].x, ry1, outer_pts[n - 1].y),
+				Vector3(t1.x, 0.0, t1.y), shade_end)
+	_mode = keep
+
+
 ## A shop front at u from y0 to y1 (absolute), 2 * `hw` wide: a frame in `frame`, a shop window
 ## and a door leaf (lit together by chance), a fascia band 0.7 tall over it in `fascia` (where
 ## the sign goes), and when `awning` is opaque a sloped awning 1.1 m out under the fascia.
@@ -3310,3 +3473,15 @@ func kit_sampler() -> void:
 	kit_face(1.5)
 	kit_railing(0.0, 10.0, g, g + 1.8, PAL_IRON)
 	kit_face(0.0)
+	kit_terrace_rail(PackedVector2Array([Vector2(x0 + 142.0, z0), Vector2(x0 + 152.0, z0),
+			Vector2(x0 + 152.0, z0 - 6.0), Vector2(x0 + 142.0, z0 - 6.0)]), g + 10.0, 1.05, PAL_GLASS_PALE)
+	# Modern tower cladding sample (Atlas Tower, 2026-12-20): slotted pier wall and curved ring spandrels.
+	kit_front(Vector2(x0 + 152.0, z0), Vector2(x0 + 152.0, z0 - 6.0))
+	kit_slotted_wall(0.5, 5.5, g + 0.5, g + 9.5, [[1.5, 2.5], [3.5, 4.5]], PAL_WHITE_STONE, PAL_GLASS_NAVY, M_GLASS, 1.4, 0.0, 0.35)
+	var arc_c := Vector2(x0 + 156.5, z0 - 3.0)
+	var arc := PackedVector2Array()
+	for k in 4:
+		var ang := -PI * 0.35 + PI * 0.7 * float(k) / 3.0
+		arc.append(arc_c + Vector2(cos(ang), sin(ang)) * 2.2)
+	_prism(_circle(arc_c, 2.2, 8), g, g + 6.5, PAL_GLASS_NAVY, PAL_ROOF_GREY, M_SKIN + float(S_MIRROR) / 16.0, M_STONE)
+	kit_ring_spandrels(arc, arc_c, g + 6.5, g + 9.8, 2, 0.9, PAL_WHITE_STONE, 0.35, PAL_GLASS_NAVY)

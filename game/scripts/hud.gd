@@ -87,6 +87,8 @@ const ROUTE_OUTLINE := UiKit.NAV_OUTLINE
 const TURN_WHITE := UiKit.NAV_WHITE
 const TURN_OFFSET := 32.0
 const TURN_HIDE_M := 10.0
+## How solid the plate under the metres is (`_word_plate`): the road still shows a little.
+const WORD_PLATE_A := 0.86
 const TURN_FADE_IN := 0.15
 const TURN_FADE_OUT := 0.20
 ## The entrance label's maximum text width and its gap above the pointer, in points.
@@ -121,6 +123,8 @@ const STRIP_BAR := 5.0
 const STRIP_LIT := 0.08
 const STRIP_HINT_HALF := Vector2(52.0, 12.0)
 const STRIP_HINT_GRACE := 14.0
+## The room (pt) after "km/h" to the speed pill's round end.
+const SPEED_END := 9.0
 ## The pedals and the helicopter's pads: drawn radius and touch reach.
 const BRAKE_R := 36.0
 const BRAKE_REACH := 46.0
@@ -469,6 +473,10 @@ var _bench_text := ""
 var _fingers := {}
 ## The now-playing ticker: a panel that slides in, holds, and slides out.
 var _ticker: PanelContainer
+## The next step's quiet line (`set_next_line`) and its widest (pt).
+const NEXT_LINE_W := 250.0
+var _next_plate: Panel
+var _next_line: Label
 var _ticker_label: Label
 var _ticker_style: StyleBoxFlat
 var _ticker_left := 0.0
@@ -528,6 +536,7 @@ var main_goal := PackedStringArray(["", ""])
 var _target_visible := false
 var _target_at := Vector2.ZERO
 var _target_label := ""
+var _plate_box := StyleBoxFlat.new()
 var _target_colour := Color.WHITE
 ## The road arrow (F 2026-12-03, target_route.gd `set_guide`): with Access.arrow on Route, the edge
 ## arrow points along the road route (the guide point's way on the screen, turned at most
@@ -724,9 +733,14 @@ var promo_up := false
 var tips_replay := false
 signal tips_skipped
 signal lesson_tapped(step: int)
+## The STEER step's picture choice (UI critique 2026-12-21): the same key and value as the Settings row.
+signal steer_picked(key: String, value: Variant)
 const DRIVE_LESSON := "drive_lesson"
 ## The steering step's cue over the left steering zone, in points (F 2026-12-20: was 94 × 44).
 const STEER_CUE := Vector2(200.0, 84.0)
+## One picture of the STEER step's choice (pt): arrows or slider, each a full touch target.
+const STEER_TILE := Vector2(104.0, 58.0)
+const STEER_TILE_GAP := 8.0
 const LESSON_BAR_WIDTH := LessonSteps.LessonStep.COUNT * 10.0 + 6.0
 var _lesson_index := -1
 var _lesson_fill := 0.0
@@ -734,6 +748,11 @@ var _lesson_done := false
 ## The steering step's sides done so far (first10.gd `set_lesson_sides`): 1 left, 2 right.
 var _lesson_sides := 0
 var _lesson_fx: Control
+## The STEER step's two pictures, on the ticket; `_lesson_choice_fits` is false where they have no room.
+var _lesson_choice: Control
+var _steer_tile_box := StyleBoxFlat.new()
+var _steer_words_box := StyleBoxFlat.new()
+var _lesson_choice_fits := true
 var _lesson_title: Label
 var _lesson_next: Label
 var _lesson_touches := {}
@@ -941,7 +960,7 @@ func _ready() -> void:
 	pause_menu = PauseMenu.new()
 	pause_menu.name = "PauseMenu"
 	pause_menu.pt = pt
-	pause_menu.safe = _safe
+	pause_menu.safe = menu_rect()
 	add_child(pause_menu)
 	# G3 (F, 2026-11-01): pinch is hard to discover, so − and + sit beside the speed (the car's
 	# view only: the helicopter has its own height pads).
@@ -958,6 +977,16 @@ func _ready() -> void:
 	radio_pressed.connect(radio_touched)
 	radio_skip_pressed.connect(radio_touched)
 	_build_ticker()
+	_next_plate = Panel.new()
+	_next_plate.name = "NextLine"
+	_next_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_next_plate.add_theme_stylebox_override("panel", UiKit.box(UiKit.NIGHT_CARD, UiKit.LINE, pt, UiKit.R_PILL, 1.0, 0.0))
+	add_child(_next_plate)
+	_next_line = _label(UiKit.T_LABEL, UiKit.SECONDARY_INK)
+	_next_line.clip_text = true
+	_next_line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_next_plate.add_child(_next_line)
+	_next_plate.hide()
 	_build_mission_panels()
 	_build_toast()
 	_build_wallet()
@@ -989,12 +1018,12 @@ func _on_resize() -> void:
 	_screen = get_viewport().get_visible_rect().size
 	_safe = ScreenPoints.measure(_screen)["safe"]
 	settings_panel.safe = _safe
-	pause_menu.safe = _safe  # an open Pause rebuilds from this, not from the size it was opened at
+	pause_menu.safe = menu_rect()  # an open Pause rebuilds from this, not from the size it was opened at
 	phone_hub.resize_safe(_safe)
 	if _history_panel != null:
 		_size_history()
 	if full_map != null:
-		full_map.safe = _safe
+		full_map.safe = menu_rect()
 	_mark()
 
 
@@ -1330,6 +1359,7 @@ func _layout() -> void:
 			_unplaced.append(c.name)
 	if _wants.get(_missed_button, false):
 		_layout_missed()
+	_layout_next_line()
 	if call_visible() and is_instance_valid(_card_owner) and _card_owner.has_method("ring_shown"):
 		_card_owner.ring_shown()
 
@@ -1680,6 +1710,11 @@ func safe_rect() -> Rect2:
 	return _safe
 
 
+## Where a full-screen menu lays itself out: the safe area with the least side margins (screen_points.gd).
+func menu_rect() -> Rect2:
+	return ScreenPoints.menu_area(_safe, _screen, pt)
+
+
 func unplaced() -> Array[String]:
 	if _dirty:
 		_layout()
@@ -1743,6 +1778,9 @@ func touch_targets() -> Dictionary:
 	var skip := skip_tips_rect()
 	if skip.has_area():
 		out["skip_tips"] = skip
+	for arrows_: bool in [true, false]:
+		if steer_tile_rect(arrows_).has_area():
+			out["steer_arrows" if arrows_ else "steer_slider"] = steer_tile_rect(arrows_)
 	var disc := func(c: Vector2, r: float) -> Rect2: return Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0)
 	if touch_off:
 		pass  # desktop: --no-touch, no pedals or pads to press
@@ -1803,11 +1841,11 @@ func set_speed(kmh: int, metres := -1, back := false) -> void:
 func _fit_speed() -> void:
 	var unit := maxf(UiKit.SPEED_UNIT_W * pt, _speed_unit.get_combined_minimum_size().x)
 	var number: float = UiKit.SPEED_NUMBER[int(_speed.text.length() > 1)] * pt
-	_speed_plate.content_margin_right = (UiKit.SPEED_UNIT_GAP + EDGE * 0.5) * pt + unit
+	_speed_plate.content_margin_right = (UiKit.SPEED_UNIT_GAP + SPEED_END) * pt + unit
 	_speed.size = Vector2(number + EDGE * pt + _speed_plate.content_margin_right, _px(TOUCH))
 	_speed_unit.size = Vector2(unit, (TOUCH - UiKit.INSET) * pt)
 	_speed_unit.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_speed_unit.position = Vector2(_speed.size.x - EDGE * 0.5 * pt - unit, UiKit.INSET * pt)
+	_speed_unit.position = Vector2(_speed.size.x - SPEED_END * pt - unit, UiKit.INSET * pt)
 
 
 ## Skip always occupies its own slot. Disabled stations still accept a tune tap.
@@ -1827,21 +1865,10 @@ func set_radio_colour(c: Color) -> void:
 
 
 ## The bitmap supplies HELI. Keep the existing CAR silhouette available throughout flight.
+## The vehicle button's art is a painted icon (art/ui/heli.png, car.png): the helicopter while
+## driving, the car while flying (set_flying swaps it). Nothing is drawn on top of it.
 func _draw_vehicle() -> void:
-	var b := _vehicle_button
-	var c := b.size * 0.5
-	var held := b.is_pressed()
-	var ink := ACCENT if held else INK
-	var u := pt
-	if flying:
-		# A small car from the side: body, cabin, two wheels.
-		b.draw_rect(Rect2(c + Vector2(-11, -1) * u, Vector2(22, 7) * u), ink)
-		b.draw_colored_polygon(PackedVector2Array([c + Vector2(-6, -1) * u, c + Vector2(-3, -7) * u, c + Vector2(5, -7) * u, c + Vector2(8, -1) * u]), ink)
-		b.draw_colored_polygon(PackedVector2Array([c + Vector2(1.5, -2) * u, c + Vector2(1.5, -5.6) * u, c + Vector2(4.4, -5.6) * u, c + Vector2(6.4, -2) * u]), UiKit.NEON_CYAN)
-		for x: float in [-6.0, 6.0]:
-			b.draw_circle(c + Vector2(x, 6.5) * u, 3.2 * u, ink)
-			b.draw_circle(c + Vector2(x, 6.5) * u, 1.3 * u, CARD_BG)
-		return
+	pass
 
 
 ## Keep the radio data API independent of the fixed station label.
@@ -1980,12 +2007,12 @@ func _build_perf() -> void:
 	_perf.name = "perf"
 	_perf.add_theme_stylebox_override("panel", style)
 	_perf.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_perf_label = _label(T_LABEL, Color("#d8f5d0"))
+	_perf_label = _label(UiKit.T_FINE, Color("#d8f5d0"))
 	var mono := SystemFont.new()
 	mono.font_names = PackedStringArray(["Menlo", "Courier New", "monospace"])
 	_perf_label.add_theme_font_override("font", mono)
 	# As wide as its longest line can get, so changing numbers never move the other panels.
-	_perf_label.custom_minimum_size.x = mono.get_string_size("x".repeat(44), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_LABEL)).x
+	_perf_label.custom_minimum_size.x = mono.get_string_size("x".repeat(44), HORIZONTAL_ALIGNMENT_LEFT, -1, _px(UiKit.T_FINE)).x
 	_perf.add_child(_perf_label)
 	add_child(_perf)
 
@@ -2068,7 +2095,7 @@ func _build_bench_card() -> void:
 	_set_chip(close, "ZAMKNIJ", "close", 96.0)
 	close.name = "close"
 	close.pressed.connect(hide_bench_card)
-	_bench_label = _label(T_LABEL, Color("#d8f5d0"))
+	_bench_label = _label(UiKit.T_FINE, Color("#d8f5d0"))
 	var mono := SystemFont.new()
 	mono.font_names = PackedStringArray(["Menlo", "Courier New", "monospace"])
 	_bench_label.add_theme_font_override("font", mono)
@@ -2086,7 +2113,7 @@ func _fit_bench_card() -> void:
 	var font := _bench_label.get_theme_font("font")
 	var natural := 0.0
 	for line in _bench_text.split("\n"):
-		natural = maxf(natural, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_LABEL)).x)
+		natural = maxf(natural, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(UiKit.T_FINE)).x)
 	var w := minf(natural + 2.0, room.size.x - 26.0 * pt)
 	_bench_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_bench_label.custom_minimum_size.x = w
@@ -3019,6 +3046,10 @@ func compact_welcome() -> void:
 	_leave_welcome()
 	var k := int(Access.text_scale > 1.0)
 	var dims: Vector2 = UiKit.WELCOME[k]
+	var tiles_y := dims.y - UiKit.PAD - TOUCH
+	var choice := _pedals_look() and not pad_mode
+	if choice:
+		dims.y += STEER_TILE.y + GAP
 	_card_rows.hide()
 	_card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_card.custom_minimum_size = (dims * pt).round()
@@ -3033,6 +3064,25 @@ func compact_welcome() -> void:
 	if k:
 		instruction.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		instruction.max_lines_visible = 2
+	# How you steer is picked here, with the car held: in play the first stand is five seconds ahead, and
+	# most new players never reached a choice in the lesson (stats of build 21, 2026-12-22).
+	if choice:
+		var tile_w := (dims.x - 2.0 * UiKit.PAD - STEER_TILE_GAP) * 0.5
+		for i in 2:
+			var tile := Button.new()
+			tile.name = "steer_arrows" if i == 0 else "steer_slider"
+			tile.flat = true
+			tile.focus_mode = Control.FOCUS_NONE
+			tile.accessibility_name = HintWords.words_of("lesson_arrows_name" if i == 0 else "lesson_slider_name")
+			for state: String in ["normal", "hover", "pressed", "focus"]:
+				tile.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+			tile.position = (Vector2(UiKit.PAD + i * (tile_w + STEER_TILE_GAP), tiles_y) * pt).round()
+			tile.size = (Vector2(tile_w, STEER_TILE.y) * pt).round()
+			tile.draw.connect(func() -> void: _draw_steer_tile(tile, i == 0, Rect2(Vector2.ZERO, tile.size)))
+			tile.pressed.connect(func() -> void:
+				if arrows_layout != (i == 0):
+					steer_picked.emit("pads", i))
+			_welcome.add_child(tile)
 	var skip_w: float = UiKit.SKIP_WIDTH[k]
 	for i: int in [1, 0]:
 		var b := Button.new()
@@ -3554,7 +3604,7 @@ func _paint_face(c: Control, tex: Texture2D, letter: String, accent: Color, r: f
 ## Preserve a final house token (including 47/49 or 136A) when the street needs shortening.
 func _objective(text: String, badge: String) -> String:
 	var font := _status_title.get_theme_font("font")
-	var fs := _status_title.get_theme_font_size("font_size")
+	var fs := _px(UiKit.T_HINT * Access.text_scale)
 	var prefix := badge + "  " if badge != "" else ""
 	var full := prefix + text
 	var w := _status_title.size.x
@@ -3563,6 +3613,12 @@ func _objective(text: String, badge: String) -> String:
 	if key == _last_objective:
 		return _status_title.text
 	_last_objective = key
+	# A long place name gets smaller, down to the body size, before it loses letters: "Pawilon
+	# Świętokr…" hid the half of the name that tells where to go (UI critique 2026-12-21).
+	var least := _px(UiKit.T_BODY * Access.text_scale)
+	while fs > least and font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
+		fs -= 1
+	_status_title.add_theme_font_size_override("font_size", fs)
 	if font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= w:
 		return full
 	var number := _house.search(text)
@@ -3963,7 +4019,7 @@ func set_flying(on: bool) -> void:
 	_refresh_nav_distance()
 	_drop_arrows()
 	set_vehicle_shown(vehicle_shown)
-	_vehicle_button.get_child(0).visible = not on
+	((_vehicle_button.get_child(0)) as TextureRect).texture = load("res://art/ui/car.png" if on else "res://art/ui/heli.png")
 	_vehicle_button.queue_redraw()
 	brake = false
 	_brake_index = -1
@@ -4180,7 +4236,12 @@ func _over_touch_ui(at: Vector2) -> bool:
 func allows_drag_shift_touch(at: Vector2) -> bool:
 	if not visible or away or touch_off or _pedals_hidden or modal_open() or phone_open() or full_map_open():
 		return false
+	if get_tree() != null and get_tree().paused:
+		return false  # OP21-A7: the HUD runs through a pause; a shift never does
 	if _over_touch_ui(at) or skip_tips_rect().has_point(at) or _on_nitro(at) or _on_arrow(at) != 0:
+		return false
+	# OP21-A2 (Opus 5.6 review): the default sliding strip is the steering thumb's, as the arrows are.
+	if scheme == CLASSIC and not _arrows_on() and _on_strip_hint(at):
 		return false
 	if at.distance_to(_brake_centre()) < _brake_reach():
 		return false
@@ -4353,7 +4414,7 @@ func _minimap_mesh(data: Dictionary, local: bool) -> ArrayMesh:
 		if pts.size() < 2:
 			continue
 		var minor: bool = r["k"] in ["service", "living_street"]
-		strip.call(pts, Color("#8d8f94") if minor else Color("#5b5e64"), maxf(1.0, float(r["w"]) * s), tri)
+		strip.call(pts, Color("#aaa9a3") if minor else Color("#5b5e64"), maxf(1.0, float(r["w"]) * s), tri)
 	# Loop 3b: tunnels, dashed (8 m drawn, 8 m left out) so they read as under the ground.
 	for r in data.get("tunnels", {}).get("roads", []):
 		var flat: Array = r["p"]
@@ -4522,7 +4583,7 @@ func _paint_minimap_overlay() -> void:
 		if g.length() <= _mini_radius - 6.0 * pt:
 			var sshape := (service["shape"] as PackedInt32Array)[i]
 			if sshape in MapIcons.SERVICE_ICONS:
-				poi_mark(centre + g, 3.6 * pt, (service["colour"] as PackedColorArray)[i], sshape)
+				poi_mark(centre + g, MapIcons.service_half(sshape) * pt, (service["colour"] as PackedColorArray)[i], sshape)
 			else:
 				_tri_diamond(centre + g, 4.6 * pt, (service["colour"] as PackedColorArray)[i])
 	_tri_fade(faded, fade)
@@ -4604,12 +4665,12 @@ func _paint_minimap_overlay() -> void:
 			var r := ((q - _mini_car) * s).rotated(_mini_yaw).limit_length(_mini_radius - 6.0 * pt)
 			_tri_fan(centre + r, 4.2 * pt, 0.0, TAU, Color(CARD_BG, 0.85))
 			_tri_ring(centre + r, 2.6 * pt, 4.2 * pt, 0.0, TAU, Color(HIDE_GREEN, glow))
-	var flip := int(Time.get_ticks_msec() / 200) % 2 == 0
+	var flip := lights_flip(200)
 	for i in _police_marks.size():
 		var r := ((_police_marks[i] - _mini_car) * s).rotated(_mini_yaw)
 		if r.length() < _mini_radius - 4.0 * pt:
 			_tri_fan(centre + r, 3.4 * pt, 0.0, TAU, Color.WHITE)
-			_tri_fan(centre + r, 2.4 * pt, 0.0, TAU, LENS_BLUE if flip == (i % 2 == 0) else LENS_RED)
+			_tri_fan(centre + r, 2.4 * pt, 0.0, TAU, LENS_BLUE if Access.calm or flip == (i % 2 == 0) else LENS_RED)
 	if drawn_route.size() >= 2:
 		_paint_minimap_route(centre, s)
 	var targets := markers.shown(MapMarkers.Layer.TARGET, MapMarkers.View.MINIMAP, ctx)
@@ -4661,21 +4722,22 @@ func player_mark(at: Vector2, dir: Vector2, k: float) -> void:
 	_tri(tip, notch, back - side * 4.8 * pt * k, arrow, arrow, arrow)
 
 
-## The minimap's own player mark (nav rethink 2026-12-13, Balanced): a 14 pt disc with a 1.5 pt dark
-## rim, the 10 pt red arrow and a still cyan halo of 11 pt, so it no longer hides the first 100 m of
-## the route (the big breathing mark stays on the full map).
+## The minimap's own player mark (nav rethink 2026-12-13, Balanced; bigger since the UI critique
+## 2026-12-21, where the car was one of the smallest marks on it): a white disc of 8 pt
+## with a dark rim and a 13 pt red arrow, inside the same 11 pt reach, so the route's first
+## metres stay in view (the big breathing mark stays on the full map).
 func mini_player_mark(at: Vector2, dir: Vector2) -> void:
 	_tri_fan(at, 11.0 * pt, 0.0, TAU, Color(UiKit.NEON_CYAN, 0.10))
-	_tri_fan(at, 7.0 * pt, 0.0, TAU, OUTLINE)
-	_tri_fan(at, 5.5 * pt, 0.0, TAU, Color.WHITE)
+	_tri_fan(at, 9.0 * pt, 0.0, TAU, OUTLINE)
+	_tri_fan(at, 7.8 * pt, 0.0, TAU, Color.WHITE)
 	var d := dir.normalized()
 	var side := Vector2(-d.y, d.x)
 	var arrow := UiKit.ALERT
-	var tip := at + d * 5.6 * pt
-	var notch := at - d * 2.0 * pt
-	var back := at - d * 4.4 * pt
-	_tri(tip, back + side * 4.0 * pt, notch, arrow, arrow, arrow)
-	_tri(tip, notch, back - side * 4.0 * pt, arrow, arrow, arrow)
+	var tip := at + d * 7.6 * pt
+	var notch := at - d * 2.6 * pt
+	var back := at - d * 5.0 * pt
+	_tri(tip, back + side * 5.4 * pt, notch, arrow, arrow, arrow)
+	_tri(tip, notch, back - side * 5.4 * pt, arrow, arrow, arrow)
 
 
 ## The main line's marker at `at` (k: its size, 1 on the minimap): the main mission's bold gold
@@ -4869,6 +4931,39 @@ func set_main_goal(pl: String, en: String) -> void:
 	pl = Lang.pick(pl, en)
 	en = ""
 	main_goal = PackedStringArray([pl, en])
+
+
+## The driving screen's one quiet line under the radio, what to do next ([] none; phone.gd `next_line`).
+## It takes the strip's corner only while that corner is free, and never moves another panel.
+func set_next_line(words: Array) -> void:
+	var line := "" if words.is_empty() else Lang.pick(str(words[0]), str(words[1]))
+	if line == _next_line.text:
+		return
+	_next_line.text = line
+	_mark()
+
+
+func _layout_next_line() -> void:
+	_next_plate.hide()
+	if _next_line.text == "" or _call_mode and call_visible():
+		return
+	var fs := _px(UiKit.T_LABEL * Access.text_scale)
+	_next_line.add_theme_font_size_override("font_size", fs)
+	var font := _next_line.get_theme_font("font")
+	var pad := Vector2(10.0, 5.0) * pt
+	var want := font.get_string_size(_next_line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 2.0
+	var width := minf(want, NEXT_LINE_W * pt)
+	var size_ := (Vector2(width, font.get_height(fs)) + pad * 2.0).ceil()
+	var box := Rect2(Vector2(_safe.end.x - EDGE * pt - size_.x, _top_y).round(), size_)
+	for r: Rect2 in _taken:
+		if r.intersects(box):
+			return
+	_next_plate.position = box.position
+	_next_plate.size = box.size
+	_next_line.position = pad
+	_next_line.size = box.size - pad * 2.0
+	_next_plate.show()
+	_taken.append(box)
 
 
 ## The garage loop: a diamond `r` from its centre to a corner, with the dark outline (two
@@ -5753,7 +5848,7 @@ func open_full_map(car_xz: Vector2, car_yaw: float, found: PackedVector2Array) -
 		full_map.prepared = _map_art
 		_map_art = {}
 		full_map.pt = pt
-		full_map.safe = _safe
+		full_map.safe = menu_rect()
 		add_child(full_map)
 	move_child(full_map, -1)
 	full_map.scene_mark = _scene_mark
@@ -6334,7 +6429,7 @@ func _show_coach(item: Dictionary) -> void:
 	_spot_life = item.get("life", Messages.EXPIRY.coach)
 	_coach_kicker.text = Lang.pick("WSKAZÓWKA", "TIP")
 	_coach_words.text = _spot_words
-	(_coach_skip_button.get_child(0) as Label).text = _skip_tips_word()
+	(_coach_skip_button.get_child(0) as Label).text = HintWords.words_of("lesson_skip") if item.has("lesson") else _skip_tips_word()
 	_coach_ticket.modulate.a = 0.0
 	if item.has("lesson"):
 		_set_lesson_ticket(item.lesson, _spot, item.title, _spot_words, item.done)
@@ -6358,6 +6453,7 @@ func _end_coach() -> void:
 	_lesson_fx.hide()
 	_lesson_title.hide()
 	_lesson_next.hide()
+	_lesson_choice.hide()
 	_coach_ticket.z_index = 0
 	_coach_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_coach_box = Rect2()
@@ -6455,7 +6551,8 @@ func _set_lesson_ticket(step: int, target: String, title: String, words: String,
 	_coach_kicker.text = HintWords.words_of("lesson_kicker") % (step + 1)
 	_lesson_title.text = title
 	_lesson_next.text = HintWords.words_of("lesson_next")
-	_coach_words.text = words
+	# The choice's words sit on the ticket, and the control's own words right beside the control.
+	_coach_words.text = HintWords.words_of("lesson_steer_choice") if _lesson_choice_on() and not done else words
 	_coach_words.add_theme_color_override("font_color", UiKit.GO if done else UiKit.INK)
 	_lesson_title.show()
 	_lesson_next.show()
@@ -6471,6 +6568,50 @@ func set_lesson_sides(left: bool, right: bool) -> void:
 		_lesson_sides = sides
 		if _lesson_fx != null:
 			_lesson_fx.queue_redraw()
+
+
+## The STEER step offers ARROWS or SLIDER: Classic on touch only, as the Settings row.
+func _lesson_choice_on() -> bool:
+	return _lesson_index == LessonSteps.LessonStep.STEER and _spot in ["steer", "steer_arrows"] and _pedals_look() and not pad_mode
+
+
+## A picture's screen rect (`arrows` true the arrows'), empty while the choice is not up.
+func steer_tile_rect(arrows_: bool) -> Rect2:
+	if lesson_step() < 0 or not _lesson_choice.is_visible_in_tree():
+		return Rect2()
+	var at := _lesson_choice.get_global_rect().position
+	return Rect2(at + (Vector2.ZERO if arrows_ else Vector2((STEER_TILE.x + STEER_TILE_GAP) * pt, 0.0)), STEER_TILE * pt)
+
+
+func _draw_steer_choice() -> void:
+	for i in 2:
+		_draw_steer_tile(_lesson_choice, i == 0, Rect2(Vector2(i * (STEER_TILE.x + STEER_TILE_GAP) * pt, 0.0), STEER_TILE * pt))
+
+
+## One picture of the choice, on the lesson's ticket and on the controls card: it shows its own control,
+## and gold is the one in use now.
+func _draw_steer_tile(canvas: CanvasItem, arrows_: bool, tile: Rect2) -> void:
+	var on := arrows_layout == arrows_
+	_steer_tile_box.bg_color = UiKit.GOLD_TINT if on else UiKit.LINE
+	_steer_tile_box.border_color = UiKit.GOLD if on else UiKit.LINE2
+	_steer_tile_box.set_border_width_all(roundi((2.0 if on else 1.0) * pt))
+	_steer_tile_box.set_corner_radius_all(roundi(UiKit.R_SMALL * pt))
+	canvas.draw_style_box(_steer_tile_box, tile)
+	var c := tile.position + Vector2(tile.size.x * 0.5, 22.0 * pt)
+	for side: float in [-1.0, 1.0]:
+		if arrows_:
+			var at := c + Vector2(side * 19.0, 0.0) * pt
+			canvas.draw_arc(at, 14.0 * pt, 0.0, TAU, 32, UiKit.INK, 1.6 * pt, true)
+			canvas.draw_polyline(PackedVector2Array([at + Vector2(-side * 3.0, -6.0) * pt, at + Vector2(side * 4.0, 0.0) * pt,
+					at + Vector2(-side * 3.0, 6.0) * pt]), UiKit.INK, 2.6 * pt, true)
+		else:
+			var tip := c + Vector2(side * 38.0, 0.0) * pt
+			canvas.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-side * 7.0, -5.5) * pt, tip + Vector2(-side * 7.0, 5.5) * pt]), UiKit.INK)
+	if not arrows_:
+		canvas.draw_line(c - Vector2(27.0, 0.0) * pt, c + Vector2(27.0, 0.0) * pt, UiKit.INK, 1.6 * pt)
+		canvas.draw_circle(c, 9.0 * pt, UiKit.INK, true, -1, true)
+	canvas.draw_string(ThemeDB.fallback_font, Vector2(tile.position.x, tile.end.y - 6.0 * pt),
+			HintWords.words_of("lesson_arrows_name" if arrows_ else "lesson_slider_name"), HORIZONTAL_ALIGNMENT_CENTER, tile.size.x, _px(UiKit.T_LABEL), UiKit.INK)
 
 
 func set_lesson_reverse(fill: float) -> void:
@@ -6513,6 +6654,12 @@ func _lesson_input(event: InputEvent) -> bool:
 		_lesson_touches[event.index] = [p, 0, -1, false]
 		skip_tips()
 		return true
+	for arrows_: bool in [true, false]:
+		if steer_tile_rect(arrows_).has_point(p):
+			_lesson_touches[event.index] = [p, 0, -1, false]
+			if arrows_ != arrows_layout:
+				steer_picked.emit("pads", 0 if arrows_ else 1)
+			return true
 	var floating_stick := not touch_off and not _arrows_on() and _stick_index == -1 and not _over_panel(p) and _stick_start(p)
 	_lesson_touches[event.index] = [p, Time.get_ticks_msec(), _lesson_index, floating_stick]
 	return not floating_stick
@@ -6644,6 +6791,12 @@ func _build_coach_ticket() -> void:
 	_lesson_next.add_theme_font_override("font", UiKit.font_for(500))
 	_coach_ticket.add_child(_lesson_next)
 	_lesson_next.hide()
+	_steer_tile_box.anti_aliasing = true
+	_lesson_choice = Control.new()
+	_lesson_choice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lesson_choice.draw.connect(_draw_steer_choice)
+	_coach_ticket.add_child(_lesson_choice)
+	_lesson_choice.hide()
 	_lesson_fx = Control.new()
 	_lesson_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lesson_fx.z_index = 1
@@ -6700,6 +6853,7 @@ func _layout_coach() -> void:
 	var bounds := _bounds.intersection(_safe.grow(-GAP * pt))
 	var compact_bounds := _bounds.intersection(_safe.grow(-COACH_COMPACT_GAP * pt))
 	var scale := Access.text_scale
+	_lesson_choice_fits = _lesson_choice_on()
 	while true:
 		if (_fit_lesson(bounds, regular_blocks, target, scale) if _lesson_index >= 0 \
 				else _fit_coach(bounds, regular_blocks, target, scale)):
@@ -6710,6 +6864,11 @@ func _layout_coach() -> void:
 			_coach_gap = COACH_COMPACT_GAP
 			return
 		if scale <= 1.0:
+			if _lesson_choice_fits:  # no room for the pictures: the step teaches the control in use
+				_lesson_choice_fits = false
+				_coach_words.text = _spot_words
+				scale = Access.text_scale
+				continue
 			if _lesson_index >= 0:
 				_lesson_failed_geometry = _lesson_geometry(_lesson_index, _spot, _lesson_title.text, _spot_words)
 				_lesson_size_failed = not (_fit_lesson(bounds, [], target, scale, false, true) \
@@ -6818,6 +6977,13 @@ func _fit_lesson(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: floa
 		label.size = size_
 		y += size_.y + gap
 		width = maxf(width, size_.x + (LESSON_BAR_WIDTH * pt if label == _coach_kicker else 0.0))
+		if label == _coach_words and _lesson_choice_fits and not compact:
+			_lesson_choice.position = Vector2(pad, y)
+			y += STEER_TILE.y * pt + 2.0 * gap
+			width = maxf(width, _steer_choice_size().x)
+	_lesson_choice.size = _steer_choice_size()
+	_lesson_choice.visible = _lesson_choice_fits
+	_lesson_choice.queue_redraw()
 	var skip_label := _coach_skip_button.get_child(0) as Label
 	var skip_fs := _px((UiKit.T_LABEL if compact else UiKit.T_META) * scale)
 	var skip_font := UiKit.caps_font(700, 0.0 if compact else 0.8, pt)
@@ -6848,12 +7014,18 @@ func _fit_lesson(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: floa
 	return true
 
 
+func _steer_choice_size() -> Vector2:
+	return Vector2(STEER_TILE.x * 2.0 + STEER_TILE_GAP, STEER_TILE.y) * pt
+
+
 ## Fit one to three lines beside the skip pill, between the step header and the next-tap label.
 func _compact_lesson_slot(bounds: Rect2, blocks: Array[Rect2], target: Rect2, skip: Vector2, pad: float, gap: float) -> Rect2:
 	var by_x := blocks.duplicate()
 	by_x.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.x < b.position.x)
 	var header_w := maxf(_coach_kicker.size.x + LESSON_BAR_WIDTH * pt, _lesson_next.size.x) + 2.0 * pad
 	var row_extra := skip.x + gap + 2.0 * pad
+	var choice := _steer_choice_size() if _lesson_choice_fits else Vector2.ZERO
+	header_w = maxf(header_w, choice.x + 2.0 * pad)
 	var min_w := maxf(header_w, maxf(_lesson_title.size.x, 85.0 * pt) + row_extra)
 	var ideal_w := maxf(min_w, _coach_words.size.x + row_extra)
 	var title_y := pad + _coach_kicker.size.y + gap
@@ -6864,7 +7036,8 @@ func _compact_lesson_slot(bounds: Rect2, blocks: Array[Rect2], target: Rect2, sk
 	_coach_words.update_minimum_size()
 	for lines in range(1, 4):
 		var words_h := ceilf(lines * line_h + 2.0)
-		var next_y := maxf(title_y + skip.y, words_y + words_h) + gap
+		var choice_y := maxf(title_y + skip.y, words_y + words_h) + gap
+		var next_y := choice_y + choice.y + (gap if _lesson_choice_fits else 0.0)
 		var height := next_y + _lesson_next.size.y + pad
 		var width := floorf(_coach_band_width(bounds, by_x, height, ceilf(ideal_w)))
 		if width < ceilf(min_w):
@@ -6877,6 +7050,7 @@ func _compact_lesson_slot(bounds: Rect2, blocks: Array[Rect2], target: Rect2, sk
 			_lesson_title.position = Vector2(pad, title_y)
 			_coach_words.position = Vector2(pad, words_y)
 			_lesson_next.position = Vector2(pad, next_y)
+			_lesson_choice.position = Vector2(pad, choice_y)
 			_coach_skip.position = Vector2(width - pad - skip.x, title_y)
 			return box
 	return Rect2()
@@ -6902,40 +7076,19 @@ func _draw_lesson() -> void:
 	var target := spotlight_target_rect()
 	if not target.has_area():
 		return
-	var hole := target.grow(6.0 * pt).intersection(Rect2(Vector2.ZERO, _screen))
-	if not hole.has_area():
-		return
-	var radius := minf(12.0 * pt, minf(hole.size.x, hole.size.y) * 0.5)
-	# STEER greys nothing (F 2026-12-19: the dimmed screen looked disabled); the glyph marks the left
-	# steering zone where the swipe starts.
-	var dim := Color(Color.BLACK, 0.5)
-	var dimmed := _spot != "steer"
-	var a := hole.position
-	var b := hole.end
-	for band: Rect2 in [Rect2(0, 0, _screen.x, a.y), Rect2(0, b.y, _screen.x, _screen.y - b.y),
-			Rect2(0, a.y, a.x, hole.size.y), Rect2(b.x, a.y, _screen.x - b.x, hole.size.y)]:
-		if dimmed and band.has_area():
-			_lesson_fx.draw_rect(band, dim)
-	# Fill the four corners between the rectangular cutout and its rounded inner edge.
-	for i in (4 if dimmed else 0):
-		var edge := Vector2.from_angle(i * PI * 0.5)
-		var next := Vector2.from_angle((i + 1) * PI * 0.5)
-		var corner := hole.get_center() + (edge + next) * hole.size * 0.5
-		var centre := corner - (edge + next) * radius
-		var points := PackedVector2Array([corner])
-		for j in 9:
-			points.append(centre + Vector2.from_angle((i + j / 8.0) * PI * 0.5) * radius)
-		_lesson_fx.draw_colored_polygon(points, dim)
-
+	# Nothing is greyed on any step (F 2026-12-19 for STEER, all four since the UI critique of
+	# 2026-12-21): a dimmed city looks paused, and the lit cue is enough to find the control.
 	var at := target.get_center()
 	if _spot == "steer_arrows":
 		_draw_lesson_arrows()
+		_draw_lesson_words(Vector2(at.x, target.position.y - 12.0 * pt), true)
 		return
 	if _spot == "steer":
 		if _lesson_done:
 			_draw_lesson_check(_lesson_fx, at, pt)
 		else:
 			_draw_lesson_swipe(at)
+			_draw_lesson_words(Vector2(at.x, target.end.y + 6.0 * pt), false)
 		return
 	var ring := minf(target.size.x, target.size.y) * 0.32
 	for i in 12:
@@ -6953,6 +7106,22 @@ func _draw_lesson() -> void:
 	_lesson_fx.draw_arc(at, 11.0 * pt, 0.0, TAU, 32, UiKit.INK, 1.5 * pt, true)
 	if _lesson_index == LessonSteps.LessonStep.REVERSE:
 		_draw_lesson_reverse_arrow()
+
+
+## The STEER step's words right beside the control itself, on a small plate, while the ticket holds the choice.
+func _draw_lesson_words(at: Vector2, above: bool) -> void:
+	if _lesson_done or not _lesson_choice_fits:
+		return
+	var font := ThemeDB.fallback_font  # immediate text: the v2 font drew white blocks on the A56 (check_ui_kit)
+	var fs := _px(UiKit.T_BODY * Access.text_scale)
+	var pad := Vector2(8.0, 3.0) * pt
+	var size_ := font.get_string_size(_spot_words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs) + pad * 2.0
+	var box := Rect2(at - Vector2(size_.x * 0.5, size_.y if above else 0.0), size_)
+	box.position.x = clampf(box.position.x, _safe.position.x, maxf(_safe.position.x, _safe.end.x - size_.x))
+	_steer_words_box.bg_color = UiKit.NIGHT_CARD
+	_steer_words_box.set_corner_radius_all(roundi(UiKit.R_SMALL * pt))
+	_lesson_fx.draw_style_box(_steer_words_box, box)
+	_lesson_fx.draw_string(font, box.position + pad + Vector2(0.0, font.get_ascent(fs)), _spot_words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.INK)
 
 
 ## Highlight each real arrow around its own chevron: a thick ring and a pulse round it, green and ticked
@@ -7156,7 +7325,7 @@ func open_pause(model: Dictionary) -> void:
 	release_all()
 	move_child(pause_menu, -1)
 	pause_menu.pt = pt
-	pause_menu.safe = _safe
+	pause_menu.safe = menu_rect()
 	pause_menu.open(model)
 	stand_alone(pause_menu)
 
@@ -7406,6 +7575,15 @@ func _pedal_plate(rect: Rect2, held: bool, grooves: int) -> void:
 	_glass_box.border_color = ACCENT if held else UiKit.PEDAL_EDGE
 	_glass_box.set_border_width_all(maxi(1, roundi(2.0 * pt)))
 	_pad.draw_style_box(_glass_box, rect)
+	# A darker foot under the word: over windows and pale pavement GAS and BRAKE faded into the city
+	# (UI critique 2026-12-21). The pedal above it stays see-through.
+	_glass_box.bg_color = Color(UiKit.NIGHT_CARD, 0.78)
+	_glass_box.border_color = Color.TRANSPARENT
+	_glass_box.set_border_width_all(0)
+	_glass_box.set_corner_radius_all(roundi(16.0 * pt))
+	_glass_box.corner_radius_top_left = 0
+	_glass_box.corner_radius_top_right = 0
+	_pad.draw_style_box(_glass_box, Rect2(rect.position.x + 2.0 * pt, rect.end.y - 26.0 * pt, rect.size.x - 4.0 * pt, 24.0 * pt))
 	# Screens v3: the ridges fill the pedal above its word, which sits at the bottom (mock 1-hud).
 	var ridge := Color(1, 1, 1, 0.22 if grooves > 0 else 0.0)
 	var top := rect.position.y + 12.0 * pt
@@ -7532,6 +7710,8 @@ func _draw_target() -> void:
 		var fade := 0.3 if _blocks(true).any(func(r: Rect2) -> bool: return r.intersects(box)) else 1.0
 		var ink := Color(OUTLINE, OUTLINE.a * fade)
 		var tint := Color(_target_colour, _target_colour.a * fade)
+		_word_plate(Rect2(at - Vector2(0, font.get_ascent(fs)), Vector2(font.get_string_size(_target_label,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, font.get_height(fs))), fade)
 		o.draw_colored_polygon(PackedVector2Array([m + Vector2(-8, -11) * pt, m + Vector2(8, -11) * pt, m + Vector2(0, 2.5) * pt]), ink)
 		o.draw_colored_polygon(PackedVector2Array([m + Vector2(-5.5, -9.5) * pt, m + Vector2(5.5, -9.5) * pt, m]), tint)
 		o.draw_string_outline(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, ink)
@@ -7550,9 +7730,19 @@ func _draw_target() -> void:
 	o.draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), tint)
 	var label: Rect2 = e["label"]
 	if label.has_area():
-		var at := label.position + Vector2(0, font.get_ascent(fs))
-		o.draw_string_outline(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, ink)
-		o.draw_string(font, at, _target_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tint)
+		# The quiet guide fades the arrow, never the words: they must read over a bus as over asphalt.
+		_word_plate(label, 1.0)
+		o.draw_string(font, label.position + Vector2(0, font.get_ascent(fs)), _target_label,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _target_colour)
+
+
+## The dark plate under the few words drawn straight over the city (the target's metres, the turn's
+## metres): the job's orange on asphalt was 2.4:1, and white metres stood on the white lane arrows
+## (UI critique 2026-12-21). It hugs the words, so it stays inside the outline the layout reserves.
+func _word_plate(words: Rect2, alpha: float) -> void:
+	_plate_box.bg_color = Color(UiKit.NIGHT_CARD, WORD_PLATE_A * alpha)
+	_plate_box.set_corner_radius_all(roundi(UiKit.R_SMALL * pt))
+	_overlay.draw_style_box(_plate_box, words.grow_individual(3.0 * pt, -1.0 * pt, 3.0 * pt, -1.0 * pt))
 
 
 ## The cue's measured box and text runs, including the halo, in HUD pixels.
@@ -7611,7 +7801,7 @@ func turn_cue_layout(entrance_alpha := -1.0) -> Dictionary:
 			"width": w, "font_size": fs, "street": name_, "street_size": ns, "alpha": alpha}
 
 
-## Plateless elbow or roundabout ring in one triangle batch, with the text on the same baseline.
+## An elbow or roundabout ring on its small dark plate in one triangle batch, with the text on the same baseline.
 func _draw_turn_cue(entrance_alpha: float) -> void:
 	var cue := turn_cue_layout(entrance_alpha)
 	if cue.is_empty():
@@ -7626,6 +7816,7 @@ func _draw_turn_cue(entrance_alpha: float) -> void:
 	var amber := Color(ROUTE_AMBER, alpha)
 	var glow := Color(ROUTE_OUTLINE, 0.35 * alpha)
 	var stroke := 2.4 * pt
+	_word_plate(box.grow_individual(-2.0 * pt, 1.0 * pt, -2.0 * pt, 1.0 * pt), alpha)
 	_tri_begin()
 	if _hint_exit > 0:
 		var r := g * 0.32
@@ -7952,8 +8143,8 @@ func _koguty_tris() -> void:
 	var edge := maxf(1.0, roundf(pt * 0.5))
 	_tri_round_rect(Rect2(at, size), 9.0 * pt, CARD_EDGE)
 	_tri_round_rect(Rect2(at, size).grow(-edge), 9.0 * pt - edge, CARD_BG)
-	var blink_on := fmod(_koguty_t, 0.5) < 0.3
-	var flip := int(Time.get_ticks_msec() / 250) % 2 == 0
+	var blink_on := Access.calm or fmod(_koguty_t, 0.5) < 0.3
+	var flip := lights_flip(250)
 	for k in 3:
 		var c := at + Vector2((14.0 + k * 23.0) * pt, size.y * 0.5 + 5.0 * pt)
 		var r := 8.0 * pt
@@ -7962,7 +8153,7 @@ func _koguty_tris() -> void:
 		if lit:
 			# Blue and red halves taking turns, like the light bar.
 			_tri_fan(c, r, PI, PI * 1.5, LENS_BLUE if flip else LENS_BLUE.darkened(0.5))
-			_tri_fan(c, r, PI * 1.5, TAU, LENS_RED.darkened(0.5) if flip else LENS_RED)
+			_tri_fan(c, r, PI * 1.5, TAU, LENS_RED.darkened(0.5) if flip and not Access.calm else LENS_RED)
 		elif grey:
 			_tri_fan(c, r, PI, TAU, Color(0.62, 0.62, 0.66, 0.9 if blink_on else 0.35))
 		else:
@@ -8023,6 +8214,12 @@ func police_fx(breath: float, chasers: PackedVector2Array, lizak: Vector2) -> vo
 		_police_fx.queue_redraw()
 
 
+## The police lights' turn on the HUD, blue then red every `ms`. The Calm setting promises no flashing, so
+## it stays on blue there (as the patrol cars' own bars burn steady).
+static func lights_flip(ms: int) -> bool:
+	return Access.calm or int(Time.get_ticks_msec() / float(ms)) % 2 == 0
+
+
 func _draw_police_fx() -> void:
 	var o := _police_fx
 	var s := _screen
@@ -8030,7 +8227,7 @@ func _draw_police_fx() -> void:
 	if _breath > 0.0:
 		# A band at each edge, blue on the left and top, red on the right and bottom, breathing in
 		# turns once a second; 10 % at the edge, gone 9 % of the height into the screen.
-		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.001 * TAU)
+		var pulse := 0.5 if Access.calm else 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.001 * TAU)
 		var a := 0.1 * _breath
 		var band := s.y * 0.09
 		var blue := Color(LENS_BLUE, a * pulse)
@@ -8053,7 +8250,7 @@ func _draw_police_fx() -> void:
 	if _koguty.visible:
 		_koguty_tris()
 	var inside := Rect2(_safe.position.x + 34.0 * pt, _top_y + 20.0 * pt, _safe.size.x - 68.0 * pt, _safe.end.y - 54.0 * pt - _top_y)
-	var flip := int(Time.get_ticks_msec() / 250) % 2 == 0
+	var flip := lights_flip(250)
 	for p in _edge_roosters:
 		if inside.size.x <= 0.0 or inside.size.y <= 0.0 or inside.has_point(p):
 			continue
@@ -8328,9 +8525,9 @@ func call_ok() -> bool:
 
 
 ## Callers with their own timing use the current driving context for ring admission.
-func ring_ok() -> bool:
+func ring_ok(over_order := false) -> bool:
 	messages.tick(0.0, context_now(), _kmh)
-	return messages.ring_ok()
+	return messages.ring_ok(over_order)
 
 
 ## The quiet time after a finish is on (messages.gd `quiet`), or the last card is under OFFER_SPACING s

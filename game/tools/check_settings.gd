@@ -41,7 +41,7 @@ func _initialize() -> void:
 	fresh.load_file()
 	var defaults := fresh.controls == 1 and fresh.traffic == Settings.DEFAULT_TRAFFIC and fresh.quality == Settings.AUTO \
 			and fresh.master == 1.0 and fresh.music == 1.0 and fresh.effects == 1.0 and not fresh.perf and fresh.classic_follow \
-			and fresh.fps == 60 and fresh.style == 0 and not fresh.zone_cap and fresh.handling == 0 and is_equal_approx(fresh.character, Settings.CHARACTER_DEFAULT) \
+			and fresh.fps == 60 and fresh.style == 0 and not fresh.zone_cap and fresh.handling == 1 and is_equal_approx(fresh.character, Settings.CHARACTER_DEFAULT) \
 			and not fresh.text_large and not fresh.calm and not fresh.color_safe and fresh.vibration and fresh.stop_assist \
 			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_RISING \
 			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT and fresh.arrow == 0 \
@@ -116,7 +116,7 @@ func _initialize() -> void:
 	a.style = 3
 	a.grade = 1  # Neon by choice (Warsaw is the default, F 2026-11-15)
 	a.zone_cap = true
-	a.handling = 1
+	a.handling = 0  # arcade by choice (Realnie is the default since 2026-12-21) survives
 	a.collide = 3  # firm and hard fences by choice (mid and breakable are the defaults since 2026-11-16) survive
 	a.soft_fences = false
 	a.character = 0.8
@@ -155,7 +155,7 @@ func _initialize() -> void:
 		same = false
 	# H1: saves from before the „Charakter jazdy" slider: Sport is its right end, Cruise the new
 	# default, Grounded Realnie, and a moved sensitivity shifts it by half its offset.
-	for row: Array in [[1, 0.5, 1.0, 0], [0, 0.5, Settings.CHARACTER_DEFAULT, 0], [2, 0.5, Settings.CHARACTER_DEFAULT, 1], [0, 0.9, Settings.CHARACTER_DEFAULT + 0.2, 0]]:
+	for row: Array in [[1, 0.5, 1.0, 1], [0, 0.5, Settings.CHARACTER_DEFAULT, 1], [2, 0.5, Settings.CHARACTER_DEFAULT, 1], [0, 0.9, Settings.CHARACTER_DEFAULT + 0.2, 1]]:
 		var old := ConfigFile.new()
 		old.set_value("game", "handling", row[0])
 		old.set_value("game", "sensitivity", row[1])
@@ -356,6 +356,17 @@ func _check_emergency_lenses() -> bool:
 	var gated := src.contains("global uniform vec2 access_lights") and src.contains("access_lights.x > 0.5") \
 			and src.contains("access_lights.y > 0.5")
 	good = good and gated
+	# Review 2026-12-22: Calm holds the HUD's police lights and the challenge's headlight flash too.
+	var car: Node = load("res://scripts/car.gd").new()
+	for calm: bool in [true, false]:
+		A.calm = calm
+		var turns := {}
+		for k in 7:
+			turns[Main.Hud.lights_flip(100)] = true
+			OS.delay_msec(37)
+		car.flash_lights()
+		good = good and turns.size() == (1 if calm else 2) and (float(car._flash) > 0.0) != calm
+	car.free()
 	A.calm = was[0]
 	A.color_safe = was[1]
 	A.push_lights()
@@ -513,6 +524,12 @@ func _check_retap() -> bool:
 	good = good and asked == [["quality", 2]] and panel._chosen("quality") == 2
 	tap.call("weather", 0)
 	good = good and asked == [["quality", 2]] and panel._chosen("weather") == 0
+	var third: Button = panel._groups["weather"][2]
+	tap.call("season", 1)
+	good = good and SettingsPanel.UiKit.pill_text(third) == Lang.pick("Śnieg", "Snow").to_upper()
+	tap.call("season", 0)
+	good = good and SettingsPanel.UiKit.pill_text(third) == Lang.pick("Deszcz", "Rain").to_upper()
+	asked.clear()
 	var stats: Node = load("res://scripts/play_stats.gd").new()
 	stats.mode = 1  # PlayStats.Mode.LOG: tracked, not sent
 	stats._on_setting("quality", 2)
@@ -596,6 +613,31 @@ func _check_howto() -> bool:
 			scroll.scroll_vertical = 100
 	Lang.code = old_lang
 	Gamepad.last_pad = old_pad
+	# PICTURE and ACCESS fit the smallest phone whole, in both languages: FOTKA and Left-handed were cut
+	# at the foot with nothing to say the page scrolls (UI critique 2026-12-21).
+	var small := SubViewport.new()
+	small.size = Vector2i(1334, 750)
+	small.disable_3d = true
+	root.add_child(small)
+	var small_hud := Main.Hud.new()
+	small.add_child(small_hud)
+	var little: Control = small_hud.settings_panel
+	little.open({"controls": 1, "pads": 1})
+	for code: String in [Lang.PL, Lang.EN]:
+		Lang.code = code
+		await process_frame
+		little.rebuild({"controls": 1, "pads": 1})
+		for page: String in ["picture", "access"]:
+			little.set_page(page)
+			await process_frame
+			await process_frame
+			var body := little._pages[SettingsPanel.page_of(page)] as ScrollContainer
+			var tall: float = (body.get_child(0) as Control).get_combined_minimum_size().y
+			if tall > body.size.y + 0.5:
+				good = false
+				print("settings %s %s: %.0f px of rows in %.0f px" % [page, code, tall, body.size.y])
+	small.queue_free()
+	Lang.code = old_lang
 	print("how to play: %s (page %s, asked %s)" % ["OK" if good else "WRONG", panel.page(), asked])
 	vp.queue_free()
 	await process_frame

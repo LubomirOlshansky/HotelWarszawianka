@@ -34,10 +34,15 @@ const STREET_SAMPLE_FLAGS := ["--game-clock", "--date=20261211", "--barriers=202
 		"--elka=0.025", "--soft", "--collide=mid"]
 
 var street_report := false
+var street_geometry_only := false
 var traffic_census := false
 var street_report_file := ""
 var street_route := ""
 var street_seed := -1
+## The club census: five-minute mixed drives through a second neighbourhood.
+var street_clubs := false
+## Moving seconds in a street census route.
+var street_seconds := 120
 var place_pass := ""
 var place_clock_hold := false
 var place_seed := -1
@@ -539,6 +544,10 @@ var _flag_soft := false
 ## W2 of the walls look: --barriers=classic|typed|panels (&"" when not given: the palette's, panels
 ## since 2026-12-05), set into solidity.gd before the city is built.
 var _flag_barriers := &""
+## A/B the occupied-cell visibility trial using the same city bake.
+var no_barrier_cull := false
+## Opt into the baked LOW, LIGHT, HEAVY and HAZARD collision answers.
+var fence_v2 := false
 ## --push-parked=X,Z (step 8a, for shots; needs --soft): the parked car nearest X,Z slides off its bay
 ## sideways as a push would send it, once its sector is in (main.gd, `soft_things.gd` `push_near`).
 var _flag_push_parked := Vector2.INF
@@ -589,6 +598,8 @@ var tram_watch := -1
 ## Loop 2c, --lineup (testing aid): every vehicle model standing round the car, no traffic, for
 ## close-up screenshots (with --size=25 or so).
 var lineup := false
+## Five parked cars in the live traffic pool, cycling their lamps or holding them lit for a shot.
+var traffic_lamps := ""
 var cam_log := false
 var title_choice := ""
 var resume_flag: Array = []
@@ -643,14 +654,15 @@ static func _is_wednesday(ymd: int) -> bool:
 ## The test flags whose runs call the test harness (TD-4 a2, dev_harness.gd), by the value each sets:
 ## --bench, --probe, --cam-log, --cam-test=, --lineup, --teleport-test, --quest-quit=, --contacts=,
 ## --tram-watch=, --drive-into-water=, --clicks=, --drag=, --stops=, --spots=, --stream-pass=,
-## --stream-soak=, --shots=, --furniture=, --ram-test, --egg=, --push-parked=, --smash-fence= and --opening-drive.
+## --stream-soak=, --shots=, --furniture=, --ram-test, --egg=, --push-parked=, --smash-fence=, --traffic-lamps
+## and --opening-drive.
 ## main.gd loads the harness once both parsers
 ## have run (`parse()`, then `parse_stream()`), only when one of them is on. --nosave, --notitle,
 ## --clock=, --autopilot and every other flag set none of them, so those runs play with no harness,
 ## as a release build always does (its list is empty, release.gd). `check_dev_flags` checks this
 ## list against every harness call's tests in main.gd.
 func wants_harness() -> bool:
-	return opening_drive or street_report or place_pass != "" or traffic_census or bench or probe or cam_log or lineup or teleport_test or quest_quit_flag >= 0.0 \
+	return opening_drive or street_report or place_pass != "" or traffic_census or bench or probe or cam_log or lineup or traffic_lamps != "" or teleport_test or quest_quit_flag >= 0.0 \
 			or contacts_to != "" or tram_watch >= 0 or _water_test_at != Vector2.INF \
 			or not clicks.is_empty() or not drags.is_empty() or not stops.is_empty() or not _spots.is_empty() \
 			or _pass_kind != "" or m._soak_minutes > 0.0 or not m.shots.is_empty() or m.cam_test != "" \
@@ -669,6 +681,8 @@ func parse_with(args: PackedStringArray) -> void:
 	for arg in expanded:
 		if arg == "--traffic-census":
 			traffic_census = true
+		elif arg == "--street-geometry-only":
+			street_geometry_only = true
 		elif arg == "--street-report" or arg.begins_with("--street-report="):
 			street_report = true
 			if arg.begins_with("--street-report="):
@@ -680,6 +694,12 @@ func parse_with(args: PackedStringArray) -> void:
 			show_title = false
 		elif arg.begins_with("--street-seed="):
 			street_seed = maxi(0, int(arg.trim_prefix("--street-seed=")))
+		elif arg == "--street-clubs":
+			street_clubs = true
+			street_report = true
+			street_seconds = 300
+		elif arg.begins_with("--street-seconds="):
+			street_seconds = clampi(int(arg.trim_prefix("--street-seconds=")), 1, 300)
 		elif arg.begins_with("--place-pass="):
 			place_pass = arg.trim_prefix("--place-pass=")
 			if place_pass.is_empty():
@@ -874,6 +894,10 @@ func parse_with(args: PackedStringArray) -> void:
 			CityBarriers.soft_off = true
 		elif arg == "--soft":
 			_flag_soft = true
+		elif arg == "--no-barrier-cull":
+			no_barrier_cull = true
+		elif arg == "--fence-v2":
+			fence_v2 = true
 		elif arg.begins_with("--barriers="):
 			var value := arg.trim_prefix("--barriers=")
 			if value.is_valid_int():
@@ -903,6 +927,10 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--lineup":
 			lineup = true
 			no_traffic = true
+			free_roam = true
+		elif arg in ["--traffic-lamps", "--traffic-lamps=steady"]:
+			traffic_lamps = "steady" if arg.ends_with("=steady") else "cycle"
+			show_title = false
 			free_roam = true
 		elif arg.begins_with("--race="):
 			start_race = maxi(1, int(arg.trim_prefix("--race=")))

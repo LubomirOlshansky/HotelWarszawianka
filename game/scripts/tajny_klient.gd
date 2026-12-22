@@ -597,9 +597,11 @@ func win_call_tick() -> bool:
 		return true
 	# Use the start gate; the usual offer pacing includes a longer quiet period. A GŁODNO order taken
 	# from the phone does not hold this call: the stands wait for it (`win_call_pending`), so an order
-	# that held it back left the player at a silent stand (review 2026-12-21, OP21-B2).
+	# that held it back left the player at a silent stand (review 2026-12-21, OP21-B2). To the HUD that
+	# order is a quest (main.gd `quest_on`), so the gate hears that it is the only one: `start_blocker`
+	# has refused every real run by then.
 	if str(start_blocker.call()) != "" \
-			or not bool(auto_admitted.call()) or not _call_gate():
+			or not bool(auto_admitted.call()) or not _ring_gate(bool(order_holds_offers.call())):
 		return true
 	if wallet.intro.has(StoryArc.OPENING_RULES):
 		_win_free += 0.5
@@ -702,7 +704,11 @@ func chapter_skipped() -> void:
 
 ## The first-win clock uses ring admission because its delay and offer priority are owned here.
 func _call_gate() -> bool:
-	return hud == null or not hud.has_method("ring_ok") or bool(hud.ring_ok())
+	return _ring_gate(false)
+
+
+func _ring_gate(over_order: bool) -> bool:
+	return hud == null or not hud.has_method("ring_ok") or bool(hud.ring_ok(over_order))
 
 
 ## The chapter left mid-way resumes once the player has been free RESUME_SETTLE s (twice a second
@@ -735,7 +741,9 @@ func _chapter_words(tag: String) -> Array:
 
 
 func _call_card() -> Dictionary:
-	return {"who": "Kebabulo", "about": _chapter_words("call_about")}
+	# LATER, not a refusal (UI critique 2026-12-21: 22 of 35 new players declined the first call).
+	return {"who": "Kebabulo", "about": _chapter_words("call_about"),
+			"buttons": PackedStringArray(["|".join(w("btn_answer")), "|".join(w("btn_later"))])}
 
 
 func _offer_card() -> Dictionary:
@@ -764,6 +772,9 @@ func _player_refused(timed_out: bool) -> void:
 
 
 func _record_refusal(timed_out: bool) -> void:
+	if not timed_out and hud != null and not replay_run:
+		var l := w("in_phone")
+		hud.toast(l[0], l[1], Messages.QUEST_LINE)
 	_beat("declined", ("missed" if phase == Phase.RING else "expired") if timed_out else "button")
 
 
@@ -844,8 +855,21 @@ func _to_shop() -> void:
 	stage = Stage.TO_SHOP
 	_hold_t = 0.0
 	var r: Vector3 = _shop_kerb["ring"]
+	_shop_from = Vector2(car.global_position.x, car.global_position.z).distance_to(Vector2(r.x, r.z))
+	_shop_said = 0
 	set_target(Vector2(r.x, r.z), false, Vector3.INF, ARRIVE_R)  # the ring is the zone `_arrived` tests
 	_log("to KEBAB U KEMALA: %.0f m" % Vector2(car.global_position.x, car.global_position.z).distance_to(Vector2(r.x, r.z)))
+
+
+## Kemal's kerb on the map while the opening is next (story_quests.gd `_gold_at`), found once.
+var _gold := Vector2.INF
+
+func gold_spot() -> Vector2:
+	if _gold == Vector2.INF and crowds != null and "by_id" in crowds:
+		var k := _kerb_at(SITE)
+		if not k.is_empty():
+			_gold = Vector2((k["ring"] as Vector3).x, (k["ring"] as Vector3).z)
+	return _gold
 
 
 ## The kerb in front of a crowd site's door: {"ring": Vector3 on the road, "edge", "s", "heading"}.
@@ -877,6 +901,7 @@ func _run_tick(dt: float) -> void:
 		Stage.TO_SHOP:
 			var r: Vector3 = _shop_kerb["ring"]
 			_status("st_shop", r, at, 0.0)
+			_shop_lines(Vector2(at.x, at.z).distance_to(Vector2(r.x, r.z)))
 			if _arrived(dt, at, kmh, v[2], r):
 				_counter()
 		Stage.TO_PALM:
@@ -894,6 +919,22 @@ func _run_tick(dt: float) -> void:
 				_race_call()
 		Stage.RACE:
 			_race_tick(dt, at)
+
+
+## The drive to Kemal's is nearly two minutes with only the metres on screen, right after the hook (review
+## 2026-12-22): Kebabulo says a word a third and two thirds of the way. A short drive has none.
+const SHOP_LINES := ["way_quiet", "way_sauce"]
+const SHOP_LINES_FROM := 700.0
+var _shop_from := 0.0
+var _shop_said := 0
+
+func _shop_lines(left: float) -> void:
+	if _shop_said >= SHOP_LINES.size() or _shop_from < SHOP_LINES_FROM \
+			or left > _shop_from * (1.0 - float(_shop_said + 1) / (SHOP_LINES.size() + 1)):
+		return
+	var l := w(SHOP_LINES[_shop_said])
+	_shop_said += 1
+	hud.toast(l[0], l[1], Messages.QUEST_LINE, "tajny-way")
 
 
 func _status(t: String, goal: Vector3, at: Vector3, heat: float) -> void:

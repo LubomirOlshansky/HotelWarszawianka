@@ -27,7 +27,9 @@ shader_type spatial;
 // dressing, there only in mode 3 (part 9: the driving school's L box, the "Elka") and mode 4
 // (part 10: a wedding car's ribbons and bouquet); in any other mode their vertices fold to a
 // point (no triangles drawn, no draw call of their own). A BLINK lamp with UV.y over 9.5 flashes at
-// the hazard beat (1.4 Hz, all together: a van's hazard lights, mode 2 on, any other mode off).
+// the hazard beat (1.4 Hz, all together). New traffic lenses (part 15) can also use that beat
+// on vans, and take the illuminated left/right flags from the family's custom alpha.
+// Traffic's low five alpha bits retain shape and mode. Bits 5–8 are brake, left, right and flash.
 
 #include "res://shaders/common.gdshaderinc"
 #include "res://shaders/night.gdshaderinc"
@@ -68,10 +70,12 @@ void vertex() {
 	float code = UV.x;
 	float siren_mode = 0.0;
 	int shape = 0;
+	int instance_bits = 0;
 	if (code > 15.5) {
 		code -= 16.0;
-		siren_mode = floor((INSTANCE_CUSTOM.a + 0.5) / 4.0);
-		shape = int(INSTANCE_CUSTOM.a - siren_mode * 4.0 + 0.5);
+		instance_bits = int(INSTANCE_CUSTOM.a + 0.5);
+		siren_mode = float((instance_bits >> 2) & 7);
+		shape = instance_bits & 3;
 		if (shape > 0) {
 			vec4 m = shape == 1 ? CUSTOM0 : (shape == 2 ? CUSTOM1 : CUSTOM2);
 			VERTEX = m.xyz;
@@ -98,8 +102,14 @@ void vertex() {
 		c = srgb_to_linear(TROUSERS[int(clamp(fract(INSTANCE_CUSTOM.a) * 4.0, 0.0, 3.0))]);
 	} else if (part == 3) {
 		glow = vec3(1.0, 0.9, 0.7) * 3.0;
+		if (UV.y > 0.5 && (instance_bits & 256) != 0) {
+			siren = vec3(2.0, 0.5, 0.0);
+		}
 	} else if (part == 4) {
 		glow = vec3(1.0, 0.06, 0.04) * 2.2;
+		if (UV.y > 0.5 && (instance_bits & 32) != 0) {
+			siren = vec3(2.0, 0.5, 0.0);
+		}
 	} else if (part == 5) {
 		glow = vec3(1.0, 0.82, 0.55) * 0.75;
 	} else if (part == 6) {
@@ -129,6 +139,18 @@ void vertex() {
 	} else if (part == 13 && INSTANCE_CUSTOM.a < 1.5) {
 		// The clothing shop's display silhouettes fold to a point in the other shops.
 		VERTEX = vec3(0.0);
+	} else if (part == 15) {
+		// |UV.y| is 1/2 at the front (left/right), 3/4 at the rear. Negative marks a van.
+		int side = int(abs(UV.y)) & 1;
+		int indicator_bit = side == 1 ? 64 : 128;
+		if ((instance_bits & indicator_bit) != 0) {
+			// Reuse the siren's daytime emission with a fixed lit phase.
+			siren = vec3(2.0, 0.5, 0.0);
+		} else if (UV.y < 0.0 && siren_mode == 2.0) {
+			siren = vec3(2.0, 0.0, 1.4);
+		} else {
+			siren = vec3(1.0, 0.0, 0.0);
+		}
 	}
 	tint = c;
 	fixed_part = 0.0;

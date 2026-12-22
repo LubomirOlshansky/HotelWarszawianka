@@ -547,6 +547,11 @@ static func story_spot(g: LaneGraph) -> Dictionary:
 	return best
 
 
+## The dead TESŁO's lane on the map while its chapter is next (story_quests.gd `_gold_at`).
+func gold_spot() -> Vector2:
+	return Vector2.INF if _story_spot.is_empty() else graph.point_at(int(_story_spot["e"]), float(_story_spot["s"]))
+
+
 ## QUESTS and the phone can choose this chapter out of order. Preview never reserves the slot.
 func story_ready() -> bool:
 	return enabled and graph != null and not _story_spot.is_empty() and charger_index(chargers, STORY_CHARGER) >= 0 \
