@@ -1304,15 +1304,6 @@ func _build_powisle_towers(_site: Dictionary) -> void:
 	_pwt_kiosk()
 
 
-## A moulded cornice round `ring` from y0, `h` tall and `proud` out: a sloping bed, a fascia and a
-## weathered top that runs back `inset` m behind the wall under it (past the stage standing on it).
-func _pwt_cornice(ring: PackedVector2Array, y0: float, h: float, proud: float, inset := 0.05) -> void:
-	_mode = M_STONE
-	_frustum(_ring_out(ring, 0.05), y0, _ring_out(ring, proud), y0 + h * 0.55, PWT_TRIM)
-	_prism(_ring_out(ring, proud), y0 + h * 0.55, y0 + h * 0.8, PWT_STONE, Color(0, 0, 0, 0), M_STONE)
-	_frustum(_ring_out(ring, proud), y0 + h * 0.8, _ring_out(ring, -inset), y0 + h, PT_ROOF)
-
-
 ## A flat raised band round an arch from its foot y0, over the springing: `rad` the opening's
 ## radius, `w` the band's width, `proud` out of the face.
 func _pwt_archivolt(u: float, y0: float, spring: float, rad: float, w: float, proud: float, col: Color, segs := 6) -> void:
@@ -1341,12 +1332,10 @@ func _pwt_jambs(u: float, hw: float, y0: float, y1: float, depth: float, col: Co
 				Vector2(0.0, y0 - _g), Vector2(depth, y0 - _g), Vector2(depth, y1 - _g), Vector2(0.0, y1 - _g), y1 - _g)
 
 
-## A small square-headed window: a pale stone surround, dark glass, and with `on` the stair light
-## behind it (a dark one is still in the light list, for a reel to wake).
-func _pwt_window(u: float, y0: float, y1: float, hw: float, on := true) -> void:
-	_kquad(u - hw - 0.14, u + hw + 0.14, y0 - 0.12, y1 + 0.16, _face + 0.04, PWT_TRIM)
-	_kquad(u - hw - 0.2, u + hw + 0.2, y0 - 0.24, y0 - 0.1, _face + 0.08, PWT_TRIM)
-	_kquad(u - hw, u + hw, y0, y1, _face + 0.07, KRT_WIN)
+## A stair window (`kit_slot_window`) on the light list, lit with `on`; a dark one is still listed,
+## for a reel to wake.
+func _pwt_stair_light(u: float, y0: float, y1: float, hw: float, on := true) -> void:
+	kit_slot_window(u, y0, y1, hw, PWT_TRIM, KRT_WIN)
 	if on:
 		_pwt_glow("window", u, y0, y1, hw - 0.02, 0.1, PWT_STAIR, false)
 	else:
@@ -1450,10 +1439,10 @@ func _pwt_tower(c: Vector2, r: float, g: float, d: float, south: bool) -> void:
 			_kquad(m - 0.45, m + 0.45, d + 6.3, d + 8.4, 0.08, PWT_DOOR)
 			_pwt_oculus(m, d + 10.6, 0.24)
 		else:
-			_pwt_window(m, d + 7.5, d + 8.75, 0.3)
+			_pwt_stair_light(m, d + 7.5, d + 8.75, 0.3)
 			_pwt_oculus(m, d + 10.6, 0.24)
 	_pwt_home(c)
-	_pwt_cornice(_rect(0.0, 0.0, r, r), d + 11.55, 0.9, 0.44, 0.3)
+	kit_moulded_cornice_ring(_rect(0.0, 0.0, r, r), d + 11.55, 0.9, 0.44, PWT_TRIM, PWT_STONE, PT_ROOF, 0.3)
 	# The belfry.
 	var rb := r - 0.2
 	var foot := d + 12.4
@@ -1462,7 +1451,7 @@ func _pwt_tower(c: Vector2, r: float, g: float, d: float, south: bool) -> void:
 	for side: String in ["N", "E", "S", "W"]:
 		_pwt_belfry_side(_pwt_front(c, side, rb, rb), foot, d + 15.35)
 	_pwt_home(c)
-	_pwt_cornice(_rect(0.0, 0.0, rb, rb), d + 15.3, 0.75, 0.38)
+	kit_moulded_cornice_ring(_rect(0.0, 0.0, rb, rb), d + 15.3, 0.75, 0.38, PWT_TRIM, PWT_STONE, PT_ROOF)
 	_pwt_crown(c, rb + 0.08, d + 16.0)
 	if south:
 		# The club in the tower: its pink sign over the walk's portal.
@@ -1553,7 +1542,7 @@ func _pwt_turret(m: float, d: float, g: float) -> void:
 	if hangs:
 		_frustum(low, d - 2.6, bay, foot, PWT_TRIM)
 		_soffit(low, d - 2.6, PWT_SOFFIT)
-	_pwt_cornice(ring, d + 9.45, 0.7, 0.3)
+	kit_moulded_cornice_ring(ring, d + 9.45, 0.7, 0.3, PWT_TRIM, PWT_STONE, PT_ROOF)
 	var eave := kit_ccw(_lpoly([[m - 2.35, 0.0], [m - 1.42, 1.42], [m + 1.42, 1.42], [m + 2.35, 0.0]]))
 	var knee := kit_ccw(_lpoly([[m - 1.75, 0.0], [m - 1.05, 0.85], [m + 1.05, 0.85], [m + 1.75, 0.0]]))
 	var ridge := kit_ccw(_lpoly([[m - 1.0, 0.0], [m - 0.75, 0.1], [m + 0.75, 0.1], [m + 1.0, 0.0]]))
@@ -1561,15 +1550,15 @@ func _pwt_turret(m: float, d: float, g: float) -> void:
 	_frustum(knee, d + 10.65, ridge, d + 11.4, PWT_HOOD, PWT_HOOD)
 	# Its windows: two on the front, an oculus over them, one on each chamfer.
 	kit_face(1.2)
-	_pwt_window(m, d + 2.2, d + 3.6, 0.27, false)
-	_pwt_window(m, d + 5.4, d + 6.7, 0.27)
+	_pwt_stair_light(m, d + 2.2, d + 3.6, 0.27, false)
+	_pwt_stair_light(m, d + 5.4, d + 6.7, 0.27)
 	_pwt_oculus(m, d + 8.55, 0.22)
 	var q0 := _w(m + 1.3, 1.2)
 	var q1 := _w(m + 2.15, 0.0)
 	var p0 := _w(m - 2.15, 0.0)
 	var p1 := _w(m - 1.3, 1.2)
-	_pwt_window_on(p0, p1, d + 6.9, d + 8.2, 0.24, "En")
-	_pwt_window_on(q0, q1, d + 6.9, d + 8.2, 0.24, "Es")
+	_pwt_stair_light_on(p0, p1, d + 6.9, d + 8.2, 0.24, "En")
+	_pwt_stair_light_on(q0, q1, d + 6.9, d + 8.2, 0.24, "Es")
 	_o = o
 	_a = a
 	_b = out
@@ -1577,9 +1566,9 @@ func _pwt_turret(m: float, d: float, g: float) -> void:
 
 
 ## One window in the middle of the wall a-b (its outside to the left of that direction).
-func _pwt_window_on(a: Vector2, b: Vector2, y0: float, y1: float, hw: float, side: String) -> void:
+func _pwt_stair_light_on(a: Vector2, b: Vector2, y0: float, y1: float, hw: float, side: String) -> void:
 	_pwt_side = side
-	_pwt_window(kit_front(a, b) * 0.5, y0, y1, hw)
+	_pwt_stair_light(kit_front(a, b) * 0.5, y0, y1, hw)
 
 
 ## A wrought-iron lantern on a tower's corner `at`, reaching out along `out` over the walk: the
@@ -1683,7 +1672,7 @@ func _pwt_arcade(d: float) -> void:
 	_pwt_archivolt(m, d, d + 3.3, 0.86, 0.24, 0.19, PWT_TRIM)
 	_kbox(m - 0.16, m + 0.16, -0.02, 0.28, d + 4.15, d + 4.8, PWT_TRIM)
 	_pwt_home(c)
-	_pwt_cornice(ring, d + 5.6, 0.7, 0.36)
+	kit_moulded_cornice_ring(ring, d + 5.6, 0.7, 0.36, PWT_TRIM, PWT_STONE, PT_ROOF)
 	_cap(kit_ccw(ring), d + 6.26, PT_ROOF)
 	_pwt_arcade_top(c, x0, x1, hv, d + 6.24)
 	_pwt_home(c)
@@ -1812,7 +1801,7 @@ func _pwt_gallery(d: float) -> void:
 				Vector3(p[3].x, d + 0.05, p[3].y), Vector3.UP, PWT_POOL)
 		_mode = keep
 	_flood = true
-	_pwt_cornice(body, d + 5.6, 0.7, 0.36)
+	kit_moulded_cornice_ring(body, d + 5.6, 0.7, 0.36, PWT_TRIM, PWT_STONE, PT_ROOF)
 	_cap(kit_ccw(body), d + 6.26, PT_ROOF)
 	kit_flood_wall(8.0)
 	for side: String in ["E", "W"]:
@@ -1870,8 +1859,8 @@ func _pwt_pavilion(d: float) -> void:
 	_g = d
 	kit_flood_wall(9.0)
 	_prism(ring, d, d + 8.75, PWT_STONE, Color(0, 0, 0, 0), M_STONE)
-	_pwt_cornice(ring, d + 5.6, 0.7, 0.32)
-	_pwt_cornice(ring, d + 8.55, 0.7, 0.34)
+	kit_moulded_cornice_ring(ring, d + 5.6, 0.7, 0.32, PWT_TRIM, PWT_STONE, PT_ROOF)
+	kit_moulded_cornice_ring(ring, d + 8.55, 0.7, 0.34, PWT_TRIM, PWT_STONE, PT_ROOF)
 	_cap(ring, d + 9.2, PT_ROOF)
 	var o := _o
 	var a := _a
@@ -1900,7 +1889,7 @@ func _pwt_pavilion(d: float) -> void:
 				_pwt_slit(m + k, d + 6.75, d + 7.75, 0.17, "slit")
 			_kquad(m - 1.1, m + 1.1, d + 6.5, d + 6.66, 0.05, PWT_TRIM)
 		for win: Array in e[4]:
-			_pwt_window(w * (1.0 - float(win[0]) if turn else float(win[0])), d + float(win[1]), d + float(win[2]), 0.27, float(win[1]) > 3.0)
+			_pwt_stair_light(w * (1.0 - float(win[0]) if turn else float(win[0])), d + float(win[1]), d + float(win[2]), 0.27, float(win[1]) > 3.0)
 		if e[2] == "E" and d - g > 5.0:
 			# The yard's entrance: a door under a fanlight in one arch, with its keystone.
 			_arch_panel(_w(w * 0.5, 0.0), _a, _b, 0.95, g, g + 3.2, KRT_WIN, 0.07, M_STONE)
