@@ -95,6 +95,7 @@ var _g := 0.0          # the landmark's ground height
 var aviation := PackedVector3Array()
 var _flood := false    # the current site is floodlit at night (landmarks.gd FLOODLIT_SITES, `kit_flood`)
 var _flood_frac := 0.75  # its preset (FLOOD_*): the M_STONE fraction its stone walls take
+var _flood_top := 0.0    # > 0: the whole floodlit wall's top over _g, for a wall drawn in pieces (`kit_flood_wall`)
 var _id := 0           # landmark id for the picking grid (0: none)
 var _pick := PackedByteArray()  # 16-bit landmark ids, two bytes a cell (257 sites by 2026-11-08)
 ## Walls already drawn by the current site, to cut a later coplanar wall back to what shows
@@ -142,6 +143,8 @@ func _tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color, ua: Vector
 		var tu := ub
 		ub = uc
 		uc = tu
+	if _flood and _flood_top > 0.0 and top > 0.0:
+		top = _flood_top
 	var uv2 := Vector2(_flooded(_mode), top)
 	st.set_color(col)
 	st.set_normal(n)
@@ -821,6 +824,13 @@ const FLOOD_COOL := 0.95
 func kit_flood(preset := FLOOD_CREAM) -> void:
 	_flood = true
 	_flood_frac = preset
+
+
+## Says that the floodlit wall being drawn is one wall `top` metres high over `_g`, however many
+## pieces it is built from: without it every piece takes its own cornice glow at its own top, and a
+## tower built stage by stage shows a bright seam at each stage. 0 ends it.
+func kit_flood_wall(top: float) -> void:
+	_flood_top = top
 
 
 ## An LED line on the current front from a to b (each Vector2(u, y): along the front, absolute
@@ -2383,6 +2393,186 @@ func _ktri(u0: float, y0: float, u1: float, y1: float, u2: float, y2: float, v: 
 	var normal := _b if front else -_b
 	_tri(Vector3(a.x, y0, a.y), Vector3(b.x, y1, b.y), Vector3(c.x, y2, c.y), Vector3(normal.x, 0.0, normal.y), col,
 			Vector2(u0, y0 - _g), Vector2(u1, y1 - _g), Vector2(u2, y2 - _g), maxf(y0, maxf(y1, y2)) - _g)
+	_mode = keep
+
+
+## A quad on the current front between two heights at each end (a trapezoid): (u0, y0a..y1a) to
+## (u1, y0b..y1b), `v` out of the frame's line, facing out, or in with `front` false.
+func _ktrap(u0: float, y0a: float, y1a: float, u1: float, y0b: float, y1b: float, v: float, col: Color,
+		front := true) -> void:
+	if y1a - y0a > 0.002:
+		_ktri(u0, y0a, u1, y0b, u0, y1a, v, col, M_STONE, front)
+	if y1b - y0b > 0.002:
+		_ktri(u1, y0b, u1, y1b, u0, y1a, v, col, M_STONE, front)
+
+
+## The wall over a row of round arches, really cut: spandrels from `spring` to `top` between u0 and
+## u1 with a half-round opening of radius `rad` over each u of `centres`, its front on the face, the
+## curved soffits `depth` deep behind it, and the rear face with `back` (an open gallery seen from
+## both sides). What carries it (piers, columns) is the caller's.
+func kit_arch_wall(centres: Array, u0: float, u1: float, spring: float, top: float, rad: float,
+		depth: float, col: Color, soffit: Color, segs := 4, back := false) -> void:
+	var sides: Array[bool] = [true]
+	if back:
+		sides.append(false)
+	for front: bool in sides:
+		var v := _face if front else _face - depth
+		var left := u0
+		for c: float in centres:
+			if c - rad - left > 0.01:
+				_ktrap(left, spring, top, c - rad, spring, top, v, col, front)
+			for k in segs:
+				var a0 := PI - PI * k / segs
+				var a1 := PI - PI * (k + 1) / segs
+				_ktrap(c + cos(a0) * rad, spring + sin(a0) * rad, top,
+						c + cos(a1) * rad, spring + sin(a1) * rad, top, v, col, front)
+			left = c + rad
+		if u1 - left > 0.01:
+			_ktrap(left, spring, top, u1, spring, top, v, col, front)
+	var keep := _mode
+	_mode = M_STONE
+	for c: float in centres:
+		for k in segs:
+			var a0 := PI * k / segs
+			var a1 := PI * (k + 1) / segs
+			var am := (a0 + a1) * 0.5
+			var p0 := Vector2(c + cos(a0) * rad, spring + sin(a0) * rad)
+			var p1 := Vector2(c + cos(a1) * rad, spring + sin(a1) * rad)
+			var f0 := _w(p0.x, _face)
+			var f1 := _w(p1.x, _face)
+			var b0 := _w(p0.x, _face - depth)
+			var b1 := _w(p1.x, _face - depth)
+			_quad(Vector3(f0.x, p0.y, f0.y), Vector3(b0.x, p0.y, b0.y), Vector3(b1.x, p1.y, b1.y), Vector3(f1.x, p1.y, f1.y),
+					Vector3(-_a.x * cos(am), -sin(am), -_a.y * cos(am)), soffit,
+					Vector2(p0.x, p0.y - _g), Vector2(p0.x, p0.y - _g), Vector2(p1.x, p1.y - _g), Vector2(p1.x, p1.y - _g), top - _g)
+	_mode = keep
+
+
+## An iron or leaded lozenge lattice filling a round-headed opening (foot y0, springing at `spring`,
+## half width `hw`): bars both ways every `step` metres across, `rise` metres up for each metre
+## across, each `bar` wide, `proud` out of the face. 2 triangles a bar.
+func kit_arch_lattice(u: float, y0: float, spring: float, hw: float, step: float, rise: float, bar: float,
+		proud: float, col: Color) -> void:
+	var reach := (spring + hw - y0) / rise + 2.0 * hw
+	var n := ceili(reach / step)
+	for s: float in [-1.0, 1.0]:
+		for i in range(0, n + 1):
+			# the bar passes the foot line at x = c (measured in the bar's own leaning direction)
+			var c := -hw - (spring + hw - y0) / rise + (i + 0.5) * step
+			var p0 := Vector2.INF
+			var p1 := Vector2.INF
+			for k in 41:
+				var x := -hw + 2.0 * hw * k / 40.0
+				var y := y0 + (x - c) * rise
+				var lid := spring + sqrt(maxf(hw * hw - x * x, 0.0))
+				if y < y0 or y > lid:
+					continue
+				if p0 == Vector2.INF:
+					p0 = Vector2(x, y)
+				p1 = Vector2(x, y)
+			if p0 != Vector2.INF and p0.distance_to(p1) > 0.12:
+				_kdiag(u + s * p0.x, p0.y, u + s * p1.x, p1.y, bar * 0.5, _face + proud, col)
+
+
+## Where every single light of a site that lists them is (`kit_light`): {id, at, out, w, h, arched},
+## `at` the middle in world metres, `out` the way it faces. A reel plays them one by one from here, a
+## check counts them; the builder is the one place that knows them. Rewritten by each build.
+var site_lights: Array[Dictionary] = []
+var _light_count := {}  # id stem -> how many so far
+## True builds the sites that list their lights with every lamp and lit pane dark (the walls' wash
+## stays): where a reel that lights the list itself starts from (`--lights-out`).
+static var lights_out := false
+
+
+## Forgets the lights of site `key` before it is built again.
+func kit_lights_reset(key: String) -> void:
+	site_lights.assign(site_lights.filter(func(l: Dictionary) -> bool: return not l["id"].begins_with(key + "/")))
+	for stem: String in _light_count.keys():
+		if stem.begins_with(key + "/"):
+			_light_count.erase(stem)
+
+
+## Lists one light of the current front: centred at u, from y0 to y1 (absolute), `hw` its half width,
+## `proud` out of the face, `arched` a round head. `stem` is "site/part/kind/side"; the id adds a number.
+func kit_light(stem: String, u: float, y0: float, y1: float, hw: float, proud: float, arched := false) -> void:
+	var p := _w(u, _face + proud)
+	var n: int = _light_count.get(stem, 0)
+	_light_count[stem] = n + 1
+	site_lights.append({"id": "%s/%d" % [stem, n], "at": Vector3(p.x, (y0 + y1) * 0.5, p.y),
+			"out": Vector3(_b.x, 0.0, _b.y), "w": hw * 2.0, "h": y1 - y0, "arched": arched})
+
+
+## A pane of light in an opening that only exists at night: a round-headed (`hw` over `spring`) or,
+## with `arched` false, a square one from y0 to `spring`. By day the shader cuts it away and the dark
+## glass behind it shows (M_NIGHT_LAMP). Give a dim colour: the lamp mode multiplies it by 2.4.
+func kit_night_pane(u: float, y0: float, spring: float, hw: float, proud: float, col: Color, arched := true) -> void:
+	var v := _face + proud
+	_kquad(u - hw, u + hw, y0, spring, v, col, M_NIGHT_LAMP)
+	if arched:
+		for k in 4:
+			var a0 := PI * k / 4.0
+			var a1 := PI * (k + 1) / 4.0
+			_ktri(u, spring, u + cos(a0) * hw, spring + sin(a0) * hw, u + cos(a1) * hw, spring + sin(a1) * hw, v, col, M_NIGHT_LAMP)
+
+
+## A parapet cut to a silhouette: `pts` (u ascending, y absolute) from the base line y0 up, its front
+## on the face and `thick` deep, both faces, the top strip in `coping` and the two ends. A scrolled
+## gable, a volute running down from a post, a tower's carved crown. 6 triangles a segment.
+func kit_silhouette(pts: Array[Vector2], y0: float, thick: float, col: Color, coping: Color) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var up := Vector3.UP
+	for i in pts.size() - 1:
+		var p := pts[i]
+		var q := pts[i + 1]
+		if q.x - p.x > 0.004:
+			_ktrap(p.x, y0, p.y, q.x, y0, q.y, _face, col)
+			_ktrap(p.x, y0, p.y, q.x, y0, q.y, _face - thick, col, false)
+		var d := (q - p).normalized()
+		var f0 := _w(p.x, _face)
+		var f1 := _w(q.x, _face)
+		var b0 := _w(p.x, _face - thick)
+		var b1 := _w(q.x, _face - thick)
+		var n := Vector3(-d.y * _a.x, d.x, -d.y * _a.y)
+		_quad(Vector3(f0.x, p.y, f0.y), Vector3(f1.x, q.y, f1.y), Vector3(b1.x, q.y, b1.y), Vector3(b0.x, p.y, b0.y),
+				n if n.y > 0.0 or absf(d.x) < 0.01 else up, coping)
+	for e: Array in [[pts[0], -1.0], [pts[pts.size() - 1], 1.0]]:
+		var p: Vector2 = e[0]
+		var f := _w(p.x, _face)
+		var b := _w(p.x, _face - thick)
+		if p.y - y0 > 0.02:
+			_quad(Vector3(f.x, y0, f.y), Vector3(b.x, y0, b.y), Vector3(b.x, p.y, b.y), Vector3(f.x, p.y, f.y),
+					Vector3(_a.x, 0.0, _a.y) * float(e[1]), col)
+	_mode = keep
+
+
+## The scrolled merlons of Szyller's viaduct along the current front: a low wall from u0 to u1 and
+## `n` merlons on it, each a short post under a wider capping stone with a volute's slope on both
+## sides; `every` > 0 sets a stone ball on every that many-th one. `h` is the merlons' full height.
+func kit_scroll_crest(u0: float, u1: float, y: float, n: int, h: float, thick: float, col: Color, trim: Color,
+		every := 0) -> void:
+	var low := h * 0.32
+	_kbox(u0, u1, _face - thick, _face, y, y + low, col)
+	var step := (u1 - u0) / n
+	var hw := minf(0.24, step * 0.2)
+	for i in n:
+		var u := u0 + (i + 0.5) * step
+		var vm := _face - thick * 0.5
+		var foot := _rect(u, vm, hw + step * 0.17, thick * 0.5 - 0.03)
+		_frustum(foot, y + low, _rect(u, vm, hw - 0.04, thick * 0.5 - 0.03), y + h * 0.8, col)
+		_kbox(u - hw - 0.1, u + hw + 0.1, _face - thick - 0.05, _face + 0.05, y + h * 0.8, y + h, trim)
+		if every > 0 and i % every == every / 2:
+			kit_finial_ball(u, vm, y + h, 0.2, col)
+
+
+## A stone ball on a parapet or a post at a local spot, its foot at y: a five-sided cup and cap, round
+## from every side at the driving zoom. 15 triangles.
+func kit_finial_ball(u: float, v: float, y: float, r: float, col: Color) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var p := _w(u, v)
+	_frustum(_circle(p, r * 0.5, 5), y, _circle(p, r, 5), y + r * 0.85, col)
+	_pyramid(_circle(p, r, 5), y + r * 0.85, y + r * 1.85, col.lightened(0.05))
 	_mode = keep
 
 
