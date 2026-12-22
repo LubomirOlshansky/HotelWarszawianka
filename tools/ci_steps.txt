@@ -120,6 +120,7 @@ fountainshow         quick
 freecam              quick
 frontbodies          smoke     slow
 fronts               quick
+fuelstations         quick
 furniture            quick
 gamepad              quick
 gametime             quick

@@ -22,6 +22,7 @@ asp37
 astoria
 atelier
 ateneum
+atlas_tower
 atrium2
 atrium_centrum
 atrium_plaza
@@ -525,6 +526,7 @@ frascati_8_10
 frascati_8_10a
 frascati_gate_north
 frascati_gate_south
+fuel_solidarnosci100
 galeria_wilenska
 gaulle
 gbc
@@ -713,6 +715,7 @@ marszalkowska94
 marszalkowska99
 mbpr
 mdm
+mdm_wyzwolenia
 medyczna
 memorial_wolnego_slowa
 mennica
@@ -1406,6 +1409,7 @@ teatr_narodowy
 teatr_polski
 teppera_duckerta
 teresy
+the_form
 tides
 torwar
 torwar2

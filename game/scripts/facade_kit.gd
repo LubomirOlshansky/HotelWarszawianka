@@ -907,23 +907,30 @@ func kit_scalloped_line(u0: float, u1: float, y: float, count: int, colour: Colo
 			a = b
 
 
-## A feathered night wash on existing paving. Each section follows the terrain at its corners.
-func kit_paving_spill(u0: float, u1: float, v0: float, v1: float, colour: Color) -> void:
+## A feathered night wash on existing paving, `lift` m over the ground. Each section follows the
+## terrain at its corners, and a wash longer than 7 m is cut across too, so it never dips under it.
+func kit_paving_spill(u0: float, u1: float, v0: float, v1: float, colour: Color, lift := 0.055) -> void:
 	var keep := _mode
 	var keep_roof := _no_roof
 	_mode = M_PAVING_SPILL
 	_no_roof = true
 	var sections := ceili((u1 - u0) / 1.5)
+	var rows := ceili((v1 - v0) / 7.0)
 	for i in sections:
 		var s0 := float(i) / sections
 		var s1 := float(i + 1) / sections
 		var x0 := lerpf(u0, u1, s0)
 		var x1 := lerpf(u0, u1, s1)
-		var points: Array[Vector3] = []
-		for q: Vector2 in [_w(x0, v0), _w(x1, v0), _w(x1, v1), _w(x0, v1)]:
-			points.append(Vector3(q.x, map.terrain_height(q.x, q.y) + 0.055, q.y))
-		_quad(points[0], points[1], points[2], points[3], Vector3.UP, colour,
-				Vector2(s0, 0), Vector2(s1, 0), Vector2(s1, 1), Vector2(s0, 1))
+		for j in rows:
+			var t0 := float(j) / rows
+			var t1 := float(j + 1) / rows
+			var y0 := lerpf(v0, v1, t0)
+			var y1 := lerpf(v0, v1, t1)
+			var points: Array[Vector3] = []
+			for q: Vector2 in [_w(x0, y0), _w(x1, y0), _w(x1, y1), _w(x0, y1)]:
+				points.append(Vector3(q.x, map.terrain_height(q.x, q.y) + lift, q.y))
+			_quad(points[0], points[1], points[2], points[3], Vector3.UP, colour,
+					Vector2(s0, t0), Vector2(s1, t0), Vector2(s1, t1), Vector2(s0, t1))
 	_mode = keep
 	_no_roof = keep_roof
 
