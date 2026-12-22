@@ -960,7 +960,9 @@ func tick(step: float) -> void:
 		c["n"] = n
 		var prep := not force and prep_on(spec, _hour, _weekday)
 		var action: Dictionary = c["action"]
-		if not on or (not action.is_empty() and t < float(action["at"]) and (quiet or n != int(action["n"]))):
+		# An action whose time ran out far from the view (the player was moved) must not hold the others.
+		if not on or (not action.is_empty() and (t >= float(action["at"]) + ACTION_SECONDS
+				or (t < float(action["at"]) and (quiet or n != int(action["n"]))))):
 			_end_action(c)
 		if can_plan and _recency.rested(_visual_family(c)) and n >= minimum_visible(c["kind"]) and (route["bounds"] as Rect2).has_point(car2):
 			if recent_clear(c, car2, t, _moving):

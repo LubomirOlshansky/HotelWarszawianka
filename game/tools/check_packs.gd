@@ -494,9 +494,20 @@ func _check_beat(p: Packs, c: Dictionary) -> void:
 	p._recency.advance(2.0, true)
 	_expect(not _placement_blocked(p, c), "a club never comes back")
 	_expect(p.moment_status()["small_waiting"], "a planned club does not tell its peers")
+	var planned: Dictionary = c["action"]
 	p.hushed = func() -> bool: return true
 	p.tick(0.5)
 	_expect((c["action"] as Dictionary).is_empty(), "a planned club stayed when a race began")
+	# The player is moved away before the performance: its time runs out all the same.
+	c["action"] = planned
+	var vehicle := p.vehicle
+	p.vehicle = func() -> Array: return [Vector3(9000.0, 0.0, 9000.0), 36.0, false]
+	p.focus = func() -> Vector3: return Vector3(9000.0, 0.0, 9000.0)
+	p.t = float(planned["at"]) + Packs.ACTION_SECONDS
+	p.tick(0.5)
+	_expect(not bool(c["near"]) and not p._performing(), "a performance left far behind holds every club back")
+	p.vehicle = vehicle
+	p.focus = Callable()
 	p.hushed = Callable()
 
 
