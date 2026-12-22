@@ -334,6 +334,8 @@ var raid_chase := false
 ## The raid started the chase and can call it off when the meet is given up.
 var _raid_owns_chase := false
 var _raid_pullover := true
+## Where the raid found the car (INF: no such raid, or the car has been RAID_LEFT m away since).
+var _raid_found := Vector3.INF
 var _search_t := 0.0
 ## The search's length this frame (SEARCH, or SEARCH_HIDDEN in a hiding spot).
 var _search_need := SEARCH
@@ -1134,7 +1136,9 @@ func _chase_frame(dt: float) -> void:
 		var speed: float = car.vel.length()
 		var gap: float = near - (nearest.driver.length * 0.5 + 2.0 if nearest != null else 0.0)
 		# (--police-auto=still, for the probes: the car stands and the chase goes on.)
-		if not drag_active and _raid_pullover and nearest != null and speed < PULL_SPEED and gap < PULL_DIST and auto != "still":
+		if _raid_found != Vector3.INF and Vector2(p.x - _raid_found.x, p.z - _raid_found.z).length() > RAID_LEFT:
+			_raid_found = Vector3.INF
+		if not drag_active and _raid_pullover and _raid_found == Vector3.INF and nearest != null and speed < PULL_SPEED and gap < PULL_DIST and auto != "still":
 			if _still <= 0.0:
 				_log("stopping by unit %d (%.1f m between the bumpers; pulled over after %.1f s still)" % [nearest.number, gap, PULL_HOLD])
 			_still += dt
@@ -1252,6 +1256,7 @@ func _end(how: String) -> void:
 	raid_chase = false
 	_raid_owns_chase = false
 	_raid_pullover = true
+	_raid_found = Vector3.INF
 	_raid_t = 0.0
 	var lost = _chaser()
 	match how:
@@ -1502,6 +1507,10 @@ const RAID_FAR := 200.0
 ## every chaser (PT-34: koguty 2 from a raid was lost in 8 s, the cars came in near ESCAPE_DIST).
 const RAID_HOLD := 15.0
 const RAID_ESCAPE := 160.0
+## A raid comes to a car that stands at a meet: standing there is no stop. A pull-over counts only once
+## the car has been this far from where the raid found it (build 22 play-test: the night race began
+## under Bogdan's check, 1.5 s after the cordon's cars turned chasers beside a car that never moved).
+const RAID_LEFT := 25.0
 
 
 func raid(at: Vector3, n: int, lvl := 2, hold := RAID_HOLD, allow_pullover := true) -> int:
@@ -1566,6 +1575,7 @@ func raid(at: Vector3, n: int, lvl := 2, hold := RAID_HOLD, allow_pullover := tr
 		_engage(u, "chaser")
 	if _raid_owns_chase:
 		_raid_pullover = allow_pullover
+		_raid_found = car.global_position
 	raid_chase = true
 	_raid_t = hold
 	_log("raid at %.0f, %.0f: %d cars" % [at.x, at.z, placed.size()])

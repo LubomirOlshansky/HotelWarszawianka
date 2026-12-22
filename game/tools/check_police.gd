@@ -1157,6 +1157,32 @@ func _stadium_raid_pull_over() -> void:
 			"the exception ends with the meet pursuit and an ordinary stop still gates staging")
 
 
+## Build 22 play-test: a car that stands through the raid is not pulled over as the race starts; once
+## it has driven off, a stop beside a chaser counts as ever.
+func _raid_found_standing() -> void:
+	_fresh(true)
+	var from: Vector3 = car.global_position
+	var sent: int = p.raid(from, 3, 2, 0.0)
+	var beside := func() -> void:
+		for u: Unit in p._engaged:
+			u.dist = 7.0
+			u.sees = true
+			u.driver.pos.y = car.global_position.y
+	beside.call()
+	for k in 20:
+		if p.phase == Police.Phase.CHASE:
+			p._chase_frame(Police.PULL_HOLD)
+	_case("raid finds a standing car", sent > 0 and p.phase == Police.Phase.CHASE and not p.control_car(car, DT),
+			"a car that has not moved since the raid keeps its pedals")
+	car.global_position = from + Vector3.RIGHT * (Police.RAID_LEFT + 1.0)
+	beside.call()
+	p._chase_frame(DT)
+	car.global_position = from
+	beside.call()
+	p._chase_frame(Police.PULL_HOLD + DT)
+	_case("raid stops a car that drove off", p.phase == Police.Phase.PULLOVER, "a stop after driving away is a pull-over, also back at the meet")
+
+
 ## Fill the real police car and unit pools, then release and reuse the dedicated scene slot.
 func _stadium_scene_pool() -> void:
 	_fresh(true)
@@ -1513,6 +1539,7 @@ func _chase_regressions() -> void:
 	await _occluded_pull_over()
 	_interrupted_pull_over()
 	_drag_pull_over()
+	_raid_found_standing()
 	_stadium_raid_pull_over()
 	await _stadium_scene_pool()
 	_occluded_lizak()
