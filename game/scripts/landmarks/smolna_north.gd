@@ -104,7 +104,7 @@ const S10_ROOF := Color("#5d5250")
 const S10_FASCIA := Color("#45454a")
 const S10_RED := Color("#d5333c")
 ## The stair and lift room on the roof, in the east front's frame (north of the corner, back from the face).
-const S10_ROOM := Rect2(13.5, -8.9, 9.6, 7.7)
+const S10_ROOM := Rect2(13.5, -9.22, 9.6, 8.0)
 const S10_ROOM_H := 2.3
 const S10_VENTS: Array[Vector2] = [Vector2(7.5, -6.6), Vector2(28.5, -6.4), Vector2(35.5, -6.4)]
 const S10_FLAT := 5.9
@@ -684,9 +684,9 @@ func _s10_street_side(base: float, sills: Array[float], look: Array) -> void:
 	kit_face(0.03)
 	kit_reel_tag("shop_street", 0, 0)
 	kit_curtain_grid(2.75, 5.55, [low + 0.12, low + 1.95, high - 0.12], 2, S10_SHOP_GLASS, S10_FASCIA.darkened(0.25),
-			[], M_PAVILION + 0.9375, 0.09, 0.10, true)
+			[Vector2i(0, 0), Vector2i(1, 0)], pack_pane(0, 0.0, HOME_PALE), 0.09, 0.10, false, pack_pane(0, 0.0, HOME_AMBER))
 	kit_curtain_grid(7.05, 8.35, [low + 0.05, low + 1.95, high - 0.12], 1, Color("#a98c4d"), S10_FASCIA.darkened(0.25),
-			[], M_PAVILION + 0.90625, 0.09, 0.10, true)
+			[], pack_pane(0, 0.0, HOME_PALE), 0.09, 0.10, false, pack_pane(0, 0.0, HOME_AMBER))
 	kit_face(0.0)
 	kit_ledge(0.02, width, base + S10_FASCIA_LOW, S10_FASCIA_TOP - S10_FASCIA_LOW, S10_FASCIA, 0.24)
 	kit_face(0.24)
@@ -712,7 +712,8 @@ func _s10_yard_sides(base: float, sills: Array[float], look: Array) -> void:
 
 
 ## The corner shop: a pale plinth, dark-framed display glass, a deep recessed entrance beside the
-## slab, and a heavy sign band that overhangs the pavement on both streets.
+## slab, and a heavy sign band that overhangs the pavement on both streets. The glass is lit all
+## night in the homes' two warm tones: the pavilion glass burns out to plain white.
 func _s10_shop(base: float) -> void:
 	_g = base
 	var low := base + 0.52
@@ -731,11 +732,11 @@ func _s10_shop(base: float) -> void:
 	kit_reel_tag("shop_entrance", 0, 0)
 	kit_face(-2.1)
 	kit_curtain_grid(0.35, door_end - 0.2, [base + 0.78, base + 2.95, high - 0.06], 3, S10_SHOP_GLASS, frame,
-			[], M_PAVILION + 0.90625, 0.10, 0.12, true)
+			[], pack_pane(0, 0.0, HOME_PALE), 0.10, 0.12, false, pack_pane(0, 0.0, HOME_AMBER))
 	kit_face(0.0)
 	kit_reel_tag("shop_south", 0, 0)
 	kit_curtain_grid(door_end + 0.45, width - 0.06, [low, base + 2.42, high], 3, S10_SHOP_GLASS, frame,
-			[], M_PAVILION + 0.90625, 0.12, 0.13, true)
+			[Vector2i(2, 0), Vector2i(4, 0), Vector2i(5, 0), Vector2i(1, 1), Vector2i(4, 1)], pack_pane(0, 0.0, HOME_PALE), 0.12, 0.13, false, pack_pane(0, 0.0, HOME_AMBER))
 	_s10_posters(door_end + 0.45, width - 0.06, 3, base, [Color("#2f8f9c"), Color("#b5486b"), SN_CLEAR])
 	_kbox(0.0, door_end, -2.1, 0.02, base - 0.9, base + 0.75, S10_STEP)
 	kit_stair_flight(_w(door_end * 0.5, 1.72), _w(door_end * 0.5, 0.02), _s10_ground(_w(door_end * 0.5, 1.72)), base + 0.75,
@@ -745,7 +746,7 @@ func _s10_shop(base: float) -> void:
 	width = kit_front(S10_SHOP[1], S10_SHOP[2])
 	kit_reel_tag("shop_east", 0, 0)
 	kit_curtain_grid(0.06, width - 0.25, [low, base + 2.42, high], 6, S10_SHOP_GLASS, frame,
-			[], M_PAVILION + 0.90625, 0.12, 0.13, true)
+			[Vector2i(2, 0), Vector2i(4, 0), Vector2i(5, 0), Vector2i(1, 1), Vector2i(4, 1)], pack_pane(0, 0.0, HOME_PALE), 0.12, 0.13, false, pack_pane(0, 0.0, HOME_AMBER))
 	_s10_posters(0.06, width - 0.25, 6, base, [Color("#6f63b8"), Color("#c07a3a"), SN_CLEAR, Color("#b5486b"), SN_CLEAR, Color("#2f8f9c")])
 	_s10_sign(base)
 
@@ -796,12 +797,11 @@ func _s10_sign(base: float) -> void:
 	kit_letters("SOLARIUM  FITNESS  FRYZJER", width * 0.5, low + 0.40, 0.56, S10_LETTER, M_LAMP, true)
 	width = kit_front(band[0], band[1])
 	kit_reel_tag("sign_south", 0, 0)
-	kit_letters("SIŁOWNIA", 2.75, low + 0.40, 0.56, S10_LETTER, M_LAMP, true)
+	kit_letters("SIŁOWNIA", 2.1, low + 0.40, 0.56, S10_LETTER, M_LAMP, true)
 	kit_reel_tag("sign_ten", 0, 0)
 	_s10_ten(width - 2.2, low - 0.32, 2.8)
-	kit_face(0.22)
 	kit_reel_tag("sign_name", 0, 0)
-	kit_letters("DYCHA", width - 2.1, low + 0.42, 0.66, Color("#ffffff"), M_LAMP)
+	kit_letters("DYCHA", width - 5.25, low + 0.36, 0.66, S10_LETTER, M_LAMP, true)
 
 
 ## The big red 10 that rises through the sign band: a bar and an oval ring, glowing after dark.

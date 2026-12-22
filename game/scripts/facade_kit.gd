@@ -2056,7 +2056,7 @@ func _reel_pane(a: Vector3, b: Vector3, d: Vector3, mode: float) -> float:
 		return mode
 	var row: Dictionary = _reel_tag.duplicate()
 	var lamp := mode >= M_LAMP and mode < M_LAMP + 1.0
-	row["kind"] = "sign" if lamp else ("shop" if mode < M_ATTIC else "window")
+	row["kind"] = "sign" if lamp else ("shop" if mode < M_ATTIC or String(_reel_tag["face"]).begins_with("shop") else "window")
 	row["right"] = (b - a).normalized()
 	row["up"] = (d - a).normalized()
 	row["out"] = Vector3(_b.x, 0.0, _b.y)

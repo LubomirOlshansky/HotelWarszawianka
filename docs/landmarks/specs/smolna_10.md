@@ -17,7 +17,7 @@ ul. Smolna 10, the post-war slab of flats on the north side of Smolna, footprint
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
 | Slab | three stepped runs, 30.7 m | one straight block, 44.1 x 9.6 m, 27.8 m high, eight rows over a ground floor (storey 2.66 m) | fixed: one prism on the surveyed corners, the steps are gone |
-| Stair and lift room | none | one room 9.6 x 7.7 m, 2.3 m over the parapet, nearer the west side, 13.5 m from Smolna | fixed: added with its pale edge |
+| Stair and lift room | none | one room 9.6 x 8.0 m, 2.3 m over the parapet, almost flush with the west wall, 13.5 m from Smolna | fixed: added with its pale edge |
 | Roof vents | none | three low boxes along the west side | fixed: added |
 | Corner shop | (54, 74), 4.3 m, 16 x 11 m | one storey, 15.6 x 10.5 m, dark flat roof with a pale edge | fixed: rebuilt with the entrance recess and the overhanging band |
 | Młotek | Smolna 8, east of the car park | separate high-rise | not ours: its own site |
@@ -60,7 +60,7 @@ Profile: flats_warm
 | --- | --- | --- | --- | --- |
 | letters | the sign band on Smolna and the car park side | white | all night | kit_letters in M_LAMP |
 | crown | the red 10 at the shop's corner | red #d5333c | all night | _s10_ten in M_LAMP |
-| lobby | shop glass and the entrance recess, with lit posters | warm white, coloured posters | all night | kit_curtain_grid, pavilion glass |
+| lobby | shop glass and the entrance recess, with lit posters | pale warm and amber, coloured posters | all night | kit_curtain_grid in home panes, rank 0 |
 
 The flats are homes, not an office (F, 2026-12-22): `kit_home_window` gives every room its own warmth and its own curtains, blind or TV, brighter towards the ceiling. A glazed balcony lights with its flat.
 
@@ -77,7 +77,7 @@ L2. Triangle budget 3000. About half of it is windows with curtains, a quarter t
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
 | slab | prism, `_s10_parapet` | 44.1 x 9.6 x 27.8 m | surveyed corners | plaster, felt roof | 1 |
-| roof room | prism and `kit_ledge_ring` | 9.6 x 7.7 x 2.3 m | 13.5 m from Smolna, west side | plaster | 1 |
+| roof room | prism and `kit_ledge_ring` | 9.6 x 8.0 x 2.3 m | 13.5 m from Smolna, west side | plaster | 1 |
 | corner stack | `kit_balcony_run` solid, `kit_home_window` | 3.4 m wide, 1.1 m deep, 8 floors | Smolna corner | plaster, glazing | 2 |
 | windows | `kit_home_window` | 3.2 x 1.27 m, four lights | 7 columns x 8 floors | white frames, curtains | 3 |
 | small balconies | `kit_balcony_run` glass, `kit_casement` | 1.6 m wide, 0.95 m deep | 3 stacks, 6 upper floors | frosted glass | 3 |
