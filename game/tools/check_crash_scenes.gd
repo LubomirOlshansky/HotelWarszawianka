@@ -1026,17 +1026,21 @@ func _check_minor_pass(traffic: Traffic, wrecks: Array, digest: PackedStringArra
 	traffic.remove(d)
 
 
-## A race can start with a scene still standing. A town car in its queue stays solid; a racer in the
-## same lane keeps its squeeze and gets out past the wrecks.
+## A race can start with a scene still standing. A town car in its queue stays solid. A racer off the
+## recovery ladder (Kebabulo's quick `race_knot`) keeps its squeeze; one on the ladder, whose
+## squeezes only the ladder grants, changes lane and drives out past the wrecks within RACER_PAST_MOST s.
 func _check_racer_squeeze(traffic: Traffic) -> void:
+	const RACER_PAST_MOST := 45.0
 	var hint := traffic.scene_hint
+	var g := traffic.graph
 	traffic.player_pos = Vector3(hint.span.x, 0.0, -12.0)
 	traffic.player_on_road = true
 	for racer: bool in [false, true]:
 		var d := traffic.add_car(hint.edge, hint.lane, hint.span.x - 12.0, 0, Color.WHITE)
 		if racer:
 			d.race_accel = 4.0
-			traffic.race_to(d, hint.edge, traffic.graph.distances_to(hint.edge))
+			traffic.race_to(d, g.e_b[hint.edge], g.distances_to(g.e_b[hint.edge]))
+			d.race_knot = 3.0
 		d.squeeze = 2.0
 		traffic._drive(d, 1.0 / 60.0)
 		if racer and d.squeeze <= 0.0:
@@ -1044,6 +1048,16 @@ func _check_racer_squeeze(traffic: Traffic) -> void:
 		elif not racer and d.squeeze > 0.0:
 			problems.append("scene queue: a town car could drive through the queue behind a scene")
 		traffic.remove(d)
+	var r := traffic.add_car(hint.edge, hint.lane, hint.span.x - 12.0, 0, Color.WHITE)
+	r.race_accel = 4.0
+	traffic.race_to(r, g.e_b[hint.edge], g.distances_to(g.e_b[hint.edge]))
+	var t := 0.0
+	while t < RACER_PAST_MOST and r.edge == hint.edge and r.s <= hint.span.y:
+		traffic._process(1.0 / 60.0)
+		t += 1.0 / 60.0
+	if r.edge == hint.edge and r.s <= hint.span.y:
+		problems.append("scene queue: a racer still stands behind a live scene after %.0f s" % RACER_PAST_MOST)
+	traffic.remove(r)
 
 
 func _check_scene_departures(map: Node3D, digest: PackedStringArray) -> void:
