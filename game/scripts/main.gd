@@ -3087,23 +3087,11 @@ func _build_crash_scenes() -> void:
 	# Road life (2026-11-26): the sobriety check reads the pub's beer.
 	crash_scenes.tipsy = func() -> float: return tapczan.tipsy.amount if tapczan != null and tapczan.tipsy != null else 0.0
 	crash_scenes.entrance_near = func(at: Vector2, reach: float) -> bool: return hud != null and hud.markers.entrance_near(at, reach)
-	crash_scenes.hushed = _street_quiet
+	crash_scenes.hushed = func() -> bool: return (police != null and police.phase != 0) or _guide_on() or (first10 != null and first10.guided()) \
+			or (moments != null and moments.playing()) or activities.hush_street()
 	crash_scenes.start(self, car, flags.crash_flag if first10 == null or not first10.guide else "")
 	road_life = RoadLife.make(_build_ctx(), self, crash_scenes.hushed) as RoadLife  # the ambulance, Zielone!: quiet alike
-	for owner: Node in [packs, life]:
-		if owner != null:
-			owner.hushed = _street_quiet
-	Rules.introduce([crash_scenes, road_life, packs, life])
-
-
-## No street moment starts, and an unseen one leaves: a chase of the player, the first lesson, a race,
-## or a story scene (a cinematic, or a card of the activity that holds the player).
-func _street_quiet() -> bool:
-	if (police != null and police.phase != 0) or _guide_on() or (first10 != null and first10.guided()) \
-			or (moments != null and moments.playing()):
-		return true
-	var on := activities.current()
-	return on != null and (on.target_source() == "race" or on.scene_on())
+	Rules.introduce([crash_scenes, road_life, packs, life], crash_scenes.hushed)
 
 
 # --- the boat race ---------------------------------------------------------------------------

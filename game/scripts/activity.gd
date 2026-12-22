@@ -374,7 +374,7 @@ func busy() -> bool:
 	return phase == Phase.RUN or (phase == Phase.OFFER and offer_busy)
 
 
-## A card of its own holds the player now: a scene, not a drive (main.gd `_street_quiet`).
+## A card of its own holds the player now: a scene, not a drive (activities.gd `hush_street`).
 func scene_on() -> bool:
 	return busy() and _card_up and cards_hold
 

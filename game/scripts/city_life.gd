@@ -658,7 +658,7 @@ var _dive_t := 0.0
 var _dive_say_t := -DIVE_SAY_GAP
 var _enc_t := 30.0
 ## The street's beat: the other owners' `moment_status` (road_rules.gd `introduce`), true while nothing
-## new may start (main.gd `_street_quiet`), this owner's memory, and the staged moment the player has
+## new may start (main.gd `_build_crash_scenes`), this owner's memory, and the staged moment the player has
 ## not seen yet: its kind and its riders ("" none).
 var peers: Array[Callable] = []
 var hushed: Callable

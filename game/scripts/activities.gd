@@ -192,6 +192,13 @@ func _napkin_line(a: Activity) -> void:
 		a.hud.show_note(Lang.pick(head[0], head[1]), "%d. %s" % [StoryArc.number(id), Lang.pick(line[0], line[1])], NAPKIN_PAPER)
 
 
+## A race, or a story scene (a card that holds the player), is on: the street stages nothing (main.gd
+## `_build_crash_scenes`, road_rules.gd).
+func hush_street() -> bool:
+	var on := current()
+	return on != null and (on.target_source() == "race" or on.scene_on())
+
+
 ## The activity that is on, or null.
 func current() -> Activity:
 	for a in list:

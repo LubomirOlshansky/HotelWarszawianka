@@ -132,7 +132,7 @@ var map: Node3D
 var dialogue: Node
 var hud: CanvasLayer
 ## The street's beat (road_rules.gd `introduce`): a club's performance is one of its small moments.
-## The other owners' `moment_status`, and true while nothing new may start (main.gd `_street_quiet`).
+## The other owners' `moment_status`, and true while nothing new may start (main.gd `_build_crash_scenes`).
 var peers: Array[Callable] = []
 var hushed: Callable
 var _recency := Rules.Recency.new()

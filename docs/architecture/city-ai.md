@@ -333,7 +333,7 @@ traffic Driver because the campus paths are not in the lane graph.
   `Recency`, and ask the others' `moment_status` before staging anything. Big moments share a slot
   and `major_gap`, small ones have `small_gap`, `apart` keeps the sizes from landing together, and
   a kind the player saw rests `kind_gap` (`pacing.json` `street_moments`). main.gd introduces the
-  owners (`Rules.introduce`) and gives them one quiet test (`_street_quiet`: a race, a chase, the
+  owners (`Rules.introduce`) and gives them one quiet test (`_build_crash_scenes`: a race, a chase, the
   first lesson, a story scene). `tools/street_beat.py` prints the rate, the quiet, the repeats and the
   misses from `tools/street_sample.sh` reports.
 - Traffic owns `walker_index.gd` for the live shortcut check. Pavement walkers, active crowds

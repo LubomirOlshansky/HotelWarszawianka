@@ -246,12 +246,15 @@ func _beat_rules() -> void:
 
 	# Everyone asks everyone else, never themselves; a switched-off owner is no peer.
 	var owners: Array = [PeerFake.new(), null, PeerFake.new(), PeerFake.new()]
-	Rules.introduce(owners)
+	var quiet_test := func() -> bool: return true
+	Rules.introduce(owners, quiet_test)
 	for owner: PeerFake in owners.filter(func(o: Variant) -> bool: return o != null):
-		_want(owner.peers.size() == 2 and not owner.peers.has(Callable(owner, "moment_status")), "introduce() left an owner alone or asking itself")
+		_want(owner.peers.size() == 2 and not owner.peers.has(Callable(owner, "moment_status")) and owner.hushed == quiet_test,
+				"introduce() left an owner alone, asking itself or without the quiet test")
 
 
 class PeerFake:
+	var hushed: Callable
 	var peers: Array[Callable] = []
 
 	func moment_status() -> Dictionary:

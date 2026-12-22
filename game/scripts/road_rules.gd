@@ -245,8 +245,9 @@ class Recency:
 		return row[0] if clock - float(row[1]) < SITE_GAP else Vector2.INF
 
 
-## Every owner asks every other one. Null owners (a system switched off) are left out.
-static func introduce(owners: Array) -> void:
+## Every owner asks every other one, and all share one `quiet` test. Null owners (a system switched
+## off) are left out.
+static func introduce(owners: Array, quiet: Callable) -> void:
 	for owner: Variant in owners:
 		if owner == null:
 			continue
@@ -255,6 +256,7 @@ static func introduce(owners: Array) -> void:
 			if other != null and other != owner:
 				peers.append(Callable(other, "moment_status"))
 		owner.peers = peers
+		owner.hushed = quiet
 
 
 static func ask(peers: Array[Callable]) -> Array:
