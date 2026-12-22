@@ -1,0 +1,102 @@
+# Eventful drives: the plan (F, 2026-12-22)
+
+F: "we drive from A to B a lot; make something keep happening: random road works, an ambulance
+flying past, police chasing someone, mopeds we knock over, people jumping aside, police stopping
+people in the street. You should feel Warsaw."
+
+Research and measurements: [docs/research/2026-12-22-eventful-drives.md](../research/2026-12-22-eventful-drives.md).
+This plan picks and orders work from [chases-and-living-street.md](chases-and-living-street.md)
+(phases 2, 4, 6) and [street-encounters.md](street-encounters.md), and adds the police pursuit, the
+motorcade and the tram trouble. A Codex Sol review checked it against the code on 22 Dec (section 8).
+**Status: a proposal. Nothing is built before F's go and the build 22 cut.**
+
+## 1. F's list against the game today
+
+| F asked for | Today | This plan |
+| --- | --- | --- |
+| Ambulance, fire engine | In the game, about once in five minutes on an avenue. Nothing is at the end of the run | Pack 2 gives it somewhere to arrive |
+| Mopeds you knock over | E-scooters: in the game. Moped and motorbike riders: built, PR #1734, waiting for its phone test | Nothing to add first |
+| People jumping aside | In the game for single walkers; a better leap is in #1734. Queues, cafés and stops ignore the car | Pack 2: groups scatter |
+| Police stopping people | A taxi check on bigger roads, a breath test at night | Pack 1: on side streets too |
+| Police chasing someone else | **Missing** | Pack 1 |
+| Random road works | **Missing on the road.** One dug-up pavement a day in the whole city, and closures at the map's edge | Pack 1 beside the road, pack 2 in the lane |
+
+## 2. Rules
+
+1. On the player's way, 6-12 driving seconds ahead, created out of view (`route_ahead.gd`).
+2. Understood in three seconds from above, with the sound off: the first cue is big and moves. No card, toast, icon or marker.
+3. Nobody has to stop, and nothing pays for hitting or scaring people.
+4. Avenues: something small every 40-60 moving seconds, something big every 90-120 s, one big thing at a time. Side streets: something small about every minute.
+5. The same kind not twice in 5 minutes once it was seen. A missed one may come back.
+6. The road stays passable. Nothing starts in a race, a chase of the player, a story scene or the first lesson, and a running event leaves when one of those begins.
+7. Never on a delivery ring, a story entrance, a race start or a checkpoint.
+8. Owners keep their own timers and ask each other (ADR-0021). No director.
+
+## 3. Pack 1: the first set (about 15 agent-days, in this order)
+
+| # | PR | Owner | Days |
+| --- | --- | --- | --- |
+| 1 | **Beat and memory.** Small moments get their own spacing; the shared slot stays for big ones only (today any active one blocks all). A "seen" memory per kind. `packs.gd` and `city_life.gd`'s staged moments join. A story-scene gate. The sample tool prints rate, quiet gap, repeats by kind and missed placements | `road_rules.gd`, `pacing.json`, `street_sample.sh` | 2 |
+| 2 | **Side-street pilot: the parcel avalanche.** A courier turns with a tall bright stack, it topples, boxes roll to the gutter and you scatter them. At surveyed setbacks and forecourts on Hoża and Powiśle, because mapped footways are mostly under 3 m wide. Whole footprint checked against the road, parked cars and walkers; a walking gap stays open. Judged on phone-size pictures at 40 m before PR 3 starts | `crash_scenes.gd` schedules, new `pavement_scenes.gd` stages, `soft_things.gd` owns the boxes | 3 |
+| 3 | **Two more on the same stage.** Two officers write up a scooter rider; the city guard clamps a car while its owner pleads | as PR 2 | 2 |
+| 4 | **Cheap ones with actors we have.** An Elka stalls at green, a dog runs after a courier's bag, a shop queue splits when a second till opens | `road_life.gd`, `city_life.gd`, `crowds.gd` | 1.5 |
+| 5 | **Pościg.** A dark Pasatini tears past with a patrol car behind it, lights and siren on, then both are gone. On the next bigger road ahead you may find the same car pulled over, the officer at its window: the taxi check's scene with another car. No reward and no card | `road_life.gd` (the ambulance's slot, so never both); a patrol from the police pool through `police.gd`, in a role that sees nothing and never turns on the player | 3 |
+| 6 | **Roboty drogowe, beside the road.** A dig with cones, a small digger, one worker digging and three watching, in a new place each session. Off the driving lane | `crash_scenes.gd` places, `edge_roadworks.gd` parts, `soft_things.gd` cones | 2 |
+| 7 | Measure again, play real deliveries, tune, phone benches | | 1.5 |
+
+Why this order: side streets are where nothing happens at all, and PRs 1-2 are what every later event
+stands on. If F wants the pursuit first, PR 5 can follow PR 1 directly.
+
+## 4. Later packs
+
+**Pack 2, the city's own stories (about 11 days).** Fire with an end: smoke from a window, the engine
+arrives, a burnt kebab is carried out (1.5) · Kolumna rządowa: black cars with blue lamps push through,
+inside a man with a kebab (1) · Awaria tramwaju: a tram stands, everyone gets out and walks along the
+track (1.5) · queues, cafés and stops scatter (2) · a bus asks to be let out (0.8) · a sofa that won't fit
+the gate (0.7) · **road works that take a lane** (3-4).
+
+Lane works wait because only 3 of 8 cars got round a blocked avenue lane in the 21 Dec census. They
+need the traffic owner's bypass fix and one shared "this lane is closed" contract for traffic, racers, the
+arrow and job targets.
+
+**Pack 3, the city changes (about 8 days).** A street really closed, with a detour (4) · a mass evening
+bike ride (1.5) · umbrellas opening in rain (0.5) · a snowplough (1) · a Christmas tree longer than the car (0.6).
+
+## 5. Done means
+
+The same 14 drives before and after, one definition of a moment:
+
+| Measure | Now | Pack 1 target |
+| --- | --- | --- |
+| Moments per moving minute, avenues by day | 0.8 | 1.5 |
+| Moments per moving minute, Hoża and Powiśle | 0 and 0.5 | about 1 |
+| Longest quiet stretch | 87-150 s | 60 s avenues, 90 s side streets |
+| Same kind twice in 5 minutes | not measured | never |
+
+The arithmetic: one moment a minute with a five-minute memory needs at least five kinds a side street can
+host. Pack 1 gives Hoża seven (parcels, scooter stop, clamp, dog, queue, dig, Elka); if a third fail to
+place, about 1 a minute is left.
+
+The bot cannot prove the rest. Real deliveries with collisions, a reroute and a job starting mid-event
+show that the road stays passable (`play-tester`). PRs 1, 2, 5 and 6 need the audit's GO (per-frame code).
+
+## 6. Phone cost
+
+- Draw calls, estimated: pursuit +0 (existing car pools), pavement scenes +1 (boxes), digs +1-2, only while in view.
+- Script: living traffic already takes most of its allowance (about +0.2 ms on the A56 against +0.25 ms), so the pursuit is two cars with bounded speed in ordinary traffic motion, for a few seconds. A56 and iPhone 11 benches with each event forced on, before merge.
+
+## 7. F's calls (defaults)
+
+| Call | Default |
+| --- | --- |
+| What is built first | Pack 1 in the order above, after build 22 |
+| How busy | One big thing every 90-120 s |
+| Bumping the runaway | An ordinary bump, no reward |
+
+## 8. What the review changed
+
+- The pursuit was a race to a shared stop with a reward for ramming. Two race cars choose their own lanes and would not arrive together, the patrol's siren would slow the car it chases, and a bump does not catch a car. It is now a short drive-by with a separate ending.
+- Lane-taking works moved from pack 1 to pack 2.
+- The side-street scenes start as one pilot on surveyed spots instead of three placed anywhere.
+- The first targets contradicted each other and needed more kinds than the pack had. PR 4 was added and the targets lowered.
+- Pack 1 grew from 12 to 15 days.

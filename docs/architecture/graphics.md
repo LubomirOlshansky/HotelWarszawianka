@@ -34,6 +34,7 @@ after the scale-up, so they stay sharp and need no 3D transparency.
 | `map_edge.gdshader` | Land past the map edge |
 | `panel.gdshader` | W4 and W5 of the walls look: every light fence and hedge (W5: all light rows but the tram's railing) as instanced 2 m panels (one `Panels` MultiMesh a sector, `barrier_look` `panels` only): posts, rails, bars and a tint fill by the pixel rule (`panel_rule.gd`), the row's numbers from a rows texture, `discard` holes (`tiers.gd` panel_holes), no shadow; W5: sagging and leafy tops, closed rows (wood, hoarding, hedges) with joints and no holes, leaves on a green fence, the gap (squashed in vertex) and a wood gap's two boards; 3 of the lit budget |
 | `poster.gdshader`, `led_screen.gdshader`, `spire_*.gdshader`, `event_fog.gdshader` | Single landmarks and events |
+| `chain_front.gdshader` | The chain stores' fronts (one `ChainFronts` mesh a sector, `front_kit.gd` boxes, both city paths): own colour, lit glazing and glowing word and mark at night, cut by the see-through ghost with the wall they hang on (OP21-F1; `main.gd` feeds it through `map_builder.gd` `ghost_extras()`), no shadow |
 | `wall_mark.gdshader` | W9 of the walls look: the words painted on walls and the hoardings' banners (one `Slogans` mesh a sector, `barrier_look` `typed` and `panels` only; `wall_marks.gd` draws the atlas): poster.gdshader's day look with no emission (paint darkens at night with its wall), holed and ghosted with the wall as building.gdshader is (`main.gd` sets its values); no shadow; 14 of the lit budget |
 | `post.gdshader`, `vhs.gdshader` | Full-screen passes |
 | `title.gdshader`, `chrome.gdshader`, `solo.gdshader` | Title screen, wordmark, landmark review look |
@@ -48,6 +49,34 @@ and the weekday, time_of_day.gd `night_share_at`; a lit-window rule compares its
 rain reads these, never its own copy; the night's numbers behind them are one table,
 `night_look.gd`. The night's globals, the layers that read them and the rules for a new light
 element: [night.md](night.md) (`check_night_sync`).
+
+### Curtain wall profiles
+
+`glass_mode` is a global integer with a project default of 0. `main.gd` writes it from
+the resolved tier in `_set_quality`. Mode 0 uses the legacy skin. Medium uses mode 1
+and High, Ultra and Max use mode 2. Modes 1 and 2 share the A1a module and occupancy
+treatment. Low and lite always use mode 0.
+
+`game/data/glass_profiles.json` is the 64-row ledger. Run
+`python3 -I tools/glass_profiles.py` to regenerate the named IDs in `glass_profiles.gd`
+and the constants in `building.gdshader`. The shader IDs check runs the generator
+with `--check` and exercises the serialized mesh and lite material swap. Both city
+digests include the ledger and the generated IDs.
+
+| ID | Pilot surface | Family | Bay × storey (m) | Datum above grade (m) | Use |
+| ---: | --- | --- | --- | ---: | --- |
+| 8 | Skyliner shaft | Navy | 1.50 × 4.00 | 0 | Office |
+| 9 | UNIT shaft | Navy | 1.50 × 4.05 | 27 | Office |
+| 20 | Spire shaft | Navy | 1.50 × 3.90 | 10 | Office |
+| 28 | Cosmopolitan shaft and overhang | Navy | 3.00 × 3.20 | 17.5 | Flat |
+| 31 | Plater49 hotel shaft | Silver-blue | 1.60 × 3.80 | 16.5 | Hotel |
+| 33 | Q22 shaft and wing | Green/charcoal | 1.50 × 3.70 | 0.4 | Office |
+
+The shared encoder writes `M_GLASS + id / 128.0` to `UV2.x`. The shader decodes
+from the flat varying and checks the range and step before looking up a row.
+Row 0 has safe dimensions and zero profile effect. The unbound rows are reserved
+for later work. Palace, Złota 44, Warsaw Towers and Asbud keep profile zero.
+Physical `M_PANE` retains its class, rank and tone fields.
 
 ## 3. Quality: tiers and the governor
 

@@ -114,7 +114,7 @@ func build() -> void:
 		_add_parking_meter(st, m[0], float(m[1]))
 		count += 1
 
-	pour(st.commit(), true, "MdmSquareDressing", Vector2(-525.0, 1340.0))
+	pour(st, true, "MdmSquareDressing", Vector2(-525.0, 1340.0))
 
 	var parked: Callable = ctx.get("parked", Callable())
 	if parked.is_valid() and not car_spots.is_empty():

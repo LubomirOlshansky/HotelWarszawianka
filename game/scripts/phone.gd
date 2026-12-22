@@ -26,6 +26,7 @@ var _ride := {}
 ## Keep the row the player saw across close, including the exact part or stand.
 var _suggestion := {}
 var _offer_owner: Object
+const NEXT_LINE_MS := 3000
 var _flight_pin: Dictionary = {}
 var _skip_id := ""
 var _skip_attempt := -1
@@ -56,7 +57,8 @@ func wire(h: CanvasLayer) -> void:
 
 
 ## The facts phone_rules.gd `model` draws from. Pause can read them without replacing the shown row.
-func facts(remember := true) -> Dictionary:
+## `search` false leaves out the nearest job: finding it walks the whole road graph (~10 ms).
+func facts(remember := true, search := true) -> Dictionary:
 	var wallet: Variant = m.get("wallet")
 	var jobs_done := 0
 	if wallet != null:
@@ -88,13 +90,77 @@ func facts(remember := true) -> Dictionary:
 	elif not f.busy:
 		if f.story.get("action") in ["complete", null]:
 			f["garage_buy"] = _garage_buy()
+			f["garage_entry"] = m.get("garage").quest_entry() if not (f.garage_buy as Array).is_empty() else {}
 		var jobs := m.get("jobs") as Jobs
 		if not f.has("garage_buy") or (f.garage_buy as Array).is_empty():
-			if jobs != null and not bool(m.get("flying")) and jobs.places_available():
+			if search and jobs != null and not bool(m.get("flying")) and jobs.places_available():
 				f["trip"] = jobs.preview_stand()
+	var guide: Variant = m.get("first10")
+	var stories: Variant = m.get("stories")
+	# No story before the first kebab, nor a chapter the city cannot offer yet.
+	f["story_held"] = (guide != null and guide.has_method("first_win_waits") and bool(guide.first_win_waits())) \
+			or stories == null or not bool(stories.has_guidance())
 	if remember:
 		_suggestion = f
 	return f
+
+
+## The one next step (phone_rules.gd `next_step`): pause, the full map and the driving screen read it here.
+func next_step() -> Dictionary:
+	return Rules.next_step(facts(false))
+
+
+var _line: Array = []
+var _line_ms := -NEXT_LINE_MS
+var _line_job: Array = []
+## The nearest job as last searched for, and where the car stood then: standing still never searches twice.
+const TRIP_MOVED_M := 8.0
+var _trip_step := {}
+var _trip_at := Vector2.INF
+
+
+## Whether the nearest job is worth a search now: on the ground, no chosen pin, and the jobs are free.
+func _can_search() -> bool:
+	var jobs := m.get("jobs") as Jobs
+	return jobs != null and not bool(m.get("flying")) and current_pin().is_empty() and jobs.places_available()
+
+
+## The driving screen's quiet line [pl, en] ([] none): only while nothing is on (`free`) and the phone
+## is the player's. The nearest job is searched for once where the car stands, so no driving frame pays
+## for it; on the move the line keeps the job's name and leaves out the metres, which would be old.
+func next_line(free: bool) -> Array:
+	if not free or not hud._phone_button.visible or busy():
+		_line_ms = -NEXT_LINE_MS
+		_trip_at = Vector2.INF
+		return []
+	var now := Time.get_ticks_msec()
+	if now - _line_ms >= NEXT_LINE_MS:
+		_line_ms = now
+		var standing: bool = hud._kmh < 1
+		var step := Rules.next_step(facts(false, false))
+		if step.is_empty() and standing and _can_search():
+			var at: Vector3 = m.call("_vehicle_position")
+			var here := Vector2(at.x, at.z)
+			if here.distance_to(_trip_at) > TRIP_MOVED_M:  # INF: never searched since the last job
+				_trip_at = here
+				_trip_step = Rules.next_step(facts(false, true))
+			step = _trip_step
+		var said: Array = step.get("short", step.get("line", []))
+		if step.get("kind") == "trip":
+			_line_job = [str(step.title[0]).get_slice(" · ", 0), str(step.title[1]).get_slice(" · ", 0)]
+		elif standing or not step.is_empty() or bool(m.get("flying")):
+			_line_job = []
+		else:
+			said = _line_job
+		var head := Rules.words("next_line")
+		_line = [] if said.is_empty() else [str(head[0]) % said[0], str(head[1]) % said[1]]
+	return _line
+
+
+## Pause's UP NEXT button: the same tap as the phone's own row, on facts read again now.
+func take_next(step: Dictionary) -> void:
+	facts()
+	_next(str(step.kind), str(step.id))
 
 
 ## The map pin and an accepted delivery pointer both count as an explicit choice.

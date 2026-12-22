@@ -79,6 +79,9 @@ delegate file dumps, logs and shot sets and keep the summary. Say which model ea
   (root cause + guard, usual gate and audit rules) and logs the rest. A store build waits until
   the accepted review covers its sha. Every Codex run goes through skill `codex`
   (`tools/codex_run.py`, sign-in by `tools/codex_auth.py`). A thread runs the skill on its own PR (`--pr=N`) only when F asks.
+- **Play it before "done".** A change a player can meet is played in the real game once its checks
+  are green (agent `play-tester`, skill `play-test`, `tools/playtest.py`). If the game doesn't do what
+  the change claims, it is not finished; anything else found goes to its owner and holds no merge.
 - **Checks.** Every bug fix removes the root cause and is guarded: extend an existing check
   first; add a new `check_*.gd` only for a failure class nothing covers. A guard asserts an
   invariant, not a hash, an order or an exact count, unless that is the thing protected.

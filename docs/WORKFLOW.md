@@ -24,7 +24,11 @@ One item per thread: F's ask, a bug, or a backlog line.
 2. **Build.** Prove the cause first: a measurement, a replay or a failing check comes before
    the change. A Codex run goes through skill `codex`.
 3. **Check.** Run the definition of done below, open the PR, turn on auto-merge when nothing else is
-   owed, and end the thread with the merge. The next item gets a fresh thread (CLAUDE.md "Work and merging").
+   owed (step 4 included), and end the thread with the merge. The next item gets a fresh thread (CLAUDE.md "Work and merging").
+4. **Play it.** For a change a player can meet, agent `play-tester` plays the finished branch from the
+   title with touches only (skill `play-test`), the plain path and two or three wrong moments. A FAIL
+   on the claim goes back to step 2; whatever else it finds goes to the area's owner. It runs beside
+   CI, so it adds no wait.
 
 - **Roads and performance before content.** A feature that breaks the phone's budget or sits on
   a broken road is not done, however good it looks.
@@ -75,6 +79,9 @@ finished in 2-3 days.
 6. **Cut** from the ledger's picks.
 
 ## Playtesting and the bug log
+
+Two testers, two jobs. **play-tester** asks of one finished change "does it really work?", in the
+cloud, before the merge. **Autopilot** hunts for bugs in free play on the Mac, after the merge.
 
 Free play is tested with **Autopilot** (an AI player in the Godot editor on the Mac; skill
 `autopilot-playtest`), by the plan in `docs/PLAYTEST.md`. Findings go into its bug log as

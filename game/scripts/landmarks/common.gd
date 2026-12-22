@@ -38,6 +38,11 @@ var tree_set: Array = []
 ## Plans ([ring, its box], world x, z) no parked car stands in: a market or a fair on a car park
 ## (Jarmark Warszawski on Plac Defilad), read by map_builder's parked cars on both city paths.
 var parked_free: Array = []
+## Plans ([ring, its box], world x, z) a landmark has taken over from a mapped building site or plot: no
+## fence, wall or hedge line stands inside one (city_barriers.gd `_site_gaps` opens the line there) and no
+## building-site dirt lies there (map_builder.gd `_build_surfaces`). Mirek's workshop stands on a plot
+## OpenStreetMap maps as a fenced building site: its fence ran right across the forecourt (F, 2026-12-21).
+var site_free: Array = []
 ## F's look check (2026-11-03): kept LoD2 parts a model replaces above a height, for map_builder
 ## `_top_lod2`: [ring (world x, z), metres over the ground at `at`, at]. Set while finding the
 ## sites, so the LoD2 pass (before `build`) sees them.
@@ -244,6 +249,15 @@ func _dist_to_ring(p: Vector2, ring: PackedVector2Array) -> float:
 
 
 const DUSK_RED := Color(1.0, 0.12, 0.1)
+
+
+## Every landmark head enters the same registry for halos and automatic roof-lamp exclusion.
+func _register_aviation(at: Vector3) -> bool:
+	for prior in aviation:
+		if prior.distance_to(at) < 1.0:
+			return false
+	aviation.append(at)
+	return true
 
 
 ## Night plan C1 (2026-11-29): a red aviation lamp, the box `poly` from y0 to y1 lit at night,

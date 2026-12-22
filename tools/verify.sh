@@ -179,6 +179,10 @@
 # stands at night (1 or 2, none by day, the race's take), the kerb riders on the real lane graph (the
 # count in the band, on the kerb line, through the junctions), the swerve / hop on synthetic inputs and
 # a car driven at one (never in its footprint), the near miss's line once per 30 s; centrum.json only (CI too).
+# F 2026-12-20: `bikeriders` runs game/tools/check_bike_riders.gd: the four mopeds and motorbikes (shares,
+# characters, paints, meshes), the car's light answer, real traffic with bikes (under their top speed, no
+# body), the swept hit (rear, crossing, alongside, separating, other level, ghost car), the thrown rider
+# (up, lands by his lowest point, never under the road, gets up once, gone by LIFE), a wall, the words.
 # F's scooter chaos: `kukuryznik` runs game/tools/check_kukuryznik.gd: the Kukuryźnik riders' rules (hours,
 # the gang's stands, the mob, the overtake, the wheelie), the mesh, the words, and the real city: riders by
 # the rule, walkers leaping, an encounter, an overtake past a car, the mob together, the gang, KEBAB FM.
@@ -283,7 +287,7 @@
 # result a visit, an open match back in its own mode, ten visits that leave nothing behind. `padel3dsim`
 # (rules, glass, seeded matches), `padel3dathletes` (feet, reach), `padel3dcamera` (the measured anchors),
 # `padel3dbudget`, `padel3dcontrols`, `padel3dmenus` and `padel3dflow` (a whole evening tapped through) run
-# game/tools/check_padel3d_*.gd; no map (CI too). `padel3dbalance` runs the fast competitive matrix.
+# game/tools/check_padel3d_*.gd; no map (CI too). `padel3dbalance` runs the fast competitive matrix; `padel3dbalancefull` (nightly) the whole one with its bands.
 # Boat race (2026-11-06): `boatrace` runs game/tools/check_boat_race.gd: the course from water.bin
 # (every ring in open water, in order, the finish last), the boat's pull, turn and banks, a whole race
 # with the four boats driven by the rivals' driver (all finish or drop out, the careful one with no
@@ -509,6 +513,9 @@
 # docs/streets/ may never get worse), `models` runs tools/model_library.py --check (every model a
 # street record names is in the library or on its wanted list), `overrides` runs
 # game/tools/check_object_overrides.gd (every id in game/data/road_objects.json names a barrier).
+# Fence answers (2026-12-21): `barriertiers` runs tools/barrier_tiers.py --check, a fresh plan against the
+# committed fv2 answers. It needs terrain.json, which `postpasses`' quick shard lacks, so it is a smoke step.
+#
 # W2 of the walls look (2026-11-15): `barrierlook` runs game/tools/check_barrier_look.gd (the palette's
 # barrier_look is the default the checks were measured in, panels since the switch-on of 2026-12-05; every barrier type on the map has a `looks` row; the typed drawing's
 # triangles and colliders per draw kind on a flat synthetic map; the alt colours stable). W4
@@ -1578,6 +1585,15 @@ for s in $want; do
 				0) row PASS "barriergates" $secs "$(grep '^barrier_gates: [0-9]' $logs/barriergates.log | tail -1)" ;;
 				*) row FAIL "barriergates" $secs "$(grep -m1 'FAIL' $logs/barriergates.log) ($logs/barriergates.log)" ;;
 			esac ;;
+		barriertiers)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/barrier_tiers.py --check > $logs/barriertiers.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "barriertiers" $secs "$(grep '^barrier_tiers: ' $logs/barriertiers.log | tail -1)" ;;
+				*) row FAIL "barriertiers" $secs "$(grep '^barrier_tiers: ' $logs/barriertiers.log | tail -1) ($logs/barriertiers.log)" ;;
+			esac ;;
 		graftgraph)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/graft_graph.py --selftest > $logs/graftgraph.log 2>&1
@@ -1589,12 +1605,13 @@ for s in $want; do
 			esac ;;
 		objecttypes)
 			t0=$EPOCHREALTIME
-			python3 -I $ROOT/tools/object_types.py --selftest > $logs/objecttypes.log 2>&1
+			python3 -I $ROOT/tools/object_types.py --selftest > $logs/objecttypes.log 2>&1 && \
+				python3 -I $ROOT/tools/barrier_tiers.py --selftest >> $logs/objecttypes.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
-				0) row PASS "objecttypes" $secs "$(grep '^object_types selftest: ' $logs/objecttypes.log | tail -1)" ;;
-				*) row FAIL "objecttypes" $secs "$(grep -m1 '^object_types selftest: ' $logs/objecttypes.log) ($logs/objecttypes.log)" ;;
+				0) row PASS "objecttypes" $secs "$(grep -E '^(object_types selftest|barrier_tiers): ' $logs/objecttypes.log | paste -sd ' ' -)" ;;
+				*) row FAIL "objecttypes" $secs "$(tail -2 $logs/objecttypes.log | tr '\n' ' ') ($logs/objecttypes.log)" ;;
 			esac ;;
 		objects)
 			t0=$EPOCHREALTIME
@@ -1718,6 +1735,7 @@ for s in $want; do
 			esac ;;
 		parkmesh) check parkmesh '^park_details:' --script res://tools/check_park_details.gd ;;
 		overrides) check overrides '^check_object_overrides:' --script res://tools/check_object_overrides.gd ;;
+		barrierrules) check barrierrules '^check_barrier_rules:' --script res://tools/check_barrier_rules.gd ;;
 		barrierlook) check barrierlook '^check_barrier_look:' --script res://tools/check_barrier_look.gd ;;
 		barrierpaths) skip_prebuilt barrierpaths || check barrierpaths '^check_barrier_look:' --script res://tools/check_barrier_look.gd -- --paths ;;
 		panelrule) check panelrule '^check_panel_rule:' --script res://tools/check_panel_rule.gd ;;
@@ -1996,7 +2014,12 @@ for s in $want; do
 		nightsync) check nightsync '^check_night_sync:' --script res://tools/check_night_sync.gd ;;
 		shaderbudget) check shaderbudget '^check_shader_budget:' --script res://tools/check_shader_budget.gd ;;
 		# The castle's street-level shot (2026-12-08): a material id decoded with int() comes through a flat varying, or a perspective camera speckles it (source only; CI too).
-		shaderids) check shaderids '^check_shader_ids:' --script res://tools/check_shader_ids.gd -- --selftest ;;
+		shaderids)
+			if python3 -I "$ROOT/tools/glass_profiles.py" --check; then
+				check shaderids '^check_shader_ids:' --script res://tools/check_shader_ids.gd -- --selftest
+			else
+				row FAIL shaderids 0 "glass profile ledger or generated constants are stale"
+			fi ;;
 		heliview) check heliview '^check_heli_view:' --script res://tools/check_heli_view.gd ;;
 		# Loop 2e: the HUD at phone size: 44 pt controls, 11 / 13 pt text, the safe area, no overlaps.
 		hud) check hud '^check_hud:' --script res://tools/check_hud.gd ;;
@@ -2033,6 +2056,7 @@ for s in $want; do
 		# Loop couriers: the waiting couriers, the kerb riders, the dodge, the near miss's line.
 		couriers) check couriers '^check_couriers:' --script res://tools/check_couriers.gd ;;
 		kukuryznik) check kukuryznik '^check_kukuryznik:' --script res://tools/check_kukuryznik.gd ;;
+		bikeriders) check bikeriders '^check_bike_riders:' --script res://tools/check_bike_riders.gd ;;
 		# Beta values: the deliveries' route, the heat's words, NASTĘPNE.
 		delivery) check delivery '^check_delivery:' --script res://tools/check_delivery.gd ;;
 		# The deliveries played on the activity kit (the committed map, fake HUD, the autopilot over the engine's frames).
@@ -2057,6 +2081,7 @@ for s in $want; do
 		padeldoor) ENGINE_TOKENS=57 check padeldoor '^padel door:' --quit-after 60000 --script res://tools/check_padel_door.gd -- --nosave ;;
 		padel3dathletes) check padel3dathletes '^padel3d athletes:' --quit-after 60000 --script res://tools/check_padel3d_athletes.gd -- --nosave ;;
 		padel3dbalance) check padel3dbalance '^padel3d balance:' --quit-after 12000 --script res://tools/check_padel3d_balance.gd -- --nosave ;;
+		padel3dbalancefull) STEP_LIMIT=$(( STEP_LIMIT > 3600 ? STEP_LIMIT : 3600 )) check padel3dbalancefull '^padel3d balance:' --quit-after 400000 --script res://tools/check_padel3d_balance.gd -- --nosave --extended ;;
 		padel3dbudget) check padel3dbudget '^padel3d budget:' --quit-after 30000 --script res://tools/check_padel3d_budget.gd -- --nosave ;;
 		padel3dcamera) check padel3dcamera '^padel3d camera:' --quit-after 60000 --script res://tools/check_padel3d_camera.gd -- --nosave ;;
 		padel3dcontrols) check padel3dcontrols '^padel3d controls:' --quit-after 60000 --script res://tools/check_padel3d_controls.gd -- --nosave ;;
@@ -2175,6 +2200,8 @@ for s in $want; do
 		showers) check showers '^check_showers:' --script res://tools/check_showers.gd ;;
 		# Wawa-life step 1 (docs/design/wawa-life.md): KEBAB FM's "what is on in the city now": the facts, the lines, the host's memory.
 		citynow) check citynow '^check_city_now:' --script res://tools/check_city_now.gd ;;
+		# Wild boar families (dziki.gd, 2026-12-20): the rules, the owner on a fake park, the dog slots, the data.
+		dziki) check dziki '^check_dziki:' --script res://tools/check_dziki.gd ;;
 		# PT-55: the collision bodies go to the cars nearest the player, and stay with them.
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# PR #1555: the same check with the sector split, so its ramp, bridge and tram-deck level cases run (smoke).

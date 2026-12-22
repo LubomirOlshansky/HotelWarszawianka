@@ -61,6 +61,8 @@ const Hud := preload("res://scripts/hud.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Car := preload("res://scripts/car.gd")
 const Jobs := preload("res://scripts/jobs.gd")
+const MapTrack := preload("res://scripts/map_track.gd")
+const Messages := preload("res://scripts/messages.gd")
 
 ## The words on the opening's plain path before P08 (2026-12-12, counted by `_reading`'s rule over its
 ## list then: the WEJDŹ card, the race-call card after the livestream, the longer greeting and race
@@ -70,7 +72,7 @@ const READ_BEFORE := {"pl": 400, "en": 497}
 ## screenshotted, through the church, won): [dialogue.json group, tag].
 const READ_PATH := [
 	["tajny_klient", "offer_title"], ["tajny_klient", "offer_body"], ["tajny_klient", "btn_in"], ["tajny_klient", "advance"],
-	["tajny_klient", "st_shop"],
+	["tajny_klient", "st_shop"], ["tajny_klient", "way_quiet"], ["tajny_klient", "way_sauce"],
 	["kebab_stand", "kemal_hello"], ["kebab_stand", "hello_note"], ["kebab_stand", "kemal_menu"], ["kebab_stand", "dish_0"],
 	["kebab_stand", "dish_1"], ["kebab_stand", "dish_2"], ["kebab_stand", "dish_3"], ["kebab_stand", "dish_3_note"],
 	["kebab_stand", "kemal_sauce"], ["kebab_stand", "sauce_0"], ["kebab_stand", "sauce_1"], ["kebab_stand", "sauce_2"],
@@ -735,9 +737,8 @@ func _first_call() -> void:
 	var w := SaveWallet.new()
 	First10.prepare_career(w)
 	var t := _opening_install(w, hud, dlg)
-	var blocked := [false]
 	var world_held := [false]
-	var director := Activities.new(func() -> bool: return blocked[0])
+	var director := Activities.new()
 	director.wallet = w
 	director.opening_caller = t
 	director.player_world_block = func(_closing: Activity, _air_ok: bool) -> String: return "card" if world_held[0] else ""
@@ -781,14 +782,9 @@ func _first_call() -> void:
 	_tick_tajny(t, Tajny.AFTER_WIN + 1.0)
 	_expect(t.idle(), "a different card holds the initial call")
 	world_held[0] = false
-	# Review 2026-12-21, OP21-B2: the stands wait for this call, so an order taken from the phone must
-	# not hold it back too (the player stood at a silent stand for up to WIN_HOLD_MAX s).
-	blocked[0] = true
 	_tick_tajny(t, Tajny.AFTER_WIN - 0.5)
 	_expect(t.idle(), "the call waits the eligible delay")
 	_tick_tajny(t, 0.5)
-	_expect(t.phase == Tajny.Phase.RING, "a GŁODNO order taken before the call does not hold it back")
-	blocked[0] = false
 	_expect(t.phase == Tajny.Phase.RING and not w.keep.has(Tajny.WIN_CALL_KEY) and not director.grounded().is_empty(),
 			"the parked first-win call consumes its pending flag and blocks takeoff")
 	_expect(not t.win_call_pending(), "the ring releases ordinary orders")
@@ -834,6 +830,7 @@ func _first_call() -> void:
 	dlg.free()
 	await _first_call_with_unfinished_lesson()
 	_win_call_hold_cap()
+	await _first_call_over_order()
 
 
 ## A tour let go (driven past, 400 m, 90 s) queues the call at once and holds ordinary orders only
@@ -864,6 +861,63 @@ func _win_call_hold_cap() -> void:
 	w.free()
 	hud.free()
 	dlg.free()
+
+
+## Review 2026-12-21, OP21-B2: the stands wait for Kebabulo's call, so a GŁODNO order taken before it
+## must not hold it back (the player stood at a silent stand for up to WIN_HOLD_MAX s). On the real HUD,
+## where a taken order is a quest (main.gd `quest_on`) and the pickup has its status card; a real run
+## still keeps the call out.
+func _first_call_over_order() -> void:
+	for how: String in ["free", "order", "run"]:
+		var vp := SubViewport.new()
+		vp.size = Vector2i(1266, 585)
+		root.add_child(vp)
+		var hud := Hud.new()
+		vp.add_child(hud)
+		var dlg := Dialogue.new()
+		root.add_child(dlg)
+		var w := SaveWallet.new()
+		First10.prepare_career(w)
+		var t := _opening_install(w, hud, dlg)
+		var pin := {} if how == "free" else {"order": true, "at": Vector2(100, 100)}
+		var tracking := MapTrack.new()
+		tracking.pin(pin)
+		var director := Activities.new(func() -> bool: return tracking.order_on(pin))
+		director.wallet = w
+		director.opening_caller = t
+		director.player_world_block = func(_closing: Activity, _air_ok: bool) -> String: return "a run" if how == "run" else ""
+		director.add(t)
+		hud.quest_on = func() -> bool: return director.focus(tracking.order_on(pin), null)
+		var jobs := Jobs.new()
+		jobs.hud = hud
+		if how != "free":
+			jobs.pickup_status(120, false)
+		w.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_PAID
+		hud.messages.arm_opening()
+		hud.messages.start_control()
+		hud.messages.control_tick(60.0)
+		t.queue_win_call(false)
+		var rang := INF
+		for k in 60:
+			hud._frame(0.5)
+			_tick_tajny(t, 0.5)
+			if t.phase == Tajny.Phase.RING:
+				rang = (k + 1) * 0.5
+				break
+		await process_frame  # the card's layout
+		hud._frame(0.5)
+		if how == "order":
+			_expect(hud.messages.context == Messages.QUEST and not hud.ring_ok(), "a taken order is a quest to every other caller")
+		if how == "run":
+			_expect(rang == INF, "a real run still keeps Kebabulo's call out")
+		else:
+			_expect(rang <= Tajny.AFTER_WIN + 1.0 and hud.call_visible(), "Kebabulo rings about ten seconds after the win (%s: %.1f s)" % [how, rang])
+		jobs.free()
+		t.free()
+		w.free()
+		dlg.free()
+		vp.free()
+		await process_frame
 
 
 func _first_call_with_unfinished_lesson() -> void:
@@ -949,6 +1003,10 @@ func _first_call_with_unfinished_lesson() -> void:
 		if paid:
 			hud._press_card(1)
 			hud.set_speed(0)
+			hud._relayout()
+			_expect(hud._toast_box.is_visible_in_tree(), "LATER says where Kebabulo stays")
+			for frame in 60:  # that line's reading time
+				hud._frame(0.25)
 			hud._frame(hud.messages.STOP_TIME)
 			guide._on_panel("tips_replay", 1)
 			guide._lesson_frame(0.1)
@@ -1439,6 +1497,18 @@ func _stops() -> void:
 	t._shop_kerb = {"ring": Vector3.ZERO}
 	t._run_tick(Tajny.HOLD)
 	_expect(t.stands == 0 and t.stage == Tajny.Stage.TO_SHOP, "hovering over Kemal does not count as a stop")
+	# The long drive to Kemal's has two words from Kebabulo, each once; a short one has none.
+	var said := func(from: float) -> Array:
+		var got := []
+		t._shop_from = from
+		t._shop_said = 0
+		for left in range(int(from), 0, -10):
+			var before: int = t._shop_said
+			t._shop_lines(left)
+			if t._shop_said != before:
+				got.append(roundf(left / from * 100.0))
+		return got
+	_expect(said.call(1800.0) == [67.0, 33.0] and said.call(400.0).is_empty(), "Kebabulo's words a third and two thirds of the way (%s, short %s)" % [said.call(1800.0), said.call(400.0)])
 	vehicle.assign([Vector3.ZERO, 0.0, false])
 	t._run_tick(Tajny.HOLD)
 	t._counter()

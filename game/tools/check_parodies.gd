@@ -58,6 +58,10 @@ func _initialize() -> void:
 	_run()
 
 
+## OP21-F2: how far a venue's wall ray must stay from a chain store's front (m): a venue sign is ~3 m wide.
+const VENUE_CLEAR := 1.5
+
+
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		problems.append(what)
@@ -109,6 +113,7 @@ func _run() -> void:
 	var setup_ms := (Time.get_ticks_usec() - t0) / 1000.0
 	_check_picks(sf, data, book, graph)
 	_check_words(lines)
+	_check_glow()
 	var wall := await _check_wall(sf)
 	var tick_us := _check_hooks(sf, dlg, hud, wallet, eggs)
 	var tris := _check_meshes()
@@ -255,6 +260,19 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 				ok = true
 				break
 		_expect(ok, "venue %s: no building's wall within reach of %.0f, %.0f" % [v["id"], road.x, road.y])
+	# OP21-F2: no chain store's front stands on a venue's wall stretch (the FROGS built over U WUJKA
+	# ERDALA's neon and door): a venue's wall ray within a sign's reach of a placed table front.
+	var table: Variant = JSON.parse_string(FileAccess.get_file_as_string(Storefronts.CHAIN_STORES_PATH))
+	for r: Dictionary in (table.get("stores", []) if table is Dictionary else []):
+		if str(r.get("state", "")) != "placed":
+			continue
+		var fa := Vector2(r["a"][0], r["a"][1])
+		var fb := Vector2(r["b"][0], r["b"][1])
+		for v in sf.venues:
+			# the venue's wall ray runs from its pavement point to its aim inside the building
+			var pts := Geometry2D.get_closest_points_between_segments(v["road"], v["bld"], fa, fb)
+			var near := (pts[0] as Vector2).distance_to(pts[1])
+			_expect(near > VENUE_CLEAR, "chain store %s's front stands %.1f m from venue %s's wall (the venue's sign and door are there; skip or move the store in its card)" % [r["id"], near, v["id"]])
 	# The coffee run's café front (F 2026-11-08): small, and every one of its cafés has a sign to hang under.
 	var cafe_tris := Props.cafe_front().get_faces().size() / 3
 	_expect(cafe_tris <= 400, "the café front has %d triangles (≤ 400)" % cafe_tris)
@@ -409,6 +427,30 @@ func _hit_building(grid: Dictionary, blds: Array, road: Vector2, bld: Vector2, f
 
 
 # 3. ------------------------------------------------------------------------------------------
+
+## A line's tubes and their glow in the atlas: the bytes `_draw_line` writes are what the plain
+## picture gives (each pixel takes the brightest of the tubes near it), and it keeps to its row.
+func _check_glow() -> void:
+	var h := Neon.ROW_H * 3
+	for glow: bool in [true, false]:
+		var img := Image.create_empty(Neon.ATLAS_W, h, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0, 0, 0, 1))
+		var px := img.get_data()
+		Storefronts._draw_line(px, "ŻÓŁĆ 24 · gjpq", Neon.ROW_H, glow)
+		var tube := {}
+		PixelFont.each_pixel("ŻÓŁĆ 24 · gjpq", Neon.PAD, func(x: int, row: int) -> void:
+			if x < Neon.ATLAS_W:
+				tube[Vector2i(x, Neon.ROW_H + row)] = true)
+		for p: Vector2i in tube:
+			for d in (25 if glow else 0):
+				var q := p + Vector2i(d % 5 - 2, d / 5 - 2)
+				if q.x >= 0 and q.x < Neon.ATLAS_W and q.y >= Neon.ROW_H and q.y < Neon.ROW_H * 2:
+					var g := 1.0 - (absi(q.x - p.x) + absi(q.y - p.y)) / 4.0
+					img.set_pixelv(q, Color(0, maxf(img.get_pixelv(q).g, g), 0, 1))
+		for p: Vector2i in tube:
+			img.set_pixelv(p, Color(1, 1, 0, 1))
+		_expect(not tube.is_empty() and px == img.get_data(), "a sign line's %s differs from the plain drawing" % ("glow" if glow else "sharp letters"))
+
 
 func _check_words(lines: Dictionary) -> void:
 	var deny := _denylist()

@@ -51,6 +51,8 @@ const PATH := "user://save.cfg"
 const MEET_POT_KEY := "meet_pending_pot"
 ## An accepted drag rematch's stake and whether a completed loss earned it.
 const MEET_REMATCH_KEY := "meet_rematch"
+## The night races lost in a row (ladder.gd LOST_KEY's family), for the easier rematch.
+const MEET_LOST_KEY := "race_lost_meet"
 ## The accepted night's tier and, after the pack race, its finishing place and stake.
 const MEET_NIGHT_KEY := "meet_night"
 ## Legacy chapter number of the friend who should call first after a story result.
@@ -1066,6 +1068,19 @@ static func _valid_meet_rematch(saved: Variant) -> bool:
 ## Clear the countdown before settling or quitting it. The caller saves the associated result.
 func clear_meet_rematch() -> void:
 	keep.erase(MEET_REMATCH_KEY)
+
+
+## The night race's place `p` for the easier rematch: the last places add one to the streak lost in a
+## row (ladder.gd `ease_of`), a win clears it, a podium leaves it. The caller saves.
+func count_meet_race(p: int) -> void:
+	if p == 1:
+		keep.erase(MEET_LOST_KEY)
+	elif p > 3:
+		keep[MEET_LOST_KEY] = meet_races_lost() + 1
+
+
+func meet_races_lost() -> int:
+	return int(keep.get(MEET_LOST_KEY, 0))
 
 
 ## The race payment saves its place and stake. The stadium verdict advances the same checkpoint.
