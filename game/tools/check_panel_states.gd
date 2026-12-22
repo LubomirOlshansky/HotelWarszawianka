@@ -18,6 +18,7 @@ extends SceneTree
 ##   S5 the script time of a hit (a tile already read; the first sector): HIT_USEC at most, over
 ##      HITS panels (the 95th centile and the median; the most and a tile's first read are reported);
 ##   S6 under `typed` (no Panels) a hit writes nothing.
+##   S7 two fences sharing a centroid restore independently across a sector boundary.
 ## The prebuilt path: the prebuilt sector when the prebuilt city is baked `panels`
 ## (map/sectors/city.stamp), else the runtime sector packed and saved as a scene and loaded back
 ## (the MultiMesh's buffer through a .scn, as bake_city.gd saves it). Runs headless (the renderer's
@@ -32,8 +33,10 @@ const SoftThings := preload("res://scripts/soft_things.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const Chunked := preload("res://scripts/chunked_surface.gd")
 const Car := preload("res://scripts/car.gd")
 const PanelRule := preload("res://scripts/panel_rule.gd")
+const BarrierCull := preload("res://scripts/barrier_cull.gd")
 
 ## W5: the sectors and, in each, the rows whose soft lines are driven through (one line each).
 const SECTORS := {
@@ -46,8 +49,10 @@ const SECTORS := {
 const MIN_SEG := 3.0
 const DT := 1.0 / 60.0
 const HIT_USEC := 100.0
+const F04_HIT_USEC := 25.0
 const HITS := 200
 const SAVED := "user://check_panel_states_sector.scn"
+const PANEL_BOX := AABB(Vector3(0.0, 0.0, -0.5), Vector3.ONE)
 
 var problems: Array[String] = []
 var verbose := false
@@ -57,11 +62,19 @@ var _renderer := false
 
 
 func _initialize() -> void:
+	CityBarriers.fence_v2 = "--fence-v2" in OS.get_cmdline_user_args()
+	if FileAccess.file_exists("res://map/sectors/city.stamp") or CityBarriers.fence_v2:
+		var issue := CityBarriers.prebuilt_rules_issue()
+		if issue != "":
+			print("check_panel_states: " + issue)
+			quit(1)
+			return
 	for a in OS.get_cmdline_user_args():
 		if a == "--verbose":
 			verbose = true
 	_renderer = DisplayServer.get_name() != "headless"
 	await process_frame
+	_sloped_fall_bounds()
 	if not FileAccess.file_exists("res://map/index.json"):
 		print("PROBLEM no sector split (map/index.json): run tools/setup_map.sh")
 		print("check_panel_states: 1 problems")
@@ -89,6 +102,7 @@ func _initialize() -> void:
 			await _path("prebuilt %d,%d (stand-in: the runtime sector through a .scn; the prebuilt city is %s)" % [sector.x, sector.y, baked],
 					_load_standin, sector, rows, first)
 		first = false
+	await _independent_restore()
 	_s6_typed()
 	_runtime.free()
 	if problems.is_empty():
@@ -107,6 +121,54 @@ func _expect(ok: bool, what: String) -> void:
 		problems.append(what)
 	elif verbose:
 		print("   ok  %s" % what)
+
+
+## Exercise the built box at both extremes of the fall rotation, independent of the style hash.
+func _sloped_fall_bounds() -> void:
+	var map := MapBuilder.new()
+	root.add_child(map)
+	map._out = map
+	var b: CityBarriers = map.barriers
+	var p := Vector2(3000.0, 3000.0)
+	for ty: StringName in [&"bars_black", &"hoarding", &"wood"]:
+		var look := {"panel": PanelRule.row_of(ty), "row": Solidity.look_row(ty), "seed": 0.0, "style_id": "test"}
+		for slope: float in [-1.5, 1.5]:
+			b.panel_tiles.clear()
+			b._panel_serial += 1
+			b.soft_ids = PackedStringArray(["test"])
+			b._soft_line = {"i": 0}
+			b._panel_piece(p, p + Vector2(2.0, 0.0), 0.0, slope, Vector2.RIGHT, 0.0, 0, 2.4, 0.12, look)
+			var tile: CityBarriers.PanelTile = b.panel_tiles[Vector2i(5, 5)]
+			var standing := PanelStates._transform(tile.buf, 0)
+			map._build_panels()
+			var node := map.get_node(^"Panels_5_5") as MultiMeshInstance3D
+			var bounds: PackedVector3Array = node.get_meta(BarrierCull.META, PackedVector3Array())
+			var box := node.multimesh.custom_aabb if _renderer else tile.box.grow(PanelRule.BOUNDS_TOLERANCE)
+			_expect(bounds.size() == 4, "%s slope %.1f: one occupied cell for one piece" % [ty, slope])
+			var cell := AABB(bounds[2], bounds[3]) if bounds.size() == 4 else AABB()
+			if bounds.size() == 4:
+				_expect(box.is_equal_approx(AABB(bounds[0], bounds[1])), "%s: the batch and its metadata use the same envelope" % ty)
+			_expect(_corners_fit(box, standing) and _corners_fit(cell, standing),
+					"%s slope %.1f: standing corners fit the batch and cell bounds" % [ty, slope])
+			for side: float in [-1.0, 1.0]:
+				for angle: float in [-7.0, 7.0]:
+					var x := standing.basis.x
+					var y := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(angle)) * (side * standing.basis.y.length())
+					var thick := standing.basis.z.length()
+					var z := x.cross(y).normalized() * thick
+					var fallen := Transform3D(Basis(x, y, z), standing.origin + Vector3.UP * (PanelRule.SINK + thick * 0.5 + PanelStates.LIFT))
+					_expect(_corners_fit(box, fallen) and _corners_fit(cell, fallen),
+							"%s slope %.1f, side %.0f, turn %.0f: fallen corners fit the batch and cell" % [ty, slope, side, angle])
+			node.free()
+	map._out = null
+	map.free()
+
+
+static func _corners_fit(box: AABB, xf: Transform3D) -> bool:
+	for i in 8:
+		if not box.has_point(xf * PANEL_BOX.get_endpoint(i)):
+			return false
+	return true
 
 
 func _baked_look() -> StringName:
@@ -169,6 +231,7 @@ func _path(name: String, make: Callable, sector: Vector2i, rows: Array, timing: 
 	ps.keep_live = true
 	soft.broke.connect(ps.on_broke)
 	soft.repaired.connect(ps.on_repaired)
+	node.hide()  # As when BarrierCull rejects the batch, while the soft list and state writer stay active.
 	ps.add_sector(sec)
 	var broke: Array = []
 	soft.broke.connect(func(id: String, panel: int, _k: StringName, _at: Vector3, d: Vector3, _s: float) -> void:
@@ -207,6 +270,7 @@ func _path(name: String, make: Callable, sector: Vector2i, rows: Array, timing: 
 	soft.add_sector(sec)
 	ps.add_sector(sec)
 	node = sec.get_node(^"Panels") as MultiMeshInstance3D
+	node.hide()
 	await _settle(ps)
 	live = _live(ps, node)
 	_expect(live == before_live, "%s S2: after the sector left and came back the pieces are as they were (%d floats differ)" % [
@@ -249,6 +313,92 @@ func _path(name: String, make: Callable, sector: Vector2i, rows: Array, timing: 
 	soft.free()
 	sec.free()
 	await process_frame
+
+
+## The horizontal fence's panel 5 has one piece on either side of the seam. The vertical fence
+## shares its centroid and has its own panel 5, so a repair or reload can expose an ID collision.
+func _seam_sector(x: int) -> MapBuilder:
+	var sec := MapBuilder.new()
+	sec.name = MapBuilder.sector_name(Vector2i(x, 5))
+	sec._in_sector = true
+	sec._sector = Vector2i(x, 5)
+	sec._sector_rect = Rect2(x * 512.0, 2560.0, 512.0, 512.0)
+	sec.data = {"lines": [
+		{"k": "fence", "p": [3061.0, 3000.0, 3072.0, 3000.0, 3083.0, 3000.0], "ty": "chain_link", "sc": "S"},
+		{"k": "fence", "p": [3072.0, 2989.0, 3072.0, 3011.0], "ty": "chain_link", "sc": "S"},
+	]}
+	if CityBarriers.fence_v2:
+		sec.data["lines"] = [
+			{"k": "fence", "p": [3072.0, 2989.0, 3083.0, 2989.0], "ty": "chain_link", "fv2": {"sc": "H"}},
+			{"k": "wall", "p": [3061.0, 3000.0, 3072.0, 3000.0, 3083.0, 3000.0], "ty": "wall_precast",
+				"h": 0.55, "fv2": {"sc": "S", "bt": "LOW"}},
+			{"k": "fence", "p": [3072.0, 2989.0, 3072.0, 3011.0], "ty": "rail_tram", "st": "tram_railing"},
+		]
+	sec.barriers.build_barriers(Chunked.new())
+	var soft := sec.barriers.soft_data()
+	if not soft.is_empty():
+		sec.set_meta(&"soft", soft)
+	sec._out = sec
+	sec._build_panels()
+	sec._out = null
+	return sec
+
+
+## Break each owner, repair the cross-sector panel during an unload and check every reloaded float.
+func _independent_restore() -> void:
+	var west := _seam_sector(5)
+	var east := _seam_sector(6)
+	root.add_child(west)
+	root.add_child(east)
+	var west_node := west.get_node_or_null(^"Panels") as MultiMeshInstance3D
+	var east_node := east.get_node_or_null(^"Panels") as MultiMeshInstance3D
+	var east_meta: Dictionary = east.get_meta(&"panels", {})
+	var ids: PackedStringArray = east_meta.get("ids", PackedStringArray())
+	if west_node == null or east_node == null or ids.size() != 2 or ids[0] == ids[1]:
+		problems.append("S7 expected two independent fence IDs in the east tile and pieces in both tiles")
+		west.free()
+		east.free()
+		return
+	var ps := PanelStates.new()
+	ps.keep_live = true
+	ps.add_sector(west)
+	ps.add_sector(east)
+	_expect(ps.reads == 0, "S7 intact tiles need no first read")
+	var west_baked := _gpu(west_node)
+	var east_baked := _gpu(east_node)
+	var at := Vector3(3072, 0, 3000)
+	ps.on_broke(ids[0], 5, &"fence", at, Vector3.BACK, 10.0)
+	var down := _down_of([[ids[0], 5, Vector3.BACK]])
+	await _settle(ps)
+	_expect(ps.reads == 2, "S7 one first read per damaged tile at the sector seam")
+	_expect(_states("S7 west", west, west_baked, _live(ps, west_node), down, ps) == 1,
+			"S7 the first fence breaks one west piece")
+	_expect(_states("S7 east", east, east_baked, _live(ps, east_node), down, ps) == 1,
+			"S7 the first fence breaks one east piece and the second fence stays intact")
+	ps.on_broke(ids[1], 5, &"fence", at, Vector3.RIGHT, 10.0)
+	down = _down_of([[ids[0], 5, Vector3.BACK], [ids[1], 5, Vector3.RIGHT]])
+	await _settle(ps)
+	_expect(ps.reads == 2, "S7 a second hit in the east tile needs no additional read")
+	_expect(_states("S7 both east", east, east_baked, _live(ps, east_node), down, ps) == 2,
+			"S7 both east pieces can be broken independently")
+	east.free()
+	ps.on_repaired(ids[0], 5)
+	east = _seam_sector(6)
+	root.add_child(east)
+	ps.add_sector(east)
+	east_node = east.get_node(^"Panels") as MultiMeshInstance3D
+	down = _down_of([[ids[1], 5, Vector3.RIGHT]])
+	await _settle(ps)
+	_expect(ps.reads == 3, "S7 only the reloaded damaged tile needs another first read")
+	_expect(_live(ps, west_node) == west_baked, "S7 the loaded half repairs float for float")
+	_expect(_states("S7 east reload", east, east_baked, _live(ps, east_node), down, ps) == 1,
+			"S7 the east reload restores the first fence and keeps the second fence broken")
+	ps.on_repaired(ids[1], 5)
+	await _settle(ps)
+	_expect(_live(ps, east_node) == east_baked, "S7 the second repair restores the east buffer float for float")
+	_expect(ps.reads == 3, "S7 repair reuses the damage read")
+	west.free()
+	east.free()
 
 
 ## Until no write waits for a tile's read (a RenderingDevice's asynchronous read: two frames), and a
@@ -345,20 +495,32 @@ func _states(what: String, sec: Node3D, baked: PackedFloat32Array, live: PackedF
 	var meta: Dictionary = sec.get_meta(&"panels")
 	var ids: PackedStringArray = meta["ids"]
 	var panel: PackedInt32Array = meta["panel"]
-	var n_inst := panel.size()
+	var n_inst := panel.size()  # one meta slot per instance (--fence-v2 marks a whole panel -1)
 	var stride := baked.size() / n_inst
 	var c := stride - 4
 	var owner := PackedStringArray()
 	owner.resize(n_inst)
+	var style := PackedStringArray()
+	style.resize(n_inst)
+	var style_ids: PackedStringArray = meta.get("style_ids", ids)
+	var node := sec.get_node(^"Panels") as MultiMeshInstance3D
+	var packed: PackedVector3Array = node.get_meta(BarrierCull.META, PackedVector3Array())
+	if packed.size() < 4:
+		_expect(false, "%s: missing batch and cell bounds" % what)
+		return 0
+	var bounds := AABB(packed[0], packed[1])
+	if _renderer:
+		_expect(node.multimesh.custom_aabb.is_equal_approx(bounds), "%s: MultiMesh uses the same envelope" % what)
 	for k in ids.size():
 		for i in range((meta["first"] as PackedInt32Array)[k], (meta["first"] as PackedInt32Array)[k] + (meta["count"] as PackedInt32Array)[k]):
 			owner[i] = ids[k]
+			style[i] = style_ids[k]
 	var written := 0
 	var bad := 0
 	var first_bad := ""
 	for i in n_inst:
 		var o := i * stride
-		var key := "%s#%d" % [owner[i], panel[i]]
+		var key := "%s#%d" % [owner[i], panel[i] if i < panel.size() else -1]
 		var want := ps._state_of_row(int(baked[o + c] + 0.5)) if owner[i] != "" and down.has(key) else PanelStates.WHOLE
 		var ok := true
 		if want == PanelStates.WHOLE:
@@ -371,18 +533,19 @@ func _states(what: String, sec: Node3D, baked: PackedFloat32Array, live: PackedF
 			var xf := PanelStates._transform(live, o)
 			var want_xf := PanelStates._transform(baked, o)
 			if want == PanelStates.DOWN or want == PanelStates.BOARDS:
-				want_xf = PanelStates.down_transform(want_xf, down[key], owner[i], panel[i])
+				want_xf = PanelStates.down_transform(want_xf, down[key], style[i], panel[i])
 				# On the far side: the laid panel's far end is where the car went.
 				var dir: Vector3 = down[key]
 				var far := xf.origin + xf.basis.y
 				ok = ok and Vector2(far.x - xf.origin.x, far.z - xf.origin.z).dot(Vector2(dir.x, dir.z)) > 0.0
 				ok = ok and absf(xf.basis.z.y) > 0.9 * xf.basis.z.length()
 			ok = ok and xf.is_equal_approx(want_xf)
+		ok = ok and _corners_fit(bounds, PanelStates._transform(live, o))
 		if not ok:
 			bad += 1
 			if first_bad == "":
 				first_bad = "%s (instance %d, want state %d, has %.0f)" % [key, i, int(want), live[o + c + 2]]
-	_expect(bad == 0, "%s: %d of %d instances not in their state or not as baked (first %s)" % [what, bad, n_inst, first_bad])
+	_expect(bad == 0, "%s: %d of %d instances differ in state, transform or containment (first %s)" % [what, bad, n_inst, first_bad])
 	return written
 
 
@@ -409,6 +572,8 @@ func _s5_time(name: String, sec: Node3D, sector: Vector2i, ps: PanelStates, soft
 	times.sort()
 	var med := times[times.size() / 2]
 	var p95 := times[int(times.size() * 0.95)]
+	if CityBarriers.fence_v2:
+		notes.append("%s F04: compare steady-hit p95 with %.0f µs or 110%% of the paired PR5 baseline" % [name, F04_HIT_USEC])
 	_expect(p95 <= HIT_USEC, "%s S5: a hit's script time %.0f µs at the 95th centile (median %.0f, most %.0f; at most %.0f)" % [
 			name, p95, med, times[-1], HIT_USEC])
 	notes.append("%s S5: a hit %.0f µs median, %.0f at the 95th centile, %.0f most, over %d; a tile's first read %d µs (%d reads, %s)" % [
@@ -419,15 +584,17 @@ func _s5_time(name: String, sec: Node3D, sector: Vector2i, ps: PanelStates, soft
 ## S6: the typed look builds no Panels: panel_states notes nothing and a hit writes nothing.
 func _s6_typed() -> void:
 	Solidity.set_barrier_look(&"typed")
-	var sec: Node3D = _runtime.build_sector(SECTORS.keys()[0])
+	var sec: Node3D = _seam_sector(6) if CityBarriers.fence_v2 else _runtime.build_sector(SECTORS.keys()[0])
 	root.add_child(sec)
 	var ps := PanelStates.new()
 	ps.add_sector(sec)
 	var soft: Dictionary = sec.get_meta(&"soft", {})
 	var ids: PackedStringArray = soft.get("ids", PackedStringArray())
-	if not ids.is_empty():
-		ps.on_broke(ids[0], 0, &"fence", Vector3.ZERO, Vector3.RIGHT, 10.0)
-	_expect(sec.get_node_or_null(^"Panels") == null and ps._tiles.is_empty() and ps.writes == 0 and ps.hits == 0,
+	if CityBarriers.fence_v2:
+		_expect(ids.size() == 2, "S6 typed has both yielding lines in its sweep metadata")
+	for id: String in ids:
+		ps.on_broke(id, 5, &"fence", Vector3.ZERO, Vector3.RIGHT, 10.0)
+	_expect(sec.get_node_or_null(^"Panels") == null and ps._tiles.is_empty() and ps.reads == 0 and ps.writes == 0 and ps.hits == 0,
 			"S6 typed: no Panels, nothing noted, a hit writes nothing (%d tiles, %d writes)" % [ps._tiles.size(), ps.writes])
 	sec.free()
 
