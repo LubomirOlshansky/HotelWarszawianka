@@ -259,7 +259,8 @@ func _check_reel_sites() -> void:
 		return  # _check_crowns says so
 	var map := Fakes.BuilderMap.new()
 	var landmarks: GDScript = load("res://scripts/landmarks.gd")
-	for key: String in ["smolna_10"]:
+	for key: String in ["smolna_10", "szczygla_slab", "foksal_10", "foksal_city", "okolnik_9", "okolnik_9a", "szczygla_8",
+			"kopernika_6", "kopernika_8"]:
 		var plain := CrownRecorder.new()
 		landmarks.new(map, data).build(plain, Rect2(), key)
 		KIT.reel_sites = {key: []}
