@@ -56,6 +56,7 @@ AISLES = [((134.0, 78.8), (85.3, 94.8)), ((74.9, 80.8), (134.0, 78.8)),
 LOOP = [(74.9, 80.8), (99.6, 72.4), (107.5, 70.8), (123.1, 69.5), (128.0, 71.0), (130.7, 73.4),
         (134.0, 78.8), (139.4, 94.4)]   # the north and east sides' centreline
 AISLE_HALF = 2.25
+AISLE_CLEAR = 0.1     # metres every car keeps off an aisle's edge
 POST_LANE = 0.3       # metres a bollard keeps off any road's edge
 
 PITCH = 2.4           # metres a bay along a row
@@ -65,15 +66,22 @@ HEAD_Z, TAIL_Z, LAMP_X, LAMP_Y = 2.1, 2.1, 0.62, 0.62   # the parked mesh's lamp
 # A row: letter, the first and last bay's middle (u), the cars' middle (v), the aisle's side (+1: v
 # grows towards it), the bays left empty.
 ROWS = [
-    ("A", -18.1, 6.0, -15.15, -1, ()),
-    ("B", -18.1, 15.5, -10.2, 1, (6,)),
-    ("C", -16.8, 21.6, -0.45, -1, ()),
-    ("D", -16.8, 16.8, 5.4, 1, (11,)),
-    ("E", -3.6, 30.0, 16.25, -1, ()),
+    ("A", -18.1, 6.0, -15.15, -1, (4, 8)),
+    ("B", -18.1, 15.5, -10.2, 1, (2, 8, 9)),
+    ("C", -16.8, 21.6, -0.45, -1, (5, 6, 12)),
+    ("D", -16.8, 16.8, 5.4, 1, (3, 11)),
+    ("E", -3.6, 30.0, 16.25, -1, (4, 8, 9, 13)),
 ]
+TREE = (107.3, 79.3)   # the map's tree on the north block's spine: the bays either side of it stay free
+TREE_CLEAR = 1.0       # metres from its trunk to the nearest car
 EAST_ROW = ("F", 33.2, (-8.3, 1.0, 3.55, 6.1))   # letter, u, each car's v: the gap is the public toilet (142.5, 77.7)
-KERB_ROW = ("G", 3.45, 5.7, 23.0, 58.0)   # letter, metres outside LOOP, pitch, from, to along it
-EXTRA = [("D", (131.2, 90.6), 0.6)]        # the car askew on the middle block's nose (yaw off the row's)
+KERB_ROW = ("G", 3.45, (22.6, 28.0, 33.1, 43.6, 49.2, 56.4))   # letter, metres outside LOOP, each car along it
+# Cars out of line: row, (u, v), degrees off the row's own direction. The late one on the middle block's
+# nose, two that take two bays each, one along the kerb of the round north-east nose (3D view).
+EXTRA = [("D", (20.6, 5.3), 34), ("C", (-3.55, -0.1), 14), ("E", (16.8, 16.35), -19), ("A", (10.7, -14.75), 86)]
+# How untidily people park, at most: metres along the row and into the bay, radians of turn.
+LOOSE = (0.22, 0.42, 0.12)
+CAR_APART = 2.25   # metres between two cars' centres (object_audit.py P11 calls 2.2 a double)
 DISABLED = (-10.0, -5.0)                  # u of the two blue bays at the head of row E
 
 # (u from, u to, v north, v south, the west end's and the east end's corner radii, north then south)
@@ -107,7 +115,7 @@ OLD_LAMPS = [(127.3, 90.6), (122.9, 75.2)]   # the map's two, a metre or two off
 # Blue P signs on the two west noses and meters by the blue bays and on the round nose: [kind, (u, v),
 # the way the front looks (u, v)].
 FURNITURE = [("parking_sign", (-19.6, -12.65), (-1, 0)), ("parking_sign", (-18.5, 2.47), (-1, 0)),
-             ("meter", (-11.0, 15.6), (0, -1)), ("meter", (11.5, -14.6), (0, -1))]
+             ("meter", (-11.0, 15.6), (0, -1)), ("meter", (7.75, -13.0), (0, -1))]
 
 PAINT_MIX = [3, 1, 3, 0, 2, 6, 3, 9, 1, 2, 3, 4, 0, 3, 5, 2, 1, 6, 3, 8, 9, 2, 3, 0, 7, 1, 3, 2, 4]
 
@@ -150,41 +158,54 @@ def along(line, metres, out):
 
 def cars():
     """[{id, x, z, yaw, paint}] in address order. Most noses point in, as the photos show; the bays
-    towards the Aleje have a few more backed in, so a view from there meets headlights and tail lights."""
+    towards the Aleje have a few more backed in, so a view from there meets headlights and tail lights.
+    Each car stands as loosely as LOOSE and its neighbours let it: the slack is cut, then turned the other way, until it fits."""
     out = []
+    aisles = [LOOP, list(AISLES[0]), list(AISLES[2])]
 
-    def put(ident, x, z, yaw):
+    def fits(car):
+        ring, foot = corners(car), (car["x"], car["z"], car["yaw"])
+        return (foot_gap(*TREE, foot) >= TREE_CLEAR
+                and all(foot_gap(p["x"], p["z"], foot) >= 0.2 for p in lamps())
+                and min(aisle_gap(x, z, aisles) for x, z in ring) >= AISLE_CLEAR
+                and all(math.dist(foot[:2], (d["x"], d["z"])) > 5.2
+                        or (math.dist(foot[:2], (d["x"], d["z"])) >= CAR_APART
+                            and not overlap(corners(car, 0.1), corners(d))) for d in out))
+
+    def put(ident, x, z, yaw, along_row=None):
         paint = PAINT_MIX[int(share("paint", ident) * len(PAINT_MIX))]
-        out.append({"id": ident, "x": round(x, 2), "z": round(z, 2), "yaw": round(math.remainder(yaw, math.tau), 3),
-                    "paint": paint})
+        a, b, turn = ((share(k, ident) * 2 - 1) * m for k, m in zip(("aside", "deep", "turn"), LOOSE))
+        for slack in (1.0, 0.75, 0.5, 0.25, -0.25, -0.5, -0.75, 0.0) if along_row else (0.0,):
+            (ux, uz), k = along_row or EU, slack
+            car = {"id": ident, "x": round(x + (ux * a - uz * b) * k, 2), "z": round(z + (uz * a + ux * b) * k, 2),
+                   "yaw": round(math.remainder(yaw + turn * k, math.tau), 3), "paint": paint}
+            if fits(car):
+                break
+        out.append(car)
 
     for row, u0, u1, v, side, empty in ROWS:
-        n = int(round((u1 - u0) / PITCH)) + 1
         k = 0
-        for i in range(n):
-            if i in empty:
-                continue
-            k += 1
-            ident = "%s%02d" % (row, k)
+        spots = [(u0 + i * PITCH, v, None) for i in range(int(round((u1 - u0) / PITCH)) + 1) if i not in empty]
+        spots += [(eu, ev, turn) for erow, (eu, ev), turn in EXTRA if erow == row]
+        for u, cv, turn in sorted(spots, key=lambda p: (p[2] is None, p[0])):   # the fixed ones first
+            ident = "%s%02d" % (row, 1 + sum(p[0] < u for p in spots))
             out_first = share("nose", ident) < (0.6 if side > 0 else 0.35)
             s = side if out_first else -side
-            sway = (share("sway", ident) - 0.5) * 0.05
-            x, z = at(u0 + i * PITCH, v + (share("depth", ident) - 0.5) * 0.16)
-            put(ident, x, z, yaw_to(EV[0] * s, EV[1] * s) + sway)
-        for erow, (x, z), turn in EXTRA:
-            if erow == row:
-                k += 1
-                put("%s%02d" % (row, k), x, z, yaw_to(EV[0] * side, EV[1] * side) + turn)
+            x, z = at(u, cv)
+            put(ident, x, z, yaw_to(EV[0] * s, EV[1] * s) + math.radians(turn or 0), EU if turn is None else None)
     row, u, places = EAST_ROW
     for i, v in enumerate(places):
         ident = "%s%02d" % (row, i + 1)
         s = -1 if share("nose", ident) < 0.5 else 1
-        put(ident, *at(u, v), yaw_to(EU[0] * s, EU[1] * s))
-    row, off, pitch, s0, s1 = KERB_ROW
-    for i in range(int((s1 - s0) / pitch) + 1):
-        (x, z), (dx, dz) = along(LOOP, s0 + i * pitch, off)
-        put("%s%02d" % (row, i + 1), x, z, yaw_to(dx, dz))
-    return out
+        put(ident, *at(u, v), yaw_to(EU[0] * s, EU[1] * s), EV)
+    row, off, places = KERB_ROW
+    for i, place in enumerate(places):
+        ident = "%s%02d" % (row, i + 1)
+        (x, z), (dx, dz) = along(LOOP, place, off)
+        s = -1 if share("nose", ident) < 0.3 else 1
+        turn = (share("turn", ident) - 0.5) * 0.12
+        put(ident, x, z, yaw_to(dx * s, dz * s) + turn)
+    return sorted(out, key=lambda c: c["id"])
 
 
 def lamps():
@@ -347,9 +368,13 @@ def layout_faults():
         for d, other in foot[i + 1:]:
             if math.dist((c["x"], c["z"]), (d["x"], d["z"])) < 5.0 and overlap(ring, other):
                 out.append(f"{c['id']} and {d['id']} overlap")
+            if math.dist((c["x"], c["z"]), (d["x"], d["z"])) < CAR_APART - 0.02:
+                out.append(f"{c['id']} and {d['id']} stand closer than {CAR_APART} m")
         gap = min(aisle_gap(x, z, aisles) for x, z in ring)
-        if gap < 0.1:
+        if gap < AISLE_CLEAR:
             out.append(f"{c['id']} stands {-gap:.2f} m into an aisle")
+        if foot_gap(*TREE, (c["x"], c["z"], c["yaw"])) < TREE_CLEAR:
+            out.append(f"the tree grows out of {c['id']}")
         for lamp in lamps():
             if foot_gap(lamp["x"], lamp["z"], (c["x"], c["z"], c["yaw"])) < 0.2:
                 out.append(f"{lamp['id']} stands in {c['id']}")
@@ -459,6 +484,14 @@ def apply(out):
     return f"{len(surfaces())} surfaces, {len(markings())} markings, {len(roads)} aisles and {len(walks)} walks toned"
 
 
+def trees_in_cars(out):
+    """Trunks of the map's trees that stand in, or closer than TREE_CLEAR to, a parked car (F 2026-12-22)."""
+    t, foot = out.get("trees3d", []), [(c["id"], (c["x"], c["z"], c["yaw"])) for c in cars()]
+    near = [(t[i], t[i + 1]) for i in range(0, len(t), 6) if 60 < t[i] < 165 and 55 < t[i + 1] < 130]
+    return [f"the tree at {x}, {z} grows out of {ident}" for x, z in near for ident, c in foot
+            if foot_gap(x, z, c) < TREE_CLEAR]
+
+
 def check(out):
     """None, or what is wrong: the ground as laid, and the cars, lamps and data file one layout."""
     if out.get(STAMP) != VERSION:
@@ -467,6 +500,7 @@ def check(out):
         if [x for x in out.get(key, []) if x.get("src") == TAG] != want:
             return f"the {key} differ from the layout"
     faults = layout_faults() + [f"the post at {x}, {z} stands in a lane" for x, z in posts_in_lanes(out)]
+    faults += trees_in_cars(out)
     if faults:
         return "; ".join(faults[:5])
     with open(OBJECTS, encoding="utf-8") as f:
