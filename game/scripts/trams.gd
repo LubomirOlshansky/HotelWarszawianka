@@ -10,7 +10,9 @@ extends Node3D
 ## yellow tram, the newest one with the smiling face and the old boxy pair in its first and
 ## rebuilt face; a pair is two longer cars (its third body hidden), so it draws one car fewer.
 
-const CollideRules := preload("res://scripts/collide_rules.gd")
+## The meta name collide_rules.gd CONTACT_VELOCITY reads (spelled here: the city bake reaches this
+## script, and collide_rules.gd must stay out of the city inputs; check_collide_rules keeps them equal).
+const CONTACT_VELOCITY := &"contact_velocity"
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Models := preload("res://scripts/models.gd")
 const MapBuilderStatic := preload("res://scripts/map_builder.gd")
@@ -168,7 +170,7 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, data: Dictionary) -> void:
 		tram.kind = FLEET[n % FLEET.size()]
 		for k in 3:
 			var body := AnimatableBody3D.new()
-			body.set_meta(CollideRules.CONTACT_VELOCITY, _contact_velocity.bind(tram, k))
+			body.set_meta(CONTACT_VELOCITY, _contact_velocity.bind(tram, k))
 			body.sync_to_physics = false
 			body.visible = false
 			body.collision_layer = 0

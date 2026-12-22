@@ -43,6 +43,9 @@ func _initialize() -> void:
 	_measure()
 	_table()
 	_numbers()
+	for mover: Script in [preload("res://scripts/trams.gd"), preload("res://scripts/trains.gd")]:
+		if mover.get_script_constant_map().get("CONTACT_VELOCITY") != CollideRules.CONTACT_VELOCITY:
+			_problems.append("%s: its CONTACT_VELOCITY meta name is not collide_rules.gd's" % mover.resource_path)
 	for preset: StringName in [CollideRules.V1, CollideRules.MID]:
 		for a in ANGLES:
 			for s in SPEEDS:
