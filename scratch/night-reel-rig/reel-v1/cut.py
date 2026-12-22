@@ -12,7 +12,8 @@ for i, c in enumerate(C):
         d = f"{cloud}/{c['cloud']}.frames"; cmd += ["-framerate", "30", "-start_number", str(60 + a), "-i", d + "/f%08d.png"]; a = 0
     else:
         cmd += ["-i", f"{clips}/{c['clip']}.mp4"]
-    f.append(f"[{i}:v]trim=start_frame={a}:end_frame={a + n},setpts=PTS-STARTPTS,scale=1080:1920,setsar=1,format=yuv420p[v{i}]")
+    lut = f",lut3d='{H}/{c['lut']}',scale=out_color_matrix=bt709:out_range=tv" if c.get("lut") else ""
+    f.append(f"[{i}:v]trim=start_frame={a}:end_frame={a + n},setpts=PTS-STARTPTS{lut},scale=1080:1920,setsar=1,format=yuv420p[v{i}]")
 f.append("".join(f"[v{i}]" for i in range(len(C))) + f"concat=n={len(C)}:v=1,fps=30[o0]")
 for j, (p, a, b, y) in enumerate(T):
     cmd += ["-i", f"{H}/text/{p}"]

@@ -9,7 +9,7 @@
   {"at": 4.79, "clip": "107-police-LUSTERKO", "in": 1.0, "cloud": "t107"},
   {"at": 5.54, "clip": "experiment/x04-LUSTERKO-low-front", "in": 2.4, "cloud": "e04"},
   {"at": 7.04, "clip": "27-palm-ambulance", "in": 1.75, "cloud": "pf"},
-  {"at": 8.54, "clip": "31-Nowy-Swiat", "in": 0.0, "cloud": "t031"},
+  {"at": 8.54, "clip": "31-Nowy-Swiat", "in": 0.0, "cloud": "t031", "lut": "calm.cube"},
   {"at": 10.04, "clip": "n05-Cedet", "in": 1.8, "cloud": "t200"},
   {"at": 11.54, "clip": "n07-Rotunda", "in": 1.2, "cloud": "t175"},
   {"at": 13.04, "clip": "46-MDM", "in": 2.4, "cloud": "t046"},
@@ -18,8 +18,7 @@
   {"at": 17.54, "clip": "Zbawiciela-laps-from-the-middle", "in": 4.55, "cloud": "t204"},
   {"at": 19.04, "clip": "experiment/x08-Zbawiciela-ring-above", "in": 1.4, "cloud": "e08"},
   {"at": 20.54, "clip": "V1-19-Pl3K", "in": 1.2, "cloud": "t146"},
-  {"at": 22.04, "clip": "72-pharmacy", "in": 3.2, "cloud": "t072"},
-  {"at": 22.79, "clip": "experiment/x06-park-side-tracking", "in": 0.05, "cloud": "e06"},
+  {"at": 22.04, "clip": "72-pharmacy", "in": 3.0, "cloud": "t072"},
   {"at": 23.54, "clip": "experiment/x10-goodbye-Jerozolimskie", "in": 0.9, "cloud": "e10"}
  ],
  "text": []
