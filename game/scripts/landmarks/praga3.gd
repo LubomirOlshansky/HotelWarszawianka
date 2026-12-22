@@ -1424,10 +1424,6 @@ const N16_RIDGE_STACKS := {
 const N16_AMBER := Color("#b67e41")
 const N16_CREAM := Color("#ddc498")
 
-# One bay of the parking hall, set behind the guardhouse where the yard tracks fan out.
-# The ridged end is the part seen from the access street.
-const N16_DEPOT_GABLE := [2014.0, -2425.0, 2025.0, -2430.3, 2048.0, -2382.6, 2037.0, -2377.3]
-
 
 ## Bent OSM footprints and LoD2 runs can have their centre in an open court.
 ## The small cuts suppress those runs without claiming the rest of the court.
@@ -1452,8 +1448,6 @@ func _find_n16_streets() -> void:
 			continue
 		for centre: Vector2 in N16_COURT_CUTS.get(key, []):
 			outlines.append(_square(centre, 0.32))
-		if key == "kaweczynska_depot_front":
-			outlines.append(_pts(N16_DEPOT_GABLE))
 		_add_site(key, outlines)
 		sites[-1]["quiet"] = true
 
@@ -1488,8 +1482,6 @@ func _build_n16_street(site: Dictionary) -> void:
 				var deck := kit_ccw(_pts(step[3]))
 				_n16_dress_range(deck, step[1], plot[3], fronts, j + maxi(1, ranges.size()), step[0])
 				_prism(deck, _g + float(step[0]), _g + float(step[1]), plot[3], step[2])
-	if key == "kaweczynska_depot_front":
-		_n16_depot_hall(_pts(N16_DEPOT_GABLE))
 
 
 ## The slight party-wall clearance keeps adjoining ranges from sharing a face.
@@ -1790,26 +1782,6 @@ func _n16_street_level(u: float, bay: int, bay_width: float, height: float, trea
 			kit_face(_face - 0.073)
 		else:
 			kit_casement(u, sill, pane_h, sash_hw, frame, glass, Bars.TEE, true)
-
-
-func _n16_depot_hall(outline: PackedVector2Array) -> void:
-	var ring := kit_ccw(outline)
-	var wall := Color("#93634d")
-	var roof := Color("#65666d")
-	_g = _ground_under(ring)
-	var eave := _g + 7.7
-	_prism(ring, _g - 0.85, eave, wall, Color.TRANSPARENT)
-	var a := ring[0]
-	var b := ring[3]
-	var across := (b - a).normalized()
-	var along := Vector2(-across.y, across.x)
-	_n16_gable(ring, along, across, eave, 3.2, wall, roof)
-	var width := kit_front_out(a, b, _out(ring, b, a))
-	kit_night("industrial", 10.9)
-	kit_shade(0.3, width - 0.3, eave - 0.08, 0.26, wall)
-	for u: float in kit_rhythm(1.0, width - 1.0, [1, 1, -0.65, 1, 1, 1, 1, 1]):
-		kit_gateway(u, _g + 0.08, 4.3, 1.72, wall.darkened(0.23), false)
-		kit_casement(u, _g + 5.35, 1.34, 1.42, Color("#4f534f"), PAL_GLASS_DARK, Bars.THIRDS, false)
 
 
 # --- Jagiellońska and the west end of Białostocka (N17) --------------------------
