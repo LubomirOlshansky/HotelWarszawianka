@@ -3424,6 +3424,68 @@
     ["Pięćdziesiąt lat tu chodzę i pierwszy raz skakałem.", "Fifty years I've walked here and that's my first ever dive."],
     ["Na olimpiadę! Skok w krzaki, złoty medal!", "Olympics! The dive into the bushes, gold medal!"]
   ],
+  "bike_rider": [
+    [
+      "Mój skuter! Raty mam do marca!",
+      "My scooter! I'm paying it off till March!",
+      {
+        "only": "skuter"
+      }
+    ],
+    [
+      "Pięćdziesiątka, a poleciałem jak dwusetka!",
+      "A fifty cc, and I flew like a two-hundred!",
+      {
+        "only": "skuter"
+      }
+    ],
+    [
+      "Zupa wystygła! Kto mi teraz da pięć gwiazdek?",
+      "The soup's gone cold! Who'll give me five stars now?",
+      {
+        "only": "dostawa"
+      }
+    ],
+    [
+      "Zamówienie spóźnione przez kierowcę. Zapiszę w uwagach.",
+      "Order late because of a driver. Going in the notes.",
+      {
+        "only": "dostawa"
+      }
+    ],
+    [
+      "Kombinezon za trzy tysiące! Opłacił się.",
+      "A three-grand leather suit! Worth every złoty.",
+      {
+        "only": "scigacz"
+      }
+    ],
+    [
+      "Zero do stu w trzy sekundy. Sto do zera w jedną.",
+      "Nought to sixty in three seconds. Sixty to nought in one.",
+      {
+        "only": "scigacz"
+      }
+    ],
+    [
+      "Trzydzieści lat jeżdżę i pierwszy raz leciałem.",
+      "Thirty years riding, first time I've flown.",
+      {
+        "only": "chopper"
+      }
+    ],
+    [
+      "Broda cała? Cała. A gdzie mój motocykl?",
+      "Beard all right? All right. Where's my bike?",
+      {
+        "only": "chopper"
+      }
+    ],
+    ["Lusterka masz na ozdobę?!", "Are your mirrors just for decoration?!"],
+    ["Motocykliści są wszędzie! Widzisz? Ja byłem tutaj!", "Bikers are everywhere! See? I was right here!"],
+    ["Kask zdał egzamin. Ty nie.", "The helmet passed its test. You didn't."],
+    ["Ja w korku stać nie muszę. Ale latać też nie chciałem!", "I don't have to sit in traffic. I didn't want to fly either!"]
+  ],
   "lezak": [
     [
       "Leżak się nie przewrócił. Leżak zawsze tak leży.",
@@ -7305,6 +7367,22 @@
     ]
   ],
   "boat_race": [
+    ["SZYMEK: „ŚCIGAMY SIĘ?”", "Szymek: \"Race you?\"", {"only": "card_v2_title"}],
+    ["Z Portu Czerniakowskiego przez kółka. Trzy pudła i odpadasz. Złote brzegi ładują dopalacz.", "Steer through the rings from Port Czerniakowski. Three misses and you're out. The gold edges charge your boost.", {"only": "card_v2_rules"}],
+    ["Pudła %s", "Misses %s", {"only": "hud_v2_misses"}],
+    ["Dotknij błyskawicy", "Tap the lightning", {"only": "hud_v2_tap"}],
+    ["W skoku dotknij błyskawicy", "Tap the lightning in the air", {"only": "hud_v2_air_tap"}],
+    ["Salto szprotki!", "Sprat spin!", {"only": "hud_v2_trick"}],
+    ["Rakietowy start! +25", "Rocket start! +25", {"only": "hud_v2_rocket"}],
+    ["SKRÓT!", "SHORTCUT!", {"only": "hud_v2_shortcut"}],
+    ["Szymek: Ostatnia prosta! Dawaj!", "Final stretch! Come on!", {"only": "hud_v2_duel"}],
+    ["Pojedynek: wygrywasz o %.2f s.", "Duel: you win by %.2f s.", {"only": "card_v2_duel_win"}],
+    ["Pojedynek: Szymek wygrywa o %.2f s.", "Duel: Szymek wins by %.2f s.", {"only": "card_v2_duel_loss"}],
+    ["Pojedynek: remis!", "Duel: a tie!", {"only": "card_v2_duel_tie"}],
+    ["Pojedynek: wygrywasz. Szymkowi zostało %.0f m.", "Duel: you win. Szymek has %.0f m to go.", {"only": "card_v2_duel_pending"}],
+    ["Pojedynek: wygrywasz, Szymek odpadł.", "Duel: you win, Szymek is out.", {"only": "card_v2_duel_out"}],
+    ["No, szprotko, ładnie! Jeszcze cię złapię pod mostem.", "Nice one, sprat! I'll catch you under the bridge.", {"only": "szymek_v2_passed"}],
+    ["Opla, jestem z przodu! Dawaj, Wisły starczy dla nas dwojga.", "Oop, I'm ahead! Come on, there's plenty of Vistula for both of us.", {"only": "szymek_v2_passes"}],
     [
       "Gaz do dechy! Znaczy… do pokładu!",
       "Pedal to the metal! I mean… to the deck!",

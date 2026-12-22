@@ -65,6 +65,13 @@ class LandingMap extends Fakes.FlatMap:
 		return Vector2(x, z)
 
 
+## The living town's rules are off in the shipped game (traffic.gd TOWN_MANNERS). They are checked here with them on.
+func _living_traffic() -> Traffic:
+	var traffic := Traffic.new()
+	traffic.town_manners = true
+	return traffic
+
+
 func _initialize() -> void:
 	verbose = "--verbose" in OS.get_cmdline_user_args()
 	_run()
@@ -83,7 +90,7 @@ func _run() -> void:
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 90.0
 	root.add_child(cam)
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -581,7 +588,8 @@ func _check_lamp_contract(traffic: Traffic) -> void:
 		if batch.multimesh in traffic._mm:
 			if batch.material_override != Models.material():
 				problems.append("traffic family lost its shared actor material")
-		elif batch.multimesh not in traffic._beam_mm and batch.multimesh not in [traffic._lamps, traffic._halos]:
+		elif batch.multimesh not in traffic._beam_mm and batch.multimesh not in [traffic._lamps, traffic._halos] \
+				and not (traffic.bikes != null and traffic.bikes.is_ancestor_of(batch)):  # the bike crash pool's two (hidden when empty)
 			problems.append("unexpected traffic batch outside the vehicles, beams and junction signals")
 	if not traffic.find_children("*", "Light3D", true, false).is_empty():
 		problems.append("traffic lamp rendering added a light node")
@@ -620,7 +628,7 @@ func _check_census(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		return
 	var old_view := cam.global_transform
 	var old_clock := g.clock
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -752,7 +760,7 @@ func _check_clear_start(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		var s: float = hit[2]
 		var way := (g.point_at(e, minf(s + 2.0, g.e_s1[e])) - g.point_at(e, maxf(s - 2.0, g.e_s0[e]))).normalized()
 		var y := g.height(e, s)
-		var traffic := Traffic.new()
+		var traffic := _living_traffic()
 		root.add_child(traffic)
 		traffic.setup(g, map, cam, {})
 		traffic.set_process(false)
@@ -1020,7 +1028,7 @@ func _check_cut_clearance(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		problems.append("R0b: no viable mapped cut with an interior crossing for the runtime fixture")
 		return
 
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -1695,7 +1703,7 @@ func _check_edge_replacement(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 	var shut := g.e_shut[OUT]
 	var old_size := cam.size
 	cam.size = 20.0
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.setup(g, map, cam, {})
 	traffic.set_process(false)
@@ -2030,7 +2038,7 @@ func _check_lane_reservations(map: Node3D, cam: Camera3D) -> void:
 	g.e_stops[0] = PackedFloat32Array([108.0, 0.0, 0.0])
 	g.ctrl_groups.append(2)
 	g.ctrl_offset.append(0.0)
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -2347,7 +2355,7 @@ func _check_smooth_merge(map: Node3D, cam: Camera3D) -> void:
 			"lw": 3.0, "o": 0.0, "s0": 2.0, "s1": 198.0, "v": 10.0},
 	]}
 	var g := LaneGraph.new(data, map, {"graph": data})
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -2411,7 +2419,7 @@ func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		var start := 42.0 if fixture != OvertakeCase.STRAIGHT and fixture != OvertakeCase.TURN else 145.0
 		if fixture == OvertakeCase.SEAM or fixture == OvertakeCase.REAL_BOX:
 			start = 215.0
-		var traffic := Traffic.new()
+		var traffic := _living_traffic()
 		root.add_child(traffic)
 		traffic.set_process(false)
 		traffic.set_physics_process(false)
@@ -2826,7 +2834,7 @@ func _stacked_roads(traffic: Traffic) -> void:
 ## Put isolated drivers on a straight approach so their braking and available room can be measured.
 ## Keep the gap behind blocked until the ladder starts, then open the other lane.
 func _check_racer_recovery(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -2930,7 +2938,7 @@ func _check_recovery_junction(map: Node3D, cam: Camera3D) -> void:
 				"lw": 1.8, "o": 0.0, "v": 8.3, "s0": 6.0, "s1": 39.0},
 		]}
 	var g := LaneGraph.new(data, map)
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -2968,7 +2976,7 @@ func _check_recovery_street_crossing(map: Node3D, cam: Camera3D) -> void:
 				"lw": 3.0, "o": 0.0, "v": 8.3, "s0": 2.0, "s1": 23.0},
 		]}
 	var g := LaneGraph.new(data, map)
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -3487,7 +3495,7 @@ func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 				"lw": 3.2, "o": 1.6, "v": 13.9, "s0": 1.0, "s1": 199.0},
 		]}
 	var g := LaneGraph.new(data, map)
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	traffic.spawning = false
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -3507,6 +3515,7 @@ func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 	_check_predictive_brake(traffic)
 	_check_brake_contacts(traffic)
 	_check_crossing_budget(traffic)
+	_check_manners_switch(traffic)
 	_check_skid_cooldown(traffic)
 	_check_bump_recovery(traffic)
 	_check_junction_sweep(traffic)
@@ -3785,6 +3794,32 @@ func _manner_frames(traffic: Traffic, d: Traffic.Driver, frames: int) -> void:
 		traffic._drive(d, 1.0 / 60.0)
 
 
+## The switch: off by default, and off leaves a town car its plain driving (no lane claims, no
+## crossing look, no horn, its base speed) with no race about.
+func _check_manners_switch(traffic: Traffic) -> void:
+	var fresh := Traffic.new()
+	if fresh.town_manners:
+		problems.append("switch: the living town is on by default; it ships off until it costs less")
+	fresh.free()
+	var d := _brake_driver(traffic, 40.0)
+	d.temperament = Manners.Temperament.IMPATIENT
+	if not Manners.LaneMoves.uses_lane_reservation(traffic, d):
+		problems.append("switch: the fixture's town car claims no lane with the living town on")
+	traffic.town_manners = false
+	if Manners.LaneMoves.uses_lane_reservation(traffic, d):
+		problems.append("switch: a town car still claims lanes with the living town off")
+	traffic.brake_lane_movers.clear()
+	Manners.note_lane_mover(traffic, d)
+	if not traffic.brake_lane_movers.is_empty():
+		problems.append("switch: cars are still noted for the crossing look with the living town off")
+	d.obstruction_reason = Manners.Obstruction.NONE
+	_manner_frames(traffic, d, 30)
+	if d.obstruction_reason != Manners.Obstruction.NONE or d.manner_stop_reason != Manners.Stop.FREE:
+		problems.append("switch: a town car still keeps manners' notes with the living town off")
+	traffic.town_manners = true
+	traffic.remove(d)
+
+
 ## A pooled car with the town policy and repeatable pull on the straight fixture.
 func _brake_driver(traffic: Traffic, s: float, lane := 0, edge := 0) -> Traffic.Driver:
 	var d := traffic.add_car(edge, lane, s, 0, Color.WHITE)
@@ -3796,7 +3831,7 @@ func _brake_driver(traffic: Traffic, s: float, lane := 0, edge := 0) -> Traffic.
 
 func _step_brake(traffic: Traffic, d: Traffic.Driver, dt: float) -> void:
 	traffic.graph.clock += dt
-	if traffic._race_traffic_owner == null and traffic.player_on_road:
+	if traffic.town_manners and traffic._race_traffic_owner == null and traffic.player_on_road:
 		Manners.look_crossings(traffic)
 	traffic._drive(d, dt)
 
@@ -4547,7 +4582,7 @@ func _check_map_clearance(cam: Camera3D, runtime: bool) -> void:
 		map.setup_streamed(index, ShaderMaterial.new(), ShaderMaterial.new())
 	root.add_child(map)
 	var g := LaneGraph.new(map.data["graph"], map)
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.setup(g, map, cam, {})
 	traffic.set_process(false)

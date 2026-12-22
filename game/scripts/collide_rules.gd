@@ -104,6 +104,14 @@ const SHOVE_TBONE := 0.8
 ## G17's ghosting after this long held against traffic in Cruise (s; v1 and the other profiles keep
 ## V1_GHOST_PUSH).
 const GHOST_PUSH_CRUISE := 0.8
+## A moped or motorbike hit (F 2026-12-20, traffic.gd `_bike_hits`, the same in every preset: the
+## car "reacts lightly"): the car keeps BIKE_KEEP_MOST of its speed at a touch, down to
+## BIKE_KEEP_LEAST at BIKE_HARD m/s of closing speed or more, and is nudged away from the bike by
+## up to BIKE_NUDGE m/s.
+const BIKE_KEEP_MOST := 0.97
+const BIKE_KEEP_LEAST := 0.88
+const BIKE_HARD := 15.0
+const BIKE_NUDGE := 0.8
 
 
 ## Returns (closing, own, angle): XZ speeds in m/s and incidence in radians from the tangent.
@@ -124,6 +132,17 @@ static func measure(v_player: Vector3, v_other: Vector3, normal: Vector3) -> Vec
 static func parse(word: String) -> StringName:
 	var w := StringName(word.strip_edges().to_lower())
 	return w if w in PRESETS else V1
+
+
+## The share of its speed the car keeps after throwing a bike's rider at `closing` m/s (never more
+## than it had, never less than BIKE_KEEP_LEAST: a bike weighs a tenth of a car).
+static func bike_keep(closing: float) -> float:
+	return lerpf(BIKE_KEEP_MOST, BIKE_KEEP_LEAST, clampf(closing / BIKE_HARD, 0.0, 1.0))
+
+
+## The sideways nudge (m/s) the car gets off a bike it hit at `closing` m/s.
+static func bike_nudge(closing: float) -> float:
+	return BIKE_NUDGE * clampf(closing / BIKE_HARD, 0.0, 1.0)
 
 
 ## True for the v2 presets (car.gd and traffic.gd then use this table).
