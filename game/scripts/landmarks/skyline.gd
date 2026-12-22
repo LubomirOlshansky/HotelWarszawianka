@@ -6492,6 +6492,11 @@ const P28_HIGH := 89.0       # the main glass top (OSM 80.2)
 const P28_TOP := 93.5        # the stone crown
 const P28_STACK := [76.0, 72.0]  # the stone stack's inner and outer steps
 const P28_ANNEX_H := 40.6
+## The low glass block joined to the tower's west side (spec docs/landmarks/specs/prosta28_piece.md): OSM
+## part 12127 (199 m2, under the wings' 300 m2 rule), its centre, and the glass front's end points.
+const P28_GATE_AT := Vector2(-2382.9, 258.0)
+const P28_GATE_W := Vector2(-2389.8, 266.5)
+const P28_GATE_E := Vector2(-2373.7, 261.9)
 
 
 func _find_prosta28() -> void:
@@ -6519,11 +6524,14 @@ func _build_prosta28(site: Dictionary) -> void:
 	var upper := PackedVector2Array()
 	var annex := PackedVector2Array()
 	var wings: Array[PackedVector2Array] = []
+	var gate := PackedVector2Array()
 	for bld: Dictionary in site["parts"]:
 		var q := _pts(bld["p"])
 		var h := float(bld["h"])
 		var area := _p28_area(q)
-		if h >= 70.0 and h < 76.0 and area > 800.0:
+		if _centre(q).distance_to(P28_GATE_AT) < 1.5 and h >= 20.0 and h < 30.0 and area > 150.0:
+			gate = q
+		elif h >= 70.0 and h < 76.0 and area > 800.0:
 			tower = q
 		elif h >= 78.0 and float(bld["mh"]) < 75.0 and area > 400.0:
 			upper = q
@@ -6640,6 +6648,70 @@ func _build_prosta28(site: Dictionary) -> void:
 		pocket_rings.append(rest)
 	_collide(tower)
 	pocket_rings.append(tower)
+	if gate.size() >= 3:
+		_p28_gate_block(gate)
+
+
+## The low glass block on Prosta, west of the tower (spec prosta28_piece.md): five office floors of
+## glass over an open car gate (west half) and a glazed lobby (east half), a grey fin on its west
+## edge. Heights are over the block's own ground (about 1.2 m above the site's `g`). The gate is a
+## mapped service road: the fin, lobby and pier are collided one by one, never the whole outline,
+## and the ring is not added to `pocket_rings`.
+func _p28_gate_block(ring: PackedVector2Array) -> void:
+	var keep_g := _g
+	_g = _ground_under(ring)
+	var gh := _g
+	var none := Color(0, 0, 0, 0)
+	kit_front(P28_GATE_W, P28_GATE_E)
+	kit_night("office_rows")  # Profile: office_rows (spec prosta28_piece.md section 7)
+	var upper := kit_ccw(_lpoly([[0.0, 0.0], [16.74, 0.0], [16.74, -10.19], [12.38, -10.19], [12.38, -12.5], [0.0, -12.5]]))
+	var fin := kit_ccw(_lpoly([[-0.65, 0.75], [0.0, 0.75], [0.0, -12.5], [-0.65, -12.5]]))
+	var lobby := kit_ccw(_lpoly([[8.35, -0.3], [16.74, -0.3], [16.74, -10.19], [12.38, -10.19], [12.38, -12.5], [8.35, -12.5]]))
+	var pier := _urect(5.8, 6.6, -2.0, -1.2)
+	_prism(upper, gh + 6.8, gh + 26.0, P28_STONE, P28_ROOF, M_STONE, M_STONE)
+	_parapet(upper, gh + 26.0, 0.3, PAL_ALUMINIUM)
+	_prism(fin, gh - 0.5, gh + 26.8, P28_STONE, P28_ROOF, M_STONE, M_STONE)
+	_prism(lobby, gh - 0.5, gh + 6.8, P28_STONE, none, M_STONE, M_STONE)
+	_prism(pier, gh - 0.5, gh + 6.8, P28_STONE, none, M_STONE, M_STONE)
+	# The gate: a dark ceiling, and a back wall on the east half only (the west half stays open to the lane).
+	var y := gh + 6.8
+	_quad(_p28_at(0.0, 0.0, y), _p28_at(0.0, -12.5, y), _p28_at(8.35, -12.5, y), _p28_at(8.35, 0.0, y), Vector3.DOWN,
+			P28_STONE.darkened(0.45))
+	_wall(_w(4.5, -12.3), _w(8.35, -12.3), gh, y, _b, P28_STONE.darkened(0.7))
+	# The glass front: a dark field for the mullions and floor lines, twelve panes a floor.
+	kit_face(0.0)
+	kit_lesenes(0.35, 16.4, gh + 7.15, gh + 25.95, 1, P28_STEEL, 16.05)
+	var cols: Array = []
+	for k in 12:
+		cols.append(1.019 + 1.3375 * k)
+	kit_panes(cols, [gh + 7.2], 1.25, 0.65, P28_GLASS, 0.07, false)
+	for row: Array in [[7.95, 3.35], [11.5, 3.5], [15.2, 3.45], [18.8, 3.5], [22.5, 3.4]]:
+		kit_panes(cols, [gh + float(row[0])], 1.25, float(row[1]), P28_GLASS, 0.07)
+	# The lobby front, set 0.3 m back between two grey cheeks.
+	for c: Array in [[8.35, 8.7], [16.04, 16.74]]:
+		_prism(_urect(c[0], c[1], -0.3, 0.0), gh - 0.5, gh + 6.8, P28_STONE, none, M_STONE, M_STONE)
+	kit_face(-0.3)
+	kit_lesenes(8.7, 16.04, gh + 0.1, gh + 6.7, 1, P28_STEEL, 7.34)
+	var lcols: Array = []
+	for k in 6:
+		lcols.append(9.312 + 1.223 * k)
+	kit_panes(lcols, [gh + 3.4], 1.13, 3.25, P28_LOBBY, 0.07)
+	var low: Array = lcols.duplicate()
+	low.remove_at(4)
+	kit_panes(low, [gh + 0.2], 1.13, 3.1, P28_LOBBY, 0.07)
+	kit_casement(14.205, gh + 0.1, 2.45, 0.45, P28_STONE, P28_LOBBY, Bars.NONE, false)
+	kit_panes([14.205], [gh + 2.75], 1.13, 0.55, P28_LOBBY, 0.07)
+	kit_face(0.0)
+	_collide(fin)
+	_collide(lobby)
+	_collide(pier)
+	_g = keep_g
+
+
+## The frame's local (u, v) at height y as a world point.
+func _p28_at(u: float, v: float, y: float) -> Vector3:
+	var p := _w(u, v)
+	return Vector3(p.x, y, p.y)
 
 
 ## The base's frame on the glass shaft's line: dark steel columns about every 4.8 m on the faces
