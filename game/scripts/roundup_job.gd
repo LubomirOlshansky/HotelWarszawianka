@@ -279,6 +279,7 @@ func _show_depots(on: bool) -> void:
 		return
 	_shown = on
 	for dp in depots:
+		(dp["marker"] as Beacon.Circle).refresh()  # colour-safe may have been switched
 		(dp["marker"] as Node3D).visible = on
 	jobs.depots_shown(on)
 

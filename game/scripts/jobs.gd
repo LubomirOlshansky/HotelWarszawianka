@@ -224,10 +224,10 @@ var _said_order := false
 var _ghost = null
 var _slide := false
 var _stall := 0.0
-var _ring_mats := {}
 var _stand_halo: ArrayMesh
 var _halo_mat: ShaderMaterial
 var _places_shown := false
+var _places_safe := Access.color_safe  # what the places' circles are drawn for
 ## The free-ride boat's mooring (boat_race.gd fleet_spot(1), set by main.gd; INF: none) and its mark's colour.
 var boat_spot := Vector2.INF
 const BOAT_COLOUR := Color("#1f4fa8")
@@ -708,35 +708,12 @@ func _station_near(at: Vector2) -> bool:
 	return false
 
 
-## A ring on the road: "pull in here" (the stand's own sign and the minimap mark
-## the place from afar).
+## A circle on the road: "pull in here" (beacon.gd's own; the stand's sign and the minimap mark the
+## place from afar). Dashed under colour-safe: something to pick up.
 func _marker(tint: Color, radius: float) -> Node3D:
-	var root := Node3D.new()
-	if not _ring_mats.has(tint):
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = tint
-		_ring_mats[tint] = m
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 28
-	for i in n:
-		var a0 := TAU * i / n
-		var a1 := TAU * (i + 1) / n
-		var o0 := Vector3(cos(a0), 0.0, sin(a0))
-		var o1 := Vector3(cos(a1), 0.0, sin(a1))
-		var y := Vector3(0, 0.4, 0)
-		# Dashed: every other segment, so it reads as a pull-in bay, not a beacon.
-		if i % 2 == 1:
-			continue
-		for v in [o0 * radius, o1 * radius, o0 * (radius - 0.5), o1 * radius, o1 * (radius - 0.5), o0 * (radius - 0.5)]:
-			st.add_vertex(v + y)
-	var dashes := MeshInstance3D.new()
-	dashes.mesh = st.commit()
-	dashes.material_override = _ring_mats[tint]
-	dashes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(dashes)
-	return root
+	var circle := Beacon.Circle.new()
+	circle.draw(tint, radius, Beacon.Pattern.DASHED)
+	return circle
 
 
 ## The road surface at a point beside lane graph edge e: its own deck (loop 3a, R8: never
@@ -1030,8 +1007,12 @@ func offer_places(pickup := false) -> Array:
 	return out
 
 
-## Rings, columns and minimap squares for the job places while nothing else runs.
+## Circles and minimap squares for the job places while nothing else runs.
 func _show_places(on: bool, again := false) -> void:
+	if _places_safe != Access.color_safe:  # switched in Settings: the circles change shape
+		_places_safe = Access.color_safe
+		for place: Dictionary in _stands + _stations:
+			(place["marker"] as Beacon.Circle).refresh()
 	if on == _places_shown and not again:
 		return
 	_places_shown = on

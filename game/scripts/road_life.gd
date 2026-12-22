@@ -733,7 +733,8 @@ func _end(why: String) -> void:
 			if traffic.on_screen(d.pos, d.size.y):
 				d.persistent = false
 			else:
-				traffic.remove(d)
+				# add_fire_engine's car is persistent: remove() would keep its driver out of the pool for good.
+				traffic.drop_parked(d)
 		elif police != null:
 			police.scene_leave(d)
 	run = {}
@@ -925,7 +926,7 @@ func send_convoy(near: bool) -> bool:
 		var d = traffic.add_car(e, lane, s_front - float(i) * WED_SPACING, shape, paint, Traffic.DRESS_WEDDING)
 		if d == null:
 			for o in cars:
-				traffic.remove(o)
+				traffic.drop_parked(o)  # persistent (add_car), as the fire engine in _end
 			return false
 		d.speed_factor = WED_PACE
 		d.accel_factor = 0.8

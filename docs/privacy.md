@@ -1,6 +1,6 @@
 # Around Warsaw: privacy policy
 
-Last updated: 13 December 2026
+Last updated: 22 December 2026
 
 Around Warsaw is a game. It collects no personal data unless you choose to send it
 yourself (the beta signup on the website or the feedback card in the game, below). During the
@@ -35,16 +35,20 @@ beta it sends anonymous play statistics, which you can turn off in Settings.
   game, are never sold or used for advertising, and are kept for at most one year.
 - **Turn it off.** Settings → Dźwięk (Sound) → "Anonimowa statystyka · Anonymous stats" → Off.
   From then on nothing is sent, and the events waiting on the phone are dropped.
-- **Saves stay on your device.** Your settings and progress (złoty, respect, finished jobs)
-  are kept in the game's own storage on your phone. They are never sent anywhere. Uninstalling
-  the game deletes them, and the random ID with them.
+- **Your save is yours.** Your settings and progress (złoty, respect, finished jobs)
+  are kept in the game's own storage on your phone. We never receive them. If backup is on in
+  your phone's settings, your phone may keep a copy in your own account: on Android in your Google account (only
+  the save and the settings, not the random ID or your in-game photos), on iPhone in your iCloud backup, with the game's other files. It is there so
+  that your progress comes back on a new phone or after you reinstall the game. You can turn
+  this backup off, or delete it, in your phone's settings. Uninstalling the game deletes the files on the
+  phone, the random ID included.
 - **Permissions.** On Android the game asks for vibration (haptics) and internet access (the
   statistics). It doesn't use your location, camera, microphone, contacts or files.
 - **Children.** The game is not aimed at children under 13 and knowingly collects nothing
   personal from anyone.
 - **Third parties.** The anonymous statistics are processed by PostHog on our behalf. Signup and
   feedback messages are handled by Cloudflare (database and email delivery) on our behalf.
-  Nothing else leaves your device.
+  Apart from your own phone's backup, nothing else leaves your device.
 
 The map comes from open data: OpenStreetMap contributors (ODbL) and GUGiK (Poland's surveying
 office). That data is built into the game; nothing about you is used with it.
@@ -89,15 +93,19 @@ można wyłączyć w Ustawieniach.
   są sprzedawane ani używane do reklam i są przechowywane najwyżej rok.
 - **Wyłączanie.** Ustawienia → Dźwięk → „Anonimowa statystyka · Anonymous stats” → Wył. Od tej
   chwili nic nie jest wysyłane, a zdarzenia czekające w telefonie są usuwane.
-- **Zapis zostaje w telefonie.** Ustawienia i postęp (złotówki, respekt, wykonane zlecenia)
-  są zapisane w pamięci gry na Twoim telefonie i nigdzie nie są wysyłane. Odinstalowanie gry
-  je usuwa, razem z losowym identyfikatorem.
+- **Twój zapis należy do Ciebie.** Ustawienia i postęp (złotówki, respekt, wykonane zlecenia)
+  są zapisane w pamięci gry na Twoim telefonie. My ich nie dostajemy. Jeśli w ustawieniach
+  telefonu kopia zapasowa jest włączona, telefon może trzymać kopię na Twoim własnym koncie: na Androidzie na
+  koncie Google (tylko zapis gry i ustawienia, bez losowego identyfikatora i zdjęć z gry), na iPhonie w kopii iCloud, razem z innymi plikami gry.
+  Dzięki temu postęp wraca na nowym telefonie albo po ponownej instalacji. Kopię możesz wyłączyć
+  lub usunąć w ustawieniach telefonu. Odinstalowanie gry usuwa pliki z telefonu,
+  także losowy identyfikator.
 - **Uprawnienia.** Na Androidzie gra prosi o wibracje (haptyka) i dostęp do internetu
   (statystyki). Nie korzysta z lokalizacji, aparatu, mikrofonu, kontaktów ani plików.
 - **Dzieci.** Gra nie jest przeznaczona dla dzieci poniżej 13 lat i od nikogo nie zbiera danych
   osobowych.
 - **Podmioty trzecie.** Anonimowe statystyki przetwarza w naszym imieniu PostHog. Zapisy do bety
-  i opinie obsługuje w naszym imieniu Cloudflare (baza danych i dostarczanie poczty). Nic innego
-  nie opuszcza telefonu.
+  i opinie obsługuje w naszym imieniu Cloudflare (baza danych i dostarczanie poczty). Poza kopią
+  zapasową Twojego telefonu nic innego go nie opuszcza.
 
 Pytania: napisz do nas przez stronę Wsparcie (https://aroundwarsaw.app/support/).
