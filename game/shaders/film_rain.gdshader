@@ -34,6 +34,7 @@ uniform vec2 span = vec2(0.0, 1000.0);  // the shell's nearest and farthest dist
 uniform float clock = 0.0;
 uniform float drop = 0.006;  // m, a drop's drawn width
 uniform float line_px = 1.0;  // the thinnest line, pixels
+uniform float air_light = 0.085;  // the night sky's light in a drop
 uniform float near_soft = 0.0;  // the nearest shell is out of focus
 
 varying vec3 lit;
@@ -125,7 +126,7 @@ void vertex() {
 	float real_w = drop * mix(0.7, 1.5, more.x * more.x) * ppm;
 	// Seen along its fall (a camera looking straight down) a drop keeps all its light on a few pixels.
 	float end_on = mode == 0 ? clamp(want / max(l, 1.0), 1.0, 3.0) - 1.0 : 0.0;
-	float w = clamp(real_w, (line_px + 0.7 * end_on) * unit, 7.0 * unit);
+	float w = clamp(real_w, (line_px + 0.2 * end_on) * unit, 7.0 * unit);
 	w += near_soft * unit;
 	// Half a pixel round the card for the soft edge; a drop seen end-on stays a round dot.
 	vec2 side = vec2(-dir2.y, dir2.x) * (UV.x - 0.5) * (w + 1.0) * 1.6;
@@ -144,7 +145,7 @@ void fragment() {
 	vec3 round_it = textureLod(screen_tex, SCREEN_UV, 5.0).rgb;
 	vec3 wide = textureLod(screen_tex, SCREEN_UV, 7.0).rgb;
 	vec3 behind = textureLod(screen_tex, SCREEN_UV, 1.0).rgb;
-	vec3 sky = mix(vec3(0.05, 0.06, 0.085), vec3(0.62, 0.66, 0.72), daylight);
+	vec3 sky = mix(vec3(0.6, 0.7, 1.0) * air_light, vec3(0.62, 0.66, 0.72), daylight);
 	vec3 glow = round_it * 1.1 + wide * 0.9;
 	ALBEDO = behind * 0.35 + sky + min(glow, vec3(1.6)) + lit * 0.9;
 	ALPHA = clamp(profile * body * power * (1.0 + 0.8 * dot(lit, vec3(0.33))), 0.0, 0.95);

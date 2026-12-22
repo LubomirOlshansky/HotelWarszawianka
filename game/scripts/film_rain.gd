@@ -19,8 +19,8 @@ const DROPS := 6000
 const SHELLS := [
 	[0.05, 0.14, 26.0, 0.30, 2.5],
 	[0.14, 0.36, 100.0, 0.46, 0.6],
-	[0.36, 0.75, 280.0, 0.58, 0.0],
-	[0.75, 1.4, 520.0, 0.52, 0.0],
+	[0.36, 0.75, 280.0, 0.85, 0.0],
+	[0.75, 1.4, 520.0, 0.8, 0.0],
 	[1.4, 3.6, 420.0, 0.26, 0.0],
 ]
 ## The share of a moving camera's speed the air takes along. At 0 the rain lies nearly flat beside a car
@@ -77,6 +77,7 @@ func _ready() -> void:
 	for k in SHELLS.size():
 		var mat := _material(0)
 		mat.set_shader_parameter(&"near_soft", SHELLS[k][4])
+		mat.set_shader_parameter(&"line_px", 1.6)
 		_shells.append(mat)
 		_offsets.append(Vector3.ZERO)
 		_turns.append(0.0)
@@ -201,9 +202,13 @@ func _process(dt: float) -> void:
 		mat.set_shader_parameter(&"focus_z", focus_z)
 		mat.set_shader_parameter(&"clock", _clock)
 	var view := cam.get_viewport().get_visible_rect().size
-	# A close-up holds less air between the lens and the car, so fewer drops.
-	var thin := clampf(reach / 18.0, 0.45, 1.0)
+	# A close-up holds less air between the lens and the car, so fewer drops;
+	# a wide shot more, or the rain is lost in a phone-sized video.
+	var thin := clampf(reach / 18.0, 0.45, 1.0) + 0.5 * smoothstep(40.0, 110.0, reach)
+	# From far away the drops over dark streets need a little more of the city's sky glow.
+	var sky := lerpf(0.085, 0.3, smoothstep(25.0, 280.0, reach))
 	for k in SHELLS.size():
+		_shells[k].set_shader_parameter(&"air_light", sky)
 		var s: Array = SHELLS[k]
 		var near := maxf(float(s[0]) * reach, 0.8)
 		var far := maxf(float(s[1]) * reach, near + 1.5)
