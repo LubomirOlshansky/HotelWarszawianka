@@ -10051,9 +10051,11 @@ const SURFACE_STYLE := {
 
 ## Fountains that are a water mirror, not a basin: a film of water on flush granite with mist jets
 ## (a point inside each ring). Drawn as dark slabs, no shore and no water (tools/bake_water.py
-## keeps the same list): the Syrenka's "Fontanna" on the upper Vistula boulevard (F, 2026-11-21;
-## its jets and lights are syrenka_plaza.gd's).
-const DRY_FOUNTAINS: Array[Vector2] = [Vector2(515.0, -660.5)]
+## keeps the same list). The Syrenka's "Fontanna" has jets and lights in syrenka_plaza.gd.
+const DRY_FOUNTAINS: Array[Vector2] = [
+	Vector2(515.0, -660.5),  # upper Vistula boulevard
+	Vector2(1316.55, -2289.18),  # Skwer Markowska pavement fountain
+]
 
 
 ## Whether fountain ring `p` (flat x, z pairs) is one of DRY_FOUNTAINS.
@@ -10285,6 +10287,9 @@ const SITE_FLIGHTS := {
 	# Młotek's entrance steps (landmarks/srodmiescie.gd `_build_mlotek_foot`): u 30.3..34.1, v 20.0..22.6
 	"mlotek": [
 		[Vector2(98.98, 38.28), Vector2(102.50, 36.84), Vector2(103.48, 39.24), Vector2(99.97, 40.68)],
+		# the broad stair down to the car park (mlotek_yard.gd), OSM 1361 and 1911 (upper run), 1910 (lower)
+		[Vector2(100.78, 41.87), Vector2(103.37, 40.80), Vector2(107.24, 50.24), Vector2(104.65, 51.30)],
+		[Vector2(99.74, 54.61), Vector2(105.47, 52.26), Vector2(107.67, 57.63), Vector2(101.94, 59.98)],
 	],
 	# Kino Muranów (landmarks/muranow.gd KM_SIDE_N, KM_SIDE_S, KM_MAIN, KM_282), frame KM_O/KM_U/KM_V.
 	"kino_muranow": [

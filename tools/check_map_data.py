@@ -33,6 +33,7 @@ props.gd say, left the prebuilt city "fresh"). A change to a city input needs th
 Prints one line per check: OK / WARN / FAIL. Exits 1 if any check fails.
 Reads only; writes nothing.
 """
+import ast
 import hashlib
 import json
 import math
@@ -48,6 +49,7 @@ MAP = os.path.join(ROOT, "game", "map")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from bake_lights import BRIDGE_MIN_LENGTH, BRIDGE_SPACING, SCALE
 from bake_sectors import apply_lot_edits, road_rule_marks
+from bake_water import DRY_FOUNTAINS, inside, ring
 from check_roads import Pieces, cum_of, pairs
 import signal_bindings
 from bake_furniture import FIELDS
@@ -204,7 +206,7 @@ CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bi
                "scripts/landmarks.gd", "scripts/sector_proxies.gd", "scripts/models.gd",
                "scripts/pixel_font.gd", "scripts/index_pack.gd", "scripts/city_maps.gd",
                "tools/bake_city.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
-               "scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd",
+               "scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/mlotek_lights.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd",
                "scripts/house_types.gd", "data/house_types.json",
                # 2026-12-01 (thread "Speed up CI"): the scripts the bake reaches that the list missed,
                # and the data files they read; --inputs fails when another one is missing.
@@ -308,6 +310,7 @@ def main() -> int:
     roof_parts_check(data, report)
     deska_check(data, report)
     bankowy_routes(data, report)
+    dry_fountains(data, report)
 
     if gugik_missing():
         report("WARN", "GUGiK outputs", "missing: %s: run tools/setup_map.sh --full (it needs GUGiK's raw data in "
@@ -327,6 +330,29 @@ def main() -> int:
     sectors(data, expected, report, layer)
     print("map data: " + ("OK" if failures == 0 else f"{failures} FAILED"))
     return 0 if failures == 0 else 1
+
+
+def dry_fountains(data, report):
+    """The ground renderer and water bake must agree on which mapped rings are dry."""
+    path = os.path.join(ROOT, "game", "scripts", "map_builder.gd")
+    with open(path, encoding="utf-8") as f:
+        declaration = re.search(r"^const DRY_FOUNTAINS: Array\[Vector2\] = (\[[^\]]*\])",
+                                f.read(), re.MULTILINE)
+    try:
+        renderer = ast.literal_eval(declaration[1].replace("Vector2(", "(")) if declaration else None
+    except (ValueError, SyntaxError):
+        renderer = None
+    if renderer is None or set(renderer) != set(DRY_FOUNTAINS):
+        report("FAIL", "dry fountain parity", "map_builder.gd and bake_water.py disagree")
+    else:
+        report("OK", "dry fountain parity", "renderer and water bake agree")
+
+    fountains = [ring(s["p"]) for s in data["surfaces"] if s["k"] == "fountain"]
+    markowska = (1316.55, -2289.175)
+    dry_markowska = any(inside(markowska, poly) and any(inside(q, poly) for q in DRY_FOUNTAINS)
+                        for poly in fountains)
+    report("OK" if dry_markowska else "FAIL", "Markowska fountain",
+           "mapped ring is dry" if dry_markowska else "mapped ring needs a DRY_FOUNTAINS point")
 
 
 def barrier_types(data, report):

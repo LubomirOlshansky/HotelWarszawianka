@@ -26,6 +26,7 @@ const Srodmiescie := preload("res://scripts/landmarks/srodmiescie.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const MlotekLights := preload("res://scripts/mlotek_lights.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 ## The baseline held 1,503 keys on 2026-12-14; fewer than this many means the file was cut, not that sites went.
 const MIN_BASELINE_KEYS := 1000
@@ -299,6 +300,7 @@ func _initialize() -> void:
 	for key: String in BUDGET:
 		_check_site(marks, map, key)
 	_check_wyzwolenia_piers(marks, map)
+	_check_mlotek_panes(marks)
 	_check_skins(marks, data)
 	_check_block_overlaps(marks)
 	_check_boats(marks, data)
@@ -3093,6 +3095,37 @@ func _check_kemal_shop(rec: Recorder) -> void:
 		problems.append("kemal: missing lit entrance or tube fascia (glass %d, tubes %d)" % [glass, tubes])
 	else:
 		print("check_sites: kemal shopfront: %d queue-side glass triangles, %d fascia triangles" % [glass, tubes])
+
+
+## The light table a reel rig reads (mlotek_lights.gd `panes`) lies on the glass that is built: every
+## pane's four corners are corners of the mesh, to 2 cm.
+func _check_mlotek_panes(marks) -> void:
+	var rec := Recorder.new()
+	marks.build(rec, Rect2(), "mlotek")
+	var built := {}
+	for p in rec.pos:
+		built[Vector3i((p * 100.0).round())] = true
+	var panes: Array[Dictionary] = MlotekLights.panes(MlotekLights.ground)
+	var astray := 0
+	for pane in panes:
+		var c: Vector3 = pane["centre"]
+		for s: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
+			var at: Vector3 = c + (pane["right"] as Vector3) * float(pane["width"]) * s.x + Vector3.UP * float(pane["height"]) * s.y
+			if not _near_corner(built, Vector3i((at * 100.0).round())):
+				astray += 1
+				break
+	print("check_sites: mlotek light table: %d panes, %d off the built glass" % [panes.size(), astray])
+	if panes.is_empty() or astray > 0:
+		problems.append("mlotek: %d of %d panes of its light table are not on the built glass" % [astray, panes.size()])
+
+
+static func _near_corner(built: Dictionary, at: Vector3i) -> bool:
+	for x in range(-2, 3):
+		for y in range(-2, 3):
+			for z in range(-2, 3):
+				if built.has(at + Vector3i(x, y, z)):
+					return true
+	return false
 
 
 func _check_card(key: String, card: Array) -> void:

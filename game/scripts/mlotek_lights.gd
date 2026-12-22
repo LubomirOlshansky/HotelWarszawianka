@@ -157,6 +157,11 @@ static func rank(row: int, floor_no: int) -> float:
 	return minf(base + (0.0 if room == 0 else 0.12 + 0.5 * _hash(row * 2.3, floor_no * 4.7)), 1.0)
 
 
+## The lamp's warmth and the cloth of a window's room, 0..1: one value for a whole flat (`kit_home_window`).
+static func warmth(row: int, floor_no: int) -> float:
+	return _hash(float(ROW[row][4]) * 3.7 + 6.0, floor_no * 1.3 + 5.0)
+
+
 ## The head's light at t: 0 the south side's west end, along the glass, 1 the north side's west end.
 static func head_colour(t: float) -> Color:
 	if t < 0.55:
