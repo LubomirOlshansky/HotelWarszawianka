@@ -1,5 +1,5 @@
 extends Node3D
-## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START[,bare][,mistN][,fromN]] (bare: the trees without
+## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START[,bare][,mistN][,fromN][,deep|,cold]] (bare: the trees without
 ## leaves; mistN: N % of the mist): a 10 s loop at F's frame (7 s was too quick to follow, F), a mood and not a joke (F), but a play of
 ## light and not a switch (F, after v7). Sound and light are one score (F: an audio-visual performance):
 ## slow post-punk, sixteen beats at 96 BPM, counted here in eighths (STEP). Who plays what:
@@ -66,6 +66,18 @@ const AWAY := 0.16
 const ROOM_OFF := 0.34
 ## The sky's and the moon's light on the ground while the city is out, of its usual night.
 const NIGHT_DIP := 0.5
+## Nights for this reel instead of the game's own blue and violet one (F: he does not like that colour).
+## `deep` is a black, neutral night; `cold` a grey and slightly green one, wet concrete. The words of --reel.
+const NIGHTS := {
+	"deep": {"ambient": Color("#36415a"), "ambient_energy": 0.24, "sun": Color("#b4c3da"), "sun_energy": 0.26,
+		"sky_top": Color("#010206"), "sky_bottom": Color("#0a101c"), "sky": Color(0.05, 0.065, 0.10),
+		"tone_amount": 0.6, "tone_shadow": Vector3(0.94, 0.99, 1.08), "tone_light": Vector3(1.06, 1.0, 0.92),
+		"moonlit": Vector3(0.016, 0.022, 0.032), "lamplit": Vector3(0.060, 0.048, 0.034)},
+	"cold": {"ambient": Color("#3c4a4c"), "ambient_energy": 0.30, "sun": Color("#b9c9c6"), "sun_energy": 0.30,
+		"sky_top": Color("#020405"), "sky_bottom": Color("#10191b"), "sky": Color(0.06, 0.08, 0.085),
+		"tone_amount": 0.7, "tone_shadow": Vector3(0.93, 1.03, 1.02), "tone_light": Vector3(1.05, 1.01, 0.90),
+		"moonlit": Vector3(0.020, 0.028, 0.030), "lamplit": Vector3(0.058, 0.050, 0.036)},
+}
 ## Smolna 10: the shop catches the light, its sign, then the flats storey by storey. Then the offices
 ## between the two houses.
 const SHOP_ON := 23 * STEP
@@ -138,6 +150,7 @@ var _tram_way := Curve3D.new()
 var _head_lamp: OmniLight3D
 var _ambient := -1.0
 var _moon := 0.0
+var _night := {}
 
 
 static func make(reel: PackedStringArray, map: Node3D, world: Node3D, m: Node) -> Node3D:
@@ -151,6 +164,8 @@ static func make(reel: PackedStringArray, map: Node3D, world: Node3D, m: Node) -
 	for word: String in reel:
 		if word.begins_with("mist"):   # mist0 none, mist150 half as much again
 			r._mist_amount = float(word.trim_prefix("mist")) / 100.0
+		elif NIGHTS.has(word):
+			r._night = NIGHTS[word]
 		elif word.begins_with("from"):   # from50: begin 5.0 s into the loop, to render it in parts
 			r._elapsed = r._start + float(word.trim_prefix("from")) / 10.0
 	r.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -515,10 +530,33 @@ func _pose(t: float) -> void:
 		if _ambient < 0.0:
 			_ambient = env.ambient_light_energy
 			_moon = sun.light_energy
+			if not _night.is_empty():
+				_ambient = _night["ambient_energy"]
+				_moon = _night["sun_energy"]
 		var night := lerpf(NIGHT_DIP, 1.0, _city_level(t))
 		env.ambient_light_energy = _ambient * night
 		sun.light_energy = _moon * night
+		if not _night.is_empty():
+			_grade(env, sun, tod.get("post"))
 	_pose_tram(t)
+
+
+## The reel's own night over the game's: moon and sky light, the picture's tones, the mist.
+func _grade(env: Environment, sun: DirectionalLight3D, post: ShaderMaterial) -> void:
+	env.ambient_light_color = _night["ambient"]
+	sun.light_color = _night["sun"]
+	var sky: Color = _night["sky"]
+	RenderingServer.global_shader_parameter_set("sky_colour", Vector3(sky.r, sky.g, sky.b))
+	var dark := sky.srgb_to_linear()
+	RenderingServer.global_shader_parameter_set("night_sky", Vector3(dark.r, dark.g, dark.b))
+	for key: String in ["sky_top", "sky_bottom"]:
+		var c := (_night[key] as Color).srgb_to_linear()
+		post.set_shader_parameter(key, Vector3(c.r, c.g, c.b))
+	for key: String in ["tone_amount", "tone_shadow", "tone_light"]:
+		post.set_shader_parameter(key, _night[key])
+	if _mist != null:
+		_mist.set_shader_parameter(&"moonlit", _night["moonlit"])
+		_mist.set_shader_parameter(&"lamplit", _night["lamplit"])
 
 
 func _pose_tram(t: float) -> void:
