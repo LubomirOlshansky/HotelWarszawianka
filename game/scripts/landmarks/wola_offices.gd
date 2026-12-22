@@ -61,7 +61,7 @@ func _build_concept_tower(site: Dictionary) -> void:
 	var entrance := _ring_out(foot, -0.7)
 	_prism(entrance, _g - 1.2, _g + 4.3, CONCEPT_WALL.darkened(0.28), Color.TRANSPARENT)
 	_soffit(foot, _g + 4.3, CONCEPT_WALL.darkened(0.18))
-	_mode = M_SKIN + float(S_DARK) / 16.0
+	_mode = skin_use(S_DARK, Use.SERVICE)
 	_frustum(foot, _g + 4.3, top, _g + 55.5, CONCEPT_WALL)
 	_mode = M_STONE
 	_cap(top, _g + 55.5, CONCEPT_ROOF)

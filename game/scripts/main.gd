@@ -853,6 +853,7 @@ func _ready() -> void:
 		title.phase("build1")
 		LoadYield.begin()  # the long setups let a frame through now and then (load_yield.gd)
 	await _build_world()
+	Traffic.BikeRiders.wire(self)  # F 2026-12-20: the mopeds' share, their hits' answer and lines
 	LoadYield.finish()
 	if title != null:
 		LoadYield.warm_end()  # launch time PR 1: the pipeline counters the warm-up left
@@ -1887,7 +1888,7 @@ func _build_world() -> void:
 	boat_race = _join(BoatRace.new(), world) as BoatRace
 	if boat_race != null:
 		boat_race.boarded.connect(_on_boat_boarded)
-		boat_race.left_boat.connect(_on_boat_left)
+		boat_race.left_boat.connect(_on_boat_left); boat_race.v2_camera_reset.connect(boat_camera_reset)  # TD-53
 	await LoadYield.tick("boat_race")
 	# The two guided tours, one script (tour.gd: each wires itself from its data file and its flags):
 	# Claire's drive round the Dekalog's places and Wiktor's round the cinemas. None with
@@ -2034,10 +2035,10 @@ func _build_life(data: Dictionary, world: Node3D) -> void:
 	var t0 := Time.get_ticks_msec()
 	traffic = Traffic.new()
 	traffic.race_debug = flags.race_debug
+	traffic.town_manners = Traffic.TOWN_MANNERS or flags.town_manners
 	traffic.collide = _collide_preset()
 	traffic.count_overlaps = flags._traffic_overlaps
-	if flags.traffic_lamps != "":
-		traffic.spawning = false
+	traffic.spawning = flags.traffic_lamps == ""
 	world.add_child(traffic)
 	await traffic.setup(graph, map, cam, data)
 	if harness != null: harness.seed_street_traffic(traffic)
@@ -2222,6 +2223,7 @@ func _set_quality(choice: int, save_now := true) -> void:
 	Models.rich_road = quality >= Tiers.HIGH
 	if detail_changed and car != null and Models.has_rich_body(str(Models.PLAYER_BODIES.get(car.model, ""))):
 		car.detail_pending = true
+	RenderingServer.global_shader_parameter_set("glass_mode", Tiers.glass_mode(quality))
 	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
 	tod.apply_level(quality)
 	if map != null:
@@ -5374,9 +5376,7 @@ func _unstuck() -> void:
 	if flying or title != null or not _started:
 		return
 	if boat_race != null and boat_race.recover_player():
-		_boat_frame()
-		car.reset_physics_interpolation()
-		_cut_camera()
+		if boat_race.boating(): _boat_frame(); car.reset_physics_interpolation(); _cut_camera()  # v2 off the boat: v2_camera_reset
 		return
 	if car.in_water:
 		_tow_out_of_water()
@@ -6144,6 +6144,7 @@ func _feed_life(pos: Vector3) -> void:
 	# Astra bug hunt 2026-12-07 B-20: the car proxy follows the boat under bridges.
 	var on_road := not flying and (boat_race == null or not boat_race.boating())
 	traffic.player_on_road = on_road
+	traffic.player_hits = car.collision_mask != 0
 	trams.player_pos = ground
 	trams.player_yaw = car.rotation.y
 	trams.player_on_road = on_road
@@ -7030,7 +7031,8 @@ func _update_camera(dt: float) -> void:
 	if flags.solo_site != "" and not flags._free_cam_car:
 		car.visible = false  # a landmark alone (--solo): no car, nothing but the model
 	var vehicle: Node3D = heli if flying else car
-	var speed: float = heli.speed() if flying else absf(car.forward_speed)
+	var boat_view := boat_race != null and boat_race.v2_camera(flying)
+	var speed: float = boat_race.player.speed() if boat_view else (heli.speed() if flying else absf(car.forward_speed))
 	if top_down:
 		fcam.stop_turning()
 		cam_yaw = 0.0
@@ -7072,7 +7074,7 @@ func _update_camera(dt: float) -> void:
 		# by zoom_step like the speed zoom, and back out when the car returns.
 		var bike: bool = car.model == "bike"
 		var view := base_size * (CoffeeRun.BIKE_VIEW if bike else 1.0) * shot.w
-		var zoom := fcam.speed_zoom(view, speed, car.top_speed() if bike else car.max_speed * car.top_mult, top_down, dt)  # and the rising chase's angle
+		var zoom := fcam.speed_zoom(view, speed, car.top_speed() if bike else car.max_speed * car.top_mult, top_down, dt) if not boat_view else boat_race.v2_zoom(fcam, view, speed, top_down, dt)
 		if boat_race != null and boat_race.boating():
 			var share := boat_race.view_share(speed)  # boat_race.gd: the rings stay readable, flat out it opens up
 			view *= share.x
@@ -7083,11 +7085,12 @@ func _update_camera(dt: float) -> void:
 	var forward := Vector3(-basis.z.x, 0.0, -basis.z.z).normalized() \
 			if follow and not flying and not top_down and controls.scheme == Controls.CLASSIC else Vector3.ZERO
 	fcam.lead_rate = FollowCamera.TRIAL_LEAD_RATE if forward != Vector3.ZERO and FeelTune.trial.has("ahead") else FollowCamera.LEAD_RATE
-	var lead := fcam.lead_step(heli.vel if flying else car.vel, Heli.MAX_SPEED if flying else car.max_speed * car.top_mult,
+	var lead := boat_race.camera_lead(fcam, _view_size, dt) if boat_view else fcam.lead_step(heli.vel if flying else car.vel, Heli.MAX_SPEED if flying else car.max_speed * car.top_mult,
 			_view_size, dt, forward, FollowCamera.HELI_LEAD if flying else FollowCamera.LEAD_MAX)
 	cam_focus = fcam.focus_step(cam_focus, focus + lead, basis, _view_size, focus_rate, dt)
 
 	var vsize := _view_size * (boat_race.view_k(dt) if boat_race != null and not flying else 1.0)  # the nitro's wider view
+	cam_focus = boat_race.frame_focus(cam_focus, focus, basis, vsize) if boat_view else cam_focus
 	var distance := maxf(CAMERA_DISTANCE, vsize * 1.6)
 	var view_xf := Transform3D(basis, _snap_to_pixels(cam_focus, basis, vsize) + basis.z * distance)
 	var cinematic := moments != null and moments.frame(view_xf, _view_size, dt)
@@ -7193,6 +7196,7 @@ static func heli_widen(above_ground: float) -> float:
 
 
 var _boat_look := Vector2.ZERO  ## boat_race.gd `look` this frame: (degrees lower, degrees of roll)
+var boat_camera_reset := func() -> void: fcam.reset_boat_frame(); _boat_look = Vector2.ZERO; _view_size = base_size; cam_focus = car.global_position if is_instance_valid(car) and car.is_inside_tree() else cam_focus  # WORKAROUND(arch): TD-53, every v2 exit hands the view back to the car
 ## The camera's pitch this frame: the road view's straight down, or the player's setting.
 func _view_pitch() -> float:
 	return TOP_DOWN_PITCH if top_down else minf(fcam.pitch_now(camera_pitch) + _boat_look.x, -10.0)
@@ -7285,8 +7289,7 @@ func _open_streamed_city(world: Node3D, flat_mat: ShaderMaterial) -> Dictionary:
 	var data := streamer.open(world, use_prebuilt, building_mat, flat_mat, start_at, start_position, street_geometry)
 	map = streamer.map
 	building_mat = map.building_material
-	if GpuQuirks.lite() and building_mat.shader != null and building_mat.shader.resource_path == GpuQuirks.BUILDING:
-		building_mat.shader = GpuQuirks.building_shader()  # the prebuilt city's shared material too
+	GpuQuirks.apply_prebuilt_building_shader(building_mat)
 	# The ground's AO flags (--debug-ao, --no-ao) on either path's material.
 	map.flat_material.set_shader_parameter("debug_ao", flags.debug_ao)
 	map.flat_material.set_shader_parameter("ao_strength", 0.0 if flags.no_ao else 1.0)
