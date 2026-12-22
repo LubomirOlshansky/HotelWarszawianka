@@ -288,9 +288,10 @@ const TOTAL := 43589
 ## 2026-12-22 the car park by Młotek (tools/mlotek_carpark.py): 73 parked cars of 8 faces in (0, 0), nothing
 ## else moves (per class against main b05e2c1): 42971 → 43555, `--record`; CI's fresh bake compares the paths.
 ## 2026-12-22 block walls fitted to their roofs (#1880): the measured walls that stood inside a fitted block are
-## dropped with their shared runs, all class lod2: (-2, 0) 4704 → 4604, (-2, 1) 8771 → 8563, nothing else moves
-## (per class on both paths, against main 1788344d): 43555 - 308 = 43247, `--record`.
-const TOTAL_TYPED := 43247
+## dropped with their shared runs, all class lod2: (-2, 0) 4704 → 4604, (-2, 1) 8771 → 8563; those past the
+## block's outline come back as class landmark, +8 and +12 (fronts.gd `_collide_out`). Nothing else moves (per
+## class, against main 1788344d): 43555 - 308 + 20 = 43267, `--record`.
+const TOTAL_TYPED := 43267
 
 var problems: Array[String] = []
 var verbose := false
