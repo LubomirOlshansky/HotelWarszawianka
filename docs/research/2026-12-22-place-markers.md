@@ -6,7 +6,7 @@
 - Limits: small car seen from above on a phone, day and night, no more draw calls than today, colour-safe, the main mission stays the bold gold spot on both maps (F, 21 Dec).
 - Must decide: one visual language for pick-up, finish, race, garage and main mission, and what replaces the column.
 
-## Round 2 (22 Dec): the circle stays
+## Round 2 (22 Dec): the circle stays (rejected)
 
 F rejected A, B and C below ("looks somehow strange"), then said: the circles are at least clear, so do not lose that; make them good-looking and fun. Round 1 threw the circle away; that was the mistake.
 
@@ -16,12 +16,24 @@ Three circles, tried in the real game by day and by night. None has the tall col
 
 | Direction | Circle | What is there | Parts to draw (today 9) |
 | --- | --- | --- | --- |
-| 1. Neon circle (recommended) | a glowing neon tube, soft light on the road; the main mission has two tubes | one small solid thing turning above it: kebab, house, race flag, wheel, gold star | 6 |
+| 1. Neon circle | a glowing neon tube, soft light on the road; the main mission has two tubes | one small solid thing turning above it: kebab, house, race flag, wheel, gold star | 6 |
 | 2. Music bars | bars that jump to the radio | the same thing above | 5 |
 | 3. Circle of things | twelve or more small kebabs, houses, flags, wheels or stars | the circle itself | 3 |
 
 The counts are read from the parts, not measured. Not tested: movement, reading at speed, the phone. Colour-safe should be helped by the thing's shape, not only the ring's; the tint and ring patterns must still be carried over. The things need one shape per remaining kind (ride, patient, parcel).
 Open for the build: how a target far away is found without the column (route line, minimap and the screen-edge arrow already point to it; check it in play).
+
+F rejected all three as well (22 Dec, "None of these", no reason given).
+
+## Round 3 (22 Dec): calmer circles
+
+No floating things, almost no glow. Tried in the real game by day and by night:
+1. Painted circle: a thin flat ring with a light tint inside; two rings for the main mission, a chequered ring for a race.
+2. Low light (recommended): the circle with a low see-through wall about 2 m high that fades upwards, as in GTA V; higher for the main mission. One shape for every kind, so only colour and height tell kinds apart, and colour-safe needs a second cue.
+3. The person: a very thin ring with a bigger person in it. Weak: the person is lost against dark asphalt and lamp light.
+
+The race circle in these pictures (and in round 2) is drawn at 9 m, today's is 14 m; the build keeps the size of the real stop area.
+Not tested: movement, reading at speed, the phone.
 
 Waiting on F's pick. The rest of this page is round 1.
 
