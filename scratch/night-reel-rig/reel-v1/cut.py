@@ -1,8 +1,9 @@
 """Cuts the reel: clips on the song's beats, text strips and one sound: the game's rain (the file to
 post; the song is added in Instagram) or, with --song, the track itself (F's private test only).
-usage: python3 -I cut.py CLIPS_DIR SOUND OUT.mp4 [--song] [--cloud FRAMES_DIR]"""
+usage: python3 -I cut.py CLIPS_DIR SOUND OUT.mp4 [--song] [--edit=edit-v2.json] [--cloud FRAMES_DIR]"""
 import json, os, subprocess, sys
-H = os.path.dirname(os.path.abspath(__file__)); E = json.load(open(H + "/edit.json")); T = json.load(open(H + "/text/index.json"))
+H = os.path.dirname(os.path.abspath(__file__)); ed = next((a[7:] for a in sys.argv if a.startswith("--edit=")), "edit.json")
+E = json.load(open(f"{H}/{ed}")); T = json.load(open(H + "/text/index.json")) if E["text"] else []
 clips, rain, out = sys.argv[1:4]; cloud = sys.argv[sys.argv.index("--cloud") + 1] if "--cloud" in sys.argv else ""; song = "--song" in sys.argv
 total = round(E["seconds"] * 30); C = E["cuts"]; cmd = ["ffmpeg", "-y", "-v", "error"]; f = []
 for i, c in enumerate(C):
