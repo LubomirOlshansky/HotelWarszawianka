@@ -438,8 +438,8 @@ func preset_upgrades(what: String) -> void:
 		wallet.car = what
 	if what in ["all", "nitro"]:
 		wallet.nitro = true
-	if what == "all":
-		wallet.tune = {"tyres": 3, "engine": 3}
+	if what == "all" or Upgrades.kind(what) in ["look", "gear"]:  # --upgrades=seat|bag|wing|neon
+		wallet.tune = {"tyres": 3, "engine": 3} if what == "all" else {what: 1}
 	apply_car()
 	print("garage: --upgrades=%s" % what)
 

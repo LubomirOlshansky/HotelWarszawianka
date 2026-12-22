@@ -112,7 +112,7 @@ const LOOKS: Array[Dictionary] = [
 ## Mirek's words on them are dialogue.json "garage" tags `bag`, `seat` and `bag_buy`, `seat_buy`.
 const GEAR: Array[Dictionary] = [
 	{"id": "bag", "name": ["Torba termiczna", "Warm bag"], "short": ["Torba", "Warm bag"], "price": 80},
-	{"id": "seat", "name": ["Fotel z autokaru", "Coach seat"], "short": ["Fotel", "Soft seat"], "price": 150},
+	{"id": "seat", "name": ["Fotel z autokaru", "Soft seat"], "short": ["Fotel", "Soft seat"], "price": 150},
 ]
 const MAX_LEVEL := 3
 ## Order of the rows on the card (every shop id; the card's tabs, `TABS`, group them).

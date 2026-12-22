@@ -37,7 +37,7 @@ for comes from `turn_pull`, which no part touches.
 | Id | Name | Price | What it does |
 | --- | --- | ---: | --- |
 | `bag` | Torba termiczna / Warm bag | 80 | a kebab cools half as fast |
-| `seat` | Fotel z autokaru / Coach seat | 150 | the first driving mistake of every ŁUBER ride costs no star |
+| `seat` | Fotel z autokaru / Soft seat | 150 | the first driving mistake of every ŁUBER ride costs no star |
 
 - The cooling formula exists twice in `jobs.gd` (the tick and the hint). It becomes one function, which the bag halves.
 - `check_garage` buys every thing on sale and fails if the money goes and nothing comes back.

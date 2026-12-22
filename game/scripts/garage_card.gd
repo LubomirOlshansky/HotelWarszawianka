@@ -468,11 +468,17 @@ func _item(id: String, width: float) -> Button:
 	pips.name = "pips"
 	pips.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pips.visible = Upgrades.kind(id) == "part"
-	box.add_child(pips)
+	# The level and the price share a line: three lines touch the edge of TUNING's low tile.
+	var under := HBoxContainer.new()
+	under.alignment = BoxContainer.ALIGNMENT_CENTER
+	under.add_theme_constant_override("separation", roundi(6.0 * pt))
+	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(under)
+	under.add_child(pips)
 	var state: Label = hud._label(UiKit.T_FINE, hud.SUB)
 	state.name = "price"
 	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(state)
+	under.add_child(state)
 	b.pressed.connect(func() -> void: pick_item(id))
 	(_pages[t] as GridContainer).add_child(b)
 	return b

@@ -29,6 +29,7 @@ extends "res://scripts/activity.gd"
 ## police and the first minutes' guide still ask it by name (tech-debt TD-1).
 
 const PhoneRules := preload("res://scripts/phone_rules.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")  # Mirek's soft seat
 const Props := preload("res://scripts/props.gd")
@@ -576,7 +577,8 @@ func _seat_note() -> void:
 	_log("the soft seat took a mistake")
 	var l: Array = dialogue.line("garage", "seat_saved", true) if dialogue != null else []
 	if l.size() >= 2:
-		hud.toast(str(l[0]), str(l[1]))
+		# The passenger's crash line speaks at the same moment; as an INFO toast this one waited and expired unread.
+		hud.toast(str(l[0]), str(l[1]), Messages.QUEST_LINE)
 
 
 func _on_bump(_collider: Object, speed: float) -> void:

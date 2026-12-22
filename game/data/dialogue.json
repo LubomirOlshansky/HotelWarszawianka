@@ -8536,7 +8536,7 @@
     ["noc ×%s", "night ×%s", {"only": "chip_night"}],
     ["Kurs", "Fare", {"only": "rcpt_fare"}],
     ["Napiwek · %s", "Tip · %s", {"only": "rcpt_tip"}],
-    ["w tym dzięki torbie", "of it, thanks to the bag", {"only": "rcpt_bag"}],
+    ["Napiwek · %s, torba +%s", "Tip · %s, bag +%s", {"only": "rcpt_tip_bag"}],
     ["wciąż gorący", "still hot", {"only": "rcpt_hot"}],
     ["ciepły", "warm", {"only": "rcpt_warm"}],
     ["zimny", "cold", {"only": "rcpt_cold"}],

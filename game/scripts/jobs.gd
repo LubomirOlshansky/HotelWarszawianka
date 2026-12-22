@@ -1963,8 +1963,8 @@ func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, shop: float
 		return t
 	var state := QuestBook.words("rcpt_hot" if _heat >= 0.7 else ("rcpt_warm" if _heat >= 0.4 else "rcpt_cold"))
 	var lines: Array = [[QuestBook.words("rcpt_fare"), _money(fare)], [QuestBook.fmt("rcpt_tip", [state]), _money(tip)]]
-	if bag_tip > 0:
-		lines.append([QuestBook.words("rcpt_bag"), _money(bag_tip)])
+	if bag_tip > 0:  # in the tip's own row: one more row pushed the customer's words off the card
+		lines[1][0] = QuestBook.fmt("rcpt_tip_bag", [state, _money(bag_tip)])
 	if bonus > 1.0:
 		lines.append([QuestBook.fmt("rcpt_night", [[("%.1f" % bonus).replace(".", ","), "%.1f" % bonus]]), "×"])
 	if not is_equal_approx(shop, 1.0):  # K17-6: the shop's pay and the craft premium, or the rows do not add up
