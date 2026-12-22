@@ -1,0 +1,2 @@
+section: Waiting
+- **2026-12-22 · map · Footways through the nuns' private kitchen garden (default built: kept)** — The convent's kitchen garden (about -372,-884) is private in reality, but OSM draws footways through it and city life walks pedestrians along them. The default built keeps them and fits the new beds around them. The alternative removes those footways in the map bake (map data, audit GO, full re-bake), so the garden is empty and calm.
