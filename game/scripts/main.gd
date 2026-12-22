@@ -68,6 +68,7 @@ const Rivals := preload("res://scripts/rivals.gd")
 const Bubbles := preload("res://scripts/bubbles.gd")
 const Chatter := preload("res://scripts/chatter.gd")
 const Models := preload("res://scripts/models.gd")
+const Props := preload("res://scripts/props.gd")  # unused here: held while the scripts load, or its 38 users parse it 38 times (places.gd TABLE)
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const Radio := preload("res://scripts/radio.gd")
@@ -853,6 +854,7 @@ func _ready() -> void:
 		title.phase("build1")
 		LoadYield.begin()  # the long setups let a frame through now and then (load_yield.gd)
 	await _build_world()
+	Traffic.BikeRiders.wire(self)  # F 2026-12-20: the mopeds' share, their hits' answer and lines
 	LoadYield.finish()
 	if title != null:
 		LoadYield.warm_end()  # launch time PR 1: the pipeline counters the warm-up left
@@ -1313,17 +1315,18 @@ func _crash_note() -> void:
 	print("trap: the player was told the last session closed by itself")
 
 
-func _on_new_game() -> void:
+## `back`: Settings' BRING BACK THE PREVIOUS GAME instead (wallet.gd): the scene loads again on that save, its title offering CONTINUE.
+func _on_new_game(back := false) -> void:
 	var zl_before_reset := wallet.zl
-	if not wallet.start_over():
+	if not (wallet.restore_previous() if back else wallet.start_over()):
 		if title != null: title.new_game_failed()
 		elif hud != null:
-			hud.settings_panel.new_game_failed()
+			hud.settings_panel.new_game_failed(back)
 		return
 	_remember_on = false
 	if play_stats != null: play_stats.pause(zl_before_reset)
 	_keep.paused(self)
-	_new_game_pending = true
+	_new_game_pending = not back
 	_pause.release_all()  # the scene reloads: nothing of this one keeps the next paused
 	get_tree().call_deferred("reload_current_scene")
 
@@ -2222,6 +2225,7 @@ func _set_quality(choice: int, save_now := true) -> void:
 	Models.rich_road = quality >= Tiers.HIGH
 	if detail_changed and car != null and Models.has_rich_body(str(Models.PLAYER_BODIES.get(car.model, ""))):
 		car.detail_pending = true
+	RenderingServer.global_shader_parameter_set("glass_mode", Tiers.glass_mode(quality))
 	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
 	tod.apply_level(quality)
 	if map != null:
@@ -5147,7 +5151,7 @@ func _settings_state() -> Dictionary:
 			"pads": settings.pads if hud == null else (0 if hud.arrows_layout else 1),
 			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "nav_hints": settings.nav_hints, "lang": Lang.CODES.find(Lang.code), "stats": int(settings.stats),
 			"where": _feedback_where(), "snow_road": 1 if weather.snow > 0.0 else 0,
-			"chairs_3d": int(settings.chairs_3d),
+			"chairs_3d": int(settings.chairs_3d), "previous": wallet != null and wallet.previous_ready(),
 			"feel_locked": activities != null and activities.busy()}.merged(FeelTune.state(car))
 
 
@@ -5281,8 +5285,8 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			return  # DEV → BOKIEM / KRZESŁA: drift_stadium.gd's and chair_race.gd's own (`_ask_in`), nothing to save
 		"chairs_3d":
 			settings.chairs_3d = int(value) == 1  # Circle Back's floor 38 (chair_race.gd makes its view when on)
-		"new_game":
-			_on_new_game.call_deferred()  # G14: NOWA GRA in the settings (confirmed by two taps)
+		"new_game", "previous_game":
+			_on_new_game.call_deferred(key == "previous_game")  # G14: NOWA GRA in the settings (confirmed by two taps)
 			return
 		"character":
 			settings.character = clampf(float(value), 0.0, 1.0)
@@ -6142,6 +6146,7 @@ func _feed_life(pos: Vector3) -> void:
 	# Astra bug hunt 2026-12-07 B-20: the car proxy follows the boat under bridges.
 	var on_road := not flying and (boat_race == null or not boat_race.boating())
 	traffic.player_on_road = on_road
+	traffic.player_hits = car.collision_mask != 0
 	trams.player_pos = ground
 	trams.player_yaw = car.rotation.y
 	trams.player_on_road = on_road
@@ -7286,8 +7291,7 @@ func _open_streamed_city(world: Node3D, flat_mat: ShaderMaterial) -> Dictionary:
 	var data := streamer.open(world, use_prebuilt, building_mat, flat_mat, start_at, start_position, street_geometry)
 	map = streamer.map
 	building_mat = map.building_material
-	if GpuQuirks.lite() and building_mat.shader != null and building_mat.shader.resource_path == GpuQuirks.BUILDING:
-		building_mat.shader = GpuQuirks.building_shader()  # the prebuilt city's shared material too
+	GpuQuirks.apply_prebuilt_building_shader(building_mat)
 	# The ground's AO flags (--debug-ao, --no-ao) on either path's material.
 	map.flat_material.set_shader_parameter("debug_ao", flags.debug_ao)
 	map.flat_material.set_shader_parameter("ao_strength", 0.0 if flags.no_ao else 1.0)

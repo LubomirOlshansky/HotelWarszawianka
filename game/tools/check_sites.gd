@@ -31,6 +31,7 @@ const TrendJob := preload("res://scripts/trend_job.gd")
 const MIN_BASELINE_KEYS := 1000
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"grzybowska63": 2150, "platinum_a": 1800, "platinum_b": 1800, "jm": 1350,
 		# The Aleje north front for the time-and-weather reel (2026-12-13).
 		"aleje2": 3350, "aleje4": 2150, "aleje4a": 1600, "sowa": 2300, "jerozolimskie6": 1700,
 		"nordic_park": 3000,
@@ -142,7 +143,7 @@ const BUDGET := {
 		"przezdziecki": 1500,
 		"bibl_krasinskich": 1200,
 		"bbn": 600,
-		"pth_higieniczne": 2550,
+		"pth_higieniczne": 3750,
 		"solec_residence": 2850,
 		"gfk_polonia": 2500,
 		"pod_gryfami": 1900,
@@ -421,6 +422,21 @@ func _centre(flat: Array) -> Vector2:
 
 
 func _check_zones(marks, data: Dictionary) -> void:
+	# The towers replace their LoD2 runs. The stepped gallery and eastern neighbour stay in LoD2.
+	var grzybowska_parts := {
+		Vector2(-2581.2, 50.2): "grzybowska63",
+		Vector2(-2569.8, 75.3): "grzybowska63",
+		Vector2(-2515.4, 79.5): "platinum_a",
+		Vector2(-2464.8, 67.45): "platinum_b",
+	}
+	for at: Vector2 in grzybowska_parts:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != grzybowska_parts[at]:
+			problems.append("Grzybowska 61–63: the part at %s belongs to %s" % [at, grzybowska_parts[at]])
+	if marks.replaces(Vector2(-2495.35, 64.7)):
+		problems.append("Platinum's LoD2 gallery would be dropped")
+	if marks.replaces(Vector2(-2430.65, 50.75)):
+		problems.append("Platinum's eastern neighbour would be dropped")
+
 	var aleje6_parts := {
 		Vector2(-55.2, 145.59): "sowa",  # OSM commercial ring
 		Vector2(-52.0, 146.65): "sowa",  # LoD2 podium run
@@ -2635,6 +2651,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
+		"grzybowska63", "platinum_a", "platinum_b", "jm":
+			marks.build(rec, Rect2(), key)
 		"sowa", "jerozolimskie6", "aleje2", "aleje4", "aleje4a":
 			marks.build(rec, Rect2(), key)
 		"frascati_3", "frascati_4", "frascati_6", "frascati_8_10", \

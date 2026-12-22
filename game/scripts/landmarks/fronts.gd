@@ -96,6 +96,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"238169923",  # The PEPEO ŻUBR tower: shaft, glass side and base are built whole in pepeo_tower.gd
 	"27568844",  # Nowy Świat 15/17: both wings and the connector take the place of this block.
 	"27568846",  # Pałac Kossakowskich: the built palace takes the place of this block.
 	"28126427",  # Al. Jerozolimskie 28: the avenue range and east return are built whole.
@@ -196,7 +197,11 @@ const LM_BLOCKS := [
 ]
 
 
-func _find_blocks() -> void:
+# Office blocks without a separate TOWERS entry.
+const OFFICE_BLOCKS := ["238772839", "105154470", "947207791", "947207792"]
+
+
+func _find_blocks(tower_uses: Dictionary) -> void:
 	if not FileAccess.file_exists(BLOCKS_DIR + "/index.json"):
 		return
 	var list = JSON.parse_string(FileAccess.get_file_as_string(BLOCKS_DIR + "/index.json"))
@@ -218,7 +223,9 @@ func _find_blocks() -> void:
 		if not sites.is_empty() and sites[-1]["key"] == key:
 			sites[-1]["ring"] = q
 			sites[-1]["raw"] = q
-			sites[-1]["block"] = str(d["id"])
+			var id := str(d["id"])
+			sites[-1]["block"] = id
+			sites[-1]["use"] = tower_uses.get(id, "office" if id in OFFICE_BLOCKS else "")
 			if d.get("lawn", false):
 				sites[-1]["lawn"] = true
 			if d.has("cap"):
@@ -271,6 +278,8 @@ func _build_block(site: Dictionary) -> void:
 		var slate := Color("#4f5558")
 		_prism(_largest(Geometry2D.offset_polygon(site["raw"], -0.4, Geometry2D.JOIN_MITER)), _g + float(site["cap"]) - 0.4, _g + float(site["cap"]), slate, slate, M_STONE, M_STONE)
 	var keep := _mode
+	var office: bool = site.get("use", "") == "office"
+	var pane_class := PANE_OFFICE_ROOM if office else PANE_HOME
 	var ox: float = d["ox"]
 	var oz: float = d["oz"]
 	var top: float = d["top"]
@@ -318,16 +327,16 @@ func _build_block(site: Dictionary) -> void:
 				_mode = M_STONE  # its own modelled windows only (index.json `plain`)
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, 0.0, false)
 			elif role == "facade":
-				_mode = seed
+				_mode = -seed if office else seed
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, top, false)
 			else:
-				_mode = pack_pane(0, data[panes + i] / 256.0, fposmod(data[panes + i] * 0.618034, 1.0)) if role == "glass" else M_STONE
+				_mode = pack_pane(pane_class, data[panes + i] / 256.0, fposmod(data[panes + i] * 0.618034, 1.0)) if role == "glass" else M_STONE
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, 0.0, false)
 		at = panes + (tris if role == "glass" else 0)
 	if piure:
 		_piure_strips(piure_wins)
 	if not plain.is_empty():
-		_glaze_block(str(site["block"]), ox, oz, seed)
+		_glaze_block(str(site["block"]), ox, oz, seed, pane_class)
 	_mode = keep
 	_collide_raw(site)
 
@@ -342,7 +351,7 @@ static var _pane_lock := Mutex.new()
 ## lit at night like the kit's panes, in front of the wall and behind the frames. Without it the
 ## frames stood on blank plaster; before 2026-12-05 the building shader's own windows stood there,
 ## out of step with the frames (F's Plac Zamkowy shot).
-func _glaze_block(id: String, ox: float, oz: float, seed: float) -> void:
+func _glaze_block(id: String, ox: float, oz: float, seed: float, pane_class: int) -> void:
 	_pane_lock.lock()  # sectors build on the streamer's worker
 	if not _pane_map_read:
 		_pane_map_read = true
@@ -358,7 +367,7 @@ func _glaze_block(id: String, ox: float, oz: float, seed: float) -> void:
 		var y0 := _g + float(list[i + 4])
 		var y1 := _g + float(list[i + 5])
 		var n := Vector3(float(list[i + 6]), 0.0, float(list[i + 7]))
-		_mode = pack_pane(0, fposmod(seed * 7.31 + i * 0.1373, 1.0), fposmod(seed * 3.17 + i * 0.618034, 1.0))
+		_mode = pack_pane(pane_class, fposmod(seed * 7.31 + i * 0.1373, 1.0), fposmod(seed * 3.17 + i * 0.618034, 1.0))
 		_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), n, glass)
 
 

@@ -726,6 +726,17 @@
    "interior": 0,
    "tube": "#c8102e",
    "about": "the yellow courier's 24/7 box"
+  },
+  "kebab": {
+   "name": "KEBAB",
+   "en": "Kebab",
+   "kinds": [
+    "food"
+   ],
+   "fascia": "#b3202a",
+   "interior": 1,
+   "tube": "#ffe9b8",
+   "about": "not a chain: the kebab stands of the delivery job, each with its own name and look (chain_cards/kebab.json, front_kit.gd KEBAB_LOOKS)"
   }
  }
 }

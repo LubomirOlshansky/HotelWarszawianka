@@ -90,7 +90,7 @@ func _build_varso(site: Dictionary) -> void:
 			_mullions(c["p"], roof_top, top - 0.3, 1.2, 0.03, VARSO_LOUVRE.darkened(0.28))
 	# The glass masses and their frame.
 	for m: Dictionary in glass:
-		_prism(m["p"], float(m["y0"]) - (0.4 if float(m["y0"]) - g < 0.5 else 0.0), m["y1"], VARSO_GLASS, VARSO_ROOF, M_GLASS, M_STONE)
+		_prism(m["p"], float(m["y0"]) - (0.4 if float(m["y0"]) - g < 0.5 else 0.0), m["y1"], VARSO_GLASS, VARSO_ROOF, kit_glass_mode(GlassProfiles.VARSO_SHAFT), M_STONE)
 	for m: Dictionary in glass:
 		if m["framed"]:
 			_varso_frame(m, glass, crowns)
@@ -105,7 +105,7 @@ func _build_varso(site: Dictionary) -> void:
 		elif y0 - g < 0.5:
 			_prism(l["p"], y0 - 0.4, y1, PAL_DARK_STEEL, PAL_DARK_STEEL.darkened(0.1), M_STONE, M_STONE)
 		else:
-			_prism(l["p"], y0, y1, VARSO_GLASS.lightened(0.3), VARSO_ROOF, M_GLASS, M_STONE)
+			_prism(l["p"], y0, y1, VARSO_GLASS.lightened(0.3), VARSO_ROOF, M_STONE, M_STONE)
 	# Krajobraz K3: the sky garden on the 205 m roof, round the 230 m top (varso_place.md G1-G4).
 	for b in parts:
 		if float(b["mh"]) < 0.5 and absf(float(b["h"]) - VARSO_GARDEN_H) < 0.5:
@@ -530,6 +530,7 @@ func _varso_wings() -> void:
 
 ## One wing: the glass body, its stone frame, the top storey, the terrace and (Varso 2) the atrium.
 func _varso_wing(piece: PackedVector2Array, look: Dictionary, tall: Array[PackedVector2Array], tall_h: Array[float]) -> void:
+	kit_use(Use.OFFICE)
 	if Geometry2D.is_polygon_clockwise(piece):
 		piece.reverse()
 	var g := _ground_under(piece)
@@ -878,12 +879,19 @@ func _osm(value, fallback: Color) -> Color:
 ## that starts in the air with nothing mapped under it stands on the ground.
 func _build_tower(site: Dictionary) -> void:
 	var spec: Dictionary = site["tower"]
+	var use := USES.find(spec["use"])
+	assert(use > Use.LEGACY, "Tower needs a use: " + str(spec["key"]))
+	if use > Use.LEGACY and use < Use.MIXED and spec["key"] != "zlota44":
+		kit_use(use)
 	var zone: PackedVector2Array = site["zone"][0]
 	if spec.get("novotel", false):
 		_build_novotel(zone)
 		return
 	if spec["key"] == "plater49":
 		_build_interkonti(zone, spec)
+		return
+	if spec["key"] == "mennica":
+		_build_mennica(zone, spec)
 		return
 	if spec["key"] == "wcf":
 		_build_wcf(zone, spec)
@@ -996,11 +1004,6 @@ func _build_tower(site: Dictionary) -> void:
 					mh = 0.0
 		var small := boxes[k].size.length() < 9.0
 		var base := g + mh - (0.4 if mh < 0.5 else 0.0)
-		if small and spec.has("arcade") and h <= float(spec["arcade"]) + 0.5:
-			# RD-2 Mennica's arcade: a mapped post is a round stainless column, 0.9 m across.
-			var cc := Color(spec["columns"])
-			_prism(_circle(_centre(poly), 0.45, 10), g - 0.4, g + h, cc, cc, M_STONE, M_STONE)
-			continue
 		if small and spec.has("hall"):
 			base = g - 0.4  # Unit's gate posts stand on the ground
 		if small and spec["key"] == "wtt" and h > 200.0:
@@ -1022,7 +1025,7 @@ func _build_tower(site: Dictionary) -> void:
 		var wall := glass
 		var part_skin := skin
 		if spec["key"] == "lim" and h > 100.0:
-			part_skin = M_GLASS  # LIM's tower: the shader's mullions and lit rooms (lim.md)
+			part_skin = kit_glass_mode(GlassProfiles.LIM_OFFICES)
 		var mapped_colour := str(b.get("c", "")).to_lower()
 		if spec.get("mapped", false):
 			wall = _osm(b["c"], glass)  # mapped in its own colours (Chałubińskiego 8's white ribs)
@@ -1056,20 +1059,26 @@ func _build_tower(site: Dictionary) -> void:
 			## WTT's neutral S_TILE keeps its silver wash. Equal red and blue select
 			## the blank tile face, with neither the warm slits nor the cool panes.
 			part_skin = M_SKIN + float(S_TILE) / 16.0 if spec["key"] == "wtt" else M_STONE
+		if not crown and part_skin == skin:
+			if spec["key"] == "skyliner" and h >= 100.0:
+				part_skin = kit_glass_mode(GlassProfiles.SKYLINER)
+			elif spec["key"] == "unit" and mh >= tp.x - 0.5:
+				part_skin = kit_glass_mode(GlassProfiles.UNIT)
+		if not crown and spec["key"] != "zlota44" and int(part_skin) == int(M_SKIN):
+			var part_use := use
+			if spec["key"] == "babka":
+				part_use = Use.FLAT
+			elif spec["key"] == "lim":
+				part_use = Use.SERVICE if mh >= 15.0 else Use.RETAIL
+			elif spec["key"] == "jm":
+				# Bright mapped pilasters are trim. The shaft spans both tenancies.
+				part_use = Use.SERVICE if mapped_colour == "#bfbfc4" else (Use.MIXED if h > 40.0 else Use.LOBBY)
+			part_skin = skin_use(roundi((part_skin - M_SKIN) * 16.0), part_use)
 		if crown_candidate:
 			## Keep the existing 6 cm offset where crown-level walls run on from the shaft.
 			var proud := Geometry2D.offset_polygon(poly, 0.06)
 			if proud.size() == 1:
 				poly = proud[0]
-		if spec.has("arcade") and absf(h - float(spec["arcade"])) < 0.5 and mh < 0.5:
-			# RD-2 the arcade's lobby: copper-tinted glass 5 m in from the column line, lit warm.
-			var lobby := Geometry2D.offset_polygon(poly, -5.0)
-			if lobby.size() == 1:
-				_prism(lobby[0], g - 0.4, g + h, Color(spec["lobby"]), Color(0, 0, 0, 0), M_PAVILION, M_STONE)
-			_collide(poly)
-			continue
-		if spec.has("arcade") and absf(mh - float(spec["arcade"])) < 0.5:
-			_soffit(poly, g + mh, roof.darkened(0.25))  # the shaft's underside over the arcade
 		if tp.z > 0.0 and mh >= tp.x - 0.5:
 			var s0: float = shrink.call(g + mh)
 			var s1: float = shrink.call(g + h)
@@ -1080,7 +1089,8 @@ func _build_tower(site: Dictionary) -> void:
 				var p1 := _scaled(poly, taper_c, s1)
 				var keep_m := _mode
 				_mode = part_skin
-				_frustum(p0, base, p1, g + h, wall)
+				var reference := poly if part_skin == kit_glass_mode(GlassProfiles.UNIT) else PackedVector2Array()
+				_frustum(p0, base, p1, g + h, wall, Color.TRANSPARENT, reference)
 				_mode = keep_m
 				_cap(p1, g + h, roof)
 				if spec.has("strips") and not crown and h >= 100.0:
@@ -1164,6 +1174,383 @@ func _build_tower(site: Dictionary) -> void:
 	_dusk_details(spec, top_poly, g, top_h)
 
 
+# --- Mennica Legacy Tower (docs/landmarks/specs/mennica.md, 2026-12-22) ------------------------
+
+## The bank's tower at Prosta 18, rebuilt from photos (Google's 3D view still shows the pit). Two
+## L-shaped glass blades wrap a stepped body: the south-west one turns a round corner from the
+## passage to Prosta and is the taller, the north-east one turns a round corner from the lane to
+## the low wing. Where they pass each other, at the south-east and north-west corners, a recess of
+## green glass runs up the whole height. Both blades' tops slope: 140 m at the south-east tip,
+## 110 m at the north-west. Every bay of the wall is turned a little, so its edge stands out as a
+## silver fin (the saw-tooth facade), and the south face steps out over every third floor towards
+## its tip. A blade is (x, z, top over the ground), its plan the mapped outline.
+const MN_SW := [Vector3(-2134.5, 101.5, 110.0), Vector3(-2128.5, 123.5, 120.0), Vector3(-2123.6, 141.5, 129.5),
+		Vector3(-2121.9, 147.3, 131.0), Vector3(-2119.9, 150.3, 131.7), Vector3(-2117.0, 153.0, 132.2),
+		Vector3(-2113.7, 154.8, 133.0), Vector3(-2109.2, 156.0, 134.0), Vector3(-2104.8, 156.6, 135.2),
+		Vector3(-2100.3, 155.8, 136.8), Vector3(-2091.2, 152.8, 140.0)]
+const MN_NE := [Vector3(-2088.9, 145.6, 133.0), Vector3(-2099.8, 104.6, 120.0), Vector3(-2101.4, 101.3, 118.6),
+		Vector3(-2103.5, 98.6, 117.6), Vector3(-2107.1, 96.2, 116.3), Vector3(-2111.3, 94.6, 114.8),
+		Vector3(-2117.0, 93.6, 112.8), Vector3(-2126.7, 92.2, 109.3), Vector3(-2134.3, 91.8, 106.5)]
+const MN_SE_RECESS := [Vector2(-2093.9, 152.6), Vector2(-2095.2, 147.4)]
+const MN_NW_RECESS := [Vector2(-2130.3, 100.4)]
+## The glazed lobby under the shaft: its passage side is the copper-red stone wall, set in behind
+## the columns; its lane side stands under the shaft's face.
+const MN_LOBBY := [Vector2(-2129.3, 92.1), Vector2(-2128.0, 97.6), Vector2(-2126.1, 104.8), Vector2(-2126.6, 106.2),
+		Vector2(-2116.3, 143.0), Vector2(-2113.9, 145.6), Vector2(-2111.5, 147.7), Vector2(-2108.0, 149.4),
+		Vector2(-2104.7, 149.7), Vector2(-2102.0, 149.4), Vector2(-2092.8, 146.9), Vector2(-2089.3, 145.7),
+		Vector2(-2100.1, 105.0), Vector2(-2103.5, 98.6), Vector2(-2107.1, 96.2), Vector2(-2111.3, 94.6),
+		Vector2(-2117.0, 93.6), Vector2(-2126.7, 92.2)]
+## The low north wing's free sides, from the shaft's north-west tip round to its north-east curve.
+const MN_WING := [Vector2(-2129.3, 92.1), Vector2(-2129.8, 87.9), Vector2(-2130.2, 82.4), Vector2(-2130.1, 75.9),
+		Vector2(-2129.5, 69.4), Vector2(-2111.5, 64.6), Vector2(-2099.8, 104.6)]
+const MN_FLOOR := 3.72
+const MN_BASE := 13.0       ## the shaft's underside
+const MN_TIER := 11.16      ## three floors: the south face's step
+const MN_TIERS := 10        ## under the crown
+const MN_WING_TOP := 20.4
+const MN_BAY := 2.7
+const MN_TOOTH := 0.42      ## how far a bay's edge stands out
+const MN_TOOTH_SOUTH := 0.2 ## the south face's shallower turn
+const MN_STRIP := 0.5       ## a fin's width on the flat faces
+const MN_STEP := 0.45       ## how far each tier's tip steps out over the one below
+const MN_FIN := Color("#c6ced4")
+const MN_CROWN := Color("#55718c")      ## the screens over the last floor: the glass with sky behind it
+const MN_RECESS := Color("#2f6664")
+const MN_SCREEN := Color("#8b949b")     ## the crown screens' backs
+const MN_DECK := Color("#b9bdbd")
+const MN_DRUM := Color("#7c858d")
+
+
+func _build_mennica(zone: PackedVector2Array, spec: Dictionary) -> void:
+	_g = _ground_under(zone)
+	var glass := Color(spec["glass"])
+	var skin := skin_use(int(spec["style"]), Use.OFFICE)
+	var keep := _mode
+	var plan := PackedVector2Array()
+	for row: Vector3 in MN_SW:
+		plan.append(Vector2(row.x, row.y))
+	for q: Vector2 in MN_SE_RECESS:
+		plan.append(q)
+	for row: Vector3 in MN_NE:
+		plan.append(Vector2(row.x, row.y))
+	for q: Vector2 in MN_NW_RECESS:
+		plan.append(q)
+	_mn_blade(MN_SW, true, glass, skin)
+	_mn_blade(MN_NE, false, glass, skin)
+	_mn_recess([_mn_at(MN_SW, 10), MN_SE_RECESS[0], MN_SE_RECESS[1], _mn_at(MN_NE, 0)], 130.0, skin)
+	_mn_recess([_mn_at(MN_NE, 8), MN_NW_RECESS[0], _mn_at(MN_SW, 0)], 106.5, skin)
+	_mode = M_STONE
+	_soffit(plan, _g + MN_BASE, Color("#8d9296"))
+	_mn_decks(plan)
+	_mn_base(spec)
+	_mn_wing(glass, skin)
+	_mn_signs(str(spec["sign"]), spec["sign_col"])
+	for lamp: Vector3 in [Vector3(-2092.6, 152.6, 139.6), Vector3(-2090.4, 144.0, 132.2), Vector3(-2132.8, 93.0, 106.0)]:
+		_red_lamp(_square(Vector2(lamp.x, lamp.y), 0.35), _g + lamp.z, _g + lamp.z + 1.0)
+	_mode = keep
+
+
+func _mn_at(blade: Array, i: int) -> Vector2:
+	return Vector2(blade[i].x, blade[i].y)
+
+
+## The blade cut into even bays: [plan point, top], `n + 1` of them.
+func _mn_bays(blade: Array) -> Array[Vector3]:
+	var total := 0.0
+	for i in blade.size() - 1:
+		total += _mn_at(blade, i).distance_to(_mn_at(blade, i + 1))
+	var n := roundi(total / MN_BAY)
+	var out: Array[Vector3] = []
+	var seg := 0
+	var done := 0.0
+	for k in n + 1:
+		var want := total * k / n
+		var l := _mn_at(blade, seg).distance_to(_mn_at(blade, seg + 1))
+		while seg < blade.size() - 2 and done + l < want - 0.001:
+			done += l
+			seg += 1
+			l = _mn_at(blade, seg).distance_to(_mn_at(blade, seg + 1))
+		out.append((blade[seg] as Vector3).lerp(blade[seg + 1], clampf((want - done) / l, 0.0, 1.0)))
+	return out
+
+
+## One glass blade, bay by bay. A bay is one flat pane whose one edge stands MN_TOOTH out and a
+## silver return at that edge; the round corner's bays lie flush. On the south face (`steps`) the
+## bays are cut at every third floor and each tier leans further out towards the tip.
+func _mn_blade(blade: Array, steps: bool, glass: Color, skin: float) -> void:
+	var bays := _mn_bays(blade)
+	var n := bays.size() - 1
+	for k in n:
+		var a := Vector2(bays[k].x, bays[k].y)
+		var b := Vector2(bays[k + 1].x, bays[k + 1].y)
+		var top := (bays[k].z + bays[k + 1].z) * 0.5
+		var along := (b - a).normalized()
+		var out := Vector2(-along.y, along.x)
+		# The south face: how far along it towards the tip (0 to 1); the west face's fins look south.
+		var south := clampf(inverse_lerp(-2113.7, -2091.2, a.x), 0.0, 1.0) if steps else 0.0
+		var south_b := clampf(inverse_lerp(-2113.7, -2091.2, b.x), 0.0, 1.0) if steps else 0.0
+		var on_curve := (steps and a.y > 140.5 and a.x < -2111.0) or (not steps and a.y < 104.0 and a.x > -2108.0)
+		var tooth := 0.0 if on_curve else (MN_TOOTH_SOUTH if south_b > 0.0 else MN_TOOTH)
+		var fin_ahead := steps and a.y < 141.5
+		var u := k * MN_BAY
+		var cuts: Array[float] = [MN_BASE]
+		if south_b > 0.0:
+			for t in range(1, MN_TIERS + 1):
+				cuts.append(MN_BASE + MN_TIER * t)
+		cuts.append(top)
+		# Over the last whole floor the blade is an open screen: no rooms, so no lit windows.
+		var screen := minf(MN_BASE + MN_FLOOR * floorf((top - 3.2 - MN_BASE) / MN_FLOOR), MN_BASE + MN_TIER * MN_TIERS)
+		for t in cuts.size() - 1:
+			var pa := a + out * (MN_STEP * t * south + (0.0 if fin_ahead else tooth))
+			var pb := b + out * (MN_STEP * t * south_b + (tooth if fin_ahead else 0.0))
+			if cuts[t] < screen - 0.1:
+				_mn_skin_face(pa, pb, cuts[t], minf(cuts[t + 1], screen), out, glass, skin, u, top)
+			if cuts[t + 1] > screen + 0.1:
+				_mode = M_STONE
+				_mn_plain(pa, pb, maxf(cuts[t], screen), cuts[t + 1], out, MN_CROWN)
+			var e := pb if fin_ahead else pa
+			var foot := e - out * tooth
+			# The fin's own face, a silver strip on the pane's outer edge up to the blade's top.
+			var strip := MN_STRIP * (0.45 if on_curve or south_b > 0.0 else 1.0)
+			var inward := (pa - pb).normalized() * strip if fin_ahead else (pb - pa).normalized() * strip
+			_mode = M_STONE
+			_mn_plain(e + out * 0.04, e + inward + out * 0.04, cuts[t], cuts[t + 1], out, MN_FIN)
+			if tooth > 0.0:
+				_mode = M_STONE
+				_mn_plain(foot, e, cuts[t], cuts[t + 1], along if fin_ahead else -along, MN_FIN)
+			if t > 0:
+				# The tier's underside where it overhangs the one below: a silver lip.
+				_mode = M_STONE
+				var lip := MN_STEP + 0.12
+				_mn_plain(pa + out * 0.1, pb + out * 0.1, cuts[t], cuts[t] + 0.45, out, MN_FIN)
+				var inner := _v3(pb - out * lip * south_b, cuts[t])
+				if south > 0.0:
+					_quad(_v3(pa, cuts[t]), _v3(pb, cuts[t]), inner, _v3(pa - out * lip * south, cuts[t]), Vector3.DOWN, MN_FIN)
+				else:
+					_tri(_v3(pa, cuts[t]), _v3(pb, cuts[t]), inner, Vector3.DOWN, MN_FIN,
+							Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+		# The screen's back, seen from above over the roof decks.
+		var tier := MN_STEP * float(cuts.size() - 2)
+		_mode = M_STONE
+		_mn_plain(a + out * (tier * south - 0.15), b + out * (tier * south_b - 0.15), _mn_deck_at((a + b) * 0.5), top, -out, MN_SCREEN)
+		if south_b > 0.99:
+			# The tip's own edge: the blade is a thin screen past the recess.
+			for t in cuts.size() - 1:
+				var edge := b + out * MN_STEP * t
+				_mn_plain(edge, edge - out * (MN_STEP * t + 0.6), cuts[t], cuts[t + 1], along, MN_FIN)
+
+
+func _v3(p: Vector2, h: float) -> Vector3:
+	return Vector3(p.x, _g + h, p.y)
+
+
+## One flat face of the shaft in the tower skin, which draws the floors and mullions itself. The skin's
+## floors are 3.8 m, so the face's height is scaled from the shaft's foot to this tower's 3.72 m, and
+## the skin's hairline mullion falls twice in a bay.
+func _mn_skin_face(a: Vector2, b: Vector2, y0: float, y1: float, out: Vector2, col: Color, mode: float, u: float, top: float) -> void:
+	var u0 := u * 2.4 / 1.35
+	var bays := a.distance_to(b) / MN_BAY
+	var u1 := u0 + 4.79 * (1.0 if absf(bays - 1.0) < 0.1 else bays)  # a whole bay ends before its neighbour's line
+	var s := 3.8 / MN_FLOOR
+	var v0 := (y0 - MN_BASE) * s + 11.4
+	var v1 := (y1 - MN_BASE) * s + 11.4
+	_mode = mode
+	_quad(_v3(a, y0), _v3(b, y0), _v3(b, y1), _v3(a, y1), Vector3(out.x, 0.0, out.y), col,
+			Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1), top)
+
+
+func _mn_plain(a: Vector2, b: Vector2, y0: float, y1: float, out: Vector2, col: Color) -> void:
+	_quad(_v3(a, y0), _v3(b, y0), _v3(b, y1), _v3(a, y1), Vector3(out.x, 0.0, out.y).normalized(), col)
+
+
+## A corner recess: green glass from the shaft's foot to `top`, `pts` running with the plan ring.
+func _mn_recess(pts: Array, top: float, skin: float) -> void:
+	var u := 0.0
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var along := (b - a).normalized()
+		_mn_skin_face(a, b, MN_BASE, top, Vector2(-along.y, along.x), MN_RECESS, skin, u, top)
+		u += a.distance_to(b)
+
+
+## How far south of the north-west corner a point lies, along the shaft's long side.
+func _mn_south(p: Vector2) -> float:
+	return (p - Vector2(-2134.5, 101.5)).dot(Vector2(0.263, 0.965))
+
+
+const MN_DECKS := [[-20.0, 102.3], [-1.5, 106.0], [10.0, 109.7], [18.5, 113.4], [41.0, 126.0]]
+
+
+func _mn_deck_at(p: Vector2) -> float:
+	var h: float = MN_DECKS[0][1]
+	for d: Array in MN_DECKS:
+		if _mn_south(p) > float(d[0]) - 2.0:
+			h = d[1]
+	return h - 4.0
+
+
+## The roof: the floors step up to the south behind the sloping screens, and the plant stands in
+## two nested ovals with sloping rims.
+func _mn_decks(plan: PackedVector2Array) -> void:
+	_mode = M_STONE
+	var u := Vector2(0.263, 0.965)
+	var w := Vector2(0.965, -0.263)
+	var o := Vector2(-2134.5, 101.5)
+	for i in MN_DECKS.size():
+		var s0: float = MN_DECKS[i][0]
+		var s1: float = MN_DECKS[i + 1][0] if i + 1 < MN_DECKS.size() else 90.0
+		var h: float = MN_DECKS[i][1]
+		# Each step's edge bends south towards the round north-east corner.
+		var band := PackedVector2Array([o + u * s0 - w * 20.0, o + u * s0 + w * 19.0, o + u * (s0 + 3.0) + w * 26.0,
+				o + u * (s0 + 9.0) + w * 32.0, o + u * (s0 + 9.0) + w * 60.0, o + u * (s1 + 9.0) + w * 60.0,
+				o + u * (s1 + 9.0) + w * 32.0, o + u * (s1 + 3.0) + w * 26.0, o + u * s1 + w * 19.0, o + u * s1 - w * 20.0])
+		for piece in Geometry2D.intersect_polygons(plan, band):
+			_cap(piece, _g + h, MN_DECK)
+		if i == 0:
+			continue
+		var edge := Geometry2D.intersect_polyline_with_polygon(band.slice(0, 5), plan)
+		for line in edge:
+			for k in line.size() - 1:
+				var d := (line[k + 1] - line[k]).normalized()
+				var n := Vector2(d.y, -d.x)
+				_mn_plain(line[k], line[k + 1], float(MN_DECKS[i - 1][1]), h, n if n.dot(u) < 0.0 else -n, MN_SCREEN)
+	var rim := func(p: Vector2, lift: float) -> float:
+		return minf(116.0 + (_mn_south(p) - 14.5) * 0.36 + ((p - o).dot(w) - 3.0) * 0.2, 131.5) + lift
+	var outer := _mn_oval(o + u * 33.5 + w * 16.2, u, w, 19.0, 13.0, 11.0)
+	var inner := _mn_oval(o + u * 34.0 + w * 15.6, u, w, 13.0, 7.6, 7.0)
+	var c := _centre(inner)
+	for i in outer.size():
+		var a := outer[i]
+		var b := outer[(i + 1) % outer.size()]
+		var ia := inner[i]
+		var ib := inner[(i + 1) % inner.size()]
+		var out := _out(outer, a, b)
+		var n := Vector3(out.x, 0.0, out.y)
+		_quad(_v3(a, 105.0), _v3(b, 105.0), _v3(b, rim.call(b, 0.0)), _v3(a, rim.call(a, 0.0)), n, MN_DRUM)
+		_quad(_v3(a, rim.call(a, 0.0)), _v3(b, rim.call(b, 0.0)), _v3(ib, rim.call(ib, 0.0)), _v3(ia, rim.call(ia, 0.0)),
+				Vector3.UP, MN_DRUM.lightened(0.28))
+		_quad(_v3(ia, rim.call(ia, 0.0)), _v3(ib, rim.call(ib, 0.0)), _v3(ib, rim.call(ib, 3.4)), _v3(ia, rim.call(ia, 3.4)), n, MN_DRUM)
+		_quad(_v3(ia, rim.call(ia, 0.4)), _v3(ib, rim.call(ib, 0.4)), _v3(ib, rim.call(ib, 3.4)), _v3(ia, rim.call(ia, 3.4)), -n, MN_SCREEN)
+		_tri(_v3(ia, rim.call(ia, 0.4)), _v3(ib, rim.call(ib, 0.4)), _v3(c, rim.call(c, 0.4)), Vector3.UP, MN_DRUM.darkened(0.2),
+				Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	# The plant between the rims: coolers and air units in rows across the oval.
+	for unit: Vector3 in [Vector3(-8.0, 0.0, 1.6), Vector3(-3.0, 0.5, 1.2), Vector3(2.0, 0.0, 1.4), Vector3(7.0, 0.0, 1.0)]:
+		var p := c + u * unit.x + w * unit.y
+		var box := PackedVector2Array([p - w * 4.6 - u * 1.3, p + w * 4.6 - u * 1.3, p + w * 4.6 + u * 1.3, p - w * 4.6 + u * 1.3])
+		var y: float = rim.call(p, 0.0)
+		_prism(box, _g + y - 0.8, _g + y + 0.4 + unit.z, MN_FIN.darkened(0.15), MN_FIN, M_STONE, M_STONE)
+
+
+## A rounded rectangle, long side along `u`, three points to a corner.
+func _mn_oval(c: Vector2, u: Vector2, w: Vector2, half_u: float, half_w: float, r: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for q in 4:
+		var su := 1.0 if q < 2 else -1.0
+		var sw := 1.0 if q == 0 or q == 3 else -1.0
+		for k in 4:
+			var ang := PI * 0.5 * (q + k / 3.0)
+			out.append(c + u * (su * (half_u - r)) + w * (sw * (half_w - r)) + (w * cos(ang) + u * sin(ang)) * r)
+	return out
+
+
+## The ground: the lobby under the shaft, the round steel columns along the passage and Prosta.
+func _mn_base(spec: Dictionary) -> void:
+	var lobby := _ic_ring(MN_LOBBY)
+	var copper := Color(spec["lobby"])
+	var run := 0.0
+	for i in lobby.size():
+		var a := lobby[i]
+		var b := lobby[(i + 1) % lobby.size()]
+		var out := _out(lobby, a, b)
+		if i < 12:  # the north side stands against the low wing
+			var stone := out.x < -0.5
+			_mode = M_STONE if stone else M_PAVILION
+			if stone:
+				kit_flood(FLOOD_WARM)
+			_wall(a, b, _g - 0.4, _g + MN_BASE, out, copper if stone else Color("#5b7383"), run)
+			_flood = false
+		run += a.distance_to(b)
+	_collide(lobby)
+	_mode = M_LAMP
+	# The line of light where the copper wall meets the soffit.
+	_wall(MN_LOBBY[3] + Vector2(-0.1, 0.03), MN_LOBBY[4] + Vector2(-0.1, 0.03), _g + 12.3, _g + 12.6,
+			_out(lobby, MN_LOBBY[3], MN_LOBBY[4]), Color("#ffd9a0"))
+	var steel := Color(spec["columns"])
+	for b: Dictionary in _parts_in(_mn_zone(), func(q: Dictionary) -> bool: return absf(float(q["h"]) - MN_BASE) < 0.5):
+		var poly := _pts(b["p"])
+		if _box_of([poly]).size.length() < 9.0:
+			var post := _circle(_centre(poly), 0.6, 8)
+			_prism(post, _g - 0.4, _g + MN_BASE, steel, Color(0, 0, 0, 0), M_STONE, M_STONE)
+			_collide(post)
+
+
+func _mn_zone() -> PackedVector2Array:
+	return PackedVector2Array([Vector2(-2136.0, 90.0), Vector2(-2086.0, 90.0), Vector2(-2086.0, 160.0), Vector2(-2136.0, 160.0)])
+
+
+## The five-storey wing towards Pereca: glass to the ground, the lane and Pereca sides saw-toothed
+## like the shaft, a garden on its roof with a small white pavilion.
+func _mn_wing(glass: Color, skin: float) -> void:
+	var run := 0.0
+	for i in MN_WING.size() - 1:
+		var a: Vector2 = MN_WING[i]
+		var b: Vector2 = MN_WING[i + 1]
+		var l := a.distance_to(b)
+		var along := (b - a) / l
+		var out := Vector2(along.y, -along.x)
+		var n := maxi(1, roundi(l / MN_BAY)) if i >= 4 else 1
+		var tooth := MN_TOOTH if i >= 4 else 0.0
+		for k in n:
+			var p := a.lerp(b, float(k) / n)
+			var q := a.lerp(b, float(k + 1) / n)
+			# The fins look south on the lane side and west on Pereca's.
+			var ahead := i == 5
+			var pa := p + out * (0.0 if ahead else tooth)
+			var pb := q + out * (tooth if ahead else 0.0)
+			_mn_skin_face(pa, pb, -0.4, MN_WING_TOP + 1.0, out, glass, skin, run, MN_WING_TOP + 1.0)
+			_mode = M_STONE
+			if tooth > 0.0:
+				var e := pb if ahead else pa
+				_mn_plain(e - out * tooth, e, -0.4, MN_WING_TOP + 1.0, along if ahead else -along, MN_FIN)
+			run += MN_BAY
+		_mode = M_STONE
+		_mn_plain(a - out * 0.15, b - out * 0.15, MN_WING_TOP, MN_WING_TOP + 1.0, -out, MN_SCREEN)
+	var roof := _ic_ring(MN_WING)
+	for k in range(1, 7):
+		roof.append(_mn_at(MN_NE, k))
+	_mode = M_STONE
+	_cap(roof, _g + MN_WING_TOP, MN_DECK.lightened(0.15))
+	_collide(roof)
+	# The roof garden's beds and pavilion (orthophoto), as [centre, half length, half depth].
+	var u := Vector2(-0.966, 0.258)
+	var w := Vector2(0.281, 0.960)
+	for bed: Array in [[Vector2(-2126.6, 74.5), 1.9, 4.0], [Vector2(-2120.5, 80.5), 3.4, 2.0], [Vector2(-2111.6, 83.4), 3.6, 2.6],
+			[Vector2(-2126.8, 87.6), 1.8, 2.2], [Vector2(-2110.3, 71.4), 1.4, 3.0], [Vector2(-2105.4, 91.0), 1.3, 3.6]]:
+		var at: Vector2 = bed[0]
+		var hu: float = bed[1]
+		var hw: float = bed[2]
+		var box := PackedVector2Array([at - u * hu - w * hw, at + u * hu - w * hw, at + u * hu + w * hw, at - u * hu + w * hw])
+		_prism(box, _g + MN_WING_TOP, _g + MN_WING_TOP + 0.7, Color("#6d7462"), Color("#5f7a43"), M_STONE, M_STONE)
+	var pav := Vector2(-2117.4, 70.6)
+	_prism(PackedVector2Array([pav - u * 4.0 - w * 1.8, pav + u * 4.0 - w * 1.8, pav + u * 4.0 + w * 1.8, pav - u * 4.0 + w * 1.8]),
+			_g + MN_WING_TOP, _g + MN_WING_TOP + 3.0, Color("#c9cdca"), Color("#e4e6e4"), M_STONE, M_STONE)
+
+
+## The bank's white name on both blades' crowns by the south-east corner: [left end, right end,
+## how far each end's glass stands out over the plan, the letters' foot].
+func _mn_signs(word: String, col: Color) -> void:
+	for row: Array in [[Vector2(-2106.4, 156.5), Vector2(-2093.4, 153.5), 2.5, 5.2, 128.4], [Vector2(-2090.0, 141.6), Vector2(-2092.7, 131.3), 0.0, 0.0, 122.6]]:
+		var d := ((row[1] as Vector2) - (row[0] as Vector2)).normalized()
+		var out := Vector2(-d.y, d.x)
+		var a: Vector2 = (row[0] as Vector2) + out * (float(row[2]) + MN_TOOTH)
+		var b: Vector2 = (row[1] as Vector2) + out * (float(row[3]) + MN_TOOTH)
+		d = (b - a).normalized()
+		out = Vector2(-d.y, d.x)
+		var p := (a + b) * 0.5
+		signs.append([word, Vector3(p.x, _g + float(row[4]), p.y), Vector3(out.x, 0.0, out.y), a.distance_to(b) / Neon.length_of(word), col])
+
+
 # --- InterContinental and the Warsaw Financial Centre (F's photos, 2026-11-08) ---------------
 
 ## The hotel tower on Emilii Plater 49 (2003), rebuilt from F's four photos (front from the
@@ -1206,10 +1593,10 @@ func _build_interkonti(zone: PackedVector2Array, spec: Dictionary) -> void:
 	var shaft := _ic_ring(IC_SHAFT)
 	var lower := _ic_ring(IC_LOWER)
 	var column := _ic_ring(IC_COLUMN)
-	var grid := M_SKIN + float(S_GRID) / 16.0
-	var dark := M_SKIN + float(S_DARK) / 16.0
+	var grid := kit_glass_mode(GlassProfiles.PLATER49)
+	var dark := skin_use(S_DARK, Use.SERVICE)
 	# The podium: four storeys of glass in light bands over the whole plot, its roof pale.
-	_prism(zone, g - 0.4, g + IC_PODIUM, IC_PODIUM_GLASS, Color("#b9bec0"), M_SKIN + float(S_BANDS) / 16.0, M_STONE)
+	_prism(zone, g - 0.4, g + IC_PODIUM, IC_PODIUM_GLASS, Color("#b9bec0"), skin_use(S_BANDS, Use.HOTEL), M_STONE)
 	_collide(zone)
 	# Under the gap: the shaft's south-west half and the north corner's column, in the grid; the
 	# half's diagonal face (the gap's back wall) in stone, lit white at night (M_LAMP glows).
@@ -1219,13 +1606,23 @@ func _build_interkonti(zone: PackedVector2Array, spec: Dictionary) -> void:
 	_mode = M_LAMP
 	_wall(cut_a, cut_b, g + IC_PODIUM, g + IC_GAP_TOP, back_out, IC_STONE)
 	_mode = grid
+	# The lower glass starts at the upper shaft's second edge. Keep the same
+	# perimeter origin above and below the gap's ceiling.
+	var run := shaft[0].distance_to(shaft[1])
 	for i in lower.size():
 		var a := lower[i]
 		var b := lower[(i + 1) % lower.size()]
 		if i == 0:
 			continue  # the back wall, done above
-		_wall(a, b, g + IC_PODIUM, g + IC_GAP_TOP, _out(lower, a, b), IC_GLASS)
-	_prism(column, g + IC_PODIUM, g + IC_GAP_TOP, IC_GLASS, none, grid)
+		_wall(a, b, g + IC_PODIUM, g + IC_GAP_TOP, _out(lower, a, b), IC_GLASS, run)
+		run += a.distance_to(b)
+	# The column's long diagonal faces into the gap. Its two outside faces follow the shaft.
+	_wall(column[0], column[1], g + IC_PODIUM, g + IC_GAP_TOP, _out(column, column[0], column[1]), IC_GLASS)
+	_wall(column[1], column[2], g + IC_PODIUM, g + IC_GAP_TOP, _out(column, column[1], column[2]), IC_GLASS,
+			column[0].distance_to(column[1]))
+	run = shaft[0].distance_to(shaft[1]) + shaft[1].distance_to(shaft[2]) + shaft[2].distance_to(shaft[3])
+	run += shaft[3].distance_to(column[2])
+	_wall(column[2], column[0], g + IC_PODIUM, g + IC_GAP_TOP, _out(column, column[2], column[0]), IC_GLASS, run)
 	# The gap's ceiling: the underside of the shaft over the missing half, lit warm.
 	var gap := PackedVector2Array([shaft[0], shaft[1], cut_a])
 	_mode = M_LAMP
@@ -1275,7 +1672,7 @@ func _build_wcf(zone: PackedVector2Array, _spec: Dictionary) -> void:
 	var low := _ic_ring(WCF_LOW)
 	var base := _largest(Geometry2D.merge_polygons(high, low))
 	# The podium: green glass in a fine grid over a granite ground floor 0.2 m proud.
-	_prism(base, g - 0.4, g + WCF_PODIUM, WCF_PODIUM_GLASS, Color("#9a9f9c"), M_SKIN + float(S_GRID) / 16.0, M_STONE)
+	_prism(base, g - 0.4, g + WCF_PODIUM, WCF_PODIUM_GLASS, Color("#9a9f9c"), skin_use(S_GRID, Use.OFFICE), M_STONE)
 	var plinth := Geometry2D.offset_polygon(base, 0.2, Geometry2D.JOIN_MITER)
 	if plinth.size() == 1:
 		_prism(plinth[0], g - 0.4, g + 5.2, WCF_STONE, WCF_STONE.lightened(0.1), M_STONE, M_STONE)
@@ -1284,12 +1681,12 @@ func _build_wcf(zone: PackedVector2Array, _spec: Dictionary) -> void:
 	_wcf_street(base, g)
 	_wcf_terrace(low, g + WCF_LOW_ROOF - 3.6)
 	# The ribbon slab first (its curved face is inside the white slab), then the white slab.
-	_prism(low, g + WCF_PODIUM + 0.3, g + WCF_LOW_ROOF - 3.6, WCF_RIBBON, none, M_SKIN + float(S_RIBBON) / 16.0)
+	_prism(low, g + WCF_PODIUM + 0.3, g + WCF_LOW_ROOF - 3.6, WCF_RIBBON, none, skin_use(S_RIBBON, Use.OFFICE))
 	var top_floor := Geometry2D.offset_polygon(low, -1.6, Geometry2D.JOIN_MITER)
 	_prism(low, g + WCF_LOW_ROOF - 3.6, g + WCF_LOW_ROOF - 3.3, WCF_WHITE, Color("#a9adab"), M_STONE, M_STONE)
 	if top_floor.size() == 1:
-		_prism(top_floor[0], g + WCF_LOW_ROOF - 3.3, g + WCF_LOW_ROOF, WCF_RIBBON.darkened(0.3), Color("#a9adab"), M_SKIN + float(S_DARK) / 16.0, M_STONE)
-	_prism(high, g + WCF_PODIUM + 0.3, g + WCF_HIGH_ROOF, WCF_WHITE, none, M_SKIN + float(S_PUNCHED) / 16.0)
+		_prism(top_floor[0], g + WCF_LOW_ROOF - 3.3, g + WCF_LOW_ROOF, WCF_RIBBON.darkened(0.3), Color("#a9adab"), skin_use(S_DARK, Use.OFFICE), M_STONE)
+	_prism(high, g + WCF_PODIUM + 0.3, g + WCF_HIGH_ROOF, WCF_WHITE, none, skin_use(S_PUNCHED, Use.OFFICE))
 	_tower_roof(high, g + WCF_HIGH_ROOF, Color("#cfd1cf"), Vector2.ZERO)
 	# The plant (photo 2): two grey blocks on the roof's straight west half, clear of the curve.
 	var y := g + WCF_HIGH_ROOF
@@ -1350,9 +1747,9 @@ const SPEKTRUM_CLUB := "THE WJU"     ## the club's name, the parody of the real 
 func _build_spektrum(zone: PackedVector2Array, spec: Dictionary) -> void:
 	_g = _ground_under(zone)
 	var g := _g
-	var bands := M_SKIN + float(S_BANDS) / 16.0
-	var grid := M_SKIN + float(S_GRID) / 16.0
-	var ribbon := M_SKIN + float(S_RIBBON) / 16.0
+	var bands := skin_use(S_BANDS, Use.OFFICE)
+	var grid := skin_use(S_GRID, Use.OFFICE)
+	var ribbon := skin_use(S_RIBBON, Use.OFFICE)
 	var parts := _parts_in(zone, func(b: Dictionary) -> bool: return float(b["h"]) > float(b["mh"]) + 0.5)
 	if parts.size() > 1:
 		parts = parts.filter(func(b: Dictionary) -> bool: return str(b.get("name", "")) != spec.get("osm", ""))
@@ -1419,7 +1816,7 @@ func _spektrum_fin(c: Vector2, r: float, g: float) -> void:
 	var y_lo := g + SPEKTRUM_FIN_LOW
 	var y_hi := g + SPEKTRUM_FIN_TOP
 	var keep := _mode
-	_mode = M_GLASS
+	_mode = kit_glass_mode(GlassProfiles.SPEKTRUM_FIN)
 	for s: float in [-1.0, 1.0]:
 		var o := v * SPEKTRUM_FIN_HALF * s
 		var a := Vector3(inner.x + o.x, y_lo, inner.y + o.y)
@@ -1456,7 +1853,7 @@ func _spektrum_crown(c: Vector2, r: float, top: float) -> void:
 	var y0 := top - 3.2
 	var y1 := top + SPEKTRUM_SCREEN_TOP
 	var keep := _mode
-	_mode = M_GLASS
+	_mode = kit_glass_mode(GlassProfiles.SPEKTRUM_FIN)
 	var run := 0.0
 	for k in n:
 		var k1 := (k + 1) % n
@@ -1648,7 +2045,7 @@ func _build_q22(zone: PackedVector2Array, spec: Dictionary) -> void:
 	_g = _ground_under(zone)
 	var g := _g
 	var none := Color(0, 0, 0, 0)
-	var bands := M_SKIN + float(S_BANDS) / 16.0
+	var bands := skin_use(S_BANDS, Use.OFFICE)
 	var parts := _parts_in(zone, func(b: Dictionary) -> bool: return float(b["h"]) > float(b["mh"]) + 0.5)
 	var shaft := PackedVector2Array()
 	var wing := PackedVector2Array()
@@ -1675,12 +2072,13 @@ func _build_q22(zone: PackedVector2Array, spec: Dictionary) -> void:
 		return
 	# The wing: glass to a roof that slopes away from the shaft (the high side `slope_to`).
 	var to_shaft := (_centre(shaft) - _centre(wing)).normalized()
+	var curtain := kit_glass_mode(GlassProfiles.Q22)
 	_tower_cut(wing, g - 0.4, g + Q22_WING_H, {"slope_to": to_shaft, "cut_drop": Q22_WING_DROP},
-			Q22_GLASS, Q22_WING_ROOF, bands)
+			Q22_GLASS, Q22_WING_ROOF, curtain)
 	_collide(wing)
 	# The shaft: glass to the crown, the crown proud of it, the roof and its parapet.
 	var top := g + Q22_SHAFT_H
-	_prism(shaft, g - 0.4, top - Q22_CROWN, Q22_GLASS, none, bands)
+	_prism(shaft, g - 0.4, top - Q22_CROWN, Q22_GLASS, none, curtain)
 	var proud := Geometry2D.offset_polygon(shaft, 0.15, Geometry2D.JOIN_MITER)
 	var crown: PackedVector2Array = proud[0] if proud.size() == 1 else shaft
 	## The graphite service crown is opaque, so only its sign and lamps light up.
@@ -1730,10 +2128,11 @@ const R1_STROKE := Color(1.0, 0.86, 0.1)
 
 
 func _build_rondo1(zone: PackedVector2Array, spec: Dictionary) -> void:
+	kit_use(Use.OFFICE)
 	_g = _ground_under(zone)
 	var g := _g
 	var none := Color(0, 0, 0, 0)
-	var bands := M_SKIN + float(S_BANDS) / 16.0
+	var bands := skin_use(S_BANDS, Use.OFFICE)
 	var parts := _parts_in(zone, func(b: Dictionary) -> bool: return float(b["h"]) > float(b["mh"]) + 0.5)
 	parts = parts.filter(func(b: Dictionary) -> bool: return str(b.get("name", "")) != spec.get("osm", ""))
 	var main := PackedVector2Array()
@@ -1994,7 +2393,7 @@ func _cut_fin(poly: PackedVector2Array, c: Vector2, axis: Vector2, hi: float, to
 	var f0 := a.lerp(b, 0.15) + inward * 0.1
 	var f1 := a.lerp(b, 0.6) + inward * 0.1
 	var fin := PackedVector2Array([f0, f1, f1 + inward * 0.6, f0 + inward * 0.6])
-	_prism(fin, minf(top.call(f0), top.call(f1)) - 1.0, hi + 20.0, col, col.lightened(0.2), M_PAVILION + 0.5, M_STONE)
+	_prism(fin, minf(top.call(f0), top.call(f1)) - 1.0, hi + 20.0, col, col.lightened(0.2), M_PAVILION + 0.96875, M_STONE)
 
 
 ## Warsaw Unit's black strips (the photo report): a 4.5 m strip at each end and in the middle of
@@ -2489,7 +2888,7 @@ func _chamfered_top(poly: PackedVector2Array, roof_y: float, wall: Color) -> voi
 		var shrunk := Geometry2D.offset_polygon(poly, -inset)
 		if shrunk.is_empty():
 			return
-		_prism(shrunk[0], y, y + 2.2, wall, wall.darkened(0.1), M_SKIN + float(S_TILE) / 16.0, M_STONE)
+		_prism(shrunk[0], y, y + 2.2, wall, wall.darkened(0.1), skin_use(S_TILE, Use.SERVICE), M_STONE)
 		y += 2.2
 
 
@@ -2789,6 +3188,7 @@ func _babka_into_yard(mid: Vector2, out: Vector2, block: PackedVector2Array) -> 
 ## The office block's street face on the current front: green shop fronts, nine floors of
 ## square windows each in its darker coffer (3D Tiles face 073: six to a 22 m face), a parapet band.
 func _babka_office(width: float, g: float, top: float) -> void:
+	kit_use(Use.OFFICE)
 	if width < 3.0:
 		return
 	kit_shop_band(0.3, width - 0.3, g + 0.4, g + BABKA_GROUND - 0.9, 3.7, PAL_GLASS_NAVY)
@@ -2806,6 +3206,7 @@ func _babka_office(width: float, g: float, top: float) -> void:
 ## 10 m or so), white-framed two-leaf windows; `cream` gives the west wing its plaster, solid
 ## cream balcony fronts and the two white top floors, else white walls and screen railings.
 func _babka_flats(width: float, g: float, top: float, cream: bool) -> void:
+	kit_use(Use.FLAT)
 	if width < 3.0:
 		return
 	var wall := BABKA_CREAM if cream else BABKA_WHITE
@@ -3312,10 +3713,10 @@ func _lim_podium(outer: PackedVector2Array, ground: PackedVector2Array, louvre: 
 	_mode = M_STONE
 	_cap(outer, g + LIM_RIBBON.x, LIM_PANEL.darkened(0.2))
 	var ribbon := _largest(Geometry2D.offset_polygon(outer, -0.3, Geometry2D.JOIN_MITER))
-	_prism(ribbon, g + LIM_RIBBON.x, g + LIM_RIBBON.y, LIM_RIBBON_GLASS, none, M_SKIN + float(S_DARK) / 16.0)
+	_prism(ribbon, g + LIM_RIBBON.x, g + LIM_RIBBON.y, LIM_RIBBON_GLASS, none, skin_use(S_DARK, Use.RETAIL))
 	_prism(outer, g + LIM_RIBBON.y, g + LIM_TOP, LIM_PANEL, LIM_ROOF, panels, M_STONE)
 	if louvre.size() >= 3:
-		_prism(louvre, g + LIM_TOP, g + LIM_LOUVRE_TOP, LIM_LOUVRE, Color("#5c5f62"), M_SKIN + float(S_FINS) / 16.0, M_STONE)
+		_prism(louvre, g + LIM_TOP, g + LIM_LOUVRE_TOP, LIM_LOUVRE, Color("#5c5f62"), skin_use(S_FINS, Use.SERVICE), M_STONE)
 	_collide(outer)
 	# The street face: the longest edge facing north-west to north (Aleje Jerozolimskie), measured
 	# from its west end.
@@ -4230,17 +4631,17 @@ func _spire(outline: PackedVector2Array, g: float, glass: Color, roof: Color, sk
 	var lobby := PackedVector2Array()
 	for q in foot:
 		lobby.append(c + (q - c) * 0.9)
-	_prism(lobby, g - 0.4, g + SPIRE_LOBBY, SPIRE_LOBBY_GLASS, Color(0, 0, 0, 0), M_PAVILION + 0.5, M_STONE)
+	_prism(lobby, g - 0.4, g + SPIRE_LOBBY, SPIRE_LOBBY_GLASS, Color(0, 0, 0, 0), M_PAVILION, M_STONE)
 	## Reference the base perimeter at every ring so windows and their night ranks line up.
 	var perimeter := PackedFloat32Array([0.0])
 	for i in base.size():
 		perimeter.append(perimeter[i] + base[i].distance_to(base[(i + 1) % base.size()]))
+	_mode = kit_glass_mode(GlassProfiles.SPIRE_SHAFT)
 	for s in SPIRE_RINGS.size() - 1:
 		var h0: float = SPIRE_RINGS[s]
 		var h1: float = SPIRE_RINGS[s + 1]
 		var r0 := SpireMotion.ring(base, h0)
 		var r1 := SpireMotion.ring(base, h1)
-		_mode = skin
 		for i in base.size():
 			var j := (i + 1) % base.size()
 			var a := Vector3(r0[i].x, g + h0, r0[i].y)
@@ -5746,10 +6147,10 @@ func _build_prosta32(site: Dictionary) -> void:
 	var g := _g
 	# The podium: four storeys of glass in floor bands, a plain grey roof.
 	for q in low:
-		_prism(q, g - 0.5, g + 14.2, P32_PODIUM, P32_ROOF, M_SKIN + float(S_BANDS) / 16.0, M_STONE)
+		_prism(q, g - 0.5, g + 14.2, P32_PODIUM, P32_ROOF, skin_use(S_BANDS, Use.OFFICE), M_STONE)
 		_parapet(q, g + 14.2, 0.8, P32_ROOF.lightened(0.2))
 	# The tower: blue mirror glass all round, a grey roof with a parapet and a plant box.
-	_prism(tower, g - 0.5, g + P32_H, P32_GLASS, P32_ROOF, M_SKIN + float(S_MIRROR) / 16.0, M_STONE)
+	_prism(tower, g - 0.5, g + P32_H, P32_GLASS, P32_ROOF, skin_use(S_MIRROR, Use.OFFICE), M_STONE)
 	_parapet(tower, g + P32_H, 1.1, P32_ROOF.lightened(0.25))
 	_no_roof = true
 	var c := _centre(tower)
@@ -5881,12 +6282,12 @@ func _build_lucka(site: Dictionary) -> void:
 		var q := _pts(bld["p"])
 		var h := float(bld["h"])
 		if h >= 95.0:
-			_prism(q, g - 0.5, g + LUCKA_GREY_FROM, LUCKA_WHITE, none, M_SKIN + float(S_PUNCHED) / 16.0)
-			_prism(q, g + LUCKA_GREY_FROM, g + LUCKA_TOWER_H, LUCKA_GREY, LUCKA_ROOF, M_SKIN + float(S_PUNCHED) / 16.0, M_STONE)
+			_prism(q, g - 0.5, g + LUCKA_GREY_FROM, LUCKA_WHITE, none, skin_use(S_PUNCHED, Use.FLAT))
+			_prism(q, g + LUCKA_GREY_FROM, g + LUCKA_TOWER_H, LUCKA_GREY, LUCKA_ROOF, skin_use(S_PUNCHED, Use.FLAT), M_STONE)
 			_parapet(q, g + LUCKA_TOWER_H, 1.0, LUCKA_GREY.lightened(0.15))
 			_lucka_sign(q, g + LUCKA_TOWER_H)
 		else:
-			_prism(q, g - 0.5, g + h, LUCKA_WHITE, LUCKA_ROOF, M_SKIN + float(S_PUNCHED) / 16.0, M_STONE)
+			_prism(q, g - 0.5, g + h, LUCKA_WHITE, LUCKA_ROOF, skin_use(S_PUNCHED, Use.FLAT), M_STONE)
 			_parapet(q, g + h, 1.0, LUCKA_WHITE)
 		_collide(q)
 		pocket_rings.append(q)
@@ -6024,13 +6425,13 @@ func _build_prosta28(site: Dictionary) -> void:
 		stack = PackedVector2Array()
 	# The base: the lobby's dark glass 1.2 m in, the columns and X braces on the line of the glass above.
 	var lobby := _largest(Geometry2D.offset_polygon(tower, -1.2, Geometry2D.JOIN_MITER))
-	_prism(lobby, g - 0.5, g + P28_BASE, P28_LOBBY, none, M_SKIN + float(S_DARK) / 16.0)
+	_prism(lobby, g - 0.5, g + P28_BASE, P28_LOBBY, none, skin_use(S_DARK, Use.LOBBY))
 	_p28_base(glass, g)
 	# The glass shaft: to the north terrace's level all round, the upper part (OSM's) on to the top.
 	var u_ring := _largest(Geometry2D.intersect_polygons(upper, glass)) if upper.size() >= 3 else PackedVector2Array()
-	_prism(glass, g + P28_BASE, g + P28_LOW, P28_GLASS, P28_ROOF, M_SKIN + float(S_FINS) / 16.0, M_STONE)
+	_prism(glass, g + P28_BASE, g + P28_LOW, P28_GLASS, P28_ROOF, skin_use(S_FINS, Use.OFFICE), M_STONE)
 	if u_ring.size() >= 3:
-		_prism(u_ring, g + P28_LOW, g + P28_HIGH, P28_GLASS, P28_ROOF, M_SKIN + float(S_FINS) / 16.0, M_STONE)
+		_prism(u_ring, g + P28_LOW, g + P28_HIGH, P28_GLASS, P28_ROOF, skin_use(S_FINS, Use.OFFICE), M_STONE)
 		_p28_terrace(glass, u_ring, g + P28_LOW)
 		# The stone crown, set back 3 m on the north (a second planted step) and 1.5 m elsewhere.
 		var crown := _largest(Geometry2D.offset_polygon(u_ring, -1.5, Geometry2D.JOIN_MITER))
@@ -6041,15 +6442,15 @@ func _build_prosta28(site: Dictionary) -> void:
 			_prism(crown, g + P28_HIGH, g + P28_TOP, P28_CROWN, P28_ROOF.lightened(0.1), M_STONE, M_STONE)
 			_p28_terrace(u_ring, crown, g + P28_HIGH)
 	else:
-		_prism(glass, g + P28_LOW, g + P28_HIGH, P28_GLASS, P28_ROOF, M_SKIN + float(S_FINS) / 16.0, M_STONE)
+		_prism(glass, g + P28_LOW, g + P28_HIGH, P28_GLASS, P28_ROOF, skin_use(S_FINS, Use.OFFICE), M_STONE)
 	_parapet(glass, g + P28_LOW, 1.1, Color("#c9dcdc"))
 	# The stone stack on the west end, in two steps (the outer one lower).
 	if stack.size() >= 3:
-		_prism(stack, g + P28_BASE, g + float(P28_STACK[1]), P28_STONE, P28_ROOF, M_SKIN + float(S_PUNCHED) / 16.0, M_STONE)
+		_prism(stack, g + P28_BASE, g + float(P28_STACK[1]), P28_STONE, P28_ROOF, skin_use(S_PUNCHED, Use.OFFICE), M_STONE)
 		var inner := _largest(Geometry2D.intersect_polygons(stack, PackedVector2Array([fa - u * 4.5 - north * far,
 				fa - north * far, fa + north * far, fa - u * 4.5 + north * far])))
 		if inner.size() >= 3:
-			_prism(inner, g + float(P28_STACK[1]), g + float(P28_STACK[0]), P28_STONE, P28_ROOF, M_SKIN + float(S_PUNCHED) / 16.0, M_STONE)
+			_prism(inner, g + float(P28_STACK[1]), g + float(P28_STACK[0]), P28_STONE, P28_ROOF, skin_use(S_PUNCHED, Use.OFFICE), M_STONE)
 	# PROSTO, small and red, high on the east face.
 	var ea := Vector2.ZERO
 	var eb := Vector2.ZERO
@@ -6289,7 +6690,7 @@ func _forest_tower(poly: PackedVector2Array, g: float) -> void:
 		if slab.size() < 3:
 			continue
 		var top := g + float(s[2])
-		_prism(slab, g, top - FOREST_CROWN, FOREST_GLASS, Color(0, 0, 0, 0), M_SKIN + S_DARK / 16.0, M_STONE)
+		_prism(slab, g, top - FOREST_CROWN, FOREST_GLASS, Color(0, 0, 0, 0), skin_use(S_DARK, Use.OFFICE), M_STONE)
 		_prism(slab, top - FOREST_CROWN, top, FOREST_CROWN_COL, FOREST_BLACK.lightened(0.08), M_STONE, M_STONE)
 		if float(s[2]) >= 119.0:
 			# The south slab: the colour fins on all its faces, then the name in its crown.
@@ -6389,12 +6790,12 @@ func _forest_boat(slab: PackedVector2Array, c: Vector2, top: float) -> void:
 ## back 1.6 m, and on its roof the garden (or, on the 27.4 m wing, the terrace with its crowd).
 func _forest_wing(poly: PackedVector2Array, g: float, h: float, terrace: bool) -> void:
 	var glass_top := g + h - 4.0
-	_prism(poly, g, glass_top, FOREST_LOW, FOREST_GREEN.darkened(0.1), M_SKIN + S_FINS / 16.0, M_STONE)
+	_prism(poly, g, glass_top, FOREST_LOW, FOREST_GREEN.darkened(0.1), kit_glass_mode(GlassProfiles.FOREST_WINGS), M_STONE)
 	_forest_fins(poly, g + 4.0, glass_top, 1.5, 0.34, 0.12, h)
 	var top_ring := _largest(Geometry2D.offset_polygon(poly, -1.6, Geometry2D.JOIN_MITER))
 	if top_ring.size() < 3:
 		return
-	_prism(top_ring, glass_top, g + h, FOREST_BLACK, FOREST_GREEN, M_SKIN + S_DARK / 16.0, M_STONE)
+	_prism(top_ring, glass_top, g + h, FOREST_BLACK, FOREST_GREEN, M_STONE, M_STONE)
 	# The planted ledge's hedge along the glass edge (the photos' green line over the fins).
 	_no_roof = true
 	var hedge := _largest(Geometry2D.offset_polygon(poly, -0.5, Geometry2D.JOIN_MITER))
@@ -7122,6 +7523,7 @@ func _find_gbc() -> void:
 
 
 func _build_gbc(site: Dictionary) -> void:
+	kit_use(Use.OFFICE)
 	var parts: Array = site["parts"]
 	_g = INF
 	for bld in parts:
@@ -7137,7 +7539,7 @@ func _build_gbc(site: Dictionary) -> void:
 		var ring: PackedVector2Array = vol[0]
 		var top: float = g + float(vol[1])
 		_prism(ring, g - 0.4, g + 5.0, GBC_GLASS.lightened(0.15), none, M_PAVILION)
-		_prism(ring, g + 5.0, top - 1.2, GBC_GLASS, none, M_SKIN + S_GRID / 16.0)
+		_prism(ring, g + 5.0, top - 1.2, GBC_GLASS, none, skin_use(S_GRID, Use.OFFICE))
 		_prism(ring, top - 1.2, top, GBC_DARK, vol[2], M_STONE, M_STONE)
 	for piece: PackedVector2Array in Geometry2D.offset_polygon(tall, -5.0):
 		if _area(piece) > 80.0:
@@ -7329,7 +7731,7 @@ func _build_novotel(zone: PackedVector2Array) -> void:
 	_g = _ground_under(zone)
 	var g := _g
 	var none := Color(0, 0, 0, 0)
-	var skin := M_SKIN + float(S_TILE) / 16.0
+	var skin := skin_use(S_TILE, Use.HOTEL)
 	var y0 := g + NV_PODIUM
 	var top := g + NV_ROOF
 	# The shaft: the long faces in three pieces (windows, the core's blank 6.2 m strip, windows),
@@ -7553,11 +7955,10 @@ func _build_cosmopolitan(zone: PackedVector2Array, spec: Dictionary) -> void:
 	_g = _ground_under(zone)
 	var g := _g
 	var none := Color(0, 0, 0, 0)
-	var grid := M_SKIN + float(S_GRID) / 16.0
-	var bands := M_SKIN + float(S_BANDS) / 16.0
-	var dark := M_SKIN + float(S_DARK) / 16.0
+	var bands := skin_use(S_BANDS, Use.RETAIL)
+	var dark := skin_use(S_DARK, Use.SERVICE)
 	var frame := M_SKIN + float(S_FRAME) / 16.0
-	var ribbon := M_SKIN + float(S_RIBBON) / 16.0
+	var ribbon := skin_use(S_RIBBON, Use.SERVICE)
 	var shaft := _ic_ring(CS_SHAFT)
 	var strip := _ic_ring(CS_STRIP)
 	# The podium: the whole mapped plot and the east wing, four glass storeys in bands, a pale terrace roof.
@@ -7574,8 +7975,13 @@ func _build_cosmopolitan(zone: PackedVector2Array, spec: Dictionary) -> void:
 	if box.size() == 1:
 		_prism(box[0], g + CS_PODIUM, g + CS_PODIUM + 5.0, Color("#7e9a98"), Color("#b6bbb9"), M_PAVILION + 0.5, M_STONE)
 	# The shaft over the podium and the strip over the street, one glass skin; the strip's red soffit.
-	_prism(shaft, g + CS_PODIUM, g + CS_TOP - CS_CROWN, CS_GLASS, none, ribbon, M_STONE)
-	_prism(strip, g + CS_SOFFIT, g + CS_TOP - CS_CROWN, CS_GLASS, none, ribbon, M_STONE)
+	var curtain := kit_glass_mode(GlassProfiles.COSMOPOLITAN_SHAFT)
+	_prism(shaft, g + CS_PODIUM, g + CS_TOP - CS_CROWN, CS_GLASS, none, curtain, M_STONE)
+	# The strip's first corner is the shaft's fourth. Continue the exterior run there.
+	var strip_run := 0.0
+	for i in range(1, shaft.size()):
+		strip_run += shaft[i - 1].distance_to(shaft[i])
+	_prism(strip, g + CS_SOFFIT, g + CS_TOP - CS_CROWN, CS_GLASS, none, curtain, M_STONE, strip_run)
 	# The shaft and the overhang are solid to the helicopter as well; the collision faces want the same
 	# winding as the mapped outline's.
 	for pair: Array in [[shaft, g], [strip, g + CS_SOFFIT]]:
@@ -7644,10 +8050,11 @@ const WIDOK_SLOT_S := [Vector2(-749.4, 378.5), Vector2(-767.0, 383.3)]
 
 
 func _build_widok(zone: PackedVector2Array) -> void:
+	kit_use(Use.OFFICE)
 	_g = _ground_under(zone)
 	var g := _g
 	var none := Color(0, 0, 0, 0)
-	var grid := M_SKIN + float(S_GRID) / 16.0
+	var grid := skin_use(S_GRID, Use.OFFICE)
 	var parts := _parts_in(zone, func(b: Dictionary) -> bool: return float(b["h"]) > float(b["mh"]) + 0.5)
 	var body := PackedVector2Array()
 	var base := PackedVector2Array()
@@ -7666,7 +8073,7 @@ func _build_widok(zone: PackedVector2Array) -> void:
 			_prism(_circle(_centre(poly), 0.25, 8), g - 0.4, g + h, WIDOK_ROOF, WIDOK_ROOF, M_STONE, M_STONE)
 			continue
 		var top := WIDOK_GREEN if h > 14.0 else WIDOK_ROOF.darkened(0.2)
-		var mode := M_STONE if str(b.get("kind", "")) == "service" else M_SKIN + float(S_DARK) / 16.0
+		var mode := M_STONE if str(b.get("kind", "")) == "service" else skin_use(S_DARK, Use.OFFICE)
 		_prism(poly, g + float(b["mh"]) - (0.4 if float(b["mh"]) < 0.5 else 0.0), g + h, WIDOK_PODIUM, top, mode, M_STONE)
 		_collide(poly)
 	if body.size() < 3:
@@ -7694,7 +8101,7 @@ func _build_widok(zone: PackedVector2Array) -> void:
 	if core.size() >= 3:
 		var inset := Geometry2D.offset_polygon(core, -1.2, Geometry2D.JOIN_MITER)
 		var c: PackedVector2Array = inset[0] if inset.size() == 1 else core
-		_prism(c, g + WIDOK_LIFT, g + WIDOK_CORE, WIDOK_CORE_GLASS, WIDOK_ROOF, M_SKIN + float(S_BANDS) / 16.0, M_STONE)
+		_prism(c, g + WIDOK_LIFT, g + WIDOK_CORE, WIDOK_CORE_GLASS, WIDOK_ROOF, skin_use(S_BANDS, Use.OFFICE), M_STONE)
 	_collide(body)
 	if high.size() >= 3:
 		var roof_y := func(_q: Vector2) -> float: return g + WIDOK_HIGH + 1.5

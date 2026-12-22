@@ -10,7 +10,8 @@ One way to run Codex in every thread. The scripts hold the flags; this file hold
 
 ## 1. Pick the model
 
-- **Sol** (`--profile=sol`, gpt-6.2-sol, high): builds, reviews, critiques, plans. The default.
+- **Sol** (`--profile=sol`, gpt-6.2-sol, high): the daily review, and any build, review or critique F asks Codex for. The default Codex
+  model; since 2026-12-21 plans and builds run on Claude unless F says otherwise (CLAUDE.md "Model routing").
 - **Astra** (`--profile=astra`, gpt-6.3-astra, high, never 6.2): only a whole-game bug hunt, a
   cross-system architecture plan, or F's word. It costs about 3x Sol's share of the week.
 - Fable (Claude) only for one final critique of a plan over a day or one that can't be undone.
@@ -71,7 +72,7 @@ python3 -I tools/codex_run.py resume --out=$OUT --part=a   # a part cut by a con
    with a failing check first". The usual gate and audit rules apply.
 4. **Report** in plain words: found, fixed (PR links), dropped and why.
 
-The build loop for a big change: Opus plans, Sol builds in a worktree, the thread runs the checks
+The build loop when F gives a big change to Codex: Opus plans, Sol builds in a worktree, the thread runs the checks
 and renderer steps, Opus accepts. An Astra review of the diff only on F's word or for a
 cross-system change.
 
