@@ -13,6 +13,8 @@ extends SceneTree
 ## `check_worker_build: OK`, else the sector and exit 1. From the map index alone, ~40 s.
 ##   godot --headless --path game --script res://tools/check_worker_build.gd [-- --seconds=S]
 
+const Solidity := preload("res://scripts/solidity.gd")
+const CityBarriers := preload("res://scripts/city_barriers.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const INDEX_JSON := "res://map/index.json"
@@ -31,6 +33,9 @@ var _glb_tris := 0
 
 
 func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	Solidity.barrier_look_from(args)
+	CityBarriers.fence_v2 = "--fence-v2" in args
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seconds="):
 			seconds = float(a.trim_prefix("--seconds="))

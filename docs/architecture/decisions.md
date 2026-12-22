@@ -59,6 +59,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0045](decisions/0045-signal-heads-bind-by-geometry-last.md) | Traffic-light heads bind to their junction by geometry, in the map's last pass | pipeline | 2026-12-20 | proposed (lands with #1749) |
 | [ADR-0046](decisions/0046-floor38-own-quality-profile.md) | Floor 38 (Circle Back) has its own quality profile per tier, separate from the city budget | graphics | 2026-12-20 | proposed (lands with #1757) |
 | [ADR-0047](decisions/0047-town-manners-owner.md) | Town drivers' manners live in traffic_manners.gd, with a temperament per driver | city | 2026-12-20 | proposed (lands with #1744) |
+| [ADR-0048](decisions/0048-fence-damage-id-not-street-id.md) | A fence's damage id is its own geometry digest, never the street id | city | 2026-12-20 | proposed (lands with #1748) |
 | [ADR-0049](decisions/0049-street-furniture-catalogue.md) | Street furniture comes from one catalogue and one factory, with declared head sockets | graphics | 2026-12-21 | proposed (lands with #1806) |
 | [ADR-0050](decisions/0050-shared-route-ahead.md) | Street encounters read one route-ahead geometry owner | city | 2026-12-21 | proposed (lands with #1816) |
 
