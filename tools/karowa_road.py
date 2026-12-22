@@ -473,44 +473,40 @@ CORRIDORS = (
 )
 
 # The loop's own level round its north and east side (x, z, height): beside the bank the 10 m grid tears
-# into the wider road, and the footways' profiles, up to 0.9 m under it, cut its edges (road_profiles --scan).
+# into the wider road (road_profiles --scan). It lies 0.2 m over the outer footway, whose level and wall stay:
+# lifting those instead stands the grass in teeth before the wall.
 LOOP_LEVEL = (
-    (-356.3, -972.7, -5.37), (-354.7, -975.1, -5.29), (-352.7, -977.3, -5.27), (-350.2, -979.8, -5.33), (-347.3, -981.7, -5.37),
-    (-344.1, -983.1, -5.3), (-340.7, -984.0, -5.12), (-337.2, -984.2, -4.91), (-333.4, -983.7, -4.73), (-329.8, -982.5, -4.61),
-    (-326.5, -980.6, -4.52), (-323.7, -978.1, -4.41), (-321.3, -975.2, -4.25), (-319.0, -970.8, -4.07), (-317.0, -967.2, -3.91),
-    (-315.0, -963.6, -3.77), (-313.0, -960.0, -3.62), (-311.1, -956.3, -3.44), (-309.1, -952.7, -3.24), (-307.1, -949.1, -3.05),
-    (-305.1, -945.5, -2.88), (-303.1, -941.9, -2.78), (-301.0, -938.4, -2.8), (-299.1, -933.5, -2.97), (-298.6, -930.4, -3.21),
+    (-356.3, -972.7, -5.37), (-354.7, -975.1, -5.44), (-352.7, -977.3, -5.42), (-350.2, -979.8, -5.48), (-347.3, -981.7, -5.52),
+    (-344.1, -983.1, -5.41), (-340.7, -984.0, -5.14), (-337.2, -984.2, -4.96), (-333.4, -983.7, -4.93), (-329.8, -982.5, -5.04),
+    (-326.5, -980.6, -5.12), (-323.7, -978.1, -5.1), (-321.3, -975.2, -4.99), (-319.0, -970.8, -4.8), (-317.0, -967.2, -4.54),
+    (-315.0, -963.6, -4.2), (-313.0, -960.0, -3.84), (-311.1, -956.3, -3.56), (-309.1, -952.7, -3.36), (-307.1, -949.1, -3.16),
+    (-305.1, -945.5, -2.95), (-303.1, -941.9, -2.82), (-301.0, -938.4, -2.84), (-299.1, -933.5, -2.99), (-298.6, -930.4, -3.22),
     (-298.5, -928.1, -3.47),
 )
 
 
 def _loop_level(out):
-    """The loop's roadway lies on its own level, and its two footways and the outer one's wall with it."""
+    """The loop's roadway lies on its own level, and the footway inside it comes down with it."""
     q = [v[:2] for v in LOOP_LEVEL]
     hs = [v[2] for v in LOOP_LEVEL]
 
-    def level(p):
-        best = (1e9, 0.0)
+    def level(p, h):
+        best = (7.5, None)
         for i, (a, b) in enumerate(zip(q, q[1:])):
             dx, dz = b[0] - a[0], b[1] - a[1]
             t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz)))
-            best = min(best, (math.dist(p, (a[0] + dx * t, a[1] + dz * t)), hs[i] + (hs[i + 1] - hs[i]) * t))
-        return best[1] if best[0] < 7.5 else None
-
-    def lift(p, h, under):
-        v = level(p)
-        return h if v is None else round(v - under if under < 0.1 else min(max(h, v - under), h + 0.25), 2)
+            d = math.dist(p, (a[0] + dx * t, a[1] + dz * t))
+            if d < best[0]:
+                best = (d, hs[i] + (hs[i + 1] - hs[i]) * t)
+        return h if best[1] is None else round(best[1] - 0.05, 2)
     n = 0
     for f in out["fills"]:
-        # The outer footway comes up only as far as the road needs (0.25 m at most): lifted more, the
-        # ground under it stands in teeth before its wall.
-        for start, under in (((-291.0, -923.5), 0.35), ((-306.3, -933.0), 0.05)):
-            if f.get("k") == "path" and near(f["p"][:2], start):
-                f["h"] = [lift(p, h, under) for p, h in zip(pairs(f["p"]), f["h"])]
-                n += 1
-    for w in out["walls"]:
-        if near(w["p"][:2], (-289.31, -923.35)):
-            w["t"] = [lift(p, h, 0.35) for p, h in zip(pairs(w["p"]), w["t"])]
+        if f.get("k") == "path" and near(f["p"][:2], (-306.3, -933.0)):
+            f["h"] = [level(p, h) for p, h in zip(pairs(f["p"]), f["h"])]
+            n += 1
+        elif f.get("k") == "path" and near(f["p"][:2], (-291.0, -923.5)):
+            # The outer one only where it stood over the road, by the deck's end.
+            f["h"] = [min(h, level(p, h + 0.05)) for p, h in zip(pairs(f["p"]), f["h"])]
             n += 1
     out["fills"] += [{"p": flat(q), "h": hs, "l": l, "r": r, "k": "road", "s": 1} for l, r in ((4.6, 0.05), (0.05, 5.9))]
     return n
