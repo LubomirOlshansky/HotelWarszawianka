@@ -1,4 +1,4 @@
-- In the night meet's race the club's racers have names (Bąbel, Kombi, Żaba, Iskra, Kosa, Szefowa, Darek, Lena), and the race line says who is just ahead of you and who is just behind, with the metres. Pass someone into first place and they honk at you; the crowd at the stadium cheers a win and groans at any other place.
+- In the night meet's race the club's racers have names (Bąbel, Kombi, Żaba, Iskra, Kosa, Szefowa, Darek, Lena), and the race line says who is just ahead of you and who is just behind, with the metres. Pass someone into first place and they honk at you; the crowd at the second meet cheers a win and groans at any other place.
 
 ## Backlog
 

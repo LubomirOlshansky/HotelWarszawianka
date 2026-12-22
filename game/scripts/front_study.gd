@@ -72,7 +72,7 @@ func build() -> void:
 			built = FrontKit.add_front(st, xf, str(f["style"]), w, fit)
 		count += 1
 		print("front_study: %s %s %.1f m at %.0f, %.0f (%+.2f m off the outline, sign at %s m): %s" % [f["spot"], f["style"], w, mid.x, mid.y, proud, str(fit.get("top", FrontKit.GLASS_TOP)), ", ".join(built)])
-	pour(st.commit(), true, "FrontStudy")
+	pour(st, true, "FrontStudy")
 
 
 ## The host's window groups (probe u) that lie on the front (within w / 2 + 0.3 m of its middle:

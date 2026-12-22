@@ -876,7 +876,7 @@ func _build_drawing() -> void:
 			items.append([_to_local(tip, o, right, face), "smoke"])
 		kit_mesh(one, float(g["back"]), float(g["half"]), g["text"], items)
 		var basis := Basis(Vector3.UP, float(g["yaw"]))
-		st.append_from(one.commit(), 0, Transform3D(basis, o))
+		Models.append_arrays(st, one.commit_to_arrays(), Transform3D(basis, o))
 		any = true
 	_kit = MeshInstance3D.new()
 	_kit.name = "FanKit"

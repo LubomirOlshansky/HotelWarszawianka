@@ -149,7 +149,7 @@ func build() -> void:
 	_stop()
 	_castle_pavement()
 	_signs()
-	pour(_st.commit(), true, "TrasaWZProps")
+	pour(_st, true, "TrasaWZProps")
 
 
 # --- the walls ------------------------------------------------------------------------------

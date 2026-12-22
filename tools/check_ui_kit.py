@@ -310,6 +310,8 @@ def main() -> int:
     source = ROOT / "build/polish/mockups/heli.png"
     if not art.is_file() or (source.is_file() and art.read_bytes() != source.read_bytes()):
         problems.append("art/ui/heli.png must match the supplied helicopter")
+    if not (GAME / "art/ui/car.png").is_file():
+        problems.append("art/ui/car.png (the vehicle button's car while flying) is missing")
     problems += font_problems(kit)
     problems += immediate_font_problems()
     problems += drive_lesson_problems()
