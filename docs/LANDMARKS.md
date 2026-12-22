@@ -351,7 +351,7 @@ Checks: `check_landmarks.gd` runs on the full map for EVERY site that has a card
 | Skyliner | S_BANDS dark teal (photo report `skyliner.md`, 2026-11-03) | roof cut rising east (`slope_to`) with a glass fin, black crown block 130-180 m (`crown_from`), NOSE AGENCY on the block | - |
 | Warsaw Unit | S_MIRROR dark navy (`warsaw_unit.md`, 2026-11-03; navy 2026-11-19) | black crown block 168-202 m with WARTKA (red), black strips at the long faces' ends and middles (`strips`), the taper and gate hall (RD-1); the Dragon Skin podium box (F's photos 2026-11-19): loose silver plates with white light slits, salmon pink at night (skin `S_SCALES`), a green wall in a recess at the east face's south end, the tenant's red name MODERATO, a silver fascia under the shaft; the shaft's glass down to the ground; the corner café STARY BAKS facing the Rondo | the skin's real extent round the box and the café's face are from three street photos, not a plan |
 | The Warsaw HUB B and C (found by point `_tallest_at`) | S_BANDS blue-green (`warsaw_hub.md`, 2026-11-03) | flat roofs; C capped at 112 m (`top`); two cards share a name. The 85 m round-ended hotel is its own site `crowne` (S_TILE cream, dark band). 2026-11-19 (F's photos): the office glass runs 4.5 m over the roofs under a dark crown band and silver coping (`screen`); ORAKEL, STANDARD CZARTER and HUB over the street front; the hotel's KORONA PLAZA and HOLIDEJ INN on its band (`band_signs`) and The Roof on top (`the_roof`: glass screen, pergola with festoons, sofas, olives, cypresses, the lit NA DACHU lounge) | - |
-| Mennica Legacy Tower | S_FINS silver-blue (`mennica.md`, 2026-11-03) | flat top; the open column arcade, curved plan and west building left (BACKLOG) | - |
+| Mennica Legacy Tower | two sloping glass blades with fins (`_build_mennica`, spec `mennica.md`, 2026-12-22) | the west building (site `mlt_west`) is 7 m too low | - |
 | Generation Park Y | S_GRID blue glass in a white grid (`gpy.md`, 2026-11-03) | flat roof, 135-140 m; the black patches and the Z/X wings left (BACKLOG) | - |
 | Skysawa | S_BANDS | - | - |
 | Błękitny Wieżowiec | S_GRID #2f6cbf | REBUILT 2026-11-15 from 7 photos and F's look check (spec `blekitny.md`, 1521 tris, budget 1850): deep blue mirror glass in its panel grid on the tower and stepped podium, the glass barrel-vaulted hall with ribs and arched ends, the roof screen, the white helipad box with its H, two red-and-white antennas and a grey pole | phone: the mirror glass against the sky, the hall reads as a vault |
@@ -366,7 +366,7 @@ Checks: `check_landmarks.gd` runs on the full map for EVERY site that has a card
 | Central Tower | S_DARK | - | - |
 | Ilmet | S_BANDS | brown glass | - |
 | Platinum Tower A / B | S_PUNCHED corners, S_BANDS glass (`skins`, top-50 T36, 2026-11-08) | #e4e0d6 / #8aa1ad | - |
-| PEPEO ŻUBR tower, Grzybowska (`pepeo_tower`) | S_PUNCHED stone, S_GRID green glass (`skins`, top-50 T37, 2026-11-08) | #d9d2c2 / #4f7a76 | PEPEO ŻUBR |
+| PEPEO ŻUBR tower, Grzybowska (`pepeo_tower`) | built whole from photos (specs/pepeo_tower.md, 2026-12-22): stone with green ribbons, green glass east side | #cdd2d5 / #3f9a80 | PEPEO ŻUBR |
 | Widok Towers | S_GRID (green glass #5d8478, white grid; Mac photo check 2026-11-01) | - | - |
 | PZU Tower | S_RIBBON (pale green-blue glass #8fb5bd; 2026-11-01, spec `pzu_jm.md`) | - | - |
 | JM Tower | S_FINS on dark navy glass, mapped grey pilasters (spec `pzu_jm.md`) | - | - |

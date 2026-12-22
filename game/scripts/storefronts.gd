@@ -1948,7 +1948,9 @@ func _kebab_boards(at: Dictionary) -> void:
 	for id: String in NAMED_STANDS:
 		if not at.has(id):
 			continue
-		var i := _nearest_index(pts, at[id]["at"], 300.0)
+		var i: int = jobs.stand_named(NAMED_STANDS[id][0]) if jobs.has_method("stand_named") else -1
+		if i < 0:
+			i = _nearest_index(pts, at[id]["at"], 300.0)
 		if i >= 0:
 			jobs.name_stand(i, NAMED_STANDS[id][0], NAMED_STANDS[id][1])
 			if log_on:
