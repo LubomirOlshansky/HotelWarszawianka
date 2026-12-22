@@ -371,6 +371,14 @@ func _build() -> void:
 	_game_action(_new_game_button)
 	_new_game_button.pressed.connect(_on_new_game_pressed)
 	rescue.add_child(_new_game_button)
+	# Android safety (2026-12-22): a NEW GAME taken by mistake can be undone (wallet.gd `restore_previous`);
+	# the row shows only while a previous game is kept.
+	_previous_button = _word_button(PREVIOUS_WORDS[0], PREVIOUS_WORDS[1])
+	_previous_button.name = "previous_game"
+	_game_action(_previous_button)
+	_previous_button.pressed.connect(_on_previous_pressed)
+	_previous_button.visible = false
+	drive[0].add_child(_previous_button)
 
 	_heading(drive[0], "Sterowanie", "Controls")
 	_segments(drive[0], "pads", PADS)
@@ -1239,6 +1247,7 @@ func sync(state: Dictionary) -> void:
 		return
 	_where = str(state.get("where", _where))
 	_state = state.duplicate()
+	_previous_button.visible = bool(state.get("previous", false))
 	var scheme := int(state.get("controls", 1))  # Classic, the default (settings.gd DEFAULT_CONTROLS)
 	var follow := bool(state.get("follow", scheme != 2))
 	var values := state.duplicate()
@@ -1288,9 +1297,10 @@ func stats_save_notice(saved: bool) -> void:
 
 
 ## Keep the settings open with the reason the requested restart did not happen.
-func new_game_failed() -> void:
+func new_game_failed(back := false) -> void:
 	if _built:
-		_subtitle.text = Lang.pick("Nie zapisano nowej gry", "Could not start a new game")
+		_subtitle.text = Lang.pick("Nie przywrócono poprzedniej gry", "Could not bring back the previous game") if back else \
+				Lang.pick("Nie zapisano nowej gry", "Could not start a new game")
 		_fit()
 
 
@@ -1531,6 +1541,31 @@ func _on_new_game_pressed() -> void:
 	changed.emit("new_game", 1)
 
 
+const PREVIOUS_WORDS := ["PRZYWRÓĆ POPRZEDNIĄ GRĘ", "BRING BACK THE PREVIOUS GAME"]
+var _previous_button: Button
+var _previous_armed := false
+
+
+## The first tap asks, the second (within 4 s) swaps this game for the one NEW GAME replaced.
+func _on_previous_pressed() -> void:
+	if not _previous_armed:
+		_previous_armed = true
+		_confirm_gen += 1
+		_set_word_button(_previous_button, "ZAMIENIĆ Z TĄ GRĄ?", "SWAP WITH THIS GAME? TAP AGAIN")
+		get_tree().create_timer(4.0).timeout.connect(_disarm_previous.bind(_confirm_gen))
+		return
+	_disarm_confirms()
+	changed.emit("previous_game", 1)
+
+
+func _disarm_previous(gen: int = -1) -> void:
+	if gen >= 0 and gen != _confirm_gen:
+		return
+	_previous_armed = false
+	if is_instance_valid(_previous_button):
+		_set_word_button(_previous_button, PREVIOUS_WORDS[0], PREVIOUS_WORDS[1])
+
+
 ## Step 5: the first tap asks, the second (within 4 s) restores the defaults.
 func _on_defaults_pressed() -> void:
 	if not _defaults_armed:
@@ -1562,11 +1597,12 @@ func _disarm_new_game(gen: int = -1) -> void:
 			_set_word_button(_new_game_button, "NOWA GRA", "NEW GAME")
 
 
-## Both two-tap confirms go back to their first state: on close and on rebuild a destructive
+## Every two-tap confirm goes back to its first state: on close and on rebuild a destructive
 ## button must never wait armed for a tap the player does not expect.
 func _disarm_confirms() -> void:
 	_confirm_gen += 1
 	_disarm_new_game()
+	_disarm_previous()
 	_disarm_defaults()
 
 

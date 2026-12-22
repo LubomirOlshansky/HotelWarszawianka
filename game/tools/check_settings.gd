@@ -650,6 +650,16 @@ func _check_confirms() -> bool:
 	panel.new_game_failed()  # main.gd calls this when the save could not be wiped
 	if not asked.has("new_game") or not panel.visible or panel._new_game_armed:
 		problems.append("a failed new game: asked %s, panel visible %s, armed %s" % [asked, panel.visible, panel._new_game_armed])
+	# Android safety (2026-12-22): BRING BACK THE PREVIOUS GAME shows only when one is kept, and asks twice.
+	if panel._previous_button.visible:
+		problems.append("the previous game is offered when none is kept")
+	panel.sync(state.merged({"previous": true}))
+	panel._previous_button.pressed.emit()
+	if not panel._previous_button.visible or asked.has("previous_game"):
+		problems.append("the previous game: hidden, or taken on the first tap")
+	panel._previous_button.pressed.emit()
+	if not asked.has("previous_game"):
+		problems.append("the previous game: the second tap did nothing")
 	print("settings confirms: %s%s" % ["OK" if problems.is_empty() else "WRONG", "" if problems.is_empty() else " " + str(problems)])
 	vp.queue_free()
 	await process_frame

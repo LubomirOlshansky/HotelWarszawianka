@@ -139,7 +139,9 @@ Data types to tick, each **Collected** (not shared), **Processed ephemerally: no
 
 Summary Play will show: "Data collected: App activity, App info and performance, Device or other
 IDs · No data shared with third parties" (PostHog processes it for us, a service provider, which
-Play does not count as sharing). Saves stay on the device and never leave it.
+Play does not count as sharing). The save and the settings are in Android's own
+backup, in the player's Google account (ADR-0051): the developer has no access, so nothing is
+"collected" and these answers stay as they are.
 Android's own Play services crash reports are Google's and not declared by the app.
 
 ### Government apps, financial features, health, news

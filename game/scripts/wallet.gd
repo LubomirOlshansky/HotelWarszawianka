@@ -213,6 +213,7 @@ var _saved_frame := -1
 
 
 func _ready() -> void:
+	_finish_restore()
 	load_save()
 	keep_copy()
 
@@ -235,6 +236,7 @@ func load_save() -> void:
 		cfg = _recover(why)
 		if cfg == null:
 			return
+	_heal(cfg)
 	loaded_version = _num(cfg.get_value("save", "version", 1), 1)
 	newer = loaded_version > VERSION
 	if newer:
@@ -363,6 +365,8 @@ func load_save() -> void:
 		zl += maxi(0, _num(keep[MEET_POT_KEY], 0))
 		clear_pending_meet_pot()
 		save()
+	elif load_note == "repaired":
+		save()  # the healed record is on the disk before anything else can go wrong
 
 
 ## TD-8: reads the file `p` into `cfg`. "" when it is whole, else what is wrong with it. The
@@ -387,7 +391,7 @@ static func read_whole(p: String, cfg: ConfigFile) -> String:
 ## parser's OK is not enough: a file with nothing in it, a file that has `[save]` but never got to
 ## `[wallet]` (every build writes both, in that order), and a sealed file without its `[end]`
 ## were cut short. A sealed file also needs both integer wallet values to be a good copy.
-## Job counters in any version must be nonnegative integers before loading or keeping a backup.
+## One bad job count or meet checkpoint is no damage: `heal` mends it and the rest of the record stays.
 static func damage(cfg: ConfigFile) -> String:
 	if cfg.get_sections().is_empty():
 		return "empty"
@@ -398,20 +402,57 @@ static func damage(cfg: ConfigFile) -> String:
 			return "cut short"
 		if not (cfg.get_value("wallet", "zl", false) is int and cfg.get_value("wallet", "respect", false) is int):
 			return "invalid wallet"
-	for section: String in ["jobs", "district_jobs"]:
-		if not cfg.has_section(section):
-			continue
-		for key: String in cfg.get_section_keys(section):
-			var count: Variant = cfg.get_value(section, key)
-			if not (count is int and count >= 0):
-				return "invalid " + section
-	if cfg.has_section("keep") and cfg.has_section_key("keep", MEET_REMATCH_KEY) \
-			and not _valid_meet_rematch(cfg.get_value("keep", MEET_REMATCH_KEY)):
-		return "invalid " + MEET_REMATCH_KEY
-	if cfg.has_section("keep") and cfg.has_section_key("keep", MEET_NIGHT_KEY) \
-			and not _valid_meet_night(cfg.get_value("keep", MEET_NIGHT_KEY)):
-		return "invalid " + MEET_NIGHT_KEY
 	return ""
+
+
+## Android safety (2026-12-22): mends in `cfg` the single values that used to reject the whole file
+## (a job count that is no whole number from 0 up, a malformed night-meet checkpoint), and returns
+## their names. With the file rejected the player lost everything since the last launch, or, when a
+## newer build made a rule stricter and the copy failed it too, the whole career. A bad count takes
+## `spare`'s (the last launch's copy) when that is good, else it goes; a bad checkpoint goes (an old one could pay twice).
+static func heal(cfg: ConfigFile, spare: ConfigFile = null) -> PackedStringArray:
+	var mended := PackedStringArray()
+	for section: String in ["jobs", "district_jobs"]:
+		for key: String in (cfg.get_section_keys(section) if cfg.has_section(section) else PackedStringArray()):
+			if _valid_count(cfg.get_value(section, key)):
+				continue
+			mended.append(section + "/" + key)
+			var good: Variant = spare.get_value(section, key, null) if spare != null else null
+			if _valid_count(good):
+				cfg.set_value(section, key, good)
+			else:
+				cfg.erase_section_key(section, key)
+	for key: String in [MEET_REMATCH_KEY, MEET_NIGHT_KEY]:
+		if not cfg.has_section_key("keep", key):
+			continue
+		var saved: Variant = cfg.get_value("keep", key)
+		if not (_valid_meet_rematch(saved) if key == MEET_REMATCH_KEY else _valid_meet_night(saved)):
+			mended.append("keep/" + key)
+			cfg.erase_section_key("keep", key)
+	return mended
+
+
+static func _valid_count(v: Variant) -> bool:
+	return v is int and v >= 0
+
+
+## Mends the loaded record (`heal`); the file as it was is kept aside, as a damaged one is. The note
+## "repaired" is for the stats only: the player lost nothing worth a message.
+func _heal(cfg: ConfigFile) -> void:
+	var spare := ConfigFile.new()
+	if not FileAccess.file_exists(copy_path()) or read_whole(copy_path(), spare) != "":
+		spare = null
+	var mended := heal(cfg, spare)
+	if mended.is_empty():
+		return
+	if load_note == "":
+		load_note = "repaired"
+		bad_why = "invalid " + ", ".join(mended)
+		var aside := _bad_name()
+		if SafeFile.copy(path, aside) == OK:
+			bad_path = aside
+			_trim_bad()
+	print("wallet: %s had bad values, mended: %s" % [path, ", ".join(mended)])
 
 
 static func _yes(v: Variant) -> bool:
@@ -847,6 +888,61 @@ func previous_path() -> String:
 	return path.get_basename() + ".prev.cfg"
 
 
+## Android safety (2026-12-22): Settings → BRING BACK THE PREVIOUS GAME. True when `start_over` kept a whole
+## save this build can read. Read from the disk once a scene (the panel asks on every sync).
+func previous_ready() -> bool:
+	if not persistent or newer or blocked:
+		return false
+	if _previous < 0:
+		var cfg := ConfigFile.new()
+		_previous = int(FileAccess.file_exists(previous_path()) and read_whole(previous_path(), cfg) == ""
+				and int(_num(cfg.get_value("save", "version", 1), 1)) <= VERSION)
+	return _previous == 1
+
+
+var _previous := -1
+
+
+## Where the running career waits while the two files change places.
+func _parked_path() -> String:
+	return path.get_basename() + ".swap.cfg"
+
+
+## Android safety: the previous game becomes the save, and this one (when it has any progress) the
+## previous, so the step can be taken back. Nothing is written after it (`blocked`): main.gd loads
+## the scene, and with it the save, again. False with both files as they were.
+func restore_previous() -> bool:
+	if not previous_ready():
+		return false
+	flush()
+	if save_error != OK:
+		return false
+	if not has_progress():
+		if SafeFile.move(previous_path(), path) != OK:
+			return false
+	else:
+		if SafeFile.copy(path, _parked_path()) != OK:
+			return false
+		if SafeFile.copy(previous_path(), path) != OK:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(_parked_path()))
+			return false
+		_finish_restore()
+	blocked = true
+	print("wallet: the previous game is back%s" % (", this one kept as %s" % previous_path() if has_progress() else ""))
+	return true
+
+
+## The swap's last step, and at launch the end of one a crash cut in half: the parked career becomes
+## the previous game once that one is the save; before that, it is only a spare copy of the save.
+func _finish_restore() -> void:
+	if not persistent or not FileAccess.file_exists(_parked_path()):
+		return
+	if FileAccess.get_file_as_bytes(path) == FileAccess.get_file_as_bytes(previous_path()):
+		SafeFile.move(_parked_path(), previous_path())
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_parked_path()))
+
+
 ## Save and resume: anything worth resuming (money, respect, a job, a find, a beaten rival, a
 ## guide beat, or a spot of the last session). A fresh save offers only "tap to drive".
 func has_progress() -> bool:
@@ -864,7 +960,8 @@ func has_progress() -> bool:
 func start_over() -> bool:
 	if newer or blocked:
 		return false
-	if persistent and FileAccess.file_exists(path):
+	# A second NEW GAME on an untouched career must not replace the real one kept before it.
+	if persistent and FileAccess.file_exists(path) and (has_progress() or not FileAccess.file_exists(previous_path())):
 		var copied := SafeFile.copy(path, previous_path())
 		if copied != OK:
 			print("wallet: could not copy %s to %s (%s); no new game, the record is as it was" % [path, previous_path(), error_string(copied)])
@@ -879,6 +976,7 @@ func start_over() -> bool:
 		if save_error != OK:
 			return false
 	reset(false)
+	_previous = -1
 	print("wallet: a new game%s" % (" (the old save kept as %s)" % previous_path() if persistent else " (not saved)"))
 	return true
 
