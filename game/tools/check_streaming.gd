@@ -35,6 +35,7 @@ extends SceneTree
 ## run (docs/DEVELOPMENT.md "Sectors and streaming"); tools/verify.sh runs 3 minutes.
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const Chunked := preload("res://scripts/chunked_surface.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 ## x, z, heading (degrees: the camera looks that way): the spawn, then sector borders.
@@ -228,15 +229,17 @@ func _identity() -> void:
 	parts.free()
 
 
-## Every mesh (by kind and 256 m tile), MultiMesh (by kind, mesh, 512 m tile) and collider face.
+## Every mesh (by kind and tile), MultiMesh (by kind, mesh, 512 m tile) and collider face.
 func _collect(node: Node, builder: Node3D, out: Dictionary, faces: Dictionary) -> void:
 	for n in node.find_children("*", "", true, false):
 		var mi := n as MeshInstance3D
 		if mi != null and mi.mesh is ArrayMesh:
 			var arrays := (mi.mesh as ArrayMesh).surface_get_arrays(0)
 			var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var c := (v[0] + v[1] + v[2]) / 3.0
-			var key := "mesh %s tile %d,%d" % [_kind(mi.material_override, builder), floori(c.x / 256.0), floori(c.z / 256.0)]
+			# The meshes share their corners (chunked_surface.gd `index_arrays`): the first triangle by its indices.
+			var ix: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array([0, 1, 2])
+			var c := (v[ix[0]] + v[ix[1]] + v[ix[2]]) / 3.0
+			var key := "mesh %s tile %d,%d" % [_kind(mi.material_override, builder), floori(c.x / Chunked.TILE), floori(c.z / Chunked.TILE)]
 			out[key] = [v.size(), hash(arrays)]
 			continue
 		var mmi := n as MultiMeshInstance3D
@@ -249,7 +252,7 @@ func _collect(node: Node, builder: Node3D, out: Dictionary, faces: Dictionary) -
 			var mesh_n := (mm.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 			var key := "multimesh %s %s (%d vertices) tile %d,%d" % [_kind(mmi.material_override, builder),
 					n.get_parent().name if n.get_parent().name in ["LampHalos", "Neon"] else "", mesh_n,
-					floori(o.x / 512.0), floori(o.z / 512.0)]
+					floori(o.x / MapBuilder.INSTANCE_CELL), floori(o.z / MapBuilder.INSTANCE_CELL)]
 			out[key] = [mm.instance_count, hash(mm.buffer)]
 			continue
 		var cs := n as CollisionShape3D

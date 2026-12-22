@@ -1257,11 +1257,15 @@ var keep_out: Callable
 var view_right := Vector2.RIGHT
 var view_ahead := Vector2.UP
 var view_half := Vector2.ONE
-var _lamps: MultiMesh
-## Soft halos round the lit signal lamps (night only).
-var _halos: MultiMesh
+## The junction signals' lamps, a MultiMesh per LAMP_CELL m square with signals in it (2026-12-22:
+## one for the whole map drew 3,700 boxes, 45,000 triangles, in every frame anywhere).
+var _lamps: Array[MultiMesh] = []
+## Soft halos round the lit signal lamps (night only): the same cells and instances.
+var _halos: Array[MultiMesh] = []
+const LAMP_CELL := 512.0
 var _lamp_state := PackedInt32Array()
-## Controller*2+group -> lamp instance indices (first of three per pole).
+## Controller*2+group -> its poles, two numbers each: the cell in `_lamps`, the first of the
+## pole's three instances in it.
 var _lamp_slots := {}
 ## The performance lane (2026-10-30): `_lamp_slots`' keys, checked LAMP_STRIDE frames apart in
 ## turn. Loop 3d-1's bigger map has every signal of 18.6 km² in here, and asking each one's
@@ -7146,11 +7150,8 @@ func _build_lamps(signals: Array) -> void:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
-	_lamps = MultiMesh.new()
-	_lamps.transform_format = MultiMesh.TRANSFORM_3D
-	_lamps.use_colors = true
-	_lamps.mesh = mesh
-	var spots: Array[Transform3D] = []
+	var cells: Dictionary[Vector2i, int] = {}
+	var spots: Array[Array] = []  # per cell, its lamps' transforms
 	for i: int in range(signals.size() / 3):
 		var c := poles[i * 2]
 		if c < 0:
@@ -7161,47 +7162,53 @@ func _build_lamps(signals: Array) -> void:
 		var key := c * 2 + poles[i * 2 + 1]
 		if not _lamp_slots.has(key):
 			_lamp_slots[key] = PackedInt32Array()
-		_lamp_slots[key].append(spots.size())
+		var cell := Vector2i(floori(x / LAMP_CELL), floori(z / LAMP_CELL))
+		if not cells.has(cell):
+			cells[cell] = spots.size()
+			spots.append([])
+		var here: Array = spots[cells[cell]]
+		_lamp_slots[key].append_array(PackedInt32Array([cells[cell], here.size()]))
 		for y in [3.65, 3.35, 3.05]:
-			spots.append(t * Transform3D(Basis(), Vector3(0, y, 0.2)))
-	_lamps.instance_count = spots.size()
-	var box := AABB()
-	for k in spots.size():
-		_lamps.set_instance_transform(k, spots[k])
-		_lamps.set_instance_color(k, LAMP_OFF)
-		box = AABB(spots[k].origin, Vector3.ZERO) if k == 0 else box.expand(spots[k].origin)
-	_lamps.custom_aabb = box.grow(2.0)
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = _lamps
-	mmi.material_override = mat
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
+			here.append(t * Transform3D(Basis(), Vector3(0, y, 0.2)))
 	# Halos: the same spots, a billboard each, coloured like the lamp (black when off).
-	_halos = MultiMesh.new()
-	_halos.transform_format = MultiMesh.TRANSFORM_3D
-	_halos.use_colors = true
-	_halos.mesh = MapBuilder.halo_quad(1.5)
-	_halos.instance_count = spots.size()
-	for k in spots.size():
-		_halos.set_instance_transform(k, spots[k])
-		_halos.set_instance_color(k, Color.BLACK)
-	_halos.custom_aabb = _lamps.custom_aabb
 	var glow := ShaderMaterial.new()
 	glow.shader = load("res://shaders/glow.gdshader")
 	glow.set_shader_parameter("billboard", true)
 	glow.set_shader_parameter("radial", true)
 	glow.set_shader_parameter("lift", 0.6)
 	glow.render_priority = 1
-	var hmi := MultiMeshInstance3D.new()
-	hmi.multimesh = _halos
-	hmi.material_override = glow
-	hmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	hmi.visible = false
-	hmi.add_to_group("night_lights")
-	add_child(hmi)
+	var quad := MapBuilder.halo_quad(1.5)
+	for here: Array in spots:
+		var lamps := _lamp_batch(mesh, mat, here, LAMP_OFF)
+		_lamps.append(lamps.multimesh)
+		var halos := _lamp_batch(quad, glow, here, Color.BLACK)
+		halos.visible = false
+		halos.add_to_group("night_lights")
+		_halos.append(halos.multimesh)
 	_lamp_state.resize(graph.ctrl_pos.size() * 2)
 	_lamp_state.fill(-1)
 	_lamp_keys = PackedInt32Array(_lamp_slots.keys())
+
+
+func _lamp_batch(mesh: Mesh, material: Material, spots: Array, colour: Color) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = spots.size()
+	var box := AABB((spots[0] as Transform3D).origin, Vector3.ZERO)
+	for k in spots.size():
+		var at: Transform3D = spots[k]
+		mm.set_instance_transform(k, at)
+		mm.set_instance_color(k, colour)
+		box = box.expand(at.origin)
+	mm.custom_aabb = box.grow(2.0)
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = material
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	return mmi
 
 
 func _update_lamps() -> void:
@@ -7215,10 +7222,14 @@ func _update_lamps() -> void:
 		var red := state == LaneGraph.RED or state == LaneGraph.RED_AMBER
 		var amber := state == LaneGraph.AMBER or state == LaneGraph.RED_AMBER
 		var green := state == LaneGraph.GREEN
-		for first in _lamp_slots[key]:
-			_lamps.set_instance_color(first, LAMP_ON[0] if red else LAMP_OFF)
-			_lamps.set_instance_color(first + 1, LAMP_ON[1] if amber else LAMP_OFF)
-			_lamps.set_instance_color(first + 2, LAMP_ON[2] if green else LAMP_OFF)
-			_halos.set_instance_color(first, HALO[0] if red else Color.BLACK)
-			_halos.set_instance_color(first + 1, HALO[1] if amber else Color.BLACK)
-			_halos.set_instance_color(first + 2, HALO[2] if green else Color.BLACK)
+		var poles: PackedInt32Array = _lamp_slots[key]
+		for i in range(0, poles.size(), 2):
+			var lamps := _lamps[poles[i]]
+			var halos := _halos[poles[i]]
+			var first := poles[i + 1]
+			lamps.set_instance_color(first, LAMP_ON[0] if red else LAMP_OFF)
+			lamps.set_instance_color(first + 1, LAMP_ON[1] if amber else LAMP_OFF)
+			lamps.set_instance_color(first + 2, LAMP_ON[2] if green else LAMP_OFF)
+			halos.set_instance_color(first, HALO[0] if red else Color.BLACK)
+			halos.set_instance_color(first + 1, HALO[1] if amber else Color.BLACK)
+			halos.set_instance_color(first + 2, HALO[2] if green else Color.BLACK)
